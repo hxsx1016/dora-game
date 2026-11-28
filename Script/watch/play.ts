@@ -635,6 +635,12 @@ export class Play {
     } | undefined = undefined;
     private fieldWedgeSeq = 0;
 
+    // —— B 档手感参数状态（土狼时间 / 跳跃与滑铲输入缓冲 / 变高跳追踪） ——
+    private coyoteT = 0;
+    private jumpBufT = 0;
+    private playerJumped = false;
+    private jumpCutActive = false;
+
     paused = false;
     /** 累计模拟步，用来做与帧率无关的计时。 */
     ticks = 0;
@@ -1446,6 +1452,10 @@ export class Play {
             x: x, y: y, depth: depth, depthSpeed: 0, vx: 0, vy: 0,
             w: SOLDIER_W, h: SOLDIER_H, onGround: y <= 0, facing: 1, crouch: false, rollT: 0, covered: false, alive: true,
         };
+        this.coyoteT = 0;
+        this.jumpBufT = 0;
+        this.playerJumped = false;
+        this.jumpCutActive = false;
         this.partner = {
             x: x + 60, y: y, depth: depth, depthSpeed: 0, vx: 0, vy: 0,
             w: CHILD_W, h: CHILD_H, onGround: y <= 0, facing: 1, crouch: false, rollT: 0, covered: false, alive: true,
@@ -2037,6 +2047,10 @@ export class Play {
             a.vx = 0;
             a.crouch = isChild && lowArch;
             a.h = a.crouch ? CHILD_CROUCH_H : (isChild ? CHILD_H : SOLDIER_H);
+            this.coyoteT = 0;
+            this.jumpBufT = 0;
+            this.playerJumped = false;
+            this.jumpCutActive = false;
             this.fallY(a, dt);
             return;
         }
@@ -2045,6 +2059,10 @@ export class Play {
             a.crouch = false;
             a.h = SOLDIER_H;
             a.vx = 0;
+            this.coyoteT = 0;
+            this.jumpBufT = 0;
+            this.playerJumped = false;
+            this.jumpCutActive = false;
             this.fallY(a, dt);
             return;
         }
@@ -2055,29 +2073,75 @@ export class Play {
         a.covered = nearCover && input.cover.held;
         // 同一拍先按 E 且车把在范围里：这只 E 归握车，不能先射击/起跳/翻滚。
         const gripIntent = !this.gripping && input.interact.pressed && this.cartHandleInReach(a);
+        const peacefulRoom = this.room.key === "museum" || this.room.key === "tower";
 
-        // 翻滚：周戍按下空格，0.35 秒内按固定速度冲出去，期间不能改向（「疾步」提升翻滚速度）
+        // 土狼时间（90ms）与跳跃/滑铲输入缓冲（100ms）：严守握车/静默房/换弹盘边界，绝不泄漏到交互拍
+        if (a.onGround) {
+            this.coyoteT = 0.09;
+            this.playerJumped = false;
+            this.jumpCutActive = false;
+        } else {
+            this.coyoteT = Math.max(0, this.coyoteT - dt);
+            if (this.playerJumped && input.jump.released && a.vy > 90) {
+                this.jumpCutActive = true;
+            }
+        }
+        if (this.gripping || gripIntent || this.reloadOpen || (!isChild && peacefulRoom)) {
+            this.jumpBufT = 0;
+        } else if (input.jump.pressed) {
+            this.jumpBufT = 0.10;
+        } else {
+            this.jumpBufT = Math.max(0, this.jumpBufT - dt);
+        }
+
+        // 战术滑铲/翻滚：周戍按下空格，0.35 秒非线性爆发曲线（初段 1.28x 急冲 → 尾段 0.72x 刹车，总位移严格保持约 97 单位）
+        // 尾段 0.075s 开放取消窗：可直接衔接点射或贴矮台跃起，无僵直卡手。
         if (a.rollT > 0) {
+            if (a.rollT <= 0.075 && !peacefulRoom && !this.gripping && !gripIntent && !this.reloadOpen) {
+                if (input.fire.pressed) {
+                    a.rollT = 0;
+                    this.shoot(a);
+                    return;
+                }
+                if (a.onGround && input.jump.pressed && this.nearLowLedge(a)) {
+                    a.rollT = 0;
+                    a.vy = SOLDIER_JUMP;
+                    a.onGround = false;
+                    this.coyoteT = 0;
+                    this.jumpBufT = 0;
+                    this.playerJumped = true;
+                    this.jumpCutActive = false;
+                    this.flashSet("翻上去", 0.3);
+                    return;
+                }
+            }
+            const progress = Math.max(0, Math.min(1, 1 - a.rollT / ROLL_TIME));
+            const curveMul = 1.28 - 0.56 * progress;
             a.rollT -= dt;
             const rollSpd = this.isEscortRoom() ? ROLL_SPEED * (1 + 0.08 * this.talentRank("stride")) : ROLL_SPEED;
-            a.vx = a.facing * rollSpd;
+            a.vx = a.facing * rollSpd * curveMul;
             this.slideX(a, a.vx * dt);
-            this.fallY(a, dt);
+            this.fallY(a, dt, true);
             if (a.rollT <= 0) {
                 this.flashSet("翻滚结束", 0.5);
             }
             return;
         }
 
-        const peacefulRoom = this.room.key === "museum" || this.room.key === "tower";
-        if (!isChild && !peacefulRoom && !this.gripping && !gripIntent && input.jump.pressed && a.onGround) {
+        const canSoldierVaultCoyote = !a.onGround && this.coyoteT > 0 && !this.playerJumped && a.vy <= 0 && this.nearLowLedge(a);
+        if (!isChild && !peacefulRoom && !this.gripping && !gripIntent && this.jumpBufT > 0
+            && (a.onGround || canSoldierVaultCoyote)) {
+            this.jumpBufT = 0;
             if (input.moveX !== 0) {
                 a.facing = input.moveX > 0 ? 1 : -1;
             }
-            // 贴着一人高的柜台/台阶时改成跳上去；平地上仍是翻滚。
+            // 贴着一人高的柜台/台阶时改成跳上去；平地上仍是战术滑铲。
             if (this.nearLowLedge(a)) {
                 a.vy = SOLDIER_JUMP;
                 a.onGround = false;
+                this.coyoteT = 0;
+                this.playerJumped = true;
+                this.jumpCutActive = false;
                 this.flashSet("翻上去", 0.3);
                 return;
             }
@@ -2116,12 +2180,31 @@ export class Play {
         if (dir !== 0) {
             a.facing = dir > 0 ? 1 : -1;
         }
-        a.vx = dir * speed * diagonal;
+        // 死亡细胞式干脆微惯性（1.5 拍瞬时起步 + 2.4 拍利落刹停，零滑冰，反身转向 2.4x 瞬切）
+        const targetVx = dir * speed * diagonal;
+        if (handsBusy) {
+            a.vx = 0;
+        } else if (dir !== 0) {
+            const reversing = a.vx * targetVx < -1;
+            const rampTime = a.onGround ? (reversing ? 0.015 : 0.025) : 0.048;
+            const maxStep = (speed / rampTime) * dt;
+            const diffVx = targetVx - a.vx;
+            a.vx = Math.abs(diffVx) <= maxStep ? targetVx : a.vx + (diffVx > 0 ? maxStep : -maxStep);
+        } else {
+            const stopTime = a.onGround ? 0.040 : 0.080;
+            const maxDecel = (speed / stopTime) * dt;
+            a.vx = Math.abs(a.vx) <= maxDecel ? 0 : a.vx - (a.vx > 0 ? maxDecel : -maxDecel);
+        }
 
-        // 小满跳跃：地面 + 未蹲
-        if (isChild && !this.gripping && !gripIntent && input.jump.pressed && a.onGround && !a.crouch) {
+        // 小满跳跃：支持 90ms 土狼时间与 100ms 落地缓冲（仅限未蹲状态）
+        const canChildJump = a.onGround || (this.coyoteT > 0 && !this.playerJumped && a.vy <= 0);
+        if (isChild && !this.gripping && !gripIntent && this.jumpBufT > 0 && canChildJump && !a.crouch) {
             a.vy = CHILD_JUMP;
             a.onGround = false;
+            this.coyoteT = 0;
+            this.jumpBufT = 0;
+            this.playerJumped = true;
+            this.jumpCutActive = false;
             this.flashSet("跳", 0.25);
         }
 
@@ -2130,7 +2213,7 @@ export class Play {
         this.slideDepth(a, depthDir * speed * DEPTH_SPEED_RATIO * diagonal * dt);
         a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
         this.slideX(a, a.vx * dt);
-        this.fallY(a, dt);
+        this.fallY(a, dt, true);
 
         // 点射：周戍按住左键，朝准星打一条线；两手握车或在博物馆/北塔静默室内不能开枪。
         if (!isChild && !peacefulRoom && !this.gripping && !gripIntent && !this.reloadOpen && input.fire.pressed) {
@@ -2295,6 +2378,10 @@ export class Play {
         this.player.crouch = false;
         this.player.h = CHILD_H;
         this.player.facing = 1;
+        this.coyoteT = 0;
+        this.jumpBufT = 0;
+        this.playerJumped = false;
+        this.jumpCutActive = false;
         this.partner.alive = true;
         this.cam.x = this.player.x;
     }
@@ -2316,6 +2403,10 @@ export class Play {
         this.player.crouch = false;
         this.player.h = SOLDIER_H;
         this.player.facing = 1;
+        this.coyoteT = 0;
+        this.jumpBufT = 0;
+        this.playerJumped = false;
+        this.jumpCutActive = false;
         this.partner.alive = true;
         this.partner.x = this.ox + childX;
         this.partner.y = 0;
@@ -5434,9 +5525,21 @@ export class Play {
         a.x = nx;
     }
 
-    /** 垂直位移：重力、落地、撞头。 */
-    private fallY(a: Actor, dt: number): void {
-        a.vy -= GRAVITY * dt;
+    /** 垂直位移：重力、落地、撞头（玩家启用 B 档变高短跳 / 顶点微滞空 / 利落下落加速）。 */
+    private fallY(a: Actor, dt: number, usePlayerFeel?: boolean): void {
+        let gMul = 1.0;
+        if (usePlayerFeel === true) {
+            if (this.jumpCutActive && a.vy > 80) {
+                // 松开跳跃键（released 边沿）即平滑削减上升动能（短跳精准控制），不影响非释放合成脚本
+                a.vy -= GRAVITY * 1.45 * dt;
+            }
+            if (!a.onGround && this.playerJumped && Math.abs(a.vy) < 55) {
+                gMul = 0.80;
+            } else if (!a.onGround && a.vy < -55) {
+                gMul = 1.24;
+            }
+        }
+        a.vy -= GRAVITY * gMul * dt;
         if (a.vy < -900) {
             a.vy = -900;
         }

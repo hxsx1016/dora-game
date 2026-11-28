@@ -1,17 +1,36 @@
 /**
- * 《向西守望》高帧角色动作状态机与次级物理韵律控制器（Animation State Machine & Juice Polish）：
+ * 《向西守望》高帧角色动作层级状态机（HFSM）与次级物理韵律控制器（V3）：
  *
- * 设计目标：
- * - 严格消费世界时钟 worldDt（暂停自动归零冻结，换弹慢时自动 0.25× 慢放），后端碰撞零侵入；
- * - 为每个角色维护独立状态计时（确保单次动作如开火、受击、跳跃、倒地从第 0 帧完整播放），
- *   并在进入待机瞬间重置 idleTime = 0，保证首帧精准锚定静态回归键名；
- * - 引入动画十二原则克制次级修饰：转向弹性微压、起跳拉伸、落地缓冲压缩、开火后坐回正、受击闪白；
- * - 按真实模拟步相触发脚步着地/急停/起跳/落地事件，供 VfxSystem 同步生成贴地像素尘烟与雨溅。
+ * 设计目标（对标《死亡细胞》《泰拉瑞亚》《元气骑士》的流畅衔接与爽感）：
+ * - 严格消费世界时钟 worldDt（暂停归零冻结、换弹慢时 0.25× 慢放、命中顿帧同步定格）；
+ * - 完整显式状态转换：待机 / 起步 / 奔跑 / 高速转身急刹（Turn-Skid）/ 急停制动 /
+ *   起跳预备 / 上升 / 顶点滞空 / 下落 / 静止落地与移动前倾落地（Land-Idle / Land-Run）/ 战术滑铲；
+ * - 上下半身瞄准解耦与弹簧后坐力：跟踪真实准星俯仰角（-45°~+55°）、识别走A后退步态（Backpedal），
+ *   射击后维持 0.50s 战斗戒备姿并平滑收铳；
+ * - 体积守恒挤压拉伸（scaleX * scaleY ≈ 1）、精确脚掌触地相位尘效、滑铲暗靛叠影残影、
+ *   敌兵三段式前摇预警与渐进倒地击退物理。
  */
 
 import { Actor, Enemy, Play } from "Script/watch/play";
 
 export type FootstepKind = "step" | "land" | "brake" | "jump";
+
+export type LocoState =
+    | "idle"
+    | "run_start"
+    | "run"
+    | "turn_skid"
+    | "brake"
+    | "jump_antic"
+    | "jump_rise"
+    | "jump_apex"
+    | "fall"
+    | "land_idle"
+    | "land_run"
+    | "slide"
+    | "crouch"
+    | "cover"
+    | "hit";
 
 export interface FootstepCue {
     x: number;
@@ -20,6 +39,16 @@ export interface FootstepCue {
     facing: number;
     kind: FootstepKind;
     strength: number;
+}
+
+export interface SlideAfterimage {
+    x: number;
+    y: number;
+    depth: number;
+    facing: number;
+    progress: number;
+    life: number;
+    maxLife: number;
 }
 
 export interface JuiceTransform {
@@ -40,36 +69,62 @@ export const IDENTITY_JUICE: JuiceTransform = {
     hitFlash: 0,
 };
 
-const TURN_DURATION = 0.085;
-const JUMP_DURATION = 0.12;
-const LAND_DURATION = 0.14;
-const RECOIL_DURATION = 0.17;
+const TURN_DURATION = 0.088;
+const TURN_SKID_DURATION = 0.115;
+const BRAKE_DURATION = 0.125;
+const JUMP_DURATION = 0.125;
+const LAND_IDLE_DURATION = 0.135;
+const LAND_RUN_DURATION = 0.090;
+const RECOIL_DURATION = 0.165;
 const HIT_DURATION = 0.24;
+const AIM_HOLD_DURATION = 0.52;
+
+function clamp(v: number, lo: number, hi: number): number {
+    return v <= lo ? lo : (v >= hi ? hi : v);
+}
 
 function clamp01(v: number): number {
-    return v <= 0 ? 0 : (v >= 1 ? 1 : v);
+    return clamp(v, 0, 1);
 }
 
 export class ActorMotionState {
     facing = 1;
     turnTimer = 0;
+    turnSkidTimer = 0;
+    brakeTimer = 0;
     wasOnGround = true;
     prevVy = 0;
     jumpTimer = 0;
     landTimer = 0;
+    landDuration = LAND_IDLE_DURATION;
     landStrength = 1;
+    landMoving = false;
+    airTime = 0;
     recoilTimer = 0;
     recoilDir = 1;
     hitTimer = 0;
     hitDir = 1;
+    hitJitterPhase = 0;
 
+    /** 上下半身瞄准与武器弹簧后坐 */
+    aimHoldTimer = 0;
+    aimAngleDeg = 0;
+    aimFacing = 1;
+    recoilSpring = 0;
+    backpedaling = false;
+
+    /** 显式 HFSM 当前状态 */
+    locoState: LocoState = "idle";
     idleTime = 0;
     coverTime = 0;
     stateKey = "";
     stateTime = 0;
 
+    /** 步相精确着地检测（对应 14 关节骨骼 0.03 & 0.53 足跟着地相位） */
     lastStrideHalf = -1;
     wasMoving = false;
+    prevSpeed = 0;
+    prevMoveSign = 0;
     crouchCycle = 0;
     pushCycle = 0;
     prevX = 0;
@@ -78,21 +133,35 @@ export class ActorMotionState {
     reset(a: Actor): void {
         this.facing = a.facing >= 0 ? 1 : -1;
         this.turnTimer = 0;
+        this.turnSkidTimer = 0;
+        this.brakeTimer = 0;
         this.wasOnGround = a.onGround;
         this.prevVy = a.vy;
         this.jumpTimer = 0;
         this.landTimer = 0;
+        this.landDuration = LAND_IDLE_DURATION;
         this.landStrength = 1;
+        this.landMoving = false;
+        this.airTime = 0;
         this.recoilTimer = 0;
         this.recoilDir = this.facing;
         this.hitTimer = 0;
         this.hitDir = this.facing;
+        this.hitJitterPhase = 0;
+        this.aimHoldTimer = 0;
+        this.aimAngleDeg = 0;
+        this.aimFacing = this.facing;
+        this.recoilSpring = 0;
+        this.backpedaling = false;
+        this.locoState = "idle";
         this.idleTime = 0;
         this.coverTime = 0;
         this.stateKey = "";
         this.stateTime = 0;
         this.lastStrideHalf = -1;
         this.wasMoving = false;
+        this.prevSpeed = 0;
+        this.prevMoveSign = 0;
         this.crouchCycle = 0;
         this.pushCycle = 0;
         this.prevX = a.x;
@@ -102,11 +171,34 @@ export class ActorMotionState {
     triggerRecoil(dir: number): void {
         this.recoilTimer = RECOIL_DURATION;
         this.recoilDir = dir >= 0 ? 1 : -1;
+        this.recoilSpring = 1.0;
+    }
+
+    /** 射击瞬间记录精准瞄准角与后坐脉冲，保持 0.52s 战斗瞄准戒备姿 */
+    triggerShot(aimAngleDeg: number, aimFacing: number): void {
+        const f = aimFacing >= 0 ? 1 : -1;
+        this.aimFacing = f;
+        this.aimAngleDeg = clamp(aimAngleDeg, -45, 55);
+        this.aimHoldTimer = AIM_HOLD_DURATION;
+        this.triggerRecoil(f);
+    }
+
+    /** 战斗戒备期间平滑追随实时准星俯仰角 */
+    trackAimAngle(targetDeg: number, aimFacing: number, dt: number): void {
+        if (dt <= 0) {
+            return;
+        }
+        const f = aimFacing >= 0 ? 1 : -1;
+        this.aimFacing = f;
+        const clamped = clamp(targetDeg, -45, 55);
+        const k = Math.min(1, dt * 24);
+        this.aimAngleDeg += (clamped - this.aimAngleDeg) * k;
     }
 
     triggerHit(dir: number): void {
         this.hitTimer = HIT_DURATION;
         this.hitDir = dir >= 0 ? 1 : -1;
+        this.hitJitterPhase = 0;
     }
 
     update(
@@ -122,26 +214,46 @@ export class ActorMotionState {
             return;
         }
         const f = a.facing >= 0 ? 1 : -1;
-        if (f !== this.facing) {
-            this.facing = f;
-            this.turnTimer = TURN_DURATION;
-        }
-
         const dx = a.x - this.prevX;
         const dd = a.depth - this.prevDepth;
         const stepDist = Math.sqrt(dx * dx + dd * dd);
+        const moveSign = Math.abs(dx) > 0.2 ? (dx > 0 ? 1 : -1) : (Math.abs(a.vx) > 10 ? (a.vx > 0 ? 1 : -1) : 0);
         this.prevX = a.x;
         this.prevDepth = a.depth;
 
+        // 转向与高速急转（Turn-Skid）检测
+        if (f !== this.facing) {
+            const wasFastGround = a.onGround && !a.crouch && !isCovering && a.rollT <= 0
+                && (this.prevSpeed > 120 || strideEffort > 0.65);
+            this.facing = f;
+            this.turnTimer = TURN_DURATION;
+            if (wasFastGround) {
+                this.turnSkidTimer = TURN_SKID_DURATION;
+                outCues.push({
+                    x: a.x - f * a.w * 0.20,
+                    y: a.y,
+                    depth: a.depth,
+                    facing: -f,
+                    kind: "brake",
+                    strength: 0.95,
+                });
+            }
+        }
+
+        // 走A 后退步态判定（移动方向与瞄准朝向相反）
+        this.backpedaling = this.aimHoldTimer > 0 && a.onGround && !a.crouch && a.rollT <= 0
+            && moveSign !== 0 && moveSign !== this.aimFacing && strideSpeed > 18;
+
         if (a.crouch && a.onGround && stepDist > 0.05) {
-            this.crouchCycle = (this.crouchCycle + stepDist / Math.max(24, a.h * 1.15)) % 1;
+            this.crouchCycle = (this.crouchCycle + stepDist / Math.max(24, a.h * 1.05)) % 1;
         }
         if (a.onGround && stepDist > 0.05) {
             this.pushCycle = (this.pushCycle + stepDist / Math.max(30, a.h * 0.92)) % 1;
         }
 
-        // 起跳 / 落地边缘检测
+        // 起跳 / 落地边缘检测（区分静止落地与移动前倾顺接落地）
         if (this.wasOnGround && !a.onGround) {
+            this.airTime = 0;
             if (a.vy > 30) {
                 this.jumpTimer = JUMP_DURATION;
                 outCues.push({
@@ -150,15 +262,18 @@ export class ActorMotionState {
                     depth: a.depth,
                     facing: f,
                     kind: "jump",
-                    strength: 0.9,
+                    strength: 0.95,
                 });
             }
         } else if (!this.wasOnGround && a.onGround) {
-            this.landTimer = LAND_DURATION;
-            this.landStrength = clamp01(Math.abs(this.prevVy) / 360);
-            if (this.landStrength < 0.35) {
-                this.landStrength = 0.35;
+            this.landMoving = strideSpeed > 26 || Math.abs(a.vx) > 26;
+            this.landDuration = this.landMoving ? LAND_RUN_DURATION : LAND_IDLE_DURATION;
+            this.landTimer = this.landDuration;
+            this.landStrength = clamp01(Math.abs(this.prevVy) / 340);
+            if (this.landStrength < 0.38) {
+                this.landStrength = 0.38;
             }
+            this.airTime = 0;
             outCues.push({
                 x: a.x,
                 y: a.y,
@@ -167,71 +282,103 @@ export class ActorMotionState {
                 kind: "land",
                 strength: this.landStrength,
             });
+        } else if (!a.onGround) {
+            this.airTime += dt;
         }
         this.wasOnGround = a.onGround;
         this.prevVy = a.vy;
 
-        // 跑步着地相位与急停刹尘检测
+        // 步相精准着地尘烟（对齐 14 关节骨骼 0.03 / 0.53 足跟着地相位）与急停刹尘
         const movingFast = a.alive && a.onGround && !a.crouch && !a.covered && a.rollT <= 0 && strideSpeed > 18;
         if (movingFast && strideEffort > 0.35) {
-            const half = strideCycle < 0.5 ? 0 : 1;
+            const shifted = (strideCycle + 0.97) % 1;
+            const half = shifted < 0.5 ? 0 : 1;
             if (this.lastStrideHalf !== -1 && half !== this.lastStrideHalf) {
                 outCues.push({
-                    x: a.x - f * a.w * 0.18,
+                    x: a.x - f * a.w * 0.16,
                     y: a.y,
                     depth: a.depth,
                     facing: f,
                     kind: "step",
-                    strength: clamp01(strideSpeed / 240),
+                    strength: clamp01(strideSpeed / 230),
                 });
             }
             this.lastStrideHalf = half;
+            this.brakeTimer = 0;
         } else {
-            if (this.wasMoving && a.onGround && a.rollT <= 0 && strideSpeed <= 12) {
+            if (this.wasMoving && a.onGround && a.rollT <= 0 && strideSpeed <= 14) {
+                this.brakeTimer = BRAKE_DURATION;
                 outCues.push({
-                    x: a.x + f * a.w * 0.22,
+                    x: a.x + f * a.w * 0.24,
                     y: a.y,
                     depth: a.depth,
                     facing: f,
                     kind: "brake",
-                    strength: 0.85,
+                    strength: clamp(this.prevSpeed / 220, 0.55, 1.0),
                 });
             }
             this.lastStrideHalf = -1;
         }
-        this.wasMoving = movingFast && strideEffort > 0.5;
+        this.wasMoving = movingFast && strideEffort > 0.45;
+        this.prevSpeed = strideSpeed;
+        this.prevMoveSign = moveSign;
 
-        // 待机与掩体独立累计（一旦运动/离地/翻滚则清零，确保回到待机首帧稳落索引 0）
+        // 待机与掩体计时（一动即清零，确保回到待机首帧精准落回 soldier_idle 回归锚点）
         if (a.alive && a.onGround && !a.crouch && !isCovering && a.rollT <= 0 && strideSpeed <= 8 && strideEffort <= 0.001) {
             this.idleTime += dt;
         } else {
             this.idleTime = 0;
         }
-
         if (isCovering && a.alive) {
             this.coverTime += dt;
         } else {
             this.coverTime = 0;
         }
 
-        if (this.turnTimer > 0) {
-            this.turnTimer = Math.max(0, this.turnTimer - dt);
-        }
-        if (this.jumpTimer > 0) {
-            this.jumpTimer = Math.max(0, this.jumpTimer - dt);
-        }
-        if (this.landTimer > 0) {
-            this.landTimer = Math.max(0, this.landTimer - dt);
-        }
-        if (this.recoilTimer > 0) {
-            this.recoilTimer = Math.max(0, this.recoilTimer - dt);
-        }
+        // 衰减全部次级物理计时器
+        if (this.turnTimer > 0) this.turnTimer = Math.max(0, this.turnTimer - dt);
+        if (this.turnSkidTimer > 0) this.turnSkidTimer = Math.max(0, this.turnSkidTimer - dt);
+        if (this.brakeTimer > 0) this.brakeTimer = Math.max(0, this.brakeTimer - dt);
+        if (this.jumpTimer > 0) this.jumpTimer = Math.max(0, this.jumpTimer - dt);
+        if (this.landTimer > 0) this.landTimer = Math.max(0, this.landTimer - dt);
+        if (this.recoilTimer > 0) this.recoilTimer = Math.max(0, this.recoilTimer - dt);
+        if (this.recoilSpring > 0) this.recoilSpring = Math.max(0, this.recoilSpring - dt / 0.14);
+        if (this.aimHoldTimer > 0) this.aimHoldTimer = Math.max(0, this.aimHoldTimer - dt);
         if (this.hitTimer > 0) {
             this.hitTimer = Math.max(0, this.hitTimer - dt);
+            this.hitJitterPhase += dt * 58;
+        }
+
+        // 刷新 HFSM 显式状态标签
+        if (this.hitTimer > 0.08) {
+            this.locoState = "hit";
+        } else if (a.rollT > 0) {
+            this.locoState = "slide";
+        } else if (isCovering) {
+            this.locoState = "cover";
+        } else if (a.crouch) {
+            this.locoState = "crouch";
+        } else if (!a.onGround) {
+            if (a.vy > 75) {
+                this.locoState = "jump_rise";
+            } else if (a.vy > -75) {
+                this.locoState = "jump_apex";
+            } else {
+                this.locoState = "fall";
+            }
+        } else if (this.landTimer > 0.03) {
+            this.locoState = this.landMoving ? "land_run" : "land_idle";
+        } else if (this.turnSkidTimer > 0) {
+            this.locoState = "turn_skid";
+        } else if (this.brakeTimer > 0 && strideSpeed <= 12) {
+            this.locoState = "brake";
+        } else if (strideSpeed > 8) {
+            this.locoState = strideEffort < 0.85 ? "run_start" : "run";
+        } else {
+            this.locoState = "idle";
         }
     }
 
-    /** 进入/维持某个离散状态时刷新该状态的局部播放时间 */
     trackState(key: string, dt: number): number {
         if (this.stateKey !== key) {
             this.stateKey = key;
@@ -242,7 +389,7 @@ export class ActorMotionState {
         return this.stateTime;
     }
 
-    /** 采样当前帧的次级物理形变（缩放/位移/微倾/受击闪白） */
+    /** 采样体积守恒挤压拉伸与次级物理修饰（scaleX * scaleY ≈ 1） */
     sampleJuice(ppu: number): JuiceTransform {
         let offsetX = 0;
         let offsetY = 0;
@@ -251,38 +398,65 @@ export class ActorMotionState {
         let angleOffset = 0;
         let hitFlash = 0;
 
+        // 1. 转向弹性压缩 + 高速急转拧腰反倾
         if (this.turnTimer > 0) {
             const k = this.turnTimer / TURN_DURATION;
             const s = Math.sin(k * Math.PI * 0.5);
-            scaleXMul *= 1 - 0.20 * s;
-            scaleYMul *= 1 + 0.04 * s;
+            scaleXMul *= 1 - 0.18 * s;
+            scaleYMul *= 1 + 0.07 * s;
         }
+        if (this.turnSkidTimer > 0) {
+            const k = this.turnSkidTimer / TURN_SKID_DURATION;
+            const s = Math.sin(k * Math.PI);
+            angleOffset -= this.facing * 5.8 * s;
+            scaleXMul *= 1 + 0.05 * s;
+            scaleYMul *= 1 - 0.05 * s;
+        }
+        // 2. 急停刹步微后仰（不改贴图矩形，仅施加真实惯性制动感）
+        if (this.brakeTimer > 0) {
+            const k = this.brakeTimer / BRAKE_DURATION;
+            const s = Math.sin(k * Math.PI * 0.85);
+            angleOffset -= this.facing * 4.4 * s;
+            scaleXMul *= 1 + 0.04 * s;
+            scaleYMul *= 1 - 0.04 * s;
+        }
+        // 3. 起跳体积守恒拉伸
         if (this.jumpTimer > 0) {
             const k = this.jumpTimer / JUMP_DURATION;
             const s = Math.sin(k * Math.PI);
-            scaleXMul *= 1 - 0.08 * s;
-            scaleYMul *= 1 + 0.09 * s;
+            scaleXMul *= 1 - 0.10 * s;
+            scaleYMul *= 1 + 0.11 * s;
         }
+        // 4. 落地体积守恒压缩缓冲（按着地冲击速度动态映射）
         if (this.landTimer > 0) {
-            const k = this.landTimer / LAND_DURATION;
+            const k = this.landTimer / Math.max(0.01, this.landDuration);
             const s = Math.sin(k * Math.PI);
             const str = this.landStrength;
-            scaleXMul *= 1 + 0.12 * s * str;
-            scaleYMul *= 1 - 0.11 * s * str;
+            const mag = this.landMoving ? 0.10 : 0.15;
+            scaleXMul *= 1 + mag * s * str;
+            scaleYMul *= 1 - (mag * 0.92) * s * str;
+            if (this.landMoving) {
+                angleOffset += this.facing * 3.8 * s * str;
+            }
         }
+        // 5. 射击后坐冲量（与独立持铳手臂弹簧协同）
         if (this.recoilTimer > 0) {
             const k = this.recoilTimer / RECOIL_DURATION;
             const punch = k * k;
-            offsetX -= this.recoilDir * 4.2 * punch * ppu;
-            angleOffset -= this.recoilDir * 3.2 * punch;
-            scaleXMul *= 1 - 0.04 * punch;
-            scaleYMul *= 1 + 0.03 * punch;
+            offsetX -= this.recoilDir * 3.6 * punch * ppu;
+            angleOffset -= this.recoilDir * 2.8 * punch;
+            scaleXMul *= 1 - 0.035 * punch;
+            scaleYMul *= 1 + 0.035 * punch;
         }
+        // 6. 受击闪白 + 高频微震颤 + 后仰击退
         if (this.hitTimer > 0) {
             const k = this.hitTimer / HIT_DURATION;
-            hitFlash = k > 0.55 ? 1 : k / 0.55;
-            offsetX -= this.hitDir * 3.6 * k * ppu;
-            angleOffset -= this.hitDir * 6.5 * Math.sin(k * Math.PI);
+            hitFlash = k > 0.58 ? 1 : k / 0.58;
+            const jitter = k > 0.52 ? Math.sin(this.hitJitterPhase) * 2.0 * ppu : 0;
+            offsetX += -this.hitDir * 4.2 * k * ppu + jitter;
+            angleOffset -= this.hitDir * 7.2 * Math.sin(k * Math.PI);
+            scaleXMul *= 1 - 0.06 * k;
+            scaleYMul *= 1 + 0.06 * k;
         }
         return { offsetX, offsetY, scaleXMul, scaleYMul, angleOffset, hitFlash };
     }
@@ -295,12 +469,17 @@ export class EnemyAnimState {
     walkCycle = 0;
     alive = true;
     deathTime = 0;
+    deathSlideX = 0;
+    deathDir = 1;
+    corpseLanded = false;
     warnTime = 0;
+    warnMax = 36;
     wasWarn = false;
     swingTime = 0;
     wasSwing = false;
     hitTime = 0;
     hitFlash = 0;
+    hitJitterPhase = 0;
     idlePhase = 0;
 
     constructor(e: Enemy, index: number) {
@@ -310,7 +489,7 @@ export class EnemyAnimState {
         this.idlePhase = (index * 1.37) % 6.283;
     }
 
-    update(dt: number, e: Enemy): void {
+    update(dt: number, e: Enemy, playerX: number, outCues: FootstepCue[]): void {
         if (dt <= 0) {
             return;
         }
@@ -322,26 +501,49 @@ export class EnemyAnimState {
         this.prevX = e.x;
         this.prevDepth = depth;
 
-        if (e.alive && this.speed > 6) {
-            this.walkCycle = (this.walkCycle + dist / Math.max(34, e.h * 1.1)) % 1;
+        if (e.alive && this.speed > 5) {
+            this.walkCycle = (this.walkCycle + dist / Math.max(36, e.h * 0.95)) % 1;
         }
 
         if (!e.alive) {
             if (this.alive) {
                 this.alive = false;
                 this.deathTime = 0;
+                this.deathSlideX = 0;
+                this.deathDir = e.x >= playerX ? 1 : -1;
+                this.corpseLanded = false;
                 this.hitFlash = 1;
+                this.hitJitterPhase = 0;
             } else {
                 this.deathTime += dt;
+                // 倒地击退滑移（前 0.28s 阻尼滑退约 14 世界单位，倒地瞬间扬起尘烟！）
+                if (this.deathTime < 0.30) {
+                    const decay = 1 - this.deathTime / 0.30;
+                    this.deathSlideX += this.deathDir * 82 * decay * dt;
+                    this.hitJitterPhase += dt * 62;
+                } else if (!this.corpseLanded) {
+                    this.corpseLanded = true;
+                    outCues.push({
+                        x: e.x + this.deathSlideX,
+                        y: e.y,
+                        depth,
+                        facing: this.deathDir,
+                        kind: "land",
+                        strength: 0.72,
+                    });
+                }
             }
         } else {
             this.alive = true;
             this.deathTime = 0;
+            this.deathSlideX = 0;
+            this.corpseLanded = false;
         }
 
         if (e.warnT > 0) {
             if (!this.wasWarn) {
                 this.warnTime = 0;
+                this.warnMax = Math.max(12, e.warnT);
                 this.wasWarn = true;
             } else {
                 this.warnTime += dt;
@@ -366,10 +568,11 @@ export class EnemyAnimState {
 
         if (e.hitT > 0) {
             this.hitTime += dt;
-            this.hitFlash = Math.min(1, e.hitT * 2.5);
+            this.hitFlash = Math.min(1, e.hitT * 2.8);
+            this.hitJitterPhase += dt * 64;
         } else {
             this.hitTime = 0;
-            this.hitFlash = Math.max(0, this.hitFlash - dt * 5.0);
+            this.hitFlash = Math.max(0, this.hitFlash - dt * 5.2);
         }
     }
 }
@@ -379,6 +582,8 @@ export class ActorAnimController {
     readonly partner = new ActorMotionState();
     enemies: EnemyAnimState[] = [];
     footstepCues: FootstepCue[] = [];
+    slideGhosts: SlideAfterimage[] = [];
+    private ghostSpawnCd = 0;
     scavCycle = 0;
     prevScavX = 0;
     dogCycle = 0;
@@ -392,6 +597,8 @@ export class ActorAnimController {
             this.enemies.push(new EnemyAnimState(p.enemies[i], i));
         }
         this.footstepCues = [];
+        this.slideGhosts = [];
+        this.ghostSpawnCd = 0;
         this.scavCycle = 0;
         this.prevScavX = p.scavX;
         this.dogCycle = 0;
@@ -402,6 +609,43 @@ export class ActorAnimController {
         const out = this.footstepCues;
         this.footstepCues = [];
         return out;
+    }
+
+    /** 维护周戍滑铲暗靛叠影残影队列 */
+    updateSlideGhosts(dt: number, a: Actor, active: boolean, progress: number): void {
+        if (dt <= 0) {
+            return;
+        }
+        if (active && progress >= 0.08 && progress <= 0.78) {
+            this.ghostSpawnCd -= dt;
+            if (this.ghostSpawnCd <= 0) {
+                if (this.slideGhosts.length >= 4) {
+                    this.slideGhosts.shift();
+                }
+                this.slideGhosts.push({
+                    x: a.x,
+                    y: a.y,
+                    depth: a.depth,
+                    facing: a.facing >= 0 ? 1 : -1,
+                    progress,
+                    life: 0.16,
+                    maxLife: 0.16,
+                });
+                this.ghostSpawnCd = 0.040;
+            }
+        } else {
+            this.ghostSpawnCd = 0;
+        }
+        let w = 0;
+        for (let i = 0; i < this.slideGhosts.length; i++) {
+            const g = this.slideGhosts[i];
+            g.life -= dt;
+            if (g.life > 0) {
+                this.slideGhosts[w] = g;
+                w += 1;
+            }
+        }
+        this.slideGhosts.length = w;
     }
 
     updateEnemiesAndNpcs(dt: number, p: Play): void {
@@ -415,10 +659,9 @@ export class ActorAnimController {
             }
         }
         for (let i = 0; i < p.enemies.length; i++) {
-            this.enemies[i].update(dt, p.enemies[i]);
+            this.enemies[i].update(dt, p.enemies[i], p.player.x, this.footstepCues);
         }
 
-        // 村口拾荒者步态相位
         const scavDist = Math.abs(p.scavX - this.prevScavX);
         this.prevScavX = p.scavX;
         if (scavDist > 0.05) {
@@ -426,11 +669,10 @@ export class ActorAnimController {
             this.scavCycle = (this.scavCycle + scavDist / stride) % 1;
         }
 
-        // 森林猎犬四足奔袭相位
         const dogDist = Math.abs(p.dogX - this.prevDogX);
         this.prevDogX = p.dogX;
         if (dogDist > 0.05) {
-            const stride = p.dogState === "chase" ? 48 : 34;
+            const stride = p.dogState === "chase" ? 54 : 36;
             this.dogCycle = (this.dogCycle + dogDist / stride) % 1;
         }
     }

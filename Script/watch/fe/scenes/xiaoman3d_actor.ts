@@ -65,6 +65,12 @@ export class Xiaoman3DActor {
 
     private yawDeg = 58;
     private targetYawDeg = 58;
+    private rollDeg = 0;
+    private pitchDeg = 0;
+    private scaleY = 1;
+    private scaleVel = 0;
+    private wasOnGround = true;
+    private prevHorizSpeed = 0;
     private currentAnim = "";
     private animLoop = true;
     private lastRoomKey = "";
@@ -138,6 +144,12 @@ export class Xiaoman3DActor {
             // 默认 3/4 朝右偏镜头视角，入场即见正侧脸、红袄与斜挎包
             this.yawDeg = a.facing >= 0 ? 58 : -58;
             this.targetYawDeg = this.yawDeg;
+            this.rollDeg = 0;
+            this.pitchDeg = 0;
+            this.scaleY = 1;
+            this.scaleVel = 0;
+            this.wasOnGround = a.onGround;
+            this.prevHorizSpeed = 0;
         }
 
         const paused = p.paused || dt <= 0;
@@ -191,18 +203,52 @@ export class Xiaoman3DActor {
         }
         this.prevDogState = p.dogState;
 
-        // 1. 计算目标 3D 朝向（支持前后左右四向及 360° 任意斜向）
+        // 1. 计算目标 3D 朝向 + 弯道侧倾（Turn Banking）+ 加减速重心微倾 + 起跳落地守恒弹性
         this.targetYawDeg = this.computeTargetYaw(p, horizSpeed);
         if (!paused) {
             const diff = shortestDeltaDeg(this.yawDeg, this.targetYawDeg);
             const turnRate = Math.min(1, safeDt * 13.5);
-            this.yawDeg = wrapAngleDeg(this.yawDeg + diff * turnRate);
+            const stepYaw = diff * turnRate;
+            this.yawDeg = wrapAngleDeg(this.yawDeg + stepYaw);
+
+            // 弯道侧倾：随角速度自然压弯 ±9°，停步即回正
+            const yawVel = safeDt > 0.0005 ? stepYaw / safeDt : 0;
+            const speedGain = Math.min(1, horizSpeed / 120);
+            const targetRoll = Math.max(-9, Math.min(9, -yawVel * 0.032 * speedGain));
+            this.rollDeg += (targetRoll - this.rollDeg) * Math.min(1, safeDt * 14);
+
+            // 加速度前倾 / 急停轻微后仰
+            const accel = safeDt > 0.0005 ? (horizSpeed - this.prevHorizSpeed) / safeDt : 0;
+            const targetPitch = a.onGround && !p.gripping && !a.crouch
+                ? Math.max(-6, Math.min(5, accel * 0.008))
+                : 0;
+            this.pitchDeg += (targetPitch - this.pitchDeg) * Math.min(1, safeDt * 12);
+            this.prevHorizSpeed = horizSpeed;
+
+            // 起跳拉长 / 落地缓冲压缩（体积守恒阻尼弹簧）
+            if (this.wasOnGround && !a.onGround && a.vy > 30) {
+                this.scaleY = 1.12;
+                this.scaleVel = 0.6;
+            } else if (!this.wasOnGround && a.onGround) {
+                this.scaleY = 0.86;
+                this.scaleVel = -1.2;
+            }
+            this.wasOnGround = a.onGround;
+            const spForce = (1.0 - this.scaleY) * 190 - this.scaleVel * 22;
+            this.scaleVel += spForce * safeDt;
+            this.scaleY = Math.max(0.82, Math.min(1.16, this.scaleY + this.scaleVel * safeDt));
+            if (Math.abs(this.scaleY - 1) < 0.002 && Math.abs(this.scaleVel) < 0.01) {
+                this.scaleY = 1;
+                this.scaleVel = 0;
+            }
         }
 
-        // 2. 更新世界位置与朝向（1 glTF unit = 100 game units, gltf_z = -depth/100）
+        // 2. 更新世界位置、朝向与体积守恒弹性尺度（1 glTF unit = 100 game units, gltf_z = -depth/100）
         this.pivot.position = Vec3(a.x / 100, a.y / 100, -a.depth / 100);
         if (this.model !== undefined) {
-            this.model.angles = Vec3(0, this.yawDeg * YAW_SIGN, 0);
+            this.model.angles = Vec3(this.pitchDeg, this.yawDeg * YAW_SIGN, this.rollDeg);
+            const xzScale = 1.0 / Math.sqrt(Math.max(0.75, this.scaleY));
+            this.model.scale = Vec3(xzScale, this.scaleY, xzScale);
         }
 
         // 3. 桌底/暗拱内略微增强小满近身补光，保持暗处亮色主角高可读性

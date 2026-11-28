@@ -205,18 +205,29 @@ export class VfxSystem {
         }
     }
 
-    /** 根据后端边沿事件生成对应 ICEY 打击与交互特效 */
-    ingest(ev: FrameEvents, p: Play, cam: CameraDirector): void {
+    /** 纯表现层顿帧是否处于激活期（供 frontend 同步冻结角色动画与粒子，形成扎实打击顿挫感） */
+    isHitstopped(): boolean {
+        return this.visualHitstop > 0;
+    }
+
+    /** 根据后端边沿事件生成对应打击与交互特效（含方向性镜头回座与真枪口锚定） */
+    ingest(ev: FrameEvents, p: Play, cam: CameraDirector, muzzleOverride?: { x: number; y: number }): void {
         if (ev.roomChanged) {
             this.reset();
         }
 
         if (ev.shotFired && ev.shotTrace !== undefined) {
-            this.spawnShot(ev.shotTrace);
+            this.spawnShot(ev.shotTrace, muzzleOverride);
             this.crosshairKick = 12;
-            cam.addShake(ev.shotHit ? 6.5 : 3.2);
+            const sdx = ev.shotTrace.x1 - ev.shotTrace.x0;
+            const sdy = ev.shotTrace.y1 - ev.shotTrace.y0;
+            const slen = Math.max(1, Math.sqrt(sdx * sdx + sdy * sdy));
+            const ux = sdx / slen;
+            const uy = sdy / slen;
+            cam.addShake(ev.shotHit ? 5.8 : 2.8);
+            cam.addKick(-ux * (ev.shotHit ? 5.5 : 3.4), -uy * (ev.shotHit ? 3.0 : 1.6));
             if (ev.shotHit) {
-                this.visualHitstop = 0.045;
+                this.visualHitstop = Math.max(this.visualHitstop, 0.036);
             }
         }
 
@@ -224,6 +235,9 @@ export class VfxSystem {
             this.spawnBurst(ev.enemyKilledX, ev.enemyKilledY, 14, PALETTE.sealRedBright, 175);
             this.spawnBurst(ev.enemyKilledX, ev.enemyKilledY, 7, PALETTE.amberDim, 130);
             this.rings.push({ x: ev.enemyKilledX, y: ev.enemyKilledY, maxR: 40, life: 0.34, maxLife: 0.34, color: PALETTE.sealRed });
+            const kdir = ev.enemyKilledX >= p.player.x ? 1 : -1;
+            cam.addKick(kdir * 5.2, 1.4);
+            this.visualHitstop = Math.max(this.visualHitstop, 0.048);
         }
 
         if (ev.coverDeflect) {
@@ -243,13 +257,15 @@ export class VfxSystem {
             }
             this.spawnBurst(this.deflectX, this.deflectY, 8, PALETTE.amberDim, 115);
             cam.addShake(2.6);
+            cam.addKick(-p.player.facing * 2.2, 1.0);
         }
 
         if (ev.playerHit) {
             this.hitVignette = 1.0;
             this.spawnBurst(p.player.x, p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55, 14, PALETTE.sealRedBright, 185);
-            cam.addShake(10);
-            this.visualHitstop = 0.055;
+            cam.addShake(9.2);
+            cam.addKick(-p.player.facing * 7.5, -2.5);
+            this.visualHitstop = Math.max(this.visualHitstop, 0.050);
         }
 
         if (ev.rollStarted) {
@@ -285,13 +301,15 @@ export class VfxSystem {
         }
     }
 
-    private spawnShot(t: Trace): void {
+    private spawnShot(t: Trace, muzzleOverride?: { x: number; y: number }): void {
+        const mx = muzzleOverride !== undefined ? muzzleOverride.x : t.x0;
+        const my = muzzleOverride !== undefined ? muzzleOverride.y : t.y0;
         this.tracers.push({
-            x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1,
+            x0: mx, y0: my, x1: t.x1, y1: t.y1,
             hit: t.hit, life: 0.16, maxLife: 0.16,
         });
         this.plumes.push({
-            x: t.x0, y: t.y0, dir: t.x1 >= t.x0 ? 1 : -1,
+            x: mx, y: my, dir: t.x1 >= mx ? 1 : -1,
             life: 0.44, maxLife: 0.44,
         });
         this.bursts.push({
@@ -299,7 +317,7 @@ export class VfxSystem {
             life: 0.28, maxLife: 0.28,
         });
         // 枪口火药火星 + 落点碎屑/暗朱溅星
-        this.spawnBurst(t.x0, t.y0, 5, PALETTE.amberCore, 105);
+        this.spawnBurst(mx, my, 5, PALETTE.amberCore, 105);
         this.spawnBurst(t.x1, t.y1, t.hit ? 9 : 6, t.hit ? PALETTE.sealRedBright : PALETTE.amberDim, 130);
     }
 

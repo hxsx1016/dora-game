@@ -44,6 +44,9 @@ export class CameraDirector {
     shakeX = 0;
     shakeY = 0;
     private shakePhase = 0;
+    /** 方向性打击/射击冲击偏移（弹簧阻尼回正，单位：屏幕像素） */
+    private kickX = 0;
+    private kickY = 0;
     /** 可选的双对齐点镜头锁定；切房/重试 snap() 时自动清空 */
     private anchorLock: CameraAnchorLock | undefined;
 
@@ -70,6 +73,8 @@ export class CameraDirector {
         this.shakeAmp = 0;
         this.shakeX = 0;
         this.shakeY = 0;
+        this.kickX = 0;
+        this.kickY = 0;
         this.x = p.player.x + p.player.facing * 42;
         this.y = this.targetCamY(p);
         this.recomputeMetrics(p, w, h);
@@ -84,12 +89,20 @@ export class CameraDirector {
         }
     }
 
+    /** 施加方向性镜头微冲（射击反坐 / 命中冲击，极速阻尼回正，提升拳拳到肉层次感） */
+    addKick(dx: number, dy: number): void {
+        this.kickX = Math.max(-14, Math.min(14, this.kickX + dx));
+        this.kickY = Math.max(-10, Math.min(10, this.kickY + dy));
+    }
+
     /** 每帧推进镜头前瞻、缩放、震屏与边界钳制 */
     update(dt: number, p: Play, w: number, h: number): void {
         if (this.anchorLock !== undefined) {
             this.shakeAmp = 0;
             this.shakeX = 0;
             this.shakeY = 0;
+            this.kickX = 0;
+            this.kickY = 0;
             this.recomputeMetrics(p, w, h);
             return;
         }
@@ -157,16 +170,22 @@ export class CameraDirector {
         this.x += (tx - this.x) * followK;
         this.y += (ty - this.y) * Math.min(1, dt * 5.0);
 
-        // 震屏衰减
+        // 震屏与方向性微冲合成衰减
+        const kickDecay = Math.max(0, 1 - dt * 16.5);
+        this.kickX *= kickDecay;
+        this.kickY *= kickDecay;
+        if (Math.abs(this.kickX) < 0.05) this.kickX = 0;
+        if (Math.abs(this.kickY) < 0.05) this.kickY = 0;
+
         if (this.shakeAmp > 0.08) {
             this.shakePhase += dt * 68;
-            this.shakeX = Math.sin(this.shakePhase * 1.3) * this.shakeAmp;
-            this.shakeY = Math.cos(this.shakePhase * 1.7) * this.shakeAmp * 0.72;
+            this.shakeX = Math.sin(this.shakePhase * 1.3) * this.shakeAmp + this.kickX;
+            this.shakeY = Math.cos(this.shakePhase * 1.7) * this.shakeAmp * 0.72 + this.kickY;
             this.shakeAmp *= Math.max(0, 1 - dt * 11.5);
         } else {
             this.shakeAmp = 0;
-            this.shakeX = 0;
-            this.shakeY = 0;
+            this.shakeX = this.kickX;
+            this.shakeY = this.kickY;
         }
 
         this.recomputeMetrics(p, w, h);
