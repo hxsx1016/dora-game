@@ -55,7 +55,7 @@ function VfxSystem.prototype.initAmbient(self) -- 146
 	do -- 148
 		i = 0 -- 149
 		while i < AMBIENT_COUNT do -- 149
-			local ____self_motes_0 = self.motes -- 150
+			local ____self_motes_0 = self.motes -- 149
 			____self_motes_0[#____self_motes_0 + 1] = { -- 150
 				fx = self:rand(), -- 151
 				fy = self:rand(), -- 152
@@ -85,12 +85,12 @@ function VfxSystem.prototype.ingestFootsteps(self, cues) -- 175
 		local i = 0 -- 176
 		while i < #cues do -- 176
 			local c = cues[i + 1] -- 177
-			if #self.stepDusts >= 26 then -- 178
+			if #self.stepDusts >= 26 then -- 177
 				table.remove(self.stepDusts, 1) -- 179
 			end -- 179
 			local wide = c.kind == "land" or c.kind == "brake" -- 181
 			local maxLife = c.kind == "land" and 0.34 or (c.kind == "brake" and 0.28 or 0.22) -- 182
-			local ____self_stepDusts_1 = self.stepDusts -- 183
+			local ____self_stepDusts_1 = self.stepDusts -- 182
 			____self_stepDusts_1[#____self_stepDusts_1 + 1] = { -- 183
 				x = c.x, -- 184
 				y = c.y, -- 185
@@ -101,8 +101,8 @@ function VfxSystem.prototype.ingestFootsteps(self, cues) -- 175
 				scale = (wide and 1.15 or 0.78) * math.max(0.6, c.strength), -- 190
 				wide = wide -- 191
 			} -- 191
-			if c.kind == "land" then -- 193
-				local ____self_stepDusts_2 = self.stepDusts -- 194
+			if c.kind == "land" then -- 191
+				local ____self_stepDusts_2 = self.stepDusts -- 191
 				____self_stepDusts_2[#____self_stepDusts_2 + 1] = { -- 194
 					x = c.x + c.facing * 8, -- 195
 					y = c.y, -- 196
@@ -118,805 +118,824 @@ function VfxSystem.prototype.ingestFootsteps(self, cues) -- 175
 		end -- 176
 	end -- 176
 end -- 175
-function VfxSystem.prototype.ingest(self, ev, p, cam) -- 209
-	if ev.roomChanged then -- 210
-		self:reset() -- 211
-	end -- 211
-	if ev.shotFired and ev.shotTrace ~= nil then -- 214
-		self:spawnShot(ev.shotTrace) -- 215
-		self.crosshairKick = 12 -- 216
-		cam:addShake(ev.shotHit and 6.5 or 3.2) -- 217
-		if ev.shotHit then -- 218
-			self.visualHitstop = 0.045 -- 219
-		end -- 219
-	end -- 219
-	if ev.enemyKilledX > -5000 then -- 223
-		self:spawnBurst( -- 224
-			ev.enemyKilledX, -- 224
-			ev.enemyKilledY, -- 224
-			14, -- 224
-			PALETTE.sealRedBright, -- 224
-			175 -- 224
-		) -- 224
-		self:spawnBurst( -- 225
-			ev.enemyKilledX, -- 225
-			ev.enemyKilledY, -- 225
-			7, -- 225
-			PALETTE.amberDim, -- 225
-			130 -- 225
-		) -- 225
-		local ____self_rings_3 = self.rings -- 226
-		____self_rings_3[#____self_rings_3 + 1] = { -- 226
-			x = ev.enemyKilledX, -- 226
-			y = ev.enemyKilledY, -- 226
-			maxR = 40, -- 226
-			life = 0.34, -- 226
-			maxLife = 0.34, -- 226
-			color = PALETTE.sealRed -- 226
-		} -- 226
-	end -- 226
-	if ev.coverDeflect then -- 229
-		self.deflectFlash = 1 -- 230
-		self.deflectX = p.player.x + p.player.facing * 16 -- 231
-		self.deflectY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.48 -- 232
-		local nearest = 48 -- 233
-		for ____, solid in ipairs(p.room.solids) do -- 234
-			local edge = p.player.x < solid.x and solid.x or solid.x + solid.w -- 235
-			local gap = math.abs(p.player.x - edge) -- 236
-			if not solid.passable and not solid.decorative and solid.y <= p.player.y + 2 and solid.h <= 64 and gap < nearest and overlapsDepth(p.player.depth, solid.depth, ACTOR_DEPTH_HALF) then -- 237
-				nearest = gap -- 239
-				self.deflectX = edge -- 240
-				local ____solid_y_6 = solid.y -- 241
-				local ____opt_4 = solid.depth -- 241
-				self.deflectY = ____solid_y_6 + (____opt_4 and ____opt_4.min or 0) * DEPTH_Y_SCALE + solid.h * 0.86 -- 241
-			end -- 241
-		end -- 241
-		self:spawnBurst( -- 244
-			self.deflectX, -- 244
-			self.deflectY, -- 244
-			8, -- 244
-			PALETTE.amberDim, -- 244
-			115 -- 244
-		) -- 244
-		cam:addShake(2.6) -- 245
-	end -- 245
-	if ev.playerHit then -- 248
-		self.hitVignette = 1 -- 249
-		self:spawnBurst( -- 250
-			p.player.x, -- 250
-			p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55, -- 250
-			14, -- 250
-			PALETTE.sealRedBright, -- 250
-			185 -- 250
-		) -- 250
-		cam:addShake(10) -- 251
-		self.visualHitstop = 0.055 -- 252
-	end -- 252
-	if ev.rollStarted then -- 255
-		self:spawnBurst( -- 256
-			p.player.x, -- 256
-			p.player.y + p.player.depth * DEPTH_Y_SCALE + 4, -- 256
-			7, -- 256
-			PALETTE.textDim, -- 256
-			82 -- 256
-		) -- 256
-	end -- 256
-	if ev.knockPulse then -- 259
-		local ____self_rings_7 = self.rings -- 260
-		____self_rings_7[#____self_rings_7 + 1] = { -- 260
-			x = ev.knockX, -- 260
-			y = ev.knockY, -- 260
-			maxR = 52, -- 260
-			life = 0.55, -- 260
-			maxLife = 0.55, -- 260
-			color = PALETTE.amber -- 260
-		} -- 260
-		local ____self_rings_8 = self.rings -- 261
-		____self_rings_8[#____self_rings_8 + 1] = { -- 261
-			x = ev.knockX, -- 261
-			y = ev.knockY, -- 261
-			maxR = 32, -- 261
-			life = 0.38, -- 261
-			maxLife = 0.38, -- 261
-			color = PALETTE.xuanWarm -- 261
-		} -- 261
-	end -- 261
-	if ev.bottleLanded then -- 264
-		local ly = ev.bottleLandY -- 265
-		local isBrick = p.room.brickX ~= nil and math.abs(ev.bottleLandX - p.room.brickX) <= 36 -- 266
-		local ringCol = isBrick and PALETTE.amber or PALETTE.emerald -- 267
-		local ____self_rings_9 = self.rings -- 268
-		____self_rings_9[#____self_rings_9 + 1] = { -- 268
-			x = ev.bottleLandX, -- 268
-			y = ly + 4, -- 268
-			maxR = isBrick and 96 or 38, -- 268
-			life = 0.85, -- 268
-			maxLife = 0.85, -- 268
-			color = ringCol -- 268
-		} -- 268
-		local ____self_rings_10 = self.rings -- 269
-		____self_rings_10[#____self_rings_10 + 1] = { -- 269
-			x = ev.bottleLandX, -- 269
-			y = ly + 4, -- 269
-			maxR = isBrick and 62 or 22, -- 269
-			life = 0.52, -- 269
-			maxLife = 0.52, -- 269
-			color = PALETTE.xuanWarm -- 269
-		} -- 269
-		self:spawnBurst( -- 270
-			ev.bottleLandX, -- 270
-			ly + 6, -- 270
-			10, -- 270
-			PALETTE.amberDim, -- 270
-			120 -- 270
-		) -- 270
-		cam:addShake(isBrick and 3.5 or 1.5) -- 271
-	end -- 271
-	if ev.cartJustDocked then -- 274
-		local cx = p.cartAxle -- 275
-		local cy = p.room.cart.baseY + (p.room.cart.depth or 0) * DEPTH_Y_SCALE + 8 -- 276
-		local ____self_rings_11 = self.rings -- 277
-		____self_rings_11[#____self_rings_11 + 1] = { -- 277
-			x = cx, -- 277
-			y = cy, -- 277
-			maxR = 58, -- 277
-			life = 0.55, -- 277
-			maxLife = 0.55, -- 277
-			color = PALETTE.emerald -- 277
-		} -- 277
-		self:spawnBurst( -- 278
-			cx, -- 278
-			cy, -- 278
-			12, -- 278
-			PALETTE.amber, -- 278
-			115 -- 278
-		) -- 278
-		cam:addShake(4.8) -- 279
-	end -- 279
-	if ev.caughtTriggered then -- 282
-		self.hitVignette = 0.9 -- 283
-		cam:addShake(9) -- 284
-	end -- 284
+function VfxSystem.prototype.isHitstopped(self) -- 209
+	return self.visualHitstop > 0 -- 210
 end -- 209
-function VfxSystem.prototype.spawnShot(self, t) -- 288
-	local ____self_tracers_12 = self.tracers -- 289
-	____self_tracers_12[#____self_tracers_12 + 1] = { -- 289
-		x0 = t.x0, -- 290
-		y0 = t.y0, -- 290
-		x1 = t.x1, -- 290
-		y1 = t.y1, -- 290
-		hit = t.hit, -- 291
-		life = 0.16, -- 291
-		maxLife = 0.16 -- 291
-	} -- 291
-	local ____self_plumes_13 = self.plumes -- 293
-	____self_plumes_13[#____self_plumes_13 + 1] = { -- 293
-		x = t.x0, -- 294
-		y = t.y0, -- 294
-		dir = t.x1 >= t.x0 and 1 or -1, -- 294
-		life = 0.44, -- 295
-		maxLife = 0.44 -- 295
-	} -- 295
-	local ____self_bursts_14 = self.bursts -- 297
-	____self_bursts_14[#____self_bursts_14 + 1] = { -- 297
-		x = t.x1, -- 298
-		y = t.y1, -- 298
-		hit = t.hit, -- 298
-		life = 0.28, -- 299
-		maxLife = 0.28 -- 299
-	} -- 299
-	self:spawnBurst( -- 302
-		t.x0, -- 302
-		t.y0, -- 302
-		5, -- 302
-		PALETTE.amberCore, -- 302
-		105 -- 302
-	) -- 302
-	self:spawnBurst( -- 303
-		t.x1, -- 303
-		t.y1, -- 303
-		t.hit and 9 or 6, -- 303
-		t.hit and PALETTE.sealRedBright or PALETTE.amberDim, -- 303
-		130 -- 303
-	) -- 303
-end -- 288
-function VfxSystem.prototype.spawnBurst(self, wx, wy, count, color, speed) -- 306
-	local i = 0 -- 307
-	do -- 307
-		i = 0 -- 308
-		while i < count do -- 308
-			local a = self:rand() * math.pi * 2 -- 309
-			local s = speed * (0.35 + self:rand() * 0.85) -- 310
-			local life = 0.22 + self:rand() * 0.26 -- 311
-			local ____self_sparks_15 = self.sparks -- 312
-			____self_sparks_15[#____self_sparks_15 + 1] = { -- 312
-				x = wx, -- 313
-				y = wy, -- 313
-				vx = math.cos(a) * s, -- 314
-				vy = math.sin(a) * s + 35, -- 315
-				life = life, -- 316
-				maxLife = life, -- 316
-				size = 1.8 + self:rand() * 2.4, -- 317
-				color = color -- 318
-			} -- 318
-			i = i + 1 -- 308
-		end -- 308
-	end -- 308
-end -- 306
-function VfxSystem.prototype.update(self, dt, ambient) -- 323
-	if self.visualHitstop > 0 then -- 324
-		self.visualHitstop = math.max(0, self.visualHitstop - dt) -- 325
-		return -- 326
+function VfxSystem.prototype.ingest(self, ev, p, cam, muzzleOverride) -- 214
+	if ev.roomChanged then -- 214
+		self:reset() -- 216
+	end -- 216
+	if ev.shotFired and ev.shotTrace ~= nil then -- 216
+		self:spawnShot(ev.shotTrace, muzzleOverride) -- 220
+		self.crosshairKick = 12 -- 221
+		local sdx = ev.shotTrace.x1 - ev.shotTrace.x0 -- 222
+		local sdy = ev.shotTrace.y1 - ev.shotTrace.y0 -- 223
+		local slen = math.max( -- 224
+			1, -- 224
+			math.sqrt(sdx * sdx + sdy * sdy) -- 224
+		) -- 224
+		local ux = sdx / slen -- 225
+		local uy = sdy / slen -- 226
+		cam:addShake(ev.shotHit and 5.8 or 2.8) -- 227
+		cam:addKick(-ux * (ev.shotHit and 5.5 or 3.4), -uy * (ev.shotHit and 3 or 1.6)) -- 228
+		if ev.shotHit then -- 228
+			self.visualHitstop = math.max(self.visualHitstop, 0.036) -- 230
+		end -- 230
+	end -- 230
+	if ev.enemyKilledX > -5000 then -- 230
+		self:spawnBurst( -- 235
+			ev.enemyKilledX, -- 235
+			ev.enemyKilledY, -- 235
+			14, -- 235
+			PALETTE.sealRedBright, -- 235
+			175 -- 235
+		) -- 235
+		self:spawnBurst( -- 236
+			ev.enemyKilledX, -- 236
+			ev.enemyKilledY, -- 236
+			7, -- 236
+			PALETTE.amberDim, -- 236
+			130 -- 236
+		) -- 236
+		local ____self_rings_3 = self.rings -- 236
+		____self_rings_3[#____self_rings_3 + 1] = { -- 237
+			x = ev.enemyKilledX, -- 237
+			y = ev.enemyKilledY, -- 237
+			maxR = 40, -- 237
+			life = 0.34, -- 237
+			maxLife = 0.34, -- 237
+			color = PALETTE.sealRed -- 237
+		} -- 237
+		local kdir = ev.enemyKilledX >= p.player.x and 1 or -1 -- 238
+		cam:addKick(kdir * 5.2, 1.4) -- 239
+		self.visualHitstop = math.max(self.visualHitstop, 0.048) -- 240
+	end -- 240
+	if ev.coverDeflect then -- 240
+		self.deflectFlash = 1 -- 244
+		self.deflectX = p.player.x + p.player.facing * 16 -- 245
+		self.deflectY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.48 -- 246
+		local nearest = 48 -- 247
+		for ____, solid in ipairs(p.room.solids) do -- 248
+			local edge = p.player.x < solid.x and solid.x or solid.x + solid.w -- 249
+			local gap = math.abs(p.player.x - edge) -- 250
+			if not solid.passable and not solid.decorative and solid.y <= p.player.y + 2 and solid.h <= 64 and gap < nearest and overlapsDepth(p.player.depth, solid.depth, ACTOR_DEPTH_HALF) then -- 250
+				nearest = gap -- 253
+				self.deflectX = edge -- 254
+				local ____solid_y_6 = solid.y -- 255
+				local ____opt_4 = solid.depth -- 255
+				self.deflectY = ____solid_y_6 + (____opt_4 and ____opt_4.min or 0) * DEPTH_Y_SCALE + solid.h * 0.86 -- 255
+			end -- 255
+		end -- 255
+		self:spawnBurst( -- 258
+			self.deflectX, -- 258
+			self.deflectY, -- 258
+			8, -- 258
+			PALETTE.amberDim, -- 258
+			115 -- 258
+		) -- 258
+		cam:addShake(2.6) -- 259
+		cam:addKick(-p.player.facing * 2.2, 1) -- 260
+	end -- 260
+	if ev.playerHit then -- 260
+		self.hitVignette = 1 -- 264
+		self:spawnBurst( -- 265
+			p.player.x, -- 265
+			p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55, -- 265
+			14, -- 265
+			PALETTE.sealRedBright, -- 265
+			185 -- 265
+		) -- 265
+		cam:addShake(9.2) -- 266
+		cam:addKick(-p.player.facing * 7.5, -2.5) -- 267
+		self.visualHitstop = math.max(self.visualHitstop, 0.05) -- 268
+	end -- 268
+	if ev.rollStarted then -- 268
+		self:spawnBurst( -- 272
+			p.player.x, -- 272
+			p.player.y + p.player.depth * DEPTH_Y_SCALE + 4, -- 272
+			7, -- 272
+			PALETTE.textDim, -- 272
+			82 -- 272
+		) -- 272
+	end -- 272
+	if ev.knockPulse then -- 272
+		local ____self_rings_7 = self.rings -- 272
+		____self_rings_7[#____self_rings_7 + 1] = { -- 276
+			x = ev.knockX, -- 276
+			y = ev.knockY, -- 276
+			maxR = 52, -- 276
+			life = 0.55, -- 276
+			maxLife = 0.55, -- 276
+			color = PALETTE.amber -- 276
+		} -- 276
+		local ____self_rings_8 = self.rings -- 276
+		____self_rings_8[#____self_rings_8 + 1] = { -- 277
+			x = ev.knockX, -- 277
+			y = ev.knockY, -- 277
+			maxR = 32, -- 277
+			life = 0.38, -- 277
+			maxLife = 0.38, -- 277
+			color = PALETTE.xuanWarm -- 277
+		} -- 277
+	end -- 277
+	if ev.bottleLanded then -- 277
+		local ly = ev.bottleLandY -- 281
+		local isBrick = p.room.brickX ~= nil and math.abs(ev.bottleLandX - p.room.brickX) <= 36 -- 282
+		local ringCol = isBrick and PALETTE.amber or PALETTE.emerald -- 283
+		local ____self_rings_9 = self.rings -- 283
+		____self_rings_9[#____self_rings_9 + 1] = { -- 284
+			x = ev.bottleLandX, -- 284
+			y = ly + 4, -- 284
+			maxR = isBrick and 96 or 38, -- 284
+			life = 0.85, -- 284
+			maxLife = 0.85, -- 284
+			color = ringCol -- 284
+		} -- 284
+		local ____self_rings_10 = self.rings -- 284
+		____self_rings_10[#____self_rings_10 + 1] = { -- 285
+			x = ev.bottleLandX, -- 285
+			y = ly + 4, -- 285
+			maxR = isBrick and 62 or 22, -- 285
+			life = 0.52, -- 285
+			maxLife = 0.52, -- 285
+			color = PALETTE.xuanWarm -- 285
+		} -- 285
+		self:spawnBurst( -- 286
+			ev.bottleLandX, -- 286
+			ly + 6, -- 286
+			10, -- 286
+			PALETTE.amberDim, -- 286
+			120 -- 286
+		) -- 286
+		cam:addShake(isBrick and 3.5 or 1.5) -- 287
+	end -- 287
+	if ev.cartJustDocked then -- 287
+		local cx = p.cartAxle -- 291
+		local cy = p.room.cart.baseY + (p.room.cart.depth or 0) * DEPTH_Y_SCALE + 8 -- 292
+		local ____self_rings_11 = self.rings -- 292
+		____self_rings_11[#____self_rings_11 + 1] = { -- 293
+			x = cx, -- 293
+			y = cy, -- 293
+			maxR = 58, -- 293
+			life = 0.55, -- 293
+			maxLife = 0.55, -- 293
+			color = PALETTE.emerald -- 293
+		} -- 293
+		self:spawnBurst( -- 294
+			cx, -- 294
+			cy, -- 294
+			12, -- 294
+			PALETTE.amber, -- 294
+			115 -- 294
+		) -- 294
+		cam:addShake(4.8) -- 295
+	end -- 295
+	if ev.caughtTriggered then -- 295
+		self.hitVignette = 0.9 -- 299
+		cam:addShake(9) -- 300
+	end -- 300
+end -- 214
+function VfxSystem.prototype.spawnShot(self, t, muzzleOverride) -- 304
+	local mx = muzzleOverride ~= nil and muzzleOverride.x or t.x0 -- 305
+	local my = muzzleOverride ~= nil and muzzleOverride.y or t.y0 -- 306
+	local ____self_tracers_12 = self.tracers -- 306
+	____self_tracers_12[#____self_tracers_12 + 1] = { -- 307
+		x0 = mx, -- 308
+		y0 = my, -- 308
+		x1 = t.x1, -- 308
+		y1 = t.y1, -- 308
+		hit = t.hit, -- 309
+		life = 0.16, -- 309
+		maxLife = 0.16 -- 309
+	} -- 309
+	local ____self_plumes_13 = self.plumes -- 309
+	____self_plumes_13[#____self_plumes_13 + 1] = { -- 311
+		x = mx, -- 312
+		y = my, -- 312
+		dir = t.x1 >= mx and 1 or -1, -- 312
+		life = 0.44, -- 313
+		maxLife = 0.44 -- 313
+	} -- 313
+	local ____self_bursts_14 = self.bursts -- 313
+	____self_bursts_14[#____self_bursts_14 + 1] = { -- 315
+		x = t.x1, -- 316
+		y = t.y1, -- 316
+		hit = t.hit, -- 316
+		life = 0.28, -- 317
+		maxLife = 0.28 -- 317
+	} -- 317
+	self:spawnBurst( -- 320
+		mx, -- 320
+		my, -- 320
+		5, -- 320
+		PALETTE.amberCore, -- 320
+		105 -- 320
+	) -- 320
+	self:spawnBurst( -- 321
+		t.x1, -- 321
+		t.y1, -- 321
+		t.hit and 9 or 6, -- 321
+		t.hit and PALETTE.sealRedBright or PALETTE.amberDim, -- 321
+		130 -- 321
+	) -- 321
+end -- 304
+function VfxSystem.prototype.spawnBurst(self, wx, wy, count, color, speed) -- 324
+	local i = 0 -- 325
+	do -- 325
+		i = 0 -- 326
+		while i < count do -- 326
+			local a = self:rand() * math.pi * 2 -- 327
+			local s = speed * (0.35 + self:rand() * 0.85) -- 328
+			local life = 0.22 + self:rand() * 0.26 -- 329
+			local ____self_sparks_15 = self.sparks -- 329
+			____self_sparks_15[#____self_sparks_15 + 1] = { -- 330
+				x = wx, -- 331
+				y = wy, -- 331
+				vx = math.cos(a) * s, -- 332
+				vy = math.sin(a) * s + 35, -- 333
+				life = life, -- 334
+				maxLife = life, -- 334
+				size = 1.8 + self:rand() * 2.4, -- 335
+				color = color -- 336
+			} -- 336
+			i = i + 1 -- 326
+		end -- 326
 	end -- 326
-	self.hitVignette = math.max(0, self.hitVignette - dt * 2.2) -- 328
-	self.deflectFlash = math.max(0, self.deflectFlash - dt * 3.2) -- 329
-	self.crosshairKick = math.max(0, self.crosshairKick - dt * 48) -- 330
-	local w = 0 -- 333
-	local i = 0 -- 334
-	do -- 334
-		i = 0 -- 335
-		while i < #self.tracers do -- 335
-			local tr = self.tracers[i + 1] -- 336
-			tr.life = tr.life - dt -- 337
-			if tr.life > 0 then -- 338
-				self.tracers[w + 1] = tr -- 339
-				w = w + 1 -- 340
-			end -- 340
-			i = i + 1 -- 335
-		end -- 335
-	end -- 335
-	__TS__ArraySetLength(self.tracers, w) -- 343
-	w = 0 -- 346
-	do -- 346
-		i = 0 -- 347
-		while i < #self.plumes do -- 347
-			local pl = self.plumes[i + 1] -- 348
-			pl.life = pl.life - dt -- 349
-			if pl.life > 0 then -- 350
-				pl.x = pl.x + pl.dir * 24 * dt * (pl.life / pl.maxLife) -- 351
-				pl.y = pl.y + 18 * dt -- 352
-				self.plumes[w + 1] = pl -- 353
-				w = w + 1 -- 354
-			end -- 354
-			i = i + 1 -- 347
-		end -- 347
-	end -- 347
-	__TS__ArraySetLength(self.plumes, w) -- 357
-	w = 0 -- 360
-	do -- 360
-		i = 0 -- 361
-		while i < #self.bursts do -- 361
-			local bu = self.bursts[i + 1] -- 362
-			bu.life = bu.life - dt -- 363
-			if bu.life > 0 then -- 364
-				self.bursts[w + 1] = bu -- 365
-				w = w + 1 -- 366
-			end -- 366
-			i = i + 1 -- 361
-		end -- 361
-	end -- 361
-	__TS__ArraySetLength(self.bursts, w) -- 369
-	w = 0 -- 372
-	do -- 372
-		i = 0 -- 373
-		while i < #self.sparks do -- 373
-			local sp = self.sparks[i + 1] -- 374
-			sp.life = sp.life - dt -- 375
-			if sp.life > 0 then -- 376
-				sp.vy = sp.vy - 420 * dt -- 377
-				sp.x = sp.x + sp.vx * dt -- 378
-				sp.y = sp.y + sp.vy * dt -- 379
-				if sp.y < 0 then -- 380
-					sp.y = 0 -- 381
-					sp.vy = -sp.vy * 0.35 -- 382
-					sp.vx = sp.vx * 0.7 -- 383
-				end -- 383
-				self.sparks[w + 1] = sp -- 385
-				w = w + 1 -- 386
-			end -- 386
-			i = i + 1 -- 373
-		end -- 373
-	end -- 373
-	__TS__ArraySetLength(self.sparks, w) -- 389
-	w = 0 -- 392
-	do -- 392
-		i = 0 -- 393
-		while i < #self.rings do -- 393
-			local rg = self.rings[i + 1] -- 394
-			rg.life = rg.life - dt -- 395
-			if rg.life > 0 then -- 396
-				self.rings[w + 1] = rg -- 397
-				w = w + 1 -- 398
-			end -- 398
-			i = i + 1 -- 393
-		end -- 393
-	end -- 393
-	__TS__ArraySetLength(self.rings, w) -- 401
-	w = 0 -- 404
-	do -- 404
-		i = 0 -- 405
-		while i < #self.stepDusts do -- 405
-			local sd = self.stepDusts[i + 1] -- 406
-			sd.life = sd.life - dt -- 407
-			if sd.life > 0 then -- 408
-				self.stepDusts[w + 1] = sd -- 409
-				w = w + 1 -- 410
-			end -- 410
-			i = i + 1 -- 405
-		end -- 405
-	end -- 405
-	__TS__ArraySetLength(self.stepDusts, w) -- 413
-	do -- 413
-		i = 0 -- 416
-		while i < #self.motes do -- 416
-			local m = self.motes[i + 1] -- 417
-			m.phase = m.phase + dt * 2 -- 418
-			if ambient == "drizzle" then -- 419
-				m.fx = m.fx - dt * 0.14 -- 420
-				m.fy = m.fy - dt * 0.72 -- 421
-			elseif ambient == "ash" then -- 422
-				m.fx = m.fx + (m.vx - 0.035) * dt -- 423
-				m.fy = m.fy + m.vy * 0.55 * dt -- 424
-			elseif ambient == "spores" then -- 425
-				m.fx = m.fx + math.sin(m.phase) * 0.015 * dt -- 426
-				m.fy = m.fy + math.cos(m.phase * 0.7) * 0.018 * dt -- 427
-			else -- 427
-				m.fx = m.fx + math.sin(m.phase * 0.6) * 0.01 * dt -- 429
-				m.fy = m.fy + 0.018 * dt -- 430
-			end -- 430
-			if m.fx < 0 then -- 432
-				m.fx = m.fx + 1 -- 432
-			end -- 432
-			if m.fx > 1 then -- 433
-				m.fx = m.fx - 1 -- 433
-			end -- 433
-			if m.fy < 0 then -- 434
-				m.fy = m.fy + 1 -- 434
-			end -- 434
-			if m.fy > 1 then -- 435
-				m.fy = m.fy - 1 -- 435
-			end -- 435
-			i = i + 1 -- 416
-		end -- 416
-	end -- 416
-end -- 323
-function VfxSystem.prototype.drawWorldVfx(self, fgGlow, assets, cam, depthEnabled) -- 440
-	if depthEnabled == nil then -- 444
-		depthEnabled = false -- 444
-	end -- 444
-	local muzzleLayer = depthEnabled and 5100 or 9 -- 446
-	local smokeLayer = depthEnabled and 5090 or 8 -- 447
-	local impactLayer = depthEnabled and 5100 or 9 -- 448
-	local deflectLayer = depthEnabled and 5090 or 8 -- 449
-	local ringLayer = depthEnabled and 5085 or 7 -- 450
-	local i = 0 -- 453
-	do -- 453
-		i = 0 -- 454
-		while i < #self.tracers do -- 454
-			local tr = self.tracers[i + 1] -- 455
-			local k = tr.life / tr.maxLife -- 456
-			local x0 = cam:sx(tr.x0) -- 457
-			local y0 = cam:sy(tr.y0) -- 458
-			local x1 = cam:sx(tr.x1) -- 459
-			local y1 = cam:sy(tr.y1) -- 460
-			local outerCol = tr.hit and PALETTE.sealRedBright or PALETTE.amber -- 461
-			fgGlow:drawSegment( -- 464
-				Vec2(x0, y0), -- 464
-				Vec2(x1, y1), -- 464
-				3.2 * k, -- 464
-				toColor(outerCol, 88 * k) -- 464
-			) -- 464
-			fgGlow:drawSegment( -- 465
-				Vec2(x0, y0), -- 465
-				Vec2(x1, y1), -- 465
-				1.3 * k, -- 465
-				toColor(PALETTE.amberCore, 195 * k) -- 465
-			) -- 465
-			if k > 0.4 then -- 468
-				local mk = (k - 0.4) / 0.6 -- 469
-				local mIdx = math.min( -- 470
-					3, -- 470
-					math.floor((1 - mk) * 4) -- 470
-				) -- 470
-				local shotAngle = -math.atan(y1 - y0, x1 - x0) * 180 / math.pi -- 471
-				local blastH = math.max( -- 472
-					20, -- 472
-					cam:len(26 * (0.82 + 0.34 * mk)) -- 472
-				) -- 472
-				fillRadialGlow( -- 473
-					fgGlow, -- 473
-					x0, -- 473
-					y0, -- 473
-					22 * mk, -- 473
-					18 * mk, -- 473
-					toColor(PALETTE.amberCore, 136 * mk), -- 473
-					Color(186, 126, 62, 0), -- 473
-					12 -- 473
-				) -- 473
-				if not assets:tryPlacePath( -- 474
-					MUZZLE_CLIPS[mIdx + 1], -- 474
-					"vfx_muzzle_" .. tostring(i), -- 474
-					x0, -- 474
-					y0, -- 474
-					blastH * 1.6, -- 474
-					blastH, -- 474
-					{ -- 474
-						anchorX = 0.14, -- 475
-						anchorY = 0.48, -- 476
-						preserveAspect = true, -- 477
-						angle = shotAngle, -- 478
-						opacity = math.min(1, mk * 1.2), -- 479
-						layer = muzzleLayer -- 480
-					} -- 480
-				) and not assets:tryPlacePath( -- 481
-					"assets/art/vfx_craft_art.clip|vfx_muzzle_blast", -- 481
-					"vfx_muzzle_" .. tostring(i), -- 481
-					x0, -- 481
-					y0, -- 481
-					blastH * 1.7, -- 481
-					blastH, -- 481
-					{ -- 481
-						anchorX = 0.14, -- 482
-						anchorY = 0.42, -- 483
-						preserveAspect = true, -- 484
-						angle = shotAngle, -- 485
-						opacity = math.min(1, mk * 1.15), -- 486
-						smooth = true, -- 487
-						layer = muzzleLayer -- 488
-					} -- 488
-				) then -- 488
-					fgGlow:drawSegment( -- 490
-						Vec2(x0 - 10 * mk, y0), -- 490
-						Vec2(x0 + 10 * mk, y0), -- 490
-						1.2, -- 490
-						toColor(PALETTE.amberCore, 165 * mk) -- 490
-					) -- 490
-					fgGlow:drawSegment( -- 491
-						Vec2(x0, y0 - 7 * mk), -- 491
-						Vec2(x0, y0 + 7 * mk), -- 491
-						1, -- 491
-						toColor(PALETTE.amber, 145 * mk) -- 491
-					) -- 491
-				end -- 491
-			end -- 491
-			if tr.hit then -- 495
-				local s = 16 * (1.15 - k * 0.45) -- 496
-				fillRadialGlow( -- 497
-					fgGlow, -- 497
-					x1, -- 497
-					y1, -- 497
-					s * 1.15, -- 497
-					s * 0.9, -- 497
-					toColor(PALETTE.sealRedBright, 130 * k), -- 497
-					Color(168, 46, 44, 0), -- 497
-					12 -- 497
-				) -- 497
-				fgGlow:drawSegment( -- 498
-					Vec2(x1 - s, y1 - s * 0.55), -- 498
-					Vec2(x1 + s, y1 + s * 0.55), -- 498
-					1.6 * k, -- 498
-					toColor(PALETTE.crimsonCore, 185 * k) -- 498
-				) -- 498
-				fgGlow:drawSegment( -- 499
-					Vec2(x1 - s * 0.45, y1 + s * 0.7), -- 499
-					Vec2(x1 + s * 0.45, y1 - s * 0.7), -- 499
-					1.2 * k, -- 499
-					toColor(PALETTE.sealRedBright, 160 * k) -- 499
-				) -- 499
-			end -- 499
-			i = i + 1 -- 454
-		end -- 454
-	end -- 454
-	do -- 454
-		i = 0 -- 504
-		while i < #self.plumes do -- 504
-			local pl = self.plumes[i + 1] -- 505
-			local k = pl.life / pl.maxLife -- 506
-			local grow = 1 - k -- 507
-			local sIdx = math.min( -- 508
-				3, -- 508
-				math.floor(grow * 4) -- 508
-			) -- 508
-			local size = cam:len(18 + grow * 30) -- 509
-			if not assets:tryPlacePath( -- 510
-				SMOKE_CLIPS[sIdx + 1], -- 510
-				"vfx_smoke_" .. tostring(i), -- 510
-				cam:sx(pl.x), -- 510
-				cam:sy(pl.y), -- 510
-				size, -- 510
-				size, -- 510
-				{ -- 510
-					anchorX = 0.5, -- 511
-					anchorY = 0.5, -- 512
-					preserveAspect = true, -- 513
-					facing = pl.dir, -- 514
-					opacity = k * 0.72, -- 515
-					layer = smokeLayer -- 516
-				} -- 516
-			) then -- 516
-				assets:tryPlacePath( -- 518
-					"assets/art/vfx_craft_art.clip|vfx_smoke_plume", -- 518
-					"vfx_smoke_" .. tostring(i), -- 518
-					cam:sx(pl.x), -- 518
-					cam:sy(pl.y), -- 518
-					size, -- 518
-					size, -- 518
-					{ -- 518
-						anchorX = 0.5, -- 519
-						anchorY = 0.5, -- 520
-						preserveAspect = true, -- 521
-						facing = pl.dir, -- 522
-						opacity = k * 0.68, -- 523
-						smooth = true, -- 524
-						layer = smokeLayer -- 525
-					} -- 525
-				) -- 525
-			end -- 525
-			i = i + 1 -- 504
-		end -- 504
-	end -- 504
-	do -- 504
-		i = 0 -- 531
-		while i < #self.bursts do -- 531
-			local bu = self.bursts[i + 1] -- 532
-			local k = bu.life / bu.maxLife -- 533
-			local size = cam:len(18 + (1 - k) * 22) -- 534
-			local clip = bu.hit and HIT_SPARK_CLIP or DEBRIS_CLIP -- 535
-			if not assets:tryPlacePath( -- 536
-				clip, -- 536
-				"vfx_impact_" .. tostring(i), -- 536
-				cam:sx(bu.x), -- 536
-				cam:sy(bu.y), -- 536
-				size, -- 536
-				size, -- 536
-				{ -- 536
-					anchorX = 0.5, -- 537
-					anchorY = 0.5, -- 538
-					preserveAspect = true, -- 539
-					opacity = k * 0.92, -- 540
-					layer = impactLayer -- 541
-				} -- 541
-			) then -- 541
-				assets:tryPlacePath( -- 543
-					"assets/art/vfx_craft_art.clip|vfx_debris_burst", -- 543
-					"vfx_impact_" .. tostring(i), -- 543
-					cam:sx(bu.x), -- 543
-					cam:sy(bu.y), -- 543
-					size, -- 543
-					size, -- 543
-					{ -- 543
-						anchorX = 0.5, -- 544
-						anchorY = 0.5, -- 545
-						preserveAspect = true, -- 546
-						color = bu.hit and Color(246, 174, 152, 255) or Color(235, 224, 206, 255), -- 547
-						opacity = k * 0.88, -- 548
-						smooth = true, -- 549
-						layer = impactLayer -- 550
-					} -- 550
-				) -- 550
-			end -- 550
-			i = i + 1 -- 531
-		end -- 531
-	end -- 531
-	if self.deflectFlash > 0 then -- 555
-		local k = self.deflectFlash -- 556
-		local dy = cam:sy(self.deflectY + (1 - k) * 11) -- 557
-		local height = cam:len(22 + (1 - k) * 18) -- 558
-		if not assets:tryPlacePath( -- 559
-			DEBRIS_CLIP, -- 559
-			"blocked", -- 559
-			cam:sx(self.deflectX), -- 559
-			dy, -- 559
-			height, -- 559
-			height, -- 559
-			{ -- 559
-				anchorX = 0.5, -- 560
-				anchorY = 0.5, -- 561
-				preserveAspect = true, -- 562
-				opacity = k * 0.94, -- 563
-				layer = deflectLayer -- 564
-			} -- 564
-		) then -- 564
-			assets:tryPlace( -- 566
-				"stone_chips", -- 566
-				"blocked", -- 566
-				cam:sx(self.deflectX), -- 566
-				dy, -- 566
-				height, -- 566
-				height, -- 566
-				{opacity = k, layer = deflectLayer} -- 566
-			) -- 566
-		end -- 566
-	end -- 566
-	do -- 566
-		i = 0 -- 573
-		while i < #self.stepDusts do -- 573
-			local sd = self.stepDusts[i + 1] -- 574
-			local k = sd.life / sd.maxLife -- 575
-			local prog = 1 - k -- 576
-			local dScale = cam:depthScale(sd.depth, depthEnabled) -- 577
-			local sx = cam:sx(sd.x - sd.facing * prog * 9) -- 578
-			local sy = cam:sy(sd.y + prog * 1.5, sd.depth) -- 579
-			local size = cam:len((11 + prog * 14) * sd.scale) * dScale -- 580
-			local clip = STEP_DUST_CLIPS[((sd.wide or prog > 0.45) and 1 or 0) + 1] -- 581
-			if not assets:tryPlacePath( -- 582
-				clip, -- 582
-				"vfx_step_dust_" .. tostring(i), -- 582
-				sx, -- 582
-				sy, -- 582
-				size * 1.3, -- 582
-				size, -- 582
-				{ -- 582
-					anchorX = 0.5, -- 583
-					anchorY = 0, -- 584
-					preserveAspect = true, -- 585
-					facing = sd.facing, -- 586
-					opacity = k * 0.72, -- 587
-					layer = depthEnabled and depthOrder(sd.depth, 5) or 6 -- 588
-				} -- 588
-			) then -- 588
-				fgGlow:drawEllipse( -- 590
-					Vec2(sx, sy + 1), -- 590
-					size * 0.42, -- 590
-					size * 0.14, -- 590
-					Color( -- 590
-						166, -- 590
-						154, -- 590
-						138, -- 590
-						math.floor(110 * k + 0.5) -- 590
-					) -- 590
-				) -- 590
-			end -- 590
-			i = i + 1 -- 573
-		end -- 573
-	end -- 573
-	do -- 573
-		i = 0 -- 595
-		while i < #self.rings do -- 595
-			local rg = self.rings[i + 1] -- 596
-			local prog = 1 - rg.life / rg.maxLife -- 597
-			local r = math.max( -- 598
-				4, -- 598
-				cam:len(rg.maxR) * prog -- 598
-			) -- 598
-			local alpha = (1 - prog) * 0.8 -- 599
-			local rx = cam:sx(rg.x) -- 600
-			local ry = cam:sy(rg.y) -- 601
-			if not assets:tryPlace( -- 602
-				"ink_enso_fine", -- 602
-				"vfx_ring_" .. tostring(i), -- 602
-				rx, -- 602
-				ry, -- 602
-				r * 2.35, -- 602
-				r * 2.35, -- 602
-				{ -- 602
-					color = toColor(rg.color), -- 603
-					opacity = alpha, -- 603
-					angle = prog * 24, -- 603
-					layer = ringLayer -- 603
-				} -- 603
-			) then -- 603
-				fgGlow:drawRing( -- 605
-					Vec2(rx, ry), -- 605
-					math.max(1, r - 1.8), -- 605
-					r, -- 605
-					Color(0, 0, 0, 0), -- 605
-					1.2, -- 605
-					toColor(rg.color, alpha * 230) -- 605
-				) -- 605
-			end -- 605
-			i = i + 1 -- 595
-		end -- 595
-	end -- 595
-	do -- 595
-		i = 0 -- 610
-		while i < #self.sparks do -- 610
-			local sp = self.sparks[i + 1] -- 611
-			local k = sp.life / sp.maxLife -- 612
-			local sx = cam:sx(sp.x) -- 613
-			local sy = cam:sy(sp.y) -- 614
-			local tx = sx - sp.vx * 0.02 * cam.ppu -- 615
-			local ty = sy - sp.vy * 0.02 * cam.ppu -- 616
-			fgGlow:drawSegment( -- 617
-				Vec2(tx, ty), -- 617
-				Vec2(sx, sy), -- 617
-				sp.size * k * 0.9, -- 617
-				toColor(sp.color, 210 * k) -- 617
-			) -- 617
-			i = i + 1 -- 610
-		end -- 610
-	end -- 610
-end -- 440
-function VfxSystem.prototype.drawScreenVfx(self, fgGlow, w, h, roomKey, drawAmbient) -- 622
-	if drawAmbient == nil then -- 622
-		drawAmbient = true -- 622
-	end -- 622
-	if drawAmbient then -- 623
-		local theme = themeOf(roomKey) -- 624
-		local kind = theme.ambient -- 625
-		local i = 0 -- 626
-		do -- 626
-			i = 0 -- 627
-			while i < #self.motes do -- 627
-				local m = self.motes[i + 1] -- 628
-				local x = m.fx * w -- 629
-				local y = m.fy * h -- 630
-				local tw = 0.55 + 0.45 * math.sin(m.phase) -- 631
-				if kind == "drizzle" then -- 632
-					fgGlow:drawSegment( -- 633
-						Vec2(x, y), -- 633
-						Vec2(x + 4, y + 18), -- 633
-						0.85, -- 633
-						Color( -- 633
-							156, -- 633
-							174, -- 633
-							188, -- 633
-							math.floor(44 * tw + 0.5) -- 633
-						) -- 633
-					) -- 633
-				elseif kind == "ash" then -- 634
-					local c = roomKey == "gate" and PALETTE.sealRedBright or PALETTE.amberDim -- 635
-					fgGlow:drawDot( -- 636
-						Vec2(x, y), -- 636
-						m.size * 0.82, -- 636
-						toColor(c, 78 * tw) -- 636
-					) -- 636
-				elseif kind == "spores" then -- 637
-					fgGlow:drawDot( -- 638
-						Vec2(x, y), -- 638
-						m.size * 0.9, -- 638
-						toColor(PALETTE.emerald, 82 * tw) -- 638
-					) -- 638
-				else -- 638
-					fgGlow:drawDot( -- 640
-						Vec2(x, y), -- 640
-						m.size * 0.95, -- 640
-						toColor(PALETTE.amberCore, 94 * tw) -- 640
-					) -- 640
-				end -- 640
-				i = i + 1 -- 627
-			end -- 627
-		end -- 627
-	end -- 627
-	if self.hitVignette > 0.01 then -- 646
-		local a = math.floor(120 * self.hitVignette + 0.5) -- 647
-		local edge = 72 -- 648
-		fillHGradRect( -- 649
-			fgGlow, -- 649
-			0, -- 649
-			0, -- 649
-			edge, -- 649
-			h, -- 649
-			Color(148, 36, 32, a), -- 649
-			Color(148, 36, 32, 0) -- 649
-		) -- 649
-		fillHGradRect( -- 650
-			fgGlow, -- 650
-			w - edge, -- 650
-			0, -- 650
-			edge, -- 650
-			h, -- 650
-			Color(148, 36, 32, 0), -- 650
-			Color(148, 36, 32, a) -- 650
-		) -- 650
-		fillVGradRect( -- 651
-			fgGlow, -- 651
-			0, -- 651
-			0, -- 651
-			w, -- 651
-			edge * 0.8, -- 651
-			Color(148, 36, 32, a), -- 651
-			Color(148, 36, 32, 0) -- 651
-		) -- 651
-		fillVGradRect( -- 652
-			fgGlow, -- 652
-			0, -- 652
-			h - edge * 0.8, -- 652
-			w, -- 652
-			edge * 0.8, -- 652
-			Color(148, 36, 32, 0), -- 652
-			Color(148, 36, 32, a) -- 652
-		) -- 652
-	end -- 652
-end -- 622
-return ____exports -- 622
+end -- 324
+function VfxSystem.prototype.update(self, dt, ambient) -- 341
+	if self.visualHitstop > 0 then -- 341
+		self.visualHitstop = math.max(0, self.visualHitstop - dt) -- 343
+		return -- 344
+	end -- 344
+	self.hitVignette = math.max(0, self.hitVignette - dt * 2.2) -- 346
+	self.deflectFlash = math.max(0, self.deflectFlash - dt * 3.2) -- 347
+	self.crosshairKick = math.max(0, self.crosshairKick - dt * 48) -- 348
+	local w = 0 -- 351
+	local i = 0 -- 352
+	do -- 352
+		i = 0 -- 353
+		while i < #self.tracers do -- 353
+			local tr = self.tracers[i + 1] -- 354
+			tr.life = tr.life - dt -- 355
+			if tr.life > 0 then -- 355
+				self.tracers[w + 1] = tr -- 357
+				w = w + 1 -- 358
+			end -- 358
+			i = i + 1 -- 353
+		end -- 353
+	end -- 353
+	__TS__ArraySetLength(self.tracers, w) -- 353
+	w = 0 -- 364
+	do -- 364
+		i = 0 -- 365
+		while i < #self.plumes do -- 365
+			local pl = self.plumes[i + 1] -- 366
+			pl.life = pl.life - dt -- 367
+			if pl.life > 0 then -- 367
+				pl.x = pl.x + pl.dir * 24 * dt * (pl.life / pl.maxLife) -- 369
+				pl.y = pl.y + 18 * dt -- 370
+				self.plumes[w + 1] = pl -- 371
+				w = w + 1 -- 372
+			end -- 372
+			i = i + 1 -- 365
+		end -- 365
+	end -- 365
+	__TS__ArraySetLength(self.plumes, w) -- 365
+	w = 0 -- 378
+	do -- 378
+		i = 0 -- 379
+		while i < #self.bursts do -- 379
+			local bu = self.bursts[i + 1] -- 380
+			bu.life = bu.life - dt -- 381
+			if bu.life > 0 then -- 381
+				self.bursts[w + 1] = bu -- 383
+				w = w + 1 -- 384
+			end -- 384
+			i = i + 1 -- 379
+		end -- 379
+	end -- 379
+	__TS__ArraySetLength(self.bursts, w) -- 379
+	w = 0 -- 390
+	do -- 390
+		i = 0 -- 391
+		while i < #self.sparks do -- 391
+			local sp = self.sparks[i + 1] -- 392
+			sp.life = sp.life - dt -- 393
+			if sp.life > 0 then -- 393
+				sp.vy = sp.vy - 420 * dt -- 395
+				sp.x = sp.x + sp.vx * dt -- 396
+				sp.y = sp.y + sp.vy * dt -- 397
+				if sp.y < 0 then -- 397
+					sp.y = 0 -- 399
+					sp.vy = -sp.vy * 0.35 -- 400
+					sp.vx = sp.vx * 0.7 -- 401
+				end -- 401
+				self.sparks[w + 1] = sp -- 403
+				w = w + 1 -- 404
+			end -- 404
+			i = i + 1 -- 391
+		end -- 391
+	end -- 391
+	__TS__ArraySetLength(self.sparks, w) -- 391
+	w = 0 -- 410
+	do -- 410
+		i = 0 -- 411
+		while i < #self.rings do -- 411
+			local rg = self.rings[i + 1] -- 412
+			rg.life = rg.life - dt -- 413
+			if rg.life > 0 then -- 413
+				self.rings[w + 1] = rg -- 415
+				w = w + 1 -- 416
+			end -- 416
+			i = i + 1 -- 411
+		end -- 411
+	end -- 411
+	__TS__ArraySetLength(self.rings, w) -- 411
+	w = 0 -- 422
+	do -- 422
+		i = 0 -- 423
+		while i < #self.stepDusts do -- 423
+			local sd = self.stepDusts[i + 1] -- 424
+			sd.life = sd.life - dt -- 425
+			if sd.life > 0 then -- 425
+				self.stepDusts[w + 1] = sd -- 427
+				w = w + 1 -- 428
+			end -- 428
+			i = i + 1 -- 423
+		end -- 423
+	end -- 423
+	__TS__ArraySetLength(self.stepDusts, w) -- 423
+	do -- 423
+		i = 0 -- 434
+		while i < #self.motes do -- 434
+			local m = self.motes[i + 1] -- 435
+			m.phase = m.phase + dt * 2 -- 436
+			if ambient == "drizzle" then -- 436
+				m.fx = m.fx - dt * 0.14 -- 438
+				m.fy = m.fy - dt * 0.72 -- 439
+			elseif ambient == "ash" then -- 439
+				m.fx = m.fx + (m.vx - 0.035) * dt -- 441
+				m.fy = m.fy + m.vy * 0.55 * dt -- 442
+			elseif ambient == "spores" then -- 442
+				m.fx = m.fx + math.sin(m.phase) * 0.015 * dt -- 444
+				m.fy = m.fy + math.cos(m.phase * 0.7) * 0.018 * dt -- 445
+			else -- 445
+				m.fx = m.fx + math.sin(m.phase * 0.6) * 0.01 * dt -- 447
+				m.fy = m.fy + 0.018 * dt -- 448
+			end -- 448
+			if m.fx < 0 then -- 448
+				m.fx = m.fx + 1 -- 450
+			end -- 450
+			if m.fx > 1 then -- 450
+				m.fx = m.fx - 1 -- 451
+			end -- 451
+			if m.fy < 0 then -- 451
+				m.fy = m.fy + 1 -- 452
+			end -- 452
+			if m.fy > 1 then -- 452
+				m.fy = m.fy - 1 -- 453
+			end -- 453
+			i = i + 1 -- 434
+		end -- 434
+	end -- 434
+end -- 341
+function VfxSystem.prototype.drawWorldVfx(self, fgGlow, assets, cam, depthEnabled) -- 458
+	if depthEnabled == nil then -- 458
+		depthEnabled = false -- 462
+	end -- 462
+	local muzzleLayer = depthEnabled and 5100 or 9 -- 464
+	local smokeLayer = depthEnabled and 5090 or 8 -- 465
+	local impactLayer = depthEnabled and 5100 or 9 -- 466
+	local deflectLayer = depthEnabled and 5090 or 8 -- 467
+	local ringLayer = depthEnabled and 5085 or 7 -- 468
+	local i = 0 -- 471
+	do -- 471
+		i = 0 -- 472
+		while i < #self.tracers do -- 472
+			local tr = self.tracers[i + 1] -- 473
+			local k = tr.life / tr.maxLife -- 474
+			local x0 = cam:sx(tr.x0) -- 475
+			local y0 = cam:sy(tr.y0) -- 476
+			local x1 = cam:sx(tr.x1) -- 477
+			local y1 = cam:sy(tr.y1) -- 478
+			local outerCol = tr.hit and PALETTE.sealRedBright or PALETTE.amber -- 479
+			fgGlow:drawSegment( -- 482
+				Vec2(x0, y0), -- 482
+				Vec2(x1, y1), -- 482
+				3.2 * k, -- 482
+				toColor(outerCol, 88 * k) -- 482
+			) -- 482
+			fgGlow:drawSegment( -- 483
+				Vec2(x0, y0), -- 483
+				Vec2(x1, y1), -- 483
+				1.3 * k, -- 483
+				toColor(PALETTE.amberCore, 195 * k) -- 483
+			) -- 483
+			if k > 0.4 then -- 483
+				local mk = (k - 0.4) / 0.6 -- 487
+				local mIdx = math.min( -- 488
+					3, -- 488
+					math.floor((1 - mk) * 4) -- 488
+				) -- 488
+				local shotAngle = -math.atan(y1 - y0, x1 - x0) * 180 / math.pi -- 489
+				local blastH = math.max( -- 490
+					20, -- 490
+					cam:len(26 * (0.82 + 0.34 * mk)) -- 490
+				) -- 490
+				fillRadialGlow( -- 491
+					fgGlow, -- 491
+					x0, -- 491
+					y0, -- 491
+					22 * mk, -- 491
+					18 * mk, -- 491
+					toColor(PALETTE.amberCore, 136 * mk), -- 491
+					Color(186, 126, 62, 0), -- 491
+					12 -- 491
+				) -- 491
+				if not assets:tryPlacePath( -- 491
+					MUZZLE_CLIPS[mIdx + 1], -- 492
+					"vfx_muzzle_" .. tostring(i), -- 492
+					x0, -- 492
+					y0, -- 492
+					blastH * 1.6, -- 492
+					blastH, -- 492
+					{ -- 492
+						anchorX = 0.14, -- 493
+						anchorY = 0.48, -- 494
+						preserveAspect = true, -- 495
+						angle = shotAngle, -- 496
+						opacity = math.min(1, mk * 1.2), -- 497
+						layer = muzzleLayer -- 498
+					} -- 498
+				) and not assets:tryPlacePath( -- 498
+					"assets/art/vfx_craft_art.clip|vfx_muzzle_blast", -- 499
+					"vfx_muzzle_" .. tostring(i), -- 499
+					x0, -- 499
+					y0, -- 499
+					blastH * 1.7, -- 499
+					blastH, -- 499
+					{ -- 499
+						anchorX = 0.14, -- 500
+						anchorY = 0.42, -- 501
+						preserveAspect = true, -- 502
+						angle = shotAngle, -- 503
+						opacity = math.min(1, mk * 1.15), -- 504
+						smooth = true, -- 505
+						layer = muzzleLayer -- 506
+					} -- 506
+				) then -- 506
+					fgGlow:drawSegment( -- 508
+						Vec2(x0 - 10 * mk, y0), -- 508
+						Vec2(x0 + 10 * mk, y0), -- 508
+						1.2, -- 508
+						toColor(PALETTE.amberCore, 165 * mk) -- 508
+					) -- 508
+					fgGlow:drawSegment( -- 509
+						Vec2(x0, y0 - 7 * mk), -- 509
+						Vec2(x0, y0 + 7 * mk), -- 509
+						1, -- 509
+						toColor(PALETTE.amber, 145 * mk) -- 509
+					) -- 509
+				end -- 509
+			end -- 509
+			if tr.hit then -- 509
+				local s = 16 * (1.15 - k * 0.45) -- 514
+				fillRadialGlow( -- 515
+					fgGlow, -- 515
+					x1, -- 515
+					y1, -- 515
+					s * 1.15, -- 515
+					s * 0.9, -- 515
+					toColor(PALETTE.sealRedBright, 130 * k), -- 515
+					Color(168, 46, 44, 0), -- 515
+					12 -- 515
+				) -- 515
+				fgGlow:drawSegment( -- 516
+					Vec2(x1 - s, y1 - s * 0.55), -- 516
+					Vec2(x1 + s, y1 + s * 0.55), -- 516
+					1.6 * k, -- 516
+					toColor(PALETTE.crimsonCore, 185 * k) -- 516
+				) -- 516
+				fgGlow:drawSegment( -- 517
+					Vec2(x1 - s * 0.45, y1 + s * 0.7), -- 517
+					Vec2(x1 + s * 0.45, y1 - s * 0.7), -- 517
+					1.2 * k, -- 517
+					toColor(PALETTE.sealRedBright, 160 * k) -- 517
+				) -- 517
+			end -- 517
+			i = i + 1 -- 472
+		end -- 472
+	end -- 472
+	do -- 472
+		i = 0 -- 522
+		while i < #self.plumes do -- 522
+			local pl = self.plumes[i + 1] -- 523
+			local k = pl.life / pl.maxLife -- 524
+			local grow = 1 - k -- 525
+			local sIdx = math.min( -- 526
+				3, -- 526
+				math.floor(grow * 4) -- 526
+			) -- 526
+			local size = cam:len(18 + grow * 30) -- 527
+			if not assets:tryPlacePath( -- 527
+				SMOKE_CLIPS[sIdx + 1], -- 528
+				"vfx_smoke_" .. tostring(i), -- 528
+				cam:sx(pl.x), -- 528
+				cam:sy(pl.y), -- 528
+				size, -- 528
+				size, -- 528
+				{ -- 528
+					anchorX = 0.5, -- 529
+					anchorY = 0.5, -- 530
+					preserveAspect = true, -- 531
+					facing = pl.dir, -- 532
+					opacity = k * 0.72, -- 533
+					layer = smokeLayer -- 534
+				} -- 534
+			) then -- 534
+				assets:tryPlacePath( -- 536
+					"assets/art/vfx_craft_art.clip|vfx_smoke_plume", -- 536
+					"vfx_smoke_" .. tostring(i), -- 536
+					cam:sx(pl.x), -- 536
+					cam:sy(pl.y), -- 536
+					size, -- 536
+					size, -- 536
+					{ -- 536
+						anchorX = 0.5, -- 537
+						anchorY = 0.5, -- 538
+						preserveAspect = true, -- 539
+						facing = pl.dir, -- 540
+						opacity = k * 0.68, -- 541
+						smooth = true, -- 542
+						layer = smokeLayer -- 543
+					} -- 543
+				) -- 543
+			end -- 543
+			i = i + 1 -- 522
+		end -- 522
+	end -- 522
+	do -- 522
+		i = 0 -- 549
+		while i < #self.bursts do -- 549
+			local bu = self.bursts[i + 1] -- 550
+			local k = bu.life / bu.maxLife -- 551
+			local size = cam:len(18 + (1 - k) * 22) -- 552
+			local clip = bu.hit and HIT_SPARK_CLIP or DEBRIS_CLIP -- 553
+			if not assets:tryPlacePath( -- 553
+				clip, -- 554
+				"vfx_impact_" .. tostring(i), -- 554
+				cam:sx(bu.x), -- 554
+				cam:sy(bu.y), -- 554
+				size, -- 554
+				size, -- 554
+				{ -- 554
+					anchorX = 0.5, -- 555
+					anchorY = 0.5, -- 556
+					preserveAspect = true, -- 557
+					opacity = k * 0.92, -- 558
+					layer = impactLayer -- 559
+				} -- 559
+			) then -- 559
+				assets:tryPlacePath( -- 561
+					"assets/art/vfx_craft_art.clip|vfx_debris_burst", -- 561
+					"vfx_impact_" .. tostring(i), -- 561
+					cam:sx(bu.x), -- 561
+					cam:sy(bu.y), -- 561
+					size, -- 561
+					size, -- 561
+					{ -- 561
+						anchorX = 0.5, -- 562
+						anchorY = 0.5, -- 563
+						preserveAspect = true, -- 564
+						color = bu.hit and Color(246, 174, 152, 255) or Color(235, 224, 206, 255), -- 565
+						opacity = k * 0.88, -- 566
+						smooth = true, -- 567
+						layer = impactLayer -- 568
+					} -- 568
+				) -- 568
+			end -- 568
+			i = i + 1 -- 549
+		end -- 549
+	end -- 549
+	if self.deflectFlash > 0 then -- 549
+		local k = self.deflectFlash -- 574
+		local dy = cam:sy(self.deflectY + (1 - k) * 11) -- 575
+		local height = cam:len(22 + (1 - k) * 18) -- 576
+		if not assets:tryPlacePath( -- 576
+			DEBRIS_CLIP, -- 577
+			"blocked", -- 577
+			cam:sx(self.deflectX), -- 577
+			dy, -- 577
+			height, -- 577
+			height, -- 577
+			{ -- 577
+				anchorX = 0.5, -- 578
+				anchorY = 0.5, -- 579
+				preserveAspect = true, -- 580
+				opacity = k * 0.94, -- 581
+				layer = deflectLayer -- 582
+			} -- 582
+		) then -- 582
+			assets:tryPlace( -- 584
+				"stone_chips", -- 584
+				"blocked", -- 584
+				cam:sx(self.deflectX), -- 584
+				dy, -- 584
+				height, -- 584
+				height, -- 584
+				{opacity = k, layer = deflectLayer} -- 584
+			) -- 584
+		end -- 584
+	end -- 584
+	do -- 584
+		i = 0 -- 591
+		while i < #self.stepDusts do -- 591
+			local sd = self.stepDusts[i + 1] -- 592
+			local k = sd.life / sd.maxLife -- 593
+			local prog = 1 - k -- 594
+			local dScale = cam:depthScale(sd.depth, depthEnabled) -- 595
+			local sx = cam:sx(sd.x - sd.facing * prog * 9) -- 596
+			local sy = cam:sy(sd.y + prog * 1.5, sd.depth) -- 597
+			local size = cam:len((11 + prog * 14) * sd.scale) * dScale -- 598
+			local clip = STEP_DUST_CLIPS[((sd.wide or prog > 0.45) and 1 or 0) + 1] -- 599
+			if not assets:tryPlacePath( -- 599
+				clip, -- 600
+				"vfx_step_dust_" .. tostring(i), -- 600
+				sx, -- 600
+				sy, -- 600
+				size * 1.3, -- 600
+				size, -- 600
+				{ -- 600
+					anchorX = 0.5, -- 601
+					anchorY = 0, -- 602
+					preserveAspect = true, -- 603
+					facing = sd.facing, -- 604
+					opacity = k * 0.72, -- 605
+					layer = depthEnabled and depthOrder(sd.depth, 5) or 6 -- 606
+				} -- 606
+			) then -- 606
+				fgGlow:drawEllipse( -- 608
+					Vec2(sx, sy + 1), -- 608
+					size * 0.42, -- 608
+					size * 0.14, -- 608
+					Color( -- 608
+						166, -- 608
+						154, -- 608
+						138, -- 608
+						math.floor(110 * k + 0.5) -- 608
+					) -- 608
+				) -- 608
+			end -- 608
+			i = i + 1 -- 591
+		end -- 591
+	end -- 591
+	do -- 591
+		i = 0 -- 613
+		while i < #self.rings do -- 613
+			local rg = self.rings[i + 1] -- 614
+			local prog = 1 - rg.life / rg.maxLife -- 615
+			local r = math.max( -- 616
+				4, -- 616
+				cam:len(rg.maxR) * prog -- 616
+			) -- 616
+			local alpha = (1 - prog) * 0.8 -- 617
+			local rx = cam:sx(rg.x) -- 618
+			local ry = cam:sy(rg.y) -- 619
+			if not assets:tryPlace( -- 619
+				"ink_enso_fine", -- 620
+				"vfx_ring_" .. tostring(i), -- 620
+				rx, -- 620
+				ry, -- 620
+				r * 2.35, -- 620
+				r * 2.35, -- 620
+				{ -- 620
+					color = toColor(rg.color), -- 621
+					opacity = alpha, -- 621
+					angle = prog * 24, -- 621
+					layer = ringLayer -- 621
+				} -- 621
+			) then -- 621
+				fgGlow:drawRing( -- 623
+					Vec2(rx, ry), -- 623
+					math.max(1, r - 1.8), -- 623
+					r, -- 623
+					Color(0, 0, 0, 0), -- 623
+					1.2, -- 623
+					toColor(rg.color, alpha * 230) -- 623
+				) -- 623
+			end -- 623
+			i = i + 1 -- 613
+		end -- 613
+	end -- 613
+	do -- 613
+		i = 0 -- 628
+		while i < #self.sparks do -- 628
+			local sp = self.sparks[i + 1] -- 629
+			local k = sp.life / sp.maxLife -- 630
+			local sx = cam:sx(sp.x) -- 631
+			local sy = cam:sy(sp.y) -- 632
+			local tx = sx - sp.vx * 0.02 * cam.ppu -- 633
+			local ty = sy - sp.vy * 0.02 * cam.ppu -- 634
+			fgGlow:drawSegment( -- 635
+				Vec2(tx, ty), -- 635
+				Vec2(sx, sy), -- 635
+				sp.size * k * 0.9, -- 635
+				toColor(sp.color, 210 * k) -- 635
+			) -- 635
+			i = i + 1 -- 628
+		end -- 628
+	end -- 628
+end -- 458
+function VfxSystem.prototype.drawScreenVfx(self, fgGlow, w, h, roomKey, drawAmbient) -- 640
+	if drawAmbient == nil then -- 640
+		drawAmbient = true -- 640
+	end -- 640
+	if drawAmbient then -- 640
+		local theme = themeOf(roomKey) -- 642
+		local kind = theme.ambient -- 643
+		local i = 0 -- 644
+		do -- 644
+			i = 0 -- 645
+			while i < #self.motes do -- 645
+				local m = self.motes[i + 1] -- 646
+				local x = m.fx * w -- 647
+				local y = m.fy * h -- 648
+				local tw = 0.55 + 0.45 * math.sin(m.phase) -- 649
+				if kind == "drizzle" then -- 649
+					fgGlow:drawSegment( -- 651
+						Vec2(x, y), -- 651
+						Vec2(x + 4, y + 18), -- 651
+						0.85, -- 651
+						Color( -- 651
+							156, -- 651
+							174, -- 651
+							188, -- 651
+							math.floor(44 * tw + 0.5) -- 651
+						) -- 651
+					) -- 651
+				elseif kind == "ash" then -- 651
+					local c = roomKey == "gate" and PALETTE.sealRedBright or PALETTE.amberDim -- 653
+					fgGlow:drawDot( -- 654
+						Vec2(x, y), -- 654
+						m.size * 0.82, -- 654
+						toColor(c, 78 * tw) -- 654
+					) -- 654
+				elseif kind == "spores" then -- 654
+					fgGlow:drawDot( -- 656
+						Vec2(x, y), -- 656
+						m.size * 0.9, -- 656
+						toColor(PALETTE.emerald, 82 * tw) -- 656
+					) -- 656
+				else -- 656
+					fgGlow:drawDot( -- 658
+						Vec2(x, y), -- 658
+						m.size * 0.95, -- 658
+						toColor(PALETTE.amberCore, 94 * tw) -- 658
+					) -- 658
+				end -- 658
+				i = i + 1 -- 645
+			end -- 645
+		end -- 645
+	end -- 645
+	if self.hitVignette > 0.01 then -- 645
+		local a = math.floor(120 * self.hitVignette + 0.5) -- 665
+		local edge = 72 -- 666
+		fillHGradRect( -- 667
+			fgGlow, -- 667
+			0, -- 667
+			0, -- 667
+			edge, -- 667
+			h, -- 667
+			Color(148, 36, 32, a), -- 667
+			Color(148, 36, 32, 0) -- 667
+		) -- 667
+		fillHGradRect( -- 668
+			fgGlow, -- 668
+			w - edge, -- 668
+			0, -- 668
+			edge, -- 668
+			h, -- 668
+			Color(148, 36, 32, 0), -- 668
+			Color(148, 36, 32, a) -- 668
+		) -- 668
+		fillVGradRect( -- 669
+			fgGlow, -- 669
+			0, -- 669
+			0, -- 669
+			w, -- 669
+			edge * 0.8, -- 669
+			Color(148, 36, 32, a), -- 669
+			Color(148, 36, 32, 0) -- 669
+		) -- 669
+		fillVGradRect( -- 670
+			fgGlow, -- 670
+			0, -- 670
+			h - edge * 0.8, -- 670
+			w, -- 670
+			edge * 0.8, -- 670
+			Color(148, 36, 32, 0), -- 670
+			Color(148, 36, 32, a) -- 670
+		) -- 670
+	end -- 670
+end -- 640
+return ____exports -- 640

@@ -17,11 +17,19 @@ import { PALETTE, fillRadialGlow, toColor } from "Script/watch/fe/theme";
 
 export type CarryPoseMode = "none" | "handInHand" | "mounting" | "carrying" | "atBench";
 
+const DUO_HAND_IDLE_CLIPS = [
+    "assets/art/actors_duo_anim.clip|duo_hand_idle_0",
+    "assets/art/actors_duo_anim.clip|duo_hand_idle_1",
+];
 const DUO_HAND_CLIPS = [
     "assets/art/actors_duo_anim.clip|duo_hand_walk_0",
     "assets/art/actors_duo_anim.clip|duo_hand_walk_1",
     "assets/art/actors_duo_anim.clip|duo_hand_walk_2",
     "assets/art/actors_duo_anim.clip|duo_hand_walk_3",
+    "assets/art/actors_duo_anim.clip|duo_hand_walk_4",
+    "assets/art/actors_duo_anim.clip|duo_hand_walk_5",
+    "assets/art/actors_duo_anim.clip|duo_hand_walk_6",
+    "assets/art/actors_duo_anim.clip|duo_hand_walk_7",
 ];
 const DUO_MOUNT_CLIPS = [
     "assets/art/actors_duo_anim.clip|duo_mount_0",
@@ -299,13 +307,17 @@ export class CarryPosePlugin implements FeRenderPlugin {
             const duoH = cam.len(soldier.h * 1.03) * dScale;
             const duoLayer = depthEnabled ? depthOrder(soldier.depth, 4) : 4;
             const walking = speed > 8 && soldier.onGround;
-            const handFrame = walking ? (Math.floor(this.carryStride * 8) % 4) : 0;
+            const handClip = walking
+                ? DUO_HAND_CLIPS[Math.floor(this.carryStride * 8) % DUO_HAND_CLIPS.length]
+                : DUO_HAND_IDLE_CLIPS[Math.floor(this.animTime * 2.0) % DUO_HAND_IDLE_CLIPS.length];
             const breathSquash = walking ? 1 : (1 + Math.sin(this.animTime * 2.4) * 0.012);
-            if (worldArt.tryPlacePath(DUO_HAND_CLIPS[handFrame], "carry_duo_hand", sx, sy, duoH, duoH, {
+            const turnSquish = 1 - Math.abs(Math.abs(this.smoothedFacing) - 1) * 0.22;
+            if (worldArt.tryPlacePath(handClip, "carry_duo_hand", sx, sy, duoH, duoH, {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
                 facing: f,
+                scaleXMul: Math.max(0.78, turnSquish),
                 scaleYMul: breathSquash,
                 color: duoTint,
                 layer: duoLayer,

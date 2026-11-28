@@ -328,6 +328,7 @@ for required in \
     "runtime/Script/watch/input/kbm_core.lua" \
     "runtime/Script/watch/fe/frontend.lua" \
     "runtime/Script/watch/fe/renderer/anim_controller.lua" \
+    "runtime/Script/watch/fe/renderer/cloth_ribbon.lua" \
     "runtime/Script/watch/fe/renderer/scene_fx.lua" \
     "runtime/Script/watch/fe/scenes/dark_pixel_assets.lua" \
     "runtime/Script/watch/fe/scenes/xiaoman3d.lua" \
