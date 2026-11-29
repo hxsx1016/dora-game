@@ -262,7 +262,6 @@ export class ActorsRenderer {
     private ribbons = new ClothRibbonSystem();
     private animTime = 0;
     private lastRibbonDt = 0;
-    private previousHp = 3;
     private previousAxle = 0;
     private cartMoving = false;
     private previousBottle = false;
@@ -303,7 +302,6 @@ export class ActorsRenderer {
         this.shotOrigin = undefined;
         this.animTime = 0;
         this.lastRibbonDt = 0;
-        this.previousHp = p.hp;
         this.previousAxle = p.cartAxle;
         this.cartMoving = false;
         this.previousBottle = p.hasBottle;
@@ -318,12 +316,12 @@ export class ActorsRenderer {
     }
 
     /** 按已经走过的距离更新步态，镜头和重新渲染均不改变跑步节奏。 */
-    update(dt: number, p: Play, cam?: CameraDirector): void {
+    update(dt: number, p: Play, cam: CameraDirector, playerHit: boolean): void {
         this.lastRibbonDt = dt;
         this.animTime += dt;
         this.ribbons.advanceClock(dt);
 
-        if (p.hp < this.previousHp || p.gateNeedConfirm) {
+        if (playerHit) {
             this.hitStartTick = p.ticks;
             this.hitUntil = p.ticks + 16;
             this.anim.player.triggerHit(p.player.facing);
@@ -345,7 +343,7 @@ export class ActorsRenderer {
             this.ribbons.impulseSoldier(-shotDir * 165, 65);
         }
         // 战斗戒备窗口内平滑跟踪实时准星俯仰角（支持键鼠与手柄指向）
-        if (!p.childMode && this.anim.player.aimHoldTimer > 0 && cam !== undefined && dt > 0) {
+        if (!p.childMode && this.anim.player.aimHoldTimer > 0 && dt > 0) {
             const aimW = cam.screenToWorld(p.aimX, p.aimY);
             const shX = p.player.x;
             const shY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.72;
@@ -360,7 +358,6 @@ export class ActorsRenderer {
 
         this.cartMoving = Math.abs(p.cartAxle - this.previousAxle) > 0.01;
         this.previousAxle = p.cartAxle;
-        this.previousHp = p.hp;
         this.previousBottle = p.hasBottle;
         this.previousTrace = p.trace;
         if (this.playerStride?.actor !== p.player) {

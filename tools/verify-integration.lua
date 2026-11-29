@@ -239,6 +239,31 @@ do
     check("the slide finishes on the original play tick", fe.worldArt.visibleLastFrame[slidePath] == nil)
 end
 
+-- A lethal gate hit restores HP immediately and waits at the winch for confirmation.
+-- Check the rendered cels while that wait is still active.
+do
+    local gate = new(play.Play, rooms.GATE_ROOM)
+    local keys = new(Input)
+    gate.phase, gate.gateSpawned, gate.hp = "gate-hold", 4, 1
+    gate.player.x = gate.ox + gate.room.story.gate.winchX
+    gate.partner.x = gate.room.story.gate.waitX
+    gate.enemies = {{x = 620, y = 0, w = 26, h = 84, alive = true, hitT = 0, warnT = 1, fireCd = 0}}
+    fe:bindPlay(gate, 1280, 720)
+    local function renderTick()
+        gate:update(play.STEP, keys)
+        fe:renderPlay(play.STEP, gate, keys, 1280, 720)
+    end
+    local hit = "actor_soldier:assets/art/actors_zhoushu_anim.clip|zs_hit_"
+    renderTick()
+    check("gate defeat shows the first hit cel despite restored HP",
+        gate.gateNeedConfirm and gate.hp == gate.maxHp and fe.worldArt.visibleLastFrame[hit .. "0"] ~= nil)
+    for _ = 1, 8 do renderTick() end
+    check("gate defeat advances to the second hit cel while waiting", fe.worldArt.visibleLastFrame[hit .. "1"] ~= nil)
+    for _ = 1, 20 do renderTick() end
+    check("gate defeat animation ends before the player confirms",
+        gate.gateNeedConfirm and fe.worldArt.visibleLastFrame[hit .. "0"] == nil and fe.worldArt.visibleLastFrame[hit .. "1"] == nil)
+end
+
 -- The presentation adapter consumes queued events once and sees migrated room changes.
 local adapter = new(Adapter)
 p = new(play.Play, rooms.TOWER_ROOM)
