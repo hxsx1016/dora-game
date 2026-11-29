@@ -10,6 +10,7 @@
 --  8. 低引导红线过滤 + Script/watch/dialogues.ts（D01–D65 兄妹关系/数到二十/三张史话）+ 静音方向字幕
 --  9. 片尾落款（返回标题 / 再走一遍 / 了解历史）与三张片尾史话（海隅筑城 / 井边烟火 / 长灯不绝）
 
+local testStorage <close> = require("tools.test-storage")("remediation")
 local Dora = require("Dora")
 local Content = Dora.Content
 local lualib = require("lualib_bundle")

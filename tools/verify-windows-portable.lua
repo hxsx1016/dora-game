@@ -26,19 +26,13 @@ local function check(tag, cond, detail)
 	end
 end
 
-local origWritable = Content.writablePath
+local storage <close> = require("tools.test-storage")("windows_portable")
+local testRoot = Content.writablePath
 local origRelease = package.loaded["watch.release"]
 local origTarget = package.loaded["watch.target"]
 
-local testRoot = Path(origWritable, "_test_win_portable_saves")
-if Content:exist(testRoot) then
-	Content:remove(testRoot)
-end
-Content:mkdir(testRoot)
-
 local okRun, errRun = xpcall(function()
 	-- 1. 模拟 Windows 便携模式（saveLayout = "portable"，writablePath 直接指向 saves/）
-	Content.writablePath = testRoot
 	package.loaded["watch.target"] = "windows"
 	package.loaded["watch.release"] = {
 		isRelease = true,
@@ -213,16 +207,12 @@ local okRun, errRun = xpcall(function()
 end, debug.traceback)
 
 -- 还原环境与清理临时目录
-Content.writablePath = origWritable
 package.loaded["watch.release"] = origRelease
 package.loaded["watch.target"] = origTarget
 targetMod.resetActiveTarget()
 save.setSaveFile("")
 save.setSessionFile("")
 controls.setControlSettingsFile("")
-if Content:exist(testRoot) then
-	Content:remove(testRoot)
-end
 
 if not okRun then
 	error(errRun)
