@@ -200,7 +200,7 @@ if Content:exist(smokeFlag) then
 		assertCheck("watch.fe hook loaded", hook ~= nil)
 		assertCheck("isRelease enabled", hook ~= nil and hook.isRelease() == true)
 		assertCheck("target locked to windows", hook ~= nil and hook.getTargetId() == "windows")
-		assertCheck("assistHints enabled by default", hook ~= nil and hook.getFrontend().contract:isAssistHintsEnabled() == true)
+		assertCheck("assistHints matches saved settings", hook ~= nil and hook.getFrontend().contract:isAssistHintsEnabled() == ctrlMod.loadControlSettings().assistHints)
 		assertCheck("no touch/gamepad overlay in windows pack", hook ~= nil and hook.getTouchController() == nil and hook.getTouchRouter() == nil and hook.getGamepad() == nil)
 		assertCheck("stripped touch_core.lua", not Content:exist("Script/watch/input/touch_core.lua"))
 		assertCheck("stripped gamepad_core.lua", not Content:exist("Script/watch/input/gamepad_core.lua"))
@@ -222,27 +222,43 @@ if Content:exist(smokeFlag) then
 		assertCheck("prologue wav exists", Content:exist("assets/audio/prologue/night_distant_fire.wav"))
 		assertCheck("sfx knock wav exists", Content:exist("assets/audio/sfx/knock.wav"))
 
-		-- 便携存档体系真写盘回读自检（profile.sav / slots / settings.ini / backups）
-		local testProfile = saveMod.emptySave()
-		testProfile.childCleared = true
-		local savedProfile = saveMod.saveSave(testProfile)
-		local loadedProfile = saveMod.loadSave()
-		assertCheck("portable profile.sav write/readback", savedProfile == true and Content:exist(Path(Content.writablePath, "profile.sav")) and loadedProfile.status == "ok" and loadedProfile.state.childCleared == true)
-		assertCheck("no legacy watch-save nesting", not Content:exist(Path(Content.writablePath, "watch-save")))
+		-- 标题页允许仅从备份预览槽位。写盘验收使用同一卷上的独立目录。
+		lines[#lines + 1] = "autosaveStatus=" .. saveMod.listSaveSlots()[1].status
+		local suffix = 0
+		local scratch = Path(saveRoot, ".ci-smoke-storage")
+		while Content:exist(scratch) do
+			suffix = suffix + 1
+			scratch = Path(saveRoot, ".ci-smoke-storage-" .. suffix)
+		end
+		if Content:mkdir(scratch) then
+			local checked, err = xpcall(function()
+				Content.writablePath = scratch
+				assert(Content.writablePath == scratch, "cannot select smoke storage")
 
-		local s = ctrlMod.defaultControlSettings()
-		s.masterVol = 0.8
-		s.assistHints = true
-		ctrlMod.saveControlSettings(s)
-		local sBack = ctrlMod.loadControlSettings()
-		assertCheck("portable settings.ini write/readback", Content:exist(Path(Content.writablePath, "settings.ini")) and sBack.assistHints == true)
+				local profile = saveMod.emptySave()
+				profile.childCleared = true
+				local saved = saveMod.saveSave(profile)
+				local loaded = saveMod.loadSave()
+				assertCheck("portable profile.sav write/readback", saved and Content:exist(Path(scratch, "profile.sav"))
+					and loaded.status == "ok" and loaded.state.childCleared)
+				assertCheck("no legacy watch-save nesting", not Content:exist(Path(scratch, "watch-save")))
 
-		local slots = saveMod.listSaveSlots()
-		assertCheck("multi-slot API returns 4 slots", slots ~= nil and #slots == 4)
-
-		-- 清理冒烟自检生成的测试档案，避免污染后续轮次
-		pcall(function() Content:remove(Path(Content.writablePath, "profile.sav")) end)
-		pcall(function() Content:remove(Path(Content.writablePath, "settings.ini")) end)
+				local settings = ctrlMod.loadControlSettings()
+				assertCheck("assistHints enabled by default", settings.assistHints == true)
+				settings.masterVol = 0.8
+				settings.assistHints = false
+				ctrlMod.saveControlSettings(settings)
+				local restored = ctrlMod.loadControlSettings()
+				assertCheck("portable settings.ini write/readback", Content:exist(Path(scratch, "settings.ini"))
+					and math.abs(restored.masterVol - 0.8) < 0.001 and restored.assistHints == false)
+				assertCheck("multi-slot API returns 4 slots", #saveMod.listSaveSlots() == 4)
+			end, debug.traceback)
+			Content.writablePath = saveRoot
+			if not checked then assertCheck("storage checks: " .. tostring(err), false) end
+			assertCheck("remove smoke storage", Content:remove(scratch))
+		else
+			assertCheck("create smoke storage", false)
+		end
 
 		lines[#lines + 1] = ok and "SMOKE_OK" or "SMOKE_FAIL"
 		local resultText = table.concat(lines, "\n") .. "\n"

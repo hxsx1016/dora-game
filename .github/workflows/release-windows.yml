@@ -500,20 +500,28 @@ jobs:
           $portableSession = "version=1`nroomKey=gate`nhp=1`n"
           [IO.File]::WriteAllText((Join-Path $legacyUser "archive.txt.tmp"), $legacyProfile)
           [IO.File]::WriteAllText((Join-Path $legacyUser "session.txt.prev"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $legacyUser "controls.txt"), "masterVol=0.35`nassistHints=0`n")
           [IO.File]::WriteAllText((Join-Path $legacyPortable "session.txt.prev"), $portableSession)
           [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini"), "masterVol=0.5`n")
 
-          function Assert-MigratedProgress($saveDir, $session) {
-            # Boot recovered the profile before the smoke hook replaced it and rotated it to .prev.
+          function Assert-MigratedProgress($saveDir, $session, $expectedVolume) {
+            # Opening the profile restores its primary. The title menu can preview an autosave from .prev.
             foreach ($entry in @{
-              "backups\profile.sav.prev" = $legacyProfile
+              "profile.sav" = $legacyProfile
               "backups\autosave.sav.prev" = $session
-              "autosave.sav" = $session
             }.GetEnumerator()) {
               $path = Join-Path $saveDir $entry.Key
               if ([IO.File]::ReadAllText($path) -cne $entry.Value) {
                 throw "Legacy progress mismatch at $path"
               }
+            }
+            $primary = Join-Path $saveDir "autosave.sav"
+            if ((Test-Path $primary) -and [IO.File]::ReadAllText($primary) -cne $session) {
+              throw "Recovered autosave mismatch at $primary"
+            }
+            $cfg = ConvertFrom-StringData -StringData (Get-Content -LiteralPath (Join-Path $saveDir "settings.ini") -Raw)
+            if ([double]::Parse($cfg.masterVol, [cultureinfo]::InvariantCulture) -ne $expectedVolume) {
+              throw "Smoke test changed the player's master volume in $saveDir"
             }
           }
 
@@ -533,7 +541,7 @@ jobs:
           $res1 = Get-Content $resultFile -Raw
           Write-Host "=== Smoke Round 1 (D3D12, Direct WestwardWatch.exe, Default Portable saves/, cwd != game dir) ==="
           Write-Host $res1
-          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows") {
+          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows" -or $res1 -notmatch "autosaveStatus=ok") {
             Dump-DoraLogs "round1-failed"
             throw "Smoke round 1 failed verification"
           }
@@ -542,7 +550,7 @@ jobs:
             throw "Smoke round 1 exited with non-zero code: $($proc.ExitCode)"
           }
 
-          Assert-MigratedProgress (Join-Path $packDir "saves") $portableSession
+          Assert-MigratedProgress (Join-Path $packDir "saves") $portableSession 0.5
           if ([IO.File]::ReadAllText((Join-Path $legacyPortable "session.txt.prev")) -cne $portableSession) {
             throw "Portable legacy source was modified"
           }
@@ -568,11 +576,11 @@ jobs:
             $res2 = Get-Content $res2Path -Raw
             Write-Host "=== Smoke Round 2 (D3D12, Read-Only saves/ Automatic Fallback) ==="
             Write-Host $res2
-            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly") {
+            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly" -or $res2 -notmatch "autosaveStatus=ok") {
               Dump-DoraLogs "round2-failed"
               throw "Smoke round 2 failed verification"
             }
-            Assert-MigratedProgress (Join-Path $appdataDir "saves") $userSession
+            Assert-MigratedProgress (Join-Path $appdataDir "saves") $userSession 0.35
             if ([IO.File]::ReadAllText((Join-Path $legacyUser "archive.txt.tmp")) -cne $legacyProfile -or
                 [IO.File]::ReadAllText((Join-Path $legacyUser "session.txt.prev")) -cne $userSession) {
               throw "AppData legacy source was modified"
