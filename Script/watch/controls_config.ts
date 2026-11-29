@@ -103,6 +103,12 @@ export function defaultControlSettings(): ControlSettings {
     };
 }
 
+function readBool(value: string, fallback: boolean): boolean {
+    if (value === "1" || value === "true") return true;
+    if (value === "0" || value === "false") return false;
+    return fallback;
+}
+
 function applyKvLines(raw: string, out: ControlSettings): void {
     const lines = raw.split("\n");
     let i = 0;
@@ -113,16 +119,17 @@ function applyKvLines(raw: string, out: ControlSettings): void {
         if (eq <= 0) continue;
         const k = line.slice(0, eq).trim();
         const v = line.slice(eq + 1).trim();
+        if (v === "") continue;
         if (k === "modePref") {
             if (v === "auto" || v === "kbm" || v === "touch" || v === "gamepad") {
                 out.modePref = v;
             }
         } else if (k === "aimAssist") {
-            out.aimAssist = v === "1" || v === "true";
+            out.aimAssist = readBool(v, out.aimAssist);
         } else if (k === "crouchToggle") {
-            out.crouchToggle = v === "1" || v === "true";
+            out.crouchToggle = readBool(v, out.crouchToggle);
         } else if (k === "gamepadLayout" || k === "layout") {
-            out.gamepadLayout = v === "nintendo" ? "nintendo" : "xbox";
+            if (v === "xbox" || v === "nintendo") out.gamepadLayout = v;
         } else if (k === "deadzoneLeft") {
             const n = Number(v);
             if (n >= 0.08 && n <= 0.45) out.deadzoneLeft = n;
@@ -136,7 +143,7 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Number(v);
             if (n >= 0.75 && n <= 1.35) out.touchScale = n;
         } else if (k === "haptics") {
-            out.haptics = v === "1" || v === "true";
+            out.haptics = readBool(v, out.haptics);
         } else if (k === "masterVol") {
             const n = Number(v);
             if (n >= 0 && n <= 1) out.masterVol = n;
@@ -150,7 +157,7 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Number(v);
             if (n >= 0 && n <= 1) out.voiceVol = n;
         } else if (k === "fullscreen") {
-            out.fullscreen = v === "1" || v === "true";
+            out.fullscreen = readBool(v, out.fullscreen);
         } else if (k === "winWidth") {
             const n = Math.round(Number(v));
             if (n >= 640 && n <= 7680) out.winWidth = n;
@@ -158,9 +165,9 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Math.round(Number(v));
             if (n >= 360 && n <= 4320) out.winHeight = n;
         } else if (k === "muted") {
-            out.muted = v === "1" || v === "true";
+            out.muted = readBool(v, out.muted);
         } else if (k === "assistHints") {
-            out.assistHints = v === "1" || v === "true";
+            out.assistHints = readBool(v, out.assistHints);
         }
     }
 }

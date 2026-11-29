@@ -72,6 +72,13 @@ do
 	ctrlCfg.saveControlSettings(pending)
 	local updated = ctrlCfg.loadControlSettings()
 	check("a recovered config can be updated and committed", not updated.assistHints and math.abs(updated.masterVol - 0.45) < 0.001 and not Content:exist(temp))
+	-- 手工编辑或截断留下的空值、拼写错误，不应覆盖该键最后一次有效的值。
+	assert(Content:save(tmpFile, "assistHints=1\nassistHints=tru\naimAssist=\nhaptics=false\nhaptics=bad\n"
+		.. "layout=nintendo\ngamepadLayout=unknown\nmasterVol=0.35\nmasterVol=  \nmuted=true\n"))
+	local edited = ctrlCfg.loadControlSettings()
+	check("malformed settings preserve defaults and earlier valid values",
+		edited.assistHints and edited.aimAssist and not edited.haptics and edited.gamepadLayout == "nintendo"
+		and math.abs(edited.masterVol - 0.35) < 0.001 and edited.muted)
 	ctrlCfg.setControlSettingsFile("")
 	pcall(function() Content:remove(tmpFile) end)
 end
