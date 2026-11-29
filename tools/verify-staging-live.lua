@@ -195,6 +195,8 @@ do
 		p.phase == "prologue-escape" and (hasVisibleSubstr(fe, "搜干净") or hasVisibleSubstr(fe, "……娘。")),
 		"phase=" .. p.phase .. " vis=" .. table.concat(visibleTexts(fe), " | "))
 
+	-- 切到低引导设置，核对叙事留在屏幕上。
+	fe.contract:setAssistHintsEnabled(false)
 	-- 跑到倒柜入柜 -> 等 51 拍进入 prologue-wait
 	p.player.x = p.ox + playmod.PROLOGUE_CABINET_X + 2
 	for _ = 1, 55 do

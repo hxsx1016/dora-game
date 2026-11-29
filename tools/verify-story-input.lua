@@ -1,4 +1,5 @@
 -- Run the scheduled app frame with each target's real input adapter.
+local testStorage <close> = require("tools.test-storage")("story-input")
 local Dora = require("Dora")
 local app = require("Script.watch.app")
 local target = require("Script.watch.target")

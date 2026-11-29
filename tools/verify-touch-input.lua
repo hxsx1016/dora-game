@@ -18,6 +18,7 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("touch-input")
 package.loaded["watch.target"] = "android"
 local targetMod = require("Script.watch.target")
 targetMod.resetActiveTarget()
@@ -26,7 +27,6 @@ local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")
 local platform = require("Script.watch.platform")
-local controlsCfg = require("Script.watch.controls_config")
 local Input = require("Script.watch.input").Input
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
 local createRun = require("Script.watch.run").createRun
@@ -377,8 +377,6 @@ appTouch:releaseAll(true)
 appInput:update()
 check("background releaseAll clears stick completely", appInput.moveX == 0 and appInput.moveY == 0)
 
--- 还原默认配置，避免污染用户存档
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 appRoot:cleanup()

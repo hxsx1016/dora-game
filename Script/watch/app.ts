@@ -19,7 +19,7 @@ import { createRun, createStoryTalents, normalizeLegacyTalent, RunSource, RunSta
 import {
     emptySave, loadSave, saveSave, SaveState, setSaveFile, getSaveFile,
     markProfilePending, flushProfile as flushSaveProfile, clearProfilePending, profilePending,
-    SessionSave, SaveSlotId, loadSession, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
+    SessionSave, SaveSlotId, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
     listSaveSlots, loadSlot, saveSlot, deleteSlot, nowUnixSeconds,
 } from "Script/watch/save";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
@@ -45,7 +45,9 @@ let appClock = 0;
 let lastBackPressClock = -10;
 let runPlaySeconds = 0;
 let autosaveTimer = 0;
+const AUTOSAVE_INTERVAL_AFTER_WRITE = 2.5;
 let autosaveCooldown = 0;
+let autosaveRetryAt = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
 let lastAppliedIdle: boolean | undefined;
@@ -235,12 +237,12 @@ function handleWindowClose(nativeCount?: number): void {
             play.paused = true;
             play.aimHold = 0;
             play.bottleAimX = -1;
-            saveCurrentSession();
+            const saved = saveCurrentSession();
             fe.menus.openPause();
             fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
             input?.clearTransient(true);
             syncPowerMode();
-            fe.showToast("已暂歇并自动存档 · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
+            fe.showToast((saved ? "已暂歇并自动存档" : "已暂歇") + " · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
             return;
         }
         fe.menus.focusQuit("play");
@@ -261,7 +263,7 @@ function handleWindowClose(nativeCount?: number): void {
 }
 
 function canSaveSession(): boolean {
-    if (play === undefined || storyRun === undefined) {
+    if (fe?.screen !== "play" || play === undefined || storyRun === undefined) {
         return false;
     }
     if (storyRun.source !== "official" || play.run.finished) {
@@ -273,27 +275,13 @@ function canSaveSession(): boolean {
     return true;
 }
 
-function refreshTitleSessionFlag(): void {
-    if (fe !== undefined) {
-        const has = hasSessionSave();
-        fe.menus.hasSession = has;
-        if (has) {
-            const loaded = loadSession();
-            fe.menus.setSessionRoomKey(loaded.status === "ok" && loaded.state !== undefined ? loaded.state.roomKey : "");
-        } else {
-            fe.menus.setSessionRoomKey("");
-        }
-        fe.menus.refreshSaveSlots();
-    }
-}
-
 /** 清档成功后才能创建新局，失败时把重试留给玩家。 */
 function clearSessionForRestart(): boolean {
     if (!clearSession()) {
         fe?.showToast("清理自动存档失败，请检查目录写权限后重试", 3.0);
         return false;
     }
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     return true;
 }
 
@@ -340,12 +328,13 @@ function saveCurrentSession(): boolean {
     }
     const ok = saveSession(snap);
     play.sessionDirty = !ok;
+    autosaveRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (ok) {
         autosaveTimer = 0;
-        autosaveCooldown = 2.5;
+        autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE;
         lastAutosaveSig = sessionMilestoneSignature(play);
     }
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     return ok;
 }
 
@@ -359,7 +348,7 @@ function saveToManualSlot(slot: SaveSlotId): boolean {
         return false;
     }
     const ok = saveSlot(slot, snap);
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     if (ok) {
         fe?.showToast("已保存至" + slotDisplayName(slot), 2.0);
     } else {
@@ -370,7 +359,7 @@ function saveToManualSlot(slot: SaveSlotId): boolean {
 
 function deleteSaveSlotById(slot: SaveSlotId): boolean {
     const ok = deleteSlot(slot);
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     fe?.showToast(ok ? ("已删除" + slotDisplayName(slot)) : "删除存档失败", 2.0);
     return ok;
 }
@@ -389,7 +378,7 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
     }
     const res = loadSlot(slot);
     if (res.status !== "ok" || res.state === undefined) {
-        refreshTitleSessionFlag();
+        fe?.menus.refreshSaveSlots();
         return undefined;
     }
     const s: SessionSave = res.state;
@@ -397,9 +386,10 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
     if (ROOMS[idx].key !== s.roomKey) {
         return undefined;
     }
+    autosaveRetryAt = 0;
     runPlaySeconds = Math.max(0, s.playSeconds ?? 0);
     autosaveTimer = 0;
-    autosaveCooldown = 2.5;
+    autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE;
     lastAutosaveSig = "";
     storyRun = createRun(s.seed, "official", profile);
     storyRun.checkpoint = s.checkpoint;
@@ -557,7 +547,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     if (startScreen === "splash") {
         fe.menus.resetSplash();
     }
-    refreshTitleSessionFlag();
+    fe.menus.refreshSaveSlots();
     fe.setVisible(true);
 
     input = new Input();
@@ -764,18 +754,18 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             profile = loaded.state;
             profileStatus = loaded.status;
             profileDetail = loaded.detail;
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
         },
         useTestSession: (name: string) => {
             setSessionFile(name);
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
         },
         getSessionFile,
         hasSessionSave,
         saveSessionNow: () => saveCurrentSession(),
         clearSessionNow: () => {
             const ok = clearSession();
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
             return ok;
         },
         continueStory: () => continueOfficialStory(),
@@ -912,6 +902,8 @@ function enterPlayRoom(idx: number, source: RunSource = "debug", fresh = false, 
     if (fresh || source === "chapter" || storyRun === undefined) {
         storyRun = createRun(seedOverride ?? (source === "debug" ? 20261124 : randomRunSeed()), source, profile);
         if (fresh || source === "official") {
+            autosaveRetryAt = 0;
+            autosaveCooldown = 0;
             runPlaySeconds = 0;
             autosaveTimer = 0;
             lastAutosaveSig = "";
@@ -1048,7 +1040,7 @@ function tick(frameDt: number): void {
         } else if (rel !== undefined && rel.migratedFrom !== undefined && rel.migratedFrom !== "") {
             fe.showToast("已自动迁移旧存档至 saves 目录", 3.5);
         } else if (profileStatus === "corrupt" || profileStatus === "unsupported") {
-            fe.showToast("主档案异常，原件已备份至 backups 目录", 4.5);
+            fe.showToast(profileStatus === "unsupported" ? "主档案版本不兼容" : "主档案损坏", 4.5);
         }
     }
     if (input.artifactTogglePressed) {
@@ -1314,7 +1306,7 @@ function tickFrontend(frameDt: number): void {
             flushProfile();
             if (p.run.source === "official" && hasSessionSave()) {
                 clearSession();
-                refreshTitleSessionFlag();
+                fe.menus.refreshSaveSlots();
             }
             fe.audio.stopRoomTransient();
             fe.menus.openEpilogue(
@@ -1385,7 +1377,6 @@ function tickFrontend(frameDt: number): void {
             quitGame();
         } else if (pauseAct.type === "toTitle") {
             saveCurrentSession();
-            refreshTitleSessionFlag();
             fe.menus.resetInput();
             fe.screen = "title";
         }
@@ -1452,9 +1443,9 @@ function tickFrontend(frameDt: number): void {
     }
     if (p.run.finished && p.run.source === "official" && hasSessionSave()) {
         clearSession();
-        refreshTitleSessionFlag();
+        fe.menus.refreshSaveSlots();
     } else if (p.sessionDirty) {
-        saveCurrentSession();
+        if (appClock >= autosaveRetryAt) saveCurrentSession();
     } else if (canSaveSession() && autosaveCooldown <= 0) {
         const sig = sessionMilestoneSignature(p);
         if (lastAutosaveSig === "") {

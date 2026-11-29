@@ -736,9 +736,11 @@ export function formatSavedAt(ts: number): string {
     const g = globalThis as unknown as { os?: { date?: (this: void, fmt: string, t: number) => string } };
     const dateFn = g.os !== undefined ? g.os.date : undefined;
     if (typeof dateFn === "function") {
-        const s = dateFn("%Y-%m-%d %H:%M", ts);
-        if (typeof s === "string") {
-            return s;
+        try {
+            return dateFn("%Y-%m-%d %H:%M", ts);
+        } catch {
+            // 旧档时间戳可能超出平台日期范围，槽位的其他进度仍可读取。
+            return "";
         }
     }
     return "";

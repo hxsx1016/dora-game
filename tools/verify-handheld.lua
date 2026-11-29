@@ -22,6 +22,7 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("handheld")
 package.loaded["watch.target"] = "handheld"
 local targetMod = require("Script.watch.target")
 targetMod.resetActiveTarget()
@@ -30,7 +31,6 @@ local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
 local playMod = require("Script.watch.play")
 local platform = require("Script.watch.platform")
-local controlsCfg = require("Script.watch.controls_config")
 local Input = require("Script.watch.input").Input
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
 local runMod = require("Script.watch.run")
@@ -521,7 +521,6 @@ fe:renderPlay(1 / 60, pCam, input, 1620, 1080)
 fe:renderPlay(1 / 60, pCam, input, 1280, 960)
 check("3:2 and 4:3 play & pause frames render cleanly", true)
 
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

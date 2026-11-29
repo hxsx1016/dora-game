@@ -162,7 +162,8 @@ local okRun, errRun = xpcall(function()
 	check("4.3 confirming new game emits start", actStartOk.type == "start")
 
 	-- 2b. 标题页「读取存档」与「游戏设置」页渲染零报错
-	fe.menus.hasSession = false
+	assert(save.deleteSlot("auto"))
+	fe.menus:refreshSaveSlots()
 	fe.menus.selected = 3
 	fe.menus:onKeyEvent("Return")
 	local actOpenSaves = fe:renderMenu(1 / 60, input, 1280, 720)
@@ -193,6 +194,21 @@ local okRun, errRun = xpcall(function()
 	local saveSlotAct = fe:renderPlay(1 / 60, p, input, 1280, 720)
 	check("4.7 empty slot 1 triggers saveSlot(1)", saveSlotAct.type == "saveSlot" and saveSlotAct.slot == 1)
 
+	-- 新版自动档不能继续，但「开始游戏」仍须确认，默认取消保留原件。
+	local future = "version=9\nroomKey=future-room\n"
+	local autoPath = Path(testRoot, save.getSlotFile("auto"))
+	assert(Content:save(autoPath, future))
+	fe.screen = "title"
+	fe.menus:refreshSaveSlots()
+	fe.menus.selected = 0
+	fe.menus:onKeyEvent("Return")
+	local futureStart = fe:renderMenu(1 / 60, input, 1280, 720)
+	check("4.8 incompatible autosave requires confirmation before new game",
+		not fe.menus.hasSession and fe.menus.saveSlots[1].status == "unsupported"
+		and futureStart.type == "none" and fe.menus:isShowingTitleConfirm())
+	fe.menus:onKeyEvent("Return")
+	local cancelFuture = fe:renderMenu(1 / 60, input, 1280, 720)
+	check("4.9 cancel keeps the incompatible autosave", cancelFuture.type == "none" and Content:load(autoPath) == future)
 	root:cleanup()
 end, debug.traceback)
 

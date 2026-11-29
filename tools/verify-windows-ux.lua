@@ -12,6 +12,7 @@ local Path = Dora.Path
 local Vec2 = Dora.Vec2
 local new = require("lualib_bundle").__TS__New
 
+local testStorage <close> = require("tools.test-storage")("windows-ux")
 package.loaded["watch.target"] = "windows"
 require("Script.watch.target").resetActiveTarget()
 

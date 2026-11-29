@@ -21,6 +21,7 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("target-isolation")
 local new = require("lualib_bundle").__TS__New
 local targetMod = require("Script.watch.target")
 local platform = require("Script.watch.platform")
@@ -262,7 +263,6 @@ do
 	root:cleanup()
 end
 
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 print(string.format("TARGET ISOLATION VERIFY PASS %d / FAIL %d", pass, fail))

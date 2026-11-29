@@ -1,10 +1,16 @@
 -- D 补丁验收：粮棚拾取跨局/回访/死亡重开
+local testStorage <close> = require("tools.test-storage")("d-take")
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")
 local input = require("Script.watch.input")
-local runmod = require("Script.watch.run")
 local lualib = require("Script.Lib.lualib_bundle")
-local wf = package.loaded["watch.fe"]
+local root = require("Dora").Node()
+local save = require("Script.watch.save")
+local origSave, origSession = save.getSaveFile(), save.getSessionFile()
+save.setSaveFile("test-d-take.txt")
+save.setSessionFile("test-d-take.session.txt")
+require("Script.watch.app").start(root, 1, "title")
+local wf = assert(package.loaded["watch.fe"])
 
 local pass, fail = 0, 0
 local function check(tag, cond, detail)
@@ -30,22 +36,21 @@ local function steps(p, i, n)
     for _ = 1, n do step(p, i) end
 end
 local function escort2(run)
-    local idx = 0
-    for k, r in ipairs(rooms.ROOMS) do if r.key == "escort2" then idx = k - 1 end end
-    return lualib.__TS__New(play.Play, rooms.ROOMS[idx], nil, run)
+    run.story.route, run.story.settled, run.story.carry = "soldier", true, true
+    return lualib.__TS__New(play.Play, rooms.ESCORT2_ROOM, nil, run)
 end
 local function gather(p, i, tag)
     for _, pk in ipairs(p.pickups) do
         p.player.x = pk.x
-        p.player.y = pk.y + (pk.depth or 0)
+        p.player.y = pk.y
         p.player.depth = pk.depth or 0
         steps(p, i, 6)
     end
-    print(string.format("[%s] wood=%d bell=%d taken=%d", tag, p.inventory.wood, p.inventory.bell,
-        (function() local n = 0; for _ in pairs(p.run.taken) do n = n + 1 end; return n end)()))
+    check(tag .. " 粮棚材料", p.inventory.wood == 2 and p.inventory.bell == 1
+        and p.run.taken.e2_wood_a and p.run.taken.e2_bell and p.run.taken.e2_wood_b,
+        string.format("wood=%d bell=%d", p.inventory.wood, p.inventory.bell))
 end
 
-wf.useTestSave("test-d-take.txt")
 local i = newInput()
 
 -- 第一局：文本入口
@@ -76,5 +81,8 @@ local e3 = escort2(p2.run)
 e3.run.joined = true
 gather(e3, i, "死亡重开")
 
-print(string.format("D-TAKE  wynik：%d 通过 / %d 失败", pass, fail))
+root:cleanup()
+save.setSaveFile(origSave)
+save.setSessionFile(origSession)
+print(string.format("D-TAKE 粮棚拾取：%d 通过 / %d 失败", pass, fail))
 assert(fail == 0, "D-TAKE 粮棚拾取回归失败")

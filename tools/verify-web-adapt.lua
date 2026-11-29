@@ -22,13 +22,13 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("web-adapt")
 package.loaded["watch.target"] = "web"
 local targetMod = require("Script.watch.target")
 targetMod.resetActiveTarget()
 
 local new = require("lualib_bundle").__TS__New
 local platform = require("Script.watch.platform")
-local controlsCfg = require("Script.watch.controls_config")
 local Input = require("Script.watch.input").Input
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")
@@ -295,7 +295,6 @@ fe.screen = "controls"
 fe:renderMenu(1 / 60, inp, 1280, 720)
 check("touch controls guide page renders cleanly", true)
 
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

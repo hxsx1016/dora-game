@@ -302,6 +302,9 @@ export class MenuRenderer {
 
     refreshSaveSlots(): void {
         this.saveSlots = listSaveSlots();
+        const auto = this.saveSlots[0];
+        this.hasSession = auto.exists;
+        this.setSessionRoomKey(auto.roomKey);
     }
 
     openSaves(fromPause: boolean = false): void {
@@ -793,7 +796,7 @@ export class MenuRenderer {
             const id = items[idx].id;
             if (id === "continue") { this.emitSound("start"); return { type: "continue" }; }
             if (id === "start") {
-                if (this.hasSession) {
+                if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
                     this.titleConfirmNewGame = true;
                     this.titleConfirmSel = 1;
                     this.emitSound("confirm");
@@ -960,11 +963,13 @@ export class MenuRenderer {
 
         const actionsForSlot = (slot: SaveSlotSummary): { id: "save" | "load" | "delete"; zh: string }[] => {
             const acts: { id: "save" | "load" | "delete"; zh: string }[] = [];
-            if (fromPause && canSave && slot.id !== "auto") {
-                acts.push({ id: "save", zh: slot.exists ? "覆盖保存" : "存入此档" });
+            if (fromPause && canSave && slot.id !== "auto" && slot.status !== "unsupported") {
+                acts.push({ id: "save", zh: slot.status !== "missing" ? "覆盖保存" : "存入此档" });
             }
             if (slot.exists) {
                 acts.push({ id: "load", zh: "读取" });
+            }
+            if (slot.status !== "missing") {
                 acts.push({ id: "delete", zh: "删除" });
             }
             return acts;
@@ -1039,7 +1044,7 @@ export class MenuRenderer {
                 texts.put("xs", parts.join("   ·   "), titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
             } else if (slot.status === "corrupt" || slot.status === "unsupported") {
                 texts.put("sm", slot.status === "corrupt" ? "存档已损坏" : "版本不兼容", titleX + 118, titleY, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
-                texts.put("xs", "原件已隔离于 backups 目录，可覆盖保存或忽略", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
+                texts.put("xs", slot.status === "unsupported" ? "可用较新版本读取，或删除此档" : "可删除此档后重新保存", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
             } else {
                 texts.put("sm", "空档", titleX + 118, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
                 const emptyTip = slot.id === "auto"
@@ -1171,7 +1176,7 @@ export class MenuRenderer {
                     return { type: "loadSlot", slot: slot.id };
                 }
                 if (chosen.id === "save") {
-                    if (slot.exists) {
+                    if (slot.status !== "missing") {
                         this.saveConfirmKind = "overwrite";
                         this.saveConfirmSlot = slot.id;
                         this.saveConfirmSel = 1;

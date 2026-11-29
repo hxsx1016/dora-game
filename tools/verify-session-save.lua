@@ -1,4 +1,5 @@
 -- PR 3 验收（2/2）：局中存档（session.txt）原子落盘、跨重启续读、损坏隔离、来源隔离与通关清理
+local testStorage <close> = require("tools.test-storage")("session-save")
 local Dora = require("Dora")
 local Content = Dora.Content
 local new = require("lualib_bundle").__TS__New
@@ -22,6 +23,14 @@ end
 
 local function absOf(rel)
 	return Content.writablePath .. "/" .. rel
+end
+
+local function overrideFileOps(overrides)
+	local ops = {}
+	for _, name in ipairs({"exist", "load", "save", "copy", "remove", "isdir", "mkdir"}) do
+		ops[name] = overrides[name] or function(_, ...) return Content[name](Content, ...) end
+	end
+	savemod.setFileOpsForTest(ops)
 end
 
 local origSave = savemod.getSaveFile()
@@ -151,19 +160,8 @@ do
 	local future = "version=9\nroomKey=future-room\n"
 	local snap = assert(savemod.parseSession(lf).state)
 	local function write(target, text) assert(Content:save(target, text)) end
-	local function intercept(copy, remove)
-		savemod.setFileOpsForTest({
-			exist = function(_, p) return Content:exist(p) end,
-			load = function(_, p) return Content:load(p) end,
-			save = function(_, p, text) return Content:save(p, text) end,
-			copy = function(_, a, b) return copy(a, b) end,
-			remove = function(_, p) return remove(p) end,
-			isdir = function(_, p) return Content:isdir(p) end,
-			mkdir = function(_, p) return Content:mkdir(p) end,
-		})
-	end
-	local function realCopy(a, b) return Content:copy(a, b) end
-	local function realRemove(p) return Content:remove(p) end
+	local dateOk, dateText = pcall(savemod.formatSavedAt, 99999999999999999)
+	check("异常时间戳仍能显示槽位", dateOk and type(dateText) == "string")
 	local crlf = lf:gsub("\n", "\r\n")
 	local parsed = savemod.parseSession(crlf .. "roomKey=duplicate\r\n")
 	check("7.1 CRLF 与重复键按旧格式读取", parsed.ok and parsed.state.roomKey == "gate" and parsed.state.hp == 2)
@@ -181,10 +179,10 @@ do
 
 	write(path, "broken")
 	write(path .. ".tmp", lf)
-	intercept(function(a, b)
+	overrideFileOps({copy = function(_, a, b)
 		if b:find(".corrupt", 1, true) then return false end
-		return realCopy(a, b)
-	end, realRemove)
+		return Content:copy(a, b)
+	end})
 	local failedRead = savemod.loadSlot(slot)
 	local failedWrite = savemod.saveSlot(slot, snap)
 	savemod.setFileOpsForTest(nil)
@@ -193,20 +191,20 @@ do
 
 	write(path, lf)
 	write(path .. ".prev", lf)
-	intercept(realCopy, function(p)
+	overrideFileOps({remove = function(_, p)
 		if p == path .. ".prev" then return false end
-		return realRemove(p)
-	end)
+		return Content:remove(p)
+	end})
 	local deleted = savemod.deleteSlot(slot)
 	savemod.setFileOpsForTest(nil)
 	check("7.6 备份删除失败保留当前进度并返回失败", not deleted and Content:load(path) == lf)
 	check("7.7 重试删除后槽位保持为空", savemod.deleteSlot(slot) and not savemod.hasSlotSave(slot) and savemod.loadSlot(slot).status == "missing")
 
 	write(path .. ".tmp", lf)
-	intercept(function(a, b)
+	overrideFileOps({copy = function(_, a, b)
 		if b == path then return false end
-		return realCopy(a, b)
-	end, realRemove)
+		return Content:copy(a, b)
+	end})
 	local saved = savemod.saveSlot(slot, snap)
 	savemod.setFileOpsForTest(nil)
 	check("7.8 写入失败保留唯一的旧临时档", not saved and Content:load(path .. ".tmp") == lf)
@@ -223,10 +221,10 @@ do
 	write(auto, future)
 	write(auto .. ".tmp", "partial")
 	write(auto .. ".prev", lf)
-	intercept(function(a, b)
+	overrideFileOps({copy = function(_, a, b)
 		if a == auto .. ".prev" then return false end
-		return realCopy(a, b)
-	end, realRemove)
+		return Content:copy(a, b)
+	end})
 	local cleared = savemod.clearSession()
 	savemod.setFileOpsForTest(nil)
 	check("7.9 新局隔离失败时三个原件均保留", not cleared and Content:load(auto) == future
@@ -243,10 +241,10 @@ do
 		if Content:exist(preserved) then Content:remove(preserved) end
 		write(path, lf)
 		write(path .. suffix, future)
-		intercept(function(a, b)
+		overrideFileOps({copy = function(_, a, b)
 			if a == path .. suffix and b == preserved then return false end
-			return realCopy(a, b)
-		end, realRemove)
+			return Content:copy(a, b)
+		end})
 		local wrote = savemod.saveSlot(slot, snap)
 		savemod.setFileOpsForTest(nil)
 		check("7.11 隔离失败时覆写保留旧档与 " .. suffix, not wrote
@@ -275,20 +273,20 @@ do
 	local old = assert(wf.continueStory())
 	wf.setScreen("title")
 	write(auto .. ".tmp", "partial")
-	intercept(function(a, b)
+	overrideFileOps({copy = function(_, a, b)
 		if a == auto .. ".tmp" then return false end
-		return realCopy(a, b)
-	end, realRemove)
+		return Content:copy(a, b)
+	end})
 	selectAction("start")
 	check("8.1 标题开局隔离失败留在标题并可重试", fe.screen == "title" and wf.getPlay() == old
 		and wf.getToast():find("失败", 1, true) and Content:load(auto) == tower)
 	savemod.setFileOpsForTest(nil)
 	Content:remove(auto .. ".tmp")
 	wf.setScreen("epilogue")
-	intercept(realCopy, function(p)
+	overrideFileOps({remove = function(_, p)
 		if p == auto then return false end
-		return realRemove(p)
-	end)
+		return Content:remove(p)
+	end})
 	selectAction("replayStory")
 	check("8.2 片尾再玩删除失败留在片尾", fe.screen == "epilogue" and wf.getPlay() == old and Content:load(auto) == tower)
 	old = assert(wf.continueStory())
@@ -308,6 +306,46 @@ do
 	appRoot:removeFromParent()
 	cleanAuto()
 	if Content:exist(auto .. ".reset") then Content:remove(auto .. ".reset") end
+end
+
+-- 9. 从标题、存档页和游戏调度器进入真实读写路径。
+do
+	local root, scheduler = Dora.Node(), Dora.Scheduler()
+	root.scheduler = scheduler
+	Dora.Director.entry:addChild(root)
+	app.start(root, 1, "title")
+	local hook = package.loaded["watch.fe"]
+	local fe = hook.getFrontend()
+	local path = absOf(TEST_SESSION)
+	assert(savemod.clearSession())
+	local playing = hook.startStory(12345)
+	assert(hook.saveSessionNow())
+	hook.setScreen("title")
+	assert(hook.clearSessionNow())
+	check("9.1 标题页不重新保存已删除的旧局", not hook.saveSessionNow() and not Content:exist(path))
+
+	assert(savemod.saveSession(playing:exportSession()))
+	fe.menus:refreshSaveSlots()
+	assert(savemod.clearSession()) -- 显示继续选项后，文件变得不可读。
+	fe.menus.selected = 0
+	fe.menus:onKeyEvent("Return")
+	scheduler:update(1 / 60)
+	check("9.2 续读失败停留标题并提示", fe.screen == "title" and fe:getToastText() == "读取存档失败")
+
+	playing = hook.startStory(12345)
+	playing.sessionDirty = true
+	local attempts = 0
+	overrideFileOps({save = function(_, target, text)
+		if target == path .. ".tmp" then attempts = attempts + 1; return false end
+		return Content:save(target, text)
+	end})
+	for _ = 1, 30 do scheduler:update(1 / 60) end
+	savemod.setFileOpsForTest(nil)
+	check("9.3 写盘失败后半秒内只尝试一次", attempts == 1 and playing.sessionDirty, "attempts=" .. attempts)
+	for _ = 1, 150 do scheduler:update(1 / 60) end
+	local retry = savemod.loadSession()
+	check("9.4 恢复可写后自动重试并保存同一局", retry.state and retry.state.seed == 12345 and not playing.sessionDirty)
+	root:removeFromParent()
 end
 
 cleanupFiles()
