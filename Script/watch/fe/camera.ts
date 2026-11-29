@@ -6,6 +6,7 @@
  */
 
 import { Play } from "Script/watch/play";
+import { DEPTH_Y_SCALE } from "Script/watch/depth";
 import { themeOf } from "Script/watch/fe/theme";
 
 /** 基础竖直世界视野高度（zoom=1 时屏幕纵向容纳约 304 世界单位，1280×720 下约 2.37 px/单位） */
@@ -13,7 +14,26 @@ const BASE_VIEW_UNITS_H = 304;
 /** 地面基准线落在屏幕从底往上的比例（约 22.5%，留出大气天际与底部叙事字幕带） */
 const GROUND_SCREEN_FRAC = 0.225;
 
+/** 双对齐点镜头锚定配置（供风台 24s 转景与特写镜头锁死脚底与门槛对齐点） */
+export interface CameraAnchorLock {
+    footWorldX: number;
+    footWorldY: number;
+    footDepth?: number;
+    thresholdWorldX: number;
+    screenFootFracX: number;
+    screenFootFracY: number;
+    /** 可选：门槛在屏幕上的目标水平占比；给出时按两点精确反推 ppu / zoom */
+    screenThresholdFracX?: number;
+    zoomOverride?: number;
+}
+
+export interface WorldProjection {
+    worldToScreen(x: number, y: number, depth: number): { x: number; y: number };
+    screenToWorld(x: number, y: number): { x: number; y: number };
+}
+
 export class CameraDirector {
+    projection: WorldProjection | undefined;
     /** 当前镜头中心（世界单位） */
     x = 0;
     y = 85;
@@ -24,6 +44,8 @@ export class CameraDirector {
     shakeX = 0;
     shakeY = 0;
     private shakePhase = 0;
+    /** 可选的双对齐点镜头锁定；切房/重试 snap() 时自动清空 */
+    private anchorLock: CameraAnchorLock | undefined;
 
     /** 当前帧视口缓存（供 screenToWorld 精确反算） */
     viewW = 1280;
@@ -31,8 +53,18 @@ export class CameraDirector {
     ppu = 2.37;
     groundScreenY = 162;
 
+    /** 设置或解除双对齐点镜头锁定（供风台 24s 转景和镜头特写使用） */
+    setAnchorLock(lock?: CameraAnchorLock): void {
+        this.anchorLock = lock;
+    }
+
+    getAnchorLock(): CameraAnchorLock | undefined {
+        return this.anchorLock;
+    }
+
     /** 立即对齐到房间初始位置（切房或重置时调用） */
     snap(p: Play, w: number, h: number): void {
+        this.anchorLock = undefined;
         const theme = themeOf(p.room.key);
         this.zoom = theme.defaultZoom;
         this.shakeAmp = 0;
@@ -54,6 +86,13 @@ export class CameraDirector {
 
     /** 每帧推进镜头前瞻、缩放、震屏与边界钳制 */
     update(dt: number, p: Play, w: number, h: number): void {
+        if (this.anchorLock !== undefined) {
+            this.shakeAmp = 0;
+            this.shakeX = 0;
+            this.shakeY = 0;
+            this.recomputeMetrics(p, w, h);
+            return;
+        }
         const theme = themeOf(p.room.key);
         let desiredZoom = theme.defaultZoom;
 
@@ -67,17 +106,32 @@ export class CameraDirector {
                 desiredZoom = 0.88;
             } else if (p.phase === "gate-count") {
                 desiredZoom = 1.15;
-            } else if (p.phase === "gate-send") {
+            } else if (p.phase === "gate-wait") {
+                // 风台待机：风一直吹，镜头留在门边等她伸手。
+                desiredZoom = 1.12;
+            } else if (p.phase === "gate-hand") {
+                desiredZoom = 1.22;
+            } else if (p.phase === "gate-send" || p.phase === "gate-farewell") {
                 desiredZoom = 1.06;
             }
+        } else if (p.room.key === "museum") {
+            // 馆内单人、长走廊：略收近，柜前与末厅都看得清。
+            desiredZoom = p.phase === "museum-cabinet" ? 1.14 : 1.06;
         } else if (p.room.key === "outside") {
             // 上层拉车或钻拱附近保持能同时看见上层板车与下层拱洞
             desiredZoom = p.player.x < 560 ? 0.94 : 1.02;
+        } else if (p.room.key === "forest" && p.player.x >= p.ox + 1160 && p.player.x <= p.ox + 1350) {
+            // F02 溪湾初见：先微收聚焦水中塔灯倒影，临近林岸后再舒展抬头见真灯
+            desiredZoom = p.player.x < p.ox + 1280 ? 1.12 : 0.98;
         } else if (p.room.key === "tower" && p.phase !== "tower-wait") {
             desiredZoom = 1.22;
         }
 
         const zk = Math.min(1, dt * 3.8);
+        if (p.reloadOpen) {
+            // 慢时换弹：镜头轻推近，把 3×3 盘与枪口一起收进画面。
+            desiredZoom = Math.max(desiredZoom, 1.16);
+        }
         this.zoom += (desiredZoom - this.zoom) * zk;
 
         // 水平前瞻：朝向 + 轻微鼠标偏向（军人瞄准时视野微展）
@@ -128,8 +182,44 @@ export class CameraDirector {
     private recomputeMetrics(p: Play, w: number, h: number): void {
         this.viewW = Math.max(320, w);
         this.viewH = Math.max(180, h);
-        this.ppu = (this.viewH / BASE_VIEW_UNITS_H) * this.zoom;
         this.groundScreenY = this.viewH * GROUND_SCREEN_FRAC;
+
+        const lock = this.anchorLock;
+        if (lock !== undefined) {
+            const basePpu = this.viewH / BASE_VIEW_UNITS_H;
+            const worldSpan = lock.thresholdWorldX - lock.footWorldX;
+            if (lock.screenThresholdFracX !== undefined && Math.abs(worldSpan) > 0.0001) {
+                const screenSpan = (lock.screenThresholdFracX - lock.screenFootFracX) * this.viewW;
+                const solvedPpu = screenSpan / worldSpan;
+                if (solvedPpu > 0.05) {
+                    this.ppu = solvedPpu;
+                    this.zoom = solvedPpu / basePpu;
+                } else {
+                    if (lock.zoomOverride !== undefined && lock.zoomOverride > 0.05) {
+                        this.zoom = lock.zoomOverride;
+                    }
+                    this.ppu = basePpu * this.zoom;
+                }
+            } else {
+                if (lock.zoomOverride !== undefined && lock.zoomOverride > 0.05) {
+                    this.zoom = lock.zoomOverride;
+                }
+                this.ppu = basePpu * this.zoom;
+            }
+            const footDepth = lock.footDepth ?? 0;
+            this.x = lock.footWorldX - ((lock.screenFootFracX - 0.5) * this.viewW) / this.ppu;
+            const desiredYOffset = lock.footWorldY + footDepth * DEPTH_Y_SCALE - (lock.screenFootFracY * this.viewH - this.groundScreenY) / this.ppu;
+            this.y = 82 + desiredYOffset / 0.45;
+            return;
+        }
+
+        // 非 16:9 紧凑掌机屏（如 KTR1/R2 3:2 1620×1080、KTR2 4:3 1280×960）适度回退纵向缩放，
+        // 避免枪战横向视野被截窄 20%–25%；16:9 及更宽屏幕保持 1.0 零变化。
+        const aspect = this.viewW / this.viewH;
+        const aspectComp = aspect < (16 / 9)
+            ? Math.max(0.82, Math.min(1.0, aspect / (16 / 9)))
+            : 1.0;
+        this.ppu = (this.viewH / BASE_VIEW_UNITS_H) * this.zoom * aspectComp;
 
         // 水平钳制在房间边界内，避免露出房间外黑洞
         const halfWorldW = (this.viewW * 0.5) / this.ppu;
@@ -153,10 +243,10 @@ export class CameraDirector {
         return this.viewW * 0.5 + (wx - this.x) * this.ppu + this.shakeX;
     }
 
-    /** 高度与地面纵深投影到屏幕同一轴。 */
+    /** 高度与地面纵深（经透视系数 DEPTH_Y_SCALE 压缩）投影到屏幕同一轴。 */
     sy(wy: number, depth: number = 0): number {
         const yOffset = (this.y - 82) * 0.45;
-        return this.groundScreenY + (wy + depth - yOffset) * this.ppu + this.shakeY;
+        return this.groundScreenY + (wy + depth * DEPTH_Y_SCALE - yOffset) * this.ppu + this.shakeY;
     }
 
     /** 世界长度 → 屏幕像素长度 */
@@ -164,8 +254,22 @@ export class CameraDirector {
         return worldLen * this.ppu;
     }
 
+    /** 世界坐标 → 屏幕局部坐标（与 screenToWorld 严格互逆） */
+    worldToScreen(wx: number, wy: number, depth: number = 0): { x: number; y: number } {
+        if (this.projection !== undefined) {
+            return this.projection.worldToScreen(wx, wy, depth);
+        }
+        return {
+            x: this.sx(wx),
+            y: this.sy(wy, depth),
+        };
+    }
+
     /** 屏幕局部坐标 → 世界投影坐标。返回的 y 包含高度与纵深。 */
     screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
+        if (this.projection !== undefined) {
+            return this.projection.screenToWorld(screenX, screenY);
+        }
         const yOffset = (this.y - 82) * 0.45;
         return {
             x: this.x + (screenX - this.shakeX - this.viewW * 0.5) / this.ppu,

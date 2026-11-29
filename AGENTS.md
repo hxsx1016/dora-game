@@ -7,6 +7,7 @@
 ## 项目信息
 
 - 项目：《向西守望》，Dora SSR + TypeScript 双线叙事游戏
+- 世界与美术：故事发生在明朝。涉及角色、敌人、八房场景、道具、特效、UI 或封面时，先读[明朝全局美术设定](docs/守望-明朝全局美术设定.md)。旧灰盒与外部动作样片不定义时代；不为美术换装改玩法或后端。
 - 默认分支：`main`
 - 共享仓库为 `hxsx1016/dora-game`，本检出的远端名为 `origin`。用 `git remote -v` 核对自己的检出。
 - 入口源码：`init.ts`
@@ -18,7 +19,7 @@
 - [ ] 核对远端地址、默认分支 `main`、当前分支与 upstream。
 - [ ] 确认仓库根目录存在 `AGENTS.md`，且包含「长任务与远端分支协作」规范；缺失时先补齐，再开始开发。
 - [ ] 检查 `git status` 是否干净；如有未提交改动，先询问用户如何处理。
-- [ ] 守望开发从包含完整玩法与前端的集成分支继续，现阶段为 `feature/watch-integrated`。新任务的基线和 PR 目标见开发指南。
+- [ ] 多端适配与参赛版整备以 `exp/multi-device-adapt` 为当前整合基线（音频总线重构在 `feature/audio-overhaul`，角色动作在 `codex/character-motion`，并行协作勿重复实现或误覆盖）。新任务的基线和 PR 目标见开发指南。
 - [ ] 记录任务分支、远端地址、开始时间和验证方式。
 
 ## 长任务与远端分支协作
@@ -102,3 +103,14 @@
 适配结论：
 待询问用户：
 ```
+
+## 前端双线开发快捷入口（`feature/fe-dual-route`）
+
+本分支是前端团队基于 `feature/watch-level-rework@648ff43` 建立的前端总集成分支（后端零侵入，最终整条合好交付 tqym）。
+
+若用户在新对话中发出以下任一**快捷开工口令**，Agent 须立即阅读[前端双线开发总控与阶段任务书](docs/前端双线开发总控与阶段任务书.md)及对应阶段施工书，按规范切出独立任务 worktree 与分支后直接开工（严禁修改 `play.ts`/`run.ts`/`rooms.ts`/`depth.ts`/`app.ts` 等后端文件）：
+
+- `开工前端第零阶段` / `开工 fe-00` → [docs/fe-phases/00-foundation.md](docs/fe-phases/00-foundation.md)（串行必先完成，形成合流点 M0）
+- `开工前端01` / `开工前端02` / `开工前端03` → [docs/fe-phases/wave1-01-03.md](docs/fe-phases/wave1-01-03.md)（M0 后三路并行，完成后合流 M1）
+- `开工前端04` / `开工前端05` / `开工前端06` → [docs/fe-phases/wave2-04-06.md](docs/fe-phases/wave2-04-06.md)（M1 后三路并行，完成后合流 M2）
+- `开工前端收口阶段` / `开工 fe-07` → [docs/fe-phases/07-qa-pack.md](docs/fe-phases/07-qa-pack.md)（M2 后串行收口与离线包验收）

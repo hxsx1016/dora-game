@@ -107,6 +107,7 @@ export type AmbientKind = "ash" | "drizzle" | "spores" | "motes";
 
 export interface RoomTheme {
     key: string;
+    backdropKey?: string;
     numeralZh: string;
     actCode: string;
     titleZh: string;
@@ -157,7 +158,7 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         accent: PALETTE.cyan,
         beamColor: rgba(140, 168, 184, 34),
         ambient: "ash",
-        showSearchlights: true,
+        showSearchlights: false,
         showTowerBeacon: false,
         showMoon: true,
         moonXFrac: 0.78,
@@ -186,7 +187,7 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         accent: PALETTE.cyan,
         beamColor: rgba(148, 170, 184, 34),
         ambient: "ash",
-        showSearchlights: true,
+        showSearchlights: false,
         showTowerBeacon: false,
         showMoon: true,
         moonXFrac: 0.82,
@@ -215,7 +216,7 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         accent: PALETTE.cyan,
         beamColor: rgba(140, 172, 188, 36),
         ambient: "ash",
-        showSearchlights: true,
+        showSearchlights: false,
         showTowerBeacon: false,
         showMoon: true,
         moonXFrac: 0.74,
@@ -244,7 +245,7 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         accent: PALETTE.rouge,
         beamColor: rgba(196, 76, 62, 38),
         ambient: "ash",
-        showSearchlights: true,
+        showSearchlights: false,
         showTowerBeacon: false,
         showMoon: true,
         moonXFrac: 0.22,
@@ -279,7 +280,7 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         moonXFrac: 0.68,
         moonYFrac: 0.82,
         defaultZoom: 0.96,
-        introWhisper: "数到一百，门后再无应声。拉开车辙，伏身穿过石拱。",
+        introWhisper: "数到二十，门后再无应声。拉开车辙，伏身穿过石拱。",
     },
     village: {
         key: "village",
@@ -369,6 +370,50 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
         introWhisper: "孤灯犹明。走到北塔门前，照他教过的节奏，轻敲两下。",
     },
 };
+
+const ROOM_VARIANTS: Record<string, [string, string, string, string, string, string]> = {
+    "s1-crossroad": ["street", "街道 · 十字街", "十字街", "井背可退，转角火器压近。从街口选外街或布行继续北上。", "贰", "第贰章"],
+    "s2-drygoods": ["street", "街道 · 布行", "布行", "外街短跨或入布行放窗板，两路穿过敌阵同通牌楼。", "贰", "第贰章"],
+    "s3-archway": ["street", "街道 · 牌楼后巷", "牌楼后巷", "登装卸坡探清火线，或沿墙脚绕行，候检门前再汇合。", "贰", "第贰章"],
+    "c1-yard": ["checkpoint", "检查站 · 候检院", "候检院", "队栏与查验台层层挡路，转到门背抬起横锁方能带她过院。", "叁", "第叁章"],
+    "c2-granary": ["checkpoint", "检查站 · 军粮棚", "军粮棚", "先落木帘或架残盾，将红布车推入轮窝并抬起连杆锁。", "叁", "第叁章"],
+    gatepath: ["outside", "城外 · 兄妹同行", "兄妹同行", "城门未隔断二人。牵起她的手，沿平路往高石阶走去。", "伍", "第伍章"],
+    escort1: ["outside", "城外巷路 · 第一段护送", "护送巷路", "背起受伤的小满穿过巷口火线，借慢时换弹突出重围。", "伍", "第伍章"],
+    escort2: ["checkpoint", "粮棚 · 第二段取材", "粮棚取材", "高低两路暗藏木纹筹与铃纹筹，沿途收齐好在工台改制。", "陆", "第陆章"],
+    escort3: ["forest", "山腰工台 · 第三段改制", "山腰工台", "暂放小满，择引路灯铳或回声铳改制试射，再背起前行。", "陆", "第陆章"],
+    escort4: ["forest", "山道 · 第四段脱身", "山道脱身", "窄道追兵紧逼，在慢时连线与伏身翻滚间夺出一条生路。", "柒", "第柒章"],
+    escort5: ["tower", "塔前山道 · 第五段", "塔前山道", "北塔孤灯已在前方。带着改制火铳护她走完最后一段山路。", "柒", "第柒章"],
+    museum: ["prologue", "博物馆 · 西厅", "西厅", "玻璃柜静立晨光之中，那枚青布针套仍在等待回响。", "番", "番外"],
+};
+
+const VARIANT_BACKDROPS: Record<string, string> = {
+    "s1-crossroad": "crossroad_drygoods",
+    "s2-drygoods": "crossroad_drygoods",
+    "s3-archway": "archway_yard",
+    "c1-yard": "archway_yard",
+    "c2-granary": "granary",
+    gatepath: "escort_ridge",
+    escort1: "escort_ridge",
+    escort2: "granary",
+    escort3: "forest",
+    escort4: "escort_ridge",
+    escort5: "tower",
+    museum: "museum",
+};
+
+for (const key in ROOM_VARIANTS) {
+    const [baseKey, titleZh, shortNameZh, introWhisper, numZh, actZh] = ROOM_VARIANTS[key];
+    const base = ROOM_THEMES[baseKey];
+    const backdropKey = VARIANT_BACKDROPS[key] ?? baseKey;
+    const soldierPath = key === "gatepath" || key.startsWith("escort");
+    ROOM_THEMES[key] = {
+        ...base, key, backdropKey, titleZh, shortNameZh, introWhisper,
+        numeralZh: numZh ?? (soldierPath ? ROOM_THEMES.outside.numeralZh : base.numeralZh),
+        actCode: actZh ?? (soldierPath ? ROOM_THEMES.outside.actCode : base.actCode),
+        lineTag: soldierPath ? "周戍" : base.lineTag,
+        volumeTagZh: soldierPath ? "周戍线 · 护送" : base.volumeTagZh,
+    };
+}
 
 export function themeOf(key: string): RoomTheme {
     const t = ROOM_THEMES[key];

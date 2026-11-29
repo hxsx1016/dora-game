@@ -1,22 +1,30 @@
 /**
- * 输入层：每帧轮询键盘与鼠标，给出「按住 / 刚按下 / 刚抬起」三种状态。
+ * 《向西守望》统一输入状态容器（零外设轮询实现，完全委托至当前活跃端 TargetInputDriver）。
  *
- * 用轮询而不是 onKeyDown 回调：窗口失焦后用户在外松键，回调收不到抬起事件，
- * 按下态就会卡住；轮询读的是物理键当前状态，切回来自动归零。
- *
- * 与固定步长的接缝（D3）：一帧可能跑 0 到 5 个模拟步，物理键却只在帧首采样一次。
- * 因此按下／松开不是「当帧有效」，而是**锁存到第一个可用模拟步**：
- *   update()  → 采样，把新边沿累积进 pressed / released（不清旧的）
- *   beginStep(i === 0) → 第一步保留累积边沿，后续步清掉
- *   endStep() → 这一步读完，边沿作废
- * 这样 1/30 秒回调跑两步时，按一次 E 只让 Play 读到一次 pressed；
- * 如果本帧凑不满一步（120 Hz 显示器），边沿留到下一次真正推进的模拟步。
- *
- * 鼠标坐标：Mouse.position 是窗口逻辑坐标（左上原点、y 向下），
- * 本层换算成与绘制同一套的局部坐标（左下原点、y 向上）。
+ * - Windows 端仅加载 KbmPoller（零触控节点、零手柄 FFI）；
+ * - Android 手机端仅加载 TouchRouter + TouchControls（零键鼠、零手柄）；
+ * - Android 掌机端仅加载 TouchRouter + 横屏 TouchControls + GamepadRouter（零键鼠、零竖屏）；
+ * - Web 端加载全量三模驱动。
  */
 
-import { App, Keyboard, KeyName, Mouse, View } from "Dora";
+import { Node } from "Dora";
+import {
+    ControlSettings,
+    GamepadLayout,
+    InputMode,
+    InputModePref,
+    loadControlSettings,
+    nextPrefInList,
+    saveControlSettings,
+} from "Script/watch/controls_config";
+import { getActiveTarget } from "Script/watch/target";
+import {
+    StageViewport,
+    TargetAttachHooks,
+    TargetFrameSync,
+    TargetInputDriver,
+    TargetRuntime,
+} from "Script/watch/target_types";
 
 /** 一个键的三种状态。pressed / released 只在发生的那一帧为真。 */
 export interface KeyState {
@@ -29,10 +37,20 @@ function emptyKey(): KeyState {
     return { held: false, pressed: false, released: false };
 }
 
+function edge(state: KeyState, held: boolean): KeyState {
+    const was = state.held;
+    state.held = held;
+    if (held && !was) {
+        state.pressed = true;
+    }
+    if (!held && was) {
+        state.released = true;
+    }
+    return state;
+}
+
 export class Input {
-    /** 水平输入：-1 左、0 无、1 右。A/D 与方向键都算。 */
     moveX = 0;
-    /** 屏幕上下输入：-1 上、0 无、1 下。周戍用它在地面前后移动。 */
     moveY = 0;
 
     jump: KeyState = emptyKey();
@@ -47,42 +65,294 @@ export class Input {
     toggleView: KeyState = emptyKey();
     tab: KeyState = emptyKey();
 
-    /** 1 / 2 直接选房间；0 表示本帧没选。 */
     pickRoom = 0;
 
-    /** 鼠标局部坐标（左下原点、y 向上），与 DrawNode 绘制坐标一致。 */
+    /** 主舞台局部指针坐标（左下原点、y 向上） */
     mx = 0;
     my = 0;
-    /** 鼠标是否在可视区域内。 */
     inside = true;
-
-    /** 上一帧的鼠标位置，用来算移动量。 */
     mdx = 0;
     mdy = 0;
 
+    /** 规范化渲染帧 UI 指针（不被模拟步 endStep 清空） */
+    uiX = 0;
+    uiY = 0;
+    uiDx = 0;
+    uiDy = 0;
+    uiInside = false;
+    uiHeld = false;
+    uiPressed = false;
+    uiReleased = false;
+    uiRightPressed = false;
+
+    readonly settings: ControlSettings = loadControlSettings();
+    readonly target: TargetRuntime;
+    private readonly driver: TargetInputDriver;
+
+    inputMode: InputMode;
+    gamepadLayout: GamepadLayout = "xbox";
+    userInteracted = false;
+
+    frameInteractPressed = false;
+    private suppressPickRoomOnce = false;
+
+    artifactTogglePressed = false;
+    bottleCanceled = false;
+    touchZoneTap = "";
+    muteTogglePressed = false;
+    fullscreenTogglePressed = false;
+    splashSkipPressed = false;
+
+    navUp = false;
+    navDown = false;
+    navLeft = false;
+    navRight = false;
+    navConfirm = false;
+    navBack = false;
+    navPrevTab = false;
+    navNextTab = false;
+
+    /** 3×3 换弹盘方向步进与确认/重画信号（键鼠与手柄统一汇入） */
+    reloadDirCol = 0;
+    reloadDirRow = 0;
+    reloadStepEdge = false;
+    reloadAutoStep = false;
+    reloadConfirm = false;
+    reloadReset = false;
+
+    /** 工台确认/收起信号（键鼠 Return/Space/E/BackSpace 与手柄统一汇入） */
+    craftConfirm = false;
+    craftCancel = false;
+
+    /** 局内三选一本领卡切选信号 */
+    talentDelta = 0;
+    talentConfirm = false;
+
+    /** Back 长按重试进度（0..1） */
+    retryHoldProgress = 0;
+
+    private stageVp: StageViewport;
     private lastPick = 0;
 
-    update(): void {
-        this.readKeys();
-        this.readMouse();
+    constructor() {
+        this.target = getActiveTarget();
+        if (this.settings.modePref !== "auto" && this.target.supportedModes.indexOf(this.settings.modePref) < 0) {
+            this.settings.modePref = "auto";
+        }
+        this.driver = this.target.createDriver(this.settings);
+        this.stageVp = this.target.computeStageViewport(1280, 720);
+        this.gamepadLayout = this.settings.gamepadLayout;
+        this.inputMode = this.driver.defaultMode;
+        if (this.settings.modePref !== "auto") {
+            this.inputMode = this.settings.modePref;
+        }
     }
 
-    /**
-     * 进入一个模拟步。first=true 保留本帧（以及之前未消费）的按下／松开边沿；
-     * 其余步把它们清掉——同一次按键只属于第一个可用模拟步。
-     */
+    attach(parent: Node.Type, hooks: TargetAttachHooks): void {
+        this.driver.attach(parent, hooks);
+    }
+
+    syncFrame(ctx: TargetFrameSync): void {
+        this.driver.syncFrame(ctx);
+    }
+
+    renderOverlay(): void {
+        this.driver.renderOverlay();
+    }
+
+    getTouchRouter(): unknown {
+        return this.driver.getTouchRouter !== undefined ? this.driver.getTouchRouter() : undefined;
+    }
+
+    getGamepadRouter(): unknown {
+        return this.driver.getGamepadRouter !== undefined ? this.driver.getGamepadRouter() : undefined;
+    }
+
+    getTouchControls(): unknown {
+        return this.driver.getTouchControls !== undefined ? this.driver.getTouchControls() : undefined;
+    }
+
+    injectTouch(phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean): void {
+        if (this.driver.injectTouch !== undefined) {
+            this.driver.injectTouch(phase, id, x, y, fromMouse);
+        }
+    }
+
+    setGamepadSim(state?: unknown): void {
+        if (this.driver.setGamepadSim !== undefined) {
+            this.driver.setGamepadSim(state);
+        }
+    }
+
+    setStageViewport(vp: StageViewport): void {
+        this.stageVp = vp;
+    }
+
+    getStageViewport(): StageViewport {
+        return this.stageVp;
+    }
+
+    isTouchMode(): boolean {
+        return this.inputMode === "touch";
+    }
+
+    isGamepadMode(): boolean {
+        return this.inputMode === "gamepad";
+    }
+
+    isKbmMode(): boolean {
+        return this.inputMode === "kbm";
+    }
+
+    setInputMode(mode: InputMode): void {
+        if (this.target.supportedModes.indexOf(mode) < 0) {
+            return;
+        }
+        if (this.inputMode === mode) return;
+        this.inputMode = mode;
+        if (this.driver.onInputModeChanged !== undefined) {
+            this.driver.onInputModeChanged(mode);
+        }
+    }
+
+    setModePref(pref: InputModePref): void {
+        if (this.target.modePrefOrder.indexOf(pref) < 0) {
+            return;
+        }
+        this.settings.modePref = pref;
+        if (pref !== "auto") {
+            this.setInputMode(pref);
+        }
+        saveControlSettings(this.settings);
+    }
+
+    cycleModePref(delta: number = 1): InputModePref {
+        const order = this.target.modePrefOrder;
+        if (order.length <= 1) {
+            return order[0] ?? this.inputMode;
+        }
+        const next = nextPrefInList(this.settings.modePref, order, delta);
+        this.setModePref(next);
+        return next;
+    }
+
+    shouldShowTouchControls(): boolean {
+        return this.driver.shouldShowTouchControls(this, this.stageVp);
+    }
+
+    markKeyboardActivity(): void {
+        if (!this.target.supportsKbm) {
+            return;
+        }
+        this.userInteracted = true;
+        if (this.settings.modePref === "auto") {
+            this.setInputMode("kbm");
+        }
+    }
+
+    vibrate(seconds: number): void {
+        this.driver.vibrate(seconds);
+    }
+
+    clearTransient(keepTouchToggles: boolean = false): void {
+        this.driver.clearTransient(keepTouchToggles);
+    }
+
+    update(): void {
+        this.driver.pollInto(this);
+    }
+
+    /** 供各端驱动写入核心玩法按键的电平与边沿态。 */
+    applyKeyHeld(
+        jump: boolean,
+        crouch: boolean,
+        cover: boolean,
+        interact: boolean,
+        aim: boolean,
+        fire: boolean,
+        flare: boolean,
+        pause: boolean,
+        retry: boolean,
+        toggleView: boolean,
+        tab: boolean,
+    ): void {
+        this.jump = edge(this.jump, jump);
+        this.crouch = edge(this.crouch, crouch);
+        this.cover = edge(this.cover, cover);
+        this.interact = edge(this.interact, interact);
+        this.aim = edge(this.aim, aim);
+        this.fire = edge(this.fire, fire);
+        this.flare = edge(this.flare, flare);
+        this.pause = edge(this.pause, pause);
+        this.retry = edge(this.retry, retry);
+        this.toggleView = edge(this.toggleView, toggleView);
+        this.tab = edge(this.tab, tab);
+    }
+
+    /** 每帧驱动采样前清零单帧瞬时边沿信号。 */
+    resetFrameSignals(): void {
+        this.artifactTogglePressed = false;
+        this.bottleCanceled = false;
+        this.touchZoneTap = "";
+        this.muteTogglePressed = false;
+        this.fullscreenTogglePressed = false;
+        this.splashSkipPressed = false;
+
+        this.navUp = false;
+        this.navDown = false;
+        this.navLeft = false;
+        this.navRight = false;
+        this.navConfirm = false;
+        this.navBack = false;
+        this.navPrevTab = false;
+        this.navNextTab = false;
+
+        this.reloadDirCol = 0;
+        this.reloadDirRow = 0;
+        this.reloadStepEdge = false;
+        this.reloadAutoStep = false;
+        this.reloadConfirm = false;
+        this.reloadReset = false;
+
+        this.craftConfirm = false;
+        this.craftCancel = false;
+
+        this.talentDelta = 0;
+        this.talentConfirm = false;
+        this.retryHoldProgress = 0;
+    }
+
+    applyPickRoom(pick: number): void {
+        if (this.suppressPickRoomOnce) {
+            this.suppressPickRoomOnce = false;
+            this.pickRoom = 0;
+        } else if (pick !== 0 && pick !== this.lastPick) {
+            this.pickRoom = pick;
+        }
+        this.lastPick = pick;
+    }
+
+    consumePickRoom(): void {
+        this.pickRoom = 0;
+        this.suppressPickRoomOnce = true;
+    }
+
+    requestPickRoom(slot: number): void {
+        if (slot >= 1 && slot <= 3) {
+            this.pickRoom = slot;
+        }
+    }
+
     beginStep(first: boolean): void {
         if (!first) {
             this.clearEdges();
         }
     }
 
-    /** 这一步执行完：边沿已被读取，清掉，下一步不会再看见。 */
     endStep(): void {
         this.clearEdges();
     }
 
-    /** 丢弃所有待消费边沿（重试、切房间后调用）。持续态 held 不受影响。 */
     consumeEdges(): void {
         this.clearEdges();
     }
@@ -111,71 +381,4 @@ export class Input {
         this.tab.pressed = false;
         this.tab.released = false;
     }
-
-    private readKeys(): void {
-        const left = Keyboard.isKeyPressed(KeyName.A) || Keyboard.isKeyPressed(KeyName.Left);
-        const right = Keyboard.isKeyPressed(KeyName.D) || Keyboard.isKeyPressed(KeyName.Right);
-        const up = Keyboard.isKeyPressed(KeyName.W) || Keyboard.isKeyPressed(KeyName.Up);
-        const down = Keyboard.isKeyPressed(KeyName.S) || Keyboard.isKeyPressed(KeyName.Down);
-        this.moveX = (right ? 1 : 0) - (left ? 1 : 0);
-        this.moveY = (down ? 1 : 0) - (up ? 1 : 0);
-
-        this.jump = edge(this.jump, Keyboard.isKeyPressed(KeyName.Space));
-        this.crouch = edge(this.crouch,
-            Keyboard.isKeyPressed(KeyName.S) || Keyboard.isKeyPressed(KeyName.Down)
-            || Keyboard.isKeyPressed(KeyName.LCtrl) || Keyboard.isKeyPressed(KeyName.RCtrl));
-        this.cover = edge(this.cover,
-            Keyboard.isKeyPressed(KeyName.LShift) || Keyboard.isKeyPressed(KeyName.RShift));
-        this.interact = edge(this.interact, Keyboard.isKeyPressed(KeyName.E));
-        this.aim = edge(this.aim, Keyboard.isKeyPressed(KeyName.F));
-        this.fire = edge(this.fire, Mouse.leftButtonPressed);
-        this.flare = edge(this.flare, Keyboard.isKeyPressed(KeyName.Q));
-        this.pause = edge(this.pause, Keyboard.isKeyPressed(KeyName.Escape));
-        this.retry = edge(this.retry, Keyboard.isKeyPressed(KeyName.R));
-        this.toggleView = edge(this.toggleView, Keyboard.isKeyPressed(KeyName.G));
-        this.tab = edge(this.tab, Keyboard.isKeyPressed(KeyName.Tab));
-
-        const n1 = Keyboard.isKeyPressed(KeyName.Num1);
-        const n2 = Keyboard.isKeyPressed(KeyName.Num2);
-        const n3 = Keyboard.isKeyPressed(KeyName.Num3);
-        const pick = n1 ? 1 : (n2 ? 2 : (n3 ? 3 : 0));
-        // 锁存而不是当帧直出：本帧可能一步都不跑，选房要留到被读走为止。
-        if (pick !== 0 && pick !== this.lastPick) {
-            this.pickRoom = pick;
-        }
-        this.lastPick = pick;
-    }
-
-    private readMouse(): void {
-        const vs = App.visualSize;
-        const vw = View.size.width;
-        const vh = View.size.height;
-        const sw = vs.width > 0 ? vs.width : 1;
-        const sh = vs.height > 0 ? vs.height : 1;
-        const p = Mouse.position;
-        // 窗口坐标 → 视图坐标（左上原点、y 向下）
-        const x = p.x * vw / sw;
-        const y = p.y * vh / sh;
-        // 翻成左下原点、y 向上
-        const nx = x;
-        const ny = vh - y;
-        this.mdx = nx - this.mx;
-        this.mdy = ny - this.my;
-        this.mx = nx;
-        this.my = ny;
-        this.inside = x >= 0 && x <= vw && y >= 0 && y <= vh;
-    }
-}
-
-/** 把「当前按住」折算成带边沿的键状态。按下／松开只置位，不自动清零。 */
-function edge(state: KeyState, held: boolean): KeyState {
-    const was = state.held;
-    state.held = held;
-    if (held && !was) {
-        state.pressed = true;
-    }
-    if (!held && was) {
-        state.released = true;
-    }
-    return state;
 }

@@ -25,6 +25,19 @@ local function check(tag, cond, detail)
 	end
 end
 
+do
+	local previous = 1
+	local continuous = true
+	for tick = 0, play.GATE_COUNT_END do
+		local current = play.gateCountAtTick(tick)
+		continuous = continuous and current >= previous and current <= previous + 1
+		previous = current
+	end
+	check("风台连续数到二十", continuous and play.gateCountAtTick(0) == 1 and previous == 20)
+	check("十八贴门，十九停息", play.gateCountAtTick(1080) == 18 and play.gateCountAtTick(1260) == 19)
+	check("末拍才到二十", play.gateCountAtTick(1439) == 19 and play.gateCountAtTick(1500) == 20)
+end
+
 local function newInput()
 	local i = lualib.__TS__New(input.Input)
 	i.moveX = 0
@@ -68,7 +81,10 @@ local function gateHold(hp)
 	p.phase = "gate-hold"
 	p.gateTick = 1
 	p.gateSpawned = 4 -- 不再按秒数出场，测试自己放敌兵
-	p.hp = hp or 3
+	-- B1 默认 2/3：送别按 E 锁的是女主线，数数边沿用例保持原语义。
+	p.hp = hp or 2
+	p.maxHp = 3
+	p.storyRoute = ""
 	return p, i
 end
 
@@ -81,6 +97,9 @@ end
 -- 走到送别并把控制权交给小满。
 local function toCount(p, i)
 	local g = p.room.story.gate
+	-- B1：门洞送别按 E 才锁线。这组用例只测数数边沿，固定 2/3 血走女主线。
+	p.hp = 2
+	p.maxHp = 3
 	p.phase = "gate-send"
 	p.player.x = g.doorX
 	p.player.y = 0
@@ -98,7 +117,7 @@ print("==== D6/D5 四项逻辑验收 ====")
 -- ---------------------------------------------------------------- 1. 数数交权
 -- 用例 A：送别时就按住 D，一直到 1500 拍都不该迈步；松开再按才走。
 do
-	local p, i = gateHold(3)
+	local p, i = gateHold(2)
 	p.partner.x = p.room.story.gate.doorX + 30
 	-- 先按住 D，再进数数（模拟「送别前就按着」）
 	i.moveX = 1
@@ -128,7 +147,7 @@ end
 
 -- 用例 B：第 1439 拍按下并保持到 1440 —— 不算「24 秒后新按」。
 do
-	local p, i = gateHold(3)
+	local p, i = gateHold(2)
 	p.partner.x = p.room.story.gate.doorX + 30
 	toCount(p, i)
 	while p.countTick < 1438 do
@@ -158,7 +177,7 @@ end
 
 -- 用例 C：空手等到 1440，第一次按 D 就是新按。
 do
-	local p, i = gateHold(3)
+	local p, i = gateHold(2)
 	p.partner.x = p.room.story.gate.doorX + 30
 	toCount(p, i)
 	while p.countTick < 1440 do

@@ -1,163 +1,436 @@
-/**
- * 《守望》入口装配器：
- * - 正常启动进入 WatchFrontend 的标题页与八个房间；
- * - 保留 G / F2 切回 D1 灰盒调试视图（graybox.ts），保留 1..8 / Tab / F1 开发快跳与
- *   package.loaded["watch.play" | "watch.input" | "watch.room" | "watch.fe"] 运行态验收钩子。
- */
-
-import { Color, DrawNode, KeyName, Label, Node, Rect, Size, Vec2, View } from "Dora";
-import { LabelSpec, collectLabels, computeView, drawScaleRuler, renderWorld } from "Script/watch/graybox";
-import { CART_NOTE, HINTS, RULER_TEXT, STAND_NOTE, SWITCH_HINT, TITLE } from "Script/watch/keys";
+import { App, Node, Size, Vec2, View } from "Dora";
+import { getActiveTarget } from "Script/watch/target";
 import { ROOMS } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
 import { Play } from "Script/watch/play";
 import { STEP, StepClock } from "Script/watch/clock";
+import { InputMode, InputModePref } from "Script/watch/controls_config";
+import {
+    StageViewport,
+    canQuitApp,
+    canToggleFullscreen,
+    computeStageViewport,
+    getReleaseConfig,
+    isReleaseMode,
+} from "Script/watch/platform";
 import { WatchFrontend } from "Script/watch/fe/frontend";
+import { createRun, createStoryTalents, normalizeLegacyTalent, RunSource, RunState, Talent } from "Script/watch/run";
+import { emptySave, loadSave, saveSave, SaveState, setSaveFile, getSaveFile,
+    markProfilePending, flushProfile as flushSaveProfile, clearProfilePending, profilePending,
+    SessionSave, loadSession, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile } from "Script/watch/save";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
 
-declare function print(...args: string[]): void;
-
-const FONT = "sarasa-mono-sc-regular";
-const LAYOUT_AUDIT = false;
-
-const C_TEXT = Color(236, 236, 232, 255);
-const C_DIM = Color(150, 154, 152, 255);
-const C_ACCENT = Color(226, 186, 84, 255);
-const C_BG = Color(17, 18, 19, 255);
-
-const POOL_BODY = 30;
-const POOL_SMALL = 44;
-const TOP_H = 208;
-const BOTTOM_H = 216;
-
 let root: Node.Type | undefined;
-let grayboxLayer: Node.Type | undefined;
-let draw: DrawNode.Type | undefined;
-let titleLabel: Label.Type | undefined;
-let roomLabel: Label.Type | undefined;
-let captionLabel: Label.Type | undefined;
-let hintLabel: Label.Type | undefined;
-let switchLabel: Label.Type | undefined;
-let rulerLabel: Label.Type | undefined;
-let standLabel: Label.Type | undefined;
-let cartLabel: Label.Type | undefined;
-
-const poolBody: Label.Type[] = [];
-const poolSmall: Label.Type[] = [];
-
+/** 正式剧情的跨房状态；模式 1 整局一份，切房与重试都复用它。 */
+let storyRun: RunState | undefined;
+/** 跨局档案：正式通关与神器只写在这里，与每局的 RunState 分开。 */
+let profile: SaveState = emptySave();
+let profileStatus = "missing";
+let profileDetail = "";
 let current = 0;
 let viewW = 0;
 let viewH = 0;
-let dirty = true;
-/** 0 = 灰盒调试视图，1 = 游戏前端。 */
-let mode = 1;
 let input: Input | undefined;
 let play: Play | undefined;
 let fe: WatchFrontend | undefined;
 const clock = new StepClock();
+let stageVp: StageViewport = computeStageViewport(1280, 720);
+let testViewportOverride: { w: number; h: number } | undefined;
+let audioUnlocked = false;
+let appClock = 0;
+let lastBackPressClock = -10;
 
-function makeGrayboxLabel(text: string, size: number, color: Color.Type): Label.Type | undefined {
-    if (grayboxLayer === undefined) {
-        return undefined;
-    }
-    const lb = Label(FONT, size);
-    if (lb === undefined) {
-        return undefined;
-    }
-    lb.text = text;
-    lb.color = color;
-    lb.addTo(grayboxLayer);
-    lb.visible = true;
-    return lb;
+function randomRunSeed(): number {
+    return Math.max(1, Math.floor(Math.abs(App.rand)) % 2147483646);
 }
 
-function place(lb: Label.Type | undefined, x: number, y: number, ax: number, ay: number): void {
-    if (lb === undefined) {
+function isReleaseBuild(): boolean {
+    return isReleaseMode();
+}
+
+function onFirstUserGesture(): void {
+    if (audioUnlocked || fe === undefined) {
         return;
     }
-    lb.position = Vec2(x, y);
-    lb.anchor = Vec2(ax, ay);
-    lb.visible = true;
+    audioUnlocked = true;
+    fe.audio.unlockAndResyncAfterGesture();
 }
 
-export function start(parent: Node.Type, initialMode: number = 1, startScreen: ScreenKind = "title"): void {
-    root = parent;
-    mode = initialMode;
+function toggleFullscreen(): boolean {
+    if (!canToggleFullscreen()) {
+        return false;
+    }
+    try {
+        const next = !App.fullScreen;
+        App.fullScreen = next;
+        return next;
+    } catch {
+        return false;
+    }
+}
 
-    // 1. 保留 D1 灰盒调试层（G / F2 按需切入）
-    grayboxLayer = Node();
-    grayboxLayer.order = 2;
-    grayboxLayer.addTo(parent);
+function quitGame(): void {
+    flushProfile();
+    saveCurrentSession();
+    input?.clearTransient(false);
+    if (fe !== undefined) {
+        fe.audio.stopRoomTransient();
+    }
+    if (!canQuitApp()) {
+        // Web / Dora Go 源码模式不允许停死宿主进程：安全回退到标题页
+        current = 0;
+        play = undefined;
+        clock.reset();
+        if (fe !== undefined) {
+            fe.audio.stopRoomTransient();
+            fe.screen = "title";
+            fe.menus.resetInput();
+        }
+        return;
+    }
+    App.shutdown();
+}
 
-    draw = DrawNode();
-    draw.addTo(grayboxLayer);
+function handleBackButton(): void {
+    if (fe === undefined) {
+        return;
+    }
+    if (fe.screen === "splash") {
+        fe.menus.resetSplash();
+        fe.screen = "title";
+        fe.menus.resetInput();
+        return;
+    }
+    if (fe.screen === "chapters" || fe.screen === "controls" || fe.screen === "epilogue" || fe.screen === "history") {
+        fe.menus.triggerBack();
+        return;
+    }
+    if (fe.screen === "title") {
+        if (!canQuitApp()) {
+            fe.showToast("按系统返回主界面或切换应用离开", 1.8);
+            return;
+        }
+        if (appClock - lastBackPressClock <= 2.0) {
+            quitGame();
+        } else {
+            lastBackPressClock = appClock;
+            fe.showToast("再按一次返回退出游戏", 2.0);
+        }
+        return;
+    }
+    if (fe.screen === "play" && play !== undefined) {
+        if (play.escortFailed) {
+            fe.audio.stopRoomTransient();
+            fe.menus.resetInput();
+            fe.screen = "title";
+            input?.clearTransient(true);
+            return;
+        }
+        if (fe.roguelikeUi.isLedgerOpen()) {
+            fe.roguelikeUi.closeLedger();
+            return;
+        }
+        if (play.paused) {
+            fe.menus.triggerBack();
+            return;
+        }
+        if (play.craftBench.active) {
+            play.closeCraftBench();
+            return;
+        }
+        play.paused = true;
+        play.aimHold = 0;
+        play.bottleAimX = -1;
+        saveCurrentSession();
+        fe.menus.openPause();
+        input?.clearTransient(true);
+    }
+}
 
-    titleLabel = makeGrayboxLabel(TITLE, 40, C_TEXT);
-    roomLabel = makeGrayboxLabel("", 26, C_ACCENT);
-    captionLabel = makeGrayboxLabel("", 22, C_DIM);
-    switchLabel = makeGrayboxLabel(SWITCH_HINT, 22, C_DIM);
-    hintLabel = makeGrayboxLabel("", 22, C_TEXT);
-    rulerLabel = makeGrayboxLabel(RULER_TEXT, 22, C_DIM);
-    standLabel = makeGrayboxLabel(STAND_NOTE, 24, C_DIM);
-    cartLabel = makeGrayboxLabel(CART_NOTE, 24, C_ACCENT);
+function canSaveSession(): boolean {
+    if (play === undefined || storyRun === undefined) {
+        return false;
+    }
+    if (storyRun.source !== "official" || play.run.finished) {
+        return false;
+    }
+    if (play.room.key === "museum" || (play.room.key === "tower" && play.phase === "tower-end")) {
+        return false;
+    }
+    return true;
+}
 
-    for (let i = 0; i < POOL_BODY; i++) {
-        const lb = makeGrayboxLabel("", 24, C_TEXT);
-        if (lb !== undefined) {
-            poolBody.push(lb);
+function refreshTitleSessionFlag(): void {
+    if (fe !== undefined) {
+        const has = hasSessionSave();
+        fe.menus.hasSession = has;
+        if (has) {
+            const loaded = loadSession();
+            fe.menus.setSessionRoomKey(loaded.status === "ok" && loaded.state !== undefined ? loaded.state.roomKey : "");
+        } else {
+            fe.menus.setSessionRoomKey("");
         }
     }
-    for (let i = 0; i < POOL_SMALL; i++) {
-        const lb = makeGrayboxLabel("", 22, C_DIM);
-        if (lb !== undefined) {
-            poolSmall.push(lb);
-        }
+}
+
+function saveCurrentSession(): boolean {
+    if (!canSaveSession() || play === undefined) {
+        return false;
     }
+    const ok = saveSession(play.exportSession());
+    play.sessionDirty = !ok;
+    refreshTitleSessionFlag();
+    return ok;
+}
 
-    // 挂载菜单与游戏前端。
-    fe = new WatchFrontend(parent);
-    fe.screen = startScreen;
-    grayboxLayer.visible = mode === 0;
-    fe.setVisible(mode === 1);
-
-    input = new Input();
-
-    // 开发与验收快捷键 + 瞬时按键边沿锁存（防止低帧率下短按 E / Space / Esc / 菜单方向键被轮询漏掉）
-    parent.onKeyDown((key: KeyName) => {
-        if (fe !== undefined && mode === 1 && (fe.screen !== "play" || (play !== undefined && play.paused))) {
-            fe.menus.onKeyEvent(key);
-        }
-        if (input !== undefined && mode === 1 && fe !== undefined && fe.screen === "play") {
-            if (key === KeyName.E) {
-                input.interact.pressed = true;
-            } else if (key === KeyName.Space) {
-                input.jump.pressed = true;
-            } else if (key === KeyName.Escape) {
-                input.pause.pressed = true;
-            } else if (key === KeyName.R) {
-                input.retry.pressed = true;
+function continueOfficialStory(): Play | undefined {
+    if (play?.escortFailed && play.run.source === "official" && play.sessionDirty) {
+        // 落盘失败时仍可从内存进入已结算的新一轮，切房会再次尝试保存。
+        play.confirmEscortRestart();
+        applyRoomTransition(play);
+        if (fe !== undefined) fe.screen = "play";
+        return play;
+    }
+    const res = loadSession();
+    if (res.status !== "ok" || res.state === undefined) {
+        refreshTitleSessionFlag();
+        return undefined;
+    }
+    const s: SessionSave = res.state;
+    const idx = roomIndexByKey(s.roomKey);
+    if (ROOMS[idx].key !== s.roomKey) {
+        return undefined;
+    }
+    storyRun = createRun(s.seed, "official", profile);
+    storyRun.checkpoint = s.checkpoint;
+    storyRun.story.route = s.route;
+    storyRun.story.hp = s.hp;
+    storyRun.story.maxHp = s.maxHp;
+    storyRun.story.hpAtGate = s.hpAtGate;
+    storyRun.story.maxHpAtGate = s.maxHpAtGate;
+    storyRun.story.settled = s.settled;
+    storyRun.story.phase = s.phase;
+    storyRun.story.countTick = s.countTick;
+    storyRun.story.phaseTick = s.phaseTick;
+    storyRun.story.handTicks = s.handTicks;
+    storyRun.story.handDone = s.handDone;
+    storyRun.story.lineSaid = s.lineSaid;
+    storyRun.story.tied = s.tied;
+    storyRun.story.carry = s.carry;
+    storyRun.story.escortDone = s.escortDone;
+    storyRun.story.craftedWeapon = s.craftedWeapon;
+    storyRun.story.equippedWeapon = s.equippedWeapon;
+    storyRun.inventory.wood = s.wood;
+    storyRun.inventory.bell = s.bell;
+    storyRun.inventory.scrap = s.scrap;
+    storyRun.inventory.wedge = s.wedge;
+    storyRun.inventory.ammo = s.ammo;
+    storyRun.inventory.shield = s.shield;
+    storyRun.inventory.pass = s.pass;
+    storyRun.inventory.quickbelt = s.quickbelt;
+    let k = 0;
+    for (k = 0; k < s.taken.length; k++) {
+        storyRun.taken[s.taken[k]] = true;
+    }
+    for (k = 0; k < s.segments.length; k++) {
+        storyRun.story.segments[s.segments[k]] = true;
+    }
+    if (s.campaignRoute !== undefined) {
+        storyRun.route = s.campaignRoute;
+    }
+    if (s.joined !== undefined) {
+        storyRun.joined = s.joined;
+    }
+    if (s.c1Latch !== undefined) {
+        storyRun.c1Latch = s.c1Latch;
+    }
+    if (s.c2Latch !== undefined) {
+        storyRun.c2Latch = s.c2Latch;
+    }
+    if (s.props !== undefined) {
+        for (k = 0; k < s.props.length; k++) {
+            const parts: string[] = s.props[k].split(":");
+            const pid = parts[0];
+            if (pid !== undefined && pid !== "") {
+                storyRun.props[pid] = {
+                    broken: parts[1] === undefined ? true : parts[1] === "1",
+                    hp: parts[2] === undefined ? 0 : (tonumber(parts[2]) ?? 0),
+                    wedge: parts[3] === "1",
+                    revealed: parts[4] === "1" ? true : undefined,
+                };
             }
         }
-        if (key === KeyName.F1) {
-            enterPlayRoom(current);
-        } else if (key === KeyName.F2) {
-            setMode(0);
-        } else if (key === KeyName.Num1) {
-            pickByIndex(0);
-        } else if (key === KeyName.Num2) {
-            pickByIndex(1);
-        } else if (key === KeyName.Num3) {
-            pickByIndex(2);
-        } else if (key === KeyName.Num4) {
-            pickByIndex(3);
-        } else if (key === KeyName.Num5) {
-            pickByIndex(4);
-        } else if (key === KeyName.Num6) {
-            pickByIndex(5);
-        } else if (key === KeyName.Num7) {
-            pickByIndex(6);
-        } else if (key === KeyName.Num8) {
-            pickByIndex(7);
+    }
+    const stTalents = createStoryTalents(s.seed);
+    if (s.talentSeed !== undefined && s.talentSeed > 0) {
+        stTalents.randomState = s.talentSeed;
+    }
+    if (s.escortAttempt !== undefined && s.escortAttempt >= 1) {
+        stTalents.attempt = s.escortAttempt;
+    }
+    if (s.escortVariant !== undefined && s.escortVariant >= 0) {
+        stTalents.variant = s.escortVariant;
+    }
+    stTalents.deferred = s.talentDeferred === true;
+    stTalents.room = s.talentRoom ?? "";
+    if (s.talentRanks !== undefined && s.talentRanks.length > 0) {
+        for (k = 0; k < s.talentRanks.length; k++) {
+            const parts: string[] = s.talentRanks[k].split(":");
+            const norm = parts[0] !== undefined ? normalizeLegacyTalent(parts[0]) : undefined;
+            const rk = parts[1] !== undefined ? (tonumber(parts[1]) ?? 0) : 0;
+            if (norm !== undefined && rk > 0) {
+                stTalents.ranks[norm] = (stTalents.ranks[norm] ?? 0) + Math.floor(rk);
+            }
+        }
+    } else {
+        // 兼容旧版 4 本领字段迁移
+        stTalents.ranks.vitality = s.talentVitality ?? 0;
+        stTalents.ranks.focus = s.talentReload ?? 0;
+        stTalents.ranks.guard = s.talentGuard ?? 0;
+        stTalents.ranks.salvage = s.talentCraft ?? 0;
+    }
+    if (s.talentOffers !== undefined) {
+        for (k = 0; k < s.talentOffers.length; k++) {
+            const norm = normalizeLegacyTalent(s.talentOffers[k]);
+            if (norm !== undefined) {
+                stTalents.offers.push(norm);
+            }
+        }
+    }
+    storyRun.story.talents = stTalents;
+    current = idx;
+    clock.reset();
+    if (fe !== undefined) {
+        fe.screen = "play";
+    }
+    play = undefined;
+    ensurePlay(s.checkpoint > 0 ? { checkpoint: s.checkpoint } : undefined);
+    const cur = play as Play | undefined;
+    if (cur !== undefined) {
+        if (s.cartAxle > 0 && cur.room.cart.bodyW > 0) {
+            cur.cartAxle = s.cartAxle;
+            cur.cartDocked = s.cartDocked;
+        }
+        if (s.playerX !== undefined && s.playerX >= 0) {
+            cur.player.x = Math.max(cur.room.minX + 16, Math.min(cur.room.maxX - 16, s.playerX));
+            cur.player.y = Math.max(0, s.playerY ?? 0);
+            if (cur.room.depth !== undefined && s.playerDepth !== undefined) {
+                cur.player.depth = Math.max(cur.room.depth.min, Math.min(cur.room.depth.max, s.playerDepth));
+            }
+        }
+        if (cur.room.key === "gate" && s.gateTick !== undefined && s.gateTick > 0) {
+            cur.gateTick = s.gateTick;
+        }
+        if (cur.room.key === "village") {
+            if (s.hasBottle === true) cur.hasBottle = true;
+            if (s.villagePassed === true) cur.passed = true;
+        }
+        // 序章 P01/P02 期间自动落盘时按设计重播 P01 叫醒，避免静默跳到 prologue-wait。
+        if (cur.room.key === "prologue"
+            && (s.phase === ""
+                || s.phase === "prologue-wake"
+                || s.phase === "prologue-shadow"
+                || s.phase === "prologue-escape"
+                || s.phase === "prologue-hide")) {
+            cur.phase = "prologue-wake";
+        }
+        // 男主护送 1..5 续读兜底：非工台状态下保持背负，防止旧档 carry=false 导致 CarryPose 失活。
+        if (cur.room.key.indexOf("escort") === 0 && s.route === "soldier" && !cur.craftBench.active && !cur.carryOn) {
+            cur.carryOn = true;
+            storyRun.story.carry = true;
+        }
+    }
+    return play;
+}
+
+export function start(parent: Node.Type, _initialMode: number = 1, startScreen: ScreenKind = "title"): void {
+    root = parent;
+
+    // 挂载菜单与游戏前端。
+    // 读档：缺文件按新档起局；损坏/版本不支持时保留原文件并报告，仍可继续玩。
+    const loaded = loadSave();
+    profile = loaded.state;
+    profileStatus = loaded.status;
+    profileDetail = loaded.detail;
+    fe = new WatchFrontend(parent);
+    fe.screen = startScreen;
+    if (startScreen === "splash") {
+        fe.menus.resetSplash();
+    }
+    refreshTitleSessionFlag();
+    fe.setVisible(true);
+
+    input = new Input();
+    fe.audio.applyUserVolumes(input.settings);
+    input.attach(parent, {
+        onFirstUserGesture: () => {
+            onFirstUserGesture();
+            input?.markKeyboardActivity();
+        },
+        onToggleFullscreen: () => {
+            toggleFullscreen();
+        },
+        onKeyDownEvent: (key: string) => {
+            if (fe?.screen === "play" && play !== undefined && !play.paused) {
+                if (key === "1" || key === "2" || key === "3") {
+                    input?.requestPickRoom(Number(key));
+                    return;
+                }
+                if (key === "T" && !play.escortFailed && !play.talentModalActive && !fe.roguelikeUi.isLedgerOpen()) {
+                    play.toggleArtifactWeapon();
+                    return;
+                }
+            }
+            const inPausedPlay = fe !== undefined && fe.screen === "play" && play !== undefined && play.paused;
+            if (fe !== undefined && (fe.screen !== "play" || inPausedPlay)) {
+                fe.menus.onKeyEvent(key);
+            }
+            if (input !== undefined && (fe !== undefined && fe.screen === "play" && !inPausedPlay)) {
+                if (key === "E") {
+                    input.interact.pressed = true;
+                } else if (key === "Space") {
+                    input.jump.pressed = true;
+                } else if (key === "Escape") {
+                    input.pause.pressed = true;
+                } else if (key === "R" && (play === undefined || (!play.craftBench.active && !play.reloadOpen))) {
+                    input.retry.pressed = true;
+                }
+            }
+        },
+    });
+
+    // 系统返回键、窗口关闭、切后台与焦点切换生命周期统一治理
+    parent.gslot("AppEvent", (eventType: string) => {
+        if (eventType === "BackButton") {
+            handleBackButton();
+            return;
+        }
+        if (eventType === "Quit" || eventType === "Shutdown") {
+            flushProfile();
+            saveCurrentSession();
+            input?.clearTransient(false);
+            return;
+        }
+        if (eventType === "WillEnterBackground" || eventType === "DidEnterBackground" || eventType === "WindowFocusLost") {
+            flushProfile();
+            saveCurrentSession();
+            input?.clearTransient(true);
+            if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused && !play.escortFailed) {
+                play.paused = true;
+                play.aimHold = 0;
+                play.bottleAimX = -1;
+                fe.menus.openPause();
+            }
+            if (fe !== undefined) {
+                fe.audio.setPaused(true);
+            }
+            return;
+        }
+        if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained") {
+            if (fe !== undefined) {
+                const paused = play !== undefined && play.paused && fe.screen === "play";
+                fe.audio.setPaused(paused);
+            }
         }
     });
 
@@ -165,18 +438,29 @@ export function start(parent: Node.Type, initialMode: number = 1, startScreen: S
     viewH = View.size.height;
     applySize();
 
-    // 验收钩子：保留 watch.input / watch.play / watch.room，并补充 watch.fe 控制面
+    // 验收钩子：保留 watch.input / watch.play / watch.room / watch.fe，并补充三模与多比例视口控制面
     const reg = (globalThis as unknown as { package: { loaded: Record<string, unknown> } }).package.loaded;
     reg["watch.input"] = input;
+    reg["watch.touch"] = input.getTouchRouter();
+    reg["watch.gamepad"] = input.getGamepadRouter();
     reg["watch.fe"] = {
         setScreen: (sc: ScreenKind) => {
             if (fe === undefined) {
                 return;
             }
-            setMode(1);
+            clock.reset();
             fe.screen = sc;
-            if (sc === "chapters") {
+            if (sc === "splash") {
+                fe.menus.resetSplash();
+            } else if (sc === "chapters") {
                 fe.menus.openChapters();
+            } else if (sc === "epilogue") {
+                fe.menus.openEpilogue(
+                    play !== undefined && play.storyRoute === "soldier" ? "reunion" : "lamp",
+                    profile.childCleared && profile.soldierCleared,
+                );
+            } else if (sc === "history") {
+                fe.menus.openHistory(false);
             } else {
                 fe.menus.resetInput();
             }
@@ -197,14 +481,94 @@ export function start(parent: Node.Type, initialMode: number = 1, startScreen: S
                 }
             }
             if (idx >= 0 && idx < ROOMS.length) {
-                enterPlayRoom(idx);
+                enterPlayRoom(idx, "debug");
             }
         },
         getPlay: () => play,
         getFrontend: () => fe,
+        // 验收钩子：按标题「新的旅程」的真实入口开一局（official 来源、全新 storyRun，可传固定 seed 便于回放复现）。
+        startStory: (seed?: number) => {
+            enterPlayRoom(officialStartIndex(), "official", true, seed);
+            return play;
+        },
+        // 章节预览与菜单「章节」页的 jump 同一入口（chapter 来源，只演出不记档）。
+        previewChapter: (idx: number, routeOrSeed?: "child" | "soldier" | number, seed?: number) => {
+            enterPlayRoom(idx, "chapter", false, typeof routeOrSeed === "number" ? routeOrSeed : seed,
+                typeof routeOrSeed === "string" ? routeOrSeed : undefined);
+            return play;
+        },
+        getStoryRun: () => storyRun,
+        getProfilePending: () => profilePending(),
+        flushProfileNow: () => flushProfile(),
+        // 档案验收：测试只切隔离文件，绝不覆盖正式 watch-save/archive.txt。
+        getProfile: () => profile,
+        getProfileStatus: () => profileStatus,
+        getProfileDetail: () => profileDetail,
+        useTestSave: (name: string) => {
+            setSaveFile(name);
+            setSessionFile(name === "" ? "" : name + ".session");
+            clearProfilePending();
+            const loaded = loadSave();
+            profile = loaded.state;
+            profileStatus = loaded.status;
+            profileDetail = loaded.detail;
+            refreshTitleSessionFlag();
+        },
+        useTestSession: (name: string) => {
+            setSessionFile(name);
+            refreshTitleSessionFlag();
+        },
+        getSessionFile,
+        hasSessionSave,
+        saveSessionNow: () => saveCurrentSession(),
+        clearSessionNow: () => {
+            const ok = clearSession();
+            refreshTitleSessionFlag();
+            return ok;
+        },
+        continueStory: () => continueOfficialStory(),
+        saveNow: () => saveSave(profile),
+        getSaveFile,
+        isRelease: () => isReleaseBuild(),
+        getReleaseVersion: () => getReleaseConfig()?.version ?? "dev",
+        toggleFullscreen: () => toggleFullscreen(),
+        quitGame: () => quitGame(),
+        handleBackButton: () => handleBackButton(),
+        getViewport: () => stageVp,
+        getTargetId: () => getActiveTarget().id,
+        getTouchController: () => input?.getTouchControls(),
+        getTouchRouter: () => input?.getTouchRouter(),
+        getGamepad: () => input?.getGamepadRouter(),
+        setGamepadSim: (state?: unknown) => {
+            input?.setGamepadSim(state);
+        },
+        injectTouch: (phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean) => {
+            input?.injectTouch(phase, id, x, y, fromMouse);
+        },
+        getInputMode: () => input?.inputMode ?? getActiveTarget().defaultInputMode,
+        setInputMode: (m: InputMode) => {
+            input?.setInputMode(m);
+        },
+        setModePref: (pref: InputModePref) => {
+            input?.setModePref(pref);
+        },
+        applyViewportForTest: (w?: number, h?: number) => {
+            if (w !== undefined && h !== undefined && w > 0 && h > 0) {
+                testViewportOverride = { w, h };
+                viewW = w;
+                viewH = h;
+            } else {
+                testViewportOverride = undefined;
+                viewW = View.size.width;
+                viewH = View.size.height;
+            }
+            applySize();
+            return stageVp;
+        },
+        getToast: () => fe?.getToastText() ?? "",
     };
 
-    if (mode === 1 && startScreen === "play") {
+    if (startScreen === "play") {
         ensurePlay();
     }
 
@@ -214,42 +578,97 @@ export function start(parent: Node.Type, initialMode: number = 1, startScreen: S
     });
 }
 
-function setMode(nextMode: number): void {
-    mode = nextMode;
-    if (grayboxLayer !== undefined) {
-        grayboxLayer.visible = mode === 0;
+/**
+ * 把档案变化落盘：Play 上的 dirty 只当「本次变化」的信号，登记到 save 模块后立刻清；
+ * 真正待写责任在 save 模块（与 app 同寿命），切房换 Play 实例不会丢。
+ */
+function flushProfile(): boolean {
+    const cur = play;
+    if (cur !== undefined && cur.archiveDirty) {
+        cur.archiveDirty = false;
+        markProfilePending(profile);
     }
-    if (fe !== undefined) {
-        fe.setVisible(mode === 1);
+    const ok = flushSaveProfile();
+    if (!ok && cur !== undefined) {
+        cur.archiveDirty = true;
     }
-    dirty = true;
-    clock.reset();
+    return ok;
 }
 
-function enterPlayRoom(idx: number): void {
+/** 正式开局的落点：馆内中途退出过就从同一步续读，否则照常从序章起。 */
+function officialStartIndex(): number {
+    const mp = profile.museumPhase;
+    const inMuseum = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
+    return inMuseum ? roomIndexByKey("museum") : 0;
+}
+
+function roomIndexByKey(key: string): number {
+    let i = 0;
+    for (i = 0; i < ROOMS.length; i++) {
+        if (ROOMS[i].key === key) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+export function applyChapterPreviewRoute(targetRun: RunState, roomKey: string, routeOverride?: "child" | "soldier"): void {
+    // 章节直达按对应路线预置独立预览上下文（绝不污染正式档或通关档案），
+    // 防止 storyRoute 落回 undecided 导致小满四房低模、周戍护送背负、工台试握与北塔双结局失活。
+    if (roomKey === "outside" || roomKey === "village" || roomKey === "forest"
+        || (roomKey === "tower" && routeOverride !== "soldier")) {
+        targetRun.story.route = "child";
+        targetRun.story.settled = true;
+        targetRun.story.countTick = 1440;
+    } else if (roomKey === "gatepath" || roomKey.indexOf("escort") === 0
+        || (roomKey === "tower" && routeOverride === "soldier")) {
+        targetRun.story.route = "soldier";
+        targetRun.story.settled = true;
+        targetRun.joined = true;
+        targetRun.story.handDone = true;
+        targetRun.story.tied = true;
+        targetRun.story.hpAtGate = targetRun.story.maxHpAtGate = 3;
+        if (roomKey.indexOf("escort") === 0) {
+            targetRun.story.carry = true;
+        }
+        if (roomKey === "escort4" || roomKey === "escort5") {
+            targetRun.inventory.wood = 2;
+            targetRun.inventory.bell = 1;
+        }
+        if (roomKey === "escort3") {
+            targetRun.inventory.wood = Math.max(targetRun.inventory.wood, 2);
+            targetRun.inventory.scrap = Math.max(targetRun.inventory.scrap, 2);
+            targetRun.inventory.bell = Math.max(targetRun.inventory.bell, 1);
+            targetRun.inventory.wedge = Math.max(targetRun.inventory.wedge, 1);
+        }
+    }
+}
+
+function enterPlayRoom(idx: number, source: RunSource = "debug", fresh = false, seedOverride?: number, chapterRoute?: "child" | "soldier"): void {
     current = idx;
-    setMode(1);
+    clock.reset();
     if (fe !== undefined) {
         fe.screen = "play";
     }
     play = undefined;
-    ensurePlay();
-}
-
-function pickByIndex(idx: number): void {
-    if (idx < 0 || idx >= ROOMS.length) {
-        return;
-    }
-    current = idx;
-    dirty = true;
-    play = undefined;
-    clock.reset();
-    if (mode === 1) {
-        if (fe !== undefined) {
-            fe.screen = "play";
+    // 标题「新的旅程」进序章视为正式开新局；章节直达始终起干净独立预览局，不泄漏或污染正式局状态。
+    if (fresh || source === "chapter" || storyRun === undefined) {
+        storyRun = createRun(seedOverride ?? (source === "debug" ? 20261124 : randomRunSeed()), source, profile);
+        if (source === "chapter") {
+            const targetKey = ROOMS[current] !== undefined ? ROOMS[current].key : "";
+            applyChapterPreviewRoute(storyRun, targetKey, chapterRoute);
         }
-        ensurePlay();
+    } else {
+        storyRun.source = source;
     }
+    ensurePlay();
+    // 标题「开始游戏」与「选择章节 → 序章」均从 P01「叫醒」完整起播；debug 夹具保持 prologue-wait 兼容。
+    const firstPlay = play as Play | undefined;
+    if (firstPlay !== undefined && ROOMS[current].key === "prologue"
+        && ((fresh && source === "official") || source === "chapter")) {
+        firstPlay.phase = "prologue-wake";
+    }
+    flushProfile();
 }
 
 function applySize(): void {
@@ -258,51 +677,110 @@ function applySize(): void {
     }
     root.size = Size(viewW, viewH);
     root.position = Vec2(-viewW / 2, -viewH / 2);
+    stageVp = computeStageViewport(viewW, viewH);
+    if (input !== undefined) {
+        input.setStageViewport(stageVp);
+    }
+    if (fe !== undefined) {
+        fe.setStagePlacement(stageVp);
+    }
+}
+
+function syncFrameAdapters(frameDt: number): void {
+    if (input === undefined) {
+        return;
+    }
+    const target = input.target;
+    if (!target.supportsTouch && !target.supportsGamepad) {
+        return;
+    }
+    const p = play;
+    const isPlayMode = fe !== undefined && fe.screen === "play" && p !== undefined;
+    const storyTalentBoxes = target.supportsTouch && isPlayMode && fe !== undefined && p !== undefined
+        && !p.paused && !p.craftBench.active && !p.reloadOpen
+        ? fe.getStoryTalentBoxes(p, stageVp.stageW, stageVp.stageH, input.isTouchMode())
+        : [];
+
+    let isFs = false;
+    if (target.canToggleFullscreen()) {
+        try {
+            isFs = App.fullScreen;
+        } catch {
+            isFs = false;
+        }
+    }
+    input.syncFrame({
+        viewport: stageVp,
+        mode: 1,
+        screen: fe !== undefined ? fe.screen : "title",
+        play: p,
+        run: storyRun,
+        cam: isPlayMode ? fe?.cam : undefined,
+        input,
+        assistHintsEnabled: fe !== undefined ? fe.contract.isAssistHintsEnabled() : false,
+        isMuted: fe !== undefined ? fe.audio.isAllMuted() : false,
+        isFullscreen: isFs,
+        storyTalentBoxes,
+        escortDeathBoxes: p && fe ? fe.getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) : undefined,
+        ledgerBox: fe?.roguelikeUi.getLedgerButtonRect(),
+        ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
+        dt: frameDt,
+    });
+}
+
+function renderTouchOverlay(): void {
+    input?.renderOverlay();
 }
 
 function tick(frameDt: number): void {
-    const w = View.size.width;
-    const h = View.size.height;
+    appClock += Math.min(0.05, Math.max(0, frameDt));
+    const w = testViewportOverride !== undefined ? testViewportOverride.w : View.size.width;
+    const h = testViewportOverride !== undefined ? testViewportOverride.h : View.size.height;
     if (w !== viewW || h !== viewH) {
         viewW = w;
         viewH = h;
         applySize();
-        dirty = true;
     }
     if (input === undefined) {
         return;
     }
+    syncFrameAdapters(frameDt);
     input.update();
 
-    // G 键切换灰盒调试视图 / 高清前端
-    if (input.toggleView.pressed) {
-        input.toggleView.pressed = false;
-        setMode(mode === 0 ? 1 : 0);
-        if (mode === 1 && fe !== undefined && fe.screen === "play" && play === undefined) {
-            ensurePlay();
+    if (input.userInteracted) {
+        onFirstUserGesture();
+    }
+    if (input.muteTogglePressed && fe !== undefined) {
+        input.muteTogglePressed = false;
+        fe.audio.toggleAllMuted();
+    }
+    if (input.fullscreenTogglePressed) {
+        input.fullscreenTogglePressed = false;
+        toggleFullscreen();
+    }
+    if (input.artifactTogglePressed) {
+        input.artifactTogglePressed = false;
+        if (fe?.screen === "play" && play !== undefined && !play.paused && !play.escortFailed
+            && !play.talentModalActive && !fe.roguelikeUi.isLedgerOpen()) {
+            play.toggleArtifactWeapon();
         }
     }
+    if (input.bottleCanceled && play !== undefined) {
+        input.bottleCanceled = false;
+        play.aimHold = 0;
+        play.bottleAimX = -1;
+    }
 
-    // 1/2/3 与 Tab 轮询快跳
-    if (input.pickRoom !== 0) {
-        const idx = input.pickRoom - 1;
-        input.pickRoom = 0;
-        pickByIndex(idx);
-    } else if (input.tab.pressed) {
-        input.tab.pressed = false;
-        if (mode === 0 || (fe?.screen === "play" && !play?.paused)) {
-            pickByIndex((current + 1) % ROOMS.length);
+    if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused
+        && !play.craftBench.active && !play.reloadOpen && !play.escortFailed && play.getStoryTalentOffers().length > 0
+        && input.pickRoom >= 1 && input.pickRoom <= 3) {
+        if (fe.canPickStoryTalent(play)) {
+            play.chooseTalent(input.pickRoom - 1);
         }
     }
-
-    if (mode === 1) {
-        tickFrontend(frameDt);
-        return;
-    }
-    if (dirty) {
-        redrawGraybox();
-        dirty = false;
-    }
+    input.pickRoom = 0;
+    tickFrontend(frameDt);
+    renderTouchOverlay();
 }
 
 /** 把当前 Play 实例挂到 package.loaded，供 Lua 回放/验收读真实运行态。 */
@@ -314,12 +792,65 @@ function registerPlay(): void {
 
 /** 试玩模式下按当前房间建运行时；切房间时重建。 */
 function ensurePlay(resume?: { checkpoint: number }): void {
-    play = new Play(ROOMS[current], resume);
+    // 正式剧情：整局只有一份跨房状态，血量、过门锁线与演出快照都在里面。
+    // 重试与切房都重建 Play，但不再满血重算。
+    if (storyRun === undefined) {
+        storyRun = createRun(20261124, "debug", profile);
+    }
+    play = new Play(ROOMS[current], resume, storyRun);
     registerPlay();
     clock.reset();
     if (fe !== undefined) {
-        fe.bindPlay(play, viewW, viewH);
+        fe.bindPlay(play, stageVp.stageW, stageVp.stageH);
     }
+}
+
+/** 处理后端 wantRoom 切房、男主线护送倒地/重开回第一段以及片尾重开。 */
+function applyRoomTransition(p: Play): boolean {
+    if (p.wantRoom === "") {
+        return false;
+    }
+    const key = p.wantRoom;
+    p.wantRoom = "";
+    let idx = -1;
+    let j = 0;
+    for (j = 0; j < ROOMS.length; j++) {
+        if (ROOMS[j].key === key) {
+            idx = j;
+        }
+    }
+    if (idx < 0) {
+        return false;
+    }
+    // 换实例前先取走旧队列，再接到新实例队首；前端下一帧仍能拿到切房这一条 roomChange。
+    // adoptEvents 会丢掉旧房间的 knock，避免跨出口同拍按 E 时在新房重播旧房敲声。
+    // 切房同拍：旧实例的档案变化先落盘；失败则留 profileDirty，由后续帧重试。
+    flushProfile();
+    const leaving = p.drainEvents();
+    // 片尾回序章：重开一份正式局内状态（路线/材料/拾取/检查点清零），档案仍是同一份。
+    if (p.restartStory) {
+        if (storyRun !== undefined && storyRun.source === "official") {
+            clearSession();
+            refreshTitleSessionFlag();
+        }
+        const nextSource: RunSource = (storyRun !== undefined && storyRun.source === "debug") ? "debug" : "official";
+        const nextSeed = nextSource === "official" ? randomRunSeed() : 20261124;
+        storyRun = createRun(nextSeed, nextSource, profile);
+    }
+    current = idx;
+    ensurePlay();
+    const fresh = play;
+    if (fresh !== undefined) {
+        if (p.restartStory && ROOMS[current].key === "prologue" && storyRun?.source === "official") {
+            fresh.phase = "prologue-wake";
+        }
+        fresh.adoptEvents(leaving);
+    }
+    if (!p.restartStory) {
+        saveCurrentSession();
+    }
+    clock.reset();
+    return true;
 }
 
 function tickFrontend(frameDt: number): void {
@@ -327,26 +858,48 @@ function tickFrontend(frameDt: number): void {
         return;
     }
 
-    // 1. 标题 / 章节直达 / 操作图鉴
+    // 1. 序幕 / 标题 / 章节直达 / 操作图鉴
     if (fe.screen !== "play") {
-        const act = fe.renderMenu(frameDt, input, viewW, viewH);
+        const act = fe.renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH);
         input.consumeEdges();
-        if (act.type === "start") {
-            enterPlayRoom(0);
+        if (act.type === "splashDone") {
+            fe.menus.resetInput();
+            fe.screen = "title";
+        } else if (act.type === "continue") {
+            if (continueOfficialStory() === undefined) {
+                enterPlayRoom(officialStartIndex(), "official", true);
+            }
+        } else if (act.type === "start") {
+            // 馆内中途退出过：从档案里的同一步续读；否则照常从序章起并清除旧局中档。
+            clearSession();
+            refreshTitleSessionFlag();
+            enterPlayRoom(officialStartIndex(), "official", true);
         } else if (act.type === "jump" && act.roomIndex !== undefined) {
-            enterPlayRoom(act.roomIndex);
+            enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
         } else if (act.type === "openChapters") {
             fe.menus.openChapters();
             fe.screen = "chapters";
         } else if (act.type === "openControls") {
             fe.menus.resetInput();
             fe.screen = "controls";
+        } else if (act.type === "openHistory") {
+            fe.menus.openHistory(true);
+            fe.screen = "history";
+        } else if (act.type === "backEpilogue") {
+            fe.menus.resetInput();
+            fe.screen = "epilogue";
+        } else if (act.type === "replayStory") {
+            clearSession();
+            refreshTitleSessionFlag();
+            enterPlayRoom(officialStartIndex(), "official", true);
         } else if (act.type === "backTitle") {
             fe.menus.resetInput();
             fe.screen = "title";
         } else if (act.type === "backPause") {
             fe.menus.resetInput();
             fe.screen = "play";
+        } else if (act.type === "quit") {
+            quitGame();
         }
         return;
     }
@@ -360,39 +913,176 @@ function tickFrontend(frameDt: number): void {
     }
     const p = play;
 
-    if (input.retry.pressed) {
-        input.consumeEdges();
-        // 重试保留检查点，并重新绑定前端相机与运行态验收钩子。
-        ensurePlay({ checkpoint: p.checkpoint });
-        return;
-    }
-
     p.aimX = input.mx;
     p.aimY = input.my;
 
-    if (!p.paused && input.pause.pressed) {
+    const zoneTap = input.touchZoneTap;
+    if (zoneTap !== "ledger:toggle") input.touchZoneTap = "";
+
+    // 男主线肉鸽护送倒地：轮回小结页（折戟山道 → 重整再赴 / 返回标题）
+    if (!p.paused && p.escortFailed) {
+        let deathAction: "retry" | "title" | "" = "";
+        if (zoneTap === "escort:retry" && p.escortFailedTicks >= 12) {
+            deathAction = "retry";
+        } else if (zoneTap === "escort:title") {
+            deathAction = "title";
+        } else {
+            if (input.navLeft || input.navPrevTab) {
+                fe.roguelikeUi.deathSelected = 0;
+            } else if (input.navRight || input.navNextTab) {
+                fe.roguelikeUi.deathSelected = 1;
+            }
+            if (input.pause.pressed || input.navBack) {
+                deathAction = "title";
+            } else if (p.escortFailedTicks >= 24 && input.retry.pressed) {
+                deathAction = "retry";
+            } else if (p.escortFailedTicks >= 24 && input.navConfirm) {
+                deathAction = fe.roguelikeUi.deathSelected === 0 ? "retry" : "title";
+            } else if (p.escortFailedTicks >= 12
+                && (input.uiPressed || (input.inputMode !== "gamepad" && input.fire.pressed))) {
+                deathAction = fe.tryPickEscortDeathAtPointer(p, input, stageVp.stageW, stageVp.stageH);
+            }
+        }
+        if (deathAction === "retry") {
+            input.consumeEdges();
+            p.confirmEscortRestart();
+            applyRoomTransition(p);
+            return;
+        }
+        if (deathAction === "title") {
+            input.consumeEdges();
+            fe.audio.stopRoomTransient();
+            fe.menus.resetInput();
+            fe.screen = "title";
+            input.clearTransient(true);
+            return;
+        }
+        input.pause.pressed = false;
+        input.retry.pressed = false;
+        input.fire.pressed = false;
+    }
+
+    if (!p.paused && fe.roguelikeUi.isLedgerOpen()) {
+        clock.reset();
+        fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
+        input.consumeEdges();
+        return;
+    }
+
+    const offers = p.getStoryTalentOffers();
+    if (fe.canPickStoryTalent(p) && offers.length > 0) {
+        if (fe.hud.talentSelected >= offers.length) {
+            fe.hud.talentSelected = 0;
+        }
+        if (zoneTap.indexOf("talent:") === 0) {
+            const idx = parseInt(zoneTap.slice(7), 10);
+            if (idx >= 0 && idx < offers.length && p.chooseTalent(idx)) {
+                fe.hud.talentSelected = idx;
+                input.fire.pressed = false;
+            }
+        } else {
+            const navDelta = p.talentModalActive
+                ? ((input.navRight || input.navNextTab ? 1 : 0) - (input.navLeft || input.navPrevTab ? 1 : 0))
+                : 0;
+            const totalDelta = navDelta !== 0 ? navDelta : input.talentDelta;
+            if (totalDelta !== 0) {
+                fe.hud.talentSelected = (fe.hud.talentSelected + totalDelta + offers.length) % offers.length;
+                input.talentDelta = 0;
+            }
+            if (input.talentConfirm || (p.talentModalActive && input.navConfirm)) {
+                p.chooseTalent(fe.hud.talentSelected);
+                input.talentConfirm = false;
+                input.fire.pressed = false;
+            } else if ((input.uiPressed || (input.inputMode !== "gamepad" && input.fire.pressed))
+                && fe.tryPickTalentAtPointer(p, input, stageVp.stageW, stageVp.stageH)) {
+                input.fire.pressed = false;
+            }
+        }
+    }
+
+    // 北塔尾声满 8 秒读完后，按确认键（E / 手柄确认 / 触屏）收页进入片尾落款与史话入口
+    if (!p.paused && p.room.key === "tower" && p.phase === "tower-end") {
+        if (input.navConfirm) {
+            input.interact.pressed = true;
+        }
+        if (p.towerEndReady() && (input.interact.pressed || input.retry.pressed)) {
+            flushProfile();
+            if (p.run.source === "official" && hasSessionSave()) {
+                clearSession();
+                refreshTitleSessionFlag();
+            }
+            fe.audio.stopRoomTransient();
+            fe.menus.openEpilogue(
+                p.storyRoute === "soldier" ? "reunion" : "lamp",
+                profile.childCleared && profile.soldierCleared,
+            );
+            fe.screen = "epilogue";
+            input.clearTransient(true);
+            input.consumeEdges();
+            return;
+        }
+    }
+
+    if (!p.paused && p.craftBench.active && input.pause.pressed) {
+        p.closeCraftBench();
+        input.consumeEdges();
+        return;
+    }
+    if (!p.paused && !p.escortFailed && input.pause.pressed) {
         p.paused = true;
         p.aimHold = 0;
         p.bottleAimX = -1;
+        saveCurrentSession();
         fe.menus.openPause();
+        fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+        input.clearTransient(true);
         input.consumeEdges();
     }
 
     if (p.paused) {
         // 菜单独占这一帧的输入。恢复时从下一帧开始推进游戏。
         clock.reset();
-        const pauseAct = fe.renderPlay(frameDt, p, input, viewW, viewH);
+        const pauseAct = fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
         input.consumeEdges();
         if (pauseAct.type === "resume") {
             p.paused = false;
         } else if (pauseAct.type === "retry") {
-            ensurePlay({ checkpoint: p.checkpoint });
+            if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
+                p.restartEscortRun();
+                applyRoomTransition(p);
+            } else {
+                ensurePlay({ checkpoint: p.checkpoint });
+            }
         } else if (pauseAct.type === "openChapters") {
+            fe.audio.stopRoomTransient();
+            fe.audio.setPaused(false);
             fe.menus.openChapters(current);
             fe.screen = "chapters";
+        } else if (pauseAct.type === "toggleFullscreen") {
+            toggleFullscreen();
+        } else if (pauseAct.type === "quit") {
+            quitGame();
         } else if (pauseAct.type === "toTitle") {
+            saveCurrentSession();
+            refreshTitleSessionFlag();
             fe.menus.resetInput();
             fe.screen = "title";
+        }
+        return;
+    }
+
+    const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
+    const inPrologueIntro = p.room.key === "prologue"
+        && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
+    if (input.retry.pressed && !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive) {
+        input.consumeEdges();
+        if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
+            // 正式男主线肉鸽关闭单段 S/L：重开推进轮次派生新种子回第一段
+            p.restartEscortRun();
+            applyRoomTransition(p);
+        } else {
+            // 非肉鸽段落或调试/章节模式：重试保留检查点，并重新绑定前端相机与运行态验收钩子。
+            ensurePlay({ checkpoint: p.checkpoint });
         }
         return;
     }
@@ -409,113 +1099,17 @@ function tickFrontend(frameDt: number): void {
     }
 
     // 切场由后端 wantRoom 触发，前端无缝接管
-    if (p.wantRoom !== "") {
-        const key = p.wantRoom;
-        p.wantRoom = "";
-        let idx = -1;
-        let j = 0;
-        for (j = 0; j < ROOMS.length; j++) {
-            if (ROOMS[j].key === key) {
-                idx = j;
-            }
-        }
-        if (idx >= 0) {
-            // 换实例前先取走旧队列，再接到新实例队首；前端下一帧仍能拿到切房这一条 roomChange。
-            // adoptEvents 会丢掉旧房间的 knock，避免跨出口同拍按 E 时在新房重播旧房敲声。
-            const leaving = p.drainEvents();
-            current = idx;
-            ensurePlay();
-            const fresh = play;
-            if (fresh !== undefined) {
-                fresh.adoptEvents(leaving);
-            }
-            clock.reset();
-            dirty = true;
-        }
+    if (applyRoomTransition(p)) {
         return;
     }
 
-    fe.renderPlay(frameDt, p, input, viewW, viewH);
-}
-
-/** D1 灰盒调试视图（按 G / F2 切入） */
-function redrawGraybox(): void {
-    if (draw === undefined) {
-        return;
+    // 档案变化（正式通关、井口取器）在下一个渲染帧落盘；写失败保留旧文件，下次再试。
+    flushProfile();
+    if (p.run.finished && p.run.source === "official" && hasSessionSave()) {
+        clearSession();
+        refreshTitleSessionFlag();
+    } else if (p.sessionDirty) {
+        saveCurrentSession();
     }
-    const w = viewW;
-    const h = viewH;
-    const room = ROOMS[current];
-
-    draw.clear();
-    draw.drawRect(Rect(0, h - TOP_H, w, TOP_H), C_BG);
-    draw.drawRect(Rect(0, 0, w, BOTTOM_H), C_BG);
-    draw.drawSegment(Vec2(0, h - TOP_H), Vec2(w, h - TOP_H), 1, Color(52, 54, 54, 255));
-    draw.drawSegment(Vec2(0, BOTTOM_H), Vec2(w, BOTTOM_H), 1, Color(52, 54, 54, 255));
-
-    const v = computeView(room, w, h);
-    renderWorld(draw, room, v, w, h);
-
-    const roomTop = v.groundPx + room.height * v.scale;
-    drawScaleRuler(draw, w - 192, roomTop + 36, v.scale);
-
-    place(titleLabel, 48, h - 40, 0, 1);
-    place(roomLabel, 48, h - 96, 0, 1);
-    place(captionLabel, 48, h - 140, 0, 1);
-
-    place(switchLabel, 48, 40, 0, 0);
-    place(hintLabel, 48, 84, 0, 0);
-    place(rulerLabel, w - 216, roomTop + 36 + v.scale * 0.5 - 14, 1, 0);
-    place(standLabel, 48, roomTop + 40, 0, 0);
-    place(cartLabel, 48, roomTop + 92, 0, 0);
-
-    if (roomLabel !== undefined) {
-        roomLabel.text = room.name;
-    }
-    if (captionLabel !== undefined) {
-        captionLabel.text = room.caption;
-    }
-    if (hintLabel !== undefined) {
-        const hintIdx = Math.min(current, HINTS.length - 1);
-        const lines = HINTS[hintIdx];
-        let merged = lines[0];
-        for (let i = 1; i < lines.length; i++) {
-            merged = merged + "    " + lines[i];
-        }
-        hintLabel.text = merged;
-    }
-
-    const specs = collectLabels(room, v, w);
-    const body: LabelSpec[] = [];
-    const small: LabelSpec[] = [];
-    for (let i = 0; i < specs.length; i++) {
-        const s = specs[i];
-        if (s.size >= 24) {
-            body.push(s);
-        } else {
-            small.push(s);
-        }
-    }
-    applyPool(body, poolBody);
-    applyPool(small, poolSmall);
-
-    if (LAYOUT_AUDIT) {
-        print("AUDIT|" + room.key + "|" + specs.length);
-    }
-}
-
-function applyPool(specs: LabelSpec[], pool: Label.Type[]): void {
-    for (let i = 0; i < pool.length; i++) {
-        const lb = pool[i];
-        if (i < specs.length) {
-            const s = specs[i];
-            lb.text = s.text;
-            lb.position = Vec2(s.x, s.y);
-            lb.anchor = Vec2(s.ax, s.ay);
-            lb.color = s.color;
-            lb.visible = true;
-        } else {
-            lb.visible = false;
-        }
-    }
+    fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
 }
