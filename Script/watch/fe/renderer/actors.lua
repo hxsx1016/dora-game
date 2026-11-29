@@ -15,1635 +15,1911 @@ local ____clock = require("Script.watch.clock") -- 6
 local STEP = ____clock.STEP -- 6
 local ____depth = require("Script.watch.depth") -- 7
 local ACTOR_DEPTH_HALF = ____depth.ACTOR_DEPTH_HALF -- 7
+local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 7
 local overlapsDepth = ____depth.overlapsDepth -- 7
 local ____occlusion = require("Script.watch.fe.occlusion") -- 8
 local depthOrder = ____occlusion.depthOrder -- 8
 local ____anim_controller = require("Script.watch.fe.renderer.anim_controller") -- 12
 local ActorAnimController = ____anim_controller.ActorAnimController -- 12
-local ____theme = require("Script.watch.fe.theme") -- 13
-local PALETTE = ____theme.PALETTE -- 13
-local drawDiamond = ____theme.drawDiamond -- 13
-local fillRadialGlow = ____theme.fillRadialGlow -- 13
-local toColor = ____theme.toColor -- 13
-local function strideAt(actor) -- 34
-	return { -- 35
-		actor = actor, -- 35
-		x = actor.x, -- 35
-		depth = actor.depth, -- 35
-		speed = 0, -- 35
-		cycle = 0, -- 35
-		sampledCycle = 0, -- 35
-		sinceSample = 0, -- 35
-		effort = 0 -- 35
-	} -- 35
-end -- 34
-local RUN_START_T = 0.1 -- 38
-local RUN_STOP_T = 0.13 -- 39
-local function advanceStride(stride, steps, dt) -- 41
-	local a = stride.actor -- 42
-	local distance = 0 -- 43
-	if steps > 0 then -- 43
-		local dx = a.x - stride.x -- 45
-		local depth = a.depth - stride.depth -- 46
-		distance = math.sqrt(dx * dx + depth * depth) -- 47
-		local speed = distance / (steps * STEP) -- 48
-		stride.speed = speed <= 380 and speed or 0 -- 49
-		stride.x = a.x -- 50
-		stride.depth = a.depth -- 51
-		stride.sinceSample = 0 -- 52
-	else -- 52
-		stride.sinceSample = math.min(STEP, stride.sinceSample + dt) -- 54
-	end -- 54
-	if not a.alive or not a.onGround or a.crouch or a.covered or a.rollT > 0 then -- 54
-		stride.effort = 0 -- 57
-		return -- 58
-	end -- 58
-	if stride.speed > 8 then -- 58
-		stride.effort = math.min(1, stride.effort + dt / RUN_START_T) -- 61
-		local strideLength = a.h * (a.w <= 28 and 1.4 or 1.32) -- 62
-		stride.sampledCycle = (stride.sampledCycle + distance / strideLength) % 1 -- 63
-		stride.cycle = (stride.sampledCycle + stride.speed * stride.sinceSample / strideLength) % 1 -- 65
-	else -- 65
-		stride.effort = math.max(0, stride.effort - dt / RUN_STOP_T) -- 67
-	end -- 67
-end -- 41
-local DUST_LIFE = 0.23 -- 71
-local ZS_IDLE_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_idle_0", "assets/art/actors_zhoushu_anim.clip|zs_idle_1", "assets/art/actors_zhoushu_anim.clip|zs_idle_2", "assets/art/actors_zhoushu_anim.clip|zs_idle_3"} -- 73
-local ZS_JUMP_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_jump_0", "assets/art/actors_zhoushu_anim.clip|zs_jump_1", "assets/art/actors_zhoushu_anim.clip|zs_jump_2", "assets/art/actors_zhoushu_anim.clip|zs_jump_3"} -- 79
-local ZS_FIRE_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_fire_0", "assets/art/actors_zhoushu_anim.clip|zs_fire_1", "assets/art/actors_zhoushu_anim.clip|zs_fire_2", "assets/art/actors_zhoushu_anim.clip|zs_fire_3"} -- 85
-local ZS_COVER_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_cover_0", "assets/art/actors_zhoushu_anim.clip|zs_cover_1"} -- 91
-local ZS_HIT_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_hit_0", "assets/art/actors_zhoushu_anim.clip|zs_hit_1"} -- 95
-local ZS_PUSH_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_push_0", "assets/art/actors_zhoushu_anim.clip|zs_push_1", "assets/art/actors_zhoushu_anim.clip|zs_push_2", "assets/art/actors_zhoushu_anim.clip|zs_push_3"} -- 99
-local XM_IDLE_CLIPS = {"assets/art/actors_xiaoman_anim.clip|xm_idle_0", "assets/art/actors_xiaoman_anim.clip|xm_idle_1", "assets/art/actors_xiaoman_anim.clip|xm_idle_2", "assets/art/actors_xiaoman_anim.clip|xm_idle_3"} -- 106
-local XM_JUMP_CLIPS = {"assets/art/actors_xiaoman_anim.clip|xm_jump_0", "assets/art/actors_xiaoman_anim.clip|xm_jump_1", "assets/art/actors_xiaoman_anim.clip|xm_jump_2", "assets/art/actors_xiaoman_anim.clip|xm_jump_3"} -- 112
-local XM_CRAWL_CLIPS = {"assets/art/actors_xiaoman_anim.clip|xm_crawl_0", "assets/art/actors_xiaoman_anim.clip|xm_crawl_1", "assets/art/actors_xiaoman_anim.clip|xm_crawl_2", "assets/art/actors_xiaoman_anim.clip|xm_crawl_3"} -- 118
-local XM_PULL_MID_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_pull_mid" -- 124
-local XM_THROW_REL_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_throw_rel" -- 125
-local XM_FEAR_B_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_fear_b" -- 126
-local XM_PEEK_B_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_peek_b" -- 127
-local EN_GUN_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_idle_0" -- 129
-local EN_GUN_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|en_gun_walk_0", "assets/art/actors_enemies_anim.clip|en_gun_walk_1"} -- 130
-local EN_GUN_AIM_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_aim" -- 134
-local EN_GUN_FIRE_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_fire" -- 135
-local EN_GUN_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_hit" -- 136
-local EN_GUN_DOWN_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_down" -- 137
-local EN_SHD_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_idle" -- 139
-local EN_SHD_WALK_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_walk_0" -- 140
-local EN_SHD_BASH_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_bash" -- 141
-local EN_SHD_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_hit" -- 142
-local EN_BRK_WALK_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_walk" -- 144
-local EN_BRK_WINDUP_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_windup" -- 145
-local EN_BRK_CLEAVE_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_cleave" -- 146
-local EN_BRK_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_hit" -- 147
-local EN_LDR_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_idle" -- 149
-local EN_LDR_WALK_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_walk" -- 150
-local EN_LDR_AIM_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_aim" -- 151
-local EN_LDR_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_hit" -- 152
-local SCAV_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|scav_walk_0", "assets/art/actors_enemies_anim.clip|scav_walk_1"} -- 154
-local SCAV_TURN_CLIP = "assets/art/actors_enemies_anim.clip|scav_turn" -- 158
-local SCAV_RUN_CLIP = "assets/art/actors_enemies_anim.clip|scav_run" -- 159
-local DOG_WALK_CLIP = "assets/art/actors_enemies_anim.clip|dog_walk" -- 161
-local DOG_ALERT_CLIP = "assets/art/actors_enemies_anim.clip|dog_alert" -- 162
-local DOG_RUN_CLIPS = {"assets/art/actors_enemies_anim.clip|dog_run_0", "assets/art/actors_enemies_anim.clip|dog_run_1"} -- 163
-local SLIDE_DUST_CLIPS = {"assets/art/vfx_ming_fx.clip|dust_0", "assets/art/vfx_ming_fx.clip|dust_1"} -- 168
-local IDLE_PING_PONG = { -- 173
-	-1, -- 173
-	0, -- 173
-	1, -- 173
-	2, -- 173
-	3, -- 173
-	2, -- 173
-	1, -- 173
-	0 -- 173
-} -- 173
-____exports.ActorsRenderer = __TS__Class() -- 175
-local ActorsRenderer = ____exports.ActorsRenderer -- 175
-ActorsRenderer.name = "ActorsRenderer" -- 175
-function ActorsRenderer.prototype.____constructor(self) -- 175
-	self.slideDust = {} -- 176
-	self.dustCooldown = 0 -- 177
-	self.slideDuration = 0 -- 178
-	self.slideRemainder = 0 -- 179
-	self.strideTick = 0 -- 180
-	self.anim = __TS__New(ActorAnimController) -- 183
-	self.animTime = 0 -- 184
-	self.previousHp = 3 -- 185
-	self.previousAxle = 0 -- 186
-	self.cartMoving = false -- 187
-	self.previousBottle = false -- 188
-	self.hitStartTick = 0 -- 190
-	self.hitUntil = -1 -- 191
-	self.throwStartTick = 0 -- 192
-	self.throwUntil = -1 -- 193
-	self.shotStartTick = 0 -- 194
-	self.shotUntil = -1 -- 195
-end -- 175
-function ActorsRenderer.prototype.drainFootsteps(self) -- 197
-	return self.anim:drainFootsteps() -- 198
-end -- 197
-function ActorsRenderer.prototype.reset(self, p) -- 201
-	self.slideDust = {} -- 202
-	self.dustCooldown = 0 -- 203
-	self.slideDuration = 0 -- 204
-	self.slideRemainder = 0 -- 205
-	self.strideTick = p.ticks -- 206
-	self.playerStride = strideAt(p.player) -- 207
-	self.partnerStride = strideAt(p.partner) -- 208
-	self.anim:reset(p) -- 209
-	self.animTime = 0 -- 210
-	self.previousHp = p.hp -- 211
-	self.previousAxle = p.cartAxle -- 212
-	self.cartMoving = false -- 213
-	self.previousBottle = p.hasBottle -- 214
-	self.previousTrace = p.trace -- 215
-	self.hitStartTick = 0 -- 216
-	self.hitUntil = -1 -- 217
-	self.throwStartTick = 0 -- 218
-	self.throwUntil = -1 -- 219
-	self.shotStartTick = 0 -- 220
-	self.shotUntil = -1 -- 221
-end -- 201
-function ActorsRenderer.prototype.update(self, dt, p) -- 225
-	self.animTime = self.animTime + dt -- 226
-	if p.hp < self.previousHp or p.gateNeedConfirm then -- 226
-		self.hitStartTick = p.ticks -- 228
-		self.hitUntil = p.ticks + 16 -- 229
-		self.anim.player:triggerHit(p.player.facing) -- 230
-	end -- 230
-	if self.previousBottle and not p.hasBottle and p.bottleFly ~= nil then -- 230
-		self.throwStartTick = p.ticks -- 233
-		self.throwUntil = p.ticks + 16 -- 234
-	end -- 234
-	if p.trace ~= nil and p.trace ~= self.previousTrace then -- 234
-		self.shotStartTick = p.ticks -- 237
-		self.shotUntil = p.ticks + 16 -- 238
-		local shotDir = p.trace.x1 < p.trace.x0 and -1 or 1 -- 239
-		self.anim.player:triggerRecoil(shotDir) -- 240
-	end -- 240
-	self.cartMoving = math.abs(p.cartAxle - self.previousAxle) > 0.01 -- 242
-	self.previousAxle = p.cartAxle -- 243
-	self.previousHp = p.hp -- 244
-	self.previousBottle = p.hasBottle -- 245
-	self.previousTrace = p.trace -- 246
-	local ____opt_0 = self.playerStride -- 246
-	if (____opt_0 and ____opt_0.actor) ~= p.player then -- 246
-		self.playerStride = strideAt(p.player) -- 248
-	end -- 248
-	local ____opt_2 = self.partnerStride -- 248
-	if (____opt_2 and ____opt_2.actor) ~= p.partner then -- 248
-		self.partnerStride = strideAt(p.partner) -- 251
-	end -- 251
-	local steps = math.max(0, p.ticks - self.strideTick) -- 253
-	advanceStride(self.playerStride, steps, dt) -- 254
-	advanceStride(self.partnerStride, steps, dt) -- 255
-	self.strideTick = p.ticks -- 256
-	self:updateSlide(dt, steps, p, self.playerStride.speed) -- 257
-	self.anim.player:update( -- 259
-		dt, -- 260
-		p.player, -- 261
-		self.playerStride.cycle, -- 262
-		self.playerStride.speed, -- 263
-		self.playerStride.effort, -- 264
-		p.player.covered or p.coverHug, -- 265
-		self.anim.footstepCues -- 266
-	) -- 266
-	self.anim.partner:update( -- 268
-		dt, -- 269
-		p.partner, -- 270
-		self.partnerStride.cycle, -- 271
-		self.partnerStride.speed, -- 272
-		self.partnerStride.effort, -- 273
-		p.partner.covered, -- 274
-		self.anim.footstepCues -- 275
-	) -- 275
-	self.anim:updateEnemiesAndNpcs(dt, p) -- 277
-end -- 225
-function ActorsRenderer.prototype.slidePhase(self, a) -- 280
-	local remaining = math.max(0, a.rollT - self.slideRemainder) -- 281
-	return self.slideDuration > 0 and 1 - remaining / self.slideDuration or 0 -- 282
-end -- 280
-function ActorsRenderer.prototype.updateSlide(self, dt, steps, p, speed) -- 285
-	local a = p.player -- 286
-	if not p.childMode and a.rollT > 0 then -- 286
-		self.slideRemainder = self.slideDuration == 0 and 0 or math.max( -- 289
-			0, -- 290
-			math.min(STEP, self.slideRemainder + dt - steps * STEP) -- 290
-		) -- 290
-		self.slideDuration = math.max(self.slideDuration, a.rollT) -- 291
-		local progress = self:slidePhase(a) -- 292
-		self.dustCooldown = self.dustCooldown - dt -- 293
-		if a.onGround and speed > 8 and progress >= 0.16 and progress < 0.77 and self.dustCooldown <= 0 then -- 293
-			local ____self_slideDust_4 = self.slideDust -- 293
-			____self_slideDust_4[#____self_slideDust_4 + 1] = { -- 295
-				x = a.x + a.facing * a.h * 0.34, -- 296
-				y = a.y, -- 297
-				depth = a.depth, -- 298
-				facing = a.facing, -- 299
-				life = DUST_LIFE -- 300
-			} -- 300
-			self.dustCooldown = 0.038 -- 302
-		end -- 302
-	else -- 302
-		self.slideDuration = 0 -- 305
-		self.slideRemainder = 0 -- 306
-		self.dustCooldown = 0 -- 307
-	end -- 307
-	local write = 0 -- 309
-	for ____, dust in ipairs(self.slideDust) do -- 310
-		dust.life = dust.life - dt -- 311
-		if dust.life > 0 then -- 311
-			self.slideDust[write + 1] = dust -- 313
-			write = write + 1 -- 314
-		end -- 314
-	end -- 314
-	__TS__ArraySetLength(self.slideDust, write) -- 314
-end -- 285
-function ActorsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, pose) -- 320
-	self:drawSlideDust(fgGlow, assets, p, cam) -- 328
-	local i = 0 -- 331
-	do -- 331
-		i = 0 -- 332
-		while i < #p.enemies do -- 332
-			self:drawEnemy( -- 333
-				fgDraw, -- 333
-				fgGlow, -- 333
-				assets, -- 333
-				p.enemies[i + 1], -- 333
-				i, -- 333
-				p, -- 333
-				cam -- 333
-			) -- 333
-			i = i + 1 -- 332
-		end -- 332
-	end -- 332
-	if p.room.key == "village" and p.room.scavenger ~= nil then -- 332
-		self:drawScavenger( -- 338
-			fgDraw, -- 338
-			fgGlow, -- 338
-			assets, -- 338
-			p, -- 338
-			cam -- 338
-		) -- 338
-	end -- 338
-	if p.room.key == "forest" and p.room.story ~= nil and p.room.story.dog ~= nil then -- 338
-		self:drawDog( -- 343
-			fgDraw, -- 343
-			fgGlow, -- 343
-			assets, -- 343
-			p, -- 343
-			cam -- 343
-		) -- 343
-	end -- 343
-	if p.partner.alive and not (pose and pose.partner) then -- 343
-		local partnerIsChild = p.partner.w <= 28 -- 348
-		if partnerIsChild then -- 348
-			self:drawXiaoman( -- 350
-				fgDraw, -- 350
-				fgGlow, -- 350
-				assets, -- 350
-				p.partner, -- 350
-				p, -- 350
-				cam, -- 350
-				false -- 350
-			) -- 350
-		else -- 350
-			self:drawZhouShu( -- 352
-				fgDraw, -- 352
-				fgGlow, -- 352
-				assets, -- 352
-				p.partner, -- 352
-				p, -- 352
-				cam, -- 352
-				false -- 352
-			) -- 352
-		end -- 352
-	end -- 352
-	if p.player.alive then -- 352
-		if p.childMode then -- 352
-			self:drawXiaoman( -- 359
-				fgDraw, -- 359
-				fgGlow, -- 359
-				assets, -- 359
-				p.player, -- 359
-				p, -- 359
-				cam, -- 359
-				true -- 359
-			) -- 359
-		else -- 359
-			self:drawZhouShu( -- 361
-				fgDraw, -- 361
-				fgGlow, -- 361
-				assets, -- 361
-				p.player, -- 361
-				p, -- 361
-				cam, -- 361
-				true, -- 361
-				pose and pose.player -- 361
-			) -- 361
-		end -- 361
-	end -- 361
-end -- 320
-function ActorsRenderer.prototype.drawSlideDust(self, draw, assets, p, cam) -- 366
-	local depthEnabled = p.room.depth ~= nil -- 367
-	do -- 367
-		local i = 0 -- 368
-		while i < #self.slideDust do -- 368
-			local dust = self.slideDust[i + 1] -- 369
-			local alpha = dust.life / DUST_LIFE -- 370
-			local spread = 1 - alpha -- 371
-			local dScale = cam:depthScale(dust.depth, depthEnabled) -- 372
-			local x = cam:sx(dust.x - dust.facing * spread * 17) -- 373
-			local y = cam:sy(dust.y + 1.5 + spread * 2, dust.depth) -- 374
-			local dustSz = cam:len(14 + spread * 16) * dScale -- 375
-			local clip = SLIDE_DUST_CLIPS[(spread < 0.45 and 0 or 1) + 1] -- 376
-			if not assets:tryPlacePath( -- 376
-				clip, -- 377
-				"slide_dust_" .. tostring(i), -- 377
-				x, -- 377
-				y, -- 377
-				dustSz * 1.25, -- 377
-				dustSz, -- 377
-				{ -- 377
-					anchorX = 0.5, -- 378
-					anchorY = 0, -- 379
-					preserveAspect = true, -- 380
-					facing = dust.facing, -- 381
-					opacity = alpha * 0.85, -- 382
-					layer = depthEnabled and depthOrder(dust.depth, 5) or 6 -- 383
-				} -- 383
-			) then -- 383
-				draw:drawEllipse( -- 385
-					Vec2(x, y), -- 385
-					cam:len(5 + spread * 7), -- 385
-					cam:len(1.5 + spread * 2), -- 385
-					Color(166, 147, 124, 170 * alpha) -- 386
-				) -- 386
-				draw:drawDot( -- 387
-					Vec2( -- 387
-						x - dust.facing * cam:len(3), -- 387
-						y + cam:len(4) -- 387
-					), -- 387
-					cam:len(1.1), -- 388
-					Color(195, 174, 148, 135 * alpha) -- 388
-				) -- 388
-			end -- 388
-			i = i + 1 -- 368
-		end -- 368
-	end -- 368
-end -- 366
-function ActorsRenderer.prototype.supportGroundY(self, p, a) -- 394
-	local half = a.w * 0.5 -- 395
-	local g = 0 -- 396
-	local i = 0 -- 397
-	do -- 397
-		i = 0 -- 398
-		while i < #p.room.floors do -- 398
-			local f = p.room.floors[i + 1] -- 399
-			if a.x + half > f.x0 and a.x - half < f.x1 and f.y <= a.y + 0.5 and f.y > g then -- 399
-				g = f.y -- 401
-			end -- 401
-			i = i + 1 -- 398
-		end -- 398
-	end -- 398
-	do -- 398
-		i = 0 -- 404
-		while i < #p.boxes do -- 404
-			do -- 404
-				local b = p.boxes[i + 1] -- 405
-				if b.broken == true or b.hidden == true or b.soft == true then -- 405
-					goto __continue46 -- 407
-				end -- 407
-				if a.x + half > b.x0 and a.x - half < b.x1 and b.y1 <= a.y + 0.5 and b.y1 > g and overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 407
-					g = b.y1 -- 411
-				end -- 411
-			end -- 411
-			::__continue46:: -- 411
-			i = i + 1 -- 404
-		end -- 404
-	end -- 404
-	return g -- 414
-end -- 394
-function ActorsRenderer.prototype.drawGroundedShadow(self, overlayDraw, assets, shadowKey, cx, by, shadowY, wPx, airHeightWorld, actorLayer, depthScale, isControlled) -- 418
-	local airborne = airHeightWorld > 1.5 -- 431
-	local heightShrink = airborne and math.max(0.54, 1 / (1 + airHeightWorld / 82)) or 1 -- 432
-	local shW = math.max(16, wPx * 1.48 * heightShrink) -- 433
-	local shH = math.max(6, wPx * 0.42 * heightShrink) -- 434
-	assets:tryPlace( -- 435
-		airborne and "dp_shadow_air" or "dp_shadow_contact", -- 435
-		shadowKey, -- 435
-		cx, -- 435
-		shadowY + 1, -- 435
-		shW, -- 435
-		shH, -- 435
-		{layer = actorLayer - 1, opacity = airborne and 0.88 or (isControlled and 0.92 or 0.82)} -- 435
-	) -- 435
-	if airborne then -- 435
-		local tickTop = math.min( -- 441
-			by - 2, -- 441
-			shadowY + math.max(6, (by - shadowY) * 0.35) -- 441
-		) -- 441
-		if tickTop > shadowY + 3 then -- 441
-			overlayDraw:drawSegment( -- 443
-				Vec2(cx, shadowY + 2), -- 443
-				Vec2(cx, tickTop), -- 443
-				1.1, -- 443
-				Color(148, 178, 202, 118) -- 443
-			) -- 443
-		end -- 443
-	elseif isControlled then -- 443
-		local rx = shW * 0.38 -- 447
-		local ry = math.max(2.2, shH * 0.32) -- 448
-		local ring = {} -- 449
-		do -- 449
-			local i = 0 -- 450
-			while i < 12 do -- 450
-				local ang = i / 12 * math.pi * 2 -- 451
-				ring[#ring + 1] = Vec2( -- 452
-					cx + math.cos(ang) * rx, -- 452
-					shadowY + 1 + math.sin(ang) * ry -- 452
-				) -- 452
-				i = i + 1 -- 450
-			end -- 450
-		end -- 450
-		overlayDraw:drawPolygon( -- 454
-			ring, -- 454
-			Color(0, 0, 0, 0), -- 454
-			0.9, -- 454
-			Color( -- 454
-				146, -- 454
-				178, -- 454
-				200, -- 454
-				math.floor(74 * depthScale + 0.5) -- 454
-			) -- 454
-		) -- 454
-	end -- 454
-end -- 418
-function ActorsRenderer.prototype.drawZhouShu(self, fgDraw, fgGlow, assets, a, p, cam, isControlled, bodyPlaced) -- 459
-	if bodyPlaced == nil then -- 459
-		bodyPlaced = false -- 467
-	end -- 467
-	local cx = cam:sx(a.x) -- 469
-	local by = cam:sy(a.y, a.depth) -- 470
-	local depthEnabled = p.room.depth ~= nil -- 471
-	local groundY = not a.onGround and self:supportGroundY(p, a) or a.y -- 472
-	local shadowY = not a.onGround and cam:sy(groundY, a.depth) or by -- 473
-	local airH = math.max(0, a.y - groundY) -- 474
-	local dScale = cam:depthScale(a.depth, depthEnabled) -- 475
-	local H = cam:len(a.h) * dScale -- 476
-	local W = cam:len(a.w) * dScale -- 477
-	local f = a.facing -- 478
-	local speed = math.max( -- 479
-		math.abs(a.vx), -- 479
-		math.abs(a.depthSpeed) -- 479
-	) -- 479
-	local motion = isControlled and self.anim.player or self.anim.partner -- 480
-	local juice = motion:sampleJuice(cam.ppu) -- 481
-	local drawX = cx + juice.offsetX * dScale -- 482
-	local actorLayer = depthEnabled and depthOrder(a.depth, 4) or 4 -- 483
-	local dShade = cam:depthShade(a.depth, depthEnabled) -- 484
-	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 485
-	local depthTint = depthEnabled and a.depth > 6 and Color( -- 486
-		tone, -- 486
-		tone, -- 486
-		math.min(255, tone + 8), -- 486
-		255 -- 486
-	) or nil -- 486
-	local hitTint = juice.hitFlash > 0.12 and Color( -- 487
-		255, -- 488
-		math.floor(230 - 38 * juice.hitFlash + 0.5), -- 488
-		math.floor(212 - 44 * juice.hitFlash + 0.5), -- 488
-		255 -- 488
-	) or depthTint -- 488
-	self:drawGroundedShadow( -- 491
-		fgDraw, -- 491
-		assets, -- 491
-		"shadow_soldier", -- 491
-		cx, -- 491
-		by, -- 491
-		shadowY, -- 491
-		W, -- 491
-		airH, -- 491
-		actorLayer, -- 491
-		dScale, -- 491
-		isControlled -- 491
-	) -- 491
-	if bodyPlaced then -- 491
-		return -- 493
-	end -- 493
-	local slot = "soldier_idle" -- 496
-	local animClip = "" -- 497
-	local height = H -- 498
-	local frame = 0 -- 499
-	local facing = f -- 500
-	local extraScaleY = 1 -- 501
-	local step = math.floor(self.animTime * 10) -- 502
-	local ____isControlled_9 -- 503
-	if isControlled then -- 503
-		____isControlled_9 = self.playerStride -- 503
-	else -- 503
-		____isControlled_9 = self.partnerStride -- 503
-	end -- 503
-	local gait = ____isControlled_9 -- 503
-	if isControlled and p.ticks < self.hitUntil then -- 503
-		slot = "soldier_hit" -- 506
-		local elapsed = math.max(0, p.ticks - self.hitStartTick) -- 507
-		animClip = ZS_HIT_CLIPS[(elapsed < 7 and 0 or 1) + 1] -- 508
-	elseif a.rollT > 0 then -- 508
-		slot = "soldier_slide" -- 510
-		local progress = self:slidePhase(a) -- 511
-		frame = progress < 0.16 and 0 or (progress < 0.64 and 1 or (progress < 0.82 and 2 or 3)) -- 512
-	elseif p.phase == "prologue-give" then -- 512
-		slot = "soldier_offer" -- 514
-		height = height * 0.75 -- 515
-		facing = p.partner.x >= a.x and 1 or -1 -- 516
-	elseif isControlled and p.gripping then -- 516
-		slot = "soldier_push" -- 518
-		facing = p.room.cart.handleOffset < 0 and 1 or -1 -- 519
-		local pushIdx = self.cartMoving and math.floor(motion.pushCycle * 4) % 4 or 0 -- 520
-		animClip = ZS_PUSH_CLIPS[pushIdx + 1] -- 521
-		frame = self.cartMoving and step or 0 -- 522
-		height = height * 0.91 -- 523
-	elseif isControlled and p.escort.state == "calming" then -- 523
-		slot = "soldier_knock" -- 525
-		local calm = p.escort.calmTick -- 526
-		frame = (calm >= 12 and calm < 18 or calm >= 36 and calm < 42) and 1 or 0 -- 527
-		height = height * 0.76 -- 528
-	else -- 528
-		local ____temp_12 = p.phase == "gate-send" -- 529
-		if ____temp_12 then -- 529
-			local ____opt_10 = p.room.story -- 529
-			____temp_12 = (____opt_10 and ____opt_10.gate) ~= nil -- 529
-		end -- 529
-		if ____temp_12 and math.abs(a.x - p.room.story.gate.doorX) <= 60 and speed <= 8 then -- 529
-			slot = "soldier_hold" -- 531
-		elseif isControlled and p.ticks < self.shotUntil then -- 531
-			local running = speed > 8 -- 533
-			slot = running and "soldier_fire_move" or "soldier_fire" -- 534
-			frame = running and step or 0 -- 535
-			facing = p.trace ~= nil and p.trace.x1 < p.trace.x0 and -1 or 1 -- 536
-			if not running then -- 536
-				local elapsed = math.max(0, p.ticks - self.shotStartTick) -- 538
-				local fIdx = elapsed < 2 and 0 or (elapsed < 5 and 1 or (elapsed < 11 and 2 or 3)) -- 539
-				animClip = ZS_FIRE_CLIPS[fIdx + 1] -- 540
-			end -- 540
-		elseif a.covered or isControlled and p.coverHug then -- 540
-			slot = "soldier_cover" -- 543
-			animClip = ZS_COVER_CLIPS[math.floor(motion.coverTime * 2.2) % 2 + 1] -- 544
-			extraScaleY = 1 + math.sin(motion.coverTime * 3.1) * 0.012 -- 545
-			height = height * 0.77 -- 546
-		elseif not a.onGround then -- 546
-			local jIdx = a.vy > 110 and 0 or (a.vy > -35 and 1 or 2) -- 548
-			animClip = ZS_JUMP_CLIPS[jIdx + 1] -- 549
-		elseif motion.landTimer > 0.05 and (gait and gait.speed or 0) <= 8 then -- 549
-			animClip = ZS_JUMP_CLIPS[4] -- 551
-		elseif (gait and gait.speed or 0) > 8 then -- 551
-			slot = "soldier_run" -- 553
-			frame = step -- 554
-		elseif motion.idleTime >= 0.14 and (gait and gait.effort or 0) <= 0.001 then -- 554
-			local beat = IDLE_PING_PONG[math.floor((motion.idleTime - 0.14) * 3.4) % #IDLE_PING_PONG + 1] -- 556
-			if beat >= 0 then -- 556
-				animClip = ZS_IDLE_CLIPS[beat + 1] -- 558
-			end -- 558
-			extraScaleY = 1 + math.sin(motion.idleTime * 2.4) * 0.008 -- 560
-		end -- 560
-	end -- 560
-	local pose = { -- 562
-		facing = facing, -- 563
-		frame = frame, -- 564
-		layer = actorLayer, -- 565
-		angle = juice.angleOffset, -- 566
-		scaleXMul = juice.scaleXMul, -- 567
-		scaleYMul = juice.scaleYMul * extraScaleY, -- 568
-		color = hitTint -- 569
-	} -- 569
-	local sliding = slot == "soldier_slide" and assets:tryPlaceSlide( -- 571
-		"actor_soldier", -- 572
-		cx, -- 572
-		by, -- 572
-		W, -- 572
-		height, -- 572
-		self:slidePhase(a), -- 572
-		{facing = facing, layer = actorLayer, color = hitTint} -- 572
-	) -- 572
-	local running = animClip == "" and (slot == "soldier_run" or slot == "soldier_idle") and a.onGround and gait ~= nil and gait.effort > 0 and assets:tryPlaceRun( -- 573
-		"soldier", -- 575
-		"actor_soldier", -- 575
-		cx, -- 575
-		by, -- 575
-		W, -- 575
-		height, -- 575
-		gait.cycle, -- 575
-		pose, -- 575
-		gait.effort -- 575
-	) -- 575
-	local placedAnim = animClip ~= "" and assets:tryPlacePath( -- 576
-		animClip, -- 576
-		"actor_soldier", -- 576
-		drawX, -- 576
-		by, -- 576
-		H, -- 576
-		H, -- 576
-		{ -- 576
-			anchorX = 0.5, -- 577
-			anchorY = 0, -- 578
-			preserveAspect = true, -- 579
-			facing = facing, -- 580
-			angle = juice.angleOffset, -- 581
-			scaleXMul = juice.scaleXMul, -- 582
-			scaleYMul = juice.scaleYMul * extraScaleY, -- 583
-			color = hitTint, -- 584
-			layer = actorLayer -- 585
-		} -- 585
-	) -- 585
-	if sliding or running or placedAnim or assets:tryPlace( -- 585
-		slot, -- 587
-		"actor_soldier", -- 587
-		drawX, -- 587
-		by, -- 587
-		W, -- 587
-		height, -- 587
-		pose -- 587
-	) then -- 587
-		if juice.hitFlash > 0.35 then -- 587
-			fillRadialGlow( -- 589
-				fgGlow, -- 589
-				drawX, -- 589
-				by + H * 0.56, -- 589
-				H * 0.38, -- 589
-				H * 0.44, -- 589
-				Color( -- 590
-					255, -- 590
-					224, -- 590
-					198, -- 590
-					math.floor(74 * juice.hitFlash + 0.5) -- 590
-				), -- 590
-				Color(214, 72, 56, 0), -- 590
-				12 -- 590
-			) -- 590
-		end -- 590
-		return -- 592
-	end -- 592
-	fgDraw:drawRect( -- 595
-		Rect(cx - W * 0.4, by, W * 0.8, height), -- 595
-		Color(32, 46, 66, 220) -- 595
-	) -- 595
-end -- 459
-function ActorsRenderer.prototype.drawXiaoman(self, fgDraw, fgGlow, assets, a, p, cam, isControlled) -- 599
-	local cx = cam:sx(a.x) -- 608
-	local by = cam:sy(a.y, a.depth) -- 609
-	local depthEnabled = p.room.depth ~= nil -- 610
-	local groundY = not a.onGround and self:supportGroundY(p, a) or a.y -- 611
-	local shadowY = not a.onGround and cam:sy(groundY, a.depth) or by -- 612
-	local airH = math.max(0, a.y - groundY) -- 613
-	local dScale = cam:depthScale(a.depth, depthEnabled) -- 614
-	local H = cam:len(a.h) * dScale -- 615
-	local W = cam:len(a.w) * dScale -- 616
-	local f = a.facing -- 617
-	local speed = math.max( -- 618
-		math.abs(a.vx), -- 618
-		math.abs(a.depthSpeed) -- 618
-	) -- 618
-	local ____isControlled_19 -- 619
-	if isControlled then -- 619
-		____isControlled_19 = self.playerStride -- 619
-	else -- 619
-		____isControlled_19 = self.partnerStride -- 619
-	end -- 619
-	local gait = ____isControlled_19 -- 619
-	local motion = isControlled and self.anim.player or self.anim.partner -- 620
-	local juice = motion:sampleJuice(cam.ppu) -- 621
-	local actorLayer = depthEnabled and depthOrder(a.depth, 5) or 5 -- 622
-	local afraid = not isControlled and p.escort.fear > 0 -- 624
-	local slot = "child_idle" -- 625
-	local animClip = "" -- 626
-	local height = H -- 627
-	local frame = 0 -- 628
-	local extraScaleY = 1 -- 629
-	local shiverX = 0 -- 630
-	local step = math.floor(self.animTime * 10) -- 631
-	local nearCover = __TS__ArraySome( -- 632
-		p.room.solids, -- 632
-		function(____, solid) return not solid.decorative and solid.h <= 64 and solid.y <= 2 and overlapsDepth(a.depth, solid.depth, ACTOR_DEPTH_HALF) and math.min( -- 632
-			math.abs(a.x - solid.x), -- 635
-			math.abs(a.x - solid.x - solid.w) -- 635
-		) <= 30 end -- 635
-	) -- 635
-	if p.phase == "tower-knock" and (p.phaseTick < 6 or p.phaseTick >= 12 and p.phaseTick < 18) then -- 635
-		slot = "child_knock" -- 638
-	elseif p.phase == "tower-given" and p.phaseTick >= 60 and p.phaseTick < 120 or p.phase == "prologue-give" and p.phaseTick >= 12 and p.phaseTick < 36 then -- 638
-		slot = "child_offer" -- 641
-	elseif isControlled and p.ticks < self.throwUntil then -- 641
-		slot = "child_throw" -- 643
-		if p.ticks - self.throwStartTick < 7 then -- 643
-			animClip = XM_THROW_REL_CLIP -- 645
-		end -- 645
-	elseif isControlled and p.hasBottle and p.aimHold > 0 then -- 645
-		slot = "child_aim" -- 648
-	elseif isControlled and p.gripping then -- 648
-		slot = "child_pull" -- 650
-		if self.cartMoving then -- 650
-			local pBeat = math.floor(motion.pushCycle * 4) % 4 -- 652
-			if pBeat == 1 or pBeat == 3 then -- 652
-				animClip = XM_PULL_MID_CLIP -- 654
-			else -- 654
-				frame = pBeat == 2 and 1 or 0 -- 656
-			end -- 656
-		end -- 656
-	elseif afraid and p.escort.state == "frozen" then -- 656
-		slot = "child_fear" -- 660
-		height = height * 0.74 -- 661
-		shiverX = math.sin(self.animTime * 42) * 1.4 -- 662
-		if math.floor(self.animTime * 7) % 2 == 1 then -- 662
-			animClip = XM_FEAR_B_CLIP -- 664
-		end -- 664
-	elseif not isControlled and nearCover and (p.room.key == "street" or p.room.key == "checkpoint") and speed < 8 then -- 664
-		slot = "child_peek" -- 668
-		height = height * 0.83 -- 669
-		if math.floor(self.animTime * 2.2) % 2 == 1 then -- 669
-			animClip = XM_PEEK_B_CLIP -- 671
-		end -- 671
-	elseif a.crouch then -- 671
-		slot = "child_crouch" -- 674
-		local crawlIdx = speed > 6 and math.floor(motion.crouchCycle * 4) % 4 or 0 -- 675
-		animClip = XM_CRAWL_CLIPS[crawlIdx + 1] -- 676
-		frame = speed > 8 and step or 0 -- 677
-	elseif not a.onGround then -- 677
-		local jIdx = a.vy > 100 and 0 or (a.vy > -30 and 1 or 2) -- 679
-		animClip = XM_JUMP_CLIPS[jIdx + 1] -- 680
-	elseif motion.landTimer > 0.05 and (gait and gait.speed or 0) <= 8 then -- 680
-		animClip = XM_JUMP_CLIPS[4] -- 682
-	elseif (gait and gait.speed or 0) > 8 then -- 682
-		slot = "child_run" -- 684
-		frame = step -- 685
-	elseif motion.idleTime >= 0.14 and (gait and gait.effort or 0) <= 0.001 then -- 685
-		local beat = IDLE_PING_PONG[math.floor((motion.idleTime - 0.14) * 3.2) % #IDLE_PING_PONG + 1] -- 687
-		if beat >= 0 then -- 687
-			animClip = XM_IDLE_CLIPS[beat + 1] -- 689
-		end -- 689
-		extraScaleY = 1 + math.sin(motion.idleTime * 2.8) * 0.01 -- 691
-	end -- 691
-	local facing = slot == "child_pull" and (p.room.cart.handleOffset < 0 and 1 or -1) or f -- 694
-	local drawX = cx + (juice.offsetX + shiverX) * dScale -- 695
-	local dShade = cam:depthShade(a.depth, depthEnabled) -- 696
-	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 697
-	local depthTint = depthEnabled and a.depth > 6 and Color( -- 698
-		tone, -- 698
-		tone, -- 698
-		math.min(255, tone + 6), -- 698
-		255 -- 698
-	) or nil -- 698
-	local pose = { -- 699
-		facing = facing, -- 700
-		frame = frame, -- 701
-		layer = actorLayer, -- 702
-		angle = juice.angleOffset, -- 703
-		scaleXMul = juice.scaleXMul, -- 704
-		scaleYMul = juice.scaleYMul * extraScaleY, -- 705
-		color = depthTint -- 706
-	} -- 706
-	self:drawGroundedShadow( -- 708
-		fgDraw, -- 708
-		assets, -- 708
-		"shadow_child", -- 708
-		cx, -- 708
-		by, -- 708
-		shadowY, -- 708
-		W, -- 708
-		airH, -- 708
-		actorLayer, -- 708
-		dScale, -- 708
-		isControlled -- 708
-	) -- 708
-	local running = animClip == "" and (slot == "child_run" or slot == "child_idle") and a.onGround and gait ~= nil and gait.effort > 0 and assets:tryPlaceRun( -- 709
-		"child", -- 711
-		"actor_child", -- 711
-		cx, -- 711
-		by, -- 711
-		W, -- 711
-		height, -- 711
-		gait.cycle, -- 711
-		pose, -- 711
-		gait.effort -- 711
-	) -- 711
-	local placedAnim = animClip ~= "" and assets:tryPlacePath( -- 712
-		animClip, -- 712
-		"actor_child", -- 712
-		drawX, -- 712
-		by, -- 712
-		H, -- 712
-		H, -- 712
-		{ -- 712
-			anchorX = 0.5, -- 713
-			anchorY = 0, -- 714
-			preserveAspect = true, -- 715
-			facing = facing, -- 716
-			angle = juice.angleOffset, -- 717
-			scaleXMul = juice.scaleXMul, -- 718
-			scaleYMul = juice.scaleYMul * extraScaleY, -- 719
-			color = depthTint, -- 720
-			layer = actorLayer -- 721
-		} -- 721
-	) -- 721
-	if running or placedAnim or assets:tryPlace( -- 721
-		slot, -- 723
-		"actor_child", -- 723
-		drawX, -- 723
-		by, -- 723
-		W, -- 723
-		height, -- 723
-		pose -- 723
-	) then -- 723
-		if afraid then -- 723
-			self:drawFear(fgGlow, p, cx, by + H + 14) -- 725
-		end -- 725
-		return -- 727
-	end -- 727
-	fgDraw:drawRect( -- 729
-		Rect(cx - W * 0.4, by, W * 0.8, height), -- 729
-		Color(168, 126, 72, 220) -- 729
-	) -- 729
-	if afraid then -- 729
-		self:drawFear(fgGlow, p, cx, by + H + 16) -- 731
-	end -- 731
-end -- 599
-function ActorsRenderer.prototype.drawFear(self, fgGlow, p, x, y) -- 735
-	local tint = p.escort.state == "frozen" and PALETTE.crimson or PALETTE.amber -- 736
-	do -- 736
-		local i = 0 -- 737
-		while i < FEAR_MAX do -- 737
-			local lit = i < p.escort.fear -- 738
-			drawDiamond( -- 739
-				fgGlow, -- 739
-				x + (i - 1) * 13, -- 739
-				y, -- 739
-				4, -- 739
-				5, -- 739
-				toColor(lit and tint or PALETTE.steelDark, 215), -- 740
-				1, -- 740
-				toColor(tint, lit and 235 or 100) -- 740
-			) -- 740
-			i = i + 1 -- 737
-		end -- 737
-	end -- 737
-end -- 735
-function ActorsRenderer.prototype.drawEnemyWarning(self, fgGlow, e, p, cam, f) -- 744
-	local x = cam:sx(e.x + f * 20) -- 745
-	local y = cam:sy(e.y + e.h * 0.69, e.depth or 0) -- 746
-	local dx = cam:sx(p.player.x) - x -- 747
-	local dy = cam:sy(p.player.y + p.player.h * 0.56, p.player.depth) - y -- 748
-	local length = 0.4 + 0.6 * math.min(1, e.warnT / 36) -- 749
-	do -- 749
-		local i = 0 -- 750
-		while i < 8 do -- 750
-			local a = length * i / 8 -- 751
-			local b = length * (i + 1) / 8 -- 752
-			fgGlow:drawSegment( -- 753
-				Vec2(x + dx * a, y + dy * a), -- 753
-				Vec2(x + dx * b, y + dy * b), -- 753
-				1.3, -- 754
-				Color(220, 120, 88, 210) -- 754
-			) -- 754
-			i = i + 2 -- 750
-		end -- 750
-	end -- 750
-end -- 744
-function ActorsRenderer.prototype.drawEnemy(self, fgDraw, fgGlow, assets, e, index, p, cam) -- 759
-	local cx = cam:sx(e.x) -- 768
-	local depth = e.depth or 0 -- 769
-	local depthEnabled = p.room.depth ~= nil -- 770
-	local dScale = cam:depthScale(depth, depthEnabled) -- 771
-	local by = cam:sy(e.y, depth) -- 772
-	local H = cam:len(e.h) * dScale -- 773
-	local W = cam:len(e.w) * dScale -- 774
-	local f = p.player.x >= e.x and 1 or -1 -- 775
-	if e.kind == "target" then -- 775
-		local targetLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 779
-		self:drawGroundedShadow( -- 780
-			fgDraw, -- 780
-			assets, -- 780
-			"shadow_target_" .. tostring(index), -- 780
-			cx, -- 780
-			by, -- 780
-			by, -- 780
-			W * 1.1, -- 780
-			0, -- 780
-			targetLayer, -- 780
-			dScale, -- 780
-			false -- 780
-		) -- 780
-		local angle = not e.alive and f * 62 or (e.hitT > 0 and f * 18 or 0) -- 781
-		local tint = (e.hitT > 0 or not e.alive) and Color(238, 196, 174, 255) or Color(255, 255, 255, 255) -- 782
-		assets:tryPlacePath( -- 783
-			"assets/art/props_ming.clip|target_dummy", -- 783
-			"actor_target_" .. tostring(index), -- 783
-			cx, -- 783
-			by, -- 783
-			H * 0.82, -- 783
-			H * 0.96, -- 783
-			{ -- 783
-				anchorX = 0.5, -- 784
-				anchorY = 0, -- 785
-				preserveAspect = true, -- 786
-				angle = angle, -- 787
-				color = tint, -- 788
-				opacity = e.alive and 1 or 0.76, -- 789
-				layer = targetLayer -- 790
-			} -- 790
-		) -- 790
-		return -- 792
-	end -- 792
-	local enemyLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 795
-	if e.alive then -- 795
-		self:drawGroundedShadow( -- 797
-			fgDraw, -- 797
-			assets, -- 797
-			"shadow_enemy_" .. tostring(index), -- 797
-			cx, -- 797
-			by, -- 797
-			by, -- 797
-			W * 1.05, -- 797
-			0, -- 797
-			enemyLayer, -- 797
-			dScale, -- 797
-			false -- 797
-		) -- 797
-	else -- 797
-		assets:tryPlace( -- 799
-			"dp_shadow_contact", -- 799
-			"shadow_enemy_" .. tostring(index), -- 799
-			cx, -- 799
-			by + 1, -- 799
-			math.max(18, W * 1.65), -- 799
-			math.max(6, W * 0.42), -- 799
-			{layer = enemyLayer - 1, opacity = 0.56} -- 799
-		) -- 799
-	end -- 799
-	local es = index < #self.anim.enemies and self.anim.enemies[index + 1] or nil -- 804
-	local moving = (es and es.speed or 0) > 6 -- 805
-	local walkStep = math.floor((es and es.walkCycle or 0) * 4) % 2 -- 806
-	local hitFlash = es ~= nil and es.hitFlash or 0 -- 807
-	local dying = not e.alive and (es and es.deathTime or 1) < 0.15 -- 808
-	local breathY = e.alive and not moving and e.hitT <= 0 and 1 + math.sin(self.animTime * 2.4 + (es and es.idlePhase or index)) * 0.014 or 1 -- 809
-	local knockX = (e.hitT > 0 or dying) and -f * cam:len(3.5 * math.max(0.3, hitFlash)) * dScale or 0 -- 812
-	local hitAngle = (e.hitT > 0 or dying) and -f * 5.5 or 0 -- 813
-	local dShade = cam:depthShade(depth, depthEnabled) -- 814
-	local shadeMul = depthEnabled and depth > 6 and math.min(1, dShade + 0.06) or 1 -- 815
-	local baseTone = math.floor(255 * shadeMul + 0.5) -- 816
-	local enemyClip = "" -- 817
-	local enemyTint = hitFlash > 0.12 and Color( -- 818
-		255, -- 819
-		math.floor(220 - 42 * hitFlash + 0.5), -- 819
-		math.floor(196 - 52 * hitFlash + 0.5), -- 819
-		255 -- 819
-	) or Color( -- 819
-		baseTone, -- 820
-		baseTone, -- 820
-		math.min(255, baseTone + (depthEnabled and depth > 6 and 8 or 0)), -- 820
-		255 -- 820
-	) -- 820
-	local drawHeight = H * 1.01 -- 821
-	local cleaving = false -- 822
-	if e.kind == "shield" and ((e.shieldHp or 0) > 0 or not e.alive or e.hitT > 0) then -- 822
-		if not e.alive then -- 822
-			enemyClip = dying and EN_SHD_HIT_CLIP or EN_GUN_DOWN_CLIP -- 826
-		elseif e.hitT > 0 then -- 826
-			enemyClip = EN_SHD_HIT_CLIP -- 828
-		elseif e.warnT > 0 then -- 828
-			enemyClip = EN_SHD_BASH_CLIP -- 830
-		elseif moving then -- 830
-			enemyClip = walkStep == 0 and EN_SHD_WALK_CLIP or EN_SHD_IDLE_CLIP -- 832
-		else -- 832
-			enemyClip = EN_SHD_IDLE_CLIP -- 834
-		end -- 834
-		if e.alive and (e.shieldHp or 2) <= 1 and hitFlash <= 0.12 then -- 834
-			enemyTint = Color( -- 837
-				math.floor(238 * shadeMul + 0.5), -- 837
-				math.floor(198 * shadeMul + 0.5), -- 837
-				math.floor(174 * shadeMul + 0.5), -- 837
-				255 -- 837
-			) -- 837
-		end -- 837
-	elseif e.kind == "breaker" then -- 837
-		drawHeight = H * 1.03 -- 840
-		if not e.alive then -- 840
-			enemyClip = dying and EN_BRK_HIT_CLIP or EN_GUN_DOWN_CLIP -- 842
-		elseif e.hitT > 0 then -- 842
-			enemyClip = EN_BRK_HIT_CLIP -- 844
-		elseif (e.swingT or 0) > 0 then -- 844
-			cleaving = (es and es.swingTime or 0) >= 0.12 -- 846
-			enemyClip = cleaving and EN_BRK_CLEAVE_CLIP or EN_BRK_WINDUP_CLIP -- 847
-		elseif e.warnT > 0 then -- 847
-			enemyClip = EN_BRK_WINDUP_CLIP -- 849
-		else -- 849
-			enemyClip = EN_BRK_WALK_CLIP -- 851
-		end -- 851
-	elseif e.kind == "leader" then -- 851
-		drawHeight = H * 1.04 -- 854
-		if not e.alive then -- 854
-			enemyClip = dying and EN_LDR_HIT_CLIP or EN_GUN_DOWN_CLIP -- 856
-		elseif e.hitT > 0 then -- 856
-			enemyClip = EN_LDR_HIT_CLIP -- 858
-		elseif e.warnT > 0 then -- 858
-			enemyClip = EN_LDR_AIM_CLIP -- 860
-		elseif moving then -- 860
-			enemyClip = walkStep == 0 and EN_LDR_WALK_CLIP or EN_LDR_IDLE_CLIP -- 862
-		else -- 862
-			enemyClip = EN_LDR_IDLE_CLIP -- 864
-		end -- 864
-	else -- 864
-		if not e.alive then -- 864
-			enemyClip = dying and EN_GUN_HIT_CLIP or EN_GUN_DOWN_CLIP -- 869
-		elseif e.hitT > 0 then -- 869
-			enemyClip = EN_GUN_HIT_CLIP -- 871
-		elseif e.warnT > 0 then -- 871
-			enemyClip = e.warnT <= 6 and EN_GUN_FIRE_CLIP or EN_GUN_AIM_CLIP -- 873
-		elseif moving then -- 873
-			enemyClip = EN_GUN_WALK_CLIPS[walkStep + 1] -- 875
-		else -- 875
-			enemyClip = EN_GUN_IDLE_CLIP -- 877
-		end -- 877
-	end -- 877
-	if enemyClip ~= "" and assets:tryPlacePath( -- 877
-		enemyClip, -- 882
-		"actor_enemy_" .. tostring(index), -- 883
-		cx + knockX, -- 884
-		by, -- 885
-		drawHeight, -- 886
-		drawHeight, -- 887
-		{ -- 888
-			anchorX = 0.5, -- 889
-			anchorY = 0, -- 890
-			preserveAspect = true, -- 891
-			facing = f, -- 892
-			angle = hitAngle, -- 893
-			scaleYMul = breathY, -- 894
-			color = enemyTint, -- 895
-			opacity = e.alive and 1 or 0.78, -- 896
-			layer = enemyLayer -- 897
-		} -- 897
-	) then -- 897
-		if hitFlash > 0.35 then -- 897
-			fillRadialGlow( -- 901
-				fgGlow, -- 901
-				cx + knockX, -- 901
-				by + H * 0.54, -- 901
-				H * 0.34, -- 901
-				H * 0.38, -- 901
-				Color( -- 902
-					255, -- 902
-					224, -- 902
-					186, -- 902
-					math.floor(78 * hitFlash + 0.5) -- 902
-				), -- 902
-				Color(214, 72, 52, 0), -- 902
-				12 -- 902
-			) -- 902
-		end -- 902
-		if cleaving then -- 902
-			fgGlow:drawArc( -- 905
-				Vec2( -- 905
-					cx + f * cam:len(12), -- 905
-					by + H * 0.56 -- 905
-				), -- 905
-				cam:len(22), -- 905
-				f > 0 and -48 or 132, -- 905
-				f > 0 and 54 or 234, -- 905
-				2.4, -- 905
-				toColor(PALETTE.sealRedBright, 215) -- 905
-			) -- 905
-			fgGlow:drawArc( -- 906
-				Vec2( -- 906
-					cx + f * cam:len(12), -- 906
-					by + H * 0.56 -- 906
-				), -- 906
-				cam:len(18), -- 906
-				f > 0 and -40 or 140, -- 906
-				f > 0 and 48 or 228, -- 906
-				1.4, -- 906
-				toColor(PALETTE.amberCore, 185) -- 906
-			) -- 906
-		end -- 906
-		if e.alive and e.warnT > 0 then -- 906
-			self:drawEnemyWarning( -- 909
-				fgGlow, -- 909
-				e, -- 909
-				p, -- 909
-				cam, -- 909
-				f -- 909
-			) -- 909
-		end -- 909
-		return -- 911
-	end -- 911
-	local slot = "enemy_idle" -- 914
-	if not e.alive then -- 914
-		slot = "enemy_down" -- 916
-	elseif e.hitT > 0 then -- 916
-		slot = "enemy_hit" -- 918
-	elseif e.warnT > 0 then -- 918
-		slot = "enemy_aim" -- 920
-	end -- 920
-	local height = e.alive and H or H * 0.24 -- 922
-	if assets:tryPlace( -- 922
-		slot, -- 923
-		"actor_enemy_" .. tostring(index), -- 923
-		cx, -- 923
-		by, -- 923
-		W, -- 923
-		height, -- 923
-		{facing = f, opacity = e.alive and 1 or 0.78, layer = enemyLayer} -- 923
-	) then -- 923
-		if e.alive then -- 923
-			self:drawEnemyArchetypeGear( -- 927
-				fgDraw, -- 927
-				fgGlow, -- 927
-				assets, -- 927
-				e, -- 927
-				index, -- 927
-				cx, -- 927
-				by, -- 927
-				H, -- 927
-				f, -- 927
-				cam, -- 927
-				enemyLayer + 1 -- 927
-			) -- 927
-			if e.warnT > 0 then -- 927
-				self:drawEnemyWarning( -- 929
-					fgGlow, -- 929
-					e, -- 929
-					p, -- 929
-					cam, -- 929
-					f -- 929
-				) -- 929
-			end -- 929
-		end -- 929
-		return -- 932
-	end -- 932
-	if e.alive then -- 932
-		fgDraw:drawRect( -- 935
-			Rect(cx - W * 0.4, by, W * 0.8, height), -- 935
-			Color(96, 56, 48, 220) -- 935
-		) -- 935
-	end -- 935
-end -- 759
-function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 940
-	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 940
-		local shX = cx + f * cam:len(13) -- 954
-		local cracked = (e.shieldHp or 2) <= 1 -- 955
-		if not assets:tryPlace( -- 955
-			"fe_gear_rattan_shield", -- 956
-			"enemy_shield_" .. tostring(index), -- 956
-			shX, -- 956
-			by + H * 0.44, -- 956
-			cam:len(22), -- 956
-			H * 0.64, -- 956
-			{ -- 956
-				facing = f, -- 957
-				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 958
-				layer = layer -- 959
-			} -- 959
-		) then -- 959
-			local shW = math.max( -- 961
-				5, -- 961
-				cam:len(8) -- 961
-			) -- 961
-			fgDraw:drawRect( -- 962
-				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 962
-				Color(96, 66, 42, 250), -- 962
-				1.3, -- 962
-				Color(168, 174, 180, 230) -- 962
-			) -- 962
-		end -- 962
-		if cracked then -- 962
-			fgDraw:drawSegment( -- 965
-				Vec2( -- 965
-					shX - cam:len(4), -- 965
-					by + H * 0.3 -- 965
-				), -- 965
-				Vec2( -- 965
-					shX + cam:len(4), -- 965
-					by + H * 0.56 -- 965
-				), -- 965
-				1.4, -- 965
-				Color(24, 18, 16, 235) -- 965
-			) -- 965
+local ____cloth_ribbon = require("Script.watch.fe.renderer.cloth_ribbon") -- 13
+local ClothRibbonSystem = ____cloth_ribbon.ClothRibbonSystem -- 13
+local ____theme = require("Script.watch.fe.theme") -- 14
+local PALETTE = ____theme.PALETTE -- 14
+local drawDiamond = ____theme.drawDiamond -- 14
+local fillRadialGlow = ____theme.fillRadialGlow -- 14
+local toColor = ____theme.toColor -- 14
+local function strideAt(actor) -- 35
+	return { -- 36
+		actor = actor, -- 36
+		x = actor.x, -- 36
+		depth = actor.depth, -- 36
+		speed = 0, -- 36
+		cycle = 0, -- 36
+		sampledCycle = 0, -- 36
+		sinceSample = 0, -- 36
+		effort = 0 -- 36
+	} -- 36
+end -- 35
+local RUN_START_T = 0.095 -- 39
+local RUN_STOP_T = 0.125 -- 40
+local function advanceStride(stride, steps, dt) -- 42
+	local a = stride.actor -- 43
+	local distance = 0 -- 44
+	if steps > 0 then -- 44
+		local dx = a.x - stride.x -- 46
+		local depth = a.depth - stride.depth -- 47
+		distance = math.sqrt(dx * dx + depth * depth) -- 48
+		local speed = distance / (steps * STEP) -- 49
+		stride.speed = speed <= 420 and speed or 0 -- 50
+		stride.x = a.x -- 51
+		stride.depth = a.depth -- 52
+		stride.sinceSample = 0 -- 53
+	else -- 53
+		stride.sinceSample = math.min(STEP, stride.sinceSample + dt) -- 55
+	end -- 55
+	if not a.alive or not a.onGround or a.crouch or a.covered or a.rollT > 0 then -- 55
+		stride.effort = 0 -- 58
+		return -- 59
+	end -- 59
+	if stride.speed > 8 then -- 59
+		stride.effort = math.min(1, stride.effort + dt / RUN_START_T) -- 62
+		local strideLength = a.h * (a.w <= 28 and 1.4 or 1.32) -- 63
+		stride.sampledCycle = (stride.sampledCycle + distance / strideLength) % 1 -- 64
+		stride.cycle = (stride.sampledCycle + stride.speed * stride.sinceSample / strideLength) % 1 -- 66
+	else -- 66
+		stride.effort = math.max(0, stride.effort - dt / RUN_STOP_T) -- 68
+	end -- 68
+end -- 42
+local DUST_LIFE = 0.24 -- 72
+local ZS_IDLE_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_idle_0", "assets/art/actors_zhoushu_anim.clip|zs_idle_1", "assets/art/actors_zhoushu_anim.clip|zs_idle_2", "assets/art/actors_zhoushu_anim.clip|zs_idle_3"} -- 74
+local ZS_JUMP_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_jump_0", "assets/art/actors_zhoushu_anim.clip|zs_jump_1", "assets/art/actors_zhoushu_anim.clip|zs_jump_2", "assets/art/actors_zhoushu_anim.clip|zs_jump_3"} -- 80
+local ZS_LAND_RUN_CLIP = "assets/art/actors_zhoushu_anim.clip|zs_land_run" -- 86
+local ZS_TURN_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_turn_0", "assets/art/actors_zhoushu_anim.clip|zs_turn_1"} -- 87
+local ZS_FIRE_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_fire_0", "assets/art/actors_zhoushu_anim.clip|zs_fire_1", "assets/art/actors_zhoushu_anim.clip|zs_fire_2", "assets/art/actors_zhoushu_anim.clip|zs_fire_3"} -- 91
+local ZS_AIM_STAND_BODY = "assets/art/actors_zhoushu_anim.clip|zs_aim_stand_body" -- 97
+local ZS_AIM_LOWER_CLIPS = { -- 98
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_0", -- 99
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_1", -- 100
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_2", -- 101
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_3", -- 102
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_4", -- 103
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_5", -- 104
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_6", -- 105
+	"assets/art/actors_zhoushu_anim.clip|zs_aim_lower_7" -- 106
+} -- 106
+local ZS_AIM_ARMS_MUSKET = "assets/art/actors_zhoushu_anim.clip|zs_aim_arms_musket" -- 108
+local ZS_AIM_ARMS_LANTERN = "assets/art/actors_zhoushu_anim.clip|zs_aim_arms_lantern" -- 109
+local ZS_AIM_ARMS_ECHO = "assets/art/actors_zhoushu_anim.clip|zs_aim_arms_echo" -- 110
+local ZS_COVER_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_cover_0", "assets/art/actors_zhoushu_anim.clip|zs_cover_1"} -- 112
+local ZS_HIT_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_hit_0", "assets/art/actors_zhoushu_anim.clip|zs_hit_1"} -- 116
+local ZS_PUSH_CLIPS = {"assets/art/actors_zhoushu_anim.clip|zs_push_0", "assets/art/actors_zhoushu_anim.clip|zs_push_1", "assets/art/actors_zhoushu_anim.clip|zs_push_2", "assets/art/actors_zhoushu_anim.clip|zs_push_3"} -- 120
+local XM_IDLE_CLIPS = {"assets/art/actors_xiaoman_anim.clip|xm_idle_0", "assets/art/actors_xiaoman_anim.clip|xm_idle_1", "assets/art/actors_xiaoman_anim.clip|xm_idle_2", "assets/art/actors_xiaoman_anim.clip|xm_idle_3"} -- 127
+local XM_JUMP_CLIPS = {"assets/art/actors_xiaoman_anim.clip|xm_jump_0", "assets/art/actors_xiaoman_anim.clip|xm_jump_1", "assets/art/actors_xiaoman_anim.clip|xm_jump_2", "assets/art/actors_xiaoman_anim.clip|xm_jump_3"} -- 133
+local XM_LAND_RUN_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_land_run" -- 139
+local XM_TURN_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_turn_0" -- 140
+local XM_CRAWL_CLIPS = { -- 141
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_0", -- 142
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_1", -- 143
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_2", -- 144
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_3", -- 145
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_4", -- 146
+	"assets/art/actors_xiaoman_anim.clip|xm_crawl_5" -- 147
+} -- 147
+local XM_PULL_MID_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_pull_mid" -- 149
+local XM_THROW_REL_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_throw_rel" -- 150
+local XM_FEAR_B_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_fear_b" -- 151
+local XM_PEEK_B_CLIP = "assets/art/actors_xiaoman_anim.clip|xm_peek_b" -- 152
+local EN_GUN_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_idle_0" -- 154
+local EN_GUN_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|en_gun_walk_0", "assets/art/actors_enemies_anim.clip|en_gun_walk_1", "assets/art/actors_enemies_anim.clip|en_gun_walk_2", "assets/art/actors_enemies_anim.clip|en_gun_walk_3"} -- 155
+local EN_GUN_AIM_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_aim" -- 161
+local EN_GUN_FIRE_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_fire" -- 162
+local EN_GUN_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_hit" -- 163
+local EN_GUN_FALL_CLIPS = {"assets/art/actors_enemies_anim.clip|en_gun_fall_0", "assets/art/actors_enemies_anim.clip|en_gun_fall_1"} -- 164
+local EN_GUN_DOWN_CLIP = "assets/art/actors_enemies_anim.clip|en_gun_down" -- 168
+local EN_SHD_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_idle" -- 170
+local EN_SHD_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|en_shd_walk_0", "assets/art/actors_enemies_anim.clip|en_shd_walk_1", "assets/art/actors_enemies_anim.clip|en_shd_walk_2", "assets/art/actors_enemies_anim.clip|en_shd_walk_3"} -- 171
+local EN_SHD_BASH_ANTIC_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_bash_antic" -- 177
+local EN_SHD_BASH_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_bash" -- 178
+local EN_SHD_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_shd_hit" -- 179
+local EN_SHD_FALL_CLIPS = {"assets/art/actors_enemies_anim.clip|en_shd_fall_0", "assets/art/actors_enemies_anim.clip|en_shd_fall_1"} -- 180
+local EN_BRK_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|en_brk_walk_0", "assets/art/actors_enemies_anim.clip|en_brk_walk_1", "assets/art/actors_enemies_anim.clip|en_brk_walk_2", "assets/art/actors_enemies_anim.clip|en_brk_walk_3"} -- 185
+local EN_BRK_WINDUP_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_windup" -- 191
+local EN_BRK_WINDUP_PEAK_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_windup_peak" -- 192
+local EN_BRK_CLEAVE_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_cleave" -- 193
+local EN_BRK_RECOVER_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_recover" -- 194
+local EN_BRK_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_brk_hit" -- 195
+local EN_BRK_FALL_CLIPS = {"assets/art/actors_enemies_anim.clip|en_brk_fall_0", "assets/art/actors_enemies_anim.clip|en_brk_fall_1"} -- 196
+local EN_LDR_IDLE_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_idle" -- 201
+local EN_LDR_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|en_ldr_walk_0", "assets/art/actors_enemies_anim.clip|en_ldr_walk_1", "assets/art/actors_enemies_anim.clip|en_ldr_walk_2", "assets/art/actors_enemies_anim.clip|en_ldr_walk_3"} -- 202
+local EN_LDR_AIM_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_aim" -- 208
+local EN_LDR_FIRE_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_fire" -- 209
+local EN_LDR_HIT_CLIP = "assets/art/actors_enemies_anim.clip|en_ldr_hit" -- 210
+local EN_LDR_FALL_CLIPS = {"assets/art/actors_enemies_anim.clip|en_ldr_fall_0", "assets/art/actors_enemies_anim.clip|en_ldr_fall_1"} -- 211
+local SCAV_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|scav_walk_0", "assets/art/actors_enemies_anim.clip|scav_walk_1", "assets/art/actors_enemies_anim.clip|scav_walk_2", "assets/art/actors_enemies_anim.clip|scav_walk_3"} -- 216
+local SCAV_TURN_CLIP = "assets/art/actors_enemies_anim.clip|scav_turn" -- 222
+local SCAV_RUN_CLIPS = {"assets/art/actors_enemies_anim.clip|scav_run_0", "assets/art/actors_enemies_anim.clip|scav_run_1", "assets/art/actors_enemies_anim.clip|scav_run_2", "assets/art/actors_enemies_anim.clip|scav_run_3"} -- 223
+local DOG_WALK_CLIPS = {"assets/art/actors_enemies_anim.clip|dog_walk_0", "assets/art/actors_enemies_anim.clip|dog_walk_1", "assets/art/actors_enemies_anim.clip|dog_walk_2", "assets/art/actors_enemies_anim.clip|dog_walk_3"} -- 230
+local DOG_ALERT_CLIP = "assets/art/actors_enemies_anim.clip|dog_alert" -- 236
+local DOG_RUN_CLIPS = { -- 237
+	"assets/art/actors_enemies_anim.clip|dog_run_0", -- 238
+	"assets/art/actors_enemies_anim.clip|dog_run_1", -- 239
+	"assets/art/actors_enemies_anim.clip|dog_run_2", -- 240
+	"assets/art/actors_enemies_anim.clip|dog_run_3", -- 241
+	"assets/art/actors_enemies_anim.clip|dog_run_4", -- 242
+	"assets/art/actors_enemies_anim.clip|dog_run_5" -- 243
+} -- 243
+local SLIDE_DUST_CLIPS = {"assets/art/vfx_ming_fx.clip|dust_0", "assets/art/vfx_ming_fx.clip|dust_1"} -- 246
+local IDLE_PING_PONG = { -- 251
+	-1, -- 251
+	0, -- 251
+	1, -- 251
+	2, -- 251
+	3, -- 251
+	2, -- 251
+	1, -- 251
+	0 -- 251
+} -- 251
+____exports.ActorsRenderer = __TS__Class() -- 253
+local ActorsRenderer = ____exports.ActorsRenderer -- 253
+ActorsRenderer.name = "ActorsRenderer" -- 253
+function ActorsRenderer.prototype.____constructor(self) -- 253
+	self.slideDust = {} -- 254
+	self.dustCooldown = 0 -- 255
+	self.slideDuration = 0 -- 256
+	self.slideRemainder = 0 -- 257
+	self.strideTick = 0 -- 258
+	self.anim = __TS__New(ActorAnimController) -- 261
+	self.ribbons = __TS__New(ClothRibbonSystem) -- 262
+	self.animTime = 0 -- 263
+	self.lastRibbonDt = 0 -- 264
+	self.previousHp = 3 -- 265
+	self.previousAxle = 0 -- 266
+	self.cartMoving = false -- 267
+	self.previousBottle = false -- 268
+	self.hitStartTick = 0 -- 270
+	self.hitUntil = -1 -- 271
+	self.throwStartTick = 0 -- 272
+	self.throwUntil = -1 -- 273
+	self.shotStartTick = 0 -- 274
+	self.shotUntil = -1 -- 275
+	self.muzzleWorldX = 0 -- 278
+	self.muzzleWorldY = 0 -- 279
+	self.muzzleValid = false -- 280
+end -- 253
+function ActorsRenderer.prototype.drainFootsteps(self) -- 282
+	return self.anim:drainFootsteps() -- 283
+end -- 282
+function ActorsRenderer.prototype.previewShotMuzzle(self, p, trace) -- 288
+	self.shotOrigin = not p.childMode and trace ~= nil and ({x = trace.x0, y = trace.y0}) or nil -- 289
+	return self.shotOrigin -- 290
+end -- 288
+function ActorsRenderer.prototype.reset(self, p) -- 293
+	self.slideDust = {} -- 294
+	self.dustCooldown = 0 -- 295
+	self.slideDuration = 0 -- 296
+	self.slideRemainder = 0 -- 297
+	self.strideTick = p.ticks -- 298
+	self.playerStride = strideAt(p.player) -- 299
+	self.partnerStride = strideAt(p.partner) -- 300
+	self.anim:reset(p) -- 301
+	self.ribbons:reset() -- 302
+	self.shotOrigin = nil -- 303
+	self.animTime = 0 -- 304
+	self.lastRibbonDt = 0 -- 305
+	self.previousHp = p.hp -- 306
+	self.previousAxle = p.cartAxle -- 307
+	self.cartMoving = false -- 308
+	self.previousBottle = p.hasBottle -- 309
+	self.previousTrace = p.trace -- 310
+	self.hitStartTick = 0 -- 311
+	self.hitUntil = -1 -- 312
+	self.throwStartTick = 0 -- 313
+	self.throwUntil = -1 -- 314
+	self.shotStartTick = 0 -- 315
+	self.shotUntil = -1 -- 316
+	self.muzzleValid = false -- 317
+end -- 293
+function ActorsRenderer.prototype.update(self, dt, p, cam) -- 321
+	self.lastRibbonDt = dt -- 322
+	self.animTime = self.animTime + dt -- 323
+	self.ribbons:advanceClock(dt) -- 324
+	if p.hp < self.previousHp or p.gateNeedConfirm then -- 324
+		self.hitStartTick = p.ticks -- 327
+		self.hitUntil = p.ticks + 16 -- 328
+		self.anim.player:triggerHit(p.player.facing) -- 329
+		self.ribbons:impulseSoldier(-p.player.facing * 220, 140) -- 330
+	end -- 330
+	if self.previousBottle and not p.hasBottle and p.bottleFly ~= nil then -- 330
+		self.throwStartTick = p.ticks -- 333
+		self.throwUntil = p.ticks + 16 -- 334
+		self.ribbons:impulseChild(-p.player.facing * 120, 80) -- 335
+	end -- 335
+	if p.trace ~= nil and p.trace ~= self.previousTrace then -- 335
+		self.shotStartTick = p.ticks -- 338
+		self.shotUntil = p.ticks + 18 -- 339
+		local tdx = p.trace.x1 - p.trace.x0 -- 340
+		local tdy = p.trace.y1 - p.trace.y0 -- 341
+		local shotDir = tdx < 0 and -1 or 1 -- 342
+		local aimDeg = math.atan( -- 343
+			tdy, -- 343
+			math.max( -- 343
+				1, -- 343
+				math.abs(tdx) -- 343
+			) -- 343
+		) * (180 / math.pi) -- 343
+		self.anim.player:triggerShot(aimDeg, shotDir) -- 344
+		self.ribbons:impulseSoldier(-shotDir * 165, 65) -- 345
+	end -- 345
+	if not p.childMode and self.anim.player.aimHoldTimer > 0 and cam ~= nil and dt > 0 then -- 345
+		local aimW = cam:screenToWorld(p.aimX, p.aimY) -- 349
+		local shX = p.player.x -- 350
+		local shY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.72 -- 351
+		local adx = aimW.x - shX -- 352
+		local ady = aimW.y - shY -- 353
+		if math.abs(adx) > 4 or math.abs(ady) > 4 then -- 353
+			local af = adx < 0 and -1 or 1 -- 355
+			local deg = math.atan( -- 356
+				ady, -- 356
+				math.max( -- 356
+					8, -- 356
+					math.abs(adx) -- 356
+				) -- 356
+			) * (180 / math.pi) -- 356
+			self.anim.player:trackAimAngle(deg, af, dt) -- 357
+		end -- 357
+	end -- 357
+	self.cartMoving = math.abs(p.cartAxle - self.previousAxle) > 0.01 -- 361
+	self.previousAxle = p.cartAxle -- 362
+	self.previousHp = p.hp -- 363
+	self.previousBottle = p.hasBottle -- 364
+	self.previousTrace = p.trace -- 365
+	local ____opt_0 = self.playerStride -- 365
+	if (____opt_0 and ____opt_0.actor) ~= p.player then -- 365
+		self.playerStride = strideAt(p.player) -- 367
+	end -- 367
+	local ____opt_2 = self.partnerStride -- 367
+	if (____opt_2 and ____opt_2.actor) ~= p.partner then -- 367
+		self.partnerStride = strideAt(p.partner) -- 370
+	end -- 370
+	local steps = math.max(0, p.ticks - self.strideTick) -- 372
+	advanceStride(self.playerStride, steps, dt) -- 373
+	advanceStride(self.partnerStride, steps, dt) -- 374
+	self.strideTick = p.ticks -- 375
+	self:updateSlide(dt, steps, p, self.playerStride.speed) -- 376
+	local wasGrounded = self.anim.player.wasOnGround -- 378
+	self.anim.player:update( -- 379
+		dt, -- 380
+		p.player, -- 381
+		self.playerStride.cycle, -- 382
+		self.playerStride.speed, -- 383
+		self.playerStride.effort, -- 384
+		p.player.covered or p.coverHug, -- 385
+		self.anim.footstepCues -- 386
+	) -- 386
+	if wasGrounded and not p.player.onGround and p.player.vy > 40 then -- 386
+		if p.childMode then -- 386
+			self.ribbons:impulseChild(-p.player.facing * 70, -140) -- 389
+		else -- 389
+			self.ribbons:impulseSoldier(-p.player.facing * 80, -150) -- 390
+		end -- 390
+	elseif not wasGrounded and p.player.onGround then -- 390
+		if p.childMode then -- 390
+			self.ribbons:impulseChild(-p.player.facing * 90, 120) -- 392
+		else -- 392
+			self.ribbons:impulseSoldier(-p.player.facing * 110, 135) -- 393
+		end -- 393
+	end -- 393
+	self.anim.partner:update( -- 396
+		dt, -- 397
+		p.partner, -- 398
+		self.partnerStride.cycle, -- 399
+		self.partnerStride.speed, -- 400
+		self.partnerStride.effort, -- 401
+		p.partner.covered, -- 402
+		self.anim.footstepCues -- 403
+	) -- 403
+	self.anim:updateEnemiesAndNpcs(dt, p) -- 405
+end -- 321
+function ActorsRenderer.prototype.slidePhase(self, a) -- 408
+	local remaining = math.max(0, a.rollT - self.slideRemainder) -- 409
+	return self.slideDuration > 0 and 1 - remaining / self.slideDuration or 0 -- 410
+end -- 408
+function ActorsRenderer.prototype.updateSlide(self, dt, steps, p, speed) -- 413
+	local a = p.player -- 414
+	local slidingActive = not p.childMode and a.rollT > 0 -- 415
+	local progress = 0 -- 416
+	if slidingActive then -- 416
+		self.slideRemainder = self.slideDuration == 0 and 0 or math.max( -- 418
+			0, -- 419
+			math.min(STEP, self.slideRemainder + dt - steps * STEP) -- 419
+		) -- 419
+		self.slideDuration = math.max(self.slideDuration, a.rollT) -- 420
+		progress = self:slidePhase(a) -- 421
+		self.dustCooldown = self.dustCooldown - dt -- 422
+		if a.onGround and speed > 8 and progress >= 0.14 and progress < 0.78 and self.dustCooldown <= 0 then -- 422
+			local ____self_slideDust_4 = self.slideDust -- 422
+			____self_slideDust_4[#____self_slideDust_4 + 1] = { -- 424
+				x = a.x + a.facing * a.h * 0.34, -- 425
+				y = a.y, -- 426
+				depth = a.depth, -- 427
+				facing = a.facing, -- 428
+				life = DUST_LIFE -- 429
+			} -- 429
+			self.dustCooldown = 0.036 -- 431
+		end -- 431
+	else -- 431
+		self.slideDuration = 0 -- 434
+		self.slideRemainder = 0 -- 435
+		self.dustCooldown = 0 -- 436
+	end -- 436
+	self.anim:updateSlideGhosts(dt, a, slidingActive, progress) -- 438
+	local write = 0 -- 439
+	for ____, dust in ipairs(self.slideDust) do -- 440
+		dust.life = dust.life - dt -- 441
+		if dust.life > 0 then -- 441
+			self.slideDust[write + 1] = dust -- 443
+			write = write + 1 -- 444
+		end -- 444
+	end -- 444
+	__TS__ArraySetLength(self.slideDust, write) -- 444
+end -- 413
+function ActorsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, pose) -- 450
+	if p.paused then -- 450
+		self.lastRibbonDt = 0 -- 458
+	end -- 458
+	self.muzzleValid = false -- 459
+	self:drawSlideDust(fgGlow, assets, p, cam) -- 460
+	self:drawSlideAfterimages(fgGlow, assets, p, cam) -- 461
+	local i = 0 -- 463
+	do -- 463
+		i = 0 -- 464
+		while i < #p.enemies do -- 464
+			self:drawEnemy( -- 465
+				fgDraw, -- 465
+				fgGlow, -- 465
+				assets, -- 465
+				p.enemies[i + 1], -- 465
+				i, -- 465
+				p, -- 465
+				cam -- 465
+			) -- 465
+			i = i + 1 -- 464
+		end -- 464
+	end -- 464
+	if p.room.key == "village" and p.room.scavenger ~= nil then -- 464
+		self:drawScavenger( -- 469
+			fgDraw, -- 469
+			fgGlow, -- 469
+			assets, -- 469
+			p, -- 469
+			cam -- 469
+		) -- 469
+	end -- 469
+	if p.room.key == "forest" and p.room.story ~= nil and p.room.story.dog ~= nil then -- 469
+		self:drawDog( -- 473
+			fgDraw, -- 473
+			fgGlow, -- 473
+			assets, -- 473
+			p, -- 473
+			cam -- 473
+		) -- 473
+	end -- 473
+	if p.partner.alive and not (pose and pose.partner) then -- 473
+		local partnerIsChild = p.partner.w <= 28 -- 477
+		if partnerIsChild then -- 477
+			self:drawXiaoman( -- 479
+				fgDraw, -- 479
+				fgGlow, -- 479
+				assets, -- 479
+				p.partner, -- 479
+				p, -- 479
+				cam, -- 479
+				false -- 479
+			) -- 479
+		else -- 479
+			self:drawZhouShu( -- 481
+				fgDraw, -- 481
+				fgGlow, -- 481
+				assets, -- 481
+				p.partner, -- 481
+				p, -- 481
+				cam, -- 481
+				false -- 481
+			) -- 481
+		end -- 481
+	end -- 481
+	if p.player.alive then -- 481
+		if p.childMode then -- 481
+			self:drawXiaoman( -- 487
+				fgDraw, -- 487
+				fgGlow, -- 487
+				assets, -- 487
+				p.player, -- 487
+				p, -- 487
+				cam, -- 487
+				true -- 487
+			) -- 487
+		else -- 487
+			self:drawZhouShu( -- 489
+				fgDraw, -- 489
+				fgGlow, -- 489
+				assets, -- 489
+				p.player, -- 489
+				p, -- 489
+				cam, -- 489
+				true, -- 489
+				pose and pose.player -- 489
+			) -- 489
+		end -- 489
+	end -- 489
+	self.lastRibbonDt = 0 -- 492
+	self.shotOrigin = nil -- 493
+end -- 450
+function ActorsRenderer.prototype.drawSlideAfterimages(self, fgGlow, assets, p, cam) -- 497
+	local ghosts = self.anim.slideGhosts -- 498
+	if #ghosts == 0 then -- 498
+		return -- 500
+	end -- 500
+	local depthEnabled = p.room.depth ~= nil -- 502
+	local a = p.player -- 503
+	do -- 503
+		local i = 0 -- 504
+		while i < #ghosts do -- 504
+			local g = ghosts[i + 1] -- 505
+			local k = g.life / g.maxLife -- 506
+			local dScale = cam:depthScale(g.depth, depthEnabled) -- 507
+			local gx = cam:sx(g.x) -- 508
+			local gy = cam:sy(g.y, g.depth) -- 509
+			local W = cam:len(a.w) * dScale -- 510
+			local H = cam:len(a.h) * dScale -- 511
+			local layer = depthEnabled and depthOrder(g.depth, 3) or 3 -- 512
+			assets:tryPlaceSlide( -- 513
+				"actor_soldier_ghost_" .. tostring(i), -- 513
+				gx, -- 513
+				gy, -- 513
+				W, -- 513
+				H, -- 513
+				g.progress, -- 513
+				{ -- 513
+					facing = g.facing, -- 514
+					layer = layer, -- 515
+					color = Color(138, 174, 212, 255), -- 516
+					opacity = k * 0.36 -- 517
+				} -- 517
+			) -- 517
+			if k > 0.45 then -- 517
+				local sx = gx - g.facing * cam:len(10) * dScale -- 521
+				local sy = gy + cam:len(5 + i % 2 * 8) * dScale -- 522
+				fgGlow:drawSegment( -- 523
+					Vec2(sx, sy), -- 524
+					Vec2( -- 525
+						sx - g.facing * cam:len(22 * k) * dScale, -- 525
+						sy + cam:len(1.5) -- 525
+					), -- 525
+					1.2, -- 526
+					Color( -- 527
+						186, -- 527
+						206, -- 527
+						224, -- 527
+						math.floor(92 * k + 0.5) -- 527
+					) -- 527
+				) -- 527
+			end -- 527
+			i = i + 1 -- 504
+		end -- 504
+	end -- 504
+end -- 497
+function ActorsRenderer.prototype.drawSlideDust(self, draw, assets, p, cam) -- 533
+	local depthEnabled = p.room.depth ~= nil -- 534
+	do -- 534
+		local i = 0 -- 535
+		while i < #self.slideDust do -- 535
+			local dust = self.slideDust[i + 1] -- 536
+			local alpha = dust.life / DUST_LIFE -- 537
+			local spread = 1 - alpha -- 538
+			local dScale = cam:depthScale(dust.depth, depthEnabled) -- 539
+			local x = cam:sx(dust.x - dust.facing * spread * 17) -- 540
+			local y = cam:sy(dust.y + 1.5 + spread * 2, dust.depth) -- 541
+			local dustSz = cam:len(14 + spread * 16) * dScale -- 542
+			local clip = SLIDE_DUST_CLIPS[(spread < 0.45 and 0 or 1) + 1] -- 543
+			if not assets:tryPlacePath( -- 543
+				clip, -- 544
+				"slide_dust_" .. tostring(i), -- 544
+				x, -- 544
+				y, -- 544
+				dustSz * 1.25, -- 544
+				dustSz, -- 544
+				{ -- 544
+					anchorX = 0.5, -- 545
+					anchorY = 0, -- 546
+					preserveAspect = true, -- 547
+					facing = dust.facing, -- 548
+					opacity = alpha * 0.85, -- 549
+					layer = depthEnabled and depthOrder(dust.depth, 5) or 6 -- 550
+				} -- 550
+			) then -- 550
+				draw:drawEllipse( -- 552
+					Vec2(x, y), -- 552
+					cam:len(5 + spread * 7), -- 552
+					cam:len(1.5 + spread * 2), -- 552
+					Color(166, 147, 124, 170 * alpha) -- 553
+				) -- 553
+			end -- 553
+			if spread < 0.45 then -- 553
+				draw:drawDot( -- 557
+					Vec2( -- 558
+						x - dust.facing * cam:len(4 * spread), -- 558
+						y + cam:len(2 + spread * 5) -- 558
+					), -- 558
+					1.3, -- 559
+					Color( -- 560
+						238, -- 560
+						186, -- 560
+						112, -- 560
+						math.floor(148 * alpha + 0.5) -- 560
+					) -- 560
+				) -- 560
+			end -- 560
+			i = i + 1 -- 535
+		end -- 535
+	end -- 535
+end -- 533
+function ActorsRenderer.prototype.supportGroundY(self, p, a) -- 567
+	local half = a.w * 0.5 -- 568
+	local g = 0 -- 569
+	local i = 0 -- 570
+	do -- 570
+		i = 0 -- 571
+		while i < #p.room.floors do -- 571
+			local f = p.room.floors[i + 1] -- 572
+			if a.x + half > f.x0 and a.x - half < f.x1 and f.y <= a.y + 0.5 and f.y > g then -- 572
+				g = f.y -- 574
+			end -- 574
+			i = i + 1 -- 571
+		end -- 571
+	end -- 571
+	do -- 571
+		i = 0 -- 577
+		while i < #p.boxes do -- 577
+			do -- 577
+				local b = p.boxes[i + 1] -- 578
+				if b.broken == true or b.hidden == true or b.soft == true then -- 578
+					goto __continue62 -- 580
+				end -- 580
+				if a.x + half > b.x0 and a.x - half < b.x1 and b.y1 <= a.y + 0.5 and b.y1 > g and overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 580
+					g = b.y1 -- 584
+				end -- 584
+			end -- 584
+			::__continue62:: -- 584
+			i = i + 1 -- 577
+		end -- 577
+	end -- 577
+	return g -- 587
+end -- 567
+function ActorsRenderer.prototype.drawGroundedShadow(self, overlayDraw, assets, shadowKey, cx, by, shadowY, wPx, airHeightWorld, actorLayer, depthScale, isControlled) -- 590
+	local airborne = airHeightWorld > 1.5 -- 603
+	local heightShrink = airborne and math.max(0.54, 1 / (1 + airHeightWorld / 82)) or 1 -- 604
+	local shW = math.max(16, wPx * 1.48 * heightShrink) -- 605
+	local shH = math.max(6, wPx * 0.42 * heightShrink) -- 606
+	assets:tryPlace( -- 607
+		airborne and "dp_shadow_air" or "dp_shadow_contact", -- 607
+		shadowKey, -- 607
+		cx, -- 607
+		shadowY + 1, -- 607
+		shW, -- 607
+		shH, -- 607
+		{layer = actorLayer - 1, opacity = airborne and 0.88 or (isControlled and 0.92 or 0.82)} -- 607
+	) -- 607
+	if airborne then -- 607
+		local tickTop = math.min( -- 612
+			by - 2, -- 612
+			shadowY + math.max(6, (by - shadowY) * 0.35) -- 612
+		) -- 612
+		if tickTop > shadowY + 3 then -- 612
+			overlayDraw:drawSegment( -- 614
+				Vec2(cx, shadowY + 2), -- 614
+				Vec2(cx, tickTop), -- 614
+				1.1, -- 614
+				Color(148, 178, 202, 118) -- 614
+			) -- 614
+		end -- 614
+	elseif isControlled then -- 614
+		local rx = shW * 0.38 -- 617
+		local ry = math.max(2.2, shH * 0.32) -- 618
+		local ring = {} -- 619
+		do -- 619
+			local i = 0 -- 620
+			while i < 12 do -- 620
+				local ang = i / 12 * math.pi * 2 -- 621
+				ring[#ring + 1] = Vec2( -- 622
+					cx + math.cos(ang) * rx, -- 622
+					shadowY + 1 + math.sin(ang) * ry -- 622
+				) -- 622
+				i = i + 1 -- 620
+			end -- 620
+		end -- 620
+		overlayDraw:drawPolygon( -- 624
+			ring, -- 624
+			Color(0, 0, 0, 0), -- 624
+			0.9, -- 624
+			Color( -- 624
+				146, -- 624
+				178, -- 624
+				200, -- 624
+				math.floor(74 * depthScale + 0.5) -- 624
+			) -- 624
+		) -- 624
+	end -- 624
+end -- 590
+function ActorsRenderer.prototype.drawZhouShu(self, fgDraw, fgGlow, assets, a, p, cam, isControlled, bodyPlaced) -- 629
+	if bodyPlaced == nil then -- 629
+		bodyPlaced = false -- 637
+	end -- 637
+	local cx = cam:sx(a.x) -- 639
+	local by = cam:sy(a.y, a.depth) -- 640
+	local depthEnabled = p.room.depth ~= nil -- 641
+	local groundY = not a.onGround and self:supportGroundY(p, a) or a.y -- 642
+	local shadowY = not a.onGround and cam:sy(groundY, a.depth) or by -- 643
+	local airH = math.max(0, a.y - groundY) -- 644
+	local dScale = cam:depthScale(a.depth, depthEnabled) -- 645
+	local H = cam:len(a.h) * dScale -- 646
+	local W = cam:len(a.w) * dScale -- 647
+	local f = a.facing -- 648
+	local speed = math.max( -- 649
+		math.abs(a.vx), -- 649
+		math.abs(a.depthSpeed) -- 649
+	) -- 649
+	local motion = isControlled and self.anim.player or self.anim.partner -- 650
+	local juice = motion:sampleJuice(cam.ppu) -- 651
+	local drawX = cx + juice.offsetX * dScale -- 652
+	local actorLayer = depthEnabled and depthOrder(a.depth, 4) or 4 -- 653
+	local dShade = cam:depthShade(a.depth, depthEnabled) -- 654
+	local shadeMul = depthEnabled and a.depth > 6 and math.min(1, dShade + 0.06) or 1 -- 655
+	local tone = math.floor(255 * shadeMul + 0.5) -- 656
+	local depthTint = depthEnabled and a.depth > 6 and Color( -- 657
+		tone, -- 657
+		tone, -- 657
+		math.min(255, tone + 8), -- 657
+		255 -- 657
+	) or nil -- 657
+	local hitTint = juice.hitFlash > 0.72 and Color(255, 246, 236, 255) or (juice.hitFlash > 0.12 and Color( -- 659
+		255, -- 662
+		math.floor(226 - 44 * juice.hitFlash + 0.5), -- 662
+		math.floor(206 - 52 * juice.hitFlash + 0.5), -- 662
+		255 -- 662
+	) or depthTint) -- 662
+	self:drawGroundedShadow( -- 665
+		fgDraw, -- 665
+		assets, -- 665
+		"shadow_soldier", -- 665
+		cx, -- 665
+		by, -- 665
+		shadowY, -- 665
+		W, -- 665
+		airH, -- 665
+		actorLayer, -- 665
+		dScale, -- 665
+		isControlled -- 665
+	) -- 665
+	if bodyPlaced then -- 665
+		self.ribbons:updateAndDrawSoldier( -- 668
+			fgDraw, -- 669
+			cam, -- 669
+			self.lastRibbonDt, -- 669
+			a.x, -- 669
+			a.y, -- 669
+			a.h, -- 669
+			a.depth, -- 669
+			f, -- 669
+			dScale, -- 669
+			shadeMul, -- 669
+			(a.covered or p.coverHug) and 0.85 or 1 -- 670
+		) -- 670
+		return -- 672
+	end -- 672
+	local slot = "soldier_idle" -- 675
+	local animClip = "" -- 676
+	local height = H -- 677
+	local frame = 0 -- 678
+	local facing = f -- 679
+	local extraScaleY = 1 -- 680
+	local crouchRibbonMul = 1 -- 681
+	local step = math.floor(self.animTime * 10) -- 682
+	local ____isControlled_9 -- 683
+	if isControlled then -- 683
+		____isControlled_9 = self.playerStride -- 683
+	else -- 683
+		____isControlled_9 = self.partnerStride -- 683
+	end -- 683
+	local gait = ____isControlled_9 -- 683
+	local peacefulRoom = p.room.key == "museum" or p.room.key == "tower" -- 685
+	local canAimDecouple = isControlled and not peacefulRoom and p.ticks >= self.hitUntil and a.rollT <= 0 and not p.gripping and not (a.covered or p.coverHug) and p.escort.state ~= "calming" and p.phase ~= "prologue-give" and p.phase ~= "gate-send" and a.onGround and (p.ticks < self.shotUntil or motion.aimHoldTimer > 0.02) -- 686
+	if canAimDecouple then -- 686
+		local aimFace = motion.aimFacing -- 700
+		local runningNow = (gait and gait.speed or 0) > 10 -- 701
+		local rawCycle = gait ~= nil and gait.cycle or 0 -- 702
+		local effCycle = motion.backpedaling and 1 - rawCycle % 1 or rawCycle % 1 -- 703
+		local lowerIdx = math.floor(effCycle * 8) % 8 -- 704
+		local bodyClip = runningNow and ZS_AIM_LOWER_CLIPS[lowerIdx + 1] or ZS_AIM_STAND_BODY -- 705
+		local bodyPlacedOk = assets:tryPlacePath( -- 707
+			bodyClip, -- 707
+			"actor_soldier", -- 707
+			drawX, -- 707
+			by, -- 707
+			H, -- 707
+			H, -- 707
+			{ -- 707
+				anchorX = 0.5, -- 708
+				anchorY = 0, -- 709
+				preserveAspect = true, -- 710
+				facing = aimFace, -- 711
+				angle = juice.angleOffset, -- 712
+				scaleXMul = juice.scaleXMul, -- 713
+				scaleYMul = juice.scaleYMul, -- 714
+				color = hitTint, -- 715
+				layer = actorLayer -- 716
+			} -- 716
+		) -- 716
+		local wep = p.equippedWeapon -- 720
+		local armsClip = wep == "lantern_gun" and ZS_AIM_ARMS_LANTERN or (wep == "echo_gun" and ZS_AIM_ARMS_ECHO or ZS_AIM_ARMS_MUSKET) -- 721
+		local recoilK = motion.recoilSpring * motion.recoilSpring -- 724
+		local pitchDeg = math.max( -- 725
+			-45, -- 725
+			math.min(55, motion.aimAngleDeg + recoilK * 7.5) -- 725
+		) -- 725
+		local pitchRad = pitchDeg * (math.pi / 180) -- 726
+		local kickWorld = recoilK * 5.2 -- 727
+		local bodyAngle = juice.angleOffset * (math.pi / 180) -- 730
+		local shoulderX = -aimFace * cam:len(1.2) * dScale * juice.scaleXMul -- 731
+		local shoulderY = H * 0.672 * juice.scaleYMul -- 732
+		local kick = cam:len(kickWorld) * dScale -- 733
+		local shScreenX = math.floor(drawX + 0.5) + shoulderX * math.cos(bodyAngle) + shoulderY * math.sin(bodyAngle) - aimFace * math.cos(pitchRad) * kick -- 734
+		local shScreenY = math.floor(by + 0.5) + shoulderY * math.cos(bodyAngle) - shoulderX * math.sin(bodyAngle) - math.sin(pitchRad) * kick -- 736
+		local armsTargetH = H * (76 / 198) -- 738
+		local armsTargetW = armsTargetH * (172 / 76) -- 739
+		local spriteAngle = aimFace > 0 and -pitchDeg or pitchDeg -- 741
+		local armsPlaced = bodyPlacedOk and assets:tryPlacePath( -- 743
+			armsClip, -- 743
+			"actor_soldier_arms", -- 743
+			shScreenX, -- 743
+			shScreenY, -- 743
+			armsTargetW, -- 743
+			armsTargetH, -- 743
+			{ -- 743
+				anchorX = 38 / 172, -- 744
+				anchorY = 34 / 76, -- 745
+				preserveAspect = true, -- 746
+				facing = aimFace, -- 747
+				angle = spriteAngle, -- 748
+				scaleXMul = juice.scaleXMul, -- 749
+				scaleYMul = juice.scaleYMul, -- 750
+				color = hitTint, -- 751
+				layer = actorLayer + 1 -- 752
+			} -- 752
+		) -- 752
+		if bodyPlacedOk and armsPlaced then -- 752
+			local barrelX = H * (125 / 198) * juice.scaleXMul -- 757
+			local barrelY = H * (13 / 198) * juice.scaleYMul -- 758
+			local tipX = math.floor(shScreenX + 0.5) + aimFace * (math.cos(pitchRad) * barrelX - math.sin(pitchRad) * barrelY) -- 759
+			local tipY = math.floor(shScreenY + 0.5) + math.sin(pitchRad) * barrelX + math.cos(pitchRad) * barrelY -- 760
+			self.muzzleWorldX = a.x + (tipX - cx) / cam.ppu -- 761
+			self.muzzleWorldY = a.y + (tipY - by) / cam.ppu -- 762
+			self.muzzleValid = true -- 763
+			if self.shotOrigin ~= nil then -- 763
+				self.shotOrigin.x = self.muzzleWorldX -- 765
+				self.shotOrigin.y = self.muzzleWorldY + a.depth * DEPTH_Y_SCALE -- 766
+			end -- 766
+			self.ribbons:updateAndDrawSoldier( -- 768
+				fgDraw, -- 769
+				cam, -- 769
+				self.lastRibbonDt, -- 769
+				a.x, -- 769
+				a.y, -- 769
+				a.h, -- 769
+				a.depth, -- 769
+				aimFace, -- 769
+				dScale, -- 769
+				shadeMul, -- 769
+				1 -- 769
+			) -- 769
+			if juice.hitFlash > 0.35 then -- 769
+				fillRadialGlow( -- 772
+					fgGlow, -- 772
+					drawX, -- 772
+					by + H * 0.56, -- 772
+					H * 0.38, -- 772
+					H * 0.44, -- 772
+					Color( -- 773
+						255, -- 773
+						232, -- 773
+						208, -- 773
+						math.floor(86 * juice.hitFlash + 0.5) -- 773
+					), -- 773
+					Color(214, 72, 56, 0), -- 773
+					12 -- 773
+				) -- 773
+			end -- 773
+			return -- 775
+		end -- 775
+	end -- 775
+	if isControlled and p.ticks < self.hitUntil then -- 775
+		slot = "soldier_hit" -- 780
+		local elapsed = math.max(0, p.ticks - self.hitStartTick) -- 781
+		animClip = ZS_HIT_CLIPS[(elapsed < 7 and 0 or 1) + 1] -- 782
+	elseif a.rollT > 0 then -- 782
+		slot = "soldier_slide" -- 784
+		local progress = self:slidePhase(a) -- 785
+		frame = progress < 0.16 and 0 or (progress < 0.64 and 1 or (progress < 0.82 and 2 or 3)) -- 786
+		crouchRibbonMul = progress > 0.12 and progress < 0.82 and 0.58 or 0.82 -- 787
+	elseif p.phase == "prologue-give" then -- 787
+		slot = "soldier_offer" -- 789
+		height = height * 0.75 -- 790
+		crouchRibbonMul = 0.75 -- 791
+		facing = p.partner.x >= a.x and 1 or -1 -- 792
+	elseif isControlled and p.gripping then -- 792
+		slot = "soldier_push" -- 794
+		facing = p.room.cart.handleOffset < 0 and 1 or -1 -- 795
+		local pushIdx = self.cartMoving and math.floor(motion.pushCycle * 4) % 4 or 0 -- 796
+		animClip = ZS_PUSH_CLIPS[pushIdx + 1] -- 797
+		frame = self.cartMoving and step or 0 -- 798
+		height = height * 0.91 -- 799
+		crouchRibbonMul = 0.88 -- 800
+	elseif isControlled and p.escort.state == "calming" then -- 800
+		slot = "soldier_knock" -- 802
+		local calm = p.escort.calmTick -- 803
+		frame = (calm >= 12 and calm < 18 or calm >= 36 and calm < 42) and 1 or 0 -- 804
+		height = height * 0.76 -- 805
+		crouchRibbonMul = 0.72 -- 806
+	else -- 806
+		local ____temp_14 = p.phase == "gate-send" -- 807
+		if ____temp_14 then -- 807
+			local ____opt_12 = p.room.story -- 807
+			____temp_14 = (____opt_12 and ____opt_12.gate) ~= nil -- 807
+		end -- 807
+		if ____temp_14 and math.abs(a.x - p.room.story.gate.doorX) <= 60 and speed <= 8 then -- 807
+			slot = "soldier_hold" -- 809
+		elseif isControlled and p.ticks < self.shotUntil then -- 809
+			local running = speed > 8 -- 811
+			slot = running and "soldier_fire_move" or "soldier_fire" -- 812
+			frame = running and step or 0 -- 813
+			facing = p.trace ~= nil and p.trace.x1 < p.trace.x0 and -1 or 1 -- 814
+			if not running then -- 814
+				local elapsed = math.max(0, p.ticks - self.shotStartTick) -- 816
+				local fIdx = elapsed < 2 and 0 or (elapsed < 5 and 1 or (elapsed < 11 and 2 or 3)) -- 817
+				animClip = ZS_FIRE_CLIPS[fIdx + 1] -- 818
+			end -- 818
+		elseif a.covered or isControlled and p.coverHug then -- 818
+			slot = "soldier_cover" -- 821
+			animClip = ZS_COVER_CLIPS[math.floor(motion.coverTime * 2.2) % 2 + 1] -- 822
+			extraScaleY = 1 + math.sin(motion.coverTime * 3.1) * 0.012 -- 823
+			height = height * 0.77 -- 824
+			crouchRibbonMul = 0.74 -- 825
+		elseif not a.onGround then -- 825
+			local jIdx = a.vy > 80 and 0 or (a.vy > -65 and 1 or 2) -- 827
+			animClip = ZS_JUMP_CLIPS[jIdx + 1] -- 828
+		elseif motion.landTimer > 0.03 then -- 828
+			animClip = motion.landMoving and ZS_LAND_RUN_CLIP or ZS_JUMP_CLIPS[4] -- 830
+			crouchRibbonMul = 0.88 -- 831
+		elseif motion.locoState == "brake" then -- 831
+			animClip = motion.brakeTimer > 0.075 and "assets/art/actors_zhoushu_anim.clip|zs_brake_0" or "assets/art/actors_zhoushu_anim.clip|zs_brake_1" -- 833
+		elseif motion.turnSkidTimer > 0.02 and (gait and gait.speed or 0) > 12 then -- 833
+			animClip = ZS_TURN_CLIPS[(motion.turnSkidTimer > 0.055 and 0 or 1) + 1] -- 835
+		elseif (gait and gait.speed or 0) > 8 then -- 835
+			slot = "soldier_run" -- 837
+			frame = step -- 838
+		elseif motion.idleTime >= 0.14 and (gait and gait.effort or 0) <= 0.001 then -- 838
+			local beat = IDLE_PING_PONG[math.floor((motion.idleTime - 0.14) * 3.2) % #IDLE_PING_PONG + 1] -- 840
+			if beat >= 0 then -- 840
+				animClip = ZS_IDLE_CLIPS[beat + 1] -- 842
+			end -- 842
+			extraScaleY = 1 + math.sin(motion.idleTime * 2.4) * 0.008 -- 844
+		end -- 844
+	end -- 844
+	local slideProg = a.rollT > 0 and self:slidePhase(a) or 0 -- 847
+	local slideSquashX = a.rollT > 0 and slideProg < 0.2 and 1.07 or 1 -- 848
+	local slideSquashY = a.rollT > 0 and slideProg < 0.2 and 0.93 or 1 -- 849
+	local pose = { -- 851
+		facing = facing, -- 852
+		frame = frame, -- 853
+		layer = actorLayer, -- 854
+		angle = juice.angleOffset, -- 855
+		scaleXMul = juice.scaleXMul * slideSquashX, -- 856
+		scaleYMul = juice.scaleYMul * extraScaleY * slideSquashY, -- 857
+		color = hitTint -- 858
+	} -- 858
+	local sliding = slot == "soldier_slide" and assets:tryPlaceSlide( -- 860
+		"actor_soldier", -- 861
+		drawX, -- 861
+		by, -- 861
+		W, -- 861
+		height, -- 861
+		slideProg, -- 861
+		pose -- 861
+	) -- 861
+	local running = animClip == "" and (slot == "soldier_run" or slot == "soldier_idle") and a.onGround and gait ~= nil and gait.effort > 0 and assets:tryPlaceRun( -- 862
+		"soldier", -- 864
+		"actor_soldier", -- 864
+		drawX, -- 864
+		by, -- 864
+		W, -- 864
+		height, -- 864
+		gait.cycle, -- 864
+		pose, -- 864
+		gait.effort -- 864
+	) -- 864
+	local placedAnim = animClip ~= "" and assets:tryPlacePath( -- 865
+		animClip, -- 865
+		"actor_soldier", -- 865
+		drawX, -- 865
+		by, -- 865
+		H, -- 865
+		H, -- 865
+		{ -- 865
+			anchorX = 0.5, -- 866
+			anchorY = 0, -- 867
+			preserveAspect = true, -- 868
+			facing = facing, -- 869
+			angle = juice.angleOffset, -- 870
+			scaleXMul = juice.scaleXMul, -- 871
+			scaleYMul = juice.scaleYMul * extraScaleY, -- 872
+			color = hitTint, -- 873
+			layer = actorLayer -- 874
+		} -- 874
+	) -- 874
+	if sliding or running or placedAnim or assets:tryPlace( -- 874
+		slot, -- 876
+		"actor_soldier", -- 876
+		drawX, -- 876
+		by, -- 876
+		W, -- 876
+		height, -- 876
+		pose -- 876
+	) then -- 876
+		local ribbonOpacity = (a.rollT > 0 or slot == "soldier_hit" or slot == "soldier_offer" or slot == "soldier_knock") and 0 or 1 -- 878
+		self.ribbons:updateAndDrawSoldier( -- 880
+			fgDraw, -- 881
+			cam, -- 881
+			self.lastRibbonDt, -- 881
+			a.x, -- 881
+			a.y, -- 881
+			a.h, -- 881
+			a.depth, -- 881
+			facing, -- 881
+			dScale, -- 881
+			shadeMul, -- 881
+			crouchRibbonMul, -- 881
+			ribbonOpacity -- 881
+		) -- 881
+		if juice.hitFlash > 0.35 then -- 881
+			fillRadialGlow( -- 884
+				fgGlow, -- 884
+				drawX, -- 884
+				by + H * 0.56, -- 884
+				H * 0.38, -- 884
+				H * 0.44, -- 884
+				Color( -- 885
+					255, -- 885
+					232, -- 885
+					208, -- 885
+					math.floor(86 * juice.hitFlash + 0.5) -- 885
+				), -- 885
+				Color(214, 72, 56, 0), -- 885
+				12 -- 885
+			) -- 885
+		end -- 885
+		return -- 887
+	end -- 887
+	fgDraw:drawRect( -- 889
+		Rect(cx - W * 0.4, by, W * 0.8, height), -- 889
+		Color(32, 46, 66, 220) -- 889
+	) -- 889
+end -- 629
+function ActorsRenderer.prototype.drawXiaoman(self, fgDraw, fgGlow, assets, a, p, cam, isControlled) -- 893
+	local cx = cam:sx(a.x) -- 902
+	local by = cam:sy(a.y, a.depth) -- 903
+	local depthEnabled = p.room.depth ~= nil -- 904
+	local groundY = not a.onGround and self:supportGroundY(p, a) or a.y -- 905
+	local shadowY = not a.onGround and cam:sy(groundY, a.depth) or by -- 906
+	local airH = math.max(0, a.y - groundY) -- 907
+	local dScale = cam:depthScale(a.depth, depthEnabled) -- 908
+	local H = cam:len(a.h) * dScale -- 909
+	local W = cam:len(a.w) * dScale -- 910
+	local f = a.facing -- 911
+	local speed = math.max( -- 912
+		math.abs(a.vx), -- 912
+		math.abs(a.depthSpeed) -- 912
+	) -- 912
+	local ____isControlled_21 -- 913
+	if isControlled then -- 913
+		____isControlled_21 = self.playerStride -- 913
+	else -- 913
+		____isControlled_21 = self.partnerStride -- 913
+	end -- 913
+	local gait = ____isControlled_21 -- 913
+	local motion = isControlled and self.anim.player or self.anim.partner -- 914
+	local juice = motion:sampleJuice(cam.ppu) -- 915
+	local actorLayer = depthEnabled and depthOrder(a.depth, 5) or 5 -- 916
+	local afraid = not isControlled and p.escort.fear > 0 -- 918
+	local slot = "child_idle" -- 919
+	local animClip = "" -- 920
+	local height = H -- 921
+	local frame = 0 -- 922
+	local extraScaleY = 1 -- 923
+	local shiverX = 0 -- 924
+	local step = math.floor(self.animTime * 10) -- 925
+	local nearCover = __TS__ArraySome( -- 926
+		p.room.solids, -- 926
+		function(____, solid) return not solid.decorative and solid.h <= 64 and solid.y <= 2 and overlapsDepth(a.depth, solid.depth, ACTOR_DEPTH_HALF) and math.min( -- 926
+			math.abs(a.x - solid.x), -- 929
+			math.abs(a.x - solid.x - solid.w) -- 929
+		) <= 30 end -- 929
+	) -- 929
+	if p.phase == "tower-knock" and (p.phaseTick < 6 or p.phaseTick >= 12 and p.phaseTick < 18) then -- 929
+		slot = "child_knock" -- 932
+	elseif p.phase == "tower-given" and p.phaseTick >= 60 and p.phaseTick < 120 or p.phase == "prologue-give" and p.phaseTick >= 12 and p.phaseTick < 36 then -- 932
+		slot = "child_offer" -- 935
+	elseif isControlled and p.ticks < self.throwUntil then -- 935
+		slot = "child_throw" -- 937
+		if p.ticks - self.throwStartTick < 7 then -- 937
+			animClip = XM_THROW_REL_CLIP -- 939
+		end -- 939
+	elseif isControlled and p.hasBottle and p.aimHold > 0 then -- 939
+		slot = "child_aim" -- 942
+	elseif isControlled and p.gripping then -- 942
+		slot = "child_pull" -- 944
+		if self.cartMoving then -- 944
+			local pBeat = math.floor(motion.pushCycle * 4) % 4 -- 946
+			if pBeat == 1 or pBeat == 3 then -- 946
+				animClip = XM_PULL_MID_CLIP -- 948
+			else -- 948
+				frame = pBeat == 2 and 1 or 0 -- 950
+			end -- 950
+		end -- 950
+	elseif afraid and p.escort.state == "frozen" then -- 950
+		slot = "child_fear" -- 954
+		height = height * 0.74 -- 955
+		shiverX = math.sin(self.animTime * 42) * 1.4 -- 956
+		if math.floor(self.animTime * 7) % 2 == 1 then -- 956
+			animClip = XM_FEAR_B_CLIP -- 958
+		end -- 958
+	elseif not isControlled and nearCover and (p.room.key == "street" or p.room.key == "checkpoint") and speed < 8 then -- 958
+		slot = "child_peek" -- 962
+		height = height * 0.83 -- 963
+		if math.floor(self.animTime * 2.2) % 2 == 1 then -- 963
+			animClip = XM_PEEK_B_CLIP -- 965
 		end -- 965
-	elseif e.kind == "breaker" then -- 965
-		local swing = (e.swingT or 0) > 0 -- 968
-		local handleX0 = cx - f * cam:len(4) -- 969
-		local handleY0 = by + H * 0.44 -- 970
-		local tipX = cx + f * cam:len(swing and 26 or 19) -- 971
-		local tipY = by + H * (swing and 0.46 or 0.78) -- 972
-		fgDraw:drawSegment( -- 973
-			Vec2(handleX0, handleY0), -- 973
-			Vec2(tipX, tipY), -- 973
-			math.max( -- 973
-				2.2, -- 973
-				cam:len(3) -- 973
-			), -- 973
-			Color(98, 66, 44, 255) -- 973
-		) -- 973
-		fgDraw:drawPolygon( -- 974
-			{ -- 974
-				Vec2( -- 975
-					tipX - f * cam:len(3), -- 975
-					tipY - cam:len(4) -- 975
-				), -- 975
-				Vec2( -- 976
-					tipX + f * cam:len(9), -- 976
-					tipY - cam:len(1) -- 976
-				), -- 976
-				Vec2( -- 977
-					tipX + f * cam:len(7), -- 977
-					tipY + cam:len(9) -- 977
-				), -- 977
-				Vec2( -- 978
-					tipX - f * cam:len(2), -- 978
-					tipY + cam:len(6) -- 978
-				) -- 978
-			}, -- 978
-			Color(148, 154, 162, 250), -- 979
-			1, -- 979
-			Color(224, 228, 232, 220) -- 979
-		) -- 979
-		if swing then -- 979
-			fgGlow:drawArc( -- 981
-				Vec2( -- 981
-					cx + f * cam:len(10), -- 981
-					by + H * 0.56 -- 981
-				), -- 981
-				cam:len(18), -- 981
-				f > 0 and -40 or 140, -- 981
-				f > 0 and 50 or 230, -- 981
-				1.8, -- 981
-				toColor(PALETTE.rouge, 195) -- 981
-			) -- 981
-		end -- 981
-	elseif e.kind == "leader" then -- 981
-		local topY = by + H * 1.02 -- 985
-		fgDraw:drawSegment( -- 986
-			Vec2(cx, topY), -- 986
-			Vec2( -- 986
-				cx - f * cam:len(10), -- 986
-				topY + cam:len(9) -- 986
-			), -- 986
-			2.2, -- 986
-			toColor(PALETTE.rouge, 240) -- 986
-		) -- 986
-		fgDraw:drawDot( -- 987
-			Vec2( -- 987
-				cx - f * cam:len(10), -- 987
-				topY + cam:len(9) -- 987
-			), -- 987
-			2.6, -- 987
-			toColor(PALETTE.crimsonCore, 235) -- 987
-		) -- 987
-	end -- 987
-end -- 940
-function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 992
-	local s = p.room.scavenger -- 999
-	if s == nil then -- 999
-		return -- 1001
-	end -- 1001
-	local cx = cam:sx(p.scavX) -- 1003
-	local by = cam:sy(s.y) -- 1004
-	local H = cam:len(s.h) -- 1005
-	local W = cam:len(26) -- 1006
-	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 1007
-	local alert = p.scavChase or p.scavSee > 0 -- 1010
-	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 1011
-	local eyeY = by + H * 0.8 -- 1012
-	local coneLen = cam:len(alert and 155 or 115) -- 1013
-	fgGlow:drawVertices({ -- 1014
-		{ -- 1015
-			Vec2(cx + f * 6, eyeY), -- 1015
-			toColor(coneCol, alert and 78 or 34) -- 1015
-		}, -- 1015
-		{ -- 1016
-			Vec2(cx + f * coneLen, by + H * 1.05), -- 1016
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1016
-		}, -- 1016
-		{ -- 1017
-			Vec2(cx + f * coneLen, by + 4), -- 1017
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1017
-		} -- 1017
-	}) -- 1017
-	local scavClip = SCAV_WALK_CLIPS[1] -- 1020
-	local frame = 0 -- 1021
-	if p.scavState == "turn" then -- 1021
-		scavClip = SCAV_TURN_CLIP -- 1023
-		frame = 2 -- 1024
-	elseif p.scavState == "chase" then -- 1024
-		local runBeat = math.floor(self.anim.scavCycle * 4) % 2 -- 1026
-		scavClip = runBeat == 0 and SCAV_RUN_CLIP or SCAV_WALK_CLIPS[2] -- 1027
-		frame = runBeat == 0 and 3 or 1 -- 1028
-	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 1028
-		local walkBeat = math.floor(self.anim.scavCycle * 4) % 2 -- 1030
-		scavClip = SCAV_WALK_CLIPS[walkBeat + 1] -- 1031
-		frame = walkBeat -- 1032
-	end -- 1032
-	local scavBreath = (p.scavState == "stall" or p.scavState == "turn") and 1 + math.sin(self.animTime * 2.5) * 0.012 or 1 -- 1034
-	self:drawGroundedShadow( -- 1037
-		fgDraw, -- 1037
-		assets, -- 1037
-		"shadow_scav", -- 1037
-		cx, -- 1037
-		by, -- 1037
-		by, -- 1037
-		W * 0.96, -- 1037
-		0, -- 1037
-		3, -- 1037
-		1, -- 1037
-		false -- 1037
-	) -- 1037
-	if assets:tryPlacePath( -- 1037
-		scavClip, -- 1038
-		"actor_scav", -- 1038
-		cx, -- 1038
-		by, -- 1038
-		H, -- 1038
-		H, -- 1038
-		{ -- 1038
-			anchorX = 0.5, -- 1039
-			anchorY = 0, -- 1040
-			preserveAspect = true, -- 1041
-			facing = f, -- 1042
-			scaleYMul = scavBreath, -- 1043
-			layer = 3 -- 1044
-		} -- 1044
-	) or assets:tryPlace( -- 1044
-		"scavenger", -- 1045
-		"actor_scav", -- 1045
-		cx, -- 1045
-		by, -- 1045
-		W, -- 1045
-		H, -- 1045
-		{facing = f, frame = frame, layer = 3} -- 1045
-	) then -- 1045
-		local indY = by + H + 16 -- 1046
-		if p.scavChase then -- 1046
-			drawDiamond( -- 1048
-				fgGlow, -- 1048
-				cx, -- 1048
-				indY, -- 1048
-				8, -- 1048
-				11, -- 1048
-				toColor(PALETTE.crimson, 240), -- 1048
-				1.4, -- 1048
-				toColor(PALETTE.crimsonCore) -- 1048
-			) -- 1048
-		elseif p.scavSee > 0 then -- 1048
-			local frac = math.min(1, p.scavSee / 24) -- 1050
-			fgGlow:drawArc( -- 1051
-				Vec2(cx, indY), -- 1051
-				10, -- 1051
-				90, -- 1051
-				90 - 360 * frac, -- 1051
-				2.2, -- 1051
-				toColor(PALETTE.crimson, 235) -- 1051
-			) -- 1051
-			fgGlow:drawDot( -- 1052
-				Vec2(cx, indY), -- 1052
-				2.8, -- 1052
-				toColor(PALETTE.amber) -- 1052
-			) -- 1052
-		elseif p.scavState == "turn" then -- 1052
-			drawDiamond( -- 1054
-				fgGlow, -- 1054
-				cx, -- 1054
-				indY, -- 1054
-				5.5, -- 1054
-				7.5, -- 1054
-				toColor(PALETTE.amber, 220) -- 1054
-			) -- 1054
-		end -- 1054
-		return -- 1056
-	end -- 1056
-	fgDraw:drawEllipse( -- 1059
-		Vec2(cx, by + 1), -- 1059
-		W * 0.62, -- 1059
-		4, -- 1059
-		Color(4, 6, 10, 155) -- 1059
-	) -- 1059
-	local walk = p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" or p.scavState == "chase" -- 1060
-	local stride = walk and math.sin(self.animTime * (p.scavState == "chase" and 13 or 7)) * W * 0.36 or 0 -- 1061
-	fgDraw:drawSegment( -- 1063
-		Vec2(cx - 4, by + H * 0.4), -- 1063
-		Vec2(cx - stride, by + 2), -- 1063
-		W * 0.16, -- 1063
-		Color(32, 30, 28, 255) -- 1063
-	) -- 1063
-	fgDraw:drawSegment( -- 1064
-		Vec2(cx + 4, by + H * 0.4), -- 1064
-		Vec2(cx + stride, by + 2), -- 1064
-		W * 0.16, -- 1064
-		Color(44, 40, 36, 255) -- 1064
-	) -- 1064
-	fgDraw:drawPolygon( -- 1066
-		{ -- 1066
-			Vec2(cx - W * 0.45, by + H * 0.25), -- 1067
-			Vec2(cx + W * 0.42, by + H * 0.25), -- 1068
-			Vec2(cx + f * W * 0.22 + W * 0.32, by + H * 0.78), -- 1069
-			Vec2(cx + f * W * 0.22 - W * 0.34, by + H * 0.74) -- 1070
-		}, -- 1070
-		Color(56, 52, 46, 255), -- 1071
-		1.2, -- 1071
-		Color(128, 118, 100, 180) -- 1071
-	) -- 1071
-	local headX = cx + f * 5 -- 1073
-	local headY = by + H * 0.88 -- 1074
-	fgDraw:drawCircle( -- 1075
-		Vec2(headX, headY), -- 1075
-		W * 0.3, -- 1075
-		Color(42, 38, 34, 255) -- 1075
-	) -- 1075
-	fgGlow:drawDot( -- 1076
-		Vec2(headX + f * 6, headY), -- 1076
-		3, -- 1076
-		toColor(coneCol, 245) -- 1076
-	) -- 1076
-	local indY = by + H + 18 -- 1079
-	if p.scavChase then -- 1079
-		drawDiamond( -- 1081
-			fgGlow, -- 1081
-			cx, -- 1081
-			indY, -- 1081
-			9, -- 1081
-			12, -- 1081
-			toColor(PALETTE.crimson, 240), -- 1081
-			1.5, -- 1081
-			toColor(PALETTE.crimsonCore) -- 1081
-		) -- 1081
-	elseif p.scavSee > 0 then -- 1081
-		local frac = math.min(1, p.scavSee / 24) -- 1083
-		fgGlow:drawArc( -- 1084
-			Vec2(cx, indY), -- 1084
-			11, -- 1084
-			90, -- 1084
-			90 - 360 * frac, -- 1084
-			2.4, -- 1084
-			toColor(PALETTE.crimson, 235) -- 1084
-		) -- 1084
-		fgGlow:drawDot( -- 1085
-			Vec2(cx, indY), -- 1085
-			3, -- 1085
-			toColor(PALETTE.amber) -- 1085
-		) -- 1085
-	elseif p.scavState == "turn" or p.scavState == "walk" then -- 1085
-		drawDiamond( -- 1087
-			fgGlow, -- 1087
-			cx, -- 1087
-			indY, -- 1087
-			6, -- 1087
-			8, -- 1087
-			toColor(PALETTE.amber, 220) -- 1087
-		) -- 1087
-	end -- 1087
-end -- 992
-function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 1092
-	local cx = cam:sx(p.dogX) -- 1099
-	local by = cam:sy(0) -- 1100
-	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 1101
-	local W = cam:len(34) -- 1102
-	local H = cam:len(28) -- 1103
-	local dogClip = DOG_WALK_CLIP -- 1105
-	local frame = 0 -- 1106
-	if p.dogState == "ear" then -- 1106
-		dogClip = DOG_ALERT_CLIP -- 1108
-		frame = 1 -- 1109
-	elseif p.dogState == "sniff" then -- 1109
-		dogClip = DOG_WALK_CLIP -- 1111
-		frame = 3 -- 1112
-	elseif p.dogState == "chase" then -- 1112
-		local beat = math.floor(self.anim.dogCycle * 4) % 2 -- 1114
-		dogClip = DOG_RUN_CLIPS[beat + 1] -- 1115
-		frame = beat == 0 and 0 or 2 -- 1116
-	elseif p.dogState == "patrol" or p.dogState == "back" then -- 1116
-		local beat = math.floor(self.anim.dogCycle * 4) % 2 -- 1118
-		dogClip = beat == 0 and DOG_WALK_CLIP or DOG_RUN_CLIPS[2] -- 1119
-		frame = beat == 0 and 0 or 2 -- 1120
-	end -- 1120
-	local dogH = H * 1.12 -- 1122
-	self:drawGroundedShadow( -- 1123
-		fgDraw, -- 1123
-		assets, -- 1123
-		"shadow_dog", -- 1123
-		cx, -- 1123
-		by, -- 1123
-		by, -- 1123
-		W * 0.92, -- 1123
-		0, -- 1123
-		3, -- 1123
-		1, -- 1123
-		false -- 1123
-	) -- 1123
-	if assets:tryPlacePath( -- 1123
-		dogClip, -- 1124
-		"actor_dog", -- 1124
-		cx, -- 1124
-		by, -- 1124
-		dogH, -- 1124
-		dogH, -- 1124
-		{ -- 1124
-			anchorX = 0.5, -- 1125
-			anchorY = 0, -- 1126
-			preserveAspect = true, -- 1127
-			facing = f, -- 1128
-			layer = 3 -- 1129
-		} -- 1129
-	) or assets:tryPlace( -- 1129
-		"dog", -- 1130
-		"actor_dog", -- 1130
-		cx, -- 1130
-		by, -- 1130
-		W, -- 1130
-		H, -- 1130
-		{facing = f, frame = frame, layer = 3} -- 1130
-	) then -- 1130
-		local alert = p.dogState == "ear" or p.dogState == "chase" -- 1131
-		if alert then -- 1131
-			local hx = cx + f * W * 0.34 -- 1133
-			local hy = by + H * 0.86 -- 1134
-			local r = 10 + self.animTime * 40 % 22 -- 1135
-			fgGlow:drawArc( -- 1136
-				Vec2(hx, hy + 8), -- 1136
-				r, -- 1136
-				35, -- 1136
-				145, -- 1136
-				1.6, -- 1136
-				toColor(PALETTE.crimson, 200 * (1 - r / 34)) -- 1136
-			) -- 1136
-		end -- 1136
-		return -- 1138
-	end -- 1138
-	fgDraw:drawEllipse( -- 1141
-		Vec2(cx, by + 1), -- 1141
-		W * 0.56, -- 1141
-		3.5, -- 1141
-		Color(4, 8, 10, 155) -- 1141
-	) -- 1141
-	local running = p.dogState == "patrol" or p.dogState == "chase" or p.dogState == "back" -- 1142
-	local gallop = running and math.sin(self.animTime * (p.dogState == "chase" and 18 or 10)) * 9 or 0 -- 1143
-	fgDraw:drawSegment( -- 1146
-		Vec2(cx - f * W * 0.28, by + H * 0.48), -- 1146
-		Vec2(cx - f * W * 0.36 - gallop, by + 2), -- 1146
-		2.8, -- 1146
-		Color(26, 30, 34, 255) -- 1146
-	) -- 1146
-	fgDraw:drawSegment( -- 1147
-		Vec2(cx + f * W * 0.28, by + H * 0.48), -- 1147
-		Vec2(cx + f * W * 0.34 + gallop, by + 2), -- 1147
-		2.8, -- 1147
-		Color(36, 40, 44, 255) -- 1147
-	) -- 1147
-	fgDraw:drawPolygon( -- 1149
-		{ -- 1149
-			Vec2(cx - W * 0.42, by + H * 0.36), -- 1150
-			Vec2(cx + W * 0.38, by + H * 0.42), -- 1151
-			Vec2(cx + W * 0.34, by + H * 0.78), -- 1152
-			Vec2(cx - W * 0.38, by + H * 0.72) -- 1153
-		}, -- 1153
-		Color(38, 42, 48, 255), -- 1154
-		1.2, -- 1154
-		Color(102, 118, 126, 175) -- 1154
-	) -- 1154
-	local hx = cx + f * W * 0.42 -- 1155
-	local hy = by + H * 0.84 -- 1156
-	fgDraw:drawPolygon( -- 1157
-		{ -- 1157
-			Vec2(hx - f * 8, hy - 6), -- 1158
-			Vec2(hx + f * 12, hy - 2), -- 1159
-			Vec2(hx + f * 4, hy + 8), -- 1160
-			Vec2(hx - f * 6, hy + 14) -- 1161
-		}, -- 1161
-		Color(44, 48, 54, 255) -- 1162
-	) -- 1162
-	local alert = p.dogState == "ear" or p.dogState == "chase" -- 1164
-	local eyeCol = alert and PALETTE.crimson or PALETTE.amber -- 1165
-	fgGlow:drawDot( -- 1166
-		Vec2(hx + f * 4, hy + 2), -- 1166
-		2.8, -- 1166
-		toColor(eyeCol, 250) -- 1166
-	) -- 1166
-	fillRadialGlow( -- 1167
-		fgGlow, -- 1167
-		hx + f * 4, -- 1167
-		hy + 2, -- 1167
-		16, -- 1167
-		16, -- 1167
-		toColor(eyeCol, alert and 135 or 70), -- 1167
-		Color(eyeCol.r, eyeCol.g, eyeCol.b, 0), -- 1167
-		12 -- 1167
-	) -- 1167
-	if alert then -- 1167
-		local r = 12 + self.animTime * 42 % 24 -- 1170
-		fgGlow:drawArc( -- 1171
-			Vec2(hx, hy + 12), -- 1171
-			r, -- 1171
-			35, -- 1171
-			145, -- 1171
-			1.8, -- 1171
-			toColor(PALETTE.crimson, 210 * (1 - r / 38)) -- 1171
-		) -- 1171
-	end -- 1171
-end -- 1092
-return ____exports -- 1092
+	elseif a.crouch then -- 965
+		slot = "child_crouch" -- 968
+		local crawlIdx = speed > 6 and math.floor(motion.crouchCycle * 6) % 6 or 0 -- 969
+		animClip = XM_CRAWL_CLIPS[crawlIdx + 1] -- 970
+		frame = speed > 8 and step or 0 -- 971
+	elseif not a.onGround then -- 971
+		local jIdx = a.vy > 75 and 0 or (a.vy > -60 and 1 or 2) -- 973
+		animClip = XM_JUMP_CLIPS[jIdx + 1] -- 974
+	elseif motion.landTimer > 0.03 then -- 974
+		animClip = motion.landMoving and XM_LAND_RUN_CLIP or XM_JUMP_CLIPS[4] -- 976
+	elseif motion.locoState == "brake" then -- 976
+		animClip = "assets/art/actors_xiaoman_anim.clip|xm_brake_0" -- 978
+	elseif motion.turnSkidTimer > 0.02 and (gait and gait.speed or 0) > 12 then -- 978
+		animClip = XM_TURN_CLIP -- 980
+	elseif (gait and gait.speed or 0) > 8 then -- 980
+		slot = "child_run" -- 982
+		frame = step -- 983
+	elseif motion.idleTime >= 0.14 and (gait and gait.effort or 0) <= 0.001 then -- 983
+		local beat = IDLE_PING_PONG[math.floor((motion.idleTime - 0.14) * 3.2) % #IDLE_PING_PONG + 1] -- 985
+		if beat >= 0 then -- 985
+			animClip = XM_IDLE_CLIPS[beat + 1] -- 987
+		end -- 987
+		extraScaleY = 1 + math.sin(motion.idleTime * 2.8) * 0.01 -- 989
+	end -- 989
+	local facing = slot == "child_pull" and (p.room.cart.handleOffset < 0 and 1 or -1) or f -- 992
+	local drawX = cx + (juice.offsetX + shiverX) * dScale -- 993
+	local dShade = cam:depthShade(a.depth, depthEnabled) -- 994
+	local shadeMul = depthEnabled and a.depth > 6 and math.min(1, dShade + 0.06) or 1 -- 995
+	local tone = math.floor(255 * shadeMul + 0.5) -- 996
+	local depthTint = depthEnabled and a.depth > 6 and Color( -- 997
+		tone, -- 997
+		tone, -- 997
+		math.min(255, tone + 6), -- 997
+		255 -- 997
+	) or nil -- 997
+	local pose = { -- 998
+		facing = facing, -- 999
+		frame = frame, -- 1000
+		layer = actorLayer, -- 1001
+		angle = juice.angleOffset, -- 1002
+		scaleXMul = juice.scaleXMul, -- 1003
+		scaleYMul = juice.scaleYMul * extraScaleY, -- 1004
+		color = depthTint -- 1005
+	} -- 1005
+	self:drawGroundedShadow( -- 1007
+		fgDraw, -- 1007
+		assets, -- 1007
+		"shadow_child", -- 1007
+		cx, -- 1007
+		by, -- 1007
+		shadowY, -- 1007
+		W, -- 1007
+		airH, -- 1007
+		actorLayer, -- 1007
+		dScale, -- 1007
+		isControlled -- 1007
+	) -- 1007
+	local running = animClip == "" and (slot == "child_run" or slot == "child_idle") and a.onGround and gait ~= nil and gait.effort > 0 and assets:tryPlaceRun( -- 1008
+		"child", -- 1010
+		"actor_child", -- 1010
+		drawX, -- 1010
+		by, -- 1010
+		W, -- 1010
+		height, -- 1010
+		gait.cycle, -- 1010
+		pose, -- 1010
+		gait.effort -- 1010
+	) -- 1010
+	local placedAnim = animClip ~= "" and assets:tryPlacePath( -- 1011
+		animClip, -- 1011
+		"actor_child", -- 1011
+		drawX, -- 1011
+		by, -- 1011
+		H, -- 1011
+		H, -- 1011
+		{ -- 1011
+			anchorX = 0.5, -- 1012
+			anchorY = 0, -- 1013
+			preserveAspect = true, -- 1014
+			facing = facing, -- 1015
+			angle = juice.angleOffset, -- 1016
+			scaleXMul = juice.scaleXMul, -- 1017
+			scaleYMul = juice.scaleYMul * extraScaleY, -- 1018
+			color = depthTint, -- 1019
+			layer = actorLayer -- 1020
+		} -- 1020
+	) -- 1020
+	if running or placedAnim or assets:tryPlace( -- 1020
+		slot, -- 1022
+		"actor_child", -- 1022
+		drawX, -- 1022
+		by, -- 1022
+		W, -- 1022
+		height, -- 1022
+		pose -- 1022
+	) then -- 1022
+		self.ribbons:updateAndDrawChild( -- 1023
+			fgDraw, -- 1024
+			cam, -- 1024
+			self.lastRibbonDt, -- 1024
+			a.x, -- 1024
+			a.y, -- 1024
+			a.h, -- 1024
+			a.depth, -- 1024
+			facing, -- 1024
+			dScale, -- 1024
+			shadeMul, -- 1024
+			a.crouch -- 1024
+		) -- 1024
+		if afraid then -- 1024
+			self:drawFear(fgGlow, p, cx, by + H + 14) -- 1027
+		end -- 1027
+		return -- 1029
+	end -- 1029
+	fgDraw:drawRect( -- 1031
+		Rect(cx - W * 0.4, by, W * 0.8, height), -- 1031
+		Color(168, 126, 72, 220) -- 1031
+	) -- 1031
+	if afraid then -- 1031
+		self:drawFear(fgGlow, p, cx, by + H + 16) -- 1033
+	end -- 1033
+end -- 893
+function ActorsRenderer.prototype.drawFear(self, fgGlow, p, x, y) -- 1037
+	local tint = p.escort.state == "frozen" and PALETTE.crimson or PALETTE.amber -- 1038
+	do -- 1038
+		local i = 0 -- 1039
+		while i < FEAR_MAX do -- 1039
+			local lit = i < p.escort.fear -- 1040
+			drawDiamond( -- 1041
+				fgGlow, -- 1041
+				x + (i - 1) * 13, -- 1041
+				y, -- 1041
+				4, -- 1041
+				5, -- 1041
+				toColor(lit and tint or PALETTE.steelDark, 215), -- 1042
+				1, -- 1042
+				toColor(tint, lit and 235 or 100) -- 1042
+			) -- 1042
+			i = i + 1 -- 1039
+		end -- 1039
+	end -- 1039
+end -- 1037
+function ActorsRenderer.prototype.drawEnemyWarning(self, fgGlow, e, p, cam, f) -- 1046
+	local x = cam:sx(e.x + f * 20) -- 1047
+	local y = cam:sy(e.y + e.h * 0.69, e.depth or 0) -- 1048
+	local dx = cam:sx(p.player.x) - x -- 1049
+	local dy = cam:sy(p.player.y + p.player.h * 0.56, p.player.depth) - y -- 1050
+	local length = 0.4 + 0.6 * math.min(1, e.warnT / 36) -- 1051
+	do -- 1051
+		local i = 0 -- 1052
+		while i < 8 do -- 1052
+			local a = length * i / 8 -- 1053
+			local b = length * (i + 1) / 8 -- 1054
+			fgGlow:drawSegment( -- 1055
+				Vec2(x + dx * a, y + dy * a), -- 1055
+				Vec2(x + dx * b, y + dy * b), -- 1055
+				1.3, -- 1056
+				Color(220, 120, 88, 210) -- 1056
+			) -- 1056
+			i = i + 2 -- 1052
+		end -- 1052
+	end -- 1052
+	if e.warnT > 0 and e.warnT <= 10 then -- 1052
+		local pulse = 1 - e.warnT / 10 -- 1060
+		local sz = 6 + pulse * 10 -- 1061
+		local col = Color( -- 1062
+			255, -- 1062
+			224, -- 1062
+			148, -- 1062
+			math.floor(235 * (0.4 + 0.6 * pulse) + 0.5) -- 1062
+		) -- 1062
+		fgGlow:drawSegment( -- 1063
+			Vec2(x - sz, y), -- 1063
+			Vec2(x + sz, y), -- 1063
+			1.8, -- 1063
+			col -- 1063
+		) -- 1063
+		fgGlow:drawSegment( -- 1064
+			Vec2(x, y - sz * 0.85), -- 1064
+			Vec2(x, y + sz * 0.85), -- 1064
+			1.8, -- 1064
+			col -- 1064
+		) -- 1064
+		fillRadialGlow( -- 1065
+			fgGlow, -- 1065
+			x, -- 1065
+			y, -- 1065
+			sz * 1.1, -- 1065
+			sz * 1.1, -- 1065
+			Color(255, 176, 88, 130), -- 1065
+			Color(220, 68, 48, 0), -- 1065
+			10 -- 1065
+		) -- 1065
+	end -- 1065
+end -- 1046
+function ActorsRenderer.prototype.drawEnemy(self, fgDraw, fgGlow, assets, e, index, p, cam) -- 1070
+	local es = index < #self.anim.enemies and self.anim.enemies[index + 1] or nil -- 1079
+	local slideOffsetWorld = not e.alive and es ~= nil and es.deathSlideX or 0 -- 1080
+	local worldX = e.x + slideOffsetWorld -- 1081
+	local cx = cam:sx(worldX) -- 1082
+	local depth = e.depth or 0 -- 1083
+	local depthEnabled = p.room.depth ~= nil -- 1084
+	local dScale = cam:depthScale(depth, depthEnabled) -- 1085
+	local by = cam:sy(e.y, depth) -- 1086
+	local H = cam:len(e.h) * dScale -- 1087
+	local W = cam:len(e.w) * dScale -- 1088
+	local f = p.player.x >= e.x and 1 or -1 -- 1089
+	if e.kind == "target" then -- 1089
+		local targetLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1092
+		self:drawGroundedShadow( -- 1093
+			fgDraw, -- 1093
+			assets, -- 1093
+			"shadow_target_" .. tostring(index), -- 1093
+			cx, -- 1093
+			by, -- 1093
+			by, -- 1093
+			W * 1.1, -- 1093
+			0, -- 1093
+			targetLayer, -- 1093
+			dScale, -- 1093
+			false -- 1093
+		) -- 1093
+		local angle = not e.alive and f * 62 or (e.hitT > 0 and f * 18 or 0) -- 1094
+		local tint = (e.hitT > 0 or not e.alive) and Color(238, 196, 174, 255) or Color(255, 255, 255, 255) -- 1095
+		assets:tryPlacePath( -- 1096
+			"assets/art/props_ming.clip|target_dummy", -- 1096
+			"actor_target_" .. tostring(index), -- 1096
+			cx, -- 1096
+			by, -- 1096
+			H * 0.82, -- 1096
+			H * 0.96, -- 1096
+			{ -- 1096
+				anchorX = 0.5, -- 1097
+				anchorY = 0, -- 1098
+				preserveAspect = true, -- 1099
+				angle = angle, -- 1100
+				color = tint, -- 1101
+				opacity = e.alive and 1 or 0.76, -- 1102
+				layer = targetLayer -- 1103
+			} -- 1103
+		) -- 1103
+		return -- 1105
+	end -- 1105
+	local enemyLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1108
+	if e.alive then -- 1108
+		self:drawGroundedShadow( -- 1110
+			fgDraw, -- 1110
+			assets, -- 1110
+			"shadow_enemy_" .. tostring(index), -- 1110
+			cx, -- 1110
+			by, -- 1110
+			by, -- 1110
+			W * 1.05, -- 1110
+			0, -- 1110
+			enemyLayer, -- 1110
+			dScale, -- 1110
+			false -- 1110
+		) -- 1110
+	else -- 1110
+		assets:tryPlace( -- 1112
+			"dp_shadow_contact", -- 1112
+			"shadow_enemy_" .. tostring(index), -- 1112
+			cx, -- 1112
+			by + 1, -- 1112
+			math.max(18, W * 1.65), -- 1112
+			math.max(6, W * 0.42), -- 1112
+			{layer = enemyLayer - 1, opacity = 0.56} -- 1112
+		) -- 1112
+	end -- 1112
+	local moving = (es and es.speed or 0) > 5 -- 1118
+	local walkStep4 = math.floor((es and es.walkCycle or 0) * 4) % 4 -- 1119
+	local hitFlash = es ~= nil and es.hitFlash or 0 -- 1120
+	local dtDeath = es and es.deathTime or 1 -- 1121
+	local jitterX = (e.hitT > 0 or not e.alive and dtDeath < 0.12) and es ~= nil and math.sin(es.hitJitterPhase) * 2.2 * dScale or 0 -- 1122
+	local breathY = e.alive and not moving and e.hitT <= 0 and 1 + math.sin(self.animTime * 2.4 + (es and es.idlePhase or index)) * 0.012 or 1 -- 1125
+	local knockX = (e.hitT > 0 and -f * cam:len(3.8 * math.max(0.3, hitFlash)) * dScale or 0) + jitterX -- 1128
+	local hitAngle = e.hitT > 0 and -f * 6 or 0 -- 1129
+	local dShade = cam:depthShade(depth, depthEnabled) -- 1130
+	local shadeMul = depthEnabled and depth > 6 and math.min(1, dShade + 0.06) or 1 -- 1131
+	local baseTone = math.floor(255 * shadeMul + 0.5) -- 1132
+	local enemyClip = "" -- 1133
+	local enemyTint = hitFlash > 0.7 and Color(255, 248, 240, 255) or (hitFlash > 0.12 and Color( -- 1134
+		255, -- 1137
+		math.floor(218 - 44 * hitFlash + 0.5), -- 1137
+		math.floor(192 - 52 * hitFlash + 0.5), -- 1137
+		255 -- 1137
+	) or Color( -- 1137
+		baseTone, -- 1138
+		baseTone, -- 1138
+		math.min(255, baseTone + (depthEnabled and depth > 6 and 8 or 0)), -- 1138
+		255 -- 1138
+	)) -- 1138
+	local drawHeight = H * 1.01 -- 1139
+	local cleaving = false -- 1140
+	local cleaveFrac = 0 -- 1141
+	local function pickDeathClip(hitClip, fallClips) -- 1144
+		if dtDeath < 0.085 then -- 1144
+			return hitClip -- 1145
+		end -- 1145
+		if dtDeath < 0.185 then -- 1145
+			return fallClips[1] -- 1146
+		end -- 1146
+		if dtDeath < 0.295 then -- 1146
+			return fallClips[2] -- 1147
+		end -- 1147
+		return EN_GUN_DOWN_CLIP -- 1148
+	end -- 1144
+	if e.kind == "shield" and ((e.shieldHp or 0) > 0 or not e.alive or e.hitT > 0) then -- 1144
+		if not e.alive then -- 1144
+			enemyClip = pickDeathClip(EN_SHD_HIT_CLIP, EN_SHD_FALL_CLIPS) -- 1153
+		elseif e.hitT > 0 then -- 1153
+			enemyClip = EN_SHD_HIT_CLIP -- 1155
+		elseif e.warnT > 0 then -- 1155
+			enemyClip = e.warnT > 14 and EN_SHD_BASH_ANTIC_CLIP or EN_SHD_BASH_CLIP -- 1157
+		elseif moving then -- 1157
+			enemyClip = EN_SHD_WALK_CLIPS[walkStep4 + 1] -- 1159
+		else -- 1159
+			enemyClip = EN_SHD_IDLE_CLIP -- 1161
+		end -- 1161
+		if e.alive and (e.shieldHp or 2) <= 1 and hitFlash <= 0.12 then -- 1161
+			enemyTint = Color( -- 1164
+				math.floor(238 * shadeMul + 0.5), -- 1164
+				math.floor(198 * shadeMul + 0.5), -- 1164
+				math.floor(174 * shadeMul + 0.5), -- 1164
+				255 -- 1164
+			) -- 1164
+		end -- 1164
+	elseif e.kind == "breaker" then -- 1164
+		drawHeight = H * 1.03 -- 1167
+		if not e.alive then -- 1167
+			enemyClip = pickDeathClip(EN_BRK_HIT_CLIP, EN_BRK_FALL_CLIPS) -- 1169
+		elseif e.hitT > 0 then -- 1169
+			enemyClip = EN_BRK_HIT_CLIP -- 1171
+		elseif (e.swingT or 0) > 0 then -- 1171
+			local st = es and es.swingTime or 0 -- 1173
+			if st < 0.09 then -- 1173
+				enemyClip = EN_BRK_WINDUP_CLIP -- 1175
+			elseif st < 0.17 then -- 1175
+				enemyClip = EN_BRK_WINDUP_PEAK_CLIP -- 1177
+			elseif st < 0.28 then -- 1177
+				cleaving = true -- 1179
+				cleaveFrac = math.min(1, (st - 0.17) / 0.11) -- 1180
+				enemyClip = EN_BRK_CLEAVE_CLIP -- 1181
+			else -- 1181
+				enemyClip = EN_BRK_RECOVER_CLIP -- 1183
+			end -- 1183
+		elseif e.warnT > 0 then -- 1183
+			enemyClip = e.warnT <= 12 and EN_BRK_WINDUP_PEAK_CLIP or EN_BRK_WINDUP_CLIP -- 1186
+		elseif moving then -- 1186
+			enemyClip = EN_BRK_WALK_CLIPS[walkStep4 + 1] -- 1188
+		else -- 1188
+			enemyClip = EN_BRK_WALK_CLIPS[1] -- 1190
+		end -- 1190
+	elseif e.kind == "leader" then -- 1190
+		drawHeight = H * 1.04 -- 1193
+		if not e.alive then -- 1193
+			enemyClip = pickDeathClip(EN_LDR_HIT_CLIP, EN_LDR_FALL_CLIPS) -- 1195
+		elseif e.hitT > 0 then -- 1195
+			enemyClip = EN_LDR_HIT_CLIP -- 1197
+		elseif e.warnT > 0 then -- 1197
+			enemyClip = e.warnT <= 6 and EN_LDR_FIRE_CLIP or EN_LDR_AIM_CLIP -- 1199
+		elseif moving then -- 1199
+			enemyClip = EN_LDR_WALK_CLIPS[walkStep4 + 1] -- 1201
+		else -- 1201
+			enemyClip = EN_LDR_IDLE_CLIP -- 1203
+		end -- 1203
+	else -- 1203
+		if not e.alive then -- 1203
+			enemyClip = pickDeathClip(EN_GUN_HIT_CLIP, EN_GUN_FALL_CLIPS) -- 1207
+		elseif e.hitT > 0 then -- 1207
+			enemyClip = EN_GUN_HIT_CLIP -- 1209
+		elseif e.warnT > 0 then -- 1209
+			enemyClip = e.warnT <= 6 and EN_GUN_FIRE_CLIP or EN_GUN_AIM_CLIP -- 1211
+		elseif moving then -- 1211
+			enemyClip = EN_GUN_WALK_CLIPS[walkStep4 + 1] -- 1213
+		else -- 1213
+			enemyClip = EN_GUN_IDLE_CLIP -- 1215
+		end -- 1215
+	end -- 1215
+	if enemyClip ~= "" and assets:tryPlacePath( -- 1215
+		enemyClip, -- 1220
+		"actor_enemy_" .. tostring(index), -- 1221
+		cx + knockX, -- 1222
+		by, -- 1223
+		drawHeight, -- 1224
+		drawHeight, -- 1225
+		{ -- 1226
+			anchorX = 0.5, -- 1227
+			anchorY = 0, -- 1228
+			preserveAspect = true, -- 1229
+			facing = f, -- 1230
+			angle = hitAngle, -- 1231
+			scaleYMul = breathY, -- 1232
+			color = enemyTint, -- 1233
+			opacity = e.alive and 1 or (dtDeath > 0.3 and 0.78 or 0.94), -- 1234
+			layer = enemyLayer -- 1235
+		} -- 1235
+	) then -- 1235
+		if e.kind == "leader" and e.alive then -- 1235
+			self.ribbons:updateAndDrawLeader( -- 1239
+				fgDraw, -- 1240
+				cam, -- 1240
+				self.lastRibbonDt, -- 1240
+				index, -- 1240
+				worldX, -- 1240
+				e.y, -- 1240
+				e.h, -- 1240
+				depth, -- 1240
+				f, -- 1240
+				dScale, -- 1240
+				shadeMul, -- 1240
+				1 -- 1240
+			) -- 1240
+		end -- 1240
+		if hitFlash > 0.35 then -- 1240
+			fillRadialGlow( -- 1244
+				fgGlow, -- 1244
+				cx + knockX, -- 1244
+				by + H * 0.54, -- 1244
+				H * 0.36, -- 1244
+				H * 0.4, -- 1244
+				Color( -- 1245
+					255, -- 1245
+					232, -- 1245
+					198, -- 1245
+					math.floor(92 * hitFlash + 0.5) -- 1245
+				), -- 1245
+				Color(214, 72, 52, 0), -- 1245
+				12 -- 1245
+			) -- 1245
+		end -- 1245
+		if cleaving then -- 1245
+			local smFade = 1 - cleaveFrac * 0.65 -- 1249
+			local arcX = cx + f * cam:len(14) * dScale -- 1250
+			local arcY = by + H * 0.55 -- 1251
+			local rOuter = cam:len(26) * dScale -- 1252
+			local rInner = cam:len(20) * dScale -- 1253
+			fgGlow:drawArc( -- 1254
+				Vec2(arcX, arcY), -- 1254
+				rOuter, -- 1254
+				f > 0 and -56 or 124, -- 1254
+				f > 0 and 64 or 244, -- 1254
+				3.6 * smFade, -- 1254
+				toColor(PALETTE.sealRedBright, 225 * smFade) -- 1254
+			) -- 1254
+			fgGlow:drawArc( -- 1255
+				Vec2(arcX, arcY), -- 1255
+				rInner, -- 1255
+				f > 0 and -46 or 134, -- 1255
+				f > 0 and 54 or 234, -- 1255
+				2 * smFade, -- 1255
+				toColor(PALETTE.amberCore, 210 * smFade) -- 1255
+			) -- 1255
+		end -- 1255
+		if e.alive and e.warnT > 0 then -- 1255
+			self:drawEnemyWarning( -- 1258
+				fgGlow, -- 1258
+				e, -- 1258
+				p, -- 1258
+				cam, -- 1258
+				f -- 1258
+			) -- 1258
+		end -- 1258
+		return -- 1260
+	end -- 1260
+	local slot = "enemy_idle" -- 1263
+	if not e.alive then -- 1263
+		slot = "enemy_down" -- 1264
+	elseif e.hitT > 0 then -- 1264
+		slot = "enemy_hit" -- 1265
+	elseif e.warnT > 0 then -- 1265
+		slot = "enemy_aim" -- 1266
+	end -- 1266
+	local height = e.alive and H or H * 0.24 -- 1267
+	if assets:tryPlace( -- 1267
+		slot, -- 1268
+		"actor_enemy_" .. tostring(index), -- 1268
+		cx, -- 1268
+		by, -- 1268
+		W, -- 1268
+		height, -- 1268
+		{facing = f, opacity = e.alive and 1 or 0.78, layer = enemyLayer} -- 1268
+	) then -- 1268
+		if e.alive then -- 1268
+			self:drawEnemyArchetypeGear( -- 1272
+				fgDraw, -- 1272
+				fgGlow, -- 1272
+				assets, -- 1272
+				e, -- 1272
+				index, -- 1272
+				cx, -- 1272
+				by, -- 1272
+				H, -- 1272
+				f, -- 1272
+				cam, -- 1272
+				enemyLayer + 1 -- 1272
+			) -- 1272
+			if e.warnT > 0 then -- 1272
+				self:drawEnemyWarning( -- 1273
+					fgGlow, -- 1273
+					e, -- 1273
+					p, -- 1273
+					cam, -- 1273
+					f -- 1273
+				) -- 1273
+			end -- 1273
+		end -- 1273
+		return -- 1275
+	end -- 1275
+	if e.alive then -- 1275
+		fgDraw:drawRect( -- 1278
+			Rect(cx - W * 0.4, by, W * 0.8, height), -- 1278
+			Color(96, 56, 48, 220) -- 1278
+		) -- 1278
+	end -- 1278
+end -- 1070
+function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 1282
+	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 1282
+		local shX = cx + f * cam:len(13) -- 1296
+		local cracked = (e.shieldHp or 2) <= 1 -- 1297
+		if not assets:tryPlace( -- 1297
+			"fe_gear_rattan_shield", -- 1298
+			"enemy_shield_" .. tostring(index), -- 1298
+			shX, -- 1298
+			by + H * 0.44, -- 1298
+			cam:len(22), -- 1298
+			H * 0.64, -- 1298
+			{ -- 1298
+				facing = f, -- 1299
+				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 1300
+				layer = layer -- 1301
+			} -- 1301
+		) then -- 1301
+			local shW = math.max( -- 1303
+				5, -- 1303
+				cam:len(8) -- 1303
+			) -- 1303
+			fgDraw:drawRect( -- 1304
+				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 1304
+				Color(96, 66, 42, 250), -- 1304
+				1.3, -- 1304
+				Color(168, 174, 180, 230) -- 1304
+			) -- 1304
+		end -- 1304
+		if cracked then -- 1304
+			fgDraw:drawSegment( -- 1307
+				Vec2( -- 1307
+					shX - cam:len(4), -- 1307
+					by + H * 0.3 -- 1307
+				), -- 1307
+				Vec2( -- 1307
+					shX + cam:len(4), -- 1307
+					by + H * 0.56 -- 1307
+				), -- 1307
+				1.4, -- 1307
+				Color(24, 18, 16, 235) -- 1307
+			) -- 1307
+		end -- 1307
+	elseif e.kind == "breaker" then -- 1307
+		local swing = (e.swingT or 0) > 0 -- 1310
+		local handleX0 = cx - f * cam:len(4) -- 1311
+		local handleY0 = by + H * 0.44 -- 1312
+		local tipX = cx + f * cam:len(swing and 26 or 19) -- 1313
+		local tipY = by + H * (swing and 0.46 or 0.78) -- 1314
+		fgDraw:drawSegment( -- 1315
+			Vec2(handleX0, handleY0), -- 1315
+			Vec2(tipX, tipY), -- 1315
+			math.max( -- 1315
+				2.2, -- 1315
+				cam:len(3) -- 1315
+			), -- 1315
+			Color(98, 66, 44, 255) -- 1315
+		) -- 1315
+		fgDraw:drawPolygon( -- 1316
+			{ -- 1316
+				Vec2( -- 1317
+					tipX - f * cam:len(3), -- 1317
+					tipY - cam:len(4) -- 1317
+				), -- 1317
+				Vec2( -- 1318
+					tipX + f * cam:len(9), -- 1318
+					tipY - cam:len(1) -- 1318
+				), -- 1318
+				Vec2( -- 1319
+					tipX + f * cam:len(7), -- 1319
+					tipY + cam:len(9) -- 1319
+				), -- 1319
+				Vec2( -- 1320
+					tipX - f * cam:len(2), -- 1320
+					tipY + cam:len(6) -- 1320
+				) -- 1320
+			}, -- 1320
+			Color(148, 154, 162, 250), -- 1321
+			1, -- 1321
+			Color(224, 228, 232, 220) -- 1321
+		) -- 1321
+		if swing then -- 1321
+			fgGlow:drawArc( -- 1323
+				Vec2( -- 1323
+					cx + f * cam:len(10), -- 1323
+					by + H * 0.56 -- 1323
+				), -- 1323
+				cam:len(18), -- 1323
+				f > 0 and -40 or 140, -- 1323
+				f > 0 and 50 or 230, -- 1323
+				1.8, -- 1323
+				toColor(PALETTE.rouge, 195) -- 1323
+			) -- 1323
+		end -- 1323
+	elseif e.kind == "leader" then -- 1323
+		local topY = by + H * 1.02 -- 1326
+		fgDraw:drawSegment( -- 1327
+			Vec2(cx, topY), -- 1327
+			Vec2( -- 1327
+				cx - f * cam:len(10), -- 1327
+				topY + cam:len(9) -- 1327
+			), -- 1327
+			2.2, -- 1327
+			toColor(PALETTE.rouge, 240) -- 1327
+		) -- 1327
+		fgDraw:drawDot( -- 1328
+			Vec2( -- 1328
+				cx - f * cam:len(10), -- 1328
+				topY + cam:len(9) -- 1328
+			), -- 1328
+			2.6, -- 1328
+			toColor(PALETTE.crimsonCore, 235) -- 1328
+		) -- 1328
+	end -- 1328
+end -- 1282
+function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 1333
+	local s = p.room.scavenger -- 1340
+	if s == nil then -- 1340
+		return -- 1341
+	end -- 1341
+	local cx = cam:sx(p.scavX) -- 1342
+	local by = cam:sy(s.y) -- 1343
+	local H = cam:len(s.h) -- 1344
+	local W = cam:len(26) -- 1345
+	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 1346
+	local alert = p.scavChase or p.scavSee > 0 -- 1348
+	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 1349
+	local eyeY = by + H * 0.8 -- 1350
+	local coneLen = cam:len(alert and 155 or 115) -- 1351
+	fgGlow:drawVertices({ -- 1352
+		{ -- 1353
+			Vec2(cx + f * 6, eyeY), -- 1353
+			toColor(coneCol, alert and 78 or 34) -- 1353
+		}, -- 1353
+		{ -- 1354
+			Vec2(cx + f * coneLen, by + H * 1.05), -- 1354
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1354
+		}, -- 1354
+		{ -- 1355
+			Vec2(cx + f * coneLen, by + 4), -- 1355
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1355
+		} -- 1355
+	}) -- 1355
+	local scavClip = SCAV_WALK_CLIPS[1] -- 1358
+	local frame = 0 -- 1359
+	local beat4 = math.floor(self.anim.scavCycle * 4) % 4 -- 1360
+	if p.scavState == "turn" then -- 1360
+		scavClip = SCAV_TURN_CLIP -- 1362
+		frame = 2 -- 1363
+	elseif p.scavState == "chase" then -- 1363
+		scavClip = SCAV_RUN_CLIPS[beat4 + 1] -- 1365
+		frame = 3 -- 1366
+	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 1366
+		scavClip = SCAV_WALK_CLIPS[beat4 + 1] -- 1368
+		frame = beat4 % 2 -- 1369
+	end -- 1369
+	local scavBreath = (p.scavState == "stall" or p.scavState == "turn") and 1 + math.sin(self.animTime * 2.5) * 0.012 or 1 -- 1371
+	self:drawGroundedShadow( -- 1374
+		fgDraw, -- 1374
+		assets, -- 1374
+		"shadow_scav", -- 1374
+		cx, -- 1374
+		by, -- 1374
+		by, -- 1374
+		W * 0.96, -- 1374
+		0, -- 1374
+		3, -- 1374
+		1, -- 1374
+		false -- 1374
+	) -- 1374
+	if assets:tryPlacePath( -- 1374
+		scavClip, -- 1375
+		"actor_scav", -- 1375
+		cx, -- 1375
+		by, -- 1375
+		H, -- 1375
+		H, -- 1375
+		{ -- 1375
+			anchorX = 0.5, -- 1376
+			anchorY = 0, -- 1377
+			preserveAspect = true, -- 1378
+			facing = f, -- 1379
+			scaleYMul = scavBreath, -- 1380
+			layer = 3 -- 1381
+		} -- 1381
+	) or assets:tryPlace( -- 1381
+		"scavenger", -- 1382
+		"actor_scav", -- 1382
+		cx, -- 1382
+		by, -- 1382
+		W, -- 1382
+		H, -- 1382
+		{facing = f, frame = frame, layer = 3} -- 1382
+	) then -- 1382
+		local indY = by + H + 16 -- 1383
+		if p.scavChase then -- 1383
+			drawDiamond( -- 1385
+				fgGlow, -- 1385
+				cx, -- 1385
+				indY, -- 1385
+				8, -- 1385
+				11, -- 1385
+				toColor(PALETTE.crimson, 240), -- 1385
+				1.4, -- 1385
+				toColor(PALETTE.crimsonCore) -- 1385
+			) -- 1385
+		elseif p.scavSee > 0 then -- 1385
+			local frac = math.min(1, p.scavSee / 24) -- 1387
+			fgGlow:drawArc( -- 1388
+				Vec2(cx, indY), -- 1388
+				10, -- 1388
+				90, -- 1388
+				90 - 360 * frac, -- 1388
+				2.2, -- 1388
+				toColor(PALETTE.crimson, 235) -- 1388
+			) -- 1388
+			fgGlow:drawDot( -- 1389
+				Vec2(cx, indY), -- 1389
+				2.8, -- 1389
+				toColor(PALETTE.amber) -- 1389
+			) -- 1389
+		elseif p.scavState == "turn" then -- 1389
+			drawDiamond( -- 1391
+				fgGlow, -- 1391
+				cx, -- 1391
+				indY, -- 1391
+				5.5, -- 1391
+				7.5, -- 1391
+				toColor(PALETTE.amber, 220) -- 1391
+			) -- 1391
+		end -- 1391
+		return -- 1393
+	end -- 1393
+	fgDraw:drawRect( -- 1395
+		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1395
+		Color(56, 52, 46, 220) -- 1395
+	) -- 1395
+end -- 1333
+function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 1399
+	local cx = cam:sx(p.dogX) -- 1406
+	local by = cam:sy(0) -- 1407
+	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 1408
+	local W = cam:len(34) -- 1409
+	local H = cam:len(28) -- 1410
+	local dogClip = DOG_WALK_CLIPS[1] -- 1412
+	local frame = 0 -- 1413
+	if p.dogState == "ear" then -- 1413
+		dogClip = DOG_ALERT_CLIP -- 1415
+		frame = 1 -- 1416
+	elseif p.dogState == "sniff" then -- 1416
+		dogClip = DOG_WALK_CLIPS[1] -- 1418
+		frame = 3 -- 1419
+	elseif p.dogState == "chase" then -- 1419
+		local beat6 = math.floor(self.anim.dogCycle * 6) % 6 -- 1421
+		dogClip = DOG_RUN_CLIPS[beat6 + 1] -- 1422
+		frame = beat6 % 2 == 0 and 0 or 2 -- 1423
+	elseif p.dogState == "patrol" or p.dogState == "back" then -- 1423
+		local beat4 = math.floor(self.anim.dogCycle * 4) % 4 -- 1425
+		dogClip = DOG_WALK_CLIPS[beat4 + 1] -- 1426
+		frame = beat4 % 2 == 0 and 0 or 2 -- 1427
+	end -- 1427
+	local dogH = H * 1.12 -- 1429
+	self:drawGroundedShadow( -- 1430
+		fgDraw, -- 1430
+		assets, -- 1430
+		"shadow_dog", -- 1430
+		cx, -- 1430
+		by, -- 1430
+		by, -- 1430
+		W * 0.92, -- 1430
+		0, -- 1430
+		3, -- 1430
+		1, -- 1430
+		false -- 1430
+	) -- 1430
+	if assets:tryPlacePath( -- 1430
+		dogClip, -- 1431
+		"actor_dog", -- 1431
+		cx, -- 1431
+		by, -- 1431
+		dogH, -- 1431
+		dogH, -- 1431
+		{ -- 1431
+			anchorX = 0.5, -- 1432
+			anchorY = 0, -- 1433
+			preserveAspect = true, -- 1434
+			facing = f, -- 1435
+			layer = 3 -- 1436
+		} -- 1436
+	) or assets:tryPlace( -- 1436
+		"dog", -- 1437
+		"actor_dog", -- 1437
+		cx, -- 1437
+		by, -- 1437
+		W, -- 1437
+		H, -- 1437
+		{facing = f, frame = frame, layer = 3} -- 1437
+	) then -- 1437
+		local alert = p.dogState == "ear" or p.dogState == "chase" -- 1438
+		if alert then -- 1438
+			local hx = cx + f * W * 0.34 -- 1440
+			local hy = by + H * 0.86 -- 1441
+			local r = 10 + self.animTime * 40 % 22 -- 1442
+			fgGlow:drawArc( -- 1443
+				Vec2(hx, hy + 8), -- 1443
+				r, -- 1443
+				35, -- 1443
+				145, -- 1443
+				1.6, -- 1443
+				toColor(PALETTE.crimson, 200 * (1 - r / 34)) -- 1443
+			) -- 1443
+		end -- 1443
+		return -- 1445
+	end -- 1445
+	fgDraw:drawRect( -- 1447
+		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1447
+		Color(38, 42, 48, 220) -- 1447
+	) -- 1447
+end -- 1399
+return ____exports -- 1399

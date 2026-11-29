@@ -2,12 +2,12 @@
 
 明初温州宁村所遇袭。你先扮演戍卒周戍，护送八岁的妹妹小满穿过街市，在城门断后。守点结束时，周戍若还剩至少八成生命，就能背起妹妹，走过五段山道；否则由小满独自潜行，循灯去找北塔。
 
-**[下载 v0.1.0 公开试玩版](https://github.com/hxsx1016/dora-game/releases/tag/v0.1.0)**
+**[下载最新公开试玩版](https://github.com/hxsx1016/dora-game/releases/latest)**
 
 | 设备 | 下载与启动 |
 | --- | --- |
 | Windows 10/11 x64 · 键鼠 | 完整解压 `windows-x64.zip` 结尾的标准包，双击根目录的 `WestwardWatch.exe`。若 Direct3D 12 初始化失败，改用 `windows-x64-opengl.zip` 结尾的兼容包。 |
-| 浏览器 · 键鼠、触屏或手柄 | 下载 `WestwardWatch-v0.1.0-web-html.zip`。完整解压后，用浏览器打开根目录的 `index.html`。 |
+| 浏览器 · 键鼠、触屏或手柄 | 下载文件名以 `-web-html.zip` 结尾的压缩包。完整解压后，用浏览器打开根目录的 `index.html`。 |
 | Android | 手机选文件名含 `android` 的触屏 APK，横屏掌机选 `handheld-arm64` 版，可用手柄或触屏。 |
 | Dora SSR | 解压 `dora-source.zip` 结尾的源码包，用 Dora SSR 打开项目并运行随包的 `init.lua`。 |
 

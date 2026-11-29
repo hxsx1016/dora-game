@@ -119,33 +119,51 @@ def build_scavenger():
     head.set(3, 2, 4, EYE_DIM, "glow")
     head.paint_box(0, 4, 4, 4, 0, 4, COAT_RIM)  # hood rim
 
-    arm_l = g(-1.0, -8.0, -1.0)
-    arm_l.fill(0, 1, 1, 7, 0, 1, COAT)
-    arm_l.fill(0, 1, 0, 0, 0, 1, SKIN_DK)
+    arm_l = g(-1.0, -4.0, -1.0)
+    arm_l.fill(0, 1, 0, 3, 0, 1, COAT)
+    forearm_l = g(-1.0, -4.0, -1.0)
+    forearm_l.fill(0, 1, 1, 3, 0, 1, COAT)
+    forearm_l.fill(0, 1, 0, 0, 0, 1, SKIN_DK)
 
-    arm_r = g(-1.0, -8.0, -1.0)
-    arm_r.fill(0, 1, 1, 7, 0, 1, COAT)
-    arm_r.fill(0, 1, 0, 0, 0, 1, SKIN_DK)
+    arm_r = g(-1.0, -4.0, -1.0)
+    arm_r.fill(0, 1, 0, 3, 0, 1, COAT)
+    forearm_r = g(-1.0, -4.0, -1.0)
+    forearm_r.fill(0, 1, 1, 3, 0, 1, COAT)
+    forearm_r.fill(0, 1, 0, 0, 0, 1, SKIN_DK)
 
-    def make_leg():
-        lg = g(-1.5, -12.0, -1.5)
-        lg.fill(0, 2, 3, 11, 0, 2, COAT_SH)
-        lg.fill(0, 2, 0, 2, 0, 3, BOOT)        # prominent heavy boot extending +Z toe!
-        lg.paint_box(0, 2, 0, 0, 0, 3, BOOT_RIM)  # bright sole rim for under-table shoe readability!
-        lg.set(1, 1, 3, BOOT_RIM)              # toe tip highlight
+    def make_thigh():
+        lg = g(-1.5, -6.0, -1.5)
+        lg.fill(0, 2, 0, 5, 0, 2, COAT_SH)
         return lg
 
-    parts = {"torso": torso, "head": head, "arm_L": arm_l, "arm_R": arm_r,
-             "leg_L": make_leg(), "leg_R": make_leg()}
+    def make_shin():
+        sh = g(-1.5, -6.0, -1.5)
+        sh.fill(0, 2, 3, 5, 0, 2, COAT_SH)
+        sh.fill(0, 2, 0, 2, 0, 3, BOOT)          # prominent heavy boot extending +Z toe!
+        sh.paint_box(0, 2, 0, 0, 0, 3, BOOT_RIM)  # bright sole rim for under-table shoe readability!
+        sh.set(1, 1, 3, BOOT_RIM)                 # toe tip highlight
+        return sh
+
+    parts = {
+        "torso": torso, "head": head,
+        "arm_L": arm_l, "forearm_L": forearm_l,
+        "arm_R": arm_r, "forearm_R": forearm_r,
+        "leg_L": make_thigh(), "shin_L": make_shin(),
+        "leg_R": make_thigh(), "shin_R": make_shin(),
+    }
     hierarchy = [
         ("root", None, (0, 0, 0), None),
         ("pelvis", None, (0, 12.0 * vs, 0), "root"),
         ("torso", "torso", (0, 0, 0), "pelvis"),
         ("head", "head", (0, 9.6 * vs, 0.8 * vs), "torso"),
         ("arm_L", "arm_L", (-4.2 * vs, 8.2 * vs, 0), "torso"),
+        ("forearm_L", "forearm_L", (0, -4.0 * vs, 0), "arm_L"),
         ("arm_R", "arm_R", (4.2 * vs, 8.2 * vs, 0), "torso"),
+        ("forearm_R", "forearm_R", (0, -4.0 * vs, 0), "arm_R"),
         ("leg_L", "leg_L", (-1.8 * vs, 0, 0), "pelvis"),
+        ("shin_L", "shin_L", (0, -6.0 * vs, 0), "leg_L"),
         ("leg_R", "leg_R", (1.8 * vs, 0, 0), "pelvis"),
+        ("shin_R", "shin_R", (0, -6.0 * vs, 0), "leg_R"),
     ]
 
     def make_anims(nodes):
@@ -158,37 +176,66 @@ def build_scavenger():
                     mp.setdefault(k, []).append(v)
             out.append((name, [(nodes[nk], p, ts, vs_) for (nk, p), vs_ in mp.items()]))
 
-        clip("idle", 2.0, 7, lambda u: {
-            ("torso", "rotation"): q(14.0 + math.sin(u * 2 * math.pi) * 2.0, 0, 0),
-            ("head", "rotation"): q(-8.0, math.sin(u * 2 * math.pi) * 6.0, 0),
-            ("leg_L", "rotation"): q(0, 0, 0), ("leg_R", "rotation"): q(0, 0, 0),
-            ("arm_L", "rotation"): q(-10, 0, 4), ("arm_R", "rotation"): q(-10, 0, -4),
+        def scav_leg(phase, amp, knee_amp):
+            s = math.sin(phase)
+            c = math.cos(phase)
+            return -s * amp, max(0.0, c) * knee_amp + max(0.0, -c) * 10.0
+
+        clip("idle", 2.0, 9, lambda u: {
+            ("pelvis", "translation"): (0, 12.0 * vs + math.sin(u * 2 * math.pi) * 0.005, 0),
+            ("torso", "rotation"): q(16.0 + math.sin(u * 2 * math.pi) * 2.4, 0, 0),
+            ("head", "rotation"): q(-10.0, math.sin(u * 2 * math.pi) * 8.0, 0),
+            ("leg_L", "rotation"): q(-4, 0, 0), ("shin_L", "rotation"): q(8, 0, 0),
+            ("leg_R", "rotation"): q(4, 0, 0), ("shin_R", "rotation"): q(6, 0, 0),
+            ("arm_L", "rotation"): q(-10, 0, 5), ("forearm_L", "rotation"): q(-22, 0, 0),
+            ("arm_R", "rotation"): q(-10, 0, -5), ("forearm_R", "rotation"): q(-22, 0, 0),
         })
-        clip("walk", 0.90, 9, lambda u: {
-            ("pelvis", "translation"): (0, 12.0 * vs + abs(math.sin(u * 2 * math.pi)) * 0.015, 0),
-            ("torso", "rotation"): q(18.0, -math.sin(u * 2 * math.pi) * 5.0, 0),
-            ("head", "rotation"): q(-12.0, math.sin(u * 2 * math.pi) * 4.0, 0),
-            ("leg_L", "rotation"): q(math.sin(u * 2 * math.pi) * 26.0, 0, 0),
-            ("leg_R", "rotation"): q(-math.sin(u * 2 * math.pi) * 26.0, 0, 0),
-            ("arm_L", "rotation"): q(-math.sin(u * 2 * math.pi) * 18.0 - 8.0, 0, 5),
-            ("arm_R", "rotation"): q(math.sin(u * 2 * math.pi) * 18.0 - 8.0, 0, -5),
+        def scav_walk(u):
+            a = u * 2 * math.pi
+            s = math.sin(a)
+            bob = -math.cos(2 * a)
+            lh, lk = scav_leg(a, 28.0, 40.0)
+            rh, rk = scav_leg(a + math.pi, 28.0, 40.0)
+            return {
+                ("pelvis", "translation"): (0, 12.0 * vs + bob * 0.014 - 0.008, 0),
+                ("pelvis", "rotation"): q(0, s * 6.0, -s * 3.5),
+                ("torso", "rotation"): q(20.0 + bob * 2.0, -s * 7.0, s * 3.0),
+                ("head", "rotation"): q(-14.0, s * 5.0, 0),
+                ("leg_L", "rotation"): q(lh, 0, 0), ("shin_L", "rotation"): q(lk, 0, 0),
+                ("leg_R", "rotation"): q(rh, 0, 0), ("shin_R", "rotation"): q(rk, 0, 0),
+                ("arm_L", "rotation"): q(s * 20.0 - 8.0, 0, 6),
+                ("forearm_L", "rotation"): q(-26.0 - max(0.0, -s) * 16.0, 0, 0),
+                ("arm_R", "rotation"): q(-s * 20.0 - 8.0, 0, -6),
+                ("forearm_R", "rotation"): q(-26.0 - max(0.0, s) * 16.0, 0, 0),
+            }
+        clip("walk", 0.88, 13, scav_walk)
+        clip("turn", 0.55, 9, lambda u: {
+            ("torso", "rotation"): q(11.0, math.sin(u * math.pi) * 18.0, 0),
+            ("head", "rotation"): q(-10.0, math.sin(u * math.pi) * 38.0, 0),
+            ("leg_L", "rotation"): q(-6 * math.sin(u * math.pi), 0, 0), ("shin_L", "rotation"): q(14 * math.sin(u * math.pi), 0, 0),
+            ("leg_R", "rotation"): q(6 * math.sin(u * math.pi), 0, 0), ("shin_R", "rotation"): q(10 * math.sin(u * math.pi), 0, 0),
+            ("arm_L", "rotation"): q(-24 * math.sin(u * math.pi), 0, 12), ("forearm_L", "rotation"): q(-34 * math.sin(u * math.pi) - 16, 0, 0),
+            ("arm_R", "rotation"): q(-24 * math.sin(u * math.pi), 0, -12), ("forearm_R", "rotation"): q(-34 * math.sin(u * math.pi) - 16, 0, 0),
         })
-        clip("turn", 0.55, 7, lambda u: {
-            ("torso", "rotation"): q(10.0, math.sin(u * math.pi) * 16.0, 0),
-            ("head", "rotation"): q(-10.0, math.sin(u * math.pi) * 34.0, 0),
-            ("leg_L", "rotation"): q(0, 0, 0), ("leg_R", "rotation"): q(0, 0, 0),
-            ("arm_L", "rotation"): q(-24 * math.sin(u * math.pi), 0, 10),
-            ("arm_R", "rotation"): q(-24 * math.sin(u * math.pi), 0, -10),
-        })
-        clip("chase", 0.50, 9, lambda u: {
-            ("pelvis", "translation"): (0, 12.0 * vs + abs(math.sin(u * 2 * math.pi)) * 0.025, 0),
-            ("torso", "rotation"): q(26.0, -math.sin(u * 2 * math.pi) * 10.0, 0),
-            ("head", "rotation"): q(-18.0, 0, 0),
-            ("leg_L", "rotation"): q(math.sin(u * 2 * math.pi) * 42.0, 0, 0),
-            ("leg_R", "rotation"): q(-math.sin(u * 2 * math.pi) * 42.0, 0, 0),
-            ("arm_L", "rotation"): q(-math.sin(u * 2 * math.pi) * 38.0 - 20.0, 0, 10),
-            ("arm_R", "rotation"): q(math.sin(u * 2 * math.pi) * 38.0 - 20.0, 0, -10),
-        })
+        def scav_chase(u):
+            a = u * 2 * math.pi
+            s = math.sin(a)
+            bob = -math.cos(2 * a)
+            lh, lk = scav_leg(a, 44.0, 68.0)
+            rh, rk = scav_leg(a + math.pi, 44.0, 68.0)
+            return {
+                ("pelvis", "translation"): (0, 12.0 * vs + bob * 0.024 - 0.015, 0),
+                ("pelvis", "rotation"): q(0, s * 10.0, -s * 5.0),
+                ("torso", "rotation"): q(28.0 + bob * 3.0, -s * 12.0, s * 4.0),
+                ("head", "rotation"): q(-20.0, 0, 0),
+                ("leg_L", "rotation"): q(lh, 0, 0), ("shin_L", "rotation"): q(lk, 0, 0),
+                ("leg_R", "rotation"): q(rh, 0, 0), ("shin_R", "rotation"): q(rk, 0, 0),
+                ("arm_L", "rotation"): q(s * 38.0 - 18.0, 0, 12),
+                ("forearm_L", "rotation"): q(-54.0 - max(0.0, -s) * 20.0, 0, 0),
+                ("arm_R", "rotation"): q(-s * 38.0 - 18.0, 0, -12),
+                ("forearm_R", "rotation"): q(-54.0 - max(0.0, s) * 20.0, 0, 0),
+            }
+        clip("chase", 0.48, 13, scav_chase)
         return out
 
     export_voxel_rig("scavenger.glb", parts, hierarchy, make_anims, {
@@ -259,38 +306,50 @@ def build_dog():
                     mp.setdefault(k, []).append(v)
             out.append((name, [(nodes[nk], p, ts, vs_) for (nk, p), vs_ in mp.items()]))
 
-        clip("idle", 1.6, 7, lambda u: {
-            ("head", "rotation"): q(math.sin(u * 2 * math.pi) * 4.0, 0, 0),
-            ("ear_L", "rotation"): q(-10, 0, 12), ("ear_R", "rotation"): q(-10, 0, -12),
-            ("tail", "rotation"): q(20, math.sin(u * 2 * math.pi) * 18, 0),
+        clip("idle", 1.6, 9, lambda u: {
+            ("body", "translation"): (0, 8.0 * vs + math.sin(u * 2 * math.pi) * 0.004, 0),
+            ("head", "rotation"): q(math.sin(u * 2 * math.pi) * 4.0, math.sin(u * math.pi) * 4.0, 0),
+            ("ear_L", "rotation"): q(-10 + math.sin(u * 4 * math.pi) * 3, 0, 12),
+            ("ear_R", "rotation"): q(-10 - math.sin(u * 4 * math.pi) * 3, 0, -12),
+            ("tail", "rotation"): q(20, math.sin(u * 2 * math.pi) * 20, 0),
         })
-        clip("walk", 0.60, 9, lambda u: {
-            ("body", "translation"): (0, 8.0 * vs + abs(math.sin(u * 2 * math.pi)) * 0.012, 0),
-            ("head", "rotation"): q(4, 0, 0),
+        # 4-beat quadruped patrol walk with lateral spine sway and tail counterweight
+        clip("walk", 0.58, 13, lambda u: {
+            ("body", "translation"): (0, 8.0 * vs + abs(math.sin(u * 2 * math.pi)) * 0.013, 0),
+            ("body", "rotation"): q(math.sin(u * 4 * math.pi) * 2.5, math.sin(u * 2 * math.pi) * 4.0, 0),
+            ("head", "rotation"): q(4 + math.sin(u * 4 * math.pi) * 2.5, -math.sin(u * 2 * math.pi) * 3.0, 0),
             ("ear_L", "rotation"): q(-12, 0, 10), ("ear_R", "rotation"): q(-12, 0, -10),
-            ("leg_FL", "rotation"): q(math.sin(u * 2 * math.pi) * 32, 0, 0),
-            ("leg_BR", "rotation"): q(math.sin(u * 2 * math.pi) * 32, 0, 0),
-            ("leg_FR", "rotation"): q(-math.sin(u * 2 * math.pi) * 32, 0, 0),
-            ("leg_BL", "rotation"): q(-math.sin(u * 2 * math.pi) * 32, 0, 0),
+            ("tail", "rotation"): q(14, -math.sin(u * 2 * math.pi) * 14, 0),
+            ("leg_FL", "rotation"): q(math.sin(u * 2 * math.pi) * 34, 0, 0),
+            ("leg_BR", "rotation"): q(math.sin(u * 2 * math.pi + 0.55) * 34, 0, 0),
+            ("leg_FR", "rotation"): q(-math.sin(u * 2 * math.pi) * 34, 0, 0),
+            ("leg_BL", "rotation"): q(-math.sin(u * 2 * math.pi + 0.55) * 34, 0, 0),
         })
-        clip("ear", 0.50, 7, lambda u: {
-            ("head", "rotation"): q(-18, math.sin(u * math.pi) * 16, 0),
-            ("ear_L", "rotation"): q(14, 0, 4), ("ear_R", "rotation"): q(14, 0, -4),  # sharp perked ears!
-            ("tail", "rotation"): q(38, 0, 0),
+        # Sharp alert ear-snap + braced stance
+        clip("ear", 0.48, 9, lambda u: {
+            ("body", "translation"): (0, 8.0 * vs + math.sin(u * math.pi) * 0.010, 0),
+            ("body", "rotation"): q(-4 * math.sin(u * math.pi), 0, 0),
+            ("head", "rotation"): q(-22, math.sin(u * math.pi) * 18, 0),
+            ("ear_L", "rotation"): q(18, 0, 3), ("ear_R", "rotation"): q(18, 0, -3),
+            ("tail", "rotation"): q(44, 0, 0),
         })
-        clip("chase", 0.36, 9, lambda u: {
-            ("body", "translation"): (0, 8.0 * vs + math.sin(u * 2 * math.pi) * 0.024, 0),
-            ("body", "rotation"): q(math.cos(u * 2 * math.pi) * 8, 0, 0),
-            ("head", "rotation"): q(-8, 0, 0),
-            ("ear_L", "rotation"): q(-24, 0, 8), ("ear_R", "rotation"): q(-24, 0, -8),
-            ("leg_FL", "rotation"): q(math.sin(u * 2 * math.pi) * 50, 0, 0),
-            ("leg_FR", "rotation"): q(math.sin(u * 2 * math.pi + 0.5) * 50, 0, 0),
-            ("leg_BL", "rotation"): q(-math.sin(u * 2 * math.pi) * 50, 0, 0),
-            ("leg_BR", "rotation"): q(-math.sin(u * 2 * math.pi + 0.5) * 50, 0, 0),
+        # Authentic rotary hound gallop: strong spine pitch flex + staggered front/hind pairs + pinned ears
+        clip("chase", 0.34, 13, lambda u: {
+            ("body", "translation"): (0, 8.0 * vs + math.sin(u * 2 * math.pi) * 0.030, 0),
+            ("body", "rotation"): q(math.cos(u * 2 * math.pi) * 12.5, 0, 0),
+            ("head", "rotation"): q(-10 - math.cos(u * 2 * math.pi) * 5.0, 0, 0),
+            ("ear_L", "rotation"): q(-30, 0, 8), ("ear_R", "rotation"): q(-30, 0, -8),
+            ("tail", "rotation"): q(6 - math.cos(u * 2 * math.pi) * 16, 0, 0),
+            ("leg_FL", "rotation"): q(math.sin(u * 2 * math.pi) * 56, 0, 0),
+            ("leg_FR", "rotation"): q(math.sin(u * 2 * math.pi + 0.42) * 56, 0, 0),
+            ("leg_BL", "rotation"): q(-math.sin(u * 2 * math.pi + 0.25) * 56, 0, 0),
+            ("leg_BR", "rotation"): q(-math.sin(u * 2 * math.pi + 0.67) * 56, 0, 0),
         })
-        clip("sniff", 1.1, 7, lambda u: {
-            ("head", "rotation"): q(34 + math.sin(u * 4 * math.pi) * 8, math.sin(u * 2 * math.pi) * 14, 0),
+        clip("sniff", 1.05, 11, lambda u: {
+            ("body", "rotation"): q(6, 0, 0),
+            ("head", "rotation"): q(36 + math.sin(u * 6 * math.pi) * 7, math.sin(u * 2 * math.pi) * 16, 0),
             ("ear_L", "rotation"): q(-8, 0, 14), ("ear_R", "rotation"): q(-8, 0, -14),
+            ("tail", "rotation"): q(16, math.sin(u * 4 * math.pi) * 10, 0),
         })
         return out
 
@@ -352,15 +411,17 @@ def build_guard():
                     mp.setdefault(k, []).append(v)
             out.append((name, [(nodes[nk], p, ts, vs_) for (nk, p), vs_ in mp.items()]))
 
-        clip("lantern", 2.0, 7, lambda u: {
-            ("torso", "rotation"): q(4.0 + math.sin(u * 2 * math.pi) * 1.5, 0, 0),
-            ("arm_R", "rotation"): q(-78.0 + math.sin(u * 2 * math.pi) * 4.0, 0, -6),
-            ("arm_L", "rotation"): q(-12, 0, 6),
+        clip("lantern", 2.0, 9, lambda u: {
+            ("pelvis", "translation"): (0, 12.0 * vs + math.sin(u * 2 * math.pi) * 0.004, 0),
+            ("torso", "rotation"): q(4.0 + math.sin(u * 2 * math.pi) * 1.8, math.sin(u * math.pi) * 2.5, 0),
+            ("head", "rotation"): q(-2.0, math.sin(u * 2 * math.pi) * 5.0, 0),
+            ("arm_R", "rotation"): q(-78.0 + math.sin(u * 2 * math.pi) * 5.0, 0, -6),
+            ("arm_L", "rotation"): q(-12 + math.cos(u * 2 * math.pi) * 3.0, 0, 6),
         })
-        clip("write", 1.2, 7, lambda u: {
-            ("torso", "rotation"): q(18.0, 0, 0),
-            ("head", "rotation"): q(14.0, 0, 0),
-            ("arm_R", "rotation"): q(-62.0 + math.sin(u * 4 * math.pi) * 8.0, 14.0, -8.0),
+        clip("write", 1.2, 11, lambda u: {
+            ("torso", "rotation"): q(18.0 + math.sin(u * 2 * math.pi) * 1.5, -3.0, 0),
+            ("head", "rotation"): q(14.0 + math.sin(u * 4 * math.pi) * 2.0, math.sin(u * 2 * math.pi) * 4.0, 0),
+            ("arm_R", "rotation"): q(-62.0 + math.sin(u * 6 * math.pi) * 7.0, 14.0 + math.cos(u * 2 * math.pi) * 5.0, -8.0),
             ("arm_L", "rotation"): q(-54.0, -14.0, 8.0),
         })
         return out

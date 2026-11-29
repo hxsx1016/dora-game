@@ -228,5 +228,84 @@ do
 		string.format("oks=%s/%s/%s/%s/%s want=%s seen=%s", tostring(ok1), tostring(ok2), tostring(ok3), tostring(ok4), tostring(ok5), pM.wantRoom, tostring(arch.museumSeen)))
 end
 
+-- 5. 固定步长动作输入与城门交权、空村投瓶的交界。
+do
+	local dt = playmod.STEP
+	local function bufferedPeak(release, pause)
+		local p, i = new(playmod.Play, rooms.VILLAGE_ROOM), newInput()
+		p.player.y, p.player.vy, p.player.onGround = 0.25, -30, false
+		i.jump.pressed, i.jump.held = true, true
+		p:update(dt, i) -- 这一拍落地，下一拍消费跳跃
+		i.jump.pressed = false
+		if pause then
+			p.paused = true
+			p.paused = false -- 菜单暂停期间 app 不推进 Play
+		end
+		local peak = 0
+		for tick = 1, 35 do
+			i.jump.released, i.jump.held = release and tick == 1, not release
+			p:update(dt, i)
+			peak = math.max(peak, p.player.y)
+		end
+		return peak
+	end
+	local short, full = bufferedPeak(true, false), bufferedPeak(false, false)
+	check("5.1 落地缓冲保留松键，短跳低于长跳", short > 0 and short < full)
+	check("5.2 菜单暂停清掉落地前的起跳", bufferedPeak(false, true) == 0)
+
+	local p, i = new(playmod.Play, rooms.STREET_ROOM), newInput()
+	p.player.x = 130
+	i.jump.pressed = true
+	p:update(dt, i)
+	i.jump.pressed = false
+	local startX, ticks = p.player.x, 0
+	while p.player.rollT > 0 and ticks < 30 do
+		p:update(dt, i)
+		ticks = ticks + 1
+	end
+	check("5.3 无障碍滑铲 21 拍走满 98 单位", ticks == 21 and math.abs(p.player.x - startX - 98) < 0.01)
+
+	local gun = new(playmod.Play, rooms.S1_CROSSROAD)
+	gun.player.rollT, gun.reloadT, i.fire.pressed = 0.05, 20, true
+	gun:update(dt, i)
+	check("5.4 装填中按射击保留滑铲", gun.player.rollT > 0 and gun.trace == nil)
+	gun.reloadT = 0
+	gun:update(dt, i)
+	check("5.5 就绪点射才取消滑铲", gun.player.rollT == 0 and gun.trace ~= nil)
+
+	for _, hp in ipairs({2, 3}) do
+		local gate, keys = new(playmod.Play, rooms.GATE_ROOM), newInput()
+		gate.phase, gate.hp, gate.maxHp = "gate-send", hp, 3
+		gate.player.x = gate.room.story.gate.doorX
+		keys.interact.pressed, keys.jump.pressed = true, true
+		gate:update(dt, keys)
+		local route = hp == 2 and "child" or "soldier"
+		check("5.6 送别同拍交互与空格保持路线 " .. route,
+			gate.storyRoute == route and gate.childMode and gate.player.rollT == 0)
+	end
+
+	local v, aim = new(playmod.Play, rooms.VILLAGE_ROOM), newInput()
+	v.hasBottle = true
+	v.bottleMapper = function() return { x = 548, y = 12, depth = -28, hitBasin = true } end
+	aim.aim.held = true
+	for _ = 1, 10 do v:update(dt, aim) end
+	aim.bottleCanceled = true
+	v:update(dt, aim)
+	aim.bottleCanceled = false
+	for _ = 1, 10 do v:update(dt, aim) end
+	aim.aim.held, aim.aim.released = false, true
+	v:update(dt, aim)
+	check("5.7 取消后持续瞄准再松手保留瓶子", v.hasBottle and v.bottleFly == nil)
+	aim.aim.held, aim.aim.released = true, false
+	for _ = 1, 10 do v:update(dt, aim) end
+	v.bottleMapper = function() return { x = 608, y = 0, depth = 30, hitBasin = false } end
+	aim.aim.held, aim.aim.released = false, true
+	v:update(dt, aim)
+	aim.aim.released = false
+	for _ = 1, 40 do v:update(dt, aim) end
+	check("5.8 松手时镜头改变仍落在瞄准的盆面", v.bottleLandX == 548
+		and v.bottleLandY == 12 and v.bottleLandDepth == -28 and v.bottleLandSurface == "iron")
+end
+
 print(string.format("P1 GAMEPLAY & INTENTS VERIFY PASS %d / FAIL %d", pass, fail))
 assert(fail == 0, "P1 gameplay & intents verification failed")
