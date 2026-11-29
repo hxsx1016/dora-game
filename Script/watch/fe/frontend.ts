@@ -644,7 +644,8 @@ export class WatchFrontend {
         if (!p.paused) {
             // 唯一 drainEvents() 消费入口 → 按 seq 顺序分发给 VFX 与分轨音频
             ev = this.adapter.sample(p);
-            this.vfx.ingest(ev, p, this.cam);
+            const shotMuzzle = ev.shotFired ? this.actors.previewShotMuzzle(p, ev.shotTrace) : undefined;
+            this.vfx.ingest(ev, p, this.cam, shotMuzzle);
             this.audio.ingestEvents(ev, p);
             if (ev.playerHit) {
                 input.vibrate(0.036);
@@ -715,7 +716,8 @@ export class WatchFrontend {
             this.escortWorld.update(worldDt, p, ev.carryStarted);
             this.audio.setCameraRef(this.cam.x, w / Math.max(0.25, this.cam.ppu));
             this.soundscape.updatePlay(worldDt, p, view, this.audio);
-            this.actors.update(worldDt, p);
+            const actorDt = this.vfx.isHitstopped() ? 0 : worldDt;
+            this.actors.update(actorDt, p, this.cam);
             this.vfx.ingestFootsteps(this.actors.drainFootsteps());
             if (view.visualMode === "pixel") {
                 this.sceneFx.update(worldDt, p, this.cam);

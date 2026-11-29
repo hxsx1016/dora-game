@@ -304,6 +304,7 @@ function collectGameFiles() {
         "Script/watch/targets/web/index.lua",
         "Script/watch/fe/frontend.lua",
         "Script/watch/fe/renderer/anim_controller.lua",
+        "Script/watch/fe/renderer/cloth_ribbon.lua",
         "Script/watch/fe/renderer/scene_fx.lua",
         "Script/watch/fe/scenes/dark_pixel_assets.lua",
         "Script/watch/fe/scenes/xiaoman3d.lua",

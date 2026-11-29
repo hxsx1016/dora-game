@@ -209,3 +209,17 @@ Use case: identity-preserve. New supplemental game animation cel sheet for the E
   - `vfx_ming_fx.png` + `.clip`（26 帧，参考《重生细胞》高对比暗黑像素风）：4 帧鸟铳枪口爆焰、4 帧黑火药硝烟、命中暗朱星芒、木石碎屑、2 帧脚步/滑铲扬尘、4 帧铁火盆烈焰、2 帧摇曳灯焰、2 帧雨滴落地水花、4 帧风吹破损暗红明军战旗、2 帧飘落松叶。
 - **5 套重烘焙运动图集（保持 100% 既有网格与尺寸契约）**：
   - `zhoushu-run.png`（160 格）、`zhoushu-run-transition.png`（96 格）、`zhoushu-slide.png`（64 格）、`xiaoman-run.png`（160 格）、`xiaoman-run-transition.png`（96 格）全部改由全新手绘 8 帧跑步与 4 帧滑铲原画重建，消除旧版刚体部件拼贴导致的轮廓撕裂与拖影，并显著缩减包体体积。
+
+## 角色生物力学重构与打击手感升级（`feature/dev-261127-character-motion` · V3.1 14 关节精像素 + 3D 17 关节）
+
+在完整兼容既有图集尺寸/步态契约与明代写实色调的前提下，彻底重制全角色 2D/3D 动作管线与操控体感（脚本真源：`tools/build_character_motion_v3.py`、`tools/build-xiaoman-character.py`、`tools/build-xiaoman-props.py`）：
+
+- **14 关节生物力学精像素管线（`tools/build_character_motion_v3.py`）**：
+  - 吸收 `48072a0` 的 `art-source/characters/zhoushu-hold.png` 与 `duo-poses.png`，全仓角色帧统一按适中精像素粒度（`step=2`，周戍约 99 逻辑像素高、小满约 72 逻辑像素高）重建 `actors-hd.png`、`actors_extra.png` 及全部动作序列，彻底消除跨图集清晰度与色调跳变。
+  - 拆分头/颈/躯干/远近大臂小臂/远近大腿小腿/腰带/背囊/刀鞘共 14 关节，引入真交替步态相位（着地缓冲/蹬伸/滞空/收腿，零单腿前摆）、躯干微倾与头颈稳定补偿，并重烘焙 5 套高帧运动网格（`zhoushu-run.png` 160 格、`zhoushu-run-transition.png` 96 格、`zhoushu-slide.png` 64 格、`xiaoman-run.png` 160 格、`xiaoman-run-transition.png` 96 格，最大一张为 1840×3264）。
+  - **周戍高帧动作与上下身分离多角度瞄准（`actors_zhoushu_anim.png` + `.clip`，42 帧）**：新增起跳蓄力（`zs_jump_antic`）、冲刺落地接跑（`zs_land_run`）、急停刹步 2 帧（`zs_brake_0..1`）、高速急转 2 帧（`zs_turn_0..1`）、站立/8 帧跑动下身（`zs_aim_stand_body` / `zs_aim_lower_0..7`，支持后退步倒播）与 3 款明式火器独立持铳上臂组件（鸟铳 `zs_aim_arms_musket`、引路灯铳 `zs_aim_arms_lantern`、回声铳 `zs_aim_arms_echo`），配合 `Script/watch/fe/renderer/cloth_ribbon.ts` 实时 Verlet 铁盔红缨与靛青抹额飘带。
+  - **小满与兄妹双人合体（`actors_xiaoman_anim.png` 21 帧、`actors_duo_anim.png` 30 帧）**：小满潜行爬行扩充至 6 帧真手足交替（`xm_crawl_0..5`）并补齐 `xm_land_run` / `xm_brake_0` / `xm_turn_0` 与双髻红发带实时物理；双人合体升级至 8 帧真交替牵手同行（`duo_hand_walk_0..7`）、2 帧牵手待机、8 帧背负奔跑（`duo_carry_run_0..7`）、4 帧背负呼吸、4 帧背负举铳与 4 帧单膝蹲背。
+  - **全敌兵与 NPC 生物力学扩帧（`actors_enemies_anim.png` + `.clip`，75 帧）**：火器手/藤盾手/破障斧手/朱缨头领/村口拾荒者均扩充为 4 帧真交替步伐与 2 帧递进倒地（`*_fall_0..1`），破障斧手升级为 4 阶段重劈（`windup` / `windup_peak` / `cleave` / `recover`），森林猎犬升级为 6 帧旋转奔袭（`dog_run_0..5`）与 4 帧巡逻步，北塔值夜守卒升级为 4 帧提灯与 4 帧伏案书写。
+- **3D 纯体素角色与 NPC 升级（`assets/xiaoman3d/*.glb`）**：
+  - `xiaoman.glb` 骨骼由 13 节点升级至 18 节点（含独立肘关节 `forearm_L/R`、膝关节 `shin_L/R`、独立惯性摇摆斜挎包 `satchel`，`hand_R_socket` 挂接于右前臂），完整保留 13 套命名动画并全部升级为高采样真实弯膝屈肘生物力学曲线（深蹲真弯膝 `< 0.44m`，彻底移除骨盆 Y 轴压扁），配合 `xiaoman3d_actor.ts` 弯道侧倾、加减速重心前倾与体积守恒起落弹簧。
+  - `scavenger.glb`（新增肘膝关节）、`dog.glb`（4 拍巡逻与旋转奔袭脊柱屈伸）、`guard.glb` 同步完成 3D 动作重制。

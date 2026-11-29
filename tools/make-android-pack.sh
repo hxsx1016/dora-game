@@ -110,6 +110,7 @@ REQ_LUA=(
     Script/watch/input/touch_interact_meta.lua
     Script/watch/input/touch_hud_landscape.lua
     Script/watch/fe/renderer/anim_controller.lua
+    Script/watch/fe/renderer/cloth_ribbon.lua
     Script/watch/fe/renderer/scene_fx.lua
     Script/watch/fe/scenes/dark_pixel_assets.lua
     Script/watch/fe/scenes/xiaoman3d.lua
