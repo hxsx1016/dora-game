@@ -68,16 +68,25 @@ do
     advance(play, input, 15)
     check("holding diagonal walks around the corner as soon as it clears", play.player.x > cabinetEdge + 16)
     input.moveY = 0
-    advance(play, input, 37)
+    -- Align with the child before turning toward the foreground, clear of the stone.
+    for _ = 1, 60 do
+        if play.player.x >= play.partner.x then break end
+        advance(play, input, 1)
+    end
     check("cabinet can be walked around without jumping", play.player.x > 280 and near(play.player.y, 0))
-    check("prologue prompt respects depth", derivePrompt(play) == nil)
+    check("prologue prompt respects depth", math.abs(play.player.x - play.partner.x) <= room.story.prologue.giveReach
+        and not depth.inReachDepth(play.player.depth, play.partner.depth) and derivePrompt(play) == nil)
     input.moveX, input.interact.pressed = 0, true
     advance(play, input, 1)
     check("interact cannot reach across the road", play.phase == "prologue-wait")
     input.interact.pressed, input.moveY = false, 1
-    advance(play, input, 10)
+    for _ = 1, 30 do
+        if depth.inReachDepth(play.player.depth, play.partner.depth) then break end
+        advance(play, input, 1)
+    end
+    local prompt = derivePrompt(play)
     check("prompt reappears at an off-center depth beside the child",
-        play.player.depth > lanes.middle and derivePrompt(play).keyTag == "E")
+        play.player.depth > lanes.middle and prompt and prompt.keyTag == "E")
     input.moveY = 0
     input.interact.pressed = true
     advance(play, input, 1)

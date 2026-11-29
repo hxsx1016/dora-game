@@ -153,44 +153,58 @@ do
 end
 
 do
-    local mover = new(play.Play, rooms.PROLOGUE_ROOM)
+    local mover = new(play.Play, rooms.STREET_ROOM)
     local i = new(Input)
     mover.player.onGround = true
     fe:bindPlay(mover, 1280, 720)
     fe.screen = "play"
-    local function renderTick(dx)
-        mover.ticks = mover.ticks + 1
-        mover.player.x = mover.player.x + dx
+    local function renderTick()
+        mover:update(play.STEP, i)
         fe:renderPlay(play.STEP, mover, i, 1280, 720)
     end
     local transitionPath = "actor_soldier:assets/art/zhoushu-run-transition.png"
-    renderTick(4)
+    i.moveX = 1
+    renderTick()
     local start = fe.worldArt.visibleLastFrame[transitionPath]
     check("initial movement renders a short first stride", start ~= nil and start.visible)
-    for _ = 1, 7 do renderTick(4) end
+    for _ = 1, 7 do renderTick() end
     local running = fe.worldArt.visibleLastFrame["actor_soldier:assets/art/zhoushu-run.png"]
     check("continuous movement reaches the full running cycle", running ~= nil and running.visible and not start.visible)
     local gait = fe.actors.playerStride
     local before = gait.cycle
-    mover.ticks = mover.ticks + 4
-    mover.player.x = mover.player.x + 16
+    local beforeX = mover.player.x
+    for _ = 1, 4 do mover:update(play.STEP, i) end
     fe:renderPlay(4 * play.STEP, mover, i, 1280, 720)
-    local expected = (before + 16 / (mover.player.h * 1.32)) % 1
+    local expected = (before + (mover.player.x - beforeX) / (mover.player.h * 1.32)) % 1
     check("four simulation steps advance the gait by the measured distance", math.abs(gait.cycle - expected) < 1e-8)
     local rect = running.textureRect
     mover.paused = true
     fe:renderPlay(play.STEP, mover, i, 1280, 720)
     check("pause freezes the running pose", running.textureRect.x == rect.x and running.textureRect.y == rect.y)
     mover.paused = false
-    renderTick(0)
-    local braking = fe.worldArt.visibleLastFrame[transitionPath]
-    check("stopping switches from running to a planted recovery", braking ~= nil and not running.visible)
-    local plant = braking.textureRect
-    renderTick(0)
-    check("braking reduces the stride without advancing the step", braking.textureRect.x == plant.x
-        and braking.textureRect.y < plant.y)
-    for _ = 1, 8 do renderTick(0) end
-    check("recovery ends at the standing pose", not braking.visible
+    local runSpeed = mover.player.vx
+    i.moveX = 0
+    renderTick()
+    check("releasing movement slows the grounded runner", mover.player.vx > 0 and mover.player.vx < runSpeed)
+    for _ = 1, 4 do
+        if mover.player.vx == 0 then break end
+        renderTick()
+    end
+    local brakePath = "actor_soldier:assets/art/actors_zhoushu_anim.clip|zs_brake_"
+    local plant = fe.worldArt.visibleLastFrame[brakePath .. "0"]
+    check("stopping switches from running to a planted recovery", mover.player.vx == 0
+        and plant ~= nil and plant.visible and not running.visible and not start.visible)
+    local plantedCycle = gait.cycle
+    local settle
+    for _ = 1, 8 do
+        renderTick()
+        settle = fe.worldArt.visibleLastFrame[brakePath .. "1"]
+        if settle then break end
+    end
+    check("braking settles without advancing the step", settle ~= nil and settle.visible
+        and not plant.visible and gait.cycle == plantedCycle)
+    for _ = 1, 8 do renderTick() end
+    check("recovery ends at the standing pose", not settle.visible and gait.cycle == plantedCycle
         and fe.worldArt.visibleLastFrame["actor_soldier:assets/art/actors-hd.clip|soldier_idle"] ~= nil)
 
     local slidePath = "actor_soldier:assets/art/zhoushu-slide.png"
@@ -221,7 +235,7 @@ do
     end
     check("at 120 Hz the slide advances on all 42 renders across 21 play ticks", frames == 42 and last >= 61)
     mover.player.rollT = 0
-    renderTick(0)
+    renderTick()
     check("the slide finishes on the original play tick", fe.worldArt.visibleLastFrame[slidePath] == nil)
 end
 
