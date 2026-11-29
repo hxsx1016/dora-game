@@ -4817,6 +4817,17 @@ export class Play {
         this.checkCarryGate();
     }
 
+    private bottleAimHeld(input: Input): boolean {
+        return input.aim.held || (input.isKbmMode() && input.inside && input.fire.held);
+    }
+
+    /** 取消当帧立即收起预览，持续按住的瞄准键须松开后才能再次蓄力。 */
+    cancelBottleAim(input?: Input): void {
+        this.aimHold = 0;
+        this.bottleAimX = -1;
+        this.bottleAimCancelLatch = this.hasBottle && input !== undefined && this.bottleAimHeld(input);
+    }
+
     /** 村口：拾瓶、蓄力、投掷、拾荒者与通行线。 */
     private stepVillage(dt: number, input: Input): void {
         if (this.room.key !== "village") {
@@ -4839,12 +4850,10 @@ export class Play {
         // 按住 F（或键鼠模式下按住鼠标左键）瞄，松手才投；右键/取消键清零放弃投掷
         if (this.hasBottle) {
             const kbmMouseAim = input.isKbmMode() && input.inside;
-            const rawAimHeld = input.aim.held || (kbmMouseAim && input.fire.held);
+            const rawAimHeld = this.bottleAimHeld(input);
             const rawAimReleased = input.aim.released || (kbmMouseAim && input.fire.released);
             if (input.bottleCanceled) {
-                this.aimHold = 0;
-                this.bottleAimX = -1;
-                this.bottleAimCancelLatch = rawAimHeld;
+                this.cancelBottleAim(input);
             } else if (this.bottleAimCancelLatch) {
                 this.bottleAimCancelLatch = rawAimHeld;
             } else if (rawAimHeld) {

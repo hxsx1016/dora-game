@@ -197,8 +197,7 @@ function handleBackButton(): void {
             return;
         }
         play.paused = true;
-        play.aimHold = 0;
-        play.bottleAimX = -1;
+        play.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
         input?.clearTransient(true);
@@ -235,8 +234,7 @@ function handleWindowClose(nativeCount?: number): void {
                 play.closeCraftBench();
             }
             play.paused = true;
-            play.aimHold = 0;
-            play.bottleAimX = -1;
+            play.cancelBottleAim(input);
             const saved = saveCurrentSession();
             fe.menus.openPause();
             fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
@@ -656,8 +654,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             input?.clearTransient(true);
             if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused && !play.escortFailed) {
                 play.paused = true;
-                play.aimHold = 0;
-                play.bottleAimX = -1;
+                play.cancelBottleAim(input);
                 fe.menus.openPause();
             }
             if (fe !== undefined) {
@@ -1052,8 +1049,7 @@ function tick(frameDt: number): void {
     }
     if (input.bottleCanceled && play !== undefined) {
         input.bottleCanceled = false;
-        play.aimHold = 0;
-        play.bottleAimX = -1;
+        play.cancelBottleAim(input);
     }
 
     if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused
@@ -1333,8 +1329,7 @@ function tickFrontend(frameDt: number): void {
     }
     if (!p.paused && !p.escortFailed && input.pause.pressed) {
         p.paused = true;
-        p.aimHold = 0;
-        p.bottleAimX = -1;
+        p.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
         fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);

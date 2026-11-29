@@ -81,6 +81,60 @@ for _, id in ipairs({"windows", "handheld", "android", "web"}) do
     else
         assert(fe.screen == "title" and p.run.story.talents.attempt == attempt + 1, id .. " return to title")
     end
+    if id == "windows" or id == "web" then
+        h.setModePref("kbm")
+        h.jumpRoom("village")
+        local village = h.getPlay()
+        village.hasBottle = true
+        local poller = package.loaded["watch.input"].driver.kbm
+        local sample = poller.sample
+        local held, rightClick, useMouse, pause = true, false, false, false
+        poller.sample = function(self, ...)
+            local keys = sample(self, ...)
+            keys.aim = held and not useMouse
+            keys.mouseLeft = held and useMouse
+            keys.mouseRightPressed = rightClick
+            keys.pausePressed = pause
+            keys.mouseInsideStage = true
+            keys.mouseStageX, keys.mouseStageY = 700, 300
+            return keys
+        end
+        for _, mouse in ipairs({false, true}) do
+            useMouse, held = mouse, true
+            for _ = 1, 16 do frame() end
+            assert(village.aimHold > 0.12, id .. " bottle aim starts")
+            local ticks = village.ticks
+            rightClick = true
+            scheduler:update(1 / 120)
+            assert(village.ticks == ticks and village.aimHold == 0, id .. " cancel before next simulation step")
+            rightClick = false
+            scheduler:update(1 / 120)
+            for _ = 1, 16 do frame() end
+            held = false
+            frame()
+            assert(village.hasBottle and village.bottleFly == nil and village.aimHold == 0,
+                id .. " canceled bottle must survive holding and releasing " .. (mouse and "left mouse" or "F"))
+        end
+        useMouse, held = false, true
+        for _ = 1, 16 do frame() end
+        pause = true
+        frame()
+        assert(village.paused and village.aimHold == 0, id .. " pausing cancels aim")
+        pause = false
+        fe.menus:onKeyEvent("Escape")
+        frame()
+        assert(not village.paused, id .. " resumed")
+        for _ = 1, 16 do frame() end
+        held = false
+        frame()
+        assert(village.hasBottle and village.bottleFly == nil, id .. " resume with F held must not throw")
+        held = true
+        for _ = 1, 16 do frame() end
+        held = false
+        frame()
+        assert(not village.hasBottle and village.bottleFly, id .. " fresh aim throws again")
+        poller.sample = sample
+    end
     root:removeFromParent()
     print("PASS unified story input " .. id)
 end
