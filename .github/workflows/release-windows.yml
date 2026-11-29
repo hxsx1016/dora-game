@@ -491,7 +491,7 @@ jobs:
             }
           }
 
-          # Seed old-layout recovery files. The new settings file must not suppress either import.
+          # Exercise recovery from interrupted writes in both the current and legacy layouts.
           $legacyUser = Join-Path $appdataDir "watch-save"
           $legacyPortable = Join-Path $packDir "save\watch-save"
           New-Item -ItemType Directory -Path $legacyUser, $legacyPortable -Force | Out-Null
@@ -500,9 +500,10 @@ jobs:
           $portableSession = "version=1`nroomKey=gate`nhp=1`n"
           [IO.File]::WriteAllText((Join-Path $legacyUser "archive.txt.tmp"), $legacyProfile)
           [IO.File]::WriteAllText((Join-Path $legacyUser "session.txt.prev"), $userSession)
-          [IO.File]::WriteAllText((Join-Path $legacyUser "controls.txt"), "masterVol=0.35`nassistHints=0`n")
+          [IO.File]::WriteAllText((Join-Path $legacyUser "controls.txt.tmp"), "masterVol=0.35`nassistHints=0`n")
           [IO.File]::WriteAllText((Join-Path $legacyPortable "session.txt.prev"), $portableSession)
-          [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini"), "masterVol=0.5`n")
+          [IO.File]::WriteAllText((Join-Path $legacyPortable "controls.txt"), "masterVol=0.7`n")
+          [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini.tmp"), "masterVol=0.5`n")
 
           function Assert-MigratedProgress($saveDir, $session, $expectedVolume) {
             # Opening the profile restores its primary. The title menu can preview an autosave from .prev.
@@ -519,7 +520,11 @@ jobs:
             if ((Test-Path $primary) -and [IO.File]::ReadAllText($primary) -cne $session) {
               throw "Recovered autosave mismatch at $primary"
             }
-            $cfg = ConvertFrom-StringData -StringData (Get-Content -LiteralPath (Join-Path $saveDir "settings.ini") -Raw)
+            $settings = Join-Path $saveDir "settings.ini"
+            if (-not (Test-Path -LiteralPath $settings) -or [string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($settings))) {
+              $settings += ".tmp"
+            }
+            $cfg = ConvertFrom-StringData -StringData ([IO.File]::ReadAllText($settings))
             if ([double]::Parse($cfg.masterVol, [cultureinfo]::InvariantCulture) -ne $expectedVolume) {
               throw "Smoke test changed the player's master volume in $saveDir"
             }

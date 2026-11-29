@@ -90,29 +90,39 @@ local legacySources = {
 }
 
 -- 同一档案的主件和恢复件只从一个旧目录取。每组成功后单独记账，避免删档后再次导入。
-local function migrateLegacyFile(oldName, newName, hasRecovery)
+local function migrateLegacyFile(oldName, newName, hasPrevious)
 	local marker = Path(backups, newName .. ".legacy-imported")
 	if Content:exist(marker) and Content:load(marker) == "done" then return end
 	local primary = Path(saveRoot, newName)
 	local tmp = primary .. ".tmp"
 	local prev = Path(backups, newName .. ".prev")
-	-- 新版中断写入后只剩恢复件时，保留它的读取优先级。
-	local pendingRecovery = hasRecovery and not Content:exist(primary)
-		and (Content:exist(tmp) or Content:exist(prev))
-	local files = { { suffix = "", dst = primary, skip = pendingRecovery } }
-	if hasRecovery then
-		files[#files + 1] = { suffix = ".tmp", dst = tmp, skip = pendingRecovery }
+	-- 设置允许手写单项；空文件没有设置可迁移。进度文件的损坏判定留给存档模块。
+	local function hasData(path)
+		if not Content:exist(path) or Content:isdir(path) then return false end
+		if hasPrevious then return true end
+		local raw = Content:load(path)
+		return raw == nil or raw:find("%S") ~= nil
+	end
+	local pendingRecovery = not hasData(primary) and (hasData(tmp) or (hasPrevious and hasData(prev)))
+	local files = {
+		{ suffix = "", dst = primary, skip = pendingRecovery },
+		{ suffix = ".tmp", dst = tmp, skip = pendingRecovery },
+	}
+	if hasPrevious then
 		files[#files + 1] = { suffix = ".prev", dst = prev }
 	end
 	for _, source in ipairs(legacySources) do
 		local found = false
 		for _, file in ipairs(files) do
 			local src = Path(source.dir, oldName .. file.suffix)
-			if Content:exist(src) and not Content:isdir(src) then
+			if hasData(src) then
 				found = true
-				if not file.skip and not Content:exist(file.dst) then
+				if not file.skip and not hasData(file.dst) then
 					local staging = file.dst .. ".importing"
-					if not Content:copy(src, staging) or Content:load(src) ~= Content:load(staging)
+					if Content:isdir(file.dst) or Content:isdir(staging) then return end
+					local original = Content:load(src)
+					if original == nil then return end
+					if not Content:copy(src, staging) or original ~= Content:load(staging)
 						or not Content:move(staging, file.dst) then
 						Content:remove(staging)
 						return
