@@ -1216,13 +1216,16 @@ export class AudioDirector {
             }
             return;
         }
-        if (name === "actorHit" || name === "gateFailed") {
+        if (name === "actorHit") {
             const pan = this.panFromData(e);
             this.playOnce(key, "sfx", "assets/audio/combat/actor_hit.wav", 0.9, "actor:hit", e.tick, e.seq, { pan: pan * 0.4 });
-            if (name === "actorHit" && typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.wav")) {
+            if (typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.wav")) {
                 this.playOnce(key + ":eshot", "sfx", "assets/audio/combat/shot_enemy.wav", 0.62, "combat:shot_enemy", e.tick, e.seq, { pan });
             }
-            if (name === "gateFailed" && Content.exist("assets/audio/combat/campaign_failed.wav")) {
+            return;
+        }
+        if (name === "gateFailed") {
+            if (Content.exist("assets/audio/combat/campaign_failed.wav")) {
                 this.playOnce(key + ":fail", "sfx", "assets/audio/combat/campaign_failed.wav", 0.86, "combat:gate_failed", e.tick, e.seq);
             }
             return;

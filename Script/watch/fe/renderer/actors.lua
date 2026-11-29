@@ -293,13 +293,13 @@ function ActorsRenderer.prototype.update(self, dt, p, cam, playerHit) -- 319
 		p.player.covered or p.coverHug, -- 382
 		self.anim.footstepCues -- 383
 	) -- 383
-	if wasGrounded and not p.player.onGround and p.player.vy > 40 then -- 383
+	if wasGrounded and not self.anim.player.wasOnGround and p.player.vy > 40 then -- 383
 		if p.childMode then -- 383
 			self.ribbons:impulseChild(-p.player.facing * 70, -140) -- 386
 		else -- 386
 			self.ribbons:impulseSoldier(-p.player.facing * 80, -150) -- 387
 		end -- 387
-	elseif not wasGrounded and p.player.onGround then -- 387
+	elseif not wasGrounded and self.anim.player.wasOnGround then -- 387
 		if p.childMode then -- 387
 			self.ribbons:impulseChild(-p.player.facing * 90, 120) -- 389
 		else -- 389

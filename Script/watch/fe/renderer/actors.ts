@@ -382,10 +382,10 @@ export class ActorsRenderer {
             p.player.covered || p.coverHug,
             this.anim.footstepCues,
         );
-        if (wasGrounded && !p.player.onGround && p.player.vy > 40) {
+        if (wasGrounded && !this.anim.player.wasOnGround && p.player.vy > 40) {
             if (p.childMode) this.ribbons.impulseChild(-p.player.facing * 70, -140);
             else this.ribbons.impulseSoldier(-p.player.facing * 80, -150);
-        } else if (!wasGrounded && p.player.onGround) {
+        } else if (!wasGrounded && this.anim.player.wasOnGround) {
             if (p.childMode) this.ribbons.impulseChild(-p.player.facing * 90, 120);
             else this.ribbons.impulseSoldier(-p.player.facing * 110, 135);
         }

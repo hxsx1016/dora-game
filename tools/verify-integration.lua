@@ -239,6 +239,31 @@ do
     check("the slide finishes on the original play tick", fe.worldArt.visibleLastFrame[slidePath] == nil)
 end
 
+-- Gameplay can change ground contact while hitstop freezes the animation clock.
+for _, room in ipairs({rooms.STREET_ROOM, rooms.VILLAGE_ROOM}) do
+    local mover = new(play.Play, room)
+    mover.player.onGround = true
+    fe:bindPlay(mover, 1280, 720)
+    local ribbons = fe.actors.ribbons
+    local method = mover.childMode and "impulseChild" or "impulseSoldier"
+    local original, pulses = ribbons[method], 0
+    ribbons[method] = function(self, ...)
+        pulses = pulses + 1
+        return original(self, ...)
+    end
+    for _, grounded in ipairs({false, true}) do
+        mover.player.onGround = grounded
+        mover.player.vy = grounded and 0 or 160
+        pulses = 0
+        for _ = 1, 4 do fe.actors:update(0, mover, fe.cam, false) end
+        local frozenPulses = pulses
+        for _ = 1, 2 do fe.actors:update(play.STEP, mover, fe.cam, false) end
+        check(room.key .. (grounded and " landing" or " jump") .. " applies one ribbon impulse after hitstop",
+            frozenPulses == 0 and pulses == 1)
+    end
+    ribbons[method] = original
+end
+
 -- A lethal gate hit restores HP immediately and waits at the winch for confirmation.
 -- Check the rendered cels while that wait is still active.
 do
@@ -247,8 +272,12 @@ do
     gate.phase, gate.gateSpawned, gate.hp = "gate-hold", 4, 1
     gate.player.x = gate.ox + gate.room.story.gate.winchX
     gate.partner.x = gate.room.story.gate.waitX
-    gate.enemies = {{x = 620, y = 0, w = 26, h = 84, alive = true, hitT = 0, warnT = 1, fireCd = 0}}
+    local function readyEnemyShot()
+        gate.enemies = {{x = 620, y = 0, w = 26, h = 84, alive = true, hitT = 0, warnT = 1, fireCd = 0}}
+    end
+    readyEnemyShot()
     fe:bindPlay(gate, 1280, 720)
+    fe.audio:clearPlayLog()
     local function renderTick()
         gate:update(play.STEP, keys)
         fe:renderPlay(play.STEP, gate, keys, 1280, 720)
@@ -262,6 +291,26 @@ do
     for _ = 1, 20 do renderTick() end
     check("gate defeat animation ends before the player confirms",
         gate.gateNeedConfirm and fe.worldArt.visibleLastFrame[hit .. "0"] == nil and fe.worldArt.visibleLastFrame[hit .. "1"] == nil)
+    local function cueCount(id)
+        local count = 0
+        for _, entry in ipairs(fe.audio:getPlayLog()) do
+            if entry.cueId == id then count = count + 1 end
+        end
+        return count
+    end
+    check("one lethal shot plays one impact, one enemy shot and one defeat cue",
+        cueCount("actor:hit") == 1 and cueCount("combat:shot_enemy") == 1 and cueCount("combat:gate_failed") == 1)
+
+    keys.interact.pressed = true
+    renderTick()
+    keys.interact.pressed = false
+    gate.gateSpawned = 4
+    for _ = 1, gate.invulnT do renderTick() end
+    readyEnemyShot()
+    renderTick()
+    check("after restart a fresh nonlethal shot plays its own impact without repeating the defeat cue",
+        gate.phase == "gate-hold" and gate.hp == gate.maxHp - 1 and cueCount("actor:hit") == 2
+        and cueCount("combat:shot_enemy") == 2 and cueCount("combat:gate_failed") == 1)
 end
 
 -- The presentation adapter consumes queued events once and sees migrated room changes.
