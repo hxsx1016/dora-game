@@ -271,13 +271,16 @@ function collectGameFiles() {
     out["Script/watch/target.lua"] = enc(
         [
             "local ____exports = {}",
-            'local ____target = require("Script.watch.targets.web.index").TARGET',
+            "local ____target",
             "function ____exports.resolveTargetId()",
             '\treturn "web"',
             "end",
             "function ____exports.resetActiveTarget()",
             "end",
             "function ____exports.getActiveTarget()",
+            "\tif not ____target then",
+            '\t\t____target = require("Script.watch.targets.web.index").TARGET',
+            "\tend",
             "\treturn ____target",
             "end",
             "return ____exports",
