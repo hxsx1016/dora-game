@@ -49,13 +49,16 @@ local function probeWritableDir(dir)
 	if not Content:isdir(dir) then
 		return false
 	end
-	local probe = Path(dir, "._rw_probe.tmp")
-	local wrote = Content:save(probe, "ok\n")
-	local readBack = wrote and Content:load(probe) or ""
-	pcall(function()
-		Content:remove(probe)
-	end)
-	return wrote == true and readBack:find("ok", 1, true) ~= nil
+	local base = Path(dir, "._rw_probe.tmp")
+	local probe, suffix = base, 0
+	while Content:exist(probe) do
+		suffix = suffix + 1
+		probe = base .. "." .. suffix
+	end
+	if not Content:save(probe, "ok") then return false end
+	local verified = Content:load(probe) == "ok"
+	Content:remove(probe)
+	return verified
 end
 
 -- 默认便携存档目录：<游戏根目录>/saves/；若目录不可写（如 Program Files / 只读介质），自动降级至系统用户目录。

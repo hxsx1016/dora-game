@@ -505,6 +505,12 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $legacyPortable "controls.txt"), "masterVol=0.7`n")
           [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini.tmp"), "masterVol=0.5`n")
 
+          $reservedDir = Join-Path $packDir "saves\._rw_probe.tmp"
+          $reservedFile = "$reservedDir.1"
+          New-Item -ItemType Directory -Path $reservedDir | Out-Null
+          [IO.File]::WriteAllText((Join-Path $reservedDir "keep.txt"), "directory marker")
+          [IO.File]::WriteAllText($reservedFile, "file marker")
+
           function Assert-MigratedProgress($saveDir, $session, $expectedVolume) {
             # Opening the profile restores its primary. The title menu can preview an autosave from .prev.
             foreach ($entry in @{
@@ -556,6 +562,10 @@ jobs:
           }
 
           Assert-MigratedProgress (Join-Path $packDir "saves") $portableSession 0.5
+          if ([IO.File]::ReadAllText((Join-Path $reservedDir "keep.txt")) -cne "directory marker" -or
+              [IO.File]::ReadAllText($reservedFile) -cne "file marker" -or (Test-Path -LiteralPath "$reservedDir.2")) {
+            throw "Writable directory probe changed existing files or left temporary data"
+          }
           if ([IO.File]::ReadAllText((Join-Path $legacyPortable "session.txt.prev")) -cne $portableSession) {
             throw "Portable legacy source was modified"
           }
