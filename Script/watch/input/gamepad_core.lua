@@ -126,7 +126,7 @@ function GamepadRouter.prototype.____constructor(self, sharedSettings) -- 246
 	self.reloadStickTimer = 0 -- 233
 	self.reloadStickArmed = false -- 234
 	self.aimAngle = 0 -- 236
-	self.aimLastFacing = 1 -- 237
+	self.lastPlayerFacing = 1 -- 237
 	self.aimX = 640 -- 238
 	self.aimY = 260 -- 239
 	self.bottleOffsetX = 160 -- 240
@@ -671,108 +671,106 @@ function GamepadRouter.prototype.consumeSnapshot(self) -- 437
 	local hasAim = false -- 701
 	local scale = math.max(0.25, self.ctx.uiScale) -- 702
 	if gpActive and not self.ctx.childMode and self.ctx.canShoot then -- 702
-		if self.ctx.playerFacing ~= self.aimLastFacing and rMag <= dzR then -- 702
-			self.aimAngle = self.ctx.playerFacing >= 0 and 0 or math.pi -- 705
-			self.aimLastFacing = self.ctx.playerFacing -- 706
-		end -- 706
-		if rMag > dzR then -- 706
-			self.aimAngle = math.atan(-raw.rightY, raw.rightX) -- 709
-			self.aimLastFacing = raw.rightX >= 0 and 1 or -1 -- 710
-		end -- 710
-		local pt = snapConeAim( -- 712
-			self.ctx.playerScreenX, -- 713
-			self.ctx.playerScreenY, -- 714
-			math.cos(self.aimAngle), -- 715
-			math.sin(self.aimAngle), -- 716
-			215 * scale, -- 717
-			self.ctx.stageW, -- 718
-			self.ctx.stageH, -- 719
-			self.ctx.enemyTargets, -- 720
-			self.settings.aimAssist -- 721
-		) -- 721
-		self.aimX = pt.x -- 723
-		self.aimY = pt.y -- 724
-		hasAim = true -- 725
-	elseif gpActive and self.ctx.childMode and self.ctx.canBottleAim then -- 725
-		if aimPressed then -- 725
-			self.bottleOffsetX = self.ctx.playerFacing * 155 * scale -- 728
-			self.bottleOffsetY = 0 -- 729
-		end -- 729
-		if aimHeld then -- 729
-			local steerX = rMag > dzR and raw.rightX or (lMag > dzL and raw.leftX or 0) -- 732
-			local steerY = rMag > dzR and -raw.rightY or (lMag > dzL and -raw.leftY or 0) -- 733
-			self.bottleOffsetX = clamp(self.bottleOffsetX + steerX * BOTTLE_AIM_SPEED_UI * scale * dt, -self.ctx.stageW * 0.48, self.ctx.stageW * 0.48) -- 734
-			self.bottleOffsetY = clamp(self.bottleOffsetY + steerY * BOTTLE_AIM_SPEED_UI * 0.7 * scale * dt, -self.ctx.stageH * 0.35, self.ctx.stageH * 0.45) -- 739
-			self.aimX = clamp( -- 744
-				self.ctx.playerScreenX + self.bottleOffsetX, -- 744
-				16, -- 744
-				math.max(32, self.ctx.stageW - 16) -- 744
-			) -- 744
-			self.aimY = clamp( -- 745
-				self.ctx.playerScreenY + self.bottleOffsetY, -- 745
-				16, -- 745
-				math.max(32, self.ctx.stageH - 16) -- 745
-			) -- 745
-			hasAim = true -- 746
-		end -- 746
-	end -- 746
-	self.prevA = raw.a -- 750
-	self.prevB = raw.b -- 751
-	self.prevX = raw.x -- 752
-	self.prevY = raw.y -- 753
-	self.prevUp = raw.up -- 754
-	self.prevDown = raw.down -- 755
-	self.prevLeft = raw.left -- 756
-	self.prevRight = raw.right -- 757
-	self.prevLb = raw.lb -- 758
-	self.prevRb = raw.rb -- 759
-	self.prevLs = raw.ls -- 760
-	self.prevRs = raw.rs -- 761
-	self.prevBack = raw.back -- 762
-	self.prevStart = raw.start -- 763
-	self.prevRtPressed = rtNow -- 764
-	return { -- 766
-		hadGamepadInput = hadGamepadInput, -- 767
-		anyButtonPressed = anyButtonPressed, -- 768
-		moveX = moveX, -- 769
-		moveY = moveY, -- 770
-		jumpHeld = jumpHeld, -- 771
-		jumpPressed = jumpPressed, -- 772
-		crouchHeld = crouchHeld, -- 773
-		crouchPressed = crouchPressed, -- 774
-		coverHeld = coverHeld, -- 775
-		interactHeld = interactHeld, -- 776
-		interactPressed = interactPressed, -- 777
-		aimHeld = aimHeld, -- 778
-		aimPressed = aimPressed, -- 779
-		bottleCanceled = bottleCanceled, -- 780
-		fireHeld = fireHeld, -- 781
-		firePressed = firePressed, -- 782
-		flareHeld = flareHeld, -- 783
-		flarePressed = flarePressed, -- 784
-		pausePressed = pausePressed, -- 785
-		retryPressed = retryPressed, -- 786
-		retryHoldProgress = retryHoldProgress, -- 787
-		artifactPressed = artifactPressed, -- 788
-		hasAim = hasAim, -- 789
-		aimX = self.aimX, -- 790
-		aimY = self.aimY, -- 791
-		navUp = navUp, -- 792
-		navDown = navDown, -- 793
-		navLeft = navLeft, -- 794
-		navRight = navRight, -- 795
-		navConfirm = navConfirm, -- 796
-		navBack = navBack, -- 797
-		navPrevTab = navPrevTab, -- 798
-		navNextTab = navNextTab, -- 799
-		reloadDirCol = reloadDirCol, -- 800
-		reloadDirRow = reloadDirRow, -- 801
-		reloadStepEdge = reloadStepEdge, -- 802
-		reloadAutoStep = reloadAutoStep, -- 803
-		reloadConfirm = reloadConfirm, -- 804
-		reloadReset = reloadReset, -- 805
-		talentDelta = talentDelta, -- 806
-		talentConfirm = talentConfirm -- 807
-	} -- 807
+		if rMag > dzR then -- 702
+			self.aimAngle = math.atan(-raw.rightY, raw.rightX) -- 705
+		elseif self.ctx.playerFacing ~= self.lastPlayerFacing then -- 705
+			self.aimAngle = self.ctx.playerFacing >= 0 and 0 or math.pi -- 707
+		end -- 707
+		self.lastPlayerFacing = self.ctx.playerFacing -- 709
+		local pt = snapConeAim( -- 710
+			self.ctx.playerScreenX, -- 711
+			self.ctx.playerScreenY, -- 712
+			math.cos(self.aimAngle), -- 713
+			math.sin(self.aimAngle), -- 714
+			215 * scale, -- 715
+			self.ctx.stageW, -- 716
+			self.ctx.stageH, -- 717
+			self.ctx.enemyTargets, -- 718
+			self.settings.aimAssist -- 719
+		) -- 719
+		self.aimX = pt.x -- 721
+		self.aimY = pt.y -- 722
+		hasAim = true -- 723
+	elseif gpActive and self.ctx.childMode and self.ctx.canBottleAim then -- 723
+		if aimPressed then -- 723
+			self.bottleOffsetX = self.ctx.playerFacing * 155 * scale -- 726
+			self.bottleOffsetY = 0 -- 727
+		end -- 727
+		if aimHeld then -- 727
+			local steerX = rMag > dzR and raw.rightX or (lMag > dzL and raw.leftX or 0) -- 730
+			local steerY = rMag > dzR and -raw.rightY or (lMag > dzL and -raw.leftY or 0) -- 731
+			self.bottleOffsetX = clamp(self.bottleOffsetX + steerX * BOTTLE_AIM_SPEED_UI * scale * dt, -self.ctx.stageW * 0.48, self.ctx.stageW * 0.48) -- 732
+			self.bottleOffsetY = clamp(self.bottleOffsetY + steerY * BOTTLE_AIM_SPEED_UI * 0.7 * scale * dt, -self.ctx.stageH * 0.35, self.ctx.stageH * 0.45) -- 737
+			self.aimX = clamp( -- 742
+				self.ctx.playerScreenX + self.bottleOffsetX, -- 742
+				16, -- 742
+				math.max(32, self.ctx.stageW - 16) -- 742
+			) -- 742
+			self.aimY = clamp( -- 743
+				self.ctx.playerScreenY + self.bottleOffsetY, -- 743
+				16, -- 743
+				math.max(32, self.ctx.stageH - 16) -- 743
+			) -- 743
+			hasAim = true -- 744
+		end -- 744
+	end -- 744
+	self.prevA = raw.a -- 748
+	self.prevB = raw.b -- 749
+	self.prevX = raw.x -- 750
+	self.prevY = raw.y -- 751
+	self.prevUp = raw.up -- 752
+	self.prevDown = raw.down -- 753
+	self.prevLeft = raw.left -- 754
+	self.prevRight = raw.right -- 755
+	self.prevLb = raw.lb -- 756
+	self.prevRb = raw.rb -- 757
+	self.prevLs = raw.ls -- 758
+	self.prevRs = raw.rs -- 759
+	self.prevBack = raw.back -- 760
+	self.prevStart = raw.start -- 761
+	self.prevRtPressed = rtNow -- 762
+	return { -- 764
+		hadGamepadInput = hadGamepadInput, -- 765
+		anyButtonPressed = anyButtonPressed, -- 766
+		moveX = moveX, -- 767
+		moveY = moveY, -- 768
+		jumpHeld = jumpHeld, -- 769
+		jumpPressed = jumpPressed, -- 770
+		crouchHeld = crouchHeld, -- 771
+		crouchPressed = crouchPressed, -- 772
+		coverHeld = coverHeld, -- 773
+		interactHeld = interactHeld, -- 774
+		interactPressed = interactPressed, -- 775
+		aimHeld = aimHeld, -- 776
+		aimPressed = aimPressed, -- 777
+		bottleCanceled = bottleCanceled, -- 778
+		fireHeld = fireHeld, -- 779
+		firePressed = firePressed, -- 780
+		flareHeld = flareHeld, -- 781
+		flarePressed = flarePressed, -- 782
+		pausePressed = pausePressed, -- 783
+		retryPressed = retryPressed, -- 784
+		retryHoldProgress = retryHoldProgress, -- 785
+		artifactPressed = artifactPressed, -- 786
+		hasAim = hasAim, -- 787
+		aimX = self.aimX, -- 788
+		aimY = self.aimY, -- 789
+		navUp = navUp, -- 790
+		navDown = navDown, -- 791
+		navLeft = navLeft, -- 792
+		navRight = navRight, -- 793
+		navConfirm = navConfirm, -- 794
+		navBack = navBack, -- 795
+		navPrevTab = navPrevTab, -- 796
+		navNextTab = navNextTab, -- 797
+		reloadDirCol = reloadDirCol, -- 798
+		reloadDirRow = reloadDirRow, -- 799
+		reloadStepEdge = reloadStepEdge, -- 800
+		reloadAutoStep = reloadAutoStep, -- 801
+		reloadConfirm = reloadConfirm, -- 802
+		reloadReset = reloadReset, -- 803
+		talentDelta = talentDelta, -- 804
+		talentConfirm = talentConfirm -- 805
+	} -- 805
 end -- 437
 return ____exports -- 437
