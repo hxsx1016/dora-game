@@ -51,6 +51,27 @@ do
 	check("settings persists assistHints=false & crouchToggle=true",
 		loaded1.assistHints == false and loaded1.crouchToggle == true)
 
+	-- 主文件截断时仍有上次写完的临时件；有效主文件优先于过期的临时件。
+	local temp = tmpFile .. ".tmp"
+	local raw = "assistHints=0\r\nmasterVol=0.35\r\n"
+	assert(Content:save(temp, raw) and Content:save(tmpFile, ""))
+	local recovered = ctrlCfg.loadControlSettings()
+	check("empty primary recovers previous settings from tmp", not recovered.assistHints and math.abs(recovered.masterVol - 0.35) < 0.001)
+	assert(Content:save(tmpFile, "masterVol=0.6\n"))
+	check("valid primary wins over stale temporary settings", math.abs(ctrlCfg.loadControlSettings().masterVol - 0.6) < 0.001)
+	assert(Content:remove(temp) and Content:mkdir(temp))
+	ctrlCfg.saveControlSettings(def)
+	check("failed staging leaves the current settings intact", Content:load(tmpFile) == "masterVol=0.6\n" and Content:isdir(temp))
+	assert(Content:remove(temp))
+	ctrlCfg.saveControlSettings(recovered)
+	check("saving succeeds after staging becomes writable", math.abs(ctrlCfg.loadControlSettings().masterVol - 0.35) < 0.001)
+
+	assert(Content:remove(tmpFile) and Content:save(temp, raw))
+	local pending = ctrlCfg.loadControlSettings()
+	pending.masterVol = 0.45
+	ctrlCfg.saveControlSettings(pending)
+	local updated = ctrlCfg.loadControlSettings()
+	check("a recovered config can be updated and committed", not updated.assistHints and math.abs(updated.masterVol - 0.45) < 0.001 and not Content:exist(temp))
 	ctrlCfg.setControlSettingsFile("")
 	pcall(function() Content:remove(tmpFile) end)
 end

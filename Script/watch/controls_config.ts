@@ -165,49 +165,32 @@ function applyKvLines(raw: string, out: ControlSettings): void {
     }
 }
 
+function readSettingsText(path: string): string | undefined {
+    if (!Content.exist(path) || Content.isdir(path)) return undefined;
+    const raw = Content.load(path);
+    return raw !== undefined && raw.trim() !== "" ? raw : undefined;
+}
+
 export function loadControlSettings(): ControlSettings {
     const out = defaultControlSettings();
     try {
         const mainPath = resolvePath(getControlSettingsFile());
-        if (Content.exist(mainPath)) {
-            const raw = Content.load(mainPath);
-            if (raw !== undefined && raw !== "") {
-                applyKvLines(raw, out);
-            }
+        const raw = readSettingsText(mainPath) ?? readSettingsText(mainPath + ".tmp");
+        if (raw !== undefined) {
+            applyKvLines(raw, out);
             return out;
-        }
-        const tmpPath = mainPath + ".tmp";
-        if (Content.exist(tmpPath)) {
-            const raw = Content.load(tmpPath);
-            if (raw !== undefined && raw !== "") {
-                applyKvLines(raw, out);
-                return out;
-            }
         }
         if (customControlsFile === "") {
             if (isPortableLayout()) {
-                const legacyControls = resolvePath(DEFAULT_CONTROLS_FILE);
-                if (Content.exist(legacyControls)) {
-                    const raw = Content.load(legacyControls);
-                    if (raw !== undefined && raw !== "") {
-                        applyKvLines(raw, out);
-                        return out;
-                    }
+                const legacy = readSettingsText(resolvePath(DEFAULT_CONTROLS_FILE));
+                if (legacy !== undefined) {
+                    applyKvLines(legacy, out);
+                    return out;
                 }
             }
-            const legacyTouch = resolvePath(LEGACY_TOUCH_FILE);
-            if (Content.exist(legacyTouch)) {
-                const raw = Content.load(legacyTouch);
-                if (raw !== undefined && raw !== "") {
-                    applyKvLines(raw, out);
-                }
-            }
-            const legacyGamepad = resolvePath(LEGACY_GAMEPAD_FILE);
-            if (Content.exist(legacyGamepad)) {
-                const raw = Content.load(legacyGamepad);
-                if (raw !== undefined && raw !== "") {
-                    applyKvLines(raw, out);
-                }
+            for (const file of [LEGACY_TOUCH_FILE, LEGACY_GAMEPAD_FILE]) {
+                const legacy = readSettingsText(resolvePath(file));
+                if (legacy !== undefined) applyKvLines(legacy, out);
             }
         }
     } catch {
@@ -243,17 +226,17 @@ export function saveControlSettings(s: ControlSettings): void {
             + "muted=" + (s.muted ? "1" : "0") + "\n"
             + "assistHints=" + (s.assistHints ? "1" : "0") + "\n";
         const tmp = target + ".tmp";
-        if (Content.save(tmp, text)) {
-            const readBack = Content.load(tmp);
-            if (readBack !== undefined && readBack.split("\r\n").join("\n") === text) {
-                if (Content.copy(tmp, target)) {
-                    Content.remove(tmp);
-                    return;
-                }
-            }
-            Content.remove(tmp);
+        if (Content.isdir(tmp) || Content.isdir(target)) return;
+        // 若临时件是仅有的配置，先恢复旧内容，再复用该路径。
+        if (Content.exist(tmp) && readSettingsText(target) === undefined) {
+            const previous = readSettingsText(tmp);
+            if (previous !== undefined && (!Content.copy(tmp, target) || Content.load(target) !== previous)) return;
         }
-        Content.save(target, text);
+        if (!Content.save(tmp, text)) return;
+        const readBack = Content.load(tmp);
+        if (readBack !== undefined && readBack.split("\r\n").join("\n") === text) {
+            Content.move(tmp, target);
+        }
     } catch {
         // 只读环境下静默忽略落盘失败
     }

@@ -187,241 +187,232 @@ local function applyKvLines(raw, out) -- 106
 		end -- 109
 	end -- 109
 end -- 106
-function ____exports.loadControlSettings() -- 168
-	local out = ____exports.defaultControlSettings() -- 169
-	do -- 169
-		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 169
-			local mainPath = resolvePath(____exports.getControlSettingsFile()) -- 171
-			if Content:exist(mainPath) then -- 171
-				local raw = Content:load(mainPath) -- 173
-				if raw ~= nil and raw ~= "" then -- 173
-					applyKvLines(raw, out) -- 175
-				end -- 175
-				return true, out -- 177
-			end -- 177
-			local tmpPath = mainPath .. ".tmp" -- 179
-			if Content:exist(tmpPath) then -- 179
-				local raw = Content:load(tmpPath) -- 181
-				if raw ~= nil and raw ~= "" then -- 181
-					applyKvLines(raw, out) -- 183
-					return true, out -- 184
-				end -- 184
-			end -- 184
-			if customControlsFile == "" then -- 184
-				if isPortableLayout() then -- 184
-					local legacyControls = resolvePath(DEFAULT_CONTROLS_FILE) -- 189
-					if Content:exist(legacyControls) then -- 189
-						local raw = Content:load(legacyControls) -- 191
-						if raw ~= nil and raw ~= "" then -- 191
-							applyKvLines(raw, out) -- 193
-							return true, out -- 194
-						end -- 194
-					end -- 194
-				end -- 194
-				local legacyTouch = resolvePath(LEGACY_TOUCH_FILE) -- 198
-				if Content:exist(legacyTouch) then -- 198
-					local raw = Content:load(legacyTouch) -- 200
-					if raw ~= nil and raw ~= "" then -- 200
-						applyKvLines(raw, out) -- 202
-					end -- 202
-				end -- 202
-				local legacyGamepad = resolvePath(LEGACY_GAMEPAD_FILE) -- 205
-				if Content:exist(legacyGamepad) then -- 205
-					local raw = Content:load(legacyGamepad) -- 207
-					if raw ~= nil and raw ~= "" then -- 207
-						applyKvLines(raw, out) -- 209
-					end -- 209
-				end -- 209
-			end -- 209
-		end) -- 209
-		if ____try and ____hasReturned then -- 209
-			return ____returnValue -- 170
-		end -- 170
-	end -- 170
-	return out -- 216
+local function readSettingsText(path) -- 168
+	if not Content:exist(path) or Content:isdir(path) then -- 168
+		return nil -- 169
+	end -- 169
+	local raw = Content:load(path) -- 170
+	return raw ~= nil and __TS__StringTrim(raw) ~= "" and raw or nil -- 171
 end -- 168
-function ____exports.saveControlSettings(s) -- 219
-	do -- 219
-		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 219
-			local target = resolvePath(____exports.getControlSettingsFile()) -- 221
-			local dir = parentDirOf(target) -- 222
-			if dir ~= "" and not Content:exist(dir) then -- 222
-				Content:mkdir(dir) -- 224
-			end -- 224
-			local text = (((((((((((((((((((((((((((((((((((((((((((((((((((("modePref=" .. s.modePref) .. "\n") .. "aimAssist=") .. (s.aimAssist and "1" or "0")) .. "\n") .. "crouchToggle=") .. (s.crouchToggle and "1" or "0")) .. "\n") .. "gamepadLayout=") .. s.gamepadLayout) .. "\n") .. "deadzoneLeft=") .. __TS__NumberToFixed(s.deadzoneLeft, 2)) .. "\n") .. "deadzoneRight=") .. __TS__NumberToFixed(s.deadzoneRight, 2)) .. "\n") .. "touchOpacity=") .. __TS__NumberToFixed(s.touchOpacity, 2)) .. "\n") .. "touchScale=") .. __TS__NumberToFixed(s.touchScale, 2)) .. "\n") .. "haptics=") .. (s.haptics and "1" or "0")) .. "\n") .. "masterVol=") .. __TS__NumberToFixed(s.masterVol, 2)) .. "\n") .. "bgmVol=") .. __TS__NumberToFixed(s.bgmVol, 2)) .. "\n") .. "sfxVol=") .. __TS__NumberToFixed(s.sfxVol, 2)) .. "\n") .. "voiceVol=") .. __TS__NumberToFixed(s.voiceVol, 2)) .. "\n") .. "fullscreen=") .. (s.fullscreen and "1" or "0")) .. "\n") .. "winWidth=") .. tostring(math.floor(s.winWidth + 0.5))) .. "\n") .. "winHeight=") .. tostring(math.floor(s.winHeight + 0.5))) .. "\n") .. "muted=") .. (s.muted and "1" or "0")) .. "\n") .. "assistHints=") .. (s.assistHints and "1" or "0")) .. "\n" -- 226
-			local tmp = target .. ".tmp" -- 245
-			if Content:save(tmp, text) then -- 245
-				local readBack = Content:load(tmp) -- 247
-				if readBack ~= nil and table.concat( -- 247
-					__TS__StringSplit(readBack, "\r\n"), -- 248
-					"\n" -- 248
-				) == text then -- 248
-					if Content:copy(tmp, target) then -- 248
-						Content:remove(tmp) -- 250
-						return true -- 251
-					end -- 251
-				end -- 251
-				Content:remove(tmp) -- 254
-			end -- 254
-			Content:save(target, text) -- 256
-		end) -- 256
-		if ____try and ____hasReturned then -- 256
-			return ____returnValue -- 220
-		end -- 220
-	end -- 220
-end -- 219
-function ____exports.nextPrefInList(cur, list, delta) -- 262
-	if delta == nil then -- 262
-		delta = 1 -- 262
-	end -- 262
-	if #list == 0 then -- 262
-		return "auto" -- 263
-	end -- 263
-	local idx = __TS__ArrayIndexOf(list, cur) -- 264
-	local base = idx >= 0 and idx or 0 -- 265
-	local len = #list -- 266
-	return list[(base + delta + len) % len + 1] -- 267
-end -- 262
-function ____exports.nextModePref(cur, delta) -- 270
-	if delta == nil then -- 270
-		delta = 1 -- 270
-	end -- 270
-	return ____exports.nextPrefInList(cur, ____exports.MODE_PREF_ORDER, delta) -- 271
-end -- 270
-function ____exports.nextStepValue(cur, steps, delta) -- 274
-	if delta == nil then -- 274
-		delta = 1 -- 274
+function ____exports.loadControlSettings() -- 174
+	local out = ____exports.defaultControlSettings() -- 175
+	do -- 175
+		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 175
+			local mainPath = resolvePath(____exports.getControlSettingsFile()) -- 177
+			local raw = readSettingsText(mainPath) or readSettingsText(mainPath .. ".tmp") -- 178
+			if raw ~= nil then -- 178
+				applyKvLines(raw, out) -- 180
+				return true, out -- 181
+			end -- 181
+			if customControlsFile == "" then -- 181
+				if isPortableLayout() then -- 181
+					local legacy = readSettingsText(resolvePath(DEFAULT_CONTROLS_FILE)) -- 185
+					if legacy ~= nil then -- 185
+						applyKvLines(legacy, out) -- 187
+						return true, out -- 188
+					end -- 188
+				end -- 188
+				for ____, file in ipairs({LEGACY_TOUCH_FILE, LEGACY_GAMEPAD_FILE}) do -- 191
+					local legacy = readSettingsText(resolvePath(file)) -- 192
+					if legacy ~= nil then -- 192
+						applyKvLines(legacy, out) -- 193
+					end -- 193
+				end -- 193
+			end -- 193
+		end) -- 193
+		if ____try and ____hasReturned then -- 193
+			return ____returnValue -- 176
+		end -- 176
+	end -- 176
+	return out -- 199
+end -- 174
+function ____exports.saveControlSettings(s) -- 202
+	do -- 202
+		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 202
+			local target = resolvePath(____exports.getControlSettingsFile()) -- 204
+			local dir = parentDirOf(target) -- 205
+			if dir ~= "" and not Content:exist(dir) then -- 205
+				Content:mkdir(dir) -- 207
+			end -- 207
+			local text = (((((((((((((((((((((((((((((((((((((((((((((((((((("modePref=" .. s.modePref) .. "\n") .. "aimAssist=") .. (s.aimAssist and "1" or "0")) .. "\n") .. "crouchToggle=") .. (s.crouchToggle and "1" or "0")) .. "\n") .. "gamepadLayout=") .. s.gamepadLayout) .. "\n") .. "deadzoneLeft=") .. __TS__NumberToFixed(s.deadzoneLeft, 2)) .. "\n") .. "deadzoneRight=") .. __TS__NumberToFixed(s.deadzoneRight, 2)) .. "\n") .. "touchOpacity=") .. __TS__NumberToFixed(s.touchOpacity, 2)) .. "\n") .. "touchScale=") .. __TS__NumberToFixed(s.touchScale, 2)) .. "\n") .. "haptics=") .. (s.haptics and "1" or "0")) .. "\n") .. "masterVol=") .. __TS__NumberToFixed(s.masterVol, 2)) .. "\n") .. "bgmVol=") .. __TS__NumberToFixed(s.bgmVol, 2)) .. "\n") .. "sfxVol=") .. __TS__NumberToFixed(s.sfxVol, 2)) .. "\n") .. "voiceVol=") .. __TS__NumberToFixed(s.voiceVol, 2)) .. "\n") .. "fullscreen=") .. (s.fullscreen and "1" or "0")) .. "\n") .. "winWidth=") .. tostring(math.floor(s.winWidth + 0.5))) .. "\n") .. "winHeight=") .. tostring(math.floor(s.winHeight + 0.5))) .. "\n") .. "muted=") .. (s.muted and "1" or "0")) .. "\n") .. "assistHints=") .. (s.assistHints and "1" or "0")) .. "\n" -- 209
+			local tmp = target .. ".tmp" -- 228
+			if Content:isdir(tmp) or Content:isdir(target) then -- 228
+				return true -- 229
+			end -- 229
+			if Content:exist(tmp) and readSettingsText(target) == nil then -- 229
+				local previous = readSettingsText(tmp) -- 232
+				if previous ~= nil and (not Content:copy(tmp, target) or Content:load(target) ~= previous) then -- 232
+					return true -- 233
+				end -- 233
+			end -- 233
+			if not Content:save(tmp, text) then -- 233
+				return true -- 235
+			end -- 235
+			local readBack = Content:load(tmp) -- 236
+			if readBack ~= nil and table.concat( -- 236
+				__TS__StringSplit(readBack, "\r\n"), -- 237
+				"\n" -- 237
+			) == text then -- 237
+				Content:move(tmp, target) -- 238
+			end -- 238
+		end) -- 238
+		if ____try and ____hasReturned then -- 238
+			return ____returnValue -- 203
+		end -- 203
+	end -- 203
+end -- 202
+function ____exports.nextPrefInList(cur, list, delta) -- 245
+	if delta == nil then -- 245
+		delta = 1 -- 245
+	end -- 245
+	if #list == 0 then -- 245
+		return "auto" -- 246
+	end -- 246
+	local idx = __TS__ArrayIndexOf(list, cur) -- 247
+	local base = idx >= 0 and idx or 0 -- 248
+	local len = #list -- 249
+	return list[(base + delta + len) % len + 1] -- 250
+end -- 245
+function ____exports.nextModePref(cur, delta) -- 253
+	if delta == nil then -- 253
+		delta = 1 -- 253
+	end -- 253
+	return ____exports.nextPrefInList(cur, ____exports.MODE_PREF_ORDER, delta) -- 254
+end -- 253
+function ____exports.nextStepValue(cur, steps, delta) -- 257
+	if delta == nil then -- 257
+		delta = 1 -- 257
+	end -- 257
+	local bestIdx = 0 -- 258
+	local bestDist = 999 -- 259
+	local i = 0 -- 260
+	do -- 260
+		i = 0 -- 261
+		while i < #steps do -- 261
+			local d = math.abs(steps[i + 1] - cur) -- 262
+			if d < bestDist then -- 262
+				bestDist = d -- 264
+				bestIdx = i -- 265
+			end -- 265
+			i = i + 1 -- 261
+		end -- 261
+	end -- 261
+	local len = #steps -- 268
+	return steps[(bestIdx + delta + len) % len + 1] -- 269
+end -- 257
+function ____exports.modePrefLabelOf(pref) -- 272
+	if pref == "kbm" then -- 272
+		return "键鼠" -- 273
+	end -- 273
+	if pref == "touch" then -- 273
+		return "触屏" -- 274
 	end -- 274
-	local bestIdx = 0 -- 275
-	local bestDist = 999 -- 276
-	local i = 0 -- 277
-	do -- 277
-		i = 0 -- 278
-		while i < #steps do -- 278
-			local d = math.abs(steps[i + 1] - cur) -- 279
-			if d < bestDist then -- 279
-				bestDist = d -- 281
-				bestIdx = i -- 282
-			end -- 282
-			i = i + 1 -- 278
-		end -- 278
-	end -- 278
-	local len = #steps -- 285
-	return steps[(bestIdx + delta + len) % len + 1] -- 286
-end -- 274
-function ____exports.modePrefLabelOf(pref) -- 289
-	if pref == "kbm" then -- 289
-		return "键鼠" -- 290
+	if pref == "gamepad" then -- 274
+		return "手柄" -- 275
+	end -- 275
+	return "自动" -- 276
+end -- 272
+function ____exports.inputModeLabelOf(mode) -- 279
+	if mode == "touch" then -- 279
+		return "触屏" -- 280
+	end -- 280
+	if mode == "gamepad" then -- 280
+		return "手柄" -- 281
+	end -- 281
+	return "键鼠" -- 282
+end -- 279
+function ____exports.layoutLabelOf(layout) -- 285
+	return layout == "nintendo" and "日系 B确认" or "标准 A确认" -- 286
+end -- 285
+function ____exports.opacityLabelOf(opacity) -- 289
+	if opacity <= 0.62 then -- 289
+		return "轻" -- 290
 	end -- 290
-	if pref == "touch" then -- 290
-		return "触屏" -- 291
+	if opacity >= 0.88 then -- 290
+		return "浓" -- 291
 	end -- 291
-	if pref == "gamepad" then -- 291
-		return "手柄" -- 292
-	end -- 292
-	return "自动" -- 293
+	return "中" -- 292
 end -- 289
-function ____exports.inputModeLabelOf(mode) -- 296
-	if mode == "touch" then -- 296
-		return "触屏" -- 297
+function ____exports.scaleLabelOf(scale) -- 295
+	if scale <= 0.93 then -- 295
+		return "小" -- 296
+	end -- 296
+	if scale >= 1.07 then -- 296
+		return "大" -- 297
 	end -- 297
-	if mode == "gamepad" then -- 297
-		return "手柄" -- 298
-	end -- 298
-	return "键鼠" -- 299
-end -- 296
-function ____exports.layoutLabelOf(layout) -- 302
-	return layout == "nintendo" and "日系 B确认" or "标准 A确认" -- 303
-end -- 302
-function ____exports.opacityLabelOf(opacity) -- 306
-	if opacity <= 0.62 then -- 306
-		return "轻" -- 307
-	end -- 307
-	if opacity >= 0.88 then -- 307
-		return "浓" -- 308
-	end -- 308
-	return "中" -- 309
+	return "中" -- 298
+end -- 295
+function ____exports.volumeLabelOf(vol) -- 301
+	local pct = math.floor(math.max( -- 302
+		0, -- 302
+		math.min(1, vol) -- 302
+	) * 100 + 0.5) -- 302
+	return pct <= 0 and "静音" or tostring(pct) .. "%" -- 303
+end -- 301
+function ____exports.nextClampedStepValue(cur, steps, delta) -- 306
+	if delta == nil then -- 306
+		delta = 1 -- 306
+	end -- 306
+	local bestIdx = 0 -- 307
+	local bestDist = 999 -- 308
+	local i = 0 -- 309
+	do -- 309
+		i = 0 -- 310
+		while i < #steps do -- 310
+			local d = math.abs(steps[i + 1] - cur) -- 311
+			if d < bestDist then -- 311
+				bestDist = d -- 313
+				bestIdx = i -- 314
+			end -- 314
+			i = i + 1 -- 310
+		end -- 310
+	end -- 310
+	local clamped = math.max( -- 317
+		0, -- 317
+		math.min(#steps - 1, bestIdx + delta) -- 317
+	) -- 317
+	return steps[clamped + 1] -- 318
 end -- 306
-function ____exports.scaleLabelOf(scale) -- 312
-	if scale <= 0.93 then -- 312
-		return "小" -- 313
-	end -- 313
-	if scale >= 1.07 then -- 313
-		return "大" -- 314
-	end -- 314
-	return "中" -- 315
-end -- 312
-function ____exports.volumeLabelOf(vol) -- 318
-	local pct = math.floor(math.max( -- 319
-		0, -- 319
-		math.min(1, vol) -- 319
-	) * 100 + 0.5) -- 319
-	return pct <= 0 and "静音" or tostring(pct) .. "%" -- 320
-end -- 318
-function ____exports.nextClampedStepValue(cur, steps, delta) -- 323
-	if delta == nil then -- 323
-		delta = 1 -- 323
-	end -- 323
-	local bestIdx = 0 -- 324
-	local bestDist = 999 -- 325
-	local i = 0 -- 326
-	do -- 326
-		i = 0 -- 327
-		while i < #steps do -- 327
-			local d = math.abs(steps[i + 1] - cur) -- 328
-			if d < bestDist then -- 328
-				bestDist = d -- 330
-				bestIdx = i -- 331
-			end -- 331
-			i = i + 1 -- 327
-		end -- 327
-	end -- 327
-	local clamped = math.max( -- 334
-		0, -- 334
-		math.min(#steps - 1, bestIdx + delta) -- 334
-	) -- 334
-	return steps[clamped + 1] -- 335
-end -- 323
-function ____exports.applyVolumeSetting(rowId, delta, s, wrap) -- 338
-	if wrap == nil then -- 338
-		wrap = false -- 342
-	end -- 342
-	local stepFn = wrap and ____exports.nextStepValue or ____exports.nextClampedStepValue -- 344
-	if rowId == "masterVol" then -- 344
-		s.masterVol = stepFn(s.masterVol, VOLUME_STEPS, delta) -- 346
-		____exports.saveControlSettings(s) -- 347
-		return true -- 348
-	end -- 348
-	if rowId == "bgmVol" then -- 348
-		s.bgmVol = stepFn(s.bgmVol, VOLUME_STEPS, delta) -- 351
-		____exports.saveControlSettings(s) -- 352
-		return true -- 353
+function ____exports.applyVolumeSetting(rowId, delta, s, wrap) -- 321
+	if wrap == nil then -- 321
+		wrap = false -- 325
+	end -- 325
+	local stepFn = wrap and ____exports.nextStepValue or ____exports.nextClampedStepValue -- 327
+	if rowId == "masterVol" then -- 327
+		s.masterVol = stepFn(s.masterVol, VOLUME_STEPS, delta) -- 329
+		____exports.saveControlSettings(s) -- 330
+		return true -- 331
+	end -- 331
+	if rowId == "bgmVol" then -- 331
+		s.bgmVol = stepFn(s.bgmVol, VOLUME_STEPS, delta) -- 334
+		____exports.saveControlSettings(s) -- 335
+		return true -- 336
+	end -- 336
+	if rowId == "sfxVol" then -- 336
+		s.sfxVol = stepFn(s.sfxVol, VOLUME_STEPS, delta) -- 339
+		____exports.saveControlSettings(s) -- 340
+		return true -- 341
+	end -- 341
+	if rowId == "voiceVol" then -- 341
+		s.voiceVol = stepFn(s.voiceVol, VOLUME_STEPS, delta) -- 344
+		____exports.saveControlSettings(s) -- 345
+		return true -- 346
+	end -- 346
+	return false -- 348
+end -- 321
+function ____exports.volumeSettingText(rowId, s) -- 351
+	if rowId == "masterVol" then -- 351
+		return ____exports.volumeLabelOf(s.masterVol) -- 352
+	end -- 352
+	if rowId == "bgmVol" then -- 352
+		return ____exports.volumeLabelOf(s.bgmVol) -- 353
 	end -- 353
 	if rowId == "sfxVol" then -- 353
-		s.sfxVol = stepFn(s.sfxVol, VOLUME_STEPS, delta) -- 356
-		____exports.saveControlSettings(s) -- 357
-		return true -- 358
-	end -- 358
-	if rowId == "voiceVol" then -- 358
-		s.voiceVol = stepFn(s.voiceVol, VOLUME_STEPS, delta) -- 361
-		____exports.saveControlSettings(s) -- 362
-		return true -- 363
-	end -- 363
-	return false -- 365
-end -- 338
-function ____exports.volumeSettingText(rowId, s) -- 368
-	if rowId == "masterVol" then -- 368
-		return ____exports.volumeLabelOf(s.masterVol) -- 369
-	end -- 369
-	if rowId == "bgmVol" then -- 369
-		return ____exports.volumeLabelOf(s.bgmVol) -- 370
-	end -- 370
-	if rowId == "sfxVol" then -- 370
-		return ____exports.volumeLabelOf(s.sfxVol) -- 371
-	end -- 371
-	if rowId == "voiceVol" then -- 371
-		return ____exports.volumeLabelOf(s.voiceVol) -- 372
-	end -- 372
-	return "" -- 373
-end -- 368
-return ____exports -- 368
+		return ____exports.volumeLabelOf(s.sfxVol) -- 354
+	end -- 354
+	if rowId == "voiceVol" then -- 354
+		return ____exports.volumeLabelOf(s.voiceVol) -- 355
+	end -- 355
+	return "" -- 356
+end -- 351
+return ____exports -- 351
