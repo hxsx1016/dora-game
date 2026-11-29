@@ -12,7 +12,7 @@
 import { Rect } from "Dora";
 import {
     BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
-    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM,
+    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, FOREST_BURROW, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
 } from "Script/watch/rooms";
 import {
     ALL_TALENTS, ArchiveState, CheckpointSnap, createRun, createStoryTalents, draftTalentOffers,
@@ -214,6 +214,7 @@ export interface Box {
     depth?: DepthRange;
     /** 单向平台：只做落脚面，水平不挡人，从下方也不撞头。 */
     passable?: boolean;
+    crouchStep?: boolean;
     /** 房间数据里的名字；前端用它说明「贴的是街垒还是绞盘」。 */
     label?: string;
     /** 新版关卡：机关 id，跨房恢复用。 */
@@ -1301,10 +1302,10 @@ export class Play {
                 this.phase = story.phase;
                 this.phaseTick = 0;
                 if (story.phase === "tower-desk" || story.phase === "tower-given") {
-                    this.player.x = this.ox + 605;
+                    this.player.x = this.ox + TOWER_DESK.x - this.player.w / 2;
                     this.player.y = 0;
                     if (story.route === "soldier" && this.partner.alive) {
-                        this.partner.x = this.ox + 568;
+                        this.partner.x = this.player.x - 28;
                         this.partner.y = 0;
                         this.partner.facing = 1;
                     }
@@ -1418,6 +1419,12 @@ export class Play {
                 });
             }
         }
+        const arch = room.arch;
+        if (arch.h > 0) {
+            const bottom = arch.y + arch.h;
+            this.boxes.push({ x0: arch.x0, x1: arch.x1, y0: bottom, y1: bottom + (arch.thickness ?? 1),
+                depth: room.depth, label: arch.label });
+        }
         for (i = 0; i < room.stairs.length; i++) {
             const st = room.stairs[i];
             const n = st.steps + 1;
@@ -1431,7 +1438,7 @@ export class Play {
                 this.boxes.push({
                     x0: x0, x1: x0 + stepW, y0: -8, y1: y,
                     depth: room.depth === undefined ? undefined : st.depth,
-                    passable: true,
+                    passable: true, crouchStep: st.crouchStep,
                 });
             }
         }
@@ -1926,20 +1933,17 @@ export class Play {
         this.syncStory();
     }
 
-    /**
-     * 低拱下不能起身：站高会穿顶、蹲高能过。只对小满生效。
-     * 用身体左右边缘判是否还在拱内，走出拱后下一拍才恢复站姿。
-     */
-    private underLowArch(a: Actor): boolean {
-        const arch = this.room.arch;
-        if (arch.h <= 0) {
-            return false;
+    /** 身体已在低梁下时保留蹲姿，直到脚下的占地完全离开梁底。 */
+    private needsCrouch(a: Actor): boolean {
+        for (const box of this.boxes) {
+            if (!box.broken && !box.hidden && !box.soft && !box.passable
+                && a.x + a.w / 2 > box.x0 && a.x - a.w / 2 < box.x1
+                && overlapsDepth(a.depth, box.depth, ACTOR_DEPTH_HALF)
+                && a.y + CHILD_CROUCH_H <= box.y0 && a.y + CHILD_H > box.y0) {
+                return true;
+            }
         }
-        if (a.x + a.w / 2 <= arch.x0 || a.x - a.w / 2 >= arch.x1) {
-            return false;
-        }
-        const top = arch.y + arch.h;
-        return a.y + CHILD_H > top && a.y + CHILD_CROUCH_H <= top;
+        return false;
     }
 
     /**
@@ -2064,7 +2068,7 @@ export class Play {
         }
         const isChild = this.childMode;
         // 低拱下（村口桌下、城外矮洞）站高会穿顶：松开蹲键也保持蹲，走出拱再恢复。
-        const lowArch = isChild && this.underLowArch(a);
+        const lowArch = isChild && this.needsCrouch(a);
         // 演出段（递物、关门、数数、片尾）由剧情持有控制，先落体。
         if (this.storyLocked()) {
             a.vx = 0;
@@ -3163,7 +3167,7 @@ export class Play {
             return;
         }
         if (this.phase === "tower-desk") {
-            const deskX = this.ox + 605;
+            const deskX = this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
             const near = Math.abs(this.player.x - deskX) <= 80 && this.player.y < 20;
             if (!near || !input.interact.held) {
                 this.deskHold = 0;
@@ -3333,10 +3337,19 @@ export class Play {
         // 追逐：以 96 单位/秒靠近，接触即被抓。
         const dir = p.x > this.scavX ? 1 : -1;
         this.scavX += dir * 96 / 60;
-        if (Math.abs(p.x - this.scavX) < 18 && Math.abs(p.y - s.y) < 40) {
+        if (Math.abs(p.x - this.scavX) < 18 && inReachDepth(p.depth, SCAVENGER_DEPTH) && Math.abs(p.y - s.y) < 40) {
             this.caught();
             return;
         }
+    }
+
+    private insideBurrow(): boolean {
+        const p = this.player;
+        const roof = FOREST_BURROW;
+        const x = p.x - this.ox;
+        return p.crouch && p.onGround && p.y + p.h <= roof.y
+            && x >= roof.x && x <= roof.x + roof.w
+            && p.depth >= roof.depth.min && p.depth <= roof.depth.max;
     }
 
     /** 森林的狗：先转耳朵，再追；树根窄洞与草丛蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
@@ -3348,7 +3361,7 @@ export class Play {
         const p = this.player;
         const ox = this.ox;
         const dist = Math.abs(p.x - this.dogX);
-        const inBurrowCover = p.crouch && p.x >= ox + 300 && p.x <= ox + 460;
+        const inBurrowCover = this.insideBurrow();
         const inBrushCover = p.crouch && (
             (p.x >= ox + 700 && p.x <= ox + 790)
             || (p.x >= ox + 1150 && p.x <= ox + 1240)
@@ -3403,7 +3416,7 @@ export class Play {
         if (this.dogState === "chase") {
             const dir = p.x > this.dogX ? 1 : -1;
             this.dogX += dir * dog.speed * 1.4 * dt;
-            if (!sheltered && Math.abs(p.x - this.dogX) < 18 && Math.abs(p.y) < 40) {
+            if (!sheltered && Math.abs(p.x - this.dogX) < 18 && inReachDepth(p.depth, DOG_DEPTH) && Math.abs(p.y) < 40) {
                 this.caught();
                 this.dogState = "sniff";
                 this.dogT = 60;
@@ -3435,7 +3448,7 @@ export class Play {
         const p = this.player;
         const ox = this.ox;
         if (this.forestPath === "") {
-            if (p.crouch && p.x >= ox + 300 && p.x <= ox + 380) {
+            if (this.insideBurrow()) {
                 this.forestPath = "burrow";
                 this.run.story.segments["forest_burrow"] = true;
                 this.flashSet("树根窄洞 · 蹲着钻过去", 1.5);
@@ -4937,11 +4950,12 @@ export class Play {
         // 暗渠口：过了第一院、走到 560 就先给蹲下的提示，再钻出到林边。
         if (this.passed && !this.ditchHinted && p.x >= this.ox + 560) {
             this.ditchHinted = true;
-            this.flashSet("暗渠口 · 蹲下钻过去", 1.4);
+            this.flashSet("暗渠口 · 面向后墙，蹲下向里走", 1.4);
             this.emit("storyBeat", { beat: "ditch", x: p.x, room: "village" });
         }
         // 暗渠口 560–640：站着过不去（院墙前必须蹲下从渠口钻入），与 3D 渠口几何同源。
-        const inCulvert = p.x >= this.ox + 560 && p.x <= this.ox + 640;
+        const inCulvert = p.x - p.w / 2 >= this.ox + CULVERT.left && p.x + p.w / 2 <= this.ox + CULVERT.right
+            && p.depth >= CULVERT.front && p.onGround && p.y + p.h <= CULVERT.clearance;
         if (this.passed && inCulvert && p.crouch && this.wantRoom === "") {
             this.requestRoom("forest", "蹲下钻过暗渠");
             this.flashSet("钻进暗渠 · 北塔森林", 1.4);
@@ -5594,21 +5608,6 @@ export class Play {
                 nx = a.x;
             }
         }
-        // 拱洞（低洞）：身高超出净空就进不去。
-        // 已经在洞里的人（例如蹲着进来后站起来）允许朝任一侧走出去，
-        // 否则会被永久卡在洞内。
-        // 只有脚底低于拱顶时才会被拱口挡；站在上层台面（y=96）时拱洞在脚下，不该拦人。
-        const arch = room.arch;
-        if (arch.h > 0 && a.y < arch.y + arch.h - 0.001 && a.y + a.h > arch.y + arch.h + 0.001) {
-            const insideNow = a.x > arch.x0 && a.x < arch.x1;
-            if (!insideNow && nx + half > arch.x0 && nx - half < arch.x1) {
-                if (a.x <= arch.x0) {
-                    nx = arch.x0 - half;
-                } else if (a.x >= arch.x1) {
-                    nx = arch.x1 + half;
-                }
-            }
-        }
         a.x = nx;
     }
 
@@ -5635,7 +5634,8 @@ export class Play {
         if (a.vy <= 0) {
             // 站在地上且未下蹲时多探 24 单位：矮台阶（每级 16–22）直接走上去，下蹲穿行不误爬单向梯，柜台 44/台面 96 仍要跳。
             const reach = a.onGround && !a.crouch ? STEP_UP : 0;
-            const ground = this.groundAt(a.x, a.y + 0.5 + reach, half, a.depth);
+            const crouchRise = a.onGround && a.crouch ? STEP_UP : 0;
+            const ground = this.groundAt(a.x, a.y + 0.5 + reach, half, a.depth, crouchRise);
             if (ny <= ground) {
                 ny = ground;
                 a.vy = 0;
@@ -5667,7 +5667,7 @@ export class Play {
     }
 
     /** 当前 x 处、不高于 ceiling 的最高落脚面。 */
-    private groundAt(x: number, ceiling: number, half: number, depth: number = 0): number {
+    private groundAt(x: number, ceiling: number, half: number, depth: number = 0, crouchRise: number = 0): number {
         let g = -9999;
         let i = 0;
         for (i = 0; i < this.floors.length; i++) {
@@ -5681,7 +5681,8 @@ export class Play {
             if (b.broken === true || b.hidden === true || b.soft === true) {
                 continue;
             }
-            if (x + half > b.x0 && x - half < b.x1 && b.y1 <= ceiling && b.y1 > g &&
+            const maxY = b.crouchStep ? ceiling + crouchRise : ceiling;
+            if (x + half > b.x0 && x - half < b.x1 && b.y1 <= maxY && b.y1 > g &&
                 overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF)) {
                 g = b.y1;
             }
@@ -6062,7 +6063,7 @@ export class Play {
                 return "按住 F 瞄，准星圈就是落点，松手投 · 往右投到砖地 608";
             }
             if (this.passed) {
-                return "已过第一院 · R 重置可再来一遍";
+                return "右侧暗渠口 · 蹲下向后墙走";
             }
             return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过桌下 44";
         }

@@ -125,6 +125,31 @@ do
 	check("5.1 clearSessionNow 清除成功", wf.clearSessionNow() == true and wf.hasSessionSave() == false)
 	check("5.2 标题菜单 hasSession 同步关闭", wf.getFrontend().menus.hasSession == false)
 
+	for _, route in ipairs({"child", "soldier"}) do
+		local towerRun = runmod.createRun(20261124, "official", arch)
+		towerRun.story.route, towerRun.story.settled = route, true
+		towerRun.story.phase, towerRun.story.segments.tower_door = "tower-desk", true
+		local tower = new(playmod.Play, rooms.TOWER_ROOM, nil, towerRun)
+		for _, savedX in ipairs({-1, 540, 605}) do
+			local snap = tower:exportSession()
+			snap.playerX, snap.playerY = savedX, 0
+			assert(savemod.saveSession(snap))
+			local restored = assert(wf.continueStory())
+			local x = restored.player.x
+			local edge = restored.ox + rooms.TOWER_DESK.x - restored.player.w / 2
+			local input = new(inputmod.Input)
+			input.moveX = -1
+			for _ = 1, 6 do restored:update(playmod.STEP, input) end
+			local moved = restored.player.x < x
+			input.moveX = 1
+			for _ = 1, 24 do restored:update(playmod.STEP, input) end
+			input.moveX, input.interact.held = 0, true
+			for _ = 1, 40 do restored:update(playmod.STEP, input) end
+			check("5.3 值夜桌续读可走开、返回并交物 " .. route .. "/" .. savedX,
+				x == (savedX == 540 and savedX or edge) and moved and restored.phase == "tower-given")
+		end
+	end
+
 	appRoot:cleanup()
 end
 

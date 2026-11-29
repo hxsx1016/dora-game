@@ -1,6 +1,6 @@
 import { App, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { ROOMS } from "Script/watch/rooms";
+import { ROOMS, TOWER_DESK } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
 import { Play } from "Script/watch/play";
 import { STEP, StepClock } from "Script/watch/clock";
@@ -502,6 +502,14 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
         if (s.playerX !== undefined && s.playerX >= 0) {
             cur.player.x = Math.max(cur.room.minX + 16, Math.min(cur.room.maxX - 16, s.playerX));
             cur.player.y = Math.max(0, s.playerY ?? 0);
+            // 旧版在值夜桌内部落盘的坐标要退回桌沿，才能恢复水平移动。
+            if (cur.room.key === "tower" && cur.player.y < TOWER_DESK.h) {
+                const deskLeft = cur.ox + TOWER_DESK.x;
+                const half = cur.player.w / 2;
+                if (cur.player.x + half > deskLeft && cur.player.x - half < deskLeft + TOWER_DESK.w) {
+                    cur.player.x = deskLeft - half;
+                }
+            }
             if (cur.room.depth !== undefined && s.playerDepth !== undefined) {
                 cur.player.depth = Math.max(cur.room.depth.min, Math.min(cur.room.depth.max, s.playerDepth));
             }

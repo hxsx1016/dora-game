@@ -11,338 +11,340 @@ local Node3D = ____Dora.Node3D -- 15
 local PointLight3D = ____Dora.PointLight3D -- 15
 local Vec2 = ____Dora.Vec2 -- 15
 local Vec3 = ____Dora.Vec3 -- 15
-local ____play = require("Script.watch.play") -- 17
-local BOTTLE_FLY_TIME = ____play.BOTTLE_FLY_TIME -- 17
-local PATH_SKY = "assets/xiaoman3d/sky_backdrop.glb" -- 19
-local PATH_SCAV = "assets/xiaoman3d/scavenger.glb" -- 20
-local PATH_DOG = "assets/xiaoman3d/dog.glb" -- 21
-local PATH_GUARD = "assets/xiaoman3d/guard.glb" -- 22
-local PATH_CART = "assets/xiaoman3d/cart.glb" -- 23
-local PATH_BOTTLE = "assets/xiaoman3d/bottle.glb" -- 24
-local PATH_BASIN = "assets/xiaoman3d/basin.glb" -- 25
-local PATH_DOOR = "assets/xiaoman3d/door.glb" -- 26
-local PATH_LANTERN = "assets/xiaoman3d/lantern.glb" -- 27
-local PATH_LEDGER = "assets/xiaoman3d/ledger.glb" -- 28
-local PATH_POUCH = "assets/xiaoman3d/pouch.glb" -- 29
-local PATH_LATCH = "assets/xiaoman3d/latch.glb" -- 30
-local PATH_GRASS = "assets/xiaoman3d/grass.glb" -- 31
-local PATH_TWIG = "assets/xiaoman3d/twig.glb" -- 32
-local PATH_BOUGH = "assets/xiaoman3d/bough.glb" -- 33
-____exports.BASIN_DEPTH = 18 -- 35
-____exports.BASIN_BASE_HEIGHT = 9.5 -- 36
-local TWIG_OFFSETS = {235, 455, 865, 1115} -- 38
-local GRASS_CENTERS = {340, 745, 1195} -- 39
-local function mountModel(parent, path) -- 74
-	local m = Model3D(path) -- 75
-	if m.parent ~= nil then -- 75
-		m:removeFromParent(false) -- 77
-	end -- 77
-	parent:addChild(m) -- 79
-	m.visible = false -- 80
-	return m -- 81
-end -- 74
-local function clamp01(v) -- 84
-	if v <= 0 then -- 84
-		return 0 -- 85
-	end -- 85
-	if v >= 1 then -- 85
-		return 1 -- 86
+local ____rooms = require("Script.watch.rooms") -- 17
+local DOG_DEPTH = ____rooms.DOG_DEPTH -- 17
+local SCAVENGER_DEPTH = ____rooms.SCAVENGER_DEPTH -- 17
+local ____play = require("Script.watch.play") -- 18
+local BOTTLE_FLY_TIME = ____play.BOTTLE_FLY_TIME -- 18
+local PATH_SKY = "assets/xiaoman3d/sky_backdrop.glb" -- 20
+local PATH_SCAV = "assets/xiaoman3d/scavenger.glb" -- 21
+local PATH_DOG = "assets/xiaoman3d/dog.glb" -- 22
+local PATH_GUARD = "assets/xiaoman3d/guard.glb" -- 23
+local PATH_CART = "assets/xiaoman3d/cart.glb" -- 24
+local PATH_BOTTLE = "assets/xiaoman3d/bottle.glb" -- 25
+local PATH_BASIN = "assets/xiaoman3d/basin.glb" -- 26
+local PATH_DOOR = "assets/xiaoman3d/door.glb" -- 27
+local PATH_LANTERN = "assets/xiaoman3d/lantern.glb" -- 28
+local PATH_LEDGER = "assets/xiaoman3d/ledger.glb" -- 29
+local PATH_POUCH = "assets/xiaoman3d/pouch.glb" -- 30
+local PATH_LATCH = "assets/xiaoman3d/latch.glb" -- 31
+local PATH_GRASS = "assets/xiaoman3d/grass.glb" -- 32
+local PATH_TWIG = "assets/xiaoman3d/twig.glb" -- 33
+local PATH_BOUGH = "assets/xiaoman3d/bough.glb" -- 34
+____exports.BASIN_DEPTH = 18 -- 36
+____exports.BASIN_BASE_HEIGHT = 9.5 -- 37
+local TWIG_OFFSETS = {235, 455, 865, 1115} -- 39
+local GRASS_CENTERS = {340, 745, 1195} -- 40
+local function mountModel(parent, path) -- 75
+	local m = Model3D(path) -- 76
+	if m.parent ~= nil then -- 76
+		m:removeFromParent(false) -- 78
+	end -- 78
+	parent:addChild(m) -- 80
+	m.visible = false -- 81
+	return m -- 82
+end -- 75
+local function clamp01(v) -- 85
+	if v <= 0 then -- 85
+		return 0 -- 86
 	end -- 86
-	return v -- 87
-end -- 84
-local function smoothstep(e0, e1, x) -- 90
-	local t = clamp01((x - e0) / math.max(0.0001, e1 - e0)) -- 91
-	return t * t * (3 - 2 * t) -- 92
-end -- 90
-local function drawGroundRing(draw, cam, ring, radius, col, segs) -- 95
-	if segs == nil then -- 95
-		segs = 28 -- 95
-	end -- 95
-	local pts = {} -- 96
-	local i = 0 -- 97
-	do -- 97
-		i = 0 -- 98
-		while i < segs do -- 98
-			local a = i / segs * math.pi * 2 -- 99
-			local pt = cam:worldToScreen( -- 100
-				ring.x + math.cos(a) * radius, -- 100
-				ring.y, -- 100
-				ring.depth + math.sin(a) * radius -- 100
-			) -- 100
-			pts[#pts + 1] = Vec2(pt.x, pt.y) -- 101
-			i = i + 1 -- 98
-		end -- 98
-	end -- 98
-	draw:drawPolygon( -- 103
-		pts, -- 103
-		Color(0, 0, 0, 0), -- 103
-		1.4, -- 103
-		col -- 103
-	) -- 103
-end -- 95
-____exports.Xiaoman3DEntities = __TS__Class() -- 106
-local Xiaoman3DEntities = ____exports.Xiaoman3DEntities -- 106
-Xiaoman3DEntities.name = "Xiaoman3DEntities" -- 106
-function Xiaoman3DEntities.prototype.____constructor(self, root) -- 165
-	self.container = Node3D() -- 107
-	self.moonLight = DirectionalLight3D() -- 110
-	self.fillLight = DirectionalLight3D() -- 111
-	self.roomLightA = PointLight3D() -- 112
-	self.roomLightB = PointLight3D() -- 113
-	self.cartAnim = "" -- 122
-	self.prevCartAxle = 0 -- 123
-	self.scavAnim = "" -- 130
-	self.scavYaw = -80 -- 131
-	self.prevScavX = 0 -- 132
-	self.basinShakeTimer = 0 -- 133
-	self.prevBottleLandT = 0 -- 134
-	self.dogAnim = "" -- 138
-	self.dogYaw = -84 -- 139
-	self.prevDogX = 0 -- 140
-	self.grasses = {} -- 142
-	self.twigs = {} -- 143
-	self.creekReveal = 0 -- 146
-	self.lastSnappedTwig = -1 -- 147
-	self.guardAnim = "" -- 155
-	self.doorOpenFrac = 0 -- 156
-	self.lastRoom = "" -- 159
-	self.time = 0 -- 160
-	self.rings = {} -- 161
-	self.shards = {} -- 162
-	self.animatedModels = {} -- 163
-	root:addChild(self.container) -- 166
-	self.moonLight.color = Color3(135, 168, 214) -- 169
-	self.moonLight.intensity = 1.35 -- 170
-	self.moonLight.angles = Vec3(-44, -28, 0) -- 171
-	self.moonLight.castShadow = true -- 172
-	self.moonLight.shadowBias = 0.0018 -- 173
-	self.moonLight.shadowNormalBias = 0.028 -- 174
-	self.moonLight.shadowSoftness = 1.6 -- 175
-	self.container:addChild(self.moonLight) -- 176
-	self.fillLight.color = Color3(62, 82, 112) -- 179
-	self.fillLight.intensity = 0.42 -- 180
-	self.fillLight.angles = Vec3(28, 146, 0) -- 181
-	self.fillLight.castShadow = false -- 182
-	self.container:addChild(self.fillLight) -- 183
-	self.roomLightA.color = Color3(255, 198, 112) -- 186
-	self.roomLightA.intensity = 0 -- 187
-	self.roomLightA.range = 4 -- 188
-	self.container:addChild(self.roomLightA) -- 189
-	self.roomLightB.color = Color3(156, 186, 224) -- 191
-	self.roomLightB.intensity = 0 -- 192
-	self.roomLightB.range = 3 -- 193
-	self.container:addChild(self.roomLightB) -- 194
-end -- 165
-function Xiaoman3DEntities.prototype.registerAnimated(self, m) -- 197
-	local ____self_animatedModels_0 = self.animatedModels -- 197
-	____self_animatedModels_0[#____self_animatedModels_0 + 1] = m -- 198
-	return m -- 199
-end -- 197
-function Xiaoman3DEntities.prototype.hideAllEntities(self) -- 202
-	if self.cart ~= nil then -- 202
-		self.cart.visible = false -- 203
-	end -- 203
-	if self.latch ~= nil then -- 203
-		self.latch.visible = false -- 204
+	if v >= 1 then -- 86
+		return 1 -- 87
+	end -- 87
+	return v -- 88
+end -- 85
+local function smoothstep(e0, e1, x) -- 91
+	local t = clamp01((x - e0) / math.max(0.0001, e1 - e0)) -- 92
+	return t * t * (3 - 2 * t) -- 93
+end -- 91
+local function drawGroundRing(draw, cam, ring, radius, col, segs) -- 96
+	if segs == nil then -- 96
+		segs = 28 -- 96
+	end -- 96
+	local pts = {} -- 97
+	local i = 0 -- 98
+	do -- 98
+		i = 0 -- 99
+		while i < segs do -- 99
+			local a = i / segs * math.pi * 2 -- 100
+			local pt = cam:worldToScreen( -- 101
+				ring.x + math.cos(a) * radius, -- 101
+				ring.y, -- 101
+				ring.depth + math.sin(a) * radius -- 101
+			) -- 101
+			pts[#pts + 1] = Vec2(pt.x, pt.y) -- 102
+			i = i + 1 -- 99
+		end -- 99
+	end -- 99
+	draw:drawPolygon( -- 104
+		pts, -- 104
+		Color(0, 0, 0, 0), -- 104
+		1.4, -- 104
+		col -- 104
+	) -- 104
+end -- 96
+____exports.Xiaoman3DEntities = __TS__Class() -- 107
+local Xiaoman3DEntities = ____exports.Xiaoman3DEntities -- 107
+Xiaoman3DEntities.name = "Xiaoman3DEntities" -- 107
+function Xiaoman3DEntities.prototype.____constructor(self, root) -- 166
+	self.container = Node3D() -- 108
+	self.moonLight = DirectionalLight3D() -- 111
+	self.fillLight = DirectionalLight3D() -- 112
+	self.roomLightA = PointLight3D() -- 113
+	self.roomLightB = PointLight3D() -- 114
+	self.cartAnim = "" -- 123
+	self.prevCartAxle = 0 -- 124
+	self.scavAnim = "" -- 131
+	self.scavYaw = -80 -- 132
+	self.prevScavX = 0 -- 133
+	self.basinShakeTimer = 0 -- 134
+	self.prevBottleLandT = 0 -- 135
+	self.dogAnim = "" -- 139
+	self.dogYaw = -84 -- 140
+	self.prevDogX = 0 -- 141
+	self.grasses = {} -- 143
+	self.twigs = {} -- 144
+	self.creekReveal = 0 -- 147
+	self.lastSnappedTwig = -1 -- 148
+	self.guardAnim = "" -- 156
+	self.doorOpenFrac = 0 -- 157
+	self.lastRoom = "" -- 160
+	self.time = 0 -- 161
+	self.rings = {} -- 162
+	self.shards = {} -- 163
+	self.animatedModels = {} -- 164
+	root:addChild(self.container) -- 167
+	self.moonLight.color = Color3(135, 168, 214) -- 170
+	self.moonLight.intensity = 1.35 -- 171
+	self.moonLight.angles = Vec3(-44, -28, 0) -- 172
+	self.moonLight.castShadow = true -- 173
+	self.moonLight.shadowBias = 0.0018 -- 174
+	self.moonLight.shadowNormalBias = 0.028 -- 175
+	self.moonLight.shadowSoftness = 1.6 -- 176
+	self.container:addChild(self.moonLight) -- 177
+	self.fillLight.color = Color3(62, 82, 112) -- 180
+	self.fillLight.intensity = 0.42 -- 181
+	self.fillLight.angles = Vec3(28, 146, 0) -- 182
+	self.fillLight.castShadow = false -- 183
+	self.container:addChild(self.fillLight) -- 184
+	self.roomLightA.color = Color3(255, 198, 112) -- 187
+	self.roomLightA.intensity = 0 -- 188
+	self.roomLightA.range = 4 -- 189
+	self.container:addChild(self.roomLightA) -- 190
+	self.roomLightB.color = Color3(156, 186, 224) -- 192
+	self.roomLightB.intensity = 0 -- 193
+	self.roomLightB.range = 3 -- 194
+	self.container:addChild(self.roomLightB) -- 195
+end -- 166
+function Xiaoman3DEntities.prototype.registerAnimated(self, m) -- 198
+	local ____self_animatedModels_0 = self.animatedModels -- 198
+	____self_animatedModels_0[#____self_animatedModels_0 + 1] = m -- 199
+	return m -- 200
+end -- 198
+function Xiaoman3DEntities.prototype.hideAllEntities(self) -- 203
+	if self.cart ~= nil then -- 203
+		self.cart.visible = false -- 204
 	end -- 204
-	if self.outsideLantern ~= nil then -- 204
-		self.outsideLantern.visible = false -- 205
+	if self.latch ~= nil then -- 204
+		self.latch.visible = false -- 205
 	end -- 205
-	if self.scav ~= nil then -- 205
-		self.scav.visible = false -- 207
-	end -- 207
-	if self.shelfBottle ~= nil then -- 207
-		self.shelfBottle.visible = false -- 208
+	if self.outsideLantern ~= nil then -- 205
+		self.outsideLantern.visible = false -- 206
+	end -- 206
+	if self.scav ~= nil then -- 206
+		self.scav.visible = false -- 208
 	end -- 208
-	if self.airBottle ~= nil then -- 208
-		self.airBottle.visible = false -- 209
+	if self.shelfBottle ~= nil then -- 208
+		self.shelfBottle.visible = false -- 209
 	end -- 209
-	if self.basin ~= nil then -- 209
-		self.basin.visible = false -- 210
+	if self.airBottle ~= nil then -- 209
+		self.airBottle.visible = false -- 210
 	end -- 210
-	if self.dog ~= nil then -- 210
-		self.dog.visible = false -- 212
-	end -- 212
-	if self.creekLantern ~= nil then -- 212
-		self.creekLantern.visible = false -- 213
+	if self.basin ~= nil then -- 210
+		self.basin.visible = false -- 211
+	end -- 211
+	if self.dog ~= nil then -- 211
+		self.dog.visible = false -- 213
 	end -- 213
-	local i = 0 -- 214
-	do -- 214
-		i = 0 -- 215
-		while i < #self.grasses do -- 215
-			self.grasses[i + 1].visible = false -- 215
-			i = i + 1 -- 215
-		end -- 215
-	end -- 215
+	if self.creekLantern ~= nil then -- 213
+		self.creekLantern.visible = false -- 214
+	end -- 214
+	local i = 0 -- 215
 	do -- 215
 		i = 0 -- 216
-		while i < #self.twigs do -- 216
-			self.twigs[i + 1].visible = false -- 216
+		while i < #self.grasses do -- 216
+			self.grasses[i + 1].visible = false -- 216
 			i = i + 1 -- 216
 		end -- 216
 	end -- 216
-	if self.boughL ~= nil then -- 216
-		self.boughL.visible = false -- 217
+	do -- 216
+		i = 0 -- 217
+		while i < #self.twigs do -- 217
+			self.twigs[i + 1].visible = false -- 217
+			i = i + 1 -- 217
+		end -- 217
 	end -- 217
-	if self.boughR ~= nil then -- 217
-		self.boughR.visible = false -- 218
+	if self.boughL ~= nil then -- 217
+		self.boughL.visible = false -- 218
 	end -- 218
-	if self.door ~= nil then -- 218
-		self.door.visible = false -- 220
-	end -- 220
-	if self.guard ~= nil then -- 220
-		self.guard.visible = false -- 221
+	if self.boughR ~= nil then -- 218
+		self.boughR.visible = false -- 219
+	end -- 219
+	if self.door ~= nil then -- 219
+		self.door.visible = false -- 221
 	end -- 221
-	if self.towerLantern ~= nil then -- 221
-		self.towerLantern.visible = false -- 222
+	if self.guard ~= nil then -- 221
+		self.guard.visible = false -- 222
 	end -- 222
-	if self.ledger ~= nil then -- 222
-		self.ledger.visible = false -- 223
+	if self.towerLantern ~= nil then -- 222
+		self.towerLantern.visible = false -- 223
 	end -- 223
-	if self.pouch ~= nil then -- 223
-		self.pouch.visible = false -- 224
+	if self.ledger ~= nil then -- 223
+		self.ledger.visible = false -- 224
 	end -- 224
-end -- 202
-function Xiaoman3DEntities.prototype.hide(self) -- 227
-	self:setPaused(true) -- 228
-end -- 227
-function Xiaoman3DEntities.prototype.setPaused(self, paused) -- 231
-	local i = 0 -- 232
-	do -- 232
-		i = 0 -- 233
-		while i < #self.animatedModels do -- 233
-			local m = self.animatedModels[i + 1] -- 234
-			if paused then -- 234
-				if not m.paused then -- 234
-					m:pause() -- 236
-				end -- 236
-			elseif m.paused then -- 236
-				m:resume() -- 238
-			end -- 238
-			i = i + 1 -- 233
-		end -- 233
-	end -- 233
-end -- 231
-function Xiaoman3DEntities.prototype.update(self, p, dt, camX, glow, groundFx, overlay, cam) -- 243
-	local paused = p.paused or dt <= 0 -- 244
-	local safeDt = paused and 0 or math.min(0.05, dt) -- 245
-	self:setPaused(paused) -- 246
-	if not paused then -- 246
-		self.time = self.time + safeDt -- 248
-	end -- 248
-	if self.lastRoom ~= p.room.key then -- 248
-		self.lastRoom = p.room.key -- 252
-		self:hideAllEntities() -- 253
-		self.rings = {} -- 254
-		self.shards = {} -- 255
-		self.basinShakeTimer = 0 -- 256
-		self.prevBottleLandT = 0 -- 257
-		self.prevCartAxle = p.cartAxle -- 258
-		self.prevScavX = p.scavX -- 259
-		self.prevDogX = p.dogX -- 260
-		self.doorOpenFrac = p.towerDoorOpen and 1 or 0 -- 261
-		self.creekReveal = 0 -- 262
-		self.lastSnappedTwig = -1 -- 263
-	end -- 263
-	if self.sky == nil then -- 263
-		self.sky = mountModel(self.container, PATH_SKY) -- 268
-	end -- 268
-	self.sky.visible = true -- 270
-	self.sky.position = Vec3(camX / 100, -0.3, -4.5) -- 271
-	self.sky.scale = Vec3(1.15, 1, 1) -- 272
-	if p.room.key == "outside" then -- 272
-		self:updateOutside(p, safeDt) -- 276
-	elseif p.room.key == "village" then -- 276
-		self:updateVillage(p, safeDt, groundFx) -- 278
-	elseif p.room.key == "forest" then -- 278
-		self:updateForest(p, safeDt, glow, groundFx) -- 280
-	elseif p.room.key == "tower" then -- 280
-		self:updateTower(p, safeDt) -- 282
-	end -- 282
-	self:stepAndDrawFx(safeDt, glow, overlay, cam) -- 286
-end -- 243
-function Xiaoman3DEntities.prototype.updateOutside(self, p, dt) -- 291
-	local ox = p.ox / 100 -- 292
-	self.moonLight.color = Color3(144, 178, 224) -- 295
-	self.moonLight.intensity = 1.68 -- 296
-	self.moonLight.angles = Vec3(-44, -26, 0) -- 297
-	self.fillLight.color = Color3(68, 92, 126) -- 298
-	self.fillLight.intensity = 0.54 -- 299
-	local pulse = 0.92 + math.sin(self.time * 2.4) * 0.08 -- 302
-	self.roomLightA.color = Color3(255, 196, 108) -- 303
-	self.roomLightA.intensity = 2.6 * pulse -- 304
-	self.roomLightA.range = 5.2 -- 305
-	self.roomLightA.position = Vec3(ox + 11.2, 1.55, -0.75) -- 306
-	self.roomLightB.color = Color3(166, 192, 224) -- 309
-	self.roomLightB.intensity = 1.05 -- 310
-	self.roomLightB.range = 3.2 -- 311
-	self.roomLightB.position = Vec3(p.cartAxle / 100, 1.65, 0.85) -- 312
-	local c = p.room.cart -- 315
-	if c.bodyW > 0 then -- 315
-		if self.cart == nil then -- 315
-			self.cart = self:registerAnimated(mountModel(self.container, PATH_CART)) -- 318
-		end -- 318
-		self.cart.visible = true -- 320
-		self.cart.position = Vec3(p.cartAxle / 100, c.baseY / 100, -(c.depth or 0) / 100) -- 321
-		self.cart.angles = Vec3(0, 0, 0) -- 322
-		local rolling = math.abs(p.cartAxle - self.prevCartAxle) > 0.04 -- 324
-		self.prevCartAxle = p.cartAxle -- 325
-		local nextAnim = rolling and "roll" or "idle" -- 326
-		if self.cartAnim ~= nextAnim then -- 326
-			self.cartAnim = nextAnim -- 328
-			self.cart:play(nextAnim, true) -- 329
-		end -- 329
-		self.cart.speed = rolling and 1.15 or 0.75 -- 331
-	end -- 331
-	local latchBounds = p:cartLatchBounds() -- 335
-	if latchBounds ~= nil then -- 335
-		if self.latch == nil then -- 335
-			self.latch = mountModel(self.container, PATH_LATCH) -- 338
-		end -- 338
-		self.latch.visible = true -- 340
-		self.latch.position = Vec3((latchBounds.x + latchBounds.width * 0.5) / 100, latchBounds.y / 100, -0.52) -- 341
-		self.latch.scale = Vec3( -- 342
-			math.max(0.7, latchBounds.width / 48), -- 342
-			1, -- 342
-			1 -- 342
-		) -- 342
-	elseif self.latch ~= nil then -- 342
-		self.latch.visible = false -- 344
-	end -- 344
-	if self.outsideLantern == nil then -- 344
-		self.outsideLantern = mountModel(self.container, PATH_LANTERN) -- 349
-	end -- 349
-	self.outsideLantern.visible = true -- 351
-	self.outsideLantern.position = Vec3(ox + 11.2, 1.48, -0.95) -- 352
-	self.outsideLantern.angles = Vec3( -- 353
-		0, -- 353
-		0, -- 353
-		math.sin(self.time * 1.9) * 3.5 -- 353
-	) -- 353
-end -- 291
-function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx) -- 358
-	local ox = p.ox / 100 -- 359
-	self.moonLight.color = Color3(132, 166, 214) -- 362
-	self.moonLight.intensity = 1.48 -- 363
-	self.moonLight.angles = Vec3(-52, -32, 0) -- 364
-	self.fillLight.color = Color3(62, 80, 110) -- 365
-	self.fillLight.intensity = 0.5 -- 366
-	self.roomLightA.color = Color3(162, 194, 232) -- 369
-	self.roomLightA.intensity = 1.95 -- 370
-	self.roomLightA.range = 4 -- 371
-	self.roomLightA.position = Vec3(ox + 5.75, 1.38, 0.45) -- 372
-	self.roomLightB.color = Color3(212, 178, 134) -- 375
-	self.roomLightB.intensity = 1.05 -- 376
-	self.roomLightB.range = 2.5 -- 377
-	self.roomLightB.position = Vec3(ox + 1.12, 0.85, 0.36) -- 378
-	if self.shelfBottle == nil then -- 378
-		self.shelfBottle = mountModel(self.container, PATH_BOTTLE) -- 382
-	end -- 382
-	local showShelfBottle = p:bottleOnShelf() -- 384
-	self.shelfBottle.visible = showShelfBottle -- 385
-	if showShelfBottle and p.room.bottle ~= nil then -- 385
-		local bx = math.min(p.room.bottle.x, p.ox + 108) / 100 -- 387
-		self.shelfBottle.position = Vec3(bx, 0.46, 0.06) -- 388
+	if self.pouch ~= nil then -- 224
+		self.pouch.visible = false -- 225
+	end -- 225
+end -- 203
+function Xiaoman3DEntities.prototype.hide(self) -- 228
+	self:setPaused(true) -- 229
+end -- 228
+function Xiaoman3DEntities.prototype.setPaused(self, paused) -- 232
+	local i = 0 -- 233
+	do -- 233
+		i = 0 -- 234
+		while i < #self.animatedModels do -- 234
+			local m = self.animatedModels[i + 1] -- 235
+			if paused then -- 235
+				if not m.paused then -- 235
+					m:pause() -- 237
+				end -- 237
+			elseif m.paused then -- 237
+				m:resume() -- 239
+			end -- 239
+			i = i + 1 -- 234
+		end -- 234
+	end -- 234
+end -- 232
+function Xiaoman3DEntities.prototype.update(self, p, dt, camX, glow, groundFx, overlay, cam) -- 244
+	local paused = p.paused or dt <= 0 -- 245
+	local safeDt = paused and 0 or math.min(0.05, dt) -- 246
+	self:setPaused(paused) -- 247
+	if not paused then -- 247
+		self.time = self.time + safeDt -- 249
+	end -- 249
+	if self.lastRoom ~= p.room.key then -- 249
+		self.lastRoom = p.room.key -- 253
+		self:hideAllEntities() -- 254
+		self.rings = {} -- 255
+		self.shards = {} -- 256
+		self.basinShakeTimer = 0 -- 257
+		self.prevBottleLandT = 0 -- 258
+		self.prevCartAxle = p.cartAxle -- 259
+		self.prevScavX = p.scavX -- 260
+		self.prevDogX = p.dogX -- 261
+		self.doorOpenFrac = p.towerDoorOpen and 1 or 0 -- 262
+		self.creekReveal = 0 -- 263
+		self.lastSnappedTwig = -1 -- 264
+	end -- 264
+	if self.sky == nil then -- 264
+		self.sky = mountModel(self.container, PATH_SKY) -- 269
+	end -- 269
+	self.sky.visible = true -- 271
+	self.sky.position = Vec3(camX / 100, -0.3, -4.5) -- 272
+	self.sky.scale = Vec3(1.15, 1, 1) -- 273
+	if p.room.key == "outside" then -- 273
+		self:updateOutside(p, safeDt) -- 277
+	elseif p.room.key == "village" then -- 277
+		self:updateVillage(p, safeDt, groundFx) -- 279
+	elseif p.room.key == "forest" then -- 279
+		self:updateForest(p, safeDt, glow, groundFx) -- 281
+	elseif p.room.key == "tower" then -- 281
+		self:updateTower(p, safeDt) -- 283
+	end -- 283
+	self:stepAndDrawFx(safeDt, glow, overlay, cam) -- 287
+end -- 244
+function Xiaoman3DEntities.prototype.updateOutside(self, p, dt) -- 292
+	local ox = p.ox / 100 -- 293
+	self.moonLight.color = Color3(144, 178, 224) -- 296
+	self.moonLight.intensity = 1.68 -- 297
+	self.moonLight.angles = Vec3(-44, -26, 0) -- 298
+	self.fillLight.color = Color3(68, 92, 126) -- 299
+	self.fillLight.intensity = 0.54 -- 300
+	local pulse = 0.92 + math.sin(self.time * 2.4) * 0.08 -- 303
+	self.roomLightA.color = Color3(255, 196, 108) -- 304
+	self.roomLightA.intensity = 2.6 * pulse -- 305
+	self.roomLightA.range = 5.2 -- 306
+	self.roomLightA.position = Vec3(ox + 11.2, 1.55, -0.75) -- 307
+	self.roomLightB.color = Color3(166, 192, 224) -- 310
+	self.roomLightB.intensity = 1.05 -- 311
+	self.roomLightB.range = 3.2 -- 312
+	self.roomLightB.position = Vec3(p.cartAxle / 100, 1.65, 0.85) -- 313
+	local c = p.room.cart -- 316
+	if c.bodyW > 0 then -- 316
+		if self.cart == nil then -- 316
+			self.cart = self:registerAnimated(mountModel(self.container, PATH_CART)) -- 319
+		end -- 319
+		self.cart.visible = true -- 321
+		self.cart.position = Vec3(p.cartAxle / 100, c.baseY / 100, -(c.depth or 0) / 100) -- 322
+		self.cart.angles = Vec3(0, 0, 0) -- 323
+		local rolling = math.abs(p.cartAxle - self.prevCartAxle) > 0.04 -- 325
+		self.prevCartAxle = p.cartAxle -- 326
+		local nextAnim = rolling and "roll" or "idle" -- 327
+		if self.cartAnim ~= nextAnim then -- 327
+			self.cartAnim = nextAnim -- 329
+			self.cart:play(nextAnim, true) -- 330
+		end -- 330
+		self.cart.speed = rolling and 1.15 or 0.75 -- 332
+	end -- 332
+	local latchBounds = p:cartLatchBounds() -- 336
+	if latchBounds ~= nil then -- 336
+		if self.latch == nil then -- 336
+			self.latch = mountModel(self.container, PATH_LATCH) -- 339
+		end -- 339
+		self.latch.visible = true -- 341
+		self.latch.position = Vec3((latchBounds.x + latchBounds.width * 0.5) / 100, latchBounds.y / 100, -0.52) -- 342
+		self.latch.scale = Vec3( -- 343
+			math.max(0.7, latchBounds.width / 48), -- 343
+			1, -- 343
+			1 -- 343
+		) -- 343
+	elseif self.latch ~= nil then -- 343
+		self.latch.visible = false -- 345
+	end -- 345
+	if self.outsideLantern == nil then -- 345
+		self.outsideLantern = mountModel(self.container, PATH_LANTERN) -- 350
+	end -- 350
+	self.outsideLantern.visible = true -- 352
+	self.outsideLantern.position = Vec3(ox + 11.2, 1.48, -0.95) -- 353
+	self.outsideLantern.angles = Vec3( -- 354
+		0, -- 354
+		0, -- 354
+		math.sin(self.time * 1.9) * 3.5 -- 354
+	) -- 354
+end -- 292
+function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx) -- 359
+	local ox = p.ox / 100 -- 360
+	self.moonLight.color = Color3(132, 166, 214) -- 363
+	self.moonLight.intensity = 1.48 -- 364
+	self.moonLight.angles = Vec3(-52, -32, 0) -- 365
+	self.fillLight.color = Color3(62, 80, 110) -- 366
+	self.fillLight.intensity = 0.5 -- 367
+	self.roomLightA.color = Color3(162, 194, 232) -- 370
+	self.roomLightA.intensity = 1.95 -- 371
+	self.roomLightA.range = 4 -- 372
+	self.roomLightA.position = Vec3(ox + 5.75, 1.38, 0.45) -- 373
+	self.roomLightB.color = Color3(212, 178, 134) -- 376
+	self.roomLightB.intensity = 1.05 -- 377
+	self.roomLightB.range = 2.5 -- 378
+	self.roomLightB.position = Vec3(ox + 1.12, 0.85, 0.36) -- 379
+	if self.shelfBottle == nil then -- 379
+		self.shelfBottle = mountModel(self.container, PATH_BOTTLE) -- 383
+	end -- 383
+	local showShelfBottle = p:bottleOnShelf() -- 385
+	self.shelfBottle.visible = showShelfBottle -- 386
+	if showShelfBottle and p.room.bottle ~= nil then -- 386
+		self.shelfBottle.position = Vec3(p.room.bottle.x / 100, p.room.bottle.y / 100, 0) -- 388
 	end -- 388
 	if self.airBottle == nil then -- 388
 		self.airBottle = mountModel(self.container, PATH_BOTTLE) -- 393
@@ -388,7 +390,7 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx) -- 358
 			self.scav = self:registerAnimated(mountModel(self.container, PATH_SCAV)) -- 439
 		end -- 439
 		self.scav.visible = true -- 441
-		self.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, 0.02) -- 442
+		self.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, -SCAVENGER_DEPTH / 100) -- 442
 		local dx = p.scavX - self.prevScavX -- 444
 		self.prevScavX = p.scavX -- 445
 		local desiredDir = p.scavDir -- 447
@@ -457,7 +459,7 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx) -- 358
 			) -- 496
 		) -- 496
 	end -- 496
-end -- 358
+end -- 359
 function Xiaoman3DEntities.prototype.spawnBottleImpactFx(self, x, y, depth, kind) -- 500
 	if kind == "iron" then -- 500
 		local ____self_rings_1 = self.rings -- 500
@@ -545,7 +547,7 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx) -
 		self.dog = self:registerAnimated(mountModel(self.container, PATH_DOG)) -- 557
 	end -- 557
 	self.dog.visible = true -- 559
-	self.dog.position = Vec3(p.dogX / 100, 0, -0.06) -- 560
+	self.dog.position = Vec3(p.dogX / 100, 0, -DOG_DEPTH / 100) -- 560
 	local ddx = p.dogX - self.prevDogX -- 562
 	self.prevDogX = p.dogX -- 563
 	local dogDir = self.dogYaw >= 0 and 1 or -1 -- 564

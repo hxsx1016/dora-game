@@ -123,7 +123,7 @@ local p2 = new(play.Play, rooms.TOWER_ROOM, nil, r)
 local i2 = newInput()
 step(p2, i2, 1)
 check("5.1 续读门仍开", p2.towerDoorOpen and doorHidden(p2), tostring(doorHidden(p2)))
-check("5.2 续读桌前", p2.phase == "tower-given" and p2.player.x >= 590,
+check("5.2 续读桌前", p2.phase == "tower-given" and p2.player.x + p2.player.w / 2 == p2.ox + 560 and p2.player.y == 0,
 	string.format("phase=%s x=%.1f", p2.phase, p2.player.x))
 check("5.3 续读已交物", p2.towerHanded, tostring(p2.towerHanded))
 

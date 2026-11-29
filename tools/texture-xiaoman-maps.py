@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Upgrade TQYM's 4 Xiaoman-line room GLBs with world-scale box UVs, tangents, and dark-realistic Ming PBR textures.
+"""Upgrade the four Xiaoman-line room GLBs with world-scale box UVs, tangents, and dark-realistic Ming PBR textures.
 
 Idempotent & geometry-preserving:
-- Reads existing assets/xiaoman3d/{outside,village,forest,tower}.glb (keeping exact TQYM geometry & coordinates).
+- Reads existing assets/xiaoman3d/{outside,village,forest,tower}.glb (keeping the input geometry & coordinates).
 - Splits indexed meshes into crisp flat-normal triangles with world-scale box-projected TEXCOORD_0 + TANGENT.
 - Generates deterministic, tileable 128x128 dark-realistic Ming PBR maps (BaseColor + Normal + MetallicRoughness)
   for all 8 material slots (M_xm3d_stone, stone_dark, wood, wood_dark, plaster, earth, metal, void).

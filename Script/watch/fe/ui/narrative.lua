@@ -1101,7 +1101,7 @@ function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEn
 			return {cue = "危", text = "拾荒者追上来了！按住 [CTRL] 钻进桌底甩开视线", urgent = true} -- 911
 		end -- 911
 		if p.passed then -- 911
-			return {cue = "", text = "越过了第一院。继续向右，走进通往北塔的森林", urgent = false} -- 914
+			return {cue = "", text = "走到右侧后墙的暗渠口，蹲下向里走", urgent = false} -- 914
 		end -- 914
 		if p.hasBottle then -- 914
 			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地，松开投瓶 —— 引开拾荒者后按 [CTRL] 钻过桌下", urgent = false} -- 917
