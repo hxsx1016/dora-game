@@ -1157,7 +1157,7 @@ export class VillageUndertableScene {
 
         // 1. 瓶架上未拾取陶瓶（稳稳立在 h=52 瓶架顶板上）
         const bottle = p.room.bottle;
-        if (bottle !== undefined && !p.hasBottle && p.bottleFly === undefined && p.bottleLandT <= 0) {
+        if (bottle !== undefined && p.bottleOnShelf()) {
             this.drawCeramicBottle(fgDraw, fgGlow, worldArt, "fe04_bottle_shelf", cam.sx(bottle.x), cam.sy(56), cam.ppu, 0, true);
         }
 

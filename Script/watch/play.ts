@@ -4828,23 +4828,30 @@ export class Play {
         this.bottleAimCancelLatch = this.hasBottle && input !== undefined && this.bottleAimHeld(input);
     }
 
+    bottleOnShelf(): boolean {
+        return this.room.bottle !== undefined && !this.hasBottle && this.bottleFly === undefined && this.bottleLandT <= 0;
+    }
+
+    canPickUpBottle(): boolean {
+        const bottle = this.room.bottle;
+        if (bottle === undefined || !this.bottleOnShelf() || !inReachDepth(this.player.depth)) return false;
+        const dx = this.player.x - bottle.x;
+        const dy = this.player.y + this.player.h * 0.5 - bottle.y;
+        return dx * dx + dy * dy < 56 * 56;
+    }
+
     /** 村口：拾瓶、蓄力、投掷、拾荒者与通行线。 */
     private stepVillage(dt: number, input: Input): void {
         if (this.room.key !== "village") {
             return;
         }
         const p = this.player;
-        const bottle = this.room.bottle;
         const scav = this.room.scavenger;
 
         // 点 E 拾瓶
-        if (!this.hasBottle && bottle !== undefined) {
-            const dx = p.x - bottle.x;
-            const dy = p.y + p.h * 0.5 - bottle.y;
-            if (dx * dx + dy * dy < 56 * 56 && input.interact.pressed) {
-                this.hasBottle = true;
-                this.flashSet("拾起瓶子", 0.8);
-            }
+        if (input.interact.pressed && this.canPickUpBottle()) {
+            this.hasBottle = true;
+            this.flashSet("拾起瓶子", 0.8);
         }
 
         // 按住 F（或键鼠模式下按住鼠标左键）瞄，松手才投；右键/取消键清零放弃投掷

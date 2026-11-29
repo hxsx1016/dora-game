@@ -200,5 +200,46 @@ end
 check("6.3 小满单人线落下留灯结局", t.phase == "tower-end" and t.endingLines[1] == "小满" and t.endingLines[2] == "",
 	string.format("phase=%s lines=%s/%s", t.phase, t.endingLines[1], t.endingLines[2]))
 
+do
+	local sample = new(play.Play, rooms.VILLAGE_ROOM, nil, makeRun())
+	local inp = newInput()
+	local prompt = require("Script.watch.fe.adapter").deriveWorldPrompt
+	local function pickupHint()
+		local hint = prompt(sample)
+		return hint ~= nil and hint.label == "拾起瓶子"
+	end
+	local function pick()
+		tap(inp, "interact")
+		step(sample, inp, 1)
+		rel(inp, "interact")
+	end
+	sample.player.x = 145
+	sample.player.depth = -44
+	local distantHint = pickupHint()
+	pick()
+	check("7.1 远侧不可隔道取瓶", not distantHint and not sample.hasBottle)
+	sample.player.depth = 0
+	local nearHint = pickupHint()
+	pick()
+	check("7.2 瓶架前提示和拾取一致", nearHint and sample.hasBottle)
+	sample:aimAt(608, 0)
+	inp.aim.held = true
+	step(sample, inp, 18)
+	inp.aim.held, inp.aim.released = false, true
+	step(sample, inp, 1)
+	local flying = sample.bottleFly ~= nil
+	pick()
+	check("7.3 飞行中不能从空架取第二瓶", flying and not sample.hasBottle)
+	step(sample, inp, 40)
+	local landedHint = pickupHint()
+	pick()
+	check("7.4 落地余音期间无拾取提示也不可取瓶",
+		sample.bottleLandT > 0 and not landedHint and not sample.hasBottle)
+	step(sample, inp, 60)
+	local restockedHint = pickupHint()
+	pick()
+	check("7.5 补瓶后可以再次拾取", restockedHint and sample.hasBottle)
+end
+
 print(string.format("小满单人线走位：%d 通过 / %d 失败", pass, fail))
 assert(fail == 0, "小满单人线走位验收失败")

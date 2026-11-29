@@ -381,7 +381,7 @@ export class Xiaoman3DEntities {
         if (this.shelfBottle === undefined) {
             this.shelfBottle = mountModel(this.container, PATH_BOTTLE);
         }
-        const showShelfBottle = !p.hasBottle && p.bottleFly === undefined && p.bottleLandT <= 0 && p.room.bottle !== undefined;
+        const showShelfBottle = p.bottleOnShelf();
         this.shelfBottle.visible = showShelfBottle;
         if (showShelfBottle && p.room.bottle !== undefined) {
             const bx = Math.min(p.room.bottle.x, p.ox + 108) / 100;

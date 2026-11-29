@@ -711,12 +711,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
                 label: p.aimHold >= 0.12 ? "投瓶" : "瞄准砖地", urgent: false,
             };
         }
-        if (p.bottleFly === undefined && bottle !== undefined) {
-            const dx = player.x - bottle.x;
-            const dy = player.y + player.h * 0.5 - bottle.y;
-            if (dx * dx + dy * dy < 56 * 56) {
-                return { x: bottle.x, y: bottle.y + 36, keyTag: "E", label: "拾起瓶子", urgent: false };
-            }
+        if (bottle !== undefined && p.canPickUpBottle()) {
+            return { x: bottle.x, y: bottle.y + 36, keyTag: "E", label: "拾起瓶子", urgent: false };
         }
     }
 

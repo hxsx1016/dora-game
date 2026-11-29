@@ -338,7 +338,7 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx) -- 358
 	if self.shelfBottle == nil then -- 378
 		self.shelfBottle = mountModel(self.container, PATH_BOTTLE) -- 382
 	end -- 382
-	local showShelfBottle = not p.hasBottle and p.bottleFly == nil and p.bottleLandT <= 0 and p.room.bottle ~= nil -- 384
+	local showShelfBottle = p:bottleOnShelf() -- 384
 	self.shelfBottle.visible = showShelfBottle -- 385
 	if showShelfBottle and p.room.bottle ~= nil then -- 385
 		local bx = math.min(p.room.bottle.x, p.ox + 108) / 100 -- 387
