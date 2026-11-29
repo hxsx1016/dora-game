@@ -89,13 +89,14 @@ for _, id in ipairs({"windows", "handheld", "android", "web"}) do
         local poller = package.loaded["watch.input"].driver.kbm
         local sample = poller.sample
         local held, rightClick, useMouse, pause = true, false, false, false
+        local inside = true
         poller.sample = function(self, ...)
             local keys = sample(self, ...)
             keys.aim = held and not useMouse
             keys.mouseLeft = held and useMouse
             keys.mouseRightPressed = rightClick
             keys.pausePressed = pause
-            keys.mouseInsideStage = true
+            keys.mouseInsideStage = inside
             keys.mouseStageX, keys.mouseStageY = 700, 300
             return keys
         end
@@ -115,6 +116,22 @@ for _, id in ipairs({"windows", "handheld", "android", "web"}) do
             assert(village.hasBottle and village.bottleFly == nil and village.aimHold == 0,
                 id .. " canceled bottle must survive holding and releasing " .. (mouse and "left mouse" or "F"))
         end
+        useMouse, held = true, true
+        for _ = 1, 16 do frame() end
+        assert(village.aimHold > 0.12, id .. " mouse charges bottle")
+        inside = false
+        frame()
+        held = false
+        frame()
+        inside = true
+        frame()
+        assert(village.aimHold == 0 and village.bottleAimX < 0 and village.hasBottle,
+            id .. " leaving the stage clears mouse aim")
+        held = true
+        frame()
+        held = false
+        frame()
+        assert(village.hasBottle and village.bottleFly == nil, id .. " quick click cannot reuse abandoned charge")
         useMouse, held = false, true
         for _ = 1, 16 do frame() end
         pause = true

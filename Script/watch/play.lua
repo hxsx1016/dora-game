@@ -4907,20 +4907,21 @@ function Play.prototype.stepVillage(self, dt, input) -- 4832
 			self.bottleAimY = cached.y -- 4867
 			self.bottleAimDepth = cached.depth -- 4868
 			self.bottleAimHitBasin = cached.hitBasin -- 4869
-		elseif rawAimReleased then -- 4869
-			if self.aimHold < 0.12 then -- 4869
-				self:flashSet( -- 4873
-					input:isKbmMode() and "按住 F 或左键瞄一下再松手" or "按住 F 瞄一下再松手", -- 4873
-					0.9 -- 4873
-				) -- 4873
-				self.aimHold = 0 -- 4874
-			else -- 4874
-				local ____end = self.bottleAimX >= 0 and ({x = self.bottleAimX, y = self.bottleAimY, depth = self.bottleAimDepth, hitBasin = self.bottleAimHitBasin}) or self:bottleEnd() -- 4876
-				self:throwBottle(____end) -- 4879
-				self.aimHold = 0 -- 4880
-			end -- 4880
-		end -- 4880
-	else -- 4880
+		else -- 4869
+			if rawAimReleased then -- 4869
+				if self.aimHold < 0.12 then -- 4869
+					self:flashSet( -- 4873
+						input:isKbmMode() and "按住 F 或左键瞄一下再松手" or "按住 F 瞄一下再松手", -- 4873
+						0.9 -- 4873
+					) -- 4873
+				else -- 4873
+					local ____end = self.bottleAimX >= 0 and ({x = self.bottleAimX, y = self.bottleAimY, depth = self.bottleAimDepth, hitBasin = self.bottleAimHitBasin}) or self:bottleEnd() -- 4875
+					self:throwBottle(____end) -- 4878
+				end -- 4878
+			end -- 4878
+			self:cancelBottleAim() -- 4881
+		end -- 4881
+	else -- 4881
 		self.aimHold = 0 -- 4884
 		self.bottleAimX = -1 -- 4885
 		self.bottleAimCancelLatch = false -- 4886
@@ -5372,11 +5373,11 @@ function Play.prototype.staggerNearby(self, center, radius, delayTicks, skipInde
 		while i < #self.enemies do -- 5341
 			do -- 5341
 				if i == skipIndex then -- 5341
-					goto __continue888 -- 5343
+					goto __continue889 -- 5343
 				end -- 5343
 				local e = self.enemies[i + 1] -- 5345
 				if not e.alive or math.abs(e.x - center.x) > radius then -- 5345
-					goto __continue888 -- 5347
+					goto __continue889 -- 5347
 				end -- 5347
 				e.warnT = 0 -- 5349
 				e.fireCd = math.max(e.fireCd or 0, delayTicks) -- 5350
@@ -5386,7 +5387,7 @@ function Play.prototype.staggerNearby(self, center, radius, delayTicks, skipInde
 					math.min(self.room.maxX - 20, e.x + pushDir * 22) -- 5352
 				) -- 5352
 			end -- 5352
-			::__continue888:: -- 5352
+			::__continue889:: -- 5352
 			i = i + 1 -- 5341
 		end -- 5341
 	end -- 5341
@@ -5416,7 +5417,7 @@ function Play.prototype.applyFireDanger(self, shotX) -- 5357
 			do -- 5367
 				local e = self.enemies[i + 1] -- 5368
 				if not e.alive then -- 5368
-					goto __continue894 -- 5370
+					goto __continue895 -- 5370
 				end -- 5370
 				local d = math.abs(e.x - self.partner.x) -- 5372
 				if d < bestD then -- 5372
@@ -5424,7 +5425,7 @@ function Play.prototype.applyFireDanger(self, shotX) -- 5357
 					best = i -- 5375
 				end -- 5375
 			end -- 5375
-			::__continue894:: -- 5375
+			::__continue895:: -- 5375
 			i = i + 1 -- 5367
 		end -- 5367
 	end -- 5367
@@ -5479,7 +5480,7 @@ function Play.prototype.raycastEnemies(self, ray) -- 5421
 			do -- 5424
 				local e = self.enemies[i + 1] -- 5425
 				if not e.alive then -- 5425
-					goto __continue909 -- 5427
+					goto __continue910 -- 5427
 				end -- 5427
 				local y = e.y + (e.depth or 0) * DEPTH_Y_SCALE -- 5429
 				local t = hitBox(ray, {x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, y0 = y, y1 = y + e.h}) -- 5430
@@ -5488,7 +5489,7 @@ function Play.prototype.raycastEnemies(self, ray) -- 5421
 					bestI = i -- 5433
 				end -- 5433
 			end -- 5433
-			::__continue909:: -- 5433
+			::__continue910:: -- 5433
 			i = i + 1 -- 5424
 		end -- 5424
 	end -- 5424
@@ -5503,7 +5504,7 @@ function Play.prototype.raycastSolid(self, ray) -- 5444
 	for ____, box in ipairs(self.boxes) do -- 5447
 		do -- 5447
 			if box.broken == true or box.hidden == true then -- 5447
-				goto __continue914 -- 5449
+				goto __continue915 -- 5449
 			end -- 5449
 			local t = hitBox(ray, box) -- 5454
 			if t > 2 and (best < 0 or t < best) then -- 5454
@@ -5511,7 +5512,7 @@ function Play.prototype.raycastSolid(self, ray) -- 5444
 				bestBox = box -- 5458
 			end -- 5458
 		end -- 5458
-		::__continue914:: -- 5458
+		::__continue915:: -- 5458
 	end -- 5458
 	if ray.dy < 0 then -- 5458
 		local t = -ray.y / ray.dy -- 5462
@@ -5580,7 +5581,7 @@ function Play.prototype.limitDepth(self, a, target) -- 5515
 		do -- 5522
 			local footprint = b.depth -- 5523
 			if footprint == nil or b.passable == true or b.broken == true or b.hidden == true or b.soft == true or a.x + half <= b.x0 or a.x - half >= b.x1 or a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 5523
-				goto __continue932 -- 5528
+				goto __continue933 -- 5528
 			end -- 5528
 			local front = footprint.min - ACTOR_DEPTH_HALF -- 5530
 			local back = footprint.max + ACTOR_DEPTH_HALF -- 5531
@@ -5590,7 +5591,7 @@ function Play.prototype.limitDepth(self, a, target) -- 5515
 				next = back -- 5535
 			end -- 5535
 		end -- 5535
-		::__continue932:: -- 5535
+		::__continue933:: -- 5535
 	end -- 5535
 	return next -- 5538
 end -- 5515
@@ -5619,13 +5620,13 @@ function Play.prototype.slideX(self, a, dx) -- 5552
 			do -- 5558
 				local b = self.boxes[i + 1] -- 5559
 				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 5559
-					goto __continue941 -- 5561
+					goto __continue942 -- 5561
 				end -- 5561
 				if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 5561
-					goto __continue941 -- 5564
+					goto __continue942 -- 5564
 				end -- 5564
 				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 5564
-					goto __continue941 -- 5567
+					goto __continue942 -- 5567
 				end -- 5567
 				if nx + half > b.x0 and nx - half < b.x1 then -- 5567
 					if a.x <= b.x0 then -- 5567
@@ -5637,7 +5638,7 @@ function Play.prototype.slideX(self, a, dx) -- 5552
 					end -- 5575
 				end -- 5575
 			end -- 5575
-			::__continue941:: -- 5575
+			::__continue942:: -- 5575
 			i = i + 1 -- 5558
 		end -- 5558
 	end -- 5558
@@ -5701,20 +5702,20 @@ function Play.prototype.fallY(self, a, dt, usePlayerFeel) -- 5609
 				do -- 5642
 					local b = self.boxes[i + 1] -- 5643
 					if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 5643
-						goto __continue968 -- 5645
+						goto __continue969 -- 5645
 					end -- 5645
 					if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 5645
-						goto __continue968 -- 5648
+						goto __continue969 -- 5648
 					end -- 5648
 					if a.x + half <= b.x0 or a.x - half >= b.x1 then -- 5648
-						goto __continue968 -- 5651
+						goto __continue969 -- 5651
 					end -- 5651
 					if b.y0 >= a.y + a.h - 0.5 and ny + a.h > b.y0 then -- 5651
 						ny = b.y0 - a.h -- 5654
 						a.vy = 0 -- 5655
 					end -- 5655
 				end -- 5655
-				::__continue968:: -- 5655
+				::__continue969:: -- 5655
 				i = i + 1 -- 5642
 			end -- 5642
 		end -- 5642
@@ -5743,13 +5744,13 @@ function Play.prototype.groundAt(self, x, ceiling, half, depth) -- 5663
 			do -- 5672
 				local b = self.boxes[i + 1] -- 5673
 				if b.broken == true or b.hidden == true or b.soft == true then -- 5673
-					goto __continue978 -- 5675
+					goto __continue979 -- 5675
 				end -- 5675
 				if x + half > b.x0 and x - half < b.x1 and b.y1 <= ceiling and b.y1 > g and overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF) then -- 5675
 					g = b.y1 -- 5679
 				end -- 5679
 			end -- 5679
-			::__continue978:: -- 5679
+			::__continue979:: -- 5679
 			i = i + 1 -- 5672
 		end -- 5672
 	end -- 5672

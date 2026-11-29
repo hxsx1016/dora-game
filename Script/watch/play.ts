@@ -4867,18 +4867,18 @@ export class Play {
                 this.bottleAimY = cached.y;
                 this.bottleAimDepth = cached.depth;
                 this.bottleAimHitBasin = cached.hitBasin;
-            } else if (rawAimReleased) {
-                if (this.aimHold < 0.12) {
-                    // 原地误点一下不算投：先说清楚要按住瞄准。
-                    this.flashSet(input.isKbmMode() ? "按住 F 或左键瞄一下再松手" : "按住 F 瞄一下再松手", 0.9);
-                    this.aimHold = 0;
-                } else {
-                    const end = this.bottleAimX >= 0 ? {
-                        x: this.bottleAimX, y: this.bottleAimY, depth: this.bottleAimDepth, hitBasin: this.bottleAimHitBasin,
-                    } : this.bottleEnd();
-                    this.throwBottle(end);
-                    this.aimHold = 0;
+            } else {
+                if (rawAimReleased) {
+                    if (this.aimHold < 0.12) {
+                        this.flashSet(input.isKbmMode() ? "按住 F 或左键瞄一下再松手" : "按住 F 瞄一下再松手", 0.9);
+                    } else {
+                        const end = this.bottleAimX >= 0 ? {
+                            x: this.bottleAimX, y: this.bottleAimY, depth: this.bottleAimDepth, hitBasin: this.bottleAimHitBasin,
+                        } : this.bottleEnd();
+                        this.throwBottle(end);
+                    }
                 }
+                this.cancelBottleAim();
             }
         } else {
             this.aimHold = 0;
