@@ -1280,6 +1280,12 @@ export class Play {
         if (this.checkpoint > 0 && story.cp !== undefined && story.cp.id === this.checkpoint) {
             this.applyCheckpointSnap(this.checkpoint);
         }
+        // 同行段背起小满后，出口由背负阶段判定；旧档也保留了 carry。
+        if (this.room.key === "gatepath" && this.carryOn) {
+            this.phase = "gatepath-carry";
+            this.pathDone = true;
+            this.phaseTick = story.phase === this.phase ? story.phaseTick : 0;
+        }
         // 北塔：男主背着妹妹到门前，放下小满并肩同行（player=周戍，partner=小满，均在左塔墙 180..400 外侧）。
         if (this.room.key === "tower" && story.route === "soldier") {
             this.carryOn = false;
@@ -2988,10 +2994,12 @@ export class Play {
         s.craftedWeapon = this.run.story.craftedWeapon;
         s.equippedWeapon = this.equippedWeapon;
         s.ending = this.run.story.ending;
-        if (this.room.key === "gate") {
+        if (this.room.key === "gate" || this.room.key === "gatepath") {
             s.phase = this.phase;
-            s.countTick = this.countTick;
             s.phaseTick = this.phaseTick;
+        }
+        if (this.room.key === "gate") {
+            s.countTick = this.countTick;
             s.handTicks = this.handTicks;
         }
         if (this.room.key === "prologue") {
@@ -5572,6 +5580,11 @@ export class Play {
         }
         b.breakable.hp -= amount;
         if (b.breakable.hp > 0) {
+            if (b.id !== undefined) {
+                const state = this.run.props[b.id] ?? { broken: false, hp: 0, wedge: false };
+                state.hp = b.breakable.hp;
+                this.run.props[b.id] = state;
+            }
             this.flashSet(b.breakable.kind === "thin_wood" ? "薄木挡裂开 · 再一下" : "围挡松了 · 再一下", 0.9);
             this.emit("propBroken", { id: b.id ?? "", phase: "crack", hp: b.breakable.hp, x: b.x0 });
             return;

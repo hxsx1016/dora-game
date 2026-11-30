@@ -243,6 +243,70 @@ do
 		check("倒地存档等玩家松开并重新确认才开始守点", waited and retry.phase == "gate-hold" and retry.gateTick == 0)
 	end
 
+	-- 在石阶前及背起小满后分别落盘，从标题续读后实际走到首场护送。
+	for _, carrying in ipairs({false, true}) do
+		local run = runmod.createRun(41, "official", arch)
+		run.story.route, run.story.settled, run.story.handDone = "soldier", true, true
+		local path = new(playmod.Play, rooms.GATE_PATH_ROOM, nil, run)
+		local ctrl = new(inputmod.Input)
+		ctrl.moveX, ctrl.moveY = 1, -1
+		for _ = 1, 1200 do
+			path:update(playmod.STEP, ctrl)
+			if carrying and path.carryOn and path.phaseTick >= 8 then break end
+			if not carrying and path.player.x >= path.ox + 700 then break end
+		end
+		assert(path.carryOn == carrying and path.wantRoom == "", path.phase .. "/" .. path.player.x)
+		local ticks = path.phaseTick
+		assert(savemod.saveSession(path:exportSession()))
+		local restored = assert(wf.continueStory())
+		local starts = 0
+		local sameStage = restored.phase == path.phase and restored.phaseTick == ticks
+		for _ = 1, 1000 do
+			restored:update(playmod.STEP, ctrl)
+			for _, event in ipairs(restored:drainEvents()) do
+				if event.name == "carryStart" then starts = starts + 1 end
+			end
+			if restored.wantRoom ~= "" then break end
+		end
+		check("高石阶续读能走进首场护送，背起事件只触发一次 " .. tostring(carrying),
+			sameStage and restored.wantRoom == "escort1" and starts == (carrying and 0 or 1),
+			string.format("phase=%s x=%.1f next=%s events=%d", restored.phase, restored.player.x, restored.wantRoom, starts))
+	end
+
+	-- 普通与钉过木楔的摊挡各挨一枪，读回后都应按剩余耐久破坏。
+	for _, reinforced in ipairs({false, true}) do
+		local stage = new(playmod.Play, rooms.S2_DRYGOODS, nil, runmod.createRun(52, "official", arch))
+		local input = new(inputmod.Input)
+		stage.player.x, stage.player.depth = stage.ox + 432, 0
+		if reinforced then
+			stage.inventory.wedge = 1
+			input.interact.pressed = true
+			stage:update(playmod.STEP, input)
+			input.interact.pressed = false
+		end
+		local function shootWood(sim)
+			sim.worldMapper = function() return {x = sim.ox + 466, y = 20} end
+			input.fire.pressed = true
+			sim:update(playmod.STEP, input)
+			input.fire.pressed = false
+		end
+		shootWood(stage)
+		local hp = reinforced and 2 or 1
+		assert(stage:findBox("s2_wood").breakable.hp == hp)
+		assert(savemod.saveSession(stage:exportSession()))
+		local restored = assert(wf.continueStory())
+		local wood = restored:findBox("s2_wood")
+		check("布行受损摊挡续读保留剩余耐久 " .. tostring(reinforced), wood.breakable.hp == hp,
+			string.format("hp=%d expected=%d", wood.breakable.hp, hp))
+		for shot = 1, hp do
+			if shot > 1 then
+				for _ = 1, 60 do restored:update(playmod.STEP, input) end
+			end
+			shootWood(restored)
+		end
+		check("布行受损摊挡按剩余枪数撤掉碰撞 " .. tostring(reinforced), wood.broken == true)
+	end
+
 	-- 在正式局抬闩并存盘，重新建房后带同伴走过侧门出口。
 	local yard = new(playmod.Play, rooms.C1_YARD, nil, runmod.createRun(41, "official", arch))
 	local controls = new(inputmod.Input)
