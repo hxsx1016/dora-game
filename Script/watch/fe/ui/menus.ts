@@ -76,6 +76,7 @@ export interface MenuAction {
         | "backPause"
         | "toggleFullscreen"
         | "quit";
+    discardUnsaved?: boolean;
     roomIndex?: number;
     route?: "child" | "soldier";
     slot?: SaveSlotId;
@@ -230,6 +231,8 @@ export class MenuRenderer {
     private pauseShowControls = false;
     private pauseShowSettings = false;
     private pauseShowSaves = false;
+    private unsavedExit?: "toTitle" | "quit";
+    private unsavedExitSel = 1;
     private titleConfirmNewGame = false;
     private titleConfirmSel = 1;
     private saveConfirmKind: "" | "overwrite" | "delete" = "";
@@ -265,6 +268,7 @@ export class MenuRenderer {
             }
             this.titleConfirmNewGame = false;
         } else if (screen === "play") {
+            this.unsavedExit = undefined;
             this.pauseShowControls = false;
             this.pauseShowSettings = false;
             this.pauseShowSaves = false;
@@ -343,7 +347,14 @@ export class MenuRenderer {
         this.resetInput();
     }
 
+    confirmUnsavedExit(action: "toTitle" | "quit"): void {
+        this.unsavedExit = action;
+        this.unsavedExitSel = 1;
+        this.resetInput();
+    }
+
     openPause(): void {
+        this.unsavedExit = undefined;
         this.pauseSelected = 0;
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
@@ -1775,6 +1786,22 @@ export class MenuRenderer {
     ): MenuAction {
         this.time += dt;
         const frame = this.readFrame(input, uiScale, safeUi);
+
+        if (this.unsavedExit !== undefined) {
+            const action = this.unsavedExit;
+            const decision = this.drawConfirmDialog(
+                frame, uiDraw, uiInkDraw, uiArt, texts, w, h,
+                "自动存档失败", "现在离开会丢失上次存档后的进度。",
+                action === "quit" ? "仍要退出" : "仍要返回标题", "留在游戏",
+                this.unsavedExitSel, sel => { this.unsavedExitSel = sel; },
+            );
+            if (decision !== "none") {
+                this.unsavedExit = undefined;
+                this.emitSound(decision === "confirm" ? "confirm" : "back");
+                this.resetInput();
+            }
+            return decision === "confirm" ? { type: action, discardUnsaved: true } : { type: "none" };
+        }
 
         if (this.pauseShowControls) {
             const ctrlAct = this.drawControls(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停");

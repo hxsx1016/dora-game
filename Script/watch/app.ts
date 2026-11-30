@@ -116,9 +116,9 @@ function slotDisplayName(slot: SaveSlotId): string {
     return "档案三";
 }
 
-function quitGame(): void {
+function quitGame(saveBeforeQuit: boolean = true): void {
     flushProfile();
-    saveCurrentSession();
+    if (saveBeforeQuit) saveCurrentSession();
     if (input !== undefined && isDesktopNative()) {
         try {
             input.settings.fullscreen = App.fullScreen;
@@ -1419,12 +1419,15 @@ function tickFrontend(frameDt: number): void {
             }
         } else if (pauseAct.type === "deleteSlot" && pauseAct.slot !== undefined) {
             deleteSaveSlotById(pauseAct.slot);
-        } else if (pauseAct.type === "quit") {
-            quitGame();
-        } else if (pauseAct.type === "toTitle") {
-            saveCurrentSession();
-            fe.menus.resetInput();
-            fe.screen = "title";
+        } else if (pauseAct.type === "quit" || pauseAct.type === "toTitle") {
+            if (!pauseAct.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
+                fe.menus.confirmUnsavedExit(pauseAct.type);
+            } else if (pauseAct.type === "quit") {
+                quitGame(false);
+            } else {
+                fe.menus.resetInput();
+                fe.screen = "title";
+            }
         }
         return;
     }

@@ -128,9 +128,14 @@ function slotDisplayName(slot) -- 112
 	end -- 115
 	return "档案三" -- 116
 end -- 116
-function quitGame() -- 119
+function quitGame(saveBeforeQuit) -- 119
+	if saveBeforeQuit == nil then -- 119
+		saveBeforeQuit = true -- 119
+	end -- 119
 	flushProfile() -- 120
-	saveCurrentSession() -- 121
+	if saveBeforeQuit then -- 120
+		saveCurrentSession() -- 121
+	end -- 121
 	if input ~= nil and isDesktopNative() then -- 121
 		do -- 121
 			pcall(function() -- 121
@@ -1141,98 +1146,101 @@ function tickFrontend(frameDt) -- 1190
 			end -- 1418
 		elseif pauseAct.type == "deleteSlot" and pauseAct.slot ~= nil then -- 1418
 			deleteSaveSlotById(pauseAct.slot) -- 1421
-		elseif pauseAct.type == "quit" then -- 1421
-			quitGame() -- 1423
-		elseif pauseAct.type == "toTitle" then -- 1423
-			saveCurrentSession() -- 1425
-			fe.menus:resetInput() -- 1426
-			fe.screen = "title" -- 1427
-		end -- 1427
-		return -- 1429
-	end -- 1429
-	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 1432
-	local inPrologueIntro = p.room.key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide") -- 1433
-	if input.retry.pressed and not inTowerEnding and not inPrologueIntro and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive then -- 1433
-		input:consumeEdges() -- 1436
-		if p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() then -- 1436
-			p:restartEscortRun() -- 1439
-			applyRoomTransition(p) -- 1440
-		else -- 1440
-			ensurePlay({checkpoint = p.checkpoint}) -- 1443
-		end -- 1443
-		return -- 1445
-	end -- 1445
-	local worldPromptClick = fe:tryClickWorldPrompt(p, input, stageVp.stageW, stageVp.stageH) -- 1448
-	if worldPromptClick == "tap" then -- 1448
-		input.interact.pressed = true -- 1450
-		input.interact.held = true -- 1451
-		input.frameInteractPressed = true -- 1452
-		input.fire.pressed = false -- 1453
-		input.fire.held = false -- 1454
-	elseif worldPromptClick == "hold" then -- 1454
-		if input.uiPressed or input.fire.pressed then -- 1454
-			input.interact.pressed = true -- 1457
-			input.frameInteractPressed = true -- 1458
-		end -- 1458
-		input.interact.held = true -- 1460
-		input.fire.pressed = false -- 1461
-		input.fire.held = false -- 1462
-	end -- 1462
-	local steps = clock:advance(frameDt) -- 1465
-	local i = 0 -- 1466
-	do -- 1466
-		i = 0 -- 1467
-		while i < steps do -- 1467
-			input:beginStep(i == 0) -- 1468
-			p:update(STEP, input) -- 1469
-			input:endStep() -- 1470
-			if p.wantRoom ~= "" then -- 1470
-				break -- 1472
-			end -- 1472
-			i = i + 1 -- 1467
-		end -- 1467
-	end -- 1467
-	if applyRoomTransition(p) then -- 1467
-		return -- 1478
-	end -- 1478
-	local profileSaved = flushProfileOnFrame() -- 1482
-	if p.run.source == "official" and not p.paused and not p.run.finished then -- 1482
-		runPlaySeconds = runPlaySeconds + math.min( -- 1484
-			0.1, -- 1484
-			math.max(0, frameDt) -- 1484
-		) -- 1484
-		autosaveTimer = autosaveTimer + math.min( -- 1485
-			0.1, -- 1485
-			math.max(0, frameDt) -- 1485
-		) -- 1485
-		if autosaveCooldown > 0 then -- 1485
-			autosaveCooldown = math.max(0, autosaveCooldown - frameDt) -- 1487
-		end -- 1487
-	end -- 1487
-	if p.run.finished then -- 1487
-		if profileSaved then -- 1487
-			clearFinishedAutosave(p) -- 1491
-		end -- 1491
-	elseif p.sessionDirty then -- 1491
-		if appClock >= autosaveRetryAt then -- 1491
-			saveCurrentSession() -- 1493
-		end -- 1493
-	elseif canSaveSession() and autosaveCooldown <= 0 then -- 1493
-		local sig = sessionMilestoneSignature(p) -- 1495
-		if lastAutosaveSig == "" then -- 1495
-			lastAutosaveSig = sig -- 1497
-		elseif sig ~= lastAutosaveSig or autosaveTimer >= 20 then -- 1497
-			saveCurrentSession() -- 1499
-		end -- 1499
-	end -- 1499
-	fe:renderPlay( -- 1502
-		frameDt, -- 1502
-		p, -- 1502
-		input, -- 1502
-		stageVp.stageW, -- 1502
-		stageVp.stageH -- 1502
-	) -- 1502
-end -- 1502
+		elseif pauseAct.type == "quit" or pauseAct.type == "toTitle" then -- 1421
+			if not pauseAct.discardUnsaved and canSaveSession() and not saveCurrentSession() then -- 1421
+				fe.menus:confirmUnsavedExit(pauseAct.type) -- 1424
+			elseif pauseAct.type == "quit" then -- 1424
+				quitGame(false) -- 1426
+			else -- 1426
+				fe.menus:resetInput() -- 1428
+				fe.screen = "title" -- 1429
+			end -- 1429
+		end -- 1429
+		return -- 1432
+	end -- 1432
+	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 1435
+	local inPrologueIntro = p.room.key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide") -- 1436
+	if input.retry.pressed and not inTowerEnding and not inPrologueIntro and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive then -- 1436
+		input:consumeEdges() -- 1439
+		if p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() then -- 1439
+			p:restartEscortRun() -- 1442
+			applyRoomTransition(p) -- 1443
+		else -- 1443
+			ensurePlay({checkpoint = p.checkpoint}) -- 1446
+		end -- 1446
+		return -- 1448
+	end -- 1448
+	local worldPromptClick = fe:tryClickWorldPrompt(p, input, stageVp.stageW, stageVp.stageH) -- 1451
+	if worldPromptClick == "tap" then -- 1451
+		input.interact.pressed = true -- 1453
+		input.interact.held = true -- 1454
+		input.frameInteractPressed = true -- 1455
+		input.fire.pressed = false -- 1456
+		input.fire.held = false -- 1457
+	elseif worldPromptClick == "hold" then -- 1457
+		if input.uiPressed or input.fire.pressed then -- 1457
+			input.interact.pressed = true -- 1460
+			input.frameInteractPressed = true -- 1461
+		end -- 1461
+		input.interact.held = true -- 1463
+		input.fire.pressed = false -- 1464
+		input.fire.held = false -- 1465
+	end -- 1465
+	local steps = clock:advance(frameDt) -- 1468
+	local i = 0 -- 1469
+	do -- 1469
+		i = 0 -- 1470
+		while i < steps do -- 1470
+			input:beginStep(i == 0) -- 1471
+			p:update(STEP, input) -- 1472
+			input:endStep() -- 1473
+			if p.wantRoom ~= "" then -- 1473
+				break -- 1475
+			end -- 1475
+			i = i + 1 -- 1470
+		end -- 1470
+	end -- 1470
+	if applyRoomTransition(p) then -- 1470
+		return -- 1481
+	end -- 1481
+	local profileSaved = flushProfileOnFrame() -- 1485
+	if p.run.source == "official" and not p.paused and not p.run.finished then -- 1485
+		runPlaySeconds = runPlaySeconds + math.min( -- 1487
+			0.1, -- 1487
+			math.max(0, frameDt) -- 1487
+		) -- 1487
+		autosaveTimer = autosaveTimer + math.min( -- 1488
+			0.1, -- 1488
+			math.max(0, frameDt) -- 1488
+		) -- 1488
+		if autosaveCooldown > 0 then -- 1488
+			autosaveCooldown = math.max(0, autosaveCooldown - frameDt) -- 1490
+		end -- 1490
+	end -- 1490
+	if p.run.finished then -- 1490
+		if profileSaved then -- 1490
+			clearFinishedAutosave(p) -- 1494
+		end -- 1494
+	elseif p.sessionDirty then -- 1494
+		if appClock >= autosaveRetryAt then -- 1494
+			saveCurrentSession() -- 1496
+		end -- 1496
+	elseif canSaveSession() and autosaveCooldown <= 0 then -- 1496
+		local sig = sessionMilestoneSignature(p) -- 1498
+		if lastAutosaveSig == "" then -- 1498
+			lastAutosaveSig = sig -- 1500
+		elseif sig ~= lastAutosaveSig or autosaveTimer >= 20 then -- 1500
+			saveCurrentSession() -- 1502
+		end -- 1502
+	end -- 1502
+	fe:renderPlay( -- 1505
+		frameDt, -- 1505
+		p, -- 1505
+		input, -- 1505
+		stageVp.stageW, -- 1505
+		stageVp.stageH -- 1505
+	) -- 1505
+end -- 1505
 profile = emptySave() -- 32
 profileStatus = "missing" -- 33
 local profileDetail = "" -- 34

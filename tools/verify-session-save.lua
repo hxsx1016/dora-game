@@ -591,6 +591,57 @@ do
 	for _ = 1, 150 do scheduler:update(1 / 60) end
 	local retry = savemod.loadSession()
 	check("9.4 恢复可写后自动重试并保存同一局", retry.state and retry.state.seed == 12345 and not playing.sessionDirty)
+	-- 暂停页的离开操作必须等到写盘成功，或玩家明确放弃本次进度。
+	local function pauseAction(action)
+		local render = fe.renderPlay
+		fe.renderPlay = function() return { type = action } end
+		scheduler:update(1 / 60)
+		fe.renderPlay = render
+	end
+	local function failAutosave()
+		overrideFileOps({save = function(_, target, text)
+			if target == path .. ".tmp" then return false end
+			return Content:save(target, text)
+		end})
+	end
+	local oldSave = Content:load(path)
+	playing.inventory.wood = 2
+	playing.paused = true
+	failAutosave()
+	pauseAction("toTitle")
+	check("自动档写失败时停在暂停页并保留旧档", fe.screen == "play" and playing.paused and Content:load(path) == oldSave)
+	if fe.screen == "play" then
+		fe.menus:onKeyEvent("Return")
+		scheduler:update(1 / 60)
+		check("默认取消离开并保留内存中的进度", fe.screen == "play" and hook.getPlay() == playing and playing.paused)
+		pauseAction("quit")
+		fe.menus:triggerBack()
+		scheduler:update(1 / 60)
+		fe.menus:triggerBack()
+		scheduler:update(1 / 60)
+		check("取消退出确认后可从暂停页回到游戏", fe.screen == "play" and hook.getPlay() == playing and not playing.paused)
+		playing.paused = true
+	end
+	savemod.setFileOpsForTest(nil)
+	pauseAction("toTitle")
+	local afterRetry = savemod.loadSession()
+	check("恢复写权限后返回标题并保存最新背包", fe.screen == "title" and afterRetry.state and afterRetry.state.wood == 2)
+	playing = assert(hook.continueStory())
+	playing.paused = true
+	failAutosave()
+	pauseAction("toTitle")
+	if fe.screen == "play" then
+		fe.menus:onKeyEvent("Left")
+		scheduler:update(1 / 60)
+		fe.menus:onKeyEvent("Return")
+		scheduler:update(1 / 60)
+		check("确认放弃后仍可在只读状态返回标题", fe.screen == "title")
+	end
+	savemod.setFileOpsForTest(nil)
+	hook.previewChapter(2)
+	hook.getPlay().paused = true
+	pauseAction("toTitle")
+	check("章节预览可以直接返回标题且保留正式自动档", fe.screen == "title" and savemod.loadSession().state.seed == 12345)
 	-- 在北塔结算的那一帧模拟全局档案写失败。自动档应留到通关记录确实写成。
 	local finishArchive = TEST_ARCHIVE .. ".ending"
 	hook.useTestSave(finishArchive)
