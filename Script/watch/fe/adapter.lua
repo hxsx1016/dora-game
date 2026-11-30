@@ -10,7 +10,6 @@ local CALM_REACH = ____escort.CALM_REACH -- 9
 local ____depth = require("Script.watch.depth") -- 10
 local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 10
 local inReachDepth = ____depth.inReachDepth -- 10
-local overlapsDepth = ____depth.overlapsDepth -- 10
 function ____exports.createEmptyFrameEvents(roomSessionId, eventSeq, checkpoint) -- 110
 	return { -- 115
 		shotFired = false, -- 116
@@ -587,250 +586,230 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			urgent = false -- 632
 		} -- 632
 	end -- 632
-	if room.key == "escort3" and not p.craftBench.active then -- 632
-		local bench = 560 -- 635
-		if math.abs(player.x - bench) <= p.benchReach + 40 and player.y < 12 then -- 635
-			return { -- 637
-				x = bench, -- 637
-				y = 92, -- 637
-				keyTag = "E", -- 637
-				label = "在工台制作", -- 637
-				urgent = false -- 637
-			} -- 637
-		end -- 637
-	end -- 637
-	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 637
-		local hasAliveEnemy = false -- 641
-		local ei = 0 -- 642
-		do -- 642
-			ei = 0 -- 643
-			while ei < #p.enemies do -- 643
-				if p.enemies[ei + 1].alive then -- 643
-					hasAliveEnemy = true -- 645
-					break -- 646
-				end -- 646
-				ei = ei + 1 -- 643
-			end -- 643
-		end -- 643
-		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 649
-		if not hasAliveEnemy or nearExit then -- 649
-			return { -- 651
-				x = player.x, -- 651
-				y = player.y + player.h + 24, -- 651
-				keyTag = "→", -- 651
-				label = "带她走到出口", -- 651
-				urgent = false -- 651
-			} -- 651
-		end -- 651
-	end -- 651
-	local cart = room.cart -- 655
-	if (room.key == "checkpoint" or room.key == "outside" or room.key == "c2-granary") and not p.cartDocked and cart.bodyW > 0 then -- 655
-		local handleX = p.cartAxle + cart.handleOffset -- 657
-		if p.gripping or p:cartHandleInReach() then -- 657
-			return { -- 659
-				x = handleX, -- 660
-				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 661
-				keyTag = room.key == "c2-granary" and "E 握柄 + D" or "按住 E + D", -- 662
-				label = room.key == "outside" and "向前拉车" or "向前推车", -- 663
-				urgent = false -- 664
-			} -- 664
-		end -- 664
-		if room.key == "outside" then -- 664
-			return { -- 668
-				x = handleX, -- 669
-				y = cart.baseY + cart.bodyH + 36, -- 669
-				keyTag = player.x > handleX and "←" or "→", -- 670
-				label = "红布车右柄", -- 670
-				urgent = false -- 670
-			} -- 670
-		end -- 670
-	end -- 670
-	if room.key == "outside" and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 1 then -- 670
-		local stairs = room.stairs[1] -- 675
-		if stairs ~= nil then -- 675
-			return { -- 677
-				x = stairs.x0, -- 677
-				y = stairs.y0 + 30, -- 677
-				keyTag = "←", -- 677
-				label = "从石阶下到地面", -- 677
-				urgent = false -- 677
-			} -- 677
-		end -- 677
-	end -- 677
-	if p.isCampaign then -- 677
-		local bi = 0 -- 682
-		do -- 682
-			bi = 0 -- 683
-			while bi < #p.boxes do -- 683
-				do -- 683
-					local b = p.boxes[bi + 1] -- 684
-					if b.broken == true or b.hidden == true or b.interact == nil then -- 684
-						goto __continue88 -- 686
-					end -- 686
-					local cx = (b.x0 + b.x1) * 0.5 -- 688
-					local reach = b.interact.reach or 46 -- 689
-					if math.abs(player.x - cx) <= reach + 16 and overlapsDepth(player.depth, b.depth, 16) then -- 689
-						local kind = b.interact.kind -- 691
-						local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 692
-						return { -- 694
-							x = cx, -- 694
-							y = b.y1 + 24, -- 694
-							keyTag = "E", -- 694
-							label = label, -- 694
-							urgent = true -- 694
-						} -- 694
-					end -- 694
-				end -- 694
-				::__continue88:: -- 694
-				bi = bi + 1 -- 683
-			end -- 683
-		end -- 683
-	end -- 683
-	if room.key == "village" and p.scavChase then -- 683
-		local ____player_crouch_13 -- 700
-		if player.crouch then -- 700
-			____player_crouch_13 = nil -- 700
-		else -- 700
-			____player_crouch_13 = { -- 700
-				x = player.x, -- 701
-				y = player.y + player.h + 22, -- 701
-				keyTag = "按住 Ctrl", -- 701
-				label = "蹲下躲避", -- 701
-				urgent = true -- 701
+	if p:inCraftBenchReach() then -- 632
+		return { -- 635
+			x = room.minX + 620, -- 635
+			y = 92, -- 635
+			keyTag = "E", -- 635
+			label = "在工台制作", -- 635
+			urgent = false -- 635
+		} -- 635
+	end -- 635
+	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 635
+		local hasAliveEnemy = false -- 638
+		local ei = 0 -- 639
+		do -- 639
+			ei = 0 -- 640
+			while ei < #p.enemies do -- 640
+				if p.enemies[ei + 1].alive then -- 640
+					hasAliveEnemy = true -- 642
+					break -- 643
+				end -- 643
+				ei = ei + 1 -- 640
+			end -- 640
+		end -- 640
+		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 646
+		if not hasAliveEnemy or nearExit then -- 646
+			return { -- 648
+				x = player.x, -- 648
+				y = player.y + player.h + 24, -- 648
+				keyTag = "→", -- 648
+				label = "带她走到出口", -- 648
+				urgent = false -- 648
+			} -- 648
+		end -- 648
+	end -- 648
+	local cart = room.cart -- 652
+	if (room.key == "checkpoint" or room.key == "outside" or room.key == "c2-granary") and not p.cartDocked and cart.bodyW > 0 then -- 652
+		local handleX = p.cartAxle + cart.handleOffset -- 654
+		if p.gripping or p:cartHandleInReach() then -- 654
+			return { -- 656
+				x = handleX, -- 657
+				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 658
+				keyTag = room.key == "c2-granary" and "E 握柄 + D" or "按住 E + D", -- 659
+				label = room.key == "outside" and "向前拉车" or "向前推车", -- 660
+				urgent = false -- 661
+			} -- 661
+		end -- 661
+		if room.key == "outside" then -- 661
+			return { -- 665
+				x = handleX, -- 666
+				y = cart.baseY + cart.bodyH + 36, -- 666
+				keyTag = player.x > handleX and "←" or "→", -- 667
+				label = "红布车右柄", -- 667
+				urgent = false -- 667
+			} -- 667
+		end -- 667
+	end -- 667
+	if room.key == "outside" and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 1 then -- 667
+		local stairs = room.stairs[1] -- 672
+		if stairs ~= nil then -- 672
+			return { -- 674
+				x = stairs.x0, -- 674
+				y = stairs.y0 + 30, -- 674
+				keyTag = "←", -- 674
+				label = "从石阶下到地面", -- 674
+				urgent = false -- 674
+			} -- 674
+		end -- 674
+	end -- 674
+	local mechanism = p:nearbyCampaignMechanism() -- 678
+	if (mechanism and mechanism.interact) ~= nil then -- 678
+		local kind = mechanism.interact.kind -- 680
+		local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 681
+		return { -- 682
+			x = (mechanism.x0 + mechanism.x1) / 2, -- 682
+			y = mechanism.y1 + 24, -- 682
+			keyTag = "E", -- 682
+			label = label, -- 682
+			urgent = true -- 682
+		} -- 682
+	end -- 682
+	if room.key == "village" and p.scavChase then -- 682
+		local ____player_crouch_15 -- 686
+		if player.crouch then -- 686
+			____player_crouch_15 = nil -- 686
+		else -- 686
+			____player_crouch_15 = { -- 686
+				x = player.x, -- 687
+				y = player.y + player.h + 22, -- 687
+				keyTag = "按住 Ctrl", -- 687
+				label = "蹲下躲避", -- 687
+				urgent = true -- 687
+			} -- 687
+		end -- 687
+		return ____player_crouch_15 -- 686
+	end -- 686
+	if room.key == "village" and not p.passed then -- 686
+		local bottle = room.bottle -- 692
+		if p.hasBottle then -- 692
+			return { -- 694
+				x = player.x, -- 695
+				y = player.y + player.h + 26, -- 695
+				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 696
+				label = p.aimHold >= 0.12 and "投瓶" or "瞄准砖地", -- 697
+				urgent = false -- 697
+			} -- 697
+		end -- 697
+		if bottle ~= nil and p:canPickUpBottle() then -- 697
+			return { -- 701
+				x = bottle.x, -- 701
+				y = bottle.y + 36, -- 701
+				keyTag = "E", -- 701
+				label = "拾起瓶子", -- 701
+				urgent = false -- 701
 			} -- 701
 		end -- 701
-		return ____player_crouch_13 -- 700
-	end -- 700
-	if room.key == "village" and not p.passed then -- 700
-		local bottle = room.bottle -- 706
-		if p.hasBottle then -- 706
-			return { -- 708
-				x = player.x, -- 709
-				y = player.y + player.h + 26, -- 709
-				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 710
-				label = p.aimHold >= 0.12 and "投瓶" or "瞄准砖地", -- 711
-				urgent = false -- 711
-			} -- 711
-		end -- 711
-		if bottle ~= nil and p:canPickUpBottle() then -- 711
-			return { -- 715
-				x = bottle.x, -- 715
-				y = bottle.y + 36, -- 715
-				keyTag = "E", -- 715
-				label = "拾起瓶子", -- 715
-				urgent = false -- 715
-			} -- 715
-		end -- 715
-	end -- 715
-	local arch = room.arch -- 719
-	if (room.key == "village" or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 then -- 719
-		return { -- 723
-			x = (arch.x0 + arch.x1) * 0.5, -- 724
-			y = arch.y + arch.h + 44, -- 724
-			keyTag = "按住 Ctrl", -- 725
-			label = room.key == "outside" and "蹲着穿过拱洞" or "蹲着钻过桌下", -- 725
-			urgent = false -- 725
-		} -- 725
-	end -- 725
-	local ____opt_14 = room.story -- 725
-	local museum = ____opt_14 and ____opt_14.museum -- 729
-	if room.key == "museum" and museum ~= nil then -- 729
-		if p.phase == "museum-cabinet" then -- 729
-			return { -- 732
-				x = museum.cabinetX, -- 732
-				y = 64 + 44, -- 732
-				keyTag = "E", -- 732
-				label = "玻璃柜前 · 收枪入袖", -- 732
-				urgent = true -- 732
-			} -- 732
-		end -- 732
-		if p.phase == "museum-hall" then -- 732
-			return { -- 735
-				x = museum.hallX, -- 735
-				y = 120, -- 735
-				keyTag = "走到", -- 735
-				label = "西厅那头 · 孩子的脚步", -- 735
-				urgent = false -- 735
-			} -- 735
-		end -- 735
-		if p.phase == "museum-lamp" then -- 735
-			return { -- 738
-				x = museum.lampX, -- 738
-				y = 120, -- 738
-				keyTag = "E", -- 738
-				label = "末厅 · 把灯转向西窗", -- 738
-				urgent = true -- 738
-			} -- 738
-		end -- 738
-		if p.phase == "museum-return" then -- 738
-			return { -- 741
-				x = museum.cabinetX, -- 741
-				y = 64 + 44, -- 741
-				keyTag = "E", -- 741
-				label = "回柜边 · 轻敲两下", -- 741
-				urgent = true -- 741
-			} -- 741
-		end -- 741
-		if p.phase == "museum-done" then -- 741
-			return { -- 744
-				x = museum.cabinetX, -- 744
-				y = 64 + 44, -- 744
-				keyTag = "E", -- 744
-				label = "回柜边 · 灯还亮着", -- 744
-				urgent = false -- 744
-			} -- 744
-		end -- 744
-		return nil -- 746
+	end -- 701
+	local arch = room.arch -- 705
+	if (room.key == "village" or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 then -- 705
+		return { -- 709
+			x = (arch.x0 + arch.x1) * 0.5, -- 710
+			y = arch.y + arch.h + 44, -- 710
+			keyTag = "按住 Ctrl", -- 711
+			label = room.key == "outside" and "蹲着穿过拱洞" or "蹲着钻过桌下", -- 711
+			urgent = false -- 711
+		} -- 711
+	end -- 711
+	local ____opt_16 = room.story -- 711
+	local museum = ____opt_16 and ____opt_16.museum -- 715
+	if room.key == "museum" and museum ~= nil then -- 715
+		if p.phase == "museum-cabinet" then -- 715
+			return { -- 718
+				x = museum.cabinetX, -- 718
+				y = 64 + 44, -- 718
+				keyTag = "E", -- 718
+				label = "玻璃柜前 · 收枪入袖", -- 718
+				urgent = true -- 718
+			} -- 718
+		end -- 718
+		if p.phase == "museum-hall" then -- 718
+			return { -- 721
+				x = museum.hallX, -- 721
+				y = 120, -- 721
+				keyTag = "走到", -- 721
+				label = "西厅那头 · 孩子的脚步", -- 721
+				urgent = false -- 721
+			} -- 721
+		end -- 721
+		if p.phase == "museum-lamp" then -- 721
+			return { -- 724
+				x = museum.lampX, -- 724
+				y = 120, -- 724
+				keyTag = "E", -- 724
+				label = "末厅 · 把灯转向西窗", -- 724
+				urgent = true -- 724
+			} -- 724
+		end -- 724
+		if p.phase == "museum-return" then -- 724
+			return { -- 727
+				x = museum.cabinetX, -- 727
+				y = 64 + 44, -- 727
+				keyTag = "E", -- 727
+				label = "回柜边 · 轻敲两下", -- 727
+				urgent = true -- 727
+			} -- 727
+		end -- 727
+		if p.phase == "museum-done" then -- 727
+			return { -- 730
+				x = museum.cabinetX, -- 730
+				y = 64 + 44, -- 730
+				keyTag = "E", -- 730
+				label = "回柜边 · 灯还亮着", -- 730
+				urgent = false -- 730
+			} -- 730
+		end -- 730
+		return nil -- 732
+	end -- 732
+	local ____opt_18 = room.story -- 732
+	local tower = ____opt_18 and ____opt_18.tower -- 735
+	if p.phase == "tower-wait" and tower ~= nil then -- 735
+		local near = math.abs(player.x - tower.doorX) <= 50 -- 737
+		return { -- 738
+			x = tower.doorX, -- 738
+			y = 127, -- 738
+			keyTag = near and "E" or "→", -- 738
+			label = near and "敲木门" or "走到木门前", -- 738
+			urgent = false -- 738
+		} -- 738
+	end -- 738
+	if p.phase == "tower-enter" then -- 738
+		return { -- 741
+			x = 605, -- 741
+			y = 64, -- 741
+			keyTag = "→", -- 741
+			label = "跨过门槛 · 走到值夜桌前", -- 741
+			urgent = false -- 741
+		} -- 741
+	end -- 741
+	if p.phase == "tower-desk" then -- 741
+		return { -- 744
+			x = 605, -- 745
+			y = 64, -- 745
+			keyTag = "按住 E", -- 745
+			label = "交出针套、指南针和纸条", -- 745
+			progress = p.deskHold / 36, -- 746
+			urgent = true -- 746
+		} -- 746
 	end -- 746
-	local ____opt_16 = room.story -- 746
-	local tower = ____opt_16 and ____opt_16.tower -- 749
-	if p.phase == "tower-wait" and tower ~= nil then -- 749
-		local near = math.abs(player.x - tower.doorX) <= 50 -- 751
-		return { -- 752
-			x = tower.doorX, -- 752
-			y = 127, -- 752
-			keyTag = near and "E" or "→", -- 752
-			label = near and "敲木门" or "走到木门前", -- 752
-			urgent = false -- 752
-		} -- 752
-	end -- 752
-	if p.phase == "tower-enter" then -- 752
+	if p.phase == "tower-given" then -- 746
+		return { -- 750
+			x = 605, -- 750
+			y = 64, -- 750
+			keyTag = "", -- 750
+			label = "看登记簿 · 西窗的灯", -- 750
+			urgent = false -- 750
+		} -- 750
+	end -- 750
+	if room.key ~= "prologue" and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold") then -- 750
 		return { -- 755
-			x = 605, -- 755
-			y = 64, -- 755
-			keyTag = "→", -- 755
-			label = "跨过门槛 · 走到值夜桌前", -- 755
-			urgent = false -- 755
-		} -- 755
-	end -- 755
-	if p.phase == "tower-desk" then -- 755
-		return { -- 758
-			x = 605, -- 759
-			y = 64, -- 759
-			keyTag = "按住 E", -- 759
-			label = "交出针套、指南针和纸条", -- 759
-			progress = p.deskHold / 36, -- 760
-			urgent = true -- 760
-		} -- 760
-	end -- 760
-	if p.phase == "tower-given" then -- 760
-		return { -- 764
-			x = 605, -- 764
-			y = 64, -- 764
-			keyTag = "", -- 764
-			label = "看登记簿 · 西窗的灯", -- 764
-			urgent = false -- 764
-		} -- 764
-	end -- 764
-	if room.key ~= "prologue" and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold") then -- 764
-		return { -- 769
-			x = player.x, -- 770
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 770
-			keyTag = "按住 Shift", -- 771
-			label = "贴靠掩体", -- 771
-			urgent = gate ~= nil -- 771
-		} -- 771
-	end -- 771
-	return nil -- 774
+			x = player.x, -- 756
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 756
+			keyTag = "按住 Shift", -- 757
+			label = "贴靠掩体", -- 757
+			urgent = gate ~= nil -- 757
+		} -- 757
+	end -- 757
+	return nil -- 760
 end -- 566
 return ____exports -- 566

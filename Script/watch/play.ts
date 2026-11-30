@@ -809,6 +809,11 @@ export class Play {
         }
     }
 
+    inCraftBenchReach(): boolean {
+        const x = this.player.x - this.room.minX;
+        return this.room.key === "escort3" && !this.craftBench.active && x >= 472 && x <= 710 && this.player.y < 60;
+    }
+
     /** 走到工台按 E：放下小满，开面板。安全区不刷敌兵。 */
     openCraftBench(): void {
         if (this.room.key !== "escort3" || this.craftBench.active) {
@@ -3629,7 +3634,7 @@ export class Play {
             }
             return true;
         }
-        if (input.interact.pressed && inv.scrap > 0 && inv.wedge < CONSUMABLE_CAP && this.findInteract() === undefined) {
+        if (input.interact.pressed && inv.scrap > 0 && inv.wedge < CONSUMABLE_CAP && this.nearbyCampaignMechanism() === undefined) {
             this.craftT = 1;
             this.flashSet("握住废木料 · 按住 E 削木楔", 1.0);
             this.emit("craftStart", { item: "wedge", ticks: required });
@@ -3646,14 +3651,15 @@ export class Play {
     }
 
     /** 本拍能按 E 的机关；没有就返回 undefined。 */
-    private findInteract(): Box | undefined {
+    nearbyCampaignMechanism(): Box | undefined {
+        if (!this.isCampaign || this.paused || !this.player.alive || this.reloadOpen || this.craftBench.active) return undefined;
         const p = this.player;
         let best: Box | undefined = undefined;
         let bestD = 1e9;
         let i = 0;
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
-            if (b.interact === undefined || b.broken === true) {
+            if (b.interact === undefined || b.broken === true || b.hidden === true) {
                 continue;
             }
             if (!this.nearBox(b, b.interact.reach ?? 27)) {
@@ -3691,15 +3697,14 @@ export class Play {
         if (wr.key === "s2-drygoods" && this.run.route !== "drygoods"
             && p.x < wr.minX + 330 && p.depth <= -16) {
             this.run.route = "drygoods";
-            this.run.joined = false;
-            this.flashSet("转布行线 · 小满到窗板后等", 1.3);
+            this.run.joined = this.run.props["s2_board"]?.broken === true;
+            this.flashSet(this.run.joined ? "转布行线 · 小满同行" : "转布行线 · 小满到窗板后等", 1.3);
             this.log("转布行线");
         }
         // 第三段安全工台：靠近工台（含整张 560..680 台面与两侧接近日）按 E 开面板，不穿透到普通机关提示。
         // 若玩家未开工台即越过工台区（x >= 940），也兜底触发第三段本领抽卡。
         if (wr.key === "escort3") {
-            const nearBench = p.x >= wr.minX + 472 && p.x <= wr.minX + 710 && p.y < 60;
-            if (nearBench && input.interact.pressed) {
+            if (input.interact.pressed && this.inCraftBenchReach()) {
                 this.openCraftBench();
                 return;
             }
@@ -3776,7 +3781,7 @@ export class Play {
 
     /** E：机关优先，其次加固 / 架盾 / 号牌。 */
     private campaignInteract(): void {
-        const b = this.findInteract();
+        const b = this.nearbyCampaignMechanism();
         if (b !== undefined) {
             this.useInteract(b);
             return;
