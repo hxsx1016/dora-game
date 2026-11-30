@@ -451,6 +451,8 @@ do
 	scheduler:update(1 / 60)
 	check("9.5 通关写全局档案失败仍保留末次自动存档", tower.run.finished and failedWrites > 0
 		and hook.getProfilePending() and Content:exist(path) and Content:load(path) == lastSave)
+	for _ = 1, 30 do scheduler:update(1 / 60) end
+	check("通关遇写盘故障半秒内只尝试一次", failedWrites == 1, "attempts=" .. failedWrites)
 	tower.wantRoom, tower.restartStory = "prologue", true
 	scheduler:update(1 / 60)
 	check("片尾切房遇到档案写失败可保留旧局", fe.screen == "epilogue" and hook.getPlay() == tower
@@ -461,10 +463,9 @@ do
 	fe.renderMenu = renderMenu
 	check("片尾菜单再玩也保护未提交的通关", fe.screen == "epilogue" and hook.getPlay() == tower
 		and hook.getProfilePending() and Content:exist(path) and Content:load(path) == lastSave)
-	hook.setScreen("play")
 	savemod.setFileOpsForTest(nil)
-	scheduler:update(1 / 60)
-	check("9.6 通关记录落盘后再清理自动档", not hook.getProfilePending()
+	for _ = 1, 165 do scheduler:update(1 / 60) end
+	check("9.6 停留片尾也会重试，通关记录落盘后再清理自动档", not hook.getProfilePending()
 		and savemod.loadSave().state.childCleared and not Content:exist(path))
 
 	root:removeFromParent()

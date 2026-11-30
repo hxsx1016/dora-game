@@ -49,6 +49,7 @@ let autosaveTimer = 0;
 const AUTOSAVE_INTERVAL_AFTER_WRITE = 2.5;
 let autosaveCooldown = 0;
 let autosaveRetryAt = 0;
+let profileRetryAt = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
 let lastAppliedIdle: boolean | undefined;
@@ -859,10 +860,22 @@ function flushProfile(): boolean {
         markProfilePending(profile);
     }
     const ok = flushSaveProfile();
+    profileRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (!ok && cur !== undefined) {
         cur.archiveDirty = true;
     }
     return ok;
+}
+
+function flushProfileOnFrame(): boolean {
+    if (profilePending() && appClock < profileRetryAt) return false;
+    return flushProfile();
+}
+
+function clearFinishedAutosave(p: Play): void {
+    if (p.run.source === "official" && p.run.finished && hasSessionSave() && clearSession()) {
+        fe?.menus.refreshSaveSlots();
+    }
 }
 
 /** 正式开局的落点：馆内中途退出过就从同一步续读，否则照常从序章起。 */
@@ -1171,6 +1184,9 @@ function tickFrontend(frameDt: number): void {
 
     // 1. 序幕 / 标题 / 章节直达 / 操作图鉴
     if (fe.screen !== "play") {
+        if (profilePending() && flushProfileOnFrame() && play !== undefined) {
+            clearFinishedAutosave(play);
+        }
         const act = fe.renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH);
         input.consumeEdges();
         if (act.type === "splashDone") {
@@ -1326,10 +1342,7 @@ function tickFrontend(frameDt: number): void {
         const towerMouseContinue = input.inputMode !== "gamepad" && (input.uiPressed || input.fire.pressed);
         if (p.towerEndReady() && (input.interact.pressed || input.retry.pressed || input.retryTapPressed || towerMouseContinue)) {
             const profileSaved = flushProfile();
-            if (profileSaved && p.run.source === "official" && hasSessionSave()) {
-                clearSession();
-                fe.menus.refreshSaveSlots();
-            }
+            if (profileSaved) clearFinishedAutosave(p);
             fe.audio.stopRoomTransient();
             fe.menus.openEpilogue(
                 p.storyRoute === "soldier" ? "reunion" : "lamp",
@@ -1454,7 +1467,7 @@ function tickFrontend(frameDt: number): void {
     }
 
     // 档案变化（正式通关、井口取器）在下一个渲染帧落盘；写失败保留旧文件，下次再试。
-    const profileSaved = flushProfile();
+    const profileSaved = flushProfileOnFrame();
     if (p.run.source === "official" && !p.paused && !p.run.finished) {
         runPlaySeconds += Math.min(0.1, Math.max(0, frameDt));
         autosaveTimer += Math.min(0.1, Math.max(0, frameDt));
@@ -1462,9 +1475,8 @@ function tickFrontend(frameDt: number): void {
             autosaveCooldown = Math.max(0, autosaveCooldown - frameDt);
         }
     }
-    if (profileSaved && p.run.finished && p.run.source === "official" && hasSessionSave()) {
-        clearSession();
-        fe.menus.refreshSaveSlots();
+    if (p.run.finished) {
+        if (profileSaved) clearFinishedAutosave(p);
     } else if (p.sessionDirty) {
         if (appClock >= autosaveRetryAt) saveCurrentSession();
     } else if (canSaveSession() && autosaveCooldown <= 0) {
