@@ -481,10 +481,25 @@ do
 	fe.renderMenu = renderMenu
 	check("片尾菜单再玩也保护未提交的通关", fe.screen == "epilogue" and hook.getPlay() == tower
 		and hook.getProfilePending() and Content:exist(path) and Content:load(path) == lastSave)
+	local deletes = 0
+	overrideFileOps({remove = function(_, target)
+		if target == path then deletes = deletes + 1; return false end
+		return Content:remove(target)
+	end})
+	for _ = 1, 180 do scheduler:update(1 / 60) end
+	check("9.6 片尾通关记录先落盘，删除失败保留自动档并限制重试次数", not hook.getProfilePending()
+		and savemod.loadSave().state.childCleared and Content:exist(path) and deletes == 1)
+	local probes = 0
+	overrideFileOps({exist = function(_, target)
+		if target == path then probes = probes + 1 end
+		return Content:exist(target)
+	end})
+	for _ = 1, 160 do scheduler:update(1 / 60) end
+	check("9.7 片尾停留时重试失败的删除", not Content:exist(path))
+	probes = 0
+	for _ = 1, 60 do scheduler:update(1 / 60) end
+	check("9.8 清理成功后停止探测自动档", probes == 0)
 	savemod.setFileOpsForTest(nil)
-	for _ = 1, 165 do scheduler:update(1 / 60) end
-	check("9.6 停留片尾也会重试，通关记录落盘后再清理自动档", not hook.getProfilePending()
-		and savemod.loadSave().state.childCleared and not Content:exist(path))
 
 	root:removeFromParent()
 end

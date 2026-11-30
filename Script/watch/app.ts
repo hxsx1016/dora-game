@@ -50,6 +50,8 @@ const AUTOSAVE_INTERVAL_AFTER_WRITE = 2.5;
 let autosaveCooldown = 0;
 let autosaveRetryAt = 0;
 let profileRetryAt = 0;
+// 当前房间完成后尝试清理自动档；成功后停止探测，失败时记录下一次允许重试的时间。
+let finishedAutosaveRetryAt: number | undefined = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
 let lastAppliedIdle: boolean | undefined;
@@ -873,9 +875,16 @@ function flushProfileOnFrame(): boolean {
 }
 
 function clearFinishedAutosave(p: Play): void {
-    if (p.run.source === "official" && p.run.finished && hasSessionSave() && clearSession()) {
+    if (p.run.source !== "official" || !p.run.finished || finishedAutosaveRetryAt === undefined
+        || appClock < finishedAutosaveRetryAt) return;
+    if (hasSessionSave()) {
+        if (!clearSession()) {
+            finishedAutosaveRetryAt = appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
+            return;
+        }
         fe?.menus.refreshSaveSlots();
     }
+    finishedAutosaveRetryAt = undefined;
 }
 
 /** 正式开局的落点：馆内中途退出过就从同一步续读，否则照常从序章起。 */
@@ -1117,6 +1126,7 @@ function ensurePlay(resume?: { checkpoint: number }): void {
     if (storyRun === undefined) {
         storyRun = createRun(20261124, "debug", profile);
     }
+    finishedAutosaveRetryAt = 0;
     play = new Play(ROOMS[current], resume, storyRun);
     registerPlay();
     clock.reset();
@@ -1184,7 +1194,9 @@ function tickFrontend(frameDt: number): void {
 
     // 1. 序幕 / 标题 / 章节直达 / 操作图鉴
     if (fe.screen !== "play") {
-        if (profilePending() && flushProfileOnFrame() && play !== undefined) {
+        const retryCleanup = (finishedAutosaveRetryAt ?? 0) > 0;
+        const resumeCleanup = profilePending() ? flushProfileOnFrame() : retryCleanup;
+        if (resumeCleanup && play !== undefined) {
             clearFinishedAutosave(play);
         }
         const act = fe.renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH);
