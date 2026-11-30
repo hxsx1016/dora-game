@@ -1467,6 +1467,7 @@ export class Play {
             return;
         }
         this.roomStartTick = this.run.ticks;
+        this.objectiveDone = c.goal === "raise_latch" && this.run.c1Latch;
         // S1 是共同起点：小满当拍就在队尾，A 线全程带着走。
         if (wr.key === "s1-crossroad" || wr.key === "escort1" || wr.key === "escort2" || wr.key === "escort3"
             || wr.key === "escort4" || wr.key === "escort5") {
@@ -1533,6 +1534,11 @@ export class Play {
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
             if (b.id === undefined) {
+                continue;
+            }
+            // 早期存档只有抬闩标记，一并恢复侧门与横闩的碰撞状态。
+            if (this.run.c1Latch && (b.id === "c1_door" || b.id === "c1_latch")) {
+                b.broken = true;
                 continue;
             }
             const st = this.run.props[b.id];

@@ -187,6 +187,29 @@ do
 		check("北塔交物后续读保留簿上姓名及结局时序 " .. route, progress and restored.phase == "tower-end")
 	end
 
+	-- 在正式局抬闩并存盘，重新建房后带同伴走过侧门出口。
+	local yard = new(playmod.Play, rooms.C1_YARD, nil, runmod.createRun(41, "official", arch))
+	local controls = new(inputmod.Input)
+	yard.player.x, yard.player.depth = yard.ox + 1740, 32
+	controls.interact.pressed = true
+	yard:update(playmod.STEP, controls)
+	assert(yard.run.c1Latch and yard.objectiveDone)
+	assert(savemod.saveSession(yard:exportSession()))
+	local savedYard = assert(Content:load(absOf(TEST_SESSION)))
+	for _, format in ipairs({"现行", "旧版无道具字段"}) do
+		if format == "旧版无道具字段" then
+			assert(Content:save(absOf(TEST_SESSION), (savedYard:gsub("\nprops=[^\n]*", ""))))
+		end
+		local resumedYard = assert(wf.continueStory())
+		controls.interact.pressed, controls.moveX = false, 1
+		for _ = 1, 1800 do
+			resumedYard:update(playmod.STEP, controls)
+			if resumedYard.wantRoom ~= "" then break end
+		end
+		check("候检院抬闩后续读，走过侧门进军粮棚 " .. format, resumedYard.run.c1Latch
+			and resumedYard.run.joined and resumedYard.wantRoom == "c2-granary")
+	end
+
 	-- 旧版暗渠两侧原本是空地。两堵新侧壁不应卡住续读后的第一步。
 	local villageRun = runmod.createRun(17, "official", arch)
 	villageRun.story.route, villageRun.story.settled = "child", true
