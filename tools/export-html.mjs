@@ -660,6 +660,16 @@ function buildIndexHtml(format, version) {
 `;
 }
 
+/** 游戏用 Dora Content 写文件；让两个 Web 包的用户目录在写入、改名及删除后自动同步。 */
+function enableSavePersistence(bytes) {
+    const runtime = dec(bytes);
+    const mount = "fileSystem.mount(module.IDBFS,{},";
+    if (runtime.split(mount).length !== 3) {
+        throw new Error("Dora Web 运行时的静态包与离线包存档挂载点已变化");
+    }
+    return enc(runtime.replaceAll(mount, "fileSystem.mount(module.IDBFS,{autoPersist:true},"));
+}
+
 /** 适配离线 HTML 模式的 dora-player-runtime.js 音频路径定位钩子（与 Dora Web IDE 官方一致）。 */
 function patchRuntimeForHtml(bytes) {
     let text = dec(bytes);
@@ -803,6 +813,7 @@ const HTML_LOADER_FN = `async function(config) {
 
 function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, gameFiles, version) {
     const files = { ...runtimeFiles, ...brandIcons };
+    files["dora-player-runtime.js"] = enableSavePersistence(runtimeFiles["dora-player-runtime.js"]);
     files["LICENSE"] = fs.readFileSync(path.join(PROJECT, "LICENSE"));
     files["index.html"] = enc(buildIndexHtml("server", version));
     files[".nojekyll"] = enc("");
