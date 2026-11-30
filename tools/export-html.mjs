@@ -175,8 +175,11 @@ function loadAndVerifyRuntime(runtimeDir) {
     }
     const runtimeIndex = JSON.parse(dec(files["runtime.json"]));
     for (const [name, data] of Object.entries(files)) {
+        if (name === "runtime.json") continue;
         const meta = runtimeIndex.files?.[name];
-        if (!meta) continue;
+        if (!meta) {
+            throw new Error(`运行时清单缺少文件记录: ${name}`);
+        }
         if (data.length !== meta.size) {
             throw new Error(`运行时文件大小不符 ${name}: ${data.length} != ${meta.size}`);
         }
