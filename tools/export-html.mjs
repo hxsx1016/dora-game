@@ -60,6 +60,13 @@ function defaultOutDir() {
     return path.join(scratchRoot, "2026gamejam", "web-dist");
 }
 
+function optionValue(arg, value) {
+    if (!value?.trim() || value.startsWith("--") || value === "-h") {
+        throw new Error(`参数 ${arg} 缺少值`);
+    }
+    return value;
+}
+
 function parseArgs(argv) {
     const opts = {
         mode: "server",
@@ -71,13 +78,13 @@ function parseArgs(argv) {
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === "--mode") {
-            opts.mode = argv[++i] ?? "";
+            opts.mode = optionValue(arg, argv[++i]);
         } else if (arg === "--out-dir") {
-            opts.outDir = path.resolve(argv[++i] ?? "");
+            opts.outDir = path.resolve(optionValue(arg, argv[++i]));
         } else if (arg === "--runtime-dir") {
-            opts.runtimeDir = path.resolve(argv[++i] ?? "");
+            opts.runtimeDir = path.resolve(optionValue(arg, argv[++i]));
         } else if (arg === "--version") {
-            opts.version = argv[++i] ?? "";
+            opts.version = optionValue(arg, argv[++i]);
         } else if (arg === "--no-zip") {
             opts.zip = false;
         } else if (arg === "-h" || arg === "--help") {
@@ -102,6 +109,9 @@ function parseArgs(argv) {
             opts.version = "dev";
         }
     }
+    if (/[/\\]/.test(opts.version)) {
+        throw new Error(`版本标识不能包含路径分隔符: ${opts.version}`);
+    }
     return opts;
 }
 
@@ -114,10 +124,15 @@ function hasRuntimeMarker(dir) {
 }
 
 function resolveRuntimeDir(explicitDir) {
+    if (explicitDir) {
+        if (!hasRuntimeMarker(explicitDir)) {
+            throw new Error(`指定的 --runtime-dir 中找不到 Dora Web 运行时清单: ${explicitDir}`);
+        }
+        return explicitDir;
+    }
     const home = process.env.HOME ?? "";
     const doraApp = process.env.DORA_APP ?? "";
     const candidates = [
-        explicitDir,
         process.env.DORA_WEB_RUNTIME_DIR,
         doraApp ? path.join(doraApp, "Contents/Resources/www/web-player") : "",
         doraApp ? path.join(doraApp, "usr/share/dora-ssr/Assets/www/web-player") : "",
