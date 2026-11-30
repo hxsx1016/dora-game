@@ -335,31 +335,20 @@ function matchesText(path: string, expected: string): boolean {
     return actual !== undefined && normalize(actual) === normalize(expected);
 }
 
-/** 按当前档案路径派生备份名：便携模式收入 saves/backups/，常规/测试模式按原路径派生；找不到空位返回空串（拒绝覆盖）。 */
-function backupPathFor(target: string, suffix: string, useBackupsDir: boolean, reuseVerified: boolean): string {
+/** 相同原件复用已校验的隔离备份；不同内容按序号保留。复制失败不允许调用方清理原件。 */
+function backupCorrupt(target: string, suffix: string, useBackupsDir: boolean): string {
+    const original = ops.load(target);
+    if (original === undefined) return "";
     const prefix = useBackupsDir ? absPath("backups/" + baseNameOf(target)) : target;
     for (let n = 1; n <= 9999; n++) {
         const candidate = prefix + suffix + (n === 1 ? "" : "." + n);
-        if (!ops.exist(candidate) || (reuseVerified && sameContent(target, candidate))) return candidate;
+        if (!ops.exist(candidate)) {
+            ensureDir(dirOf(candidate));
+            return ops.copy(target, candidate) && ops.load(candidate) === original ? candidate : "";
+        }
+        if (ops.load(candidate) === original) return candidate;
     }
     return "";
-}
-
-/**
- * 把当前档案复制到派生的损坏/未知版本备份，返回备份路径（无原件/复制失败/内容不符则空串）。
- * 备份保留的是原件字节，可能是损坏档，所以不能用 `parseSave` 校验，只校验「复制成功且内容一致」。
- */
-function backupCorrupt(target: string, suffix: string, useBackupsDir: boolean = false, reuseVerified: boolean = false): string {
-    if (!ops.exist(target)) {
-        return "";
-    }
-    const backup = backupPathFor(target, suffix, useBackupsDir, reuseVerified);
-    if (backup === "") {
-        return "";
-    }
-    if (reuseVerified && ops.exist(backup)) return sameContent(target, backup) ? backup : "";
-    ensureDir(dirOf(backup));
-    return copyVerified(target, backup) ? backup : "";
 }
 
 /** 读文本；读不到按空串处理（解析会判 corrupt）。 */
@@ -386,7 +375,7 @@ function preserveUnrecognizedFile(path: string, parse: SaveParser, useBackups: b
     const status = parse(text).status;
     if (status === "ok") return true;
     const suffix = status === "unsupported" ? ".unsupported" : ".corrupt";
-    return backupCorrupt(path, suffix, useBackups, true) !== "";
+    return backupCorrupt(path, suffix, useBackups) !== "";
 }
 
 function restoreFrom(candidate: string, target: string, keepCandidate: boolean, parse: SaveParser): boolean {
@@ -1120,7 +1109,7 @@ export function clearSession(): boolean {
     if (needsBackup) {
         for (const file of files) {
             const suffix = file.status === "ok" ? ".reset" : "." + file.status;
-            if (backupCorrupt(file.path, suffix, useBackups, true) === "") return false;
+            if (backupCorrupt(file.path, suffix, useBackups) === "") return false;
         }
     }
     return removeSaveFiles(target, useBackups);

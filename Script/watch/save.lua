@@ -7,7 +7,7 @@ local __TS__StringSubstring = ____lualib.__TS__StringSubstring -- 1
 local __TS__StringCharCodeAt = ____lualib.__TS__StringCharCodeAt -- 1
 local __TS__StringTrim = ____lualib.__TS__StringTrim -- 1
 local ____exports = {} -- 1
-local isPortableSaveLayout, effectiveSaveFile, usePortableBackupsForProfile, absPath, baseNameOf, ensureDir, prevPathFor, readFields, intOf, formatSave, parseSave, normalize, sameContent, matchesText, backupPathFor, backupCorrupt, copyVerified, preserveUnrecognizedFile, dirOf, writeSaveFile, ops, fault, customSaveFile -- 1
+local isPortableSaveLayout, effectiveSaveFile, usePortableBackupsForProfile, absPath, baseNameOf, ensureDir, prevPathFor, readFields, intOf, formatSave, parseSave, normalize, sameContent, matchesText, backupCorrupt, copyVerified, preserveUnrecognizedFile, dirOf, writeSaveFile, ops, fault, customSaveFile -- 1
 local ____Dora = require("Dora") -- 11
 local Content = ____Dora.Content -- 11
 local ____run = require("Script.watch.run") -- 12
@@ -236,155 +236,143 @@ function matchesText(path, expected) -- 333
 	local actual = ops:load(path) -- 334
 	return actual ~= nil and normalize(actual) == normalize(expected) -- 335
 end -- 335
-function backupPathFor(target, suffix, useBackupsDir, reuseVerified) -- 339
-	local prefix = useBackupsDir and absPath("backups/" .. baseNameOf(target)) or target -- 340
-	do -- 340
-		local n = 1 -- 341
-		while n <= 9999 do -- 341
-			local candidate = (prefix .. suffix) .. (n == 1 and "" or "." .. tostring(n)) -- 342
-			if not ops:exist(candidate) or reuseVerified and sameContent(target, candidate) then -- 342
-				return candidate -- 343
-			end -- 343
-			n = n + 1 -- 341
-		end -- 341
+function backupCorrupt(target, suffix, useBackupsDir) -- 339
+	local original = ops:load(target) -- 340
+	if original == nil then -- 340
+		return "" -- 341
 	end -- 341
-	return "" -- 345
-end -- 345
-function backupCorrupt(target, suffix, useBackupsDir, reuseVerified) -- 352
-	if useBackupsDir == nil then -- 352
-		useBackupsDir = false -- 352
-	end -- 352
-	if reuseVerified == nil then -- 352
-		reuseVerified = false -- 352
-	end -- 352
-	if not ops:exist(target) then -- 352
-		return "" -- 354
-	end -- 354
-	local backup = backupPathFor(target, suffix, useBackupsDir, reuseVerified) -- 356
-	if backup == "" then -- 356
-		return "" -- 358
-	end -- 358
-	if reuseVerified and ops:exist(backup) then -- 358
-		return sameContent(target, backup) and backup or "" -- 360
-	end -- 360
-	ensureDir(dirOf(backup)) -- 361
-	return copyVerified(target, backup) and backup or "" -- 362
-end -- 362
-function copyVerified(from, to) -- 377
-	return ops:copy(from, to) and sameContent(from, to) -- 378
+	local prefix = useBackupsDir and absPath("backups/" .. baseNameOf(target)) or target -- 342
+	do -- 342
+		local n = 1 -- 343
+		while n <= 9999 do -- 343
+			local candidate = (prefix .. suffix) .. (n == 1 and "" or "." .. tostring(n)) -- 344
+			if not ops:exist(candidate) then -- 344
+				ensureDir(dirOf(candidate)) -- 346
+				return ops:copy(target, candidate) and ops:load(candidate) == original and candidate or "" -- 347
+			end -- 347
+			if ops:load(candidate) == original then -- 347
+				return candidate -- 349
+			end -- 349
+			n = n + 1 -- 343
+		end -- 343
+	end -- 343
+	return "" -- 351
+end -- 351
+function copyVerified(from, to) -- 366
+	return ops:copy(from, to) and sameContent(from, to) -- 367
+end -- 367
+function preserveUnrecognizedFile(path, parse, useBackups) -- 371
+	if not ops:exist(path) then -- 371
+		return true -- 372
+	end -- 372
+	local text = ops:load(path) -- 373
+	if text == nil then -- 373
+		return false -- 374
+	end -- 374
+	local status = parse(text).status -- 375
+	if status == "ok" then -- 375
+		return true -- 376
+	end -- 376
+	local suffix = status == "unsupported" and ".unsupported" or ".corrupt" -- 377
+	return backupCorrupt(path, suffix, useBackups) ~= "" -- 378
 end -- 378
-function preserveUnrecognizedFile(path, parse, useBackups) -- 382
-	if not ops:exist(path) then -- 382
-		return true -- 383
-	end -- 383
-	local text = ops:load(path) -- 384
-	if text == nil then -- 384
-		return false -- 385
-	end -- 385
-	local status = parse(text).status -- 386
-	if status == "ok" then -- 386
-		return true -- 387
-	end -- 387
-	local suffix = status == "unsupported" and ".unsupported" or ".corrupt" -- 388
-	return backupCorrupt(path, suffix, useBackups, true) ~= "" -- 389
-end -- 389
-function dirOf(path) -- 484
-	local i = #path - 1 -- 485
-	do -- 485
-		while i >= 0 do -- 485
-			local ch = __TS__StringCharAt(path, i) -- 487
-			if ch == "/" or ch == "\\" then -- 487
-				return __TS__StringSubstring(path, 0, i) -- 489
-			end -- 489
-			i = i - 1 -- 486
-		end -- 486
-	end -- 486
-	return "" -- 492
-end -- 492
+function dirOf(path) -- 473
+	local i = #path - 1 -- 474
+	do -- 474
+		while i >= 0 do -- 474
+			local ch = __TS__StringCharAt(path, i) -- 476
+			if ch == "/" or ch == "\\" then -- 476
+				return __TS__StringSubstring(path, 0, i) -- 478
+			end -- 478
+			i = i - 1 -- 475
+		end -- 475
+	end -- 475
+	return "" -- 481
+end -- 481
 --- 写入档案：写 `.tmp` → 校验 → 备份旧档到 `.prev`（校验成功才继续）→ 覆盖目标 → 回读校验。
 -- 失败语义：
 --   - 备份失败：不覆盖目标，清掉本次 `.tmp`（旧档完好），返回 false；
 --   - 覆盖失败：尝试从 `.prev` 回滚；`.tmp` 保留为最新候选，返回 false；
 --   - 校验失败：用 `.prev` 回滚；回滚失败则保留 `.tmp`，返回 false。
 -- 未知版本原件（按路径保护）拒绝写入。
-function ____exports.saveSave(state) -- 503
-	return writeSaveFile( -- 504
-		____exports.savePath(), -- 504
-		formatSave(state), -- 504
-		usePortableBackupsForProfile(), -- 504
-		parseSave, -- 504
-		fault -- 504
-	) -- 504
-end -- 503
-function writeSaveFile(target, text, useBackups, parse, failure) -- 507
-	if failure == nil then -- 507
-		failure = "" -- 507
+function ____exports.saveSave(state) -- 492
+	return writeSaveFile( -- 493
+		____exports.savePath(), -- 493
+		formatSave(state), -- 493
+		usePortableBackupsForProfile(), -- 493
+		parseSave, -- 493
+		fault -- 493
+	) -- 493
+end -- 492
+function writeSaveFile(target, text, useBackups, parse, failure) -- 496
+	if failure == nil then -- 496
+		failure = "" -- 496
+	end -- 496
+	if failure == "write" then -- 496
+		return false -- 497
+	end -- 497
+	ensureDir(dirOf(target)) -- 498
+	local tmp = target .. ".tmp" -- 499
+	local prev = prevPathFor(target, useBackups) -- 500
+	local status = "missing" -- 501
+	if ops:exist(target) then -- 501
+		local original = ops:load(target) -- 503
+		if original == nil then -- 503
+			return false -- 504
+		end -- 504
+		status = parse(original).status -- 505
+		if status == "unsupported" then -- 505
+			return false -- 506
+		end -- 506
+		if status == "corrupt" and backupCorrupt(target, ".corrupt", useBackups) == "" then -- 506
+			return false -- 507
+		end -- 507
 	end -- 507
-	if failure == "write" then -- 507
-		return false -- 508
-	end -- 508
-	ensureDir(dirOf(target)) -- 509
-	local tmp = target .. ".tmp" -- 510
-	local prev = prevPathFor(target, useBackups) -- 511
-	local status = "missing" -- 512
-	if ops:exist(target) then -- 512
-		local original = ops:load(target) -- 514
-		if original == nil then -- 514
+	if status ~= "ok" and ops:exist(tmp) then -- 507
+		local candidate = ops:load(tmp) -- 512
+		if candidate == nil then -- 512
+			return false -- 513
+		end -- 513
+		local candidateStatus = parse(candidate).status -- 514
+		if candidateStatus == "unsupported" then -- 514
 			return false -- 515
 		end -- 515
-		status = parse(original).status -- 516
-		if status == "unsupported" then -- 516
-			return false -- 517
-		end -- 517
-		if status == "corrupt" and backupCorrupt(target, ".corrupt", useBackups) == "" then -- 517
-			return false -- 518
+		if candidateStatus == "ok" then -- 515
+			if not copyVerified(tmp, target) then -- 515
+				return false -- 517
+			end -- 517
+			status = "ok" -- 518
 		end -- 518
 	end -- 518
-	if status ~= "ok" and ops:exist(tmp) then -- 518
-		local candidate = ops:load(tmp) -- 523
-		if candidate == nil then -- 523
-			return false -- 524
-		end -- 524
-		local candidateStatus = parse(candidate).status -- 525
-		if candidateStatus == "unsupported" then -- 525
-			return false -- 526
-		end -- 526
-		if candidateStatus == "ok" then -- 526
-			if not copyVerified(tmp, target) then -- 526
-				return false -- 528
-			end -- 528
-			status = "ok" -- 529
-		end -- 529
-	end -- 529
-	if not preserveUnrecognizedFile(tmp, parse, useBackups) or status == "ok" and not preserveUnrecognizedFile(prev, parse, useBackups) then -- 529
-		return false -- 534
-	end -- 534
-	if not ops:save(tmp, text) or not matchesText(tmp, text) then -- 534
-		ops:remove(tmp) -- 536
+	if not preserveUnrecognizedFile(tmp, parse, useBackups) or status == "ok" and not preserveUnrecognizedFile(prev, parse, useBackups) then -- 518
+		return false -- 523
+	end -- 523
+	if not ops:save(tmp, text) or not matchesText(tmp, text) then -- 523
+		ops:remove(tmp) -- 525
+		return false -- 526
+	end -- 526
+	if status == "ok" then -- 526
+		ensureDir(dirOf(prev)) -- 529
+		if not copyVerified(target, prev) then -- 529
+			ops:remove(tmp) -- 531
+			return false -- 532
+		end -- 532
+	end -- 532
+	if failure == "replace" or not ops:copy(tmp, target) then -- 532
+		if status == "ok" and not sameContent(target, prev) then -- 532
+			copyVerified(prev, target) -- 536
+		end -- 536
 		return false -- 537
 	end -- 537
-	if status == "ok" then -- 537
-		ensureDir(dirOf(prev)) -- 540
-		if not copyVerified(target, prev) then -- 540
-			ops:remove(tmp) -- 542
-			return false -- 543
-		end -- 543
-	end -- 543
-	if failure == "replace" or not ops:copy(tmp, target) then -- 543
-		if status == "ok" and not sameContent(target, prev) then -- 543
-			copyVerified(prev, target) -- 547
-		end -- 547
-		return false -- 548
-	end -- 548
-	if failure == "verify" or not matchesText(target, text) then -- 548
-		if status == "ok" and copyVerified(prev, target) then -- 548
-			ops:remove(tmp) -- 551
-		end -- 551
-		return false -- 552
-	end -- 552
-	ops:remove(tmp) -- 554
-	return true -- 555
-end -- 555
+	if failure == "verify" or not matchesText(target, text) then -- 537
+		if status == "ok" and copyVerified(prev, target) then -- 537
+			ops:remove(tmp) -- 540
+		end -- 540
+		return false -- 541
+	end -- 541
+	ops:remove(tmp) -- 543
+	return true -- 544
+end -- 544
 ____exports.SAVE_VERSION = 1 -- 15
 ____exports.SAVE_DIR = "watch-save" -- 16
 ____exports.SAVE_FILE = "watch-save/archive.txt" -- 17
@@ -452,752 +440,752 @@ function ____exports.getSaveFile() -- 182
 	return effectiveSaveFile() -- 183
 end -- 182
 --- 读文本；读不到按空串处理（解析会判 corrupt）。
-local function loadText(path) -- 366
-	local text = ops:load(path) -- 367
-	if text == nil then -- 367
-		return "" -- 369
-	end -- 369
-	return text -- 371
-end -- 366
-local function restoreFrom(candidate, target, keepCandidate, parse) -- 392
-	if not ops:exist(candidate) or parse(loadText(candidate)).status ~= "ok" then -- 392
-		return false -- 393
-	end -- 393
-	ensureDir(dirOf(target)) -- 394
-	if not copyVerified(candidate, target) then -- 394
-		return false -- 395
-	end -- 395
-	if not keepCandidate then -- 395
-		ops:remove(candidate) -- 396
-	end -- 396
-	return true -- 397
-end -- 392
+local function loadText(path) -- 355
+	local text = ops:load(path) -- 356
+	if text == nil then -- 356
+		return "" -- 358
+	end -- 358
+	return text -- 360
+end -- 355
+local function restoreFrom(candidate, target, keepCandidate, parse) -- 381
+	if not ops:exist(candidate) or parse(loadText(candidate)).status ~= "ok" then -- 381
+		return false -- 382
+	end -- 382
+	ensureDir(dirOf(target)) -- 383
+	if not copyVerified(candidate, target) then -- 383
+		return false -- 384
+	end -- 384
+	if not keepCandidate then -- 384
+		ops:remove(candidate) -- 385
+	end -- 385
+	return true -- 386
+end -- 381
 --- 读取档案。
 -- 自愈顺序：
 --   目标缺失 → 完整 `.tmp` → 完整 `.prev`；
 --   目标损坏 → 完整 `.tmp`（最新候选）→ 完整 `.prev`。
 -- 损坏/未知版本先派生备份；普通写档按原件版本判断能否覆盖。
-function ____exports.loadSave() -- 407
-	local target = absPath(effectiveSaveFile()) -- 408
-	local useBackups = usePortableBackupsForProfile() -- 409
-	local tmp = target .. ".tmp" -- 410
-	local prev = prevPathFor(target, useBackups) -- 411
-	local recovered = false -- 412
-	local recoveryDetail = "" -- 413
-	if not ops:exist(target) then -- 413
-		if restoreFrom(tmp, target, false, parseSave) then -- 413
-			recovered = true -- 417
-			recoveryDetail = "目标缺失，已用完整 .tmp 恢复" -- 418
-		elseif restoreFrom(prev, target, true, parseSave) then -- 418
-			recovered = true -- 420
-			recoveryDetail = "目标缺失，已用完整 .prev 恢复" -- 421
-		end -- 421
-	end -- 421
-	if not ops:exist(target) then -- 421
-		return { -- 426
-			state = ____exports.emptySave(), -- 427
-			status = "missing", -- 427
-			detail = "无档案，按新档起局" .. (recovered and ("（" .. recoveryDetail) .. "）" or ""), -- 428
-			recovered = recovered, -- 429
-			backup = "", -- 429
-			action = "none" -- 429
-		} -- 429
-	end -- 429
-	local text = ops:load(target) -- 433
-	local parsed = parseSave(text == nil and "" or text) -- 434
-	if parsed.ok then -- 434
-		if ops:exist(tmp) and sameContent(tmp, target) then -- 434
-			ops:remove(tmp) -- 438
-		end -- 438
-		return { -- 440
-			state = parsed.state, -- 441
-			status = "ok", -- 441
-			detail = parsed.reason .. (recovered and ("（" .. recoveryDetail) .. "）" or ""), -- 442
-			recovered = recovered, -- 443
-			backup = "", -- 443
-			action = "keep" -- 443
-		} -- 443
-	end -- 443
-	if parsed.status == "corrupt" then -- 443
-		local broken = backupCorrupt(target, ".corrupt", useBackups) -- 448
-		if broken ~= "" and restoreFrom(tmp, target, false, parseSave) then -- 448
-			return { -- 450
-				state = parseSave(loadText(target)).state, -- 451
-				status = "ok", -- 452
-				detail = (("原档损坏（" .. parsed.reason) .. "），已用完整 .tmp 恢复，损坏件备份为 ") .. broken, -- 453
-				recovered = true, -- 454
-				backup = broken, -- 454
-				action = "keep" -- 454
-			} -- 454
-		end -- 454
-		if broken ~= "" and restoreFrom(prev, target, true, parseSave) then -- 454
-			return { -- 458
-				state = parseSave(loadText(target)).state, -- 459
-				status = "ok", -- 460
-				detail = (("原档损坏（" .. parsed.reason) .. "），已用 .prev 恢复，损坏件备份为 ") .. broken, -- 461
-				recovered = true, -- 462
-				backup = broken, -- 462
-				action = "keep" -- 462
-			} -- 462
-		end -- 462
-		return { -- 466
-			state = ____exports.emptySave(), -- 467
-			status = "corrupt", -- 467
-			detail = (("档案损坏（" .. parsed.reason) .. "），原件保留") .. (broken ~= "" and "，损坏件备份为 " .. broken or "，备份失败（原件未动）"), -- 468
-			recovered = false, -- 470
-			backup = broken, -- 470
-			action = "reset" -- 470
-		} -- 470
-	end -- 470
-	local backup = backupCorrupt(target, ".unsupported", useBackups) -- 474
-	return { -- 475
-		state = ____exports.emptySave(), -- 476
-		status = "unsupported", -- 476
-		detail = (("档案版本不支持（" .. parsed.reason) .. "），原件保留") .. (backup ~= "" and "：" .. backup or "，备份失败（原件未动）"), -- 477
-		recovered = recovered, -- 479
-		backup = backup, -- 479
-		action = "reset" -- 479
-	} -- 479
-end -- 407
+function ____exports.loadSave() -- 396
+	local target = absPath(effectiveSaveFile()) -- 397
+	local useBackups = usePortableBackupsForProfile() -- 398
+	local tmp = target .. ".tmp" -- 399
+	local prev = prevPathFor(target, useBackups) -- 400
+	local recovered = false -- 401
+	local recoveryDetail = "" -- 402
+	if not ops:exist(target) then -- 402
+		if restoreFrom(tmp, target, false, parseSave) then -- 402
+			recovered = true -- 406
+			recoveryDetail = "目标缺失，已用完整 .tmp 恢复" -- 407
+		elseif restoreFrom(prev, target, true, parseSave) then -- 407
+			recovered = true -- 409
+			recoveryDetail = "目标缺失，已用完整 .prev 恢复" -- 410
+		end -- 410
+	end -- 410
+	if not ops:exist(target) then -- 410
+		return { -- 415
+			state = ____exports.emptySave(), -- 416
+			status = "missing", -- 416
+			detail = "无档案，按新档起局" .. (recovered and ("（" .. recoveryDetail) .. "）" or ""), -- 417
+			recovered = recovered, -- 418
+			backup = "", -- 418
+			action = "none" -- 418
+		} -- 418
+	end -- 418
+	local text = ops:load(target) -- 422
+	local parsed = parseSave(text == nil and "" or text) -- 423
+	if parsed.ok then -- 423
+		if ops:exist(tmp) and sameContent(tmp, target) then -- 423
+			ops:remove(tmp) -- 427
+		end -- 427
+		return { -- 429
+			state = parsed.state, -- 430
+			status = "ok", -- 430
+			detail = parsed.reason .. (recovered and ("（" .. recoveryDetail) .. "）" or ""), -- 431
+			recovered = recovered, -- 432
+			backup = "", -- 432
+			action = "keep" -- 432
+		} -- 432
+	end -- 432
+	if parsed.status == "corrupt" then -- 432
+		local broken = backupCorrupt(target, ".corrupt", useBackups) -- 437
+		if broken ~= "" and restoreFrom(tmp, target, false, parseSave) then -- 437
+			return { -- 439
+				state = parseSave(loadText(target)).state, -- 440
+				status = "ok", -- 441
+				detail = (("原档损坏（" .. parsed.reason) .. "），已用完整 .tmp 恢复，损坏件备份为 ") .. broken, -- 442
+				recovered = true, -- 443
+				backup = broken, -- 443
+				action = "keep" -- 443
+			} -- 443
+		end -- 443
+		if broken ~= "" and restoreFrom(prev, target, true, parseSave) then -- 443
+			return { -- 447
+				state = parseSave(loadText(target)).state, -- 448
+				status = "ok", -- 449
+				detail = (("原档损坏（" .. parsed.reason) .. "），已用 .prev 恢复，损坏件备份为 ") .. broken, -- 450
+				recovered = true, -- 451
+				backup = broken, -- 451
+				action = "keep" -- 451
+			} -- 451
+		end -- 451
+		return { -- 455
+			state = ____exports.emptySave(), -- 456
+			status = "corrupt", -- 456
+			detail = (("档案损坏（" .. parsed.reason) .. "），原件保留") .. (broken ~= "" and "，损坏件备份为 " .. broken or "，备份失败（原件未动）"), -- 457
+			recovered = false, -- 459
+			backup = broken, -- 459
+			action = "reset" -- 459
+		} -- 459
+	end -- 459
+	local backup = backupCorrupt(target, ".unsupported", useBackups) -- 463
+	return { -- 464
+		state = ____exports.emptySave(), -- 465
+		status = "unsupported", -- 465
+		detail = (("档案版本不支持（" .. parsed.reason) .. "），原件保留") .. (backup ~= "" and "：" .. backup or "，备份失败（原件未动）"), -- 466
+		recovered = recovered, -- 468
+		backup = backup, -- 468
+		action = "reset" -- 468
+	} -- 468
+end -- 396
 --- 先清理可复活进度的候选件，失败时保留当前主文件供重试。
-local function removeSaveFiles(target, useBackups) -- 559
-	for ____, path in ipairs({ -- 560
-		prevPathFor(target, useBackups), -- 560
-		target .. ".tmp", -- 560
-		target -- 560
-	}) do -- 560
-		if ops:exist(path) and not ops:remove(path) then -- 560
-			return false -- 561
-		end -- 561
-	end -- 561
-	return true -- 563
-end -- 559
+local function removeSaveFiles(target, useBackups) -- 548
+	for ____, path in ipairs({ -- 549
+		prevPathFor(target, useBackups), -- 549
+		target .. ".tmp", -- 549
+		target -- 549
+	}) do -- 549
+		if ops:exist(path) and not ops:remove(path) then -- 549
+			return false -- 550
+		end -- 550
+	end -- 550
+	return true -- 552
+end -- 548
 --- 恢复策略（给前端「档案损坏/版本不支持」页用）：把原件隔离到派生备份后删除。
 -- 只有备份复制成功、内容与原件一致，才删除目标和可恢复候选。
-function ____exports.resetSave() -- 570
-	local target = absPath(effectiveSaveFile()) -- 571
-	if not ops:exist(target) then -- 571
-		return false -- 573
-	end -- 573
-	local backup = backupCorrupt( -- 575
-		target, -- 575
-		".reset", -- 575
-		usePortableBackupsForProfile() -- 575
-	) -- 575
-	if backup == "" then -- 575
-		return false -- 577
-	end -- 577
-	if not removeSaveFiles( -- 577
-		target, -- 579
-		usePortableBackupsForProfile() -- 579
-	) then -- 579
-		return false -- 579
-	end -- 579
-	if ____exports.pendingMatchesCurrent() then -- 579
-		____exports.clearProfilePending() -- 580
-	end -- 580
-	return true -- 581
-end -- 570
+function ____exports.resetSave() -- 559
+	local target = absPath(effectiveSaveFile()) -- 560
+	if not ops:exist(target) then -- 560
+		return false -- 562
+	end -- 562
+	local backup = backupCorrupt( -- 564
+		target, -- 564
+		".reset", -- 564
+		usePortableBackupsForProfile() -- 564
+	) -- 564
+	if backup == "" then -- 564
+		return false -- 566
+	end -- 566
+	if not removeSaveFiles( -- 566
+		target, -- 568
+		usePortableBackupsForProfile() -- 568
+	) then -- 568
+		return false -- 568
+	end -- 568
+	if ____exports.pendingMatchesCurrent() then -- 568
+		____exports.clearProfilePending() -- 569
+	end -- 569
+	return true -- 570
+end -- 559
 --- 档案内容签名：用于「正式通关是否变化」的幂等判断。
-function ____exports.saveSignature(state) -- 585
-	return table.concat({ -- 586
-		state.childCleared and "1" or "0", -- 587
-		state.soldierCleared and "1" or "0", -- 588
-		state.artifactOwned and "1" or "0", -- 589
-		state.museumPhase, -- 590
-		state.museumSeen and "1" or "0" -- 591
-	}, "|") -- 591
-end -- 585
-____exports.SESSION_VERSION = 1 -- 599
-____exports.SESSION_FILE = "watch-save/session.txt" -- 600
-local customSessionFile = "" -- 687
-local function effectiveSessionFile() -- 689
-	if customSessionFile ~= "" then -- 689
-		return customSessionFile -- 691
+function ____exports.saveSignature(state) -- 574
+	return table.concat({ -- 575
+		state.childCleared and "1" or "0", -- 576
+		state.soldierCleared and "1" or "0", -- 577
+		state.artifactOwned and "1" or "0", -- 578
+		state.museumPhase, -- 579
+		state.museumSeen and "1" or "0" -- 580
+	}, "|") -- 580
+end -- 574
+____exports.SESSION_VERSION = 1 -- 588
+____exports.SESSION_FILE = "watch-save/session.txt" -- 589
+local customSessionFile = "" -- 676
+local function effectiveSessionFile() -- 678
+	if customSessionFile ~= "" then -- 678
+		return customSessionFile -- 680
+	end -- 680
+	return isPortableSaveLayout() and ____exports.PORTABLE_AUTOSAVE_FILE or ____exports.SESSION_FILE -- 682
+end -- 678
+local function usePortableBackupsForSession() -- 685
+	return customSessionFile == "" and isPortableSaveLayout() -- 686
+end -- 685
+function ____exports.getSlotFile(slot) -- 689
+	if slot == "auto" then -- 689
+		return effectiveSessionFile() -- 691
 	end -- 691
-	return isPortableSaveLayout() and ____exports.PORTABLE_AUTOSAVE_FILE or ____exports.SESSION_FILE -- 693
+	if customSessionFile ~= "" then -- 691
+		return (customSessionFile .. ".slot") .. tostring(slot) -- 694
+	end -- 694
+	return isPortableSaveLayout() and ("slots/slot_" .. tostring(slot)) .. ".sav" or ("watch-save/slots/slot_" .. tostring(slot)) .. ".sav" -- 696
 end -- 689
-local function usePortableBackupsForSession() -- 696
-	return customSessionFile == "" and isPortableSaveLayout() -- 697
-end -- 696
-function ____exports.getSlotFile(slot) -- 700
-	if slot == "auto" then -- 700
-		return effectiveSessionFile() -- 702
-	end -- 702
-	if customSessionFile ~= "" then -- 702
-		return (customSessionFile .. ".slot") .. tostring(slot) -- 705
-	end -- 705
-	return isPortableSaveLayout() and ("slots/slot_" .. tostring(slot)) .. ".sav" or ("watch-save/slots/slot_" .. tostring(slot)) .. ".sav" -- 707
-end -- 700
-function ____exports.setSessionFile(path) -- 712
-	customSessionFile = path -- 713
-end -- 712
-function ____exports.getSessionFile() -- 716
-	return effectiveSessionFile() -- 717
-end -- 716
-function ____exports.nowUnixSeconds() -- 720
-	local g = _G -- 721
-	local ____temp_0 -- 722
-	if g.os ~= nil then -- 722
-		____temp_0 = g.os.time -- 722
-	else -- 722
-		____temp_0 = nil -- 722
-	end -- 722
-	local timeFn = ____temp_0 -- 722
-	if type(timeFn) == "function" then -- 722
-		local t = timeFn() -- 724
-		if type(t) == "number" and t > 0 then -- 724
-			return math.floor(t) -- 726
-		end -- 726
+function ____exports.setSessionFile(path) -- 701
+	customSessionFile = path -- 702
+end -- 701
+function ____exports.getSessionFile() -- 705
+	return effectiveSessionFile() -- 706
+end -- 705
+function ____exports.nowUnixSeconds() -- 709
+	local g = _G -- 710
+	local ____temp_0 -- 711
+	if g.os ~= nil then -- 711
+		____temp_0 = g.os.time -- 711
+	else -- 711
+		____temp_0 = nil -- 711
+	end -- 711
+	local timeFn = ____temp_0 -- 711
+	if type(timeFn) == "function" then -- 711
+		local t = timeFn() -- 713
+		if type(t) == "number" and t > 0 then -- 713
+			return math.floor(t) -- 715
+		end -- 715
+	end -- 715
+	return 0 -- 718
+end -- 709
+function ____exports.formatSavedAt(ts) -- 721
+	if ts <= 0 then -- 721
+		return "" -- 723
+	end -- 723
+	local g = _G -- 725
+	local ____temp_1 -- 726
+	if g.os ~= nil then -- 726
+		____temp_1 = g.os.date -- 726
+	else -- 726
+		____temp_1 = nil -- 726
 	end -- 726
-	return 0 -- 729
-end -- 720
-function ____exports.formatSavedAt(ts) -- 732
-	if ts <= 0 then -- 732
-		return "" -- 734
-	end -- 734
-	local g = _G -- 736
-	local ____temp_1 -- 737
-	if g.os ~= nil then -- 737
-		____temp_1 = g.os.date -- 737
-	else -- 737
-		____temp_1 = nil -- 737
-	end -- 737
-	local dateFn = ____temp_1 -- 737
-	if type(dateFn) == "function" then -- 737
-		do -- 737
-			local function ____catch() -- 737
-				return true, "" -- 743
-			end -- 743
-			local ____try, ____hasReturned, ____returnValue = pcall(function() -- 743
-				return true, dateFn("%Y-%m-%d %H:%M", ts) -- 740
-			end) -- 740
-			if not ____try then -- 740
-				____hasReturned, ____returnValue = ____catch() -- 740
-			end -- 740
-			if ____hasReturned then -- 740
-				return ____returnValue -- 739
-			end -- 739
-		end -- 739
-	end -- 739
-	return "" -- 746
-end -- 732
-function ____exports.formatPlayDuration(sec) -- 749
-	local total = math.max( -- 750
-		0, -- 750
-		math.floor(sec) -- 750
-	) -- 750
-	if total <= 0 then -- 750
-		return "" -- 752
-	end -- 752
-	local h = math.floor(total / 3600) -- 754
-	local m = math.floor(total % 3600 / 60) -- 755
-	local s = total % 60 -- 756
-	local mm = m < 10 and "0" .. tostring(m) or "" .. tostring(m) -- 757
-	local ss = s < 10 and "0" .. tostring(s) or "" .. tostring(s) -- 758
-	if h > 0 then -- 758
-		return (((tostring(h) .. ":") .. mm) .. ":") .. ss -- 760
-	end -- 760
-	return (mm .. ":") .. ss -- 762
-end -- 749
-local function parseBoolField(raw, fallback) -- 765
-	if raw == nil then -- 765
-		return fallback -- 767
-	end -- 767
-	if raw == "true" or raw == "1" then -- 767
-		return true -- 770
-	end -- 770
-	if raw == "false" or raw == "0" then -- 770
-		return false -- 773
-	end -- 773
-	return nil -- 775
-end -- 765
-local function parseListField(raw) -- 778
-	if raw == nil or raw == "" then -- 778
-		return {} -- 780
-	end -- 780
-	local parts = __TS__StringSplit(raw, ",") -- 782
-	local out = {} -- 783
-	local i = 0 -- 784
-	do -- 784
-		i = 0 -- 785
-		while i < #parts do -- 785
-			local item = __TS__StringTrim(parts[i + 1]) -- 786
-			if item ~= "" then -- 786
-				out[#out + 1] = item -- 788
-			end -- 788
-			i = i + 1 -- 785
-		end -- 785
-	end -- 785
-	return out -- 791
-end -- 778
-function ____exports.formatSession(s) -- 794
-	return table.concat( -- 795
-		{ -- 795
-			"version=" .. tostring(____exports.SESSION_VERSION), -- 796
-			"roomKey=" .. s.roomKey, -- 797
-			"checkpoint=" .. tostring(math.floor(s.checkpoint + 0.5)), -- 798
-			"seed=" .. tostring(math.floor(s.seed + 0.5)), -- 799
-			"route=" .. s.route, -- 800
-			"hp=" .. tostring(math.floor(s.hp + 0.5)), -- 801
-			"maxHp=" .. tostring(math.floor(s.maxHp + 0.5)), -- 802
-			"hpAtGate=" .. tostring(math.floor(s.hpAtGate + 0.5)), -- 803
-			"maxHpAtGate=" .. tostring(math.floor(s.maxHpAtGate + 0.5)), -- 804
-			"settled=" .. (s.settled and "true" or "false"), -- 805
-			"phase=" .. s.phase, -- 806
-			"countTick=" .. tostring(math.floor(s.countTick + 0.5)), -- 807
-			"phaseTick=" .. tostring(math.floor(s.phaseTick + 0.5)), -- 808
-			"handTicks=" .. tostring(math.floor(s.handTicks + 0.5)), -- 809
-			"handDone=" .. (s.handDone and "true" or "false"), -- 810
-			"lineSaid=" .. (s.lineSaid and "true" or "false"), -- 811
-			"tied=" .. (s.tied and "true" or "false"), -- 812
-			"carry=" .. (s.carry and "true" or "false"), -- 813
-			"escortDone=" .. (s.escortDone and "true" or "false"), -- 814
-			"craftedWeapon=" .. s.craftedWeapon, -- 815
-			"equippedWeapon=" .. s.equippedWeapon, -- 816
-			"wood=" .. tostring(math.floor(s.wood + 0.5)), -- 817
-			"bell=" .. tostring(math.floor(s.bell + 0.5)), -- 818
-			"scrap=" .. tostring(math.floor(s.scrap + 0.5)), -- 819
-			"wedge=" .. tostring(math.floor(s.wedge + 0.5)), -- 820
-			"ammo=" .. tostring(math.floor(s.ammo + 0.5)), -- 821
-			"shield=" .. tostring(math.floor(s.shield + 0.5)), -- 822
-			"pass=" .. tostring(math.floor(s.pass + 0.5)), -- 823
-			"quickbelt=" .. tostring(math.floor(s.quickbelt + 0.5)), -- 824
-			"taken=" .. table.concat(s.taken, ","), -- 825
-			"segments=" .. table.concat(s.segments, ","), -- 826
-			"cartAxle=" .. tostring(math.floor(s.cartAxle + 0.5)), -- 827
-			"cartDocked=" .. (s.cartDocked and "true" or "false"), -- 828
-			"campaignRoute=" .. (s.campaignRoute or ""), -- 829
-			"joined=" .. (s.joined == true and "true" or "false"), -- 830
-			"c1Latch=" .. (s.c1Latch == true and "true" or "false"), -- 831
-			"c2Latch=" .. (s.c2Latch == true and "true" or "false"), -- 832
-			"talentSeed=" .. tostring(math.floor((s.talentSeed or 0) + 0.5)), -- 833
-			"talentRoom=" .. (s.talentRoom or ""), -- 834
-			"talentOffers=" .. (s.talentOffers == nil and "" or table.concat(s.talentOffers, ",")), -- 835
-			"talentRanks=" .. (s.talentRanks == nil and "" or table.concat(s.talentRanks, ",")), -- 836
-			"escortAttempt=" .. tostring(math.floor((s.escortAttempt or 1) + 0.5)), -- 837
-			"escortVariant=" .. tostring(math.floor((s.escortVariant or 0) + 0.5)), -- 838
-			"talentDeferred=" .. (s.talentDeferred == true and "true" or "false"), -- 839
-			"talentVitality=" .. tostring(math.floor((s.talentVitality or 0) + 0.5)), -- 840
-			"talentReload=" .. tostring(math.floor((s.talentReload or 0) + 0.5)), -- 841
-			"talentGuard=" .. tostring(math.floor((s.talentGuard or 0) + 0.5)), -- 842
-			"talentCraft=" .. tostring(math.floor((s.talentCraft or 0) + 0.5)), -- 843
-			"props=" .. (s.props == nil and "" or table.concat(s.props, ",")), -- 844
-			"playerX=" .. tostring(s.playerX == nil and -1 or math.floor(s.playerX + 0.5)), -- 845
-			"playerY=" .. tostring(s.playerY == nil and 0 or math.floor(s.playerY + 0.5)), -- 846
-			"playerDepth=" .. tostring(s.playerDepth == nil and 0 or math.floor(s.playerDepth + 0.5)), -- 847
-			"gateTick=" .. tostring(math.floor((s.gateTick or 0) + 0.5)), -- 848
-			"hasBottle=" .. (s.hasBottle == true and "true" or "false"), -- 849
-			"villagePassed=" .. (s.villagePassed == true and "true" or "false"), -- 850
-			"savedAt=" .. tostring(math.floor((s.savedAt ~= nil and s.savedAt > 0 and s.savedAt or ____exports.nowUnixSeconds()) + 0.5)), -- 851
-			"playSeconds=" .. tostring(math.max( -- 852
-				0, -- 852
-				math.floor((s.playSeconds or 0) + 0.5) -- 852
-			)), -- 852
-			"" -- 853
-		}, -- 853
-		"\n" -- 854
-	) -- 854
-end -- 794
-function ____exports.parseSession(text) -- 857
-	if #text == 0 then -- 857
-		return {ok = false, status = "corrupt", reason = "局中存档为空"} -- 859
-	end -- 859
-	local fields = readFields(text) -- 861
-	local verRaw = fields.version -- 862
-	if verRaw == nil then -- 862
-		return {ok = false, status = "corrupt", reason = "缺少 version 行"} -- 864
+	local dateFn = ____temp_1 -- 726
+	if type(dateFn) == "function" then -- 726
+		do -- 726
+			local function ____catch() -- 726
+				return true, "" -- 732
+			end -- 732
+			local ____try, ____hasReturned, ____returnValue = pcall(function() -- 732
+				return true, dateFn("%Y-%m-%d %H:%M", ts) -- 729
+			end) -- 729
+			if not ____try then -- 729
+				____hasReturned, ____returnValue = ____catch() -- 729
+			end -- 729
+			if ____hasReturned then -- 729
+				return ____returnValue -- 728
+			end -- 728
+		end -- 728
+	end -- 728
+	return "" -- 735
+end -- 721
+function ____exports.formatPlayDuration(sec) -- 738
+	local total = math.max( -- 739
+		0, -- 739
+		math.floor(sec) -- 739
+	) -- 739
+	if total <= 0 then -- 739
+		return "" -- 741
+	end -- 741
+	local h = math.floor(total / 3600) -- 743
+	local m = math.floor(total % 3600 / 60) -- 744
+	local s = total % 60 -- 745
+	local mm = m < 10 and "0" .. tostring(m) or "" .. tostring(m) -- 746
+	local ss = s < 10 and "0" .. tostring(s) or "" .. tostring(s) -- 747
+	if h > 0 then -- 747
+		return (((tostring(h) .. ":") .. mm) .. ":") .. ss -- 749
+	end -- 749
+	return (mm .. ":") .. ss -- 751
+end -- 738
+local function parseBoolField(raw, fallback) -- 754
+	if raw == nil then -- 754
+		return fallback -- 756
+	end -- 756
+	if raw == "true" or raw == "1" then -- 756
+		return true -- 759
+	end -- 759
+	if raw == "false" or raw == "0" then -- 759
+		return false -- 762
+	end -- 762
+	return nil -- 764
+end -- 754
+local function parseListField(raw) -- 767
+	if raw == nil or raw == "" then -- 767
+		return {} -- 769
+	end -- 769
+	local parts = __TS__StringSplit(raw, ",") -- 771
+	local out = {} -- 772
+	local i = 0 -- 773
+	do -- 773
+		i = 0 -- 774
+		while i < #parts do -- 774
+			local item = __TS__StringTrim(parts[i + 1]) -- 775
+			if item ~= "" then -- 775
+				out[#out + 1] = item -- 777
+			end -- 777
+			i = i + 1 -- 774
+		end -- 774
+	end -- 774
+	return out -- 780
+end -- 767
+function ____exports.formatSession(s) -- 783
+	return table.concat( -- 784
+		{ -- 784
+			"version=" .. tostring(____exports.SESSION_VERSION), -- 785
+			"roomKey=" .. s.roomKey, -- 786
+			"checkpoint=" .. tostring(math.floor(s.checkpoint + 0.5)), -- 787
+			"seed=" .. tostring(math.floor(s.seed + 0.5)), -- 788
+			"route=" .. s.route, -- 789
+			"hp=" .. tostring(math.floor(s.hp + 0.5)), -- 790
+			"maxHp=" .. tostring(math.floor(s.maxHp + 0.5)), -- 791
+			"hpAtGate=" .. tostring(math.floor(s.hpAtGate + 0.5)), -- 792
+			"maxHpAtGate=" .. tostring(math.floor(s.maxHpAtGate + 0.5)), -- 793
+			"settled=" .. (s.settled and "true" or "false"), -- 794
+			"phase=" .. s.phase, -- 795
+			"countTick=" .. tostring(math.floor(s.countTick + 0.5)), -- 796
+			"phaseTick=" .. tostring(math.floor(s.phaseTick + 0.5)), -- 797
+			"handTicks=" .. tostring(math.floor(s.handTicks + 0.5)), -- 798
+			"handDone=" .. (s.handDone and "true" or "false"), -- 799
+			"lineSaid=" .. (s.lineSaid and "true" or "false"), -- 800
+			"tied=" .. (s.tied and "true" or "false"), -- 801
+			"carry=" .. (s.carry and "true" or "false"), -- 802
+			"escortDone=" .. (s.escortDone and "true" or "false"), -- 803
+			"craftedWeapon=" .. s.craftedWeapon, -- 804
+			"equippedWeapon=" .. s.equippedWeapon, -- 805
+			"wood=" .. tostring(math.floor(s.wood + 0.5)), -- 806
+			"bell=" .. tostring(math.floor(s.bell + 0.5)), -- 807
+			"scrap=" .. tostring(math.floor(s.scrap + 0.5)), -- 808
+			"wedge=" .. tostring(math.floor(s.wedge + 0.5)), -- 809
+			"ammo=" .. tostring(math.floor(s.ammo + 0.5)), -- 810
+			"shield=" .. tostring(math.floor(s.shield + 0.5)), -- 811
+			"pass=" .. tostring(math.floor(s.pass + 0.5)), -- 812
+			"quickbelt=" .. tostring(math.floor(s.quickbelt + 0.5)), -- 813
+			"taken=" .. table.concat(s.taken, ","), -- 814
+			"segments=" .. table.concat(s.segments, ","), -- 815
+			"cartAxle=" .. tostring(math.floor(s.cartAxle + 0.5)), -- 816
+			"cartDocked=" .. (s.cartDocked and "true" or "false"), -- 817
+			"campaignRoute=" .. (s.campaignRoute or ""), -- 818
+			"joined=" .. (s.joined == true and "true" or "false"), -- 819
+			"c1Latch=" .. (s.c1Latch == true and "true" or "false"), -- 820
+			"c2Latch=" .. (s.c2Latch == true and "true" or "false"), -- 821
+			"talentSeed=" .. tostring(math.floor((s.talentSeed or 0) + 0.5)), -- 822
+			"talentRoom=" .. (s.talentRoom or ""), -- 823
+			"talentOffers=" .. (s.talentOffers == nil and "" or table.concat(s.talentOffers, ",")), -- 824
+			"talentRanks=" .. (s.talentRanks == nil and "" or table.concat(s.talentRanks, ",")), -- 825
+			"escortAttempt=" .. tostring(math.floor((s.escortAttempt or 1) + 0.5)), -- 826
+			"escortVariant=" .. tostring(math.floor((s.escortVariant or 0) + 0.5)), -- 827
+			"talentDeferred=" .. (s.talentDeferred == true and "true" or "false"), -- 828
+			"talentVitality=" .. tostring(math.floor((s.talentVitality or 0) + 0.5)), -- 829
+			"talentReload=" .. tostring(math.floor((s.talentReload or 0) + 0.5)), -- 830
+			"talentGuard=" .. tostring(math.floor((s.talentGuard or 0) + 0.5)), -- 831
+			"talentCraft=" .. tostring(math.floor((s.talentCraft or 0) + 0.5)), -- 832
+			"props=" .. (s.props == nil and "" or table.concat(s.props, ",")), -- 833
+			"playerX=" .. tostring(s.playerX == nil and -1 or math.floor(s.playerX + 0.5)), -- 834
+			"playerY=" .. tostring(s.playerY == nil and 0 or math.floor(s.playerY + 0.5)), -- 835
+			"playerDepth=" .. tostring(s.playerDepth == nil and 0 or math.floor(s.playerDepth + 0.5)), -- 836
+			"gateTick=" .. tostring(math.floor((s.gateTick or 0) + 0.5)), -- 837
+			"hasBottle=" .. (s.hasBottle == true and "true" or "false"), -- 838
+			"villagePassed=" .. (s.villagePassed == true and "true" or "false"), -- 839
+			"savedAt=" .. tostring(math.floor((s.savedAt ~= nil and s.savedAt > 0 and s.savedAt or ____exports.nowUnixSeconds()) + 0.5)), -- 840
+			"playSeconds=" .. tostring(math.max( -- 841
+				0, -- 841
+				math.floor((s.playSeconds or 0) + 0.5) -- 841
+			)), -- 841
+			"" -- 842
+		}, -- 842
+		"\n" -- 843
+	) -- 843
+end -- 783
+function ____exports.parseSession(text) -- 846
+	if #text == 0 then -- 846
+		return {ok = false, status = "corrupt", reason = "局中存档为空"} -- 848
+	end -- 848
+	local fields = readFields(text) -- 850
+	local verRaw = fields.version -- 851
+	if verRaw == nil then -- 851
+		return {ok = false, status = "corrupt", reason = "缺少 version 行"} -- 853
+	end -- 853
+	local ver = intOf(verRaw, -1) -- 855
+	if ver < 0 then -- 855
+		return {ok = false, status = "corrupt", reason = "version 非法"} -- 857
+	end -- 857
+	if ver > ____exports.SESSION_VERSION then -- 857
+		return { -- 860
+			ok = false, -- 860
+			status = "unsupported", -- 860
+			reason = (("局中存档版本 " .. tostring(ver)) .. " 高于当前 ") .. tostring(____exports.SESSION_VERSION) -- 860
+		} -- 860
+	end -- 860
+	local roomKey = fields.roomKey -- 862
+	if roomKey == nil or roomKey == "" then -- 862
+		return {ok = false, status = "corrupt", reason = "缺少 roomKey"} -- 864
 	end -- 864
-	local ver = intOf(verRaw, -1) -- 866
-	if ver < 0 then -- 866
-		return {ok = false, status = "corrupt", reason = "version 非法"} -- 868
+	local routeRaw = fields.route or "" -- 866
+	if routeRaw ~= "" and routeRaw ~= "child" and routeRaw ~= "soldier" then -- 866
+		return {ok = false, status = "corrupt", reason = "route 取值非法"} -- 868
 	end -- 868
-	if ver > ____exports.SESSION_VERSION then -- 868
-		return { -- 871
-			ok = false, -- 871
-			status = "unsupported", -- 871
-			reason = (("局中存档版本 " .. tostring(ver)) .. " 高于当前 ") .. tostring(____exports.SESSION_VERSION) -- 871
-		} -- 871
-	end -- 871
-	local roomKey = fields.roomKey -- 873
-	if roomKey == nil or roomKey == "" then -- 873
-		return {ok = false, status = "corrupt", reason = "缺少 roomKey"} -- 875
-	end -- 875
-	local routeRaw = fields.route or "" -- 877
-	if routeRaw ~= "" and routeRaw ~= "child" and routeRaw ~= "soldier" then -- 877
-		return {ok = false, status = "corrupt", reason = "route 取值非法"} -- 879
-	end -- 879
-	local settled = parseBoolField(fields.settled, false) -- 881
-	local handDone = parseBoolField(fields.handDone, false) -- 882
-	local lineSaid = parseBoolField(fields.lineSaid, false) -- 883
-	local tied = parseBoolField(fields.tied, false) -- 884
-	local carry = parseBoolField(fields.carry, false) -- 885
-	local escortDone = parseBoolField(fields.escortDone, false) -- 886
-	local cartDocked = parseBoolField(fields.cartDocked, false) -- 887
-	local joined = parseBoolField(fields.joined, false) -- 888
-	local c1Latch = parseBoolField(fields.c1Latch, false) -- 889
-	local c2Latch = parseBoolField(fields.c2Latch, false) -- 890
-	if settled == nil or handDone == nil or lineSaid == nil or tied == nil or carry == nil or escortDone == nil or cartDocked == nil or joined == nil or c1Latch == nil or c2Latch == nil then -- 890
-		return {ok = false, status = "corrupt", reason = "布尔字段非法"} -- 894
-	end -- 894
-	local campRouteRaw = fields.campaignRoute or "" -- 896
-	if campRouteRaw ~= "" and campRouteRaw ~= "outer" and campRouteRaw ~= "drygoods" then -- 896
-		return {ok = false, status = "corrupt", reason = "campaignRoute 取值非法"} -- 898
-	end -- 898
-	local hp = intOf(fields.hp or "3", -1) -- 900
-	local maxHp = intOf(fields.maxHp or "3", -1) -- 901
-	if hp < 0 or maxHp <= 0 then -- 901
-		return {ok = false, status = "corrupt", reason = "血量字段非法"} -- 903
-	end -- 903
-	return { -- 905
-		ok = true, -- 906
-		status = "ok", -- 907
-		reason = "ok", -- 908
-		state = { -- 909
-			roomKey = roomKey, -- 910
-			checkpoint = intOf(fields.checkpoint or "0", 0), -- 911
-			seed = intOf(fields.seed or "20261124", 20261124), -- 912
-			route = routeRaw, -- 913
-			hp = hp, -- 914
-			maxHp = maxHp, -- 915
-			hpAtGate = intOf(fields.hpAtGate or "-1", -1), -- 916
-			maxHpAtGate = intOf(fields.maxHpAtGate or "-1", -1), -- 917
-			settled = settled, -- 918
-			phase = fields.phase or "", -- 919
-			countTick = math.max( -- 920
+	local settled = parseBoolField(fields.settled, false) -- 870
+	local handDone = parseBoolField(fields.handDone, false) -- 871
+	local lineSaid = parseBoolField(fields.lineSaid, false) -- 872
+	local tied = parseBoolField(fields.tied, false) -- 873
+	local carry = parseBoolField(fields.carry, false) -- 874
+	local escortDone = parseBoolField(fields.escortDone, false) -- 875
+	local cartDocked = parseBoolField(fields.cartDocked, false) -- 876
+	local joined = parseBoolField(fields.joined, false) -- 877
+	local c1Latch = parseBoolField(fields.c1Latch, false) -- 878
+	local c2Latch = parseBoolField(fields.c2Latch, false) -- 879
+	if settled == nil or handDone == nil or lineSaid == nil or tied == nil or carry == nil or escortDone == nil or cartDocked == nil or joined == nil or c1Latch == nil or c2Latch == nil then -- 879
+		return {ok = false, status = "corrupt", reason = "布尔字段非法"} -- 883
+	end -- 883
+	local campRouteRaw = fields.campaignRoute or "" -- 885
+	if campRouteRaw ~= "" and campRouteRaw ~= "outer" and campRouteRaw ~= "drygoods" then -- 885
+		return {ok = false, status = "corrupt", reason = "campaignRoute 取值非法"} -- 887
+	end -- 887
+	local hp = intOf(fields.hp or "3", -1) -- 889
+	local maxHp = intOf(fields.maxHp or "3", -1) -- 890
+	if hp < 0 or maxHp <= 0 then -- 890
+		return {ok = false, status = "corrupt", reason = "血量字段非法"} -- 892
+	end -- 892
+	return { -- 894
+		ok = true, -- 895
+		status = "ok", -- 896
+		reason = "ok", -- 897
+		state = { -- 898
+			roomKey = roomKey, -- 899
+			checkpoint = intOf(fields.checkpoint or "0", 0), -- 900
+			seed = intOf(fields.seed or "20261124", 20261124), -- 901
+			route = routeRaw, -- 902
+			hp = hp, -- 903
+			maxHp = maxHp, -- 904
+			hpAtGate = intOf(fields.hpAtGate or "-1", -1), -- 905
+			maxHpAtGate = intOf(fields.maxHpAtGate or "-1", -1), -- 906
+			settled = settled, -- 907
+			phase = fields.phase or "", -- 908
+			countTick = math.max( -- 909
+				0, -- 909
+				intOf(fields.countTick or "0", 0) -- 909
+			), -- 909
+			phaseTick = math.max( -- 910
+				0, -- 910
+				intOf(fields.phaseTick or "0", 0) -- 910
+			), -- 910
+			handTicks = math.max( -- 911
+				0, -- 911
+				intOf(fields.handTicks or "0", 0) -- 911
+			), -- 911
+			handDone = handDone, -- 912
+			lineSaid = lineSaid, -- 913
+			tied = tied, -- 914
+			carry = carry, -- 915
+			escortDone = escortDone, -- 916
+			craftedWeapon = fields.craftedWeapon or "", -- 917
+			equippedWeapon = fields.equippedWeapon or "", -- 918
+			wood = math.max( -- 919
+				0, -- 919
+				intOf(fields.wood or "0", 0) -- 919
+			), -- 919
+			bell = math.max( -- 920
 				0, -- 920
-				intOf(fields.countTick or "0", 0) -- 920
+				intOf(fields.bell or "0", 0) -- 920
 			), -- 920
-			phaseTick = math.max( -- 921
+			scrap = math.max( -- 921
 				0, -- 921
-				intOf(fields.phaseTick or "0", 0) -- 921
+				intOf(fields.scrap or "0", 0) -- 921
 			), -- 921
-			handTicks = math.max( -- 922
+			wedge = math.max( -- 922
 				0, -- 922
-				intOf(fields.handTicks or "0", 0) -- 922
+				intOf(fields.wedge or "0", 0) -- 922
 			), -- 922
-			handDone = handDone, -- 923
-			lineSaid = lineSaid, -- 924
-			tied = tied, -- 925
-			carry = carry, -- 926
-			escortDone = escortDone, -- 927
-			craftedWeapon = fields.craftedWeapon or "", -- 928
-			equippedWeapon = fields.equippedWeapon or "", -- 929
-			wood = math.max( -- 930
-				0, -- 930
-				intOf(fields.wood or "0", 0) -- 930
-			), -- 930
-			bell = math.max( -- 931
-				0, -- 931
-				intOf(fields.bell or "0", 0) -- 931
-			), -- 931
-			scrap = math.max( -- 932
-				0, -- 932
-				intOf(fields.scrap or "0", 0) -- 932
-			), -- 932
-			wedge = math.max( -- 933
-				0, -- 933
-				intOf(fields.wedge or "0", 0) -- 933
-			), -- 933
-			ammo = math.max( -- 934
-				0, -- 934
-				intOf(fields.ammo or "0", 0) -- 934
-			), -- 934
-			shield = math.max( -- 935
+			ammo = math.max( -- 923
+				0, -- 923
+				intOf(fields.ammo or "0", 0) -- 923
+			), -- 923
+			shield = math.max( -- 924
+				0, -- 924
+				intOf(fields.shield or "0", 0) -- 924
+			), -- 924
+			pass = math.max( -- 925
+				0, -- 925
+				intOf(fields.pass or "0", 0) -- 925
+			), -- 925
+			quickbelt = math.max( -- 926
+				0, -- 926
+				intOf(fields.quickbelt or "0", 0) -- 926
+			), -- 926
+			taken = parseListField(fields.taken), -- 927
+			segments = parseListField(fields.segments), -- 928
+			cartAxle = intOf(fields.cartAxle or "0", 0), -- 929
+			cartDocked = cartDocked, -- 930
+			campaignRoute = campRouteRaw, -- 931
+			joined = joined, -- 932
+			c1Latch = c1Latch, -- 933
+			c2Latch = c2Latch, -- 934
+			talentSeed = math.max( -- 935
 				0, -- 935
-				intOf(fields.shield or "0", 0) -- 935
+				intOf(fields.talentSeed or "0", 0) -- 935
 			), -- 935
-			pass = math.max( -- 936
-				0, -- 936
-				intOf(fields.pass or "0", 0) -- 936
-			), -- 936
-			quickbelt = math.max( -- 937
-				0, -- 937
-				intOf(fields.quickbelt or "0", 0) -- 937
-			), -- 937
-			taken = parseListField(fields.taken), -- 938
-			segments = parseListField(fields.segments), -- 939
-			cartAxle = intOf(fields.cartAxle or "0", 0), -- 940
-			cartDocked = cartDocked, -- 941
-			campaignRoute = campRouteRaw, -- 942
-			joined = joined, -- 943
-			c1Latch = c1Latch, -- 944
-			c2Latch = c2Latch, -- 945
-			talentSeed = math.max( -- 946
-				0, -- 946
-				intOf(fields.talentSeed or "0", 0) -- 946
-			), -- 946
-			talentRoom = fields.talentRoom or "", -- 947
-			talentOffers = parseListField(fields.talentOffers), -- 948
-			talentRanks = parseListField(fields.talentRanks), -- 949
-			escortAttempt = math.max( -- 950
-				1, -- 950
-				intOf(fields.escortAttempt or "1", 1) -- 950
+			talentRoom = fields.talentRoom or "", -- 936
+			talentOffers = parseListField(fields.talentOffers), -- 937
+			talentRanks = parseListField(fields.talentRanks), -- 938
+			escortAttempt = math.max( -- 939
+				1, -- 939
+				intOf(fields.escortAttempt or "1", 1) -- 939
+			), -- 939
+			escortVariant = math.max( -- 940
+				0, -- 940
+				intOf(fields.escortVariant or "0", 0) -- 940
+			), -- 940
+			talentDeferred = parseBoolField(fields.talentDeferred, false) == true, -- 941
+			talentVitality = math.max( -- 942
+				0, -- 942
+				intOf(fields.talentVitality or "0", 0) -- 942
+			), -- 942
+			talentReload = math.max( -- 943
+				0, -- 943
+				intOf(fields.talentReload or "0", 0) -- 943
+			), -- 943
+			talentGuard = math.max( -- 944
+				0, -- 944
+				intOf(fields.talentGuard or "0", 0) -- 944
+			), -- 944
+			talentCraft = math.max( -- 945
+				0, -- 945
+				intOf(fields.talentCraft or "0", 0) -- 945
+			), -- 945
+			props = parseListField(fields.props), -- 946
+			playerX = intOf(fields.playerX or "-1", -1), -- 947
+			playerY = intOf(fields.playerY or "0", 0), -- 948
+			playerDepth = intOf(fields.playerDepth or "0", 0), -- 949
+			gateTick = math.max( -- 950
+				0, -- 950
+				intOf(fields.gateTick or "0", 0) -- 950
 			), -- 950
-			escortVariant = math.max( -- 951
-				0, -- 951
-				intOf(fields.escortVariant or "0", 0) -- 951
-			), -- 951
-			talentDeferred = parseBoolField(fields.talentDeferred, false) == true, -- 952
-			talentVitality = math.max( -- 953
+			hasBottle = parseBoolField(fields.hasBottle, false) == true, -- 951
+			villagePassed = parseBoolField(fields.villagePassed, false) == true, -- 952
+			savedAt = math.max( -- 953
 				0, -- 953
-				intOf(fields.talentVitality or "0", 0) -- 953
+				intOf(fields.savedAt or "0", 0) -- 953
 			), -- 953
-			talentReload = math.max( -- 954
+			playSeconds = math.max( -- 954
 				0, -- 954
-				intOf(fields.talentReload or "0", 0) -- 954
-			), -- 954
-			talentGuard = math.max( -- 955
-				0, -- 955
-				intOf(fields.talentGuard or "0", 0) -- 955
-			), -- 955
-			talentCraft = math.max( -- 956
-				0, -- 956
-				intOf(fields.talentCraft or "0", 0) -- 956
-			), -- 956
-			props = parseListField(fields.props), -- 957
-			playerX = intOf(fields.playerX or "-1", -1), -- 958
-			playerY = intOf(fields.playerY or "0", 0), -- 959
-			playerDepth = intOf(fields.playerDepth or "0", 0), -- 960
-			gateTick = math.max( -- 961
-				0, -- 961
-				intOf(fields.gateTick or "0", 0) -- 961
-			), -- 961
-			hasBottle = parseBoolField(fields.hasBottle, false) == true, -- 962
-			villagePassed = parseBoolField(fields.villagePassed, false) == true, -- 963
-			savedAt = math.max( -- 964
-				0, -- 964
-				intOf(fields.savedAt or "0", 0) -- 964
-			), -- 964
-			playSeconds = math.max( -- 965
-				0, -- 965
-				intOf(fields.playSeconds or "0", 0) -- 965
-			) -- 965
-		} -- 965
-	} -- 965
-end -- 857
-local function loadSessionAtPath(relFile, useBackups) -- 970
-	local target = absPath(relFile) -- 971
-	local tmp = target .. ".tmp" -- 972
-	local prev = prevPathFor(target, useBackups) -- 973
-	if not ops:exist(target) then -- 973
-		if restoreFrom(tmp, target, false, ____exports.parseSession) then -- 973
-			local p = ____exports.parseSession(loadText(target)) -- 976
-			return { -- 977
-				state = p.state, -- 977
-				status = "ok", -- 977
-				detail = "由 .tmp 恢复局中存档", -- 977
-				recovered = true, -- 977
-				backup = "" -- 977
-			} -- 977
+				intOf(fields.playSeconds or "0", 0) -- 954
+			) -- 954
+		} -- 954
+	} -- 954
+end -- 846
+local function loadSessionAtPath(relFile, useBackups) -- 959
+	local target = absPath(relFile) -- 960
+	local tmp = target .. ".tmp" -- 961
+	local prev = prevPathFor(target, useBackups) -- 962
+	if not ops:exist(target) then -- 962
+		if restoreFrom(tmp, target, false, ____exports.parseSession) then -- 962
+			local p = ____exports.parseSession(loadText(target)) -- 965
+			return { -- 966
+				state = p.state, -- 966
+				status = "ok", -- 966
+				detail = "由 .tmp 恢复局中存档", -- 966
+				recovered = true, -- 966
+				backup = "" -- 966
+			} -- 966
+		end -- 966
+		if restoreFrom(prev, target, true, ____exports.parseSession) then -- 966
+			local p = ____exports.parseSession(loadText(target)) -- 969
+			return { -- 970
+				state = p.state, -- 970
+				status = "ok", -- 970
+				detail = "由 .prev 恢复局中存档", -- 970
+				recovered = true, -- 970
+				backup = "" -- 970
+			} -- 970
+		end -- 970
+		return { -- 972
+			state = nil, -- 972
+			status = "missing", -- 972
+			detail = "无局中存档", -- 972
+			recovered = false, -- 972
+			backup = "" -- 972
+		} -- 972
+	end -- 972
+	local parsed = ____exports.parseSession(loadText(target)) -- 974
+	if parsed.ok and parsed.state ~= nil then -- 974
+		if ops:exist(tmp) and sameContent(tmp, target) then -- 974
+			ops:remove(tmp) -- 977
 		end -- 977
-		if restoreFrom(prev, target, true, ____exports.parseSession) then -- 977
-			local p = ____exports.parseSession(loadText(target)) -- 980
-			return { -- 981
-				state = p.state, -- 981
-				status = "ok", -- 981
-				detail = "由 .prev 恢复局中存档", -- 981
-				recovered = true, -- 981
-				backup = "" -- 981
-			} -- 981
-		end -- 981
-		return { -- 983
-			state = nil, -- 983
-			status = "missing", -- 983
-			detail = "无局中存档", -- 983
-			recovered = false, -- 983
-			backup = "" -- 983
-		} -- 983
-	end -- 983
-	local parsed = ____exports.parseSession(loadText(target)) -- 985
-	if parsed.ok and parsed.state ~= nil then -- 985
-		if ops:exist(tmp) and sameContent(tmp, target) then -- 985
-			ops:remove(tmp) -- 988
-		end -- 988
-		return { -- 990
-			state = parsed.state, -- 990
-			status = "ok", -- 990
-			detail = "局中存档读取成功", -- 990
-			recovered = false, -- 990
-			backup = "" -- 990
-		} -- 990
-	end -- 990
-	if parsed.status == "corrupt" then -- 990
-		local broken = backupCorrupt(target, ".corrupt", useBackups) -- 993
-		if broken ~= "" and restoreFrom(tmp, target, false, ____exports.parseSession) then -- 993
-			local p = ____exports.parseSession(loadText(target)) -- 995
-			return { -- 996
-				state = p.state, -- 996
-				status = "ok", -- 996
-				detail = "原局中存档损坏，已用 .tmp 恢复", -- 996
-				recovered = true, -- 996
-				backup = broken -- 996
-			} -- 996
-		end -- 996
-		if broken ~= "" and restoreFrom(prev, target, true, ____exports.parseSession) then -- 996
-			local p = ____exports.parseSession(loadText(target)) -- 999
-			return { -- 1000
-				state = p.state, -- 1000
-				status = "ok", -- 1000
-				detail = "原局中存档损坏，已用 .prev 恢复", -- 1000
-				recovered = true, -- 1000
-				backup = broken -- 1000
-			} -- 1000
-		end -- 1000
-		return { -- 1002
-			state = nil, -- 1002
-			status = "corrupt", -- 1002
-			detail = parsed.reason, -- 1002
-			recovered = false, -- 1002
-			backup = broken -- 1002
-		} -- 1002
-	end -- 1002
-	local backup = backupCorrupt(target, ".unsupported", useBackups) -- 1004
-	return { -- 1005
-		state = nil, -- 1005
-		status = "unsupported", -- 1005
-		detail = parsed.reason, -- 1005
-		recovered = false, -- 1005
-		backup = backup -- 1005
-	} -- 1005
-end -- 970
-local function peekSlotSummary(slot) -- 1008
-	local rel = ____exports.getSlotFile(slot) -- 1009
-	local useBackups = usePortableBackupsForSession() -- 1010
-	local target = absPath(rel) -- 1011
-	local tmp = target .. ".tmp" -- 1012
-	local prev = prevPathFor(target, useBackups) -- 1013
-	local empty = { -- 1014
-		id = slot, -- 1015
-		exists = false, -- 1016
-		status = "missing", -- 1017
-		roomKey = "", -- 1018
-		route = "", -- 1019
-		hp = 0, -- 1020
-		maxHp = 0, -- 1021
-		savedAt = 0, -- 1022
-		playSeconds = 0, -- 1023
-		recovered = false -- 1024
-	} -- 1024
-	local candidates = {{path = target, rec = false}, {path = tmp, rec = true}, {path = prev, rec = true}} -- 1026
-	local primaryStatus = "missing" -- 1031
-	local i = 0 -- 1032
-	do -- 1032
-		i = 0 -- 1033
-		while i < #candidates do -- 1033
-			do -- 1033
-				local c = candidates[i + 1] -- 1034
-				if not ops:exist(c.path) then -- 1034
-					goto __continue179 -- 1036
-				end -- 1036
-				local parsed = ____exports.parseSession(loadText(c.path)) -- 1038
-				if parsed.ok and parsed.state ~= nil then -- 1038
-					return { -- 1040
-						id = slot, -- 1041
-						exists = true, -- 1042
-						status = "ok", -- 1043
-						roomKey = parsed.state.roomKey, -- 1044
-						route = parsed.state.route, -- 1045
-						hp = parsed.state.hp, -- 1046
-						maxHp = parsed.state.maxHp, -- 1047
-						savedAt = parsed.state.savedAt or 0, -- 1048
-						playSeconds = parsed.state.playSeconds or 0, -- 1049
-						recovered = c.rec -- 1050
-					} -- 1050
-				end -- 1050
-				if i == 0 then -- 1050
-					primaryStatus = parsed.status -- 1054
-					if primaryStatus == "unsupported" then -- 1054
-						break -- 1055
-					end -- 1055
-				end -- 1055
-			end -- 1055
-			::__continue179:: -- 1055
-			i = i + 1 -- 1033
-		end -- 1033
-	end -- 1033
-	if primaryStatus ~= "missing" then -- 1033
-		empty.status = primaryStatus -- 1059
-	end -- 1059
-	return empty -- 1061
-end -- 1008
-function ____exports.hasSlotSave(slot) -- 1064
-	return peekSlotSummary(slot).exists -- 1065
-end -- 1064
-function ____exports.loadSlot(slot) -- 1068
-	return loadSessionAtPath( -- 1069
-		____exports.getSlotFile(slot), -- 1069
-		usePortableBackupsForSession() -- 1069
-	) -- 1069
-end -- 1068
-function ____exports.saveSlot(slot, state) -- 1072
-	return writeSaveFile( -- 1073
-		absPath(____exports.getSlotFile(slot)), -- 1073
-		____exports.formatSession(state), -- 1073
-		usePortableBackupsForSession(), -- 1073
-		____exports.parseSession -- 1073
-	) -- 1073
-end -- 1072
-function ____exports.deleteSlot(slot) -- 1076
-	return removeSaveFiles( -- 1077
-		absPath(____exports.getSlotFile(slot)), -- 1077
-		usePortableBackupsForSession() -- 1077
-	) -- 1077
-end -- 1076
-function ____exports.listSaveSlots() -- 1080
-	return { -- 1081
-		peekSlotSummary("auto"), -- 1082
-		peekSlotSummary(1), -- 1083
-		peekSlotSummary(2), -- 1084
-		peekSlotSummary(3) -- 1085
-	} -- 1085
-end -- 1080
-function ____exports.hasAnySaveSlot() -- 1089
-	return ____exports.hasSlotSave("auto") or ____exports.hasSlotSave(1) or ____exports.hasSlotSave(2) or ____exports.hasSlotSave(3) -- 1090
-end -- 1089
-function ____exports.hasSessionSave() -- 1093
-	return ____exports.hasSlotSave("auto") -- 1094
-end -- 1093
-function ____exports.loadSession() -- 1097
-	return ____exports.loadSlot("auto") -- 1098
-end -- 1097
-function ____exports.saveSession(state) -- 1101
-	return ____exports.saveSlot("auto", state) -- 1102
-end -- 1101
-function ____exports.clearSession() -- 1105
-	local target = absPath(____exports.getSlotFile("auto")) -- 1107
-	local useBackups = usePortableBackupsForSession() -- 1108
-	local files = {} -- 1109
-	local needsBackup = false -- 1110
-	for ____, path in ipairs({ -- 1111
-		target, -- 1111
-		target .. ".tmp", -- 1111
-		prevPathFor(target, useBackups) -- 1111
-	}) do -- 1111
-		do -- 1111
-			if not ops:exist(path) then -- 1111
-				goto __continue195 -- 1112
+		return { -- 979
+			state = parsed.state, -- 979
+			status = "ok", -- 979
+			detail = "局中存档读取成功", -- 979
+			recovered = false, -- 979
+			backup = "" -- 979
+		} -- 979
+	end -- 979
+	if parsed.status == "corrupt" then -- 979
+		local broken = backupCorrupt(target, ".corrupt", useBackups) -- 982
+		if broken ~= "" and restoreFrom(tmp, target, false, ____exports.parseSession) then -- 982
+			local p = ____exports.parseSession(loadText(target)) -- 984
+			return { -- 985
+				state = p.state, -- 985
+				status = "ok", -- 985
+				detail = "原局中存档损坏，已用 .tmp 恢复", -- 985
+				recovered = true, -- 985
+				backup = broken -- 985
+			} -- 985
+		end -- 985
+		if broken ~= "" and restoreFrom(prev, target, true, ____exports.parseSession) then -- 985
+			local p = ____exports.parseSession(loadText(target)) -- 988
+			return { -- 989
+				state = p.state, -- 989
+				status = "ok", -- 989
+				detail = "原局中存档损坏，已用 .prev 恢复", -- 989
+				recovered = true, -- 989
+				backup = broken -- 989
+			} -- 989
+		end -- 989
+		return { -- 991
+			state = nil, -- 991
+			status = "corrupt", -- 991
+			detail = parsed.reason, -- 991
+			recovered = false, -- 991
+			backup = broken -- 991
+		} -- 991
+	end -- 991
+	local backup = backupCorrupt(target, ".unsupported", useBackups) -- 993
+	return { -- 994
+		state = nil, -- 994
+		status = "unsupported", -- 994
+		detail = parsed.reason, -- 994
+		recovered = false, -- 994
+		backup = backup -- 994
+	} -- 994
+end -- 959
+local function peekSlotSummary(slot) -- 997
+	local rel = ____exports.getSlotFile(slot) -- 998
+	local useBackups = usePortableBackupsForSession() -- 999
+	local target = absPath(rel) -- 1000
+	local tmp = target .. ".tmp" -- 1001
+	local prev = prevPathFor(target, useBackups) -- 1002
+	local empty = { -- 1003
+		id = slot, -- 1004
+		exists = false, -- 1005
+		status = "missing", -- 1006
+		roomKey = "", -- 1007
+		route = "", -- 1008
+		hp = 0, -- 1009
+		maxHp = 0, -- 1010
+		savedAt = 0, -- 1011
+		playSeconds = 0, -- 1012
+		recovered = false -- 1013
+	} -- 1013
+	local candidates = {{path = target, rec = false}, {path = tmp, rec = true}, {path = prev, rec = true}} -- 1015
+	local primaryStatus = "missing" -- 1020
+	local i = 0 -- 1021
+	do -- 1021
+		i = 0 -- 1022
+		while i < #candidates do -- 1022
+			do -- 1022
+				local c = candidates[i + 1] -- 1023
+				if not ops:exist(c.path) then -- 1023
+					goto __continue177 -- 1025
+				end -- 1025
+				local parsed = ____exports.parseSession(loadText(c.path)) -- 1027
+				if parsed.ok and parsed.state ~= nil then -- 1027
+					return { -- 1029
+						id = slot, -- 1030
+						exists = true, -- 1031
+						status = "ok", -- 1032
+						roomKey = parsed.state.roomKey, -- 1033
+						route = parsed.state.route, -- 1034
+						hp = parsed.state.hp, -- 1035
+						maxHp = parsed.state.maxHp, -- 1036
+						savedAt = parsed.state.savedAt or 0, -- 1037
+						playSeconds = parsed.state.playSeconds or 0, -- 1038
+						recovered = c.rec -- 1039
+					} -- 1039
+				end -- 1039
+				if i == 0 then -- 1039
+					primaryStatus = parsed.status -- 1043
+					if primaryStatus == "unsupported" then -- 1043
+						break -- 1044
+					end -- 1044
+				end -- 1044
+			end -- 1044
+			::__continue177:: -- 1044
+			i = i + 1 -- 1022
+		end -- 1022
+	end -- 1022
+	if primaryStatus ~= "missing" then -- 1022
+		empty.status = primaryStatus -- 1048
+	end -- 1048
+	return empty -- 1050
+end -- 997
+function ____exports.hasSlotSave(slot) -- 1053
+	return peekSlotSummary(slot).exists -- 1054
+end -- 1053
+function ____exports.loadSlot(slot) -- 1057
+	return loadSessionAtPath( -- 1058
+		____exports.getSlotFile(slot), -- 1058
+		usePortableBackupsForSession() -- 1058
+	) -- 1058
+end -- 1057
+function ____exports.saveSlot(slot, state) -- 1061
+	return writeSaveFile( -- 1062
+		absPath(____exports.getSlotFile(slot)), -- 1062
+		____exports.formatSession(state), -- 1062
+		usePortableBackupsForSession(), -- 1062
+		____exports.parseSession -- 1062
+	) -- 1062
+end -- 1061
+function ____exports.deleteSlot(slot) -- 1065
+	return removeSaveFiles( -- 1066
+		absPath(____exports.getSlotFile(slot)), -- 1066
+		usePortableBackupsForSession() -- 1066
+	) -- 1066
+end -- 1065
+function ____exports.listSaveSlots() -- 1069
+	return { -- 1070
+		peekSlotSummary("auto"), -- 1071
+		peekSlotSummary(1), -- 1072
+		peekSlotSummary(2), -- 1073
+		peekSlotSummary(3) -- 1074
+	} -- 1074
+end -- 1069
+function ____exports.hasAnySaveSlot() -- 1078
+	return ____exports.hasSlotSave("auto") or ____exports.hasSlotSave(1) or ____exports.hasSlotSave(2) or ____exports.hasSlotSave(3) -- 1079
+end -- 1078
+function ____exports.hasSessionSave() -- 1082
+	return ____exports.hasSlotSave("auto") -- 1083
+end -- 1082
+function ____exports.loadSession() -- 1086
+	return ____exports.loadSlot("auto") -- 1087
+end -- 1086
+function ____exports.saveSession(state) -- 1090
+	return ____exports.saveSlot("auto", state) -- 1091
+end -- 1090
+function ____exports.clearSession() -- 1094
+	local target = absPath(____exports.getSlotFile("auto")) -- 1096
+	local useBackups = usePortableBackupsForSession() -- 1097
+	local files = {} -- 1098
+	local needsBackup = false -- 1099
+	for ____, path in ipairs({ -- 1100
+		target, -- 1100
+		target .. ".tmp", -- 1100
+		prevPathFor(target, useBackups) -- 1100
+	}) do -- 1100
+		do -- 1100
+			if not ops:exist(path) then -- 1100
+				goto __continue193 -- 1101
+			end -- 1101
+			local text = ops:load(path) -- 1102
+			if text == nil then -- 1102
+				return false -- 1103
+			end -- 1103
+			local status = ____exports.parseSession(text).status -- 1104
+			files[#files + 1] = {path = path, status = status} -- 1105
+			if status ~= "ok" then -- 1105
+				needsBackup = true -- 1106
+			end -- 1106
+		end -- 1106
+		::__continue193:: -- 1106
+	end -- 1106
+	if needsBackup then -- 1106
+		for ____, file in ipairs(files) do -- 1110
+			local suffix = file.status == "ok" and ".reset" or "." .. file.status -- 1111
+			if backupCorrupt(file.path, suffix, useBackups) == "" then -- 1111
+				return false -- 1112
 			end -- 1112
-			local text = ops:load(path) -- 1113
-			if text == nil then -- 1113
-				return false -- 1114
-			end -- 1114
-			local status = ____exports.parseSession(text).status -- 1115
-			files[#files + 1] = {path = path, status = status} -- 1116
-			if status ~= "ok" then -- 1116
-				needsBackup = true -- 1117
-			end -- 1117
-		end -- 1117
-		::__continue195:: -- 1117
-	end -- 1117
-	if needsBackup then -- 1117
-		for ____, file in ipairs(files) do -- 1121
-			local suffix = file.status == "ok" and ".reset" or "." .. file.status -- 1122
-			if backupCorrupt(file.path, suffix, useBackups, true) == "" then -- 1122
-				return false -- 1123
-			end -- 1123
-		end -- 1123
-	end -- 1123
-	return removeSaveFiles(target, useBackups) -- 1126
-end -- 1105
-return ____exports -- 1105
+		end -- 1112
+	end -- 1112
+	return removeSaveFiles(target, useBackups) -- 1115
+end -- 1094
+return ____exports -- 1094

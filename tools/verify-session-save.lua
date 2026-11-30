@@ -262,6 +262,24 @@ do
 	write(archivePath, future)
 	check("7.4 主档案直接写入也保护新版", not savemod.saveSave(savemod.emptySave()) and Content:load(archivePath) == future)
 
+	for _, sample in ipairs({
+		{target = path, read = function() return savemod.loadSlot(slot) end},
+		{target = archivePath, read = savemod.loadSave},
+	}) do
+		for _, version in ipairs({"unsupported", "corrupt"}) do
+			local value = version == "unsupported" and future or "broken-repeat"
+			write(sample.target, value)
+			-- 损坏档有有效候选时会自愈，这里模拟没有候选、玩家重复读取。
+			for _, suffix in ipairs({".prev", ".tmp"}) do
+				if Content:exist(sample.target .. suffix) then Content:remove(sample.target .. suffix) end
+			end
+			local first, second = sample.read(), sample.read()
+			check("重复读取同一份 " .. version .. " 只隔离一次", first.status == version and second.status == version
+				and first.backup ~= "" and second.backup == first.backup and Content:load(first.backup) == value
+				and not Content:exist(first.backup .. ".2"))
+		end
+	end
+
 	write(path, "broken")
 	write(path .. ".tmp", lf)
 	overrideFileOps({copy = function(_, a, b)
