@@ -99,6 +99,8 @@ export class KbmPoller {
     private pendingLedgerToggle = false;
     private pendingPausePressed = false;
     private pendingBackSpacePressed = false;
+    private pendingConfirm = false;
+    private pendingInteractConfirm = false;
     private pendingRetryTap = false;
 
     private prevUp = false;
@@ -148,6 +150,8 @@ export class KbmPoller {
         this.pendingLedgerToggle = false;
         this.pendingPausePressed = false;
         this.pendingBackSpacePressed = false;
+        this.pendingConfirm = false;
+        this.pendingInteractConfirm = false;
         this.pendingRetryTap = false;
         this.holdUpT = 0;
         this.holdDownT = 0;
@@ -186,7 +190,11 @@ export class KbmPoller {
                 }
                 return;
             }
-            if (key === KeyName.V) {
+            if (key === KeyName.Return || key === KeyName.Space) {
+                this.pendingConfirm = true;
+            } else if (key === KeyName.E) {
+                this.pendingInteractConfirm = true;
+            } else if (key === KeyName.V) {
                 this.pendingLedgerToggle = true;
             } else if (key === KeyName.Escape) {
                 this.pendingPausePressed = true;
@@ -414,8 +422,8 @@ export class KbmPoller {
         this.holdLeftT = nextLeftT;
         this.holdRightT = nextRightT;
 
-        const navConfirm = confirm && !this.prevConfirm;
-        const uiConfirmWithE = confirmWithE && !this.prevConfirmWithE;
+        const navConfirm = this.pendingConfirm || (confirm && !this.prevConfirm);
+        const uiConfirmWithE = this.pendingConfirm || this.pendingInteractConfirm || (confirmWithE && !this.prevConfirmWithE);
         const uiBackSpace = (bs && !this.prevBackSpace) || this.pendingBackSpacePressed;
         const crouchPressed = crouch && !this.prevCrouch;
         const pausePressed = (pause && !this.prevPause) || this.pendingPausePressed;
@@ -423,6 +431,8 @@ export class KbmPoller {
         const ledgerTogglePressed = (ledgerV && !this.prevLedgerV) || this.pendingLedgerToggle;
 
         this.pendingBackSpacePressed = false;
+        this.pendingConfirm = false;
+        this.pendingInteractConfirm = false;
         this.pendingPausePressed = false;
         this.pendingRetryTap = false;
         this.pendingLedgerToggle = false;
@@ -441,7 +451,7 @@ export class KbmPoller {
 
         const anyKb = left || right || up || down || jump || crouch || cover
             || interact || aim || flare || pause || retry || toggleView || tab
-            || ledgerV || n1 || n2 || n3 || ret || bs;
+            || ledgerV || n1 || n2 || n3 || ret || bs || uiConfirmWithE;
 
         return {
             mouseStageX,

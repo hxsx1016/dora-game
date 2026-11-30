@@ -92,6 +92,11 @@ inp:markKeyboardActivity()
 check("kbm hides touch controls on landscape auto", inp.inputMode == "kbm" and not inp:shouldShowTouchControls())
 inp:setInputMode("touch")
 check("touch shows controls immediately on auto", inp.inputMode == "touch" and inp:shouldShowTouchControls())
+root:emit("KeyDown", "Return")
+root:emit("KeyUp", "Return")
+inp:update(1 / 60)
+check("quick keyboard confirm switches auto mode from touch to kbm", inp.inputMode == "kbm" and inp.navConfirm)
+inp:setInputMode("touch")
 check("modePref cycles auto -> kbm -> touch -> gamepad -> auto",
 	inp:cycleModePref(1) == "kbm"
 	and inp:cycleModePref(1) == "touch"

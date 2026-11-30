@@ -133,6 +133,17 @@ do
 	inp:update(1 / 60)
 	check("next frame emits deferred uiReleased=true & uiHeld=false", inp.uiReleased and not inp.uiHeld)
 
+	-- 对话／工台／换弹盘直接读取输入采样，标题菜单的按键缓存不能替代这里的确认。
+	for _, key in ipairs({"Return", "Space", "E"}) do
+		root:emit("KeyDown", key)
+		root:emit("KeyUp", key)
+		inp:update(1 / 60)
+		check("quick " .. key .. " confirms the crafting and reload panels", inp.craftConfirm and inp.reloadConfirm)
+		check("quick " .. key .. " respects navigation key bindings", inp.navConfirm == (key ~= "E"))
+		inp:update(1 / 60)
+		check("quick " .. key .. " is consumed once", not inp.navConfirm and not inp.craftConfirm and not inp.reloadConfirm)
+	end
+
 	-- 滚轮导航测试
 	pointerChild:emit("MouseWheel", Vec2(0, -1))
 	inp:update(1 / 60)
@@ -328,6 +339,22 @@ do
 	fe.menus.selected = 0
 	Dora.emit("AppEvent", "WindowClose", 3)
 	check("3rd WindowClose on title focuses quit item (index 5)", fe.menus.selected == 5, tostring(fe.menus.selected))
+
+	hook.jumpRoom("escort3")
+	local bench = hook.getPlay()
+	bench.player.x, bench.run.inventory.wood = bench.room.minX + 530, 2
+	local function tap(key)
+		appRoot:emit("KeyDown", key)
+		appRoot:emit("KeyUp", key)
+		scheduler:update(1 / 60)
+	end
+	tap("E")
+	check("opening the bench with E preserves the recipe choice",
+		bench.craftBench.active and bench.run.inventory.wood == 2 and bench.run.story.craftedWeapon == "",
+		string.format("active=%s wood=%d crafted=%s", bench.craftBench.active, bench.run.inventory.wood, bench.run.story.craftedWeapon))
+	tap("Return")
+	check("a separate quick confirmation crafts the selected recipe once",
+		bench.run.inventory.wood == 0 and bench.run.story.craftedWeapon == "guide_lantern_gun")
 
 	appRoot:removeFromParent()
 end

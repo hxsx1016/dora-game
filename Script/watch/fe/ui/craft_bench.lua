@@ -306,1202 +306,1204 @@ function CraftBenchPlugin.prototype.update(self, ctx) -- 337
 		self.handoverRemaining = math.max(0, self.handoverRemaining - udt) -- 354
 	end -- 354
 	self:detectCraftCompletion(ctx, bench) -- 358
-	if bench.active and not self.wasActive then -- 358
-		self.openAnimT = 0 -- 361
-		self.pendingRecipeId = "" -- 362
-		self.missingFlashT = 0 -- 363
-		self.missingList = {} -- 364
-		self.selectedIdx = math.max( -- 365
-			0, -- 365
-			math.min( -- 365
-				math.max(0, #bench.recipes - 1), -- 365
-				self.selectedIdx -- 365
-			) -- 365
-		) -- 365
-		self:resetInputEdges(ctx.input:isTouchMode()) -- 366
-	elseif not bench.active and self.wasActive then -- 366
-		self.pendingRecipeId = "" -- 368
-		self.missingFlashT = 0 -- 369
-	end -- 369
-	self.wasActive = bench.active -- 371
-	if not bench.active then -- 371
-		self.pendingSimInput = nil -- 374
-		return -- 375
-	end -- 375
-	self.openAnimT = math.min(1, self.openAnimT + udt / 0.22) -- 378
-	self:computeLayout(ctx, #bench.recipes) -- 379
-	self:processInputs(ctx, bench) -- 382
+	local justOpened = bench.active and not self.wasActive -- 360
+	if justOpened then -- 360
+		self.openAnimT = 0 -- 362
+		self.pendingRecipeId = "" -- 363
+		self.missingFlashT = 0 -- 364
+		self.missingList = {} -- 365
+		self.selectedIdx = math.max( -- 366
+			0, -- 366
+			math.min( -- 366
+				math.max(0, #bench.recipes - 1), -- 366
+				self.selectedIdx -- 366
+			) -- 366
+		) -- 366
+		self.prevLeft = ctx.input.uiHeld or ctx.input.fire.held -- 368
+		self.prevRight = ctx.input.uiRightPressed -- 369
+	elseif not bench.active and self.wasActive then -- 369
+		self.pendingRecipeId = "" -- 371
+		self.missingFlashT = 0 -- 372
+	end -- 372
+	self.wasActive = bench.active -- 374
+	if not bench.active then -- 374
+		self.pendingSimInput = nil -- 377
+		return -- 378
+	end -- 378
+	self.openAnimT = math.min(1, self.openAnimT + udt / 0.22) -- 381
+	self:computeLayout(ctx, #bench.recipes) -- 382
+	self:processInputs(ctx, bench, justOpened) -- 385
 end -- 337
-function CraftBenchPlugin.prototype.detectCraftCompletion(self, ctx, bench) -- 385
-	local newlyCrafted -- 386
-	local i = 0 -- 387
-	do -- 387
-		i = 0 -- 388
-		while i < #bench.recipes do -- 388
-			local r = bench.recipes[i + 1] -- 389
-			if r.crafted and self.prevCraftedMap[r.id] ~= true then -- 389
-				newlyCrafted = r -- 391
-			end -- 391
-			self.prevCraftedMap[r.id] = r.crafted -- 393
-			i = i + 1 -- 388
-		end -- 388
-	end -- 388
-	do -- 388
-		i = 0 -- 397
-		while i < #ctx.events.rawEvents do -- 397
-			local ename = ctx.events.rawEvents[i + 1].name -- 398
-			if ename == "benchRejected" then -- 398
-				self.pendingRecipeId = "" -- 400
-				self.missingFlashT = 0.45 -- 401
-			end -- 401
-			i = i + 1 -- 397
-		end -- 397
-	end -- 397
-	if newlyCrafted ~= nil then -- 397
-		local ____temp_2 -- 406
-		if self.pendingRecipeId == newlyCrafted.id then -- 406
-			____temp_2 = self.pendingFirstCraftAtSubmit -- 407
-		else -- 407
-			____temp_2 = bench.justCraftedTimer >= 0.72 -- 408
-		end -- 408
-		local isFirst = ____temp_2 -- 406
-		self.pendingRecipeId = "" -- 409
-		self.handoverWeaponId = newlyCrafted.id -- 410
-		self.handoverWeaponName = newlyCrafted.name -- 411
-		self.handoverEffect = newlyCrafted.enhancedEffect -- 412
-		self.handoverDuration = isFirst and 1 or 0.45 -- 413
-		self.handoverRemaining = self.handoverDuration -- 414
-		local hasBackendDone = false -- 416
-		do -- 416
-			i = 0 -- 417
-			while i < #ctx.events.rawEvents do -- 417
-				local ename = ctx.events.rawEvents[i + 1].name -- 418
-				if ename == "craftDone" or ename == "benchCraft" then -- 418
-					hasBackendDone = true -- 420
-					break -- 421
-				end -- 421
-				i = i + 1 -- 417
-			end -- 417
-		end -- 417
-		if not hasBackendDone then -- 417
-			ctx.audio:playOnce( -- 425
-				(("fe02:craft_done:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. newlyCrafted.id, -- 426
-				"sfx", -- 427
-				"assets/audio/combat/craft_done.wav", -- 428
-				0.88, -- 429
-				"craft:done:" .. newlyCrafted.id, -- 430
-				ctx.p.ticks -- 431
-			) -- 431
-		end -- 431
-	end -- 431
-end -- 385
-function CraftBenchPlugin.prototype.processInputs(self, ctx, bench) -- 437
-	local sim = self.pendingSimInput -- 438
-	self.pendingSimInput = nil -- 439
-	local touchMode = ctx.input:isTouchMode() -- 441
-	local useUiPtr = (sim and sim.pointerX) == nil and (ctx.input.uiHeld or ctx.input.uiPressed or ctx.input.uiReleased or touchMode and ctx.input.uiInside) -- 442
-	local ptrX = (sim and sim.pointerX) ~= nil and sim.pointerX or (useUiPtr and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 444
-	local ptrY = (sim and sim.pointerY) ~= nil and sim.pointerY or (useUiPtr and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 447
-	local ____temp_12 -- 450
-	if (sim and sim.pointerX) ~= nil then -- 450
-		____temp_12 = true -- 451
-	else -- 451
-		local ____useUiPtr_11 -- 452
-		if useUiPtr then -- 452
-			____useUiPtr_11 = ctx.input.uiInside -- 452
-		else -- 452
-			____useUiPtr_11 = ctx.input.inside -- 452
-		end -- 452
-		____temp_12 = ____useUiPtr_11 -- 452
-	end -- 452
-	local inside = ____temp_12 -- 450
-	local ____temp_15 -- 453
-	if (sim and sim.click) ~= nil then -- 453
-		____temp_15 = sim.click -- 454
+function CraftBenchPlugin.prototype.detectCraftCompletion(self, ctx, bench) -- 388
+	local newlyCrafted -- 389
+	local i = 0 -- 390
+	do -- 390
+		i = 0 -- 391
+		while i < #bench.recipes do -- 391
+			local r = bench.recipes[i + 1] -- 392
+			if r.crafted and self.prevCraftedMap[r.id] ~= true then -- 392
+				newlyCrafted = r -- 394
+			end -- 394
+			self.prevCraftedMap[r.id] = r.crafted -- 396
+			i = i + 1 -- 391
+		end -- 391
+	end -- 391
+	do -- 391
+		i = 0 -- 400
+		while i < #ctx.events.rawEvents do -- 400
+			local ename = ctx.events.rawEvents[i + 1].name -- 401
+			if ename == "benchRejected" then -- 401
+				self.pendingRecipeId = "" -- 403
+				self.missingFlashT = 0.45 -- 404
+			end -- 404
+			i = i + 1 -- 400
+		end -- 400
+	end -- 400
+	if newlyCrafted ~= nil then -- 400
+		local ____temp_2 -- 409
+		if self.pendingRecipeId == newlyCrafted.id then -- 409
+			____temp_2 = self.pendingFirstCraftAtSubmit -- 410
+		else -- 410
+			____temp_2 = bench.justCraftedTimer >= 0.72 -- 411
+		end -- 411
+		local isFirst = ____temp_2 -- 409
+		self.pendingRecipeId = "" -- 412
+		self.handoverWeaponId = newlyCrafted.id -- 413
+		self.handoverWeaponName = newlyCrafted.name -- 414
+		self.handoverEffect = newlyCrafted.enhancedEffect -- 415
+		self.handoverDuration = isFirst and 1 or 0.45 -- 416
+		self.handoverRemaining = self.handoverDuration -- 417
+		local hasBackendDone = false -- 419
+		do -- 419
+			i = 0 -- 420
+			while i < #ctx.events.rawEvents do -- 420
+				local ename = ctx.events.rawEvents[i + 1].name -- 421
+				if ename == "craftDone" or ename == "benchCraft" then -- 421
+					hasBackendDone = true -- 423
+					break -- 424
+				end -- 424
+				i = i + 1 -- 420
+			end -- 420
+		end -- 420
+		if not hasBackendDone then -- 420
+			ctx.audio:playOnce( -- 428
+				(("fe02:craft_done:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. newlyCrafted.id, -- 429
+				"sfx", -- 430
+				"assets/audio/combat/craft_done.wav", -- 431
+				0.88, -- 432
+				"craft:done:" .. newlyCrafted.id, -- 433
+				ctx.p.ticks -- 434
+			) -- 434
+		end -- 434
+	end -- 434
+end -- 388
+function CraftBenchPlugin.prototype.processInputs(self, ctx, bench, justOpened) -- 440
+	local sim = self.pendingSimInput -- 441
+	self.pendingSimInput = nil -- 442
+	local touchMode = ctx.input:isTouchMode() -- 444
+	local useUiPtr = (sim and sim.pointerX) == nil and (ctx.input.uiHeld or ctx.input.uiPressed or ctx.input.uiReleased or touchMode and ctx.input.uiInside) -- 445
+	local ptrX = (sim and sim.pointerX) ~= nil and sim.pointerX or (useUiPtr and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 447
+	local ptrY = (sim and sim.pointerY) ~= nil and sim.pointerY or (useUiPtr and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 450
+	local ____temp_12 -- 453
+	if (sim and sim.pointerX) ~= nil then -- 453
+		____temp_12 = true -- 454
 	else -- 454
-		____temp_15 = ctx.input.uiHeld or ctx.input.fire.held -- 455
+		local ____useUiPtr_11 -- 455
+		if useUiPtr then -- 455
+			____useUiPtr_11 = ctx.input.uiInside -- 455
+		else -- 455
+			____useUiPtr_11 = ctx.input.inside -- 455
+		end -- 455
+		____temp_12 = ____useUiPtr_11 -- 455
 	end -- 455
-	local leftHeld = ____temp_15 -- 453
-	local ____temp_18 -- 456
-	if (sim and sim.rightClick) ~= nil then -- 456
-		____temp_18 = sim.rightClick -- 457
+	local inside = ____temp_12 -- 453
+	local ____temp_15 -- 456
+	if (sim and sim.click) ~= nil then -- 456
+		____temp_15 = sim.click -- 457
 	else -- 457
-		____temp_18 = ctx.input.uiRightPressed -- 458
+		____temp_15 = ctx.input.uiHeld or ctx.input.fire.held -- 458
 	end -- 458
-	local rightHeld = ____temp_18 -- 456
-	local ____temp_21 -- 460
-	if (sim and sim.click) ~= nil then -- 460
-		____temp_21 = sim.click -- 461
-	else -- 461
-		____temp_21 = ctx.input.uiPressed or leftHeld and not self.prevLeft -- 462
-	end -- 462
-	local click = ____temp_21 -- 460
-	local ____temp_24 -- 463
-	if (sim and sim.rightClick) ~= nil then -- 463
-		____temp_24 = sim.rightClick -- 464
+	local leftHeld = ____temp_15 -- 456
+	local ____temp_18 -- 459
+	if (sim and sim.rightClick) ~= nil then -- 459
+		____temp_18 = sim.rightClick -- 460
+	else -- 460
+		____temp_18 = ctx.input.uiRightPressed -- 461
+	end -- 461
+	local rightHeld = ____temp_18 -- 459
+	local ____temp_21 -- 463
+	if (sim and sim.click) ~= nil then -- 463
+		____temp_21 = sim.click -- 464
 	else -- 464
-		____temp_24 = ctx.input.uiRightPressed or rightHeld and not self.prevRight -- 465
+		____temp_21 = ctx.input.uiPressed or leftHeld and not self.prevLeft -- 465
 	end -- 465
-	local rightClick = ____temp_24 -- 463
-	self.prevLeft = leftHeld -- 466
-	self.prevRight = rightHeld -- 467
-	local move = 0 -- 469
-	local confirm = false -- 470
-	local cancel = false -- 471
-	if sim ~= nil and (sim.move ~= nil or sim.confirm ~= nil or sim.cancel ~= nil) then -- 471
-		move = sim.move or 0 -- 474
-		confirm = sim.confirm == true -- 475
-		cancel = sim.cancel == true -- 476
-	else -- 476
-		if ctx.input.navLeft or ctx.input.navPrevTab then -- 476
-			move = move - 1 -- 478
-		end -- 478
-		if ctx.input.navRight or ctx.input.navNextTab then -- 478
-			move = move + 1 -- 479
-		end -- 479
-		if ctx.input.craftConfirm or ctx.input.navConfirm then -- 479
-			confirm = true -- 480
-		end -- 480
-		if ctx.input.craftCancel or ctx.input.navBack then -- 480
-			cancel = true -- 481
+	local click = ____temp_21 -- 463
+	local ____temp_24 -- 466
+	if (sim and sim.rightClick) ~= nil then -- 466
+		____temp_24 = sim.rightClick -- 467
+	else -- 467
+		____temp_24 = ctx.input.uiRightPressed or rightHeld and not self.prevRight -- 468
+	end -- 468
+	local rightClick = ____temp_24 -- 466
+	self.prevLeft = leftHeld -- 469
+	self.prevRight = rightHeld -- 470
+	local move = 0 -- 472
+	local confirm = false -- 473
+	local cancel = false -- 474
+	if sim ~= nil and (sim.move ~= nil or sim.confirm ~= nil or sim.cancel ~= nil) then -- 474
+		move = sim.move or 0 -- 477
+		confirm = sim.confirm == true -- 478
+		cancel = sim.cancel == true -- 479
+	else -- 479
+		if ctx.input.navLeft or ctx.input.navPrevTab then -- 479
+			move = move - 1 -- 481
 		end -- 481
-	end -- 481
-	local ptr = Vec2(ptrX, ptrY) -- 485
-	local hitClose = inside and self.closeBox:containsPoint(ptr) -- 486
-	if cancel or rightClick or click and hitClose then -- 486
-		self:submitIntent(ctx.p, {kind = "craftClose"}) -- 488
-		return -- 489
-	end -- 489
-	local count = #bench.recipes -- 492
-	if count == 0 then -- 492
-		return -- 494
-	end -- 494
-	local rawDx = useUiPtr and ctx.input.uiDx or ctx.input.mdx -- 497
-	local rawDy = useUiPtr and ctx.input.uiDy or ctx.input.mdy -- 498
-	local pointerMoved = (sim and sim.pointerX) ~= nil or not touchMode and inside and math.abs(rawDx) + math.abs(rawDy) >= ctx.uiScale -- 499
-	local hitCard = -1 -- 501
-	if inside then -- 501
-		local i = 0 -- 503
-		do -- 503
-			i = 0 -- 504
-			while i < #self.cardBoxes do -- 504
-				if self.cardBoxes[i + 1]:containsPoint(ptr) then -- 504
-					hitCard = i -- 506
-					break -- 507
-				end -- 507
-				i = i + 1 -- 504
-			end -- 504
-		end -- 504
-	end -- 504
-	if move ~= 0 then -- 504
-		self.pointerActive = false -- 513
-		self.selectedIdx = (self.selectedIdx + move + count) % count -- 514
-	elseif pointerMoved and hitCard >= 0 then -- 514
-		self.pointerActive = true -- 516
-		self.selectedIdx = hitCard -- 517
-	end -- 517
-	local triggerConfirm = confirm or click and hitCard >= 0 -- 520
-	if not triggerConfirm then -- 520
-		return -- 522
-	end -- 522
-	if click and hitCard >= 0 then -- 522
-		self.selectedIdx = hitCard -- 525
+		if ctx.input.navRight or ctx.input.navNextTab then -- 481
+			move = move + 1 -- 482
+		end -- 482
+		if ctx.input.craftConfirm or ctx.input.navConfirm then -- 482
+			confirm = true -- 483
+		end -- 483
+		if ctx.input.craftCancel or ctx.input.navBack then -- 483
+			cancel = true -- 484
+		end -- 484
+	end -- 484
+	local ptr = Vec2(ptrX, ptrY) -- 488
+	local hitClose = inside and self.closeBox:containsPoint(ptr) -- 489
+	if cancel or rightClick or not justOpened and click and hitClose then -- 489
+		self:submitIntent(ctx.p, {kind = "craftClose"}) -- 491
+		return -- 492
+	end -- 492
+	local count = #bench.recipes -- 495
+	if count == 0 then -- 495
+		return -- 497
+	end -- 497
+	local rawDx = useUiPtr and ctx.input.uiDx or ctx.input.mdx -- 500
+	local rawDy = useUiPtr and ctx.input.uiDy or ctx.input.mdy -- 501
+	local pointerMoved = (sim and sim.pointerX) ~= nil or not touchMode and inside and math.abs(rawDx) + math.abs(rawDy) >= ctx.uiScale -- 502
+	local hitCard = -1 -- 504
+	if inside then -- 504
+		local i = 0 -- 506
+		do -- 506
+			i = 0 -- 507
+			while i < #self.cardBoxes do -- 507
+				if self.cardBoxes[i + 1]:containsPoint(ptr) then -- 507
+					hitCard = i -- 509
+					break -- 510
+				end -- 510
+				i = i + 1 -- 507
+			end -- 507
+		end -- 507
+	end -- 507
+	if move ~= 0 then -- 507
+		self.pointerActive = false -- 516
+		self.selectedIdx = (self.selectedIdx + move + count) % count -- 517
+	elseif pointerMoved and hitCard >= 0 then -- 517
+		self.pointerActive = true -- 519
+		self.selectedIdx = hitCard -- 520
+	end -- 520
+	local triggerConfirm = confirm or click and hitCard >= 0 -- 523
+	if justOpened or not triggerConfirm then -- 523
+		return -- 525
 	end -- 525
-	if self.handoverRemaining > 0.05 then -- 525
-		return -- 530
-	end -- 530
-	local recipe = bench.recipes[self.selectedIdx + 1] -- 533
-	if recipe == nil then -- 533
-		return -- 535
-	end -- 535
-	if recipe.crafted then -- 535
-		if bench.equippedWeapon ~= recipe.id then -- 535
-			self:submitIntent(ctx.p, {kind = "craftEquip", weaponId = recipe.id}) -- 540
-		end -- 540
-		return -- 542
-	end -- 542
-	if self.pendingRecipeId == recipe.id then -- 542
-		return -- 547
-	end -- 547
-	local missing = collectMissingMaterials(recipe, bench.inventory) -- 551
-	if #missing > 0 then -- 551
-		self.missingList = missing -- 553
-		self.missingFlashT = 0.55 -- 554
-		ctx.audio:playOnce( -- 555
-			(((("fe02:craft_lack:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. recipe.id) .. ":") .. tostring(ctx.p.ticks), -- 556
-			"sfx", -- 557
-			"assets/audio/combat/craft_insufficient.wav", -- 558
-			0.76, -- 559
-			"craft:insufficient:" .. recipe.id, -- 560
-			ctx.p.ticks -- 561
-		) -- 561
-		return -- 563
-	end -- 563
-	self.missingList = {} -- 566
-	self.missingFlashT = 0 -- 567
-	self.pendingRecipeId = recipe.id -- 568
-	self.pendingFirstCraftAtSubmit = not bench.firstCraftDone -- 569
-	self.requestSeq = self.requestSeq + 1 -- 570
-	local requestId = (((("craft:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. recipe.id) .. ":") .. tostring(self.requestSeq) -- 571
-	local accepted = self:submitIntent(ctx.p, {kind = "craftSubmit", requestId = requestId, recipeId = recipe.id}) -- 572
-	if not accepted then -- 572
-		self.pendingRecipeId = "" -- 578
-	end -- 578
-end -- 437
-function CraftBenchPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 582
-	local bench = ctx.view.craftBench -- 589
-	if not bench.active and self.handoverRemaining <= 0.01 then -- 589
-		return false -- 591
-	end -- 591
-	if not bench.active then -- 591
-		self:drawHandoverOverlay( -- 596
-			uiDraw, -- 596
-			uiInkDraw, -- 596
-			uiArt, -- 596
-			uiGlow, -- 596
-			ctx -- 596
-		) -- 596
-		return false -- 597
-	end -- 597
-	local appear = math.min(1, self.openAnimT) -- 600
-	local layout = self:computeLayout(ctx, #bench.recipes) -- 601
-	local bx = layout.benchX -- 602
-	local by = layout.benchY -- 603
-	local bw = layout.benchW -- 604
-	local bh = layout.benchH -- 605
-	fillVGradRect( -- 608
-		uiDraw, -- 609
-		0, -- 610
-		0, -- 611
-		ctx.uiW, -- 612
-		by + bh + 64, -- 613
-		Color( -- 614
-			12, -- 614
-			10, -- 614
-			10, -- 614
-			math.floor(168 * appear + 0.5) -- 614
-		), -- 614
-		Color(12, 10, 10, 0) -- 615
-	) -- 615
-	self:drawWoodenBenchBody( -- 619
-		uiDraw, -- 619
-		uiInkDraw, -- 619
-		uiArt, -- 619
-		uiGlow, -- 619
-		bx, -- 619
-		by, -- 619
-		bw, -- 619
-		bh, -- 619
-		appear -- 619
-	) -- 619
-	ctx.texts:put( -- 622
-		"md", -- 622
-		"安全工台 · 改制鸟铳", -- 622
-		bx + 54, -- 622
-		by + bh - 26, -- 622
-		toColor(PALETTE.amberCore), -- 622
-		0, -- 622
-		0.5, -- 622
-		"Left", -- 622
-		2, -- 622
-		0.96 * appear, -- 622
-		0.08 -- 622
+	if click and hitCard >= 0 then -- 525
+		self.selectedIdx = hitCard -- 528
+	end -- 528
+	if self.handoverRemaining > 0.05 then -- 528
+		return -- 533
+	end -- 533
+	local recipe = bench.recipes[self.selectedIdx + 1] -- 536
+	if recipe == nil then -- 536
+		return -- 538
+	end -- 538
+	if recipe.crafted then -- 538
+		if bench.equippedWeapon ~= recipe.id then -- 538
+			self:submitIntent(ctx.p, {kind = "craftEquip", weaponId = recipe.id}) -- 543
+		end -- 543
+		return -- 545
+	end -- 545
+	if self.pendingRecipeId == recipe.id then -- 545
+		return -- 550
+	end -- 550
+	local missing = collectMissingMaterials(recipe, bench.inventory) -- 554
+	if #missing > 0 then -- 554
+		self.missingList = missing -- 556
+		self.missingFlashT = 0.55 -- 557
+		ctx.audio:playOnce( -- 558
+			(((("fe02:craft_lack:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. recipe.id) .. ":") .. tostring(ctx.p.ticks), -- 559
+			"sfx", -- 560
+			"assets/audio/combat/craft_insufficient.wav", -- 561
+			0.76, -- 562
+			"craft:insufficient:" .. recipe.id, -- 563
+			ctx.p.ticks -- 564
+		) -- 564
+		return -- 566
+	end -- 566
+	self.missingList = {} -- 569
+	self.missingFlashT = 0 -- 570
+	self.pendingRecipeId = recipe.id -- 571
+	self.pendingFirstCraftAtSubmit = not bench.firstCraftDone -- 572
+	self.requestSeq = self.requestSeq + 1 -- 573
+	local requestId = (((("craft:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. recipe.id) .. ":") .. tostring(self.requestSeq) -- 574
+	local accepted = self:submitIntent(ctx.p, {kind = "craftSubmit", requestId = requestId, recipeId = recipe.id}) -- 575
+	if not accepted then -- 575
+		self.pendingRecipeId = "" -- 581
+	end -- 581
+end -- 440
+function CraftBenchPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 585
+	local bench = ctx.view.craftBench -- 592
+	if not bench.active and self.handoverRemaining <= 0.01 then -- 592
+		return false -- 594
+	end -- 594
+	if not bench.active then -- 594
+		self:drawHandoverOverlay( -- 599
+			uiDraw, -- 599
+			uiInkDraw, -- 599
+			uiArt, -- 599
+			uiGlow, -- 599
+			ctx -- 599
+		) -- 599
+		return false -- 600
+	end -- 600
+	local appear = math.min(1, self.openAnimT) -- 603
+	local layout = self:computeLayout(ctx, #bench.recipes) -- 604
+	local bx = layout.benchX -- 605
+	local by = layout.benchY -- 606
+	local bw = layout.benchW -- 607
+	local bh = layout.benchH -- 608
+	fillVGradRect( -- 611
+		uiDraw, -- 612
+		0, -- 613
+		0, -- 614
+		ctx.uiW, -- 615
+		by + bh + 64, -- 616
+		Color( -- 617
+			12, -- 617
+			10, -- 617
+			10, -- 617
+			math.floor(168 * appear + 0.5) -- 617
+		), -- 617
+		Color(12, 10, 10, 0) -- 618
+	) -- 618
+	self:drawWoodenBenchBody( -- 622
+		uiDraw, -- 622
+		uiInkDraw, -- 622
+		uiArt, -- 622
+		uiGlow, -- 622
+		bx, -- 622
+		by, -- 622
+		bw, -- 622
+		bh, -- 622
+		appear -- 622
 	) -- 622
-	drawHairline( -- 623
-		uiInkDraw, -- 623
-		uiArt, -- 623
-		"cb_head_line", -- 623
-		bx + bw * 0.5, -- 623
-		by + bh - 46, -- 623
-		bw - 36, -- 623
-		PALETTE.amberDim, -- 623
-		0.55 * appear, -- 623
-		false, -- 623
-		2 -- 623
-	) -- 623
-	local hoverX = (ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 625
-	local hoverY = (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 626
-	local closeHover = (ctx.input.uiInside or ctx.input.inside) and self.closeBox:containsPoint(Vec2(hoverX, hoverY)) -- 627
-	uiInkDraw:drawRect( -- 628
-		self.closeBox, -- 629
-		Color( -- 630
-			24, -- 630
-			18, -- 630
-			16, -- 630
-			math.floor((closeHover and 215 or 155) * appear + 0.5) -- 630
-		), -- 630
-		0.9, -- 631
-		toColor(closeHover and PALETTE.amberCore or PALETTE.silkDim, 185 * appear) -- 632
-	) -- 632
-	local closeText = ctx.input:isGamepadMode() and getActiveTarget():keyTagFor("back", "gamepad", ctx.input.gamepadLayout) .. " 收起" or "收起" -- 634
-	ctx.texts:put( -- 637
-		"xs", -- 638
-		closeText, -- 639
-		self.closeBox.x + self.closeBox.width * 0.5, -- 640
-		self.closeBox.y + self.closeBox.height * 0.5, -- 641
-		toColor(closeHover and PALETTE.textBright or PALETTE.textMid), -- 642
-		0.5, -- 643
-		0.5, -- 644
-		"Center", -- 645
-		1.4, -- 646
-		0.95 * appear, -- 647
-		0.06 -- 648
-	) -- 648
-	self:drawTableMaterials( -- 652
-		uiDraw, -- 652
-		uiInkDraw, -- 652
-		uiArt, -- 652
-		ctx, -- 652
-		bench, -- 652
-		bx + 18, -- 652
-		by + 22, -- 652
-		layout.matW - 14, -- 652
-		bh - 76, -- 652
-		appear -- 652
-	) -- 652
-	local i = 0 -- 655
-	do -- 655
-		i = 0 -- 656
-		while i < #bench.recipes and i < #self.cardBoxes do -- 656
-			self:drawRecipeCard( -- 657
-				uiDraw, -- 658
-				uiInkDraw, -- 659
-				uiArt, -- 660
-				uiGlow, -- 661
-				ctx, -- 662
-				bench, -- 663
-				bench.recipes[i + 1], -- 664
-				self.cardBoxes[i + 1], -- 665
-				i == self.selectedIdx, -- 666
-				appear -- 667
-			) -- 667
-			i = i + 1 -- 656
-		end -- 656
-	end -- 656
-	if self.handoverRemaining > 0.01 then -- 656
-		self:drawHandoverOverlay( -- 673
-			uiDraw, -- 673
-			uiInkDraw, -- 673
-			uiArt, -- 673
-			uiGlow, -- 673
-			ctx -- 673
-		) -- 673
-	end -- 673
-	return true -- 676
-end -- 582
-function CraftBenchPlugin.prototype.drawWoodenBenchBody(self, uiDraw, uiInkDraw, uiArt, uiGlow, bx, by, bw, bh, appear) -- 679
-	uiDraw:drawRect( -- 691
-		Rect(bx, by, bw, bh), -- 691
-		Color( -- 691
-			WOOD_BODY.r, -- 691
-			WOOD_BODY.g, -- 691
-			WOOD_BODY.b, -- 691
-			math.floor(244 * appear + 0.5) -- 691
-		), -- 691
-		1.4, -- 691
-		toColor(PALETTE.amberDim, 190 * appear) -- 691
-	) -- 691
-	uiArt:tryPlacePath( -- 692
-		"assets/art/tex_diorama_ming.clip|ming_timber", -- 692
-		"cb_wood_tex", -- 692
-		bx + bw * 0.5, -- 692
-		by + bh * 0.5, -- 692
-		bw - 4, -- 692
-		bh - 12, -- 692
-		{ -- 692
-			anchorX = 0.5, -- 693
-			anchorY = 0.5, -- 694
-			color = Color(172, 132, 98, 255), -- 695
-			opacity = 0.34 * appear, -- 696
-			smooth = true, -- 697
-			layer = 0 -- 698
-		} -- 698
-	) -- 698
-	uiDraw:drawRect( -- 701
-		Rect(bx - 8, by + bh - 10, bw + 16, 14), -- 701
-		Color( -- 701
-			WOOD_TOP.r, -- 701
-			WOOD_TOP.g, -- 701
-			WOOD_TOP.b, -- 701
-			math.floor(250 * appear + 0.5) -- 701
-		), -- 701
-		1, -- 701
-		WOOD_EDGE -- 701
+	ctx.texts:put( -- 625
+		"md", -- 625
+		"安全工台 · 改制鸟铳", -- 625
+		bx + 54, -- 625
+		by + bh - 26, -- 625
+		toColor(PALETTE.amberCore), -- 625
+		0, -- 625
+		0.5, -- 625
+		"Left", -- 625
+		2, -- 625
+		0.96 * appear, -- 625
+		0.08 -- 625
+	) -- 625
+	drawHairline( -- 626
+		uiInkDraw, -- 626
+		uiArt, -- 626
+		"cb_head_line", -- 626
+		bx + bw * 0.5, -- 626
+		by + bh - 46, -- 626
+		bw - 36, -- 626
+		PALETTE.amberDim, -- 626
+		0.55 * appear, -- 626
+		false, -- 626
+		2 -- 626
+	) -- 626
+	local hoverX = (ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 628
+	local hoverY = (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 629
+	local closeHover = (ctx.input.uiInside or ctx.input.inside) and self.closeBox:containsPoint(Vec2(hoverX, hoverY)) -- 630
+	uiInkDraw:drawRect( -- 631
+		self.closeBox, -- 632
+		Color( -- 633
+			24, -- 633
+			18, -- 633
+			16, -- 633
+			math.floor((closeHover and 215 or 155) * appear + 0.5) -- 633
+		), -- 633
+		0.9, -- 634
+		toColor(closeHover and PALETTE.amberCore or PALETTE.silkDim, 185 * appear) -- 635
+	) -- 635
+	local closeText = ctx.input:isGamepadMode() and getActiveTarget():keyTagFor("back", "gamepad", ctx.input.gamepadLayout) .. " 收起" or "收起" -- 637
+	ctx.texts:put( -- 640
+		"xs", -- 641
+		closeText, -- 642
+		self.closeBox.x + self.closeBox.width * 0.5, -- 643
+		self.closeBox.y + self.closeBox.height * 0.5, -- 644
+		toColor(closeHover and PALETTE.textBright or PALETTE.textMid), -- 645
+		0.5, -- 646
+		0.5, -- 647
+		"Center", -- 648
+		1.4, -- 649
+		0.95 * appear, -- 650
+		0.06 -- 651
+	) -- 651
+	self:drawTableMaterials( -- 655
+		uiDraw, -- 655
+		uiInkDraw, -- 655
+		uiArt, -- 655
+		ctx, -- 655
+		bench, -- 655
+		bx + 18, -- 655
+		by + 22, -- 655
+		layout.matW - 14, -- 655
+		bh - 76, -- 655
+		appear -- 655
+	) -- 655
+	local i = 0 -- 658
+	do -- 658
+		i = 0 -- 659
+		while i < #bench.recipes and i < #self.cardBoxes do -- 659
+			self:drawRecipeCard( -- 660
+				uiDraw, -- 661
+				uiInkDraw, -- 662
+				uiArt, -- 663
+				uiGlow, -- 664
+				ctx, -- 665
+				bench, -- 666
+				bench.recipes[i + 1], -- 667
+				self.cardBoxes[i + 1], -- 668
+				i == self.selectedIdx, -- 669
+				appear -- 670
+			) -- 670
+			i = i + 1 -- 659
+		end -- 659
+	end -- 659
+	if self.handoverRemaining > 0.01 then -- 659
+		self:drawHandoverOverlay( -- 676
+			uiDraw, -- 676
+			uiInkDraw, -- 676
+			uiArt, -- 676
+			uiGlow, -- 676
+			ctx -- 676
+		) -- 676
+	end -- 676
+	return true -- 679
+end -- 585
+function CraftBenchPlugin.prototype.drawWoodenBenchBody(self, uiDraw, uiInkDraw, uiArt, uiGlow, bx, by, bw, bh, appear) -- 682
+	uiDraw:drawRect( -- 694
+		Rect(bx, by, bw, bh), -- 694
+		Color( -- 694
+			WOOD_BODY.r, -- 694
+			WOOD_BODY.g, -- 694
+			WOOD_BODY.b, -- 694
+			math.floor(244 * appear + 0.5) -- 694
+		), -- 694
+		1.4, -- 694
+		toColor(PALETTE.amberDim, 190 * appear) -- 694
+	) -- 694
+	uiArt:tryPlacePath( -- 695
+		"assets/art/tex_diorama_ming.clip|ming_timber", -- 695
+		"cb_wood_tex", -- 695
+		bx + bw * 0.5, -- 695
+		by + bh * 0.5, -- 695
+		bw - 4, -- 695
+		bh - 12, -- 695
+		{ -- 695
+			anchorX = 0.5, -- 696
+			anchorY = 0.5, -- 697
+			color = Color(172, 132, 98, 255), -- 698
+			opacity = 0.34 * appear, -- 699
+			smooth = true, -- 700
+			layer = 0 -- 701
+		} -- 701
 	) -- 701
-	uiInkDraw:drawSegment( -- 702
-		Vec2(bx - 6, by + bh + 3), -- 702
-		Vec2(bx + bw + 6, by + bh + 3), -- 702
-		1.2, -- 702
-		toColor(PALETTE.amberCore, 115 * appear) -- 702
-	) -- 702
 	uiDraw:drawRect( -- 704
-		Rect(bx + 18, by - 26, 22, 26), -- 704
+		Rect(bx - 8, by + bh - 10, bw + 16, 14), -- 704
 		Color( -- 704
-			WOOD_DARK.r, -- 704
-			WOOD_DARK.g, -- 704
-			WOOD_DARK.b, -- 704
-			math.floor(235 * appear + 0.5) -- 704
-		) -- 704
+			WOOD_TOP.r, -- 704
+			WOOD_TOP.g, -- 704
+			WOOD_TOP.b, -- 704
+			math.floor(250 * appear + 0.5) -- 704
+		), -- 704
+		1, -- 704
+		WOOD_EDGE -- 704
 	) -- 704
-	uiDraw:drawRect( -- 705
-		Rect(bx + bw - 40, by - 26, 22, 26), -- 705
-		Color( -- 705
-			WOOD_DARK.r, -- 705
-			WOOD_DARK.g, -- 705
-			WOOD_DARK.b, -- 705
-			math.floor(235 * appear + 0.5) -- 705
-		) -- 705
+	uiInkDraw:drawSegment( -- 705
+		Vec2(bx - 6, by + bh + 3), -- 705
+		Vec2(bx + bw + 6, by + bh + 3), -- 705
+		1.2, -- 705
+		toColor(PALETTE.amberCore, 115 * appear) -- 705
 	) -- 705
-	local g = 1 -- 708
-	do -- 708
-		g = 1 -- 709
-		while g <= 4 do -- 709
-			local gy = by + (bh - 50) * (g / 5) -- 710
-			uiDraw:drawSegment( -- 711
-				Vec2(bx + 10, gy), -- 711
-				Vec2(bx + bw - 10, gy), -- 711
-				0.75, -- 711
-				Color( -- 711
-					34, -- 711
-					23, -- 711
-					18, -- 711
-					math.floor(92 * appear + 0.5) -- 711
-				) -- 711
-			) -- 711
-			g = g + 1 -- 709
-		end -- 709
-	end -- 709
-	local lx = bx + 28 -- 715
-	local ly = by + bh - 24 -- 716
-	uiArt:tryPlace( -- 717
-		"prop_lantern", -- 717
-		"cb_lantern", -- 717
-		lx, -- 717
-		ly, -- 717
-		20, -- 717
-		26, -- 717
-		{opacity = 0.94 * appear, layer = 4} -- 717
-	) -- 717
-	local pulse = 0.88 + 0.12 * math.sin(self.animTime * 2.8) -- 718
-	fillRadialGlow( -- 719
-		uiGlow, -- 720
-		lx + 10, -- 721
-		ly - 10, -- 722
-		260 * pulse, -- 723
-		180 * pulse, -- 724
-		Color( -- 725
-			238, -- 725
-			198, -- 725
-			128, -- 725
-			math.floor(38 * appear + 0.5) -- 725
-		), -- 725
-		Color(238, 180, 92, 0), -- 726
-		16 -- 727
-	) -- 727
-end -- 679
-function CraftBenchPlugin.prototype.drawTableMaterials(self, uiDraw, uiInkDraw, uiArt, ctx, bench, x, y, w, h, appear) -- 731
-	uiDraw:drawRect( -- 743
-		Rect(x, y, w, h), -- 743
-		Color( -- 743
-			26, -- 743
-			20, -- 743
-			17, -- 743
-			math.floor(188 * appear + 0.5) -- 743
-		), -- 743
-		0.9, -- 743
-		toColor(PALETTE.amberDim, 130 * appear) -- 743
-	) -- 743
-	drawFiligreeCorners( -- 744
-		uiInkDraw, -- 744
-		uiArt, -- 744
-		"cb_mat_frame", -- 744
-		x + 3, -- 744
-		y + 3, -- 744
-		w - 6, -- 744
-		h - 6, -- 744
-		PALETTE.amberDim, -- 744
-		0.48 * appear, -- 744
-		16, -- 744
-		false, -- 744
-		2 -- 744
-	) -- 744
-	ctx.texts:put( -- 746
-		"xs", -- 746
-		"案边持有", -- 746
-		x + 12, -- 746
-		y + h - 18, -- 746
-		toColor(PALETTE.amberCore), -- 746
-		0, -- 746
-		0.5, -- 746
-		"Left", -- 746
-		1.4, -- 746
-		0.92 * appear, -- 746
-		0.06 -- 746
+	uiDraw:drawRect( -- 707
+		Rect(bx + 18, by - 26, 22, 26), -- 707
+		Color( -- 707
+			WOOD_DARK.r, -- 707
+			WOOD_DARK.g, -- 707
+			WOOD_DARK.b, -- 707
+			math.floor(235 * appear + 0.5) -- 707
+		) -- 707
+	) -- 707
+	uiDraw:drawRect( -- 708
+		Rect(bx + bw - 40, by - 26, 22, 26), -- 708
+		Color( -- 708
+			WOOD_DARK.r, -- 708
+			WOOD_DARK.g, -- 708
+			WOOD_DARK.b, -- 708
+			math.floor(235 * appear + 0.5) -- 708
+		) -- 708
+	) -- 708
+	local g = 1 -- 711
+	do -- 711
+		g = 1 -- 712
+		while g <= 4 do -- 712
+			local gy = by + (bh - 50) * (g / 5) -- 713
+			uiDraw:drawSegment( -- 714
+				Vec2(bx + 10, gy), -- 714
+				Vec2(bx + bw - 10, gy), -- 714
+				0.75, -- 714
+				Color( -- 714
+					34, -- 714
+					23, -- 714
+					18, -- 714
+					math.floor(92 * appear + 0.5) -- 714
+				) -- 714
+			) -- 714
+			g = g + 1 -- 712
+		end -- 712
+	end -- 712
+	local lx = bx + 28 -- 718
+	local ly = by + bh - 24 -- 719
+	uiArt:tryPlace( -- 720
+		"prop_lantern", -- 720
+		"cb_lantern", -- 720
+		lx, -- 720
+		ly, -- 720
+		20, -- 720
+		26, -- 720
+		{opacity = 0.94 * appear, layer = 4} -- 720
+	) -- 720
+	local pulse = 0.88 + 0.12 * math.sin(self.animTime * 2.8) -- 721
+	fillRadialGlow( -- 722
+		uiGlow, -- 723
+		lx + 10, -- 724
+		ly - 10, -- 725
+		260 * pulse, -- 726
+		180 * pulse, -- 727
+		Color( -- 728
+			238, -- 728
+			198, -- 728
+			128, -- 728
+			math.floor(38 * appear + 0.5) -- 728
+		), -- 728
+		Color(238, 180, 92, 0), -- 729
+		16 -- 730
+	) -- 730
+end -- 682
+function CraftBenchPlugin.prototype.drawTableMaterials(self, uiDraw, uiInkDraw, uiArt, ctx, bench, x, y, w, h, appear) -- 734
+	uiDraw:drawRect( -- 746
+		Rect(x, y, w, h), -- 746
+		Color( -- 746
+			26, -- 746
+			20, -- 746
+			17, -- 746
+			math.floor(188 * appear + 0.5) -- 746
+		), -- 746
+		0.9, -- 746
+		toColor(PALETTE.amberDim, 130 * appear) -- 746
 	) -- 746
-	uiInkDraw:drawSegment( -- 747
-		Vec2(x + 10, y + h - 32), -- 747
-		Vec2(x + w - 10, y + h - 32), -- 747
-		0.75, -- 747
-		toColor(PALETTE.amberDim, 115 * appear) -- 747
+	drawFiligreeCorners( -- 747
+		uiInkDraw, -- 747
+		uiArt, -- 747
+		"cb_mat_frame", -- 747
+		x + 3, -- 747
+		y + 3, -- 747
+		w - 6, -- 747
+		h - 6, -- 747
+		PALETTE.amberDim, -- 747
+		0.48 * appear, -- 747
+		16, -- 747
+		false, -- 747
+		2 -- 747
 	) -- 747
-	local keys = sortedMaterialKeys(bench.inventory, bench.recipes) -- 749
-	local i = 0 -- 750
-	do -- 750
-		i = 0 -- 751
-		while i < #keys and i < 4 do -- 751
-			local mat = keys[i + 1] -- 752
-			local count = bench.inventory[mat] or 0 -- 753
-			local isMissing = self.missingFlashT > 0.02 and __TS__ArrayIndexOf(self.missingList, mat) >= 0 -- 754
-			local shake = isMissing and math.sin(self.animTime * 54) * 3.5 or 0 -- 755
-			local rowY = y + h - 62 - i * 48 -- 756
-			if isMissing then -- 756
-				uiDraw:drawRect( -- 759
-					Rect(x + 6 + shake, rowY - 18, w - 12, 38), -- 759
-					toColor(PALETTE.rougeSoft, 145 * appear), -- 759
-					1, -- 759
-					toColor(PALETTE.crimsonCore, 220 * appear) -- 759
-				) -- 759
-			end -- 759
-			local matClip = (mat == "bell_tally" or mat == "bell") and "pickup_bell" or (mat == "scrap" and "pickup_scrap" or (mat == "wedge" and "pickup_wedge" or (mat == "ammo" and "pickup_ammo" or "pickup_wood"))) -- 763
-			local shown = math.max( -- 768
-				1, -- 768
-				math.min(3, count) -- 768
-			) -- 768
-			local t = 0 -- 769
-			do -- 769
-				t = 0 -- 770
-				while t < shown do -- 770
-					do -- 770
-						local tx = x + 22 + t * 19 + shake -- 771
-						local filled = t < count -- 772
-						if uiArt:tryPlacePath( -- 772
-							"assets/art/props_ming.clip|" .. matClip, -- 773
-							(("cb_mat_" .. mat) .. "_") .. tostring(t), -- 773
-							tx, -- 773
-							rowY, -- 773
-							20, -- 773
-							20, -- 773
-							{ -- 773
-								anchorX = 0.5, -- 774
-								anchorY = 0.5, -- 775
-								preserveAspect = true, -- 776
-								color = filled and Color(255, 255, 255, 255) or Color(138, 134, 128, 255), -- 777
-								opacity = (filled and 0.96 or 0.34) * appear, -- 778
-								layer = 3 -- 779
-							} -- 779
-						) then -- 779
-							goto __continue104 -- 781
-						end -- 781
-						if mat == "bell_tally" or mat == "bell" then -- 781
-							drawReloadPatternGlyph( -- 784
-								uiInkDraw, -- 785
-								tx, -- 786
-								rowY, -- 787
-								7.5, -- 788
-								"echo", -- 789
-								filled and PALETTE.amberCore or PALETTE.silkDim, -- 790
-								(filled and 0.96 or 0.38) * appear -- 791
-							) -- 791
-						else -- 791
-							local col = filled and PALETTE.amber or PALETTE.silkDim -- 794
-							uiInkDraw:drawRect( -- 795
-								Rect(tx - 4, rowY - 10, 8, 20), -- 796
-								filled and toColor(col, 195 * appear) or Color(0, 0, 0, 0), -- 797
-								1, -- 798
-								toColor(filled and PALETTE.amberCore or PALETTE.silkDim, (filled and 230 or 120) * appear) -- 799
-							) -- 799
-							if filled then -- 799
-								uiInkDraw:drawSegment( -- 802
-									Vec2(tx - 2, rowY + 3), -- 802
-									Vec2(tx + 2, rowY + 3), -- 802
-									0.9, -- 802
-									toColor(PALETTE.xuanInk, 185 * appear) -- 802
-								) -- 802
-								uiInkDraw:drawSegment( -- 803
-									Vec2(tx - 2, rowY - 3), -- 803
-									Vec2(tx + 2, rowY - 3), -- 803
-									0.9, -- 803
-									toColor(PALETTE.xuanInk, 185 * appear) -- 803
-								) -- 803
-							end -- 803
-						end -- 803
-					end -- 803
-					::__continue104:: -- 803
-					t = t + 1 -- 770
-				end -- 770
-			end -- 770
-			ctx.texts:put( -- 808
-				"xs", -- 809
-				materialLabel(mat), -- 810
-				x + 86 + shake, -- 811
-				rowY + 5, -- 812
-				toColor(isMissing and PALETTE.crimsonCore or PALETTE.textBright), -- 813
-				0, -- 814
-				0.5, -- 815
-				"Left", -- 816
-				0.8, -- 817
-				0.95 * appear, -- 818
-				0.06 -- 819
-			) -- 819
-			ctx.texts:put( -- 821
-				"xs", -- 822
-				"存 " .. tostring(count), -- 823
-				x + 86 + shake, -- 824
-				rowY - 11, -- 825
-				toColor(isMissing and PALETTE.crimsonCore or (count > 0 and PALETTE.amberCore or PALETTE.textDim)), -- 826
-				0, -- 827
-				0.5, -- 828
-				"Left", -- 829
-				0.8, -- 830
-				0.88 * appear, -- 831
-				0.06 -- 832
-			) -- 832
-			i = i + 1 -- 751
-		end -- 751
-	end -- 751
-	local eqName = self:resolveWeaponName(bench, bench.equippedWeapon) -- 837
-	uiInkDraw:drawSegment( -- 838
-		Vec2(x + 10, y + 32), -- 838
-		Vec2(x + w - 10, y + 32), -- 838
-		0.75, -- 838
-		toColor(PALETTE.amberDim, 105 * appear) -- 838
-	) -- 838
-	ctx.texts:put( -- 839
-		"xs", -- 839
-		"现佩：" .. eqName, -- 839
-		x + 12, -- 839
-		y + 16, -- 839
-		toColor(PALETTE.textMid), -- 839
-		0, -- 839
-		0.5, -- 839
-		"Left", -- 839
-		0.8, -- 839
-		0.9 * appear, -- 839
-		0.06 -- 839
-	) -- 839
-end -- 731
-function CraftBenchPlugin.prototype.resolveWeaponName(self, bench, weaponId) -- 842
-	local i = 0 -- 843
-	do -- 843
-		i = 0 -- 844
-		while i < #bench.recipes do -- 844
-			if bench.recipes[i + 1].id == weaponId then -- 844
-				return bench.recipes[i + 1].name -- 846
-			end -- 846
-			i = i + 1 -- 844
-		end -- 844
-	end -- 844
-	return "旧制鸟铳" -- 849
-end -- 842
-function CraftBenchPlugin.prototype.drawRecipeCard(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, bench, recipe, box, selected, appear) -- 852
-	local missing = collectMissingMaterials(recipe, bench.inventory) -- 864
-	local canCraft = not recipe.crafted and #missing == 0 -- 865
-	local equipped = bench.equippedWeapon == recipe.id -- 866
-	local isPending = self.pendingRecipeId == recipe.id -- 867
-	local highlightMissing = selected and self.missingFlashT > 0.02 and #missing > 0 -- 868
-	if not uiArt:tryPlace( -- 868
-		"ink_song_paper", -- 871
-		"cb_card_" .. recipe.id, -- 871
-		box.x + box.width * 0.5, -- 871
-		box.y + box.height * 0.5, -- 871
-		box.width, -- 871
-		box.height, -- 871
-		{opacity = (selected and 0.96 or 0.84) * appear, layer = 1} -- 871
-	) then -- 871
-		uiDraw:drawRect( -- 872
-			box, -- 872
-			toColor(PALETTE.xuanPaper, (selected and 242 or 212) * appear) -- 872
-		) -- 872
-	end -- 872
-	local borderCol = highlightMissing and PALETTE.rouge or (selected and PALETTE.xuanInk or PALETTE.xuanInkSub) -- 875
-	drawFiligreeCorners( -- 878
-		uiInkDraw, -- 878
-		uiArt, -- 878
-		"cb_cf_" .. recipe.id, -- 878
-		box.x + 5, -- 878
-		box.y + 5, -- 878
-		box.width - 10, -- 878
-		box.height - 10, -- 878
-		borderCol, -- 878
-		(selected and 0.88 or 0.46) * appear, -- 878
-		18, -- 878
-		true, -- 878
-		2 -- 878
-	) -- 878
-	if selected then -- 878
-		drawSilkRibbon( -- 881
-			uiDraw, -- 881
-			uiArt, -- 881
-			"cb_sel_rib_" .. recipe.id, -- 881
-			box.x + box.width * 0.5, -- 881
-			box.y + box.height - 26, -- 881
-			box.width - 14, -- 881
-			30, -- 881
-			PALETTE.amberDim, -- 881
-			0.24 * appear, -- 881
-			2 -- 881
-		) -- 881
-	end -- 881
-	local topY = box.y + box.height - 26 -- 885
-	drawBlossomDot( -- 886
-		uiInkDraw, -- 886
-		uiArt, -- 886
-		"cb_dot_" .. recipe.id, -- 886
-		box.x + 18, -- 886
-		topY, -- 886
-		selected and 11 or 7, -- 886
-		selected and PALETTE.rouge or PALETTE.xuanInkSub, -- 886
-		0.92 * appear, -- 886
-		3 -- 886
-	) -- 886
-	ctx.texts:put( -- 887
-		"md", -- 887
-		recipe.name, -- 887
-		box.x + 30, -- 887
-		topY, -- 887
-		toColor(PALETTE.xuanInk), -- 887
-		0, -- 887
-		0.5, -- 887
-		"Left", -- 887
-		1.6, -- 887
-		0.98 * appear, -- 887
-		0 -- 887
-	) -- 887
-	local badge = equipped and "已携" or (recipe.crafted and "已制" or (canCraft and "可制" or "缺料")) -- 889
-	local badgeCol = equipped and PALETTE.rouge or (canCraft and PALETTE.xuanInk or PALETTE.rougeSoft) -- 890
-	ctx.texts:put( -- 891
-		"xs", -- 891
-		badge, -- 891
-		box.x + box.width - 14, -- 891
-		topY, -- 891
-		toColor(badgeCol), -- 891
-		1, -- 891
-		0.5, -- 891
-		"Right", -- 891
-		1, -- 891
-		0.94 * appear, -- 891
-		0 -- 891
-	) -- 891
-	local narrow = box.width < 195 -- 894
-	local miniCx = box.x + (narrow and 36 or 46) -- 895
-	local miniCy = box.y + box.height - 96 -- 896
-	self:drawMiniReloadPreview( -- 897
-		uiInkDraw, -- 897
-		uiGlow, -- 897
-		miniCx, -- 897
-		miniCy, -- 897
-		recipe.enhancedEffect, -- 897
-		appear -- 897
-	) -- 897
-	local infoX = box.x + (narrow and 72 or 90) -- 900
-	local effTitle = recipe.enhancedEffect == "light" and "增强 · 灯纹照亮" or (recipe.enhancedEffect == "echo" and "增强 · 铃纹回声" or "增强 · 推退") -- 901
-	ctx.texts:put( -- 902
-		"xs", -- 902
-		effTitle, -- 902
-		infoX, -- 902
-		box.y + box.height - 64, -- 902
-		toColor(PALETTE.rouge), -- 902
-		0, -- 902
-		0.5, -- 902
-		"Left", -- 902
-		narrow and 0.3 or 0.8, -- 902
-		0.95 * appear, -- 902
-		0 -- 902
-	) -- 902
-	local row = 0 -- 904
-	for mat in pairs(recipe.cost) do -- 905
-		local need = recipe.cost[mat] -- 906
-		local have = bench.inventory[mat] or 0 -- 907
-		local lack = not recipe.crafted and have < need -- 908
-		local ry = box.y + box.height - 90 - row * 22 -- 909
-		local col = lack and PALETTE.rouge or PALETTE.xuanInkSub -- 910
-		local text = ((((materialLabel(mat) .. " ") .. tostring(have)) .. "/") .. tostring(need)) .. (lack and "（缺）" or "") -- 911
-		ctx.texts:put( -- 912
-			"xs", -- 912
-			text, -- 912
-			infoX, -- 912
-			ry, -- 912
-			toColor(col), -- 912
-			0, -- 912
-			0.5, -- 912
-			"Left", -- 912
-			0.6, -- 912
-			0.94 * appear, -- 912
-			0 -- 912
-		) -- 912
-		row = row + 1 -- 913
-	end -- 913
-	local weaponArtPath = recipe.enhancedEffect == "echo" and "assets/art/vfx_craft_art.clip|craft_echo_gun" or (recipe.enhancedEffect == "light" and "assets/art/vfx_craft_art.clip|craft_lantern_gun" or "assets/art/props_ming.clip|pickup_quickbelt") -- 917
-	uiArt:tryPlacePath( -- 922
-		weaponArtPath, -- 922
-		"cb_wpn_art_" .. recipe.id, -- 922
-		box.x + box.width * 0.5, -- 922
-		box.y + 68, -- 922
-		math.min(box.width - 36, 126), -- 922
-		34, -- 922
-		{ -- 922
-			anchorX = 0.5, -- 923
-			anchorY = 0.5, -- 924
-			preserveAspect = true, -- 925
-			smooth = true, -- 926
-			opacity = (selected and 0.96 or 0.78) * appear, -- 927
-			layer = 3 -- 928
-		} -- 928
-	) -- 928
-	local btnRect = Rect(box.x + 14, box.y + 14, box.width - 28, 34) -- 932
-	local btnLabel = equipped and "已佩此铳" or (recipe.crafted and "改佩此铳" or (isPending and "制器中……" or (canCraft and "制成并试握" or "材料不足"))) -- 933
-	local btnBg = equipped and Color( -- 936
-		168, -- 937
-		46, -- 937
-		44, -- 937
-		math.floor(32 * appear + 0.5) -- 937
-	) or (selected and (canCraft or recipe.crafted) and Color( -- 937
-		32, -- 939
-		30, -- 939
-		32, -- 939
-		math.floor(218 * appear + 0.5) -- 939
-	) or Color( -- 939
-		32, -- 940
-		30, -- 940
-		32, -- 940
-		math.floor((highlightMissing and 42 or 24) * appear + 0.5) -- 940
-	)) -- 940
-	local btnTextCol = selected and (canCraft or recipe.crafted) and not equipped and PALETTE.xuanPaper or (highlightMissing and PALETTE.rouge or PALETTE.xuanInk) -- 941
-	uiInkDraw:drawRect( -- 944
-		btnRect, -- 944
-		btnBg, -- 944
-		0.9, -- 944
-		toColor(highlightMissing and PALETTE.rouge or PALETTE.xuanInkSub, 175 * appear) -- 944
-	) -- 944
-	ctx.texts:put( -- 945
-		"sm", -- 946
-		btnLabel, -- 947
-		btnRect.x + btnRect.width * 0.5, -- 948
-		btnRect.y + btnRect.height * 0.5, -- 949
-		toColor(btnTextCol), -- 950
-		0.5, -- 951
-		0.5, -- 952
-		"Center", -- 953
-		1.6, -- 954
-		0.96 * appear, -- 955
-		0 -- 956
-	) -- 956
-end -- 852
-function CraftBenchPlugin.prototype.drawMiniReloadPreview(self, uiInkDraw, uiGlow, cx, cy, effect, appear) -- 961
-	local step = 20 -- 969
-	local samplePath = effect == "light" and ({ -- 970
-		0, -- 970
-		1, -- 970
-		2, -- 970
-		5, -- 970
-		8 -- 970
-	}) or (effect == "echo" and ({ -- 970
-		0, -- 970
-		1, -- 970
-		4, -- 970
-		5, -- 970
-		8 -- 970
-	}) or ({ -- 970
-		0, -- 970
-		3, -- 970
-		6, -- 970
-		7, -- 970
-		8 -- 970
-	})) -- 970
-	local accent = effect == "echo" and PALETTE.rouge or (effect == "light" and PALETTE.amberDim or PALETTE.xuanInk) -- 971
-	uiInkDraw:drawRect( -- 974
-		Rect(cx - 32, cy - 32, 64, 64), -- 974
-		Color( -- 974
-			224, -- 974
-			218, -- 974
-			206, -- 974
-			math.floor(145 * appear + 0.5) -- 974
-		), -- 974
-		0.8, -- 974
-		toColor(PALETTE.xuanInkSub, 120 * appear) -- 974
-	) -- 974
-	local i = 0 -- 975
-	do -- 975
-		i = 0 -- 976
-		while i < #RELOAD_GRID do -- 976
-			local g = RELOAD_GRID[i + 1] -- 977
-			local nx = cx + (g.col - 1) * step -- 978
-			local ny = cy + (g.row - 1) * step -- 979
-			uiInkDraw:drawDot( -- 980
-				Vec2(nx, ny), -- 980
-				1.8, -- 980
-				toColor(PALETTE.xuanInkSub, 130 * appear) -- 980
-			) -- 980
-			i = i + 1 -- 976
-		end -- 976
-	end -- 976
-	do -- 976
-		i = 0 -- 984
-		while i < #samplePath - 1 do -- 984
-			local a = RELOAD_GRID[samplePath[i + 1] + 1] -- 985
-			local b = RELOAD_GRID[samplePath[i + 1 + 1] + 1] -- 986
-			uiInkDraw:drawSegment( -- 987
-				Vec2(cx + (a.col - 1) * step, cy + (a.row - 1) * step), -- 988
-				Vec2(cx + (b.col - 1) * step, cy + (b.row - 1) * step), -- 989
-				1.8, -- 990
-				toColor(accent, 220 * appear) -- 991
-			) -- 991
-			i = i + 1 -- 984
-		end -- 984
-	end -- 984
-	local keyNode = effect == "light" and RELOAD_GRID[3] or (effect == "echo" and RELOAD_GRID[5] or RELOAD_GRID[9]) -- 996
-	local kx = cx + (keyNode.col - 1) * step -- 997
-	local ky = cy + (keyNode.row - 1) * step -- 998
-	drawReloadPatternGlyph( -- 999
-		uiInkDraw, -- 999
-		kx, -- 999
-		ky, -- 999
-		7.5, -- 999
-		effect, -- 999
-		accent, -- 999
-		appear -- 999
-	) -- 999
-	fillRadialGlow( -- 1000
-		uiGlow, -- 1000
-		kx, -- 1000
-		ky, -- 1000
-		14, -- 1000
-		14, -- 1000
-		toColor(PALETTE.amberCore, 45 * appear), -- 1000
-		Color(244, 234, 214, 0), -- 1000
-		10 -- 1000
-	) -- 1000
-end -- 961
-function CraftBenchPlugin.prototype.drawHandoverOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1004
-	local prog = math.max( -- 1011
-		0, -- 1011
-		math.min( -- 1011
-			1, -- 1011
-			1 - self.handoverRemaining / math.max(0.01, self.handoverDuration) -- 1011
-		) -- 1011
-	) -- 1011
-	local fade = prog < 0.14 and prog / 0.14 or (prog > 0.84 and (1 - prog) / 0.16 or 1) -- 1012
-	local cx = ctx.uiW * 0.5 -- 1013
-	local cy = ctx.uiH * 0.68 -- 1014
-	local w = 440 -- 1015
-	local h = 112 -- 1016
-	drawSilkVeil( -- 1018
-		uiDraw, -- 1018
-		uiArt, -- 1018
-		"cb_handover_veil", -- 1018
-		cx, -- 1018
-		cy, -- 1018
-		w + 80, -- 1018
-		h + 28, -- 1018
-		PALETTE.inkWash, -- 1018
-		0.84 * fade, -- 1018
-		0 -- 1018
-	) -- 1018
-	drawHairline( -- 1019
-		uiInkDraw, -- 1019
-		uiArt, -- 1019
-		"cb_handover_top", -- 1019
-		cx, -- 1019
-		cy + h * 0.48, -- 1019
-		w - 30, -- 1019
-		PALETTE.amber, -- 1019
-		0.58 * fade, -- 1019
-		true, -- 1019
-		2 -- 1019
-	) -- 1019
-	local passK = math.min(1, prog / 0.38) -- 1022
-	local gripLift = prog >= 0.38 and prog < 0.74 and math.sin((prog - 0.38) / 0.36 * math.pi) * 9 or 0 -- 1023
-	local releaseK = prog >= 0.74 and (prog - 0.74) / 0.26 or 0 -- 1024
-	local a245 = math.floor(245 * fade + 0.5) -- 1025
-	local a235 = math.floor(235 * fade + 0.5) -- 1026
-	local childHandX = cx - 78 + passK * 42 - releaseK * 38 -- 1029
-	local childHandY = cy - 4 + gripLift * 0.2 -- 1030
-	local solHandX = cx + 82 - math.min( -- 1031
-		1, -- 1031
-		math.max(0, (prog - 0.18) / 0.28) -- 1031
-	) * 42 -- 1031
-	local solHandY = cy - 4 + gripLift -- 1032
-	local gunX = prog < 0.38 and childHandX + 14 or solHandX - 8 -- 1033
-	local gunY = cy + 6 + gripLift -- 1034
-	local childPlaced = uiArt:tryPlacePath( -- 1036
-		"assets/art/cutscene_cuff_rig.clip|cuff_xiaoman_reach", -- 1036
-		"cb_ho_child", -- 1036
-		childHandX, -- 1036
-		childHandY - 6, -- 1036
-		154, -- 1036
-		68, -- 1036
-		{ -- 1036
-			anchorX = 0.43, -- 1037
-			anchorY = 0.52, -- 1038
-			facing = -1, -- 1039
-			smooth = true, -- 1040
-			opacity = 0.94 * fade, -- 1041
-			layer = 3 -- 1042
-		} -- 1042
-	) -- 1042
-	if not childPlaced then -- 1042
-		uiInkDraw:drawPolygon( -- 1045
-			{ -- 1045
-				Vec2(cx - 148, cy - 22), -- 1046
-				Vec2(cx - 146, cy - 8), -- 1047
-				Vec2(childHandX - 10, childHandY + 4), -- 1048
-				Vec2(childHandX - 10, childHandY - 6) -- 1049
-			}, -- 1049
-			Color(164, 78, 54, a235), -- 1050
-			1, -- 1050
-			Color(52, 28, 22, a235) -- 1050
-		) -- 1050
-		uiInkDraw:drawSegment( -- 1051
-			Vec2(childHandX - 11, childHandY + 4), -- 1051
-			Vec2(childHandX - 11, childHandY - 6), -- 1051
-			2, -- 1051
-			Color(204, 174, 122, a245) -- 1051
-		) -- 1051
-		uiInkDraw:drawEllipse( -- 1052
-			Vec2(childHandX, childHandY - 1), -- 1052
-			6.2, -- 1052
-			4.4, -- 1052
-			Color(238, 212, 182, a245) -- 1052
-		) -- 1052
-	end -- 1052
-	local solPlaced = uiArt:tryPlacePath( -- 1055
-		"assets/art/cutscene_cuff_rig.clip|cuff_zhou_clasp", -- 1055
-		"cb_ho_zhou", -- 1055
-		solHandX, -- 1055
-		solHandY - 4, -- 1055
-		168, -- 1055
-		78, -- 1055
-		{ -- 1055
-			anchorX = 0.57, -- 1056
-			anchorY = 0.5, -- 1057
-			facing = -1, -- 1058
-			smooth = true, -- 1059
-			opacity = 0.96 * fade, -- 1060
-			layer = 4 -- 1061
-		} -- 1061
-	) -- 1061
-	if not solPlaced then -- 1061
-		uiInkDraw:drawPolygon( -- 1064
-			{ -- 1064
-				Vec2(cx + 154, cy - 18), -- 1065
-				Vec2(cx + 154, cy - 1), -- 1066
-				Vec2(solHandX + 12, solHandY + 6), -- 1067
-				Vec2(solHandX + 12, solHandY - 7) -- 1068
-			}, -- 1068
-			toColor(CUFF_PALETTE.indigoBase, a245), -- 1069
-			1, -- 1069
-			toColor(CUFF_PALETTE.indigoShadow, a245) -- 1069
-		) -- 1069
-		local mendCol = toColor(CUFF_PALETTE.stitchThread, a245) -- 1070
-		uiInkDraw:drawSegment( -- 1071
-			Vec2(solHandX + 16, solHandY - 5), -- 1071
-			Vec2(solHandX + 19, solHandY + 4), -- 1071
-			1.5, -- 1071
-			mendCol -- 1071
-		) -- 1071
-		uiInkDraw:drawSegment( -- 1072
-			Vec2(solHandX + 21, solHandY - 5), -- 1072
-			Vec2(solHandX + 24, solHandY + 4), -- 1072
-			1.5, -- 1072
-			mendCol -- 1072
+	ctx.texts:put( -- 749
+		"xs", -- 749
+		"案边持有", -- 749
+		x + 12, -- 749
+		y + h - 18, -- 749
+		toColor(PALETTE.amberCore), -- 749
+		0, -- 749
+		0.5, -- 749
+		"Left", -- 749
+		1.4, -- 749
+		0.92 * appear, -- 749
+		0.06 -- 749
+	) -- 749
+	uiInkDraw:drawSegment( -- 750
+		Vec2(x + 10, y + h - 32), -- 750
+		Vec2(x + w - 10, y + h - 32), -- 750
+		0.75, -- 750
+		toColor(PALETTE.amberDim, 115 * appear) -- 750
+	) -- 750
+	local keys = sortedMaterialKeys(bench.inventory, bench.recipes) -- 752
+	local i = 0 -- 753
+	do -- 753
+		i = 0 -- 754
+		while i < #keys and i < 4 do -- 754
+			local mat = keys[i + 1] -- 755
+			local count = bench.inventory[mat] or 0 -- 756
+			local isMissing = self.missingFlashT > 0.02 and __TS__ArrayIndexOf(self.missingList, mat) >= 0 -- 757
+			local shake = isMissing and math.sin(self.animTime * 54) * 3.5 or 0 -- 758
+			local rowY = y + h - 62 - i * 48 -- 759
+			if isMissing then -- 759
+				uiDraw:drawRect( -- 762
+					Rect(x + 6 + shake, rowY - 18, w - 12, 38), -- 762
+					toColor(PALETTE.rougeSoft, 145 * appear), -- 762
+					1, -- 762
+					toColor(PALETTE.crimsonCore, 220 * appear) -- 762
+				) -- 762
+			end -- 762
+			local matClip = (mat == "bell_tally" or mat == "bell") and "pickup_bell" or (mat == "scrap" and "pickup_scrap" or (mat == "wedge" and "pickup_wedge" or (mat == "ammo" and "pickup_ammo" or "pickup_wood"))) -- 766
+			local shown = math.max( -- 771
+				1, -- 771
+				math.min(3, count) -- 771
+			) -- 771
+			local t = 0 -- 772
+			do -- 772
+				t = 0 -- 773
+				while t < shown do -- 773
+					do -- 773
+						local tx = x + 22 + t * 19 + shake -- 774
+						local filled = t < count -- 775
+						if uiArt:tryPlacePath( -- 775
+							"assets/art/props_ming.clip|" .. matClip, -- 776
+							(("cb_mat_" .. mat) .. "_") .. tostring(t), -- 776
+							tx, -- 776
+							rowY, -- 776
+							20, -- 776
+							20, -- 776
+							{ -- 776
+								anchorX = 0.5, -- 777
+								anchorY = 0.5, -- 778
+								preserveAspect = true, -- 779
+								color = filled and Color(255, 255, 255, 255) or Color(138, 134, 128, 255), -- 780
+								opacity = (filled and 0.96 or 0.34) * appear, -- 781
+								layer = 3 -- 782
+							} -- 782
+						) then -- 782
+							goto __continue104 -- 784
+						end -- 784
+						if mat == "bell_tally" or mat == "bell" then -- 784
+							drawReloadPatternGlyph( -- 787
+								uiInkDraw, -- 788
+								tx, -- 789
+								rowY, -- 790
+								7.5, -- 791
+								"echo", -- 792
+								filled and PALETTE.amberCore or PALETTE.silkDim, -- 793
+								(filled and 0.96 or 0.38) * appear -- 794
+							) -- 794
+						else -- 794
+							local col = filled and PALETTE.amber or PALETTE.silkDim -- 797
+							uiInkDraw:drawRect( -- 798
+								Rect(tx - 4, rowY - 10, 8, 20), -- 799
+								filled and toColor(col, 195 * appear) or Color(0, 0, 0, 0), -- 800
+								1, -- 801
+								toColor(filled and PALETTE.amberCore or PALETTE.silkDim, (filled and 230 or 120) * appear) -- 802
+							) -- 802
+							if filled then -- 802
+								uiInkDraw:drawSegment( -- 805
+									Vec2(tx - 2, rowY + 3), -- 805
+									Vec2(tx + 2, rowY + 3), -- 805
+									0.9, -- 805
+									toColor(PALETTE.xuanInk, 185 * appear) -- 805
+								) -- 805
+								uiInkDraw:drawSegment( -- 806
+									Vec2(tx - 2, rowY - 3), -- 806
+									Vec2(tx + 2, rowY - 3), -- 806
+									0.9, -- 806
+									toColor(PALETTE.xuanInk, 185 * appear) -- 806
+								) -- 806
+							end -- 806
+						end -- 806
+					end -- 806
+					::__continue104:: -- 806
+					t = t + 1 -- 773
+				end -- 773
+			end -- 773
+			ctx.texts:put( -- 811
+				"xs", -- 812
+				materialLabel(mat), -- 813
+				x + 86 + shake, -- 814
+				rowY + 5, -- 815
+				toColor(isMissing and PALETTE.crimsonCore or PALETTE.textBright), -- 816
+				0, -- 817
+				0.5, -- 818
+				"Left", -- 819
+				0.8, -- 820
+				0.95 * appear, -- 821
+				0.06 -- 822
+			) -- 822
+			ctx.texts:put( -- 824
+				"xs", -- 825
+				"存 " .. tostring(count), -- 826
+				x + 86 + shake, -- 827
+				rowY - 11, -- 828
+				toColor(isMissing and PALETTE.crimsonCore or (count > 0 and PALETTE.amberCore or PALETTE.textDim)), -- 829
+				0, -- 830
+				0.5, -- 831
+				"Left", -- 832
+				0.8, -- 833
+				0.88 * appear, -- 834
+				0.06 -- 835
+			) -- 835
+			i = i + 1 -- 754
+		end -- 754
+	end -- 754
+	local eqName = self:resolveWeaponName(bench, bench.equippedWeapon) -- 840
+	uiInkDraw:drawSegment( -- 841
+		Vec2(x + 10, y + 32), -- 841
+		Vec2(x + w - 10, y + 32), -- 841
+		0.75, -- 841
+		toColor(PALETTE.amberDim, 105 * appear) -- 841
+	) -- 841
+	ctx.texts:put( -- 842
+		"xs", -- 842
+		"现佩：" .. eqName, -- 842
+		x + 12, -- 842
+		y + 16, -- 842
+		toColor(PALETTE.textMid), -- 842
+		0, -- 842
+		0.5, -- 842
+		"Left", -- 842
+		0.8, -- 842
+		0.9 * appear, -- 842
+		0.06 -- 842
+	) -- 842
+end -- 734
+function CraftBenchPlugin.prototype.resolveWeaponName(self, bench, weaponId) -- 845
+	local i = 0 -- 846
+	do -- 846
+		i = 0 -- 847
+		while i < #bench.recipes do -- 847
+			if bench.recipes[i + 1].id == weaponId then -- 847
+				return bench.recipes[i + 1].name -- 849
+			end -- 849
+			i = i + 1 -- 847
+		end -- 847
+	end -- 847
+	return "旧制鸟铳" -- 852
+end -- 845
+function CraftBenchPlugin.prototype.drawRecipeCard(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, bench, recipe, box, selected, appear) -- 855
+	local missing = collectMissingMaterials(recipe, bench.inventory) -- 867
+	local canCraft = not recipe.crafted and #missing == 0 -- 868
+	local equipped = bench.equippedWeapon == recipe.id -- 869
+	local isPending = self.pendingRecipeId == recipe.id -- 870
+	local highlightMissing = selected and self.missingFlashT > 0.02 and #missing > 0 -- 871
+	if not uiArt:tryPlace( -- 871
+		"ink_song_paper", -- 874
+		"cb_card_" .. recipe.id, -- 874
+		box.x + box.width * 0.5, -- 874
+		box.y + box.height * 0.5, -- 874
+		box.width, -- 874
+		box.height, -- 874
+		{opacity = (selected and 0.96 or 0.84) * appear, layer = 1} -- 874
+	) then -- 874
+		uiDraw:drawRect( -- 875
+			box, -- 875
+			toColor(PALETTE.xuanPaper, (selected and 242 or 212) * appear) -- 875
+		) -- 875
+	end -- 875
+	local borderCol = highlightMissing and PALETTE.rouge or (selected and PALETTE.xuanInk or PALETTE.xuanInkSub) -- 878
+	drawFiligreeCorners( -- 881
+		uiInkDraw, -- 881
+		uiArt, -- 881
+		"cb_cf_" .. recipe.id, -- 881
+		box.x + 5, -- 881
+		box.y + 5, -- 881
+		box.width - 10, -- 881
+		box.height - 10, -- 881
+		borderCol, -- 881
+		(selected and 0.88 or 0.46) * appear, -- 881
+		18, -- 881
+		true, -- 881
+		2 -- 881
+	) -- 881
+	if selected then -- 881
+		drawSilkRibbon( -- 884
+			uiDraw, -- 884
+			uiArt, -- 884
+			"cb_sel_rib_" .. recipe.id, -- 884
+			box.x + box.width * 0.5, -- 884
+			box.y + box.height - 26, -- 884
+			box.width - 14, -- 884
+			30, -- 884
+			PALETTE.amberDim, -- 884
+			0.24 * appear, -- 884
+			2 -- 884
+		) -- 884
+	end -- 884
+	local topY = box.y + box.height - 26 -- 888
+	drawBlossomDot( -- 889
+		uiInkDraw, -- 889
+		uiArt, -- 889
+		"cb_dot_" .. recipe.id, -- 889
+		box.x + 18, -- 889
+		topY, -- 889
+		selected and 11 or 7, -- 889
+		selected and PALETTE.rouge or PALETTE.xuanInkSub, -- 889
+		0.92 * appear, -- 889
+		3 -- 889
+	) -- 889
+	ctx.texts:put( -- 890
+		"md", -- 890
+		recipe.name, -- 890
+		box.x + 30, -- 890
+		topY, -- 890
+		toColor(PALETTE.xuanInk), -- 890
+		0, -- 890
+		0.5, -- 890
+		"Left", -- 890
+		1.6, -- 890
+		0.98 * appear, -- 890
+		0 -- 890
+	) -- 890
+	local badge = equipped and "已携" or (recipe.crafted and "已制" or (canCraft and "可制" or "缺料")) -- 892
+	local badgeCol = equipped and PALETTE.rouge or (canCraft and PALETTE.xuanInk or PALETTE.rougeSoft) -- 893
+	ctx.texts:put( -- 894
+		"xs", -- 894
+		badge, -- 894
+		box.x + box.width - 14, -- 894
+		topY, -- 894
+		toColor(badgeCol), -- 894
+		1, -- 894
+		0.5, -- 894
+		"Right", -- 894
+		1, -- 894
+		0.94 * appear, -- 894
+		0 -- 894
+	) -- 894
+	local narrow = box.width < 195 -- 897
+	local miniCx = box.x + (narrow and 36 or 46) -- 898
+	local miniCy = box.y + box.height - 96 -- 899
+	self:drawMiniReloadPreview( -- 900
+		uiInkDraw, -- 900
+		uiGlow, -- 900
+		miniCx, -- 900
+		miniCy, -- 900
+		recipe.enhancedEffect, -- 900
+		appear -- 900
+	) -- 900
+	local infoX = box.x + (narrow and 72 or 90) -- 903
+	local effTitle = recipe.enhancedEffect == "light" and "增强 · 灯纹照亮" or (recipe.enhancedEffect == "echo" and "增强 · 铃纹回声" or "增强 · 推退") -- 904
+	ctx.texts:put( -- 905
+		"xs", -- 905
+		effTitle, -- 905
+		infoX, -- 905
+		box.y + box.height - 64, -- 905
+		toColor(PALETTE.rouge), -- 905
+		0, -- 905
+		0.5, -- 905
+		"Left", -- 905
+		narrow and 0.3 or 0.8, -- 905
+		0.95 * appear, -- 905
+		0 -- 905
+	) -- 905
+	local row = 0 -- 907
+	for mat in pairs(recipe.cost) do -- 908
+		local need = recipe.cost[mat] -- 909
+		local have = bench.inventory[mat] or 0 -- 910
+		local lack = not recipe.crafted and have < need -- 911
+		local ry = box.y + box.height - 90 - row * 22 -- 912
+		local col = lack and PALETTE.rouge or PALETTE.xuanInkSub -- 913
+		local text = ((((materialLabel(mat) .. " ") .. tostring(have)) .. "/") .. tostring(need)) .. (lack and "（缺）" or "") -- 914
+		ctx.texts:put( -- 915
+			"xs", -- 915
+			text, -- 915
+			infoX, -- 915
+			ry, -- 915
+			toColor(col), -- 915
+			0, -- 915
+			0.5, -- 915
+			"Left", -- 915
+			0.6, -- 915
+			0.94 * appear, -- 915
+			0 -- 915
+		) -- 915
+		row = row + 1 -- 916
+	end -- 916
+	local weaponArtPath = recipe.enhancedEffect == "echo" and "assets/art/vfx_craft_art.clip|craft_echo_gun" or (recipe.enhancedEffect == "light" and "assets/art/vfx_craft_art.clip|craft_lantern_gun" or "assets/art/props_ming.clip|pickup_quickbelt") -- 920
+	uiArt:tryPlacePath( -- 925
+		weaponArtPath, -- 925
+		"cb_wpn_art_" .. recipe.id, -- 925
+		box.x + box.width * 0.5, -- 925
+		box.y + 68, -- 925
+		math.min(box.width - 36, 126), -- 925
+		34, -- 925
+		{ -- 925
+			anchorX = 0.5, -- 926
+			anchorY = 0.5, -- 927
+			preserveAspect = true, -- 928
+			smooth = true, -- 929
+			opacity = (selected and 0.96 or 0.78) * appear, -- 930
+			layer = 3 -- 931
+		} -- 931
+	) -- 931
+	local btnRect = Rect(box.x + 14, box.y + 14, box.width - 28, 34) -- 935
+	local btnLabel = equipped and "已佩此铳" or (recipe.crafted and "改佩此铳" or (isPending and "制器中……" or (canCraft and "制成并试握" or "材料不足"))) -- 936
+	local btnBg = equipped and Color( -- 939
+		168, -- 940
+		46, -- 940
+		44, -- 940
+		math.floor(32 * appear + 0.5) -- 940
+	) or (selected and (canCraft or recipe.crafted) and Color( -- 940
+		32, -- 942
+		30, -- 942
+		32, -- 942
+		math.floor(218 * appear + 0.5) -- 942
+	) or Color( -- 942
+		32, -- 943
+		30, -- 943
+		32, -- 943
+		math.floor((highlightMissing and 42 or 24) * appear + 0.5) -- 943
+	)) -- 943
+	local btnTextCol = selected and (canCraft or recipe.crafted) and not equipped and PALETTE.xuanPaper or (highlightMissing and PALETTE.rouge or PALETTE.xuanInk) -- 944
+	uiInkDraw:drawRect( -- 947
+		btnRect, -- 947
+		btnBg, -- 947
+		0.9, -- 947
+		toColor(highlightMissing and PALETTE.rouge or PALETTE.xuanInkSub, 175 * appear) -- 947
+	) -- 947
+	ctx.texts:put( -- 948
+		"sm", -- 949
+		btnLabel, -- 950
+		btnRect.x + btnRect.width * 0.5, -- 951
+		btnRect.y + btnRect.height * 0.5, -- 952
+		toColor(btnTextCol), -- 953
+		0.5, -- 954
+		0.5, -- 955
+		"Center", -- 956
+		1.6, -- 957
+		0.96 * appear, -- 958
+		0 -- 959
+	) -- 959
+end -- 855
+function CraftBenchPlugin.prototype.drawMiniReloadPreview(self, uiInkDraw, uiGlow, cx, cy, effect, appear) -- 964
+	local step = 20 -- 972
+	local samplePath = effect == "light" and ({ -- 973
+		0, -- 973
+		1, -- 973
+		2, -- 973
+		5, -- 973
+		8 -- 973
+	}) or (effect == "echo" and ({ -- 973
+		0, -- 973
+		1, -- 973
+		4, -- 973
+		5, -- 973
+		8 -- 973
+	}) or ({ -- 973
+		0, -- 973
+		3, -- 973
+		6, -- 973
+		7, -- 973
+		8 -- 973
+	})) -- 973
+	local accent = effect == "echo" and PALETTE.rouge or (effect == "light" and PALETTE.amberDim or PALETTE.xuanInk) -- 974
+	uiInkDraw:drawRect( -- 977
+		Rect(cx - 32, cy - 32, 64, 64), -- 977
+		Color( -- 977
+			224, -- 977
+			218, -- 977
+			206, -- 977
+			math.floor(145 * appear + 0.5) -- 977
+		), -- 977
+		0.8, -- 977
+		toColor(PALETTE.xuanInkSub, 120 * appear) -- 977
+	) -- 977
+	local i = 0 -- 978
+	do -- 978
+		i = 0 -- 979
+		while i < #RELOAD_GRID do -- 979
+			local g = RELOAD_GRID[i + 1] -- 980
+			local nx = cx + (g.col - 1) * step -- 981
+			local ny = cy + (g.row - 1) * step -- 982
+			uiInkDraw:drawDot( -- 983
+				Vec2(nx, ny), -- 983
+				1.8, -- 983
+				toColor(PALETTE.xuanInkSub, 130 * appear) -- 983
+			) -- 983
+			i = i + 1 -- 979
+		end -- 979
+	end -- 979
+	do -- 979
+		i = 0 -- 987
+		while i < #samplePath - 1 do -- 987
+			local a = RELOAD_GRID[samplePath[i + 1] + 1] -- 988
+			local b = RELOAD_GRID[samplePath[i + 1 + 1] + 1] -- 989
+			uiInkDraw:drawSegment( -- 990
+				Vec2(cx + (a.col - 1) * step, cy + (a.row - 1) * step), -- 991
+				Vec2(cx + (b.col - 1) * step, cy + (b.row - 1) * step), -- 992
+				1.8, -- 993
+				toColor(accent, 220 * appear) -- 994
+			) -- 994
+			i = i + 1 -- 987
+		end -- 987
+	end -- 987
+	local keyNode = effect == "light" and RELOAD_GRID[3] or (effect == "echo" and RELOAD_GRID[5] or RELOAD_GRID[9]) -- 999
+	local kx = cx + (keyNode.col - 1) * step -- 1000
+	local ky = cy + (keyNode.row - 1) * step -- 1001
+	drawReloadPatternGlyph( -- 1002
+		uiInkDraw, -- 1002
+		kx, -- 1002
+		ky, -- 1002
+		7.5, -- 1002
+		effect, -- 1002
+		accent, -- 1002
+		appear -- 1002
+	) -- 1002
+	fillRadialGlow( -- 1003
+		uiGlow, -- 1003
+		kx, -- 1003
+		ky, -- 1003
+		14, -- 1003
+		14, -- 1003
+		toColor(PALETTE.amberCore, 45 * appear), -- 1003
+		Color(244, 234, 214, 0), -- 1003
+		10 -- 1003
+	) -- 1003
+end -- 964
+function CraftBenchPlugin.prototype.drawHandoverOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1007
+	local prog = math.max( -- 1014
+		0, -- 1014
+		math.min( -- 1014
+			1, -- 1014
+			1 - self.handoverRemaining / math.max(0.01, self.handoverDuration) -- 1014
+		) -- 1014
+	) -- 1014
+	local fade = prog < 0.14 and prog / 0.14 or (prog > 0.84 and (1 - prog) / 0.16 or 1) -- 1015
+	local cx = ctx.uiW * 0.5 -- 1016
+	local cy = ctx.uiH * 0.68 -- 1017
+	local w = 440 -- 1018
+	local h = 112 -- 1019
+	drawSilkVeil( -- 1021
+		uiDraw, -- 1021
+		uiArt, -- 1021
+		"cb_handover_veil", -- 1021
+		cx, -- 1021
+		cy, -- 1021
+		w + 80, -- 1021
+		h + 28, -- 1021
+		PALETTE.inkWash, -- 1021
+		0.84 * fade, -- 1021
+		0 -- 1021
+	) -- 1021
+	drawHairline( -- 1022
+		uiInkDraw, -- 1022
+		uiArt, -- 1022
+		"cb_handover_top", -- 1022
+		cx, -- 1022
+		cy + h * 0.48, -- 1022
+		w - 30, -- 1022
+		PALETTE.amber, -- 1022
+		0.58 * fade, -- 1022
+		true, -- 1022
+		2 -- 1022
+	) -- 1022
+	local passK = math.min(1, prog / 0.38) -- 1025
+	local gripLift = prog >= 0.38 and prog < 0.74 and math.sin((prog - 0.38) / 0.36 * math.pi) * 9 or 0 -- 1026
+	local releaseK = prog >= 0.74 and (prog - 0.74) / 0.26 or 0 -- 1027
+	local a245 = math.floor(245 * fade + 0.5) -- 1028
+	local a235 = math.floor(235 * fade + 0.5) -- 1029
+	local childHandX = cx - 78 + passK * 42 - releaseK * 38 -- 1032
+	local childHandY = cy - 4 + gripLift * 0.2 -- 1033
+	local solHandX = cx + 82 - math.min( -- 1034
+		1, -- 1034
+		math.max(0, (prog - 0.18) / 0.28) -- 1034
+	) * 42 -- 1034
+	local solHandY = cy - 4 + gripLift -- 1035
+	local gunX = prog < 0.38 and childHandX + 14 or solHandX - 8 -- 1036
+	local gunY = cy + 6 + gripLift -- 1037
+	local childPlaced = uiArt:tryPlacePath( -- 1039
+		"assets/art/cutscene_cuff_rig.clip|cuff_xiaoman_reach", -- 1039
+		"cb_ho_child", -- 1039
+		childHandX, -- 1039
+		childHandY - 6, -- 1039
+		154, -- 1039
+		68, -- 1039
+		{ -- 1039
+			anchorX = 0.43, -- 1040
+			anchorY = 0.52, -- 1041
+			facing = -1, -- 1042
+			smooth = true, -- 1043
+			opacity = 0.94 * fade, -- 1044
+			layer = 3 -- 1045
+		} -- 1045
+	) -- 1045
+	if not childPlaced then -- 1045
+		uiInkDraw:drawPolygon( -- 1048
+			{ -- 1048
+				Vec2(cx - 148, cy - 22), -- 1049
+				Vec2(cx - 146, cy - 8), -- 1050
+				Vec2(childHandX - 10, childHandY + 4), -- 1051
+				Vec2(childHandX - 10, childHandY - 6) -- 1052
+			}, -- 1052
+			Color(164, 78, 54, a235), -- 1053
+			1, -- 1053
+			Color(52, 28, 22, a235) -- 1053
+		) -- 1053
+		uiInkDraw:drawSegment( -- 1054
+			Vec2(childHandX - 11, childHandY + 4), -- 1054
+			Vec2(childHandX - 11, childHandY - 6), -- 1054
+			2, -- 1054
+			Color(204, 174, 122, a245) -- 1054
+		) -- 1054
+		uiInkDraw:drawEllipse( -- 1055
+			Vec2(childHandX, childHandY - 1), -- 1055
+			6.2, -- 1055
+			4.4, -- 1055
+			Color(238, 212, 182, a245) -- 1055
+		) -- 1055
+	end -- 1055
+	local solPlaced = uiArt:tryPlacePath( -- 1058
+		"assets/art/cutscene_cuff_rig.clip|cuff_zhou_clasp", -- 1058
+		"cb_ho_zhou", -- 1058
+		solHandX, -- 1058
+		solHandY - 4, -- 1058
+		168, -- 1058
+		78, -- 1058
+		{ -- 1058
+			anchorX = 0.57, -- 1059
+			anchorY = 0.5, -- 1060
+			facing = -1, -- 1061
+			smooth = true, -- 1062
+			opacity = 0.96 * fade, -- 1063
+			layer = 4 -- 1064
+		} -- 1064
+	) -- 1064
+	if not solPlaced then -- 1064
+		uiInkDraw:drawPolygon( -- 1067
+			{ -- 1067
+				Vec2(cx + 154, cy - 18), -- 1068
+				Vec2(cx + 154, cy - 1), -- 1069
+				Vec2(solHandX + 12, solHandY + 6), -- 1070
+				Vec2(solHandX + 12, solHandY - 7) -- 1071
+			}, -- 1071
+			toColor(CUFF_PALETTE.indigoBase, a245), -- 1072
+			1, -- 1072
+			toColor(CUFF_PALETTE.indigoShadow, a245) -- 1072
 		) -- 1072
-		uiInkDraw:drawSegment( -- 1073
-			Vec2(solHandX + 26, solHandY - 5), -- 1073
-			Vec2(solHandX + 29, solHandY + 4), -- 1073
-			1.5, -- 1073
-			mendCol -- 1073
-		) -- 1073
-		uiInkDraw:drawEllipse( -- 1074
-			Vec2(solHandX, solHandY), -- 1074
-			6.8, -- 1074
-			5, -- 1074
-			toColor(CUFF_PALETTE.skinBase, a245) -- 1074
+		local mendCol = toColor(CUFF_PALETTE.stitchThread, a245) -- 1073
+		uiInkDraw:drawSegment( -- 1074
+			Vec2(solHandX + 16, solHandY - 5), -- 1074
+			Vec2(solHandX + 19, solHandY + 4), -- 1074
+			1.5, -- 1074
+			mendCol -- 1074
 		) -- 1074
-	end -- 1074
-	local gunClip = self.handoverEffect == "echo" and "craft_echo_gun" or "craft_lantern_gun" -- 1077
-	if not uiArt:tryPlacePath( -- 1077
-		"assets/art/vfx_craft_art.clip|" .. gunClip, -- 1078
-		"cb_ho_gun", -- 1078
-		gunX, -- 1078
-		gunY, -- 1078
-		170, -- 1078
-		52, -- 1078
-		{ -- 1078
-			anchorX = 0.5, -- 1079
-			anchorY = 0.5, -- 1080
-			preserveAspect = true, -- 1081
-			smooth = true, -- 1082
-			opacity = 0.98 * fade, -- 1083
-			layer = 5 -- 1084
-		} -- 1084
-	) then -- 1084
-		uiInkDraw:drawPolygon( -- 1086
-			{ -- 1086
-				Vec2(gunX - 42, gunY - 8), -- 1087
-				Vec2(gunX - 12, gunY - 3), -- 1088
-				Vec2(gunX + 16, gunY + 1), -- 1089
-				Vec2(gunX + 16, gunY + 6), -- 1090
-				Vec2(gunX - 16, gunY + 3), -- 1091
-				Vec2(gunX - 40, gunY + 1) -- 1092
-			}, -- 1092
-			Color(108, 72, 48, a245), -- 1093
-			1, -- 1093
-			Color(46, 30, 20, a245) -- 1093
-		) -- 1093
-		uiInkDraw:drawSegment( -- 1094
-			Vec2(gunX - 6, gunY + 4), -- 1094
-			Vec2(gunX + 56, gunY + 8), -- 1094
-			2.8, -- 1094
-			Color(152, 148, 138, a245) -- 1094
-		) -- 1094
-		uiInkDraw:drawSegment( -- 1095
-			Vec2(gunX + 14, gunY + 1), -- 1095
-			Vec2(gunX + 14, gunY + 8), -- 1095
-			2, -- 1095
-			Color(198, 166, 112, a245) -- 1095
-		) -- 1095
-		uiInkDraw:drawSegment( -- 1096
-			Vec2(gunX + 36, gunY + 3), -- 1096
-			Vec2(gunX + 36, gunY + 9), -- 1096
-			1.6, -- 1096
-			Color(198, 166, 112, a245) -- 1096
+		uiInkDraw:drawSegment( -- 1075
+			Vec2(solHandX + 21, solHandY - 5), -- 1075
+			Vec2(solHandX + 24, solHandY + 4), -- 1075
+			1.5, -- 1075
+			mendCol -- 1075
+		) -- 1075
+		uiInkDraw:drawSegment( -- 1076
+			Vec2(solHandX + 26, solHandY - 5), -- 1076
+			Vec2(solHandX + 29, solHandY + 4), -- 1076
+			1.5, -- 1076
+			mendCol -- 1076
+		) -- 1076
+		uiInkDraw:drawEllipse( -- 1077
+			Vec2(solHandX, solHandY), -- 1077
+			6.8, -- 1077
+			5, -- 1077
+			toColor(CUFF_PALETTE.skinBase, a245) -- 1077
+		) -- 1077
+	end -- 1077
+	local gunClip = self.handoverEffect == "echo" and "craft_echo_gun" or "craft_lantern_gun" -- 1080
+	if not uiArt:tryPlacePath( -- 1080
+		"assets/art/vfx_craft_art.clip|" .. gunClip, -- 1081
+		"cb_ho_gun", -- 1081
+		gunX, -- 1081
+		gunY, -- 1081
+		170, -- 1081
+		52, -- 1081
+		{ -- 1081
+			anchorX = 0.5, -- 1082
+			anchorY = 0.5, -- 1083
+			preserveAspect = true, -- 1084
+			smooth = true, -- 1085
+			opacity = 0.98 * fade, -- 1086
+			layer = 5 -- 1087
+		} -- 1087
+	) then -- 1087
+		uiInkDraw:drawPolygon( -- 1089
+			{ -- 1089
+				Vec2(gunX - 42, gunY - 8), -- 1090
+				Vec2(gunX - 12, gunY - 3), -- 1091
+				Vec2(gunX + 16, gunY + 1), -- 1092
+				Vec2(gunX + 16, gunY + 6), -- 1093
+				Vec2(gunX - 16, gunY + 3), -- 1094
+				Vec2(gunX - 40, gunY + 1) -- 1095
+			}, -- 1095
+			Color(108, 72, 48, a245), -- 1096
+			1, -- 1096
+			Color(46, 30, 20, a245) -- 1096
 		) -- 1096
-	end -- 1096
-	drawReloadPatternGlyph( -- 1098
-		uiInkDraw, -- 1098
-		gunX + 2, -- 1098
-		gunY + 26, -- 1098
-		8.5, -- 1098
-		self.handoverEffect, -- 1098
-		PALETTE.amberCore, -- 1098
-		fade -- 1098
-	) -- 1098
-	fillRadialGlow( -- 1099
-		uiGlow, -- 1099
-		gunX + 4, -- 1099
-		gunY + 4, -- 1099
-		48, -- 1099
-		22, -- 1099
-		toColor(PALETTE.amberCore, 52 * fade), -- 1099
-		Color(244, 234, 214, 0), -- 1099
-		12 -- 1099
-	) -- 1099
-	local caption = self.handoverDuration >= 0.8 and self.handoverWeaponName .. " 已成 · 周戍试握上手" or self.handoverWeaponName .. " 已交接佩用" -- 1101
-	ctx.texts:put( -- 1104
-		"xs", -- 1104
-		caption, -- 1104
-		cx, -- 1104
-		cy - 34, -- 1104
-		toColor(PALETTE.amberCore), -- 1104
-		0.5, -- 1104
-		0.5, -- 1104
-		"Center", -- 1104
-		1.4, -- 1104
-		0.94 * fade, -- 1104
-		0.08 -- 1104
-	) -- 1104
-end -- 1004
-function ____exports.createCraftBenchPlugin(contract) -- 1108
-	return __TS__New(____exports.CraftBenchPlugin, contract) -- 1109
-end -- 1108
-return ____exports -- 1108
+		uiInkDraw:drawSegment( -- 1097
+			Vec2(gunX - 6, gunY + 4), -- 1097
+			Vec2(gunX + 56, gunY + 8), -- 1097
+			2.8, -- 1097
+			Color(152, 148, 138, a245) -- 1097
+		) -- 1097
+		uiInkDraw:drawSegment( -- 1098
+			Vec2(gunX + 14, gunY + 1), -- 1098
+			Vec2(gunX + 14, gunY + 8), -- 1098
+			2, -- 1098
+			Color(198, 166, 112, a245) -- 1098
+		) -- 1098
+		uiInkDraw:drawSegment( -- 1099
+			Vec2(gunX + 36, gunY + 3), -- 1099
+			Vec2(gunX + 36, gunY + 9), -- 1099
+			1.6, -- 1099
+			Color(198, 166, 112, a245) -- 1099
+		) -- 1099
+	end -- 1099
+	drawReloadPatternGlyph( -- 1101
+		uiInkDraw, -- 1101
+		gunX + 2, -- 1101
+		gunY + 26, -- 1101
+		8.5, -- 1101
+		self.handoverEffect, -- 1101
+		PALETTE.amberCore, -- 1101
+		fade -- 1101
+	) -- 1101
+	fillRadialGlow( -- 1102
+		uiGlow, -- 1102
+		gunX + 4, -- 1102
+		gunY + 4, -- 1102
+		48, -- 1102
+		22, -- 1102
+		toColor(PALETTE.amberCore, 52 * fade), -- 1102
+		Color(244, 234, 214, 0), -- 1102
+		12 -- 1102
+	) -- 1102
+	local caption = self.handoverDuration >= 0.8 and self.handoverWeaponName .. " 已成 · 周戍试握上手" or self.handoverWeaponName .. " 已交接佩用" -- 1104
+	ctx.texts:put( -- 1107
+		"xs", -- 1107
+		caption, -- 1107
+		cx, -- 1107
+		cy - 34, -- 1107
+		toColor(PALETTE.amberCore), -- 1107
+		0.5, -- 1107
+		0.5, -- 1107
+		"Center", -- 1107
+		1.4, -- 1107
+		0.94 * fade, -- 1107
+		0.08 -- 1107
+	) -- 1107
+end -- 1007
+function ____exports.createCraftBenchPlugin(contract) -- 1111
+	return __TS__New(____exports.CraftBenchPlugin, contract) -- 1112
+end -- 1111
+return ____exports -- 1111
