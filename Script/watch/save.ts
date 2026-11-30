@@ -588,6 +588,13 @@ export function saveSignature(state: SaveState): string {
 export const SESSION_VERSION = 1;
 export const SESSION_FILE = "watch-save/session.txt";
 
+export interface GateEnemySave {
+    x: number;
+    alive: boolean;
+    warnT: number;
+    fireCd: number;
+}
+
 export interface SessionSave {
     roomKey: string;
     checkpoint: number;
@@ -645,6 +652,10 @@ export interface SessionSave {
     playerY?: number;
     playerDepth?: number;
     gateTick?: number;
+    gateEnemies?: GateEnemySave[];
+    gateInvuln?: number;
+    gateFailCount?: number;
+    gateNeedConfirm?: boolean;
     hasBottle?: boolean;
     villagePassed?: boolean;
     /** 局中存档元数据：Unix 秒时间戳与累计游玩时长（秒），向后兼容旧档。 */
@@ -780,6 +791,21 @@ function parseListField(raw: string | undefined): string[] {
     return out;
 }
 
+function parseGateEnemies(raw: string | undefined): GateEnemySave[] | undefined {
+    if (raw === undefined) return undefined;
+    const enemies: GateEnemySave[] = [];
+    for (const item of parseListField(raw)) {
+        const fields = item.split(":");
+        if (fields.length !== 4 || (fields[1] !== "0" && fields[1] !== "1")) return undefined;
+        const x = intOf(fields[0], -1);
+        const warnT = intOf(fields[2], -1);
+        const fireCd = intOf(fields[3], -1);
+        if (x < 0 || warnT < 0 || fireCd < 0) return undefined;
+        enemies.push({ x, alive: fields[1] === "1", warnT, fireCd });
+    }
+    return enemies;
+}
+
 export function formatSession(s: SessionSave): string {
     return [
         "version=" + SESSION_VERSION,
@@ -835,6 +861,11 @@ export function formatSession(s: SessionSave): string {
         "playerY=" + (s.playerY === undefined ? 0 : Math.round(s.playerY)),
         "playerDepth=" + (s.playerDepth === undefined ? 0 : Math.round(s.playerDepth)),
         "gateTick=" + Math.round(s.gateTick ?? 0),
+        "gateEnemies=" + (s.gateEnemies ?? []).map(e =>
+            [Math.round(e.x), e.alive ? 1 : 0, e.warnT, e.fireCd].join(":")).join(","),
+        "gateInvuln=" + (s.gateInvuln ?? 0),
+        "gateFailCount=" + (s.gateFailCount ?? 0),
+        "gateNeedConfirm=" + (s.gateNeedConfirm === true ? "true" : "false"),
         "hasBottle=" + (s.hasBottle === true ? "true" : "false"),
         "villagePassed=" + (s.villagePassed === true ? "true" : "false"),
         "savedAt=" + Math.round(s.savedAt !== undefined && s.savedAt > 0 ? s.savedAt : nowUnixSeconds()),
@@ -948,6 +979,10 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
             playerY: intOf(fields.playerY ?? "0", 0),
             playerDepth: intOf(fields.playerDepth ?? "0", 0),
             gateTick: Math.max(0, intOf(fields.gateTick ?? "0", 0)),
+            gateEnemies: parseGateEnemies(fields.gateEnemies),
+            gateInvuln: Math.max(0, intOf(fields.gateInvuln ?? "0", 0)),
+            gateFailCount: Math.max(0, intOf(fields.gateFailCount ?? "0", 0)),
+            gateNeedConfirm: parseBoolField(fields.gateNeedConfirm, false) === true,
             hasBottle: parseBoolField(fields.hasBottle, false) === true,
             villagePassed: parseBoolField(fields.villagePassed, false) === true,
             savedAt: Math.max(0, intOf(fields.savedAt ?? "0", 0)),

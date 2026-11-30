@@ -494,8 +494,8 @@ function loadOfficialSlot(slot) -- 377
 				end -- 533
 			end -- 533
 		end -- 533
-		if cur.room.key == "gate" and s.gateTick ~= nil and s.gateTick > 0 then -- 533
-			cur.gateTick = s.gateTick -- 539
+		if cur.room.key == "gate" then -- 533
+			cur:restoreGateSession(s) -- 539
 		end -- 539
 		if cur.room.key == "village" then -- 539
 			if s.hasBottle == true then -- 539

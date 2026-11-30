@@ -186,6 +186,7 @@ const CART_SPEED = 64;
 export const CART_REACH = 70;
 /** 车身半宽与下缘净高（城外下层阻挡）。 */
 /** 城门敌兵：举枪预警 36 拍、开火冷却 150 拍、射程 480。 */
+const GATE_WAVE_MARKS = [0, 540, 900, 1500];
 const WARN_TICKS = 36;
 /** 战具格与消耗品格各只放一件；满包时新东西留在原地，不吞物。 */
 const TOOL_CAP = 1;
@@ -1046,6 +1047,11 @@ export class Play {
             playerY: this.escortFailed ? undefined : this.player.y,
             playerDepth: this.escortFailed ? undefined : this.player.depth,
             gateTick: this.gateTick,
+            gateEnemies: this.phase === "gate-hold" ? this.enemies.map(e =>
+                ({ x: e.x, alive: e.alive, warnT: e.warnT, fireCd: e.fireCd })) : undefined,
+            gateInvuln: this.room.key === "gate" ? this.invulnT : 0,
+            gateFailCount: this.gateFailCount,
+            gateNeedConfirm: this.gateNeedConfirm,
             hasBottle: this.hasBottle,
             villagePassed: this.passed,
         };
@@ -1361,7 +1367,7 @@ export class Play {
         if (story.phase === "gate-send") {
             this.phase = "gate-send";
             this.gateTick = g.holdTicks;
-            this.gateSpawned = 4;
+            this.gateSpawned = GATE_WAVE_MARKS.length;
             this.enemies = [];
             this.player.x = this.ox + g.doorX - 40;
             this.player.y = 0;
@@ -1384,7 +1390,7 @@ export class Play {
         }
         // 锁线后重试/续读：只回到已经看过的演出拍，敌兵与守点不再重来。
         this.gateTick = g.holdTicks;
-        this.gateSpawned = 4;
+        this.gateSpawned = GATE_WAVE_MARKS.length;
         this.enemies = [];
         if (story.phase === "gate-farewell" || story.phase === "gate-count" || story.phase === "gate-walk") {
             this.phase = story.phase === "gate-farewell" ? "gate-count" : story.phase;
@@ -2693,6 +2699,43 @@ export class Play {
         }
     }
 
+    private spawnGateWave(): Enemy {
+        const idx = this.gateSpawned++;
+        const enemy: Enemy = {
+            x: this.ox + 620 + idx * 62, y: 0, w: 26, h: 84,
+            alive: true, hitT: 0, warnT: 0, fireCd: 90 + idx * 45,
+        };
+        this.enemies.push(enemy);
+        return enemy;
+    }
+
+    /** 从磁盘续读守点；房间内主动重试仍走原来的检查点逻辑。 */
+    restoreGateSession(s: SessionSave): void {
+        const g = this.room.story?.gate;
+        if (g === undefined) return;
+        this.gateFailCount = s.gateFailCount ?? 0;
+        if (s.settled || (s.phase !== "gate-hold" && s.phase !== "gate-idle")) return;
+        this.invulnT = Math.min(INVULN_HIT_TICKS, s.gateInvuln ?? 0);
+        this.gateNeedConfirm = s.phase === "gate-idle" && s.gateNeedConfirm === true;
+        this.gateRestartArmed = !this.gateNeedConfirm;
+        if (s.phase === "gate-idle" && !this.gateNeedConfirm) return;
+        this.partner.x = g.waitX;
+        if (s.phase !== "gate-hold") return;
+        this.phase = "gate-hold";
+        this.gateTick = Math.min(s.gateTick ?? 0, g.holdTicks - 1);
+        while (this.gateSpawned < GATE_WAVE_MARKS.length && this.gateTick > GATE_WAVE_MARKS[this.gateSpawned]) {
+            const saved = s.gateEnemies?.[this.gateSpawned];
+            const enemy = this.spawnGateWave();
+            // 旧档仅记录已守时间，已到点的批次从各自的初始开火冷却恢复。
+            if (saved !== undefined) {
+                enemy.x = Math.max(this.room.minX, Math.min(this.room.maxX, saved.x));
+                enemy.alive = saved.alive;
+                enemy.warnT = Math.min(WARN_TICKS, saved.warnT);
+                enemy.fireCd = saved.fireCd;
+            }
+        }
+    }
+
     /** 城门：两人就位 → 45 秒守点 → 门边按 E 送别 → 关门数到二十 → 新按 D 迈步。 */
     private stepGate(dt: number, input: Input): void {
         const g = this.room.story === undefined ? undefined : this.room.story.gate;
@@ -2749,14 +2792,9 @@ export class Play {
         if (this.phase === "gate-hold") {
             this.gateTick += 1;
             // 四批敌兵：第 0 / 9 / 15 / 25 秒；出场 ID 各自独立，只登一次。
-            const marks = [0, 540, 900, 1500];
-            while (this.gateSpawned < marks.length && this.gateTick - 1 >= marks[this.gateSpawned]) {
+            while (this.gateSpawned < GATE_WAVE_MARKS.length && this.gateTick > GATE_WAVE_MARKS[this.gateSpawned]) {
                 const idx = this.gateSpawned;
-                this.enemies.push({
-                    x: this.ox + 620 + idx * 62, y: 0, w: 26, h: 84,
-                    alive: true, hitT: 0, warnT: 0, fireCd: 90 + idx * 45,
-                });
-                this.gateSpawned += 1;
+                this.spawnGateWave();
                 this.flashSet("敌兵出现 · 第 " + (idx + 1) + " 批", 0.9);
             }
             if (this.gateTick === 900) {

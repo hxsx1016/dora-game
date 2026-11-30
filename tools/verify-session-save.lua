@@ -187,6 +187,62 @@ do
 		check("北塔交物后续读保留簿上姓名及结局时序 " .. route, progress and restored.phase == "tower-end")
 	end
 
+	-- 守点跨过第二批前一拍保存，读取后只补到点的新一批。
+	do
+		local gate = new(playmod.Play, rooms.GATE_ROOM, nil, runmod.createRun(42, "official", arch))
+		local ctrl = new(inputmod.Input)
+		local g = gate.room.story.gate
+		gate.player.x, gate.partner.x = g.winchX, g.waitX
+		for _ = 1, 2 do gate:update(playmod.STEP, ctrl) end
+		assert(gate.gateTick == 1 and #gate.enemies == 1, gate.phase .. "/" .. gate.gateTick)
+		gate.enemies[1].alive = false
+		for _ = 2, 540 do gate:update(playmod.STEP, ctrl) end
+		assert(gate.phase == "gate-hold" and gate.gateTick == 540 and #gate.enemies == 1)
+		assert(savemod.saveSession(gate:exportSession()))
+		local restored = assert(wf.continueStory())
+		restored:update(playmod.STEP, ctrl)
+		check("守点续读不复活已击倒的敌兵，下一批准时出现", restored.phase == "gate-hold"
+			and restored.gateTick == 541 and #restored.enemies == 2 and not restored.enemies[1].alive
+			and restored.enemies[2].alive and restored.partner.x == g.waitX)
+		if restored.phase == "gate-hold" and #restored.enemies == 2 then
+			restored.enemies[2].warnT, restored.enemies[2].fireCd, restored.invulnT = 4, 0, 9
+			assert(savemod.saveSession(restored:exportSession()))
+			local nextLoad = assert(wf.continueStory())
+			check("守点续读保留敌兵开火预警和玩家受击保护", #nextLoad.enemies == 2
+				and nextLoad.enemies[2].warnT == 4 and nextLoad.enemies[2].fireCd == 0 and nextLoad.invulnT == 9)
+		end
+		local legacy = gate:exportSession()
+		assert(savemod.saveSession(legacy))
+		local path = absOf(TEST_SESSION)
+		assert(Content:save(path, (Content:load(path):gsub("\ngateEnemies=[^\n]*", ""))))
+		local old = assert(wf.continueStory())
+		check("旧城门档沿用已守时间，重建已到场波次", old.phase == "gate-hold"
+			and old.gateTick == 540 and #old.enemies == 1 and old.enemies[1].alive)
+		-- 最后一拍四批已清空，续读应进入门边送别并保留锁线前的血量。
+		for _, mark in ipairs({541, 901, 1501}) do
+			gate.gateTick = mark - 1
+			gate:update(playmod.STEP, ctrl)
+			gate.enemies[#gate.enemies].alive = false
+		end
+		gate.gateTick, gate.hp = g.holdTicks - 1, 2
+		assert(savemod.saveSession(gate:exportSession()))
+		local last = assert(wf.continueStory())
+		last:update(playmod.STEP, ctrl)
+		check("读回最后一拍后进入送别，保留血量且尚未锁线", last.phase == "gate-send"
+			and last.gateTick == g.holdTicks and #last.enemies == 0 and last.hpAtGate == 2 and not last.storySettled)
+		gate:gateFailed()
+		assert(savemod.saveSession(gate:exportSession()))
+		local retry = assert(wf.continueStory())
+		ctrl.interact.held, ctrl.interact.pressed = true, true
+		retry:update(playmod.STEP, ctrl)
+		local waited = retry.phase == "gate-idle" and retry.gateNeedConfirm and retry.gateFailCount == 1
+		ctrl.interact.held, ctrl.interact.pressed = false, false
+		retry:update(playmod.STEP, ctrl)
+		ctrl.interact.held, ctrl.interact.pressed = true, true
+		retry:update(playmod.STEP, ctrl)
+		check("倒地存档等玩家松开并重新确认才开始守点", waited and retry.phase == "gate-hold" and retry.gateTick == 0)
+	end
+
 	-- 在正式局抬闩并存盘，重新建房后带同伴走过侧门出口。
 	local yard = new(playmod.Play, rooms.C1_YARD, nil, runmod.createRun(41, "official", arch))
 	local controls = new(inputmod.Input)

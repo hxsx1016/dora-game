@@ -535,8 +535,8 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
                 }
             }
         }
-        if (cur.room.key === "gate" && s.gateTick !== undefined && s.gateTick > 0) {
-            cur.gateTick = s.gateTick;
+        if (cur.room.key === "gate") {
+            cur.restoreGateSession(s);
         }
         if (cur.room.key === "village") {
             if (s.hasBottle === true) cur.hasBottle = true;
