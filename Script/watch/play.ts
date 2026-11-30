@@ -40,6 +40,8 @@ export const GATE_HAND_TICKS = 36;
 /** 80% 门槛：100*hpAtGate >= 80*maxHpAtGate 走男主线。 */
 export const GATE_ROUTE_PERCENT = 80;
 export const TOWER_CONFIRM_TICKS = 480;
+const TOWER_REPLY_TICK = 12;
+const TOWER_NAME_TICK = 60;
 const TOWER_REGISTER_TICKS = 180;
 /** 值夜室桌前长按 E 的生效拍数（0.6 秒，与城门牵手同节奏）。 */
 const TOWER_HANDOVER_TICKS = 36;
@@ -1298,9 +1300,14 @@ export class Play {
             }
             this.towerHanded = story.segments["tower_handover"] === true;
             this.deskHold = 0;
-            if (story.phase === "tower-enter" || story.phase === "tower-desk" || story.phase === "tower-given") {
+            if (story.phase === "tower-knock" || story.phase === "tower-enter" || story.phase === "tower-desk" || story.phase === "tower-given") {
                 this.phase = story.phase;
-                this.phaseTick = 0;
+                this.phaseTick = story.phaseTick;
+                if (story.phase === "tower-knock") {
+                    this.knocks = this.phaseTick >= TOWER_REPLY_TICK ? 2 : 1;
+                } else if (story.phase === "tower-given" && this.phaseTick >= TOWER_NAME_TICK) {
+                    this.writeTowerNames();
+                }
                 if (story.phase === "tower-desk" || story.phase === "tower-given") {
                     this.player.x = this.ox + TOWER_DESK.x - this.player.w / 2;
                     this.player.y = 0;
@@ -2947,7 +2954,7 @@ export class Play {
         }
         if (this.room.key === "tower") {
             // 北塔：门廊/值夜室的中途阶段可续读；片尾不写，避免重进直接跳结局。
-            if (this.phase === "tower-enter" || this.phase === "tower-desk" || this.phase === "tower-given") {
+            if (this.phase === "tower-knock" || this.phase === "tower-enter" || this.phase === "tower-desk" || this.phase === "tower-given") {
                 s.phase = this.phase;
                 s.phaseTick = this.phaseTick;
             }
@@ -3111,6 +3118,10 @@ export class Play {
         this.run.story.segments["tower_door"] = true;
     }
 
+    private writeTowerNames(): void {
+        this.endingLines = this.storyRoute === "soldier" ? ["小满", "周戍"] : ["小满", ""];
+    }
+
     private stepTower(dt: number, input: Input): void {
         const t = this.room.story === undefined ? undefined : this.room.story.tower;
         if (t === undefined) {
@@ -3144,7 +3155,7 @@ export class Play {
         }
         if (this.phase === "tower-knock") {
             this.phaseTick += 1;
-            if (this.phaseTick === 12) {
+            if (this.phaseTick === TOWER_REPLY_TICK) {
                 this.knocks = 2;
                 this.emit("knock", { count: 2, x: this.player.x, room: "tower" });
                 this.flashSet("门里回叩两下 · 守卒应门", 1.2);
@@ -3198,8 +3209,8 @@ export class Play {
             // 女主线只有小满一个人，她把西窗的灯留下。
             const soldier = this.storyRoute === "soldier";
             this.phaseTick += 1;
-            if (this.phaseTick === 60) {
-                this.endingLines = soldier ? ["小满", "周戍"] : ["小满", ""];
+            if (this.phaseTick === TOWER_NAME_TICK) {
+                this.writeTowerNames();
                 this.flashSet("登记簿 · 第一行 小满", 1.6);
             } else if (this.phaseTick === 120) {
                 this.flashSet(soldier ? "第二行 · 周戍 · 兄妹同行" : "第二行留白 · 西窗一盏灯", 2.4);

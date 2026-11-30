@@ -150,6 +150,43 @@ do
 		end
 	end
 
+	for _, ticks in ipairs({5, 18}) do
+		local r = runmod.createRun(42, "official", arch)
+		r.story.route, r.story.settled = "child", true
+		local tower = new(playmod.Play, rooms.TOWER_ROOM, nil, r)
+		local input = new(inputmod.Input)
+		tower.player.x = 414
+		input.interact.pressed = true
+		tower:update(playmod.STEP, input)
+		input.interact.pressed = false
+		for _ = 1, ticks do tower:update(playmod.STEP, input) end
+		assert(tower.phase == "tower-knock" and tower.phaseTick == ticks)
+		assert(savemod.saveSession(tower:exportSession()))
+		local restored = assert(wf.continueStory())
+		local inTime = restored.phase == tower.phase and restored.phaseTick == ticks and restored.knocks == tower.knocks
+		for _ = ticks + 1, rooms.TOWER_ROOM.story.tower.knockTicks do restored:update(playmod.STEP, input) end
+		check("北塔叩门中续读可按剩余拍数自动开门 " .. ticks,
+			inTime and restored.phase == "tower-enter" and restored.knocks == 2)
+	end
+	for _, route in ipairs({"child", "soldier"}) do
+		local r = runmod.createRun(42, "official", arch)
+		r.story.route, r.story.settled = route, true
+		r.story.phase, r.story.segments.tower_door = "tower-desk", true
+		local tower = new(playmod.Play, rooms.TOWER_ROOM, nil, r)
+		local input = new(inputmod.Input)
+		input.interact.held = true
+		for _ = 1, 36 do tower:update(playmod.STEP, input) end
+		input.interact.held = false
+		for _ = 1, 130 do tower:update(playmod.STEP, input) end
+		assert(tower.phase == "tower-given" and tower.phaseTick == 130)
+		assert(savemod.saveSession(tower:exportSession()))
+		local restored = assert(wf.continueStory())
+		local progress = restored.phaseTick == 130 and restored.endingLines[1] == "小满"
+			and restored.endingLines[2] == (route == "soldier" and "周戍" or "")
+		for _ = 1, 50 do restored:update(playmod.STEP, input) end
+		check("北塔交物后续读保留簿上姓名及结局时序 " .. route, progress and restored.phase == "tower-end")
+	end
+
 	-- 旧版暗渠两侧原本是空地。两堵新侧壁不应卡住续读后的第一步。
 	local villageRun = runmod.createRun(17, "official", arch)
 	villageRun.story.route, villageRun.story.settled = "child", true
