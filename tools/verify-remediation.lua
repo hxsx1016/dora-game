@@ -142,6 +142,32 @@ do
 	end
 	check("4.1 S2 窗板掩体 s2_board_cover 初始 hidden=true", board ~= nil and board.hidden == true)
 
+	local window = rooms.DRYGOODS_WINDOW
+	local release = makeInput()
+	-- Across the window opening, not through one of its side posts.
+	local coverRay = {x = ps2.ox + window.x + window.width * 0.5, y = window.sill + 18,
+		dx = 0, dy = 0, depth = 0, dDepth = -1}
+	local function hitsPanel()
+		local hit = ps2:raycastSolid(coverRay)
+		return hit.box == board
+	end
+	ps2.enemies = {}
+	ps2.player.x, ps2.player.depth = ps2.ox + window.x + 20, 0
+	release.interact.pressed = true
+	ps2:update(DT, release)
+	check("4.1a 街侧按 E 不会误触窗内牵绳", not ps2:canLowerDrygoodsBoard() and board.hidden and not hitsPanel())
+	ps2.player.depth = 28
+	ps2.run.joined = false
+	check("4.1b 窗内可拉绳", ps2:canLowerDrygoodsBoard())
+	ps2:update(DT, release)
+	release.interact.pressed = false
+	check("4.1c 松绳后同一窗板从高处落下，小满暂不离开等待位", not ps2.run.joined and not board.hidden and not hitsPanel()
+		and board.y0 == window.sill + window.lift and ps2:drygoodsBoardLift() == window.lift)
+	for _ = 1, window.dropTicks do ps2:update(DT, release) end
+	local restored = new(playmod.Play, rooms.S2_DRYGOODS, nil, r)
+	check("4.1d 窗板落稳才遮住窗洞，切回不重播",
+		hitsPanel() and board.y0 == window.sill and ps2.run.joined and restored:drygoodsBoardLift() == 0)
+
 	local ps1 = new(playmod.Play, rooms.S1_CROSSROAD, nil, r)
 	ps1.escort.fear = 3; ps1.escort.state = "frozen"
 	ps1.player.x = ps1.partner.x - 16

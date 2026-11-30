@@ -5,7 +5,7 @@
  * 车轴就是车身中心，车身半宽 24，所以停车后左沿 = 432 − 24 = 408，
  * 与小满右沿 402 之间留 6 单位净空——这条在城外剖面上要看得见。
  */
-import { DepthLane, LANE_DEPTH, LANE_ROAD, laneFootprints } from "Script/watch/depth";
+import { DepthLane, LANE_DEPTH, LANE_ROAD, laneFootprints, propFootprint } from "Script/watch/depth";
 
 export interface FloorSpec {
     y: number;
@@ -81,8 +81,10 @@ export interface SolidSpec {
     label: string;
     /** 编辑关卡时优先用档位。非相邻档位会分成独立的实体。 */
     lanes?: readonly DepthLane[];
-    /** 自定义占地或由档位算出的实体范围。缺省时横跨整条道路。 */
+    /** 自定义占地或由档位算出的实体范围；普通物件默认占道中三分之一。 */
     depth?: DepthRange;
+    /** 建筑、门或机关本来就要挡住整个断面，不能沿道路侧边绕过。 */
+    sealsRoad?: boolean;
     /** 布料、小植被一类软布景，只参与绘制和遮挡。 */
     decorative?: boolean;
     /** 破坏与机关状态靠 id 跨房保留。 */
@@ -340,9 +342,9 @@ export const OUTSIDE_ROOM: RoomSpec = {
     ],
     solids: [
         // 补丁红布车：原本斜停在石阶口，挡住台面下行的路；点一次 E 拉开后石阶口才露出来。
-        { x: 96, w: 44, h: 34, y: 96, id: "outside_red_cart", art: "red_cart", label: "补丁红布车 · 挡住石阶口" },
+        { x: 96, w: 44, h: 34, y: 96, id: "outside_red_cart", art: "red_cart", label: "补丁红布车 · 挡住石阶口", sealsRoad: true },
         // 城墙基座：只占 96 以上，挡住台面上的玩家；下层 0–96 是通的，墙根小路就从下面穿过去。
-        { x: 512, w: 88, h: 134, y: 96, label: "台面右端城墙 · 下层可通" },
+        { x: 512, w: 88, h: 134, y: 96, label: "台面右端城墙 · 下层可通", sealsRoad: true },
         { x: 0, w: 40, h: 96, y: 0, label: "街口" },
         { x: 1200, w: 40, h: 140, y: 0, label: "墙根尽头" },
     ],
@@ -485,10 +487,13 @@ function shiftStory(story: StorySpec | undefined, ox: number): StorySpec | undef
     return out;
 }
 
-/**
- * 序章：周戍在废墟里找到藏在倒柜后的小满，走近点 E 递出指南针（纸条夹在针套里）。
- * 递完她开始跟随，两人一起走进街道。
- */
+export const PROLOGUE_FEATURES = {
+    niche: { x: 112, depth: 32, reach: 34, duration: 120, prompt: "拨动纸风车", promptY: 78 },
+    well: { x: 430, depth: 30, reach: 40, duration: 126, prompt: "轻提井绳", promptY: 88 },
+} as const;
+export type PrologueFeature = keyof typeof PROLOGUE_FEATURES;
+
+/** 序章：递出针套后，小满开始跟随。壁龛和院井是同行时的可选互动。 */
 export const PROLOGUE_ROOM: RoomSpec = {
     key: "prologue",
     originX: 0,
@@ -502,14 +507,10 @@ export const PROLOGUE_ROOM: RoomSpec = {
     solids: [
         { x: 152, w: 98, h: 32, y: 0, label: "倒柜 152–250 · 高 32", lanes: ["lower", "middle"] },
         { x: 648, w: 30, h: 118, y: 0, label: "出口门柱", lanes: ["lower", "upper"], art: "gate_post" },
-        { x: 344, w: 32, h: 78, y: 0, label: "石柱", lanes: ["lower", "middle"], art: "wall" },
-        { x: 56, w: 44, h: 18, y: 0, label: "侧灶 56–100 · 高 18", decorative: true },
-        { x: 396, w: 34, h: 12, y: 0, label: "井沿 396–430 · 高 12", decorative: true },
-        { x: 470, w: 40, h: 26, y: 0, label: "后院矮墙 470–510 · 高 26", lanes: ["lower"] },
+        { x: PROLOGUE_FEATURES.well.x - 30, w: 60, h: 26, y: 0, id: "prologue_yard_well",
+            label: "青石井栏", depth: { min: 30, max: LANE_ROAD.max }, art: "well" },
     ],
-    zones: [
-        { x0: 380, x1: 470, y: 0, h: 6, tint: 2, label: "后院旧井 380–470" },
-    ],
+    zones: [],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
@@ -519,7 +520,7 @@ export const PROLOGUE_ROOM: RoomSpec = {
     ],
     marks: [
         { x: 300, y: 0, kind: 1, label: "柜后 300" },
-        { x: 430, y: 0, kind: 7, label: "旧井 430" },
+        { x: PROLOGUE_FEATURES.well.x, y: 0, kind: 7, label: "旧井" },
         { x: 660, y: 0, kind: 0, label: "门口中路 660" },
     ],
     dims: [
@@ -585,7 +586,7 @@ export const GATE_ROOM: RoomSpec = {
         { x: 520, w: 80, h: 44, y: 0, label: "街垒 520 · 高 44", lanes: ["middle", "upper"] },
         { x: 970, w: 34, h: 100, y: 0, label: "城门门柱", lanes: ["lower", "upper"], art: "gate_post" },
         { x: 1040, w: 160, h: 180, y: 0, label: "门洞右墙 1040", depth: LANE_ROAD, art: "wall" },
-        { x: 840, w: 200, h: 56, y: 160, label: "门楣 840–1040", depth: LANE_ROAD, art: "wall" },
+        { x: 840, w: 200, h: 56, y: 160, label: "门楣 840–1040", depth: LANE_ROAD, art: "wall", sealsRoad: true },
     ],
     zones: [
         { x0: 860, x1: 1000, y: 0, h: 8, tint: 4, label: "门洞 860–1000" },
@@ -626,6 +627,7 @@ export const GATE_PATH_ROOM: RoomSpec = {
     minX: 0,
     maxX: 1040,
     height: 220,
+    depth: LANE_ROAD,
     floors: [
         { y: 0, x0: 0, x1: 1040 },
         { y: 48, x0: 860, x1: 1040 },
@@ -723,10 +725,10 @@ export const TOWER_ROOM: RoomSpec = {
     depth: LANE_ROAD,
     floors: [{ y: 0, x0: 0, x1: 720 }],
     solids: [
-        { x: 180, w: 220, h: 200, y: 0, label: "塔身左 180–400" },
-        { x: 430, w: 40, h: 120, y: 0, id: "tower_door", label: "塔门 430–470 · E 叩两下" },
+        { x: 180, w: 220, h: 200, y: 0, label: "塔身左 180–400", sealsRoad: true },
+        { x: 430, w: 40, h: 120, y: 0, id: "tower_door", label: "塔门 430–470 · E 叩两下", sealsRoad: true },
         { x: 700, w: 20, h: 220, y: 0, label: "塔身右墙 700–720" },
-        { x: 400, w: 90, h: 30, y: 110, label: "门楣 400–490" },
+        { x: 400, w: 90, h: 30, y: 110, label: "门楣 400–490", sealsRoad: true },
         { x: 560, w: 90, h: 32, y: 0, id: "tower_desk", art: "cover_wood", label: "值夜桌 560–650 · 长按 E 交物" },
         { x: 660, w: 40, h: 8, y: 120, decorative: true, label: "西窗 660–700" },
     ],
@@ -1092,7 +1094,7 @@ export const ESCORT_VARIANTS: Record<string, readonly (readonly SpawnSpec[])[]> 
 export const S1_CROSSROAD: RoomSpec = {
     key: "s1-crossroad",
     name: "S1 · 十字街",
-    caption: "井背 → 摊后窄道 → 观察转角 → 街角压近者。薄木挡与窗台分别通向 S2 的两条线。",
+    caption: "井背 → 摊后窄道 → 街角。可踏上铺前石台观察街口，也可走旁边的平路。",
     originX: 0,
     minX: 0,
     maxX: 1600,
@@ -1110,7 +1112,11 @@ export const S1_CROSSROAD: RoomSpec = {
     ],
     zones: [{ x0: 700, x1: 960, y: 0, h: 150, tint: 1, label: "街角交火 700–960" }],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
-    stairs: [{ x0: 900, x1: 1040, y0: 0, y1: 40, steps: 4, label: "石基斜走 900–1040 · 高 40", lanes: ["lower", "middle"] }],
+    stairs: [
+        { x0: 900, x1: 982, y0: 0, y1: 40, steps: 3, label: "铺前石台 · 上阶", lanes: ["middle"] },
+        { x0: 982, x1: 1052, y0: 40, y1: 40, steps: 1, label: "铺前石台 · 观察位", lanes: ["middle"] },
+        { x0: 1052, x1: 1130, y0: 40, y1: 0, steps: 3, label: "铺前石台 · 下阶", lanes: ["middle"] },
+    ],
     cart: NO_CART,
     spawns: [
         { x: 760, y: 0, h: 84, depth: 32, label: "单方向火器手 760", kind: "gunner", drop: "ammo" },
@@ -1125,16 +1131,17 @@ export const S1_CROSSROAD: RoomSpec = {
     dims: [
         { x0: 180, x1: 268, text: "井 88" },
         { x0: 360, x1: 520, text: "柜台 160" },
-        { x0: 900, x1: 1040, text: "石基 140" },
+        { x0: 900, x1: 1130, text: "铺前石台 · 高 40" },
     ],
     companion: { waitX: 220, waitDepth: -32, joinX: 900 },
     campaign: { chapter: "S", act: 1, budget: 210, goal: "reach_exit", next: "s2-drygoods", exitX: 1500, checkpoint: 1 },
 };
 
-/**
- * S2 布行与外檐：近檐柱下短跨、可碎摊挡与转角装卸面是一条线；
- * 从染布架侧面进布行、绕柜到窗板背后放板、后仓折回是另一条线。两条线同通牌楼。
- */
+export const DRYGOODS_WINDOW = {
+    x: 600, width: 80, sill: 22, height: 58, lift: 52, dropTicks: 14, jamb: 8,
+};
+
+/** S2：外檐与布行两路同通牌楼。布行从内侧牵绳放下窗板。 */
 export const S2_DRYGOODS: RoomSpec = {
     key: "s2-drygoods",
     name: "S2 · 布行与外檐",
@@ -1156,17 +1163,23 @@ export const S2_DRYGOODS: RoomSpec = {
             x: 460, w: 100, h: 48, y: 0, label: "薄木摊挡 460–560 · 高 48", lanes: ["middle", "upper"],
             art: "thin_wood", id: "s2_wood", breakable: { kind: "thin_wood", hp: 2, wedgeHp: 1 },
         },
-        { x: 560, w: 36, h: 130, y: 0, label: "永久石柱 560–596", lanes: ["upper"], art: "cover_stone" },
         { x: 700, w: 120, h: 32, y: 0, label: "转角装卸面 700–820 · 高 32", lanes: ["middle"] },
         { x: 340, w: 120, h: 44, y: 0, label: "布行柜台 340–460 · 高 44", lanes: ["upper"], art: "cover_wood" },
         {
-            x: 600, w: 80, h: 72, y: 0, label: "窗板背后 600–680", lanes: ["upper"],
-            art: "board", id: "s2_board", interact: { kind: "open_board", reach: 46 },
+            x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: 8, y: 40, label: "窗内牵绳", lanes: ["upper"],
+            id: "s2_board", passable: true, soft: true, interact: { kind: "open_board", reach: 46 },
         },
         {
-            x: 600, w: 80, h: 40, y: 0, label: "放下的窗板 600–680", lanes: ["lower"],
+            x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: DRYGOODS_WINDOW.height, y: DRYGOODS_WINDOW.sill,
+            label: "落下的布行窗板", lanes: ["lower"],
             art: "board", id: "s2_board_cover", soft: true, hidden: true,
         },
+        { x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: DRYGOODS_WINDOW.sill, y: 0,
+            label: "布行青砖窗基", id: "s2_window_base", lanes: ["lower"], art: "wall" },
+        { x: DRYGOODS_WINDOW.x - DRYGOODS_WINDOW.jamb, w: DRYGOODS_WINDOW.jamb, h: 132, y: 0,
+            label: "布行左窗柱", id: "s2_window_left", lanes: ["lower"], art: "cover_wood" },
+        { x: DRYGOODS_WINDOW.x + DRYGOODS_WINDOW.width, w: DRYGOODS_WINDOW.jamb, h: 132, y: 0,
+            label: "布行右窗柱", id: "s2_window_right", lanes: ["lower"], art: "cover_wood" },
         { x: 1560, w: 30, h: 150, y: 0, label: "牌楼左柱", lanes: ["lower", "upper"], art: "gate_post" },
         { x: 1700, w: 30, h: 150, y: 0, label: "牌楼右柱", lanes: ["lower", "upper"], art: "gate_post" },
     ],
@@ -1208,17 +1221,17 @@ export const S3_ARCHWAY: RoomSpec = {
     depth: LANE_ROAD,
     floors: [{ y: 0, x0: 0, x1: 1400 }],
     solids: [
-        { x: 0, w: 180, h: 32, y: 0, label: "高处进口台 0–180 · 高 32", lanes: ["upper"] },
-        { x: 380, w: 140, h: 64, y: 0, label: "装卸高台 380–520 · 高 64", lanes: ["upper"] },
-        { x: 560, w: 160, h: 48, y: 0, label: "粮袋堆 560–720 · 高 48", lanes: ["lower", "middle"] },
-        { x: 1260, w: 30, h: 140, y: 0, label: "候检门左柱", lanes: ["lower", "upper"], art: "gate_post" },
-        { x: 1330, w: 30, h: 140, y: 0, label: "候检门右柱", lanes: ["lower", "upper"], art: "gate_post" },
+        { x: 0, w: 180, h: 32, y: 0, label: "高处进口台 0–180 · 高 32", lanes: ["upper"], id: "s3_entry_platform" },
+        { x: 380, w: 140, h: 64, y: 0, label: "装卸高台 380–520 · 高 64", lanes: ["upper"], id: "s3_dock" },
+        { x: 560, w: 160, h: 48, y: 0, label: "粮袋堆 560–720 · 高 48", lanes: ["lower", "middle"], id: "s3_sacks" },
+        { x: 1260, w: 30, h: 140, y: 0, label: "候检门左柱", lanes: ["lower", "upper"], art: "gate_post", id: "s3_gate_left" },
+        { x: 1330, w: 30, h: 140, y: 0, label: "候检门右柱", lanes: ["lower", "upper"], art: "gate_post", id: "s3_gate_right" },
     ],
     zones: [{ x0: 780, x1: 1060, y: 0, h: 150, tint: 1, label: "后巷交火 780–1060" }],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [
-        { x0: 140, x1: 200, y0: 0, y1: 32, steps: 3, label: "进口台阶", lanes: ["upper"] },
-        { x0: 260, x1: 380, y0: 0, y1: 64, steps: 4, label: "装卸坡 260–380 · 高 64", lanes: ["upper"] },
+        { x0: 180, x1: 260, y0: 32, y1: 0, steps: 4, label: "进口台阶（台基下巷）", lanes: ["upper"] },
+        { x0: 260, x1: 380, y0: 0, y1: 64, steps: 6, label: "装卸坡 260–380 · 高 64", lanes: ["upper"] },
     ],
     cart: NO_CART,
     spawns: [
@@ -1255,7 +1268,7 @@ export const C1_YARD: RoomSpec = {
         { x: 1100, w: 40, h: 150, y: 0, label: "棚柱 1100–1140", lanes: ["lower", "middle"], art: "cover_wood" },
         { x: 1240, w: 40, h: 150, y: 0, label: "棚柱 1240–1280", lanes: ["lower", "middle"], art: "cover_wood" },
         { x: 1600, w: 160, h: 48, y: 0, label: "粮棚袋堆 1600–1760 · 高 48", lanes: ["lower", "middle"] },
-        { x: 1780, w: 50, h: 150, y: 0, label: "侧门 1780–1830", depth: LANE_ROAD, art: "wall", id: "c1_door" },
+        { x: 1780, w: 50, h: 150, y: 0, label: "侧门 1780–1830", depth: LANE_ROAD, art: "wall", id: "c1_door", sealsRoad: true },
         {
             x: 1755, w: 30, h: 24, y: 40, label: "侧门横闩（门框上侧）", lanes: ["upper"],
             art: "latch", id: "c1_latch", interact: { kind: "raise_latch", reach: 56 },
@@ -1366,16 +1379,28 @@ export const ROOMS: RoomSpec[] = [
     MUSEUM_ROOM,
 ];
 
+/** 房边的建筑仍是边界，不视作路中可绕行的单件家具。 */
+function sealsRoad(solid: SolidSpec, room: RoomSpec): boolean {
+    return solid.sealsRoad === true || (solid.depth === undefined && solid.lanes === undefined
+        && (solid.x <= room.minX || solid.x + solid.w >= room.maxX))
+        || (solid.art === "wall" && (solid.x <= room.minX || solid.x + solid.w >= room.maxX));
+}
+
 function placeSolids(room: RoomSpec): SolidSpec[] {
     const blocks: SolidSpec[] = [];
     for (const solid of room.solids) {
         const x = solid.x + room.originX;
-        if (room.depth !== undefined && solid.lanes !== undefined) {
+        const road = room.depth;
+        const sealed = sealsRoad(solid, room);
+        if (road !== undefined && solid.lanes !== undefined) {
             for (const depth of laneFootprints(solid.lanes)) {
-                blocks.push({ ...solid, x, depth, lanes: undefined });
+                blocks.push({ ...solid, x, depth: sealed ? depth : propFootprint(road, depth), lanes: undefined });
             }
+        } else if (road !== undefined && !sealed && solid.depth !== undefined) {
+            blocks.push({ ...solid, x, depth: propFootprint(road, solid.depth) });
         } else {
-            blocks.push({ ...solid, x });
+            // 没有写纵深的旧美术仍走原绘制分支，运行时单独给普通道具补占地。
+            blocks.push({ ...solid, x, sealsRoad: sealed });
         }
     }
     return blocks;

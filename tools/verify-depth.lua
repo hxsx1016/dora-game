@@ -26,6 +26,35 @@ local function near(a, b)
     return math.abs(a - b) < 0.001
 end
 
+do
+    local checked = 0
+    for _, room in ipairs(rooms.ROOMS) do
+        if room.depth then
+            local p = new(gameplay.Play, room)
+            local road = p.room.depth
+            local maxWidth = (road.max - road.min) / 3
+            for _, b in ipairs(p.boxes) do
+                local solid
+                for _, s in ipairs(p.room.solids) do
+                    if not s.decorative and s.label == b.label and s.x == b.x0 and s.y == b.y0 then
+                        solid = s
+                        break
+                    end
+                end
+                if solid and not solid.sealsRoad then
+                    assert(b.depth and b.depth.max <= road.max and b.depth.min >= road.min
+                        and b.depth.max - b.depth.min <= maxWidth + 0.001,
+                        "oversized solid footprint: " .. room.key .. ": " .. b.label)
+                    assert(math.max(b.depth.min - road.min, road.max - b.depth.max) > depth.ACTOR_DEPTH_HALF * 2,
+                        "no bypass: " .. room.key .. ": " .. b.label)
+                    checked = checked + 1
+                end
+            end
+        end
+    end
+    check("ordinary props across depth-enabled rooms use at most one third of the road (" .. checked .. " boxes)", checked > 0)
+end
+
 for _, room in ipairs({rooms.PROLOGUE_ROOM, rooms.STREET_ROOM, rooms.CHECKPOINT_ROOM, rooms.GATE_ROOM}) do
     local play = new(gameplay.Play, room)
     local input = new(Input)
@@ -57,7 +86,7 @@ do
     local input = new(Input)
     input.moveX = 1
     advance(play, input, 40)
-    -- 序章出生点 80 前方已清空贴脸石柱，先遇倒柜 152；石柱移至 344（小满之后、井院之前）
+    -- 序章中道先遇到倒柜，原来堵在井庭入口的孤立石柱已撤下。
     local cabinetEdge = 152 - play.player.w / 2
     check("cabinet is solid on the middle lane", near(play.player.x, cabinetEdge))
 
@@ -84,25 +113,29 @@ do
     check("interact works within depth reach", play.phase == "prologue-give")
 
     play = new(gameplay.Play, room)
-    play.player.x, play.player.depth = 310, lanes.lower
+    play.player.x, play.player.depth = 310, lanes.middle
     input.moveX, input.moveY, input.interact.pressed = 1, 0, false
     advance(play, input, 40)
-    local stoneEdge = 344 - play.player.w / 2
-    check("stone still blocks on the side nearest the screen", near(play.player.x, stoneEdge))
+    check("the cleared courtyard center can be traversed without jumping",
+        play.player.x > 460 and near(play.player.y, 0))
 
-    play.player.x, play.player.depth = 358, lanes.upper
+    for _, side in ipairs({"upper", "lower"}) do
+        local bypass = new(gameplay.Play, room)
+        bypass.player.x, bypass.player.depth = 110, lanes[side]
+        advance(bypass, input, 56)
+        check("walk past the cabinet without jumping on the " .. side .. " side",
+            bypass.player.x > 320 and near(bypass.player.y, 0))
+    end
+
+    play.player.x, play.player.depth = 199, lanes.upper
     input.moveX, input.moveY = 0, 1
     advance(play, input, 40)
-    local stone
-    for _, s in ipairs(play.room.solids) do
-        if s.x == 344 then stone = s end
-    end
-    local depthEdge = stone.depth.max + depth.ACTOR_DEPTH_HALF
-    check("depth movement stops at the actual stone edge", near(play.player.depth, depthEdge))
+    local depthEdge = play.room.solids[1].depth.max + depth.ACTOR_DEPTH_HALF
+    check("depth movement stops at the actual cabinet edge", near(play.player.depth, depthEdge))
     input.moveX = 1
     advance(play, input, 24)
     check("depth movement resumes beyond the footprint without a new press",
-        play.player.x > 390 and play.player.depth < depthEdge and near(play.player.y, 0))
+        play.player.x > 265 and play.player.depth < depthEdge and near(play.player.y, 0))
 
     play.player.x = 195
     local cabinet = room.solids[1]
@@ -110,6 +143,31 @@ do
     input.moveX, input.moveY = 0, -1
     advance(play, input, 40)
     check("step off the cabinet in depth and fall", near(play.player.depth, room.depth.max) and near(play.player.y, 0))
+end
+
+do
+    for _, side in ipairs({"middle", "upper", "lower"}) do
+        local p = new(gameplay.Play, rooms.S1_CROSSROAD)
+        local input = new(Input)
+        p.enemies = {}
+        p.player.x, p.player.depth = 876, lanes[side]
+        input.moveX = 1
+        local tread, highest, lastY = true, 0, 0
+        while p.player.x < 1138 and p.ticks < 100 do
+            advance(p, input, 1)
+            highest = math.max(highest, p.player.y)
+            tread = tread and p.player.y - lastY <= 14
+            lastY = p.player.y
+        end
+        -- The lower lane has a separate window frame beyond the stone platform.
+        check("S1 stone platform is optional and walkable without jumping on the " .. side .. " lane",
+            tread and p.player.x > 1110 and (side == "middle" and near(highest, 40) or side ~= "middle" and near(highest, 0)))
+        if side == "middle" then
+            -- The back of the actor's footprint can still contact the last tread here.
+            advance(p, input, 12)
+            check("S1 platform returns the player to street level", p.player.x > 1150 and near(p.player.y, 0))
+        end
+    end
 end
 
 do
@@ -214,14 +272,11 @@ end
 
 do
     local play = new(gameplay.Play, rooms.PROLOGUE_ROOM)
-    local stoneSpec
-    for _, s in ipairs(play.room.solids) do
-        if s.x == 344 then stoneSpec = s end
-    end
-    local blocker = {x0=stoneSpec.x, x1=stoneSpec.x + stoneSpec.w, y0=0, y1=stoneSpec.h, depth=stoneSpec.depth}
+    local cabinetSpec = play.room.solids[1]
+    local blocker = {x0=cabinetSpec.x, x1=cabinetSpec.x + cabinetSpec.w, y0=0, y1=cabinetSpec.h, depth=cabinetSpec.depth}
     local occlusion = new(occlusionModule.DepthOcclusion)
     local input = new(Input)
-    play.player.x, play.player.depth = 358, 28.5
+    play.player.x, play.player.depth = 200, 28.5
     local alpha = occlusion:update("prop", blocker, play, 1 / 60)
     check("occluder fades gradually", alpha < 1 and alpha > obscuredOpacity)
     check("occluder retains a darker silhouette", near(occlusion:update("prop", blocker, play, .2), obscuredOpacity) and obscuredOpacity > .24)
@@ -229,17 +284,20 @@ do
     play.player.x = 320
     check("occluder recovers opacity when overlap ends", near(occlusion:update("prop", blocker, play, .3), 1))
 
-    play.player.x = 358
+    play.player.x = 200
     frontend:bindPlay(play, 1280, 720)
     frontend.screen = "play"
     for _ = 1, 14 do frontend:renderPlay(1 / 60, play, input, 1280, 720) end
-    local stone = frontend.worldArt.visibleLastFrame["depth_solid_344_-44:assets/art/sprites.clip|wall"]
+    local cabinet
+    for key, sprite in pairs(frontend.worldArt.visibleLastFrame) do
+        if key:match("^depth_solid_152_[^:]+:assets/art/sprites%.clip|cover_wood$") then cabinet = sprite end
+    end
     local actor = frontend.worldArt.visibleLastFrame["actor_soldier:assets/art/actors-hd.clip|soldier_idle"]
-    check("actual stone sprite is sorted, darkened and faded",
-        stone and actor and stone.order > actor.order and near(stone.opacity, obscuredOpacity) and stone.color.r < 150)
+    check("actual cabinet sprite is sorted, darkened and faded",
+        cabinet and actor and cabinet.order > actor.order and near(cabinet.opacity, obscuredOpacity) and cabinet.color.r < 190)
     play.player.x = 320
     for _ = 1, 20 do frontend:renderPlay(1 / 60, play, input, 1280, 720) end
-    check("stone sprite recovers opacity and tint after the actor leaves", near(stone.opacity, 1) and stone.color.r > 160)
+    check("cabinet sprite recovers opacity and tint after the actor leaves", near(cabinet.opacity, 1) and cabinet.color.r > 240)
 
     play.player.x, play.player.depth = 660, lanes.middle
     frontend:bindPlay(play, 1280, 720)

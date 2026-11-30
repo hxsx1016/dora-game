@@ -91,15 +91,17 @@ do
 	prologuePlugin:startRehearsal("sequence", 4.0, fe.contract)
 	check("排演启动自动打排演标注", fe.contract:isRehearsal() == true)
 
-	-- 推进至 0.5s：应已播父亲唤声且仅播一次
+	-- 推进至 0.5s：床帐已入画，旧父亲唤声不与定稿母亲台词叠播。
 	for _ = 1, 30 do
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end
 	local s05 = prologuePlugin:getSnapshot()
 	check("P01 0.5s 处于唤醒阶段", s05.stage == "p01_wake" and s05.stageElapsed >= 0.45 and s05.blocksPlayerControl,
 		string.format("t=%.2f", s05.stageElapsed))
-	check("P01 父亲唤声仅触发一次", countCue(fe.audio, "prologue:p01_call") == 1,
+	check("P01 不播放旧父亲唤声", countCue(fe.audio, "prologue:p01_call") == 0,
 		"count=" .. tostring(countCue(fe.audio, "prologue:p01_call")))
+	local curtain = fe.uiArt.lastPlacement.p01_curtain
+	check("P01 正式床帐分镜已绘制", curtain ~= nil and curtain.visible)
 
 	-- 暂停冻结同拍验证
 	local frozenT = s05.stageElapsed
@@ -205,12 +207,16 @@ do
 	check("P04 在序章井庭墙根自然触发", s0.p04Active and s0.p04TriggeredOnce and not s0.blocksPlayerControl)
 	check("P04 枪火声单次触发", countCue(fe.audio, "prologue:p04_gunflash") == 1)
 
-	-- 走满 1.0s（65 拍），验证光灭后磨亮窗板下沿与石槽磨痕仍保留可见余明
+	-- 遍历闪光及余光阶段：保留磨痕提示，不允许窗板叠在路中。
+	local boardPlaced = false
 	for _ = 1, 65 do
 		fe:renderPlay(DT, p, inp, 1280, 720)
+		local board = fe.worldArt.lastPlacement.p04_polished_window_board
+		boardPlaced = boardPlaced or (board ~= nil and board.visible)
 	end
 	local s1 = prologuePlugin:getSnapshot()
-	check("P04 1s 光灭后窗板/石槽磨痕仍可辨认",
+	check("P04 闪光及余光阶段不叠绘半透明窗板", not boardPlaced)
+	check("P04 1s 光灭后保留石槽磨痕提示",
 		(not s1.p04Active) and s1.p04FlashIntensity == 0 and s1.p04PostHintAlpha >= 0.35 and not s1.blocksPlayerControl,
 		string.format("postHint=%.2f", s1.p04PostHintAlpha))
 

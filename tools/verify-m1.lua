@@ -52,16 +52,16 @@ local function newInput()
 	return i
 end
 
-local function countVisibleLabels(node)
+local function countVisibleLabels(node, include)
 	local count = 0
 	local children = node.children
 	if children then
 		children:each(function(child)
 			if child.visible then
-				if Dora.tolua.type(child) == "Label" then
+				if Dora.tolua.type(child) == "Label" and (not include or include(child.text)) then
 					count = count + 1
 				end
-				count = count + countVisibleLabels(child)
+				count = count + countVisibleLabels(child, include)
 			end
 		end)
 	end
@@ -171,16 +171,18 @@ do
 	local prologuePl = fe:getPlugin("fe03-prologue-intro")
 	local cuffPl = fe:getPlugin("fe-01-cuff-shots")
 	prologuePl:startRehearsal("p01", 4.0, fe.contract)
-	-- 第 1 帧（t=0.017s < 0.10s 字幕未起）应纯黑屏且零 HUD 文本透穿（排演徽章 1 条允许）
+	-- 第 1 帧允许剧本 D30 字幕和排演标记，其余 HUD 不应透出。
 	fe:renderPlay(DT, p, inp, 1280, 720)
-	local p01Labels = countVisibleLabels(root)
-	check("3.2 P01 黑屏过场压隐 HUD 避免 TextPool 透穿", p01Labels <= 1, "labels=" .. tostring(p01Labels))
+	local p01Labels = countVisibleLabels(root, function(text)
+		return not text:find("排演", 1, true) and not text:find("别点灯", 1, true)
+	end)
+	check("3.2 P01 黑屏过场压隐 HUD 避免 TextPool 透穿", p01Labels == 0, "unexpected labels=" .. tostring(p01Labels))
 	prologuePl:stopRehearsal()
 
 	-- P03（fe-01）与 P04（fe-03）在同一序章按相位先后自然衔接，零互斥冲突
 	fe.audio:clearPlayLog()
 	p.phase = "prologue-give"
-	for _ = 1, 35 do
+	for _ = 1, 48 do
 		p.phaseTick = p.phaseTick + 1
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end

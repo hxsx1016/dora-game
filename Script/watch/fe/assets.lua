@@ -460,105 +460,124 @@ function AssetSlotHost.prototype.tryPlaceMotionFrame(self, atlas, frame, instanc
 		rect -- 463
 	) -- 463
 end -- 448
-function AssetSlotHost.prototype.tryPlacePath(self, path, instanceKey, x, y, targetW, targetH, options) -- 467
-	if options == nil then -- 467
-		options = {} -- 471
-	end -- 471
-	if path == "" or targetW <= 0 or targetH <= 0 then -- 471
-		return false -- 474
-	end -- 474
-	local ____self_placeResolvedPath_4 = self.placeResolvedPath -- 476
-	local ____array_3 = __TS__SparseArrayNew(path, options.anchorX or 0.5, options.anchorY or 0.5) -- 476
-	local ____options_preserveAspect_2 = options.preserveAspect -- 480
-	if ____options_preserveAspect_2 == nil then -- 480
-		____options_preserveAspect_2 = false -- 480
-	end -- 480
-	__TS__SparseArrayPush( -- 480
-		____array_3, -- 480
-		____options_preserveAspect_2, -- 480
-		options.smooth == true, -- 481
-		instanceKey, -- 482
-		x, -- 483
-		y, -- 484
-		targetW, -- 485
-		targetH, -- 486
-		options -- 487
-	) -- 487
-	return ____self_placeResolvedPath_4( -- 476
-		self, -- 476
-		__TS__SparseArraySpread(____array_3) -- 476
-	) -- 476
+function AssetSlotHost.prototype.tryPlaceSheetFrame(self, path, instanceKey, source, x, y, targetW, targetH) -- 467
+	if targetW <= 0 or targetH <= 0 then -- 467
+		return false -- 472
+	end -- 472
+	return self:placeResolvedPath( -- 474
+		path, -- 474
+		0.5, -- 474
+		0.5, -- 474
+		false, -- 474
+		false, -- 474
+		instanceKey, -- 474
+		x, -- 474
+		y, -- 474
+		targetW, -- 474
+		targetH, -- 474
+		{}, -- 474
+		source -- 474
+	) -- 474
 end -- 467
-function AssetSlotHost.prototype.placeResolvedPath(self, path, anchorX, anchorY, preserveAspect, smooth, instanceKey, x, y, targetW, targetH, options, textureRect) -- 491
-	local key = (instanceKey .. ":") .. path -- 502
-	local sprite = self.sprites[key] -- 503
-	if sprite == nil then -- 503
-		if self.unavailable[path] then -- 503
-			return false -- 506
-		end -- 506
-		local divider = (string.find(path, "|", nil, true) or 0) - 1 -- 508
-		local file = divider < 0 and path or __TS__StringSlice(path, 0, divider) -- 509
-		local ____Content_exist_result_5 -- 510
-		if Content:exist(file) then -- 510
-			____Content_exist_result_5 = Sprite(path) -- 510
-		else -- 510
-			____Content_exist_result_5 = nil -- 510
-		end -- 510
-		local loaded = ____Content_exist_result_5 -- 510
-		if loaded == nil then -- 510
-			self.unavailable[path] = true -- 512
-			return false -- 513
-		end -- 513
-		if textureRect ~= nil then -- 513
-			loaded.size = Size(textureRect.width, textureRect.height) -- 517
+function AssetSlotHost.prototype.tryPlacePath(self, path, instanceKey, x, y, targetW, targetH, options) -- 478
+	if options == nil then -- 478
+		options = {} -- 482
+	end -- 482
+	if path == "" or targetW <= 0 or targetH <= 0 then -- 482
+		return false -- 485
+	end -- 485
+	local ____self_placeResolvedPath_4 = self.placeResolvedPath -- 487
+	local ____array_3 = __TS__SparseArrayNew(path, options.anchorX or 0.5, options.anchorY or 0.5) -- 487
+	local ____options_preserveAspect_2 = options.preserveAspect -- 491
+	if ____options_preserveAspect_2 == nil then -- 491
+		____options_preserveAspect_2 = false -- 491
+	end -- 491
+	__TS__SparseArrayPush( -- 491
+		____array_3, -- 491
+		____options_preserveAspect_2, -- 491
+		options.smooth == true, -- 492
+		instanceKey, -- 493
+		x, -- 494
+		y, -- 495
+		targetW, -- 496
+		targetH, -- 497
+		options -- 498
+	) -- 498
+	return ____self_placeResolvedPath_4( -- 487
+		self, -- 487
+		__TS__SparseArraySpread(____array_3) -- 487
+	) -- 487
+end -- 478
+function AssetSlotHost.prototype.placeResolvedPath(self, path, anchorX, anchorY, preserveAspect, smooth, instanceKey, x, y, targetW, targetH, options, textureRect) -- 502
+	local key = (instanceKey .. ":") .. path -- 513
+	local sprite = self.sprites[key] -- 514
+	if sprite == nil then -- 514
+		if self.unavailable[path] then -- 514
+			return false -- 517
 		end -- 517
-		loaded.filter = smooth and "Anisotropic" or "Point" -- 520
-		loaded:addTo(self.container) -- 521
-		self.sprites[key] = loaded -- 522
-		sprite = loaded -- 523
-	end -- 523
-	if textureRect ~= nil then -- 523
-		sprite.textureRect = textureRect -- 527
-	end -- 527
-	local scaleY = targetH / math.max(1, textureRect and textureRect.height or sprite.height) -- 529
-	local scaleX = preserveAspect and scaleY or targetW / math.max(1, sprite.width) -- 530
-	sprite.anchor = Vec2(anchorX, anchorY) -- 531
-	sprite.position = textureRect == nil and Vec2( -- 532
-		math.floor(x + 0.5), -- 532
-		math.floor(y + 0.5) -- 532
-	) or Vec2(x, y) -- 532
-	sprite.scaleX = (options.facing or 1) < 0 and -scaleX or scaleX -- 533
-	sprite.scaleY = options.flipY and -scaleY or scaleY -- 534
-	sprite.angle = options.angle or 0 -- 535
-	sprite.order = options.layer or 0 -- 536
-	local col = options.color or WHITE -- 537
-	sprite.color = col -- 538
-	local baseA = col.a / 255 -- 539
-	local op = options.opacity or 1 -- 540
-	sprite.opacity = math.max( -- 541
-		0, -- 541
-		math.min(1, baseA * op) -- 541
-	) -- 541
-	sprite.visible = true -- 542
-	self.visibleThisFrame[key] = sprite -- 543
-	self.lastPlacement[instanceKey] = sprite -- 544
-	if self.placeInScene ~= nil then -- 544
-		self.placeInScene( -- 546
-			sprite, -- 546
-			key, -- 546
-			instanceKey, -- 546
-			x, -- 546
-			y -- 546
-		) -- 546
-	end -- 546
-	return true -- 548
-end -- 491
-function AssetSlotHost.prototype.endFrame(self) -- 551
-	for key in pairs(self.visibleLastFrame) do -- 552
-		if self.visibleThisFrame[key] == nil then -- 552
-			self.visibleLastFrame[key].visible = false -- 554
-		end -- 554
-	end -- 554
-	self.visibleLastFrame = self.visibleThisFrame -- 557
-end -- 551
-return ____exports -- 551
+		local divider = (string.find(path, "|", nil, true) or 0) - 1 -- 519
+		local file = divider < 0 and path or __TS__StringSlice(path, 0, divider) -- 520
+		local ____Content_exist_result_5 -- 521
+		if Content:exist(file) then -- 521
+			____Content_exist_result_5 = Sprite(path) -- 521
+		else -- 521
+			____Content_exist_result_5 = nil -- 521
+		end -- 521
+		local loaded = ____Content_exist_result_5 -- 521
+		if loaded == nil then -- 521
+			self.unavailable[path] = true -- 523
+			return false -- 524
+		end -- 524
+		if textureRect ~= nil then -- 524
+			loaded.size = Size(textureRect.width, textureRect.height) -- 528
+		end -- 528
+		loaded.filter = smooth and "Anisotropic" or "Point" -- 531
+		loaded:addTo(self.container) -- 532
+		self.sprites[key] = loaded -- 533
+		sprite = loaded -- 534
+	end -- 534
+	if textureRect ~= nil then -- 534
+		sprite.textureRect = textureRect -- 538
+	end -- 538
+	local scaleY = targetH / math.max(1, textureRect and textureRect.height or sprite.height) -- 540
+	local scaleX = preserveAspect and scaleY or targetW / math.max(1, sprite.width) -- 541
+	sprite.anchor = Vec2(anchorX, anchorY) -- 542
+	sprite.position = textureRect == nil and Vec2( -- 543
+		math.floor(x + 0.5), -- 543
+		math.floor(y + 0.5) -- 543
+	) or Vec2(x, y) -- 543
+	sprite.scaleX = (options.facing or 1) < 0 and -scaleX or scaleX -- 544
+	sprite.scaleY = options.flipY and -scaleY or scaleY -- 545
+	sprite.angle = options.angle or 0 -- 546
+	sprite.order = options.layer or 0 -- 547
+	local col = options.color or WHITE -- 548
+	sprite.color = col -- 549
+	local baseA = col.a / 255 -- 550
+	local op = options.opacity or 1 -- 551
+	sprite.opacity = math.max( -- 552
+		0, -- 552
+		math.min(1, baseA * op) -- 552
+	) -- 552
+	sprite.visible = true -- 553
+	self.visibleThisFrame[key] = sprite -- 554
+	self.lastPlacement[instanceKey] = sprite -- 555
+	if self.placeInScene ~= nil then -- 555
+		self.placeInScene( -- 557
+			sprite, -- 557
+			key, -- 557
+			instanceKey, -- 557
+			x, -- 557
+			y -- 557
+		) -- 557
+	end -- 557
+	return true -- 559
+end -- 502
+function AssetSlotHost.prototype.endFrame(self) -- 562
+	for key in pairs(self.visibleLastFrame) do -- 563
+		if self.visibleThisFrame[key] == nil then -- 563
+			self.visibleLastFrame[key].visible = false -- 565
+		end -- 565
+	end -- 565
+	self.visibleLastFrame = self.visibleThisFrame -- 568
+end -- 562
+return ____exports -- 562

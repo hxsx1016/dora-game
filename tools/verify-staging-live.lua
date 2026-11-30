@@ -16,6 +16,7 @@ local playmod = require("Script.watch.play")
 local runmod = require("Script.watch.run")
 local inputmod = require("Script.watch.input")
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+local deriveWorldPrompt = require("Script.watch.fe.adapter").deriveWorldPrompt
 
 local pass, fail = 0, 0
 local function check(tag, cond, detail)
@@ -59,6 +60,11 @@ local function hasVisibleSubstr(fe, needle)
 		end
 	end
 	return false
+end
+
+local function spriteVisible(art, key)
+	local sprite = art.lastPlacement[key]
+	return sprite ~= nil and sprite.visible
 end
 
 local function findRoomIdx(key)
@@ -178,7 +184,7 @@ do
 		p.phase == "prologue-wake" and hasVisibleSubstr(fe, "把门顶上"),
 		"vis=" .. table.concat(visibleTexts(fe), " | "))
 
-	-- 走完 P01(240 拍) 进 P02 压影(D32/D33) -> 逃柜(D34)
+	-- 走完 P01(240 拍) 进 P02 压影(D32/D33)，D34 留到柜内。
 	for _ = 1, 90 do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
@@ -191,13 +197,22 @@ do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end
-	check("2.2b P02 逃柜实机可见对白(D33/D34) 不再空屏",
-		p.phase == "prologue-escape" and (hasVisibleSubstr(fe, "搜干净") or hasVisibleSubstr(fe, "……娘。")),
+	check("2.2b P02 逃柜仍能看到 D33，柜内 D34 不抢拍",
+		p.phase == "prologue-escape" and hasVisibleSubstr(fe, "搜干净") and not hasVisibleSubstr(fe, "……娘。"),
 		"phase=" .. p.phase .. " vis=" .. table.concat(visibleTexts(fe), " | "))
+	check("2.2b1 逃柜时可玩的小满仍显示，周戍未登场",
+		spriteVisible(fe.worldArt, "actor_child") and not spriteVisible(fe.worldArt, "actor_soldier"))
 
 	-- 跑到倒柜入柜 -> 等 51 拍进入 prologue-wait
 	p.player.x = p.ox + playmod.PROLOGUE_CABINET_X + 2
-	for _ = 1, 55 do
+	for _ = 1, 24 do
+		p:update(DT, inp)
+		fe:renderPlay(DT, p, inp, 1280, 720)
+	end
+	check("2.2b2 P02 柜门闭合后才显示 D34",
+		p.phase == "prologue-hide" and hasVisibleSubstr(fe, "……娘。") and not hasVisibleSubstr(fe, "搜干净"),
+		"phase=" .. p.phase .. " vis=" .. table.concat(visibleTexts(fe), " | "))
+	for _ = 1, 31 do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end
@@ -205,6 +220,9 @@ do
 		p.phase == "prologue-wait" and fe.contract:isAssistHintsEnabled() == false
 		and not hasVisibleSubstr(fe, "点 E"),
 		"phase=" .. p.phase .. " vis=" .. table.concat(visibleTexts(fe), " | "))
+	check("2.2c2 柜边只显示周戍，小满仍在柜里",
+		p.partner.alive and not spriteVisible(fe.worldArt, "actor_child")
+		and spriteVisible(fe.worldArt, "actor_soldier"))
 
 	-- 直接测试低引导 flashSet 拆句（清 activeLine 后验证复合句保留纯叙事段、剔除按键段）
 	fe.narrative:onEnterRoom("prologue")
@@ -232,14 +250,58 @@ do
 		p.phase == "prologue-give" and cuffPl:getDebugState().activeShot == "P03"
 		and hasVisibleSubstr(fe, "替我揣怀里"),
 		string.format("phase=%s tick=%d vis=%s", p.phase, p.phaseTick, table.concat(visibleTexts(fe), " | ")))
+	local p03Mid = fe.uiArt.lastPlacement.p03_handover
+	check("2.3a2 递针套时使用整幅动画帧，场景里无小满立绘",
+		spriteVisible(fe.uiArt, "p03_handover") and not spriteVisible(fe.worldArt, "actor_child")
+		and p03Mid.textureRect.width == 480 and p03Mid.textureRect.height == 270)
 
-	for _ = 1, 115 do
+	for _ = 1, 85 do
+		p:update(DT, inp)
+		fe:renderPlay(DT, p, inp, 1280, 720)
+	end
+	local p03Late = fe.uiArt.lastPlacement.p03_handover
+	check("2.3a3 小满取针套时已换到动画末页，只显示当前页",
+		p.phase == "prologue-give" and p03Late ~= p03Mid and p03Late.visible and not p03Mid.visible
+		and not spriteVisible(fe.worldArt, "actor_child"))
+	for _ = 1, 30 do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end
 	check("2.3b P03 满 180 拍切入 prologue-follow 并续播 D02（不重复 D01）",
 		p.phase == "prologue-follow" and fe.narrative:getActiveDialogue().id == "D02",
 		"phase=" .. p.phase .. " dlg=" .. tostring(fe.narrative:getActiveDialogue().id))
+	check("2.3b2 递完针套进入同行，小满才显示",
+		p.phase == "prologue-follow" and spriteVisible(fe.worldArt, "actor_child"))
+	-- 两个互动都从同一份位置参数取触发与提示，不占中路，也不锁定剧情。
+	local function atFeature(kind, correctDepth)
+		local feature = rooms.PROLOGUE_FEATURES[kind]
+		p.player.x, p.player.y, p.player.depth, p.player.onGround = p.ox + feature.x, 0, correctDepth and feature.depth - 12 or -32, true
+	end
+	local function interact()
+		inp.interact.pressed = true
+		p:update(DT, inp)
+		inp.interact.pressed = false
+		fe:renderPlay(DT, p, inp, 1280, 720)
+	end
+	atFeature("niche", false)
+	interact()
+	check("2.3c 对侧按 E 不会误触壁龛", p.prologueFeatureUntil.niche == 0 and deriveWorldPrompt(p) == nil)
+	-- 绕到倒柜的远侧，壁龛就在身边。
+	atFeature("niche", true)
+	local nichePrompt = deriveWorldPrompt(p)
+	interact()
+	local spin = p.prologueFeatureUntil.niche
+	interact()
+	check("2.3d 壁龛能就地转动，不重复触发", nichePrompt and nichePrompt.label == "拨动纸风车"
+		and spin > p.ticks and p.prologueFeatureUntil.niche == spin and p.phase == "prologue-follow"
+		and spriteVisible(fe.worldArt, "yard_niche_lintel"))
+	atFeature("well", true)
+	local wellPrompt = deriveWorldPrompt(p)
+	interact()
+	check("2.3e 井绳可提，井座可见，不误领穿梭器或切房",
+		wellPrompt and wellPrompt.label == "轻提井绳" and p.prologueFeatureUntil.well > p.ticks
+		and p.phase == "prologue-follow" and not p.archive.artifactOwned and p.wantRoom == ""
+		and spriteVisible(fe.worldArt, "yard_well_rim"))
 
 	-- P04 跨房单次去重：序章触发一次，进 S1 不再重复触发
 	p.player.x = p.ox + 520

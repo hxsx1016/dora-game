@@ -2827,7 +2827,7 @@ function TowerEndingsPlugin.prototype.drawDialogueSubtitle(self, uiDraw, uiInkDr
 			0.08 -- 2138
 		) -- 2138
 	end -- 2138
-	if ctx.view.assistHintsEnabled and self.confirmReady then -- 2138
+	if self.confirmReady then -- 2138
 		local rawHint = route == "child" and "按 E 收页 · 尾声与史话   ·   Esc 暂歇" or "团圆尾声   ·   按 E 收页与史话   ·   Esc 暂歇" -- 2144
 		local hint = getActiveTarget():adaptHintSentence(rawHint, ctx.input.inputMode, ctx.input.gamepadLayout) -- 2147
 		ctx.texts:put( -- 2148

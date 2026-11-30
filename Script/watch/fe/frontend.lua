@@ -911,112 +911,113 @@ function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 546
 				input.gamepadLayout, -- 780
 				self.stageVp.safeUi, -- 781
 				input.retryHoldProgress, -- 782
-				touchOverlayVisible -- 783
-			) -- 783
-			local suppressBanner = self.roguelikeUi:isSuppressingRoomBanner() -- 785
-			local savedBannerT = self.narrative.bannerT -- 786
-			if suppressBanner then -- 786
-				self.narrative.bannerT = 0 -- 788
-			end -- 788
-			self.narrative:draw( -- 790
-				self.uiDraw, -- 791
-				self.uiInkDraw, -- 792
-				self.uiGlow, -- 793
-				self.uiArt, -- 794
-				self.texts, -- 795
-				p, -- 796
-				uiW, -- 797
-				uiH, -- 798
-				view.assistHintsEnabled, -- 799
-				input.inputMode, -- 800
-				input.gamepadLayout, -- 801
-				self.stageVp.safeUi -- 802
-			) -- 802
-			if suppressBanner then -- 802
-				self.narrative.bannerT = savedBannerT -- 805
-			end -- 805
-		elseif cutsceneHandled then -- 805
-			self.narrative:drawCutsceneDialogue( -- 809
-				self.uiDraw, -- 810
-				self.uiInkDraw, -- 811
-				self.uiArt, -- 812
-				self.texts, -- 813
-				p, -- 814
-				uiW, -- 815
-				uiH, -- 816
-				self.stageVp.safeUi -- 817
-			) -- 817
-		end -- 817
-		local suppressReticle = cutsceneHandled or roguelikeModal or view.reloadSession.active or view.craftBench.active -- 821
-		do -- 821
-			i = 0 -- 822
-			while i < #self.plugins do -- 822
-				local pl = self.plugins[i + 1] -- 823
-				if pl.drawFullSpeedUi ~= nil and pl:drawFullSpeedUi( -- 823
-					self.uiDraw, -- 825
-					self.uiInkDraw, -- 825
-					self.uiArt, -- 825
-					self.uiGlow, -- 825
-					ctx -- 825
-				) then -- 825
-					suppressReticle = true -- 826
-				end -- 826
-				i = i + 1 -- 822
-			end -- 822
-		end -- 822
-		if not cutsceneHandled and self.roguelikeUi:drawFullSpeedUi( -- 822
-			self.uiDraw, -- 830
-			self.uiInkDraw, -- 830
-			self.uiArt, -- 830
-			self.uiGlow, -- 830
-			ctx -- 830
-		) then -- 830
-			suppressReticle = true -- 831
-		end -- 831
-		if not suppressReticle then -- 831
-			self.hud:drawReticleOverlay( -- 834
-				self.uiInkDraw, -- 835
-				self.uiArt, -- 836
-				self.uiGlow, -- 837
-				p, -- 838
-				self.cam, -- 839
-				self.vfx, -- 840
-				self.narrative.letterbox, -- 841
-				uiScale, -- 842
-				input:isTouchMode() -- 843
-			) -- 843
-		end -- 843
-		if view.isRehearsal then -- 843
-			local badgeText = view.rehearsalTag ~= "" and "排演 · " .. view.rehearsalTag or "排演模式" -- 849
-			drawSilkVeil( -- 850
-				self.uiDraw, -- 850
-				self.uiArt, -- 850
-				"rehearsal_tag_veil", -- 850
-				uiW * 0.5, -- 850
-				uiH - 22 - self.stageVp.safeUi.top, -- 850
-				168, -- 850
-				26, -- 850
-				PALETTE.inkWarm, -- 850
-				0.74, -- 850
-				8 -- 850
-			) -- 850
-			self.texts:put( -- 851
-				"xs", -- 851
-				badgeText, -- 851
+				touchOverlayVisible, -- 783
+				self.narrative:availableDiscovery(p) -- 784
+			) -- 784
+			local suppressBanner = self.roguelikeUi:isSuppressingRoomBanner() -- 786
+			local savedBannerT = self.narrative.bannerT -- 787
+			if suppressBanner then -- 787
+				self.narrative.bannerT = 0 -- 789
+			end -- 789
+			self.narrative:draw( -- 791
+				self.uiDraw, -- 792
+				self.uiInkDraw, -- 793
+				self.uiGlow, -- 794
+				self.uiArt, -- 795
+				self.texts, -- 796
+				p, -- 797
+				uiW, -- 798
+				uiH, -- 799
+				view.assistHintsEnabled, -- 800
+				input.inputMode, -- 801
+				input.gamepadLayout, -- 802
+				self.stageVp.safeUi -- 803
+			) -- 803
+			if suppressBanner then -- 803
+				self.narrative.bannerT = savedBannerT -- 806
+			end -- 806
+		elseif cutsceneHandled then -- 806
+			self.narrative:drawCutsceneDialogue( -- 810
+				self.uiDraw, -- 811
+				self.uiInkDraw, -- 812
+				self.uiArt, -- 813
+				self.texts, -- 814
+				p, -- 815
+				uiW, -- 816
+				uiH, -- 817
+				self.stageVp.safeUi -- 818
+			) -- 818
+		end -- 818
+		local suppressReticle = cutsceneHandled or roguelikeModal or view.reloadSession.active or view.craftBench.active -- 822
+		do -- 822
+			i = 0 -- 823
+			while i < #self.plugins do -- 823
+				local pl = self.plugins[i + 1] -- 824
+				if pl.drawFullSpeedUi ~= nil and pl:drawFullSpeedUi( -- 824
+					self.uiDraw, -- 826
+					self.uiInkDraw, -- 826
+					self.uiArt, -- 826
+					self.uiGlow, -- 826
+					ctx -- 826
+				) then -- 826
+					suppressReticle = true -- 827
+				end -- 827
+				i = i + 1 -- 823
+			end -- 823
+		end -- 823
+		if not cutsceneHandled and self.roguelikeUi:drawFullSpeedUi( -- 823
+			self.uiDraw, -- 831
+			self.uiInkDraw, -- 831
+			self.uiArt, -- 831
+			self.uiGlow, -- 831
+			ctx -- 831
+		) then -- 831
+			suppressReticle = true -- 832
+		end -- 832
+		if not suppressReticle then -- 832
+			self.hud:drawReticleOverlay( -- 835
+				self.uiInkDraw, -- 836
+				self.uiArt, -- 837
+				self.uiGlow, -- 838
+				p, -- 839
+				self.cam, -- 840
+				self.vfx, -- 841
+				self.narrative.letterbox, -- 842
+				uiScale, -- 843
+				input:isTouchMode() -- 844
+			) -- 844
+		end -- 844
+		if view.isRehearsal then -- 844
+			local badgeText = view.rehearsalTag ~= "" and "排演 · " .. view.rehearsalTag or "排演模式" -- 850
+			drawSilkVeil( -- 851
+				self.uiDraw, -- 851
+				self.uiArt, -- 851
+				"rehearsal_tag_veil", -- 851
 				uiW * 0.5, -- 851
 				uiH - 22 - self.stageVp.safeUi.top, -- 851
-				toColor(PALETTE.amberCore), -- 851
-				0.5, -- 851
-				0.5, -- 851
-				"Center", -- 851
-				1.2, -- 851
-				0.92, -- 851
-				0.08 -- 851
+				168, -- 851
+				26, -- 851
+				PALETTE.inkWarm, -- 851
+				0.74, -- 851
+				8 -- 851
 			) -- 851
-		end -- 851
-	end -- 851
-	self:drawToast(uiW) -- 855
-	self:finishFrame() -- 856
-	return action -- 857
+			self.texts:put( -- 852
+				"xs", -- 852
+				badgeText, -- 852
+				uiW * 0.5, -- 852
+				uiH - 22 - self.stageVp.safeUi.top, -- 852
+				toColor(PALETTE.amberCore), -- 852
+				0.5, -- 852
+				0.5, -- 852
+				"Center", -- 852
+				1.2, -- 852
+				0.92, -- 852
+				0.08 -- 852
+			) -- 852
+		end -- 852
+	end -- 852
+	self:drawToast(uiW) -- 856
+	self:finishFrame() -- 857
+	return action -- 858
 end -- 546
 return ____exports -- 546

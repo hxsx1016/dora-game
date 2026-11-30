@@ -16,7 +16,7 @@ import {
     ScriptDialogueLine,
     dialogueById,
 } from "Script/watch/dialogues";
-import { FrameEvents } from "Script/watch/fe/adapter";
+import { DiscoveryPoint, FrameEvents, storyDiscoveryPoint } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { getActiveTarget } from "Script/watch/target";
 import { TextPool } from "Script/watch/fe/ui/textpool";
@@ -87,6 +87,11 @@ export class NarrativeRenderer {
         };
     }
 
+    availableDiscovery(p: Play): DiscoveryPoint | undefined {
+        const point = storyDiscoveryPoint(p);
+        return point !== undefined && !this.triggeredBeats[point.id] ? point : undefined;
+    }
+
     private triggerOnce(beatKey: string, lineIds: string[], replaceCurrent: boolean = false): void {
         if (this.triggeredBeats[beatKey]) {
             return;
@@ -123,6 +128,7 @@ export class NarrativeRenderer {
         const key = p.room.key;
         const ox = p.ox;
         const px = p.player.x;
+        const discovery = this.availableDiscovery(p);
 
         // 1. 静音方向性声效字幕（基于真实物理/事件反馈，绝不伪造）
         if (events !== undefined) {
@@ -180,13 +186,14 @@ export class NarrativeRenderer {
                 }
             } else if (p.phase === "prologue-escape") {
                 this.triggerOnce("p0_shadow_raider", ["D33"]);
-                this.triggerOnce("p0_escape_cry", ["D34"]);
             } else if (p.phase === "prologue-hide") {
-                // 入柜后收声留给柜外渐远脚步
-                if (this.activeLine !== undefined) {
+                // 柜门合拢后才让小满在柜内低唤；不把院外台词带进柜内。
+                if (p.introTick < 17) {
                     this.activeLine = undefined;
                     this.activeLineT = 0;
                     this.queuedLines = [];
+                } else {
+                    this.triggerOnce("p0_cabinet_cry", ["D34"], true);
                 }
             } else if (p.phase === "prologue-wait") {
                 this.triggerOnce("p1_call", ["D35", "D36"], true);
@@ -199,9 +206,9 @@ export class NarrativeRenderer {
                 } else if (px >= ox + 300) {
                     this.triggerOnce("p2_wall", ["D57", "D58"]);
                 }
-                // 可选发现 01：巷壁纸风车（递物后折返巷口左侧按 E，零阻塞）
-                if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
-                    this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"], true);
+                // 旁白只响应壁龛真实触发，不再在半条巷子里空按 E 就触发。
+                if (events?.rawEvents.some(ev => ev.name === "interactUsed" && ev.data["kind"] === "yard_pinwheel")) {
+                    this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"]);
                 }
             }
             return;
@@ -223,15 +230,9 @@ export class NarrativeRenderer {
         }
 
         if (key === "s2-drygoods") {
-            let boardOpen = false;
-            let bi = 0;
-            for (bi = 0; bi < p.boxes.length; bi++) {
-                if (p.boxes[bi].id === "s2_board_cover" && !p.boxes[bi].hidden) {
-                    boardOpen = true;
-                    break;
-                }
-            }
-            if (!boardOpen && px >= ox + 290 && px <= ox + 520) {
+            const boardReleased = p.run.props["s2_board"]?.broken === true;
+            const boardOpen = boardReleased && p.drygoodsBoardLift() === 0;
+            if (!boardReleased && p.run.route === "drygoods" && px >= ox + 290 && px <= ox + 520) {
                 this.triggerOnce("s2_hint_board", ["D05"]);
             }
             if (boardOpen && !this.lastS2BoardOpen) {
@@ -239,8 +240,8 @@ export class NarrativeRenderer {
                 this.triggerOnce("s2_board_drop", ["D42"], true);
             }
             // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
-            if (boardOpen && interactPressed && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
-                this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true);
+            if (interactPressed && discovery?.ready) {
+                this.triggerOnce(discovery.id, discovery.lines, true);
             }
             this.lastS2BoardOpen = boardOpen;
             return;
@@ -358,8 +359,8 @@ export class NarrativeRenderer {
             if (px >= ox + 760 && px <= ox + 1020) {
                 this.triggerOnce("o3_salt_wind", ["O3_WIND"]);
             }
-            if (interactPressed && px >= ox + 830 && px <= ox + 950 && Math.abs(p.player.y) < 20) {
-                this.triggerOnce("opt_shell", ["OPT_SHELL"], true);
+            if (interactPressed && discovery?.ready) {
+                this.triggerOnce(discovery.id, discovery.lines, true);
             }
             return;
         }
@@ -368,8 +369,8 @@ export class NarrativeRenderer {
             // V3 排水暗渠石栅安全凹位（ox+550..690）：拾荒者隔栅喝问 D27，按 E 可选回应 D28–D29
             if (p.passed && px >= ox + 550 && px <= ox + 690) {
                 this.triggerOnce("v3_grate_ask", ["D27"]);
-                if (interactPressed && this.triggeredBeats["v3_grate_ask"]) {
-                    this.triggerOnce("v3_grate_reply", ["D28", "D29"], true);
+                if (interactPressed && discovery?.ready && this.triggeredBeats["v3_grate_ask"]) {
+                    this.triggerOnce(discovery.id, discovery.lines, true);
                 }
             }
             return;
@@ -381,16 +382,16 @@ export class NarrativeRenderer {
             if (waterBeat || px >= ox + 1190) {
                 this.triggerOnce("f4_creek_lamp", ["F4_CREEK"]);
             }
-            if (interactPressed && px >= ox + 300 && px <= ox + 400 && p.player.crouch) {
-                this.triggerOnce("opt_hollow", ["OPT_HOLLOW"], true);
+            if (interactPressed && discovery?.ready) {
+                this.triggerOnce(discovery.id, discovery.lines, true);
             }
             return;
         }
 
         if (key === "tower") {
             // 可选发现 06：门廊扶正风灯（叩门前于门廊外侧按 E，不抢占 doorX=445±50 叩门热区）
-            if (p.phase === "tower-wait" && interactPressed && px >= ox + 300 && px <= ox + 385) {
-                this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true);
+            if (interactPressed && discovery?.ready) {
+                this.triggerOnce(discovery.id, discovery.lines, true);
             } else if (p.phase === "tower-enter") {
                 // 推门过渡结束后跨入值夜室，先接门廊应门问话 D14–D15，不提前问姓名
                 this.triggerOnce("t2_knock", ["D14", "D15"], true);
@@ -524,6 +525,7 @@ export class NarrativeRenderer {
                 && (p.phase === "prologue-wake"
                     || p.phase === "prologue-shadow"
                     || p.phase === "prologue-escape"
+                    || p.phase === "prologue-hide"
                     || p.phase === "prologue-give"))
             || (key === "gate" && p.phase === "gate-wait")
             || (key === "tower" && p.phase === "tower-end" && p.storyRoute === "soldier" && p.phaseTick >= 200);

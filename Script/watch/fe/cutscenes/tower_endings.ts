@@ -2139,8 +2139,8 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             );
         }
 
-        // 低引导规范：仅当玩家在暂停菜单主动打开「按键辅助」且定格读完解锁后，才在底遮幅极淡提示重开
-        if (ctx.view.assistHintsEnabled && this.confirmReady) {
+        // 定格读完才提示收页；不盖住尚未读完的簿页。
+        if (this.confirmReady) {
             const rawHint = route === "child"
                 ? "按 E 收页 · 尾声与史话   ·   Esc 暂歇"
                 : "团圆尾声   ·   按 E 收页与史话   ·   Esc 暂歇";

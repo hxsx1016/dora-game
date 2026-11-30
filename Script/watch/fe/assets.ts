@@ -463,6 +463,17 @@ export class AssetSlotHost {
         return this.placeResolvedPath(path, 0.5, 0, true, false, instanceKey, x, y, targetW, targetH, options, rect);
     }
 
+    /** 用同一个节点播放图集页内的连续帧，画面尺寸不随帧改变。 */
+    tryPlaceSheetFrame(
+        path: string, instanceKey: string, source: Rect.Type,
+        x: number, y: number, targetW: number, targetH: number,
+    ): boolean {
+        if (targetW <= 0 || targetH <= 0) {
+            return false;
+        }
+        return this.placeResolvedPath(path, 0.5, 0.5, false, false, instanceKey, x, y, targetW, targetH, {}, source);
+    }
+
     /** 按具体资源路径或 clip 帧路径直接放置精灵，缺失时静默返回 false */
     tryPlacePath(
         path: string,

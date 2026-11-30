@@ -7,7 +7,8 @@
 
 import { Play, PlayEvent, Trace } from "Script/watch/play";
 import { CALM_REACH } from "Script/watch/escort";
-import { DEPTH_Y_SCALE, inReachDepth, overlapsDepth } from "Script/watch/depth";
+import { DEPTH_Y_SCALE, inReachDepth } from "Script/watch/depth";
+import { DRYGOODS_WINDOW, PROLOGUE_FEATURES } from "Script/watch/rooms";
 
 export interface FrameEvents {
     shotFired: boolean;
@@ -197,6 +198,16 @@ export interface WorldPrompt {
     urgent: boolean;
     /** 长按类提示的进度 0–1；没有进度的提示不填。 */
     progress?: number;
+}
+
+export interface InteractionPoint extends WorldPrompt {
+    id: string;
+    ready: boolean;
+    depth?: number;
+}
+
+export interface DiscoveryPoint extends InteractionPoint {
+    lines: string[];
 }
 
 export class PlayAdapter {
@@ -562,6 +573,146 @@ export class PlayAdapter {
     }
 }
 
+/** 旁白发现的标记与触发共用范围，避免标牌显示了却按不动。 */
+export function storyDiscoveryPoint(p: Play): DiscoveryPoint | undefined {
+    const key = p.room.key;
+    const x = p.player.x - p.ox;
+    const floor = Math.abs(p.player.y) < 20;
+    if (key === "s2-drygoods" && p.run.props["s2_board"]?.broken === true && p.drygoodsBoardLift() === 0) {
+        return { id: "opt_shadowdisc", x: p.ox + 535, y: 66, depth: 12, keyTag: "E", label: "转动影戏盘",
+            urgent: false, ready: floor && x >= 470 && x <= 640, lines: ["OPT_SHADOWDISC"] };
+    }
+    if (key === "outside") {
+        return { id: "opt_shell", x: p.ox + 890, y: 48, keyTag: "E", label: "拨动贝壳风铃",
+            urgent: false, ready: floor && x >= 830 && x <= 950, lines: ["OPT_SHELL"] };
+    }
+    if (key === "village" && p.passed) {
+        return { id: "v3_grate_reply", x: p.ox + 621, y: 57, keyTag: "E", label: "隔着石栅回应",
+            urgent: false, ready: x >= 550 && x <= 690, lines: ["D28", "D29"] };
+    }
+    if (key === "forest") {
+        return { id: "opt_hollow", x: p.ox + 350, y: 48, keyTag: "E", label: "拨开洞口落叶",
+            urgent: false, ready: p.player.crouch && x >= 300 && x <= 400, lines: ["OPT_HOLLOW"] };
+    }
+    if (key === "tower" && p.phase === "tower-wait") {
+        return { id: "opt_lantern", x: p.ox + 344, y: 87, keyTag: "E", label: "扶正风灯",
+            urgent: false, ready: x >= 300 && x <= 385, lines: ["OPT_LANTERN"] };
+    }
+    return undefined;
+}
+
+/** 场景内的操作锚点。未进入交互范围时只标物件，不显示按键。 */
+export function worldInteractionPoints(p: Play): InteractionPoint[] {
+    const points: InteractionPoint[] = [];
+    if (p.paused || !p.player.alive || p.caughtT > 0 || p.wantRoom !== "" || p.reloadOpen || p.craftBench.active) return points;
+    const a = p.player;
+    const q = p.partner;
+    const room = p.room;
+    const key = room.key;
+    const add = (id: string, x: number, y: number, depth: number, label: string, ready: boolean,
+        keyTag: string = "E", urgent: boolean = false, progress?: number): void => {
+        points.push({ id, x, y, depth, label, ready, keyTag, urgent, progress });
+    };
+    if (!p.childMode && q.alive && p.escort.state === "frozen") {
+        add("calm", q.x, q.h + q.y + 24, q.depth, "安抚小满", Math.abs(a.x - q.x) <= CALM_REACH && inReachDepth(a.depth, q.depth), "E", true);
+    }
+    if (key === "prologue") {
+        if (p.phase === "prologue-wait") {
+            add("cabinet", q.x, q.y + q.h + 22, q.depth, "递出针套",
+                Math.abs(a.x - q.x) <= (room.story?.prologue?.giveReach ?? 46) && inReachDepth(a.depth, q.depth));
+            const take = p.wellWindow() && !p.wellTaken;
+            if (take || (p.canPersistProgress() && p.archive.artifactOwned && !p.archive.museumSeen)) {
+                add("well-secret", p.ox + p.wellX, PROLOGUE_FEATURES.well.promptY, PROLOGUE_FEATURES.well.depth,
+                    take ? "俯身看井" : "进入纪念展厅", Math.abs(a.x - p.ox - p.wellX) <= 44 && a.y < 20 && inReachDepth(a.depth));
+            }
+        } else if (p.phase === "prologue-follow") {
+            const nearby = p.nearbyPrologueFeature();
+            for (const kind of ["niche", "well"] as const) {
+                if (p.ticks >= p.prologueFeatureUntil[kind]) {
+                    const f = PROLOGUE_FEATURES[kind];
+                    add(kind, p.ox + f.x, f.promptY, f.depth, f.prompt, nearby === kind);
+                }
+            }
+        }
+    }
+    const mechanism = p.nearbyCampaignMechanism();
+    if (p.isCampaign) {
+        for (const b of p.boxes) {
+            if (!b.interact || b.hidden || b.broken || (b.id === "c2_latch" && !p.cartDocked)) continue;
+            const kind = b.interact.kind;
+            const depth = b.depth === undefined ? 0 : (b.depth.min + b.depth.max) * 0.5;
+            const center = (b.x0 + b.x1) * 0.5;
+            if (kind === "open_board") {
+                add("s2_board", p.ox + DRYGOODS_WINDOW.x + DRYGOODS_WINDOW.width + 8, 64, -32, "拉绳放下窗板", mechanism === b);
+            } else {
+                add(b.id ?? (kind + ":" + b.x0), center, b.y1 + 15, depth,
+                    kind === "lower_curtain" ? "放下木帘" : "抬起门闩", mechanism === b);
+            }
+        }
+    }
+    if (key === "escort3") {
+        add("bench", room.minX + 620, 74, 0, "在工台制作", a.x >= room.minX + 472 && a.x <= room.minX + 710 && a.y < 60);
+    }
+    const cart = room.cart;
+    if (!p.cartDocked && cart.bodyW > 0) {
+        if (key === "outside") {
+            const red = p.boxes.find(b => b.id === "outside_red_cart" && b.x0 < p.ox + 250);
+            if (red !== undefined) {
+                const x = (red.x0 + red.x1) * 0.5;
+                add("red-cart", x, red.y1 + 15, 0, "拉开挡路的红布车", Math.abs(a.x - x) <= 70 && Math.abs(a.y - 96) <= 26);
+            }
+        }
+        const campaign = key === "c2-granary";
+        add("cart", p.cartAxle + cart.handleOffset, cart.baseY + cart.wheelR + cart.bodyH + 16, cart.depth ?? 0,
+            p.gripping ? (campaign ? "松开车把" : "松手放开车把") : (key === "outside" ? "握住车把拉车" : "握住车把推车"),
+            !p.escort.stopped && (p.gripping || p.cartHandleInReach()),
+            p.gripping ? (campaign ? "E" : "松开 E") : (campaign ? "E" : "按住 E"));
+    }
+    const gate = room.story?.gate;
+    if (gate !== undefined) {
+        if (p.phase === "gate-idle") {
+            const ready = Math.abs(a.x - gate.winchX) <= 24 && a.y < 20 && inReachDepth(a.depth)
+                && q.alive && Math.abs(q.x - gate.waitX) <= 60;
+            add("winch", gate.winchX, 84, 0, p.gateNeedConfirm ? "重新守门" : "到绞盘就位",
+                p.gateNeedConfirm && ready && p.gateRestartArmed);
+        } else if (p.phase === "gate-send") {
+            add("send", gate.doorX, 98, 0, "送小满出城", Math.abs(a.x - gate.doorX) <= 60 && inReachDepth(a.depth));
+        } else if (p.phase === "gate-wait") {
+            add("reunion", gate.doorX + 30, 96, 0, "牵起小满", true,
+                p.handArmed ? "按住 E" : "松开再按住 E", false, p.handTicks / Math.max(1, p.handNeedTicks));
+        }
+    }
+    if (key === "village" && !p.hasBottle && p.bottleFly === undefined && p.bottleLandT <= 0 && room.bottle !== undefined) {
+        const b = room.bottle;
+        const dx = a.x - b.x;
+        const dy = a.y + a.h * 0.5 - b.y;
+        add("bottle", b.x, b.y + 23, 0, "拾起瓶子", !p.scavChase && dx * dx + dy * dy < 56 * 56);
+    }
+    if (key === "village" && p.passed) {
+        add("culvert", p.ox + 600, 36, 0, "蹲下钻过暗渠", a.x >= p.ox + 535 && a.x <= p.ox + 640 && a.y < 20 && !a.crouch, "按住 Ctrl");
+    }
+    const tower = room.story?.tower;
+    if (tower !== undefined && p.phase === "tower-wait") {
+        add("tower-door", tower.doorX, 119, 0, "轻敲两下", Math.abs(a.x - tower.doorX) <= 50);
+    } else if (key === "tower" && (p.phase === "tower-enter" || p.phase === "tower-desk")) {
+        const x = p.ox + 605;
+        add("tower-desk", x, 67, 0, "交出针套和纸条", p.phase === "tower-desk" && Math.abs(a.x - x) <= 80 && a.y < 20,
+            "按住 E", false, p.deskHold / 36);
+    }
+    return points;
+}
+
+export function nearestReadyInteraction(p: Play, points: InteractionPoint[]): InteractionPoint | undefined {
+    let best: InteractionPoint | undefined;
+    for (const point of points) {
+        if (point.ready && (best === undefined || (point.id === "calm" && best.id !== "calm")
+            || (best.id !== "calm" && Math.abs(point.x - p.player.x) < Math.abs(best.x - p.player.x)))) {
+            best = point;
+        }
+    }
+    return best;
+}
+
 /** 每次只展示最相关的就近操作。走到可触发的位置才显示按键。 */
 export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     const room = p.room;
@@ -569,45 +720,15 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     if (p.paused || !player.alive) {
         return undefined;
     }
-
-    if (room.key === "prologue" && p.phase === "prologue-wait") {
-        const reach = room.story?.prologue?.giveReach ?? 46;
-        if (Math.abs(player.x - p.partner.x) <= reach && inReachDepth(player.depth, p.partner.depth)) {
-            return { x: p.partner.x, y: p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, keyTag: "E", label: "递出指南针", urgent: false };
-        }
-        return undefined;
+    const interaction = nearestReadyInteraction(p, worldInteractionPoints(p));
+    if (interaction !== undefined) {
+        return { ...interaction, y: interaction.y + (interaction.depth ?? 0) * DEPTH_Y_SCALE };
     }
 
-    if (!p.childMode && p.escort.state === "frozen") {
-        if (Math.abs(player.x - p.partner.x) <= CALM_REACH && inReachDepth(player.depth, p.partner.depth)) {
-            return { x: p.partner.x, y: p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, keyTag: "E", label: "安抚小满", urgent: true };
-        }
-        return undefined;
-    }
+    if ((room.key === "prologue" && p.phase === "prologue-wait") || p.escort.state === "frozen") return undefined;
 
     const gate = room.story?.gate;
     if (gate !== undefined) {
-        if (p.phase === "gate-idle" && p.gateNeedConfirm &&
-            Math.abs(player.x - gate.winchX) <= 24 && player.y < 20 && inReachDepth(player.depth) &&
-            p.partner.alive && Math.abs(p.partner.x - gate.waitX) <= 60) {
-            return { x: gate.winchX, y: 84, keyTag: "E", label: "重新守门", urgent: true };
-        }
-        if (p.phase === "gate-send" && Math.abs(player.x - gate.doorX) <= 60 && inReachDepth(player.depth)) {
-            return { x: gate.doorX, y: 98, keyTag: "E", label: "送小满出城", urgent: true };
-        }
-        if (p.phase === "gate-wait") {
-            // 风台待机：提示长按，进度随有效拍推进；松手即清零，可重试。
-            const ratio = Math.max(0, Math.min(1, p.handTicks / p.handNeedTicks));
-            return {
-                x: gate.doorX + 30, y: 96,
-                keyTag: p.handArmed ? "按住 E" : "松开再按住 E",
-                label: p.handTicks > 0 ? "牵起小满" : "把手伸给她",
-                urgent: p.handArmed, progress: ratio,
-            };
-        }
-        if (p.phase === "gate-hand") {
-            return { x: gate.doorX + 30, y: 96, keyTag: "E", label: "我们走吧。", urgent: false };
-        }
         if (p.phase === "gate-walk") {
             return { x: player.x, y: player.y + player.h + 22, keyTag: "→", label: "走向城外", urgent: false };
         }
@@ -631,46 +752,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     if (room.key === "gatepath" && !p.carryOn) {
         return { x: player.x, y: player.y + player.h + 24, keyTag: "→", label: "走到高石阶", urgent: false };
     }
-    if (room.key === "escort3" && !p.craftBench.active) {
-        const bench = 560;
-        if (Math.abs(player.x - bench) <= p.benchReach + 40 && player.y < 12) {
-            return { x: bench, y: 92, keyTag: "E", label: "在工台制作", urgent: false };
-        }
-    }
     if ((room.key === "escort2" || room.key === "escort3" || room.key === "escort4" || room.key === "escort5") && p.carryOn) {
         return { x: player.x, y: player.y + player.h + 24, keyTag: "→", label: "带她走到出口", urgent: false };
-    }
-
-    const cart = room.cart;
-    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary") && !p.cartDocked && cart.bodyW > 0) {
-        const handleX = p.cartAxle + cart.handleOffset;
-        if (p.gripping || p.cartHandleInReach()) {
-            return {
-                x: handleX,
-                y: cart.baseY + (cart.depth ?? 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46,
-                keyTag: room.key === "c2-granary" ? "E 握柄 + D" : "按住 E + D",
-                label: room.key === "outside" ? "向前拉车" : "向前推车",
-                urgent: false,
-            };
-        }
-    }
-
-    if (p.isCampaign) {
-        let bi = 0;
-        for (bi = 0; bi < p.boxes.length; bi++) {
-            const b = p.boxes[bi];
-            if (b.broken === true || b.hidden === true || b.interact === undefined) {
-                continue;
-            }
-            const cx = (b.x0 + b.x1) * 0.5;
-            const reach = b.interact.reach ?? 46;
-            if (Math.abs(player.x - cx) <= reach + 16 && overlapsDepth(player.depth, b.depth, 16)) {
-                const kind = b.interact.kind;
-                const label = kind === "open_board" ? "放下窗板"
-                    : (kind === "lower_curtain" ? "放下木帘" : "抬起门锁");
-                return { x: cx, y: b.y1 + 24, keyTag: "E", label, urgent: true };
-            }
-        }
     }
 
     if (room.key === "village" && p.scavChase) {
@@ -680,20 +763,12 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     if (room.key === "village" && !p.passed) {
-        const bottle = room.bottle;
         if (p.hasBottle) {
             return {
                 x: player.x, y: player.y + player.h + 26,
                 keyTag: p.aimHold >= 0.12 ? "松开 F" : "按住 F",
                 label: p.aimHold >= 0.12 ? "投瓶" : "瞄准砖地", urgent: false,
             };
-        }
-        if (p.bottleFly === undefined && bottle !== undefined) {
-            const dx = player.x - bottle.x;
-            const dy = player.y + player.h * 0.5 - bottle.y;
-            if (dx * dx + dy * dy < 56 * 56) {
-                return { x: bottle.x, y: bottle.y + 36, keyTag: "E", label: "拾起瓶子", urgent: false };
-            }
         }
     }
 
@@ -709,16 +784,18 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
 
     const museum = room.story?.museum;
     if (room.key === "museum" && museum !== undefined) {
-        if (p.phase === "museum-cabinet") {
+        if (p.phase === "museum-cabinet" && player.x <= p.ox + museum.cabinetX + 60) {
             return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "玻璃柜前 · 收枪入袖", urgent: true };
         }
         if (p.phase === "museum-hall") {
-            return { x: museum.hallX, y: 120, keyTag: "走到", label: "西厅那头 · 孩子的脚步", urgent: false };
+            return player.x >= p.ox + museum.hallX
+                ? { x: museum.hallX, y: 120, keyTag: "E", label: "循着脚步去西窗", urgent: false }
+                : undefined;
         }
-        if (p.phase === "museum-lamp") {
+        if (p.phase === "museum-lamp" && player.x >= p.ox + museum.lampX - 72) {
             return { x: museum.lampX, y: 120, keyTag: "E", label: "末厅 · 把灯转向西窗", urgent: true };
         }
-        if (p.phase === "museum-return") {
+        if (p.phase === "museum-return" && player.x <= p.ox + museum.cabinetX + 60) {
             return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "回柜边 · 轻敲两下", urgent: true };
         }
         if (p.phase === "museum-done") {
@@ -727,18 +804,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return undefined;
     }
 
-    const tower = room.story?.tower;
-    if (p.phase === "tower-wait" && tower !== undefined && Math.abs(player.x - tower.doorX) <= 50) {
-        return { x: tower.doorX, y: 96, keyTag: "E", label: "敲两下 · 守卒应门", urgent: false };
-    }
     if (p.phase === "tower-enter") {
         return { x: 605, y: 64, keyTag: "→", label: "跨过门槛 · 走到值夜桌前", urgent: false };
-    }
-    if (p.phase === "tower-desk") {
-        return {
-            x: 605, y: 64, keyTag: "按住 E", label: "交出针套、指南针和纸条",
-            progress: p.deskHold / 36, urgent: true,
-        };
     }
     if (p.phase === "tower-given") {
         return { x: 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };

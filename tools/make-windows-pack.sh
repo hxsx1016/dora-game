@@ -278,6 +278,9 @@ for required in \
     "assets/art/sprites_fe.clip" \
     "assets/art/sprites_fe.png" \
     "assets/art/slides/p01_01_curtain.png" \
+    "assets/art/slides/p03_handover_1.png" \
+    "assets/art/slides/p03_handover_2.png" \
+    "assets/art/slides/p03_handover_3.png" \
     "assets/art/tex_diorama_ming.clip" \
     "assets/art/tex_diorama_ming.png" \
     "assets/art/diorama_cutouts.clip" \

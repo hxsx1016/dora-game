@@ -28,6 +28,7 @@
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
+import { PROLOGUE_FEATURES } from "Script/watch/rooms";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import {
     DualRouteContract,
@@ -44,6 +45,7 @@ import { getActiveTarget } from "Script/watch/target";
 import {
     PALETTE,
     drawHairline,
+    drawInteractionDiamond,
     drawSilkVeil,
     fillGradQuad,
     fillHGradRect,
@@ -53,7 +55,7 @@ import {
     toColor,
 } from "Script/watch/fe/theme";
 
-export const WELL_WORLD_X = 430;
+export const WELL_WORLD_X: number = PROLOGUE_FEATURES.well.x;
 export const WELL_INTERACT_REACH = 46;
 export const MATCH_CUT_ANCHOR_NX = 0.50;
 export const MATCH_CUT_ANCHOR_NY = 0.54;
@@ -1069,7 +1071,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
     }
 
     /**
-     * 在 `prologue-wait` 实景世界左侧渲染「侧灶通往后院深井」的明初石井与水光引导（零按键浮签）
+     * 在常驻井架上叠加双通关后的水光；普通井架与井栏由道具层统一绘制。
      */
     drawActorsOverlay(
         fgDraw: DrawNode.Type,
@@ -1082,41 +1084,11 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         }
         const cam = ctx.cam;
         const wellCx = cam.sx(this.wellWorldX);
-        const groundY = cam.sy(0, 0);
+        const groundY = cam.sy(0, PROLOGUE_FEATURES.well.depth);
         const phase = ctx.view.archive.museumPhase;
         const activeLure = phase === "well_open" && !ctx.view.archive.museumSeen;
 
-        // 1. 左侧灶间通往后院的低矮青砖门洞（与明朝序章砖灰/土褐基调融合）
-        const archW = cam.len(68);
-        const archH = cam.len(96);
-        const archX = wellCx - archW * 0.54;
-        fillVGradRect(
-            fgDraw,
-            archX,
-            groundY,
-            archW,
-            archH,
-            Color(12, 16, 22, 232),
-            Color(18, 24, 34, 212),
-        );
-        // 砖拱外框与门楣灰石
-        fgDraw.drawRect(Rect(archX - 4, groundY, 6, archH), Color(48, 54, 62, 240));
-        fgDraw.drawRect(Rect(archX + archW - 2, groundY, 6, archH), Color(48, 54, 62, 240));
-        fgDraw.drawRect(Rect(archX - 6, groundY + archH - 8, archW + 12, 10), Color(62, 68, 76, 245));
-
-        // 2. 后院青石古井栏（矮实青石井圈，无现代装饰）
-        const rimW = cam.len(38);
-        const rimH = cam.len(22);
-        const rimX = wellCx - rimW * 0.5;
-        fgDraw.drawRect(
-            Rect(rimX, groundY, rimW, rimH),
-            Color(46, 52, 60, 250),
-            1.2,
-            Color(102, 110, 120, 215),
-        );
-        // 井沿顶面与深暗井口
-        fgDraw.drawEllipse(Vec2(wellCx, groundY + rimH), rimW * 0.52, cam.len(5.5), Color(74, 82, 92, 250));
-        fgDraw.drawEllipse(Vec2(wellCx, groundY + rimH), rimW * 0.38, cam.len(3.8), Color(8, 12, 18, 255));
+        const rimH = cam.len(27);
 
         // 3. 井口水光微闪与周期滴水细涟漪（仅在未访馆的 well_open 阶段亮起冷白异光）
         const dripCycle = (this.animTime * 0.58) % 1;
@@ -1140,7 +1112,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             // 周期落下的一小滴水珠
             if (dripCycle < 0.24) {
                 const dropK = dripCycle / 0.24;
-                const dropY = groundY + archH * 0.72 - dropK * (archH * 0.72 - rimH);
+                const dropY = groundY + cam.len(66) - dropK * (cam.len(66) - rimH);
                 fgDraw.drawSegment(
                     Vec2(wellCx, dropY),
                     Vec2(wellCx, dropY + cam.len(4.5)),
@@ -1182,10 +1154,10 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         const phase = view.archive.museumPhase;
 
         if (view.visualMode !== "museum") {
-            // 默认零浮签；仅当玩家在暂停菜单主动打开「按键辅助」且走近井口时显示轻量提示
-            if (this.gateOpen && this.nearWell && view.assistHintsEnabled && phase === "well_open" && !view.archive.museumSeen) {
+            // 正式井口使用统一世界标记；排演仍支持模拟档案独立预览。
+            if (view.isRehearsal && this.gateOpen && this.nearWell && view.assistHintsEnabled && phase === "well_open" && !view.archive.museumSeen) {
                 const sx = ctx.cam.sx(this.wellWorldX) / ctx.uiScale;
-                const sy = (ctx.cam.sy(0, 0) + ctx.cam.len(54)) / ctx.uiScale;
+                const sy = ctx.cam.sy(88, PROLOGUE_FEATURES.well.depth) / ctx.uiScale;
                 drawSilkVeil(uiDraw, uiArt, "fe06_well_hint_veil", sx, sy, 132, 26, PALETTE.panelBg, 0.82, 1);
                 ctx.texts.put(
                     "xs",
@@ -1708,22 +1680,30 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 ctx.texts.put("xs", MUSEUM_HALL_SUBTITLE, w * 0.5, h - 122, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.2, introA * 0.88);
             }
 
-            // 默认零浮签；仅当开启「按键辅助」且走近西窗灯时才出现轻量提示
-            if (this.nearLamp && ctx.view.assistHintsEnabled) {
-                drawSilkVeil(uiDraw, uiArt, "fe06_lamp_hint_veil", lampSx, floorY + 158, 146, 28, PALETTE.panelBg, 0.84, 1);
-                ctx.texts.put(
-                    "xs",
-                    getActiveTarget().adaptHintSentence("[E] 转动西窗灯", ctx.input.inputMode, ctx.input.gamepadLayout),
-                    lampSx,
-                    floorY + 158,
-                    toColor(PALETTE.textBright),
-                    0.5,
-                    0.5,
-                    TextAlign.Center,
-                    0.6,
-                    0.94,
-                );
+        }
+
+        // 展厅用独立相机，标记必须跟随展柜/西窗的屏幕投影。
+        const p = ctx.p;
+        const live = !ctx.view.isRehearsal && p.room.key === "museum";
+        const putPoint = (id: string, x: number, y: number, label: string, ready: boolean): void => {
+            if (x < 14 || x > w - 14 || y > h - 36) return;
+            drawInteractionDiamond(uiInkDraw, x, y, ready);
+            if (!ready) return;
+            const cx = Math.max(112, Math.min(w - 112, x));
+            drawSilkVeil(uiDraw, uiArt, id, cx, y + 26, 200, 28, PALETTE.panelBg, 0.84, 6);
+            const hint = getActiveTarget().adaptHintSentence("[E] " + label, ctx.input.inputMode, ctx.input.gamepadLayout);
+            ctx.texts.put("xs", hint, cx, y + 26, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.9, 0.96);
+        };
+        if (live && (p.phase === "museum-cabinet" || (p.phase === "museum-return" && this.lampElapsed >= 1.15))) {
+            putPoint("fe06_case_marker", caseSx, floorY + 229, p.phase === "museum-return" ? "轻敲两下" : "收起随身器物",
+                this.hallWalkX <= this.caseX + 60);
+        }
+        if (!inLampTurn && (!live || p.phase === "museum-hall" || p.phase === "museum-lamp")) {
+            const hallX = p.room.story?.museum?.hallX;
+            if (live && p.phase === "museum-hall" && hallX !== undefined && !this.nearLamp) {
+                putPoint("fe06_hall_marker", toScreenX(hallX), floorY + 100, "循着脚步去西窗", p.player.x >= p.ox + hallX);
             }
+            putPoint("fe06_lamp_marker", lampSx, floorY + 205, "转动西窗灯", this.nearLamp);
         }
 
         // 7. 转灯阶段：定稿唯一台词「小满，外头天亮了。」与展厅第一声轻叩波纹

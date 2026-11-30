@@ -13,6 +13,22 @@ export type DepthLane = "upper" | "middle" | "lower";
 export const LANE_DEPTH: Record<DepthLane, number> = { upper: LANE_SPACING, middle: 0, lower: -LANE_SPACING };
 export const LANE_ROAD: DepthRange = { min: LANE_DEPTH.lower - LANE_MARGIN, max: LANE_DEPTH.upper + LANE_MARGIN };
 
+/** 普通障碍物最多占道路纵深的三分之一，保留原来的靠前/靠后摆位。 */
+export function propFootprint(road: DepthRange, authored: DepthRange = road): DepthRange {
+    const min = Math.max(road.min, authored.min);
+    const max = Math.min(road.max, authored.max);
+    const width = (road.max - road.min) / 3;
+    if (max - min <= width) {
+        return { min, max };
+    }
+    const mid = (road.min + road.max) * 0.5;
+    // 横跨中路的宽道具收向中路，但不挪出原占地；靠墙件仍留在原来的一侧。
+    const center = min <= mid && max >= mid
+        ? Math.max(min + width * 0.5, Math.min(max - width * 0.5, mid))
+        : (min + max) * 0.5;
+    return { min: center - width * 0.5, max: center + width * 0.5 };
+}
+
 /** 相邻档位合成一块占地。分开的档位各生成一块，给中间留下通道。 */
 export function laneFootprints(lanes: readonly DepthLane[]): DepthRange[] {
     const footprints: DepthRange[] = [];

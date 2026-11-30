@@ -7,7 +7,7 @@
  *    - 灰度亮度差 > 60%，确保静音、灰度、周戍未露脸前观众仅凭这道浅补线就能立刻认出他；
  *    - 本分支落地 P03（柜边相认）、P05（城门送别）、G05（男主线风台重逢），并预留导出供 Wave 2 fe-06 的 E02 博物馆回柜直接复用。
  * 2. 三镜精确节拍：
- *    - P03（约 3s / 兼容 live 60 拍 prologue-give）：柜缝先伸两指 → 补线袖口揩走柜沿碎瓷（配 cloth_wipe_wood 声）→ 掌心递手入柜；
+ *    - P03（3s / 180 拍）：小满探手 → 周戍拂去碎瓷，放下针套并让开 → 小满摸到针套后收回柜内；
  *    - P05（约 4s / 兼容 live gate-send→gate-count 衔接）：小满扯紧补袖 → 周戍隔布轻捏手 + 定稿台词
  *      「小满，慢慢数到二十。哥要是还没出来，你就往北塔走。」→ 落门声盖兵声留外壕水声 → 定格张开手指姿态衔接 G01 首帧；
  *    - G05（男主线数满二十，约 4s / 兼容 story-b1-carry 90 拍 gate-hand）：风台安全待机 → 两下轻叩 → 小满抬手 →
@@ -36,6 +36,7 @@ import {
     PALETTE,
     RGBA,
     drawHairline,
+    drawInteractionDiamond,
     drawSilkVeil,
     fillRadialGlow,
     fillVGradRect,
@@ -89,6 +90,14 @@ export interface CuffShotDebugState {
 const GATE_AUDIO_ROOT = "assets/audio/gate/";
 const LINE_P05 = "「小满，慢慢数到二十。哥要是还没出来，你就往北塔走。」";
 const LINE_G05 = "「我们走吧。」";
+const P03_PAGES = [
+    "assets/art/slides/p03_handover_1.png",
+    "assets/art/slides/p03_handover_2.png",
+    "assets/art/slides/p03_handover_3.png",
+];
+const P03_SECONDS = PROLOGUE_GIVE_TICKS / 60;
+const P03_WIPE_AT = 0.72 / P03_SECONDS;
+const P03_SET_DOWN_AT = 1.78 / P03_SECONDS;
 
 /** 统一明初守卒补线青布袖口色板（与《明朝全局美术设定》完全一致，灰度亮度差 > 60%） */
 export const CUFF_PALETTE = {
@@ -130,7 +139,7 @@ function tinted(base: RGBA, warmth: number, opacity: number): Color.Type {
 
 /**
  * 统一「补过一道浅线的青布袖口」视觉组件：
- * P03 擦碎瓷、P05 城门拉袖、G05 风台重逢 与 Wave 2 E02 博物馆回柜四镜严格共用本函数。
+ * P03 序列帧保留同样的补线造型；P05、G05、E02 在运行时直接共用本函数。
  */
 export function drawPatchedCuff(
     draw: DrawNode.Type,
@@ -570,7 +579,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
             this.rehearsalAutoAdvance = true;
             return;
         }
-        this.rehearsalDuration = shot === "P03" ? 3.0 : 4.0;
+        this.rehearsalDuration = shot === "P03" ? P03_SECONDS : 4.0;
         if (fixedTime !== undefined) {
             this.rehearsalTime = Math.max(0, Math.min(this.rehearsalDuration, fixedTime));
             this.rehearsalAutoAdvance = false;
@@ -624,7 +633,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         if (p.room.key === "prologue" && p.phase === "prologue-give") {
             this.activeShot = "P03";
             this.p03Progress = clamp01(p.phaseTick / PROLOGUE_GIVE_TICKS);
-            if (!ctx.paused && this.p03Progress >= 0.18) {
+            if (!ctx.paused && this.p03Progress >= P03_WIPE_AT) {
                 ctx.audio.playOnce(
                     "cuff:p03:wipe:" + ctx.events.roomSessionId,
                     "sfx",
@@ -634,7 +643,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     p.ticks,
                 );
             }
-            if (!ctx.paused && this.p03Progress >= 0.62) {
+            if (!ctx.paused && this.p03Progress >= P03_SET_DOWN_AT) {
                 ctx.audio.playOnce(
                     "cuff:p03:compass:" + ctx.events.roomSessionId,
                     "sfx",
@@ -768,8 +777,13 @@ export class CuffShotsPlugin implements FeRenderPlugin {
     private triggerRehearsalAudio(ctx: FePluginContext): void {
         const sid = ctx.events.roomSessionId;
         const t = this.rehearsalTime;
-        if (this.rehearsalShot === "P03" && t >= 0.85) {
-            ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.wav", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
+        if (this.rehearsalShot === "P03") {
+            if (t >= P03_WIPE_AT * P03_SECONDS) {
+                ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.wav", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
+            }
+            if (t >= P03_SET_DOWN_AT * P03_SECONDS) {
+                ctx.audio.playOnce("reh:p03:pouch:" + sid, "sfx", "assets/audio/interact/compass_handover.wav", 0.82, "cuff:p03:compass_handover", ctx.p.ticks);
+            }
         } else if (this.rehearsalShot === "P05") {
             if (t >= 0.9) {
                 ctx.audio.playOnce("reh:p05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_farewell.wav", 0.90, "cuff:p05:line_farewell", ctx.p.ticks);
@@ -811,7 +825,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
             const prog = this.rehearsalShot === "P03"
                 ? clamp01(this.rehearsalTime / this.rehearsalDuration)
                 : this.p03Progress;
-            this.renderP03Shot(uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h, prog);
+            this.renderP03Shot(uiDraw, uiArt, ctx, w, h, prog);
             return true;
         }
 
@@ -835,144 +849,30 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         return false;
     }
 
-    /**
-     * P03 柜边相认（3s 完整节奏 / 60 拍自适应）：
-     * - 0.00..0.28：柜缝先伸出小满两指；
-     * - 0.28..0.68：周戍补线青布袖口扫过柜沿、揩走碎瓷片（配 cloth_wipe_wood 声）；
-     * - 0.68..1.00：袖口舒展递手入柜，小满伸手相迎。
-     */
+    /** P03 用统一构图的逐帧画面，门缝遮挡、接触影和姿势变化都在帧内。 */
     private renderP03Shot(
         uiDraw: DrawNode.Type,
-        uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
-        uiGlow: DrawNode.Type,
         ctx: FePluginContext,
         w: number,
         h: number,
         prog: number,
     ): void {
-        const fade = smoothstep(0, 0.08, prog) * (1 - smoothstep(0.92, 1.0, prog));
-        // 全幅宽银幕特写构图（去浮空弹窗白框，保留上下电影遮幅，清晰聚焦柜沿与手绘补线袖口）
-        const barH = Math.round(h * 0.075);
-        const bx = 0;
-        const by = barH;
-        const boxW = w;
-        const boxH = Math.max(120, h - barH * 2);
-
-        uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 14, Math.round(232 * fade)));
-        fillVGradRect(uiDraw, bx, by, boxW, boxH, Color(12, 11, 15, Math.round(248 * fade)), Color(22, 22, 28, Math.round(248 * fade)));
-        // 柜板与柜沿真实旧木纹理底（tex_diorama_ming.clip|ming_timber）
-        const rimY = by + boxH * 0.36;
-        uiArt.tryPlacePath("assets/art/tex_diorama_ming.clip|ming_timber", "p03_cabinet_rim_tex", w * 0.5, (by + rimY) * 0.5, w, Math.max(12, rimY - by), {
-            color: Color(126, 104, 86, 255),
-            opacity: 0.92 * fade,
-            smooth: true,
-            layer: 1,
-        });
-        uiDraw.drawSegment(Vec2(bx, rimY), Vec2(bx + boxW, rimY), 2.2, Color(142, 114, 88, Math.round(215 * fade)));
-        // 右侧竖向厨柜门缝与暗木门板（小满藏身处；门板置 layer=5 真实遮挡小满伸出的小臂）
-        const crackX = bx + boxW * 0.72;
-        uiDraw.drawRect(Rect(crackX, rimY, boxW - (crackX - bx), by + boxH - rimY), Color(6, 7, 11, Math.round(248 * fade)));
-        uiArt.tryPlacePath("assets/art/tex_diorama_ming.clip|ming_timber", "p03_cabinet_door_tex", crackX + 40 + (boxW - (crackX + 40)) * 0.5, rimY + (by + boxH - rimY) * 0.5, Math.max(12, boxW - (crackX + 40)), Math.max(12, by + boxH - rimY), {
-            color: Color(96, 78, 62, 255),
-            opacity: 0.98 * fade,
-            smooth: true,
-            layer: 5,
-        });
-        fillRadialGlow(uiGlow, crackX - 18, rimY + 42, 190, 120, Color(166, 192, 218, Math.round(48 * fade)), Color(64, 92, 124, 0), 16);
-
-        // 1. 柜沿碎瓷片（在 0.32..0.66 被补线袖口拂落移出柜沿）
-        const wipeT = smoothstep(0.30, 0.66, prog);
-        const shardOffsets = [
-            { x: -72, y: 8, dx: 46, dy: -38, r: 9 },
-            { x: -34, y: 12, dx: 64, dy: -46, r: 7 },
-            { x: 4, y: 6, dx: 82, dy: -52, r: 10 },
-            { x: 32, y: 10, dx: 74, dy: -34, r: 6 },
-        ];
-        const shardAlpha = fade * (1 - smoothstep(0.58, 0.74, prog));
-        if (shardAlpha > 0.02) {
-            let si = 0;
-            for (si = 0; si < shardOffsets.length; si++) {
-                const sh = shardOffsets[si];
-                const sx = bx + boxW * 0.52 + sh.x + sh.dx * wipeT * wipeT;
-                const sy = rimY + sh.y + sh.dy * wipeT * wipeT;
-                uiInkDraw.drawPolygon([
-                    Vec2(sx - sh.r, sy - sh.r * 0.4),
-                    Vec2(sx + sh.r * 0.9, sy - sh.r * 0.6),
-                    Vec2(sx + sh.r * 0.2, sy + sh.r * 0.8),
-                ], Color(212, 218, 224, Math.round(235 * shardAlpha)), 0.9, Color(92, 108, 126, Math.round(200 * shardAlpha)));
-            }
+        // 每页 20 帧（4×5，480×270），20fps；正式剧情拍数仍由 Play 持有。
+        const frame = Math.min(59, Math.floor(prog * 60 + 1e-6));
+        const cell = frame % 20;
+        const scale = Math.max((w + 2) / 480, (h + 2) / 270);
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 14, 255));
+        if (!uiArt.tryPlaceSheetFrame(P03_PAGES[Math.floor(frame / 20)], "p03_handover",
+            Rect((cell % 4) * 480, Math.floor(cell / 4) * 270, 480, 270),
+            w * 0.5, h * 0.5, 480 * scale, 270 * scale)) {
+            uiArt.tryPlace("slide_cuff_p03_01", "p03_handover_fallback", w * 0.5, h * 0.5, 480 * scale, 270 * scale);
         }
-
-        // 2. 柜缝露出的小满两指 → 最终递出整只小手（手绘 cutscene_cuff_rig.clip）
-        const fingerEnter = smoothstep(0.04, 0.24, prog);
-        const handOut = smoothstep(0.70, 0.90, prog);
-        if (handOut > 0.05) {
-            drawChildHand(
-                uiDraw,
-                crackX + 34 - handOut * 78,
-                rimY + 58,
-                Math.PI,
-                1.18,
-                "open_fingers",
-                fade * handOut,
-                false,
-                uiArt,
-                "p03_child_hand",
-                4,
-            );
-        } else if (fingerEnter > 0.02) {
-            drawChildHand(
-                uiDraw,
-                crackX + 18 - fingerEnter * 26,
-                rimY + 52,
-                Math.PI,
-                1.16,
-                "two_fingers",
-                fade * fingerEnter,
-                false,
-                uiArt,
-                "p03_child_peek",
-                4,
-            );
-        }
-
-        // 3. 周戍补线青布袖口（从左侧画边自然探入，先平扫揩去碎瓷，再舒展递手入柜）
-        const sleeveEnter = smoothstep(0.22, 0.36, prog);
-        if (sleeveEnter > 0.01) {
-            const reachT = smoothstep(0.66, 0.88, prog);
-            const wx = w * 0.06 + sleeveEnter * (w * 0.14) + Math.sin(wipeT * Math.PI) * 92 + reachT * 84;
-            const wy = rimY + 52 - Math.sin(wipeT * Math.PI) * 28 + reachT * 12;
-            const ang = -0.14 * Math.sin(wipeT * Math.PI) + 0.04 * reachT;
-            const pose: CuffHandPose = reachT > 0.2 ? "reach" : "wipe";
-            drawPatchedCuff(uiDraw, uiGlow, {
-                wristX: wx,
-                wristY: wy,
-                angleRad: ang,
-                scale: 1.48,
-                pose,
-                opacity: fade * sleeveEnter,
-                stitchHighlight: 0.35 + 0.35 * Math.sin(wipeT * Math.PI),
-                warmth: 0.18,
-                uiArt,
-                instanceKey: "p03_zhou_cuff",
-                layer: 4,
-            });
-        }
-        // 左右柔暗边缘过渡，让双袖自然融于画边阴影
-        uiInkDraw.drawRect(Rect(0, by, 14, boxH), Color(7, 9, 14, Math.round(140 * fade)));
-
-        // 上下电影遮幅与轻字幕（无弹窗方框）
-        uiInkDraw.drawRect(Rect(0, 0, w, barH), Color(6, 8, 12, Math.round(245 * fade)));
-        uiInkDraw.drawRect(Rect(0, h - barH, w, barH), Color(6, 8, 12, Math.round(245 * fade)));
-        uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
-        uiInkDraw.drawSegment(Vec2(0, h - barH), Vec2(w, h - barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
-        if (this.rehearsalShot === "P03") {
-            drawSilkVeil(uiDraw, uiArt, "p03_sub_veil", w * 0.5, 42, 520, 42, PALETTE.inkWash, 0.82 * fade, -1);
-            const subText = prog < 0.68
-                ? "青布袖口掠过柜沿，轻轻拂开了碎瓷。"
-                : "「是我，别怕。……这个沉，替我揣怀里。」";
-            ctx.texts.put("sm", subText, w * 0.5, 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, fade, 0.08);
+        if (this.rehearsalShot === "P03" && ctx.p.phase !== "prologue-give") {
+            const cy = 42 + (ctx.safeUi?.bottom ?? 0) * 0.5;
+            drawSilkVeil(uiDraw, uiArt, "p03_sub_veil", w * 0.5, cy, 620, 42, PALETTE.inkWash, 0.82, 1);
+            ctx.texts.put("sm", "周戍：「是我，别怕。……这个沉，替我揣怀里。」", w * 0.5, cy,
+                toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 1, 0.08);
         }
     }
 
@@ -1205,11 +1105,13 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 });
             }
 
-            if (view.assistHintsEnabled) {
+            {
+                drawInteractionDiamond(uiInkDraw, w * 0.5 - 124, h - 26, true, 0.95);
                 drawSilkVeil(uiDraw, uiArt, "g05_assist_veil", w * 0.5, h - 26, 280, 28, PALETTE.inkWash, 0.72, 7);
                 ctx.texts.put(
                     "xs",
-                    getActiveTarget().adaptHintSentence("按住 E 牵住伸来的袖口", ctx.input.inputMode, ctx.input.gamepadLayout),
+                    getActiveTarget().adaptHintSentence(ctx.p.handArmed || view.isRehearsal
+                        ? "按住 E 牵住伸来的袖口" : "松开再按住 E 牵手", ctx.input.inputMode, ctx.input.gamepadLayout),
                     w * 0.5,
                     h - 26,
                     toColor(PALETTE.amberCore),

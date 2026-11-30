@@ -1458,421 +1458,435 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	end -- 1315
 	if name == "interactUsed" then -- 1315
 		local kind = type(e.data.kind) == "string" and e.data.kind or "" -- 1318
-		local path = "" -- 1319
-		if kind == "wedge" then -- 1319
-			path = "assets/audio/interact/wedge_place.wav" -- 1320
-		elseif kind == "ammo" then -- 1320
-			path = "assets/audio/interact/ammo_quickload.wav" -- 1321
-		elseif kind == "shield" then -- 1321
-			path = "assets/audio/interact/shield_deploy.wav" -- 1322
-		elseif kind == "pass" then -- 1322
-			path = "assets/audio/interact/pass_signal.wav" -- 1323
-		elseif kind == "open_board" then -- 1323
-			path = "assets/audio/interact/window_board_drop.wav" -- 1324
-		elseif kind == "lower_curtain" then -- 1324
-			path = "assets/audio/interact/curtain_lower.wav" -- 1325
-		elseif kind == "raise_latch" then -- 1325
-			path = "assets/audio/interact/latch_raise.wav" -- 1326
-		end -- 1326
-		if path ~= "" then -- 1326
-			self:playOnce( -- 1328
-				key, -- 1328
-				"sfx", -- 1328
-				path, -- 1328
-				0.86, -- 1328
-				"interact:" .. kind, -- 1328
-				e.tick, -- 1328
-				e.seq, -- 1328
-				{pan = self:panFromData(e)} -- 1328
-			) -- 1328
-		end -- 1328
-		return -- 1330
-	end -- 1330
-	if name == "roomChange" then -- 1330
-		self:playOnce( -- 1333
-			key, -- 1333
-			"sfx", -- 1333
-			"assets/audio/ui/chapter_banner.wav", -- 1333
-			0.62, -- 1333
-			"ui:room_change", -- 1333
-			e.tick, -- 1333
-			e.seq -- 1333
-		) -- 1333
-		return -- 1334
-	end -- 1334
-	if name == "objectiveDone" or name == "segmentDone" then -- 1334
-		self:playOnce( -- 1337
-			key, -- 1337
-			"sfx", -- 1337
-			"assets/audio/ui/segment_clear.wav", -- 1337
-			0.74, -- 1337
-			"ui:" .. name, -- 1337
-			e.tick, -- 1337
-			e.seq -- 1337
-		) -- 1337
-		return -- 1338
-	end -- 1338
-	if name == "handHeld" then -- 1338
-		self:playOnce( -- 1341
-			key, -- 1341
-			"sfx", -- 1341
-			"assets/audio/gate/reunion_hold.wav", -- 1341
-			0.9, -- 1341
-			"gate:hand_held", -- 1341
-			e.tick, -- 1341
-			e.seq -- 1341
-		) -- 1341
-		return -- 1342
-	end -- 1342
-	if name == "handRelease" then -- 1342
-		self:playOnce( -- 1345
-			key, -- 1345
-			"sfx", -- 1345
-			"assets/audio/gate/reunion_release.wav", -- 1345
-			0.7, -- 1345
-			"gate:hand_release", -- 1345
-			e.tick, -- 1345
-			e.seq -- 1345
-		) -- 1345
-		return -- 1346
-	end -- 1346
-	if name == "carryStart" then -- 1346
-		self:playOnce( -- 1349
-			key, -- 1349
-			"sfx", -- 1349
-			"assets/audio/combat/carry_start.wav", -- 1349
-			0.82, -- 1349
-			"combat:carry_start", -- 1349
-			e.tick, -- 1349
-			e.seq -- 1349
-		) -- 1349
-		return -- 1350
-	end -- 1350
-	if name == "reloadOpen" then -- 1350
-		self:playOnce( -- 1353
-			key, -- 1353
-			"sfx", -- 1353
-			"assets/audio/combat/reload_open.wav", -- 1353
-			0.8, -- 1353
-			"reload:open", -- 1353
-			e.tick, -- 1353
-			e.seq -- 1353
-		) -- 1353
-		return -- 1354
-	end -- 1354
-	if name == "reloadNode" then -- 1354
-		local nodeTag = type(e.data.node) == "number" and "" .. tostring(e.data.node) or "0" -- 1357
-		local plen = type(e.data.pathLength) == "number" and math.max( -- 1358
-			1, -- 1358
-			math.min( -- 1358
-				6, -- 1358
-				math.floor(e.data.pathLength) -- 1358
-			) -- 1358
-		) or 1 -- 1358
-		local nodePath = resolveExisting( -- 1359
-			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".wav", -- 1359
-			"assets/audio/combat/reload_node.wav" -- 1359
-		) -- 1359
-		self:playOnce( -- 1360
-			key, -- 1360
-			"sfx", -- 1360
-			nodePath, -- 1360
-			0.78, -- 1360
-			"reload:node:" .. nodeTag, -- 1360
-			e.tick, -- 1360
-			e.seq -- 1360
-		) -- 1360
-		return -- 1361
-	end -- 1361
-	if name == "reloadInvalid" then -- 1361
-		self:playOnce( -- 1364
-			key, -- 1364
-			"sfx", -- 1364
-			"assets/audio/combat/reload_invalid.wav", -- 1364
-			0.72, -- 1364
-			"reload:invalid", -- 1364
-			e.tick, -- 1364
-			e.seq -- 1364
+		if kind == "yard_pinwheel" or kind == "yard_bucket" then -- 1318
+			local path = kind == "yard_pinwheel" and "assets/audio/gate/cloth_wipe_wood.wav" or "assets/audio/foley/step_child_water_1.wav" -- 1320
+			self:playOnce( -- 1321
+				key, -- 1321
+				"sfx", -- 1321
+				path, -- 1321
+				0.38, -- 1321
+				"interact:" .. kind, -- 1321
+				e.tick, -- 1321
+				e.seq, -- 1321
+				{pan = self:panFromData(e)} -- 1321
+			) -- 1321
+			return -- 1322
+		end -- 1322
+		local path = "" -- 1324
+		if kind == "wedge" then -- 1324
+			path = "assets/audio/interact/wedge_place.wav" -- 1325
+		elseif kind == "ammo" then -- 1325
+			path = "assets/audio/interact/ammo_quickload.wav" -- 1326
+		elseif kind == "shield" then -- 1326
+			path = "assets/audio/interact/shield_deploy.wav" -- 1327
+		elseif kind == "pass" then -- 1327
+			path = "assets/audio/interact/pass_signal.wav" -- 1328
+		elseif kind == "open_board" then -- 1328
+			path = "assets/audio/interact/window_board_drop.wav" -- 1329
+		elseif kind == "lower_curtain" then -- 1329
+			path = "assets/audio/interact/curtain_lower.wav" -- 1330
+		elseif kind == "raise_latch" then -- 1330
+			path = "assets/audio/interact/latch_raise.wav" -- 1331
+		end -- 1331
+		if path ~= "" then -- 1331
+			self:playOnce( -- 1333
+				key, -- 1333
+				"sfx", -- 1333
+				path, -- 1333
+				0.86, -- 1333
+				"interact:" .. kind, -- 1333
+				e.tick, -- 1333
+				e.seq, -- 1333
+				{pan = self:panFromData(e)} -- 1333
+			) -- 1333
+		end -- 1333
+		return -- 1335
+	end -- 1335
+	if name == "roomChange" then -- 1335
+		self:playOnce( -- 1338
+			key, -- 1338
+			"sfx", -- 1338
+			"assets/audio/ui/chapter_banner.wav", -- 1338
+			0.62, -- 1338
+			"ui:room_change", -- 1338
+			e.tick, -- 1338
+			e.seq -- 1338
+		) -- 1338
+		return -- 1339
+	end -- 1339
+	if name == "objectiveDone" or name == "segmentDone" then -- 1339
+		self:playOnce( -- 1342
+			key, -- 1342
+			"sfx", -- 1342
+			"assets/audio/ui/segment_clear.wav", -- 1342
+			0.74, -- 1342
+			"ui:" .. name, -- 1342
+			e.tick, -- 1342
+			e.seq -- 1342
+		) -- 1342
+		return -- 1343
+	end -- 1343
+	if name == "handHeld" then -- 1343
+		self:playOnce( -- 1346
+			key, -- 1346
+			"sfx", -- 1346
+			"assets/audio/gate/reunion_hold.wav", -- 1346
+			0.9, -- 1346
+			"gate:hand_held", -- 1346
+			e.tick, -- 1346
+			e.seq -- 1346
+		) -- 1346
+		return -- 1347
+	end -- 1347
+	if name == "handRelease" then -- 1347
+		self:playOnce( -- 1350
+			key, -- 1350
+			"sfx", -- 1350
+			"assets/audio/gate/reunion_release.wav", -- 1350
+			0.7, -- 1350
+			"gate:hand_release", -- 1350
+			e.tick, -- 1350
+			e.seq -- 1350
+		) -- 1350
+		return -- 1351
+	end -- 1351
+	if name == "carryStart" then -- 1351
+		self:playOnce( -- 1354
+			key, -- 1354
+			"sfx", -- 1354
+			"assets/audio/combat/carry_start.wav", -- 1354
+			0.82, -- 1354
+			"combat:carry_start", -- 1354
+			e.tick, -- 1354
+			e.seq -- 1354
+		) -- 1354
+		return -- 1355
+	end -- 1355
+	if name == "reloadOpen" then -- 1355
+		self:playOnce( -- 1358
+			key, -- 1358
+			"sfx", -- 1358
+			"assets/audio/combat/reload_open.wav", -- 1358
+			0.8, -- 1358
+			"reload:open", -- 1358
+			e.tick, -- 1358
+			e.seq -- 1358
+		) -- 1358
+		return -- 1359
+	end -- 1359
+	if name == "reloadNode" then -- 1359
+		local nodeTag = type(e.data.node) == "number" and "" .. tostring(e.data.node) or "0" -- 1362
+		local plen = type(e.data.pathLength) == "number" and math.max( -- 1363
+			1, -- 1363
+			math.min( -- 1363
+				6, -- 1363
+				math.floor(e.data.pathLength) -- 1363
+			) -- 1363
+		) or 1 -- 1363
+		local nodePath = resolveExisting( -- 1364
+			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".wav", -- 1364
+			"assets/audio/combat/reload_node.wav" -- 1364
 		) -- 1364
-		return -- 1365
-	end -- 1365
-	if name == "reloadSolved" then -- 1365
-		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 1368
+		self:playOnce( -- 1365
+			key, -- 1365
+			"sfx", -- 1365
+			nodePath, -- 1365
+			0.78, -- 1365
+			"reload:node:" .. nodeTag, -- 1365
+			e.tick, -- 1365
+			e.seq -- 1365
+		) -- 1365
+		return -- 1366
+	end -- 1366
+	if name == "reloadInvalid" then -- 1366
 		self:playOnce( -- 1369
 			key, -- 1369
 			"sfx", -- 1369
-			"assets/audio/combat/reload_solved.wav", -- 1369
-			0.9, -- 1369
-			"reload:solved:" .. eff, -- 1369
+			"assets/audio/combat/reload_invalid.wav", -- 1369
+			0.72, -- 1369
+			"reload:invalid", -- 1369
 			e.tick, -- 1369
 			e.seq -- 1369
 		) -- 1369
 		return -- 1370
 	end -- 1370
-	if name == "reloadTimeout" then -- 1370
-		self:playOnce( -- 1373
-			key, -- 1373
-			"sfx", -- 1373
-			"assets/audio/combat/reload_timeout.wav", -- 1373
-			0.78, -- 1373
-			"reload:timeout", -- 1373
-			e.tick, -- 1373
-			e.seq -- 1373
-		) -- 1373
-		return -- 1374
-	end -- 1374
-	if name == "reloadApplied" then -- 1374
-		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 1377
-		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.wav" or (eff == "light" and "assets/audio/combat/reload_fx_light.wav" or "assets/audio/combat/reload_fx_push.wav") -- 1378
-		self:playOnce( -- 1381
-			key, -- 1381
-			"sfx", -- 1381
-			fxPath, -- 1381
-			0.84, -- 1381
-			"reload:applied:" .. eff, -- 1381
-			e.tick, -- 1381
-			e.seq, -- 1381
-			{pan = self:panFromData(e)} -- 1381
-		) -- 1381
-		return -- 1382
-	end -- 1382
-	if name == "artifactFound" then -- 1382
-		self:playOnce( -- 1385
-			key, -- 1385
-			"sfx", -- 1385
-			"assets/audio/museum/artifact_pickup.wav", -- 1385
-			0.88, -- 1385
-			"museum:artifact_found", -- 1385
-			e.tick, -- 1385
-			e.seq -- 1385
-		) -- 1385
-		return -- 1386
-	end -- 1386
-	if name == "museumStep" then -- 1386
-		local step = type(e.data.step) == "string" and e.data.step or "" -- 1389
-		local cnt = type(e.data.count) == "number" and e.data.count or 1 -- 1390
-		if step == "cabinet" then -- 1390
-			self:playOnce( -- 1392
-				key, -- 1392
-				"sfx", -- 1392
-				"assets/audio/museum/weapon_holster.wav", -- 1392
-				0.78, -- 1392
-				"museum:step:cabinet", -- 1392
-				e.tick, -- 1392
-				e.seq -- 1392
-			) -- 1392
-		elseif step == "hall" then -- 1392
-			self:playOnce( -- 1394
-				key, -- 1394
-				"sfx", -- 1394
-				"assets/audio/museum/child_steps_echo.wav", -- 1394
-				0.76, -- 1394
-				"museum:step:hall", -- 1394
-				e.tick, -- 1394
-				e.seq -- 1394
-			) -- 1394
-		elseif step == "lamp" then -- 1394
-			self:playOnce( -- 1396
-				key, -- 1396
-				"sfx", -- 1396
-				"assets/audio/museum/lamp_turn.wav", -- 1396
-				0.82, -- 1396
-				"museum:step:lamp", -- 1396
-				e.tick, -- 1396
-				e.seq -- 1396
-			) -- 1396
-		elseif step == "knock" then -- 1396
-			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.wav" or "assets/audio/museum/knock_hall_first.wav" -- 1398
+	if name == "reloadSolved" then -- 1370
+		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 1373
+		self:playOnce( -- 1374
+			key, -- 1374
+			"sfx", -- 1374
+			"assets/audio/combat/reload_solved.wav", -- 1374
+			0.9, -- 1374
+			"reload:solved:" .. eff, -- 1374
+			e.tick, -- 1374
+			e.seq -- 1374
+		) -- 1374
+		return -- 1375
+	end -- 1375
+	if name == "reloadTimeout" then -- 1375
+		self:playOnce( -- 1378
+			key, -- 1378
+			"sfx", -- 1378
+			"assets/audio/combat/reload_timeout.wav", -- 1378
+			0.78, -- 1378
+			"reload:timeout", -- 1378
+			e.tick, -- 1378
+			e.seq -- 1378
+		) -- 1378
+		return -- 1379
+	end -- 1379
+	if name == "reloadApplied" then -- 1379
+		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 1382
+		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.wav" or (eff == "light" and "assets/audio/combat/reload_fx_light.wav" or "assets/audio/combat/reload_fx_push.wav") -- 1383
+		self:playOnce( -- 1386
+			key, -- 1386
+			"sfx", -- 1386
+			fxPath, -- 1386
+			0.84, -- 1386
+			"reload:applied:" .. eff, -- 1386
+			e.tick, -- 1386
+			e.seq, -- 1386
+			{pan = self:panFromData(e)} -- 1386
+		) -- 1386
+		return -- 1387
+	end -- 1387
+	if name == "artifactFound" then -- 1387
+		self:playOnce( -- 1390
+			key, -- 1390
+			"sfx", -- 1390
+			"assets/audio/museum/artifact_pickup.wav", -- 1390
+			0.88, -- 1390
+			"museum:artifact_found", -- 1390
+			e.tick, -- 1390
+			e.seq -- 1390
+		) -- 1390
+		return -- 1391
+	end -- 1391
+	if name == "museumStep" then -- 1391
+		local step = type(e.data.step) == "string" and e.data.step or "" -- 1394
+		local cnt = type(e.data.count) == "number" and e.data.count or 1 -- 1395
+		if step == "cabinet" then -- 1395
+			self:playOnce( -- 1397
+				key, -- 1397
+				"sfx", -- 1397
+				"assets/audio/museum/weapon_holster.wav", -- 1397
+				0.78, -- 1397
+				"museum:step:cabinet", -- 1397
+				e.tick, -- 1397
+				e.seq -- 1397
+			) -- 1397
+		elseif step == "hall" then -- 1397
+			self:playOnce( -- 1399
+				key, -- 1399
+				"sfx", -- 1399
+				"assets/audio/museum/child_steps_echo.wav", -- 1399
+				0.76, -- 1399
+				"museum:step:hall", -- 1399
+				e.tick, -- 1399
+				e.seq -- 1399
+			) -- 1399
+		elseif step == "lamp" then -- 1399
 			self:playOnce( -- 1401
 				key, -- 1401
 				"sfx", -- 1401
-				knockPath, -- 1401
-				0.9, -- 1401
-				"museum:step:knock:" .. tostring(cnt), -- 1401
+				"assets/audio/museum/lamp_turn.wav", -- 1401
+				0.82, -- 1401
+				"museum:step:lamp", -- 1401
 				e.tick, -- 1401
 				e.seq -- 1401
 			) -- 1401
-		end -- 1401
-		return -- 1403
-	end -- 1403
-	if name == "museumDone" then -- 1403
-		self:playOnce( -- 1406
-			key, -- 1406
-			"voice", -- 1406
-			"assets/audio/museum/line_dawn.wav", -- 1406
-			0.88, -- 1406
-			"museum:done", -- 1406
-			e.tick, -- 1406
-			e.seq -- 1406
-		) -- 1406
-		return -- 1407
-	end -- 1407
-	if name == "storyBeat" then -- 1407
-		local beat = type(e.data.beat) == "string" and e.data.beat or "" -- 1410
-		local pan = self:panFromData(e) -- 1411
-		if beat == "red_cart" then -- 1411
-			self:playOnce( -- 1413
-				key, -- 1413
-				"sfx", -- 1413
-				"assets/audio/child/cart_dock.wav", -- 1413
-				0.84, -- 1413
-				"story:red_cart", -- 1413
-				e.tick, -- 1413
-				e.seq, -- 1413
-				{pan = pan} -- 1413
-			) -- 1413
-		elseif beat == "red_cart_memory" then -- 1413
-			self:playOnce( -- 1415
-				key, -- 1415
-				"sfx", -- 1415
-				"assets/audio/child/sewing_memory.wav", -- 1415
-				0.86, -- 1415
-				"story:red_cart_memory", -- 1415
-				e.tick, -- 1415
-				e.seq -- 1415
-			) -- 1415
-		elseif beat == "footstep_near" then -- 1415
-			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.wav", "assets/audio/museum/hall_footstep.wav") -- 1417
+		elseif step == "knock" then -- 1401
+			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.wav" or "assets/audio/museum/knock_hall_first.wav" -- 1403
+			self:playOnce( -- 1406
+				key, -- 1406
+				"sfx", -- 1406
+				knockPath, -- 1406
+				0.9, -- 1406
+				"museum:step:knock:" .. tostring(cnt), -- 1406
+				e.tick, -- 1406
+				e.seq -- 1406
+			) -- 1406
+		end -- 1406
+		return -- 1408
+	end -- 1408
+	if name == "museumDone" then -- 1408
+		self:playOnce( -- 1411
+			key, -- 1411
+			"voice", -- 1411
+			"assets/audio/museum/line_dawn.wav", -- 1411
+			0.88, -- 1411
+			"museum:done", -- 1411
+			e.tick, -- 1411
+			e.seq -- 1411
+		) -- 1411
+		return -- 1412
+	end -- 1412
+	if name == "storyBeat" then -- 1412
+		local beat = type(e.data.beat) == "string" and e.data.beat or "" -- 1415
+		local pan = self:panFromData(e) -- 1416
+		if beat == "red_cart" then -- 1416
 			self:playOnce( -- 1418
 				key, -- 1418
 				"sfx", -- 1418
-				pNear, -- 1418
-				0.76, -- 1418
-				"story:footstep_near", -- 1418
+				"assets/audio/child/cart_dock.wav", -- 1418
+				0.84, -- 1418
+				"story:red_cart", -- 1418
 				e.tick, -- 1418
 				e.seq, -- 1418
 				{pan = pan} -- 1418
 			) -- 1418
-		elseif beat == "footstep_far" then -- 1418
-			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.wav", "assets/audio/museum/hall_footstep.wav") -- 1420
-			self:playOnce( -- 1421
-				key, -- 1421
-				"sfx", -- 1421
-				pFar, -- 1421
-				0.36, -- 1421
-				"story:footstep_far", -- 1421
-				e.tick, -- 1421
-				e.seq, -- 1421
-				{pan = pan} -- 1421
-			) -- 1421
-		elseif beat == "ditch" or beat == "path_burrow" then -- 1421
+		elseif beat == "red_cart_memory" then -- 1418
+			self:playOnce( -- 1420
+				key, -- 1420
+				"sfx", -- 1420
+				"assets/audio/child/sewing_memory.wav", -- 1420
+				0.86, -- 1420
+				"story:red_cart_memory", -- 1420
+				e.tick, -- 1420
+				e.seq -- 1420
+			) -- 1420
+		elseif beat == "footstep_near" then -- 1420
+			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.wav", "assets/audio/museum/hall_footstep.wav") -- 1422
 			self:playOnce( -- 1423
 				key, -- 1423
 				"sfx", -- 1423
-				"assets/audio/child/twig_snap.wav", -- 1423
+				pNear, -- 1423
 				0.76, -- 1423
-				"story:" .. beat, -- 1423
+				"story:footstep_near", -- 1423
 				e.tick, -- 1423
 				e.seq, -- 1423
 				{pan = pan} -- 1423
 			) -- 1423
-		elseif beat == "path_ditch" then -- 1423
-			self:playOnce( -- 1425
-				key, -- 1425
-				"sfx", -- 1425
-				"assets/audio/child/dog_step.wav", -- 1425
-				0.78, -- 1425
-				"story:path_ditch", -- 1425
-				e.tick, -- 1425
-				e.seq, -- 1425
-				{pan = pan} -- 1425
-			) -- 1425
-		elseif beat == "water_lantern" then -- 1425
-			self:playOnce( -- 1427
-				key, -- 1427
-				"sfx", -- 1427
-				"assets/audio/tower/lamp_move.wav", -- 1427
-				0.74, -- 1427
-				"story:water_lantern", -- 1427
-				e.tick, -- 1427
-				e.seq -- 1427
-			) -- 1427
-		elseif beat == "tower_door" then -- 1427
-			self:playOnce( -- 1429
-				key, -- 1429
-				"sfx", -- 1429
-				"assets/audio/tower/door_open.wav", -- 1429
-				0.78, -- 1429
-				"story:tower_door", -- 1429
-				e.tick, -- 1429
-				e.seq -- 1429
-			) -- 1429
-		elseif beat == "tower_threshold" then -- 1429
-			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.wav", "assets/audio/museum/hall_footstep.wav") -- 1431
+		elseif beat == "footstep_far" then -- 1423
+			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.wav", "assets/audio/museum/hall_footstep.wav") -- 1425
+			self:playOnce( -- 1426
+				key, -- 1426
+				"sfx", -- 1426
+				pFar, -- 1426
+				0.36, -- 1426
+				"story:footstep_far", -- 1426
+				e.tick, -- 1426
+				e.seq, -- 1426
+				{pan = pan} -- 1426
+			) -- 1426
+		elseif beat == "ditch" or beat == "path_burrow" then -- 1426
+			self:playOnce( -- 1428
+				key, -- 1428
+				"sfx", -- 1428
+				"assets/audio/child/twig_snap.wav", -- 1428
+				0.76, -- 1428
+				"story:" .. beat, -- 1428
+				e.tick, -- 1428
+				e.seq, -- 1428
+				{pan = pan} -- 1428
+			) -- 1428
+		elseif beat == "path_ditch" then -- 1428
+			self:playOnce( -- 1430
+				key, -- 1430
+				"sfx", -- 1430
+				"assets/audio/child/dog_step.wav", -- 1430
+				0.78, -- 1430
+				"story:path_ditch", -- 1430
+				e.tick, -- 1430
+				e.seq, -- 1430
+				{pan = pan} -- 1430
+			) -- 1430
+		elseif beat == "water_lantern" then -- 1430
 			self:playOnce( -- 1432
 				key, -- 1432
 				"sfx", -- 1432
-				pStep, -- 1432
-				0.68, -- 1432
-				"story:tower_threshold", -- 1432
+				"assets/audio/tower/lamp_move.wav", -- 1432
+				0.74, -- 1432
+				"story:water_lantern", -- 1432
 				e.tick, -- 1432
 				e.seq -- 1432
 			) -- 1432
-		elseif beat == "tower_handover" then -- 1432
+		elseif beat == "tower_door" then -- 1432
 			self:playOnce( -- 1434
 				key, -- 1434
 				"sfx", -- 1434
-				"assets/audio/tower/needle_case_place.wav", -- 1434
-				0.86, -- 1434
-				"story:tower_handover", -- 1434
+				"assets/audio/tower/door_open.wav", -- 1434
+				0.78, -- 1434
+				"story:tower_door", -- 1434
 				e.tick, -- 1434
 				e.seq -- 1434
 			) -- 1434
-		elseif beat == "talent_picked" then -- 1434
-			local pTal = resolveExisting("assets/audio/ui/talent_pick.wav", "assets/audio/combat/reload_solved.wav") -- 1436
+		elseif beat == "tower_threshold" then -- 1434
+			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.wav", "assets/audio/museum/hall_footstep.wav") -- 1436
 			self:playOnce( -- 1437
 				key, -- 1437
 				"sfx", -- 1437
-				pTal, -- 1437
-				0.82, -- 1437
-				"story:talent_picked", -- 1437
+				pStep, -- 1437
+				0.68, -- 1437
+				"story:tower_threshold", -- 1437
 				e.tick, -- 1437
 				e.seq -- 1437
 			) -- 1437
-		end -- 1437
-	end -- 1437
+		elseif beat == "tower_handover" then -- 1437
+			self:playOnce( -- 1439
+				key, -- 1439
+				"sfx", -- 1439
+				"assets/audio/tower/needle_case_place.wav", -- 1439
+				0.86, -- 1439
+				"story:tower_handover", -- 1439
+				e.tick, -- 1439
+				e.seq -- 1439
+			) -- 1439
+		elseif beat == "talent_picked" then -- 1439
+			local pTal = resolveExisting("assets/audio/ui/talent_pick.wav", "assets/audio/combat/reload_solved.wav") -- 1441
+			self:playOnce( -- 1442
+				key, -- 1442
+				"sfx", -- 1442
+				pTal, -- 1442
+				0.82, -- 1442
+				"story:talent_picked", -- 1442
+				e.tick, -- 1442
+				e.seq -- 1442
+			) -- 1442
+		end -- 1442
+	end -- 1442
 end -- 1133
-function AudioDirector.prototype.hasPlayed(self, dedupeKey) -- 1442
-	return self.dedupeSet[dedupeKey] == true -- 1443
-end -- 1442
-function AudioDirector.prototype.getPlayLog(self) -- 1446
-	return self.playLog -- 1447
-end -- 1446
-function AudioDirector.prototype.getLastEntry(self) -- 1450
-	if #self.playLog == 0 then -- 1450
-		return nil -- 1452
-	end -- 1452
-	return self.playLog[#self.playLog] -- 1454
-end -- 1450
-function AudioDirector.prototype.clearPlayLog(self) -- 1457
-	self.playLog = {} -- 1458
-end -- 1457
-function AudioDirector.prototype.getTrackList(self) -- 1461
-	return ALL_TRACKS -- 1462
-end -- 1461
-function AudioDirector.prototype.pruneStoppedSources(self) -- 1465
-	local w = 0 -- 1466
-	local i = 0 -- 1467
-	do -- 1467
-		i = 0 -- 1468
-		while i < #self.activeSources do -- 1468
-			local src = self.activeSources[i + 1] -- 1469
-			if src.playing then -- 1469
-				self.activeSources[w + 1] = src -- 1471
-				w = w + 1 -- 1472
-			else -- 1472
-				src:removeFromParent(true) -- 1474
-			end -- 1474
-			i = i + 1 -- 1468
-		end -- 1468
-	end -- 1468
-	__TS__ArraySetLength(self.activeSources, w) -- 1468
-end -- 1465
-function AudioDirector.prototype.recordLog(self, entry) -- 1480
-	local ____self_playLog_22 = self.playLog -- 1480
-	____self_playLog_22[#____self_playLog_22 + 1] = entry -- 1481
-	if #self.playLog > MAX_PLAY_LOG then -- 1481
-		table.remove(self.playLog, 1) -- 1483
-	end -- 1483
-end -- 1480
-return ____exports -- 1480
+function AudioDirector.prototype.hasPlayed(self, dedupeKey) -- 1447
+	return self.dedupeSet[dedupeKey] == true -- 1448
+end -- 1447
+function AudioDirector.prototype.getPlayLog(self) -- 1451
+	return self.playLog -- 1452
+end -- 1451
+function AudioDirector.prototype.getLastEntry(self) -- 1455
+	if #self.playLog == 0 then -- 1455
+		return nil -- 1457
+	end -- 1457
+	return self.playLog[#self.playLog] -- 1459
+end -- 1455
+function AudioDirector.prototype.clearPlayLog(self) -- 1462
+	self.playLog = {} -- 1463
+end -- 1462
+function AudioDirector.prototype.getTrackList(self) -- 1466
+	return ALL_TRACKS -- 1467
+end -- 1466
+function AudioDirector.prototype.pruneStoppedSources(self) -- 1470
+	local w = 0 -- 1471
+	local i = 0 -- 1472
+	do -- 1472
+		i = 0 -- 1473
+		while i < #self.activeSources do -- 1473
+			local src = self.activeSources[i + 1] -- 1474
+			if src.playing then -- 1474
+				self.activeSources[w + 1] = src -- 1476
+				w = w + 1 -- 1477
+			else -- 1477
+				src:removeFromParent(true) -- 1479
+			end -- 1479
+			i = i + 1 -- 1473
+		end -- 1473
+	end -- 1473
+	__TS__ArraySetLength(self.activeSources, w) -- 1473
+end -- 1470
+function AudioDirector.prototype.recordLog(self, entry) -- 1485
+	local ____self_playLog_22 = self.playLog -- 1485
+	____self_playLog_22[#____self_playLog_22 + 1] = entry -- 1486
+	if #self.playLog > MAX_PLAY_LOG then -- 1486
+		table.remove(self.playLog, 1) -- 1488
+	end -- 1488
+end -- 1485
+return ____exports -- 1485

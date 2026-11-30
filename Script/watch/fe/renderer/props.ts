@@ -8,7 +8,7 @@
 
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
-import { CartSpec } from "Script/watch/rooms";
+import { CartSpec, PROLOGUE_FEATURES, PrologueFeature } from "Script/watch/rooms";
 import { CameraDirector } from "Script/watch/fe/camera";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { DepthOcclusion, depthOrder, occlusionTint } from "Script/watch/fe/occlusion";
@@ -37,6 +37,9 @@ export class PropsRenderer {
         this.drawCart(fgDraw, assets, p, cam, time, occlusion, fadeDt);
         this.drawBracedShield(fgDraw, assets, p, cam);
         this.drawCraftMaterials(fgDraw, fgGlow, assets, p, cam, time);
+        if (p.room.key === "prologue") {
+            this.drawPrologueYard(fgDraw, fgGlow, assets, p, cam);
+        }
         if (p.phase === "prologue-give" && p.phaseTick >= 12 && p.phaseTick < 36) {
             const x = (p.player.x + p.partner.x) * 0.5;
             const y = p.partner.y + p.partner.h * 0.62;
@@ -46,6 +49,69 @@ export class PropsRenderer {
         }
         if (p.room.key === "village") {
             this.drawVillageProps(fgDraw, fgGlow, assets, p, cam, time);
+        }
+    }
+
+    private drawPrologueYard(draw: DrawNode.Type, glow: DrawNode.Type, art: AssetSlotHost, p: Play, cam: CameraDirector): void {
+        const progress = (kind: PrologueFeature): number =>
+            1 - Math.max(0, p.prologueFeatureUntil[kind] - p.ticks) / PROLOGUE_FEATURES[kind].duration;
+
+        // 青砖壁龛贴在后墙，纸与木轴都共享同一个透视锚点。
+        const niche = PROLOGUE_FEATURES.niche;
+        const nicheFace = 42;
+        const nx = cam.sx(p.ox + niche.x);
+        const ny = cam.sy(28, nicheFace);
+        const n = cam.len(1);
+        const nl = depthOrder(nicheFace, 0);
+        const frameTint = Color(177, 170, 158, 255);
+        draw.drawRect(Rect(nx - 18 * n, ny, 36 * n, 38 * n), Color(29, 33, 40, 255));
+        art.tryPlace("wall", "yard_niche_masonry_left", nx - 24 * n, ny - 4 * n, 9 * n, 48 * n,
+            { layer: nl, color: Color(121, 130, 138, 255) });
+        art.tryPlace("wall", "yard_niche_masonry_right", nx + 24 * n, ny - 4 * n, 9 * n, 48 * n,
+            { layer: nl, color: Color(121, 130, 138, 255) });
+        art.tryPlace("fe_pillar_wood", "yard_niche_left", nx - 19 * n, ny, 5 * n, 39 * n, { layer: nl + 1, color: frameTint });
+        art.tryPlace("fe_pillar_wood", "yard_niche_right", nx + 19 * n, ny, 5 * n, 39 * n, { layer: nl + 1, color: frameTint });
+        art.tryPlace("fe_beam_wood", "yard_niche_sill", nx, ny - 2 * n, 46 * n, 6 * n, { layer: nl + 1, color: frameTint });
+        art.tryPlace("fe_beam_wood", "yard_niche_lintel", nx, ny + 37 * n, 46 * n, 7 * n, { layer: nl + 1, color: frameTint });
+
+        const hub = Vec2(nx, ny + 20 * n);
+        const spin = progress("niche");
+        const turn = 0.25 + 4 * Math.PI * (1 - (1 - spin) ** 3);
+        const bladeColors = [Color(173, 125, 94, 255), Color(131, 143, 143, 255), Color(167, 151, 116, 255), Color(139, 104, 89, 255)];
+        for (let i = 0; i < 4; i++) {
+            const a = turn + i * Math.PI * 0.5;
+            const point = (r: number, angle: number): Vec2.Type => Vec2(hub.x + Math.cos(angle) * r * n, hub.y + Math.sin(angle) * r * n);
+            const radius = i === 2 ? 11 : 15; // 剧本里缺角的一片纸。
+            draw.drawPolygon([hub, point(radius, a), point(radius * 0.92, a + 0.95), point(5, a + 1.12)], bladeColors[i]);
+        }
+        draw.drawCircle(hub, 1.4 * n, Color(215, 184, 131, 255));
+
+        // 井座占后侧窄带；绳和桶在井架内升降，不挪动井或阻挡中路。
+        const well = PROLOGUE_FEATURES.well;
+        const wx = cam.sx(p.ox + well.x);
+        const wy = cam.sy(0, well.depth);
+        const wl = depthOrder(well.depth, 1);
+        const timberTint = Color(156, 147, 133, 255);
+        art.tryPlace("fe_pillar_wood", "yard_well_post_l", wx - 33 * n, wy, 8 * n, 73 * n, { layer: wl - 1, color: timberTint });
+        art.tryPlace("fe_pillar_wood", "yard_well_post_r", wx + 33 * n, wy, 8 * n, 73 * n, { layer: wl - 1, color: timberTint });
+        art.tryPlace("fe_beam_wood", "yard_well_beam", wx, wy + 69 * n, 78 * n, 9 * n, { layer: wl, color: timberTint });
+        art.tryPlace("fe_well_rim", "yard_well_rim", wx, wy, 65 * n, 36 * n, { layer: wl, color: Color(161, 170, 177, 255) });
+
+        const lift = progress("well");
+        const travel = lift < 0.34 ? Math.sin(lift / 0.34 * Math.PI * 0.5)
+            : Math.cos(Math.max(0, lift - 0.48) / 0.52 * Math.PI * 0.5) ** 2;
+        const bucketY = wy + (28 + 23 * travel) * n;
+        const bucketX = wx + Math.sin(lift * Math.PI * 4) * travel * 3 * n;
+        draw.drawSegment(Vec2(wx, wy + 74 * n), Vec2(bucketX, bucketY + 9 * n), n, Color(145, 120, 86, 255));
+        draw.drawPolygon([Vec2(bucketX - 7 * n, bucketY + 7 * n), Vec2(bucketX + 7 * n, bucketY + 7 * n),
+            Vec2(bucketX + 5 * n, bucketY - 4 * n), Vec2(bucketX - 5 * n, bucketY - 4 * n)],
+        Color(102, 75, 52, 255), n, Color(59, 51, 46, 255));
+        draw.drawSegment(Vec2(bucketX - 6 * n, bucketY + 2 * n), Vec2(bucketX + 6 * n, bucketY + 2 * n), n, Color(147, 139, 125, 255));
+        draw.drawSegment(Vec2(bucketX + 1 * n, bucketY + 9 * n), Vec2(bucketX + 7 * n, bucketY + 3 * n), n, Color(129, 65, 56, 255));
+        if (lift > 0.30 && lift < 1) {
+            const ripple = (lift - 0.30) / 0.70;
+            fillRadialGlow(glow, wx, wy + 22 * n, (4 + ripple * 16) * n, (1 + ripple * 4) * n,
+                Color(151, 173, 188, Math.round(76 * (1 - ripple))), Color(108, 132, 146, 0), 12);
         }
     }
 

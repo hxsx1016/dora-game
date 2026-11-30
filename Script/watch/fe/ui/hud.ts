@@ -13,7 +13,7 @@ import { FEAR_MAX } from "Script/watch/escort";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import { SafeInsets, ZERO_SAFE_INSETS } from "Script/watch/platform";
 import { getActiveTarget } from "Script/watch/target";
-import { WorldPrompt, deriveWorldPrompt } from "Script/watch/fe/adapter";
+import { InteractionPoint, WorldPrompt, deriveWorldPrompt, nearestReadyInteraction, worldInteractionPoints } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { CameraDirector } from "Script/watch/fe/camera";
 import { VfxSystem } from "Script/watch/fe/renderer/vfx";
@@ -21,6 +21,7 @@ import { TextPool } from "Script/watch/fe/ui/textpool";
 import {
     PALETTE,
     drawBlossomDot,
+    drawInteractionDiamond,
     drawHairline,
     drawSilkKeycap,
     drawSilkVeil,
@@ -73,6 +74,7 @@ export class HudRenderer {
         safe: SafeInsets = ZERO_SAFE_INSETS,
         retryHoldProgress: number = 0,
         touchOverlayVisible: boolean = false,
+        discovery?: InteractionPoint,
     ): void {
         const w = cam.viewW / uiScale;
         const h = cam.viewH / uiScale;
@@ -88,8 +90,19 @@ export class HudRenderer {
             this.drawChapterBadge(uiDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible);
             this.drawContextualObjective(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
 
-            if (assistHintsEnabled) {
-                const prompt = deriveWorldPrompt(p);
+            const points = worldInteractionPoints(p);
+            if (discovery !== undefined && !p.reloadOpen && !p.craftBench.active && p.wantRoom === "" && p.caughtT <= 0) points.push(discovery);
+            const visible = points.filter(pr => {
+                const pt = cam.worldToScreen(pr.x, pr.y, pr.depth);
+                return pt.x >= 14 && pt.x <= cam.viewW - 14 && pt.y >= 14 && pt.y <= cam.viewH - 14;
+            });
+            const ready = nearestReadyInteraction(p, visible);
+            for (const pr of visible) {
+                const pt = cam.worldToScreen(pr.x, pr.y, pr.depth);
+                drawInteractionDiamond(uiInkDraw, pt.x / uiScale, pt.y / uiScale, pr.ready, hudAlpha);
+            }
+            if (ready !== undefined || assistHintsEnabled) {
+                const prompt = ready ?? deriveWorldPrompt(p);
                 if (prompt !== undefined) {
                     const adapted: WorldPrompt = {
                         x: prompt.x,
@@ -99,7 +112,7 @@ export class HudRenderer {
                         urgent: prompt.urgent,
                         progress: prompt.progress,
                     };
-                    this.drawWorldPrompts(uiDraw, uiInkDraw, uiArt, texts, [adapted], cam, hudAlpha, uiScale, safe);
+                    this.drawWorldPrompts(uiDraw, uiInkDraw, uiArt, texts, [adapted], cam, hudAlpha, uiScale, safe, ready);
                 }
             }
 
@@ -553,6 +566,7 @@ export class HudRenderer {
         alpha: number,
         uiScale: number,
         safe: SafeInsets,
+        marked?: InteractionPoint,
     ): void {
         const bob = Math.sin(this.time * 3.4) * 2.8;
         const viewW = cam.viewW / uiScale;
@@ -564,13 +578,18 @@ export class HudRenderer {
             const labelW = visualTextWidth(pr.label, 15);
             const pillW = keyW + labelW + 24;
             const padX = Math.max(115, pillW * 0.5 + 24);
-            const point = cam.worldToScreen(pr.x, pr.y);
+            const point = cam.worldToScreen(pr.x, pr.y, marked?.depth);
             const sx = Math.max(padX + safe.left, Math.min(viewW - padX - safe.right, point.x / uiScale));
-            const sy = Math.max(96 + safe.bottom, Math.min(viewH - 110 - safe.top, point.y / uiScale + bob));
+            const markerY = point.y / uiScale;
+            const above = marked === undefined || markerY + 32 < viewH - 100 - safe.top;
+            const sy = Math.max(96 + safe.bottom, Math.min(viewH - 90 - safe.top,
+                markerY + bob + (marked === undefined ? 0 : (above ? 28 : -32))));
             const accent = pr.urgent ? PALETTE.rouge : PALETTE.silkLine;
 
-            uiInkDraw.drawSegment(Vec2(sx, sy - 14), Vec2(sx, sy - 27), 0.8, toColor(accent, 135 * alpha));
-            drawBlossomDot(uiInkDraw, uiArt, "wp_anchor_" + i, sx, sy - 28, 7, accent, 0.85 * alpha, 3);
+            if (marked === undefined) {
+                uiInkDraw.drawSegment(Vec2(sx, sy - 14), Vec2(sx, sy - 27), 0.8, toColor(accent, 135 * alpha));
+                drawBlossomDot(uiInkDraw, uiArt, "wp_anchor_" + i, sx, sy - 28, 7, accent, 0.85 * alpha, 3);
+            }
 
             const px = sx - pillW * 0.5;
             const py = sy - 12;
@@ -579,6 +598,11 @@ export class HudRenderer {
             drawHairline(uiInkDraw, uiArt, "wp_line_" + i, sx, py + 24, pillW + 4, accent, 0.45 * alpha, false, 2);
             drawSilkKeycap(uiInkDraw, texts, px + 2, py + 2, keyW, 20, pr.keyTag, accent, alpha, pr.urgent);
             texts.put("xs", pr.label, px + keyW + 12, py + 12, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, alpha, 0.08);
+            if (pr.progress !== undefined && pr.progress > 0) {
+                const start = sx - pillW * 0.42;
+                uiInkDraw.drawSegment(Vec2(start, py - 3), Vec2(start + pillW * 0.84 * Math.min(1, pr.progress), py - 3),
+                    1.1, toColor(PALETTE.amberCore, 224 * alpha));
+            }
         }
     }
 

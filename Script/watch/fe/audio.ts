@@ -1316,6 +1316,11 @@ export class AudioDirector {
         }
         if (name === "interactUsed") {
             const kind = typeof e.data.kind === "string" ? e.data.kind : "";
+            if (kind === "yard_pinwheel" || kind === "yard_bucket") {
+                const path = kind === "yard_pinwheel" ? "assets/audio/gate/cloth_wipe_wood.wav" : "assets/audio/foley/step_child_water_1.wav";
+                this.playOnce(key, "sfx", path, 0.38, "interact:" + kind, e.tick, e.seq, { pan: this.panFromData(e) });
+                return;
+            }
             let path = "";
             if (kind === "wedge") path = "assets/audio/interact/wedge_place.wav";
             else if (kind === "ammo") path = "assets/audio/interact/ammo_quickload.wav";

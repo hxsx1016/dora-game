@@ -781,6 +781,7 @@ export class WatchFrontend {
                     this.stageVp.safeUi,
                     input.retryHoldProgress,
                     touchOverlayVisible,
+                    this.narrative.availableDiscovery(p),
                 );
                 const suppressBanner = this.roguelikeUi.isSuppressingRoomBanner();
                 const savedBannerT = this.narrative.bannerT;

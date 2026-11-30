@@ -747,6 +747,13 @@ export function drawDiamond(
     }
 }
 
+/** 场景互动标记：近处实心淡金，远处空心霜白，不使用闪烁或强光。 */
+export function drawInteractionDiamond(draw: DrawNode.Type, x: number, y: number, ready: boolean, alpha: number = 1): void {
+    drawDiamond(draw, x, y, 7, 8, toColor(PALETTE.inkVoid, 218 * alpha), 1.1,
+        toColor(ready ? PALETTE.amberCore : PALETTE.silkLine, (ready ? 250 : 192) * alpha));
+    if (ready) drawDiamond(draw, x, y, 3.1, 3.7, toColor(PALETTE.amber, 244 * alpha));
+}
+
 export function visualTextWidth(text: string, fontSize: number): number {
     let units = 0;
     let i = 0;

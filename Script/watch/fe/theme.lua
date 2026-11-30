@@ -1022,43 +1022,69 @@ function ____exports.fillChamferBox(draw, x, y, w, h, cut, fill, borderW, border
 		draw:drawPolygon(pts, fill) -- 728
 	end -- 728
 end -- 711
-function ____exports.visualTextWidth(text, fontSize) -- 750
-	local units = 0 -- 751
-	local i = 0 -- 752
-	do -- 752
-		i = 0 -- 753
-		while i < #text do -- 753
-			local b = __TS__StringCharCodeAt(text, i) -- 754
-			if b < 128 then -- 754
-				units = units + 0.56 -- 756
-			elseif b >= 192 then -- 756
-				units = units + 1.02 -- 758
-			end -- 758
-			i = i + 1 -- 753
-		end -- 753
-	end -- 753
-	return units * fontSize -- 761
-end -- 750
-function ____exports.drawHazardStripes(draw, x, y, w, h, pitch, col) -- 764
-	local sw = pitch * 0.45 -- 769
-	local cur = x - h -- 770
-	while cur < x + w do -- 770
-		local x0 = math.max(x, cur) -- 772
-		local x1 = math.min(x + w, cur + sw) -- 773
-		local tx0 = math.max(x, cur + h) -- 774
-		local tx1 = math.min(x + w, cur + h + sw) -- 775
-		if x1 > x0 and tx1 > tx0 then -- 775
-			draw:drawPolygon( -- 777
-				{ -- 777
-					Vec2(x0, y), -- 778
-					Vec2(x1, y), -- 779
-					Vec2(tx1, y + h), -- 780
-					Vec2(tx0, y + h) -- 781
-				}, -- 781
-				col -- 782
-			) -- 782
-		end -- 782
-		cur = cur + pitch -- 784
-	end -- 784
-end -- 764
-return ____exports -- 764
+--- 场景互动标记：近处实心淡金，远处空心霜白，不使用闪烁或强光。
+function ____exports.drawInteractionDiamond(draw, x, y, ready, alpha) -- 751
+	if alpha == nil then -- 751
+		alpha = 1 -- 751
+	end -- 751
+	____exports.drawDiamond( -- 752
+		draw, -- 752
+		x, -- 752
+		y, -- 752
+		7, -- 752
+		8, -- 752
+		____exports.toColor(____exports.PALETTE.inkVoid, 218 * alpha), -- 752
+		1.1, -- 752
+		____exports.toColor(ready and ____exports.PALETTE.amberCore or ____exports.PALETTE.silkLine, (ready and 250 or 192) * alpha) -- 753
+	) -- 753
+	if ready then -- 753
+		____exports.drawDiamond( -- 754
+			draw, -- 754
+			x, -- 754
+			y, -- 754
+			3.1, -- 754
+			3.7, -- 754
+			____exports.toColor(____exports.PALETTE.amber, 244 * alpha) -- 754
+		) -- 754
+	end -- 754
+end -- 751
+function ____exports.visualTextWidth(text, fontSize) -- 757
+	local units = 0 -- 758
+	local i = 0 -- 759
+	do -- 759
+		i = 0 -- 760
+		while i < #text do -- 760
+			local b = __TS__StringCharCodeAt(text, i) -- 761
+			if b < 128 then -- 761
+				units = units + 0.56 -- 763
+			elseif b >= 192 then -- 763
+				units = units + 1.02 -- 765
+			end -- 765
+			i = i + 1 -- 760
+		end -- 760
+	end -- 760
+	return units * fontSize -- 768
+end -- 757
+function ____exports.drawHazardStripes(draw, x, y, w, h, pitch, col) -- 771
+	local sw = pitch * 0.45 -- 776
+	local cur = x - h -- 777
+	while cur < x + w do -- 777
+		local x0 = math.max(x, cur) -- 779
+		local x1 = math.min(x + w, cur + sw) -- 780
+		local tx0 = math.max(x, cur + h) -- 781
+		local tx1 = math.min(x + w, cur + h + sw) -- 782
+		if x1 > x0 and tx1 > tx0 then -- 782
+			draw:drawPolygon( -- 784
+				{ -- 784
+					Vec2(x0, y), -- 785
+					Vec2(x1, y), -- 786
+					Vec2(tx1, y + h), -- 787
+					Vec2(tx0, y + h) -- 788
+				}, -- 788
+				col -- 789
+			) -- 789
+		end -- 789
+		cur = cur + pitch -- 791
+	end -- 791
+end -- 771
+return ____exports -- 771

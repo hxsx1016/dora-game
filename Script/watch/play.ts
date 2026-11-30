@@ -12,7 +12,7 @@
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
 import {
     BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
-    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM,
+    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, PROLOGUE_FEATURES, PrologueFeature, DRYGOODS_WINDOW,
 } from "Script/watch/rooms";
 import {
     ALL_TALENTS, ArchiveState, CheckpointSnap, createRun, createStoryTalents, draftTalentOffers,
@@ -21,7 +21,7 @@ import {
 import { Input } from "Script/watch/input";
 import { STEP } from "Script/watch/clock";
 import { CALM_REACH, Escort, FEAR_MAX, safeAnchorX } from "Script/watch/escort";
-import { ACTOR_DEPTH_HALF, DEPTH_Y_SCALE, INTERACT_DEPTH_REACH, inReachDepth, overlapsDepth } from "Script/watch/depth";
+import { ACTOR_DEPTH_HALF, DEPTH_Y_SCALE, INTERACT_DEPTH_REACH, inReachDepth, overlapsDepth, propFootprint } from "Script/watch/depth";
 import {
     RELOAD_ANSWER_PER_WORLD, RELOAD_ANSWER_TICKS, RELOAD_START, RELOAD_TARGET, ReloadEffect,
     reloadAdjacent, reloadEffectName, reloadEffectOf, reloadPathValid,
@@ -548,7 +548,9 @@ export class Play {
     /** 序章旧井：双通关且尚未取到穿梭器时开放。 */
     wellOpen = false;
     /** 旧井的段内 x；前端按真实可见性画井光与声源。 */
-    readonly wellX = 430;
+    readonly wellX = PROLOGUE_FEATURES.well.x;
+    readonly prologueFeatureUntil: Record<PrologueFeature, number> = { niche: 0, well: 0 };
+    private drygoodsBoardDropTick: number | undefined;
     /** 本局已从井里取到穿梭器。 */
     wellTaken = false;
     /** 从博物馆回柜边：下一次序章刷新把人放回井沿，不跳过寻柜。 */
@@ -1421,13 +1423,12 @@ export class Play {
         for (i = 0; i < room.solids.length; i++) {
             const s: SolidSpec = room.solids[i];
             if (!s.decorative) {
-                // lanes 把同一件实体拆成几块占地：分开的档位之间留出通行缝，
-                // 相邻档位合成一块，碰撞、挡弹、寻路都按这几块算。
-                // lanes 已在 withOrigin/placeSolids 拆成逐档的实体，这里只做一次入箱；
-                // 没有 depth 的旧房间保持整条通路都挡。
+                // 档位实体已在 withOrigin 限宽；未写档位的普通道具补中路占地。
+                // 只修改地面纵深，承重高度、横向交互锚点与断面机关不动。
                 this.boxes.push({
                     x0: s.x, x1: s.x + s.w, y0: s.y, y1: s.y + s.h,
-                    depth: room.depth === undefined ? undefined : s.depth,
+                    depth: room.depth === undefined ? undefined
+                        : (s.depth ?? (s.sealsRoad ? undefined : propFootprint(room.depth))),
                     passable: s.passable === true, label: s.label,
                     id: s.id, soft: s.soft === true, hidden: s.hidden === true,
                     breakable: s.breakable === undefined ? undefined : { ...s.breakable },
@@ -2057,7 +2058,7 @@ export class Play {
         let i = 0;
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
-            if (b.x1 <= x0 || b.x0 >= x1 || !overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF)) {
+            if (b.x1 <= x0 || b.x0 >= x1 || b.soft || b.hidden || b.broken || !overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF)) {
                 continue;
             }
             const rise = b.y1 - a.y;
@@ -2341,7 +2342,7 @@ export class Play {
         this.cam.x = this.player.x;
     }
 
-    /** 序章逃柜收尾：把控制权交回周戍，小满留在倒柜边（蹲着等他递针套）。 */
+    /** 逃柜收尾交回周戍；小满保留柜边交互锚点，递完针套前不绘制到场景中。 */
     private swapToSoldier(x: number, childX: number): void {
         const tmp = this.player;
         this.player = this.partner;
@@ -2404,6 +2405,22 @@ export class Play {
     private nearWell(): boolean {
         return Math.abs(this.player.x - (this.ox + this.wellX)) <= 44
             && this.player.y < 20 && inReachDepth(this.player.depth, 0);
+    }
+
+    nearbyPrologueFeature(): PrologueFeature | undefined {
+        if (this.room.key !== "prologue" || this.phase !== "prologue-follow" || this.paused
+            || this.childMode || this.escort.stopped || !this.player.alive || !this.player.onGround || this.player.y >= 20) {
+            return undefined;
+        }
+        for (const kind of ["niche", "well"] as const) {
+            const feature = PROLOGUE_FEATURES[kind];
+            if (this.ticks >= this.prologueFeatureUntil[kind]
+                && Math.abs(this.player.x - (this.ox + feature.x)) <= feature.reach
+                && inReachDepth(this.player.depth, feature.depth)) {
+                return kind;
+            }
+        }
+        return undefined;
     }
 
     /**
@@ -2508,7 +2525,7 @@ export class Play {
             }
             return;
         }
-        // 井口只在「进屋寻小满、尚未靠柜特写」的等待段可见；拿到穿梭器就消失。
+        // 井底的穿梭器只在等待段开放；之后是普通的院井互动。
         this.wellOpen = this.phase === "prologue-wait" && this.wellWindow() && !this.wellTaken;
         if (this.phase === "prologue-wait") {
             child.crouch = true;
@@ -2571,7 +2588,15 @@ export class Play {
             }
             return;
         }
-        // 跟随段：两人一起到门口（正式/选章直入 S1 十字街，消除双重街道；调试模式保留 street 兼容旧单房验证）。
+        if (input.interact.pressed) {
+            const kind = this.nearbyPrologueFeature();
+            if (kind !== undefined) {
+                const feature = PROLOGUE_FEATURES[kind];
+                this.prologueFeatureUntil[kind] = this.ticks + feature.duration;
+                this.emit("interactUsed", { kind: kind === "niche" ? "yard_pinwheel" : "yard_bucket", x: this.ox + feature.x });
+            }
+        }
+        // 跟随段：两人一起到门口（正式/选章直入 S1 十字街；调试模式保留 street）。
         if (this.player.x >= this.ox + 660 && child.x >= this.ox + 620) {
             const next = this.run.source === "debug" ? "street" : "s1-crossroad";
             this.requestRoom(next, "序章跟到门口");
@@ -3548,7 +3573,7 @@ export class Play {
         let i = 0;
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
-            if (b.interact === undefined || b.broken === true) {
+            if (b.interact === undefined || b.broken === true || b.hidden === true) {
                 continue;
             }
             if (!this.nearBox(b, b.interact.reach ?? 27)) {
@@ -3567,6 +3592,16 @@ export class Play {
     private stepCampaign(dt: number, input: Input): void {
         const wr = this.room;
         const p = this.player;
+        if (this.drygoodsBoardDropTick !== undefined) {
+            const cover = this.boxes.find(b => b.id === "s2_board_cover");
+            if (cover !== undefined) this.alignDrygoodsBoardCover(cover);
+            if (this.ticks - this.drygoodsBoardDropTick >= DRYGOODS_WINDOW.dropTicks) {
+                this.drygoodsBoardDropTick = undefined;
+                this.run.joined = true;
+                this.flashSet("窗板落稳 · 小满跟上", 1.4);
+                this.emit("interactUsed", { kind: "open_board", x: this.ox + DRYGOODS_WINDOW.x });
+            }
+        }
         if (this.reloadT > 0) {
             this.reloadT -= 1;
         }
@@ -3703,7 +3738,8 @@ export class Play {
                     x1: wx + 12,
                     y0: p.y,
                     y1: p.y + 48,
-                    depth: { min: p.depth - 20, max: p.depth + 20 },
+                    depth: this.room.depth === undefined ? undefined
+                        : propFootprint(this.room.depth, { min: p.depth - 20, max: p.depth + 20 }),
                     label: "立起的木楔掩体",
                     id: wid,
                     breakable: { hp: hp, kind: "thin_wood", wedgeable: true },
@@ -3753,23 +3789,47 @@ export class Play {
         this.flashSet(this.hint === "" ? "这里没有可用的机关" : this.hint, 0.8);
     }
 
+    /** 离窗台的高度：读档落定；实机操作则按同一个进度更新画面与挡弹盒。 */
+    drygoodsBoardLift(): number {
+        if (this.run.props["s2_board"]?.broken !== true) return DRYGOODS_WINDOW.lift;
+        if (this.drygoodsBoardDropTick === undefined) return 0;
+        const u = Math.min(1, (this.ticks - this.drygoodsBoardDropTick) / DRYGOODS_WINDOW.dropTicks);
+        return DRYGOODS_WINDOW.lift * (1 - u * u);
+    }
+
+    canLowerDrygoodsBoard(): boolean {
+        return this.room.key === "s2-drygoods" && !this.paused && !this.reloadOpen && this.player.alive && !this.escort.stopped
+            && this.findInteract()?.interact?.kind === "open_board";
+    }
+
+    /** 读取玩法实际选中的机关，避免在另一条纵深或隔墙处给出操作键。 */
+    nearbyCampaignMechanism(): Box | undefined {
+        if (!this.isCampaign || this.paused || !this.player.alive || this.escort.stopped || this.reloadOpen
+            || this.craftBench.active) return undefined;
+        return this.findInteract();
+    }
+
+    private alignDrygoodsBoardCover(cover: Box): void {
+        cover.y0 = DRYGOODS_WINDOW.sill + this.drygoodsBoardLift();
+        cover.y1 = cover.y0 + DRYGOODS_WINDOW.height;
+    }
+
     private useInteract(b: Box): void {
         const kind = b.interact === undefined ? "" : b.interact.kind;
         const wr = this.room;
         if (kind === "open_board") {
             b.broken = true;
             this.run.props["s2_board"] = { broken: true, hp: 0, wedge: false };
+            this.drygoodsBoardDropTick = this.ticks;
             for (const cover of this.boxes) {
                 if (cover.id === "s2_board_cover") {
                     cover.broken = false;
                     cover.hidden = false;
+                    this.alignDrygoodsBoardCover(cover);
                 }
             }
             this.run.props["s2_board_cover"] = { broken: false, hp: 0, wedge: false, revealed: true };
-            this.run.joined = true;
-            this.flashSet("放下窗板 · 小满跟上", 1.4);
             this.log("放下窗板");
-            this.emit("interactUsed", { kind: "open_board", x: b.x0 });
             return;
         }
         if (kind === "lower_curtain") {
@@ -5335,7 +5395,7 @@ export class Play {
         let best = -1;
         let bestBox: Box | undefined = undefined;
         for (const box of this.boxes) {
-            if (box.broken === true || box.hidden === true) {
+            if (box.broken === true || box.hidden === true || box.interact?.kind === "open_board") {
                 continue;
             }
             // 2.5D：挡弹判定交给 hitBox 做完整三轴求交（含纵深区间）。
@@ -5957,13 +6017,25 @@ export class Play {
 
     // ---------- 绘制 ----------
 
-    /** 序章柜内静默结束前，周戍不进入世界层；开场剪影仍由过场独立绘制。 */
+    /** 仅控制世界层显隐，不影响柜边交互或特写里的手部。 */
     isPartyActorVisible(actor: Actor): boolean {
-        const beforeReunion = this.room.key === "prologue"
-            && (this.phase === "prologue-wake" || this.phase === "prologue-shadow"
-                || this.phase === "prologue-escape" || this.phase === "prologue-hide");
-        const zhouShu = this.childMode ? this.partner : this.player;
-        return !beforeReunion || actor !== zhouShu;
+        if (this.room.key !== "prologue") {
+            return true;
+        }
+        switch (this.phase) {
+            case "prologue-wake":
+            case "prologue-shadow":
+            case "prologue-escape":
+                return actor !== (this.childMode ? this.partner : this.player);
+            case "prologue-hide":
+                return false;
+            case "prologue-wait":
+            case "prologue-well":
+            case "prologue-give":
+                return actor !== (this.childMode ? this.player : this.partner);
+            default:
+                return true;
+        }
     }
 
     draw(draw: DrawNode.Type, w: number, h: number): void {
@@ -6047,7 +6119,7 @@ export class Play {
         let i = 0;
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
-            if (b.id === "braced_shield" || b.hidden === true) {
+            if (b.id === "braced_shield" || b.hidden === true || b.interact?.kind === "open_board") {
                 continue;
             }
             if (b.broken === true) {

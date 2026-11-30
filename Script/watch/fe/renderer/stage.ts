@@ -3,7 +3,7 @@
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
 import { LANE_DEPTH } from "Script/watch/depth";
-import { DepthRange, SolidSpec } from "Script/watch/rooms";
+import { DepthRange, DRYGOODS_WINDOW, SolidSpec } from "Script/watch/rooms";
 import { CameraDirector } from "Script/watch/fe/camera";
 import { AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
 import { DepthOcclusion, depthOrder, occlusionTint } from "Script/watch/fe/occlusion";
@@ -35,11 +35,35 @@ function roomSeed(key: string): number {
     return h;
 }
 
+/** 牌楼后巷的条石与旧木：只给 S3 的整段台基、装卸台和候检门用。 */
+const ALLEY_STONE = {
+    fill: Color(54, 59, 68, 255),
+    block: Color(78, 85, 96, 255),
+    lit: Color(112, 120, 130, 255),
+    top: Color(120, 128, 136, 255),
+    joint: Color(30, 34, 42, 255),
+    moss: Color(60, 76, 58, 205),
+    wood: Color(60, 45, 35, 255),
+    woodLit: Color(104, 82, 60, 255),
+    woodDark: Color(36, 28, 22, 255),
+    roof: Color(38, 44, 54, 255),
+    roofLit: Color(84, 94, 106, 255),
+    straw: Color(150, 128, 88, 255),
+};
+
 interface DedicatedPropArt {
     clip: string;
     natAR: number;
     heightMul: number;
     tileable: boolean;
+}
+
+/** S3 牌楼后巷的一级台面：一段条石台基或一级踏步。 */
+interface AlleyTier {
+    x0: number;
+    x1: number;
+    level: number;
+    timber: boolean;
 }
 
 /** 将特定明代场景道具（空筐墙/粮袋堆/木帘/窗板/石井栏）映射至专属 props_ming.clip 手绘精灵，避免退化为通用砖木块 */
@@ -154,10 +178,10 @@ export class StageRenderer {
         if (backdropKey === "forest" || backdropKey === "outside" || backdropKey === "tower") {
             assets.tryPlace("pine", "mid_pine", x, ground - cam.len(6), cam.len(122), cam.len(107),
                 { layer: 1, opacity: 0.50 });
-        } else if (backdropKey === "prologue" || backdropKey === "village" || backdropKey === "checkpoint") {
+        } else if (backdropKey === "village" || backdropKey === "checkpoint") {
             assets.tryPlace("eaves", "mid_eaves", x, ground - cam.len(4), cam.len(176), cam.len(96),
                 { layer: 1, opacity: 0.44 });
-        } else {
+        } else if (backdropKey !== "prologue") {
             assets.tryPlace("cover_stone", "mid_ruin", x, ground - cam.len(4), cam.len(114), cam.len(50),
                 { layer: 1, opacity: 0.44 });
         }
@@ -278,6 +302,12 @@ export class StageRenderer {
         this.drawFloors(fgDraw, assets, p, cam, theme);
         this.drawStairs(fgDraw, fgGlow, assets, p, cam, theme);
         this.drawSolids(fgDraw, fgGlow, assets, p, cam, theme, time, occlusion, fadeDt);
+        if (p.room.key === "s3-archway") {
+            this.drawArchwayAlley(fgDraw, fgGlow, p, cam, time);
+        }
+        if (p.room.key === "s2-drygoods") {
+            this.drawDrygoodsWindow(fgDraw, assets, p, cam, occlusion, fadeDt);
+        }
         if (p.room.key === "gate") {
             this.drawGateShutter(fgDraw, fgGlow, assets, p, cam, time);
         }
@@ -567,6 +597,10 @@ export class StageRenderer {
         let i = 0;
         for (i = 0; i < p.room.stairs.length; i++) {
             const st = p.room.stairs[i];
+            if (p.room.key === "s3-archway") {
+                // 后巷台基与装卸坡由 drawArchwayAlley 连成一条条石立面统一绘制
+                continue;
+            }
             const n = st.steps + 1;
             const stepW = (st.x1 - st.x0) / n;
             const dMin = p.room.depth !== undefined
@@ -576,7 +610,8 @@ export class StageRenderer {
                 ? (st.depth !== undefined ? st.depth.max : p.room.depth.max)
                 : 0;
             const flatTop = Math.abs(st.y1 - st.y0) < 0.01;
-            const baseWorldY = flatTop ? 0 : Math.max(0, st.y0);
+            const streetLanding = p.room.key === "s1-crossroad";
+            const baseWorldY = flatTop || streetLanding ? 0 : Math.max(0, st.y0);
             const stairLayer = p.room.depth !== undefined ? depthOrder(dMin, 0) : 0;
             let k = 0;
             for (k = 0; k < n; k++) {
@@ -591,6 +626,27 @@ export class StageRenderer {
                 const y1 = cam.sy(wy, dMin);
                 const y0 = cam.sy(baseWorldY, dMin);
                 const yRear = cam.sy(wy, dMax);
+                if (streetLanding) {
+                    // 一级的正面和踏面是两块连续的石料，不再给每个纵深盒描框。
+                    const sw = x1 - x0;
+                    const center = (x0 + x1) * 0.5;
+                    const tint = Color(169, 171, 169, 255);
+                    if (y1 > y0 + 2) {
+                        fgDraw.drawRect(Rect(x0, y0, sw, y1 - y0), Color(55, 59, 65, 255));
+                        assets.tryPlace("wall", "s1_stone_riser_" + i + "_" + k, center, y0,
+                            sw + 0.5, y1 - y0, { layer: stairLayer, color: tint });
+                    }
+                    if (yRear > y1 + 1) {
+                        fgDraw.drawRect(Rect(x0, y1, sw, yRear - y1), Color(84, 89, 94, 255));
+                        assets.tryPlace("fe_ground_brick", "s1_stone_tread_" + i + "_" + k, center, y1,
+                            sw + 0.5, yRear - y1, { layer: stairLayer + 1, color: Color(150, 157, 161, 255) });
+                    }
+                    if (wy > 0) {
+                        assets.tryPlace("slab", "s1_stone_nosing_" + i + "_" + k, center, y1 - cam.len(3),
+                            sw + 0.5, cam.len(4), { layer: stairLayer + 2, color: tint });
+                    }
+                    continue;
+                }
                 if (yRear > y1 + 1) {
                     fgDraw.drawRect(Rect(x0, y1, x1 - x0, yRear - y1), toColor(lerpRGBA(theme.groundTop, PALETTE.steelMid, 0.35), 235), 0.7, toColor(theme.groundRim, 95));
                 }
@@ -606,6 +662,1035 @@ export class StageRenderer {
                 fgGlow.drawSegment(Vec2(x0, y1 + 1), Vec2(x1, y1 + 1), 0.9, toColor(theme.accent, 50));
             }
         }
+    }
+
+    private drawDrygoodsWindow(draw: DrawNode.Type, art: AssetSlotHost, p: Play, cam: CameraDirector,
+        occlusion: DepthOcclusion, dt: number): void {
+        const window = DRYGOODS_WINDOW;
+        const x0 = p.ox + window.x;
+        const x1 = x0 + window.width;
+        const left = cam.sx(x0);
+        const right = cam.sx(x1);
+        const n = cam.len(1);
+        if (right + n * 16 < 0 || left - n * 16 > cam.viewW) return;
+        // 正面与挡弹箱同在街侧窄带；牵绳在窗内，落板不换纵深位置。
+        const depth = p.boxes.find(b => b.id === "s2_board_cover")?.depth;
+        if (depth === undefined) return;
+        const foot = cam.sy(0, depth.min);
+        const layer = depthOrder(depth.min, 0);
+        const cx = (left + right) * 0.5;
+        const width = right - left;
+        const head = window.sill + window.height + window.lift;
+        const boardBottom = window.sill + p.drygoodsBoardLift();
+        // 石基、立柱和窗楣保持实心；只在板身确实遮住人物时淡化那块板。
+        const boardOpacity = occlusion.update("drygoods_shutter", {
+            x0, x1, y0: boardBottom, y1: boardBottom + window.height, depth,
+        }, p, dt);
+        const tint = Color(188, 174, 154, 255);
+        const masonry = Color(157, 165, 170, 255);
+        const boardY = foot + boardBottom * n;
+
+        draw.drawEllipse(Vec2(cx, foot + 2 * n), width * 0.64, 3 * n, Color(13, 14, 19, 126));
+        art.tryPlace("wall", "s2_window_plinth", cx, foot, width + 2 * window.jamb * n, window.sill * n,
+            { layer, color: masonry });
+        art.tryPlace("slab", "s2_window_sill", cx, foot + (window.sill - 5) * n, width + 18 * n, 5 * n,
+            { layer: layer + 3, color: masonry });
+        art.tryPlacePath("assets/art/props_ming.clip|window_board", "s2_window_shutter", cx, boardY,
+            width, window.height * n, { anchorY: 0, layer: layer + 1, opacity: boardOpacity, color: occlusionTint(boardOpacity, tint) });
+        for (const side of [-1, 1]) {
+            const px = (side < 0 ? left : right) + side * window.jamb * n * 0.5;
+            const key = side < 0 ? "s2_window_left" : "s2_window_right";
+            for (let segment = 0; segment < 3; segment++) {
+                const h = (head + 2) / 3;
+                art.tryPlace("fe_pillar_wood", key + "_" + segment, px, foot + h * segment * n,
+                    window.jamb * n, h * n + 0.5, { layer: layer + 2, color: tint });
+            }
+        }
+        art.tryPlace("fe_beam_wood", "s2_window_header", cx, foot + (head - 2) * n, width + 20 * n, 10 * n,
+            { layer: layer + 3, color: tint });
+        if (p.run.props["s2_board"]?.broken !== true) {
+            const ropeX = right + 8 * n;
+            draw.drawSegment(Vec2(ropeX, foot + (head - 6) * n), Vec2(ropeX, foot + 53 * n),
+                1.3 * n, Color(150, 121, 83, 235));
+            draw.drawEllipse(Vec2(ropeX, foot + 51 * n), 2.2 * n, 3.5 * n, Color(176, 149, 107, 255));
+        }
+    }
+
+    /** 牌楼后巷：条石台基 + 装卸台 + 仓棚 + 候检门。全部手绘，不复用通用砖块与掩体贴图。 */
+    private drawArchwayAlley(
+        draw: DrawNode.Type,
+        glow: DrawNode.Type,
+        p: Play,
+        cam: CameraDirector,
+        time: number,
+    ): void {
+        const tiers: AlleyTier[] = [];
+        let dMin = LANE_DEPTH.upper - 12;
+        let dMax = LANE_DEPTH.upper + 12;
+        let i = 0;
+        for (i = 0; i < p.room.solids.length; i++) {
+            const s = p.room.solids[i];
+            if (s.id !== "s3_entry_platform" && s.id !== "s3_dock") {
+                continue;
+            }
+            if (s.depth !== undefined) {
+                dMin = s.depth.min;
+                dMax = s.depth.max;
+            }
+            tiers.push({ x0: s.x, x1: s.x + s.w, level: s.h, timber: s.id === "s3_dock" });
+        }
+        for (i = 0; i < p.room.stairs.length; i++) {
+            const st = p.room.stairs[i];
+            const n = Math.max(1, st.steps + 1);
+            const stepW = (st.x1 - st.x0) / n;
+            let k = 0;
+            for (k = 0; k < n; k++) {
+                const level = n <= 1 ? st.y1 : st.y0 + (st.y1 - st.y0) * k / (n - 1);
+                tiers.push({ x0: st.x0 + stepW * k, x1: st.x0 + stepW * (k + 1), level, timber: false });
+            }
+        }
+        if (tiers.length === 0) {
+            return;
+        }
+        tiers.sort((a, b) => a.x0 - b.x0);
+        this.drawAlleyWharf(draw, cam, tiers, dMin, dMax);
+        this.drawAlleyCanopy(draw, cam, tiers, dMin, dMax);
+        this.drawAlleyYardWall(draw, glow, cam, p, time);
+        this.drawAlleyGate(draw, glow, p, cam, time);
+        this.drawAlleyDressing(draw, glow, cam, p);
+    }
+
+    /** 条石台基：连续石砌立面（按台阶轮廓裁顶）+ 透视踏面 + 墙脚潮痕。 */
+    private drawAlleyWharf(
+        draw: DrawNode.Type,
+        cam: CameraDirector,
+        tiers: AlleyTier[],
+        dMin: number,
+        dMax: number,
+    ): void {
+        const footY = cam.sy(0, dMin);
+        const leftPx = cam.sx(tiers[0].x0);
+        const rightPx = cam.sx(tiers[tiers.length - 1].x1);
+        const shoeY = cam.sy(0, dMin - 18);
+        if (footY - shoeY > 1) {
+            fillVGradRect(draw, leftPx, shoeY, rightPx - leftPx, footY - shoeY,
+                Color(6, 8, 13, 0), Color(6, 8, 13, 168));
+        }
+
+        let topLevel = 0;
+        let i = 0;
+        for (i = 0; i < tiers.length; i++) {
+            topLevel = Math.max(topLevel, tiers[i].level);
+        }
+        const faceTop = cam.sy(topLevel, dMin);
+        const courseH = Math.max(6, cam.len(8.5));
+        const rows = Math.max(1, Math.ceil((faceTop - footY) / courseH) + 1);
+        const endX = tiers[tiers.length - 1].x1;
+        const tones = [0.74, 0.82, 0.89, 0.96, 1.03, 1.1];
+        let row = 0;
+        for (row = 0; row < rows; row++) {
+            const yb = footY + row * courseH;
+            const yt = yb + courseH;
+            if (yb > faceTop + 1) {
+                break;
+            }
+            // 每层整体冷暖略有差，避免整面一个色
+            const rowShade = 0.94 + hash01(row * 12.3) * 0.12;
+            let bx = tiers[0].x0 - 12 - (row % 2) * 15;
+            let guard = 0;
+            while (bx < endX && guard < 110) {
+                guard++;
+                const bw = 18 + hash01(row * 31.7 + bx * 0.21) * 22;
+                const bLeft = bx;
+                bx = bLeft + bw;
+                const tone = tones[Math.floor(hash01(row * 5.9 + bLeft * 0.13) * tones.length) % tones.length] * rowShade;
+                const warm = hash01(row * 2.1 + bLeft * 0.37) > 0.8 ? 9 : 0;
+                const base = ALLEY_STONE.block;
+                const cr = Math.min(255, Math.round(base.r * tone) + warm);
+                const cg = Math.min(255, Math.round(base.g * tone) + warm);
+                const cb = Math.min(255, Math.round(base.b * tone) + Math.round(warm * 0.6));
+                let t = 0;
+                for (t = 0; t < tiers.length; t++) {
+                    const tier = tiers[t];
+                    const cx0 = Math.max(bLeft, tier.x0);
+                    const cx1 = Math.min(bx, tier.x1);
+                    if (cx1 - cx0 < 0.8) {
+                        continue;
+                    }
+                    const tierTop = cam.sy(tier.level, dMin);
+                    if (tierTop <= yb + 0.6) {
+                        continue;
+                    }
+                    const px0 = cam.sx(cx0);
+                    const px1 = cam.sx(cx1);
+                    if (px1 < -4 || px0 > cam.viewW + 4) {
+                        continue;
+                    }
+                    const top = Math.min(yt, tierTop);
+                    draw.drawRect(Rect(px0, yb, px1 - px0, top - yb), Color(cr, cg, cb, 255));
+                    // 灰缝很淡：靠面差与凿痕出形，不靠黑边勾砖
+                    if (hash01(row * 7.3 + bLeft * 0.61) > 0.16) {
+                        draw.drawSegment(Vec2(px0, yb + 0.5), Vec2(px1, yb + 0.5), 0.6, Color(50, 55, 64, 110));
+                    }
+                    if (hash01(row * 9.1 + bLeft * 0.5) > 0.3) {
+                        draw.drawSegment(Vec2(px0 + 0.5, yb + 1.5), Vec2(px0 + 0.5, top - 1.5), 0.6,
+                            Color(50, 55, 64, 100));
+                    }
+                    if (top - yb > 4) {
+                        draw.drawSegment(Vec2(px0 + 0.8, top - 1), Vec2(px1 - 0.8, top - 1), 0.6,
+                            Color(122, 128, 136, 85));
+                    }
+                    if (top - yb > 7 && hash01(row * 3.3 + bLeft * 1.9) > 0.45) {
+                        const gy = yb + (top - yb) * (0.34 + hash01(bLeft * 2.2) * 0.42);
+                        draw.drawSegment(Vec2(px0 + 1.6, gy), Vec2(px1 - 2, gy), 0.5, Color(40, 45, 54, 80));
+                    }
+                }
+            }
+        }
+
+        // 大块深浅补丁：像历年修补与湿痕，打散整面网格感
+        for (i = 0; i < tiers.length; i++) {
+            const tier = tiers[i];
+            if (tier.level <= 0.5) {
+                continue;
+            }
+            const px0 = cam.sx(tier.x0);
+            const px1 = cam.sx(tier.x1);
+            const tierTop = cam.sy(tier.level, dMin);
+            const spanH = tierTop - footY;
+            if (spanH < 10 || px1 - px0 < 14) {
+                continue;
+            }
+            const count = Math.max(1, Math.min(4, Math.round((px1 - px0) / Math.max(8, cam.len(64)))));
+            let q = 0;
+            for (q = 0; q < count; q++) {
+                const pw = Math.min(px1 - px0, cam.len(14 + hash01(i * 3.1 + q * 5.7) * 28));
+                const ph = Math.min(spanH, cam.len(9 + hash01(i * 7.3 + q * 2.1) * 26));
+                const patchX = px0 + (px1 - px0 - pw) * hash01(i * 1.7 + q * 9.1);
+                const patchY = footY + (spanH - ph) * hash01(i * 4.9 + q * 3.3);
+                if (hash01(i * 8.1 + q * 6.5) > 0.45) {
+                    draw.drawRect(Rect(patchX, patchY, pw, ph), Color(30, 34, 42, 26));
+                } else {
+                    draw.drawRect(Rect(patchX, patchY, pw, ph), Color(132, 136, 140, 20));
+                }
+            }
+        }
+
+        // 墙脚潮气：一层很淡的暗压 + 几处苔斑，不做整条绿带
+        fillVGradRect(draw, leftPx, footY, rightPx - leftPx, Math.max(2, cam.len(15)),
+            Color(12, 16, 20, 92), Color(12, 16, 20, 0));
+        for (i = 0; i < tiers.length; i++) {
+            const tier = tiers[i];
+            if (tier.level <= 0.5) {
+                continue;
+            }
+            const px0 = cam.sx(tier.x0);
+            const px1 = cam.sx(tier.x1);
+            draw.drawSegment(Vec2(px0, footY + 1), Vec2(px1, footY + 1), 1.2, Color(18, 22, 22, 170));
+            const patches = Math.max(1, Math.round((px1 - px0) / Math.max(8, cam.len(28))));
+            let m = 0;
+            for (m = 0; m < patches; m++) {
+                if (hash01(tier.x0 * 0.9 + m * 3.7) < 0.34) {
+                    continue;
+                }
+                const mx = px0 + (px1 - px0) * hash01(tier.x0 * 0.3 + m * 5.3);
+                const mw = cam.len(4 + hash01(m * 2.3) * 9);
+                const mh = cam.len(1.6 + hash01(m * 5.1) * 3.2);
+                draw.drawEllipse(Vec2(mx, footY + 2 + mh * 0.5), mw, mh, Color(58, 72, 56, 120));
+            }
+        }
+
+        // 透视踏面（石面 / 装卸台木板面）
+        for (i = 0; i < tiers.length; i++) {
+            const tier = tiers[i];
+            if (tier.level <= 0.5) {
+                continue;
+            }
+            const yF = cam.sy(tier.level, dMin);
+            const yB = cam.sy(tier.level, dMax);
+            const capH = yB - yF;
+            if (capH <= 1) {
+                continue;
+            }
+            const px0 = cam.sx(tier.x0);
+            const px1 = cam.sx(tier.x1);
+            if (px1 < -4 || px0 > cam.viewW + 4) {
+                continue;
+            }
+            if (tier.timber) {
+                fillVGradRect(draw, px0, yF, px1 - px0, capH,
+                    Color(64, 48, 36, 255), Color(44, 33, 25, 255));
+                let k = 1;
+                for (k = 1; k < 3; k++) {
+                    const y = yF + capH * k / 3;
+                    draw.drawSegment(Vec2(px0, y), Vec2(px1, y), 1, Color(28, 21, 16, 190));
+                }
+                let px = px0 + cam.len(9);
+                while (px < px1 - 2) {
+                    draw.drawSegment(Vec2(px, yF + 1), Vec2(px, yB - 1), 0.7, Color(30, 22, 16, 160));
+                    px += cam.len(13 + hash01(px) * 6);
+                }
+                // 前沿挡木
+                draw.drawRect(Rect(px0, yF - cam.len(5), px1 - px0, cam.len(5)), Color(38, 28, 21, 255));
+                draw.drawSegment(Vec2(px0, yF - cam.len(5)), Vec2(px1, yF - cam.len(5)), 1, Color(96, 76, 54, 225));
+            } else {
+                // 踏步前缘的投影：给每一级压出踢面转折
+                draw.drawRect(Rect(px0, yF - cam.len(3), px1 - px0, cam.len(3)), Color(18, 22, 28, 95));
+                fillVGradRect(draw, px0, yF, px1 - px0, capH,
+                    Color(104, 110, 118, 255), Color(82, 88, 96, 255));
+                draw.drawSegment(Vec2(px0, yB + 0.5), Vec2(px1, yB + 0.5), 1.2, Color(30, 34, 42, 225));
+                let k = 1;
+                for (k = 1; k <= 2; k++) {
+                    const y = yF + capH * k / 3;
+                    draw.drawSegment(Vec2(px0, y), Vec2(px1, y), 0.9, Color(58, 63, 72, 170));
+                    let px = px0 + cam.len(11 + (k % 2) * 13);
+                    while (px < px1 - 2) {
+                        draw.drawSegment(Vec2(px, y - (k === 1 ? 0 : capH / 3)), Vec2(px, y), 0.7,
+                            Color(58, 63, 72, 150));
+                        px += cam.len(20 + hash01(px + k) * 9);
+                    }
+                }
+                // 踏步前沿见光
+                draw.drawRect(Rect(px0, yF, px1 - px0, Math.min(capH, cam.len(2))), Color(120, 127, 135, 255));
+            }
+            // 逐级踢面暗线，台阶轮廓才立得住
+            draw.drawSegment(Vec2(px0, yF - 0.8), Vec2(px1, yF - 0.8), 1.2, Color(22, 26, 33, 200));
+            draw.drawSegment(Vec2(px0, yF + 0.4), Vec2(px1, yF + 0.4), 1.2, ALLEY_STONE.lit);
+        }
+    }
+
+    /** 装卸台上的仓棚：两根旧木柱、横梁、滑轮与瓦檐。 */
+    private drawAlleyCanopy(
+        draw: DrawNode.Type,
+        cam: CameraDirector,
+        tiers: AlleyTier[],
+        dMin: number,
+        dMax: number,
+    ): void {
+        let dock: AlleyTier | undefined;
+        let i = 0;
+        for (i = 0; i < tiers.length; i++) {
+            if (tiers[i].timber) {
+                dock = tiers[i];
+            }
+        }
+        if (dock === undefined || dock.level <= 1) {
+            return;
+        }
+        const baseY = dock.level;
+        const depth = dMax - 4;
+        const beamY = baseY + 82;
+        const px0 = cam.sx(dock.x0);
+        const px1 = cam.sx(dock.x1);
+        if (px1 < -80 || px0 > cam.viewW + 80) {
+            return;
+        }
+        // 柱：石柱础 + 收分木柱 + 梁托
+        const postW = Math.max(4, cam.len(10));
+        const posts = [dock.x0 + 16, dock.x1 - 16];
+        let p = 0;
+        for (p = 0; p < posts.length; p++) {
+            const cx = cam.sx(posts[p]);
+            const foot = cam.sy(baseY, depth);
+            const head = cam.sy(beamY, depth);
+            draw.drawRect(Rect(cx - postW * 0.9, foot, postW * 1.8, cam.len(6)), Color(74, 80, 88, 255));
+            draw.drawSegment(Vec2(cx - postW * 0.9, foot + cam.len(6)), Vec2(cx + postW * 0.9, foot + cam.len(6)), 1,
+                Color(32, 36, 43, 210));
+            fillVGradRect(draw, cx - postW * 0.5, foot + cam.len(5), postW, head - foot - cam.len(5),
+                Color(36, 28, 22, 255), Color(76, 58, 43, 255));
+            draw.drawSegment(Vec2(cx - postW * 0.5, foot), Vec2(cx - postW * 0.5, head), 0.9, Color(22, 17, 13, 215));
+            draw.drawSegment(Vec2(cx + postW * 0.5, foot), Vec2(cx + postW * 0.5, head), 0.9, Color(94, 73, 53, 190));
+            draw.drawSegment(Vec2(cx - postW * 0.1, foot + cam.len(10)), Vec2(cx - postW * 0.1, head - cam.len(8)), 0.6,
+                Color(28, 21, 16, 120));
+            draw.drawRect(Rect(cx - postW * 1.3, head - cam.len(3), postW * 2.6, cam.len(3)), Color(52, 40, 30, 255));
+            // 短斜撑，收在柱子上段
+            const braceY = cam.sy(baseY + 62, depth);
+            const side = p === 0 ? -1 : 1;
+            draw.drawSegment(Vec2(cx, braceY), Vec2(cx + side * cam.len(18), cam.sy(beamY - 3, depth)), 2.4,
+                Color(48, 36, 28, 255));
+        }
+        // 横梁
+        const beamBottom = cam.sy(beamY, depth);
+        const beamTop = cam.sy(beamY + 8, depth);
+        const beamX0 = px0 + cam.len(2);
+        const beamX1 = px1 - cam.len(2);
+        draw.drawRect(Rect(beamX0, beamBottom, beamX1 - beamX0, beamTop - beamBottom), Color(44, 34, 26, 255));
+        draw.drawSegment(Vec2(beamX0, beamTop), Vec2(beamX1, beamTop), 1.2, Color(112, 92, 66, 235));
+        draw.drawSegment(Vec2(beamX0, beamBottom + 0.5), Vec2(beamX1, beamBottom + 0.5), 1, Color(20, 15, 12, 200));
+        // 滑轮与吊绳
+        const pulleyX = cam.sx((dock.x0 + dock.x1) * 0.5);
+        draw.drawRect(Rect(pulleyX - cam.len(5), beamBottom - cam.len(8), cam.len(10), cam.len(7)), Color(34, 28, 22, 255));
+        draw.drawEllipse(Vec2(pulleyX, beamBottom - cam.len(4)), cam.len(3.4), cam.len(3.4), Color(88, 73, 54, 255));
+        const ropeTop = beamBottom - cam.len(6);
+        const ropeBottom = cam.sy(baseY + 30, depth);
+        draw.drawSegment(Vec2(pulleyX, ropeTop), Vec2(pulleyX, ropeBottom), 1.2, Color(140, 116, 82, 225));
+        draw.drawEllipse(Vec2(pulleyX, ropeBottom), cam.len(3), cam.len(5), Color(118, 98, 70, 235));
+
+        // 瓦檐：檐口在前、屋脊在后；瓦垄按列排，檐头压瓦当
+        const eaveY = cam.sy(beamY + 9, dMin + 2);
+        const ridgeY = cam.sy(beamY + 23, dMax + 8);
+        const over = cam.len(13);
+        const ex0 = px0 - over;
+        const ex1 = px1 + over;
+        const rx0 = px0 + cam.len(6);
+        const rx1 = px1 - cam.len(6);
+        const cols = Math.max(6, Math.min(46, Math.round((ex1 - ex0) / Math.max(6, cam.len(7)))));
+        let m = 0;
+        for (m = 0; m < cols; m++) {
+            const f0 = m / cols;
+            const f1 = (m + 1) / cols;
+            const shade = m % 2 === 0 ? 1.13 : 0.8;
+            draw.drawPolygon([
+                Vec2(ex0 + (ex1 - ex0) * f0, eaveY),
+                Vec2(ex0 + (ex1 - ex0) * f1, eaveY),
+                Vec2(rx0 + (rx1 - rx0) * f1, ridgeY),
+                Vec2(rx0 + (rx1 - rx0) * f0, ridgeY),
+            ], Color(Math.round(46 * shade), Math.round(52 * shade), Math.round(63 * shade), 255));
+        }
+        for (m = 1; m < 4; m++) {
+            const f = m / 4;
+            draw.drawSegment(
+                Vec2(ex0 + (rx0 - ex0) * f, eaveY + (ridgeY - eaveY) * f),
+                Vec2(ex1 + (rx1 - ex1) * f, eaveY + (ridgeY - eaveY) * f),
+                0.7, Color(26, 31, 39, 185));
+        }
+        // 封檐板
+        draw.drawRect(Rect(ex0, eaveY - cam.len(4), ex1 - ex0, cam.len(4)), Color(48, 36, 27, 255));
+        draw.drawSegment(Vec2(ex0, eaveY - cam.len(4)), Vec2(ex1, eaveY - cam.len(4)), 1, Color(104, 84, 60, 210));
+        draw.drawSegment(Vec2(ex0, eaveY), Vec2(ex1, eaveY), 1.2, Color(96, 104, 116, 210));
+        // 檐头瓦当
+        for (m = 0; m <= cols; m += 2) {
+            const f = m / cols;
+            const wx = ex0 + (ex1 - ex0) * f;
+            draw.drawEllipse(Vec2(wx, eaveY - cam.len(1.1)), cam.len(2.1), cam.len(1.9), Color(72, 80, 91, 255));
+            draw.drawEllipse(Vec2(wx, eaveY - cam.len(1.4)), cam.len(1.0), cam.len(0.9), Color(36, 42, 52, 255));
+        }
+        // 屋脊压顶
+        draw.drawRect(Rect(rx0 - cam.len(2), ridgeY - cam.len(1), rx1 - rx0 + cam.len(4), cam.len(5)),
+            Color(34, 39, 48, 255));
+        draw.drawSegment(Vec2(rx0 - cam.len(2), ridgeY + cam.len(4)), Vec2(rx1 + cam.len(2), ridgeY + cam.len(4)), 1.4,
+            Color(102, 110, 122, 225));
+    }
+
+    /** 巷里的院墙：夯土墙身、石裙、瓦顶，沿巷一路接进候检门左柱。 */
+    private drawAlleyYardWall(
+        draw: DrawNode.Type,
+        glow: DrawNode.Type,
+        cam: CameraDirector,
+        p: Play,
+        time: number,
+    ): void {
+        let gateLeft: SolidSpec | undefined;
+        let dock: SolidSpec | undefined;
+        let i = 0;
+        for (i = 0; i < p.room.solids.length; i++) {
+            const s = p.room.solids[i];
+            if (s.id === "s3_gate_left") {
+                gateLeft = s;
+            } else if (s.id === "s3_dock") {
+                dock = s;
+            }
+        }
+        if (gateLeft === undefined) {
+            return;
+        }
+        const depth = LANE_DEPTH.upper + 10;
+        const x1 = gateLeft.x - 6;
+        const x0 = (dock !== undefined ? dock.x + dock.w : gateLeft.x - 520) + 48;
+        if (x1 - x0 < 140) {
+            return;
+        }
+        const base = cam.sy(0, depth);
+        const wallH = 86;
+        const top = cam.sy(wallH, depth);
+        const px0 = cam.sx(x0);
+        const px1 = cam.sx(x1);
+        if (px1 < -40 || px0 > cam.viewW + 40) {
+            return;
+        }
+        // 夯土墙身：偏暖的土黄灰，按夯实层压暗
+        fillVGradRect(draw, px0, base, px1 - px0, top - base,
+            Color(58, 54, 47, 255), Color(92, 86, 74, 255));
+        const bandH = Math.max(3, cam.len(7));
+        let band = 0;
+        while (base + bandH * band < top) {
+            const y = base + bandH * band;
+            draw.drawSegment(Vec2(px0, y), Vec2(px1, y), 0.8, Color(42, 38, 33, 70));
+            if (band % 2 === 0) {
+                draw.drawSegment(Vec2(px0, y + 1), Vec2(px1, y + 1), 0.7, Color(106, 99, 86, 42));
+            }
+            band++;
+        }
+        // 石砌墙裙
+        const plinthH = cam.len(18);
+        draw.drawRect(Rect(px0, base, px1 - px0, plinthH), Color(66, 70, 76, 255));
+        let x = px0 + cam.len(7);
+        while (x < px1 - 3) {
+            draw.drawSegment(Vec2(x, base), Vec2(x, base + plinthH), 0.6, Color(38, 42, 49, 160));
+            x += cam.len(14 + hash01(x) * 9);
+        }
+        draw.drawSegment(Vec2(px0, base + plinthH), Vec2(px1, base + plinthH), 1, Color(96, 100, 106, 150));
+        // 雨痕与墙皮脱落
+        let s = 0;
+        for (s = 0; s < 11; s++) {
+            const wx = px0 + (px1 - px0) * hash01(s * 7.7 + 3);
+            const hh = cam.len(16 + hash01(s * 3.1) * 32);
+            draw.drawSegment(Vec2(wx, top - 3), Vec2(wx + cam.len(1.6), top - 3 - hh), 1.4, Color(38, 33, 27, 60));
+            if (s % 3 === 0) {
+                draw.drawRect(Rect(wx - cam.len(3), top - hh - cam.len(6), cam.len(7), cam.len(5)),
+                    Color(98, 90, 76, 90));
+            }
+        }
+        // 大大小小的补墙灰皮与脱落土色，打散整面土墙
+        const wallHpx = top - base;
+        let patch = 0;
+        const patchCount = Math.max(4, Math.round((px1 - px0) / Math.max(10, cam.len(90))));
+        for (patch = 0; patch < patchCount; patch++) {
+            const cx = px0 + (px1 - px0) * hash01(patch * 5.3 + 1.7);
+            const pw = cam.len(20 + hash01(patch * 2.9) * 46);
+            const ph = cam.len(12 + hash01(patch * 7.1) * 26);
+            const cy = base - wallHpx * (0.16 + hash01(patch * 3.7) * 0.62);
+            const jitter = cam.len(3);
+            const light = hash01(patch * 6.1) > 0.45;
+            draw.drawPolygon([
+                Vec2(cx - pw * 0.5 + jitter * hash01(patch + 1), cy - ph * 0.5),
+                Vec2(cx + pw * 0.5, cy - ph * 0.5 + jitter * hash01(patch + 2)),
+                Vec2(cx + pw * 0.5 - jitter * hash01(patch + 3), cy + ph * 0.5),
+                Vec2(cx - pw * 0.5, cy + ph * 0.5 - jitter * hash01(patch + 4)),
+            ], light ? Color(116, 108, 94, 96) : Color(50, 45, 37, 92));
+        }
+        // 墙上的壁柱：把长墙分成段落
+        let pilaster = x0 + 110;
+        while (pilaster < x1 - 100) {
+            const px = cam.sx(pilaster);
+            draw.drawRect(Rect(px - cam.len(7), base, cam.len(14), top - base), Color(52, 48, 42, 255));
+            draw.drawSegment(Vec2(px - cam.len(7), base), Vec2(px - cam.len(7), top), 1, Color(34, 31, 27, 190));
+            draw.drawSegment(Vec2(px + cam.len(7), base), Vec2(px + cam.len(7), top), 1, Color(104, 97, 84, 120));
+            draw.drawRect(Rect(px - cam.len(9), top - cam.len(3), cam.len(18), cam.len(4)), Color(48, 44, 39, 255));
+            pilaster += 176;
+        }
+        // 墙脚苔痕
+        let mossX2 = px0 + cam.len(6);
+        while (mossX2 < px1 - cam.len(4)) {
+            if (hash01(mossX2 * 0.7) > 0.42) {
+                draw.drawEllipse(Vec2(mossX2, base + cam.len(1.2)), cam.len(6 + hash01(mossX2) * 8), cam.len(2.2),
+                    Color(56, 66, 54, 118));
+            }
+            mossX2 += cam.len(13 + hash01(mossX2 * 1.9) * 14);
+        }
+        // 瓦帽：檐口一道瓦当 + 檐下压影，让墙头不是一个平面
+        const capX0 = px0 - cam.len(9);
+        const capX1 = px1 + cam.len(9);
+        const capH = cam.len(9);
+        draw.drawRect(Rect(capX0, top, capX1 - capX0, capH), Color(38, 44, 54, 255));
+        let t = capX0 + cam.len(3);
+        while (t < capX1) {
+            draw.drawSegment(Vec2(t, top), Vec2(t, top + capH), 0.6, Color(22, 26, 33, 165));
+            if (hash01(t * 0.37) > 0.3) {
+                draw.drawSegment(Vec2(t + cam.len(1.4), top + cam.len(1)), Vec2(t + cam.len(1.4), top + capH - cam.len(1)),
+                    0.7, Color(74, 84, 96, 105));
+            }
+            t += cam.len(6.5);
+        }
+        // 檐头瓦当
+        t = capX0 + cam.len(2);
+        while (t < capX1) {
+            draw.drawEllipse(Vec2(t, top + capH * 0.62), cam.len(2.1), cam.len(1.9), Color(74, 82, 94, 255));
+            draw.drawEllipse(Vec2(t, top + capH * 0.62), cam.len(1), cam.len(0.9), Color(32, 38, 47, 255));
+            t += cam.len(8);
+        }
+        draw.drawSegment(Vec2(capX0, top + capH), Vec2(capX1, top + capH), 1.4, Color(110, 118, 130, 225));
+        draw.drawSegment(Vec2(capX0, top - 0.4), Vec2(capX1, top - 0.4), 1.2, Color(16, 19, 24, 210));
+        fillVGradRect(draw, capX0, top + capH, capX1 - capX0, cam.len(9),
+            Color(10, 12, 16, 88), Color(10, 12, 16, 0));
+        // 墙头收端：左右端垛 + 瓦帽，避免墙面直切在空中
+        draw.drawRect(Rect(px0 - cam.len(13), base, cam.len(14), top - base + cam.len(6)),
+            Color(62, 56, 47, 255));
+        draw.drawSegment(Vec2(px0 - cam.len(13), base), Vec2(px0 - cam.len(13), top + cam.len(6)), 1.1,
+            Color(36, 32, 26, 190));
+        draw.drawSegment(Vec2(px0, base), Vec2(px0, top + cam.len(6)), 1, Color(94, 86, 72, 120));
+        draw.drawRect(Rect(px0 - cam.len(17), top + cam.len(5), cam.len(20), cam.len(6)),
+            Color(36, 42, 51, 255));
+        draw.drawSegment(Vec2(px0 - cam.len(17), top + cam.len(11)), Vec2(px0 + cam.len(3), top + cam.len(11)), 1.3,
+            Color(106, 114, 126, 215));
+        draw.drawSegment(Vec2(px0 - cam.len(17), top + cam.len(5)), Vec2(px0 - cam.len(17), top + cam.len(11)), 1,
+            Color(26, 30, 37, 200));
+        draw.drawRect(Rect(px1 - cam.len(2), base, cam.len(12), top - base + cam.len(6)),
+            Color(66, 60, 50, 255));
+        draw.drawSegment(Vec2(px1 - cam.len(2), base), Vec2(px1 - cam.len(2), top + cam.len(6)), 1,
+            Color(38, 34, 28, 170));
+        draw.drawRect(Rect(px1 + cam.len(6), base, cam.len(4), top - base + cam.len(6)),
+            Color(46, 41, 34, 255));
+        draw.drawRect(Rect(px1 - cam.len(6), top + cam.len(5), cam.len(20), cam.len(6)),
+            Color(36, 42, 51, 255));
+        draw.drawSegment(Vec2(px1 - cam.len(6), top + cam.len(11)), Vec2(px1 + cam.len(14), top + cam.len(11)), 1.3,
+            Color(106, 114, 126, 215));
+        draw.drawSegment(Vec2(px1 + cam.len(14), top + cam.len(11)), Vec2(px1 + cam.len(14), top + cam.len(5)), 1,
+            Color(26, 30, 37, 200));
+        // 侧门：门洞、门框、门板与门槛石
+        const doorL = cam.sx(x0 + 158);
+        const doorR = cam.sx(x0 + 222);
+        const sill = base;
+        const head = cam.sy(58, depth);
+        draw.drawRect(Rect(doorL - cam.len(5), sill - cam.len(1), doorR - doorL + cam.len(10), head - sill + cam.len(12)),
+            Color(30, 25, 21, 255));
+        fillVGradRect(draw, doorL, sill, doorR - doorL, head - sill,
+            Color(42, 32, 24, 255), Color(58, 45, 33, 255));
+        let dl = 1;
+        for (dl = 1; dl < 4; dl++) {
+            const dx = doorL + (doorR - doorL) * dl / 4;
+            draw.drawSegment(Vec2(dx, sill + 1), Vec2(dx, head - 1), 0.8, Color(30, 23, 18, 150));
+        }
+        draw.drawSegment(Vec2((doorL + doorR) * 0.5, sill), Vec2((doorL + doorR) * 0.5, head), 1.4,
+            Color(22, 17, 14, 210));
+        draw.drawRect(Rect((doorL + doorR) * 0.5 - cam.len(14), head - cam.len(3), cam.len(28), cam.len(3)),
+            Color(62, 48, 35, 255));
+        draw.drawEllipse(Vec2(doorL + (doorR - doorL) * 0.28, sill + (head - sill) * 0.48), cam.len(1.6), cam.len(1.6),
+            Color(146, 118, 78, 235));
+        draw.drawEllipse(Vec2(doorL + (doorR - doorL) * 0.72, sill + (head - sill) * 0.48), cam.len(1.6), cam.len(1.6),
+            Color(146, 118, 78, 235));
+        draw.drawRect(Rect(doorL - cam.len(3), sill - cam.len(3), doorR - doorL + cam.len(6), cam.len(3)),
+            Color(84, 88, 94, 255));
+        // 门头小雨搭
+        const eaveX0 = doorL - cam.len(9);
+        const eaveX1 = doorR + cam.len(9);
+        const eaveY = head + cam.len(8);
+        draw.drawRect(Rect(eaveX0, eaveY, eaveX1 - eaveX0, cam.len(4)), Color(38, 44, 53, 255));
+        let r = eaveX0 + cam.len(3);
+        while (r < eaveX1) {
+            draw.drawSegment(Vec2(r, eaveY), Vec2(r, eaveY + cam.len(4)), 0.6, Color(22, 26, 33, 150));
+            r += cam.len(7);
+        }
+        draw.drawSegment(Vec2(eaveX0, eaveY + cam.len(4)), Vec2(eaveX1, eaveY + cam.len(4)), 1.2,
+            Color(104, 112, 124, 210));
+        draw.drawRect(Rect(eaveX0 + cam.len(2), eaveY - cam.len(3), eaveX1 - eaveX0 - cam.len(4), cam.len(3)),
+            Color(50, 39, 29, 255));
+        // 门边靠墙的扫帚
+        const broomX = cam.sx(x0 + 146);
+        draw.drawSegment(Vec2(broomX, base), Vec2(broomX + cam.len(4), base + cam.len(30)), 1.3,
+            Color(96, 74, 48, 240));
+        draw.drawSegment(Vec2(broomX + cam.len(1), base + cam.len(6)), Vec2(broomX + cam.len(9), base + cam.len(2)), 1.1,
+            Color(116, 92, 58, 220));
+        // 门侧的陶罐与挑臂夜灯
+        const jarX = cam.sx(x0 + 238);
+        draw.drawEllipse(Vec2(jarX, base + cam.len(5)), cam.len(4.6), cam.len(6), Color(52, 48, 44, 255));
+        draw.drawEllipse(Vec2(jarX, base + cam.len(11)), cam.len(2.2), cam.len(1.2), Color(26, 24, 22, 255));
+        const lx = cam.sx(x0 + 246);
+        const armY = cam.sy(64, depth);
+        const ly = cam.sy(54, depth);
+        // 挑臂与吊杆
+        draw.drawSegment(Vec2(lx - cam.len(14), armY), Vec2(lx, armY), 1.5, Color(52, 40, 30, 255));
+        draw.drawSegment(Vec2(lx - cam.len(14), armY), Vec2(lx - cam.len(14), armY + cam.len(7)), 1.1,
+            Color(56, 43, 32, 235));
+        draw.drawSegment(Vec2(lx, armY), Vec2(lx, ly + cam.len(8)), 1, Color(48, 38, 28, 255));
+        const flick = 0.84 + 0.16 * Math.sin(time * 2.1 + 0.7);
+        fillRadialGlow(glow, lx, ly, cam.len(21) * flick, cam.len(21) * flick,
+            Color(255, 202, 138, 44), Color(255, 180, 96, 0), 10);
+        // 小风灯：铁罩 + 灯纸
+        draw.drawPolygon([
+            Vec2(lx - cam.len(6), ly + cam.len(7)), Vec2(lx + cam.len(6), ly + cam.len(7)),
+            Vec2(lx + cam.len(4), ly + cam.len(10)), Vec2(lx - cam.len(4), ly + cam.len(10)),
+        ], Color(44, 36, 29, 255));
+        draw.drawRect(Rect(lx - cam.len(5), ly - cam.len(2), cam.len(10), cam.len(9)), Color(226, 178, 114, 235));
+        draw.drawRect(Rect(lx - cam.len(3), ly + cam.len(2), cam.len(6), cam.len(4)), Color(255, 228, 174, 245));
+        draw.drawSegment(Vec2(lx - cam.len(5), ly - cam.len(2)), Vec2(lx + cam.len(5), ly - cam.len(2)), 1,
+            Color(142, 102, 64, 225));
+        draw.drawSegment(Vec2(lx - cam.len(5), ly - cam.len(2)), Vec2(lx - cam.len(5), ly + cam.len(6)), 1,
+            Color(142, 102, 64, 205));
+        draw.drawSegment(Vec2(lx + cam.len(5), ly - cam.len(2)), Vec2(lx + cam.len(5), ly + cam.len(6)), 1,
+            Color(142, 102, 64, 205));
+
+        // 靠墙披檐：两柱托一段瓦棚，棚下堆柴与竹筐
+        const shedA = x0 + 276;
+        const shedB = x0 + 396;
+        const shedX0 = cam.sx(shedA);
+        const shedX1 = cam.sx(shedB);
+        const shedEave = cam.sy(60, depth - 14);
+        const shedAttach = cam.sy(80, depth);
+        const shedL = cam.sx(shedA - 14);
+        const shedR = cam.sx(shedB + 14);
+        const shedBL = cam.sx(shedA + 5);
+        const shedBR = cam.sx(shedB - 5);
+        const postW = Math.max(3, cam.len(7));
+        for (const postX of [shedA + 1, shedB - 1]) {
+            const cx = cam.sx(postX);
+            fillVGradRect(draw, cx - postW * 0.5, base, postW, shedEave - base,
+                Color(38, 30, 23, 255), Color(78, 60, 44, 255));
+            draw.drawSegment(Vec2(cx - postW * 0.5, base), Vec2(cx - postW * 0.5, shedEave), 0.8,
+                Color(24, 18, 14, 215));
+            draw.drawSegment(Vec2(cx + postW * 0.5, base), Vec2(cx + postW * 0.5, shedEave), 0.8,
+                Color(92, 72, 52, 180));
+        }
+        // 单坡瓦棚：檐口朝外低、贴墙一侧高，按瓦垄分块
+        const shedCols = Math.max(6, Math.min(30, Math.round((shedR - shedL) / Math.max(5, cam.len(7)))));
+        let sc = 0;
+        for (sc = 0; sc < shedCols; sc++) {
+            const f0 = sc / shedCols;
+            const f1 = (sc + 1) / shedCols;
+            const shade = sc % 2 === 0 ? 1.14 : 0.82;
+            draw.drawPolygon([
+                Vec2(shedL + (shedR - shedL) * f0, shedEave),
+                Vec2(shedL + (shedR - shedL) * f1, shedEave),
+                Vec2(shedBL + (shedBR - shedBL) * f1, shedAttach),
+                Vec2(shedBL + (shedBR - shedBL) * f0, shedAttach),
+            ], Color(Math.round(44 * shade), Math.round(50 * shade), Math.round(61 * shade), 255));
+        }
+        // 檐口封板与瓦当
+        draw.drawRect(Rect(shedL, shedEave - cam.len(3.4), shedR - shedL, cam.len(3.4)), Color(50, 38, 28, 255));
+        draw.drawSegment(Vec2(shedL, shedEave), Vec2(shedR, shedEave), 1.2, Color(104, 112, 124, 210));
+        draw.drawSegment(Vec2(shedL, shedEave - cam.len(3.4)), Vec2(shedR, shedEave - cam.len(3.4)), 0.9,
+            Color(26, 20, 16, 200));
+        let tile = shedL + cam.len(2);
+        while (tile < shedR) {
+            draw.drawEllipse(Vec2(tile, shedEave - cam.len(0.8)), cam.len(1.7), cam.len(1.4), Color(74, 82, 93, 255));
+            tile += cam.len(7);
+        }
+        draw.drawSegment(Vec2(shedBL, shedAttach), Vec2(shedBR, shedAttach), 1.1, Color(24, 27, 33, 210));
+        // 柴堆：端面朝外的干柴堆
+        let logRow = 0;
+        for (logRow = 0; logRow < 4; logRow++) {
+            const logY = base + cam.len(4.2) + cam.len(6.4) * logRow;
+            const count = 10 - logRow;
+            const span = (shedX1 - shedX0) - cam.len(24);
+            let n = 0;
+            for (n = 0; n < count; n++) {
+                const f = count <= 1 ? 0.5 : n / (count - 1);
+                const cx = shedX0 + cam.len(12) + span * f + (logRow % 2) * cam.len(2);
+                draw.drawEllipse(Vec2(cx, logY), cam.len(4.2), cam.len(4.0), Color(96, 75, 50, 255));
+                draw.drawEllipse(Vec2(cx, logY), cam.len(2.9), cam.len(2.8), Color(74, 56, 38, 255));
+                draw.drawEllipse(Vec2(cx, logY), cam.len(1.5), cam.len(1.5), Color(48, 36, 26, 255));
+                draw.drawEllipse(Vec2(cx + cam.len(0.9), logY + cam.len(0.9)), cam.len(0.6), cam.len(0.6),
+                    Color(128, 104, 74, 190));
+            }
+        }
+        // 竹筐
+        const basketX = cam.sx(x0 + 262);
+        draw.drawEllipse(Vec2(basketX, base + cam.len(4)), cam.len(7), cam.len(7), Color(126, 104, 66, 255));
+        draw.drawEllipse(Vec2(basketX, base + cam.len(9.5)), cam.len(5), cam.len(2), Color(58, 46, 30, 255));
+        draw.drawSegment(Vec2(basketX - cam.len(6), base + cam.len(5.6)), Vec2(basketX + cam.len(6), base + cam.len(5.6)),
+            0.8, Color(92, 74, 46, 200));
+
+        // 壁龛：墙上的小神位
+        const nicheX = cam.sx(x0 + 446);
+        const nicheW = cam.len(18);
+        draw.drawRect(Rect(nicheX - nicheW * 0.5, cam.sy(30, depth), nicheW, cam.sy(52, depth) - cam.sy(30, depth)),
+            Color(30, 25, 20, 255));
+        draw.drawRect(Rect(nicheX - nicheW * 0.5 - cam.len(2), cam.sy(52, depth), nicheW + cam.len(4), cam.len(3)),
+            Color(44, 46, 50, 255));
+        draw.drawRect(Rect(nicheX - cam.len(4), cam.sy(36, depth), cam.len(8), cam.len(10)), Color(150, 60, 42, 225));
+        draw.drawEllipse(Vec2(nicheX, cam.sy(31, depth) + cam.len(1)), cam.len(3.4), cam.len(1.6), Color(120, 108, 84, 255));
+    }
+
+    /** 候检门：石础门柱、木枋、匾、瓦顶与半开的门扇。 */
+    private drawAlleyGate(
+        draw: DrawNode.Type,
+        glow: DrawNode.Type,
+        p: Play,
+        cam: CameraDirector,
+        time: number,
+    ): void {
+        let left: SolidSpec | undefined;
+        let right: SolidSpec | undefined;
+        let i = 0;
+        for (i = 0; i < p.room.solids.length; i++) {
+            const s = p.room.solids[i];
+            if (s.id === "s3_gate_left") {
+                left = s;
+            } else if (s.id === "s3_gate_right") {
+                right = s;
+            }
+        }
+        if (left === undefined || right === undefined) {
+            return;
+        }
+        const d = left.depth !== undefined ? (left.depth.min + left.depth.max) * 0.5 : LANE_DEPTH.upper;
+        const lx0 = cam.sx(left.x);
+        const lx1 = cam.sx(left.x + left.w);
+        const rx0 = cam.sx(right.x);
+        const rx1 = cam.sx(right.x + right.w);
+        if (rx1 < -40 || lx0 > cam.viewW + 40) {
+            return;
+        }
+        const py = (h: number): number => cam.sy(h, d);
+        const flick = 0.86 + 0.14 * Math.sin(time * 2.4);
+        const midX = (lx1 + rx0) * 0.5;
+
+        // 门洞：内退的暗巷，尽头透出暖光
+        fillVGradRect(draw, lx1, py(4), rx0 - lx1, py(112) - py(4),
+            Color(9, 9, 12, 255), Color(28, 24, 22, 255));
+        draw.drawRect(Rect(lx1 + cam.len(3), py(4), rx0 - lx1 - cam.len(6), cam.len(3)),
+            Color(46, 37, 30, 255));
+        fillRadialGlow(glow, (lx1 + rx0) * 0.5, py(44), cam.len(38), cam.len(52),
+            Color(255, 198, 132, Math.round(58 * flick)), Color(255, 170, 92, 0), 12);
+        // 门槛石
+        draw.drawRect(Rect(lx1 - cam.len(2), py(0), rx0 - lx1 + cam.len(4), cam.len(5)), Color(64, 68, 74, 255));
+        draw.drawSegment(Vec2(lx1 - cam.len(2), py(5)), Vec2(rx0 + cam.len(2), py(5)), 1.2, Color(122, 128, 134, 205));
+        draw.drawSegment(Vec2(lx1 - cam.len(2), py(0) + 0.5), Vec2(rx0 + cam.len(2), py(0) + 0.5), 1.2,
+            Color(20, 23, 28, 220));
+
+        // 门柱：石础、暗红漆木柱、铁箍、柱头斗
+        for (const post of [left, right]) {
+            const px0 = cam.sx(post.x);
+            const px1 = cam.sx(post.x + post.w);
+            const w = px1 - px0;
+            draw.drawRect(Rect(px0 - cam.len(3), py(0), w + cam.len(6), cam.len(15)), Color(74, 80, 88, 255));
+            draw.drawRect(Rect(px0 - cam.len(1), py(12), w + cam.len(2), cam.len(4)), Color(88, 94, 102, 255));
+            draw.drawSegment(Vec2(px0 - cam.len(3), py(15)), Vec2(px1 + cam.len(3), py(15)), 1.4,
+                Color(112, 118, 126, 230));
+            draw.drawSegment(Vec2(px0 - cam.len(3), py(0) + 1), Vec2(px1 + cam.len(3), py(0) + 1), 1.4,
+                Color(20, 23, 28, 220));
+            fillVGradRect(draw, px0, py(14), w, py(110) - py(14),
+                Color(52, 32, 25, 255), Color(94, 58, 43, 255));
+            draw.drawSegment(Vec2(px0, py(14)), Vec2(px0, py(110)), 1, Color(26, 16, 12, 225));
+            draw.drawSegment(Vec2(px0 + 1.5, py(14)), Vec2(px0 + 1.5, py(110)), 1.4, Color(120, 76, 55, 150));
+            draw.drawSegment(Vec2(px1, py(14)), Vec2(px1, py(110)), 1, Color(30, 18, 13, 215));
+            for (const band of [46, 78]) {
+                draw.drawRect(Rect(px0 - cam.len(1), py(band), w + cam.len(2), cam.len(2.6)), Color(44, 42, 44, 255));
+                draw.drawSegment(Vec2(px0 - cam.len(1), py(band) + 1), Vec2(px1 + cam.len(1), py(band) + 1), 0.8,
+                    Color(108, 104, 100, 160));
+            }
+            draw.drawRect(Rect(px0 - cam.len(5), py(110), w + cam.len(10), cam.len(8)), Color(64, 47, 35, 255));
+            draw.drawSegment(Vec2(px0 - cam.len(5), py(118)), Vec2(px1 + cam.len(5), py(118)), 1.2,
+                Color(114, 90, 63, 235));
+            draw.drawSegment(Vec2(px0 - cam.len(5), py(110) + 1), Vec2(px1 + cam.len(5), py(110) + 1), 1,
+                Color(24, 16, 12, 200));
+        }
+
+        // 额枋与门簪
+        const beamL = lx0 - cam.len(7);
+        const beamR = rx1 + cam.len(7);
+        draw.drawRect(Rect(beamL, py(118), beamR - beamL, cam.len(9)), Color(46, 32, 24, 255));
+        draw.drawSegment(Vec2(beamL, py(127)), Vec2(beamR, py(127)), 1.3, Color(116, 88, 60, 235));
+        draw.drawSegment(Vec2(beamL, py(118) + 1), Vec2(beamR, py(118) + 1), 1, Color(18, 12, 10, 215));
+        draw.drawRect(Rect(midX - cam.len(9), py(104), cam.len(18), cam.len(4)), Color(58, 42, 30, 255));
+        // 匾位：额枋正中挂一块窄匾，三枚淡金字迹
+        const plaqueL = lx1 + cam.len(2);
+        const plaqueR = rx0 - cam.len(2);
+        if (plaqueR - plaqueL > cam.len(10)) {
+            draw.drawRect(Rect(plaqueL, py(112), plaqueR - plaqueL, cam.len(15)), Color(32, 26, 22, 255));
+            draw.drawSegment(Vec2(plaqueL, py(127)), Vec2(plaqueR, py(127)), 1, Color(146, 122, 88, 210));
+            draw.drawSegment(Vec2(plaqueL, py(112)), Vec2(plaqueR, py(112)), 0.8, Color(14, 11, 9, 200));
+            let g = 0;
+            for (g = 0; g < 3; g++) {
+                const gx = plaqueL + (plaqueR - plaqueL) * (g + 1) / 4;
+                draw.drawRect(Rect(gx - cam.len(1.6), py(115.5), cam.len(3.2), cam.len(7)),
+                    Color(172, 140, 92, 165));
+            }
+        }
+
+        // 瓦顶：瓦垄、瓦当、起翘檐角与正脊
+        const eaveY = cam.sy(134, d - 7);
+        const ridgeY = cam.sy(166, d + 7);
+        const ex0 = lx0 - cam.len(22);
+        const ex1 = rx1 + cam.len(22);
+        const rx0w = lx0 + cam.len(6);
+        const rx1w = rx1 - cam.len(6);
+        draw.drawRect(Rect(lx0 - cam.len(4), py(127), rx1 - lx0 + cam.len(8), eaveY - py(127)),
+            Color(20, 16, 14, 205));
+        const cols = Math.max(8, Math.min(40, Math.round((ex1 - ex0) / Math.max(6, cam.len(8)))));
+        let m = 0;
+        for (m = 0; m < cols; m++) {
+            const f0 = m / cols;
+            const f1 = (m + 1) / cols;
+            const shade = m % 2 === 0 ? 1.12 : 0.8;
+            draw.drawPolygon([
+                Vec2(ex0 + (ex1 - ex0) * f0, eaveY),
+                Vec2(ex0 + (ex1 - ex0) * f1, eaveY),
+                Vec2(rx0w + (rx1w - rx0w) * f1, ridgeY),
+                Vec2(rx0w + (rx1w - rx0w) * f0, ridgeY),
+            ], Color(Math.round(46 * shade), Math.round(52 * shade), Math.round(63 * shade), 255));
+        }
+        for (m = 1; m < 4; m++) {
+            const f = m / 4;
+            draw.drawSegment(
+                Vec2(ex0 + (rx0w - ex0) * f, eaveY + (ridgeY - eaveY) * f),
+                Vec2(ex1 + (rx1w - ex1) * f, eaveY + (ridgeY - eaveY) * f),
+                0.7, Color(26, 31, 39, 185));
+        }
+        // 封檐板与檐头瓦当
+        draw.drawRect(Rect(ex0, eaveY - cam.len(4), ex1 - ex0, cam.len(4)), Color(48, 36, 27, 255));
+        draw.drawSegment(Vec2(ex0, eaveY - cam.len(4)), Vec2(ex1, eaveY - cam.len(4)), 1, Color(104, 84, 60, 210));
+        draw.drawSegment(Vec2(ex0, eaveY), Vec2(ex1, eaveY), 1.3, Color(98, 106, 118, 215));
+        for (m = 0; m <= cols; m += 2) {
+            const f = m / cols;
+            const wx = ex0 + (ex1 - ex0) * f;
+            draw.drawEllipse(Vec2(wx, eaveY - cam.len(1.1)), cam.len(1.9), cam.len(1.7), Color(72, 80, 91, 255));
+            draw.drawEllipse(Vec2(wx, eaveY - cam.len(1.4)), cam.len(0.9), cam.len(0.8), Color(36, 42, 52, 255));
+        }
+        // 檐角起翘
+        draw.drawPolygon([
+            Vec2(ex0, eaveY), Vec2(ex0 - cam.len(11), eaveY + cam.len(10)), Vec2(ex0 - cam.len(3), eaveY + cam.len(6)),
+            Vec2(ex0 + cam.len(6), eaveY + cam.len(1)),
+        ], Color(40, 46, 56, 255));
+        draw.drawPolygon([
+            Vec2(ex1, eaveY), Vec2(ex1 + cam.len(11), eaveY + cam.len(10)), Vec2(ex1 + cam.len(3), eaveY + cam.len(6)),
+            Vec2(ex1 - cam.len(6), eaveY + cam.len(1)),
+        ], Color(40, 46, 56, 255));
+        // 正脊
+        draw.drawRect(Rect(rx0w - cam.len(2), ridgeY - cam.len(1), rx1w - rx0w + cam.len(4), cam.len(5)),
+            Color(34, 39, 48, 255));
+        draw.drawSegment(Vec2(rx0w - cam.len(2), ridgeY + cam.len(4)), Vec2(rx1w + cam.len(2), ridgeY + cam.len(4)), 1.5,
+            Color(104, 112, 124, 225));
+
+        // 门扇：左扇贴柱、右扇向门内退开，中间留出通行的门洞
+        const leafTopY = py(102);
+        const leafBotY = py(2);
+        // 左扇侧影
+        draw.drawPolygon([
+            Vec2(lx1 + cam.len(1), leafBotY), Vec2(lx1 + cam.len(7), leafBotY),
+            Vec2(lx1 + cam.len(5), leafTopY), Vec2(lx1 + cam.len(1), leafTopY),
+        ], Color(38, 27, 21, 255));
+        draw.drawSegment(Vec2(lx1 + cam.len(1), leafBotY), Vec2(lx1 + cam.len(1), leafTopY), 0.9,
+            Color(22, 15, 11, 230));
+        draw.drawSegment(Vec2(lx1 + cam.len(7), leafBotY), Vec2(lx1 + cam.len(5), leafTopY), 0.8,
+            Color(84, 62, 44, 190));
+        // 右扇半开：门轴向内、门边朝前
+        draw.drawPolygon([
+            Vec2(rx0 - cam.len(12), leafBotY), Vec2(rx0 - cam.len(1), leafBotY),
+            Vec2(rx0 - cam.len(3), leafTopY), Vec2(rx0 - cam.len(9), leafTopY),
+        ], Color(54, 39, 29, 255));
+        draw.drawSegment(Vec2(rx0 - cam.len(12), leafBotY), Vec2(rx0 - cam.len(9), leafTopY), 0.9,
+            Color(26, 18, 13, 225));
+        draw.drawSegment(Vec2(rx0 - cam.len(1), leafBotY), Vec2(rx0 - cam.len(3), leafTopY), 0.9,
+            Color(112, 82, 58, 200));
+        let dr = 0;
+        for (dr = 1; dr < 3; dr++) {
+            const yy = leafBotY + (leafTopY - leafBotY) * dr / 3;
+            draw.drawSegment(Vec2(rx0 - cam.len(11), yy), Vec2(rx0 - cam.len(2), yy), 0.8,
+                Color(32, 23, 17, 200));
+        }
+        // 门钉与门环
+        draw.drawEllipse(Vec2(rx0 - cam.len(6), py(56)), cam.len(1.5), cam.len(1.5), Color(150, 124, 84, 240));
+        draw.drawEllipse(Vec2(rx0 - cam.len(6), py(78)), cam.len(0.9), cam.len(0.9), Color(120, 98, 68, 200));
+        draw.drawEllipse(Vec2(rx0 - cam.len(6), py(34)), cam.len(0.9), cam.len(0.9), Color(120, 98, 68, 200));
+
+        // 门槛前的暖光外溢
+        fillRadialGlow(glow, (lx1 + rx0) * 0.5, py(7), cam.len(48), cam.len(13),
+            Color(255, 200, 138, Math.round(30 * flick)), Color(255, 186, 104, 0), 10);
+        // 额枋下挂一盏红纸灯笼
+        const lampX = lx1 - cam.len(4);
+        const lampY = py(96);
+        draw.drawSegment(Vec2(lampX, py(118)), Vec2(lampX, lampY + cam.len(7)), 1, Color(40, 32, 26, 255));
+        fillRadialGlow(glow, lampX, lampY, cam.len(30) * flick, cam.len(30) * flick,
+            Color(255, 200, 132, 58), Color(255, 170, 88, 0), 10);
+        draw.drawEllipse(Vec2(lampX, lampY), cam.len(5), cam.len(6.4), Color(198, 80, 58, 245));
+        draw.drawRect(Rect(lampX - cam.len(2.4), lampY + cam.len(5), cam.len(4.8), cam.len(1.8)),
+            Color(200, 162, 94, 245));
+        draw.drawRect(Rect(lampX - cam.len(2.4), lampY - cam.len(7), cam.len(4.8), cam.len(1.8)),
+            Color(200, 162, 94, 245));
+        draw.drawSegment(Vec2(lampX, lampY - cam.len(6)), Vec2(lampX, lampY + cam.len(7)), 0.6, Color(152, 54, 42, 200));
+        draw.drawSegment(Vec2(lampX - cam.len(4), lampY + cam.len(2)), Vec2(lampX - cam.len(4), lampY - cam.len(4)), 0.6,
+            Color(152, 54, 42, 170));
+        draw.drawSegment(Vec2(lampX + cam.len(4), lampY + cam.len(2)), Vec2(lampX + cam.len(4), lampY - cam.len(4)), 0.6,
+            Color(152, 54, 42, 170));
+    }
+
+    /** 后巷小陈设：稻草、积水、靠墙破车轮、水缸与墙根影。 */
+    private drawAlleyDressing(
+        draw: DrawNode.Type,
+        glow: DrawNode.Type,
+        cam: CameraDirector,
+        p: Play,
+    ): void {
+        // 巷底墙根柔影，给后沿一个落点
+        const ox = p.ox;
+        const backY = cam.sy(0, p.room.depth !== undefined ? p.room.depth.max : 44);
+        const bandX0 = cam.sx(ox + 540);
+        const bandX1 = cam.sx(ox + 1240);
+        if (bandX1 > bandX0) {
+            fillVGradRect(draw, bandX0, backY - cam.len(20), bandX1 - bandX0, cam.len(20),
+                Color(6, 8, 12, 132), Color(6, 8, 12, 0));
+        }
+
+        // 粮袋脚下的散稻草
+        let i = 0;
+        for (i = 0; i < 16; i++) {
+            const wx = 540 + hash01(i * 4.3 + 1) * 200;
+            const dep = -40 + hash01(i * 9.1 + 2) * 26;
+            const sx = cam.sx(ox + wx);
+            const sy = cam.sy(1, dep);
+            const dir = hash01(i * 2.7) > 0.5 ? 1 : -1;
+            draw.drawSegment(Vec2(sx, sy), Vec2(sx + dir * cam.len(5 + hash01(i) * 4), sy + cam.len(1.4)),
+                0.9, Color(146, 126, 88, 170));
+        }
+
+        // 院墙外的积水
+        const px = cam.sx(ox + 800);
+        const py = cam.sy(0, -12);
+        draw.drawEllipse(Vec2(px, py), cam.len(46), cam.len(8), Color(20, 28, 38, 200));
+        draw.drawSegment(Vec2(px - cam.len(30), py + cam.len(1.5)), Vec2(px + cam.len(16), py + cam.len(1.5)),
+            1, Color(126, 150, 168, 90));
+        draw.drawSegment(Vec2(px - cam.len(8), py + cam.len(3.4)), Vec2(px + cam.len(30), py + cam.len(3.4)),
+            0.8, Color(126, 150, 168, 54));
+        fillRadialGlow(glow, px, py, cam.len(30), cam.len(9), Color(120, 150, 178, 26), Color(120, 150, 178, 0), 8);
+
+        // 靠装卸台斜放的破车轮
+        const wx0 = ox + 524;
+        const cxp = cam.sx(wx0);
+        const cyp = cam.sy(17, 0);
+        draw.drawEllipse(Vec2(cxp, cyp), cam.len(19), cam.len(19), Color(44, 34, 26, 255));
+        draw.drawEllipse(Vec2(cxp, cyp), cam.len(14), cam.len(14), Color(19, 21, 28, 255));
+        let sp = 0;
+        for (sp = 0; sp < 6; sp++) {
+            const a = sp * Math.PI / 3 + 0.3;
+            draw.drawSegment(Vec2(cxp, cyp),
+                Vec2(cxp + Math.cos(a) * cam.len(16), cyp + Math.sin(a) * cam.len(16)), 1.1,
+                Color(72, 56, 42, 255));
+        }
+        draw.drawRect(Rect(cxp - cam.len(3), cyp - cam.len(3), cam.len(6), cam.len(6)), Color(88, 70, 50, 255));
+
+        // 装卸台脚下的货堆：木桶、货箱、盘绳，压住大片空白石面
+        const barrel = (wx: number, scale: number): void => {
+            const cx = cam.sx(ox + wx);
+            const foot = cam.sy(0, 3);
+            const bw = cam.len(9 * scale);
+            const bh = cam.len(15 * scale);
+            fillVGradRect(draw, cx - bw * 0.5, foot, bw, bh,
+                Color(42, 32, 25, 255), Color(74, 55, 41, 255));
+            draw.drawEllipse(Vec2(cx, foot + bh), bw * 0.5, cam.len(2.1), Color(64, 49, 36, 255));
+            draw.drawEllipse(Vec2(cx, foot), bw * 0.52, cam.len(1.8), Color(30, 24, 19, 255));
+            draw.drawSegment(Vec2(cx - bw * 0.5, foot + bh * 0.26), Vec2(cx + bw * 0.5, foot + bh * 0.26),
+                Math.max(1.4, cam.len(1.5)), Color(28, 22, 17, 235));
+            draw.drawSegment(Vec2(cx - bw * 0.5, foot + bh * 0.7), Vec2(cx + bw * 0.5, foot + bh * 0.7),
+                Math.max(1.4, cam.len(1.5)), Color(28, 22, 17, 235));
+            draw.drawSegment(Vec2(cx - bw * 0.5 + 1, foot + 1), Vec2(cx - bw * 0.5 + 1, foot + bh - 1), 0.8,
+                Color(26, 20, 16, 210));
+        };
+        const crate = (wx: number, wy: number, ww: number, hh: number, dep: number): void => {
+            const x0 = cam.sx(ox + wx);
+            const y0 = cam.sy(wy, dep);
+            const pw = cam.len(ww);
+            const ph = cam.len(hh);
+            fillVGradRect(draw, x0, y0, pw, ph, Color(56, 42, 30, 255), Color(86, 65, 46, 255));
+            draw.drawRect(Rect(x0, y0 + ph - cam.len(1.8), pw, cam.len(1.8)), Color(100, 77, 54, 255));
+            draw.drawSegment(Vec2(x0, y0), Vec2(x0, y0 + ph), 0.9, Color(30, 23, 17, 225));
+            draw.drawSegment(Vec2(x0 + pw, y0), Vec2(x0 + pw, y0 + ph), 0.9, Color(30, 23, 17, 225));
+            draw.drawSegment(Vec2(x0, y0 + ph * 0.52), Vec2(x0 + pw, y0 + ph * 0.52), 0.7, Color(42, 31, 22, 175));
+            draw.drawSegment(Vec2(x0 + 1, y0 + 1), Vec2(x0 + pw - 1, y0 + ph - 1), 0.7, Color(46, 34, 24, 130));
+        };
+        barrel(412, 1);
+        barrel(429, 0.9);
+        crate(458, 0, 26, 19, 4);
+        crate(463, 19, 21, 16, 4);
+        crate(486, 64, 24, 17, 24);
+        crate(492, 81, 19, 14, 24);
+        // 盘绳
+        const rx = cam.sx(ox + 516);
+        const ry = cam.sy(0, 4);
+        draw.drawEllipse(Vec2(rx, ry + cam.len(1.6)), cam.len(10), cam.len(4.4), Color(96, 77, 52, 255));
+        draw.drawEllipse(Vec2(rx, ry + cam.len(2.4)), cam.len(7), cam.len(2.8), Color(30, 27, 25, 255));
+        draw.drawEllipse(Vec2(rx, ry + cam.len(3.2)), cam.len(3.6), cam.len(1.2), Color(96, 77, 52, 255));
+
+        // 巷尾水缸
+        const jx = cam.sx(ox + 1150);
+        const jy = cam.sy(0, 34);
+        draw.drawEllipse(Vec2(jx, jy + cam.len(1)), cam.len(13), cam.len(16), Color(54, 60, 68, 255));
+        draw.drawEllipse(Vec2(jx + cam.len(3), jy + cam.len(1)), cam.len(9), cam.len(13), Color(40, 46, 54, 255));
+        draw.drawEllipse(Vec2(jx, jy + cam.len(16)), cam.len(10.5), cam.len(4.2), Color(76, 82, 90, 255));
+        draw.drawEllipse(Vec2(jx, jy + cam.len(16)), cam.len(8), cam.len(3), Color(24, 30, 37, 255));
+        draw.drawSegment(Vec2(jx - cam.len(9), jy + cam.len(8)), Vec2(jx - cam.len(4), jy + cam.len(12)), 1.4,
+            Color(98, 106, 114, 120));
+        draw.drawEllipse(Vec2(jx, jy), cam.len(13), cam.len(3), Color(30, 36, 44, 210));
     }
 
     /** 检查实体在运行时 p.boxes 中是否已打碎或仍处于隐藏状态，避免出现「破墙不消失 / 隐帘提前画」穿帮。 */
@@ -644,7 +1729,10 @@ export class StageRenderer {
         for (i = 0; i < p.room.solids.length; i++) {
             const s = p.room.solids[i];
             // 1) 装饰性实体（无碰撞）：不画成实心墙/掩体，避免出现能穿过去的假墙
-            if (s.decorative === true || s.id === "e3_bench" || s.id === "tower_desk") {
+            if (s.decorative === true || s.id === "e3_bench" || s.id === "tower_desk" || s.id === "prologue_yard_well"
+                || s.id === "s2_board" || s.id === "s2_board_cover" || s.id?.indexOf("s2_window_") === 0
+                || s.id === "s3_entry_platform" || s.id === "s3_dock"
+                || s.id === "s3_gate_left" || s.id === "s3_gate_right") {
                 continue;
             }
             // 2) 同步运行时破碎/隐藏态（如薄木挡打碎、侧门抬闩、木帘未放落）
