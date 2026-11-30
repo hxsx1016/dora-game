@@ -572,6 +572,7 @@ export class Play {
     private checkpointSnap: CheckpointSnap | undefined;
     /** 本段地上的掉落物（房间自带 + 敌人掉落）。 */
     pickups: Readonly<PickupSpec>[] = [];
+    private rejectedPickupsInReach: Record<string, boolean> = {};
     /** 装填剩余拍；>0 时不能开火。 */
     reloadT = 0;
     /** 架在暴露轨段的残盾。 */
@@ -3773,19 +3774,25 @@ export class Play {
             }
             const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 10, max: (pk.depth ?? 0) + 10 }, 10);
             const dy = Math.abs((pk.y + (pk.depth ?? 0)) - (p.y + p.depth));
-            if (Math.abs(pk.x - p.x) < 44 && dy < 60 && sameDepth) {
-                if (!this.addItem(pk.kind)) {
-                    // 满包时保留拾取机会，腾出格位后能再来捡。
+            if (Math.abs(pk.x - p.x) >= 44 || dy >= 60 || !sameDepth) {
+                delete this.rejectedPickupsInReach[pk.id];
+                continue;
+            }
+            if (!this.addItem(pk.kind)) {
+                // 留在原地时仍逐拍检查容量，提示与音效只在首次碰到这件物品时触发。
+                if (!this.rejectedPickupsInReach[pk.id]) {
+                    this.rejectedPickupsInReach[pk.id] = true;
                     this.flashSet("背包满了 · " + pk.label + " 留在原地", 1.0);
                     this.log("满包拒绝 " + pk.kind);
                     this.emit("pickupRejected", { kind: pk.kind, x: pk.x, y: pk.y });
-                    continue;
                 }
-                this.run.taken[pk.id] = true;
-                this.flashSet("拾取 " + pk.label, 1.0);
-                this.log("拾取 " + pk.kind + " " + pk.label);
-                this.emit("pickup", { kind: pk.kind, x: pk.x, y: pk.y, label: pk.label });
+                continue;
             }
+            delete this.rejectedPickupsInReach[pk.id];
+            this.run.taken[pk.id] = true;
+            this.flashSet("拾取 " + pk.label, 1.0);
+            this.log("拾取 " + pk.kind + " " + pk.label);
+            this.emit("pickup", { kind: pk.kind, x: pk.x, y: pk.y, label: pk.label });
         }
         // S1–C2 正式剧情中，若小满因近距交火受惊，允许周戍走近按 E 轻敲两下安抚。
         this.calmConsumed = false;
