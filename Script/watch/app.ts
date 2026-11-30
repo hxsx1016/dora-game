@@ -275,7 +275,11 @@ function canSaveSession(): boolean {
 }
 
 /** 清档成功后才能创建新局，失败时把重试留给玩家。 */
-function clearSessionForRestart(): boolean {
+function clearSessionForRestart(profileSaved: boolean = flushProfile()): boolean {
+    if (!profileSaved) {
+        fe?.showToast("档案保存失败，已保留自动存档", 3.0);
+        return false;
+    }
     if (!clearSession()) {
         fe?.showToast("清理自动存档失败，请检查目录写权限后重试", 3.0);
         return false;
@@ -1128,8 +1132,8 @@ function applyRoomTransition(p: Play): boolean {
     // 换实例前先取走旧队列，再接到新实例队首；前端下一帧仍能拿到切房这一条 roomChange。
     // adoptEvents 会丢掉旧房间的 knock，避免跨出口同拍按 E 时在新房重播旧房敲声。
     // 切房同拍：旧实例的档案变化先落盘；失败则留 profileDirty，由后续帧重试。
-    flushProfile();
-    if (p.restartStory && storyRun?.source === "official" && !clearSessionForRestart()) {
+    const profileSaved = flushProfile();
+    if (p.restartStory && storyRun?.source === "official" && !clearSessionForRestart(profileSaved)) {
         p.restartStory = false;
         if (fe !== undefined) {
             fe.menus.openEpilogue(p.storyRoute === "soldier" ? "reunion" : "lamp", profile.childCleared && profile.soldierCleared);
@@ -1321,8 +1325,8 @@ function tickFrontend(frameDt: number): void {
         }
         const towerMouseContinue = input.inputMode !== "gamepad" && (input.uiPressed || input.fire.pressed);
         if (p.towerEndReady() && (input.interact.pressed || input.retry.pressed || input.retryTapPressed || towerMouseContinue)) {
-            flushProfile();
-            if (p.run.source === "official" && hasSessionSave()) {
+            const profileSaved = flushProfile();
+            if (profileSaved && p.run.source === "official" && hasSessionSave()) {
                 clearSession();
                 fe.menus.refreshSaveSlots();
             }
@@ -1450,7 +1454,7 @@ function tickFrontend(frameDt: number): void {
     }
 
     // 档案变化（正式通关、井口取器）在下一个渲染帧落盘；写失败保留旧文件，下次再试。
-    flushProfile();
+    const profileSaved = flushProfile();
     if (p.run.source === "official" && !p.paused && !p.run.finished) {
         runPlaySeconds += Math.min(0.1, Math.max(0, frameDt));
         autosaveTimer += Math.min(0.1, Math.max(0, frameDt));
@@ -1458,7 +1462,7 @@ function tickFrontend(frameDt: number): void {
             autosaveCooldown = Math.max(0, autosaveCooldown - frameDt);
         }
     }
-    if (p.run.finished && p.run.source === "official" && hasSessionSave()) {
+    if (profileSaved && p.run.finished && p.run.source === "official" && hasSessionSave()) {
         clearSession();
         fe.menus.refreshSaveSlots();
     } else if (p.sessionDirty) {

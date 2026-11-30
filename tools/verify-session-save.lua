@@ -430,6 +430,43 @@ do
 	for _ = 1, 150 do scheduler:update(1 / 60) end
 	local retry = savemod.loadSession()
 	check("9.4 恢复可写后自动重试并保存同一局", retry.state and retry.state.seed == 12345 and not playing.sessionDirty)
+	-- 在北塔结算的那一帧模拟全局档案写失败。自动档应留到通关记录确实写成。
+	local finishArchive = TEST_ARCHIVE .. ".ending"
+	hook.useTestSave(finishArchive)
+	hook.useTestSession(TEST_SESSION)
+	local r = runmod.createRun(12, "official", savemod.emptySave())
+	r.story.route, r.story.settled, r.story.countTick = "child", true, 1440
+	r.story.phase, r.story.phaseTick = "tower-given", 179
+	r.story.segments.tower_door, r.story.segments.tower_handover = true, true
+	local beforeEnding = new(playmod.Play, rooms.TOWER_ROOM, nil, r)
+	assert(savemod.saveSession(beforeEnding:exportSession()))
+	local lastSave = Content:load(path)
+	local tower = assert(hook.continueStory())
+	assert(tower.phase == "tower-given")
+	local failedWrites = 0
+	overrideFileOps({save = function(_, target, text)
+		if target == absOf(finishArchive) .. ".tmp" then failedWrites = failedWrites + 1; return false end
+		return Content:save(target, text)
+	end})
+	scheduler:update(1 / 60)
+	check("9.5 通关写全局档案失败仍保留末次自动存档", tower.run.finished and failedWrites > 0
+		and hook.getProfilePending() and Content:exist(path) and Content:load(path) == lastSave)
+	tower.wantRoom, tower.restartStory = "prologue", true
+	scheduler:update(1 / 60)
+	check("片尾切房遇到档案写失败可保留旧局", fe.screen == "epilogue" and hook.getPlay() == tower
+		and Content:exist(path) and Content:load(path) == lastSave)
+	local renderMenu = fe.renderMenu
+	fe.renderMenu = function() return {type = "replayStory"} end
+	scheduler:update(1 / 60)
+	fe.renderMenu = renderMenu
+	check("片尾菜单再玩也保护未提交的通关", fe.screen == "epilogue" and hook.getPlay() == tower
+		and hook.getProfilePending() and Content:exist(path) and Content:load(path) == lastSave)
+	hook.setScreen("play")
+	savemod.setFileOpsForTest(nil)
+	scheduler:update(1 / 60)
+	check("9.6 通关记录落盘后再清理自动档", not hook.getProfilePending()
+		and savemod.loadSave().state.childCleared and not Content:exist(path))
+
 	root:removeFromParent()
 end
 
