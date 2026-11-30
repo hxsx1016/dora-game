@@ -150,6 +150,29 @@ do
 		end
 	end
 
+	-- 旧版暗渠两侧原本是空地。两堵新侧壁不应卡住续读后的第一步。
+	local villageRun = runmod.createRun(17, "official", arch)
+	villageRun.story.route, villageRun.story.settled = "child", true
+	local village = new(playmod.Play, rooms.VILLAGE_ROOM, nil, villageRun)
+	for _, point in ipairs({{560, 0, 36, true}, {640, 0, 36, true},
+		{560, 0, 0, false}, {640, 56, 36, false}, {600, 0, 36, false}}) do
+		local x, y, depth, inWall = table.unpack(point)
+		local snap = village:exportSession()
+		snap.playerX, snap.playerY, snap.playerDepth = x, y, depth
+		assert(savemod.saveSession(snap))
+		local restored = assert(wf.continueStory())
+		local pos = restored.player
+		if inWall then
+			local input = new(inputmod.Input)
+			input.moveX = -1
+			for _ = 1, 6 do restored:update(playmod.STEP, input) end
+			check("5.4 旧档暗渠侧壁可立即走开 " .. x, pos.x < x - 1)
+		else
+			check("5.5 暗渠附近正常存档保留原位 " .. x .. "/" .. y .. "/" .. depth,
+				pos.x == x and pos.y == y and pos.depth == depth)
+		end
+	end
+
 	appRoot:cleanup()
 end
 

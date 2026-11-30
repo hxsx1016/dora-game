@@ -1,7 +1,8 @@
 import { App, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { ROOMS, TOWER_DESK } from "Script/watch/rooms";
+import { CULVERT, CULVERT_WALLS, ROOMS, TOWER_DESK } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
+import { ACTOR_DEPTH_HALF, overlapsDepth } from "Script/watch/depth";
 import { Play } from "Script/watch/play";
 import { STEP, StepClock } from "Script/watch/clock";
 import { InputMode, InputModePref, saveControlSettings } from "Script/watch/controls_config";
@@ -512,6 +513,19 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
             }
             if (cur.room.depth !== undefined && s.playerDepth !== undefined) {
                 cur.player.depth = Math.max(cur.room.depth.min, Math.min(cur.room.depth.max, s.playerDepth));
+            }
+            if (cur.room.key === "village") {
+                // 暗渠侧壁占用旧版空地。只把与墙体相交的角色退到渠前，保留原有横坐标。
+                const p = cur.player;
+                for (const wall of CULVERT_WALLS) {
+                    const left = cur.ox + wall.x;
+                    if (p.x + p.w / 2 > left && p.x - p.w / 2 < left + wall.w
+                        && p.y < wall.y + wall.h && p.y + p.h > wall.y
+                        && overlapsDepth(p.depth, wall.depth, ACTOR_DEPTH_HALF)) {
+                        p.depth = CULVERT.front - ACTOR_DEPTH_HALF;
+                        break;
+                    }
+                }
             }
         }
         if (cur.room.key === "gate" && s.gateTick !== undefined && s.gateTick > 0) {

@@ -331,6 +331,10 @@ export const CHECKPOINT_ROOM: RoomSpec = {
 export const SCAVENGER_DEPTH = -2;
 export const DOG_DEPTH = 6;
 export const CULVERT = { left: 564, right: 636, front: 30, back: 95, clearance: 44 };
+export const CULVERT_WALLS: SolidSpec[] = [
+    { x: 556, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠左壁" },
+    { x: CULVERT.right, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠右壁" },
+];
 
 /** 城外：同一剖面里同时看上层手柄与下层拱口，这是 D1 要交的那张图。 */
 export const OUTSIDE_ROOM: RoomSpec = {
@@ -404,8 +408,7 @@ export const VILLAGE_ROOM: RoomSpec = {
     solids: [
         { x: 96, w: 32, h: 52, y: 0, depth: LANE_ROAD, label: "瓶架", art: "cover_wood" },
         // 桌腿只是视觉（drawVillage 补画），碰撞交给 arch：站 56 进不去、蹲 34 能过。
-        { x: 556, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠左壁" },
-        { x: CULVERT.right, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠右壁" },
+        ...CULVERT_WALLS,
         { x: CULVERT.left, w: CULVERT.right - CULVERT.left, y: CULVERT.clearance, h: 12, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠横梁" },
         { x: 672, w: 48, h: 96, y: 0, depth: LANE_ROAD, label: "院墙" },
     ],
