@@ -62,11 +62,16 @@ end
 -- 路线专属的破障目标：薄木挡（外檐线）或窗板机关（布行线）。
 local function propTarget(sim, key, local_x, route)
     if key == "s2-drygoods" then
+        -- 门牌封住整条巷口，两条路线都要先拉开才能继续。
+        local gate = nil
+        for _, b in ipairs(sim.boxes) do
+            if b.id == "s2_board" then gate = b end
+        end
+        if gate ~= nil and gate.broken ~= true and local_x >= 470 and local_x <= 700 then
+            return "s2_board"
+        end
         if route == "outer" and local_x >= 430 and local_x < 525 then
             return "s2_wood"
-        end
-        if route == "drygoods" and local_x >= 560 and not sim.run.joined then
-            return "s2_board"
         end
     end
     return nil
@@ -225,12 +230,19 @@ local function stepRoom(sim, inp, route, maxNs)
         inp.cover.held = false
         if interactCd > 0 then interactCd = interactCd - 1 end
 
-        -- 破障：薄木挡打两枪；窗板走近后按 E 放下。
+        -- 破障：薄木挡打两枪；门牌横跨巷口，靠近后按 E 拉开。
         if box ~= nil and box.broken ~= true then
             if prop == "s2_wood" then
                 inp.moveX = 0
                 sim:aimAt((box.x0 + box.x1) / 2, 26)
                 inp.fire.pressed = sim.reloadT <= 0
+            elseif prop == "s2_board" then
+                inp.fire.pressed = false
+                inp.moveX = p.x < box.x0 - 30 and 1 or (p.x > box.x0 + 10 and -1 or 0)
+                if math.abs(p.x - box.x0) < 72 and interactCd == 0 then
+                    pressInteract(sim, inp)
+                    interactCd = 20
+                end
             else
                 if p.x > box.x0 - 16 then
                     inp.moveX = -1

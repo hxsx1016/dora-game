@@ -9,6 +9,8 @@ export type AssetSlotKey =
     | "child_idle" | "child_run" | "child_crouch" | "child_fear" | "child_peek"
     | "child_pull" | "child_aim" | "child_throw" | "child_knock" | "child_offer"
     | "enemy_idle" | "enemy_aim" | "enemy_down" | "enemy_hit" | "scavenger" | "dog"
+    | "enemy_hd_idle" | "enemy_hd_run" | "enemy_hd_cover" | "enemy_hd_hold"
+    | "enemy_hd_hit" | "enemy_hd_fire" | "enemy_hd_fire_move" | "enemy_hd_down"
     | "prop_cart" | "prop_bottle" | "prop_tower_door" | "prop_lantern" | "prop_table"
     | "prop_compass" | "prop_winch" | "wall" | "cover_wood" | "cover_stone" | "fence"
     | "slab" | "eaves" | "pine" | "grass" | "grass_low"
@@ -116,6 +118,12 @@ function character(names: string | string[]): AssetSlotConfig {
     return { paths: frames.map(name => "assets/art/actors-hd.clip|" + name), anchorY: 0, preserveAspect: true };
 }
 
+/** 敌方单位沿用主角同一套 HD 像素骨架，只换暖褐配色，画风与比例一致。 */
+function enemyCharacter(names: string | string[]): AssetSlotConfig {
+    const frames = typeof names === "string" ? [names] : names;
+    return { paths: frames.map(name => "assets/art/actors-enemy-hd.clip|" + name), anchorY: 0, preserveAspect: true };
+}
+
 export const RUN_FRAME_COUNT = 160;
 export const RUN_TRANSITION_PHASES = 8;
 export const RUN_TRANSITION_LEVELS = 12;
@@ -182,6 +190,14 @@ export const ASSET_SLOTS: Record<AssetSlotKey, AssetSlotConfig> = {
     enemy_aim: actor("enemy_aim", 0.51),
     enemy_down: actor("enemy_down"),
     enemy_hit: actor("enemy_hit", 0.48),
+    enemy_hd_idle: enemyCharacter("enemy_hd_idle"),
+    enemy_hd_run: enemyCharacter(["enemy_hd_run", "enemy_hd_step"]),
+    enemy_hd_cover: enemyCharacter("enemy_hd_cover"),
+    enemy_hd_hold: enemyCharacter("enemy_hd_hold"),
+    enemy_hd_hit: enemyCharacter("enemy_hd_hit"),
+    enemy_hd_fire: enemyCharacter("enemy_hd_fire"),
+    enemy_hd_fire_move: enemyCharacter(["enemy_hd_fire_run", "enemy_hd_fire", "enemy_hd_fire_run_step", "enemy_hd_fire"]),
+    enemy_hd_down: { paths: ["assets/art/enemy_down_hd.png"], anchorY: 0, preserveAspect: true },
     scavenger: actor(["scavenger_idle", "scavenger_walk", "scavenger_turn", "scavenger_run"], [0.52, 0.52, 0.48, 0.52]),
     dog: actor(["dog_idle", "dog_alert", "dog_run", "dog_sniff"], [0.50, 0.50, 0.54, 0.58]),
     prop_cart: clip("cart", 0, false, 0.44),

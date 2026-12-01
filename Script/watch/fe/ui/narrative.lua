@@ -232,1312 +232,1314 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 	end -- 229
 	if key == "s2-drygoods" then -- 229
 		local ____opt_5 = p.run.props.s2_board -- 229
-		local boardReleased = (____opt_5 and ____opt_5.broken) == true -- 233
-		local boardOpen = boardReleased and p:drygoodsBoardLift() == 0 -- 234
-		if not boardReleased and p.run.route == "drygoods" and px >= ox + 290 and px <= ox + 520 then -- 234
-			self:triggerOnce("s2_hint_board", {"D05"}) -- 236
-		end -- 236
-		if boardOpen and not self.lastS2BoardOpen then -- 236
-			self:showMuteCaption("boardDrop", 2) -- 239
-			self:triggerOnce("s2_board_drop", {"D42"}, true) -- 240
-		end -- 240
-		if interactPressed and (discovery and discovery.ready) then -- 240
-			self:triggerOnce(discovery.id, discovery.lines, true) -- 244
-		end -- 244
-		self.lastS2BoardOpen = boardOpen -- 246
-		return -- 247
-	end -- 247
-	if key == "s3-archway" then -- 247
-		if px >= ox + 660 and p.partner.alive and math.abs(p.partner.x - px) <= 150 then -- 247
-			self:triggerOnce("s3_rejoin", {"D06"}) -- 252
-		end -- 252
-		return -- 254
-	end -- 254
-	if key == "c1-yard" then -- 254
-		if px >= ox + 220 and px <= ox + 640 then -- 254
-			self:triggerOnce("c1_enter", {"C1A", "C1B"}) -- 259
-		end -- 259
-		local latchRaised = p.run.c1Latch == true -- 261
-		if latchRaised and not self.lastC1LatchRaised then -- 261
-			self:showMuteCaption("latchOpen", 2) -- 263
-			self:triggerOnce("c1_latch", {"C1C"}, true) -- 264
-		end -- 264
-		self.lastC1LatchRaised = latchRaised -- 266
-		return -- 267
-	end -- 267
-	if key == "c2-granary" then -- 267
-		if not p.cartDocked and px >= ox + 260 then -- 267
-			self:triggerOnce("c2_groove", {"D07", "D43"}) -- 272
-		end -- 272
-		if p.cartDocked and not self.lastCartDocked then -- 272
-			self:showMuteCaption("latchOpen", 2) -- 275
-			self:triggerOnce("c2_docked", {"D08"}, true) -- 276
-		end -- 276
-		self.lastCartDocked = p.cartDocked -- 278
-		return -- 279
-	end -- 279
-	if key == "gate" then -- 279
-		if p.phase == "gate-idle" then -- 279
-			self:triggerOnce("g1_winch", { -- 284
-				"D09", -- 284
-				"D44", -- 284
-				"D45", -- 284
-				"D59", -- 284
-				"D60" -- 284
-			}) -- 284
-		elseif p.phase == "gate-hold" then -- 284
-			if self.activeLine ~= nil then -- 284
-				self.activeLine = nil -- 288
-				self.activeLineT = 0 -- 289
-				self.queuedLines = {} -- 290
-			end -- 290
-		elseif p.phase == "gate-send" then -- 290
-			self:triggerOnce("g3_farewell", { -- 293
-				"D10", -- 293
-				"D25", -- 293
-				"D26", -- 293
-				"D61", -- 293
-				"D62", -- 293
-				"D46", -- 293
-				"D47", -- 293
-				"D12" -- 293
-			}, true) -- 293
-		elseif p.phase == "gate-farewell" or p.phase == "gate-count" then -- 293
-			if self.activeLine ~= nil then -- 293
-				self.activeLine = nil -- 297
-				self.activeLineT = 0 -- 298
-				self.queuedLines = {} -- 299
-			end -- 299
-		elseif p.phase == "gate-wait" then -- 299
-			self:triggerOnce("g4_reunion_call", {"D48", "D49", "D50"}, true) -- 302
-		elseif p.phase == "gate-hand" then -- 302
-			if self.activeLine ~= nil then -- 302
-				self.activeLine = nil -- 305
-				self.activeLineT = 0 -- 306
-				self.queuedLines = {} -- 307
-			end -- 307
-		end -- 307
-		return -- 310
-	end -- 310
-	if key == "gatepath" then -- 310
-		self:triggerOnce("g06_north", {"G06A", "G06B", "D51", "D52"}) -- 314
-		return -- 315
-	end -- 315
-	if key == "escort1" then -- 315
-		if px >= ox + 170 and px <= ox + 460 then -- 315
-			self:triggerOnce("e1_start", {"E1A", "E1B"}) -- 321
-		end -- 321
-		return -- 323
-	end -- 323
-	if key == "escort2" then -- 323
-		if px >= ox + 220 and px <= ox + 520 then -- 323
-			self:triggerOnce("e2_granary", {"E2A", "E2B"}) -- 328
-		end -- 328
-		return -- 330
-	end -- 330
-	if key == "escort3" then -- 330
-		if px >= ox + 440 and px <= ox + 710 then -- 330
-			self:triggerOnce("e3_bench_rest", {"E3A", "E3B"}) -- 335
-		end -- 335
-		if events ~= nil and events.benchCrafted then -- 335
-			self:triggerOnce("e3_bench_crafted", {"E3C"}, true) -- 338
+		local gateOpen = (____opt_5 and ____opt_5.broken) == true -- 233
+		if not gateOpen and px >= ox + 440 and px <= ox + 700 then -- 233
+			self:triggerOnce("s2_hint_board", {"D05"}) -- 235
+		end -- 235
+		if gateOpen and not self.lastS2BoardOpen then -- 235
+			self:showMuteCaption("boardDrop", 2) -- 238
+			self:triggerOnce("s2_board_drop", {"D42"}, true) -- 239
+		end -- 239
+		if interactPressed and (discovery and discovery.ready) then -- 239
+			if discovery.id == "opt_shadowdisc" then -- 239
+				p:turnShadowDisc() -- 245
+			end -- 245
+			self:triggerOnce(discovery.id, discovery.lines, true) -- 247
+		end -- 247
+		self.lastS2BoardOpen = gateOpen -- 249
+		return -- 250
+	end -- 250
+	if key == "s3-archway" then -- 250
+		if px >= ox + 660 and p.partner.alive and math.abs(p.partner.x - px) <= 150 then -- 250
+			self:triggerOnce("s3_rejoin", {"D06"}) -- 255
+		end -- 255
+		return -- 257
+	end -- 257
+	if key == "c1-yard" then -- 257
+		if px >= ox + 220 and px <= ox + 640 then -- 257
+			self:triggerOnce("c1_enter", {"C1A", "C1B"}) -- 262
+		end -- 262
+		local latchRaised = p.run.c1Latch == true -- 264
+		if latchRaised and not self.lastC1LatchRaised then -- 264
+			self:showMuteCaption("latchOpen", 2) -- 266
+			self:triggerOnce("c1_latch", {"C1C"}, true) -- 267
+		end -- 267
+		self.lastC1LatchRaised = latchRaised -- 269
+		return -- 270
+	end -- 270
+	if key == "c2-granary" then -- 270
+		if not p.cartDocked and px >= ox + 260 then -- 270
+			self:triggerOnce("c2_groove", {"D07", "D43"}) -- 275
+		end -- 275
+		if p.cartDocked and not self.lastCartDocked then -- 275
+			self:showMuteCaption("latchOpen", 2) -- 278
+			self:triggerOnce("c2_docked", {"D08"}, true) -- 279
+		end -- 279
+		self.lastCartDocked = p.cartDocked -- 281
+		return -- 282
+	end -- 282
+	if key == "gate" then -- 282
+		if p.phase == "gate-idle" then -- 282
+			self:triggerOnce("g1_winch", { -- 287
+				"D09", -- 287
+				"D44", -- 287
+				"D45", -- 287
+				"D59", -- 287
+				"D60" -- 287
+			}) -- 287
+		elseif p.phase == "gate-hold" then -- 287
+			if self.activeLine ~= nil then -- 287
+				self.activeLine = nil -- 291
+				self.activeLineT = 0 -- 292
+				self.queuedLines = {} -- 293
+			end -- 293
+		elseif p.phase == "gate-send" then -- 293
+			self:triggerOnce("g3_farewell", { -- 296
+				"D10", -- 296
+				"D25", -- 296
+				"D26", -- 296
+				"D61", -- 296
+				"D62", -- 296
+				"D46", -- 296
+				"D47", -- 296
+				"D12" -- 296
+			}, true) -- 296
+		elseif p.phase == "gate-farewell" or p.phase == "gate-count" then -- 296
+			if self.activeLine ~= nil then -- 296
+				self.activeLine = nil -- 300
+				self.activeLineT = 0 -- 301
+				self.queuedLines = {} -- 302
+			end -- 302
+		elseif p.phase == "gate-wait" then -- 302
+			self:triggerOnce("g4_reunion_call", {"D48", "D49", "D50"}, true) -- 305
+		elseif p.phase == "gate-hand" then -- 305
+			if self.activeLine ~= nil then -- 305
+				self.activeLine = nil -- 308
+				self.activeLineT = 0 -- 309
+				self.queuedLines = {} -- 310
+			end -- 310
+		end -- 310
+		return -- 313
+	end -- 313
+	if key == "gatepath" then -- 313
+		self:triggerOnce("g06_north", {"G06A", "G06B", "D51", "D52"}) -- 317
+		return -- 318
+	end -- 318
+	if key == "escort1" then -- 318
+		if px >= ox + 170 and px <= ox + 460 then -- 318
+			self:triggerOnce("e1_start", {"E1A", "E1B"}) -- 324
+		end -- 324
+		return -- 326
+	end -- 326
+	if key == "escort2" then -- 326
+		if px >= ox + 220 and px <= ox + 520 then -- 326
+			self:triggerOnce("e2_granary", {"E2A", "E2B"}) -- 331
+		end -- 331
+		return -- 333
+	end -- 333
+	if key == "escort3" then -- 333
+		if px >= ox + 440 and px <= ox + 710 then -- 333
+			self:triggerOnce("e3_bench_rest", {"E3A", "E3B"}) -- 338
 		end -- 338
-		return -- 340
-	end -- 340
-	if key == "escort4" then -- 340
-		if px >= ox + 190 and px <= ox + 460 then -- 340
-			self:triggerOnce("e4_cliff", {"E4A", "E4B"}) -- 345
-		end -- 345
-		return -- 347
-	end -- 347
-	if key == "escort5" then -- 347
-		if px >= ox + 180 and px <= ox + 420 then -- 347
-			self:triggerOnce("e5_dawn", {"E5A", "E5B"}) -- 352
-		end -- 352
-		return -- 354
-	end -- 354
-	if key == "outside" then -- 354
-		if px >= ox + 760 and px <= ox + 1020 then -- 354
-			self:triggerOnce("o3_salt_wind", {"O3_WIND"}) -- 360
-		end -- 360
-		if interactPressed and (discovery and discovery.ready) then -- 360
-			self:triggerOnce(discovery.id, discovery.lines, true) -- 363
+		if events ~= nil and events.benchCrafted then -- 338
+			self:triggerOnce("e3_bench_crafted", {"E3C"}, true) -- 341
+		end -- 341
+		return -- 343
+	end -- 343
+	if key == "escort4" then -- 343
+		if px >= ox + 190 and px <= ox + 460 then -- 343
+			self:triggerOnce("e4_cliff", {"E4A", "E4B"}) -- 348
+		end -- 348
+		return -- 350
+	end -- 350
+	if key == "escort5" then -- 350
+		if px >= ox + 180 and px <= ox + 420 then -- 350
+			self:triggerOnce("e5_dawn", {"E5A", "E5B"}) -- 355
+		end -- 355
+		return -- 357
+	end -- 357
+	if key == "outside" then -- 357
+		if px >= ox + 760 and px <= ox + 1020 then -- 357
+			self:triggerOnce("o3_salt_wind", {"O3_WIND"}) -- 363
 		end -- 363
-		return -- 365
-	end -- 365
-	if key == "village" then -- 365
-		if p.passed and px >= ox + 550 and px <= ox + 690 then -- 365
-			self:triggerOnce("v3_grate_ask", {"D27"}) -- 371
-			if interactPressed and (discovery and discovery.ready) and self.triggeredBeats.v3_grate_ask then -- 371
-				self:triggerOnce(discovery.id, discovery.lines, true) -- 373
-			end -- 373
-		end -- 373
-		return -- 376
-	end -- 376
-	if key == "forest" then -- 376
-		local waterBeat = events ~= nil and __TS__ArraySome( -- 381
-			events.storyBeats, -- 381
-			function(____, b) return b.beat == "water_lantern" end -- 381
-		) -- 381
-		if waterBeat or px >= ox + 1190 then -- 381
-			self:triggerOnce("f4_creek_lamp", {"F4_CREEK"}) -- 383
-		end -- 383
-		if interactPressed and (discovery and discovery.ready) then -- 383
-			self:triggerOnce(discovery.id, discovery.lines, true) -- 386
+		if interactPressed and (discovery and discovery.ready) then -- 363
+			self:triggerOnce(discovery.id, discovery.lines, true) -- 366
+		end -- 366
+		return -- 368
+	end -- 368
+	if key == "village" then -- 368
+		if p.passed and px >= ox + 550 and px <= ox + 690 then -- 368
+			self:triggerOnce("v3_grate_ask", {"D27"}) -- 374
+			if interactPressed and (discovery and discovery.ready) and self.triggeredBeats.v3_grate_ask then -- 374
+				self:triggerOnce(discovery.id, discovery.lines, true) -- 376
+			end -- 376
+		end -- 376
+		return -- 379
+	end -- 379
+	if key == "forest" then -- 379
+		local waterBeat = events ~= nil and __TS__ArraySome( -- 384
+			events.storyBeats, -- 384
+			function(____, b) return b.beat == "water_lantern" end -- 384
+		) -- 384
+		if waterBeat or px >= ox + 1190 then -- 384
+			self:triggerOnce("f4_creek_lamp", {"F4_CREEK"}) -- 386
 		end -- 386
-		return -- 388
-	end -- 388
-	if key == "tower" then -- 388
-		if interactPressed and (discovery and discovery.ready) then -- 388
-			self:triggerOnce(discovery.id, discovery.lines, true) -- 394
-		elseif p.phase == "tower-enter" then -- 394
-			self:triggerOnce("t2_knock", {"D14", "D15"}, true) -- 397
-		elseif p.phase == "tower-desk" then -- 397
-			if p.storyRoute == "soldier" then -- 397
-				self:triggerOnce("t3_soldier_talk", { -- 400
-					"D53", -- 400
-					"D54", -- 400
-					"D16", -- 400
-					"D17", -- 400
-					"D63", -- 400
-					"D64" -- 400
-				}) -- 400
-			else -- 400
-				self:triggerOnce("t3_child_talk", { -- 402
-					"D16", -- 402
-					"D17", -- 402
-					"D63", -- 402
-					"D64", -- 402
-					"D18", -- 402
-					"D19" -- 402
-				}) -- 402
-			end -- 402
-		elseif p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 then -- 402
-			self:triggerOnce("t3_reunion_end", {"D55", "D56", "D65"}, true) -- 406
-		end -- 406
-	end -- 406
+		if interactPressed and (discovery and discovery.ready) then -- 386
+			self:triggerOnce(discovery.id, discovery.lines, true) -- 389
+		end -- 389
+		return -- 391
+	end -- 391
+	if key == "tower" then -- 391
+		if interactPressed and (discovery and discovery.ready) then -- 391
+			self:triggerOnce(discovery.id, discovery.lines, true) -- 397
+		elseif p.phase == "tower-enter" then -- 397
+			self:triggerOnce("t2_knock", {"D14", "D15"}, true) -- 400
+		elseif p.phase == "tower-desk" then -- 400
+			if p.storyRoute == "soldier" then -- 400
+				self:triggerOnce("t3_soldier_talk", { -- 403
+					"D53", -- 403
+					"D54", -- 403
+					"D16", -- 403
+					"D17", -- 403
+					"D63", -- 403
+					"D64" -- 403
+				}) -- 403
+			else -- 403
+				self:triggerOnce("t3_child_talk", { -- 405
+					"D16", -- 405
+					"D17", -- 405
+					"D63", -- 405
+					"D64", -- 405
+					"D18", -- 405
+					"D19" -- 405
+				}) -- 405
+			end -- 405
+		elseif p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 then -- 405
+			self:triggerOnce("t3_reunion_end", {"D55", "D56", "D65"}, true) -- 409
+		end -- 409
+	end -- 409
 end -- 127
-function NarrativeRenderer.prototype.update(self, dt, p, events, interactPressed) -- 411
-	if interactPressed == nil then -- 411
-		interactPressed = false -- 411
-	end -- 411
-	self.time = self.time + dt -- 412
-	if self.lastRoomKey ~= p.room.key then -- 412
-		self:onEnterRoom(p.room.key) -- 414
+function NarrativeRenderer.prototype.update(self, dt, p, events, interactPressed) -- 414
+	if interactPressed == nil then -- 414
+		interactPressed = false -- 414
 	end -- 414
-	if self.muteCaptionT > 0 then -- 414
-		self.muteCaptionT = math.max(0, self.muteCaptionT - dt) -- 417
+	self.time = self.time + dt -- 415
+	if self.lastRoomKey ~= p.room.key then -- 415
+		self:onEnterRoom(p.room.key) -- 417
 	end -- 417
-	if self.activeLine ~= nil then -- 417
-		self.activeLineT = self.activeLineT - dt -- 420
-		if self.activeLineT <= 0 then -- 420
-			local next = table.remove(self.queuedLines, 1) -- 422
-			self.activeLine = next -- 423
-			self.activeLineT = next ~= nil and next.duration or 0 -- 424
-		end -- 424
-	end -- 424
-	self:stepScriptedBeats(p, events, interactPressed) -- 427
-	local wantCinema = p.room.key == "prologue" and p.phase == "prologue-give" or p.room.key == "gate" and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or p.reloadOpen or (p.room.key == "tower" or p.room.key == "museum") and p.phase ~= "tower-wait" -- 429
-	local target = wantCinema and 1 or 0 -- 434
-	self.letterbox = self.letterbox + (target - self.letterbox) * math.min(1, dt * 4.5) -- 435
-	if p.room.key == "tower" and p.phase ~= "tower-wait" then -- 435
-		self.bannerT = 0 -- 439
-	end -- 439
-	if self.bannerT > 0 then -- 439
-		self.bannerT = math.max(0, self.bannerT - dt) -- 442
+	if self.muteCaptionT > 0 then -- 417
+		self.muteCaptionT = math.max(0, self.muteCaptionT - dt) -- 420
+	end -- 420
+	if self.activeLine ~= nil then -- 420
+		self.activeLineT = self.activeLineT - dt -- 423
+		if self.activeLineT <= 0 then -- 423
+			local next = table.remove(self.queuedLines, 1) -- 425
+			self.activeLine = next -- 426
+			self.activeLineT = next ~= nil and next.duration or 0 -- 427
+		end -- 427
+	end -- 427
+	self:stepScriptedBeats(p, events, interactPressed) -- 430
+	local wantCinema = p.room.key == "prologue" and p.phase == "prologue-give" or p.room.key == "gate" and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or p.reloadOpen or (p.room.key == "tower" or p.room.key == "museum") and p.phase ~= "tower-wait" -- 432
+	local target = wantCinema and 1 or 0 -- 437
+	self.letterbox = self.letterbox + (target - self.letterbox) * math.min(1, dt * 4.5) -- 438
+	if p.room.key == "tower" and p.phase ~= "tower-wait" then -- 438
+		self.bannerT = 0 -- 442
 	end -- 442
-	if self.wipeT > 0 then -- 442
-		self.wipeT = math.max(0, self.wipeT - dt * 2.4) -- 445
+	if self.bannerT > 0 then -- 442
+		self.bannerT = math.max(0, self.bannerT - dt) -- 445
 	end -- 445
-end -- 411
-function NarrativeRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 449
-	if assistHintsEnabled == nil then -- 449
-		assistHintsEnabled = false -- 458
-	end -- 458
-	if inputMode == nil then -- 458
-		inputMode = "kbm" -- 459
-	end -- 459
-	if gamepadLayout == nil then -- 459
-		gamepadLayout = "xbox" -- 460
-	end -- 460
-	if safe == nil then -- 460
-		safe = ZERO_SAFE_INSETS -- 461
+	if self.wipeT > 0 then -- 445
+		self.wipeT = math.max(0, self.wipeT - dt * 2.4) -- 448
+	end -- 448
+end -- 414
+function NarrativeRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 452
+	if assistHintsEnabled == nil then -- 452
+		assistHintsEnabled = false -- 461
 	end -- 461
-	if self.letterbox > 0.01 then -- 461
-		local barH = math.floor(70 * self.letterbox + 0.5) -- 465
-		uiDraw:drawRect( -- 466
-			Rect(0, h - barH, w, barH), -- 466
-			Color(8, 10, 16, 242) -- 466
-		) -- 466
-		uiDraw:drawRect( -- 467
-			Rect(0, 0, w, barH), -- 467
-			Color(8, 10, 16, 242) -- 467
-		) -- 467
-		uiInkDraw:drawSegment( -- 468
-			Vec2(0, h - barH), -- 468
-			Vec2(w, h - barH), -- 468
-			0.7, -- 468
-			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 468
-		) -- 468
-		uiInkDraw:drawSegment( -- 469
-			Vec2(0, barH), -- 469
-			Vec2(w, barH), -- 469
-			0.7, -- 469
-			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 469
+	if inputMode == nil then -- 461
+		inputMode = "kbm" -- 462
+	end -- 462
+	if gamepadLayout == nil then -- 462
+		gamepadLayout = "xbox" -- 463
+	end -- 463
+	if safe == nil then -- 463
+		safe = ZERO_SAFE_INSETS -- 464
+	end -- 464
+	if self.letterbox > 0.01 then -- 464
+		local barH = math.floor(70 * self.letterbox + 0.5) -- 468
+		uiDraw:drawRect( -- 469
+			Rect(0, h - barH, w, barH), -- 469
+			Color(8, 10, 16, 242) -- 469
 		) -- 469
-	end -- 469
-	if p.room.key == "gate" and p.phase == "gate-count" then -- 469
-		self:drawGateCountOverlay( -- 474
-			uiDraw, -- 474
-			uiInkDraw, -- 474
-			art, -- 474
-			texts, -- 474
-			p, -- 474
-			w, -- 474
-			h -- 474
-		) -- 474
-	end -- 474
-	local showRegistry = p.room.key == "tower" and (p.phase == "tower-end" or p.phase == "tower-given" and p.phaseTick >= 120) -- 478
-	if showRegistry then -- 478
-		self:drawTowerRegistryCard( -- 480
-			uiDraw, -- 480
-			uiInkDraw, -- 480
-			uiGlow, -- 480
-			art, -- 480
-			texts, -- 480
-			p, -- 480
-			w, -- 480
-			h, -- 480
-			assistHintsEnabled, -- 480
-			inputMode, -- 480
-			gamepadLayout -- 480
-		) -- 480
-	end -- 480
-	if not p.paused and not showRegistry then -- 480
-		self:drawSubtitleStrip( -- 485
-			uiDraw, -- 485
-			uiInkDraw, -- 485
-			art, -- 485
-			texts, -- 485
-			p, -- 485
-			w, -- 485
-			h, -- 485
-			assistHintsEnabled, -- 485
-			inputMode, -- 485
-			gamepadLayout, -- 485
-			safe -- 485
-		) -- 485
-	end -- 485
-	if self.bannerT > 0 and not p.paused then -- 485
-		self:drawAreaBanner( -- 490
-			uiDraw, -- 490
-			uiInkDraw, -- 490
-			art, -- 490
-			texts, -- 490
-			p.room.key, -- 490
-			w, -- 490
-			h -- 490
-		) -- 490
-	end -- 490
-	if self.wipeT > 0.01 then -- 490
-		local k = math.min(1, self.wipeT * 1.15) -- 495
-		local a = math.floor(255 * k * k + 0.5) -- 496
-		uiDraw:drawRect( -- 497
-			Rect(0, 0, w, h), -- 497
-			Color(9, 11, 17, a) -- 497
-		) -- 497
-		art:tryPlace( -- 498
-			"ink_petal_mist", -- 498
-			"wipe_mist", -- 498
-			w * 0.5, -- 498
-			h * 0.5, -- 498
-			w * 0.65, -- 498
-			h * 0.65, -- 498
-			{ -- 498
-				color = toColor(PALETTE.inkMist), -- 499
-				opacity = 0.2 * self.wipeT, -- 499
-				layer = 5 -- 499
-			} -- 499
-		) -- 499
-	end -- 499
-end -- 449
-function NarrativeRenderer.prototype.drawCutsceneDialogue(self, uiDraw, uiInkDraw, art, texts, p, w, h, safe) -- 509
-	if safe == nil then -- 509
-		safe = ZERO_SAFE_INSETS -- 517
-	end -- 517
-	if p.paused then -- 517
-		return -- 520
+		uiDraw:drawRect( -- 470
+			Rect(0, 0, w, barH), -- 470
+			Color(8, 10, 16, 242) -- 470
+		) -- 470
+		uiInkDraw:drawSegment( -- 471
+			Vec2(0, h - barH), -- 471
+			Vec2(w, h - barH), -- 471
+			0.7, -- 471
+			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 471
+		) -- 471
+		uiInkDraw:drawSegment( -- 472
+			Vec2(0, barH), -- 472
+			Vec2(w, barH), -- 472
+			0.7, -- 472
+			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 472
+		) -- 472
+	end -- 472
+	if p.room.key == "gate" and p.phase == "gate-count" then -- 472
+		self:drawGateCountOverlay( -- 477
+			uiDraw, -- 477
+			uiInkDraw, -- 477
+			art, -- 477
+			texts, -- 477
+			p, -- 477
+			w, -- 477
+			h -- 477
+		) -- 477
+	end -- 477
+	local showRegistry = p.room.key == "tower" and (p.phase == "tower-end" or p.phase == "tower-given" and p.phaseTick >= 120) -- 481
+	if showRegistry then -- 481
+		self:drawTowerRegistryCard( -- 483
+			uiDraw, -- 483
+			uiInkDraw, -- 483
+			uiGlow, -- 483
+			art, -- 483
+			texts, -- 483
+			p, -- 483
+			w, -- 483
+			h, -- 483
+			assistHintsEnabled, -- 483
+			inputMode, -- 483
+			gamepadLayout -- 483
+		) -- 483
+	end -- 483
+	if not p.paused and not showRegistry then -- 483
+		self:drawSubtitleStrip( -- 488
+			uiDraw, -- 488
+			uiInkDraw, -- 488
+			art, -- 488
+			texts, -- 488
+			p, -- 488
+			w, -- 488
+			h, -- 488
+			assistHintsEnabled, -- 488
+			inputMode, -- 488
+			gamepadLayout, -- 488
+			safe -- 488
+		) -- 488
+	end -- 488
+	if self.bannerT > 0 and not p.paused then -- 488
+		self:drawAreaBanner( -- 493
+			uiDraw, -- 493
+			uiInkDraw, -- 493
+			art, -- 493
+			texts, -- 493
+			p.room.key, -- 493
+			w, -- 493
+			h -- 493
+		) -- 493
+	end -- 493
+	if self.wipeT > 0.01 then -- 493
+		local k = math.min(1, self.wipeT * 1.15) -- 498
+		local a = math.floor(255 * k * k + 0.5) -- 499
+		uiDraw:drawRect( -- 500
+			Rect(0, 0, w, h), -- 500
+			Color(9, 11, 17, a) -- 500
+		) -- 500
+		art:tryPlace( -- 501
+			"ink_petal_mist", -- 501
+			"wipe_mist", -- 501
+			w * 0.5, -- 501
+			h * 0.5, -- 501
+			w * 0.65, -- 501
+			h * 0.65, -- 501
+			{ -- 501
+				color = toColor(PALETTE.inkMist), -- 502
+				opacity = 0.2 * self.wipeT, -- 502
+				layer = 5 -- 502
+			} -- 502
+		) -- 502
+	end -- 502
+end -- 452
+function NarrativeRenderer.prototype.drawCutsceneDialogue(self, uiDraw, uiInkDraw, art, texts, p, w, h, safe) -- 512
+	if safe == nil then -- 512
+		safe = ZERO_SAFE_INSETS -- 520
 	end -- 520
-	local key = p.room.key -- 522
-	local allowDialogue = key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide" or p.phase == "prologue-give") or key == "gate" and p.phase == "gate-wait" or key == "tower" and p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 -- 523
-	local cx = w * 0.5 -- 533
-	local cy = (key == "gate" and p.phase == "gate-wait" and 68 or 42) + safe.bottom * 0.5 -- 534
-	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 534
-		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 537
-		local capY = cy + 44 -- 538
-		drawSilkVeil( -- 539
-			uiDraw, -- 539
-			art, -- 539
-			"cut_mute_veil", -- 539
-			cx, -- 539
-			capY, -- 539
-			172, -- 539
-			26, -- 539
-			PALETTE.inkWarm, -- 539
-			0.76 * capAlpha, -- 539
-			0 -- 539
-		) -- 539
-		texts:put( -- 540
-			"xs", -- 540
-			self.muteCaption, -- 540
-			cx, -- 540
-			capY, -- 540
-			toColor(PALETTE.amberCore), -- 540
-			0.5, -- 540
-			0.5, -- 540
-			"Center", -- 540
-			1.4, -- 540
-			0.94 * capAlpha, -- 540
-			0.08 -- 540
-		) -- 540
-	end -- 540
-	if not allowDialogue or self.activeLine == nil then -- 540
-		return -- 544
-	end -- 544
-	local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 546
-	local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 549
-	local urgent = self.activeLine.urgent == true -- 551
-	local hasCue = cue ~= "" -- 552
-	local textW = visualTextWidth(spoken, 18) -- 553
-	local contentW = textW + (hasCue and 48 or 0) -- 554
-	local stripW = math.min( -- 555
-		w - 72 - safe.left - safe.right, -- 555
-		math.max(500, contentW + 180) -- 555
-	) -- 555
-	local stripH = 50 -- 556
-	drawSilkVeil( -- 558
-		uiDraw, -- 558
-		art, -- 558
-		"cut_sub_veil", -- 558
-		cx, -- 558
-		cy, -- 558
-		stripW, -- 558
-		stripH, -- 558
-		urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 558
-		0.86, -- 558
-		2 -- 558
+	if p.paused then -- 520
+		return -- 523
+	end -- 523
+	local key = p.room.key -- 525
+	local allowDialogue = key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide" or p.phase == "prologue-give") or key == "gate" and p.phase == "gate-wait" or key == "tower" and p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 -- 526
+	local cx = w * 0.5 -- 536
+	local cy = (key == "gate" and p.phase == "gate-wait" and 68 or 42) + safe.bottom * 0.5 -- 537
+	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 537
+		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 540
+		local capY = cy + 44 -- 541
+		drawSilkVeil( -- 542
+			uiDraw, -- 542
+			art, -- 542
+			"cut_mute_veil", -- 542
+			cx, -- 542
+			capY, -- 542
+			172, -- 542
+			26, -- 542
+			PALETTE.inkWarm, -- 542
+			0.76 * capAlpha, -- 542
+			0 -- 542
+		) -- 542
+		texts:put( -- 543
+			"xs", -- 543
+			self.muteCaption, -- 543
+			cx, -- 543
+			capY, -- 543
+			toColor(PALETTE.amberCore), -- 543
+			0.5, -- 543
+			0.5, -- 543
+			"Center", -- 543
+			1.4, -- 543
+			0.94 * capAlpha, -- 543
+			0.08 -- 543
+		) -- 543
+	end -- 543
+	if not allowDialogue or self.activeLine == nil then -- 543
+		return -- 547
+	end -- 547
+	local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 549
+	local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 552
+	local urgent = self.activeLine.urgent == true -- 554
+	local hasCue = cue ~= "" -- 555
+	local textW = visualTextWidth(spoken, 18) -- 556
+	local contentW = textW + (hasCue and 48 or 0) -- 557
+	local stripW = math.min( -- 558
+		w - 72 - safe.left - safe.right, -- 558
+		math.max(500, contentW + 180) -- 558
 	) -- 558
-	drawHairline( -- 559
-		uiInkDraw, -- 559
-		art, -- 559
-		"cut_sub_top", -- 559
-		cx, -- 559
-		cy + 21, -- 559
-		stripW * 0.72, -- 559
-		urgent and PALETTE.rouge or PALETTE.silkDim, -- 559
-		urgent and 0.72 or 0.52, -- 559
-		true, -- 559
-		3 -- 559
-	) -- 559
-	if hasCue then -- 559
-		local startX = cx - contentW * 0.5 -- 561
-		local cueCol = urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 562
-		drawBlossomDot( -- 563
-			uiInkDraw, -- 563
-			art, -- 563
-			"cut_cue_dot", -- 563
-			startX + 6, -- 563
-			cy - 1, -- 563
-			10, -- 563
-			cueCol, -- 563
-			0.94, -- 563
-			4 -- 563
-		) -- 563
-		texts:put( -- 564
-			"xs", -- 564
-			cue, -- 564
-			startX + 24, -- 564
-			cy - 1, -- 564
-			toColor(urgent and PALETTE.crimsonCore or cueCol), -- 564
-			0.5, -- 564
-			0.5, -- 564
-			"Center", -- 564
-			0, -- 564
-			0.96, -- 564
-			0.08 -- 564
-		) -- 564
-		uiInkDraw:drawSegment( -- 565
-			Vec2(startX + 38, cy - 8), -- 565
-			Vec2(startX + 38, cy + 6), -- 565
-			0.75, -- 565
-			toColor(PALETTE.silkDim, 115) -- 565
-		) -- 565
-		texts:put( -- 566
-			"sm", -- 566
-			spoken, -- 566
-			startX + 48, -- 566
+	local stripH = 50 -- 559
+	drawSilkVeil( -- 561
+		uiDraw, -- 561
+		art, -- 561
+		"cut_sub_veil", -- 561
+		cx, -- 561
+		cy, -- 561
+		stripW, -- 561
+		stripH, -- 561
+		urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 561
+		0.86, -- 561
+		2 -- 561
+	) -- 561
+	drawHairline( -- 562
+		uiInkDraw, -- 562
+		art, -- 562
+		"cut_sub_top", -- 562
+		cx, -- 562
+		cy + 21, -- 562
+		stripW * 0.72, -- 562
+		urgent and PALETTE.rouge or PALETTE.silkDim, -- 562
+		urgent and 0.72 or 0.52, -- 562
+		true, -- 562
+		3 -- 562
+	) -- 562
+	if hasCue then -- 562
+		local startX = cx - contentW * 0.5 -- 564
+		local cueCol = urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 565
+		drawBlossomDot( -- 566
+			uiInkDraw, -- 566
+			art, -- 566
+			"cut_cue_dot", -- 566
+			startX + 6, -- 566
 			cy - 1, -- 566
-			toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 566
-			0, -- 566
-			0.5, -- 566
-			"Left", -- 566
-			0.9, -- 566
-			0.98, -- 566
-			0.08 -- 566
+			10, -- 566
+			cueCol, -- 566
+			0.94, -- 566
+			4 -- 566
 		) -- 566
-	else -- 566
-		texts:put( -- 568
-			"sm", -- 568
-			spoken, -- 568
-			cx, -- 568
-			cy - 1, -- 568
-			toColor(PALETTE.textBright), -- 568
-			0.5, -- 568
-			0.5, -- 568
-			"Center", -- 568
-			1, -- 568
-			0.98, -- 568
-			0.08 -- 568
+		texts:put( -- 567
+			"xs", -- 567
+			cue, -- 567
+			startX + 24, -- 567
+			cy - 1, -- 567
+			toColor(urgent and PALETTE.crimsonCore or cueCol), -- 567
+			0.5, -- 567
+			0.5, -- 567
+			"Center", -- 567
+			0, -- 567
+			0.96, -- 567
+			0.08 -- 567
+		) -- 567
+		uiInkDraw:drawSegment( -- 568
+			Vec2(startX + 38, cy - 8), -- 568
+			Vec2(startX + 38, cy + 6), -- 568
+			0.75, -- 568
+			toColor(PALETTE.silkDim, 115) -- 568
 		) -- 568
-	end -- 568
-end -- 509
-function NarrativeRenderer.prototype.isKeyHintSegment(self, seg) -- 572
-	return (string.find(seg, "按 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "点 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Shift", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Ctrl", nil, true) or 0) - 1 >= 0 or (string.find(seg, "A/D", nil, true) or 0) - 1 >= 0 or (string.find(seg, "限时", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 再玩", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拉开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 敲", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 递", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 送", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 交", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拿", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 选", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 1", nil, true) or 0) - 1 >= 0 -- 573
-end -- 572
-function NarrativeRenderer.prototype.stripKeyHintClause(self, fl) -- 595
-	if not self:isKeyHintSegment(fl) then -- 595
-		return fl -- 597
-	end -- 597
-	local parts = __TS__StringSplit(fl, " · ") -- 599
-	if #parts <= 1 then -- 599
-		return "" -- 601
-	end -- 601
-	local kept = {} -- 603
-	local i = 0 -- 604
-	do -- 604
-		i = 0 -- 605
-		while i < #parts do -- 605
-			local seg = __TS__StringTrim(parts[i + 1]) -- 606
-			if seg ~= "" and not self:isKeyHintSegment(seg) then -- 606
-				kept[#kept + 1] = seg -- 608
-			end -- 608
-			i = i + 1 -- 605
-		end -- 605
-	end -- 605
-	return table.concat(kept, " · ") -- 611
-end -- 595
-function NarrativeRenderer.prototype.drawSubtitleStrip(self, uiDraw, uiInkDraw, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 614
-	local cx = w * 0.5 -- 627
-	local touchLift = inputMode == "touch" and self.letterbox <= 0.4 and 22 or 0 -- 628
-	local cy = (self.letterbox > 0.4 and 36 or 42) + touchLift + safe.bottom * 0.5 -- 629
-	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 629
-		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 633
-		local capY = cy + 44 -- 634
-		drawSilkVeil( -- 635
-			uiDraw, -- 635
-			art, -- 635
-			"mute_sfx_veil", -- 635
-			cx, -- 635
-			capY, -- 635
-			172, -- 635
-			26, -- 635
-			PALETTE.inkWarm, -- 635
-			0.76 * capAlpha, -- 635
-			0 -- 635
-		) -- 635
-		texts:put( -- 636
-			"xs", -- 636
-			self.muteCaption, -- 636
-			cx, -- 636
-			capY, -- 636
-			toColor(PALETTE.amberCore), -- 636
-			0.5, -- 636
-			0.5, -- 636
-			"Center", -- 636
-			1.4, -- 636
-			0.94 * capAlpha, -- 636
-			0.08 -- 636
-		) -- 636
-	end -- 636
-	local rawLine = self:composeNarrativeLine(p, assistHintsEnabled) -- 639
-	if rawLine.text == "" then -- 639
-		return -- 641
-	end -- 641
-	local line = { -- 643
-		cue = rawLine.cue, -- 644
-		text = assistHintsEnabled and getActiveTarget():adaptHintSentence(rawLine.text, inputMode, gamepadLayout) or rawLine.text, -- 645
-		urgent = rawLine.urgent -- 646
-	} -- 646
-	local hasCue = line.cue ~= "" -- 648
-	local textW = visualTextWidth(line.text, 18) -- 649
-	local contentW = textW + (hasCue and 48 or 0) -- 650
-	local stripW = math.min( -- 651
-		w - 72 - safe.left - safe.right, -- 651
-		math.max(540, contentW + 210) -- 651
-	) -- 651
-	local stripH = 54 -- 652
-	drawSilkVeil( -- 655
-		uiDraw, -- 655
-		art, -- 655
-		"sub_veil", -- 655
-		cx, -- 655
-		cy, -- 655
-		stripW, -- 655
-		stripH, -- 655
-		line.urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 655
-		0.84, -- 655
-		-1 -- 655
-	) -- 655
-	local railCol = line.urgent and PALETTE.rouge or PALETTE.silkDim -- 657
-	drawHairline( -- 658
-		uiInkDraw, -- 658
+		texts:put( -- 569
+			"sm", -- 569
+			spoken, -- 569
+			startX + 48, -- 569
+			cy - 1, -- 569
+			toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 569
+			0, -- 569
+			0.5, -- 569
+			"Left", -- 569
+			0.9, -- 569
+			0.98, -- 569
+			0.08 -- 569
+		) -- 569
+	else -- 569
+		texts:put( -- 571
+			"sm", -- 571
+			spoken, -- 571
+			cx, -- 571
+			cy - 1, -- 571
+			toColor(PALETTE.textBright), -- 571
+			0.5, -- 571
+			0.5, -- 571
+			"Center", -- 571
+			1, -- 571
+			0.98, -- 571
+			0.08 -- 571
+		) -- 571
+	end -- 571
+end -- 512
+function NarrativeRenderer.prototype.isKeyHintSegment(self, seg) -- 575
+	return (string.find(seg, "按 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "点 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Shift", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Ctrl", nil, true) or 0) - 1 >= 0 or (string.find(seg, "A/D", nil, true) or 0) - 1 >= 0 or (string.find(seg, "限时", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 再玩", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拉开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 敲", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 递", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 送", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 交", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拿", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 选", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 1", nil, true) or 0) - 1 >= 0 -- 576
+end -- 575
+function NarrativeRenderer.prototype.stripKeyHintClause(self, fl) -- 598
+	if not self:isKeyHintSegment(fl) then -- 598
+		return fl -- 600
+	end -- 600
+	local parts = __TS__StringSplit(fl, " · ") -- 602
+	if #parts <= 1 then -- 602
+		return "" -- 604
+	end -- 604
+	local kept = {} -- 606
+	local i = 0 -- 607
+	do -- 607
+		i = 0 -- 608
+		while i < #parts do -- 608
+			local seg = __TS__StringTrim(parts[i + 1]) -- 609
+			if seg ~= "" and not self:isKeyHintSegment(seg) then -- 609
+				kept[#kept + 1] = seg -- 611
+			end -- 611
+			i = i + 1 -- 608
+		end -- 608
+	end -- 608
+	return table.concat(kept, " · ") -- 614
+end -- 598
+function NarrativeRenderer.prototype.drawSubtitleStrip(self, uiDraw, uiInkDraw, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 617
+	local cx = w * 0.5 -- 630
+	local touchLift = inputMode == "touch" and self.letterbox <= 0.4 and 22 or 0 -- 631
+	local cy = (self.letterbox > 0.4 and 36 or 42) + touchLift + safe.bottom * 0.5 -- 632
+	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 632
+		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 636
+		local capY = cy + 44 -- 637
+		drawSilkVeil( -- 638
+			uiDraw, -- 638
+			art, -- 638
+			"mute_sfx_veil", -- 638
+			cx, -- 638
+			capY, -- 638
+			172, -- 638
+			26, -- 638
+			PALETTE.inkWarm, -- 638
+			0.76 * capAlpha, -- 638
+			0 -- 638
+		) -- 638
+		texts:put( -- 639
+			"xs", -- 639
+			self.muteCaption, -- 639
+			cx, -- 639
+			capY, -- 639
+			toColor(PALETTE.amberCore), -- 639
+			0.5, -- 639
+			0.5, -- 639
+			"Center", -- 639
+			1.4, -- 639
+			0.94 * capAlpha, -- 639
+			0.08 -- 639
+		) -- 639
+	end -- 639
+	local rawLine = self:composeNarrativeLine(p, assistHintsEnabled) -- 642
+	if rawLine.text == "" then -- 642
+		return -- 644
+	end -- 644
+	local line = { -- 646
+		cue = rawLine.cue, -- 647
+		text = assistHintsEnabled and getActiveTarget():adaptHintSentence(rawLine.text, inputMode, gamepadLayout) or rawLine.text, -- 648
+		urgent = rawLine.urgent -- 649
+	} -- 649
+	local hasCue = line.cue ~= "" -- 651
+	local textW = visualTextWidth(line.text, 18) -- 652
+	local contentW = textW + (hasCue and 48 or 0) -- 653
+	local stripW = math.min( -- 654
+		w - 72 - safe.left - safe.right, -- 654
+		math.max(540, contentW + 210) -- 654
+	) -- 654
+	local stripH = 54 -- 655
+	drawSilkVeil( -- 658
+		uiDraw, -- 658
 		art, -- 658
-		"sub_top_line", -- 658
+		"sub_veil", -- 658
 		cx, -- 658
-		cy + 23, -- 658
-		stripW * 0.72, -- 658
-		railCol, -- 658
-		line.urgent and 0.72 or 0.52, -- 658
-		true, -- 658
-		2 -- 658
+		cy, -- 658
+		stripW, -- 658
+		stripH, -- 658
+		line.urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 658
+		0.84, -- 658
+		-1 -- 658
 	) -- 658
-	if hasCue then -- 658
-		local startX = cx - contentW * 0.5 -- 661
-		local cueCol = line.urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 662
-		drawBlossomDot( -- 663
-			uiInkDraw, -- 663
-			art, -- 663
-			"sub_cue_dot", -- 663
-			startX + 6, -- 663
-			cy - 1, -- 663
-			10, -- 663
-			cueCol, -- 663
-			0.94, -- 663
-			4 -- 663
-		) -- 663
-		texts:put( -- 664
-			"xs", -- 664
-			line.cue, -- 664
-			startX + 24, -- 664
-			cy - 1, -- 664
-			toColor(line.urgent and PALETTE.crimsonCore or cueCol), -- 664
-			0.5, -- 664
-			0.5, -- 664
-			"Center", -- 664
-			0, -- 664
-			0.96, -- 664
-			0.08 -- 664
-		) -- 664
-		uiInkDraw:drawSegment( -- 665
-			Vec2(startX + 38, cy - 8), -- 665
-			Vec2(startX + 38, cy + 6), -- 665
-			0.75, -- 665
-			toColor(PALETTE.silkDim, 115) -- 665
-		) -- 665
-		texts:put( -- 666
-			"sm", -- 666
-			line.text, -- 666
-			startX + 48, -- 666
+	local railCol = line.urgent and PALETTE.rouge or PALETTE.silkDim -- 660
+	drawHairline( -- 661
+		uiInkDraw, -- 661
+		art, -- 661
+		"sub_top_line", -- 661
+		cx, -- 661
+		cy + 23, -- 661
+		stripW * 0.72, -- 661
+		railCol, -- 661
+		line.urgent and 0.72 or 0.52, -- 661
+		true, -- 661
+		2 -- 661
+	) -- 661
+	if hasCue then -- 661
+		local startX = cx - contentW * 0.5 -- 664
+		local cueCol = line.urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 665
+		drawBlossomDot( -- 666
+			uiInkDraw, -- 666
+			art, -- 666
+			"sub_cue_dot", -- 666
+			startX + 6, -- 666
 			cy - 1, -- 666
-			toColor(line.urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 666
-			0, -- 666
-			0.5, -- 666
-			"Left", -- 666
-			0.9, -- 666
-			0.98, -- 666
-			0.08 -- 666
+			10, -- 666
+			cueCol, -- 666
+			0.94, -- 666
+			4 -- 666
 		) -- 666
-	else -- 666
-		texts:put( -- 668
-			"sm", -- 668
-			line.text, -- 668
-			cx, -- 668
-			cy - 1, -- 668
-			toColor(PALETTE.textBright), -- 668
-			0.5, -- 668
-			0.5, -- 668
-			"Center", -- 668
-			1, -- 668
-			0.98, -- 668
-			0.08 -- 668
+		texts:put( -- 667
+			"xs", -- 667
+			line.cue, -- 667
+			startX + 24, -- 667
+			cy - 1, -- 667
+			toColor(line.urgent and PALETTE.crimsonCore or cueCol), -- 667
+			0.5, -- 667
+			0.5, -- 667
+			"Center", -- 667
+			0, -- 667
+			0.96, -- 667
+			0.08 -- 667
+		) -- 667
+		uiInkDraw:drawSegment( -- 668
+			Vec2(startX + 38, cy - 8), -- 668
+			Vec2(startX + 38, cy + 6), -- 668
+			0.75, -- 668
+			toColor(PALETTE.silkDim, 115) -- 668
 		) -- 668
-	end -- 668
-end -- 614
-function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 673
-	local key = p.room.key -- 674
-	local theme = themeOf(key) -- 675
-	if key == "gate" and p.phase == "gate-count" then -- 675
-		if p.countTick >= GATE_COUNT_END then -- 675
-			return {cue = "", text = "……二十了。我往北去了。", urgent = false} -- 679
-		end -- 679
-		return {cue = "", text = "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent = false} -- 685
-	end -- 685
-	if not assistHintsEnabled then -- 685
-		if self.activeLine ~= nil then -- 685
-			local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 691
-			local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 694
-			return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 696
-		end -- 696
-		if key == "prologue" and p.phase == "prologue-give" then -- 696
-			return {cue = "", text = "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent = false} -- 699
+		texts:put( -- 669
+			"sm", -- 669
+			line.text, -- 669
+			startX + 48, -- 669
+			cy - 1, -- 669
+			toColor(line.urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 669
+			0, -- 669
+			0.5, -- 669
+			"Left", -- 669
+			0.9, -- 669
+			0.98, -- 669
+			0.08 -- 669
+		) -- 669
+	else -- 669
+		texts:put( -- 671
+			"sm", -- 671
+			line.text, -- 671
+			cx, -- 671
+			cy - 1, -- 671
+			toColor(PALETTE.textBright), -- 671
+			0.5, -- 671
+			0.5, -- 671
+			"Center", -- 671
+			1, -- 671
+			0.98, -- 671
+			0.08 -- 671
+		) -- 671
+	end -- 671
+end -- 617
+function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 676
+	local key = p.room.key -- 677
+	local theme = themeOf(key) -- 678
+	if key == "gate" and p.phase == "gate-count" then -- 678
+		if p.countTick >= GATE_COUNT_END then -- 678
+			return {cue = "", text = "……二十了。我往北去了。", urgent = false} -- 682
+		end -- 682
+		return {cue = "", text = "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent = false} -- 688
+	end -- 688
+	if not assistHintsEnabled then -- 688
+		if self.activeLine ~= nil then -- 688
+			local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 694
+			local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 697
+			return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 699
 		end -- 699
-		if key == "checkpoint" and p.escort.state == "calming" then -- 699
-			return {cue = "", text = "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent = false} -- 702
+		if key == "prologue" and p.phase == "prologue-give" then -- 699
+			return {cue = "", text = "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent = false} -- 702
 		end -- 702
-		if key == "tower" then -- 702
-			if p.phase == "tower-knock" then -- 702
-				return {cue = "", text = "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent = false} -- 706
-			end -- 706
-			if p.phase == "tower-given" then -- 706
-				return {cue = "", text = "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent = false} -- 709
+		if key == "checkpoint" and p.escort.state == "calming" then -- 702
+			return {cue = "", text = "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent = false} -- 705
+		end -- 705
+		if key == "tower" then -- 705
+			if p.phase == "tower-knock" then -- 705
+				return {cue = "", text = "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent = false} -- 709
 			end -- 709
-		end -- 709
-		if p.flash ~= "" and p.flashT > 0 and p.flash ~= "翻滚结束" then -- 709
-			local cleanFlash = self:stripKeyHintClause(p.flash) -- 714
-			if cleanFlash ~= "" then -- 714
-				local isDanger = (string.find(cleanFlash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "追", nil, true) or 0) - 1 >= 0 -- 716
-				local text = cleanFlash -- 717
-				local cue = isDanger and "危" or (p.childMode and "潜" or "战") -- 718
-				if key == "tower" or key == "prologue" then -- 718
-					cue = "" -- 720
-				end -- 720
-				if text == "命中" then -- 720
-					text = "倭寇击倒" -- 723
-				elseif text == "打空" then -- 723
-					text = "铅丸偏离或被掩体阻挡" -- 725
-				elseif text == "翻滚" then -- 725
-					text = "伏身滑铲" -- 727
-				end -- 727
-				return {cue = cue, text = text, urgent = isDanger} -- 729
-			end -- 729
-		end -- 729
-		return {cue = "", text = "", urgent = false} -- 732
-	end -- 732
-	if key == "gate" and p.phase == "gate-hold" then -- 732
-		local threatened = false -- 736
-		local hasAliveEnemy = false -- 737
-		local i = 0 -- 738
-		do -- 738
-			i = 0 -- 739
-			while i < #p.enemies do -- 739
-				if p.enemies[i + 1].alive then -- 739
-					hasAliveEnemy = true -- 741
-					if p.enemies[i + 1].warnT > 0 then -- 741
-						threatened = true -- 743
-					end -- 743
-				end -- 743
-				i = i + 1 -- 739
-			end -- 739
-		end -- 739
-		if threatened then -- 739
-			return {cue = "警", text = "倭寇举铳瞄准 —— 贴住街垒按住 [SHIFT] 挡下，或左键先手击倒", urgent = true} -- 748
-		end -- 748
-		if p.coverHug then -- 748
-			if hasAliveEnemy and not p.coverBlocking then -- 748
-				return {cue = "警", text = "此侧背向来敌，无法挡弹 —— 贴靠街垒左侧按住 [SHIFT]", urgent = true} -- 752
-			end -- 752
-			return {cue = "掩", text = "已贴靠掩体。左键发射火铳压制来敌，守满四十五秒", urgent = false} -- 754
-		end -- 754
-		return {cue = "守", text = "靠近街垒按住 [SHIFT] 贴掩体，左键发铳守住城门", urgent = false} -- 756
-	end -- 756
-	if key == "gate" and p.phase == "gate-count" then -- 756
-		if p.countTick >= GATE_COUNT_END then -- 756
-			return {cue = "", text = "……二十了。我往北去了。", urgent = false} -- 761
-		end -- 761
-		return {cue = "", text = "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent = false} -- 767
-	end -- 767
-	if self.activeLine ~= nil then -- 767
-		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 771
-		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 774
-		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 776
-	end -- 776
-	if p.flash ~= "" and p.flashT > 0 and p.flash ~= "翻滚结束" then -- 776
-		local isDanger = (string.find(p.flash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "追", nil, true) or 0) - 1 >= 0 -- 780
-		local text = p.flash -- 781
-		local cue = isDanger and "危" or (p.childMode and "潜" or "战") -- 782
-		if key == "tower" or key == "prologue" then -- 782
-			cue = "" -- 784
-		end -- 784
-		if text == "命中" then -- 784
-			text = "倭寇击倒 —— 继续推进并留意掩体" -- 787
-		elseif text == "打空" then -- 787
-			text = "铅丸偏离或被掩体阻挡" -- 789
-		elseif text == "翻滚" then -- 789
-			text = "伏身滑铲" -- 791
-		end -- 791
-		return {cue = cue, text = text, urgent = isDanger} -- 793
-	end -- 793
-	if key == "prologue" then -- 793
-		if p.phase == "prologue-wait" then -- 793
-			return {cue = "", text = "按住 [W] 向里走，绕过石柱和倒柜，再用 [S] 靠近小满", urgent = false} -- 798
-		end -- 798
-		if p.phase == "prologue-give" then -- 798
-			return {cue = "", text = "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent = false} -- 801
+			if p.phase == "tower-given" then -- 709
+				return {cue = "", text = "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent = false} -- 712
+			end -- 712
+		end -- 712
+		if p.flash ~= "" and p.flashT > 0 and p.flash ~= "翻滚结束" then -- 712
+			local cleanFlash = self:stripKeyHintClause(p.flash) -- 717
+			if cleanFlash ~= "" then -- 717
+				local isDanger = (string.find(cleanFlash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "追", nil, true) or 0) - 1 >= 0 -- 719
+				local text = cleanFlash -- 720
+				local cue = isDanger and "危" or (p.childMode and "潜" or "战") -- 721
+				if key == "tower" or key == "prologue" then -- 721
+					cue = "" -- 723
+				end -- 723
+				if text == "命中" then -- 723
+					text = "倭寇击倒" -- 726
+				elseif text == "打空" then -- 726
+					text = "铅丸偏离或被掩体阻挡" -- 728
+				elseif text == "翻滚" then -- 728
+					text = "伏身滑铲" -- 730
+				end -- 730
+				return {cue = cue, text = text, urgent = isDanger} -- 732
+			end -- 732
+		end -- 732
+		return {cue = "", text = "", urgent = false} -- 735
+	end -- 735
+	if key == "gate" and p.phase == "gate-hold" then -- 735
+		local threatened = false -- 739
+		local hasAliveEnemy = false -- 740
+		local i = 0 -- 741
+		do -- 741
+			i = 0 -- 742
+			while i < #p.enemies do -- 742
+				if p.enemies[i + 1].alive then -- 742
+					hasAliveEnemy = true -- 744
+					if p.enemies[i + 1].warnT > 0 then -- 744
+						threatened = true -- 746
+					end -- 746
+				end -- 746
+				i = i + 1 -- 742
+			end -- 742
+		end -- 742
+		if threatened then -- 742
+			return {cue = "警", text = "倭寇举铳瞄准 —— 贴住街垒按住 [SHIFT] 挡下，或左键先手击倒", urgent = true} -- 751
+		end -- 751
+		if p.coverHug then -- 751
+			if hasAliveEnemy and not p.coverBlocking then -- 751
+				return {cue = "警", text = "此侧背向来敌，无法挡弹 —— 贴靠街垒左侧按住 [SHIFT]", urgent = true} -- 755
+			end -- 755
+			return {cue = "掩", text = "已贴靠掩体。左键发射火铳压制来敌，守满四十五秒", urgent = false} -- 757
+		end -- 757
+		return {cue = "守", text = "靠近街垒按住 [SHIFT] 贴掩体，左键发铳守住城门", urgent = false} -- 759
+	end -- 759
+	if key == "gate" and p.phase == "gate-count" then -- 759
+		if p.countTick >= GATE_COUNT_END then -- 759
+			return {cue = "", text = "……二十了。我往北去了。", urgent = false} -- 764
+		end -- 764
+		return {cue = "", text = "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent = false} -- 770
+	end -- 770
+	if self.activeLine ~= nil then -- 770
+		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 774
+		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 777
+		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 779
+	end -- 779
+	if p.flash ~= "" and p.flashT > 0 and p.flash ~= "翻滚结束" then -- 779
+		local isDanger = (string.find(p.flash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "追", nil, true) or 0) - 1 >= 0 -- 783
+		local text = p.flash -- 784
+		local cue = isDanger and "危" or (p.childMode and "潜" or "战") -- 785
+		if key == "tower" or key == "prologue" then -- 785
+			cue = "" -- 787
+		end -- 787
+		if text == "命中" then -- 787
+			text = "倭寇击倒 —— 继续推进并留意掩体" -- 790
+		elseif text == "打空" then -- 790
+			text = "铅丸偏离或被掩体阻挡" -- 792
+		elseif text == "翻滚" then -- 792
+			text = "伏身滑铲" -- 794
+		end -- 794
+		return {cue = cue, text = text, urgent = isDanger} -- 796
+	end -- 796
+	if key == "prologue" then -- 796
+		if p.phase == "prologue-wait" then -- 796
+			return {cue = "", text = "按住 [W] 向里走，绕过石柱和倒柜，再用 [S] 靠近小满", urgent = false} -- 801
 		end -- 801
-		return {cue = "", text = "带小满往右，从两根门柱之间穿过", urgent = false} -- 803
-	end -- 803
-	if key == "street" then -- 803
-		local alive = 0 -- 807
-		local i = 0 -- 808
-		do -- 808
-			i = 0 -- 809
-			while i < #p.enemies do -- 809
-				if p.enemies[i + 1].alive then -- 809
-					alive = alive + 1 -- 810
-				end -- 810
-				i = i + 1 -- 809
-			end -- 809
-		end -- 809
-		if alive > 0 then -- 809
-			return {cue = "战", text = "前方有倭寇。鼠标瞄准，左键发射火铳，按 [W/S] 绕开柜台", urgent = false} -- 813
-		end -- 813
-		return {cue = "", text = "带小满穿过右侧门洞，进入检查站", urgent = false} -- 815
-	end -- 815
-	if key == "checkpoint" then -- 815
-		if p.escort.state == "frozen" then -- 815
-			return {cue = "危", text = "铳声吓住了小满，她蹲在原地不走了 —— 走近按 [E] 敲两下安抚她", urgent = true} -- 820
-		end -- 820
-		if p.escort.state == "calming" then -- 820
-			return {cue = "", text = "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent = false} -- 823
+		if p.phase == "prologue-give" then -- 801
+			return {cue = "", text = "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent = false} -- 804
+		end -- 804
+		return {cue = "", text = "带小满往右，从两根门柱之间穿过", urgent = false} -- 806
+	end -- 806
+	if key == "street" then -- 806
+		local alive = 0 -- 810
+		local i = 0 -- 811
+		do -- 811
+			i = 0 -- 812
+			while i < #p.enemies do -- 812
+				if p.enemies[i + 1].alive then -- 812
+					alive = alive + 1 -- 813
+				end -- 813
+				i = i + 1 -- 812
+			end -- 812
+		end -- 812
+		if alive > 0 then -- 812
+			return {cue = "战", text = "前方有倭寇。鼠标瞄准，左键发射火铳，按 [W/S] 绕开柜台", urgent = false} -- 816
+		end -- 816
+		return {cue = "", text = "带小满穿过右侧门洞，进入检查站", urgent = false} -- 818
+	end -- 818
+	if key == "checkpoint" then -- 818
+		if p.escort.state == "frozen" then -- 818
+			return {cue = "危", text = "铳声吓住了小满，她蹲在原地不走了 —— 走近按 [E] 敲两下安抚她", urgent = true} -- 823
 		end -- 823
-		if not p.cartDocked then -- 823
-			return {cue = "机", text = "清障并护送小满穿过检查站，按住 [E]+[D] 把红布板车推入装卸窝", urgent = false} -- 826
+		if p.escort.state == "calming" then -- 823
+			return {cue = "", text = "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent = false} -- 826
 		end -- 826
-		return {cue = "归", text = "车轮落窝了。带小满从右侧门洞出去", urgent = false} -- 828
-	end -- 828
-	if key == "gate" then -- 828
-		if p.phase == "gate-idle" then -- 828
-			return {cue = p.gateNeedConfirm and "警" or "", text = p.gateNeedConfirm and "倒地后已退回绞盘。按 [E] 确认重新就位，再守四十五秒" or "小满正走向门洞等待点。走到左侧绞盘就位，守住最后四十五秒", urgent = p.gateNeedConfirm} -- 833
-		end -- 833
-		if p.phase == "gate-send" then -- 833
-			return {cue = "", text = "四十五秒守满了。走到右侧城门边，按 [E] 把小满送出城去", urgent = false} -- 840
-		end -- 840
-		return {cue = "", text = "她迈出了第一步。沿着门外小道向前，离开这座沦陷的城", urgent = false} -- 842
-	end -- 842
-	if key == "outside" then -- 842
-		if not p.cartDocked then -- 842
-			return {cue = "", text = "上层装卸台停着那辆系着红布的板车。按住 [E]+[D] 拉入空窝，让开下层拱洞", urgent = false} -- 847
-		end -- 847
-		if p.checkpoint < p.room.arch.x1 then -- 847
-			return {cue = "潜", text = "沿左侧石阶下到地面，按住 [CTRL] 蹲伏穿过矮拱洞", urgent = false} -- 850
+		if not p.cartDocked then -- 826
+			return {cue = "机", text = "清障并护送小满穿过检查站，按住 [E]+[D] 把红布板车推入装卸窝", urgent = false} -- 829
+		end -- 829
+		return {cue = "归", text = "车轮落窝了。带小满从右侧门洞出去", urgent = false} -- 831
+	end -- 831
+	if key == "gate" then -- 831
+		if p.phase == "gate-idle" then -- 831
+			return {cue = p.gateNeedConfirm and "警" or "", text = p.gateNeedConfirm and "倒地后已退回绞盘。按 [E] 确认重新就位，再守四十五秒" or "小满正走向门洞等待点。走到左侧绞盘就位，守住最后四十五秒", urgent = p.gateNeedConfirm} -- 836
+		end -- 836
+		if p.phase == "gate-send" then -- 836
+			return {cue = "", text = "四十五秒守满了。走到右侧城门边，按 [E] 把小满送出城去", urgent = false} -- 843
+		end -- 843
+		return {cue = "", text = "她迈出了第一步。沿着门外小道向前，离开这座沦陷的城", urgent = false} -- 845
+	end -- 845
+	if key == "outside" then -- 845
+		if not p.cartDocked then -- 845
+			return {cue = "", text = "上层装卸台停着那辆系着红布的板车。按住 [E]+[D] 拉入空窝，让开下层拱洞", urgent = false} -- 850
 		end -- 850
-		return {cue = "", text = "穿过矮拱，沿墙根小路向北塔灯火前行", urgent = false} -- 852
-	end -- 852
-	if key == "village" then -- 852
-		if p.scavChase then -- 852
-			return {cue = "危", text = "拾荒者追上来了！按住 [CTRL] 钻进桌底甩开视线", urgent = true} -- 857
-		end -- 857
-		if p.passed then -- 857
-			return {cue = "", text = "越过了第一院。继续向右，走进通往北塔的森林", urgent = false} -- 860
+		if p.checkpoint < p.room.arch.x1 then -- 850
+			return {cue = "潜", text = "沿左侧石阶下到地面，按住 [CTRL] 蹲伏穿过矮拱洞", urgent = false} -- 853
+		end -- 853
+		return {cue = "", text = "穿过矮拱，沿墙根小路向北塔灯火前行", urgent = false} -- 855
+	end -- 855
+	if key == "village" then -- 855
+		if p.scavChase then -- 855
+			return {cue = "危", text = "拾荒者追上来了！按住 [CTRL] 钻进桌底甩开视线", urgent = true} -- 860
 		end -- 860
-		if p.hasBottle then -- 860
-			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地，松开投瓶 —— 引开拾荒者后按 [CTRL] 钻过桌下", urgent = false} -- 863
+		if p.passed then -- 860
+			return {cue = "", text = "越过了第一院。继续向右，走进通往北塔的森林", urgent = false} -- 863
 		end -- 863
-		if p.bottleFly ~= nil then -- 863
-			return {cue = "潜", text = "瓶子正落向砖地，屏息等拾荒者被声响引开", urgent = false} -- 866
+		if p.hasBottle then -- 863
+			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地，松开投瓶 —— 引开拾荒者后按 [CTRL] 钻过桌下", urgent = false} -- 866
 		end -- 866
-		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 866
-			return {cue = "潜", text = "拾荒者循声走开了 —— 趁隙按住 [CTRL] 钻过桌下", urgent = false} -- 869
+		if p.bottleFly ~= nil then -- 866
+			return {cue = "潜", text = "瓶子正落向砖地，屏息等拾荒者被声响引开", urgent = false} -- 869
 		end -- 869
-		return {cue = "", text = "废村院里游荡着拾荒者。走到瓶架旁按 [E] 拾瓶，设法引开他", urgent = false} -- 871
-	end -- 871
-	if key == "forest" then -- 871
-		if p.dogState == "chase" then -- 871
-			return {cue = "危", text = "猎犬追上来了 —— 速按 [CTRL] 蹲进草丛匿迹！", urgent = true} -- 876
-		end -- 876
-		if p.dogState == "ear" then -- 876
-			return {cue = "警", text = "猎犬竖起了耳朵 —— 立刻按住 [CTRL] 蹲下别出声！", urgent = true} -- 879
+		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 869
+			return {cue = "潜", text = "拾荒者循声走开了 —— 趁隙按住 [CTRL] 钻过桌下", urgent = false} -- 872
+		end -- 872
+		return {cue = "", text = "废村院里游荡着拾荒者。走到瓶架旁按 [E] 拾瓶，设法引开他", urgent = false} -- 874
+	end -- 874
+	if key == "forest" then -- 874
+		if p.dogState == "chase" then -- 874
+			return {cue = "危", text = "猎犬追上来了 —— 速按 [CTRL] 蹲进草丛匿迹！", urgent = true} -- 879
 		end -- 879
-		return {cue = "", text = "林间有猎犬巡逻。按住 [SHIFT] 轻步慢走或 [CTRL] 伏低，绕开猎犬抵达北塔", urgent = false} -- 881
-	end -- 881
-	if key == "tower" then -- 881
-		if p.phase == "tower-wait" then -- 881
-			return {cue = "", text = "北塔的灯终于近在眼前。走到门廊前，按 [E] 敲两下", urgent = false} -- 886
-		end -- 886
-		if p.phase == "tower-knock" then -- 886
-			return {cue = "", text = "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent = false} -- 889
+		if p.dogState == "ear" then -- 879
+			return {cue = "警", text = "猎犬竖起了耳朵 —— 立刻按住 [CTRL] 蹲下别出声！", urgent = true} -- 882
+		end -- 882
+		return {cue = "", text = "林间有猎犬巡逻。按住 [SHIFT] 轻步慢走或 [CTRL] 伏低，绕开猎犬抵达北塔", urgent = false} -- 884
+	end -- 884
+	if key == "tower" then -- 884
+		if p.phase == "tower-wait" then -- 884
+			return {cue = "", text = "北塔的灯终于近在眼前。走到门廊前，按 [E] 敲两下", urgent = false} -- 889
 		end -- 889
-		if p.phase == "tower-given" then -- 889
-			return {cue = "", text = "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent = false} -- 892
+		if p.phase == "tower-knock" then -- 889
+			return {cue = "", text = "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent = false} -- 892
 		end -- 892
-		return {cue = "", text = "抵达北塔。按 [E] 重新开始一段新的守望，或按 [ESC] 打开菜单", urgent = false} -- 894
-	end -- 894
-	return {cue = "", text = theme.introWhisper, urgent = false} -- 897
-end -- 673
-function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 900
-	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 909
-	local countNum = gateCountAtTick(p.countTick) -- 910
-	uiDraw:drawRect( -- 911
-		Rect(0, 0, w, h), -- 911
-		Color( -- 911
-			7, -- 911
-			9, -- 911
-			15, -- 911
-			math.floor(78 + frac * 116 + 0.5) -- 911
-		) -- 911
-	) -- 911
-	local cy = h * 0.56 -- 913
-	art:tryPlace( -- 914
-		"ink_petal_mist", -- 914
-		"gate_count_mist", -- 914
-		w * 0.5, -- 914
-		cy, -- 914
-		290, -- 914
-		220, -- 914
-		{ -- 914
-			color = toColor(PALETTE.inkMist), -- 915
-			opacity = 0.34 + frac * 0.2, -- 915
-			layer = 0 -- 915
-		} -- 915
-	) -- 915
-	drawMistCurve( -- 917
-		art, -- 917
-		"gate_count_wisp", -- 917
+		if p.phase == "tower-given" then -- 892
+			return {cue = "", text = "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent = false} -- 895
+		end -- 895
+		return {cue = "", text = "抵达北塔。按 [E] 重新开始一段新的守望，或按 [ESC] 打开菜单", urgent = false} -- 897
+	end -- 897
+	return {cue = "", text = theme.introWhisper, urgent = false} -- 900
+end -- 676
+function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 903
+	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 912
+	local countNum = gateCountAtTick(p.countTick) -- 913
+	uiDraw:drawRect( -- 914
+		Rect(0, 0, w, h), -- 914
+		Color( -- 914
+			7, -- 914
+			9, -- 914
+			15, -- 914
+			math.floor(78 + frac * 116 + 0.5) -- 914
+		) -- 914
+	) -- 914
+	local cy = h * 0.56 -- 916
+	art:tryPlace( -- 917
+		"ink_petal_mist", -- 917
+		"gate_count_mist", -- 917
 		w * 0.5, -- 917
-		cy - 8, -- 917
-		420, -- 917
-		76, -- 917
-		PALETTE.jadeMist, -- 917
-		0.22, -- 917
-		0 -- 917
-	) -- 917
-	local numZh = toChineseUpper(countNum) -- 919
-	texts:put( -- 920
-		"title", -- 920
-		numZh, -- 920
+		cy, -- 917
+		290, -- 917
+		220, -- 917
+		{ -- 917
+			color = toColor(PALETTE.inkMist), -- 918
+			opacity = 0.34 + frac * 0.2, -- 918
+			layer = 0 -- 918
+		} -- 918
+	) -- 918
+	drawMistCurve( -- 920
+		art, -- 920
+		"gate_count_wisp", -- 920
 		w * 0.5, -- 920
-		cy + 8, -- 920
-		toColor(PALETTE.textBright), -- 920
-		0.5, -- 920
-		0.5, -- 920
-		"Center", -- 920
-		12, -- 920
-		0.42 + frac * 0.56, -- 920
-		0.1 -- 920
+		cy - 8, -- 920
+		420, -- 920
+		76, -- 920
+		PALETTE.jadeMist, -- 920
+		0.22, -- 920
+		0 -- 920
 	) -- 920
-	drawHairline( -- 921
-		uiInkDraw, -- 921
-		art, -- 921
-		"gate_count_div", -- 921
-		w * 0.5, -- 921
-		cy - 34, -- 921
-		240, -- 921
-		PALETTE.silkDim, -- 921
-		0.62, -- 921
-		true, -- 921
-		2 -- 921
-	) -- 921
-	texts:put( -- 922
-		"sm", -- 922
-		"城外静候 · 默数至二十", -- 922
-		w * 0.5, -- 922
-		cy - 58, -- 922
-		toColor(PALETTE.textMid), -- 922
-		0.5, -- 922
-		0.5, -- 922
-		"Center", -- 922
-		3.4, -- 922
-		0.84, -- 922
-		0.08 -- 922
-	) -- 922
-end -- 900
-function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 932
-	local cardW = 588 -- 945
-	local cardH = 382 -- 946
-	local cx = (w - cardW) * 0.5 -- 947
-	local cy = (h - cardH) * 0.5 + 10 -- 948
-	local midX = w * 0.5 -- 949
-	local midY = cy + cardH * 0.5 -- 950
-	uiDraw:drawRect( -- 953
-		Rect(0, 0, w, h), -- 953
-		Color(7, 9, 15, 174) -- 953
-	) -- 953
-	art:tryPlace( -- 954
-		"ink_frame_mask", -- 954
-		"reg_shadow", -- 954
-		midX, -- 954
-		midY - 6, -- 954
-		cardW + 58, -- 954
-		cardH + 50, -- 954
-		{ -- 954
-			color = toColor(PALETTE.voidDark), -- 955
-			opacity = 0.82, -- 955
-			layer = -1 -- 955
-		} -- 955
-	) -- 955
-	if not art:tryPlace( -- 955
-		"ink_song_paper", -- 959
-		"registry_song_paper", -- 959
-		midX, -- 959
-		midY, -- 959
-		cardW, -- 959
-		cardH, -- 959
-		{opacity = 0.98, layer = 1} -- 959
-	) then -- 959
-		uiDraw:drawRect( -- 960
-			Rect(cx, cy, cardW, cardH), -- 960
-			toColor(PALETTE.xuanPaper, 246), -- 960
-			1, -- 960
-			toColor(PALETTE.silkDim, 180) -- 960
-		) -- 960
-	end -- 960
-	fillRadialGlow( -- 962
-		uiGlow, -- 962
+	local numZh = toChineseUpper(countNum) -- 922
+	texts:put( -- 923
+		"title", -- 923
+		numZh, -- 923
+		w * 0.5, -- 923
+		cy + 8, -- 923
+		toColor(PALETTE.textBright), -- 923
+		0.5, -- 923
+		0.5, -- 923
+		"Center", -- 923
+		12, -- 923
+		0.42 + frac * 0.56, -- 923
+		0.1 -- 923
+	) -- 923
+	drawHairline( -- 924
+		uiInkDraw, -- 924
+		art, -- 924
+		"gate_count_div", -- 924
+		w * 0.5, -- 924
+		cy - 34, -- 924
+		240, -- 924
+		PALETTE.silkDim, -- 924
+		0.62, -- 924
+		true, -- 924
+		2 -- 924
+	) -- 924
+	texts:put( -- 925
+		"sm", -- 925
+		"城外静候 · 默数至二十", -- 925
+		w * 0.5, -- 925
+		cy - 58, -- 925
+		toColor(PALETTE.textMid), -- 925
+		0.5, -- 925
+		0.5, -- 925
+		"Center", -- 925
+		3.4, -- 925
+		0.84, -- 925
+		0.08 -- 925
+	) -- 925
+end -- 903
+function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 935
+	local cardW = 588 -- 948
+	local cardH = 382 -- 949
+	local cx = (w - cardW) * 0.5 -- 950
+	local cy = (h - cardH) * 0.5 + 10 -- 951
+	local midX = w * 0.5 -- 952
+	local midY = cy + cardH * 0.5 -- 953
+	uiDraw:drawRect( -- 956
+		Rect(0, 0, w, h), -- 956
+		Color(7, 9, 15, 174) -- 956
+	) -- 956
+	art:tryPlace( -- 957
+		"ink_frame_mask", -- 957
+		"reg_shadow", -- 957
+		midX, -- 957
+		midY - 6, -- 957
+		cardW + 58, -- 957
+		cardH + 50, -- 957
+		{ -- 957
+			color = toColor(PALETTE.voidDark), -- 958
+			opacity = 0.82, -- 958
+			layer = -1 -- 958
+		} -- 958
+	) -- 958
+	if not art:tryPlace( -- 958
+		"ink_song_paper", -- 962
+		"registry_song_paper", -- 962
 		midX, -- 962
-		midY + 46, -- 962
-		240, -- 962
-		130, -- 962
-		Color(235, 224, 202, 14), -- 962
-		Color(235, 224, 202, 0), -- 962
-		14 -- 962
-	) -- 962
-	local padX = 46 -- 965
-	local padY = 36 -- 966
-	local inX = cx + padX -- 967
-	local inY = cy + padY -- 968
-	local inW = cardW - padX * 2 -- 969
-	local inH = cardH - padY * 2 -- 970
-	local redSilk = toColor(PALETTE.rouge, 118) -- 971
-	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 972
-	uiInkDraw:drawRect( -- 974
-		Rect(inX, inY, inW, inH), -- 974
-		Color(0, 0, 0, 0), -- 974
-		0.9, -- 974
-		redSilk -- 974
-	) -- 974
-	uiInkDraw:drawRect( -- 975
-		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 975
-		Color(0, 0, 0, 0), -- 975
-		0.55, -- 975
-		redSilkFaint -- 975
-	) -- 975
-	local headY = inY + inH - 28 -- 978
-	texts:put( -- 979
-		"md", -- 979
-		"北塔入塔登记簿 · 末页", -- 979
-		inX + 20, -- 979
-		headY, -- 979
-		toColor(PALETTE.xuanInk), -- 979
-		0, -- 979
-		0.5, -- 979
-		"Left", -- 979
-		2.4, -- 979
-		0.94, -- 979
-		0 -- 979
-	) -- 979
-	texts:put( -- 980
-		"xs", -- 980
-		"守望行记", -- 980
-		inX + inW - 20, -- 980
-		headY, -- 980
-		toColor(PALETTE.xuanInkSub), -- 980
-		1, -- 980
-		0.5, -- 980
-		"Right", -- 980
-		2, -- 980
-		0.78, -- 980
-		0 -- 980
-	) -- 980
-	uiInkDraw:drawSegment( -- 981
-		Vec2(inX + 14, headY - 22), -- 981
-		Vec2(inX + inW - 14, headY - 22), -- 981
-		0.85, -- 981
-		redSilk -- 981
-	) -- 981
-	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 984
-	local row1Y = headY - 56 -- 985
-	texts:put( -- 986
-		"sm", -- 986
-		"肆拾壹   小满 · 持黄铜指南针与纸条 · 已入塔", -- 986
-		inX + 20, -- 986
-		row1Y, -- 986
-		toColor(PALETTE.xuanInk), -- 986
-		0, -- 986
-		0.5, -- 986
-		"Left", -- 986
-		0.8, -- 986
-		0.94, -- 986
-		0 -- 986
-	) -- 986
-	texts:put( -- 987
-		"xs", -- 988
-		reunion and "附注：兄妹并肩抵塔；怀铜针、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 989
-		inX + 20, -- 990
-		row1Y - 28, -- 991
-		toColor(PALETTE.xuanInkSub), -- 992
-		0, -- 993
-		0.5, -- 994
-		"Left", -- 995
-		0.6, -- 996
-		0.88, -- 997
-		0 -- 998
-	) -- 998
-	uiInkDraw:drawSegment( -- 1000
-		Vec2(inX + 16, row1Y - 48), -- 1000
-		Vec2(inX + inW - 16, row1Y - 48), -- 1000
-		0.65, -- 1000
-		redSilkFaint -- 1000
-	) -- 1000
-	local blankY = row1Y - 80 -- 1003
-	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 1004
-	if reunion then -- 1004
-		texts:put( -- 1006
-			"sm", -- 1006
-			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 1006
-			inX + 20, -- 1006
-			blankY, -- 1006
-			toColor(PALETTE.xuanInk), -- 1006
-			0, -- 1006
-			0.5, -- 1006
-			"Left", -- 1006
-			0.8, -- 1006
-			0.94, -- 1006
-			0 -- 1006
-		) -- 1006
-		texts:put( -- 1007
-			"xs", -- 1007
-			"附注：门内断后脱身，同抵北塔值夜室。", -- 1007
-			inX + 20, -- 1007
-			blankY - 26, -- 1007
-			toColor(PALETTE.xuanInkSub), -- 1007
-			0, -- 1007
-			0.5, -- 1007
-			"Left", -- 1007
-			0.6, -- 1007
-			0.86, -- 1007
-			0 -- 1007
-		) -- 1007
-	else -- 1007
+		midY, -- 962
+		cardW, -- 962
+		cardH, -- 962
+		{opacity = 0.98, layer = 1} -- 962
+	) then -- 962
+		uiDraw:drawRect( -- 963
+			Rect(cx, cy, cardW, cardH), -- 963
+			toColor(PALETTE.xuanPaper, 246), -- 963
+			1, -- 963
+			toColor(PALETTE.silkDim, 180) -- 963
+		) -- 963
+	end -- 963
+	fillRadialGlow( -- 965
+		uiGlow, -- 965
+		midX, -- 965
+		midY + 46, -- 965
+		240, -- 965
+		130, -- 965
+		Color(235, 224, 202, 14), -- 965
+		Color(235, 224, 202, 0), -- 965
+		14 -- 965
+	) -- 965
+	local padX = 46 -- 968
+	local padY = 36 -- 969
+	local inX = cx + padX -- 970
+	local inY = cy + padY -- 971
+	local inW = cardW - padX * 2 -- 972
+	local inH = cardH - padY * 2 -- 973
+	local redSilk = toColor(PALETTE.rouge, 118) -- 974
+	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 975
+	uiInkDraw:drawRect( -- 977
+		Rect(inX, inY, inW, inH), -- 977
+		Color(0, 0, 0, 0), -- 977
+		0.9, -- 977
+		redSilk -- 977
+	) -- 977
+	uiInkDraw:drawRect( -- 978
+		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 978
+		Color(0, 0, 0, 0), -- 978
+		0.55, -- 978
+		redSilkFaint -- 978
+	) -- 978
+	local headY = inY + inH - 28 -- 981
+	texts:put( -- 982
+		"md", -- 982
+		"北塔入塔登记簿 · 末页", -- 982
+		inX + 20, -- 982
+		headY, -- 982
+		toColor(PALETTE.xuanInk), -- 982
+		0, -- 982
+		0.5, -- 982
+		"Left", -- 982
+		2.4, -- 982
+		0.94, -- 982
+		0 -- 982
+	) -- 982
+	texts:put( -- 983
+		"xs", -- 983
+		"守望行记", -- 983
+		inX + inW - 20, -- 983
+		headY, -- 983
+		toColor(PALETTE.xuanInkSub), -- 983
+		1, -- 983
+		0.5, -- 983
+		"Right", -- 983
+		2, -- 983
+		0.78, -- 983
+		0 -- 983
+	) -- 983
+	uiInkDraw:drawSegment( -- 984
+		Vec2(inX + 14, headY - 22), -- 984
+		Vec2(inX + inW - 14, headY - 22), -- 984
+		0.85, -- 984
+		redSilk -- 984
+	) -- 984
+	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 987
+	local row1Y = headY - 56 -- 988
+	texts:put( -- 989
+		"sm", -- 989
+		"肆拾壹   小满 · 持黄铜指南针与纸条 · 已入塔", -- 989
+		inX + 20, -- 989
+		row1Y, -- 989
+		toColor(PALETTE.xuanInk), -- 989
+		0, -- 989
+		0.5, -- 989
+		"Left", -- 989
+		0.8, -- 989
+		0.94, -- 989
+		0 -- 989
+	) -- 989
+	texts:put( -- 990
+		"xs", -- 991
+		reunion and "附注：兄妹并肩抵塔；怀铜针、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 992
+		inX + 20, -- 993
+		row1Y - 28, -- 994
+		toColor(PALETTE.xuanInkSub), -- 995
+		0, -- 996
+		0.5, -- 997
+		"Left", -- 998
+		0.6, -- 999
+		0.88, -- 1000
+		0 -- 1001
+	) -- 1001
+	uiInkDraw:drawSegment( -- 1003
+		Vec2(inX + 16, row1Y - 48), -- 1003
+		Vec2(inX + inW - 16, row1Y - 48), -- 1003
+		0.65, -- 1003
+		redSilkFaint -- 1003
+	) -- 1003
+	local blankY = row1Y - 80 -- 1006
+	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 1007
+	if reunion then -- 1007
 		texts:put( -- 1009
 			"sm", -- 1009
-			"肆拾贰", -- 1009
+			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 1009
 			inX + 20, -- 1009
 			blankY, -- 1009
-			toColor(PALETTE.rouge), -- 1009
+			toColor(PALETTE.xuanInk), -- 1009
 			0, -- 1009
 			0.5, -- 1009
 			"Left", -- 1009
-			1, -- 1009
-			0.92, -- 1009
+			0.8, -- 1009
+			0.94, -- 1009
 			0 -- 1009
 		) -- 1009
-		uiInkDraw:drawSegment( -- 1010
-			Vec2(inX + 94, blankY - 7), -- 1010
-			Vec2(inX + inW - 116, blankY - 7), -- 1010
-			0.95, -- 1010
-			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 1010
+		texts:put( -- 1010
+			"xs", -- 1010
+			"附注：门内断后脱身，同抵北塔值夜室。", -- 1010
+			inX + 20, -- 1010
+			blankY - 26, -- 1010
+			toColor(PALETTE.xuanInkSub), -- 1010
+			0, -- 1010
+			0.5, -- 1010
+			"Left", -- 1010
+			0.6, -- 1010
+			0.86, -- 1010
+			0 -- 1010
 		) -- 1010
-		texts:put( -- 1011
-			"xs", -- 1011
-			"（空行留待）", -- 1011
-			inX + inW - 104, -- 1011
-			blankY, -- 1011
-			toColor(PALETTE.xuanInkSub), -- 1011
-			0, -- 1011
-			0.5, -- 1011
-			"Left", -- 1011
-			1, -- 1011
-			0.82 * pulse, -- 1011
-			0 -- 1011
-		) -- 1011
-	end -- 1011
-	if p.phase == "tower-end" then -- 1011
-		local signY = inY + 46 -- 1016
-		texts:put( -- 1017
-			"banner", -- 1017
-			"向西守望", -- 1017
-			midX - 18, -- 1017
-			signY, -- 1017
-			toColor(PALETTE.xuanInk), -- 1017
-			0.5, -- 1017
-			0.5, -- 1017
-			"Center", -- 1017
-			6.5, -- 1017
-			0.92, -- 1017
-			0 -- 1017
-		) -- 1017
-		drawLoneSeal( -- 1018
-			uiInkDraw, -- 1018
-			art, -- 1018
-			texts, -- 1018
-			"reg_lone_seal", -- 1018
-			midX + 86, -- 1018
-			signY, -- 1018
-			22, -- 1018
-			42, -- 1018
-			"守", -- 1018
-			"望", -- 1018
-			PALETTE.sealRed, -- 1018
-			PALETTE.sealText, -- 1018
-			0.92, -- 1018
-			4 -- 1018
-		) -- 1018
-		drawSilkVeil( -- 1020
-			uiDraw, -- 1020
-			art, -- 1020
-			"reg_hint_veil", -- 1020
-			midX, -- 1020
-			cy - 28, -- 1020
-			360, -- 1020
-			32, -- 1020
-			PALETTE.inkWash, -- 1020
-			0.72, -- 1020
+	else -- 1010
+		texts:put( -- 1012
+			"sm", -- 1012
+			"肆拾贰", -- 1012
+			inX + 20, -- 1012
+			blankY, -- 1012
+			toColor(PALETTE.rouge), -- 1012
+			0, -- 1012
+			0.5, -- 1012
+			"Left", -- 1012
+			1, -- 1012
+			0.92, -- 1012
+			0 -- 1012
+		) -- 1012
+		uiInkDraw:drawSegment( -- 1013
+			Vec2(inX + 94, blankY - 7), -- 1013
+			Vec2(inX + inW - 116, blankY - 7), -- 1013
+			0.95, -- 1013
+			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 1013
+		) -- 1013
+		texts:put( -- 1014
+			"xs", -- 1014
+			"（空行留待）", -- 1014
+			inX + inW - 104, -- 1014
+			blankY, -- 1014
+			toColor(PALETTE.xuanInkSub), -- 1014
+			0, -- 1014
+			0.5, -- 1014
+			"Left", -- 1014
+			1, -- 1014
+			0.82 * pulse, -- 1014
+			0 -- 1014
+		) -- 1014
+	end -- 1014
+	if p.phase == "tower-end" then -- 1014
+		local signY = inY + 46 -- 1019
+		texts:put( -- 1020
+			"banner", -- 1020
+			"向西守望", -- 1020
+			midX - 18, -- 1020
+			signY, -- 1020
+			toColor(PALETTE.xuanInk), -- 1020
+			0.5, -- 1020
+			0.5, -- 1020
+			"Center", -- 1020
+			6.5, -- 1020
+			0.92, -- 1020
 			0 -- 1020
 		) -- 1020
-		local rawEndHint = assistHintsEnabled and "按 E 再次启程     ·     Esc 暂歇" or "Esc 暂歇" -- 1021
-		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 1022
-		texts:put( -- 1023
-			"xs", -- 1023
-			endHint, -- 1023
+		drawLoneSeal( -- 1021
+			uiInkDraw, -- 1021
+			art, -- 1021
+			texts, -- 1021
+			"reg_lone_seal", -- 1021
+			midX + 86, -- 1021
+			signY, -- 1021
+			22, -- 1021
+			42, -- 1021
+			"守", -- 1021
+			"望", -- 1021
+			PALETTE.sealRed, -- 1021
+			PALETTE.sealText, -- 1021
+			0.92, -- 1021
+			4 -- 1021
+		) -- 1021
+		drawSilkVeil( -- 1023
+			uiDraw, -- 1023
+			art, -- 1023
+			"reg_hint_veil", -- 1023
 			midX, -- 1023
 			cy - 28, -- 1023
-			toColor(PALETTE.textMid), -- 1023
-			0.5, -- 1023
-			0.5, -- 1023
-			"Center", -- 1023
-			1.6, -- 1023
-			0.92, -- 1023
-			0.08 -- 1023
+			360, -- 1023
+			32, -- 1023
+			PALETTE.inkWash, -- 1023
+			0.72, -- 1023
+			0 -- 1023
 		) -- 1023
-	end -- 1023
-end -- 932
-function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h) -- 1027
-	local theme = themeOf(roomKey) -- 1036
-	local t = self.bannerT / self.bannerMax -- 1037
-	local alpha = 1 -- 1038
-	if t > 0.82 then -- 1038
-		alpha = (1 - t) / 0.18 -- 1040
-	elseif t < 0.28 then -- 1040
-		alpha = t / 0.28 -- 1042
-	end -- 1042
-	local cx = w * 0.5 -- 1044
-	local cy = h * 0.77 -- 1045
-	local spread = math.min(1, alpha * 1.15) -- 1046
-	drawSilkVeil( -- 1049
-		uiDraw, -- 1049
-		art, -- 1049
-		"banner_veil", -- 1049
-		cx, -- 1049
-		cy - 2, -- 1049
-		480 * spread + 100, -- 1049
-		92, -- 1049
-		PALETTE.inkWash, -- 1049
-		0.76 * alpha, -- 1049
-		-1 -- 1049
-	) -- 1049
-	drawMistCurve( -- 1050
-		art, -- 1050
-		"banner_mist", -- 1050
-		cx, -- 1050
-		cy + 4, -- 1050
-		460 * spread, -- 1050
-		72, -- 1050
-		theme.accent, -- 1050
-		0.28 * alpha, -- 1050
-		0 -- 1050
-	) -- 1050
-	drawHairline( -- 1051
-		uiInkDraw, -- 1051
-		art, -- 1051
-		"banner_line", -- 1051
-		cx, -- 1051
-		cy - 16, -- 1051
-		320 * spread, -- 1051
-		PALETTE.silkLine, -- 1051
-		0.64 * alpha, -- 1051
-		false, -- 1051
-		2 -- 1051
-	) -- 1051
-	local sep = " · " -- 1054
-	local idx = (string.find(theme.titleZh, sep, nil, true) or 0) - 1 -- 1055
-	local dotCol = roomKey == "gate" and PALETTE.rouge or PALETTE.silkLine -- 1056
-	if theme.backdropKey ~= nil then -- 1056
-		texts:put( -- 1058
-			"lg", -- 1058
-			theme.titleZh, -- 1058
-			cx, -- 1058
-			cy + 14, -- 1058
-			toColor(PALETTE.textBright), -- 1058
-			0.5, -- 1059
-			0.5, -- 1059
-			"Center", -- 1059
-			1, -- 1059
-			alpha, -- 1059
-			0.1 -- 1059
-		) -- 1059
-	elseif idx > 0 then -- 1059
-		local leftPart = __TS__StringSlice(theme.titleZh, 0, idx) -- 1061
-		local rightPart = __TS__StringSlice(theme.titleZh, idx + #sep) -- 1062
-		local lw = visualTextWidth(leftPart, 42) -- 1063
-		local rw = visualTextWidth(rightPart, 42) -- 1064
-		local dotGap = 28 -- 1065
-		local totalW = lw + rw + dotGap -- 1066
-		local leftEdge = cx - totalW * 0.5 -- 1067
-		local dotX = leftEdge + lw + dotGap * 0.5 -- 1068
-		texts:put( -- 1070
-			"banner", -- 1070
-			leftPart, -- 1070
-			leftEdge, -- 1070
-			cy + 14, -- 1070
-			toColor(PALETTE.textBright), -- 1070
-			0, -- 1070
-			0.5, -- 1070
-			"Left", -- 1070
-			2, -- 1070
-			alpha, -- 1070
-			0.1 -- 1070
-		) -- 1070
-		drawBlossomDot( -- 1071
-			uiInkDraw, -- 1071
-			art, -- 1071
-			"banner_mid_dot", -- 1071
-			dotX, -- 1071
-			cy + 12, -- 1071
-			11, -- 1071
-			dotCol, -- 1071
-			0.92 * alpha, -- 1071
-			4 -- 1071
-		) -- 1071
-		texts:put( -- 1072
-			"banner", -- 1072
-			rightPart, -- 1072
-			dotX + dotGap * 0.5, -- 1072
-			cy + 14, -- 1072
-			toColor(PALETTE.textBright), -- 1072
-			0, -- 1072
-			0.5, -- 1072
-			"Left", -- 1072
-			2, -- 1072
-			alpha, -- 1072
-			0.1 -- 1072
-		) -- 1072
-	else -- 1072
-		texts:put( -- 1074
-			"banner", -- 1074
-			theme.titleZh, -- 1074
-			cx, -- 1074
-			cy + 14, -- 1074
-			toColor(PALETTE.textBright), -- 1074
-			0.5, -- 1074
-			0.5, -- 1074
-			"Center", -- 1074
-			3, -- 1074
-			alpha, -- 1074
-			0.1 -- 1074
+		local rawEndHint = assistHintsEnabled and "按 E 再次启程     ·     Esc 暂歇" or "Esc 暂歇" -- 1024
+		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 1025
+		texts:put( -- 1026
+			"xs", -- 1026
+			endHint, -- 1026
+			midX, -- 1026
+			cy - 28, -- 1026
+			toColor(PALETTE.textMid), -- 1026
+			0.5, -- 1026
+			0.5, -- 1026
+			"Center", -- 1026
+			1.6, -- 1026
+			0.92, -- 1026
+			0.08 -- 1026
+		) -- 1026
+	end -- 1026
+end -- 935
+function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h) -- 1030
+	local theme = themeOf(roomKey) -- 1039
+	local t = self.bannerT / self.bannerMax -- 1040
+	local alpha = 1 -- 1041
+	if t > 0.82 then -- 1041
+		alpha = (1 - t) / 0.18 -- 1043
+	elseif t < 0.28 then -- 1043
+		alpha = t / 0.28 -- 1045
+	end -- 1045
+	local cx = w * 0.5 -- 1047
+	local cy = h * 0.77 -- 1048
+	local spread = math.min(1, alpha * 1.15) -- 1049
+	drawSilkVeil( -- 1052
+		uiDraw, -- 1052
+		art, -- 1052
+		"banner_veil", -- 1052
+		cx, -- 1052
+		cy - 2, -- 1052
+		480 * spread + 100, -- 1052
+		92, -- 1052
+		PALETTE.inkWash, -- 1052
+		0.76 * alpha, -- 1052
+		-1 -- 1052
+	) -- 1052
+	drawMistCurve( -- 1053
+		art, -- 1053
+		"banner_mist", -- 1053
+		cx, -- 1053
+		cy + 4, -- 1053
+		460 * spread, -- 1053
+		72, -- 1053
+		theme.accent, -- 1053
+		0.28 * alpha, -- 1053
+		0 -- 1053
+	) -- 1053
+	drawHairline( -- 1054
+		uiInkDraw, -- 1054
+		art, -- 1054
+		"banner_line", -- 1054
+		cx, -- 1054
+		cy - 16, -- 1054
+		320 * spread, -- 1054
+		PALETTE.silkLine, -- 1054
+		0.64 * alpha, -- 1054
+		false, -- 1054
+		2 -- 1054
+	) -- 1054
+	local sep = " · " -- 1057
+	local idx = (string.find(theme.titleZh, sep, nil, true) or 0) - 1 -- 1058
+	local dotCol = roomKey == "gate" and PALETTE.rouge or PALETTE.silkLine -- 1059
+	if theme.backdropKey ~= nil then -- 1059
+		texts:put( -- 1061
+			"lg", -- 1061
+			theme.titleZh, -- 1061
+			cx, -- 1061
+			cy + 14, -- 1061
+			toColor(PALETTE.textBright), -- 1061
+			0.5, -- 1062
+			0.5, -- 1062
+			"Center", -- 1062
+			1, -- 1062
+			alpha, -- 1062
+			0.1 -- 1062
+		) -- 1062
+	elseif idx > 0 then -- 1062
+		local leftPart = __TS__StringSlice(theme.titleZh, 0, idx) -- 1064
+		local rightPart = __TS__StringSlice(theme.titleZh, idx + #sep) -- 1065
+		local lw = visualTextWidth(leftPart, 42) -- 1066
+		local rw = visualTextWidth(rightPart, 42) -- 1067
+		local dotGap = 28 -- 1068
+		local totalW = lw + rw + dotGap -- 1069
+		local leftEdge = cx - totalW * 0.5 -- 1070
+		local dotX = leftEdge + lw + dotGap * 0.5 -- 1071
+		texts:put( -- 1073
+			"banner", -- 1073
+			leftPart, -- 1073
+			leftEdge, -- 1073
+			cy + 14, -- 1073
+			toColor(PALETTE.textBright), -- 1073
+			0, -- 1073
+			0.5, -- 1073
+			"Left", -- 1073
+			2, -- 1073
+			alpha, -- 1073
+			0.1 -- 1073
+		) -- 1073
+		drawBlossomDot( -- 1074
+			uiInkDraw, -- 1074
+			art, -- 1074
+			"banner_mid_dot", -- 1074
+			dotX, -- 1074
+			cy + 12, -- 1074
+			11, -- 1074
+			dotCol, -- 1074
+			0.92 * alpha, -- 1074
+			4 -- 1074
 		) -- 1074
-	end -- 1074
-	texts:put( -- 1076
-		"xs", -- 1076
-		(theme.actCode .. "  ·  ") .. theme.volumeTagZh, -- 1076
-		cx, -- 1076
-		cy - 34, -- 1076
-		toColor(PALETTE.textMid), -- 1076
-		0.5, -- 1076
-		0.5, -- 1076
-		"Center", -- 1076
-		2.2, -- 1076
-		0.82 * alpha, -- 1076
-		0.08 -- 1076
-	) -- 1076
-end -- 1027
-return ____exports -- 1027
+		texts:put( -- 1075
+			"banner", -- 1075
+			rightPart, -- 1075
+			dotX + dotGap * 0.5, -- 1075
+			cy + 14, -- 1075
+			toColor(PALETTE.textBright), -- 1075
+			0, -- 1075
+			0.5, -- 1075
+			"Left", -- 1075
+			2, -- 1075
+			alpha, -- 1075
+			0.1 -- 1075
+		) -- 1075
+	else -- 1075
+		texts:put( -- 1077
+			"banner", -- 1077
+			theme.titleZh, -- 1077
+			cx, -- 1077
+			cy + 14, -- 1077
+			toColor(PALETTE.textBright), -- 1077
+			0.5, -- 1077
+			0.5, -- 1077
+			"Center", -- 1077
+			3, -- 1077
+			alpha, -- 1077
+			0.1 -- 1077
+		) -- 1077
+	end -- 1077
+	texts:put( -- 1079
+		"xs", -- 1079
+		(theme.actCode .. "  ·  ") .. theme.volumeTagZh, -- 1079
+		cx, -- 1079
+		cy - 34, -- 1079
+		toColor(PALETTE.textMid), -- 1079
+		0.5, -- 1079
+		0.5, -- 1079
+		"Center", -- 1079
+		2.2, -- 1079
+		0.82 * alpha, -- 1079
+		0.08 -- 1079
+	) -- 1079
+end -- 1030
+return ____exports -- 1030

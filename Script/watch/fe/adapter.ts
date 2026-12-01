@@ -578,9 +578,14 @@ export function storyDiscoveryPoint(p: Play): DiscoveryPoint | undefined {
     const key = p.room.key;
     const x = p.player.x - p.ox;
     const floor = Math.abs(p.player.y) < 20;
-    if (key === "s2-drygoods" && p.run.props["s2_board"]?.broken === true && p.drygoodsBoardLift() === 0) {
-        return { id: "opt_shadowdisc", x: p.ox + 535, y: 66, depth: 12, keyTag: "E", label: "转动影戏盘",
-            urgent: false, ready: floor && x >= 470 && x <= 640, lines: ["OPT_SHADOWDISC"] };
+    if (key === "s2-drygoods" && p.run.props["s2_board"]?.broken === true) {
+        const turned = p.run.props["opt_shadowdisc"]?.broken === true;
+        return {
+            id: "opt_shadowdisc", x: p.ox + 730, y: 66, depth: 12, keyTag: "E",
+            label: turned ? "影戏盘 · 人影已合" : "转动影戏盘",
+            urgent: false, ready: !turned && floor && x >= 680 && x <= 800,
+            lines: ["OPT_SHADOWDISC", "OPT_SHADOWDISC_2", "OPT_SHADOWDISC_3"],
+        };
     }
     if (key === "outside") {
         return { id: "opt_shell", x: p.ox + 890, y: 48, keyTag: "E", label: "拨动贝壳风铃",
@@ -643,7 +648,8 @@ export function worldInteractionPoints(p: Play): InteractionPoint[] {
             const depth = b.depth === undefined ? 0 : (b.depth.min + b.depth.max) * 0.5;
             const center = (b.x0 + b.x1) * 0.5;
             if (kind === "open_board") {
-                add("s2_board", p.ox + DRYGOODS_WINDOW.x + DRYGOODS_WINDOW.width + 8, 64, -32, "拉绳放下窗板", mechanism === b);
+                add("s2_board", p.ox + DRYGOODS_WINDOW.x + DRYGOODS_WINDOW.width * 0.5,
+                    DRYGOODS_WINDOW.height + DRYGOODS_WINDOW.sill + 14, 0, "拉开布行门牌", mechanism === b);
             } else {
                 add(b.id ?? (kind + ":" + b.x0), center, b.y1 + 15, depth,
                     kind === "lower_curtain" ? "放下木帘" : "抬起门闩", mechanism === b);

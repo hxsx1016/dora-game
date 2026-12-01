@@ -301,6 +301,10 @@ export class StageRenderer {
         const theme = themeOf(p.room.key);
         this.drawFloors(fgDraw, assets, p, cam, theme);
         this.drawStairs(fgDraw, fgGlow, assets, p, cam, theme);
+        // 影戏盘投在墙上的暖光与人影要先于场景实体，让装卸面、立柱正常遮挡。
+        if (p.room.key === "s2-drygoods") {
+            this.drawShadowPlay(fgDraw, p, cam);
+        }
         this.drawSolids(fgDraw, fgGlow, assets, p, cam, theme, time, occlusion, fadeDt);
         if (p.room.key === "s3-archway") {
             this.drawArchwayAlley(fgDraw, fgGlow, p, cam, time);
@@ -664,55 +668,197 @@ export class StageRenderer {
         }
     }
 
+    /** 布行门牌：两柱一门板，未拉开时封住整条巷口；拉开后门板向右滑入柱后。 */
     private drawDrygoodsWindow(draw: DrawNode.Type, art: AssetSlotHost, p: Play, cam: CameraDirector,
         occlusion: DepthOcclusion, dt: number): void {
-        const window = DRYGOODS_WINDOW;
-        const x0 = p.ox + window.x;
-        const x1 = x0 + window.width;
+        const gate = DRYGOODS_WINDOW;
+        const x0 = p.ox + gate.x;
+        const x1 = x0 + gate.width;
         const left = cam.sx(x0);
         const right = cam.sx(x1);
         const n = cam.len(1);
-        if (right + n * 16 < 0 || left - n * 16 > cam.viewW) return;
-        // 正面与挡弹箱同在街侧窄带；牵绳在窗内，落板不换纵深位置。
-        const depth = p.boxes.find(b => b.id === "s2_board_cover")?.depth;
-        if (depth === undefined) return;
-        const foot = cam.sy(0, depth.min);
-        const layer = depthOrder(depth.min, 0);
+        if (right + n * 30 < 0 || left - n * 30 > cam.viewW) return;
+        const box = p.boxes.find(b => b.id === "s2_board");
+        // 门牌 sealsRoad：box.depth 为空，用整条路面的纵深来定位与遮挡。
+        const span = box?.depth ?? p.room.depth;
+        if (span === undefined) return;
+        const drawDepth = (span.min + span.max) * 0.5;
+        const foot = cam.sy(0, drawDepth);
+        const layer = depthOrder(drawDepth, 0);
         const cx = (left + right) * 0.5;
         const width = right - left;
-        const head = window.sill + window.height + window.lift;
-        const boardBottom = window.sill + p.drygoodsBoardLift();
-        // 石基、立柱和窗楣保持实心；只在板身确实遮住人物时淡化那块板。
-        const boardOpacity = occlusion.update("drygoods_shutter", {
-            x0, x1, y0: boardBottom, y1: boardBottom + window.height, depth,
-        }, p, dt);
-        const tint = Color(188, 174, 154, 255);
-        const masonry = Color(157, 165, 170, 255);
-        const boardY = foot + boardBottom * n;
+        const top = gate.sill + gate.height;
+        const open = p.run.props["s2_board"]?.broken === true;
+        const progress = open ? Math.max(0, Math.min(1, p.drygoodsBoardLift() / gate.lift)) : 0;
+        const boardX = cx + width * progress * 1.12;
+        const boardAlpha = 1 - progress * 0.86;
+        const boardTop = foot + top * n;
+        const boardBottom = foot + gate.sill * n;
+        const boardH = boardTop - boardBottom;
+        const occlDepth = { min: drawDepth - 16, max: drawDepth + 16 };
+        const boardOpacity = open
+            ? boardAlpha * occlusion.update("drygoods_gate", {
+                x0: boardX - width * 0.5, x1: boardX + width * 0.5,
+                y0: gate.sill, y1: top, depth: occlDepth,
+            }, p, dt)
+            : occlusion.update("drygoods_gate", { x0, x1, y0: gate.sill, y1: top, depth: occlDepth }, p, dt);
+        const darkWood = Color(74, 56, 42, 255);
 
-        draw.drawEllipse(Vec2(cx, foot + 2 * n), width * 0.64, 3 * n, Color(13, 14, 19, 126));
-        art.tryPlace("wall", "s2_window_plinth", cx, foot, width + 2 * window.jamb * n, window.sill * n,
-            { layer, color: masonry });
-        art.tryPlace("slab", "s2_window_sill", cx, foot + (window.sill - 5) * n, width + 18 * n, 5 * n,
-            { layer: layer + 3, color: masonry });
-        art.tryPlacePath("assets/art/props_ming.clip|window_board", "s2_window_shutter", cx, boardY,
-            width, window.height * n, { anchorY: 0, layer: layer + 1, opacity: boardOpacity, color: occlusionTint(boardOpacity, tint) });
-        for (const side of [-1, 1]) {
-            const px = (side < 0 ? left : right) + side * window.jamb * n * 0.5;
-            const key = side < 0 ? "s2_window_left" : "s2_window_right";
-            for (let segment = 0; segment < 3; segment++) {
-                const h = (head + 2) / 3;
-                art.tryPlace("fe_pillar_wood", key + "_" + segment, px, foot + h * segment * n,
-                    window.jamb * n, h * n + 0.5, { layer: layer + 2, color: tint });
+        draw.drawEllipse(Vec2(cx, foot + 2 * n), width * 0.7, 3.4 * n, Color(11, 12, 16, 140));
+        // 门槛石与两侧柱础，保证门板落地而不是悬空
+        art.tryPlace("slab", "s2_gate_threshold", cx, foot - 1 * n, width + 24 * n, 7 * n,
+            { layer, color: Color(126, 130, 134, 255) });
+        draw.drawRect(Rect(left - gate.jamb * n, foot, gate.jamb * 1.4 * n, 9 * n), Color(74, 80, 86, 255));
+        draw.drawRect(Rect(right - gate.jamb * 0.4 * n, foot, gate.jamb * 1.4 * n, 9 * n), Color(70, 76, 82, 255));
+
+        // 门板：竖板拼成的整扇木门；关着时封住净空，拉开后滑到右柱背后并淡出。
+        if (boardH > 2) {
+            const doorLeft = boardX - width * 0.5;
+            const planks = 5;
+            const plankW = width / planks;
+            const alpha = Math.round(255 * boardOpacity);
+            for (let i = 0; i < planks; i++) {
+                const shade = 0.9 + hash01(gate.x * 0.13 + i * 2.7) * 0.16;
+                const px = doorLeft + plankW * i;
+                fillVGradRect(draw, px, boardBottom, plankW + 0.7, boardH,
+                    Color(Math.round(58 * shade), Math.round(44 * shade), Math.round(33 * shade), alpha),
+                    Color(Math.round(132 * shade), Math.round(108 * shade), Math.round(82 * shade), alpha));
+                if (i > 0) {
+                    draw.drawSegment(Vec2(px, boardBottom + n), Vec2(px, boardTop - n), 0.8,
+                        Color(46, 35, 27, Math.round(200 * boardOpacity)));
+                }
+            }
+            // 上下两道横枨，把竖板勒成一扇门
+            for (const t of [0.14, 0.8] as const) {
+                const y = boardBottom + boardH * t;
+                const bh = Math.max(2.2, n * 4.2);
+                fillVGradRect(draw, doorLeft, y, width, bh,
+                    Color(60, 46, 35, Math.round(235 * boardOpacity)),
+                    Color(104, 83, 62, Math.round(235 * boardOpacity)));
+                draw.drawSegment(Vec2(doorLeft, y), Vec2(doorLeft + width, y), 0.7,
+                    Color(150, 124, 92, Math.round(150 * boardOpacity)));
+            }
+            // 门钉
+            for (let i = 0; i < planks; i++) {
+                const px = doorLeft + plankW * (i + 0.5);
+                for (const t of [0.24, 0.7] as const) {
+                    draw.drawCircle(Vec2(px, boardBottom + boardH * t), Math.max(0.8, 1.3 * n),
+                        Color(40, 34, 30, Math.round(230 * boardOpacity)));
+                }
+            }
+            draw.drawSegment(Vec2(doorLeft, boardBottom), Vec2(doorLeft + width, boardBottom), 0.9,
+                Color(38, 28, 21, alpha));
+            if (progress < 0.02) {
+                // 门板下缘的旧纸与污迹，只作近看细节
+                draw.drawSegment(Vec2(left + width * 0.06, boardBottom + boardH * 0.12),
+                    Vec2(right - width * 0.06, boardBottom + boardH * 0.12), 1.2, Color(196, 190, 174, 150));
             }
         }
-        art.tryPlace("fe_beam_wood", "s2_window_header", cx, foot + (head - 2) * n, width + 20 * n, 10 * n,
-            { layer: layer + 3, color: tint });
-        if (p.run.props["s2_board"]?.broken !== true) {
-            const ropeX = right + 8 * n;
-            draw.drawSegment(Vec2(ropeX, foot + (head - 6) * n), Vec2(ropeX, foot + 53 * n),
-                1.3 * n, Color(150, 121, 83, 235));
-            draw.drawEllipse(Vec2(ropeX, foot + 51 * n), 2.2 * n, 3.5 * n, Color(176, 149, 107, 255));
+
+        // 立柱与门楣压在门板之上，形成门洞
+        for (const side of [-1, 1]) {
+            const px = side < 0 ? left : right;
+            const key = side < 0 ? "s2_gate_post_l" : "s2_gate_post_r";
+            for (let segment = 0; segment < 3; segment++) {
+                const h = (top + 15) / 3;
+                art.tryPlace("fe_pillar_wood", key + "_" + segment, px, foot + h * segment * n,
+                    gate.jamb * n, h * n + 0.5, { layer: layer + 2, color: darkWood });
+            }
+        }
+        art.tryPlace("fe_beam_wood", "s2_gate_lintel", cx, foot + (top + 6) * n, width + 30 * n, 12 * n,
+            { layer: layer + 3, color: darkWood });
+        draw.drawSegment(Vec2(left, foot + (top + 6) * n), Vec2(right, foot + (top + 6) * n), 1, Color(116, 96, 74, 230));
+        if (progress < 0.02) {
+            // 门板中央的旧门环，提示这是能拉开的门
+            const ring = Vec2(cx + width * 0.28, boardTop - boardH * 0.58);
+            draw.drawCircle(ring, Math.max(1.6, 2.6 * n), Color(112, 100, 86, 220));
+            draw.drawCircle(ring, Math.max(0.9, 1.4 * n), Color(38, 34, 33, 240));
+            draw.drawSegment(Vec2(cx + width * 0.28, boardTop - boardH * 0.58),
+                Vec2(cx + width * 0.28, boardTop - boardH * 0.58 - 5 * n), 1.2, Color(92, 82, 72, 220));
+        }
+    }
+
+    /** 布行影戏盘：柜角小转盘 + 墙上的暖光与两道人影；转动后合拢，小满影子短暂迈进光里。 */
+    private drawShadowPlay(draw: DrawNode.Type, p: Play, cam: CameraDirector): void {
+        if (p.run.props["s2_board"]?.broken !== true) return;
+        const n = cam.len(1);
+        const on = p.shadowDiscOn || p.run.props["opt_shadowdisc"]?.broken === true;
+        const t = p.shadowDiscT;
+        const merge = on ? Math.max(0, Math.min(1, t / 1.2)) : 0;
+        const ease = merge * merge * (3 - 2 * merge);
+
+        // 墙面投影：转盘后亮起，合拢时最暖。
+        const wallX = cam.sx(p.ox + 860);
+        const wallFoot = cam.sy(42, 20);
+        const lit = on ? 0.55 + 0.45 * Math.min(1, t / 1.2) : 0.28;
+        fillRadialGlow(draw, wallX, wallFoot - 34 * n, 76 * n, 58 * n,
+            Color(255, 210, 152, Math.round(46 * lit)), Color(255, 182, 116, 0), 20);
+        fillRadialGlow(draw, wallX, wallFoot - 30 * n, 42 * n, 34 * n,
+            Color(255, 226, 178, Math.round(62 * lit)), Color(255, 198, 138, 0), 16);
+
+        // 地面上的两道长影，把人和墙连起来。
+        draw.drawEllipse(Vec2(wallX, wallFoot + 1.5 * n), 62 * n, 3 * n, Color(36, 26, 20, on ? 70 : 46));
+
+        // 两道人影：开转前左右错开，转后向中间合拢并肩。
+        const tallX = wallX - (54 - 24 * ease) * n;
+        const smallX = wallX + (56 - 26 * ease) * n;
+        const shade = on ? 142 : 116;
+        this.drawShadowFigure(draw, tallX, wallFoot, 78 * n, 1.0, Color(36, 26, 21, shade));
+        this.drawShadowFigure(draw, smallX, wallFoot, 54 * n, 0.92, Color(36, 26, 21, shade));
+
+        // 小满迈进光晕里试着站一下，旋即退出：合拢后短暂出现第三道小影。
+        let kidIn = 0;
+        if (on && t > 1.1 && t < 3.4) {
+            const u = (t - 1.1) / 2.3;
+            kidIn = u < 0.3 ? u / 0.3 : (u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1);
+        }
+        if (kidIn > 0.01) {
+            const kidX = wallX + (28 - 22 * kidIn) * n;
+            this.drawShadowFigure(draw, kidX, wallFoot, 44 * n, 0.9, Color(44, 29, 23, Math.round(128 * kidIn)));
+        }
+
+        this.drawShadowDisc(draw, cam.sx(p.ox + 730), cam.sy(0, 12), n, on, t);
+    }
+
+    /** 墙上的人影：头 + 袍身，脚底落在 foot 上。 */
+    private drawShadowFigure(draw: DrawNode.Type, x: number, foot: number, h: number,
+        scale: number, col: Color.Type): void {
+        const headR = Math.max(1.6, h * 0.105);
+        const shoulderY = foot - h + headR * 2.1;
+        const bodyW = Math.max(2.4, h * 0.23 * scale);
+        draw.drawCircle(Vec2(x, foot - h + headR), headR, col);
+        draw.drawPolygon([
+            Vec2(x - bodyW * 0.52, shoulderY),
+            Vec2(x + bodyW * 0.52, shoulderY),
+            Vec2(x + bodyW * 0.46, foot - h * 0.22),
+            Vec2(x + bodyW * 0.34, foot),
+            Vec2(x + bodyW * 0.06, foot),
+            Vec2(x - bodyW * 0.12, foot - h * 0.2),
+            Vec2(x - bodyW * 0.3, foot),
+            Vec2(x - bodyW * 0.58, foot),
+        ], col);
+    }
+
+    /** 柜角的纸影戏盘：木架、圆盘和转柄；转动后盘面透出暖光。 */
+    private drawShadowDisc(draw: DrawNode.Type, x: number, foot: number, n: number, on: boolean, t: number): void {
+        draw.drawEllipse(Vec2(x, foot + 1 * n), 15 * n, 2.6 * n, Color(9, 9, 12, 125));
+        draw.drawRect(Rect(x - 9 * n, foot - 8 * n, 18 * n, 8 * n), Color(70, 52, 39, 245));
+        draw.drawSegment(Vec2(x - 9 * n, foot - 8 * n), Vec2(x + 9 * n, foot - 8 * n), 1, Color(122, 98, 74, 225));
+        const cy = foot - 20 * n;
+        const r = 12 * n;
+        const spin = on ? Math.min(1, t / 1.2) : 0;
+        draw.drawCircle(Vec2(x, cy), r, Color(226, 208, 172, on ? 240 : 218));
+        draw.drawRing(Vec2(x, cy), r * 0.72, r * 0.98, Color(0, 0, 0, 0), 1.4, Color(72, 56, 42, 232));
+        for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2 + spin * Math.PI * 1.6;
+            draw.drawCircle(Vec2(x + Math.cos(ang) * r * 0.5, cy + Math.sin(ang) * r * 0.5),
+                Math.max(0.7, 1.1 * n), Color(88, 68, 50, 200));
+        }
+        draw.drawSegment(Vec2(x + r * 0.92, cy), Vec2(x + r * 1.5, cy + 4 * n), 1.4 * n, Color(94, 72, 52, 240));
+        draw.drawCircle(Vec2(x + r * 1.5, cy + 4 * n), Math.max(1, 1.6 * n), Color(58, 44, 33, 245));
+        if (on) {
+            fillRadialGlow(draw, x, cy, r * 1.9, r * 1.9,
+                Color(255, 214, 156, Math.round(18 + 10 * Math.min(1, t / 1.2))), Color(255, 192, 124, 0), 16);
         }
     }
 
@@ -1831,6 +1977,12 @@ export class StageRenderer {
             return;
         }
 
+        // 候检木栏：立帖、两道横杆与风化细部，不把一张木栅贴图横拉成整条木板
+        if (solid.art === "fence") {
+            this.drawWoodFence(draw, cam.len(1), solid, left, right, base, top, capHeight, opacity);
+            return;
+        }
+
         if (solid.art === "gate_post" && depth.min > LANE_DEPTH.middle) {
             assets.tryPlace("slab", "gate_sill_" + solid.x, center, cam.sy(solid.y, LANE_DEPTH.middle - 6),
                 width + cam.len(34), cam.len(12), { layer: 1, color: Color(180, 169, 150, 255) });
@@ -1916,7 +2068,7 @@ export class StageRenderer {
         }
 
         // 通用等比平铺（按贴图固有长宽比拆分列与行，最大失真控制在 ~1.35× 内，同时保留 key 兼容 verify-depth.lua）
-        const natAR = slot === "fence" ? 3.53 : (slot === "cover_wood" ? 2.52 : (slot === "cover_stone" ? 2.29 : 1.52));
+        const natAR = slot === "cover_wood" ? 2.52 : (slot === "cover_stone" ? 2.29 : 1.52);
         const cols = slot === "wall"
             ? Math.max(1, Math.min(10, Math.round(solid.w / 72)))
             : Math.max(1, Math.min(10, Math.round((solid.w / Math.max(1, solid.h)) / natAR)));
@@ -1965,6 +2117,96 @@ export class StageRenderer {
         }
     }
 
+    /** 明代候检木栏：木帖落进夯土地面，两道横杆与风蚀缺口，透出后景。 */
+    private drawWoodFence(
+        draw: DrawNode.Type,
+        unit: number,
+        solid: SolidSpec,
+        left: number, right: number,
+        base: number, top: number, capH: number, opacity: number,
+    ): void {
+        const n = unit;
+        const width = right - left;
+        const h = Math.max(6, top - base);
+        const railH = Math.max(2, n * 6.2);
+        const postW = Math.max(3, n * 5.6);
+        const posts = Math.max(2, Math.round(width / Math.max(10, n * 54)) + 1);
+        const railA = base + h * 0.58;
+        const railB = base + h * 0.84;
+        const dark = (c: number, a = 1): Color.Type => Color(
+            Math.round(40 * c), Math.round(31 * c), Math.round(24 * c), Math.round(255 * a * opacity));
+        const light = (c: number, a = 1): Color.Type => Color(
+            Math.round(78 * c), Math.round(61 * c), Math.round(46 * c), Math.round(255 * a * opacity));
+        const rim = (c: number, a = 1): Color.Type => Color(
+            Math.round(110 * c), Math.round(90 * c), Math.round(68 * c), Math.round(255 * a * opacity));
+
+        // 木帖落影：只在柱脚压一点，不铺整条深色带
+        for (let i = 0; i < posts; i++) {
+            const px = posts === 1 ? left + width * 0.5 : left + width * i / (posts - 1);
+            draw.drawEllipse(Vec2(px, base + n * 1.4), n * 7, n * 2.0, Color(9, 10, 13, Math.round(88 * opacity)));
+        }
+
+        // 两道横杆先穿透所有柱间，再压柱面，读作同一排木栏
+        const bays = posts - 1;
+        for (let i = 0; i < bays; i++) {
+            const x0 = left + width * i / bays;
+            const x1 = left + width * (i + 1) / bays;
+            for (const [y, shade] of [[railA, 1], [railB, 0.94]] as const) {
+                fillVGradRect(draw, x0, y, x1 - x0, railH,
+                    dark(shade * 0.92), light(shade * 0.9));
+                draw.drawRect(Rect(x0, y + railH * 0.62, x1 - x0, railH * 0.34), light(shade, 0.55));
+                draw.drawSegment(Vec2(x0, y), Vec2(x1, y), 0.8, rim(shade, 0.75));
+                draw.drawSegment(Vec2(x0, y + railH * 0.98), Vec2(x1, y + railH * 0.98), 0.7, dark(shade * 0.8));
+                // 风蚀与木纹：短缝、浅裂
+                let gx = x0 + n * (7 + hash01(solid.x + i * 3.7 + y) * 10);
+                while (gx < x1 - n * 5) {
+                    if (hash01(gx * 0.7 + i) > 0.55) {
+                        draw.drawSegment(Vec2(gx, y + railH * 0.2), Vec2(gx + n * (4 + hash01(gx) * 9), y + railH * 0.24),
+                            0.6, dark(0.7, 0.7));
+                    }
+                    gx += n * (16 + hash01(gx * 1.3) * 22);
+                }
+            }
+        }
+
+        // 立柱：收分木帖、柱头斜面、柱脚石与苔痕
+        for (let i = 0; i < posts; i++) {
+            const px = posts === 1 ? left + width * 0.5 : left + width * i / (posts - 1);
+            const shade = 0.9 + hash01(solid.x * 0.11 + i * 2.3) * 0.18;
+            const leak = hash01(solid.x + i * 7.9) > 0.82 ? 0.72 : 1;
+            const postTop = top + n * (4.2 + hash01(i * 5.1) * 1.6);
+            fillVGradRect(draw, px - postW * 0.5, base, postW, postTop - base,
+                dark(shade * leak), light(shade * leak));
+            draw.drawSegment(Vec2(px - postW * 0.5, base), Vec2(px - postW * 0.5, postTop), 0.7, dark(0.65));
+            draw.drawSegment(Vec2(px + postW * 0.5 - 0.5, base), Vec2(px + postW * 0.5 - 0.5, postTop), 0.7, rim(shade, 0.8));
+            // 柱头：略斜的削角面
+            draw.drawPolygon([
+                Vec2(px - postW * 0.55, postTop),
+                Vec2(px + postW * 0.55, postTop),
+                Vec2(px + postW * 0.34, postTop + n * 2.2),
+                Vec2(px - postW * 0.34, postTop + n * 1.5),
+            ], light(shade * 1.06));
+            draw.drawSegment(Vec2(px - postW * 0.34, postTop + n * 1.5), Vec2(px + postW * 0.34, postTop + n * 2.2),
+                0.7, rim(shade, 0.7));
+            // 柱脚石墩
+            draw.drawRect(Rect(px - postW * 0.78, base - n * 0.6, postW * 1.56, n * 2.4), dark(0.66));
+            draw.drawSegment(Vec2(px - postW * 0.78, base + n * 1.8), Vec2(px + postW * 0.78, base + n * 1.8), 0.7, rim(0.7, 0.55));
+            if (hash01(i * 3.3 + solid.x) > 0.4) {
+                draw.drawEllipse(Vec2(px + postW * 0.3, base + n * 0.8), n * 2.4, n * 1.1,
+                    Color(56, 72, 54, Math.round(110 * opacity)));
+            }
+            // 木纹
+            draw.drawSegment(Vec2(px - postW * 0.12, base + n * 3), Vec2(px - postW * 0.18, postTop - n * 3),
+                0.6, dark(0.62, 0.85));
+        }
+
+        // 顶部沿口加深，提示这条欄只是半身高的实体
+        draw.drawSegment(Vec2(left, base), Vec2(right, base), 1.0, dark(0.55, 0.9));
+        if (capH > 1) {
+            fillVGradRect(draw, left, top, width, Math.min(capH, n * 4), light(0.9, 0.55), light(1.0, 0.25));
+        }
+    }
+
     private drawCoverBlock(
         fgDraw: DrawNode.Type,
         fgGlow: DrawNode.Type,
@@ -1972,8 +2214,13 @@ export class StageRenderer {
         x0: number, y0: number, sw: number, sh: number,
         s: SolidSpec, p: Play, theme: RoomTheme,
     ): void {
+        if (s.art === "fence") {
+            // 像素房间没有纵深，用栏高反推像素单位，保持同样的立柱与横杆比例。
+            this.drawWoodFence(fgDraw, Math.max(0.8, sh / 28), s, x0, x0 + sw, y0, y0 + sh, 0, 1);
+            return;
+        }
         const slot = coverArt(s);
-        const natAR = slot === "fence" ? 3.53 : (slot === "cover_wood" ? 2.52 : (slot === "cover_stone" ? 2.29 : 1.52));
+        const natAR = slot === "cover_wood" ? 2.52 : (slot === "cover_stone" ? 2.29 : 1.52);
         const cols = Math.max(1, Math.min(8, Math.round((s.w / Math.max(1, s.h)) / natAR)));
         const tileW = sw / cols;
         let placed = false;

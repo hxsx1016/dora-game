@@ -66,7 +66,7 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D04: { id: "D04", who: "周戍", text: "瞧我。……好了，跟上。", duration: 2.4 },
 
     // ── S2 布行与外檐 ──
-    D05: { id: "D05", who: "小满", text: "窗上那块木板……好像能落下来。", duration: 2.8 },
+    D05: { id: "D05", who: "小满", text: "巷口那块门板……好像能拉开。", duration: 2.8 },
     D42: { id: "D42", who: "周戍", text: "别听外头。跟着我走。", duration: 2.4 },
 
     // ── S3 牌楼后巷 ──
@@ -153,6 +153,8 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     // ── 可选环境发现（静谧不阻塞，补齐六处完整收束） ──
     OPT_PINWHEEL: { id: "OPT_PINWHEEL", who: "", text: "缺了一角的纸风车在墙影里旋成完整一圈，她伸指虚追半下便快步跟回兄长身侧。", duration: 3.4 },
     OPT_SHADOWDISC: { id: "OPT_SHADOWDISC", who: "", text: "影戏盘轻轻一转，墙上原本错开的两道人影缓缓合到了一处，并肩而立。", duration: 3.4 },
+    OPT_SHADOWDISC_2: { id: "OPT_SHADOWDISC_2", who: "小满", text: "我站进去，影子就跟我一样高。", duration: 2.6 },
+    OPT_SHADOWDISC_3: { id: "OPT_SHADOWDISC_3", who: "周戍", text: "嗯。记住这个高度。", duration: 2.2 },
     OPT_SHELL: { id: "OPT_SHELL", who: "", text: "盐棚檐角的贝壳风铃随海风轻碰出两声脆响，像极了城门那两下暗号。", duration: 3.4 },
     OPT_NEEDLEBOX: { id: "OPT_NEEDLEBOX", who: "", text: "织房半开的窗台下放着旧针线匣，油灯暖黄的火苗静静照着半匹未织完的麻布。", duration: 3.4 },
     OPT_HOLLOW: { id: "OPT_HOLLOW", who: "", text: "拨开老松树洞口的干叶，里头安稳蜷着几枚干松果，风声在这里轻了一半。", duration: 3.2 },

@@ -86,6 +86,8 @@ export class ActorsRenderer {
     private hitUntil = -1;
     private throwUntil = -1;
     private shotUntil = -1;
+    /** 上一次绘制时每个敌人的世界 X，用来判断是否在走，好切 HD 步行帧。 */
+    private enemyLastX: number[] = [];
 
     reset(p: Play): void {
         this.slideDust = [];
@@ -104,6 +106,7 @@ export class ActorsRenderer {
         this.hitUntil = -1;
         this.throwUntil = -1;
         this.shotUntil = -1;
+        this.enemyLastX = [];
     }
 
     /** 按已经走过的距离更新步态，镜头和重新渲染均不改变跑步节奏。 */
@@ -637,7 +640,11 @@ export class ActorsRenderer {
         const by = cam.sy(e.y, depth);
         const H = cam.len(e.h);
         const W = cam.len(e.w);
-        const f = p.player.x >= e.x ? 1 : -1;
+        // 死亡后定格在最后一次存活时的朝向，不随玩家绕到另一侧而翻转。
+        const f = e.alive ? (p.player.x >= e.x ? 1 : -1) : (e.facing ?? 1);
+        if (e.alive) {
+            e.facing = f;
+        }
 
         // 试射靶（escort3 工台靶位）：采用 props_ming.clip|target_dummy 明代草束木靶精灵，零线段拼接
         if (e.kind === "target") {
@@ -671,75 +678,44 @@ export class ActorsRenderer {
         }
 
         const enemyLayer = p.room.depth === undefined ? 3 : depthOrder(depth, 3);
-        // Phase 3 三类精英倭寇专属像素精灵（盾手 / 破障斧手 / 朱缨头领），彻底替换几何方块盾与多边形斧粘贴
-        if (e.alive && e.hitT <= 0) {
-            let extraClip = "";
-            let extraAnchorX = 0.5;
-            let extraHeight = H * 0.96;
-            let extraTint = Color(255, 255, 255, 255);
-            if (e.kind === "shield" && (e.shieldHp ?? 0) > 0) {
-                extraClip = e.warnT > 0 ? "enemy_shield_aim" : "enemy_shield_idle";
-                extraAnchorX = e.warnT > 0 ? 0.45 : 0.50;
-                extraHeight = H * 0.94;
-                if ((e.shieldHp ?? 2) <= 1) {
-                    extraTint = Color(234, 198, 178, 255);
-                }
-            } else if (e.kind === "breaker") {
-                const swing = (e.swingT ?? 0) > 0 || e.warnT > 0;
-                extraClip = swing ? "enemy_breaker_aim" : "enemy_breaker_idle";
-                extraAnchorX = swing ? 0.52 : 0.38;
-                extraHeight = H * (swing ? 0.98 : 0.94);
-            } else if (e.kind === "leader") {
-                extraClip = e.warnT > 0 ? "enemy_leader_aim" : "enemy_leader_idle";
-                extraAnchorX = e.warnT > 0 ? 0.38 : 0.44;
-                extraHeight = H * 1.00;
+
+        // 敌人改用主角同一套 HD 像素骨架（actors-enemy-hd，暖褐配色），
+        // 盾、斧、朱缨仍由 drawEnemyArchetypeGear 叠加，保持单位辨识度。
+        if (!e.alive) {
+            // 倒地：预制的趴卧帧，身体下缘直接贴地；朝向沿用死亡前最后一帧。
+            if (assets.tryPlace("enemy_hd_down", "actor_enemy_" + index, cx, by, W, H * 0.27, {
+                facing: f, opacity: 0.9, layer: enemyLayer, color: Color(214, 204, 192, 255),
+            })) {
+                fgDraw.drawEllipse(Vec2(cx, by + 1), W * 0.9, 3.4, Color(12, 11, 13, 150));
+                return;
             }
-            if (extraClip !== "" && assets.tryPlacePath(
-                "assets/art/actors_extra.clip|" + extraClip,
-                "actor_enemy_" + index,
-                cx,
-                by,
-                W * 1.8,
-                extraHeight,
-                {
-                    anchorX: extraAnchorX,
-                    anchorY: 0,
-                    preserveAspect: true,
-                    facing: f,
-                    color: extraTint,
-                    layer: enemyLayer,
-                },
-            )) {
+        } else {
+            const lastX = this.enemyLastX[index];
+            const moving = lastX !== undefined && Math.abs(e.x - lastX) > 0.45;
+            this.enemyLastX[index] = e.x;
+            let slot: AssetSlotKey = "enemy_hd_idle";
+            let frame = 0;
+            if (e.hitT > 0) {
+                slot = "enemy_hd_hit";
+            } else if (e.warnT > 0 && (e.kind === "gunner" || e.kind === "leader" || e.kind === undefined)) {
+                slot = "enemy_hd_fire";
+            } else if (moving) {
+                slot = "enemy_hd_run";
+                frame = Math.floor(this.animTime * 9) % 2;
+            }
+            const tint = e.kind === "leader"
+                ? Color(255, 226, 214, 255)
+                : (e.kind === "shield" ? Color(240, 234, 226, 255) : Color(255, 255, 255, 255));
+            if (assets.tryPlace(slot, "actor_enemy_" + index, cx, by, W, H, {
+                facing: f, frame, layer: enemyLayer, color: tint,
+            })) {
                 fgDraw.drawEllipse(Vec2(cx, by + 1), W * 0.58, 3.8, Color(12, 11, 13, 145));
-                if (e.kind === "breaker" && (e.swingT ?? 0) > 0) {
-                    fgGlow.drawArc(Vec2(cx + f * cam.len(10), by + H * 0.56), cam.len(18), f > 0 ? -40 : 140, f > 0 ? 50 : 230, 1.8, toColor(PALETTE.rouge, 195));
-                }
+                this.drawEnemyArchetypeGear(fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, enemyLayer + 1);
                 if (e.warnT > 0) {
                     this.drawEnemyWarning(fgGlow, e, p, cam, f);
                 }
                 return;
             }
-        }
-
-        let slot: AssetSlotKey = "enemy_idle";
-        if (!e.alive) {
-            slot = "enemy_down";
-        } else if (e.hitT > 0) {
-            slot = "enemy_hit";
-        } else if (e.warnT > 0) {
-            slot = "enemy_aim";
-        }
-        const height = e.alive ? H : H * 0.24;
-        if (assets.tryPlace(slot, "actor_enemy_" + index, cx, by, W, height, {
-            facing: f, opacity: e.alive ? 1 : 0.78, layer: enemyLayer,
-        })) {
-            if (e.alive) {
-                this.drawEnemyArchetypeGear(fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, enemyLayer + 1);
-                if (e.warnT > 0) {
-                    this.drawEnemyWarning(fgGlow, e, p, cam, f);
-                }
-            }
-            return;
         }
 
         if (!e.alive) {

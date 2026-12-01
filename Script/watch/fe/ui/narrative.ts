@@ -230,20 +230,23 @@ export class NarrativeRenderer {
         }
 
         if (key === "s2-drygoods") {
-            const boardReleased = p.run.props["s2_board"]?.broken === true;
-            const boardOpen = boardReleased && p.drygoodsBoardLift() === 0;
-            if (!boardReleased && p.run.route === "drygoods" && px >= ox + 290 && px <= ox + 520) {
+            const gateOpen = p.run.props["s2_board"]?.broken === true;
+            if (!gateOpen && px >= ox + 440 && px <= ox + 700) {
                 this.triggerOnce("s2_hint_board", ["D05"]);
             }
-            if (boardOpen && !this.lastS2BoardOpen) {
+            if (gateOpen && !this.lastS2BoardOpen) {
                 this.showMuteCaption("boardDrop", 2.0);
                 this.triggerOnce("s2_board_drop", ["D42"], true);
             }
-            // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
+            // 可选发现 02：布行影戏盘（门板拉开后在柜角附近按 E，零阻塞）
             if (interactPressed && discovery?.ready) {
+                if (discovery.id === "opt_shadowdisc") {
+                    // 先推进场景里的人和光，再播台词；不是只弹一行旁白。
+                    p.turnShadowDisc();
+                }
                 this.triggerOnce(discovery.id, discovery.lines, true);
             }
-            this.lastS2BoardOpen = boardOpen;
+            this.lastS2BoardOpen = gateOpen;
             return;
         }
 

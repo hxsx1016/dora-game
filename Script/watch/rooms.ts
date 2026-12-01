@@ -1137,11 +1137,12 @@ export const S1_CROSSROAD: RoomSpec = {
     campaign: { chapter: "S", act: 1, budget: 210, goal: "reach_exit", next: "s2-drygoods", exitX: 1500, checkpoint: 1 },
 };
 
+/** 布行门牌：整条巷口的一道木门板，拉开前不能通过。 */
 export const DRYGOODS_WINDOW = {
-    x: 600, width: 80, sill: 22, height: 58, lift: 52, dropTicks: 14, jamb: 8,
+    x: 560, width: 116, sill: 6, height: 106, lift: 112, dropTicks: 12, jamb: 10,
 };
 
-/** S2：外檐与布行两路同通牌楼。布行从内侧牵绳放下窗板。 */
+/** S2：外檐与布行两路同通牌楼，但都要先拉开挡在巷口的布行门牌。 */
 export const S2_DRYGOODS: RoomSpec = {
     key: "s2-drygoods",
     name: "S2 · 布行与外檐",
@@ -1163,27 +1164,17 @@ export const S2_DRYGOODS: RoomSpec = {
             x: 460, w: 100, h: 48, y: 0, label: "薄木摊挡 460–560 · 高 48", lanes: ["middle", "upper"],
             art: "thin_wood", id: "s2_wood", breakable: { kind: "thin_wood", hp: 2, wedgeHp: 1 },
         },
-        { x: 700, w: 120, h: 32, y: 0, label: "转角装卸面 700–820 · 高 32", lanes: ["middle"] },
+        { x: 800, w: 140, h: 32, y: 0, label: "转角装卸面 800–940 · 高 32", lanes: ["middle"] },
         { x: 340, w: 120, h: 44, y: 0, label: "布行柜台 340–460 · 高 44", lanes: ["upper"], art: "cover_wood" },
         {
-            x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: 8, y: 40, label: "窗内牵绳", lanes: ["upper"],
-            id: "s2_board", passable: true, soft: true, interact: { kind: "open_board", reach: 46 },
+            x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: DRYGOODS_WINDOW.height + DRYGOODS_WINDOW.sill,
+            y: 0, label: "布行门牌 · 挡住巷口", id: "s2_board", sealsRoad: true,
+            art: "board", interact: { kind: "open_board", reach: 58 },
         },
-        {
-            x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: DRYGOODS_WINDOW.height, y: DRYGOODS_WINDOW.sill,
-            label: "落下的布行窗板", lanes: ["lower"],
-            art: "board", id: "s2_board_cover", soft: true, hidden: true,
-        },
-        { x: DRYGOODS_WINDOW.x, w: DRYGOODS_WINDOW.width, h: DRYGOODS_WINDOW.sill, y: 0,
-            label: "布行青砖窗基", id: "s2_window_base", lanes: ["lower"], art: "wall" },
-        { x: DRYGOODS_WINDOW.x - DRYGOODS_WINDOW.jamb, w: DRYGOODS_WINDOW.jamb, h: 132, y: 0,
-            label: "布行左窗柱", id: "s2_window_left", lanes: ["lower"], art: "cover_wood" },
-        { x: DRYGOODS_WINDOW.x + DRYGOODS_WINDOW.width, w: DRYGOODS_WINDOW.jamb, h: 132, y: 0,
-            label: "布行右窗柱", id: "s2_window_right", lanes: ["lower"], art: "cover_wood" },
         { x: 1560, w: 30, h: 150, y: 0, label: "牌楼左柱", lanes: ["lower", "upper"], art: "gate_post" },
         { x: 1700, w: 30, h: 150, y: 0, label: "牌楼右柱", lanes: ["lower", "upper"], art: "gate_post" },
     ],
-    zones: [{ x0: 640, x1: 1300, y: 0, h: 150, tint: 1, label: "转角装卸面交火 700–1200" }],
+    zones: [{ x0: 700, x1: 1300, y: 0, h: 150, tint: 1, label: "转角装卸面交火 800–1200" }],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [],
     cart: NO_CART,
@@ -1193,16 +1184,17 @@ export const S2_DRYGOODS: RoomSpec = {
         { x: 1140, y: 0, h: 84, depth: 0, label: "破障手 1140", kind: "breaker", drop: "wedge" },
     ],
     marks: [
-        { x: 640, y: 0, kind: 1, label: "窗板后等待位 640" },
-        { x: 900, y: 0, kind: 0, label: "后仓汇合口 900" },
+        { x: 700, y: 0, kind: 1, label: "门板后等待位 700" },
+        { x: 980, y: 0, kind: 0, label: "后仓汇合口 980" },
         { x: 1740, y: 0, kind: 0, label: "牌楼出口 1740" },
     ],
     dims: [
         { x0: 100, x1: 124, text: "檐柱 24" },
         { x0: 460, x1: 560, text: "摊挡 100" },
-        { x0: 700, x1: 820, text: "装卸面 120" },
+        { x0: 560, x1: 676, text: "门牌 116" },
+        { x0: 800, x1: 940, text: "装卸面 140" },
     ],
-    companion: { waitX: 640, waitDepth: 32, joinX: 900, followAfter: "open_board" },
+    companion: { waitX: 700, waitDepth: 32, joinX: 980, followAfter: "open_board" },
     campaign: { chapter: "S", act: 2, budget: 390, goal: "reach_exit", next: "s3-archway", exitX: 1740, checkpoint: 2 },
 };
 

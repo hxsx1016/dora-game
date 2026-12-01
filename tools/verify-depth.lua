@@ -202,6 +202,23 @@ do
 end
 
 do
+    -- 十字街柜台占下/中两档：跟随的小满应换到上档绕过，而不是跳上台面。
+    local play = new(gameplay.Play, rooms.S1_CROSSROAD)
+    local input = new(Input)
+    play.enemies = {}
+    play.player.x, play.player.depth = play.ox + 760, lanes.middle
+    play.partner.x, play.partner.depth = play.ox + 300, lanes.lower
+    local maxY = 0
+    for _ = 1, 300 do
+        play:update(gameplay.STEP, input)
+        maxY = math.max(maxY, play.partner.y)
+    end
+    check("companion walks around the counter without climbing it",
+        play.partner.x > play.ox + 600 and maxY < 0.5 and near(play.partner.y, 0),
+        string.format("x=%.1f maxY=%.2f depth=%.1f", play.partner.x - play.ox, maxY, play.partner.depth))
+end
+
+do
     local play = new(gameplay.Play, rooms.GATE_ROOM)
     local input = new(Input)
     local gate = play.room.story.gate

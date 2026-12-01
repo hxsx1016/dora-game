@@ -135,38 +135,46 @@ end
 -- ---------------------------------------------------------------- 4. S1–C2 恐惧安抚 + S2 窗板隐藏 + withOrigin
 do
 	local r = runmod.createRun(20261127, "official", runmod.createArchive())
+	r.route = "drygoods"
 	local ps2 = new(playmod.Play, rooms.S2_DRYGOODS, nil, r)
-	local board = nil
+	local gate = nil
 	for _, b in ipairs(ps2.boxes) do
-		if b.id == "s2_board_cover" then board = b end
+		if b.id == "s2_board" then gate = b end
 	end
-	check("4.1 S2 窗板掩体 s2_board_cover 初始 hidden=true", board ~= nil and board.hidden == true)
+	check("4.1 S2 门牌初始封住巷口", gate ~= nil and gate.broken ~= true and ps2.run.joined == false)
 
 	local window = rooms.DRYGOODS_WINDOW
 	local release = makeInput()
-	-- Across the window opening, not through one of its side posts.
-	local coverRay = {x = ps2.ox + window.x + window.width * 0.5, y = window.sill + 18,
-		dx = 0, dy = 0, depth = 0, dDepth = -1}
-	local function hitsPanel()
-		local hit = ps2:raycastSolid(coverRay)
-		return hit.box == board
+	-- 沿巷子横向穿过门洞：关着时应被门板挡下（下档不被薄木摊挡遮住）。
+	local gateRay = {x = ps2.ox + window.x - 60, y = 40, dx = 1, dy = 0, depth = -32, dDepth = 0}
+	local function hitsGate()
+		local hit = ps2:raycastSolid(gateRay)
+		return hit.box == gate
 	end
 	ps2.enemies = {}
-	ps2.player.x, ps2.player.depth = ps2.ox + window.x + 20, 0
+	ps2.player.x, ps2.player.depth = ps2.ox + window.x - 40, -32
+	check("4.1a 未拉门牌前挡弹并封住通路", ps2:canOpenDrygoodsGate() and hitsGate() and ps2.run.joined == false)
+	-- 关着时持续向右走，应停在门板近侧，不能穿到地图另一端。
+	local walk = makeInput()
+	walk.moveX = 1
+	for _ = 1, 180 do ps2:update(DT, walk) end
+	check("4.1a2 关门时玩家被门板挡在近侧",
+		ps2.player.x + ps2.player.w / 2 <= gate.x0 + 1 and ps2.player.x < ps2.ox + window.x + window.width,
+		string.format("px=%.1f gate=%.1f", ps2.player.x - ps2.ox, gate.x0 - ps2.ox))
+	walk.moveX = 0
+	ps2.player.x, ps2.player.depth = ps2.ox + window.x + window.width + 40, 0
+	check("4.1b 门牌在另一侧同样可拉开", ps2:canOpenDrygoodsGate())
 	release.interact.pressed = true
 	ps2:update(DT, release)
-	check("4.1a 街侧按 E 不会误触窗内牵绳", not ps2:canLowerDrygoodsBoard() and board.hidden and not hitsPanel())
-	ps2.player.depth = 28
-	ps2.run.joined = false
-	check("4.1b 窗内可拉绳", ps2:canLowerDrygoodsBoard())
-	ps2:update(DT, release)
 	release.interact.pressed = false
-	check("4.1c 松绳后同一窗板从高处落下，小满暂不离开等待位", not ps2.run.joined and not board.hidden and not hitsPanel()
-		and board.y0 == window.sill + window.lift and ps2:drygoodsBoardLift() == window.lift)
+	check("4.1c 拉开后门洞放行，小满跟上", gate.broken == true and not hitsGate() and ps2.run.joined == true)
 	for _ = 1, window.dropTicks do ps2:update(DT, release) end
 	local restored = new(playmod.Play, rooms.S2_DRYGOODS, nil, r)
-	check("4.1d 窗板落稳才遮住窗洞，切回不重播",
-		hitsPanel() and board.y0 == window.sill and ps2.run.joined and restored:drygoodsBoardLift() == 0)
+	check("4.1d 重新进入时门牌保持拉开，读档不重播", restored:drygoodsBoardLift() == window.lift
+		and not (function()
+			for _, b in ipairs(restored.boxes) do if b.id == "s2_board" then return b.broken ~= true end end
+			return true
+		end)())
 
 	local ps1 = new(playmod.Play, rooms.S1_CROSSROAD, nil, r)
 	ps1.escort.fear = 3; ps1.escort.state = "frozen"

@@ -303,6 +303,8 @@ export interface Enemy {
     awake?: boolean;
     /** 小队编号，留给侧线带队者。 */
     squad?: number;
+    /** 最后一次存活时的朝向；死亡后定格，倒地图像不再随玩家位置翻转。 */
+    facing?: number;
 }
 
 export interface Camera {
@@ -493,6 +495,10 @@ export class Play {
     partnerLaneHold = 0;
     /** 本拍被掩体或蹲伏挡下的提示，给 HUD 用。 */
     coveredFlash = 0;
+    /** 布行影戏盘是否已转动；转后墙上两道人影合拢并留一盏暖光。 */
+    shadowDiscOn = false;
+    /** 影戏盘转动后经过的秒数，驱动人影合拢与小满影子迈进光里。 */
+    shadowDiscT = 0;
     /** 本步是否「贴住掩体且按着 Shift」；HUD 与姿态都读它，别处不要再各算一遍。 */
     coverHug = false;
     /** 本步是否贴得住掩体（还没按 Shift 也算），用来提示「按住 Shift」。 */
@@ -1466,6 +1472,11 @@ export class Play {
             return;
         }
         this.roomStartTick = this.run.ticks;
+        // 影戏盘已转过：重进布行时人影保持合拢，不再重播小满影子那一小段。
+        if (this.run.props["opt_shadowdisc"]?.broken === true) {
+            this.shadowDiscOn = true;
+            this.shadowDiscT = 99;
+        }
         // S1 是共同起点：小满当拍就在队尾，A 线全程带着走。
         if (wr.key === "s1-crossroad" || wr.key === "escort1" || wr.key === "escort2" || wr.key === "escort3"
             || wr.key === "escort4" || wr.key === "escort5") {
@@ -1901,6 +1912,10 @@ export class Play {
         }
 
         this.ticks += 1;
+        // 影戏盘的小段演出计时：合拢约 1.2 秒，小满影子在第 1.1–3.4 秒间迈进再退出。
+        if (this.shadowDiscOn && this.shadowDiscT < 5) {
+            this.shadowDiscT += dt;
+        }
         // 保护按「可控模拟拍」走，暂停期间不递减：从暂停里回来时，
         // 剩余保护应当还是离开时那么多，而不是被墙钟吃掉。
         if (this.invulnT > 0) {
@@ -2248,29 +2263,37 @@ export class Play {
         }
         a.crouch = this.escort.crouchPose;
         a.h = a.crouch ? CHILD_CROUCH_H : CHILD_H;
-        if (!this.escort.stopped) {
-            const targetDepth = this.escort.state === "follow" ? p.depth : 0;
-            const previousDepth = a.depth;
-            const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
-            const distance = Math.max(-travel, Math.min(travel, targetDepth - previousDepth));
-            this.slideDepth(a, distance);
-            a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
-            if (Math.abs(distance) > 0.5 && a.depth === previousDepth && a.onGround) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
+        const dir = this.escort.moveDir(a.x);
+        const road = this.room.depth;
+        let targetDepth = this.escort.state === "follow" ? p.depth : 0;
+        let desiredDepth = road === undefined ? targetDepth : Math.max(road.min, Math.min(road.max, targetDepth));
+        const budget = dir === 0 ? 0 : this.pathBudget(a.x, a.y, a.h, a.w, a.depth, dir, 54);
+        const targetBudget = dir === 0 ? 0 : this.pathBudget(a.x, a.y, a.h, a.w, desiredDepth, dir, 54);
+        if (dir !== 0) {
+            if (budget <= 1) {
+                // 前方堵住：先看目标档，能绕就换档；都不行就换一条可走的纵深。
+                if (targetBudget <= 1) {
+                    const lane = this.detourLane(a.x, a.y, a.h, a.w, a.depth, dir, desiredDepth, 64);
+                    desiredDepth = lane !== undefined ? lane : a.depth;
+                }
+            } else if (targetBudget <= 1) {
+                // 目标档还堵着，先沿当前空档走完这一段。
+                desiredDepth = a.depth;
             }
         }
-        const dir = this.escort.moveDir(a.x);
-        a.vx = dir * CHILD_SPEED;
-        if (dir !== 0) {
+        if (!this.escort.stopped) {
+            const previousDepth = a.depth;
+            const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
+            const distance = Math.max(-travel, Math.min(travel, desiredDepth - previousDepth));
+            this.slideDepth(a, distance);
+            a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
+        }
+        if (dir !== 0 && budget > 1) {
             a.facing = dir;
-            const before = a.x;
-            this.slideX(a, dir * CHILD_SPEED * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去，不卡在台前。
-            if (a.onGround && Math.abs(a.x - before) < 0.4) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
-            }
+            a.vx = dir * CHILD_SPEED;
+            this.slideX(a, dir * Math.min(CHILD_SPEED * dt, budget));
+        } else {
+            a.vx = 0;
         }
         this.fallY(a, dt);
     }
@@ -3592,15 +3615,11 @@ export class Play {
     private stepCampaign(dt: number, input: Input): void {
         const wr = this.room;
         const p = this.player;
-        if (this.drygoodsBoardDropTick !== undefined) {
-            const cover = this.boxes.find(b => b.id === "s2_board_cover");
-            if (cover !== undefined) this.alignDrygoodsBoardCover(cover);
-            if (this.ticks - this.drygoodsBoardDropTick >= DRYGOODS_WINDOW.dropTicks) {
-                this.drygoodsBoardDropTick = undefined;
-                this.run.joined = true;
-                this.flashSet("窗板落稳 · 小满跟上", 1.4);
-                this.emit("interactUsed", { kind: "open_board", x: this.ox + DRYGOODS_WINDOW.x });
-            }
+        if (this.drygoodsBoardDropTick !== undefined
+            && this.ticks - this.drygoodsBoardDropTick >= DRYGOODS_WINDOW.dropTicks) {
+            this.drygoodsBoardDropTick = undefined;
+            this.flashSet("门板拉开 · 小满跟上", 1.4);
+            this.emit("interactUsed", { kind: "open_board", x: this.ox + DRYGOODS_WINDOW.x });
         }
         if (this.reloadT > 0) {
             this.reloadT -= 1;
@@ -3789,17 +3808,29 @@ export class Play {
         this.flashSet(this.hint === "" ? "这里没有可用的机关" : this.hint, 0.8);
     }
 
-    /** 离窗台的高度：读档落定；实机操作则按同一个进度更新画面与挡弹盒。 */
+    /** 门板抬升高度：未拉开为 0；拉开后 12 拍内升到门楣上方，读档直接停在抬起位置。 */
     drygoodsBoardLift(): number {
-        if (this.run.props["s2_board"]?.broken !== true) return DRYGOODS_WINDOW.lift;
-        if (this.drygoodsBoardDropTick === undefined) return 0;
+        if (this.run.props["s2_board"]?.broken !== true) return 0;
+        if (this.drygoodsBoardDropTick === undefined) return DRYGOODS_WINDOW.lift;
         const u = Math.min(1, (this.ticks - this.drygoodsBoardDropTick) / DRYGOODS_WINDOW.dropTicks);
-        return DRYGOODS_WINDOW.lift * (1 - u * u);
+        return DRYGOODS_WINDOW.lift * u * u;
     }
 
-    canLowerDrygoodsBoard(): boolean {
+    canOpenDrygoodsGate(): boolean {
         return this.room.key === "s2-drygoods" && !this.paused && !this.reloadOpen && this.player.alive && !this.escort.stopped
             && this.findInteract()?.interact?.kind === "open_board";
+    }
+
+    /** 布行柜角的纸影戏盘：转一次后墙上两道人影合拢，小满的影子短暂迈进光里。 */
+    turnShadowDisc(): void {
+        if (this.shadowDiscOn || this.room.key !== "s2-drygoods") {
+            return;
+        }
+        this.shadowDiscOn = true;
+        this.shadowDiscT = 0;
+        this.run.props["opt_shadowdisc"] = { broken: true, hp: 0, wedge: false };
+        this.emit("interactUsed", { kind: "shadow_disc", x: this.ox + 730 });
+        this.log("转动影戏盘");
     }
 
     /** 读取玩法实际选中的机关，避免在另一条纵深或隔墙处给出操作键。 */
@@ -3809,27 +3840,16 @@ export class Play {
         return this.findInteract();
     }
 
-    private alignDrygoodsBoardCover(cover: Box): void {
-        cover.y0 = DRYGOODS_WINDOW.sill + this.drygoodsBoardLift();
-        cover.y1 = cover.y0 + DRYGOODS_WINDOW.height;
-    }
-
     private useInteract(b: Box): void {
         const kind = b.interact === undefined ? "" : b.interact.kind;
         const wr = this.room;
         if (kind === "open_board") {
+            // 门牌是整条巷口的唯一通路：拉开后碰撞立即撤掉，板身升起让出净空。
             b.broken = true;
             this.run.props["s2_board"] = { broken: true, hp: 0, wedge: false };
             this.drygoodsBoardDropTick = this.ticks;
-            for (const cover of this.boxes) {
-                if (cover.id === "s2_board_cover") {
-                    cover.broken = false;
-                    cover.hidden = false;
-                    this.alignDrygoodsBoardCover(cover);
-                }
-            }
-            this.run.props["s2_board_cover"] = { broken: false, hp: 0, wedge: false, revealed: true };
-            this.log("放下窗板");
+            this.run.joined = true;
+            this.log("拉开布行门牌");
             return;
         }
         if (kind === "lower_curtain") {
@@ -4025,40 +4045,54 @@ export class Play {
             targetX = cp === undefined ? a.x : (cp.waitX ?? a.x);
             targetDepth = cp === undefined ? a.depth : (cp.waitDepth ?? 0);
         }
-        if (this.partnerStuck > 0.3) {
-            // 撞在柱列 / 台角上：退出障碍侧面，并直接换到 中 → 上 → 下 的下一条空档。
-            a.x += a.facing * 44;
-            this.partnerLaneIdx = (this.partnerLaneIdx + 1) % 3;
-            a.depth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
-            this.partnerLaneHold = 1.1;
-            this.partnerStuck = 0;
-        }
-        if (this.partnerLaneHold > 0) {
-            this.partnerLaneHold -= dt;
-            targetDepth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
-        }
+        const road = this.room.depth;
+        let desiredDepth = road === undefined ? targetDepth : Math.max(road.min, Math.min(road.max, targetDepth));
         const dx = targetX - a.x;
+        const dir = dx >= 0 ? 1 : -1;
         const stopTol = wait ? 18 : 74;
+        const probe = Math.max(26, Math.min(64, Math.abs(dx)));
+        let advancing = false;
         if (Math.abs(dx) > stopTol) {
-            const speed = Math.abs(dx) > 260 ? CHILD_SPEED * 1.4 : CHILD_SPEED;
-            const before = a.x;
-            a.vx = dx > 0 ? speed : -speed;
-            a.facing = dx > 0 ? 1 : -1;
-            this.slideX(a, a.vx * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去，不卡在台前。
-            if (a.onGround && Math.abs(a.x - before) < 0.5) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
+            const budgetHere = this.pathBudget(a.x, a.y, a.h, a.w, a.depth, dir, probe);
+            const budgetTarget = this.pathBudget(a.x, a.y, a.h, a.w, desiredDepth, dir, probe);
+            if (budgetHere > 1) {
+                const speed = Math.abs(dx) > 260 ? CHILD_SPEED * 1.4 : CHILD_SPEED;
+                const before = a.x;
+                a.vx = dir * speed;
+                a.facing = dir;
+                this.slideX(a, dir * Math.min(speed * dt, budgetHere));
+                advancing = Math.abs(a.x - before) > 0.4;
+                this.partnerStuck = advancing ? 0 : this.partnerStuck + dt;
+                // 目标档若也通，就一边走一边贴回去；否则先沿当前空档走。
+                if (budgetTarget > 1) {
+                    desiredDepth = road === undefined ? targetDepth : Math.max(road.min, Math.min(road.max, targetDepth));
+                } else {
+                    desiredDepth = a.depth;
+                }
+            } else {
+                a.vx = 0;
+                this.partnerStuck += dt;
             }
-            this.partnerStuck = Math.abs(a.x - before) < 0.5 ? this.partnerStuck + dt : 0;
+            if (!advancing) {
+                // 先看目标档能不能绕；不行就换一条能绕过障碍的纵深，期间不前进。
+                if (budgetTarget > 1 || this.pathClear(a.x, a.y, a.h, a.w, desiredDepth, a.x, a.x + dir * probe)) {
+                    desiredDepth = road === undefined ? targetDepth : Math.max(road.min, Math.min(road.max, targetDepth));
+                } else {
+                    const lane = this.detourLane(a.x, a.y, a.h, a.w, a.depth, dir, desiredDepth, Math.max(probe, 72));
+                    if (lane !== undefined) {
+                        desiredDepth = lane;
+                        this.partnerStuck = Math.min(this.partnerStuck, 0.3);
+                    }
+                }
+            }
         } else {
             a.vx = 0;
             this.partnerStuck = 0;
         }
-        const dz = targetDepth - a.depth;
-        if (Math.abs(dz) > 6) {
+        const dz = desiredDepth - a.depth;
+        if (Math.abs(dz) > 3) {
             const step = Math.max(-CHILD_SPEED * DEPTH_SPEED_RATIO * dt, Math.min(CHILD_SPEED * DEPTH_SPEED_RATIO * dt, dz));
-            a.depth += step;
+            this.slideDepth(a, step);
         }
         a.depthSpeed = 0;
         a.h = CHILD_H;
@@ -4235,18 +4269,28 @@ export class Play {
         const adx = Math.abs(dx);
         // 军粮棚远侧的盾手守在上档：它只横向压过来，不跟玩家降档贴脸，
         // 否则玩家握车柄推车时没有还手窗口，三种过法都会被同一个近身打断。
-        const guardLane = this.room.key === "c2-granary" && (e.depth ?? 0) >= 20;
+        const baseDepth = e.depth ?? 0;
+        const guardLane = this.room.key === "c2-granary" && baseDepth >= 20;
         const sameLane = Math.abs((e.depth ?? 0) - p.depth) <= 20;
+        let desiredDepth = guardLane ? baseDepth : p.depth;
+        let blockedThisFrame = false;
         if (adx > 44) {
-            const before = e.x;
-            const stepX = (dx > 0 ? 1 : -1) * 60 * dt;
+            const dir = dx > 0 ? 1 : -1;
+            const stepX = dir * 60 * dt;
             const nextX = Math.max(this.room.minX + 16, Math.min(this.room.maxX - 16, e.x + stepX));
             if (!this.enemyBlockedAtX(e, nextX)) {
                 e.x = nextX;
+            } else {
+                // 被挡：挑一条前后都通的纵深绕行，再逐步横移过去。
+                blockedThisFrame = true;
+                const lane = this.detourLane(e.x, e.y, e.h, e.w, baseDepth, dir, desiredDepth, 40);
+                if (lane !== undefined) {
+                    desiredDepth = lane;
+                }
             }
-            if (!guardLane && Math.abs(e.x - before) < 0.3) {
-                // 被挡：尝试换更深/更浅一档绕行。
-                e.depth = Math.max(-32, Math.min(32, (e.depth ?? 0) + (p.depth >= (e.depth ?? 0) ? 16 : -16)));
+            const dd = desiredDepth - baseDepth;
+            if (Math.abs(dd) > 1) {
+                this.slideEnemyDepth(e, (dd > 0 ? 1 : -1) * Math.min(Math.abs(dd), 30 * dt));
             }
         } else if (adx <= 48 && sameLane && (e.swingT ?? 0) <= 0) {
             // 翻滚只抵消正面来击：盾手在背后挥过来时，往前滚等于把后背送上去。
@@ -4269,9 +4313,12 @@ export class Play {
         if ((e.swingT ?? 0) > 0) {
             e.swingT = (e.swingT ?? 0) - 1;
         }
-        if (!guardLane && Math.abs((e.depth ?? 0) - p.depth) > 20) {
-            const dd = p.depth - (e.depth ?? 0);
-            e.depth = (e.depth ?? 0) + (dd > 0 ? 1 : -1) * 30 * dt;
+        if (!blockedThisFrame) {
+            // 没被挡时回到自己该守的档：盾手归位，其余贴近玩家。
+            const dd = (guardLane ? baseDepth : p.depth) - (e.depth ?? 0);
+            if (Math.abs(dd) > 2) {
+                this.slideEnemyDepth(e, (dd > 0 ? 1 : -1) * Math.min(Math.abs(dd), 30 * dt));
+            }
         }
     }
 
@@ -4303,13 +4350,24 @@ export class Play {
         const dx = tx - e.x;
         const reach = target === undefined ? 46 : (target.x1 - target.x0) / 2 + 40;
         if (Math.abs(dx) > reach) {
+            const dir = dx > 0 ? 1 : -1;
             const before = e.x;
-            const nextX = Math.max(this.room.minX + 16, Math.min(this.room.maxX - 16, e.x + (dx > 0 ? 1 : -1) * 48 * dt));
+            const nextX = Math.max(this.room.minX + 16, Math.min(this.room.maxX - 16, e.x + dir * 48 * dt));
             if (!this.enemyBlockedAtX(e, nextX)) {
                 e.x = nextX;
+            } else {
+                // 被挡：绕到可走的纵深再贴近，不贴着挡物原地蹭。
+                const lane = this.detourLane(e.x, e.y, e.h, e.w, e.depth ?? 0, dir, p.depth, 48);
+                if (lane !== undefined) {
+                    const dd = lane - (e.depth ?? 0);
+                    this.slideEnemyDepth(e, (dd > 0 ? 1 : -1) * Math.min(Math.abs(dd), 40 * dt));
+                }
             }
             if (Math.abs(e.x - before) < 0.3) {
-                e.depth = Math.max(-32, Math.min(32, (e.depth ?? 0) + (p.depth >= (e.depth ?? 0) ? 16 : -16)));
+                const dd = p.depth - (e.depth ?? 0);
+                if (Math.abs(dd) > 2) {
+                    this.slideEnemyDepth(e, (dd > 0 ? 1 : -1) * Math.min(Math.abs(dd), 24 * dt));
+                }
             }
         } else if ((e.swingT ?? 0) <= 0) {
             e.swingT = 64;
@@ -5395,7 +5453,7 @@ export class Play {
         let best = -1;
         let bestBox: Box | undefined = undefined;
         for (const box of this.boxes) {
-            if (box.broken === true || box.hidden === true || box.interact?.kind === "open_board") {
+            if (box.broken === true || box.hidden === true) {
                 continue;
             }
             // 2.5D：挡弹判定交给 hitBox 做完整三轴求交（含纵深区间）。
@@ -5463,29 +5521,136 @@ export class Play {
     }
 
     private limitDepth(a: Actor, target: number): number {
+        return this.depthClamp(a.x, a.y, a.h, a.w, a.depth, target);
+    }
+
+    /** 同一套占地钳制给敌人复用：按角色实际身位阻止走穿实体侧面。 */
+    private depthClamp(x: number, y: number, h: number, w: number, current: number, target: number): number {
         const road = this.room.depth;
-        if (road === undefined || target === a.depth) {
-            return a.depth;
+        if (road === undefined || target === current) {
+            return current;
         }
         let next = Math.max(road.min, Math.min(road.max, target));
-        const half = a.w / 2;
+        const half = w / 2;
         for (const b of this.boxes) {
             const footprint = b.depth;
             if (footprint === undefined || b.passable === true ||
                 b.broken === true || b.hidden === true || b.soft === true ||
-                a.x + half <= b.x0 || a.x - half >= b.x1 ||
-                a.y + a.h <= b.y0 + 0.001 || a.y >= b.y1 - 0.001) {
+                x + half <= b.x0 || x - half >= b.x1 ||
+                y + h <= b.y0 + 0.001 || y >= b.y1 - 0.001) {
                 continue;
             }
             const front = footprint.min - ACTOR_DEPTH_HALF;
             const back = footprint.max + ACTOR_DEPTH_HALF;
-            if (a.depth <= front && next > front) {
+            if (current <= front && next > front) {
                 next = front;
-            } else if (a.depth >= back && next < back) {
+            } else if (current >= back && next < back) {
                 next = back;
             }
         }
         return next;
+    }
+
+    /** 从 fromX 走到 toX 这条窄带是否没有实体挡路；单向台阶和软布不挡人。 */
+    private pathClear(x: number, y: number, h: number, w: number, depth: number, fromX: number, toX: number): boolean {
+        const half = w / 2;
+        const minX = Math.min(fromX, toX) - half;
+        const maxX = Math.max(fromX, toX) + half;
+        for (const b of this.boxes) {
+            if (b.broken === true || b.hidden === true || b.soft === true || b.passable === true) {
+                continue;
+            }
+            if (!overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF)) {
+                continue;
+            }
+            if (y + h <= b.y0 + 0.001 || y >= b.y1 - 0.001) {
+                continue;
+            }
+            if (maxX > b.x0 && minX < b.x1) {
+                return false;
+            }
+        }
+        const arch = this.room.arch;
+        if (arch.h > 0 && y < arch.y + arch.h - 0.001 && y + h > arch.y + arch.h + 0.001
+            && maxX > arch.x0 && minX < arch.x1) {
+            return false;
+        }
+        const latch = this.cartLatchBounds();
+        if (latch !== undefined && y < latch.y + latch.height - 0.001
+            && maxX > latch.x && minX < latch.x + latch.width) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 该纵深朝 dir 最多还能走多远才碰到实体。
+     * 用于“先走到障碍跟前再换档”，避免一大段前瞻把近处可走的空当也判死。
+     */
+    private pathBudget(x: number, y: number, h: number, w: number, depth: number, dir: number, limit: number): number {
+        const half = w / 2;
+        const edge = x + dir * half;
+        let budget = Math.max(0, limit);
+        const consider = (x0: number, x1: number): void => {
+            if (dir > 0 && x0 >= edge - 0.5) {
+                budget = Math.min(budget, x0 - half - x);
+            } else if (dir < 0 && x1 <= edge + 0.5) {
+                budget = Math.min(budget, x - (x1 + half));
+            }
+        };
+        for (const b of this.boxes) {
+            if (b.broken === true || b.hidden === true || b.soft === true || b.passable === true) {
+                continue;
+            }
+            if (!overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF)) {
+                continue;
+            }
+            if (y + h <= b.y0 + 0.001 || y >= b.y1 - 0.001) {
+                continue;
+            }
+            consider(b.x0, b.x1);
+        }
+        const arch = this.room.arch;
+        if (arch.h > 0 && y < arch.y + arch.h - 0.001 && y + h > arch.y + arch.h + 0.001) {
+            consider(arch.x0, arch.x1);
+        }
+        const latch = this.cartLatchBounds();
+        if (latch !== undefined && y < latch.y + latch.height - 0.001) {
+            consider(latch.x, latch.x + latch.width);
+        }
+        return Math.max(0, budget);
+    }
+
+    /** 前方被挡时，挑一条离目标与自身都近、且整段可走的纵深；没有就返回 undefined 原地等。 */
+    private detourLane(x: number, y: number, h: number, w: number, depth: number, dir: number,
+        targetDepth: number, probe: number): number | undefined {
+        const road = this.room.depth;
+        if (road === undefined) {
+            return undefined;
+        }
+        const candidates = [0, 32, -32, 16, -16, depth];
+        let best: number | undefined;
+        let bestScore = 1e9;
+        for (const lane of candidates) {
+            const target = Math.max(road.min, Math.min(road.max, lane));
+            if (Math.abs(target - depth) < 1) {
+                continue;
+            }
+            if (!this.pathClear(x, y, h, w, target, x - 2, x + dir * probe + dir * 8)) {
+                continue;
+            }
+            const score = Math.abs(target - targetDepth) + Math.abs(target - depth) * 0.4;
+            if (score < bestScore) {
+                bestScore = score;
+                best = target;
+            }
+        }
+        return best;
+    }
+
+    private slideEnemyDepth(e: Enemy, distance: number): void {
+        const current = e.depth ?? 0;
+        e.depth = this.depthClamp(e.x, e.y, e.h, e.w, current, current + distance);
     }
 
     /** 城外低拱中仍被车底挡栓占据的世界矩形。车轮落窝后挡栓收起。 */

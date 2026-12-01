@@ -1,0 +1,11 @@
+<A A="actors-enemy-hd.png">
+  <B A="enemy_hd_idle" B="4,4,70,198" />
+  <B A="enemy_hd_run" B="4,206,174,198" />
+  <B A="enemy_hd_step" B="4,408,156,198" />
+  <B A="enemy_hd_cover" B="4,610,218,198" />
+  <B A="enemy_hd_hold" B="4,812,140,198" />
+  <B A="enemy_hd_hit" B="4,1014,144,198" />
+  <B A="enemy_hd_fire" B="4,1216,244,198" />
+  <B A="enemy_hd_fire_run" B="4,1418,260,198" />
+  <B A="enemy_hd_fire_run_step" B="4,1620,270,198" />
+</A>
