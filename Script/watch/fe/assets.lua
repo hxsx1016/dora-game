@@ -154,7 +154,7 @@ ____exports.ASSET_SLOTS = { -- 152
 	enemy_hd_hit = enemyCharacter("enemy_hd_hit"), -- 197
 	enemy_hd_fire = enemyCharacter("enemy_hd_fire"), -- 198
 	enemy_hd_fire_move = enemyCharacter({"enemy_hd_fire_run", "enemy_hd_fire", "enemy_hd_fire_run_step", "enemy_hd_fire"}), -- 199
-	enemy_hd_down = {paths = {"assets/art/enemy_down_hd.png"}, anchorY = 0, preserveAspect = true}, -- 200
+	enemy_hd_down = {paths = {"assets/art/enemy_down_hd.png"}, anchorY = 0.28, preserveAspect = false}, -- 200
 	scavenger = actor({"scavenger_idle", "scavenger_walk", "scavenger_turn", "scavenger_run"}, {0.52, 0.52, 0.48, 0.52}), -- 201
 	dog = actor({"dog_idle", "dog_alert", "dog_run", "dog_sniff"}, {0.5, 0.5, 0.54, 0.58}), -- 202
 	prop_cart = clip("cart", 0, false, 0.44), -- 203

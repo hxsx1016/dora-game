@@ -197,7 +197,7 @@ export const ASSET_SLOTS: Record<AssetSlotKey, AssetSlotConfig> = {
     enemy_hd_hit: enemyCharacter("enemy_hd_hit"),
     enemy_hd_fire: enemyCharacter("enemy_hd_fire"),
     enemy_hd_fire_move: enemyCharacter(["enemy_hd_fire_run", "enemy_hd_fire", "enemy_hd_fire_run_step", "enemy_hd_fire"]),
-    enemy_hd_down: { paths: ["assets/art/enemy_down_hd.png"], anchorY: 0, preserveAspect: true },
+    enemy_hd_down: { paths: ["assets/art/enemy_down_hd.png"], anchorY: 0.28, preserveAspect: false },
     scavenger: actor(["scavenger_idle", "scavenger_walk", "scavenger_turn", "scavenger_run"], [0.52, 0.52, 0.48, 0.52]),
     dog: actor(["dog_idle", "dog_alert", "dog_run", "dog_sniff"], [0.50, 0.50, 0.54, 0.58]),
     prop_cart: clip("cart", 0, false, 0.44),

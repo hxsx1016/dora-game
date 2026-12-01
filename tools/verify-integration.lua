@@ -88,6 +88,39 @@ for key, cfg in pairs(assets.ASSET_SLOTS) do
 end
 check("all asset frames load (" .. frames .. ")", frames > 80)
 
+-- Downed soldiers share the road projection and keep their facing.
+do
+    local depth = require("Script.watch.depth")
+    local street = new(play.Play, rooms.S2_DRYGOODS)
+    local road = assert(street.room.depth)
+    local lower, middle, upper = street.enemies[1], street.enemies[2], street.enemies[3]
+    lower.depth, middle.depth, upper.depth = road.min, 0, road.max
+    for _, enemy in ipairs(street.enemies) do
+        enemy.alive, enemy.facing = false, -1
+    end
+    fe:bindPlay(street, 1280, 720)
+    local function renderFrame()
+        fe:renderPlay(play.STEP, street, input, 1280, 720)
+        local prefix, suffix = "actor_enemy_", ":assets/art/enemy_down_hd.png"
+        local visible = fe.worldArt.visibleLastFrame
+        return assert(visible[prefix .. "0" .. suffix]), assert(visible[prefix .. "1" .. suffix]),
+            assert(visible[prefix .. "2" .. suffix])
+    end
+    local nearSprite, midSprite, farSprite = renderFrame()
+    check("downed soldiers stay inside both edges of the drygoods road",
+        math.abs(nearSprite.y - fe.cam:sy(lower.y, road.min + depth.ACTOR_DEPTH_HALF)) < 1
+        and math.abs(farSprite.y - fe.cam:sy(upper.y, road.max - depth.ACTOR_DEPTH_HALF)) < 1
+        and lower.depth == road.min and upper.depth == road.max)
+    check("the middle lane retains its projected contact point", math.abs(midSprite.y - fe.cam:sy(middle.y, 0)) < 1)
+    check("the final pose is flat and straddles the ground contact point",
+        midSprite.height * midSprite.scaleY <= fe.cam:len(middle.h * 0.20) and midSprite.anchor.y > 0
+        and midSprite.width * math.abs(midSprite.scaleX) >= fe.cam:len(middle.h * 0.8))
+    check("downed soldiers sort with the other actors by lane", nearSprite.order > midSprite.order and midSprite.order > farSprite.order)
+    street.player.x = upper.x + 50
+    local _, _, sameSprite = renderFrame()
+    check("walking past a fallen soldier keeps its orientation", sameSprite.scaleX < 0)
+end
+
 -- Sample both complete cycles using the same node from the first to the last cel.
 for _, runner in ipairs({
     { kind = "soldier", file = "zhoushu-run.png", w = 180, h = 200 },
