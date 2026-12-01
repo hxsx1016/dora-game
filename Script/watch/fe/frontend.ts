@@ -635,7 +635,7 @@ export class WatchFrontend {
             this.escortWorld.update(worldDt, p, ev.carryStarted);
             this.audio.setCameraRef(this.cam.x, w / Math.max(0.25, this.cam.ppu));
             this.soundscape.updatePlay(worldDt, p, view, this.audio);
-            this.actors.update(worldDt, p);
+            this.actors.update(worldDt, p, ev.rawEvents);
             this.vfx.update(worldDt, themeOf(p.room.key).ambient);
             this.hud.update(safeDt, p);
             this.narrative.update(safeDt, p, ev, input.frameInteractPressed);

@@ -685,7 +685,7 @@ function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 546
 			w / math.max(0.25, self.cam.ppu) -- 636
 		) -- 636
 		self.soundscape:updatePlay(worldDt, p, view, self.audio) -- 637
-		self.actors:update(worldDt, p) -- 638
+		self.actors:update(worldDt, p, ev.rawEvents) -- 638
 		self.vfx:update( -- 639
 			worldDt, -- 639
 			themeOf(p.room.key).ambient -- 639

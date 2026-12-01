@@ -1,7 +1,7 @@
 /** 角色像素帧随玩法姿态切换，脚底与当前相机共用世界坐标。 */
 
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
-import { Actor, Enemy, Play, Trace } from "Script/watch/play";
+import { Actor, Enemy, Play, PlayEvent, Trace } from "Script/watch/play";
 import { FEAR_MAX } from "Script/watch/escort";
 import { STEP } from "Script/watch/clock";
 import { ACTOR_DEPTH_HALF, overlapsDepth } from "Script/watch/depth";
@@ -17,6 +17,11 @@ interface SlideDust {
     y: number;
     facing: number;
     life: number;
+}
+
+interface EnemyFall {
+    enemy: Enemy;
+    startedAt: number;
 }
 
 interface Stride {
@@ -68,6 +73,12 @@ function advanceStride(stride: Stride, steps: number, dt: number): void {
 }
 
 const DUST_LIFE = 0.23;
+const FALL_KNEES_T = 0.063;
+const FALL_BRACE_T = 0.168;
+const FALL_SHOULDER_T = 0.245;
+const FALL_REST_T = 0.365;
+const FALL_DUST_T = 0.24;
+const FALL_SETTLED_T = FALL_SHOULDER_T + FALL_DUST_T;
 
 export class ActorsRenderer {
     private slideDust: SlideDust[] = [];
@@ -88,6 +99,7 @@ export class ActorsRenderer {
     private shotUntil = -1;
     /** 上一次绘制时每个敌人的世界 X，用来判断是否在走，好切 HD 步行帧。 */
     private enemyLastX: number[] = [];
+    private enemyFalls: Record<number, EnemyFall | undefined> = {};
 
     reset(p: Play): void {
         this.slideDust = [];
@@ -107,11 +119,13 @@ export class ActorsRenderer {
         this.throwUntil = -1;
         this.shotUntil = -1;
         this.enemyLastX = [];
+        this.enemyFalls = {};
     }
 
     /** 按已经走过的距离更新步态，镜头和重新渲染均不改变跑步节奏。 */
-    update(dt: number, p: Play): void {
+    update(dt: number, p: Play, events: PlayEvent[]): void {
         this.animTime += dt;
+        this.startEnemyFalls(p, events);
         if (p.hp < this.previousHp || p.gateNeedConfirm) {
             this.hitUntil = p.ticks + 14;
         }
@@ -137,6 +151,23 @@ export class ActorsRenderer {
         advanceStride(this.partnerStride, steps, dt);
         this.strideTick = p.ticks;
         this.updateSlide(dt, steps, p, this.playerStride.speed);
+    }
+
+    private startEnemyFalls(p: Play, events: PlayEvent[]): void {
+        for (const event of events) {
+            if (event.name !== "shotResolved" || event.data.hit !== true || event.data.shield === true) {
+                continue;
+            }
+            const index = event.data.enemyIndex;
+            if (typeof index !== "number" || index < 0 || index >= p.enemies.length) {
+                continue;
+            }
+            const enemy = p.enemies[index];
+            if (!enemy.alive && enemy.kind !== "target") {
+                enemy.facing = enemy.facing ?? (p.player.x >= enemy.x ? 1 : -1);
+                this.enemyFalls[index] = { enemy, startedAt: this.animTime };
+            }
+        }
     }
 
     private slidePhase(a: Actor): number {
@@ -635,6 +666,11 @@ export class ActorsRenderer {
         p: Play,
         cam: CameraDirector,
     ): void {
+        if (!e.alive && e.kind !== "target") {
+            this.drawEnemyFall(fgDraw, assets, e, index, p, cam);
+            return;
+        }
+
         const cx = cam.sx(e.x);
         const depth = e.depth ?? 0;
         const by = cam.sy(e.y, depth);
@@ -678,33 +714,6 @@ export class ActorsRenderer {
         }
 
         const enemyLayer = p.room.depth === undefined ? 3 : depthOrder(depth, 3);
-
-        if (!e.alive) {
-            const road = p.room.depth;
-            // 卧姿以重心贴地，给路缘留出半个占地宽度。
-            const inset = road === undefined ? 0 : Math.min(ACTOR_DEPTH_HALF, (road.max - road.min) * 0.5);
-            const groundDepth = road === undefined ? depth : Math.max(road.min + inset, Math.min(road.max - inset, depth));
-            const groundY = cam.sy(e.y, groundDepth);
-            const bodyW = H * 0.88;
-            const bodyH = H * 0.18;
-            fgDraw.drawEllipse(Vec2(cx, groundY), bodyW * 0.47, bodyH * 0.28, Color(9, 10, 14, 164));
-            if (!assets.tryPlace("enemy_hd_down", "actor_enemy_" + index, cx, groundY, bodyW, bodyH, {
-                facing: f, opacity: 0.9, layer: enemyLayer, color: Color(214, 204, 192, 255),
-            })) {
-                const flash = e.hitT > 0 ? Math.min(1, e.hitT / 0.4) : 0;
-                fgDraw.drawPolygon([
-                    Vec2(cx - bodyW * 0.42, groundY),
-                    Vec2(cx + bodyW * 0.42, groundY),
-                    Vec2(cx + bodyW * 0.31, groundY + bodyH * 0.70),
-                    Vec2(cx - bodyW * 0.31, groundY + bodyH * 0.56),
-                ], flash > 0.2 ? Color(220, 120, 130, 220) : Color(28, 22, 34, 215));
-                if (flash > 0) {
-                    fillRadialGlow(fgGlow, cx, groundY + bodyH * 0.5, 34 * flash, 18 * flash,
-                        toColor(PALETTE.crimson, 180 * flash), Color(255, 48, 82, 0), 12);
-                }
-            }
-            return;
-        }
 
         // 盾、斧、朱缨由 drawEnemyArchetypeGear 叠加，保持单位辨识度。
         const lastX = this.enemyLastX[index];
@@ -774,6 +783,71 @@ export class ActorsRenderer {
         this.drawEnemyArchetypeGear(fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, enemyLayer + 1);
         if (e.warnT > 0) {
             this.drawEnemyWarning(fgGlow, e, p, cam, f);
+        }
+    }
+
+    private drawEnemyFall(
+        draw: DrawNode.Type,
+        assets: AssetSlotHost,
+        e: Enemy,
+        index: number,
+        p: Play,
+        cam: CameraDirector,
+    ): void {
+        const H = cam.len(e.h);
+        const W = cam.len(e.w);
+        const facing = e.facing ?? 1;
+        const fall = this.enemyFalls[index];
+        const elapsed = fall?.enemy === e ? Math.min(FALL_SETTLED_T, this.animTime - fall.startedAt) : FALL_SETTLED_T;
+        const depth = e.depth ?? 0;
+        const road = p.room.depth;
+        // 手掌触地时，画面上的占地收进路缘。脚底所在的模拟纵深仍供玩法使用。
+        const inset = road === undefined ? 0 : Math.min(ACTOR_DEPTH_HALF, (road.max - road.min) * 0.5);
+        const innerDepth = road === undefined ? depth : Math.max(road.min + inset, Math.min(road.max - inset, depth));
+        const brace = Math.max(0, Math.min(1, (elapsed - FALL_KNEES_T) / (FALL_BRACE_T - FALL_KNEES_T)));
+        const groundDepth = depth + (innerDepth - depth) * brace;
+        const groundY = cam.sy(e.y, groundDepth);
+        const layer = road === undefined ? 2 : depthOrder(groundDepth, 2);
+
+        const recoil = Math.sin(Math.PI * Math.min(1, elapsed / FALL_KNEES_T)) * H * 0.035;
+        const drift = Math.max(0, (elapsed - FALL_KNEES_T) / (FALL_SETTLED_T - FALL_KNEES_T));
+        const x = cam.sx(e.x) + facing * (H * 0.093 * drift * (2 - drift) - recoil);
+        const weight = Math.max(0, Math.min(1, (elapsed - FALL_KNEES_T) / (FALL_REST_T - FALL_KNEES_T)));
+        const shadowW = W * 0.53 * (1 - weight) + H * 0.43 * weight;
+        const shadowH = H * (0.045 - 0.010 * weight);
+        draw.drawEllipse(Vec2(x, groundY + 1), shadowW, shadowH, Color(9, 10, 14, 115 + 50 * weight));
+        if (elapsed >= FALL_SHOULDER_T) {
+            draw.drawEllipse(Vec2(x + facing * H * 0.10, groundY + 1), H * 0.23, H * 0.022, Color(8, 9, 12, 88));
+        }
+
+        const key = "actor_enemy_" + index;
+        if (elapsed < FALL_KNEES_T && assets.tryPlace("enemy_hd_hit", key, x, groundY, W, H, {
+            facing, layer, color: Color(255, 239, 223, 255),
+        })) {
+            return;
+        }
+
+        const frame = elapsed < FALL_BRACE_T ? 0 : elapsed < FALL_SHOULDER_T ? 1 : elapsed < FALL_REST_T ? 2 : 3;
+        const tint = Color(255 - 30 * weight, 255 - 37 * weight, 255 - 45 * weight, 255);
+        if (!assets.tryPlace("enemy_hd_fall", key, x, groundY, W, H, { frame, facing, layer, color: tint })
+            && !assets.tryPlace("enemy_hd_down", key, x, groundY, H * 0.88, H * 0.18, { facing, layer, color: tint })) {
+            draw.drawEllipse(Vec2(x, groundY + H * 0.09), H * 0.43, H * 0.08, Color(42, 35, 38, 230));
+        }
+        this.drawEnemyLandingDust(draw, x + facing * H * 0.32, groundY, H, facing, (elapsed - FALL_BRACE_T) / 0.14, 0.45);
+        this.drawEnemyLandingDust(draw, x + facing * H * 0.34, groundY, H, facing, (elapsed - FALL_SHOULDER_T) / FALL_DUST_T, 1);
+    }
+
+    private drawEnemyLandingDust(draw: DrawNode.Type, x: number, y: number, H: number, facing: number, t: number, strength: number): void {
+        if (t < 0 || t >= 1) {
+            return;
+        }
+        const alpha = strength * (1 - t) * (1 - t);
+        for (let i = 0; i < 4; i++) {
+            const side = i % 2 === 0 ? facing : -facing;
+            const px = x + side * H * (0.13 + i * 0.036 + t * (0.25 + i * 0.033));
+            const py = y + H * (0.016 + t * (1 - 0.7 * t) * (0.12 + 0.035 * i));
+            const radius = H * (0.034 + 0.026 * t - i * 0.004);
+            draw.drawEllipse(Vec2(px, py), radius, radius * 0.41, Color(163, 147, 126, (134 - i * 13) * alpha));
         }
     }
 

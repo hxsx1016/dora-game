@@ -154,297 +154,276 @@ ____exports.ASSET_SLOTS = { -- 152
 	enemy_hd_hit = enemyCharacter("enemy_hd_hit"), -- 197
 	enemy_hd_fire = enemyCharacter("enemy_hd_fire"), -- 198
 	enemy_hd_fire_move = enemyCharacter({"enemy_hd_fire_run", "enemy_hd_fire", "enemy_hd_fire_run_step", "enemy_hd_fire"}), -- 199
-	enemy_hd_down = {paths = {"assets/art/enemy_down_hd.png"}, anchorY = 0.28, preserveAspect = false}, -- 200
-	scavenger = actor({"scavenger_idle", "scavenger_walk", "scavenger_turn", "scavenger_run"}, {0.52, 0.52, 0.48, 0.52}), -- 201
-	dog = actor({"dog_idle", "dog_alert", "dog_run", "dog_sniff"}, {0.5, 0.5, 0.54, 0.58}), -- 202
-	prop_cart = clip("cart", 0, false, 0.44), -- 203
-	prop_bottle = clip("bottle", 0.5, true), -- 204
-	prop_tower_door = clip("door"), -- 205
-	prop_lantern = clip("lantern", 0.5, true), -- 206
-	prop_table = clip("table"), -- 207
-	prop_compass = clip("compass", 0.5, true), -- 208
-	prop_winch = clip("winch", 0.5, true), -- 209
-	wall = clip("wall"), -- 210
-	cover_wood = clip("cover_wood"), -- 211
-	cover_stone = clip("cover_stone"), -- 212
-	fence = clip("fence"), -- 213
-	slab = clip("slab"), -- 214
-	eaves = clip("eaves"), -- 215
-	pine = clip("pine"), -- 216
-	grass = clip("grass"), -- 217
-	grass_low = clip("grass_low"), -- 218
-	stone_chips = clip("stone_chips", 0.5, true), -- 219
-	ui_corner = clip("ui_corner"), -- 220
-	ui_corner_c = clip("ui_corner", 0.5, false), -- 221
-	ui_paper = clip("paper", 0.5), -- 222
-	ink_ribbon_sweep = inkClip("ink_ribbon_sweep"), -- 223
-	ink_mist_curve = inkClip("ink_mist_curve"), -- 224
-	ink_veil_strip = inkClip("ink_veil_strip"), -- 225
-	ink_hairline = inkClip("ink_hairline"), -- 226
-	ink_bamboo_slip = inkClip("ink_bamboo_slip"), -- 227
-	ink_bamboo_slot = inkClip("ink_bamboo_slot"), -- 228
-	ink_frame_mask = inkClip("ink_frame_mask"), -- 229
-	ink_vstream = inkClip("ink_vstream"), -- 230
-	ink_knot_ornament = inkClip("ink_knot_ornament"), -- 231
-	ink_corner_fine = inkClip("ink_corner_fine"), -- 232
-	ink_seal_slender = inkClip("ink_seal_slender"), -- 233
-	ink_blossom_dot = inkClip("ink_blossom_dot"), -- 234
-	ink_enso_fine = inkClip("ink_enso_fine"), -- 235
-	ink_petal_mist = inkClip("ink_petal_mist"), -- 236
-	ink_song_paper = inkClip("ink_song_paper"), -- 237
-	brand_game_logo_h = {paths = {"assets/art/brand/game_logo_h.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 238
-	brand_game_logo_v = {paths = {"assets/art/brand/game_logo_v.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 239
-	brand_team_logo = {paths = {"assets/art/brand/team_logo_dark.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 240
-	brand_team_badge = {paths = {"assets/art/brand/team_badge.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 241
-	slide_p01_01 = slide("p01_01_curtain"), -- 243
-	slide_p01_02 = slide("p01_02_hand"), -- 244
-	slide_p01_03 = slide("p01_03_door"), -- 245
-	slide_p02_01 = slide("p02_01_shadows"), -- 246
-	slide_p02_02 = slide("p02_02_cut"), -- 247
-	slide_p02_03 = slide("p02_03_bowl_roll"), -- 248
-	slide_p02_04 = slide("p02_04_bowl_stop"), -- 249
-	slide_p02_05 = slide("p02_05_cabinet"), -- 250
-	slide_cuff_p03_01 = slide("cuff_p03_01"), -- 251
-	slide_cuff_p03_02 = slide("cuff_p03_02"), -- 252
-	slide_cuff_p03_03 = slide("cuff_p03_03"), -- 253
-	slide_cuff_p03_04 = slide("cuff_p03_04"), -- 254
-	slide_cuff_p05_01 = slide("cuff_p05_01"), -- 255
-	slide_cuff_p05_02 = slide("cuff_p05_02"), -- 256
-	slide_cuff_p05_03 = slide("cuff_p05_03"), -- 257
-	slide_cuff_p05_04 = slide("cuff_p05_04"), -- 258
-	slide_cuff_g05_01 = slide("cuff_g05_01"), -- 259
-	slide_cuff_g05_02 = slide("cuff_g05_02"), -- 260
-	slide_cuff_g05_03 = slide("cuff_g05_03"), -- 261
-	slide_cuff_g05_04 = slide("cuff_g05_04"), -- 262
-	slide_gate_01 = {paths = {"assets/art/slides/gate_stage_01.png"}, anchorY = 0, preserveAspect = false}, -- 263
-	slide_gate_02 = {paths = {"assets/art/slides/gate_stage_02.png"}, anchorY = 0, preserveAspect = false}, -- 264
-	slide_gate_03 = {paths = {"assets/art/slides/gate_stage_03.png"}, anchorY = 0, preserveAspect = false}, -- 265
-	slide_gate_04 = {paths = {"assets/art/slides/gate_stage_04.png"}, anchorY = 0, preserveAspect = false}, -- 266
-	slide_tower_porch_f03_closed = slide("tower_porch_f03_closed"), -- 267
-	slide_tower_porch_f03_open = slide("tower_porch_f03_open"), -- 268
-	slide_tower_porch_m03_closed = slide("tower_porch_m03_closed"), -- 269
-	slide_tower_porch_m03_open = slide("tower_porch_m03_open"), -- 270
-	slide_tower_room_f03_cold = slide("tower_room_f03_cold"), -- 271
-	slide_tower_room_f03_lit = slide("tower_room_f03_lit"), -- 272
-	slide_tower_room_m03_warm = slide("tower_room_m03_warm"), -- 273
-	slide_tower_interior_live = {paths = {"assets/art/slides/tower_interior_live.png"}, anchorY = 0, preserveAspect = false}, -- 274
-	slide_e01_well = slide("e01_01_well"), -- 275
-	slide_e01_compass = slide("e01_02_compass"), -- 276
-	slide_e01_vitrine = slide("e01_03_vitrine"), -- 277
-	slide_e02_museum_hall = {paths = {"assets/art/slides/e02_museum_hall.png"}, anchorY = 0, preserveAspect = false}, -- 278
-	slide_e02_window_dawn = slide("e02_window_dawn"), -- 279
-	slide_e02_return_cabinet = slide("e02_return_cabinet"), -- 280
-	slide_f01_sewing = slide("f01_sewing_memory"), -- 281
-	slide_m02_lantern_gun = slide("m02_handover_lantern"), -- 282
-	slide_m02_echo_gun = slide("m02_handover_echo"), -- 283
-	fe_carry_idle = feClip("carry_idle", 0, true, 0.5), -- 285
-	fe_carry_walk = feClip({"carry_walk_a", "carry_idle", "carry_walk_b", "carry_idle"}, 0, true, {0.5, 0.5, 0.5, 0.5}), -- 286
-	fe_carry_reload = feClip("carry_reload", 0, true, 0.48), -- 287
-	fe_soldier_kneel_mount = feClip("soldier_kneel_mount", 0, true, 0.5), -- 288
-	fe_child_listen_door = feClip("child_listen_door", 0, true, 0.5), -- 289
-	fe_soldier_hand_hold = feClip("soldier_hand_hold", 0, true, 0.5), -- 290
-	fe_tower_guard_lantern = feClip("tower_guard_lantern", 0, true, 0.5), -- 291
-	fe_tower_brush_hand = feClip("tower_brush_hand", 0.08, true, 0.06), -- 292
-	fe_reload_hand_tap = feClip("reload_hand_tap", 0.9, true, 0.14), -- 293
-	fe_reload_hand_trace = feClip("reload_hand_trace", 0.58, true, 0.92), -- 294
-	fe_tower_cuff_rest = feClip("tower_cuff_rest", 0.5, true, 0.05), -- 295
-	fe_tower_bowl_solo = feClip("tower_bowl_solo", 0.25, true, 0.5), -- 296
-	fe_tower_bowl_hands = feClip("tower_bowl_hands", 0.4, true, 0.5), -- 297
-	fe_tower_pouch_note = feClip("tower_pouch_note", 0.42, true, 0.5), -- 298
-	fe_tower_lantern_detail = feClip("tower_lantern_detail", 0.14, true, 0.5), -- 299
-	fe_basin_flat = feClip("prop_basin_flat", 0, true, 0.5), -- 300
-	fe_basin_tilt = feClip("prop_basin_tilt", 0, true, 0.5), -- 301
-	fe_well_rim = feClip("prop_well_rim", 0, true, 0.5), -- 302
-	fe_outside_arch = feClip("prop_outside_arch", 0, false, 0.5), -- 303
-	fe_straw_target = feClip("prop_straw_target", 0, true, 0.5), -- 304
-	fe_workbench = feClip("prop_workbench", 0, false, 0.5), -- 305
-	fe_bottle_rack = feClip("prop_bottle_rack", 0, true, 0.5), -- 306
-	fe_braced_shield = feClip("prop_braced_shield", 0, true, 0.5), -- 307
-	fe_weapon_lantern_gun = feClip("weapon_lantern_gun", 0.5, true, 0.5), -- 308
-	fe_weapon_echo_gun = feClip("weapon_echo_gun", 0.5, true, 0.5), -- 309
-	fe_lamp_bracket = feClip("prop_lamp_bracket", 0, true, 0.5), -- 310
-	fe_icon_wood_tally = feClip("icon_wood_tally", 0.5, true, 0.5), -- 311
-	fe_icon_bell_tally = feClip("icon_bell_tally", 0.5, true, 0.5), -- 312
-	fe_gear_rattan_shield = feClip("gear_rattan_shield", 0.5, true, 0.5), -- 313
-	fe_root_arch = feClip("prop_root_arch", 0, false, 0.5), -- 314
-	fe_culvert_grate = feClip("prop_culvert_grate", 0, false, 0.5), -- 315
-	fe_red_cloth = feClip({"prop_red_cloth_01", "prop_red_cloth_02", "prop_red_cloth_03"}, 0.5, true, 0.9), -- 316
-	fe_vfx_muzzle = feClip({"vfx_muzzle_01", "vfx_muzzle_02", "vfx_muzzle_03"}, 0.5, true, 0.12), -- 317
-	fe_vfx_hit_spark = feClip({"vfx_hit_spark_01", "vfx_hit_spark_02", "vfx_hit_spark_03"}, 0.5, true, 0.5), -- 318
-	fe_vfx_smoke = feClip({"vfx_smoke_01", "vfx_smoke_02", "vfx_smoke_03", "vfx_smoke_04"}, 0.5, true, 0.5), -- 319
-	fe_vfx_steam = feClip({"vfx_steam_01", "vfx_steam_02", "vfx_steam_03"}, 0, true, 0.5), -- 320
-	fe_vfx_creek_reflect = feClip({"vfx_creek_reflect_01", "vfx_creek_reflect_02", "vfx_creek_reflect_03"}, 0.5, false, 0.5), -- 321
-	fe_glyph_bell = feClip("glyph_bell", 0.5, true, 0.5), -- 322
-	fe_glyph_lamp = feClip("glyph_lamp", 0.5, true, 0.5), -- 323
-	fe_glyph_push = feClip("glyph_push", 0.5, true, 0.5), -- 324
-	fe_ground_brick = feClip("ground_brick_patch", 0, false, 0.5), -- 325
-	fe_ground_soft = feClip("ground_soft_patch", 0, false, 0.5), -- 326
-	fe_pillar_wood = feClip("pillar_wood", 0, false, 0.5), -- 327
-	fe_beam_wood = feClip("beam_wood", 0, false, 0.5), -- 328
-	fe_road_stone = feClip("road_stone", 0, false, 0.5), -- 329
-	fe_fg_table_top = feClip("fg_table_top", 1, false, 0.5), -- 330
-	fe_fg_table_leg = feClip("fg_table_leg", 1, false, 0.5), -- 331
-	fe_fg_pine_bough = feClip("fg_pine_bough", 1, false, 1) -- 332
-} -- 332
-local WHITE = Color(255, 255, 255, 255) -- 335
+	enemy_hd_fall = {paths = {"assets/art/actors-enemy-fall.clip|knees", "assets/art/actors-enemy-fall.clip|brace", "assets/art/actors-enemy-fall.clip|shoulder", "assets/art/actors-enemy-fall.clip|rest"}, anchorY = 0, preserveAspect = true}, -- 200
+	enemy_hd_down = {paths = {"assets/art/enemy_down_hd.png"}, anchorY = 0.28, preserveAspect = false}, -- 210
+	scavenger = actor({"scavenger_idle", "scavenger_walk", "scavenger_turn", "scavenger_run"}, {0.52, 0.52, 0.48, 0.52}), -- 211
+	dog = actor({"dog_idle", "dog_alert", "dog_run", "dog_sniff"}, {0.5, 0.5, 0.54, 0.58}), -- 212
+	prop_cart = clip("cart", 0, false, 0.44), -- 213
+	prop_bottle = clip("bottle", 0.5, true), -- 214
+	prop_tower_door = clip("door"), -- 215
+	prop_lantern = clip("lantern", 0.5, true), -- 216
+	prop_table = clip("table"), -- 217
+	prop_compass = clip("compass", 0.5, true), -- 218
+	prop_winch = clip("winch", 0.5, true), -- 219
+	wall = clip("wall"), -- 220
+	cover_wood = clip("cover_wood"), -- 221
+	cover_stone = clip("cover_stone"), -- 222
+	fence = clip("fence"), -- 223
+	slab = clip("slab"), -- 224
+	eaves = clip("eaves"), -- 225
+	pine = clip("pine"), -- 226
+	grass = clip("grass"), -- 227
+	grass_low = clip("grass_low"), -- 228
+	stone_chips = clip("stone_chips", 0.5, true), -- 229
+	ui_corner = clip("ui_corner"), -- 230
+	ui_corner_c = clip("ui_corner", 0.5, false), -- 231
+	ui_paper = clip("paper", 0.5), -- 232
+	ink_ribbon_sweep = inkClip("ink_ribbon_sweep"), -- 233
+	ink_mist_curve = inkClip("ink_mist_curve"), -- 234
+	ink_veil_strip = inkClip("ink_veil_strip"), -- 235
+	ink_hairline = inkClip("ink_hairline"), -- 236
+	ink_bamboo_slip = inkClip("ink_bamboo_slip"), -- 237
+	ink_bamboo_slot = inkClip("ink_bamboo_slot"), -- 238
+	ink_frame_mask = inkClip("ink_frame_mask"), -- 239
+	ink_vstream = inkClip("ink_vstream"), -- 240
+	ink_knot_ornament = inkClip("ink_knot_ornament"), -- 241
+	ink_corner_fine = inkClip("ink_corner_fine"), -- 242
+	ink_seal_slender = inkClip("ink_seal_slender"), -- 243
+	ink_blossom_dot = inkClip("ink_blossom_dot"), -- 244
+	ink_enso_fine = inkClip("ink_enso_fine"), -- 245
+	ink_petal_mist = inkClip("ink_petal_mist"), -- 246
+	ink_song_paper = inkClip("ink_song_paper"), -- 247
+	brand_game_logo_h = {paths = {"assets/art/brand/game_logo_h.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 248
+	brand_game_logo_v = {paths = {"assets/art/brand/game_logo_v.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 249
+	brand_team_logo = {paths = {"assets/art/brand/team_logo_dark.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 250
+	brand_team_badge = {paths = {"assets/art/brand/team_badge.png"}, anchorY = 0.5, preserveAspect = true, smooth = true}, -- 251
+	slide_p01_01 = slide("p01_01_curtain"), -- 253
+	slide_p01_02 = slide("p01_02_hand"), -- 254
+	slide_p01_03 = slide("p01_03_door"), -- 255
+	slide_p02_01 = slide("p02_01_shadows"), -- 256
+	slide_p02_02 = slide("p02_02_cut"), -- 257
+	slide_p02_03 = slide("p02_03_bowl_roll"), -- 258
+	slide_p02_04 = slide("p02_04_bowl_stop"), -- 259
+	slide_p02_05 = slide("p02_05_cabinet"), -- 260
+	slide_cuff_p03_01 = slide("cuff_p03_01"), -- 261
+	slide_cuff_p03_02 = slide("cuff_p03_02"), -- 262
+	slide_cuff_p03_03 = slide("cuff_p03_03"), -- 263
+	slide_cuff_p03_04 = slide("cuff_p03_04"), -- 264
+	slide_cuff_p05_01 = slide("cuff_p05_01"), -- 265
+	slide_cuff_p05_02 = slide("cuff_p05_02"), -- 266
+	slide_cuff_p05_03 = slide("cuff_p05_03"), -- 267
+	slide_cuff_p05_04 = slide("cuff_p05_04"), -- 268
+	slide_cuff_g05_01 = slide("cuff_g05_01"), -- 269
+	slide_cuff_g05_02 = slide("cuff_g05_02"), -- 270
+	slide_cuff_g05_03 = slide("cuff_g05_03"), -- 271
+	slide_cuff_g05_04 = slide("cuff_g05_04"), -- 272
+	slide_gate_01 = {paths = {"assets/art/slides/gate_stage_01.png"}, anchorY = 0, preserveAspect = false}, -- 273
+	slide_gate_02 = {paths = {"assets/art/slides/gate_stage_02.png"}, anchorY = 0, preserveAspect = false}, -- 274
+	slide_gate_03 = {paths = {"assets/art/slides/gate_stage_03.png"}, anchorY = 0, preserveAspect = false}, -- 275
+	slide_gate_04 = {paths = {"assets/art/slides/gate_stage_04.png"}, anchorY = 0, preserveAspect = false}, -- 276
+	slide_tower_porch_f03_closed = slide("tower_porch_f03_closed"), -- 277
+	slide_tower_porch_f03_open = slide("tower_porch_f03_open"), -- 278
+	slide_tower_porch_m03_closed = slide("tower_porch_m03_closed"), -- 279
+	slide_tower_porch_m03_open = slide("tower_porch_m03_open"), -- 280
+	slide_tower_room_f03_cold = slide("tower_room_f03_cold"), -- 281
+	slide_tower_room_f03_lit = slide("tower_room_f03_lit"), -- 282
+	slide_tower_room_m03_warm = slide("tower_room_m03_warm"), -- 283
+	slide_tower_interior_live = {paths = {"assets/art/slides/tower_interior_live.png"}, anchorY = 0, preserveAspect = false}, -- 284
+	slide_e01_well = slide("e01_01_well"), -- 285
+	slide_e01_compass = slide("e01_02_compass"), -- 286
+	slide_e01_vitrine = slide("e01_03_vitrine"), -- 287
+	slide_e02_museum_hall = {paths = {"assets/art/slides/e02_museum_hall.png"}, anchorY = 0, preserveAspect = false}, -- 288
+	slide_e02_window_dawn = slide("e02_window_dawn"), -- 289
+	slide_e02_return_cabinet = slide("e02_return_cabinet"), -- 290
+	slide_f01_sewing = slide("f01_sewing_memory"), -- 291
+	slide_m02_lantern_gun = slide("m02_handover_lantern"), -- 292
+	slide_m02_echo_gun = slide("m02_handover_echo"), -- 293
+	fe_carry_idle = feClip("carry_idle", 0, true, 0.5), -- 295
+	fe_carry_walk = feClip({"carry_walk_a", "carry_idle", "carry_walk_b", "carry_idle"}, 0, true, {0.5, 0.5, 0.5, 0.5}), -- 296
+	fe_carry_reload = feClip("carry_reload", 0, true, 0.48), -- 297
+	fe_soldier_kneel_mount = feClip("soldier_kneel_mount", 0, true, 0.5), -- 298
+	fe_child_listen_door = feClip("child_listen_door", 0, true, 0.5), -- 299
+	fe_soldier_hand_hold = feClip("soldier_hand_hold", 0, true, 0.5), -- 300
+	fe_tower_guard_lantern = feClip("tower_guard_lantern", 0, true, 0.5), -- 301
+	fe_tower_brush_hand = feClip("tower_brush_hand", 0.08, true, 0.06), -- 302
+	fe_reload_hand_tap = feClip("reload_hand_tap", 0.9, true, 0.14), -- 303
+	fe_reload_hand_trace = feClip("reload_hand_trace", 0.58, true, 0.92), -- 304
+	fe_tower_cuff_rest = feClip("tower_cuff_rest", 0.5, true, 0.05), -- 305
+	fe_tower_bowl_solo = feClip("tower_bowl_solo", 0.25, true, 0.5), -- 306
+	fe_tower_bowl_hands = feClip("tower_bowl_hands", 0.4, true, 0.5), -- 307
+	fe_tower_pouch_note = feClip("tower_pouch_note", 0.42, true, 0.5), -- 308
+	fe_tower_lantern_detail = feClip("tower_lantern_detail", 0.14, true, 0.5), -- 309
+	fe_basin_flat = feClip("prop_basin_flat", 0, true, 0.5), -- 310
+	fe_basin_tilt = feClip("prop_basin_tilt", 0, true, 0.5), -- 311
+	fe_well_rim = feClip("prop_well_rim", 0, true, 0.5), -- 312
+	fe_outside_arch = feClip("prop_outside_arch", 0, false, 0.5), -- 313
+	fe_straw_target = feClip("prop_straw_target", 0, true, 0.5), -- 314
+	fe_workbench = feClip("prop_workbench", 0, false, 0.5), -- 315
+	fe_bottle_rack = feClip("prop_bottle_rack", 0, true, 0.5), -- 316
+	fe_braced_shield = feClip("prop_braced_shield", 0, true, 0.5), -- 317
+	fe_weapon_lantern_gun = feClip("weapon_lantern_gun", 0.5, true, 0.5), -- 318
+	fe_weapon_echo_gun = feClip("weapon_echo_gun", 0.5, true, 0.5), -- 319
+	fe_lamp_bracket = feClip("prop_lamp_bracket", 0, true, 0.5), -- 320
+	fe_icon_wood_tally = feClip("icon_wood_tally", 0.5, true, 0.5), -- 321
+	fe_icon_bell_tally = feClip("icon_bell_tally", 0.5, true, 0.5), -- 322
+	fe_gear_rattan_shield = feClip("gear_rattan_shield", 0.5, true, 0.5), -- 323
+	fe_root_arch = feClip("prop_root_arch", 0, false, 0.5), -- 324
+	fe_culvert_grate = feClip("prop_culvert_grate", 0, false, 0.5), -- 325
+	fe_red_cloth = feClip({"prop_red_cloth_01", "prop_red_cloth_02", "prop_red_cloth_03"}, 0.5, true, 0.9), -- 326
+	fe_vfx_muzzle = feClip({"vfx_muzzle_01", "vfx_muzzle_02", "vfx_muzzle_03"}, 0.5, true, 0.12), -- 327
+	fe_vfx_hit_spark = feClip({"vfx_hit_spark_01", "vfx_hit_spark_02", "vfx_hit_spark_03"}, 0.5, true, 0.5), -- 328
+	fe_vfx_smoke = feClip({"vfx_smoke_01", "vfx_smoke_02", "vfx_smoke_03", "vfx_smoke_04"}, 0.5, true, 0.5), -- 329
+	fe_vfx_steam = feClip({"vfx_steam_01", "vfx_steam_02", "vfx_steam_03"}, 0, true, 0.5), -- 330
+	fe_vfx_creek_reflect = feClip({"vfx_creek_reflect_01", "vfx_creek_reflect_02", "vfx_creek_reflect_03"}, 0.5, false, 0.5), -- 331
+	fe_glyph_bell = feClip("glyph_bell", 0.5, true, 0.5), -- 332
+	fe_glyph_lamp = feClip("glyph_lamp", 0.5, true, 0.5), -- 333
+	fe_glyph_push = feClip("glyph_push", 0.5, true, 0.5), -- 334
+	fe_ground_brick = feClip("ground_brick_patch", 0, false, 0.5), -- 335
+	fe_ground_soft = feClip("ground_soft_patch", 0, false, 0.5), -- 336
+	fe_pillar_wood = feClip("pillar_wood", 0, false, 0.5), -- 337
+	fe_beam_wood = feClip("beam_wood", 0, false, 0.5), -- 338
+	fe_road_stone = feClip("road_stone", 0, false, 0.5), -- 339
+	fe_fg_table_top = feClip("fg_table_top", 1, false, 0.5), -- 340
+	fe_fg_table_leg = feClip("fg_table_leg", 1, false, 0.5), -- 341
+	fe_fg_pine_bough = feClip("fg_pine_bough", 1, false, 1) -- 342
+} -- 342
+local WHITE = Color(255, 255, 255, 255) -- 345
 --- 并行分支动态注册资源槽（与静态 ASSET_SLOTS 隔离，不破坏 verify-integration 全量槽位断言）。
 -- 挂在 package.loaded 共享表上，避免不同 Dora 编译版本以 "Script.watch.*" 与 "watch.*" 双路径加载时产生双份表。
-local function sharedDynamicSlots() -- 341
-	local g = _G -- 342
-	local ____temp_0 -- 343
-	if g.package ~= nil then -- 343
-		____temp_0 = g.package.loaded -- 343
-	else -- 343
-		____temp_0 = nil -- 343
-	end -- 343
-	local loaded = ____temp_0 -- 343
-	if loaded ~= nil then -- 343
-		local existing = loaded["watch.fe.dynamic_slots"] -- 345
-		if existing ~= nil and type(existing) == "table" then -- 345
-			return existing -- 347
-		end -- 347
-		local created = {} -- 349
-		loaded["watch.fe.dynamic_slots"] = created -- 350
-		return created -- 351
-	end -- 351
-	return FALLBACK_DYNAMIC_SLOTS -- 353
-end -- 341
-FALLBACK_DYNAMIC_SLOTS = {} -- 356
+local function sharedDynamicSlots() -- 351
+	local g = _G -- 352
+	local ____temp_0 -- 353
+	if g.package ~= nil then -- 353
+		____temp_0 = g.package.loaded -- 353
+	else -- 353
+		____temp_0 = nil -- 353
+	end -- 353
+	local loaded = ____temp_0 -- 353
+	if loaded ~= nil then -- 353
+		local existing = loaded["watch.fe.dynamic_slots"] -- 355
+		if existing ~= nil and type(existing) == "table" then -- 355
+			return existing -- 357
+		end -- 357
+		local created = {} -- 359
+		loaded["watch.fe.dynamic_slots"] = created -- 360
+		return created -- 361
+	end -- 361
+	return FALLBACK_DYNAMIC_SLOTS -- 363
+end -- 351
+FALLBACK_DYNAMIC_SLOTS = {} -- 366
 --- 全局动态注册贴图/图集槽位，供 Wave 1/2 插件零冲突挂载新资源
-function ____exports.registerDynamicSlot(key, cfg) -- 359
-	sharedDynamicSlots()[key] = cfg -- 360
-end -- 359
-function ____exports.unregisterDynamicSlot(key) -- 363
-	__TS__Delete( -- 364
-		sharedDynamicSlots(), -- 364
-		key -- 364
-	) -- 364
-end -- 363
-____exports.AssetSlotHost = __TS__Class() -- 367
-local AssetSlotHost = ____exports.AssetSlotHost -- 367
-AssetSlotHost.name = "AssetSlotHost" -- 367
-function AssetSlotHost.prototype.____constructor(self, parent, order, placeInScene) -- 376
-	self.placeInScene = placeInScene -- 376
-	self.sprites = {} -- 369
-	self.unavailable = {} -- 370
-	self.lastPlacement = {} -- 371
-	self.visibleLastFrame = {} -- 372
-	self.visibleThisFrame = {} -- 373
-	self.localSlots = {} -- 374
-	self.container = Node() -- 377
-	self.container.order = order -- 378
-	self.container:addTo(parent) -- 379
-end -- 376
-function AssetSlotHost.prototype.registerDynamicSlot(self, key, cfg) -- 383
-	self.localSlots[key] = cfg -- 384
-end -- 383
-function AssetSlotHost.prototype.currentSprite(self, instanceKey, path) -- 388
-	return self.visibleThisFrame[(instanceKey .. ":") .. path] -- 389
-end -- 388
-function AssetSlotHost.prototype.hideLastPlacement(self, instanceKey) -- 393
-	local sprite = self.lastPlacement[instanceKey] -- 394
-	if sprite ~= nil then -- 394
-		sprite.visible = false -- 396
-	end -- 396
+function ____exports.registerDynamicSlot(key, cfg) -- 369
+	sharedDynamicSlots()[key] = cfg -- 370
+end -- 369
+function ____exports.unregisterDynamicSlot(key) -- 373
+	__TS__Delete( -- 374
+		sharedDynamicSlots(), -- 374
+		key -- 374
+	) -- 374
+end -- 373
+____exports.AssetSlotHost = __TS__Class() -- 377
+local AssetSlotHost = ____exports.AssetSlotHost -- 377
+AssetSlotHost.name = "AssetSlotHost" -- 377
+function AssetSlotHost.prototype.____constructor(self, parent, order, placeInScene) -- 386
+	self.placeInScene = placeInScene -- 386
+	self.sprites = {} -- 379
+	self.unavailable = {} -- 380
+	self.lastPlacement = {} -- 381
+	self.visibleLastFrame = {} -- 382
+	self.visibleThisFrame = {} -- 383
+	self.localSlots = {} -- 384
+	self.container = Node() -- 387
+	self.container.order = order -- 388
+	self.container:addTo(parent) -- 389
+end -- 386
+function AssetSlotHost.prototype.registerDynamicSlot(self, key, cfg) -- 393
+	self.localSlots[key] = cfg -- 394
 end -- 393
-function AssetSlotHost.prototype.beginFrame(self) -- 400
-	self.visibleThisFrame = {} -- 401
-end -- 400
-function AssetSlotHost.prototype.tryPlace(self, slotKey, instanceKey, x, y, targetW, targetH, options) -- 404
-	if options == nil then -- 404
-		options = {} -- 408
-	end -- 408
-	local staticSlots = ____exports.ASSET_SLOTS -- 410
-	local cfg = staticSlots[slotKey] or self.localSlots[slotKey] or sharedDynamicSlots()[slotKey] -- 411
-	if cfg == nil or #cfg.paths == 0 or targetW <= 0 or targetH <= 0 then -- 411
-		return false -- 413
-	end -- 413
-	local frame = math.abs(math.floor(options.frame or 0)) % #cfg.paths -- 415
-	local path = cfg.paths[frame + 1] -- 416
-	local anchorX = type(cfg.anchorX) == "number" and cfg.anchorX or (cfg.anchorX ~= nil and (cfg.anchorX[frame + 1] or 0.5) or 0.5) -- 417
-	return self:placeResolvedPath( -- 420
-		path, -- 420
-		anchorX, -- 420
-		cfg.anchorY, -- 420
-		cfg.preserveAspect, -- 420
-		cfg.smooth == true, -- 420
-		instanceKey, -- 420
-		x, -- 420
-		y, -- 420
-		targetW, -- 420
-		targetH, -- 420
-		options -- 420
-	) -- 420
-end -- 404
-function AssetSlotHost.prototype.tryPlaceRun(self, actor, instanceKey, x, y, targetW, targetH, cycles, options, effort) -- 425
-	if options == nil then -- 425
-		options = {} -- 430
-	end -- 430
-	if effort == nil then -- 430
-		effort = 1 -- 431
-	end -- 431
-	if effort < 1 and self:tryPlaceRunTransition( -- 431
-		actor, -- 433
-		instanceKey, -- 433
-		x, -- 433
-		y, -- 433
-		targetW, -- 433
-		targetH, -- 433
-		cycles, -- 433
-		effort, -- 433
-		options -- 433
-	) then -- 433
-		return true -- 434
-	end -- 434
-	local frame = math.floor((cycles - math.floor(cycles)) * ____exports.RUN_FRAME_COUNT) -- 436
-	return self:tryPlaceMotionFrame( -- 437
-		RUN_ATLASES[actor], -- 437
-		frame, -- 437
-		instanceKey, -- 437
-		x, -- 437
-		y, -- 437
-		targetW, -- 437
-		targetH, -- 437
-		options -- 437
-	) -- 437
-end -- 425
-function AssetSlotHost.prototype.tryPlaceRunTransition(self, actor, instanceKey, x, y, targetW, targetH, cycles, effort, options) -- 441
-	if options == nil then -- 441
-		options = {} -- 446
-	end -- 446
-	local phase = math.floor((cycles - math.floor(cycles)) * ____exports.RUN_TRANSITION_PHASES + 0.5) % ____exports.RUN_TRANSITION_PHASES -- 448
-	local level = math.max( -- 449
-		0, -- 449
-		math.min( -- 449
-			____exports.RUN_TRANSITION_LEVELS - 1, -- 449
-			math.floor(effort * (____exports.RUN_TRANSITION_LEVELS + 1) + 0.5) - 1 -- 449
-		) -- 449
-	) -- 449
-	return self:tryPlaceMotionFrame( -- 450
-		RUN_TRANSITIONS[actor], -- 450
-		level * ____exports.RUN_TRANSITION_PHASES + phase, -- 450
-		instanceKey, -- 451
-		x, -- 451
-		y, -- 451
-		targetW, -- 451
-		targetH, -- 451
-		options -- 451
-	) -- 451
-end -- 441
-function AssetSlotHost.prototype.tryPlaceSlide(self, instanceKey, x, y, targetW, targetH, progress, options) -- 454
-	if options == nil then -- 454
-		options = {} -- 458
-	end -- 458
-	local frame = math.max( -- 460
-		0, -- 460
-		math.min( -- 460
-			____exports.SLIDE_FRAME_COUNT - 1, -- 460
-			math.floor(progress * ____exports.SLIDE_FRAME_COUNT) -- 460
-		) -- 460
-	) -- 460
-	return self:tryPlaceMotionFrame( -- 461
-		SLIDE_ATLAS, -- 461
-		frame, -- 461
+function AssetSlotHost.prototype.currentSprite(self, instanceKey, path) -- 398
+	return self.visibleThisFrame[(instanceKey .. ":") .. path] -- 399
+end -- 398
+function AssetSlotHost.prototype.hideLastPlacement(self, instanceKey) -- 403
+	local sprite = self.lastPlacement[instanceKey] -- 404
+	if sprite ~= nil then -- 404
+		sprite.visible = false -- 406
+	end -- 406
+end -- 403
+function AssetSlotHost.prototype.beginFrame(self) -- 410
+	self.visibleThisFrame = {} -- 411
+end -- 410
+function AssetSlotHost.prototype.tryPlace(self, slotKey, instanceKey, x, y, targetW, targetH, options) -- 414
+	if options == nil then -- 414
+		options = {} -- 418
+	end -- 418
+	local staticSlots = ____exports.ASSET_SLOTS -- 420
+	local cfg = staticSlots[slotKey] or self.localSlots[slotKey] or sharedDynamicSlots()[slotKey] -- 421
+	if cfg == nil or #cfg.paths == 0 or targetW <= 0 or targetH <= 0 then -- 421
+		return false -- 423
+	end -- 423
+	local frame = math.abs(math.floor(options.frame or 0)) % #cfg.paths -- 425
+	local path = cfg.paths[frame + 1] -- 426
+	local anchorX = type(cfg.anchorX) == "number" and cfg.anchorX or (cfg.anchorX ~= nil and (cfg.anchorX[frame + 1] or 0.5) or 0.5) -- 427
+	return self:placeResolvedPath( -- 430
+		path, -- 430
+		anchorX, -- 430
+		cfg.anchorY, -- 430
+		cfg.preserveAspect, -- 430
+		cfg.smooth == true, -- 430
+		instanceKey, -- 430
+		x, -- 430
+		y, -- 430
+		targetW, -- 430
+		targetH, -- 430
+		options -- 430
+	) -- 430
+end -- 414
+function AssetSlotHost.prototype.tryPlaceRun(self, actor, instanceKey, x, y, targetW, targetH, cycles, options, effort) -- 435
+	if options == nil then -- 435
+		options = {} -- 440
+	end -- 440
+	if effort == nil then -- 440
+		effort = 1 -- 441
+	end -- 441
+	if effort < 1 and self:tryPlaceRunTransition( -- 441
+		actor, -- 443
+		instanceKey, -- 443
+		x, -- 443
+		y, -- 443
+		targetW, -- 443
+		targetH, -- 443
+		cycles, -- 443
+		effort, -- 443
+		options -- 443
+	) then -- 443
+		return true -- 444
+	end -- 444
+	local frame = math.floor((cycles - math.floor(cycles)) * ____exports.RUN_FRAME_COUNT) -- 446
+	return self:tryPlaceMotionFrame( -- 447
+		RUN_ATLASES[actor], -- 447
+		frame, -- 447
+		instanceKey, -- 447
+		x, -- 447
+		y, -- 447
+		targetW, -- 447
+		targetH, -- 447
+		options -- 447
+	) -- 447
+end -- 435
+function AssetSlotHost.prototype.tryPlaceRunTransition(self, actor, instanceKey, x, y, targetW, targetH, cycles, effort, options) -- 451
+	if options == nil then -- 451
+		options = {} -- 456
+	end -- 456
+	local phase = math.floor((cycles - math.floor(cycles)) * ____exports.RUN_TRANSITION_PHASES + 0.5) % ____exports.RUN_TRANSITION_PHASES -- 458
+	local level = math.max( -- 459
+		0, -- 459
+		math.min( -- 459
+			____exports.RUN_TRANSITION_LEVELS - 1, -- 459
+			math.floor(effort * (____exports.RUN_TRANSITION_LEVELS + 1) + 0.5) - 1 -- 459
+		) -- 459
+	) -- 459
+	return self:tryPlaceMotionFrame( -- 460
+		RUN_TRANSITIONS[actor], -- 460
+		level * ____exports.RUN_TRANSITION_PHASES + phase, -- 460
 		instanceKey, -- 461
 		x, -- 461
 		y, -- 461
@@ -452,152 +431,174 @@ function AssetSlotHost.prototype.tryPlaceSlide(self, instanceKey, x, y, targetW,
 		targetH, -- 461
 		options -- 461
 	) -- 461
-end -- 454
-function AssetSlotHost.prototype.tryPlaceMotionFrame(self, atlas, frame, instanceKey, x, y, targetW, targetH, options) -- 464
-	if targetW <= 0 or targetH <= 0 then -- 464
-		return false -- 472
-	end -- 472
-	local ____atlas_1 = atlas -- 474
-	local path = ____atlas_1.path -- 474
-	local width = ____atlas_1.width -- 474
-	local height = ____atlas_1.height -- 474
-	local columns = ____atlas_1.columns -- 474
-	local col = frame % columns -- 475
-	local row = math.floor(frame / columns) -- 476
-	local rect = Rect(col * (width + 2 * ATLAS_GUTTER) + ATLAS_GUTTER, row * (height + 2 * ATLAS_GUTTER) + ATLAS_GUTTER, width, height) -- 477
-	return self:placeResolvedPath( -- 479
-		path, -- 479
-		0.5, -- 479
-		0, -- 479
-		true, -- 479
-		false, -- 479
-		instanceKey, -- 479
-		x, -- 479
-		y, -- 479
-		targetW, -- 479
-		targetH, -- 479
-		options, -- 479
-		rect -- 479
-	) -- 479
+end -- 451
+function AssetSlotHost.prototype.tryPlaceSlide(self, instanceKey, x, y, targetW, targetH, progress, options) -- 464
+	if options == nil then -- 464
+		options = {} -- 468
+	end -- 468
+	local frame = math.max( -- 470
+		0, -- 470
+		math.min( -- 470
+			____exports.SLIDE_FRAME_COUNT - 1, -- 470
+			math.floor(progress * ____exports.SLIDE_FRAME_COUNT) -- 470
+		) -- 470
+	) -- 470
+	return self:tryPlaceMotionFrame( -- 471
+		SLIDE_ATLAS, -- 471
+		frame, -- 471
+		instanceKey, -- 471
+		x, -- 471
+		y, -- 471
+		targetW, -- 471
+		targetH, -- 471
+		options -- 471
+	) -- 471
 end -- 464
-function AssetSlotHost.prototype.tryPlaceSheetFrame(self, path, instanceKey, source, x, y, targetW, targetH) -- 483
-	if targetW <= 0 or targetH <= 0 then -- 483
-		return false -- 488
-	end -- 488
-	return self:placeResolvedPath( -- 490
-		path, -- 490
-		0.5, -- 490
-		0.5, -- 490
-		false, -- 490
-		false, -- 490
-		instanceKey, -- 490
-		x, -- 490
-		y, -- 490
-		targetW, -- 490
-		targetH, -- 490
-		{}, -- 490
-		source -- 490
-	) -- 490
-end -- 483
-function AssetSlotHost.prototype.tryPlacePath(self, path, instanceKey, x, y, targetW, targetH, options) -- 494
-	if options == nil then -- 494
-		options = {} -- 498
+function AssetSlotHost.prototype.tryPlaceMotionFrame(self, atlas, frame, instanceKey, x, y, targetW, targetH, options) -- 474
+	if targetW <= 0 or targetH <= 0 then -- 474
+		return false -- 482
+	end -- 482
+	local ____atlas_1 = atlas -- 484
+	local path = ____atlas_1.path -- 484
+	local width = ____atlas_1.width -- 484
+	local height = ____atlas_1.height -- 484
+	local columns = ____atlas_1.columns -- 484
+	local col = frame % columns -- 485
+	local row = math.floor(frame / columns) -- 486
+	local rect = Rect(col * (width + 2 * ATLAS_GUTTER) + ATLAS_GUTTER, row * (height + 2 * ATLAS_GUTTER) + ATLAS_GUTTER, width, height) -- 487
+	return self:placeResolvedPath( -- 489
+		path, -- 489
+		0.5, -- 489
+		0, -- 489
+		true, -- 489
+		false, -- 489
+		instanceKey, -- 489
+		x, -- 489
+		y, -- 489
+		targetW, -- 489
+		targetH, -- 489
+		options, -- 489
+		rect -- 489
+	) -- 489
+end -- 474
+function AssetSlotHost.prototype.tryPlaceSheetFrame(self, path, instanceKey, source, x, y, targetW, targetH) -- 493
+	if targetW <= 0 or targetH <= 0 then -- 493
+		return false -- 498
 	end -- 498
-	if path == "" or targetW <= 0 or targetH <= 0 then -- 498
-		return false -- 501
-	end -- 501
-	local ____self_placeResolvedPath_4 = self.placeResolvedPath -- 503
-	local ____array_3 = __TS__SparseArrayNew(path, options.anchorX or 0.5, options.anchorY or 0.5) -- 503
-	local ____options_preserveAspect_2 = options.preserveAspect -- 507
-	if ____options_preserveAspect_2 == nil then -- 507
-		____options_preserveAspect_2 = false -- 507
-	end -- 507
-	__TS__SparseArrayPush( -- 507
-		____array_3, -- 507
-		____options_preserveAspect_2, -- 507
-		options.smooth == true, -- 508
-		instanceKey, -- 509
-		x, -- 510
-		y, -- 511
-		targetW, -- 512
-		targetH, -- 513
-		options -- 514
-	) -- 514
-	return ____self_placeResolvedPath_4( -- 503
-		self, -- 503
-		__TS__SparseArraySpread(____array_3) -- 503
-	) -- 503
-end -- 494
-function AssetSlotHost.prototype.placeResolvedPath(self, path, anchorX, anchorY, preserveAspect, smooth, instanceKey, x, y, targetW, targetH, options, textureRect) -- 518
-	local key = (instanceKey .. ":") .. path -- 529
-	local sprite = self.sprites[key] -- 530
-	if sprite == nil then -- 530
-		if self.unavailable[path] then -- 530
-			return false -- 533
-		end -- 533
-		local divider = (string.find(path, "|", nil, true) or 0) - 1 -- 535
-		local file = divider < 0 and path or __TS__StringSlice(path, 0, divider) -- 536
-		local ____Content_exist_result_5 -- 537
-		if Content:exist(file) then -- 537
-			____Content_exist_result_5 = Sprite(path) -- 537
-		else -- 537
-			____Content_exist_result_5 = nil -- 537
-		end -- 537
-		local loaded = ____Content_exist_result_5 -- 537
-		if loaded == nil then -- 537
-			self.unavailable[path] = true -- 539
-			return false -- 540
-		end -- 540
-		if textureRect ~= nil then -- 540
-			loaded.size = Size(textureRect.width, textureRect.height) -- 544
-		end -- 544
-		loaded.filter = smooth and "Anisotropic" or "Point" -- 547
-		loaded:addTo(self.container) -- 548
-		self.sprites[key] = loaded -- 549
-		sprite = loaded -- 550
-	end -- 550
-	if textureRect ~= nil then -- 550
-		sprite.textureRect = textureRect -- 554
-	end -- 554
-	local scaleY = targetH / math.max(1, textureRect and textureRect.height or sprite.height) -- 556
-	local scaleX = preserveAspect and scaleY or targetW / math.max(1, sprite.width) -- 557
-	sprite.anchor = Vec2(anchorX, anchorY) -- 558
-	sprite.position = textureRect == nil and Vec2( -- 559
-		math.floor(x + 0.5), -- 559
-		math.floor(y + 0.5) -- 559
-	) or Vec2(x, y) -- 559
-	sprite.scaleX = (options.facing or 1) < 0 and -scaleX or scaleX -- 560
-	sprite.scaleY = options.flipY and -scaleY or scaleY -- 561
-	sprite.angle = options.angle or 0 -- 562
-	sprite.order = options.layer or 0 -- 563
-	local col = options.color or WHITE -- 564
-	sprite.color = col -- 565
-	local baseA = col.a / 255 -- 566
-	local op = options.opacity or 1 -- 567
-	sprite.opacity = math.max( -- 568
-		0, -- 568
-		math.min(1, baseA * op) -- 568
-	) -- 568
-	sprite.visible = true -- 569
-	self.visibleThisFrame[key] = sprite -- 570
-	self.lastPlacement[instanceKey] = sprite -- 571
-	if self.placeInScene ~= nil then -- 571
-		self.placeInScene( -- 573
-			sprite, -- 573
-			key, -- 573
-			instanceKey, -- 573
-			x, -- 573
-			y -- 573
-		) -- 573
-	end -- 573
-	return true -- 575
-end -- 518
-function AssetSlotHost.prototype.endFrame(self) -- 578
-	for key in pairs(self.visibleLastFrame) do -- 579
-		if self.visibleThisFrame[key] == nil then -- 579
-			self.visibleLastFrame[key].visible = false -- 581
-		end -- 581
-	end -- 581
-	self.visibleLastFrame = self.visibleThisFrame -- 584
-end -- 578
-return ____exports -- 578
+	return self:placeResolvedPath( -- 500
+		path, -- 500
+		0.5, -- 500
+		0.5, -- 500
+		false, -- 500
+		false, -- 500
+		instanceKey, -- 500
+		x, -- 500
+		y, -- 500
+		targetW, -- 500
+		targetH, -- 500
+		{}, -- 500
+		source -- 500
+	) -- 500
+end -- 493
+function AssetSlotHost.prototype.tryPlacePath(self, path, instanceKey, x, y, targetW, targetH, options) -- 504
+	if options == nil then -- 504
+		options = {} -- 508
+	end -- 508
+	if path == "" or targetW <= 0 or targetH <= 0 then -- 508
+		return false -- 511
+	end -- 511
+	local ____self_placeResolvedPath_4 = self.placeResolvedPath -- 513
+	local ____array_3 = __TS__SparseArrayNew(path, options.anchorX or 0.5, options.anchorY or 0.5) -- 513
+	local ____options_preserveAspect_2 = options.preserveAspect -- 517
+	if ____options_preserveAspect_2 == nil then -- 517
+		____options_preserveAspect_2 = false -- 517
+	end -- 517
+	__TS__SparseArrayPush( -- 517
+		____array_3, -- 517
+		____options_preserveAspect_2, -- 517
+		options.smooth == true, -- 518
+		instanceKey, -- 519
+		x, -- 520
+		y, -- 521
+		targetW, -- 522
+		targetH, -- 523
+		options -- 524
+	) -- 524
+	return ____self_placeResolvedPath_4( -- 513
+		self, -- 513
+		__TS__SparseArraySpread(____array_3) -- 513
+	) -- 513
+end -- 504
+function AssetSlotHost.prototype.placeResolvedPath(self, path, anchorX, anchorY, preserveAspect, smooth, instanceKey, x, y, targetW, targetH, options, textureRect) -- 528
+	local key = (instanceKey .. ":") .. path -- 539
+	local sprite = self.sprites[key] -- 540
+	if sprite == nil then -- 540
+		if self.unavailable[path] then -- 540
+			return false -- 543
+		end -- 543
+		local divider = (string.find(path, "|", nil, true) or 0) - 1 -- 545
+		local file = divider < 0 and path or __TS__StringSlice(path, 0, divider) -- 546
+		local ____Content_exist_result_5 -- 547
+		if Content:exist(file) then -- 547
+			____Content_exist_result_5 = Sprite(path) -- 547
+		else -- 547
+			____Content_exist_result_5 = nil -- 547
+		end -- 547
+		local loaded = ____Content_exist_result_5 -- 547
+		if loaded == nil then -- 547
+			self.unavailable[path] = true -- 549
+			return false -- 550
+		end -- 550
+		if textureRect ~= nil then -- 550
+			loaded.size = Size(textureRect.width, textureRect.height) -- 554
+		end -- 554
+		loaded.filter = smooth and "Anisotropic" or "Point" -- 557
+		loaded:addTo(self.container) -- 558
+		self.sprites[key] = loaded -- 559
+		sprite = loaded -- 560
+	end -- 560
+	if textureRect ~= nil then -- 560
+		sprite.textureRect = textureRect -- 564
+	end -- 564
+	local scaleY = targetH / math.max(1, textureRect and textureRect.height or sprite.height) -- 566
+	local scaleX = preserveAspect and scaleY or targetW / math.max(1, sprite.width) -- 567
+	sprite.anchor = Vec2(anchorX, anchorY) -- 568
+	sprite.position = textureRect == nil and Vec2( -- 569
+		math.floor(x + 0.5), -- 569
+		math.floor(y + 0.5) -- 569
+	) or Vec2(x, y) -- 569
+	sprite.scaleX = (options.facing or 1) < 0 and -scaleX or scaleX -- 570
+	sprite.scaleY = options.flipY and -scaleY or scaleY -- 571
+	sprite.angle = options.angle or 0 -- 572
+	sprite.order = options.layer or 0 -- 573
+	local col = options.color or WHITE -- 574
+	sprite.color = col -- 575
+	local baseA = col.a / 255 -- 576
+	local op = options.opacity or 1 -- 577
+	sprite.opacity = math.max( -- 578
+		0, -- 578
+		math.min(1, baseA * op) -- 578
+	) -- 578
+	sprite.visible = true -- 579
+	self.visibleThisFrame[key] = sprite -- 580
+	self.lastPlacement[instanceKey] = sprite -- 581
+	if self.placeInScene ~= nil then -- 581
+		self.placeInScene( -- 583
+			sprite, -- 583
+			key, -- 583
+			instanceKey, -- 583
+			x, -- 583
+			y -- 583
+		) -- 583
+	end -- 583
+	return true -- 585
+end -- 528
+function AssetSlotHost.prototype.endFrame(self) -- 588
+	for key in pairs(self.visibleLastFrame) do -- 589
+		if self.visibleThisFrame[key] == nil then -- 589
+			self.visibleLastFrame[key].visible = false -- 591
+		end -- 591
+	end -- 591
+	self.visibleLastFrame = self.visibleThisFrame -- 594
+end -- 588
+return ____exports -- 588

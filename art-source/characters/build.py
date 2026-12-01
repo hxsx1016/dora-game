@@ -240,8 +240,7 @@ def pose_cel(image, height, center=None, canvas_size=None):
     return canvas
 
 
-def pose_atlas(cels):
-    width = 1536
+def pose_atlas(cels, name="actors-hd", width=1536):
     x, y, row_height = GUTTER, GUTTER, 0
     placements = []
     for key, image in cels.items():
@@ -251,13 +250,24 @@ def pose_atlas(cels):
         x += image.width + 2 * GUTTER
         row_height = max(row_height, image.height)
     atlas = Image.new("RGBA", (width, y + row_height + GUTTER))
-    manifest = XML.Element("A", A="actors-hd.png")
+    manifest = XML.Element("A", A=name + ".png")
     for key, image, x, y in placements:
         atlas.paste(image, (x, y))
         XML.SubElement(manifest, "B", A=key, B=f"{x},{y},{image.width},{image.height}")
-    atlas.save(ART / "actors-hd.png", optimize=True)
+    atlas.save(ART / (name + ".png"), optimize=True)
     XML.indent(manifest, "  ")
-    (ART / "actors-hd.clip").write_text(XML.tostring(manifest, encoding="unicode") + "\n", encoding="utf-8")
+    (ART / (name + ".clip")).write_text(XML.tostring(manifest, encoding="unicode") + "\n", encoding="utf-8")
+
+
+def enemy_fall_atlas():
+    names = ("knees", "brace", "shoulder", "rest")
+    centers = (.50, .53, .54, .52)
+    size = (208, 198)
+    cels = {}
+    for name, center, cel in zip(names, centers, grid("enemy-fall.png", 2, 2)):
+        image = trim(cel)
+        cels[name] = pose_cel(image, round(image.height * .34), center, size)
+    pose_atlas(cels, "actors-enemy-fall", len(cels) * (size[0] + 2 * GUTTER))
 
 
 def ease(t):
@@ -408,6 +418,7 @@ def main():
         cels[f"soldier_slide_{index}"] = pose_cel(trim(image), height, center, SLIDE_SIZE)
 
     pose_atlas(cels)
+    enemy_fall_atlas()
     for name, key, rig in (("zhoushu", "soldier", SOLDIER), ("xiaoman", "child", CHILD)):
         source = sources[f"{key}_run"]
         samples = ((index / FRAMES, 1) for index in range(FRAMES))

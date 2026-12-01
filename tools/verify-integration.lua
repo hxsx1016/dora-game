@@ -88,37 +88,85 @@ for key, cfg in pairs(assets.ASSET_SLOTS) do
 end
 check("all asset frames load (" .. frames .. ")", frames > 80)
 
--- Downed soldiers share the road projection and keep their facing.
+-- Existing corpses start settled at the ground projection for their lane.
 do
     local depth = require("Script.watch.depth")
     local street = new(play.Play, rooms.S2_DRYGOODS)
     local road = assert(street.room.depth)
-    local lower, middle, upper = street.enemies[1], street.enemies[2], street.enemies[3]
-    lower.depth, middle.depth, upper.depth = road.min, 0, road.max
+    local near, middle, far = street.enemies[1], street.enemies[2], street.enemies[3]
+    near.depth, middle.depth, far.depth = road.min, 0, road.max
     for _, enemy in ipairs(street.enemies) do
-        enemy.alive, enemy.facing = false, -1
+        enemy.alive, enemy.facing, enemy.hitT = false, -1, 0.2
     end
-    fe:bindPlay(street, 1280, 720)
+    local fallClip = ":assets/art/actors-enemy-fall.clip|"
+    local function sprite(index, frame)
+        return fe.worldArt.visibleLastFrame["actor_enemy_" .. index .. fallClip .. frame]
+    end
     local function renderFrame()
         fe:renderPlay(play.STEP, street, input, 1280, 720)
-        local prefix, suffix = "actor_enemy_", ":assets/art/enemy_down_hd.png"
-        local visible = fe.worldArt.visibleLastFrame
-        return assert(visible[prefix .. "0" .. suffix]), assert(visible[prefix .. "1" .. suffix]),
-            assert(visible[prefix .. "2" .. suffix])
     end
-    local nearSprite, midSprite, farSprite = renderFrame()
+
+    fe:bindPlay(street, 1280, 720)
+    renderFrame()
+    local nearSprite, midSprite, farSprite = sprite(0, "rest"), sprite(1, "rest"), sprite(2, "rest")
+    check("existing corpses enter directly in the final pose", nearSprite and midSprite and farSprite)
     check("downed soldiers stay inside both edges of the drygoods road",
-        math.abs(nearSprite.y - fe.cam:sy(lower.y, road.min + depth.ACTOR_DEPTH_HALF)) < 1
-        and math.abs(farSprite.y - fe.cam:sy(upper.y, road.max - depth.ACTOR_DEPTH_HALF)) < 1
-        and lower.depth == road.min and upper.depth == road.max)
+        math.abs(nearSprite.y - fe.cam:sy(near.y, road.min + depth.ACTOR_DEPTH_HALF)) < 1
+        and math.abs(farSprite.y - fe.cam:sy(far.y, road.max - depth.ACTOR_DEPTH_HALF)) < 1
+        and near.depth == road.min and far.depth == road.max)
     check("the middle lane retains its projected contact point", math.abs(midSprite.y - fe.cam:sy(middle.y, 0)) < 1)
-    check("the final pose is flat and straddles the ground contact point",
-        midSprite.height * midSprite.scaleY <= fe.cam:len(middle.h * 0.20) and midSprite.anchor.y > 0
-        and midSprite.width * math.abs(midSprite.scaleX) >= fe.cam:len(middle.h * 0.8))
+    check("the final atlas cel shares the standing actor scale and ground baseline",
+        midSprite.anchor.y == 0
+        and math.abs(midSprite.height * midSprite.scaleY - fe.cam:len(middle.h)) < 0.01
+        and math.abs(midSprite.scaleX) == midSprite.scaleY)
     check("downed soldiers sort with the other actors by lane", nearSprite.order > midSprite.order and midSprite.order > farSprite.order)
-    street.player.x = upper.x + 50
-    local _, _, sameSprite = renderFrame()
-    check("walking past a fallen soldier keeps its orientation", sameSprite.scaleX < 0)
+    street.player.x = far.x + 50
+    renderFrame()
+    check("walking past a fallen soldier keeps its orientation", sprite(2, "rest").scaleX < 0)
+
+    -- Use the normal input and aim projection to kill a standing soldier.
+    street.player.x, street.player.depth = street.ox + 854, road.min
+    far.x, far.y, far.depth = street.ox + 1060, 0, road.max
+    far.alive, far.kind, far.hitT, far.awake, far.fireCd = true, "gunner", 0, true, 1200
+    street.partner.alive = false
+    fe:bindPlay(street, 1280, 720)
+    renderFrame()
+    street.aimX, street.aimY = fe.cam:sx(far.x), fe.cam:sy(far.h * 0.64, far.depth)
+    input.fire.pressed = true
+    street:update(play.STEP, input)
+    input.fire.pressed = false
+    local shot = eventOf(street, "shotResolved")
+    check("drygoods shot resolves before the defeated soldier starts falling", shot and shot.data.hit and not far.alive)
+    renderFrame()
+    check("a fresh hit starts on the recoil cel",
+        fe.worldArt.visibleLastFrame["actor_enemy_2:assets/art/actors-enemy-hd.clip|enemy_hd_hit"] ~= nil)
+    check("the knockdown leaves the silhouette free of a large floating ring", #fe.vfx.rings == 0)
+    local x, y = far.x, far.y
+    local seen = {}
+    for _ = 1, 38 do
+        street:update(play.STEP, input)
+        renderFrame()
+        for _, frame in ipairs({"knees", "brace", "shoulder", "rest"}) do
+            if sprite(2, frame) and seen[#seen] ~= frame then
+                seen[#seen + 1] = frame
+            end
+        end
+        if seen[#seen] == "brace" and not seen.paused then
+            local before = fe.actors.animTime
+            street.paused = true
+            for _ = 1, 10 do renderFrame() end
+            street.paused = false
+            check("pause holds a soldier at the same braced pose", sprite(2, "brace") and fe.actors.animTime == before)
+            seen.paused = true
+        end
+    end
+    check("the defeated soldier lowers through knees, hand, shoulder and rest in order",
+        table.concat(seen, ",") == "knees,brace,shoulder,rest")
+    check("fall and contact use visual offsets without moving the enemy in play",
+        far.x == x and far.y == y and far.depth == road.max
+        and math.abs(sprite(2, "rest").y - fe.cam:sy(y, road.max - depth.ACTOR_DEPTH_HALF)) < 1)
+    renderFrame()
+    check("an earlier corpse remains settled while a second soldier falls", sprite(0, "rest") and sprite(1, "rest"))
 end
 
 -- Sample both complete cycles using the same node from the first to the last cel.

@@ -1,0 +1,6 @@
+<A A="actors-enemy-fall.png">
+  <B A="knees" B="2,2,208,198" />
+  <B A="brace" B="214,2,208,198" />
+  <B A="shoulder" B="426,2,208,198" />
+  <B A="rest" B="638,2,208,198" />
+</A>

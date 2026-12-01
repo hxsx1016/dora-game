@@ -153,9 +153,7 @@ export class VfxSystem {
         }
 
         if (ev.enemyKilledX > -5000) {
-            this.spawnBurst(ev.enemyKilledX, ev.enemyKilledY, 14, PALETTE.sealRedBright, 175);
-            this.spawnBurst(ev.enemyKilledX, ev.enemyKilledY, 7, PALETTE.amberDim, 130);
-            this.rings.push({ x: ev.enemyKilledX, y: ev.enemyKilledY, maxR: 40, life: 0.34, maxLife: 0.34, color: PALETTE.sealRed });
+            this.spawnBurst(ev.enemyKilledX, ev.enemyKilledY, 4, PALETTE.amberDim, 75);
         }
 
         if (ev.coverDeflect) {
