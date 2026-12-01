@@ -222,6 +222,9 @@ function handleWindowClose(nativeCount?: number): void {
     }
 
     const remain = Math.max(1, WINDOW_CLOSE_FORCE_COUNT - count);
+    if (fe.screen === "chapters" && fe.menus.isChoosingChapterFromPause() && play?.paused) {
+        fe.screen = "play";
+    }
     if (fe.screen === "splash") {
         fe.menus.resetSplash();
         fe.screen = "title";
@@ -265,7 +268,11 @@ function handleWindowClose(nativeCount?: number): void {
 }
 
 function canSaveSession(): boolean {
-    if (fe?.screen !== "play" || play === undefined || storyRun === undefined) {
+    if (fe === undefined || play === undefined || storyRun === undefined) {
+        return false;
+    }
+    const pausedChapters = fe.screen === "chapters" && play.paused && fe.menus.isChoosingChapterFromPause();
+    if (fe.screen !== "play" && !pausedChapters) {
         return false;
     }
     if (storyRun.source !== "official" || play.run.finished) {
@@ -1211,7 +1218,11 @@ function tickFrontend(frameDt: number): void {
         } else if (act.type === "start" || act.type === "replayStory") {
             if (clearSessionForRestart()) enterPlayRoom(officialStartIndex(), "official", true);
         } else if (act.type === "jump" && act.roomIndex !== undefined) {
-            enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
+            if (play?.sessionDirty && !act.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
+                fe.menus.confirmUnsavedExit(act);
+            } else {
+                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
+            }
         } else if (act.type === "openChapters") {
             fe.menus.openChapters();
             fe.screen = "chapters";
@@ -1421,7 +1432,7 @@ function tickFrontend(frameDt: number): void {
             deleteSaveSlotById(pauseAct.slot);
         } else if (pauseAct.type === "quit" || pauseAct.type === "toTitle") {
             if (!pauseAct.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
-                fe.menus.confirmUnsavedExit(pauseAct.type);
+                fe.menus.confirmUnsavedExit(pauseAct);
             } else if (pauseAct.type === "quit") {
                 quitGame(false);
             } else {

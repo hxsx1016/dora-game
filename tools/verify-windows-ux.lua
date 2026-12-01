@@ -332,6 +332,16 @@ do
 	check("2nd WindowClose focuses quit item in pause menu", fe.menus.pauseSelected == 7, tostring(fe.menus.pauseSelected))
 	check("2nd WindowClose toast shows remaining count", fe:getToastText():find("2", 1, true) ~= nil)
 
+	fe.menus:openChapters(0) -- 局内暂停页打开章节浏览。
+	fe.screen = "chapters"
+	Dora.emit("AppEvent", "WindowClose", 1)
+	check("WindowClose from paused chapters retains run and focuses pause quit",
+		fe.screen == "play" and hook.getPlay() == p0 and p0.paused and fe.menus.pauseSelected == 7)
+	fe.menus:openChapters() -- 标题入口没有进行中的章节浏览。
+	fe.screen = "chapters"
+	Dora.emit("AppEvent", "WindowClose", 1)
+	check("WindowClose from title chapters returns to title", fe.screen == "title")
+
 	-- 切回标题页并测试 WindowClose 聚焦标题页退出项（6 项无续读时 quit 为索引 5）
 	p0.paused = false
 	fe.screen = "title"

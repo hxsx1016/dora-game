@@ -231,7 +231,7 @@ export class MenuRenderer {
     private pauseShowControls = false;
     private pauseShowSettings = false;
     private pauseShowSaves = false;
-    private unsavedExit?: "toTitle" | "quit";
+    private unsavedExit?: MenuAction;
     private unsavedExitSel = 1;
     private titleConfirmNewGame = false;
     private titleConfirmSel = 1;
@@ -337,7 +337,12 @@ export class MenuRenderer {
         this.resetInput();
     }
 
+    isChoosingChapterFromPause(): boolean {
+        return this.chaptersFromPause;
+    }
+
     openChapters(roomIndex?: number): void {
+        this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
         this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex));
         this.pauseShowControls = false;
@@ -347,7 +352,7 @@ export class MenuRenderer {
         this.resetInput();
     }
 
-    confirmUnsavedExit(action: "toTitle" | "quit"): void {
+    confirmUnsavedExit(action: MenuAction): void {
         this.unsavedExit = action;
         this.unsavedExitSel = 1;
         this.resetInput();
@@ -505,6 +510,9 @@ export class MenuRenderer {
             return this.drawTitle(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
         if (screen === "chapters") {
+            if (this.unsavedExit !== undefined) {
+                return this.drawUnsavedExit(this.unsavedExit, frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
+            }
             return this.drawChapters(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
         if (screen === "saves") {
@@ -920,6 +928,26 @@ export class MenuRenderer {
             return cur === 0 ? "confirm" : "cancel";
         }
         return "none";
+    }
+
+    private drawUnsavedExit(
+        action: MenuAction, frame: MenuFrame, uiDraw: DrawNode.Type, uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost, texts: TextPool, w: number, h: number,
+    ): MenuAction {
+        let label = "仍要返回标题";
+        if (action.type === "quit") label = "仍要退出";
+        if (action.type === "jump") label = "仍要进入章节";
+        const decision = this.drawConfirmDialog(
+            frame, uiDraw, uiInkDraw, uiArt, texts, w, h,
+            "自动存档失败", "现在离开会丢失上次存档后的进度。", label, "留在游戏",
+            this.unsavedExitSel, sel => { this.unsavedExitSel = sel; },
+        );
+        if (decision !== "none") {
+            this.unsavedExit = undefined;
+            this.emitSound(decision === "confirm" ? "confirm" : "back");
+            this.resetInput();
+        }
+        return decision === "confirm" ? { ...action, discardUnsaved: true } : { type: "none" };
     }
 
     /** 多槽位存档管理页（自动存档 + 档案一/二/三；支持标题页读删与暂停页存取删及覆盖/删除确认）。 */
@@ -1788,19 +1816,7 @@ export class MenuRenderer {
         const frame = this.readFrame(input, uiScale, safeUi);
 
         if (this.unsavedExit !== undefined) {
-            const action = this.unsavedExit;
-            const decision = this.drawConfirmDialog(
-                frame, uiDraw, uiInkDraw, uiArt, texts, w, h,
-                "自动存档失败", "现在离开会丢失上次存档后的进度。",
-                action === "quit" ? "仍要退出" : "仍要返回标题", "留在游戏",
-                this.unsavedExitSel, sel => { this.unsavedExitSel = sel; },
-            );
-            if (decision !== "none") {
-                this.unsavedExit = undefined;
-                this.emitSound(decision === "confirm" ? "confirm" : "back");
-                this.resetInput();
-            }
-            return decision === "confirm" ? { type: action, discardUnsaved: true } : { type: "none" };
+            return this.drawUnsavedExit(this.unsavedExit, frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
         }
 
         if (this.pauseShowControls) {

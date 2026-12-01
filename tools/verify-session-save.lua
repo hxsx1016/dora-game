@@ -642,6 +642,48 @@ do
 	hook.getPlay().paused = true
 	pauseAction("toTitle")
 	check("章节预览可以直接返回标题且保留正式自动档", fe.screen == "title" and savemod.loadSession().state.seed == 12345)
+	-- 浏览章节不会替换正式局，真正进入预览时才处理尚未写成的进度。
+	playing = assert(hook.continueStory())
+	playing.inventory.wood = 1
+	failAutosave()
+	hook.handleBackButton()
+	assert(playing.paused and playing.sessionDirty)
+	pauseAction("openChapters")
+	check("暂停选章可浏览并保留正式局", fe.screen == "chapters" and hook.getPlay() == playing)
+	fe.menus:onKeyEvent("Right")
+	scheduler:update(1 / 60)
+	fe.menus:onKeyEvent("Return")
+	scheduler:update(1 / 60)
+	check("未写入的正式局在确认预览前保留", fe.screen == "chapters" and hook.getPlay() == playing
+		and savemod.loadSession().state.wood == 2)
+	if fe.screen == "chapters" then
+		fe.menus:triggerBack()
+		scheduler:update(1 / 60)
+		check("取消放弃后仍停留在选章页", fe.screen == "chapters" and hook.getPlay() == playing)
+	end
+	savemod.setFileOpsForTest(nil)
+	fe.menus:onKeyEvent("Return")
+	scheduler:update(1 / 60)
+	check("重试成功后进入所选章节且正式局背包可续读", fe.screen == "play" and hook.getPlay().run.source == "chapter"
+		and hook.getPlay().room.key == "s1-crossroad" and savemod.loadSession().state.wood == 1,
+		string.format("%s %s %s wood=%s index=%d", fe.screen, hook.getPlay().run.source, hook.getPlay().room.key, savemod.loadSession().state.wood, fe.menus.chapterSelected))
+	playing = assert(hook.continueStory())
+	playing.inventory.wood = 0
+	failAutosave()
+	hook.handleBackButton()
+	pauseAction("openChapters")
+	fe.menus:onKeyEvent("Right")
+	scheduler:update(1 / 60)
+	fe.menus:onKeyEvent("Return")
+	scheduler:update(1 / 60)
+	fe.menus:onKeyEvent("Left")
+	scheduler:update(1 / 60)
+	fe.menus:onKeyEvent("Return")
+	scheduler:update(1 / 60)
+	check("明确放弃后直达先前选中的章节且保留上次写成的正式档",
+		fe.screen == "play" and hook.getPlay().run.source == "chapter"
+		and hook.getPlay().room.key == "s1-crossroad" and savemod.loadSession().state.wood == 1)
+	savemod.setFileOpsForTest(nil)
 	-- 在北塔结算的那一帧模拟全局档案写失败。自动档应留到通关记录确实写成。
 	local finishArchive = TEST_ARCHIVE .. ".ending"
 	hook.useTestSave(finishArchive)
