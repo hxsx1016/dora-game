@@ -505,6 +505,14 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $legacyPortable "controls.txt"), "masterVol=0.7`n")
           [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini.tmp"), "masterVol=0.5`n")
 
+          $portableSlots = Join-Path $legacyPortable "slots"
+          $userSlots = Join-Path $legacyUser "slots"
+          New-Item -ItemType Directory -Path $portableSlots, $userSlots -Force | Out-Null
+          [IO.File]::WriteAllText((Join-Path $portableSlots "slot_1.sav"), $portableSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_1.sav"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_2.sav.tmp"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_3.sav.prev"), $userSession)
+
           $reservedDir = Join-Path $packDir "saves\._rw_probe.tmp"
           $reservedFile = "$reservedDir.1"
           New-Item -ItemType Directory -Path $reservedDir | Out-Null
@@ -515,6 +523,9 @@ jobs:
             # Opening the profile restores its primary. The title menu can preview an autosave from .prev.
             foreach ($entry in @{
               "profile.sav" = $legacyProfile
+              "slots\slot_1.sav" = $session
+              "slots\slot_2.sav.tmp" = $userSession
+              "backups\slot_3.sav.prev" = $userSession
               "backups\autosave.sav.prev" = $session
             }.GetEnumerator()) {
               $path = Join-Path $saveDir $entry.Key
@@ -552,7 +563,7 @@ jobs:
           $res1 = Get-Content $resultFile -Raw
           Write-Host "=== Smoke Round 1 (D3D12, Direct WestwardWatch.exe, Default Portable saves/, cwd != game dir) ==="
           Write-Host $res1
-          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows" -or $res1 -notmatch "autosaveStatus=ok") {
+          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows" -or $res1 -notmatch "autosaveStatus=ok" -or $res1 -notmatch "manualSlotStatus=ok,ok,ok") {
             Dump-DoraLogs "round1-failed"
             throw "Smoke round 1 failed verification"
           }
@@ -591,7 +602,7 @@ jobs:
             $res2 = Get-Content $res2Path -Raw
             Write-Host "=== Smoke Round 2 (D3D12, Read-Only saves/ Automatic Fallback) ==="
             Write-Host $res2
-            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly" -or $res2 -notmatch "autosaveStatus=ok") {
+            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly" -or $res2 -notmatch "autosaveStatus=ok" -or $res2 -notmatch "manualSlotStatus=ok,ok,ok") {
               Dump-DoraLogs "round2-failed"
               throw "Smoke round 2 failed verification"
             }
@@ -607,6 +618,11 @@ jobs:
           } finally {
             icacls $savesPath /remove:d $env:USERNAME | Out-Null
           }
+
+          # An explicitly deleted portable slot must stay deleted when legacy data is still present.
+          Rename-Item -LiteralPath (Join-Path $packDir "save\watch-save.round1") -NewName "watch-save"
+          $deletedSlot = Join-Path $savesPath "slots\slot_1.sav"
+          Remove-Item -LiteralPath $deletedSlot
 
           # Round 3: native WM_CLOSE interception -> ESC pause menu on 1st click, force-quit on 4 rapid clicks
           Remove-Item (Join-Path $packDir ".ci-smoke-test") -Force -ErrorAction SilentlyContinue
@@ -627,6 +643,10 @@ jobs:
             if (-not $readyOk) {
               Dump-DoraLogs "round3-not-ready"
               throw "Smoke round 3 never became ready (exited=$($proc3.HasExited))"
+            }
+
+            if (Test-Path -LiteralPath $deletedSlot) {
+              throw "Deleted manual slot was re-imported on the next launch"
             }
 
             $rtProc = $null

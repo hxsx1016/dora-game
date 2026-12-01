@@ -93,10 +93,10 @@ local legacySources = {
 }
 
 -- 同一档案的主件和恢复件只从一个旧目录取。每组成功后单独记账，避免删档后再次导入。
-local function migrateLegacyFile(oldName, newName, hasPrevious)
+local function migrateLegacyFile(oldName, newName, hasPrevious, destDir)
 	local marker = Path(backups, newName .. ".legacy-imported")
 	if Content:exist(marker) and Content:load(marker) == "done" then return end
-	local primary = Path(saveRoot, newName)
+	local primary = Path(destDir or saveRoot, newName)
 	local tmp = primary .. ".tmp"
 	local prev = Path(backups, newName .. ".prev")
 	-- 设置允许手写单项；空文件没有设置可迁移。进度文件的损坏判定留给存档模块。
@@ -144,6 +144,10 @@ end
 migrateLegacyFile("archive.txt", "profile.sav", true)
 migrateLegacyFile("session.txt", "autosave.sav", true)
 migrateLegacyFile("controls.txt", "settings.ini", false)
+for slot = 1, 3 do
+	local filename = "slot_" .. slot .. ".sav"
+	migrateLegacyFile(Path("slots", filename), filename, true, Path(saveRoot, "slots"))
+end
 
 package.loaded["watch.target"] = "windows"
 package.loaded["watch.release"] = {
@@ -236,7 +240,9 @@ if Content:exist(smokeFlag) then
 		assertCheck("sfx knock wav exists", Content:exist("assets/audio/sfx/knock.wav"))
 
 		-- 标题页允许仅从备份预览槽位。写盘验收使用同一卷上的独立目录。
-		lines[#lines + 1] = "autosaveStatus=" .. saveMod.listSaveSlots()[1].status
+		local slots = saveMod.listSaveSlots()
+		lines[#lines + 1] = "autosaveStatus=" .. slots[1].status
+		lines[#lines + 1] = "manualSlotStatus=" .. table.concat({slots[2].status, slots[3].status, slots[4].status}, ",")
 		local suffix = 0
 		local scratch = Path(saveRoot, ".ci-smoke-storage")
 		while Content:exist(scratch) do
