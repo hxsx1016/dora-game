@@ -49,6 +49,10 @@ fe.menus:openChapters(2)
 fe.screen = "chapters"
 fe.menus:onKeyEvent("Escape")
 check("chapter back returns to paused game", fe:renderMenu(1 / 60, input, 1280, 720).type == "backPause")
+fe.menus:openChapters(rooms.roomIndexByKey("tower"), "")
+fe.menus:onKeyEvent("Return")
+action = fe:renderMenu(1 / 60, input, 1280, 720)
+check("tower without a settled route defaults to the child chapter", action.type == "jump" and action.route == "child")
 fe.screen = "controls"
 check("ink controls page renders", fe:renderMenu(1 / 60, input, 1280, 720).type == "none")
 

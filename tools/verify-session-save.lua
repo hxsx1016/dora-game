@@ -388,6 +388,29 @@ do
 	local future = "version=9\nroomKey=future-room\n"
 	local snap = assert(savemod.parseSession(lf).state)
 	local function write(target, text) assert(Content:save(target, text)) end
+	local unknownRoom = "version=1\nroomKey=annex-from-another-build\nhp=2\n"
+	for _, id in ipairs({"auto", slot}) do
+		local file = absOf(savemod.getSlotFile(id))
+		write(file, unknownRoom)
+		write(file .. ".prev", lf)
+		local row = savemod.listSaveSlots()[id == "auto" and 1 or 2]
+		check("关卡缺失的槽不提供续读 " .. id, not row.exists and row.status == "unsupported" and not savemod.hasSlotSave(id))
+		local result = savemod.loadSlot(id)
+		check("读取和覆盖均保留其他版本的关卡 " .. id, result.status == "unsupported"
+			and result.state == nil and not savemod.saveSlot(id, snap) and Content:load(file) == unknownRoom)
+		assert(savemod.deleteSlot(id))
+	end
+	local allRoomsReadable = true
+	for _, room in ipairs(rooms.ROOMS) do
+		local parsedRoom = savemod.parseSession("version=1\nroomKey=" .. room.key .. "\n")
+		allRoomsReadable = allRoomsReadable and parsedRoom.ok and parsedRoom.state.roomKey == room.key
+	end
+	check("当前关卡及旧灰盒存档仍可识别", allRoomsReadable)
+	write(path, lf)
+	local badSnap = assert(savemod.parseSession(lf).state)
+	badSnap.roomKey = "annex-from-another-build"
+	check("写入未知关卡快照时保留原槽", not savemod.saveSlot(slot, badSnap) and Content:load(path) == lf)
+	assert(savemod.deleteSlot(slot))
 	local dateOk, dateText = pcall(savemod.formatSavedAt, 99999999999999999)
 	check("异常时间戳仍能显示槽位", dateOk and type(dateText) == "string")
 	local crlf = lf:gsub("\n", "\r\n")
@@ -732,6 +755,21 @@ do
 		fe.screen == "play" and hook.getPlay().run.source == "chapter"
 		and hook.getPlay().room.key == "s1-crossroad" and savemod.loadSession().state.wood == 1)
 	savemod.setFileOpsForTest(nil)
+	for _, route in ipairs({"soldier", "child"}) do
+		local routeRun = runmod.createRun(42, "official", savemod.emptySave())
+		routeRun.story.route, routeRun.story.settled = route, true
+		local arrival = new(playmod.Play, rooms.TOWER_ROOM, nil, routeRun)
+		assert(savemod.saveSession(arrival:exportSession()))
+		local restored = assert(hook.continueStory())
+		hook.handleBackButton()
+		pauseAction("openChapters")
+		fe.menus:onKeyEvent("Return")
+		scheduler:update(1 / 60)
+		local preview = hook.getPlay()
+		check("北塔暂停选章默认预览原路线 " .. route, restored.storyRoute == route and fe.screen == "play"
+			and preview.run.source == "chapter" and preview.room.key == "tower" and preview.storyRoute == route
+			and savemod.loadSession().state.route == route)
+	end
 	-- 在北塔结算的那一帧模拟全局档案写失败。自动档应留到通关记录确实写成。
 	local finishArchive = TEST_ARCHIVE .. ".ending"
 	hook.useTestSave(finishArchive)

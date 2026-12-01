@@ -10,6 +10,7 @@
 
 import { App, Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { ROOMS } from "Script/watch/rooms";
+import type { StoryRoute } from "Script/watch/run";
 import { Input } from "Script/watch/input";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import {
@@ -341,10 +342,11 @@ export class MenuRenderer {
         return this.chaptersFromPause;
     }
 
-    openChapters(roomIndex?: number): void {
+    openChapters(roomIndex?: number, route: StoryRoute = ""): void {
         this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
-        this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex));
+        this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
+            && (chapter.route === undefined || route === "" || chapter.route === route)));
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
         this.pauseShowSaves = false;
@@ -984,7 +986,7 @@ export class MenuRenderer {
         texts.put("lg", fromPause ? "存取档案" : "读取存档", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const subDesc = fromPause
             ? (canSave ? "自动存档随进度更新 · 可存入或读取三处手动槽位" : "当前段落仅可读取或清理已有存档")
-            : "便携目录 saves/ · 支持自动存档与三处独立槽位";
+            : "可读取自动存档与三处手动槽位";
         texts.put("xs", subDesc, marginX + 168, topHeadY - 2, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
         drawHairline(uiInkDraw, uiArt, "saves_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
@@ -1083,7 +1085,7 @@ export class MenuRenderer {
                 texts.put("xs", parts.join("   ·   "), titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
             } else if (slot.status === "corrupt" || slot.status === "unsupported") {
                 texts.put("sm", slot.status === "corrupt" ? "存档已损坏" : "版本不兼容", titleX + 118, titleY, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
-                texts.put("xs", slot.status === "unsupported" ? "可用较新版本读取，或删除此档" : "可删除此档后重新保存", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
+                texts.put("xs", slot.status === "unsupported" ? "请用保存时的游戏版本读取，或删除此档" : "可删除此档后重新保存", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
             } else {
                 texts.put("sm", "空档", titleX + 118, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
                 const emptyTip = slot.id === "auto"

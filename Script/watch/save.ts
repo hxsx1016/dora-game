@@ -9,6 +9,7 @@
  * 自动测试用 `setSaveFile` 指向隔离文件，损坏备份也按该路径派生，绝不碰玩家档案。
  */
 import { Content } from "Dora";
+import { roomIndexByKey } from "Script/watch/rooms";
 import { MuseumPhase, RouteTag, StoryRoute, isMuseumPhase } from "Script/watch/run";
 import { getReleaseConfig } from "Script/watch/target_types";
 
@@ -905,6 +906,9 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
     if (roomKey === undefined || roomKey === "") {
         return { ok: false, status: "corrupt", reason: "缺少 roomKey" };
     }
+    if (roomIndexByKey(roomKey) < 0) {
+        return { ok: false, status: "unsupported", reason: "当前版本不含存档中的关卡" };
+    }
     const routeRaw = fields.route ?? "";
     if (routeRaw !== "" && routeRaw !== "child" && routeRaw !== "soldier") {
         return { ok: false, status: "corrupt", reason: "route 取值非法" };
@@ -1093,6 +1097,7 @@ export function loadSlot(slot: SaveSlotId): SessionLoadResult {
 }
 
 export function saveSlot(slot: SaveSlotId, state: SessionSave): boolean {
+    if (roomIndexByKey(state.roomKey) < 0) return false;
     return writeSaveFile(absPath(getSlotFile(slot)), formatSession(state), usePortableBackupsForSession(), parseSession);
 }
 

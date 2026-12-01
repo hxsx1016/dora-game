@@ -3,6 +3,7 @@ local ____lualib = require("lualib_bundle") -- 1
 local __TS__SparseArrayNew = ____lualib.__TS__SparseArrayNew -- 1
 local __TS__SparseArrayPush = ____lualib.__TS__SparseArrayPush -- 1
 local __TS__SparseArraySpread = ____lualib.__TS__SparseArraySpread -- 1
+local __TS__ArrayFindIndex = ____lualib.__TS__ArrayFindIndex -- 1
 local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local ____exports = {} -- 1
@@ -2611,249 +2612,255 @@ ____exports.ROOMS = { -- 1363
 	____exports.TOWER_ROOM, -- 1363
 	____exports.MUSEUM_ROOM -- 1363
 } -- 1363
-local function placeSolids(room) -- 1386
-	local blocks = {} -- 1387
-	for ____, solid in ipairs(room.solids) do -- 1388
-		local x = solid.x + room.originX -- 1389
-		if room.depth ~= nil and solid.lanes ~= nil then -- 1389
-			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1391
-				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1392
-			end -- 1392
-		else -- 1392
-			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1395
-		end -- 1395
-	end -- 1395
-	return blocks -- 1398
+function ____exports.roomIndexByKey(key) -- 1386
+	return __TS__ArrayFindIndex( -- 1387
+		____exports.ROOMS, -- 1387
+		function(____, room) return room.key == key end -- 1387
+	) -- 1387
 end -- 1386
-local function placeStairs(room) -- 1401
-	local out = {} -- 1402
-	for ____, stair in ipairs(room.stairs) do -- 1403
-		local x0 = stair.x0 + room.originX -- 1404
-		local x1 = stair.x1 + room.originX -- 1405
-		if room.depth ~= nil and stair.lanes ~= nil then -- 1405
-			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1407
-				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1408
-			end -- 1408
-		else -- 1408
-			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1411
-		end -- 1411
-	end -- 1411
-	return out -- 1414
-end -- 1401
+local function placeSolids(room) -- 1390
+	local blocks = {} -- 1391
+	for ____, solid in ipairs(room.solids) do -- 1392
+		local x = solid.x + room.originX -- 1393
+		if room.depth ~= nil and solid.lanes ~= nil then -- 1393
+			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1395
+				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1396
+			end -- 1396
+		else -- 1396
+			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1399
+		end -- 1399
+	end -- 1399
+	return blocks -- 1402
+end -- 1390
+local function placeStairs(room) -- 1405
+	local out = {} -- 1406
+	for ____, stair in ipairs(room.stairs) do -- 1407
+		local x0 = stair.x0 + room.originX -- 1408
+		local x1 = stair.x1 + room.originX -- 1409
+		if room.depth ~= nil and stair.lanes ~= nil then -- 1409
+			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1411
+				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1412
+			end -- 1412
+		else -- 1412
+			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1415
+		end -- 1415
+	end -- 1415
+	return out -- 1418
+end -- 1405
 --- 把段内坐标搬进世界坐标：只加 originX，段内锚点一律不改。
 -- 返回新对象，`rooms.ts` 里的常量保持可读的段内读数。
-function ____exports.withOrigin(room) -- 1421
-	local ox = room.originX -- 1422
-	if ox == 0 then -- 1422
-		return room.depth == nil and room or __TS__ObjectAssign( -- 1424
-			{}, -- 1424
-			room, -- 1424
-			{ -- 1424
-				solids = placeSolids(room), -- 1424
-				stairs = placeStairs(room) -- 1424
-			} -- 1424
-		) -- 1424
-	end -- 1424
-	local function shift(x) -- 1426
-		return x + ox -- 1426
-	end -- 1426
-	local ____room_key_16 = room.key -- 1428
-	local ____room_name_17 = room.name -- 1429
-	local ____room_caption_18 = room.caption -- 1430
-	local ____shift_result_19 = shift(room.minX) -- 1432
-	local ____shift_result_20 = shift(room.maxX) -- 1433
-	local ____room_height_21 = room.height -- 1434
-	local ____room_depth_22 = room.depth -- 1435
-	local ____TS__ArrayMap_result_23 = __TS__ArrayMap( -- 1436
-		room.floors, -- 1436
-		function(____, f) return { -- 1436
-			y = f.y, -- 1436
-			x0 = shift(f.x0), -- 1436
-			x1 = shift(f.x1) -- 1436
-		} end -- 1436
-	) -- 1436
-	local ____placeSolids_result_24 = placeSolids(room) -- 1437
-	local ____TS__ArrayMap_result_25 = __TS__ArrayMap( -- 1438
-		room.zones, -- 1438
-		function(____, z) return { -- 1438
-			x0 = shift(z.x0), -- 1438
-			x1 = shift(z.x1), -- 1438
-			y = z.y, -- 1438
-			h = z.h, -- 1438
-			tint = z.tint, -- 1438
-			label = z.label -- 1438
-		} end -- 1438
-	) -- 1438
-	local ____TS__ObjectAssign_result_26 = __TS__ObjectAssign( -- 1439
-		{}, -- 1439
-		room.arch, -- 1439
-		{ -- 1439
-			x0 = shift(room.arch.x0), -- 1439
-			x1 = shift(room.arch.x1) -- 1439
-		} -- 1439
-	) -- 1439
-	local ____placeStairs_result_27 = placeStairs(room) -- 1440
-	local ____TS__ObjectAssign_result_28 = __TS__ObjectAssign( -- 1441
-		{}, -- 1441
-		room.cart, -- 1442
-		{ -- 1441
-			startX = shift(room.cart.startX), -- 1443
-			endX = shift(room.cart.endX) -- 1444
-		} -- 1444
-	) -- 1444
-	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1446
-		room.spawns, -- 1446
-		function(____, s) return __TS__ObjectAssign( -- 1446
-			{}, -- 1446
-			s, -- 1446
-			{x = shift(s.x)} -- 1446
-		) end -- 1446
-	) -- 1446
-	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1447
-		room.marks, -- 1447
-		function(____, m) return { -- 1447
-			x = shift(m.x), -- 1447
-			y = m.y, -- 1447
-			kind = m.kind, -- 1447
-			label = m.label -- 1447
-		} end -- 1447
-	) -- 1447
-	local ____TS__ArrayMap_result_31 = __TS__ArrayMap( -- 1448
-		room.dims, -- 1448
-		function(____, d) return { -- 1448
-			x0 = shift(d.x0), -- 1448
-			x1 = shift(d.x1), -- 1448
-			text = d.text -- 1448
-		} end -- 1448
+function ____exports.withOrigin(room) -- 1425
+	local ox = room.originX -- 1426
+	if ox == 0 then -- 1426
+		return room.depth == nil and room or __TS__ObjectAssign( -- 1428
+			{}, -- 1428
+			room, -- 1428
+			{ -- 1428
+				solids = placeSolids(room), -- 1428
+				stairs = placeStairs(room) -- 1428
+			} -- 1428
+		) -- 1428
+	end -- 1428
+	local function shift(x) -- 1430
+		return x + ox -- 1430
+	end -- 1430
+	local ____room_key_16 = room.key -- 1432
+	local ____room_name_17 = room.name -- 1433
+	local ____room_caption_18 = room.caption -- 1434
+	local ____shift_result_19 = shift(room.minX) -- 1436
+	local ____shift_result_20 = shift(room.maxX) -- 1437
+	local ____room_height_21 = room.height -- 1438
+	local ____room_depth_22 = room.depth -- 1439
+	local ____TS__ArrayMap_result_23 = __TS__ArrayMap( -- 1440
+		room.floors, -- 1440
+		function(____, f) return { -- 1440
+			y = f.y, -- 1440
+			x0 = shift(f.x0), -- 1440
+			x1 = shift(f.x1) -- 1440
+		} end -- 1440
+	) -- 1440
+	local ____placeSolids_result_24 = placeSolids(room) -- 1441
+	local ____TS__ArrayMap_result_25 = __TS__ArrayMap( -- 1442
+		room.zones, -- 1442
+		function(____, z) return { -- 1442
+			x0 = shift(z.x0), -- 1442
+			x1 = shift(z.x1), -- 1442
+			y = z.y, -- 1442
+			h = z.h, -- 1442
+			tint = z.tint, -- 1442
+			label = z.label -- 1442
+		} end -- 1442
+	) -- 1442
+	local ____TS__ObjectAssign_result_26 = __TS__ObjectAssign( -- 1443
+		{}, -- 1443
+		room.arch, -- 1443
+		{ -- 1443
+			x0 = shift(room.arch.x0), -- 1443
+			x1 = shift(room.arch.x1) -- 1443
+		} -- 1443
+	) -- 1443
+	local ____placeStairs_result_27 = placeStairs(room) -- 1444
+	local ____TS__ObjectAssign_result_28 = __TS__ObjectAssign( -- 1445
+		{}, -- 1445
+		room.cart, -- 1446
+		{ -- 1445
+			startX = shift(room.cart.startX), -- 1447
+			endX = shift(room.cart.endX) -- 1448
+		} -- 1448
 	) -- 1448
-	local ____temp_3 -- 1449
-	if room.scavenger == nil then -- 1449
-		____temp_3 = nil -- 1449
-	else -- 1449
-		____temp_3 = { -- 1449
-			x0 = shift(room.scavenger.x0), -- 1450
-			x1 = shift(room.scavenger.x1), -- 1450
-			y = room.scavenger.y, -- 1450
-			h = room.scavenger.h, -- 1450
-			patrolSpeed = room.scavenger.patrolSpeed, -- 1451
-			approachSpeed = room.scavenger.approachSpeed, -- 1451
-			hearTicks = room.scavenger.hearTicks, -- 1452
-			stallTicks = room.scavenger.stallTicks, -- 1452
-			range = room.scavenger.range -- 1452
-		} -- 1452
-	end -- 1452
-	local ____temp_4 -- 1454
-	if room.bottle == nil then -- 1454
-		____temp_4 = nil -- 1454
-	else -- 1454
-		____temp_4 = { -- 1454
-			x = shift(room.bottle.x), -- 1454
-			y = room.bottle.y -- 1454
-		} -- 1454
-	end -- 1454
-	local ____temp_5 -- 1455
-	if room.brickX == nil then -- 1455
-		____temp_5 = nil -- 1455
-	else -- 1455
-		____temp_5 = shift(room.brickX) -- 1455
-	end -- 1455
-	local ____temp_6 -- 1456
-	if room.basinX == nil then -- 1456
-		____temp_6 = nil -- 1456
-	else -- 1456
-		____temp_6 = shift(room.basinX) -- 1456
+	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1450
+		room.spawns, -- 1450
+		function(____, s) return __TS__ObjectAssign( -- 1450
+			{}, -- 1450
+			s, -- 1450
+			{x = shift(s.x)} -- 1450
+		) end -- 1450
+	) -- 1450
+	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1451
+		room.marks, -- 1451
+		function(____, m) return { -- 1451
+			x = shift(m.x), -- 1451
+			y = m.y, -- 1451
+			kind = m.kind, -- 1451
+			label = m.label -- 1451
+		} end -- 1451
+	) -- 1451
+	local ____TS__ArrayMap_result_31 = __TS__ArrayMap( -- 1452
+		room.dims, -- 1452
+		function(____, d) return { -- 1452
+			x0 = shift(d.x0), -- 1452
+			x1 = shift(d.x1), -- 1452
+			text = d.text -- 1452
+		} end -- 1452
+	) -- 1452
+	local ____temp_3 -- 1453
+	if room.scavenger == nil then -- 1453
+		____temp_3 = nil -- 1453
+	else -- 1453
+		____temp_3 = { -- 1453
+			x0 = shift(room.scavenger.x0), -- 1454
+			x1 = shift(room.scavenger.x1), -- 1454
+			y = room.scavenger.y, -- 1454
+			h = room.scavenger.h, -- 1454
+			patrolSpeed = room.scavenger.patrolSpeed, -- 1455
+			approachSpeed = room.scavenger.approachSpeed, -- 1455
+			hearTicks = room.scavenger.hearTicks, -- 1456
+			stallTicks = room.scavenger.stallTicks, -- 1456
+			range = room.scavenger.range -- 1456
+		} -- 1456
 	end -- 1456
-	local ____temp_7 -- 1457
-	if room.softX == nil then -- 1457
-		____temp_7 = nil -- 1457
-	else -- 1457
-		____temp_7 = shift(room.softX) -- 1457
-	end -- 1457
-	local ____temp_8 -- 1458
-	if room.passLine == nil then -- 1458
-		____temp_8 = nil -- 1458
+	local ____temp_4 -- 1458
+	if room.bottle == nil then -- 1458
+		____temp_4 = nil -- 1458
 	else -- 1458
-		____temp_8 = shift(room.passLine) -- 1458
+		____temp_4 = { -- 1458
+			x = shift(room.bottle.x), -- 1458
+			y = room.bottle.y -- 1458
+		} -- 1458
 	end -- 1458
-	local ____temp_9 -- 1459
-	if room.campaign == nil then -- 1459
-		____temp_9 = nil -- 1459
+	local ____temp_5 -- 1459
+	if room.brickX == nil then -- 1459
+		____temp_5 = nil -- 1459
 	else -- 1459
-		____temp_9 = __TS__ObjectAssign( -- 1459
-			{}, -- 1459
-			room.campaign, -- 1459
-			{exitX = shift(room.campaign.exitX)} -- 1459
-		) -- 1459
+		____temp_5 = shift(room.brickX) -- 1459
 	end -- 1459
-	local ____temp_10 -- 1460
-	if room.pickups == nil then -- 1460
-		____temp_10 = nil -- 1460
+	local ____temp_6 -- 1460
+	if room.basinX == nil then -- 1460
+		____temp_6 = nil -- 1460
 	else -- 1460
-		____temp_10 = __TS__ArrayMap( -- 1460
-			room.pickups, -- 1460
-			function(____, p) return __TS__ObjectAssign( -- 1460
-				{}, -- 1460
-				p, -- 1460
-				{x = shift(p.x)} -- 1460
-			) end -- 1460
-		) -- 1460
+		____temp_6 = shift(room.basinX) -- 1460
 	end -- 1460
-	local ____temp_15 -- 1461
-	if room.companion == nil then -- 1461
-		____temp_15 = nil -- 1461
+	local ____temp_7 -- 1461
+	if room.softX == nil then -- 1461
+		____temp_7 = nil -- 1461
 	else -- 1461
-		local ____room_companion_14 = room.companion -- 1462
-		local ____temp_11 -- 1463
-		if room.companion.waitX == nil then -- 1463
-			____temp_11 = nil -- 1463
-		else -- 1463
-			____temp_11 = shift(room.companion.waitX) -- 1463
-		end -- 1463
-		local ____temp_12 -- 1464
-		if room.companion.joinX == nil then -- 1464
-			____temp_12 = nil -- 1464
-		else -- 1464
-			____temp_12 = shift(room.companion.joinX) -- 1464
-		end -- 1464
-		local ____temp_13 -- 1465
-		if room.companion.groundBypass == nil then -- 1465
-			____temp_13 = nil -- 1465
-		else -- 1465
-			____temp_13 = { -- 1465
-				x0 = shift(room.companion.groundBypass.x0), -- 1466
-				x1 = shift(room.companion.groundBypass.x1) -- 1466
-			} -- 1466
-		end -- 1466
-		____temp_15 = __TS__ObjectAssign({}, ____room_companion_14, {waitX = ____temp_11, joinX = ____temp_12, groundBypass = ____temp_13}) -- 1461
+		____temp_7 = shift(room.softX) -- 1461
 	end -- 1461
-	return { -- 1427
-		key = ____room_key_16, -- 1428
-		name = ____room_name_17, -- 1429
-		caption = ____room_caption_18, -- 1430
-		originX = 0, -- 1431
-		minX = ____shift_result_19, -- 1432
-		maxX = ____shift_result_20, -- 1433
-		height = ____room_height_21, -- 1434
-		depth = ____room_depth_22, -- 1435
-		floors = ____TS__ArrayMap_result_23, -- 1436
-		solids = ____placeSolids_result_24, -- 1437
-		zones = ____TS__ArrayMap_result_25, -- 1438
-		arch = ____TS__ObjectAssign_result_26, -- 1439
-		stairs = ____placeStairs_result_27, -- 1440
-		cart = ____TS__ObjectAssign_result_28, -- 1441
-		spawns = ____TS__ArrayMap_result_29, -- 1446
-		marks = ____TS__ArrayMap_result_30, -- 1447
-		dims = ____TS__ArrayMap_result_31, -- 1448
-		scavenger = ____temp_3, -- 1449
-		bottle = ____temp_4, -- 1454
-		brickX = ____temp_5, -- 1455
-		basinX = ____temp_6, -- 1456
-		softX = ____temp_7, -- 1457
-		passLine = ____temp_8, -- 1458
-		campaign = ____temp_9, -- 1459
-		pickups = ____temp_10, -- 1460
-		companion = ____temp_15, -- 1461
-		story = shiftStory(room.story, ox) -- 1469
-	} -- 1469
-end -- 1421
-return ____exports -- 1421
+	local ____temp_8 -- 1462
+	if room.passLine == nil then -- 1462
+		____temp_8 = nil -- 1462
+	else -- 1462
+		____temp_8 = shift(room.passLine) -- 1462
+	end -- 1462
+	local ____temp_9 -- 1463
+	if room.campaign == nil then -- 1463
+		____temp_9 = nil -- 1463
+	else -- 1463
+		____temp_9 = __TS__ObjectAssign( -- 1463
+			{}, -- 1463
+			room.campaign, -- 1463
+			{exitX = shift(room.campaign.exitX)} -- 1463
+		) -- 1463
+	end -- 1463
+	local ____temp_10 -- 1464
+	if room.pickups == nil then -- 1464
+		____temp_10 = nil -- 1464
+	else -- 1464
+		____temp_10 = __TS__ArrayMap( -- 1464
+			room.pickups, -- 1464
+			function(____, p) return __TS__ObjectAssign( -- 1464
+				{}, -- 1464
+				p, -- 1464
+				{x = shift(p.x)} -- 1464
+			) end -- 1464
+		) -- 1464
+	end -- 1464
+	local ____temp_15 -- 1465
+	if room.companion == nil then -- 1465
+		____temp_15 = nil -- 1465
+	else -- 1465
+		local ____room_companion_14 = room.companion -- 1466
+		local ____temp_11 -- 1467
+		if room.companion.waitX == nil then -- 1467
+			____temp_11 = nil -- 1467
+		else -- 1467
+			____temp_11 = shift(room.companion.waitX) -- 1467
+		end -- 1467
+		local ____temp_12 -- 1468
+		if room.companion.joinX == nil then -- 1468
+			____temp_12 = nil -- 1468
+		else -- 1468
+			____temp_12 = shift(room.companion.joinX) -- 1468
+		end -- 1468
+		local ____temp_13 -- 1469
+		if room.companion.groundBypass == nil then -- 1469
+			____temp_13 = nil -- 1469
+		else -- 1469
+			____temp_13 = { -- 1469
+				x0 = shift(room.companion.groundBypass.x0), -- 1470
+				x1 = shift(room.companion.groundBypass.x1) -- 1470
+			} -- 1470
+		end -- 1470
+		____temp_15 = __TS__ObjectAssign({}, ____room_companion_14, {waitX = ____temp_11, joinX = ____temp_12, groundBypass = ____temp_13}) -- 1465
+	end -- 1465
+	return { -- 1431
+		key = ____room_key_16, -- 1432
+		name = ____room_name_17, -- 1433
+		caption = ____room_caption_18, -- 1434
+		originX = 0, -- 1435
+		minX = ____shift_result_19, -- 1436
+		maxX = ____shift_result_20, -- 1437
+		height = ____room_height_21, -- 1438
+		depth = ____room_depth_22, -- 1439
+		floors = ____TS__ArrayMap_result_23, -- 1440
+		solids = ____placeSolids_result_24, -- 1441
+		zones = ____TS__ArrayMap_result_25, -- 1442
+		arch = ____TS__ObjectAssign_result_26, -- 1443
+		stairs = ____placeStairs_result_27, -- 1444
+		cart = ____TS__ObjectAssign_result_28, -- 1445
+		spawns = ____TS__ArrayMap_result_29, -- 1450
+		marks = ____TS__ArrayMap_result_30, -- 1451
+		dims = ____TS__ArrayMap_result_31, -- 1452
+		scavenger = ____temp_3, -- 1453
+		bottle = ____temp_4, -- 1458
+		brickX = ____temp_5, -- 1459
+		basinX = ____temp_6, -- 1460
+		softX = ____temp_7, -- 1461
+		passLine = ____temp_8, -- 1462
+		campaign = ____temp_9, -- 1463
+		pickups = ____temp_10, -- 1464
+		companion = ____temp_15, -- 1465
+		story = shiftStory(room.story, ox) -- 1473
+	} -- 1473
+end -- 1425
+return ____exports -- 1425

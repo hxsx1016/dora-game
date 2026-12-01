@@ -1,6 +1,6 @@
 import { App, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { CULVERT, CULVERT_WALLS, ROOMS, TOWER_DESK } from "Script/watch/rooms";
+import { CULVERT, CULVERT_WALLS, ROOMS, TOWER_DESK, roomIndexByKey } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
 import { ACTOR_DEPTH_HALF, overlapsDepth } from "Script/watch/depth";
 import { Play } from "Script/watch/play";
@@ -396,7 +396,7 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
     }
     const s: SessionSave = res.state;
     const idx = roomIndexByKey(s.roomKey);
-    if (ROOMS[idx].key !== s.roomKey) {
+    if (idx < 0) {
         return undefined;
     }
     autosaveRetryAt = 0;
@@ -744,17 +744,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             }
         },
         jumpRoom: (keyOrIdx: string | number) => {
-            let idx = -1;
-            if (typeof keyOrIdx === "number") {
-                idx = keyOrIdx;
-            } else {
-                let k = 0;
-                for (k = 0; k < ROOMS.length; k++) {
-                    if (ROOMS[k].key === keyOrIdx) {
-                        idx = k;
-                    }
-                }
-            }
+            const idx = typeof keyOrIdx === "number" ? keyOrIdx : roomIndexByKey(keyOrIdx);
             if (idx >= 0 && idx < ROOMS.length) {
                 enterPlayRoom(idx, "debug");
             }
@@ -898,17 +888,7 @@ function clearFinishedAutosave(p: Play): void {
 function officialStartIndex(): number {
     const mp = profile.museumPhase;
     const inMuseum = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
-    return inMuseum ? roomIndexByKey("museum") : 0;
-}
-
-function roomIndexByKey(key: string): number {
-    let i = 0;
-    for (i = 0; i < ROOMS.length; i++) {
-        if (ROOMS[i].key === key) {
-            return i;
-        }
-    }
-    return 0;
+    return inMuseum ? Math.max(0, roomIndexByKey("museum")) : 0;
 }
 
 export function applyChapterPreviewRoute(targetRun: RunState, roomKey: string, routeOverride?: "child" | "soldier"): void {
@@ -1149,13 +1129,7 @@ function applyRoomTransition(p: Play): boolean {
     }
     const key = p.wantRoom;
     p.wantRoom = "";
-    let idx = -1;
-    let j = 0;
-    for (j = 0; j < ROOMS.length; j++) {
-        if (ROOMS[j].key === key) {
-            idx = j;
-        }
-    }
+    const idx = roomIndexByKey(key);
     if (idx < 0) {
         return false;
     }
@@ -1416,7 +1390,7 @@ function tickFrontend(frameDt: number): void {
         } else if (pauseAct.type === "openChapters") {
             fe.audio.stopRoomTransient();
             fe.audio.setPaused(false);
-            fe.menus.openChapters(current);
+            fe.menus.openChapters(current, p.storyRoute);
             fe.screen = "chapters";
         } else if (pauseAct.type === "toggleFullscreen") {
             toggleFullscreen();

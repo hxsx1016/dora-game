@@ -1383,6 +1383,10 @@ export const ROOMS: RoomSpec[] = [
     MUSEUM_ROOM,
 ];
 
+export function roomIndexByKey(key: string): number {
+    return ROOMS.findIndex(room => room.key === key);
+}
+
 function placeSolids(room: RoomSpec): SolidSpec[] {
     const blocks: SolidSpec[] = [];
     for (const solid of room.solids) {
