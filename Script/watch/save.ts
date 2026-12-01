@@ -386,6 +386,39 @@ function restoreFrom(candidate: string, target: string, keepCandidate: boolean, 
     return true;
 }
 
+interface RecoveryRead<T> {
+    state: T | undefined;
+    status: LoadStatus;
+    detail: string;
+    recovered: boolean;
+    backup: string;
+}
+
+/** 主件缺失时仍可读取有效恢复件；只有主件确实重建成功才报告已修复。 */
+function readRecoveryFiles<T>(
+    target: string, tmp: string, prev: string,
+    parse: (text: string) => { ok: boolean; state?: T; status: LoadStatus; reason: string }, missingDetail: string,
+): RecoveryRead<T> {
+    let status: LoadStatus = "missing";
+    let detail = missingDetail;
+    for (const path of [tmp, prev]) {
+        if (!ops.exist(path)) continue;
+        const parsed = parse(loadText(path));
+        if (parsed.ok && parsed.state !== undefined) {
+            ensureDir(dirOf(target));
+            const restored = copyVerified(path, target);
+            if (restored && path === tmp) ops.remove(tmp);
+            detail = restored ? "已从恢复文件重建主存档" : "已读取恢复文件，未能重建主存档";
+            return { state: parsed.state, status: "ok", detail, recovered: restored, backup: "" };
+        }
+        if (status === "missing") {
+            status = parsed.status;
+            detail = parsed.reason;
+        }
+    }
+    return { state: undefined, status, detail, recovered: false, backup: "" };
+}
+
 /**
  * 读取档案。
  * 自愈顺序：
@@ -398,25 +431,10 @@ export function loadSave(): LoadResult {
     const useBackups = usePortableBackupsForProfile();
     const tmp = target + ".tmp";
     const prev = prevPathFor(target, useBackups);
-    let recovered = false;
-    let recoveryDetail = "";
-
     if (!ops.exist(target)) {
-        if (restoreFrom(tmp, target, false, parseSave)) {
-            recovered = true;
-            recoveryDetail = "目标缺失，已用完整 .tmp 恢复";
-        } else if (restoreFrom(prev, target, true, parseSave)) {
-            recovered = true;
-            recoveryDetail = "目标缺失，已用完整 .prev 恢复";
-        }
-    }
-
-    if (!ops.exist(target)) {
-        return {
-            state: emptySave(), status: "missing",
-            detail: "无档案，按新档起局" + (recovered ? "（" + recoveryDetail + "）" : ""),
-            recovered, backup: "", action: "none",
-        };
+        const result = readRecoveryFiles<SaveState>(target, tmp, prev, parseSave, "无档案，按新档起局");
+        const action = result.status === "ok" ? "keep" : (result.status === "missing" ? "none" : "reset");
+        return { ...result, state: result.state ?? emptySave(), action };
     }
 
     const text = ops.load(target);
@@ -428,8 +446,8 @@ export function loadSave(): LoadResult {
         }
         return {
             state: parsed.state, status: "ok",
-            detail: parsed.reason + (recovered ? "（" + recoveryDetail + "）" : ""),
-            recovered, backup: "", action: "keep",
+            detail: parsed.reason,
+            recovered: false, backup: "", action: "keep",
         };
     }
 
@@ -465,7 +483,7 @@ export function loadSave(): LoadResult {
         state: emptySave(), status: "unsupported",
         detail: "档案版本不支持（" + parsed.reason + "），原件保留"
             + (backup !== "" ? "：" + backup : "，备份失败（原件未动）"),
-        recovered, backup, action: "reset",
+        recovered: false, backup, action: "reset",
     };
 }
 
@@ -558,14 +576,13 @@ function removeSaveFiles(target: string, useBackups: boolean): boolean {
  */
 export function resetSave(): boolean {
     const target = absPath(effectiveSaveFile());
-    if (!ops.exist(target)) {
-        return false;
+    const useBackups = usePortableBackupsForProfile();
+    const files = [target, target + ".tmp", prevPathFor(target, useBackups)].filter(path => ops.exist(path));
+    if (files.length === 0) return false;
+    for (const path of files) {
+        if (backupCorrupt(path, ".reset", useBackups) === "") return false;
     }
-    const backup = backupCorrupt(target, ".reset", usePortableBackupsForProfile());
-    if (backup === "") {
-        return false;
-    }
-    if (!removeSaveFiles(target, usePortableBackupsForProfile())) return false;
+    if (!removeSaveFiles(target, useBackups)) return false;
     if (pendingMatchesCurrent()) clearProfilePending();
     return true;
 }
@@ -663,13 +680,7 @@ export interface SessionSave {
     playSeconds?: number;
 }
 
-export interface SessionLoadResult {
-    state: SessionSave | undefined;
-    status: LoadStatus;
-    detail: string;
-    recovered: boolean;
-    backup: string;
-}
+export interface SessionLoadResult extends RecoveryRead<SessionSave> {}
 
 export interface SaveSlotSummary {
     id: SaveSlotId;
@@ -996,15 +1007,7 @@ function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadRes
     const tmp = target + ".tmp";
     const prev = prevPathFor(target, useBackups);
     if (!ops.exist(target)) {
-        if (restoreFrom(tmp, target, false, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "由 .tmp 恢复局中存档", recovered: true, backup: "" };
-        }
-        if (restoreFrom(prev, target, true, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "由 .prev 恢复局中存档", recovered: true, backup: "" };
-        }
-        return { state: undefined, status: "missing", detail: "无局中存档", recovered: false, backup: "" };
+        return readRecoveryFiles<SessionSave>(target, tmp, prev, parseSession, "无局中存档");
     }
     const parsed = parseSession(loadText(target));
     if (parsed.ok && parsed.state !== undefined) {
@@ -1052,7 +1055,7 @@ function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
         { path: tmp, rec: true },
         { path: prev, rec: true },
     ];
-    let primaryStatus: LoadStatus = "missing";
+    let unreadableStatus: LoadStatus = "missing";
     let i = 0;
     for (i = 0; i < candidates.length; i++) {
         const c = candidates[i];
@@ -1074,14 +1077,10 @@ function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
                 recovered: c.rec,
             };
         }
-        if (i === 0) {
-            primaryStatus = parsed.status;
-            if (primaryStatus === "unsupported") break;
-        }
+        if (unreadableStatus === "missing") unreadableStatus = parsed.status;
+        if (!c.rec && parsed.status === "unsupported") break;
     }
-    if (primaryStatus !== "missing") {
-        empty.status = primaryStatus;
-    }
+    empty.status = unreadableStatus;
     return empty;
 }
 

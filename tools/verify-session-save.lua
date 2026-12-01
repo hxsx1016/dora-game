@@ -394,6 +394,27 @@ do
 	local parsed = savemod.parseSession(crlf .. "roomKey=duplicate\r\n")
 	check("7.1 CRLF 与重复键按旧格式读取", parsed.ok and parsed.state.roomKey == "gate" and parsed.state.hp == 2)
 
+	for _, suffix in ipairs({".tmp", ".prev"}) do
+		for _, damaged in ipairs({{future, "unsupported"}, {"incomplete", "corrupt"}}) do
+			assert(savemod.deleteSlot(slot))
+			write(path .. suffix, damaged[1])
+			local summary = savemod.listSaveSlots()[2]
+			local read = savemod.loadSlot(slot)
+			check("仅剩" .. suffix .. "时列表和读取反映" .. damaged[2], summary.status == damaged[2] and not summary.exists
+				and read.status == damaged[2] and read.state == nil and Content:load(path .. suffix) == damaged[1])
+		end
+		assert(savemod.deleteSlot(slot))
+		write(path .. suffix, lf)
+		overrideFileOps({copy = function(_, src, dst)
+			if dst == path then return false end
+			return Content:copy(src, dst)
+		end})
+		local readonly = savemod.loadSlot(slot)
+		savemod.setFileOpsForTest(nil)
+		check("只读目录仍能从" .. suffix .. "续读且保留原件", readonly.status == "ok" and readonly.state and readonly.state.hp == 2
+			and not readonly.recovered and not Content:exist(path) and Content:load(path .. suffix) == lf)
+	end
+	assert(savemod.deleteSlot(slot))
 	write(path, future)
 	write(path .. ".prev", lf)
 	write(path .. ".tmp", lf)
@@ -402,6 +423,33 @@ do
 	check("7.3 未先读档也保护新版及其恢复候选", not savemod.saveSlot(slot, snap)
 		and Content:load(path) == future and Content:load(path .. ".tmp") == lf and Content:load(path .. ".prev") == lf)
 	local archivePath = absOf(TEST_ARCHIVE)
+	local archiveText = "version=1\nchildCleared=true\nsoldierCleared=false\nartifactOwned=false\nmuseumPhase=locked\nmuseumSeen=false\n"
+	for _, suffix in ipairs({"", ".tmp", ".prev"}) do
+		if Content:exist(archivePath .. suffix) then Content:remove(archivePath .. suffix) end
+	end
+	write(archivePath .. ".tmp", future)
+	local orphan = savemod.loadSave()
+	check("主档案只剩新版临时件时报告不兼容", orphan.status == "unsupported" and orphan.action == "reset")
+	write(archivePath .. ".prev", archiveText)
+	overrideFileOps({copy = function(_, src, dst)
+		if dst == archivePath then return false end
+		return Content:copy(src, dst)
+	end})
+	local readonlyArchive = savemod.loadSave()
+	savemod.setFileOpsForTest(nil)
+	check("主档案只读时从旧备份保留通关状态", readonlyArchive.status == "ok" and readonlyArchive.action == "keep"
+		and readonlyArchive.state.childCleared and not readonlyArchive.recovered and not Content:exist(archivePath))
+	overrideFileOps({copy = function(_, src, dst)
+		if src == archivePath .. ".prev" then return false end
+		return Content:copy(src, dst)
+	end})
+	local stopped = not savemod.resetSave()
+	savemod.setFileOpsForTest(nil)
+	check("无主件时重置备份失败保留整组", stopped and Content:load(archivePath .. ".prev") == archiveText
+		and Content:load(archivePath .. ".tmp") == future)
+	check("重置可分别隔离仅存的两份主档案恢复件", savemod.resetSave()
+		and not Content:exist(archivePath .. ".tmp") and not Content:exist(archivePath .. ".prev")
+		and Content:load(archivePath .. ".tmp.reset") == future and Content:load(archivePath .. ".prev.reset") == archiveText)
 	write(archivePath, future)
 	check("7.4 主档案直接写入也保护新版", not savemod.saveSave(savemod.emptySave()) and Content:load(archivePath) == future)
 
