@@ -50,6 +50,8 @@ export interface StageViewport {
     topBarH: number;
     /** 是否处于竖屏掌机布局 */
     isPortrait: boolean;
+    /** 竖屏覆盖层逻辑缩放系数（高 DPI 安卓手机按设备像素比放大，横屏与低分屏为 1） */
+    portraitScale: number;
     /** 舞台内 UI 缩放系数（基准 1280×720） */
     uiScale: number;
     /** 舞台内 UI 逻辑宽/高 */

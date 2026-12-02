@@ -417,7 +417,7 @@ for required in \
     "runtime/assets/font/longcang-brush.ttf" \
     "runtime/assets/audio/combat/shot.wav" \
     "runtime/assets/audio/sfx/knock.wav" \
-    "runtime/assets/audio/prologue/night_distant_fire.wav"; do
+    "runtime/assets/audio/prologue/night_distant_fire.ogg"; do
     if [ ! -s "$OUT/$required" ]; then
         echo "打包自检失败：缺少必要产物 $required" >&2
         exit 1

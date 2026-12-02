@@ -315,7 +315,7 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
             const targetWheelVol = cartSpeed > 4 ? Math.min(0.54, 0.22 + (cartSpeed / 64) * 0.32) : 0;
             this.cartWheelVol += (targetWheelVol - this.cartWheelVol) * Math.min(1, dt * 10);
 
-            ctx.audio.playLoop("fe04_outside_wind", "wind", CHILD_AUDIO_ROOT + "wind_outside_loop.wav", 0.36, p.ticks);
+            ctx.audio.playLoop("fe04_outside_wind", "wind", CHILD_AUDIO_ROOT + "wind_outside_loop.ogg", 0.36, p.ticks);
             if (this.cartWheelVol > 0.03) {
                 ctx.audio.playLoop("fe04_cart_wheel", "ambience", CHILD_AUDIO_ROOT + "cart_wheel_loop.wav", this.cartWheelVol, p.ticks);
             } else {

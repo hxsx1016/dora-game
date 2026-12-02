@@ -11,9 +11,14 @@ on:
       - 'assets/**'
       - 'art-source/brand/icons/android/**'
       - 'tools/android-boot.lua'
+      - 'tools/handheld-boot.lua'
       - 'tools/patch-android-apk.py'
       - 'tools/make-android-pack.sh'
+      - 'tools/verify-android-boot.py'
+      - 'tools/verify-android-boot.lua'
+      - 'tools/patches/**'
       - 'tools/audit-assets.py'
+      - 'tools/audit-audio.py'
       - '.github/workflows/release-android.yml'
       - '.github/workflows/publish-assets.yml'
   push:
@@ -44,8 +49,94 @@ env:
   APP_TITLE: 向西守望
 
 jobs:
+  build-dora-android:
+    name: Build Patched Dora Android Template APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Restore cached patched Dora Android template APK
+        id: dora-android-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/patched-dora-android/dora-ssr-patched-android.apk
+          key: dora-android-patched-${{ env.DORA_VERSION }}-${{ hashFiles('tools/patches/dora-android-ux.patch') }}
+
+      - name: Set up Python
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Set up xmake
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Set up JDK 17
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK & NDK 29 (16KB ELF alignment)
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android native toolchain
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        run: sdkmanager --install 'ndk;29.0.14206865' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;34.0.0' 'build-tools;36.1.0'
+
+      - name: Clone Dora SSR, apply Android UX patch, and compile slim template APK
+        if: steps.dora-android-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          PATCH_FILE="$(realpath tools/patches/dora-android-ux.patch)"
+          SRC_DIR="$RUNNER_TEMP/dora-android-src"
+          OUT_DIR="$RUNNER_TEMP/patched-dora-android"
+          mkdir -p "$OUT_DIR"
+
+          git clone --depth 1 --branch "${DORA_VERSION}" https://github.com/IppClub/Dora-SSR.git "$SRC_DIR"
+          (
+            cd "$SRC_DIR"
+            git apply --check --verbose "$PATCH_FILE"
+            git apply "$PATCH_FILE"
+            git diff --stat
+            cd Projects/Android/Dora
+            chmod +x gradlew
+            ./gradlew assembleRelease \
+              -Pdora.godot=false \
+              -Pdora.android.abis=arm64-v8a,armeabi-v7a \
+              -Pdora.ndkVersion=29.0.14206865 \
+              --no-daemon
+            BUILT_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+            if [ -z "$BUILT_APK" ] || [ ! -f "$BUILT_APK" ]; then
+              echo "Expected built Dora Android release APK not found!" >&2
+              exit 1
+            fi
+            cp "$BUILT_APK" "$OUT_DIR/dora-ssr-patched-android.apk"
+          )
+          ls -lh "$OUT_DIR/dora-ssr-patched-android.apk"
+
+      - name: Upload patched Dora Android template APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: patched-dora-android-template
+          path: ${{ runner.temp }}/patched-dora-android/dora-ssr-patched-android.apk
+          if-no-files-found: error
+          retention-days: 1
+
   build-android:
     name: Build, Align (16KB), Sign & Verify Android APKs
+    needs: build-dora-android
     runs-on: ubuntu-24.04
     outputs:
       commit: ${{ steps.meta.outputs.commit }}
@@ -68,6 +159,9 @@ jobs:
         with:
           packages: 'build-tools;35.0.0'
 
+      - name: Install lua5.4 for APK boot smoke test
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4
+
       - name: Resolve version & versionCode
         id: meta
         env:
@@ -87,24 +181,17 @@ jobs:
           echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
           echo "Android packaging version=${VER}, versionCode=${VCODE}"
 
-      - name: Run repository and asset audits
+      - name: Run repository, asset, and audio audits
         run: |
           python3 tools/check-repo.py
           python3 tools/audit-assets.py
+          python3 tools/audit-audio.py
 
-      - name: Download and verify official Dora SSR Android runtime APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/dora-android" "$RUNNER_TEMP/dora-unpacked"
-          gh release download "${DORA_VERSION}" --repo IppClub/Dora-SSR --dir "$RUNNER_TEMP/dora-android" \
-            --pattern "dora-ssr-${DORA_VERSION}-android.zip" \
-            --pattern "SHA256SUMS"
-          (
-            cd "$RUNNER_TEMP/dora-android"
-            grep -E "dora-ssr-${DORA_VERSION}-android\.zip$" SHA256SUMS | sha256sum -c -
-          )
-          unzip -q "$RUNNER_TEMP/dora-android/dora-ssr-${DORA_VERSION}-android.zip" -d "$RUNNER_TEMP/dora-unpacked"
+      - name: Download patched Dora SSR Android template APK
+        uses: actions/download-artifact@v4
+        with:
+          name: patched-dora-android-template
+          path: ${{ runner.temp }}/dora-unpacked
 
       - name: Prepare signing keystore (Secrets or PR debug fallback)
         id: sign
@@ -200,6 +287,16 @@ jobs:
           fi
           XMLTREE="$("$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml)"
           echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*d|13)[[:space:]]*$"
+          python3 - "$XMLTREE" <<'PY'
+          import re, sys
+          m = re.search(r"configChanges[^=\n]*=(?:\(type 0x[0-9a-fA-F]+\))?(0x[0-9a-fA-F]+|\d+)", sys.argv[1])
+          assert m, "configChanges not found in AndroidManifest.xml:\n" + "\n".join(
+              l for l in sys.argv[1].splitlines() if "configChanges" in l
+          )
+          val = int(m.group(1), 0)
+          assert (val & 0x1000), f"Missing density (0x1000) in configChanges: {m.group(0)} (0x{val:x})"
+          print(f"[Manifest] configChanges=0x{val:x} includes density(0x1000)")
+          PY
           "$ZIPALIGN" -c -P 16 -v 4 "$apk" >/dev/null
           "$APKSIGNER" verify --verbose "$apk"
           # 检查 .so ELF LOAD 段对齐情况（记录 16KB 页对齐兼容性）
@@ -214,6 +311,13 @@ jobs:
             done
             rm -rf "$TMP_SO"
           fi
+          # 静态依赖图无环检查 + 真实 lua5.4 冷启动冒烟（验证 0 灰屏、高 DPI、安全区、BackButton、LowMemory）
+          python3 tools/verify-android-boot.py --apk "$apk" --profile "android"
+          TMP_BOOT="$RUNNER_TEMP/boot-check-android"
+          rm -rf "$TMP_BOOT" && mkdir -p "$TMP_BOOT"
+          unzip -q "$apk" "assets/*" -d "$TMP_BOOT"
+          lua5.4 tools/verify-android-boot.lua "$TMP_BOOT/assets" "android"
+          rm -rf "$TMP_BOOT"
           python3 - "$apk" <<'PY'
           import sys, zipfile
           apk_path = sys.argv[1]
@@ -237,6 +341,7 @@ jobs:
                   "assets/Script/watch/input/touch_interact_meta.lua",
                   "assets/Script/watch/input/touch_hud_landscape.lua",
                   "assets/Script/watch/input/touch_hud_portrait.lua",
+                  "assets/Script/watch/fe/ui/reload_glyph.lua",
                   "assets/Script/watch/targets/android/index.lua",
                   "assets/gamecontrollerdb.txt",
                   "assets/assets/art/title.png",

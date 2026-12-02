@@ -37,6 +37,7 @@ export type TouchButtonId =
     | "cover"
     | "crouch"
     | "fire"
+    | "flare"
     | "bottle"
     | "artifact"
     | "pause"
@@ -158,6 +159,7 @@ export interface TouchSnapshot {
     aimHeld: boolean;
     fireHeld: boolean;
     firePressed: boolean;
+    flarePressed: boolean;
     pausePressed: boolean;
     retryPressed: boolean;
     artifactPressed: boolean;
@@ -331,6 +333,7 @@ export class TouchRouter {
     private qJumpPressed = false;
     private qInteractPressed = false;
     private qFirePressed = false;
+    private qFlarePressed = false;
     private qPausePressed = false;
     private qRetryPressed = false;
     private qArtifactPressed = false;
@@ -542,6 +545,7 @@ export class TouchRouter {
         this.qJumpPressed = false;
         this.qInteractPressed = false;
         this.qFirePressed = false;
+        this.qFlarePressed = false;
         this.qPausePressed = false;
         this.qRetryPressed = false;
         this.qArtifactPressed = false;
@@ -686,6 +690,7 @@ export class TouchRouter {
             aimHeld: this.bottleFingerId >= 0,
             fireHeld: this.fireFingerId >= 0 || this.aimCanvasFingerId >= 0,
             firePressed: this.qFirePressed,
+            flarePressed: this.qFlarePressed,
             pausePressed: this.qPausePressed,
             retryPressed: this.qRetryPressed,
             artifactPressed: this.qArtifactPressed,
@@ -720,6 +725,7 @@ export class TouchRouter {
         this.qJumpPressed = false;
         this.qInteractPressed = false;
         this.qFirePressed = false;
+        this.qFlarePressed = false;
         this.qPausePressed = false;
         this.qRetryPressed = false;
         this.qArtifactPressed = false;
@@ -1067,6 +1073,9 @@ export class TouchRouter {
         } else if (btn.id === "artifact") {
             this.qArtifactPressed = true;
             if (!fromMouse) this.vibrate(0.02);
+        } else if (btn.id === "flare") {
+            this.qFlarePressed = true;
+            if (!fromMouse) this.vibrate(0.018);
         } else if (btn.id === "pause") {
             this.qPausePressed = true;
             if (!fromMouse) this.vibrate(0.014);

@@ -134,7 +134,7 @@ do
 		"door_open.wav", "book_open.wav",
 		"brush_write_1.wav", "brush_write_2.wav",
 		"lamp_move.wav", "needle_case_place.wav", "bowl_set.wav",
-		"tower_wind_cold.wav", "tower_room_warm.wav",
+		"tower_wind_cold.ogg", "tower_room_warm.ogg",
 		"line_xiaoman_lamp.wav", "line_zhoushu_name.wav",
 	}
 	local missing = {}

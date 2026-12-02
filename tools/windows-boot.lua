@@ -220,7 +220,7 @@ if Content:exist(smokeFlag) then
 		assertCheck("sprites clip exists", Content:exist("assets/art/sprites.clip"))
 		assertCheck("font zhisong exists", Content:exist("assets/font/lxgw-neo-zhisong.ttf"))
 		assertCheck("combat shot wav exists", Content:exist("assets/audio/combat/shot.wav"))
-		assertCheck("prologue wav exists", Content:exist("assets/audio/prologue/night_distant_fire.wav"))
+		assertCheck("prologue ambience ogg exists", Content:exist("assets/audio/prologue/night_distant_fire.ogg"))
 		assertCheck("sfx knock wav exists", Content:exist("assets/audio/sfx/knock.wav"))
 
 		-- 便携存档体系真写盘回读自检（profile.sav / slots / settings.ini / backups）

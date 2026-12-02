@@ -62,8 +62,8 @@ ____exports.TOWER_AUDIO_FILES = { -- 106
 	lampMove = TOWER_AUDIO_ROOT .. "lamp_move.wav", -- 115
 	needlePlace = TOWER_AUDIO_ROOT .. "needle_case_place.wav", -- 116
 	bowlSet = TOWER_AUDIO_ROOT .. "bowl_set.wav", -- 117
-	windCold = TOWER_AUDIO_ROOT .. "tower_wind_cold.wav", -- 118
-	roomWarm = TOWER_AUDIO_ROOT .. "tower_room_warm.wav", -- 119
+	windCold = TOWER_AUDIO_ROOT .. "tower_wind_cold.ogg", -- 118
+	roomWarm = TOWER_AUDIO_ROOT .. "tower_room_warm.ogg", -- 119
 	lineXiaomanLamp = TOWER_AUDIO_ROOT .. "line_xiaoman_lamp.wav", -- 120
 	lineZhoushuName = TOWER_AUDIO_ROOT .. "line_zhoushu_name.wav" -- 121
 } -- 121

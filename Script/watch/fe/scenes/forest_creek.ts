@@ -389,9 +389,9 @@ export class ForestCreekScene {
             const creekApproach = smoothstep(ox + 1140, ox + 1410, p.player.x);
             const windVol = 0.34 * (1 - creekApproach * 0.42);
             this.creekWaterVol = 0.02 + 0.54 * creekApproach;
-            ctx.audio.playLoop("fe04_forest_wind", "wind", CHILD_AUDIO_ROOT + "forest_wind_loop.wav", windVol, p.ticks);
+            ctx.audio.playLoop("fe04_forest_wind", "wind", CHILD_AUDIO_ROOT + "forest_wind_loop.ogg", windVol, p.ticks);
             if (creekApproach > 0.02) {
-                ctx.audio.playLoop("fe04_creek_water", "water", CHILD_AUDIO_ROOT + "creek_loop.wav", this.creekWaterVol, p.ticks);
+                ctx.audio.playLoop("fe04_creek_water", "water", CHILD_AUDIO_ROOT + "creek_loop.ogg", this.creekWaterVol, p.ticks);
             } else {
                 ctx.audio.stopLoop("fe04_creek_water", 0.25);
             }

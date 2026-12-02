@@ -85,10 +85,10 @@ export const MUSEUM_TIMINGS = {
 
 const MUSEUM_AUDIO_ROOT = "assets/audio/museum/";
 export const MUSEUM_AUDIO = {
-    wellDripLoop: MUSEUM_AUDIO_ROOT + "well_drip_loop.wav",
+    wellDripLoop: MUSEUM_AUDIO_ROOT + "well_drip_loop.ogg",
     artifactPickup: MUSEUM_AUDIO_ROOT + "artifact_pickup.wav",
     matchCutTransition: MUSEUM_AUDIO_ROOT + "match_cut_transition.wav",
-    hallAmbienceLoop: MUSEUM_AUDIO_ROOT + "hall_ambience_loop.wav",
+    hallAmbienceLoop: MUSEUM_AUDIO_ROOT + "hall_ambience_loop.ogg",
     hallFootstep: MUSEUM_AUDIO_ROOT + "hall_footstep.wav",
     weaponHolster: MUSEUM_AUDIO_ROOT + "weapon_holster.wav",
     childStepsEcho: MUSEUM_AUDIO_ROOT + "child_steps_echo.wav",

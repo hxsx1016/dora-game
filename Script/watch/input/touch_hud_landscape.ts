@@ -258,9 +258,10 @@ export class TouchControls {
         const router = params.router;
         const pDel = this.portraitDelegate;
         const isPortrait = pDel !== undefined && vp.isPortrait;
-        const overlayScale = isPortrait ? 1 : vp.uiScale;
+        const overlayScale = isPortrait ? Math.max(1, vp.portraitScale) : vp.uiScale;
         const ovW = vp.fullW / Math.max(0.25, overlayScale);
         const ovH = vp.fullH / Math.max(0.25, overlayScale);
+        const deckHOv = vp.deckH / Math.max(0.25, overlayScale);
         const safeL = vp.safe.left / Math.max(0.25, overlayScale);
         const safeR = vp.safe.right / Math.max(0.25, overlayScale);
         const safeT = vp.safe.top / Math.max(0.25, overlayScale);
@@ -385,7 +386,7 @@ export class TouchControls {
             for (let i = 0; i < params.storyTalentBoxes.length; i++) {
                 addZone("talent:" + i, params.storyTalentBoxes[i]);
             }
-            if (isPortrait && overlayActive && vp.deckH >= 220) {
+            if (isPortrait && overlayActive && deckHOv >= 180) {
                 const offers = p.getStoryTalentOffers();
                 const count = Math.min(offers.length, params.storyTalentBoxes.length);
                 if (count > 0) {
@@ -393,8 +394,8 @@ export class TouchControls {
                     const gap = 8;
                     const availW = ovW - padX * 2;
                     const cardW = (availW - gap * (count - 1)) / count;
-                    const cardH = 34;
-                    const cardY = vp.deckH - cardH - 8;
+                    const cardH = 38;
+                    const cardY = deckHOv - cardH - 8;
                     for (let ti = 0; ti < count; ti++) {
                         const r = Rect(padX + ti * (cardW + gap), cardY, cardW, cardH);
                         rectZones.push({ id: "talent:" + ti, rect: r });
@@ -514,6 +515,21 @@ export class TouchControls {
                         progress: interactMeta.progress,
                         dimmed: !interactMeta.available,
                     });
+                    if (isPlayMode && !peacefulRoom && p.room.campaign?.reloadPuzzle === true
+                        && p.reloadPendingEffect === "" && !p.reloadOpen) {
+                        buttons.push({
+                            id: "flare",
+                            x: rightX - 208 * sc,
+                            y: bottomY + 18 * sc,
+                            r: 28 * sc,
+                            label: "换弹",
+                            accent: "amber",
+                            active: false,
+                            highlighted: false,
+                            progress: 0,
+                            dimmed: p.gripping,
+                        });
+                    }
                     if (isPlayMode && p.archive.artifactOwned) {
                         const eq = p.equippedWeapon === "time_shuttler";
                         buttons.push({
@@ -702,7 +718,7 @@ export class TouchControls {
 
         if (ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal) {
             const rx = ovW * 0.5;
-            const ry = portraitVisible ? Math.max(vp.safe.bottom + 54, vp.deckH * 0.5) : (vp.safe.bottom / sc + 54);
+            const ry = portraitVisible ? Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5) : (vp.safe.bottom / sc + 54);
             drawSilkVeil(this.padDraw, this.padArt, "touch_restart_veil", rx, ry, 230, 36, PALETTE.inkWash, 0.78 * baseAlpha, 1);
             drawHairline(this.padInkDraw, this.padArt, "touch_restart_line", rx, ry + 16, 180, PALETTE.amber, 0.52 * baseAlpha, true, 2);
             this.texts.put("xs", "轻触屏幕再次启程", rx, ry, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.6, 0.94, 0.08);

@@ -25,7 +25,7 @@ local requiredAudio = {
     "assets/audio/combat/actor_hit.wav",
     "assets/audio/sfx/knock.wav",
     "assets/audio/prologue/father_wake.wav",
-    "assets/audio/prologue/night_distant_fire.wav",
+    "assets/audio/prologue/night_distant_fire.ogg",
     "assets/audio/prologue/bed_creak.wav",
     "assets/audio/prologue/door_commotion.wav",
     "assets/audio/prologue/shadow_strike.wav",

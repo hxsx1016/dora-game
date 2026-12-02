@@ -144,12 +144,12 @@ do
 
 	-- 全部 81 份离线音频资产目录可达（gate 30 + combat 11 + child 14 + tower 15 + museum 11）
 	local sampleLoops = {
-		"assets/audio/gate/wind_loop.wav",
-		"assets/audio/child/wind_outside_loop.wav",
-		"assets/audio/child/creek_loop.wav",
-		"assets/audio/tower/tower_wind_cold.wav",
-		"assets/audio/museum/well_drip_loop.wav",
-		"assets/audio/museum/hall_ambience_loop.wav",
+		"assets/audio/gate/wind_loop.ogg",
+		"assets/audio/child/wind_outside_loop.ogg",
+		"assets/audio/child/creek_loop.ogg",
+		"assets/audio/tower/tower_wind_cold.ogg",
+		"assets/audio/museum/well_drip_loop.ogg",
+		"assets/audio/museum/hall_ambience_loop.ogg",
 	}
 	local loopOk = true
 	fe.audio:clearPlayLog()
@@ -506,7 +506,7 @@ end
 do
 	local p = new(play.Play, rooms.GATE_ROOM)
 	fe:bindPlay(p, 1280, 720)
-	fe.audio:playLoop("m2-title-audio-check", "wind", "assets/audio/gate/wind_loop.wav")
+	fe.audio:playLoop("m2-title-audio-check", "wind", "assets/audio/gate/wind_loop.ogg")
 	fe.audio:setPaused(true)
 	fe.screen = "title"
 	fe:renderMenu(DT, inp, 1280, 720)

@@ -115,8 +115,8 @@ export const TOWER_AUDIO_FILES = {
     lampMove: TOWER_AUDIO_ROOT + "lamp_move.wav",
     needlePlace: TOWER_AUDIO_ROOT + "needle_case_place.wav",
     bowlSet: TOWER_AUDIO_ROOT + "bowl_set.wav",
-    windCold: TOWER_AUDIO_ROOT + "tower_wind_cold.wav",
-    roomWarm: TOWER_AUDIO_ROOT + "tower_room_warm.wav",
+    windCold: TOWER_AUDIO_ROOT + "tower_wind_cold.ogg",
+    roomWarm: TOWER_AUDIO_ROOT + "tower_room_warm.ogg",
     lineXiaomanLamp: TOWER_AUDIO_ROOT + "line_xiaoman_lamp.wav",
     lineZhoushuName: TOWER_AUDIO_ROOT + "line_zhoushu_name.wav",
 };

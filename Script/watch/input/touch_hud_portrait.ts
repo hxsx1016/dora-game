@@ -74,31 +74,37 @@ export interface PortraitTouchDelegate {
 
 export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
     computeStickGeom(vp, ovW, safeL, safeB, sc) {
-        const unitPortrait = clamp(Math.min(vp.fullW / 420, Math.max(180, vp.deckH) / 340), 0.72, 1.15);
+        const ps = Math.max(0.25, vp.portraitScale);
+        const deckH = vp.deckH / ps;
+        const unitPortrait = clamp(Math.min(ovW / 400, Math.max(180, deckH) / 340), 0.78, 1.25);
         const stickMaxR = Math.round(52 * unitPortrait * sc);
         return {
             unitPortrait,
             stickMaxR,
             stickDefaultX: safeL + Math.max(stickMaxR + 26, Math.round(ovW * 0.24)),
-            stickDefaultY: Math.max(safeB + stickMaxR + 24, vp.deckH * 0.44),
+            stickDefaultY: Math.max(safeB + stickMaxR + 24, deckH * 0.44),
             stickZoneMaxX: ovW * 0.50,
-            stickZoneMaxY: Math.max(40, vp.deckH - 8),
+            stickZoneMaxY: Math.max(40, deckH - 8),
         };
     },
 
     pushTopButtons(buttons, vp, ovW, ovH, safeR, gameplayActive, p, isMuted, isFullscreen, allowFullscreen) {
-        const topY = ovH - vp.topBarH * 0.5;
-        const pillH = 26;
+        const ps = Math.max(0.25, vp.portraitScale);
+        const topBarH = vp.topBarH / ps;
+        const safeT = vp.safe.top / ps;
+        const barContentH = Math.max(32, topBarH - safeT);
+        const topY = ovH - safeT - barContentH * 0.5;
+        const pillH = Math.min(30, Math.max(26, Math.round(barContentH * 0.68)));
         let rx = ovW - safeR - 10;
 
         if (gameplayActive && p !== undefined && !p.paused) {
-            const pw = 58;
+            const pw = 62;
             rx -= pw;
             buttons.push({
                 id: "pause",
                 x: rx + pw * 0.5,
                 y: topY,
-                r: 22,
+                r: 24,
                 shape: "pill",
                 rect: Rect(rx, topY - pillH * 0.5, pw, pillH),
                 label: "暂歇",
@@ -109,36 +115,15 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 dimmed: false,
             });
             rx -= 8;
-
-            const inTowerEnd = p.room.key === "tower" && p.phase !== "tower-wait";
-            if (!inTowerEnd) {
-                const rw = 58;
-                rx -= rw;
-                buttons.push({
-                    id: "retry",
-                    x: rx + rw * 0.5,
-                    y: topY,
-                    r: 22,
-                    shape: "pill",
-                    rect: Rect(rx, topY - pillH * 0.5, rw, pillH),
-                    label: "重试",
-                    accent: "amber",
-                    active: false,
-                    highlighted: false,
-                    progress: 0,
-                    dimmed: false,
-                });
-                rx -= 8;
-            }
         }
 
-        const mw = 54;
+        const mw = 58;
         rx -= mw;
         buttons.push({
             id: "mute",
             x: rx + mw * 0.5,
             y: topY,
-            r: 20,
+            r: 22,
             shape: "pill",
             rect: Rect(rx, topY - pillH * 0.5, mw, pillH),
             label: isMuted ? "静音" : "有声",
@@ -151,13 +136,13 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         rx -= 8;
 
         if (allowFullscreen) {
-            const fw = 54;
+            const fw = 58;
             rx -= fw;
             buttons.push({
                 id: "fullscreen",
                 x: rx + fw * 0.5,
                 y: topY,
-                r: 20,
+                r: 22,
                 shape: "pill",
                 rect: Rect(rx, topY - pillH * 0.5, fw, pillH),
                 label: isFullscreen ? "窗口" : "全屏",
@@ -171,23 +156,25 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
     },
 
     pushMenuNavButtons(buttons, vp, ovW, safeL, safeR, safeB) {
-        const cy = Math.max(safeB + 84, vp.deckH * 0.50);
+        const ps = Math.max(0.25, vp.portraitScale);
+        const deckH = vp.deckH / ps;
+        const cy = Math.max(safeB + 84, deckH * 0.50);
         const leftX = safeL + Math.max(82, ovW * 0.25);
-        const step = Math.min(54, Math.max(42, ovW * 0.12));
-        const nr = Math.min(26, Math.max(21, ovW * 0.06));
+        const step = Math.min(56, Math.max(44, ovW * 0.13));
+        const nr = Math.min(28, Math.max(22, ovW * 0.065));
         buttons.push({ id: "nav_up", x: leftX, y: cy + step, r: nr, label: "上", accent: "silk", active: false, highlighted: false, progress: 0, dimmed: false });
         buttons.push({ id: "nav_down", x: leftX, y: cy - step, r: nr, label: "下", accent: "silk", active: false, highlighted: false, progress: 0, dimmed: false });
         buttons.push({ id: "nav_left", x: leftX - step, y: cy, r: nr, label: "左", accent: "silk", active: false, highlighted: false, progress: 0, dimmed: false });
         buttons.push({ id: "nav_right", x: leftX + step, y: cy, r: nr, label: "右", accent: "silk", active: false, highlighted: false, progress: 0, dimmed: false });
 
-        const rightX = ovW - safeR - Math.max(76, ovW * 0.23);
+        const rightX = ovW - safeR - Math.max(78, ovW * 0.23);
         buttons.push({
             id: "nav_confirm",
             x: rightX,
             y: cy + 28,
             r: 28,
             shape: "pill",
-            rect: Rect(rightX - 48, cy + 6, 96, 44),
+            rect: Rect(rightX - 50, cy + 6, 100, 44),
             label: "确认",
             accent: "rouge",
             active: false,
@@ -201,7 +188,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             y: cy - 30,
             r: 26,
             shape: "pill",
-            rect: Rect(rightX - 48, cy - 50, 96, 40),
+            rect: Rect(rightX - 50, cy - 50, 100, 42),
             label: "返回",
             accent: "silk",
             active: false,
@@ -212,10 +199,12 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
     },
 
     pushActionButtons(buttons, vp, ovW, safeR, safeB, geom, sc, p, isPlayMode, canBottleAim, nearLedge, interactMeta, router) {
+        const ps = Math.max(0.25, vp.portraitScale);
+        const deckH = vp.deckH / ps;
         const u = geom.unitPortrait * sc;
         const rightX = ovW - safeR - Math.round(68 * u);
-        const bottomY = Math.max(safeB + Math.round(70 * u), vp.deckH * 0.40);
-        const postY = Math.min(vp.deckH - 26, geom.stickDefaultY + geom.stickMaxR + Math.round(42 * u));
+        const bottomY = Math.max(safeB + Math.round(70 * u), deckH * 0.40);
+        const postY = Math.min(deckH - 26, geom.stickDefaultY + geom.stickMaxR + Math.round(42 * u));
         const bottleCancelCenter = { x: rightX - Math.round(14 * u), y: bottomY + Math.round(10 * u), r: Math.round(34 * u) };
 
         if (!p.childMode) {
@@ -274,6 +263,23 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 progress: interactMeta.progress,
                 dimmed: !interactMeta.available,
             });
+            if (isPlayMode && p.room.key !== "museum" && p.room.key !== "tower"
+                && p.room.campaign?.reloadPuzzle === true
+                && p.reloadPendingEffect === "" && !p.reloadOpen) {
+                const flareY = p.archive.artifactOwned ? (bottomY + Math.round(126 * u)) : (bottomY + Math.round(68 * u));
+                buttons.push({
+                    id: "flare",
+                    x: rightX - Math.round(90 * u),
+                    y: flareY,
+                    r: Math.round(25 * u),
+                    label: "换弹",
+                    accent: "amber",
+                    active: false,
+                    highlighted: false,
+                    progress: 0,
+                    dimmed: p.gripping,
+                });
+            }
             if (isPlayMode && p.archive.artifactOwned) {
                 const eq = p.equippedWeapon === "time_shuttler";
                 buttons.push({
@@ -368,27 +374,37 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
 
     drawFrame(deckDraw, padInkDraw, texts, ctx, lastPlay, w, h) {
         const vp = ctx.viewport;
-        const topY = vp.stageY + vp.stageH;
+        const sc = Math.max(0.25, ctx.overlayScale);
+        const stageX = vp.stageX / sc;
+        const stageY = vp.stageY / sc;
+        const stageW = vp.stageW / sc;
+        const stageH = vp.stageH / sc;
+        const deckH = vp.deckH / sc;
+        const safeL = vp.safe.left / sc;
+        const safeT = vp.safe.top / sc;
+        const safeB = vp.safe.bottom / sc;
+        const topY = stageY + stageH;
 
         if (topY < h) {
             deckDraw.drawRect(Rect(0, topY, w, h - topY), toColor(PALETTE.inkVoid, 252));
             deckDraw.drawSegment(Vec2(0, topY), Vec2(w, topY), 1.0, toColor(PALETTE.silkDim, 140));
-            const labelY = topY + (h - topY) * 0.5;
-            texts.put("xs", "向西守望 · 掌机竖屏", vp.safe.left + 12, labelY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
+            const barContentH = Math.max(32, (h - topY) - safeT);
+            const labelY = h - safeT - barContentH * 0.5;
+            texts.put("xs", "向西守望 · 掌机竖屏", safeL + 12, labelY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
         }
 
-        if (vp.stageX > 0) {
-            deckDraw.drawRect(Rect(0, vp.stageY, vp.stageX, vp.stageH), toColor(PALETTE.inkVoid, 255));
-            deckDraw.drawRect(Rect(vp.stageX + vp.stageW, vp.stageY, w - vp.stageX - vp.stageW, vp.stageH), toColor(PALETTE.inkVoid, 255));
+        if (stageX > 0) {
+            deckDraw.drawRect(Rect(0, stageY, stageX, stageH), toColor(PALETTE.inkVoid, 255));
+            deckDraw.drawRect(Rect(stageX + stageW, stageY, w - stageX - stageW, stageH), toColor(PALETTE.inkVoid, 255));
         }
 
-        if (vp.deckH > 0) {
-            fillVGradRect(deckDraw, 0, 0, w, vp.deckH, toColor(PALETTE.voidDark, 255), toColor(PALETTE.inkWash, 255));
-            deckDraw.drawSegment(Vec2(0, vp.deckH), Vec2(w, vp.deckH), 1.2, toColor(PALETTE.silkLine, 165));
-            deckDraw.drawSegment(Vec2(18, vp.deckH - 4), Vec2(w - 18, vp.deckH - 4), 0.6, toColor(PALETTE.silkDim, 85));
-            drawDiamond(padInkDraw, w * 0.5, vp.deckH, 5, 5, toColor(PALETTE.rouge, 220), 0.9, toColor(PALETTE.silkLine, 180));
+        if (deckH > 0) {
+            fillVGradRect(deckDraw, 0, 0, w, deckH, toColor(PALETTE.voidDark, 255), toColor(PALETTE.inkWash, 255));
+            deckDraw.drawSegment(Vec2(0, deckH), Vec2(w, deckH), 1.2, toColor(PALETTE.silkLine, 165));
+            deckDraw.drawSegment(Vec2(18, deckH - 4), Vec2(w - 18, deckH - 4), 0.6, toColor(PALETTE.silkDim, 85));
+            drawDiamond(padInkDraw, w * 0.5, deckH, 5, 5, toColor(PALETTE.rouge, 220), 0.9, toColor(PALETTE.silkLine, 180));
 
-            const footY = Math.max(vp.safe.bottom + 14, 16);
+            const footY = Math.max(safeB + 14, 16);
             const inOverlayModal = lastPlay !== undefined && (lastPlay.reloadOpen || lastPlay.craftBench.active);
             const hint = inOverlayModal
                 ? "直接在上屏点按或一笔划连"

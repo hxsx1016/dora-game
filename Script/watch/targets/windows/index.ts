@@ -98,6 +98,7 @@ function computeWindowsViewport(fullW: number, fullH: number): StageViewport {
         deckH: 0,
         topBarH: 0,
         isPortrait: false,
+        portraitScale: 1,
         uiScale,
         uiW: w / uiScale,
         uiH: h / uiScale,

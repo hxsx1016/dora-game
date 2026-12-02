@@ -776,7 +776,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
             }
             if (t >= 2.75) {
                 ctx.audio.playOnce("reh:p05:slam:" + sid, "sfx", GATE_AUDIO_ROOT + "gate_slam.wav", 0.94, "cuff:p05:gate_slam", ctx.p.ticks);
-                ctx.audio.playLoop("reh_p05_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.wav", 0.42, ctx.p.ticks);
+                ctx.audio.playLoop("reh_p05_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.ogg", 0.42, ctx.p.ticks);
             }
         } else if (this.rehearsalShot === "G05") {
             if (t >= 0.05) {

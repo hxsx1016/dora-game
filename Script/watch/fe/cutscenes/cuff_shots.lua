@@ -988,7 +988,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 768
 			ctx.audio:playLoop( -- 779
 				"reh_p05_water", -- 779
 				"water", -- 779
-				GATE_AUDIO_ROOT .. "water_moat_loop.wav", -- 779
+				GATE_AUDIO_ROOT .. "water_moat_loop.ogg", -- 779
 				0.42, -- 779
 				ctx.p.ticks -- 779
 			) -- 779

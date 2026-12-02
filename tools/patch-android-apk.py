@@ -43,8 +43,10 @@ SORTED_FLAG = 0x1
 TYPE_REFERENCE = 0x01
 TYPE_STRING = 0x03
 TYPE_INT_DEC = 0x10
+TYPE_INT_HEX = 0x11
 
 ATTR_SCREEN_ORIENTATION_RES_ID = 0x0101001E
+CONFIG_DENSITY_FLAG = 0x1000
 ORIENTATION_VALUES = {
     "unspecified": -1,
     "sensorLandscape": 6,
@@ -455,6 +457,9 @@ def rewrite_manifest(
                     ch[at + 15] = TYPE_INT_DEC
                     struct.pack_into("<i", ch, at + 16, orient_val)
                     patched_orientation = True
+                elif tag == "activity" and name == "configChanges" and vtype in (TYPE_INT_DEC, TYPE_INT_HEX):
+                    # 确保含 density (0x1000)，防止系统显示大小/折叠屏 DPI 变化时 Activity 被销毁重启
+                    struct.pack_into("<I", ch, at + 16, u32(ch, at + 16) | CONFIG_DENSITY_FLAG)
 
             if is_main_activity and not has_orient_attr:
                 if android_ns_idx < 0 or orient_idx < 0:

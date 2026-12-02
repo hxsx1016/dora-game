@@ -312,7 +312,7 @@ function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio)
 	local key = p.room.key -- 258
 	local phase = p.phase -- 259
 	if key == "prologue" and phase ~= "prologue-wake" and view.visualMode ~= "museum" then -- 259
-		audio:setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.wav", 0.24) -- 263
+		audio:setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24) -- 263
 	elseif key == "street" or key == "s1-crossroad" or key == "s2-drygoods" or key == "s3-archway" then -- 263
 		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "street_fire_ember_loop.ogg", 0.34) -- 265
 	elseif key == "checkpoint" or key == "c1-yard" or key == "c2-granary" then -- 265

@@ -260,7 +260,7 @@ export class SoundscapeDirector {
 
         // 1. 主场景底噪（仅补齐原插件未覆盖的房间，避免与 fe-01 / fe-04 / fe-05 / fe-06 既有循环重叠）
         if (key === "prologue" && phase !== "prologue-wake" && view.visualMode !== "museum") {
-            audio.setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.wav", 0.24);
+            audio.setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24);
         } else if (key === "street" || key === "s1-crossroad" || key === "s2-drygoods" || key === "s3-archway") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "street_fire_ember_loop.ogg", 0.34);
         } else if (key === "checkpoint" || key === "c1-yard" || key === "c2-granary") {

@@ -114,8 +114,8 @@ do
 	local required = {
 		"cart_wheel_loop.wav", "cart_dock.wav", "sewing_memory.wav",
 		"bottle_brick.wav", "bottle_iron.wav", "bottle_iron_ring.wav", "bottle_soft.wav",
-		"twig_snap.wav", "dog_step.wav", "dog_alert.wav", "creek_loop.wav",
-		"wind_outside_loop.wav", "village_night_loop.wav", "forest_wind_loop.wav",
+		"twig_snap.wav", "dog_step.wav", "dog_alert.wav", "creek_loop.ogg",
+		"wind_outside_loop.ogg", "village_night_loop.ogg", "forest_wind_loop.ogg",
 	}
 	local missing = 0
 	for _, fname in ipairs(required) do

@@ -309,7 +309,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 276
 		ctx.audio:playLoop( -- 392
 			"fe04_forest_wind", -- 392
 			"wind", -- 392
-			CHILD_AUDIO_ROOT .. "forest_wind_loop.wav", -- 392
+			CHILD_AUDIO_ROOT .. "forest_wind_loop.ogg", -- 392
 			windVol, -- 392
 			p.ticks -- 392
 		) -- 392
@@ -317,7 +317,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 276
 			ctx.audio:playLoop( -- 394
 				"fe04_creek_water", -- 394
 				"water", -- 394
-				CHILD_AUDIO_ROOT .. "creek_loop.wav", -- 394
+				CHILD_AUDIO_ROOT .. "creek_loop.ogg", -- 394
 				self.creekWaterVol, -- 394
 				p.ticks -- 394
 			) -- 394
