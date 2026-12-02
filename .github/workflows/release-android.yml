@@ -5,6 +5,8 @@ on:
     paths:
       - 'init.ts'
       - 'init.lua'
+      - 'LICENSE'
+      - 'LICENSE-ASSETS.md'
       - 'Script/**'
       - 'assets/**'
       - 'art-source/brand/icons/android/**'
@@ -218,6 +220,8 @@ jobs:
           with zipfile.ZipFile(apk_path) as z:
               names = set(z.namelist())
               required = (
+                  "assets/LICENSE",
+                  "assets/LICENSE-ASSETS.md",
                   "assets/Script/init.lua",
                   "assets/Script/main.lua",
                   "assets/Script/watch/app.lua",

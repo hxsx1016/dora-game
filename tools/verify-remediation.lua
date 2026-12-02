@@ -317,8 +317,13 @@ do
 	check("9.4 片尾史话按返回派发 backEpilogue", actBack.type == "backEpilogue", "type=" .. tostring(actBack.type))
 end
 
--- ---------------------------------------------------------------- 10. 根 LICENSE 存在
-check("10.1 仓库根 Apache-2.0 LICENSE 存在且非空", Content:exist("LICENSE") == true)
+-- ---------------------------------------------------------------- 10. 根双许可证存在（AGPL-3.0 + CC BY 4.0）
+local codeLic = Content:exist("LICENSE") and Content:load("LICENSE") or ""
+local assetLic = Content:exist("LICENSE-ASSETS.md") and Content:load("LICENSE-ASSETS.md") or ""
+check("10.1 仓库根 AGPL-3.0 LICENSE 存在且包含 AGPL v3 标识",
+	codeLic:find("GNU AFFERO GENERAL PUBLIC LICENSE", 1, true) ~= nil and codeLic:find("Version 3", 1, true) ~= nil)
+check("10.2 仓库根 CC BY 4.0 LICENSE-ASSETS.md 存在且含官方链接",
+	assetLic:find("CC BY 4.0", 1, true) ~= nil and assetLic:find("https://creativecommons.org/licenses/by/4.0/", 1, true) ~= nil)
 
 root:cleanup()
 print(string.format("==== REMEDIATION VERIFY PASS %d / FAIL %d ====", pass, fail))

@@ -5,6 +5,8 @@ on:
     paths:
       - 'init.ts'
       - 'init.lua'
+      - 'LICENSE'
+      - 'LICENSE-ASSETS.md'
       - 'Script/**'
       - 'assets/**'
       - 'art-source/brand/icons/**'
@@ -231,7 +233,7 @@ jobs:
             --set-version-string "ProductName" "Westward Watch" `
             --set-version-string "InternalName" "$env:RUNTIME_NAME" `
             --set-version-string "OriginalFilename" "$env:RUNTIME_NAME.exe" `
-            --set-version-string "LegalCopyright" "Copyright (C) 2026 Outsider Studio (Apache-2.0)" `
+            --set-version-string "LegalCopyright" "Copyright (C) 2026 Outsider Studio (AGPL-3.0)" `
             --set-version-string "ProductVersion" $verStr
           if ($LASTEXITCODE -ne 0) {
             throw "rcedit failed for d3d12 runtime exe"
@@ -369,6 +371,7 @@ jobs:
           foreach ($req in @(
             "${env:EXE_NAME}.exe",
             "LICENSE",
+            "LICENSE-ASSETS.md",
             "README.md",
             "saves",
             "saves\slots",

@@ -60,8 +60,16 @@
 
 > 注：以上合计 `16 + 8 + 30 + 40 + 23 + 16 + 11 + 14 + 15 + 11 + 11 + 1 = 196` 份音频文件（含新增 3 条奇器/残影战斗扩展音轨），均经 `python3 tools/audit-audio.py` 全量采样率/削波/零接缝审计与 `tools/verify-audio.lua` 引擎实机回放验证通过。
 
-## 四、合规核对提醒（最终提交前勾选）
+## 四、开源许可范围与合规核对
 
-- [x] 已在仓库根目录添加开源许可证文件 [LICENSE](../LICENSE)（**Apache License 2.0**），并纳入 Windows 便携包、Android APK、Web 包与 Dora 源码包随包分发。
-- [ ] 如最终版本决定将 26 份神经语音（Edge-TTS）人声轨替换为真人录配音，请按同名路径覆盖 WAV 并更新上表配音成员署名。
+本项目严格按 2026 开源游戏开发大赛（OSGJ）Dora 开源社区奖规范分别标明代码与非代码资产授权范围：
+
+- **项目代码**（`init.ts`、`init.lua`、`Script/`、`tools/` 等）：采用 **GNU Affero General Public License v3.0（AGPL-3.0）**，详见仓库根目录 [LICENSE](../LICENSE)。
+- **团队原创且有权授权的非代码资产**（美术、3D 模型、原创配乐与拟音、界面、品牌标识与剧本等）：采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）**（<https://creativecommons.org/licenses/by/4.0/>），允许署名后的商业使用、修改与再分发，须提供许可证链接并标明修改，不限 Dora 平台用途，详见仓库根目录 [LICENSE-ASSETS.md](../LICENSE-ASSETS.md)。
+- **第三方内容**（霞鹜新致宋与龙藏体 SIL OFL 1.1 字体、Dora SSR MIT 运行时等）：保留原许可证与署名，不适用上述原创资产范围。
+
+### 最终提交前核对清单
+
+- [x] 已在仓库根目录配置双许可证文件 [LICENSE](../LICENSE)（**AGPL-3.0**）与 [LICENSE-ASSETS.md](../LICENSE-ASSETS.md)（**CC BY 4.0**），并纳入 Windows 便携包、Android APK、Web 包与 Dora 源码包随包分发。
+- [ ] **重要**：如最终版本提交 Dora 开源社区奖，建议将 26 份神经语音（Edge-TTS）人声轨替换为团队真人录配音（或采用 MIT / Apache-2.0 开源权重 TTS 离线合成），按同名路径覆盖 WAV 并更新本声明署名，以避免第三方接口再分发授权争议。
 - [ ] 如演示视频（B 站）使用额外背景音乐，请在视频简介与本声明中补充来源与授权。
