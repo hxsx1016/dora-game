@@ -289,9 +289,13 @@ jobs:
           echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*d|13)[[:space:]]*$"
           python3 - "$XMLTREE" <<'PY'
           import re, sys
-          m = re.search(r"configChanges[^=]*=\(type 0x11\)0x([0-9a-fA-F]+)", sys.argv[1])
-          assert m and (int(m.group(1), 16) & 0x1000), f"Missing density (0x1000) in configChanges: {m.group(0) if m else 'not found'}"
-          print(f"[Manifest] configChanges=0x{int(m.group(1), 16):x} includes density(0x1000)")
+          m = re.search(r"configChanges[^=\n]*=(?:\(type 0x[0-9a-fA-F]+\))?(0x[0-9a-fA-F]+|\d+)", sys.argv[1])
+          assert m, "configChanges not found in AndroidManifest.xml:\n" + "\n".join(
+              l for l in sys.argv[1].splitlines() if "configChanges" in l
+          )
+          val = int(m.group(1), 0)
+          assert (val & 0x1000), f"Missing density (0x1000) in configChanges: {m.group(0)} (0x{val:x})"
+          print(f"[Manifest] configChanges=0x{val:x} includes density(0x1000)")
           PY
           "$ZIPALIGN" -c -P 16 -v 4 "$apk" >/dev/null
           "$APKSIGNER" verify --verbose "$apk"
