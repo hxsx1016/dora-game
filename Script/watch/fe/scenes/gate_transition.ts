@@ -429,8 +429,8 @@ export class GateTransitionPlugin implements FeRenderPlugin {
             const reunionCalm = reunionDone ? (1 - this.reunionPixelReturn * 0.55) : 1.0;
             const windVol = (0.18 + 0.46 * this.effectiveMorph) * voiceDuck * reunionCalm;
             const waterVol = (0.28 + 0.24 * this.effectiveMorph) * voiceDuck;
-            ctx.audio.playLoop("gate_wind", "wind", GATE_AUDIO_ROOT + "wind_loop.wav", windVol, tick);
-            ctx.audio.playLoop("gate_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.wav", waterVol, tick);
+            ctx.audio.playLoop("gate_wind", "wind", GATE_AUDIO_ROOT + "wind_loop.ogg", windVol, tick);
+            ctx.audio.playLoop("gate_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.ogg", waterVol, tick);
             if (isChildWait) {
                 ctx.audio.playLoop("gate_breath", "ambience", GATE_AUDIO_ROOT + "breath_soft.wav", 0.24, tick);
             } else {

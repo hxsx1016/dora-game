@@ -109,6 +109,7 @@ REQ_LUA=(
     Script/watch/input/touch_core.lua
     Script/watch/input/touch_interact_meta.lua
     Script/watch/input/touch_hud_landscape.lua
+    Script/watch/fe/ui/reload_glyph.lua
     Script/watch/fe/renderer/anim_controller.lua
     Script/watch/fe/renderer/cloth_ribbon.lua
     Script/watch/fe/renderer/scene_fx.lua
@@ -196,13 +197,17 @@ fi
 
 cat > "$STAGE/assets/Script/watch/target.lua" <<LUA
 local ____exports = {}
-local ____target = require("Script.watch.targets.${PROFILE}.index").TARGET
+local ____target = nil
 function ____exports.resolveTargetId()
 	return "${PROFILE}"
 end
 function ____exports.resetActiveTarget()
+	____target = nil
 end
 function ____exports.getActiveTarget()
+	if ____target == nil then
+		____target = require("Script.watch.targets.${PROFILE}.index").TARGET
+	end
 	return ____target
 end
 return ____exports
@@ -233,6 +238,9 @@ for bad in "${FORBIDDEN_LUA[@]}"; do
         exit 1
     fi
 done
+
+echo "== 2b/5 校验打包脚本依赖图与启动无环约束"
+python3 "$ROOT/tools/verify-android-boot.py" --assets-dir "$STAGE/assets" --profile "$PROFILE"
 
 rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' "$ROOT/assets/" "$STAGE/assets/assets/"
 {

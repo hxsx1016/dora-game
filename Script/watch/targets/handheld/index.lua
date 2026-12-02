@@ -55,7 +55,7 @@ local GUIDE_GAMEPAD = {subtitle = "手柄操作说明 · 掌机横屏", soldierR
 	{"按住 LT / LB", "贴靠柜台 / 街垒挡下铅丸"}, -- 72
 	{"A 键", "平地翻滚 / 靠近矮柜翻越"}, -- 73
 	{"Y / RB 键", "递物 / 轻敲安抚 / 按住推车"}, -- 74
-	{"摇杆直推 / 触屏", "慢时连线换弹 · B 键清空重画"} -- 75
+	{"B / R3 · 摇杆连线", "开 3×3 慢时换弹盘 · 盘内 B 清空重画"} -- 75
 }, childRows = { -- 75
 	{"左摇杆轻推", "内圈轻步慢走（LT/LB 亦可）"}, -- 78
 	{"B 键", "蹲伏隐蔽 · 穿低拱与桌底"}, -- 79
@@ -70,7 +70,7 @@ local GUIDE_TOUCH = {subtitle = "触屏操作说明 · 掌机横屏", soldierRow
 	{"掩体开关", "轻点贴靠掩体，再点或翻滚离掩"}, -- 92
 	{"翻滚 / 翻越", "平地翻滚，贴近矮柜自动翻越"}, -- 93
 	{"交互 / 推车", "点推车自动锁握柄，长按牵手交物"}, -- 94
-	{"换弹九宫格", "单指一笔滑连至右上，点重画清空"} -- 95
+	{"换弹 / 九宫格", "点「换弹」起盘，单指一笔滑连至右上"} -- 95
 }, childRows = { -- 95
 	{"摇杆内圈 / 轻步", "轻推内圈或点轻步压低脚步声"}, -- 98
 	{"蹲伏开关", "点按蹲下钻桌穿拱，点跳顺滑起身"}, -- 99
@@ -775,308 +775,313 @@ function HandheldInputDriver.prototype.pollInto(self, input) -- 385
 	if touch.firePressed then -- 459
 		input.fire.pressed = true -- 460
 	end -- 460
-	if touch.pausePressed then -- 460
-		input.pause.pressed = true -- 461
+	if touch.flarePressed then -- 460
+		input.flare.pressed = true -- 461
 	end -- 461
-	if touch.retryPressed then -- 461
-		input.retry.pressed = true -- 462
+	if touch.pausePressed then -- 461
+		input.pause.pressed = true -- 462
 	end -- 462
-	if touch.artifactPressed then -- 462
-		input.artifactTogglePressed = true -- 463
+	if touch.retryPressed then -- 462
+		input.retry.pressed = true -- 463
 	end -- 463
-	if touch.mutePressed then -- 463
-		input.muteTogglePressed = true -- 464
+	if touch.artifactPressed then -- 463
+		input.artifactTogglePressed = true -- 464
 	end -- 464
-	if touch.anyTapBegan then -- 464
-		input.splashSkipPressed = true -- 465
+	if touch.mutePressed then -- 464
+		input.muteTogglePressed = true -- 465
 	end -- 465
-	if touch.zoneTap ~= "" then -- 465
-		input.touchZoneTap = touch.zoneTap -- 466
+	if touch.anyTapBegan then -- 465
+		input.splashSkipPressed = true -- 466
 	end -- 466
-	if touch.navUp then -- 466
-		input.navUp = true -- 467
+	if touch.zoneTap ~= "" then -- 466
+		input.touchZoneTap = touch.zoneTap -- 467
 	end -- 467
-	if touch.navDown then -- 467
-		input.navDown = true -- 468
+	if touch.navUp then -- 467
+		input.navUp = true -- 468
 	end -- 468
-	if touch.navLeft then -- 468
-		input.navLeft = true -- 469
+	if touch.navDown then -- 468
+		input.navDown = true -- 469
 	end -- 469
-	if touch.navRight then -- 469
-		input.navRight = true -- 470
+	if touch.navLeft then -- 469
+		input.navLeft = true -- 470
 	end -- 470
-	if touch.navConfirm then -- 470
-		input.navConfirm = true -- 471
+	if touch.navRight then -- 470
+		input.navRight = true -- 471
 	end -- 471
-	if touch.navBack then -- 471
-		input.navBack = true -- 472
+	if touch.navConfirm then -- 471
+		input.navConfirm = true -- 472
 	end -- 472
-	if touch.bottleCanceled then -- 472
-		input.bottleCanceled = true -- 474
-		input.aim.held = false -- 475
-		input.aim.pressed = false -- 476
-		input.aim.released = false -- 477
-	end -- 477
-	input.craftConfirm = input.navConfirm -- 480
-	input.craftCancel = input.navBack -- 481
-	input.frameInteractPressed = input.interact.pressed -- 482
-	if touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside then -- 482
-		input.uiX = touch.uiX -- 485
-		input.uiY = touch.uiY -- 486
-		input.uiDx = touch.uiDx -- 487
-		input.uiDy = touch.uiDy -- 488
-		input.uiInside = touch.uiInside -- 489
-		input.uiHeld = touch.uiHeld -- 490
-		input.uiPressed = touch.uiPressed -- 491
-		input.uiReleased = touch.uiReleased -- 492
-		input.uiRightPressed = false -- 493
-		if touch.uiHeld or touch.uiPressed then -- 493
-			input.mdx = touch.uiDx -- 495
-			input.mdy = touch.uiDy -- 496
-			input.mx = touch.uiX -- 497
-			input.my = touch.uiY -- 498
-			input.inside = true -- 499
-		elseif touch.hasAim then -- 499
-			input.mdx = touch.aimX - input.mx -- 501
-			input.mdy = touch.aimY - input.my -- 502
-			input.mx = touch.aimX -- 503
-			input.my = touch.aimY -- 504
-			input.inside = true -- 505
-		else -- 505
-			input.mdx = 0 -- 507
-			input.mdy = 0 -- 508
-			input.inside = touch.uiInside -- 509
-		end -- 509
-		return -- 511
-	end -- 511
-	if input.inputMode == "gamepad" then -- 511
-		if gp.hasAim then -- 511
-			input.mdx = gp.aimX - input.mx -- 516
-			input.mdy = gp.aimY - input.my -- 517
-			input.mx = gp.aimX -- 518
-			input.my = gp.aimY -- 519
-			input.inside = true -- 520
-		else -- 520
-			input.mdx = 0 -- 522
-			input.mdy = 0 -- 523
-			input.inside = false -- 524
-		end -- 524
-		input.uiX = input.mx -- 526
-		input.uiY = input.my -- 527
-		input.uiDx = 0 -- 528
-		input.uiDy = 0 -- 529
-		input.uiInside = false -- 530
-		input.uiHeld = false -- 531
-		input.uiPressed = false -- 532
-		input.uiReleased = false -- 533
-		input.uiRightPressed = false -- 534
-		return -- 535
-	end -- 535
-	if touch.hasAim then -- 535
-		input.mdx = touch.aimX - input.mx -- 539
-		input.mdy = touch.aimY - input.my -- 540
-		input.mx = touch.aimX -- 541
-		input.my = touch.aimY -- 542
-		input.inside = true -- 543
-	else -- 543
-		input.mdx = 0 -- 545
-		input.mdy = 0 -- 546
-		input.inside = false -- 547
-	end -- 547
-	input.uiDx = 0 -- 549
-	input.uiDy = 0 -- 550
-	input.uiInside = false -- 551
-	input.uiHeld = false -- 552
-	input.uiPressed = false -- 553
-	input.uiReleased = false -- 554
-	input.uiRightPressed = false -- 555
+	if touch.navBack then -- 472
+		input.navBack = true -- 473
+	end -- 473
+	if touch.bottleCanceled then -- 473
+		input.bottleCanceled = true -- 475
+		input.aim.held = false -- 476
+		input.aim.pressed = false -- 477
+		input.aim.released = false -- 478
+	end -- 478
+	input.craftConfirm = input.navConfirm -- 481
+	input.craftCancel = input.navBack -- 482
+	input.frameInteractPressed = input.interact.pressed -- 483
+	if touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside then -- 483
+		input.uiX = touch.uiX -- 486
+		input.uiY = touch.uiY -- 487
+		input.uiDx = touch.uiDx -- 488
+		input.uiDy = touch.uiDy -- 489
+		input.uiInside = touch.uiInside -- 490
+		input.uiHeld = touch.uiHeld -- 491
+		input.uiPressed = touch.uiPressed -- 492
+		input.uiReleased = touch.uiReleased -- 493
+		input.uiRightPressed = false -- 494
+		if touch.uiHeld or touch.uiPressed then -- 494
+			input.mdx = touch.uiDx -- 496
+			input.mdy = touch.uiDy -- 497
+			input.mx = touch.uiX -- 498
+			input.my = touch.uiY -- 499
+			input.inside = true -- 500
+		elseif touch.hasAim then -- 500
+			input.mdx = touch.aimX - input.mx -- 502
+			input.mdy = touch.aimY - input.my -- 503
+			input.mx = touch.aimX -- 504
+			input.my = touch.aimY -- 505
+			input.inside = true -- 506
+		else -- 506
+			input.mdx = 0 -- 508
+			input.mdy = 0 -- 509
+			input.inside = touch.uiInside -- 510
+		end -- 510
+		return -- 512
+	end -- 512
+	if input.inputMode == "gamepad" then -- 512
+		if gp.hasAim then -- 512
+			input.mdx = gp.aimX - input.mx -- 517
+			input.mdy = gp.aimY - input.my -- 518
+			input.mx = gp.aimX -- 519
+			input.my = gp.aimY -- 520
+			input.inside = true -- 521
+		else -- 521
+			input.mdx = 0 -- 523
+			input.mdy = 0 -- 524
+			input.inside = false -- 525
+		end -- 525
+		input.uiX = input.mx -- 527
+		input.uiY = input.my -- 528
+		input.uiDx = 0 -- 529
+		input.uiDy = 0 -- 530
+		input.uiInside = false -- 531
+		input.uiHeld = false -- 532
+		input.uiPressed = false -- 533
+		input.uiReleased = false -- 534
+		input.uiRightPressed = false -- 535
+		return -- 536
+	end -- 536
+	if touch.hasAim then -- 536
+		input.mdx = touch.aimX - input.mx -- 540
+		input.mdy = touch.aimY - input.my -- 541
+		input.mx = touch.aimX -- 542
+		input.my = touch.aimY -- 543
+		input.inside = true -- 544
+	else -- 544
+		input.mdx = 0 -- 546
+		input.mdy = 0 -- 547
+		input.inside = false -- 548
+	end -- 548
+	input.uiDx = 0 -- 550
+	input.uiDy = 0 -- 551
+	input.uiInside = false -- 552
+	input.uiHeld = false -- 553
+	input.uiPressed = false -- 554
+	input.uiReleased = false -- 555
+	input.uiRightPressed = false -- 556
 end -- 385
-____exports.TARGET = { -- 559
-	id = "handheld", -- 560
-	supportsKbm = false, -- 561
-	supportsTouch = true, -- 562
-	supportsGamepad = true, -- 563
-	supportsPortrait = false, -- 564
-	defaultInputMode = "gamepad", -- 565
-	supportedModes = {"gamepad", "touch"}, -- 566
-	modePrefOrder = HANDHELD_MODE_PREFS, -- 567
-	controlsGuideTabs = {{mode = "gamepad", label = "手柄"}, {mode = "touch", label = "触屏"}}, -- 568
-	getPlatformCaps = function(self) -- 573
-		local standaloneApk = isStandaloneApk() -- 574
-		local cfg = getReleaseConfig() -- 575
-		return { -- 576
-			kind = "android", -- 577
-			target = "handheld", -- 578
-			isDesktop = false, -- 579
-			isMobile = true, -- 580
-			isWeb = false, -- 581
-			isStandaloneAndroidApk = standaloneApk, -- 582
-			canToggleFullscreen = false, -- 583
-			canQuit = standaloneApk, -- 584
-			hasBackButton = true, -- 585
-			supportsHaptics = type(App.vibrate) == "function", -- 586
-			needsAudioUnlock = false, -- 587
-			isRelease = cfg ~= nil and cfg.isRelease == true, -- 588
-			defaultInputMode = "gamepad" -- 589
-		} -- 589
-	end, -- 573
-	canToggleFullscreen = function(self) -- 593
-		return false -- 594
-	end, -- 593
-	canQuitApp = function(self) -- 597
-		return isStandaloneApk() -- 598
-	end, -- 597
-	isReleaseMode = function(self) -- 601
-		local cfg = getReleaseConfig() -- 602
-		return cfg ~= nil and cfg.isRelease == true -- 603
-	end, -- 601
-	computeStageViewport = function(self, fullW, fullH) -- 606
-		return computeLandscapeSafeViewport(fullW, fullH) -- 607
-	end, -- 606
-	triggerHaptics = function(self, seconds, enabled) -- 610
-		triggerMobileHaptics(seconds, enabled) -- 611
-	end, -- 610
-	keyTagFor = function(self, action, mode, layout) -- 614
-		return keyTagHandheld(action, mode, layout) -- 615
-	end, -- 614
-	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout) -- 618
-		return adaptWorldKeyTagHandheld(rawKeyTag, mode) -- 619
-	end, -- 618
-	adaptHintSentence = function(self, text, mode, layout) -- 622
-		return adaptHintSentenceHandheld(text, mode, layout) -- 623
-	end, -- 622
-	controlsGuideRows = function(self, tab) -- 626
-		return tab == "touch" and GUIDE_TOUCH or GUIDE_GAMEPAD -- 627
-	end, -- 626
-	splashSkipHint = function(self, mode, layout) -- 630
-		if mode == "touch" then -- 630
-			return "轻触跳过" -- 631
-		end -- 631
-		return keyTagHandheld("confirm", "gamepad", layout) .. " / START  跳过" -- 632
-	end, -- 630
-	titleFooterHint = function(self, mode, layout) -- 635
-		if mode == "touch" then -- 635
-			return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持手柄与触屏" -- 637
-		end -- 637
-		return ("左摇杆 / 十字键择项   ·   " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 或点选启程" -- 641
-	end, -- 635
-	chapterFooterHint = function(self, mode, confirmTag) -- 644
-		if mode == "touch" then -- 644
-			return "轻触驿站预览   ·   再点或轻触入此卷章" -- 645
-		end -- 645
-		return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入" -- 646
-	end, -- 644
-	pauseFooterHint = function(self, mode, layout) -- 649
-		if mode == "touch" then -- 649
-			return "轻触确认   ·   点「继续游戏」续行" -- 650
-		end -- 650
-		return ((keyTagHandheld("back", "gamepad", layout) .. " / START 续行   ·   ") .. keyTagHandheld("confirm", "gamepad", layout)) .. " 确认" -- 651
-	end, -- 649
-	settingsFooterHint = function(self, mode, layout) -- 654
-		if mode == "touch" then -- 654
-			return "轻触任意条目切换   ·   设置自动保存" -- 655
-		end -- 655
-		return ((("左右或 " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 切换   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回暂停" -- 656
-	end, -- 654
-	controlsFooterRightHint = function(self, mode) -- 659
-		if mode == "touch" then -- 659
-			return "轻触右上页签切图 · 暂歇菜单可调操控设置" -- 660
-		end -- 660
-		return "LB / RB 或左右切换键位图" -- 661
-	end, -- 659
-	epilogueFooterHint = function(self, mode, layout) -- 664
-		if mode == "touch" then -- 664
-			return "轻触任一入口继续" -- 665
-		end -- 665
-		return ((keyTagHandheld("confirm", "gamepad", layout) .. " 确认   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回标题" -- 666
-	end, -- 664
-	settingsRows = function(self) -- 669
-		return HANDHELD_SETTINGS_ROWS -- 670
-	end, -- 669
-	settingsPauseLabel = function(self, settings) -- 673
-		local pref = settings.modePref -- 674
-		return "操控设置 · " .. modePrefLabelOf(pref) -- 675
-	end, -- 673
-	settingsHeaderTitle = function(self) -- 678
-		return "操控与声音" -- 679
-	end, -- 678
-	settingsHeaderSummary = function(self, activeMode) -- 682
-		return ("当前模式：" .. inputModeLabelOf(activeMode)) .. " · 操控与四通道音量实时生效" -- 683
-	end, -- 682
-	settingsValueText = function(self, rowId, settings, activeMode) -- 686
-		if rowId == "modePref" then -- 686
-			local pref = settings.modePref -- 688
-			return pref == "auto" and ("自动切换（" .. inputModeLabelOf(activeMode)) .. "）" or "锁定 · " .. modePrefLabelOf(pref) -- 689
-		end -- 689
-		if rowId == "aimAssist" then -- 689
-			return settings.aimAssist and "开（触屏与手柄共用）" or "关" -- 693
-		end -- 693
-		if rowId == "gpLayout" then -- 693
-			return layoutLabelOf(settings.gamepadLayout) -- 694
+____exports.TARGET = { -- 560
+	id = "handheld", -- 561
+	supportsKbm = false, -- 562
+	supportsTouch = true, -- 563
+	supportsGamepad = true, -- 564
+	supportsPortrait = false, -- 565
+	defaultInputMode = "gamepad", -- 566
+	supportedModes = {"gamepad", "touch"}, -- 567
+	modePrefOrder = HANDHELD_MODE_PREFS, -- 568
+	controlsGuideTabs = {{mode = "gamepad", label = "手柄"}, {mode = "touch", label = "触屏"}}, -- 569
+	getPlatformCaps = function(self) -- 574
+		local standaloneApk = isStandaloneApk() -- 575
+		local cfg = getReleaseConfig() -- 576
+		return { -- 577
+			kind = "android", -- 578
+			target = "handheld", -- 579
+			isDesktop = false, -- 580
+			isMobile = true, -- 581
+			isWeb = false, -- 582
+			isStandaloneAndroidApk = standaloneApk, -- 583
+			canToggleFullscreen = false, -- 584
+			canQuit = standaloneApk, -- 585
+			hasBackButton = true, -- 586
+			supportsHaptics = type(App.vibrate) == "function", -- 587
+			needsAudioUnlock = false, -- 588
+			isRelease = cfg ~= nil and cfg.isRelease == true, -- 589
+			defaultInputMode = "gamepad" -- 590
+		} -- 590
+	end, -- 574
+	canToggleFullscreen = function(self) -- 594
+		return false -- 595
+	end, -- 594
+	canQuitApp = function(self) -- 598
+		return isStandaloneApk() -- 599
+	end, -- 598
+	isReleaseMode = function(self) -- 602
+		local cfg = getReleaseConfig() -- 603
+		return cfg ~= nil and cfg.isRelease == true -- 604
+	end, -- 602
+	computeStageViewport = function(self, fullW, fullH) -- 607
+		return computeLandscapeSafeViewport(fullW, fullH) -- 608
+	end, -- 607
+	triggerHaptics = function(self, seconds, enabled) -- 611
+		triggerMobileHaptics(seconds, enabled) -- 612
+	end, -- 611
+	keyTagFor = function(self, action, mode, layout) -- 615
+		return keyTagHandheld(action, mode, layout) -- 616
+	end, -- 615
+	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout) -- 619
+		return adaptWorldKeyTagHandheld(rawKeyTag, mode) -- 620
+	end, -- 619
+	adaptHintSentence = function(self, text, mode, layout) -- 623
+		return adaptHintSentenceHandheld(text, mode, layout) -- 624
+	end, -- 623
+	controlsGuideRows = function(self, tab) -- 627
+		return tab == "touch" and GUIDE_TOUCH or GUIDE_GAMEPAD -- 628
+	end, -- 627
+	splashSkipHint = function(self, mode, layout) -- 631
+		if mode == "touch" then -- 631
+			return "轻触跳过" -- 632
+		end -- 632
+		return keyTagHandheld("confirm", "gamepad", layout) .. " / START  跳过" -- 633
+	end, -- 631
+	titleFooterHint = function(self, mode, layout) -- 636
+		if mode == "touch" then -- 636
+			return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持手柄与触屏" -- 638
+		end -- 638
+		return ("左摇杆 / 十字键择项   ·   " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 或点选启程" -- 642
+	end, -- 636
+	chapterFooterHint = function(self, mode, confirmTag) -- 645
+		if mode == "touch" then -- 645
+			return "轻触驿站预览   ·   再点或轻触入此卷章" -- 646
+		end -- 646
+		return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入" -- 647
+	end, -- 645
+	pauseFooterHint = function(self, mode, layout) -- 650
+		if mode == "touch" then -- 650
+			return "轻触确认   ·   点「继续游戏」续行" -- 651
+		end -- 651
+		return ((keyTagHandheld("back", "gamepad", layout) .. " / START 续行   ·   ") .. keyTagHandheld("confirm", "gamepad", layout)) .. " 确认" -- 652
+	end, -- 650
+	settingsFooterHint = function(self, mode, layout) -- 655
+		if mode == "touch" then -- 655
+			return "轻触任意条目切换   ·   设置自动保存" -- 656
+		end -- 656
+		return ((("左右或 " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 切换   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回暂停" -- 657
+	end, -- 655
+	controlsFooterRightHint = function(self, mode) -- 660
+		if mode == "touch" then -- 660
+			return "轻触右上页签切图 · 暂歇菜单可调操控设置" -- 661
+		end -- 661
+		return "LB / RB 或左右切换键位图" -- 662
+	end, -- 660
+	epilogueFooterHint = function(self, mode, layout) -- 665
+		if mode == "touch" then -- 665
+			return "轻触任一入口继续" -- 666
+		end -- 666
+		return ((keyTagHandheld("confirm", "gamepad", layout) .. " 确认   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回标题" -- 667
+	end, -- 665
+	settingsRows = function(self) -- 670
+		return HANDHELD_SETTINGS_ROWS -- 671
+	end, -- 670
+	settingsPauseLabel = function(self, settings) -- 674
+		local pref = settings.modePref -- 675
+		return "操控设置 · " .. modePrefLabelOf(pref) -- 676
+	end, -- 674
+	settingsHeaderTitle = function(self) -- 679
+		return "操控与声音" -- 680
+	end, -- 679
+	settingsHeaderSummary = function(self, activeMode) -- 683
+		return ("当前模式：" .. inputModeLabelOf(activeMode)) .. " · 操控与四通道音量实时生效" -- 684
+	end, -- 683
+	settingsValueText = function(self, rowId, settings, activeMode) -- 687
+		if rowId == "modePref" then -- 687
+			local pref = settings.modePref -- 689
+			return pref == "auto" and ("自动切换（" .. inputModeLabelOf(activeMode)) .. "）" or "锁定 · " .. modePrefLabelOf(pref) -- 690
+		end -- 690
+		if rowId == "aimAssist" then -- 690
+			return settings.aimAssist and "开（触屏与手柄共用）" or "关" -- 694
 		end -- 694
-		if rowId == "crouchMode" then -- 694
-			return settings.crouchToggle and "点按切换" or "持续按住" -- 695
+		if rowId == "gpLayout" then -- 694
+			return layoutLabelOf(settings.gamepadLayout) -- 695
 		end -- 695
-		if rowId == "touchOpacity" then -- 695
-			return opacityLabelOf(settings.touchOpacity) -- 696
+		if rowId == "crouchMode" then -- 695
+			return settings.crouchToggle and "点按切换" or "持续按住" -- 696
 		end -- 696
-		if rowId == "touchScale" then -- 696
-			return scaleLabelOf(settings.touchScale) -- 697
+		if rowId == "touchOpacity" then -- 696
+			return opacityLabelOf(settings.touchOpacity) -- 697
 		end -- 697
-		if rowId == "haptics" then -- 697
-			return settings.haptics and "开" or "关" -- 698
+		if rowId == "touchScale" then -- 697
+			return scaleLabelOf(settings.touchScale) -- 698
 		end -- 698
-		return volumeSettingText(rowId, settings) -- 699
-	end, -- 686
-	applySettingsDelta = function(self, rowId, delta, settings, input) -- 702
-		if rowId == "back" then -- 702
-			return "back" -- 703
-		end -- 703
-		if rowId == "modePref" then -- 703
-			input:cycleModePref(delta) -- 705
-			return "control" -- 706
-		end -- 706
-		if rowId == "aimAssist" then -- 706
-			settings.aimAssist = not settings.aimAssist -- 709
-			saveControlSettings(settings) -- 710
-			return "control" -- 711
-		end -- 711
-		if rowId == "gpLayout" then -- 711
-			settings.gamepadLayout = settings.gamepadLayout == "xbox" and "nintendo" or "xbox" -- 714
-			input.gamepadLayout = settings.gamepadLayout -- 715
-			saveControlSettings(settings) -- 716
-			return "control" -- 717
-		end -- 717
-		if rowId == "crouchMode" then -- 717
-			settings.crouchToggle = not settings.crouchToggle -- 720
-			saveControlSettings(settings) -- 721
-			return "control" -- 722
-		end -- 722
-		if rowId == "touchOpacity" then -- 722
-			settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, delta) -- 725
-			saveControlSettings(settings) -- 726
-			return "control" -- 727
-		end -- 727
-		if rowId == "touchScale" then -- 727
-			settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, delta) -- 730
-			saveControlSettings(settings) -- 731
-			return "control" -- 732
-		end -- 732
-		if rowId == "haptics" then -- 732
-			settings.haptics = not settings.haptics -- 735
-			saveControlSettings(settings) -- 736
-			if settings.haptics then -- 736
-				input:vibrate(0.018) -- 738
-			end -- 738
-			return "control" -- 740
-		end -- 740
-		if applyVolumeSetting(rowId, delta, settings) then -- 740
-			return "audio" -- 742
-		end -- 742
-		return "none" -- 743
-	end, -- 702
-	createDriver = function(self, settings) -- 746
-		return __TS__New(HandheldInputDriver, settings) -- 747
-	end -- 746
-} -- 746
-return ____exports -- 746
+		if rowId == "haptics" then -- 698
+			return settings.haptics and "开" or "关" -- 699
+		end -- 699
+		return volumeSettingText(rowId, settings) -- 700
+	end, -- 687
+	applySettingsDelta = function(self, rowId, delta, settings, input) -- 703
+		if rowId == "back" then -- 703
+			return "back" -- 704
+		end -- 704
+		local step = delta >= 2 and 1 or (delta <= -2 and -1 or delta) -- 705
+		local wrap = math.abs(delta) >= 2 -- 706
+		if rowId == "modePref" then -- 706
+			input:cycleModePref(step) -- 708
+			return "control" -- 709
+		end -- 709
+		if rowId == "aimAssist" then -- 709
+			settings.aimAssist = not settings.aimAssist -- 712
+			saveControlSettings(settings) -- 713
+			return "control" -- 714
+		end -- 714
+		if rowId == "gpLayout" then -- 714
+			settings.gamepadLayout = settings.gamepadLayout == "xbox" and "nintendo" or "xbox" -- 717
+			input.gamepadLayout = settings.gamepadLayout -- 718
+			saveControlSettings(settings) -- 719
+			return "control" -- 720
+		end -- 720
+		if rowId == "crouchMode" then -- 720
+			settings.crouchToggle = not settings.crouchToggle -- 723
+			saveControlSettings(settings) -- 724
+			return "control" -- 725
+		end -- 725
+		if rowId == "touchOpacity" then -- 725
+			settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, step) -- 728
+			saveControlSettings(settings) -- 729
+			return "control" -- 730
+		end -- 730
+		if rowId == "touchScale" then -- 730
+			settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, step) -- 733
+			saveControlSettings(settings) -- 734
+			return "control" -- 735
+		end -- 735
+		if rowId == "haptics" then -- 735
+			settings.haptics = not settings.haptics -- 738
+			saveControlSettings(settings) -- 739
+			if settings.haptics then -- 739
+				input:vibrate(0.018) -- 741
+			end -- 741
+			return "control" -- 743
+		end -- 743
+		if applyVolumeSetting(rowId, step, settings, wrap) then -- 743
+			return "audio" -- 745
+		end -- 745
+		return "none" -- 746
+	end, -- 703
+	createDriver = function(self, settings) -- 749
+		return __TS__New(HandheldInputDriver, settings) -- 750
+	end -- 749
+} -- 749
+return ____exports -- 749

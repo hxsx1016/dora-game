@@ -251,7 +251,7 @@ function LowpolyWorldPlugin.prototype.updateOutside(self, ctx) -- 268
 		ctx.audio:playLoop( -- 318
 			"fe04_outside_wind", -- 318
 			"wind", -- 318
-			CHILD_AUDIO_ROOT .. "wind_outside_loop.wav", -- 318
+			CHILD_AUDIO_ROOT .. "wind_outside_loop.ogg", -- 318
 			0.36, -- 318
 			p.ticks -- 318
 		) -- 318

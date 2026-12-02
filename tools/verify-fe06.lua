@@ -121,10 +121,10 @@ do
 		and runtimeHook.afterimageArtifact == afterPl)
 
 	local expectedWavs = {
-		"assets/audio/museum/well_drip_loop.wav",
+		"assets/audio/museum/well_drip_loop.ogg",
 		"assets/audio/museum/artifact_pickup.wav",
 		"assets/audio/museum/match_cut_transition.wav",
-		"assets/audio/museum/hall_ambience_loop.wav",
+		"assets/audio/museum/hall_ambience_loop.ogg",
 		"assets/audio/museum/hall_footstep.wav",
 		"assets/audio/museum/weapon_holster.wav",
 		"assets/audio/museum/child_steps_echo.wav",

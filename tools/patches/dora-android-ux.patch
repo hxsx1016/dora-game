@@ -1,0 +1,179 @@
+diff --git a/Projects/Android/Dora/app/build.gradle b/Projects/Android/Dora/app/build.gradle
+index c0fc813..ba07001 100644
+--- a/Projects/Android/Dora/app/build.gradle
++++ b/Projects/Android/Dora/app/build.gradle
+@@ -90,15 +90,16 @@ if (!xmakeExecutable) {
+ if (!xmakeExecutable || !new File(xmakeExecutable.toString()).isFile()) {
+ 	throw new GradleException('Install xmake or set DORA_XMAKE / -Pdora.xmake to its executable path')
+ }
+-def doraNdkVersion = godotEnabled ? '29.0.14206865' : '26.1.10909125'
++def doraNdkVersion = (project.findProperty('dora.ndkVersion') ?: (godotEnabled ? '29.0.14206865' : '26.1.10909125')).toString()
++def useModernSdk = godotEnabled || doraNdkVersion.startsWith('29.')
+ def prepareXmakeAndroid = tasks.register('prepareXmakeAndroid', Exec) {
+ 	workingDir rootProject.file('../../..')
+ 	commandLine xmakeExecutable, 'android-prepare', '-P', rootProject.file('../../..').absolutePath, "--sdk=${android.sdkDirectory}", "--ndk-version=${doraNdkVersion}"
+ }
+ 
+ android {
+-	compileSdk (godotEnabled ? 36 : 34)
+-	buildToolsVersion = (godotEnabled ? '36.1.0' : '34.0.0')
++	compileSdk (useModernSdk ? 36 : 34)
++	buildToolsVersion = (useModernSdk ? '36.1.0' : '34.0.0')
+ 	defaultConfig {
+ 		applicationId (godotTest ? "org.ippclub.dorassr.godotprototype" : "org.ippclub.dorassr")
+ 		minSdkVersion 28
+diff --git a/Projects/Android/Dora/app/proguard-rules.pro b/Projects/Android/Dora/app/proguard-rules.pro
+index f8f93f2..d85af1d 100644
+--- a/Projects/Android/Dora/app/proguard-rules.pro
++++ b/Projects/Android/Dora/app/proguard-rules.pro
+@@ -27,4 +27,5 @@
+     public static java.lang.String waGitPoll(long);
+     public static boolean waGitCancel(long);
+     public static boolean waGitDispose(long);
++    public void requestAppExit();
+ }
+diff --git a/Projects/Android/Dora/app/src/main/AndroidManifest.xml b/Projects/Android/Dora/app/src/main/AndroidManifest.xml
+index 0890512..a888a7f 100644
+--- a/Projects/Android/Dora/app/src/main/AndroidManifest.xml
++++ b/Projects/Android/Dora/app/src/main/AndroidManifest.xml
+@@ -24,7 +24,7 @@
+ 			android:windowSoftInputMode="adjustPan"
+ 			android:exported="true"
+ 			android:theme="@style/AppTheme"
+-			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
++			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|density"
+ 			android:launchMode="singleTask">
+ 			<intent-filter>
+ 				<action android:name="android.intent.action.MAIN"/>
+diff --git a/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java b/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
+index 8fd272f..a7da20a 100644
+--- a/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
++++ b/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
+@@ -11,7 +11,9 @@ import android.content.ContentValues;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.IntentFilter;
++import android.content.pm.ActivityInfo;
+ import android.content.pm.PackageManager;
++import android.content.res.Configuration;
+ import android.graphics.Bitmap;
+ import android.graphics.Color;
+ import android.graphics.Insets;
+@@ -664,6 +666,61 @@ public class MainActivity extends SDLActivity {
+ 		return audioManager != null && audioManager.isMusicActive();
+ 	}
+ 
++	@Keep
++	public void requestAppExit() {
++		runOnUiThread(() -> {
++			if (!isFinishing()) {
++				finishAndRemoveTask();
++			}
++		});
++	}
++
++	@Override
++	public void onConfigurationChanged(Configuration newConfig) {
++		super.onConfigurationChanged(newConfig);
++		MainActivity.nativeSetScreenDensity(getResources().getDisplayMetrics().density);
++		View decor = getWindow() != null ? getWindow().getDecorView() : null;
++		if (decor != null) {
++			decor.requestApplyInsets();
++		}
++	}
++
++	@Override
++	public void setOrientationBis(int w, int h, boolean resizable, String hint) {
++		try {
++			int manifestOrientation = getPackageManager()
++				.getActivityInfo(getComponentName(), 0).screenOrientation;
++			if (manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
++				|| manifestOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT) {
++				setRequestedOrientation(manifestOrientation);
++				return;
++			}
++		} catch (Exception ignored) {
++		}
++		super.setOrientationBis(w, h, resizable, hint);
++	}
++
++	@Override
++	@SuppressWarnings("deprecation")
++	public void onBackPressed() {
++		if (ideVisible) {
++			showEngine();
++			return;
++		}
++		if (SDLActivity.nativeGetHintBoolean("SDL_ANDROID_TRAP_BACK_BUTTON", false)) {
++			SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
++			SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
++			return;
++		}
++		super.onBackPressed();
++	}
++
+ 	private void hideSystemUI() {
+ 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+ 			WindowInsetsController controller = getWindow().getInsetsController();
+diff --git a/Source/Basic/Application.cpp b/Source/Basic/Application.cpp
+index 066ef8f..77cb74d 100644
+--- a/Source/Basic/Application.cpp
++++ b/Source/Basic/Application.cpp
+@@ -1268,6 +1268,9 @@ int Application::run(MainFunc mainFunc) {
+ 	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
+ 	SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
+ 	SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
++#if BX_PLATFORM_ANDROID
++	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
++#endif
+ 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
+ 
+ 	uint32_t windowFlags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_RESIZABLE;
+@@ -1685,6 +1688,26 @@ void Application::shutdown() {
+ 		case "Linux"_hash:
+ 			_renderEvent.post("Quit"_slice);
+ 			break;
++	#if BX_PLATFORM_ANDROID
++		case "Android"_hash:
++			invokeInRender([]() {
++				JNIEnv* env = Android_JNI_GetEnv();
++				jobject activity = r_cast<jobject>(SDL_AndroidGetActivity());
++				if (!env || !activity) return;
++				jclass clazz = env->GetObjectClass(activity);
++				jmethodID method = clazz ? env->GetMethodID(clazz, "requestAppExit", "()V") : nullptr;
++				if (method) {
++					env->CallVoidMethod(activity, method);
++				}
++				if (env->ExceptionCheck()) {
++					env->ExceptionClear();
++					Error("failed to invoke Android activity exit");
++				}
++				if (clazz) env->DeleteLocalRef(clazz);
++				env->DeleteLocalRef(activity);
++			});
++			break;
++	#endif
+ 	#if BX_PLATFORM_EMSCRIPTEN
+ 		case "Web"_hash:
+ 			setWebRuntimeState("stopping");
+diff --git a/Source/Basic/Director.cpp b/Source/Basic/Director.cpp
+index 819565a..da7e8f1 100644
+--- a/Source/Basic/Director.cpp
++++ b/Source/Basic/Director.cpp
+@@ -825,7 +825,9 @@ void Director::clearSystemUI() {
+ 		_systemUICamera = nullptr;
+ 	}
+ #if BX_PLATFORM_ANDROID
+-	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
++	if (SharedApplication.isDevMode()) {
++		SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
++	}
+ #endif
+ }
+ 

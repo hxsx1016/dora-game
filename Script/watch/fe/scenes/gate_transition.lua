@@ -376,14 +376,14 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 233
 		ctx.audio:playLoop( -- 432
 			"gate_wind", -- 432
 			"wind", -- 432
-			GATE_AUDIO_ROOT .. "wind_loop.wav", -- 432
+			GATE_AUDIO_ROOT .. "wind_loop.ogg", -- 432
 			windVol, -- 432
 			tick -- 432
 		) -- 432
 		ctx.audio:playLoop( -- 433
 			"gate_water", -- 433
 			"water", -- 433
-			GATE_AUDIO_ROOT .. "water_moat_loop.wav", -- 433
+			GATE_AUDIO_ROOT .. "water_moat_loop.ogg", -- 433
 			waterVol, -- 433
 			tick -- 433
 		) -- 433

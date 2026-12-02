@@ -51,10 +51,10 @@ ____exports.MUSEUM_TIMINGS = { -- 69
 } -- 83
 local MUSEUM_AUDIO_ROOT = "assets/audio/museum/" -- 86
 ____exports.MUSEUM_AUDIO = { -- 87
-	wellDripLoop = MUSEUM_AUDIO_ROOT .. "well_drip_loop.wav", -- 88
+	wellDripLoop = MUSEUM_AUDIO_ROOT .. "well_drip_loop.ogg", -- 88
 	artifactPickup = MUSEUM_AUDIO_ROOT .. "artifact_pickup.wav", -- 89
 	matchCutTransition = MUSEUM_AUDIO_ROOT .. "match_cut_transition.wav", -- 90
-	hallAmbienceLoop = MUSEUM_AUDIO_ROOT .. "hall_ambience_loop.wav", -- 91
+	hallAmbienceLoop = MUSEUM_AUDIO_ROOT .. "hall_ambience_loop.ogg", -- 91
 	hallFootstep = MUSEUM_AUDIO_ROOT .. "hall_footstep.wav", -- 92
 	weaponHolster = MUSEUM_AUDIO_ROOT .. "weapon_holster.wav", -- 93
 	childStepsEcho = MUSEUM_AUDIO_ROOT .. "child_steps_echo.wav", -- 94

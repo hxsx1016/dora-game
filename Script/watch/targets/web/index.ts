@@ -88,7 +88,7 @@ const GUIDE_GAMEPAD: ControlsGuidePage = {
         ["按住 LT / LB", "贴靠柜台 / 街垒挡下铅丸"],
         ["A 键", "平地翻滚 / 靠近矮柜翻越"],
         ["Y / RB 键", "递物 / 轻敲安抚 / 按住推车"],
-        ["摇杆直推 / 触屏", "慢时连线换弹 · B 键清空重画"],
+        ["B / R3 · 摇杆连线", "开 3×3 慢时换弹盘 · 盘内 B 清空重画"],
     ],
     childRows: [
         ["左摇杆轻推", "内圈轻步慢走（LT/LB 亦可）"],
@@ -108,7 +108,7 @@ const GUIDE_TOUCH: ControlsGuidePage = {
         ["掩体开关", "轻点贴靠掩体，再点或翻滚离掩"],
         ["翻滚 / 翻越", "平地翻滚，贴近矮柜自动翻越"],
         ["交互 / 推车", "点推车自动锁握柄，长按牵手交物"],
-        ["换弹九宫格", "单指一笔滑连至右上，点重画清空"],
+        ["换弹 / 九宫格", "点「换弹」起盘，单指一笔滑连至右上"],
     ],
     childRows: [
         ["摇杆内圈 / 轻步", "轻推内圈或点轻步压低脚步声"],
@@ -526,6 +526,7 @@ class WebInputDriver implements TargetInputDriver {
         if (touch.jumpPressed) input.jump.pressed = true;
         if (touch.interactPressed) input.interact.pressed = true;
         if (touch.firePressed) input.fire.pressed = true;
+        if (touch.flarePressed) input.flare.pressed = true;
         if (touch.pausePressed) input.pause.pressed = true;
         if (touch.retryPressed) input.retry.pressed = true;
         if (touch.artifactPressed) input.artifactTogglePressed = true;
@@ -836,8 +837,10 @@ export const TARGET: TargetRuntime = {
 
     applySettingsDelta(rowId: string, delta: number, settings: ControlSettings, input: Input): "none" | "audio" | "back" | "control" {
         if (rowId === "back") return "back";
+        const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
+        const wrap = Math.abs(delta) >= 2;
         if (rowId === "modePref") {
-            input.cycleModePref(delta);
+            input.cycleModePref(step);
             return "control";
         }
         if (rowId === "aimAssist") {
@@ -857,12 +860,12 @@ export const TARGET: TargetRuntime = {
             return "control";
         }
         if (rowId === "touchOpacity") {
-            settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, delta);
+            settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, step);
             saveControlSettings(settings);
             return "control";
         }
         if (rowId === "touchScale") {
-            settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, delta);
+            settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, step);
             saveControlSettings(settings);
             return "control";
         }
@@ -871,7 +874,7 @@ export const TARGET: TargetRuntime = {
             saveControlSettings(settings);
             return "control";
         }
-        if (applyVolumeSetting(rowId, delta, settings)) return "audio";
+        if (applyVolumeSetting(rowId, step, settings, wrap)) return "audio";
         return "none";
     },
 

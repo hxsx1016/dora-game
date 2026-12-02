@@ -9,7 +9,7 @@
 
 import { Camera3D, Color, Director, DrawNode, Model3D, Node, Node3D, Size, Surface3D, Vec2, Vec3, View } from "Dora";
 import { BOTTLE_FLY_TIME, BottlePoint, GRAVITY, Play } from "Script/watch/play";
-import { StageViewport } from "Script/watch/platform";
+import { StageViewport, isMobilePlatform } from "Script/watch/platform";
 import { CameraDirector, WorldProjection } from "Script/watch/fe/camera";
 import { ActorsRenderer } from "Script/watch/fe/renderer/actors";
 import { Xiaoman3DActor, Xiaoman3DActorDebug } from "Script/watch/fe/scenes/xiaoman3d_actor";
@@ -65,9 +65,10 @@ export class Xiaoman3DScene implements WorldProjection {
     private entities: Xiaoman3DEntities;
 
     private glow = DrawNode();
-    private effects: Surface3D.Type;
+    private effects: Surface3D.Type | undefined;
     private groundFx = DrawNode();
-    private groundSurface: Surface3D.Type;
+    private groundSurface: Surface3D.Type | undefined;
+    private surfacesReady = false;
     private shadows: Record<string, Surface3D.Type> = {};
 
     private p: Play | undefined;
@@ -90,29 +91,61 @@ export class Xiaoman3DScene implements WorldProjection {
         this.actor = new Xiaoman3DActor(this.root);
         this.entities = new Xiaoman3DEntities(this.root);
 
-        // 垂直世界特效层（投瓶抛物线预览点、空中碎屑）
-        const content = Node();
-        content.addChild(this.glow);
-        const effects = Surface3D(content, Size(20, 5), Size(2000, 500));
-        if (effects === undefined) error("Surface3D effects creation failed");
-        effects.scaleX = -1;
-        this.effects = effects;
-        this.root.addChild(effects);
-
-        // 水平贴地特效层（声波扩散环、拾荒者视线扇形、溪湾碎灯波纹）
-        const gContent = Node();
-        gContent.addChild(this.groundFx);
-        const gSurf = Surface3D(gContent, Size(20, 4), Size(2000, 400));
-        if (gSurf === undefined) error("Surface3D groundFx creation failed");
-        gSurf.angles = Vec3(90, 0, 0);
-        gSurf.scaleX = -1;
-        this.groundSurface = gSurf;
-        this.root.addChild(gSurf);
-
         host.onCleanup(() => {
             this.hide();
             this.root.removeFromParent();
         });
+    }
+
+    /** 惰性分配 3D 离屏特效画布：避免启动/标题/周戍 2D 阶段预占显存，且在移动端按半分辨率缩放降载并容错失败。 */
+    private ensureSurfaces(): void {
+        if (this.surfacesReady) {
+            return;
+        }
+        this.surfacesReady = true;
+        const mobile = isMobilePlatform();
+        const texScale = mobile ? 0.5 : 1.0;
+
+        // 垂直世界特效层（投瓶抛物线预览点、空中碎屑）
+        try {
+            const content = Node();
+            content.scaleX = texScale;
+            content.scaleY = texScale;
+            content.addChild(this.glow);
+            const effects = Surface3D(
+                content,
+                Size(20, 5),
+                Size(Math.round(2000 * texScale), Math.round(500 * texScale)),
+            );
+            if (effects !== undefined) {
+                effects.scaleX = -1;
+                this.effects = effects;
+                this.root.addChild(effects);
+            }
+        } catch {
+            this.effects = undefined;
+        }
+
+        // 水平贴地特效层（声波扩散环、拾荒者视线扇形、溪湾碎灯波纹）
+        try {
+            const gContent = Node();
+            gContent.scaleX = texScale;
+            gContent.scaleY = texScale;
+            gContent.addChild(this.groundFx);
+            const gSurf = Surface3D(
+                gContent,
+                Size(20, 4),
+                Size(Math.round(2000 * texScale), Math.round(400 * texScale)),
+            );
+            if (gSurf !== undefined) {
+                gSurf.angles = Vec3(90, 0, 0);
+                gSurf.scaleX = -1;
+                this.groundSurface = gSurf;
+                this.root.addChild(gSurf);
+            }
+        } catch {
+            this.groundSurface = undefined;
+        }
     }
 
     supports(p: Play, visualMode: string): boolean {
@@ -131,7 +164,7 @@ export class Xiaoman3DScene implements WorldProjection {
             // 压低环境底光，让暗黑写实场景拥有深邃阴影与高反差冷暖光影，同时保留砖石木纹暗部层次
             v3.setEnvironmentIntensity(0.24, 0.18, 1.02);
         }
-        v3.shadowMapSize = 1024;
+        v3.shadowMapSize = isMobilePlatform() ? 512 : 1024;
         this.envConfigured = true;
     }
 
@@ -177,13 +210,19 @@ export class Xiaoman3DScene implements WorldProjection {
             this.room = p.room.key;
         }
 
+        this.ensureSurfaces();
+
         // 特效画布以房间中点为中心，覆盖整个房间跨度
         const centerX = (p.room.minX + p.room.maxX) / 2;
         this.glow.x = -centerX;
-        this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
+        if (this.effects !== undefined) {
+            this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
+        }
         this.groundFx.x = -centerX;
         this.groundFx.y = 0;
-        this.groundSurface.position = Vec3(centerX / 100, 0.015, 0);
+        if (this.groundSurface !== undefined) {
+            this.groundSurface.position = Vec3(centerX / 100, 0.015, 0);
+        }
 
         if (this.model !== undefined) {
             this.model.position = Vec3(p.ox / 100, 0, 0);
@@ -256,14 +295,18 @@ export class Xiaoman3DScene implements WorldProjection {
     private placeShadow(key: string, x: number, y: number, depth: number, rx: number, rz: number, opacity: number = 1): void {
         let surface = this.shadows[key];
         if (surface === undefined) {
-            const content = DrawNode();
-            content.drawCircle(Vec2(0, 0), 50, Color(8, 10, 14, 138));
-            const created = Surface3D(content, Size(1, 1), Size(100, 100));
-            if (created === undefined) error("Surface3D shadow creation failed");
-            surface = created;
-            surface.angles = Vec3(90, 0, 0);
-            this.root.addChild(surface);
-            this.shadows[key] = surface;
+            try {
+                const content = DrawNode();
+                content.drawCircle(Vec2(0, 0), 50, Color(8, 10, 14, 138));
+                const created = Surface3D(content, Size(1, 1), Size(100, 100));
+                if (created === undefined) return;
+                surface = created;
+                surface.angles = Vec3(90, 0, 0);
+                this.root.addChild(surface);
+                this.shadows[key] = surface;
+            } catch {
+                return;
+            }
         }
         surface.visible = true;
         surface.content.opacity = opacity;

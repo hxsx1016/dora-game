@@ -14,7 +14,7 @@
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
 import { TALENT_CATALOG, talentNames } from "Script/watch/run";
 import { ReloadEffectKind, RoguelikeSnapshot } from "Script/watch/fe/contract";
-import { drawReloadPatternGlyph } from "Script/watch/fe/ui/reload_wheel";
+import { drawReloadPatternGlyph } from "Script/watch/fe/ui/reload_glyph";
 import {
     PALETTE,
     RGBA,

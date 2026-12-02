@@ -437,7 +437,7 @@ export class VillageUndertableScene {
             this.rings.length = w;
 
             // 空村寂夜底噪循环
-            ctx.audio.playLoop("fe04_village_night", "ambience", CHILD_AUDIO_ROOT + "village_night_loop.wav", 0.24, p.ticks);
+            ctx.audio.playLoop("fe04_village_night", "ambience", CHILD_AUDIO_ROOT + "village_night_loop.ogg", 0.24, p.ticks);
         } else if (this.underTableFocus === 0) {
             this.underTableFocus = targetFocus;
         }

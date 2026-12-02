@@ -27,9 +27,9 @@ AUDIO_REF_RE = re.compile(r"assets/audio/[A-Za-z0-9_./-]+\.(?:wav|ogg)")
 
 # 额外不带 _loop 后缀但以循环方式播放的环境轨
 EXTRA_LOOP_FILES = {
-    "prologue/night_distant_fire.wav",
-    "tower/tower_wind_cold.wav",
-    "tower/tower_room_warm.wav",
+    "prologue/night_distant_fire.ogg",
+    "tower/tower_wind_cold.ogg",
+    "tower/tower_room_warm.ogg",
 }
 
 # 短动作循环（非长房间底噪，允许 0.5s–6.0s 紧凑时长）

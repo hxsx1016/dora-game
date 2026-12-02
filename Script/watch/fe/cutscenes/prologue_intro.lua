@@ -38,7 +38,7 @@ ____exports.PROLOGUE_TIMINGS = { -- 61
 } -- 69
 local PROLOGUE_AUDIO = { -- 72
 	fatherWake = "assets/audio/prologue/father_wake.wav", -- 73
-	nightFire = "assets/audio/prologue/night_distant_fire.wav", -- 74
+	nightFire = "assets/audio/prologue/night_distant_fire.ogg", -- 74
 	bedCreak = "assets/audio/prologue/bed_creak.wav", -- 75
 	doorCommotion = "assets/audio/prologue/door_commotion.wav", -- 76
 	shadowStrike = "assets/audio/prologue/shadow_strike.wav", -- 77

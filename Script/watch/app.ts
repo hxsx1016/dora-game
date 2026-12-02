@@ -1,4 +1,4 @@
-import { App, Node, Size, Vec2, View } from "Dora";
+import { App, Cache, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
 import { ROOMS } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
@@ -6,12 +6,14 @@ import { Play } from "Script/watch/play";
 import { STEP, StepClock } from "Script/watch/clock";
 import { InputMode, InputModePref, saveControlSettings } from "Script/watch/controls_config";
 import {
+    SafeInsets,
     StageViewport,
     canQuitApp,
     canToggleFullscreen,
     computeStageViewport,
     getReleaseConfig,
     isDesktopNative,
+    isMobilePlatform,
     isReleaseMode,
 } from "Script/watch/platform";
 import { WatchFrontend } from "Script/watch/fe/frontend";
@@ -51,7 +53,32 @@ let windowFocused = true;
 let lastAppliedIdle: boolean | undefined;
 let pendingWinSizeSaveTimer = -1;
 let startupNoticeShown = false;
+let lastSafeSig = "";
+let safeProbeTimer = 0;
 const WINDOW_CLOSE_FORCE_COUNT = 4;
+
+function safeSigOf(s: SafeInsets): string {
+    return s.left + "," + s.right + "," + s.top + "," + s.bottom;
+}
+
+function trimUnusedCache(): void {
+    try {
+        Cache.removeUnused();
+    } catch {
+        // 忽略不支持或无头环境
+    }
+}
+
+function refreshViewportIfSafeChanged(): void {
+    if (root === undefined || viewW <= 0 || viewH <= 0) {
+        return;
+    }
+    const probe = computeStageViewport(viewW, viewH);
+    const sig = safeSigOf(probe.safe);
+    if (sig !== lastSafeSig || probe.portraitScale !== stageVp.portraitScale || probe.isPortrait !== stageVp.isPortrait) {
+        applySize();
+    }
+}
 
 function randomRunSeed(): number {
     return Math.max(1, Math.floor(Math.abs(App.rand)) % 2147483646);
@@ -626,8 +653,21 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         },
     });
 
-    // 窗口尺寸或全屏状态变化时同步持久化设置（尺寸拖拽防抖落盘）
+    // 窗口尺寸或全屏状态变化时刷新视口与持久化设置（桌面端尺寸拖拽防抖落盘；移动端及时刷新安全区与旋转视口）
     parent.gslot("AppChange", (settingName: string) => {
+        if (settingName === "Size") {
+            const curW = testViewportOverride !== undefined ? testViewportOverride.w : View.size.width;
+            const curH = testViewportOverride !== undefined ? testViewportOverride.h : View.size.height;
+            if (curW > 0 && curH > 0) {
+                viewW = curW;
+                viewH = curH;
+                applySize();
+            }
+            if (input !== undefined && isDesktopNative()) {
+                pendingWinSizeSaveTimer = 0.45;
+            }
+            return;
+        }
         if (input === undefined || !isDesktopNative()) {
             return;
         }
@@ -638,8 +678,6 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             } catch {
                 // ignore
             }
-        } else if (settingName === "Size") {
-            pendingWinSizeSaveTimer = 0.45;
         }
     });
 
@@ -647,6 +685,10 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     parent.gslot("AppEvent", (eventType: string, payload?: unknown) => {
         if (eventType === "BackButton") {
             handleBackButton();
+            return;
+        }
+        if (eventType === "LowMemory") {
+            trimUnusedCache();
             return;
         }
         if (eventType === "WindowClose") {
@@ -683,6 +725,10 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 fe.audio.setPaused(paused);
             }
             syncPowerMode();
+            if (isMobilePlatform()) {
+                safeProbeTimer = 0;
+                refreshViewportIfSafeChanged();
+            }
         }
     });
 
@@ -940,6 +986,7 @@ function applySize(): void {
     root.size = Size(viewW, viewH);
     root.position = Vec2(-viewW / 2, -viewH / 2);
     stageVp = computeStageViewport(viewW, viewH);
+    lastSafeSig = safeSigOf(stageVp.safe);
     if (input !== undefined) {
         input.setStageViewport(stageVp);
     }
@@ -1002,6 +1049,13 @@ function tick(frameDt: number): void {
         viewW = w;
         viewH = h;
         applySize();
+    } else if (isMobilePlatform()) {
+        // Android 冷启动前 1~2 秒安全区 inset 尚未回调完成时，按期重读 App.safeArea 并自动刷新布局
+        safeProbeTimer += Math.min(0.1, Math.max(0, frameDt));
+        if (appClock <= 3.0 || safeProbeTimer >= 0.5) {
+            safeProbeTimer = 0;
+            refreshViewportIfSafeChanged();
+        }
     }
     if (input === undefined) {
         return;
@@ -1135,6 +1189,7 @@ function applyRoomTransition(p: Play): boolean {
         storyRun = createRun(nextSeed, nextSource, profile);
     }
     current = idx;
+    trimUnusedCache();
     ensurePlay();
     const fresh = play;
     if (fresh !== undefined) {
@@ -1386,6 +1441,8 @@ function tickFrontend(frameDt: number): void {
         } else if (pauseAct.type === "toTitle") {
             saveCurrentSession();
             refreshTitleSessionFlag();
+            fe.audio.stopRoomTransient();
+            trimUnusedCache();
             fe.menus.resetInput();
             fe.screen = "title";
         }

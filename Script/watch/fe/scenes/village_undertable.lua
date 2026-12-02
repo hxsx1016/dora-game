@@ -336,7 +336,7 @@ function VillageUndertableScene.prototype.update(self, ctx) -- 349
 		ctx.audio:playLoop( -- 440
 			"fe04_village_night", -- 440
 			"ambience", -- 440
-			CHILD_AUDIO_ROOT .. "village_night_loop.wav", -- 440
+			CHILD_AUDIO_ROOT .. "village_night_loop.ogg", -- 440
 			0.24, -- 440
 			p.ticks -- 440
 		) -- 440

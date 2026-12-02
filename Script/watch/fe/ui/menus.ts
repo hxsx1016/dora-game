@@ -24,6 +24,7 @@ import {
     ZERO_SAFE_INSETS,
     canQuitApp,
     canToggleFullscreen,
+    getReleaseConfig,
 } from "Script/watch/platform";
 import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
@@ -937,12 +938,16 @@ export class MenuRenderer {
 
         uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 208));
 
+        const target = getActiveTarget();
+        const isPortableSave = getReleaseConfig()?.saveLayout === "portable";
         const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
         const topHeadY = h - 58 - frame.safe.top * 0.35;
         texts.put("lg", fromPause ? "存取档案" : "读取存档", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const subDesc = fromPause
             ? (canSave ? "自动存档随进度更新 · 可存入或读取三处手动槽位" : "当前段落仅可读取或清理已有存档")
-            : "便携目录 saves/ · 支持自动存档与三处独立槽位";
+            : (isPortableSave
+                ? "便携目录 saves/ · 支持自动存档与三处独立槽位"
+                : "本机存档 · 支持自动存档与三处独立槽位");
         texts.put("xs", subDesc, marginX + 168, topHeadY - 2, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
         drawHairline(uiInkDraw, uiArt, "saves_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
@@ -1044,7 +1049,13 @@ export class MenuRenderer {
                 texts.put("sm", "空档", titleX + 118, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
                 const emptyTip = slot.id === "auto"
                     ? "推进剧情、切房或暂停时自动记录"
-                    : (fromPause && canSave ? "按回车或点击右侧「存入此档」保存当前进度" : "游玩中可在暂歇菜单手动保存");
+                    : (fromPause && canSave
+                        ? (frame.mode === "touch"
+                            ? "轻触右侧「存入此档」保存当前进度"
+                            : (frame.mode === "gamepad"
+                                ? ("按 " + target.keyTagFor("confirm", "gamepad", frame.layout) + " 或点右侧「存入此档」保存进度")
+                                : "按回车或点击右侧「存入此档」保存当前进度"))
+                        : "游玩中可在暂歇菜单手动保存");
                 texts.put("xs", emptyTip, titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.70, 0.08);
             }
 
@@ -1094,9 +1105,18 @@ export class MenuRenderer {
         const backY = 38 + frame.safe.bottom * 0.45;
         const backBox = Rect(backX - 6, backY - 6, 210, 44);
         const backHover = this.saveConfirmKind === "" && frame.inside && backBox.containsPoint(frame.pointer);
-        drawSilkKeycap(uiInkDraw, texts, backX, backY + 4, 52, 24, "ESC", backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
-        texts.put("sm", fromPause ? "返回暂停" : "返回标题", backX + 64, backY + 16, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
-        texts.put("xs", "上下选槽位   ·   左右选动作   ·   回车或点击确认", w - marginX, backY + 16, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.78, 0.08);
+        const savesBackKey = frame.mode === "gamepad"
+            ? target.keyTagFor("back", "gamepad", frame.layout)
+            : (frame.mode === "touch" ? "返回" : "ESC");
+        const savesKeyW = frame.mode === "touch" ? 58 : 52;
+        drawSilkKeycap(uiInkDraw, texts, backX, backY + 4, savesKeyW, 24, savesBackKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
+        texts.put("sm", fromPause ? "返回暂停" : "返回标题", backX + savesKeyW + 12, backY + 16, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
+        const savesRightHint = frame.mode === "touch"
+            ? "轻触槽位或右侧按钮操作"
+            : (frame.mode === "gamepad"
+                ? ("上下选槽位   ·   左右选动作   ·   " + target.keyTagFor("confirm", "gamepad", frame.layout) + " 确认")
+                : "上下选槽位   ·   左右选动作   ·   回车或点击确认");
+        texts.put("xs", savesRightHint, w - marginX, backY + 16, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.78, 0.08);
 
         if (this.saveConfirmKind !== "") {
             const isDel = this.saveConfirmKind === "delete";
@@ -1667,14 +1687,25 @@ export class MenuRenderer {
             if (val !== "") {
                 const hoverDec = hoverRow === i && frame.pointer.x >= decMinX && frame.pointer.x < incMinX;
                 const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
-                if (hoverDec) {
-                    uiInkDraw.drawRect(Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
-                } else if (hoverInc) {
-                    uiInkDraw.drawRect(Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
-                }
                 const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
-                const decorated = (active || hoverRow === i) ? ("‹  " + val + "  ›") : val;
-                texts.put("sm", decorated, panelX + panelW - 24, cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
+                if (frame.mode === "touch") {
+                    const decRect = Rect(decMinX, box.y + 4, 38, box.height - 8);
+                    const incRect = Rect(panelX + panelW - 42, box.y + 4, 38, box.height - 8);
+                    uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
+                    uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
+                    texts.put("sm", "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                    texts.put("sm", "+", incRect.x + incRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                    const valCenterX = (decRect.x + decRect.width + incRect.x) * 0.5;
+                    texts.put("sm", val, valCenterX, cy, toColor(valCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.88, 0.08);
+                } else {
+                    if (hoverDec) {
+                        uiInkDraw.drawRect(Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
+                    } else if (hoverInc) {
+                        uiInkDraw.drawRect(Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
+                    }
+                    const decorated = (active || hoverRow === i) ? ("‹  " + val + "  ›") : val;
+                    texts.put("sm", decorated, panelX + panelW - 24, cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
+                }
             }
         }
 
@@ -1703,7 +1734,7 @@ export class MenuRenderer {
         if (hit >= 0) {
             this.settingsSelected = hit;
             const rowId = rows[hit].id;
-            let clickDelta = target.id === "windows" ? 2 : 1;
+            let clickDelta = 2;
             if (rowId !== "back") {
                 if (frame.pointer.x >= decMinX && frame.pointer.x < incMinX) {
                     clickDelta = -1;
@@ -1735,7 +1766,7 @@ export class MenuRenderer {
         }
         if (frame.keys.confirm) {
             const id = rows[this.settingsSelected].id;
-            if (applyDelta(id, target.id === "windows" ? 2 : 1)) {
+            if (applyDelta(id, 2)) {
                 return true;
             }
             this.resetInput();

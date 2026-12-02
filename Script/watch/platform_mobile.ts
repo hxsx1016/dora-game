@@ -81,12 +81,42 @@ export function computeLandscapeSafeViewport(fullW: number, fullH: number): Stag
         deckH: 0,
         topBarH: 0,
         isPortrait: false,
+        portraitScale: 1,
         uiScale,
         uiW: w / uiScale,
         uiH: h / uiScale,
         safe,
         safeUi,
     };
+}
+
+/** 计算竖屏覆盖层逻辑缩放：高 DPI 安卓全屏按 devicePixelRatio 放大，桌面/Web 逻辑像素环境保持 1。 */
+function computePortraitScale(w: number): number {
+    let dpr = 1;
+    try {
+        const rawDpr = App.devicePixelRatio;
+        if (typeof rawDpr === "number" && rawDpr > 1.05) {
+            dpr = Math.max(1, Math.min(4, rawDpr));
+        }
+    } catch {
+        dpr = 1;
+    }
+    let viewMatchesBuffer = false;
+    try {
+        const bufW = App.bufferSize.width;
+        if (bufW > 0 && Math.abs(w - bufW) <= 8) {
+            viewMatchesBuffer = true;
+        }
+    } catch {
+        viewMatchesBuffer = false;
+    }
+    if (dpr > 1.05 && (viewMatchesBuffer || w >= 720)) {
+        return dpr;
+    }
+    if (w >= 720) {
+        return Math.max(1, Math.min(3.5, w / 390));
+    }
+    return 1;
 }
 
 /** 支持横竖屏自适应的视口计算（用于安卓手机/平板与 Web）。 */
@@ -114,6 +144,7 @@ export function computeAdaptiveViewport(fullW: number, fullH: number): StageView
             deckH: 0,
             topBarH: 0,
             isPortrait: false,
+            portraitScale: 1,
             uiScale,
             uiW: w / uiScale,
             uiH: h / uiScale,
@@ -122,9 +153,11 @@ export function computeAdaptiveViewport(fullW: number, fullH: number): StageView
         };
     }
 
-    const topBarH = Math.max(safe.top + 38, Math.min(68, Math.round(h * 0.055)));
-    const minDeckH = Math.max(168, Math.round(h * 0.34));
-    const maxStageH = Math.max(160, h - topBarH - minDeckH);
+    const portraitScale = computePortraitScale(w);
+    const topBarContentDp = Math.max(40, Math.min(52, Math.round((h / portraitScale) * 0.055)));
+    const topBarH = Math.round(safe.top + topBarContentDp * portraitScale);
+    const minDeckH = Math.max(Math.round(168 * portraitScale), Math.round(h * 0.34));
+    const maxStageH = Math.max(Math.round(160 * portraitScale), h - topBarH - minDeckH);
     const ideal16x9H = Math.round(w * 9 / 16);
     const stageH = Math.min(ideal16x9H, maxStageH);
     const stageW = stageH < ideal16x9H ? Math.min(w, Math.round(stageH * 16 / 9)) : w;
@@ -149,6 +182,7 @@ export function computeAdaptiveViewport(fullW: number, fullH: number): StageView
         deckH: stageY,
         topBarH,
         isPortrait: true,
+        portraitScale,
         uiScale,
         uiW: stageW / uiScale,
         uiH: stageH / uiScale,

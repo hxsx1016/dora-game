@@ -84,7 +84,7 @@ print("==== FE-01 自动化验收开始 ====")
 -- ---------------------------------------------------------------- 1. 全部 30 个分轨 WAV 资产存在检查
 do
 	local required = {
-		"wind_loop.wav", "water_moat_loop.wav", "cloth_wipe_wood.wav", "gate_slam.wav",
+		"wind_loop.ogg", "water_moat_loop.ogg", "cloth_wipe_wood.wav", "gate_slam.wav",
 		"knock_wall.wav", "reunion_hold.wav", "reunion_release.wav", "breath_soft.wav",
 		"line_farewell.wav", "line_reunion.wav",
 	}

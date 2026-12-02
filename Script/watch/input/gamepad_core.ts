@@ -691,6 +691,8 @@ export class GamepadRouter {
             } else {
                 fireHeld = rtNow || raw.x;
                 firePressed = rtEdge || xPressed;
+                flareHeld = raw.b || (raw.rs && this.ctx.talentOfferCount === 0);
+                flarePressed = bPressed || (rsPressed && this.ctx.talentOfferCount === 0);
                 if (lsPressed && this.ctx.talentOfferCount === 0) {
                     artifactPressed = true;
                 }

@@ -71,7 +71,7 @@ export const PROLOGUE_TIMINGS = {
 
 const PROLOGUE_AUDIO = {
     fatherWake: "assets/audio/prologue/father_wake.wav",
-    nightFire: "assets/audio/prologue/night_distant_fire.wav",
+    nightFire: "assets/audio/prologue/night_distant_fire.ogg",
     bedCreak: "assets/audio/prologue/bed_creak.wav",
     doorCommotion: "assets/audio/prologue/door_commotion.wav",
     shadowStrike: "assets/audio/prologue/shadow_strike.wav",
