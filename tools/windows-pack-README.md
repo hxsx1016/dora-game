@@ -6,12 +6,9 @@
 ## 一、快速启动（免安装、绿色便携）
 
 1. **完整解压**本 ZIP 到任意本地目录（支持中文与空格路径；请勿在压缩包预览窗口中直接双击运行）。
-2. 双击根目录 **`WestwardWatch.exe`** 即可直接启动游戏，无需任何批处理脚本或环境配置。
-3. **版本选择说明**：
-   - **标准版（`windows-x64.zip`）**：Direct3D 12 渲染，推荐绝大多数 Windows 10/11 电脑使用；
-   - **兼容版（`windows-x64-opengl.zip`）**：OpenGL 渲染，若老旧显卡或虚拟机提示 Direct3D 12 初始化失败请改用此版本。
+2. 双击根目录 **`WestwardWatch.exe`** 即可直接启动游戏，无需任何批处理脚本或环境配置（Direct3D 12 渲染，适配 Windows 10/11 x64）。
 
-下载校验请使用同一 Release 的 `SHA256SUMS.txt`。在 PowerShell 中运行 `Get-FileHash -Algorithm SHA256 -LiteralPath .\WestwardWatch-v0.1.0-windows-x64.zip`，将结果与清单内同名 ZIP 的一行比较。兼容版或其他版本请换成对应的文件名。
+下载校验可对照同版本 GitHub Release 资产列表自带的 `sha256` 摘要：在 PowerShell 中运行 `Get-FileHash -Algorithm SHA256 -LiteralPath .\WestwardWatch-<版本>-windows-x64.zip` 核对即可。
 
 ## 二、基础操作（键鼠）
 

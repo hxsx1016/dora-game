@@ -20,7 +20,7 @@ Dora cli run -p . --entry init.lua
 | --- | --- |
 | `init.ts` / `init.lua` | 设置资源路径、创建根节点，以 `splash` 启动。片头结束后进入标题页。 |
 | `Script/watch/` | `app.ts` 调度菜单、开局与续读，`save.ts` 管理进度；`rooms.ts` 配置房间，`play.ts` 处理移动、碰撞和交互，`run.ts` 维护本局状态。 |
-| `Script/watch/input/`、`Script/watch/targets/` | 键鼠、触屏、手柄驱动，以及 Windows、Android 手机、掌机、Web 各端的输入组合。 |
+| `Script/watch/input/`、`Script/watch/targets/` | 键鼠、触屏、手柄驱动，以及 Windows、Android 通用（触屏+手柄）、掌机横屏、Web 各端的输入组合。 |
 | `Script/watch/fe/` | 菜单、HUD、镜头、演出与音频。小满独行线的 `outside`、`village`、`forest`、`tower` 四房由 `scenes/xiaoman3d.ts` 加载场景、角色与道具，玩法判定仍在 `play.ts`。 |
 | `assets/`、`art-source/` | 运行时分别从 `assets/art/`、`assets/audio/`、`assets/font/`、`assets/xiaoman3d/` 读取贴图、声音、字体与 GLB。分层源稿、品牌母图与素材来源在 `art-source/`。 |
 | `tools/`、`.github/workflows/` | 本地审计、引擎回归、平台引导与组包脚本，以及持续集成和发行工作流。 |
@@ -46,8 +46,8 @@ Windows 引导会探测写权限。便携目录只读时，优先写入引擎用
 
 发行负责人先将整理后的变更合入 `main`，核对该提交的仓库检查、包体和试玩结果，再打 `v0.1.0` 标签。各端从同一发行提交构建。
 
-- **Windows 与 Dora 源码包**使用 [Windows 发行工作流](.github/workflows/release-windows.yml)。`v*` 标签触发标准版、OpenGL 兼容版与源码包组装，并在 Windows 上检查标准版便携启动及只读回退。本地组包入口为 `tools/make-windows-pack.sh` 和 `tools/make-dora-source-pack.sh`；Windows 包需要对应后端的 Dora SSR v1.10.2 引擎及 Win32 启动器。
-- **Android** 由 [Android 发行工作流](.github/workflows/release-android.yml) 构建手机和掌机 APK。上传至公开发行页需要正式签名。
-- **Web 离线包**由 [Web 工作流](.github/workflows/deploy-web.yml) 随版本标签构建并上传到同版 Release。完整解压 `web-html.zip` 结尾的文件后打开 `index.html`。部署 GitHub Pages 是单独的可选步骤。
+- **Windows 通用便携包**使用 [Windows 发行工作流](.github/workflows/release-windows.yml)。`v*` 标签触发 `windows-x64.zip` 组装，并在 Windows 上检查包体结构、PE 元数据、便携启动及只读回退。本地组包入口为 `tools/make-windows-pack.sh`（源码包可用 `tools/make-dora-source-pack.sh` 本地按需打包）；Windows 包需要 Dora SSR v1.10.2 引擎及 Win32 启动器。
+- **Android 通用包**由 [Android 发行工作流](.github/workflows/release-android.yml) 构建 `android-universal.apk`（兼容 `arm64-v8a` / `armeabi-v7a`，支持触屏与手柄、横竖屏自适应）。上传至公开发行页需要正式签名。
+- **Web 网页离线包**由 [Web 工作流](.github/workflows/deploy-web.yml) 随版本标签构建并上传 `web-html.zip` 到同版 Release。完整解压后打开 `index.html`。部署 GitHub Pages 是单独的可选步骤。
 
-发行记录注明标签对应的完整提交 SHA、附件的 SHA-256 和各端实际验证结果。玩家下载入口统一指向 [GitHub Releases](https://github.com/hxsx1016/dora-game/releases)。
+发行页文案最开头列出三个主包的直链下载，各包完整性可通过 GitHub Release 资产自带的 `sha256` 摘要核验。玩家下载入口统一指向 [GitHub Releases](https://github.com/hxsx1016/dora-game/releases)。

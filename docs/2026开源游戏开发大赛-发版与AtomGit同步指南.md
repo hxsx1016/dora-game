@@ -4,21 +4,17 @@
 
 ## 1. 玩家下载哪一个包
 
-下表中的文件名都带有前缀 `WestwardWatch-v0.1.0-`。右栏是同一 Release 下可单独下载的 SHA-256 清单。
+GitHub Release 仅发布 **3 个通用产物**（文件名均带前缀 `WestwardWatch-<版本>-`），Release 文案最开头即提供三端直链，文件校验值直接查看 GitHub Release 资产自带的 `sha256` 摘要（不再额外上传 `SHA256SUMS*.txt`）。
 
-| 文件名后半段 | 内容与启动方法 | 校验清单 |
-| --- | --- | --- |
-| `windows-x64.zip` | Windows 10/11 x64，Direct3D 12。完整解压，双击 `WestwardWatch/WestwardWatch.exe`。 | `SHA256SUMS.txt` |
-| `windows-x64-opengl.zip` | Windows OpenGL 兼容版，启动方式同上。 | `SHA256SUMS.txt` |
-| `dora-source.zip` | Dora SSR v1.10.2 源码包，含 TS、预编译 Lua、素材及 `Dora平台运行说明.md`。解压后在 Dora 中运行 `init.lua`。 | `SHA256SUMS.txt` |
-| `android-arm64.apk` | 64 位 ARM 手机或平板，触屏，支持横竖屏。 | `SHA256SUMS-android.txt` |
-| `android-universal.apk` | 同一手机版，同时包含 arm64-v8a 和 armeabi-v7a。 | `SHA256SUMS-android.txt` |
-| `handheld-arm64.apk` | 64 位 ARM 安卓掌机，触屏和手柄，横屏。三种 APK 共用包名，选一种安装。 | `SHA256SUMS-android.txt` |
-| `web-html.zip` | 离线浏览器版。完整解压后双击根目录 `index.html`，保留同级 `html-loader.js`、`html-assets/`、引擎脚本、图标及其他随包文件。 | `SHA256SUMS-web.txt` |
+| 文件名后半段 | 内容与启动方法 |
+| --- | --- |
+| `windows-x64.zip` | Windows 10/11 x64 通用便携包（Direct3D 12）。完整解压后双击 `WestwardWatch/WestwardWatch.exe`。 |
+| `android-universal.apk` | Android 通用安装包，同时包含 `arm64-v8a` 与 `armeabi-v7a`，支持触屏与手柄、横竖屏自适应（兼容手机、平板及安卓掌机）。 |
+| `web-html.zip` | 离线网页文件包。完整解压后双击根目录 `index.html`，保留同级 `html-loader.js`、`html-assets/`、引擎脚本、图标及其他随包文件（支持键鼠、触屏与手柄）。 |
 
-Actions 的 `westward-watch-web-bundles` 保留 14 天，内含 **`WestwardWatch-<版本>-web-html.zip`、`WestwardWatch-<版本>-web-server.zip` 和 `SHA256SUMS-web.txt`**。清单仅覆盖离线 ZIP。`web-server.zip` 供 HTTP 静态托管，Pages 部署使用同一次导出的 `web-server/`。GitHub 自动生成的 Source code (zip/tar.gz) 与表内 Dora 源码包是不同的下载项。
+Actions 的 `westward-watch-web-bundles` 保留 14 天，内含 **`WestwardWatch-<版本>-web-html.zip`、`WestwardWatch-<版本>-web-server.zip` 和 `SHA256SUMS-web.txt`**。`web-server.zip` 供 HTTP 静态托管，Pages 部署使用同一次导出的 `web-server/`。如需本地调试 OpenGL 版、锁定横屏掌机版或 Dora 源码包，仍可分别调用 `tools/make-windows-pack.sh --backend opengl`、`tools/make-android-pack.sh --profile handheld`、`tools/make-dora-source-pack.sh` 手工组装。
 
-项目代码许可、AI 使用与素材署名可在同 tag 仓库中查阅。Windows、Dora 和 Web 包根目录含 LICENSE，Android APK 内为 `assets/LICENSE`。[项目许可](../LICENSE) · [AI 使用与素材声明](AI使用与素材声明.md)
+项目代码许可、AI 使用与素材署名可在同 tag 仓库中查阅。Windows 和 Web 包根目录含 LICENSE，Android APK 内为 `assets/LICENSE`。[项目许可](../LICENSE) · [AI 使用与素材声明](AI使用与素材声明.md)
 
 ## 2. 从验收提交发出首个公开试玩
 
@@ -38,29 +34,26 @@ git push origin "refs/tags/$tag"
 test "$(gh api "repos/$repo/commits/refs/tags/$tag" --jq .sha)" = "$RELEASE_SHA"
 ```
 
-4. 在 Actions 查看该 tag 的 Windows、Android、Web 三次运行。Windows 校验三个 ZIP，在原生 runner 检查 OpenGL 包结构及 PE 元数据，对 D3D12 版做中文空格路径启动、便携存档及只读回退测试。Android 检查 APK 清单、签名、16 KB ZIP 对齐及分端裁剪。Web 校验白名单、资源预算、两种目录和离线加载脚本。
-5. 三端独立构建，发布 job 按版本排队。各自核对远端 tag 解引用后的 commit 和本端清单，然后将附件上传到同一草稿。最后一个 job 用 GitHub 记录的资产摘要比对三份清单，七个包齐备后公开。`v0.1.0` 为普通 Release，含连字符的版本（如 `v0.1.0-rc1`）标记为预发行。构建、签名或上传失败时，到原 tag 对应的运行选择 **Re-run failed jobs**。Windows/Android 的手动补发须勾选 `publish_release`，指定已存在、指向本次构建提交的 tag。保持草稿首行的构建 SHA 以便重试。已公开版本的重跑只核对附件；内容修订使用新 tag。
+4. 在 Actions 查看该 tag 的 Windows、Android、Web 三次运行。Windows 校验 `windows-x64.zip` 结构、裁剪与 PE 元数据，并在原生 runner 做中文空格路径启动、便携存档、只读回退及窗口关闭拦截测试。Android 检查通用 APK 清单、签名、16 KB ZIP 对齐、双 ABI 与触屏+手柄模块完整性。Web 校验白名单、资源预算、两种目录和离线加载脚本。
+5. 三端独立构建，发布 job 按版本排队。各自核对远端 tag 解引用后的 commit 和本端构建校验值，然后仅将主包上传到同一草稿，并立即用 GitHub 返回的资产 `digest` 逐字复核。最后一个 job 确认三个主包均已上传且摘要有效后公开。普通版本标签（如 `v0.3.0`）为正式 Release，含连字符的版本（如 `v0.3.0-rc1`）标记为预发行。草稿文案以三端直链表格开头，末尾附隐藏标记 `<!-- build-commit: <SHA> -->` 供并发重试核对，编辑草稿时保留该标记即可。已公开版本的重跑只核对附件；内容修订使用新 tag。
 
 **Pages 与离线试玩独立。** Web 的 `v*` tag 只构建并参与 Release。匹配路径的 PR 和两个监听分支（`main`、`exp/multi-device-adapt`）均可产出 Actions ZIP。仅 `main` push 或勾选 `deploy_pages` 的手动运行会查询仓库的 `has_pages`。为 false 时保留 ZIP 并跳过部署。要开放在线入口，由管理员在 Settings → Pages 配置 GitHub Actions 后再部署，以成功部署给出的地址为准。
 
 ## 3. 下载核验并同步 AtomGit
 
-先从已公开的 GitHub Release 下载 **10 个附件** 到空目录。用上一步记录的 SHA 核对源 tag。以下示例适用 Bash 和 GNU coreutils，macOS 可将 `sha256sum -c` 换成 `shasum -a 256 -c`。
+先从已公开的 GitHub Release 下载 **3 个通用包** 到空目录，并用 GitHub Release 记录的 `digest` 核对下载文件的 SHA-256。以下示例适用 Bash 和 GNU coreutils，macOS 可将 `sha256sum -c` 换成 `shasum -a 256 -c`。
 
 ```bash
 set -eu
 repo=hxsx1016/dora-game
-tag=v0.1.0
+tag=v0.3.0
 : "${RELEASE_SHA:?请使用已验收的完整提交 SHA}"
 test "$(gh api "repos/$repo/commits/refs/tags/$tag" --jq .sha)" = "$RELEASE_SHA"
 out=$(mktemp -d)
 gh release download "$tag" --repo "$repo" --dir "$out"
-(
-  cd "$out"
-  sha256sum -c SHA256SUMS.txt
-  sha256sum -c SHA256SUMS-android.txt
-  sha256sum -c SHA256SUMS-web.txt
-)
+gh release view "$tag" --repo "$repo" --json assets \
+  --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"' \
+  | (cd "$out" && sha256sum -c -)
 echo "已校验的 AtomGit 附件目录：$out"
 ```
 
@@ -73,7 +66,7 @@ git push atomgit "$RELEASE_SHA:refs/heads/main" "refs/tags/$tag"
 test "$(git ls-remote atomgit "refs/tags/$tag^{}" | cut -f1)" = "$RELEASE_SHA"
 ```
 
-在 AtomGit 为该 tag 创建 Release，原样上传下载目录中的 7 个包和 3 份清单。从 AtomGit 下载附件复核三份清单后，将公开仓库、tag 和可运行发行页链接填入大赛个人中心。
+在 AtomGit 为该 tag 创建 Release，原样上传下载目录中的 3 个通用包，并在文案最开头附上下载直链。从 AtomGit 下载附件复核 SHA-256 后，将公开仓库、tag 和可运行发行页链接填入大赛个人中心。
 
 ## 4. 参赛提交核对
 

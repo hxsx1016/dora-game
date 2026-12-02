@@ -10,7 +10,6 @@ on:
       - 'art-source/brand/icons/**'
       - 'tools/windows-launcher/**'
       - 'tools/make-windows-pack.sh'
-      - 'tools/make-dora-source-pack.sh'
       - 'tools/windows-boot.lua'
       - 'tools/windows-game-id'
       - 'tools/windows-pack-README.md'
@@ -44,25 +43,20 @@ env:
 
 jobs:
   build-dora-windows:
-    name: Build Patched Dora Runtime (${{ matrix.backend }})
+    name: Build Patched Dora Runtime (d3d12)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        backend: [d3d12, wgl]
     steps:
       - name: Check out repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
 
-      - name: Restore cached patched Dora.exe (${{ matrix.backend }})
+      - name: Restore cached patched Dora.exe (d3d12)
         id: dora-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/patched-dora-${{ matrix.backend }}/Dora.exe
-          key: dora-win-patched-${{ env.DORA_VERSION }}-${{ matrix.backend }}-${{ hashFiles('tools/patches/dora-windows-ux.patch') }}
+          path: ${{ runner.temp }}/patched-dora-d3d12/Dora.exe
+          key: dora-win-patched-${{ env.DORA_VERSION }}-d3d12-${{ hashFiles('tools/patches/dora-windows-ux.patch') }}
 
       - name: Setup Python
         if: steps.dora-cache.outputs.cache-hit != 'true'
@@ -100,8 +94,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $patchFile = (Resolve-Path "tools/patches/dora-windows-ux.patch").Path
-          $srcDir = Join-Path $env:RUNNER_TEMP "dora-src-${{ matrix.backend }}"
-          $outDir = Join-Path $env:RUNNER_TEMP "patched-dora-${{ matrix.backend }}"
+          $srcDir = Join-Path $env:RUNNER_TEMP "dora-src-d3d12"
+          $outDir = Join-Path $env:RUNNER_TEMP "patched-dora-d3d12"
           New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
           git clone --depth 1 --branch "$env:DORA_VERSION" https://github.com/IppClub/Dora-SSR.git $srcDir
@@ -116,8 +110,8 @@ jobs:
             git diff --stat
 
             Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
-            $buildDir = Join-Path $srcDir "build/windows-host/${{ matrix.backend }}"
-            xmake f -P . -y -p windows -a x64 -m release --dora_godot_runtime=n --dora_godot_windows_backend=${{ matrix.backend }} --builddir=$buildDir
+            $buildDir = Join-Path $srcDir "build/windows-host/d3d12"
+            xmake f -P . -y -p windows -a x64 -m release --dora_godot_runtime=n --dora_godot_windows_backend=d3d12 --builddir=$buildDir
             if ($LASTEXITCODE -ne 0) { throw "xmake configure failed" }
             xmake build -P . Dora
             if ($LASTEXITCODE -ne 0) { throw "xmake build Dora failed" }
@@ -132,11 +126,11 @@ jobs:
             Pop-Location
           }
 
-      - name: Upload patched Dora.exe (${{ matrix.backend }})
+      - name: Upload patched Dora.exe (d3d12)
         uses: actions/upload-artifact@v4
         with:
-          name: patched-dora-${{ matrix.backend }}
-          path: ${{ runner.temp }}/patched-dora-${{ matrix.backend }}/Dora.exe
+          name: patched-dora-d3d12
+          path: ${{ runner.temp }}/patched-dora-d3d12/Dora.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -208,23 +202,16 @@ jobs:
           name: patched-dora-d3d12
           path: ${{ runner.temp }}/patched-dora/d3d12
 
-      - name: Download patched Dora.exe (wgl)
-        uses: actions/download-artifact@v4
-        with:
-          name: patched-dora-wgl
-          path: ${{ runner.temp }}/patched-dora/opengl
-
-      - name: Patch icons & PE metadata on patched Dora runtimes with rcedit
+      - name: Patch icons & PE metadata on patched Dora runtime with rcedit
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $tmp = $env:RUNNER_TEMP
           $d3dDir = Join-Path $tmp "patched-dora\d3d12"
-          $oglDir = Join-Path $tmp "patched-dora\opengl"
           $rceditDir = Join-Path $tmp "rcedit"
           $outDir = Join-Path $tmp "win-bins"
-          New-Item -ItemType Directory -Path $rceditDir, (Join-Path $outDir "d3d12"), (Join-Path $outDir "opengl") -Force | Out-Null
+          New-Item -ItemType Directory -Path $rceditDir, (Join-Path $outDir "d3d12") -Force | Out-Null
 
           gh release download "v2.0.0" --repo electron/rcedit --dir $rceditDir --pattern "rcedit-x64.exe"
           $rcedit = Join-Path $rceditDir "rcedit-x64.exe"
@@ -232,31 +219,27 @@ jobs:
           $verStr = "${{ steps.meta.outputs.version }}"
           $winDot = "${{ steps.meta.outputs.win_ver_dot }}"
 
-          foreach ($pair in @(
-            @{ Name = "d3d12"; SearchRoot = $d3dDir; Dest = (Join-Path $outDir "d3d12\Dora.exe") },
-            @{ Name = "opengl"; SearchRoot = $oglDir; Dest = (Join-Path $outDir "opengl\Dora.exe") }
-          )) {
-            $srcExe = (Get-ChildItem -Path $pair.SearchRoot -Recurse -Filter "Dora.exe" | Select-Object -First 1).FullName
-            Copy-Item -Path $srcExe -Destination $pair.Dest -Force
-            & $rcedit $pair.Dest `
-              --set-icon $ico `
-              --set-file-version $winDot `
-              --set-product-version $winDot `
-              --set-version-string "CompanyName" "Outsider Studio" `
-              --set-version-string "FileDescription" "Westward Watch Runtime" `
-              --set-version-string "ProductName" "Westward Watch" `
-              --set-version-string "InternalName" "$env:RUNTIME_NAME" `
-              --set-version-string "OriginalFilename" "$env:RUNTIME_NAME.exe" `
-              --set-version-string "LegalCopyright" "Copyright (C) 2026 Outsider Studio (Apache-2.0)" `
-              --set-version-string "ProductVersion" $verStr
-            if ($LASTEXITCODE -ne 0) {
-              throw "rcedit failed for $($pair.Name) runtime exe"
-            }
-            $vi = (Get-Item $pair.Dest).VersionInfo
-            Write-Host "Patched $($pair.Name) runtime: ProductName=$($vi.ProductName), FileDescription=$($vi.FileDescription), FileVersion=$($vi.FileVersion)"
-            if ($vi.ProductName -ne "Westward Watch") {
-              throw "Unexpected ProductName after rcedit: $($vi.ProductName)"
-            }
+          $srcExe = (Get-ChildItem -Path $d3dDir -Recurse -Filter "Dora.exe" | Select-Object -First 1).FullName
+          $destExe = Join-Path $outDir "d3d12\Dora.exe"
+          Copy-Item -Path $srcExe -Destination $destExe -Force
+          & $rcedit $destExe `
+            --set-icon $ico `
+            --set-file-version $winDot `
+            --set-product-version $winDot `
+            --set-version-string "CompanyName" "Outsider Studio" `
+            --set-version-string "FileDescription" "Westward Watch Runtime" `
+            --set-version-string "ProductName" "Westward Watch" `
+            --set-version-string "InternalName" "$env:RUNTIME_NAME" `
+            --set-version-string "OriginalFilename" "$env:RUNTIME_NAME.exe" `
+            --set-version-string "LegalCopyright" "Copyright (C) 2026 Outsider Studio (Apache-2.0)" `
+            --set-version-string "ProductVersion" $verStr
+          if ($LASTEXITCODE -ne 0) {
+            throw "rcedit failed for d3d12 runtime exe"
+          }
+          $vi = (Get-Item $destExe).VersionInfo
+          Write-Host "Patched d3d12 runtime: ProductName=$($vi.ProductName), FileDescription=$($vi.FileDescription), FileVersion=$($vi.FileVersion)"
+          if ($vi.ProductName -ne "Westward Watch") {
+            throw "Unexpected ProductName after rcedit: $($vi.ProductName)"
           }
 
           $launcherVi = (Get-Item (Join-Path $outDir "$env:EXE_NAME.exe")).VersionInfo
@@ -272,12 +255,11 @@ jobs:
           path: |
             ${{ runner.temp }}/win-bins/${{ env.EXE_NAME }}.exe
             ${{ runner.temp }}/win-bins/d3d12/Dora.exe
-            ${{ runner.temp }}/win-bins/opengl/Dora.exe
           if-no-files-found: error
           retention-days: 1
 
   package:
-    name: Assemble Windows (D3D12 + OpenGL) & Dora Source Packages
+    name: Assemble Windows Portable Package
     needs: prepare-win-bins
     runs-on: ubuntu-24.04
     outputs:
@@ -300,26 +282,23 @@ jobs:
           python3 tools/check-repo.py
           python3 tools/audit-assets.py
 
-      - name: Download and verify official Dora SSR Windows runtime packages
+      - name: Download and verify official Dora SSR Windows runtime package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/dora-engine" "$RUNNER_TEMP/win-d3d12" "$RUNNER_TEMP/win-opengl"
+          mkdir -p "$RUNNER_TEMP/dora-engine" "$RUNNER_TEMP/win-d3d12"
           gh release download "${DORA_VERSION}" --repo IppClub/Dora-SSR --dir "$RUNNER_TEMP/dora-engine" \
             --pattern "dora-ssr-${DORA_VERSION}-windows-x64.zip" \
-            --pattern "dora-ssr-${DORA_VERSION}-windows-x64-opengl.zip" \
             --pattern "SHA256SUMS"
           (
             cd "$RUNNER_TEMP/dora-engine"
-            grep -E "dora-ssr-${DORA_VERSION}-windows-x64(-opengl)?\.zip$" SHA256SUMS | sha256sum -c -
+            grep -E "dora-ssr-${DORA_VERSION}-windows-x64\.zip$" SHA256SUMS | sha256sum -c -
           )
           unzip -q "$RUNNER_TEMP/dora-engine/dora-ssr-${DORA_VERSION}-windows-x64.zip" -d "$RUNNER_TEMP/win-d3d12"
-          unzip -q "$RUNNER_TEMP/dora-engine/dora-ssr-${DORA_VERSION}-windows-x64-opengl.zip" -d "$RUNNER_TEMP/win-opengl"
 
-      - name: Assemble portable ZIP bundles
+      - name: Assemble portable ZIP bundle
         run: |
           D3D12_DIR="$(dirname "$(find "$RUNNER_TEMP/win-d3d12" -maxdepth 2 -name Dora.exe | head -n 1)")"
-          OPENGL_DIR="$(dirname "$(find "$RUNNER_TEMP/win-opengl" -maxdepth 2 -name Dora.exe | head -n 1)")"
           mkdir -p "$RUNNER_TEMP/release-out"
 
           bash tools/make-windows-pack.sh \
@@ -332,27 +311,12 @@ jobs:
             --exe-name "${EXE_NAME}" \
             --runtime-name "${RUNTIME_NAME}"
 
-          bash tools/make-windows-pack.sh \
-            --backend opengl \
-            --engine-dir "$OPENGL_DIR" \
-            --launcher "$RUNNER_TEMP/win-bins/${EXE_NAME}.exe" \
-            --runtime-exe "$RUNNER_TEMP/win-bins/opengl/Dora.exe" \
-            --out-dir "$RUNNER_TEMP/release-out" \
-            --version "${{ needs.prepare-win-bins.outputs.version }}" \
-            --exe-name "${EXE_NAME}" \
-            --runtime-name "${RUNTIME_NAME}"
-
-          bash tools/make-dora-source-pack.sh \
-            --out-dir "$RUNNER_TEMP/release-out" \
-            --version "${{ needs.prepare-win-bins.outputs.version }}"
-
           (
             cd "$RUNNER_TEMP/release-out"
             runtime="${EXE_NAME}/runtime/${RUNTIME_NAME}.exe"
-            prefix="${EXE_NAME}-${{ needs.prepare-win-bins.outputs.version }}-windows-x64"
-            unzip -p "${prefix}.zip" "$runtime" | cmp - "$RUNNER_TEMP/win-bins/d3d12/Dora.exe"
-            unzip -p "${prefix}-opengl.zip" "$runtime" | cmp - "$RUNNER_TEMP/win-bins/opengl/Dora.exe"
-            sha256sum *.zip > SHA256SUMS.txt
+            zip_name="${EXE_NAME}-${{ needs.prepare-win-bins.outputs.version }}-windows-x64.zip"
+            unzip -p "$zip_name" "$runtime" | cmp - "$RUNNER_TEMP/win-bins/d3d12/Dora.exe"
+            sha256sum "$zip_name" > SHA256SUMS.txt
             cat SHA256SUMS.txt
           )
 
@@ -394,12 +358,12 @@ jobs:
             }
           }
 
-      - name: Verify OpenGL compatibility package structure, trimming, and PE metadata
+      - name: Verify Windows portable package structure, trimming, and PE metadata
         shell: pwsh
         run: |
           $ver = "${{ needs.package.outputs.version }}"
-          $zip = Join-Path $env:RUNNER_TEMP "bundles\${env:EXE_NAME}-${ver}-windows-x64-opengl.zip"
-          $dest = Join-Path $env:RUNNER_TEMP "verify-opengl"
+          $zip = Join-Path $env:RUNNER_TEMP "bundles\${env:EXE_NAME}-${ver}-windows-x64.zip"
+          $dest = Join-Path $env:RUNNER_TEMP "verify-windows"
           Expand-Archive -Path $zip -DestinationPath $dest -Force
           $root = Join-Path $dest "${env:EXE_NAME}"
           foreach ($req in @(
@@ -426,7 +390,7 @@ jobs:
             "runtime\assets\audio\combat\shot.wav"
           )) {
             $p = Join-Path $root $req
-            if (-not (Test-Path $p)) { throw "Missing required entry in OpenGL pack: $req" }
+            if (-not (Test-Path $p)) { throw "Missing required entry in Windows pack: $req" }
           }
           foreach ($bad in @(
             "启动-向西守望.cmd",
@@ -455,14 +419,14 @@ jobs:
             "runtime\Script\watch\targets\handheld",
             "runtime\Script\watch\targets\web"
           )) {
-            if (Test-Path (Join-Path $root $bad)) { throw "Forbidden/redundant entry present in OpenGL pack: $bad" }
+            if (Test-Path (Join-Path $root $bad)) { throw "Forbidden/redundant entry present in Windows pack: $bad" }
           }
           $lvi = (Get-Item (Join-Path $root "${env:EXE_NAME}.exe")).VersionInfo
           $rvi = (Get-Item (Join-Path $root "runtime\${env:RUNTIME_NAME}.exe")).VersionInfo
           if ($lvi.ProductName -ne "Westward Watch" -or $rvi.ProductName -ne "Westward Watch") {
             throw "PE ProductName mismatch: launcher='$($lvi.ProductName)', runtime='$($rvi.ProductName)'"
           }
-          Write-Host "OpenGL package clean layout and PE metadata verified."
+          Write-Host "Windows package clean layout and PE metadata verified."
 
       - name: Run D3D12 portable cold-start smoke test via root WestwardWatch.exe
         shell: pwsh
