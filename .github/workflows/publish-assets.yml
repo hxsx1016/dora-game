@@ -46,7 +46,7 @@ jobs:
           name: ${{ steps.bundle.outputs.name }}
           path: ${{ runner.temp }}/release-assets
 
-      - name: Verify tag, stage platform files and publish the complete draft
+      - name: Verify tag, stage platform file and publish the complete draft
         shell: bash
         working-directory: ${{ runner.temp }}/release-assets
         run: |
@@ -66,15 +66,18 @@ jobs:
           check_tag
 
           prefix="WestwardWatch-$VER"
-          windows=("$prefix-windows-x64.zip" "$prefix-windows-x64-opengl.zip" "$prefix-dora-source.zip")
-          android=("$prefix-android-arm64.apk" "$prefix-android-universal.apk" "$prefix-handheld-arm64.apk")
-          web=("$prefix-web-html.zip")
+          win_file="$prefix-windows-x64.zip"
+          android_file="$prefix-android-universal.apk"
+          web_file="$prefix-web-html.zip"
+          all_files=("$win_file" "$android_file" "$web_file")
           case "$PLATFORM" in
-            windows) files=("${windows[@]}"); sums=SHA256SUMS.txt ;;
-            android) files=("${android[@]}"); sums=SHA256SUMS-android.txt ;;
-            web) files=("${web[@]}"); sums=SHA256SUMS-web.txt ;;
+            windows) file="$win_file"; sums=SHA256SUMS.txt ;;
+            android) file="$android_file"; sums=SHA256SUMS-android.txt ;;
+            web) file="$web_file"; sums=SHA256SUMS-web.txt ;;
+            *) echo "Unsupported platform: $PLATFORM" >&2; exit 1 ;;
           esac
-          sha256sum "${files[@]}" | sort > expected.txt
+          expected_sha=$(sha256sum "$file" | awk '{print $1}')
+          printf '%s  %s\n' "$expected_sha" "$file" > expected.txt
           sort "$sums" | diff -u expected.txt -
 
           # GraphQL resolves both published releases and drafts by their pending tag.
@@ -85,51 +88,70 @@ jobs:
           if [[ "$release" == null ]]; then
             flags=()
             if [[ "$VER" == *-* ]]; then flags+=(--prerelease); fi
+            dl_base="https://github.com/$GH_REPO/releases/download/$VER"
+            short_sha="${BUILD_COMMIT:0:7}"
             cat > release-notes.md <<EOF
-          构建提交 $BUILD_COMMIT
+          ## 快速下载
 
-          | 下载 | 运行方式 |
-          | --- | --- |
-          | $prefix-windows-x64.zip、$prefix-windows-x64-opengl.zip | Windows 10/11 首选标准版，图形兼容问题可选 OpenGL 版。完整解压后运行 WestwardWatch.exe。 |
-          | $prefix-dora-source.zip | 使用 Dora SSR v1.10.2 打开源码包内的 init.lua。 |
-          | $prefix-android-arm64.apk、$prefix-android-universal.apk | ARM 手机或平板，32 位 ARM 设备选 universal。 |
-          | $prefix-handheld-arm64.apk | 安卓掌机横屏版，支持手柄与触屏。 |
-          | $prefix-web-html.zip | 完整解压后，用浏览器打开 index.html 即可离线游玩。 |
+          | 平台 | 安装包直链 | 使用方式 |
+          | --- | --- | --- |
+          | Windows | [$win_file]($dl_base/$win_file) | Windows 10/11 通用便携包，完整解压后双击 \`WestwardWatch.exe\` 启动。 |
+          | Android | [$android_file]($dl_base/$android_file) | 安卓通用安装包（兼容 64/32 位 ARM、触屏与手柄、横竖屏自适应），下载后直接安装。 |
+          | 网页版 | [$web_file]($dl_base/$web_file) | 离线网页文件包，完整解压后用浏览器打开 \`index.html\`（支持键鼠、触屏与手柄）。 |
 
-          SHA256SUMS.txt 对应 Windows 与源码 ZIP，SHA256SUMS-android.txt 对应三个 APK，SHA256SUMS-web.txt 对应离线 Web ZIP。
+          ## 更新说明
+
+          - 构建提交：[\`$short_sha\`](https://github.com/$GH_REPO/commit/$BUILD_COMMIT)
+          - 各安装包完整性校验值可在下方 Assets 列表直接查看对应文件的 \`sha256\` 摘要。
+
+          <!-- build-commit: $BUILD_COMMIT -->
           EOF
             gh release create "$VER" --repo "$GH_REPO" --verify-tag --target "$BUILD_COMMIT" --draft "${flags[@]}" \
               --title "《向西守望》$VER" --notes-file release-notes.md
             draft=true
           else
             draft=$(jq -r .isDraft <<< "$release")
-            if [[ "$draft" == true && "$(jq -r '.description | split("\n")[0]' <<< "$release")" != "构建提交 $BUILD_COMMIT" ]]; then
-              echo "Existing draft targets a different revision" >&2
-              exit 1
+            if [[ "$draft" == true ]]; then
+              draft_commit=$(jq -r '
+                (.description // "") as $d
+                | ([$d | capture("<!-- build-commit: (?<sha>[0-9a-f]{40}) -->").sha][0])
+                  // ([$d | split("\n")[0] | capture("^构建提交 (?<sha>[0-9a-f]{40})\r?$").sha][0])
+                  // ""
+              ' <<< "$release")
+              if [[ "$draft_commit" != "$BUILD_COMMIT" ]]; then
+                echo "Existing draft targets a different revision (found '${draft_commit}', expected '${BUILD_COMMIT}')" >&2
+                exit 1
+              fi
             fi
           fi
           if [[ "$draft" == true ]]; then
-            gh release upload "$VER" --repo "$GH_REPO" "${files[@]}" "$sums" --clobber
+            gh release upload "$VER" --repo "$GH_REPO" "$file" --clobber
           fi
 
-          # Derive the manifests from GitHub's uploaded asset digests before exposing the draft.
+          # Verify this platform's uploaded asset digest and publish once all three bundles are present.
           gh release view "$VER" --repo "$GH_REPO" --json assets > inventory.json
-          for manifest in SHA256SUMS.txt SHA256SUMS-android.txt SHA256SUMS-web.txt; do
-            if ! jq -e --arg name "$manifest" 'any(.assets[]; .name == $name and .state == "uploaded")' inventory.json >/dev/null; then
-              if [[ "$draft" != true ]]; then echo "Public Release lacks $manifest" >&2; exit 1; fi
-              echo "$VER 草稿已保存，等待 $manifest。" >> "$GITHUB_STEP_SUMMARY"
+          uploaded_digest=$(jq -er --arg name "$file" '
+            .assets[]
+            | select(.name == $name and .state == "uploaded")
+            | .digest
+            | select(test("^sha256:[0-9a-f]{64}$"))
+          ' inventory.json)
+          if [[ "${uploaded_digest#sha256:}" != "$expected_sha" ]]; then
+            echo "Uploaded digest mismatch for $file: GitHub has $uploaded_digest, expected sha256:$expected_sha" >&2
+            exit 1
+          fi
+
+          for required in "${all_files[@]}"; do
+            if ! jq -e --arg name "$required" '
+              any(.assets[]; .name == $name and .state == "uploaded" and (.digest // "" | test("^sha256:[0-9a-f]{64}$")))
+            ' inventory.json >/dev/null; then
+              if [[ "$draft" != true ]]; then
+                echo "Public Release lacks verified asset $required" >&2
+                exit 1
+              fi
+              echo "$VER 草稿已保存，等待 $required。" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            case "$manifest" in
-              SHA256SUMS.txt) files=("${windows[@]}") ;;
-              SHA256SUMS-android.txt) files=("${android[@]}") ;;
-              SHA256SUMS-web.txt) files=("${web[@]}") ;;
-            esac
-            for file in "${files[@]}"; do
-              digest=$(jq -er --arg name "$file" '.assets[] | select(.name == $name and .state == "uploaded") | .digest | select(test("^sha256:[0-9a-f]{64}$"))' inventory.json)
-              printf '%s  %s\n' "${digest#sha256:}" "$file"
-            done | sort > expected.txt
-            gh release download "$VER" --repo "$GH_REPO" --pattern "$manifest" --output - | sort | diff -u expected.txt -
           done
           if [[ "$draft" == true ]]; then
             check_tag

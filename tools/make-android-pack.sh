@@ -4,8 +4,8 @@
 #
 # 特性：
 #   1. 支持两类专属裁剪配置（--profile）：
-#      - android（默认，手机/平板纯触屏）：物理剔除键鼠、手柄与 gamecontrollerdb.txt，默认 fullUser 横竖屏自适应；
-#      - handheld（安卓掌机 KT-R1/KT-R2 触屏+手柄）：物理剔除键鼠与竖屏手机掌机台，默认锁定 sensorLandscape 横屏；
+#      - android（默认，通用安卓包，手机/平板/掌机触屏+手柄）：保留 gamecontrollerdb.txt 与手柄驱动，物理剔除键鼠，默认 fullUser 横竖屏自适应；
+#      - handheld（可选，安卓掌机 KT-R1/KT-R2 横屏专用）：物理剔除键鼠与竖屏手机掌机台，默认锁定 sensorLandscape 横屏；
 #   2. 自动执行仓库资产与字库审计（确保 0 缺字、0 缺失资产）；
 #   3. 白名单剔除 Godot/Wa/Web IDE/Doc/Dev 冗余文件，注入统一品牌 512x512 图标；
 #   4. 二进制修补 AndroidManifest.xml：独立包名、中文名、屏幕方向、剥离无关高危权限；
@@ -119,6 +119,7 @@ REQ_LUA=(
 )
 if [ "$PROFILE" = "android" ]; then
     REQ_LUA+=(
+        Script/watch/input/gamepad_core.lua
         Script/watch/input/touch_hud_portrait.lua
         Script/watch/targets/android/index.lua
     )
@@ -172,7 +173,6 @@ if [ "$PROFILE" = "android" ]; then
     rsync -a --prune-empty-dirs \
         --exclude='testdrive.lua' \
         --exclude='input/kbm_core.lua' \
-        --exclude='input/gamepad_core.lua' \
         --exclude='targets/windows/' \
         --exclude='targets/handheld/' \
         --exclude='targets/web/' \
@@ -213,7 +213,6 @@ if [ "$PROFILE" = "android" ]; then
     FORBIDDEN_LUA=(
         Script/watch/testdrive.lua
         Script/watch/input/kbm_core.lua
-        Script/watch/input/gamepad_core.lua
         Script/watch/targets/windows
         Script/watch/targets/handheld
         Script/watch/targets/web
@@ -257,9 +256,6 @@ if [ -f "$UNIFIED_ICON" ]; then
     PATCH_EXTRA_ARGS+=(--icon "$UNIFIED_ICON")
 else
     echo "警告：未找到统一品牌 Android 图标 $UNIFIED_ICON，将回退模板默认图标。" >&2
-fi
-if [ "$PROFILE" = "android" ]; then
-    PATCH_EXTRA_ARGS+=(--strip-controller-db)
 fi
 
 echo "== 3/5 裁剪模板 APK 并修补二进制清单（目标=${PROFILE} + 屏幕方向=${ORIENTATION} + 独立包名 + 统一品牌图标）"

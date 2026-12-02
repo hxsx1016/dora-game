@@ -1,7 +1,7 @@
--- 《向西守望》Android 独立发行包启动引导（注入至 APK 内 assets/Script/init.lua）
+-- 《向西守望》Android 通用独立发行包启动引导（注入至 APK 内 assets/Script/init.lua）
 --
 -- 1. 启用独立发行模式：关闭 devMode（禁止弹出 Dora Web IDE 侧栏，退出动作真实关闭进程），
---    注入 watch.release（含 platform="Android"，开启独立 APK 退出菜单与禁用调试跳关热键）；
+--    注入 watch.release（含 platform="Android"，支持触屏与手柄双模、独立 APK 退出菜单并禁用调试跳关热键）；
 -- 2. 锁定 APK 内资源搜索路径（Script -> Script/Lib -> 语言包 -> assets 根），再加载 TSTL 编译入口 Script.main；
 -- 3. 存档自动落于应用私有 Content.writablePath/watch-save/，卸载干净无残留，无需危险外部存储权限。
 

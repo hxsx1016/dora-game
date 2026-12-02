@@ -1,7 +1,7 @@
 -- 四端目标严格输入隔离与运行时性能基线验收脚本（Dora SSR 无头真跑）：
 -- 覆盖：
 -- 1. windows  ：纯键鼠（0 触控、0 手柄、0 竖屏、5 行声音设置、单页键鼠说明）；
--- 2. android  ：纯触屏（0 键鼠、0 手柄、横竖屏自适应、36-Label 轻量池、9 行触控+声音设置、单页触屏说明）；
+-- 2. android  ：通用安卓双模（0 键鼠、触屏+手柄、横竖屏自适应、36-Label 轻量池、12 行操控+声音设置、双页说明）；
 -- 3. handheld ：安卓掌机触屏+手柄（0 键鼠、0 竖屏、36-Label 轻量池、自动/手柄/触屏循环、双页说明、手柄态隐藏零空转）；
 -- 4. web      ：全包含三模（键鼠+触屏+手柄+竖屏、不可退出、可全屏、需音频解锁、3 页说明、12 行设置）；
 -- 5. 600 帧输入循环（syncFrame + update + renderOverlay）微基准耗时采样。
@@ -129,34 +129,44 @@ do
 end
 
 -- ============================================================================
--- 2. Android 手机纯触屏目标隔离验证
+-- 2. Android 通用目标（触屏 + 手柄 + 横竖屏自适应）隔离验证
 -- ============================================================================
 do
 	local t = switchTarget("android")
 	local root = Dora.Node()
 	local fe = new(Frontend, root)
+	local prefFile = Path(Content.writablePath, "verify-android-legacy-mode.txt")
+	assert(Content:save(prefFile, "modePref=kbm\n"))
+	controlsCfg.setControlSettingsFile(prefFile)
 	local inp = new(Input)
+	controlsCfg.setControlSettingsFile("")
+	Content:remove(prefFile)
+	check("android: saved keyboard preference falls back to auto", inp.settings.modePref == "auto")
 	inp:attach(root, {})
 
 	check("android: id and capability flags",
-		t.id == "android" and not t.supportsKbm and t.supportsTouch and not t.supportsGamepad and t.supportsPortrait)
-	check("android: touch attached, gamepad nil, 36-Label pool",
-		inp:getTouchRouter() ~= nil and inp:getGamepadRouter() == nil
+		t.id == "android" and not t.supportsKbm and t.supportsTouch and t.supportsGamepad and t.supportsPortrait)
+	check("android: touch+gamepad attached, 36-Label pool",
+		inp:getTouchRouter() ~= nil and inp:getGamepadRouter() ~= nil
 		and inp:getTouchControls() ~= nil and inp:getTouchControls():getAllocatedLabelCount() == 36)
 	check("android: default mode is touch", inp:isTouchMode())
 
 	inp:setInputMode("kbm")
-	inp:setInputMode("gamepad")
 	inp:markKeyboardActivity()
-	check("android: ignores kbm/gamepad switch and keyboard activity", inp:isTouchMode())
-	check("android: shouldShowTouchControls always true", inp:shouldShowTouchControls())
+	check("android: ignores kbm switch and keyboard activity", inp:isTouchMode())
+	check("android: modePrefOrder cycles auto/touch/gamepad without kbm",
+		#t.modePrefOrder == 3 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "touch" and t.modePrefOrder[3] == "gamepad")
 
 	local vpPort = platform.computeStageViewport(390, 844)
 	check("android: enables portrait 16:9 deck on 390x844",
 		vpPort.isPortrait and vpPort.stageW == 390 and vpPort.deckH >= 280)
+	inp:setStageViewport(vpPort)
+	inp:setInputMode("gamepad")
+	check("android: keeps portrait deck visible on 390x844 even in gamepad mode", inp:shouldShowTouchControls())
 
-	check("android: settings has 9 rows (touch + 4 volumes + back)", #t:settingsRows() == 9 and t:settingsHeaderTitle() == "触控与声音")
-	check("android: controls guide has single touch page", #t.controlsGuideTabs == 1 and t.controlsGuideTabs[1].mode == "touch")
+	check("android: settings has 12 rows (control + touch + 4 volumes + back)", #t:settingsRows() == 12 and t:settingsHeaderTitle() == "操控与声音")
+	check("android: controls guide has 2 tabs (touch, gamepad)",
+		#t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "touch" and t.controlsGuideTabs[2].mode == "gamepad")
 
 	local vpLand = platform.computeStageViewport(1280, 720)
 	inp:setStageViewport(vpLand)
@@ -166,8 +176,13 @@ do
 	fe.screen = "controls"
 	fe:renderMenu(1 / 60, inp, 1280, 720)
 	fe.screen = "play"
+	inp:setModePref("auto")
+	inp:setInputMode("gamepad")
+	check("android: gamepad mode hides landscape touch overlay", not inp:shouldShowTouchControls())
+	inp:setInputMode("touch")
+	check("android: touch mode shows landscape touch overlay", inp:shouldShowTouchControls())
 	fe:renderPlay(1 / 60, p, inp, 1280, 720)
-	benchTarget("android (touch-only)", inp, fe, p, vpLand, 600)
+	benchTarget("android (touch+gamepad)", inp, fe, p, vpLand, 600)
 	root:cleanup()
 end
 

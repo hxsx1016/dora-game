@@ -9,7 +9,6 @@ on:
       - 'assets/**'
       - 'art-source/brand/icons/android/**'
       - 'tools/android-boot.lua'
-      - 'tools/handheld-boot.lua'
       - 'tools/patch-android-apk.py'
       - 'tools/make-android-pack.sh'
       - 'tools/audit-assets.py'
@@ -134,7 +133,7 @@ jobs:
             echo "Repository signing secrets unavailable in this context; using ephemeral debug keystore."
           fi
 
-      - name: Build & Sign Android Phone (touch-only) and Handheld (touch+gamepad) APKs
+      - name: Build & Sign Android Universal APK (touch + gamepad)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -157,23 +156,6 @@ jobs:
           bash tools/make-android-pack.sh \
             --template-apk "$TEMPLATE_APK" \
             --profile "android" \
-            --abis "arm64-v8a" \
-            --orientation "fullUser" \
-            --suffix "android-arm64" \
-            --out-dir "$OUT_DIR" \
-            --version "${{ steps.meta.outputs.version }}" \
-            --version-code "${{ steps.meta.outputs.version_code }}" \
-            --package "${PACKAGE_NAME}" \
-            --title "${APP_TITLE}" \
-            --keystore "${{ steps.sign.outputs.ks_path }}" \
-            --ks-pass "$KS_PASS" \
-            --ks-alias "$KS_ALIAS" \
-            --key-pass "$KEY_PASS" \
-            --skip-audit
-
-          bash tools/make-android-pack.sh \
-            --template-apk "$TEMPLATE_APK" \
-            --profile "android" \
             --abis "arm64-v8a,armeabi-v7a" \
             --orientation "fullUser" \
             --suffix "android-universal" \
@@ -188,26 +170,9 @@ jobs:
             --key-pass "$KEY_PASS" \
             --skip-audit
 
-          bash tools/make-android-pack.sh \
-            --template-apk "$TEMPLATE_APK" \
-            --profile "handheld" \
-            --abis "arm64-v8a" \
-            --orientation "sensorLandscape" \
-            --suffix "handheld-arm64" \
-            --out-dir "$OUT_DIR" \
-            --version "${{ steps.meta.outputs.version }}" \
-            --version-code "${{ steps.meta.outputs.version_code }}" \
-            --package "${PACKAGE_NAME}" \
-            --title "${APP_TITLE}" \
-            --keystore "${{ steps.sign.outputs.ks_path }}" \
-            --ks-pass "$KS_PASS" \
-            --ks-alias "$KS_ALIAS" \
-            --key-pass "$KEY_PASS" \
-            --skip-audit
-
           (
             cd "$OUT_DIR"
-            sha256sum *.apk > SHA256SUMS-android.txt
+            sha256sum "WestwardWatch-${{ steps.meta.outputs.version }}-android-universal.apk" > SHA256SUMS-android.txt
             cat SHA256SUMS-android.txt
           )
 
@@ -218,46 +183,41 @@ jobs:
           ZIPALIGN="$BUILD_TOOLS/zipalign"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           OUT_DIR="$RUNNER_TEMP/android-out"
+          apk="$OUT_DIR/WestwardWatch-${{ steps.meta.outputs.version }}-android-universal.apk"
+          test -f "$apk"
 
-          for apk in "$OUT_DIR"/*.apk; do
-            APK_BASE="$(basename "$apk")"
-            echo "=== Inspecting ${APK_BASE} ==="
-            BADGING="$("$AAPT2" dump badging "$apk")"
-            echo "$BADGING" | head -n 30
-            echo "$BADGING" | grep -q "package: name='${PACKAGE_NAME}'"
-            echo "$BADGING" | grep -q "application-label:'${APP_TITLE}'"
-            if echo "$BADGING" | grep -q "REQUEST_INSTALL_PACKAGES\|RECORD_AUDIO"; then
-              echo "Forbidden permission still present in APK!" >&2
-              exit 1
-            fi
-            XMLTREE="$("$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml)"
-            if [[ "$APK_BASE" == *-handheld-* ]]; then
-              APK_PROFILE="handheld"
-              echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*6|6)[[:space:]]*$"
-            else
-              APK_PROFILE="android"
-              echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*d|13)[[:space:]]*$"
-            fi
-            "$ZIPALIGN" -c -P 16 -v 4 "$apk" >/dev/null
-            "$APKSIGNER" verify --verbose "$apk"
-            # 检查 .so ELF LOAD 段对齐情况（记录 16KB 页对齐兼容性）
-            if command -v readelf >/dev/null 2>&1; then
-              TMP_SO="$RUNNER_TEMP/so-check-$(basename "$apk" .apk)"
-              rm -rf "$TMP_SO" && mkdir -p "$TMP_SO"
-              unzip -q -j "$apk" "lib/arm64-v8a/*.so" -d "$TMP_SO" || true
-              for so in "$TMP_SO"/*.so; do
-                [ -f "$so" ] || continue
-                echo "[ELF LOAD align] $(basename "$so"):"
-                readelf -l "$so" | awk '/LOAD/ {print "  " $0}'
-              done
-              rm -rf "$TMP_SO"
-            fi
-            python3 - "$apk" "$APK_PROFILE" <<'PY'
+          APK_BASE="$(basename "$apk")"
+          echo "=== Inspecting ${APK_BASE} ==="
+          BADGING="$("$AAPT2" dump badging "$apk")"
+          echo "$BADGING" | head -n 30
+          echo "$BADGING" | grep -q "package: name='${PACKAGE_NAME}'"
+          echo "$BADGING" | grep -q "application-label:'${APP_TITLE}'"
+          if echo "$BADGING" | grep -q "REQUEST_INSTALL_PACKAGES\|RECORD_AUDIO"; then
+            echo "Forbidden permission still present in APK!" >&2
+            exit 1
+          fi
+          XMLTREE="$("$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml)"
+          echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*d|13)[[:space:]]*$"
+          "$ZIPALIGN" -c -P 16 -v 4 "$apk" >/dev/null
+          "$APKSIGNER" verify --verbose "$apk"
+          # 检查 .so ELF LOAD 段对齐情况（记录 16KB 页对齐兼容性）
+          if command -v readelf >/dev/null 2>&1; then
+            TMP_SO="$RUNNER_TEMP/so-check-$(basename "$apk" .apk)"
+            rm -rf "$TMP_SO" && mkdir -p "$TMP_SO"
+            unzip -q -j "$apk" "lib/arm64-v8a/*.so" -d "$TMP_SO" || true
+            for so in "$TMP_SO"/*.so; do
+              [ -f "$so" ] || continue
+              echo "[ELF LOAD align] $(basename "$so"):"
+              readelf -l "$so" | awk '/LOAD/ {print "  " $0}'
+            done
+            rm -rf "$TMP_SO"
+          fi
+          python3 - "$apk" <<'PY'
           import sys, zipfile
-          apk_path, profile = sys.argv[1], sys.argv[2]
+          apk_path = sys.argv[1]
           with zipfile.ZipFile(apk_path) as z:
               names = set(z.namelist())
-              common_req = (
+              required = (
                   "assets/Script/init.lua",
                   "assets/Script/main.lua",
                   "assets/Script/watch/app.lua",
@@ -268,9 +228,13 @@ jobs:
                   "assets/Script/watch/controls_config.lua",
                   "assets/Script/watch/input.lua",
                   "assets/Script/watch/input/aim_assist.lua",
+                  "assets/Script/watch/input/gamepad_core.lua",
                   "assets/Script/watch/input/touch_core.lua",
                   "assets/Script/watch/input/touch_interact_meta.lua",
                   "assets/Script/watch/input/touch_hud_landscape.lua",
+                  "assets/Script/watch/input/touch_hud_portrait.lua",
+                  "assets/Script/watch/targets/android/index.lua",
+                  "assets/gamecontrollerdb.txt",
                   "assets/assets/art/title.png",
                   "assets/assets/art/brand/app_icon.png",
                   "assets/assets/art/brand/game_logo_h.png",
@@ -279,43 +243,27 @@ jobs:
                   "assets/assets/font/lxgw-neo-zhisong.ttf",
                   "assets/assets/audio/combat/shot.wav",
               )
-              if profile == "handheld":
-                  profile_req = (
-                      "assets/Script/watch/targets/handheld/index.lua",
-                      "assets/Script/watch/input/gamepad_core.lua",
-                      "assets/gamecontrollerdb.txt",
-                  )
-                  profile_bad = (
-                      "assets/Script/watch/input/kbm_core.lua",
-                      "assets/Script/watch/input/touch_hud_portrait.lua",
-                      "assets/Script/watch/targets/windows/index.lua",
-                      "assets/Script/watch/targets/android/index.lua",
-                      "assets/Script/watch/targets/web/index.lua",
-                  )
-              else:
-                  profile_req = (
-                      "assets/Script/watch/targets/android/index.lua",
-                      "assets/Script/watch/input/touch_hud_portrait.lua",
-                  )
-                  profile_bad = (
-                      "assets/gamecontrollerdb.txt",
-                      "assets/Script/watch/input/kbm_core.lua",
-                      "assets/Script/watch/input/gamepad_core.lua",
-                      "assets/Script/watch/targets/windows/index.lua",
-                      "assets/Script/watch/targets/handheld/index.lua",
-                      "assets/Script/watch/targets/web/index.lua",
-                  )
-              for req in common_req + profile_req:
-                  assert req in names, f"[{profile}] Missing required APK asset: {req}"
-              for bad in ("assets/www/index.html", "assets/Audio/GeneralUserGS.sf3") + profile_bad:
-                  assert bad not in names, f"[{profile}] Forbidden dev/cross-target file present: {bad}"
+              forbidden = (
+                  "assets/www/index.html",
+                  "assets/Audio/GeneralUserGS.sf3",
+                  "assets/Script/watch/input/kbm_core.lua",
+                  "assets/Script/watch/targets/windows/index.lua",
+                  "assets/Script/watch/targets/handheld/index.lua",
+                  "assets/Script/watch/targets/web/index.lua",
+              )
+              for req in required:
+                  assert req in names, f"[android-universal] Missing required APK asset: {req}"
+              for bad in forbidden:
+                  assert bad not in names, f"[android-universal] Forbidden dev/cross-target file present: {bad}"
+              arm64_libs = [n for n in names if n.startswith("lib/arm64-v8a/") and n.endswith(".so")]
+              armv7_libs = [n for n in names if n.startswith("lib/armeabi-v7a/") and n.endswith(".so")]
+              assert arm64_libs and armv7_libs, f"Expected both arm64-v8a and armeabi-v7a libs, got {len(arm64_libs)} / {len(armv7_libs)}"
               for n in names:
                   assert not n.endswith("libgodot_android.so") and not n.endswith("libgojni.so"), f"Bloated lib present: {n}"
                   if n.endswith(".so"):
                       assert z.getinfo(n).compress_type == zipfile.ZIP_STORED, f"Native lib not STORED: {n}"
-          print(f"[{profile}] APK internal structure, target isolation & uncompressed .so check PASSED.")
+          print("[android-universal] APK internal structure, touch+gamepad support, dual ABI & uncompressed .so check PASSED.")
           PY
-          done
 
       - name: Cleanup keystore file
         if: always()
