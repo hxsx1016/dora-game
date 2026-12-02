@@ -20,9 +20,9 @@
 | `tower_wind_cold.wav` | `wind` | 22.00s（零接缝） | `loop:tower_wind_cold` | 北塔门廊拂晓山风无缝循环 |
 | `tower_room_warm.wav` | `ambience` | 22.00s（零接缝） | `loop:tower_room_warm` | 值夜室油灯炭火暖意与窗外远风低通透入无缝循环 |
 
-## 2. 人声轨（2 份 · `NEURAL_VOICE_PLACEHOLDER` · 支持同名覆盖替换真人干声）
+## 2. 人声轨（2 份 · `OPEN_WEIGHT_TTS_VOICE` · Apache-2.0 开源权重离线合成，支持同名覆盖替换真人干声）
 
 | 文件 | 逻辑音轨 | 时长 | 对应镜号 | 原文台词 / 角色声学定位 |
 | --- | --- | --- | --- | --- |
-| `line_xiaoman_lamp.wav` | `voice` | 2.31s | `F03`（约 4.40s） | 小满（值夜室近场柔声）：「朝西那盏灯，能留着吗？」 |
-| `line_zhoushu_name.wav` | `voice` | 0.76s | `M03`（约 4.30s） | 周戍（沉稳平和微带风霜）：「周戍。」 |
+| `line_xiaoman_lamp.wav` | `voice` | 2.70s | `F03`（约 4.40s） | 小满（`Kokoro-82M-v1.1-zh` Apache-2.0 童声融合 + 值夜室暖木近场混响）：「朝西那盏灯，能留着吗？」 |
+| `line_zhoushu_name.wav` | `voice` | 1.13s | `M03`（约 4.30s） | 周戍（`Kokoro-82M-v1.1-zh` `zm_033` Apache-2.0 + 值夜室近场混响）：「周戍。」 |

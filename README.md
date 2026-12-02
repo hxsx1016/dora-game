@@ -44,6 +44,8 @@
 | Dora SSR（v1.10.2） | [IppClub/Dora-SSR](https://github.com/IppClub/Dora-SSR)（开放原子开源基金会 / IppClub） | MIT License（<https://github.com/IppClub/Dora-SSR/blob/main/LICENSE>） | 开源游戏引擎及 Windows / Android / Web 运行时 |
 | TypeScriptToLua | 随 Dora SSR v1.10.2 内置 | MIT License | 将 `init.ts` 与 `Script/watch/**/*.ts` 编译为 Lua |
 | MuseScore General SoundFont（v0.2） | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)（MuseScore） | MIT License | 仅开发期配合 FluidSynth（LGPL-2.1）与 vorbis-tools 离线渲染原创配乐分轨，不随游戏包分发 |
+| Kokoro-82M-v1.1-zh | [hexgrad/Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh)（hexgrad / LongMaoData 授权中文人声） | Apache-2.0 | 仅开发期离线合成小满（21 轨）与周戍（4 轨）中文语音，模型权重不随游戏包分发 |
+| Qwen3-TTS-12Hz-0.6B-CustomVoice | [Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice)（Qwen） | Apache-2.0 | 仅开发期离线合成序章老卒父亲（1 轨）中文语音，模型权重不随游戏包分发 |
 
 ## AI 使用声明
 
@@ -52,4 +54,4 @@
 - **世界观、剧本与玩法设计**：由六人团队「局外人」原创策划与定稿（明初温州宁村所海防背景、双线对称叙事、80% 血量分流、3×3 慢时连线换弹、双通关深井与纪念展厅），AI 仅用于文字润色与文档整理。
 - **程序代码与测试脚本**：使用 Codex / Claude / Gemini 编码智能体辅助编写与重构 TypeScript / Lua 游戏模块、自动化验证脚本与多端打包流水线；架构拆单、接口契约、分支合并与全量引擎回归验证均由人类成员审核把关。
 - **美术与品牌资产**：部分场景底图、像素精灵与分镜底稿使用图像生成工具辅助绘制初稿，全部经离线像素限色降采样、透明抠底、脚底基线校准、分层重修及人工逐帧质检后入库；水墨 UI 与 3D 体素角色/道具由项目脚本与人工整理生成。
-- **音频资产**：16 首原创配乐、8 轨环境循环与 146 份拟音音效均为项目原创编曲与物理建模离线合成；当前 26 份短人声轨使用神经语音工具离线生成占位并经声学精修（保留同名 WAV 路径以备最终真人配音替换）。
+- **音频资产**：16 首原创配乐、8 轨环境循环与 146 份拟音音效均为项目原创编曲与物理建模离线合成；全部 26 份中文人声轨采用 **Apache-2.0 开源权重 TTS** 离线合成（小满 21 轨与周戍 4 轨使用 `Kokoro-82M-v1.1-zh`，序章父亲 1 轨使用 `Qwen3-TTS-12Hz-0.6B-CustomVoice`）并经人工音素校音与分场景卷积混响母带精修，无专有接口或 NC/ND 限制，且保留同名 WAV 路径支持随时零代码替换为真人录音。

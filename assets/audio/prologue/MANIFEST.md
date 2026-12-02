@@ -17,8 +17,8 @@
 | `footsteps_fade.wav` | `sfx` | 2.15s | `P02` 柜外沉重脚步由近及远并带声像横移淡去 |
 | `distant_gunflash.wav` | `sfx` | 2.47s | `P04` 远街黑火药火铳闷响与砖巷漫反射长回声 |
 
-## 2. 人声轨（1 份 · `NEURAL_VOICE_PLACEHOLDER` · 支持同名覆盖替换真人干声）
+## 2. 人声轨（1 份 · `OPEN_WEIGHT_TTS_VOICE` · Apache-2.0 开源权重离线合成，支持同名覆盖替换真人干声）
 
-| 文件 | 逻辑音轨 | 时长 | 原文台词与替换说明 |
+| 文件 | 逻辑音轨 | 时长 | 原文台词与来源说明 |
 | --- | --- | --- | --- |
-| `father_wake.wav` | `voice` | ~1.50s | 老卒父亲（低沉急促窄室混响）：「小满，快醒醒！」；录完真人干声按同名覆盖即可零代码生效 |
+| `father_wake.wav` | `voice` | 1.65s | 老卒父亲（`Qwen3-TTS-12Hz-0.6B-CustomVoice` `Uncle_Fu` Apache-2.0 离线合成 + 窄室短混响）：「小满，快醒醒！」；支持同名覆盖替换为真人干声 |

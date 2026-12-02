@@ -12,7 +12,7 @@
 | TypeScript / Lua 游戏代码与前端渲染 | Codex / Claude / Gemini 编码智能体辅助生成与重构 | 架构拆单、接口契约（`Script/watch/fe/contract.ts`）、跨分支合流、冲突裁决与 18+ 组引擎自动化回归验收均由人类审核与把关 |
 | 自动化测试、CI 与打包流水线 | 编码智能体辅助编写 | `tools/verify-*.lua`（含 `verify-remediation.lua` / `verify-audio.lua`）、`tools/audit-assets.py`、`tools/audit-audio.py`、`tools/make-windows-pack.sh`、`tools/make-android-pack.sh`、`tools/patch-android-apk.py`、`tools/export-html.mjs`、`tools/make-dora-source-pack.sh` 及 `.github/workflows/{repository,release-windows,release-android,deploy-web}.yml` 等工程脚本经本地与 CI 实测通过 |
 | 美术素材与品牌标识 | Codex / Antigravity 图像生成辅助绘制像素底稿 + 离线像素化降采样/限色/透明抠底 + 人工修图/分层重构/水墨 UI 绘制 | 场景背景图、41 张像素幻灯片分镜（`assets/art/slides/`）、62 帧扩展像素精灵图集（`assets/art/sprites_fe.{png,clip}`）与明代像素角色基础图均经像素网格对齐、限色重采样与逐帧质检（完整记录见 [art-source/SOURCES.md](../art-source/SOURCES.md)）；水墨 UI 图集为项目内设计绘制；团队「局外人」主导定稿 G2 水墨题签主标、I2 北塔图标、T2 团队标与 16:9 封面 |
-| 原创配乐、音效与人声轨 | 开源采样音源（FluidSynth + MuseScore General MIT）+ Python 物理建模 DSP 离线合成 + 神经语音（Edge-TTS）角色声学精修 | 全部 196 份 48 kHz 立体声音频资产均离线生成并入库，经 `tools/audit-audio.py` 与 `tools/verify-audio.lua` 全量声学与引擎验收；26 份人声轨保持同名路径，支持随时零代码替换为真人录音 |
+| 原创配乐、音效与人声轨 | 开源采样音源（FluidSynth + MuseScore General MIT）+ Python 物理建模 DSP 离线合成 + Apache-2.0 开源权重 TTS（`Kokoro-82M-v1.1-zh` + `Qwen3-TTS-12Hz-0.6B-CustomVoice`）离线合成与分场景混响母带 | 全部 196 份 48 kHz 立体声音频资产均离线生成并入库，经 `tools/audit-audio.py` 与 `tools/verify-audio.lua` 全量声学与引擎验收；26 份人声轨无商业接口或 NC/ND 限制，并保持同名路径支持随时零代码替换为真人录音 |
 
 ## 二、开源引擎与第三方依赖
 
@@ -24,6 +24,8 @@
 | MuseScore General SoundFont (`MuseScore_General.sf3`) | v0.2 | MIT License | 离线渲染原创配乐分轨（弦乐、洞箫、大管、竖琴、钢琴），不随游戏包分发 | `https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/` |
 | FluidSynth（离线渲染工具） | v2.4.8 | LGPL-2.1 | 仅用于开发期离线将原创 MIDI 乐谱渲染为音频，不随游戏包分发 | `https://github.com/FluidSynth/fluidsynth` |
 | Xiph.org `vorbis-tools` (`oggenc`) | v1.4.3 | BSD / GPL | 仅用于开发期离线编码 48 kHz OGG Vorbis 音频文件 | `https://xiph.org/vorbis/` |
+| Kokoro-82M-v1.1-zh（开源中文 TTS 权重） | v1.1-zh | Apache-2.0 | 仅开发期离线合成小满（21 轨，`0.60×zf_072 + 0.40×zf_017`）与周戍（4 轨，`zm_033` 音素校音）中文人声，中文训练数据由龙猫数据（LongMaoData）无偿授权；权重不随游戏包分发 | `https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh` |
+| Qwen3-TTS-12Hz-0.6B-CustomVoice（开源 TTS 权重） | 0.6B | Apache-2.0 | 仅开发期离线合成序章老卒父亲（1 轨，`Uncle_Fu`）中文人声；权重不随游戏包分发 | `https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` |
 
 ## 三、字体、美术与音频素材清单
 
@@ -41,7 +43,7 @@
 - 品牌与多端图标资产（`assets/art/brand/` 与 `art-source/brand/`）：包含《向西守望》G2 横版/竖版水墨题签主标、I2 暗夜北塔西窗 1:1 应用图标（及 Windows `.ico` / Android `ic_launcher_512.png` / Web `favicon` 派生集）、「局外人（OUTSIDER）」T2 六边暖灯团队标（暗底/紧凑角标）及 16:9 宣传封面，均为团队设计定稿并由 AI 辅助生成后经程序透明抠底与人工质检产出，无第三方版权限制。
 
 ### 3. 音频资源（`assets/audio/`，共 196 份 48 kHz 立体声离线资产：24 份 OGG Vorbis + 172 份 WAV）
-全部配乐与拟音均为本项目原创编曲与物理建模离线合成，无第三方商业版权限制；26 份人声轨采用 Microsoft Edge-TTS 中文神经语音离线生成并经角色声学与空间混响精修，保留原路径随时可零代码替换为真人录配音。分目录清册如下：
+全部配乐与拟音均为本项目原创编曲与物理建模离线合成，无第三方商业版权限制；全部 26 份中文人声轨已替换为 **Apache-2.0 开源权重 TTS** 离线合成（小满 21 轨与周戍 4 轨采用 `Kokoro-82M-v1.1-zh`，序章老卒父亲 1 轨采用 `Qwen3-TTS-12Hz-0.6B-CustomVoice`）并经音素校音与分场景卷积混响母带精修，无专有服务或 NC/ND 再分发限制，且保留原路径随时可零代码替换为真人录音。分目录清册如下：
 
 | 目录 | 数量 | 格式 | 类型 | 清册文件 |
 | --- | --- | --- | --- | --- |
@@ -71,5 +73,5 @@
 ### 最终提交前核对清单
 
 - [x] 已在仓库根目录配置双许可证文件 [LICENSE](../LICENSE)（**AGPL-3.0**）与 [LICENSE-ASSETS.md](../LICENSE-ASSETS.md)（**CC BY 4.0**），并纳入 Windows 便携包、Android APK、Web 包与 Dora 源码包随包分发。
-- [ ] **重要**：如最终版本提交 Dora 开源社区奖，建议将 26 份神经语音（Edge-TTS）人声轨替换为团队真人录配音（或采用 MIT / Apache-2.0 开源权重 TTS 离线合成），按同名路径覆盖 WAV 并更新本声明署名，以避免第三方接口再分发授权争议。
+- [x] 已将全部 26 份中文人声轨替换为 Apache-2.0 开源权重 TTS 离线合成（`Kokoro-82M-v1.1-zh` + `Qwen3-TTS-12Hz-0.6B-CustomVoice`），按同名路径覆盖 48 kHz 立体声 WAV 并通过 `audit-audio.py` 与 `verify-audio.lua` 全量验收，已消除第三方专有语音接口再分发授权争议。
 - [ ] 如演示视频（B 站）使用额外背景音乐，请在视频简介与本声明中补充来源与授权。

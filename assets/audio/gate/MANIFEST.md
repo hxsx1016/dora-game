@@ -15,9 +15,9 @@
 | `reunion_release.wav` | `sfx` | 0.32s | `0.72` | `cuff:g05:release:<sid>:<n>` / `handRelease` | `G05` 中途松手袖口退回轻响 |
 | `breath_soft.wav` | `voice` / `ambience` | 3.40s | `0.48`（19 后 0.78s）/ `0.24`（`G04`） | `gate:breath19:<sid>` / `loop:gate_breath` | 第 19 声后轻呼吸与 `G04` 静候呼吸 |
 
-## 2. 人声轨（22 份 · `NEURAL_VOICE_PLACEHOLDER` · 支持同名覆盖替换为真人干声）
+## 2. 人声轨（22 份 · `OPEN_WEIGHT_TTS_VOICE` · Apache-2.0 开源权重离线合成，支持同名覆盖替换为真人干声）
 
-已由旧版单调合成占位升级为 **中文神经语音（Edge-TTS）+ 角色声学精修 + 物理空间混响**（48 kHz Stereo WAV），并精准匹配 24 秒数数节律（`count_19.wav` = 0.70s 留出 0.78s 呼吸空拍）；后期录完真人女声/男声后按同名覆盖即可零代码生效：
+已采用 **Apache-2.0 开源权重中文 TTS（`Kokoro-82M-v1.1-zh`：小满 `0.60×zf_072 + 0.40×zf_017` 真童声融合 + `pred_dur` 词边界切分；周戍 `zm_033` 音素精校）+ 物理空间卷积混响母带**（48 kHz Stereo 16-bit PCM WAV）离线重制，精准匹配 24 秒数数节律（`count_19.wav` = 0.68s ≤ 0.70s，完整留出 0.78s 呼吸空拍）；后期如需替换为真人女声/男声干声，按同名覆盖即可零代码生效：
 
 | 文件 | 逻辑音轨 | 默认增益 | 对应拍号 / 镜号 | 原文台词 / 角色声学定位 |
 | --- | --- | --- | --- | --- |
