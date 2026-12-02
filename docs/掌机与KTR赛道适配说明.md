@@ -8,12 +8,12 @@
 
 | 目标与载体 | 支持的输入 | 操作设置与视口 |
 | --- | --- | --- |
-| [Windows x64 便携包](../Script/watch/targets/windows/index.ts)（D3D12 / OpenGL） | 仅键鼠 | 键鼠单页，可切换全屏 |
-| [Android 手机 / 平板 APK](../Script/watch/targets/android/index.ts) | 仅触屏 | 触屏单页，支持横屏浮钮和竖屏掌机台 |
-| [KTR 掌机 APK](../Script/watch/targets/handheld/index.ts)（KT-R1 3:2 / KT-R2 4:3） | 手柄、触屏 | 默认手柄，可自动切换或锁定其中一种，固定横屏 |
+| [Windows x64 便携包](../Script/watch/targets/windows/index.ts)（Direct3D 12） | 仅键鼠 | 键鼠单页，可切换全屏 |
+| [Android 通用 APK](../Script/watch/targets/android/index.ts)（手机 / 平板 / 安卓掌机） | 触屏、手柄 | 默认触屏，接入或按下手柄自动切换，支持横屏浮钮、竖屏掌机台与手柄态隐藏浮钮 |
+| [KTR 掌机横屏目标](../Script/watch/targets/handheld/index.ts)（可选本地构建，KT-R1 3:2 / KT-R2 4:3） | 手柄、触屏 | 默认手柄，可自动切换或锁定其中一种，固定横屏 |
 | [Web 浏览器](../Script/watch/targets/web/index.ts)（在线或离线包） | 键鼠、触屏、手柄 | 支持自动切换或锁定其中一种，支持横竖屏 |
 
-源码项目从根目录的 [init.lua](../init.lua) 运行。未指定目标时，桌面选 `windows`，Android / iOS 选 `android`，浏览器选 `web`。在掌机上用 Dora Go 调试手柄时，启动项目前设置 `package.loaded["watch.target"] = "handheld"`；掌机专用 APK 已绑定该目标。[目标解析](../Script/watch/target.ts) · [掌机启动引导](../tools/handheld-boot.lua)
+源码项目从根目录的 [init.lua](../init.lua) 运行。未指定目标时，桌面选 `windows`，Android / iOS 选 `android`（已内置触屏与手柄双模支持），浏览器选 `web`。如需在掌机上强制锁定横屏并默认手柄态，可设置 `package.loaded["watch.target"] = "handheld"`。[目标解析](../Script/watch/target.ts) · [Android 启动引导](../tools/android-boot.lua) · [掌机启动引导](../tools/handheld-boot.lua)
 
 桌面与 Web 支持切换全屏；桌面与独立 Android APK 支持游戏内退出。手机与掌机 APK 在标题页两秒内连按系统返回键可退出。局内切后台或窗口失焦时会保存当前会话、清理瞬时输入并暂停游玩与音频。[应用事件处理](../Script/watch/app.ts)
 

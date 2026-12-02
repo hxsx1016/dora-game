@@ -6,10 +6,10 @@
 
 | 设备 | 下载与启动 |
 | --- | --- |
-| Windows 10/11 x64 · 键鼠 | 完整解压 `windows-x64.zip` 结尾的标准包，双击根目录的 `WestwardWatch.exe`。若 Direct3D 12 初始化失败，改用 `windows-x64-opengl.zip` 结尾的兼容包。 |
-| 浏览器 · 键鼠、触屏或手柄 | 下载文件名以 `-web-html.zip` 结尾的压缩包。完整解压后，用浏览器打开根目录的 `index.html`。 |
-| Android / KTR 掌机 | 手机选文件名含 `android` 的触屏 APK；横屏掌机（KT-R1 / KT-R2 等）选 `handheld-arm64` 版，支持手柄与触屏双模热切及 3:2 / 4:3 视野补偿。 |
-| Dora SSR（v1.10）源码运行 | 克隆本仓库或解压 `dora-source.zip`，在 Dora SSR（含掌机端 Dora Go）中打开项目根目录并运行 `init.lua`（横屏 Android / 掌机端自动启用触屏与手柄双模）。 |
+| Windows 10/11 x64 · 键鼠 | 下载 `windows-x64.zip` 结尾的通用便携包，完整解压后双击根目录的 `WestwardWatch.exe`。 |
+| Android / KTR 掌机 · 触屏或手柄 | 下载 `android-universal.apk` 结尾的通用安装包（兼容 64/32 位 ARM、手机/平板与安卓掌机，支持横竖屏与手柄）。 |
+| 浏览器 · 键鼠、触屏或手柄 | 下载文件名以 `-web-html.zip` 结尾的网页离线包，完整解压后用浏览器打开根目录的 `index.html`。 |
+| Dora SSR（v1.10）源码运行 | 在 Dora SSR（含掌机端 Dora Go）中打开项目根目录并运行 `init.lua`（横屏 Android / 掌机端自动启用触屏与手柄双模）。 |
 
 **第一次玩**，跳过或看完开机片头，在标题页选「开始游戏」，从序章「叫醒」进入故事。「操作说明」列出当前设备的按键。正式游玩会自动保存，下次在标题页选「继续游戏」读自动档；想自己留档，在暂停菜单选「存取档案」，可用三个手动槽位。标题页的「读取存档」可以选档，「选择章节」可单独试玩，正式进度另存。Windows 便携包默认把进度放在游戏目录的 `saves/`，换电脑时可一并复制。
 

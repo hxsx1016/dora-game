@@ -1,4 +1,4 @@
--- 统一触屏多指路由、复杂交互、Android 独立包退出策略与生命周期专项验收（target = "android" 纯触屏目标）：
+-- 统一触屏多指路由、手柄双模切换、复杂交互、Android 独立包退出策略与生命周期专项验收（target = "android" 通用安卓目标）：
 -- 覆盖：多指并发与鼠标合成事件隔离、2.5D 纵深与小满内圈慢走/防误蹲、推拉车握柄锁定、
 -- 空村投瓶拖拽与取消圈、3x3 换弹盘触控滑连与重画钮、选章两段确认、
 -- 时间穿梭器按钮、男主线折笺选卡与折戟小结触控、Android BackButton 状态机与切后台防卡键。
@@ -62,8 +62,8 @@ local input = new(Input)
 input:attach(root, {})
 local router = input:getTouchRouter()
 local ctrl = input:getTouchControls()
-check("android target creates TouchRouter and TouchControls without GamepadRouter",
-	router ~= nil and ctrl ~= nil and input:getGamepadRouter() == nil)
+check("android target creates TouchRouter, GamepadRouter and TouchControls",
+	router ~= nil and ctrl ~= nil and input:getGamepadRouter() ~= nil)
 check("slim TouchControls allocates 36 SDF Labels (down from 178)", ctrl:getAllocatedLabelCount() == 36)
 
 local W, H = 1280, 720
@@ -102,11 +102,11 @@ fe.screen = "play"
 fe:bindPlay(pStreet, W, H)
 syncTouch("play", pStreet, 1, streetRun)
 
--- Android 纯触屏直接忽略鼠标合成事件（enableMouseCompat=false）
+-- Android 通用目标直接忽略鼠标合成事件（enableMouseCompat=false）
 router:injectTouch("began", 99, 860, 260, true)
 router:injectTouch("ended", 99, 860, 260, true)
 input:update()
-check("android touch-only ignores synthetic mouse events", not input.fire.pressed)
+check("android ignores synthetic mouse events", not input.fire.pressed)
 
 router:injectTouch("began", 1, 150, 150, false)
 router:injectTouch("moved", 1, 208, 195, false)
@@ -357,15 +357,25 @@ local appRoot = Dora.Node()
 app.start(appRoot, 1, "play")
 local hook = package.loaded["watch.fe"]
 local appTouch = package.loaded["watch.touch"]
-check("app exposes watch.touch hook and nil watch.gamepad on android target",
-	appTouch ~= nil and package.loaded["watch.gamepad"] == nil and hook.getTargetId() == "android")
+local appGamepad = package.loaded["watch.gamepad"]
+check("app exposes watch.touch and watch.gamepad hooks on android target",
+	appTouch ~= nil and appGamepad ~= nil and hook.getTargetId() == "android")
+-- 验证手柄输入自动切入手柄态并在游戏触控后切回触屏态
+local appInput = package.loaded["watch.input"]
+appInput:setModePref("auto")
+hook.setGamepadSim({ a = true })
+appInput:update()
+check("android auto-switches to gamepad mode on controller input", appInput:isGamepadMode() and not appInput:shouldShowTouchControls())
+hook.setGamepadSim({})
+appInput:update()
+hook.setGamepadSim(nil)
+hook.setInputMode("touch")
 local appPlay = hook.getPlay()
 check("app play starts unpaused", appPlay ~= nil and not appPlay.paused)
 hook.handleBackButton()
 check("BackButton during play pauses game", appPlay.paused == true)
 hook.handleBackButton()
 local appFe = hook.getFrontend()
-local appInput = package.loaded["watch.input"]
 local resumeAct = appFe:renderPlay(1 / 60, appPlay, appInput, W, H)
 check("BackButton during pause emits resume", resumeAct.type == "resume")
 

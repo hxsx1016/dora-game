@@ -41,7 +41,6 @@ permissions:
 
 env:
   DORA_VERSION: v1.10.2
-  DORA_WEB_IDE_SHA256: c1a9ab069c0694a009a5942bb758496b03f43a6d96380a3f7bce6b0618608ce6
 
 jobs:
   build:
@@ -90,10 +89,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dora-web" "$RUNNER_TEMP/dora-web-unpack"
           gh release download "${DORA_VERSION}" --repo IppClub/Dora-SSR \
             --dir "$RUNNER_TEMP/dora-web" \
-            --pattern "web-ide-files.zip"
+            --pattern "web-ide-files.zip" \
+            --pattern "SHA256SUMS"
           (
             cd "$RUNNER_TEMP/dora-web"
-            echo "${DORA_WEB_IDE_SHA256}  web-ide-files.zip" | sha256sum -c -
+            grep -E "web-ide-files\.zip$" SHA256SUMS | sha256sum -c -
           )
           unzip -q "$RUNNER_TEMP/dora-web/web-ide-files.zip" -d "$RUNNER_TEMP/dora-web-unpack"
 
