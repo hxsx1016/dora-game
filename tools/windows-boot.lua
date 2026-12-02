@@ -210,6 +210,7 @@ if Content:exist(smokeFlag) then
 		assertCheck("stripped Dora sarasa font", not Content:exist(Path(assetRoot, "Font", "sarasa-mono-sc-regular.ttf")))
 		assertCheck("stripped Dora default logo", not Content:exist(Path(assetRoot, "Image", "logo.png")))
 		assertCheck("root LICENSE exists", Content:exist(Path(gameRoot, "LICENSE")))
+		assertCheck("root LICENSE-ASSETS.md exists", Content:exist(Path(gameRoot, "LICENSE-ASSETS.md")))
 		assertCheck("root cmd script removed", not Content:exist(Path(gameRoot, "启动-向西守望.cmd")))
 		assertCheck("dialogues module loads", pcall(require, "Script.watch.dialogues") == true)
 		assertCheck("title backdrop exists", Content:exist("assets/art/title.png"))

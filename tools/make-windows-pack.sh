@@ -7,7 +7,8 @@
 #   ├── WestwardWatch.exe          ← 根目录原生 Win32 GUI 启动器（含图标、PE 元信息、未解压检测、窗口标题修正）
 #   ├── saves/                     ← 默认便携存档目录（profile.sav / autosave.sav / slots/ / settings.ini / backups/ / logs/）
 #   ├── README.md                  ← 玩家说明
-#   ├── LICENSE                    ← Apache-2.0 开源许可
+#   ├── LICENSE                    ← AGPL-3.0 源代码开源许可
+#   ├── LICENSE-ASSETS.md          ← CC BY 4.0 原创非代码资产许可与第三方声明
 #   └── runtime/                   ← 引擎与游戏运行时全部收拢于此
 #       ├── WestwardWatchRuntime.exe  ← 经 dora-windows-ux.patch 构建的 Dora.exe
 #       ├── *.dll                     ← 最小运行库 DLL（排除 dora_godot.dll / wa.dll）
@@ -200,6 +201,9 @@ cp "$ROOT/tools/windows-pack-README.md" "$OUT/README.md"
 if [ -f "$ROOT/LICENSE" ]; then
     cp "$ROOT/LICENSE" "$OUT/LICENSE"
 fi
+if [ -f "$ROOT/LICENSE-ASSETS.md" ]; then
+    cp "$ROOT/LICENSE-ASSETS.md" "$OUT/LICENSE-ASSETS.md"
+fi
 
 # 2. runtime/ 引擎主程序（优先使用已由 CI rcedit 注入图标与 PE 版本信息的版本）
 cp "$RUNTIME_SRC_EXE" "$RT/${RUNTIME_NAME}.exe"
@@ -323,6 +327,7 @@ done
 for required in \
     "${EXE_NAME}.exe" \
     "LICENSE" \
+    "LICENSE-ASSETS.md" \
     "README.md" \
     "runtime/${RUNTIME_NAME}.exe" \
     "runtime/dora-game-id" \

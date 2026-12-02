@@ -1,6 +1,8 @@
 # 《向西守望》多平台与 KTR 掌机适配说明
 
-适用于 2026-11-28 发行工作树，面向 2026 开源游戏开发大赛多端发行与 KTR 掌机赛道。项目代码许可为 Apache-2.0。
+适用于 2026 开源游戏开发大赛多端发行与 KTR 掌机赛道。项目源代码采用 **AGPL-3.0**（见 `LICENSE`），团队原创非代码资产采用 **CC BY 4.0**（见 `LICENSE-ASSETS.md`）。
+
+在 Dora SSR / Dora Go 中直接运行仓库源码或 `dora-source.zip` 的 `init.lua` 时，横屏 Android / KTR 掌机默认自动映射为 `handheld`（同时启用触屏与手柄）；竖屏手机自动映射为 `android`（竖屏掌机台）；仍可通过 `package.loaded["watch.target"]` 手动指定任意端。
 
 ## 一、发行目标与输入
 

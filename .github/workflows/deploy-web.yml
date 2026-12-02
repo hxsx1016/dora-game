@@ -5,6 +5,8 @@ on:
     paths:
       - 'init.ts'
       - 'init.lua'
+      - 'LICENSE'
+      - 'LICENSE-ASSETS.md'
       - 'Script/**'
       - 'assets/**'
       - 'art-source/brand/icons/web/**'
@@ -113,10 +115,10 @@ jobs:
           SERVER_DIR="$RUNNER_TEMP/web-out/web-server"
           HTML_DIR="$RUNNER_TEMP/web-out/web-html"
           test -f "$SERVER_DIR/.nojekyll" || { echo "缺少 server 文件: .nojekyll" >&2; exit 1; }
-          for req in index.html favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest dora-web-manifest.json dora-player-runtime.js dora-player-runtime.wasm dora-player-runtime.data audio-worklet.js dora-audio-mixer.wasm runtime.json; do
+          for req in index.html LICENSE LICENSE-ASSETS.md favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest dora-web-manifest.json dora-player-runtime.js dora-player-runtime.wasm dora-player-runtime.data audio-worklet.js dora-audio-mixer.wasm runtime.json; do
             test -s "$SERVER_DIR/$req" || { echo "缺少 server 文件: $req" >&2; exit 1; }
           done
-          for req in index.html html-loader.js favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest; do
+          for req in index.html LICENSE LICENSE-ASSETS.md html-loader.js favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest; do
             test -s "$HTML_DIR/$req" || { echo "缺少 html 文件: $req" >&2; exit 1; }
           done
           node --check "$HTML_DIR/html-loader.js"

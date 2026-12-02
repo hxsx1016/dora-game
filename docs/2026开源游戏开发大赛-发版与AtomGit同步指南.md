@@ -18,7 +18,7 @@
 
 Actions 的 `westward-watch-web-bundles` 保留 14 天，内含 **`WestwardWatch-<版本>-web-html.zip`、`WestwardWatch-<版本>-web-server.zip` 和 `SHA256SUMS-web.txt`**。清单仅覆盖离线 ZIP。`web-server.zip` 供 HTTP 静态托管，Pages 部署使用同一次导出的 `web-server/`。GitHub 自动生成的 Source code (zip/tar.gz) 与表内 Dora 源码包是不同的下载项。
 
-项目代码许可、AI 使用与素材署名可在同 tag 仓库中查阅。Windows、Dora 和 Web 包根目录含 LICENSE，Android APK 内为 `assets/LICENSE`。[项目许可](../LICENSE) · [AI 使用与素材声明](AI使用与素材声明.md)
+项目代码许可（AGPL-3.0）、原创非代码资产许可（CC BY 4.0）、AI 使用与素材署名可在同 tag 仓库中查阅。Windows、Dora 和 Web 包根目录含 `LICENSE` 与 `LICENSE-ASSETS.md`，Android APK 内为 `assets/LICENSE` 与 `assets/LICENSE-ASSETS.md`。[代码许可](../LICENSE) · [资产许可](../LICENSE-ASSETS.md) · [AI 使用与素材声明](AI使用与素材声明.md)
 
 ## 2. 从验收提交发出首个公开试玩
 

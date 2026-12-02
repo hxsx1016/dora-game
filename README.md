@@ -8,8 +8,8 @@
 | --- | --- |
 | Windows 10/11 x64 · 键鼠 | 完整解压 `windows-x64.zip` 结尾的标准包，双击根目录的 `WestwardWatch.exe`。若 Direct3D 12 初始化失败，改用 `windows-x64-opengl.zip` 结尾的兼容包。 |
 | 浏览器 · 键鼠、触屏或手柄 | 下载文件名以 `-web-html.zip` 结尾的压缩包。完整解压后，用浏览器打开根目录的 `index.html`。 |
-| Android | 手机选文件名含 `android` 的触屏 APK，横屏掌机选 `handheld-arm64` 版，可用手柄或触屏。 |
-| Dora SSR | 解压 `dora-source.zip` 结尾的源码包，用 Dora SSR 打开项目并运行随包的 `init.lua`。 |
+| Android / KTR 掌机 | 手机选文件名含 `android` 的触屏 APK；横屏掌机（KT-R1 / KT-R2 等）选 `handheld-arm64` 版，支持手柄与触屏双模热切及 3:2 / 4:3 视野补偿。 |
+| Dora SSR（v1.10）源码运行 | 克隆本仓库或解压 `dora-source.zip`，在 Dora SSR（含掌机端 Dora Go）中打开项目根目录并运行 `init.lua`（横屏 Android / 掌机端自动启用触屏与手柄双模）。 |
 
 **第一次玩**，跳过或看完开机片头，在标题页选「开始游戏」，从序章「叫醒」进入故事。「操作说明」列出当前设备的按键。正式游玩会自动保存，下次在标题页选「继续游戏」读自动档；想自己留档，在暂停菜单选「存取档案」，可用三个手动槽位。标题页的「读取存档」可以选档，「选择章节」可单独试玩，正式进度另存。Windows 便携包默认把进度放在游戏目录的 `saves/`，换电脑时可一并复制。
 
@@ -20,8 +20,36 @@
 - **周戍护送**。城门前庭要守满 45 秒。兄妹同行后，背负小满穿过五段山道，用 3×3 连线慢时换弹，从三项本领中择一，在工台用沿途材料改制火铳。倒下后可以「重整再赴」，从护送第一段再出发。
 - **小满独行**。数到二十后迈步出城，穿过空村和森林。在低拱前蹲伏，用桌下或草丛藏身，也能投瓶制造声响，引开拾荒者。两条路在北塔各有结局，双通关后可探索后院深井。
 
-详细操作见[各平台键位](docs/掌机与KTR赛道适配说明.md)，剧情与场景设定见[剧本](docs/向西守望-剧情与剧本.md)和[明朝美术设定](docs/守望-明朝全局美术设定.md)。
+详细操作见[各平台键位](docs/掌机与KTR赛道适配说明.md)，剧情与场景设定见[剧本](docs/向西守望-剧情与剧本.md)和[明朝美术设定](docs/守望-明朝全局美术设定.md)，开发与发版协作见[开发与提交指南](CONTRIBUTING.md)。
 
 ![《向西守望》宣传封面 · 局外人出品](art-source/brand/promo_banner_16x9.png)
 
-局外人团队使用 Dora SSR 与 TypeScript 制作，参加 2026 开源游戏开发大赛。代码采用 Apache-2.0，随包字体采用 SIL OFL 1.1。[代码许可](LICENSE) · [AI 使用与素材声明](docs/AI使用与素材声明.md) · [开发与提交指南](CONTRIBUTING.md)
+## 开源许可
+
+「局外人（OUTSIDER）」团队使用 Dora SSR（v1.10.2）与 TypeScript 制作，参加 2026 开源游戏开发大赛。本项目代码与团队原创非代码资产分别标注授权范围：
+
+| 范围 | 许可证 | 说明 |
+| --- | --- | --- |
+| 项目代码（`init.ts`、`init.lua`、`Script/`、`tools/` 等） | **AGPL-3.0** | 完整源代码遵循 GNU Affero General Public License v3.0，详见 [LICENSE](LICENSE) |
+| 团队原创非代码资产（美术、3D 模型、原创音乐、音效、界面与剧本等） | **CC BY 4.0** | 允许署名后的商业使用、修改与再分发，须提供许可证链接（<https://creativecommons.org/licenses/by/4.0/>）并标明修改，不限 Dora 用途，详见 [LICENSE-ASSETS.md](LICENSE-ASSETS.md) |
+
+## 第三方素材与组件声明
+
+本项目第三方内容均保留原许可证，未使用来源不明、禁止再分发、非商业性（NC）或禁止演绎（ND）的素材。游戏运行时使用的第三方视听素材仅包含以下 2 枚开源字体（第三方素材占比极低，远低于 50%），完整逐目录素材清册见 [docs/AI使用与素材声明.md](docs/AI使用与素材声明.md)：
+
+| 名称 | 来源与作者 | 许可证 | 使用范围 |
+| --- | --- | --- | --- |
+| 霞鹜新致宋（LXGW Neo ZhiSong） | [lxgw/LxgwNeoZhiSong](https://github.com/lxgw/LxgwNeoZhiSong)（lxgw） | SIL OFL 1.1（[OFL-LXGW-NeoZhiSong.txt](assets/font/OFL-LXGW-NeoZhiSong.txt)） | `assets/font/lxgw-neo-zhisong.ttf`，游戏正文、对话与菜单文字渲染 |
+| 龙藏体（Long Cang） | [Google Fonts Long Cang](https://github.com/google/fonts/tree/main/ofl/longcang)（Google Fonts） | SIL OFL 1.1（[OFL-LongCang.txt](assets/font/OFL-LongCang.txt)） | `assets/font/longcang-brush.ttf`，游戏主标、章节标题与印章渲染 |
+| Dora SSR（v1.10.2） | [IppClub/Dora-SSR](https://github.com/IppClub/Dora-SSR)（开放原子开源基金会 / IppClub） | MIT License（<https://github.com/IppClub/Dora-SSR/blob/main/LICENSE>） | 开源游戏引擎及 Windows / Android / Web 运行时 |
+| TypeScriptToLua | 随 Dora SSR v1.10.2 内置 | MIT License | 将 `init.ts` 与 `Script/watch/**/*.ts` 编译为 Lua |
+| MuseScore General SoundFont（v0.2） | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)（MuseScore） | MIT License | 仅开发期配合 FluidSynth（LGPL-2.1）与 vorbis-tools 离线渲染原创配乐分轨，不随游戏包分发 |
+
+## AI 使用声明
+
+本项目在 16 天线上集中开发期（2026-11-21 至 2026-12-06）内采用「人类团队主导创意、架构、剧本与验收，AI 工具辅助提效」模式，如实披露如下（完整逐项说明见 [docs/AI使用与素材声明.md](docs/AI使用与素材声明.md)）：
+
+- **世界观、剧本与玩法设计**：由六人团队「局外人」原创策划与定稿（明初温州宁村所海防背景、双线对称叙事、80% 血量分流、3×3 慢时连线换弹、双通关深井与纪念展厅），AI 仅用于文字润色与文档整理。
+- **程序代码与测试脚本**：使用 Codex / Claude / Gemini 编码智能体辅助编写与重构 TypeScript / Lua 游戏模块、自动化验证脚本与多端打包流水线；架构拆单、接口契约、分支合并与全量引擎回归验证均由人类成员审核把关。
+- **美术与品牌资产**：部分场景底图、像素精灵与分镜底稿使用图像生成工具辅助绘制初稿，全部经离线像素限色降采样、透明抠底、脚底基线校准、分层重修及人工逐帧质检后入库；水墨 UI 与 3D 体素角色/道具由项目脚本与人工整理生成。
+- **音频资产**：16 首原创配乐、8 轨环境循环与 146 份拟音音效均为项目原创编曲与物理建模离线合成；当前 26 份短人声轨使用神经语音工具离线生成占位并经声学精修（保留同名 WAV 路径以备最终真人配音替换）。
