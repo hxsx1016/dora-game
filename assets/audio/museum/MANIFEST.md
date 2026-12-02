@@ -17,8 +17,8 @@
 | `knock_hall_first.wav` | `sfx` | 3.40s | `fe06:e02:knock1:<sid>` | `E02` 现代展厅内第一声轻叩（含完整 2.3s 高顶大理石回响） |
 | `knock_cabinet_second.wav` | `sfx` | 0.28s | `fe06:e02:knock2:<sid>` | `E02` 隔 0.42s 切回明初厚木厨柜板的干涩近场实木叩响（极致时空反差） |
 
-## 2. 人声轨（1 份 · `NEURAL_VOICE_PLACEHOLDER` · 支持同名覆盖替换真人干声）
+## 2. 人声轨（1 份 · `OPEN_WEIGHT_TTS_VOICE` · Apache-2.0 开源权重离线合成，支持同名覆盖替换真人干声）
 
 | 文件 | 逻辑音轨 | 时长 | 触发位置 / 去重键 | 原文台词 / 角色声学定位 |
 | --- | --- | --- | --- | --- |
-| `line_dawn.wav` | `voice` | ~2.05s | `fe06:e02:line_dawn:<sid>` | 周戍（展厅 2.3s 柔光混响温和低语）：「小满，外头天亮了。」 |
+| `line_dawn.wav` | `voice` | 3.90s | `fe06:e02:line_dawn:<sid>` | 周戍（`Kokoro-82M-v1.1-zh` `zm_033` Apache-2.0 + 展厅 2.3s 高顶大理石柔光混响）：「小满，外头天亮了。」 |

@@ -19,3 +19,4 @@
 | Dora SSR 引擎及多端运行时（v1.10.2） | <https://github.com/IppClub/Dora-SSR> | 开放原子开源基金会 / IppClub | MIT License（发行包内附 `LICENSES` / `LICENSE-Dora.txt`） |
 | MuseScore General SoundFont（v0.2） | <https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/> | MuseScore | MIT License（仅开发期离线渲染原创 MIDI 分轨，不随游戏包分发） |
 | FluidSynth（v2.4.8） / vorbis-tools（v1.4.3） | <https://github.com/FluidSynth/fluidsynth> · <https://xiph.org/vorbis/> | FluidSynth / Xiph.org | LGPL-2.1 / BSD & GPL（仅开发期离线渲染与编码，不随游戏包分发） |
+| Kokoro-82M-v1.1-zh / Qwen3-TTS-12Hz-0.6B-CustomVoice | <https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh> · <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice> | hexgrad（LongMaoData 授权中文集）/ Qwen | Apache-2.0（仅开发期离线合成 26 份中文人声轨，模型权重不随游戏包分发） |
