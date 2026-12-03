@@ -1237,7 +1237,7 @@ function VillageUndertableScene.prototype.drawPropsOverlay(self, fgDraw, fgGlow,
 	local p = ctx.p -- 1155
 	local cam = ctx.cam -- 1156
 	local bottle = p.room.bottle -- 1159
-	if bottle ~= nil and not p.hasBottle and p.bottleFly == nil and p.bottleLandT <= 0 then -- 1159
+	if bottle ~= nil and p:bottleOnShelf() then -- 1159
 		self:drawCeramicBottle( -- 1161
 			fgDraw, -- 1161
 			fgGlow, -- 1161

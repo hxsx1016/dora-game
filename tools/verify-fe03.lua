@@ -80,7 +80,7 @@ do
 	local snap = prologuePlugin:getSnapshot()
 	check("正式 prologue-wait 不强锁首帧", snap.stage == "idle" and not snap.blocksPlayerControl,
 		"stage=" .. tostring(snap.stage))
-	check("正式态默认低引导关闭", not fe.contract:isAssistHintsEnabled() and not fe.contract:isRehearsal())
+	check("正式态默认开启键位引导", fe.contract:isAssistHintsEnabled() and not fe.contract:isRehearsal())
 end
 
 -- ---------------------------------------------------------------- 2. P01 4 秒睁眼唤醒与单次去重

@@ -9,6 +9,7 @@
  * 自动测试用 `setSaveFile` 指向隔离文件，损坏备份也按该路径派生，绝不碰玩家档案。
  */
 import { Content } from "Dora";
+import { roomIndexByKey } from "Script/watch/rooms";
 import { MuseumPhase, RouteTag, StoryRoute, isMuseumPhase } from "Script/watch/run";
 import { getReleaseConfig } from "Script/watch/target_types";
 
@@ -335,31 +336,20 @@ function matchesText(path: string, expected: string): boolean {
     return actual !== undefined && normalize(actual) === normalize(expected);
 }
 
-/** 按当前档案路径派生备份名：便携模式收入 saves/backups/，常规/测试模式按原路径派生；找不到空位返回空串（拒绝覆盖）。 */
-function backupPathFor(target: string, suffix: string, useBackupsDir: boolean, reuseVerified: boolean): string {
+/** 相同原件复用已校验的隔离备份；不同内容按序号保留。复制失败不允许调用方清理原件。 */
+function backupCorrupt(target: string, suffix: string, useBackupsDir: boolean): string {
+    const original = ops.load(target);
+    if (original === undefined) return "";
     const prefix = useBackupsDir ? absPath("backups/" + baseNameOf(target)) : target;
     for (let n = 1; n <= 9999; n++) {
         const candidate = prefix + suffix + (n === 1 ? "" : "." + n);
-        if (!ops.exist(candidate) || (reuseVerified && sameContent(target, candidate))) return candidate;
+        if (!ops.exist(candidate)) {
+            ensureDir(dirOf(candidate));
+            return ops.copy(target, candidate) && ops.load(candidate) === original ? candidate : "";
+        }
+        if (ops.load(candidate) === original) return candidate;
     }
     return "";
-}
-
-/**
- * 把当前档案复制到派生的损坏/未知版本备份，返回备份路径（无原件/复制失败/内容不符则空串）。
- * 备份保留的是原件字节，可能是损坏档，所以不能用 `parseSave` 校验，只校验「复制成功且内容一致」。
- */
-function backupCorrupt(target: string, suffix: string, useBackupsDir: boolean = false, reuseVerified: boolean = false): string {
-    if (!ops.exist(target)) {
-        return "";
-    }
-    const backup = backupPathFor(target, suffix, useBackupsDir, reuseVerified);
-    if (backup === "") {
-        return "";
-    }
-    if (reuseVerified && ops.exist(backup)) return sameContent(target, backup) ? backup : "";
-    ensureDir(dirOf(backup));
-    return copyVerified(target, backup) ? backup : "";
 }
 
 /** 读文本；读不到按空串处理（解析会判 corrupt）。 */
@@ -386,7 +376,7 @@ function preserveUnrecognizedFile(path: string, parse: SaveParser, useBackups: b
     const status = parse(text).status;
     if (status === "ok") return true;
     const suffix = status === "unsupported" ? ".unsupported" : ".corrupt";
-    return backupCorrupt(path, suffix, useBackups, true) !== "";
+    return backupCorrupt(path, suffix, useBackups) !== "";
 }
 
 function restoreFrom(candidate: string, target: string, keepCandidate: boolean, parse: SaveParser): boolean {
@@ -395,6 +385,39 @@ function restoreFrom(candidate: string, target: string, keepCandidate: boolean, 
     if (!copyVerified(candidate, target)) return false;
     if (!keepCandidate) ops.remove(candidate);
     return true;
+}
+
+interface RecoveryRead<T> {
+    state: T | undefined;
+    status: LoadStatus;
+    detail: string;
+    recovered: boolean;
+    backup: string;
+}
+
+/** 主件缺失时仍可读取有效恢复件；只有主件确实重建成功才报告已修复。 */
+function readRecoveryFiles<T>(
+    target: string, tmp: string, prev: string,
+    parse: (text: string) => { ok: boolean; state?: T; status: LoadStatus; reason: string }, missingDetail: string,
+): RecoveryRead<T> {
+    let status: LoadStatus = "missing";
+    let detail = missingDetail;
+    for (const path of [tmp, prev]) {
+        if (!ops.exist(path)) continue;
+        const parsed = parse(loadText(path));
+        if (parsed.ok && parsed.state !== undefined) {
+            ensureDir(dirOf(target));
+            const restored = copyVerified(path, target);
+            if (restored && path === tmp) ops.remove(tmp);
+            detail = restored ? "已从恢复文件重建主存档" : "已读取恢复文件，未能重建主存档";
+            return { state: parsed.state, status: "ok", detail, recovered: restored, backup: "" };
+        }
+        if (status === "missing") {
+            status = parsed.status;
+            detail = parsed.reason;
+        }
+    }
+    return { state: undefined, status, detail, recovered: false, backup: "" };
 }
 
 /**
@@ -409,25 +432,10 @@ export function loadSave(): LoadResult {
     const useBackups = usePortableBackupsForProfile();
     const tmp = target + ".tmp";
     const prev = prevPathFor(target, useBackups);
-    let recovered = false;
-    let recoveryDetail = "";
-
     if (!ops.exist(target)) {
-        if (restoreFrom(tmp, target, false, parseSave)) {
-            recovered = true;
-            recoveryDetail = "目标缺失，已用完整 .tmp 恢复";
-        } else if (restoreFrom(prev, target, true, parseSave)) {
-            recovered = true;
-            recoveryDetail = "目标缺失，已用完整 .prev 恢复";
-        }
-    }
-
-    if (!ops.exist(target)) {
-        return {
-            state: emptySave(), status: "missing",
-            detail: "无档案，按新档起局" + (recovered ? "（" + recoveryDetail + "）" : ""),
-            recovered, backup: "", action: "none",
-        };
+        const result = readRecoveryFiles<SaveState>(target, tmp, prev, parseSave, "无档案，按新档起局");
+        const action = result.status === "ok" ? "keep" : (result.status === "missing" ? "none" : "reset");
+        return { ...result, state: result.state ?? emptySave(), action };
     }
 
     const text = ops.load(target);
@@ -439,8 +447,8 @@ export function loadSave(): LoadResult {
         }
         return {
             state: parsed.state, status: "ok",
-            detail: parsed.reason + (recovered ? "（" + recoveryDetail + "）" : ""),
-            recovered, backup: "", action: "keep",
+            detail: parsed.reason,
+            recovered: false, backup: "", action: "keep",
         };
     }
 
@@ -476,7 +484,7 @@ export function loadSave(): LoadResult {
         state: emptySave(), status: "unsupported",
         detail: "档案版本不支持（" + parsed.reason + "），原件保留"
             + (backup !== "" ? "：" + backup : "，备份失败（原件未动）"),
-        recovered, backup, action: "reset",
+        recovered: false, backup, action: "reset",
     };
 }
 
@@ -569,14 +577,13 @@ function removeSaveFiles(target: string, useBackups: boolean): boolean {
  */
 export function resetSave(): boolean {
     const target = absPath(effectiveSaveFile());
-    if (!ops.exist(target)) {
-        return false;
+    const useBackups = usePortableBackupsForProfile();
+    const files = [target, target + ".tmp", prevPathFor(target, useBackups)].filter(path => ops.exist(path));
+    if (files.length === 0) return false;
+    for (const path of files) {
+        if (backupCorrupt(path, ".reset", useBackups) === "") return false;
     }
-    const backup = backupCorrupt(target, ".reset", usePortableBackupsForProfile());
-    if (backup === "") {
-        return false;
-    }
-    if (!removeSaveFiles(target, usePortableBackupsForProfile())) return false;
+    if (!removeSaveFiles(target, useBackups)) return false;
     if (pendingMatchesCurrent()) clearProfilePending();
     return true;
 }
@@ -598,6 +605,13 @@ export function saveSignature(state: SaveState): string {
 
 export const SESSION_VERSION = 1;
 export const SESSION_FILE = "watch-save/session.txt";
+
+export interface GateEnemySave {
+    x: number;
+    alive: boolean;
+    warnT: number;
+    fireCd: number;
+}
 
 export interface SessionSave {
     roomKey: string;
@@ -656,6 +670,10 @@ export interface SessionSave {
     playerY?: number;
     playerDepth?: number;
     gateTick?: number;
+    gateEnemies?: GateEnemySave[];
+    gateInvuln?: number;
+    gateFailCount?: number;
+    gateNeedConfirm?: boolean;
     hasBottle?: boolean;
     villagePassed?: boolean;
     /** 局中存档元数据：Unix 秒时间戳与累计游玩时长（秒），向后兼容旧档。 */
@@ -663,13 +681,7 @@ export interface SessionSave {
     playSeconds?: number;
 }
 
-export interface SessionLoadResult {
-    state: SessionSave | undefined;
-    status: LoadStatus;
-    detail: string;
-    recovered: boolean;
-    backup: string;
-}
+export interface SessionLoadResult extends RecoveryRead<SessionSave> {}
 
 export interface SaveSlotSummary {
     id: SaveSlotId;
@@ -736,9 +748,11 @@ export function formatSavedAt(ts: number): string {
     const g = globalThis as unknown as { os?: { date?: (this: void, fmt: string, t: number) => string } };
     const dateFn = g.os !== undefined ? g.os.date : undefined;
     if (typeof dateFn === "function") {
-        const s = dateFn("%Y-%m-%d %H:%M", ts);
-        if (typeof s === "string") {
-            return s;
+        try {
+            return dateFn("%Y-%m-%d %H:%M", ts);
+        } catch {
+            // 旧档时间戳可能超出平台日期范围，槽位的其他进度仍可读取。
+            return "";
         }
     }
     return "";
@@ -787,6 +801,21 @@ function parseListField(raw: string | undefined): string[] {
         }
     }
     return out;
+}
+
+function parseGateEnemies(raw: string | undefined): GateEnemySave[] | undefined {
+    if (raw === undefined) return undefined;
+    const enemies: GateEnemySave[] = [];
+    for (const item of parseListField(raw)) {
+        const fields = item.split(":");
+        if (fields.length !== 4 || (fields[1] !== "0" && fields[1] !== "1")) return undefined;
+        const x = intOf(fields[0], -1);
+        const warnT = intOf(fields[2], -1);
+        const fireCd = intOf(fields[3], -1);
+        if (x < 0 || warnT < 0 || fireCd < 0) return undefined;
+        enemies.push({ x, alive: fields[1] === "1", warnT, fireCd });
+    }
+    return enemies;
 }
 
 export function formatSession(s: SessionSave): string {
@@ -844,6 +873,11 @@ export function formatSession(s: SessionSave): string {
         "playerY=" + (s.playerY === undefined ? 0 : Math.round(s.playerY)),
         "playerDepth=" + (s.playerDepth === undefined ? 0 : Math.round(s.playerDepth)),
         "gateTick=" + Math.round(s.gateTick ?? 0),
+        "gateEnemies=" + (s.gateEnemies ?? []).map(e =>
+            [Math.round(e.x), e.alive ? 1 : 0, e.warnT, e.fireCd].join(":")).join(","),
+        "gateInvuln=" + (s.gateInvuln ?? 0),
+        "gateFailCount=" + (s.gateFailCount ?? 0),
+        "gateNeedConfirm=" + (s.gateNeedConfirm === true ? "true" : "false"),
         "hasBottle=" + (s.hasBottle === true ? "true" : "false"),
         "villagePassed=" + (s.villagePassed === true ? "true" : "false"),
         "savedAt=" + Math.round(s.savedAt !== undefined && s.savedAt > 0 ? s.savedAt : nowUnixSeconds()),
@@ -871,6 +905,9 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
     const roomKey = fields.roomKey;
     if (roomKey === undefined || roomKey === "") {
         return { ok: false, status: "corrupt", reason: "缺少 roomKey" };
+    }
+    if (roomIndexByKey(roomKey) < 0) {
+        return { ok: false, status: "unsupported", reason: "当前版本不含存档中的关卡" };
     }
     const routeRaw = fields.route ?? "";
     if (routeRaw !== "" && routeRaw !== "child" && routeRaw !== "soldier") {
@@ -957,6 +994,10 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
             playerY: intOf(fields.playerY ?? "0", 0),
             playerDepth: intOf(fields.playerDepth ?? "0", 0),
             gateTick: Math.max(0, intOf(fields.gateTick ?? "0", 0)),
+            gateEnemies: parseGateEnemies(fields.gateEnemies),
+            gateInvuln: Math.max(0, intOf(fields.gateInvuln ?? "0", 0)),
+            gateFailCount: Math.max(0, intOf(fields.gateFailCount ?? "0", 0)),
+            gateNeedConfirm: parseBoolField(fields.gateNeedConfirm, false) === true,
             hasBottle: parseBoolField(fields.hasBottle, false) === true,
             villagePassed: parseBoolField(fields.villagePassed, false) === true,
             savedAt: Math.max(0, intOf(fields.savedAt ?? "0", 0)),
@@ -970,15 +1011,7 @@ function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadRes
     const tmp = target + ".tmp";
     const prev = prevPathFor(target, useBackups);
     if (!ops.exist(target)) {
-        if (restoreFrom(tmp, target, false, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "由 .tmp 恢复局中存档", recovered: true, backup: "" };
-        }
-        if (restoreFrom(prev, target, true, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "由 .prev 恢复局中存档", recovered: true, backup: "" };
-        }
-        return { state: undefined, status: "missing", detail: "无局中存档", recovered: false, backup: "" };
+        return readRecoveryFiles<SessionSave>(target, tmp, prev, parseSession, "无局中存档");
     }
     const parsed = parseSession(loadText(target));
     if (parsed.ok && parsed.state !== undefined) {
@@ -1026,7 +1059,7 @@ function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
         { path: tmp, rec: true },
         { path: prev, rec: true },
     ];
-    let primaryStatus: LoadStatus = "missing";
+    let unreadableStatus: LoadStatus = "missing";
     let i = 0;
     for (i = 0; i < candidates.length; i++) {
         const c = candidates[i];
@@ -1048,14 +1081,10 @@ function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
                 recovered: c.rec,
             };
         }
-        if (i === 0) {
-            primaryStatus = parsed.status;
-            if (primaryStatus === "unsupported") break;
-        }
+        if (unreadableStatus === "missing") unreadableStatus = parsed.status;
+        if (!c.rec && parsed.status === "unsupported") break;
     }
-    if (primaryStatus !== "missing") {
-        empty.status = primaryStatus;
-    }
+    empty.status = unreadableStatus;
     return empty;
 }
 
@@ -1068,6 +1097,7 @@ export function loadSlot(slot: SaveSlotId): SessionLoadResult {
 }
 
 export function saveSlot(slot: SaveSlotId, state: SessionSave): boolean {
+    if (roomIndexByKey(state.roomKey) < 0) return false;
     return writeSaveFile(absPath(getSlotFile(slot)), formatSession(state), usePortableBackupsForSession(), parseSession);
 }
 
@@ -1118,7 +1148,7 @@ export function clearSession(): boolean {
     if (needsBackup) {
         for (const file of files) {
             const suffix = file.status === "ok" ? ".reset" : "." + file.status;
-            if (backupCorrupt(file.path, suffix, useBackups, true) === "") return false;
+            if (backupCorrupt(file.path, suffix, useBackups) === "") return false;
         }
     }
     return removeSaveFiles(target, useBackups);

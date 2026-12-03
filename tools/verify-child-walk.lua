@@ -118,21 +118,34 @@ tap(i, "interact")
 step(v, i, 2)
 check("4.1 拾起瓶子", v.hasBottle == true, "hasBottle=" .. tostring(v.hasBottle))
 
--- 走到能看见砖地 608 的位置，按住 F 瞄向 608 再松手
+-- 在桌前蹲下，用准星瞄向右侧砖地，松手后观察落点和拾荒者。
 moveTo(v, i, v.ox + 300, 120)
-i.aim.held = true
-step(v, i, 80)
-i.aim.held = false; i.aim.released = true
-local fired = false
-for _ = 1, 200 do
-	v:update(play.STEP, i)
-	for _, k in ipairs({ "jump", "crouch", "interact", "aim", "fire" }) do i[k].pressed = false; i[k].released = false end
-	-- 等拾荒者被引走：他走到砖地附近
-	if v.scavState == "walk" or v.scavState == "stall" then fired = true break end
-end
-check("4.2 瓶子落到砖地引开拾荒者", v.bottleLandX >= 0 or fired, string.format("land=%.0f scav=%.0f state=%s", v.bottleLandX, v.scavX, v.scavState))
-
 i.crouch.held = true
+i.aim.held = true
+local brickX = assert(v.room.brickX)
+for _ = 1, 40 do
+	v:aimAt(brickX, 2)
+	step(v, i, 1)
+end
+i.aim.held = false; i.aim.released = true
+local turnedAt
+for _ = 1, 90 do
+	step(v, i, 1)
+	if v.scavState == "turn" then turnedAt = v.scavX end
+	if turnedAt and v.scavState == "walk" and math.abs(brickX - v.scavX) < math.abs(brickX - turnedAt) then break end
+end
+local impact, impacts = nil, 0
+for _, e in ipairs(v.events) do
+	if e.name == "bottleLanded" then impact, impacts = e.data, impacts + 1 end
+end
+check("4.2 瓶子落到砖地引开拾荒者", impacts == 1 and impact.surface == "brick" and impact.heard
+	and math.abs(impact.x - brickX) < 1 and math.abs(v.bottleLandX - brickX) < 1
+	and math.abs(v.scavTargetX - brickX) < 1 and turnedAt and v.scavState == "walk"
+	and math.abs(brickX - v.scavX) < math.abs(brickX - turnedAt),
+	string.format("land=%.1f surface=%s heard=%s target=%.1f scav=%.1f state=%s",
+		v.bottleLandX, impact and impact.surface or "-", tostring(impact and impact.heard),
+		v.scavTargetX, v.scavX, v.scavState))
+
 moveTo(v, i, v.ox + 400, 220)
 step(v, i, 30)
 local footBeats = {}
@@ -152,7 +165,11 @@ check("4.5 站在暗渠口保持本房", v.player.x >= v.ox + 560 and v.player.x
     and not v.player.crouch and v.wantRoom == "", string.format("x=%.1f", v.player.x - v.ox))
 i.crouch.held = true
 step(v, i, 1)
-check("4.6 原地蹲下钻暗渠切森林", v.player.crouch and v.wantRoom == "forest", "want=" .. tostring(v.wantRoom))
+check("4.6 中道蹲下仍在院内", v.wantRoom == "")
+i.moveY = -1
+step(v, i, 50)
+i.moveY = 0
+check("4.7 蹲着向后墙钻暗渠切森林", v.player.crouch and v.wantRoom == "forest", "want=" .. tostring(v.wantRoom))
 i.crouch.held = false
 
 -- 5) 森林：树根窄洞 / 溪湾 / 林缘
@@ -199,6 +216,69 @@ for _ = 1, 220 do
 end
 check("6.3 小满单人线落下留灯结局", t.phase == "tower-end" and t.endingLines[1] == "小满" and t.endingLines[2] == "",
 	string.format("phase=%s lines=%s/%s", t.phase, t.endingLines[1], t.endingLines[2]))
+
+-- 瓶架模型、拾取提示和实际 E 输入共用同一个可用窗口。
+do
+	local sample = new(play.Play, rooms.VILLAGE_ROOM, nil, makeRun())
+	local inp = newInput()
+	local prompt = require("Script.watch.fe.adapter").deriveWorldPrompt
+	local function pickupHint()
+		local hint = prompt(sample)
+		return hint ~= nil and hint.label == "拾起瓶子"
+	end
+	local function pick()
+		tap(inp, "interact")
+		step(sample, inp, 1)
+		rel(inp, "interact")
+	end
+	sample.player.x = 145
+	sample.player.depth = -44
+	local distantHint = pickupHint()
+	pick()
+	check("7.1 远侧不可隔道取瓶", not distantHint and not sample.hasBottle)
+	sample.player.depth = 0
+	local nearHint = pickupHint()
+	pick()
+	check("7.2 瓶架前提示和拾取一致", nearHint and sample.hasBottle)
+	sample:aimAt(608, 0)
+	inp.aim.held = true
+	step(sample, inp, 18)
+	inp.aim.held, inp.aim.released = false, true
+	step(sample, inp, 1)
+	local flying = sample.bottleFly ~= nil
+	pick()
+	check("7.3 飞行中不能从空架取第二瓶", flying and not sample.hasBottle)
+	step(sample, inp, 40)
+	local landedHint = pickupHint()
+	pick()
+	check("7.4 落地余音期间无拾取提示也不可取瓶",
+		sample.bottleLandT > 0 and not landedHint and not sample.hasBottle)
+	step(sample, inp, 60)
+	local restockedHint = pickupHint()
+	pick()
+	check("7.5 补瓶后可以再次拾取", restockedHint and sample.hasBottle)
+end
+
+do
+	local inp = newInput()
+	inp.crouch.held = true
+	for _, position in ipairs({{-44, 0}, {0, 54}}) do
+		local outside = new(play.Play, rooms.FOREST_ROOM, nil, makeRun())
+		outside.player.x, outside.player.depth, outside.player.y = 340, position[1], position[2]
+		outside.dogX, outside.dogState = 390, "chase"
+		step(outside, inp, 1)
+		check("7.6 梁外及梁顶不算进洞 depth=" .. position[1] .. " y=" .. position[2],
+			outside.forestPath == "" and not outside.run.story.segments.forest_burrow
+			and outside.dogState == "chase")
+	end
+	for _, startX in ipairs({480, 940}) do
+		local trail = new(play.Play, rooms.FOREST_ROOM, nil, makeRun())
+		trail.player.x = startX
+		moveTo(trail, inp, startX + 100, 190)
+		check("7.7 蹲行能踩上凸起的林地 x=" .. startX,
+			trail.player.x > startX + 80 and trail.player.y == 22 and trail.player.onGround)
+	end
+end
 
 print(string.format("小满单人线走位：%d 通过 / %d 失败", pass, fail))
 assert(fail == 0, "小满单人线走位验收失败")

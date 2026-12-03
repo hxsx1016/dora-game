@@ -22,6 +22,7 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("handheld")
 package.loaded["watch.target"] = "handheld"
 local targetMod = require("Script.watch.target")
 targetMod.resetActiveTarget()
@@ -30,7 +31,6 @@ local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
 local playMod = require("Script.watch.play")
 local platform = require("Script.watch.platform")
-local controlsCfg = require("Script.watch.controls_config")
 local Input = require("Script.watch.input").Input
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
 local runMod = require("Script.watch.run")
@@ -167,6 +167,22 @@ gp:setSimulatedState({ rt = 0.10 })
 input:update()
 check("RT releases cleanly below 0.20", not input.fire.held and input.fire.released)
 input:consumeEdges()
+
+-- 回中时保留刚选的准星，角色随后转身才切换默认射向。
+for _, facing in ipairs({1, -1}) do
+    gp:setFrameContext(makeCtx({playerFacing = facing}), 1 / 60)
+    gp:setSimulatedState({rightX = -facing * 0.8, rightY = -0.6})
+    input:update()
+    local aimX, aimY = input.mx, input.my
+    gp:setSimulatedState({})
+    input:update()
+    check("releasing reverse aim keeps the selected angle for facing " .. facing,
+        math.abs(input.mx - aimX) < 0.01 and math.abs(input.my - aimY) < 0.01)
+    gp:setFrameContext(makeCtx({playerFacing = -facing}), 1 / 60)
+    input:update()
+    check("turning with the right stick centered aims forward for facing " .. -facing,
+        (input.mx - 420) * -facing > 0 and math.abs(input.my - 260) < 0.01)
+end
 
 -- 3. 小满 2D：内圈轻推慢走且微倾不误蹲 + 投瓶右摇杆瞄准 + B 取消投掷
 gp:setFrameContext(makeCtx({
@@ -521,7 +537,6 @@ fe:renderPlay(1 / 60, pCam, input, 1620, 1080)
 fe:renderPlay(1 / 60, pCam, input, 1280, 960)
 check("3:2 and 4:3 play & pause frames render cleanly", true)
 
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

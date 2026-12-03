@@ -60,6 +60,13 @@ function defaultOutDir() {
     return path.join(scratchRoot, "2026gamejam", "web-dist");
 }
 
+function optionValue(arg, value) {
+    if (!value?.trim() || value.startsWith("--") || value === "-h") {
+        throw new Error(`参数 ${arg} 缺少值`);
+    }
+    return value;
+}
+
 function parseArgs(argv) {
     const opts = {
         mode: "server",
@@ -71,13 +78,13 @@ function parseArgs(argv) {
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === "--mode") {
-            opts.mode = argv[++i] ?? "";
+            opts.mode = optionValue(arg, argv[++i]);
         } else if (arg === "--out-dir") {
-            opts.outDir = path.resolve(argv[++i] ?? "");
+            opts.outDir = path.resolve(optionValue(arg, argv[++i]));
         } else if (arg === "--runtime-dir") {
-            opts.runtimeDir = path.resolve(argv[++i] ?? "");
+            opts.runtimeDir = path.resolve(optionValue(arg, argv[++i]));
         } else if (arg === "--version") {
-            opts.version = argv[++i] ?? "";
+            opts.version = optionValue(arg, argv[++i]);
         } else if (arg === "--no-zip") {
             opts.zip = false;
         } else if (arg === "-h" || arg === "--help") {
@@ -102,6 +109,9 @@ function parseArgs(argv) {
             opts.version = "dev";
         }
     }
+    if (/[/\\]/.test(opts.version)) {
+        throw new Error(`版本标识不能包含路径分隔符: ${opts.version}`);
+    }
     return opts;
 }
 
@@ -114,10 +124,15 @@ function hasRuntimeMarker(dir) {
 }
 
 function resolveRuntimeDir(explicitDir) {
+    if (explicitDir) {
+        if (!hasRuntimeMarker(explicitDir)) {
+            throw new Error(`指定的 --runtime-dir 中找不到 Dora Web 运行时清单: ${explicitDir}`);
+        }
+        return explicitDir;
+    }
     const home = process.env.HOME ?? "";
     const doraApp = process.env.DORA_APP ?? "";
     const candidates = [
-        explicitDir,
         process.env.DORA_WEB_RUNTIME_DIR,
         doraApp ? path.join(doraApp, "Contents/Resources/www/web-player") : "",
         doraApp ? path.join(doraApp, "usr/share/dora-ssr/Assets/www/web-player") : "",
@@ -160,8 +175,11 @@ function loadAndVerifyRuntime(runtimeDir) {
     }
     const runtimeIndex = JSON.parse(dec(files["runtime.json"]));
     for (const [name, data] of Object.entries(files)) {
+        if (name === "runtime.json") continue;
         const meta = runtimeIndex.files?.[name];
-        if (!meta) continue;
+        if (!meta) {
+            throw new Error(`运行时清单缺少文件记录: ${name}`);
+        }
         if (data.length !== meta.size) {
             throw new Error(`运行时文件大小不符 ${name}: ${data.length} != ${meta.size}`);
         }
@@ -271,13 +289,16 @@ function collectGameFiles() {
     out["Script/watch/target.lua"] = enc(
         [
             "local ____exports = {}",
-            'local ____target = require("Script.watch.targets.web.index").TARGET',
+            "local ____target",
             "function ____exports.resolveTargetId()",
             '\treturn "web"',
             "end",
             "function ____exports.resetActiveTarget()",
             "end",
             "function ____exports.getActiveTarget()",
+            "\tif not ____target then",
+            '\t\t____target = require("Script.watch.targets.web.index").TARGET',
+            "\tend",
             "\treturn ____target",
             "end",
             "return ____exports",
@@ -657,6 +678,16 @@ function buildIndexHtml(format, version) {
 `;
 }
 
+/** 游戏用 Dora Content 写文件；让两个 Web 包的用户目录在写入、改名及删除后自动同步。 */
+function enableSavePersistence(bytes) {
+    const runtime = dec(bytes);
+    const mount = "fileSystem.mount(module.IDBFS,{},";
+    if (runtime.split(mount).length !== 3) {
+        throw new Error("Dora Web 运行时的静态包与离线包存档挂载点已变化");
+    }
+    return enc(runtime.replaceAll(mount, "fileSystem.mount(module.IDBFS,{autoPersist:true},"));
+}
+
 /** 适配离线 HTML 模式的 dora-player-runtime.js 音频路径定位钩子（与 Dora Web IDE 官方一致）。 */
 function patchRuntimeForHtml(bytes) {
     let text = dec(bytes);
@@ -800,6 +831,7 @@ const HTML_LOADER_FN = `async function(config) {
 
 function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, gameFiles, version) {
     const files = { ...runtimeFiles, ...brandIcons };
+    files["dora-player-runtime.js"] = enableSavePersistence(runtimeFiles["dora-player-runtime.js"]);
     files["LICENSE"] = fs.readFileSync(path.join(PROJECT, "LICENSE"));
     files["LICENSE-ASSETS.md"] = fs.readFileSync(path.join(PROJECT, "LICENSE-ASSETS.md"));
     files["index.html"] = enc(buildIndexHtml("server", version));

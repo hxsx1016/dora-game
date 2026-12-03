@@ -22,13 +22,13 @@ do
 	end
 end
 
+local testStorage <close> = require("tools.test-storage")("web-adapt")
 package.loaded["watch.target"] = "web"
 local targetMod = require("Script.watch.target")
 targetMod.resetActiveTarget()
 
 local new = require("lualib_bundle").__TS__New
 local platform = require("Script.watch.platform")
-local controlsCfg = require("Script.watch.controls_config")
 local Input = require("Script.watch.input").Input
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")
@@ -92,6 +92,11 @@ inp:markKeyboardActivity()
 check("kbm hides touch controls on landscape auto", inp.inputMode == "kbm" and not inp:shouldShowTouchControls())
 inp:setInputMode("touch")
 check("touch shows controls immediately on auto", inp.inputMode == "touch" and inp:shouldShowTouchControls())
+root:emit("KeyDown", "Return")
+root:emit("KeyUp", "Return")
+inp:update(1 / 60)
+check("quick keyboard confirm switches auto mode from touch to kbm", inp.inputMode == "kbm" and inp.navConfirm)
+inp:setInputMode("touch")
 check("modePref cycles auto -> kbm -> touch -> gamepad -> auto",
 	inp:cycleModePref(1) == "kbm"
 	and inp:cycleModePref(1) == "touch"
@@ -139,10 +144,11 @@ check("portrait menu exposes handheld D-pad, confirm, back & mute",
 	and hasId(titleSummary.buttonIds, "nav_back")
 	and hasId(titleSummary.buttonIds, "mute"))
 
--- 竖屏掌机「下」钮可驱动 navDown
+-- 竖屏掌机「下」钮可驱动 navDown（ctxTitle.buttons 为逻辑叠加坐标，需乘 portraitScale 换算回视口坐标）
 local navDownBtn = findBtn(ctxTitle, "nav_down")
-router:injectTouch("began", 1, navDownBtn.x, navDownBtn.y, false)
-router:injectTouch("ended", 1, navDownBtn.x, navDownBtn.y, false)
+local psPort = vpPort.portraitScale or 1
+router:injectTouch("began", 1, navDownBtn.x * psPort, navDownBtn.y * psPort, false)
+router:injectTouch("ended", 1, navDownBtn.x * psPort, navDownBtn.y * psPort, false)
 inp:update()
 check("portrait handheld D-pad down emits navDown", inp.navDown)
 inp:consumeEdges()
@@ -295,7 +301,6 @@ fe.screen = "controls"
 fe:renderMenu(1 / 60, inp, 1280, 720)
 check("touch controls guide page renders cleanly", true)
 
-controlsCfg.saveControlSettings(controlsCfg.defaultControlSettings())
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

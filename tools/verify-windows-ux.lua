@@ -12,6 +12,7 @@ local Path = Dora.Path
 local Vec2 = Dora.Vec2
 local new = require("lualib_bundle").__TS__New
 
+local testStorage <close> = require("tools.test-storage")("windows-ux")
 package.loaded["watch.target"] = "windows"
 require("Script.watch.target").resetActiveTarget()
 
@@ -50,6 +51,34 @@ do
 	check("settings persists assistHints=false & crouchToggle=true",
 		loaded1.assistHints == false and loaded1.crouchToggle == true)
 
+	-- 主文件截断时仍有上次写完的临时件；有效主文件优先于过期的临时件。
+	local temp = tmpFile .. ".tmp"
+	local raw = "assistHints=0\r\nmasterVol=0.35\r\n"
+	assert(Content:save(temp, raw) and Content:save(tmpFile, ""))
+	local recovered = ctrlCfg.loadControlSettings()
+	check("empty primary recovers previous settings from tmp", not recovered.assistHints and math.abs(recovered.masterVol - 0.35) < 0.001)
+	assert(Content:save(tmpFile, "masterVol=0.6\n"))
+	check("valid primary wins over stale temporary settings", math.abs(ctrlCfg.loadControlSettings().masterVol - 0.6) < 0.001)
+	assert(Content:remove(temp) and Content:mkdir(temp))
+	ctrlCfg.saveControlSettings(def)
+	check("failed staging leaves the current settings intact", Content:load(tmpFile) == "masterVol=0.6\n" and Content:isdir(temp))
+	assert(Content:remove(temp))
+	ctrlCfg.saveControlSettings(recovered)
+	check("saving succeeds after staging becomes writable", math.abs(ctrlCfg.loadControlSettings().masterVol - 0.35) < 0.001)
+
+	assert(Content:remove(tmpFile) and Content:save(temp, raw))
+	local pending = ctrlCfg.loadControlSettings()
+	pending.masterVol = 0.45
+	ctrlCfg.saveControlSettings(pending)
+	local updated = ctrlCfg.loadControlSettings()
+	check("a recovered config can be updated and committed", not updated.assistHints and math.abs(updated.masterVol - 0.45) < 0.001 and not Content:exist(temp))
+	-- 手工编辑或截断留下的空值、拼写错误，不应覆盖该键最后一次有效的值。
+	assert(Content:save(tmpFile, "assistHints=1\nassistHints=tru\naimAssist=\nhaptics=false\nhaptics=bad\n"
+		.. "layout=nintendo\ngamepadLayout=unknown\nmasterVol=0.35\nmasterVol=  \nmuted=true\n"))
+	local edited = ctrlCfg.loadControlSettings()
+	check("malformed settings preserve defaults and earlier valid values",
+		edited.assistHints and edited.aimAssist and not edited.haptics and edited.gamepadLayout == "nintendo"
+		and math.abs(edited.masterVol - 0.35) < 0.001 and edited.muted)
 	ctrlCfg.setControlSettingsFile("")
 	pcall(function() Content:remove(tmpFile) end)
 end
@@ -103,6 +132,17 @@ do
 	-- 下一帧补发 uiReleased
 	inp:update(1 / 60)
 	check("next frame emits deferred uiReleased=true & uiHeld=false", inp.uiReleased and not inp.uiHeld)
+
+	-- 对话／工台／换弹盘直接读取输入采样，标题菜单的按键缓存不能替代这里的确认。
+	for _, key in ipairs({"Return", "Space", "E"}) do
+		root:emit("KeyDown", key)
+		root:emit("KeyUp", key)
+		inp:update(1 / 60)
+		check("quick " .. key .. " confirms the crafting and reload panels", inp.craftConfirm and inp.reloadConfirm)
+		check("quick " .. key .. " respects navigation key bindings", inp.navConfirm == (key ~= "E"))
+		inp:update(1 / 60)
+		check("quick " .. key .. " is consumed once", not inp.navConfirm and not inp.craftConfirm and not inp.reloadConfirm)
+	end
 
 	-- 滚轮导航测试
 	pointerChild:emit("MouseWheel", Vec2(0, -1))
@@ -292,6 +332,16 @@ do
 	check("2nd WindowClose focuses quit item in pause menu", fe.menus.pauseSelected == 7, tostring(fe.menus.pauseSelected))
 	check("2nd WindowClose toast shows remaining count", fe:getToastText():find("2", 1, true) ~= nil)
 
+	fe.menus:openChapters(0) -- 局内暂停页打开章节浏览。
+	fe.screen = "chapters"
+	Dora.emit("AppEvent", "WindowClose", 1)
+	check("WindowClose from paused chapters retains run and focuses pause quit",
+		fe.screen == "play" and hook.getPlay() == p0 and p0.paused and fe.menus.pauseSelected == 7)
+	fe.menus:openChapters() -- 标题入口没有进行中的章节浏览。
+	fe.screen = "chapters"
+	Dora.emit("AppEvent", "WindowClose", 1)
+	check("WindowClose from title chapters returns to title", fe.screen == "title")
+
 	-- 切回标题页并测试 WindowClose 聚焦标题页退出项（6 项无续读时 quit 为索引 5）
 	p0.paused = false
 	fe.screen = "title"
@@ -299,6 +349,22 @@ do
 	fe.menus.selected = 0
 	Dora.emit("AppEvent", "WindowClose", 3)
 	check("3rd WindowClose on title focuses quit item (index 5)", fe.menus.selected == 5, tostring(fe.menus.selected))
+
+	hook.jumpRoom("escort3")
+	local bench = hook.getPlay()
+	bench.player.x, bench.run.inventory.wood = bench.room.minX + 530, 2
+	local function tap(key)
+		appRoot:emit("KeyDown", key)
+		appRoot:emit("KeyUp", key)
+		scheduler:update(1 / 60)
+	end
+	tap("E")
+	check("opening the bench with E preserves the recipe choice",
+		bench.craftBench.active and bench.run.inventory.wood == 2 and bench.run.story.craftedWeapon == "",
+		string.format("active=%s wood=%d crafted=%s", bench.craftBench.active, bench.run.inventory.wood, bench.run.story.craftedWeapon))
+	tap("Return")
+	check("a separate quick confirmation crafts the selected recipe once",
+		bench.run.inventory.wood == 0 and bench.run.story.craftedWeapon == "guide_lantern_gun")
 
 	appRoot:removeFromParent()
 end

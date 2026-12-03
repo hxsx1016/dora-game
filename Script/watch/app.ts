@@ -1,7 +1,8 @@
 import { App, Cache, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { ROOMS } from "Script/watch/rooms";
+import { CULVERT, CULVERT_WALLS, ROOMS, TOWER_DESK, roomIndexByKey } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
+import { ACTOR_DEPTH_HALF, overlapsDepth } from "Script/watch/depth";
 import { Play } from "Script/watch/play";
 import { STEP, StepClock } from "Script/watch/clock";
 import { InputMode, InputModePref, saveControlSettings } from "Script/watch/controls_config";
@@ -21,7 +22,7 @@ import { createRun, createStoryTalents, normalizeLegacyTalent, RunSource, RunSta
 import {
     emptySave, loadSave, saveSave, SaveState, setSaveFile, getSaveFile,
     markProfilePending, flushProfile as flushSaveProfile, clearProfilePending, profilePending,
-    SessionSave, SaveSlotId, loadSession, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
+    SessionSave, SaveSlotId, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
     listSaveSlots, loadSlot, saveSlot, deleteSlot, nowUnixSeconds,
 } from "Script/watch/save";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
@@ -47,7 +48,12 @@ let appClock = 0;
 let lastBackPressClock = -10;
 let runPlaySeconds = 0;
 let autosaveTimer = 0;
+const AUTOSAVE_INTERVAL_AFTER_WRITE = 2.5;
 let autosaveCooldown = 0;
+let autosaveRetryAt = 0;
+let profileRetryAt = 0;
+// 当前房间完成后尝试清理自动档；成功后停止探测，失败时记录下一次允许重试的时间。
+let finishedAutosaveRetryAt: number | undefined = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
 let lastAppliedIdle: boolean | undefined;
@@ -137,9 +143,9 @@ function slotDisplayName(slot: SaveSlotId): string {
     return "档案三";
 }
 
-function quitGame(): void {
+function quitGame(saveBeforeQuit: boolean = true): void {
     flushProfile();
-    saveCurrentSession();
+    if (saveBeforeQuit) saveCurrentSession();
     if (input !== undefined && isDesktopNative()) {
         try {
             input.settings.fullscreen = App.fullScreen;
@@ -222,8 +228,7 @@ function handleBackButton(): void {
             return;
         }
         play.paused = true;
-        play.aimHold = 0;
-        play.bottleAimX = -1;
+        play.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
         input?.clearTransient(true);
@@ -244,6 +249,9 @@ function handleWindowClose(nativeCount?: number): void {
     }
 
     const remain = Math.max(1, WINDOW_CLOSE_FORCE_COUNT - count);
+    if (fe.screen === "chapters" && fe.menus.isChoosingChapterFromPause() && play?.paused) {
+        fe.screen = "play";
+    }
     if (fe.screen === "splash") {
         fe.menus.resetSplash();
         fe.screen = "title";
@@ -260,14 +268,13 @@ function handleWindowClose(nativeCount?: number): void {
                 play.closeCraftBench();
             }
             play.paused = true;
-            play.aimHold = 0;
-            play.bottleAimX = -1;
-            saveCurrentSession();
+            play.cancelBottleAim(input);
+            const saved = saveCurrentSession();
             fe.menus.openPause();
             fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
             input?.clearTransient(true);
             syncPowerMode();
-            fe.showToast("已暂歇并自动存档 · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
+            fe.showToast((saved ? "已暂歇并自动存档" : "已暂歇") + " · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
             return;
         }
         fe.menus.focusQuit("play");
@@ -288,7 +295,11 @@ function handleWindowClose(nativeCount?: number): void {
 }
 
 function canSaveSession(): boolean {
-    if (play === undefined || storyRun === undefined) {
+    if (fe === undefined || play === undefined || storyRun === undefined) {
+        return false;
+    }
+    const pausedChapters = fe.screen === "chapters" && play.paused && fe.menus.isChoosingChapterFromPause();
+    if (fe.screen !== "play" && !pausedChapters) {
         return false;
     }
     if (storyRun.source !== "official" || play.run.finished) {
@@ -300,27 +311,17 @@ function canSaveSession(): boolean {
     return true;
 }
 
-function refreshTitleSessionFlag(): void {
-    if (fe !== undefined) {
-        const has = hasSessionSave();
-        fe.menus.hasSession = has;
-        if (has) {
-            const loaded = loadSession();
-            fe.menus.setSessionRoomKey(loaded.status === "ok" && loaded.state !== undefined ? loaded.state.roomKey : "");
-        } else {
-            fe.menus.setSessionRoomKey("");
-        }
-        fe.menus.refreshSaveSlots();
-    }
-}
-
 /** 清档成功后才能创建新局，失败时把重试留给玩家。 */
-function clearSessionForRestart(): boolean {
+function clearSessionForRestart(profileSaved: boolean = flushProfile()): boolean {
+    if (!profileSaved) {
+        fe?.showToast("档案保存失败，已保留自动存档", 3.0);
+        return false;
+    }
     if (!clearSession()) {
         fe?.showToast("清理自动存档失败，请检查目录写权限后重试", 3.0);
         return false;
     }
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     return true;
 }
 
@@ -367,12 +368,13 @@ function saveCurrentSession(): boolean {
     }
     const ok = saveSession(snap);
     play.sessionDirty = !ok;
+    autosaveRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (ok) {
         autosaveTimer = 0;
-        autosaveCooldown = 2.5;
+        autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE;
         lastAutosaveSig = sessionMilestoneSignature(play);
     }
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     return ok;
 }
 
@@ -386,7 +388,7 @@ function saveToManualSlot(slot: SaveSlotId): boolean {
         return false;
     }
     const ok = saveSlot(slot, snap);
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     if (ok) {
         fe?.showToast("已保存至" + slotDisplayName(slot), 2.0);
     } else {
@@ -397,7 +399,7 @@ function saveToManualSlot(slot: SaveSlotId): boolean {
 
 function deleteSaveSlotById(slot: SaveSlotId): boolean {
     const ok = deleteSlot(slot);
-    refreshTitleSessionFlag();
+    fe?.menus.refreshSaveSlots();
     fe?.showToast(ok ? ("已删除" + slotDisplayName(slot)) : "删除存档失败", 2.0);
     return ok;
 }
@@ -416,17 +418,18 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
     }
     const res = loadSlot(slot);
     if (res.status !== "ok" || res.state === undefined) {
-        refreshTitleSessionFlag();
+        fe?.menus.refreshSaveSlots();
         return undefined;
     }
     const s: SessionSave = res.state;
     const idx = roomIndexByKey(s.roomKey);
-    if (ROOMS[idx].key !== s.roomKey) {
+    if (idx < 0) {
         return undefined;
     }
+    autosaveRetryAt = 0;
     runPlaySeconds = Math.max(0, s.playSeconds ?? 0);
     autosaveTimer = 0;
-    autosaveCooldown = 2.5;
+    autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE;
     lastAutosaveSig = "";
     storyRun = createRun(s.seed, "official", profile);
     storyRun.checkpoint = s.checkpoint;
@@ -541,12 +544,33 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
         if (s.playerX !== undefined && s.playerX >= 0) {
             cur.player.x = Math.max(cur.room.minX + 16, Math.min(cur.room.maxX - 16, s.playerX));
             cur.player.y = Math.max(0, s.playerY ?? 0);
+            // 旧版在值夜桌内部落盘的坐标要退回桌沿，才能恢复水平移动。
+            if (cur.room.key === "tower" && cur.player.y < TOWER_DESK.h) {
+                const deskLeft = cur.ox + TOWER_DESK.x;
+                const half = cur.player.w / 2;
+                if (cur.player.x + half > deskLeft && cur.player.x - half < deskLeft + TOWER_DESK.w) {
+                    cur.player.x = deskLeft - half;
+                }
+            }
             if (cur.room.depth !== undefined && s.playerDepth !== undefined) {
                 cur.player.depth = Math.max(cur.room.depth.min, Math.min(cur.room.depth.max, s.playerDepth));
             }
+            if (cur.room.key === "village") {
+                // 暗渠侧壁占用旧版空地。只把与墙体相交的角色退到渠前，保留原有横坐标。
+                const p = cur.player;
+                for (const wall of CULVERT_WALLS) {
+                    const left = cur.ox + wall.x;
+                    if (p.x + p.w / 2 > left && p.x - p.w / 2 < left + wall.w
+                        && p.y < wall.y + wall.h && p.y + p.h > wall.y
+                        && overlapsDepth(p.depth, wall.depth, ACTOR_DEPTH_HALF)) {
+                        p.depth = CULVERT.front - ACTOR_DEPTH_HALF;
+                        break;
+                    }
+                }
+            }
         }
-        if (cur.room.key === "gate" && s.gateTick !== undefined && s.gateTick > 0) {
-            cur.gateTick = s.gateTick;
+        if (cur.room.key === "gate") {
+            cur.restoreGateSession(s);
         }
         if (cur.room.key === "village") {
             if (s.hasBottle === true) cur.hasBottle = true;
@@ -584,7 +608,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     if (startScreen === "splash") {
         fe.menus.resetSplash();
     }
-    refreshTitleSessionFlag();
+    fe.menus.refreshSaveSlots();
     fe.setVisible(true);
 
     input = new Input();
@@ -708,8 +732,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             input?.clearTransient(true);
             if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused && !play.escortFailed) {
                 play.paused = true;
-                play.aimHold = 0;
-                play.bottleAimX = -1;
+                play.cancelBottleAim(input);
                 fe.menus.openPause();
             }
             if (fe !== undefined) {
@@ -767,17 +790,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             }
         },
         jumpRoom: (keyOrIdx: string | number) => {
-            let idx = -1;
-            if (typeof keyOrIdx === "number") {
-                idx = keyOrIdx;
-            } else {
-                let k = 0;
-                for (k = 0; k < ROOMS.length; k++) {
-                    if (ROOMS[k].key === keyOrIdx) {
-                        idx = k;
-                    }
-                }
-            }
+            const idx = typeof keyOrIdx === "number" ? keyOrIdx : roomIndexByKey(keyOrIdx);
             if (idx >= 0 && idx < ROOMS.length) {
                 enterPlayRoom(idx, "debug");
             }
@@ -810,18 +823,18 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             profile = loaded.state;
             profileStatus = loaded.status;
             profileDetail = loaded.detail;
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
         },
         useTestSession: (name: string) => {
             setSessionFile(name);
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
         },
         getSessionFile,
         hasSessionSave,
         saveSessionNow: () => saveCurrentSession(),
         clearSessionNow: () => {
             const ok = clearSession();
-            refreshTitleSessionFlag();
+            fe?.menus.refreshSaveSlots();
             return ok;
         },
         continueStory: () => continueOfficialStory(),
@@ -892,27 +905,36 @@ function flushProfile(): boolean {
         markProfilePending(profile);
     }
     const ok = flushSaveProfile();
+    profileRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (!ok && cur !== undefined) {
         cur.archiveDirty = true;
     }
     return ok;
 }
 
+function flushProfileOnFrame(): boolean {
+    if (profilePending() && appClock < profileRetryAt) return false;
+    return flushProfile();
+}
+
+function clearFinishedAutosave(p: Play): void {
+    if (p.run.source !== "official" || !p.run.finished || finishedAutosaveRetryAt === undefined
+        || appClock < finishedAutosaveRetryAt) return;
+    if (hasSessionSave()) {
+        if (!clearSession()) {
+            finishedAutosaveRetryAt = appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
+            return;
+        }
+        fe?.menus.refreshSaveSlots();
+    }
+    finishedAutosaveRetryAt = undefined;
+}
+
 /** 正式开局的落点：馆内中途退出过就从同一步续读，否则照常从序章起。 */
 function officialStartIndex(): number {
     const mp = profile.museumPhase;
     const inMuseum = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
-    return inMuseum ? roomIndexByKey("museum") : 0;
-}
-
-function roomIndexByKey(key: string): number {
-    let i = 0;
-    for (i = 0; i < ROOMS.length; i++) {
-        if (ROOMS[i].key === key) {
-            return i;
-        }
-    }
-    return 0;
+    return inMuseum ? Math.max(0, roomIndexByKey("museum")) : 0;
 }
 
 export function applyChapterPreviewRoute(targetRun: RunState, roomKey: string, routeOverride?: "child" | "soldier"): void {
@@ -958,6 +980,8 @@ function enterPlayRoom(idx: number, source: RunSource = "debug", fresh = false, 
     if (fresh || source === "chapter" || storyRun === undefined) {
         storyRun = createRun(seedOverride ?? (source === "debug" ? 20261124 : randomRunSeed()), source, profile);
         if (fresh || source === "official") {
+            autosaveRetryAt = 0;
+            autosaveCooldown = 0;
             runPlaySeconds = 0;
             autosaveTimer = 0;
             lastAutosaveSig = "";
@@ -1102,7 +1126,7 @@ function tick(frameDt: number): void {
         } else if (rel !== undefined && rel.migratedFrom !== undefined && rel.migratedFrom !== "") {
             fe.showToast("已自动迁移旧存档至 saves 目录", 3.5);
         } else if (profileStatus === "corrupt" || profileStatus === "unsupported") {
-            fe.showToast("主档案异常，原件已备份至 backups 目录", 4.5);
+            fe.showToast(profileStatus === "unsupported" ? "主档案版本不兼容" : "主档案损坏", 4.5);
         }
     }
     if (input.artifactTogglePressed) {
@@ -1114,8 +1138,7 @@ function tick(frameDt: number): void {
     }
     if (input.bottleCanceled && play !== undefined) {
         input.bottleCanceled = false;
-        play.aimHold = 0;
-        play.bottleAimX = -1;
+        play.cancelBottleAim(input);
     }
 
     if (fe !== undefined && fe.screen === "play" && play !== undefined && !play.paused
@@ -1144,6 +1167,7 @@ function ensurePlay(resume?: { checkpoint: number }): void {
     if (storyRun === undefined) {
         storyRun = createRun(20261124, "debug", profile);
     }
+    finishedAutosaveRetryAt = 0;
     play = new Play(ROOMS[current], resume, storyRun);
     registerPlay();
     clock.reset();
@@ -1159,21 +1183,15 @@ function applyRoomTransition(p: Play): boolean {
     }
     const key = p.wantRoom;
     p.wantRoom = "";
-    let idx = -1;
-    let j = 0;
-    for (j = 0; j < ROOMS.length; j++) {
-        if (ROOMS[j].key === key) {
-            idx = j;
-        }
-    }
+    const idx = roomIndexByKey(key);
     if (idx < 0) {
         return false;
     }
     // 换实例前先取走旧队列，再接到新实例队首；前端下一帧仍能拿到切房这一条 roomChange。
     // adoptEvents 会丢掉旧房间的 knock，避免跨出口同拍按 E 时在新房重播旧房敲声。
     // 切房同拍：旧实例的档案变化先落盘；失败则留 profileDirty，由后续帧重试。
-    flushProfile();
-    if (p.restartStory && storyRun?.source === "official" && !clearSessionForRestart()) {
+    const profileSaved = flushProfile();
+    if (p.restartStory && storyRun?.source === "official" && !clearSessionForRestart(profileSaved)) {
         p.restartStory = false;
         if (fe !== undefined) {
             fe.menus.openEpilogue(p.storyRoute === "soldier" ? "reunion" : "lamp", profile.childCleared && profile.soldierCleared);
@@ -1212,6 +1230,11 @@ function tickFrontend(frameDt: number): void {
 
     // 1. 序幕 / 标题 / 章节直达 / 操作图鉴
     if (fe.screen !== "play") {
+        const retryCleanup = (finishedAutosaveRetryAt ?? 0) > 0;
+        const resumeCleanup = profilePending() ? flushProfileOnFrame() : retryCleanup;
+        if (resumeCleanup && play !== undefined) {
+            clearFinishedAutosave(play);
+        }
         const act = fe.renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH);
         input.consumeEdges();
         if (act.type === "splashDone") {
@@ -1224,7 +1247,11 @@ function tickFrontend(frameDt: number): void {
         } else if (act.type === "start" || act.type === "replayStory") {
             if (clearSessionForRestart()) enterPlayRoom(officialStartIndex(), "official", true);
         } else if (act.type === "jump" && act.roomIndex !== undefined) {
-            enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
+            if (play?.sessionDirty && !act.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
+                fe.menus.confirmUnsavedExit(act);
+            } else {
+                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
+            }
         } else if (act.type === "openChapters") {
             fe.menus.openChapters();
             fe.screen = "chapters";
@@ -1366,11 +1393,8 @@ function tickFrontend(frameDt: number): void {
         }
         const towerMouseContinue = input.inputMode !== "gamepad" && (input.uiPressed || input.fire.pressed);
         if (p.towerEndReady() && (input.interact.pressed || input.retry.pressed || input.retryTapPressed || towerMouseContinue)) {
-            flushProfile();
-            if (p.run.source === "official" && hasSessionSave()) {
-                clearSession();
-                refreshTitleSessionFlag();
-            }
+            const profileSaved = flushProfile();
+            if (profileSaved) clearFinishedAutosave(p);
             fe.audio.stopRoomTransient();
             fe.menus.openEpilogue(
                 p.storyRoute === "soldier" ? "reunion" : "lamp",
@@ -1396,8 +1420,7 @@ function tickFrontend(frameDt: number): void {
     }
     if (!p.paused && !p.escortFailed && input.pause.pressed) {
         p.paused = true;
-        p.aimHold = 0;
-        p.bottleAimX = -1;
+        p.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
         fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
@@ -1422,7 +1445,7 @@ function tickFrontend(frameDt: number): void {
         } else if (pauseAct.type === "openChapters") {
             fe.audio.stopRoomTransient();
             fe.audio.setPaused(false);
-            fe.menus.openChapters(current);
+            fe.menus.openChapters(current, p.storyRoute);
             fe.screen = "chapters";
         } else if (pauseAct.type === "toggleFullscreen") {
             toggleFullscreen();
@@ -1436,15 +1459,18 @@ function tickFrontend(frameDt: number): void {
             }
         } else if (pauseAct.type === "deleteSlot" && pauseAct.slot !== undefined) {
             deleteSaveSlotById(pauseAct.slot);
-        } else if (pauseAct.type === "quit") {
-            quitGame();
-        } else if (pauseAct.type === "toTitle") {
-            saveCurrentSession();
-            refreshTitleSessionFlag();
-            fe.audio.stopRoomTransient();
-            trimUnusedCache();
-            fe.menus.resetInput();
-            fe.screen = "title";
+        } else if (pauseAct.type === "quit" || pauseAct.type === "toTitle") {
+            if (!pauseAct.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
+                fe.menus.confirmUnsavedExit(pauseAct);
+            } else if (pauseAct.type === "quit") {
+                quitGame(false);
+            } else {
+                fe.menus.refreshSaveSlots();
+                fe.audio.stopRoomTransient();
+                trimUnusedCache();
+                fe.menus.resetInput();
+                fe.screen = "title";
+            }
         }
         return;
     }
@@ -1499,7 +1525,7 @@ function tickFrontend(frameDt: number): void {
     }
 
     // 档案变化（正式通关、井口取器）在下一个渲染帧落盘；写失败保留旧文件，下次再试。
-    flushProfile();
+    const profileSaved = flushProfileOnFrame();
     if (p.run.source === "official" && !p.paused && !p.run.finished) {
         runPlaySeconds += Math.min(0.1, Math.max(0, frameDt));
         autosaveTimer += Math.min(0.1, Math.max(0, frameDt));
@@ -1507,11 +1533,10 @@ function tickFrontend(frameDt: number): void {
             autosaveCooldown = Math.max(0, autosaveCooldown - frameDt);
         }
     }
-    if (p.run.finished && p.run.source === "official" && hasSessionSave()) {
-        clearSession();
-        refreshTitleSessionFlag();
+    if (p.run.finished) {
+        if (profileSaved) clearFinishedAutosave(p);
     } else if (p.sessionDirty) {
-        saveCurrentSession();
+        if (appClock >= autosaveRetryAt) saveCurrentSession();
     } else if (canSaveSession() && autosaveCooldown <= 0) {
         const sig = sessionMilestoneSignature(p);
         if (lastAutosaveSig === "") {

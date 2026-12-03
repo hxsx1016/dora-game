@@ -117,7 +117,7 @@ do
 	end
 	local orderOk = (#list >= #expectedIds and cursor == #expectedIds + 1)
 	check("1.1 默认构造按优先级注册 7 枚 M1 插件", orderOk, "count=" .. tostring(#list))
-	check("1.2 默认低引导关闭", not fe.contract:isAssistHintsEnabled() and not fe.contract:isRehearsal())
+	check("1.2 默认开启键位引导", fe.contract:isAssistHintsEnabled() and not fe.contract:isRehearsal())
 
 	local p = new(play.Play, rooms.PROLOGUE_ROOM)
 	fe:bindPlay(p, 1280, 720)

@@ -38,6 +38,36 @@ local function freshGranary()
     return enter(run, rooms.ESCORT2_ROOM)
 end
 
+-- 满包停留时每件物品只提示一次，离开可再次提示，原地腾出格位也能拾取。
+do
+    local p = freshGranary()
+    p.pickups = {
+        {id = "spare_a", kind = "ammo", x = 180, y = 0, depth = 0, label = "备用弹包"},
+        {id = "spare_b", kind = "ammo", x = 215, y = 0, depth = 0, label = "备用弹包"},
+    }
+    p.inventory.ammo = 1
+    local function countEvents(name)
+        local count = 0
+        for _, event in ipairs(p:drainEvents()) do
+            if event.name == name then count = count + 1 end
+        end
+        return count
+    end
+    for _ = 1, 60 do at(p, 195) end
+    local rejected = countEvents("pickupRejected")
+    assert(rejected == 2, "两件物品在满包停留期间的提示次数：" .. rejected)
+    at(p, 150)
+    at(p, 195)
+    assert(countEvents("pickupRejected") == 1, "只给重新进入拾取范围的物品再次提示")
+    p.inventory.ammo = 0
+    at(p, 195)
+    assert(p.run.taken.spare_a and not p.run.taken.spare_b and countEvents("pickup") == 1,
+        "原地腾出一格立即拾取一件")
+    p.inventory.ammo = 0
+    at(p, 195)
+    assert(p.run.taken.spare_b and countEvents("pickup") == 1, "第二件仍在原地可拾")
+end
+
 local first = freshGranary()
 visitSpots(first, "第一局", 3)
 local second = freshGranary()

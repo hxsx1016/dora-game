@@ -10,6 +10,7 @@
 
 import { App, Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { ROOMS } from "Script/watch/rooms";
+import type { StoryRoute } from "Script/watch/run";
 import { Input } from "Script/watch/input";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import {
@@ -77,6 +78,7 @@ export interface MenuAction {
         | "backPause"
         | "toggleFullscreen"
         | "quit";
+    discardUnsaved?: boolean;
     roomIndex?: number;
     route?: "child" | "soldier";
     slot?: SaveSlotId;
@@ -231,6 +233,8 @@ export class MenuRenderer {
     private pauseShowControls = false;
     private pauseShowSettings = false;
     private pauseShowSaves = false;
+    private unsavedExit?: MenuAction;
+    private unsavedExitSel = 1;
     private titleConfirmNewGame = false;
     private titleConfirmSel = 1;
     private saveConfirmKind: "" | "overwrite" | "delete" = "";
@@ -266,6 +270,7 @@ export class MenuRenderer {
             }
             this.titleConfirmNewGame = false;
         } else if (screen === "play") {
+            this.unsavedExit = undefined;
             this.pauseShowControls = false;
             this.pauseShowSettings = false;
             this.pauseShowSaves = false;
@@ -303,6 +308,9 @@ export class MenuRenderer {
 
     refreshSaveSlots(): void {
         this.saveSlots = listSaveSlots();
+        const auto = this.saveSlots[0];
+        this.hasSession = auto.exists;
+        this.setSessionRoomKey(auto.roomKey);
     }
 
     openSaves(fromPause: boolean = false): void {
@@ -331,9 +339,15 @@ export class MenuRenderer {
         this.resetInput();
     }
 
-    openChapters(roomIndex?: number): void {
+    isChoosingChapterFromPause(): boolean {
+        return this.chaptersFromPause;
+    }
+
+    openChapters(roomIndex?: number, route: StoryRoute = ""): void {
+        this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
-        this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex));
+        this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
+            && (chapter.route === undefined || route === "" || chapter.route === route)));
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
         this.pauseShowSaves = false;
@@ -341,7 +355,14 @@ export class MenuRenderer {
         this.resetInput();
     }
 
+    confirmUnsavedExit(action: MenuAction): void {
+        this.unsavedExit = action;
+        this.unsavedExitSel = 1;
+        this.resetInput();
+    }
+
     openPause(): void {
+        this.unsavedExit = undefined;
         this.pauseSelected = 0;
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
@@ -492,6 +513,9 @@ export class MenuRenderer {
             return this.drawTitle(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
         if (screen === "chapters") {
+            if (this.unsavedExit !== undefined) {
+                return this.drawUnsavedExit(this.unsavedExit, frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
+            }
             return this.drawChapters(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
         if (screen === "saves") {
@@ -794,7 +818,7 @@ export class MenuRenderer {
             const id = items[idx].id;
             if (id === "continue") { this.emitSound("start"); return { type: "continue" }; }
             if (id === "start") {
-                if (this.hasSession) {
+                if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
                     this.titleConfirmNewGame = true;
                     this.titleConfirmSel = 1;
                     this.emitSound("confirm");
@@ -909,6 +933,26 @@ export class MenuRenderer {
         return "none";
     }
 
+    private drawUnsavedExit(
+        action: MenuAction, frame: MenuFrame, uiDraw: DrawNode.Type, uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost, texts: TextPool, w: number, h: number,
+    ): MenuAction {
+        let label = "仍要返回标题";
+        if (action.type === "quit") label = "仍要退出";
+        if (action.type === "jump") label = "仍要进入章节";
+        const decision = this.drawConfirmDialog(
+            frame, uiDraw, uiInkDraw, uiArt, texts, w, h,
+            "自动存档失败", "现在离开会丢失上次存档后的进度。", label, "留在游戏",
+            this.unsavedExitSel, sel => { this.unsavedExitSel = sel; },
+        );
+        if (decision !== "none") {
+            this.unsavedExit = undefined;
+            this.emitSound(decision === "confirm" ? "confirm" : "back");
+            this.resetInput();
+        }
+        return decision === "confirm" ? { ...action, discardUnsaved: true } : { type: "none" };
+    }
+
     /** 多槽位存档管理页（自动存档 + 档案一/二/三；支持标题页读删与暂停页存取删及覆盖/删除确认）。 */
     private drawSavesPanel(
         frame: MenuFrame,
@@ -965,11 +1009,13 @@ export class MenuRenderer {
 
         const actionsForSlot = (slot: SaveSlotSummary): { id: "save" | "load" | "delete"; zh: string }[] => {
             const acts: { id: "save" | "load" | "delete"; zh: string }[] = [];
-            if (fromPause && canSave && slot.id !== "auto") {
-                acts.push({ id: "save", zh: slot.exists ? "覆盖保存" : "存入此档" });
+            if (fromPause && canSave && slot.id !== "auto" && slot.status !== "unsupported") {
+                acts.push({ id: "save", zh: slot.status !== "missing" ? "覆盖保存" : "存入此档" });
             }
             if (slot.exists) {
                 acts.push({ id: "load", zh: "读取" });
+            }
+            if (slot.status !== "missing") {
                 acts.push({ id: "delete", zh: "删除" });
             }
             return acts;
@@ -1044,7 +1090,7 @@ export class MenuRenderer {
                 texts.put("xs", parts.join("   ·   "), titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
             } else if (slot.status === "corrupt" || slot.status === "unsupported") {
                 texts.put("sm", slot.status === "corrupt" ? "存档已损坏" : "版本不兼容", titleX + 118, titleY, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
-                texts.put("xs", "原件已隔离于 backups 目录，可覆盖保存或忽略", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
+                texts.put("xs", slot.status === "unsupported" ? "请用保存时的游戏版本读取，或删除此档" : "可删除此档后重新保存", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
             } else {
                 texts.put("sm", "空档", titleX + 118, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
                 const emptyTip = slot.id === "auto"
@@ -1191,7 +1237,7 @@ export class MenuRenderer {
                     return { type: "loadSlot", slot: slot.id };
                 }
                 if (chosen.id === "save") {
-                    if (slot.exists) {
+                    if (slot.status !== "missing") {
                         this.saveConfirmKind = "overwrite";
                         this.saveConfirmSlot = slot.id;
                         this.saveConfirmSel = 1;
@@ -1801,6 +1847,10 @@ export class MenuRenderer {
     ): MenuAction {
         this.time += dt;
         const frame = this.readFrame(input, uiScale, safeUi);
+
+        if (this.unsavedExit !== undefined) {
+            return this.drawUnsavedExit(this.unsavedExit, frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
+        }
 
         if (this.pauseShowControls) {
             const ctrlAct = this.drawControls(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停");

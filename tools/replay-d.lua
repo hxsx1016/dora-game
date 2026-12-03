@@ -547,7 +547,10 @@ local function runChild()
 	step(p, i)
 	i.aim.released = false
 	i.crouch.held = true
-	walkTo(p, i, p.ox + 610)
+	walkTo(p, i, p.ox + 600)
+	i.moveX, i.moveY = 0, -1
+	steps(p, i, 50)
+	i.moveY = 0
 	assert(p.wantRoom == "forest", "未蹲入空村暗渠")
 	p = switchRoom(p, p.wantRoom, p.run, "A 林缘")
 	walkTo(p, i, p.ox + 1460, 1800)

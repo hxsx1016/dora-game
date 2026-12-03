@@ -9,6 +9,7 @@
 
 import { Camera3D, Color, Director, DrawNode, Model3D, Node, Node3D, Size, Surface3D, Vec2, Vec3, View } from "Dora";
 import { BOTTLE_FLY_TIME, BottlePoint, GRAVITY, Play } from "Script/watch/play";
+import { DOG_DEPTH, SCAVENGER_DEPTH } from "Script/watch/rooms";
 import { StageViewport, isMobilePlatform } from "Script/watch/platform";
 import { CameraDirector, WorldProjection } from "Script/watch/fe/camera";
 import { ActorsRenderer } from "Script/watch/fe/renderer/actors";
@@ -253,10 +254,10 @@ export class Xiaoman3DScene implements WorldProjection {
                 Math.max(0.24, 0.92 - (a.y - ground) / 170));
         }
         if (p.room.scavenger !== undefined) {
-            this.placeShadow("scavenger", p.scavX, p.room.scavenger.y, 0, 17, 10, 0.85);
+            this.placeShadow("scavenger", p.scavX, p.room.scavenger.y, SCAVENGER_DEPTH, 17, 10, 0.85);
         }
         if (p.room.key === "forest") {
-            this.placeShadow("dog", p.dogX, 0, 6, 20, 9, 0.82);
+            this.placeShadow("dog", p.dogX, 0, DOG_DEPTH, 20, 9, 0.82);
         }
 
         // 更新 3D 体素主角小满 + 暗黑写实 3D NPC / 动态道具 / 光照

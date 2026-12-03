@@ -12,6 +12,7 @@
 -- 5. 男主线肉鸽护送（escort1）音频驱动与暂停零污染不变量；
 -- 6. 暂停态 UI 发声不污染局内 playLog、退回标题 activeLoops 清零等零回归不变量。
 
+local testStorage <close> = require("tools.test-storage")("audio")
 local Dora = require("Dora")
 local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")

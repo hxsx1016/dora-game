@@ -14,6 +14,7 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
 import type { WorldProjection } from "Script/watch/fe/camera";
+import { DOG_DEPTH, SCAVENGER_DEPTH } from "Script/watch/rooms";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
 
 const PATH_SKY      = "assets/xiaoman3d/sky_backdrop.glb";
@@ -381,11 +382,10 @@ export class Xiaoman3DEntities {
         if (this.shelfBottle === undefined) {
             this.shelfBottle = mountModel(this.container, PATH_BOTTLE);
         }
-        const showShelfBottle = !p.hasBottle && p.bottleFly === undefined && p.bottleLandT <= 0 && p.room.bottle !== undefined;
+        const showShelfBottle = p.bottleOnShelf();
         this.shelfBottle.visible = showShelfBottle;
         if (showShelfBottle && p.room.bottle !== undefined) {
-            const bx = Math.min(p.room.bottle.x, p.ox + 108) / 100;
-            this.shelfBottle.position = Vec3(bx, 0.46, 0.06);
+            this.shelfBottle.position = Vec3(p.room.bottle.x / 100, p.room.bottle.y / 100, 0);
         }
 
         // 2. 空中抛物线旋转陶瓶
@@ -439,7 +439,7 @@ export class Xiaoman3DEntities {
                 this.scav = this.registerAnimated(mountModel(this.container, PATH_SCAV));
             }
             this.scav.visible = true;
-            this.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, 0.02);
+            this.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, -SCAVENGER_DEPTH / 100);
 
             const dx = p.scavX - this.prevScavX;
             this.prevScavX = p.scavX;
@@ -557,7 +557,7 @@ export class Xiaoman3DEntities {
             this.dog = this.registerAnimated(mountModel(this.container, PATH_DOG));
         }
         this.dog.visible = true;
-        this.dog.position = Vec3(p.dogX / 100, 0.0, -0.06);
+        this.dog.position = Vec3(p.dogX / 100, 0.0, -DOG_DEPTH / 100);
 
         const ddx = p.dogX - this.prevDogX;
         this.prevDogX = p.dogX;

@@ -49,13 +49,16 @@ local function probeWritableDir(dir)
 	if not Content:isdir(dir) then
 		return false
 	end
-	local probe = Path(dir, "._rw_probe.tmp")
-	local wrote = Content:save(probe, "ok\n")
-	local readBack = wrote and Content:load(probe) or ""
-	pcall(function()
-		Content:remove(probe)
-	end)
-	return wrote == true and readBack:find("ok", 1, true) ~= nil
+	local base = Path(dir, "._rw_probe.tmp")
+	local probe, suffix = base, 0
+	while Content:exist(probe) do
+		suffix = suffix + 1
+		probe = base .. "." .. suffix
+	end
+	if not Content:save(probe, "ok") then return false end
+	local verified = Content:load(probe) == "ok"
+	Content:remove(probe)
+	return verified
 end
 
 -- 默认便携存档目录：<游戏根目录>/saves/；若目录不可写（如 Program Files / 只读介质），自动降级至系统用户目录。
@@ -90,29 +93,39 @@ local legacySources = {
 }
 
 -- 同一档案的主件和恢复件只从一个旧目录取。每组成功后单独记账，避免删档后再次导入。
-local function migrateLegacyFile(oldName, newName, hasRecovery)
+local function migrateLegacyFile(oldName, newName, hasPrevious, destDir)
 	local marker = Path(backups, newName .. ".legacy-imported")
 	if Content:exist(marker) and Content:load(marker) == "done" then return end
-	local primary = Path(saveRoot, newName)
+	local primary = Path(destDir or saveRoot, newName)
 	local tmp = primary .. ".tmp"
 	local prev = Path(backups, newName .. ".prev")
-	-- 新版中断写入后只剩恢复件时，保留它的读取优先级。
-	local pendingRecovery = hasRecovery and not Content:exist(primary)
-		and (Content:exist(tmp) or Content:exist(prev))
-	local files = { { suffix = "", dst = primary, skip = pendingRecovery } }
-	if hasRecovery then
-		files[#files + 1] = { suffix = ".tmp", dst = tmp, skip = pendingRecovery }
+	-- 设置允许手写单项；空文件没有设置可迁移。进度文件的损坏判定留给存档模块。
+	local function hasData(path)
+		if not Content:exist(path) or Content:isdir(path) then return false end
+		if hasPrevious then return true end
+		local raw = Content:load(path)
+		return raw == nil or raw:find("%S") ~= nil
+	end
+	local pendingRecovery = not hasData(primary) and (hasData(tmp) or (hasPrevious and hasData(prev)))
+	local files = {
+		{ suffix = "", dst = primary, skip = pendingRecovery },
+		{ suffix = ".tmp", dst = tmp, skip = pendingRecovery },
+	}
+	if hasPrevious then
 		files[#files + 1] = { suffix = ".prev", dst = prev }
 	end
 	for _, source in ipairs(legacySources) do
 		local found = false
 		for _, file in ipairs(files) do
 			local src = Path(source.dir, oldName .. file.suffix)
-			if Content:exist(src) and not Content:isdir(src) then
+			if hasData(src) then
 				found = true
-				if not file.skip and not Content:exist(file.dst) then
+				if not file.skip and not hasData(file.dst) then
 					local staging = file.dst .. ".importing"
-					if not Content:copy(src, staging) or Content:load(src) ~= Content:load(staging)
+					if Content:isdir(file.dst) or Content:isdir(staging) then return end
+					local original = Content:load(src)
+					if original == nil then return end
+					if not Content:copy(src, staging) or original ~= Content:load(staging)
 						or not Content:move(staging, file.dst) then
 						Content:remove(staging)
 						return
@@ -131,6 +144,10 @@ end
 migrateLegacyFile("archive.txt", "profile.sav", true)
 migrateLegacyFile("session.txt", "autosave.sav", true)
 migrateLegacyFile("controls.txt", "settings.ini", false)
+for slot = 1, 3 do
+	local filename = "slot_" .. slot .. ".sav"
+	migrateLegacyFile(Path("slots", filename), filename, true, Path(saveRoot, "slots"))
+end
 
 package.loaded["watch.target"] = "windows"
 package.loaded["watch.release"] = {
@@ -200,7 +217,7 @@ if Content:exist(smokeFlag) then
 		assertCheck("watch.fe hook loaded", hook ~= nil)
 		assertCheck("isRelease enabled", hook ~= nil and hook.isRelease() == true)
 		assertCheck("target locked to windows", hook ~= nil and hook.getTargetId() == "windows")
-		assertCheck("assistHints enabled by default", hook ~= nil and hook.getFrontend().contract:isAssistHintsEnabled() == true)
+		assertCheck("assistHints matches saved settings", hook ~= nil and hook.getFrontend().contract:isAssistHintsEnabled() == ctrlMod.loadControlSettings().assistHints)
 		assertCheck("no touch/gamepad overlay in windows pack", hook ~= nil and hook.getTouchController() == nil and hook.getTouchRouter() == nil and hook.getGamepad() == nil)
 		assertCheck("stripped touch_core.lua", not Content:exist("Script/watch/input/touch_core.lua"))
 		assertCheck("stripped gamepad_core.lua", not Content:exist("Script/watch/input/gamepad_core.lua"))
@@ -223,27 +240,45 @@ if Content:exist(smokeFlag) then
 		assertCheck("prologue ambience ogg exists", Content:exist("assets/audio/prologue/night_distant_fire.ogg"))
 		assertCheck("sfx knock wav exists", Content:exist("assets/audio/sfx/knock.wav"))
 
-		-- 便携存档体系真写盘回读自检（profile.sav / slots / settings.ini / backups）
-		local testProfile = saveMod.emptySave()
-		testProfile.childCleared = true
-		local savedProfile = saveMod.saveSave(testProfile)
-		local loadedProfile = saveMod.loadSave()
-		assertCheck("portable profile.sav write/readback", savedProfile == true and Content:exist(Path(Content.writablePath, "profile.sav")) and loadedProfile.status == "ok" and loadedProfile.state.childCleared == true)
-		assertCheck("no legacy watch-save nesting", not Content:exist(Path(Content.writablePath, "watch-save")))
-
-		local s = ctrlMod.defaultControlSettings()
-		s.masterVol = 0.8
-		s.assistHints = true
-		ctrlMod.saveControlSettings(s)
-		local sBack = ctrlMod.loadControlSettings()
-		assertCheck("portable settings.ini write/readback", Content:exist(Path(Content.writablePath, "settings.ini")) and sBack.assistHints == true)
-
+		-- 标题页允许仅从备份预览槽位。写盘验收使用同一卷上的独立目录。
 		local slots = saveMod.listSaveSlots()
-		assertCheck("multi-slot API returns 4 slots", slots ~= nil and #slots == 4)
+		lines[#lines + 1] = "autosaveStatus=" .. slots[1].status
+		lines[#lines + 1] = "manualSlotStatus=" .. table.concat({slots[2].status, slots[3].status, slots[4].status}, ",")
+		local suffix = 0
+		local scratch = Path(saveRoot, ".ci-smoke-storage")
+		while Content:exist(scratch) do
+			suffix = suffix + 1
+			scratch = Path(saveRoot, ".ci-smoke-storage-" .. suffix)
+		end
+		if Content:mkdir(scratch) then
+			local checked, err = xpcall(function()
+				Content.writablePath = scratch
+				assert(Content.writablePath == scratch, "cannot select smoke storage")
 
-		-- 清理冒烟自检生成的测试档案，避免污染后续轮次
-		pcall(function() Content:remove(Path(Content.writablePath, "profile.sav")) end)
-		pcall(function() Content:remove(Path(Content.writablePath, "settings.ini")) end)
+				local profile = saveMod.emptySave()
+				profile.childCleared = true
+				local saved = saveMod.saveSave(profile)
+				local loaded = saveMod.loadSave()
+				assertCheck("portable profile.sav write/readback", saved and Content:exist(Path(scratch, "profile.sav"))
+					and loaded.status == "ok" and loaded.state.childCleared)
+				assertCheck("no legacy watch-save nesting", not Content:exist(Path(scratch, "watch-save")))
+
+				local settings = ctrlMod.loadControlSettings()
+				assertCheck("assistHints enabled by default", settings.assistHints == true)
+				settings.masterVol = 0.8
+				settings.assistHints = false
+				ctrlMod.saveControlSettings(settings)
+				local restored = ctrlMod.loadControlSettings()
+				assertCheck("portable settings.ini write/readback", Content:exist(Path(scratch, "settings.ini"))
+					and math.abs(restored.masterVol - 0.8) < 0.001 and restored.assistHints == false)
+				assertCheck("multi-slot API returns 4 slots", #saveMod.listSaveSlots() == 4)
+			end, debug.traceback)
+			Content.writablePath = saveRoot
+			if not checked then assertCheck("storage checks: " .. tostring(err), false) end
+			assertCheck("remove smoke storage", Content:remove(scratch))
+		else
+			assertCheck("create smoke storage", false)
+		end
 
 		lines[#lines + 1] = ok and "SMOKE_OK" or "SMOKE_FAIL"
 		local resultText = table.concat(lines, "\n") .. "\n"

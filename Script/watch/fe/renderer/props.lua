@@ -48,7 +48,7 @@ function PropsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, t
 		cam, -- 40
 		time -- 40
 	) -- 40
-	if p.phase == "prologue-give" and p.phaseTick >= 12 and p.phaseTick < 36 then -- 41
+	if p.phase == "prologue-give" and p.phaseTick >= 12 and p.phaseTick < 36 then -- 40
 		local x = (p.player.x + p.partner.x) * 0.5 -- 42
 		local y = p.partner.y + p.partner.h * 0.62 -- 43
 		local depth = (p.player.depth + p.partner.depth) * 0.5 -- 44
@@ -62,7 +62,7 @@ function PropsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, t
 			{layer = p.room.depth == nil and 6 or depthOrder(depth, 6)} -- 46
 		) -- 46
 	end -- 46
-	if p.room.key == "village" then -- 48
+	if p.room.key == "village" then -- 46
 		self:drawVillageProps( -- 49
 			fgDraw, -- 49
 			fgGlow, -- 49
@@ -75,7 +75,7 @@ function PropsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, t
 end -- 25
 function PropsRenderer.prototype.drawBracedShield(self, fgDraw, assets, p, cam) -- 54
 	local sh = p.bracedShield -- 55
-	if sh == nil or sh.hp <= 0 then -- 56
+	if sh == nil or sh.hp <= 0 then -- 55
 		return -- 57
 	end -- 57
 	local cx = cam:sx(sh.x) -- 59
@@ -97,7 +97,7 @@ function PropsRenderer.prototype.drawBracedShield(self, fgDraw, assets, p, cam) 
 		cam:len(7.5) * dScale, -- 66
 		{layer = shieldLayer - 1, opacity = 0.78} -- 66
 	) -- 66
-	if assets:tryPlacePath( -- 70
+	if assets:tryPlacePath( -- 66
 		"assets/art/props_ming.clip|braced_shield", -- 70
 		"braced_shield_prop", -- 70
 		cx, -- 70
@@ -139,33 +139,33 @@ function PropsRenderer.prototype.drawCraftMaterials(self, fgDraw, fgGlow, assets
 	for ____, pickup in ipairs(p.pickups) do -- 92
 		do -- 92
 			local kind = pickup.kind -- 94
-			if pickup.id == "" or p.run.taken[pickup.id] then -- 95
+			if pickup.id == "" or p.run.taken[pickup.id] then -- 94
 				goto __continue10 -- 96
 			end -- 96
 			local clipName = "" -- 98
 			local glowCol = PALETTE.amber -- 99
-			if kind == "wood" then -- 100
+			if kind == "wood" then -- 99
 				clipName = "pickup_wood" -- 101
 				glowCol = PALETTE.amber -- 102
-			elseif kind == "bell" then -- 103
+			elseif kind == "bell" then -- 102
 				clipName = "pickup_bell" -- 104
 				glowCol = PALETTE.amberCore -- 105
-			elseif kind == "scrap" then -- 106
+			elseif kind == "scrap" then -- 105
 				clipName = "pickup_scrap" -- 107
 				glowCol = PALETTE.amber -- 108
-			elseif kind == "wedge" then -- 109
+			elseif kind == "wedge" then -- 108
 				clipName = "pickup_wedge" -- 110
 				glowCol = PALETTE.emerald -- 111
-			elseif kind == "ammo" then -- 112
+			elseif kind == "ammo" then -- 111
 				clipName = "pickup_ammo" -- 113
 				glowCol = PALETTE.cyan -- 114
-			elseif kind == "shield" then -- 115
+			elseif kind == "shield" then -- 114
 				clipName = "pickup_shield" -- 116
 				glowCol = PALETTE.cyan -- 117
-			elseif kind == "pass" then -- 118
+			elseif kind == "pass" then -- 117
 				clipName = "pickup_pass" -- 119
 				glowCol = PALETTE.amberCore -- 120
-			elseif kind == "quickbelt" then -- 121
+			elseif kind == "quickbelt" then -- 120
 				clipName = "pickup_quickbelt" -- 122
 				glowCol = PALETTE.amberCore -- 123
 			else -- 123
@@ -222,7 +222,7 @@ function PropsRenderer.prototype.drawZones(self, fgDraw, groundArt, p, cam) -- 1
 			local x1 = cam:sx(z.x1) -- 168
 			local y0 = cam:sy(z.y) -- 169
 			local zw = x1 - x0 -- 170
-			if z.tint == 1 then -- 172
+			if z.tint == 1 then -- 170
 				local road = p.room.depth -- 174
 				local front = cam:sy(z.y, road and road.min or -3) -- 175
 				local back = cam:sy(z.y, road and road.max or 1) -- 176
@@ -251,10 +251,10 @@ function PropsRenderer.prototype.drawZones(self, fgDraw, groundArt, p, cam) -- 1
 						c = c + 1 -- 181
 					end -- 181
 				end -- 181
-			elseif z.tint == 2 or z.tint == 3 then -- 187
+			elseif z.tint == 2 or z.tint == 3 then -- 181
 				local slot = z.tint == 2 and "fe_ground_soft" or "fe_ground_brick" -- 188
 				local prefix = z.tint == 2 and "zone_soft_" or "zone_brick_" -- 189
-				if p.room.depth ~= nil then -- 190
+				if p.room.depth ~= nil then -- 189
 					local tileW = math.max( -- 192
 						48, -- 192
 						cam:len(64) -- 192
@@ -282,7 +282,7 @@ function PropsRenderer.prototype.drawZones(self, fgDraw, groundArt, p, cam) -- 1
 							c = c + 1 -- 198
 						end -- 198
 					end -- 198
-				elseif not groundArt:tryPlace( -- 205
+				elseif not groundArt:tryPlace( -- 198
 					slot, -- 205
 					prefix .. tostring(i), -- 205
 					(x0 + x1) * 0.5, -- 205
@@ -304,7 +304,7 @@ end -- 158
 function PropsRenderer.prototype.drawMarks(self, fgDraw, fgGlow, assets, p, cam, time) -- 215
 	for ____, m in ipairs(p.room.marks) do -- 223
 		do -- 223
-			if m.kind ~= 6 then -- 224
+			if m.kind ~= 6 then -- 223
 				goto __continue34 -- 225
 			end -- 225
 			local mx = cam:sx(m.x) -- 227
@@ -338,7 +338,7 @@ function PropsRenderer.prototype.drawMarks(self, fgDraw, fgGlow, assets, p, cam,
 				joint * 0.7, -- 236
 				wood -- 236
 			) -- 236
-			if not assets:tryPlace( -- 237
+			if not assets:tryPlace( -- 236
 				"prop_lantern", -- 237
 				"path_lamp_" .. tostring(m.x), -- 237
 				armX, -- 237
@@ -376,14 +376,14 @@ function PropsRenderer.prototype.drawMarks(self, fgDraw, fgGlow, assets, p, cam,
 end -- 215
 function PropsRenderer.prototype.drawCart(self, fgDraw, assets, p, cam, time, occlusion, fadeDt) -- 247
 	local c = p.room.cart -- 256
-	if c.bodyW <= 0 then -- 257
+	if c.bodyW <= 0 then -- 256
 		return -- 258
 	end -- 258
 	local depth = c.depth or 0 -- 260
 	local raised = p.room.depth ~= nil -- 261
 	local lo = math.min(c.startX, c.endX) -- 264
 	local hi = math.max(c.startX, c.endX) -- 265
-	if hi - lo > 4 then -- 266
+	if hi - lo > 4 then -- 265
 		local rx0 = cam:sx(lo) -- 267
 		local rx1 = cam:sx(hi) -- 268
 		local ry = cam:sy(c.baseY, depth) -- 269
@@ -425,7 +425,7 @@ function PropsRenderer.prototype.drawCart(self, fgDraw, assets, p, cam, time, oc
 		y1 = c.baseY + artHeight, -- 296
 		depth = {min = depth, max = depth + 8}, -- 297
 		passThrough = true -- 297
-	}, p, fadeDt) or 1 -- 298
+	}, p, fadeDt) or 1 -- 297
 	local cartLayer = raised and depthOrder(depth, 2) or 2 -- 299
 	assets:tryPlace( -- 300
 		"dp_shadow_contact", -- 300
@@ -452,7 +452,7 @@ function PropsRenderer.prototype.drawCart(self, fgDraw, assets, p, cam, time, oc
 			color = occlusionTint(opacity) -- 309
 		} -- 309
 	) -- 309
-	if not painted then -- 311
+	if not painted then -- 309
 		fillVGradRect( -- 313
 			fgDraw, -- 313
 			x0, -- 313
@@ -508,7 +508,7 @@ function PropsRenderer.prototype.drawCart(self, fgDraw, assets, p, cam, time, oc
 	local hTop = bodyY1 + cam:len(7) -- 330
 	local edge = painted and (c.handleOffset < 0 and cx - cam:len(artWidth * 0.42) or cx + cam:len(artWidth * 0.42)) or (c.handleOffset < 0 and x0 or x1) -- 331
 	local handleSpan = math.abs(hx - edge) -- 334
-	if not painted or handleSpan > cam:len(4) then -- 335
+	if not painted or handleSpan > cam:len(4) then -- 334
 		fgDraw:drawSegment( -- 336
 			Vec2(edge, bodyY0 + bh * 0.52), -- 336
 			Vec2( -- 336
@@ -534,7 +534,7 @@ function PropsRenderer.prototype.drawCart(self, fgDraw, assets, p, cam, time, oc
 			Color(126, 91, 61, 245 * opacity) -- 339
 		) -- 339
 	end -- 339
-	if painted then -- 342
+	if painted then -- 339
 		return -- 343
 	end -- 343
 end -- 247
@@ -580,12 +580,12 @@ function PropsRenderer.prototype.drawWheel(self, draw, cx, cy, r, spin) -- 347
 end -- 347
 function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, p, cam, time) -- 363
 	local bottle = p.room.bottle -- 372
-	if bottle ~= nil then -- 373
+	if bottle ~= nil then -- 372
 		local bx0 = cam:sx(bottle.x - 16) -- 374
 		local bx1 = cam:sx(bottle.x + 16) -- 375
 		local by0 = cam:sy(0) -- 376
 		local by1 = cam:sy(52) -- 377
-		if not assets:tryPlacePath( -- 378
+		if not assets:tryPlacePath( -- 377
 			"assets/art/props_ming.clip|bottle_rack", -- 378
 			"village_bottle_rack", -- 378
 			cam:sx(bottle.x), -- 378
@@ -613,7 +613,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 				) -- 390
 			end -- 390
 		end -- 390
-		if not p.hasBottle and p.bottleFly == nil and p.bottleLandT <= 0 then -- 393
+		if p:bottleOnShelf() then -- 390
 			self:drawBottleSprite( -- 394
 				fgDraw, -- 394
 				assets, -- 394
@@ -640,7 +640,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 		Color(9, 10, 15, 165), -- 405
 		Color(9, 10, 15, 100) -- 405
 	) -- 405
-	if not assets:tryPlace( -- 406
+	if not assets:tryPlace( -- 405
 		"prop_table", -- 406
 		"village_table", -- 406
 		(tx0 + tx1) * 0.5, -- 406
@@ -662,7 +662,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 			toColor(PALETTE.cartWood) -- 410
 		) -- 410
 	end -- 410
-	if p.hasBottle and p.aimHold <= 0 then -- 414
+	if p.hasBottle and p.aimHold <= 0 then -- 410
 		local pl = p.player -- 415
 		self:drawBottleSprite( -- 416
 			fgDraw, -- 416
@@ -674,7 +674,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 			pl.facing * 0.2 -- 416
 		) -- 416
 	end -- 416
-	if p.bottleFly ~= nil then -- 418
+	if p.bottleFly ~= nil then -- 416
 		self:drawBottleSprite( -- 419
 			fgDraw, -- 419
 			assets, -- 419
@@ -685,11 +685,11 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 			time * 14 -- 419
 		) -- 419
 	end -- 419
-	if p.hasBottle and p.aimHold > 0 then -- 423
+	if p.hasBottle and p.aimHold > 0 then -- 419
 		local pl = p.player -- 424
 		local endX = p.bottleAimX -- 425
 		local endY = p.bottleAimY -- 426
-		if endX < 0 then -- 427
+		if endX < 0 then -- 426
 			local wAim = cam:screenToWorld(p.aimX, p.aimY) -- 428
 			endX = wAim.x -- 429
 			endY = 0 -- 430
@@ -734,7 +734,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 			1.6, -- 459
 			toColor(arcCol, activeAim and 245 or 165) -- 459
 		) -- 459
-		if isBrick then -- 460
+		if isBrick then -- 459
 			fgGlow:drawRing( -- 461
 				Vec2(lx, ly), -- 461
 				28 * pulse, -- 461
@@ -758,7 +758,7 @@ function PropsRenderer.prototype.drawVillageProps(self, fgDraw, fgGlow, assets, 
 end -- 363
 function PropsRenderer.prototype.drawBottleSprite(self, fgDraw, assets, id, cx, cy, ppu, tilt) -- 467
 	local height = math.max(10, ppu * 10.5) -- 474
-	if not assets:tryPlace( -- 475
+	if not assets:tryPlace( -- 474
 		"prop_bottle", -- 475
 		id, -- 475
 		cx, -- 475

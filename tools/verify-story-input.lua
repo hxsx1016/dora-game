@@ -1,4 +1,5 @@
 -- Run the scheduled app frame with each target's real input adapter.
+local testStorage <close> = require("tools.test-storage")("story-input")
 local Dora = require("Dora")
 local app = require("Script.watch.app")
 local target = require("Script.watch.target")
@@ -79,6 +80,77 @@ for _, id in ipairs({"windows", "handheld", "android", "web"}) do
             and #nextPlay:getStoryTalentOffers() == 3, id .. " restart")
     else
         assert(fe.screen == "title" and p.run.story.talents.attempt == attempt + 1, id .. " return to title")
+    end
+    if id == "windows" or id == "web" then
+        h.setModePref("kbm")
+        h.jumpRoom("village")
+        local village = h.getPlay()
+        village.hasBottle = true
+        local poller = package.loaded["watch.input"].driver.kbm
+        local sample = poller.sample
+        local held, rightClick, useMouse, pause = true, false, false, false
+        local inside = true
+        poller.sample = function(self, ...)
+            local keys = sample(self, ...)
+            keys.aim = held and not useMouse
+            keys.mouseLeft = held and useMouse
+            keys.mouseRightPressed = rightClick
+            keys.pausePressed = pause
+            keys.mouseInsideStage = inside
+            keys.mouseStageX, keys.mouseStageY = 700, 300
+            return keys
+        end
+        for _, mouse in ipairs({false, true}) do
+            useMouse, held = mouse, true
+            for _ = 1, 16 do frame() end
+            assert(village.aimHold > 0.12, id .. " bottle aim starts")
+            local ticks = village.ticks
+            rightClick = true
+            scheduler:update(1 / 120)
+            assert(village.ticks == ticks and village.aimHold == 0, id .. " cancel before next simulation step")
+            rightClick = false
+            scheduler:update(1 / 120)
+            for _ = 1, 16 do frame() end
+            held = false
+            frame()
+            assert(village.hasBottle and village.bottleFly == nil and village.aimHold == 0,
+                id .. " canceled bottle must survive holding and releasing " .. (mouse and "left mouse" or "F"))
+        end
+        useMouse, held = true, true
+        for _ = 1, 16 do frame() end
+        assert(village.aimHold > 0.12, id .. " mouse charges bottle")
+        inside = false
+        frame()
+        held = false
+        frame()
+        inside = true
+        frame()
+        assert(village.aimHold == 0 and village.bottleAimX < 0 and village.hasBottle,
+            id .. " leaving the stage clears mouse aim")
+        held = true
+        frame()
+        held = false
+        frame()
+        assert(village.hasBottle and village.bottleFly == nil, id .. " quick click cannot reuse abandoned charge")
+        useMouse, held = false, true
+        for _ = 1, 16 do frame() end
+        pause = true
+        frame()
+        assert(village.paused and village.aimHold == 0, id .. " pausing cancels aim")
+        pause = false
+        fe.menus:onKeyEvent("Escape")
+        frame()
+        assert(not village.paused, id .. " resumed")
+        for _ = 1, 16 do frame() end
+        held = false
+        frame()
+        assert(village.hasBottle and village.bottleFly == nil, id .. " resume with F held must not throw")
+        held = true
+        for _ = 1, 16 do frame() end
+        held = false
+        frame()
+        assert(not village.hasBottle and village.bottleFly, id .. " fresh aim throws again")
+        poller.sample = sample
     end
     root:removeFromParent()
     print("PASS unified story input " .. id)
