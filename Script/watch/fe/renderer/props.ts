@@ -390,7 +390,7 @@ export class PropsRenderer {
                         Color(106, 78, 56, 255), 1, Color(56, 42, 34, 240));
                 }
             }
-            if (!p.hasBottle && p.bottleFly === undefined && p.bottleLandT <= 0) {
+            if (p.bottleOnShelf()) {
                 this.drawBottleSprite(fgDraw, assets, "bottle_shelf", cam.sx(bottle.x), cam.sy(56), cam.ppu, 0);
             }
         }

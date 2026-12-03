@@ -112,6 +112,7 @@ export interface ZoneSpec {
 }
 
 export interface ArchSpec {
+    thickness?: number;
     x0: number;
     x1: number;
     y: number;
@@ -120,6 +121,8 @@ export interface ArchSpec {
 }
 
 export interface StairSpec {
+    /** 贴地的实心矮台，允许蹲行踏上。 */
+    crouchStep?: boolean;
     x0: number;
     x1: number;
     y0: number;
@@ -324,6 +327,15 @@ export const CHECKPOINT_ROOM: RoomSpec = {
     ],
 };
 
+// 小满线交互模型的纵深坐标，单位与角色位置相同。
+export const SCAVENGER_DEPTH = -2;
+export const DOG_DEPTH = 6;
+export const CULVERT = { left: 564, right: 636, front: 30, back: 95, clearance: 44 };
+export const CULVERT_WALLS: SolidSpec[] = [
+    { x: 556, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠左壁" },
+    { x: CULVERT.right, w: 8, y: 0, h: 56, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠右壁" },
+];
+
 /** 城外：同一剖面里同时看上层手柄与下层拱口，这是 D1 要交的那张图。 */
 export const OUTSIDE_ROOM: RoomSpec = {
     key: "outside",
@@ -347,7 +359,7 @@ export const OUTSIDE_ROOM: RoomSpec = {
         { x: 1200, w: 40, h: 140, y: 0, depth: LANE_ROAD, label: "墙根尽头" },
     ],
     zones: [],
-    arch: { x0: 280, x1: 360, y: 0, h: 44, label: "拱 280–360 · 净高 44" },
+    arch: { x0: 280, x1: 360, y: 0, h: 44, thickness: 12, label: "拱 280–360 · 净高 44" },
     stairs: [
         { x0: 56, x1: 128, y0: 0, y1: 96, steps: 5, depth: LANE_ROAD, label: "石阶 0–96（每级 19.2 可直走）" },
         { x0: 700, x1: 820, y0: 0, y1: 64, steps: 3, depth: LANE_ROAD, label: "墙根石阶 0 / 16 / 32 / 48 / 64" },
@@ -396,6 +408,8 @@ export const VILLAGE_ROOM: RoomSpec = {
     solids: [
         { x: 96, w: 32, h: 52, y: 0, depth: LANE_ROAD, label: "瓶架", art: "cover_wood" },
         // 桌腿只是视觉（drawVillage 补画），碰撞交给 arch：站 56 进不去、蹲 34 能过。
+        ...CULVERT_WALLS,
+        { x: CULVERT.left, w: CULVERT.right - CULVERT.left, y: CULVERT.clearance, h: 12, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠横梁" },
         { x: 672, w: 48, h: 96, y: 0, depth: LANE_ROAD, label: "院墙" },
     ],
     zones: [
@@ -405,7 +419,7 @@ export const VILLAGE_ROOM: RoomSpec = {
         { x0: 592, x1: 624, y: 0, h: 6, tint: 3, label: "砖地 608" },
         { x0: 560, x1: 640, y: 0, h: 6, tint: 1, label: "暗渠口 560–640 · 蹲下钻" },
     ],
-    arch: { x0: 304, x1: 416, y: 0, h: 44, label: "桌下 304–416 · 净高 44" },
+    arch: { x0: 304, x1: 416, y: 0, h: 44, thickness: 6, label: "桌下 304–416 · 净高 44" },
     stairs: [],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
     spawns: [{ x: 160, y: 0, h: 56, label: "小满 160" }],
@@ -432,7 +446,7 @@ export const VILLAGE_ROOM: RoomSpec = {
         stallTicks: 120,
         range: 480,
     },
-    bottle: { x: 112, y: 48 },
+    bottle: { x: 112, y: 52 },
     brickX: 608,
     basinX: 548,
     softX: 272,
@@ -662,6 +676,8 @@ export const GATE_PATH_ROOM: RoomSpec = {
     story: { gatepath: { carryX: 840, exitX: 980, next: "escort1" } },
 };
 
+export const FOREST_BURROW = { x: 300, w: 80, h: 10, y: 44, depth: { min: -30, max: 72 }, label: "树根窄洞顶" };
+
 /**
  * 北塔森林：小满独自走。草后可以等，狗听见脚步会转耳朵、赶来、停一会儿再回线。
  * 最后一段从林缘自己选时机走到灯下门廊。
@@ -677,9 +693,7 @@ export const FOREST_ROOM: RoomSpec = {
     depth: LANE_ROAD,
     floors: [{ y: 0, x0: 0, x1: 1600 }],
     solids: [
-        { x: 300, w: 80, h: 24, y: 0, depth: LANE_ROAD, label: "草丛 300–380 · 高 24", passable: true },
-        { x: 700, w: 90, h: 24, y: 0, depth: LANE_ROAD, label: "草丛 700–790 · 高 24", passable: true },
-        { x: 1150, w: 90, h: 24, y: 0, depth: LANE_ROAD, label: "草丛 1150–1240 · 高 24", passable: true },
+        FOREST_BURROW,
         { x: 1560, w: 40, h: 160, y: 0, depth: LANE_ROAD, label: "林缘 1560" },
     ],
     zones: [
@@ -690,8 +704,8 @@ export const FOREST_ROOM: RoomSpec = {
     ],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [
-        { x0: 520, x1: 640, y0: 22, y1: 22, steps: 1, depth: LANE_ROAD, label: "矮台 520–640 · 高 22" },
-        { x0: 980, x1: 1100, y0: 22, y1: 22, steps: 1, depth: LANE_ROAD, label: "矮台 980–1100 · 高 22" },
+        { x0: 520, x1: 640, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: LANE_ROAD, label: "矮台 520–640 · 高 22" },
+        { x0: 980, x1: 1100, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: LANE_ROAD, label: "矮台 980–1100 · 高 22" },
     ],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
     spawns: [{ x: 120, y: 0, h: 56, label: "小满 120" }],
@@ -708,6 +722,8 @@ export const FOREST_ROOM: RoomSpec = {
     ],
     story: { dog: { x0: 620, x1: 780, speed: 56, range: 300 } },
 };
+
+export const TOWER_DESK: SolidSpec = { x: 560, w: 90, h: 32, y: 0, depth: LANE_ROAD, id: "tower_desk", art: "cover_wood", label: "值夜桌 560–650 · 长按 E 交物" };
 
 /**
  * 塔门与尾声：小满走到门前，按一次 E 敲两下；守卫开门接过针套和纸条，
@@ -728,7 +744,7 @@ export const TOWER_ROOM: RoomSpec = {
         { x: 430, w: 40, h: 120, y: 0, depth: LANE_ROAD, id: "tower_door", label: "塔门 430–470 · E 叩两下" },
         { x: 700, w: 20, h: 220, y: 0, depth: LANE_ROAD, label: "塔身右墙 700–720" },
         { x: 400, w: 90, h: 30, y: 110, depth: LANE_ROAD, label: "门楣 400–490" },
-        { x: 560, w: 90, h: 32, y: 0, depth: LANE_ROAD, id: "tower_desk", art: "cover_wood", label: "值夜桌 560–650 · 长按 E 交物" },
+        TOWER_DESK,
         { x: 660, w: 40, h: 8, y: 120, decorative: true, label: "西窗 660–700" },
     ],
     zones: [
@@ -1367,6 +1383,10 @@ export const ROOMS: RoomSpec[] = [
     MUSEUM_ROOM,
 ];
 
+export function roomIndexByKey(key: string): number {
+    return ROOMS.findIndex(room => room.key === key);
+}
+
 function placeSolids(room: RoomSpec): SolidSpec[] {
     const blocks: SolidSpec[] = [];
     for (const solid of room.solids) {
@@ -1420,7 +1440,7 @@ export function withOrigin(room: RoomSpec): RoomSpec {
         floors: room.floors.map((f) => ({ y: f.y, x0: shift(f.x0), x1: shift(f.x1) })),
         solids: placeSolids(room),
         zones: room.zones.map((z) => ({ x0: shift(z.x0), x1: shift(z.x1), y: z.y, h: z.h, tint: z.tint, label: z.label })),
-        arch: { x0: shift(room.arch.x0), x1: shift(room.arch.x1), y: room.arch.y, h: room.arch.h, label: room.arch.label },
+        arch: { ...room.arch, x0: shift(room.arch.x0), x1: shift(room.arch.x1) },
         stairs: placeStairs(room),
         cart: {
             ...room.cart,

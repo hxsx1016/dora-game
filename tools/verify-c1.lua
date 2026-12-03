@@ -2,6 +2,7 @@
 -- 跑法：复制到仓库根后
 --   ~/Applications/Dora.app/Contents/MacOS/Dora cli run -p . --entry tmp-verify-c1.lua
 --   ~/Applications/Dora.app/Contents/MacOS/Dora cli log -n 80
+local testStorage <close> = require("tools.test-storage")("c1")
 local Dora = require("Dora")
 local Content = Dora.Content
 Content:addSearchPath(Content.assetPath .. "/Script")

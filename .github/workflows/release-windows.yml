@@ -458,7 +458,7 @@ jobs:
             }
           }
 
-          # Seed old-layout recovery files. The new settings file must not suppress either import.
+          # Exercise recovery from interrupted writes in both the current and legacy layouts.
           $legacyUser = Join-Path $appdataDir "watch-save"
           $legacyPortable = Join-Path $packDir "save\watch-save"
           New-Item -ItemType Directory -Path $legacyUser, $legacyPortable -Force | Out-Null
@@ -467,20 +467,50 @@ jobs:
           $portableSession = "version=1`nroomKey=gate`nhp=1`n"
           [IO.File]::WriteAllText((Join-Path $legacyUser "archive.txt.tmp"), $legacyProfile)
           [IO.File]::WriteAllText((Join-Path $legacyUser "session.txt.prev"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $legacyUser "controls.txt.tmp"), "masterVol=0.35`nassistHints=0`n")
           [IO.File]::WriteAllText((Join-Path $legacyPortable "session.txt.prev"), $portableSession)
-          [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini"), "masterVol=0.5`n")
+          [IO.File]::WriteAllText((Join-Path $legacyPortable "controls.txt"), "masterVol=0.7`n")
+          [IO.File]::WriteAllText((Join-Path $packDir "saves\settings.ini.tmp"), "masterVol=0.5`n")
 
-          function Assert-MigratedProgress($saveDir, $session) {
-            # Boot recovered the profile before the smoke hook replaced it and rotated it to .prev.
+          $portableSlots = Join-Path $legacyPortable "slots"
+          $userSlots = Join-Path $legacyUser "slots"
+          New-Item -ItemType Directory -Path $portableSlots, $userSlots -Force | Out-Null
+          [IO.File]::WriteAllText((Join-Path $portableSlots "slot_1.sav"), $portableSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_1.sav"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_2.sav.tmp"), $userSession)
+          [IO.File]::WriteAllText((Join-Path $userSlots "slot_3.sav.prev"), $userSession)
+
+          $reservedDir = Join-Path $packDir "saves\._rw_probe.tmp"
+          $reservedFile = "$reservedDir.1"
+          New-Item -ItemType Directory -Path $reservedDir | Out-Null
+          [IO.File]::WriteAllText((Join-Path $reservedDir "keep.txt"), "directory marker")
+          [IO.File]::WriteAllText($reservedFile, "file marker")
+
+          function Assert-MigratedProgress($saveDir, $session, $expectedVolume) {
+            # Opening the profile restores its primary. The title menu can preview an autosave from .prev.
             foreach ($entry in @{
-              "backups\profile.sav.prev" = $legacyProfile
+              "profile.sav" = $legacyProfile
+              "slots\slot_1.sav" = $session
+              "slots\slot_2.sav.tmp" = $userSession
+              "backups\slot_3.sav.prev" = $userSession
               "backups\autosave.sav.prev" = $session
-              "autosave.sav" = $session
             }.GetEnumerator()) {
               $path = Join-Path $saveDir $entry.Key
               if ([IO.File]::ReadAllText($path) -cne $entry.Value) {
                 throw "Legacy progress mismatch at $path"
               }
+            }
+            $primary = Join-Path $saveDir "autosave.sav"
+            if ((Test-Path $primary) -and [IO.File]::ReadAllText($primary) -cne $session) {
+              throw "Recovered autosave mismatch at $primary"
+            }
+            $settings = Join-Path $saveDir "settings.ini"
+            if (-not (Test-Path -LiteralPath $settings) -or [string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($settings))) {
+              $settings += ".tmp"
+            }
+            $cfg = ConvertFrom-StringData -StringData ([IO.File]::ReadAllText($settings))
+            if ([double]::Parse($cfg.masterVol, [cultureinfo]::InvariantCulture) -ne $expectedVolume) {
+              throw "Smoke test changed the player's master volume in $saveDir"
             }
           }
 
@@ -500,7 +530,7 @@ jobs:
           $res1 = Get-Content $resultFile -Raw
           Write-Host "=== Smoke Round 1 (D3D12, Direct WestwardWatch.exe, Default Portable saves/, cwd != game dir) ==="
           Write-Host $res1
-          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows") {
+          if ($res1 -notmatch "SMOKE_OK" -or $res1 -match "FAIL " -or $res1 -notmatch "portableSave=true" -or $res1 -notmatch "target=windows" -or $res1 -notmatch "autosaveStatus=ok" -or $res1 -notmatch "manualSlotStatus=ok,ok,ok") {
             Dump-DoraLogs "round1-failed"
             throw "Smoke round 1 failed verification"
           }
@@ -509,7 +539,11 @@ jobs:
             throw "Smoke round 1 exited with non-zero code: $($proc.ExitCode)"
           }
 
-          Assert-MigratedProgress (Join-Path $packDir "saves") $portableSession
+          Assert-MigratedProgress (Join-Path $packDir "saves") $portableSession 0.5
+          if ([IO.File]::ReadAllText((Join-Path $reservedDir "keep.txt")) -cne "directory marker" -or
+              [IO.File]::ReadAllText($reservedFile) -cne "file marker" -or (Test-Path -LiteralPath "$reservedDir.2")) {
+            throw "Writable directory probe changed existing files or left temporary data"
+          }
           if ([IO.File]::ReadAllText((Join-Path $legacyPortable "session.txt.prev")) -cne $portableSession) {
             throw "Portable legacy source was modified"
           }
@@ -535,11 +569,11 @@ jobs:
             $res2 = Get-Content $res2Path -Raw
             Write-Host "=== Smoke Round 2 (D3D12, Read-Only saves/ Automatic Fallback) ==="
             Write-Host $res2
-            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly") {
+            if ($res2 -notmatch "SMOKE_OK" -or $res2 -match "FAIL " -or $res2 -notmatch "portableSave=false" -or $res2 -notmatch "saveFallbackReason=readonly" -or $res2 -notmatch "autosaveStatus=ok" -or $res2 -notmatch "manualSlotStatus=ok,ok,ok") {
               Dump-DoraLogs "round2-failed"
               throw "Smoke round 2 failed verification"
             }
-            Assert-MigratedProgress (Join-Path $appdataDir "saves") $userSession
+            Assert-MigratedProgress (Join-Path $appdataDir "saves") $userSession 0.35
             if ([IO.File]::ReadAllText((Join-Path $legacyUser "archive.txt.tmp")) -cne $legacyProfile -or
                 [IO.File]::ReadAllText((Join-Path $legacyUser "session.txt.prev")) -cne $userSession) {
               throw "AppData legacy source was modified"
@@ -551,6 +585,11 @@ jobs:
           } finally {
             icacls $savesPath /remove:d $env:USERNAME | Out-Null
           }
+
+          # An explicitly deleted portable slot must stay deleted when legacy data is still present.
+          Rename-Item -LiteralPath (Join-Path $packDir "save\watch-save.round1") -NewName "watch-save"
+          $deletedSlot = Join-Path $savesPath "slots\slot_1.sav"
+          Remove-Item -LiteralPath $deletedSlot
 
           # Round 3: native WM_CLOSE interception -> ESC pause menu on 1st click, force-quit on 4 rapid clicks
           Remove-Item (Join-Path $packDir ".ci-smoke-test") -Force -ErrorAction SilentlyContinue
@@ -571,6 +610,10 @@ jobs:
             if (-not $readyOk) {
               Dump-DoraLogs "round3-not-ready"
               throw "Smoke round 3 never became ready (exited=$($proc3.HasExited))"
+            }
+
+            if (Test-Path -LiteralPath $deletedSlot) {
+              throw "Deleted manual slot was re-imported on the next launch"
             }
 
             $rtProc = $null

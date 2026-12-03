@@ -1,4 +1,5 @@
 -- D-B2E 默认入口：走 app.start 的真实标题开局函数，核对正式来源与结局记档。
+local testStorage <close> = require("tools.test-storage")("b2-entry")
 local Dora = require("Dora")
 local Content = Dora.Content
 Content:addSearchPath(Content.assetPath .. "/Script")
@@ -25,19 +26,7 @@ root.size = Dora.Size(Dora.Vec2(Dora.View.size.width, Dora.View.size.height))
 root.anchor = Dora.Vec2(0, 0)
 root.position = Dora.Vec2(-Dora.View.size.width / 2, -Dora.View.size.height / 2)
 Dora.Director.ui:addChild(root)
--- 隔离档案：默认入口读的是本文件，不碰玩家正式档。
-local ENTRY_FILE = "watch-save/test-b2-entry.txt"
-save.setSaveFile(ENTRY_FILE)
-local function dropEntry(base)
-    local abs = Content.writablePath .. "/" .. base
-    Content:remove(abs)
-    for _, sfx in ipairs({ ".tmp", ".prev", ".corrupt", ".reset", ".unsupported" }) do
-        Content:remove(abs .. sfx)
-        for n = 2, 12 do Content:remove(abs .. sfx .. "." .. n) end
-    end
-end
-dropEntry(ENTRY_FILE)
-save.saveSave(save.emptySave())
+assert(save.saveSave(save.emptySave()))
 app.start(root, 1, "title")
 
 local fe = package.loaded["watch.fe"]
@@ -93,5 +82,6 @@ for _ = 1, 240 do tp2:update(play.STEP, i); i.interact.pressed = false; i.intera
 check("章节直达不算正式", r2.source == "chapter", "source=" .. tostring(r2.source))
 check("章节直达不记档", r2.archive.childCleared == false, "child=" .. tostring(r2.archive.childCleared))
 
+root:removeFromParent()
 say(string.format("D-B2E 默认入口：%d 通过 / %d 失败", PASS, FAIL))
 assert(FAIL == 0, "D-B2E 失败")

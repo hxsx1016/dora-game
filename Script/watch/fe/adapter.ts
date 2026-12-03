@@ -7,7 +7,7 @@
 
 import { Play, PlayEvent, Trace } from "Script/watch/play";
 import { CALM_REACH } from "Script/watch/escort";
-import { DEPTH_Y_SCALE, inReachDepth, overlapsDepth } from "Script/watch/depth";
+import { DEPTH_Y_SCALE, inReachDepth } from "Script/watch/depth";
 
 export interface FrameEvents {
     shotFired: boolean;
@@ -631,11 +631,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     if (room.key === "gatepath" && !p.carryOn) {
         return { x: player.x, y: player.y + player.h + 24, keyTag: "→", label: "走到高石阶", urgent: false };
     }
-    if (room.key === "escort3" && !p.craftBench.active) {
-        const bench = 560;
-        if (Math.abs(player.x - bench) <= p.benchReach + 40 && player.y < 12) {
-            return { x: bench, y: 92, keyTag: "E", label: "在工台制作", urgent: false };
-        }
+    if (p.inCraftBenchReach()) {
+        return { x: room.minX + 620, y: 92, keyTag: "E", label: "在工台制作", urgent: false };
     }
     if ((room.key === "escort2" || room.key === "escort3" || room.key === "escort4" || room.key === "escort5") && p.carryOn) {
         let hasAliveEnemy = false;
@@ -678,22 +675,11 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         }
     }
 
-    if (p.isCampaign) {
-        let bi = 0;
-        for (bi = 0; bi < p.boxes.length; bi++) {
-            const b = p.boxes[bi];
-            if (b.broken === true || b.hidden === true || b.interact === undefined) {
-                continue;
-            }
-            const cx = (b.x0 + b.x1) * 0.5;
-            const reach = b.interact.reach ?? 46;
-            if (Math.abs(player.x - cx) <= reach + 16 && overlapsDepth(player.depth, b.depth, 16)) {
-                const kind = b.interact.kind;
-                const label = kind === "open_board" ? "放下窗板"
-                    : (kind === "lower_curtain" ? "放下木帘" : "抬起门锁");
-                return { x: cx, y: b.y1 + 24, keyTag: "E", label, urgent: true };
-            }
-        }
+    const mechanism = p.nearbyCampaignMechanism();
+    if (mechanism?.interact !== undefined) {
+        const kind = mechanism.interact.kind;
+        const label = kind === "open_board" ? "放下窗板" : (kind === "lower_curtain" ? "放下木帘" : "抬起门锁");
+        return { x: (mechanism.x0 + mechanism.x1) / 2, y: mechanism.y1 + 24, keyTag: "E", label, urgent: true };
     }
 
     if (room.key === "village" && p.scavChase) {
@@ -711,12 +697,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
                 label: p.aimHold >= 0.12 ? "投瓶" : "瞄准砖地", urgent: false,
             };
         }
-        if (p.bottleFly === undefined && bottle !== undefined) {
-            const dx = player.x - bottle.x;
-            const dy = player.y + player.h * 0.5 - bottle.y;
-            if (dx * dx + dy * dy < 56 * 56) {
-                return { x: bottle.x, y: bottle.y + 36, keyTag: "E", label: "拾起瓶子", urgent: false };
-            }
+        if (bottle !== undefined && p.canPickUpBottle()) {
+            return { x: bottle.x, y: bottle.y + 36, keyTag: "E", label: "拾起瓶子", urgent: false };
         }
     }
 

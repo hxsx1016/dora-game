@@ -14,7 +14,7 @@
 
 ## 小满独行线的 3D 资源
 
-城外、村巷、森林和北塔的结构网格按源关卡选段重建。源 Actor 与导出构件的对应关系记录在[地图清单](../assets/xiaoman3d/manifest.json)，重建输入与坐标换算见[地图说明](../docs/小满线3D地图-261127.md)。四房的材质贴图由[地图贴图脚本](../tools/texture-xiaoman-maps.py)生成。小满模型与动作由[角色生成脚本](../tools/build-xiaoman-character.py)生成，场景人物与互动道具见[道具生成脚本](../tools/build-xiaoman-props.py)。
+城外、村巷、森林和北塔的结构网格与布景均由项目原创脚本[地图生成脚本](../tools/build-xiaoman-map.py)直接基于房间玩法坐标在 Blender 中程序化生成，不依赖外部关卡文件；各房三角面数与构件包围盒记录在[地图清单](../assets/xiaoman3d/manifest.json)，构建方式与锚点说明见[地图说明](../docs/小满线3D地图-261127.md)。四房的材质贴图由[地图贴图脚本](../tools/texture-xiaoman-maps.py)生成。小满模型与动作由[角色生成脚本](../tools/build-xiaoman-character.py)生成，场景人物与互动道具见[道具生成脚本](../tools/build-xiaoman-props.py)。
 
 ## 高清人物与滑铲动作
 

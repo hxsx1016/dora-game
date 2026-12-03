@@ -103,6 +103,12 @@ export function defaultControlSettings(): ControlSettings {
     };
 }
 
+function readBool(value: string, fallback: boolean): boolean {
+    if (value === "1" || value === "true") return true;
+    if (value === "0" || value === "false") return false;
+    return fallback;
+}
+
 function applyKvLines(raw: string, out: ControlSettings): void {
     const lines = raw.split("\n");
     let i = 0;
@@ -113,16 +119,17 @@ function applyKvLines(raw: string, out: ControlSettings): void {
         if (eq <= 0) continue;
         const k = line.slice(0, eq).trim();
         const v = line.slice(eq + 1).trim();
+        if (v === "") continue;
         if (k === "modePref") {
             if (v === "auto" || v === "kbm" || v === "touch" || v === "gamepad") {
                 out.modePref = v;
             }
         } else if (k === "aimAssist") {
-            out.aimAssist = v === "1" || v === "true";
+            out.aimAssist = readBool(v, out.aimAssist);
         } else if (k === "crouchToggle") {
-            out.crouchToggle = v === "1" || v === "true";
+            out.crouchToggle = readBool(v, out.crouchToggle);
         } else if (k === "gamepadLayout" || k === "layout") {
-            out.gamepadLayout = v === "nintendo" ? "nintendo" : "xbox";
+            if (v === "xbox" || v === "nintendo") out.gamepadLayout = v;
         } else if (k === "deadzoneLeft") {
             const n = Number(v);
             if (n >= 0.08 && n <= 0.45) out.deadzoneLeft = n;
@@ -136,7 +143,7 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Number(v);
             if (n >= 0.75 && n <= 1.35) out.touchScale = n;
         } else if (k === "haptics") {
-            out.haptics = v === "1" || v === "true";
+            out.haptics = readBool(v, out.haptics);
         } else if (k === "masterVol") {
             const n = Number(v);
             if (n >= 0 && n <= 1) out.masterVol = n;
@@ -150,7 +157,7 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Number(v);
             if (n >= 0 && n <= 1) out.voiceVol = n;
         } else if (k === "fullscreen") {
-            out.fullscreen = v === "1" || v === "true";
+            out.fullscreen = readBool(v, out.fullscreen);
         } else if (k === "winWidth") {
             const n = Math.round(Number(v));
             if (n >= 640 && n <= 7680) out.winWidth = n;
@@ -158,56 +165,39 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             const n = Math.round(Number(v));
             if (n >= 360 && n <= 4320) out.winHeight = n;
         } else if (k === "muted") {
-            out.muted = v === "1" || v === "true";
+            out.muted = readBool(v, out.muted);
         } else if (k === "assistHints") {
-            out.assistHints = v === "1" || v === "true";
+            out.assistHints = readBool(v, out.assistHints);
         }
     }
+}
+
+function readSettingsText(path: string): string | undefined {
+    if (!Content.exist(path) || Content.isdir(path)) return undefined;
+    const raw = Content.load(path);
+    return raw !== undefined && raw.trim() !== "" ? raw : undefined;
 }
 
 export function loadControlSettings(): ControlSettings {
     const out = defaultControlSettings();
     try {
         const mainPath = resolvePath(getControlSettingsFile());
-        if (Content.exist(mainPath)) {
-            const raw = Content.load(mainPath);
-            if (raw !== undefined && raw !== "") {
-                applyKvLines(raw, out);
-            }
+        const raw = readSettingsText(mainPath) ?? readSettingsText(mainPath + ".tmp");
+        if (raw !== undefined) {
+            applyKvLines(raw, out);
             return out;
-        }
-        const tmpPath = mainPath + ".tmp";
-        if (Content.exist(tmpPath)) {
-            const raw = Content.load(tmpPath);
-            if (raw !== undefined && raw !== "") {
-                applyKvLines(raw, out);
-                return out;
-            }
         }
         if (customControlsFile === "") {
             if (isPortableLayout()) {
-                const legacyControls = resolvePath(DEFAULT_CONTROLS_FILE);
-                if (Content.exist(legacyControls)) {
-                    const raw = Content.load(legacyControls);
-                    if (raw !== undefined && raw !== "") {
-                        applyKvLines(raw, out);
-                        return out;
-                    }
+                const legacy = readSettingsText(resolvePath(DEFAULT_CONTROLS_FILE));
+                if (legacy !== undefined) {
+                    applyKvLines(legacy, out);
+                    return out;
                 }
             }
-            const legacyTouch = resolvePath(LEGACY_TOUCH_FILE);
-            if (Content.exist(legacyTouch)) {
-                const raw = Content.load(legacyTouch);
-                if (raw !== undefined && raw !== "") {
-                    applyKvLines(raw, out);
-                }
-            }
-            const legacyGamepad = resolvePath(LEGACY_GAMEPAD_FILE);
-            if (Content.exist(legacyGamepad)) {
-                const raw = Content.load(legacyGamepad);
-                if (raw !== undefined && raw !== "") {
-                    applyKvLines(raw, out);
-                }
+            for (const file of [LEGACY_TOUCH_FILE, LEGACY_GAMEPAD_FILE]) {
+                const legacy = readSettingsText(resolvePath(file));
+                if (legacy !== undefined) applyKvLines(legacy, out);
             }
         }
     } catch {
@@ -243,17 +233,17 @@ export function saveControlSettings(s: ControlSettings): void {
             + "muted=" + (s.muted ? "1" : "0") + "\n"
             + "assistHints=" + (s.assistHints ? "1" : "0") + "\n";
         const tmp = target + ".tmp";
-        if (Content.save(tmp, text)) {
-            const readBack = Content.load(tmp);
-            if (readBack !== undefined && readBack.split("\r\n").join("\n") === text) {
-                if (Content.copy(tmp, target)) {
-                    Content.remove(tmp);
-                    return;
-                }
-            }
-            Content.remove(tmp);
+        if (Content.isdir(tmp) || Content.isdir(target)) return;
+        // 若临时件是仅有的配置，先恢复旧内容，再复用该路径。
+        if (Content.exist(tmp) && readSettingsText(target) === undefined) {
+            const previous = readSettingsText(tmp);
+            if (previous !== undefined && (!Content.copy(tmp, target) || Content.load(target) !== previous)) return;
         }
-        Content.save(target, text);
+        if (!Content.save(tmp, text)) return;
+        const readBack = Content.load(tmp);
+        if (readBack !== undefined && readBack.split("\r\n").join("\n") === text) {
+            Content.move(tmp, target);
+        }
     } catch {
         // 只读环境下静默忽略落盘失败
     }

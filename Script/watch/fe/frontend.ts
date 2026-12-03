@@ -717,7 +717,7 @@ export class WatchFrontend {
             this.audio.setCameraRef(this.cam.x, w / Math.max(0.25, this.cam.ppu));
             this.soundscape.updatePlay(worldDt, p, view, this.audio);
             const actorDt = this.vfx.isHitstopped() ? 0 : worldDt;
-            this.actors.update(actorDt, p, this.cam);
+            this.actors.update(actorDt, p, this.cam, ev.playerHit);
             this.vfx.ingestFootsteps(this.actors.drainFootsteps());
             if (view.visualMode === "pixel") {
                 this.sceneFx.update(worldDt, p, this.cam);

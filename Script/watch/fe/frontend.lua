@@ -817,7 +817,7 @@ function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 626
 		) -- 717
 		self.soundscape:updatePlay(worldDt, p, view, self.audio) -- 718
 		local actorDt = self.vfx:isHitstopped() and 0 or worldDt -- 719
-		self.actors:update(actorDt, p, self.cam) -- 720
+		self.actors:update(actorDt, p, self.cam, ev.playerHit) -- 720
 		self.vfx:ingestFootsteps(self.actors:drainFootsteps()) -- 721
 		if view.visualMode == "pixel" then -- 721
 			self.sceneFx:update(worldDt, p, self.cam) -- 723

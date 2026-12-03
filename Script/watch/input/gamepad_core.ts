@@ -234,7 +234,7 @@ export class GamepadRouter {
     private reloadStickArmed = false;
 
     private aimAngle = 0;
-    private aimLastFacing = 1;
+    private lastPlayerFacing = 1;
     private aimX = 640;
     private aimY = 260;
     private bottleOffsetX = 160;
@@ -703,14 +703,12 @@ export class GamepadRouter {
         let hasAim = false;
         const scale = Math.max(0.25, this.ctx.uiScale);
         if (gpActive && !this.ctx.childMode && this.ctx.canShoot) {
-            if (this.ctx.playerFacing !== this.aimLastFacing && rMag <= dzR) {
-                this.aimAngle = this.ctx.playerFacing >= 0 ? 0 : Math.PI;
-                this.aimLastFacing = this.ctx.playerFacing;
-            }
             if (rMag > dzR) {
                 this.aimAngle = Math.atan2(-raw.rightY, raw.rightX);
-                this.aimLastFacing = raw.rightX >= 0 ? 1 : -1;
+            } else if (this.ctx.playerFacing !== this.lastPlayerFacing) {
+                this.aimAngle = this.ctx.playerFacing >= 0 ? 0 : Math.PI;
             }
+            this.lastPlayerFacing = this.ctx.playerFacing;
             const pt = snapConeAim(
                 this.ctx.playerScreenX,
                 this.ctx.playerScreenY,

@@ -2,10 +2,11 @@
 --
 -- 用法：lua tools/mech-lab.lua        （系统 lua 5.5，不需要引擎，不打扰任何人）
 --      MECH_WORKTREE=/path lua tools/mech-lab.lua
+--      未下载 Windows 引擎时，可将 Dora 的 Script/Lib/?.lua 加入 LUA_PATH。
 --
 -- 设计约束：
 --  * 只加载仓库里的 Script/watch/*.lua（正式构建产物），不复制、不模拟它们。
---  * 只 stub 绘制绑定（Color/Rect/Vec2）：update/stepPlayer/shoot/stepEnemies 不绘制。
+--  * 宿主只提供桌面平台标记与 Color/Rect/Vec2；射击、碰撞和输入都走游戏模块。
 --  * 所有对照都从同一构造函数入口走，玩家输入走 Input + Play:update。
 
 local scriptPath = debug.getinfo(1, "S").source
@@ -18,19 +19,16 @@ if WORKTREE == nil or WORKTREE == "" then
     local root = string.match(scriptPath, "^(.*)/tools/[^/]+$")
     WORKTREE = (root ~= nil and root ~= "") and root or "."
 end
-if not io.open(WORKTREE .. "/Script/watch/play.lua", "r") then
+if not package.searchpath("Script.watch.play", WORKTREE .. "/?.lua") then
     error("工作树根目录不正确（缺 Script/watch/play.lua）：" .. WORKTREE .. "，请设置 MECH_WORKTREE")
 end
 
-local LUALIB = WORKTREE .. "/.download/win/Script/Lib"
-if not io.open(LUALIB .. "/lualib_bundle.lua", "r") then
-    LUALIB = WORKTREE .. "/../../dora-game/.download/win/Script/Lib"
-    if not io.open(LUALIB .. "/lualib_bundle.lua", "r") then
-        error("找不到 lualib_bundle.lua")
-    end
-end
-
-package.path = WORKTREE .. "/?.lua;" .. LUALIB .. "/?.lua;" .. package.path
+package.path = table.concat({
+    WORKTREE .. "/?.lua",
+    WORKTREE .. "/.download/win/Script/Lib/?.lua",
+    WORKTREE .. "/../../dora-game/.download/win/Script/Lib/?.lua",
+    package.path,
+}, ";")
 
 -- ── 引擎绑定 stub：只有绘制/数学值类型 ─────────────────────────────────────
 local function Color(r, g, b, a)
@@ -51,7 +49,7 @@ local function Rect(x, y, w, h)
     end
     return { x = x, y = y, width = w, height = h }
 end
-local DoraStub = { Color = Color, Vec2 = Vec2, Rect = Rect }
+local DoraStub = { App = { platform = "Windows" }, Color = Color, Vec2 = Vec2, Rect = Rect }
 package.preload["Dora"] = function()
     return DoraStub
 end
@@ -175,15 +173,14 @@ local function enemyShotOnce(sim, enemy, playerDepth)
 end
 
 -- ── 结果收集 ───────────────────────────────────────────────────────────────
-local results = {}
-local failures = 0
+local lab = { results = {}, failures = 0 }
 
 local function record(group, name, expect, actual, detail)
     local pass = (expect == actual)
     if not pass then
-        failures = failures + 1
+        lab.failures = lab.failures + 1
     end
-    results[#results + 1] = {
+    lab.results[#lab.results + 1] = {
         group = group, name = name, expect = expect, actual = actual,
         pass = pass, detail = detail or "",
     }
@@ -227,6 +224,7 @@ local function trialPlayerShot(label, enemyDepth, blocker)
 end
 
 local function main()
+lab.results, lab.failures = {}, 0
 print("")
 print("=== A 组：玩家射击（射线真实相交 vs 画面重叠纵深错开）===")
 
@@ -435,24 +433,17 @@ local function rollTrial(front)
     local sim, ox = quietStage()
     local sh = gunner(sim, ox + 1300 + (front and 40 or -40), 0, { kind = "shield", shieldHp = 2 })
     sim.enemies = { sh }
-    local hits = 0
-    for i = 1, 8 do
-        sim.player.rollT = 0.5
-        local inp = newInput()
-        sim:update(STEP, inp)
-        if firstEvent(drain(sim), "actorHit", function(d)
-                return d.target == "player"
-            end) then
-            hits = hits + 1
-        end
-    end
-    return { hits = hits, hp = sim.hp }
+    local inp = newInput()
+    inp.jump.pressed = true
+    sim:update(STEP, inp)
+    assert(sim.player.rollT > 0 and (sh.swingT or 0) > 0, "确认同拍翻滚并触发盾手挥击")
+    return { hits = countEvent(drain(sim), "actorHit"), hp = sim.hp }
 end
 
 local rollFront = rollTrial(true)
 local rollBack = rollTrial(false)
-record("HIT", "HIT-04 翻滚抵消正面来击", 0, rollFront.hits, "盾手在前 + 持续翻滚")
-record("HIT", "HIT-04 翻滚不抵消背后来击", 1, rollBack.hits, "盾手在后 + 持续翻滚")
+record("HIT", "HIT-04 翻滚抵消正面来击", 0, rollFront.hits, "盾手在前 + 起滚当拍挥击")
+record("HIT", "HIT-04 翻滚不抵消背后来击", 1, rollBack.hits, "盾手在后 + 起滚当拍挥击")
 
 
 -- ── ESC 组：同伴恐惧不叠加、满恐惧可救 ────────────────────────────────────
@@ -820,10 +811,10 @@ record("FUN", "FUN-01 耗物未全胜于交火", false, dominant(rTools, rFight)
 
 -- ── 汇总 ───────────────────────────────────────────────────────────────────
 print("")
-print(string.format("总计 %d 项，失败 %d 项", #results, failures))
-if failures > 0 then
-    for i = 1, #results do
-        local r = results[i]
+print(string.format("总计 %d 项，失败 %d 项", #lab.results, lab.failures))
+if lab.failures > 0 then
+    for i = 1, #lab.results do
+        local r = lab.results[i]
         if not r.pass then
             print(string.format("  未通过：%s %s —— 期望 %s，实测 %s（%s）",
                 r.group, r.name, tostring(r.expect), tostring(r.actual), r.detail))
@@ -835,10 +826,10 @@ end
 
 if os.getenv("MECH_NO_RUN") == nil then
     main()
+    assert(lab.failures == 0, "机制试验台验收失败")
 end
 
-return {
-    results = results, failures = failures, run = main,
-    freshSim = freshSim, newInput = newInput,
-    buildStage = buildStage, placePlayer = placePlayer,
-}
+lab.run = main
+lab.freshSim, lab.newInput = freshSim, newInput
+lab.buildStage, lab.placePlayer = buildStage, placePlayer
+return lab

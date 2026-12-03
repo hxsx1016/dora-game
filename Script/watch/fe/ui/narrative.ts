@@ -911,7 +911,7 @@ export class NarrativeRenderer {
                 return { cue: "危", text: "拾荒者追上来了！按住 [CTRL] 钻进桌底甩开视线", urgent: true };
             }
             if (p.passed) {
-                return { cue: "", text: "越过了第一院。继续向右，走进通往北塔的森林", urgent: false };
+                return { cue: "", text: "走到右侧后墙的暗渠口，蹲下向里走", urgent: false };
             }
             if (p.hasBottle) {
                 return { cue: "诱", text: "按住 [F] 瞄准右侧砖地，松开投瓶 —— 引开拾荒者后按 [CTRL] 钻过桌下", urgent: false };

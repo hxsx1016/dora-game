@@ -113,19 +113,19 @@ check("3.5 针套/指南针/纸条", p.towerHanded and p.towerDoorOpen, "handed"
 step(p, i, 60)
 check("4.1 登记簿第一行小满", p.endingLines[1] == "小满" and p.endingLines[2] == "",
 	string.format("lines=%s/%s", p.endingLines[1], p.endingLines[2]))
-step(p, i, 120)
-check("4.2 单人线留灯落幕", p.phase == "tower-end" and p.run.finished and r.story.ending == "lamp" and r.archive.childCleared,
-	string.format("phase=%s ending=%s child=%s", p.phase, r.story.ending, tostring(r.archive.childCleared)))
 
 -- 5) 中途续读：交物后换新实例，门开与值夜室阶段恢复
-r.story.phase = "tower-given"
 local p2 = new(play.Play, rooms.TOWER_ROOM, nil, r)
 local i2 = newInput()
 step(p2, i2, 1)
 check("5.1 续读门仍开", p2.towerDoorOpen and doorHidden(p2), tostring(doorHidden(p2)))
-check("5.2 续读桌前", p2.phase == "tower-given" and p2.player.x >= 590,
+check("5.2 续读桌前", p2.phase == "tower-given" and p2.phaseTick == 61 and p2.player.x + p2.player.w / 2 == p2.ox + 560 and p2.player.y == 0,
 	string.format("phase=%s x=%.1f", p2.phase, p2.player.x))
 check("5.3 续读已交物", p2.towerHanded, tostring(p2.towerHanded))
+
+step(p2, i2, 119)
+check("5.4 续读后的单人线留灯落幕", p2.phase == "tower-end" and p2.run.finished and r.story.ending == "lamp" and r.archive.childCleared,
+	string.format("phase=%s ending=%s child=%s", p2.phase, r.story.ending, tostring(r.archive.childCleared)))
 
 -- 6) 男主线对照：同一门廊/桌前流程，登记簿两行
 local rs = makeRun("soldier", 3, 3)

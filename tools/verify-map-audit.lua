@@ -344,5 +344,41 @@ do
 	end
 end
 
+-- 核对角色体积与资源覆盖的路面，而非只检查房间配置是否有 depth。
+do
+    local p = new(playmod.Play, rooms.FOREST_ROOM)
+    local input = new(inputmod.Input)
+    p.player.x = 270
+    input.moveX = 1
+    step(p, input, 24)
+    check("7.1 站姿在树根前停下", p.player.x + p.player.w / 2 == 300)
+    input.crouch.held = true
+    step(p, input, 45)
+    input.crouch.held = false
+    input.moveX = 0
+    step(p, input, 1)
+    check("7.2 树根下脚底贴地，松键也有净空", p.player.x > 300 and p.player.x < 380
+        and p.player.crouch and p.player.y == 0 and p.player.h <= 44)
+    for _, x in ipairs({745, 1200}) do
+        p.player.x, p.player.y = x, 0
+        step(p, input, 2)
+        check("7.3 水面行走 " .. x, p.player.y == 0 and p.player.onGround)
+    end
+end
+
+for _, room in ipairs({rooms.VILLAGE_ROOM, rooms.FOREST_ROOM}) do
+    for _, depth in ipairs({-44, 0}) do
+        local p = new(playmod.Play, room)
+        p.player.depth = depth
+        if room.key == "village" then
+            p.player.x, p.scavX, p.scavChase, p.scavState = 435, 445, true, "chase"
+        else
+            p.player.x, p.dogX, p.dogState = 810, 820, "chase"
+        end
+        step(p, new(inputmod.Input), 1)
+        check("7.4 追捕接触 " .. room.key .. " 深度 " .. depth, (p.caughtT > 0) == (depth == 0))
+    end
+end
+
 print(string.format("MAP AUDIT SUMMARY: %d PASS / %d FAIL", PASS, FAIL))
 assert(FAIL == 0, string.format("MAP AUDIT FAIL: %d checks failed", FAIL))

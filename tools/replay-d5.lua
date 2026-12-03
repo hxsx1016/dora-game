@@ -85,9 +85,9 @@ local function push(p, i, cond, limit)
 end
 
 local function walkTo(p, i, x, limit)
-	i.moveX = x > p.player.x and 1 or -1
 	local guard = 0
-	while math.abs(p.player.x - x) > 2 and guard < (limit or 1200) do
+	while math.abs(p.player.x - x) > 3 and guard < (limit or 1200) do
+		i.moveX = x > p.player.x and 1 or -1
 		p:update(STEP, i)
 		guard = guard + 1
 	end
@@ -409,7 +409,10 @@ i.crouch.held = false
 print(string.format("V9 过桌 x=%.1f passed=%s", p.player.x, tostring(p.passed)))
 -- 钻出桌后沿地面蹲行，进入墙根暗渠。
 i.crouch.held = true
-guard = push(p, i, function() return p.wantRoom ~= "" end, 800)
+walkTo(p, i, 600)
+i.moveY = -1
+for _ = 1, 60 do p:update(STEP, i) end
+i.moveY = 0
 i.crouch.held = false
 print(string.format("V9b 冲线 x=%.1f caught=%.2f 拾荒者=%s@%.1f want=%s",
 	p.player.x, p.caughtT, tostring(p.scavState), p.scavX, tostring(p.wantRoom)))
@@ -418,7 +421,11 @@ p = hop(p, "forest")
 
 -- 7) 森林：狗先抓一次；再蹲行到林缘
 show("F0 森林", p)
+i.crouch.held = true
+walkTo(p, i, p.ox + 405)
+i.crouch.held = false
 local guardF = push(p, i, function() return p.caughtT > 0 end, 900)
+assert(p.caughtT > 0, "穿过树根后沿中路站跑应被狗抓住")
 print(string.format("F1 被狗抓 拍=%d caughtT=%.2f dogX=%.1f dogState=%s x=%.1f",
 	guardF, p.caughtT, p.dogX, tostring(p.dogState), p.player.x))
 for _ = 1, 70 do

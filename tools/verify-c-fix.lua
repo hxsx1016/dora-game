@@ -1,5 +1,6 @@
 -- C 验收修正单：存档替换、备份派生、跨实例落盘、来源隔离、真实走位。
 -- 隔离档案 watch-save/test-cfix-*.txt；正式 archive.txt 只做前后对照，绝不写。
+local testStorage <close> = require("tools.test-storage")("c-fix")
 local Content = require("Dora").Content
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")

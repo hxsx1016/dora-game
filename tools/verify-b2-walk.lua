@@ -198,10 +198,12 @@ c2.story.settled = true
 local pc2 = lualib.__TS__New(play.Play, rooms.VILLAGE_ROOM, nil, c2)
 pc2.scavState = "gone"
 local ic2 = newInput()
-walkTo(pc2, ic2, 350, 500, { crouch = false })
-check("村口能到拱洞前", pc2.player.x >= 320, "x=" .. string.format("%.1f", pc2.player.x))
-walkTo(pc2, ic2, 720, 700, { crouch = true })
+walkTo(pc2, ic2, 300, 500, { crouch = false })
+check("村口能到拱洞前", math.abs(pc2.player.x + pc2.player.w / 2 - pc2.room.arch.x0) < 0.01, "x=" .. string.format("%.1f", pc2.player.x))
+walkTo(pc2, ic2, 600, 700, { crouch = true })
+ic2.crouch.held, ic2.moveY = true, -1
 steps(pc2, ic2, 60)
+ic2.moveY = 0
 check("村口蹲过拱洞到林缘", pc2.wantRoom == "forest", "want=" .. tostring(pc2.wantRoom) .. " x=" .. string.format("%.1f", pc2.player.x))
 
 say("== W7. 女主线：森林跑到塔门 ==")
@@ -212,6 +214,10 @@ local pc3w = lualib.__TS__New(play.Play, rooms.FOREST_ROOM, nil, c3)
 pc3w.dogState = "gone"
 pc3w.dogX = 2000
 local ic3 = newInput()
+-- 站姿沿近侧通道绕过树根梁，再沿旧渠跑到塔门。
+ic3.moveY = 1
+steps(pc3w, ic3, 60)
+ic3.moveY = 0
 walkTo(pc3w, ic3, 1460, 1800)
 steps(pc3w, ic3, 60)
 check("森林跑到塔门", pc3w.wantRoom == "tower", "want=" .. tostring(pc3w.wantRoom) .. " x=" .. string.format("%.1f", pc3w.player.x))

@@ -15,6 +15,7 @@ local rooms = require("Script.watch.rooms")
 local playmod = require("Script.watch.play")
 local runmod = require("Script.watch.run")
 local inputmod = require("Script.watch.input")
+local testStorage <close> = require("tools.test-storage")("fe-roguelike")
 package.loaded["watch.target"] = "web"
 require("Script.watch.target").resetActiveTarget()
 local platform = require("Script.watch.platform")

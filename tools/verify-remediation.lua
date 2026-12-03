@@ -10,6 +10,7 @@
 --  8. 低引导红线过滤 + Script/watch/dialogues.ts（D01–D65 兄妹关系/数到二十/三张史话）+ 静音方向字幕
 --  9. 片尾落款（返回标题 / 再走一遍 / 了解历史）与三张片尾史话（海隅筑城 / 井边烟火 / 长灯不绝）
 
+local testStorage <close> = require("tools.test-storage")("remediation")
 local Dora = require("Dora")
 local Content = Dora.Content
 local lualib = require("lualib_bundle")
@@ -141,6 +142,35 @@ do
 		if b.id == "s2_board_cover" then board = b end
 	end
 	check("4.1 S2 窗板掩体 s2_board_cover 初始 hidden=true", board ~= nil and board.hidden == true)
+
+	local promptFor = require("Script.watch.fe.adapter").deriveWorldPrompt
+	local lever
+	for _, box in ipairs(ps2.boxes) do
+		if box.id == "s2_board" then lever = box end
+	end
+	local actor = ps2.player
+	actor.x, actor.y, actor.depth = lever.x0, lever.y1 + 40, 32
+	local highPrompt = promptFor(ps2)
+	check("窗板上方够不到机关时隐藏按键", not highPrompt or highPrompt.label ~= "放下窗板")
+	actor.x, actor.y = lever.x0 - 45, 0
+	local edgePrompt = promptFor(ps2)
+	local use = makeInput()
+	use.interact.pressed = true
+	ps2:update(DT, use)
+	check("从窗板边缘可见按键并能放下窗板", edgePrompt and edgePrompt.label == "放下窗板"
+		and lever.broken and board.hidden == false)
+	actor.x, actor.depth = ps2.room.minX + 200, -32
+	use.interact.pressed = false
+	ps2:update(DT, use)
+	check("放下窗板后折返布行入口，小满继续同行", r.route == "drygoods" and r.joined)
+
+	local bench = new(playmod.Play, rooms.ESCORT3_ROOM)
+	bench.player.x, bench.player.y = bench.room.minX + 670, 44
+	local benchPrompt = promptFor(bench)
+	use.interact.pressed = true
+	bench:update(DT, use)
+	check("第三段工台右端同样显示制作提示并响应", benchPrompt and benchPrompt.label == "在工台制作"
+		and bench.craftBench.active)
 
 	local ps1 = new(playmod.Play, rooms.S1_CROSSROAD, nil, r)
 	ps1.escort.fear = 3; ps1.escort.state = "frozen"

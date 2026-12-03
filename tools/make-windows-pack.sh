@@ -275,13 +275,16 @@ rsync -a --prune-empty-dirs \
     "$ROOT/Script/watch/" "$RT/Script/watch/"
 cat > "$RT/Script/watch/target.lua" <<'LUA'
 local ____exports = {}
-local ____target = require("Script.watch.targets.windows.index").TARGET
+local ____target
 function ____exports.resolveTargetId()
 	return "windows"
 end
 function ____exports.resetActiveTarget()
 end
 function ____exports.getActiveTarget()
+	if not ____target then
+		____target = require("Script.watch.targets.windows.index").TARGET
+	end
 	return ____target
 end
 return ____exports

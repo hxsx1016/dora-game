@@ -357,13 +357,16 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         // 检测后端快照确认某件武器刚制成（仅在收到后端结果后触发试握与音效！）
         this.detectCraftCompletion(ctx, bench);
 
-        if (bench.active && !this.wasActive) {
+        const justOpened = bench.active && !this.wasActive;
+        if (justOpened) {
             this.openAnimT = 0;
             this.pendingRecipeId = "";
             this.missingFlashT = 0;
             this.missingList = [];
             this.selectedIdx = Math.max(0, Math.min(Math.max(0, bench.recipes.length - 1), this.selectedIdx));
-            this.resetInputEdges(ctx.input.isTouchMode());
+            // 保留打开面板的鼠标按住状态，避免下一帧把同一次点击当成选配方。
+            this.prevLeft = ctx.input.uiHeld || ctx.input.fire.held;
+            this.prevRight = ctx.input.uiRightPressed;
         } else if (!bench.active && this.wasActive) {
             this.pendingRecipeId = "";
             this.missingFlashT = 0;
@@ -379,7 +382,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         this.computeLayout(ctx, bench.recipes.length);
 
         // 试握动画播完前吞掉重复制作确认，防止连击误触发
-        this.processInputs(ctx, bench);
+        this.processInputs(ctx, bench, justOpened);
     }
 
     private detectCraftCompletion(ctx: FePluginContext, bench: DualRouteSnapshot["craftBench"]): void {
@@ -434,7 +437,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         }
     }
 
-    private processInputs(ctx: FePluginContext, bench: DualRouteSnapshot["craftBench"]): void {
+    private processInputs(ctx: FePluginContext, bench: DualRouteSnapshot["craftBench"], justOpened: boolean): void {
         const sim = this.pendingSimInput;
         this.pendingSimInput = undefined;
 
@@ -484,7 +487,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         // 右键或点击「收起」取消工台：完整保留所有材料
         const ptr = Vec2(ptrX, ptrY);
         const hitClose = inside && this.closeBox.containsPoint(ptr);
-        if (cancel || rightClick || (click && hitClose)) {
+        if (cancel || rightClick || (!justOpened && click && hitClose)) {
             this.submitIntent(ctx.p, { kind: "craftClose" });
             return;
         }
@@ -518,7 +521,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         }
 
         const triggerConfirm = confirm || (click && hitCard >= 0);
-        if (!triggerConfirm) {
+        if (justOpened || !triggerConfirm) {
             return;
         }
         if (click && hitCard >= 0) {
