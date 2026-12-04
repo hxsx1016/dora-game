@@ -1021,22 +1021,24 @@ export class ActorsRenderer {
                 fgDraw, cam, this.lastRibbonDt, a.x, a.y, a.h, a.depth, facing, dScale, shadeMul, a.crouch,
             );
             if (afraid) {
-                this.drawFear(fgGlow, p, cx, by + H + 14);
+                const px = Math.max(0.5, cam.viewH / 720);
+                this.drawFear(fgGlow, p, cx, by + H + 14 * px, px);
             }
             return;
         }
         fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, height), Color(168, 126, 72, 220));
         if (afraid) {
-            this.drawFear(fgGlow, p, cx, by + H + 16);
+            const px = Math.max(0.5, cam.viewH / 720);
+            this.drawFear(fgGlow, p, cx, by + H + 16 * px, px);
         }
     }
 
-    private drawFear(fgGlow: DrawNode.Type, p: Play, x: number, y: number): void {
+    private drawFear(fgGlow: DrawNode.Type, p: Play, x: number, y: number, px: number = 1): void {
         const tint = p.escort.state === "frozen" ? PALETTE.crimson : PALETTE.amber;
         for (let i = 0; i < FEAR_MAX; i++) {
             const lit = i < p.escort.fear;
-            drawDiamond(fgGlow, x + (i - 1) * 13, y, 4, 5,
-                toColor(lit ? tint : PALETTE.steelDark, 215), 1, toColor(tint, lit ? 235 : 100));
+            drawDiamond(fgGlow, x + (i - 1) * 13 * px, y, 4 * px, 5 * px,
+                toColor(lit ? tint : PALETTE.steelDark, 215), Math.max(1, px), toColor(tint, lit ? 235 : 100));
         }
     }
 
@@ -1377,15 +1379,16 @@ export class ActorsRenderer {
             scaleYMul: scavBreath,
             layer: 3,
         }) || assets.tryPlace("scavenger", "actor_scav", cx, by, W, H, { facing: f, frame, layer: 3 })) {
-            const indY = by + H + 16;
+            const px = Math.max(0.5, cam.viewH / 720);
+            const indY = by + H + 16 * px;
             if (p.scavChase) {
-                drawDiamond(fgGlow, cx, indY, 8, 11, toColor(PALETTE.crimson, 240), 1.4, toColor(PALETTE.crimsonCore));
+                drawDiamond(fgGlow, cx, indY, 8 * px, 11 * px, toColor(PALETTE.crimson, 240), 1.4 * px, toColor(PALETTE.crimsonCore));
             } else if (p.scavSee > 0) {
                 const frac = Math.min(1, p.scavSee / 24);
-                fgGlow.drawArc(Vec2(cx, indY), 10, 90, 90 - 360 * frac, 2.2, toColor(PALETTE.crimson, 235));
-                fgGlow.drawDot(Vec2(cx, indY), 2.8, toColor(PALETTE.amber));
+                fgGlow.drawArc(Vec2(cx, indY), 10 * px, 90, 90 - 360 * frac, 2.2 * px, toColor(PALETTE.crimson, 235));
+                fgGlow.drawDot(Vec2(cx, indY), 2.8 * px, toColor(PALETTE.amber));
             } else if (p.scavState === "turn") {
-                drawDiamond(fgGlow, cx, indY, 5.5, 7.5, toColor(PALETTE.amber, 220));
+                drawDiamond(fgGlow, cx, indY, 5.5 * px, 7.5 * px, toColor(PALETTE.amber, 220));
             }
             return;
         }
@@ -1434,10 +1437,11 @@ export class ActorsRenderer {
         }) || assets.tryPlace("dog", "actor_dog", cx, by, W, H, { facing: f, frame, layer: 3 })) {
             const alert = p.dogState === "ear" || p.dogState === "chase";
             if (alert) {
+                const px = Math.max(0.5, cam.viewH / 720);
                 const hx = cx + f * W * 0.34;
                 const hy = by + H * 0.86;
-                const r = 10 + (this.animTime * 40) % 22;
-                fgGlow.drawArc(Vec2(hx, hy + 8), r, 35, 145, 1.6, toColor(PALETTE.crimson, 200 * (1 - r / 34)));
+                const rBase = 10 + (this.animTime * 40) % 22;
+                fgGlow.drawArc(Vec2(hx, hy + 8 * px), rBase * px, 35, 145, 1.6 * px, toColor(PALETTE.crimson, 200 * (1 - rBase / 34)));
             }
             return;
         }

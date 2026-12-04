@@ -116,7 +116,7 @@ function StageRenderer.prototype.drawBackdrop(self, bgDraw, bgGlow, assets, p, c
 	local backdropKey = theme.backdropKey or p.room.key -- 122
 	local farSlot = "bgFar_" .. backdropKey -- 123
 	local backRoadY = cam:sy(0, p.room.depth ~= nil and p.room.depth.max or 0) -- 126
-	local artW = math.max(w, h * 16 / 9) * 1.1 -- 127
+	local artW = math.max(w * 1.08, h * 16 / 9 * 1.1) -- 127
 	local artH = artW * 9 / 16 -- 128
 	local artY = math.min( -- 129
 		0, -- 129

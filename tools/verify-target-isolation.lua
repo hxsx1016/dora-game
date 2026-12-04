@@ -118,7 +118,8 @@ do
 	check("windows: portrait viewport disabled even on 390x844",
 		not vpNarrow.isPortrait and vpNarrow.deckH == 0 and not inp:shouldShowTouchControls())
 
-	check("windows: settings has 8 rows (4 volumes + display + assist + crouchToggle + back)", #t:settingsRows() == 8 and t:settingsHeaderTitle() == "游戏设置")
+	check("windows: settings has 9 rows (4 volumes + display + aspectMode + assist + crouchToggle + back)",
+		#t:settingsRows() == 9 and t:settingsHeaderTitle() == "游戏设置")
 	check("windows: controls guide has single kbm page", #t.controlsGuideTabs == 1 and t.controlsGuideTabs[1].mode == "kbm")
 	check("windows: adaptHintSentence is zero-allocation passthrough",
 		t:adaptHintSentence("按 [E] 交互，左键发铳", "kbm", "xbox") == "按 [E] 交互，左键发铳")
@@ -183,7 +184,16 @@ do
 	inp:setInputMode("gamepad")
 	check("android: keeps portrait deck visible on 390x844 even in gamepad mode", inp:shouldShowTouchControls())
 
-	check("android: settings has 12 rows (control + touch + 4 volumes + back)", #t:settingsRows() == 12 and t:settingsHeaderTitle() == "操控与声音")
+	check("android: settings has 14 rows (control + touch + 4 volumes + aspectMode + assist + back)",
+		#t:settingsRows() == 14 and t:settingsHeaderTitle() == "操控与声音")
+	check("android: settings aspectMode toggles standard16x9 <-> fill",
+		t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+		and inp.settings.aspectMode == "fill"
+		and t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+		and inp.settings.aspectMode == "standard16x9")
+	check("android: settings assistHints toggles cleanly",
+		t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist"
+		and t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist")
 	check("android: controls guide has 2 tabs (touch, gamepad)",
 		#t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "touch" and t.controlsGuideTabs[2].mode == "gamepad")
 
@@ -233,7 +243,7 @@ do
 	check("handheld: ignores kbm mode switch", inp:isGamepadMode())
 	check("handheld: modePrefOrder excludes kbm", #t.modePrefOrder == 3 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "gamepad" and t.modePrefOrder[3] == "touch")
 	check("handheld: controls guide has 2 tabs (gamepad, touch)", #t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "gamepad" and t.controlsGuideTabs[2].mode == "touch")
-	check("handheld: settings has 12 rows", #t:settingsRows() == 12)
+	check("handheld: settings has 14 rows", #t:settingsRows() == 14)
 
 	local vpNarrow = platform.computeStageViewport(390, 844)
 	check("handheld: portrait deck physically disabled (locked landscape)",
@@ -280,8 +290,8 @@ do
 	check("web: caps disallow quit, allow fullscreen, need audio unlock",
 		caps.isWeb and not caps.canQuit and caps.canToggleFullscreen and caps.needsAudioUnlock)
 	check("web: 36-Label TouchControls pool", inp:getTouchControls():getAllocatedLabelCount() == 36)
-	check("web: 3 controls guide tabs and 12 settings rows",
-		#t.controlsGuideTabs == 3 and #t:settingsRows() == 12)
+	check("web: 3 controls guide tabs and 15 settings rows",
+		#t.controlsGuideTabs == 3 and #t:settingsRows() == 15)
 	check("web: portrait deck active on 390x844", platform.computeStageViewport(390, 844).isPortrait)
 
 	local vp = platform.computeStageViewport(1280, 720)

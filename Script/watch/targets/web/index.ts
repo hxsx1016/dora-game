@@ -19,6 +19,7 @@ import {
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     applyVolumeSetting,
+    aspectModeLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
     modePrefLabelOf,
@@ -37,6 +38,7 @@ import {
     KeyActionId,
     PlatformCaps,
     SettingsRowDef,
+    StageAspectMode,
     StageViewport,
     TargetAttachHooks,
     TargetFrameSync,
@@ -45,11 +47,14 @@ import {
     getReleaseConfig,
 } from "Script/watch/target_types";
 
+const RETRY_HOLD_DEADZONE = 0.08;
+const RETRY_HOLD_DURATION = 0.65;
+
 const WEB_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "modePref", title: "操作模式" },
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
-    { id: "crouchMode", title: "手柄蹲伏方式" },
+    { id: "crouchMode", title: "蹲伏方式" },
     { id: "touchOpacity", title: "触控按键透度" },
     { id: "touchScale", title: "触控按键大小" },
     { id: "haptics", title: "触觉震动反馈" },
@@ -57,6 +62,9 @@ const WEB_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "bgmVol", title: "音乐音量" },
     { id: "sfxVol", title: "音效与环境" },
     { id: "voiceVol", title: "人声音量" },
+    { id: "aspectMode", title: "画面比例" },
+    { id: "fullscreen", title: "显示模式" },
+    { id: "assistHints", title: "按键辅助" },
     { id: "back", title: "返回暂歇菜单" },
 ];
 
@@ -64,19 +72,19 @@ const GUIDE_KBM: ControlsGuidePage = {
     subtitle: "键鼠操作说明 · 全平台通用",
     soldierRows: [
         ["WASD / 方向键", "左右、前后纵深自由移动"],
-        ["鼠标 + 左键 / Q", "瞄准发射火铳 · Q 随时开换弹盘"],
+        ["鼠标 + 左键 / Q·右键", "瞄准发射火铳 · Q/右键开换弹盘"],
         ["按住 SHIFT / SPACE", "贴靠掩体挡弹 · 平地翻滚或翻越"],
-        ["E / 1·2·3", "交互推车工台 · 数字键选护送本领"],
+        ["E / 1·2·3 / 点提示", "交互推车工台 · 数字键或点击选本领"],
         ["拖线 / 方向+回车", "慢时 3×3 换弹盘 · 右键/退格重画"],
-        ["ESC / R / T", "暂歇菜单 / 重试检查点 / 切神器"],
+        ["ESC / 长按R / V / T", "暂歇 · 重试检查点 · 札记 · 切神器"],
     ],
     childRows: [
         ["WASD / 方向键", "前后左右纵深潜行"],
         ["按住 SHIFT", "轻步慢走（压低脚步声）"],
-        ["按住 C / CTRL", "蹲伏隐蔽 · 穿低拱与桌底"],
+        ["C / CTRL", "蹲伏隐蔽 · 穿低拱与桌底（可改切换）"],
         ["SPACE", "跳跃攀上石阶与矮台"],
-        ["E", "拾瓶 / 敲塔门 / 按住+D 拉车"],
-        ["F 按住→松开", "瞄准砖地/铁盆投瓶 · 右键取消"],
+        ["E / 点世界提示", "拾瓶 / 敲塔门 / 按住+D 拉车"],
+        ["F / 左键 按住→松开", "瞄准砖地/铁盆投瓶 · 右键取消"],
     ],
 };
 
@@ -151,19 +159,24 @@ function keyTagWeb(action: KeyActionId, mode: InputMode, layout: GamepadLayout):
     }
     if (action === "interact") return "E";
     if (action === "jump") return "SPACE";
-    if (action === "crouch") return "CTRL";
+    if (action === "crouch") return "C / CTRL";
     if (action === "cover") return "SHIFT";
     if (action === "fire") return "左键";
-    if (action === "aim") return "F";
+    if (action === "aim") return "F / 左键";
     if (action === "pause") return "ESC";
-    if (action === "retry") return "R";
+    if (action === "retry") return "长按 R";
     if (action === "confirm") return "ENTER";
     if (action === "back") return "ESC";
     return "T";
 }
 
 function adaptWorldKeyTagWeb(rawKeyTag: string, mode: InputMode): string {
-    if (mode === "kbm") return rawKeyTag;
+    if (mode === "kbm") {
+        if (rawKeyTag === "按住 F") return "按住 F / 左键";
+        if (rawKeyTag === "松开 F") return "松开 F / 左键";
+        if (rawKeyTag === "按住 Ctrl") return "C / CTRL";
+        return rawKeyTag;
+    }
     if (mode === "gamepad") {
         if (rawKeyTag === "E") return "Y";
         if (rawKeyTag === "按住 E") return "按住 Y";
@@ -260,6 +273,9 @@ class WebInputDriver implements TargetInputDriver {
     private gamepadRouter: GamepadRouter;
     private touchControls: TouchControls | undefined;
     private settings: ControlSettings;
+    private crouchLatched = false;
+    private retryHoldSec = 0;
+    private retryFired = false;
 
     constructor(settings: ControlSettings) {
         this.settings = settings;
@@ -375,6 +391,11 @@ class WebInputDriver implements TargetInputDriver {
         this.kbm.clearTransient();
         this.touchRouter.releaseAll(keepTouchToggles);
         this.gamepadRouter.clearTransient();
+        this.retryHoldSec = 0;
+        this.retryFired = false;
+        if (!keepTouchToggles) {
+            this.crouchLatched = false;
+        }
     }
 
     vibrate(seconds: number): void {
@@ -415,10 +436,11 @@ class WebInputDriver implements TargetInputDriver {
     }
 
     pollInto(input: Input, dt: number = 1 / 60): void {
+        const safeDt = Math.min(0.05, Math.max(0.001, dt));
         input.gamepadLayout = this.settings.gamepadLayout;
         const touch = this.touchRouter.consumeSnapshot();
         const gp = this.gamepadRouter.consumeSnapshot();
-        const kbm = this.kbm.sample(input.getStageViewport(), dt);
+        const kbm = this.kbm.sample(input.getStageViewport(), safeDt);
 
         const suppressMouse = touch.suppressSyntheticMouse || touch.mouseConsumedByOverlay;
         const realMouseActive = !suppressMouse && (kbm.mouseMoved || (kbm.mouseClicked && kbm.mouseInsideStage));
@@ -439,6 +461,35 @@ class WebInputDriver implements TargetInputDriver {
             input.setInputMode("touch");
         }
 
+        // 与 Windows 对齐：键鼠支持可选蹲伏切换（跳跃自动起身），R 键需长按 0.65s 触发重试防误触
+        let kbmCrouchHeld = kbm.crouch;
+        if (this.settings.crouchToggle) {
+            if (kbm.crouchPressed) {
+                this.crouchLatched = !this.crouchLatched;
+            }
+            if (kbm.jump || gp.jumpHeld || touch.jumpHeld) {
+                this.crouchLatched = false;
+            }
+            kbmCrouchHeld = this.crouchLatched;
+        } else {
+            this.crouchLatched = false;
+        }
+
+        let kbmRetryTriggered = false;
+        if (kbm.retry) {
+            this.retryHoldSec += safeDt;
+            if (this.retryHoldSec >= RETRY_HOLD_DURATION && !this.retryFired) {
+                this.retryFired = true;
+                kbmRetryTriggered = true;
+            }
+        } else {
+            this.retryHoldSec = 0;
+            this.retryFired = false;
+        }
+        const kbmRetryHold = (!this.retryFired && this.retryHoldSec > RETRY_HOLD_DEADZONE)
+            ? Math.min(1, (this.retryHoldSec - RETRY_HOLD_DEADZONE) / (RETRY_HOLD_DURATION - RETRY_HOLD_DEADZONE))
+            : 0;
+
         input.moveX = kbm.moveX !== 0 ? kbm.moveX : (gp.moveX !== 0 ? gp.moveX : touch.moveX);
         input.moveY = kbm.moveY !== 0 ? kbm.moveY : (gp.moveY !== 0 ? gp.moveY : touch.moveY);
 
@@ -447,14 +498,14 @@ class WebInputDriver implements TargetInputDriver {
 
         input.applyKeyHeld(
             kbm.jump || gp.jumpHeld || touch.jumpHeld,
-            kbm.crouch || gp.crouchHeld || touch.crouchHeld,
+            kbmCrouchHeld || gp.crouchHeld || touch.crouchHeld,
             kbm.cover || gp.coverHeld || touch.coverHeld,
             kbm.interact || gp.interactHeld || touch.interactHeld,
             kbm.aim || gp.aimHeld || touch.aimHeld,
             rawFireHeld,
             kbm.flare || gp.flareHeld,
             kbm.pause,
-            kbm.retry,
+            false,
             kbm.toggleView,
             kbm.tab,
         );
@@ -464,6 +515,7 @@ class WebInputDriver implements TargetInputDriver {
         input.ledgerTogglePressed = kbm.ledgerTogglePressed;
         input.retryTapPressed = kbm.retryTapPressed;
         if (kbm.pausePressed) input.pause.pressed = true;
+        if (kbmRetryTriggered) input.retry.pressed = true;
 
         // KBM 模态导航与换弹盘/工台按键边沿
         input.navUp = kbm.navUp;
@@ -524,7 +576,7 @@ class WebInputDriver implements TargetInputDriver {
         if (gp.reloadReset) input.reloadReset = true;
         input.talentDelta = gp.talentDelta;
         input.talentConfirm = gp.talentConfirm;
-        input.retryHoldProgress = gp.retryHoldProgress;
+        input.retryHoldProgress = Math.max(kbmRetryHold, gp.retryHoldProgress);
 
         if (touch.jumpPressed) input.jump.pressed = true;
         if (touch.interactPressed) input.interact.pressed = true;
@@ -731,8 +783,8 @@ export const TARGET: TargetRuntime = {
         return true;
     },
 
-    computeStageViewport(fullW: number, fullH: number): StageViewport {
-        return computeAdaptiveViewport(fullW, fullH);
+    computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport {
+        return computeAdaptiveViewport(fullW, fullH, aspectMode);
     },
 
     triggerHaptics(seconds: number, enabled: boolean): void {
@@ -760,7 +812,7 @@ export const TARGET: TargetRuntime = {
     splashSkipHint(mode: InputMode, layout: GamepadLayout): string {
         if (mode === "touch") return "轻触跳过";
         if (mode === "gamepad") return keyTagWeb("confirm", "gamepad", layout) + " / START  跳过";
-        return "ESC / SPACE  SKIP";
+        return "点击 / ESC / SPACE  跳过";
     },
 
     titleFooterHint(mode: InputMode, layout: GamepadLayout): string {
@@ -768,13 +820,13 @@ export const TARGET: TargetRuntime = {
             return "左摇杆 / 十字键择项   ·   " + keyTagWeb("confirm", "gamepad", layout) + " 或点选启程";
         }
         if (mode === "touch") return "轻触择项启程   ·   支持键鼠与手柄";
-        return "上下择项   ·   回车或点选启程";
+        return "上下/滚轮择项   ·   回车或左键启程";
     },
 
     chapterFooterHint(mode: InputMode, confirmTag: string): string {
         if (mode === "gamepad") return "摇杆/十字键选择   ·   " + confirmTag + " 或点选进入";
         if (mode === "touch") return "轻触驿站预览   ·   再点或轻触入此卷章";
-        return "方向键选择   ·   回车或点击进入";
+        return "方向键/滚轮选择   ·   回车或左键进入   ·   Esc/右键返回";
     },
 
     pauseFooterHint(mode: InputMode, layout: GamepadLayout): string {
@@ -782,7 +834,7 @@ export const TARGET: TargetRuntime = {
             return keyTagWeb("back", "gamepad", layout) + " / START 续行   ·   " + keyTagWeb("confirm", "gamepad", layout) + " 确认";
         }
         if (mode === "touch") return "轻触确认   ·   点「继续游戏」续行";
-        return "Esc 续行   ·   Enter 或点击确认";
+        return "Esc 续行   ·   滚轮/上下择项   ·   Enter 或左键确认";
     },
 
     settingsFooterHint(mode: InputMode, layout: GamepadLayout): string {
@@ -790,13 +842,13 @@ export const TARGET: TargetRuntime = {
             return "左右或 " + keyTagWeb("confirm", "gamepad", layout) + " 切换   ·   " + keyTagWeb("back", "gamepad", layout) + " 返回暂停";
         }
         if (mode === "touch") return "轻触任意条目切换   ·   设置自动保存";
-        return "←/→ 或回车/点击切换   ·   Esc 返回暂停";
+        return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存";
     },
 
     controlsFooterRightHint(mode: InputMode): string {
         if (mode === "gamepad") return "LB / RB 或左右切换键位图";
         if (mode === "touch") return "轻触右上页签切图 · 暂歇菜单可调操控设置";
-        return "←/→ 切页   ·   F11 / Alt+Enter 全屏";
+        return "←/→ 切页   ·   F11 / Alt+Enter 全屏 · 鼠标右键返回";
     },
 
     epilogueFooterHint(mode: InputMode, layout: GamepadLayout): string {
@@ -804,7 +856,7 @@ export const TARGET: TargetRuntime = {
             return keyTagWeb("confirm", "gamepad", layout) + " 确认   ·   " + keyTagWeb("back", "gamepad", layout) + " 返回标题";
         }
         if (mode === "touch") return "轻触任一入口继续";
-        return "↑/↓ 选择   ·   Enter / 点击确认   ·   Esc 返回标题";
+        return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题";
     },
 
     settingsRows(): SettingsRowDef[] {
@@ -831,15 +883,24 @@ export const TARGET: TargetRuntime = {
         }
         if (rowId === "aimAssist") return settings.aimAssist ? "开（触屏与手柄共用）" : "关";
         if (rowId === "gpLayout") return layoutLabelOf(settings.gamepadLayout);
-        if (rowId === "crouchMode") return settings.crouchToggle ? "点按切换" : "持续按住";
+        if (rowId === "crouchMode") return settings.crouchToggle ? "点按切换" : "按住蹲伏";
         if (rowId === "touchOpacity") return opacityLabelOf(settings.touchOpacity);
         if (rowId === "touchScale") return scaleLabelOf(settings.touchScale);
         if (rowId === "haptics") return settings.haptics ? "开（仅移动端生效）" : "关";
+        if (rowId === "aspectMode") return aspectModeLabelOf(settings.aspectMode);
+        if (rowId === "fullscreen") return App.fullScreen ? "全屏" : "窗口";
+        if (rowId === "assistHints") return settings.assistHints ? "开" : "关";
         return volumeSettingText(rowId, settings);
     },
 
-    applySettingsDelta(rowId: string, delta: number, settings: ControlSettings, input: Input): "none" | "audio" | "back" | "control" {
+    applySettingsDelta(
+        rowId: string,
+        delta: number,
+        settings: ControlSettings,
+        input: Input,
+    ): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport" {
         if (rowId === "back") return "back";
+        if (rowId === "fullscreen") return "display";
         const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
         const wrap = Math.abs(delta) >= 2;
         if (rowId === "modePref") {
@@ -876,6 +937,16 @@ export const TARGET: TargetRuntime = {
             settings.haptics = !settings.haptics;
             saveControlSettings(settings);
             return "control";
+        }
+        if (rowId === "aspectMode") {
+            settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+            saveControlSettings(settings);
+            return "viewport";
+        }
+        if (rowId === "assistHints") {
+            settings.assistHints = !settings.assistHints;
+            saveControlSettings(settings);
+            return "assist";
         }
         if (applyVolumeSetting(rowId, step, settings, wrap)) return "audio";
         return "none";

@@ -9,6 +9,7 @@ import {
     PlatformKind,
     ReleaseConfig,
     SafeInsets,
+    StageAspectMode,
     StageViewport,
     TargetProfileId,
     ZERO_SAFE_INSETS,
@@ -21,6 +22,7 @@ export {
     PlatformKind,
     ReleaseConfig,
     SafeInsets,
+    StageAspectMode,
     StageViewport,
     TargetProfileId,
     ZERO_SAFE_INSETS,
@@ -76,8 +78,8 @@ export function isCompactAspect(stageW: number, stageH: number): boolean {
     return (stageW / stageH) < 1.62;
 }
 
-export function computeStageViewport(fullW: number, fullH: number): StageViewport {
-    return getActiveTarget().computeStageViewport(fullW, fullH);
+export function computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport {
+    return getActiveTarget().computeStageViewport(fullW, fullH, aspectMode);
 }
 
 export function viewToStage(

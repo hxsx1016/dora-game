@@ -68,7 +68,24 @@ async function check(browser, name, url) {
             Module.FS.unlink(path);
         });
         await waitForStoredFile(reopened, mount, null);
-        console.log(name + " 启动、关页续读和删除存档通过");
+        // 校验常见桌面浏览器宽扁可视区（~2.13:1）下 canvas 尺寸随视口平滑同步且无崩溃
+        await reopened.setViewportSize({ width: 1280, height: 600 });
+        await reopened.waitForTimeout(250);
+        const canvasInfo = await reopened.evaluate(() => {
+            const c = document.getElementById("canvas");
+            const r = c ? c.getBoundingClientRect() : null;
+            return {
+                state: document.documentElement.dataset.doraState,
+                cw: c ? c.width : 0,
+                ch: c ? c.height : 0,
+                rw: r ? Math.round(r.width) : 0,
+                rh: r ? Math.round(r.height) : 0,
+            };
+        });
+        if (canvasInfo.state !== "running" || canvasInfo.rw !== 1280 || canvasInfo.rh !== 600 || canvasInfo.cw <= 0 || canvasInfo.ch <= 0) {
+            throw new Error(name + " 宽视口缩放状态异常: " + JSON.stringify(canvasInfo));
+        }
+        console.log(name + " 启动、关页续读、删除存档和宽视口自适应通过");
     } finally {
         await context.close();
     }

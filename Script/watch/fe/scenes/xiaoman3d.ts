@@ -327,7 +327,11 @@ export class Xiaoman3DScene implements WorldProjection {
         const riseRatio = p.room.key === "village" ? 0.16 : 0.21;
         const baseTargetY = p.room.key === "village" ? 0.68 : 0.82;
 
-        const distance = baseDist / cam.zoom * this.fullH / h;
+        const stageAspect = w / Math.max(1, h);
+        const aspectComp = stageAspect < (16 / 9)
+            ? Math.max(0.82, Math.min(1.0, stageAspect / (16 / 9)))
+            : 1.0;
+        const distance = (baseDist / (cam.zoom * aspectComp)) * this.fullH / h;
         const rise = distance * riseRatio;
         const length = Math.sqrt(distance * distance + rise * rise);
         this.pitchSin = rise / length;

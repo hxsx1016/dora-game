@@ -87,27 +87,27 @@ function EscortWorldRenderer.prototype.reset(self) -- 81
 	self.lastEnemyHitT = {} -- 84
 end -- 81
 function EscortWorldRenderer.prototype.update(self, dt, p, carryStarted) -- 87
-	if self.lastRoomKey ~= p.room.key then -- 88
+	if self.lastRoomKey ~= p.room.key then -- 87
 		self.lastRoomKey = p.room.key -- 89
 		self:reset() -- 90
 	end -- 90
-	if carryStarted then -- 92
+	if carryStarted then -- 90
 		self.carryBloomT = 1.15 -- 93
-	elseif self.carryBloomT > 0 then -- 94
+	elseif self.carryBloomT > 0 then -- 93
 		self.carryBloomT = math.max(0, self.carryBloomT - dt) -- 95
 	end -- 95
-	if p.room.key == "escort3" then -- 97
-		do -- 97
+	if p.room.key == "escort3" then -- 95
+		do -- 95
 			local i = 0 -- 98
 			while i < #p.enemies do -- 98
 				local en = p.enemies[i + 1] -- 99
 				local prevHit = self.lastEnemyHitT[i] or 0 -- 100
-				if en.hitT > prevHit + 0.05 then -- 101
+				if en.hitT > prevHit + 0.05 then -- 100
 					self.gongSway[i] = 1 -- 102
 				end -- 102
 				self.lastEnemyHitT[i] = en.hitT -- 104
 				local cur = self.gongSway[i] or 0 -- 105
-				if cur > 0 then -- 106
+				if cur > 0 then -- 105
 					self.gongSway[i] = math.max(0, cur - dt * 1.4) -- 107
 				end -- 107
 				i = i + 1 -- 98
@@ -116,23 +116,23 @@ function EscortWorldRenderer.prototype.update(self, dt, p, carryStarted) -- 87
 	end -- 98
 end -- 87
 function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow, backdropArt, p, cam, time, towerDraw) -- 114
-	if towerDraw == nil then -- 121
+	if towerDraw == nil then -- 114
 		towerDraw = bgDraw -- 121
 	end -- 121
 	local key = p.room.key -- 123
-	if not ____exports.isEscortWorldRoom(key) then -- 124
+	if not ____exports.isEscortWorldRoom(key) then -- 123
 		return -- 125
 	end -- 125
 	local w = cam.viewW -- 127
 	local h = cam.viewH -- 128
 	local spec = TOWER_PROGRESSION[key] or TOWER_PROGRESSION.escort1 -- 129
 	local dynamicDawn = spec.dawnWarmth -- 132
-	if key == "escort5" and #p.enemies > 0 then -- 133
+	if key == "escort5" and #p.enemies > 0 then -- 132
 		local dead = 0 -- 134
 		do -- 134
 			local i = 0 -- 135
 			while i < #p.enemies do -- 135
-				if not p.enemies[i + 1].alive then -- 136
+				if not p.enemies[i + 1].alive then -- 135
 					dead = dead + 1 -- 137
 				end -- 137
 				i = i + 1 -- 135
@@ -141,7 +141,7 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 		local progress = clamp01(dead / #p.enemies) -- 140
 		dynamicDawn = 0.34 + progress * 0.62 -- 141
 	end -- 141
-	if key == "gatepath" or key == "escort1" then -- 144
+	if key == "gatepath" or key == "escort1" then -- 141
 		local emberPulse = 0.84 + 0.16 * math.sin(time * 2.4) -- 146
 		fillRadialGlow( -- 147
 			bgGlow, -- 147
@@ -159,7 +159,7 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 			16 -- 148
 		) -- 148
 	end -- 148
-	if dynamicDawn > 0.1 then -- 151
+	if dynamicDawn > 0.1 then -- 148
 		local dawnA = math.floor(62 * dynamicDawn + 0.5) -- 153
 		fillVGradRect( -- 154
 			bgGlow, -- 154
@@ -198,10 +198,10 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 		while si < #paintedTowerSources do -- 170
 			local src = paintedTowerSources[si + 1] -- 171
 			local sp = backdropArt:currentSprite("ming_fallback_scene", src.path) or backdropArt:currentSprite("scene", src.path) -- 172
-			if sp ~= nil and sp.visible and sp.opacity > 0 then -- 174
+			if sp ~= nil and sp.visible and sp.opacity > 0 then -- 172
 				local x = sp.x + (src.px / 640 - sp.anchor.x) * sp.width * sp.scaleX -- 176
 				local y = sp.y + (1 - src.py / 360 - sp.anchor.y) * sp.height * sp.scaleY -- 177
-				if x >= 0 and x <= w and y >= 0 and y <= h then -- 178
+				if x >= 0 and x <= w and y >= 0 and y <= h then -- 177
 					paintedWindow = Vec2(x, y) -- 179
 					break -- 180
 				end -- 180
@@ -221,51 +221,43 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 		key == "escort2", -- 184
 		paintedWindow -- 184
 	) -- 184
-	local mistShift = (time * 12 + cam.x * 0.16) % (w + 460) - 230 -- 187
-	local mistCol = key == "escort3" and PALETTE.amberDim or PALETTE.jadeMist -- 188
-	local mistOp = key == "escort4" and 0.24 or 0.17 -- 189
-	backdropArt:tryPlace( -- 190
-		"ink_mist_curve", -- 190
-		"escort_mist_a", -- 190
-		mistShift, -- 190
-		h * 0.34, -- 190
-		620, -- 190
-		120, -- 190
-		{ -- 190
-			color = toColor(mistCol), -- 191
-			opacity = mistOp, -- 191
-			layer = 5 -- 191
-		} -- 191
-	) -- 191
-	backdropArt:tryPlace( -- 193
-		"ink_mist_curve", -- 193
-		"escort_mist_b", -- 193
-		(mistShift + w * 0.55) % (w + 460) - 230, -- 193
-		h * 0.46, -- 193
-		540, -- 193
-		100, -- 193
-		{ -- 193
-			color = toColor(PALETTE.inkMist), -- 194
-			opacity = mistOp * 0.85, -- 194
-			layer = 5, -- 194
-			facing = -1 -- 194
-		} -- 194
-	) -- 194
-	local backRoadY = cam:sy(0, p.room.depth ~= nil and p.room.depth.max or 0) -- 198
-	if key == "escort1" then -- 199
-		self:drawEscort1AlleySilhouettes(backdropArt, w, backRoadY, cam) -- 200
-	elseif key == "escort2" then -- 201
-		self:drawEscort2GranaryRafters( -- 202
-			backdropArt, -- 202
-			bgGlow, -- 202
-			w, -- 202
-			h, -- 202
-			backRoadY, -- 202
-			cam, -- 202
-			time -- 202
-		) -- 202
-	elseif key == "escort3" then -- 203
-		self:drawEscort3MountainShelterBg( -- 204
+	local px = math.max(0.5, h / 720) -- 187
+	local mistWrap = w + 460 * px -- 188
+	local mistShift = (time * 12 * px + cam.x * 0.16 * px) % mistWrap - 230 * px -- 189
+	local mistCol = key == "escort3" and PALETTE.amberDim or PALETTE.jadeMist -- 190
+	local mistOp = key == "escort4" and 0.24 or 0.17 -- 191
+	backdropArt:tryPlace( -- 192
+		"ink_mist_curve", -- 192
+		"escort_mist_a", -- 192
+		mistShift, -- 192
+		h * 0.34, -- 192
+		620 * px, -- 192
+		120 * px, -- 192
+		{ -- 192
+			color = toColor(mistCol), -- 193
+			opacity = mistOp, -- 193
+			layer = 5 -- 193
+		} -- 193
+	) -- 193
+	backdropArt:tryPlace( -- 195
+		"ink_mist_curve", -- 195
+		"escort_mist_b", -- 195
+		(mistShift + w * 0.55) % mistWrap - 230 * px, -- 195
+		h * 0.46, -- 195
+		540 * px, -- 195
+		100 * px, -- 195
+		{ -- 195
+			color = toColor(PALETTE.inkMist), -- 196
+			opacity = mistOp * 0.85, -- 196
+			layer = 5, -- 196
+			facing = -1 -- 196
+		} -- 196
+	) -- 196
+	local backRoadY = cam:sy(0, p.room.depth ~= nil and p.room.depth.max or 0) -- 200
+	if key == "escort1" then -- 200
+		self:drawEscort1AlleySilhouettes(backdropArt, w, backRoadY, cam) -- 202
+	elseif key == "escort2" then -- 202
+		self:drawEscort2GranaryRafters( -- 204
 			backdropArt, -- 204
 			bgGlow, -- 204
 			w, -- 204
@@ -274,8 +266,8 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 			cam, -- 204
 			time -- 204
 		) -- 204
-	elseif key == "escort4" then -- 205
-		self:drawEscort4CliffGorge( -- 206
+	elseif key == "escort3" then -- 204
+		self:drawEscort3MountainShelterBg( -- 206
 			backdropArt, -- 206
 			bgGlow, -- 206
 			w, -- 206
@@ -284,1000 +276,1012 @@ function EscortWorldRenderer.prototype.drawBackdropOverlay(self, bgDraw, bgGlow,
 			cam, -- 206
 			time -- 206
 		) -- 206
-	elseif key == "escort5" then -- 207
-		self:drawEscort5TowerApproachBg( -- 208
+	elseif key == "escort4" then -- 206
+		self:drawEscort4CliffGorge( -- 208
 			backdropArt, -- 208
 			bgGlow, -- 208
 			w, -- 208
 			h, -- 208
 			backRoadY, -- 208
 			cam, -- 208
-			time, -- 208
-			dynamicDawn -- 208
+			time -- 208
 		) -- 208
-	end -- 208
+	elseif key == "escort5" then -- 208
+		self:drawEscort5TowerApproachBg( -- 210
+			backdropArt, -- 210
+			bgGlow, -- 210
+			w, -- 210
+			h, -- 210
+			backRoadY, -- 210
+			cam, -- 210
+			time, -- 210
+			dynamicDawn -- 210
+		) -- 210
+	end -- 210
 end -- 114
-function EscortWorldRenderer.prototype.drawWorldSetpieces(self, fgDraw, fgGlow, worldArt, p, view, cam, time) -- 213
-	local key = p.room.key -- 222
-	if not ____exports.isEscortWorldRoom(key) then -- 223
-		return -- 224
-	end -- 224
-	local ox = p.ox -- 226
+function EscortWorldRenderer.prototype.drawWorldSetpieces(self, fgDraw, fgGlow, worldArt, p, view, cam, time) -- 215
+	local key = p.room.key -- 224
+	if not ____exports.isEscortWorldRoom(key) then -- 224
+		return -- 226
+	end -- 226
+	local ox = p.ox -- 228
 	if key == "gatepath" then -- 228
-		self:drawGatepathSetpieces( -- 229
-			fgDraw, -- 229
-			fgGlow, -- 229
-			worldArt, -- 229
-			p, -- 229
-			view, -- 229
-			cam, -- 229
-			time, -- 229
-			ox -- 229
-		) -- 229
-		return -- 230
-	end -- 230
+		self:drawGatepathSetpieces( -- 231
+			fgDraw, -- 231
+			fgGlow, -- 231
+			worldArt, -- 231
+			p, -- 231
+			view, -- 231
+			cam, -- 231
+			time, -- 231
+			ox -- 231
+		) -- 231
+		return -- 232
+	end -- 232
 	if key == "escort1" then -- 232
-		self:drawEscort1Setpieces( -- 233
-			fgDraw, -- 233
-			fgGlow, -- 233
-			worldArt, -- 233
-			p, -- 233
-			cam, -- 233
-			time, -- 233
-			ox -- 233
-		) -- 233
-		return -- 234
-	end -- 234
+		self:drawEscort1Setpieces( -- 235
+			fgDraw, -- 235
+			fgGlow, -- 235
+			worldArt, -- 235
+			p, -- 235
+			cam, -- 235
+			time, -- 235
+			ox -- 235
+		) -- 235
+		return -- 236
+	end -- 236
 	if key == "escort2" then -- 236
-		self:drawEscort2Setpieces( -- 237
-			fgDraw, -- 237
-			fgGlow, -- 237
-			worldArt, -- 237
-			p, -- 237
-			cam, -- 237
-			time, -- 237
-			ox -- 237
-		) -- 237
-		return -- 238
-	end -- 238
+		self:drawEscort2Setpieces( -- 239
+			fgDraw, -- 239
+			fgGlow, -- 239
+			worldArt, -- 239
+			p, -- 239
+			cam, -- 239
+			time, -- 239
+			ox -- 239
+		) -- 239
+		return -- 240
+	end -- 240
 	if key == "escort3" then -- 240
-		self:drawEscort3WorkbenchSanctuary( -- 241
-			fgDraw, -- 241
-			fgGlow, -- 241
-			worldArt, -- 241
-			p, -- 241
-			view, -- 241
-			cam, -- 241
-			time, -- 241
-			ox -- 241
-		) -- 241
-		return -- 242
-	end -- 242
+		self:drawEscort3WorkbenchSanctuary( -- 243
+			fgDraw, -- 243
+			fgGlow, -- 243
+			worldArt, -- 243
+			p, -- 243
+			view, -- 243
+			cam, -- 243
+			time, -- 243
+			ox -- 243
+		) -- 243
+		return -- 244
+	end -- 244
 	if key == "escort4" then -- 244
-		self:drawEscort4Setpieces( -- 245
-			fgDraw, -- 245
-			fgGlow, -- 245
-			worldArt, -- 245
-			p, -- 245
-			cam, -- 245
-			time, -- 245
-			ox -- 245
-		) -- 245
-		return -- 246
-	end -- 246
+		self:drawEscort4Setpieces( -- 247
+			fgDraw, -- 247
+			fgGlow, -- 247
+			worldArt, -- 247
+			p, -- 247
+			cam, -- 247
+			time, -- 247
+			ox -- 247
+		) -- 247
+		return -- 248
+	end -- 248
 	if key == "escort5" then -- 248
-		self:drawEscort5Setpieces( -- 249
-			fgDraw, -- 249
-			fgGlow, -- 249
-			worldArt, -- 249
-			p, -- 249
-			cam, -- 249
-			time, -- 249
-			ox -- 249
-		) -- 249
-	end -- 249
-end -- 213
-function EscortWorldRenderer.prototype.drawForegroundFraming(self, fgDraw, _fgGlow, worldArt, p, cam, time) -- 254
-	local key = p.room.key -- 262
-	if not ____exports.isEscortWorldRoom(key) then -- 263
-		return -- 264
-	end -- 264
-	local w = cam.viewW -- 266
-	local h = cam.viewH -- 267
-	local parallaxX = cam.x * 1.26 -- 268
-	local sway = math.sin(time * 1.6) * 4 -- 269
+		self:drawEscort5Setpieces( -- 251
+			fgDraw, -- 251
+			fgGlow, -- 251
+			worldArt, -- 251
+			p, -- 251
+			cam, -- 251
+			time, -- 251
+			ox -- 251
+		) -- 251
+	end -- 251
+end -- 215
+function EscortWorldRenderer.prototype.drawForegroundFraming(self, fgDraw, _fgGlow, worldArt, p, cam, time) -- 256
+	local key = p.room.key -- 264
+	if not ____exports.isEscortWorldRoom(key) then -- 264
+		return -- 266
+	end -- 266
+	local w = cam.viewW -- 268
+	local h = cam.viewH -- 269
+	local px = math.max(0.5, h / 720) -- 270
+	local parallaxX = cam.x * 1.26 * px -- 271
+	local sway = math.sin(time * 1.6) * 4 * px -- 272
 	if key == "escort2" then -- 272
-		local tileW = 140 -- 273
-		local cols = math.ceil(w / tileW) + 2 -- 274
-		local offset = parallaxX * 0.18 % tileW -- 275
-		do -- 275
-			local c = 0 -- 276
-			while c < cols do -- 276
-				worldArt:tryPlace( -- 277
-					"fe_beam_wood", -- 277
-					"escort2_fg_top_" .. tostring(c), -- 277
-					c * tileW - offset, -- 277
-					h - 24, -- 277
-					tileW + 2, -- 277
-					26, -- 277
-					{ -- 277
-						layer = 5200, -- 278
-						color = Color(96, 86, 80, 255), -- 278
-						opacity = 0.92 -- 278
-					} -- 278
-				) -- 278
-				c = c + 1 -- 276
-			end -- 276
-		end -- 276
-	elseif key == "escort3" or key == "escort4" or key == "escort5" then -- 281
-		worldArt:tryPlace( -- 283
-			"grass_low", -- 283
-			"escort_fg_bush_l", -- 283
-			78 + sway * 0.4, -- 283
-			-4, -- 283
-			190, -- 283
-			48, -- 283
-			{ -- 283
-				color = Color(24, 34, 42, 255), -- 284
-				opacity = 0.82, -- 284
-				layer = 5200 -- 284
-			} -- 284
-		) -- 284
+		local tileW = 140 * px -- 276
+		local cols = math.ceil(w / tileW) + 2 -- 277
+		local offset = parallaxX * 0.18 % tileW -- 278
+		do -- 278
+			local c = 0 -- 279
+			while c < cols do -- 279
+				worldArt:tryPlace( -- 280
+					"fe_beam_wood", -- 280
+					"escort2_fg_top_" .. tostring(c), -- 280
+					c * tileW - offset, -- 280
+					h - 24 * px, -- 280
+					tileW + 2 * px, -- 280
+					26 * px, -- 280
+					{ -- 280
+						layer = 5200, -- 281
+						color = Color(96, 86, 80, 255), -- 281
+						opacity = 0.92 -- 281
+					} -- 281
+				) -- 281
+				c = c + 1 -- 279
+			end -- 279
+		end -- 279
+	elseif key == "escort3" or key == "escort4" or key == "escort5" then -- 279
 		worldArt:tryPlace( -- 286
 			"grass_low", -- 286
-			"escort_fg_bush_r", -- 286
-			w - 82 - sway * 0.35, -- 286
-			-4, -- 286
-			198, -- 286
-			52, -- 286
+			"escort_fg_bush_l", -- 286
+			78 * px + sway * 0.4, -- 286
+			-4 * px, -- 286
+			190 * px, -- 286
+			48 * px, -- 286
 			{ -- 286
 				color = Color(24, 34, 42, 255), -- 287
 				opacity = 0.82, -- 287
-				layer = 5200, -- 287
-				facing = -1 -- 287
+				layer = 5200 -- 287
 			} -- 287
 		) -- 287
-	end -- 287
-	local stride = 280 -- 292
-	local startSlot = math.floor((parallaxX - 200) / stride) -- 293
-	do -- 293
-		local s = startSlot -- 294
-		while s <= startSlot + 6 do -- 294
-			do -- 294
-				local sx = s * stride - parallaxX + w * 0.5 -- 295
-				if sx < -140 or sx > w + 140 then -- 296
-					goto __continue47 -- 297
-				end -- 297
-				local hSeed = math.abs(math.sin(s * 12.9898) * 43758.5453) % 1 -- 299
-				local rockH = 18 + hSeed * 14 -- 300
-				local rockW = 68 + hSeed * 36 -- 301
-				worldArt:tryPlace( -- 302
-					"dp_fg_rock", -- 302
-					"escort_fg_rock_" .. tostring(s - startSlot), -- 302
-					sx, -- 302
-					-2, -- 302
-					rockW, -- 302
-					rockH, -- 302
-					{layer = 5190, opacity = 0.88, facing = s % 2 == 0 and 1 or -1} -- 302
-				) -- 302
-			end -- 302
-			::__continue47:: -- 302
-			s = s + 1 -- 294
-		end -- 294
-	end -- 294
-end -- 254
-function EscortWorldRenderer.prototype.drawDistantNorthTower(self, bgDraw, bgGlow, w, h, camX, time, spec, dawnWarmth, behindWindow, paintedWindow) -- 312
-	local s = spec.scale -- 324
-	local tx = w * spec.screenXFrac - camX * 0.045 -- 325
-	local ty = h * spec.screenYFrac -- 326
-	local pulse = 0.86 + 0.14 * math.sin(time * 2.5) -- 327
-	local alphaMul = behindWindow and 0.62 or 1 -- 328
-	local topW = 34 * s -- 330
-	local bodyH = 62 * s -- 331
-	if paintedWindow == nil then -- 332
-		local ridgeW = 190 * s + 95 -- 334
-		local ridgeH = 44 * s + 22 -- 335
-		local ridgeCol = Color( -- 336
-			math.floor(20 + dawnWarmth * 16 + 0.5), -- 337
-			math.floor(26 + dawnWarmth * 14 + 0.5), -- 338
-			math.floor(38 + dawnWarmth * 8 + 0.5), -- 339
-			math.floor(188 * alphaMul + 0.5) -- 340
-		) -- 340
-		bgDraw:drawPolygon( -- 342
-			{ -- 342
-				Vec2(tx - ridgeW, ty - ridgeH), -- 343
-				Vec2(tx + ridgeW * 0.72, ty - ridgeH), -- 344
-				Vec2(tx + ridgeW * 0.16, ty + 6 * s), -- 345
-				Vec2(tx - ridgeW * 0.32, ty + 2 * s) -- 346
-			}, -- 346
-			ridgeCol -- 347
-		) -- 347
-		local baseW = 44 * s -- 350
-		local towerCol = Color( -- 351
-			math.floor(24 + dawnWarmth * 14 + 0.5), -- 352
-			math.floor(30 + dawnWarmth * 12 + 0.5), -- 353
-			math.floor(42 + dawnWarmth * 8 + 0.5), -- 354
-			math.floor(225 * alphaMul + 0.5) -- 355
-		) -- 355
-		local rimCol = Color( -- 357
-			138, -- 357
-			148, -- 357
-			166, -- 357
-			math.floor(68 * alphaMul + 0.5) -- 357
-		) -- 357
-		bgDraw:drawPolygon( -- 358
-			{ -- 358
-				Vec2(tx - baseW * 0.5, ty - 4 * s), -- 359
-				Vec2(tx + baseW * 0.5, ty - 4 * s), -- 360
-				Vec2(tx + topW * 0.5, ty + bodyH), -- 361
-				Vec2(tx - topW * 0.5, ty + bodyH) -- 362
-			}, -- 362
-			towerCol, -- 363
-			0.8, -- 363
-			rimCol -- 363
-		) -- 363
-		local pavH = 18 * s -- 366
-		local eaveY = ty + bodyH + pavH -- 367
-		local eaveW = 54 * s -- 368
-		bgDraw:drawRect( -- 369
-			Rect(tx - topW * 0.38, ty + bodyH, 3 * s, pavH), -- 369
-			towerCol -- 369
-		) -- 369
-		bgDraw:drawRect( -- 370
-			Rect(tx + topW * 0.38 - 3 * s, ty + bodyH, 3 * s, pavH), -- 370
-			towerCol -- 370
-		) -- 370
-		bgDraw:drawPolygon( -- 371
-			{ -- 371
-				Vec2(tx - eaveW * 0.54, eaveY - 2 * s), -- 372
-				Vec2(tx + eaveW * 0.54, eaveY - 2 * s), -- 373
-				Vec2(tx + eaveW * 0.24, eaveY + 13 * s), -- 374
-				Vec2(tx - eaveW * 0.24, eaveY + 13 * s) -- 375
-			}, -- 375
-			Color( -- 376
-				18, -- 376
-				22, -- 376
-				32, -- 376
-				math.floor(238 * alphaMul + 0.5) -- 376
-			), -- 376
-			0.8, -- 376
-			rimCol -- 376
-		) -- 376
-	end -- 376
-	local lampX = paintedWindow and paintedWindow.x or tx - topW * 0.14 -- 380
-	local lampY = paintedWindow and paintedWindow.y or ty + bodyH * 0.64 -- 381
-	local glowR = spec.beaconR * pulse -- 382
-	fillRadialGlow( -- 383
-		bgGlow, -- 383
-		lampX, -- 383
-		lampY, -- 383
-		glowR * 1.35, -- 383
-		glowR, -- 383
-		Color( -- 384
-			255, -- 384
-			206, -- 384
-			122, -- 384
-			math.floor(92 * pulse * alphaMul + 0.5) -- 384
-		), -- 384
-		Color(255, 178, 86, 0), -- 385
-		16 -- 385
-	) -- 385
-	fillRadialGlow( -- 386
-		bgGlow, -- 386
-		lampX, -- 386
-		lampY, -- 386
-		glowR * 0.48, -- 386
-		glowR * 0.42, -- 386
-		Color( -- 387
-			255, -- 387
-			238, -- 387
-			184, -- 387
-			math.floor(176 * pulse * alphaMul + 0.5) -- 387
-		), -- 387
-		Color(255, 204, 118, 0), -- 388
-		12 -- 388
-	) -- 388
-	bgGlow:drawDot( -- 389
-		Vec2(lampX, lampY), -- 389
-		math.max(1.8, 3.6 * s), -- 389
-		Color( -- 389
-			255, -- 389
-			246, -- 389
-			212, -- 389
-			math.floor(248 * alphaMul + 0.5) -- 389
-		) -- 389
+		worldArt:tryPlace( -- 289
+			"grass_low", -- 289
+			"escort_fg_bush_r", -- 289
+			w - 82 * px - sway * 0.35, -- 289
+			-4 * px, -- 289
+			198 * px, -- 289
+			52 * px, -- 289
+			{ -- 289
+				color = Color(24, 34, 42, 255), -- 290
+				opacity = 0.82, -- 290
+				layer = 5200, -- 290
+				facing = -1 -- 290
+			} -- 290
+		) -- 290
+	end -- 290
+	local stride = 280 * px -- 295
+	local startSlot = math.floor((parallaxX - 200 * px) / stride) -- 296
+	do -- 296
+		local s = startSlot -- 297
+		while s <= startSlot + 6 do -- 297
+			do -- 297
+				local sx = s * stride - parallaxX + w * 0.5 -- 298
+				if sx < -140 * px or sx > w + 140 * px then -- 298
+					goto __continue47 -- 300
+				end -- 300
+				local hSeed = math.abs(math.sin(s * 12.9898) * 43758.5453) % 1 -- 302
+				local rockH = (18 + hSeed * 14) * px -- 303
+				local rockW = (68 + hSeed * 36) * px -- 304
+				worldArt:tryPlace( -- 305
+					"dp_fg_rock", -- 305
+					"escort_fg_rock_" .. tostring(s - startSlot), -- 305
+					sx, -- 305
+					-2 * px, -- 305
+					rockW, -- 305
+					rockH, -- 305
+					{layer = 5190, opacity = 0.88, facing = s % 2 == 0 and 1 or -1} -- 305
+				) -- 305
+			end -- 305
+			::__continue47:: -- 305
+			s = s + 1 -- 297
+		end -- 297
+	end -- 297
+end -- 256
+function EscortWorldRenderer.prototype.drawDistantNorthTower(self, bgDraw, bgGlow, w, h, camX, time, spec, dawnWarmth, behindWindow, paintedWindow) -- 315
+	local px = math.max(0.5, h / 720) -- 327
+	local s = spec.scale * px -- 328
+	local tx = w * spec.screenXFrac - camX * 0.045 * px -- 329
+	local ty = h * spec.screenYFrac -- 330
+	local pulse = 0.86 + 0.14 * math.sin(time * 2.5) -- 331
+	local alphaMul = behindWindow and 0.62 or 1 -- 332
+	local topW = 34 * s -- 334
+	local bodyH = 62 * s -- 335
+	if paintedWindow == nil then -- 335
+		local ridgeW = 190 * s + 95 * px -- 338
+		local ridgeH = 44 * s + 22 * px -- 339
+		local ridgeCol = Color( -- 340
+			math.floor(20 + dawnWarmth * 16 + 0.5), -- 341
+			math.floor(26 + dawnWarmth * 14 + 0.5), -- 342
+			math.floor(38 + dawnWarmth * 8 + 0.5), -- 343
+			math.floor(188 * alphaMul + 0.5) -- 344
+		) -- 344
+		bgDraw:drawPolygon( -- 346
+			{ -- 346
+				Vec2(tx - ridgeW, ty - ridgeH), -- 347
+				Vec2(tx + ridgeW * 0.72, ty - ridgeH), -- 348
+				Vec2(tx + ridgeW * 0.16, ty + 6 * s), -- 349
+				Vec2(tx - ridgeW * 0.32, ty + 2 * s) -- 350
+			}, -- 350
+			ridgeCol -- 351
+		) -- 351
+		local baseW = 44 * s -- 354
+		local towerCol = Color( -- 355
+			math.floor(24 + dawnWarmth * 14 + 0.5), -- 356
+			math.floor(30 + dawnWarmth * 12 + 0.5), -- 357
+			math.floor(42 + dawnWarmth * 8 + 0.5), -- 358
+			math.floor(225 * alphaMul + 0.5) -- 359
+		) -- 359
+		local rimCol = Color( -- 361
+			138, -- 361
+			148, -- 361
+			166, -- 361
+			math.floor(68 * alphaMul + 0.5) -- 361
+		) -- 361
+		bgDraw:drawPolygon( -- 362
+			{ -- 362
+				Vec2(tx - baseW * 0.5, ty - 4 * s), -- 363
+				Vec2(tx + baseW * 0.5, ty - 4 * s), -- 364
+				Vec2(tx + topW * 0.5, ty + bodyH), -- 365
+				Vec2(tx - topW * 0.5, ty + bodyH) -- 366
+			}, -- 366
+			towerCol, -- 367
+			0.8, -- 367
+			rimCol -- 367
+		) -- 367
+		local pavH = 18 * s -- 370
+		local eaveY = ty + bodyH + pavH -- 371
+		local eaveW = 54 * s -- 372
+		bgDraw:drawRect( -- 373
+			Rect(tx - topW * 0.38, ty + bodyH, 3 * s, pavH), -- 373
+			towerCol -- 373
+		) -- 373
+		bgDraw:drawRect( -- 374
+			Rect(tx + topW * 0.38 - 3 * s, ty + bodyH, 3 * s, pavH), -- 374
+			towerCol -- 374
+		) -- 374
+		bgDraw:drawPolygon( -- 375
+			{ -- 375
+				Vec2(tx - eaveW * 0.54, eaveY - 2 * s), -- 376
+				Vec2(tx + eaveW * 0.54, eaveY - 2 * s), -- 377
+				Vec2(tx + eaveW * 0.24, eaveY + 13 * s), -- 378
+				Vec2(tx - eaveW * 0.24, eaveY + 13 * s) -- 379
+			}, -- 379
+			Color( -- 380
+				18, -- 380
+				22, -- 380
+				32, -- 380
+				math.floor(238 * alphaMul + 0.5) -- 380
+			), -- 380
+			0.8, -- 380
+			rimCol -- 380
+		) -- 380
+	end -- 380
+	local lampX = paintedWindow and paintedWindow.x or tx - topW * 0.14 -- 384
+	local lampY = paintedWindow and paintedWindow.y or ty + bodyH * 0.64 -- 385
+	local glowR = spec.beaconR * pulse * px -- 386
+	fillRadialGlow( -- 387
+		bgGlow, -- 387
+		lampX, -- 387
+		lampY, -- 387
+		glowR * 1.35, -- 387
+		glowR, -- 387
+		Color( -- 388
+			255, -- 388
+			206, -- 388
+			122, -- 388
+			math.floor(92 * pulse * alphaMul + 0.5) -- 388
+		), -- 388
+		Color(255, 178, 86, 0), -- 389
+		16 -- 389
 	) -- 389
-end -- 312
-function EscortWorldRenderer.prototype.drawEscort1AlleySilhouettes(self, backdropArt, w, backRoadY, cam) -- 394
-	local shift = cam.x * 0.34 -- 395
-	local houses = {{x = 160, w = 158, h = 140, slot = "dp_ruin_house_a"}, {x = 470, w = 146, h = 132, slot = "dp_ruin_house_b"}, {x = 800, w = 154, h = 136, slot = "dp_ruin_house_a"}, {x = 1120, w = 142, h = 128, slot = "dp_ruin_house_b"}} -- 396
-	do -- 396
-		local i = 0 -- 402
-		while i < #houses do -- 402
-			local hs = houses[i + 1] -- 403
-			local sx = ((hs.x - shift) % (w + 340) + (w + 340)) % (w + 340) - 170 -- 404
-			backdropArt:tryPlace( -- 405
-				hs.slot, -- 405
-				"e1_mid_house_" .. tostring(i), -- 405
-				sx, -- 405
-				backRoadY - cam:len(4), -- 405
-				cam:len(hs.w * 0.82), -- 405
-				cam:len(hs.h * 0.82), -- 405
-				{layer = 3, opacity = 0.72, facing = i % 2 == 0 and 1 or -1} -- 405
-			) -- 405
-			i = i + 1 -- 402
-		end -- 402
-	end -- 402
-end -- 394
-function EscortWorldRenderer.prototype.drawEscort2GranaryRafters(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 411
-	local shift = cam.x * 0.38 -- 420
-	local span = 290 -- 421
-	local first = math.floor((shift - 180) / span) -- 422
-	local pillarH = math.max(120, h - backRoadY + 12) -- 423
-	do -- 423
-		local k = first -- 424
-		while k <= first + 6 do -- 424
-			local bx = k * span - shift -- 425
-			backdropArt:tryPlace( -- 427
-				"dp_granary_pillar", -- 427
-				"e2_mid_pillar_" .. tostring(k - first), -- 427
-				bx, -- 427
-				backRoadY - cam:len(2), -- 427
-				cam:len(26), -- 427
-				pillarH, -- 427
-				{layer = 3, opacity = 0.76} -- 427
-			) -- 427
+	fillRadialGlow( -- 390
+		bgGlow, -- 390
+		lampX, -- 390
+		lampY, -- 390
+		glowR * 0.48, -- 390
+		glowR * 0.42, -- 390
+		Color( -- 391
+			255, -- 391
+			238, -- 391
+			184, -- 391
+			math.floor(176 * pulse * alphaMul + 0.5) -- 391
+		), -- 391
+		Color(255, 204, 118, 0), -- 392
+		12 -- 392
+	) -- 392
+	bgGlow:drawDot( -- 393
+		Vec2(lampX, lampY), -- 393
+		math.max(1.8, 3.6 * s), -- 393
+		Color( -- 393
+			255, -- 393
+			246, -- 393
+			212, -- 393
+			math.floor(248 * alphaMul + 0.5) -- 393
+		) -- 393
+	) -- 393
+end -- 315
+function EscortWorldRenderer.prototype.drawEscort1AlleySilhouettes(self, backdropArt, w, backRoadY, cam) -- 398
+	local shift = cam.x * 0.34 -- 399
+	local houses = {{x = 160, w = 158, h = 140, slot = "dp_ruin_house_a"}, {x = 470, w = 146, h = 132, slot = "dp_ruin_house_b"}, {x = 800, w = 154, h = 136, slot = "dp_ruin_house_a"}, {x = 1120, w = 142, h = 128, slot = "dp_ruin_house_b"}} -- 400
+	do -- 400
+		local i = 0 -- 406
+		while i < #houses do -- 406
+			local hs = houses[i + 1] -- 407
+			local sx = ((hs.x - shift) % (w + 340) + (w + 340)) % (w + 340) - 170 -- 408
+			backdropArt:tryPlace( -- 409
+				hs.slot, -- 409
+				"e1_mid_house_" .. tostring(i), -- 409
+				sx, -- 409
+				backRoadY - cam:len(4), -- 409
+				cam:len(hs.w * 0.82), -- 409
+				cam:len(hs.h * 0.82), -- 409
+				{layer = 3, opacity = 0.72, facing = i % 2 == 0 and 1 or -1} -- 409
+			) -- 409
+			i = i + 1 -- 406
+		end -- 406
+	end -- 406
+end -- 398
+function EscortWorldRenderer.prototype.drawEscort2GranaryRafters(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 415
+	local shift = cam.x * 0.38 -- 424
+	local span = 290 -- 425
+	local first = math.floor((shift - 180) / span) -- 426
+	local pillarH = math.max(120, h - backRoadY + 12) -- 427
+	do -- 427
+		local k = first -- 428
+		while k <= first + 6 do -- 428
+			local bx = k * span - shift -- 429
+			backdropArt:tryPlace( -- 431
+				"dp_granary_pillar", -- 431
+				"e2_mid_pillar_" .. tostring(k - first), -- 431
+				bx, -- 431
+				backRoadY - cam:len(2), -- 431
+				cam:len(26), -- 431
+				pillarH, -- 431
+				{layer = 3, opacity = 0.76} -- 431
+			) -- 431
 			if math.abs(k) % 2 == 0 then -- 431
-				local topX = bx + span * 0.44 -- 432
-				local pulse = 0.86 + 0.14 * math.sin(time * 1.1 + k) -- 433
-				local midA = math.floor(28 * pulse + 0.5) -- 434
-				local topA = math.floor(12 * pulse + 0.5) -- 435
-				fillGradQuad( -- 436
-					bgGlow, -- 437
-					topX - 20, -- 438
-					h + 10, -- 438
-					Color(168, 194, 224, topA), -- 438
-					topX + 36, -- 439
-					h + 10, -- 439
-					Color(168, 194, 224, topA), -- 439
-					topX + 94, -- 440
-					h * 0.48, -- 440
-					Color(176, 202, 232, midA), -- 440
-					topX + 8, -- 441
-					h * 0.48, -- 441
-					Color(176, 202, 232, midA) -- 441
-				) -- 441
-				fillGradQuad( -- 443
-					bgGlow, -- 444
+				local topX = bx + span * 0.44 -- 436
+				local pulse = 0.86 + 0.14 * math.sin(time * 1.1 + k) -- 437
+				local midA = math.floor(28 * pulse + 0.5) -- 438
+				local topA = math.floor(12 * pulse + 0.5) -- 439
+				fillGradQuad( -- 440
+					bgGlow, -- 441
+					topX - 20, -- 442
+					h + 10, -- 442
+					Color(168, 194, 224, topA), -- 442
+					topX + 36, -- 443
+					h + 10, -- 443
+					Color(168, 194, 224, topA), -- 443
+					topX + 94, -- 444
+					h * 0.48, -- 444
+					Color(176, 202, 232, midA), -- 444
 					topX + 8, -- 445
 					h * 0.48, -- 445
-					Color(176, 202, 232, midA), -- 445
-					topX + 94, -- 446
-					h * 0.48, -- 446
-					Color(176, 202, 232, midA), -- 446
-					topX + 136, -- 447
-					backRoadY, -- 447
-					Color(168, 194, 224, 0), -- 447
-					topX + 30, -- 448
-					backRoadY, -- 448
-					Color(168, 194, 224, 0) -- 448
-				) -- 448
-				do -- 448
-					local d = 0 -- 450
-					while d < 4 do -- 450
-						local phase = (time * 0.18 + d * 0.27 + k * 0.31) % 1 -- 451
-						local dx = topX + 12 + phase * 76 + math.sin(time * 1.4 + d) * 8 -- 452
-						local dy = h * (0.9 - phase * 0.64) -- 453
-						bgGlow:drawDot( -- 454
-							Vec2(dx, dy), -- 454
-							1.5, -- 454
-							Color( -- 454
-								214, -- 454
-								222, -- 454
-								232, -- 454
-								math.floor(58 * math.sin(phase * math.pi) + 0.5) -- 454
-							) -- 454
-						) -- 454
-						d = d + 1 -- 450
-					end -- 450
-				end -- 450
-			end -- 450
-			k = k + 1 -- 424
-		end -- 424
-	end -- 424
-end -- 411
-function EscortWorldRenderer.prototype.drawEscort3MountainShelterBg(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 460
-	local cliffX = 240 - cam.x * 0.26 -- 469
-	backdropArt:tryPlace( -- 470
-		"dp_cliff_rock", -- 470
-		"e3_mid_cliff", -- 470
-		cliffX, -- 470
-		backRoadY - cam:len(6), -- 470
-		cam:len(220), -- 470
-		cam:len(165), -- 470
-		{layer = 3, opacity = 0.72} -- 470
-	) -- 470
-	local warmPulse = 0.9 + 0.1 * math.sin(time * 2.1) -- 473
-	fillRadialGlow( -- 474
-		bgGlow, -- 474
-		w * 0.5, -- 474
-		backRoadY + cam:len(54), -- 474
-		w * 0.26, -- 474
-		h * 0.24, -- 474
-		Color( -- 475
-			224, -- 475
-			164, -- 475
-			88, -- 475
-			math.floor(30 * warmPulse + 0.5) -- 475
-		), -- 475
-		Color(224, 164, 88, 0), -- 475
-		16 -- 475
-	) -- 475
-end -- 460
-function EscortWorldRenderer.prototype.drawEscort4CliffGorge(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 478
-	local shift = cam.x * 0.3 -- 487
-	do -- 487
-		local i = 0 -- 488
-		while i < 4 do -- 488
-			local px = ((i * 380 - shift) % (w + 420) + (w + 420)) % (w + 420) - 210 -- 489
-			backdropArt:tryPlace( -- 490
-				"dp_cliff_rock", -- 490
-				"e4_mid_cliff_" .. tostring(i), -- 490
-				px, -- 490
-				backRoadY - cam:len(6), -- 490
-				cam:len(176), -- 490
-				cam:len(132 + i % 2 * 26), -- 490
-				{layer = 3, opacity = 0.68, facing = i % 2 == 0 and 1 or -1} -- 490
-			) -- 490
-			i = i + 1 -- 488
-		end -- 488
-	end -- 488
-	local cloudX = time * 22 % (w + 420) - 210 -- 494
-	backdropArt:tryPlace( -- 495
-		"ink_mist_curve", -- 495
-		"e4_wind_cloud", -- 495
-		cloudX, -- 495
-		h * 0.8, -- 495
-		320, -- 495
-		52, -- 495
-		{ -- 495
-			color = Color(142, 164, 192, 255), -- 496
-			opacity = 0.18, -- 496
-			layer = 4 -- 496
-		} -- 496
-	) -- 496
-end -- 478
-function EscortWorldRenderer.prototype.drawEscort5TowerApproachBg(self, backdropArt, bgGlow, w, h, backRoadY, cam, time, dawnWarmth) -- 500
-	local glowPulse = 0.88 + 0.12 * math.sin(time * 1.8) -- 510
-	fillRadialGlow( -- 511
-		bgGlow, -- 511
-		w * 0.78, -- 511
-		h * 0.48, -- 511
-		w * 0.42, -- 511
-		h * 0.3, -- 511
-		Color( -- 512
-			228, -- 512
-			184, -- 512
-			132, -- 512
-			math.floor(44 * dawnWarmth * glowPulse + 0.5) -- 512
-		), -- 512
-		Color(228, 184, 132, 0), -- 513
-		18 -- 513
-	) -- 513
-	local shift = cam.x * 0.26 -- 514
-	backdropArt:tryPlace( -- 515
-		"dp_cliff_rock", -- 515
-		"e5_mid_ridge_l", -- 515
-		180 - shift % 140, -- 515
-		backRoadY - cam:len(6), -- 515
-		cam:len(185), -- 515
-		cam:len(118), -- 515
-		{layer = 3, opacity = 0.64} -- 515
-	) -- 515
-	backdropArt:tryPlace( -- 518
-		"pine", -- 518
-		"e5_mid_pine_r", -- 518
-		w * 0.62 - shift % 180 * 0.3, -- 518
-		backRoadY - cam:len(4), -- 518
-		cam:len(108), -- 518
-		cam:len(96), -- 518
-		{layer = 3, opacity = 0.56} -- 518
-	) -- 518
-end -- 500
-function EscortWorldRenderer.prototype.drawGatepathSetpieces(self, fgDraw, fgGlow, worldArt, p, view, cam, time, ox) -- 525
-	local backDepth = p.room.depth ~= nil and p.room.depth.max or 0 -- 535
-	local backY = cam:sy(0, backDepth) -- 536
-	local backLayer = p.room.depth ~= nil and depthOrder(backDepth, -2) or 1 -- 537
-	worldArt:tryPlace( -- 539
-		"sh_stele_banner", -- 539
-		"gp_banner_start", -- 539
-		cam:sx(ox + 108), -- 539
-		backY, -- 539
-		cam:len(64), -- 539
-		cam:len(70), -- 539
-		{layer = backLayer, opacity = 0.9} -- 539
-	) -- 539
-	worldArt:tryPlace( -- 542
-		"sh_stele_banner", -- 542
-		"gp_stele_mid", -- 542
-		cam:sx(ox + 520), -- 542
-		backY, -- 542
-		cam:len(52), -- 542
-		cam:len(58), -- 542
-		{layer = backLayer, opacity = 0.84, facing = -1} -- 542
-	) -- 542
-	local stepTopY = cam:sy(48, backDepth) -- 546
-	local lampX = cam:sx(ox + 912) -- 547
-	local poleH = cam:len(56) -- 548
-	fgDraw:drawSegment( -- 549
-		Vec2(lampX, stepTopY), -- 549
-		Vec2(lampX, stepTopY + poleH), -- 549
-		math.max( -- 549
-			1.8, -- 549
-			cam:len(2.4) -- 549
-		), -- 549
-		Color(74, 54, 38, 240) -- 549
-	) -- 549
-	fgDraw:drawSegment( -- 550
-		Vec2(lampX, stepTopY + poleH), -- 550
-		Vec2( -- 550
-			lampX - cam:len(14), -- 550
-			stepTopY + poleH -- 550
-		), -- 550
-		math.max( -- 550
-			1.5, -- 550
-			cam:len(2) -- 550
-		), -- 550
-		Color(74, 54, 38, 240) -- 550
-	) -- 550
-	worldArt:tryPlace( -- 551
-		"prop_lantern", -- 551
-		"gp_top_lantern", -- 551
-		lampX - cam:len(14), -- 551
-		stepTopY + poleH - cam:len(14), -- 551
-		cam:len(18), -- 551
-		cam:len(22), -- 551
-		{layer = backLayer + 2} -- 551
-	) -- 551
-	local flame = 0.88 + 0.12 * math.sin(time * 3.1) -- 554
-	fillRadialGlow( -- 555
-		fgGlow, -- 555
+					Color(176, 202, 232, midA) -- 445
+				) -- 445
+				fillGradQuad( -- 447
+					bgGlow, -- 448
+					topX + 8, -- 449
+					h * 0.48, -- 449
+					Color(176, 202, 232, midA), -- 449
+					topX + 94, -- 450
+					h * 0.48, -- 450
+					Color(176, 202, 232, midA), -- 450
+					topX + 136, -- 451
+					backRoadY, -- 451
+					Color(168, 194, 224, 0), -- 451
+					topX + 30, -- 452
+					backRoadY, -- 452
+					Color(168, 194, 224, 0) -- 452
+				) -- 452
+				do -- 452
+					local d = 0 -- 454
+					while d < 4 do -- 454
+						local phase = (time * 0.18 + d * 0.27 + k * 0.31) % 1 -- 455
+						local dx = topX + 12 + phase * 76 + math.sin(time * 1.4 + d) * 8 -- 456
+						local dy = h * (0.9 - phase * 0.64) -- 457
+						bgGlow:drawDot( -- 458
+							Vec2(dx, dy), -- 458
+							1.5, -- 458
+							Color( -- 458
+								214, -- 458
+								222, -- 458
+								232, -- 458
+								math.floor(58 * math.sin(phase * math.pi) + 0.5) -- 458
+							) -- 458
+						) -- 458
+						d = d + 1 -- 454
+					end -- 454
+				end -- 454
+			end -- 454
+			k = k + 1 -- 428
+		end -- 428
+	end -- 428
+end -- 415
+function EscortWorldRenderer.prototype.drawEscort3MountainShelterBg(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 464
+	local cliffX = 240 - cam.x * 0.26 -- 473
+	backdropArt:tryPlace( -- 474
+		"dp_cliff_rock", -- 474
+		"e3_mid_cliff", -- 474
+		cliffX, -- 474
+		backRoadY - cam:len(6), -- 474
+		cam:len(220), -- 474
+		cam:len(165), -- 474
+		{layer = 3, opacity = 0.72} -- 474
+	) -- 474
+	local warmPulse = 0.9 + 0.1 * math.sin(time * 2.1) -- 477
+	fillRadialGlow( -- 478
+		bgGlow, -- 478
+		w * 0.5, -- 478
+		backRoadY + cam:len(54), -- 478
+		w * 0.26, -- 478
+		h * 0.24, -- 478
+		Color( -- 479
+			224, -- 479
+			164, -- 479
+			88, -- 479
+			math.floor(30 * warmPulse + 0.5) -- 479
+		), -- 479
+		Color(224, 164, 88, 0), -- 479
+		16 -- 479
+	) -- 479
+end -- 464
+function EscortWorldRenderer.prototype.drawEscort4CliffGorge(self, backdropArt, bgGlow, w, h, backRoadY, cam, time) -- 482
+	local shift = cam.x * 0.3 -- 491
+	do -- 491
+		local i = 0 -- 492
+		while i < 4 do -- 492
+			local px = ((i * 380 - shift) % (w + 420) + (w + 420)) % (w + 420) - 210 -- 493
+			backdropArt:tryPlace( -- 494
+				"dp_cliff_rock", -- 494
+				"e4_mid_cliff_" .. tostring(i), -- 494
+				px, -- 494
+				backRoadY - cam:len(6), -- 494
+				cam:len(176), -- 494
+				cam:len(132 + i % 2 * 26), -- 494
+				{layer = 3, opacity = 0.68, facing = i % 2 == 0 and 1 or -1} -- 494
+			) -- 494
+			i = i + 1 -- 492
+		end -- 492
+	end -- 492
+	local cloudX = time * 22 % (w + 420) - 210 -- 498
+	backdropArt:tryPlace( -- 499
+		"ink_mist_curve", -- 499
+		"e4_wind_cloud", -- 499
+		cloudX, -- 499
+		h * 0.8, -- 499
+		320, -- 499
+		52, -- 499
+		{ -- 499
+			color = Color(142, 164, 192, 255), -- 500
+			opacity = 0.18, -- 500
+			layer = 4 -- 500
+		} -- 500
+	) -- 500
+end -- 482
+function EscortWorldRenderer.prototype.drawEscort5TowerApproachBg(self, backdropArt, bgGlow, w, h, backRoadY, cam, time, dawnWarmth) -- 504
+	local glowPulse = 0.88 + 0.12 * math.sin(time * 1.8) -- 514
+	fillRadialGlow( -- 515
+		bgGlow, -- 515
+		w * 0.78, -- 515
+		h * 0.48, -- 515
+		w * 0.42, -- 515
+		h * 0.3, -- 515
+		Color( -- 516
+			228, -- 516
+			184, -- 516
+			132, -- 516
+			math.floor(44 * dawnWarmth * glowPulse + 0.5) -- 516
+		), -- 516
+		Color(228, 184, 132, 0), -- 517
+		18 -- 517
+	) -- 517
+	local shift = cam.x * 0.26 -- 518
+	backdropArt:tryPlace( -- 519
+		"dp_cliff_rock", -- 519
+		"e5_mid_ridge_l", -- 519
+		180 - shift % 140, -- 519
+		backRoadY - cam:len(6), -- 519
+		cam:len(185), -- 519
+		cam:len(118), -- 519
+		{layer = 3, opacity = 0.64} -- 519
+	) -- 519
+	backdropArt:tryPlace( -- 522
+		"pine", -- 522
+		"e5_mid_pine_r", -- 522
+		w * 0.62 - shift % 180 * 0.3, -- 522
+		backRoadY - cam:len(4), -- 522
+		cam:len(108), -- 522
+		cam:len(96), -- 522
+		{layer = 3, opacity = 0.56} -- 522
+	) -- 522
+end -- 504
+function EscortWorldRenderer.prototype.drawGatepathSetpieces(self, fgDraw, fgGlow, worldArt, p, view, cam, time, ox) -- 529
+	local backDepth = p.room.depth ~= nil and p.room.depth.max or 0 -- 539
+	local backY = cam:sy(0, backDepth) -- 540
+	local backLayer = p.room.depth ~= nil and depthOrder(backDepth, -2) or 1 -- 541
+	worldArt:tryPlace( -- 543
+		"sh_stele_banner", -- 543
+		"gp_banner_start", -- 543
+		cam:sx(ox + 108), -- 543
+		backY, -- 543
+		cam:len(64), -- 543
+		cam:len(70), -- 543
+		{layer = backLayer, opacity = 0.9} -- 543
+	) -- 543
+	worldArt:tryPlace( -- 546
+		"sh_stele_banner", -- 546
+		"gp_stele_mid", -- 546
+		cam:sx(ox + 520), -- 546
+		backY, -- 546
+		cam:len(52), -- 546
+		cam:len(58), -- 546
+		{layer = backLayer, opacity = 0.84, facing = -1} -- 546
+	) -- 546
+	local stepTopY = cam:sy(48, backDepth) -- 550
+	local lampX = cam:sx(ox + 912) -- 551
+	local poleH = cam:len(56) -- 552
+	fgDraw:drawSegment( -- 553
+		Vec2(lampX, stepTopY), -- 553
+		Vec2(lampX, stepTopY + poleH), -- 553
+		math.max( -- 553
+			1.8, -- 553
+			cam:len(2.4) -- 553
+		), -- 553
+		Color(74, 54, 38, 240) -- 553
+	) -- 553
+	fgDraw:drawSegment( -- 554
+		Vec2(lampX, stepTopY + poleH), -- 554
+		Vec2( -- 554
+			lampX - cam:len(14), -- 554
+			stepTopY + poleH -- 554
+		), -- 554
+		math.max( -- 554
+			1.5, -- 554
+			cam:len(2) -- 554
+		), -- 554
+		Color(74, 54, 38, 240) -- 554
+	) -- 554
+	worldArt:tryPlace( -- 555
+		"prop_lantern", -- 555
+		"gp_top_lantern", -- 555
 		lampX - cam:len(14), -- 555
 		stepTopY + poleH - cam:len(14), -- 555
-		cam:len(54), -- 555
-		cam:len(48), -- 555
-		Color( -- 556
-			246, -- 556
-			192, -- 556
-			114, -- 556
-			math.floor(72 * flame + 0.5) -- 556
-		), -- 556
-		Color(246, 192, 114, 0), -- 556
-		16 -- 556
-	) -- 556
-	if self.carryBloomT > 0 or view.backCarry.mounting then -- 559
-		local k = self.carryBloomT > 0 and clamp01(self.carryBloomT / 1.15) or 0.72 -- 560
-		local bx = cam:sx(p.player.x) -- 561
-		local by = cam:sy(p.player.y + 42, p.player.depth) -- 562
-		fillRadialGlow( -- 563
-			fgGlow, -- 563
-			bx, -- 563
-			by, -- 563
-			cam:len(96), -- 563
-			cam:len(72), -- 563
-			Color( -- 564
-				244, -- 564
-				206, -- 564
-				142, -- 564
-				math.floor(62 * k + 0.5) -- 564
-			), -- 564
-			Color(244, 206, 142, 0), -- 564
-			18 -- 564
-		) -- 564
-	end -- 564
-end -- 525
-function EscortWorldRenderer.prototype.drawEscort1Setpieces(self, _fgDraw, fgGlow, worldArt, _p, cam, time, ox) -- 568
-	local backDepth = LANE_DEPTH.upper + 14 -- 577
-	local backY = cam:sy(0, backDepth) -- 578
-	local backLayer = depthOrder(backDepth, -2) -- 579
-	worldArt:tryPlace( -- 581
-		"sh_stele_banner", -- 581
-		"e1_banner_a", -- 581
-		cam:sx(ox + 150), -- 581
-		backY, -- 581
-		cam:len(64), -- 581
-		cam:len(72), -- 581
-		{layer = backLayer, opacity = 0.9} -- 581
-	) -- 581
-	worldArt:tryPlace( -- 584
-		"sh_stele_banner", -- 584
-		"e1_banner_b", -- 584
-		cam:sx(ox + 1245), -- 584
-		backY, -- 584
-		cam:len(60), -- 584
-		cam:len(66), -- 584
-		{layer = backLayer, opacity = 0.88, facing = -1} -- 584
-	) -- 584
-end -- 568
-function EscortWorldRenderer.prototype.drawEscort2Setpieces(self, _fgDraw, fgGlow, worldArt, p, cam, time, ox) -- 590
-	local backDepth = LANE_DEPTH.upper + 14 -- 599
-	local backY = cam:sy(0, backDepth) -- 600
-	local backLayer = depthOrder(backDepth, -2) -- 601
-	local sackSpots = {195, 480, 1020, 1310} -- 603
-	do -- 603
-		local i = 0 -- 604
-		while i < #sackSpots do -- 604
-			local sx = cam:sx(ox + sackSpots[i + 1]) -- 605
-			worldArt:tryPlace( -- 606
-				"sh_grain_sacks", -- 606
-				"e2_bg_sack_" .. tostring(i), -- 606
-				sx, -- 606
-				backY, -- 606
-				cam:len(72), -- 606
-				cam:len(44), -- 606
-				{ -- 606
-					layer = backLayer, -- 607
-					opacity = 0.78, -- 608
-					facing = i % 2 == 0 and 1 or -1, -- 609
-					color = Color(172, 168, 162, 255) -- 610
-				} -- 610
-			) -- 610
-			i = i + 1 -- 604
-		end -- 604
-	end -- 604
-	local postX = cam:sx(ox + 888) -- 614
-	local postBaseY = cam:sy(0, -44) -- 615
-	local postLayer = depthOrder(-44, 0) -- 616
-	worldArt:tryPlace( -- 617
-		"dp_shadow_contact", -- 617
-		"e2_right_post_sh", -- 617
-		postX, -- 617
-		postBaseY + 1, -- 617
-		cam:len(28), -- 617
-		cam:len(9), -- 617
-		{layer = postLayer - 1, opacity = 0.75} -- 617
-	) -- 617
-	worldArt:tryPlace( -- 620
-		"fe_pillar_wood", -- 620
-		"e2_right_post", -- 620
-		postX, -- 620
-		postBaseY, -- 620
-		cam:len(22), -- 620
-		cam:len(64), -- 620
-		{layer = postLayer} -- 620
-	) -- 620
-	for ____, pk in ipairs(p.pickups) do -- 625
-		do -- 625
-			if pk.id == "" or p.run.taken[pk.id] then -- 626
-				goto __continue71 -- 627
-			end -- 627
-			local px = cam:sx(pk.x) -- 629
-			local py = cam:sy(pk.y + 10, pk.depth or 0) -- 630
-			local pulse = 0.78 + 0.22 * math.sin(time * 3 + pk.x * 0.02) -- 631
-			local col = pk.kind == "bell" and Color( -- 632
-				238, -- 632
-				204, -- 632
-				136, -- 632
-				math.floor(78 * pulse + 0.5) -- 632
-			) or Color( -- 632
-				224, -- 632
-				168, -- 632
-				92, -- 632
-				math.floor(72 * pulse + 0.5) -- 632
-			) -- 632
-			fillRadialGlow( -- 633
-				fgGlow, -- 633
-				px, -- 633
-				py, -- 633
-				cam:len(22), -- 633
-				cam:len(18), -- 633
-				col, -- 633
-				Color(224, 168, 92, 0), -- 633
-				12 -- 633
-			) -- 633
-		end -- 633
-		::__continue71:: -- 633
-	end -- 633
-end -- 590
-function EscortWorldRenderer.prototype.drawEscort3WorkbenchSanctuary(self, _fgDraw, fgGlow, worldArt, p, view, cam, time, ox) -- 637
-	local pulse = 0.88 + 0.12 * math.sin(time * 2.6) -- 647
-	local benchCx = cam:sx(ox + 620) -- 649
-	local benchDepth = -12 -- 650
-	local benchBaseY = cam:sy(0, benchDepth) -- 651
-	local benchLayer = depthOrder(benchDepth, 2) -- 652
-	fillRadialGlow( -- 655
-		fgGlow, -- 655
-		benchCx, -- 655
-		benchBaseY + cam:len(42), -- 655
-		cam:len(168), -- 655
-		cam:len(112), -- 655
-		Color( -- 656
-			246, -- 656
-			184, -- 656
-			96, -- 656
-			math.floor(76 * pulse + 0.5) -- 656
-		), -- 656
-		Color(246, 168, 74, 0), -- 656
-		20 -- 656
-	) -- 656
-	fillRadialGlow( -- 657
-		fgGlow, -- 657
-		benchCx - cam:len(22), -- 657
-		benchBaseY + cam:len(68), -- 657
-		cam:len(58), -- 657
-		cam:len(48), -- 657
-		Color( -- 658
-			255, -- 658
-			224, -- 658
-			152, -- 658
-			math.floor(115 * pulse + 0.5) -- 658
-		), -- 658
-		Color(255, 198, 108, 0), -- 658
-		14 -- 658
-	) -- 658
-	worldArt:tryPlace( -- 661
-		"dp_shadow_contact", -- 661
-		"e3_sanctuary_bench_sh", -- 661
-		benchCx, -- 661
-		benchBaseY + cam:len(6), -- 661
-		cam:len(136), -- 661
-		cam:len(26), -- 661
-		{layer = benchLayer - 1, opacity = 0.84} -- 661
-	) -- 661
-	worldArt:tryPlace( -- 664
-		"sh_craft_workbench", -- 664
-		"e3_sanctuary_bench", -- 664
-		benchCx, -- 664
-		benchBaseY - cam:len(2), -- 664
-		cam:len(136), -- 664
-		cam:len(110), -- 664
-		{layer = benchLayer} -- 664
-	) -- 664
-	local matX = cam:sx(ox + 516) -- 669
-	local matDepth = LANE_DEPTH.upper -- 670
-	local matY = cam:sy(0, matDepth) -- 671
-	worldArt:tryPlace( -- 672
-		"sh_straw_mat", -- 672
-		"e3_xiaoman_mat", -- 672
-		matX, -- 672
-		matY - cam:len(2), -- 672
-		cam:len(64), -- 672
-		cam:len(26), -- 672
-		{layer = depthOrder(matDepth, 0)} -- 672
-	) -- 672
-	if view.backCarry.atBench or view.craftBench.active then -- 675
-		fillRadialGlow( -- 676
-			fgGlow, -- 676
-			matX, -- 676
-			matY + cam:len(22), -- 676
-			cam:len(42), -- 676
-			cam:len(34), -- 676
-			Color( -- 677
-				252, -- 677
-				212, -- 677
-				138, -- 677
-				math.floor(68 * pulse + 0.5) -- 677
-			), -- 677
-			Color(252, 212, 138, 0), -- 677
-			14 -- 677
-		) -- 677
-	end -- 677
-	worldArt:tryPlace( -- 681
-		"sh_stele_banner", -- 681
-		"e3_entry_stele", -- 681
-		cam:sx(ox + 235), -- 681
-		cam:sy(0, LANE_DEPTH.upper + 14), -- 681
-		cam:len(58), -- 681
-		cam:len(66), -- 681
-		{ -- 681
-			layer = depthOrder(LANE_DEPTH.upper + 14, -1), -- 682
-			opacity = 0.86 -- 682
-		} -- 682
-	) -- 682
-	do -- 682
-		local i = 0 -- 686
-		while i < #p.enemies do -- 686
-			do -- 686
-				local en = p.enemies[i + 1] -- 687
-				if en.kind ~= "target" then -- 688
-					goto __continue77 -- 689
-				end -- 689
-				local tx = cam:sx(en.x) -- 691
-				local ty = cam:sy(en.y, en.depth or 0) -- 692
-				local swayK = self.gongSway[i] or 0 -- 693
-				if swayK > 0.05 then -- 694
-					local ringR = cam:len(18 + (1 - swayK) * 44) -- 695
-					fgGlow:drawRing( -- 696
-						Vec2( -- 696
-							tx, -- 696
-							ty + cam:len(32) -- 696
-						), -- 696
-						math.max(1, ringR - 1.5), -- 696
-						ringR, -- 696
-						Color(0, 0, 0, 0), -- 697
-						1.4, -- 697
-						toColor( -- 697
-							PALETTE.amber, -- 697
-							math.floor(190 * swayK + 0.5) -- 697
-						) -- 697
-					) -- 697
-				end -- 697
-			end -- 697
-			::__continue77:: -- 697
-			i = i + 1 -- 686
-		end -- 686
-	end -- 686
-end -- 637
-function EscortWorldRenderer.prototype.drawEscort4Setpieces(self, fgDraw, fgGlow, worldArt, p, cam, time, ox) -- 702
-	local backDepth = LANE_DEPTH.upper + 16 -- 711
-	local backY = cam:sy(0, backDepth) -- 712
-	local backLayer = depthOrder(backDepth, -2) -- 713
-	worldArt:tryPlace( -- 715
-		"sh_stele_banner", -- 715
-		"e4_stele_a", -- 715
-		cam:sx(ox + 210), -- 715
-		backY, -- 715
-		cam:len(58), -- 715
-		cam:len(66), -- 715
-		{layer = backLayer, opacity = 0.9} -- 715
-	) -- 715
-	worldArt:tryPlace( -- 718
-		"sh_stele_banner", -- 718
-		"e4_stele_b", -- 718
-		cam:sx(ox + 990), -- 718
-		backY, -- 718
-		cam:len(56), -- 718
-		cam:len(64), -- 718
-		{layer = backLayer, opacity = 0.88, facing = -1} -- 718
-	) -- 718
-	local pineXs = {310, 740, 1210} -- 722
-	do -- 722
-		local i = 0 -- 723
-		while i < #pineXs do -- 723
-			worldArt:tryPlace( -- 724
-				"pine", -- 724
-				"e4_cliff_pine_" .. tostring(i), -- 724
-				cam:sx(ox + pineXs[i + 1]), -- 724
-				backY - cam:len(4), -- 724
-				cam:len(112), -- 724
-				cam:len(98), -- 724
-				{ -- 724
-					layer = backLayer - 1, -- 725
-					opacity = 0.72, -- 725
-					facing = i % 2 == 0 and 1 or -1, -- 725
-					color = Color(138, 152, 168, 255) -- 725
-				} -- 725
-			) -- 725
-			i = i + 1 -- 723
-		end -- 723
-	end -- 723
-	do -- 723
-		local i = 0 -- 729
-		while i < #p.enemies do -- 729
-			do -- 729
-				local en = p.enemies[i + 1] -- 730
-				if not en.alive or en.kind ~= "gunner" then -- 731
-					goto __continue84 -- 732
-				end -- 732
-				local gx = cam:sx(en.x - 10) -- 734
-				local gy = cam:sy(en.y + en.h * 0.62, en.depth or 0) -- 735
-				local ember = 0.72 + 0.28 * math.sin(time * 7.5 + i * 2.1) -- 736
-				fgGlow:drawDot( -- 737
-					Vec2(gx, gy), -- 737
-					2.3, -- 737
-					Color( -- 737
-						255, -- 737
-						134, -- 737
-						62, -- 737
-						math.floor(215 * ember + 0.5) -- 737
-					) -- 737
-				) -- 737
-				fillRadialGlow( -- 738
-					fgGlow, -- 738
-					gx, -- 738
-					gy, -- 738
-					14, -- 738
-					14, -- 738
-					Color( -- 738
-						242, -- 738
-						108, -- 738
-						46, -- 738
-						math.floor(64 * ember + 0.5) -- 738
-					), -- 738
-					Color(242, 108, 46, 0), -- 738
-					10 -- 738
-				) -- 738
-			end -- 738
-			::__continue84:: -- 738
-			i = i + 1 -- 729
-		end -- 729
-	end -- 729
-	fgDraw:drawSegment( -- 741
-		Vec2( -- 741
-			cam:sx(ox + 500), -- 741
-			backY + cam:len(4) -- 741
-		), -- 741
-		Vec2( -- 741
-			cam:sx(ox + 900), -- 741
-			backY + cam:len(4) -- 741
-		), -- 741
-		1, -- 741
-		Color(110, 124, 142, 48) -- 741
-	) -- 741
-end -- 702
-function EscortWorldRenderer.prototype.drawEscort5Setpieces(self, fgDraw, fgGlow, worldArt, _p, cam, time, ox) -- 744
-	local backDepth = LANE_DEPTH.upper + 16 -- 753
-	local backY = cam:sy(0, backDepth) -- 754
-	local backLayer = depthOrder(backDepth, -2) -- 755
-	worldArt:tryPlace( -- 757
-		"sh_stele_banner", -- 757
-		"e5_stele_a", -- 757
-		cam:sx(ox + 215), -- 757
-		backY, -- 757
-		cam:len(62), -- 757
-		cam:len(70), -- 757
-		{layer = backLayer, opacity = 0.92} -- 757
-	) -- 757
-	worldArt:tryPlace( -- 760
-		"pine", -- 760
-		"e5_pine_a", -- 760
-		cam:sx(ox + 640), -- 760
-		backY - cam:len(4), -- 760
-		cam:len(118), -- 760
-		cam:len(102), -- 760
-		{ -- 760
-			layer = backLayer - 1, -- 761
-			opacity = 0.78, -- 761
-			color = Color(156, 168, 182, 255) -- 761
-		} -- 761
+		cam:len(18), -- 555
+		cam:len(22), -- 555
+		{layer = backLayer + 2} -- 555
+	) -- 555
+	local flame = 0.88 + 0.12 * math.sin(time * 3.1) -- 558
+	fillRadialGlow( -- 559
+		fgGlow, -- 559
+		lampX - cam:len(14), -- 559
+		stepTopY + poleH - cam:len(14), -- 559
+		cam:len(54), -- 559
+		cam:len(48), -- 559
+		Color( -- 560
+			246, -- 560
+			192, -- 560
+			114, -- 560
+			math.floor(72 * flame + 0.5) -- 560
+		), -- 560
+		Color(246, 192, 114, 0), -- 560
+		16 -- 560
+	) -- 560
+	if self.carryBloomT > 0 or view.backCarry.mounting then -- 560
+		local k = self.carryBloomT > 0 and clamp01(self.carryBloomT / 1.15) or 0.72 -- 564
+		local bx = cam:sx(p.player.x) -- 565
+		local by = cam:sy(p.player.y + 42, p.player.depth) -- 566
+		fillRadialGlow( -- 567
+			fgGlow, -- 567
+			bx, -- 567
+			by, -- 567
+			cam:len(96), -- 567
+			cam:len(72), -- 567
+			Color( -- 568
+				244, -- 568
+				206, -- 568
+				142, -- 568
+				math.floor(62 * k + 0.5) -- 568
+			), -- 568
+			Color(244, 206, 142, 0), -- 568
+			18 -- 568
+		) -- 568
+	end -- 568
+end -- 529
+function EscortWorldRenderer.prototype.drawEscort1Setpieces(self, _fgDraw, fgGlow, worldArt, _p, cam, time, ox) -- 572
+	local backDepth = LANE_DEPTH.upper + 14 -- 581
+	local backY = cam:sy(0, backDepth) -- 582
+	local backLayer = depthOrder(backDepth, -2) -- 583
+	worldArt:tryPlace( -- 585
+		"sh_stele_banner", -- 585
+		"e1_banner_a", -- 585
+		cam:sx(ox + 150), -- 585
+		backY, -- 585
+		cam:len(64), -- 585
+		cam:len(72), -- 585
+		{layer = backLayer, opacity = 0.9} -- 585
+	) -- 585
+	worldArt:tryPlace( -- 588
+		"sh_stele_banner", -- 588
+		"e1_banner_b", -- 588
+		cam:sx(ox + 1245), -- 588
+		backY, -- 588
+		cam:len(60), -- 588
+		cam:len(66), -- 588
+		{layer = backLayer, opacity = 0.88, facing = -1} -- 588
+	) -- 588
+end -- 572
+function EscortWorldRenderer.prototype.drawEscort2Setpieces(self, _fgDraw, fgGlow, worldArt, p, cam, time, ox) -- 594
+	local backDepth = LANE_DEPTH.upper + 14 -- 603
+	local backY = cam:sy(0, backDepth) -- 604
+	local backLayer = depthOrder(backDepth, -2) -- 605
+	local sackSpots = {195, 480, 1020, 1310} -- 607
+	do -- 607
+		local i = 0 -- 608
+		while i < #sackSpots do -- 608
+			local sx = cam:sx(ox + sackSpots[i + 1]) -- 609
+			worldArt:tryPlace( -- 610
+				"sh_grain_sacks", -- 610
+				"e2_bg_sack_" .. tostring(i), -- 610
+				sx, -- 610
+				backY, -- 610
+				cam:len(72), -- 610
+				cam:len(44), -- 610
+				{ -- 610
+					layer = backLayer, -- 611
+					opacity = 0.78, -- 612
+					facing = i % 2 == 0 and 1 or -1, -- 613
+					color = Color(172, 168, 162, 255) -- 614
+				} -- 614
+			) -- 614
+			i = i + 1 -- 608
+		end -- 608
+	end -- 608
+	local postX = cam:sx(ox + 888) -- 618
+	local postBaseY = cam:sy(0, -44) -- 619
+	local postLayer = depthOrder(-44, 0) -- 620
+	worldArt:tryPlace( -- 621
+		"dp_shadow_contact", -- 621
+		"e2_right_post_sh", -- 621
+		postX, -- 621
+		postBaseY + 1, -- 621
+		cam:len(28), -- 621
+		cam:len(9), -- 621
+		{layer = postLayer - 1, opacity = 0.75} -- 621
+	) -- 621
+	worldArt:tryPlace( -- 624
+		"fe_pillar_wood", -- 624
+		"e2_right_post", -- 624
+		postX, -- 624
+		postBaseY, -- 624
+		cam:len(22), -- 624
+		cam:len(64), -- 624
+		{layer = postLayer} -- 624
+	) -- 624
+	for ____, pk in ipairs(p.pickups) do -- 629
+		do -- 629
+			if pk.id == "" or p.run.taken[pk.id] then -- 629
+				goto __continue71 -- 631
+			end -- 631
+			local px = cam:sx(pk.x) -- 633
+			local py = cam:sy(pk.y + 10, pk.depth or 0) -- 634
+			local pulse = 0.78 + 0.22 * math.sin(time * 3 + pk.x * 0.02) -- 635
+			local col = pk.kind == "bell" and Color( -- 636
+				238, -- 636
+				204, -- 636
+				136, -- 636
+				math.floor(78 * pulse + 0.5) -- 636
+			) or Color( -- 636
+				224, -- 636
+				168, -- 636
+				92, -- 636
+				math.floor(72 * pulse + 0.5) -- 636
+			) -- 636
+			fillRadialGlow( -- 637
+				fgGlow, -- 637
+				px, -- 637
+				py, -- 637
+				cam:len(22), -- 637
+				cam:len(18), -- 637
+				col, -- 637
+				Color(224, 168, 92, 0), -- 637
+				12 -- 637
+			) -- 637
+		end -- 637
+		::__continue71:: -- 637
+	end -- 637
+end -- 594
+function EscortWorldRenderer.prototype.drawEscort3WorkbenchSanctuary(self, _fgDraw, fgGlow, worldArt, p, view, cam, time, ox) -- 641
+	local pulse = 0.88 + 0.12 * math.sin(time * 2.6) -- 651
+	local benchCx = cam:sx(ox + 620) -- 653
+	local benchDepth = -12 -- 654
+	local benchBaseY = cam:sy(0, benchDepth) -- 655
+	local benchLayer = depthOrder(benchDepth, 2) -- 656
+	fillRadialGlow( -- 659
+		fgGlow, -- 659
+		benchCx, -- 659
+		benchBaseY + cam:len(42), -- 659
+		cam:len(168), -- 659
+		cam:len(112), -- 659
+		Color( -- 660
+			246, -- 660
+			184, -- 660
+			96, -- 660
+			math.floor(76 * pulse + 0.5) -- 660
+		), -- 660
+		Color(246, 168, 74, 0), -- 660
+		20 -- 660
+	) -- 660
+	fillRadialGlow( -- 661
+		fgGlow, -- 661
+		benchCx - cam:len(22), -- 661
+		benchBaseY + cam:len(68), -- 661
+		cam:len(58), -- 661
+		cam:len(48), -- 661
+		Color( -- 662
+			255, -- 662
+			224, -- 662
+			152, -- 662
+			math.floor(115 * pulse + 0.5) -- 662
+		), -- 662
+		Color(255, 198, 108, 0), -- 662
+		14 -- 662
+	) -- 662
+	worldArt:tryPlace( -- 665
+		"dp_shadow_contact", -- 665
+		"e3_sanctuary_bench_sh", -- 665
+		benchCx, -- 665
+		benchBaseY + cam:len(6), -- 665
+		cam:len(136), -- 665
+		cam:len(26), -- 665
+		{layer = benchLayer - 1, opacity = 0.84} -- 665
+	) -- 665
+	worldArt:tryPlace( -- 668
+		"sh_craft_workbench", -- 668
+		"e3_sanctuary_bench", -- 668
+		benchCx, -- 668
+		benchBaseY - cam:len(2), -- 668
+		cam:len(136), -- 668
+		cam:len(110), -- 668
+		{layer = benchLayer} -- 668
+	) -- 668
+	local matX = cam:sx(ox + 516) -- 673
+	local matDepth = LANE_DEPTH.upper -- 674
+	local matY = cam:sy(0, matDepth) -- 675
+	worldArt:tryPlace( -- 676
+		"sh_straw_mat", -- 676
+		"e3_xiaoman_mat", -- 676
+		matX, -- 676
+		matY - cam:len(2), -- 676
+		cam:len(64), -- 676
+		cam:len(26), -- 676
+		{layer = depthOrder(matDepth, 0)} -- 676
+	) -- 676
+	if view.backCarry.atBench or view.craftBench.active then -- 676
+		fillRadialGlow( -- 680
+			fgGlow, -- 680
+			matX, -- 680
+			matY + cam:len(22), -- 680
+			cam:len(42), -- 680
+			cam:len(34), -- 680
+			Color( -- 681
+				252, -- 681
+				212, -- 681
+				138, -- 681
+				math.floor(68 * pulse + 0.5) -- 681
+			), -- 681
+			Color(252, 212, 138, 0), -- 681
+			14 -- 681
+		) -- 681
+	end -- 681
+	worldArt:tryPlace( -- 685
+		"sh_stele_banner", -- 685
+		"e3_entry_stele", -- 685
+		cam:sx(ox + 235), -- 685
+		cam:sy(0, LANE_DEPTH.upper + 14), -- 685
+		cam:len(58), -- 685
+		cam:len(66), -- 685
+		{ -- 685
+			layer = depthOrder(LANE_DEPTH.upper + 14, -1), -- 686
+			opacity = 0.86 -- 686
+		} -- 686
+	) -- 686
+	do -- 686
+		local i = 0 -- 690
+		while i < #p.enemies do -- 690
+			do -- 690
+				local en = p.enemies[i + 1] -- 691
+				if en.kind ~= "target" then -- 691
+					goto __continue77 -- 693
+				end -- 693
+				local tx = cam:sx(en.x) -- 695
+				local ty = cam:sy(en.y, en.depth or 0) -- 696
+				local swayK = self.gongSway[i] or 0 -- 697
+				if swayK > 0.05 then -- 697
+					local ringR = cam:len(18 + (1 - swayK) * 44) -- 699
+					fgGlow:drawRing( -- 700
+						Vec2( -- 700
+							tx, -- 700
+							ty + cam:len(32) -- 700
+						), -- 700
+						math.max(1, ringR - 1.5), -- 700
+						ringR, -- 700
+						Color(0, 0, 0, 0), -- 701
+						1.4, -- 701
+						toColor( -- 701
+							PALETTE.amber, -- 701
+							math.floor(190 * swayK + 0.5) -- 701
+						) -- 701
+					) -- 701
+				end -- 701
+			end -- 701
+			::__continue77:: -- 701
+			i = i + 1 -- 690
+		end -- 690
+	end -- 690
+end -- 641
+function EscortWorldRenderer.prototype.drawEscort4Setpieces(self, fgDraw, fgGlow, worldArt, p, cam, time, ox) -- 706
+	local backDepth = LANE_DEPTH.upper + 16 -- 715
+	local backY = cam:sy(0, backDepth) -- 716
+	local backLayer = depthOrder(backDepth, -2) -- 717
+	worldArt:tryPlace( -- 719
+		"sh_stele_banner", -- 719
+		"e4_stele_a", -- 719
+		cam:sx(ox + 210), -- 719
+		backY, -- 719
+		cam:len(58), -- 719
+		cam:len(66), -- 719
+		{layer = backLayer, opacity = 0.9} -- 719
+	) -- 719
+	worldArt:tryPlace( -- 722
+		"sh_stele_banner", -- 722
+		"e4_stele_b", -- 722
+		cam:sx(ox + 990), -- 722
+		backY, -- 722
+		cam:len(56), -- 722
+		cam:len(64), -- 722
+		{layer = backLayer, opacity = 0.88, facing = -1} -- 722
+	) -- 722
+	local pineXs = {310, 740, 1210} -- 726
+	do -- 726
+		local i = 0 -- 727
+		while i < #pineXs do -- 727
+			worldArt:tryPlace( -- 728
+				"pine", -- 728
+				"e4_cliff_pine_" .. tostring(i), -- 728
+				cam:sx(ox + pineXs[i + 1]), -- 728
+				backY - cam:len(4), -- 728
+				cam:len(112), -- 728
+				cam:len(98), -- 728
+				{ -- 728
+					layer = backLayer - 1, -- 729
+					opacity = 0.72, -- 729
+					facing = i % 2 == 0 and 1 or -1, -- 729
+					color = Color(138, 152, 168, 255) -- 729
+				} -- 729
+			) -- 729
+			i = i + 1 -- 727
+		end -- 727
+	end -- 727
+	do -- 727
+		local i = 0 -- 733
+		while i < #p.enemies do -- 733
+			do -- 733
+				local en = p.enemies[i + 1] -- 734
+				if not en.alive or en.kind ~= "gunner" then -- 734
+					goto __continue84 -- 736
+				end -- 736
+				local gx = cam:sx(en.x - 10) -- 738
+				local gy = cam:sy(en.y + en.h * 0.62, en.depth or 0) -- 739
+				local ember = 0.72 + 0.28 * math.sin(time * 7.5 + i * 2.1) -- 740
+				fgGlow:drawDot( -- 741
+					Vec2(gx, gy), -- 741
+					2.3, -- 741
+					Color( -- 741
+						255, -- 741
+						134, -- 741
+						62, -- 741
+						math.floor(215 * ember + 0.5) -- 741
+					) -- 741
+				) -- 741
+				fillRadialGlow( -- 742
+					fgGlow, -- 742
+					gx, -- 742
+					gy, -- 742
+					14, -- 742
+					14, -- 742
+					Color( -- 742
+						242, -- 742
+						108, -- 742
+						46, -- 742
+						math.floor(64 * ember + 0.5) -- 742
+					), -- 742
+					Color(242, 108, 46, 0), -- 742
+					10 -- 742
+				) -- 742
+			end -- 742
+			::__continue84:: -- 742
+			i = i + 1 -- 733
+		end -- 733
+	end -- 733
+	fgDraw:drawSegment( -- 745
+		Vec2( -- 745
+			cam:sx(ox + 500), -- 745
+			backY + cam:len(4) -- 745
+		), -- 745
+		Vec2( -- 745
+			cam:sx(ox + 900), -- 745
+			backY + cam:len(4) -- 745
+		), -- 745
+		1, -- 745
+		Color(110, 124, 142, 48) -- 745
+	) -- 745
+end -- 706
+function EscortWorldRenderer.prototype.drawEscort5Setpieces(self, fgDraw, fgGlow, worldArt, _p, cam, time, ox) -- 748
+	local backDepth = LANE_DEPTH.upper + 16 -- 757
+	local backY = cam:sy(0, backDepth) -- 758
+	local backLayer = depthOrder(backDepth, -2) -- 759
+	worldArt:tryPlace( -- 761
+		"sh_stele_banner", -- 761
+		"e5_stele_a", -- 761
+		cam:sx(ox + 215), -- 761
+		backY, -- 761
+		cam:len(62), -- 761
+		cam:len(70), -- 761
+		{layer = backLayer, opacity = 0.92} -- 761
 	) -- 761
-	local lx = cam:sx(ox + 1315) -- 764
-	local poleTop = backY + cam:len(68) -- 765
-	local flame = 0.88 + 0.12 * math.sin(time * 2.9) -- 766
-	fgDraw:drawSegment( -- 767
-		Vec2(lx, backY), -- 767
-		Vec2(lx, poleTop), -- 767
-		math.max( -- 767
-			1.8, -- 767
-			cam:len(2.4) -- 767
-		), -- 767
-		Color(76, 56, 40, 240) -- 767
-	) -- 767
-	fgDraw:drawSegment( -- 768
-		Vec2(lx, poleTop), -- 768
-		Vec2( -- 768
-			lx - cam:len(15), -- 768
-			poleTop -- 768
-		), -- 768
-		math.max( -- 768
-			1.6, -- 768
-			cam:len(2) -- 768
-		), -- 768
-		Color(76, 56, 40, 240) -- 768
-	) -- 768
-	worldArt:tryPlace( -- 769
-		"prop_lantern", -- 769
-		"e5_approach_lamp", -- 769
-		lx - cam:len(15), -- 769
-		poleTop - cam:len(14), -- 769
-		cam:len(20), -- 769
-		cam:len(24), -- 769
-		{layer = backLayer + 2} -- 769
-	) -- 769
-	fillRadialGlow( -- 772
-		fgGlow, -- 772
-		lx - cam:len(15), -- 772
-		poleTop - cam:len(14), -- 772
-		cam:len(74), -- 772
-		cam:len(62), -- 772
-		Color( -- 773
-			255, -- 773
-			206, -- 773
-			128, -- 773
-			math.floor(92 * flame + 0.5) -- 773
-		), -- 773
-		Color(255, 182, 88, 0), -- 773
-		16 -- 773
+	worldArt:tryPlace( -- 764
+		"pine", -- 764
+		"e5_pine_a", -- 764
+		cam:sx(ox + 640), -- 764
+		backY - cam:len(4), -- 764
+		cam:len(118), -- 764
+		cam:len(102), -- 764
+		{ -- 764
+			layer = backLayer - 1, -- 765
+			opacity = 0.78, -- 765
+			color = Color(156, 168, 182, 255) -- 765
+		} -- 765
+	) -- 765
+	local lx = cam:sx(ox + 1315) -- 768
+	local poleTop = backY + cam:len(68) -- 769
+	local flame = 0.88 + 0.12 * math.sin(time * 2.9) -- 770
+	fgDraw:drawSegment( -- 771
+		Vec2(lx, backY), -- 771
+		Vec2(lx, poleTop), -- 771
+		math.max( -- 771
+			1.8, -- 771
+			cam:len(2.4) -- 771
+		), -- 771
+		Color(76, 56, 40, 240) -- 771
+	) -- 771
+	fgDraw:drawSegment( -- 772
+		Vec2(lx, poleTop), -- 772
+		Vec2( -- 772
+			lx - cam:len(15), -- 772
+			poleTop -- 772
+		), -- 772
+		math.max( -- 772
+			1.6, -- 772
+			cam:len(2) -- 772
+		), -- 772
+		Color(76, 56, 40, 240) -- 772
+	) -- 772
+	worldArt:tryPlace( -- 773
+		"prop_lantern", -- 773
+		"e5_approach_lamp", -- 773
+		lx - cam:len(15), -- 773
+		poleTop - cam:len(14), -- 773
+		cam:len(20), -- 773
+		cam:len(24), -- 773
+		{layer = backLayer + 2} -- 773
 	) -- 773
-end -- 744
-return ____exports -- 744
+	fillRadialGlow( -- 776
+		fgGlow, -- 776
+		lx - cam:len(15), -- 776
+		poleTop - cam:len(14), -- 776
+		cam:len(74), -- 776
+		cam:len(62), -- 776
+		Color( -- 777
+			255, -- 777
+			206, -- 777
+			128, -- 777
+			math.floor(92 * flame + 0.5) -- 777
+		), -- 777
+		Color(255, 182, 88, 0), -- 777
+		16 -- 777
+	) -- 777
+end -- 748
+return ____exports -- 748

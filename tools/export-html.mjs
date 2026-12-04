@@ -422,8 +422,10 @@ function buildIndexHtml(format, version) {
 		html, body {
 			width: 100%;
 			height: 100%;
+			height: 100dvh;
 			margin: 0;
 			padding: 0;
+			box-sizing: border-box;
 			overflow: hidden;
 			background: #0a0c12;
 			overscroll-behavior: none;
@@ -432,6 +434,9 @@ function buildIndexHtml(format, version) {
 			-webkit-user-select: none;
 			-webkit-touch-callout: none;
 			-webkit-tap-highlight-color: transparent;
+		}
+		body {
+			padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 		}
 		canvas {
 			display: block;
@@ -582,6 +587,20 @@ function buildIndexHtml(format, version) {
 					if (document.activeElement !== canvas) focusCanvas();
 				}
 			});
+			let resizeQueued = false;
+			const syncViewportResize = function() {
+				if (resizeQueued) return;
+				resizeQueued = true;
+				requestAnimationFrame(function() {
+					resizeQueued = false;
+					window.dispatchEvent(new Event("resize"));
+				});
+			};
+			if (window.visualViewport) {
+				window.visualViewport.addEventListener("resize", syncViewportResize);
+			}
+			window.addEventListener("orientationchange", syncViewportResize);
+			document.addEventListener("fullscreenchange", syncViewportResize);
 		})();
 		window.doraSetProgress = function(value, detail) {
 			const root = document.documentElement;

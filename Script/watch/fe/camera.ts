@@ -54,6 +54,8 @@ export class CameraDirector {
     viewW = 1280;
     viewH = 720;
     ppu = 2.37;
+    aspectComp = 1.0;
+    wideComp = 1.0;
     groundScreenY = 162;
 
     /** 设置或解除双对齐点镜头锁定（供风台 24s 转景和镜头特写使用） */
@@ -203,12 +205,25 @@ export class CameraDirector {
         this.viewH = Math.max(180, h);
         this.groundScreenY = this.viewH * GROUND_SCREEN_FRAC;
 
+        // 非 16:9 紧凑屏（3:2 / 4:3）适度回退纵向缩放保横向视野；铺满超宽屏（> 16:9）温和补偿 ppu，
+        // 缩小与 cover 远景底图之间的比例落差；标准 16:9 画幅两者均为 1.0 零变化。
+        const aspect = this.viewW / Math.max(1, this.viewH);
+        const aspectComp = aspect < (16 / 9)
+            ? Math.max(0.82, Math.min(1.0, aspect / (16 / 9)))
+            : 1.0;
+        const wideComp = aspect > (16 / 9)
+            ? Math.min(1.16, Math.sqrt(aspect / (16 / 9)))
+            : 1.0;
+        this.aspectComp = aspectComp;
+        this.wideComp = wideComp;
+
         const lock = this.anchorLock;
         if (lock !== undefined) {
-            const basePpu = this.viewH / BASE_VIEW_UNITS_H;
+            const basePpu = (this.viewH / BASE_VIEW_UNITS_H) * aspectComp * wideComp;
             const worldSpan = lock.thresholdWorldX - lock.footWorldX;
             if (lock.screenThresholdFracX !== undefined && Math.abs(worldSpan) > 0.0001) {
-                const screenSpan = (lock.screenThresholdFracX - lock.screenFootFracX) * this.viewW;
+                const effW = Math.min(this.viewW, this.viewH * (16 / 9) * wideComp);
+                const screenSpan = (lock.screenThresholdFracX - lock.screenFootFracX) * effW;
                 const solvedPpu = screenSpan / worldSpan;
                 if (solvedPpu > 0.05) {
                     this.ppu = solvedPpu;
@@ -232,13 +247,7 @@ export class CameraDirector {
             return;
         }
 
-        // 非 16:9 紧凑掌机屏（如 KTR1/R2 3:2 1620×1080、KTR2 4:3 1280×960）适度回退纵向缩放，
-        // 避免枪战横向视野被截窄 20%–25%；16:9 及更宽屏幕保持 1.0 零变化。
-        const aspect = this.viewW / this.viewH;
-        const aspectComp = aspect < (16 / 9)
-            ? Math.max(0.82, Math.min(1.0, aspect / (16 / 9)))
-            : 1.0;
-        this.ppu = (this.viewH / BASE_VIEW_UNITS_H) * this.zoom * aspectComp;
+        this.ppu = (this.viewH / BASE_VIEW_UNITS_H) * this.zoom * aspectComp * wideComp;
 
         // 水平钳制在房间边界内，避免露出房间外黑洞
         const halfWorldW = (this.viewW * 0.5) / this.ppu;
