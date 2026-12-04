@@ -96,6 +96,11 @@ export interface GamepadSnapshot {
     navDown: boolean;
     navLeft: boolean;
     navRight: boolean;
+    /** 纯十字键离散边沿（不受摇杆漂移影响，供设置页防死锁逃生使用） */
+    dpadUp: boolean;
+    dpadDown: boolean;
+    dpadLeft: boolean;
+    dpadRight: boolean;
     navConfirm: boolean;
     navBack: boolean;
     navPrevTab: boolean;
@@ -884,6 +889,10 @@ export class GamepadRouter {
             navDown,
             navLeft,
             navRight,
+            dpadUp: upPressed,
+            dpadDown: downPressed,
+            dpadLeft: leftPressed,
+            dpadRight: rightPressed,
             navConfirm,
             navBack,
             navPrevTab,

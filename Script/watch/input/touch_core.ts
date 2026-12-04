@@ -82,6 +82,10 @@ export interface TouchFrameContext {
     overlayScale: number;
     overlayActive: boolean;
     activeInputMode?: InputMode;
+    /** 当前是否已锁定操作模式（modePref !== "auto"） */
+    modeLocked?: boolean;
+    /** 当前是否处于非局内菜单/暂停页（用于锁定态菜单逃生边界，严禁漏入局内弹窗） */
+    inMenuScreen?: boolean;
     allowAutoGameplayTouch: boolean;
     allowMouseOnOverlay: boolean;
     modal: boolean;
@@ -181,6 +185,8 @@ export interface TouchSnapshot {
     firePressed: boolean;
     flarePressed: boolean;
     pausePressed: boolean;
+    /** 锁定非触屏模式时，局内轻触右上角暂歇徽章触发的应急暂停信号 */
+    emergencyPausePressed: boolean;
     retryPressed: boolean;
     artifactPressed: boolean;
     mutePressed: boolean;
@@ -360,6 +366,7 @@ export class TouchRouter {
     private qFirePressed = false;
     private qFlarePressed = false;
     private qPausePressed = false;
+    private qEmergencyPausePressed = false;
     private qRetryPressed = false;
     private qArtifactPressed = false;
     private qMutePressed = false;
@@ -573,6 +580,7 @@ export class TouchRouter {
         this.qFirePressed = false;
         this.qFlarePressed = false;
         this.qPausePressed = false;
+        this.qEmergencyPausePressed = false;
         this.qRetryPressed = false;
         this.qArtifactPressed = false;
         this.qMutePressed = false;
@@ -734,6 +742,7 @@ export class TouchRouter {
             firePressed: this.qFirePressed,
             flarePressed: this.qFlarePressed,
             pausePressed: this.qPausePressed,
+            emergencyPausePressed: this.qEmergencyPausePressed,
             retryPressed: this.qRetryPressed,
             artifactPressed: this.qArtifactPressed,
             mutePressed: this.qMutePressed,
@@ -770,6 +779,7 @@ export class TouchRouter {
         this.qFirePressed = false;
         this.qFlarePressed = false;
         this.qPausePressed = false;
+        this.qEmergencyPausePressed = false;
         this.qRetryPressed = false;
         this.qArtifactPressed = false;
         this.qMutePressed = false;
@@ -815,6 +825,25 @@ export class TouchRouter {
             }
         }
         return undefined;
+    }
+
+    /** 供锁定触屏态下的鼠标点击应急检测：判断视口坐标是否命中顶栏/右上角触控「暂歇」按钮。 */
+    hitsPauseButton(viewX: number, viewY: number): boolean {
+        const ov = this.toOverlay(viewX, viewY);
+        const pt = Vec2(ov.x, ov.y);
+        let i = 0;
+        for (i = 0; i < this.ctx.buttons.length; i++) {
+            const b = this.ctx.buttons[i];
+            if (b.id !== "pause") continue;
+            if (b.rect !== undefined) {
+                if (b.rect.containsPoint(pt)) {
+                    return true;
+                }
+            } else if (hypot(ov.x - b.x, ov.y - b.y) <= b.r * 1.12) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private hitTestButtons(ovX: number, ovY: number): TouchButtonSpec | undefined {
@@ -886,6 +915,18 @@ export class TouchRouter {
         this.qHadRealTouch = true;
         this.qAnyTapBegan = true;
         this.qTouchActionSeq = nextInputEventSeq();
+
+        // 已锁定非触屏模式且不在菜单页：严禁局内误触触发任何热区/震动/状态变更，仅允许轻触右上角应急暂歇徽章
+        if (this.ctx.modeLocked === true && !this.ctx.overlayActive && this.ctx.inMenuScreen !== true) {
+            if (this.ctx.gameplayActive && !this.ctx.modal && this.ctx.rectZones.length > 0) {
+                const zone = this.hitTestRectZones(ov.x, ov.y);
+                if (zone !== undefined && zone.id === "emergencyPause") {
+                    this.qEmergencyPausePressed = true;
+                    this.vibrate(0.014);
+                }
+            }
+            return;
+        }
 
         if (this.ctx.overlayActive) {
             const btn = this.hitTestButtons(ov.x, ov.y);

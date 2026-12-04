@@ -366,7 +366,7 @@ ____exports.TARGET = { -- 289
 	settingsHeaderTitle = function(self) -- 395
 		return "游戏设置" -- 396
 	end, -- 395
-	settingsHeaderSummary = function(self, _activeMode) -- 399
+	settingsHeaderSummary = function(self, _activeMode, _settings) -- 399
 		return "键鼠模式 · 音量、显示、按键辅助与蹲伏方式自动保存" -- 400
 	end, -- 399
 	settingsValueText = function(self, rowId, settings, _activeMode) -- 403

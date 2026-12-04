@@ -58,6 +58,8 @@ export interface TouchOverlaySyncParams {
     router: TouchRouter;
     overlayActive: boolean;
     activeInputMode?: InputMode;
+    modeLocked?: boolean;
+    inMenuScreen?: boolean;
     allowAutoGameplayTouch: boolean;
     allowMouseOnOverlay: boolean;
     showWebTopPills: boolean;
@@ -69,6 +71,7 @@ export interface TouchOverlaySyncParams {
     ledgerOpen?: boolean;
     ledgerBox?: Rect.Type;
     talentToggleBox?: Rect.Type;
+    hudPauseBox?: Rect.Type;
     reloadWheelLayout?: { panelCenterX: number; panelCenterY: number; cellStep: number };
     craftSelectedIdx?: number;
     storyTalentBoxes: Rect.Type[];
@@ -593,6 +596,20 @@ export class TouchControls {
             }
         }
 
+        if (isPlayMode && p !== undefined && !p.paused && !modal && params.modeLocked === true && !overlayActive
+            && params.hudPauseBox !== undefined && params.hudPauseBox.width > 0) {
+            const b = params.hudPauseBox;
+            rectZones.push({
+                id: "emergencyPause",
+                rect: Rect(
+                    (vp.stageX + b.x * vp.uiScale) / overlayScale,
+                    (vp.stageY + b.y * vp.uiScale) / overlayScale,
+                    b.width * vp.uiScale / overlayScale,
+                    b.height * vp.uiScale / overlayScale,
+                ),
+            });
+        }
+
         if (isPlayMode && p !== undefined && !p.paused && overlayActive && !isPortrait
             && p.room.key === "tower" && p.phase === "tower-end" && p.towerEndReady()) {
             const cx = ovW * 0.5;
@@ -862,6 +879,8 @@ export class TouchControls {
             overlayScale,
             overlayActive,
             activeInputMode: params.activeInputMode ?? "touch",
+            modeLocked: params.modeLocked === true,
+            inMenuScreen: params.inMenuScreen === true,
             allowAutoGameplayTouch: params.allowAutoGameplayTouch,
             allowMouseOnOverlay: params.allowMouseOnOverlay,
             modal,

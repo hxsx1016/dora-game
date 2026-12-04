@@ -661,9 +661,22 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             toggleFullscreen();
         },
         onKeyDownEvent: (key: string) => {
+            if (input === undefined) {
+                return;
+            }
+            const kbmActive = input.isKbmMode();
+            const modeLocked = input.isModeLocked();
+            const allowKbmGameplay = kbmActive || !modeLocked;
+            const inPausedPlay = fe !== undefined && fe.screen === "play" && play !== undefined && play.paused;
+            const inSettings = fe !== undefined && (fe.screen === "settings" || (inPausedPlay && fe.menus.isShowingPauseSettings()));
+
             if (fe?.screen === "play" && play !== undefined && !play.paused) {
+                if (!allowKbmGameplay) {
+                    // 锁定触屏或手柄时严禁键盘快捷键穿透局内玩法
+                    return;
+                }
                 if (key === "1" || key === "2" || key === "3") {
-                    input?.requestPickRoom(Number(key));
+                    input.requestPickRoom(Number(key));
                     return;
                 }
                 if (key === "T" && !play.escortFailed && !play.talentModalActive && !fe.roguelikeUi.isLedgerOpen()) {
@@ -671,11 +684,17 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                     return;
                 }
             }
-            const inPausedPlay = fe !== undefined && fe.screen === "play" && play !== undefined && play.paused;
             if (fe !== undefined && (fe.screen !== "play" || inPausedPlay)) {
-                fe.menus.onKeyEvent(key);
+                if (allowKbmGameplay) {
+                    fe.menus.onKeyEvent(key);
+                } else if (inSettings && (key === "Up" || key === "Down" || key === "Left" || key === "Right"
+                    || key === "W" || key === "S" || key === "A" || key === "D"
+                    || key === "Return" || key === "Space" || key === "Escape")) {
+                    // 锁定非键鼠模式时仅在设置页保留方向/确认/Esc 作为防死锁逃生，其余菜单不转发键盘
+                    fe.menus.onKeyEvent(key);
+                }
             }
-            if (input !== undefined && (fe !== undefined && fe.screen === "play" && !inPausedPlay)) {
+            if (allowKbmGameplay && fe !== undefined && fe.screen === "play" && !inPausedPlay) {
                 if (key === "E") {
                     input.interact.pressed = true;
                 } else if (key === "Space") {
@@ -1076,6 +1095,14 @@ function syncFrameAdapters(frameDt: number): void {
             isFs = false;
         }
     }
+    const settingsOpen = fe !== undefined
+        && (fe.screen === "settings" || (isPlayMode && p !== undefined && p.paused && fe.menus.isShowingPauseSettings()));
+    const touchOverlayVisible = input.shouldShowTouchControls() && !stageVp.isPortrait;
+    const hudPauseBox = isPlayMode && fe !== undefined && p !== undefined
+        && !p.paused && !p.escortFailed && !p.craftBench.active && !p.reloadOpen
+        && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
+        ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
+        : undefined;
     input.syncFrame({
         viewport: stageVp,
         mode: 1,
@@ -1094,6 +1121,8 @@ function syncFrameAdapters(frameDt: number): void {
         reloadWheelLayout: p?.reloadOpen ? fe?.getReloadWheelLayout() : undefined,
         craftSelectedIdx: p?.craftBench.active ? fe?.getCraftBenchSelectedIndex() : undefined,
         ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
+        settingsOpen,
+        hudPauseBox,
         dt: frameDt,
     });
 }

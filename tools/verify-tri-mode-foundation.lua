@@ -419,6 +419,226 @@ do
 		root:cleanup()
 	end
 
+	-- ========================================================================
+	-- 7. Web & Android 双端操作模式锁定、局内零泄漏、防死锁逃生与持久化回归
+	-- ========================================================================
+	local controlsCfg = require("Script.watch.controls_config")
+	for _, targetId in ipairs({ "web", "android" }) do
+		package.loaded["watch.target"] = targetId
+		targetMod.resetActiveTarget()
+		inputSeq.resetInputEventSeq()
+
+		local lockFile = Path(Content.writablePath, "verify-lock-" .. targetId .. ".txt")
+		Content:remove(lockFile)
+		controlsCfg.setControlSettingsFile(lockFile)
+
+		local root = Dora.Node()
+		local fe = new(Frontend, root)
+		local inp = new(Input)
+		inp:attach(root, {
+			onFirstUserGesture = function() end,
+			onToggleFullscreen = function() end,
+			onKeyDownEvent = function() end,
+		})
+		inp:setModePref("auto")
+
+		local router = inp:getTouchRouter()
+		local ctrl = inp:getTouchControls()
+		local vpLand = platform.computeStageViewport(1280, 720)
+		local vpPort = platform.computeStageViewport(390, 844)
+		local p = new(playMod.Play, rooms.STREET_ROOM)
+		fe:bindPlay(p, vpLand.stageW, vpLand.stageH)
+
+		local function syncLockFrame(vp, screen, playObj, opts)
+			opts = opts or {}
+			inp:setStageViewport(vp)
+			fe:setStagePlacement(vp)
+			local isPlay = screen == "play" and playObj ~= nil
+			local touchVis = inp:shouldShowTouchControls() and (not vp.isPortrait)
+			local hudPause = (isPlay and not playObj.paused) and fe:getHudPauseRect(vp.stageW, vp.stageH, touchVis) or nil
+			inp:syncFrame({
+				viewport = vp,
+				mode = 1,
+				screen = screen,
+				play = playObj,
+				run = nil,
+				cam = isPlay and fe.cam or nil,
+				input = inp,
+				assistHintsEnabled = false,
+				isMuted = false,
+				isFullscreen = false,
+				storyTalentBoxes = opts.storyTalentBoxes or {},
+				settingsOpen = opts.settingsOpen == true,
+				hudPauseBox = hudPause,
+				dt = 1 / 60,
+			})
+			return hudPause
+		end
+
+		-- 7.1 一键锁定当前模式不途经其他模式
+		inp:setInputMode("touch")
+		check(targetId .. ": toggleModeLock locks active touch directly",
+			inp:toggleModeLock() == true and inp:isModeLocked() and inp.settings.modePref == "touch" and inp:isTouchMode())
+		check(targetId .. ": toggleModeLock unlocks back to auto preserving touch",
+			inp:toggleModeLock() == false and (not inp:isModeLocked()) and inp.settings.modePref == "auto" and inp:isTouchMode())
+
+		-- 7.2 锁定触屏：键鼠按键/移动/点击/滚轮与手柄推杆/按键均绝不切模，且局内零泄漏
+		inp:setModePref("touch")
+		fe.screen = "play"
+		p.paused = false
+		syncLockFrame(vpLand, "play", p)
+		root:emit("KeyDown", "W")
+		root:emit("KeyDown", "E")
+		inp:injectMouseEvent("move", 300, 300)
+		inp:injectMouseEvent("move", 360, 300)
+		inp:injectMouseEvent("began", 500, 300, 1)
+		inp:injectMouseEvent("ended", 500, 300, 1)
+		inp:injectMouseEvent("wheel", 0, 1)
+		inp:setGamepadSim({ leftX = 0.85, a = true, x = true })
+		inp:update(1 / 60)
+		check(targetId .. ": locked touch ignores kbm/gamepad auto-switch & gameplay uiPressed",
+			inp:isTouchMode() and inp:shouldShowTouchControls()
+			and inp.moveX == 0 and (not inp.fire.pressed) and (not inp.jump.pressed)
+			and (not inp.interact.pressed) and (not inp.uiPressed))
+		root:emit("KeyUp", "W")
+		root:emit("KeyUp", "E")
+		inp:setGamepadSim(nil)
+		inp:consumeEdges()
+		inp:update(1 / 60)
+
+		-- 7.3 锁定触屏局内：鼠标点击右上角触控「暂歇」钮可应急呼出暂歇（绝不切模）
+		syncLockFrame(vpLand, "play", p)
+		local tCtx = ctrl:syncContext({
+			viewport = vpLand,
+			mode = 1,
+			screen = "play",
+			play = p,
+			run = nil,
+			cam = fe.cam,
+			router = router,
+			overlayActive = true,
+			activeInputMode = "touch",
+			modeLocked = true,
+			inMenuScreen = false,
+			allowAutoGameplayTouch = true,
+			allowMouseOnOverlay = false,
+			showWebTopPills = targetId == "web",
+			canToggleFullscreen = targetId == "web",
+			assistHintsEnabled = false,
+			isMuted = false,
+			isFullscreen = false,
+			storyTalentBoxes = {},
+			dt = 1 / 60,
+		})
+		local pauseBtn = nil
+		for _, b in ipairs(tCtx.buttons) do
+			if b.id == "pause" then pauseBtn = b break end
+		end
+		assert(pauseBtn ~= nil, "expected landscape touch pause button")
+		inp:injectMouseEvent("began", pauseBtn.x * vpLand.uiScale, pauseBtn.y * vpLand.uiScale, 1)
+		inp:injectMouseEvent("ended", pauseBtn.x * vpLand.uiScale, pauseBtn.y * vpLand.uiScale, 1)
+		inp:update(1 / 60)
+		check(targetId .. ": locked touch allows mouse click on pause pill as emergency pause",
+			inp:isTouchMode() and inp.pause.pressed)
+		inp:consumeEdges()
+		inp:update(1 / 60)
+
+		-- 7.4 锁定键鼠：局内手指触屏（含本领卡 rectZones）绝不切模、绝不触发 uiPressed/touchZoneTap/震动
+		inp:setModePref("kbm")
+		local vibCount = 0
+		local origVib = router.vibrate
+		router.vibrate = function(self, sec)
+			vibCount = vibCount + 1
+			return origVib(self, sec)
+		end
+		local talentBox = Dora.Rect(400, 500, 200, 44)
+		local pauseBoxKbm = syncLockFrame(vpLand, "play", p, { storyTalentBoxes = { talentBox } })
+		inp:injectTouch("began", 21, 500, 520, false)
+		inp:injectTouch("ended", 21, 500, 520, false)
+		inp:setGamepadSim({ leftX = 0.85, a = true })
+		inp:update(1 / 60)
+		check(targetId .. ": locked kbm blocks gameplay touch zone, vibration & gamepad switch",
+			inp:isKbmMode() and (not inp:shouldShowTouchControls())
+			and inp.touchZoneTap == "" and (not inp.uiPressed) and (not inp.jump.pressed) and vibCount == 0)
+		inp:setGamepadSim(nil)
+		inp:consumeEdges()
+
+		-- 7.5 锁定键鼠局内轻触右上角暂歇徽章可应急呼出暂停（不切模、不开火）
+		assert(pauseBoxKbm ~= nil and pauseBoxKbm.width > 0)
+		local px = vpLand.stageX + (pauseBoxKbm.x + pauseBoxKbm.width * 0.5) * vpLand.uiScale
+		local py = vpLand.stageY + (pauseBoxKbm.y + pauseBoxKbm.height * 0.5) * vpLand.uiScale
+		inp:injectTouch("began", 22, px, py, false)
+		inp:injectTouch("ended", 22, px, py, false)
+		inp:update(1 / 60)
+		check(targetId .. ": locked kbm allows corner badge tap for emergency pause without switching",
+			inp:isKbmMode() and inp.pause.pressed and (not inp.fire.pressed))
+		inp:consumeEdges()
+		router.vibrate = origVib
+
+		-- 7.6 P0 防变砖：锁定键鼠时在设置/菜单页仍可用手指点击逃生解锁，且绝不自动切回 touch
+		fe.screen = "settings"
+		syncLockFrame(vpLand, "settings", nil, { settingsOpen = true })
+		inp:injectTouch("began", 23, 640, 360, false)
+		inp:update(1 / 60)
+		check(targetId .. ": locked kbm allows touch UI pointer escape in settings without switching mode",
+			inp:isKbmMode() and inp.uiPressed and inp.uiInside)
+		inp:injectTouch("ended", 23, 640, 360, false)
+		inp:update(1 / 60)
+		inp:consumeEdges()
+
+		-- 7.7 设置页防摇杆漂移逃生：锁定键鼠在设置页忽略模拟摇杆强漂移，但允许十字键离散导航
+		inp:setGamepadSim({ leftY = 0.92 })
+		inp:update(1 / 60)
+		check(targetId .. ": locked kbm ignores drifting gamepad stick in settings",
+			inp:isKbmMode() and (not inp.navDown))
+		inp:setGamepadSim({ leftY = 0.92, down = true })
+		inp:update(1 / 60)
+		check(targetId .. ": locked kbm allows gamepad D-pad escape in settings without switching",
+			inp:isKbmMode() and inp.navDown)
+		inp:setGamepadSim(nil)
+		inp:update(1 / 60)
+
+		-- 7.8 锁定手柄：局内禁止鼠标与触屏泄漏 uiPressed，但鼠标点击右上角暂歇徽章可应急暂停
+		inp:setModePref("gamepad")
+		fe.screen = "play"
+		p.paused = false
+		local pauseBoxGp = syncLockFrame(vpLand, "play", p)
+		inp:injectMouseEvent("began", 500, 300, 1)
+		inp:injectMouseEvent("ended", 500, 300, 1)
+		inp:injectTouch("began", 24, 500, 300, false)
+		inp:injectTouch("ended", 24, 500, 300, false)
+		inp:update(1 / 60)
+		check(targetId .. ": locked gamepad blocks gameplay mouse/touch uiPressed & auto-switch",
+			inp:isGamepadMode() and (not inp.uiPressed) and (not inp.fire.pressed))
+		inp:consumeEdges()
+		inp:update(1 / 60)
+
+		assert(pauseBoxGp ~= nil and pauseBoxGp.width > 0)
+		local gpx = vpLand.stageX + (pauseBoxGp.x + pauseBoxGp.width * 0.5) * vpLand.uiScale
+		local gpy = vpLand.stageY + (pauseBoxGp.y + pauseBoxGp.height * 0.5) * vpLand.uiScale
+		inp:injectMouseEvent("began", gpx, gpy, 1)
+		inp:injectMouseEvent("ended", gpx, gpy, 1)
+		inp:update(1 / 60)
+		check(targetId .. ": locked gamepad allows mouse click on pause badge for emergency pause",
+			inp:isGamepadMode() and inp.pause.pressed)
+		inp:consumeEdges()
+
+		-- 7.9 竖屏锁定渲染无异常 & 持久化重启恢复锁定态
+		syncLockFrame(vpPort, "play", p)
+		inp:renderOverlay()
+		check(targetId .. ": portrait locked gamepad renders cleanly with hidden deck",
+			not ctrl:getLayoutSummary(router).overlayActive)
+
+		inp:setModePref("touch")
+		local inpReload = new(Input)
+		check(targetId .. ": locked modePref persists across Input reload",
+			inpReload:isModeLocked() and inpReload.settings.modePref == "touch" and inpReload:isTouchMode())
+
+		controlsCfg.setControlSettingsFile("")
+		Content:remove(lockFile)
+		root:cleanup()
+	end
+
 	package.loaded["watch.target"] = nil
 	targetMod.resetActiveTarget()
 end

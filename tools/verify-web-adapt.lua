@@ -289,13 +289,30 @@ check("web pause menu selects settings at index 7 (quit omitted)", fe.menus.paus
 fe.menus:onKeyEvent("Return")
 fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
 check("web pause index 7 opens in-place 操控设置 sub-panel", fe.menus:isShowingPauseSettings())
--- 第 0 行「操作模式」按右切为 kbm -> 再切 touch
+-- 第 0 行「锁定操作模式」按右直接锁定当前键鼠模式，不途经其他模式
 fe.menus:onKeyEvent("Right")
 fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
-check("settings row 0 switches modePref to kbm", inp.settings.modePref == "kbm" and inp.inputMode == "kbm")
+check("settings row 0 (modeLock) locks current kbm mode directly",
+	inp:isModeLocked() and inp.settings.modePref == "kbm" and inp.inputMode == "kbm")
+-- 下移到第 1 行「操作模式」按右切为锁定触屏 -> 再按右切为锁定手柄
+fe.menus:onKeyEvent("Down")
+fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
 fe.menus:onKeyEvent("Right")
 fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
-check("settings row 0 switches modePref to touch on web too", inp.settings.modePref == "touch" and inp.inputMode == "touch" and inp:shouldShowTouchControls())
+check("settings row 1 (modeSelect) switches locked mode to touch on web too",
+	inp.settings.modePref == "touch" and inp.inputMode == "touch" and inp:shouldShowTouchControls())
+fe.menus:onKeyEvent("Right")
+fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
+check("settings row 1 (modeSelect) switches locked mode to gamepad",
+	inp.settings.modePref == "gamepad" and inp.inputMode == "gamepad" and not inp:shouldShowTouchControls())
+-- 回到第 0 行解锁，保持当前模式恢复自动切换
+fe.menus:onKeyEvent("Up")
+fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
+fe.menus:onKeyEvent("Right")
+fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)
+check("settings row 0 (modeLock) unlocks back to auto keeping active mode",
+	(not inp:isModeLocked()) and inp.settings.modePref == "auto" and inp.inputMode == "gamepad")
+inp:setInputMode("kbm")
 -- Esc 返回暂歇主菜单
 fe.menus:onKeyEvent("Escape")
 fe:renderPlay(1 / 60, soldierPlay, inp, 1280, 720)

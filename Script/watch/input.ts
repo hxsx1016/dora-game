@@ -2,7 +2,7 @@
  * 《向西守望》统一输入状态容器（零外设轮询实现，完全委托至当前活跃端 TargetInputDriver）。
  *
  * - Windows 端仅加载 KbmPoller（零触控节点、零手柄 FFI）；
- * - Android 手机端仅加载 TouchRouter + TouchControls（零键鼠、零手柄）；
+ * - Android 通用端加载全量三模驱动（触屏 + 键鼠 + 手柄 + 横竖屏自适应）；
  * - Android 掌机端仅加载 TouchRouter + 横屏 TouchControls + GamepadRouter（零键鼠、零竖屏）；
  * - Web 端加载全量三模驱动。
  */
@@ -217,6 +217,10 @@ export class Input {
         return this.inputMode === "kbm";
     }
 
+    isModeLocked(): boolean {
+        return this.settings.modePref !== "auto";
+    }
+
     setInputMode(mode: InputMode): void {
         if (this.target.supportedModes.indexOf(mode) < 0) {
             return;
@@ -236,11 +240,39 @@ export class Input {
         if (pref !== "auto") {
             this.setInputMode(pref);
         }
-        // 即便 inputMode 未变（例如从手动锁定回到 auto），也立刻通知驱动同帧刷新覆盖层显隐
+        // 即便 inputMode 未变（例如从自动切到锁定当前模式，或解锁回自动），也立刻通知驱动清离非活跃外设并同帧刷新覆盖层
         if (this.driver.onInputModeChanged !== undefined) {
             this.driver.onInputModeChanged(this.inputMode);
         }
         saveControlSettings(this.settings);
+    }
+
+    /** 切换锁定状态：开启时立即锁定当前活跃模式（不途经其他模式），关闭时恢复自动热切。 */
+    toggleModeLock(): boolean {
+        if (this.settings.modePref === "auto") {
+            const targetMode = this.target.supportedModes.indexOf(this.inputMode) >= 0
+                ? this.inputMode
+                : this.target.defaultInputMode;
+            this.setModePref(targetMode);
+            return true;
+        }
+        this.setModePref("auto");
+        return false;
+    }
+
+    /** 在本端支持的具体操作模式间循环切换，并同步进入锁定态以防止下一帧被原外设抢回。 */
+    cycleLockedMode(delta: number = 1): InputMode {
+        const modes = this.target.supportedModes;
+        if (modes.length <= 1) {
+            return modes[0] ?? this.inputMode;
+        }
+        const cur: InputMode = this.settings.modePref !== "auto" ? this.settings.modePref : this.inputMode;
+        const idx = modes.indexOf(cur);
+        const base = idx >= 0 ? idx : 0;
+        const len = modes.length;
+        const next = modes[(base + delta + len) % len];
+        this.setModePref(next);
+        return next;
     }
 
     cycleModePref(delta: number = 1): InputModePref {

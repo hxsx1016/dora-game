@@ -30,6 +30,8 @@ export interface KbmPollerOptions {
 }
 
 export interface KbmSample {
+    mouseViewX: number;
+    mouseViewY: number;
     mouseStageX: number;
     mouseStageY: number;
     mouseInsideStage: boolean;
@@ -688,6 +690,8 @@ export class KbmPoller {
         const anyKb = anyKbPolled || kbPressed;
 
         return {
+            mouseViewX: fullX,
+            mouseViewY: fullY,
             mouseStageX,
             mouseStageY,
             mouseInsideStage,

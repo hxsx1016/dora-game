@@ -177,6 +177,10 @@ export interface TargetFrameSync {
     reloadWheelLayout?: { panelCenterX: number; panelCenterY: number; cellStep: number };
     craftSelectedIdx?: number;
     storyTalentBoxes: Rect.Type[];
+    /** 当前是否停留在设置页（标题设置或暂停内设置），用于锁定态防死锁逃生边界 */
+    settingsOpen?: boolean;
+    /** 局内右上角章节/暂歇徽章的舞台 UI 坐标热区，供锁定态应急呼出暂歇菜单 */
+    hudPauseBox?: Rect.Type;
     dt: number;
 }
 
@@ -235,7 +239,7 @@ export interface TargetRuntime {
     settingsRows(): SettingsRowDef[];
     settingsPauseLabel(settings: ControlSettings): string;
     settingsHeaderTitle(): string;
-    settingsHeaderSummary(activeMode: InputMode): string;
+    settingsHeaderSummary(activeMode: InputMode, settings?: ControlSettings): string;
     settingsValueText(rowId: string, settings: ControlSettings, activeMode: InputMode): string;
     applySettingsDelta(
         rowId: string,

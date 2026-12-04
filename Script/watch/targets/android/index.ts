@@ -17,10 +17,11 @@ import {
     triApplySettingsDelta,
     triControlsGuideRows,
     triKeyTagFor,
+    triSettingsHeaderSummary,
     triSettingsValueText,
 } from "Script/watch/input/tri_mode_driver";
 import { computeAdaptiveViewport, triggerMobileHaptics } from "Script/watch/platform_mobile";
-import { MODE_PREF_ORDER, inputModeLabelOf, modePrefLabelOf } from "Script/watch/controls_config";
+import { ANDROID_MODE_PREF_ORDER, modePauseBadgeOf } from "Script/watch/controls_config";
 import type { Input } from "Script/watch/input";
 import {
     ControlSettings,
@@ -49,8 +50,8 @@ export const TARGET: TargetRuntime = {
     supportsGamepad: true,
     supportsPortrait: true,
     defaultInputMode: "touch",
-    supportedModes: ["kbm", "touch", "gamepad"],
-    modePrefOrder: MODE_PREF_ORDER,
+    supportedModes: ["touch", "kbm", "gamepad"],
+    modePrefOrder: ANDROID_MODE_PREF_ORDER,
     controlsGuideTabs: [
         { mode: "touch", label: "触屏" },
         { mode: "kbm", label: "键鼠" },
@@ -187,15 +188,15 @@ export const TARGET: TargetRuntime = {
     },
 
     settingsPauseLabel(settings: ControlSettings): string {
-        return "操控设置 · " + modePrefLabelOf(settings.modePref);
+        return "操控设置 · " + modePauseBadgeOf(settings.modePref);
     },
 
     settingsHeaderTitle(): string {
         return "操控与声音";
     },
 
-    settingsHeaderSummary(activeMode: InputMode): string {
-        return "当前模式：" + inputModeLabelOf(activeMode) + " · 操控与四通道音量实时生效";
+    settingsHeaderSummary(activeMode: InputMode, settings?: ControlSettings): string {
+        return triSettingsHeaderSummary(activeMode, settings);
     },
 
     settingsValueText(rowId: string, settings: ControlSettings, activeMode: InputMode): string {

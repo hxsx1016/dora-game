@@ -425,9 +425,10 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             deckDraw.drawSegment(Vec2(0, topY), Vec2(w, topY), 1.0, toColor(PALETTE.silkDim, 140));
             const barContentH = Math.max(32, (h - topY) - safeT);
             const labelY = h - safeT - barContentH * 0.5;
+            const lockSuffix = ctx.modeLocked === true ? " · 已锁" : "";
             const topTitle = ctx.overlayActive
-                ? "向西守望 · 掌机竖屏"
-                : (ctx.activeInputMode === "gamepad" ? "向西守望 · 手柄竖屏" : "向西守望 · 键鼠竖屏");
+                ? ("向西守望 · 掌机竖屏" + lockSuffix)
+                : ((ctx.activeInputMode === "gamepad" ? "向西守望 · 手柄竖屏" : "向西守望 · 键鼠竖屏") + lockSuffix);
             texts.put("xs", topTitle, safeL + 12, labelY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
         }
 
@@ -454,7 +455,10 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 texts.put("sm", modeTitle, w * 0.5, centerY + 14, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.78, 0.08);
                 texts.put("xs", subHint, w * 0.5, centerY - 14, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.82, 0.06);
                 const footY = Math.max(safeB + 14, 16);
-                texts.put("xs", "轻触屏幕切回触屏操控台", w * 0.5, footY, toColor(PALETTE.silkDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.72, 0.06);
+                const footHint = ctx.modeLocked === true
+                    ? "操作模式已锁定 · 可在设置中解锁"
+                    : "轻触屏幕切回触屏操控台";
+                texts.put("xs", footHint, w * 0.5, footY, toColor(PALETTE.silkDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.72, 0.06);
                 return;
             }
 
