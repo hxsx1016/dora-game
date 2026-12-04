@@ -225,7 +225,7 @@ function Xiaoman3DScene.prototype.configureEnvironment(self) -- 183
 		v3:setEnvironmentMap("") -- 189
 	end -- 189
 	if v3.setEnvironmentIntensity ~= nil then -- 189
-		v3:setEnvironmentIntensity(0.24, 0.18, 1.02) -- 192
+		v3:setEnvironmentIntensity(0.38, 0.26, 1.08) -- 192
 	end -- 192
 	v3.shadowMapSize = isMobilePlatform() and 512 or 1024 -- 194
 	self.envConfigured = true -- 195
