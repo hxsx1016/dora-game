@@ -43,12 +43,18 @@ export class HudRenderer {
     /** 最近一帧可点击的世界交互提示胶囊热区（[E] / [按住 E]），供鼠标点击交互 */
     private lastInteractPromptRect: Rect.Type | undefined;
     private lastInteractPromptMode: "none" | "tap" | "hold" = "none";
+    private activeWorldPrompt = false;
 
     reset(p?: Play): void {
         this.ghostHp = p !== undefined ? p.hp : 3;
         this.talentSelected = 0;
         this.lastInteractPromptRect = undefined;
         this.lastInteractPromptMode = "none";
+        this.activeWorldPrompt = false;
+    }
+
+    hasActiveWorldPrompt(): boolean {
+        return this.activeWorldPrompt;
     }
 
     /** 计算右上角「Esc 暂歇」章节徽章的 UI 坐标热区（渲染与鼠标点击共用单一真源）。 */
@@ -103,6 +109,7 @@ export class HudRenderer {
         const hudAlpha = Math.max(0, 1 - letterboxFrac * 1.15);
         this.lastInteractPromptRect = undefined;
         this.lastInteractPromptMode = "none";
+        this.activeWorldPrompt = false;
 
         if (hudAlpha > 0.05) {
             if (p.childMode) {
@@ -117,6 +124,7 @@ export class HudRenderer {
             if (assistHintsEnabled) {
                 const prompt = deriveWorldPrompt(p);
                 if (prompt !== undefined) {
+                    this.activeWorldPrompt = true;
                     const clickMode: "none" | "tap" | "hold" = prompt.keyTag === "E"
                         ? "tap"
                         : ((prompt.keyTag === "按住 E" || prompt.keyTag === "松开再按住 E") ? "hold" : "none");
@@ -560,36 +568,7 @@ export class HudRenderer {
             }
             return;
         }
-
-        if (!assistHintsEnabled) {
-            return;
-        }
-        if (p.room.key === "checkpoint" || p.room.key === "outside") {
-            const cx = w * 0.5;
-            const by = h - 44 - safe.top;
-            const step1 = p.cartDocked;
-            const step2 = p.room.key === "checkpoint" ? p.gateOpen : p.checkpoint >= p.room.arch.x1;
-            const t1 = p.room.key === "checkpoint" ? "红布板车入窝" : "上层拉车让拱";
-            const t2 = p.room.key === "checkpoint" ? "双人汇合出口" : "蹲伏穿拱赴塔";
-
-            drawSilkVeil(uiDraw, uiArt, "hud_obj_veil", cx, by, 380, 34, PALETTE.inkWash, 0.58 * alpha, -1);
-
-            const x1 = cx - 134;
-            if (step1) {
-                drawBlossomDot(uiInkDraw, uiArt, "obj_m1", x1, by, 11, PALETTE.emerald, 0.94 * alpha, 3);
-            } else {
-                uiArt.tryPlace("ink_enso_fine", "obj_m1", x1, by, 11, 11, { color: toColor(PALETTE.silkLine), opacity: 0.72 * alpha, layer: 3 });
-            }
-            texts.put("xs", t1, x1 + 13, by, toColor(step1 ? PALETTE.emerald : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.0, alpha, 0.08);
-
-            const x2 = cx + 18;
-            if (step2) {
-                drawBlossomDot(uiInkDraw, uiArt, "obj_m2", x2, by, 11, PALETTE.emerald, 0.94 * alpha, 3);
-            } else {
-                uiArt.tryPlace("ink_enso_fine", "obj_m2", x2, by, 11, 11, { color: toColor(PALETTE.silkDim), opacity: 0.62 * alpha, layer: 3 });
-            }
-            texts.put("xs", t2, x2 + 13, by, toColor(step2 ? PALETTE.emerald : PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, alpha, 0.08);
-        }
+        // checkpoint / outside 等所有多阶段房间的步骤进度统一交由顶部「当前任务目标卡」承接，避免顶栏双条叠压
     }
 
     private drawWorldPrompts(

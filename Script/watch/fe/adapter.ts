@@ -650,7 +650,7 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     const cart = room.cart;
-    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary") && !p.cartDocked && cart.bodyW > 0) {
+    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary" || (room.key === "tutorial" && !p.childMode)) && !p.cartDocked && cart.bodyW > 0) {
         const handleX = p.cartAxle + cart.handleOffset;
         if (p.gripping || p.cartHandleInReach()) {
             return {
@@ -682,19 +682,20 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return { x: (mechanism.x0 + mechanism.x1) / 2, y: mechanism.y1 + 24, keyTag: "E", label, urgent: true };
     }
 
-    if (room.key === "village" && p.scavChase) {
+    const isBottleRoom = room.key === "village" || (room.key === "tutorial" && p.childMode);
+    if (isBottleRoom && p.scavChase) {
         return player.crouch ? undefined : {
             x: player.x, y: player.y + player.h + 22, keyTag: "按住 Ctrl", label: "蹲下躲避", urgent: true,
         };
     }
 
-    if (room.key === "village" && !p.passed) {
+    if (isBottleRoom && !p.passed) {
         const bottle = room.bottle;
         if (p.hasBottle) {
             return {
                 x: player.x, y: player.y + player.h + 26,
                 keyTag: p.aimHold >= 0.12 ? "松开 F" : "按住 F",
-                label: p.aimHold >= 0.12 ? "投瓶" : "瞄准砖地", urgent: false,
+                label: p.aimHold >= 0.12 ? "投瓶" : "瞄准铁盆", urgent: false,
             };
         }
         if (bottle !== undefined && p.canPickUpBottle()) {
@@ -705,12 +706,12 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     const arch = room.arch;
     const archDepthOk = arch.depth === undefined
         || (player.depth >= arch.depth.min - 12 && player.depth <= arch.depth.max + 12);
-    if ((room.key === "village" || (room.key === "outside" && p.cartDocked)) &&
+    if ((isBottleRoom || (room.key === "outside" && p.cartDocked)) &&
         arch.h > 0 && !player.crouch && player.y <= arch.y + 28 &&
         player.x >= arch.x0 - 56 && player.x < arch.x1 && archDepthOk) {
         return {
             x: (arch.x0 + arch.x1) * 0.5, y: arch.y + arch.h + 44,
-            keyTag: "按住 Ctrl", label: room.key === "outside" ? "蹲着穿过拱洞" : "蹲着钻过桌下", urgent: false,
+            keyTag: "按住 Ctrl", label: room.key === "village" ? "蹲着钻过桌下" : "蹲着穿过拱洞", urgent: false,
         };
     }
 

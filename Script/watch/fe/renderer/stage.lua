@@ -907,7 +907,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 				if not self:isSolidActive(p, s) then -- 560
 					goto __continue83 -- 564
 				end -- 564
-				if p.room.key == "village" and (string.find(s.label, "瓶架", nil, true) or 0) - 1 >= 0 then -- 564
+				if (p.room.key == "village" or p.room.key == "tutorial") and (string.find(s.label, "瓶架", nil, true) or 0) - 1 >= 0 then -- 564
 					goto __continue83 -- 568
 				end -- 568
 				local x0 = cam:sx(s.x) -- 570

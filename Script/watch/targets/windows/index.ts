@@ -42,7 +42,7 @@ const WINDOWS_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "voiceVol", title: "人声音量" },
     { id: "fullscreen", title: "显示模式" },
     { id: "aspectMode", title: "画面比例" },
-    { id: "assistHints", title: "按键辅助" },
+    { id: "assistHints", title: "游戏辅助" },
     { id: "crouchToggle", title: "蹲伏方式" },
     { id: "back", title: "返回" },
 ];
@@ -397,7 +397,7 @@ export const TARGET: TargetRuntime = {
     },
 
     settingsHeaderSummary(_activeMode: InputMode, _settings?: ControlSettings): string {
-        return "键鼠模式 · 音量、显示、按键辅助与蹲伏方式自动保存";
+        return "键鼠模式 · 音量、显示、游戏辅助与蹲伏方式自动保存";
     },
 
     settingsValueText(rowId: string, settings: ControlSettings, _activeMode: InputMode): string {

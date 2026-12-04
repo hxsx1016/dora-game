@@ -27,8 +27,19 @@ export interface CameraAnchorLock {
     zoomOverride?: number;
 }
 
+export interface WorldProjectionResult {
+    x: number;
+    y: number;
+    /** 目标是否位于相机前方（2D 恒为 true；3D 运镜下用于防止背面目标边缘箭标反转） */
+    inFront: boolean;
+    /** 从视口中心指向目标的方向向量（3D 背面时直接取相机空间 xCam/yCam 方向） */
+    dirX: number;
+    dirY: number;
+}
+
 export interface WorldProjection {
     worldToScreen(x: number, y: number, depth: number): { x: number; y: number };
+    worldToScreenEx?(x: number, y: number, depth: number): WorldProjectionResult;
     screenToWorld(x: number, y: number): { x: number; y: number };
 }
 
@@ -328,6 +339,21 @@ export class CameraDirector {
         return {
             x: this.sx(wx),
             y: this.sy(wy, depth),
+        };
+    }
+
+    /** 扩展世界投影：同时返回是否位于相机前方及安全的边缘追踪方向向量（2D/2.5D/3D 通用） */
+    worldToScreenEx(wx: number, wy: number, depth: number = 0): WorldProjectionResult {
+        if (this.projection !== undefined && this.projection.worldToScreenEx !== undefined) {
+            return this.projection.worldToScreenEx(wx, wy, depth);
+        }
+        const pt = this.worldToScreen(wx, wy, depth);
+        return {
+            x: pt.x,
+            y: pt.y,
+            inFront: true,
+            dirX: pt.x - this.viewW * 0.5,
+            dirY: pt.y - this.viewH * 0.5,
         };
     }
 

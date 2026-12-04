@@ -9,7 +9,7 @@
  *   惰性向 package.loaded["watch.fe"] 挂载 contract/audio/registerPlugin 调试钩子（零改动 app.ts）。
  */
 
-import { BlendFunc, BlendOp, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
+import { BlendFunc, BlendOp, Color, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
 import { Input } from "Script/watch/input";
 import { inputModeLabelOf, saveControlSettings } from "Script/watch/controls_config";
@@ -34,8 +34,10 @@ import { ensureDarkPixelAssetsRegistered } from "Script/watch/fe/scenes/dark_pix
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import { HudRenderer } from "Script/watch/fe/ui/hud";
 import { NarrativeRenderer } from "Script/watch/fe/ui/narrative";
+import { resolveObjectiveGuide } from "Script/watch/fe/objective_guide";
+import { WaypointOverlay } from "Script/watch/fe/ui/waypoint_overlay";
 import { MenuAction, MenuRenderer, ScreenKind, UiSoundKind } from "Script/watch/fe/ui/menus";
-import { PALETTE, drawSilkVeil, themeOf, toColor, visualTextWidth } from "Script/watch/fe/theme";
+import { PALETTE, drawFiligreeCorners, drawHairline, drawSilkVeil, fillRadialGlow, themeOf, toColor, visualTextWidth } from "Script/watch/fe/theme";
 import { MingArtAuditPlugin } from "Script/watch/fe/renderer/ming_audit";
 import { GateTransitionPlugin } from "Script/watch/fe/scenes/gate_transition";
 import { Xiaoman3DScene } from "Script/watch/fe/scenes/xiaoman3d";
@@ -89,6 +91,7 @@ export class WatchFrontend {
     readonly vfx = new VfxSystem();
     readonly hud = new HudRenderer();
     readonly narrative = new NarrativeRenderer();
+    readonly waypoints = new WaypointOverlay();
     readonly menus = new MenuRenderer();
     readonly roguelikeUi: RoguelikeUiPlugin;
 
@@ -101,6 +104,7 @@ export class WatchFrontend {
     private stageVp: StageViewport = computeStageViewport(1280, 720);
     private toastText = "";
     private toastTimer = 0;
+    private tutorialDoneSel = 0;
 
     constructor(parent: Node.Type) {
         this.layerRoot = Node();
@@ -390,6 +394,7 @@ export class WatchFrontend {
         this.occlusion.reset();
         this.vfx.reset();
         this.hud.reset(p);
+        this.waypoints.reset();
         this.narrative.onEnterRoom(p.room.key, preserveCarryOver);
 
         const initView = this.contract.peekSnapshot(p);
@@ -976,6 +981,7 @@ export class WatchFrontend {
                     this.roguelikeUi.openLedger();
                 },
                 canSaveCurrent,
+                p.room.key === "tutorial",
             );
         } else {
             // 先判定过场插件（P01/P02/P03/P05/G01-G05 等）；过场接管时压隐 HUD 文本与常规准星，避免 TextPool 透穿黑屏与特写
@@ -989,8 +995,9 @@ export class WatchFrontend {
             }
 
             const roguelikeModal = !cutsceneHandled && this.roguelikeUi.isModalOverlayActive();
+            const guideState = resolveObjectiveGuide(p, view.assistHintsEnabled);
+            const touchOverlayVisible = input.shouldShowTouchControls() && !this.stageVp.isPortrait;
             if (!cutsceneHandled && !roguelikeModal) {
-                const touchOverlayVisible = input.shouldShowTouchControls() && !this.stageVp.isPortrait;
                 const useHudPtr = input.uiInside || input.uiPressed || input.uiHeld;
                 const hudPtrInside = useHudPtr ? input.uiInside : input.inside;
                 const hudPtr = Vec2((useHudPtr ? input.uiX : input.mx) / uiScale, (useHudPtr ? input.uiY : input.my) / uiScale);
@@ -1015,11 +1022,38 @@ export class WatchFrontend {
                     hudPtr,
                     hudPtrInside,
                 );
+                if (view.assistHintsEnabled
+                    && !view.reloadSession.active
+                    && !view.craftBench.active
+                    && this.narrative.letterbox < 0.45
+                    && guideState.waypoints.length > 0) {
+                    const wpAlpha = Math.max(0, Math.min(1, 1 - this.narrative.letterbox * 2.1));
+                    this.waypoints.draw(
+                        safeDt,
+                        this.uiDraw,
+                        this.uiInkDraw,
+                        this.uiArt,
+                        this.uiGlow,
+                        this.texts,
+                        p,
+                        this.cam,
+                        guideState.waypoints,
+                        uiW,
+                        uiH,
+                        uiScale,
+                        input.inputMode,
+                        this.stageVp.safeUi,
+                        touchOverlayVisible,
+                        this.hud.hasActiveWorldPrompt(),
+                        wpAlpha,
+                    );
+                }
                 const suppressBanner = this.roguelikeUi.isSuppressingRoomBanner();
                 const savedBannerT = this.narrative.bannerT;
                 if (suppressBanner) {
                     this.narrative.bannerT = 0;
                 }
+                const hasRouteTrackTop = view.roguelike.active && view.roguelike.showRouteTrack && view.roguelike.stages.length > 0;
                 this.narrative.draw(
                     this.uiDraw,
                     this.uiInkDraw,
@@ -1037,11 +1071,49 @@ export class WatchFrontend {
                     uiScale,
                     this.hud.getInteractPromptHit() !== undefined,
                     use3D,
+                    hasRouteTrackTop,
+                    guideState,
                 );
                 if (suppressBanner) {
                     this.narrative.bannerT = savedBannerT;
                 }
             } else if (cutsceneHandled) {
+                // 序章限时逃柜期间，若开启「游戏辅助」，在红晕之上透出倒柜空间信标与逃生目标卡；关闭则保持零字纯红晕
+                if (p.room.key === "prologue" && p.phase === "prologue-escape" && view.assistHintsEnabled) {
+                    this.waypoints.draw(
+                        safeDt,
+                        this.uiDraw,
+                        this.uiInkDraw,
+                        this.uiArt,
+                        this.uiGlow,
+                        this.texts,
+                        p,
+                        this.cam,
+                        guideState.waypoints,
+                        uiW,
+                        uiH,
+                        uiScale,
+                        input.inputMode,
+                        this.stageVp.safeUi,
+                        touchOverlayVisible,
+                        false,
+                        0.96,
+                    );
+                    this.narrative.drawPrologueEscapeGuide(
+                        this.uiDraw,
+                        this.uiInkDraw,
+                        this.uiGlow,
+                        this.uiArt,
+                        this.texts,
+                        p,
+                        uiW,
+                        uiH,
+                        input.inputMode,
+                        input.gamepadLayout,
+                        this.stageVp.safeUi,
+                        guideState,
+                    );
+                }
                 // 过场插件接管画面时仍透出对应阶段的剧本对白与静音方向字幕（避免 Wave 2 D01–D65 被静默吞掉）
                 this.narrative.drawCutsceneDialogue(
                     this.uiDraw,
@@ -1068,7 +1140,7 @@ export class WatchFrontend {
                 && this.roguelikeUi.drawFullSpeedUi(this.uiDraw, this.uiInkDraw, this.uiArt, this.uiGlow, ctx)) {
                 suppressReticle = true;
             }
-            if (!suppressReticle) {
+            if (!suppressReticle && !(p.room.key === "tutorial" && p.tutorialGuide?.completed === true)) {
                 this.hud.drawReticleOverlay(
                     this.uiInkDraw,
                     this.uiArt,
@@ -1082,6 +1154,11 @@ export class WatchFrontend {
                 );
             }
 
+            // 演练关专属：右上快捷「重练本节 / 跳过本节」按钮与通关「初演成器」收束卡
+            if (p.room.key === "tutorial") {
+                action = this.drawTutorialStageUi(p, input, uiW, uiH, uiScale, touchOverlayVisible);
+            }
+
             // 排演态显式标注（对齐 64fc06f 录屏标注要求，避免排演样片与正式玩法混淆）
             if (view.isRehearsal) {
                 const badgeText = view.rehearsalTag !== "" ? ("排演 · " + view.rehearsalTag) : "排演模式";
@@ -1093,5 +1170,115 @@ export class WatchFrontend {
         this.drawToast(uiW);
         this.finishFrame();
         return action;
+    }
+
+    /** 演练关内轻量控制条（重练本节 / 跳过本节）与 4 节全部完成后的「初演成器」结算卡。 */
+    private drawTutorialStageUi(
+        p: Play,
+        input: Input,
+        uiW: number,
+        uiH: number,
+        uiScale: number,
+        touchOverlayVisible: boolean,
+    ): MenuAction {
+        const useUiPtr = input.uiInside || input.uiPressed || input.uiHeld;
+        const ptrInside = useUiPtr ? input.uiInside : input.inside;
+        const ptr = Vec2((useUiPtr ? input.uiX : input.mx) / uiScale, (useUiPtr ? input.uiY : input.my) / uiScale);
+        const clicked = input.uiPressed || (input.inputMode !== "gamepad" && input.fire.pressed);
+
+        // 1. 全部 4 节完成：弹出宋明「初演成器」收束卡（一键进入正篇或返回标题）
+        if (p.tutorialGuide?.completed === true) {
+            const dlgW = Math.min(580, uiW - 96);
+            const dlgH = 264;
+            const dlgX = (uiW - dlgW) * 0.5;
+            const dlgY = (uiH - dlgH) * 0.5;
+            const btnW = 204;
+            const btnH = 42;
+            const btnGap = 28;
+            const btnY = dlgY + 34;
+            const btn0 = Rect(uiW * 0.5 - btnW - btnGap * 0.5, btnY, btnW, btnH);
+            const btn1 = Rect(uiW * 0.5 + btnGap * 0.5, btnY, btnW, btnH);
+            const hit0 = ptrInside && btn0.containsPoint(ptr);
+            const hit1 = ptrInside && btn1.containsPoint(ptr);
+
+            if (input.navLeft || input.navPrevTab) {
+                this.tutorialDoneSel = 0;
+            } else if (input.navRight || input.navNextTab) {
+                this.tutorialDoneSel = 1;
+            } else if (hit0) {
+                this.tutorialDoneSel = 0;
+            } else if (hit1) {
+                this.tutorialDoneSel = 1;
+            }
+
+            this.uiDraw.drawRect(Rect(0, 0, uiW, uiH), Color(7, 10, 16, 178));
+            this.uiDraw.drawRect(Rect(dlgX, dlgY, dlgW, dlgH), Color(14, 18, 28, 246));
+            drawFiligreeCorners(this.uiInkDraw, this.uiArt, "tut_done_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.amberCore, 0.88, 28, true, 5);
+            this.texts.put("lg", "初演成器 · 准备启程", uiW * 0.5, dlgY + dlgH - 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 3.0, 0.98, 0.10);
+            drawHairline(this.uiInkDraw, this.uiArt, "tut_done_div", uiW * 0.5, dlgY + dlgH - 70, dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
+            this.texts.put("sm", "已掌握三道纵深、掩体瞄射、推车安抚与潜行投瓶", uiW * 0.5, dlgY + dlgH - 106, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+            this.texts.put("xs", "局内随时可按暂歇开关「游戏辅助」或翻阅 5 页图文指南（含 3×3 换弹盘演示）", uiW * 0.5, dlgY + dlgH - 134, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.90, 0.08);
+
+            const drawBtn = (box: Rect.Type, label: string, selected: boolean, primary: boolean): void => {
+                if (selected && primary) {
+                    fillRadialGlow(this.uiGlow, box.x + box.width * 0.5, box.y + box.height * 0.5, box.width * 0.55, 28, toColor(PALETTE.rouge, 54), Color(182, 58, 56, 0), 12);
+                }
+                const fill = selected
+                    ? (primary ? toColor(PALETTE.rougeSoft, 215) : Color(30, 38, 54, 224))
+                    : Color(18, 22, 32, 178);
+                const bd = selected ? (primary ? PALETTE.rouge : PALETTE.amberCore) : PALETTE.silkDim;
+                this.uiInkDraw.drawRect(box, fill, selected ? 1.3 : 0.9, toColor(bd, selected ? 238 : 145));
+                this.texts.put("sm", label, box.x + box.width * 0.5, box.y + box.height * 0.5, toColor(selected ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.4, selected ? 1.0 : 0.86, 0.08);
+            };
+            drawBtn(btn0, "即刻启程（开始正篇）", this.tutorialDoneSel === 0, true);
+            drawBtn(btn1, "返回标题", this.tutorialDoneSel === 1, false);
+
+            if (input.navBack || input.uiRightPressed) {
+                this.playMenuUiSound("back");
+                return { type: "toTitle" };
+            }
+            if ((clicked && (hit0 || hit1)) || input.navConfirm) {
+                input.fire.pressed = false;
+                input.uiPressed = false;
+                const goStart = hit0 || (!hit1 && this.tutorialDoneSel === 0);
+                this.playMenuUiSound(goStart ? "start" : "back");
+                return { type: goStart ? "start" : "toTitle" };
+            }
+            return { type: "none" };
+        }
+
+        // 2. 演练进行中：右上轻量「重练本节」「跳过本节」按钮（触屏横屏时下移避开顶部虚拟暂停钮）
+        const safe = this.stageVp.safeUi;
+        const btnW = 78;
+        const btnH = 26;
+        const gap = 8;
+        const topY = uiH - (touchOverlayVisible ? 98 : 88) - safe.top;
+        const rightEdge = uiW - 32 - safe.right;
+        const skipBox = Rect(rightEdge - btnW, topY - btnH * 0.5, btnW, btnH);
+        const resetBox = Rect(rightEdge - btnW * 2 - gap, topY - btnH * 0.5, btnW, btnH);
+        const skipHover = ptrInside && skipBox.containsPoint(ptr);
+        const resetHover = ptrInside && resetBox.containsPoint(ptr);
+
+        this.uiDraw.drawRect(resetBox, Color(14, 18, 28, resetHover ? 228 : 178), 0.9, toColor(resetHover ? PALETTE.cyanCore : PALETTE.silkDim, resetHover ? 225 : 140));
+        this.texts.put("xs", "重练本节", resetBox.x + btnW * 0.5, topY, toColor(resetHover ? PALETTE.cyanCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+
+        this.uiDraw.drawRect(skipBox, Color(24, 18, 22, skipHover ? 232 : 184), 0.9, toColor(skipHover ? PALETTE.amberCore : PALETTE.rougeSoft, skipHover ? 235 : 165));
+        this.texts.put("xs", "跳过本节", skipBox.x + btnW * 0.5, topY, toColor(skipHover ? PALETTE.amberCore : PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+
+        if (clicked && resetHover) {
+            input.fire.pressed = false;
+            input.fire.held = false;
+            input.uiPressed = false;
+            this.playMenuUiSound("toggle");
+            return { type: "tutorialResetStep" };
+        }
+        if (clicked && skipHover) {
+            input.fire.pressed = false;
+            input.fire.held = false;
+            input.uiPressed = false;
+            this.playMenuUiSound("confirm");
+            return { type: "tutorialSkipStep" };
+        }
+        return { type: "none" };
     }
 }

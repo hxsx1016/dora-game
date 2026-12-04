@@ -12,7 +12,7 @@
 import { Camera3D, Vec3, View } from "Dora";
 import { GATE_COUNT_END, Play } from "Script/watch/play";
 import { StageViewport } from "Script/watch/platform";
-import { CameraDirector, WorldProjection } from "Script/watch/fe/camera";
+import { CameraDirector, WorldProjection, WorldProjectionResult } from "Script/watch/fe/camera";
 
 export interface TowerCamCue {
     active: boolean;
@@ -510,6 +510,26 @@ export class Xiaoman3DCamera implements WorldProjection {
             x: this.fullW / 2 + (xCam * this.focal) / zCam - this.stageX,
             y: this.fullH / 2 + (yCam * this.focal) / zCam - this.stageY,
         };
+    }
+
+    worldToScreenEx(x: number, y: number, depth: number = 0): WorldProjectionResult {
+        const dx = x / 100 - this.appliedEyeX;
+        const dy = y / 100 - this.appliedEyeY;
+        const dz = -depth / 100 - this.appliedEyeZ;
+        const rawZ = dx * this.fwdX + dy * this.fwdY + dz * this.fwdZ;
+        const inFront = rawZ > 0.05;
+        const zCam = Math.max(0.05, rawZ);
+        const xCam = dx * this.rightX + dy * this.rightY + dz * this.rightZ;
+        const yCam = dx * this.upX + dy * this.upY + dz * this.upZ;
+        const sx = this.fullW / 2 + (xCam * this.focal) / zCam - this.stageX;
+        const sy = this.fullH / 2 + (yCam * this.focal) / zCam - this.stageY;
+        let dirX = inFront ? (sx - (this.lastViewW > 0 ? this.lastViewW : this.fullW) * 0.5) : xCam;
+        let dirY = inFront ? (sy - (this.lastViewH > 0 ? this.lastViewH : this.fullH) * 0.5) : yCam;
+        if (Math.abs(dirX) < 0.0001 && Math.abs(dirY) < 0.0001) {
+            dirX = 0;
+            dirY = -1;
+        }
+        return { x: sx, y: sy, inFront, dirX, dirY };
     }
 
     screenToWorld(x: number, y: number, depth: number = 0): { x: number; y: number } {

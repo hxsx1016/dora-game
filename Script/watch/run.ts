@@ -428,8 +428,8 @@ export function draftTalentOffers(
     }
 }
 
-/** 本局从哪来：official=标题「开始游戏」，chapter=章节直达，debug=数字快跳/验收夹具。 */
-export type RunSource = "official" | "chapter" | "debug";
+/** 本局从哪来：official=标题「开始游戏」，chapter=章节直达，tutorial=独立新手演练，debug=数字快跳/验收夹具。 */
+export type RunSource = "official" | "chapter" | "tutorial" | "debug";
 
 export interface RunState {
     /** 开局来源：只有 official 的结局写通关档案。 */

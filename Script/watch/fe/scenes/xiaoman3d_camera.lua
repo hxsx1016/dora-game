@@ -412,18 +412,46 @@ function Xiaoman3DCamera.prototype.worldToScreen(self, x, y, depth) -- 502
 	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 508
 	return {x = self.fullW / 2 + xCam * self.focal / zCam - self.stageX, y = self.fullH / 2 + yCam * self.focal / zCam - self.stageY} -- 509
 end -- 502
-function Xiaoman3DCamera.prototype.screenToWorld(self, x, y, depth) -- 515
+function Xiaoman3DCamera.prototype.worldToScreenEx(self, x, y, depth) -- 515
 	if depth == nil then -- 515
 		depth = 0 -- 515
 	end -- 515
-	local u = (x + self.stageX - self.fullW / 2) / self.focal -- 516
-	local v = (y + self.stageY - self.fullH / 2) / self.focal -- 517
-	local dirX = self.fwdX + u * self.rightX + v * self.upX -- 518
-	local dirY = self.fwdY + u * self.rightY + v * self.upY -- 519
-	local dirZ = self.fwdZ + u * self.rightZ + v * self.upZ -- 520
-	local z = -depth / 100 -- 521
-	local denom = math.abs(dirZ) < 0.000001 and -0.000001 or dirZ -- 522
-	local t = (z - self.appliedEyeZ) / denom -- 523
-	return {x = (self.appliedEyeX + dirX * t) * 100, y = (self.appliedEyeY + dirY * t) * 100} -- 524
+	local dx = x / 100 - self.appliedEyeX -- 516
+	local dy = y / 100 - self.appliedEyeY -- 517
+	local dz = -depth / 100 - self.appliedEyeZ -- 518
+	local rawZ = dx * self.fwdX + dy * self.fwdY + dz * self.fwdZ -- 519
+	local inFront = rawZ > 0.05 -- 520
+	local zCam = math.max(0.05, rawZ) -- 521
+	local xCam = dx * self.rightX + dy * self.rightY + dz * self.rightZ -- 522
+	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 523
+	local sx = self.fullW / 2 + xCam * self.focal / zCam - self.stageX -- 524
+	local sy = self.fullH / 2 + yCam * self.focal / zCam - self.stageY -- 525
+	local dirX = inFront and sx - (self.lastViewW > 0 and self.lastViewW or self.fullW) * 0.5 or xCam -- 526
+	local dirY = inFront and sy - (self.lastViewH > 0 and self.lastViewH or self.fullH) * 0.5 or yCam -- 527
+	if math.abs(dirX) < 0.0001 and math.abs(dirY) < 0.0001 then -- 527
+		dirX = 0 -- 529
+		dirY = -1 -- 530
+	end -- 530
+	return { -- 532
+		x = sx, -- 532
+		y = sy, -- 532
+		inFront = inFront, -- 532
+		dirX = dirX, -- 532
+		dirY = dirY -- 532
+	} -- 532
 end -- 515
-return ____exports -- 515
+function Xiaoman3DCamera.prototype.screenToWorld(self, x, y, depth) -- 535
+	if depth == nil then -- 535
+		depth = 0 -- 535
+	end -- 535
+	local u = (x + self.stageX - self.fullW / 2) / self.focal -- 536
+	local v = (y + self.stageY - self.fullH / 2) / self.focal -- 537
+	local dirX = self.fwdX + u * self.rightX + v * self.upX -- 538
+	local dirY = self.fwdY + u * self.rightY + v * self.upY -- 539
+	local dirZ = self.fwdZ + u * self.rightZ + v * self.upZ -- 540
+	local z = -depth / 100 -- 541
+	local denom = math.abs(dirZ) < 0.000001 and -0.000001 or dirZ -- 542
+	local t = (z - self.appliedEyeZ) / denom -- 543
+	return {x = (self.appliedEyeX + dirX * t) * 100, y = (self.appliedEyeY + dirY * t) * 100} -- 544
+end -- 535
+return ____exports -- 535
