@@ -93,14 +93,14 @@ def export_voxel_rig(filename: str, parts: dict, hierarchy: list, anims_fn,
 
 def build_scavenger():
     vs = 0.030  # ~28 voxels tall = 0.84 m (matches scavenger.h = 82)
-    COAT     = hex_rgb("#262422")
-    COAT_SH  = hex_rgb("#191716")
-    COAT_RIM = hex_rgb("#3F3B36")
-    SACK     = hex_rgb("#4A3F32")
-    SKIN_DK  = hex_rgb("#685446")
-    BOOT     = hex_rgb("#2C221A")
-    BOOT_RIM = hex_rgb("#786552")  # readable shoe rim & toe under table shadow!
-    EYE_DIM  = hex_rgb("#E8A448")
+    COAT     = hex_rgb("#2C2A28")
+    COAT_SH  = hex_rgb("#1E1C1B")
+    COAT_RIM = hex_rgb("#645E56")
+    SACK     = hex_rgb("#5A4D3E")
+    SKIN_DK  = hex_rgb("#786252")
+    BOOT     = hex_rgb("#352A20")
+    BOOT_RIM = hex_rgb("#A28B72")  # readable shoe rim & toe under table shadow!
+    EYE_DIM  = hex_rgb("#F4B252")
 
     def g(ox, oy, oz): return VoxelGrid(vs, (ox * vs, oy * vs, oz * vs))
 
@@ -239,8 +239,8 @@ def build_scavenger():
         return out
 
     export_voxel_rig("scavenger.glb", parts, hierarchy, make_anims, {
-        "main": {"name": "M_scav_dark", "roughness": 0.90, "metallic": 0.0},
-        "glow": {"name": "M_scav_eye", "roughness": 0.30, "emissive": (0.85, 0.55, 0.18)},
+        "main": {"name": "M_scav_dark", "roughness": 0.88, "metallic": 0.0, "emissive": (0.05, 0.05, 0.06)},
+        "glow": {"name": "M_scav_eye", "roughness": 0.30, "emissive": (0.90, 0.58, 0.20)},
     })
 
 
@@ -248,10 +248,10 @@ def build_scavenger():
 
 def build_dog():
     vs = 0.024
-    FUR     = hex_rgb("#24282E")
-    FUR_DK  = hex_rgb("#16191E")
-    FUR_RIM = hex_rgb("#48535E")  # cool moonlight rim on spine & pointed ears
-    EYE     = hex_rgb("#F0A842")
+    FUR     = hex_rgb("#2D343E")
+    FUR_DK  = hex_rgb("#1C2128")
+    FUR_RIM = hex_rgb("#748AA0")  # crisp cool moonlight rim on spine & pointed ears
+    EYE     = hex_rgb("#F8B24A")
 
     def g(ox, oy, oz): return VoxelGrid(vs, (ox * vs, oy * vs, oz * vs))
 
@@ -267,8 +267,9 @@ def build_dog():
     head.set(3, 2, 4, EYE, "glow")
 
     ear = g(-0.5, 0.0, -0.5)
-    ear.fill(0, 0, 0, 3, 0, 1, FUR)
-    ear.set(0, 3, 0, FUR_RIM)                   # bright ear tip readable behind grass!
+    ear.fill(0, 0, 0, 4, 0, 1, FUR)
+    ear.set(0, 4, 0, FUR_RIM)                   # tall moonlit ear tip readable above wild grass!
+    ear.set(0, 3, 1, FUR_RIM)
     ear.set(0, 2, 1, FUR_RIM)
 
     tail = g(-0.5, -0.5, -5.0)
@@ -354,8 +355,8 @@ def build_dog():
         return out
 
     export_voxel_rig("dog.glb", parts, hierarchy, make_anims, {
-        "main": {"name": "M_dog_dark", "roughness": 0.88, "metallic": 0.0},
-        "glow": {"name": "M_dog_eye", "roughness": 0.25, "emissive": (1.0, 0.45, 0.14)},
+        "main": {"name": "M_dog_dark", "roughness": 0.86, "metallic": 0.0, "emissive": (0.05, 0.07, 0.09)},
+        "glow": {"name": "M_dog_eye", "roughness": 0.25, "emissive": (1.0, 0.48, 0.16)},
     })
 
 
@@ -890,68 +891,123 @@ def build_simple_props():
         {"cloth": {"name": "M_gate_cloth_red", "roughness": 0.76, "emissive": (0.28, 0.06, 0.04)}},
     )
 
-    # ---- latch.glb (Outside arch-blocking iron & dark timber crossbar, unit width 0.48m x 0.44m)
+    # ---- latch.glb (Outside arch-blocking iron & dark timber crossbar, bright oxidized iron rim for clear readability)
     vs = 0.040
     g = VoxelGrid(vs, (-6.0 * vs, 0.0, -0.5 * vs))
-    TIMBER = hex_rgb("#2A211A")
-    IRON_B = hex_rgb("#4E5660")
-    g.fill(0, 11, 9, 10, 0, 0, TIMBER)    # horizontal blocking bar at y=0.36..0.44
-    g.fill(0, 11, 10, 10, 0, 0, IRON_B, "iron")
-    g.fill(0, 0, 0, 10, 0, 0, TIMBER)     # left post
-    g.fill(11, 11, 0, 10, 0, 0, TIMBER)   # right post
-    g.fill(5, 6, 11, 22, 0, 0, IRON_B, "iron")  # vertical link rod up to cart axle
+    TIMBER  = hex_rgb("#463628")
+    IRON_B  = hex_rgb("#6E7E90")
+    IRON_HI = hex_rgb("#9EB0C4")
+    g.fill(0, 11, 8, 9, 0, 0, TIMBER)            # wooden blocking beam
+    g.fill(0, 11, 10, 10, 0, 0, IRON_HI, "iron") # bright iron top plate readable inside arch
+    g.fill(0, 0, 0, 10, 0, 0, TIMBER)            # left post
+    g.fill(11, 11, 0, 10, 0, 0, TIMBER)          # right post
+    g.set(0, 5, 0, IRON_HI, "iron")
+    g.set(11, 5, 0, IRON_HI, "iron")
+    g.fill(5, 6, 11, 22, 0, 0, IRON_B, "iron")   # vertical link rod up to cart axle
+    g.set(5, 14, 0, IRON_HI, "iron")
+    g.set(6, 18, 0, IRON_HI, "iron")
     export_voxel_rig("latch.glb", {"latch": g}, [("root", "latch", (0, 0, 0), None)], None, {
-        "main": {"name": "M_latch_wood", "roughness": 0.88},
-        "iron": {"name": "M_latch_iron", "roughness": 0.44, "metallic": 0.55, "emissive": (0.06, 0.06, 0.07)},
+        "main": {"name": "M_latch_wood", "roughness": 0.84, "emissive": (0.05, 0.04, 0.03)},
+        "iron": {"name": "M_latch_iron", "roughness": 0.40, "metallic": 0.58, "emissive": (0.14, 0.16, 0.20)},
     })
 
-    # ---- grass.glb (Forest dark tall grass cluster, ~0.80 m wide x 0.30 m tall, clear silhouette!)
-    vs = 0.025
-    g = VoxelGrid(vs, (-16.0 * vs, 0.0, -3.0 * vs))
-    G1 = hex_rgb("#1B2D26")
-    G2 = hex_rgb("#284237")
-    G_RIM = hex_rgb("#486B5D")
-    for i in range(16):
-        bx = i * 2
-        bz = (i * 3) % 5
-        bh = 6 + (i * 5) % 6
-        g.fill(bx, bx, 0, bh, bz, bz, G1 if (i % 2) else G2)
-        g.set(bx, bh, bz, G_RIM)
-        if bh >= 9:
-            g.set(bx + 1, bh - 1, bz, G2)
+    # ---- grass.glb (Organic fanned wild sedge & fern clump, ~0.62 m wide x 0.22 m tall, zero toothpick look!)
+    vs = 0.022
+    g = VoxelGrid(vs, (-14.0 * vs, 0.0, -6.0 * vs))
+    G_BASE = hex_rgb("#1E332A")
+    G_MID  = hex_rgb("#315444")
+    G_LEAF = hex_rgb("#4B7560")
+    G_TIP  = hex_rgb("#7BA690")
+    # 4 natural dense radiating tufts with angled curved blades fanning outward
+    tufts = [
+        (5,  5, 7, -1,  0), (9,  7, 9,  0,  1), (14, 4, 10, 1, -1),
+        (18, 6, 8,  1,  1), (22, 5, 7,  1,  0), (11, 3, 6, -1, -1),
+        (16, 8, 8,  0,  1), (7,  8, 6, -1,  1), (20, 3, 6,  1, -1),
+    ]
+    for cx_, cz_, bh, lean_x, lean_z in tufts:
+        # Broad leafy base rosette
+        g.fill(cx_ - 1, cx_ + 1, 0, 1, cz_ - 1, cz_ + 1, G_BASE)
+        g.set(cx_, 2, cz_, G_MID)
+        # Curving arched main blade
+        for y in range(2, bh):
+            shift = 0 if y < bh // 2 else (1 if y < bh - 2 else 2)
+            bx = cx_ + lean_x * shift
+            bz = cz_ + lean_z * (1 if y >= bh - 2 else 0)
+            col = G_TIP if y >= bh - 1 else (G_LEAF if y >= bh - 3 else G_MID)
+            g.set(bx, y, bz, col)
+            if y == 3:
+                g.set(bx - lean_x, y, bz, G_MID)
+        # Secondary fanning side frond
+        side_h = max(3, bh - 3)
+        for y in range(1, side_h):
+            sx = cx_ - lean_x * (1 if y >= 2 else 0) + (1 if lean_x == 0 and y >= 2 else 0)
+            sz = cz_ + (1 if y >= side_h - 1 else 0)
+            g.set(sx, y, sz, G_TIP if y == side_h - 1 else G_LEAF)
     export_voxel_rig("grass.glb", {"grass": g}, [("root", "grass", (0, 0, 0), None)], None, {
-        "main": {"name": "M_forest_grass", "roughness": 0.90},
+        "main": {"name": "M_forest_grass", "roughness": 0.86, "emissive": (0.05, 0.09, 0.08)},
     })
 
-    # ---- twig.glb (Forest dry snapping twigs bundle on trail)
-    vs = 0.020
-    g = VoxelGrid(vs, (-6.0 * vs, 0.0, -4.0 * vs))
-    TW = hex_rgb("#644E38")
-    TW_HI = hex_rgb("#8C7254")
+    # ---- twig.glb (Readable bleached forest snapping twigs cluster on trail)
+    vs = 0.024
+    g = VoxelGrid(vs, (-7.0 * vs, 0.0, -5.0 * vs))
+    TW_DK = hex_rgb("#745B40")
+    TW    = hex_rgb("#A68764")
+    TW_HI = hex_rgb("#D2B790")
+    # Branch A (diagonal criss-cross with Y-fork)
+    for k in range(12):
+        g.set(k + 1, 0, (k // 2) + 2, TW if k % 2 == 0 else TW_HI)
+        if k in (4, 5, 6):
+            g.set(k + 1, 1, (k // 2) + 2, TW_HI)
+    for k in range(4):
+        g.set(8 + k, 1 if k >= 2 else 0, 5 - k, TW_HI)
+    # Branch B (crossing opposite angle)
     for k in range(10):
-        g.set(k + 1, 0, (k // 2) + 1, TW)
-    for k in range(8):
-        g.set(k + 2, 1 if k in (3, 4) else 0, 7 - (k // 2), TW_HI)
+        g.set(k + 2, 1 if k in (4, 5) else 0, 8 - (k // 2), TW_DK if k < 3 else TW_HI)
     export_voxel_rig("twig.glb", {"twig": g}, [("root", "twig", (0, 0, 0), None)], None, {
-        "main": {"name": "M_forest_twig", "roughness": 0.86, "emissive": (0.08, 0.06, 0.04)},
+        "main": {"name": "M_forest_twig", "roughness": 0.82, "emissive": (0.15, 0.12, 0.08)},
     })
 
-    # ---- bough.glb (Forest creek overhanging dark pine bough that parts as player walks onto bank)
-    vs = 0.060
-    g = VoxelGrid(vs, (-12.0 * vs, -8.0 * vs, -1.0 * vs))
-    BARK = hex_rgb("#181310")
-    PINE = hex_rgb("#13231E")
-    PINE_R = hex_rgb("#263D36")
-    g.fill(0, 22, 6, 7, 0, 1, BARK)
-    for bx in range(1, 22, 2):
-        drop = 2 + (bx * 3) % 5
-        g.fill(bx, bx + 1, 6 - drop, 6, 0, 1, PINE)
-        g.set(bx, 6 - drop, 1, PINE_R)
+    # ---- bough.glb (Fine 2.8cm Ming pine bough anchored at trunk pivot (0,0,0), extending +X ~1.18m!)
+    vs = 0.028
+    g = VoxelGrid(vs, (0.0, -2.0 * vs, -2.0 * vs))
+    BARK_D = hex_rgb("#2C2119")
+    BARK_H = hex_rgb("#4A382B")
+    PINE_D = hex_rgb("#1E362D")
+    PINE_M = hex_rgb("#2F5243")
+    PINE_H = hex_rgb("#527C69")
+    # Tapering gnarled pine branch growing outward from trunk (x=0 -> 40)
+    for x in range(0, 41):
+        drop = int(round((x / 40.0) ** 1.45 * 4.0))
+        y_b = 5 - drop
+        thick = 1 if x < 18 else 0
+        g.fill(x, x, y_b, y_b + thick, 1, 1 + thick, BARK_D)
+        g.set(x, y_b + thick, 2 if thick else 1, BARK_H)
+    # 4 natural layered pine-needle spray clusters hanging along branch
+    sprays = [
+        (6, 15, 3, 4),
+        (14, 24, 2, 5),
+        (23, 33, 1, 5),
+        (31, 41, 0, 4),
+    ]
+    for sx0, sx1, base_y, depth_drop in sprays:
+        mid = (sx0 + sx1) * 0.5
+        half = max(1.0, (sx1 - sx0) * 0.5)
+        for bx in range(sx0, sx1 + 1):
+            t = 1.0 - abs(bx - mid) / (half + 0.5)
+            h_spray = max(2, int(round(depth_drop * (0.55 + 0.45 * t))))
+            for dy in range(h_spray):
+                yy = base_y + 2 - dy
+                col = PINE_H if dy == h_spray - 1 else (PINE_M if dy >= h_spray - 2 else PINE_D)
+                g.set(bx, yy, 2, col)
+                if dy < h_spray - 1:
+                    g.set(bx, yy, 1, PINE_D)
+                    if t > 0.35:
+                        g.set(bx, yy, 3, PINE_M if dy >= h_spray - 2 else PINE_D)
     export_voxel_rig("bough.glb", {"bough": g}, [("root", "bough", (0, 0, 0), None)], None, {
-        "main": {"name": "M_forest_bough", "roughness": 0.92},
+        "main": {"name": "M_forest_bough", "roughness": 0.88, "emissive": (0.04, 0.07, 0.06)},
     })
 
-    # ---- sky_backdrop.glb (True 3D curved wraparound midnight sky dome + 3D layered mountain ridges + 3D distant North Tower beacon)
+    # ---- sky_backdrop.glb (Pure wraparound midnight sky dome + 2 layered mountain ridges; distant North Tower decoupled!)
     w, h = 512, 256
     px = bytearray(w * h * 4)
     for py in range(h):
@@ -1088,26 +1144,39 @@ def build_simple_props():
             idx.extend((base, base + 1, base + 2, base, base + 2, base + 3))
         return {"positions": pos, "normals": nrm, "uvs": uv, "tangents": tng, "indices": idx}
 
-    # 3D distant North Tower spire + glowing warm west window perched on the east-north ridge
-    t_az = math.radians(22.0)
-    t_r = 15.2
-    tx, tz = math.sin(t_az) * t_r, -math.cos(t_az) * t_r
-    tower_body = make_solid_box((tx - 0.24, 0.0, tz - 0.24), (tx + 0.24, 2.85, tz + 0.24))
-    tower_eave = make_solid_box((tx - 0.42, 2.75, tz - 0.42), (tx + 0.42, 2.98, tz + 0.42))
-    tower_lamp = make_solid_box((tx - 0.10, 2.18, tz + 0.21), (tx + 0.10, 2.46, tz + 0.30))
-
     mesh_sky = glb.add_mesh("sky_dome", [
         (sky_prim, mat_sky),
         (ridge_far, mat_ridge_far),
         (ridge_mid, mat_ridge_mid),
-        (tower_body, mat_tower_sil),
-        (tower_eave, mat_tower_sil),
-        (tower_lamp, mat_beacon),
     ])
     glb.add_node("sky", mesh=mesh_sky)
-    total_sky_tris = (len(sky_idx) + len(ridge_far["indices"]) + len(ridge_mid["indices"]) + 36) // 3
+    total_sky_tris = (len(sky_idx) + len(ridge_far["indices"]) + len(ridge_mid["indices"])) // 3
     nb = glb.save(os.path.join(OUT_DIR, "sky_backdrop.glb"))
-    print(f"[prop3d] sky_backdrop.glb {nb:6d}B  {total_sky_tris:4d} tris  mats=5 anims=0")
+    print(f"[prop3d] sky_backdrop.glb {nb:6d}B  {total_sky_tris:4d} tris  mats=3 anims=0")
+
+    # ---- distant_tower.glb (Decoupled distant Ming North Tower silhouette + warm glowing beacon; hidden inside tower room!)
+    dt_glb = GlbBuilder(generator="tools/build-xiaoman-props.py")
+    dt_sil = dt_glb.add_material("M_dt_tower_sil", base_color=(0.06, 0.08, 0.11, 1.0), metallic=0.0, roughness=0.92,
+                                 emissive_factor=(0.032, 0.044, 0.062))
+    dt_eave = dt_glb.add_material("M_dt_tower_eave", base_color=(0.09, 0.11, 0.15, 1.0), metallic=0.0, roughness=0.88,
+                                  emissive_factor=(0.045, 0.058, 0.080))
+    dt_halo = dt_glb.add_material("M_dt_beacon_halo", base_color=(1.0, 0.78, 0.42, 1.0), metallic=0.0, roughness=0.4,
+                                  emissive_factor=(0.90, 0.62, 0.24))
+    dt_core = dt_glb.add_material("M_dt_beacon_core", base_color=(1.0, 0.94, 0.72, 1.0), metallic=0.0, roughness=0.2,
+                                  emissive_factor=(1.0, 0.90, 0.56))
+    dt_mesh = dt_glb.add_mesh("distant_tower", [
+        (make_solid_box((-0.52, -0.40, -0.52), (0.52, 0.45, 0.52)), dt_sil),     # hill rock base
+        (make_solid_box((-0.34, 0.45, -0.34), (0.34, 2.55, 0.34)), dt_sil),      # lower watchtower shaft
+        (make_solid_box((-0.54, 2.48, -0.54), (0.54, 2.68, 0.54)), dt_eave),     # lower Ming eave
+        (make_solid_box((-0.26, 2.68, -0.26), (0.26, 3.35, 0.26)), dt_sil),      # upper lantern pavilion
+        (make_solid_box((-0.46, 3.30, -0.46), (0.46, 3.52, 0.46)), dt_eave),     # upper Ming eave
+        (make_solid_box((-0.24, 3.52, -0.24), (0.24, 3.74, 0.24)), dt_eave),     # hipped roof crest
+        (make_solid_box((-0.18, 2.74, 0.25), (0.18, 3.22, 0.32)), dt_halo),      # warm window frame glow
+        (make_solid_box((-0.11, 2.82, 0.28), (0.11, 3.14, 0.36)), dt_core),      # bright west-window beacon
+    ])
+    dt_glb.add_node("distant_tower", mesh=dt_mesh)
+    nb_dt = dt_glb.save(os.path.join(OUT_DIR, "distant_tower.glb"))
+    print(f"[prop3d] distant_tower.glb {nb_dt:5d}B    96 tris  mats=4 anims=0")
 
     # ---- vfx_orb.glb (Lightweight 3D luminous octahedron for depth-tested aim dots, motes, steam & cold breath)
     def build_vfx_primitives():

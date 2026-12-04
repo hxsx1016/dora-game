@@ -189,7 +189,7 @@ export class Xiaoman3DScene implements WorldProjection {
             v3.setEnvironmentMap("");
         }
         if (v3.setEnvironmentIntensity !== undefined) {
-            v3.setEnvironmentIntensity(0.24, 0.18, 1.02);
+            v3.setEnvironmentIntensity(0.38, 0.26, 1.08);
         }
         v3.shadowMapSize = isMobilePlatform() ? 512 : 1024;
         this.envConfigured = true;

@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从本作的玩法坐标和五房布景函数构建小满线真 3D 场景。支持 Blender 后台模式与纯 Python 离线导出。"""
+"""从本作的玩法坐标和五房布景函数构建小满线真 3D 场景。支持 Blender 后台模式与纯 Python 离线导出。
+
+3D 场景可视性与造型规范：
+- 相机位于 +glTF Z（游戏负 depth）一侧；近相机带 (depth < -0.25) 严禁立起高于 0.14m 的遮挡物；
+- 上层平台防掉落视觉采用明代低矮斜边石车档 (10cm) + 后缘高护栏，0% 遮挡主角与板车；
+- 全五房使用 14 槽明代建筑/自然 PBR 材质 + 倒角/拱券/苍松/叠岩原语，确保野外与建筑 0.5 秒可读。
+"""
 
 import json
 import math
@@ -22,17 +28,35 @@ textures = import_module("texture-xiaoman-maps")
 from glb_voxel_lib import GlbBuilder
 
 MATERIALS = {
-    "M_xm3d_stone":      ((0.56, 0.55, 0.52, 1.0), 0.82, 0.0),   # 灰砖 / 石阶 / 台面
-    "M_xm3d_stone_dark": ((0.34, 0.34, 0.33, 1.0), 0.85, 0.0),   # 暗砖 / 墙根 / 阴影
-    "M_xm3d_wood":       ((0.47, 0.38, 0.28, 1.0), 0.80, 0.0),   # 木梁 / 桌 / 门框
-    "M_xm3d_wood_dark":  ((0.29, 0.24, 0.18, 1.0), 0.85, 0.0),   # 旧木 / 树皮 / 井沿
-    "M_xm3d_plaster":    ((0.62, 0.60, 0.55, 1.0), 0.88, 0.0),   # 灰泥 / 院墙抹面
-    "M_xm3d_earth":      ((0.40, 0.36, 0.30, 1.0), 0.90, 0.0),   # 土 / 软土 / 林地
-    "M_xm3d_metal":      ((0.30, 0.31, 0.33, 1.0), 0.55, 0.35),  # 铁盆 / 门环 / 窗棂
-    "M_xm3d_void":       ((0.13, 0.13, 0.14, 1.0), 0.95, 0.0),   # 后景 / 洞口内
+    "M_xm3d_stone":        ((0.56, 0.58, 0.62, 1.0), 0.80, 0.04),  # 明代青灰条石 / 砖地 / 台面
+    "M_xm3d_stone_dark":   ((0.38, 0.40, 0.44, 1.0), 0.84, 0.04),  # 暗青砖 / 墙根 / 支柱 / 檐瓦
+    "M_xm3d_wood":         ((0.54, 0.42, 0.30, 1.0), 0.78, 0.00),  # 暖褐木梁 / 桌 / 门框 / 后栏杆
+    "M_xm3d_wood_dark":    ((0.34, 0.27, 0.20, 1.0), 0.84, 0.00),  # 深褐旧木 / 桩 / 过梁
+    "M_xm3d_plaster":      ((0.64, 0.64, 0.66, 1.0), 0.86, 0.00),  # 灰白抹灰院墙
+    "M_xm3d_earth":        ((0.36, 0.38, 0.34, 1.0), 0.90, 0.00),  # 林地深苔土 / 院外地坪
+    "M_xm3d_metal":        ((0.40, 0.44, 0.50, 1.0), 0.48, 0.50),  # 铁件 / 铁栅 / 车档铁环
+    "M_xm3d_void":         ((0.08, 0.09, 0.11, 1.0), 0.98, 0.00),  # 暗渠洞内深影（绝不作室外立墙）
+    "M_xm3d_foliage_pine": ((0.26, 0.44, 0.35, 1.0), 0.86, 0.00),  # 苍松针叶冠簇
+    "M_xm3d_bark":         ((0.35, 0.27, 0.21, 1.0), 0.90, 0.00),  # 粗裂松树皮 / 盘根
+    "M_xm3d_moss_rock":    ((0.44, 0.49, 0.48, 1.0), 0.84, 0.02),  # 苔藓山岩 / 溪岸卵石
+    "M_xm3d_trail_dirt":   ((0.50, 0.44, 0.37, 1.0), 0.88, 0.00),  # 踩实浅褐林径 / 院道
+    "M_xm3d_water":        ((0.20, 0.38, 0.46, 1.0), 0.24, 0.28),  # 独立冷月夜水（护城河/旧渠/溪湾）
+    "M_xm3d_soft_soil":    ((0.30, 0.24, 0.19, 1.0), 0.94, 0.00),  # 翻松深褐软土（空村无声区）
 }
+
 STONE, DARK_STONE = "M_xm3d_stone", "M_xm3d_stone_dark"
 WOOD, DARK_WOOD = "M_xm3d_wood", "M_xm3d_wood_dark"
+PLASTER, EARTH = "M_xm3d_plaster", "M_xm3d_earth"
+METAL, VOID = "M_xm3d_metal", "M_xm3d_void"
+PINE, BARK = "M_xm3d_foliage_pine", "M_xm3d_bark"
+MOSS_ROCK, TRAIL = "M_xm3d_moss_rock", "M_xm3d_trail_dirt"
+WATER, SOFT_SOIL = "M_xm3d_water", "M_xm3d_soft_soil"
+
+
+def _det_rand(seed: int) -> float:
+    n = (seed * 374761393 + 668265263) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFFFF) / 16777216.0
 
 
 class RoomBatch:
@@ -44,344 +68,817 @@ class RoomBatch:
     def record(self, shape, material, x0, x1, d0, d1, y0, y1):
         self.items.append({
             "layer": self.layer, "shape": shape, "material": material,
-            "bounds": [[x0, y0, -d1], [x1, y1, -d0]],
+            "bounds": [[round(x0, 4), round(y0, 4), round(-d1, 4)],
+                       [round(x1, 4), round(y1, 4), round(-d0, 4)]],
         })
 
-    def _quad(self, mat, verts8, quads):
+    def _quad(self, mat, verts, quads):
         b = self.by_mat[mat]
         base = len(b["verts"])
-        b["verts"].extend(verts8)
+        b["verts"].extend(verts)
         for q in quads:
             b["faces"].append(tuple(base + i for i in q))
 
-    def box(self, mat, x0, x1, d0, d1, y0, y1):
-        """轴对齐实体盒；Blender X=游戏x/100、Y=depth/100、Z=height/100。
+    def hex8(self, mat, pts8, shape="prism"):
+        """任意 8 顶点凸六面体（与 box 相同拓扑：bit0=x、bit1=depth、bit2=height），保证全外法线。"""
+        q = [
+            (0, 2, 3, 1),  # -Z 底面
+            (4, 5, 7, 6),  # +Z 顶面
+            (0, 4, 6, 2),  # -X
+            (1, 3, 7, 5),  # +X
+            (0, 1, 5, 4),  # -Y（朝相机 +glTF Z）
+            (2, 6, 7, 3),  # +Y（背相机 -glTF Z）
+        ]
+        self._quad(mat, pts8, q)
+        xs = [p[0] for p in pts8]
+        ds = [p[1] for p in pts8]
+        ys = [p[2] for p in pts8]
+        self.record(shape, mat, min(xs), max(xs), min(ds), max(ds), min(ys), max(ys))
 
-        顶点编号 bit0=x、bit1=depth、bit2=height；六个面全部朝外（外法线由 bmesh 复核）。
-        """
+    def box(self, mat, x0, x1, d0, d1, y0, y1):
+        """轴对齐实体盒；Blender X=游戏x/100、Y=depth/100、Z=height/100。"""
         xs = (x0, x1); ds = (d0, d1); ys = (y0, y1)
         v = []
         for z in ys:
             for y in ds:
                 for x in xs:
                     v.append((x, y, z))
-        q = [
-            (0, 2, 3, 1),  # -Z 底面
-            (4, 5, 7, 6),  # +Z 顶面
-            (0, 4, 6, 2),  # -X
-            (1, 3, 7, 5),  # +X
-            (0, 1, 5, 4),  # -Y
-            (2, 6, 7, 3),  # +Y
-        ]
-        self._quad(mat, v, q)
-        self.record("box", mat, x0, x1, d0, d1, y0, y1)
+        self.hex8(mat, v, shape="box")
 
-    def cyl(self, mat, cx, cd, r, y0, y1, seg=8, tip_dx=0, tip_radius=None):
-        """以两圈多边形和上下封盖组成柱体；树枝可向一侧收尖。"""
+    def taper_box(self, mat, x0, x1, d0, d1, y0, y1,
+                  inset_x0=0.0, inset_x1=0.0, inset_d0=0.0, inset_d1=0.0,
+                  y1_front=None, y1_back=None, y1_left=None, y1_right=None):
+        """收口/斜顶棱台（用于石车档、斜坡土坎、明代飞檐、阶梯退台墙等）。"""
+        tx0 = x0 + inset_x0
+        tx1 = x1 - inset_x1
+        td0 = d0 + inset_d0
+        td1 = d1 - inset_d1
+        yf = y1 if y1_front is None else y1_front
+        yb = y1 if y1_back is None else y1_back
+        # 顶面四角高度支持前后或左右坡度
+        if y1_left is not None or y1_right is not None:
+            yl = y1 if y1_left is None else y1_left
+            yr = y1 if y1_right is None else y1_right
+            z4, z5, z6, z7 = yl, yr, yl, yr
+        else:
+            z4, z5, z6, z7 = yf, yf, yb, yb
+        pts = [
+            (x0, d0, y0), (x1, d0, y0), (x0, d1, y0), (x1, d1, y0),
+            (tx0, td0, z4), (tx1, td0, z5), (tx0, td1, z6), (tx1, td1, z7),
+        ]
+        self.hex8(mat, pts, shape="taper_box")
+
+    def bevel_box(self, mat, x0, x1, d0, d1, y0, y1, bevel=0.025):
+        """顶缘倒角石台/木梁（单壳 12 顶点无内部隔面，顶面平整 y1 供采样，边缘 45° 斜面抓冷月高光）。"""
+        bv = min(bevel, (x1 - x0) * 0.25, (d1 - d0) * 0.25, (y1 - y0) * 0.45)
+        if bv <= 0.003:
+            self.box(mat, x0, x1, d0, d1, y0, y1)
+            return
+        ym = y1 - bv
+        if ym <= y0 + 0.002:
+            self.taper_box(mat, x0, x1, d0, d1, y0, y1, bv, bv, bv, bv)
+            return
+        verts = [
+            (x0, d0, y0), (x1, d0, y0), (x0, d1, y0), (x1, d1, y0),
+            (x0, d0, ym), (x1, d0, ym), (x0, d1, ym), (x1, d1, ym),
+            (x0 + bv, d0 + bv, y1), (x1 - bv, d0 + bv, y1),
+            (x0 + bv, d1 - bv, y1), (x1 - bv, d1 - bv, y1),
+        ]
+        quads = [
+            (0, 2, 3, 1),    # -Z 底面
+            (0, 4, 6, 2),    # 下段 -X
+            (1, 3, 7, 5),    # 下段 +X
+            (0, 1, 5, 4),    # 下段 -Y
+            (2, 6, 7, 3),    # 下段 +Y
+            (4, 8, 10, 6),   # 倒角 -X
+            (5, 7, 11, 9),   # 倒角 +X
+            (4, 5, 9, 8),    # 倒角 -Y
+            (6, 10, 11, 7),  # 倒角 +Y
+            (8, 9, 11, 10),  # +Z 顶面
+        ]
+        self._quad(mat, verts, quads)
+        self.record("bevel_box", mat, x0, x1, d0, d1, y0, y1)
+
+    def cyl(self, mat, cx, cd, r, y0, y1, seg=8, tip_dx=0.0, tip_radius=None, tip_dd=0.0):
+        """以两圈多边形和上下封盖组成柱体；支持向 X/depth 倾斜收尖。"""
         upper_r = r if tip_radius is None else tip_radius
         b = self.by_mat[mat]
         base = len(b["verts"])
-        for x, radius, z in ((cx, r, y0), (cx + tip_dx, upper_r, y1)):
+        for x, d, radius, z in ((cx, cd, r, y0), (cx + tip_dx, cd + tip_dd, upper_r, y1)):
             for i in range(seg):
                 a = 2 * math.pi * i / seg
-                b["verts"].append((x + radius * math.cos(a), cd + radius * math.sin(a), z))
+                b["verts"].append((x + radius * math.cos(a), d + radius * math.sin(a), z))
         c_bot = len(b["verts"])
         b["verts"].append((cx, cd, y0))
         c_top = len(b["verts"])
-        b["verts"].append((cx + tip_dx, cd, y1))
+        b["verts"].append((cx + tip_dx, cd + tip_dd, y1))
         for i in range(seg):
             j = (i + 1) % seg
-            b["faces"].append((base + i, base + j, base + seg + j, base + seg + i))  # 侧面（外法线）
-            b["faces"].append((c_top, base + seg + i, base + seg + j))                # 顶面 +Z
-            b["faces"].append((c_bot, base + j, base + i))                            # 底面 -Z
+            b["faces"].append((base + i, base + j, base + seg + j, base + seg + i))
+            b["faces"].append((c_top, base + seg + i, base + seg + j))
+            b["faces"].append((c_bot, base + j, base + i))
         self.record("cylinder" if tip_radius is None else "tapered cylinder", mat,
                     min(cx - r, cx + tip_dx - upper_r), max(cx + r, cx + tip_dx + upper_r),
-                    cd - max(r, upper_r), cd + max(r, upper_r), y0, y1)
+                    min(cd - r, cd + tip_dd - upper_r), max(cd + r, cd + tip_dd + upper_r), y0, y1)
+
+    def lathe(self, mat, cx, cd, rings, seg=7, seed=0, tilt_x=0.0, tilt_d=0.0, shape="organic"):
+        """多层多边形有机回转体（苍松叶云团 / 苔藓自然岩块）。rings=[(z, rx, rd), ...] 从底到顶递增。"""
+        b = self.by_mat[mat]
+        base = len(b["verts"])
+        n_rings = len(rings)
+        z0 = rings[0][0]
+        all_pts = []
+        for ri, (z, rx, rd) in enumerate(rings):
+            dz = z - z0
+            ox = cx + tilt_x * dz
+            od = cd + tilt_d * dz
+            for i in range(seg):
+                a = 2.0 * math.pi * i / seg + (ri * 0.28)
+                jit = 0.84 + 0.32 * _det_rand(seed * 97 + ri * 31 + i * 13)
+                pt = (ox + rx * jit * math.cos(a), od + rd * jit * math.sin(a), z)
+                b["verts"].append(pt)
+                all_pts.append(pt)
+        c_bot = len(b["verts"])
+        b["verts"].append((cx, cd, rings[0][0]))
+        c_top = len(b["verts"])
+        top_dz = rings[-1][0] - z0
+        b["verts"].append((cx + tilt_x * top_dz, cd + tilt_d * top_dz, rings[-1][0]))
+
+        for ri in range(n_rings - 1):
+            r0 = base + ri * seg
+            r1 = base + (ri + 1) * seg
+            for i in range(seg):
+                j = (i + 1) % seg
+                b["faces"].append((r0 + i, r0 + j, r1 + j, r1 + i))
+        for i in range(seg):
+            j = (i + 1) % seg
+            b["faces"].append((c_bot, base + j, base + i))
+            top_r = base + (n_rings - 1) * seg
+            b["faces"].append((c_top, top_r + i, top_r + j))
+
+        xs = [p[0] for p in all_pts]
+        ds = [p[1] for p in all_pts]
+        ys = [p[2] for p in all_pts]
+        self.record(shape, mat, min(xs), max(xs), min(ds), max(ds), min(ys), max(ys))
+
+    def boulder(self, mat, cx, cd, y0, rx, rd, ry, seed=1, seg=7):
+        """自然低模多面岩块/卵石。"""
+        rings = [
+            (y0, rx * 0.92, rd * 0.92),
+            (y0 + ry * 0.42, rx * 1.05, rd * 1.02),
+            (y0 + ry * 0.82, rx * 0.72, rd * 0.70),
+            (y0 + ry, rx * 0.28, rd * 0.28),
+        ]
+        self.lathe(mat, cx, cd, rings, seg=seg, seed=seed, shape="boulder")
+
+    def arch_ring(self, mat, x0, x1, d0, d1, spring_y, crown_y, top_y, segs=6):
+        """多段弧形石券/树根拱券：底沿呈拱形从两侧 spring_y 拱起至中央 crown_y，顶面齐平 top_y。"""
+        span = x1 - x0
+        for i in range(segs):
+            u0 = i / segs
+            u1 = (i + 1) / segs
+            xa = x0 + span * u0
+            xb = x0 + span * u1
+            ya = spring_y + (crown_y - spring_y) * math.sin(u0 * math.pi)
+            yb = spring_y + (crown_y - spring_y) * math.sin(u1 * math.pi)
+            pts = [
+                (xa, d0, ya), (xb, d0, yb), (xa, d1, ya), (xb, d1, yb),
+                (xa, d0, top_y), (xb, d0, top_y), (xa, d1, top_y), (xb, d1, top_y),
+            ]
+            self.hex8(mat, pts, shape="arch_segment")
+
+    def rock_mound(self, mat_top, mat_side, x0, x1, d0, d1, y_top, skirt=0.18, seed=1, rocky=False):
+        """自然坡坎土包/苔岩阶台：中央 [x0,x1]×[d0,d1] 严格平整对齐 y_top 供踩踏与探测，四周斜坡叠石过渡。"""
+        # 核心可走平顶（严格保持与 rooms.ts / verify-map-surfaces.py 一致，不叠底面避免多采样）
+        self.box(mat_top, x0, x1, d0, d1, 0.0, y_top)
+        # 四周斜坡裙边（仅包裹外圈，不侵入核心 [x0,x1]×[d0,d1]）
+        self.taper_box(mat_side, x0 - skirt, x0, d0 - skirt * 0.7, d1 + skirt * 0.7,
+                       0.0, y_top, y1_left=0.02, y1_right=y_top - 0.01)
+        self.taper_box(mat_side, x1, x1 + skirt, d0 - skirt * 0.7, d1 + skirt * 0.7,
+                       0.0, y_top, y1_left=y_top - 0.01, y1_right=0.02)
+        self.taper_box(mat_side, x0, x1, d0 - skirt * 0.75, d0,
+                       0.0, y_top, y1_front=0.02, y1_back=y_top - 0.01)
+        self.taper_box(mat_side, x0, x1, d1, d1 + skirt * 0.75,
+                       0.0, y_top, y1_front=y_top - 0.01, y1_back=0.02)
+        # 四角与前后坡脚点缀自然叠岩/碎石块
+        rock_mat = MOSS_ROCK if rocky else (STONE if seed % 2 else MOSS_ROCK)
+        corners = [
+            (x0 - skirt * 0.45, d0 - 0.08, 0.16, 0.14, y_top * 0.78),
+            (x1 + skirt * 0.42, d0 - 0.06, 0.18, 0.15, y_top * 0.84),
+            (x0 - skirt * 0.38, d1 + 0.08, 0.20, 0.16, y_top * 0.92),
+            (x1 + skirt * 0.40, d1 + 0.08, 0.17, 0.15, y_top * 0.86),
+            ((x0 + x1) * 0.5 - 0.28, d0 - skirt * 0.58, 0.14, 0.10, y_top * 0.50),
+            ((x0 + x1) * 0.5 + 0.30, d0 - skirt * 0.54, 0.13, 0.10, y_top * 0.46),
+        ]
+        for idx, (bx, bd, rx, rd, ry) in enumerate(corners):
+            self.boulder(rock_mat, bx, bd, -0.02, rx, rd, ry, seed=seed * 23 + idx * 7, seg=6)
+        if rocky:
+            # 苔岩台外沿阶梯岩坎
+            self.taper_box(MOSS_ROCK, x0 - skirt * 0.4, x1 + skirt * 0.4,
+                           d0 - skirt * 0.55, d0 - 0.02,
+                           0.0, y_top * 0.58, 0.04, 0.04, 0.03, 0.02)
+
+    def pine_tree(self, cx, cd, height, lean=0.0, seed=1):
+        """明代水墨苍松：抓地树根 + 弯曲粗树皮主干 + 伸展枝杈 + 3–4 层宽阔错落松针叶云团。"""
+        base_r = max(0.085, height * 0.052)
+        mid_x = cx + lean * 0.55
+        top_x = cx + lean * 1.15
+        h1 = height * 0.42
+        h2 = height * 0.78
+
+        # 1. 抓地盘根（3 根斜楔根脚）
+        for r_idx in range(3):
+            ang = r_idx * (2.0 * math.pi / 3.0) + _det_rand(seed * 17 + r_idx) * 0.7
+            rx = cx + math.cos(ang) * base_r * 1.65
+            rd = cd + math.sin(ang) * base_r * 1.45
+            self.cyl(BARK, rx, rd, base_r * 0.58, -0.03, height * 0.14, seg=6,
+                     tip_dx=(cx - rx) * 0.85, tip_dd=(cd - rd) * 0.85, tip_radius=base_r * 0.40)
+
+        # 2. 三段微弯树皮主干
+        self.cyl(BARK, cx, cd, base_r * 1.25, -0.02, h1, seg=7,
+                 tip_dx=mid_x - cx, tip_dd=0.04, tip_radius=base_r * 0.82)
+        self.cyl(BARK, mid_x, cd + 0.04, base_r * 0.82, h1 - 0.04, h2, seg=7,
+                 tip_dx=top_x - mid_x, tip_dd=-0.03, tip_radius=base_r * 0.48)
+        self.cyl(BARK, top_x, cd + 0.01, base_r * 0.48, h2 - 0.04, height * 0.98, seg=6,
+                 tip_dx=lean * 0.32, tip_dd=0.02, tip_radius=0.028)
+
+        # 3. 错落斜伸主枝 + 宽扁多层苍松针叶云团（彻底取代孤立小尖锥！）
+        tiers = [
+            (-1, 0.46, 0.36, 0.28, 0.52, 0.36, 0.32),
+            ( 1, 0.58, 0.34, 0.24, 0.56, 0.38, 0.34),
+            (-1, 0.72, 0.28, 0.20, 0.48, 0.34, 0.30),
+        ]
+        for ti, (side, h_frac, reach, rise, pad_rx, pad_rd, pad_h) in enumerate(tiers):
+            s_dir = side if (seed % 2 == 0) else -side
+            bx0 = cx + lean * h_frac
+            by0 = height * h_frac
+            span = s_dir * height * reach * (0.88 + 0.24 * _det_rand(seed * 31 + ti))
+            bd_off = (0.14 if ti % 2 == 0 else -0.14)
+            # 粗枝干
+            self.cyl(BARK, bx0, cd, base_r * 0.42, by0, by0 + height * rise * 0.65, seg=6,
+                     tip_dx=span * 0.85, tip_dd=bd_off, tip_radius=0.028)
+            # 宽扁松针冠簇（下平宽、上微拱、多层叠加）
+            px = bx0 + span * 0.82
+            pd = cd + bd_off
+            py = by0 + height * rise * 0.52
+            w_scale = height / 2.6
+            rx = pad_rx * w_scale
+            rd = pad_rd * w_scale
+            ph = pad_h * w_scale
+            rings = [
+                (py, rx * 0.78, rd * 0.74),
+                (py + ph * 0.38, rx * 1.06, rd * 1.02),
+                (py + ph, rx * 0.22, rd * 0.22),
+            ]
+            self.lathe(PINE, px, pd, rings, seg=6, seed=seed * 53 + ti * 19,
+                       tilt_x=s_dir * 0.12, shape="pine_canopy")
+
+        # 4. 树顶蓬松主冠
+        w_scale = height / 2.6
+        crown_x = top_x + lean * 0.26
+        crown_y = height * 0.84
+        rx_top = 0.66 * w_scale
+        rd_top = 0.48 * w_scale
+        h_top = 0.52 * w_scale
+        self.lathe(PINE, crown_x, cd, [
+            (crown_y, rx_top * 0.74, rd_top * 0.72),
+            (crown_y + h_top * 0.36, rx_top * 1.08, rd_top * 1.02),
+            (crown_y + h_top, rx_top * 0.20, rd_top * 0.20),
+        ], seg=6, seed=seed * 71 + 5, tilt_x=lean * 0.12, shape="pine_crown")
 
 
-def anchors_outside(b):
-    """城外：下层贯通通路 + 水门前岸/水道槽 + 架高台面与护栏 + 低拱（rooms.ts arch y:0 h:44）。"""
-    # 地面按水门前岸（d >= -1.42）与低拱前侧水道槽（x 2.76–3.64, d < -0.58）裁切，
-    # 既开放近屏至 d=-1.40 的完整岸坪，又用凹陷暗河槽物理封堵拱前绕行且零视线遮挡。
-    b.box("M_xm3d_earth", 0.0, 2.76, -1.42, 2.4, -0.10, 0.0)
-    b.box("M_xm3d_earth", 2.76, 3.64, -0.58, 2.4, -0.10, 0.0)
-    b.box("M_xm3d_earth", 3.64, 12.4, -1.42, 2.4, -0.10, 0.0)
-    # 护城河前岸与水门水道槽（凹陷水面 + 暗石岸沿，清晰标示近侧可走边界）
-    b.box("M_xm3d_stone_dark", 0.0, 12.4, -2.4, -1.42, -0.22, -0.14)
-    b.box("M_xm3d_metal", 0.0, 12.4, -2.4, -1.42, -0.14, -0.06)
-    b.box("M_xm3d_stone_dark", 2.76, 3.64, -1.42, -0.58, -0.22, -0.14)
-    b.box("M_xm3d_metal", 2.76, 3.64, -1.42, -0.58, -0.14, -0.06)
-    b.box("M_xm3d_stone_dark", 0.0, 2.76, -1.46, -1.40, -0.10, 0.04)     # 左侧水岸石沿
-    b.box("M_xm3d_stone_dark", 3.64, 12.4, -1.46, -1.40, -0.10, 0.04)    # 右侧水岸石沿
-    b.box("M_xm3d_stone_dark", 2.70, 2.76, -1.46, -0.58, -0.10, 0.04)    # 水道左岸沿
-    b.box("M_xm3d_stone_dark", 3.64, 3.70, -1.46, -0.58, -0.10, 0.04)    # 水道右岸沿
-    b.box("M_xm3d_stone_dark", 2.76, 3.64, -0.62, -0.58, -0.10, 0.02)    # 拱口前石唇
-    b.box("M_xm3d_stone", 0.0, 0.40, -1.42, 1.15, 0.0, 0.96)             # 街口左墙（齐前岸）
-    seg = (1.28 - 0.56) / 6.0                       # rooms.ts steps=5 → buildWorld n=steps+1=6 级
-    for i in range(1, 6):                            # k=0 首级与地板齐（几何留给地面）
+# ==================================================================== 1. Outside (城墙外 · 拱与红布)
+
+def anchors_outside(b: RoomBatch):
+    """城外：下层贯通通路 + 水门前岸/水道槽 + 架高台面（前缘 10cm 矮石车档、后缘木护栏，0% 遮挡）+ 缩退弧券低拱。"""
+    # 1. 下层地面（分区不重叠、顶齐 y=0.0 零 Z-fighting：可走土石通道 TRAIL + 近/远岸泥土 EARTH）
+    # 左侧地坪 0..2.76
+    b.box(EARTH, 0.0, 2.76, -1.42, -0.58, -0.10, 0.0)
+    b.box(TRAIL, 0.0, 2.76, -0.58, 0.92, -0.10, 0.0)
+    b.box(EARTH, 0.0, 2.76, 0.92, 2.40, -0.10, 0.0)
+    # 拱下地坪 2.76..3.64（depth >= -0.58，前侧让位给水道槽）
+    b.box(TRAIL, 2.76, 3.64, -0.58, 0.92, -0.10, 0.0)
+    b.box(EARTH, 2.76, 3.64, 0.92, 2.40, -0.10, 0.0)
+    # 右侧地坪 3.64..12.40
+    b.box(EARTH, 3.64, 12.40, -1.42, -0.58, -0.10, 0.0)
+    b.box(TRAIL, 3.64, 12.40, -0.58, 0.92, -0.10, 0.0)
+    b.box(EARTH, 3.64, 12.40, 0.92, 2.40, -0.10, 0.0)
+
+    # 2. 护城河前岸与水门水道槽（独立冷月夜水 M_xm3d_water，顶面严格在 y=-0.06 满足探针）
+    b.box(DARK_STONE, 0.0, 12.40, -2.40, -1.42, -0.22, -0.14)
+    b.box(WATER,      0.0, 12.40, -2.40, -1.42, -0.14, -0.06)
+    b.box(DARK_STONE, 2.76, 3.64, -1.42, -0.58, -0.22, -0.14)
+    b.box(WATER,      2.76, 3.64, -1.42, -0.58, -0.14, -0.06)
+    # 水岸倒角青石堤沿（低矮不遮挡）
+    b.bevel_box(STONE, 0.0, 2.74, -1.48, -1.40, -0.10, 0.045, bevel=0.018)
+    b.bevel_box(STONE, 3.66, 12.40, -1.48, -1.40, -0.10, 0.045, bevel=0.018)
+    b.bevel_box(STONE, 2.68, 2.76, -1.48, -0.56, -0.10, 0.045, bevel=0.018)
+    b.bevel_box(STONE, 3.64, 3.72, -1.48, -0.56, -0.10, 0.045, bevel=0.018)
+    b.bevel_box(STONE, 2.76, 3.64, -0.62, -0.56, -0.10, 0.028, bevel=0.012)
+
+    # 3. 左端街口墙（前低后高阶梯退台，消除近侧大斜切遮挡）
+    b.taper_box(STONE, 0.0, 0.40, -1.42, -0.45, 0.0, 0.96, y1_front=0.38, y1_back=0.96)
+    b.bevel_box(STONE, 0.0, 0.40, -0.45, 1.15, 0.0, 0.96, bevel=0.025)
+
+    # 4. 左侧 5 级上台石阶（56–128，严格对齐 rooms.ts steps=5）
+    seg = (1.28 - 0.56) / 6.0
+    for i in range(1, 6):
         x0 = 0.56 + i * seg
         x1 = 0.56 + (i + 1) * seg if i < 5 else 1.28
-        b.box("M_xm3d_stone", x0, x1, -0.75, 0.75, 0.0, 0.96 * i / 5.0)
-    # 台面 128–512：顶板 0.84–0.96，下层贯通；支柱在可走带 depth 外；前缘设通透木护栏防跳下逃课
-    b.box("M_xm3d_stone", 1.28, 5.12, -0.60, 1.55, 0.84, 0.96)
+        b.bevel_box(STONE, x0, x1, -0.75, 0.75, 0.0, 0.96 * i / 5.0, bevel=0.016)
+
+    # 5. 上层台面 128–512（顶板 0.84–0.96，支柱退在后侧 depth 1.19–1.35）
+    b.bevel_box(STONE, 1.28, 5.12, -0.60, 1.55, 0.84, 0.96, bevel=0.02)
     for px in (1.36, 2.10, 2.86, 3.62, 4.38, 4.96):
-        b.box("M_xm3d_stone_dark", px, px + 0.16, 1.19, 1.35, 0.0, 0.84)
-    for rx in (1.32, 2.08, 2.84, 3.60, 4.36, 5.04):
-        b.box(DARK_WOOD, rx, rx + 0.06, -0.64, -0.58, 0.96, 1.42)
-    b.box(WOOD, 1.28, 5.12, -0.64, -0.58, 1.38, 1.43)                    # 护栏上横杆
-    b.box(DARK_WOOD, 1.28, 5.12, -0.63, -0.59, 1.16, 1.20)               # 护栏中横杆
-    # 低拱在下层：净高 0.44（楣底 0.44、顶 0.56），后拱脚延至背柱 1.15 封实后绕通道
-    b.box("M_xm3d_stone_dark", 2.80, 2.92, 0.55, 1.15, 0.0, 0.84)
-    b.box("M_xm3d_stone_dark", 3.48, 3.60, 0.55, 1.15, 0.0, 0.84)
-    b.box("M_xm3d_stone", 2.80, 3.60, -0.58, 1.15, 0.44, 0.56)
-    # 城墙 512–600：y0.96 以上，下面 0–0.96 贯通（不加热断端板）
-    b.box("M_xm3d_stone", 5.12, 6.00, -1.42, 1.20, 0.96, 2.30)
-    # 墙根阶 700–820 到 0.64；平台 820–940 顶 0.64
+        b.box(DARK_STONE, px, px + 0.16, 1.19, 1.35, 0.0, 0.84)
+        # 柱础石墩
+        b.bevel_box(STONE, px - 0.03, px + 0.19, 1.16, 1.38, 0.0, 0.10, bevel=0.02)
+
+    # 【方案 A 核心改造】前缘拆除 47cm 挡视野高木栅 -> 改为 9.5cm 明代石砌车档矮坎 + 两端矮石墩（0% 遮挡小满与红布车！）
+    for cx0, cx1 in ((1.42, 2.26), (2.32, 3.16), (3.22, 4.06), (4.12, 4.96)):
+        b.taper_box(STONE, cx0, cx1, -0.62, -0.55, 0.96, 1.055,
+                    inset_x0=0.015, inset_x1=0.015, inset_d0=0.022, inset_d1=0.012)
+    # 车档嵌铁系绳环扣
+    for ix in (1.84, 2.74, 3.64, 4.54):
+        b.box(METAL, ix - 0.03, ix + 0.03, -0.625, -0.58, 0.985, 1.035)
+    # 台面最左/最右两端矮石望柱（避开板车与拉车区 x=2.8..4.6）
+    for bx0, bx1 in ((1.28, 1.38), (5.00, 5.10)):
+        b.bevel_box(DARK_STONE, bx0, bx1, -0.63, -0.54, 0.96, 1.17, bevel=0.018)
+        b.bevel_box(STONE, bx0 - 0.01, bx1 + 0.01, -0.64, -0.53, 1.17, 1.20, bevel=0.01)
+
+    # 将高通透木护栏移至台面【后缘】depth=1.18..1.24（完全在主角身后，保留明代栈台韵味且零遮挡）
+    for rx in (1.36, 2.12, 2.88, 3.64, 4.40, 5.02):
+        b.box(DARK_WOOD, rx, rx + 0.065, 1.18, 1.24, 0.96, 1.44)
+    b.bevel_box(WOOD, 1.30, 5.10, 1.17, 1.25, 1.39, 1.45, bevel=0.012)
+    b.box(DARK_WOOD, 1.32, 5.08, 1.19, 1.23, 1.17, 1.21)
+
+    # 上层板车轨道辙槽与空窝（x=4.32）暗铁限位块（视觉直观指引拉车落点）
+    b.box(DARK_WOOD, 2.62, 4.66, -0.18, -0.13, 0.96, 0.972)
+    b.box(DARK_WOOD, 2.62, 4.66,  0.13,  0.18, 0.96, 0.972)
+    b.bevel_box(METAL, 4.10, 4.17, -0.22, 0.22, 0.96, 1.005, bevel=0.012)
+    b.bevel_box(METAL, 4.47, 4.54, -0.22, 0.22, 0.96, 1.005, bevel=0.012)
+
+    # 6. 下层低拱 280–360（前唇后缩至 depth=-0.34，大幅暴露铁栓与蹲姿小满，同时保真 (320, -32) {0,44,56} 探针）
+    b.box(DARK_STONE, 2.80, 2.92, 0.55, 1.15, 0.0, 0.84)
+    b.box(DARK_STONE, 3.48, 3.60, 0.55, 1.15, 0.0, 0.84)
+    # 拱顶核心平板（x=2.80..3.60, d=-0.34..1.15, y=0.44..0.56）
+    b.box(STONE, 2.80, 3.60, -0.34, 1.15, 0.44, 0.56)
+    # 前口修饰弧形券眉与拱心石（位于 d=-0.39..-0.345，避开 d=-0.32 采样点；底沿不低于 0.42 零遮挡蹲姿小满头顶）
+    b.arch_ring(DARK_STONE, 2.76, 3.64, -0.39, -0.345, 0.42, 0.47, 0.58, segs=6)
+    b.bevel_box(STONE, 3.14, 3.26, -0.40, -0.345, 0.48, 0.60, bevel=0.014)  # 拱心石
+
+    # 7. 台面右端城墙 512–600（前缘从 depth=-1.42 回缩至 -0.58 与台面齐平，告别悬空黑铡刀！）
+    b.bevel_box(STONE, 5.12, 6.00, -0.58, 1.20, 0.96, 2.28, bevel=0.03)
+    b.bevel_box(DARK_STONE, 5.09, 6.03, -0.61, 1.23, 0.94, 1.04, bevel=0.02)  # 腰线挑檐
+    b.bevel_box(DARK_STONE, 5.09, 6.03, -0.61, 1.23, 2.26, 2.35, bevel=0.02)  # 墙顶压砖
+    for md in (-0.48, 0.08, 0.64):
+        b.bevel_box(STONE, 5.18, 5.94, md, md + 0.38, 2.35, 2.64, bevel=0.02)
+    # 城墙下方后侧砖墩支撑（位于可走带之外 depth=0.95..1.28，消除悬空失重感）
+    b.box(DARK_STONE, 5.14, 5.98, 0.95, 1.28, 0.0, 0.96)
+    b.arch_ring(DARK_STONE, 5.12, 6.00, -0.58, 0.95, 0.80, 0.96, 1.02, segs=4)
+
+    # 8. 右段墙根石阶 700–820 & 平台 820–940（顶高 0.64，近侧做倒角阶梯收边）
     for x0, x1, h in [(7.30, 7.60, 0.64 / 3), (7.60, 7.90, 0.64 * 2 / 3), (7.90, 8.20, 0.64)]:
-        b.box("M_xm3d_stone", x0, x1, -0.75, 0.75, 0.0, h)
-    b.box("M_xm3d_stone", 8.20, 9.40, -1.30, 1.30, 0.0, 0.64)
-    b.box("M_xm3d_stone_dark", 12.00, 12.40, -1.42, 1.15, 0.0, 1.40)
+        b.bevel_box(STONE, x0, x1, -0.75, 0.75, 0.0, h, bevel=0.018)
+    b.bevel_box(STONE, 8.20, 9.40, -1.06, 1.30, 0.0, 0.64, bevel=0.028)
+    # 平台前坡脚台阶收边（避免厚黑垂直面直撞屏底）
+    b.taper_box(DARK_STONE, 8.20, 9.40, -1.26, -1.04, 0.0, 0.28,
+                inset_x0=0.04, inset_x1=0.04, y1_front=0.08, y1_back=0.28)
+
+    # 9. 右尽头端墙 1200–1240（前低后高退台）
+    b.taper_box(DARK_STONE, 12.00, 12.40, -1.42, -0.42, 0.0, 1.40, y1_front=0.42, y1_back=1.40)
+    b.bevel_box(DARK_STONE, 12.00, 12.40, -0.42, 1.15, 0.0, 1.40, bevel=0.025)
 
 
-def anchors_village(b):
-    # 院坪铺至前墙缘 -1.35，其前设低矮石路沿与略暗外巷地坪自然收边，无莫名空气墙
-    b.box("M_xm3d_earth", 0.0, 7.2, -1.36, 2.0, -0.10, 0.0)
-    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.42, -1.35, -0.10, 0.035)     # 前院石路沿
-    b.box("M_xm3d_earth", 0.0, 7.2, -2.0, -1.42, -0.14, -0.05)           # 院外低巷地坪
-    b.box("M_xm3d_earth", 2.72, 3.04, -0.5, 0.5, -0.06, -0.02)           # 软土
-    b.box("M_xm3d_stone", 6.08, 7.20, -0.9, 0.9, 0.0, 0.02)              # 砖地
-    b.box("M_xm3d_wood", 3.04, 4.16, -0.42, 0.42, 0.44, 0.50)            # 桌面 44（桌前/桌后可自由绕行）
-    for lx in (3.10, 4.02):
-        for ld in (-0.34, 0.26):
-            b.box("M_xm3d_wood_dark", lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.44)
-    b.box("M_xm3d_wood_dark", 0.96, 1.28, -0.44, 0.44, 0.0, 0.48)        # 瓶架
-    b.box("M_xm3d_wood", 0.96, 1.28, -0.44, 0.44, 0.48, 0.52)
-    b.cyl("M_xm3d_metal", 5.48, 0.18, 0.19, 0.0, 0.10, 10)               # 铁盆
-    for a, c in ((0.0, 3.4), (4.4, 6.4)):
-        b.box("M_xm3d_plaster", a, c, 1.05, 1.35, 0.0, 2.20)
-        b.box("M_xm3d_stone_dark", a, c, 1.03, 1.37, 0.0, 0.28)
-    # 补合后院两处墙豁口（矮残墙 + 木栅），让远侧 depth=+95 边界实体可见
-    for a, c in ((3.4, 4.4), (6.4, 7.0)):
-        b.box("M_xm3d_stone_dark", a, c, 1.05, 1.26, 0.0, 0.52)
-        b.box(DARK_WOOD, a, c, 1.10, 1.18, 0.52, 1.02)
-    b.box("M_xm3d_plaster", 0.0, 0.30, -1.35, 1.35, 0.0, 2.20)
-    b.box("M_xm3d_plaster", 7.00, 7.20, -1.35, 1.35, 0.0, 2.20)
-    b.box("M_xm3d_wood_dark", 6.40, 7.20, 1.00, 1.40, 1.20, 1.36)
-    # 暗渠口 560–640：蹲下才能钻过去（与 stepVillage 的蹲姿切房同源）
-    b.box("M_xm3d_stone_dark", 5.56, 5.64, 0.30, 0.95, 0.0, 0.56)        # 左壁
-    b.box("M_xm3d_stone_dark", 6.36, 6.44, 0.30, 0.95, 0.0, 0.56)        # 右壁
-    b.box("M_xm3d_stone", 5.56, 6.44, 0.30, 0.95, 0.44, 0.56)            # 矮楣（净高 0.44）
-    b.box("M_xm3d_earth", 5.64, 6.36, 0.30, 0.95, -0.08, 0.0)            # 渠底
-    b.box("M_xm3d_void", 5.64, 6.36, 0.90, 0.95, 0.0, 0.44)              # 洞内暗
-    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.0, 0.06)             # 口沿底
-    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.50, 0.56)            # 口沿顶
-
-
-def anchors_forest(b):
-    b.box("M_xm3d_earth", 0.0, 7.00, -2.2, 2.2, -0.12, 0.0)
-    b.box("M_xm3d_earth", 7.90, 11.50, -2.2, 2.2, -0.12, 0.0)
-    b.box("M_xm3d_earth", 12.60, 16.0, -2.2, 2.2, -0.12, 0.0)
-    # 前景林径腐木路沿（低矮不遮挡，自然收住 depth=-140 前边界）
-    for x0, x1 in ((0.0, 6.95), (7.95, 11.42), (12.68, 16.0)):
-        b.box(DARK_WOOD, x0, x1, -1.52, -1.44, -0.04, 0.055)
-    b.cyl("M_xm3d_wood_dark", 3.02, 0.68, 0.16, 0.0, 0.44, 8)
-    b.cyl("M_xm3d_wood_dark", 3.78, 0.68, 0.16, 0.0, 0.44, 8)
-    b.box("M_xm3d_wood_dark", 3.00, 3.80, -0.30, 0.72, 0.44, 0.54)
-    b.box("M_xm3d_stone_dark", 7.00, 7.90, -0.50, 0.50, -0.18, -0.10)  # 渠槽
-    b.box("M_xm3d_metal", 7.00, 7.90, -0.50, 0.50, -0.10, 0.0)  # 旧渠水面与碰撞平齐
-    b.box("M_xm3d_stone", 6.92, 7.00, -0.55, 0.55, -0.10, 0.06)        # 渠沿
-    b.box("M_xm3d_stone", 7.90, 7.98, -0.55, 0.55, -0.10, 0.06)
-    b.box("M_xm3d_earth", 5.20, 6.40, -0.90, 0.90, 0.0, 0.22)
-    b.box("M_xm3d_stone", 9.80, 11.00, -0.90, 0.90, 0.0, 0.22)
-    b.box("M_xm3d_stone_dark", 11.50, 12.60, -1.10, 1.10, -0.20, -0.10)  # 湾槽
-    b.box("M_xm3d_metal", 11.50, 12.60, -1.10, 1.10, -0.10, 0.0)  # 溪湾水面与碰撞平齐
-    b.box("M_xm3d_stone_dark", 11.40, 11.52, -1.15, 1.15, -0.10, 0.10)   # 岸
-    b.box("M_xm3d_stone_dark", 12.58, 12.70, -1.15, 1.15, -0.10, 0.12)
-    b.box("M_xm3d_stone_dark", 12.18, 12.30, 0.58, 0.92, -0.10, 0.34)    # 石灯座（水中）
-    b.box("M_xm3d_metal", 12.15, 12.33, 0.60, 0.90, 0.34, 0.48)          # 灯罩
-    b.box("M_xm3d_metal", 11.62, 12.42, 0.30, 0.95, -0.02, 0.01)         # 水中灯影（浮在水面上）
-    b.box("M_xm3d_void", 14.5, 16.0, 1.55, 2.10, 0.0, 2.40)
-    # 水带只占地面中央。岸面接在水面边界，沿用相邻林地的厚度和完整纵深。
-    for x0, x1, water_half_depth in ((7.00, 7.90, 0.50), (11.50, 12.60, 1.10)):
-        b.box("M_xm3d_earth", x0, x1, -2.2, -water_half_depth, -0.12, 0.0)
-        b.box("M_xm3d_earth", x0, x1, water_half_depth, 2.2, -0.12, 0.0)
-
-
-def anchors_tower(b):
-    # 望楼门廊石坪与值夜室暖木地面同齐 y=0.0（零叠面、零 Z-fighting），前侧剖面石沿 -1.16 下沉作台阶落差
-    b.box("M_xm3d_stone", 0.0, 4.72, -1.16, 1.9, -0.10, 0.0)
-    b.box("M_xm3d_wood_dark", 4.72, 7.00, -1.16, 1.20, -0.10, 0.0)
-    b.box("M_xm3d_stone", 4.72, 7.00, 1.20, 1.9, -0.10, 0.0)
-    b.box("M_xm3d_stone", 7.00, 7.2, -1.16, 1.9, -0.10, 0.0)
-    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.22, -1.16, -0.14, 0.025)
-    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.9, -1.22, -0.18, -0.08)
-    # 塔身左厚墙（前缘剖开收到 depth=0.22，保证 3/4 过肩叩门镜头清晰看到小满与整扇大门）
-    b.box("M_xm3d_stone_dark", 1.80, 4.00, 0.22, 1.25, 0.0, 2.25)
-    # 门廊顶石楣与深色木过梁（跨过可走带 depth=-0.55..1.25，净高 1.12 供人物与大门通行）
-    b.box("M_xm3d_stone", 4.00, 4.90, -0.55, 1.25, 1.14, 1.46)
-    b.box("M_xm3d_wood_dark", 4.28, 4.72, -0.52, 0.56, 1.10, 1.16)
-    # 实体 3D 门框与门槛（门扇铰链在后侧门柱 x=4.48, depth=0.42 即 z=-0.42，向室内 +X 平开 96°；前侧完全剖空不遮挡过肩运镜）
-    b.box("M_xm3d_stone_dark", 4.30, 4.70, 0.46, 1.25, 0.0, 2.15)
-    b.box("M_xm3d_wood_dark", 4.34, 4.66, 0.40, 0.48, 0.0, 1.14)
-    b.box("M_xm3d_stone", 4.32, 4.68, -0.46, 0.44, 0.0, 0.025)          # 磨旧石门槛
-    # 塔身右墙
-    b.box("M_xm3d_stone_dark", 7.00, 7.20, -0.85, 1.55, 0.0, 2.25)
-    # 值夜室背墙：在西窗 x=6.45..6.95, y=0.92..1.72 真实开孔，透出背后月夜 3D 山峦与天幕！
-    b.box("M_xm3d_stone_dark", 4.90, 6.45, 1.20, 1.55, 0.0, 2.10)
-    b.box("M_xm3d_stone_dark", 6.45, 7.00, 1.20, 1.55, 0.0, 0.92)       # 西窗下窗肚墙
-    b.box("M_xm3d_stone_dark", 6.45, 7.00, 1.20, 1.55, 1.72, 2.10)      # 西窗上墙
-    # 值夜桌：collider 高 32（严格保留 5.60..6.50, d=-0.42..0.42, y=0.27..0.32）
-    b.box("M_xm3d_wood", 5.60, 6.50, -0.42, 0.42, 0.27, 0.32)
-    for lx in (5.66, 6.34):
-        for ld in (-0.32, 0.24):
-            b.box("M_xm3d_wood_dark", lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.27)
-    # 桌面底围挡横枨（增加明代条案厚重感，避开 (605, 0) 采样线）
-    b.box("M_xm3d_wood_dark", 5.74, 6.34, 0.24, 0.30, 0.18, 0.27)
-    b.box("M_xm3d_wood_dark", 5.74, 6.34, -0.30, -0.24, 0.18, 0.27)
-    # 西窗实木深窗台（y=0.95 承托 3D 暖灯 lantern.glb）+ 镂空明式窗棂（外置 d=1.48..1.55 透景）
-    b.box("M_xm3d_wood", 6.40, 7.00, 1.04, 1.58, 0.88, 0.95)            # 宽木窗台
-    b.box("M_xm3d_wood_dark", 6.43, 6.48, 1.46, 1.55, 0.95, 1.74)       # 左窗框
-    b.box("M_xm3d_wood_dark", 6.94, 6.99, 1.46, 1.55, 0.95, 1.74)       # 右窗框
-    b.box("M_xm3d_wood_dark", 6.43, 6.99, 1.46, 1.55, 1.69, 1.74)       # 顶窗框
-    b.box("M_xm3d_wood_dark", 6.69, 6.73, 1.48, 1.54, 0.95, 1.70)       # 中竖棂
-    b.box("M_xm3d_wood_dark", 6.46, 6.96, 1.48, 1.54, 1.24, 1.27)       # 下横棂
-    b.box("M_xm3d_wood_dark", 6.46, 6.96, 1.48, 1.54, 1.49, 1.52)       # 上横棂
-    # 后侧石梯（收在西窗左侧 4.95..6.25，不遮挡开孔西窗）
-    for i in range(5):
-        x0 = 4.95 + i * 0.25
-        b.box("M_xm3d_stone", x0, x0 + 0.25, 1.56, 2.08, 0.0, 0.18 + i * 0.18)
-
-
-def anchors_gate(b):
-    """城门风台（GATE_ROOM：doorX=860, threshold=874, waitX=960, exitX=1020）：明代城门拱券、护城河石阶、悬挑木栈道。"""
-    # 城内石板道 0..8.60 与城外风台基础 8.60..12.60
-    b.box("M_xm3d_stone", 0.0, 8.62, -1.60, 1.60, -0.10, 0.0)
-    b.box("M_xm3d_stone", 8.62, 12.60, -0.72, 0.52, -0.12, 0.0)
-    b.box("M_xm3d_stone_dark", 8.58, 8.86, -0.52, 0.52, 0.0, 0.03)      # 城门厚石门槛（874）
-    # 城内街垒与绞盘底座（供 0s 初帧平视角过渡衔接）
-    b.box("M_xm3d_stone_dark", 5.20, 6.00, -0.30, 0.70, 0.0, 0.44)
-    # 城门厚砖城台（x=8.15..8.78）：后侧实体墙墩 + 上方拱门洞楣 + 垛口（前侧剖空露出重型铁钉城门与贴耳小满）
-    b.box("M_xm3d_stone_dark", 8.15, 8.78, 0.50, 2.40, 0.0, 2.75)       # 后侧城门墙墩
-    b.box("M_xm3d_stone", 8.15, 8.78, 0.46, 2.44, 2.75, 2.86)           # 城墙压顶
-    # 城门巨型木石过梁（净高 1.58m，留出 0..1.58, d=-0.50..0.50 给动态城门扇 gate_door.glb）
-    b.box("M_xm3d_stone", 8.10, 8.84, -0.56, 2.40, 1.58, 2.75)
-    b.box("M_xm3d_wood_dark", 8.16, 8.76, -0.54, 0.54, 1.52, 1.60)      # 门洞大木门额
-    # 城墙垛口（merlons）
-    for d0 in (-0.42, 0.24, 0.90, 1.56):
-        b.box("M_xm3d_stone", 8.20, 8.74, d0, d0 + 0.42, 2.86, 3.18)
-    # 前景悬挑木栈道（x=9.20..12.30）：12s 透视展开时越过下沉石阶，营造强烈 3D 纵深层次
-    b.box("M_xm3d_wood_dark", 9.18, 12.32, -0.68, -0.54, -0.10, -0.01)  # 前纵梁
-    b.box("M_xm3d_wood_dark", 9.18, 12.32, 0.16, 0.30, -0.10, -0.01)    # 后纵梁
-    for i in range(13):
-        px0 = 9.24 + i * 0.235
-        b.box("M_xm3d_wood", px0, px0 + 0.195, -0.70, 0.34, -0.015, 0.018)
-    # 栈道木桩与系红布右柱（x=10.35 为高柱，挂迎风飘动的 3D 红布 gate_cloth.glb，18..24s 清晰入镜）
-    for px in (9.40, 10.35, 11.20, 12.05):
-        tall = (px == 10.35)
-        b.cyl("M_xm3d_wood_dark", px, -0.58, 0.055, -0.68, 0.72 if tall else 0.46)
-        b.cyl("M_xm3d_wood", px, -0.58, 0.072, 0.66 if tall else 0.40, 0.71 if tall else 0.45)
-    # 后排通往护城河的 5 级下沉石阶（d=0.52..1.90, y=-0.06..-0.66）
-    for s in range(5):
-        sd0 = 0.52 + s * 0.27
-        sy1 = -0.06 - s * 0.12
-        b.box("M_xm3d_stone_dark" if s % 2 else "M_xm3d_stone", 9.55, 12.10, sd0, sd0 + 0.28, sy1 - 0.14, sy1)
-    # 护城河深暗水面延展至整个木栈道下方与远岸（杜绝栈道底部的灰空）
-    b.box("M_xm3d_metal", 8.40, 16.00, -1.80, 4.80, -0.78, -0.64)
-
-
-ANCHORS = {"outside": anchors_outside, "village": anchors_village,
-           "forest": anchors_forest, "tower": anchors_tower, "gate": anchors_gate}
-
-
-def outside_backdrop(b):
-    """水门之后的巡墙道。远垛沿高处的城头分段，近侧留出板车轮廓。"""
-    for left, right, top in ((0, 4.75, 2.15), (6.35, 9.70, 1.72), (10.25, 12.4, 1.48)):
-        b.box(STONE, left, right, 1.70, 2.08, 0, top)
-        b.box(DARK_STONE, left, right, 1.64, 2.12, top, top + 0.09)
+def outside_backdrop(b: RoomBatch):
+    """水门之后的巡墙道与远垛，加挑檐层次和系缆桩。"""
+    for left, right, top in ((0.0, 4.75, 2.12), (6.35, 9.70, 1.72), (10.25, 12.40, 1.48)):
+        b.box(STONE, left, right, 1.70, 2.08, 0.0, top)
+        b.box(DARK_STONE, left, right, 1.66, 2.10, 0.0, 0.26)  # 墙脚基座
+        b.bevel_box(DARK_STONE, left - 0.02, right + 0.02, 1.63, 2.13, top, top + 0.10, bevel=0.02)
         x = left + 0.14
         while x + 0.43 < right:
-            b.box(STONE, x, x + 0.43, 1.70, 1.97, top + 0.09, top + 0.40)
+            b.bevel_box(STONE, x, x + 0.43, 1.70, 1.97, top + 0.10, top + 0.42, bevel=0.02)
             x += 0.82
-    # 河岸旧系缆桩；桩头有短木帽，退到路外。
+    # 河岸旧系缆桩（退在路后）
     for x in (6.23, 9.84, 10.31):
-        b.cyl(WOOD, x, 0.98, 0.075, 0, 0.48)
-        b.cyl(DARK_WOOD, x, 0.98, 0.095, 0.40, 0.45)
+        b.cyl(WOOD, x, 1.02, 0.075, 0.0, 0.48)
+        b.cyl(DARK_WOOD, x, 1.02, 0.095, 0.41, 0.46)
+    # 远侧点缀两株耐寒城根矮松（丰富剪影）
+    b.pine_tree(10.00, 2.55, 2.15, lean=-0.12, seed=41)
+    b.pine_tree(11.85, 2.45, 2.35, lean=0.14, seed=42)
 
 
-def village_backdrop(b):
-    """桌后的空院：矮墙压瓦、晾架和封起的木窗，暗渠口周围留白。"""
-    for left, right in ((0.12, 3.35), (4.43, 6.36)):
-        b.box(DARK_STONE, left, right, 0.99, 1.39, 2.18, 2.26)
-    # 闭合的双扇木窗嵌在院墙前缘。
-    for cx in (1.78, 5.03):
-        b.box(DARK_WOOD, cx - 0.36, cx + 0.36, 0.97, 1.04, 1.02, 1.68)
+# ==================================================================== 2. Village (空村 · 桌下与拾荒者)
+
+def anchors_village(b: RoomBatch):
+    """空村：真实裁口显露软土区 + 亮青砖硬地 + 嵌墙石拱暗渠 + 镂空木栅豁口 + 退台残垣。"""
+    # 1. 院坪地面（按软土 2.72..3.04 与硬砖 6.08..7.20 严格分区，零重叠、零 Z-fighting！）
+    # 软土左侧 0..2.72
+    b.box(EARTH, 0.0, 2.72, -1.36, -0.62, -0.10, 0.0)
+    b.box(TRAIL, 0.0, 2.72, -0.62,  0.72, -0.10, 0.0)
+    b.box(EARTH, 0.0, 2.72,  0.72,  2.00, -0.10, 0.0)
+    # 软土段 2.72..3.04（真翻松深褐软土区，明确可见无声落点！）
+    b.box(EARTH,     2.72, 3.04, -1.36, -0.55, -0.10, 0.0)
+    b.box(SOFT_SOIL, 2.72, 3.04, -0.55,  0.55, -0.10, 0.0)
+    b.box(EARTH,     2.72, 3.04,  0.55,  2.00, -0.10, 0.0)
+    # 软土周边微凸松土小埂（自然标记软土范围，高度仅 2.5cm 零遮挡）
+    for sx, sd, sr in ((2.78, -0.46, 0.09), (2.98, 0.42, 0.10), (2.82, 0.36, 0.08), (2.96, -0.38, 0.08)):
+        b.boulder(SOFT_SOIL, sx, sd, -0.01, sr, sr * 0.85, 0.032, seed=int(sx * 100 + sd * 50), seg=6)
+    # 软土右侧至硬砖 3.04..6.08
+    b.box(EARTH, 3.04, 6.08, -1.36, -0.62, -0.10, 0.0)
+    b.box(TRAIL, 3.04, 6.08, -0.62,  0.72, -0.10, 0.0)
+    b.box(EARTH, 3.04, 6.08,  0.72,  2.00, -0.10, 0.0)
+    # 硬砖区下方及外沿 6.08..7.20
+    b.box(EARTH, 6.08, 7.20, -1.36, -0.90, -0.10, 0.0)
+    b.box(EARTH, 6.08, 7.20, -0.90,  0.90, -0.10, 0.0)
+    b.box(EARTH, 6.08, 7.20,  0.90,  2.00, -0.10, 0.0)
+    # 明亮青灰硬砖地 6.08..7.20（清晰对比周围泥坪，提示投瓶脆响！）
+    b.bevel_box(STONE, 6.08, 7.20, -0.90, 0.90, 0.0, 0.024, bevel=0.012)
+
+    # 前院石路沿与院外低巷
+    b.bevel_box(DARK_STONE, 0.0, 7.20, -1.43, -1.35, -0.10, 0.04, bevel=0.014)
+    b.box(EARTH, 0.0, 7.20, -2.10, -1.43, -0.14, -0.05)
+
+    # 2. 核心木桌 3.04..4.16（桌下净高 0.44，顶 0.50，对齐 (360, 0) {0,44,50} 探针）
+    b.bevel_box(WOOD, 3.04, 4.16, -0.42, 0.42, 0.44, 0.50, bevel=0.012)
+    for lx in (3.10, 4.02):
+        for ld in (-0.34, 0.26):
+            b.box(DARK_WOOD, lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.44)
+    # 桌底侧枨（仅在左右短边，不挡桌前窥视视线）
+    b.box(DARK_WOOD, 3.12, 3.18, -0.26, 0.26, 0.36, 0.43)
+    b.box(DARK_WOOD, 4.02, 4.08, -0.26, 0.26, 0.36, 0.43)
+
+    # 3. 左侧瓶架（0.96..1.28, top=0.52，对齐 (108..117, -5..5) {52} 探针）
+    b.box(DARK_WOOD, 0.98, 1.26, -0.42, 0.42, 0.0, 0.48)
+    b.bevel_box(WOOD, 0.96, 1.28, -0.44, 0.44, 0.48, 0.52, bevel=0.01)
+    # 瓶架横档与格架细节
+    b.box(WOOD, 0.95, 1.29, -0.43, 0.43, 0.24, 0.27)
+
+    # 4. 铁盆底座圆盘（实体铁盆由运行时 basin.glb 渲染，保留低矮石垫基座）
+    b.cyl(METAL, 5.48, 0.18, 0.19, 0.0, 0.10, 10)
+
+    # 5. 后院实体青砖抹灰墙（在暗渠 5.56..6.44 下方真实开口，上方砖墙承托，让暗渠与院墙浑然一体！）
+    # 墙段 A: 0..3.40
+    b.box(PLASTER,    0.0, 3.40, 1.05, 1.35, 0.28, 2.20)
+    b.box(DARK_STONE, 0.0, 3.40, 1.03, 1.37, 0.0,  0.28)
+    # 墙段 B: 4.40..5.56（暗渠左侧）
+    b.box(PLASTER,    4.40, 5.56, 1.05, 1.35, 0.28, 2.20)
+    b.box(DARK_STONE, 4.40, 5.56, 1.03, 1.37, 0.0,  0.28)
+    # 墙段 C: 暗渠上方墙体 5.56..6.44（y=0.56..2.20，使暗渠真实嵌于墙根而非独立蓝箱子！）
+    b.box(PLASTER,    5.56, 6.44, 1.05, 1.35, 0.56, 2.20)
+
+    # 后院两处豁口（3.4..4.4、6.4..7.0）：残砖矮墙 + 透景稀疏明式木栅（透出远山夜色）
+    for a, c in ((3.40, 4.40), (6.44, 7.00)):
+        b.bevel_box(DARK_STONE, a, c, 1.05, 1.28, 0.0, 0.48, bevel=0.02)
+        b.box(WOOD, a, c, 1.12, 1.18, 0.94, 0.99)   # 木栅横梁
+        px = a + 0.08
+        while px + 0.05 < c:
+            b.box(DARK_WOOD, px, px + 0.05, 1.12, 1.18, 0.48, 1.04)
+            px += 0.18
+
+    # 左右封墙（近侧做阶梯残垣退台，告别压迫感大斜面）
+    b.taper_box(PLASTER, 0.0, 0.30, -1.35, -0.35, 0.0, 2.20, y1_front=0.68, y1_back=1.85)
+    b.box(PLASTER, 0.0, 0.30, -0.35, 1.35, 0.0, 2.20)
+    b.taper_box(PLASTER, 7.00, 7.20, -1.35, -0.35, 0.0, 2.20, y1_front=0.68, y1_back=1.85)
+    b.box(PLASTER, 7.00, 7.20, -0.35, 1.35, 0.0, 2.20)
+    b.box(DARK_WOOD, 6.40, 7.20, 1.00, 1.40, 1.20, 1.36)
+
+    # 6. 嵌墙式排水暗渠口 560–640（向后伸入墙体至 depth=1.35，弧券门额 + 残铁栅，对齐 (600, 36) {0,44,56}）
+    b.box(DARK_STONE, 5.56, 5.64, 0.30, 1.35, 0.0, 0.56)        # 左石壁
+    b.box(DARK_STONE, 6.36, 6.44, 0.30, 1.35, 0.0, 0.56)        # 右石壁
+    b.box(STONE,      5.56, 6.44, 0.30, 1.35, 0.44, 0.56)       # 矮楣平板（净高 0.44）
+    b.arch_ring(DARK_STONE, 5.54, 6.46, 0.26, 0.33, 0.34, 0.45, 0.59, segs=6)  # 拱券门环
+    b.box(WATER,      5.64, 6.36, 0.30, 1.28, -0.06, -0.01)     # 渠底浅暗水流
+    b.box(VOID,       5.64, 6.36, 1.24, 1.35, 0.0, 0.44)        # 深洞背影
+    # 渠口顶部残断铁栅齿（一眼识别排水暗渠）
+    b.box(METAL, 5.60, 6.40, 0.28, 0.32, 0.48, 0.53)
+    for gx in (5.74, 5.92, 6.10, 6.26):
+        b.box(METAL, gx, gx + 0.025, 0.28, 0.31, 0.39, 0.49)
+
+
+def village_backdrop(b: RoomBatch):
+    """空村后景：斜坡明代灰瓦压顶、雕框木窗、错位木晾架（避开桌腿重叠）与院外夜松。"""
+    for left, right in ((0.06, 3.42), (4.38, 6.46)):
+        # 坡顶瓦檐
+        b.taper_box(DARK_STONE, left, right, 0.95, 1.44, 2.18, 2.34,
+                    inset_d0=0.20, inset_d1=0.20)
+    # 闭合双扇木窗（带外凸石窗台与雕框）
+    for cx in (1.72, 5.02):
+        b.bevel_box(STONE, cx - 0.40, cx + 0.40, 0.94, 1.06, 0.96, 1.03, bevel=0.015)  # 窗台
+        b.box(DARK_WOOD, cx - 0.36, cx + 0.36, 0.97, 1.05, 1.03, 1.68)
         for side in (-1, 1):
             x = cx + side * 0.16
             b.box(WOOD, x - 0.14, x + 0.14, 0.94, 0.98, 1.06, 1.64)
             for y in (1.14, 1.52):
                 b.box(DARK_WOOD, x - 0.12, x + 0.12, 0.925, 0.95, y, y + 0.035)
-    for x in (2.22, 3.05):
-        b.cyl(DARK_WOOD, x, 0.75, 0.042, 0, 0.98)
-    b.box(WOOD, 2.16, 3.11, 0.72, 0.79, 0.90, 0.97)
+    # 晾架左移至 1.85..2.58（与 3.10 桌腿完全错开，剪影清爽）
+    for x in (1.88, 2.54):
+        b.cyl(DARK_WOOD, x, 0.82, 0.038, 0.0, 0.96)
+    b.box(WOOD, 1.82, 2.60, 0.79, 0.85, 0.89, 0.95)
+    # 院墙外两棵剪影老松（透过墙豁口可见，烘托空村荒凉纵深）
+    b.pine_tree(3.92, 2.40, 2.75, lean=-0.16, seed=51)
+    b.pine_tree(6.72, 2.55, 2.55, lean=0.14, seed=52)
 
 
-def forest_backdrop(b):
-    """双排枝干围出林路。旧渠与溪湾后方留空，便于看清水面和犬耳。"""
-    for x, depth, height, lean in (
-        (0.36, 1.32, 2.42, 0.10), (1.64, 1.92, 3.30, -0.14),
-        (2.54, 1.06, 1.84, 0.09), (4.30, 1.68, 2.76, -0.13),
-        (5.14, 1.30, 2.08, 0.08), (6.37, 2.05, 3.46, -0.13),
-        (8.75, 1.39, 2.58, 0.11), (9.42, 2.08, 3.03, 0.12),
-        (10.83, 1.56, 2.91, -0.17), (13.06, 1.65, 2.60, 0.12),
-        (14.44, 2.00, 3.14, -0.14), (15.68, 1.23, 2.30, 0.10),
+# ==================================================================== 3. Forest (北塔森林 · 野外全面重塑)
+
+def anchors_forest(b: RoomBatch):
+    """北塔森林：浅褐踩实林径 + 苍松盘根拱洞 + 阶梯苔岩矮台 + 贯通水系旧渠/溪湾 + 敞开远塔观景窗。"""
+    # 1. 林地三段地面：清晰拆分【中央踩实土径 TRAIL】与【两侧深苔林地 EARTH】，零重叠、顶齐 y=0.0！
+    for x0, x1 in ((0.0, 7.00), (7.90, 11.50), (12.60, 16.00)):
+        b.box(EARTH, x0, x1, -2.20, -0.52, -0.12, 0.0)
+        b.box(TRAIL, x0, x1, -0.52,  0.48, -0.12, 0.0)
+        b.box(EARTH, x0, x1,  0.48,  2.20, -0.12, 0.0)
+
+    # 沿林径零星点缀贴地踏脚青石板（避开所有精确采样点，高度仅 1.2cm 零遮挡）
+    for sx, sd, sw, sdp in (
+        (1.45, -0.05, 0.28, 0.22), (2.05, 0.14, 0.24, 0.20), (4.25, -0.10, 0.30, 0.24),
+        (4.82,  0.12, 0.26, 0.20), (8.40, -0.04, 0.28, 0.22), (9.15,  0.10, 0.26, 0.22),
+        (13.10, -0.06, 0.32, 0.24), (13.78, 0.08, 0.30, 0.24), (14.42, -0.02, 0.34, 0.26),
     ):
-        girth = height * 0.055
-        b.cyl(DARK_WOOD, x, depth, girth * 1.38, 0, height * 0.56, 7, lean, girth * 0.76)
-        b.cyl(DARK_WOOD, x + lean, depth, girth * 0.76, height * 0.56, height, 7, lean, 0.025)
-        for side, start, reach in ((-1, 0.42, 0.28), (1, 0.58, 0.22)):
-            branch_x = x + lean * start / 0.56
-            span = side * height * reach
-            b.cyl(DARK_WOOD, branch_x, depth, girth * 0.43, height * start,
-                  height * (start + 0.23), 6, span, 0.025)
-            b.cyl("M_xm3d_earth", branch_x + span * 0.76, depth, height * 0.18,
-                  height * (start + 0.18), height * (start + 0.39), 7, span * 0.15, 0.045)
-        b.cyl("M_xm3d_earth", x + lean * 2, depth, height * 0.15, height * 0.83,
-              height * 1.20, 7, lean, 0.025)
+        b.bevel_box(MOSS_ROCK, sx - sw * 0.5, sx + sw * 0.5, sd - sdp * 0.5, sd + sdp * 0.5,
+                    -0.02, 0.012, bevel=0.008)
+
+    # 近侧自然林缘界标（移除笔直铁轨木条 -> 改为错落低矮苔石与半朽残桩，全部 <= 11cm 零遮挡！）
+    fg_rocks = [
+        (0.65, -1.52, 0.26, 0.16, 0.09), (1.85, -1.56, 0.22, 0.14, 0.08),
+        (3.15, -1.50, 0.30, 0.15, 0.10), (4.65, -1.55, 0.25, 0.14, 0.085),
+        (6.20, -1.52, 0.28, 0.16, 0.095), (8.55, -1.54, 0.26, 0.15, 0.09),
+        (10.10, -1.52, 0.32, 0.16, 0.10), (13.25, -1.52, 0.28, 0.15, 0.095),
+        (14.70, -1.55, 0.30, 0.16, 0.10),
+    ]
+    for ri, (rx, rd, rw, rdp, rh) in enumerate(fg_rocks):
+        b.boulder(MOSS_ROCK if ri % 2 == 0 else BARK, rx, rd, -0.03, rw, rdp, rh, seed=90 + ri * 11, seg=6)
+
+    # 2. 树根窄洞 3.00..3.80（彻底重塑为古松盘根拱门，前唇回缩至 depth=-0.18，遮挡从 42% 降至 < 4%！）
+    #    严格保持 (340, 0) 采样命中 {0, 44, 54}
+    b.box(BARK, 3.02, 3.78, -0.18, 0.72, 0.44, 0.54)  # 核心洞顶梁（净高 0.44、顶 0.54）
+    # 弧形树根前拱券（位于 d=-0.24..-0.185，避开 d=0 采样线，塑造鲜明盘根拱门轮廓）
+    b.arch_ring(BARK, 2.84, 3.96, -0.24, -0.185, 0.24, 0.45, 0.57, segs=6)
+    # 左右粗壮外展盘根腿（斜插入土，告别光溜直圆柱）
+    b.cyl(BARK, 2.82, 0.56, 0.19, -0.04, 0.48, seg=7, tip_dx=0.18, tip_dd=-0.04, tip_radius=0.13)
+    b.cyl(BARK, 3.98, 0.56, 0.19, -0.04, 0.48, seg=7, tip_dx=-0.18, tip_dd=-0.04, tip_radius=0.13)
+    b.cyl(BARK, 2.68, 0.20, 0.12, -0.04, 0.36, seg=6, tip_dx=0.26, tip_dd=0.22, tip_radius=0.07)
+    b.cyl(BARK, 4.12, 0.20, 0.12, -0.04, 0.36, seg=6, tip_dx=-0.26, tip_dd=0.22, tip_radius=0.07)
+    # 洞顶左右苔石土包与古树母干（避开正中 x=3.40, d=0 处 0.54 探针，母干立在后侧 d=1.08）
+    b.boulder(EARTH, 3.05, 0.42, 0.48, 0.28, 0.34, 0.18, seed=101, seg=7)
+    b.boulder(EARTH, 3.75, 0.44, 0.48, 0.28, 0.34, 0.19, seed=102, seg=7)
+    b.boulder(PINE,  3.12, 0.52, 0.58, 0.22, 0.24, 0.14, seed=103, seg=7)
+    b.boulder(PINE,  3.68, 0.54, 0.58, 0.20, 0.22, 0.13, seed=104, seg=7)
+    b.pine_tree(3.40, 1.12, 2.95, lean=0.12, seed=105)  # 盘根母古松
+
+    # 3. 两处林间矮台（5.20..6.40 土坡台 / 9.80..11.00 苔岩台，用 rock_mound 彻底替代尖锐水泥盒！）
+    b.rock_mound(TRAIL, EARTH, 5.20, 6.40, -0.90, 0.90, 0.22, skirt=0.20, seed=201, rocky=False)
+    b.rock_mound(MOSS_ROCK, DARK_STONE, 9.80, 11.00, -0.90, 0.90, 0.22, skirt=0.22, seed=202, rocky=True)
+
+    # 4. 旧渠 7.00..7.90（沿全纵深 -2.2..2.2 贯通流动，不再截成方浴缸！顶齐 y=0.0 满足 (745, 0) {0}）
+    b.box(DARK_STONE, 7.00, 7.90, -2.20, 2.20, -0.20, -0.10)
+    b.box(WATER,      7.00, 7.90, -2.20, 2.20, -0.10,  0.00)
+    # 破损明代青石旧渠岸沿（分段参差石块 + 远侧翘起残石板，极易与溪湾区分）
+    for bd0, bd1 in ((-1.45, -0.68), (-0.60, 0.22), (0.30, 1.18), (1.28, 2.05)):
+        b.bevel_box(STONE, 6.86, 7.01, bd0, bd1, -0.08, 0.065, bevel=0.018)
+        b.bevel_box(STONE, 7.89, 8.04, bd0 + 0.06, bd1 + 0.04, -0.08, 0.065, bevel=0.018)
+    # 远岸翘角旧石盖板（标志古水渠）
+    b.taper_box(STONE, 7.04, 7.46, 0.88, 1.32, 0.0, 0.16, y1_front=0.03, y1_back=0.16)
+
+    # 5. 溪湾 11.50..12.60（沿全纵深 -2.2..2.2 贯通流动，删除浮空金属方片！用自然苔石岸沿与水中灯座）
+    b.box(DARK_STONE, 11.50, 12.60, -2.20, 2.20, -0.22, -0.10)
+    b.box(WATER,      11.50, 12.60, -2.20, 2.20, -0.10,  0.00)
+    # 自然错落溪岸苔石（左右两岸）
+    creek_stones = [
+        (11.42, -1.25, 0.22, 0.24, 0.10), (11.45, -0.58, 0.20, 0.22, 0.09),
+        (11.44,  0.18, 0.22, 0.26, 0.11), (11.40,  0.88, 0.26, 0.28, 0.14),
+        (11.42,  1.58, 0.28, 0.30, 0.16),
+        (12.66, -1.18, 0.22, 0.24, 0.10), (12.65, -0.45, 0.20, 0.22, 0.095),
+        (12.66,  0.28, 0.24, 0.26, 0.11), (12.68,  0.96, 0.26, 0.28, 0.15),
+        (12.65,  1.65, 0.30, 0.30, 0.18),
+    ]
+    for ci, (cx_, cd_, rx, rd, ry) in enumerate(creek_stones):
+        b.boulder(MOSS_ROCK, cx_, cd_, -0.08, rx, rd, ry + 0.08, seed=300 + ci * 13, seg=7)
+
+    # 水中石灯座（12.18..12.30, d=0.58..0.92，配底层溪石礁盘与明代六角灯台）
+    b.boulder(MOSS_ROCK, 12.24, 0.75, -0.14, 0.22, 0.22, 0.18, seed=350, seg=7)
+    b.bevel_box(DARK_STONE, 12.16, 12.32, 0.66, 0.84, 0.02, 0.36, bevel=0.018)
+    b.bevel_box(STONE,      12.12, 12.36, 0.62, 0.88, 0.36, 0.45, bevel=0.02)
+    b.bevel_box(DARK_STONE, 12.14, 12.34, 0.64, 0.86, 0.45, 0.48, bevel=0.012)
+
+    # 6. 林缘右侧界石（彻底移除原 x=14.5..16.0 的纯黑 M_xm3d_void 巨碑！改为低矮溪岸山岩，敞开远塔视野！）
+    b.boulder(MOSS_ROCK, 15.72, -0.35, -0.04, 0.34, 0.42, 0.42, seed=401, seg=7)
+    b.boulder(MOSS_ROCK, 15.78,  0.48, -0.04, 0.38, 0.48, 0.56, seed=402, seg=7)
+    b.boulder(DARK_STONE, 15.65, 1.15, -0.04, 0.46, 0.52, 0.72, seed=403, seg=7)
 
 
-def tower_backdrop(b):
-    """望楼门廊的横梁、柱础和值夜室木架，西窗与交物桌留给 3D 运镜演出。"""
+def forest_backdrop(b: RoomBatch):
+    """双排苍松林带：在旧渠 (7.0..8.1) 与溪岸仰拍北塔窗口 (13.3..15.1) 刻意留出通透景窗！"""
+    # 前排中景古松（depth 1.30..1.90；注意 x=13.05 与 x=15.40 恰好作为溪岸拨枝 boughL/boughR 的真实依托树干！）
+    mid_pines = (
+        (0.45, 1.42, 2.55,  0.14, 11),
+        (1.95, 1.72, 2.95, -0.16, 12),
+        (4.55, 1.55, 2.72, -0.12, 13),
+        (5.95, 1.80, 3.05,  0.12, 14),
+        (8.65, 1.48, 2.68,  0.14, 15),
+        (10.55, 1.62, 2.92, -0.16, 16),
+        (12.74, 1.38, 2.85, -0.14, 17),   # 溪岸左框景苍松（外倾让出宽阔中景窗，承载左侧垂枝）
+        (15.66, 1.38, 2.92,  0.14, 18),   # 溪岸右框景苍松（外倾让出宽阔中景窗，13.0..15.4 完整无遮挡望北塔！）
+    )
+    for x, depth, h, lean, sd in mid_pines:
+        b.pine_tree(x, depth, h, lean=lean, seed=sd)
+
+    # 后排高松剪影（depth 2.55..3.15，避开 13.3..15.1 远塔视窗）
+    far_pines = (
+        (1.18, 2.75, 3.55,  0.15, 21),
+        (3.15, 2.90, 3.70, -0.18, 22),
+        (5.25, 2.65, 3.40,  0.12, 23),
+        (6.62, 2.95, 3.60, -0.14, 24),
+        (9.45, 2.80, 3.45,  0.16, 25),
+        (11.20, 2.95, 3.30, -0.15, 26),
+        (12.30, 2.85, 3.10, -0.12, 27),
+        (16.05, 2.60, 3.45, -0.14, 28),
+    )
+    for x, depth, h, lean, sd in far_pines:
+        b.pine_tree(x, depth, h, lean=lean, seed=sd)
+
+    # 后排林间错落苔石与倒木桩（丰富自然地貌细节）
+    for bx, bd, brx, brd, bry, sd in (
+        (0.95, 1.25, 0.34, 0.24, 0.26, 61),
+        (4.80, 1.28, 0.38, 0.26, 0.30, 62),
+        (8.95, 1.22, 0.36, 0.25, 0.28, 63),
+        (13.65, 1.85, 0.42, 0.28, 0.24, 64),
+        (14.65, 1.92, 0.38, 0.26, 0.22, 65),
+    ):
+        b.boulder(MOSS_ROCK, bx, bd, -0.04, brx, brd, bry, seed=sd, seg=7)
+
+
+# ==================================================================== 4. Tower (北塔 · 门廊与值夜室)
+
+def anchors_tower(b: RoomBatch):
+    """北塔：精修门廊檐楣（回缩至 depth=-0.22 消除悬空大灰块）+ 塔身石雕细节 + 开孔西窗。"""
+    # 1. 门廊石坪与值夜室暖木地板同齐 y=0.0（零 Z-fighting）
+    b.box(STONE,     0.0,  4.72, -1.16, 1.90, -0.10, 0.0)
+    b.box(DARK_WOOD, 4.72, 7.00, -1.16, 1.20, -0.10, 0.0)
+    b.box(STONE,     4.72, 7.00,  1.20, 1.90, -0.10, 0.0)
+    b.box(STONE,     7.00, 7.20, -1.16, 1.90, -0.10, 0.0)
+    b.bevel_box(DARK_STONE, 0.0, 7.20, -1.24, -1.16, -0.14, 0.028, bevel=0.012)
+    b.box(DARK_STONE, 0.0, 7.20, -1.90, -1.24, -0.18, -0.08)
+
+    # 2. 塔身左厚墙 1.80..4.00（增加条石基座、腰线、壁龛细节，告别单调大灰块）
+    b.box(DARK_STONE, 1.80, 4.00, 0.22, 1.25, 0.0, 2.25)
+    b.bevel_box(STONE, 1.76, 4.02, 0.16, 1.28, 0.0, 0.26, bevel=0.025)          # 条石基座
+    b.bevel_box(STONE, 1.76, 4.02, 0.17, 1.27, 1.12, 1.20, bevel=0.02)          # 水平腰线石带
+    b.bevel_box(STONE, 1.76, 4.02, 0.16, 1.28, 2.16, 2.28, bevel=0.025)         # 顶部挑檐
+    # 塔壁箭窗/石龛装饰（x=2.70..3.10）
+    b.box(VOID,  2.74, 3.06, 0.20, 0.25, 0.62, 1.02)
+    b.bevel_box(STONE, 2.66, 3.14, 0.17, 0.25, 0.56, 0.63, bevel=0.015)
+    b.bevel_box(STONE, 2.66, 3.14, 0.17, 0.25, 1.01, 1.09, bevel=0.015)
+
+    # 3. 门廊顶石楣与明代挑檐（前缘从 -0.55 回缩至 -0.24，配斜檐与斗拱托木，消除浮空灰砖感！）
+    b.bevel_box(STONE, 4.00, 4.90, -0.24, 1.25, 1.16, 1.38, bevel=0.022)
+    b.taper_box(DARK_STONE, 3.96, 4.94, -0.28, 1.28, 1.38, 1.48, inset_d0=0.14, inset_d1=0.06)
+    b.box(DARK_WOOD, 4.28, 4.72, -0.22, 0.56, 1.10, 1.16)
+    # 门廊斗拱托木
+    for tx in (4.06, 4.78):
+        b.box(WOOD, tx, tx + 0.08, -0.20, 0.42, 1.04, 1.16)
+
+    # 4. 实体 3D 门框与门槛
+    b.box(DARK_STONE, 4.30, 4.70, 0.46, 1.25, 0.0, 2.15)
+    b.box(DARK_WOOD,  4.34, 4.66, 0.40, 0.48, 0.0, 1.14)
+    b.bevel_box(STONE, 4.32, 4.68, -0.46, 0.44, 0.0, 0.025, bevel=0.008)
+
+    # 5. 塔身右墙（前缘略收至 -0.68，让西窗视线更开阔）
+    b.box(DARK_STONE, 7.00, 7.20, -0.68, 1.55, 0.0, 2.25)
+
+    # 6. 值夜室背墙与实体开孔西窗（x=6.45..6.95, y=0.92..1.72）
+    b.box(DARK_STONE, 4.90, 6.45, 1.20, 1.55, 0.0,  2.10)
+    b.box(DARK_STONE, 6.45, 7.00, 1.20, 1.55, 0.0,  0.92)
+    b.box(DARK_STONE, 6.45, 7.00, 1.20, 1.55, 1.72, 2.10)
+
+    # 7. 值夜桌（collider 高 32，严格保留 5.60..6.50, d=-0.42..0.42, y=0.27..0.32 满足 (605,0) {27,32}）
+    b.bevel_box(WOOD, 5.60, 6.50, -0.42, 0.42, 0.27, 0.32, bevel=0.01)
+    for lx in (5.66, 6.34):
+        for ld in (-0.32, 0.24):
+            b.box(DARK_WOOD, lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.27)
+    b.box(DARK_WOOD, 5.74, 6.34,  0.24,  0.30, 0.18, 0.27)
+    b.box(DARK_WOOD, 5.74, 6.34, -0.30, -0.24, 0.18, 0.27)
+
+    # 8. 西窗宽木窗台 + 镂空明式窗棂
+    b.bevel_box(WOOD, 6.40, 7.00, 1.04, 1.58, 0.88, 0.95, bevel=0.012)
+    b.box(DARK_WOOD, 6.43, 6.48, 1.46, 1.55, 0.95, 1.74)
+    b.box(DARK_WOOD, 6.94, 6.99, 1.46, 1.55, 0.95, 1.74)
+    b.box(DARK_WOOD, 6.43, 6.99, 1.46, 1.55, 1.69, 1.74)
+    b.box(DARK_WOOD, 6.69, 6.73, 1.48, 1.54, 0.95, 1.70)
+    b.box(DARK_WOOD, 6.46, 6.96, 1.48, 1.54, 1.24, 1.27)
+    b.box(DARK_WOOD, 6.46, 6.96, 1.48, 1.54, 1.49, 1.52)
+
+    # 9. 后侧石梯
+    for i in range(5):
+        x0 = 4.95 + i * 0.25
+        b.bevel_box(STONE, x0, x0 + 0.25, 1.56, 2.08, 0.0, 0.18 + i * 0.18, bevel=0.014)
+
+
+def tower_backdrop(b: RoomBatch):
+    """望楼门廊梁柱与充实的值夜室木壁架（放上书卷、灯油壶、木匣小件告别空井字架）。"""
     for x in (0.68, 2.68, 4.18, 5.26):
-        b.box(DARK_STONE, x - 0.15, x + 0.15, 0.86, 1.18, 0, 0.20)
-        b.box(DARK_WOOD, x - 0.085, x + 0.085, 0.90, 1.12, 0.2, 2.08)
-        b.box(WOOD, x - 0.18, x + 0.18, 0.87, 1.15, 1.93, 2.08)
+        b.bevel_box(DARK_STONE, x - 0.15, x + 0.15, 0.86, 1.18, 0.0, 0.20, bevel=0.02)
+        b.box(DARK_WOOD, x - 0.085, x + 0.085, 0.90, 1.12, 0.20, 2.08)
+        b.bevel_box(WOOD, x - 0.18, x + 0.18, 0.87, 1.15, 1.93, 2.08, bevel=0.015)
     b.box(DARK_WOOD, 0.45, 7.12, 0.88, 1.20, 2.08, 2.22)
-    # 值夜室内木壁架与立柱（位于西窗左侧 5.00..6.28，给室内特写增加建筑层次）
-    for x in (5.02, 5.66, 6.26):
-        b.box(WOOD, x, x + 0.065, 1.12, 1.20, 0.34, 1.82)
-    b.box(WOOD, 4.98, 6.32, 1.04, 1.20, 1.10, 1.16)
-    b.box(WOOD, 4.98, 6.32, 1.10, 1.20, 1.72, 1.78)
+
+    # 值夜室内木壁架（x=5.00..6.28）
+    for x in (5.02, 5.66, 6.24):
+        b.box(DARK_WOOD, x, x + 0.06, 1.12, 1.20, 0.34, 1.82)
+    b.bevel_box(WOOD, 4.98, 6.32, 1.02, 1.20, 0.72, 0.77, bevel=0.008)
+    b.bevel_box(WOOD, 4.98, 6.32, 1.02, 1.20, 1.14, 1.19, bevel=0.008)
+    b.bevel_box(WOOD, 4.98, 6.32, 1.06, 1.20, 1.56, 1.61, bevel=0.008)
+    # 架上明代值夜杂物：一摞簿册、油壶、木匣、卷轴（让背景真实可信）
+    b.box(PLASTER,   5.12, 5.42, 1.04, 1.18, 0.77, 0.86)   # 叠放旧册
+    b.box(DARK_WOOD, 5.14, 5.40, 1.04, 1.18, 0.86, 0.89)
+    b.cyl(METAL,     5.54, 1.10, 0.048, 0.77, 0.94, seg=8, tip_radius=0.028)  # 锡油壶
+    b.bevel_box(WOOD, 5.76, 6.12, 1.04, 1.18, 0.77, 0.94, bevel=0.01)         # 军需木匣
+    b.box(PLASTER,   5.14, 5.38, 1.05, 1.17, 1.19, 1.32)   # 上层卷簿
+    b.box(DARK_STONE, 5.46, 5.60, 1.06, 1.17, 1.19, 1.34)  # 粗陶罐
+    b.cyl(WOOD,      5.88, 1.11, 0.032, 1.19, 1.42, seg=7) # 竖放签筒
+    b.box(PLASTER,   6.00, 6.20, 1.06, 1.18, 1.19, 1.28)   # 备纸
 
 
-def gate_backdrop(b):
+# ==================================================================== 5. Gate (城门风台 24s 真 3D)
+
+def anchors_gate(b: RoomBatch):
+    """城门风台：重型城门拱券 + 悬挑木栈道（4 根木桩移至后缘 depth=+0.34，0% 遮挡小满与红布！）。"""
+    # 1. 城内石板道与城外石台基础
+    b.box(STONE, 0.0,  8.62, -1.60, 1.60, -0.10, 0.0)
+    b.box(STONE, 8.62, 12.60, -0.72, 0.52, -0.12, 0.0)
+    b.bevel_box(DARK_STONE, 8.58, 8.86, -0.52, 0.52, 0.0, 0.032, bevel=0.01)
+
+    # 城内街垒
+    b.bevel_box(DARK_STONE, 5.20, 6.00, -0.30, 0.70, 0.0, 0.44, bevel=0.022)
+
+    # 2. 城门厚砖城台（前缘门楣由 -0.56 回缩至 -0.34 并配石拱/挑檐，不再凌空截断）
+    b.box(DARK_STONE, 8.15, 8.78, 0.50, 2.40, 0.0, 2.75)
+    b.bevel_box(STONE, 8.12, 8.81, 0.46, 2.44, 2.75, 2.86, bevel=0.02)
+    b.bevel_box(STONE, 8.10, 8.84, -0.34, 2.40, 1.58, 2.75, bevel=0.028)
+    b.bevel_box(DARK_WOOD, 8.16, 8.76, -0.36, 0.54, 1.50, 1.60, bevel=0.016)  # 门额大木
+    # 门洞顶部石券装饰
+    b.arch_ring(DARK_STONE, 8.10, 8.84, -0.36, -0.26, 1.44, 1.58, 1.68, segs=4)
+    for d0 in (-0.28, 0.28, 0.90, 1.56):
+        b.bevel_box(STONE, 8.20, 8.74, d0, d0 + 0.42, 2.86, 3.18, bevel=0.02)
+
+    # 3. 悬挑木栈道 9.20..12.30
+    b.box(DARK_WOOD, 9.18, 12.32, -0.68, -0.54, -0.10, -0.01)
+    b.box(DARK_WOOD, 9.18, 12.32,  0.16,  0.30, -0.10, -0.01)
+    for i in range(13):
+        px0 = 9.24 + i * 0.235
+        b.bevel_box(WOOD, px0, px0 + 0.195, -0.70, 0.34, -0.015, 0.020, bevel=0.006)
+    # 栈道近侧极低 5cm 防滑木档边（完全不遮挡小满脚部）
+    b.bevel_box(DARK_WOOD, 9.22, 12.30, -0.70, -0.64, 0.02, 0.068, bevel=0.01)
+
+    # 【零遮挡改造】4 根栈道高木桩全部移至栈道后缘 depth=+0.34（z=-0.34），让小满与迎风红布 0% 遮挡！
+    for px in (9.40, 10.35, 11.20, 12.05):
+        tall = (px == 10.35)
+        b.cyl(DARK_WOOD, px, 0.34, 0.055, -0.68, 0.72 if tall else 0.46)
+        b.cyl(WOOD,      px, 0.34, 0.072, 0.66 if tall else 0.40, 0.71 if tall else 0.45)
+
+    # 下沉石阶（d=0.52..1.90）
+    for s in range(5):
+        sd0 = 0.52 + s * 0.27
+        sy1 = -0.06 - s * 0.12
+        b.bevel_box(DARK_STONE if s % 2 else STONE, 9.55, 12.10, sd0, sd0 + 0.28, sy1 - 0.14, sy1, bevel=0.014)
+
+    # 护城河冷月夜水（独立 M_xm3d_water）
+    b.box(WATER, 8.40, 16.00, -1.80, 4.80, -0.78, -0.64)
+
+
+def gate_backdrop(b: RoomBatch):
     """城门后景延伸城墙、远垛与护城河对岸石堤。"""
-    # 城内远侧延展城墙
     b.box(STONE, 3.20, 8.15, 1.85, 2.38, 0.0, 2.35)
-    b.box(DARK_STONE, 3.20, 8.15, 1.80, 2.42, 2.35, 2.45)
+    b.bevel_box(DARK_STONE, 3.20, 8.15, 1.80, 2.42, 2.35, 2.46, bevel=0.02)
     x = 3.35
     while x + 0.44 < 8.10:
-        b.box(STONE, x, x + 0.44, 1.88, 2.24, 2.45, 2.78)
+        b.bevel_box(STONE, x, x + 0.44, 1.88, 2.24, 2.46, 2.78, bevel=0.02)
         x += 0.84
-    # 河对岸低矮远石堤（纵深 3.6..4.1，烘托护城河宽度）
-    b.box(DARK_STONE, 8.80, 14.50, 3.70, 4.20, -0.76, -0.18)
+    b.bevel_box(DARK_STONE, 8.80, 14.50, 3.70, 4.20, -0.76, -0.16, bevel=0.03)
+    # 河对岸低矮夜松点缀轮廓
+    b.pine_tree(12.80, 4.35, 2.20, lean=-0.12, seed=71)
 
 
-BACKDROPS = {"outside": outside_backdrop, "village": village_backdrop,
-             "forest": forest_backdrop, "tower": tower_backdrop, "gate": gate_backdrop}
+ANCHORS = {
+    "outside": anchors_outside,
+    "village": anchors_village,
+    "forest": anchors_forest,
+    "tower": anchors_tower,
+    "gate": anchors_gate,
+}
+BACKDROPS = {
+    "outside": outside_backdrop,
+    "village": village_backdrop,
+    "forest": forest_backdrop,
+    "tower": tower_backdrop,
+    "gate": gate_backdrop,
+}
 
 
 def export_room_pure_python(room, batch, path):
-    """无 Blender 环境下直接用纯 Python 导出与 Blender Y-up glTF 完全同构的粗模，再交由 texture-xiaoman-maps 烘焙 PBR。"""
+    """无 Blender 环境下直接用纯 Python 导出与 Blender Y-up glTF 完全同构的网格，再交由 texture-xiaoman-maps 烘焙 PBR。"""
     glb = GlbBuilder(generator="tools/build-xiaoman-map.py")
     triangles = 0
     for mat_name, geometry in batch.by_mat.items():
@@ -439,19 +936,7 @@ def export_room(room):
     batch.layer = "backdrop"
     BACKDROPS[room](batch)
     path = OUT_DIR / (room + ".glb")
-    if bpy is not None:
-        clear_scene()
-        triangles = 0
-        for name, geometry in batch.by_mat.items():
-            if geometry["verts"]:
-                obj, count = build_object(room + "_" + name.removeprefix("M_xm3d_"), geometry)
-                obj.data.materials.append(make_material(name))
-                triangles += count
-        bpy.ops.object.select_all(action="SELECT")
-        bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True,
-                                  export_apply=True, use_selection=True, export_cameras=False, export_lights=False)
-    else:
-        triangles = export_room_pure_python(room, batch, path)
+    triangles = export_room_pure_python(room, batch, path)
     textures.process_room(room)
     return {"room": room, "triangles": triangles, "bytes": path.stat().st_size, "items": batch.items}
 

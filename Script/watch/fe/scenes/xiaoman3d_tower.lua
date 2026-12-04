@@ -106,9 +106,9 @@ end -- 115
 function Xiaoman3DTowerController.prototype.resetRoom(self, p) -- 119
 	local ox = p.ox / 100 -- 120
 	self.doorOpenFrac = p.towerDoorOpen and 1 or 0 -- 121
-	self.guardWalkX = ox + (p.towerDoorOpen and 6.38 or 4.92) -- 122
-	self.guardWalkZ = p.towerDoorOpen and -0.36 or -0.1 -- 123
-	self.guardYaw = p.towerDoorOpen and -16 or -90 -- 124
+	self.guardWalkX = ox + (p.towerDoorOpen and 6.16 or 4.92) -- 122
+	self.guardWalkZ = p.towerDoorOpen and -0.46 or -0.1 -- 123
+	self.guardYaw = p.towerDoorOpen and -12 or -90 -- 124
 	self.lastKnockCount = p.knocks -- 125
 	self.lastReplyTriggered = p.towerDoorOpen -- 126
 	self.steamTimer = 0 -- 127
@@ -628,10 +628,10 @@ function Xiaoman3DTowerController.prototype.update(self, p, dt, seqElapsed, moon
 	local nextGuardAnim = "lantern" -- 520
 	if handed then -- 520
 		if lampMoveT > 0.02 and lampMoveT < 0.96 then -- 520
-			targetGuardX = lerp(ox + 6.36, ox + 6.62, lampMoveT) -- 525
-			targetGuardZ = lerp(-0.38, -0.76, lampMoveT) -- 526
+			targetGuardX = lerp(ox + 6.16, ox + 6.62, lampMoveT) -- 525
+			targetGuardZ = lerp(-0.46, -0.76, lampMoveT) -- 526
 			targetGuardYaw = lerp( -- 527
-				-24, -- 527
+				-18, -- 527
 				-152, -- 527
 				smoothstep(0.05, 0.35, lampMoveT) -- 527
 			) -- 527
@@ -642,31 +642,31 @@ function Xiaoman3DTowerController.prototype.update(self, p, dt, seqElapsed, moon
 			targetGuardYaw = -16 -- 533
 			nextGuardAnim = "idle" -- 534
 		elseif inHover then -- 534
-			targetGuardX = ox + 6.34 -- 536
-			targetGuardZ = -0.36 -- 537
-			targetGuardYaw = -28 -- 538
+			targetGuardX = ox + 6.16 -- 536
+			targetGuardZ = -0.46 -- 537
+			targetGuardYaw = -18 -- 538
 			nextGuardAnim = "hover" -- 539
 		elseif inWrite or seqElapsed >= 1.4 then -- 539
-			targetGuardX = ox + 6.34 -- 541
-			targetGuardZ = -0.36 -- 542
-			targetGuardYaw = -22 -- 543
+			targetGuardX = ox + 6.16 -- 541
+			targetGuardZ = -0.46 -- 542
+			targetGuardYaw = -16 -- 543
 			nextGuardAnim = seqElapsed < TOWER_ENDING_TIMINGS.pivotEndSec and "write" or "idle" -- 544
 		else -- 544
-			targetGuardX = ox + 6.34 -- 546
-			targetGuardZ = -0.36 -- 547
-			targetGuardYaw = -24 -- 548
+			targetGuardX = ox + 6.16 -- 546
+			targetGuardZ = -0.46 -- 547
+			targetGuardYaw = -18 -- 548
 			nextGuardAnim = "idle" -- 549
 		end -- 549
 	elseif phase == "tower-desk" or p.deskHold >= 12 then -- 549
-		targetGuardX = ox + 6.36 -- 552
-		targetGuardZ = -0.38 -- 553
-		targetGuardYaw = -32 -- 554
+		targetGuardX = ox + 6.16 -- 552
+		targetGuardZ = -0.46 -- 553
+		targetGuardYaw = -22 -- 554
 		nextGuardAnim = p.deskHold >= 20 and "write" or "idle" -- 555
 	elseif phase == "tower-enter" then -- 555
 		local stepIn = smoothstep(doorX + 0.1, ox + 5.2, p.player.x / 100) -- 557
-		targetGuardX = lerp(ox + 4.96, ox + 6.36, stepIn) -- 558
-		targetGuardZ = lerp(-0.14, -0.38, stepIn) -- 559
-		targetGuardYaw = stepIn > 0.12 and stepIn < 0.88 and 78 or lerp(-86, -32, stepIn) -- 560
+		targetGuardX = lerp(ox + 4.96, ox + 6.16, stepIn) -- 558
+		targetGuardZ = lerp(-0.14, -0.46, stepIn) -- 559
+		targetGuardYaw = stepIn > 0.12 and stepIn < 0.88 and 78 or lerp(-86, -22, stepIn) -- 560
 		nextGuardAnim = stepIn > 0.12 and stepIn < 0.88 and "walk" or (self.doorOpenFrac < 0.65 and "open_door" or "lantern") -- 561
 	else -- 561
 		targetGuardX = ox + 4.92 -- 563
@@ -686,23 +686,23 @@ function Xiaoman3DTowerController.prototype.update(self, p, dt, seqElapsed, moon
 		self.guardAnim = nextGuardAnim -- 579
 		self.guard:play(nextGuardAnim, nextGuardAnim ~= "open_door") -- 580
 	end -- 580
-	local lx = ox + 6.38 -- 584
+	local lx = ox + 6.44 -- 584
 	local ly = ledgerY -- 585
-	local lz = -0.22 -- 586
+	local lz = -0.16 -- 586
 	if not p.towerDoorOpen and not handed then -- 586
 		lx = doorX + 0.45 -- 590
 		ly = 0.46 -- 591
 		lz = -0.05 -- 592
 	elseif phase == "tower-enter" and p.player.x / 100 < ox + 5.1 then -- 592
 		local stepIn = smoothstep(doorX + 0.1, ox + 5.1, p.player.x / 100) -- 595
-		lx = lerp(self.guardWalkX - 0.18, ox + 6.38, stepIn) -- 596
+		lx = lerp(self.guardWalkX - 0.18, ox + 6.44, stepIn) -- 596
 		ly = lerp(0.56, ledgerY, stepIn) -- 597
-		lz = lerp(self.guardWalkZ + 0.1, -0.22, stepIn) -- 598
+		lz = lerp(self.guardWalkZ + 0.1, -0.16, stepIn) -- 598
 	elseif lampMoveT > 0.005 then -- 598
 		local arcLift = math.sin(lampMoveT * math.pi) * 0.24 -- 601
-		lx = lerp(ox + 6.38, ox + 6.7, lampMoveT) -- 602
+		lx = lerp(ox + 6.44, ox + 6.7, lampMoveT) -- 602
 		ly = lerp(ledgerY, 0.95, lampMoveT) + arcLift -- 603
-		lz = lerp(-0.22, -1.24, lampMoveT) -- 604
+		lz = lerp(-0.16, -1.24, lampMoveT) -- 604
 	end -- 604
 	self.lantern.visible = true -- 607
 	self.lantern.position = Vec3(lx, ly, lz) -- 608
@@ -724,7 +724,7 @@ function Xiaoman3DTowerController.prototype.update(self, p, dt, seqElapsed, moon
 	) -- 629
 	fillLight.intensity = lerp(0.48, 0.62, warmShift) -- 631
 	roomLightA.color = Color3(255, 198, 110) -- 634
-	roomLightA.intensity = (1.85 + self.doorOpenFrac * 1.85 + warmShift * 1.25) * lampPulse -- 635
+	roomLightA.intensity = (1.15 + self.doorOpenFrac * 2.55 + warmShift * 1.25) * lampPulse -- 635
 	roomLightA.range = 6.2 -- 636
 	roomLightA.position = Vec3(lx, ly + 0.22, lz + 0.14) -- 637
 	if not p.towerDoorOpen and not handed then -- 637

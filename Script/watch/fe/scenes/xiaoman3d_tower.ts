@@ -119,9 +119,9 @@ export class Xiaoman3DTowerController {
     resetRoom(p: Play): void {
         const ox = p.ox / 100;
         this.doorOpenFrac = p.towerDoorOpen ? 1 : 0;
-        this.guardWalkX = ox + (p.towerDoorOpen ? 6.38 : 4.92);
-        this.guardWalkZ = p.towerDoorOpen ? -0.36 : -0.10;
-        this.guardYaw = p.towerDoorOpen ? -16 : -90;
+        this.guardWalkX = ox + (p.towerDoorOpen ? 6.16 : 4.92);
+        this.guardWalkZ = p.towerDoorOpen ? -0.46 : -0.10;
+        this.guardYaw = p.towerDoorOpen ? -12 : -90;
         this.lastKnockCount = p.knocks;
         this.lastReplyTriggered = p.towerDoorOpen;
         this.steamTimer = 0;
@@ -522,9 +522,9 @@ export class Xiaoman3DTowerController {
         if (handed) {
             if (lampMoveT > 0.02 && lampMoveT < 0.96) {
                 // 5.15s..6.75s：守卒提起暖灯稳步走向开孔西窗台 (6.64, -0.78)
-                targetGuardX = lerp(ox + 6.36, ox + 6.62, lampMoveT);
-                targetGuardZ = lerp(-0.38, -0.76, lampMoveT);
-                targetGuardYaw = lerp(-24, -152, smoothstep(0.05, 0.35, lampMoveT));
+                targetGuardX = lerp(ox + 6.16, ox + 6.62, lampMoveT);
+                targetGuardZ = lerp(-0.46, -0.76, lampMoveT);
+                targetGuardYaw = lerp(-18, -152, smoothstep(0.05, 0.35, lampMoveT));
                 nextGuardAnim = "carry_lamp";
             } else if (lampMoveT >= 0.96) {
                 // 放稳暖灯后退立西窗左侧（绝不顶住木窗台底沿），安静微侧望向小满与案上热碗
@@ -533,31 +533,31 @@ export class Xiaoman3DTowerController {
                 targetGuardYaw = -16;
                 nextGuardAnim = "idle";
             } else if (inHover) {
-                targetGuardX = ox + 6.34;
-                targetGuardZ = -0.36;
-                targetGuardYaw = -28;
+                targetGuardX = ox + 6.16;
+                targetGuardZ = -0.46;
+                targetGuardYaw = -18;
                 nextGuardAnim = "hover";
             } else if (inWrite || seqElapsed >= 1.40) {
-                targetGuardX = ox + 6.34;
-                targetGuardZ = -0.36;
-                targetGuardYaw = -22;
+                targetGuardX = ox + 6.16;
+                targetGuardZ = -0.46;
+                targetGuardYaw = -16;
                 nextGuardAnim = seqElapsed < TOWER_ENDING_TIMINGS.pivotEndSec ? "write" : "idle";
             } else {
-                targetGuardX = ox + 6.34;
-                targetGuardZ = -0.36;
-                targetGuardYaw = -24;
+                targetGuardX = ox + 6.16;
+                targetGuardZ = -0.46;
+                targetGuardYaw = -18;
                 nextGuardAnim = "idle";
             }
         } else if (phase === "tower-desk" || p.deskHold >= 12) {
-            targetGuardX = ox + 6.36;
-            targetGuardZ = -0.38;
-            targetGuardYaw = -32;
+            targetGuardX = ox + 6.16;
+            targetGuardZ = -0.46;
+            targetGuardYaw = -22;
             nextGuardAnim = p.deskHold >= 20 ? "write" : "idle";
         } else if (phase === "tower-enter") {
             const stepIn = smoothstep(doorX + 0.10, ox + 5.20, p.player.x / 100);
-            targetGuardX = lerp(ox + 4.96, ox + 6.36, stepIn);
-            targetGuardZ = lerp(-0.14, -0.38, stepIn);
-            targetGuardYaw = stepIn > 0.12 && stepIn < 0.88 ? 78 : lerp(-86, -32, stepIn);
+            targetGuardX = lerp(ox + 4.96, ox + 6.16, stepIn);
+            targetGuardZ = lerp(-0.14, -0.46, stepIn);
+            targetGuardYaw = stepIn > 0.12 && stepIn < 0.88 ? 78 : lerp(-86, -22, stepIn);
             nextGuardAnim = stepIn > 0.12 && stepIn < 0.88 ? "walk" : (this.doorOpenFrac < 0.65 ? "open_door" : "lantern");
         } else {
             targetGuardX = ox + 4.92;
@@ -580,10 +580,10 @@ export class Xiaoman3DTowerController {
             this.guard.play(nextGuardAnim, nextGuardAnim !== "open_door");
         }
 
-        // 7. 3D 暖灯 (lantern.glb) + 实时暖点光源：从迎门提灯 → 桌面守夜 → 优雅弧线放上西窗台 (6.70, 0.95, -1.24)！
-        let lx = ox + 6.38;
+        // 7. 3D 暖灯 (lantern.glb) + 实时暖点光源：从迎门提灯 → 桌面右角 (6.44,-0.16) 侧照登记簿与守卒零遮挡 → 放上西窗台 (6.70,0.95,-1.24)！
+        let lx = ox + 6.44;
         let ly = ledgerY;
-        let lz = -0.22;
+        let lz = -0.16;
 
         if (!p.towerDoorOpen && !handed) {
             // 门未开前，灯在门后微微晃动，暖光从门缝透出
@@ -591,17 +591,17 @@ export class Xiaoman3DTowerController {
             ly = 0.46;
             lz = -0.05;
         } else if (phase === "tower-enter" && p.player.x / 100 < ox + 5.10) {
-            // 守卒在门口提灯照见小满腕上针套，再随脚步回到桌角
+            // 守卒在门口提灯照见小满腕上针套，再随脚步放回桌右角
             const stepIn = smoothstep(doorX + 0.10, ox + 5.10, p.player.x / 100);
-            lx = lerp(this.guardWalkX - 0.18, ox + 6.38, stepIn);
+            lx = lerp(this.guardWalkX - 0.18, ox + 6.44, stepIn);
             ly = lerp(0.56, ledgerY, stepIn);
-            lz = lerp(this.guardWalkZ + 0.10, -0.22, stepIn);
+            lz = lerp(this.guardWalkZ + 0.10, -0.16, stepIn);
         } else if (lampMoveT > 0.005) {
-            // 第三幕高光：暖灯沿自然手提弧线从桌角升至实体西窗木窗台 (6.70, 0.95, -1.24)！
+            // 第三幕高光：暖灯沿自然手提弧线从桌右角升至实体西窗木窗台 (6.70, 0.95, -1.24)！
             const arcLift = Math.sin(lampMoveT * Math.PI) * 0.24;
-            lx = lerp(ox + 6.38, ox + 6.70, lampMoveT);
+            lx = lerp(ox + 6.44, ox + 6.70, lampMoveT);
             ly = lerp(ledgerY, 0.95, lampMoveT) + arcLift;
-            lz = lerp(-0.22, -1.24, lampMoveT);
+            lz = lerp(-0.16, -1.24, lampMoveT);
         }
 
         this.lantern.visible = true;
@@ -630,9 +630,9 @@ export class Xiaoman3DTowerController {
         );
         fillLight.intensity = lerp(0.48, 0.62, warmShift);
 
-        // 主暖点光紧跟 3D 暖灯实时移动，投射出真实动态光影变化！
+        // 主暖点光紧跟 3D 暖灯实时移动，门开瞬间带来温暖入室反差，投射出真实动态光影变化！
         roomLightA.color = Color3(255, 198, 110);
-        roomLightA.intensity = (1.85 + this.doorOpenFrac * 1.85 + warmShift * 1.25) * lampPulse;
+        roomLightA.intensity = (1.15 + this.doorOpenFrac * 2.55 + warmShift * 1.25) * lampPulse;
         roomLightA.range = 6.2;
         roomLightA.position = Vec3(lx, ly + 0.22, lz + 0.14);
 

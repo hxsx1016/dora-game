@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Upgrade the four Xiaoman-line room GLBs with world-scale box UVs, tangents, and dark-realistic Ming PBR textures.
+"""Upgrade all five Xiaoman-line room GLBs with world-scale box UVs, tangents, and calibrated 14-slot Ming PBR textures.
 
-Idempotent & geometry-preserving:
-- Reads existing assets/xiaoman3d/{outside,village,forest,tower}.glb (keeping the input geometry & coordinates).
-- Splits indexed meshes into crisp flat-normal triangles with world-scale box-projected TEXCOORD_0 + TANGENT.
-- Generates deterministic, tileable 128x128 dark-realistic Ming PBR maps (BaseColor + Normal + MetallicRoughness)
-  for all 8 material slots (M_xm3d_stone, stone_dark, wood, wood_dark, plaster, earth, metal, void).
-- Adds subtle per-room atmospheric tinting (cold wet outside masonry, moonlit village brick, mossy dark forest,
-  solemn north tower stonework) so bright voxel Xiaoman pops dramatically against the dark realistic environment.
-
-Usage:
-    python3 tools/texture-xiaoman-maps.py
+Key upgrades:
+- Expands from 8 architectural slots to 14 architectural + wilderness natural slots:
+  M_xm3d_stone, stone_dark, wood, wood_dark, plaster, earth, metal, void,
+  foliage_pine, bark, moss_rock, trail_dirt, water, soft_soil.
+- Calibrates sRGB BaseColor into physically realistic dark-Ming albedo values (sRGB 56-142 instead of crushed 22-68)
+  so directional moonlight, warm lanterns, and edge bevels separate walkable paths, obstacles, foliage, and backdrops
+  within 0.5 seconds while preserving atmospheric nocturnal mood.
 """
 
 import json
@@ -28,6 +25,7 @@ from glb_voxel_lib import GlbBuilder, clamp_u8, encode_png_rgba
 
 ASSET_DIR = os.path.join(ROOT, "assets", "xiaoman3d")
 ROOMS = ("outside", "village", "forest", "tower", "gate")
+
 
 # ---------------------------------------------------------------- Deterministic Noise
 
@@ -68,22 +66,21 @@ def _fbm(u: float, v: float, base_p: int, seed: int) -> float:
     return val / 0.945
 
 
-# ---------------------------------------------------------------- Dark Realistic PBR Texture Synthesis
+# ---------------------------------------------------------------- Calibrated 14-Slot Ming PBR Synthesis
 
 def make_pbr_maps(mat_name: str, room: str, size: int = 128):
-    """Synthesize (albedo_png, normal_png, mr_png) for a dark-realistic Ming architectural material."""
+    """Synthesize (albedo_png, normal_png, mr_png) with physically calibrated dark-Ming reflectance."""
     albedo = bytearray(size * size * 4)
     mr = bytearray(size * size * 4)  # glTF: G=roughness, B=metallic
     height = [0.0] * (size * size)
 
-    # Room-specific subtle mood shift
     room_tint = {
-        "outside": (0.94, 0.98, 1.06),
-        "village": (0.96, 0.98, 1.04),
-        "forest":  (0.86, 0.96, 0.92),
-        "tower":   (0.95, 0.96, 1.02),
-        "gate":    (0.90, 0.95, 1.06),
-    }.get(room, (0.95, 0.96, 1.02))
+        "outside": (0.95, 0.99, 1.06),
+        "village": (0.98, 0.99, 1.03),
+        "forest":  (0.92, 1.02, 0.96),
+        "tower":   (0.99, 0.98, 1.01),
+        "gate":    (0.93, 0.97, 1.06),
+    }.get(room, (0.96, 0.98, 1.02))
 
     for py in range(size):
         v = py / size
@@ -94,109 +91,185 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
 
             if mat_name in ("M_xm3d_stone", "M_xm3d_stone_dark"):
                 dark = (mat_name == "M_xm3d_stone_dark")
-                # Weathered Ming grey brick courses (6 rows x 3 bricks per meter)
                 row = int(v * 6.0)
                 rv = (v * 6.0) - row
                 bu = (u * 3.0 + (0.5 if (row % 2) else 0.0)) % 1.0
                 brick_id = int((u * 3.0 + (0.5 if (row % 2) else 0.0))) % 3
-                mortar = (rv < 0.085 or rv > 0.945 or bu < 0.055 or bu > 0.96)
+                mortar = (rv < 0.08 or rv > 0.95 or bu < 0.05 or bu > 0.965)
                 grain = _fbm(u, v, 8, 101 + (17 if dark else 0))
                 moss = _fbm(u, v, 4, 211)
-                brick_var = (_hash2(brick_id, row, 77) - 0.5) * 14.0
+                brick_var = (_hash2(brick_id, row, 77) - 0.5) * 20.0
 
                 if dark:
-                    br, bg, bb = 34, 38, 46
+                    br, bg, bb = 72, 78, 90
                 else:
-                    br, bg, bb = (56, 62, 72) if room == "village" else (48, 53, 61)
+                    br, bg, bb = (118, 126, 138) if room == "village" else (102, 110, 122)
 
                 if mortar:
-                    r, g, b = br * 0.44, bg * 0.46, bb * 0.50
-                    h = 0.15 + grain * 0.15
+                    r, g, b = br * 0.42, bg * 0.44, bb * 0.48
+                    h = 0.14 + grain * 0.14
                     rough = 0.95
                 else:
-                    # Slight bright edge bevel on village hard brick for readability in moonlight
-                    bevel = 1.12 if (not dark and (rv < 0.14 or bu < 0.10)) else 1.0
-                    shade = (0.78 + grain * 0.42) * bevel
+                    bevel = 1.15 if (not dark and (rv < 0.14 or bu < 0.10)) else 1.0
+                    shade = (0.78 + grain * 0.40) * bevel
                     r = (br + brick_var) * shade
                     g = (bg + brick_var) * shade
                     b = (bb + brick_var) * shade
-                    if room == "forest" and moss > 0.62:
-                        m = (moss - 0.62) * 1.4
-                        r = r * (1 - m) + 26 * m
-                        g = g * (1 - m) + 44 * m
-                        b = b * (1 - m) + 34 * m
-                    h = 0.65 + grain * 0.30
-                    rough = 0.72 + grain * 0.20 - (0.14 if moss > 0.65 else 0.0)
+                    if room == "forest" and moss > 0.58:
+                        m = min(0.75, (moss - 0.58) * 1.5)
+                        r = r * (1 - m) + 52 * m
+                        g = g * (1 - m) + 86 * m
+                        b = b * (1 - m) + 64 * m
+                    h = 0.66 + grain * 0.28
+                    rough = 0.70 + grain * 0.20 - (0.12 if moss > 0.65 else 0.0)
                 metal = 0.04
 
             elif mat_name in ("M_xm3d_wood", "M_xm3d_wood_dark"):
                 dark = (mat_name == "M_xm3d_wood_dark")
                 plank = int(v * 5.0)
                 pv = (v * 5.0) - plank
-                seam = (pv < 0.06 or pv > 0.96)
+                seam = (pv < 0.055 or pv > 0.965)
                 fiber = _tile_noise(u, v * 0.25, 16, 307 + plank * 13) * 0.6 + _fbm(u, v * 4.0, 4, 331) * 0.4
-                pvar = (_hash2(plank, 3, 41) - 0.5) * 10.0
-                br, bg, bb = (32, 24, 19) if dark else (58, 44, 31)
+                pvar = (_hash2(plank, 3, 41) - 0.5) * 16.0
+                br, bg, bb = (74, 58, 44) if dark else (118, 92, 66)
                 if seam:
                     r, g, b = br * 0.42, bg * 0.40, bb * 0.40
-                    h = 0.20
+                    h = 0.18
                     rough = 0.95
                 else:
-                    s = 0.74 + fiber * 0.46
+                    s = 0.76 + fiber * 0.42
                     r, g, b = (br + pvar) * s, (bg + pvar) * s, (bb + pvar) * s
                     h = 0.58 + fiber * 0.34
-                    rough = 0.78 + (1.0 - fiber) * 0.16
+                    rough = 0.76 + (1.0 - fiber) * 0.16
                 metal = 0.0
 
             elif mat_name == "M_xm3d_plaster":
                 n1 = _fbm(u, v, 6, 409)
                 n2 = _fbm(u, v, 12, 433)
-                peel = n1 < 0.33
+                peel = n1 < 0.30
                 if peel:
-                    r, g, b = 46 * (0.8 + n2 * 0.3), 40 * (0.8 + n2 * 0.3), 36 * (0.8 + n2 * 0.3)
-                    h = 0.35 + n2 * 0.2
+                    r, g, b = 92 * (0.8 + n2 * 0.3), 82 * (0.8 + n2 * 0.3), 74 * (0.8 + n2 * 0.3)
+                    h = 0.35 + n2 * 0.20
                     rough = 0.92
                 else:
-                    s = 0.78 + n1 * 0.32 + (n2 - 0.5) * 0.12
-                    r, g, b = 62 * s, 64 * s, 68 * s
+                    s = 0.80 + n1 * 0.30 + (n2 - 0.5) * 0.12
+                    r, g, b = 124 * s, 126 * s, 132 * s
                     h = 0.72 + n2 * 0.16
-                    rough = 0.86 + n2 * 0.10
+                    rough = 0.84 + n2 * 0.10
                 metal = 0.0
 
             elif mat_name == "M_xm3d_earth":
                 n1 = _fbm(u, v, 8, 503)
                 peb = _tile_noise(u, v, 24, 541)
                 if room == "forest":
-                    br, bg, bb = 30, 39, 32
+                    # 深苔林地（与浅褐踩实土径形成清晰边界）
+                    br, bg, bb = 54, 72, 58
                 else:
-                    br, bg, bb = 38, 35, 31
-                s = 0.72 + n1 * 0.44 + (peb - 0.5) * 0.18
+                    br, bg, bb = 78, 73, 66
+                s = 0.74 + n1 * 0.42 + (peb - 0.5) * 0.18
                 r, g, b = br * s, bg * s, bb * s
                 h = 0.45 + n1 * 0.35 + peb * 0.20
                 rough = 0.88 + peb * 0.10
                 metal = 0.0
 
-            elif mat_name == "M_xm3d_metal":
-                # In forest & gate, M_xm3d_metal is used for creek/canal/moat water;
-                # elsewhere it is oxidized iron (culvert rim, iron basin, fixtures).
-                if room in ("forest", "gate"):
-                    rip = math.sin((v * 8.0 + _fbm(u, v, 4, 601) * 1.4) * 2.0 * math.pi) * 0.5 + 0.5
-                    s = 0.72 + rip * 0.55
-                    r, g, b = (22 * s, 38 * s, 50 * s) if room == "gate" else (26 * s, 44 * s, 52 * s)
-                    h = 0.40 + rip * 0.45
-                    rough = 0.22 + (1.0 - rip) * 0.18
-                    metal = 0.35
+            elif mat_name == "M_xm3d_trail_dirt":
+                # 踩实林间/院内步行小径（偏暖浅褐，一眼辨认可通行路径）
+                n1 = _fbm(u, v, 6, 569)
+                peb = _tile_noise(u, v, 20, 587)
+                rut = math.sin(v * 2.0 * math.pi * 2.0 + n1 * 1.6) * 0.08
+                br, bg, bb = (106, 94, 78) if room == "forest" else (96, 91, 84)
+                s = 0.80 + n1 * 0.34 + (peb - 0.5) * 0.16 + rut
+                r, g, b = br * s, bg * s, bb * s
+                h = 0.50 + n1 * 0.28 + peb * 0.18
+                rough = 0.86 + peb * 0.10
+                metal = 0.0
+
+            elif mat_name == "M_xm3d_soft_soil":
+                # 空村翻松深褐软土（暗暖颗粒土坑，明确传达「投瓶无声」）
+                clod = _tile_noise(u, v, 14, 613)
+                fine = _tile_noise(u, v, 32, 619)
+                s = 0.64 + clod * 0.48 + (fine - 0.5) * 0.24
+                r, g, b = 66 * s, 51 * s, 39 * s
+                h = 0.25 + clod * 0.55 + fine * 0.20
+                rough = 0.96
+                metal = 0.0
+
+            elif mat_name == "M_xm3d_bark":
+                # 竖向粗裂古松树皮与盘根（强烈纵沟肌理）
+                ridge = _tile_noise(u * 3.0, v * 0.35, 16, 733)
+                cracks = _fbm(u * 2.5, v * 0.5, 8, 751)
+                furrow = ridge * 0.65 + cracks * 0.35
+                moss_patch = _fbm(u, v, 4, 769)
+                if furrow < 0.34:
+                    r, g, b = 46, 36, 28
+                    h = 0.18
                 else:
-                    n = _fbm(u, v, 10, 653)
-                    s = 0.72 + n * 0.48
-                    r, g, b = 46 * s, 52 * s, 60 * s
-                    h = 0.50 + n * 0.35
-                    rough = 0.38 + (1.0 - n) * 0.24
-                    metal = 0.55
+                    s = 0.78 + furrow * 0.46
+                    r, g, b = 82 * s, 64 * s, 48 * s
+                    h = 0.55 + furrow * 0.40
+                if room == "forest" and moss_patch > 0.66:
+                    m = min(0.65, (moss_patch - 0.66) * 1.8)
+                    r = r * (1 - m) + 52 * m
+                    g = g * (1 - m) + 84 * m
+                    b = b * (1 - m) + 60 * m
+                rough = 0.90
+                metal = 0.0
+
+            elif mat_name == "M_xm3d_foliage_pine":
+                # 苍松针叶冠簇：细密青绿针叶 + 冷月霜青叶尖高光
+                clump = _fbm(u, v, 6, 809)
+                needles = _tile_noise(u, v, 28, 827)
+                tips = clump * 0.58 + needles * 0.42
+                if tips > 0.62:
+                    t = (tips - 0.62) / 0.38
+                    r = 56 + 38 * t
+                    g = 96 + 44 * t
+                    b = 76 + 38 * t
+                else:
+                    s = 0.68 + tips * 0.52
+                    r, g, b = 46 * s, 84 * s, 66 * s
+                h = 0.30 + needles * 0.42 + clump * 0.28
+                rough = 0.84
+                metal = 0.0
+
+            elif mat_name == "M_xm3d_moss_rock":
+                # 苔藓山岩 / 溪岸卵石：冷灰石脊 + 斑驳青苔
+                rock = _fbm(u, v, 6, 863)
+                speck = _tile_noise(u, v, 24, 881)
+                moss = _fbm(u, v, 4, 907)
+                s = 0.76 + rock * 0.38 + (speck - 0.5) * 0.14
+                r, g, b = 96 * s, 105 * s, 110 * s
+                if moss > 0.54:
+                    m = min(0.78, (moss - 0.54) * 1.6)
+                    r = r * (1 - m) + 58 * m
+                    g = g * (1 - m) + 96 * m
+                    b = b * (1 - m) + 74 * m
+                h = 0.42 + rock * 0.42 + speck * 0.16
+                rough = 0.82
+                metal = 0.02
+
+            elif mat_name == "M_xm3d_water":
+                # 独立冷月夜水（护城河 / 旧渠 / 溪湾）：明显冷青波纹与月光反光
+                rip = math.sin((v * 7.0 + _fbm(u, v, 4, 601) * 1.5) * 2.0 * math.pi) * 0.5 + 0.5
+                shimmer = _tile_noise(u * 2.0, v * 4.0, 12, 631)
+                s = 0.72 + rip * 0.52 + shimmer * 0.20
+                br, bg, bb = (38, 70, 88) if room == "gate" else (42, 78, 96)
+                r, g, b = br * s, bg * s, bb * s
+                h = 0.35 + rip * 0.50
+                rough = 0.18 + (1.0 - rip) * 0.16
+                metal = 0.28
+
+            elif mat_name == "M_xm3d_metal":
+                n = _fbm(u, v, 10, 653)
+                s = 0.76 + n * 0.46
+                r, g, b = 82 * s, 92 * s, 106 * s
+                h = 0.50 + n * 0.35
+                rough = 0.36 + (1.0 - n) * 0.22
+                metal = 0.55
 
             else:  # M_xm3d_void
                 n = _fbm(u, v, 6, 701)
-                r, g, b = 10 + n * 6, 11 + n * 6, 14 + n * 8
+                r, g, b = 12 + n * 6, 13 + n * 6, 16 + n * 8
                 h = 0.5
                 rough = 0.98
                 metal = 0.0
@@ -212,9 +285,9 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
             mr[o + 3] = 255
             height[idx] = h
 
-    # Compute tangent-space normal map from tileable heightfield via Sobel-like gradient
+    # Tangent-space normal map from tileable heightfield
     normal = bytearray(size * size * 4)
-    strength = 2.4 if mat_name != "M_xm3d_void" else 0.0
+    strength = 2.6 if mat_name != "M_xm3d_void" else 0.0
     for py in range(size):
         ym = (py - 1) % size
         yp = (py + 1) % size
@@ -278,17 +351,14 @@ def box_uv_and_tangent(p, n, tile_scale: float = 0.85):
     """World-space triplanar/box UV projection + orthogonal tangent for a vertex (x,y,z) and normal (nx,ny,nz)."""
     ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
     if ay >= ax and ay >= az:
-        # Horizontal floor / ceiling -> project XZ
         u = p[0] * tile_scale
         v = p[2] * tile_scale
         tang = (1.0, 0.0, 0.0, 1.0)
     elif ax >= az:
-        # Side wall (±X normal) -> project ZY
         u = (-p[2] if n[0] >= 0 else p[2]) * tile_scale
         v = -p[1] * tile_scale
         tang = (0.0, 0.0, -1.0 if n[0] >= 0 else 1.0, 1.0)
     else:
-        # Front/back wall (±Z normal) -> project XY
         u = (p[0] if n[2] >= 0 else -p[0]) * tile_scale
         v = -p[1] * tile_scale
         tang = (1.0 if n[2] >= 0 else -1.0, 0.0, 0.0, 1.0)
@@ -306,16 +376,20 @@ def process_room(room: str):
     glb = GlbBuilder(generator="tools/texture-xiaoman-maps.py")
     sampler_repeat = glb.add_sampler(mag=9729, min_f=9729, wrap_s=10497, wrap_t=10497)
 
-    # Build dark-realistic PBR material for every slot in this room
     new_mat_map = {}
     for m_idx, m in enumerate(old_mats):
-        mname = m.get("name", f"M_xm3d_stone")
+        mname = m.get("name", "M_xm3d_stone")
         alb_png, nrm_png, mr_png = make_pbr_maps(mname, room, size=128)
         t_alb = glb.add_png_texture(alb_png, sampler_repeat, name=f"{room}_{mname}_alb")
         t_nrm = glb.add_png_texture(nrm_png, sampler_repeat, name=f"{room}_{mname}_nrm")
         t_mr  = glb.add_png_texture(mr_png, sampler_repeat, name=f"{room}_{mname}_mr")
-        # Slight cold shimmer emissive on forest/gate water (metal) so night water catches moonlight
-        emissive = (0.04, 0.07, 0.08) if (room in ("forest", "gate") and mname == "M_xm3d_metal") else None
+        emissive = None
+        if mname == "M_xm3d_water":
+            emissive = (0.09, 0.16, 0.19)
+        elif mname == "M_xm3d_foliage_pine":
+            emissive = (0.03, 0.06, 0.05)
+        elif mname == "M_xm3d_trail_dirt":
+            emissive = (0.03, 0.025, 0.02)
         new_mat_map[m_idx] = glb.add_material(
             mname,
             base_color=(1.0, 1.0, 1.0, 1.0),
@@ -328,7 +402,6 @@ def process_room(room: str):
             emissive_factor=emissive,
         )
 
-    # Rebuild each mesh keeping exact vertex positions & outward normals, adding box-projected UVs + tangents
     new_mesh_map = {}
     total_tris = 0
     for mesh_idx, mesh in enumerate(old_meshes):
@@ -344,14 +417,19 @@ def process_room(room: str):
 
             old_m_idx = prim.get("material", 0)
             mname = old_mats[old_m_idx].get("name", "") if old_m_idx < len(old_mats) else ""
-            tscale = 0.72 if "wood" in mname else (0.95 if "stone" in mname else 0.85)
+            if "wood" in mname or "bark" in mname:
+                tscale = 0.72
+            elif "stone" in mname or "rock" in mname:
+                tscale = 0.95
+            elif "foliage" in mname:
+                tscale = 1.25
+            else:
+                tscale = 0.85
 
             out_pos, out_nrm, out_uv, out_tng, out_idx = [], [], [], [], []
-            # Unroll triangles so every face gets clean flat normal & seam-free box UV
             for t in range(0, len(indices), 3):
                 i0, i1, i2 = indices[t], indices[t + 1], indices[t + 2]
                 p0, p1, p2 = positions[i0], positions[i1], positions[i2]
-                # Compute geometric face normal (ensures exact box projection axis!)
                 e1 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
                 e2 = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
                 fnx = e1[1] * e2[2] - e1[2] * e2[1]
@@ -388,7 +466,7 @@ def process_room(room: str):
         )
 
     nbytes = glb.save(path)
-    print(f"[map-pbr] {room:<8s} {nbytes:7d}B  {total_tris:4d} tris  mats={len(new_mat_map)} (128px dark PBR + UV + TBN)")
+    print(f"[map-pbr] {room:<8s} {nbytes:7d}B  {total_tris:4d} tris  mats={len(new_mat_map)} (128px calibrated PBR + UV + TBN)")
 
 
 def main():
