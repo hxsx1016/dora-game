@@ -429,6 +429,7 @@ function collectGameFiles() {
         "assets/xiaoman3d/twig.glb",
         "assets/xiaoman3d/bough.glb",
         "assets/xiaoman3d/sky_backdrop.glb",
+        "assets/xiaoman3d/distant_tower.glb",
         "assets/xiaoman3d/vfx_orb.glb",
         "assets/xiaoman3d/vfx_ring.glb",
         "assets/xiaoman3d/vfx_shard.glb",

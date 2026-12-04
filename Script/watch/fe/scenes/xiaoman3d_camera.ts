@@ -160,8 +160,23 @@ export class Xiaoman3DCamera implements WorldProjection {
         const pz = -p.player.depth / 100;
 
         let baseDist = roomKey === "village" ? 3.85 : (roomKey === "tower" ? 4.00 : 4.22);
-        let riseRatio = roomKey === "village" ? 0.16 : 0.21;
+        let riseRatio = roomKey === "village" ? 0.22 : (roomKey === "tower" ? 0.22 : 0.27);
         let baseTargetY = roomKey === "village" ? 0.66 : 0.82;
+        if (roomKey === "outside") {
+            // 上层栈台保持高 3/4 俯角越过 10cm 车档清晰看车与小满；下层临近低拱 (2.8..3.6) 时平滑压低机位直视拱内铁栓与蹲姿小满
+            const lowerArchZone = (1 - smoothstep(0.30, 0.72, py))
+                * smoothstep(ox + 1.85, ox + 2.45, px)
+                * (1 - smoothstep(ox + 3.95, ox + 4.55, px));
+            const onUpper = smoothstep(0.35, 0.80, py);
+            riseRatio = lerp(lerp(0.25, 0.16, lowerArchZone), 0.27, onUpper);
+            baseTargetY = lerp(lerp(0.80, 0.66, lowerArchZone), 0.82, onUpper);
+        } else if (roomKey === "forest" && p.player.crouch) {
+            // 森林蹲钻树根窄洞 (3.0..3.8) 时平滑压低俯角，直视古松盘根拱下小满身影
+            const burrowZone = smoothstep(ox + 2.40, ox + 2.95, px)
+                * (1 - smoothstep(ox + 3.85, ox + 4.40, px));
+            riseRatio = lerp(0.27, 0.17, burrowZone);
+            baseTargetY = lerp(0.82, 0.66, burrowZone);
+        }
         const baseDistScaled = (baseDist / (Math.max(0.5, cam.zoom) * aspectComp)) * viewScale;
         const baseRise = baseDistScaled * riseRatio;
 
@@ -193,7 +208,8 @@ export class Xiaoman3DCamera implements WorldProjection {
             } else if (cue.outside.latchOpenT > 0.01 && cue.outside.latchOpenT < 1.0) {
                 const lw = Math.sin(cue.outside.latchOpenT * Math.PI);
                 desTx = lerp(desTx, ox + 3.20, lw * 0.45);
-                desTy = lerp(desTy, 0.58, lw * 0.35);
+                desTy = lerp(desTy, 0.56, lw * 0.35);
+                desEy = lerp(desEy, 1.28, lw * 0.45);
                 desEz = lerp(desEz, 3.65 * viewScale, lw * 0.25);
                 this.activeShotName = "outside-latch";
             }
@@ -228,14 +244,14 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTy = lerp(desTy, 1.48, bankReveal * 0.82);
                 desTz = lerp(desTz, -0.95, bankReveal * 0.65);
                 desEx = lerp(desEx, ox + 13.05, bankReveal * 0.70);
-                desEy = lerp(desEy, 0.74, bankReveal * 0.75); // 压低机位形成戏剧化仰角！
+                desEy = lerp(desEy, 0.78, bankReveal * 0.75); // 压低机位形成戏剧化仰角，透过松林景窗直望远方 3D 北塔！
                 desEz = lerp(desEz, revealDist, bankReveal * 0.72);
                 smoothRate = 3.2;
                 this.activeShotName = "forest-tower-reveal";
             } else if (creekSpot > 0.02) {
                 desTx = lerp(desTx, ox + 12.20, creekSpot * 0.45);
                 desTy = lerp(desTy, 0.56, creekSpot * 0.45);
-                desEy = lerp(desEy, 1.48, creekSpot * 0.35);
+                desEy = lerp(desEy, 1.62, creekSpot * 0.35);
                 desEz = lerp(desEz, 3.65 * viewScale, creekSpot * 0.38);
                 smoothRate = 4.0;
                 this.activeShotName = "forest-creek";
@@ -277,7 +293,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTy = lerp(0.58, 0.64, sweep);
                 desTz = lerp(-0.08, -0.14, sweep);
                 desEx = lerp(doorX - 0.72, ox + 5.42, sweep);
-                desEy = lerp(0.96, 1.18, sweep);
+                desEy = lerp(1.04, 1.32, sweep);
                 desEz = lerp(2.15, 3.10, sweep) * viewScale;
                 smoothRate = 3.8;
                 this.activeShotName = "tower-enter";
