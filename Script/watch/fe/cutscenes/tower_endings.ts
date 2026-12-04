@@ -1061,8 +1061,8 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                     );
                     this.drawMingLantern(uiInkDraw, uiGlow, cx + 66 - openK * 24, cy + 28, 1.05, fade * (0.45 + 0.55 * openK), 1.0);
                     const cap = route === "child"
-                        ? "守卒推门提灯，暖光先照见她腕上的针套。"
-                        : "守卒推门提灯，周戍牵小满一同跨过门槛。";
+                        ? "守卒推门提灯，探身望向门外。"
+                        : "守卒推门提灯，暖光洒向门槛前的兄妹。";
                     drawSilkVeil(uiDraw, uiArt, "tower_door_open_veil", cx, ctx.uiH - 86, 560, 38, PALETTE.inkWarm, 0.78 * fade, 2);
                     ctx.texts.put("sm", cap, cx, ctx.uiH - 86, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.0, fade, 0.08);
                 }

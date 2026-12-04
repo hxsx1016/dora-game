@@ -178,29 +178,29 @@ local function computeScaledAnchors(uiW, uiH, lampProg) -- 277
 	}} -- 309
 end -- 277
 local function deriveStage(seqElapsed, active) -- 314
-	if not active then -- 314
+	if not active then -- 315
 		return "idle" -- 316
 	end -- 316
-	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 316
+	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 318
 		return "porch_knock" -- 319
 	end -- 319
-	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 319
+	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 321
 		return "door_open" -- 322
 	end -- 322
-	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 322
+	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 324
 		return "book_row1" -- 325
 	end -- 325
-	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 325
+	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 327
 		return "pivot_hover" -- 328
 	end -- 328
-	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 328
+	if seqElapsed < ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 330
 		return "diverge_action" -- 331
 	end -- 331
 	return "ending_hold" -- 333
 end -- 314
 --- 将字符切片数组按进度拼接为前 n 段（避免 Lua 字节切片截断 UTF-8 汉字）
 local function joinPrefixTokens(tokens, progress) -- 337
-	if progress <= 0 or #tokens == 0 then -- 337
+	if progress <= 0 or #tokens == 0 then -- 338
 		return "" -- 339
 	end -- 339
 	local count = math.max( -- 341
@@ -247,17 +247,17 @@ local ROW2_SOLDIER_TOKENS = { -- 351
 	"收" -- 351
 } -- 351
 local function asRecord(v) -- 353
-	if v ~= nil and type(v) == "table" then -- 353
+	if v ~= nil and type(v) == "table" then -- 354
 		return v -- 355
 	end -- 355
 	return nil -- 357
 end -- 353
 --- 描边椭圆（Dora DrawNode.drawEllipse 仅支持填充，描边用等分折线保证锐利清晰）
 local function strokeEllipse(draw, cx, cy, rx, ry, width, color, segments) -- 361
-	if segments == nil then -- 361
+	if segments == nil then -- 369
 		segments = 24 -- 369
 	end -- 369
-	if rx <= 0.5 or ry <= 0.5 or width <= 0.05 then -- 369
+	if rx <= 0.5 or ry <= 0.5 or width <= 0.05 then -- 371
 		return -- 372
 	end -- 372
 	local step = math.pi * 2 / segments -- 374
@@ -317,13 +317,13 @@ function TowerEndingsPlugin.prototype.____constructor(self) -- 390
 	self.doorOpenOverlayElapsed = -1 -- 430
 end -- 390
 function TowerEndingsPlugin.prototype.resolveRoute(self, p, view) -- 433
-	if self.rehearsalActive then -- 433
+	if self.rehearsalActive then -- 434
 		return self.rehearsalRoute -- 435
 	end -- 435
-	if view.storyRoute == "soldier" then -- 435
+	if view.storyRoute == "soldier" then -- 437
 		return "soldier" -- 438
 	end -- 438
-	if view.storyRoute == "child" then -- 438
+	if view.storyRoute == "child" then -- 440
 		return "child" -- 441
 	end -- 441
 	local runRec = asRecord(p.run) -- 444
@@ -335,7 +335,7 @@ function TowerEndingsPlugin.prototype.resolveRoute(self, p, view) -- 433
 		____temp_0 = nil -- 445
 	end -- 445
 	local storyRec = ____asRecord_1(____temp_0) -- 445
-	if storyRec ~= nil and storyRec.ending == "reunion" then -- 445
+	if storyRec ~= nil and storyRec.ending == "reunion" then -- 446
 		return "soldier" -- 447
 	end -- 447
 	return p.childMode and "child" or "soldier" -- 450
@@ -347,7 +347,7 @@ function TowerEndingsPlugin.prototype.clearSequenceState(self, keepIndoorDoorOpe
 	self.doorOpened = keepIndoorDoorOpen -- 457
 	self.knockCount = keepIndoorDoorOpen and 2 or 0 -- 458
 	self.replyKnockCount = keepIndoorDoorOpen and 2 or 0 -- 459
-	if not keepIndoorDoorOpen then -- 459
+	if not keepIndoorDoorOpen then -- 460
 		self.row1Written = false -- 461
 		self.row2Written = false -- 462
 		self.registryAppendCount = 0 -- 463
@@ -364,7 +364,7 @@ function TowerEndingsPlugin.prototype.startRehearsal(self, route, contract, opts
 	self.rehearsalRoute = route -- 482
 	self.activeRoute = route -- 483
 	local tag = opts and opts.tag or (route == "child" and "fe05-F03" or "fe05-M03") -- 484
-	if contract ~= nil then -- 484
+	if contract ~= nil then -- 485
 		contract:enterRehearsal(tag) -- 486
 		contract:setMockRoute(route) -- 487
 	end -- 487
@@ -373,15 +373,15 @@ function TowerEndingsPlugin.prototype.startRehearsal(self, route, contract, opts
 	self:clearSequenceState(isIndoor) -- 491
 	self.active = true -- 492
 	self.doorClosedAfterRetry = false -- 493
-	if isIndoor then -- 493
+	if isIndoor then -- 494
 		self.indoorRetryCount = self.indoorRetryCount + 1 -- 495
 	end -- 495
-	if (opts and opts.seekTime) ~= nil then -- 495
+	if (opts and opts.seekTime) ~= nil then -- 497
 		self:seekRehearsal(opts.seekTime) -- 498
 	end -- 498
 end -- 476
 function TowerEndingsPlugin.prototype.seekRehearsal(self, seconds) -- 503
-	if not self.rehearsalActive then -- 503
+	if not self.rehearsalActive then -- 504
 		return -- 505
 	end -- 505
 	local t = math.max(0, seconds) -- 507
@@ -392,7 +392,7 @@ function TowerEndingsPlugin.prototype.seekRehearsal(self, seconds) -- 503
 	self.confirmReady = not self.staleInputMustRelease and t >= ____exports.TOWER_ENDING_TIMINGS.holdReadySec -- 512
 end -- 503
 function TowerEndingsPlugin.prototype.triggerIndoorRetry(self) -- 516
-	if not self.doorOpened and self.seqElapsed < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 516
+	if not self.doorOpened and self.seqElapsed < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 517
 		self.doorOpened = true -- 518
 	end -- 518
 	self.indoorRetryCount = self.indoorRetryCount + 1 -- 520
@@ -414,7 +414,7 @@ function TowerEndingsPlugin.prototype.stopRehearsal(self, contract) -- 534
 	self:clearSequenceState(false) -- 536
 	self.indoorRetryCount = 0 -- 537
 	self.doorClosedAfterRetry = false -- 538
-	if contract ~= nil then -- 538
+	if contract ~= nil then -- 539
 		contract:exitRehearsal() -- 540
 	end -- 540
 end -- 534
@@ -467,13 +467,13 @@ function TowerEndingsPlugin.prototype.syncRuntimeHook(self) -- 588
 		____temp_8 = nil -- 590
 	end -- 590
 	local loaded = ____temp_8 -- 590
-	if loaded == nil then -- 590
+	if loaded == nil then -- 591
 		return -- 592
 	end -- 592
 	local rawFe = loaded["watch.fe"] -- 594
-	if rawFe ~= nil and type(rawFe) == "table" then -- 594
+	if rawFe ~= nil and type(rawFe) == "table" then -- 595
 		local watchFe = rawFe -- 596
-		if watchFe.towerEndings ~= self then -- 596
+		if watchFe.towerEndings ~= self then -- 597
 			watchFe.towerEndings = self -- 598
 		end -- 598
 	end -- 598
@@ -483,7 +483,7 @@ function TowerEndingsPlugin.prototype.onBindPlay(self, p, view) -- 605
 	self.sessionId = self.sessionId + 1 -- 607
 	self.loopsActive = false -- 608
 	self.prevPhase = p.phase -- 609
-	if self.rehearsalActive then -- 609
+	if self.rehearsalActive then -- 611
 		return -- 612
 	end -- 612
 	local route = self:resolveRoute(p, view) -- 615
@@ -494,23 +494,23 @@ function TowerEndingsPlugin.prototype.onBindPlay(self, p, view) -- 605
 	self.activeRoute = route -- 630
 	self.lastRoomKey = p.room.key -- 631
 	self.lastRunRef = p.run -- 632
-	if not isTower then -- 632
+	if not isTower then -- 634
 		self:clearSequenceState(false) -- 635
 		self.indoorRetryCount = 0 -- 636
 		self.doorClosedAfterRetry = false -- 637
 		return -- 638
 	end -- 638
-	if sameRunIndoorRetry or alreadyCutscenePhase then -- 638
+	if sameRunIndoorRetry or alreadyCutscenePhase then -- 641
 		self.indoorRetryCount = self.indoorRetryCount + 1 -- 643
 		self.doorClosedAfterRetry = false -- 644
 		self:clearSequenceState(true) -- 645
-		if p.phase == "tower-end" then -- 645
+		if p.phase == "tower-end" then -- 646
 			self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.divergeEndSec -- 647
 			self:syncDerivedMilestones(self.seqElapsed, route) -- 648
 		end -- 648
 		return -- 650
 	end -- 650
-	if p.phase == "tower-enter" or p.phase == "tower-desk" then -- 650
+	if p.phase == "tower-enter" or p.phase == "tower-desk" then -- 653
 		self:clearSequenceState(false) -- 655
 		self.doorOpened = true -- 656
 		self.replyKnockCount = 2 -- 657
@@ -526,8 +526,8 @@ function TowerEndingsPlugin.prototype.update(self, ctx) -- 668
 	self.lastUiW = ctx.uiW -- 670
 	self.lastUiH = ctx.uiH -- 671
 	local p = ctx.p -- 672
-	if not self.rehearsalActive and p.room.key ~= "tower" then -- 672
-		if self.loopsActive then -- 672
+	if not self.rehearsalActive and p.room.key ~= "tower" then -- 674
+		if self.loopsActive then -- 675
 			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 676
 			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 677
 			self.loopsActive = false -- 678
@@ -537,26 +537,26 @@ function TowerEndingsPlugin.prototype.update(self, ctx) -- 668
 	end -- 681
 	local route = self:resolveRoute(p, ctx.view) -- 684
 	self.activeRoute = route -- 685
-	if not self.rehearsalActive then -- 685
+	if not self.rehearsalActive then -- 687
 		self:stepLiveSync(ctx, route) -- 688
 	else -- 688
 		self:stepRehearsal(ctx, route) -- 690
 	end -- 690
-	if not self.active then -- 690
+	if not self.active then -- 693
 		local inInteractiveHall = not self.rehearsalActive and p.room.key == "tower" and (p.phase == "tower-enter" or p.phase == "tower-desk") -- 694
-		if self.loopsActive and not inInteractiveHall then -- 694
+		if self.loopsActive and not inInteractiveHall then -- 696
 			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 697
 			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 698
 			self.loopsActive = false -- 699
 		end -- 699
 		return -- 701
 	end -- 701
-	if not ctx.paused and ctx.worldDt > 0 then -- 701
+	if not ctx.paused and ctx.worldDt > 0 then -- 705
 		self.animTime = self.animTime + ctx.worldDt -- 706
 		self:syncDerivedMilestones(self.seqElapsed, route) -- 707
 		self:syncAudioCues(ctx.audio, ctx, route) -- 708
 		self:stepInputGuard(ctx.input) -- 709
-	elseif not ctx.paused then -- 709
+	elseif not ctx.paused then -- 710
 		self:syncDerivedMilestones(self.seqElapsed, route) -- 712
 		self:stepInputGuard(ctx.input) -- 713
 	end -- 713
@@ -571,15 +571,15 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 	local justEnteredGiven = self.prevPhase ~= "tower-given" and phase == "tower-given" -- 725
 	local justEnteredEnd = self.prevPhase ~= "tower-end" and phase == "tower-end" -- 726
 	self.prevPhase = phase -- 727
-	if phase == "tower-wait" then -- 727
+	if phase == "tower-wait" then -- 729
 		self.doorOpenOverlayElapsed = -1 -- 731
 		self.active = false -- 732
 		return -- 733
 	end -- 733
-	if phase == "tower-enter" then -- 733
+	if phase == "tower-enter" then -- 736
 		self.doorOpened = true -- 738
 		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 739
-		if justEnteredEnter and self.indoorRetryCount == 0 and not ctx.paused then -- 739
+		if justEnteredEnter and self.indoorRetryCount == 0 and not ctx.paused then -- 740
 			local tick = p.ticks -- 741
 			self:playTowerOnce( -- 742
 				ctx.audio, -- 742
@@ -616,16 +616,16 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 				tick -- 745
 			) -- 745
 			self.loopsActive = true -- 746
-			if cameFromKnock then -- 746
+			if cameFromKnock then -- 747
 				self.doorOpenOverlayElapsed = 0 -- 748
 			end -- 748
 		end -- 748
-		if self.doorOpenOverlayElapsed >= 0 then -- 748
-			if p.player.x >= p.ox + 520 then -- 748
+		if self.doorOpenOverlayElapsed >= 0 then -- 751
+			if p.player.x >= p.ox + 520 then -- 752
 				self.doorOpenOverlayElapsed = -1 -- 753
-			elseif not ctx.paused and ctx.worldDt > 0 then -- 753
+			elseif not ctx.paused and ctx.worldDt > 0 then -- 754
 				self.doorOpenOverlayElapsed = self.doorOpenOverlayElapsed + ctx.worldDt -- 755
-				if self.doorOpenOverlayElapsed >= 0.9 then -- 755
+				if self.doorOpenOverlayElapsed >= 0.9 then -- 756
 					self.doorOpenOverlayElapsed = -1 -- 757
 				end -- 757
 			end -- 757
@@ -635,7 +635,7 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 		self:syncDerivedMilestones(self.seqElapsed, route) -- 763
 		return -- 764
 	end -- 764
-	if phase == "tower-desk" then -- 764
+	if phase == "tower-desk" then -- 767
 		self.doorOpenOverlayElapsed = -1 -- 769
 		self.doorOpened = true -- 770
 		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 771
@@ -644,32 +644,32 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 		self:syncDerivedMilestones(self.seqElapsed, route) -- 774
 		return -- 775
 	end -- 775
-	if not self.active then -- 775
+	if not self.active then -- 778
 		self.active = true -- 779
 		self.staleInputMustRelease = ctx.input.interact.held or ctx.input.retry.held or ctx.input.interact.pressed -- 780
 		self.confirmReady = false -- 781
 	end -- 781
-	if justEnteredKnock then -- 781
+	if justEnteredKnock then -- 784
 		self.seqElapsed = p.phaseTick / 60 -- 785
 		self.holdElapsed = 0 -- 786
 		self.staleInputMustRelease = true -- 787
 		self.confirmReady = false -- 788
-	elseif justEnteredGiven then -- 788
+	elseif justEnteredGiven then -- 789
 		self.doorOpened = true -- 790
 		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec) -- 791
-	elseif justEnteredEnd then -- 791
+	elseif justEnteredEnd then -- 792
 		self.doorOpened = true -- 793
 		self.seqElapsed = math.max(self.seqElapsed, 3.6 + p.phaseTick / 60) -- 795
 	end -- 795
-	if not ctx.paused and #ctx.events.rawEvents > 0 then -- 795
+	if not ctx.paused and #ctx.events.rawEvents > 0 then -- 799
 		local i = 0 -- 800
 		do -- 800
 			i = 0 -- 801
 			while i < #ctx.events.rawEvents do -- 801
 				local ev = ctx.events.rawEvents[i + 1] -- 802
-				if ev.name == "knock" then -- 802
+				if ev.name == "knock" then -- 803
 					local cnt = type(ev.data.count) == "number" and ev.data.count or self.knockCount + 1 -- 804
-					if cnt >= 1 and self.knockCount < 1 then -- 804
+					if cnt >= 1 and self.knockCount < 1 then -- 805
 						self.knockCount = 1 -- 806
 						self:playTowerOnce( -- 807
 							ctx.audio, -- 807
@@ -682,7 +682,7 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 							ev.seq -- 807
 						) -- 807
 					end -- 807
-					if cnt >= 2 and self.knockCount < 2 then -- 807
+					if cnt >= 2 and self.knockCount < 2 then -- 809
 						self.knockCount = 2 -- 810
 						self:playTowerOnce( -- 811
 							ctx.audio, -- 811
@@ -700,63 +700,63 @@ function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 719
 			end -- 801
 		end -- 801
 	end -- 801
-	if not ctx.paused and ctx.worldDt > 0 then -- 801
-		if phase == "tower-knock" then -- 801
+	if not ctx.paused and ctx.worldDt > 0 then -- 817
+		if phase == "tower-knock" then -- 818
 			local backendSec = math.min(____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001, p.phaseTick / 60) -- 820
 			self.seqElapsed = math.max(self.seqElapsed + ctx.worldDt, backendSec) -- 821
-			if self.seqElapsed > ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 then -- 821
+			if self.seqElapsed > ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 then -- 822
 				self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 -- 823
 			end -- 823
 		else -- 823
 			self.seqElapsed = self.seqElapsed + ctx.worldDt -- 826
-			if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 826
+			if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 827
 				self.holdElapsed = self.holdElapsed + ctx.worldDt -- 828
 			end -- 828
 		end -- 828
 	end -- 828
-	if self.indoorRetryCount > 0 and not self.doorOpened then -- 828
+	if self.indoorRetryCount > 0 and not self.doorOpened then -- 833
 		self.doorClosedAfterRetry = true -- 834
 	end -- 834
 	self:syncDerivedMilestones(self.seqElapsed, route) -- 836
 end -- 719
 function TowerEndingsPlugin.prototype.stepRehearsal(self, ctx, route) -- 839
 	self.active = true -- 840
-	if not ctx.paused and ctx.worldDt > 0 then -- 840
+	if not ctx.paused and ctx.worldDt > 0 then -- 841
 		self.seqElapsed = self.seqElapsed + ctx.worldDt -- 842
-		if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 842
+		if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 843
 			self.holdElapsed = self.holdElapsed + ctx.worldDt -- 844
 		end -- 844
 	end -- 844
-	if self.indoorRetryCount > 0 and not self.doorOpened then -- 844
+	if self.indoorRetryCount > 0 and not self.doorOpened then -- 847
 		self.doorClosedAfterRetry = true -- 848
 	end -- 848
 	self:syncDerivedMilestones(self.seqElapsed, route) -- 850
 end -- 839
 function TowerEndingsPlugin.prototype.syncDerivedMilestones(self, t, route) -- 853
-	if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec and self.knockCount < 1 then -- 853
+	if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec and self.knockCount < 1 then -- 854
 		self.knockCount = 1 -- 855
 	end -- 855
-	if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec and self.knockCount < 2 then -- 855
+	if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec and self.knockCount < 2 then -- 857
 		self.knockCount = 2 -- 858
 	end -- 858
-	if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec and self.replyKnockCount < 1 then -- 858
+	if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec and self.replyKnockCount < 1 then -- 860
 		self.replyKnockCount = 1 -- 861
 	end -- 861
-	if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec and self.replyKnockCount < 2 then -- 861
+	if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec and self.replyKnockCount < 2 then -- 863
 		self.replyKnockCount = 2 -- 864
 	end -- 864
-	if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 864
+	if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 866
 		self.doorOpened = true -- 867
 	end -- 867
-	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec and not self.row1Written then -- 867
+	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec and not self.row1Written then -- 870
 		self.row1Written = true -- 871
 		self.registryAppendCount = self.registryAppendCount + 1 -- 872
 	end -- 872
-	if route == "soldier" and t >= 4.6 and not self.row2Written then -- 872
+	if route == "soldier" and t >= 4.6 and not self.row2Written then -- 874
 		self.row2Written = true -- 875
 		self.registryAppendCount = self.registryAppendCount + 1 -- 876
 	end -- 876
-	if route == "child" and self.row2Written then -- 876
+	if route == "child" and self.row2Written then -- 878
 		self.row2Written = false -- 880
 		self.registryAppendCount = self.row1Written and 1 or 0 -- 881
 	end -- 881
@@ -765,17 +765,17 @@ function TowerEndingsPlugin.prototype.stepInputGuard(self, input) -- 885
 	local keyHeld = input.interact.held or input.retry.held -- 886
 	local keyPressed = input.interact.pressed or input.retry.pressed -- 887
 	local readyTime = self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.holdReadySec -- 888
-	if self.staleInputMustRelease then -- 888
-		if not keyHeld then -- 888
+	if self.staleInputMustRelease then -- 890
+		if not keyHeld then -- 891
 			self.staleInputMustRelease = false -- 892
-		elseif keyPressed then -- 892
+		elseif keyPressed then -- 893
 			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 894
 		end -- 894
 		self.confirmReady = false -- 896
 		return -- 897
 	end -- 897
-	if not readyTime then -- 897
-		if keyPressed then -- 897
+	if not readyTime then -- 900
+		if keyPressed then -- 901
 			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 902
 			self.staleInputMustRelease = keyHeld -- 903
 		end -- 903
@@ -783,12 +783,12 @@ function TowerEndingsPlugin.prototype.stepInputGuard(self, input) -- 885
 		return -- 906
 	end -- 906
 	self.confirmReady = true -- 909
-	if self.rehearsalActive and keyPressed then -- 909
+	if self.rehearsalActive and keyPressed then -- 910
 		self.rehearsalAcknowledged = true -- 911
 	end -- 911
 end -- 885
 function TowerEndingsPlugin.prototype.playTowerOnce(self, audio, tag, track, path, volume, cueId, tick, seq) -- 915
-	if seq == nil then -- 915
+	if seq == nil then -- 923
 		seq = -1 -- 923
 	end -- 923
 	local dedupeKey = (("tower:s" .. tostring(self.sessionId)) .. ":") .. tag -- 925
@@ -814,7 +814,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 		lerp(0.36, 0.14, indoorK), -- 936
 		tick -- 936
 	) -- 936
-	if indoorK > 0.05 then -- 936
+	if indoorK > 0.05 then -- 937
 		audio:playLoop( -- 938
 			"tower_room_warm", -- 938
 			"ambience", -- 938
@@ -823,8 +823,8 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			tick -- 938
 		) -- 938
 	end -- 938
-	if self.indoorRetryCount == 0 then -- 938
-		if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec then -- 938
+	if self.indoorRetryCount == 0 then -- 942
+		if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec then -- 943
 			self:playTowerOnce( -- 944
 				audio, -- 944
 				"knock1", -- 944
@@ -835,7 +835,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 944
 			) -- 944
 		end -- 944
-		if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec then -- 944
+		if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec then -- 946
 			self:playTowerOnce( -- 947
 				audio, -- 947
 				"knock2", -- 947
@@ -846,7 +846,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 947
 			) -- 947
 		end -- 947
-		if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 947
+		if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 949
 			self:playTowerOnce( -- 950
 				audio, -- 950
 				"reply1", -- 950
@@ -857,7 +857,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 950
 			) -- 950
 		end -- 950
-		if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec then -- 950
+		if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec then -- 952
 			self:playTowerOnce( -- 953
 				audio, -- 953
 				"reply2", -- 953
@@ -868,7 +868,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 953
 			) -- 953
 		end -- 953
-		if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 953
+		if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 955
 			self:playTowerOnce( -- 956
 				audio, -- 956
 				"door_open", -- 956
@@ -880,7 +880,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			) -- 956
 		end -- 956
 	end -- 956
-	if t >= 1.5 then -- 956
+	if t >= 1.5 then -- 960
 		self:playTowerOnce( -- 961
 			audio, -- 961
 			"book_open", -- 961
@@ -891,7 +891,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			tick -- 961
 		) -- 961
 	end -- 961
-	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 961
+	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 963
 		self:playTowerOnce( -- 964
 			audio, -- 964
 			"brush1", -- 964
@@ -902,8 +902,8 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			tick -- 964
 		) -- 964
 	end -- 964
-	if route == "child" then -- 964
-		if t >= 4.35 then -- 964
+	if route == "child" then -- 967
+		if t >= 4.35 then -- 968
 			self:playTowerOnce( -- 969
 				audio, -- 969
 				"f03_line", -- 969
@@ -914,7 +914,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 969
 			) -- 969
 		end -- 969
-		if t >= 4.45 then -- 969
+		if t >= 4.45 then -- 971
 			self:playTowerOnce( -- 972
 				audio, -- 972
 				"f03_bowl", -- 972
@@ -925,7 +925,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 972
 			) -- 972
 		end -- 972
-		if t >= 5.2 then -- 972
+		if t >= 5.2 then -- 974
 			self:playTowerOnce( -- 975
 				audio, -- 975
 				"f03_lamp", -- 975
@@ -937,7 +937,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			) -- 975
 		end -- 975
 	else -- 975
-		if t >= 4.28 then -- 975
+		if t >= 4.28 then -- 978
 			self:playTowerOnce( -- 979
 				audio, -- 979
 				"m03_line", -- 979
@@ -948,7 +948,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 979
 			) -- 979
 		end -- 979
-		if t >= 4.62 then -- 979
+		if t >= 4.62 then -- 981
 			self:playTowerOnce( -- 982
 				audio, -- 982
 				"brush2", -- 982
@@ -959,7 +959,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 982
 			) -- 982
 		end -- 982
-		if t >= 5.55 then -- 982
+		if t >= 5.55 then -- 984
 			self:playTowerOnce( -- 985
 				audio, -- 985
 				"m03_needle", -- 985
@@ -970,7 +970,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 				tick -- 985
 			) -- 985
 		end -- 985
-		if t >= 6.02 then -- 985
+		if t >= 6.02 then -- 987
 			self:playTowerOnce( -- 988
 				audio, -- 988
 				"m03_bowl", -- 988
@@ -985,44 +985,44 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 end -- 929
 function TowerEndingsPlugin.prototype.composeSubtitle(self, route) -- 993
 	local t = self.seqElapsed -- 994
-	if t < ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 994
+	if t < ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 995
 		return "[两下轻敲]  门外厚木上传来两声轻敲。" -- 996
 	end -- 996
-	if t < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 996
+	if t < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 998
 		return "[门内回敲]  静默一息，门后轻轻回敲两声。" -- 999
 	end -- 999
-	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 999
+	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1001
 		return route == "child" and "守卒推门提灯，暖光先照见她腕上的针套。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1002
 	end -- 1002
-	if t < ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 1002
+	if t < ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 1006
 		return route == "child" and "她把针套与纸条摊在案前，守卒展开收籍末页。" or "两人站在值夜室内，守卒摊开收籍末页。" -- 1007
 	end -- 1007
-	if t < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 1007
+	if t < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 1011
 		return "守卒蘸墨提笔，在第一行写下「小满」。" -- 1012
 	end -- 1012
-	if t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1012
+	if t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1014
 		return "笔尖停在第二行上方。" -- 1015
 	end -- 1015
-	if route == "child" then -- 1015
-		if t < 6.7 then -- 1015
+	if route == "child" then -- 1017
+		if t < 6.7 then -- 1018
 			return F03_DIALOGUE -- 1019
 		end -- 1019
 		return "" -- 1021
 	end -- 1021
-	if t < 5.45 then -- 1021
+	if t < 5.45 then -- 1023
 		return M03_DIALOGUE -- 1024
 	end -- 1024
-	if t < 6.85 then -- 1024
+	if t < 6.85 then -- 1026
 		return "守卒写满第二行。小满解下针套轻放案上，两只手端起热碗。" -- 1027
 	end -- 1027
 	return "" -- 1029
 end -- 993
 function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1034
-	if not self.active then -- 1034
-		if not self.rehearsalActive and ctx.p.room.key == "tower" and ctx.p.phase == "tower-enter" and self.doorOpenOverlayElapsed >= 0 then -- 1034
+	if not self.active then -- 1041
+		if not self.rehearsalActive and ctx.p.room.key == "tower" and ctx.p.phase == "tower-enter" and self.doorOpenOverlayElapsed >= 0 then -- 1042
 			local u = clamp01(self.doorOpenOverlayElapsed / 0.9) -- 1044
 			local fade = 1 - smoothstep(0.28, 1, u) -- 1045
-			if fade > 0.02 then -- 1045
+			if fade > 0.02 then -- 1046
 				local route = self.activeRoute -- 1047
 				local openK = smoothstep(0, 0.55, u) -- 1048
 				local cx = ctx.uiW * 0.5 -- 1049
@@ -1060,7 +1060,7 @@ function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDra
 					fade * (0.45 + 0.55 * openK), -- 1062
 					1 -- 1062
 				) -- 1062
-				local cap = route == "child" and "守卒推门提灯，暖光先照见她腕上的针套。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1063
+				local cap = route == "child" and "守卒推门提灯，探身望向门外。" or "守卒推门提灯，暖光洒向门槛前的兄妹。" -- 1063
 				drawSilkVeil( -- 1066
 					uiDraw, -- 1066
 					uiArt, -- 1066
@@ -1101,7 +1101,7 @@ function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDra
 		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1082
 		Color(8, 10, 16, 255) -- 1082
 	) -- 1082
-	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1082
+	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1084
 		self:drawAct1PorchAndDoor( -- 1086
 			uiDraw, -- 1086
 			uiInkDraw, -- 1086
@@ -1114,7 +1114,7 @@ function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDra
 			oy -- 1086
 		) -- 1086
 		local fadeOut = smoothstep(1.22, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec, t) -- 1088
-		if fadeOut > 0.01 then -- 1088
+		if fadeOut > 0.01 then -- 1089
 			uiInkDraw:drawRect( -- 1090
 				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1090
 				Color( -- 1090
@@ -1139,7 +1139,7 @@ function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDra
 			oy -- 1094
 		) -- 1094
 		local fadeIn = 1 - smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec + 0.24, t) -- 1095
-		if fadeIn > 0.01 then -- 1095
+		if fadeIn > 0.01 then -- 1096
 			uiInkDraw:drawRect( -- 1097
 				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1097
 				Color( -- 1097
@@ -1198,7 +1198,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 	local r1Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply1Sec) / 0.06) ^ 2) -- 1140
 	local r2Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply2Sec) / 0.06) ^ 2) -- 1141
 	local doorShakeX = (k1Pulse + k2Pulse) * 2.4 * s * math.sin(t * 95) + (r1Pulse + r2Pulse) * 1.4 * s * math.sin(t * 80) -- 1142
-	if isLowpoly then -- 1142
+	if isLowpoly then -- 1145
 		local light = lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, openK * 0.62) -- 1147
 		fillVGradRect( -- 1148
 			uiDraw, -- 1149
@@ -1395,7 +1395,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 					col = 0 -- 1237
 					while col < 7 do -- 1237
 						local lx = stag + col * 68 * s -- 1238
-						if lx > 4 * s and lx < doorL - 4 * s then -- 1238
+						if lx > 4 * s and lx < doorL - 4 * s then -- 1239
 							uiDraw:drawSegment( -- 1240
 								Vec2(lx, by), -- 1240
 								Vec2(lx, by + 46 * s), -- 1240
@@ -1404,7 +1404,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 							) -- 1240
 						end -- 1240
 						local rx = doorR + stag + col * 68 * s -- 1242
-						if rx > doorR + 4 * s and rx < ctx.uiW - 4 * s then -- 1242
+						if rx > doorR + 4 * s and rx < ctx.uiW - 4 * s then -- 1243
 							uiDraw:drawSegment( -- 1244
 								Vec2(rx, by), -- 1244
 								Vec2(rx, by + 46 * s), -- 1244
@@ -1479,7 +1479,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 	) -- 1272
 	local leafW = math.max(26 * s, doorW * (1 - openK * 0.76)) -- 1276
 	local leafX = doorL + doorShakeX * (1 - openK) -- 1277
-	if not uiArt:tryPlacePath( -- 1277
+	if not uiArt:tryPlacePath( -- 1278
 		"assets/art/cutscene_story_parts.clip|tower_porch_door", -- 1279
 		"fe05_porch_door_leaf", -- 1280
 		leafX + leafW * 0.5, -- 1281
@@ -1502,7 +1502,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 			1, -- 1295
 			TOWER_WEST_LAMP_LIGHT, -- 1295
 			MING_MATERIALS.mingTimberDark -- 1295
-		)) or Color(76, 54, 38, 255) -- 1295
+		)) or Color(76, 54, 38, 255) -- 1296
 		uiDraw:drawRect( -- 1297
 			Rect(leafX, threshY + 12 * s, leafW, doorH - 14 * s), -- 1298
 			woodCol, -- 1299
@@ -1528,7 +1528,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 	) -- 1312
 	local kx = ox + ____exports.TOWER_SHOT_LAYOUT.knockHandX * s -- 1316
 	local ky = oy + ____exports.TOWER_SHOT_LAYOUT.knockHandY * s -- 1317
-	if k1Pulse > 0.08 or k2Pulse > 0.08 then -- 1317
+	if k1Pulse > 0.08 or k2Pulse > 0.08 then -- 1318
 		local amp = math.max(k1Pulse, k2Pulse) -- 1319
 		local r = (18 + (1 - amp) * 34) * s -- 1320
 		strokeEllipse( -- 1321
@@ -1545,7 +1545,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 			24 -- 1321
 		) -- 1321
 	end -- 1321
-	if r1Pulse > 0.08 or r2Pulse > 0.08 then -- 1321
+	if r1Pulse > 0.08 or r2Pulse > 0.08 then -- 1323
 		local amp = math.max(r1Pulse, r2Pulse) -- 1324
 		local r = (24 + (1 - amp) * 42) * s -- 1325
 		strokeEllipse( -- 1326
@@ -1562,7 +1562,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 			24 -- 1326
 		) -- 1326
 	end -- 1326
-	if openK > 0.05 then -- 1326
+	if openK > 0.05 then -- 1330
 		local lanX = ox + ____exports.TOWER_SHOT_LAYOUT.doorLanternX * s + (1 - openK) * 42 * s -- 1331
 		local lanY = oy + ____exports.TOWER_SHOT_LAYOUT.doorLanternY * s -- 1332
 		uiInkDraw:drawPolygon( -- 1334
@@ -1630,7 +1630,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 		148 * s, -- 1358
 		{facing = 1, opacity = 0.98, layer = 2} -- 1358
 	) -- 1358
-	if openK > 0.15 then -- 1358
+	if openK > 0.15 then -- 1362
 		local wristX = xiaomanX + 22 * s -- 1363
 		local wristY = xiaomanY + 76 * s -- 1364
 		uiInkDraw:drawRect( -- 1365
@@ -1659,7 +1659,7 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 			) -- 1375
 		) -- 1375
 	end -- 1375
-	if route == "soldier" then -- 1375
+	if route == "soldier" then -- 1379
 		local zhouX = xiaomanX - 72 * s -- 1381
 		local zhouY = threshY - 2 * s -- 1382
 		uiDraw:drawEllipse( -- 1383
@@ -1732,7 +1732,7 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 		) -- 1433
 	end -- 1433
 	local paintedRoomOk = ____isLowpoly_9 -- 1431
-	if not paintedRoomOk then -- 1431
+	if not paintedRoomOk then -- 1436
 		local deskTopCol = isLowpoly and toColor(shadeSurface( -- 1437
 			MING_MATERIALS.mingTimber.base, -- 1439
 			vec3(-0.25, 0.9, -0.35), -- 1440
@@ -1740,15 +1740,15 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 			1, -- 1442
 			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1443
 			MING_MATERIALS.mingTimber -- 1444
-		)) or Color(86, 60, 42, 255) -- 1444
+		)) or Color(86, 60, 42, 255) -- 1446
 		local deskFrontCol = isLowpoly and toColor(shadeSurface( -- 1447
 			MING_MATERIALS.mingTimberDark.base, -- 1449
 			vec3(0, 0.1, -0.99), -- 1450
-			-4, -- 1450
+			-4, -- 1451
 			1, -- 1452
 			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1453
 			MING_MATERIALS.mingTimberDark -- 1454
-		)) or Color(52, 36, 26, 255) -- 1454
+		)) or Color(52, 36, 26, 255) -- 1456
 		uiDraw:drawPolygon( -- 1457
 			{ -- 1457
 				Vec2(0, deskY - 120 * s), -- 1458
@@ -1779,7 +1779,7 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 	local lx = isLowpoly and ox + lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskX, ____exports.TOWER_SHOT_LAYOUT.lampWindowX, lampProg) * s or ox + ____exports.TOWER_SHOT_LAYOUT.lampDeskX * s -- 1475
 	local ly = isLowpoly and oy + (lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskY, ____exports.TOWER_SHOT_LAYOUT.lampWindowY, lampProg) + math.sin(math.pi * lampProg) * 34) * s or oy + ____exports.TOWER_SHOT_LAYOUT.lampDeskY * s -- 1478
 	local lampWarmth = isLowpoly and 0.45 + 0.55 * lampProg or 0.92 -- 1481
-	if not paintedRoomOk then -- 1481
+	if not paintedRoomOk then -- 1482
 		self:drawMingLantern( -- 1483
 			uiInkDraw, -- 1483
 			uiGlow, -- 1483
@@ -1789,9 +1789,9 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 			1, -- 1483
 			lampWarmth -- 1483
 		) -- 1483
-	elseif isLowpoly then -- 1483
+	elseif isLowpoly then -- 1484
 		local moveVis = lampProg < 0.92 and 1 - smoothstep(0.75, 0.96, lampProg) or 0 -- 1486
-		if moveVis > 0.03 then -- 1486
+		if moveVis > 0.03 then -- 1487
 			self:drawMingLantern( -- 1488
 				uiInkDraw, -- 1488
 				uiGlow, -- 1488
@@ -1836,7 +1836,7 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 			16 -- 1512
 		) -- 1512
 	end -- 1512
-	if isLowpoly and lampProg > 0.04 then -- 1512
+	if isLowpoly and lampProg > 0.04 then -- 1517
 		local beamA = math.floor(62 * lampProg + 0.5) -- 1518
 		fillGradQuad( -- 1519
 			uiGlow, -- 1520
@@ -1860,7 +1860,7 @@ function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkD
 		) -- 1524
 	end -- 1524
 	local bookReveal = smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, 1.85, t) -- 1529
-	if bookReveal > 0.02 then -- 1529
+	if bookReveal > 0.02 then -- 1530
 		self:drawRegisterBook( -- 1531
 			uiDraw, -- 1531
 			uiInkDraw, -- 1531
@@ -1912,8 +1912,8 @@ function TowerEndingsPlugin.prototype.drawF03LowpolyRoomAndWindow(self, uiDraw, 
 			layer = -8 -- 1569
 		} -- 1569
 	) -- 1569
-	if placedCold then -- 1569
-		if lampProg > 0.02 then -- 1569
+	if placedCold then -- 1572
+		if lampProg > 0.02 then -- 1574
 			local wx = ox + ____exports.TOWER_SHOT_LAYOUT.westWindowX * s -- 1575
 			local wy = oy + ____exports.TOWER_SHOT_LAYOUT.westWindowY * s -- 1576
 			local ww = ____exports.TOWER_SHOT_LAYOUT.westWindowW * s -- 1577
@@ -2001,7 +2001,7 @@ function TowerEndingsPlugin.prototype.drawM03PixelRoomAndWindow(self, uiDraw, ui
 			layer = -8 -- 1628
 		} -- 1628
 	) -- 1628
-	if placedWarm then -- 1628
+	if placedWarm then -- 1631
 		fillRadialGlow( -- 1632
 			uiGlow, -- 1633
 			ox + 260 * s, -- 1633
@@ -2078,7 +2078,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 			math.floor(165 * reveal + 0.5) -- 1681
 		) -- 1681
 	) -- 1681
-	if not uiArt:tryPlace( -- 1681
+	if not uiArt:tryPlace( -- 1684
 		"ink_song_paper", -- 1684
 		"fe05_registry_paper", -- 1684
 		midX, -- 1684
@@ -2191,7 +2191,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 		0.94 * reveal, -- 1725
 		0 -- 1725
 	) -- 1725
-	if r1Prog > 0.02 then -- 1725
+	if r1Prog > 0.02 then -- 1726
 		ctx.texts:put( -- 1727
 			"md", -- 1727
 			joinPrefixTokens(ROW1_TOKENS, r1Prog), -- 1727
@@ -2206,7 +2206,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 			0 -- 1727
 		) -- 1727
 	end -- 1727
-	if r1Prog > 0.65 then -- 1727
+	if r1Prog > 0.65 then -- 1729
 		local subA = smoothstep(0.65, 1, r1Prog) * reveal -- 1730
 		local subText = route == "child" and "怀黄铜指南针、手书一纸；守城戍卒周戍所托。" or "与守城戍卒同行抵塔，安然入室。" -- 1731
 		ctx.texts:put( -- 1734
@@ -2244,7 +2244,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 		0.94 * reveal, -- 1741
 		0 -- 1741
 	) -- 1741
-	if route == "child" then -- 1741
+	if route == "child" then -- 1743
 		local lineA = math.floor((105 + 55 * lampProg) * reveal + 0.5) -- 1745
 		uiInkDraw:drawSegment( -- 1746
 			Vec2(inX + 96 * s, row2Y - 9 * s), -- 1747
@@ -2254,7 +2254,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 		) -- 1750
 	else -- 1750
 		local r2Prog = smoothstep(4.6, 5.55, t) -- 1754
-		if r2Prog <= 0.02 then -- 1754
+		if r2Prog <= 0.02 then -- 1755
 			uiInkDraw:drawSegment( -- 1756
 				Vec2(inX + 96 * s, row2Y - 9 * s), -- 1757
 				Vec2(inX + inW - 26 * s, row2Y - 9 * s), -- 1758
@@ -2278,7 +2278,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 				0.96 * math.min(1, r2Prog * 1.4), -- 1763
 				0 -- 1763
 			) -- 1763
-			if r2Prog > 0.65 then -- 1763
+			if r2Prog > 0.65 then -- 1764
 				local subA = smoothstep(0.65, 1, r2Prog) * reveal -- 1765
 				ctx.texts:put( -- 1766
 					"xs", -- 1766
@@ -2303,7 +2303,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 		redFaint -- 1770
 	) -- 1770
 	local colophonA = smoothstep(6.7, 7.6, t) * reveal -- 1773
-	if colophonA > 0.02 then -- 1773
+	if colophonA > 0.02 then -- 1774
 		local signY = inY + 34 * s -- 1775
 		ctx.texts:put( -- 1776
 			"banner", -- 1776
@@ -2339,32 +2339,32 @@ function TowerEndingsPlugin.prototype.drawGuardBrushHand(self, uiInkDraw, uiArt,
 	local tipY = hoverY -- 1799
 	local alpha = 0 -- 1800
 	local lifted = 0 -- 1801
-	if t >= 2 and t < ____exports.TOWER_ENDING_TIMINGS.row1EndSec then -- 1801
+	if t >= 2 and t < ____exports.TOWER_ENDING_TIMINGS.row1EndSec then -- 1803
 		local k = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1StartSec, ____exports.TOWER_ENDING_TIMINGS.row1EndSec, t) -- 1805
 		tipX = lerp(row1X0, row1X1, k) -- 1806
 		tipY = row1Y + math.sin(k * math.pi * 6) * 3.5 * s -- 1807
 		alpha = smoothstep(2, 2.2, t) -- 1808
 		lifted = (1 - smoothstep(2.12, 2.22, t)) * 12 * s -- 1809
-	elseif t >= ____exports.TOWER_ENDING_TIMINGS.row1EndSec and t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1809
+	elseif t >= ____exports.TOWER_ENDING_TIMINGS.row1EndSec and t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1810
 		local moveK = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1EndSec, 3.6, t) -- 1812
 		tipX = lerp(row1X1, hoverX, moveK) -- 1813
 		tipY = lerp(row1Y, hoverY, moveK) -- 1814
 		alpha = 1 -- 1815
 		lifted = 9 * s + math.sin(self.animTime * 2.4) * 1.2 * s -- 1816
-	elseif route == "child" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 4.95 then -- 1816
+	elseif route == "child" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 4.95 then -- 1817
 		local outK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.95, t) -- 1819
 		tipX = hoverX + outK * 140 * s -- 1820
 		tipY = hoverY + outK * 46 * s -- 1821
 		lifted = (9 + outK * 28) * s -- 1822
 		alpha = 1 - outK -- 1823
-	elseif route == "soldier" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 6.05 then -- 1823
-		if t < 4.6 then -- 1823
+	elseif route == "soldier" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 6.05 then -- 1824
+		if t < 4.6 then -- 1826
 			local dipK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.6, t) -- 1827
 			tipX = hoverX -- 1828
 			tipY = hoverY -- 1829
 			lifted = lerp(9 * s, 0, dipK) -- 1830
 			alpha = 1 -- 1831
-		elseif t < 5.55 then -- 1831
+		elseif t < 5.55 then -- 1832
 			local wK = smoothstep(4.6, 5.55, t) -- 1833
 			tipX = lerp(hoverX, hoverX + 216 * s, wK) -- 1834
 			tipY = hoverY - 2 * s + math.sin(wK * math.pi * 8) * 3.2 * s -- 1835
@@ -2378,7 +2378,7 @@ function TowerEndingsPlugin.prototype.drawGuardBrushHand(self, uiInkDraw, uiArt,
 			alpha = 1 - outK -- 1843
 		end -- 1843
 	end -- 1843
-	if alpha <= 0.02 then -- 1843
+	if alpha <= 0.02 then -- 1847
 		return -- 1848
 	end -- 1848
 	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 1851
@@ -2395,7 +2395,7 @@ function TowerEndingsPlugin.prototype.drawGuardBrushHand(self, uiInkDraw, uiArt,
 			math.floor(78 * alpha + 0.5) -- 1855
 		) -- 1855
 	) -- 1855
-	if uiArt:tryPlacePath( -- 1855
+	if uiArt:tryPlacePath( -- 1857
 		"assets/art/cutscene_story_parts.clip|guard_brush_hand", -- 1858
 		"fe05_guard_brush_hand", -- 1859
 		bx, -- 1860
@@ -2433,9 +2433,9 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 	local ncY = oy + ____exports.TOWER_SHOT_LAYOUT.needleCaseDeskY * s -- 1896
 	local bowlX = ox + ____exports.TOWER_SHOT_LAYOUT.bowlRimX * s -- 1897
 	local bowlY = oy + ____exports.TOWER_SHOT_LAYOUT.bowlRimY * s -- 1898
-	if route == "child" then -- 1898
+	if route == "child" then -- 1900
 		local propA = smoothstep(1.55, 2.05, t) -- 1901
-		if propA > 0.02 then -- 1901
+		if propA > 0.02 then -- 1902
 			self:drawNeedleCaseOnDesk( -- 1903
 				uiDraw, -- 1903
 				uiInkDraw, -- 1903
@@ -2448,7 +2448,7 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 			) -- 1903
 		end -- 1903
 		local noteReadA = smoothstep(1.65, 2.1, t) * (1 - smoothstep(3.65, 4.15, t)) -- 1905
-		if noteReadA > 0.02 then -- 1905
+		if noteReadA > 0.02 then -- 1906
 			local cardX = ncX + 52 * s -- 1907
 			local cardY = ncY + 72 * s -- 1908
 			uiInkDraw:drawRect( -- 1909
@@ -2491,7 +2491,7 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 			) -- 1916
 		end -- 1916
 		local bowlK = smoothstep(4.35, 5.15, t) -- 1918
-		if bowlK > 0.02 then -- 1918
+		if bowlK > 0.02 then -- 1919
 			local bx = lerp(bowlX + 135 * s, bowlX, bowlK) -- 1920
 			self:drawWarmPorcelainBowl( -- 1921
 				uiDraw, -- 1921
@@ -2508,7 +2508,7 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 		end -- 1921
 	else -- 1921
 		local needleK = smoothstep(5.45, 6.15, t) -- 1924
-		if needleK > 0.02 then -- 1924
+		if needleK > 0.02 then -- 1925
 			local ny = lerp(ncY + 26 * s, ncY - 22 * s, needleK) -- 1926
 			self:drawNeedleCaseOnDesk( -- 1927
 				uiDraw, -- 1927
@@ -2522,7 +2522,7 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 			) -- 1927
 		end -- 1927
 		local bowlK = smoothstep(5.8, 6.65, t) -- 1929
-		if bowlK > 0.02 then -- 1929
+		if bowlK > 0.02 then -- 1930
 			local by = lerp(bowlY - 54 * s, bowlY, bowlK) -- 1931
 			local handsK = smoothstep(5.95, 6.75, t) -- 1932
 			self:drawWarmPorcelainBowl( -- 1933
@@ -2539,7 +2539,7 @@ function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDr
 			) -- 1933
 		end -- 1933
 		local cuffK = smoothstep(4.25, 4.85, t) -- 1936
-		if cuffK > 0.02 then -- 1936
+		if cuffK > 0.02 then -- 1937
 			drawPatchedCuff(uiInkDraw, uiGlow, { -- 1938
 				wristX = ox + 116 * s, -- 1939
 				wristY = oy + 168 * s, -- 1940
@@ -2569,7 +2569,7 @@ function TowerEndingsPlugin.prototype.drawNeedleCaseOnDesk(self, bgDraw, inkDraw
 			math.floor(130 * alpha + 0.5) -- 1967
 		) -- 1967
 	) -- 1967
-	if not uiArt:tryPlacePath( -- 1967
+	if not uiArt:tryPlacePath( -- 1968
 		"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 1969
 		"fe05_desk_needle_pouch", -- 1970
 		cx, -- 1971
@@ -2597,7 +2597,7 @@ function TowerEndingsPlugin.prototype.drawNeedleCaseOnDesk(self, bgDraw, inkDraw
 			Color(88, 70, 50, a) -- 1989
 		) -- 1989
 	end -- 1989
-	if withNote then -- 1989
+	if withNote then -- 1992
 		inkDraw:drawPolygon( -- 1993
 			{ -- 1993
 				Vec2(cx + 42 * s, cy - 18 * s), -- 1994
@@ -2645,7 +2645,7 @@ function TowerEndingsPlugin.prototype.drawWarmPorcelainBowl(self, bgDraw, inkDra
 			math.floor(138 * op + 0.5) -- 2018
 		) -- 2018
 	) -- 2018
-	if not uiArt:tryPlacePath( -- 2018
+	if not uiArt:tryPlacePath( -- 2019
 		"assets/art/cutscene_story_parts.clip|porridge_bowl", -- 2020
 		"fe05_desk_porridge_bowl", -- 2021
 		cx, -- 2022
@@ -2677,7 +2677,7 @@ function TowerEndingsPlugin.prototype.drawWarmPorcelainBowl(self, bgDraw, inkDra
 			local sy = cy + (24 + cyc * 58) * s -- 2043
 			local sr = (18 + cyc * 24) * s -- 2044
 			local wa = math.floor(math.sin(cyc * math.pi) * 34 * op + 0.5) -- 2045
-			if wa > 2 then -- 2045
+			if wa > 2 then -- 2046
 				fillRadialGlow( -- 2047
 					glow, -- 2047
 					sx, -- 2047
@@ -2692,7 +2692,7 @@ function TowerEndingsPlugin.prototype.drawWarmPorcelainBowl(self, bgDraw, inkDra
 			wi = wi + 1 -- 2040
 		end -- 2040
 	end -- 2040
-	if heldByTwoHands and handsK > 0.02 then -- 2040
+	if heldByTwoHands and handsK > 0.02 then -- 2052
 		local liftY = (1 - handsK) * 36 * s -- 2053
 		local handOp = clamp01(handsK * op) -- 2054
 		uiArt:tryPlacePath( -- 2055
@@ -2785,7 +2785,7 @@ function TowerEndingsPlugin.prototype.drawMingLantern(self, draw, glow, cx, cy, 
 end -- 2074
 function TowerEndingsPlugin.prototype.drawDialogueSubtitle(self, uiDraw, uiInkDraw, uiArt, ctx, route, s, barH) -- 2111
 	local line = self.lastSubtitle -- 2120
-	if line ~= "" then -- 2120
+	if line ~= "" then -- 2121
 		local cy = barH + 34 * s -- 2122
 		local stripW = math.min(ctx.uiW - 120 * s, 720 * s) -- 2123
 		drawSilkVeil( -- 2124
@@ -2827,7 +2827,7 @@ function TowerEndingsPlugin.prototype.drawDialogueSubtitle(self, uiDraw, uiInkDr
 			0.08 -- 2138
 		) -- 2138
 	end -- 2138
-	if ctx.view.assistHintsEnabled and self.confirmReady then -- 2138
+	if ctx.view.assistHintsEnabled and self.confirmReady then -- 2143
 		local rawHint = route == "child" and "按 E 收页 · 尾声与史话   ·   Esc 暂歇" or "团圆尾声   ·   按 E 收页与史话   ·   Esc 暂歇" -- 2144
 		local hint = getActiveTarget():adaptHintSentence(rawHint, ctx.input.inputMode, ctx.input.gamepadLayout) -- 2147
 		ctx.texts:put( -- 2148

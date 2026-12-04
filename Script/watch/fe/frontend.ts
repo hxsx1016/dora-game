@@ -794,7 +794,7 @@ export class WatchFrontend {
             }
             this.vfx.update(worldDt, themeOf(p.room.key).ambient);
             this.hud.update(safeDt, p);
-            this.narrative.update(safeDt, p, ev, input.frameInteractPressed);
+            this.narrative.update(safeDt, p, ev, input.frameInteractPressed, this.audio);
         } else {
             this.cam.update(0, p, w, h);
         }
@@ -983,6 +983,9 @@ export class WatchFrontend {
                     input.inputMode,
                     input.gamepadLayout,
                     this.stageVp.safeUi,
+                    this.cam,
+                    uiScale,
+                    this.hud.getInteractPromptHit() !== undefined,
                 );
                 if (suppressBanner) {
                     this.narrative.bannerT = savedBannerT;

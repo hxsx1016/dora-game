@@ -8,7 +8,7 @@
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { inReachDepth } from "Script/watch/depth";
-import { CART_REACH, GATE_COUNT_END, gateCountAtTick, Play } from "Script/watch/play";
+import { CART_REACH, GATE_COUNT_END, GATE_ROUTE_PERCENT, gateCountAtTick, Play } from "Script/watch/play";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import { SafeInsets, ZERO_SAFE_INSETS } from "Script/watch/platform";
 import {
@@ -16,9 +16,13 @@ import {
     NEEDLE_NOTE_LINES,
     ScriptDialogueLine,
     dialogueById,
+    dialogueTierOf,
+    speakerIdOf,
 } from "Script/watch/dialogues";
 import { FrameEvents } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
+import { AudioDirector } from "Script/watch/fe/audio";
+import { CameraDirector } from "Script/watch/fe/camera";
 import { getActiveTarget } from "Script/watch/target";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import {
@@ -47,9 +51,12 @@ export class NarrativeRenderer {
     private lastRoomKey = "";
     private time = 0;
 
-    /** 非阻塞剧情对白队列（驱动 D01–D65 + G06 + 可选发现，绝不锁控） */
+    /** 非阻塞剧情对白队列（驱动 D01–D65 + G06 + 可选发现，与顶部操作指引严格分道） */
     private activeLine: ScriptDialogueLine | undefined;
     private activeLineT = 0;
+    private activeLineElapsed = 0;
+    private activeLineSeq = 0;
+    private lastCuedSeq = 0;
     private queuedLines: ScriptDialogueLine[] = [];
     private triggeredBeats: Record<string, boolean> = {};
     private lastS2BoardOpen = false;
@@ -57,6 +64,8 @@ export class NarrativeRenderer {
     private lastCartDocked = false;
     private lastEscortCalming = false;
     private lastFlashSeen = "";
+    private gateHoldCleared = false;
+    private lastGatepathCarry = false;
     /** 静音游玩方向性声效字幕（如 [两下轻敲] [砖地脆响]） */
     private muteCaption = "";
     private muteCaptionT = 0;
@@ -67,6 +76,7 @@ export class NarrativeRenderer {
         this.wipeT = 1.0;
         this.activeLine = undefined;
         this.activeLineT = 0;
+        this.activeLineElapsed = 0;
         this.queuedLines = [];
         this.triggeredBeats = {};
         this.lastS2BoardOpen = false;
@@ -74,17 +84,30 @@ export class NarrativeRenderer {
         this.lastCartDocked = false;
         this.lastEscortCalming = false;
         this.lastFlashSeen = "";
+        this.gateHoldCleared = false;
+        this.lastGatepathCarry = false;
         this.muteCaption = "";
         this.muteCaptionT = 0;
     }
 
+    private setActiveLine(line: ScriptDialogueLine | undefined): void {
+        this.activeLine = line;
+        this.activeLineT = line !== undefined ? line.duration : 0;
+        this.activeLineElapsed = 0;
+        if (line !== undefined) {
+            this.activeLineSeq += 1;
+        }
+    }
+
     /** 供外部或自动化验证查询当前正在呈现的剧情对白与静音声效字幕 */
-    getActiveDialogue(): { id: string; who: string; text: string; muteCaption: string } {
+    getActiveDialogue(): { id: string; who: string; text: string; muteCaption: string; tier: string; speaker: string } {
         return {
             id: this.activeLine !== undefined ? this.activeLine.id : "",
             who: this.activeLine !== undefined ? this.activeLine.who : "",
             text: this.activeLine !== undefined ? this.activeLine.text : "",
             muteCaption: this.muteCaptionT > 0 ? this.muteCaption : "",
+            tier: this.activeLine !== undefined ? dialogueTierOf(this.activeLine) : "",
+            speaker: this.activeLine !== undefined ? speakerIdOf(this.activeLine) : "",
         };
     }
 
@@ -94,8 +117,7 @@ export class NarrativeRenderer {
         }
         this.triggeredBeats[beatKey] = true;
         if (replaceCurrent) {
-            this.activeLine = undefined;
-            this.activeLineT = 0;
+            this.setActiveLine(undefined);
             this.queuedLines = [];
         }
         let i = 0;
@@ -103,8 +125,7 @@ export class NarrativeRenderer {
             const d = dialogueById(lineIds[i]);
             if (d !== undefined) {
                 if (this.activeLine === undefined) {
-                    this.activeLine = d;
-                    this.activeLineT = d.duration;
+                    this.setActiveLine(d);
                 } else {
                     this.queuedLines.push(d);
                 }
@@ -165,13 +186,13 @@ export class NarrativeRenderer {
         }
         this.lastEscortCalming = calmingNow;
 
-        // 3. 逐场非阻塞剧情对白（D01–D65 + G06 + 3 处可选发现）
+        // 3. 逐场非阻塞剧情对白（P0：修齐音画时序、移除超长拥堵队列并接齐全部可选发现）
         if (key === "prologue") {
             if (p.phase === "prologue-wake") {
                 if (p.introTick < 120) {
-                    this.triggerOnce("p0_wake_mom", ["D30"], true);
+                    this.triggerOnce("p0_wake_father", ["D30"], true);
                 } else {
-                    this.triggerOnce("p0_wake_dad", ["D31"], true);
+                    this.triggerOnce("p0_wake_mother", ["D31"], true);
                 }
             } else if (p.phase === "prologue-shadow") {
                 if (p.introTick < 90) {
@@ -183,22 +204,22 @@ export class NarrativeRenderer {
                 this.triggerOnce("p0_shadow_raider", ["D33"]);
                 this.triggerOnce("p0_escape_cry", ["D34"]);
             } else if (p.phase === "prologue-hide") {
-                // 入柜后收声留给柜外渐远脚步
-                if (this.activeLine !== undefined) {
-                    this.activeLine = undefined;
-                    this.activeLineT = 0;
-                    this.queuedLines = [];
+                // 入柜后清空未播队列；若正在播「……娘。」保留最多 0.65s 轻声收尾，不再 0.2s 硬截断
+                this.queuedLines = [];
+                if (this.activeLine !== undefined && this.activeLine.id !== "D34") {
+                    this.setActiveLine(undefined);
+                } else if (this.activeLine !== undefined && this.activeLineT > 0.65) {
+                    this.activeLineT = 0.65;
                 }
             } else if (p.phase === "prologue-wait") {
                 this.triggerOnce("p1_call", ["D35", "D36"], true);
             } else if (p.phase === "prologue-give") {
-                // P03 占满 3 秒（180 拍），先在特写内播完 D01，切回跟随段再自然续播 D02/D03/D37/D38
-                this.triggerOnce("p2_give", ["D01", "D02", "D03", "D37", "D38"], true);
+                // P03 占满 3 秒（180 拍）：特写内播完 D01，切回跟随段精炼续播 D02/D03（适配 2-3 秒走廊时长，不再塞 10 句吞句）
+                this.triggerOnce("p2_give", ["D01", "D02", "D03"], true);
             } else if (p.phase === "prologue-follow") {
-                if (px >= ox + 420) {
-                    this.triggerOnce("p3_well", ["D21", "D22", "D39"]);
-                } else if (px >= ox + 300) {
-                    this.triggerOnce("p2_wall", ["D57", "D58"]);
+                // 井边红绳木桶改为靠近主动按 E 细看，不再在 2 秒赶路中打断兄妹主线对白
+                if (interactPressed && px >= ox + 420 && px <= ox + 560 && Math.abs(p.player.y) < 20) {
+                    this.triggerOnce("p3_well", ["D21", "D22"], true);
                 }
                 // 可选发现 01：巷壁纸风车（递物后折返巷口左侧按 E，零阻塞）
                 if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
@@ -213,8 +234,7 @@ export class NarrativeRenderer {
                 this.triggerOnce("s1_standoff", ["D23", "D24"]);
             } else if (px >= ox + 380 && this.activeLine !== undefined && this.activeLine.id === "D23") {
                 // 玩家先一步迈入街口即自然略去未说完的对峙喊话，但不误删战后的 D40/D41
-                this.activeLine = undefined;
-                this.activeLineT = 0;
+                this.setActiveLine(undefined);
                 this.queuedLines = [];
             }
             if (px >= ox + 920) {
@@ -242,6 +262,10 @@ export class NarrativeRenderer {
             // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
             if (boardOpen && interactPressed && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
                 this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true);
+            }
+            // 可选发现 04：布行后织房旧针线匣（此前仅定义未接线，现补齐触发）
+            if (interactPressed && px >= ox + 1280 && px <= ox + 1440 && Math.abs(p.player.y) < 20) {
+                this.triggerOnce("opt_needlebox", ["OPT_NEEDLEBOX"], true);
             }
             this.lastS2BoardOpen = boardOpen;
             return;
@@ -281,29 +305,33 @@ export class NarrativeRenderer {
 
         if (key === "gate") {
             if (p.phase === "gate-idle") {
-                this.triggerOnce("g1_winch", ["D09", "D44", "D45", "D59", "D60"]);
+                this.gateHoldCleared = false;
+                // 精炼为 2 句（约 4.8s），自然落稳「汤公筑城/修绞盘」伏笔且适配小满就位时间
+                this.triggerOnce("g1_winch", ["D59", "D60"]);
             } else if (p.phase === "gate-hold") {
-                // 高压守点战不插必读对白，清掉战前闲聊
-                if (this.activeLine !== undefined) {
-                    this.activeLine = undefined;
-                    this.activeLineT = 0;
+                // 仅在开战当拍清一次战前闲聊；若血量跌破 80% 双线分岔门槛，弹出自然受创预警
+                if (!this.gateHoldCleared) {
+                    this.gateHoldCleared = true;
+                    this.setActiveLine(undefined);
                     this.queuedLines = [];
                 }
+                if (p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp) {
+                    this.triggerOnce("g2_wound", ["GATE_WOUND"], true);
+                }
             } else if (p.phase === "gate-send") {
-                this.triggerOnce("g3_farewell", ["D10", "D25", "D26", "D61", "D62", "D46", "D47", "D12"], true);
+                // 修正因果倒挂：仅在按 E 前催促到门边（绝不提前问「数岔了怎么办」），数到二十与敲两下门交由 P05 送别完整交代
+                this.triggerOnce("g3_farewell", ["D10", "D45"], true);
             } else if (p.phase === "gate-farewell" || p.phase === "gate-count") {
                 // P05 嘱咐与 G01 数到二十由对应演出插件独占字幕，避免双字幕叠加
                 if (this.activeLine !== undefined) {
-                    this.activeLine = undefined;
-                    this.activeLineT = 0;
+                    this.setActiveLine(undefined);
                     this.queuedLines = [];
                 }
             } else if (p.phase === "gate-wait") {
-                this.triggerOnce("g4_reunion_call", ["D48", "D49", "D50"], true);
+                this.triggerOnce("g4_reunion_call", ["D48", "D49"], true);
             } else if (p.phase === "gate-hand") {
                 if (this.activeLine !== undefined) {
-                    this.activeLine = undefined;
-                    this.activeLineT = 0;
+                    this.setActiveLine(undefined);
                     this.queuedLines = [];
                 }
             }
@@ -311,11 +339,16 @@ export class NarrativeRenderer {
         }
 
         if (key === "gatepath") {
-            this.triggerOnce("g06_north", ["G06A", "G06B", "D51", "D52"]);
+            this.triggerOnce("g06_north", ["G06A", "G06B"]);
+            const carryingNow = p.phase === "gatepath-carry" || p.carryOn;
+            if (carryingNow && !this.lastGatepathCarry) {
+                this.triggerOnce("g06_carry", ["G06C", "D51", "D52"], true);
+            }
+            this.lastGatepathCarry = carryingNow;
             return;
         }
 
-        // 男主线五段护送（escort1..5）：非阻塞背上耳语与工台歇息，终结长达五关的叙事静默
+        // 男主线五段护送（escort1..5）：非阻塞背上耳语与工台歇息
         if (key === "escort1") {
             if (px >= ox + 170 && px <= ox + 460) {
                 this.triggerOnce("e1_start", ["E1A", "E1B"]);
@@ -335,7 +368,8 @@ export class NarrativeRenderer {
                 this.triggerOnce("e3_bench_rest", ["E3A", "E3B"]);
             }
             if (events !== undefined && events.benchCrafted) {
-                this.triggerOnce("e3_bench_crafted", ["E3C"], true);
+                const lineId = p.run.story.craftedWeapon === "lantern_gun" ? "E3C_LANTERN" : "E3C";
+                this.triggerOnce("e3_bench_crafted", [lineId], true);
             }
             return;
         }
@@ -366,6 +400,10 @@ export class NarrativeRenderer {
         }
 
         if (key === "village") {
+            // V1 入院交代拾荒者护粮流民身份，消解前秒追捕后秒聊天的动机断层
+            if (!p.passed && px >= ox + 170 && px <= ox + 420) {
+                this.triggerOnce("v1_scav_motives", ["V1_SCAV"]);
+            }
             // V3 排水暗渠石栅安全凹位（ox+550..690）：拾荒者隔栅喝问 D27，按 E 可选回应 D28–D29
             if (p.passed && px >= ox + 550 && px <= ox + 690) {
                 this.triggerOnce("v3_grate_ask", ["D27"]);
@@ -393,7 +431,7 @@ export class NarrativeRenderer {
             if (p.phase === "tower-wait" && interactPressed && px >= ox + 300 && px <= ox + 385) {
                 this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true);
             } else if (p.phase === "tower-enter") {
-                // 推门过渡结束后跨入值夜室，先接门廊应门问话 D14–D15，不提前问姓名
+                // 门开探身望向门外，立即接应门问话 D14–D15，不提前问姓名
                 this.triggerOnce("t2_knock", ["D14", "D15"], true);
             } else if (p.phase === "tower-desk") {
                 if (p.storyRoute === "soldier") {
@@ -408,7 +446,43 @@ export class NarrativeRenderer {
         }
     }
 
-    update(dt: number, p: Play, events?: FrameEvents, interactPressed: boolean = false): void {
+    private speakerWorldX(p: Play, line: ScriptDialogueLine): number | undefined {
+        const sp = speakerIdOf(line);
+        if (sp === "zhoushu") {
+            if (!p.childMode) return p.player.x;
+            return p.partner.alive ? p.partner.x : undefined;
+        }
+        if (sp === "xiaoman") {
+            if (p.childMode) return p.player.x;
+            if (p.carryOn) return p.player.x;
+            return p.partner.alive ? p.partner.x : p.player.x;
+        }
+        if (sp === "raider") {
+            let bestX: number | undefined;
+            let bestDist = 1e9;
+            let i = 0;
+            for (i = 0; i < p.enemies.length; i++) {
+                const e = p.enemies[i];
+                if (e.alive) {
+                    const d = Math.abs(e.x - p.player.x);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestX = e.x;
+                    }
+                }
+            }
+            return bestX;
+        }
+        if (sp === "scavenger") {
+            return p.scavX > 0 ? p.scavX : p.ox + 520;
+        }
+        if (sp === "guard") {
+            return p.ox + 600;
+        }
+        return undefined;
+    }
+
+    update(dt: number, p: Play, events?: FrameEvents, interactPressed: boolean = false, audio?: AudioDirector): void {
         this.time += dt;
         if (this.lastRoomKey !== p.room.key) {
             this.onEnterRoom(p.room.key);
@@ -417,14 +491,26 @@ export class NarrativeRenderer {
             this.muteCaptionT = Math.max(0, this.muteCaptionT - dt);
         }
         if (this.activeLine !== undefined) {
+            this.activeLineElapsed += dt;
             this.activeLineT -= dt;
             if (this.activeLineT <= 0) {
                 const next = this.queuedLines.shift();
-                this.activeLine = next;
-                this.activeLineT = next !== undefined ? next.duration : 0;
+                this.setActiveLine(next);
             }
         }
         this.stepScriptedBeats(p, events, interactPressed);
+
+        // 无专属配音的新台词出现时播放轻柔宋明开口提示音（Voice Blip），彻底解决「静默换字注意不到」
+        if (audio !== undefined && this.activeLine !== undefined && this.activeLineSeq !== this.lastCuedSeq) {
+            this.lastCuedSeq = this.activeLineSeq;
+            if (this.activeLine.voiced !== true) {
+                audio.playDialogueCue(
+                    speakerIdOf(this.activeLine),
+                    this.speakerWorldX(p, this.activeLine),
+                    this.activeLine.urgent === true,
+                );
+            }
+        }
 
         const wantCinema =
             (p.room.key === "prologue" && p.phase === "prologue-give")
@@ -459,6 +545,9 @@ export class NarrativeRenderer {
         inputMode: InputMode = "kbm",
         gamepadLayout: GamepadLayout = "xbox",
         safe: SafeInsets = ZERO_SAFE_INSETS,
+        cam?: CameraDirector,
+        uiScale: number = 1,
+        worldPromptActive: boolean = false,
     ): void {
         // 1. 电影遮幅（极轻霜丝边）
         if (this.letterbox > 0.01) {
@@ -480,9 +569,10 @@ export class NarrativeRenderer {
             this.drawTowerRegistryCard(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout);
         }
 
-        // 4. 底部《饿殍》风烟黛渐变旁白长幕 + 上沿霜月海棠结
+        // 4. 分道渲染（P0 彻底解耦）：顶部极简目标指引条 + 专属剧情对白通道
         if (!p.paused && !showRegistry) {
-            this.drawSubtitleStrip(uiDraw, uiInkDraw, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe);
+            this.drawGuidanceStrip(uiDraw, uiInkDraw, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe);
+            this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
         }
 
         // 5. 切场烟岚行书区域标题卡
@@ -525,6 +615,7 @@ export class NarrativeRenderer {
                 && (p.phase === "prologue-wake"
                     || p.phase === "prologue-shadow"
                     || p.phase === "prologue-escape"
+                    || (p.phase === "prologue-hide" && this.activeLine !== undefined && this.activeLine.id === "D34")
                     || p.phase === "prologue-give"))
             || (key === "gate" && p.phase === "gate-wait")
             || (key === "tower" && p.phase === "tower-end" && p.storyRoute === "soldier" && p.phaseTick >= 200);
@@ -566,6 +657,16 @@ export class NarrativeRenderer {
         } else {
             texts.put("sm", spoken, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
         }
+    }
+
+    /** 过滤高频纯战斗反馈噪点（命中/打空/翻滚/敌兵波次），禁止占据指引条或剧情对白条 */
+    private isCombatNoiseFlash(fl: string): boolean {
+        return fl === "命中"
+            || fl === "打空"
+            || fl === "翻滚"
+            || fl === "翻滚结束"
+            || fl.indexOf("敌兵出现") === 0
+            || fl.indexOf("盾面挡下") === 0;
     }
 
     private isKeyHintSegment(seg: string): boolean {
@@ -610,7 +711,12 @@ export class NarrativeRenderer {
         return kept.join(" · ");
     }
 
-    private drawSubtitleStrip(
+    /**
+     * 通道 1（顶部轻量目标与警讯条）：
+     * - 独立承载操作指引、必经机关目标与高危警报，绝不抢占或混用底部剧情对白条；
+     * - 自动避让城门倒计时、检查站双目标、三选一军筹卡与电影遮幅。
+     */
+    private drawGuidanceStrip(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         art: AssetSlotHost,
@@ -623,11 +729,72 @@ export class NarrativeRenderer {
         gamepadLayout: GamepadLayout,
         safe: SafeInsets,
     ): void {
+        if (this.letterbox > 0.45) {
+            return;
+        }
+        const raw = this.composeGuidanceLine(p, assistHintsEnabled);
+        if (raw.text === "") {
+            return;
+        }
+        const text = assistHintsEnabled
+            ? getActiveTarget().adaptHintSentence(raw.text, inputMode, gamepadLayout)
+            : raw.text;
+        const cx = w * 0.5;
+        const hasGateTopHud = p.room.key === "gate" && (p.phase === "gate-idle" || p.phase === "gate-hold" || p.phase === "gate-wait" || p.phase === "gate-hand");
+        const hasChecklistTopHud = assistHintsEnabled && (p.room.key === "checkpoint" || p.room.key === "outside");
+        const hasTalentTopHud = p.getStoryTalentOffers().length > 0 && !p.craftBench.active && !p.reloadOpen;
+        if (hasTalentTopHud && !raw.urgent) {
+            return;
+        }
+        const topOffset = hasGateTopHud ? 102 : (hasChecklistTopHud ? 84 : 42);
+        const cy = h - topOffset - safe.top;
+        const hasCue = raw.cue !== "";
+        const textW = visualTextWidth(text, 15);
+        const contentW = textW + (hasCue ? 36 : 0);
+        const stripW = Math.min(w - 360 - safe.left - safe.right, Math.max(240, contentW + 76));
+        const stripH = 30;
+        const alpha = this.bannerT > 1.8 && !raw.urgent ? 0.55 : 0.90;
+
+        drawSilkVeil(uiDraw, art, "guide_top_veil", cx, cy, stripW, stripH, raw.urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.68 * alpha, -1);
+        drawHairline(uiInkDraw, art, "guide_top_line", cx, cy + 13, stripW * 0.56, raw.urgent ? PALETTE.rouge : PALETTE.silkDim, (raw.urgent ? 0.64 : 0.34) * alpha, false, 2);
+
+        if (hasCue) {
+            const startX = cx - contentW * 0.5;
+            const cueCol = raw.urgent ? PALETTE.rouge : (p.childMode ? PALETTE.amber : PALETTE.cyan);
+            drawBlossomDot(uiInkDraw, art, "guide_cue_dot", startX + 4, cy, 8, cueCol, 0.88 * alpha, 4);
+            texts.put("xs", raw.cue, startX + 18, cy, toColor(raw.urgent ? PALETTE.crimsonCore : cueCol), 0.5, 0.5, TextAlign.Center, 0, 0.94 * alpha, 0.08);
+            uiInkDraw.drawSegment(Vec2(startX + 29, cy - 6), Vec2(startX + 29, cy + 6), 0.65, toColor(PALETTE.silkDim, 95 * alpha));
+            texts.put("xs", text, startX + 36, cy, toColor(raw.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.94 * alpha, 0.08);
+        } else {
+            texts.put("xs", text, cx, cy, toColor(raw.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.92 * alpha, 0.08);
+        }
+    }
+
+    /**
+     * 通道 2（专属剧情对白通道）：
+     * - 100% 仅承载角色对白（activeLine）、静音方向声效字幕与城门数数台词；
+     * - 绝不混入操作教程与战斗闪字，彻底消除玩家的横幅盲症。
+     */
+    private drawDialogueStrip(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        _uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        w: number,
+        h: number,
+        inputMode: InputMode,
+        safe: SafeInsets,
+        _cam?: CameraDirector,
+        _uiScale: number = 1,
+        _worldPromptActive: boolean = false,
+    ): void {
         const cx = w * 0.5;
         const touchLift = inputMode === "touch" && this.letterbox <= 0.4 ? 22 : 0;
-        const cy = (this.letterbox > 0.4 ? 36 : 42) + touchLift + safe.bottom * 0.5;
+        const cy = (this.letterbox > 0.4 ? 36 : 44) + touchLift + safe.bottom * 0.5;
 
-        // 静音方向性声效微标（位于底幕正上方，不阻塞操作）
+        // 静音方向性声效微标（位于对白区正上方，不阻塞操作）
         if (this.muteCaptionT > 0 && this.muteCaption !== "") {
             const capAlpha = Math.min(1, this.muteCaptionT * 2.5);
             const capY = cy + 44;
@@ -635,36 +802,49 @@ export class NarrativeRenderer {
             texts.put("xs", this.muteCaption, cx, capY, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.94 * capAlpha, 0.08);
         }
 
-        const rawLine = this.composeNarrativeLine(p, assistHintsEnabled);
-        if (rawLine.text === "") {
+        if (p.room.key === "gate" && p.phase === "gate-count") {
+            const countText = p.countTick >= GATE_COUNT_END
+                ? "小满：「……二十了。我往北去了。」"
+                : "铁门合拢了。她在门外安静地数着数，等里面的人出来……";
+            const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(520, visualTextWidth(countText, 18) + 160));
+            drawSilkVeil(uiDraw, art, "sub_veil", cx, cy, stripW, 52, PALETTE.inkWash, 0.84, -1);
+            drawHairline(uiInkDraw, art, "sub_top_line", cx, cy + 22, stripW * 0.72, PALETTE.silkDim, 0.52, true, 2);
+            texts.put("sm", countText, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
             return;
         }
-        const line = {
-            cue: rawLine.cue,
-            text: assistHintsEnabled ? getActiveTarget().adaptHintSentence(rawLine.text, inputMode, gamepadLayout) : rawLine.text,
-            urgent: rawLine.urgent,
-        };
-        const hasCue = line.cue !== "";
-        const textW = visualTextWidth(line.text, 18);
+
+        if (this.activeLine === undefined) {
+            return;
+        }
+
+        const spoken = this.activeLine.who !== ""
+            ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
+            : this.activeLine.text;
+        const sp = speakerIdOf(this.activeLine);
+        const cue = sp === "zhoushu" ? "兄"
+            : (sp === "xiaoman" ? "妹"
+                : (sp === "raider" ? "寇"
+                    : (sp === "guard" ? "卒"
+                        : (sp === "scavenger" ? "民" : ""))));
+        const urgent = this.activeLine.urgent === true;
+        const hasCue = cue !== "";
+        const textW = visualTextWidth(spoken, 18);
         const contentW = textW + (hasCue ? 48 : 0);
-        const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(540, contentW + 210));
+        const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(540, contentW + 200));
         const stripH = 54;
 
-        // 丝绒般柔边烟黛长幕
-        drawSilkVeil(uiDraw, art, "sub_veil", cx, cy, stripW, stripH, line.urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.84, -1);
-        // 上沿霜月游丝 + 中央宋明海棠菱花微结
-        const railCol = line.urgent ? PALETTE.rouge : PALETTE.silkDim;
-        drawHairline(uiInkDraw, art, "sub_top_line", cx, cy + 23, stripW * 0.72, railCol, line.urgent ? 0.72 : 0.52, true, 2);
+        drawSilkVeil(uiDraw, art, "sub_veil", cx, cy, stripW, stripH, urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.88, -1);
+        const railCol = urgent ? PALETTE.rouge : (sp === "xiaoman" ? PALETTE.amber : (sp === "zhoushu" ? PALETTE.cyan : PALETTE.silkDim));
+        drawHairline(uiInkDraw, art, "sub_top_line", cx, cy + 23, stripW * 0.72, railCol, urgent ? 0.78 : 0.62, true, 2);
 
         if (hasCue) {
             const startX = cx - contentW * 0.5;
-            const cueCol = line.urgent ? PALETTE.rouge : (p.childMode ? PALETTE.amber : PALETTE.cyan);
-            drawBlossomDot(uiInkDraw, art, "sub_cue_dot", startX + 6, cy - 1, 10, cueCol, 0.94, 4);
-            texts.put("xs", line.cue, startX + 24, cy - 1, toColor(line.urgent ? PALETTE.crimsonCore : cueCol), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
+            drawBlossomDot(uiInkDraw, art, "sub_cue_dot", startX + 6, cy - 1, 10, railCol, 0.94, 4);
+            texts.put("xs", cue, startX + 24, cy - 1, toColor(urgent ? PALETTE.crimsonCore : railCol), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
             uiInkDraw.drawSegment(Vec2(startX + 38, cy - 8), Vec2(startX + 38, cy + 6), 0.75, toColor(PALETTE.silkDim, 115));
-            texts.put("sm", line.text, startX + 48, cy - 1, toColor(line.urgent ? PALETTE.crimsonCore : PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.9, 0.98, 0.08);
+            texts.put("sm", spoken, startX + 48, cy - 1, toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.9, 0.98, 0.08);
         } else {
-            texts.put("sm", line.text, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
+            texts.put("sm", spoken, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
         }
     }
 
@@ -696,64 +876,26 @@ export class NarrativeRenderer {
         return player.x < handleX ? "往右走到车柄旁" : "往左回到车柄旁";
     }
 
-    /** 将后端状态译作剧情对白和随进度变化的提示。 */
-    private composeNarrativeLine(p: Play, assistHintsEnabled: boolean): { cue: string; text: string; urgent: boolean } {
+    /** 顶部指引通道：仅生成精简推进目标、必经机关提示与高危警讯（绝不混入人物对白与战斗命中噪点）。 */
+    composeGuidanceLine(p: Play, assistHintsEnabled: boolean): { cue: string; text: string; urgent: boolean } {
         const key = p.room.key;
-        const theme = themeOf(key);
-
-        if (key === "gate" && p.phase === "gate-count") {
-            if (p.countTick >= GATE_COUNT_END) {
-                return {
-                    cue: "",
-                    text: "……二十了。我往北去了。",
-                    urgent: false,
-                };
-            }
-            return { cue: "", text: "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent: false };
+        if (key === "gate" && (p.phase === "gate-count" || p.phase === "gate-farewell" || p.phase === "gate-hand")) {
+            return { cue: "", text: "", urgent: false };
+        }
+        if (key === "prologue" && p.phase === "prologue-give") {
+            return { cue: "", text: "", urgent: false };
+        }
+        if (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end")) {
+            return { cue: "", text: "", urgent: false };
         }
 
         if (!assistHintsEnabled) {
-            // 默认低引导：优先呈现非阻塞剧情对白（D01–D65 + G06），绝不泄露按键教学
-            if (this.activeLine !== undefined) {
-                const spoken = this.activeLine.who !== ""
-                    ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
-                    : this.activeLine.text;
-                const cue = this.activeLine.who === "周戍" ? "兄"
-                    : (this.activeLine.who === "小满" ? "妹" : "");
-                return { cue, text: spoken, urgent: this.activeLine.urgent === true };
-            }
-            if (key === "prologue" && p.phase === "prologue-give") {
-                return { cue: "", text: "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent: false };
-            }
-            if (key === "checkpoint" && p.escort.state === "calming") {
-                return { cue: "", text: "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent: false };
-            }
-            if (key === "tower") {
-                if (p.phase === "tower-knock") {
-                    return { cue: "", text: "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent: false };
-                }
-                if (p.phase === "tower-given") {
-                    return { cue: "", text: "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent: false };
-                }
-            }
-            if (p.flash !== "" && p.flashT > 0 && p.flash !== "翻滚结束") {
-                // 严格低引导红线：仅剔除显式按键与倒计时子句，保留复合闪字中的纯叙事状态（如「周戍蹲到柜边」「守满了」「两下轻叩」）
+            if (p.flash !== "" && p.flashT > 0 && !this.isCombatNoiseFlash(p.flash)) {
                 const cleanFlash = this.stripKeyHintClause(p.flash);
                 if (cleanFlash !== "") {
                     const isDanger = cleanFlash.indexOf("中弹") >= 0 || cleanFlash.indexOf("被抓") >= 0 || cleanFlash.indexOf("击倒") >= 0 || cleanFlash.indexOf("看见") >= 0 || cleanFlash.indexOf("追") >= 0;
-                    let text = cleanFlash;
-                    let cue = isDanger ? "危" : (p.childMode ? "潜" : "战");
-                    if (key === "tower" || key === "prologue") {
-                        cue = "";
-                    }
-                    if (text === "命中") {
-                        text = "倭寇击倒";
-                    } else if (text === "打空") {
-                        text = "铅丸偏离或被掩体阻挡";
-                    } else if (text === "翻滚") {
-                        text = "伏身滑铲";
-                    }
-                    return { cue, text, urgent: isDanger };
+                    const cue = isDanger ? "危" : (key === "tower" || key === "prologue" ? "" : (p.childMode ? "潜" : ""));
+                    return { cue, text: cleanFlash, urgent: isDanger };
                 }
             }
             if (key === "c2-granary") {
@@ -766,9 +908,9 @@ export class NarrativeRenderer {
                 return { cue: "", text, urgent: false };
             }
             if (p.childMode && key === "tower") {
-                if (p.phase === "tower-wait") return { cue: "", text: "木门里透出灯光。她还记得那两声叩门。", urgent: false };
-                if (p.phase === "tower-enter") return { cue: "", text: "守卒让开门槛，值夜桌上摊着登记簿。", urgent: false };
-                if (p.phase === "tower-desk") return { cue: "", text: "守卒伸过手来，等她放下针套、指南针和纸条。", urgent: false };
+                if (p.phase === "tower-wait") return { cue: "", text: "木门里透出灯光，照旧轻敲两下。", urgent: false };
+                if (p.phase === "tower-enter") return { cue: "", text: "跨过门槛，走向值夜桌。", urgent: false };
+                if (p.phase === "tower-desk") return { cue: "", text: "将针套、指南针与纸条轻放案前。", urgent: false };
             }
             return { cue: "", text: "", urgent: false };
         }
@@ -786,62 +928,26 @@ export class NarrativeRenderer {
                 }
             }
             if (threatened) {
-                return { cue: "警", text: "倭寇举铳瞄准 —— 贴住街垒按住 [SHIFT] 挡下，或左键先手击倒", urgent: true };
+                return { cue: "警", text: "倭寇举铳 —— 贴街垒按住 [SHIFT] 挡弹或先手击倒", urgent: true };
             }
-            if (p.coverHug) {
-                if (hasAliveEnemy && !p.coverBlocking) {
-                    return { cue: "警", text: "此侧背向来敌，无法挡弹 —— 贴靠街垒左侧按住 [SHIFT]", urgent: true };
-                }
-                return { cue: "掩", text: "已贴靠掩体。左键发射火铳压制来敌，守满四十五秒", urgent: false };
+            if (p.coverHug && hasAliveEnemy && !p.coverBlocking) {
+                return { cue: "警", text: "背向来敌无法挡弹 —— 换至街垒左侧贴靠", urgent: true };
             }
-            return { cue: "守", text: "靠近街垒按住 [SHIFT] 贴掩体，左键发铳守住城门", urgent: false };
+            return { cue: "守", text: "贴掩体按住 [SHIFT] 挡弹，左键发铳守满四十五秒", urgent: false };
         }
 
-        if (key === "gate" && p.phase === "gate-count") {
-            if (p.countTick >= GATE_COUNT_END) {
-                return {
-                    cue: "",
-                    text: "……二十了。我往北去了。",
-                    urgent: false,
-                };
-            }
-            return { cue: "", text: "铁门合拢了。她在门外安静地数着数，等里面的人出来……", urgent: false };
-        }
-
-        if (this.activeLine !== undefined) {
-            const spoken = this.activeLine.who !== ""
-                ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
-                : this.activeLine.text;
-            const cue = this.activeLine.who === "周戍" ? "兄"
-                : (this.activeLine.who === "小满" ? "妹" : "");
-            return { cue, text: spoken, urgent: this.activeLine.urgent === true };
-        }
-
-        if (p.flash !== "" && p.flashT > 0 && p.flash !== "翻滚结束") {
+        if (p.flash !== "" && p.flashT > 0 && !this.isCombatNoiseFlash(p.flash)) {
             const isDanger = p.flash.indexOf("中弹") >= 0 || p.flash.indexOf("被抓") >= 0 || p.flash.indexOf("击倒") >= 0 || p.flash.indexOf("看见") >= 0 || p.flash.indexOf("追") >= 0;
-            let text = p.flash;
-            let cue = isDanger ? "危" : (p.childMode ? "潜" : "战");
-            if (key === "tower" || key === "prologue") {
-                cue = "";
+            if (isDanger || p.flash.indexOf("受惊") >= 0 || p.flash.indexOf("缺料") >= 0 || p.flash.indexOf("改制") >= 0 || p.flash.indexOf("退回") >= 0) {
+                return { cue: isDanger ? "危" : "", text: p.flash, urgent: isDanger };
             }
-            if (text === "命中") {
-                text = "倭寇击倒 —— 继续推进并留意掩体";
-            } else if (text === "打空") {
-                text = "铅丸偏离或被掩体阻挡";
-            } else if (text === "翻滚") {
-                text = "伏身滑铲";
-            }
-            return { cue, text, urgent: isDanger };
         }
 
         if (key === "prologue") {
             if (p.phase === "prologue-wait") {
-                return { cue: "", text: "按住 [W] 向里走，绕过石柱和倒柜，再用 [S] 靠近小满", urgent: false };
+                return { cue: "行", text: "按 [W/S] 绕过倒柜靠近小满，按 [E] 递针套", urgent: false };
             }
-            if (p.phase === "prologue-give") {
-                return { cue: "", text: "他把纸条仔细塞进指南针皮套里，递到她手里。", urgent: false };
-            }
-            return { cue: "", text: "带小满往右，从两根门柱之间穿过", urgent: false };
+            return { cue: "行", text: "带小满往右穿过门柱", urgent: false };
         }
 
         if (key === "street") {
@@ -851,110 +957,110 @@ export class NarrativeRenderer {
                 if (p.enemies[i].alive) { alive += 1; }
             }
             if (alive > 0) {
-                return { cue: "战", text: "前方有倭寇。鼠标瞄准，左键发射火铳，按 [W/S] 绕开柜台", urgent: false };
+                return { cue: "战", text: "左键瞄射倭寇，[W/S] 切换前后车道借掩体推进", urgent: false };
             }
-            return { cue: "", text: "带小满穿过右侧门洞，进入检查站", urgent: false };
+            return { cue: "行", text: "带小满从右侧门洞前往检查站", urgent: false };
         }
 
         if (key === "c2-granary") {
-            return { cue: "", text: this.granaryCue(p, true), urgent: false };
+            return { cue: "机", text: this.granaryCue(p, true), urgent: false };
         }
 
         if (key === "checkpoint") {
             if (p.escort.state === "frozen") {
-                return { cue: "危", text: "铳声吓住了小满，她蹲在原地不走了 —— 走近按 [E] 敲两下安抚她", urgent: true };
-            }
-            if (p.escort.state === "calming") {
-                return { cue: "", text: "咚、咚。敲两下 —— 这是只属于两个人的暗号。", urgent: false };
+                return { cue: "危", text: "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent: true };
             }
             if (!p.cartDocked) {
-                return { cue: "机", text: "清障并护送小满穿过检查站，按住 [E]+[D] 把红布板车推入装卸窝", urgent: false };
+                return { cue: "机", text: "按住 [E]+[D] 将红布板车推入装卸窝", urgent: false };
             }
-            return { cue: "归", text: "车轮落窝了。带小满从右侧门洞出去", urgent: false };
+            return { cue: "行", text: "车轮落窝，带小满向右出检查站", urgent: false };
         }
 
         if (key === "gate") {
             if (p.phase === "gate-idle") {
                 return {
-                    cue: p.gateNeedConfirm ? "警" : "",
-                    text: p.gateNeedConfirm ? "倒地后已退回绞盘。按 [E] 确认重新就位，再守四十五秒" : "小满正走向门洞等待点。走到左侧绞盘就位，守住最后四十五秒",
+                    cue: p.gateNeedConfirm ? "警" : "守",
+                    text: p.gateNeedConfirm ? "按 [E] 确认重新就位守门" : "走到左侧绞盘就位，待小满至门洞开启守点",
                     urgent: p.gateNeedConfirm,
                 };
             }
             if (p.phase === "gate-send") {
-                return { cue: "", text: "四十五秒守满了。走到右侧城门边，按 [E] 把小满送出城去", urgent: false };
+                return { cue: "行", text: "走到右侧城门边，按 [E] 送小满出城", urgent: false };
             }
-            return { cue: "", text: "她迈出了第一步。沿着门外小道向前，离开这座沦陷的城", urgent: false };
+            return { cue: "行", text: "沿门外小道向右前往北塔", urgent: false };
         }
 
         if (key === "outside") {
             if (!p.cartDocked) {
                 if (p.gripping || p.cartHandleInReach()) {
-                    return { cue: "", text: "按住 [E]+[D]，把红布车拉进右侧车窝", urgent: false };
+                    return { cue: "机", text: "按住 [E]+[D] 把红布车拉进右侧车窝", urgent: false };
                 }
                 const text = p.player.y < p.room.cart.baseY - 25
                     ? "沿左侧石阶上台，去找红布车右柄"
                     : (p.player.x > p.cartAxle + p.room.cart.handleOffset ? "向左走回红布车右柄" : "向右走到红布车的右柄");
-                return { cue: "", text, urgent: false };
+                return { cue: "行", text, urgent: false };
             }
             if (p.checkpoint < p.room.arch.x1) {
                 const text = p.player.y > p.room.arch.y + 1
-                    ? "车轮落窝了。往左返回石阶，下到地面"
-                    : "在石阶底按住 [CTRL]，蹲着向右穿过矮拱";
+                    ? "车轮落窝了，返回左侧石阶下到地面"
+                    : "按住 [CTRL] 蹲伏向右穿过矮拱";
                 return { cue: "潜", text, urgent: false };
             }
-            return { cue: "", text: "穿过矮拱，沿墙根小路向北塔灯火前行", urgent: false };
+            return { cue: "行", text: "沿墙根小路向北塔灯火前行", urgent: false };
         }
 
         if (key === "village") {
             if (p.scavChase) {
-                return { cue: "危", text: "拾荒者追上来了！按住 [CTRL] 钻进桌底甩开视线", urgent: true };
+                return { cue: "危", text: "拾荒者追来 —— 按住 [CTRL] 钻进桌底甩开视线", urgent: true };
             }
             if (p.passed) {
-                return { cue: "", text: "走到右侧后墙的暗渠口，蹲下向里走", urgent: false };
+                return { cue: "潜", text: "走到右侧后墙暗渠口，蹲伏钻入", urgent: false };
             }
             if (p.hasBottle) {
-                return { cue: "诱", text: "按住 [F] 瞄准右侧砖地，松开投瓶 —— 引开拾荒者后按 [CTRL] 钻过桌下", urgent: false };
-            }
-            if (p.bottleFly !== undefined) {
-                return { cue: "潜", text: "瓶子正落向砖地，屏息等拾荒者被声响引开", urgent: false };
+                return { cue: "诱", text: "按住 [F] 瞄准右侧砖地松开投瓶，再按 [CTRL] 钻过桌底", urgent: false };
             }
             if (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall") {
-                return { cue: "潜", text: "拾荒者循声走开了 —— 趁隙按住 [CTRL] 钻过桌下", urgent: false };
+                return { cue: "潜", text: "拾荒者被声响引开 —— 趁隙按住 [CTRL] 钻过桌底", urgent: false };
             }
-            return { cue: "", text: "废村院里游荡着拾荒者。走到瓶架旁按 [E] 拾瓶，设法引开他", urgent: false };
+            return { cue: "潜", text: "到瓶架旁按 [E] 拾陶瓶，投响引开拾荒者", urgent: false };
         }
 
         if (key === "forest") {
             if (p.dogState === "chase") {
-                return { cue: "危", text: "猎犬追上来了 —— 速按 [CTRL] 蹲进草丛匿迹！", urgent: true };
+                return { cue: "危", text: "猎犬追来 —— 速按 [CTRL] 蹲进草丛或钻入树根窄洞", urgent: true };
             }
             if (p.dogState === "ear") {
-                return { cue: "警", text: "猎犬竖起了耳朵 —— 立刻按住 [CTRL] 蹲下别出声！", urgent: true };
+                return { cue: "警", text: "猎犬竖耳警觉 —— 立刻按住 [CTRL] 伏低别出声", urgent: true };
             }
-            return { cue: "", text: "林间有猎犬巡逻。按住 [SHIFT] 轻步慢走或 [CTRL] 伏低，绕开猎犬抵达北塔", urgent: false };
+            return { cue: "潜", text: "按住 [SHIFT] 轻步或 [CTRL] 伏低避开猎犬，沿北向林径赴塔", urgent: false };
         }
 
         if (key === "tower") {
             if (p.phase === "tower-wait") {
-                return { cue: "", text: "走到木门前，按 [E] 叩门", urgent: false };
-            }
-            if (p.phase === "tower-knock") {
-                return { cue: "", text: "咚、咚。她照着他教过的节奏，敲响了北塔的门。", urgent: false };
+                return { cue: "行", text: "走到木门前按 [E] 轻叩两下", urgent: false };
             }
             if (p.phase === "tower-enter") {
-                return { cue: "", text: "门开了。向右跨过门槛，走到值夜桌前", urgent: false };
+                return { cue: "行", text: "向右跨过门槛，走向值夜桌", urgent: false };
             }
             if (p.phase === "tower-desk") {
-                return { cue: "", text: "走到值夜桌前，按住 [E] 交出针套、指南针和纸条", urgent: false };
+                return { cue: "行", text: "值夜桌前按住 [E] 递出针套、指南针与字条", urgent: false };
             }
-            if (p.phase === "tower-given") {
-                return { cue: "", text: "门开了。提灯的守卫接过指南针与纸条，翻开了登记簿最后一页。", urgent: false };
-            }
-            return { cue: "", text: "抵达北塔。按 [E] 重新开始一段新的守望，或按 [ESC] 打开菜单", urgent: false };
         }
 
-        return { cue: "", text: theme.introWhisper, urgent: false };
+        return { cue: "", text: "", urgent: false };
+    }
+
+    /** 兼容入口：外部测试/查询仍可读取当前对白或低引导推进目标。 */
+    composeNarrativeLine(p: Play, assistHintsEnabled: boolean): { cue: string; text: string; urgent: boolean } {
+        if (this.activeLine !== undefined) {
+            const spoken = this.activeLine.who !== ""
+                ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
+                : this.activeLine.text;
+            const cue = this.activeLine.who === "周戍" ? "兄"
+                : (this.activeLine.who === "小满" ? "妹" : "");
+            return { cue, text: spoken, urgent: this.activeLine.urgent === true };
+        }
+        return this.composeGuidanceLine(p, assistHintsEnabled);
     }
 
     private drawGateCountOverlay(

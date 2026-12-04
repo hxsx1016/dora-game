@@ -8,12 +8,46 @@
  * - 静音游玩同步提供克制方括号声效字幕（[两下轻敲]、[门内回叩]、[砖地脆响] 等）。
  */
 
+export type SpeakerId =
+    | "zhoushu"
+    | "xiaoman"
+    | "father"
+    | "mother"
+    | "raider"
+    | "scavenger"
+    | "guard"
+    | "narrator";
+
+export type DialogueTier = "cinematic" | "bark";
+
 export interface ScriptDialogueLine {
     id: string;
     who: string;
+    speaker?: SpeakerId;
+    tier?: DialogueTier;
     text: string;
     duration: number;
     urgent?: boolean;
+    /** 已有完整人声配音（TTS/干声），不叠加开口提示音 */
+    voiced?: boolean;
+}
+
+export function speakerIdOf(line: ScriptDialogueLine): SpeakerId {
+    if (line.speaker !== undefined) {
+        return line.speaker;
+    }
+    if (line.who === "周戍") return "zhoushu";
+    if (line.who === "小满") return "xiaoman";
+    if (line.who === "父亲") return "father";
+    if (line.who === "母亲") return "mother";
+    if (line.who === "袭城者") return "raider";
+    if (line.who === "拾荒者") return "scavenger";
+    if (line.who === "守卒") return "guard";
+    return "narrator";
+}
+
+export function dialogueTierOf(line: ScriptDialogueLine): DialogueTier {
+    return line.tier ?? "bark";
 }
 
 export interface HistoryCardSpec {
@@ -33,12 +67,12 @@ export const NEEDLE_NOTE_LINES = [
 
 /** 全篇定稿对白表（D01–D65 + G06，兄妹关系 + 数到二十统一口径） */
 export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
-    // ── P0 家门（开篇唤醒与逃柜） ──
-    D30: { id: "D30", who: "母亲", text: "小满，别点灯。听娘的话，起来。", duration: 2.8 },
-    D31: { id: "D31", who: "父亲", text: "把门顶上！小满——后屋，快走！", duration: 2.6, urgent: true },
-    D32: { id: "D32", who: "小满", text: "爹？娘？", duration: 1.8 },
-    D33: { id: "D33", who: "袭城者", text: "里头还有喘气的。搜干净。", duration: 2.4, urgent: true },
-    D34: { id: "D34", who: "小满", text: "……娘。", duration: 1.8 },
+    // ── P0 家门（开篇唤醒与逃柜：与 father_wake.wav 及父亲撑床沿画面严格同轨） ──
+    D30: { id: "D30", who: "父亲", speaker: "father", tier: "cinematic", text: "小满，快醒醒！别点灯，倭寇破城了！", duration: 2.0, urgent: true, voiced: true },
+    D31: { id: "D31", who: "母亲", speaker: "mother", tier: "cinematic", text: "我把门顶上！小满——快从后屋躲进柜子里！", duration: 2.0, urgent: true },
+    D32: { id: "D32", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "爹？娘？外头起火了……", duration: 1.5 },
+    D33: { id: "D33", who: "袭城者", speaker: "raider", tier: "cinematic", text: "里头还有喘气的。搜干净！", duration: 2.2, urgent: true },
+    D34: { id: "D34", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "……娘。", duration: 1.6 },
 
     // ── P1 兵房巷口 ──
     D35: { id: "D35", who: "周戍", text: "小满？小满，应一声。是哥。", duration: 2.8 },
@@ -89,12 +123,15 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D59: { id: "D59", who: "小满", text: "这绞盘，爹也修过？", duration: 2.4 },
     D60: { id: "D60", who: "周戍", text: "嗯。他教过我。", duration: 2.2 },
 
+    // ── G2 守点受创预警（血量跌破 80% 时自然预告双线分岔因果） ──
+    GATE_WOUND: { id: "GATE_WOUND", who: "周戍", speaker: "zhoushu", tier: "bark", text: "嘶……腿挨了一铳，待会儿怕是冲不出门了……", duration: 2.8, urgent: true },
+
     // ── G3 城门洞（送别与数到二十之约） ──
-    D10: { id: "D10", who: "小满", text: "你也出来呀。", duration: 2.0 },
-    D11: { id: "D11", who: "周戍", text: "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", duration: 4.2 },
-    D25: { id: "D25", who: "小满", text: "……要是中间数岔了呢？", duration: 2.2 },
-    D26: { id: "D26", who: "周戍", text: "顺着往下数，不许重头来。", duration: 2.4 },
-    D12: { id: "D12", who: "周戍", text: "到了塔下，敲两下门。把里头的字递进去。", duration: 3.0 },
+    D10: { id: "D10", who: "小满", speaker: "xiaoman", tier: "bark", text: "门开了！哥，你也出来呀！", duration: 2.0 },
+    D11: { id: "D11", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", duration: 4.2, voiced: true },
+    D25: { id: "D25", who: "小满", speaker: "xiaoman", tier: "bark", text: "……要是中间数岔了呢？", duration: 2.2 },
+    D26: { id: "D26", who: "周戍", speaker: "zhoushu", tier: "bark", text: "顺着往下数，不许重头来。", duration: 2.4 },
+    D12: { id: "D12", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "到了北塔敲两下门，把针套里的字递进去。", duration: 2.8 },
     D46: { id: "D46", who: "小满", text: "那你快点。", duration: 2.0 },
     D47: { id: "D47", who: "周戍", text: "数慢一点。", duration: 2.0 },
     D61: { id: "D61", who: "小满", text: "汤公把城筑得这么牢……", duration: 2.4 },
@@ -108,14 +145,16 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D51: { id: "D51", who: "小满", text: "你的手在抖。", duration: 2.2 },
     D52: { id: "D52", who: "周戍", text: "留着路上再抖。", duration: 2.4 },
 
-    // ── G06 城外兄妹同行（gatepath 启程） ──
-    G06A: { id: "G06A", who: "小满", text: "去哪儿？", duration: 1.8 },
-    G06B: { id: "G06B", who: "周戍", text: "北塔。你看，灯还亮着。", duration: 3.0 },
+    // ── G06 城外兄妹同行（gatepath 启程与背负衔接） ──
+    G06A: { id: "G06A", who: "小满", speaker: "xiaoman", tier: "bark", text: "去哪儿？", duration: 1.8 },
+    G06B: { id: "G06B", who: "周戍", speaker: "zhoushu", tier: "bark", text: "北塔。你看山头那盏灯，还亮着。", duration: 2.6 },
+    G06C: { id: "G06C", who: "周戍", speaker: "zhoushu", tier: "bark", text: "脚跑肿了吧？上来，哥背你翻过前头石阶。", duration: 2.8 },
 
-    // ── V3 排水暗渠（隔栅交谈，可选） ──
-    D27: { id: "D27", who: "拾荒者", text: "沟底下藏了谁？方才是你摔的瓦罐？", duration: 3.0 },
-    D28: { id: "D28", who: "小满", text: "你……见着我哥么？守城的，穿着青色号衣。", duration: 3.0 },
-    D29: { id: "D29", who: "拾荒者", text: "没见着。我进村那会儿，灶早就凉透了。", duration: 3.2 },
+    // ── V1/V3 废弃村庄与排水暗渠（交代拾荒者流民身份 + 隔栅交谈） ──
+    V1_SCAV: { id: "V1_SCAV", who: "拾荒者", speaker: "scavenger", tier: "bark", text: "谁在院里翻东西？城破了，这院里的存粮归我！", duration: 2.8, urgent: true },
+    D27: { id: "D27", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "沟底下藏了个娃娃？方才是你摔的瓦罐？", duration: 3.0 },
+    D28: { id: "D28", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "大叔……你见着我哥么？守城的，穿着青布号衣。", duration: 3.0 },
+    D29: { id: "D29", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "没见着。我躲进村那会儿，灶早就凉透了……快走吧。", duration: 3.2 },
 
     // ── T2 / T3 北塔门廊与值夜室 ──
     D14: { id: "D14", who: "守卒", text: "外头何人？", duration: 2.0 },
@@ -140,7 +179,8 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     E2B: { id: "E2B", who: "周戍", text: "顺手收着。到山腰工台，哥替你把火铳再修稳些。", duration: 3.0 },
     E3A: { id: "E3A", who: "周戍", text: "先在干草席上坐会儿。风灯暖着，你歇一歇。", duration: 3.0 },
     E3B: { id: "E3B", who: "小满", text: "我不累。哥，你手上的灰我都看得见，慢些修。", duration: 2.8 },
-    E3C: { id: "E3C", who: "小满", text: "响得好清亮！这回隔着远也能听见。", duration: 2.6 },
+    E3C: { id: "E3C", who: "小满", speaker: "xiaoman", tier: "bark", text: "铜铃铳响得好清亮！这回隔着远也能把追兵引开。", duration: 2.6 },
+    E3C_LANTERN: { id: "E3C_LANTERN", who: "小满", speaker: "xiaoman", tier: "bark", text: "引路灯铳照得好亮！前头山道一眼就看清了。", duration: 2.6 },
     E4A: { id: "E4A", who: "小满", text: "山风好大……北塔的屋檐我都看清楚了。", duration: 2.8 },
     E4B: { id: "E4B", who: "周戍", text: "快翻过这道窄崖了。抓牢，哥带你冲过去。", duration: 2.8 },
     E5A: { id: "E5A", who: "小满", text: "哥，天边泛白了——北塔的灯真的还亮着！", duration: 3.0 },
