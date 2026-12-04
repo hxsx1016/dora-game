@@ -148,44 +148,53 @@ do
 end
 
 -- ============================================================================
--- 2. Android 通用目标（触屏 + 手柄 + 横竖屏自适应）隔离验证
+-- 2. Android 通用目标（触屏 + 键鼠 + 手柄全三模 + 横竖屏自适应）隔离验证
 -- ============================================================================
 do
 	local t = switchTarget("android")
 	local root = Dora.Node()
 	local fe = new(Frontend, root)
-	local prefFile = Path(Content.writablePath, "verify-android-legacy-mode.txt")
+	local prefFile = Path(Content.writablePath, "verify-android-kbm-mode.txt")
 	assert(Content:save(prefFile, "modePref=kbm\n"))
 	controlsCfg.setControlSettingsFile(prefFile)
 	local inp = new(Input)
 	controlsCfg.setControlSettingsFile("")
 	Content:remove(prefFile)
-	check("android: saved keyboard preference falls back to auto", inp.settings.modePref == "auto")
+	check("android: saved kbm preference is preserved on tri-mode android", inp.settings.modePref == "kbm" and inp:isKbmMode())
+	inp:setModePref("auto")
+	inp:setInputMode("touch")
 	inp:attach(root, {})
 
-	check("android: id and capability flags",
-		t.id == "android" and not t.supportsKbm and t.supportsTouch and t.supportsGamepad and t.supportsPortrait)
-	check("android: touch+gamepad attached, 36-Label pool",
-		inp:getTouchRouter() ~= nil and inp:getGamepadRouter() ~= nil
+	check("android: id and full 3-mode + portrait capability flags",
+		t.id == "android" and t.supportsKbm and t.supportsTouch and t.supportsGamepad and t.supportsPortrait)
+	check("android: kbm+touch+gamepad attached, 36-Label pool",
+		inp:getKbmPoller() ~= nil and inp:getTouchRouter() ~= nil and inp:getGamepadRouter() ~= nil
 		and inp:getTouchControls() ~= nil and inp:getTouchControls():getAllocatedLabelCount() == 36)
-	check("android: default mode is touch", inp:isTouchMode())
+	check("android: default input mode is touch", t.defaultInputMode == "touch" and inp:isTouchMode())
 
 	inp:setInputMode("kbm")
-	inp:markKeyboardActivity()
-	check("android: ignores kbm switch and keyboard activity", inp:isTouchMode())
-	check("android: modePrefOrder cycles auto/touch/gamepad without kbm",
-		#t.modePrefOrder == 3 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "touch" and t.modePrefOrder[3] == "gamepad")
+	check("android: supports switching to kbm mode", inp:isKbmMode())
+	inp:setInputMode("touch")
+	check("android: modePrefOrder cycles auto/kbm/touch/gamepad",
+		#t.modePrefOrder == 4 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "kbm"
+		and t.modePrefOrder[3] == "touch" and t.modePrefOrder[4] == "gamepad")
 
 	local vpPort = platform.computeStageViewport(390, 844)
 	check("android: enables portrait 16:9 deck on 390x844",
 		vpPort.isPortrait and vpPort.stageW == 390 and vpPort.deckH >= 280)
 	inp:setStageViewport(vpPort)
+	inp:setModePref("auto")
+	inp:setInputMode("touch")
+	check("android: portrait shows touch controls in touch mode", inp:shouldShowTouchControls())
 	inp:setInputMode("gamepad")
-	check("android: keeps portrait deck visible on 390x844 even in gamepad mode", inp:shouldShowTouchControls())
+	check("android: portrait hides virtual touch controls in gamepad mode", not inp:shouldShowTouchControls())
+	inp:setInputMode("kbm")
+	check("android: portrait hides virtual touch controls in kbm mode", not inp:shouldShowTouchControls())
 
 	check("android: settings has 12 rows (control + touch + 4 volumes + back)", #t:settingsRows() == 12 and t:settingsHeaderTitle() == "操控与声音")
-	check("android: controls guide has 2 tabs (touch, gamepad)",
-		#t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "touch" and t.controlsGuideTabs[2].mode == "gamepad")
+	check("android: controls guide has 3 tabs (touch, kbm, gamepad)",
+		#t.controlsGuideTabs == 3 and t.controlsGuideTabs[1].mode == "touch"
+		and t.controlsGuideTabs[2].mode == "kbm" and t.controlsGuideTabs[3].mode == "gamepad")
 
 	local vpLand = platform.computeStageViewport(1280, 720)
 	inp:setStageViewport(vpLand)
@@ -198,10 +207,12 @@ do
 	inp:setModePref("auto")
 	inp:setInputMode("gamepad")
 	check("android: gamepad mode hides landscape touch overlay", not inp:shouldShowTouchControls())
+	inp:setInputMode("kbm")
+	check("android: kbm mode hides landscape touch overlay", not inp:shouldShowTouchControls())
 	inp:setInputMode("touch")
 	check("android: touch mode shows landscape touch overlay", inp:shouldShowTouchControls())
 	fe:renderPlay(1 / 60, p, inp, 1280, 720)
-	benchTarget("android (touch+gamepad)", inp, fe, p, vpLand, 600)
+	benchTarget("android (tri-mode touch)", inp, fe, p, vpLand, 600)
 	root:cleanup()
 end
 

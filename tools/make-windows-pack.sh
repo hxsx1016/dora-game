@@ -302,6 +302,7 @@ for forbidden in \
     "runtime/Script/watch/platform_mobile.lua" \
     "runtime/Script/watch/input/aim_assist.lua" \
     "runtime/Script/watch/input/tri_mode_arbiter.lua" \
+    "runtime/Script/watch/input/tri_mode_driver.lua" \
     "runtime/Script/watch/input/touch_core.lua" \
     "runtime/Script/watch/input/touch_interact_meta.lua" \
     "runtime/Script/watch/input/touch_hud_landscape.lua" \

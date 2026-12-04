@@ -31,7 +31,7 @@ import { CameraDirector } from "Script/watch/fe/camera";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
 import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
-import { StageViewport } from "Script/watch/target_types";
+import { InputMode, StageViewport } from "Script/watch/target_types";
 import {
     PALETTE,
     RGBA,
@@ -57,6 +57,7 @@ export interface TouchOverlaySyncParams {
     cam: CameraDirector | undefined;
     router: TouchRouter;
     overlayActive: boolean;
+    activeInputMode?: InputMode;
     allowAutoGameplayTouch: boolean;
     allowMouseOnOverlay: boolean;
     showWebTopPills: boolean;
@@ -860,6 +861,7 @@ export class TouchControls {
             viewport: vp,
             overlayScale,
             overlayActive,
+            activeInputMode: params.activeInputMode ?? "touch",
             allowAutoGameplayTouch: params.allowAutoGameplayTouch,
             allowMouseOnOverlay: params.allowMouseOnOverlay,
             modal,

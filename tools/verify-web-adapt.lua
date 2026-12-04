@@ -105,8 +105,12 @@ check("modePref cycles auto -> kbm -> touch -> gamepad -> auto",
 inp:setModePref("kbm")
 check("locked kbm hides touch on landscape", not inp:shouldShowTouchControls())
 inp:setStageViewport(vpPort)
-check("portrait always shows handheld deck even when kbm active", inp:shouldShowTouchControls())
+check("portrait hides virtual touch controls when kbm active", not inp:shouldShowTouchControls())
+inp:setModePref("gamepad")
+check("portrait hides virtual touch controls when gamepad active", not inp:shouldShowTouchControls())
 inp:setModePref("auto")
+inp:setInputMode("touch")
+check("portrait shows handheld deck when touch active", inp:shouldShowTouchControls())
 
 local function sync(vp, screen, p, modeNum)
 	return ctrl:syncContext({
@@ -118,8 +122,9 @@ local function sync(vp, screen, p, modeNum)
 		cam = (modeNum or 1) == 1 and fe.cam or nil,
 		router = router,
 		overlayActive = inp:shouldShowTouchControls(),
+		activeInputMode = inp.inputMode,
 		allowAutoGameplayTouch = inp.settings.modePref == "auto" or inp.settings.modePref == "touch",
-		allowMouseOnOverlay = vp.isPortrait or inp.settings.modePref == "touch",
+		allowMouseOnOverlay = false,
 		showWebTopPills = true,
 		canToggleFullscreen = true,
 		assistHintsEnabled = false,

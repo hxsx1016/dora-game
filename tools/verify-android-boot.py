@@ -176,8 +176,18 @@ def verify(sources: Dict[str, str], profile: Optional[str], from_apk: bool) -> i
 
     # 校验 profile 裁剪约束
     if profile == "android":
-        forbidden = [
+        required_android = [
+            "Script/watch/input/input_seq.lua",
+            "Script/watch/input/tri_mode_arbiter.lua",
+            "Script/watch/input/tri_mode_driver.lua",
             "Script/watch/input/kbm_core.lua",
+            "Script/watch/input/touch_core.lua",
+            "Script/watch/input/gamepad_core.lua",
+        ]
+        for req_mod in required_android:
+            if req_mod not in sources:
+                errors.append(f"android 包缺少三模必需模块: {req_mod}")
+        forbidden = [
             "Script/watch/targets/windows/index.lua",
             "Script/watch/targets/handheld/index.lua",
             "Script/watch/targets/web/index.lua",
@@ -188,6 +198,7 @@ def verify(sources: Dict[str, str], profile: Optional[str], from_apk: bool) -> i
     elif profile == "handheld":
         forbidden = [
             "Script/watch/input/kbm_core.lua",
+            "Script/watch/input/tri_mode_driver.lua",
             "Script/watch/input/touch_hud_portrait.lua",
             "Script/watch/targets/windows/index.lua",
             "Script/watch/targets/android/index.lua",

@@ -425,7 +425,10 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             deckDraw.drawSegment(Vec2(0, topY), Vec2(w, topY), 1.0, toColor(PALETTE.silkDim, 140));
             const barContentH = Math.max(32, (h - topY) - safeT);
             const labelY = h - safeT - barContentH * 0.5;
-            texts.put("xs", "向西守望 · 掌机竖屏", safeL + 12, labelY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
+            const topTitle = ctx.overlayActive
+                ? "向西守望 · 掌机竖屏"
+                : (ctx.activeInputMode === "gamepad" ? "向西守望 · 手柄竖屏" : "向西守望 · 键鼠竖屏");
+            texts.put("xs", topTitle, safeL + 12, labelY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
         }
 
         if (stageX > 0) {
@@ -438,6 +441,22 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             deckDraw.drawSegment(Vec2(0, deckH), Vec2(w, deckH), 1.2, toColor(PALETTE.silkLine, 165));
             deckDraw.drawSegment(Vec2(18, deckH - 4), Vec2(w - 18, deckH - 4), 0.6, toColor(PALETTE.silkDim, 85));
             drawDiamond(padInkDraw, w * 0.5, deckH, 5, 5, toColor(PALETTE.rouge, 220), 0.9, toColor(PALETTE.silkLine, 180));
+
+            if (!ctx.overlayActive) {
+                // 键鼠/手柄模式下竖屏隐藏虚拟摇杆与触控钮，仅保留净墨底与极简状态提示；轻触屏幕即刻唤出触控台
+                const isGp = ctx.activeInputMode === "gamepad";
+                const inMenu = !ctx.gameplayActive || (lastPlay !== undefined && lastPlay.paused);
+                const centerY = Math.max(safeB + 48, deckH * 0.52);
+                const modeTitle = isGp ? "手柄操控中" : "键鼠操控中";
+                const subHint = isGp
+                    ? (inMenu ? "摇杆 / 十字键择项 · 确认进入" : "左摇杆移动 · 右摇杆瞄准 · RT / X 开火")
+                    : (inMenu ? "方向键 / 滚轮择项 · 左键确认 · 右键返回" : "WASD 移动 · 鼠标瞄射 · Q / 右键换弹");
+                texts.put("sm", modeTitle, w * 0.5, centerY + 14, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.78, 0.08);
+                texts.put("xs", subHint, w * 0.5, centerY - 14, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.82, 0.06);
+                const footY = Math.max(safeB + 14, 16);
+                texts.put("xs", "轻触屏幕切回触屏操控台", w * 0.5, footY, toColor(PALETTE.silkDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.72, 0.06);
+                return;
+            }
 
             const footY = Math.max(safeB + 14, 16);
             let hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射";

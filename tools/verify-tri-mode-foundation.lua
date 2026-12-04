@@ -259,5 +259,169 @@ do
 	check("target: Windows -> windows", targetMod.resolveDefaultTargetForPlatform("Windows", 1280, 720) == "windows")
 end
 
+-- ============================================================================
+-- 6. Web & Android 双端完整三模热切端到端回归（6 向切换 + 1A 竖屏隐藏 + 2A 战斗首触防误射 + 同帧零闪烁）
+-- ============================================================================
+do
+	local testStorage <close> = require("tools.test-storage")("tri-mode-e2e")
+	local Input = require("Script.watch.input").Input
+	local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+	local rooms = require("Script.watch.rooms")
+	local playMod = require("Script.watch.play")
+
+	for _, targetId in ipairs({ "web", "android" }) do
+		package.loaded["watch.target"] = targetId
+		targetMod.resetActiveTarget()
+		inputSeq.resetInputEventSeq()
+
+		local root = Dora.Node()
+		local fe = new(Frontend, root)
+		local inp = new(Input)
+		inp:attach(root, {
+			onFirstUserGesture = function() end,
+			onToggleFullscreen = function() end,
+			onKeyDownEvent = function() end,
+		})
+		inp:setModePref("auto")
+
+		local router = inp:getTouchRouter()
+		local ctrl = inp:getTouchControls()
+		local vpLand = platform.computeStageViewport(1280, 720)
+		local vpPort = platform.computeStageViewport(390, 844)
+		local p = new(playMod.Play, rooms.STREET_ROOM)
+
+		local function syncFrame(vp, screen, playObj)
+			inp:setStageViewport(vp)
+			fe:setStagePlacement(vp)
+			inp:syncFrame({
+				viewport = vp,
+				mode = 1,
+				screen = screen,
+				play = playObj,
+				run = nil,
+				cam = screen == "play" and fe.cam or nil,
+				input = inp,
+				assistHintsEnabled = false,
+				isMuted = false,
+				isFullscreen = false,
+				storyTalentBoxes = {},
+				dt = 1 / 60,
+			})
+		end
+
+		-- 6.1 菜单中 gamepad -> touch 单次触屏一步完成“切模 + 触发 UI 点击”
+		fe.screen = "title"
+		inp:setInputMode("gamepad")
+		syncFrame(vpLand, "title", nil)
+		inp:injectTouch("began", 1, 640, 360, false)
+		inp:update(1 / 60)
+		check(targetId .. ": menu tap switches gamepad -> touch & emits uiPressed",
+			inp:isTouchMode() and inp.uiPressed and ctrl:getLayoutSummary(router).overlayActive)
+		inp:injectTouch("ended", 1, 640, 360, false)
+		inp:update(1 / 60)
+		inp:consumeEdges()
+
+		-- 6.2 touch -> kbm：滚轮触发 & 同帧立刻隐藏虚拟触控层（无 1 帧闪烁）
+		inp:injectMouseEvent("wheel", 0, -1)
+		inp:update(1 / 60)
+		check(targetId .. ": mouse wheel switches touch -> kbm & hides overlay same frame",
+			inp:isKbmMode() and (not inp:shouldShowTouchControls()) and (not ctrl:getLayoutSummary(router).overlayActive))
+
+		-- 6.3 kbm -> gamepad：主动推杆触发；随后 0.25 微漂移与 5px 桌震均不抢切
+		inp:setGamepadSim({ leftX = 0.65 })
+		inp:update(1 / 60)
+		check(targetId .. ": stick push switches kbm -> gamepad", inp:isGamepadMode())
+		inp:setGamepadSim({ leftX = 0.25 })
+		inp:injectMouseEvent("move", 300, 300)
+		inp:injectMouseEvent("move", 305, 300)
+		inp:update(1 / 60)
+		check(targetId .. ": 5px mouse bump keeps gamepad mode", inp:isGamepadMode())
+
+		-- 6.4 gamepad -> kbm：原生 onMouseMove 累计 >= 20px 触发（即使摇杆恒定 0.25 漂移）
+		inp:injectMouseEvent("move", 328, 300)
+		inp:update(1 / 60)
+		check(targetId .. ": >=20px mouse move switches gamepad -> kbm over stick drift", inp:isKbmMode())
+		inp:setGamepadSim(nil)
+
+		-- 6.5 战斗态 2A：kbm 隐藏态下首次触屏仅唤醒 touch 并同帧弹出控件，绝不误射走火
+		fe.screen = "play"
+		fe:bindPlay(p, vpLand.stageW, vpLand.stageH)
+		syncFrame(vpLand, "play", p)
+		check(targetId .. ": combat starts in kbm with touch overlay hidden",
+			inp:isKbmMode() and not ctrl:getLayoutSummary(router).overlayActive)
+
+		inp:injectTouch("began", 2, 860, 260, false)
+		inp:injectTouch("ended", 2, 860, 260, false)
+		inp:update(1 / 60)
+		check(targetId .. ": 1st combat touch wakes touch mode same-frame without misfire",
+			inp:isTouchMode() and inp:shouldShowTouchControls() and ctrl:getLayoutSummary(router).overlayActive and (not inp.fire.pressed))
+		inp:consumeEdges()
+
+		-- 第二次触屏正常瞄射松手击发
+		syncFrame(vpLand, "play", p)
+		inp:injectTouch("began", 3, 860, 260, false)
+		inp:injectTouch("ended", 3, 860, 260, false)
+		inp:update(1 / 60)
+		check(targetId .. ": 2nd combat touch fires cleanly once overlay active",
+			inp:isTouchMode() and inp.fire.pressed)
+		inp:consumeEdges()
+
+		-- 6.6 鼠标点击虚拟触控区（摇杆/按钮位置）绝不被识别成触屏，立刻切回 kbm 并隐藏虚拟控件
+		syncFrame(vpLand, "play", p)
+		inp:injectMouseEvent("began", 130, 130, 1)
+		inp:injectMouseEvent("ended", 130, 130, 1)
+		inp:update(1 / 60)
+		check(targetId .. ": mouse click over virtual stick switches touch -> kbm (never touch)",
+			inp:isKbmMode() and (not inp:shouldShowTouchControls()) and (not ctrl:getLayoutSummary(router).overlayActive))
+		inp:consumeEdges()
+
+		-- 6.7 竖屏 1A：键鼠/手柄模式下隐藏虚拟摇杆与按钮并安全渲染净墨底；轻触屏幕同帧唤出竖屏掌机台
+		syncFrame(vpPort, "play", p)
+		inp:renderOverlay()
+		local sumPortKbm = ctrl:getLayoutSummary(router)
+		check(targetId .. ": portrait kbm hides virtual touch buttons",
+			sumPortKbm.isPortrait and (not sumPortKbm.overlayActive) and #sumPortKbm.buttonIds == 0)
+
+		inp:setGamepadSim({ a = true })
+		inp:update(1 / 60)
+		inp:renderOverlay()
+		local sumPortGp = ctrl:getLayoutSummary(router)
+		check(targetId .. ": portrait gamepad hides virtual touch buttons",
+			inp:isGamepadMode() and (not sumPortGp.overlayActive) and #sumPortGp.buttonIds == 0)
+		inp:setGamepadSim(nil)
+
+		-- 竖屏下轻触屏幕：同帧唤出完整竖屏掌机台且防误射
+		inp:injectTouch("began", 4, 200, 160, false)
+		inp:injectTouch("ended", 4, 200, 160, false)
+		inp:update(1 / 60)
+		inp:renderOverlay()
+		local sumPortTouch = ctrl:getLayoutSummary(router)
+		check(targetId .. ": portrait tap wakes touch deck same-frame with buttons & no misfire",
+			inp:isTouchMode() and sumPortTouch.overlayActive and #sumPortTouch.buttonIds > 0 and (not inp.fire.pressed))
+
+		-- 竖屏触屏态点击下屏鼠标左键：立刻切回 kbm 并收起竖屏虚拟按键
+		inp:injectMouseEvent("began", 180, 160, 1)
+		inp:injectMouseEvent("ended", 180, 160, 1)
+		inp:update(1 / 60)
+		inp:renderOverlay()
+		local sumPortBackKbm = ctrl:getLayoutSummary(router)
+		check(targetId .. ": portrait mouse click switches back to kbm & hides deck same-frame",
+			inp:isKbmMode() and (not sumPortBackKbm.overlayActive) and #sumPortBackKbm.buttonIds == 0)
+
+		-- 6.8 横竖屏尺寸变化绝不把触屏模式误踢回键鼠
+		inp:setInputMode("touch")
+		syncFrame(vpLand, "play", p)
+		inp:update(1 / 60)
+		syncFrame(vpPort, "play", p)
+		inp:update(1 / 60)
+		check(targetId .. ": viewport resize/rotation never kicks touch mode back to kbm", inp:isTouchMode())
+
+		root:cleanup()
+	end
+
+	package.loaded["watch.target"] = nil
+	targetMod.resetActiveTarget()
+end
+
 print(string.format("SUMMARY verify-tri-mode-foundation: pass=%d fail=%d", pass, fail))
 assert(fail == 0, string.format("verify-tri-mode-foundation failed (%d checks)", fail))

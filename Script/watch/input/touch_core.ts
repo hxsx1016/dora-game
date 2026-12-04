@@ -16,8 +16,10 @@ import {
     snapConeAim,
     snapPointAim,
 } from "Script/watch/input/aim_assist";
+import { nextInputEventSeq } from "Script/watch/input/input_seq";
 import {
     ControlSettings,
+    InputMode,
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     defaultControlSettings,
@@ -79,6 +81,7 @@ export interface TouchFrameContext {
     viewport: StageViewport;
     overlayScale: number;
     overlayActive: boolean;
+    activeInputMode?: InputMode;
     allowAutoGameplayTouch: boolean;
     allowMouseOnOverlay: boolean;
     modal: boolean;
@@ -161,6 +164,8 @@ export interface TouchSnapshot {
     hadGameplayTouch: boolean;
     hadUiTouch: boolean;
     anyTapBegan: boolean;
+    /** 本帧真实手指落屏（fromMouse === false）的单调事件序号，0 表示无。 */
+    touchActionSeq: number;
     suppressSyntheticMouse: boolean;
     mouseConsumedByOverlay: boolean;
     moveX: number;
@@ -348,6 +353,7 @@ export class TouchRouter {
     private qHadGameplayTouch = false;
     private qHadUiTouch = false;
     private qAnyTapBegan = false;
+    private qTouchActionSeq = 0;
     private qMouseConsumed = false;
     private qJumpPressed = false;
     private qInteractPressed = false;
@@ -561,6 +567,7 @@ export class TouchRouter {
 
     clearRoomStates(): void {
         this.releaseAll(false);
+        this.qTouchActionSeq = 0;
         this.qJumpPressed = false;
         this.qInteractPressed = false;
         this.qFirePressed = false;
@@ -709,6 +716,7 @@ export class TouchRouter {
             hadGameplayTouch: this.qHadGameplayTouch,
             hadUiTouch: this.qHadUiTouch,
             anyTapBegan: this.qAnyTapBegan,
+            touchActionSeq: this.qTouchActionSeq,
             suppressSyntheticMouse,
             mouseConsumedByOverlay: mouseConsumed,
             moveX: this.stickMoveX,
@@ -755,6 +763,7 @@ export class TouchRouter {
         this.qHadGameplayTouch = false;
         this.qHadUiTouch = false;
         this.qAnyTapBegan = false;
+        this.qTouchActionSeq = 0;
         this.qMouseConsumed = false;
         this.qJumpPressed = false;
         this.qInteractPressed = false;
@@ -876,6 +885,7 @@ export class TouchRouter {
         }
         this.qHadRealTouch = true;
         this.qAnyTapBegan = true;
+        this.qTouchActionSeq = nextInputEventSeq();
 
         if (this.ctx.overlayActive) {
             const btn = this.hitTestButtons(ov.x, ov.y);
@@ -987,7 +997,11 @@ export class TouchRouter {
             return;
         }
 
-        if (!this.ctx.overlayActive && !this.ctx.allowAutoGameplayTouch) {
+        if (!this.ctx.overlayActive) {
+            if (this.ctx.allowAutoGameplayTouch) {
+                // 战斗态从键鼠/手柄首次触屏：仅唤醒触屏模式与虚拟控件，不立刻触发意外开火或拖瓶
+                this.qHadGameplayTouch = true;
+            }
             return;
         }
         this.qHadGameplayTouch = true;

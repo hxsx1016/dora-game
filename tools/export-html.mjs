@@ -317,6 +317,7 @@ function collectGameFiles() {
         "Script/watch/input.lua",
         "Script/watch/input/input_seq.lua",
         "Script/watch/input/tri_mode_arbiter.lua",
+        "Script/watch/input/tri_mode_driver.lua",
         "Script/watch/input/kbm_core.lua",
         "Script/watch/input/aim_assist.lua",
         "Script/watch/input/gamepad_core.lua",
