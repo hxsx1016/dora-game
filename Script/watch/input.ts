@@ -179,6 +179,15 @@ export class Input {
         return this.driver.getTouchControls !== undefined ? this.driver.getTouchControls() : undefined;
     }
 
+    /** 查询横屏右上触控胶囊侵入 16:9 舞台的精确 UI 避让宽度（鸭子类型解耦，保持 Windows 端零触控模块引入）。 */
+    getTouchPauseAvoidUi(): number | undefined {
+        const ctrl = this.getTouchControls() as { getTopRightStageAvoidUi?: () => number } | undefined;
+        if (ctrl !== undefined && typeof ctrl.getTopRightStageAvoidUi === "function") {
+            return ctrl.getTopRightStageAvoidUi();
+        }
+        return undefined;
+    }
+
     injectTouch(phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean): void {
         if (this.driver.injectTouch !== undefined) {
             this.driver.injectTouch(phase, id, x, y, fromMouse);

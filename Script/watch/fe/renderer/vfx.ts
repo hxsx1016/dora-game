@@ -649,6 +649,7 @@ export class VfxSystem {
 
     /** 绘制屏幕空间氛围粒子 + 暗朱受击墨边脉冲（像素模式由 SceneFxSystem 接管三层天气，此处仅保留受击红边） */
     drawScreenVfx(fgGlow: DrawNode.Type, w: number, h: number, roomKey: string, drawAmbient: boolean = true): void {
+        const fxScale = Math.max(0.45, Math.min(2.5, Math.min(w / 1280, h / 720)));
         if (drawAmbient) {
             const theme = themeOf(roomKey);
             const kind = theme.ambient;
@@ -659,22 +660,22 @@ export class VfxSystem {
                 const y = m.fy * h;
                 const tw = 0.55 + 0.45 * Math.sin(m.phase);
                 if (kind === "drizzle") {
-                    fgGlow.drawSegment(Vec2(x, y), Vec2(x + 4, y + 18), 0.85, Color(156, 174, 188, Math.round(44 * tw)));
+                    fgGlow.drawSegment(Vec2(x, y), Vec2(x + 4 * fxScale, y + 18 * fxScale), 0.85 * fxScale, Color(156, 174, 188, Math.round(44 * tw)));
                 } else if (kind === "ash") {
                     const c = roomKey === "gate" ? PALETTE.sealRedBright : PALETTE.amberDim;
-                    fgGlow.drawDot(Vec2(x, y), m.size * 0.82, toColor(c, 78 * tw));
+                    fgGlow.drawDot(Vec2(x, y), m.size * 0.82 * fxScale, toColor(c, 78 * tw));
                 } else if (kind === "spores") {
-                    fgGlow.drawDot(Vec2(x, y), m.size * 0.9, toColor(PALETTE.emerald, 82 * tw));
+                    fgGlow.drawDot(Vec2(x, y), m.size * 0.9 * fxScale, toColor(PALETTE.emerald, 82 * tw));
                 } else {
-                    fgGlow.drawDot(Vec2(x, y), m.size * 0.95, toColor(PALETTE.amberCore, 94 * tw));
+                    fgGlow.drawDot(Vec2(x, y), m.size * 0.95 * fxScale, toColor(PALETTE.amberCore, 94 * tw));
                 }
             }
         }
 
-        // 受击暗朱墨烟屏边（去荧光红）
+        // 受击暗朱墨烟屏边（去荧光红；按舞台尺寸等比收敛，防竖屏小舞台过度盖屏与高 DPI 屏发薄）
         if (this.hitVignette > 0.01) {
             const a = Math.round(120 * this.hitVignette);
-            const edge = 72;
+            const edge = Math.min(w * 0.14, h * 0.18, 72 * fxScale);
             fillHGradRect(fgGlow, 0, 0, edge, h, Color(148, 36, 32, a), Color(148, 36, 32, 0));
             fillHGradRect(fgGlow, w - edge, 0, edge, h, Color(148, 36, 32, 0), Color(148, 36, 32, a));
             fillVGradRect(fgGlow, 0, 0, w, edge * 0.8, Color(148, 36, 32, a), Color(148, 36, 32, 0));

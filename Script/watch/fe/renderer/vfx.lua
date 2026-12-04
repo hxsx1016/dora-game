@@ -860,92 +860,99 @@ function VfxSystem.prototype.drawScreenVfx(self, fgGlow, w, h, roomKey, drawAmbi
 	if drawAmbient == nil then -- 651
 		drawAmbient = true -- 651
 	end -- 651
-	if drawAmbient then -- 651
-		local theme = themeOf(roomKey) -- 653
-		local kind = theme.ambient -- 654
-		local i = 0 -- 655
-		do -- 655
-			i = 0 -- 656
-			while i < #self.motes do -- 656
-				local m = self.motes[i + 1] -- 657
-				local x = m.fx * w -- 658
-				local y = m.fy * h -- 659
-				local tw = 0.55 + 0.45 * math.sin(m.phase) -- 660
-				if kind == "drizzle" then -- 660
-					fgGlow:drawSegment( -- 662
-						Vec2(x, y), -- 662
-						Vec2(x + 4, y + 18), -- 662
-						0.85, -- 662
-						Color( -- 662
-							156, -- 662
-							174, -- 662
-							188, -- 662
-							math.floor(44 * tw + 0.5) -- 662
-						) -- 662
-					) -- 662
-				elseif kind == "ash" then -- 662
-					local c = roomKey == "gate" and PALETTE.sealRedBright or PALETTE.amberDim -- 664
-					fgGlow:drawDot( -- 665
-						Vec2(x, y), -- 665
-						m.size * 0.82, -- 665
-						toColor(c, 78 * tw) -- 665
-					) -- 665
-				elseif kind == "spores" then -- 665
-					fgGlow:drawDot( -- 667
-						Vec2(x, y), -- 667
-						m.size * 0.9, -- 667
-						toColor(PALETTE.emerald, 82 * tw) -- 667
-					) -- 667
-				else -- 667
-					fgGlow:drawDot( -- 669
-						Vec2(x, y), -- 669
-						m.size * 0.95, -- 669
-						toColor(PALETTE.amberCore, 94 * tw) -- 669
-					) -- 669
-				end -- 669
-				i = i + 1 -- 656
-			end -- 656
-		end -- 656
-	end -- 656
-	if self.hitVignette > 0.01 then -- 656
-		local a = math.floor(120 * self.hitVignette + 0.5) -- 676
-		local edge = 72 -- 677
-		fillHGradRect( -- 678
-			fgGlow, -- 678
-			0, -- 678
-			0, -- 678
-			edge, -- 678
-			h, -- 678
-			Color(148, 36, 32, a), -- 678
-			Color(148, 36, 32, 0) -- 678
-		) -- 678
+	local fxScale = math.max( -- 652
+		0.45, -- 652
+		math.min( -- 652
+			2.5, -- 652
+			math.min(w / 1280, h / 720) -- 652
+		) -- 652
+	) -- 652
+	if drawAmbient then -- 652
+		local theme = themeOf(roomKey) -- 654
+		local kind = theme.ambient -- 655
+		local i = 0 -- 656
+		do -- 656
+			i = 0 -- 657
+			while i < #self.motes do -- 657
+				local m = self.motes[i + 1] -- 658
+				local x = m.fx * w -- 659
+				local y = m.fy * h -- 660
+				local tw = 0.55 + 0.45 * math.sin(m.phase) -- 661
+				if kind == "drizzle" then -- 661
+					fgGlow:drawSegment( -- 663
+						Vec2(x, y), -- 663
+						Vec2(x + 4 * fxScale, y + 18 * fxScale), -- 663
+						0.85 * fxScale, -- 663
+						Color( -- 663
+							156, -- 663
+							174, -- 663
+							188, -- 663
+							math.floor(44 * tw + 0.5) -- 663
+						) -- 663
+					) -- 663
+				elseif kind == "ash" then -- 663
+					local c = roomKey == "gate" and PALETTE.sealRedBright or PALETTE.amberDim -- 665
+					fgGlow:drawDot( -- 666
+						Vec2(x, y), -- 666
+						m.size * 0.82 * fxScale, -- 666
+						toColor(c, 78 * tw) -- 666
+					) -- 666
+				elseif kind == "spores" then -- 666
+					fgGlow:drawDot( -- 668
+						Vec2(x, y), -- 668
+						m.size * 0.9 * fxScale, -- 668
+						toColor(PALETTE.emerald, 82 * tw) -- 668
+					) -- 668
+				else -- 668
+					fgGlow:drawDot( -- 670
+						Vec2(x, y), -- 670
+						m.size * 0.95 * fxScale, -- 670
+						toColor(PALETTE.amberCore, 94 * tw) -- 670
+					) -- 670
+				end -- 670
+				i = i + 1 -- 657
+			end -- 657
+		end -- 657
+	end -- 657
+	if self.hitVignette > 0.01 then -- 657
+		local a = math.floor(120 * self.hitVignette + 0.5) -- 677
+		local edge = math.min(w * 0.14, h * 0.18, 72 * fxScale) -- 678
 		fillHGradRect( -- 679
 			fgGlow, -- 679
-			w - edge, -- 679
+			0, -- 679
 			0, -- 679
 			edge, -- 679
 			h, -- 679
-			Color(148, 36, 32, 0), -- 679
-			Color(148, 36, 32, a) -- 679
+			Color(148, 36, 32, a), -- 679
+			Color(148, 36, 32, 0) -- 679
 		) -- 679
-		fillVGradRect( -- 680
+		fillHGradRect( -- 680
 			fgGlow, -- 680
+			w - edge, -- 680
 			0, -- 680
-			0, -- 680
-			w, -- 680
-			edge * 0.8, -- 680
-			Color(148, 36, 32, a), -- 680
-			Color(148, 36, 32, 0) -- 680
+			edge, -- 680
+			h, -- 680
+			Color(148, 36, 32, 0), -- 680
+			Color(148, 36, 32, a) -- 680
 		) -- 680
 		fillVGradRect( -- 681
 			fgGlow, -- 681
 			0, -- 681
-			h - edge * 0.8, -- 681
+			0, -- 681
 			w, -- 681
 			edge * 0.8, -- 681
-			Color(148, 36, 32, 0), -- 681
-			Color(148, 36, 32, a) -- 681
+			Color(148, 36, 32, a), -- 681
+			Color(148, 36, 32, 0) -- 681
 		) -- 681
-	end -- 681
+		fillVGradRect( -- 682
+			fgGlow, -- 682
+			0, -- 682
+			h - edge * 0.8, -- 682
+			w, -- 682
+			edge * 0.8, -- 682
+			Color(148, 36, 32, 0), -- 682
+			Color(148, 36, 32, a) -- 682
+		) -- 682
+	end -- 682
 end -- 651
 return ____exports -- 651

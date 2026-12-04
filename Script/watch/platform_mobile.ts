@@ -48,6 +48,11 @@ export function readSafeInsets(fullW: number, fullH: number): SafeInsets {
     if (safe.width <= 0 || safe.height <= 0) {
         return { left: 0, right: 0, top: 0, bottom: 0 };
     }
+    // 旋转过渡瞬间若 visualSize 尚未同步翻面，跳过本帧旧方向安全区，避免把竖屏刘海错误套到横屏顶边
+    if (Math.abs(fullW - fullH) > 32 && Math.abs(vis.width - vis.height) > 32
+        && (fullW > fullH) !== (vis.width > vis.height)) {
+        return { left: 0, right: 0, top: 0, bottom: 0 };
+    }
     const sx = fullW / vis.width;
     const sy = fullH / vis.height;
     const left = Math.max(0, Math.min(fullW * 0.12, safe.x * sx));
@@ -124,7 +129,7 @@ export function computeLandscapeSafeViewport(
     return buildLandscapeViewport(w, h, safe, aspectMode);
 }
 
-/** 计算竖屏覆盖层逻辑缩放：高 DPI 安卓全屏按 devicePixelRatio 放大，桌面/Web 逻辑像素环境保持 1。 */
+/** 计算竖屏覆盖层逻辑缩放：高 DPI 安卓全屏按 devicePixelRatio 放大，低 DPR 桌面/Web 平滑连续过渡（消除 w=720 断崖）。 */
 function computePortraitScale(w: number): number {
     let dpr = 1;
     try {
@@ -144,11 +149,11 @@ function computePortraitScale(w: number): number {
     } catch {
         viewMatchesBuffer = false;
     }
-    if (dpr > 1.05 && (viewMatchesBuffer || w >= 720)) {
+    if (dpr > 1.05 && (viewMatchesBuffer || w >= 640)) {
         return dpr;
     }
-    if (w >= 720) {
-        return Math.max(1, Math.min(3.5, w / 390));
+    if (w > 480) {
+        return Math.max(1, Math.min(3.5, w / 480));
     }
     return 1;
 }
@@ -162,22 +167,30 @@ export function computeAdaptiveViewport(
     const w = Math.max(320, fullW > 0 ? fullW : View.size.width);
     const h = Math.max(180, fullH > 0 ? fullH : View.size.height);
     const safe = readSafeInsets(w, h);
-    const isPortrait = h > w * 1.05;
+    // 只要高度大于宽度即进入竖屏掌机布局，避免 1080x1100 等分屏/近方形折叠屏跌入横屏小按键区
+    const isPortrait = h > w;
 
     if (!isPortrait) {
         return buildLandscapeViewport(w, h, safe, aspectMode);
     }
 
     const portraitScale = computePortraitScale(w);
+    const availAfterSafe = Math.max(120, h - safe.top - safe.bottom);
     const topBarContentDp = Math.max(40, Math.min(52, Math.round((h / portraitScale) * 0.055)));
-    const topBarH = Math.round(safe.top + topBarContentDp * portraitScale);
-    const minDeckH = Math.max(Math.round(168 * portraitScale), Math.round(h * 0.34));
-    const maxStageH = Math.max(Math.round(160 * portraitScale), h - topBarH - minDeckH);
+    const topBarContentH = Math.min(
+        Math.round(topBarContentDp * portraitScale),
+        Math.max(Math.round(32 * portraitScale), Math.round(availAfterSafe * 0.14)),
+    );
+    const topBarH = Math.min(Math.round(h * 0.30), Math.round(safe.top + topBarContentH));
+    const availH = Math.max(100, h - topBarH);
+    const desiredDeckH = Math.max(Math.round(safe.bottom + 148 * portraitScale), Math.round(h * 0.34));
+    const minDeckH = Math.min(desiredDeckH, Math.round(availH * 0.54));
+    const maxStageH = Math.max(80, availH - minDeckH);
     const ideal16x9H = Math.round(w * 9 / 16);
     const stageH = Math.min(ideal16x9H, maxStageH);
     const stageW = stageH < ideal16x9H ? Math.min(w, Math.round(stageH * 16 / 9)) : w;
     const stageX = Math.round((w - stageW) * 0.5);
-    const stageY = Math.max(minDeckH, h - topBarH - stageH);
+    const stageY = Math.max(0, h - topBarH - stageH);
     const uiScale = Math.max(0.25, Math.min(stageW / 1280, stageH / 720));
     const rightMargin = w - (stageX + stageW);
     const safeUi: SafeInsets = {

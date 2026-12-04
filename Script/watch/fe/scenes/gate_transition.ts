@@ -463,7 +463,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
         // 2. 同机位 5 阶段像素绘卷平滑渐进叠化（彻底废弃矢量木台与白边门框！）
         //    0s: bgFar_gate → 6s(0.25): slide_gate_01 → 12s(0.50): slide_gate_02
         //    → 18s(0.75): slide_gate_03 → 24s(1.00): slide_gate_04
-        const artW = Math.max(w, h * 16 / 9);
+        const artW = Math.max(w * 1.08, (h * 16 / 9) * 1.10);
         const artH = artW * 9 / 16;
         const artX = w * 0.5;
         const artY = (h - artH) * 0.5;

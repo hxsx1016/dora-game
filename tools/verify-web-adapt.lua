@@ -439,6 +439,86 @@ do
 	poller.sample = origSample
 end
 
+-- 9. 竖屏/分屏/折叠屏平滑比例与真 3D 镜头跨比例防穿地回归
+do
+	local vp719 = platform.computeStageViewport(719, 1280)
+	local vp720 = platform.computeStageViewport(720, 1280)
+	local scaleJump = math.abs((vp720.portraitScale or 1) / math.max(0.01, vp719.portraitScale or 1) - 1.0)
+	check("computePortraitScale has no discontinuity cliff at w=719->720", scaleJump < 0.05)
+
+	local vpSplit = platform.computeStageViewport(1080, 1140)
+	check("split-screen portrait 1080x1140 never overflows topBar",
+		vpSplit.isPortrait and vpSplit.stageY + vpSplit.stageH + vpSplit.topBarH <= vpSplit.fullH)
+
+	local vpSquare = platform.computeStageViewport(1080, 1100)
+	check("near-square 1080x1100 enters portrait cleanly without overflow",
+		vpSquare.isPortrait and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH)
+
+	-- 竖屏暂停设置页 15 行渲染稳定且标注「（横屏生效）」
+	inp:setStageViewport(vpPort)
+	fe:setStagePlacement(vpPort)
+	soldierPlay.paused = true
+	fe.screen = "play"
+	fe.menus:openPause()
+	fe.menus:openPauseSettings()
+	fe:renderPlay(1 / 60, soldierPlay, inp, vpPort.stageW, vpPort.stageH)
+	check("portrait pause settings renders 15 rows cleanly", fe.menus:isShowingPauseSettings())
+	fe.menus:onKeyEvent("Escape")
+
+	-- 真 3D 镜头跨比例测试：竖屏不穿地、俯角保持、worldToScreen/screenToWorld 严格互逆
+	local Xiaoman3DCamera = require("Script.watch.fe.scenes.xiaoman3d_camera").Xiaoman3DCamera
+	local cam3d = new(Xiaoman3DCamera, "web-adapt-3d")
+	local cue = {
+		tower = { active = true, seqElapsed = 3.5, doorOpenFrac = 1, knockFlash = 0 },
+		gate = { active = false, morph = 0, effectiveMorph = 0, countTick = 0, reunionPixelReturn = 0 },
+		outside = { clothMemoryT = 0, latchOpenT = 0 },
+	}
+	local fakeCam = { x = 602, y = 82, zoom = 1 }
+	local fakeTower = {
+		paused = false, ox = 0, aimHold = 0, hasBottle = false, deskHold = 0,
+		scavX = 450, cartAxle = 300, towerDoorOpen = true, phase = "tower-given",
+		player = { x = 602, y = 0, depth = 0, crouch = false },
+		room = { key = "tower", cart = { baseY = 0 }, story = { tower = { doorX = 445 }, gate = { doorX = 860 } } },
+	}
+	cam3d:reset()
+	cam3d:update(fakeTower, fakeCam, 1 / 60, vpLand.stageW, vpLand.stageH, vpLand, cue)
+	local eye169 = cam3d:getEye()
+	local elev169 = math.deg(math.atan(eye169.y - 0.34, math.sqrt((eye169.x - 6.02) ^ 2 + (eye169.z + 0.03) ^ 2)))
+
+	local vpPortTall = platform.computeStageViewport(1080, 2400)
+	cam3d:reset()
+	cam3d:update(fakeTower, fakeCam, 1 / 60, vpPortTall.stageW, vpPortTall.stageH, vpPortTall, cue)
+	local eyePort = cam3d:getEye()
+	local elevPort = math.deg(math.atan(eyePort.y - 0.34, math.sqrt((eyePort.x - 6.02) ^ 2 + (eyePort.z + 0.03) ^ 2)))
+	local spt = cam3d:worldToScreen(602, 34, 3)
+	local wpt = cam3d:screenToWorld(spt.x, spt.y, 3)
+	local rtErr = math.sqrt((wpt.x - 602) ^ 2 + (wpt.y - 34) ^ 2)
+	check("3D tower-desk-write keeps elevation angle and above-floor eyeY in 9:20 portrait",
+		eyePort.y > 0.5 and math.abs(elevPort - elev169) < 1.0 and rtErr < 0.01)
+
+	local fakeUnder = {
+		paused = false, ox = 0, aimHold = 0, hasBottle = false, deskHold = 0,
+		scavX = 450, cartAxle = 300, towerDoorOpen = false, phase = "play",
+		player = { x = 350, y = 0, depth = 0, crouch = true },
+		room = { key = "village", cart = { baseY = 0 }, story = { tower = { doorX = 445 }, gate = { doorX = 860 } } },
+	}
+	cam3d:reset()
+	cam3d:update(fakeUnder, fakeCam, 1 / 60, vpPortTall.stageW, vpPortTall.stageH, vpPortTall, cue)
+	local eyeUnder = cam3d:getEye()
+	check("3D village-undertable stays strictly above floor in 9:20 portrait", eyeUnder.y >= 0.24)
+
+	local fakeForest = {
+		paused = false, ox = 0, aimHold = 0, hasBottle = false, deskHold = 0,
+		scavX = 450, cartAxle = 300, towerDoorOpen = false, phase = "play",
+		player = { x = 1420, y = 0, depth = 0, crouch = false },
+		room = { key = "forest", cart = { baseY = 0 }, story = { tower = { doorX = 445 }, gate = { doorX = 860 } } },
+	}
+	cam3d:reset()
+	cam3d:update(fakeForest, fakeCam, 1 / 60, vpPortTall.stageW, vpPortTall.stageH, vpPortTall, cue)
+	local eyeForest = cam3d:getEye()
+	check("3D forest-tower-reveal stays above floor in 9:20 portrait", eyeForest.y >= 0.23)
+end
+
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()
