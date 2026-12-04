@@ -1195,728 +1195,747 @@ function ActorsRenderer.prototype.drawXiaoman(self, fgDraw, fgGlow, assets, a, p
 			a.crouch -- 1021
 		) -- 1021
 		if afraid then -- 1021
-			self:drawFear(fgGlow, p, cx, by + H + 14) -- 1024
-		end -- 1024
-		return -- 1026
-	end -- 1026
-	fgDraw:drawRect( -- 1028
-		Rect(cx - W * 0.4, by, W * 0.8, height), -- 1028
-		Color(168, 126, 72, 220) -- 1028
-	) -- 1028
-	if afraid then -- 1028
-		self:drawFear(fgGlow, p, cx, by + H + 16) -- 1030
-	end -- 1030
+			local px = math.max(0.5, cam.viewH / 720) -- 1024
+			self:drawFear( -- 1025
+				fgGlow, -- 1025
+				p, -- 1025
+				cx, -- 1025
+				by + H + 14 * px, -- 1025
+				px -- 1025
+			) -- 1025
+		end -- 1025
+		return -- 1027
+	end -- 1027
+	fgDraw:drawRect( -- 1029
+		Rect(cx - W * 0.4, by, W * 0.8, height), -- 1029
+		Color(168, 126, 72, 220) -- 1029
+	) -- 1029
+	if afraid then -- 1029
+		local px = math.max(0.5, cam.viewH / 720) -- 1031
+		self:drawFear( -- 1032
+			fgGlow, -- 1032
+			p, -- 1032
+			cx, -- 1032
+			by + H + 16 * px, -- 1032
+			px -- 1032
+		) -- 1032
+	end -- 1032
 end -- 890
-function ActorsRenderer.prototype.drawFear(self, fgGlow, p, x, y) -- 1034
-	local tint = p.escort.state == "frozen" and PALETTE.crimson or PALETTE.amber -- 1035
-	do -- 1035
-		local i = 0 -- 1036
-		while i < FEAR_MAX do -- 1036
-			local lit = i < p.escort.fear -- 1037
-			drawDiamond( -- 1038
-				fgGlow, -- 1038
-				x + (i - 1) * 13, -- 1038
-				y, -- 1038
-				4, -- 1038
-				5, -- 1038
-				toColor(lit and tint or PALETTE.steelDark, 215), -- 1039
-				1, -- 1039
-				toColor(tint, lit and 235 or 100) -- 1039
-			) -- 1039
-			i = i + 1 -- 1036
-		end -- 1036
+function ActorsRenderer.prototype.drawFear(self, fgGlow, p, x, y, px) -- 1036
+	if px == nil then -- 1036
+		px = 1 -- 1036
 	end -- 1036
-end -- 1034
-function ActorsRenderer.prototype.drawEnemyWarning(self, fgGlow, e, p, cam, f) -- 1043
-	local x = cam:sx(e.x + f * 20) -- 1044
-	local y = cam:sy(e.y + e.h * 0.69, e.depth or 0) -- 1045
-	local dx = cam:sx(p.player.x) - x -- 1046
-	local dy = cam:sy(p.player.y + p.player.h * 0.56, p.player.depth) - y -- 1047
-	local length = 0.4 + 0.6 * math.min(1, e.warnT / 36) -- 1048
-	do -- 1048
-		local i = 0 -- 1049
-		while i < 8 do -- 1049
-			local a = length * i / 8 -- 1050
-			local b = length * (i + 1) / 8 -- 1051
-			fgGlow:drawSegment( -- 1052
-				Vec2(x + dx * a, y + dy * a), -- 1052
-				Vec2(x + dx * b, y + dy * b), -- 1052
-				1.3, -- 1053
-				Color(220, 120, 88, 210) -- 1053
-			) -- 1053
-			i = i + 2 -- 1049
-		end -- 1049
-	end -- 1049
-	if e.warnT > 0 and e.warnT <= 10 then -- 1049
-		local pulse = 1 - e.warnT / 10 -- 1057
-		local sz = 6 + pulse * 10 -- 1058
-		local col = Color( -- 1059
-			255, -- 1059
-			224, -- 1059
-			148, -- 1059
-			math.floor(235 * (0.4 + 0.6 * pulse) + 0.5) -- 1059
-		) -- 1059
-		fgGlow:drawSegment( -- 1060
-			Vec2(x - sz, y), -- 1060
-			Vec2(x + sz, y), -- 1060
-			1.8, -- 1060
-			col -- 1060
-		) -- 1060
-		fgGlow:drawSegment( -- 1061
-			Vec2(x, y - sz * 0.85), -- 1061
-			Vec2(x, y + sz * 0.85), -- 1061
-			1.8, -- 1061
-			col -- 1061
+	local tint = p.escort.state == "frozen" and PALETTE.crimson or PALETTE.amber -- 1037
+	do -- 1037
+		local i = 0 -- 1038
+		while i < FEAR_MAX do -- 1038
+			local lit = i < p.escort.fear -- 1039
+			drawDiamond( -- 1040
+				fgGlow, -- 1040
+				x + (i - 1) * 13 * px, -- 1040
+				y, -- 1040
+				4 * px, -- 1040
+				5 * px, -- 1040
+				toColor(lit and tint or PALETTE.steelDark, 215), -- 1041
+				math.max(1, px), -- 1041
+				toColor(tint, lit and 235 or 100) -- 1041
+			) -- 1041
+			i = i + 1 -- 1038
+		end -- 1038
+	end -- 1038
+end -- 1036
+function ActorsRenderer.prototype.drawEnemyWarning(self, fgGlow, e, p, cam, f) -- 1045
+	local x = cam:sx(e.x + f * 20) -- 1046
+	local y = cam:sy(e.y + e.h * 0.69, e.depth or 0) -- 1047
+	local dx = cam:sx(p.player.x) - x -- 1048
+	local dy = cam:sy(p.player.y + p.player.h * 0.56, p.player.depth) - y -- 1049
+	local length = 0.4 + 0.6 * math.min(1, e.warnT / 36) -- 1050
+	do -- 1050
+		local i = 0 -- 1051
+		while i < 8 do -- 1051
+			local a = length * i / 8 -- 1052
+			local b = length * (i + 1) / 8 -- 1053
+			fgGlow:drawSegment( -- 1054
+				Vec2(x + dx * a, y + dy * a), -- 1054
+				Vec2(x + dx * b, y + dy * b), -- 1054
+				1.3, -- 1055
+				Color(220, 120, 88, 210) -- 1055
+			) -- 1055
+			i = i + 2 -- 1051
+		end -- 1051
+	end -- 1051
+	if e.warnT > 0 and e.warnT <= 10 then -- 1051
+		local pulse = 1 - e.warnT / 10 -- 1059
+		local sz = 6 + pulse * 10 -- 1060
+		local col = Color( -- 1061
+			255, -- 1061
+			224, -- 1061
+			148, -- 1061
+			math.floor(235 * (0.4 + 0.6 * pulse) + 0.5) -- 1061
 		) -- 1061
-		fillRadialGlow( -- 1062
-			fgGlow, -- 1062
-			x, -- 1062
-			y, -- 1062
-			sz * 1.1, -- 1062
-			sz * 1.1, -- 1062
-			Color(255, 176, 88, 130), -- 1062
-			Color(220, 68, 48, 0), -- 1062
-			10 -- 1062
+		fgGlow:drawSegment( -- 1062
+			Vec2(x - sz, y), -- 1062
+			Vec2(x + sz, y), -- 1062
+			1.8, -- 1062
+			col -- 1062
 		) -- 1062
-	end -- 1062
-end -- 1043
-function ActorsRenderer.prototype.drawEnemy(self, fgDraw, fgGlow, assets, e, index, p, cam) -- 1067
-	local es = index < #self.anim.enemies and self.anim.enemies[index + 1] or nil -- 1076
-	local slideOffsetWorld = not e.alive and es ~= nil and es.deathSlideX or 0 -- 1077
-	local worldX = e.x + slideOffsetWorld -- 1078
-	local cx = cam:sx(worldX) -- 1079
-	local depth = e.depth or 0 -- 1080
-	local depthEnabled = p.room.depth ~= nil -- 1081
-	local dScale = cam:depthScale(depth, depthEnabled) -- 1082
-	local by = cam:sy(e.y, depth) -- 1083
-	local H = cam:len(e.h) * dScale -- 1084
-	local W = cam:len(e.w) * dScale -- 1085
-	local f = p.player.x >= e.x and 1 or -1 -- 1086
-	if e.kind == "target" then -- 1086
-		local targetLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1089
-		self:drawGroundedShadow( -- 1090
-			fgDraw, -- 1090
-			assets, -- 1090
-			"shadow_target_" .. tostring(index), -- 1090
-			cx, -- 1090
-			by, -- 1090
-			by, -- 1090
-			W * 1.1, -- 1090
-			0, -- 1090
-			targetLayer, -- 1090
-			dScale, -- 1090
-			false -- 1090
-		) -- 1090
-		local angle = not e.alive and f * 62 or (e.hitT > 0 and f * 18 or 0) -- 1091
-		local tint = (e.hitT > 0 or not e.alive) and Color(238, 196, 174, 255) or Color(255, 255, 255, 255) -- 1092
-		assets:tryPlacePath( -- 1093
-			"assets/art/props_ming.clip|target_dummy", -- 1093
-			"actor_target_" .. tostring(index), -- 1093
-			cx, -- 1093
-			by, -- 1093
-			H * 0.82, -- 1093
-			H * 0.96, -- 1093
-			{ -- 1093
-				anchorX = 0.5, -- 1094
-				anchorY = 0, -- 1095
-				preserveAspect = true, -- 1096
-				angle = angle, -- 1097
-				color = tint, -- 1098
-				opacity = e.alive and 1 or 0.76, -- 1099
-				layer = targetLayer -- 1100
-			} -- 1100
-		) -- 1100
-		return -- 1102
-	end -- 1102
-	local enemyLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1105
-	if e.alive then -- 1105
-		self:drawGroundedShadow( -- 1107
-			fgDraw, -- 1107
-			assets, -- 1107
-			"shadow_enemy_" .. tostring(index), -- 1107
-			cx, -- 1107
-			by, -- 1107
-			by, -- 1107
-			W * 1.05, -- 1107
-			0, -- 1107
-			enemyLayer, -- 1107
-			dScale, -- 1107
-			false -- 1107
-		) -- 1107
-	else -- 1107
-		assets:tryPlace( -- 1109
-			"dp_shadow_contact", -- 1109
+		fgGlow:drawSegment( -- 1063
+			Vec2(x, y - sz * 0.85), -- 1063
+			Vec2(x, y + sz * 0.85), -- 1063
+			1.8, -- 1063
+			col -- 1063
+		) -- 1063
+		fillRadialGlow( -- 1064
+			fgGlow, -- 1064
+			x, -- 1064
+			y, -- 1064
+			sz * 1.1, -- 1064
+			sz * 1.1, -- 1064
+			Color(255, 176, 88, 130), -- 1064
+			Color(220, 68, 48, 0), -- 1064
+			10 -- 1064
+		) -- 1064
+	end -- 1064
+end -- 1045
+function ActorsRenderer.prototype.drawEnemy(self, fgDraw, fgGlow, assets, e, index, p, cam) -- 1069
+	local es = index < #self.anim.enemies and self.anim.enemies[index + 1] or nil -- 1078
+	local slideOffsetWorld = not e.alive and es ~= nil and es.deathSlideX or 0 -- 1079
+	local worldX = e.x + slideOffsetWorld -- 1080
+	local cx = cam:sx(worldX) -- 1081
+	local depth = e.depth or 0 -- 1082
+	local depthEnabled = p.room.depth ~= nil -- 1083
+	local dScale = cam:depthScale(depth, depthEnabled) -- 1084
+	local by = cam:sy(e.y, depth) -- 1085
+	local H = cam:len(e.h) * dScale -- 1086
+	local W = cam:len(e.w) * dScale -- 1087
+	local f = p.player.x >= e.x and 1 or -1 -- 1088
+	if e.kind == "target" then -- 1088
+		local targetLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1091
+		self:drawGroundedShadow( -- 1092
+			fgDraw, -- 1092
+			assets, -- 1092
+			"shadow_target_" .. tostring(index), -- 1092
+			cx, -- 1092
+			by, -- 1092
+			by, -- 1092
+			W * 1.1, -- 1092
+			0, -- 1092
+			targetLayer, -- 1092
+			dScale, -- 1092
+			false -- 1092
+		) -- 1092
+		local angle = not e.alive and f * 62 or (e.hitT > 0 and f * 18 or 0) -- 1093
+		local tint = (e.hitT > 0 or not e.alive) and Color(238, 196, 174, 255) or Color(255, 255, 255, 255) -- 1094
+		assets:tryPlacePath( -- 1095
+			"assets/art/props_ming.clip|target_dummy", -- 1095
+			"actor_target_" .. tostring(index), -- 1095
+			cx, -- 1095
+			by, -- 1095
+			H * 0.82, -- 1095
+			H * 0.96, -- 1095
+			{ -- 1095
+				anchorX = 0.5, -- 1096
+				anchorY = 0, -- 1097
+				preserveAspect = true, -- 1098
+				angle = angle, -- 1099
+				color = tint, -- 1100
+				opacity = e.alive and 1 or 0.76, -- 1101
+				layer = targetLayer -- 1102
+			} -- 1102
+		) -- 1102
+		return -- 1104
+	end -- 1104
+	local enemyLayer = depthEnabled and depthOrder(depth, 3) or 3 -- 1107
+	if e.alive then -- 1107
+		self:drawGroundedShadow( -- 1109
+			fgDraw, -- 1109
+			assets, -- 1109
 			"shadow_enemy_" .. tostring(index), -- 1109
 			cx, -- 1109
-			by + 1, -- 1109
-			math.max(18, W * 1.65), -- 1109
-			math.max(6, W * 0.42), -- 1109
-			{layer = enemyLayer - 1, opacity = 0.56} -- 1109
+			by, -- 1109
+			by, -- 1109
+			W * 1.05, -- 1109
+			0, -- 1109
+			enemyLayer, -- 1109
+			dScale, -- 1109
+			false -- 1109
 		) -- 1109
-	end -- 1109
-	local moving = (es and es.speed or 0) > 5 -- 1115
-	local walkStep4 = math.floor((es and es.walkCycle or 0) * 4) % 4 -- 1116
-	local hitFlash = es ~= nil and es.hitFlash or 0 -- 1117
-	local dtDeath = es and es.deathTime or 1 -- 1118
-	local jitterX = (e.hitT > 0 or not e.alive and dtDeath < 0.12) and es ~= nil and math.sin(es.hitJitterPhase) * 2.2 * dScale or 0 -- 1119
-	local breathY = e.alive and not moving and e.hitT <= 0 and 1 + math.sin(self.animTime * 2.4 + (es and es.idlePhase or index)) * 0.012 or 1 -- 1122
-	local knockX = (e.hitT > 0 and -f * cam:len(3.8 * math.max(0.3, hitFlash)) * dScale or 0) + jitterX -- 1125
-	local hitAngle = e.hitT > 0 and -f * 6 or 0 -- 1126
-	local dShade = cam:depthShade(depth, depthEnabled) -- 1127
-	local shadeMul = depthEnabled and depth > 6 and math.min(1, dShade + 0.06) or 1 -- 1128
-	local baseTone = math.floor(255 * shadeMul + 0.5) -- 1129
-	local enemyClip = "" -- 1130
-	local enemyTint = hitFlash > 0.7 and Color(255, 248, 240, 255) or (hitFlash > 0.12 and Color( -- 1131
-		255, -- 1134
-		math.floor(218 - 44 * hitFlash + 0.5), -- 1134
-		math.floor(192 - 52 * hitFlash + 0.5), -- 1134
-		255 -- 1134
-	) or Color( -- 1134
-		baseTone, -- 1135
-		baseTone, -- 1135
-		math.min(255, baseTone + (depthEnabled and depth > 6 and 8 or 0)), -- 1135
-		255 -- 1135
-	)) -- 1135
-	local drawHeight = H * 1.01 -- 1136
-	local cleaving = false -- 1137
-	local cleaveFrac = 0 -- 1138
-	local function pickDeathClip(hitClip, fallClips) -- 1141
-		if dtDeath < 0.085 then -- 1141
-			return hitClip -- 1142
-		end -- 1142
-		if dtDeath < 0.185 then -- 1142
-			return fallClips[1] -- 1143
-		end -- 1143
-		if dtDeath < 0.295 then -- 1143
-			return fallClips[2] -- 1144
+	else -- 1109
+		assets:tryPlace( -- 1111
+			"dp_shadow_contact", -- 1111
+			"shadow_enemy_" .. tostring(index), -- 1111
+			cx, -- 1111
+			by + 1, -- 1111
+			math.max(18, W * 1.65), -- 1111
+			math.max(6, W * 0.42), -- 1111
+			{layer = enemyLayer - 1, opacity = 0.56} -- 1111
+		) -- 1111
+	end -- 1111
+	local moving = (es and es.speed or 0) > 5 -- 1117
+	local walkStep4 = math.floor((es and es.walkCycle or 0) * 4) % 4 -- 1118
+	local hitFlash = es ~= nil and es.hitFlash or 0 -- 1119
+	local dtDeath = es and es.deathTime or 1 -- 1120
+	local jitterX = (e.hitT > 0 or not e.alive and dtDeath < 0.12) and es ~= nil and math.sin(es.hitJitterPhase) * 2.2 * dScale or 0 -- 1121
+	local breathY = e.alive and not moving and e.hitT <= 0 and 1 + math.sin(self.animTime * 2.4 + (es and es.idlePhase or index)) * 0.012 or 1 -- 1124
+	local knockX = (e.hitT > 0 and -f * cam:len(3.8 * math.max(0.3, hitFlash)) * dScale or 0) + jitterX -- 1127
+	local hitAngle = e.hitT > 0 and -f * 6 or 0 -- 1128
+	local dShade = cam:depthShade(depth, depthEnabled) -- 1129
+	local shadeMul = depthEnabled and depth > 6 and math.min(1, dShade + 0.06) or 1 -- 1130
+	local baseTone = math.floor(255 * shadeMul + 0.5) -- 1131
+	local enemyClip = "" -- 1132
+	local enemyTint = hitFlash > 0.7 and Color(255, 248, 240, 255) or (hitFlash > 0.12 and Color( -- 1133
+		255, -- 1136
+		math.floor(218 - 44 * hitFlash + 0.5), -- 1136
+		math.floor(192 - 52 * hitFlash + 0.5), -- 1136
+		255 -- 1136
+	) or Color( -- 1136
+		baseTone, -- 1137
+		baseTone, -- 1137
+		math.min(255, baseTone + (depthEnabled and depth > 6 and 8 or 0)), -- 1137
+		255 -- 1137
+	)) -- 1137
+	local drawHeight = H * 1.01 -- 1138
+	local cleaving = false -- 1139
+	local cleaveFrac = 0 -- 1140
+	local function pickDeathClip(hitClip, fallClips) -- 1143
+		if dtDeath < 0.085 then -- 1143
+			return hitClip -- 1144
 		end -- 1144
-		return EN_GUN_DOWN_CLIP -- 1145
-	end -- 1141
-	if e.kind == "shield" and ((e.shieldHp or 0) > 0 or not e.alive or e.hitT > 0) then -- 1141
-		if not e.alive then -- 1141
-			enemyClip = pickDeathClip(EN_SHD_HIT_CLIP, EN_SHD_FALL_CLIPS) -- 1150
-		elseif e.hitT > 0 then -- 1150
-			enemyClip = EN_SHD_HIT_CLIP -- 1152
-		elseif e.warnT > 0 then -- 1152
-			enemyClip = e.warnT > 14 and EN_SHD_BASH_ANTIC_CLIP or EN_SHD_BASH_CLIP -- 1154
-		elseif moving then -- 1154
-			enemyClip = EN_SHD_WALK_CLIPS[walkStep4 + 1] -- 1156
-		else -- 1156
-			enemyClip = EN_SHD_IDLE_CLIP -- 1158
-		end -- 1158
-		if e.alive and (e.shieldHp or 2) <= 1 and hitFlash <= 0.12 then -- 1158
-			enemyTint = Color( -- 1161
-				math.floor(238 * shadeMul + 0.5), -- 1161
-				math.floor(198 * shadeMul + 0.5), -- 1161
-				math.floor(174 * shadeMul + 0.5), -- 1161
-				255 -- 1161
-			) -- 1161
-		end -- 1161
-	elseif e.kind == "breaker" then -- 1161
-		drawHeight = H * 1.03 -- 1164
-		if not e.alive then -- 1164
-			enemyClip = pickDeathClip(EN_BRK_HIT_CLIP, EN_BRK_FALL_CLIPS) -- 1166
-		elseif e.hitT > 0 then -- 1166
-			enemyClip = EN_BRK_HIT_CLIP -- 1168
-		elseif (e.swingT or 0) > 0 then -- 1168
-			local st = es and es.swingTime or 0 -- 1170
-			if st < 0.09 then -- 1170
-				enemyClip = EN_BRK_WINDUP_CLIP -- 1172
-			elseif st < 0.17 then -- 1172
-				enemyClip = EN_BRK_WINDUP_PEAK_CLIP -- 1174
-			elseif st < 0.28 then -- 1174
-				cleaving = true -- 1176
-				cleaveFrac = math.min(1, (st - 0.17) / 0.11) -- 1177
-				enemyClip = EN_BRK_CLEAVE_CLIP -- 1178
-			else -- 1178
-				enemyClip = EN_BRK_RECOVER_CLIP -- 1180
-			end -- 1180
-		elseif e.warnT > 0 then -- 1180
-			enemyClip = e.warnT <= 12 and EN_BRK_WINDUP_PEAK_CLIP or EN_BRK_WINDUP_CLIP -- 1183
-		elseif moving then -- 1183
-			enemyClip = EN_BRK_WALK_CLIPS[walkStep4 + 1] -- 1185
-		else -- 1185
-			enemyClip = EN_BRK_WALK_CLIPS[1] -- 1187
-		end -- 1187
-	elseif e.kind == "leader" then -- 1187
-		drawHeight = H * 1.04 -- 1190
-		if not e.alive then -- 1190
-			enemyClip = pickDeathClip(EN_LDR_HIT_CLIP, EN_LDR_FALL_CLIPS) -- 1192
-		elseif e.hitT > 0 then -- 1192
-			enemyClip = EN_LDR_HIT_CLIP -- 1194
-		elseif e.warnT > 0 then -- 1194
-			enemyClip = e.warnT <= 6 and EN_LDR_FIRE_CLIP or EN_LDR_AIM_CLIP -- 1196
-		elseif moving then -- 1196
-			enemyClip = EN_LDR_WALK_CLIPS[walkStep4 + 1] -- 1198
-		else -- 1198
-			enemyClip = EN_LDR_IDLE_CLIP -- 1200
-		end -- 1200
-	else -- 1200
-		if not e.alive then -- 1200
-			enemyClip = pickDeathClip(EN_GUN_HIT_CLIP, EN_GUN_FALL_CLIPS) -- 1204
-		elseif e.hitT > 0 then -- 1204
-			enemyClip = EN_GUN_HIT_CLIP -- 1206
-		elseif e.warnT > 0 then -- 1206
-			enemyClip = e.warnT <= 6 and EN_GUN_FIRE_CLIP or EN_GUN_AIM_CLIP -- 1208
-		elseif moving then -- 1208
-			enemyClip = EN_GUN_WALK_CLIPS[walkStep4 + 1] -- 1210
-		else -- 1210
-			enemyClip = EN_GUN_IDLE_CLIP -- 1212
-		end -- 1212
-	end -- 1212
-	if enemyClip ~= "" and assets:tryPlacePath( -- 1212
-		enemyClip, -- 1217
-		"actor_enemy_" .. tostring(index), -- 1218
-		cx + knockX, -- 1219
-		by, -- 1220
-		drawHeight, -- 1221
-		drawHeight, -- 1222
-		{ -- 1223
-			anchorX = 0.5, -- 1224
-			anchorY = 0, -- 1225
-			preserveAspect = true, -- 1226
-			facing = f, -- 1227
-			angle = hitAngle, -- 1228
-			scaleYMul = breathY, -- 1229
-			color = enemyTint, -- 1230
-			opacity = e.alive and 1 or (dtDeath > 0.3 and 0.78 or 0.94), -- 1231
-			layer = enemyLayer -- 1232
-		} -- 1232
-	) then -- 1232
-		if e.kind == "leader" and e.alive then -- 1232
-			self.ribbons:updateAndDrawLeader( -- 1236
-				fgDraw, -- 1237
-				cam, -- 1237
-				self.lastRibbonDt, -- 1237
-				index, -- 1237
-				worldX, -- 1237
-				e.y, -- 1237
-				e.h, -- 1237
-				depth, -- 1237
-				f, -- 1237
-				dScale, -- 1237
-				shadeMul, -- 1237
-				1 -- 1237
-			) -- 1237
-		end -- 1237
-		if hitFlash > 0.35 then -- 1237
-			fillRadialGlow( -- 1241
-				fgGlow, -- 1241
-				cx + knockX, -- 1241
-				by + H * 0.54, -- 1241
-				H * 0.36, -- 1241
-				H * 0.4, -- 1241
-				Color( -- 1242
-					255, -- 1242
-					232, -- 1242
-					198, -- 1242
-					math.floor(92 * hitFlash + 0.5) -- 1242
-				), -- 1242
-				Color(214, 72, 52, 0), -- 1242
-				12 -- 1242
-			) -- 1242
-		end -- 1242
-		if cleaving then -- 1242
-			local smFade = 1 - cleaveFrac * 0.65 -- 1246
-			local arcX = cx + f * cam:len(14) * dScale -- 1247
-			local arcY = by + H * 0.55 -- 1248
-			local rOuter = cam:len(26) * dScale -- 1249
-			local rInner = cam:len(20) * dScale -- 1250
-			fgGlow:drawArc( -- 1251
-				Vec2(arcX, arcY), -- 1251
-				rOuter, -- 1251
-				f > 0 and -56 or 124, -- 1251
-				f > 0 and 64 or 244, -- 1251
-				3.6 * smFade, -- 1251
-				toColor(PALETTE.sealRedBright, 225 * smFade) -- 1251
-			) -- 1251
-			fgGlow:drawArc( -- 1252
-				Vec2(arcX, arcY), -- 1252
-				rInner, -- 1252
-				f > 0 and -46 or 134, -- 1252
-				f > 0 and 54 or 234, -- 1252
-				2 * smFade, -- 1252
-				toColor(PALETTE.amberCore, 210 * smFade) -- 1252
-			) -- 1252
-		end -- 1252
-		if e.alive and e.warnT > 0 then -- 1252
-			self:drawEnemyWarning( -- 1255
-				fgGlow, -- 1255
-				e, -- 1255
-				p, -- 1255
-				cam, -- 1255
-				f -- 1255
-			) -- 1255
-		end -- 1255
-		return -- 1257
-	end -- 1257
-	local slot = "enemy_idle" -- 1260
-	if not e.alive then -- 1260
-		slot = "enemy_down" -- 1261
-	elseif e.hitT > 0 then -- 1261
-		slot = "enemy_hit" -- 1262
-	elseif e.warnT > 0 then -- 1262
-		slot = "enemy_aim" -- 1263
-	end -- 1263
-	local height = e.alive and H or H * 0.24 -- 1264
-	if assets:tryPlace( -- 1264
-		slot, -- 1265
-		"actor_enemy_" .. tostring(index), -- 1265
-		cx, -- 1265
-		by, -- 1265
-		W, -- 1265
-		height, -- 1265
-		{facing = f, opacity = e.alive and 1 or 0.78, layer = enemyLayer} -- 1265
-	) then -- 1265
-		if e.alive then -- 1265
-			self:drawEnemyArchetypeGear( -- 1269
-				fgDraw, -- 1269
-				fgGlow, -- 1269
-				assets, -- 1269
-				e, -- 1269
-				index, -- 1269
-				cx, -- 1269
-				by, -- 1269
-				H, -- 1269
-				f, -- 1269
-				cam, -- 1269
-				enemyLayer + 1 -- 1269
-			) -- 1269
-			if e.warnT > 0 then -- 1269
-				self:drawEnemyWarning( -- 1270
-					fgGlow, -- 1270
-					e, -- 1270
-					p, -- 1270
-					cam, -- 1270
-					f -- 1270
-				) -- 1270
-			end -- 1270
-		end -- 1270
-		return -- 1272
-	end -- 1272
-	if e.alive then -- 1272
-		fgDraw:drawRect( -- 1275
-			Rect(cx - W * 0.4, by, W * 0.8, height), -- 1275
-			Color(96, 56, 48, 220) -- 1275
-		) -- 1275
-	end -- 1275
-end -- 1067
-function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 1279
-	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 1279
-		local shX = cx + f * cam:len(13) -- 1293
-		local cracked = (e.shieldHp or 2) <= 1 -- 1294
-		if not assets:tryPlace( -- 1294
-			"fe_gear_rattan_shield", -- 1295
-			"enemy_shield_" .. tostring(index), -- 1295
-			shX, -- 1295
-			by + H * 0.44, -- 1295
-			cam:len(22), -- 1295
-			H * 0.64, -- 1295
-			{ -- 1295
-				facing = f, -- 1296
-				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 1297
-				layer = layer -- 1298
-			} -- 1298
-		) then -- 1298
-			local shW = math.max( -- 1300
-				5, -- 1300
-				cam:len(8) -- 1300
-			) -- 1300
-			fgDraw:drawRect( -- 1301
-				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 1301
-				Color(96, 66, 42, 250), -- 1301
-				1.3, -- 1301
-				Color(168, 174, 180, 230) -- 1301
-			) -- 1301
-		end -- 1301
-		if cracked then -- 1301
-			fgDraw:drawSegment( -- 1304
-				Vec2( -- 1304
-					shX - cam:len(4), -- 1304
-					by + H * 0.3 -- 1304
-				), -- 1304
-				Vec2( -- 1304
-					shX + cam:len(4), -- 1304
-					by + H * 0.56 -- 1304
-				), -- 1304
-				1.4, -- 1304
-				Color(24, 18, 16, 235) -- 1304
-			) -- 1304
-		end -- 1304
-	elseif e.kind == "breaker" then -- 1304
-		local swing = (e.swingT or 0) > 0 -- 1307
-		local handleX0 = cx - f * cam:len(4) -- 1308
-		local handleY0 = by + H * 0.44 -- 1309
-		local tipX = cx + f * cam:len(swing and 26 or 19) -- 1310
-		local tipY = by + H * (swing and 0.46 or 0.78) -- 1311
-		fgDraw:drawSegment( -- 1312
-			Vec2(handleX0, handleY0), -- 1312
-			Vec2(tipX, tipY), -- 1312
-			math.max( -- 1312
-				2.2, -- 1312
-				cam:len(3) -- 1312
-			), -- 1312
-			Color(98, 66, 44, 255) -- 1312
-		) -- 1312
-		fgDraw:drawPolygon( -- 1313
-			{ -- 1313
-				Vec2( -- 1314
-					tipX - f * cam:len(3), -- 1314
-					tipY - cam:len(4) -- 1314
-				), -- 1314
-				Vec2( -- 1315
-					tipX + f * cam:len(9), -- 1315
-					tipY - cam:len(1) -- 1315
-				), -- 1315
+		if dtDeath < 0.185 then -- 1144
+			return fallClips[1] -- 1145
+		end -- 1145
+		if dtDeath < 0.295 then -- 1145
+			return fallClips[2] -- 1146
+		end -- 1146
+		return EN_GUN_DOWN_CLIP -- 1147
+	end -- 1143
+	if e.kind == "shield" and ((e.shieldHp or 0) > 0 or not e.alive or e.hitT > 0) then -- 1143
+		if not e.alive then -- 1143
+			enemyClip = pickDeathClip(EN_SHD_HIT_CLIP, EN_SHD_FALL_CLIPS) -- 1152
+		elseif e.hitT > 0 then -- 1152
+			enemyClip = EN_SHD_HIT_CLIP -- 1154
+		elseif e.warnT > 0 then -- 1154
+			enemyClip = e.warnT > 14 and EN_SHD_BASH_ANTIC_CLIP or EN_SHD_BASH_CLIP -- 1156
+		elseif moving then -- 1156
+			enemyClip = EN_SHD_WALK_CLIPS[walkStep4 + 1] -- 1158
+		else -- 1158
+			enemyClip = EN_SHD_IDLE_CLIP -- 1160
+		end -- 1160
+		if e.alive and (e.shieldHp or 2) <= 1 and hitFlash <= 0.12 then -- 1160
+			enemyTint = Color( -- 1163
+				math.floor(238 * shadeMul + 0.5), -- 1163
+				math.floor(198 * shadeMul + 0.5), -- 1163
+				math.floor(174 * shadeMul + 0.5), -- 1163
+				255 -- 1163
+			) -- 1163
+		end -- 1163
+	elseif e.kind == "breaker" then -- 1163
+		drawHeight = H * 1.03 -- 1166
+		if not e.alive then -- 1166
+			enemyClip = pickDeathClip(EN_BRK_HIT_CLIP, EN_BRK_FALL_CLIPS) -- 1168
+		elseif e.hitT > 0 then -- 1168
+			enemyClip = EN_BRK_HIT_CLIP -- 1170
+		elseif (e.swingT or 0) > 0 then -- 1170
+			local st = es and es.swingTime or 0 -- 1172
+			if st < 0.09 then -- 1172
+				enemyClip = EN_BRK_WINDUP_CLIP -- 1174
+			elseif st < 0.17 then -- 1174
+				enemyClip = EN_BRK_WINDUP_PEAK_CLIP -- 1176
+			elseif st < 0.28 then -- 1176
+				cleaving = true -- 1178
+				cleaveFrac = math.min(1, (st - 0.17) / 0.11) -- 1179
+				enemyClip = EN_BRK_CLEAVE_CLIP -- 1180
+			else -- 1180
+				enemyClip = EN_BRK_RECOVER_CLIP -- 1182
+			end -- 1182
+		elseif e.warnT > 0 then -- 1182
+			enemyClip = e.warnT <= 12 and EN_BRK_WINDUP_PEAK_CLIP or EN_BRK_WINDUP_CLIP -- 1185
+		elseif moving then -- 1185
+			enemyClip = EN_BRK_WALK_CLIPS[walkStep4 + 1] -- 1187
+		else -- 1187
+			enemyClip = EN_BRK_WALK_CLIPS[1] -- 1189
+		end -- 1189
+	elseif e.kind == "leader" then -- 1189
+		drawHeight = H * 1.04 -- 1192
+		if not e.alive then -- 1192
+			enemyClip = pickDeathClip(EN_LDR_HIT_CLIP, EN_LDR_FALL_CLIPS) -- 1194
+		elseif e.hitT > 0 then -- 1194
+			enemyClip = EN_LDR_HIT_CLIP -- 1196
+		elseif e.warnT > 0 then -- 1196
+			enemyClip = e.warnT <= 6 and EN_LDR_FIRE_CLIP or EN_LDR_AIM_CLIP -- 1198
+		elseif moving then -- 1198
+			enemyClip = EN_LDR_WALK_CLIPS[walkStep4 + 1] -- 1200
+		else -- 1200
+			enemyClip = EN_LDR_IDLE_CLIP -- 1202
+		end -- 1202
+	else -- 1202
+		if not e.alive then -- 1202
+			enemyClip = pickDeathClip(EN_GUN_HIT_CLIP, EN_GUN_FALL_CLIPS) -- 1206
+		elseif e.hitT > 0 then -- 1206
+			enemyClip = EN_GUN_HIT_CLIP -- 1208
+		elseif e.warnT > 0 then -- 1208
+			enemyClip = e.warnT <= 6 and EN_GUN_FIRE_CLIP or EN_GUN_AIM_CLIP -- 1210
+		elseif moving then -- 1210
+			enemyClip = EN_GUN_WALK_CLIPS[walkStep4 + 1] -- 1212
+		else -- 1212
+			enemyClip = EN_GUN_IDLE_CLIP -- 1214
+		end -- 1214
+	end -- 1214
+	if enemyClip ~= "" and assets:tryPlacePath( -- 1214
+		enemyClip, -- 1219
+		"actor_enemy_" .. tostring(index), -- 1220
+		cx + knockX, -- 1221
+		by, -- 1222
+		drawHeight, -- 1223
+		drawHeight, -- 1224
+		{ -- 1225
+			anchorX = 0.5, -- 1226
+			anchorY = 0, -- 1227
+			preserveAspect = true, -- 1228
+			facing = f, -- 1229
+			angle = hitAngle, -- 1230
+			scaleYMul = breathY, -- 1231
+			color = enemyTint, -- 1232
+			opacity = e.alive and 1 or (dtDeath > 0.3 and 0.78 or 0.94), -- 1233
+			layer = enemyLayer -- 1234
+		} -- 1234
+	) then -- 1234
+		if e.kind == "leader" and e.alive then -- 1234
+			self.ribbons:updateAndDrawLeader( -- 1238
+				fgDraw, -- 1239
+				cam, -- 1239
+				self.lastRibbonDt, -- 1239
+				index, -- 1239
+				worldX, -- 1239
+				e.y, -- 1239
+				e.h, -- 1239
+				depth, -- 1239
+				f, -- 1239
+				dScale, -- 1239
+				shadeMul, -- 1239
+				1 -- 1239
+			) -- 1239
+		end -- 1239
+		if hitFlash > 0.35 then -- 1239
+			fillRadialGlow( -- 1243
+				fgGlow, -- 1243
+				cx + knockX, -- 1243
+				by + H * 0.54, -- 1243
+				H * 0.36, -- 1243
+				H * 0.4, -- 1243
+				Color( -- 1244
+					255, -- 1244
+					232, -- 1244
+					198, -- 1244
+					math.floor(92 * hitFlash + 0.5) -- 1244
+				), -- 1244
+				Color(214, 72, 52, 0), -- 1244
+				12 -- 1244
+			) -- 1244
+		end -- 1244
+		if cleaving then -- 1244
+			local smFade = 1 - cleaveFrac * 0.65 -- 1248
+			local arcX = cx + f * cam:len(14) * dScale -- 1249
+			local arcY = by + H * 0.55 -- 1250
+			local rOuter = cam:len(26) * dScale -- 1251
+			local rInner = cam:len(20) * dScale -- 1252
+			fgGlow:drawArc( -- 1253
+				Vec2(arcX, arcY), -- 1253
+				rOuter, -- 1253
+				f > 0 and -56 or 124, -- 1253
+				f > 0 and 64 or 244, -- 1253
+				3.6 * smFade, -- 1253
+				toColor(PALETTE.sealRedBright, 225 * smFade) -- 1253
+			) -- 1253
+			fgGlow:drawArc( -- 1254
+				Vec2(arcX, arcY), -- 1254
+				rInner, -- 1254
+				f > 0 and -46 or 134, -- 1254
+				f > 0 and 54 or 234, -- 1254
+				2 * smFade, -- 1254
+				toColor(PALETTE.amberCore, 210 * smFade) -- 1254
+			) -- 1254
+		end -- 1254
+		if e.alive and e.warnT > 0 then -- 1254
+			self:drawEnemyWarning( -- 1257
+				fgGlow, -- 1257
+				e, -- 1257
+				p, -- 1257
+				cam, -- 1257
+				f -- 1257
+			) -- 1257
+		end -- 1257
+		return -- 1259
+	end -- 1259
+	local slot = "enemy_idle" -- 1262
+	if not e.alive then -- 1262
+		slot = "enemy_down" -- 1263
+	elseif e.hitT > 0 then -- 1263
+		slot = "enemy_hit" -- 1264
+	elseif e.warnT > 0 then -- 1264
+		slot = "enemy_aim" -- 1265
+	end -- 1265
+	local height = e.alive and H or H * 0.24 -- 1266
+	if assets:tryPlace( -- 1266
+		slot, -- 1267
+		"actor_enemy_" .. tostring(index), -- 1267
+		cx, -- 1267
+		by, -- 1267
+		W, -- 1267
+		height, -- 1267
+		{facing = f, opacity = e.alive and 1 or 0.78, layer = enemyLayer} -- 1267
+	) then -- 1267
+		if e.alive then -- 1267
+			self:drawEnemyArchetypeGear( -- 1271
+				fgDraw, -- 1271
+				fgGlow, -- 1271
+				assets, -- 1271
+				e, -- 1271
+				index, -- 1271
+				cx, -- 1271
+				by, -- 1271
+				H, -- 1271
+				f, -- 1271
+				cam, -- 1271
+				enemyLayer + 1 -- 1271
+			) -- 1271
+			if e.warnT > 0 then -- 1271
+				self:drawEnemyWarning( -- 1272
+					fgGlow, -- 1272
+					e, -- 1272
+					p, -- 1272
+					cam, -- 1272
+					f -- 1272
+				) -- 1272
+			end -- 1272
+		end -- 1272
+		return -- 1274
+	end -- 1274
+	if e.alive then -- 1274
+		fgDraw:drawRect( -- 1277
+			Rect(cx - W * 0.4, by, W * 0.8, height), -- 1277
+			Color(96, 56, 48, 220) -- 1277
+		) -- 1277
+	end -- 1277
+end -- 1069
+function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 1281
+	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 1281
+		local shX = cx + f * cam:len(13) -- 1295
+		local cracked = (e.shieldHp or 2) <= 1 -- 1296
+		if not assets:tryPlace( -- 1296
+			"fe_gear_rattan_shield", -- 1297
+			"enemy_shield_" .. tostring(index), -- 1297
+			shX, -- 1297
+			by + H * 0.44, -- 1297
+			cam:len(22), -- 1297
+			H * 0.64, -- 1297
+			{ -- 1297
+				facing = f, -- 1298
+				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 1299
+				layer = layer -- 1300
+			} -- 1300
+		) then -- 1300
+			local shW = math.max( -- 1302
+				5, -- 1302
+				cam:len(8) -- 1302
+			) -- 1302
+			fgDraw:drawRect( -- 1303
+				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 1303
+				Color(96, 66, 42, 250), -- 1303
+				1.3, -- 1303
+				Color(168, 174, 180, 230) -- 1303
+			) -- 1303
+		end -- 1303
+		if cracked then -- 1303
+			fgDraw:drawSegment( -- 1306
+				Vec2( -- 1306
+					shX - cam:len(4), -- 1306
+					by + H * 0.3 -- 1306
+				), -- 1306
+				Vec2( -- 1306
+					shX + cam:len(4), -- 1306
+					by + H * 0.56 -- 1306
+				), -- 1306
+				1.4, -- 1306
+				Color(24, 18, 16, 235) -- 1306
+			) -- 1306
+		end -- 1306
+	elseif e.kind == "breaker" then -- 1306
+		local swing = (e.swingT or 0) > 0 -- 1309
+		local handleX0 = cx - f * cam:len(4) -- 1310
+		local handleY0 = by + H * 0.44 -- 1311
+		local tipX = cx + f * cam:len(swing and 26 or 19) -- 1312
+		local tipY = by + H * (swing and 0.46 or 0.78) -- 1313
+		fgDraw:drawSegment( -- 1314
+			Vec2(handleX0, handleY0), -- 1314
+			Vec2(tipX, tipY), -- 1314
+			math.max( -- 1314
+				2.2, -- 1314
+				cam:len(3) -- 1314
+			), -- 1314
+			Color(98, 66, 44, 255) -- 1314
+		) -- 1314
+		fgDraw:drawPolygon( -- 1315
+			{ -- 1315
 				Vec2( -- 1316
-					tipX + f * cam:len(7), -- 1316
-					tipY + cam:len(9) -- 1316
+					tipX - f * cam:len(3), -- 1316
+					tipY - cam:len(4) -- 1316
 				), -- 1316
 				Vec2( -- 1317
-					tipX - f * cam:len(2), -- 1317
-					tipY + cam:len(6) -- 1317
-				) -- 1317
-			}, -- 1317
-			Color(148, 154, 162, 250), -- 1318
-			1, -- 1318
-			Color(224, 228, 232, 220) -- 1318
-		) -- 1318
-		if swing then -- 1318
-			fgGlow:drawArc( -- 1320
-				Vec2( -- 1320
-					cx + f * cam:len(10), -- 1320
-					by + H * 0.56 -- 1320
-				), -- 1320
-				cam:len(18), -- 1320
-				f > 0 and -40 or 140, -- 1320
-				f > 0 and 50 or 230, -- 1320
-				1.8, -- 1320
-				toColor(PALETTE.rouge, 195) -- 1320
-			) -- 1320
-		end -- 1320
-	elseif e.kind == "leader" then -- 1320
-		local topY = by + H * 1.02 -- 1323
-		fgDraw:drawSegment( -- 1324
-			Vec2(cx, topY), -- 1324
-			Vec2( -- 1324
-				cx - f * cam:len(10), -- 1324
-				topY + cam:len(9) -- 1324
-			), -- 1324
-			2.2, -- 1324
-			toColor(PALETTE.rouge, 240) -- 1324
-		) -- 1324
-		fgDraw:drawDot( -- 1325
-			Vec2( -- 1325
-				cx - f * cam:len(10), -- 1325
-				topY + cam:len(9) -- 1325
-			), -- 1325
-			2.6, -- 1325
-			toColor(PALETTE.crimsonCore, 235) -- 1325
-		) -- 1325
-	end -- 1325
-end -- 1279
-function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 1330
-	local s = p.room.scavenger -- 1337
-	if s == nil then -- 1337
-		return -- 1338
-	end -- 1338
-	local cx = cam:sx(p.scavX) -- 1339
-	local by = cam:sy(s.y) -- 1340
-	local H = cam:len(s.h) -- 1341
-	local W = cam:len(26) -- 1342
-	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 1343
-	local alert = p.scavChase or p.scavSee > 0 -- 1345
-	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 1346
-	local eyeY = by + H * 0.8 -- 1347
-	local coneLen = cam:len(alert and 155 or 115) -- 1348
-	fgGlow:drawVertices({ -- 1349
-		{ -- 1350
-			Vec2(cx + f * 6, eyeY), -- 1350
-			toColor(coneCol, alert and 78 or 34) -- 1350
-		}, -- 1350
-		{ -- 1351
-			Vec2(cx + f * coneLen, by + H * 1.05), -- 1351
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1351
-		}, -- 1351
+					tipX + f * cam:len(9), -- 1317
+					tipY - cam:len(1) -- 1317
+				), -- 1317
+				Vec2( -- 1318
+					tipX + f * cam:len(7), -- 1318
+					tipY + cam:len(9) -- 1318
+				), -- 1318
+				Vec2( -- 1319
+					tipX - f * cam:len(2), -- 1319
+					tipY + cam:len(6) -- 1319
+				) -- 1319
+			}, -- 1319
+			Color(148, 154, 162, 250), -- 1320
+			1, -- 1320
+			Color(224, 228, 232, 220) -- 1320
+		) -- 1320
+		if swing then -- 1320
+			fgGlow:drawArc( -- 1322
+				Vec2( -- 1322
+					cx + f * cam:len(10), -- 1322
+					by + H * 0.56 -- 1322
+				), -- 1322
+				cam:len(18), -- 1322
+				f > 0 and -40 or 140, -- 1322
+				f > 0 and 50 or 230, -- 1322
+				1.8, -- 1322
+				toColor(PALETTE.rouge, 195) -- 1322
+			) -- 1322
+		end -- 1322
+	elseif e.kind == "leader" then -- 1322
+		local topY = by + H * 1.02 -- 1325
+		fgDraw:drawSegment( -- 1326
+			Vec2(cx, topY), -- 1326
+			Vec2( -- 1326
+				cx - f * cam:len(10), -- 1326
+				topY + cam:len(9) -- 1326
+			), -- 1326
+			2.2, -- 1326
+			toColor(PALETTE.rouge, 240) -- 1326
+		) -- 1326
+		fgDraw:drawDot( -- 1327
+			Vec2( -- 1327
+				cx - f * cam:len(10), -- 1327
+				topY + cam:len(9) -- 1327
+			), -- 1327
+			2.6, -- 1327
+			toColor(PALETTE.crimsonCore, 235) -- 1327
+		) -- 1327
+	end -- 1327
+end -- 1281
+function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 1332
+	local s = p.room.scavenger -- 1339
+	if s == nil then -- 1339
+		return -- 1340
+	end -- 1340
+	local cx = cam:sx(p.scavX) -- 1341
+	local by = cam:sy(s.y) -- 1342
+	local H = cam:len(s.h) -- 1343
+	local W = cam:len(26) -- 1344
+	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 1345
+	local alert = p.scavChase or p.scavSee > 0 -- 1347
+	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 1348
+	local eyeY = by + H * 0.8 -- 1349
+	local coneLen = cam:len(alert and 155 or 115) -- 1350
+	fgGlow:drawVertices({ -- 1351
 		{ -- 1352
-			Vec2(cx + f * coneLen, by + 4), -- 1352
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1352
-		} -- 1352
-	}) -- 1352
-	local scavClip = SCAV_WALK_CLIPS[1] -- 1355
-	local frame = 0 -- 1356
-	local beat4 = math.floor(self.anim.scavCycle * 4) % 4 -- 1357
-	if p.scavState == "turn" then -- 1357
-		scavClip = SCAV_TURN_CLIP -- 1359
-		frame = 2 -- 1360
-	elseif p.scavState == "chase" then -- 1360
-		scavClip = SCAV_RUN_CLIPS[beat4 + 1] -- 1362
-		frame = 3 -- 1363
-	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 1363
-		scavClip = SCAV_WALK_CLIPS[beat4 + 1] -- 1365
-		frame = beat4 % 2 -- 1366
-	end -- 1366
-	local scavBreath = (p.scavState == "stall" or p.scavState == "turn") and 1 + math.sin(self.animTime * 2.5) * 0.012 or 1 -- 1368
-	self:drawGroundedShadow( -- 1371
-		fgDraw, -- 1371
-		assets, -- 1371
-		"shadow_scav", -- 1371
-		cx, -- 1371
-		by, -- 1371
-		by, -- 1371
-		W * 0.96, -- 1371
-		0, -- 1371
-		3, -- 1371
-		1, -- 1371
-		false -- 1371
-	) -- 1371
-	if assets:tryPlacePath( -- 1371
-		scavClip, -- 1372
-		"actor_scav", -- 1372
-		cx, -- 1372
-		by, -- 1372
-		H, -- 1372
-		H, -- 1372
-		{ -- 1372
-			anchorX = 0.5, -- 1373
-			anchorY = 0, -- 1374
-			preserveAspect = true, -- 1375
-			facing = f, -- 1376
-			scaleYMul = scavBreath, -- 1377
-			layer = 3 -- 1378
-		} -- 1378
-	) or assets:tryPlace( -- 1378
-		"scavenger", -- 1379
-		"actor_scav", -- 1379
-		cx, -- 1379
-		by, -- 1379
-		W, -- 1379
-		H, -- 1379
-		{facing = f, frame = frame, layer = 3} -- 1379
-	) then -- 1379
-		local indY = by + H + 16 -- 1380
-		if p.scavChase then -- 1380
-			drawDiamond( -- 1382
-				fgGlow, -- 1382
-				cx, -- 1382
-				indY, -- 1382
-				8, -- 1382
-				11, -- 1382
-				toColor(PALETTE.crimson, 240), -- 1382
-				1.4, -- 1382
-				toColor(PALETTE.crimsonCore) -- 1382
-			) -- 1382
-		elseif p.scavSee > 0 then -- 1382
-			local frac = math.min(1, p.scavSee / 24) -- 1384
-			fgGlow:drawArc( -- 1385
-				Vec2(cx, indY), -- 1385
-				10, -- 1385
-				90, -- 1385
-				90 - 360 * frac, -- 1385
-				2.2, -- 1385
-				toColor(PALETTE.crimson, 235) -- 1385
+			Vec2(cx + f * 6, eyeY), -- 1352
+			toColor(coneCol, alert and 78 or 34) -- 1352
+		}, -- 1352
+		{ -- 1353
+			Vec2(cx + f * coneLen, by + H * 1.05), -- 1353
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1353
+		}, -- 1353
+		{ -- 1354
+			Vec2(cx + f * coneLen, by + 4), -- 1354
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 1354
+		} -- 1354
+	}) -- 1354
+	local scavClip = SCAV_WALK_CLIPS[1] -- 1357
+	local frame = 0 -- 1358
+	local beat4 = math.floor(self.anim.scavCycle * 4) % 4 -- 1359
+	if p.scavState == "turn" then -- 1359
+		scavClip = SCAV_TURN_CLIP -- 1361
+		frame = 2 -- 1362
+	elseif p.scavState == "chase" then -- 1362
+		scavClip = SCAV_RUN_CLIPS[beat4 + 1] -- 1364
+		frame = 3 -- 1365
+	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 1365
+		scavClip = SCAV_WALK_CLIPS[beat4 + 1] -- 1367
+		frame = beat4 % 2 -- 1368
+	end -- 1368
+	local scavBreath = (p.scavState == "stall" or p.scavState == "turn") and 1 + math.sin(self.animTime * 2.5) * 0.012 or 1 -- 1370
+	self:drawGroundedShadow( -- 1373
+		fgDraw, -- 1373
+		assets, -- 1373
+		"shadow_scav", -- 1373
+		cx, -- 1373
+		by, -- 1373
+		by, -- 1373
+		W * 0.96, -- 1373
+		0, -- 1373
+		3, -- 1373
+		1, -- 1373
+		false -- 1373
+	) -- 1373
+	if assets:tryPlacePath( -- 1373
+		scavClip, -- 1374
+		"actor_scav", -- 1374
+		cx, -- 1374
+		by, -- 1374
+		H, -- 1374
+		H, -- 1374
+		{ -- 1374
+			anchorX = 0.5, -- 1375
+			anchorY = 0, -- 1376
+			preserveAspect = true, -- 1377
+			facing = f, -- 1378
+			scaleYMul = scavBreath, -- 1379
+			layer = 3 -- 1380
+		} -- 1380
+	) or assets:tryPlace( -- 1380
+		"scavenger", -- 1381
+		"actor_scav", -- 1381
+		cx, -- 1381
+		by, -- 1381
+		W, -- 1381
+		H, -- 1381
+		{facing = f, frame = frame, layer = 3} -- 1381
+	) then -- 1381
+		local px = math.max(0.5, cam.viewH / 720) -- 1382
+		local indY = by + H + 16 * px -- 1383
+		if p.scavChase then -- 1383
+			drawDiamond( -- 1385
+				fgGlow, -- 1385
+				cx, -- 1385
+				indY, -- 1385
+				8 * px, -- 1385
+				11 * px, -- 1385
+				toColor(PALETTE.crimson, 240), -- 1385
+				1.4 * px, -- 1385
+				toColor(PALETTE.crimsonCore) -- 1385
 			) -- 1385
-			fgGlow:drawDot( -- 1386
-				Vec2(cx, indY), -- 1386
-				2.8, -- 1386
-				toColor(PALETTE.amber) -- 1386
-			) -- 1386
-		elseif p.scavState == "turn" then -- 1386
-			drawDiamond( -- 1388
-				fgGlow, -- 1388
-				cx, -- 1388
-				indY, -- 1388
-				5.5, -- 1388
-				7.5, -- 1388
-				toColor(PALETTE.amber, 220) -- 1388
+		elseif p.scavSee > 0 then -- 1385
+			local frac = math.min(1, p.scavSee / 24) -- 1387
+			fgGlow:drawArc( -- 1388
+				Vec2(cx, indY), -- 1388
+				10 * px, -- 1388
+				90, -- 1388
+				90 - 360 * frac, -- 1388
+				2.2 * px, -- 1388
+				toColor(PALETTE.crimson, 235) -- 1388
 			) -- 1388
-		end -- 1388
-		return -- 1390
-	end -- 1390
-	fgDraw:drawRect( -- 1392
-		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1392
-		Color(56, 52, 46, 220) -- 1392
-	) -- 1392
-end -- 1330
-function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 1396
-	local cx = cam:sx(p.dogX) -- 1403
-	local by = cam:sy(0) -- 1404
-	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 1405
-	local W = cam:len(34) -- 1406
-	local H = cam:len(28) -- 1407
-	local dogClip = DOG_WALK_CLIPS[1] -- 1409
-	local frame = 0 -- 1410
-	if p.dogState == "ear" then -- 1410
-		dogClip = DOG_ALERT_CLIP -- 1412
-		frame = 1 -- 1413
-	elseif p.dogState == "sniff" then -- 1413
-		dogClip = DOG_WALK_CLIPS[1] -- 1415
-		frame = 3 -- 1416
-	elseif p.dogState == "chase" then -- 1416
-		local beat6 = math.floor(self.anim.dogCycle * 6) % 6 -- 1418
-		dogClip = DOG_RUN_CLIPS[beat6 + 1] -- 1419
-		frame = beat6 % 2 == 0 and 0 or 2 -- 1420
-	elseif p.dogState == "patrol" or p.dogState == "back" then -- 1420
-		local beat4 = math.floor(self.anim.dogCycle * 4) % 4 -- 1422
-		dogClip = DOG_WALK_CLIPS[beat4 + 1] -- 1423
-		frame = beat4 % 2 == 0 and 0 or 2 -- 1424
-	end -- 1424
-	local dogH = H * 1.12 -- 1426
-	self:drawGroundedShadow( -- 1427
-		fgDraw, -- 1427
-		assets, -- 1427
-		"shadow_dog", -- 1427
-		cx, -- 1427
-		by, -- 1427
-		by, -- 1427
-		W * 0.92, -- 1427
-		0, -- 1427
-		3, -- 1427
-		1, -- 1427
-		false -- 1427
-	) -- 1427
-	if assets:tryPlacePath( -- 1427
-		dogClip, -- 1428
-		"actor_dog", -- 1428
-		cx, -- 1428
-		by, -- 1428
-		dogH, -- 1428
-		dogH, -- 1428
-		{ -- 1428
-			anchorX = 0.5, -- 1429
-			anchorY = 0, -- 1430
-			preserveAspect = true, -- 1431
-			facing = f, -- 1432
-			layer = 3 -- 1433
-		} -- 1433
-	) or assets:tryPlace( -- 1433
-		"dog", -- 1434
-		"actor_dog", -- 1434
-		cx, -- 1434
-		by, -- 1434
-		W, -- 1434
-		H, -- 1434
-		{facing = f, frame = frame, layer = 3} -- 1434
-	) then -- 1434
-		local alert = p.dogState == "ear" or p.dogState == "chase" -- 1435
-		if alert then -- 1435
-			local hx = cx + f * W * 0.34 -- 1437
-			local hy = by + H * 0.86 -- 1438
-			local r = 10 + self.animTime * 40 % 22 -- 1439
-			fgGlow:drawArc( -- 1440
-				Vec2(hx, hy + 8), -- 1440
-				r, -- 1440
-				35, -- 1440
-				145, -- 1440
-				1.6, -- 1440
-				toColor(PALETTE.crimson, 200 * (1 - r / 34)) -- 1440
-			) -- 1440
-		end -- 1440
-		return -- 1442
-	end -- 1442
-	fgDraw:drawRect( -- 1444
-		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1444
-		Color(38, 42, 48, 220) -- 1444
-	) -- 1444
-end -- 1396
-return ____exports -- 1396
+			fgGlow:drawDot( -- 1389
+				Vec2(cx, indY), -- 1389
+				2.8 * px, -- 1389
+				toColor(PALETTE.amber) -- 1389
+			) -- 1389
+		elseif p.scavState == "turn" then -- 1389
+			drawDiamond( -- 1391
+				fgGlow, -- 1391
+				cx, -- 1391
+				indY, -- 1391
+				5.5 * px, -- 1391
+				7.5 * px, -- 1391
+				toColor(PALETTE.amber, 220) -- 1391
+			) -- 1391
+		end -- 1391
+		return -- 1393
+	end -- 1393
+	fgDraw:drawRect( -- 1395
+		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1395
+		Color(56, 52, 46, 220) -- 1395
+	) -- 1395
+end -- 1332
+function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 1399
+	local cx = cam:sx(p.dogX) -- 1406
+	local by = cam:sy(0) -- 1407
+	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 1408
+	local W = cam:len(34) -- 1409
+	local H = cam:len(28) -- 1410
+	local dogClip = DOG_WALK_CLIPS[1] -- 1412
+	local frame = 0 -- 1413
+	if p.dogState == "ear" then -- 1413
+		dogClip = DOG_ALERT_CLIP -- 1415
+		frame = 1 -- 1416
+	elseif p.dogState == "sniff" then -- 1416
+		dogClip = DOG_WALK_CLIPS[1] -- 1418
+		frame = 3 -- 1419
+	elseif p.dogState == "chase" then -- 1419
+		local beat6 = math.floor(self.anim.dogCycle * 6) % 6 -- 1421
+		dogClip = DOG_RUN_CLIPS[beat6 + 1] -- 1422
+		frame = beat6 % 2 == 0 and 0 or 2 -- 1423
+	elseif p.dogState == "patrol" or p.dogState == "back" then -- 1423
+		local beat4 = math.floor(self.anim.dogCycle * 4) % 4 -- 1425
+		dogClip = DOG_WALK_CLIPS[beat4 + 1] -- 1426
+		frame = beat4 % 2 == 0 and 0 or 2 -- 1427
+	end -- 1427
+	local dogH = H * 1.12 -- 1429
+	self:drawGroundedShadow( -- 1430
+		fgDraw, -- 1430
+		assets, -- 1430
+		"shadow_dog", -- 1430
+		cx, -- 1430
+		by, -- 1430
+		by, -- 1430
+		W * 0.92, -- 1430
+		0, -- 1430
+		3, -- 1430
+		1, -- 1430
+		false -- 1430
+	) -- 1430
+	if assets:tryPlacePath( -- 1430
+		dogClip, -- 1431
+		"actor_dog", -- 1431
+		cx, -- 1431
+		by, -- 1431
+		dogH, -- 1431
+		dogH, -- 1431
+		{ -- 1431
+			anchorX = 0.5, -- 1432
+			anchorY = 0, -- 1433
+			preserveAspect = true, -- 1434
+			facing = f, -- 1435
+			layer = 3 -- 1436
+		} -- 1436
+	) or assets:tryPlace( -- 1436
+		"dog", -- 1437
+		"actor_dog", -- 1437
+		cx, -- 1437
+		by, -- 1437
+		W, -- 1437
+		H, -- 1437
+		{facing = f, frame = frame, layer = 3} -- 1437
+	) then -- 1437
+		local alert = p.dogState == "ear" or p.dogState == "chase" -- 1438
+		if alert then -- 1438
+			local px = math.max(0.5, cam.viewH / 720) -- 1440
+			local hx = cx + f * W * 0.34 -- 1441
+			local hy = by + H * 0.86 -- 1442
+			local rBase = 10 + self.animTime * 40 % 22 -- 1443
+			fgGlow:drawArc( -- 1444
+				Vec2(hx, hy + 8 * px), -- 1444
+				rBase * px, -- 1444
+				35, -- 1444
+				145, -- 1444
+				1.6 * px, -- 1444
+				toColor(PALETTE.crimson, 200 * (1 - rBase / 34)) -- 1444
+			) -- 1444
+		end -- 1444
+		return -- 1446
+	end -- 1446
+	fgDraw:drawRect( -- 1448
+		Rect(cx - W * 0.4, by, W * 0.8, H), -- 1448
+		Color(38, 42, 48, 220) -- 1448
+	) -- 1448
+end -- 1399
+return ____exports -- 1399

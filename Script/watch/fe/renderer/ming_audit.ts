@@ -369,7 +369,7 @@ export class MingArtAuditPlugin implements FeRenderPlugin {
         const span = Math.max(1, ctx.p.room.maxX - ctx.p.room.minX);
         const progress = (cam.x - ctx.p.room.minX) / span - 0.5;
         const backRoadY = cam.sy(0, ctx.p.room.depth !== undefined ? ctx.p.room.depth.max : 0);
-        const artW = Math.max(w, (h * 16) / 9) * 1.10;
+        const artW = Math.max(w * 1.08, ((h * 16) / 9) * 1.10);
         const artH = (artW * 9) / 16;
         // 严格把 640×360 暗黑像素底图的底缘石基顶线（约 25% 高度）锚死在 2.5D 路面后缘，杜绝悬浮与穿帮。
         const sceneY = Math.min(0, Math.max(h - artH, backRoadY - artH * 0.25));

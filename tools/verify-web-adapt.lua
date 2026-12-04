@@ -301,6 +301,122 @@ fe.screen = "controls"
 fe:renderMenu(1 / 60, inp, 1280, 720)
 check("touch controls guide page renders cleanly", true)
 
+-- 7. 多视口比例一致性校验（默认标准 16:9 居中舞台 + 可切铺满全屏 + 2D/3D 比例收敛 + 触控坐标映射）
+local vpBrowserWide = platform.computeStageViewport(1920, 880)
+check("web desktop browser 1920x880 defaults to centered 16:9 stage",
+	not vpBrowserWide.isPortrait
+	and vpBrowserWide.stageX > 150
+	and vpBrowserWide.stageY == 0
+	and math.abs(vpBrowserWide.stageW / vpBrowserWide.stageH - 16 / 9) < 0.01)
+
+local vpAndroid209 = platform.computeStageViewport(2400, 1080)
+check("android/web 20:9 (2400x1080) defaults to centered 1920x1080 stage",
+	not vpAndroid209.isPortrait
+	and vpAndroid209.stageX == 240
+	and vpAndroid209.stageW == 1920
+	and vpAndroid209.stageH == 1080)
+local mapped209 = platform.viewToStage(240 + 400, 300, vpAndroid209)
+check("viewToStage subtracts landscape pillarbox stageX accurately",
+	mapped209.inside and math.abs(mapped209.x - 400) < 0.5 and math.abs(mapped209.y - 300) < 0.5)
+local mappedMatte = platform.viewToStage(80, 300, vpAndroid209)
+check("viewToStage marks left pillarbox matte outside stage", not mappedMatte.inside)
+
+local vpNarrow43 = platform.computeStageViewport(1280, 960)
+check("4:3 landscape defaults to centered 1280x720 stage",
+	not vpNarrow43.isPortrait
+	and vpNarrow43.stageX == 0
+	and vpNarrow43.stageY == 120
+	and vpNarrow43.stageW == 1280
+	and vpNarrow43.stageH == 720)
+
+local vpWideFill = platform.computeStageViewport(1920, 880, "fill")
+check("fill mode expands stage to full 1920x880 viewport",
+	vpWideFill.stageX == 0 and vpWideFill.stageY == 0 and vpWideFill.stageW == 1920 and vpWideFill.stageH == 880)
+
+local propPlay = new(play.Play, rooms.STREET_ROOM)
+fe:bindPlay(propPlay, 1280, 720)
+local ratioWin = fe.cam.ppu / (math.max(1280 * 1.08, (720 * 16 / 9) * 1.10) * 9 / 16)
+
+fe:setStagePlacement(vpBrowserWide)
+fe:bindPlay(propPlay, vpBrowserWide.stageW, vpBrowserWide.stageH)
+local ratioWebStd = fe.cam.ppu / (math.max(vpBrowserWide.stageW * 1.08, (vpBrowserWide.stageH * 16 / 9) * 1.10) * 9 / 16)
+check("web 1920x880 standard16x9 actor/backdrop ratio matches Windows 16:9 (<0.5% diff)",
+	math.abs(ratioWebStd / ratioWin - 1.0) < 0.005)
+
+fe:setStagePlacement(vpAndroid209)
+fe:bindPlay(propPlay, vpAndroid209.stageW, vpAndroid209.stageH)
+local ratio209Std = fe.cam.ppu / (math.max(vpAndroid209.stageW * 1.08, (vpAndroid209.stageH * 16 / 9) * 1.10) * 9 / 16)
+check("2400x1080 standard16x9 actor/backdrop ratio matches Windows 16:9 (<0.5% diff)",
+	math.abs(ratio209Std / ratioWin - 1.0) < 0.005)
+
+fe:setStagePlacement(vpWideFill)
+fe:bindPlay(propPlay, vpWideFill.stageW, vpWideFill.stageH)
+check("ultrawide fill mode applies gentle wideComp (>1.05) to keep actor proportions balanced",
+	fe.cam.wideComp > 1.05 and fe.cam.wideComp <= 1.16)
+
+-- 8. Web PR #41 键鼠体验对齐校验（设置项、文案、蹲伏切换、R 键长按防误触）
+local webTarget = targetMod.getActiveTarget()
+check("web KBM key tags & splash hint match Windows PR #41",
+	webTarget:keyTagFor("crouch", "kbm", "xbox") == "C / CTRL"
+	and webTarget:keyTagFor("aim", "kbm", "xbox") == "F / 左键"
+	and webTarget:keyTagFor("retry", "kbm", "xbox") == "长按 R"
+	and webTarget:adaptWorldKeyTag("按住 F", "kbm", "xbox") == "按住 F / 左键"
+	and webTarget:splashSkipHint("kbm", "xbox") == "点击 / ESC / SPACE  跳过")
+
+check("web settings supports aspectMode, fullscreen, and assistHints",
+	webTarget:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+	and inp.settings.aspectMode == "fill"
+	and webTarget:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+	and inp.settings.aspectMode == "standard16x9"
+	and webTarget:applySettingsDelta("fullscreen", 1, inp.settings, inp) == "display"
+	and webTarget:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist"
+	and webTarget:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist")
+
+-- 模拟 KBM 采样：验证 Web 端 crouchToggle 与 R 键 0.65s 长按防误触
+do
+	local poller = inp.driver.kbm
+	local origSample = poller.sample
+	local simCrouch, simCrouchPressed, simJump, simRetry = false, false, false, false
+	poller.sample = function(self, vpArg, dtArg)
+		local s = origSample(self, vpArg, dtArg)
+		s.crouch = simCrouch
+		s.crouchPressed = simCrouchPressed
+		s.jump = simJump
+		s.retry = simRetry
+		s.anyKb = simCrouch or simJump or simRetry
+		return s
+	end
+	inp:setModePref("kbm")
+	inp.settings.crouchToggle = true
+
+	simCrouch, simCrouchPressed = true, true
+	inp:update(1 / 60)
+	simCrouch, simCrouchPressed = false, false
+	inp:update(1 / 60)
+	check("web KBM crouchToggle latches crouch after key release", inp.crouch.held == true)
+	simJump = true
+	inp:update(1 / 60)
+	simJump = false
+	check("web KBM jump releases latched crouch", inp.crouch.held == false)
+
+	-- R 短按 0.2s 不触发重开，持续按满 0.65s 恰好触发一次
+	local earlyRetry, longRetry = false, 0
+	simRetry = true
+	for i = 1, 45 do
+		inp:update(1 / 60)
+		if i <= 12 and inp.retry.pressed then earlyRetry = true end
+		if inp.retry.pressed then longRetry = longRetry + 1 end
+		inp:consumeEdges()
+	end
+	local hadProgress = inp.retryHoldProgress == 0 -- fired at >= 0.65s clears progress
+	simRetry = false
+	inp:update(1 / 60)
+	check("web KBM R requires 0.65s long hold to prevent accidental restart",
+		not earlyRetry and longRetry == 1 and hadProgress)
+	inp.settings.crouchToggle = false
+	poller.sample = origSample
+end
+
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

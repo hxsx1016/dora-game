@@ -20,6 +20,7 @@ import {
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     applyVolumeSetting,
+    aspectModeLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
     modePrefLabelOf,
@@ -39,6 +40,7 @@ import {
     KeyActionId,
     PlatformCaps,
     SettingsRowDef,
+    StageAspectMode,
     StageViewport,
     TargetAttachHooks,
     TargetFrameSync,
@@ -61,6 +63,8 @@ const HANDHELD_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "bgmVol", title: "音乐音量" },
     { id: "sfxVol", title: "音效与环境" },
     { id: "voiceVol", title: "人声音量" },
+    { id: "aspectMode", title: "画面比例" },
+    { id: "assistHints", title: "按键辅助" },
     { id: "back", title: "返回暂歇菜单" },
 ];
 
@@ -607,8 +611,8 @@ export const TARGET: TargetRuntime = {
         return cfg !== undefined && cfg.isRelease === true;
     },
 
-    computeStageViewport(fullW: number, fullH: number): StageViewport {
-        return computeLandscapeSafeViewport(fullW, fullH);
+    computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport {
+        return computeLandscapeSafeViewport(fullW, fullH, aspectMode);
     },
 
     triggerHaptics(seconds: number, enabled: boolean): void {
@@ -700,10 +704,17 @@ export const TARGET: TargetRuntime = {
         if (rowId === "touchOpacity") return opacityLabelOf(settings.touchOpacity);
         if (rowId === "touchScale") return scaleLabelOf(settings.touchScale);
         if (rowId === "haptics") return settings.haptics ? "开" : "关";
+        if (rowId === "aspectMode") return aspectModeLabelOf(settings.aspectMode);
+        if (rowId === "assistHints") return settings.assistHints ? "开" : "关";
         return volumeSettingText(rowId, settings);
     },
 
-    applySettingsDelta(rowId: string, delta: number, settings: ControlSettings, input: Input): "none" | "audio" | "back" | "control" {
+    applySettingsDelta(
+        rowId: string,
+        delta: number,
+        settings: ControlSettings,
+        input: Input,
+    ): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport" {
         if (rowId === "back") return "back";
         const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
         const wrap = Math.abs(delta) >= 2;
@@ -744,6 +755,16 @@ export const TARGET: TargetRuntime = {
                 input.vibrate(0.018);
             }
             return "control";
+        }
+        if (rowId === "aspectMode") {
+            settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+            saveControlSettings(settings);
+            return "viewport";
+        }
+        if (rowId === "assistHints") {
+            settings.assistHints = !settings.assistHints;
+            saveControlSettings(settings);
+            return "assist";
         }
         if (applyVolumeSetting(rowId, step, settings, wrap)) return "audio";
         return "none";

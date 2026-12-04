@@ -146,7 +146,7 @@ function TouchRouter.prototype.____constructor(self, sharedSettings, opts) -- 37
 	self.enablePortrait = (opts and opts.enablePortrait) ~= false -- 376
 end -- 373
 function TouchRouter.prototype.attach(self, parent) -- 379
-	if self.listenerNode ~= nil then -- 380
+	if self.listenerNode ~= nil then -- 379
 		return -- 381
 	end -- 381
 	local n = Node() -- 383
@@ -171,12 +171,12 @@ function TouchRouter.prototype.attach(self, parent) -- 379
 	self.listenerNode = n -- 402
 end -- 379
 function TouchRouter.prototype.injectTouch(self, phase, id, viewX, viewY, fromMouse) -- 405
-	if fromMouse == nil then -- 410
+	if fromMouse == nil then -- 405
 		fromMouse = false -- 410
 	end -- 410
-	if phase == "began" then -- 412
+	if phase == "began" then -- 410
 		self:handleTouchBegan(id, viewX, viewY, fromMouse) -- 413
-	elseif phase == "moved" then -- 414
+	elseif phase == "moved" then -- 413
 		self:handleTouchMoved(id, viewX, viewY, fromMouse) -- 415
 	else -- 415
 		self:handleTouchEnded(id, viewX, viewY, fromMouse) -- 417
@@ -200,7 +200,7 @@ end -- 433
 function TouchRouter.prototype.toggleHaptics(self) -- 439
 	self.settings.haptics = not self.settings.haptics -- 440
 	saveControlSettings(self.settings) -- 441
-	if self.settings.haptics then -- 442
+	if self.settings.haptics then -- 441
 		self:vibrate(0.018) -- 443
 	end -- 443
 	return self.settings.haptics -- 445
@@ -209,10 +209,10 @@ function TouchRouter.prototype.vibrate(self, seconds) -- 448
 	triggerMobileHaptics(seconds, self.settings.haptics) -- 449
 end -- 448
 function TouchRouter.prototype.isSuppressingSyntheticMouse(self) -- 452
-	if not self.enableMouseCompat then -- 453
+	if not self.enableMouseCompat then -- 452
 		return false -- 454
 	end -- 454
-	if self:hasActiveRealFinger() then -- 456
+	if self:hasActiveRealFinger() then -- 454
 		return true -- 457
 	end -- 457
 	return self.clockSec - self.lastRealTouchClock < SYNTHETIC_MOUSE_COOLDOWN_SEC -- 459
@@ -220,26 +220,26 @@ end -- 452
 function TouchRouter.prototype.hasActiveRealFinger(self) -- 462
 	for k in pairs(self.fingers) do -- 463
 		local f = self.fingers[k] -- 464
-		if f ~= nil and not f.fromMouse then -- 465
+		if f ~= nil and not f.fromMouse then -- 464
 			return true -- 466
 		end -- 466
 	end -- 466
 	return false -- 469
 end -- 462
 function TouchRouter.prototype.hasActiveMouseOverlayFinger(self) -- 472
-	if not self.enableMouseCompat then -- 473
+	if not self.enableMouseCompat then -- 472
 		return false -- 474
 	end -- 474
 	for k in pairs(self.fingers) do -- 476
 		local f = self.fingers[k] -- 477
-		if f ~= nil and f.fromMouse then -- 478
+		if f ~= nil and f.fromMouse then -- 477
 			return true -- 479
 		end -- 479
 	end -- 479
 	return false -- 482
 end -- 472
 function TouchRouter.prototype.setFrameContext(self, next, dt) -- 485
-	if self.enableMouseCompat then -- 486
+	if self.enableMouseCompat then -- 485
 		self.clockSec = self.clockSec + math.min( -- 487
 			0.05, -- 487
 			math.max(0, dt) -- 487
@@ -248,36 +248,36 @@ function TouchRouter.prototype.setFrameContext(self, next, dt) -- 485
 	local wasModal = self.ctx.modal -- 489
 	local wasCutscene = self.ctx.cutsceneBlocking -- 490
 	self.ctx = next -- 491
-	if not wasModal and next.modal or not wasCutscene and next.cutsceneBlocking then -- 493
+	if not wasModal and next.modal or not wasCutscene and next.cutsceneBlocking then -- 491
 		self:releaseGameplayFingers() -- 494
 	end -- 494
-	if next.playerRolling then -- 497
+	if next.playerRolling then -- 494
 		self.coverToggled = false -- 498
 	end -- 498
-	if self.coverToggled then -- 500
-		if next.coverNear then -- 501
+	if self.coverToggled then -- 498
+		if next.coverNear then -- 498
 			self.coverNearSeen = true -- 502
-		elseif self.coverNearSeen then -- 503
+		elseif self.coverNearSeen then -- 502
 			self.coverToggled = false -- 504
 			self.coverNearSeen = false -- 505
 		end -- 505
 	else -- 505
 		self.coverNearSeen = false -- 508
 	end -- 508
-	if self.cartGripLatched then -- 511
-		if next.cartGripping then -- 512
+	if self.cartGripLatched then -- 508
+		if next.cartGripping then -- 508
 			self.cartGripSeenActive = true -- 513
-		elseif not next.cartNearby or self.cartGripSeenActive then -- 514
+		elseif not next.cartNearby or self.cartGripSeenActive then -- 513
 			self.cartGripLatched = false -- 515
 			self.cartGripSeenActive = false -- 516
 		end -- 516
 	else -- 516
 		self.cartGripSeenActive = false -- 519
 	end -- 519
-	if not next.canBottleAim and self.bottleFingerId >= 0 then -- 522
+	if not next.canBottleAim and self.bottleFingerId >= 0 then -- 519
 		self:releaseFingerById(self.bottleFingerId) -- 523
 	end -- 523
-	if next.childMode then -- 526
+	if next.childMode then -- 523
 		self.coverToggled = false -- 527
 	else -- 527
 		self.crouchToggled = false -- 529
@@ -304,7 +304,7 @@ function TouchRouter.prototype.releaseAll(self, keepToggles) -- 534
 	self.uiHeld = false -- 548
 	self.uiPressedQueue = false -- 549
 	self.uiReleasedQueue = false -- 550
-	if not keepToggles then -- 551
+	if not keepToggles then -- 550
 		self.coverToggled = false -- 552
 		self.crouchToggled = false -- 553
 		self.slowToggled = false -- 554
@@ -338,7 +338,7 @@ function TouchRouter.prototype.releaseGameplayFingers(self) -- 583
 	local ids = {} -- 584
 	for k in pairs(self.fingers) do -- 585
 		local f = self.fingers[k] -- 586
-		if f ~= nil and f.kind ~= "modal" then -- 587
+		if f ~= nil and f.kind ~= "modal" then -- 586
 			ids[#ids + 1] = f.id -- 588
 		end -- 588
 	end -- 588
@@ -353,44 +353,44 @@ function TouchRouter.prototype.releaseGameplayFingers(self) -- 583
 end -- 583
 function TouchRouter.prototype.releaseFingerById(self, id) -- 597
 	local f = self.fingers[id] -- 598
-	if f == nil then -- 599
+	if f == nil then -- 598
 		return -- 599
 	end -- 599
 	__TS__Delete(self.fingers, id) -- 600
-	if self.stickFingerId == id then -- 601
+	if self.stickFingerId == id then -- 600
 		self.stickFingerId = -1 -- 602
 		self.stickMoveX = 0 -- 603
 		self.stickMoveY = 0 -- 604
 		self.stickSlow = false -- 605
 	end -- 605
-	if self.interactFingerId == id then -- 607
+	if self.interactFingerId == id then -- 605
 		self.interactFingerId = -1 -- 607
 	end -- 607
-	if self.jumpFingerId == id then -- 608
+	if self.jumpFingerId == id then -- 607
 		self.jumpFingerId = -1 -- 608
 	end -- 608
-	if self.fireFingerId == id then -- 609
+	if self.fireFingerId == id then -- 608
 		self.fireFingerId = -1 -- 610
 		self.fireStickDragging = false -- 611
 		self.fireCancelHover = false -- 612
 	end -- 612
-	if self.bottleFingerId == id then -- 614
+	if self.bottleFingerId == id then -- 612
 		self.bottleFingerId = -1 -- 615
 		self.bottleFromDeckButton = false -- 616
 		self.bottleCancelHover = false -- 617
 	end -- 617
-	if self.aimCanvasFingerId == id then -- 619
+	if self.aimCanvasFingerId == id then -- 617
 		self.aimCanvasFingerId = -1 -- 620
 		self.aimCanvasCancelHover = false -- 621
 	end -- 621
-	if self.modalFingerId == id then -- 623
+	if self.modalFingerId == id then -- 621
 		self.modalFingerId = -1 -- 624
 		self.uiHeld = false -- 625
 	end -- 625
 end -- 597
 function TouchRouter.prototype.getStickVisual(self) -- 629
 	local r = self.ctx.stickMaxR -- 630
-	if self.stickFingerId >= 0 then -- 631
+	if self.stickFingerId >= 0 then -- 630
 		return { -- 632
 			active = true, -- 633
 			originX = self.stickOriginX, -- 634
@@ -464,19 +464,19 @@ function TouchRouter.prototype.getBottleDragVisual(self) -- 675
 	} -- 683
 end -- 675
 function TouchRouter.prototype.isButtonHeld(self, id) -- 687
-	if id == "interact" then -- 688
+	if id == "interact" then -- 687
 		return self.interactFingerId >= 0 or self.cartGripLatched -- 688
 	end -- 688
-	if id == "jump" then -- 689
+	if id == "jump" then -- 688
 		return self.jumpFingerId >= 0 -- 689
 	end -- 689
-	if id == "fire" then -- 690
+	if id == "fire" then -- 689
 		return self.fireFingerId >= 0 -- 690
 	end -- 690
-	if id == "bottle" then -- 691
+	if id == "bottle" then -- 690
 		return self.bottleFingerId >= 0 -- 691
 	end -- 691
-	if id == "cover" then -- 692
+	if id == "cover" then -- 691
 		local ____table_ctx_childMode_14 -- 692
 		if self.ctx.childMode then -- 692
 			____table_ctx_childMode_14 = self.slowToggled -- 692
@@ -485,7 +485,7 @@ function TouchRouter.prototype.isButtonHeld(self, id) -- 687
 		end -- 692
 		return ____table_ctx_childMode_14 -- 692
 	end -- 692
-	if id == "crouch" then -- 693
+	if id == "crouch" then -- 692
 		return self.crouchToggled -- 693
 	end -- 693
 	return false -- 694
@@ -587,7 +587,7 @@ end -- 697
 function TouchRouter.prototype.mapReloadPadToStage(self, ovX, ovY) -- 781
 	local pad = self.ctx.portraitReloadPad -- 782
 	local vp = self.ctx.viewport -- 783
-	if pad == nil then -- 784
+	if pad == nil then -- 783
 		return {x = vp.stageW * 0.5, y = vp.stageH * 0.5} -- 785
 	end -- 785
 	local nx = (ovX - pad.cx) / math.max(1, pad.step) -- 787
@@ -607,7 +607,7 @@ function TouchRouter.prototype.hitTestRectZones(self, ovX, ovY) -- 799
 		i = 0 -- 802
 		while i < #self.ctx.rectZones do -- 802
 			local z = self.ctx.rectZones[i + 1] -- 803
-			if z.rect:containsPoint(pt) then -- 804
+			if z.rect:containsPoint(pt) then -- 803
 				return z -- 805
 			end -- 805
 			i = i + 1 -- 802
@@ -625,15 +625,15 @@ function TouchRouter.prototype.hitTestButtons(self, ovX, ovY) -- 811
 		while i < #self.ctx.buttons do -- 816
 			do -- 816
 				local b = self.ctx.buttons[i + 1] -- 817
-				if b.rect ~= nil then -- 818
-					if b.rect:containsPoint(pt) then -- 819
+				if b.rect ~= nil then -- 817
+					if b.rect:containsPoint(pt) then -- 817
 						return b -- 820
 					end -- 820
 					goto __continue87 -- 822
 				end -- 822
 				local hitR = b.r * 1.12 -- 824
 				local d = hypot(ovX - b.x, ovY - b.y) -- 825
-				if d <= hitR and d < bestDist then -- 826
+				if d <= hitR and d < bestDist then -- 825
 					bestDist = d -- 827
 					best = b -- 828
 				end -- 828
@@ -645,14 +645,14 @@ function TouchRouter.prototype.hitTestButtons(self, ovX, ovY) -- 811
 	return best -- 831
 end -- 811
 function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMouse) -- 834
-	if fromMouse then -- 835
-		if not self.enableMouseCompat or not self.ctx.allowMouseOnOverlay or not self.ctx.overlayActive then -- 836
+	if fromMouse then -- 834
+		if not self.enableMouseCompat or not self.ctx.allowMouseOnOverlay or not self.ctx.overlayActive then -- 834
 			return -- 837
 		end -- 837
 		local vp = self.ctx.viewport -- 839
 		local ov = self:toOverlay(viewX, viewY) -- 840
 		local hitBtn = self:hitTestButtons(ov.x, ov.y) -- 841
-		if hitBtn ~= nil then -- 842
+		if hitBtn ~= nil then -- 841
 			self.qMouseConsumed = true -- 843
 			self.fingers[id] = { -- 844
 				id = id, -- 845
@@ -678,7 +678,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 			) -- 859
 			return -- 860
 		end -- 860
-		if self.enablePortrait and vp.isPortrait and self.ctx.gameplayActive and not self.ctx.modal and not self.ctx.cutsceneBlocking and viewY < vp.deckH and ov.x <= self.ctx.stickZoneMaxX and self.stickFingerId < 0 then -- 862
+		if self.enablePortrait and vp.isPortrait and self.ctx.gameplayActive and not self.ctx.modal and not self.ctx.cutsceneBlocking and viewY < vp.deckH and ov.x <= self.ctx.stickZoneMaxX and self.stickFingerId < 0 then -- 860
 			self.qMouseConsumed = true -- 864
 			self:startStick( -- 865
 				id, -- 865
@@ -694,15 +694,15 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 	local vp = self.ctx.viewport -- 870
 	local ov = self:toOverlay(viewX, viewY) -- 871
 	local portrait = self.enablePortrait and vp.isPortrait -- 872
-	if self.enableMouseCompat then -- 874
+	if self.enableMouseCompat then -- 872
 		self.lastRealTouchClock = self.clockSec -- 875
 	end -- 875
 	self.qHadRealTouch = true -- 877
 	self.qAnyTapBegan = true -- 878
-	if self.ctx.overlayActive then -- 880
+	if self.ctx.overlayActive then -- 878
 		local btn = self:hitTestButtons(ov.x, ov.y) -- 881
-		if btn ~= nil then -- 882
-			if isInstantUiButton(btn.id) then -- 883
+		if btn ~= nil then -- 881
+			if isInstantUiButton(btn.id) then -- 881
 				self.qHadUiTouch = true -- 884
 			else -- 884
 				self.qHadGameplayTouch = true -- 886
@@ -732,10 +732,10 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 			return -- 904
 		end -- 904
 	end -- 904
-	local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = viewX >= 0 and viewX <= vp.stageW and viewY >= 0 and viewY <= vp.stageH}) -- 908
-	if self.ctx.gameplayActive and #self.ctx.rectZones > 0 then -- 911
+	local stage = viewToStage(viewX, viewY, vp) -- 908
+	if self.ctx.gameplayActive and #self.ctx.rectZones > 0 then -- 908
 		local zone = self:hitTestRectZones(ov.x, ov.y) -- 912
-		if zone ~= nil then -- 913
+		if zone ~= nil then -- 912
 			self.qHadUiTouch = true -- 914
 			self.fingers[id] = { -- 915
 				id = id, -- 916
@@ -752,13 +752,13 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 				curOvY = ov.y, -- 927
 				movedDistOv = 0 -- 928
 			} -- 928
-			if zone.id == "pause" then -- 930
+			if zone.id == "pause" then -- 928
 				self.qPausePressed = true -- 931
 				self:vibrate(0.015) -- 932
-			elseif zone.id == "retry" then -- 933
+			elseif zone.id == "retry" then -- 932
 				self.qRetryPressed = true -- 934
 				self:vibrate(0.015) -- 935
-			elseif zone.id == "worldPrompt" then -- 936
+			elseif zone.id == "worldPrompt" then -- 935
 				self:triggerInteractAction(id) -- 937
 			else -- 937
 				self.qZoneTap = zone.id -- 939
@@ -767,7 +767,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 			return -- 942
 		end -- 942
 	end -- 942
-	if self.ctx.modal or not self.ctx.gameplayActive then -- 948
+	if self.ctx.modal or not self.ctx.gameplayActive then -- 942
 		self.qHadUiTouch = true -- 949
 		local ____portrait_26 -- 950
 		if portrait then -- 950
@@ -777,7 +777,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		end -- 950
 		local rPad = ____portrait_26 -- 950
 		local inReloadPad = rPad ~= nil and rPad.rect:containsPoint(Vec2(ov.x, ov.y)) -- 951
-		if self.modalFingerId < 0 and (not portrait or stage.inside or inReloadPad) then -- 952
+		if self.modalFingerId < 0 and (stage.inside or inReloadPad) then -- 951
 			local mapped = inReloadPad and self:mapReloadPadToStage(ov.x, ov.y) or ({x = stage.x, y = stage.y}) -- 953
 			self.modalFingerId = id -- 954
 			self.uiX = mapped.x -- 955
@@ -804,15 +804,15 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		end -- 974
 		return -- 977
 	end -- 977
-	if self.ctx.cutsceneBlocking then -- 981
+	if self.ctx.cutsceneBlocking then -- 977
 		self.qHadUiTouch = true -- 982
-		if self.ctx.inTowerEnd then -- 983
+		if self.ctx.inTowerEnd then -- 982
 			self.qInteractPressed = true -- 984
 			self:vibrate(0.015) -- 985
 		end -- 985
 		return -- 987
 	end -- 987
-	if not self.ctx.overlayActive and not self.ctx.allowAutoGameplayTouch then -- 990
+	if not self.ctx.overlayActive and not self.ctx.allowAutoGameplayTouch then -- 987
 		return -- 991
 	end -- 991
 	self.qHadGameplayTouch = true -- 993
@@ -823,7 +823,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		____portrait_27 = ov.x <= self.ctx.stickZoneMaxX and ov.y <= self.ctx.stickZoneMaxY -- 997
 	end -- 997
 	local inStickZone = ____portrait_27 -- 995
-	if self.stickFingerId < 0 and inStickZone then -- 998
+	if self.stickFingerId < 0 and inStickZone then -- 995
 		self:startStick( -- 999
 			id, -- 999
 			viewX, -- 999
@@ -836,7 +836,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 	end -- 1000
 	local ovH = vp.fullH / math.max(0.25, self.ctx.overlayScale) -- 1003
 	local allowStageShoot = stage.inside and (portrait or ov.y <= ovH - 84) -- 1004
-	if self.ctx.canBottleAim and self.bottleFingerId < 0 and allowStageShoot then -- 1007
+	if self.ctx.canBottleAim and self.bottleFingerId < 0 and allowStageShoot then -- 1004
 		self.bottleFingerId = id -- 1008
 		self.bottleFromDeckButton = false -- 1009
 		self.bottleOriginOvX = ov.x -- 1010
@@ -873,7 +873,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		} -- 1032
 		return -- 1034
 	end -- 1034
-	if self.ctx.canShoot and self.aimCanvasFingerId < 0 and allowStageShoot then -- 1038
+	if self.ctx.canShoot and self.aimCanvasFingerId < 0 and allowStageShoot then -- 1034
 		self.aimCanvasFingerId = id -- 1039
 		self.aimCanvasCancelHover = false -- 1040
 		local assisted = snapPointAim( -- 1041
@@ -909,7 +909,7 @@ function TouchRouter.prototype.startStick(self, id, viewX, viewY, ovX, ovY, from
 	local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1079
 	local ox = self.ctx.stickDefaultX -- 1080
 	local oy = self.ctx.stickDefaultY -- 1081
-	if not self.ctx.stickFixedOrigin then -- 1082
+	if not self.ctx.stickFixedOrigin then -- 1081
 		ox = clamp( -- 1083
 			ovX, -- 1083
 			safeL + r + 14, -- 1083
@@ -955,11 +955,11 @@ function TouchRouter.prototype.startStick(self, id, viewX, viewY, ovX, ovY, from
 	self:updateStickFromOverlay(ovX, ovY) -- 1110
 end -- 1068
 function TouchRouter.prototype.triggerInteractAction(self, id) -- 1113
-	if self.ctx.cartNearby then -- 1114
-		if self.cartGripLatched or self.ctx.cartGripping then -- 1115
+	if self.ctx.cartNearby then -- 1113
+		if self.cartGripLatched or self.ctx.cartGripping then -- 1113
 			self.cartGripLatched = false -- 1116
 			self.cartGripSeenActive = false -- 1117
-			if self.ctx.cartUsesToggle then -- 1118
+			if self.ctx.cartUsesToggle then -- 1117
 				self.qInteractPressed = true -- 1119
 			end -- 1119
 		else -- 1119
@@ -976,72 +976,72 @@ function TouchRouter.prototype.triggerInteractAction(self, id) -- 1113
 end -- 1113
 function TouchRouter.prototype.onButtonPressed(self, btn, id, ovX, ovY, fromMouse) -- 1134
 	local vp = self.ctx.viewport -- 1141
-	if btn.id == "interact" then -- 1142
+	if btn.id == "interact" then -- 1141
 		self:triggerInteractAction(id) -- 1143
-	elseif btn.id == "jump" then -- 1144
-		if self.ctx.childMode and self.ctx.inLowArch then -- 1146
+	elseif btn.id == "jump" then -- 1143
+		if self.ctx.childMode and self.ctx.inLowArch then -- 1143
 			return -- 1147
 		end -- 1147
-		if self.ctx.childMode and self.crouchToggled then -- 1149
+		if self.ctx.childMode and self.crouchToggled then -- 1147
 			self.crouchToggled = false -- 1150
 		end -- 1150
 		self.jumpFingerId = id -- 1152
 		self.qJumpPressed = true -- 1153
-		if not fromMouse then -- 1154
+		if not fromMouse then -- 1153
 			self:vibrate(0.014) -- 1154
 		end -- 1154
-	elseif btn.id == "cover" then -- 1155
-		if self.ctx.childMode then -- 1156
+	elseif btn.id == "cover" then -- 1154
+		if self.ctx.childMode then -- 1154
 			self.slowToggled = not self.slowToggled -- 1157
 		else -- 1157
 			self.coverToggled = not self.coverToggled -- 1159
 			self.coverNearSeen = self.ctx.coverNear -- 1160
 		end -- 1160
-		if not fromMouse then -- 1162
+		if not fromMouse then -- 1160
 			self:vibrate(0.012) -- 1162
 		end -- 1162
-	elseif btn.id == "crouch" then -- 1163
+	elseif btn.id == "crouch" then -- 1162
 		self.crouchToggled = not self.crouchToggled -- 1164
-		if not fromMouse then -- 1165
+		if not fromMouse then -- 1164
 			self:vibrate(0.012) -- 1165
 		end -- 1165
-	elseif btn.id == "artifact" then -- 1166
+	elseif btn.id == "artifact" then -- 1165
 		self.qArtifactPressed = true -- 1167
-		if not fromMouse then -- 1168
+		if not fromMouse then -- 1167
 			self:vibrate(0.02) -- 1168
 		end -- 1168
-	elseif btn.id == "flare" then -- 1169
+	elseif btn.id == "flare" then -- 1168
 		self.qFlarePressed = true -- 1170
-		if not fromMouse then -- 1171
+		if not fromMouse then -- 1170
 			self:vibrate(0.018) -- 1171
 		end -- 1171
-	elseif btn.id == "pause" then -- 1172
+	elseif btn.id == "pause" then -- 1171
 		self.qPausePressed = true -- 1173
-		if not fromMouse then -- 1174
+		if not fromMouse then -- 1173
 			self:vibrate(0.014) -- 1174
 		end -- 1174
-	elseif btn.id == "retry" then -- 1175
+	elseif btn.id == "retry" then -- 1174
 		self.qRetryPressed = true -- 1176
-		if not fromMouse then -- 1177
+		if not fromMouse then -- 1176
 			self:vibrate(0.016) -- 1177
 		end -- 1177
-	elseif btn.id == "mute" then -- 1178
+	elseif btn.id == "mute" then -- 1177
 		self.qMutePressed = true -- 1179
-	elseif btn.id == "fullscreen" then -- 1180
+	elseif btn.id == "fullscreen" then -- 1179
 		self.qFullscreenPressed = true -- 1181
-	elseif btn.id == "nav_up" then -- 1182
+	elseif btn.id == "nav_up" then -- 1181
 		self.qNavUp = true -- 1183
-	elseif btn.id == "nav_down" then -- 1184
+	elseif btn.id == "nav_down" then -- 1183
 		self.qNavDown = true -- 1185
-	elseif btn.id == "nav_left" then -- 1186
+	elseif btn.id == "nav_left" then -- 1185
 		self.qNavLeft = true -- 1187
-	elseif btn.id == "nav_right" then -- 1188
+	elseif btn.id == "nav_right" then -- 1187
 		self.qNavRight = true -- 1189
-	elseif btn.id == "nav_confirm" then -- 1190
+	elseif btn.id == "nav_confirm" then -- 1189
 		self.qNavConfirm = true -- 1191
-	elseif btn.id == "nav_back" then -- 1192
+	elseif btn.id == "nav_back" then -- 1191
 		self.qNavBack = true -- 1193
-	elseif btn.id == "fire" then -- 1194
+	elseif btn.id == "fire" then -- 1193
 		self.fireFingerId = id -- 1195
 		self.fireStickDragging = false -- 1196
 		self.fireOriginX = btn.x -- 1197
@@ -1062,10 +1062,10 @@ function TouchRouter.prototype.onButtonPressed(self, btn, id, ovX, ovY, fromMous
 		self.aimX = smart.x -- 1212
 		self.aimY = smart.y -- 1213
 		self.hasAim = true -- 1214
-		if not fromMouse then -- 1215
+		if not fromMouse then -- 1214
 			self:vibrate(0.012) -- 1215
 		end -- 1215
-	elseif btn.id == "bottle" then -- 1216
+	elseif btn.id == "bottle" then -- 1215
 		self.bottleFingerId = id -- 1217
 		self.bottleFromDeckButton = self.enablePortrait and vp.isPortrait -- 1218
 		self.bottleOriginOvX = btn.x -- 1219
@@ -1085,7 +1085,7 @@ function TouchRouter.prototype.onButtonPressed(self, btn, id, ovX, ovY, fromMous
 			math.max(40, vp.stageH - 48) -- 1226
 		) -- 1226
 		self.hasAim = true -- 1227
-		if not fromMouse then -- 1228
+		if not fromMouse then -- 1227
 			self:vibrate(0.015) -- 1228
 		end -- 1228
 	end -- 1228
@@ -1096,7 +1096,7 @@ function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1232
 	local dx = ovX - self.stickOriginX -- 1235
 	local dy = ovY - self.stickOriginY -- 1236
 	local dist = hypot(dx, dy) -- 1237
-	if not self.ctx.stickFixedOrigin and dist > maxR * 1.12 then -- 1240
+	if not self.ctx.stickFixedOrigin and dist > maxR * 1.12 then -- 1237
 		local vp = self.ctx.viewport -- 1241
 		local safeL = vp.safe.left / math.max(0.25, self.ctx.overlayScale) -- 1242
 		local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1243
@@ -1117,7 +1117,7 @@ function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1232
 		dy = ovY - self.stickOriginY -- 1258
 		dist = hypot(dx, dy) -- 1259
 	end -- 1259
-	if dist <= 0.001 then -- 1262
+	if dist <= 0.001 then -- 1259
 		self.stickKnobX = self.stickOriginX -- 1263
 		self.stickKnobY = self.stickOriginY -- 1264
 		self.stickMoveX = 0 -- 1265
@@ -1128,7 +1128,7 @@ function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1232
 	local clamped = math.min(dist, maxR) -- 1270
 	self.stickKnobX = self.stickOriginX + dx / dist * clamped -- 1271
 	self.stickKnobY = self.stickOriginY + dy / dist * clamped -- 1272
-	if dist < dead then -- 1274
+	if dist < dead then -- 1272
 		self.stickMoveX = 0 -- 1275
 		self.stickMoveY = 0 -- 1276
 		self.stickSlow = false -- 1277
@@ -1139,12 +1139,12 @@ function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1232
 	local absNx = math.abs(nx) -- 1282
 	local absNy = math.abs(ny) -- 1283
 	self.stickMoveX = absNx >= 0.22 and (nx > 0 and 1 or -1) or 0 -- 1285
-	if self.ctx.allowDepth then -- 1286
-		if absNx < 0.22 then -- 1288
+	if self.ctx.allowDepth then -- 1285
+		if absNx < 0.22 then -- 1285
 			self.stickMoveY = absNy >= 0.3 and (ny > 0 and -1 or 1) or 0 -- 1289
 		else -- 1289
 			local ratio = absNy / absNx -- 1291
-			if self.stickMoveY ~= 0 then -- 1292
+			if self.stickMoveY ~= 0 then -- 1291
 				self.stickMoveY = absNy >= 0.34 and ratio >= 0.48 and (ny > 0 and -1 or 1) or 0 -- 1293
 			else -- 1293
 				self.stickMoveY = absNy >= 0.44 and ratio >= 0.62 and (ny > 0 and -1 or 1) or 0 -- 1295
@@ -1158,11 +1158,11 @@ function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1232
 end -- 1232
 function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMouse) -- 1306
 	local f = self.fingers[id] -- 1307
-	if f == nil then -- 1308
+	if f == nil then -- 1307
 		return -- 1309
 	end -- 1309
-	if self.enableMouseCompat then -- 1311
-		if not fromMouse then -- 1312
+	if self.enableMouseCompat then -- 1309
+		if not fromMouse then -- 1309
 			self.lastRealTouchClock = self.clockSec -- 1313
 		else -- 1313
 			self.qMouseConsumed = true -- 1315
@@ -1176,28 +1176,28 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 	f.curViewY = viewY -- 1323
 	f.curOvX = ov.x -- 1324
 	f.curOvY = ov.y -- 1325
-	if f.kind == "modal" and self.modalFingerId == id then -- 1327
-		if f.mappedReloadPad == true then -- 1328
+	if f.kind == "modal" and self.modalFingerId == id then -- 1325
+		if f.mappedReloadPad == true then -- 1325
 			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1329
 			self.uiX = mapped.x -- 1330
 			self.uiY = mapped.y -- 1331
 		else -- 1331
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1333
+			local stage = viewToStage(viewX, viewY, vp) -- 1333
 			self.uiX = stage.x -- 1334
 			self.uiY = stage.y -- 1335
 		end -- 1335
 		return -- 1337
 	end -- 1337
-	if f.kind == "stick" and self.stickFingerId == id then -- 1340
+	if f.kind == "stick" and self.stickFingerId == id then -- 1337
 		self:updateStickFromOverlay(ov.x, ov.y) -- 1341
 		return -- 1342
 	end -- 1342
-	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1345
-		local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1346
+	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1342
+		local stage = viewToStage(viewX, viewY, vp) -- 1346
 		local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1347
 		local inCancelRing = f.movedDistOv >= 10 and hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1348
 		self.aimCanvasCancelHover = inCancelRing or portrait and not stage.inside -- 1349
-		if not self.aimCanvasCancelHover then -- 1350
+		if not self.aimCanvasCancelHover then -- 1349
 			local assisted = snapPointAim( -- 1351
 				clamp( -- 1352
 					stage.x, -- 1352
@@ -1219,7 +1219,7 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 		end -- 1360
 		return -- 1362
 	end -- 1362
-	if f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1365
+	if f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1362
 		local maxR = FIRE_STICK_MAX_R_OV * self.settings.touchScale -- 1366
 		local dx = ov.x - self.fireOriginX -- 1367
 		local dy = ov.y - self.fireOriginY -- 1368
@@ -1227,12 +1227,12 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 		local clamped = math.min(dist, maxR) -- 1370
 		self.fireKnobX = dist > 0.001 and self.fireOriginX + dx / dist * clamped or self.fireOriginX -- 1371
 		self.fireKnobY = dist > 0.001 and self.fireOriginY + dy / dist * clamped or self.fireOriginY -- 1372
-		if dist >= FIRE_STICK_DRAG_THRESHOLD_OV * self.settings.touchScale then -- 1373
+		if dist >= FIRE_STICK_DRAG_THRESHOLD_OV * self.settings.touchScale then -- 1372
 			self.fireStickDragging = true -- 1374
 			f.firedOnDrag = true -- 1375
 			local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1376
 			self.fireCancelHover = hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1377
-			if not self.fireCancelHover then -- 1378
+			if not self.fireCancelHover then -- 1377
 				local pt = snapConeAim( -- 1379
 					self.ctx.playerScreenX, -- 1380
 					self.ctx.playerScreenY, -- 1381
@@ -1253,15 +1253,15 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 		end -- 1395
 		return -- 1397
 	end -- 1397
-	if f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1400
+	if f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1397
 		self.bottleFingerOvX = ov.x -- 1401
 		self.bottleFingerOvY = ov.y -- 1402
 		local cancel = self.ctx.bottleCancelCenter -- 1403
 		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1404
 		self.bottleCancelHover = dCancel <= cancel.r -- 1405
-		if not self.bottleCancelHover then -- 1406
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1407
-			if portrait and self.bottleFromDeckButton then -- 1410
+		if not self.bottleCancelHover then -- 1405
+			local stage = viewToStage(viewX, viewY, vp) -- 1407
+			if portrait and self.bottleFromDeckButton then -- 1407
 				local dx = ov.x - self.bottleOriginOvX -- 1411
 				local dy = ov.y - self.bottleOriginOvY -- 1412
 				local dir = self.ctx.playerFacing < 0 and -1 or 1 -- 1413
@@ -1294,11 +1294,11 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 end -- 1306
 function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMouse) -- 1426
 	local f = self.fingers[id] -- 1427
-	if f == nil then -- 1428
+	if f == nil then -- 1427
 		return -- 1429
 	end -- 1429
-	if self.enableMouseCompat then -- 1431
-		if not fromMouse then -- 1432
+	if self.enableMouseCompat then -- 1429
+		if not fromMouse then -- 1429
 			self.lastRealTouchClock = self.clockSec -- 1433
 		else -- 1433
 			self.qMouseConsumed = true -- 1435
@@ -1307,13 +1307,13 @@ function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMous
 	local vp = self.ctx.viewport -- 1438
 	local portrait = self.enablePortrait and vp.isPortrait -- 1439
 	local ov = self:toOverlay(viewX, viewY) -- 1440
-	if f.kind == "modal" and self.modalFingerId == id then -- 1441
-		if f.mappedReloadPad == true then -- 1442
+	if f.kind == "modal" and self.modalFingerId == id then -- 1440
+		if f.mappedReloadPad == true then -- 1440
 			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1443
 			self.uiX = mapped.x -- 1444
 			self.uiY = mapped.y -- 1445
 		else -- 1445
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1447
+			local stage = viewToStage(viewX, viewY, vp) -- 1447
 			self.uiX = stage.x -- 1448
 			self.uiY = stage.y -- 1449
 		end -- 1449
@@ -1323,30 +1323,30 @@ function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMous
 		__TS__Delete(self.fingers, id) -- 1454
 		return -- 1455
 	end -- 1455
-	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1458
-		if self.ctx.canShoot and not self.aimCanvasCancelHover then -- 1459
+	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1455
+		if self.ctx.canShoot and not self.aimCanvasCancelHover then -- 1455
 			self.qFirePressed = true -- 1460
-			if not fromMouse then -- 1461
+			if not fromMouse then -- 1460
 				self:vibrate(0.016) -- 1461
 			end -- 1461
-		elseif self.aimCanvasCancelHover and not fromMouse then -- 1462
+		elseif self.aimCanvasCancelHover and not fromMouse then -- 1461
 			self:vibrate(0.01) -- 1463
 		end -- 1463
-	elseif f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1465
-		if self.ctx.canShoot and not self.fireCancelHover then -- 1466
+	elseif f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1463
+		if self.ctx.canShoot and not self.fireCancelHover then -- 1463
 			self.qFirePressed = true -- 1467
-			if not fromMouse then -- 1468
+			if not fromMouse then -- 1467
 				self:vibrate(0.016) -- 1468
 			end -- 1468
-		elseif self.fireCancelHover and not fromMouse then -- 1469
+		elseif self.fireCancelHover and not fromMouse then -- 1468
 			self:vibrate(0.01) -- 1470
 		end -- 1470
-	elseif f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1472
+	elseif f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1470
 		local cancel = self.ctx.bottleCancelCenter -- 1473
 		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1474
-		if dCancel <= cancel.r then -- 1475
+		if dCancel <= cancel.r then -- 1474
 			self.qBottleCanceled = true -- 1476
-			if not fromMouse then -- 1477
+			if not fromMouse then -- 1476
 				self:vibrate(0.012) -- 1477
 			end -- 1477
 		end -- 1477

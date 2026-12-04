@@ -11,6 +11,7 @@ import {
     GamepadLayout,
     InputMode,
     InputModePref,
+    StageAspectMode,
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     VOLUME_STEPS,
@@ -22,6 +23,7 @@ export {
     GamepadLayout,
     InputMode,
     InputModePref,
+    StageAspectMode,
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     VOLUME_STEPS,
@@ -100,6 +102,7 @@ export function defaultControlSettings(): ControlSettings {
         winHeight: 0,
         muted: false,
         assistHints: true,
+        aspectMode: "standard16x9",
     };
 }
 
@@ -168,6 +171,8 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             out.muted = readBool(v, out.muted);
         } else if (k === "assistHints") {
             out.assistHints = readBool(v, out.assistHints);
+        } else if (k === "aspectMode") {
+            if (v === "standard16x9" || v === "fill") out.aspectMode = v;
         }
     }
 }
@@ -231,7 +236,8 @@ export function saveControlSettings(s: ControlSettings): void {
             + "winWidth=" + Math.round(s.winWidth) + "\n"
             + "winHeight=" + Math.round(s.winHeight) + "\n"
             + "muted=" + (s.muted ? "1" : "0") + "\n"
-            + "assistHints=" + (s.assistHints ? "1" : "0") + "\n";
+            + "assistHints=" + (s.assistHints ? "1" : "0") + "\n"
+            + "aspectMode=" + s.aspectMode + "\n";
         const tmp = target + ".tmp";
         if (Content.isdir(tmp) || Content.isdir(target)) return;
         // 若临时件是仅有的配置，先恢复旧内容，再复用该路径。
@@ -291,6 +297,10 @@ export function inputModeLabelOf(mode: InputMode): string {
 
 export function layoutLabelOf(layout: GamepadLayout): string {
     return layout === "nintendo" ? "日系 B确认" : "标准 A确认";
+}
+
+export function aspectModeLabelOf(mode: StageAspectMode): string {
+    return mode === "fill" ? "铺满全屏" : "标准 16:9";
 }
 
 export function opacityLabelOf(opacity: number): string {

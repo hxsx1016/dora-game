@@ -953,17 +953,20 @@ export class SceneFxSystem {
         fillRadialGlow(bgGlow, moonX, moonY, artH * 0.22 * moonPulse, artH * 0.22 * moonPulse,
             Color(176, 206, 232, Math.round(42 * moonPulse)), Color(24, 38, 60, 0), 20);
 
-        // 2. 夜空缓行轻云与山谷深处流动夜雾
-        const cloudX = ((time * 9) % (w + 540)) - 270;
-        backdropArt.tryPlace("ink_mist_curve", "title_cloud_a", w - cloudX, oy + artH * 0.84, 540, 82, {
+        // 2. 夜空缓行轻云与山谷深处流动夜雾（按 artH/720 等比缩放适配高 DPI）
+        const px = Math.max(0.5, artH / 720);
+        const cloudW = 540 * px;
+        const cloudX = ((time * 9 * px) % (w + cloudW)) - cloudW * 0.5;
+        backdropArt.tryPlace("ink_mist_curve", "title_cloud_a", w - cloudX, oy + artH * 0.84, cloudW, 82 * px, {
             color: Color(86, 108, 138, 255), opacity: 0.16, layer: 4,
         });
-        const mist1 = ((time * 13) % (w + 680)) - 340;
-        const mist2 = ((time * 8 + w * 0.45) % (w + 680)) - 340;
-        backdropArt.tryPlace("ink_mist_curve", "title_valley_mist_1", w - mist1, oy + artH * 0.42, 680, 136, {
+        const mistW = 680 * px;
+        const mist1 = ((time * 13 * px) % (w + mistW)) - mistW * 0.5;
+        const mist2 = ((time * 8 * px + w * 0.45) % (w + mistW)) - mistW * 0.5;
+        backdropArt.tryPlace("ink_mist_curve", "title_valley_mist_1", w - mist1, oy + artH * 0.42, mistW, 136 * px, {
             color: Color(74, 96, 126, 255), opacity: 0.22, layer: 4,
         });
-        backdropArt.tryPlace("ink_mist_curve", "title_valley_mist_2", w - mist2, oy + artH * 0.52, 600, 116, {
+        backdropArt.tryPlace("ink_mist_curve", "title_valley_mist_2", w - mist2, oy + artH * 0.52, 600 * px, 116 * px, {
             color: Color(62, 82, 110, 255), opacity: 0.16, layer: 4, facing: -1,
         });
 
@@ -984,13 +987,13 @@ export class SceneFxSystem {
         // 4. 标题界面微浮灰烬与月光尘埃（42 粒轻盈掠过，左暗区不抢文字可读性；保留 title.png 原生板车红布不重影）
         for (let i = 0; i < 42; i++) {
             const speed = 0.014 + (i % 5) * 0.005;
-            const px = (1 - ((hash01(i * 17.3) + time * speed * (0.7 + wind * 0.5)) % 1)) * w;
+            const pxPos = (1 - ((hash01(i * 17.3) + time * speed * (0.7 + wind * 0.5)) % 1)) * w;
             const py = ((hash01(i * 31.1) + time * (0.012 + (i % 3) * 0.006)) % 1) * h;
             const tw = 0.45 + 0.55 * Math.sin(time * 2.1 + i * 1.4);
-            const isWarm = i % 3 === 0 && px > w * 0.45;
+            const isWarm = i % 3 === 0 && pxPos > w * 0.45;
             const col = isWarm ? PALETTE.amberCore : PALETTE.jadeMist;
-            const r = 1.0 + (i % 3) * 0.55;
-            fgGlow.drawDot(Vec2(px, py), r, toColor(col, (isWarm ? 132 : 76) * tw));
+            const r = (1.0 + (i % 3) * 0.55) * px;
+            fgGlow.drawDot(Vec2(pxPos, py), r, toColor(col, (isWarm ? 132 : 76) * tw));
         }
     }
 }

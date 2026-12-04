@@ -124,7 +124,7 @@ export class StageRenderer {
         // 严格将 640×360 暗黑像素底图的底部石基顶线（约 25% 高度）锚死在 2.5D 路面后缘，
         // 消除背景漂浮与人物在画布上打滑的错位感。
         const backRoadY = cam.sy(0, p.room.depth !== undefined ? p.room.depth.max : 0);
-        const artW = Math.max(w, h * 16 / 9) * 1.10;
+        const artW = Math.max(w * 1.08, (h * 16 / 9) * 1.10);
         const artH = artW * 9 / 16;
         const artY = Math.min(0, Math.max(h - artH, backRoadY - artH * 0.25));
         if (assets.tryPlace(farSlot, "scene", w * (0.5 - progress * 0.08), artY, artW, artH)) {
