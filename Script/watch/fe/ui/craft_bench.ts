@@ -219,6 +219,67 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         this.pendingSimInput = sim;
     }
 
+    getSelectedIndex(): number {
+        return this.selectedIdx;
+    }
+
+    /** 竖屏掌机台下屏点击配方卡：首次预选并高亮确认，再点同卡或点击确认按钮才扣料打造。 */
+    selectCardFromTouch(p: Play, idx: number): boolean {
+        const bench = this.lastSnapshotBench;
+        if (bench === undefined || !bench.active || idx < 0 || idx >= bench.recipes.length) {
+            return false;
+        }
+        if (this.touchArmedIdx === idx && this.selectedIdx === idx) {
+            return this.confirmSelectedFromTouch(p);
+        }
+        this.selectedIdx = idx;
+        this.touchArmedIdx = idx;
+        return false;
+    }
+
+    /** 竖屏掌机台下屏确认按钮：对当前选中配方提交打造或切换已制佩铳。 */
+    confirmSelectedFromTouch(p: Play): boolean {
+        const bench = this.lastSnapshotBench;
+        if (bench === undefined || !bench.active || this.handoverRemaining > 0.05) {
+            return false;
+        }
+        const recipe = bench.recipes[this.selectedIdx];
+        if (recipe === undefined) {
+            return false;
+        }
+        this.touchArmedIdx = -1;
+        if (recipe.crafted) {
+            if (bench.equippedWeapon !== recipe.id) {
+                return this.submitIntent(p, { kind: "craftEquip", weaponId: recipe.id });
+            }
+            return false;
+        }
+        if (this.pendingRecipeId === recipe.id) {
+            return false;
+        }
+        const missing = collectMissingMaterials(recipe, bench.inventory);
+        if (missing.length > 0) {
+            this.missingList = missing;
+            this.missingFlashT = 0.55;
+            return false;
+        }
+        this.missingList = [];
+        this.missingFlashT = 0;
+        this.pendingRecipeId = recipe.id;
+        this.pendingFirstCraftAtSubmit = !bench.firstCraftDone;
+        this.requestSeq += 1;
+        const requestId = "craft:touch:" + recipe.id + ":" + this.requestSeq;
+        const accepted = this.submitIntent(p, {
+            kind: "craftSubmit",
+            requestId,
+            recipeId: recipe.id,
+        });
+        if (!accepted) {
+            this.pendingRecipeId = "";
+        }
+        return accepted;
+    }
+
     getState(): CraftBenchDebugState {
         const inv: Record<string, number> = {};
         const craftedIds: string[] = [];

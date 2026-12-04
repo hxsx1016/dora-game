@@ -440,14 +440,24 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             drawDiamond(padInkDraw, w * 0.5, deckH, 5, 5, toColor(PALETTE.rouge, 220), 0.9, toColor(PALETTE.silkLine, 180));
 
             const footY = Math.max(safeB + 14, 16);
-            const inOverlayModal = lastPlay !== undefined && (lastPlay.reloadOpen || lastPlay.craftBench.active);
-            const hint = inOverlayModal
-                ? "直接在上屏点按或一笔划连"
-                : (!ctx.gameplayActive || (lastPlay !== undefined && lastPlay.paused)
-                    ? "可点上屏菜单或用下方导航键"
-                    : (ctx.childMode
-                        ? "左摇杆内圈轻步 · 蹲伏/轻步点按切换"
-                        : "左摇杆走位 · 点上屏或拖「开火」瞄射"));
+            let hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射";
+            if (!ctx.gameplayActive || (lastPlay !== undefined && lastPlay.paused)) {
+                hint = "可点上屏菜单或用下方导航键";
+            } else if (lastPlay !== undefined && lastPlay.reloadOpen) {
+                hint = "单指一笔滑连九宫格至「终」 · 可重画或收起";
+            } else if (lastPlay !== undefined && lastPlay.craftBench.active) {
+                hint = "点选下方兵器方案预看 · 再点「确认打造」";
+            } else if (lastPlay !== undefined && lastPlay.escortFailed) {
+                hint = "折返山道 · 选择重整再赴或返回标题";
+            } else if (lastPlay !== undefined && lastPlay.talentModalActive) {
+                hint = "轻触下方军筹卡直接落印 · 或点「收束」观察地形";
+            } else if (ctx.modal) {
+                hint = "行军札记阅览中 · 点下方「合卷返回」";
+            } else if (lastPlay !== undefined && lastPlay.phase === "gate-wait") {
+                hint = "按住「牵手」不放 · 护小满过城门";
+            } else if (ctx.childMode) {
+                hint = "左摇杆内圈轻步 · 右手蹲伏/跳跃/直接拖屏投瓶";
+            }
             texts.put("xs", hint, w * 0.5, footY, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.8, 0.78, 0.06);
         }
     },

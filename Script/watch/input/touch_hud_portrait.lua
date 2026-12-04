@@ -509,22 +509,38 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 				toColor(PALETTE.silkLine, 180) -- 440
 			) -- 440
 			local footY = math.max(safeB + 14, 16) -- 442
-			local inOverlayModal = lastPlay ~= nil and (lastPlay.reloadOpen or lastPlay.craftBench.active) -- 443
-			local hint = inOverlayModal and "直接在上屏点按或一笔划连" or ((not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused) and "可点上屏菜单或用下方导航键" or (ctx.childMode and "左摇杆内圈轻步 · 蹲伏/轻步点按切换" or "左摇杆走位 · 点上屏或拖「开火」瞄射")) -- 444
-			texts:put( -- 451
-				"xs", -- 451
-				hint, -- 451
-				w * 0.5, -- 451
-				footY, -- 451
-				toColor(PALETTE.textDim), -- 451
-				0.5, -- 451
-				0.5, -- 451
-				"Center", -- 451
-				0.8, -- 451
-				0.78, -- 451
-				0.06 -- 451
-			) -- 451
-		end -- 451
+			local hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射" -- 443
+			if not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused then -- 444
+				hint = "可点上屏菜单或用下方导航键" -- 445
+			elseif lastPlay ~= nil and lastPlay.reloadOpen then -- 446
+				hint = "单指一笔滑连九宫格至「终」 · 可重画或收起" -- 447
+			elseif lastPlay ~= nil and lastPlay.craftBench.active then -- 448
+				hint = "点选下方兵器方案预看 · 再点「确认打造」" -- 449
+			elseif lastPlay ~= nil and lastPlay.escortFailed then -- 450
+				hint = "折返山道 · 选择重整再赴或返回标题" -- 451
+			elseif lastPlay ~= nil and lastPlay.talentModalActive then -- 452
+				hint = "轻触下方军筹卡直接落印 · 或点「收束」观察地形" -- 453
+			elseif ctx.modal then -- 454
+				hint = "行军札记阅览中 · 点下方「合卷返回」" -- 455
+			elseif lastPlay ~= nil and lastPlay.phase == "gate-wait" then -- 456
+				hint = "按住「牵手」不放 · 护小满过城门" -- 457
+			elseif ctx.childMode then -- 458
+				hint = "左摇杆内圈轻步 · 右手蹲伏/跳跃/直接拖屏投瓶" -- 459
+			end -- 459
+			texts:put( -- 461
+				"xs", -- 461
+				hint, -- 461
+				w * 0.5, -- 461
+				footY, -- 461
+				toColor(PALETTE.textDim), -- 461
+				0.5, -- 461
+				0.5, -- 461
+				"Center", -- 461
+				0.8, -- 461
+				0.78, -- 461
+				0.06 -- 461
+			) -- 461
+		end -- 461
 	end -- 410
 } -- 410
 return ____exports -- 410

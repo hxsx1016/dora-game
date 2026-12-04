@@ -273,6 +273,31 @@ export class WatchFrontend {
         return this.plugins;
     }
 
+    /** 返回 3×3 换弹盘当前逻辑中心与格距（供竖屏下屏大九宫格映射坐标）。 */
+    getReloadWheelLayout(): { panelCenterX: number; panelCenterY: number; cellStep: number } | undefined {
+        const pl = this.getPlugin("fe-02-reload-wheel") as { getState?: () => { panelCenterX: number; panelCenterY: number; cellStep: number } } | undefined;
+        if (pl === undefined || pl.getState === undefined) {
+            return undefined;
+        }
+        const st = pl.getState();
+        return { panelCenterX: st.panelCenterX, panelCenterY: st.panelCenterY, cellStep: st.cellStep };
+    }
+
+    getCraftBenchSelectedIndex(): number {
+        const pl = this.getPlugin("fe-02-craft-bench") as { getSelectedIndex?: () => number } | undefined;
+        return pl !== undefined && pl.getSelectedIndex !== undefined ? pl.getSelectedIndex() : 0;
+    }
+
+    selectCraftBenchCardFromTouch(p: Play, idx: number): boolean {
+        const pl = this.getPlugin("fe-02-craft-bench") as { selectCardFromTouch?: (play: Play, i: number) => boolean } | undefined;
+        return pl !== undefined && pl.selectCardFromTouch !== undefined ? pl.selectCardFromTouch(p, idx) : false;
+    }
+
+    confirmCraftBenchFromTouch(p: Play): boolean {
+        const pl = this.getPlugin("fe-02-craft-bench") as { confirmSelectedFromTouch?: (play: Play) => boolean } | undefined;
+        return pl !== undefined && pl.confirmSelectedFromTouch !== undefined ? pl.confirmSelectedFromTouch(p) : false;
+    }
+
     /**
      * 零侵入同步调试钩子：
      * app.ts 在构造 WatchFrontend 之后才初始化 package.loaded["watch.fe"]，

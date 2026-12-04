@@ -172,6 +172,8 @@ export interface TargetFrameSync {
     ledgerOpen?: boolean;
     ledgerBox?: Rect.Type;
     talentToggleBox?: Rect.Type;
+    reloadWheelLayout?: { panelCenterX: number; panelCenterY: number; cellStep: number };
+    craftSelectedIdx?: number;
     storyTalentBoxes: Rect.Type[];
     dt: number;
 }

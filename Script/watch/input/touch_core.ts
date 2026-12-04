@@ -109,6 +109,15 @@ export interface TouchFrameContext {
     rectZones: TouchRectZone[];
     bottleCancelCenter: { x: number; y: number; r: number };
     fireCancelCenter?: { x: number; y: number; r: number };
+    portraitReloadPad?: {
+        cx: number;
+        cy: number;
+        step: number;
+        wheelCx: number;
+        wheelCy: number;
+        wheelStep: number;
+        rect: Rect.Type;
+    };
 }
 
 export interface TouchStickVisual {
@@ -215,12 +224,13 @@ interface FingerState {
     curOvY: number;
     movedDistOv: number;
     firedOnDrag?: boolean;
+    mappedReloadPad?: boolean;
 }
 
 const STICK_DEAD_RATIO = 0.18;
 const FIRE_STICK_DRAG_THRESHOLD_OV = 16;
 const FIRE_STICK_MAX_R_OV = 54;
-const BOTTLE_AIM_Y_OFFSET_UI = 52;
+const BOTTLE_AIM_Y_OFFSET_UI = 12;
 const SYNTHETIC_MOUSE_COOLDOWN_SEC = 0.25;
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -312,6 +322,7 @@ export class TouchRouter {
     private fireKnobX = 1110;
     private fireKnobY = 154;
     private bottleFingerId = -1;
+    private bottleFromDeckButton = false;
     private bottleOriginOvX = 0;
     private bottleOriginOvY = 0;
     private bottleCancelHover = false;
@@ -602,6 +613,7 @@ export class TouchRouter {
         }
         if (this.bottleFingerId === id) {
             this.bottleFingerId = -1;
+            this.bottleFromDeckButton = false;
             this.bottleCancelHover = false;
         }
         if (this.aimCanvasFingerId === id) {
@@ -766,6 +778,19 @@ export class TouchRouter {
         return snap;
     }
 
+    private mapReloadPadToStage(ovX: number, ovY: number): { x: number; y: number } {
+        const pad = this.ctx.portraitReloadPad;
+        const vp = this.ctx.viewport;
+        if (pad === undefined) {
+            return { x: vp.stageW * 0.5, y: vp.stageH * 0.5 };
+        }
+        const nx = (ovX - pad.cx) / Math.max(1, pad.step);
+        const ny = (ovY - pad.cy) / Math.max(1, pad.step);
+        const uiX = pad.wheelCx + nx * pad.wheelStep;
+        const uiY = (pad.wheelCy - 6) + ny * pad.wheelStep;
+        return { x: uiX * vp.uiScale, y: uiY * vp.uiScale };
+    }
+
     private toOverlay(viewX: number, viewY: number): { x: number; y: number } {
         const sc = Math.max(0.25, this.ctx.overlayScale);
         return { x: viewX / sc, y: viewY / sc };
@@ -919,14 +944,18 @@ export class TouchRouter {
         }
 
         // 2c. 模态界面（标题 / 选章 / 说明 / 暂停 / 3×3 换弹盘 / 工台 / 折笺 / 折戟小结）：统一单指舞台 UI 指针
+        // 竖屏换弹盘开启时，允许直接划动下半屏大九宫格并线性映射至上屏换弹盘逻辑坐标
         if (this.ctx.modal || !this.ctx.gameplayActive) {
             this.qHadUiTouch = true;
-            if (this.modalFingerId < 0 && (!portrait || stage.inside)) {
+            const rPad = portrait ? this.ctx.portraitReloadPad : undefined;
+            const inReloadPad = rPad !== undefined && rPad.rect.containsPoint(Vec2(ov.x, ov.y));
+            if (this.modalFingerId < 0 && (!portrait || stage.inside || inReloadPad)) {
+                const mapped = inReloadPad ? this.mapReloadPadToStage(ov.x, ov.y) : { x: stage.x, y: stage.y };
                 this.modalFingerId = id;
-                this.uiX = stage.x;
-                this.uiY = stage.y;
-                this.uiPrevX = stage.x;
-                this.uiPrevY = stage.y;
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+                this.uiPrevX = mapped.x;
+                this.uiPrevY = mapped.y;
                 this.uiHeld = true;
                 this.uiPressedQueue = true;
                 this.fingers[id] = {
@@ -942,6 +971,7 @@ export class TouchRouter {
                     curOvX: ov.x,
                     curOvY: ov.y,
                     movedDistOv: 0,
+                    mappedReloadPad: inReloadPad,
                 };
             }
             return;
@@ -970,9 +1000,41 @@ export class TouchRouter {
             return;
         }
 
-        // 右半屏舞台：按下先预览准星并吸附敌兵（不盲射走火），拖动可精瞄，松手开火（拖入取消圈或竖屏拖出上屏则放弃）
         const ovH = vp.fullH / Math.max(0.25, this.ctx.overlayScale);
         const allowStageShoot = stage.inside && (portrait || ov.y <= ovH - 84);
+
+        // 空村小满持瓶时：支持直接按住/拖动舞台画面精准抛物线瞄准（零右手跨屏遮挡视线）
+        if (this.ctx.canBottleAim && this.bottleFingerId < 0 && allowStageShoot) {
+            this.bottleFingerId = id;
+            this.bottleFromDeckButton = false;
+            this.bottleOriginOvX = ov.x;
+            this.bottleOriginOvY = ov.y;
+            this.bottleCancelHover = false;
+            this.bottleFingerOvX = ov.x;
+            this.bottleFingerOvY = ov.y;
+            this.aimX = clamp(stage.x, 16, Math.max(32, vp.stageW - 16));
+            this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 20));
+            this.hasAim = true;
+            this.vibrate(0.014);
+            this.fingers[id] = {
+                id,
+                fromMouse: false,
+                kind: "btn",
+                btnId: "bottle",
+                startViewX: viewX,
+                startViewY: viewY,
+                curViewX: viewX,
+                curViewY: viewY,
+                startOvX: ov.x,
+                startOvY: ov.y,
+                curOvX: ov.x,
+                curOvY: ov.y,
+                movedDistOv: 0,
+            };
+            return;
+        }
+
+        // 右半屏舞台：按下先预览准星并吸附敌兵（不盲射走火），拖动可精瞄，松手开火（拖入取消圈或竖屏拖出上屏则放弃）
         if (this.ctx.canShoot && this.aimCanvasFingerId < 0 && allowStageShoot) {
             this.aimCanvasFingerId = id;
             this.aimCanvasCancelHover = false;
@@ -1153,6 +1215,7 @@ export class TouchRouter {
             if (!fromMouse) this.vibrate(0.012);
         } else if (btn.id === "bottle") {
             this.bottleFingerId = id;
+            this.bottleFromDeckButton = this.enablePortrait && vp.isPortrait;
             this.bottleOriginOvX = btn.x;
             this.bottleOriginOvY = btn.y;
             this.bottleCancelHover = false;
@@ -1262,9 +1325,15 @@ export class TouchRouter {
         f.curOvY = ov.y;
 
         if (f.kind === "modal" && this.modalFingerId === id) {
-            const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-            this.uiX = stage.x;
-            this.uiY = stage.y;
+            if (f.mappedReloadPad === true) {
+                const mapped = this.mapReloadPadToStage(ov.x, ov.y);
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+            } else {
+                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                this.uiX = stage.x;
+                this.uiY = stage.y;
+            }
             return;
         }
 
@@ -1336,7 +1405,9 @@ export class TouchRouter {
             this.bottleCancelHover = dCancel <= cancel.r;
             if (!this.bottleCancelHover) {
                 const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-                if (portrait && !stage.inside) {
+                // 竖屏从下屏「投瓶」钮起拖时全程保持连续相对增量（跨上下屏边界不再坐标跳变）；
+                // 直接在上屏拖瞄或横屏拖瞄则跟手落在指尖上方 12px（消除 52px 3D 透视纵深漂移）
+                if (portrait && this.bottleFromDeckButton) {
                     const dx = ov.x - this.bottleOriginOvX;
                     const dy = ov.y - this.bottleOriginOvY;
                     const dir = this.ctx.playerFacing < 0 ? -1 : 1;
@@ -1345,7 +1416,7 @@ export class TouchRouter {
                     this.aimY = clamp(this.ctx.playerScreenY + dy * 1.4, 16, Math.max(32, vp.stageH - 16));
                 } else {
                     this.aimX = clamp(stage.x, 16, Math.max(32, vp.stageW - 16));
-                    this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 28));
+                    this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 20));
                 }
                 this.hasAim = true;
             }
@@ -1368,9 +1439,15 @@ export class TouchRouter {
         const portrait = this.enablePortrait && vp.isPortrait;
         const ov = this.toOverlay(viewX, viewY);
         if (f.kind === "modal" && this.modalFingerId === id) {
-            const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-            this.uiX = stage.x;
-            this.uiY = stage.y;
+            if (f.mappedReloadPad === true) {
+                const mapped = this.mapReloadPadToStage(ov.x, ov.y);
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+            } else {
+                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                this.uiX = stage.x;
+                this.uiY = stage.y;
+            }
             this.uiHeld = false;
             this.uiReleasedQueue = true;
             this.modalFingerId = -1;

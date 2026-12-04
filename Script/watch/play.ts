@@ -3704,6 +3704,127 @@ export class Play {
         return undefined;
     }
 
+    /** 当前废木料削楔所需总拍数（计入「巧手」天赋减耗）。 */
+    getScrapCraftRequiredTicks(): number {
+        return Math.max(6, CRAFT_TICKS - 6 * this.talentRank("salvage"));
+    }
+
+    /** 当前是否可以长按交互将废木料削成木楔。 */
+    canCraftWedgeFromScrap(): boolean {
+        const inv = this.run.inventory;
+        return !this.childMode && this.isCampaign && this.player.alive
+            && inv.scrap > 0 && inv.wedge < CONSUMABLE_CAP
+            && !this.gripping && this.nearbyCampaignMechanism() === undefined;
+    }
+
+    /** 当前可用的随身战备消耗品（供触控独立战备钮与交互兜底派生）。 */
+    getTacticalItemAction(): {
+        kind: "ammo" | "wedge_reinforce" | "wedge_place" | "shield" | "pass";
+        label: string;
+        count: number;
+    } | undefined {
+        if (!this.isCampaign || this.childMode || !this.player.alive || this.paused || this.craftBench.active) {
+            return undefined;
+        }
+        const inv = this.run.inventory;
+        if (inv.ammo > 0 && (this.reloadT > 0 || this.reloadOpen)) {
+            return { kind: "ammo", label: "弹包", count: inv.ammo };
+        }
+        if (this.reloadOpen) {
+            return undefined;
+        }
+        if (inv.wedge > 0) {
+            if (this.findWedgeTarget() !== undefined) {
+                return { kind: "wedge_reinforce", label: "钉楔", count: inv.wedge };
+            }
+            if (this.isEscortRoom()) {
+                return { kind: "wedge_place", label: "立楔", count: inv.wedge };
+            }
+        }
+        const canBraceHere = (this.room.key === "c2-granary"
+            && this.player.x >= this.room.minX + 960 && this.player.x <= this.room.minX + 1320)
+            || this.isEscortRoom();
+        if (inv.shield > 0 && this.bracedShield === undefined && canBraceHere) {
+            return { kind: "shield", label: "架盾", count: inv.shield };
+        }
+        if (inv.pass > 0 && this.run.joined === false) {
+            return { kind: "pass", label: "号牌", count: inv.pass };
+        }
+        return undefined;
+    }
+
+    /** 主动触发当前随身战备消耗品（触控独立战备钮直调，不与推车/机关争抢 E 键）。 */
+    useTacticalItem(): boolean {
+        const action = this.getTacticalItemAction();
+        if (action === undefined) {
+            return false;
+        }
+        const inv = this.run.inventory;
+        if (action.kind === "ammo") {
+            return this.useAmmoPack();
+        }
+        if (action.kind === "wedge_reinforce") {
+            const w = this.findWedgeTarget();
+            if (w === undefined) return false;
+            const extraHp = (w.breakable?.wedgeHp ?? 1) + this.talentRank("salvage");
+            if (w.breakable !== undefined) {
+                w.breakable.hp += extraHp;
+            }
+            inv.wedge -= 1;
+            this.run.props[w.id === undefined ? "wedge" : w.id]
+                = { broken: w.broken === true, hp: w.breakable === undefined ? 0 : w.breakable.hp, wedge: true };
+            this.flashSet(extraHp > 1 ? ("钉木楔 · 多承" + extraHp + "次") : "钉木楔 · 多承一次", 1.2);
+            this.log("加固 " + (w.label === undefined ? "木件" : w.label));
+            this.emit("interactUsed", { kind: "wedge", x: w.x0 });
+            return true;
+        }
+        if (action.kind === "wedge_place") {
+            const p = this.player;
+            const wx = Math.max(this.room.minX + 64, Math.min(this.room.maxX - 64, p.x + p.facing * 32));
+            const hp = 1 + this.talentRank("salvage");
+            this.fieldWedgeSeq += 1;
+            const wid = "field_wedge_" + this.fieldWedgeSeq;
+            this.boxes.push({
+                x0: wx - 12,
+                x1: wx + 12,
+                y0: p.y,
+                y1: p.y + 48,
+                depth: { min: p.depth - 20, max: p.depth + 20 },
+                label: "立起的木楔掩体",
+                id: wid,
+                breakable: { hp: hp, kind: "thin_wood", wedgeable: true },
+            });
+            inv.wedge -= 1;
+            this.flashSet("立木楔 · 临时挡弹" + (hp > 1 ? ("(" + hp + "击)") : ""), 1.2);
+            this.log("立木楔掩体");
+            this.emit("interactUsed", { kind: "wedge", x: wx });
+            return true;
+        }
+        if (action.kind === "shield") {
+            const p = this.player;
+            const shHp = 1 + this.talentRank("salvage");
+            this.bracedShield = { x: p.x + p.facing * 26, y: p.y, w: 30, h: 64, hp: shHp };
+            this.boxes.push({
+                x0: this.bracedShield.x - 15, x1: this.bracedShield.x + 15,
+                y0: p.y, y1: p.y + 64, depth: { min: -46, max: 46 }, label: "架起的残盾", id: "braced_shield",
+                soft: true,
+            });
+            inv.shield -= 1;
+            this.flashSet(shHp > 1 ? ("架残盾 · 可挡" + shHp + "发") : "架残盾 · 挡一发", 1.2);
+            this.log("架残盾");
+            this.emit("interactUsed", { kind: "shield", x: p.x });
+            return true;
+        }
+        if (action.kind === "pass") {
+            inv.pass -= 1;
+            this.run.joined = true;
+            this.flashSet("护送号牌 · 小满跟上", 1.2);
+            this.emit("interactUsed", { kind: "pass", x: this.player.x });
+            return true;
+        }
+        return false;
+    }
+
     /** 最近的可加固木件。由数据决定（breakable 且没写 wedgeable:false），不按房间特判。 */
     private findWedgeTarget(): Box | undefined {
         let best: Box | undefined = undefined;
@@ -3879,7 +4000,8 @@ export class Play {
             this.partner.crouch = this.escort.crouchPose;
             this.partner.h = this.partner.crouch ? CHILD_CROUCH_H : CHILD_H;
         }
-        if (!this.calmConsumed && !this.stepCraft(input) && input.interact.pressed) {
+        const cartOwnsInteract = this.room.cart.bodyW > 0 && !this.cartDocked && (this.gripping || this.cartHandleInReach());
+        if (!this.calmConsumed && !this.stepCraft(input) && input.interact.pressed && !cartOwnsInteract) {
             this.campaignInteract();
         }
         this.stepCampaignCart(dt, input);
@@ -3905,85 +4027,14 @@ export class Play {
         }
     }
 
-    /** E：机关优先，其次加固 / 架盾 / 号牌。 */
+    /** E：机关优先，其次随身战备（加固 / 立楔 / 弹包 / 架盾 / 号牌）。 */
     private campaignInteract(): void {
         const b = this.nearbyCampaignMechanism();
         if (b !== undefined) {
             this.useInteract(b);
             return;
         }
-        const inv = this.run.inventory;
-        if (inv.wedge > 0) {
-            const w = this.findWedgeTarget();
-            if (w !== undefined) {
-                const extraHp = (w.breakable?.wedgeHp ?? 1) + this.talentRank("salvage");
-                if (w.breakable !== undefined) {
-                    w.breakable.hp += extraHp;
-                }
-                inv.wedge -= 1;
-                this.run.props[w.id === undefined ? "wedge" : w.id]
-                    = { broken: w.broken === true, hp: w.breakable === undefined ? 0 : w.breakable.hp, wedge: true };
-                this.flashSet(extraHp > 1 ? ("钉木楔 · 多承" + extraHp + "次") : "钉木楔 · 多承一次", 1.2);
-                this.log("加固 " + (w.label === undefined ? "木件" : w.label));
-                this.emit("interactUsed", { kind: "wedge", x: w.x0 });
-                return;
-            }
-            if (this.isEscortRoom()) {
-                const p = this.player;
-                const wx = Math.max(this.room.minX + 64, Math.min(this.room.maxX - 64, p.x + p.facing * 32));
-                const hp = 1 + this.talentRank("salvage");
-                this.fieldWedgeSeq += 1;
-                const wid = "field_wedge_" + this.fieldWedgeSeq;
-                this.boxes.push({
-                    x0: wx - 12,
-                    x1: wx + 12,
-                    y0: p.y,
-                    y1: p.y + 48,
-                    depth: { min: p.depth - 20, max: p.depth + 20 },
-                    label: "立起的木楔掩体",
-                    id: wid,
-                    breakable: { hp: hp, kind: "thin_wood", wedgeable: true },
-                });
-                inv.wedge -= 1;
-                this.flashSet("立木楔 · 临时挡弹" + (hp > 1 ? ("(" + hp + "击)") : ""), 1.2);
-                this.log("立木楔掩体");
-                this.emit("interactUsed", { kind: "wedge", x: wx });
-                return;
-            }
-        }
-        if (inv.ammo > 0 && this.reloadT > 0) {
-            // 备用弹包：立刻补满当前这一发，不缩短后续装填；线盘同时收起。
-            this.reloadT = 0;
-            this.closeReloadPuzzle();
-            inv.ammo -= 1;
-            this.flashSet("备用弹包 · 膛内补满", 1.0);
-            this.log("用备用弹包");
-            this.emit("interactUsed", { kind: "ammo", x: this.player.x });
-            return;
-        }
-        const canBraceHere = (this.room.key === "c2-granary"
-            && this.player.x >= this.room.minX + 960 && this.player.x <= this.room.minX + 1320)
-            || this.isEscortRoom();
-        if (inv.shield > 0 && this.bracedShield === undefined && canBraceHere) {
-            const p = this.player;
-            const shHp = 1 + this.talentRank("salvage");
-            this.bracedShield = { x: p.x + p.facing * 26, y: p.y, w: 30, h: 64, hp: shHp };
-            this.boxes.push({
-                x0: this.bracedShield.x - 15, x1: this.bracedShield.x + 15,
-                y0: p.y, y1: p.y + 64, depth: { min: -46, max: 46 }, label: "架起的残盾", id: "braced_shield",
-                soft: true, // 只挡弹，不参与走位碰撞；否则盾会把架盾的人自己推走。
-            });
-            inv.shield -= 1;
-            this.flashSet(shHp > 1 ? ("架残盾 · 可挡" + shHp + "发") : "架残盾 · 挡一发", 1.2);
-            this.log("架残盾");
-            this.emit("interactUsed", { kind: "shield", x: p.x });
-            return;
-        }
-        if (inv.pass > 0 && this.run.joined === false) {
-            inv.pass -= 1;
-            this.run.joined = true;
-            this.flashSet("护送号牌 · 小满跟上", 1.2);
-            this.emit("interactUsed", { kind: "pass", x: this.player.x });
+        if (this.useTacticalItem()) {
             return;
         }
         this.flashSet(this.hint === "" ? "这里没有可用的机关" : this.hint, 0.8);
@@ -5024,7 +5075,16 @@ export class Play {
                     this.aimHold = 1.2;
                 }
                 // 每拍刷新缓存：预览画的就是这个点，松手投的也是这个点。
-                const cached = this.bottleEnd();
+                // 触屏且开启磁吸时，对 3D 空村小尺寸铁盆补充轻度落点磁吸，消除透视纵深偏差。
+                let cached = this.bottleEnd();
+                if (input.isTouchMode() && input.settings.aimAssist
+                    && !cached.hitBasin && this.room.basinX !== undefined) {
+                    const bx = this.room.basinX;
+                    const dBasin = Math.sqrt((cached.x - bx) * (cached.x - bx) + (cached.depth - 18) * (cached.depth - 18));
+                    if (dBasin <= 38) {
+                        cached = { x: bx, y: 15, depth: 18, hitBasin: true };
+                    }
+                }
                 this.bottleAimX = cached.x;
                 this.bottleAimY = cached.y;
                 this.bottleAimDepth = cached.depth;
@@ -5032,7 +5092,12 @@ export class Play {
             } else {
                 if (rawAimReleased) {
                     if (this.aimHold < 0.12) {
-                        this.flashSet(input.isKbmMode() ? "按住 F 或左键瞄一下再松手" : "按住 F 瞄一下再松手", 0.9);
+                        this.flashSet(
+                            input.isTouchMode()
+                                ? "按住画面或「投瓶」拖瞄再松手"
+                                : (input.isKbmMode() ? "按住 F 或左键瞄一下再松手" : "按住 F 瞄一下再松手"),
+                            0.9,
+                        );
                     } else {
                         const end = this.bottleAimX >= 0 ? {
                             x: this.bottleAimX, y: this.bottleAimY, depth: this.bottleAimDepth, hitBasin: this.bottleAimHitBasin,
