@@ -11,6 +11,7 @@ on:
       - 'assets/**'
       - 'art-source/brand/icons/web/**'
       - 'tools/export-html.mjs'
+      - 'tools/web-pack-README.md'
       - 'tools/verify-web-startup.cjs'
       - 'tools/audit-assets.py'
       - 'tools/check-repo.py'
@@ -112,20 +113,93 @@ jobs:
             --version "${{ steps.meta.outputs.version }}"
 
       - name: Validate exported Web bundle structure, unified icons and whitelist
+        env:
+          VER: ${{ steps.meta.outputs.version }}
         run: |
           SERVER_DIR="$RUNNER_TEMP/web-out/web-server"
-          HTML_DIR="$RUNNER_TEMP/web-out/web-html"
+          HTML_ZIP="$RUNNER_TEMP/web-out/WestwardWatch-${VER}-web-html.zip"
+          UNZIP_ROOT="$RUNNER_TEMP/web-unzipped"
+          rm -rf "$UNZIP_ROOT"
+          mkdir -p "$UNZIP_ROOT"
+          unzip -q "$HTML_ZIP" -d "$UNZIP_ROOT"
+          HTML_DIR="$UNZIP_ROOT/WestwardWatch-Web"
+
           test -f "$SERVER_DIR/.nojekyll" || { echo "缺少 server 文件: .nojekyll" >&2; exit 1; }
-          for req in index.html LICENSE LICENSE-ASSETS.md favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest dora-web-manifest.json dora-player-runtime.js dora-player-runtime.wasm dora-player-runtime.data audio-worklet.js dora-audio-mixer.wasm runtime.json; do
+          for req in \
+            index.html README.md LICENSE LICENSE-ASSETS.md site.webmanifest \
+            runtime/dora-web-manifest.json runtime/dora-player-runtime.js runtime/dora-player-runtime.wasm \
+            runtime/dora-player-runtime.data runtime/audio-worklet.js runtime/dora-audio-mixer.wasm \
+            runtime/dora-web-features.json runtime/runtime.json runtime/VERSION.txt \
+            runtime/icons/favicon.ico runtime/icons/favicon-32x32.png runtime/icons/apple-touch-icon.png \
+            runtime/icons/icon-192.png runtime/icons/icon-512.png \
+            runtime/LICENSES/LICENSE-Dora.txt runtime/LICENSES/LICENSES.3rdparty.md runtime/LICENSES/NOTICE.txt; do
             test -s "$SERVER_DIR/$req" || { echo "缺少 server 文件: $req" >&2; exit 1; }
           done
-          for req in index.html LICENSE LICENSE-ASSETS.md html-loader.js favicon.ico favicon-32x32.png apple-touch-icon.png icon-192.png icon-512.png site.webmanifest; do
+
+          for req in \
+            WestwardWatch.html README.md LICENSE LICENSE-ASSETS.md \
+            runtime/html-loader.js runtime/dora-player-runtime.js runtime/dora-web-features.json \
+            runtime/runtime.json runtime/VERSION.txt runtime/html-assets/0.js \
+            runtime/icons/favicon.ico runtime/icons/favicon-32x32.png runtime/icons/apple-touch-icon.png \
+            runtime/icons/icon-192.png runtime/icons/icon-512.png \
+            runtime/LICENSES/LICENSE-Dora.txt runtime/LICENSES/LICENSES.3rdparty.md runtime/LICENSES/NOTICE.txt; do
             test -s "$HTML_DIR/$req" || { echo "缺少 html 文件: $req" >&2; exit 1; }
           done
-          node --check "$HTML_DIR/html-loader.js"
+
+          node --check "$HTML_DIR/runtime/html-loader.js"
           node -e '
             const fs = require("fs");
-            const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const path = require("path");
+            const [serverDir, unzipRoot, htmlDir] = process.argv.slice(1);
+
+            const assertExactEntries = (label, dir, expected) => {
+              const actual = fs.readdirSync(dir).sort();
+              const want = [...expected].sort();
+              if (JSON.stringify(actual) !== JSON.stringify(want)) {
+                throw new Error(`${label} 目录条目不符: 期望 ${JSON.stringify(want)}，实际 ${JSON.stringify(actual)}`);
+              }
+            };
+
+            assertExactEntries("web-html ZIP 顶层", unzipRoot, ["WestwardWatch-Web"]);
+            assertExactEntries("web-html 根目录", htmlDir, [
+              "WestwardWatch.html",
+              "README.md",
+              "LICENSE",
+              "LICENSE-ASSETS.md",
+              "runtime",
+            ]);
+            assertExactEntries("web-server 根目录", serverDir, [
+              ".nojekyll",
+              "index.html",
+              "site.webmanifest",
+              "README.md",
+              "LICENSE",
+              "LICENSE-ASSETS.md",
+              "runtime",
+            ]);
+
+            for (const bad of [
+              path.join(serverDir, "dora-logo.png"),
+              path.join(serverDir, "runtime", "dora-logo.png"),
+              path.join(htmlDir, "dora-logo.png"),
+              path.join(htmlDir, "runtime", "dora-logo.png"),
+              path.join(htmlDir, "site.webmanifest"),
+              path.join(htmlDir, "index.html"),
+            ]) {
+              if (fs.existsSync(bad)) {
+                throw new Error("发现不应存在的冗余产物: " + bad);
+              }
+            }
+
+            const pwa = JSON.parse(fs.readFileSync(path.join(serverDir, "site.webmanifest"), "utf8"));
+            for (const icon of pwa.icons || []) {
+              const iconPath = path.join(serverDir, icon.src);
+              if (!fs.existsSync(iconPath)) {
+                throw new Error("site.webmanifest 图标路径不存在: " + icon.src);
+              }
+            }
+
+            const m = JSON.parse(fs.readFileSync(path.join(serverDir, "runtime", "dora-web-manifest.json"), "utf8"));
             if (m.entry !== "init.lua" || m.profile !== "dora-preset") {
               throw new Error("manifest 配置异常: " + JSON.stringify({ entry: m.entry, profile: m.profile }));
             }
@@ -165,8 +239,8 @@ jobs:
             if (totalBytes > 120 * 1024 * 1024) {
               throw new Error("游戏静态资源超出 120MB 预算: " + totalBytes);
             }
-            console.log("[verify-web] manifest OK:", m.files.length, "files,", (totalBytes / 1048576).toFixed(2), "MB");
-          ' "$SERVER_DIR/dora-web-manifest.json"
+            console.log("[verify-web] layout & manifest OK:", m.files.length, "files,", (totalBytes / 1048576).toFixed(2), "MB");
+          ' "$SERVER_DIR" "$UNZIP_ROOT" "$HTML_DIR"
 
       - name: Start both Web packages in Chrome
         run: |
@@ -176,7 +250,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ -o /dev/null
           NODE_PATH="$RUNNER_TEMP/web-smoke/node_modules" node tools/verify-web-startup.cjs \
-            http://127.0.0.1:8765/ "$RUNNER_TEMP/web-out/web-html/index.html"
+            http://127.0.0.1:8765/ "$RUNNER_TEMP/web-unzipped/WestwardWatch-Web/WestwardWatch.html"
 
       - name: Checksum offline Web ZIP
         env:
