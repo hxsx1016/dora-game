@@ -50,7 +50,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			) -- 97
 		) -- 97
 		local rx = ovW - safeR - 10 -- 98
-		if gameplayActive and p ~= nil and not p.paused then -- 98
+		if gameplayActive and p ~= nil and not p.paused then -- 100
 			local pw = 62 -- 101
 			rx = rx - pw -- 102
 			buttons[#buttons + 1] = { -- 103
@@ -86,7 +86,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			dimmed = false -- 134
 		} -- 134
 		rx = rx - 8 -- 136
-		if allowFullscreen then -- 136
+		if allowFullscreen then -- 138
 			local fw = 58 -- 139
 			rx = rx - fw -- 140
 			buttons[#buttons + 1] = { -- 141
@@ -200,295 +200,347 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 		local ps = math.max(0.25, vp.portraitScale) -- 202
 		local deckH = vp.deckH / ps -- 203
 		local u = geom.unitPortrait * sc -- 204
-		local rightX = ovW - safeR - math.floor(68 * u + 0.5) -- 205
+		local rightX = ovW - safeR - math.floor(64 * u + 0.5) -- 205
 		local bottomY = math.max( -- 206
-			safeB + math.floor(70 * u + 0.5), -- 206
-			deckH * 0.4 -- 206
+			safeB + math.floor(68 * u + 0.5), -- 206
+			deckH * 0.36 -- 206
 		) -- 206
-		local postY = math.min( -- 207
-			deckH - 26, -- 207
-			geom.stickDefaultY + geom.stickMaxR + math.floor(42 * u + 0.5) -- 207
-		) -- 207
 		local bottleCancelCenter = { -- 208
-			x = rightX - math.floor(14 * u + 0.5), -- 208
-			y = bottomY + math.floor(10 * u + 0.5), -- 208
-			r = math.floor(34 * u + 0.5) -- 208
-		} -- 208
-		if not p.childMode then -- 208
-			local cw = math.floor(86 * u + 0.5) -- 211
-			local ch = math.floor(32 * u + 0.5) -- 212
-			buttons[#buttons + 1] = { -- 213
-				id = "cover", -- 214
-				x = geom.stickDefaultX, -- 215
-				y = postY, -- 216
-				r = 24 * u, -- 217
-				shape = "pill", -- 218
-				toggle = true, -- 219
-				rect = Rect(geom.stickDefaultX - cw * 0.5, postY - ch * 0.5, cw, ch), -- 220
-				label = router.coverToggled and "离掩体" or "贴掩体", -- 221
-				accent = "cyan", -- 222
-				active = router.coverToggled or p.coverHug, -- 223
-				highlighted = p.coverNear and not router.coverToggled, -- 224
-				progress = 0, -- 225
-				dimmed = not p.coverNear and not router.coverToggled -- 226
-			} -- 226
-			buttons[#buttons + 1] = { -- 228
-				id = "fire", -- 229
-				x = rightX, -- 230
-				y = bottomY + math.floor(8 * u + 0.5), -- 231
-				r = math.floor(36 * u + 0.5), -- 232
-				label = router:getFireStickVisual().dragging and "松手射" or "开火", -- 233
-				subLabel = "拖瞄", -- 234
-				accent = "rouge", -- 235
-				active = router:isButtonHeld("fire"), -- 236
-				highlighted = p.reloadPendingEffect ~= "", -- 237
-				progress = 0, -- 238
-				dimmed = p.gripping -- 239
-			} -- 239
-			buttons[#buttons + 1] = { -- 241
-				id = "jump", -- 242
-				x = rightX - math.floor(84 * u + 0.5), -- 243
-				y = bottomY - math.floor(16 * u + 0.5), -- 244
-				r = math.floor(28 * u + 0.5), -- 245
-				label = nearLedge and "翻越" or "翻滚", -- 246
-				accent = "cyan", -- 247
-				active = router:isButtonHeld("jump"), -- 248
-				highlighted = nearLedge, -- 249
-				progress = 0, -- 250
-				dimmed = p.gripping -- 251
-			} -- 251
-			buttons[#buttons + 1] = { -- 253
-				id = "interact", -- 254
-				x = rightX - math.floor(10 * u + 0.5), -- 255
-				y = bottomY + math.floor(88 * u + 0.5), -- 256
-				r = math.floor(30 * u + 0.5), -- 257
-				label = interactMeta.label, -- 258
-				subLabel = interactMeta.subLabel, -- 259
-				accent = interactMeta.urgent and "rouge" or "amber", -- 260
-				active = router:isButtonHeld("interact"), -- 261
-				highlighted = interactMeta.available, -- 262
-				progress = interactMeta.progress, -- 263
-				dimmed = not interactMeta.available -- 264
-			} -- 264
-			local ____temp_2 = isPlayMode and p.room.key ~= "museum" and p.room.key ~= "tower" -- 266
-			if ____temp_2 then -- 266
-				local ____opt_0 = p.room.campaign -- 266
-				____temp_2 = (____opt_0 and ____opt_0.reloadPuzzle) == true -- 266
-			end -- 266
-			if ____temp_2 and p.reloadPendingEffect == "" and not p.reloadOpen then -- 266
-				local flareY = p.archive.artifactOwned and bottomY + math.floor(126 * u + 0.5) or bottomY + math.floor(68 * u + 0.5) -- 269
-				buttons[#buttons + 1] = { -- 270
-					id = "flare", -- 271
-					x = rightX - math.floor(90 * u + 0.5), -- 272
-					y = flareY, -- 273
-					r = math.floor(25 * u + 0.5), -- 274
-					label = "换弹", -- 275
-					accent = "amber", -- 276
-					active = false, -- 277
-					highlighted = false, -- 278
-					progress = 0, -- 279
-					dimmed = p.gripping -- 280
-				} -- 280
-			end -- 280
-			if isPlayMode and p.archive.artifactOwned then -- 280
-				local eq = p.equippedWeapon == "time_shuttler" -- 284
-				buttons[#buttons + 1] = { -- 285
-					id = "artifact", -- 286
-					x = rightX - math.floor(90 * u + 0.5), -- 287
-					y = bottomY + math.floor(68 * u + 0.5), -- 288
-					r = math.floor(24 * u + 0.5), -- 289
-					label = eq and "收器" or "穿梭", -- 290
-					accent = "amber", -- 291
-					active = eq, -- 292
-					highlighted = eq, -- 293
-					progress = 0, -- 294
-					dimmed = false -- 295
-				} -- 295
-			end -- 295
-		else -- 295
-			local pw = math.floor(68 * u + 0.5) -- 299
-			local ph = math.floor(32 * u + 0.5) -- 300
-			buttons[#buttons + 1] = { -- 301
-				id = "crouch", -- 302
-				x = geom.stickDefaultX - math.floor(38 * u + 0.5), -- 303
-				y = postY, -- 304
-				r = 22 * u, -- 305
-				shape = "pill", -- 306
-				toggle = true, -- 307
-				rect = Rect( -- 308
-					geom.stickDefaultX - math.floor(38 * u + 0.5) - pw * 0.5, -- 308
-					postY - ph * 0.5, -- 308
-					pw, -- 308
-					ph -- 308
-				), -- 308
-				label = router.crouchToggled and "起身" or "蹲伏", -- 309
-				accent = "emerald", -- 310
-				active = router.crouchToggled or p.player.crouch, -- 311
-				highlighted = p.scavChase and not p.player.crouch, -- 312
-				progress = 0, -- 313
-				dimmed = false -- 314
-			} -- 314
-			buttons[#buttons + 1] = { -- 316
-				id = "cover", -- 317
-				x = geom.stickDefaultX + math.floor(38 * u + 0.5), -- 318
-				y = postY, -- 319
-				r = 22 * u, -- 320
-				shape = "pill", -- 321
-				toggle = true, -- 322
-				rect = Rect( -- 323
-					geom.stickDefaultX + math.floor(38 * u + 0.5) - pw * 0.5, -- 323
-					postY - ph * 0.5, -- 323
-					pw, -- 323
-					ph -- 323
-				), -- 323
-				label = router.slowToggled and "常步" or "轻步", -- 324
-				accent = "silk", -- 325
-				active = router.slowToggled, -- 326
-				highlighted = false, -- 327
-				progress = 0, -- 328
-				dimmed = false -- 329
-			} -- 329
-			buttons[#buttons + 1] = { -- 331
-				id = "jump", -- 332
-				x = rightX, -- 333
-				y = bottomY + math.floor(8 * u + 0.5), -- 334
-				r = math.floor(32 * u + 0.5), -- 335
-				label = "跳跃", -- 336
-				accent = "amber", -- 337
-				active = router:isButtonHeld("jump"), -- 338
-				highlighted = false, -- 339
-				progress = 0, -- 340
-				dimmed = p.gripping -- 341
-			} -- 341
-			buttons[#buttons + 1] = { -- 343
-				id = "interact", -- 344
-				x = rightX - math.floor(8 * u + 0.5), -- 345
-				y = bottomY + math.floor(86 * u + 0.5), -- 346
-				r = math.floor(31 * u + 0.5), -- 347
-				label = interactMeta.label, -- 348
-				subLabel = interactMeta.subLabel, -- 349
-				accent = interactMeta.urgent and "rouge" or "amber", -- 350
-				active = router:isButtonHeld("interact"), -- 351
-				highlighted = interactMeta.available, -- 352
-				progress = interactMeta.progress, -- 353
-				dimmed = not interactMeta.available -- 354
-			} -- 354
-			if canBottleAim then -- 354
-				buttons[#buttons + 1] = { -- 357
-					id = "bottle", -- 358
-					x = rightX - math.floor(86 * u + 0.5), -- 359
-					y = bottomY + math.floor(46 * u + 0.5), -- 360
-					r = math.floor(32 * u + 0.5), -- 361
-					label = "投瓶", -- 362
-					subLabel = "拖瞄", -- 363
-					accent = "amber", -- 364
-					active = router:isButtonHeld("bottle"), -- 365
-					highlighted = true, -- 366
-					progress = math.min(1, p.aimHold / 0.12), -- 367
-					dimmed = false -- 368
-				} -- 368
-			end -- 368
-		end -- 368
-		return bottleCancelCenter -- 372
+			x = math.floor(ovW * 0.44 + 0.5), -- 209
+			y = math.min( -- 210
+				deckH - math.floor(34 * u + 0.5), -- 210
+				bottomY + math.floor(112 * u + 0.5) -- 210
+			), -- 210
+			r = math.floor(32 * u + 0.5) -- 211
+		} -- 211
+		local peacefulRoom = p.room.key == "museum" or p.room.key == "tower" -- 214
+		local gateWait = isPlayMode and p.phase == "gate-wait" -- 215
+		local inLowCeiling = p:isUnderLowCeiling() or p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h -- 216
+		local fireVis = router:getFireStickVisual() -- 218
+		if gateWait then -- 220
+			local ____buttons_5 = buttons -- 221
+			local ____temp_1 = ovW * 0.5 -- 223
+			local ____math_max_result_2 = math.max( -- 224
+				safeB + math.floor(78 * u + 0.5), -- 224
+				deckH * 0.48 -- 224
+			) -- 224
+			local ____math_floor_result_3 = math.floor(48 * u + 0.5) -- 225
+			local ____interactMeta_label_4 = interactMeta.label -- 226
+			local ____temp_0 -- 227
+			if interactMeta.subLabel ~= "" then -- 227
+				____temp_0 = interactMeta.subLabel -- 227
+			else -- 227
+				____temp_0 = "按住不放" -- 227
+			end -- 227
+			____buttons_5[#____buttons_5 + 1] = { -- 221
+				id = "interact", -- 222
+				x = ____temp_1, -- 223
+				y = ____math_max_result_2, -- 224
+				r = ____math_floor_result_3, -- 225
+				label = ____interactMeta_label_4, -- 226
+				subLabel = ____temp_0, -- 227
+				accent = "amber", -- 228
+				active = router:isButtonHeld("interact"), -- 229
+				highlighted = true, -- 230
+				progress = interactMeta.progress, -- 231
+				dimmed = false -- 232
+			} -- 232
+		elseif not p.childMode then -- 234
+			if not peacefulRoom then -- 236
+				buttons[#buttons + 1] = { -- 237
+					id = "fire", -- 238
+					x = rightX, -- 239
+					y = bottomY + math.floor(8 * u + 0.5), -- 240
+					r = math.floor(36 * u + 0.5), -- 241
+					label = fireVis.dragging and (fireVis.cancelHover and "松手取消" or "松手射") or "开火", -- 242
+					subLabel = fireVis.dragging and "" or "拖瞄", -- 243
+					accent = "rouge", -- 244
+					active = router:isButtonHeld("fire"), -- 245
+					highlighted = p.reloadPendingEffect ~= "", -- 246
+					progress = 0, -- 247
+					dimmed = p.gripping -- 248
+				} -- 248
+				buttons[#buttons + 1] = { -- 250
+					id = "cover", -- 251
+					x = rightX - math.floor(88 * u + 0.5), -- 252
+					y = bottomY + math.floor(62 * u + 0.5), -- 253
+					r = math.floor(25 * u + 0.5), -- 254
+					label = router.coverToggled and "离掩" or "掩体", -- 255
+					accent = "cyan", -- 256
+					active = router.coverToggled or p.coverHug, -- 257
+					highlighted = p.coverNear and not router.coverToggled, -- 258
+					progress = 0, -- 259
+					dimmed = not p.coverNear and not router.coverToggled -- 260
+				} -- 260
+			end -- 260
+			if not peacefulRoom or p.phase ~= "tower-end" then -- 263
+				buttons[#buttons + 1] = { -- 264
+					id = "jump", -- 265
+					x = peacefulRoom and rightX or rightX - math.floor(84 * u + 0.5), -- 266
+					y = peacefulRoom and bottomY + math.floor(8 * u + 0.5) or bottomY - math.floor(16 * u + 0.5), -- 267
+					r = math.floor(28 * u + 0.5), -- 268
+					label = nearLedge and "翻越" or (peacefulRoom and "跳跃" or "翻滚"), -- 269
+					accent = "cyan", -- 270
+					active = router:isButtonHeld("jump"), -- 271
+					highlighted = nearLedge, -- 272
+					progress = 0, -- 273
+					dimmed = p.gripping -- 274
+				} -- 274
+			end -- 274
+			buttons[#buttons + 1] = { -- 277
+				id = "interact", -- 278
+				x = rightX - math.floor(8 * u + 0.5), -- 279
+				y = bottomY + math.floor(88 * u + 0.5), -- 280
+				r = math.floor(30 * u + 0.5), -- 281
+				label = interactMeta.label, -- 282
+				subLabel = interactMeta.subLabel, -- 283
+				accent = interactMeta.urgent and "rouge" or "amber", -- 284
+				active = router:isButtonHeld("interact"), -- 285
+				highlighted = interactMeta.available, -- 286
+				progress = interactMeta.progress, -- 287
+				dimmed = not interactMeta.available -- 288
+			} -- 288
+			local ____temp_8 = isPlayMode and not peacefulRoom -- 290
+			if ____temp_8 then -- 290
+				local ____opt_6 = p.room.campaign -- 291
+				____temp_8 = (____opt_6 and ____opt_6.reloadPuzzle) == true -- 290
+			end -- 290
+			if ____temp_8 and p.reloadPendingEffect == "" and not p.reloadOpen then -- 290
+				local fw = math.floor(62 * u + 0.5) -- 293
+				local fh = math.floor(30 * u + 0.5) -- 294
+				local fx = rightX - math.floor(92 * u + 0.5) -- 295
+				local fy = math.min( -- 296
+					deckH - math.floor(24 * u + 0.5), -- 296
+					bottomY + math.floor(120 * u + 0.5) -- 296
+				) -- 296
+				buttons[#buttons + 1] = { -- 297
+					id = "flare", -- 298
+					x = fx, -- 299
+					y = fy, -- 300
+					r = math.floor(22 * u + 0.5), -- 301
+					shape = "pill", -- 302
+					rect = Rect(fx - fw * 0.5, fy - fh * 0.5, fw, fh), -- 303
+					label = "换弹", -- 304
+					accent = "amber", -- 305
+					active = false, -- 306
+					highlighted = false, -- 307
+					progress = 0, -- 308
+					dimmed = p.gripping -- 309
+				} -- 309
+			end -- 309
+			if isPlayMode and p.archive.artifactOwned then -- 312
+				local eq = p.equippedWeapon == "time_shuttler" -- 313
+				local aw = math.floor(62 * u + 0.5) -- 314
+				local ah = math.floor(30 * u + 0.5) -- 315
+				local ax = rightX - math.floor(160 * u + 0.5) -- 316
+				local ay = math.min( -- 317
+					deckH - math.floor(24 * u + 0.5), -- 317
+					bottomY + math.floor(120 * u + 0.5) -- 317
+				) -- 317
+				buttons[#buttons + 1] = { -- 318
+					id = "artifact", -- 319
+					x = ax, -- 320
+					y = ay, -- 321
+					r = math.floor(22 * u + 0.5), -- 322
+					shape = "pill", -- 323
+					rect = Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah), -- 324
+					label = eq and "收器" or "穿梭", -- 325
+					accent = "amber", -- 326
+					active = eq, -- 327
+					highlighted = eq, -- 328
+					progress = 0, -- 329
+					dimmed = false -- 330
+				} -- 330
+			end -- 330
+		else -- 330
+			buttons[#buttons + 1] = { -- 335
+				id = "jump", -- 336
+				x = rightX, -- 337
+				y = bottomY + math.floor(8 * u + 0.5), -- 338
+				r = math.floor(32 * u + 0.5), -- 339
+				label = "跳跃", -- 340
+				accent = "amber", -- 341
+				active = router:isButtonHeld("jump"), -- 342
+				highlighted = false, -- 343
+				progress = 0, -- 344
+				dimmed = p.gripping or inLowCeiling -- 345
+			} -- 345
+			buttons[#buttons + 1] = { -- 347
+				id = "crouch", -- 348
+				x = rightX - math.floor(82 * u + 0.5), -- 349
+				y = bottomY - math.floor(14 * u + 0.5), -- 350
+				r = math.floor(27 * u + 0.5), -- 351
+				label = router.crouchToggled and "起身" or "蹲伏", -- 352
+				accent = "emerald", -- 353
+				active = router.crouchToggled or p.player.crouch, -- 354
+				highlighted = p.scavChase and not p.player.crouch or router.crouchToggled and not inLowCeiling, -- 355
+				progress = 0, -- 356
+				dimmed = false -- 357
+			} -- 357
+			local sw = math.floor(60 * u + 0.5) -- 359
+			local sh = math.floor(30 * u + 0.5) -- 360
+			local sx = rightX - math.floor(148 * u + 0.5) -- 361
+			local sy = bottomY - math.floor(14 * u + 0.5) -- 362
+			buttons[#buttons + 1] = { -- 363
+				id = "cover", -- 364
+				x = sx, -- 365
+				y = sy, -- 366
+				r = math.floor(22 * u + 0.5), -- 367
+				shape = "pill", -- 368
+				toggle = true, -- 369
+				rect = Rect(sx - sw * 0.5, sy - sh * 0.5, sw, sh), -- 370
+				label = router.slowToggled and "常步" or "轻步", -- 371
+				accent = "silk", -- 372
+				active = router.slowToggled, -- 373
+				highlighted = false, -- 374
+				progress = 0, -- 375
+				dimmed = false -- 376
+			} -- 376
+			buttons[#buttons + 1] = { -- 378
+				id = "interact", -- 379
+				x = rightX - math.floor(8 * u + 0.5), -- 380
+				y = bottomY + math.floor(86 * u + 0.5), -- 381
+				r = math.floor(31 * u + 0.5), -- 382
+				label = interactMeta.label, -- 383
+				subLabel = interactMeta.subLabel, -- 384
+				accent = interactMeta.urgent and "rouge" or "amber", -- 385
+				active = router:isButtonHeld("interact"), -- 386
+				highlighted = interactMeta.available, -- 387
+				progress = interactMeta.progress, -- 388
+				dimmed = not interactMeta.available -- 389
+			} -- 389
+			if canBottleAim then -- 391
+				buttons[#buttons + 1] = { -- 392
+					id = "bottle", -- 393
+					x = rightX - math.floor(86 * u + 0.5), -- 394
+					y = bottomY + math.floor(58 * u + 0.5), -- 395
+					r = math.floor(31 * u + 0.5), -- 396
+					label = "投瓶", -- 397
+					subLabel = "拖瞄", -- 398
+					accent = "amber", -- 399
+					active = router:isButtonHeld("bottle"), -- 400
+					highlighted = true, -- 401
+					progress = math.min(1, p.aimHold / 0.12), -- 402
+					dimmed = false -- 403
+				} -- 403
+			end -- 403
+		end -- 403
+		return bottleCancelCenter -- 407
 	end, -- 201
-	drawFrame = function(self, deckDraw, padInkDraw, texts, ctx, lastPlay, w, h) -- 375
-		local vp = ctx.viewport -- 376
-		local sc = math.max(0.25, ctx.overlayScale) -- 377
-		local stageX = vp.stageX / sc -- 378
-		local stageY = vp.stageY / sc -- 379
-		local stageW = vp.stageW / sc -- 380
-		local stageH = vp.stageH / sc -- 381
-		local deckH = vp.deckH / sc -- 382
-		local safeL = vp.safe.left / sc -- 383
-		local safeT = vp.safe.top / sc -- 384
-		local safeB = vp.safe.bottom / sc -- 385
-		local topY = stageY + stageH -- 386
-		if topY < h then -- 386
-			deckDraw:drawRect( -- 389
-				Rect(0, topY, w, h - topY), -- 389
-				toColor(PALETTE.inkVoid, 252) -- 389
-			) -- 389
-			deckDraw:drawSegment( -- 390
-				Vec2(0, topY), -- 390
-				Vec2(w, topY), -- 390
-				1, -- 390
-				toColor(PALETTE.silkDim, 140) -- 390
-			) -- 390
-			local barContentH = math.max(32, h - topY - safeT) -- 391
-			local labelY = h - safeT - barContentH * 0.5 -- 392
-			texts:put( -- 393
-				"xs", -- 393
-				"向西守望 · 掌机竖屏", -- 393
-				safeL + 12, -- 393
-				labelY, -- 393
-				toColor(PALETTE.amberCore), -- 393
-				0, -- 393
-				0.5, -- 393
-				"Left", -- 393
-				0.8, -- 393
-				0.88, -- 393
-				0.08 -- 393
-			) -- 393
-		end -- 393
-		if stageX > 0 then -- 393
-			deckDraw:drawRect( -- 397
-				Rect(0, stageY, stageX, stageH), -- 397
-				toColor(PALETTE.inkVoid, 255) -- 397
-			) -- 397
-			deckDraw:drawRect( -- 398
-				Rect(stageX + stageW, stageY, w - stageX - stageW, stageH), -- 398
-				toColor(PALETTE.inkVoid, 255) -- 398
-			) -- 398
-		end -- 398
-		if deckH > 0 then -- 398
-			fillVGradRect( -- 402
-				deckDraw, -- 402
-				0, -- 402
-				0, -- 402
-				w, -- 402
-				deckH, -- 402
-				toColor(PALETTE.voidDark, 255), -- 402
-				toColor(PALETTE.inkWash, 255) -- 402
-			) -- 402
-			deckDraw:drawSegment( -- 403
-				Vec2(0, deckH), -- 403
-				Vec2(w, deckH), -- 403
-				1.2, -- 403
-				toColor(PALETTE.silkLine, 165) -- 403
-			) -- 403
-			deckDraw:drawSegment( -- 404
-				Vec2(18, deckH - 4), -- 404
-				Vec2(w - 18, deckH - 4), -- 404
-				0.6, -- 404
-				toColor(PALETTE.silkDim, 85) -- 404
-			) -- 404
-			drawDiamond( -- 405
-				padInkDraw, -- 405
-				w * 0.5, -- 405
-				deckH, -- 405
-				5, -- 405
-				5, -- 405
-				toColor(PALETTE.rouge, 220), -- 405
-				0.9, -- 405
-				toColor(PALETTE.silkLine, 180) -- 405
-			) -- 405
-			local footY = math.max(safeB + 14, 16) -- 407
-			local inOverlayModal = lastPlay ~= nil and (lastPlay.reloadOpen or lastPlay.craftBench.active) -- 408
-			local hint = inOverlayModal and "直接在上屏点按或一笔划连" or ((not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused) and "可点上屏菜单或用下方导航键" or (ctx.childMode and "左摇杆内圈轻步 · 蹲伏/轻步点按切换" or "左摇杆走位 · 点上屏或拖「开火」瞄射")) -- 409
-			texts:put( -- 416
-				"xs", -- 416
-				hint, -- 416
-				w * 0.5, -- 416
-				footY, -- 416
-				toColor(PALETTE.textDim), -- 416
-				0.5, -- 416
-				0.5, -- 416
-				"Center", -- 416
-				0.8, -- 416
-				0.78, -- 416
-				0.06 -- 416
-			) -- 416
-		end -- 416
-	end -- 375
-} -- 375
-return ____exports -- 375
+	drawFrame = function(self, deckDraw, padInkDraw, texts, ctx, lastPlay, w, h) -- 410
+		local vp = ctx.viewport -- 411
+		local sc = math.max(0.25, ctx.overlayScale) -- 412
+		local stageX = vp.stageX / sc -- 413
+		local stageY = vp.stageY / sc -- 414
+		local stageW = vp.stageW / sc -- 415
+		local stageH = vp.stageH / sc -- 416
+		local deckH = vp.deckH / sc -- 417
+		local safeL = vp.safe.left / sc -- 418
+		local safeT = vp.safe.top / sc -- 419
+		local safeB = vp.safe.bottom / sc -- 420
+		local topY = stageY + stageH -- 421
+		if topY < h then -- 423
+			deckDraw:drawRect( -- 424
+				Rect(0, topY, w, h - topY), -- 424
+				toColor(PALETTE.inkVoid, 252) -- 424
+			) -- 424
+			deckDraw:drawSegment( -- 425
+				Vec2(0, topY), -- 425
+				Vec2(w, topY), -- 425
+				1, -- 425
+				toColor(PALETTE.silkDim, 140) -- 425
+			) -- 425
+			local barContentH = math.max(32, h - topY - safeT) -- 426
+			local labelY = h - safeT - barContentH * 0.5 -- 427
+			texts:put( -- 428
+				"xs", -- 428
+				"向西守望 · 掌机竖屏", -- 428
+				safeL + 12, -- 428
+				labelY, -- 428
+				toColor(PALETTE.amberCore), -- 428
+				0, -- 428
+				0.5, -- 428
+				"Left", -- 428
+				0.8, -- 428
+				0.88, -- 428
+				0.08 -- 428
+			) -- 428
+		end -- 428
+		if stageX > 0 then -- 431
+			deckDraw:drawRect( -- 432
+				Rect(0, stageY, stageX, stageH), -- 432
+				toColor(PALETTE.inkVoid, 255) -- 432
+			) -- 432
+			deckDraw:drawRect( -- 433
+				Rect(stageX + stageW, stageY, w - stageX - stageW, stageH), -- 433
+				toColor(PALETTE.inkVoid, 255) -- 433
+			) -- 433
+		end -- 433
+		if deckH > 0 then -- 436
+			fillVGradRect( -- 437
+				deckDraw, -- 437
+				0, -- 437
+				0, -- 437
+				w, -- 437
+				deckH, -- 437
+				toColor(PALETTE.voidDark, 255), -- 437
+				toColor(PALETTE.inkWash, 255) -- 437
+			) -- 437
+			deckDraw:drawSegment( -- 438
+				Vec2(0, deckH), -- 438
+				Vec2(w, deckH), -- 438
+				1.2, -- 438
+				toColor(PALETTE.silkLine, 165) -- 438
+			) -- 438
+			deckDraw:drawSegment( -- 439
+				Vec2(18, deckH - 4), -- 439
+				Vec2(w - 18, deckH - 4), -- 439
+				0.6, -- 439
+				toColor(PALETTE.silkDim, 85) -- 439
+			) -- 439
+			drawDiamond( -- 440
+				padInkDraw, -- 440
+				w * 0.5, -- 440
+				deckH, -- 440
+				5, -- 440
+				5, -- 440
+				toColor(PALETTE.rouge, 220), -- 440
+				0.9, -- 440
+				toColor(PALETTE.silkLine, 180) -- 440
+			) -- 440
+			local footY = math.max(safeB + 14, 16) -- 442
+			local hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射" -- 443
+			if not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused then -- 444
+				hint = "可点上屏菜单或用下方导航键" -- 445
+			elseif lastPlay ~= nil and lastPlay.reloadOpen then -- 446
+				hint = "单指一笔滑连九宫格至「终」 · 可重画或收起" -- 447
+			elseif lastPlay ~= nil and lastPlay.craftBench.active then -- 448
+				hint = "点选下方兵器方案预看 · 再点「确认打造」" -- 449
+			elseif lastPlay ~= nil and lastPlay.escortFailed then -- 450
+				hint = "折返山道 · 选择重整再赴或返回标题" -- 451
+			elseif lastPlay ~= nil and lastPlay.talentModalActive then -- 452
+				hint = "轻触下方军筹卡直接落印 · 或点「收束」观察地形" -- 453
+			elseif ctx.modal then -- 454
+				hint = "行军札记阅览中 · 点下方「合卷返回」" -- 455
+			elseif lastPlay ~= nil and lastPlay.phase == "gate-wait" then -- 456
+				hint = "按住「牵手」不放 · 护小满过城门" -- 457
+			elseif ctx.childMode then -- 458
+				hint = "左摇杆内圈轻步 · 右手蹲伏/跳跃/直接拖屏投瓶" -- 459
+			end -- 459
+			texts:put( -- 461
+				"xs", -- 461
+				hint, -- 461
+				w * 0.5, -- 461
+				footY, -- 461
+				toColor(PALETTE.textDim), -- 461
+				0.5, -- 461
+				0.5, -- 461
+				"Center", -- 461
+				0.8, -- 461
+				0.78, -- 461
+				0.06 -- 461
+			) -- 461
+		end -- 461
+	end -- 410
+} -- 410
+return ____exports -- 410

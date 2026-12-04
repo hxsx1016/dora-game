@@ -13,7 +13,8 @@ import { drawTalentGlyph, resolveTalentVisual } from "Script/watch/fe/ui/talent_
 
 import { BlendFunc, BlendOp, Color, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
-import { RunState, talentNames } from "Script/watch/run";
+import { RunState, TALENT_CATALOG, Talent, talentNames } from "Script/watch/run";
+import { CRAFT_RECIPES, missingMaterials } from "Script/watch/craft";
 import { AimTargetCandidate, collectAimTargets, projectMuzzle } from "Script/watch/input/aim_assist";
 import {
     TouchAccent,
@@ -66,6 +67,9 @@ export interface TouchOverlaySyncParams {
     escortDeathBoxes?: { retry: Rect.Type; title: Rect.Type };
     ledgerOpen?: boolean;
     ledgerBox?: Rect.Type;
+    talentToggleBox?: Rect.Type;
+    reloadWheelLayout?: { panelCenterX: number; panelCenterY: number; cellStep: number };
+    craftSelectedIdx?: number;
     storyTalentBoxes: Rect.Type[];
     enemyTargets?: AimTargetCandidate[];
     dt: number;
@@ -154,6 +158,7 @@ function isNearLowLedgeForButton(p: Play): boolean {
 }
 
 function isInLowArch(p: Play): boolean {
+    if (p.isUnderLowCeiling()) return true;
     const arch = p.room.arch;
     if (arch.h <= 0) return false;
     return p.player.x >= arch.x0 - 10 && p.player.x <= arch.x1 + 10 && p.player.y <= arch.y + arch.h;
@@ -170,7 +175,11 @@ export class TouchControls {
     private portraitDelegate: PortraitTouchDelegate | undefined;
 
     private lastContext: TouchFrameContext | undefined;
-    private portraitTalentCards: { slot: number; id: string; rect: Rect.Type }[] = [];
+    private portraitTalentCards: { slot: number; id: string; rect: Rect.Type; tall: boolean }[] = [];
+    private portraitModalPills: { id: string; rect: Rect.Type; label: string; subLabel?: string; accent: TouchAccent; highlighted: boolean }[] = [];
+    private portraitCraftCards: { idx: number; rect: Rect.Type; title: string; sub: string; cost: string; selected: boolean; canCraft: boolean; crafted: boolean; equipped: boolean }[] = [];
+    private portraitReloadPadVis: { cx: number; cy: number; step: number; rect: Rect.Type; path: number[] } | undefined;
+    private tacticalPill: { rect: Rect.Type; label: string; accent: TouchAccent } | undefined;
     private lastScreen: ScreenKind = "title";
     private lastPlay: Play | undefined;
     private time = 0;
@@ -250,6 +259,10 @@ export class TouchControls {
     syncContext(params: TouchOverlaySyncParams): TouchFrameContext {
         this.time += Math.min(0.05, Math.max(0, params.dt));
         this.portraitTalentCards = [];
+        this.portraitModalPills = [];
+        this.portraitCraftCards = [];
+        this.portraitReloadPadVis = undefined;
+        this.tacticalPill = undefined;
         this.lastScreen = params.screen;
         this.lastPlay = params.play;
 
@@ -282,7 +295,8 @@ export class TouchControls {
             && (p.gripping || p.cartHandleInReach());
         const canBottleAim = isPlayMode && p !== undefined && p.childMode && p.room.key === "village" && p.hasBottle && !p.passed;
         const peacefulRoom = p !== undefined && (p.room.key === "museum" || p.room.key === "tower");
-        const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !p.gripping
+        const gateWait = isPlayMode && p !== undefined && p.phase === "gate-wait";
+        const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !gateWait && !p.gripping
             && !cutsceneBlocking && !modal && p.escort.state !== "calming";
 
         const buttons: TouchButtonSpec[] = [];
@@ -294,10 +308,13 @@ export class TouchControls {
         const stickMaxR = pGeom !== undefined ? pGeom.stickMaxR : STICK_BASE_R_LANDSCAPE * sc;
         const stickDefaultX = pGeom !== undefined ? pGeom.stickDefaultX : safeL + 126 * sc;
         const stickDefaultY = pGeom !== undefined ? pGeom.stickDefaultY : safeB + 126 * sc;
-        const stickZoneMaxX = pGeom !== undefined ? pGeom.stickZoneMaxX : ovW * 0.46;
-        const stickZoneMaxY = pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110;
+        const stickZoneMaxX = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxX : ovW * 0.46);
+        const stickZoneMaxY = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110);
 
         let bottleCancelCenter = { x: ovW - safeR - 106 * sc, y: safeB + 124 * sc, r: 44 * sc };
+        let fireCancelCenter = isPortrait
+            ? { x: ovW * 0.5, y: Math.max(safeB + 40 * sc, deckHOv - 38 * sc), r: 34 * sc }
+            : { x: ovW - safeR - 278 * sc, y: safeB + 236 * sc, r: 38 * sc };
 
         // A. 顶部快捷条
         if (overlayActive) {
@@ -368,38 +385,184 @@ export class TouchControls {
             pDel.pushMenuNavButtons(buttons, vp, ovW, safeL, safeR, safeB);
         }
 
-        // C. 局内直点矩形热区（故事本领卡、世界交互气泡、试炼弹窗）
+        // C. 局内直点矩形热区（故事本领卡、世界交互气泡、竖屏掌机下屏全弹窗操控台）
         let prompt: WorldPrompt | undefined;
-        if (isPlayMode && p !== undefined && !p.paused && !p.reloadOpen && !p.craftBench.active && !cutsceneBlocking) {
+        let portraitReloadPad: TouchFrameContext["portraitReloadPad"] | undefined;
+        if (isPlayMode && p !== undefined && !p.paused && !cutsceneBlocking) {
             const addZone = (id: string, b: Rect.Type): void => {
                 rectZones.push({ id, rect: Rect((vp.stageX + b.x * vp.uiScale) / overlayScale,
                     (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale,
                     b.height * vp.uiScale / overlayScale) });
             };
-            if (!p.escortFailed && !params.ledgerOpen && params.ledgerBox && params.ledgerBox.width > 0) {
-                addZone("ledger:toggle", params.ledgerBox);
+
+            // C1. 竖屏下屏 3×3 换弹大盘映射 + 重画/收起/备用弹包大按钮
+            if (p.reloadOpen && isPortrait && overlayActive && deckHOv >= 168) {
+                const wheel = params.reloadWheelLayout ?? { panelCenterX: 940, panelCenterY: 374, cellStep: 66 };
+                const padX = Math.max(14, safeL + 12);
+                const btnY = safeB + 32;
+                const btnH = 38;
+                const gridBot = btnY + btnH + 22;
+                const gridTop = deckHOv - 20;
+                const availH = Math.max(108, gridTop - gridBot);
+                const step = Math.max(46, Math.min(72, Math.min((ovW - padX * 2 - 44) * 0.44, availH * 0.42)));
+                const cx = ovW * 0.5;
+                const cy = gridBot + availH * 0.5;
+                const padHalf = step + 34;
+                const padRect = Rect(cx - padHalf, cy - padHalf, padHalf * 2, padHalf * 2);
+                portraitReloadPad = {
+                    cx,
+                    cy,
+                    step,
+                    wheelCx: wheel.panelCenterX,
+                    wheelCy: wheel.panelCenterY,
+                    wheelStep: wheel.cellStep,
+                    rect: padRect,
+                };
+                this.portraitReloadPadVis = { cx, cy, step, rect: padRect, path: p.reloadPath.slice() };
+
+                const hasAmmo = p.canUseAmmoPack();
+                const gap = 8;
+                const availW = ovW - padX * 2;
+                const count = hasAmmo ? 3 : 2;
+                const bw = (availW - gap * (count - 1)) / count;
+                const rReset = Rect(padX, btnY, bw, btnH);
+                const rCancel = Rect(padX + bw + gap, btnY, bw, btnH);
+                rectZones.push({ id: "reload:reset", rect: rReset });
+                rectZones.push({ id: "reload:cancel", rect: rCancel });
+                this.portraitModalPills.push({ id: "reload:reset", rect: rReset, label: "重画", accent: "rouge", highlighted: p.reloadPath.length > 1 });
+                this.portraitModalPills.push({ id: "reload:cancel", rect: rCancel, label: "收起盘面", accent: "silk", highlighted: false });
+                if (hasAmmo) {
+                    const rAmmo = Rect(padX + (bw + gap) * 2, btnY, bw, btnH);
+                    rectZones.push({ id: "reload:ammo", rect: rAmmo });
+                    this.portraitModalPills.push({ id: "reload:ammo", rect: rAmmo, label: "弹包 ×" + p.run.inventory.ammo, accent: "amber", highlighted: true });
+                }
             }
-            if (params.escortDeathBoxes) {
-                addZone("escort:retry", params.escortDeathBoxes.retry);
-                addZone("escort:title", params.escortDeathBoxes.title);
-            }
-            for (let i = 0; i < params.storyTalentBoxes.length; i++) {
-                addZone("talent:" + i, params.storyTalentBoxes[i]);
-            }
-            if (isPortrait && overlayActive && deckHOv >= 180) {
-                const offers = p.getStoryTalentOffers();
-                const count = Math.min(offers.length, params.storyTalentBoxes.length);
+
+            // C2. 竖屏下屏安全工台卡片 + 确认打造 / 收起大按钮
+            if (p.craftBench.active && isPortrait && overlayActive && deckHOv >= 168) {
+                const padX = Math.max(12, safeL + 10);
+                const gap = 8;
+                const availW = ovW - padX * 2;
+                const btnY = safeB + 32;
+                const btnH = 40;
+                const selIdx = params.craftSelectedIdx ?? 0;
+                const count = CRAFT_RECIPES.length;
                 if (count > 0) {
+                    const cardW = (availW - gap * (count - 1)) / count;
+                    const cardY = btnY + btnH + 12;
+                    const cardH = Math.max(76, Math.min(138, deckHOv - cardY - 12));
+                    const inv = p.run.inventory;
+                    let ci = 0;
+                    for (ci = 0; ci < count; ci++) {
+                        const rec = CRAFT_RECIPES[ci];
+                        const r = Rect(padX + ci * (cardW + gap), cardY, cardW, cardH);
+                        rectZones.push({ id: "craft:card:" + ci, rect: r });
+                        const crafted = p.run.story.craftedWeapon === rec.id;
+                        const equipped = p.equippedWeapon === rec.id;
+                        const miss = missingMaterials(inv, rec);
+                        const canCraft = !crafted && p.run.story.craftedWeapon === "" && miss.length === 0;
+                        const costParts: string[] = [];
+                        if ((rec.cost.wood ?? 0) > 0) costParts.push("木 " + inv.wood + "/" + (rec.cost.wood ?? 0));
+                        if ((rec.cost.bell ?? 0) > 0) costParts.push("铃 " + inv.bell + "/" + (rec.cost.bell ?? 0));
+                        this.portraitCraftCards.push({
+                            idx: ci,
+                            rect: r,
+                            title: rec.name,
+                            sub: rec.enhancedEffect === "light" ? "增强 · 灯纹穿透" : "增强 · 铃纹回声",
+                            cost: costParts.join("  "),
+                            selected: ci === selIdx,
+                            canCraft,
+                            crafted,
+                            equipped,
+                        });
+                    }
+                    const selRec = CRAFT_RECIPES[Math.max(0, Math.min(count - 1, selIdx))];
+                    const selCrafted = p.run.story.craftedWeapon === selRec.id;
+                    const selEquipped = p.equippedWeapon === selRec.id;
+                    const selCanCraft = !selCrafted && p.run.story.craftedWeapon === "" && missingMaterials(inv, selRec).length === 0;
+                    const confirmW = availW * 0.62;
+                    const closeW = availW - confirmW - gap;
+                    const rConf = Rect(padX, btnY, confirmW, btnH);
+                    const rClose = Rect(padX + confirmW + gap, btnY, closeW, btnH);
+                    rectZones.push({ id: "craft:confirm", rect: rConf });
+                    rectZones.push({ id: "craft:close", rect: rClose });
+                    const confLabel = selEquipped
+                        ? "已佩此铳"
+                        : (selCrafted ? ("改佩 · " + selRec.name) : (selCanCraft ? ("确认打造 · " + selRec.name) : "材料不足"));
+                    this.portraitModalPills.push({
+                        id: "craft:confirm",
+                        rect: rConf,
+                        label: confLabel,
+                        accent: selCanCraft || (selCrafted && !selEquipped) ? "amber" : "silk",
+                        highlighted: selCanCraft || (selCrafted && !selEquipped),
+                    });
+                    this.portraitModalPills.push({
+                        id: "craft:close",
+                        rect: rClose,
+                        label: "收起工台",
+                        accent: "silk",
+                        highlighted: false,
+                    });
+                }
+            }
+
+            // C3. 非换弹/非工台局内热区（札记 / 折戟小结 / 选筹木简 + 竖屏下屏承载）
+            if (!p.reloadOpen && !p.craftBench.active) {
+                if (!p.escortFailed && !params.ledgerOpen && params.ledgerBox && params.ledgerBox.width > 0) {
+                    addZone("ledger:toggle", params.ledgerBox);
+                }
+                if (!p.escortFailed && !params.ledgerOpen && p.getStoryTalentOffers().length > 0
+                    && params.talentToggleBox && params.talentToggleBox.width > 0) {
+                    addZone("talent:toggle", params.talentToggleBox);
+                }
+                if (params.escortDeathBoxes) {
+                    addZone("escort:retry", params.escortDeathBoxes.retry);
+                    addZone("escort:title", params.escortDeathBoxes.title);
+                }
+                for (let i = 0; i < params.storyTalentBoxes.length; i++) {
+                    addZone("talent:" + i, params.storyTalentBoxes[i]);
+                }
+                if (isPortrait && overlayActive && deckHOv >= 160) {
                     const padX = Math.max(12, safeL + 10);
                     const gap = 8;
                     const availW = ovW - padX * 2;
-                    const cardW = (availW - gap * (count - 1)) / count;
-                    const cardH = 38;
-                    const cardY = deckHOv - cardH - 8;
-                    for (let ti = 0; ti < count; ti++) {
-                        const r = Rect(padX + ti * (cardW + gap), cardY, cardW, cardH);
-                        rectZones.push({ id: "talent:" + ti, rect: r });
-                        this.portraitTalentCards.push({ slot: ti, id: offers[ti], rect: r });
+                    if (params.ledgerOpen) {
+                        const bw = Math.min(240, availW);
+                        const bh = 44;
+                        const rClose = Rect((ovW - bw) * 0.5, safeB + Math.max(54, deckHOv * 0.42 - bh * 0.5), bw, bh);
+                        rectZones.push({ id: "ledger:close", rect: rClose });
+                        this.portraitModalPills.push({ id: "ledger:close", rect: rClose, label: "合卷返回", accent: "rouge", highlighted: true });
+                    } else if (p.escortFailed) {
+                        const bw = (availW - gap) * 0.5;
+                        const bh = 46;
+                        const by = safeB + Math.max(54, deckHOv * 0.42 - bh * 0.5);
+                        const rRetry = Rect(padX, by, bw, bh);
+                        const rTitle = Rect(padX + bw + gap, by, bw, bh);
+                        rectZones.push({ id: "escort:retry", rect: rRetry });
+                        rectZones.push({ id: "escort:title", rect: rTitle });
+                        this.portraitModalPills.push({ id: "escort:retry", rect: rRetry, label: "重整再赴", accent: "amber", highlighted: true });
+                        this.portraitModalPills.push({ id: "escort:title", rect: rTitle, label: "返回标题", accent: "silk", highlighted: false });
+                    } else if (deckHOv >= 180) {
+                        const offers = p.getStoryTalentOffers();
+                        const count = Math.min(offers.length, params.storyTalentBoxes.length);
+                        if (count > 0) {
+                            const tall = p.talentModalActive;
+                            const cardW = (availW - gap * (count - 1)) / count;
+                            const togH = tall ? 36 : 0;
+                            const cardH = tall ? Math.max(92, Math.min(148, deckHOv - safeB - togH - 54)) : 48;
+                            const cardY = deckHOv - cardH - 10;
+                            for (let ti = 0; ti < count; ti++) {
+                                const r = Rect(padX + ti * (cardW + gap), cardY, cardW, cardH);
+                                rectZones.push({ id: "talent:" + ti, rect: r });
+                                this.portraitTalentCards.push({ slot: ti, id: offers[ti], rect: r, tall });
+                            }
+                            if (tall) {
+                                const tw = Math.min(168, availW * 0.54);
+                                const rTog = Rect((ovW - tw) * 0.5, Math.max(safeB + 30, cardY - togH - 10), tw, togH);
+                                rectZones.push({ id: "talent:toggle", rect: rTog });
+                                this.portraitModalPills.push({ id: "talent:toggle", rect: rTog, label: "收束看地形", accent: "silk", highlighted: false });
+                            }
+                        }
                     }
                 }
             }
@@ -459,53 +622,95 @@ export class TouchControls {
                     buttons, vp, ovW, safeR, safeB, pGeom, sc,
                     p, isPlayMode, canBottleAim, nearLedge, interactMeta, router,
                 );
+                if (!p.childMode && !peacefulRoom && !gateWait) {
+                    const tac = p.getTacticalItemAction();
+                    if (tac !== undefined) {
+                        const u = pGeom.unitPortrait * sc;
+                        const pw = Math.round(76 * u);
+                        const ph = Math.round(32 * u);
+                        const rightX = ovW - safeR - Math.round(64 * u);
+                        const bottomY = Math.max(safeB + Math.round(68 * u), deckHOv * 0.36);
+                        const tx = rightX - Math.round(166 * u);
+                        const ty = bottomY + Math.round(56 * u);
+                        const tr = Rect(tx - pw * 0.5, ty - ph * 0.5, pw, ph);
+                        rectZones.push({ id: "tactical:use", rect: tr });
+                        this.tacticalPill = {
+                            rect: tr,
+                            label: tac.label + (tac.count > 0 ? ("×" + tac.count) : ""),
+                            accent: tac.kind === "ammo" || tac.kind === "shield" ? "rouge" : "amber",
+                        };
+                    }
+                }
             } else {
                 const rightX = ovW - safeR - 92 * sc;
                 const bottomY = safeB + 110 * sc;
                 bottleCancelCenter = { x: rightX - 186 * sc, y: bottomY + 126 * sc, r: 42 * sc };
+                fireCancelCenter = { x: rightX - 196 * sc, y: bottomY + 136 * sc, r: 38 * sc };
+                const fireVis = router.getFireStickVisual();
+                const inLowCeiling = isInLowArch(p);
 
-                if (!p.childMode) {
-                    buttons.push({
-                        id: "fire",
-                        x: rightX,
-                        y: bottomY + 12 * sc,
-                        r: 45 * sc,
-                        label: router.getFireStickVisual().dragging ? "松手射" : "开火",
-                        subLabel: "拖瞄",
-                        accent: "rouge",
-                        active: router.isButtonHeld("fire"),
-                        highlighted: p.reloadPendingEffect !== "",
-                        progress: 0,
-                        dimmed: p.gripping,
-                    });
-                    buttons.push({
-                        id: "jump",
-                        x: rightX - 116 * sc,
-                        y: bottomY - 8 * sc,
-                        r: 34 * sc,
-                        label: nearLedge ? "翻越" : "翻滚",
-                        accent: "cyan",
-                        active: router.isButtonHeld("jump"),
-                        highlighted: nearLedge,
-                        progress: 0,
-                        dimmed: p.gripping,
-                    });
-                    buttons.push({
-                        id: "cover",
-                        x: rightX - 120 * sc,
-                        y: bottomY + 94 * sc,
-                        r: 32 * sc,
-                        label: router.coverToggled ? "离掩" : "掩体",
-                        accent: "cyan",
-                        active: router.coverToggled,
-                        highlighted: p.coverNear && !router.coverToggled,
-                        progress: 0,
-                        dimmed: !p.coverNear && !router.coverToggled,
-                    });
+                if (gateWait) {
                     buttons.push({
                         id: "interact",
-                        x: rightX - 10 * sc,
-                        y: bottomY + 122 * sc,
+                        x: ovW * 0.5,
+                        y: safeB + 82 * sc,
+                        r: 50 * sc,
+                        label: interactMeta.label,
+                        subLabel: interactMeta.subLabel !== "" ? interactMeta.subLabel : "按住不放",
+                        accent: "amber",
+                        active: router.isButtonHeld("interact"),
+                        highlighted: true,
+                        progress: interactMeta.progress,
+                        dimmed: false,
+                    });
+                } else if (!p.childMode) {
+                    if (!peacefulRoom) {
+                        buttons.push({
+                            id: "fire",
+                            x: rightX,
+                            y: bottomY + 12 * sc,
+                            r: 44 * sc,
+                            label: fireVis.dragging ? (fireVis.cancelHover ? "松手取消" : "松手射") : "开火",
+                            subLabel: fireVis.dragging ? "" : "拖瞄",
+                            accent: "rouge",
+                            active: router.isButtonHeld("fire"),
+                            highlighted: p.reloadPendingEffect !== "",
+                            progress: 0,
+                            dimmed: p.gripping,
+                        });
+                    }
+                    if (!peacefulRoom || p.phase !== "tower-end") {
+                        buttons.push({
+                            id: "jump",
+                            x: peacefulRoom ? rightX : (rightX - 118 * sc),
+                            y: peacefulRoom ? (bottomY + 10 * sc) : (bottomY - 12 * sc),
+                            r: 33 * sc,
+                            label: nearLedge ? "翻越" : (peacefulRoom ? "跳跃" : "翻滚"),
+                            accent: "cyan",
+                            active: router.isButtonHeld("jump"),
+                            highlighted: nearLedge,
+                            progress: 0,
+                            dimmed: p.gripping,
+                        });
+                    }
+                    if (!peacefulRoom) {
+                        buttons.push({
+                            id: "cover",
+                            x: rightX - 122 * sc,
+                            y: bottomY + 92 * sc,
+                            r: 31 * sc,
+                            label: router.coverToggled ? "离掩" : "掩体",
+                            accent: "cyan",
+                            active: router.coverToggled,
+                            highlighted: p.coverNear && !router.coverToggled,
+                            progress: 0,
+                            dimmed: !p.coverNear && !router.coverToggled,
+                        });
+                    }
+                    buttons.push({
+                        id: "interact",
+                        x: rightX - 8 * sc,
+                        y: bottomY + 126 * sc,
                         r: 36 * sc,
                         label: interactMeta.label,
                         subLabel: interactMeta.subLabel,
@@ -520,7 +725,7 @@ export class TouchControls {
                         buttons.push({
                             id: "flare",
                             x: rightX - 208 * sc,
-                            y: bottomY + 18 * sc,
+                            y: bottomY + 10 * sc,
                             r: 28 * sc,
                             label: "换弹",
                             accent: "amber",
@@ -532,11 +737,17 @@ export class TouchControls {
                     }
                     if (isPlayMode && p.archive.artifactOwned) {
                         const eq = p.equippedWeapon === "time_shuttler";
+                        const aw = 68 * sc;
+                        const ah = 34 * sc;
+                        const ax = rightX - 206 * sc;
+                        const ay = bottomY + 92 * sc;
                         buttons.push({
                             id: "artifact",
-                            x: rightX - 112 * sc,
-                            y: bottomY + 184 * sc,
-                            r: 27 * sc,
+                            x: ax,
+                            y: ay,
+                            r: 24 * sc,
+                            shape: "pill",
+                            rect: Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah),
                             label: eq ? "收器" : "穿梭",
                             accent: "amber",
                             active: eq,
@@ -544,6 +755,23 @@ export class TouchControls {
                             progress: 0,
                             dimmed: false,
                         });
+                    }
+                    // 随身战备情境快捷钮（独立于 E 交互，仅在持有木楔/残盾/弹包/号牌且可用时浮现）
+                    if (isPlayMode && !peacefulRoom) {
+                        const tac = p.getTacticalItemAction();
+                        if (tac !== undefined) {
+                            const tw = 86 * sc;
+                            const th = 36 * sc;
+                            const tx = rightX - 206 * sc;
+                            const ty = bottomY + 138 * sc;
+                            const tr = Rect(tx - tw * 0.5, ty - th * 0.5, tw, th);
+                            rectZones.push({ id: "tactical:use", rect: tr });
+                            this.tacticalPill = {
+                                rect: tr,
+                                label: tac.label + (tac.count > 0 ? ("×" + tac.count) : ""),
+                                accent: tac.kind === "ammo" || tac.kind === "shield" ? "rouge" : "amber",
+                            };
+                        }
                     }
                 } else {
                     buttons.push({
@@ -556,24 +784,24 @@ export class TouchControls {
                         active: router.isButtonHeld("jump"),
                         highlighted: false,
                         progress: 0,
-                        dimmed: p.gripping,
+                        dimmed: p.gripping || inLowCeiling,
                     });
                     buttons.push({
                         id: "crouch",
-                        x: rightX - 106 * sc,
-                        y: bottomY - 6 * sc,
+                        x: rightX - 110 * sc,
+                        y: bottomY - 8 * sc,
                         r: 34 * sc,
                         label: router.crouchToggled ? "起身" : "蹲伏",
                         accent: "emerald",
                         active: router.crouchToggled || p.player.crouch,
-                        highlighted: p.scavChase && !p.player.crouch,
+                        highlighted: (p.scavChase && !p.player.crouch) || (router.crouchToggled && !inLowCeiling),
                         progress: 0,
                         dimmed: false,
                     });
                     buttons.push({
                         id: "cover",
-                        x: rightX - 196 * sc,
-                        y: bottomY - 16 * sc,
+                        x: rightX - 202 * sc,
+                        y: bottomY - 14 * sc,
                         r: 29 * sc,
                         label: router.slowToggled ? "常步" : "轻步",
                         accent: "silk",
@@ -584,8 +812,8 @@ export class TouchControls {
                     });
                     buttons.push({
                         id: "interact",
-                        x: rightX - 12 * sc,
-                        y: bottomY + 114 * sc,
+                        x: rightX - 10 * sc,
+                        y: bottomY + 118 * sc,
                         r: 36 * sc,
                         label: interactMeta.label,
                         subLabel: interactMeta.subLabel,
@@ -598,7 +826,7 @@ export class TouchControls {
                     if (canBottleAim) {
                         buttons.push({
                             id: "bottle",
-                            x: rightX - 114 * sc,
+                            x: rightX - 116 * sc,
                             y: bottomY + 98 * sc,
                             r: 38 * sc,
                             label: "投瓶",
@@ -661,6 +889,8 @@ export class TouchControls {
             buttons,
             rectZones,
             bottleCancelCenter,
+            fireCancelCenter,
+            portraitReloadPad,
         };
 
         this.lastContext = ctx;
@@ -716,27 +946,35 @@ export class TouchControls {
             return;
         }
 
-        if (ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal) {
+        // 仅在竖屏且读满 8 秒后于下屏显示归程提示（横屏由底部「继续 · 归程」胶囊钮承载，避免叠字与过早提示）
+        if (portraitVisible && ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal
+            && this.lastPlay !== undefined && this.lastPlay.towerEndReady()) {
             const rx = ovW * 0.5;
-            const ry = portraitVisible ? Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5) : (vp.safe.bottom / sc + 54);
+            const ry = Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5);
             drawSilkVeil(this.padDraw, this.padArt, "touch_restart_veil", rx, ry, 230, 36, PALETTE.inkWash, 0.78 * baseAlpha, 1);
             drawHairline(this.padInkDraw, this.padArt, "touch_restart_line", rx, ry + 16, 180, PALETTE.amber, 0.52 * baseAlpha, true, 2);
             this.texts.put("xs", "轻触屏幕再次启程", rx, ry, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.6, 0.94, 0.08);
         }
 
-        if (ctx.gameplayActive && !ctx.modal && !ctx.cutsceneBlocking) {
+        if (ctx.gameplayActive && !ctx.modal && !ctx.cutsceneBlocking && ctx.stickZoneMaxX > 0) {
             this.drawStick(router, ctx, baseAlpha);
         }
 
         this.drawPortraitStoryTalentCards(baseAlpha);
+        this.drawPortraitReloadPad(baseAlpha);
+        this.drawPortraitCraftCards(baseAlpha);
+        this.drawPortraitModalPills(baseAlpha);
+        this.drawTacticalPill(baseAlpha);
         this.drawButtons(router, ctx, baseAlpha);
 
         const bottleDrag = router.getBottleDragVisual();
-        if (bottleDrag.active) {
-            const cx = bottleDrag.cancelX;
-            const cy = bottleDrag.cancelY;
-            const cr = bottleDrag.cancelR;
-            const hot = bottleDrag.cancelHover;
+        const fireDrag = router.getFireStickVisual();
+        const showCancel = bottleDrag.active || fireDrag.dragging || fireDrag.stageAiming;
+        if (showCancel) {
+            const cx = bottleDrag.active ? bottleDrag.cancelX : fireDrag.cancelX;
+            const cy = bottleDrag.active ? bottleDrag.cancelY : fireDrag.cancelY;
+            const cr = bottleDrag.active ? bottleDrag.cancelR : fireDrag.cancelR;
+            const hot = bottleDrag.active ? bottleDrag.cancelHover : fireDrag.cancelHover;
             fillCirclePoly(
                 this.padDraw,
                 cx,
@@ -780,16 +1018,17 @@ export class TouchControls {
             this.padInkDraw.drawDot(Vec2(stick.originX, stick.originY - dOff), 2.1, toColor(PALETTE.cyan, 155 * stickAlpha));
             this.padInkDraw.drawDot(Vec2(stick.originX - dOff, stick.originY), 2.1, toColor(PALETTE.silkLine, 145 * stickAlpha));
             this.padInkDraw.drawDot(Vec2(stick.originX + dOff, stick.originY), 2.1, toColor(PALETTE.silkLine, 145 * stickAlpha));
-        } else if (ctx.childMode) {
+        }
+        if (ctx.childMode) {
             drawRingArc(
                 this.padInkDraw,
                 stick.originX,
                 stick.originY,
-                stick.radius * 0.56,
+                stick.radius * 0.64,
                 0,
                 TWO_PI,
-                0.9,
-                toColor(stick.slowZone ? PALETTE.emerald : PALETTE.silkDim, (stick.slowZone ? 210 : 95) * stickAlpha),
+                0.95,
+                toColor(stick.slowZone ? PALETTE.emerald : PALETTE.silkDim, (stick.slowZone ? 220 : 105) * stickAlpha),
                 20,
             );
         }
@@ -973,30 +1212,209 @@ export class TouchControls {
         for (i = 0; i < this.portraitTalentCards.length; i++) {
             const card = this.portraitTalentCards[i];
             const meta = resolveTalentVisual(card.id);
+            const catalog = (TALENT_CATALOG as Record<string, { shortDesc?: string } | undefined>)[card.id];
             const r = card.rect;
+            const cx = r.x + r.width * 0.5;
             const cy = r.y + r.height * 0.5;
             this.padDraw.drawRoundedRect(
                 r,
-                5,
-                toColor(PALETTE.panelBgDeep, Math.round(228 * alpha)),
-                1.2,
-                toColor(meta.accent, Math.round(215 * alpha)),
+                6,
+                toColor(PALETTE.panelBgDeep, Math.round(236 * alpha)),
+                1.3,
+                toColor(meta.accent, Math.round(220 * alpha)),
             );
-            drawTalentGlyph(this.padInkDraw, r.x + 17, cy, 8.5, card.id, meta.accent, Math.min(1, alpha + 0.1), meta.accentCore);
+            if (card.tall) {
+                const topY = r.y + r.height - 20;
+                drawTalentGlyph(this.padInkDraw, r.x + 17, topY, 8.5, card.id, meta.accent, Math.min(1, alpha + 0.1), meta.accentCore);
+                this.texts.put(
+                    "xs",
+                    meta.title + "·" + meta.category,
+                    r.x + 30,
+                    topY,
+                    toColor(PALETTE.textBright),
+                    0,
+                    0.5,
+                    TextAlign.Left,
+                    0.4,
+                    Math.min(1, alpha + 0.14),
+                    0.06,
+                );
+                const desc = catalog?.shortDesc ?? (talentNames[card.id as Talent] ?? "行军备策");
+                this.texts.put(
+                    "xs",
+                    desc,
+                    cx,
+                    cy + 2,
+                    toColor(meta.accentCore),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    0.2,
+                    Math.min(1, alpha + 0.1),
+                    0.05,
+                );
+                this.texts.put(
+                    "xs",
+                    "轻触落印",
+                    cx,
+                    r.y + 16,
+                    toColor(PALETTE.amberCore),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    0.6,
+                    Math.min(1, alpha + 0.12),
+                    0.06,
+                );
+            } else {
+                drawTalentGlyph(this.padInkDraw, r.x + 17, cy, 8.5, card.id, meta.accent, Math.min(1, alpha + 0.1), meta.accentCore);
+                this.texts.put(
+                    "xs",
+                    meta.title + " · 落印",
+                    r.x + 31,
+                    cy,
+                    toColor(meta.accentCore),
+                    0,
+                    0.5,
+                    TextAlign.Left,
+                    0.4,
+                    Math.min(1, alpha + 0.12),
+                    0.08,
+                );
+            }
+        }
+    }
+
+    private drawPortraitReloadPad(alpha: number): void {
+        const pad = this.portraitReloadPadVis;
+        if (pad === undefined) return;
+        this.padDraw.drawRoundedRect(
+            pad.rect,
+            10,
+            toColor(PALETTE.inkWash, Math.round(218 * alpha)),
+            1.2,
+            toColor(PALETTE.amberDim, Math.round(190 * alpha)),
+        );
+        const nodePos = (idx: number): { x: number; y: number } => {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            return { x: pad.cx + (col - 1) * pad.step, y: pad.cy + (row - 1) * pad.step };
+        };
+        let i = 0;
+        for (i = 0; i < 3; i++) {
+            const hA = nodePos(i * 3);
+            const hB = nodePos(i * 3 + 2);
+            this.padInkDraw.drawSegment(Vec2(hA.x, hA.y), Vec2(hB.x, hB.y), 0.9, toColor(PALETTE.silkDim, 110 * alpha));
+            const vA = nodePos(i);
+            const vB = nodePos(6 + i);
+            this.padInkDraw.drawSegment(Vec2(vA.x, vA.y), Vec2(vB.x, vB.y), 0.9, toColor(PALETTE.silkDim, 110 * alpha));
+        }
+        for (i = 0; i < pad.path.length - 1; i++) {
+            const a = nodePos(pad.path[i]);
+            const b = nodePos(pad.path[i + 1]);
+            this.padInkDraw.drawSegment(Vec2(a.x, a.y), Vec2(b.x, b.y), 3.4, toColor(PALETTE.amberCore, 235 * alpha));
+        }
+        for (i = 0; i < 9; i++) {
+            const pt = nodePos(i);
+            const inPath = pad.path.indexOf(i) >= 0;
+            const isStart = i === 0;
+            const isTarget = i === 8;
+            const isBell = i === 4;
+            const isLamp = i === 2;
+            const r = (isStart || isTarget || isBell || isLamp) ? 16 : 11;
+            const col = isBell ? PALETTE.rouge : (isLamp ? PALETTE.amberCore : (isTarget ? PALETTE.cyanCore : PALETTE.textBright));
+            fillCirclePoly(
+                this.padDraw,
+                pt.x,
+                pt.y,
+                r,
+                toColor(inPath ? col : PALETTE.panelBgDeep, (inPath ? 215 : 180) * alpha),
+                1.4,
+                toColor(col, (inPath ? 245 : 170) * alpha),
+                16,
+            );
+            const tag = isStart ? "起" : (isTarget ? "终" : (isBell ? "铃" : (isLamp ? "灯" : "")));
+            if (tag !== "") {
+                this.texts.put("xs", tag, pt.x, pt.y, toColor(inPath ? PALETTE.inkVoid : col), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.06);
+            }
+        }
+    }
+
+    private drawPortraitCraftCards(alpha: number): void {
+        let i = 0;
+        for (i = 0; i < this.portraitCraftCards.length; i++) {
+            const c = this.portraitCraftCards[i];
+            const r = c.rect;
+            const cx = r.x + r.width * 0.5;
+            const accent = c.selected ? PALETTE.amberCore : (c.canCraft ? PALETTE.cyan : PALETTE.silkDim);
+            this.padDraw.drawRoundedRect(
+                r,
+                6,
+                toColor(c.selected ? PALETTE.inkWarm : PALETTE.panelBgDeep, Math.round((c.selected ? 242 : 216) * alpha)),
+                c.selected ? 1.8 : 1.0,
+                toColor(accent, Math.round((c.selected ? 240 : 165) * alpha)),
+            );
+            this.texts.put("xs", c.title, cx, r.y + r.height - 18, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.06);
+            this.texts.put("xs", c.sub, cx, r.y + r.height * 0.5, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.90, 0.05);
+            const foot = c.equipped ? "已佩" : (c.crafted ? "已制" : c.cost);
+            this.texts.put("xs", foot, cx, r.y + 18, toColor(c.canCraft || c.crafted ? PALETTE.emerald : PALETTE.rouge), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.05);
+        }
+    }
+
+    private drawPortraitModalPills(alpha: number): void {
+        let i = 0;
+        for (i = 0; i < this.portraitModalPills.length; i++) {
+            const pill = this.portraitModalPills[i];
+            const col = accentPalette(pill.accent);
+            const core = accentCore(pill.accent);
+            this.padDraw.drawRoundedRect(
+                pill.rect,
+                6,
+                toColor(pill.highlighted ? col : PALETTE.inkWash, Math.round((pill.highlighted ? 168 : 206) * alpha)),
+                pill.highlighted ? 1.4 : 1.0,
+                toColor(pill.highlighted ? core : PALETTE.silkLine, Math.round(220 * alpha)),
+            );
             this.texts.put(
                 "xs",
-                meta.title + " · 落印",
-                r.x + 31,
-                cy,
-                toColor(meta.accentCore),
-                0,
+                pill.label,
+                pill.rect.x + pill.rect.width * 0.5,
+                pill.rect.y + pill.rect.height * 0.5,
+                toColor(pill.highlighted ? PALETTE.textBright : PALETTE.textMid),
                 0.5,
-                TextAlign.Left,
-                0.4,
-                Math.min(1, alpha + 0.12),
-                0.08,
+                0.5,
+                TextAlign.Center,
+                0.8,
+                0.96,
+                0.06,
             );
         }
+    }
+
+    private drawTacticalPill(alpha: number): void {
+        const pill = this.tacticalPill;
+        if (pill === undefined) return;
+        const col = accentPalette(pill.accent);
+        const core = accentCore(pill.accent);
+        this.padDraw.drawRoundedRect(
+            pill.rect,
+            7,
+            toColor(col, Math.round(145 * alpha)),
+            1.3,
+            toColor(core, Math.round(230 * alpha)),
+        );
+        this.texts.put(
+            "xs",
+            pill.label,
+            pill.rect.x + pill.rect.width * 0.5,
+            pill.rect.y + pill.rect.height * 0.5,
+            toColor(PALETTE.textBright),
+            0.5,
+            0.5,
+            TextAlign.Center,
+            0.8,
+            Math.min(1, alpha + 0.14),
+            0.06,
+        );
     }
 
 }

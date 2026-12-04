@@ -1056,6 +1056,9 @@ function syncFrameAdapters(frameDt: number): void {
         storyTalentBoxes,
         escortDeathBoxes: p && fe ? fe.getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) : undefined,
         ledgerBox: fe?.roguelikeUi.getLedgerButtonRect(),
+        talentToggleBox: fe?.roguelikeUi.getExpandToggleRect(),
+        reloadWheelLayout: p?.reloadOpen ? fe?.getReloadWheelLayout() : undefined,
+        craftSelectedIdx: p?.craftBench.active ? fe?.getCraftBenchSelectedIndex() : undefined,
         ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
         dt: frameDt,
     });
@@ -1303,7 +1306,33 @@ function tickFrontend(frameDt: number): void {
     p.aimY = input.my;
 
     const zoneTap = input.touchZoneTap;
-    if (zoneTap !== "ledger:toggle") input.touchZoneTap = "";
+    if (zoneTap !== "ledger:toggle" && zoneTap !== "talent:toggle") input.touchZoneTap = "";
+
+    // 竖屏/横屏扩展触控热区：随身战备、换弹盘底条、工台下屏卡面与行军札记合卷
+    if (!p.paused && zoneTap !== "") {
+        if (zoneTap === "tactical:use") {
+            p.useTacticalItem();
+            input.fire.pressed = false;
+        } else if (zoneTap === "reload:reset" && p.reloadOpen) {
+            fe.contract.submitIntent(p, { kind: "reloadTapNode", node: 0 });
+        } else if (zoneTap === "reload:cancel" && p.reloadOpen) {
+            fe.contract.submitIntent(p, { kind: "reloadCancel" });
+        } else if (zoneTap === "reload:ammo" && p.reloadOpen) {
+            fe.contract.submitIntent(p, { kind: "reloadUseAmmo" });
+        } else if (zoneTap === "ledger:close" && fe.roguelikeUi.isLedgerOpen()) {
+            fe.roguelikeUi.closeLedger();
+            fe.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+        } else if (zoneTap === "craft:close" && p.craftBench.active) {
+            fe.contract.submitIntent(p, { kind: "craftClose" });
+        } else if (zoneTap === "craft:confirm" && p.craftBench.active) {
+            fe.confirmCraftBenchFromTouch(p);
+        } else if (zoneTap.indexOf("craft:card:") === 0 && p.craftBench.active) {
+            const cIdx = parseInt(zoneTap.slice(11), 10);
+            if (cIdx >= 0) {
+                fe.selectCraftBenchCardFromTouch(p, cIdx);
+            }
+        }
+    }
 
     // 男主线肉鸽护送倒地：轮回小结页（折戟山道 → 重整再赴 / 返回标题）
     if (!p.paused && p.escortFailed) {

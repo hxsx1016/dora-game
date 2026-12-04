@@ -162,6 +162,7 @@ export type FrontendIntent =
     | { kind: "reloadPathPreview"; path: number[] }
     | { kind: "reloadPathCommit"; path: number[] }
     | { kind: "reloadCancel" }
+    | { kind: "reloadUseAmmo" }
     | { kind: "craftSubmit"; requestId: string; recipeId: string }
     | { kind: "craftEquip"; weaponId: string }
     | { kind: "craftClose" }
@@ -1549,7 +1550,7 @@ export class DualRouteContract {
             st.timeScaleOverride = undefined;
             return true;
         }
-        if (intent.kind === "reloadCancel") {
+        if (intent.kind === "reloadCancel" || intent.kind === "reloadUseAmmo") {
             st.reloadSession.active = false;
             st.reloadSession.elapsed = 0;
             st.reloadSession.path = [];

@@ -37,7 +37,8 @@ export function deriveInteractActionMeta(
         return { label: "交物", subLabel: "长按", urgent: true, progress: prog, available: true };
     }
     if (p.craftT > 0) {
-        return { label: "削楔", subLabel: "长按", urgent: true, progress: Math.min(1, p.craftT / 30), available: true };
+        const req = p.getScrapCraftRequiredTicks();
+        return { label: "削楔", subLabel: "长按", urgent: true, progress: Math.min(1, p.craftT / req), available: true };
     }
 
     if (prompt !== undefined) {
@@ -66,6 +67,14 @@ export function deriveInteractActionMeta(
         }
     }
 
+    // 博物馆西窗展灯（靠近西窗灯位时可直接按交互转灯）
+    if (p.room.key === "museum" && (p.phase === "museum-hall" || p.phase === "museum-lamp")) {
+        const lampX = p.ox + 1250;
+        if (Math.abs(p.player.x - lampX) <= 76) {
+            return { label: "转灯", subLabel: "西窗", urgent: true, progress: 0, available: true };
+        }
+    }
+
     const nearWell = Math.abs(p.player.x - (p.ox + p.wellX)) <= 44
         && p.player.y < 20 && inReachDepth(p.player.depth, 0);
     if (p.room.key === "prologue" && p.phase === "prologue-wait" && nearWell
@@ -78,7 +87,51 @@ export function deriveInteractActionMeta(
         };
     }
 
-    if (!p.childMode && p.run.inventory.scrap > 0 && p.run.inventory.wedge < 3 && prompt === undefined) {
+    // 六处可选剧情发现（同步 narrative.ts 触发坐标，使触屏交互钮高亮可发现）
+    const px = p.player.x;
+    const ox = p.ox;
+    if (p.room.key === "prologue" && p.phase === "prologue-follow" && px <= ox + 175 && Math.abs(p.player.y) < 20) {
+        return { label: "查看", subLabel: "风车", urgent: false, progress: 0, available: true };
+    }
+    if (p.room.key === "s2-drygoods" && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
+        let boardOpen = false;
+        let bi = 0;
+        for (bi = 0; bi < p.boxes.length; bi++) {
+            if (p.boxes[bi].id === "s2_board_cover" && !p.boxes[bi].hidden) {
+                boardOpen = true;
+                break;
+            }
+        }
+        if (boardOpen) {
+            return { label: "查看", subLabel: "影戏盘", urgent: false, progress: 0, available: true };
+        }
+    }
+    if (p.room.key === "outside" && px >= ox + 830 && px <= ox + 950 && Math.abs(p.player.y) < 20) {
+        return { label: "听铃", subLabel: "贝壳铃", urgent: false, progress: 0, available: true };
+    }
+    if (p.room.key === "village" && p.passed && px >= ox + 550 && px <= ox + 690) {
+        return { label: "回应", subLabel: "暗渠", urgent: false, progress: 0, available: true };
+    }
+    if (p.room.key === "forest" && p.player.crouch && px >= ox + 300 && px <= ox + 400) {
+        return { label: "拨叶", subLabel: "树洞", urgent: false, progress: 0, available: true };
+    }
+    if (p.room.key === "tower" && p.phase === "tower-wait" && px >= ox + 300 && px <= ox + 385) {
+        return { label: "扶灯", subLabel: "门廊", urgent: false, progress: 0, available: true };
+    }
+
+    // 随身战备消耗品（钉楔 / 立楔 / 弹包 / 架盾 / 号牌）
+    const tactical = p.getTacticalItemAction();
+    if (tactical !== undefined) {
+        return {
+            label: tactical.label,
+            subLabel: tactical.count > 1 ? ("×" + tactical.count) : "战备",
+            urgent: tactical.kind === "ammo" || tactical.kind === "shield",
+            progress: 0,
+            available: true,
+        };
+    }
+
+    if (p.canCraftWedgeFromScrap() && prompt === undefined) {
         return { label: "削楔", subLabel: "长按", urgent: false, progress: 0, available: true };
     }
 

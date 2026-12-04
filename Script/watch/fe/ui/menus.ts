@@ -178,6 +178,9 @@ interface MenuFrame {
     rightClick: boolean;
     wheelY: number;
     pointerMoved: boolean;
+    touchHeld: boolean;
+    swipeLeft: boolean;
+    swipeRight: boolean;
     mode: InputMode;
     layout: GamepadLayout;
     safe: SafeInsets;
@@ -202,6 +205,10 @@ export class MenuRenderer {
     epilogueBothCleared = false;
     historyCardIndex = 0;
     private historyFromEpilogue = false;
+    private touchPressActive = false;
+    private touchStartX = 0;
+    private touchStartY = 0;
+    private touchMovedDist = 0;
     /** 存在有效局中存档时，标题页首项显示「继续游戏」，无存档时保持原索引。 */
     hasSession = false;
     /** 局中存档所在章节短名（显示于「继续游戏」右侧，便于分辨续读落点） */
@@ -395,6 +402,8 @@ export class MenuRenderer {
         this.queuedBack = false;
         this.queuedSkip = false;
         this.controlsTabManual = false;
+        this.touchPressActive = false;
+        this.touchMovedDist = 0;
     }
 
     /** 锁存两个渲染帧之间的键盘短按（仅在含键鼠端或自动化测试中调用）。 */
@@ -420,14 +429,48 @@ export class MenuRenderer {
         const guarded = this.splashGuardT > 0;
 
         // 优先使用规范化渲染帧 UI 指针；保留直接写 input.mx/fire.pressed 的验收脚本兼容
-        const useUiPtr = input.uiInside || input.uiPressed;
+        const touchMode = input.isTouchMode();
+        const useUiPtr = input.uiInside || input.uiPressed || input.uiReleased;
         const rawX = useUiPtr ? input.uiX : input.mx;
         const rawY = useUiPtr ? input.uiY : input.my;
         const rawDx = useUiPtr ? input.uiDx : input.mdx;
         const rawDy = useUiPtr ? input.uiDy : input.mdy;
         const inside = useUiPtr ? input.uiInside : input.inside;
-        const click = useUiPtr ? (input.uiInside && input.uiPressed) : (input.inside && input.fire.pressed);
-        const touchMode = input.isTouchMode();
+        const ptrX = rawX / scale;
+        const ptrY = rawY / scale;
+
+        let click = false;
+        let swipeLeft = false;
+        let swipeRight = false;
+        if (touchMode && useUiPtr) {
+            // 触屏菜单改为「按下高亮预选、原位松手确认、滑离自动取消」+ 横滑翻页识别
+            if (input.uiPressed) {
+                this.touchPressActive = true;
+                this.touchStartX = ptrX;
+                this.touchStartY = ptrY;
+                this.touchMovedDist = 0;
+            }
+            if (input.uiHeld && this.touchPressActive) {
+                const d = Math.sqrt((ptrX - this.touchStartX) * (ptrX - this.touchStartX) + (ptrY - this.touchStartY) * (ptrY - this.touchStartY));
+                if (d > this.touchMovedDist) {
+                    this.touchMovedDist = d;
+                }
+            }
+            if (input.uiReleased) {
+                const sdx = ptrX - this.touchStartX;
+                const sdy = ptrY - this.touchStartY;
+                if (this.touchPressActive && Math.abs(sdx) >= 56 && Math.abs(sdx) > Math.abs(sdy) * 1.4) {
+                    swipeLeft = sdx < 0;
+                    swipeRight = sdx > 0;
+                } else if (!this.touchPressActive || this.touchMovedDist <= 26) {
+                    click = input.uiInside;
+                }
+                this.touchPressActive = false;
+                this.touchMovedDist = 0;
+            }
+        } else {
+            click = useUiPtr ? (input.uiInside && input.uiPressed) : (input.inside && input.fire.pressed);
+        }
 
         const frame: MenuFrame = {
             keys: {
@@ -441,12 +484,15 @@ export class MenuRenderer {
             prevTab: input.navPrevTab,
             nextTab: input.navNextTab,
             skipInput: this.queuedSkip || input.splashSkipPressed,
-            pointer: Vec2(rawX / scale, rawY / scale),
+            pointer: Vec2(ptrX, ptrY),
             inside,
             click: !guarded && click,
             rightClick: !guarded && input.uiRightPressed,
             wheelY: input.uiWheelY,
             pointerMoved: !touchMode && inside && Math.abs(rawDx) + Math.abs(rawDy) >= scale,
+            touchHeld: touchMode && input.uiHeld && inside,
+            swipeLeft: !guarded && swipeLeft,
+            swipeRight: !guarded && swipeRight,
             mode: input.inputMode,
             layout: input.gamepadLayout,
             safe,
@@ -459,7 +505,7 @@ export class MenuRenderer {
 
     private verticalSelection(selected: number, boxes: Rect.Type[], frame: MenuFrame, allowWheel: boolean = true): number {
         const hit = hitIndex(boxes, frame.pointer, frame.inside);
-        if (frame.click && hit >= 0) {
+        if ((frame.click || frame.touchHeld) && hit >= 0) {
             return hit;
         }
         if (frame.keys.up || (allowWheel && frame.wheelY > 0.1)) {
@@ -1105,10 +1151,11 @@ export class MenuRenderer {
                 texts.put("xs", emptyTip, titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.70, 0.08);
             }
 
-            // 右侧操作按钮组
-            const btnW = 88;
-            const btnH = 30;
-            const btnGap = 8;
+            // 右侧操作按钮组（触屏放大热区至 102×38）
+            const touchBtn = frame.mode === "touch";
+            const btnW = touchBtn ? 102 : 88;
+            const btnH = touchBtn ? 38 : 30;
+            const btnGap = touchBtn ? 10 : 8;
             const totalActW = acts.length > 0 ? (acts.length * btnW + (acts.length - 1) * btnGap) : 0;
             const actStartX = box.x + box.width - 18 - totalActW;
             const actY = box.y + (box.height - btnH) * 0.5;
@@ -1651,8 +1698,9 @@ export class MenuRenderer {
 
         const panelW = Math.min(760, w - marginX * 2);
         const panelX = (w - panelW) * 0.5;
-        const rowH = 34;
-        const rowStep = rows.length <= 6 ? 48 : 39;
+        const touchRows = frame.mode === "touch";
+        const rowH = touchRows ? 38 : 34;
+        const rowStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
         const firstY = topHeadY - 76;
 
         const boxes: Rect.Type[] = [];
@@ -1660,8 +1708,8 @@ export class MenuRenderer {
         for (i = 0; i < rows.length; i++) {
             boxes.push(Rect(panelX, firstY - i * rowStep, panelW, rowH));
         }
-        const decMinX = panelX + panelW - 196;
-        const incMinX = panelX + panelW - 92;
+        const decMinX = panelX + panelW - (touchRows ? 216 : 196);
+        const incMinX = panelX + panelW - (touchRows ? 104 : 92);
         const hoverRow = hitIndex(boxes, frame.pointer, frame.inside);
         const wheelOnValueRow = frame.wheelY !== 0 && hoverRow >= 0 && rows[hoverRow].id !== "back";
         const prevSetSel = this.settingsSelected;
@@ -1735,8 +1783,8 @@ export class MenuRenderer {
                 const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
                 const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
                 if (frame.mode === "touch") {
-                    const decRect = Rect(decMinX, box.y + 4, 38, box.height - 8);
-                    const incRect = Rect(panelX + panelW - 42, box.y + 4, 38, box.height - 8);
+                    const decRect = Rect(decMinX, box.y + 2, 50, box.height - 4);
+                    const incRect = Rect(panelX + panelW - 54, box.y + 2, 50, box.height - 4);
                     uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
                     uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
                     texts.put("sm", "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
@@ -1919,8 +1967,9 @@ export class MenuRenderer {
         texts.put("xs", "月夜暂驻 · 卷页留痕", menuX + 18, headY - 36, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 2.0, 0.80, 0.08);
         drawHairline(uiInkDraw, uiArt, "pause_div", menuX + 124, headY - 56, 240, PALETTE.silkDim, 0.58, true, 2);
 
-        const rowStep = veryCompact ? 37 : (compact ? 42 : 46);
-        const rowH = veryCompact ? 32 : (compact ? 36 : 38);
+        const touchPause = frame.mode === "touch";
+        const rowStep = veryCompact ? (touchPause ? 39 : 37) : (compact ? 42 : 46);
+        const rowH = veryCompact ? (touchPause ? 36 : 32) : (compact ? (touchPause ? 40 : 36) : 38);
         const firstY = veryCompact ? (headY - 88) : (compact ? (headY - 106) : (headY - 120));
         const boxes: Rect.Type[] = [];
         let i = 0;
@@ -2160,10 +2209,10 @@ export class MenuRenderer {
         }
 
         const total = HISTORY_CARDS.length;
-        if (frame.keys.left || frame.prevTab || frame.wheelY > 0.1) {
+        if (frame.keys.left || frame.prevTab || frame.wheelY > 0.1 || frame.swipeRight) {
             this.historyCardIndex = (this.historyCardIndex + total - 1) % total;
             this.emitSound("toggle");
-        } else if (frame.keys.right || frame.nextTab || frame.wheelY < -0.1) {
+        } else if (frame.keys.right || frame.nextTab || frame.wheelY < -0.1 || frame.swipeLeft) {
             this.historyCardIndex = (this.historyCardIndex + 1) % total;
             this.emitSound("toggle");
         }
@@ -2249,11 +2298,14 @@ export class MenuRenderer {
         uiInkDraw.drawSegment(Vec2(inX + 14, footY + 20), Vec2(inX + inW - 14, footY + 20), 0.6, redSilkFaint);
         texts.put("xs", card.footnote, inX + 20, footY, toColor(PALETTE.xuanInkSub), 0, 0.5, TextAlign.Left, 0.4, 0.84, 0);
 
-        // 底部导航按钮：上一页 / 卡片标签 / 下一页 / 返回
-        const navY = Math.max(30, py - 48);
-        const prevBox = Rect(cx - 290, navY, 132, 34);
-        const nextBox = Rect(cx + 158, navY, 132, 34);
-        const backBox = Rect(cx - 88, navY, 176, 34);
+        // 底部导航按钮：上一页 / 卡片标签 / 下一页 / 返回（触屏放大热区，同时支持页面左右滑翻页）
+        const touchNav = frame.mode === "touch";
+        const navH = touchNav ? 44 : 34;
+        const navW = touchNav ? 152 : 132;
+        const navY = Math.max(24, py - (navH + 12));
+        const prevBox = Rect(cx - navW - 158, navY, navW, navH);
+        const nextBox = Rect(cx + 158, navY, navW, navH);
+        const backBox = Rect(cx - 94, navY, 188, navH);
 
         const drawNavBtn = (box: Rect.Type, tag: string, label: string): boolean => {
             const hover = frame.inside && box.containsPoint(frame.pointer);
