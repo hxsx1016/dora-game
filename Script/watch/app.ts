@@ -25,7 +25,7 @@ import {
     SessionSave, SaveSlotId, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
     listSaveSlots, loadSlot, saveSlot, deleteSlot, nowUnixSeconds,
 } from "Script/watch/save";
-import { ScreenKind } from "Script/watch/fe/ui/menus";
+import { GatePreviewPreset, ScreenKind } from "Script/watch/fe/ui/menus";
 
 let root: Node.Type | undefined;
 /** 正式剧情的跨房状态；模式 1 整局一份，切房与重试都复用它。 */
@@ -614,6 +614,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     if (startScreen === "splash") {
         fe.menus.resetSplash();
     }
+    fe.menus.setArchiveState(profile);
     fe.menus.refreshSaveSlots();
     fe.setVisible(true);
 
@@ -782,6 +783,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             if (sc === "splash") {
                 fe.menus.resetSplash();
             } else if (sc === "chapters") {
+                fe.menus.setArchiveState(profile);
                 fe.menus.openChapters();
             } else if (sc === "epilogue") {
                 fe.menus.openEpilogue(
@@ -811,9 +813,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             return play;
         },
         // 章节预览与菜单「章节」页的 jump 同一入口（chapter 来源，只演出不记档）。
-        previewChapter: (idx: number, routeOrSeed?: "child" | "soldier" | number, seed?: number) => {
+        previewChapter: (idx: number, routeOrSeed?: "child" | "soldier" | number, seed?: number, gatePreset?: GatePreviewPreset) => {
             enterPlayRoom(idx, "chapter", false, typeof routeOrSeed === "number" ? routeOrSeed : seed,
-                typeof routeOrSeed === "string" ? routeOrSeed : undefined);
+                typeof routeOrSeed === "string" ? routeOrSeed : undefined, gatePreset);
             return play;
         },
         getStoryRun: () => storyRun,
@@ -831,6 +833,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             profile = loaded.state;
             profileStatus = loaded.status;
             profileDetail = loaded.detail;
+            fe?.menus.setArchiveState(profile);
             fe?.menus.refreshSaveSlots();
         },
         useTestSession: (name: string) => {
@@ -920,6 +923,7 @@ function flushProfile(): boolean {
     if (!ok && cur !== undefined) {
         cur.archiveDirty = true;
     }
+    fe?.menus.setArchiveState(profile);
     return ok;
 }
 
@@ -948,9 +952,20 @@ function officialStartIndex(): number {
     return inMuseum ? Math.max(0, roomIndexByKey("museum")) : 0;
 }
 
-export function applyChapterPreviewRoute(targetRun: RunState, roomKey: string, routeOverride?: "child" | "soldier"): void {
+export function applyChapterPreviewRoute(
+    targetRun: RunState,
+    roomKey: string,
+    routeOverride?: "child" | "soldier",
+    gatePreset?: GatePreviewPreset,
+): void {
     // 章节直达按对应路线预置独立预览上下文（绝不污染正式档或通关档案），
     // 防止 storyRoute 落回 undecided 导致小满四房低模、周戍护送背负、工台试握与北塔双结局失活。
+    if (roomKey === "gate") {
+        if (gatePreset === "injured") {
+            targetRun.story.hp = Math.max(1, targetRun.story.maxHp - 1);
+        }
+        return;
+    }
     if (roomKey === "outside" || roomKey === "village" || roomKey === "forest"
         || (roomKey === "tower" && routeOverride !== "soldier")) {
         targetRun.story.route = "child";
@@ -980,7 +995,14 @@ export function applyChapterPreviewRoute(targetRun: RunState, roomKey: string, r
     }
 }
 
-function enterPlayRoom(idx: number, source: RunSource = "debug", fresh = false, seedOverride?: number, chapterRoute?: "child" | "soldier"): void {
+function enterPlayRoom(
+    idx: number,
+    source: RunSource = "debug",
+    fresh = false,
+    seedOverride?: number,
+    chapterRoute?: "child" | "soldier",
+    gatePreset?: GatePreviewPreset,
+): void {
     current = idx;
     clock.reset();
     if (fe !== undefined) {
@@ -999,7 +1021,7 @@ function enterPlayRoom(idx: number, source: RunSource = "debug", fresh = false, 
         }
         if (source === "chapter") {
             const targetKey = ROOMS[current] !== undefined ? ROOMS[current].key : "";
-            applyChapterPreviewRoute(storyRun, targetKey, chapterRoute);
+            applyChapterPreviewRoute(storyRun, targetKey, chapterRoute, gatePreset);
         }
     } else {
         storyRun.source = source;
@@ -1269,9 +1291,11 @@ function tickFrontend(frameDt: number): void {
             if (play?.sessionDirty && !act.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
                 fe.menus.confirmUnsavedExit(act);
             } else {
-                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route);
+                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route, act.gatePreset);
             }
         } else if (act.type === "openChapters") {
+            fe.menus.setArchiveState(profile);
+            fe.menus.refreshSaveSlots();
             fe.menus.openChapters();
             fe.screen = "chapters";
         } else if (act.type === "openControls") {
@@ -1490,6 +1514,8 @@ function tickFrontend(frameDt: number): void {
         } else if (pauseAct.type === "openChapters") {
             fe.audio.stopRoomTransient();
             fe.audio.setPaused(false);
+            fe.menus.setArchiveState(profile);
+            fe.menus.refreshSaveSlots();
             fe.menus.openChapters(current, p.storyRoute);
             fe.screen = "chapters";
         } else if (pauseAct.type === "toggleFullscreen") {

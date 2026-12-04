@@ -319,11 +319,9 @@ fe.screen = "chapters"
 fe.menus:openChapters()
 syncTouch("chapters", nil, 1)
 fe:renderMenu(1 / 60, input, W, H)
-local marginX = 96
-local perRow = math.ceil((#rooms.ROOMS - 3) / 2)
-local stepX = ((W - marginX - 34) - (marginX + 34)) / math.max(1, perRow - 1)
-local st2x = (marginX + 34) + 2 * stepX
-local st2y = 210
+local box2 = assert(fe.menus:getChapterStationBox(2, W, H), "station 2 hitbox missing")
+local st2x = box2.x + box2.width * 0.5
+local st2y = box2.y + box2.height * 0.5
 router:injectTouch("began", 18, st2x, st2y, false)
 input:update()
 local act1Down = fe:renderMenu(1 / 60, input, W, H)
