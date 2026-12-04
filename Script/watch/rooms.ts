@@ -636,15 +636,16 @@ export const GATE_ROOM: RoomSpec = {
     marks: [
         { x: 118, y: 0, kind: 1, label: "绞盘站位 118" },
         { x: 960, y: 0, kind: 1, label: "门洞等待点 960" },
-        { x: 860, y: 0, kind: 0, label: "门边 860" },
-        { x: 1020, y: 0, kind: 0, label: "出门 1020" },
+        { x: 860, y: 0, kind: 3, label: "门边 860" },
+        { x: 990, y: 0, kind: 3, label: "出门 990" },
     ],
     dims: [
         { x0: 40, x1: 100, text: "绞盘 60" },
         { x0: 840, x1: 1040, text: "门洞 200" },
     ],
     // winchX 是「站的位置」不是绞盘中心：绞盘实体 40–100，周戍半宽 15，站 118 正好贴住右侧。
-    story: { gate: { winchX: 118, waitX: 960, doorX: 860, exitX: 1020, holdTicks: 2700 } },
+    // exitX 留在右门柱（1016）之前，避免门外小满偏离中线时被门柱挡死在 1002。
+    story: { gate: { winchX: 118, waitX: 960, doorX: 860, exitX: 990, holdTicks: 2700 } },
 };
 
 /**
@@ -695,7 +696,7 @@ export const GATE_PATH_ROOM: RoomSpec = {
         { x0: 780, x1: 860, text: "高石阶 80 · 抬 48" },
         { x0: 860, x1: 1000, text: "平台 140" },
     ],
-    story: { gatepath: { carryX: 840, exitX: 980, next: "escort1" } },
+    story: { gatepath: { carryX: 840, exitX: 955, next: "escort1" } },
 };
 
 export const FOREST_BURROW = { x: 300, w: 80, h: 10, y: 44, depth: { min: -30, max: 72 }, label: "树根窄洞顶" };
@@ -765,9 +766,9 @@ export const TOWER_ROOM: RoomSpec = {
     depth: TOWER_DEPTH,
     floors: [{ y: 0, x0: 0, x1: 720 }],
     solids: [
-        { x: 180, w: 220, h: 200, y: 0, depth: TOWER_DEPTH, label: "塔身左 180–400" },
-        { x: 430, w: 40, h: 120, y: 0, depth: TOWER_DEPTH, id: "tower_door", label: "塔门 430–470 · E 叩两下" },
-        { x: 430, w: 6, h: 120, y: 0, depth: { min: 55, max: 95 }, label: "门框左柱" },
+        { x: 180, w: 210, h: 200, y: 0, depth: TOWER_DEPTH, label: "塔身左 180–390" },
+        { x: 440, w: 30, h: 120, y: 0, depth: TOWER_DEPTH, id: "tower_door", label: "塔门 440–470 · E 叩两下" },
+        { x: 440, w: 6, h: 120, y: 0, depth: { min: 55, max: 95 }, label: "门框左柱" },
         { x: 464, w: 6, h: 120, y: 0, depth: { min: 55, max: 95 }, label: "门框右柱" },
         { x: 700, w: 20, h: 220, y: 0, depth: TOWER_DEPTH, label: "塔身右墙 700–720" },
         { x: 400, w: 90, h: 30, y: 110, depth: TOWER_DEPTH, label: "门楣 400–490" },
@@ -781,7 +782,7 @@ export const TOWER_ROOM: RoomSpec = {
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
-    spawns: [{ x: 400, y: 0, h: 56, label: "小满 400 · 门廊里" }],
+    spawns: [{ x: 408, y: 0, h: 56, label: "小满 408 · 门廊里" }],
     marks: [
         { x: 445, y: 0, kind: 1, label: "门前 445" },
         { x: 520, y: 0, kind: 3, label: "门槛 520" },
@@ -974,7 +975,7 @@ export const ESCORT3_ROOM: RoomSpec = {
         { x0: 560, x1: 680, text: "工台 120" },
         { x0: 720, x1: 768, text: "掩体 48" },
     ],
-    campaign: { chapter: "O", act: 3, budget: 240, goal: "reach_exit", exitX: 1150, next: "escort4", checkpoint: 1, reloadPuzzle: true },
+    campaign: { chapter: "O", act: 3, budget: 240, goal: "reach_exit", exitX: 1125, next: "escort4", checkpoint: 1, reloadPuzzle: true },
 };
 
 /**

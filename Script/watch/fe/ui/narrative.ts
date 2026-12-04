@@ -1549,6 +1549,40 @@ export class NarrativeRenderer {
             return { cue: "行", text: "带小满从右侧门洞前往检查站", urgent: false };
         }
 
+        if (key === "s1-crossroad") {
+            if (p.escort.state === "frozen") {
+                return { cue: "危", text: "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent: true };
+            }
+            return { cue: "行", text: "借街心掩体清理敌兵，护着小满沿右侧进入下一段", urgent: false };
+        }
+
+        if (key === "s2-drygoods") {
+            if (p.escort.state === "frozen") {
+                return { cue: "危", text: "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent: true };
+            }
+            if (p.run.route === "drygoods" && !p.run.joined) {
+                return { cue: "机", text: "走到布行窗板前按 [E] 放下窗板，让小满汇合", urgent: true };
+            }
+            return { cue: "行", text: "带小满穿过布行街段，向右前往牌坊", urgent: false };
+        }
+
+        if (key === "s3-archway") {
+            if (p.escort.state === "frozen") {
+                return { cue: "危", text: "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent: true };
+            }
+            return { cue: "行", text: "借掩体压制牌坊守敌，带小满向右进入候检院", urgent: false };
+        }
+
+        if (key === "c1-yard") {
+            if (p.escort.state === "frozen") {
+                return { cue: "危", text: "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent: true };
+            }
+            if (!p.run.c1Latch) {
+                return { cue: "机", text: "绕过庭院掩体到侧门旁按 [E] 抬起门闩，接小满汇合", urgent: true };
+            }
+            return { cue: "行", text: "侧门已开，等小满跟上一起向右进军粮棚", urgent: false };
+        }
+
         if (key === "c2-granary") {
             return { cue: "机", text: this.granaryCue(p, true), urgent: false };
         }
@@ -1565,10 +1599,26 @@ export class NarrativeRenderer {
 
         if (key === "gate") {
             if (p.phase === "gate-idle") {
+                if (p.gateNeedConfirm) {
+                    return {
+                        cue: "警",
+                        text: p.isNearGateWinchZone()
+                            ? "按 [E] 确认重新就位守门"
+                            : "回左侧绞盘处按 [E] 确认重新就位守门",
+                        urgent: true,
+                    };
+                }
+                if (p.isGatePartnerReady() && !p.isAtGateWinch()) {
+                    return {
+                        cue: "守",
+                        text: "小满已到门洞 —— 速回左侧绞盘中道（或近处按 [E]）开启守点",
+                        urgent: true,
+                    };
+                }
                 return {
-                    cue: p.gateNeedConfirm ? "警" : "守",
-                    text: p.gateNeedConfirm ? "按 [E] 确认重新就位守门" : "走到左侧绞盘就位，待小满至门洞开启守点",
-                    urgent: p.gateNeedConfirm,
+                    cue: "守",
+                    text: "守在左侧绞盘，待小满至右侧门洞即开启守点",
+                    urgent: false,
                 };
             }
             if (p.phase === "gate-send") {

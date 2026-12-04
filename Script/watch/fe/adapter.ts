@@ -587,10 +587,25 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
 
     const gate = room.story?.gate;
     if (gate !== undefined) {
-        if (p.phase === "gate-idle" && p.gateNeedConfirm &&
-            Math.abs(player.x - gate.winchX) <= 24 && player.y < 20 && inReachDepth(player.depth) &&
-            p.partner.alive && Math.abs(p.partner.x - gate.waitX) <= 60) {
-            return { x: gate.winchX, y: 84, keyTag: "E", label: "重新守门", urgent: true };
+        if (p.phase === "gate-idle") {
+            const atWait = p.isGatePartnerReady();
+            const nearWinch = p.isNearGateWinchZone();
+            const atWinch = p.isAtGateWinch();
+            if (p.gateNeedConfirm) {
+                if (nearWinch && atWait) {
+                    return { x: gate.winchX, y: 84, keyTag: "E", label: "重新守门", urgent: true };
+                }
+                if (atWait) {
+                    return { x: player.x, y: player.y + player.h + 24, keyTag: "←", label: "回左侧绞盘重新守门", urgent: true };
+                }
+            } else if (atWait) {
+                if (nearWinch && !atWinch) {
+                    return { x: gate.winchX, y: 84, keyTag: "E", label: "启动绞盘守门", urgent: true };
+                }
+                if (!nearWinch) {
+                    return { x: player.x, y: player.y + player.h + 24, keyTag: "←", label: "小满已就位 · 回左侧绞盘", urgent: true };
+                }
+            }
         }
         if (p.phase === "gate-send" && Math.abs(player.x - gate.doorX) <= 60 && inReachDepth(player.depth)) {
             return { x: gate.doorX, y: 98, keyTag: "E", label: "送小满出城", urgent: true };
@@ -720,7 +735,14 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
             return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "玻璃柜前 · 收枪入袖", urgent: true };
         }
         if (p.phase === "museum-hall") {
-            return { x: museum.hallX, y: 120, keyTag: "走到", label: "西厅那头 · 孩子的脚步", urgent: false };
+            const reachedHall = player.x >= p.ox + museum.hallX;
+            return {
+                x: museum.hallX,
+                y: 120,
+                keyTag: reachedHall ? "E" : "走到",
+                label: reachedHall ? "西厅那头 · 倾听脚步" : "西厅那头 · 孩子的脚步",
+                urgent: reachedHall,
+            };
         }
         if (p.phase === "museum-lamp") {
             return { x: museum.lampX, y: 120, keyTag: "E", label: "末厅 · 把灯转向西窗", urgent: true };

@@ -1,9 +1,9 @@
 import { App, Cache, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { CULVERT, CULVERT_WALLS, ROOMS, TOWER_DESK, roomIndexByKey } from "Script/watch/rooms";
+import { ROOMS, roomIndexByKey } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
-import { ACTOR_DEPTH_HALF, overlapsDepth } from "Script/watch/depth";
 import { Play } from "Script/watch/play";
+import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
 import { STEP, StepClock } from "Script/watch/clock";
 import { InputMode, InputModePref, saveControlSettings } from "Script/watch/controls_config";
 import {
@@ -410,6 +410,28 @@ function deleteSaveSlotById(slot: SaveSlotId): boolean {
     return ok;
 }
 
+function isScriptedPhaseLocked(roomKey: string, phase: string): boolean {
+    if (roomKey === "prologue") {
+        return phase === "prologue-wake" || phase === "prologue-shadow"
+            || phase === "prologue-escape" || phase === "prologue-hide" || phase === "prologue-give";
+    }
+    if (roomKey === "gate") {
+        return phase === "gate-farewell" || phase === "gate-count"
+            || phase === "gate-wait" || phase === "gate-hand";
+    }
+    if (roomKey === "tower") {
+        return phase === "tower-given";
+    }
+    return false;
+}
+
+function resetGateHpBeforeRetry(p: Play): void {
+    if (p.room.key === "gate" && !p.storySettled && p.phase !== "gate-send" && storyRun !== undefined) {
+        const previewHp = p.getGatePreviewHp();
+        storyRun.story.hp = previewHp > 0 ? previewHp : p.maxHp;
+    }
+}
+
 function continueOfficialStory(): Play | undefined {
     return loadOfficialSlot("auto");
 }
@@ -547,42 +569,6 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
             cur.cartAxle = s.cartAxle;
             cur.cartDocked = s.cartDocked;
         }
-        if (s.playerX !== undefined && s.playerX >= 0) {
-            cur.player.x = Math.max(cur.room.minX + 16, Math.min(cur.room.maxX - 16, s.playerX));
-            cur.player.y = Math.max(0, s.playerY ?? 0);
-            if (cur.room.depth !== undefined && s.playerDepth !== undefined) {
-                cur.player.depth = Math.max(cur.room.depth.min, Math.min(cur.room.depth.max, s.playerDepth));
-            }
-            // 旧版在值夜桌内部落盘的坐标要退回桌沿，才能恢复水平移动；桌前/桌后空地则保留原坐标。
-            if (cur.room.key === "tower" && cur.player.y < TOWER_DESK.h
-                && overlapsDepth(cur.player.depth, TOWER_DESK.depth, ACTOR_DEPTH_HALF)) {
-                const deskLeft = cur.ox + TOWER_DESK.x;
-                const half = cur.player.w / 2;
-                if (cur.player.x + half > deskLeft && cur.player.x - half < deskLeft + TOWER_DESK.w) {
-                    cur.player.x = deskLeft - half;
-                }
-            }
-            if (cur.room.key === "village") {
-                // 暗渠侧壁占用旧版空地。只把与墙体相交的角色退到渠前，保留原有横坐标。
-                const p = cur.player;
-                for (const wall of CULVERT_WALLS) {
-                    const left = cur.ox + wall.x;
-                    if (p.x + p.w / 2 > left && p.x - p.w / 2 < left + wall.w
-                        && p.y < wall.y + wall.h && p.y + p.h > wall.y
-                        && overlapsDepth(p.depth, wall.depth, ACTOR_DEPTH_HALF)) {
-                        p.depth = CULVERT.front - ACTOR_DEPTH_HALF;
-                        break;
-                    }
-                }
-            }
-        }
-        if (cur.room.key === "gate") {
-            cur.restoreGateSession(s);
-        }
-        if (cur.room.key === "village") {
-            if (s.hasBottle === true) cur.hasBottle = true;
-            if (s.villagePassed === true) cur.passed = true;
-        }
         // 序章 P01/P02 期间自动落盘时按设计重播 P01 叫醒，避免静默跳到 prologue-wait。
         if (cur.room.key === "prologue"
             && (s.phase === ""
@@ -592,11 +578,34 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
                 || s.phase === "prologue-hide")) {
             cur.phase = "prologue-wake";
         }
+        if (cur.room.key === "gate") {
+            cur.restoreGateSession(s);
+        }
+        if (cur.room.key === "village") {
+            if (s.hasBottle === true) cur.hasBottle = true;
+            if (s.villagePassed === true) cur.passed = true;
+        }
         // 男主护送 1..5 续读兜底：非工台状态下保持背负，防止旧档 carry=false 导致 CarryPose 失活。
         if (cur.room.key.indexOf("escort") === 0 && s.route === "soldier" && !cur.craftBench.active && !cur.carryOn) {
             cur.carryOn = true;
             storyRun.story.carry = true;
         }
+        const scriptedLocked = isScriptedPhaseLocked(cur.room.key, cur.phase);
+        if (!scriptedLocked && s.playerX !== undefined && s.playerX >= 0) {
+            cur.placeActorSafely(cur.player, s.playerX, s.playerY ?? 0, s.playerDepth ?? cur.player.depth);
+        }
+        if (!scriptedLocked && s.partnerX !== undefined && s.partnerX >= 0
+            && cur.partner.alive && !cur.carryOn
+            && !(cur.room.key === "gate" && (cur.phase === "gate-hold" || cur.phase === "gate-idle"))) {
+            cur.placeActorSafely(cur.partner, s.partnerX, s.partnerY ?? 0, s.partnerDepth ?? cur.partner.depth);
+        }
+        if (s.bracedShieldHp !== undefined && s.bracedShieldHp > 0) {
+            cur.restoreBracedShield(s.bracedShieldHp);
+        }
+        cur.protectResumeNpcOverlap();
+        cur.cam.x = cur.player.x;
+        cur.cam.y = cur.player.y + 46;
+        fe?.cam.snap(cur, stageVp.stageW, stageVp.stageH);
     }
     return play;
 }
@@ -756,6 +765,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         }
         if (eventType === "WillEnterBackground" || eventType === "DidEnterBackground" || eventType === "WindowFocusLost") {
             windowFocused = false;
+            if (play !== undefined && play.craftBench.active) {
+                play.closeCraftBench();
+            }
             flushProfile();
             saveCurrentSession();
             input?.clearTransient(true);
@@ -984,6 +996,10 @@ export function applyChapterPreviewRoute(
         if (gatePreset === "injured") {
             targetRun.story.hp = Math.max(1, targetRun.story.maxHp - 1);
         }
+        return;
+    }
+    if (roomKey === "s2-drygoods" || roomKey === "s3-archway") {
+        targetRun.joined = true;
         return;
     }
     if (roomKey === "outside" || roomKey === "village" || roomKey === "forest"
@@ -1276,6 +1292,9 @@ function applyRoomTransition(p: Play): boolean {
         const nextSource = storyRun?.source ?? "debug";
         const nextSeed = nextSource === "official" ? randomRunSeed() : 20261124;
         storyRun = createRun(nextSeed, nextSource, profile);
+    } else if (key === "gate" && (p.room.key === "c2-granary" || p.room.key === "checkpoint") && storyRun !== undefined) {
+        // 共通线尾进入城门守点时以满血起手，避免 C2 战损无提示锁死男主线 80% 门槛。
+        storyRun.story.hp = storyRun.story.maxHp;
     }
     current = idx;
     trimUnusedCache();
@@ -1539,6 +1558,7 @@ function tickFrontend(frameDt: number): void {
                 p.restartEscortRun();
                 applyRoomTransition(p);
             } else {
+                resetGateHpBeforeRetry(p);
                 ensurePlay({ checkpoint: p.checkpoint });
             }
         } else if (pauseAct.type === "openChapters") {
@@ -1577,9 +1597,10 @@ function tickFrontend(frameDt: number): void {
     }
 
     const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
-    const inPrologueIntro = p.room.key === "prologue"
-        && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
-    if (input.retry.pressed && !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive) {
+    const inCutscene = isCutsceneBlockingPlay(p)
+        || (p.room.key === "prologue" && p.phase === "prologue-escape")
+        || (p.room.key === "gate" && p.phase === "gate-wait");
+    if (input.retry.pressed && !inTowerEnding && !inCutscene && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive) {
         input.consumeEdges();
         if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
             // 正式男主线肉鸽关闭单段 S/L：重开推进轮次派生新种子回第一段
@@ -1587,6 +1608,7 @@ function tickFrontend(frameDt: number): void {
             applyRoomTransition(p);
         } else {
             // 非肉鸽段落或调试/章节模式：重试保留检查点，并重新绑定前端相机与运行态验收钩子。
+            resetGateHpBeforeRetry(p);
             ensurePlay({ checkpoint: p.checkpoint });
         }
         return;

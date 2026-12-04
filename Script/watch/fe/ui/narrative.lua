@@ -1980,564 +1980,604 @@ function NarrativeRenderer.prototype.composeGuidanceLine(self, p, assistHintsEna
 		end -- 1547
 		return {cue = "行", text = "带小满从右侧门洞前往检查站", urgent = false} -- 1549
 	end -- 1549
-	if key == "c2-granary" then -- 1549
-		return { -- 1553
-			cue = "机", -- 1553
-			text = self:granaryCue(p, true), -- 1553
-			urgent = false -- 1553
-		} -- 1553
-	end -- 1553
-	if key == "checkpoint" then -- 1553
-		if p.escort.state == "frozen" then -- 1553
-			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1558
-		end -- 1558
-		if not p.cartDocked then -- 1558
-			return {cue = "机", text = "按住 [E]+[D] 将红布板车推入装卸窝", urgent = false} -- 1561
+	if key == "s1-crossroad" then -- 1549
+		if p.escort.state == "frozen" then -- 1549
+			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1554
+		end -- 1554
+		return {cue = "行", text = "借街心掩体清理敌兵，护着小满沿右侧进入下一段", urgent = false} -- 1556
+	end -- 1556
+	if key == "s2-drygoods" then -- 1556
+		if p.escort.state == "frozen" then -- 1556
+			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1561
 		end -- 1561
-		return {cue = "行", text = "车轮落窝，带小满向右出检查站", urgent = false} -- 1563
-	end -- 1563
-	if key == "gate" then -- 1563
-		if p.phase == "gate-idle" then -- 1563
-			return {cue = p.gateNeedConfirm and "警" or "守", text = p.gateNeedConfirm and "按 [E] 确认重新就位守门" or "走到左侧绞盘就位，待小满至门洞开启守点", urgent = p.gateNeedConfirm} -- 1568
-		end -- 1568
-		if p.phase == "gate-send" then -- 1568
-			return {cue = "行", text = "走到右侧城门边，按 [E] 送小满出城", urgent = false} -- 1575
-		end -- 1575
-		return {cue = "行", text = "沿门外小道向右前往北塔", urgent = false} -- 1577
-	end -- 1577
-	if key == "outside" then -- 1577
-		if not p.cartDocked then -- 1577
-			if p.gripping or p:cartHandleInReach() then -- 1577
-				return {cue = "机", text = "按住 [E]+[D] 把红布车拉进右侧车窝", urgent = false} -- 1583
-			end -- 1583
-			local text = p.player.y < p.room.cart.baseY - 25 and "沿左侧石阶上台，去找红布车右柄" or (p.player.x > p.cartAxle + p.room.cart.handleOffset and "向左走回红布车右柄" or "向右走到红布车的右柄") -- 1585
-			return {cue = "行", text = text, urgent = false} -- 1588
-		end -- 1588
-		if p.checkpoint < p.room.arch.x1 then -- 1588
-			local text = p.player.y > p.room.arch.y + 1 and "车轮落窝了，返回左侧石阶下到地面" or "按住 [CTRL] 蹲伏向右穿过矮拱" -- 1591
-			return {cue = "潜", text = text, urgent = false} -- 1594
-		end -- 1594
-		return {cue = "行", text = "沿墙根小路向北塔灯火前行", urgent = false} -- 1596
-	end -- 1596
-	if key == "village" then -- 1596
-		if p.scavChase then -- 1596
-			return {cue = "危", text = "拾荒者追来 —— 按住 [CTRL] 钻进桌底甩开视线", urgent = true} -- 1601
-		end -- 1601
-		if p.passed then -- 1601
-			return {cue = "潜", text = "走到右侧后墙暗渠口，蹲伏钻入", urgent = false} -- 1604
-		end -- 1604
-		if p.hasBottle then -- 1604
-			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地松开投瓶，引开后可从桌前绕行或按 [CTRL] 钻过桌底", urgent = false} -- 1607
-		end -- 1607
-		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1607
-			return {cue = "潜", text = "拾荒者被声响引开 —— 趁隙从桌前绕过，或按住 [CTRL] 钻过桌底", urgent = false} -- 1610
-		end -- 1610
-		return {cue = "潜", text = "到瓶架旁按 [E] 拾陶瓶，投响引开拾荒者", urgent = false} -- 1612
-	end -- 1612
-	if key == "forest" then -- 1612
-		if p.dogState == "chase" then -- 1612
-			return {cue = "危", text = "猎犬追来 —— 速按 [CTRL] 蹲进草丛或钻入树根窄洞", urgent = true} -- 1617
-		end -- 1617
-		if p.dogState == "ear" then -- 1617
-			return {cue = "警", text = "猎犬竖耳警觉 —— 立刻按住 [CTRL] 伏低别出声", urgent = true} -- 1620
-		end -- 1620
-		return {cue = "潜", text = "按住 [SHIFT] 轻步或 [CTRL] 伏低避开猎犬，沿北向林径赴塔", urgent = false} -- 1622
-	end -- 1622
-	if key == "tower" then -- 1622
-		if p.phase == "tower-wait" then -- 1622
-			return {cue = "行", text = "走到木门前按 [E] 轻叩两下", urgent = false} -- 1627
-		end -- 1627
-		if p.phase == "tower-enter" then -- 1627
-			return {cue = "行", text = "向右跨过门槛，走向值夜桌", urgent = false} -- 1630
-		end -- 1630
-		if p.phase == "tower-desk" then -- 1630
-			return {cue = "行", text = "值夜桌前按住 [E] 递出针套、指南针与字条", urgent = false} -- 1633
-		end -- 1633
-	end -- 1633
-	return {cue = "", text = "", urgent = false} -- 1637
+		if p.run.route == "drygoods" and not p.run.joined then -- 1561
+			return {cue = "机", text = "走到布行窗板前按 [E] 放下窗板，让小满汇合", urgent = true} -- 1564
+		end -- 1564
+		return {cue = "行", text = "带小满穿过布行街段，向右前往牌坊", urgent = false} -- 1566
+	end -- 1566
+	if key == "s3-archway" then -- 1566
+		if p.escort.state == "frozen" then -- 1566
+			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1571
+		end -- 1571
+		return {cue = "行", text = "借掩体压制牌坊守敌，带小满向右进入候检院", urgent = false} -- 1573
+	end -- 1573
+	if key == "c1-yard" then -- 1573
+		if p.escort.state == "frozen" then -- 1573
+			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1578
+		end -- 1578
+		if not p.run.c1Latch then -- 1578
+			return {cue = "机", text = "绕过庭院掩体到侧门旁按 [E] 抬起门闩，接小满汇合", urgent = true} -- 1581
+		end -- 1581
+		return {cue = "行", text = "侧门已开，等小满跟上一起向右进军粮棚", urgent = false} -- 1583
+	end -- 1583
+	if key == "c2-granary" then -- 1583
+		return { -- 1587
+			cue = "机", -- 1587
+			text = self:granaryCue(p, true), -- 1587
+			urgent = false -- 1587
+		} -- 1587
+	end -- 1587
+	if key == "checkpoint" then -- 1587
+		if p.escort.state == "frozen" then -- 1587
+			return {cue = "危", text = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚", urgent = true} -- 1592
+		end -- 1592
+		if not p.cartDocked then -- 1592
+			return {cue = "机", text = "按住 [E]+[D] 将红布板车推入装卸窝", urgent = false} -- 1595
+		end -- 1595
+		return {cue = "行", text = "车轮落窝，带小满向右出检查站", urgent = false} -- 1597
+	end -- 1597
+	if key == "gate" then -- 1597
+		if p.phase == "gate-idle" then -- 1597
+			if p.gateNeedConfirm then -- 1597
+				return { -- 1603
+					cue = "警", -- 1604
+					text = p:isNearGateWinchZone() and "按 [E] 确认重新就位守门" or "回左侧绞盘处按 [E] 确认重新就位守门", -- 1605
+					urgent = true -- 1608
+				} -- 1608
+			end -- 1608
+			if p:isGatePartnerReady() and not p:isAtGateWinch() then -- 1608
+				return {cue = "守", text = "小满已到门洞 —— 速回左侧绞盘中道（或近处按 [E]）开启守点", urgent = true} -- 1612
+			end -- 1612
+			return {cue = "守", text = "守在左侧绞盘，待小满至右侧门洞即开启守点", urgent = false} -- 1618
+		end -- 1618
+		if p.phase == "gate-send" then -- 1618
+			return {cue = "行", text = "走到右侧城门边，按 [E] 送小满出城", urgent = false} -- 1625
+		end -- 1625
+		return {cue = "行", text = "沿门外小道向右前往北塔", urgent = false} -- 1627
+	end -- 1627
+	if key == "outside" then -- 1627
+		if not p.cartDocked then -- 1627
+			if p.gripping or p:cartHandleInReach() then -- 1627
+				return {cue = "机", text = "按住 [E]+[D] 把红布车拉进右侧车窝", urgent = false} -- 1633
+			end -- 1633
+			local text = p.player.y < p.room.cart.baseY - 25 and "沿左侧石阶上台，去找红布车右柄" or (p.player.x > p.cartAxle + p.room.cart.handleOffset and "向左走回红布车右柄" or "向右走到红布车的右柄") -- 1635
+			return {cue = "行", text = text, urgent = false} -- 1638
+		end -- 1638
+		if p.checkpoint < p.room.arch.x1 then -- 1638
+			local text = p.player.y > p.room.arch.y + 1 and "车轮落窝了，返回左侧石阶下到地面" or "按住 [CTRL] 蹲伏向右穿过矮拱" -- 1641
+			return {cue = "潜", text = text, urgent = false} -- 1644
+		end -- 1644
+		return {cue = "行", text = "沿墙根小路向北塔灯火前行", urgent = false} -- 1646
+	end -- 1646
+	if key == "village" then -- 1646
+		if p.scavChase then -- 1646
+			return {cue = "危", text = "拾荒者追来 —— 按住 [CTRL] 钻进桌底甩开视线", urgent = true} -- 1651
+		end -- 1651
+		if p.passed then -- 1651
+			return {cue = "潜", text = "走到右侧后墙暗渠口，蹲伏钻入", urgent = false} -- 1654
+		end -- 1654
+		if p.hasBottle then -- 1654
+			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地松开投瓶，引开后可从桌前绕行或按 [CTRL] 钻过桌底", urgent = false} -- 1657
+		end -- 1657
+		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1657
+			return {cue = "潜", text = "拾荒者被声响引开 —— 趁隙从桌前绕过，或按住 [CTRL] 钻过桌底", urgent = false} -- 1660
+		end -- 1660
+		return {cue = "潜", text = "到瓶架旁按 [E] 拾陶瓶，投响引开拾荒者", urgent = false} -- 1662
+	end -- 1662
+	if key == "forest" then -- 1662
+		if p.dogState == "chase" then -- 1662
+			return {cue = "危", text = "猎犬追来 —— 速按 [CTRL] 蹲进草丛或钻入树根窄洞", urgent = true} -- 1667
+		end -- 1667
+		if p.dogState == "ear" then -- 1667
+			return {cue = "警", text = "猎犬竖耳警觉 —— 立刻按住 [CTRL] 伏低别出声", urgent = true} -- 1670
+		end -- 1670
+		return {cue = "潜", text = "按住 [SHIFT] 轻步或 [CTRL] 伏低避开猎犬，沿北向林径赴塔", urgent = false} -- 1672
+	end -- 1672
+	if key == "tower" then -- 1672
+		if p.phase == "tower-wait" then -- 1672
+			return {cue = "行", text = "走到木门前按 [E] 轻叩两下", urgent = false} -- 1677
+		end -- 1677
+		if p.phase == "tower-enter" then -- 1677
+			return {cue = "行", text = "向右跨过门槛，走向值夜桌", urgent = false} -- 1680
+		end -- 1680
+		if p.phase == "tower-desk" then -- 1680
+			return {cue = "行", text = "值夜桌前按住 [E] 递出针套、指南针与字条", urgent = false} -- 1683
+		end -- 1683
+	end -- 1683
+	return {cue = "", text = "", urgent = false} -- 1687
 end -- 1467
-function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 1641
-	if self.activeLine ~= nil then -- 1641
-		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 1643
-		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 1646
-		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 1648
-	end -- 1648
-	return self:composeGuidanceLine(p, assistHintsEnabled) -- 1650
-end -- 1641
-function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 1653
-	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 1662
-	local countNum = gateCountAtTick(p.countTick) -- 1663
-	uiDraw:drawRect( -- 1664
-		Rect(0, 0, w, h), -- 1664
-		Color( -- 1664
-			7, -- 1664
-			9, -- 1664
-			15, -- 1664
-			math.floor(78 + frac * 116 + 0.5) -- 1664
-		) -- 1664
-	) -- 1664
-	local cy = h * 0.56 -- 1666
-	art:tryPlace( -- 1667
-		"ink_petal_mist", -- 1667
-		"gate_count_mist", -- 1667
-		w * 0.5, -- 1667
-		cy, -- 1667
-		290, -- 1667
-		220, -- 1667
-		{ -- 1667
-			color = toColor(PALETTE.inkMist), -- 1668
-			opacity = 0.34 + frac * 0.2, -- 1668
-			layer = 0 -- 1668
-		} -- 1668
-	) -- 1668
-	drawMistCurve( -- 1670
-		art, -- 1670
-		"gate_count_wisp", -- 1670
-		w * 0.5, -- 1670
-		cy - 8, -- 1670
-		420, -- 1670
-		76, -- 1670
-		PALETTE.jadeMist, -- 1670
-		0.22, -- 1670
-		0 -- 1670
-	) -- 1670
-	local numZh = toChineseUpper(countNum) -- 1672
-	texts:put( -- 1673
-		"title", -- 1673
-		numZh, -- 1673
-		w * 0.5, -- 1673
-		cy + 8, -- 1673
-		toColor(PALETTE.textBright), -- 1673
-		0.5, -- 1673
-		0.5, -- 1673
-		"Center", -- 1673
-		12, -- 1673
-		0.42 + frac * 0.56, -- 1673
-		0.1 -- 1673
-	) -- 1673
-	drawHairline( -- 1674
-		uiInkDraw, -- 1674
-		art, -- 1674
-		"gate_count_div", -- 1674
-		w * 0.5, -- 1674
-		cy - 34, -- 1674
-		240, -- 1674
-		PALETTE.silkDim, -- 1674
-		0.62, -- 1674
-		true, -- 1674
-		2 -- 1674
-	) -- 1674
-	texts:put( -- 1675
-		"sm", -- 1675
-		"城外静候 · 默数至二十", -- 1675
-		w * 0.5, -- 1675
-		cy - 58, -- 1675
-		toColor(PALETTE.textMid), -- 1675
-		0.5, -- 1675
-		0.5, -- 1675
-		"Center", -- 1675
-		3.4, -- 1675
-		0.84, -- 1675
-		0.08 -- 1675
-	) -- 1675
-end -- 1653
-function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 1685
-	local cardW = 588 -- 1698
-	local cardH = 382 -- 1699
-	local cx = (w - cardW) * 0.5 -- 1700
-	local cy = (h - cardH) * 0.5 + 10 -- 1701
-	local midX = w * 0.5 -- 1702
-	local midY = cy + cardH * 0.5 -- 1703
-	uiDraw:drawRect( -- 1706
-		Rect(0, 0, w, h), -- 1706
-		Color(7, 9, 15, 174) -- 1706
-	) -- 1706
-	art:tryPlace( -- 1707
-		"ink_frame_mask", -- 1707
-		"reg_shadow", -- 1707
-		midX, -- 1707
-		midY - 6, -- 1707
-		cardW + 58, -- 1707
-		cardH + 50, -- 1707
-		{ -- 1707
-			color = toColor(PALETTE.voidDark), -- 1708
-			opacity = 0.82, -- 1708
-			layer = -1 -- 1708
-		} -- 1708
-	) -- 1708
-	if not art:tryPlace( -- 1708
-		"ink_song_paper", -- 1712
-		"registry_song_paper", -- 1712
-		midX, -- 1712
-		midY, -- 1712
-		cardW, -- 1712
-		cardH, -- 1712
-		{opacity = 0.98, layer = 1} -- 1712
-	) then -- 1712
-		uiDraw:drawRect( -- 1713
-			Rect(cx, cy, cardW, cardH), -- 1713
-			toColor(PALETTE.xuanPaper, 246), -- 1713
-			1, -- 1713
-			toColor(PALETTE.silkDim, 180) -- 1713
-		) -- 1713
-	end -- 1713
-	fillRadialGlow( -- 1715
-		uiGlow, -- 1715
-		midX, -- 1715
-		midY + 46, -- 1715
-		240, -- 1715
-		130, -- 1715
-		Color(235, 224, 202, 14), -- 1715
-		Color(235, 224, 202, 0), -- 1715
-		14 -- 1715
-	) -- 1715
-	local padX = 46 -- 1718
-	local padY = 36 -- 1719
-	local inX = cx + padX -- 1720
-	local inY = cy + padY -- 1721
-	local inW = cardW - padX * 2 -- 1722
-	local inH = cardH - padY * 2 -- 1723
-	local redSilk = toColor(PALETTE.rouge, 118) -- 1724
-	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 1725
-	uiInkDraw:drawRect( -- 1727
-		Rect(inX, inY, inW, inH), -- 1727
-		Color(0, 0, 0, 0), -- 1727
-		0.9, -- 1727
-		redSilk -- 1727
-	) -- 1727
-	uiInkDraw:drawRect( -- 1728
-		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 1728
-		Color(0, 0, 0, 0), -- 1728
-		0.55, -- 1728
-		redSilkFaint -- 1728
-	) -- 1728
-	local headY = inY + inH - 28 -- 1731
-	texts:put( -- 1732
-		"md", -- 1732
-		"北塔入塔登记簿 · 末页", -- 1732
-		inX + 20, -- 1732
-		headY, -- 1732
-		toColor(PALETTE.xuanInk), -- 1732
-		0, -- 1732
-		0.5, -- 1732
-		"Left", -- 1732
-		2.4, -- 1732
-		0.94, -- 1732
-		0 -- 1732
-	) -- 1732
-	texts:put( -- 1733
-		"xs", -- 1733
-		"守望行记", -- 1733
-		inX + inW - 20, -- 1733
-		headY, -- 1733
-		toColor(PALETTE.xuanInkSub), -- 1733
-		1, -- 1733
-		0.5, -- 1733
-		"Right", -- 1733
-		2, -- 1733
-		0.78, -- 1733
-		0 -- 1733
-	) -- 1733
-	uiInkDraw:drawSegment( -- 1734
-		Vec2(inX + 14, headY - 22), -- 1734
-		Vec2(inX + inW - 14, headY - 22), -- 1734
-		0.85, -- 1734
-		redSilk -- 1734
-	) -- 1734
-	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 1737
-	local row1Y = headY - 56 -- 1738
-	texts:put( -- 1739
-		"sm", -- 1739
-		"肆拾壹   小满 · 持黄铜指南针与纸条 · 已入塔", -- 1739
-		inX + 20, -- 1739
-		row1Y, -- 1739
-		toColor(PALETTE.xuanInk), -- 1739
-		0, -- 1739
-		0.5, -- 1739
-		"Left", -- 1739
-		0.8, -- 1739
-		0.94, -- 1739
-		0 -- 1739
-	) -- 1739
-	texts:put( -- 1740
-		"xs", -- 1741
-		reunion and "附注：兄妹并肩抵塔；怀铜针、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 1742
-		inX + 20, -- 1743
-		row1Y - 28, -- 1744
-		toColor(PALETTE.xuanInkSub), -- 1745
-		0, -- 1746
-		0.5, -- 1747
-		"Left", -- 1748
-		0.6, -- 1749
-		0.88, -- 1750
-		0 -- 1751
-	) -- 1751
-	uiInkDraw:drawSegment( -- 1753
-		Vec2(inX + 16, row1Y - 48), -- 1753
-		Vec2(inX + inW - 16, row1Y - 48), -- 1753
-		0.65, -- 1753
-		redSilkFaint -- 1753
-	) -- 1753
-	local blankY = row1Y - 80 -- 1756
-	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 1757
-	if reunion then -- 1757
-		texts:put( -- 1759
-			"sm", -- 1759
-			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 1759
-			inX + 20, -- 1759
-			blankY, -- 1759
-			toColor(PALETTE.xuanInk), -- 1759
-			0, -- 1759
-			0.5, -- 1759
-			"Left", -- 1759
-			0.8, -- 1759
-			0.94, -- 1759
-			0 -- 1759
-		) -- 1759
-		texts:put( -- 1760
-			"xs", -- 1760
-			"附注：门内断后脱身，同抵北塔值夜室。", -- 1760
-			inX + 20, -- 1760
-			blankY - 26, -- 1760
-			toColor(PALETTE.xuanInkSub), -- 1760
-			0, -- 1760
-			0.5, -- 1760
-			"Left", -- 1760
-			0.6, -- 1760
-			0.86, -- 1760
-			0 -- 1760
-		) -- 1760
-	else -- 1760
-		texts:put( -- 1762
-			"sm", -- 1762
-			"肆拾贰", -- 1762
-			inX + 20, -- 1762
-			blankY, -- 1762
-			toColor(PALETTE.rouge), -- 1762
-			0, -- 1762
-			0.5, -- 1762
-			"Left", -- 1762
-			1, -- 1762
-			0.92, -- 1762
-			0 -- 1762
-		) -- 1762
-		uiInkDraw:drawSegment( -- 1763
-			Vec2(inX + 94, blankY - 7), -- 1763
-			Vec2(inX + inW - 116, blankY - 7), -- 1763
-			0.95, -- 1763
-			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 1763
+function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 1691
+	if self.activeLine ~= nil then -- 1691
+		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 1693
+		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 1696
+		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 1698
+	end -- 1698
+	return self:composeGuidanceLine(p, assistHintsEnabled) -- 1700
+end -- 1691
+function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 1703
+	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 1712
+	local countNum = gateCountAtTick(p.countTick) -- 1713
+	uiDraw:drawRect( -- 1714
+		Rect(0, 0, w, h), -- 1714
+		Color( -- 1714
+			7, -- 1714
+			9, -- 1714
+			15, -- 1714
+			math.floor(78 + frac * 116 + 0.5) -- 1714
+		) -- 1714
+	) -- 1714
+	local cy = h * 0.56 -- 1716
+	art:tryPlace( -- 1717
+		"ink_petal_mist", -- 1717
+		"gate_count_mist", -- 1717
+		w * 0.5, -- 1717
+		cy, -- 1717
+		290, -- 1717
+		220, -- 1717
+		{ -- 1717
+			color = toColor(PALETTE.inkMist), -- 1718
+			opacity = 0.34 + frac * 0.2, -- 1718
+			layer = 0 -- 1718
+		} -- 1718
+	) -- 1718
+	drawMistCurve( -- 1720
+		art, -- 1720
+		"gate_count_wisp", -- 1720
+		w * 0.5, -- 1720
+		cy - 8, -- 1720
+		420, -- 1720
+		76, -- 1720
+		PALETTE.jadeMist, -- 1720
+		0.22, -- 1720
+		0 -- 1720
+	) -- 1720
+	local numZh = toChineseUpper(countNum) -- 1722
+	texts:put( -- 1723
+		"title", -- 1723
+		numZh, -- 1723
+		w * 0.5, -- 1723
+		cy + 8, -- 1723
+		toColor(PALETTE.textBright), -- 1723
+		0.5, -- 1723
+		0.5, -- 1723
+		"Center", -- 1723
+		12, -- 1723
+		0.42 + frac * 0.56, -- 1723
+		0.1 -- 1723
+	) -- 1723
+	drawHairline( -- 1724
+		uiInkDraw, -- 1724
+		art, -- 1724
+		"gate_count_div", -- 1724
+		w * 0.5, -- 1724
+		cy - 34, -- 1724
+		240, -- 1724
+		PALETTE.silkDim, -- 1724
+		0.62, -- 1724
+		true, -- 1724
+		2 -- 1724
+	) -- 1724
+	texts:put( -- 1725
+		"sm", -- 1725
+		"城外静候 · 默数至二十", -- 1725
+		w * 0.5, -- 1725
+		cy - 58, -- 1725
+		toColor(PALETTE.textMid), -- 1725
+		0.5, -- 1725
+		0.5, -- 1725
+		"Center", -- 1725
+		3.4, -- 1725
+		0.84, -- 1725
+		0.08 -- 1725
+	) -- 1725
+end -- 1703
+function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 1735
+	local cardW = 588 -- 1748
+	local cardH = 382 -- 1749
+	local cx = (w - cardW) * 0.5 -- 1750
+	local cy = (h - cardH) * 0.5 + 10 -- 1751
+	local midX = w * 0.5 -- 1752
+	local midY = cy + cardH * 0.5 -- 1753
+	uiDraw:drawRect( -- 1756
+		Rect(0, 0, w, h), -- 1756
+		Color(7, 9, 15, 174) -- 1756
+	) -- 1756
+	art:tryPlace( -- 1757
+		"ink_frame_mask", -- 1757
+		"reg_shadow", -- 1757
+		midX, -- 1757
+		midY - 6, -- 1757
+		cardW + 58, -- 1757
+		cardH + 50, -- 1757
+		{ -- 1757
+			color = toColor(PALETTE.voidDark), -- 1758
+			opacity = 0.82, -- 1758
+			layer = -1 -- 1758
+		} -- 1758
+	) -- 1758
+	if not art:tryPlace( -- 1758
+		"ink_song_paper", -- 1762
+		"registry_song_paper", -- 1762
+		midX, -- 1762
+		midY, -- 1762
+		cardW, -- 1762
+		cardH, -- 1762
+		{opacity = 0.98, layer = 1} -- 1762
+	) then -- 1762
+		uiDraw:drawRect( -- 1763
+			Rect(cx, cy, cardW, cardH), -- 1763
+			toColor(PALETTE.xuanPaper, 246), -- 1763
+			1, -- 1763
+			toColor(PALETTE.silkDim, 180) -- 1763
 		) -- 1763
-		texts:put( -- 1764
-			"xs", -- 1764
-			"（空行留待）", -- 1764
-			inX + inW - 104, -- 1764
-			blankY, -- 1764
-			toColor(PALETTE.xuanInkSub), -- 1764
-			0, -- 1764
-			0.5, -- 1764
-			"Left", -- 1764
-			1, -- 1764
-			0.82 * pulse, -- 1764
-			0 -- 1764
-		) -- 1764
-	end -- 1764
-	if p.phase == "tower-end" then -- 1764
-		local signY = inY + 46 -- 1769
-		texts:put( -- 1770
-			"banner", -- 1770
-			"向西守望", -- 1770
-			midX - 18, -- 1770
-			signY, -- 1770
-			toColor(PALETTE.xuanInk), -- 1770
-			0.5, -- 1770
-			0.5, -- 1770
-			"Center", -- 1770
-			6.5, -- 1770
-			0.92, -- 1770
-			0 -- 1770
-		) -- 1770
-		drawLoneSeal( -- 1771
-			uiInkDraw, -- 1771
-			art, -- 1771
-			texts, -- 1771
-			"reg_lone_seal", -- 1771
-			midX + 86, -- 1771
-			signY, -- 1771
-			22, -- 1771
-			42, -- 1771
-			"守", -- 1771
-			"望", -- 1771
-			PALETTE.sealRed, -- 1771
-			PALETTE.sealText, -- 1771
-			0.92, -- 1771
-			4 -- 1771
-		) -- 1771
-		drawSilkVeil( -- 1773
-			uiDraw, -- 1773
-			art, -- 1773
-			"reg_hint_veil", -- 1773
-			midX, -- 1773
-			cy - 28, -- 1773
-			390, -- 1773
-			32, -- 1773
-			PALETTE.inkWash, -- 1773
-			0.72, -- 1773
-			0 -- 1773
-		) -- 1773
-		local rawEndHint = assistHintsEnabled and (inputMode == "kbm" and "按 E / 左键继续     ·     Esc 暂歇" or "按 E 再次启程     ·     Esc 暂歇") or "Esc 暂歇" -- 1774
-		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 1777
-		texts:put( -- 1778
-			"xs", -- 1778
-			endHint, -- 1778
-			midX, -- 1778
-			cy - 28, -- 1778
-			toColor(PALETTE.textMid), -- 1778
-			0.5, -- 1778
-			0.5, -- 1778
-			"Center", -- 1778
-			1.6, -- 1778
-			0.92, -- 1778
-			0.08 -- 1778
-		) -- 1778
-	end -- 1778
-end -- 1685
-function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h) -- 1782
-	local theme = themeOf(roomKey) -- 1791
-	local t = self.bannerT / self.bannerMax -- 1792
-	local alpha = 1 -- 1793
-	if t > 0.82 then -- 1793
-		alpha = (1 - t) / 0.18 -- 1795
-	elseif t < 0.28 then -- 1795
-		alpha = t / 0.28 -- 1797
-	end -- 1797
-	local cx = w * 0.5 -- 1799
-	local cy = h * 0.77 -- 1800
-	local spread = math.min(1, alpha * 1.15) -- 1801
-	drawSilkVeil( -- 1804
-		uiDraw, -- 1804
-		art, -- 1804
-		"banner_veil", -- 1804
-		cx, -- 1804
-		cy - 2, -- 1804
-		480 * spread + 100, -- 1804
-		92, -- 1804
-		PALETTE.inkWash, -- 1804
-		0.76 * alpha, -- 1804
-		-1 -- 1804
-	) -- 1804
-	drawMistCurve( -- 1805
-		art, -- 1805
-		"banner_mist", -- 1805
-		cx, -- 1805
-		cy + 4, -- 1805
-		460 * spread, -- 1805
-		72, -- 1805
-		theme.accent, -- 1805
-		0.28 * alpha, -- 1805
-		0 -- 1805
-	) -- 1805
-	drawHairline( -- 1806
-		uiInkDraw, -- 1806
-		art, -- 1806
-		"banner_line", -- 1806
-		cx, -- 1806
-		cy - 16, -- 1806
-		320 * spread, -- 1806
-		PALETTE.silkLine, -- 1806
-		0.64 * alpha, -- 1806
-		false, -- 1806
-		2 -- 1806
-	) -- 1806
-	local sep = " · " -- 1809
-	local idx = (string.find(theme.titleZh, sep, nil, true) or 0) - 1 -- 1810
-	local dotCol = roomKey == "gate" and PALETTE.rouge or PALETTE.silkLine -- 1811
-	if theme.backdropKey ~= nil then -- 1811
-		texts:put( -- 1813
-			"lg", -- 1813
-			theme.titleZh, -- 1813
-			cx, -- 1813
-			cy + 14, -- 1813
-			toColor(PALETTE.textBright), -- 1813
+	end -- 1763
+	fillRadialGlow( -- 1765
+		uiGlow, -- 1765
+		midX, -- 1765
+		midY + 46, -- 1765
+		240, -- 1765
+		130, -- 1765
+		Color(235, 224, 202, 14), -- 1765
+		Color(235, 224, 202, 0), -- 1765
+		14 -- 1765
+	) -- 1765
+	local padX = 46 -- 1768
+	local padY = 36 -- 1769
+	local inX = cx + padX -- 1770
+	local inY = cy + padY -- 1771
+	local inW = cardW - padX * 2 -- 1772
+	local inH = cardH - padY * 2 -- 1773
+	local redSilk = toColor(PALETTE.rouge, 118) -- 1774
+	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 1775
+	uiInkDraw:drawRect( -- 1777
+		Rect(inX, inY, inW, inH), -- 1777
+		Color(0, 0, 0, 0), -- 1777
+		0.9, -- 1777
+		redSilk -- 1777
+	) -- 1777
+	uiInkDraw:drawRect( -- 1778
+		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 1778
+		Color(0, 0, 0, 0), -- 1778
+		0.55, -- 1778
+		redSilkFaint -- 1778
+	) -- 1778
+	local headY = inY + inH - 28 -- 1781
+	texts:put( -- 1782
+		"md", -- 1782
+		"北塔入塔登记簿 · 末页", -- 1782
+		inX + 20, -- 1782
+		headY, -- 1782
+		toColor(PALETTE.xuanInk), -- 1782
+		0, -- 1782
+		0.5, -- 1782
+		"Left", -- 1782
+		2.4, -- 1782
+		0.94, -- 1782
+		0 -- 1782
+	) -- 1782
+	texts:put( -- 1783
+		"xs", -- 1783
+		"守望行记", -- 1783
+		inX + inW - 20, -- 1783
+		headY, -- 1783
+		toColor(PALETTE.xuanInkSub), -- 1783
+		1, -- 1783
+		0.5, -- 1783
+		"Right", -- 1783
+		2, -- 1783
+		0.78, -- 1783
+		0 -- 1783
+	) -- 1783
+	uiInkDraw:drawSegment( -- 1784
+		Vec2(inX + 14, headY - 22), -- 1784
+		Vec2(inX + inW - 14, headY - 22), -- 1784
+		0.85, -- 1784
+		redSilk -- 1784
+	) -- 1784
+	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 1787
+	local row1Y = headY - 56 -- 1788
+	texts:put( -- 1789
+		"sm", -- 1789
+		"肆拾壹   小满 · 持黄铜指南针与纸条 · 已入塔", -- 1789
+		inX + 20, -- 1789
+		row1Y, -- 1789
+		toColor(PALETTE.xuanInk), -- 1789
+		0, -- 1789
+		0.5, -- 1789
+		"Left", -- 1789
+		0.8, -- 1789
+		0.94, -- 1789
+		0 -- 1789
+	) -- 1789
+	texts:put( -- 1790
+		"xs", -- 1791
+		reunion and "附注：兄妹并肩抵塔；怀铜针、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 1792
+		inX + 20, -- 1793
+		row1Y - 28, -- 1794
+		toColor(PALETTE.xuanInkSub), -- 1795
+		0, -- 1796
+		0.5, -- 1797
+		"Left", -- 1798
+		0.6, -- 1799
+		0.88, -- 1800
+		0 -- 1801
+	) -- 1801
+	uiInkDraw:drawSegment( -- 1803
+		Vec2(inX + 16, row1Y - 48), -- 1803
+		Vec2(inX + inW - 16, row1Y - 48), -- 1803
+		0.65, -- 1803
+		redSilkFaint -- 1803
+	) -- 1803
+	local blankY = row1Y - 80 -- 1806
+	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 1807
+	if reunion then -- 1807
+		texts:put( -- 1809
+			"sm", -- 1809
+			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 1809
+			inX + 20, -- 1809
+			blankY, -- 1809
+			toColor(PALETTE.xuanInk), -- 1809
+			0, -- 1809
+			0.5, -- 1809
+			"Left", -- 1809
+			0.8, -- 1809
+			0.94, -- 1809
+			0 -- 1809
+		) -- 1809
+		texts:put( -- 1810
+			"xs", -- 1810
+			"附注：门内断后脱身，同抵北塔值夜室。", -- 1810
+			inX + 20, -- 1810
+			blankY - 26, -- 1810
+			toColor(PALETTE.xuanInkSub), -- 1810
+			0, -- 1810
+			0.5, -- 1810
+			"Left", -- 1810
+			0.6, -- 1810
+			0.86, -- 1810
+			0 -- 1810
+		) -- 1810
+	else -- 1810
+		texts:put( -- 1812
+			"sm", -- 1812
+			"肆拾贰", -- 1812
+			inX + 20, -- 1812
+			blankY, -- 1812
+			toColor(PALETTE.rouge), -- 1812
+			0, -- 1812
+			0.5, -- 1812
+			"Left", -- 1812
+			1, -- 1812
+			0.92, -- 1812
+			0 -- 1812
+		) -- 1812
+		uiInkDraw:drawSegment( -- 1813
+			Vec2(inX + 94, blankY - 7), -- 1813
+			Vec2(inX + inW - 116, blankY - 7), -- 1813
+			0.95, -- 1813
+			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 1813
+		) -- 1813
+		texts:put( -- 1814
+			"xs", -- 1814
+			"（空行留待）", -- 1814
+			inX + inW - 104, -- 1814
+			blankY, -- 1814
+			toColor(PALETTE.xuanInkSub), -- 1814
+			0, -- 1814
 			0.5, -- 1814
-			0.5, -- 1814
-			"Center", -- 1814
+			"Left", -- 1814
 			1, -- 1814
-			alpha, -- 1814
-			0.1 -- 1814
+			0.82 * pulse, -- 1814
+			0 -- 1814
 		) -- 1814
-	elseif idx > 0 then -- 1814
-		local leftPart = __TS__StringSlice(theme.titleZh, 0, idx) -- 1816
-		local rightPart = __TS__StringSlice(theme.titleZh, idx + #sep) -- 1817
-		local lw = visualTextWidth(leftPart, 42) -- 1818
-		local rw = visualTextWidth(rightPart, 42) -- 1819
-		local dotGap = 28 -- 1820
-		local totalW = lw + rw + dotGap -- 1821
-		local leftEdge = cx - totalW * 0.5 -- 1822
-		local dotX = leftEdge + lw + dotGap * 0.5 -- 1823
-		texts:put( -- 1825
-			"banner", -- 1825
-			leftPart, -- 1825
-			leftEdge, -- 1825
-			cy + 14, -- 1825
-			toColor(PALETTE.textBright), -- 1825
-			0, -- 1825
-			0.5, -- 1825
-			"Left", -- 1825
-			2, -- 1825
-			alpha, -- 1825
-			0.1 -- 1825
-		) -- 1825
-		drawBlossomDot( -- 1826
-			uiInkDraw, -- 1826
-			art, -- 1826
-			"banner_mid_dot", -- 1826
-			dotX, -- 1826
-			cy + 12, -- 1826
-			11, -- 1826
-			dotCol, -- 1826
-			0.92 * alpha, -- 1826
-			4 -- 1826
-		) -- 1826
-		texts:put( -- 1827
-			"banner", -- 1827
-			rightPart, -- 1827
-			dotX + dotGap * 0.5, -- 1827
-			cy + 14, -- 1827
-			toColor(PALETTE.textBright), -- 1827
-			0, -- 1827
-			0.5, -- 1827
-			"Left", -- 1827
-			2, -- 1827
-			alpha, -- 1827
-			0.1 -- 1827
-		) -- 1827
-	else -- 1827
-		texts:put( -- 1829
-			"banner", -- 1829
-			theme.titleZh, -- 1829
-			cx, -- 1829
-			cy + 14, -- 1829
-			toColor(PALETTE.textBright), -- 1829
-			0.5, -- 1829
-			0.5, -- 1829
-			"Center", -- 1829
-			3, -- 1829
-			alpha, -- 1829
-			0.1 -- 1829
-		) -- 1829
-	end -- 1829
-	texts:put( -- 1831
-		"xs", -- 1831
-		(theme.actCode .. "  ·  ") .. theme.volumeTagZh, -- 1831
-		cx, -- 1831
-		cy - 34, -- 1831
-		toColor(PALETTE.textMid), -- 1831
-		0.5, -- 1831
-		0.5, -- 1831
-		"Center", -- 1831
-		2.2, -- 1831
-		0.82 * alpha, -- 1831
-		0.08 -- 1831
-	) -- 1831
-end -- 1782
-return ____exports -- 1782
+	end -- 1814
+	if p.phase == "tower-end" then -- 1814
+		local signY = inY + 46 -- 1819
+		texts:put( -- 1820
+			"banner", -- 1820
+			"向西守望", -- 1820
+			midX - 18, -- 1820
+			signY, -- 1820
+			toColor(PALETTE.xuanInk), -- 1820
+			0.5, -- 1820
+			0.5, -- 1820
+			"Center", -- 1820
+			6.5, -- 1820
+			0.92, -- 1820
+			0 -- 1820
+		) -- 1820
+		drawLoneSeal( -- 1821
+			uiInkDraw, -- 1821
+			art, -- 1821
+			texts, -- 1821
+			"reg_lone_seal", -- 1821
+			midX + 86, -- 1821
+			signY, -- 1821
+			22, -- 1821
+			42, -- 1821
+			"守", -- 1821
+			"望", -- 1821
+			PALETTE.sealRed, -- 1821
+			PALETTE.sealText, -- 1821
+			0.92, -- 1821
+			4 -- 1821
+		) -- 1821
+		drawSilkVeil( -- 1823
+			uiDraw, -- 1823
+			art, -- 1823
+			"reg_hint_veil", -- 1823
+			midX, -- 1823
+			cy - 28, -- 1823
+			390, -- 1823
+			32, -- 1823
+			PALETTE.inkWash, -- 1823
+			0.72, -- 1823
+			0 -- 1823
+		) -- 1823
+		local rawEndHint = assistHintsEnabled and (inputMode == "kbm" and "按 E / 左键继续     ·     Esc 暂歇" or "按 E 再次启程     ·     Esc 暂歇") or "Esc 暂歇" -- 1824
+		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 1827
+		texts:put( -- 1828
+			"xs", -- 1828
+			endHint, -- 1828
+			midX, -- 1828
+			cy - 28, -- 1828
+			toColor(PALETTE.textMid), -- 1828
+			0.5, -- 1828
+			0.5, -- 1828
+			"Center", -- 1828
+			1.6, -- 1828
+			0.92, -- 1828
+			0.08 -- 1828
+		) -- 1828
+	end -- 1828
+end -- 1735
+function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h) -- 1832
+	local theme = themeOf(roomKey) -- 1841
+	local t = self.bannerT / self.bannerMax -- 1842
+	local alpha = 1 -- 1843
+	if t > 0.82 then -- 1843
+		alpha = (1 - t) / 0.18 -- 1845
+	elseif t < 0.28 then -- 1845
+		alpha = t / 0.28 -- 1847
+	end -- 1847
+	local cx = w * 0.5 -- 1849
+	local cy = h * 0.77 -- 1850
+	local spread = math.min(1, alpha * 1.15) -- 1851
+	drawSilkVeil( -- 1854
+		uiDraw, -- 1854
+		art, -- 1854
+		"banner_veil", -- 1854
+		cx, -- 1854
+		cy - 2, -- 1854
+		480 * spread + 100, -- 1854
+		92, -- 1854
+		PALETTE.inkWash, -- 1854
+		0.76 * alpha, -- 1854
+		-1 -- 1854
+	) -- 1854
+	drawMistCurve( -- 1855
+		art, -- 1855
+		"banner_mist", -- 1855
+		cx, -- 1855
+		cy + 4, -- 1855
+		460 * spread, -- 1855
+		72, -- 1855
+		theme.accent, -- 1855
+		0.28 * alpha, -- 1855
+		0 -- 1855
+	) -- 1855
+	drawHairline( -- 1856
+		uiInkDraw, -- 1856
+		art, -- 1856
+		"banner_line", -- 1856
+		cx, -- 1856
+		cy - 16, -- 1856
+		320 * spread, -- 1856
+		PALETTE.silkLine, -- 1856
+		0.64 * alpha, -- 1856
+		false, -- 1856
+		2 -- 1856
+	) -- 1856
+	local sep = " · " -- 1859
+	local idx = (string.find(theme.titleZh, sep, nil, true) or 0) - 1 -- 1860
+	local dotCol = roomKey == "gate" and PALETTE.rouge or PALETTE.silkLine -- 1861
+	if theme.backdropKey ~= nil then -- 1861
+		texts:put( -- 1863
+			"lg", -- 1863
+			theme.titleZh, -- 1863
+			cx, -- 1863
+			cy + 14, -- 1863
+			toColor(PALETTE.textBright), -- 1863
+			0.5, -- 1864
+			0.5, -- 1864
+			"Center", -- 1864
+			1, -- 1864
+			alpha, -- 1864
+			0.1 -- 1864
+		) -- 1864
+	elseif idx > 0 then -- 1864
+		local leftPart = __TS__StringSlice(theme.titleZh, 0, idx) -- 1866
+		local rightPart = __TS__StringSlice(theme.titleZh, idx + #sep) -- 1867
+		local lw = visualTextWidth(leftPart, 42) -- 1868
+		local rw = visualTextWidth(rightPart, 42) -- 1869
+		local dotGap = 28 -- 1870
+		local totalW = lw + rw + dotGap -- 1871
+		local leftEdge = cx - totalW * 0.5 -- 1872
+		local dotX = leftEdge + lw + dotGap * 0.5 -- 1873
+		texts:put( -- 1875
+			"banner", -- 1875
+			leftPart, -- 1875
+			leftEdge, -- 1875
+			cy + 14, -- 1875
+			toColor(PALETTE.textBright), -- 1875
+			0, -- 1875
+			0.5, -- 1875
+			"Left", -- 1875
+			2, -- 1875
+			alpha, -- 1875
+			0.1 -- 1875
+		) -- 1875
+		drawBlossomDot( -- 1876
+			uiInkDraw, -- 1876
+			art, -- 1876
+			"banner_mid_dot", -- 1876
+			dotX, -- 1876
+			cy + 12, -- 1876
+			11, -- 1876
+			dotCol, -- 1876
+			0.92 * alpha, -- 1876
+			4 -- 1876
+		) -- 1876
+		texts:put( -- 1877
+			"banner", -- 1877
+			rightPart, -- 1877
+			dotX + dotGap * 0.5, -- 1877
+			cy + 14, -- 1877
+			toColor(PALETTE.textBright), -- 1877
+			0, -- 1877
+			0.5, -- 1877
+			"Left", -- 1877
+			2, -- 1877
+			alpha, -- 1877
+			0.1 -- 1877
+		) -- 1877
+	else -- 1877
+		texts:put( -- 1879
+			"banner", -- 1879
+			theme.titleZh, -- 1879
+			cx, -- 1879
+			cy + 14, -- 1879
+			toColor(PALETTE.textBright), -- 1879
+			0.5, -- 1879
+			0.5, -- 1879
+			"Center", -- 1879
+			3, -- 1879
+			alpha, -- 1879
+			0.1 -- 1879
+		) -- 1879
+	end -- 1879
+	texts:put( -- 1881
+		"xs", -- 1881
+		(theme.actCode .. "  ·  ") .. theme.volumeTagZh, -- 1881
+		cx, -- 1881
+		cy - 34, -- 1881
+		toColor(PALETTE.textMid), -- 1881
+		0.5, -- 1881
+		0.5, -- 1881
+		"Center", -- 1881
+		2.2, -- 1881
+		0.82 * alpha, -- 1881
+		0.08 -- 1881
+	) -- 1881
+end -- 1832
+return ____exports -- 1832
