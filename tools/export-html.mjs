@@ -2,13 +2,17 @@
 /**
  * 《向西守望》Dora SSR Web 导出与打包工具（零私有 bundle 依赖，跨 Linux / macOS / CI 通用）。
  *
- * 支持两种官方兼容模式（均基于单线程 WebGL2 + AudioWorklet + IDBFS 的 dora-preset，无需 COOP/COEP）：
- *   1. server（默认）：静态网站部署包（适用于 GitHub Pages / Cloudflare Pages / 任意 HTTPS 静态站点）；
- *   2. html：离线单目录包（完整解压后可双击 index.html，直接通过 html-loader.js 校验并加载）；
+ * 目录布局参考 Windows 便携包（tools/make-windows-pack.sh）：根目录保持极简清晰，引擎、分片资产、
+ * 品牌图标与第三方许可统一收拢在 runtime/ 子目录中：
+ *   1. server（默认）：静态网站部署包（根目录仅留 index.html、.nojekyll、site.webmanifest、
+ *      README.md、LICENSE、LICENSE-ASSETS.md 与 runtime/，适用于 GitHub Pages / 任意 HTTPS 静态站点）；
+ *   2. html：离线游玩包（ZIP 解压即得单层目录 WestwardWatch-Web/，根目录仅留 WestwardWatch.html、
+ *      README.md、LICENSE、LICENSE-ASSETS.md 与 runtime/，双击 WestwardWatch.html 即可离线启动）；
  *   3. both：同时导出 server 与 html 两个目录及对应 ZIP。
  *
- * 统一品牌图标：自动从 art-source/brand/icons/web/ 注入 favicon.ico、favicon-32x32.png、
- * apple-touch-icon.png、icon-192.png、icon-512.png 并生成 PWA site.webmanifest。
+ * 统一品牌图标：自动从 art-source/brand/icons/web/ 注入至 runtime/icons/（favicon.ico、
+ * favicon-32x32.png、apple-touch-icon.png、icon-192.png、icon-512.png），并在 server 模式生成
+ * 根目录 PWA site.webmanifest。
  *
  * 用法：
  *   node tools/export-html.mjs [选项]
@@ -29,18 +33,32 @@ import { fileURLToPath } from "node:url";
 
 const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const RUNTIME_CORE_NAMES = [
+const RUNTIME_DIR = "runtime";
+const HTML_PACK_FOLDER = "WestwardWatch-Web";
+const HTML_ENTRY_FILE = "WestwardWatch.html";
+const SERVER_ENTRY_FILE = "index.html";
+
+const RUNTIME_BINARY_NAMES = [
     "dora-player-runtime.js",
     "dora-player-runtime.wasm",
     "dora-player-runtime.data",
     "dora-web-features.json",
     "audio-worklet.js",
     "dora-audio-mixer.wasm",
-    "dora-logo.png",
-    "runtime.json",
+];
+
+const RUNTIME_LICENSE_NAMES = [
     "LICENSE-Dora.txt",
     "LICENSES.3rdparty.md",
     "NOTICE.txt",
+];
+
+// 与上游 runtime.json 逐项校验的完整核心清单（dora-logo.png 仅作上游完整性校验，不随包分发）
+const RUNTIME_CORE_NAMES = [
+    ...RUNTIME_BINARY_NAMES,
+    "dora-logo.png",
+    "runtime.json",
+    ...RUNTIME_LICENSE_NAMES,
 ];
 
 const WEB_BRAND_ICON_NAMES = [
@@ -49,6 +67,24 @@ const WEB_BRAND_ICON_NAMES = [
     "apple-touch-icon.png",
     "icon-192.png",
     "icon-512.png",
+];
+
+const SERVER_ALLOWED_ROOT_ENTRIES = [
+    SERVER_ENTRY_FILE,
+    ".nojekyll",
+    "site.webmanifest",
+    "README.md",
+    "LICENSE",
+    "LICENSE-ASSETS.md",
+    RUNTIME_DIR,
+];
+
+const HTML_ALLOWED_ROOT_ENTRIES = [
+    HTML_ENTRY_FILE,
+    "README.md",
+    "LICENSE",
+    "LICENSE-ASSETS.md",
+    RUNTIME_DIR,
 ];
 
 const enc = (str) => new Uint8Array(Buffer.from(str, "utf8"));
@@ -203,9 +239,9 @@ function loadWebBrandIcons() {
         if (!fs.existsSync(abs)) {
             throw new Error(`缺少统一 Web 品牌图标: art-source/brand/icons/web/${name}`);
         }
-        icons[name] = new Uint8Array(fs.readFileSync(abs));
+        icons[`${RUNTIME_DIR}/icons/${name}`] = new Uint8Array(fs.readFileSync(abs));
     }
-    icons["site.webmanifest"] = enc(
+    const manifestBytes = enc(
         JSON.stringify(
             {
                 name: "向西守望",
@@ -216,15 +252,46 @@ function loadWebBrandIcons() {
                 background_color: "#0a0c12",
                 theme_color: "#0a0c12",
                 icons: [
-                    { src: "icon-192.png", sizes: "192x192", type: "image/png" },
-                    { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+                    { src: `${RUNTIME_DIR}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
+                    { src: `${RUNTIME_DIR}/icons/icon-512.png`, sizes: "512x512", type: "image/png" },
                 ],
             },
             null,
             2,
         ) + "\n",
     );
-    return icons;
+    return { icons, manifestBytes };
+}
+
+function loadWebPackReadme() {
+    const readmePath = path.join(PROJECT, "tools", "web-pack-README.md");
+    if (!fs.existsSync(readmePath)) {
+        throw new Error("缺少网页包说明模板: tools/web-pack-README.md");
+    }
+    return new Uint8Array(fs.readFileSync(readmePath));
+}
+
+function resolveGitCommitShort() {
+    try {
+        return execFileSync("git", ["-C", PROJECT, "rev-parse", "--short", "HEAD"], {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+        }).trim() || "unknown";
+    } catch {
+        return "unknown";
+    }
+}
+
+function buildVersionTxt(format, version, runtimeIndex, commit) {
+    return [
+        version,
+        "target=web",
+        `format=${format}`,
+        `engine=Dora SSR v${runtimeIndex.engineVersion}`,
+        "layout=entry-runtime",
+        `commit=${commit}`,
+        "",
+    ].join("\n");
 }
 
 /**
@@ -403,8 +470,19 @@ function collectGameFiles() {
 
 /** 生成兼容 Dora SSR Web Player 契约的宋明水墨响屏壳页面（兼顾键鼠、手柄与多点触屏）。 */
 function buildIndexHtml(format, version) {
-    const loaderScript = format === "html" ? "html-loader.js" : "dora-player-runtime.js";
+    const isHtml = format === "html";
+    const loaderScript = isHtml ? `${RUNTIME_DIR}/html-loader.js` : `${RUNTIME_DIR}/dora-player-runtime.js`;
+    const entryFileName = isHtml ? HTML_ENTRY_FILE : SERVER_ENTRY_FILE;
     const escapedVersion = String(version).replace(/[<>&"]/g, "");
+    const manifestLink = isHtml ? "" : '\n\t<link rel="manifest" href="site.webmanifest">';
+    const serverModuleConfig = isHtml
+        ? ""
+        : `\n\t\t\tdoraManifestUrl: "${RUNTIME_DIR}/dora-web-manifest.json",\n\t\t\tlocateFile: function(file, prefix) {\n\t\t\t\treturn new URL(file, prefix || runtimeBase).href;\n\t\t\t},`;
+    const loaderErrorMessage = JSON.stringify(
+        isHtml
+            ? `未找到完整的游戏运行文件（${RUNTIME_DIR} 目录缺失或不完整）。请先将压缩包完整解压到本地文件夹，再双击 ${entryFileName} 启动游戏。`
+            : `无法载入游戏运行时（${RUNTIME_DIR}/dora-player-runtime.js），请检查静态站点部署文件是否完整并刷新重试。`,
+    );
     return `<!doctype html>
 <html lang="zh-CN" data-dora-state="booting">
 <head>
@@ -413,10 +491,9 @@ function buildIndexHtml(format, version) {
 	<meta name="theme-color" content="#0a0c12">
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-	<link rel="icon" href="favicon.ico" sizes="any">
-	<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
-	<link rel="apple-touch-icon" href="apple-touch-icon.png">
-	<link rel="manifest" href="site.webmanifest">
+	<link rel="icon" href="${RUNTIME_DIR}/icons/favicon.ico" sizes="any">
+	<link rel="icon" type="image/png" sizes="32x32" href="${RUNTIME_DIR}/icons/favicon-32x32.png">
+	<link rel="apple-touch-icon" href="${RUNTIME_DIR}/icons/apple-touch-icon.png">${manifestLink}
 	<title>向西守望 · 网页版</title>
 	<style>
 		html, body {
@@ -558,7 +635,7 @@ function buildIndexHtml(format, version) {
 	<div id="status" role="status">
 		<div id="status-content">
 			<div id="engine-brand">
-				<img id="engine-logo" src="icon-192.png" alt="向西守望" width="80" height="80">
+				<img id="engine-logo" src="${RUNTIME_DIR}/icons/icon-192.png" alt="向西守望" width="80" height="80" onerror="this.hidden=true">
 				<h1 id="game-title">向西守望</h1>
 				<p id="game-sub">键鼠 · 触屏 · 手柄全支持 · 横竖屏自适应</p>
 			</div>
@@ -654,16 +731,20 @@ function buildIndexHtml(format, version) {
 		document.getElementById("storage-reload").addEventListener("click", function() {
 			window.location.reload();
 		});
+		const runtimeBase = new URL("${RUNTIME_DIR}/", document.baseURI);
 		const startupError = function(event) {
 			const state = document.documentElement.dataset.doraState;
 			if (state !== "booting" && state !== "ready") return;
-			if (event.filename !== new URL("dora-player-runtime.js", document.baseURI).href) return;
+			if (event.filename !== new URL("dora-player-runtime.js", runtimeBase).href) return;
 			const error = event.error;
 			window.doraSetState("faulted", String(error?.message || error || event.message || "Dora SSR failed to start."));
 		};
 		window.addEventListener("error", startupError);
+		window.doraHandleLoaderError = function() {
+			window.doraSetState("faulted", ${loaderErrorMessage});
+		};
 		var Module = {
-			doraGodotEnabled: false,
+			doraGodotEnabled: false,${serverModuleConfig}
 			canvas: document.getElementById("canvas"),
 			setStatus: function(status) {
 				const match = /\\((\\d+)\\/(\\d+)\\)/.exec(status || "");
@@ -691,7 +772,7 @@ function buildIndexHtml(format, version) {
 		};
 		window.addEventListener("dora-stop-request", window.doraStop);
 	</script>
-	<script src="${loaderScript}"></script>
+	<script src="${loaderScript}" onerror="window.doraHandleLoaderError()"></script>
 </body>
 </html>
 `;
@@ -720,10 +801,11 @@ function patchRuntimeForHtml(bytes) {
     return enc(text);
 }
 
-/** 离线 HTML 引导器（与 Dora SSR v1.10.2 Web IDE 官方 html-loader.js 契约完全一致）。 */
+/** 离线 HTML 引导器（与 Dora SSR v1.10.2 Web IDE 官方 html-loader.js 契约完全一致，支持 runtime/ 子目录收拢）。 */
 const HTML_LOADER_FN = `async function(config) {
   'use strict';
   const root = new URL('.', document.baseURI);
+  const runtimeRoot = new URL('${RUNTIME_DIR}/', root);
   const blobs = [];
   const pending = new Map();
   const queue = [];
@@ -782,7 +864,7 @@ const HTML_LOADER_FN = `async function(config) {
         })().catch(reject).finally(finish);
       });
       script.onload = () => { if (!delivered) { reject(new Error('Invalid HTML asset: ' + record.script)); finish(); } };
-      script.onerror = () => { reject(new Error('Unable to load ' + record.script + '. Extract the entire ZIP before opening index.html.')); finish(); };
+      script.onerror = () => { reject(new Error('无法加载 ' + record.script + '。请先将压缩包完整解压到本地文件夹，并保持 ${HTML_ENTRY_FILE} 与 ${RUNTIME_DIR}/ 目录在同一文件夹内。')); finish(); };
       script.src = new URL(record.script, root).href;
       document.body.appendChild(script);
     }
@@ -830,7 +912,7 @@ const HTML_LOADER_FN = `async function(config) {
       audio.set(name, url);
       blobs.push(url);
     }
-    Module.locateFile = (name, prefix = '') => audio.get(name) || new URL(name, prefix || root).href;
+    Module.locateFile = (name, prefix = '') => audio.get(name) || new URL(name, prefix || runtimeRoot).href;
     const initialized = Module.onRuntimeInitialized;
     Module.onRuntimeInitialized = function() {
       clearResources();
@@ -842,29 +924,92 @@ const HTML_LOADER_FN = `async function(config) {
       aborted?.(reason);
     };
     const script = document.createElement('script');
-    script.src = new URL('dora-player-runtime.js', root).href;
-    script.onerror = () => fail(new Error('Unable to load the engine. Extract the entire ZIP before opening index.html.'));
+    script.src = new URL('dora-player-runtime.js', runtimeRoot).href;
+    script.onerror = () => fail(new Error('无法加载引擎运行时（${RUNTIME_DIR}/dora-player-runtime.js）。请先将压缩包完整解压到本地文件夹，再双击 ${HTML_ENTRY_FILE} 启动游戏。'));
     document.body.appendChild(script);
   } catch (error) { fail(error); }
 }`;
 
-function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, gameFiles, version) {
-    const files = { ...runtimeFiles, ...brandIcons };
-    files["dora-player-runtime.js"] = enableSavePersistence(runtimeFiles["dora-player-runtime.js"]);
-    files["LICENSE"] = fs.readFileSync(path.join(PROJECT, "LICENSE"));
-    files["LICENSE-ASSETS.md"] = fs.readFileSync(path.join(PROJECT, "LICENSE-ASSETS.md"));
-    files["index.html"] = enc(buildIndexHtml("server", version));
+function assertPackageLayout(format, files) {
+    const allowedRoot = new Set(format === "html" ? HTML_ALLOWED_ROOT_ENTRIES : SERVER_ALLOWED_ROOT_ENTRIES);
+    const actualRoot = new Set(Object.keys(files).map((rel) => rel.split("/")[0]));
+
+    for (const entry of actualRoot) {
+        if (!allowedRoot.has(entry)) {
+            throw new Error(`打包自检失败（${format}）：根目录存在未授权文件/目录 ${entry}`);
+        }
+    }
+    for (const entry of allowedRoot) {
+        if (!actualRoot.has(entry)) {
+            throw new Error(`打包自检失败（${format}）：根目录缺少必要项 ${entry}`);
+        }
+    }
+
+    const forbidden = [
+        "dora-logo.png",
+        `${RUNTIME_DIR}/dora-logo.png`,
+        "README-Web.txt",
+        ...(format === "html"
+            ? [SERVER_ENTRY_FILE, ".nojekyll", "site.webmanifest", `${RUNTIME_DIR}/dora-web-manifest.json`]
+            : [HTML_ENTRY_FILE, `${RUNTIME_DIR}/html-loader.js`]),
+    ];
+    for (const bad of forbidden) {
+        if (Object.hasOwn(files, bad)) {
+            throw new Error(`打包自检失败（${format}）：发现不应包含的冗余产物 ${bad}`);
+        }
+    }
+
+    const required = [
+        format === "html" ? HTML_ENTRY_FILE : SERVER_ENTRY_FILE,
+        "README.md",
+        "LICENSE",
+        "LICENSE-ASSETS.md",
+        `${RUNTIME_DIR}/dora-player-runtime.js`,
+        `${RUNTIME_DIR}/dora-web-features.json`,
+        `${RUNTIME_DIR}/VERSION.txt`,
+        `${RUNTIME_DIR}/runtime.json`,
+        ...WEB_BRAND_ICON_NAMES.map((name) => `${RUNTIME_DIR}/icons/${name}`),
+        ...RUNTIME_LICENSE_NAMES.map((name) => `${RUNTIME_DIR}/LICENSES/${name}`),
+        ...(format === "html"
+            ? [`${RUNTIME_DIR}/html-loader.js`, `${RUNTIME_DIR}/html-assets/0.js`]
+            : [
+                  ".nojekyll",
+                  "site.webmanifest",
+                  `${RUNTIME_DIR}/dora-player-runtime.wasm`,
+                  `${RUNTIME_DIR}/dora-player-runtime.data`,
+                  `${RUNTIME_DIR}/audio-worklet.js`,
+                  `${RUNTIME_DIR}/dora-audio-mixer.wasm`,
+                  `${RUNTIME_DIR}/dora-web-manifest.json`,
+              ]),
+    ];
+    for (const req of required) {
+        const bytes = files[req];
+        if (!bytes || (req !== ".nojekyll" && bytes.length === 0)) {
+            throw new Error(`打包自检失败（${format}）：缺少必要产物 ${req}`);
+        }
+    }
+}
+
+function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, packReadme, gameFiles, version, commit) {
+    const files = { ...brandIcons.icons };
+
+    for (const name of RUNTIME_BINARY_NAMES) {
+        files[`${RUNTIME_DIR}/${name}`] =
+            name === "dora-player-runtime.js"
+                ? enableSavePersistence(runtimeFiles[name])
+                : runtimeFiles[name];
+    }
+    for (const name of RUNTIME_LICENSE_NAMES) {
+        files[`${RUNTIME_DIR}/LICENSES/${name}`] = runtimeFiles[name];
+    }
+
+    files[SERVER_ENTRY_FILE] = enc(buildIndexHtml("server", version));
     files[".nojekyll"] = enc("");
-    files["runtime.json"] = enc(
-        JSON.stringify({
-            ...runtimeIndex,
-            files: Object.fromEntries(
-                Object.entries(files)
-                    .filter(([k]) => k !== "runtime.json" && k !== ".nojekyll")
-                    .map(([k, v]) => [k, { size: v.length, sha256: sha256(v) }]),
-            ),
-        }),
-    );
+    files["site.webmanifest"] = brandIcons.manifestBytes;
+    files["README.md"] = packReadme;
+    files["LICENSE"] = new Uint8Array(fs.readFileSync(path.join(PROJECT, "LICENSE")));
+    files["LICENSE-ASSETS.md"] = new Uint8Array(fs.readFileSync(path.join(PROJECT, "LICENSE-ASSETS.md")));
+    files[`${RUNTIME_DIR}/VERSION.txt`] = enc(buildVersionTxt("server", version, runtimeIndex, commit));
 
     const manifestFiles = [];
     let gameBytes = 0;
@@ -872,11 +1017,12 @@ function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, gameFiles
         const data = gameFiles[rel];
         gameBytes += data.length;
         const hash = sha256(data);
-        const key = `assets/${hash}/${rel}`;
-        files[key] = data;
+        const assetRel = `assets/${hash}/${rel}`;
+        const serverKey = `${RUNTIME_DIR}/${assetRel}`;
+        files[serverKey] = data;
         manifestFiles.push({
             path: rel,
-            url: key.split("/").map(encodeURIComponent).join("/"),
+            url: assetRel.split("/").map(encodeURIComponent).join("/"),
             size: data.length,
             sha256: hash,
             startup: true,
@@ -891,36 +1037,56 @@ function assembleServerPackage(runtimeFiles, runtimeIndex, brandIcons, gameFiles
         entry: "init.lua",
         files: manifestFiles,
     };
-    files["dora-web-manifest.json"] = enc(JSON.stringify(manifest, null, 2));
-    files["README-Web.txt"] = enc(
-        "《向西守望》Web 静态部署包（GitHub Pages / HTTPS）\n\n" +
-            "将整个目录部署到 GitHub Pages 或任意静态网站，通过 HTTPS 或 localhost 打开 index.html 即可游玩（支持键鼠、触屏与手柄，横竖屏自适应）。\n",
+    files[`${RUNTIME_DIR}/dora-web-manifest.json`] = enc(JSON.stringify(manifest, null, 2));
+    files[`${RUNTIME_DIR}/runtime.json`] = enc(
+        JSON.stringify({
+            ...runtimeIndex,
+            format: "server",
+            files: Object.fromEntries(
+                Object.entries(files)
+                    .filter(([k]) => k !== `${RUNTIME_DIR}/runtime.json` && k !== ".nojekyll")
+                    .map(([k, v]) => [k, { size: v.length, sha256: sha256(v) }]),
+            ),
+        }),
     );
+
+    assertPackageLayout("server", files);
     return { files, gameBytes, manifest };
 }
 
-function convertToHtmlPackage(serverFiles, runtimeIndex, manifest, version) {
+function convertToHtmlPackage(serverFiles, runtimeIndex, manifest, version, commit) {
     const out = { ...serverFiles };
     delete out[".nojekyll"];
-    out["index.html"] = enc(buildIndexHtml("html", version));
-    out["dora-player-runtime.js"] = patchRuntimeForHtml(serverFiles["dora-player-runtime.js"]);
+    delete out["site.webmanifest"];
+    delete out[SERVER_ENTRY_FILE];
+    delete out[`${RUNTIME_DIR}/dora-web-manifest.json`];
+    delete out[`${RUNTIME_DIR}/runtime.json`];
+
+    out[HTML_ENTRY_FILE] = enc(buildIndexHtml("html", version));
+    out[`${RUNTIME_DIR}/dora-player-runtime.js`] = patchRuntimeForHtml(
+        serverFiles[`${RUNTIME_DIR}/dora-player-runtime.js`],
+    );
+    out[`${RUNTIME_DIR}/VERSION.txt`] = enc(buildVersionTxt("html", version, runtimeIndex, commit));
 
     const records = Object.create(null);
-    const wrappedKeys = [
-        "dora-player-runtime.wasm",
-        "dora-player-runtime.data",
-        "dora-audio-mixer.wasm",
-        "audio-worklet.js",
-        ...manifest.files.map((f) => decodeURIComponent(f.url)),
+    const wrappedSpecs = [
+        { key: "dora-player-runtime.wasm", srcKey: `${RUNTIME_DIR}/dora-player-runtime.wasm` },
+        { key: "dora-player-runtime.data", srcKey: `${RUNTIME_DIR}/dora-player-runtime.data` },
+        { key: "dora-audio-mixer.wasm", srcKey: `${RUNTIME_DIR}/dora-audio-mixer.wasm` },
+        { key: "audio-worklet.js", srcKey: `${RUNTIME_DIR}/audio-worklet.js` },
+        ...manifest.files.map((f) => {
+            const urlKey = decodeURIComponent(f.url);
+            return { key: urlKey, srcKey: `${RUNTIME_DIR}/${urlKey}` };
+        }),
     ];
 
-    for (let idx = 0; idx < wrappedKeys.length; idx++) {
-        const key = wrappedKeys[idx];
-        const data = out[key];
+    for (let idx = 0; idx < wrappedSpecs.length; idx++) {
+        const { key, srcKey } = wrappedSpecs[idx];
+        const data = out[srcKey];
         if (!data) {
-            throw new Error(`离线 HTML 封装缺少资源: ${key}`);
+            throw new Error(`离线 HTML 封装缺少资源: ${srcKey}`);
         }
-        const scriptRel = `html-assets/${idx}.js`;
+        const scriptRel = `${RUNTIME_DIR}/html-assets/${idx}.js`;
         records[key] = {
             script: scriptRel,
             size: data.length,
@@ -928,26 +1094,25 @@ function convertToHtmlPackage(serverFiles, runtimeIndex, manifest, version) {
         };
         const b64 = Buffer.from(data).toString("base64");
         out[scriptRel] = enc(`DoraHtmlPackage.deliver(${JSON.stringify(key)},"${b64}");\n`);
-        delete out[key];
+        delete out[srcKey];
     }
 
-    out["html-loader.js"] = enc(`(${HTML_LOADER_FN})(${JSON.stringify({ manifest, records })});\n`);
-    delete out["dora-web-manifest.json"];
-    out["README-Web.txt"] = enc(
-        "《向西守望》离线 HTML 包\n\n" +
-            "完整解压 ZIP 后，双击根目录 index.html 即可在现代浏览器中启动，无需启动本地 HTTP 服务器（支持键鼠、触屏与手柄）。\n",
+    out[`${RUNTIME_DIR}/html-loader.js`] = enc(
+        `(${HTML_LOADER_FN})(${JSON.stringify({ manifest, records })});\n`,
     );
-    out["runtime.json"] = enc(
+    out[`${RUNTIME_DIR}/runtime.json`] = enc(
         JSON.stringify({
             ...runtimeIndex,
             format: "html",
             files: Object.fromEntries(
                 Object.entries(out)
-                    .filter(([k]) => k !== "runtime.json")
+                    .filter(([k]) => k !== `${RUNTIME_DIR}/runtime.json`)
                     .map(([k, v]) => [k, { size: v.length, sha256: sha256(v) }]),
             ),
         }),
     );
+
+    assertPackageLayout("html", out);
     return out;
 }
 
@@ -963,9 +1128,13 @@ function writeTree(dir, files) {
     return totalBytes;
 }
 
-function makeZip(dir, zipPath) {
+function makeZip(cwd, target, zipPath) {
     fs.rmSync(zipPath, { force: true });
-    execFileSync("zip", ["-q", "-r", zipPath, "."], { cwd: dir });
+    execFileSync(
+        "zip",
+        ["-q", "-r", zipPath, target, "-x", "*.DS_Store", "*__MACOSX*", "*/._*"],
+        { cwd },
+    );
     return fs.statSync(zipPath).size;
 }
 
@@ -978,15 +1147,19 @@ function main() {
     const runtimeDir = resolveRuntimeDir(opts.runtimeDir);
     const { files: runtimeFiles, runtimeIndex } = loadAndVerifyRuntime(runtimeDir);
     const brandIcons = loadWebBrandIcons();
+    const packReadme = loadWebPackReadme();
     const gameFiles = collectGameFiles();
+    const commit = resolveGitCommitShort();
 
     fs.mkdirSync(opts.outDir, { recursive: true });
     const { files: serverFiles, gameBytes, manifest } = assembleServerPackage(
         runtimeFiles,
         runtimeIndex,
         brandIcons,
+        packReadme,
         gameFiles,
         opts.version,
+        commit,
     );
 
     console.log(
@@ -1004,21 +1177,29 @@ function main() {
         );
         if (opts.zip) {
             const zipPath = path.join(opts.outDir, `WestwardWatch-${opts.version}-web-server.zip`);
-            const zSize = makeZip(serverDir, zipPath);
+            const zSize = makeZip(serverDir, ".", zipPath);
             console.log(`[export-web] server ZIP: ${zipPath}（${formatMB(zSize)}）`);
         }
     }
 
     if (opts.mode === "html" || opts.mode === "both") {
-        const htmlFiles = convertToHtmlPackage(serverFiles, runtimeIndex, manifest, opts.version);
-        const htmlDir = path.join(opts.outDir, "web-html");
-        const bytes = writeTree(htmlDir, htmlFiles);
+        const htmlFiles = convertToHtmlPackage(
+            serverFiles,
+            runtimeIndex,
+            manifest,
+            opts.version,
+            commit,
+        );
+        const htmlStageRoot = path.join(opts.outDir, "web-html");
+        const htmlPackDir = path.join(htmlStageRoot, HTML_PACK_FOLDER);
+        fs.rmSync(htmlStageRoot, { recursive: true, force: true });
+        const bytes = writeTree(htmlPackDir, htmlFiles);
         console.log(
-            `[export-web] html 目录: ${htmlDir}（${Object.keys(htmlFiles).length} 个文件，共 ${formatMB(bytes)}）`,
+            `[export-web] html 目录: ${htmlPackDir}（${Object.keys(htmlFiles).length} 个文件，共 ${formatMB(bytes)}）`,
         );
         if (opts.zip) {
             const zipPath = path.join(opts.outDir, `WestwardWatch-${opts.version}-web-html.zip`);
-            const zSize = makeZip(htmlDir, zipPath);
+            const zSize = makeZip(htmlStageRoot, HTML_PACK_FOLDER, zipPath);
             console.log(`[export-web] html ZIP: ${zipPath}（${formatMB(zSize)}）`);
         }
     }

@@ -97,7 +97,7 @@ jobs:
           | --- | --- | --- |
           | Windows | [$win_file]($dl_base/$win_file) | Windows 10/11 通用便携包，完整解压后双击 \`WestwardWatch.exe\` 启动。 |
           | Android | [$android_file]($dl_base/$android_file) | 安卓通用安装包（兼容 64/32 位 ARM、触屏与手柄、横竖屏自适应），下载后直接安装。 |
-          | 网页版 | [$web_file]($dl_base/$web_file) | 离线网页文件包，完整解压后用浏览器打开 \`index.html\`（支持键鼠、触屏与手柄）。 |
+          | 网页版 | [$web_file]($dl_base/$web_file) | 离线网页文件包，完整解压后用浏览器打开 \`WestwardWatch-Web/WestwardWatch.html\`（支持键鼠、触屏与手柄）。 |
 
           ## 更新说明
 
