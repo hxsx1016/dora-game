@@ -654,7 +654,6 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     input.attach(parent, {
         onFirstUserGesture: () => {
             onFirstUserGesture();
-            input?.markKeyboardActivity();
         },
         onToggleFullscreen: () => {
             toggleFullscreen();
@@ -869,6 +868,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         },
         injectTouch: (phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean) => {
             input?.injectTouch(phase, id, x, y, fromMouse);
+        },
+        injectMouseEvent: (phase: "began" | "ended" | "move" | "wheel", x: number, y: number, button?: number) => {
+            input?.injectMouseEvent(phase, x, y, button);
         },
         getInputMode: () => input?.inputMode ?? getActiveTarget().defaultInputMode,
         setInputMode: (m: InputMode) => {
@@ -1096,8 +1098,13 @@ function tick(frameDt: number): void {
     if (input === undefined) {
         return;
     }
+    const prevInputMode = input.inputMode;
     syncFrameAdapters(frameDt);
     input.update(frameDt);
+    if (input.inputMode !== prevInputMode) {
+        // 本帧发生三模热切时，同帧重同步热区与覆盖层布局，消除 1 帧滞后与闪烁
+        syncFrameAdapters(0);
+    }
 
     if (input.userInteracted) {
         onFirstUserGesture();

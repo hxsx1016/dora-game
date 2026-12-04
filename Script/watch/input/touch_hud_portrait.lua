@@ -50,7 +50,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			) -- 97
 		) -- 97
 		local rx = ovW - safeR - 10 -- 98
-		if gameplayActive and p ~= nil and not p.paused then -- 100
+		if gameplayActive and p ~= nil and not p.paused then -- 98
 			local pw = 62 -- 101
 			rx = rx - pw -- 102
 			buttons[#buttons + 1] = { -- 103
@@ -86,7 +86,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			dimmed = false -- 134
 		} -- 134
 		rx = rx - 8 -- 136
-		if allowFullscreen then -- 138
+		if allowFullscreen then -- 136
 			local fw = 58 -- 139
 			rx = rx - fw -- 140
 			buttons[#buttons + 1] = { -- 141
@@ -217,7 +217,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 		local gateWait = isPlayMode and p.phase == "gate-wait" -- 215
 		local inLowCeiling = p:isUnderLowCeiling() or p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h -- 216
 		local fireVis = router:getFireStickVisual() -- 218
-		if gateWait then -- 220
+		if gateWait then -- 218
 			local ____buttons_5 = buttons -- 221
 			local ____temp_1 = ovW * 0.5 -- 223
 			local ____math_max_result_2 = math.max( -- 224
@@ -245,8 +245,8 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 				progress = interactMeta.progress, -- 231
 				dimmed = false -- 232
 			} -- 232
-		elseif not p.childMode then -- 234
-			if not peacefulRoom then -- 236
+		elseif not p.childMode then -- 232
+			if not peacefulRoom then -- 232
 				buttons[#buttons + 1] = { -- 237
 					id = "fire", -- 238
 					x = rightX, -- 239
@@ -273,7 +273,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 					dimmed = not p.coverNear and not router.coverToggled -- 260
 				} -- 260
 			end -- 260
-			if not peacefulRoom or p.phase ~= "tower-end" then -- 263
+			if not peacefulRoom or p.phase ~= "tower-end" then -- 260
 				buttons[#buttons + 1] = { -- 264
 					id = "jump", -- 265
 					x = peacefulRoom and rightX or rightX - math.floor(84 * u + 0.5), -- 266
@@ -302,7 +302,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			} -- 288
 			local ____temp_8 = isPlayMode and not peacefulRoom -- 290
 			if ____temp_8 then -- 290
-				local ____opt_6 = p.room.campaign -- 291
+				local ____opt_6 = p.room.campaign -- 290
 				____temp_8 = (____opt_6 and ____opt_6.reloadPuzzle) == true -- 290
 			end -- 290
 			if ____temp_8 and p.reloadPendingEffect == "" and not p.reloadOpen then -- 290
@@ -328,7 +328,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 					dimmed = p.gripping -- 309
 				} -- 309
 			end -- 309
-			if isPlayMode and p.archive.artifactOwned then -- 312
+			if isPlayMode and p.archive.artifactOwned then -- 309
 				local eq = p.equippedWeapon == "time_shuttler" -- 313
 				local aw = math.floor(62 * u + 0.5) -- 314
 				local ah = math.floor(30 * u + 0.5) -- 315
@@ -409,7 +409,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 				progress = interactMeta.progress, -- 388
 				dimmed = not interactMeta.available -- 389
 			} -- 389
-			if canBottleAim then -- 391
+			if canBottleAim then -- 389
 				buttons[#buttons + 1] = { -- 392
 					id = "bottle", -- 393
 					x = rightX - math.floor(86 * u + 0.5), -- 394
@@ -439,7 +439,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 		local safeT = vp.safe.top / sc -- 419
 		local safeB = vp.safe.bottom / sc -- 420
 		local topY = stageY + stageH -- 421
-		if topY < h then -- 423
+		if topY < h then -- 421
 			deckDraw:drawRect( -- 424
 				Rect(0, topY, w, h - topY), -- 424
 				toColor(PALETTE.inkVoid, 252) -- 424
@@ -452,95 +452,144 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 			) -- 425
 			local barContentH = math.max(32, h - topY - safeT) -- 426
 			local labelY = h - safeT - barContentH * 0.5 -- 427
-			texts:put( -- 428
-				"xs", -- 428
-				"向西守望 · 掌机竖屏", -- 428
-				safeL + 12, -- 428
-				labelY, -- 428
-				toColor(PALETTE.amberCore), -- 428
-				0, -- 428
-				0.5, -- 428
-				"Left", -- 428
-				0.8, -- 428
-				0.88, -- 428
-				0.08 -- 428
-			) -- 428
-		end -- 428
+			local topTitle = ctx.overlayActive and "向西守望 · 掌机竖屏" or (ctx.activeInputMode == "gamepad" and "向西守望 · 手柄竖屏" or "向西守望 · 键鼠竖屏") -- 428
+			texts:put( -- 431
+				"xs", -- 431
+				topTitle, -- 431
+				safeL + 12, -- 431
+				labelY, -- 431
+				toColor(PALETTE.amberCore), -- 431
+				0, -- 431
+				0.5, -- 431
+				"Left", -- 431
+				0.8, -- 431
+				0.88, -- 431
+				0.08 -- 431
+			) -- 431
+		end -- 431
 		if stageX > 0 then -- 431
-			deckDraw:drawRect( -- 432
-				Rect(0, stageY, stageX, stageH), -- 432
-				toColor(PALETTE.inkVoid, 255) -- 432
-			) -- 432
-			deckDraw:drawRect( -- 433
-				Rect(stageX + stageW, stageY, w - stageX - stageW, stageH), -- 433
-				toColor(PALETTE.inkVoid, 255) -- 433
-			) -- 433
-		end -- 433
+			deckDraw:drawRect( -- 435
+				Rect(0, stageY, stageX, stageH), -- 435
+				toColor(PALETTE.inkVoid, 255) -- 435
+			) -- 435
+			deckDraw:drawRect( -- 436
+				Rect(stageX + stageW, stageY, w - stageX - stageW, stageH), -- 436
+				toColor(PALETTE.inkVoid, 255) -- 436
+			) -- 436
+		end -- 436
 		if deckH > 0 then -- 436
-			fillVGradRect( -- 437
-				deckDraw, -- 437
-				0, -- 437
-				0, -- 437
-				w, -- 437
-				deckH, -- 437
-				toColor(PALETTE.voidDark, 255), -- 437
-				toColor(PALETTE.inkWash, 255) -- 437
-			) -- 437
-			deckDraw:drawSegment( -- 438
-				Vec2(0, deckH), -- 438
-				Vec2(w, deckH), -- 438
-				1.2, -- 438
-				toColor(PALETTE.silkLine, 165) -- 438
-			) -- 438
-			deckDraw:drawSegment( -- 439
-				Vec2(18, deckH - 4), -- 439
-				Vec2(w - 18, deckH - 4), -- 439
-				0.6, -- 439
-				toColor(PALETTE.silkDim, 85) -- 439
-			) -- 439
-			drawDiamond( -- 440
-				padInkDraw, -- 440
-				w * 0.5, -- 440
+			fillVGradRect( -- 440
+				deckDraw, -- 440
+				0, -- 440
+				0, -- 440
+				w, -- 440
 				deckH, -- 440
-				5, -- 440
-				5, -- 440
-				toColor(PALETTE.rouge, 220), -- 440
-				0.9, -- 440
-				toColor(PALETTE.silkLine, 180) -- 440
+				toColor(PALETTE.voidDark, 255), -- 440
+				toColor(PALETTE.inkWash, 255) -- 440
 			) -- 440
-			local footY = math.max(safeB + 14, 16) -- 442
-			local hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射" -- 443
-			if not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused then -- 444
-				hint = "可点上屏菜单或用下方导航键" -- 445
-			elseif lastPlay ~= nil and lastPlay.reloadOpen then -- 446
-				hint = "单指一笔滑连九宫格至「终」 · 可重画或收起" -- 447
-			elseif lastPlay ~= nil and lastPlay.craftBench.active then -- 448
-				hint = "点选下方兵器方案预看 · 再点「确认打造」" -- 449
-			elseif lastPlay ~= nil and lastPlay.escortFailed then -- 450
-				hint = "折返山道 · 选择重整再赴或返回标题" -- 451
-			elseif lastPlay ~= nil and lastPlay.talentModalActive then -- 452
-				hint = "轻触下方军筹卡直接落印 · 或点「收束」观察地形" -- 453
-			elseif ctx.modal then -- 454
-				hint = "行军札记阅览中 · 点下方「合卷返回」" -- 455
-			elseif lastPlay ~= nil and lastPlay.phase == "gate-wait" then -- 456
-				hint = "按住「牵手」不放 · 护小满过城门" -- 457
-			elseif ctx.childMode then -- 458
-				hint = "左摇杆内圈轻步 · 右手蹲伏/跳跃/直接拖屏投瓶" -- 459
-			end -- 459
-			texts:put( -- 461
-				"xs", -- 461
-				hint, -- 461
-				w * 0.5, -- 461
-				footY, -- 461
-				toColor(PALETTE.textDim), -- 461
-				0.5, -- 461
-				0.5, -- 461
-				"Center", -- 461
-				0.8, -- 461
-				0.78, -- 461
-				0.06 -- 461
-			) -- 461
-		end -- 461
+			deckDraw:drawSegment( -- 441
+				Vec2(0, deckH), -- 441
+				Vec2(w, deckH), -- 441
+				1.2, -- 441
+				toColor(PALETTE.silkLine, 165) -- 441
+			) -- 441
+			deckDraw:drawSegment( -- 442
+				Vec2(18, deckH - 4), -- 442
+				Vec2(w - 18, deckH - 4), -- 442
+				0.6, -- 442
+				toColor(PALETTE.silkDim, 85) -- 442
+			) -- 442
+			drawDiamond( -- 443
+				padInkDraw, -- 443
+				w * 0.5, -- 443
+				deckH, -- 443
+				5, -- 443
+				5, -- 443
+				toColor(PALETTE.rouge, 220), -- 443
+				0.9, -- 443
+				toColor(PALETTE.silkLine, 180) -- 443
+			) -- 443
+			if not ctx.overlayActive then -- 443
+				local isGp = ctx.activeInputMode == "gamepad" -- 447
+				local inMenu = not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused -- 448
+				local centerY = math.max(safeB + 48, deckH * 0.52) -- 449
+				local modeTitle = isGp and "手柄操控中" or "键鼠操控中" -- 450
+				local subHint = isGp and (inMenu and "摇杆 / 十字键择项 · 确认进入" or "左摇杆移动 · 右摇杆瞄准 · RT / X 开火") or (inMenu and "方向键 / 滚轮择项 · 左键确认 · 右键返回" or "WASD 移动 · 鼠标瞄射 · Q / 右键换弹") -- 451
+				texts:put( -- 454
+					"sm", -- 454
+					modeTitle, -- 454
+					w * 0.5, -- 454
+					centerY + 14, -- 454
+					toColor(PALETTE.amberCore), -- 454
+					0.5, -- 454
+					0.5, -- 454
+					"Center", -- 454
+					1, -- 454
+					0.78, -- 454
+					0.08 -- 454
+				) -- 454
+				texts:put( -- 455
+					"xs", -- 455
+					subHint, -- 455
+					w * 0.5, -- 455
+					centerY - 14, -- 455
+					toColor(PALETTE.textDim), -- 455
+					0.5, -- 455
+					0.5, -- 455
+					"Center", -- 455
+					0.8, -- 455
+					0.82, -- 455
+					0.06 -- 455
+				) -- 455
+				local footY = math.max(safeB + 14, 16) -- 456
+				texts:put( -- 457
+					"xs", -- 457
+					"轻触屏幕切回触屏操控台", -- 457
+					w * 0.5, -- 457
+					footY, -- 457
+					toColor(PALETTE.silkDim), -- 457
+					0.5, -- 457
+					0.5, -- 457
+					"Center", -- 457
+					0.8, -- 457
+					0.72, -- 457
+					0.06 -- 457
+				) -- 457
+				return -- 458
+			end -- 458
+			local footY = math.max(safeB + 14, 16) -- 461
+			local hint = "左摇杆走位 · 拖上屏或「开火」松手瞄射" -- 462
+			if not ctx.gameplayActive or lastPlay ~= nil and lastPlay.paused then -- 462
+				hint = "可点上屏菜单或用下方导航键" -- 464
+			elseif lastPlay ~= nil and lastPlay.reloadOpen then -- 464
+				hint = "单指一笔滑连九宫格至「终」 · 可重画或收起" -- 466
+			elseif lastPlay ~= nil and lastPlay.craftBench.active then -- 466
+				hint = "点选下方兵器方案预看 · 再点「确认打造」" -- 468
+			elseif lastPlay ~= nil and lastPlay.escortFailed then -- 468
+				hint = "折返山道 · 选择重整再赴或返回标题" -- 470
+			elseif lastPlay ~= nil and lastPlay.talentModalActive then -- 470
+				hint = "轻触下方军筹卡直接落印 · 或点「收束」观察地形" -- 472
+			elseif ctx.modal then -- 472
+				hint = "行军札记阅览中 · 点下方「合卷返回」" -- 474
+			elseif lastPlay ~= nil and lastPlay.phase == "gate-wait" then -- 474
+				hint = "按住「牵手」不放 · 护小满过城门" -- 476
+			elseif ctx.childMode then -- 476
+				hint = "左摇杆内圈轻步 · 右手蹲伏/跳跃/直接拖屏投瓶" -- 478
+			end -- 478
+			texts:put( -- 480
+				"xs", -- 480
+				hint, -- 480
+				w * 0.5, -- 480
+				footY, -- 480
+				toColor(PALETTE.textDim), -- 480
+				0.5, -- 480
+				0.5, -- 480
+				"Center", -- 480
+				0.8, -- 480
+				0.78, -- 480
+				0.06 -- 480
+			) -- 480
+		end -- 480
 	end -- 410
 } -- 410
 return ____exports -- 410

@@ -1,27 +1,32 @@
 /**
- * 《向西守望》纯键鼠输入驱动内核（仅 Windows 与 Web 目标引入）。
+ * 《向西守望》键鼠输入驱动内核（Windows 纯键鼠、Web 三模与 Android 三模共用）。
  *
  * 职责：
- * - 单点轮询物理 Mouse 与 Keyboard（彻底消灭 menus.ts / reload_wheel.ts / craft_bench.ts / roguelike_ui.ts 的重复键鼠轮询）；
- * - 挂载非吞噬全屏事件捕获节点（onTapBegan / onTapEnded / onMouseWheel），彻底根治笔记本触控板轻点与同帧快速单击丢帧问题；
- * - Windows 端自动执行 IME 防护（attachIME → detachIME 触发 SDL_StopTextInput），防止按 Shift 激活中文输入法；
+ * - 单点轮询物理 Keyboard 并挂载非吞噬全屏事件捕获节点（onTapBegan / onTapEnded / onMouseMove / onMouseWheel）；
+ * - 三模端（latchTouchEvents = false）：
+ *   - 严格隔离 SDL2 触屏合成假鼠标（SDL_TOUCH_MOUSEID）：按键态仅由 fromMouse === true 事件锁存，
+ *     移动意图仅由引擎已过滤 SDL_TOUCH_MOUSEID 的原生 onMouseMove 累计位移（默认 ≥ 20 逻辑像素）触发，
+ *     彻底杜绝触屏污染、窗口缩放/旋转误切与 2px 桌震抖动；
+ * - Windows 端（latchTouchEvents = true）：保留物理 Mouse 轮询兜底与自动 IME 防护（防 Shift 切中文输入法）；
+ * - 通过共享单调序号（input_seq）向三模仲裁机汇报离散动作序号（kbmActionSeq）与主动移动序号（kbmMotionSeq）；
  * - 监听窗口失焦（WindowFocusLost）清零鼠标粘连态，并支持菜单方向键长按连发（Key Repeat）。
- *
- * 注意：Android 手机与 Android 掌机发行包不引入、不打包本模块。
  */
 
 import { App, Keyboard, KeyName, Mouse, Node, Size, Touch, Vec2, View } from "Dora";
+import { nextInputEventSeq } from "Script/watch/input/input_seq";
 import { StageViewport, TargetAttachHooks } from "Script/watch/target_types";
 
 export interface KbmPollerOptions {
     /**
-     * Windows 原生版 Dora 默认 Touch::_source = FromTouch（左键合成无 fromMouse 的 Touch 事件），
-     * 设为 true 后对所有非触控平台的 TapBegan/TapEnded 均做左键边沿锁存；
-     * Web 端同时存在真实触屏，设为 false 仅锁存 touch.fromMouse === true 的真实鼠标点击。
+     * Windows 原生版单模键鼠设为 true（对所有 TapBegan/TapEnded 做左键边沿锁存并允许轮询 Mouse 按键态）；
+     * Web / Android 三模端同时存在真实触屏，设为 false：仅认 touch.fromMouse === true 的真实鼠标事件，
+     * 绝不读取可能被 SDL2 SDL_TOUCH_MOUSEID 污染的 Mouse 按键态或 Mouse.position 差值。
      */
     latchTouchEvents?: boolean;
     /** 是否在 Windows 桌面端自动关闭窗口 IME 上下文（防 Shift 切中文输入法）。 */
     disableIme?: boolean;
+    /** 触发切入键鼠模式所需的原生鼠标累计位移阈值（720p 逻辑像素基准，默认 20）。 */
+    mouseMoveSwitchPx?: number;
 }
 
 export interface KbmSample {
@@ -34,8 +39,11 @@ export interface KbmSample {
     mouseRight: boolean;
     mouseRightPressed: boolean;
     mouseMoved: boolean;
+    mouseIntentMoved: boolean;
     mouseClicked: boolean;
     mouseWheelY: number;
+    mouseWheelMoved: boolean;
+    anyRealMouseEvent: boolean;
 
     moveX: number;
     moveY: number;
@@ -54,7 +62,13 @@ export interface KbmSample {
     tab: boolean;
     pick: number;
     anyKb: boolean;
+    kbPressed: boolean;
     ledgerTogglePressed: boolean;
+
+    /** 本帧键鼠离散触发（键盘按下、真实鼠标点击、鼠标滚轮）的最大单调序号，0 表示无。 */
+    kbmActionSeq: number;
+    /** 本帧原生真实鼠标主动位移跨阈值（~20px）的单调序号，0 表示无。 */
+    kbmMotionSeq: number;
 
     // 菜单 / 换弹盘 / 工台单帧边沿（全端 UI 统一消费，不再各自调 Keyboard）
     navUp: boolean;
@@ -69,6 +83,31 @@ export interface KbmSample {
 
 const NAV_REPEAT_DELAY = 0.36;
 const NAV_REPEAT_INTERVAL = 0.095;
+const DEFAULT_MOUSE_MOVE_SWITCH_PX = 20;
+const MOUSE_MOVE_WINDOW_SEC = 0.35;
+
+/** 系统级/锁定键/媒体键不视为游戏键鼠输入，避免 Android 系统键或误碰大小写键抢切模式。 */
+const IGNORED_SYSTEM_KEYS: Record<string, boolean> = {
+    "": true,
+    Unknown: true,
+    Application: true,
+    CapsLock: true,
+    PrintScreen: true,
+    ScrollLock: true,
+    Pause: true,
+    NumLock: true,
+    VolumeUp: true,
+    VolumeDown: true,
+    AudioMute: true,
+    Power: true,
+    "AC Back": true,
+    "AC Home": true,
+    "AC Search": true,
+};
+
+function isIgnoredSystemKey(key: string): boolean {
+    return IGNORED_SYSTEM_KEYS[key] === true;
+}
 
 export class KbmPoller {
     private rawMouseX = -1;
@@ -77,7 +116,24 @@ export class KbmPoller {
     private prevMouseLeft = false;
     private prevMouseRight = false;
 
-    // 鼠标事件锁存（防止同帧按下并抬起导致 Mouse.leftButtonPressed 轮询漏击）
+    // 原生 onMouseMove（Dora C++ 已过滤 SDL_TOUCH_MOUSEID）坐标与防抖位移累计
+    private nativeMouseX = 0;
+    private nativeMouseY = 0;
+    private hasNativeMousePos = false;
+    private moveBaselineInited = false;
+    private moveBaseX = 0;
+    private moveBaseY = 0;
+    private moveAccumDist = 0;
+    private moveWindowElapsed = 0;
+    private lastUiScale = 1;
+    private lastVpW = 0;
+    private lastVpH = 0;
+    private mouseMoveSwitchPx = DEFAULT_MOUSE_MOVE_SWITCH_PX;
+    private pendingMouseIntentMoved = false;
+    private pendingMouseMoveSeq = 0;
+    private pendingMouseActionSeq = 0;
+
+    // 鼠标事件锁存（防止同帧按下并抬起导致轮询漏击，同时在三模端彻底隔离触屏合成鼠标）
     private latchTouchEvents = true;
     private disableIme = false;
     private pendingLeftPressed = false;
@@ -95,7 +151,9 @@ export class KbmPoller {
     private ignoreStuckLeft = false;
     private ignoreStuckRight = false;
 
-    // 键盘瞬时边沿锁存（防同帧短按丢失）
+    // 键盘瞬时边沿与模式触发锁存（防同帧短按丢失）
+    private pendingKbPressed = false;
+    private pendingKbActionSeq = 0;
     private pendingLedgerToggle = false;
     private pendingPausePressed = false;
     private pendingBackSpacePressed = false;
@@ -114,6 +172,7 @@ export class KbmPoller {
     private prevPause = false;
     private prevRetry = false;
     private prevLedgerV = false;
+    private prevAnyKbPolled = false;
 
     private holdUpT = 0;
     private holdDownT = 0;
@@ -138,6 +197,15 @@ export class KbmPoller {
         }
     }
 
+    /** 切离键鼠模式、失焦或视口尺寸变更时重置鼠标位移基线，避免下次微动或缩屏误切。 */
+    resetMouseMotionBaseline(): void {
+        this.moveBaselineInited = false;
+        this.moveAccumDist = 0;
+        this.moveWindowElapsed = 0;
+        this.pendingMouseIntentMoved = false;
+        this.pendingMouseMoveSeq = 0;
+    }
+
     clearTransient(): void {
         this.pendingLeftPressed = false;
         this.pendingLeftHeld = false;
@@ -147,6 +215,10 @@ export class KbmPoller {
         this.pendingRightHeld = false;
         this.hasPendingClickPos = false;
         this.pendingWheelY = 0;
+        this.pendingKbPressed = false;
+        this.pendingKbActionSeq = 0;
+        this.pendingMouseActionSeq = 0;
+        this.resetMouseMotionBaseline();
         this.pendingLedgerToggle = false;
         this.pendingPausePressed = false;
         this.pendingBackSpacePressed = false;
@@ -159,23 +231,126 @@ export class KbmPoller {
         this.holdRightT = 0;
         this.prevMouseLeft = false;
         this.prevMouseRight = false;
-        try {
-            if (Mouse.leftButtonPressed) {
-                this.ignoreStuckLeft = true;
+        if (this.latchTouchEvents) {
+            try {
+                if (Mouse.leftButtonPressed) {
+                    this.ignoreStuckLeft = true;
+                }
+                if (Mouse.rightButtonPressed) {
+                    this.ignoreStuckRight = true;
+                }
+            } catch {
+                // ignore
             }
-            if (Mouse.rightButtonPressed) {
-                this.ignoreStuckRight = true;
-            }
-        } catch {
-            // ignore
+        }
+    }
+
+    /** 供无头回归测试直接注入原生鼠标移动、点击或滚轮（与 Dora 回调走完全相同的内部路径）。 */
+    injectMouseEvent(phase: "began" | "ended" | "move" | "wheel", x: number, y: number, button: number = 1): void {
+        if (phase === "move") {
+            this.recordNativeMouseMove(x, y);
+        } else if (phase === "began") {
+            this.recordMouseButtonBegan(x, y, button, true);
+        } else if (phase === "ended") {
+            this.recordMouseButtonEnded(button, true);
+        } else if (phase === "wheel") {
+            this.recordMouseWheel(x, y);
+        }
+    }
+
+    private recordNativeMouseMove(viewX: number, viewY: number): void {
+        this.nativeMouseX = viewX;
+        this.nativeMouseY = viewY;
+        this.hasNativeMousePos = true;
+
+        if (!this.moveBaselineInited) {
+            this.moveBaseX = viewX;
+            this.moveBaseY = viewY;
+            this.moveBaselineInited = true;
+            this.moveAccumDist = 0;
+            this.moveWindowElapsed = 0;
+            return;
+        }
+
+        const dx = viewX - this.moveBaseX;
+        const dy = viewY - this.moveBaseY;
+        this.moveBaseX = viewX;
+        this.moveBaseY = viewY;
+
+        const step = Math.sqrt(dx * dx + dy * dy);
+        if (step <= 0.01) {
+            return;
+        }
+
+        this.moveAccumDist += step;
+        this.moveWindowElapsed = 0;
+        const thresh = Math.max(14, Math.min(36, this.mouseMoveSwitchPx * this.lastUiScale));
+        if (this.moveAccumDist >= thresh) {
+            this.pendingMouseIntentMoved = true;
+            this.pendingMouseMoveSeq = nextInputEventSeq();
+            this.moveAccumDist = 0;
+        }
+    }
+
+    private recordMouseButtonBegan(viewX: number, viewY: number, mouseButton: number, isMouse: boolean): void {
+        this.nativeMouseX = viewX;
+        this.nativeMouseY = viewY;
+        this.hasNativeMousePos = true;
+        this.moveBaseX = viewX;
+        this.moveBaseY = viewY;
+        this.moveBaselineInited = true;
+
+        if (isMouse && mouseButton === 2) {
+            this.pendingRightPressed = true;
+            this.pendingRightHeld = true;
+            this.ignoreStuckRight = false;
+            this.pendingClickX = viewX;
+            this.pendingClickY = viewY;
+            this.hasPendingClickPos = true;
+            this.pendingMouseActionSeq = nextInputEventSeq();
+        } else if (!isMouse || mouseButton === 1) {
+            this.pendingLeftPressed = true;
+            this.pendingLeftHeld = true;
+            this.ignoreStuckLeft = false;
+            this.pendingClickX = viewX;
+            this.pendingClickY = viewY;
+            this.hasPendingClickPos = true;
+            this.pendingMouseActionSeq = nextInputEventSeq();
+        } else if (isMouse && mouseButton === 3) {
+            this.pendingMouseActionSeq = nextInputEventSeq();
+        }
+    }
+
+    private recordMouseButtonEnded(mouseButton: number, isMouse: boolean): void {
+        if (isMouse && mouseButton === 2) {
+            this.pendingRightHeld = false;
+        } else if (!isMouse || mouseButton === 1) {
+            this.pendingLeftHeld = false;
+            this.pendingLeftReleased = true;
+        }
+    }
+
+    private recordMouseWheel(dx: number, dy: number): void {
+        this.pendingWheelY += dy;
+        if (Math.abs(dy) > 0.001 || Math.abs(dx) > 0.001) {
+            this.pendingMouseActionSeq = nextInputEventSeq();
         }
     }
 
     attach(parent: Node.Type, hooks: TargetAttachHooks, options?: KbmPollerOptions): void {
         this.latchTouchEvents = options?.latchTouchEvents !== false;
         this.disableIme = options?.disableIme === true;
+        if (options?.mouseMoveSwitchPx !== undefined && options.mouseMoveSwitchPx > 0) {
+            this.mouseMoveSwitchPx = options.mouseMoveSwitchPx;
+        }
 
         parent.onKeyDown((key: KeyName) => {
+            const keyStr = key as unknown as string;
+            if (isIgnoredSystemKey(keyStr)) {
+                return;
+            }
+            this.pendingKbPressed = true;
+            this.pendingKbActionSeq = nextInputEventSeq();
             if (hooks.onFirstUserGesture !== undefined) {
                 hooks.onFirstUserGesture();
             }
@@ -204,11 +379,11 @@ export class KbmPoller {
                 this.pendingRetryTap = true;
             }
             if (hooks.onKeyDownEvent !== undefined) {
-                hooks.onKeyDownEvent(key as unknown as string);
+                hooks.onKeyDownEvent(keyStr);
             }
         });
 
-        // 全屏非吞噬节点：显式设置大尺寸以同时命中 Dora NodeTouchHandler::down/up 与 ::wheel（零尺寸节点收不到 MouseWheel）
+        // 全屏非吞噬节点：显式设置大尺寸以同时命中 Dora NodeTouchHandler::down/up/mouseMove/wheel
         const pointerNode = Node();
         pointerNode.size = Size(16384, 16384);
         pointerNode.anchor = Vec2(0.5, 0.5);
@@ -229,44 +404,35 @@ export class KbmPoller {
                 this.suppressIme();
             }
             const vl = touch.viewLocation;
-            if (isMouse && touch.mouseButton === 2) {
-                this.pendingRightPressed = true;
-                this.pendingRightHeld = true;
-                this.ignoreStuckRight = false;
-                this.pendingClickX = vl.x;
-                this.pendingClickY = vl.y;
-                this.hasPendingClickPos = true;
-            } else if (!isMouse || touch.mouseButton === 1) {
-                this.pendingLeftPressed = true;
-                this.pendingLeftHeld = true;
-                this.ignoreStuckLeft = false;
-                this.pendingClickX = vl.x;
-                this.pendingClickY = vl.y;
-                this.hasPendingClickPos = true;
-            }
+            this.recordMouseButtonBegan(vl.x, vl.y, touch.mouseButton, isMouse);
         });
         pointerNode.onTapEnded((touch: Touch.Type) => {
             const isMouse = touch.fromMouse === true;
             if (!isMouse && !this.latchTouchEvents) {
                 return;
             }
-            if (isMouse && touch.mouseButton === 2) {
-                this.pendingRightHeld = false;
-            } else if (!isMouse || touch.mouseButton === 1) {
-                this.pendingLeftHeld = false;
-                this.pendingLeftReleased = true;
+            this.recordMouseButtonEnded(touch.mouseButton, isMouse);
+        });
+        pointerNode.onMouseMove((touch: Touch.Type) => {
+            if (touch.fromMouse === false) {
+                return;
             }
+            const vl = touch.viewLocation;
+            this.recordNativeMouseMove(vl.x, vl.y);
         });
         pointerNode.onMouseWheel((delta: Vec2.Type) => {
-            this.pendingWheelY += delta.y;
+            this.recordMouseWheel(delta.x, delta.y);
         });
         pointerNode.gslot("AppEvent", (eventType: string) => {
             if (eventType === "WindowFocusLost") {
                 this.clearTransient();
                 return;
             }
-            if (this.disableIme && (eventType === "WindowFocusGained" || eventType === "WindowShown")) {
-                this.suppressIme();
+            if (eventType === "WindowFocusGained" || eventType === "WindowShown") {
+                this.resetMouseMotionBaseline();
+                if (this.disableIme) {
+                    this.suppressIme();
+                }
             }
         });
         pointerNode.addTo(parent);
@@ -304,33 +470,62 @@ export class KbmPoller {
 
     sample(vp: StageViewport, dt: number = 1 / 60): KbmSample {
         const safeDt = Math.min(0.05, Math.max(0.001, dt));
+        this.lastUiScale = Math.max(0.25, vp.uiScale > 0 ? vp.uiScale : 1);
 
-        // 1. 原始物理鼠标 → 全屏 View 坐标 → 主舞台局部坐标
+        // 视口缩放/横竖屏切换时重置鼠标位移基线，彻底避免缩放比例变化被误判成鼠标移动
+        const vpChanged = this.lastVpW > 0 && this.lastVpH > 0
+            && (Math.abs(vp.fullW - this.lastVpW) > 1 || Math.abs(vp.fullH - this.lastVpH) > 1);
+        this.lastVpW = vp.fullW;
+        this.lastVpH = vp.fullH;
+        if (vpChanged) {
+            this.resetMouseMotionBaseline();
+        }
+
+        if (this.moveAccumDist > 0) {
+            this.moveWindowElapsed += safeDt;
+            if (this.moveWindowElapsed >= MOUSE_MOVE_WINDOW_SEC) {
+                this.moveAccumDist = 0;
+                this.moveWindowElapsed = 0;
+            }
+        }
+
+        // 1. 鼠标坐标解析：三模端优先使用原生事件坐标（彻底隔离 SDL_TOUCH_MOUSEID），Windows 端保留物理 Mouse 轮询
         const vs = App.visualSize;
         const vw = View.size.width > 0 ? View.size.width : vp.fullW;
         const vh = View.size.height > 0 ? View.size.height : vp.fullH;
         const sw = vs.width > 0 ? vs.width : 1;
         const sh = vs.height > 0 ? vs.height : 1;
-        const p = Mouse.position;
-        let fullX = p.x * vw / sw;
-        let fullY = vh - (p.y * vh / sh);
+        let fullX: number;
+        let fullY: number;
         if (this.hasPendingClickPos) {
             fullX = this.pendingClickX;
             fullY = this.pendingClickY;
             this.hasPendingClickPos = false;
+        } else if (!this.latchTouchEvents && this.hasNativeMousePos) {
+            fullX = this.nativeMouseX;
+            fullY = this.nativeMouseY;
+        } else {
+            const p = Mouse.position;
+            fullX = p.x * vw / sw;
+            fullY = vh - (p.y * vh / sh);
         }
 
-        const rawLeft = Mouse.leftButtonPressed;
-        if (this.ignoreStuckLeft && !rawLeft) {
-            this.ignoreStuckLeft = false;
-        }
-        const polledLeft = this.ignoreStuckLeft ? false : rawLeft;
+        // 三模端（latchTouchEvents = false）严禁从可能被触屏污染的 Mouse.left/rightButtonPressed 合成点击
+        let polledLeft = false;
+        let polledRight = false;
+        if (this.latchTouchEvents) {
+            const rawLeft = Mouse.leftButtonPressed;
+            if (this.ignoreStuckLeft && !rawLeft) {
+                this.ignoreStuckLeft = false;
+            }
+            polledLeft = this.ignoreStuckLeft ? false : rawLeft;
 
-        const rawRight = Mouse.rightButtonPressed;
-        if (this.ignoreStuckRight && !rawRight) {
-            this.ignoreStuckRight = false;
+            const rawRight = Mouse.rightButtonPressed;
+            if (this.ignoreStuckRight && !rawRight) {
+                this.ignoreStuckRight = false;
+            }
+            polledRight = this.ignoreStuckRight ? false : rawRight;
         }
-        const polledRight = this.ignoreStuckRight ? false : rawRight;
 
         let mouseLeft: boolean;
         let mouseLeftPressed: boolean;
@@ -368,11 +563,35 @@ export class KbmPoller {
             mouseRightPressed = mouseRight && !this.prevMouseRight;
         }
 
-        const mouseMoved = this.rawMouseInited
-            && (Math.abs(fullX - this.rawMouseX) + Math.abs(fullY - this.rawMouseY) >= 2.0);
+        const mouseIntentMoved = this.pendingMouseIntentMoved;
+        let kbmMotionSeq = this.pendingMouseMoveSeq;
+        this.pendingMouseIntentMoved = false;
+        this.pendingMouseMoveSeq = 0;
+
+        let mouseMoved: boolean;
+        if (!this.latchTouchEvents) {
+            // 三模端仅认原生 onMouseMove 跨阈值的主动鼠标位移，彻底屏蔽触屏与缩屏假移动
+            mouseMoved = mouseIntentMoved;
+        } else {
+            const polledMoved = this.rawMouseInited && !vpChanged
+                && (Math.abs(fullX - this.rawMouseX) + Math.abs(fullY - this.rawMouseY) >= 2.0);
+            mouseMoved = mouseIntentMoved || polledMoved;
+            if (mouseMoved && kbmMotionSeq === 0) {
+                kbmMotionSeq = nextInputEventSeq();
+            }
+        }
+
         const mouseClicked = mouseLeftPressed || mouseRightPressed;
         const mouseWheelY = this.pendingWheelY;
         this.pendingWheelY = 0;
+        const mouseWheelMoved = Math.abs(mouseWheelY) > 0.001;
+        const anyRealMouseEvent = mouseClicked || mouseWheelMoved || mouseIntentMoved;
+
+        let mouseActionSeq = this.pendingMouseActionSeq;
+        this.pendingMouseActionSeq = 0;
+        if ((mouseClicked || mouseWheelMoved) && mouseActionSeq === 0) {
+            mouseActionSeq = nextInputEventSeq();
+        }
 
         this.rawMouseX = fullX;
         this.rawMouseY = fullY;
@@ -437,6 +656,22 @@ export class KbmPoller {
         this.pendingRetryTap = false;
         this.pendingLedgerToggle = false;
 
+        const anyKbPolled = left || right || up || down || jump || crouch || cover
+            || interact || aim || flare || pause || retry || toggleView || tab
+            || ledgerV || n1 || n2 || n3 || ret || bs;
+        const kbEdgePolled = (anyKbPolled && !this.prevAnyKbPolled)
+            || navConfirm || uiConfirmWithE || uiBackSpace || crouchPressed
+            || pausePressed || retryTapPressed || ledgerTogglePressed;
+        const kbPressed = this.pendingKbPressed || kbEdgePolled;
+        let kbActionSeq = this.pendingKbActionSeq;
+        this.pendingKbPressed = false;
+        this.pendingKbActionSeq = 0;
+        if (kbPressed && kbActionSeq === 0) {
+            kbActionSeq = nextInputEventSeq();
+        }
+
+        const kbmActionSeq = kbActionSeq > mouseActionSeq ? kbActionSeq : mouseActionSeq;
+
         this.prevUp = up;
         this.prevDown = down;
         this.prevLeft = left;
@@ -448,10 +683,9 @@ export class KbmPoller {
         this.prevPause = pause;
         this.prevRetry = retry;
         this.prevLedgerV = ledgerV;
+        this.prevAnyKbPolled = anyKbPolled;
 
-        const anyKb = left || right || up || down || jump || crouch || cover
-            || interact || aim || flare || pause || retry || toggleView || tab
-            || ledgerV || n1 || n2 || n3 || ret || bs || uiConfirmWithE;
+        const anyKb = anyKbPolled || kbPressed;
 
         return {
             mouseStageX,
@@ -463,8 +697,11 @@ export class KbmPoller {
             mouseRight,
             mouseRightPressed,
             mouseMoved,
+            mouseIntentMoved,
             mouseClicked,
             mouseWheelY,
+            mouseWheelMoved,
+            anyRealMouseEvent,
             moveX: (right ? 1 : 0) - (left ? 1 : 0),
             moveY: (down ? 1 : 0) - (up ? 1 : 0),
             jump,
@@ -482,7 +719,10 @@ export class KbmPoller {
             tab,
             pick: n1 ? 1 : (n2 ? 2 : (n3 ? 3 : 0)),
             anyKb,
+            kbPressed,
             ledgerTogglePressed,
+            kbmActionSeq,
+            kbmMotionSeq,
             navUp,
             navDown,
             navLeft,

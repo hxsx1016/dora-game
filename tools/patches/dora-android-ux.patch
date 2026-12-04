@@ -121,11 +121,260 @@ index 8fd272f..a7da20a 100644
  	private void hideSystemUI() {
  		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
  			WindowInsetsController controller = getWindow().getInsetsController();
+diff --git a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLActivity.java b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLActivity.java
+index 92b5c45..0fc1e06 100644
+--- a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLActivity.java
++++ b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLActivity.java
+@@ -1360,7 +1360,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
+             }
+         }
+ 
+-        if ((source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) {
++        if ((source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
++                || (Build.VERSION.SDK_INT >= 26
++                    && (source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE)) {
+             // on some devices key events are sent for mouse BUTTON_BACK/FORWARD presses
+             // they are ignored here because sending them as mouse input to SDL is messy
+             if ((keyCode == KeyEvent.KEYCODE_BACK) || (keyCode == KeyEvent.KEYCODE_FORWARD)) {
+diff --git a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLControllerManager.java b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLControllerManager.java
+index 9d8b20b..80419b4 100644
+--- a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLControllerManager.java
++++ b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLControllerManager.java
+@@ -754,55 +754,64 @@ class SDLGenericMotionListener_API26 extends SDLGenericMotionListener_API24 {
+     public boolean onGenericMotion(View v, MotionEvent event) {
+         float x, y;
+         int action;
++        int source = event.getSource();
+ 
+-        switch ( event.getSource() ) {
+-            case InputDevice.SOURCE_JOYSTICK:
+-                return SDLControllerManager.handleJoystickMotionEvent(event);
++        if ((source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
++            return SDLControllerManager.handleJoystickMotionEvent(event);
++        }
+ 
+-            case InputDevice.SOURCE_MOUSE:
+-            // DeX desktop mouse cursor is a separate non-standard input type.
+-            case InputDevice.SOURCE_MOUSE | InputDevice.SOURCE_TOUCHSCREEN:
+-                action = event.getActionMasked();
+-                switch (action) {
+-                    case MotionEvent.ACTION_SCROLL:
+-                        x = event.getAxisValue(MotionEvent.AXIS_HSCROLL, 0);
+-                        y = event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0);
+-                        SDLActivity.onNativeMouse(0, action, x, y, false);
+-                        return true;
++        if ((source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE) {
++            action = event.getActionMasked();
++            switch (action) {
++                case MotionEvent.ACTION_SCROLL:
++                    x = event.getAxisValue(MotionEvent.AXIS_HSCROLL, 0);
++                    y = event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0);
++                    SDLActivity.onNativeMouse(0, action, x, y, false);
++                    return true;
+ 
+-                    case MotionEvent.ACTION_HOVER_MOVE:
+-                        x = event.getX(0);
+-                        y = event.getY(0);
+-                        SDLActivity.onNativeMouse(0, action, x, y, false);
+-                        return true;
++                case MotionEvent.ACTION_HOVER_MOVE:
++                    x = event.getX(0);
++                    y = event.getY(0);
++                    SDLActivity.onNativeMouse(event.getButtonState(), action, x, y, true);
++                    return true;
+ 
+-                    default:
+-                        break;
+-                }
+-                break;
++                default:
++                    break;
++            }
++            return false;
++        }
+ 
+-            case InputDevice.SOURCE_MOUSE_RELATIVE:
+-                action = event.getActionMasked();
+-                switch (action) {
+-                    case MotionEvent.ACTION_SCROLL:
+-                        x = event.getAxisValue(MotionEvent.AXIS_HSCROLL, 0);
+-                        y = event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0);
+-                        SDLActivity.onNativeMouse(0, action, x, y, false);
+-                        return true;
++        if ((source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
++                || (event.getPointerCount() > 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE)) {
++            action = event.getActionMasked();
++            switch (action) {
++                case MotionEvent.ACTION_SCROLL:
++                    x = event.getAxisValue(MotionEvent.AXIS_HSCROLL, 0);
++                    y = event.getAxisValue(MotionEvent.AXIS_VSCROLL, 0);
++                    SDLActivity.onNativeMouse(0, action, x, y, false);
++                    return true;
+ 
+-                    case MotionEvent.ACTION_HOVER_MOVE:
+-                        x = event.getX(0);
+-                        y = event.getY(0);
+-                        SDLActivity.onNativeMouse(0, action, x, y, true);
+-                        return true;
++                case MotionEvent.ACTION_HOVER_MOVE:
++                    x = event.getX(0);
++                    y = event.getY(0);
++                    SDLActivity.onNativeMouse(event.getButtonState(), action, x, y, false);
++                    return true;
+ 
+-                    default:
+-                        break;
+-                }
+-                break;
++                case MotionEvent.ACTION_BUTTON_PRESS:
++                    x = event.getX(0);
++                    y = event.getY(0);
++                    SDLActivity.onNativeMouse(event.getButtonState(), MotionEvent.ACTION_DOWN, x, y, false);
++                    return true;
+ 
+-            default:
+-                break;
++                case MotionEvent.ACTION_BUTTON_RELEASE:
++                    x = event.getX(0);
++                    y = event.getY(0);
++                    SDLActivity.onNativeMouse(event.getButtonState(), MotionEvent.ACTION_UP, x, y, false);
++                    return true;
++
++                default:
++                    break;
++            }
+         }
+ 
+         // Event was not managed
+diff --git a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLSurface.java b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLSurface.java
+index 788bc2a..e52feee 100644
+--- a/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLSurface.java
++++ b/Projects/Android/Dora/app/src/main/java/org/libsdl/app/SDLSurface.java
+@@ -223,15 +223,15 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
+         // 12290 = Samsung DeX mode desktop mouse
+         // 12290 = 0x3002 = 0x2002 | 0x1002 = SOURCE_MOUSE | SOURCE_TOUCHSCREEN
+         // 0x2   = SOURCE_CLASS_POINTER
+-        if (event.getSource() == InputDevice.SOURCE_MOUSE || event.getSource() == (InputDevice.SOURCE_MOUSE | InputDevice.SOURCE_TOUCHSCREEN)) {
+-            int mouseButton = 1;
+-            try {
+-                Object object = event.getClass().getMethod("getButtonState").invoke(event);
+-                if (object != null) {
+-                    mouseButton = (Integer) object;
+-                }
+-            } catch(Exception ignored) {
++        final int source = event.getSource();
++        final boolean isMouseEvent = (source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
++            || (pointerCount > 0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE);
++        if (isMouseEvent) {
++            int mouseButton = (action == MotionEvent.ACTION_CANCEL) ? 0 : event.getButtonState();
++            if (action == MotionEvent.ACTION_DOWN && mouseButton == 0) {
++                mouseButton = MotionEvent.BUTTON_PRIMARY;
+             }
++            int nativeAction = (action == MotionEvent.ACTION_CANCEL) ? MotionEvent.ACTION_UP : action;
+ 
+             // We need to check if we're in relative mouse mode and get the axis offset rather than the x/y values
+             // if we are.  We'll leverage our existing mouse motion listener
+@@ -239,7 +239,7 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
+             x = motionListener.getEventX(event);
+             y = motionListener.getEventY(event);
+ 
+-            SDLActivity.onNativeMouse(mouseButton, action, x, y, motionListener.inRelativeMode());
++            SDLActivity.onNativeMouse(mouseButton, nativeAction, x, y, motionListener.inRelativeMode());
+         } else {
+             switch(action) {
+                 case MotionEvent.ACTION_MOVE:
+diff --git a/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c b/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c
+index 19a7004..2235996 100644
+--- a/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c
++++ b/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c
+@@ -193,53 +193,53 @@ void Android_QuitMouse(void)
+     Android_DestroyEmptyCursor();
+ }
+ 
+-/* Translate Android mouse button state to SDL mouse button */
+-static Uint8 TranslateButton(int state)
++/* Sync Android mouse button bitmask diffs into SDL mouse button events */
++static void SyncMouseButtons(SDL_Window *window, int state)
+ {
+-    if (state & BUTTON_PRIMARY) {
+-        return SDL_BUTTON_LEFT;
+-    } else if (state & BUTTON_SECONDARY) {
+-        return SDL_BUTTON_RIGHT;
+-    } else if (state & BUTTON_TERTIARY) {
+-        return SDL_BUTTON_MIDDLE;
+-    } else if (state & BUTTON_FORWARD) {
+-        return SDL_BUTTON_X1;
+-    } else if (state & BUTTON_BACK) {
+-        return SDL_BUTTON_X2;
+-    } else {
+-        return 0;
++    static const struct {
++        int mask;
++        Uint8 sdlButton;
++    } buttonMap[] = {
++        { BUTTON_PRIMARY, SDL_BUTTON_LEFT },
++        { BUTTON_SECONDARY, SDL_BUTTON_RIGHT },
++        { BUTTON_TERTIARY, SDL_BUTTON_MIDDLE },
++        { BUTTON_FORWARD, SDL_BUTTON_X1 },
++        { BUTTON_BACK, SDL_BUTTON_X2 },
++    };
++    int pressed = state & ~last_state;
++    int released = last_state & ~state;
++    size_t i;
++
++    last_state = state;
++    for (i = 0; i < SDL_arraysize(buttonMap); ++i) {
++        if (pressed & buttonMap[i].mask) {
++            SDL_SendMouseButton(window, 0, SDL_PRESSED, buttonMap[i].sdlButton);
++        }
++        if (released & buttonMap[i].mask) {
++            SDL_SendMouseButton(window, 0, SDL_RELEASED, buttonMap[i].sdlButton);
++        }
+     }
+ }
+ 
+ void Android_OnMouse(SDL_Window *window, int state, int action, float x, float y, SDL_bool relative)
+ {
+-    int changes;
+-    Uint8 button;
+-
+     if (!window) {
+         return;
+     }
+ 
+     switch (action) {
+     case ACTION_DOWN:
+-        changes = state & ~last_state;
+-        button = TranslateButton(changes);
+-        last_state = state;
+-        SDL_SendMouseMotion(window, 0, relative, (int)x, (int)y);
+-        SDL_SendMouseButton(window, 0, SDL_PRESSED, button);
+-        break;
+-
+     case ACTION_UP:
+-        changes = last_state & ~state;
+-        button = TranslateButton(changes);
+-        last_state = state;
++    case ACTION_MOVE:
+         SDL_SendMouseMotion(window, 0, relative, (int)x, (int)y);
+-        SDL_SendMouseButton(window, 0, SDL_RELEASED, button);
++        SyncMouseButtons(window, state);
+         break;
+ 
+-    case ACTION_MOVE:
+     case ACTION_HOVER_MOVE:
+         SDL_SendMouseMotion(window, 0, relative, (int)x, (int)y);
++        if (last_state != state) {
++            SyncMouseButtons(window, state);
++        }
+         break;
+ 
+     case ACTION_SCROLL:
 diff --git a/Source/Basic/Application.cpp b/Source/Basic/Application.cpp
-index 066ef8f..77cb74d 100644
+index 211e28c..9cfd8f0 100644
 --- a/Source/Basic/Application.cpp
 +++ b/Source/Basic/Application.cpp
-@@ -1268,6 +1268,9 @@ int Application::run(MainFunc mainFunc) {
+@@ -1287,6 +1287,9 @@ int Application::run(MainFunc mainFunc) {
  	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
  	SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
  	SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
@@ -135,7 +384,7 @@ index 066ef8f..77cb74d 100644
  	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
  
  	uint32_t windowFlags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_RESIZABLE;
-@@ -1685,6 +1688,26 @@ void Application::shutdown() {
+@@ -1708,6 +1711,26 @@ void Application::shutdown() {
  		case "Linux"_hash:
  			_renderEvent.post("Quit"_slice);
  			break;
@@ -163,10 +412,10 @@ index 066ef8f..77cb74d 100644
  		case "Web"_hash:
  			setWebRuntimeState("stopping");
 diff --git a/Source/Basic/Director.cpp b/Source/Basic/Director.cpp
-index 819565a..da7e8f1 100644
+index 64c8a68..2c70e69 100644
 --- a/Source/Basic/Director.cpp
 +++ b/Source/Basic/Director.cpp
-@@ -825,7 +825,9 @@ void Director::clearSystemUI() {
+@@ -828,7 +828,9 @@ void Director::clearSystemUI() {
  		_systemUICamera = nullptr;
  	}
  #if BX_PLATFORM_ANDROID
@@ -177,3 +426,38 @@ index 819565a..da7e8f1 100644
  #endif
  }
  
+diff --git a/Source/Input/TouchDispather.cpp b/Source/Input/TouchDispather.cpp
+index 5da1a72..c72998d 100644
+--- a/Source/Input/TouchDispather.cpp
++++ b/Source/Input/TouchDispather.cpp
+@@ -22,7 +22,7 @@ NS_DORA_BEGIN
+ /* Touch */
+ 
+ uint32_t Touch::_source =
+-#if BX_PLATFORM_EMSCRIPTEN
++#if BX_PLATFORM_EMSCRIPTEN || BX_PLATFORM_ANDROID
+ 	Touch::FromMouseAndTouch;
+ #elif BX_PLATFORM_OSX
+ 	Touch::FromMouse;
+@@ -573,18 +573,21 @@ void UITouchHandler::handleEvent(const SDL_Event& event) {
+ 			break;
+ 		}
+ 		case SDL_MOUSEBUTTONDOWN: {
++			if ((Touch::getSource() & Touch::FromMouseAndTouch) == Touch::FromMouseAndTouch && event.button.which == SDL_TOUCH_MOUSEID) break;
+ 			if (event.button.button == SDL_BUTTON_LEFT) _leftButtonPressed = true;
+ 			if (event.button.button == SDL_BUTTON_RIGHT) _rightButtonPressed = true;
+ 			if (event.button.button == SDL_BUTTON_MIDDLE) _middleButtonPressed = true;
+ 			break;
+ 		}
+ 		case SDL_MOUSEBUTTONUP: {
++			if ((Touch::getSource() & Touch::FromMouseAndTouch) == Touch::FromMouseAndTouch && event.button.which == SDL_TOUCH_MOUSEID) break;
+ 			if (event.button.button == SDL_BUTTON_LEFT) _leftButtonPressed = false;
+ 			if (event.button.button == SDL_BUTTON_RIGHT) _rightButtonPressed = false;
+ 			if (event.button.button == SDL_BUTTON_MIDDLE) _middleButtonPressed = false;
+ 			break;
+ 		}
+ 		case SDL_MOUSEMOTION: {
++			if ((Touch::getSource() & Touch::FromMouseAndTouch) == Touch::FromMouseAndTouch && event.motion.which == SDL_TOUCH_MOUSEID) break;
+ 			Size visualSize = SharedApplication.getVisualSize();
+ 			Size winSize = SharedApplication.getWinSize();
+ 			_mouseDelta += Vec2{

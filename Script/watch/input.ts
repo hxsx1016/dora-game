@@ -163,6 +163,10 @@ export class Input {
         this.driver.renderOverlay();
     }
 
+    getKbmPoller(): unknown {
+        return this.driver.getKbmPoller !== undefined ? this.driver.getKbmPoller() : undefined;
+    }
+
     getTouchRouter(): unknown {
         return this.driver.getTouchRouter !== undefined ? this.driver.getTouchRouter() : undefined;
     }
@@ -178,6 +182,12 @@ export class Input {
     injectTouch(phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean): void {
         if (this.driver.injectTouch !== undefined) {
             this.driver.injectTouch(phase, id, x, y, fromMouse);
+        }
+    }
+
+    injectMouseEvent(phase: "began" | "ended" | "move" | "wheel", x: number, y: number, button?: number): void {
+        if (this.driver.injectMouseEvent !== undefined) {
+            this.driver.injectMouseEvent(phase, x, y, button);
         }
     }
 
@@ -225,6 +235,10 @@ export class Input {
         this.settings.modePref = pref;
         if (pref !== "auto") {
             this.setInputMode(pref);
+        }
+        // 即便 inputMode 未变（例如从手动锁定回到 auto），也立刻通知驱动同帧刷新覆盖层显隐
+        if (this.driver.onInputModeChanged !== undefined) {
+            this.driver.onInputModeChanged(this.inputMode);
         }
         saveControlSettings(this.settings);
     }

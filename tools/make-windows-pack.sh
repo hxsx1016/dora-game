@@ -264,6 +264,7 @@ rsync -a --prune-empty-dirs \
     --exclude='testdrive.lua' \
     --exclude='platform_mobile.lua' \
     --exclude='input/aim_assist.lua' \
+    --exclude='input/tri_mode_*.lua' \
     --exclude='input/touch_*.lua' \
     --exclude='input/gamepad_core.lua' \
     --exclude='targets/android/' \
@@ -300,6 +301,8 @@ for forbidden in \
     "runtime/Script/watch/testdrive.lua" \
     "runtime/Script/watch/platform_mobile.lua" \
     "runtime/Script/watch/input/aim_assist.lua" \
+    "runtime/Script/watch/input/tri_mode_arbiter.lua" \
+    "runtime/Script/watch/input/tri_mode_driver.lua" \
     "runtime/Script/watch/input/touch_core.lua" \
     "runtime/Script/watch/input/touch_interact_meta.lua" \
     "runtime/Script/watch/input/touch_hud_landscape.lua" \

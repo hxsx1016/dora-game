@@ -3,9 +3,9 @@
  *
  * 四端目标：
  * - windows  ：Windows 桌面，仅键鼠（KBM）；
- * - android  ：安卓手机/平板，仅触屏（Touch，含横竖屏自适应）；
- * - handheld ：安卓掌机（KT-R1/R2 等），仅触屏 + 手柄（Touch + Gamepad，锁定横屏）；
- * - web      ：Web 浏览器（全包含：键鼠 + 触屏 + 手柄 + 横竖屏）。
+ * - android  ：安卓通用（手机/平板/外接键鼠与手柄），全三模 + 横竖屏自适应；
+ * - handheld ：安卓掌机（KT-R1/R2 等兼容 profile），触屏 + 手柄（锁定横屏）；
+ * - web      ：Web 浏览器（全三模：键鼠 + 触屏 + 手柄 + 横竖屏自适应）。
  */
 
 import { Node, Rect } from "Dora";
@@ -190,10 +190,12 @@ export interface TargetInputDriver {
     vibrate(seconds: number): void;
     shouldShowTouchControls(input: Input, vp: StageViewport): boolean;
     onInputModeChanged?(mode: InputMode): void;
+    getKbmPoller?(): unknown;
     getTouchRouter?(): unknown;
     getGamepadRouter?(): unknown;
     getTouchControls?(): unknown;
     injectTouch?(phase: "began" | "moved" | "ended", id: number, x: number, y: number, fromMouse?: boolean): void;
+    injectMouseEvent?(phase: "began" | "ended" | "move" | "wheel", x: number, y: number, button?: number): void;
     setGamepadSim?(state?: unknown): void;
 }
 

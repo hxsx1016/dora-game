@@ -105,6 +105,8 @@ REQ_LUA=(
     Script/watch/platform_mobile.lua
     Script/watch/controls_config.lua
     Script/watch/input.lua
+    Script/watch/input/input_seq.lua
+    Script/watch/input/tri_mode_arbiter.lua
     Script/watch/input/aim_assist.lua
     Script/watch/input/touch_core.lua
     Script/watch/input/touch_interact_meta.lua
@@ -120,6 +122,8 @@ REQ_LUA=(
 )
 if [ "$PROFILE" = "android" ]; then
     REQ_LUA+=(
+        Script/watch/input/kbm_core.lua
+        Script/watch/input/tri_mode_driver.lua
         Script/watch/input/gamepad_core.lua
         Script/watch/input/touch_hud_portrait.lua
         Script/watch/targets/android/index.lua
@@ -173,7 +177,6 @@ cp "$ROOT/init.lua" "$STAGE/assets/Script/main.lua"
 if [ "$PROFILE" = "android" ]; then
     rsync -a --prune-empty-dirs \
         --exclude='testdrive.lua' \
-        --exclude='input/kbm_core.lua' \
         --exclude='targets/windows/' \
         --exclude='targets/handheld/' \
         --exclude='targets/web/' \
@@ -185,6 +188,7 @@ else
     rsync -a --prune-empty-dirs \
         --exclude='testdrive.lua' \
         --exclude='input/kbm_core.lua' \
+        --exclude='input/tri_mode_driver.lua' \
         --exclude='input/touch_hud_portrait.lua' \
         --exclude='targets/windows/' \
         --exclude='targets/android/' \
@@ -217,7 +221,6 @@ LUA
 if [ "$PROFILE" = "android" ]; then
     FORBIDDEN_LUA=(
         Script/watch/testdrive.lua
-        Script/watch/input/kbm_core.lua
         Script/watch/targets/windows
         Script/watch/targets/handheld
         Script/watch/targets/web
@@ -226,6 +229,7 @@ else
     FORBIDDEN_LUA=(
         Script/watch/testdrive.lua
         Script/watch/input/kbm_core.lua
+        Script/watch/input/tri_mode_driver.lua
         Script/watch/input/touch_hud_portrait.lua
         Script/watch/targets/windows
         Script/watch/targets/android
