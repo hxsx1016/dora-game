@@ -20,9 +20,11 @@
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { GATE_FAREWELL_TICKS, Play, PROLOGUE_GIVE_TICKS } from "Script/watch/play";
+import { NEEDLE_NOTE_LINES } from "Script/watch/dialogues";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
+import { drawCinematicDialoguePanel } from "Script/watch/fe/ui/narrative";
 import { getActiveTarget } from "Script/watch/target";
 import type { WatchFrontend } from "Script/watch/fe/frontend";
 import {
@@ -87,8 +89,9 @@ export interface CuffShotDebugState {
 }
 
 const GATE_AUDIO_ROOT = "assets/audio/gate/";
-const LINE_P05 = "「小满，慢慢数到二十。哥要是还没出来，你就往北塔走。」";
-const LINE_G05 = "「我们走吧。」";
+const LINE_P05 = "小满，慢慢数到二十。哥要是还没出来，你就往北塔走。";
+const LINE_P05_KNOCK = "到了北塔敲两下门，把针套里的字递进去。";
+const LINE_G05 = "我们走吧。";
 
 /** 统一明初守卒补线青布袖口色板（与《明朝全局美术设定》完全一致，灰度亮度差 > 60%） */
 export const CUFF_PALETTE = {
@@ -959,6 +962,40 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 layer: 4,
             });
         }
+        // 4. P1 青布针套 + 黄铜指南针 + 托孤折纸手书可读特写（0.30..1.00 舒展显现，让玩家亲眼看清字条原词）
+        const noteIn = smoothstep(0.30, 0.48, prog);
+        const noteAlpha = fade * noteIn;
+        if (noteAlpha > 0.02) {
+            const cardW = 334;
+            const cardH = 128;
+            const cardCx = w * 0.69;
+            const cardCy = by + boxH * 0.74 - (1 - noteIn) * 14;
+            const lx = cardCx - cardW * 0.5;
+            const cy0 = cardCy - cardH * 0.5;
+
+            fillRadialGlow(uiGlow, cardCx, cardCy, 200, 96, Color(238, 212, 166, Math.round(44 * noteAlpha)), Color(238, 212, 166, 0), 14);
+            if (!uiArt.tryPlace("ink_song_paper", "p03_note_paper", cardCx, cardCy, cardW, cardH, { opacity: 0.96 * noteAlpha, layer: 6 })) {
+                uiDraw.drawRect(Rect(lx, cy0, cardW, cardH), toColor(PALETTE.xuanPaper, Math.round(244 * noteAlpha)), 1.0, toColor(PALETTE.rouge, Math.round(150 * noteAlpha)));
+            }
+            uiInkDraw.drawRect(Rect(lx + 8, cy0 + 8, cardW - 16, cardH - 16), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.rouge, Math.round(128 * noteAlpha)));
+            uiInkDraw.drawRect(Rect(lx + 11, cy0 + 11, cardW - 22, cardH - 22), Color(0, 0, 0, 0), 0.5, toColor(PALETTE.rouge, Math.round(64 * noteAlpha)));
+
+            // 左侧：青布针套 + 黄铜指南针实物图集
+            uiArt.tryPlacePath("assets/art/sprites_fe.clip|tower_pouch_note", "p03_pouch_icon", lx + 46, cardCy + 12, 54, 42, {
+                anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.98 * noteAlpha, layer: 7,
+            });
+            uiArt.tryPlacePath("assets/art/sprites.clip|compass", "p03_compass_icon", lx + 46, cardCy - 26, 30, 24, {
+                anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.98 * noteAlpha, layer: 7,
+            });
+
+            // 右侧：焦墨清晰托孤原词
+            const tx = lx + 86;
+            ctx.texts.put("xs", "青布针套 · 内藏指南针与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
+            uiInkDraw.drawSegment(Vec2(tx, cardCy + 20), Vec2(lx + cardW - 18, cardCy + 20), 0.75, toColor(PALETTE.rouge, Math.round(92 * noteAlpha)));
+            ctx.texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cardCy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
+            ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 32, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
+        }
+
         // 左右柔暗边缘过渡，让双袖自然融于画边阴影
         uiInkDraw.drawRect(Rect(0, by, 14, boxH), Color(7, 9, 14, Math.round(140 * fade)));
 
@@ -968,11 +1005,21 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
         uiInkDraw.drawSegment(Vec2(0, h - barH), Vec2(w, h - barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
         if (this.rehearsalShot === "P03") {
-            drawSilkVeil(uiDraw, uiArt, "p03_sub_veil", w * 0.5, 42, 520, 42, PALETTE.inkWash, 0.82 * fade, -1);
             const subText = prog < 0.68
                 ? "青布袖口掠过柜沿，轻轻拂开了碎瓷。"
-                : "「是我，别怕。……这个沉，替我揣怀里。」";
-            ctx.texts.put("sm", subText, w * 0.5, 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, fade, 0.08);
+                : "是我，别怕。这针套里是指南针和写给北塔的字条，替我揣怀里。";
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
+                speaker: prog < 0.68 ? "narrator" : "zhoushu",
+                who: prog < 0.68 ? "" : "周戍",
+                text: subText,
+                alpha: fade,
+                elapsed: prog * 3.0,
+                cx: w * 0.5,
+                cy: 52,
+                maxW: w - 64,
+                slotPrefix: "p03_reh",
+                pulsePhase: this.animTime,
+            });
         }
     }
 
@@ -1066,12 +1113,24 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
         uiInkDraw.drawSegment(Vec2(0, h - barH), Vec2(w, h - barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
 
-        // 定稿台词
-        const lineAlpha = fade * smoothstep(0.18, 0.30, prog) * (1 - smoothstep(0.86, 0.98, prog));
+        // 定稿双段叮嘱（A 级周戍肖像对白框：同步传递「数到二十」与「塔下敲两下递字」）
+        const lineAlpha = fade * smoothstep(0.12, 0.24, prog) * (1 - smoothstep(0.88, 0.99, prog));
         if (lineAlpha > 0.02) {
-            drawSilkVeil(uiDraw, uiArt, "p05_sub_veil", w * 0.5, 42, 740, 44, PALETTE.inkWash, 0.86 * lineAlpha, 7);
-            drawHairline(uiInkDraw, uiArt, "p05_sub_line", w * 0.5, 62, 520, PALETTE.silkDim, 0.52 * lineAlpha, true, 8);
-            ctx.texts.put("sm", LINE_P05, w * 0.5, 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, lineAlpha, 0.08);
+            const knockAlpha = smoothstep(0.36, 0.50, prog);
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
+                speaker: "zhoushu",
+                who: "周戍",
+                text: LINE_P05,
+                subText: LINE_P05_KNOCK,
+                subAlpha: knockAlpha,
+                alpha: lineAlpha,
+                elapsed: Math.max(0, (prog - 0.12) * 3.6),
+                cx: w * 0.5,
+                cy: 56,
+                maxW: w - 64,
+                slotPrefix: "p05_dlg",
+                pulsePhase: this.animTime,
+            });
         }
     }
 
@@ -1120,10 +1179,21 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         );
         const lineAlpha = smoothstep(0.08, 0.22, t) * (1 - smoothstep(0.82, 0.98, t));
         if (lineAlpha > 0.02) {
-            const subY = 92;
-            drawSilkVeil(uiDraw, uiArt, "p05_live_veil", w * 0.5, subY, 760, 44, PALETTE.inkWash, 0.86 * lineAlpha, 7);
-            drawHairline(uiInkDraw, uiArt, "p05_live_line", w * 0.5, subY + 20, 520, PALETTE.silkDim, 0.52 * lineAlpha, true, 8);
-            ctx.texts.put("sm", LINE_P05, w * 0.5, subY, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, lineAlpha, 0.08);
+            const knockAlpha = smoothstep(0.32, 0.48, t);
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
+                speaker: "zhoushu",
+                who: "周戍",
+                text: LINE_P05,
+                subText: LINE_P05_KNOCK,
+                subAlpha: knockAlpha,
+                alpha: lineAlpha,
+                elapsed: Math.max(0, t * 3.6),
+                cx: w * 0.5,
+                cy: 96,
+                maxW: w - 64,
+                slotPrefix: "p05_live_dlg",
+                pulsePhase: this.animTime,
+            });
         }
     }
 
@@ -1274,12 +1344,21 @@ export class CuffShotsPlugin implements FeRenderPlugin {
             uiInkDraw.drawRect(Rect(0, h - barH, w, barH), Color(6, 8, 12, Math.round(244 * portraitAlpha)));
         }
 
-        // 3. 单次定稿台词「我们走吧。」
+        // 3. 单次定稿台词「我们走吧。」（周戍肖像演出对白框）
         const lineAlpha = smoothstep(0.75, 0.98, t);
         if (lineAlpha > 0.02) {
-            drawSilkVeil(uiDraw, uiArt, "g05_line_veil", w * 0.5, 42, 420, 44, PALETTE.inkWash, 0.86 * lineAlpha, 7);
-            drawHairline(uiInkDraw, uiArt, "g05_line_bar", w * 0.5, 62, 260, PALETTE.amber, 0.58 * lineAlpha, true, 8);
-            ctx.texts.put("sm", LINE_G05, w * 0.5, 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, lineAlpha, 0.08);
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
+                speaker: "zhoushu",
+                who: "周戍",
+                text: LINE_G05,
+                alpha: lineAlpha,
+                elapsed: Math.max(0, t - 0.75),
+                cx: w * 0.5,
+                cy: 54,
+                maxW: w - 64,
+                slotPrefix: "g05_dlg",
+                pulsePhase: this.animTime,
+            });
         }
     }
 
@@ -1347,9 +1426,18 @@ export class CuffShotsPlugin implements FeRenderPlugin {
 
         const lineAlpha = smoothstep(2.35, 2.65, t);
         if (lineAlpha > 0.02) {
-            drawSilkVeil(uiDraw, uiArt, "g05_reh_veil", w * 0.5, 42, 420, 44, PALETTE.inkWash, 0.86 * lineAlpha, 7);
-            drawHairline(uiInkDraw, uiArt, "g05_reh_bar", w * 0.5, 62, 260, PALETTE.amber, 0.58 * lineAlpha, true, 8);
-            ctx.texts.put("sm", LINE_G05, w * 0.5, 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, lineAlpha, 0.08);
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
+                speaker: "zhoushu",
+                who: "周戍",
+                text: LINE_G05,
+                alpha: lineAlpha,
+                elapsed: Math.max(0, t - 2.35),
+                cx: w * 0.5,
+                cy: 54,
+                maxW: w - 64,
+                slotPrefix: "g05_reh_dlg",
+                pulsePhase: this.animTime,
+            });
         }
     }
 }

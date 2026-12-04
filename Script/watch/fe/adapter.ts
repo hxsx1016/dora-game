@@ -703,9 +703,11 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     const arch = room.arch;
+    const archDepthOk = arch.depth === undefined
+        || (player.depth >= arch.depth.min - 12 && player.depth <= arch.depth.max + 12);
     if ((room.key === "village" || (room.key === "outside" && p.cartDocked)) &&
         arch.h > 0 && !player.crouch && player.y <= arch.y + 28 &&
-        player.x >= arch.x0 - 56 && player.x < arch.x1) {
+        player.x >= arch.x0 - 56 && player.x < arch.x1 && archDepthOk) {
         return {
             x: (arch.x0 + arch.x1) * 0.5, y: arch.y + arch.h + 44,
             keyTag: "按住 Ctrl", label: room.key === "outside" ? "蹲着穿过拱洞" : "蹲着钻过桌下", urgent: false,

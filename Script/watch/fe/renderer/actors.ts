@@ -567,7 +567,8 @@ export class ActorsRenderer {
         let i = 0;
         for (i = 0; i < p.room.floors.length; i++) {
             const f = p.room.floors[i];
-            if (a.x + half > f.x0 && a.x - half < f.x1 && f.y <= a.y + 0.5 && f.y > g) {
+            if (a.x + half > f.x0 && a.x - half < f.x1 && f.y <= a.y + 0.5 && f.y > g
+                && overlapsDepth(a.depth, f.depth, ACTOR_DEPTH_HALF)) {
                 g = f.y;
             }
         }
