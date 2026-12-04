@@ -527,14 +527,20 @@ do
 	fe.menus:onKeyEvent("Return")
 	local last = fe:renderMenu(DT, inp, 1280, 720)
 	check("7.2 选章循环跳过隐藏展厅", last.type == "jump" and last.roomIndex == publicRooms[#publicRooms])
-	if #publicRooms > 8 then
-		fe.menus:openChapters()
-		fe.menus:onKeyEvent("Down")
-		fe.menus:onKeyEvent("Return")
-		local lower = fe:renderMenu(DT, inp, 1280, 720)
-		check("7.3 下移一行保留原房间索引", lower.type == "jump"
-			and lower.roomIndex == publicRooms[math.ceil(#publicRooms / 2) + 1])
-	end
+	fe.menus:openChapters()
+	fe.menus:onKeyEvent("Down")
+	fe.menus:onKeyEvent("Return")
+	local soldierRow = fe:renderMenu(DT, inp, 1280, 720)
+	check("7.3a 下移一轨从共通起点切至双人线起点", soldierRow.type == "jump"
+		and rooms.ROOMS[soldierRow.roomIndex + 1].key == "gatepath")
+	fe.menus:openChapters()
+	fe.menus:onKeyEvent("Down")
+	fe:renderMenu(DT, inp, 1280, 720)
+	fe.menus:onKeyEvent("Down")
+	fe.menus:onKeyEvent("Return")
+	local childRow = fe:renderMenu(DT, inp, 1280, 720)
+	check("7.3b 再下移一轨切至小满 3D 线起点", childRow.type == "jump"
+		and rooms.ROOMS[childRow.roomIndex + 1].key == "outside")
 	check("7.4 粮棚与工台使用各自标题和场景",
 		theme.themeOf("escort2").shortNameZh == "粮棚取材"
 		and theme.themeOf("escort3").shortNameZh == "山腰工台"

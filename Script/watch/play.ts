@@ -602,6 +602,8 @@ export class Play {
     /** 殿后最后一拍伤害结算后的血量锁存；-1=未锁。 */
     hpAtGate = -1;
     maxHpAtGate = -1;
+    /** 章节预览进入「城门·四十五秒」且选定负伤起手时，重试守点仍保留负伤血量。 */
+    private gatePreviewHp = 0;
     /** 牵手长按已积累的有效拍；提前松手清零。 */
     handTicks = 0;
     /** 牵手需要的有效拍（只读，前端可用来画进度）。 */
@@ -721,12 +723,17 @@ export class Play {
         this.partner = makeActor(wr, partnerIdx);
         this.phase = phaseOf(wr.key);
         if (soloRoom) {
-            // 馆内进度随档案走：退出应用后从同一步续读。
-            const mp = this.archive.museumPhase;
-            this.phase = mp === "hall_walk" ? "museum-hall"
-                : mp === "lamp_turn" ? "museum-lamp"
-                    : mp === "return_cabinet" ? "museum-return"
-                        : mp === "done" ? "museum-done" : "museum-cabinet";
+            // 章节直达重温博物馆一律从玻璃柜前完整起播，绝不读/写正式档 museumPhase。
+            if (this.run.source === "chapter") {
+                this.phase = "museum-cabinet";
+            } else {
+                // 馆内进度随档案走：退出应用后从同一步续读。
+                const mp = this.archive.museumPhase;
+                this.phase = mp === "hall_walk" ? "museum-hall"
+                    : mp === "lamp_turn" ? "museum-lamp"
+                        : mp === "return_cabinet" ? "museum-return"
+                            : mp === "done" ? "museum-done" : "museum-cabinet";
+            }
         }
         if (wr.story !== undefined) {
             this.dogX = wr.story.dog === undefined ? 0 : wr.story.dog.x0;
@@ -1271,6 +1278,9 @@ export class Play {
         if (story.maxHp > 0) {
             this.maxHp = story.maxHp;
             this.hp = Math.max(1, Math.min(story.hp, story.maxHp));
+        }
+        if (this.run.source === "chapter" && this.room.key === "gate" && story.hp > 0 && story.hp < story.maxHp) {
+            this.gatePreviewHp = Math.min(story.hp, this.maxHp);
         }
         this.storyRoute = story.route;
         this.storySettled = story.settled;
@@ -5076,7 +5086,7 @@ export class Play {
     private gateFailed(): void {
         const g = this.room.story === undefined ? undefined : this.room.story.gate;
         this.flashSet("被击倒 · 回绞盘 118，重新就位再守", 2.0);
-        this.hp = this.maxHp;
+        this.hp = this.gatePreviewHp > 0 ? this.gatePreviewHp : this.maxHp;
         this.gateTick = 0;
         this.gateSpawned = 0;
         this.enemies = [];

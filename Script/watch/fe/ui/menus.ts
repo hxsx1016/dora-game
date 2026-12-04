@@ -9,7 +9,7 @@
  */
 
 import { App, Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
-import { ROOMS } from "Script/watch/rooms";
+import { ROOMS, roomIndexByKey } from "Script/watch/rooms";
 import type { StoryRoute } from "Script/watch/run";
 import { Input } from "Script/watch/input";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
@@ -30,10 +30,11 @@ import {
 import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
 import { TextPool } from "Script/watch/fe/ui/textpool";
-import { AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
+import { ASSET_SLOTS, AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
 import { StageRenderer } from "Script/watch/fe/renderer/stage";
 import {
     PALETTE,
+    RGBA,
     drawBlossomDot,
     drawFiligreeCorners,
     drawHairline,
@@ -53,6 +54,9 @@ import {
 export type ScreenKind = "splash" | "title" | "chapters" | "controls" | "saves" | "settings" | "epilogue" | "history" | "play";
 
 export type UiSoundKind = "hover" | "confirm" | "back" | "start" | "pauseOpen" | "pauseClose" | "toggle";
+
+/** 城门分叉枢纽试玩起手血量：full=满血 3/3（≥80% 易进双人线），injured=负伤 2/3（<80% 进小满 3D 线）。 */
+export type GatePreviewPreset = "full" | "injured";
 
 export interface MenuAction {
     type:
@@ -81,6 +85,7 @@ export interface MenuAction {
     discardUnsaved?: boolean;
     roomIndex?: number;
     route?: "child" | "soldier";
+    gatePreset?: GatePreviewPreset;
     slot?: SaveSlotId;
 }
 
@@ -93,51 +98,203 @@ const TITLE_ITEMS = [
     { id: "quit", zh: "退出游戏" },
 ];
 
+type ChapterTrack = "common" | "soldier" | "child" | "extra";
+
 interface ChapterEntry {
     room: (typeof ROOMS)[number];
     roomIndex: number;
+    track: ChapterTrack;
+    /** 轨道列位：common/soldier 为 0..6，child 为 0/2/4/6（与主干对齐），extra 为 7。 */
+    col: number;
     route?: "child" | "soldier";
+    visualMode: "2d" | "3d";
+    isHub?: boolean;
+    isEnding?: boolean;
+    isMuseum?: boolean;
     titleOverride?: string;
     shortNameOverride?: string;
     lineTagOverride?: string;
+    volumeTagOverride?: string;
     whisperOverride?: string;
+    ruleHint?: string;
+    previewSlotOverride?: AssetSlotKey;
 }
 
-// 博物馆由双通关后的井口进入；旧版灰盒 street/checkpoint 仅保留给 debug 回归，不暴露在正式选章里。
-// 北塔按双结局拆分为小满留灯（低模）与周戍团圆（像素），保证选章直达也能完整呈现对应视觉与演出。
+interface ChapterBlueprint {
+    key: string;
+    track: ChapterTrack;
+    col: number;
+    visualMode: "2d" | "3d";
+    route?: "child" | "soldier";
+    isHub?: boolean;
+    isEnding?: boolean;
+    isMuseum?: boolean;
+    titleOverride?: string;
+    shortNameOverride?: string;
+    lineTagOverride?: string;
+    volumeTagOverride?: string;
+    whisperOverride?: string;
+    ruleHint?: string;
+    previewSlotOverride?: AssetSlotKey;
+}
+
+// 真实剧情分叉拓扑：共通前半程（7 关，2D）→ 城门「四十五秒」80% 血量分线 →
+// 上轨：满血(≥80%)双人同行线（7 关，2D 像素）；下轨：受伤(<80%)小满独行线（4 关，真 3D）；
+// 右端双结局汇流至「博物馆·西厅」（双通关经序章旧井开启，看过后可直达重温）。
+const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
+    // ── 共通篇 · 孤城夜行（2D 像素，索引 0..6） ──
+    {
+        key: "prologue", track: "common", col: 0, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+    },
+    {
+        key: "s1-crossroad", track: "common", col: 1, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+    },
+    {
+        key: "s2-drygoods", track: "common", col: 2, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+    },
+    {
+        key: "s3-archway", track: "common", col: 3, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+    },
+    {
+        key: "c1-yard", track: "common", col: 4, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+    },
+    {
+        key: "c2-granary", track: "common", col: 5, visualMode: "2d",
+        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
+        ruleHint: "共通前半程：推车出棚后即入城门守点，保持满血将开启双人同行线。",
+    },
+    {
+        key: "gate", track: "common", col: 6, visualMode: "2d", isHub: true,
+        lineTagOverride: "分叉枢纽", volumeTagOverride: "共通终章 · 血量分叉枢纽",
+        ruleHint: "分叉判定：守满 45 秒结束时满血(≥80%)入双人 2D 线，受伤(<80%)入小满 3D 线。",
+    },
+    // ── 双人同行线 · 兄妹护送（2D 像素，满血 ≥80%，索引 7..13） ──
+    {
+        key: "gatepath", track: "soldier", col: 0, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门守点结束血量 ≥ 80%（默认满血 3/3），牵手进入本线。",
+    },
+    {
+        key: "escort1", track: "soldier", col: 1, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门满血(≥80%)开启五段背负护送，全程 2D 像素与慢时换弹。",
+    },
+    {
+        key: "escort2", track: "soldier", col: 2, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门满血(≥80%)开启，沿途搜集木纹筹与铃纹筹供工台改制。",
+    },
+    {
+        key: "escort3", track: "soldier", col: 3, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门满血(≥80%)开启，章节直达已预置工台改制材料可供试握。",
+        previewSlotOverride: "slide_m02_lantern_gun",
+    },
+    {
+        key: "escort4", track: "soldier", col: 4, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门满血(≥80%)开启，窄道突围并向北塔山脚挺进。",
+    },
+    {
+        key: "escort5", track: "soldier", col: 5, visualMode: "2d",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
+        ruleHint: "分支条件：城门满血(≥80%)开启，闯过塔前山道即可抵达「北塔·团圆」。",
+    },
+    {
+        key: "tower", track: "soldier", col: 6, visualMode: "2d", route: "soldier", isEnding: true,
+        titleOverride: "终章 · 北塔团圆",
+        shortNameOverride: "北塔·团圆",
+        lineTagOverride: "双人终章",
+        volumeTagOverride: "双人同行线 · 终章",
+        whisperOverride: "兄妹并肩跨过塔门，两行姓名同落登记簿。",
+        ruleHint: "双人线结局（2D 像素）：正式局由此线抵达北塔，即记入「团圆」通关档案。",
+        previewSlotOverride: "slide_tower_room_m03_warm",
+    },
+    // ── 小满独行线 · 独赴北塔（真 3D 视角，受伤 <80%，索引 14..17） ──
+    {
+        key: "outside", track: "child", col: 0, visualMode: "3d",
+        lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
+        ruleHint: "分支条件：城门守点结束血量 < 80%（默认掉血即入），视角切换为真 3D。",
+    },
+    {
+        key: "village", track: "child", col: 2, visualMode: "3d",
+        lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，掷瓶引响潜过夜村。",
+    },
+    {
+        key: "forest", track: "child", col: 4, visualMode: "3d",
+        lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，伏草听风避犬前行。",
+    },
+    {
+        key: "tower", track: "child", col: 6, visualMode: "3d", route: "child", isEnding: true,
+        titleOverride: "终章 · 北塔留灯",
+        shortNameOverride: "北塔·留灯",
+        lineTagOverride: "小满终章",
+        volumeTagOverride: "小满独行线 · 终章",
+        whisperOverride: "孤身叩响北塔门，西窗留一盏向西的灯。",
+        ruleHint: "小满线结局（真 3D）：正式局由此线抵达北塔，即记入「留灯」通关档案。",
+        previewSlotOverride: "slide_tower_room_f03_lit",
+    },
+    // ── 双通关番外 · 博物馆西厅（索引 18） ──
+    {
+        key: "museum", track: "extra", col: 7, visualMode: "2d", isMuseum: true,
+        titleOverride: "番外 · 博物馆西厅",
+        shortNameOverride: "博物馆",
+        lineTagOverride: "双通关番外",
+        volumeTagOverride: "双结局汇流 · 番外",
+        whisperOverride: "玻璃柜静立晨光之中，那枚青布针套仍在等待回响。",
+        previewSlotOverride: "bgFar_museum",
+    },
+];
+
 const CHAPTERS: ChapterEntry[] = (() => {
     const out: ChapterEntry[] = [];
     let i = 0;
-    for (i = 0; i < ROOMS.length; i++) {
-        const room = ROOMS[i];
-        if (room.key === "museum" || room.key === "street" || room.key === "checkpoint") {
-            continue;
-        }
-        if (room.key === "tower") {
+    for (i = 0; i < CHAPTER_BLUEPRINTS.length; i++) {
+        const bp = CHAPTER_BLUEPRINTS[i];
+        const idx = roomIndexByKey(bp.key);
+        if (idx >= 0 && ROOMS[idx] !== undefined) {
             out.push({
-                room,
-                roomIndex: i,
-                route: "child",
-                titleOverride: "终章 · 北塔留灯",
-                shortNameOverride: "北塔·留灯",
-                lineTagOverride: "小满",
-                whisperOverride: "孤身叩响北塔门，西窗留一盏向西的灯。",
+                room: ROOMS[idx],
+                roomIndex: idx,
+                track: bp.track,
+                col: bp.col,
+                route: bp.route,
+                visualMode: bp.visualMode,
+                isHub: bp.isHub,
+                isEnding: bp.isEnding,
+                isMuseum: bp.isMuseum,
+                titleOverride: bp.titleOverride,
+                shortNameOverride: bp.shortNameOverride,
+                lineTagOverride: bp.lineTagOverride,
+                volumeTagOverride: bp.volumeTagOverride,
+                whisperOverride: bp.whisperOverride,
+                ruleHint: bp.ruleHint,
+                previewSlotOverride: bp.previewSlotOverride,
             });
-            out.push({
-                room,
-                roomIndex: i,
-                route: "soldier",
-                titleOverride: "终章 · 北塔团圆",
-                shortNameOverride: "北塔·团圆",
-                lineTagOverride: "周戍",
-                whisperOverride: "兄妹并肩跨过塔门，两行姓名同落登记簿。",
-            });
-            continue;
         }
-        out.push({ room, roomIndex: i });
     }
     return out;
 })();
+
+const COMMON_START = 0;
+const GATE_CHAPTER_IDX = CHAPTERS.findIndex(c => c.room.key === "gate");
+const SOLDIER_START = CHAPTERS.findIndex(c => c.track === "soldier");
+const SOLDIER_END_IDX = CHAPTERS.findIndex(c => c.track === "soldier" && c.isEnding === true);
+const CHILD_START = CHAPTERS.findIndex(c => c.track === "child");
+const CHILD_END_IDX = CHAPTERS.findIndex(c => c.track === "child" && c.isEnding === true);
+const MUSEUM_CHAPTER_IDX = CHAPTERS.findIndex(c => c.isMuseum === true);
 
 // 桌面端严格保持 0..9 既有顺序（4 = fullscreen，7 = quit，8 = settings，9 = ledger），末项追加「存取档案」。
 const PAUSE_ITEMS = [
@@ -193,9 +350,220 @@ function hitIndex(boxes: Rect.Type[], pointer: Vec2.Type, inside: boolean): numb
     return boxes.findIndex(box => box.containsPoint(pointer));
 }
 
+interface ChapterStationLayout {
+    x: number;
+    y: number;
+    box: Rect.Type;
+}
+
+interface ChapterMapLayout {
+    marginX: number;
+    headerX: number;
+    headerW: number;
+    spineX: number;
+    trackX0: number;
+    trackX1: number;
+    stepX: number;
+    rowY: [number, number, number];
+    conduitY: number;
+    joinX: number;
+    museumX: number;
+    museumY: number;
+    veilY: number;
+    veilH: number;
+    winX: number;
+    winY: number;
+    winW: number;
+    winH: number;
+    stations: ChapterStationLayout[];
+}
+
+function computeChapterLayout(w: number, h: number, safe: SafeInsets): ChapterMapLayout {
+    const extraH = Math.max(0, h - 720);
+    const marginX = Math.max(80, 48 + Math.max(safe.left, safe.right));
+    const usableW = Math.max(640, w - marginX * 2);
+    const headerW = Math.min(174, Math.max(142, usableW * 0.16));
+    const extraColW = Math.min(112, Math.max(84, usableW * 0.10));
+    const headerX = marginX;
+    const spineX = headerX + headerW + 14;
+    const trackX0 = spineX + 46;
+    const trackX1 = w - marginX - extraColW - 14;
+    const stepX = (trackX1 - trackX0) / 6;
+    const museumX = w - marginX - extraColW * 0.36;
+    const joinX = trackX1 + (museumX - trackX1) * 0.48;
+
+    const mapShiftY = extraH * 0.26 + safe.bottom * 0.35;
+    const row2Y = 132 + mapShiftY;
+    const row1Y = 216 + mapShiftY;
+    const row0Y = 302 + mapShiftY;
+    const conduitY = 260 + mapShiftY;
+    const museumY = (row1Y + row2Y) * 0.5;
+    const veilY = row2Y - 46;
+    const veilH = (row0Y + 46) - veilY;
+
+    const winX = marginX;
+    const winY = Math.max(veilY + veilH + 16, 362 + extraH * 0.45);
+    const topHeadY = h - 54 - safe.top * 0.35;
+    const maxWinH = Math.max(196, (topHeadY - 42) - winY);
+    const winH = Math.min(248, maxWinH);
+    const winW = Math.min(462, Math.max(336, usableW * 0.415));
+
+    const stations: ChapterStationLayout[] = [];
+    let i = 0;
+    for (i = 0; i < CHAPTERS.length; i++) {
+        const entry = CHAPTERS[i];
+        let sx = trackX0;
+        let sy = row0Y;
+        let hitW = Math.min(118, stepX * 0.90);
+        let hitH = 62;
+        if (entry.track === "common") {
+            sx = trackX0 + entry.col * stepX;
+            sy = row0Y;
+        } else if (entry.track === "soldier") {
+            sx = trackX0 + entry.col * stepX;
+            sy = row1Y;
+        } else if (entry.track === "child") {
+            sx = trackX0 + entry.col * stepX;
+            sy = row2Y;
+            hitW = Math.min(156, stepX * 1.45);
+        } else {
+            sx = museumX;
+            sy = museumY;
+            hitW = Math.max(76, extraColW * 0.86);
+            hitH = 74;
+        }
+        if (entry.track !== "extra" && entry.col === 6) {
+            hitW = Math.min(hitW, Math.max(36, (joinX - 3 - sx) * 2));
+        } else if (entry.track === "extra") {
+            hitW = Math.min(hitW, Math.max(36, (sx - (joinX + 3)) * 2));
+        }
+        stations.push({
+            x: sx,
+            y: sy,
+            box: Rect(sx - hitW * 0.5, sy - hitH * 0.5, hitW, hitH),
+        });
+    }
+
+    return {
+        marginX,
+        headerX,
+        headerW,
+        spineX,
+        trackX0,
+        trackX1,
+        stepX,
+        rowY: [row0Y, row1Y, row2Y],
+        conduitY,
+        joinX,
+        museumX,
+        museumY,
+        veilY,
+        veilH,
+        winX,
+        winY,
+        winW,
+        winH,
+        stations,
+    };
+}
+
+function drawDiamond(
+    draw: DrawNode.Type,
+    cx: number,
+    cy: number,
+    r: number,
+    fill: Color.Type,
+    borderW: number = 0,
+    borderCol?: Color.Type,
+): void {
+    const pts = [
+        Vec2(cx, cy + r),
+        Vec2(cx + r, cy),
+        Vec2(cx, cy - r),
+        Vec2(cx - r, cy),
+    ];
+    if (borderW > 0 && borderCol !== undefined) {
+        draw.drawPolygon(pts, fill, borderW, borderCol);
+    } else {
+        draw.drawPolygon(pts, fill);
+    }
+}
+
+function drawDashedSegment(
+    draw: DrawNode.Type,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    width: number,
+    color: Color.Type,
+    dash: number = 6,
+    gap: number = 5,
+): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) {
+        return;
+    }
+    const ux = dx / len;
+    const uy = dy / len;
+    let d = 0;
+    while (d < len) {
+        const end = Math.min(len, d + dash);
+        draw.drawSegment(
+            Vec2(x0 + ux * d, y0 + uy * d),
+            Vec2(x0 + ux * end, y0 + uy * end),
+            width,
+            color,
+        );
+        d += dash + gap;
+    }
+}
+
+function drawChevron(
+    draw: DrawNode.Type,
+    cx: number,
+    cy: number,
+    size: number,
+    dirX: number,
+    dirY: number,
+    width: number,
+    color: Color.Type,
+): void {
+    // 沿方向 (dirX, dirY) 绘制精巧小箭角，清晰表达路径流向。
+    const px = -dirY;
+    const py = dirX;
+    const tip = Vec2(cx + dirX * size * 0.55, cy + dirY * size * 0.55);
+    const wingA = Vec2(cx - dirX * size * 0.45 + px * size * 0.55, cy - dirY * size * 0.45 + py * size * 0.55);
+    const wingB = Vec2(cx - dirX * size * 0.45 - px * size * 0.55, cy - dirY * size * 0.45 - py * size * 0.55);
+    draw.drawSegment(wingA, tip, width, color);
+    draw.drawSegment(wingB, tip, width, color);
+}
+
+function nearestOnTrack(track: ChapterTrack, col: number): number {
+    let best = -1;
+    let bestDist = 999;
+    let i = 0;
+    for (i = 0; i < CHAPTERS.length; i++) {
+        const c = CHAPTERS[i];
+        if (c.track !== track) {
+            continue;
+        }
+        const dist = Math.abs(c.col - col);
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+        }
+    }
+    return best;
+}
+
 export class MenuRenderer {
     selected = 0;
     chapterSelected = 0;
+    /** 城门分叉枢纽试玩起手血量：默认满血 3/3，可切负伤 2/3 直接体验小满 3D 分线。 */
+    gatePreviewPreset: GatePreviewPreset = "full";
     pauseSelected = 0;
     settingsSelected = 0;
     saveSelected = 0;
@@ -213,11 +581,36 @@ export class MenuRenderer {
     hasSession = false;
     /** 局中存档所在章节短名（显示于「继续游戏」右侧，便于分辨续读落点） */
     sessionLabel = "";
+    /** 局中自动档所在房间键与路线（用于选章地图标出「当前存档」） */
+    sessionRoomKey = "";
+    sessionRoute: StoryRoute = "";
+    /** 跨局正式通关状态（用于选章地图双结局印记与博物馆番外回看解锁） */
+    archiveChildCleared = false;
+    archiveSoldierCleared = false;
+    archiveMuseumSeen = false;
     /** 存档管理页当前缓存的四槽位摘要（自动档 + 档位 1..3） */
     saveSlots: SaveSlotSummary[] = [];
 
     setSessionRoomKey(roomKey: string): void {
+        this.sessionRoomKey = roomKey;
         this.sessionLabel = roomKey !== "" ? themeOf(roomKey).shortNameZh : "";
+    }
+
+    setArchiveState(archive: { childCleared: boolean; soldierCleared: boolean; museumSeen: boolean }): void {
+        this.archiveChildCleared = archive.childCleared === true;
+        this.archiveSoldierCleared = archive.soldierCleared === true;
+        this.archiveMuseumSeen = archive.museumSeen === true;
+    }
+
+    getChapterCount(): number {
+        return CHAPTERS.length;
+    }
+
+    getChapterStationBox(index: number, w: number, h: number, safe: SafeInsets = ZERO_SAFE_INSETS): Rect.Type | undefined {
+        if (index < 0 || index >= CHAPTERS.length) {
+            return undefined;
+        }
+        return computeChapterLayout(w, h, safe).stations[index]?.box;
     }
     /** 操作说明页当前分页（自动随最近输入模式同步，支持左右 / LB / RB / 点击切换） */
     controlsTab: InputMode = "kbm";
@@ -239,6 +632,8 @@ export class MenuRenderer {
     }
 
     private chaptersFromPause = false;
+    private lastEndingSelected = SOLDIER_END_IDX >= 0 ? SOLDIER_END_IDX : 0;
+    private museumLockFlash = 0;
     private pauseShowControls = false;
     private pauseShowSettings = false;
     private pauseShowSaves = false;
@@ -253,6 +648,8 @@ export class MenuRenderer {
     private queuedKeys: Partial<MenuKeys> = {};
     private queuedBack = false;
     private queuedSkip = false;
+    private queuedPrevTab = false;
+    private queuedNextTab = false;
     private splashTime = 0;
     private splashGuardT = 0;
     private time = 0;
@@ -319,7 +716,8 @@ export class MenuRenderer {
         this.saveSlots = listSaveSlots();
         const auto = this.saveSlots[0];
         this.hasSession = auto.exists;
-        this.setSessionRoomKey(auto.roomKey);
+        this.sessionRoute = auto.exists ? auto.route : "";
+        this.setSessionRoomKey(auto.exists ? auto.roomKey : "");
     }
 
     openSaves(fromPause: boolean = false): void {
@@ -355,8 +753,16 @@ export class MenuRenderer {
     openChapters(roomIndex?: number, route: StoryRoute = ""): void {
         this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
+        this.museumLockFlash = 0;
+        const targetKey = roomIndex !== undefined && ROOMS[roomIndex] !== undefined ? ROOMS[roomIndex].key : "";
+        const desiredRoute: StoryRoute = route !== ""
+            ? route
+            : (targetKey === "tower" ? "child" : "");
         this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
-            && (chapter.route === undefined || route === "" || chapter.route === route)));
+            && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute)));
+        if (CHAPTERS[this.chapterSelected]?.isEnding) {
+            this.lastEndingSelected = this.chapterSelected;
+        }
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
         this.pauseShowSaves = false;
@@ -403,6 +809,8 @@ export class MenuRenderer {
         this.queuedKeys = {};
         this.queuedBack = false;
         this.queuedSkip = false;
+        this.queuedPrevTab = false;
+        this.queuedNextTab = false;
         this.controlsTabManual = false;
         this.touchPressActive = false;
         this.touchMovedDist = 0;
@@ -423,6 +831,10 @@ export class MenuRenderer {
             this.queuedKeys.confirm = true;
         } else if (key === "Escape") {
             this.queuedBack = true;
+        } else if (key === "Q" || key === "Tab") {
+            this.queuedPrevTab = true;
+        } else if (key === "E") {
+            this.queuedNextTab = true;
         }
     }
 
@@ -483,8 +895,8 @@ export class MenuRenderer {
                 confirm: !guarded && (queued.confirm === true || input.navConfirm),
             },
             back: this.queuedBack || input.pause.pressed || input.navBack,
-            prevTab: input.navPrevTab,
-            nextTab: input.navNextTab,
+            prevTab: this.queuedPrevTab || input.navPrevTab,
+            nextTab: this.queuedNextTab || input.navNextTab,
             skipInput: this.queuedSkip || input.splashSkipPressed,
             pointer: Vec2(ptrX, ptrY),
             inside,
@@ -502,6 +914,8 @@ export class MenuRenderer {
         this.queuedKeys = {};
         this.queuedBack = false;
         this.queuedSkip = false;
+        this.queuedPrevTab = false;
+        this.queuedNextTab = false;
         return frame;
     }
 
@@ -538,6 +952,9 @@ export class MenuRenderer {
         safeUi: SafeInsets = ZERO_SAFE_INSETS,
     ): MenuAction {
         this.time += dt;
+        if (this.museumLockFlash > 0) {
+            this.museumLockFlash = Math.max(0, this.museumLockFlash - Math.min(0.05, Math.max(0, dt)));
+        }
         if (this.splashGuardT > 0) {
             this.splashGuardT = Math.max(0, this.splashGuardT - Math.min(0.05, Math.max(0, dt)));
         }
@@ -1312,6 +1729,99 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
+    private navigateChapter(cur: number, keys: MenuKeys): number {
+        const entry = CHAPTERS[cur];
+        if (entry === undefined) {
+            return 0;
+        }
+        if (keys.left) {
+            if (cur === COMMON_START) {
+                if (this.archiveMuseumSeen && MUSEUM_CHAPTER_IDX >= 0) {
+                    return MUSEUM_CHAPTER_IDX;
+                }
+                return CHILD_END_IDX >= 0 ? CHILD_END_IDX : CHAPTERS.length - 1;
+            }
+            if (cur === SOLDIER_START || cur === CHILD_START) {
+                return GATE_CHAPTER_IDX >= 0 ? GATE_CHAPTER_IDX : Math.max(0, cur - 1);
+            }
+            if (cur === MUSEUM_CHAPTER_IDX) {
+                return this.lastEndingSelected >= 0 ? this.lastEndingSelected : Math.max(0, cur - 1);
+            }
+            return Math.max(0, cur - 1);
+        }
+        if (keys.right) {
+            if (cur === GATE_CHAPTER_IDX) {
+                if (this.gatePreviewPreset === "injured" && CHILD_START >= 0) {
+                    return CHILD_START;
+                }
+                return SOLDIER_START >= 0 ? SOLDIER_START : Math.min(CHAPTERS.length - 1, cur + 1);
+            }
+            if (cur === SOLDIER_END_IDX || cur === CHILD_END_IDX) {
+                this.lastEndingSelected = cur;
+                return MUSEUM_CHAPTER_IDX >= 0 ? MUSEUM_CHAPTER_IDX : COMMON_START;
+            }
+            if (cur === MUSEUM_CHAPTER_IDX) {
+                return COMMON_START;
+            }
+            return Math.min(CHAPTERS.length - 1, cur + 1);
+        }
+        if (keys.down) {
+            if (entry.track === "common") {
+                const next = nearestOnTrack("soldier", entry.col);
+                return next >= 0 ? next : cur;
+            }
+            if (entry.track === "soldier") {
+                const next = nearestOnTrack("child", entry.col);
+                return next >= 0 ? next : cur;
+            }
+            if (entry.track === "extra" && CHILD_END_IDX >= 0) {
+                return CHILD_END_IDX;
+            }
+            return cur;
+        }
+        if (keys.up) {
+            if (entry.track === "child") {
+                const next = nearestOnTrack("soldier", entry.col);
+                return next >= 0 ? next : cur;
+            }
+            if (entry.track === "soldier") {
+                const next = nearestOnTrack("common", entry.col);
+                return next >= 0 ? next : cur;
+            }
+            if (entry.track === "extra" && SOLDIER_END_IDX >= 0) {
+                return SOLDIER_END_IDX;
+            }
+            return cur;
+        }
+        return cur;
+    }
+
+    private isSessionChapter(entry: ChapterEntry): boolean {
+        if (!this.hasSession || this.sessionRoomKey === "" || entry.room.key !== this.sessionRoomKey) {
+            return false;
+        }
+        if (entry.route === undefined) {
+            return true;
+        }
+        if (this.sessionRoute === "") {
+            return entry.route === "child";
+        }
+        return entry.route === this.sessionRoute;
+    }
+
+    private isEntryCleared(entry: ChapterEntry): boolean {
+        if (entry.isMuseum) {
+            return this.archiveMuseumSeen;
+        }
+        if (entry.isEnding && entry.route === "soldier") {
+            return this.archiveSoldierCleared;
+        }
+        if (entry.isEnding && entry.route === "child") {
+            return this.archiveChildCleared;
+        }
+        return false;
+    }
+
     private drawChapters(
         frame: MenuFrame,
         uiDraw: DrawNode.Type,
@@ -1328,22 +1838,11 @@ export class MenuRenderer {
             return back;
         }
 
-        const extraH = Math.max(0, h - 720);
-        const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
-        const splitTrack = CHAPTERS.length > 8;
-        const perRow = splitTrack ? Math.ceil(CHAPTERS.length / 2) : CHAPTERS.length;
-        const trackY = (splitTrack ? 210 : 148) + extraH * 0.25;
-        const rowGap = 68;
-        const trackX0 = marginX + 34;
-        const trackX1 = w - marginX - 34;
-        const stepX = (trackX1 - trackX0) / Math.max(1, perRow - 1);
-
+        const layout = computeChapterLayout(w, h, frame.safe);
         const stationBoxes: Rect.Type[] = [];
         let s = 0;
-        for (s = 0; s < CHAPTERS.length; s++) {
-            const sx = trackX0 + (s % perRow) * stepX;
-            const sy = trackY - Math.floor(s / perRow) * rowGap;
-            stationBoxes.push(Rect(sx - stepX * 0.45, sy - 29, stepX * 0.9, 58));
+        for (s = 0; s < layout.stations.length; s++) {
+            stationBoxes.push(layout.stations[s].box);
         }
 
         const prevSelected = this.chapterSelected;
@@ -1351,13 +1850,8 @@ export class MenuRenderer {
         const keys = frame.keys;
         if (frame.click && hitStation >= 0) {
             this.chapterSelected = hitStation;
-        } else if (keys.left || keys.right || (!splitTrack && (keys.up || keys.down))) {
-            const step = keys.left ? -1 : keys.right ? 1 : 4;
-            this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
-        } else if (keys.down && this.chapterSelected < perRow) {
-            this.chapterSelected = Math.min(CHAPTERS.length - 1, this.chapterSelected + perRow);
-        } else if (keys.up && this.chapterSelected >= perRow) {
-            this.chapterSelected -= perRow;
+        } else if (keys.left || keys.right || keys.up || keys.down) {
+            this.chapterSelected = this.navigateChapter(this.chapterSelected, keys);
         } else if (frame.wheelY > 0.1 || frame.wheelY < -0.1) {
             const step = frame.wheelY > 0.1 ? -1 : 1;
             this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
@@ -1365,140 +1859,480 @@ export class MenuRenderer {
             this.chapterSelected = hitStation;
         }
         if (this.chapterSelected !== prevSelected) {
+            this.museumLockFlash = 0;
+            if (CHAPTERS[this.chapterSelected]?.isEnding) {
+                this.lastEndingSelected = this.chapterSelected;
+            }
             this.emitSound("hover");
         }
 
-        uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 198));
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 206));
 
-        const topHeadY = h - 66 - frame.safe.top * 0.35;
+        const marginX = layout.marginX;
+        const topHeadY = h - 54 - frame.safe.top * 0.35;
         texts.put("banner", "选择章节", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.5, 0.96, 0.10);
-        drawHairline(uiInkDraw, uiArt, "chap_top_line", w * 0.5, topHeadY - 34, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
+
+        // 顶栏右侧：双结局正式通关档案状态
+        const badgeW = 114;
+        const badgeH = 24;
+        const badgeGap = 10;
+        const badgeY = topHeadY - 14;
+        const lampBadgeX = w - marginX - badgeW;
+        const reunionBadgeX = lampBadgeX - badgeGap - badgeW;
+        const drawEndingBadge = (bx: number, label: string, cleared: boolean, col: RGBA): void => {
+            uiInkDraw.drawRect(
+                Rect(bx, badgeY, badgeW, badgeH),
+                cleared ? Color(col.r, col.g, col.b, 34) : Color(16, 20, 30, 165),
+                cleared ? 1.1 : 0.7,
+                toColor(cleared ? col : PALETTE.silkDim, cleared ? 215 : 105),
+            );
+            const dotX = bx + 14;
+            const dotY = badgeY + badgeH * 0.5;
+            if (cleared) {
+                drawDiamond(uiInkDraw, dotX, dotY, 4.5, toColor(col, 240));
+            } else {
+                drawDiamond(uiInkDraw, dotX, dotY, 4.2, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.silkDim, 140));
+            }
+            texts.put(
+                "xs",
+                label,
+                bx + 26,
+                dotY,
+                toColor(cleared ? PALETTE.textBright : PALETTE.textDim),
+                0,
+                0.5,
+                TextAlign.Left,
+                1.0,
+                cleared ? 0.96 : 0.72,
+                0.08,
+            );
+        };
+        drawEndingBadge(reunionBadgeX, "团圆 · 2D", this.archiveSoldierCleared, PALETTE.cyan);
+        drawEndingBadge(lampBadgeX, "留灯 · 3D", this.archiveChildCleared, PALETTE.amber);
+
+        drawHairline(uiInkDraw, uiArt, "chap_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.58, true, 2);
 
         const activeEntry = CHAPTERS[this.chapterSelected];
         const activeRoom = activeEntry.room;
         const theme = themeOf(activeRoom.key);
         const activeTitleZh = activeEntry.titleOverride ?? theme.titleZh;
         const activeLineTag = activeEntry.lineTagOverride ?? theme.lineTag;
+        const activeVolumeTag = activeEntry.volumeTagOverride ?? theme.volumeTagZh;
         const activeWhisper = activeEntry.whisperOverride ?? theme.introWhisper;
-        const winX = marginX;
-        const winY = 266 + extraH * 0.44;
-        const winW = Math.min(520, Math.max(360, (w - marginX * 2) * 0.46));
-        const winH = 296;
+        const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
+        const museumLocked = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
+        const visualTag = activeEntry.visualMode === "3d" ? "真 3D 视角" : "2D 像素";
+        const trackAccent = activeEntry.isHub
+            ? PALETTE.rouge
+            : activeEntry.track === "soldier"
+                ? PALETTE.cyan
+                : activeEntry.track === "child"
+                    ? PALETTE.amber
+                    : activeEntry.track === "extra"
+                        ? (this.archiveMuseumSeen ? PALETTE.emerald : PALETTE.amberDim)
+                        : PALETTE.silkLine;
+
+        const winX = layout.winX;
+        const winY = layout.winY;
+        const winW = layout.winW;
+        const winH = layout.winH;
         const winBox = Rect(winX, winY, winW, winH);
         const winHover = frame.inside && winBox.containsPoint(frame.pointer);
 
-        uiArt.tryPlace("ink_frame_mask", "chap_win_shadow", winX + winW * 0.5, winY + winH * 0.5, winW + 40, winH + 34, {
+        uiArt.tryPlace("ink_frame_mask", "chap_win_shadow", winX + winW * 0.5, winY + winH * 0.5, winW + 38, winH + 30, {
             color: toColor(PALETTE.inkVoid), opacity: 0.88, layer: -2,
         });
-        const bgSlot = ("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey;
-        uiArt.tryPlace(bgSlot, "chap_win_art", winX + winW * 0.5, winY + 4, winW - 8, winH - 8, {
-            opacity: 0.92, layer: -1,
+        const bgSlot: AssetSlotKey = museumLocked
+            ? "slide_e01_well"
+            : (activeEntry.previewSlotOverride ?? (("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey));
+        const slotAnchorY = ASSET_SLOTS[bgSlot]?.anchorY ?? 0;
+        const artH = winH - 8;
+        uiArt.tryPlace(bgSlot, "chap_win_art", winX + winW * 0.5, winY + 4 + artH * slotAnchorY, winW - 8, artH, {
+            opacity: museumLocked ? 0.62 : 0.94, layer: -1,
         });
-        fillVGradRect(uiInkDraw, winX, winY, winW, 56, Color(10, 12, 19, 200), Color(10, 12, 19, 0));
-        fillVGradRect(uiInkDraw, winX, winY + winH - 36, winW, 36, Color(10, 12, 19, 0), Color(10, 12, 19, 130));
-        fillHGradRect(uiInkDraw, winX, winY, 34, winH, Color(10, 12, 19, 135), Color(10, 12, 19, 0));
-        fillHGradRect(uiInkDraw, winX + winW - 34, winY, 34, winH, Color(10, 12, 19, 0), Color(10, 12, 19, 135));
-        drawFiligreeCorners(uiInkDraw, uiArt, "chap_win_frame", winX, winY, winW, winH, winHover ? PALETTE.textBright : PALETTE.silkLine, winHover ? 0.92 : 0.72, 34, true, 3);
+        fillVGradRect(uiInkDraw, winX, winY, winW, 56, Color(10, 12, 19, 210), Color(10, 12, 19, 0));
+        fillVGradRect(uiInkDraw, winX, winY + winH - 42, winW, 42, Color(10, 12, 19, 0), Color(10, 12, 19, 155));
+        fillHGradRect(uiInkDraw, winX, winY, 30, winH, Color(10, 12, 19, 130), Color(10, 12, 19, 0));
+        fillHGradRect(uiInkDraw, winX + winW - 30, winY, 30, winH, Color(10, 12, 19, 0), Color(10, 12, 19, 130));
+        drawFiligreeCorners(uiInkDraw, uiArt, "chap_win_frame", winX, winY, winW, winH, winHover ? PALETTE.textBright : trackAccent, winHover ? 0.92 : 0.72, 30, true, 3);
 
-        texts.put("xs", theme.actCode + "  ·  " + activeLineTag, winX + 20, winY + 22, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
+        texts.put(
+            "xs",
+            theme.actCode + "  ·  " + activeLineTag + "  ·  " + visualTag,
+            winX + 18,
+            winY + 20,
+            toColor(activeEntry.visualMode === "3d" ? PALETTE.amberCore : PALETTE.textMid),
+            0,
+            0.5,
+            TextAlign.Left,
+            1.4,
+            0.94,
+            0.08,
+        );
 
-        const infoX = winX + winW + 40;
-        const infoW = Math.max(240, w - marginX - infoX);
-        const infoCenterY = winY + winH * 0.5;
-        drawMistCurve(uiArt, "chap_info_mist", infoX + infoW * 0.5, infoCenterY + 36, Math.min(420, infoW + 24), 88, theme.accent, 0.22, -1);
-
-        const volCol = activeLineTag === "周戍" ? PALETTE.cyan : PALETTE.amber;
-        texts.put("xs", theme.volumeTagZh, infoX, winY + winH - 44, toColor(volCol), 0, 0.5, TextAlign.Left, 2.8, 0.92, 0.08);
-
-        const sep = " · ";
-        const sIdx = activeTitleZh.indexOf(sep);
-        const titleY = winY + winH - 98;
-        if (theme.backdropKey !== undefined) {
-            texts.put("lg", activeTitleZh, infoX, titleY, toColor(PALETTE.textBright));
-        } else if (sIdx > 0) {
-            const leftPart = activeTitleZh.slice(0, sIdx);
-            const rightPart = activeTitleZh.slice(sIdx + sep.length);
-            const lw = visualTextWidth(leftPart, 40);
-            texts.put("banner", leftPart, infoX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 2.0, 1, 0.10);
-            drawBlossomDot(uiInkDraw, uiArt, "chap_title_dot", infoX + lw + 16, titleY - 2, 11, activeRoom.key === "gate" ? PALETTE.rouge : PALETTE.silkLine, 0.90, 4);
-            texts.put("banner", rightPart, infoX + lw + 32, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 2.0, 1, 0.10);
-        } else {
-            texts.put("banner", activeTitleZh, infoX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 2.4, 1, 0.10);
+        // 画窗右上角：当前正式存档 / 已通关 / 未解锁微标
+        const isCurrentSess = this.isSessionChapter(activeEntry);
+        const isCleared = this.isEntryCleared(activeEntry);
+        let winStatusLabel = "";
+        let winStatusCol: RGBA = PALETTE.silkLine;
+        if (isCurrentSess) {
+            winStatusLabel = "当前存档";
+            winStatusCol = PALETTE.cyanCore;
+        } else if (museumLocked) {
+            winStatusLabel = bothCleared ? "旧井可启" : "未解锁";
+            winStatusCol = bothCleared ? PALETTE.amber : PALETTE.textDim;
+        } else if (isCleared) {
+            winStatusLabel = activeEntry.isMuseum ? "已开启" : "已通关";
+            winStatusCol = activeEntry.track === "soldier" ? PALETTE.cyan : (activeEntry.isMuseum ? PALETTE.emerald : PALETTE.amber);
+        }
+        if (winStatusLabel !== "") {
+            const stW = Math.max(76, visualTextWidth(winStatusLabel, 15) + 22);
+            const stX = winX + winW - stW - 14;
+            const stY = winY + winH - 34;
+            uiInkDraw.drawRect(Rect(stX, stY, stW, 22), Color(12, 16, 24, 210), 0.9, toColor(winStatusCol, 200));
+            texts.put("xs", winStatusLabel, stX + stW * 0.5, stY + 11, toColor(winStatusCol), 0.5, 0.5, TextAlign.Center, 1.0, 0.96, 0.06);
         }
 
-        drawHairline(uiInkDraw, uiArt, "chap_info_line", infoX + Math.min(185, infoW * 0.5), titleY - 36, Math.min(370, infoW), PALETTE.silkDim, 0.58, false, 2);
-        texts.put("sm", activeWhisper, infoX, titleY - 72, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.8, 0.94, 0.08);
+        const infoX = winX + winW + 36;
+        const infoW = Math.max(260, w - marginX - infoX);
+        const infoCenterY = winY + winH * 0.5;
+        drawMistCurve(uiArt, "chap_info_mist", infoX + infoW * 0.5, infoCenterY + 34, Math.min(440, infoW + 20), 82, trackAccent, 0.22, -1);
+
+        const volTagY = winY + winH - 16;
+        texts.put("xs", activeVolumeTag + "   ·   " + visualTag, infoX, volTagY, toColor(trackAccent), 0, 0.5, TextAlign.Left, 2.0, 0.95, 0.08);
+
+        // 统一所有章节标题排版语法：使用全字库明体 xl(44px)/lg(28px)，避免龙藏子集缺字（团/厅/兄妹/牌楼巷/粮棚）
+        const sep = " · ";
+        const sIdx = activeTitleZh.indexOf(sep);
+        const titleY = winY + winH - 60;
+        if (sIdx > 0) {
+            const leftPart = activeTitleZh.slice(0, sIdx);
+            const rightPart = activeTitleZh.slice(sIdx + sep.length);
+            const xlLW = visualTextWidth(leftPart, 44);
+            const xlRW = visualTextWidth(rightPart, 44);
+            const useXl = xlLW + xlRW + 40 <= infoW;
+            const titleBucket = useXl ? "xl" : "lg";
+            const lw = useXl ? xlLW : visualTextWidth(leftPart, 28);
+            const dotGap = useXl ? 18 : 13;
+            texts.put(titleBucket, leftPart, infoX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, useXl ? 1.8 : 1.4, 1, 0.10);
+            drawBlossomDot(uiInkDraw, uiArt, "chap_title_dot", infoX + lw + dotGap, titleY - 1, useXl ? 11 : 8, activeEntry.isHub ? PALETTE.rouge : trackAccent, 0.92, 4);
+            texts.put(titleBucket, rightPart, infoX + lw + dotGap * 2, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, useXl ? 1.8 : 1.4, 1, 0.10);
+        } else {
+            const useXl = visualTextWidth(activeTitleZh, 44) <= infoW;
+            texts.put(useXl ? "xl" : "lg", activeTitleZh, infoX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.8, 1, 0.10);
+        }
+
+        const divY = titleY - 30;
+        drawHairline(uiInkDraw, uiArt, "chap_info_line", infoX + Math.min(210, infoW * 0.5), divY, Math.min(420, infoW), PALETTE.silkDim, 0.56, false, 2);
+
+        const whisperY = divY - 24;
+        const displayWhisper = museumLocked
+            ? (bothCleared ? "双结局已成，序章旧井井口已现微光。" : "两行结局汇流之后，旧井深处另有回响。")
+            : activeWhisper;
+        texts.put("sm", displayWhisper, infoX, whisperY, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.95, 0.08);
+
+        const ruleY = whisperY - 28;
+        let ruleText = activeEntry.ruleHint ?? "";
+        let ruleCol: RGBA = activeEntry.isHub
+            ? PALETTE.crimsonCore
+            : activeEntry.track === "soldier"
+                ? PALETTE.cyan
+                : activeEntry.track === "child"
+                    ? PALETTE.amber
+                    : PALETTE.textDim;
+        if (activeEntry.isMuseum) {
+            if (this.archiveMuseumSeen) {
+                ruleText = "已解锁回看：直接重温博物馆西厅，不影响正式档案。";
+                ruleCol = PALETTE.emerald;
+            } else if (bothCleared) {
+                ruleText = "双结局已成！请从标题「开始游戏」入序章，走近旧井拾取即可开启。";
+                ruleCol = this.museumLockFlash > 0 ? PALETTE.crimsonCore : PALETTE.amber;
+            } else {
+                ruleText = "解锁条件：正式局先后通关「北塔·团圆」与「北塔·留灯」，再入序章旧井。";
+                ruleCol = this.museumLockFlash > 0 ? PALETTE.crimsonCore : PALETTE.textDim;
+            }
+        }
+        if (ruleText !== "") {
+            texts.put("xs", ruleText, infoX, ruleY, toColor(ruleCol), 0, 0.5, TextAlign.Left, 0.4, 0.94, 0.08);
+        }
+
+        // 城门分叉枢纽专属：试玩起手血量切换（满血 3/3 进双人 2D 线 / 负伤 2/3 进小满 3D 线）
+        let presetClicked = false;
+        const isGateHub = activeRoom.key === "gate";
+        const goY = winY + 8;
+        const goH = 40;
+        if (isGateHub) {
+            const presetY = goY + goH + 14;
+            const presetH = 28;
+            const lblW = 70;
+            const pillGap = 10;
+            const keyHintW = frame.mode === "touch" ? 0 : 72;
+            const pillW = Math.min(186, Math.max(132, Math.floor((infoW - lblW - pillGap * 2 - keyHintW) / 2)));
+            const pill0X = infoX + lblW + 6;
+            const pill1X = pill0X + pillW + pillGap;
+            const pillBoxes = [Rect(pill0X, presetY, pillW, presetH), Rect(pill1X, presetY, pillW, presetH)];
+
+            if (frame.prevTab || frame.nextTab) {
+                this.gatePreviewPreset = this.gatePreviewPreset === "full" ? "injured" : "full";
+                this.emitSound("toggle");
+            }
+            const hitPreset = frame.click ? hitIndex(pillBoxes, frame.pointer, frame.inside) : -1;
+            if (hitPreset >= 0) {
+                const nextPreset: GatePreviewPreset = hitPreset === 0 ? "full" : "injured";
+                if (this.gatePreviewPreset !== nextPreset) {
+                    this.gatePreviewPreset = nextPreset;
+                    this.emitSound("toggle");
+                }
+                presetClicked = true;
+            }
+
+            texts.put("xs", "起手血量", infoX, presetY + presetH * 0.5, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.8, 0.90, 0.08);
+
+            const drawPresetPill = (box: Rect.Type, label: string, selected: boolean, col: RGBA): void => {
+                const hover = frame.inside && box.containsPoint(frame.pointer);
+                uiInkDraw.drawRect(
+                    box,
+                    selected ? Color(col.r, col.g, col.b, 52) : Color(18, 22, 32, hover ? 205 : 165),
+                    selected ? 1.3 : 0.8,
+                    toColor(selected ? col : (hover ? PALETTE.silkLine : PALETTE.silkDim), selected ? 235 : 130),
+                );
+                texts.put(
+                    "xs",
+                    label,
+                    box.x + box.width * 0.5,
+                    box.y + box.height * 0.5,
+                    toColor(selected ? PALETTE.textBright : PALETTE.textMid),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    0.6,
+                    selected ? 1 : 0.80,
+                    0.08,
+                );
+            };
+            drawPresetPill(pillBoxes[0], "满血 3/3 · 双人2D", this.gatePreviewPreset === "full", PALETTE.cyan);
+            drawPresetPill(pillBoxes[1], "负伤 2/3 · 小满3D", this.gatePreviewPreset === "injured", PALETTE.amber);
+            if (frame.mode !== "touch" && pill1X + pillW + 64 <= infoX + infoW) {
+                const toggleHint = frame.mode === "gamepad" ? "LB/RB" : "Q/E 切换";
+                texts.put("xs", toggleHint, pill1X + pillW + 10, presetY + presetH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.72, 0.06);
+            }
+        }
 
         const goX = infoX;
-        const goY = winY + 26;
-        const goW = 220;
-        const goH = 42;
+        const goW = museumLocked ? Math.min(290, infoW) : 206;
         const goBox = Rect(goX, goY, goW, goH);
         const goHover = frame.inside && goBox.containsPoint(frame.pointer);
         const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.4);
-        drawSilkRibbon(uiDraw, uiArt, "chap_go_rib", goX + 106, goY + 21, 250, 40, goHover ? PALETTE.rouge : PALETTE.rougeSoft, (goHover ? 0.68 : 0.46) * breathe, 0);
-        drawHairline(uiInkDraw, uiArt, "chap_go_line", goX + 94, goY + 3, 196, PALETTE.silkLine, goHover ? 0.68 : 0.40, false, 2);
-        drawBlossomDot(uiInkDraw, uiArt, "chap_go_dot", goX + 14, goY + 21, 14, PALETTE.rouge, 0.96, 4);
-        texts.put("md", "入此卷章", goX + 34, goY + 21, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.8, 1, 0.10);
         const chapConfirmTag = getActiveTarget().keyTagFor("confirm", frame.mode, frame.layout);
-        texts.put("xs", chapConfirmTag, goX + 156, goY + 21, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, 0.82, 0.08);
-
-        const veilCenterY = splitTrack ? (trackY - rowGap * 0.5) : (trackY + 6);
-        const veilH = splitTrack ? 156 : 126;
-        drawSilkVeil(uiDraw, uiArt, "chap_track_veil", w * 0.5, veilCenterY, w - marginX * 1.1, veilH, PALETTE.inkWash, 0.72, -2);
-        drawMistCurve(uiArt, "chap_track_mist", w * 0.5, trackY, trackX1 - trackX0 + 160, 74, PALETTE.inkMist, 0.62, -1);
-        uiInkDraw.drawSegment(Vec2(trackX0, trackY), Vec2(trackX1, trackY), 0.9, toColor(PALETTE.silkDim, 145));
-
-        if (splitTrack) {
-            const lastX = trackX0 + (CHAPTERS.length - perRow - 1) * stepX;
-            uiInkDraw.drawSegment(Vec2(trackX0, trackY - rowGap), Vec2(lastX, trackY - rowGap), 0.9, toColor(PALETTE.silkDim, 145));
+        if (museumLocked) {
+            uiInkDraw.drawRect(goBox, Color(20, 24, 34, 195), 1.0, toColor(bothCleared ? PALETTE.amber : PALETTE.silkDim, bothCleared ? 185 : 115));
+            drawDiamond(uiInkDraw, goX + 18, goY + goH * 0.5, 5.5, Color(0, 0, 0, 0), 1.1, toColor(bothCleared ? PALETTE.amber : PALETTE.silkDim, 195));
+            texts.put(
+                "sm",
+                bothCleared ? "请至正式序章旧井开启" : "需双结局通关后开启",
+                goX + 34,
+                goY + goH * 0.5,
+                toColor(bothCleared ? PALETTE.amberCore : PALETTE.textDim),
+                0,
+                0.5,
+                TextAlign.Left,
+                1.6,
+                0.92,
+                0.08,
+            );
         } else {
-            const midDivX = trackX0 + stepX * 3.5;
-            uiInkDraw.drawSegment(Vec2(midDivX, trackY - 12), Vec2(midDivX, trackY + 12), 0.8, toColor(PALETTE.silkDim, 120));
-            texts.put("xs", "上卷 · 孤城护童", trackX0 + stepX * 1.5, trackY + 52, toColor(PALETTE.cyan), 0.5, 0.5, TextAlign.Center, 2.2, 0.88, 0.08);
-            texts.put("xs", "下卷 · 独赴北塔", trackX0 + stepX * 5.5, trackY + 52, toColor(PALETTE.amber), 0.5, 0.5, TextAlign.Center, 2.2, 0.88, 0.08);
+            drawSilkRibbon(uiDraw, uiArt, "chap_go_rib", goX + 100, goY + goH * 0.5, 238, 38, goHover ? PALETTE.rouge : PALETTE.rougeSoft, (goHover ? 0.68 : 0.46) * breathe, 0);
+            drawHairline(uiInkDraw, uiArt, "chap_go_line", goX + 90, goY + 3, 184, PALETTE.silkLine, goHover ? 0.68 : 0.40, false, 2);
+            drawBlossomDot(uiInkDraw, uiArt, "chap_go_dot", goX + 14, goY + goH * 0.5, 14, PALETTE.rouge, 0.96, 4);
+            texts.put("md", activeEntry.isMuseum ? "重温西厅" : "入此卷章", goX + 34, goY + goH * 0.5, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.4, 1, 0.10);
+            texts.put("xs", chapConfirmTag, goX + 152, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, 0.82, 0.08);
+            const previewHint = this.chaptersFromPause
+                ? "独立试玩 · 正式档保留在自动档"
+                : "独立试玩 · 不覆盖正式存档";
+            if (goX + goW + 170 <= infoX + infoW) {
+                texts.put("xs", previewHint, goX + goW + 18, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.78, 0.08);
+            }
         }
 
+        // ── 下半区：真实三轨分叉驿道图 ──
+        const veilCenterY = layout.veilY + layout.veilH * 0.5;
+        drawSilkVeil(uiDraw, uiArt, "chap_track_veil", w * 0.5, veilCenterY, w - marginX * 1.1, layout.veilH, PALETTE.inkWash, 0.78, -2);
+        drawHairline(uiInkDraw, uiArt, "chap_map_top", w * 0.5, layout.veilY + layout.veilH - 1, w - marginX * 1.4, PALETTE.silkDim, 0.28, false, 1);
+        drawHairline(uiInkDraw, uiArt, "chap_map_bot", w * 0.5, layout.veilY + 1, w - marginX * 1.4, PALETTE.silkDim, 0.28, false, 1);
+
+        const row0Y = layout.rowY[0];
+        const row1Y = layout.rowY[1];
+        const row2Y = layout.rowY[2];
+        const spineX = layout.spineX;
+        const trackX0 = layout.trackX0;
+        const trackX1 = layout.trackX1;
+        const conduitY = layout.conduitY;
+
+        const soldierHighlight = activeEntry.track === "soldier" || (isGateHub && this.gatePreviewPreset === "full");
+        const childHighlight = activeEntry.track === "child" || (isGateHub && this.gatePreviewPreset === "injured");
+        const commonAlpha = activeEntry.track === "common" ? 195 : 135;
+        const soldierAlpha = soldierHighlight ? 225 : 125;
+        const childAlpha = childHighlight ? 225 : 125;
+        const forkAlpha = isGateHub ? 225 : 165;
+
+        // 左侧三条轨道头标（竖杠 + 路线名 + 条件/画面形态）
+        const drawTrackHeader = (y: number, title: string, sub: string, col: RGBA, bright: boolean): void => {
+            uiInkDraw.drawRect(
+                Rect(layout.headerX, y - 16, 3, 32),
+                toColor(col, bright ? 235 : 135),
+            );
+            texts.put("sm", title, layout.headerX + 12, y + 7, toColor(bright ? PALETTE.textBright : col), 0, 0.5, TextAlign.Left, 1.4, bright ? 0.98 : 0.84, 0.08);
+            texts.put("xs", sub, layout.headerX + 12, y - 12, toColor(bright ? col : PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, bright ? 0.94 : 0.78, 0.08);
+        };
+        drawTrackHeader(row0Y, "共通篇", "2D 像素 · 血量继承", PALETTE.silkLine, activeEntry.track === "common");
+        drawTrackHeader(row1Y, "双人同行线", "满血 ≥80% · 2D 像素", PALETTE.cyan, soldierHighlight);
+        drawTrackHeader(row2Y, "小满独行线", "受伤 <80% · 真 3D", PALETTE.amber, childHighlight);
+
+        // 1) 共通主干实线（倒柜后 → 四十五秒）
+        uiInkDraw.drawSegment(Vec2(trackX0, row0Y), Vec2(trackX1, row0Y), 1.15, toColor(PALETTE.silkLine, commonAlpha));
+
+        // 2) 城门「四十五秒」分叉折线（右端下引 → 横向分线导流 → 左侧分叉总轴）
+        const forkCol = toColor(PALETTE.rouge, forkAlpha);
+        uiInkDraw.drawSegment(Vec2(trackX1, row0Y - 12), Vec2(trackX1, conduitY), 1.15, forkCol);
+        drawChevron(uiInkDraw, trackX1, (row0Y - 12 + conduitY) * 0.5, 7, 0, -1, 1.0, forkCol);
+        const midConduitX = (spineX + trackX1) * 0.5;
+        const conduitGapHalf = 88;
+        if (midConduitX - conduitGapHalf > spineX + 12) {
+            uiInkDraw.drawSegment(Vec2(trackX1, conduitY), Vec2(midConduitX + conduitGapHalf, conduitY), 1.1, forkCol);
+            uiInkDraw.drawSegment(Vec2(midConduitX - conduitGapHalf, conduitY), Vec2(spineX, conduitY), 1.1, forkCol);
+            drawChevron(uiInkDraw, (trackX1 + midConduitX + conduitGapHalf) * 0.5, conduitY, 7, -1, 0, 1.0, forkCol);
+            drawChevron(uiInkDraw, (spineX + midConduitX - conduitGapHalf) * 0.5, conduitY, 7, -1, 0, 1.0, forkCol);
+        } else {
+            uiInkDraw.drawSegment(Vec2(trackX1, conduitY), Vec2(spineX, conduitY), 1.1, forkCol);
+        }
+        texts.put("xs", "城门 80% 血量分线", midConduitX, conduitY, toColor(isGateHub ? PALETTE.crimsonCore : PALETTE.rouge), 0.5, 0.5, TextAlign.Center, 1.0, isGateHub ? 0.98 : 0.86, 0.08);
+        drawDiamond(uiInkDraw, spineX, conduitY, 4.2, toColor(PALETTE.rouge, forkAlpha));
+
+        // 3) 上分支：双人同行线（青色）
+        const soldierLineCol = toColor(PALETTE.cyan, soldierAlpha);
+        uiInkDraw.drawSegment(Vec2(spineX, conduitY - 4), Vec2(spineX, row1Y), 1.15, soldierLineCol);
+        uiInkDraw.drawSegment(Vec2(spineX, row1Y), Vec2(trackX1, row1Y), 1.15, soldierLineCol);
+        drawChevron(uiInkDraw, spineX + 18, row1Y, 7, 1, 0, 1.0, soldierLineCol);
+
+        // 4) 下分支：小满独行线 3D（琥珀色）
+        const childLineCol = toColor(PALETTE.amber, childAlpha);
+        uiInkDraw.drawSegment(Vec2(spineX, row1Y - 2), Vec2(spineX, row2Y), 1.15, childLineCol);
+        uiInkDraw.drawSegment(Vec2(spineX, row2Y), Vec2(trackX1, row2Y), 1.15, childLineCol);
+        drawChevron(uiInkDraw, spineX + 18, row2Y, 7, 1, 0, 1.0, childLineCol);
+
+        // 5) 右侧双终章汇流虚线 → 博物馆西厅
+        const museumLineCol = toColor(
+            this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.silkDim),
+            this.archiveMuseumSeen ? 195 : (bothCleared ? 165 : 105),
+        );
+        drawDashedSegment(uiInkDraw, trackX1 + 12, row1Y, layout.joinX, row1Y, 0.95, museumLineCol, 5, 4);
+        drawDashedSegment(uiInkDraw, trackX1 + 12, row2Y, layout.joinX, row2Y, 0.95, museumLineCol, 5, 4);
+        drawDashedSegment(uiInkDraw, layout.joinX, row1Y, layout.joinX, row2Y, 0.95, museumLineCol, 5, 4);
+        drawDashedSegment(uiInkDraw, layout.joinX, layout.museumY, layout.museumX - 13, layout.museumY, 0.95, museumLineCol, 5, 4);
+        drawChevron(uiInkDraw, layout.museumX - 18, layout.museumY, 6.5, 1, 0, 0.95, museumLineCol);
+
+        // 绘制 19 个章节驿站节点
         let i = 0;
         for (i = 0; i < CHAPTERS.length; i++) {
-            const box = stationBoxes[i];
-            const sx = box.x + box.width * 0.5;
-            const sy = box.y + box.height * 0.5;
+            const st = layout.stations[i];
+            const sx = st.x;
+            const sy = st.y;
             const entry = CHAPTERS[i];
             const rt = themeOf(entry.room.key);
-            const entryLineTag = entry.lineTagOverride ?? rt.lineTag;
             const entryShortName = entry.shortNameOverride ?? rt.shortNameZh;
             const active = this.chapterSelected === i;
-            const nodeCol = active ? PALETTE.rouge : (entryLineTag === "周戍" ? PALETTE.cyan : PALETTE.amber);
+            const cleared = this.isEntryCleared(entry);
+            const isSess = this.isSessionChapter(entry);
+            const baseCol: RGBA = entry.isHub
+                ? PALETTE.rouge
+                : entry.track === "soldier"
+                    ? PALETTE.cyan
+                    : entry.track === "child"
+                        ? PALETTE.amber
+                        : entry.track === "extra"
+                            ? (this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.silkDim))
+                            : PALETTE.silkLine;
+
+            if (isSess && !active) {
+                uiArt.tryPlace("ink_enso_fine", "chap_st_sess_" + i, sx, sy, 24, 24, {
+                    color: toColor(PALETTE.cyanCore), opacity: 0.52 + 0.20 * Math.sin(this.time * 3.0), layer: 2,
+                });
+            }
 
             if (active) {
-                fillRadialGlow(uiGlow, sx, sy, 26, 26, toColor(PALETTE.rouge, 36 * breathe), Color(182, 58, 56, 0), 12);
-                uiArt.tryPlace("ink_enso_fine", "chap_st_ring_" + i, sx, sy, 32, 32, {
-                    color: toColor(PALETTE.silkLine), opacity: 0.78, angle: this.time * 18, layer: 3,
+                fillRadialGlow(uiGlow, sx, sy, 25, 25, toColor(PALETTE.rouge, 38 * breathe), Color(182, 58, 56, 0), 12);
+                uiArt.tryPlace("ink_enso_fine", "chap_st_ring_" + i, sx, sy, 31, 31, {
+                    color: toColor(PALETTE.silkLine), opacity: 0.82, angle: this.time * 18, layer: 3,
                 });
-                drawBlossomDot(uiInkDraw, uiArt, "chap_st_dot_" + i, sx, sy, 17, PALETTE.rouge, 0.98, 4);
+                if (entry.isHub || entry.isMuseum) {
+                    drawDiamond(uiInkDraw, sx, sy, 8.5, toColor(PALETTE.rouge, 245), 1.3, toColor(PALETTE.textBright, 220));
+                } else {
+                    drawBlossomDot(uiInkDraw, uiArt, "chap_st_dot_" + i, sx, sy, 16, PALETTE.rouge, 0.98, 4);
+                }
+            } else if (entry.isHub) {
+                fillRadialGlow(uiGlow, sx, sy, 18, 18, toColor(PALETTE.rouge, 24 * breathe), Color(182, 58, 56, 0), 10);
+                drawDiamond(uiInkDraw, sx, sy, 8.2, Color(26, 14, 18, 240), 1.4, toColor(PALETTE.rouge, 235));
+                drawDiamond(uiInkDraw, sx, sy, 3.6, toColor(PALETTE.crimsonCore, 235));
+            } else if (entry.isMuseum) {
+                const lockedNode = !this.archiveMuseumSeen;
+                drawDiamond(
+                    uiInkDraw,
+                    sx,
+                    sy,
+                    8.0,
+                    lockedNode ? Color(14, 18, 26, 225) : toColor(PALETTE.emerald, 195),
+                    1.3,
+                    toColor(baseCol, lockedNode ? (bothCleared ? 225 : 135) : 235),
+                );
+                if (!lockedNode || bothCleared) {
+                    drawDiamond(uiInkDraw, sx, sy, 3.2, toColor(lockedNode ? PALETTE.amberCore : PALETTE.textBright, 225));
+                }
+            } else if (entry.isEnding) {
+                if (cleared) {
+                    fillRadialGlow(uiGlow, sx, sy, 18, 18, toColor(baseCol, 28 * breathe), Color(baseCol.r, baseCol.g, baseCol.b, 0), 10);
+                }
+                uiArt.tryPlace("ink_enso_fine", "chap_st_ring_" + i, sx, sy, 21, 21, {
+                    color: toColor(baseCol), opacity: cleared ? 0.94 : 0.72, layer: 3,
+                });
+                drawDiamond(
+                    uiInkDraw,
+                    sx,
+                    sy,
+                    5.4,
+                    cleared ? toColor(baseCol, 240) : Color(16, 20, 30, 230),
+                    1.1,
+                    toColor(baseCol, 225),
+                );
             } else {
-                uiArt.tryPlace("ink_enso_fine", "chap_st_ring_" + i, sx, sy, 16, 16, {
-                    color: toColor(nodeCol), opacity: 0.62, layer: 3,
+                uiArt.tryPlace("ink_enso_fine", "chap_st_ring_" + i, sx, sy, 17, 17, {
+                    color: toColor(baseCol), opacity: 0.82, layer: 3,
                 });
-                drawBlossomDot(uiInkDraw, uiArt, "chap_st_dot_" + i, sx, sy, 7, PALETTE.silkLine, 0.72, 4);
+                drawBlossomDot(uiInkDraw, uiArt, "chap_st_dot_" + i, sx, sy, 7.5, baseCol, 0.88, 4);
             }
 
-            if (!splitTrack) {
-                texts.put("xs", rt.numeralZh, sx, sy + 25, toColor(active ? PALETTE.crimsonCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0, active ? 1 : 0.88, 0.08);
+            // 共通轨标签置上（避开下方城门分叉线），分支轨与博物馆标签置下
+            const labelY = entry.track === "common" ? sy + 24 : sy - 23;
+            const labelCol = active
+                ? PALETTE.textBright
+                : entry.isMuseum && !this.archiveMuseumSeen
+                    ? (bothCleared ? PALETTE.amber : PALETTE.textDim)
+                    : (entry.isHub ? PALETTE.crimsonCore : PALETTE.textMid);
+            texts.put("xs", entryShortName, sx, labelY, toColor(labelCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1 : 0.88, 0.08);
+            if (entry.isMuseum) {
+                const subTag = this.archiveMuseumSeen ? "可重温" : (bothCleared ? "旧井可启" : "双通关启");
+                texts.put("xs", subTag, sx, sy + 22, toColor(this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.textDim)), 0.5, 0.5, TextAlign.Center, 0.4, 0.82, 0.06);
             }
-            texts.put("xs", entryShortName, sx, sy - 26, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, active ? 1 : 0.84, 0.08);
         }
 
         const backX = marginX;
-        const backY = 40 + frame.safe.bottom * 0.45;
-        const backBox = Rect(backX - 6, backY - 6, 210, 46);
+        const backY = 34 + frame.safe.bottom * 0.45;
+        const backBox = Rect(backX - 6, backY - 6, 210, 44);
         const backHover = frame.inside && backBox.containsPoint(frame.pointer);
         const chapBackTag = getActiveTarget().keyTagFor("back", frame.mode, frame.layout);
         const chapFooter = getActiveTarget().chapterFooterHint(frame.mode, chapConfirmTag);
-        drawSilkKeycap(uiInkDraw, texts, backX, backY + 5, 48, 24, chapBackTag, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
-        texts.put("sm", this.chaptersFromPause ? "返回暂停" : "返回标题", backX + 60, backY + 17, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
-        texts.put("xs", chapFooter, w - marginX, backY + 17, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.75, 0.08);
+        drawSilkKeycap(uiInkDraw, texts, backX, backY + 4, 48, 24, chapBackTag, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
+        texts.put("sm", this.chaptersFromPause ? "返回暂停" : "返回标题", backX + 60, backY + 16, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
+        texts.put("xs", chapFooter, w - marginX, backY + 16, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.0, 0.76, 0.08);
 
         if (frame.click && backHover) {
             this.emitSound("back");
@@ -1508,12 +2342,18 @@ export class MenuRenderer {
         const stationConfirmed = frame.mode === "touch"
             ? (hitStation >= 0 && hitStation === prevSelected)
             : (hitStation >= 0);
-        if (keys.confirm || (frame.click && (stationConfirmed || winHover || goHover))) {
+        if (!presetClicked && (keys.confirm || (frame.click && (stationConfirmed || winHover || goHover)))) {
+            if (museumLocked) {
+                this.museumLockFlash = 1.8;
+                this.emitSound("back");
+                return { type: "none" };
+            }
             this.emitSound("start");
             return {
                 type: "jump",
-                roomIndex: CHAPTERS[this.chapterSelected].roomIndex,
-                route: CHAPTERS[this.chapterSelected].route,
+                roomIndex: activeEntry.roomIndex,
+                route: activeEntry.route,
+                gatePreset: isGateHub ? this.gatePreviewPreset : undefined,
             };
         }
         return { type: "none" };
