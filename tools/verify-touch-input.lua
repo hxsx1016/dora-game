@@ -115,8 +115,10 @@ check("stick moves right without false shot", input.moveX == 1 and input.moveY =
 
 router:injectTouch("began", 2, 860, 260, false)
 input:update()
-check("second finger shoots while stick stays right", input.moveX == 1 and input.fire.pressed and input.mx > 500)
+check("second finger aims on touch-down without premature blind shot", input.moveX == 1 and not input.fire.pressed and input.mx > 500)
 router:injectTouch("ended", 2, 860, 260, false)
+input:update()
+check("second finger shoots on release while stick stays right", input.moveX == 1 and input.fire.pressed and input.mx > 500)
 router:injectTouch("ended", 1, 208, 195, false)
 input:update()
 check("releasing fingers zeroes stick", input.moveX == 0 and input.moveY == 0)

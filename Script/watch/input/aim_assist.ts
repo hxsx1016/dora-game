@@ -14,6 +14,8 @@ export interface AimTargetCandidate {
     sy: number;
     /** 盾兵标记（有效持盾时瞄准点自动抬高至盾顶上方） */
     shield: boolean;
+    /** 枪口到目标之间是否被实体墙体/掩体遮挡（灯纹穿掩体时为 false） */
+    occluded?: boolean;
 }
 
 const DEFAULT_CONE_HALF_ANGLE_RAD = (26 * Math.PI) / 180;
@@ -52,7 +54,7 @@ export function collectAimTargets(
         const aimWorldY = e.y + e.h * (isShield ? 0.88 : 0.60);
         const pt = projectAimPoint(p, cam, e.x, aimWorldY, e.depth ?? 0);
         if (pt.x >= -64 && pt.x <= stageW + 64 && pt.y >= -48 && pt.y <= stageH + 48) {
-            out.push({ sx: pt.x, sy: pt.y, shield: isShield });
+            out.push({ sx: pt.x, sy: pt.y, shield: isShield, occluded: !p.isEnemyLineClear(i) });
         }
     }
     return out;
@@ -69,15 +71,18 @@ export function snapPointAim(
     if (!enabled || targets.length === 0 || maxSnapPx <= 0) {
         return { x: stageX, y: stageY };
     }
-    let bestDist = maxSnapPx;
+    let bestScore = maxSnapPx;
     let bestX = stageX;
     let bestY = stageY;
     let i = 0;
     for (i = 0; i < targets.length; i++) {
         const e = targets[i];
         const d = hypot(e.sx - stageX, e.sy - stageY);
-        if (d < bestDist) {
-            bestDist = d;
+        if (d > maxSnapPx) continue;
+        // 优先吸附无遮挡目标（有遮挡时仅在更贴近指针时才吸附）
+        const score = d + (e.occluded === true ? maxSnapPx * 0.45 : 0);
+        if (score < bestScore) {
+            bestScore = score;
             bestX = e.sx;
             bestY = e.sy;
         }
@@ -123,7 +128,7 @@ export function snapConeAim(
         while (diff < -Math.PI) diff += Math.PI * 2;
         const absDiff = Math.abs(diff);
         if (absDiff <= halfAngleRad) {
-            const score = absDiff * 420 + dist * 0.25;
+            const score = absDiff * 420 + dist * 0.25 + (e.occluded === true ? 220 : 0);
             if (score < bestScore) {
                 bestScore = score;
                 bestTarget = e;
@@ -140,7 +145,7 @@ export function snapConeAim(
     return { x: baseX, y: baseY };
 }
 
-/** 触屏点按「开火」大钮时的智能锁敌目标（未开启磁吸或无可见敌人时沿朝向平射）。 */
+/** 触屏点按「开火」大钮时的智能锁敌目标（朝向优先 + 避开墙体遮挡；无可见敌人时沿朝向平射）。 */
 export function pickSmartFireTarget(
     originX: number,
     originY: number,
@@ -152,9 +157,11 @@ export function pickSmartFireTarget(
     aimAssist: boolean,
     fallback?: { x: number; y: number },
 ): { x: number; y: number } {
+    const dir = facing < 0 ? -1 : 1;
+    const sc = Math.max(0.25, uiScale);
     if (aimAssist && targets.length > 0) {
-        let bestDist = 1e9;
-        let bestX = originX + facing * 220;
+        let bestScore = 1e9;
+        let bestX = originX + dir * 220 * sc;
         let bestY = originY;
         let i = 0;
         for (i = 0; i < targets.length; i++) {
@@ -162,14 +169,20 @@ export function pickSmartFireTarget(
             if (e.sx < -32 || e.sx > stageW + 32 || e.sy < -32 || e.sy > stageH + 32) {
                 continue;
             }
-            const d = hypot(e.sx - originX, e.sy - originY);
-            if (d < bestDist) {
-                bestDist = d;
+            const dx = e.sx - originX;
+            const d = hypot(dx, e.sy - originY);
+            const inFront = dx * dir >= -24 * sc;
+            const behindPenalty = inFront ? 0 : 280 * sc;
+            const occludePenalty = e.occluded === true ? 920 * sc : 0;
+            const score = d + behindPenalty + occludePenalty;
+            if (score < bestScore) {
+                bestScore = score;
                 bestX = e.sx;
                 bestY = e.sy;
             }
         }
-        if (bestDist < 1e8) {
+        // 仅当存在至少一名无遮挡目标，或唯一可见目标离得足够近时才自动锁敌
+        if (bestScore < 900 * sc) {
             return {
                 x: clamp(bestX, 12, Math.max(24, stageW - 12)),
                 y: clamp(bestY, 12, Math.max(24, stageH - 12)),
@@ -179,8 +192,7 @@ export function pickSmartFireTarget(
     if (fallback !== undefined) {
         return fallback;
     }
-    const dir = facing < 0 ? -1 : 1;
-    const reach = 240 * Math.max(0.25, uiScale);
+    const reach = 240 * sc;
     return {
         x: clamp(originX + dir * reach, 16, Math.max(32, stageW - 16)),
         y: clamp(originY, 16, Math.max(32, stageH - 16)),

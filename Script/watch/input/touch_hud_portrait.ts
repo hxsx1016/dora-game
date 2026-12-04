@@ -202,13 +202,20 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         const ps = Math.max(0.25, vp.portraitScale);
         const deckH = vp.deckH / ps;
         const u = geom.unitPortrait * sc;
-        const rightX = ovW - safeR - Math.round(68 * u);
-        const bottomY = Math.max(safeB + Math.round(70 * u), deckH * 0.40);
-        const postY = Math.min(deckH - 26, geom.stickDefaultY + geom.stickMaxR + Math.round(42 * u));
-        const bottleCancelCenter = { x: rightX - Math.round(14 * u), y: bottomY + Math.round(10 * u), r: Math.round(34 * u) };
+        const rightX = ovW - safeR - Math.round(64 * u);
+        const bottomY = Math.max(safeB + Math.round(68 * u), deckH * 0.36);
+        // 取消圈固定在下屏顶部中偏左，彻底避开投瓶钮向右上拖拽的自然路径
+        const bottleCancelCenter = {
+            x: Math.round(ovW * 0.44),
+            y: Math.min(deckH - Math.round(34 * u), bottomY + Math.round(112 * u)),
+            r: Math.round(32 * u),
+        };
 
         const peacefulRoom = p.room.key === "museum" || p.room.key === "tower";
         const gateWait = isPlayMode && p.phase === "gate-wait";
+        const inLowCeiling = p.isUnderLowCeiling()
+            || (p.room.arch.h > 0 && p.player.x >= p.room.arch.x0 - 10 && p.player.x <= p.room.arch.x1 + 10 && p.player.y <= p.room.arch.y + p.room.arch.h);
+        const fireVis = router.getFireStickVisual();
 
         if (gateWait) {
             buttons.push({
@@ -225,36 +232,32 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 dimmed: false,
             });
         } else if (!p.childMode) {
+            // 竖屏与横屏统一双手分工：左手仅负责移动摇杆，右手内弧承载掩体/翻滚/开火/交互
             if (!peacefulRoom) {
-                const cw = Math.round(86 * u);
-                const ch = Math.round(32 * u);
-                buttons.push({
-                    id: "cover",
-                    x: geom.stickDefaultX,
-                    y: postY,
-                    r: 24 * u,
-                    shape: "pill",
-                    toggle: true,
-                    rect: Rect(geom.stickDefaultX - cw * 0.5, postY - ch * 0.5, cw, ch),
-                    label: router.coverToggled ? "离掩体" : "贴掩体",
-                    accent: "cyan",
-                    active: router.coverToggled || p.coverHug,
-                    highlighted: p.coverNear && !router.coverToggled,
-                    progress: 0,
-                    dimmed: !p.coverNear && !router.coverToggled,
-                });
                 buttons.push({
                     id: "fire",
                     x: rightX,
                     y: bottomY + Math.round(8 * u),
                     r: Math.round(36 * u),
-                    label: router.getFireStickVisual().dragging ? "松手射" : "开火",
-                    subLabel: "拖瞄",
+                    label: fireVis.dragging ? (fireVis.cancelHover ? "松手取消" : "松手射") : "开火",
+                    subLabel: fireVis.dragging ? "" : "拖瞄",
                     accent: "rouge",
                     active: router.isButtonHeld("fire"),
                     highlighted: p.reloadPendingEffect !== "",
                     progress: 0,
                     dimmed: p.gripping,
+                });
+                buttons.push({
+                    id: "cover",
+                    x: rightX - Math.round(88 * u),
+                    y: bottomY + Math.round(62 * u),
+                    r: Math.round(25 * u),
+                    label: router.coverToggled ? "离掩" : "掩体",
+                    accent: "cyan",
+                    active: router.coverToggled || p.coverHug,
+                    highlighted: p.coverNear && !router.coverToggled,
+                    progress: 0,
+                    dimmed: !p.coverNear && !router.coverToggled,
                 });
             }
             if (!peacefulRoom || p.phase !== "tower-end") {
@@ -273,7 +276,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             }
             buttons.push({
                 id: "interact",
-                x: rightX - Math.round(10 * u),
+                x: rightX - Math.round(8 * u),
                 y: bottomY + Math.round(88 * u),
                 r: Math.round(30 * u),
                 label: interactMeta.label,
@@ -284,15 +287,20 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 progress: interactMeta.progress,
                 dimmed: !interactMeta.available,
             });
-            if (isPlayMode && p.room.key !== "museum" && p.room.key !== "tower"
+            if (isPlayMode && !peacefulRoom
                 && p.room.campaign?.reloadPuzzle === true
                 && p.reloadPendingEffect === "" && !p.reloadOpen) {
-                const flareY = p.archive.artifactOwned ? (bottomY + Math.round(126 * u)) : (bottomY + Math.round(68 * u));
+                const fw = Math.round(62 * u);
+                const fh = Math.round(30 * u);
+                const fx = rightX - Math.round(92 * u);
+                const fy = Math.min(deckH - Math.round(24 * u), bottomY + Math.round(120 * u));
                 buttons.push({
                     id: "flare",
-                    x: rightX - Math.round(90 * u),
-                    y: flareY,
-                    r: Math.round(25 * u),
+                    x: fx,
+                    y: fy,
+                    r: Math.round(22 * u),
+                    shape: "pill",
+                    rect: Rect(fx - fw * 0.5, fy - fh * 0.5, fw, fh),
                     label: "换弹",
                     accent: "amber",
                     active: false,
@@ -303,11 +311,17 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             }
             if (isPlayMode && p.archive.artifactOwned) {
                 const eq = p.equippedWeapon === "time_shuttler";
+                const aw = Math.round(62 * u);
+                const ah = Math.round(30 * u);
+                const ax = rightX - Math.round(160 * u);
+                const ay = Math.min(deckH - Math.round(24 * u), bottomY + Math.round(120 * u));
                 buttons.push({
                     id: "artifact",
-                    x: rightX - Math.round(90 * u),
-                    y: bottomY + Math.round(68 * u),
-                    r: Math.round(24 * u),
+                    x: ax,
+                    y: ay,
+                    r: Math.round(22 * u),
+                    shape: "pill",
+                    rect: Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah),
                     label: eq ? "收器" : "穿梭",
                     accent: "amber",
                     active: eq,
@@ -317,38 +331,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 });
             }
         } else {
-            const pw = Math.round(68 * u);
-            const ph = Math.round(32 * u);
-            buttons.push({
-                id: "crouch",
-                x: geom.stickDefaultX - Math.round(38 * u),
-                y: postY,
-                r: 22 * u,
-                shape: "pill",
-                toggle: true,
-                rect: Rect(geom.stickDefaultX - Math.round(38 * u) - pw * 0.5, postY - ph * 0.5, pw, ph),
-                label: router.crouchToggled ? "起身" : "蹲伏",
-                accent: "emerald",
-                active: router.crouchToggled || p.player.crouch,
-                highlighted: p.scavChase && !p.player.crouch,
-                progress: 0,
-                dimmed: false,
-            });
-            buttons.push({
-                id: "cover",
-                x: geom.stickDefaultX + Math.round(38 * u),
-                y: postY,
-                r: 22 * u,
-                shape: "pill",
-                toggle: true,
-                rect: Rect(geom.stickDefaultX + Math.round(38 * u) - pw * 0.5, postY - ph * 0.5, pw, ph),
-                label: router.slowToggled ? "常步" : "轻步",
-                accent: "silk",
-                active: router.slowToggled,
-                highlighted: false,
-                progress: 0,
-                dimmed: false,
-            });
+            // 小满线竖屏：同样把蹲伏与轻步归入右手弧，左手摇杆全程免松手
             buttons.push({
                 id: "jump",
                 x: rightX,
@@ -359,7 +342,38 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 active: router.isButtonHeld("jump"),
                 highlighted: false,
                 progress: 0,
-                dimmed: p.gripping,
+                dimmed: p.gripping || inLowCeiling,
+            });
+            buttons.push({
+                id: "crouch",
+                x: rightX - Math.round(82 * u),
+                y: bottomY - Math.round(14 * u),
+                r: Math.round(27 * u),
+                label: router.crouchToggled ? "起身" : "蹲伏",
+                accent: "emerald",
+                active: router.crouchToggled || p.player.crouch,
+                highlighted: (p.scavChase && !p.player.crouch) || (router.crouchToggled && !inLowCeiling),
+                progress: 0,
+                dimmed: false,
+            });
+            const sw = Math.round(60 * u);
+            const sh = Math.round(30 * u);
+            const sx = rightX - Math.round(148 * u);
+            const sy = bottomY - Math.round(14 * u);
+            buttons.push({
+                id: "cover",
+                x: sx,
+                y: sy,
+                r: Math.round(22 * u),
+                shape: "pill",
+                toggle: true,
+                rect: Rect(sx - sw * 0.5, sy - sh * 0.5, sw, sh),
+                label: router.slowToggled ? "常步" : "轻步",
+                accent: "silk",
+                active: router.slowToggled,
+                highlighted: false,
+                progress: 0,
+                dimmed: false,
             });
             buttons.push({
                 id: "interact",
@@ -378,8 +392,8 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
                 buttons.push({
                     id: "bottle",
                     x: rightX - Math.round(86 * u),
-                    y: bottomY + Math.round(46 * u),
-                    r: Math.round(32 * u),
+                    y: bottomY + Math.round(58 * u),
+                    r: Math.round(31 * u),
                     label: "投瓶",
                     subLabel: "拖瞄",
                     accent: "amber",

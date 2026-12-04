@@ -301,6 +301,9 @@ export class TouchControls {
         const stickZoneMaxY = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110);
 
         let bottleCancelCenter = { x: ovW - safeR - 106 * sc, y: safeB + 124 * sc, r: 44 * sc };
+        let fireCancelCenter = isPortrait
+            ? { x: ovW * 0.5, y: Math.max(safeB + 40 * sc, deckHOv - 38 * sc), r: 34 * sc }
+            : { x: ovW - safeR - 278 * sc, y: safeB + 236 * sc, r: 38 * sc };
 
         // A. 顶部快捷条
         if (overlayActive) {
@@ -470,6 +473,9 @@ export class TouchControls {
                 const rightX = ovW - safeR - 92 * sc;
                 const bottomY = safeB + 110 * sc;
                 bottleCancelCenter = { x: rightX - 186 * sc, y: bottomY + 126 * sc, r: 42 * sc };
+                fireCancelCenter = { x: rightX - 196 * sc, y: bottomY + 136 * sc, r: 38 * sc };
+                const fireVis = router.getFireStickVisual();
+                const inLowCeiling = isInLowArch(p);
 
                 if (gateWait) {
                     buttons.push({
@@ -491,9 +497,9 @@ export class TouchControls {
                             id: "fire",
                             x: rightX,
                             y: bottomY + 12 * sc,
-                            r: 45 * sc,
-                            label: router.getFireStickVisual().dragging ? "松手射" : "开火",
-                            subLabel: "拖瞄",
+                            r: 44 * sc,
+                            label: fireVis.dragging ? (fireVis.cancelHover ? "松手取消" : "松手射") : "开火",
+                            subLabel: fireVis.dragging ? "" : "拖瞄",
                             accent: "rouge",
                             active: router.isButtonHeld("fire"),
                             highlighted: p.reloadPendingEffect !== "",
@@ -504,9 +510,9 @@ export class TouchControls {
                     if (!peacefulRoom || p.phase !== "tower-end") {
                         buttons.push({
                             id: "jump",
-                            x: peacefulRoom ? rightX : (rightX - 116 * sc),
-                            y: peacefulRoom ? (bottomY + 10 * sc) : (bottomY - 8 * sc),
-                            r: 34 * sc,
+                            x: peacefulRoom ? rightX : (rightX - 118 * sc),
+                            y: peacefulRoom ? (bottomY + 10 * sc) : (bottomY - 12 * sc),
+                            r: 33 * sc,
                             label: nearLedge ? "翻越" : (peacefulRoom ? "跳跃" : "翻滚"),
                             accent: "cyan",
                             active: router.isButtonHeld("jump"),
@@ -518,9 +524,9 @@ export class TouchControls {
                     if (!peacefulRoom) {
                         buttons.push({
                             id: "cover",
-                            x: rightX - 120 * sc,
-                            y: bottomY + 94 * sc,
-                            r: 32 * sc,
+                            x: rightX - 122 * sc,
+                            y: bottomY + 92 * sc,
+                            r: 31 * sc,
                             label: router.coverToggled ? "离掩" : "掩体",
                             accent: "cyan",
                             active: router.coverToggled,
@@ -531,8 +537,8 @@ export class TouchControls {
                     }
                     buttons.push({
                         id: "interact",
-                        x: rightX - 10 * sc,
-                        y: bottomY + 122 * sc,
+                        x: rightX - 8 * sc,
+                        y: bottomY + 126 * sc,
                         r: 36 * sc,
                         label: interactMeta.label,
                         subLabel: interactMeta.subLabel,
@@ -547,7 +553,7 @@ export class TouchControls {
                         buttons.push({
                             id: "flare",
                             x: rightX - 208 * sc,
-                            y: bottomY + 18 * sc,
+                            y: bottomY + 10 * sc,
                             r: 28 * sc,
                             label: "换弹",
                             accent: "amber",
@@ -559,11 +565,17 @@ export class TouchControls {
                     }
                     if (isPlayMode && p.archive.artifactOwned) {
                         const eq = p.equippedWeapon === "time_shuttler";
+                        const aw = 68 * sc;
+                        const ah = 34 * sc;
+                        const ax = rightX - 206 * sc;
+                        const ay = bottomY + 92 * sc;
                         buttons.push({
                             id: "artifact",
-                            x: rightX - 112 * sc,
-                            y: bottomY + 184 * sc,
-                            r: 27 * sc,
+                            x: ax,
+                            y: ay,
+                            r: 24 * sc,
+                            shape: "pill",
+                            rect: Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah),
                             label: eq ? "收器" : "穿梭",
                             accent: "amber",
                             active: eq,
@@ -583,24 +595,24 @@ export class TouchControls {
                         active: router.isButtonHeld("jump"),
                         highlighted: false,
                         progress: 0,
-                        dimmed: p.gripping,
+                        dimmed: p.gripping || inLowCeiling,
                     });
                     buttons.push({
                         id: "crouch",
-                        x: rightX - 106 * sc,
-                        y: bottomY - 6 * sc,
+                        x: rightX - 110 * sc,
+                        y: bottomY - 8 * sc,
                         r: 34 * sc,
                         label: router.crouchToggled ? "起身" : "蹲伏",
                         accent: "emerald",
                         active: router.crouchToggled || p.player.crouch,
-                        highlighted: p.scavChase && !p.player.crouch,
+                        highlighted: (p.scavChase && !p.player.crouch) || (router.crouchToggled && !inLowCeiling),
                         progress: 0,
                         dimmed: false,
                     });
                     buttons.push({
                         id: "cover",
-                        x: rightX - 196 * sc,
-                        y: bottomY - 16 * sc,
+                        x: rightX - 202 * sc,
+                        y: bottomY - 14 * sc,
                         r: 29 * sc,
                         label: router.slowToggled ? "常步" : "轻步",
                         accent: "silk",
@@ -611,8 +623,8 @@ export class TouchControls {
                     });
                     buttons.push({
                         id: "interact",
-                        x: rightX - 12 * sc,
-                        y: bottomY + 114 * sc,
+                        x: rightX - 10 * sc,
+                        y: bottomY + 118 * sc,
                         r: 36 * sc,
                         label: interactMeta.label,
                         subLabel: interactMeta.subLabel,
@@ -625,7 +637,7 @@ export class TouchControls {
                     if (canBottleAim) {
                         buttons.push({
                             id: "bottle",
-                            x: rightX - 114 * sc,
+                            x: rightX - 116 * sc,
                             y: bottomY + 98 * sc,
                             r: 38 * sc,
                             label: "投瓶",
@@ -688,6 +700,7 @@ export class TouchControls {
             buttons,
             rectZones,
             bottleCancelCenter,
+            fireCancelCenter,
         };
 
         this.lastContext = ctx;
@@ -761,11 +774,13 @@ export class TouchControls {
         this.drawButtons(router, ctx, baseAlpha);
 
         const bottleDrag = router.getBottleDragVisual();
-        if (bottleDrag.active) {
-            const cx = bottleDrag.cancelX;
-            const cy = bottleDrag.cancelY;
-            const cr = bottleDrag.cancelR;
-            const hot = bottleDrag.cancelHover;
+        const fireDrag = router.getFireStickVisual();
+        const showCancel = bottleDrag.active || fireDrag.dragging || fireDrag.stageAiming;
+        if (showCancel) {
+            const cx = bottleDrag.active ? bottleDrag.cancelX : fireDrag.cancelX;
+            const cy = bottleDrag.active ? bottleDrag.cancelY : fireDrag.cancelY;
+            const cr = bottleDrag.active ? bottleDrag.cancelR : fireDrag.cancelR;
+            const hot = bottleDrag.active ? bottleDrag.cancelHover : fireDrag.cancelHover;
             fillCirclePoly(
                 this.padDraw,
                 cx,
@@ -809,16 +824,17 @@ export class TouchControls {
             this.padInkDraw.drawDot(Vec2(stick.originX, stick.originY - dOff), 2.1, toColor(PALETTE.cyan, 155 * stickAlpha));
             this.padInkDraw.drawDot(Vec2(stick.originX - dOff, stick.originY), 2.1, toColor(PALETTE.silkLine, 145 * stickAlpha));
             this.padInkDraw.drawDot(Vec2(stick.originX + dOff, stick.originY), 2.1, toColor(PALETTE.silkLine, 145 * stickAlpha));
-        } else if (ctx.childMode) {
+        }
+        if (ctx.childMode) {
             drawRingArc(
                 this.padInkDraw,
                 stick.originX,
                 stick.originY,
-                stick.radius * 0.56,
+                stick.radius * 0.64,
                 0,
                 TWO_PI,
-                0.9,
-                toColor(stick.slowZone ? PALETTE.emerald : PALETTE.silkDim, (stick.slowZone ? 210 : 95) * stickAlpha),
+                0.95,
+                toColor(stick.slowZone ? PALETTE.emerald : PALETTE.silkDim, (stick.slowZone ? 220 : 105) * stickAlpha),
                 20,
             );
         }

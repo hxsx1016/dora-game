@@ -1967,6 +1967,44 @@ export class Play {
         this.syncStory();
     }
 
+    /** 判定当前枪口到第 index 名存活敌兵之间是否无实体掩体阻挡（灯纹上势时穿掩体视为畅通）。 */
+    isEnemyLineClear(index: number): boolean {
+        const e = this.enemies[index];
+        if (e === undefined || !e.alive) {
+            return false;
+        }
+        if (this.reloadPendingEffect === "light") {
+            return true;
+        }
+        const a = this.player;
+        const ox = a.x + (e.x >= a.x ? 8 : -8);
+        const muzzleY = a.y + a.h * 0.72;
+        const oy = muzzleY + a.depth * DEPTH_Y_SCALE;
+        const isShield = e.kind === "shield" && (e.shieldHp ?? 0) > 0;
+        const tx = e.x;
+        const tyWorld = e.y + e.h * (isShield ? 0.88 : 0.60);
+        const targetDepth = e.depth ?? 0;
+        const ty = tyWorld + targetDepth * DEPTH_Y_SCALE;
+        const dx = tx - ox;
+        const dy = ty - oy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 1) {
+            return true;
+        }
+        const ndx = dx / dist;
+        const ndy = dy / dist;
+        const dDepth = (targetDepth - a.depth) / dist;
+        const solid = this.raycastSolid({
+            x: ox,
+            y: muzzleY,
+            dx: ndx,
+            dy: ndy - dDepth * DEPTH_Y_SCALE,
+            depth: a.depth,
+            dDepth,
+        });
+        return solid.t < 0 || solid.t >= dist - 8;
+    }
+
     /** 当前是否处于必须蹲伏的实体矮顶（拱门、空村暗渠、森林树根洞等）下方。 */
     isUnderLowCeiling(): boolean {
         return this.childMode && this.needsCrouch(this.player);
