@@ -1,11 +1,12 @@
 /**
- * 《向西守望》纯手柄输入驱动内核（仅安卓掌机与 Web 目标引入）。
+ * 《向西守望》手柄输入驱动内核（Android 通用、掌机与 Web 目标引入）。
  *
- * 注意：Windows 与 Android 手机/平板发行包不引入、不打包本模块。
+ * 注意：Windows 纯键鼠发行包不引入、不打包本模块。
  */
 
 import { AxisName, ButtonName, Controller, Node, Size, Vec2 } from "Dora";
 import { AimTargetCandidate, snapConeAim } from "Script/watch/input/aim_assist";
+import { nextInputEventSeq } from "Script/watch/input/input_seq";
 import {
     ControlSettings,
     GamepadLayout,
@@ -59,7 +60,14 @@ export interface GamepadRawState {
 }
 
 export interface GamepadSnapshot {
+    /** 本帧是否存在新的有效手柄交互意图（按键/扳机边沿或摇杆主动推离/摆动），静态微漂移不触发。 */
     hadGamepadInput: boolean;
+    /** 本帧手柄是否存在持续电平（任意按键按住或摇杆在死区外），仅作诊断/输入维持参考。 */
+    hadGamepadHeld: boolean;
+    /** 本帧手柄离散动作（按键按下 / 扳机越过按压阈值）单调序号，0 表示无。 */
+    gamepadActionSeq: number;
+    /** 本帧手柄摇杆主动推离静止区或显著摆动的单调序号，0 表示无。 */
+    gamepadMotionSeq: number;
     anyButtonPressed: boolean;
     moveX: number;
     moveY: number;
@@ -108,6 +116,9 @@ const MENU_REPEAT_INITIAL = 0.38;
 const MENU_REPEAT_INTERVAL = 0.13;
 const TRIGGER_PRESS_THRESHOLD = 0.35;
 const TRIGGER_RELEASE_THRESHOLD = 0.20;
+const STICK_SWITCH_MIN_THRESHOLD = 0.35;
+const STICK_SWITCH_DEADZONE_MARGIN = 0.15;
+const STICK_SWITCH_DELTA_THRESHOLD = 0.12;
 const RETRY_HOLD_SEC = 0.55;
 const BOTTLE_AIM_SPEED_UI = 460;
 
@@ -215,7 +226,20 @@ export class GamepadRouter {
     private prevStart = false;
     private ltPressed = false;
     private rtPressed = false;
+    private prevLtPressed = false;
     private prevRtPressed = false;
+
+    // 摇杆意图切换基线（过滤静态微漂移，仅在主动推过激活阈值或显著摆动时切入手柄模式）
+    private stickBaselineInited = false;
+    private prevLeftStickActive = false;
+    private prevRightStickActive = false;
+    private prevLeftX = 0;
+    private prevLeftY = 0;
+    private prevRightX = 0;
+    private prevRightY = 0;
+    private lastAxisCallbackValues: Record<string, number> = {};
+    private pendingActionSeq = 0;
+    private pendingMotionSeq = 0;
 
     private chordLocked = false;
     private backHoldSec = 0;
@@ -261,11 +285,24 @@ export class GamepadRouter {
         n.onButtonDown((controllerId: number, buttonName: ButtonName) => {
             this.activeControllerId = controllerId;
             this.latchedButtons[buttonName] = true;
+            this.pendingActionSeq = nextInputEventSeq();
         });
 
-        n.onAxis((controllerId: number, _axisName: AxisName, value: number) => {
-            if (Math.abs(value) > 0.35) {
+        n.onAxis((controllerId: number, axisName: AxisName, value: number) => {
+            const key = `${controllerId}:${axisName as unknown as string}`;
+            const prev = this.lastAxisCallbackValues[key];
+            this.lastAxisCallbackValues[key] = value;
+            if (Math.abs(value) > STICK_SWITCH_MIN_THRESHOLD) {
                 this.activeControllerId = controllerId;
+            }
+            if (prev === undefined) {
+                return;
+            }
+            const crossedUp = Math.abs(value) >= STICK_SWITCH_MIN_THRESHOLD && Math.abs(prev) < STICK_SWITCH_MIN_THRESHOLD;
+            const movedSignificantly = Math.abs(value) >= STICK_SWITCH_MIN_THRESHOLD
+                && Math.abs(value - prev) >= STICK_SWITCH_DELTA_THRESHOLD;
+            if (crossedUp || movedSignificantly) {
+                this.pendingMotionSeq = nextInputEventSeq();
             }
         });
 
@@ -320,6 +357,8 @@ export class GamepadRouter {
 
     clearTransient(): void {
         this.latchedButtons = {};
+        this.pendingActionSeq = 0;
+        this.pendingMotionSeq = 0;
         this.backHoldSec = 0;
         this.backRetryFired = false;
         this.chordLocked = false;
@@ -455,19 +494,67 @@ export class GamepadRouter {
         const rbPressed = raw.rb && !this.prevRb;
         const lsPressed = raw.ls && !this.prevLs;
         const rsPressed = raw.rs && !this.prevRs;
+        const backPressed = raw.back && !this.prevBack;
         const startPressed = raw.start && !this.prevStart;
+        const ltEdge = ltNow && !this.prevLtPressed;
         const rtEdge = rtNow && !this.prevRtPressed;
 
         const dzL = this.settings.deadzoneLeft;
         const dzR = this.settings.deadzoneRight;
         const lMag = hypot(raw.leftX, raw.leftY);
         const rMag = hypot(raw.rightX, raw.rightY);
-        const hadGamepadInput = raw.a || raw.b || raw.x || raw.y
+        const hadGamepadHeld = raw.a || raw.b || raw.x || raw.y
             || raw.up || raw.down || raw.left || raw.right
             || raw.lb || raw.rb || raw.ls || raw.rs
             || raw.back || raw.start
             || ltNow || rtNow || lMag > dzL || rMag > dzR;
         const anyButtonPressed = aPressed || bPressed || xPressed || yPressed || startPressed || lbPressed || rbPressed;
+        const anyActionEdge = anyButtonPressed || upPressed || downPressed || leftPressed || rightPressed
+            || lsPressed || rsPressed || backPressed || ltEdge || rtEdge;
+
+        const stickSwitchL = Math.max(dzL + STICK_SWITCH_DEADZONE_MARGIN, STICK_SWITCH_MIN_THRESHOLD);
+        const stickSwitchR = Math.max(dzR + STICK_SWITCH_DEADZONE_MARGIN, STICK_SWITCH_MIN_THRESHOLD);
+        const leftStickActive = lMag >= stickSwitchL;
+        const rightStickActive = rMag >= stickSwitchR;
+
+        let stickIntent = false;
+        if (!this.stickBaselineInited && this.simState === undefined) {
+            // 真机首帧以当前静止读数建立基线，避免已连接手柄存在静态漂移时一开机就抢切手柄模式
+            this.stickBaselineInited = true;
+            this.prevLeftStickActive = leftStickActive;
+            this.prevRightStickActive = rightStickActive;
+            this.prevLeftX = raw.leftX;
+            this.prevLeftY = raw.leftY;
+            this.prevRightX = raw.rightX;
+            this.prevRightY = raw.rightY;
+        } else {
+            this.stickBaselineInited = true;
+            const leftDelta = hypot(raw.leftX - this.prevLeftX, raw.leftY - this.prevLeftY);
+            const rightDelta = hypot(raw.rightX - this.prevRightX, raw.rightY - this.prevRightY);
+            const leftIntent = leftStickActive
+                && (!this.prevLeftStickActive || leftDelta >= STICK_SWITCH_DELTA_THRESHOLD);
+            const rightIntent = rightStickActive
+                && (!this.prevRightStickActive || rightDelta >= STICK_SWITCH_DELTA_THRESHOLD);
+            stickIntent = leftIntent || rightIntent;
+            this.prevLeftStickActive = leftStickActive;
+            this.prevRightStickActive = rightStickActive;
+            this.prevLeftX = raw.leftX;
+            this.prevLeftY = raw.leftY;
+            this.prevRightX = raw.rightX;
+            this.prevRightY = raw.rightY;
+        }
+
+        let gamepadActionSeq = this.pendingActionSeq;
+        let gamepadMotionSeq = this.pendingMotionSeq;
+        this.pendingActionSeq = 0;
+        this.pendingMotionSeq = 0;
+        if (anyActionEdge && gamepadActionSeq === 0) {
+            gamepadActionSeq = nextInputEventSeq();
+        }
+        if (stickIntent && gamepadMotionSeq === 0) {
+            gamepadMotionSeq = nextInputEventSeq();
+        }
+        const hadGamepadInput = gamepadActionSeq > 0 || gamepadMotionSeq > 0;
 
         // 1. 避让 Dora Go 移动端客户端「Back + Start」退出组合键
         let pausePressed = false;
@@ -761,10 +848,14 @@ export class GamepadRouter {
         this.prevRs = raw.rs;
         this.prevBack = raw.back;
         this.prevStart = raw.start;
+        this.prevLtPressed = ltNow;
         this.prevRtPressed = rtNow;
 
         return {
             hadGamepadInput,
+            hadGamepadHeld,
+            gamepadActionSeq,
+            gamepadMotionSeq,
             anyButtonPressed,
             moveX,
             moveY,

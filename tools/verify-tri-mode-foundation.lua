@@ -1,0 +1,263 @@
+-- 三模热切底层基础设施回归验收（Dora SSR 无头真跑）：
+-- 覆盖：
+-- 1. input_seq 单调递增事件序号；
+-- 2. tri_mode_arbiter Last-Active-Wins（6 条有向切换、离散动作压制同帧连续运动、粘滞保持、手动锁模、长按 R 与蹲伏切换）；
+-- 3. kbm_core 三模模式（onMouseMove 20px 防误碰阈值、视口缩屏零误切、真实点击/滚轮序号、系统键白名单屏蔽）；
+-- 4. gamepad_core 防漂移抢占（静态漂移零误切、推离静止区与显著摆动触发、按键与扳机边沿序号）；
+-- 5. target.ts Android/iOS 横竖屏统一默认映射。
+
+local Dora = require("Dora")
+local Content = Dora.Content
+local Path = Dora.Path
+do
+	local src = debug.getinfo(1, "S").source or ""
+	src = src:gsub("^@", "")
+	local toolsDir = Path:getPath(src)
+	local repoRoot = Path:getPath(toolsDir)
+	if repoRoot ~= "" and Content:exist(Path(repoRoot, "init.lua")) then
+		Content:insertSearchPath(1, repoRoot)
+		Content:insertSearchPath(2, Path(repoRoot, "Script"))
+		Content:insertSearchPath(3, Path(repoRoot, "Script", "Lib"))
+	end
+end
+
+local new = require("lualib_bundle").__TS__New
+local inputSeq = require("Script.watch.input.input_seq")
+local arbiter = require("Script.watch.input.tri_mode_arbiter")
+local KbmPoller = require("Script.watch.input.kbm_core").KbmPoller
+local GamepadRouter = require("Script.watch.input.gamepad_core").GamepadRouter
+local targetMod = require("Script.watch.target")
+local platform = require("Script.watch.platform")
+
+local pass, fail = 0, 0
+local function check(tag, cond, detail)
+	if cond then
+		pass = pass + 1
+		print(string.format("PASS tri-base: %-54s %s", tag, detail or ""))
+	else
+		fail = fail + 1
+		print(string.format("FAIL tri-base: %-54s %s", tag, detail or ""))
+	end
+end
+
+-- ============================================================================
+-- 1. input_seq 单调序号
+-- ============================================================================
+do
+	inputSeq.resetInputEventSeq()
+	local s1 = inputSeq.nextInputEventSeq()
+	local s2 = inputSeq.nextInputEventSeq()
+	local s3 = inputSeq.nextInputEventSeq()
+	check("input_seq strictly monotonic", s1 == 1 and s2 == 2 and s3 == 3 and inputSeq.currentInputEventSeq() == 3)
+end
+
+-- ============================================================================
+-- 2. tri_mode_arbiter: Last-Active-Wins + 6 条有向边 + 离散压连续 + 粘滞 + 锁模
+-- ============================================================================
+do
+	local tri = { "kbm", "touch", "gamepad" }
+	local function step(pref, cur, ka, km, ta, ga, gm)
+		return arbiter.arbitrateInputMode({
+			modePref = pref,
+			currentMode = cur,
+			supportedModes = tri,
+			kbmActionSeq = ka or 0,
+			kbmMotionSeq = km or 0,
+			touchActionSeq = ta or 0,
+			gamepadActionSeq = ga or 0,
+			gamepadMotionSeq = gm or 0,
+		})
+	end
+
+	-- 6 条有向切换边
+	local r1 = step("auto", "kbm", 0, 0, 10, 0, 0)
+	check("arbiter: kbm -> touch", r1.nextMode == "touch" and r1.switched)
+	local r2 = step("auto", "touch", 0, 0, 0, 11, 0)
+	check("arbiter: touch -> gamepad", r2.nextMode == "gamepad" and r2.switched)
+	local r3 = step("auto", "gamepad", 0, 0, 12, 0, 0)
+	check("arbiter: gamepad -> touch (UI/screen tap)", r3.nextMode == "touch" and r3.switched)
+	local r4 = step("auto", "touch", 13, 0, 0, 0, 0)
+	check("arbiter: touch -> kbm", r4.nextMode == "kbm" and r4.switched)
+	local r5 = step("auto", "kbm", 0, 0, 0, 0, 14)
+	check("arbiter: kbm -> gamepad (stick intent)", r5.nextMode == "gamepad" and r5.switched)
+	local r6 = step("auto", "gamepad", 0, 15, 0, 0, 0)
+	check("arbiter: gamepad -> kbm (mouse intent move)", r6.nextMode == "kbm" and r6.switched)
+
+	-- 同帧冲突：离散动作严格压制连续运动（即使连续运动 seq 更大）
+	local rDiscreteOverMotion = step("auto", "kbm", 0, 99, 20, 0, 98)
+	check("arbiter: discrete touch beats same-frame motion", rDiscreteOverMotion.nextMode == "touch")
+
+	-- 同帧多离散动作：最后触发（seq 更大）胜出
+	local rLastWins = step("auto", "touch", 30, 0, 25, 42, 0)
+	check("arbiter: highest discrete seq wins (Last-Active-Wins)", rLastWins.nextMode == "gamepad")
+
+	-- 同帧仅连续运动：最后触发胜出
+	local rMotionWins = step("auto", "touch", 0, 51, 0, 0, 49)
+	check("arbiter: highest motion seq wins when no discrete", rMotionWins.nextMode == "kbm")
+
+	-- 无输入粘滞
+	local rSticky = step("auto", "gamepad", 0, 0, 0, 0, 0)
+	check("arbiter: sticky when idle", rSticky.nextMode == "gamepad" and not rSticky.switched and rSticky.winningSource == nil)
+
+	-- 手动锁定偏好覆盖自动触发
+	local rLocked = step("touch", "kbm", 100, 101, 0, 102, 103)
+	check("arbiter: manual modePref lock overrides auto triggers", rLocked.nextMode == "touch" and rLocked.switched)
+
+	-- KbmAssistState：蹲伏切换与 0.65s 长按 R 防误触
+	local assist = new(arbiter.KbmAssistState)
+	check("assist: crouchToggle toggles on press", assist:stepCrouch(true, true, false, true) == true)
+	check("assist: crouchToggle holds after key release", assist:stepCrouch(false, false, false, true) == true)
+	check("assist: crouchToggle auto-stands on jump", assist:stepCrouch(false, false, true, true) == false)
+
+	local retrySum = false
+	local midProgress = 0
+	for i = 1, 20 do
+		local res = assist:stepRetryHold(true, 0.02)
+		if i == 15 then midProgress = res.progress end
+		if res.triggered then retrySum = true end
+	end
+	check("assist: retry hold 0.40s shows progress without firing", (not retrySum) and midProgress > 0.2 and midProgress < 0.9)
+	local fired = false
+	for _ = 1, 20 do
+		local res = assist:stepRetryHold(true, 0.02)
+		if res.triggered then fired = true end
+	end
+	check("assist: retry hold >= 0.65s fires once", fired)
+	local firedAgain = assist:stepRetryHold(true, 0.05)
+	check("assist: retry hold does not refire while still held", not firedAgain.triggered and firedAgain.progress == 0)
+end
+
+-- ============================================================================
+-- 3. KbmPoller 三模事件源（原生 onMouseMove 阈值、缩屏防误切、系统键过滤、真实点击/滚轮）
+-- ============================================================================
+do
+	inputSeq.resetInputEventSeq()
+	local root = Dora.Node()
+	local kbm = new(KbmPoller)
+	local gestureCount = 0
+	kbm:attach(root, {
+		onFirstUserGesture = function() gestureCount = gestureCount + 1 end,
+		onToggleFullscreen = function() end,
+		onKeyDownEvent = function() end,
+	}, {
+		latchTouchEvents = false,
+		disableIme = false,
+		mouseMoveSwitchPx = 20,
+	})
+
+	local vpLand = platform.computeStageViewport(1280, 720)
+	local vpPort = platform.computeStageViewport(390, 844)
+
+	-- 初始帧无任何键鼠触发
+	local s0 = kbm:sample(vpLand, 1 / 60)
+	check("kbm: idle frame has zero action/motion seq", s0.kbmActionSeq == 0 and s0.kbmMotionSeq == 0 and not s0.mouseMoved and not s0.mouseClicked)
+
+	-- 首次 onMouseMove 建基线 + 5px 微抖不触发切模
+	kbm:injectMouseEvent("move", 400, 300)
+	kbm:injectMouseEvent("move", 405, 300)
+	local sBump = kbm:sample(vpLand, 1 / 60)
+	check("kbm: 5px desk bump does not trigger mouseIntentMoved", not sBump.mouseIntentMoved and not sBump.mouseMoved and sBump.kbmMotionSeq == 0)
+
+	-- 累计超过 20px 触发 mouseIntentMoved + kbmMotionSeq
+	kbm:injectMouseEvent("move", 425, 300)
+	local sMove = kbm:sample(vpLand, 1 / 60)
+	check("kbm: >=20px native mouse move triggers mouseIntentMoved & seq", sMove.mouseIntentMoved and sMove.mouseMoved and sMove.kbmMotionSeq > 0)
+	check("kbm: mouseStageX/Y reflects native onMouseMove coordinates", math.abs(sMove.mouseStageX - 425) < 0.5 and math.abs(sMove.mouseStageY - 300) < 0.5)
+
+	-- 窗口缩放到竖屏绝不误判为鼠标移动
+	local sResize = kbm:sample(vpPort, 1 / 60)
+	check("kbm: viewport resize/rotation never triggers false mouseMoved", not sResize.mouseMoved and not sResize.mouseIntentMoved and sResize.kbmMotionSeq == 0)
+
+	-- 滚轮触发离散 kbmActionSeq
+	kbm:injectMouseEvent("wheel", 0, 1)
+	local sWheel = kbm:sample(vpLand, 1 / 60)
+	check("kbm: mouse wheel triggers mouseWheelMoved & kbmActionSeq", sWheel.mouseWheelMoved and sWheel.mouseWheelY == 1 and sWheel.kbmActionSeq > 0)
+
+	-- 真实鼠标左键/右键点击触发 kbmActionSeq（且同帧按下+抬起不丢击）
+	kbm:injectMouseEvent("began", 500, 360, 1)
+	kbm:injectMouseEvent("ended", 500, 360, 1)
+	local sClick = kbm:sample(vpLand, 1 / 60)
+	check("kbm: real fromMouse left click sets mouseLeftPressed & actionSeq", sClick.mouseLeftPressed and sClick.mouseClicked and sClick.kbmActionSeq > 0)
+	local sClickNext = kbm:sample(vpLand, 1 / 60)
+	check("kbm: deferred single-frame mouse release fires next frame", sClickNext.mouseLeftReleased and not sClickNext.mouseLeft)
+
+	kbm:injectMouseEvent("began", 520, 360, 2)
+	kbm:injectMouseEvent("ended", 520, 360, 2)
+	local sRight = kbm:sample(vpLand, 1 / 60)
+	check("kbm: real fromMouse right click sets mouseRightPressed & actionSeq", sRight.mouseRightPressed and sRight.mouseClicked and sRight.kbmActionSeq > 0)
+
+	-- 系统键（AC Back / CapsLock / VolumeUp）被过滤，不触发切模也不触发首手势
+	local prevGesture = gestureCount
+	root:emit("KeyDown", "AC Back")
+	root:emit("KeyDown", "CapsLock")
+	root:emit("KeyDown", "VolumeUp")
+	local sSys = kbm:sample(vpLand, 1 / 60)
+	check("kbm: Android/OS system keys ignored for mode switch", not sSys.kbPressed and sSys.kbmActionSeq == 0 and gestureCount == prevGesture)
+
+	-- 普通游戏键单帧快按触发 kbPressed + anyKb + kbmActionSeq
+	root:emit("KeyDown", "W")
+	root:emit("KeyUp", "W")
+	local sKey = kbm:sample(vpLand, 1 / 60)
+	check("kbm: single-frame game key tap sets kbPressed, anyKb & actionSeq", sKey.kbPressed and sKey.anyKb and sKey.kbmActionSeq > 0)
+
+	root:cleanup()
+end
+
+-- ============================================================================
+-- 4. GamepadRouter 防静态漂移抢占 + 主动推杆/按键序号
+-- ============================================================================
+do
+	inputSeq.resetInputEventSeq()
+	local root = Dora.Node()
+	local gp = new(GamepadRouter)
+	gp:attach(root)
+
+	-- 轻微静态漂移（0.25，低于 0.35 切换阈值）不触发切换
+	gp:setSimulatedState({ leftX = 0.25, leftY = 0 })
+	local gDriftSmall = gp:consumeSnapshot()
+	check("gamepad: minor stick drift (0.25) does not trigger switch", not gDriftSmall.hadGamepadInput and gDriftSmall.gamepadMotionSeq == 0 and gDriftSmall.gamepadActionSeq == 0)
+
+	-- 主动推杆越过 0.35 触发切换
+	gp:setSimulatedState({ leftX = 0.60, leftY = 0 })
+	local gPush = gp:consumeSnapshot()
+	check("gamepad: active stick push (0.60) triggers gamepadMotionSeq", gPush.hadGamepadInput and gPush.gamepadMotionSeq > 0 and gPush.moveX == 1)
+
+	-- 下一帧维持在恒定 0.60（模拟重度卡死漂移）：不再重复抢切，但 moveX 正常维持
+	local gSteady = gp:consumeSnapshot()
+	check("gamepad: steady held/drifted stick does not re-hijack mode", not gSteady.hadGamepadInput and gSteady.gamepadMotionSeq == 0 and gSteady.hadGamepadHeld and gSteady.moveX == 1)
+
+	-- 显著主动摆动（0.60 -> 0.85, |delta|=0.25 >= 0.12）重新触发切换
+	gp:setSimulatedState({ leftX = 0.85, leftY = 0 })
+	local gWiggle = gp:consumeSnapshot()
+	check("gamepad: active stick delta (>=0.12) triggers gamepadMotionSeq", gWiggle.hadGamepadInput and gWiggle.gamepadMotionSeq > 0)
+
+	-- 按键边沿触发离散 gamepadActionSeq；按住不松不再重复触发
+	gp:setSimulatedState({ leftX = 0.85, a = true })
+	local gBtnDown = gp:consumeSnapshot()
+	check("gamepad: button press edge triggers gamepadActionSeq", gBtnDown.hadGamepadInput and gBtnDown.gamepadActionSeq > 0)
+	local gBtnHold = gp:consumeSnapshot()
+	check("gamepad: sustained held button does not spam actionSeq", not gBtnHold.hadGamepadInput and gBtnHold.gamepadActionSeq == 0 and gBtnHold.hadGamepadHeld)
+
+	-- 扳机越过按压阈值触发离散 gamepadActionSeq
+	gp:setSimulatedState({ rt = 0.6 })
+	local gRt = gp:consumeSnapshot()
+	check("gamepad: trigger press edge triggers gamepadActionSeq", gRt.hadGamepadInput and gRt.gamepadActionSeq > 0)
+
+	gp:setSimulatedState(nil)
+	root:cleanup()
+end
+
+-- ============================================================================
+-- 5. target.ts Android/iOS 横竖屏统一默认映射
+-- ============================================================================
+do
+	check("target: Android landscape 16:9 -> android", targetMod.resolveDefaultTargetForPlatform("Android", 1280, 720) == "android")
+	check("target: Android 3:2 handheld -> android", targetMod.resolveDefaultTargetForPlatform("Android", 1620, 1080) == "android")
+	check("target: Android portrait -> android", targetMod.resolveDefaultTargetForPlatform("Android", 390, 844) == "android")
+	check("target: iOS landscape -> android", targetMod.resolveDefaultTargetForPlatform("iOS", 1194, 834) == "android")
+	check("target: Web -> web", targetMod.resolveDefaultTargetForPlatform("Web", 1280, 720) == "web")
+	check("target: Windows -> windows", targetMod.resolveDefaultTargetForPlatform("Windows", 1280, 720) == "windows")
+end
+
+print(string.format("SUMMARY verify-tri-mode-foundation: pass=%d fail=%d", pass, fail))
+assert(fail == 0, string.format("verify-tri-mode-foundation failed (%d checks)", fail))

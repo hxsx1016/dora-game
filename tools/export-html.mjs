@@ -315,6 +315,8 @@ function collectGameFiles() {
         "Script/watch/platform_mobile.lua",
         "Script/watch/controls_config.lua",
         "Script/watch/input.lua",
+        "Script/watch/input/input_seq.lua",
+        "Script/watch/input/tri_mode_arbiter.lua",
         "Script/watch/input/kbm_core.lua",
         "Script/watch/input/aim_assist.lua",
         "Script/watch/input/gamepad_core.lua",
@@ -575,8 +577,53 @@ function buildIndexHtml(format, version) {
 				try { canvas.focus({ preventScroll: true }); } catch (_) { canvas.focus(); }
 			};
 			canvas.addEventListener("contextmenu", function(e) { e.preventDefault(); });
-			canvas.addEventListener("pointerdown", focusCanvas, { passive: true });
-			canvas.addEventListener("touchstart", focusCanvas, { passive: true });
+			if (typeof window.PointerEvent === "function") {
+				// 捕获期屏蔽移动端浏览器在 touchend 后合成的延迟兼容 mouse 事件（300ms 点击延迟等），
+				// 避免 SDL2 Emscripten 误把它们当成真实鼠标从而把触屏玩家踢回键鼠；
+				// 真实鼠标的 pointermove/pointerdown 会先于 mouse 事件到达并立即放行（0ms 切回键鼠）。
+				const activeTouchIds = new Set();
+				let lastPointerType = "";
+				let lastTouchEndAt = 0;
+				const COMPAT_MOUSE_GUARD_MS = 500;
+				const isCompatMouseFromTouch = function(e) {
+					if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return true;
+					if (lastPointerType === "touch") {
+						if (activeTouchIds.size > 0) return true;
+						if ((performance.now() - lastTouchEndAt) < COMPAT_MOUSE_GUARD_MS) return true;
+					}
+					return false;
+				};
+				canvas.addEventListener("pointerdown", function(e) {
+					lastPointerType = e.pointerType || "";
+					if (e.pointerType === "touch") activeTouchIds.add(e.pointerId);
+					focusCanvas();
+				}, { capture: true, passive: true });
+				canvas.addEventListener("pointermove", function(e) {
+					if (e.pointerType === "mouse" && activeTouchIds.size === 0) {
+						lastPointerType = "mouse";
+					}
+				}, { capture: true, passive: true });
+				const releaseTouchPointer = function(e) {
+					if (e.pointerType === "touch") {
+						activeTouchIds.delete(e.pointerId);
+						lastTouchEndAt = performance.now();
+					}
+				};
+				window.addEventListener("pointerup", releaseTouchPointer, { capture: true, passive: true });
+				window.addEventListener("pointercancel", releaseTouchPointer, { capture: true, passive: true });
+				window.addEventListener("blur", function() { activeTouchIds.clear(); }, { passive: true });
+				for (const mouseEvt of ["mousedown", "mouseup", "mousemove"]) {
+					canvas.addEventListener(mouseEvt, function(e) {
+						if (isCompatMouseFromTouch(e)) {
+							e.stopImmediatePropagation();
+						}
+					}, { capture: true });
+				}
+				canvas.addEventListener("touchstart", focusCanvas, { passive: true });
+			} else {
+				canvas.addEventListener("pointerdown", focusCanvas, { passive: true });
+				canvas.addEventListener("touchstart", focusCanvas, { passive: true });
+			}
 			window.addEventListener("keydown", function(e) {
 				if (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "ArrowLeft" || e.code === "ArrowRight") {
 					if (document.activeElement !== canvas) focusCanvas();

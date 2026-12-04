@@ -105,6 +105,8 @@ REQ_LUA=(
     Script/watch/platform_mobile.lua
     Script/watch/controls_config.lua
     Script/watch/input.lua
+    Script/watch/input/input_seq.lua
+    Script/watch/input/tri_mode_arbiter.lua
     Script/watch/input/aim_assist.lua
     Script/watch/input/touch_core.lua
     Script/watch/input/touch_interact_meta.lua

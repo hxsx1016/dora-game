@@ -75,15 +75,15 @@ local function benchTarget(label, input, fe, p, vp, frames)
 end
 
 -- ============================================================================
--- 0. 源码直跑模式默认平台映射验证（Android 横屏/KTR 掌机 → handheld，竖屏手机 → android）
+-- 0. 源码直跑模式默认平台映射验证（Android/iOS 横竖屏统一 → android，Web → web，桌面 → windows）
 -- ============================================================================
 do
-	check("source default: Android 3:2 (1620x1080 KTR) -> handheld",
-		targetMod.resolveDefaultTargetForPlatform("Android", 1620, 1080) == "handheld")
-	check("source default: Android 4:3 (1280x960 KTR2) -> handheld",
-		targetMod.resolveDefaultTargetForPlatform("Android", 1280, 960) == "handheld")
-	check("source default: Android 16:9 landscape -> handheld",
-		targetMod.resolveDefaultTargetForPlatform("Android", 1280, 720) == "handheld")
+	check("source default: Android 3:2 (1620x1080 KTR) -> android",
+		targetMod.resolveDefaultTargetForPlatform("Android", 1620, 1080) == "android")
+	check("source default: Android 4:3 (1280x960 KTR2) -> android",
+		targetMod.resolveDefaultTargetForPlatform("Android", 1280, 960) == "android")
+	check("source default: Android 16:9 landscape -> android",
+		targetMod.resolveDefaultTargetForPlatform("Android", 1280, 720) == "android")
 	check("source default: Android portrait phone (390x844) -> android",
 		targetMod.resolveDefaultTargetForPlatform("Android", 390, 844) == "android")
 	check("source default: Web -> web",

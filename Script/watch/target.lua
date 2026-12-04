@@ -8,50 +8,47 @@ local getReleaseConfig = ____target_types.getReleaseConfig -- 13
 local function isValidTargetId(v) -- 15
 	return v == "windows" or v == "android" or v == "handheld" or v == "web" -- 16
 end -- 15
-function ____exports.resolveDefaultTargetForPlatform(plat, width, height) -- 19
-	if plat == "Web" then -- 24
+function ____exports.resolveDefaultTargetForPlatform(plat, _width, _height) -- 19
+	if plat == "Web" then -- 19
 		return "web" -- 24
 	end -- 24
-	if plat == "Android" or plat == "iOS" then -- 25
-		if height > width * 1.05 then -- 26
-			return "android" -- 27
-		end -- 26
-		return "handheld" -- 29
-	end -- 25
-	return "windows" -- 31
+	if plat == "Android" or plat == "iOS" then -- 24
+		return "android" -- 26
+	end -- 26
+	return "windows" -- 28
 end -- 19
-function ____exports.resolveTargetId() -- 34
-	local ____opt_0 = _G.package -- 35
-	local reg = ____opt_0 and ____opt_0.loaded -- 35
-	if reg ~= nil then -- 36
-		local forced = reg["watch.target"] -- 37
-		if isValidTargetId(forced) then -- 38
-			return forced -- 39
-		end -- 38
+function ____exports.resolveTargetId() -- 31
+	local ____opt_0 = _G.package -- 31
+	local reg = ____opt_0 and ____opt_0.loaded -- 32
+	if reg ~= nil then -- 32
+		local forced = reg["watch.target"] -- 34
+		if isValidTargetId(forced) then -- 34
+			return forced -- 36
+		end -- 36
 	end -- 36
-	local cfg = getReleaseConfig() -- 42
-	if cfg ~= nil and isValidTargetId(cfg.target) then -- 43
-		return cfg.target -- 44
-	end -- 43
-	local size = View.size -- 46
-	return ____exports.resolveDefaultTargetForPlatform(App.platform, size.width, size.height) -- 47
-end -- 34
-local cachedId -- 50
-local cachedTarget -- 51
-function ____exports.resetActiveTarget() -- 53
-	cachedId = nil -- 54
-	cachedTarget = nil -- 55
-end -- 53
-function ____exports.getActiveTarget() -- 58
-	local id = ____exports.resolveTargetId() -- 59
-	if cachedTarget ~= nil and cachedId == id then -- 60
-		return cachedTarget -- 61
-	end -- 60
-	local luaRequire = _G.require -- 63
-	local modName = ("Script.watch.targets." .. id) .. ".index" -- 64
-	local mod = luaRequire(modName) -- 65
-	cachedId = id -- 66
-	cachedTarget = mod.TARGET -- 67
-	return cachedTarget -- 68
-end -- 58
-return ____exports -- 58
+	local cfg = getReleaseConfig() -- 39
+	if cfg ~= nil and isValidTargetId(cfg.target) then -- 39
+		return cfg.target -- 41
+	end -- 41
+	local size = View.size -- 43
+	return ____exports.resolveDefaultTargetForPlatform(App.platform, size.width, size.height) -- 44
+end -- 31
+local cachedId -- 47
+local cachedTarget -- 48
+function ____exports.resetActiveTarget() -- 50
+	cachedId = nil -- 51
+	cachedTarget = nil -- 52
+end -- 50
+function ____exports.getActiveTarget() -- 55
+	local id = ____exports.resolveTargetId() -- 56
+	if cachedTarget ~= nil and cachedId == id then -- 56
+		return cachedTarget -- 58
+	end -- 58
+	local luaRequire = _G.require -- 60
+	local modName = ("Script.watch.targets." .. id) .. ".index" -- 61
+	local mod = luaRequire(modName) -- 62
+	cachedId = id -- 63
+	cachedTarget = mod.TARGET -- 64
+	return cachedTarget -- 65
+end -- 55
+return ____exports -- 55
