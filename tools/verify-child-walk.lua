@@ -201,7 +201,7 @@ tap(i, "interact")
 step(t, i, 4)
 check("6.1 塔门敲两下", t.knocks >= 1 or t.phase == "tower-knock", string.format("phase=%s knocks=%d", t.phase, t.knocks))
 rel(i, "interact")
-step(t, i, 40)
+step(t, i, (rooms.TOWER_ROOM.story.tower.knockTicks or 90) + 4)
 check("6.2 门开 · 跨过门槛", (t.phase == "tower-enter" or t.phase == "tower-desk") and t.towerDoorOpen,
 	string.format("phase=%s open=%s", t.phase, tostring(t.towerDoorOpen)))
 moveTo(t, i, t.ox + 605, 240)

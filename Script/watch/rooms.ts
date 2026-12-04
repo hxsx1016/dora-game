@@ -792,7 +792,7 @@ export const TOWER_ROOM: RoomSpec = {
         { x0: 400, x1: 490, text: "门 90" },
         { x0: 560, x1: 650, text: "桌 90" },
     ],
-    story: { tower: { doorX: 445, knockTicks: 36 } },
+    story: { tower: { doorX: 445, knockTicks: 90 } },
 };
 
 const NO_CART: CartSpec = {

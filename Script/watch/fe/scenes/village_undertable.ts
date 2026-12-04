@@ -442,18 +442,22 @@ export class VillageUndertableScene {
             this.underTableFocus = targetFocus;
         }
 
-        // 桌下低机位锚定（与 screenToWorld 严格互逆，同时保持人物与木桌自然体量比例）
-        const focusAnchorX = Math.max(p.ox + 305, Math.min(p.ox + 455, p.ox + 355 + (p.player.x - (p.ox + 320)) * 0.28));
-        const zoom = 1.04 + (1 - this.underTableFocus) * 0.04;
-        ctx.cam.setAnchorLock({
-            footWorldX: focusAnchorX,
-            footWorldY: 0,
-            footDepth: 0,
-            thresholdWorldX: p.ox + 440,
-            screenFootFracX: 0.50,
-            screenFootFracY: 0.235,
-            zoomOverride: zoom,
-        });
+        // 桌下低机位锚定：真 3D 模式下交由 Xiaoman3DCamera 自由控制 3D 低角度桌下运镜，避免 2D anchorLock 劫持相机
+        if (ctx.cam.projection === undefined) {
+            const focusAnchorX = Math.max(p.ox + 305, Math.min(p.ox + 455, p.ox + 355 + (p.player.x - (p.ox + 320)) * 0.28));
+            const zoom = 1.04 + (1 - this.underTableFocus) * 0.04;
+            ctx.cam.setAnchorLock({
+                footWorldX: focusAnchorX,
+                footWorldY: 0,
+                footDepth: 0,
+                thresholdWorldX: p.ox + 440,
+                screenFootFracX: 0.50,
+                screenFootFracY: 0.235,
+                zoomOverride: zoom,
+            });
+        } else {
+            ctx.cam.setAnchorLock(undefined);
+        }
 
         this.proj = {
             morph: 1,

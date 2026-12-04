@@ -27,7 +27,7 @@ sys.path.insert(0, SCRIPT_DIR)
 from glb_voxel_lib import GlbBuilder, clamp_u8, encode_png_rgba
 
 ASSET_DIR = os.path.join(ROOT, "assets", "xiaoman3d")
-ROOMS = ("outside", "village", "forest", "tower")
+ROOMS = ("outside", "village", "forest", "tower", "gate")
 
 # ---------------------------------------------------------------- Deterministic Noise
 
@@ -82,7 +82,8 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
         "village": (0.96, 0.98, 1.04),
         "forest":  (0.86, 0.96, 0.92),
         "tower":   (0.95, 0.96, 1.02),
-    }[room]
+        "gate":    (0.90, 0.95, 1.06),
+    }.get(room, (0.95, 0.96, 1.02))
 
     for py in range(size):
         v = py / size
@@ -176,12 +177,12 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
                 metal = 0.0
 
             elif mat_name == "M_xm3d_metal":
-                # In forest, M_xm3d_metal is used for creek/canal water + stone lantern hood;
+                # In forest & gate, M_xm3d_metal is used for creek/canal/moat water;
                 # elsewhere it is oxidized iron (culvert rim, iron basin, fixtures).
-                if room == "forest":
+                if room in ("forest", "gate"):
                     rip = math.sin((v * 8.0 + _fbm(u, v, 4, 601) * 1.4) * 2.0 * math.pi) * 0.5 + 0.5
                     s = 0.72 + rip * 0.55
-                    r, g, b = 26 * s, 44 * s, 52 * s
+                    r, g, b = (22 * s, 38 * s, 50 * s) if room == "gate" else (26 * s, 44 * s, 52 * s)
                     h = 0.40 + rip * 0.45
                     rough = 0.22 + (1.0 - rip) * 0.18
                     metal = 0.35
@@ -313,8 +314,8 @@ def process_room(room: str):
         t_alb = glb.add_png_texture(alb_png, sampler_repeat, name=f"{room}_{mname}_alb")
         t_nrm = glb.add_png_texture(nrm_png, sampler_repeat, name=f"{room}_{mname}_nrm")
         t_mr  = glb.add_png_texture(mr_png, sampler_repeat, name=f"{room}_{mname}_mr")
-        # Slight cold shimmer emissive only on forest water (metal) so creek water catches night light
-        emissive = (0.04, 0.07, 0.08) if (room == "forest" and mname == "M_xm3d_metal") else None
+        # Slight cold shimmer emissive on forest/gate water (metal) so night water catches moonlight
+        emissive = (0.04, 0.07, 0.08) if (room in ("forest", "gate") and mname == "M_xm3d_metal") else None
         new_mat_map[m_idx] = glb.add_material(
             mname,
             base_color=(1.0, 1.0, 1.0, 1.0),

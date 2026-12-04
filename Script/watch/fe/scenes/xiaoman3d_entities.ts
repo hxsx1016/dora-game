@@ -1,63 +1,43 @@
 /**
- * 《向西守望》小满 3D 暗黑写实世界实体、光照与四房实景道具管理器（xiaoman3d_entities.ts）。
+ * 《向西守望》小满 3D 暗黑写实世界实体、光照与五房实景道具管理器（xiaoman3d_entities.ts）。
  *
  * 职责：
- * - 管理四房差异化暗黑写实光照（带阴影投射冷月主光 + 冷灰天空补光 + 叙事暖灯/月光局部点光源）；
- * - 渲染午夜冷月天幕与远山北塔微灯（sky_backdrop.glb），彻底消除 3D 视口背景黑洞；
+ * - 管理五房差异化暗黑写实光照（带阴影投射冷月主光 + 冷灰天空补光 + 叙事暖灯/月光局部点光源）；
+ * - 渲染真 3D 曲面午夜天幕、双层 3D 远山与远方 3D 北塔微灯（sky_backdrop.glb），任意偏航/仰角零裁切；
  * - 渲染全部暗黑写实 3D NPC（村口拾荒者、森林猎犬、北塔守卒）及其状态驱动动画；
- * - 渲染四房可交互 3D 实景道具与剧情反馈：
- *   * outside：唯一化红布检修车（消除双车重叠）、木轮转动、左端固定红布、低拱铁栓脱落、远方塔灯；
- *   * village：瓶架陶瓶/飞行自旋陶瓶、铁盆冷月高光沿与受击阻尼颤动、硬砖/铁盆/软土声波环与碎屑、拾荒者视线锥；
- *   * forest：三处高草冷月剪影丛、四处枯枝堆与踩断木屑、溪湾水灯与水面波纹倒影、随走上溪岸自动让开的前景松枝；
- *   * tower：铰链于门框左侧的 3D 厚木门（叩门微颤 + 开门向室内旋转 96°）、值夜室暖灯倾泻、守卒提灯/写录、桌面登记簿与针套指南针。
+ * - 渲染五房可交互 3D 实景道具与剧情反馈：
+ *   * gate：重型明代铁钉城门扇（0..6s 沉稳闭合、门缝收暗）、栈道迎风飘动 3D 红布、19s 寒夜 3D 呼气白雾；
+ *   * outside：唯一化红布检修车、首次握柄 3D 红布暖光记忆（无 2D 弹窗）、落窝后平滑上升收纳的 3D 铁栓、远方塔灯；
+ *   * village：瓶架/飞行陶瓶、铁盆冷月高光与受击阻尼颤动、真 3D 深度测试声波地环与翻滚碎屑、暗渠月光微雾（去平面绿框）；
+ *   * forest：高草丛、枯枝堆与真 3D 飞溅木屑、溪湾水灯与波纹倒影、随上岸拨开的前景松枝（配合 3D 仰拍北塔）；
+ *   * tower：全权委托 Xiaoman3DTowerController（3D 门框与双面铜环、守卒提灯迎门、桌面 Surface3D 宣纸逐笔书写、热碗 3D 蒸汽、西窗留灯）。
  */
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
-import type { WorldProjection } from "Script/watch/fe/camera";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
+import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
+import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
+import { Tower3DDebugState, Xiaoman3DTowerController } from "Script/watch/fe/scenes/xiaoman3d_tower";
 
-const PATH_SKY      = "assets/xiaoman3d/sky_backdrop.glb";
-const PATH_SCAV     = "assets/xiaoman3d/scavenger.glb";
-const PATH_DOG      = "assets/xiaoman3d/dog.glb";
-const PATH_GUARD    = "assets/xiaoman3d/guard.glb";
-const PATH_CART     = "assets/xiaoman3d/cart.glb";
-const PATH_BOTTLE   = "assets/xiaoman3d/bottle.glb";
-const PATH_BASIN    = "assets/xiaoman3d/basin.glb";
-const PATH_DOOR     = "assets/xiaoman3d/door.glb";
-const PATH_LANTERN  = "assets/xiaoman3d/lantern.glb";
-const PATH_LEDGER   = "assets/xiaoman3d/ledger.glb";
-const PATH_POUCH    = "assets/xiaoman3d/pouch.glb";
-const PATH_LATCH    = "assets/xiaoman3d/latch.glb";
-const PATH_GRASS    = "assets/xiaoman3d/grass.glb";
-const PATH_TWIG     = "assets/xiaoman3d/twig.glb";
-const PATH_BOUGH    = "assets/xiaoman3d/bough.glb";
+const PATH_SKY        = "assets/xiaoman3d/sky_backdrop.glb";
+const PATH_SCAV       = "assets/xiaoman3d/scavenger.glb";
+const PATH_DOG        = "assets/xiaoman3d/dog.glb";
+const PATH_CART       = "assets/xiaoman3d/cart.glb";
+const PATH_BOTTLE     = "assets/xiaoman3d/bottle.glb";
+const PATH_BASIN      = "assets/xiaoman3d/basin.glb";
+const PATH_LANTERN    = "assets/xiaoman3d/lantern.glb";
+const PATH_LATCH      = "assets/xiaoman3d/latch.glb";
+const PATH_GRASS      = "assets/xiaoman3d/grass.glb";
+const PATH_TWIG       = "assets/xiaoman3d/twig.glb";
+const PATH_BOUGH      = "assets/xiaoman3d/bough.glb";
+const PATH_GATE_DOOR  = "assets/xiaoman3d/gate_door.glb";
+const PATH_GATE_CLOTH = "assets/xiaoman3d/gate_cloth.glb";
 
 export const BASIN_DEPTH = 18;
 export const BASIN_BASE_HEIGHT = 9.5;
 
 const TWIG_OFFSETS: readonly number[] = [235, 455, 865, 1115];
 const GRASS_CENTERS: readonly number[] = [340, 745, 1195];
-
-interface EchoRing3D {
-    x: number;
-    depth: number;
-    y: number;
-    age: number;
-    duration: number;
-    maxRadius: number;
-    kind: "brick" | "iron" | "soft";
-}
-
-interface Shard3D {
-    depth?: number;
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    life: number;
-    maxLife: number;
-    color: Color.Type;
-}
 
 export interface Xiaoman3DEntitiesDebug {
     room: string;
@@ -69,6 +49,9 @@ export interface Xiaoman3DEntitiesDebug {
     guardAnim: string;
     cartAnim: string;
     activeRings: number;
+    latchLiftFrac: number;
+    gateDoorCloseFrac: number;
+    tower: Tower3DDebugState;
 }
 
 function mountModel(parent: Node3D.Type, path: string): Model3D.Type {
@@ -106,15 +89,8 @@ function shortestYawDelta(fromDeg: number, toDeg: number): number {
     return wrapYawDeg(toDeg - fromDeg);
 }
 
-function drawGroundRing(draw: DrawNode.Type, cam: WorldProjection, ring: EchoRing3D, radius: number, col: Color.Type, segs: number = 28): void {
-    const pts: Vec2.Type[] = [];
-    let i = 0;
-    for (i = 0; i < segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        const pt = cam.worldToScreen(ring.x + Math.cos(a) * radius, ring.y, ring.depth + Math.sin(a) * radius);
-        pts.push(Vec2(pt.x, pt.y));
-    }
-    draw.drawPolygon(pts, Color(0, 0, 0, 0), 1.4, col);
+function lerp(a: number, b: number, t: number): number {
+    return a + (b - a) * t;
 }
 
 export class Xiaoman3DEntities {
@@ -126,8 +102,15 @@ export class Xiaoman3DEntities {
     private roomLightA = PointLight3D();
     private roomLightB = PointLight3D();
 
-    // 共享午夜天幕
+    // 共享 3D 曲面午夜天幕与双层远山
     private sky: Model3D.Type | undefined;
+
+    // Gate 城门风台
+    private gateDoor: Model3D.Type | undefined;
+    private gateCloth: Model3D.Type | undefined;
+    private gateClothPlaying = false;
+    private gateDoorCloseFrac = 0;
+    private gateBreathTimer = 0;
 
     // Outside 城外
     private cart: Model3D.Type | undefined;
@@ -135,18 +118,24 @@ export class Xiaoman3DEntities {
     private outsideLantern: Model3D.Type | undefined;
     private cartAnim = "";
     private prevCartAxle = 0;
+    private latchLiftFrac = 0;
+    private latchLastX = 320;
+    private latchLastY = 0;
+    private latchLastW = 48;
+    private clothWispTimer = 0;
 
-    // Village 村口
+    // Village 村口（basin 保留公开只读属性以兼容 verify-xiaoman3d.lua 实机检查）
     private scav: Model3D.Type | undefined;
     private shelfBottle: Model3D.Type | undefined;
     private airBottle: Model3D.Type | undefined;
-    private basin: Model3D.Type | undefined;
+    basin: Model3D.Type | undefined;
     private scavAnim = "";
     private scavYaw = -80;
     private prevScavX = 0;
     private prevScavDepth = 0;
     private basinShakeTimer = 0;
     private prevBottleLandT = 0;
+    private culvertMistTimer = 0;
 
     // Forest 密林与溪湾
     private dog: Model3D.Type | undefined;
@@ -162,24 +151,28 @@ export class Xiaoman3DEntities {
     private creekReveal = 0;
     private lastSnappedTwig = -1;
 
-    // Tower 北塔
-    private door: Model3D.Type | undefined;
-    private guard: Model3D.Type | undefined;
-    private towerLantern: Model3D.Type | undefined;
-    private ledger: Model3D.Type | undefined;
-    private pouch: Model3D.Type | undefined;
-    private guardAnim = "";
-    private doorOpenFrac = 0;
+    // Tower 北塔全 3D 演出子控制器
+    private towerCtrl: Xiaoman3DTowerController;
+    private lastTowerState: Tower3DDebugState = {
+        doorOpenFrac: 0,
+        guardAnim: "",
+        doorAnim: "",
+        paperVisible: false,
+        brushVisible: false,
+        bowlVisible: false,
+        lampAtWindow: false,
+        row1CharsShown: 0,
+    };
 
-    // 运行态粒子与波纹
+    // 运行态状态
     private lastRoom = "";
     private time = 0;
-    private rings: EchoRing3D[] = [];
-    private shards: Shard3D[] = [];
     private animatedModels: Model3D.Type[] = [];
+    private vfxRef: Xiaoman3DVfx | undefined;
 
     constructor(root: Node3D.Type) {
         root.addChild(this.container);
+        this.towerCtrl = new Xiaoman3DTowerController(this.container);
 
         // 冷月主方向光（开启实时阴影）
         this.moonLight.color = Color3(135, 168, 214);
@@ -191,7 +184,7 @@ export class Xiaoman3DEntities {
         this.moonLight.shadowSoftness = 1.6;
         this.container.addChild(this.moonLight);
 
-        // 暗蓝灰环境补光（防止纯黑死块，凸显暗黑写实砖石/木纹法线立体感）
+        // 暗蓝灰环境补光
         this.fillLight.color = Color3(62, 82, 112);
         this.fillLight.intensity = 0.42;
         this.fillLight.angles = Vec3(28, 146, 0);
@@ -216,6 +209,9 @@ export class Xiaoman3DEntities {
     }
 
     private hideAllEntities(): void {
+        if (this.gateDoor !== undefined) this.gateDoor.visible = false;
+        if (this.gateCloth !== undefined) this.gateCloth.visible = false;
+
         if (this.cart !== undefined) this.cart.visible = false;
         if (this.latch !== undefined) this.latch.visible = false;
         if (this.outsideLantern !== undefined) this.outsideLantern.visible = false;
@@ -233,11 +229,7 @@ export class Xiaoman3DEntities {
         if (this.boughL !== undefined) this.boughL.visible = false;
         if (this.boughR !== undefined) this.boughR.visible = false;
 
-        if (this.door !== undefined) this.door.visible = false;
-        if (this.guard !== undefined) this.guard.visible = false;
-        if (this.towerLantern !== undefined) this.towerLantern.visible = false;
-        if (this.ledger !== undefined) this.ledger.visible = false;
-        if (this.pouch !== undefined) this.pouch.visible = false;
+        this.towerCtrl.hide();
     }
 
     hide(): void {
@@ -254,9 +246,29 @@ export class Xiaoman3DEntities {
                 m.resume();
             }
         }
+        this.towerCtrl.setPaused(paused);
     }
 
-    update(p: Play, dt: number, camX: number, glow: DrawNode.Type, groundFx: DrawNode.Type, overlay: DrawNode.Type, cam: WorldProjection): void {
+    getLatchLiftFrac(): number {
+        return this.latchLiftFrac;
+    }
+
+    getTowerDoorOpenFrac(): number {
+        return this.lastTowerState.doorOpenFrac;
+    }
+
+    update(
+        p: Play,
+        dt: number,
+        camEyeX: number,
+        camEyeZ: number,
+        glow: DrawNode.Type,
+        groundFx: DrawNode.Type,
+        vfx: Xiaoman3DVfx,
+        cue: CinematicCamContext,
+        onShake: (trauma: number) => void,
+    ): void {
+        this.vfxRef = vfx;
         const paused = p.paused || dt <= 0;
         const safeDt = paused ? 0 : Math.min(0.05, dt);
         this.setPaused(paused);
@@ -267,8 +279,7 @@ export class Xiaoman3DEntities {
         if (this.lastRoom !== p.room.key) {
             this.lastRoom = p.room.key;
             this.hideAllEntities();
-            this.rings = [];
-            this.shards = [];
+            vfx.clear();
             this.basinShakeTimer = 0;
             this.prevBottleLandT = 0;
             this.prevCartAxle = p.cartAxle;
@@ -276,40 +287,132 @@ export class Xiaoman3DEntities {
             this.prevScavDepth = p.scavDepth;
             this.prevDogX = p.dogX;
             this.prevDogDepth = p.dogDepth;
-            this.doorOpenFrac = p.towerDoorOpen ? 1 : 0;
             this.creekReveal = 0;
             this.lastSnappedTwig = -1;
+            this.latchLiftFrac = p.cartLatchBounds() === undefined ? 1 : 0;
+            this.gateDoorCloseFrac = p.countTick >= 360 ? 1 : 0;
+            this.gateBreathTimer = 0;
+            this.clothWispTimer = 0;
+            this.culvertMistTimer = 0;
+            if (p.room.key === "tower") {
+                this.towerCtrl.resetRoom(p);
+            }
         }
 
-        // 午夜冷月天幕（随镜头视差移动，放在所有房间背墙之后 z=-4.5）
+        // 真 3D 曲面午夜天幕与双层远山北塔（以相机水平位置为中心，任意偏航/俯仰永不穿帮）
         if (this.sky === undefined) {
             this.sky = mountModel(this.container, PATH_SKY);
         }
         this.sky.visible = true;
-        this.sky.position = Vec3(camX / 100, -0.3, -4.5);
-        this.sky.scale = Vec3(1.15, 1.0, 1.0);
+        this.sky.position = Vec3(camEyeX, -0.35, Math.min(0, camEyeZ * 0.15));
+        this.sky.scale = Vec3(1.0, 1.0, 1.0);
 
-        // 按房间更新光照、实体与视觉反馈
-        if (p.room.key === "outside") {
-            this.updateOutside(p, safeDt);
+        if (p.room.key === "gate") {
+            this.updateGate(p, safeDt, vfx, cue);
+        } else if (p.room.key === "outside") {
+            this.updateOutside(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "village") {
-            this.updateVillage(p, safeDt, groundFx);
+            this.updateVillage(p, safeDt, groundFx, vfx, onShake);
         } else if (p.room.key === "forest") {
-            this.updateForest(p, safeDt, glow, groundFx);
+            this.updateForest(p, safeDt, glow, groundFx, vfx);
         } else if (p.room.key === "tower") {
-            this.updateTower(p, safeDt);
+            this.lastTowerState = this.towerCtrl.update(
+                p,
+                safeDt,
+                cue.tower.seqElapsed,
+                this.moonLight,
+                this.fillLight,
+                this.roomLightA,
+                this.roomLightB,
+                vfx,
+                onShake,
+            );
         }
+    }
 
-        // 推进与绘制地面声波环（3D 贴地透视）和空中碎屑
-        this.stepAndDrawFx(safeDt, glow, overlay, cam);
+    // ---------------------------------------------------------------- Gate 城门风台 24 秒真 3D 转景
+
+    private updateGate(p: Play, dt: number, vfx: Xiaoman3DVfx, cue: CinematicCamContext): void {
+        const ox = p.ox / 100;
+        const doorX = (p.room.story?.gate?.doorX ?? p.ox + 860) / 100;
+        const m = clamp01(cue.gate.effectiveMorph);
+        const tick = cue.gate.countTick;
+
+        // 从城内火光微暖过渡到城外寒夜冷月护城河
+        this.moonLight.color = Color3(
+            Math.round(lerp(160, 128, m)),
+            Math.round(lerp(172, 166, m)),
+            Math.round(lerp(196, 222, m)),
+        );
+        this.moonLight.intensity = lerp(1.25, 1.62, m);
+        this.moonLight.angles = Vec3(-42, lerp(-18, -32, m), 0);
+
+        this.fillLight.color = Color3(58, 80, 114);
+        this.fillLight.intensity = 0.50;
+
+        // 1. 重型铁钉城门扇（0..6s 沉稳闭合，将城内暖光收束成一道渐暗门缝）
+        if (this.gateDoor === undefined) {
+            this.gateDoor = mountModel(this.container, PATH_GATE_DOOR);
+        }
+        const targetClose = p.phase === "gate-count"
+            ? smoothstep(0, 340, tick)
+            : 1.0;
+        this.gateDoorCloseFrac = targetClose;
+        this.gateDoor.visible = true;
+        this.gateDoor.position = Vec3(doorX + 0.04, 0.0, -0.50);
+        // 门扇从城内微开 (-54°) 沉稳合拢至 0° 封闭门洞
+        this.gateDoor.angles = Vec3(0, -(1 - this.gateDoorCloseFrac) * 54, 0);
+
+        // 城门内缝隙暖光（随门合拢渐弱，男主线待握重逢时再亮起一丝回叩微温）
+        const innerWarm = (1 - this.gateDoorCloseFrac * 0.86) + (p.phase === "gate-wait" ? 0.25 : 0);
+        this.roomLightA.color = Color3(248, 178, 92);
+        this.roomLightA.intensity = Math.max(0.25, 2.35 * innerWarm) * (0.94 + Math.sin(this.time * 3.1) * 0.06);
+        this.roomLightA.range = 4.6;
+        this.roomLightA.position = Vec3(doorX - 0.35, 0.82, 0.05);
+
+        // 外侧栈道冷月聚焦 + 远方红布木桩微光
+        this.roomLightB.color = Color3(156, 192, 232);
+        this.roomLightB.intensity = lerp(0.70, 1.55, m);
+        this.roomLightB.range = 5.0;
+        this.roomLightB.position = Vec3(ox + 10.65, 1.32, 0.42);
+
+        // 2. 栈道系红布木桩（x=10.35, z=+0.58，迎寒风连续飘动，18..24s 清晰入镜并呼应城外红布检修车）
+        if (this.gateCloth === undefined) {
+            this.gateCloth = this.registerAnimated(mountModel(this.container, PATH_GATE_CLOTH));
+        }
+        this.gateCloth.visible = true;
+        this.gateCloth.position = Vec3(ox + 10.35, 0.64, 0.58);
+        this.gateCloth.angles = Vec3(0, 12, 0);
+        if (!this.gateClothPlaying) {
+            this.gateClothPlaying = true;
+            this.gateCloth.play("flutter", true);
+        }
+        this.gateCloth.speed = 0.85 + m * 0.45;
+
+        // 3. 19 声呼吸停顿（1260..1438 拍）：小满嘴边散出轻柔真 3D 寒夜白气！
+        if (dt > 0 && p.phase === "gate-count" && tick >= 1255 && tick < 1438) {
+            this.gateBreathTimer += dt;
+            if (this.gateBreathTimer >= 0.48) {
+                this.gateBreathTimer = 0;
+                const px = p.player.x / 100;
+                const py = p.player.y / 100 + 0.50;
+                const pz = -p.player.depth / 100 + 0.04;
+                vfx.spawnWisp(px - 0.08, py, pz, -0.06, 0.055, 0.03, 0.72, 214, 228, 242, 1.25);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Outside 城外栈台与墙根小路
 
-    private updateOutside(p: Play, dt: number): void {
+    private updateOutside(
+        p: Play,
+        dt: number,
+        vfx: Xiaoman3DVfx,
+        cue: CinematicCamContext,
+        onShake: (trauma: number) => void,
+    ): void {
         const ox = p.ox / 100;
 
-        // 暗黑写实海风月夜布光
         this.moonLight.color = Color3(144, 178, 224);
         this.moonLight.intensity = 1.68;
         this.moonLight.angles = Vec3(-44, -26, 0);
@@ -323,11 +426,38 @@ export class Xiaoman3DEntities {
         this.roomLightA.range = 5.2;
         this.roomLightA.position = Vec3(ox + 11.20, 1.55, -0.75);
 
-        // 红布车附近冷月聚焦补光，凸显左端补丁红布与下方拱口
-        this.roomLightB.color = Color3(166, 192, 224);
-        this.roomLightB.intensity = 1.05;
-        this.roomLightB.range = 3.2;
-        this.roomLightB.position = Vec3(p.cartAxle / 100, 1.65, 0.85);
+        // 首次握柄 3D 红布记忆暖光（用实体 3D 暖光 + 金尘替代平面 2D 缝布贴图弹窗！）
+        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
+        this.roomLightB.color = Color3(
+            Math.round(lerp(166, 255, memW)),
+            Math.round(lerp(192, 192, memW)),
+            Math.round(lerp(224, 108, memW)),
+        );
+        this.roomLightB.intensity = lerp(1.05, 2.55, memW);
+        this.roomLightB.range = lerp(3.2, 4.0, memW);
+        this.roomLightB.position = Vec3(p.cartAxle / 100 - 0.25 * memW, lerp(1.65, 1.38, memW), 0.72);
+
+        if (dt > 0 && memW > 0.25) {
+            this.clothWispTimer += dt;
+            if (this.clothWispTimer >= 0.14) {
+                this.clothWispTimer = 0;
+                const cx = p.cartAxle / 100 - 0.26;
+                const cy = (p.room.cart.baseY + 26) / 100;
+                vfx.spawnWisp(
+                    cx + Math.sin(this.time * 7) * 0.08,
+                    cy,
+                    0.06,
+                    0.02,
+                    0.16,
+                    0.02,
+                    0.44,
+                    255,
+                    206,
+                    124,
+                    0.85,
+                );
+            }
+        }
 
         // 1. 主红布检修车（左端红布永远朝 -X，木轮按移动真实转动）
         const c = p.room.cart;
@@ -349,16 +479,33 @@ export class Xiaoman3DEntities {
             this.cart.speed = rolling ? 1.15 : 0.75;
         }
 
-        // 2. 拱下联动铁栓（拉车落窝后自然移开）
+        // 2. 拱下联动铁栓（拉车落窝后平滑向上抬起收纳进拱顶，不再瞬间凭空消失！）
         const latchBounds = p.cartLatchBounds();
+        if (this.latch === undefined) {
+            this.latch = mountModel(this.container, PATH_LATCH);
+        }
         if (latchBounds !== undefined) {
-            if (this.latch === undefined) {
-                this.latch = mountModel(this.container, PATH_LATCH);
-            }
+            this.latchLastX = latchBounds.x + latchBounds.width * 0.5;
+            this.latchLastY = latchBounds.y;
+            this.latchLastW = latchBounds.width;
+            this.latchLiftFrac = 0;
             this.latch.visible = true;
-            this.latch.position = Vec3((latchBounds.x + latchBounds.width * 0.5) / 100, latchBounds.y / 100, 0.02);
-            this.latch.scale = Vec3(Math.max(0.7, latchBounds.width / 48), 1.0, 1.35);
-        } else if (this.latch !== undefined) {
+            this.latch.position = Vec3(this.latchLastX / 100, this.latchLastY / 100, 0.02);
+            this.latch.scale = Vec3(Math.max(0.7, this.latchLastW / 48), 1.0, 1.35);
+        } else if (this.latchLiftFrac < 1.0) {
+            const justDocked = this.latchLiftFrac === 0;
+            if (justDocked) {
+                onShake(0.28);
+                vfx.spawnWoodSplinters(this.latchLastX, this.latchLastY + 34, 0);
+            }
+            if (dt > 0) {
+                this.latchLiftFrac = Math.min(1.0, this.latchLiftFrac + dt * 1.65);
+            }
+            const eased = smoothstep(0, 1, this.latchLiftFrac);
+            this.latch.visible = this.latchLiftFrac < 0.98;
+            this.latch.position = Vec3(this.latchLastX / 100, this.latchLastY / 100 + eased * 0.46, 0.02);
+            this.latch.scale = Vec3(Math.max(0.7, this.latchLastW / 48), Math.max(0.05, 1.0 - eased * 0.65), 1.35);
+        } else {
             this.latch.visible = false;
         }
 
@@ -373,21 +520,27 @@ export class Xiaoman3DEntities {
 
     // ---------------------------------------------------------------- Village 空村桌下与拾荒者
 
-    private updateVillage(p: Play, dt: number, groundFx: DrawNode.Type): void {
+    private updateVillage(
+        p: Play,
+        dt: number,
+        groundFx: DrawNode.Type,
+        vfx: Xiaoman3DVfx,
+        onShake: (trauma: number) => void,
+    ): void {
         const ox = p.ox / 100;
 
-        // 幽暗压迫冷月布光
         this.moonLight.color = Color3(132, 166, 214);
         this.moonLight.intensity = 1.48;
         this.moonLight.angles = Vec3(-52, -32, 0);
         this.fillLight.color = Color3(62, 80, 110);
         this.fillLight.intensity = 0.50;
 
-        // 院门斜射月光聚焦在铁盆(548)、硬砖(608)与拾荒者靴底，确保暗处可读
-        this.roomLightA.color = Color3(162, 194, 232);
-        this.roomLightA.intensity = 1.95;
-        this.roomLightA.range = 4.0;
-        this.roomLightA.position = Vec3(ox + 5.75, 1.38, 0.45);
+        // 院门斜射月光聚焦在铁盆(548)、硬砖(608)与暗渠口(600)
+        const culvertPulse = p.passed ? (0.85 + 0.15 * Math.sin(this.time * 2.2)) : 1.0;
+        this.roomLightA.color = Color3(162, 198, 236);
+        this.roomLightA.intensity = (p.passed ? 2.25 : 1.95) * culvertPulse;
+        this.roomLightA.range = 4.2;
+        this.roomLightA.position = Vec3(ox + (p.passed ? 5.95 : 5.75), 1.32, p.passed ? -0.10 : 0.45);
 
         // 瓶架侧微弱暖灰提示光
         this.roomLightB.color = Color3(212, 178, 134);
@@ -419,13 +572,16 @@ export class Xiaoman3DEntities {
             this.airBottle.visible = false;
         }
 
-        // 检测本帧瓶子刚刚落地，触发对应材质 3D 视效反馈（硬砖 / 铁盆 / 软土）
+        // 检测本帧瓶子刚刚落地，触发真 3D 深度测试声波环 + 3D 翻滚碎屑 + 相机微震
         if (p.bottleLandT > this.prevBottleLandT + 0.1 && p.bottleLandX >= 0) {
             const lx = p.bottleLandX;
             const kind = p.bottleLandSurface;
-            this.spawnBottleImpactFx(lx, p.bottleLandY, p.bottleLandDepth, kind);
+            vfx.spawnBottleImpact(lx, p.bottleLandY, p.bottleLandDepth, kind);
             if (kind === "iron") {
                 this.basinShakeTimer = 1.15;
+                onShake(0.36);
+            } else if (kind === "brick") {
+                onShake(0.18);
             }
         }
         this.prevBottleLandT = p.bottleLandT;
@@ -439,7 +595,7 @@ export class Xiaoman3DEntities {
         this.basin.position = Vec3(basinX, BASIN_BASE_HEIGHT / 100, -BASIN_DEPTH / 100);
         if (this.basinShakeTimer > 0) {
             this.basinShakeTimer = Math.max(0, this.basinShakeTimer - dt);
-            const amp = (this.basinShakeTimer / 1.15);
+            const amp = this.basinShakeTimer / 1.15;
             const wobble = amp * amp;
             this.basin.angles = Vec3(
                 Math.sin(this.time * 48) * 14 * wobble,
@@ -500,8 +656,8 @@ export class Xiaoman3DEntities {
 
             // 地面微弱警戒视线扇形（随拾荒者 (x, depth) 与 3D 朝向实时扫动）
             const alert = p.scavState === "chase" || p.scavState === "turn";
-            const coneCol = alert ? Color(188, 72, 54, 48) : Color(128, 152, 184, 28);
-            const edgeCol = alert ? Color(214, 96, 68, 86) : Color(156, 182, 212, 52);
+            const coneCol = alert ? Color(188, 72, 54, 48) : Color(128, 152, 184, 26);
+            const edgeCol = alert ? Color(214, 96, 68, 86) : Color(156, 182, 212, 48);
             const sx = p.scavX;
             const sy = -p.scavDepth;
             const rad = this.scavYaw * (Math.PI / 180);
@@ -518,54 +674,28 @@ export class Xiaoman3DEntities {
             ], coneCol, 0.8, edgeCol);
         }
 
-        // 暗渠入口 (560..640) 微弱冷月水雾边线提示（自然环境引导）
-        if (p.passed) {
-            const pulse = 0.65 + 0.35 * Math.sin(this.time * 2.2);
-            groundFx.drawPolygon([
-                Vec2(p.ox + 566, -34),
-                Vec2(p.ox + 634, -34),
-                Vec2(p.ox + 634, -18),
-                Vec2(p.ox + 566, -18),
-            ], Color(92, 134, 154, Math.round(42 * pulse)), 1.0, Color(164, 206, 224, Math.round(96 * pulse)));
-        }
-    }
-
-    private spawnBottleImpactFx(x: number, y: number, depth: number, kind: "brick" | "iron" | "soft"): void {
-        if (kind === "iron") {
-            this.rings.push({ x, y, depth, age: 0, duration: 1.05, maxRadius: 96, kind });
-            this.rings.push({ x, y, depth, age: -0.22, duration: 1.15, maxRadius: 122, kind });
-        } else if (kind === "brick") {
-            this.rings.push({ x, y, depth, age: 0, duration: 0.62, maxRadius: 68, kind });
-        } else {
-            this.rings.push({ x, y, depth, age: 0, duration: 0.45, maxRadius: 26, kind });
-        }
-
-        const count = kind === "soft" ? 5 : 9;
-        const col = kind === "iron"
-            ? Color(224, 232, 244, 220)
-            : (kind === "brick" ? Color(204, 154, 108, 220) : Color(118, 98, 76, 170));
-        let i = 0;
-        for (i = 0; i < count; i++) {
-            const frac = (i / count) - 0.5;
-            this.shards.push({
-                x: x + frac * 10,
-                depth,
-                y: y + 4,
-                vx: frac * (kind === "soft" ? 45 : 135),
-                vy: (kind === "soft" ? 48 : 115) + (i % 3) * 28,
-                life: 0,
-                maxLife: kind === "soft" ? 0.35 : 0.48,
-                color: col,
-            });
+        // 暗渠入口 (560..640) 自然 3D 冷月水雾升腾引导（替换原先硬边平面矩形！）
+        if (dt > 0 && p.passed) {
+            this.culvertMistTimer += dt;
+            if (this.culvertMistTimer >= 0.36) {
+                this.culvertMistTimer = 0;
+                const mx = ox + 5.75 + ((this.time * 0.37) % 0.50);
+                vfx.spawnWisp(mx, 0.08, -0.45, 0.01, 0.14, 0.06, 0.72, 148, 198, 224, 1.35);
+            }
         }
     }
 
     // ---------------------------------------------------------------- Forest 北塔森林与溪湾
 
-    private updateForest(p: Play, dt: number, glow: DrawNode.Type, groundFx: DrawNode.Type): void {
+    private updateForest(
+        p: Play,
+        dt: number,
+        glow: DrawNode.Type,
+        groundFx: DrawNode.Type,
+        vfx: Xiaoman3DVfx,
+    ): void {
         const ox = p.ox / 100;
 
-        // 寒夜松林雾月光
         this.moonLight.color = Color3(126, 168, 198);
         this.moonLight.intensity = 1.52;
         this.moonLight.angles = Vec3(-46, -24, 0);
@@ -579,7 +709,7 @@ export class Xiaoman3DEntities {
         this.roomLightA.range = 5.4;
         this.roomLightA.position = Vec3(ox + 12.24, 0.72, -0.62);
 
-        // 森林中段冷月林隙光（照亮猎犬剪影与旧渠）
+        // 森林中段冷月林隙光
         this.roomLightB.color = Color3(144, 184, 214);
         this.roomLightB.intensity = 1.15;
         this.roomLightB.range = 4.6;
@@ -628,7 +758,7 @@ export class Xiaoman3DEntities {
             this.dog.play(nextDogAnim, true);
         }
 
-        // 2. 三处高草丛（前后双层营造暗黑冷月草丛层次，与 rooms.ts 300-380 / 700-790 / 1150-1240 同源）
+        // 2. 三处高草丛
         if (this.grasses.length === 0) {
             let gIdx = 0;
             for (gIdx = 0; gIdx < GRASS_CENTERS.length * 2; gIdx++) {
@@ -652,7 +782,7 @@ export class Xiaoman3DEntities {
             bgGrass.scale = Vec3(1.18, 1.15, 1.0);
         }
 
-        // 3. 四处林径枯枝堆 + 踩断木屑反馈
+        // 3. 四处林径枯枝堆 + 真 3D 飞溅木屑反馈
         if (this.twigs.length === 0) {
             let ti = 0;
             for (ti = 0; ti < TWIG_OFFSETS.length; ti++) {
@@ -675,23 +805,11 @@ export class Xiaoman3DEntities {
         }
         if (curTwig >= 0 && curTwig !== this.lastSnappedTwig) {
             const tx = p.ox + TWIG_OFFSETS[curTwig];
-            let k = 0;
-            for (k = 0; k < 6; k++) {
-                const f = (k / 6) - 0.5;
-                this.shards.push({
-                    x: tx + f * 12,
-                    y: 4,
-                    vx: f * 92,
-                    vy: 68 + (k % 3) * 24,
-                    life: 0,
-                    maxLife: 0.42,
-                    color: Color(162, 134, 98, 220),
-                });
-            }
+            vfx.spawnWoodSplinters(tx, 4, p.player.depth);
         }
         this.lastSnappedTwig = curTwig;
 
-        // 4. 溪湾石墩暖灯 + 流动水面碎灯倒影（停步流动、暂停冻结）
+        // 4. 溪湾石墩暖灯 + 流动水面碎灯倒影
         if (this.creekLantern === undefined) {
             this.creekLantern = mountModel(this.container, PATH_LANTERN);
         }
@@ -710,13 +828,13 @@ export class Xiaoman3DEntities {
         }
         glow.drawEllipse(Vec2(lampX + Math.sin(this.time * 1.7) * 3, 2), 20, 2.6, Color(242, 214, 148, 128));
 
-        // 5. 溪岸前景垂枝：随玩家走上溪岸 (1310 -> 1435) 自然向两侧让开，露出远方北塔灯火
+        // 5. 溪岸前景垂枝：随玩家走上溪岸 (1310 -> 1435) 向两侧让开，配合 3D 仰拍露出远方北塔灯火
         if (this.boughL === undefined) {
             this.boughL = mountModel(this.container, PATH_BOUGH);
             this.boughR = mountModel(this.container, PATH_BOUGH);
         }
         const targetReveal = smoothstep(p.ox + 1310, p.ox + 1435, p.player.x);
-        this.creekReveal += (targetReveal - this.creekReveal) * Math.min(1, dt * 4.5 + (dt === 0 ? 0 : 0));
+        this.creekReveal += (targetReveal - this.creekReveal) * Math.min(1, dt * 4.5);
         const swayB = Math.sin(this.time * 1.4) * 2.2;
         this.boughL.visible = true;
         this.boughL.position = Vec3(ox + 13.15 - this.creekReveal * 1.15, 1.56 + this.creekReveal * 0.36, 1.15);
@@ -729,140 +847,20 @@ export class Xiaoman3DEntities {
         }
     }
 
-    // ---------------------------------------------------------------- Tower 北塔塔门与值夜室
-
-    private updateTower(p: Play, dt: number): void {
-        const ox = p.ox / 100;
-        const doorX = (p.room.story?.tower?.doorX ?? p.ox + 445) / 100;
-
-        // 塔外寒夜冷月 vs 室内值夜暖灯强烈冷暖对比
-        this.moonLight.color = Color3(126, 158, 208);
-        this.moonLight.intensity = 1.32;
-        this.moonLight.angles = Vec3(-42, -34, 0);
-        this.fillLight.color = Color3(62, 80, 108);
-        this.fillLight.intensity = 0.48;
-
-        const targetOpen = p.towerDoorOpen ? 1 : 0;
-        this.doorOpenFrac += (targetOpen - this.doorOpenFrac) * Math.min(1, dt * 4.8);
-        if (Math.abs(targetOpen - this.doorOpenFrac) < 0.005) {
-            this.doorOpenFrac = targetOpen;
-        }
-
-        const lampPulse = 0.94 + Math.sin(this.time * 2.8) * 0.06;
-        // 值夜室暖灯：开门时暖光大幅增强并漫出石门槛
-        this.roomLightA.color = Color3(255, 196, 106);
-        this.roomLightA.intensity = (1.55 + this.doorOpenFrac * 2.15) * lampPulse;
-        this.roomLightA.range = 5.4;
-        this.roomLightA.position = Vec3(ox + 6.26, 0.72, -0.05);
-
-        // 门廊溢出的暖黄门缝光
-        this.roomLightB.color = Color3(255, 204, 122);
-        this.roomLightB.intensity = (1.35 + this.doorOpenFrac * 0.65) * lampPulse;
-        this.roomLightB.range = 3.0;
-        this.roomLightB.position = Vec3(doorX, 1.05, 0.55);
-
-        // 门扇和门槛共用 X 位置，贴在剖视边前，避免被塔墙挡住。
-        if (this.door === undefined) {
-            this.door = mountModel(this.container, PATH_DOOR);
-        }
-        this.door.visible = true;
-        this.door.position = Vec3(doorX - 0.10, 0.0, 0.12);
-        this.door.scale = Vec3(0.90, 1.0, 1.0);
-        const knockJitter = p.phase === "tower-knock" ? Math.sin(this.time * 36) * 2.2 : 0;
-        this.door.angles = Vec3(0, -this.doorOpenFrac * 96 + knockJitter, 0);
-
-        // 2. 值夜灯、登记簿、针套指南针、北塔守卒
-        if (this.towerLantern === undefined) {
-            this.towerLantern = mountModel(this.container, PATH_LANTERN);
-        }
-        this.towerLantern.visible = true;
-        this.towerLantern.position = Vec3(ox + 6.38, 0.32, -0.18);
-
-        if (this.ledger === undefined) {
-            this.ledger = mountModel(this.container, PATH_LEDGER);
-        }
-        this.ledger.visible = true;
-        this.ledger.position = Vec3(ox + 6.06, 0.32, -0.04);
-        this.ledger.angles = Vec3(0, -10, 0);
-
-        if (this.pouch === undefined) {
-            this.pouch = mountModel(this.container, PATH_POUCH);
-        }
-        this.pouch.visible = p.deskHold >= 12 || p.towerHanded;
-        this.pouch.position = Vec3(ox + 5.78, 0.32, 0.08);
-        this.pouch.angles = Vec3(0, 14, 0);
-
-        if (this.guard === undefined) {
-            this.guard = this.registerAnimated(mountModel(this.container, PATH_GUARD));
-        }
-        this.guard.visible = this.doorOpenFrac > 0.08 || p.towerDoorOpen;
-        this.guard.position = Vec3(ox + 6.50, 0.0, -0.16);
-        this.guard.angles = Vec3(0, -72, 0);
-
-        const writing = p.deskHold >= 24 || p.towerHanded;
-        const nextGuardAnim = writing ? "write" : "lantern";
-        if (this.guardAnim !== nextGuardAnim) {
-            this.guardAnim = nextGuardAnim;
-            this.guard.play(nextGuardAnim, true);
-        }
-    }
-
-    // ---------------------------------------------------------------- 3D 地面波纹与碎屑更新绘制
-
-    private stepAndDrawFx(dt: number, glow: DrawNode.Type, overlay: DrawNode.Type, cam: WorldProjection): void {
-        const aliveRings: EchoRing3D[] = [];
-        let i = 0;
-        for (i = 0; i < this.rings.length; i++) {
-            const r = this.rings[i];
-            r.age += dt;
-            if (r.age < r.duration) {
-                aliveRings.push(r);
-                if (r.age >= 0) {
-                    const prog = clamp01(r.age / r.duration);
-                    const rad = 8 + prog * r.maxRadius;
-                    const alpha = Math.round((1 - prog) * (r.kind === "iron" ? 210 : (r.kind === "brick" ? 170 : 95)));
-                    const col = r.kind === "iron"
-                        ? Color(216, 232, 248, alpha)
-                        : (r.kind === "brick" ? Color(224, 198, 152, alpha) : Color(138, 122, 100, alpha));
-                    drawGroundRing(overlay, cam, r, rad, col, 28);
-                }
-            }
-        }
-        this.rings = aliveRings;
-
-        const aliveShards: Shard3D[] = [];
-        for (i = 0; i < this.shards.length; i++) {
-            const s = this.shards[i];
-            s.life += dt;
-            if (s.life < s.maxLife) {
-                s.x += s.vx * dt;
-                s.y = Math.max(0, s.y + s.vy * dt);
-                s.vy -= 480 * dt;
-                aliveShards.push(s);
-                const sz = 2.2 * (1 - s.life / s.maxLife);
-                if (s.depth === undefined) {
-                    glow.drawDot(Vec2(s.x, s.y), Math.max(0.8, sz), s.color);
-                } else {
-                    const pt = cam.worldToScreen(s.x, s.y, s.depth);
-                    const edge = cam.worldToScreen(s.x + Math.max(0.8, sz), s.y, s.depth);
-                    overlay.drawDot(Vec2(pt.x, pt.y), edge.x - pt.x, s.color);
-                }
-            }
-        }
-        this.shards = aliveShards;
-    }
-
     getDebugState(): Xiaoman3DEntitiesDebug {
         return {
             room: this.lastRoom,
-            doorOpenFrac: this.doorOpenFrac,
+            doorOpenFrac: this.lastTowerState.doorOpenFrac,
             basinShakeTimer: this.basinShakeTimer,
             creekReveal: this.creekReveal,
             scavAnim: this.scavAnim,
             dogAnim: this.dogAnim,
-            guardAnim: this.guardAnim,
+            guardAnim: this.lastTowerState.guardAnim,
             cartAnim: this.cartAnim,
-            activeRings: this.rings.length,
+            activeRings: this.vfxRef !== undefined ? this.vfxRef.getActiveRingCount() : 0,
+            latchLiftFrac: this.latchLiftFrac,
+            gateDoorCloseFrac: this.gateDoorCloseFrac,
+            tower: this.lastTowerState,
         };
     }
 }

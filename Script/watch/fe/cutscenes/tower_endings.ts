@@ -542,6 +542,15 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
     }
 
+    getLiveState(): { active: boolean; seqElapsed: number; route: TowerEndingRoute; confirmReady: boolean } {
+        return {
+            active: this.active,
+            seqElapsed: this.seqElapsed,
+            route: this.activeRoute,
+            confirmReady: this.confirmReady,
+        };
+    }
+
     getDebugState(): TowerEndingDebugState {
         const route = this.activeRoute;
         const lampProg = route === "child"
@@ -745,7 +754,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                 this.playTowerOnce(ctx.audio, "door_open", "sfx", TOWER_AUDIO_FILES.doorOpen, 0.84, "tower:door_open", tick);
                 ctx.audio.playLoop("tower_room_warm", "ambience", TOWER_AUDIO_FILES.roomWarm, 0.28, tick);
                 this.loopsActive = true;
-                if (cameFromKnock) {
+                if (cameFromKnock && (ctx.cam.projection === undefined || route !== "child")) {
                     this.doorOpenOverlayElapsed = 0;
                 }
             }
@@ -817,9 +826,11 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
 
         if (!ctx.paused && ctx.worldDt > 0) {
             if (phase === "tower-knock") {
-                // 严格跟随后端 tower-knock 节拍（0..36 拍 = 0..0.60s）
-                const backendSec = Math.min(TOWER_ENDING_TIMINGS.doorOpenSec - 0.001, p.phaseTick / 60);
-                this.seqElapsed = Math.max(this.seqElapsed + ctx.worldDt, backendSec);
+                // 按后端 knockTicks 比例映射到 0..doorOpenSec，兼顾方案 B（90 拍 = 1.5s）的叩门停顿与门内回叩呼吸感
+                const knockTicks = Math.max(1, p.room.story?.tower?.knockTicks ?? 90);
+                const frac = clamp01(p.phaseTick / knockTicks);
+                const backendSec = Math.min(TOWER_ENDING_TIMINGS.doorOpenSec - 0.001, frac * TOWER_ENDING_TIMINGS.doorOpenSec);
+                this.seqElapsed = Math.max(this.seqElapsed, backendSec);
                 if (this.seqElapsed > TOWER_ENDING_TIMINGS.doorOpenSec - 0.001) {
                     this.seqElapsed = TOWER_ENDING_TIMINGS.doorOpenSec - 0.001;
                 }
@@ -1039,9 +1050,10 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         uiGlow: DrawNode.Type,
         ctx: FePluginContext,
     ): boolean {
+        const live3D = !this.rehearsalActive && ctx.cam.projection !== undefined && this.activeRoute === "child";
         if (!this.active) {
-            if (!this.rehearsalActive && ctx.p.room.key === "tower" && ctx.p.phase === "tower-enter" && this.doorOpenOverlayElapsed >= 0) {
-                // 非阻塞推门提灯衔接：0.00..0.90s 内由暖灯开门光晕自然溶入可交互值夜室（返回 false 不遮挡操作与对白）
+            if (!live3D && !this.rehearsalActive && ctx.p.room.key === "tower" && ctx.p.phase === "tower-enter" && this.doorOpenOverlayElapsed >= 0) {
+                // 非阻塞推门提灯衔接：仅在非 3D 像素/低模降级态使用 0.90s 暖灯淡出（真 3D 由门扇平开与守卒实景提灯直出）
                 const u = clamp01(this.doorOpenOverlayElapsed / 0.90);
                 const fade = 1 - smoothstep(0.28, 1.0, u);
                 if (fade > 0.02) {
@@ -1079,7 +1091,18 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         const ox = scaled.ox;
         const oy = scaled.oy;
 
-        // 1. 全屏鸦青底幕（完全接管画面，零旧世界/HUD 透穿）
+        // 真 3D 女主线实机演出：全权由 3D 场景、实体桌面 Surface3D 宣纸与 3D 电影运镜呈现，绝不铺 2D 全屏底幕与平面簿页！
+        if (live3D) {
+            const barH = Math.round(52 * s);
+            uiInkDraw.drawRect(Rect(0, ctx.uiH - barH, ctx.uiW, barH), Color(7, 9, 14, 232));
+            uiInkDraw.drawRect(Rect(0, 0, ctx.uiW, barH), Color(7, 9, 14, 232));
+            uiInkDraw.drawSegment(Vec2(0, ctx.uiH - barH), Vec2(ctx.uiW, ctx.uiH - barH), 0.8, toColor(PALETTE.silkDim, 74));
+            uiInkDraw.drawSegment(Vec2(0, barH), Vec2(ctx.uiW, barH), 0.8, toColor(PALETTE.silkDim, 74));
+            this.drawDialogueSubtitle(uiDraw, uiInkDraw, uiArt, ctx, route, s, barH);
+            return true;
+        }
+
+        // 1. 全屏鸦青底幕（男主像素线 M03 或排演模式完整接管画面）
         uiDraw.drawRect(Rect(0, 0, ctx.uiW, ctx.uiH), Color(8, 10, 16, 255));
 
         if (t < TOWER_ENDING_TIMINGS.indoorCutSec) {

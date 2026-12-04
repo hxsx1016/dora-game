@@ -354,7 +354,11 @@ for required in \
     "runtime/Script/watch/fe/scenes/dark_pixel_assets.lua" \
     "runtime/Script/watch/fe/scenes/xiaoman3d.lua" \
     "runtime/Script/watch/fe/scenes/xiaoman3d_actor.lua" \
+    "runtime/Script/watch/fe/scenes/xiaoman3d_camera.lua" \
     "runtime/Script/watch/fe/scenes/xiaoman3d_entities.lua" \
+    "runtime/Script/watch/fe/scenes/xiaoman3d_tower.lua" \
+    "runtime/Script/watch/fe/scenes/xiaoman3d_vfx.lua" \
+    "runtime/assets/xiaoman3d/gate.glb" \
     "runtime/assets/xiaoman3d/outside.glb" \
     "runtime/assets/xiaoman3d/village.glb" \
     "runtime/assets/xiaoman3d/forest.glb" \
@@ -370,11 +374,18 @@ for required in \
     "runtime/assets/xiaoman3d/lantern.glb" \
     "runtime/assets/xiaoman3d/ledger.glb" \
     "runtime/assets/xiaoman3d/pouch.glb" \
+    "runtime/assets/xiaoman3d/brush.glb" \
+    "runtime/assets/xiaoman3d/bowl.glb" \
+    "runtime/assets/xiaoman3d/gate_door.glb" \
+    "runtime/assets/xiaoman3d/gate_cloth.glb" \
     "runtime/assets/xiaoman3d/latch.glb" \
     "runtime/assets/xiaoman3d/grass.glb" \
     "runtime/assets/xiaoman3d/twig.glb" \
     "runtime/assets/xiaoman3d/bough.glb" \
     "runtime/assets/xiaoman3d/sky_backdrop.glb" \
+    "runtime/assets/xiaoman3d/vfx_orb.glb" \
+    "runtime/assets/xiaoman3d/vfx_ring.glb" \
+    "runtime/assets/xiaoman3d/vfx_shard.glb" \
     "runtime/assets/art/title.png" \
     "runtime/assets/art/brand/game_logo_h.png" \
     "runtime/assets/art/brand/game_logo_v.png" \

@@ -30,7 +30,7 @@ ____exports.CHECKPOINT_ROOM = { -- 286
 		label = "队栏 -430–-250 · 高 28", -- 299
 		lanes = {"lower", "middle"}, -- 299
 		art = "fence" -- 299
-	}, { -- 301
+	}, { -- 299
 		x = 240, -- 301
 		w = 100, -- 301
 		h = 44, -- 301
@@ -38,7 +38,7 @@ ____exports.CHECKPOINT_ROOM = { -- 286
 		label = "柜台 240–340 · 高 44", -- 301
 		lanes = {"lower", "middle"}, -- 301
 		art = "cover_wood" -- 301
-	}, { -- 302
+	}, { -- 301
 		x = 890, -- 302
 		w = 36, -- 302
 		h = 122, -- 302
@@ -103,7 +103,7 @@ ____exports.CULVERT_WALLS = {{ -- 350
 	h = 56, -- 351
 	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 351
 	label = "暗渠左壁" -- 351
-}, { -- 352
+}, { -- 351
 	x = ____exports.CULVERT.right, -- 352
 	w = 8, -- 352
 	y = 0, -- 352
@@ -198,7 +198,7 @@ ____exports.OUTSIDE_ROOM = { -- 356
 		steps = 5, -- 386
 		depth = {min = -75, max = 75}, -- 386
 		label = "石阶 0–96（每级 19.2 可直走）" -- 386
-	}, { -- 387
+	}, { -- 386
 		x0 = 700, -- 387
 		x1 = 820, -- 387
 		y0 = 0, -- 387
@@ -248,14 +248,14 @@ local ____array_0 = __TS__SparseArrayNew( -- 428
 	}, -- 431
 	table.unpack(____exports.CULVERT_WALLS) -- 433
 ) -- 433
-__TS__SparseArrayPush(____array_0, { -- 434
+__TS__SparseArrayPush(____array_0, { -- 433
 	x = ____exports.CULVERT.left, -- 434
 	w = ____exports.CULVERT.right - ____exports.CULVERT.left, -- 434
 	y = ____exports.CULVERT.clearance, -- 434
 	h = 12, -- 434
 	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 434
 	label = "暗渠横梁" -- 434
-}, { -- 435
+}, { -- 434
 	x = 672, -- 435
 	w = 48, -- 435
 	h = 96, -- 435
@@ -360,17 +360,17 @@ ____exports.VILLAGE_ROOM = { -- 419
 } -- 475
 --- 剧本锚点跟着 originX 一起搬，判定仍读世界坐标。
 local function shiftStory(story, ox) -- 479
-	if story == nil then -- 480
+	if story == nil then -- 479
 		return nil -- 481
 	end -- 481
-	if ox == 0 then -- 483
+	if ox == 0 then -- 481
 		return story -- 484
 	end -- 484
 	local out = {} -- 486
-	if story.prologue ~= nil then -- 487
+	if story.prologue ~= nil then -- 486
 		out.prologue = {giveReach = story.prologue.giveReach} -- 488
 	end -- 488
-	if story.gate ~= nil then -- 490
+	if story.gate ~= nil then -- 488
 		out.gate = { -- 491
 			winchX = story.gate.winchX + ox, -- 492
 			waitX = story.gate.waitX + ox, -- 493
@@ -379,16 +379,16 @@ local function shiftStory(story, ox) -- 479
 			holdTicks = story.gate.holdTicks -- 496
 		} -- 496
 	end -- 496
-	if story.gatepath ~= nil then -- 499
+	if story.gatepath ~= nil then -- 496
 		out.gatepath = {carryX = story.gatepath.carryX + ox, exitX = story.gatepath.exitX + ox, next = story.gatepath.next} -- 500
 	end -- 500
-	if story.dog ~= nil then -- 506
+	if story.dog ~= nil then -- 500
 		out.dog = {x0 = story.dog.x0 + ox, x1 = story.dog.x1 + ox, speed = story.dog.speed, range = story.dog.range} -- 507
 	end -- 507
-	if story.museum ~= nil then -- 509
+	if story.museum ~= nil then -- 507
 		out.museum = {cabinetX = story.museum.cabinetX + ox, hallX = story.museum.hallX + ox, lampX = story.museum.lampX + ox, exitX = story.museum.exitX + ox} -- 510
 	end -- 510
-	if story.tower ~= nil then -- 517
+	if story.tower ~= nil then -- 510
 		out.tower = {doorX = story.tower.doorX + ox, knockTicks = story.tower.knockTicks} -- 518
 	end -- 518
 	return out -- 520
@@ -512,7 +512,7 @@ ____exports.STREET_ROOM = { -- 571
 		label = "街心柜台 300–400 · 高 44", -- 582
 		lanes = {"lower", "middle"}, -- 582
 		art = "cover_wood" -- 582
-	}, { -- 583
+	}, { -- 582
 		x = 620, -- 583
 		w = 60, -- 583
 		h = 36, -- 583
@@ -520,7 +520,7 @@ ____exports.STREET_ROOM = { -- 571
 		label = "街边矮墙 620", -- 583
 		lanes = {"upper"}, -- 583
 		art = "cover_stone" -- 583
-	}, { -- 584
+	}, { -- 583
 		x = 892, -- 584
 		w = 40, -- 584
 		h = 120, -- 584
@@ -680,7 +680,7 @@ ____exports.GATE_PATH_ROOM = { -- 657
 		label = "城门内墙背影 0–60", -- 671
 		depth = {min = -28, max = 28}, -- 671
 		art = "wall" -- 671
-	}, { -- 672
+	}, { -- 671
 		x = 560, -- 672
 		w = 44, -- 672
 		h = 28, -- 672
@@ -688,7 +688,7 @@ ____exports.GATE_PATH_ROOM = { -- 657
 		label = "倒石 560 · 高 28", -- 672
 		depth = {min = -28, max = -4}, -- 672
 		art = "cover_stone" -- 672
-	}, { -- 673
+	}, { -- 672
 		x = 1000, -- 673
 		w = 40, -- 673
 		h = 200, -- 673
@@ -798,21 +798,21 @@ ____exports.FOREST_ROOM = { -- 707
 		h = 6, -- 725
 		tint = 2, -- 725
 		label = "树根窄洞 300–380 · 蹲行" -- 725
-	}, { -- 726
+	}, { -- 725
 		x0 = 700, -- 726
 		x1 = 790, -- 726
 		y = 0, -- 726
 		h = 6, -- 726
 		tint = 3, -- 726
 		label = "旧渠 700–790 · 可跑" -- 726
-	}, { -- 727
+	}, { -- 726
 		x0 = 1180, -- 727
 		x1 = 1260, -- 727
 		y = 0, -- 727
 		h = 6, -- 727
 		tint = 1, -- 727
 		label = "溪湾 1180–1260 · 水里灯" -- 727
-	}, { -- 728
+	}, { -- 727
 		x0 = 1400, -- 728
 		x1 = 1470, -- 728
 		y = 0, -- 728
@@ -836,7 +836,7 @@ ____exports.FOREST_ROOM = { -- 707
 		crouchStep = true, -- 732
 		depth = {min = -90, max = 90}, -- 732
 		label = "矮台 520–640 · 高 22" -- 732
-	}, { -- 733
+	}, { -- 732
 		x0 = 980, -- 733
 		x1 = 1100, -- 733
 		y0 = 22, -- 733
@@ -950,7 +950,7 @@ ____exports.TOWER_ROOM = { -- 757
 		h = 8, -- 778
 		tint = 4, -- 778
 		label = "门廊 400–490" -- 778
-	}, { -- 779
+	}, { -- 778
 		x0 = 490, -- 779
 		x1 = 700, -- 779
 		y = 0, -- 779
@@ -979,7 +979,7 @@ ____exports.TOWER_ROOM = { -- 757
 	spawns = {{x = 400, y = 0, h = 56, label = "小满 400 · 门廊里"}}, -- 784
 	marks = {{x = 445, y = 0, kind = 1, label = "门前 445"}, {x = 520, y = 0, kind = 3, label = "门槛 520"}, {x = 605, y = 0, kind = 3, label = "值夜桌 605"}, {x = 680, y = 0, kind = 6, label = "西窗 680"}}, -- 785
 	dims = {{x0 = 400, x1 = 490, text = "门 90"}, {x0 = 560, x1 = 650, text = "桌 90"}}, -- 791
-	story = {tower = {doorX = 445, knockTicks = 36}} -- 795
+	story = {tower = {doorX = 445, knockTicks = 90}} -- 795
 } -- 795
 local NO_CART = { -- 798
 	startX = 0, -- 799
@@ -1051,14 +1051,14 @@ ____exports.MUSEUM_ROOM = { -- 807
 		h = 16, -- 821
 		tint = 1, -- 821
 		label = "玻璃柜前" -- 821
-	}, { -- 822
+	}, { -- 821
 		x0 = 860, -- 822
 		x1 = 980, -- 822
 		y = 0, -- 822
 		h = 16, -- 822
 		tint = 2, -- 822
 		label = "走廊 · 孩子脚步" -- 822
-	}, { -- 823
+	}, { -- 822
 		x0 = 1210, -- 823
 		x1 = 1320, -- 823
 		y = 0, -- 823
@@ -1193,7 +1193,7 @@ ____exports.ESCORT1_ROOM = { -- 846
 		label = "火器手 820 · 中档", -- 870
 		kind = "gunner", -- 870
 		drop = "ammo" -- 870
-	}, { -- 871
+	}, { -- 870
 		x = 1020, -- 871
 		y = 0, -- 871
 		h = 84, -- 871
@@ -1201,7 +1201,7 @@ ____exports.ESCORT1_ROOM = { -- 846
 		label = "火器手 1020 · 浅档", -- 871
 		kind = "gunner", -- 871
 		drop = "ammo" -- 871
-	}, { -- 872
+	}, { -- 871
 		x = 1120, -- 872
 		y = 0, -- 872
 		h = 84, -- 872
@@ -1326,7 +1326,7 @@ ____exports.ESCORT2_ROOM = { -- 893
 		label = "火器手 700 · 中档", -- 916
 		kind = "gunner", -- 916
 		drop = "ammo" -- 916
-	}, { -- 917
+	}, { -- 916
 		x = 1080, -- 917
 		y = 0, -- 917
 		h = 84, -- 917
@@ -1334,7 +1334,7 @@ ____exports.ESCORT2_ROOM = { -- 893
 		label = "火器手 1080 · 浅档", -- 917
 		kind = "gunner", -- 917
 		drop = "ammo" -- 917
-	}, { -- 918
+	}, { -- 917
 		x = 1200, -- 918
 		y = 0, -- 918
 		h = 84, -- 918
@@ -1351,13 +1351,13 @@ ____exports.ESCORT2_ROOM = { -- 893
 		x = 380, -- 931
 		y = 0, -- 931
 		label = "木纹筹 · 棚下" -- 931
-	}, { -- 932
+	}, { -- 931
 		id = "e2_bell", -- 932
 		kind = "bell", -- 932
 		x = 560, -- 932
 		y = 0, -- 932
 		label = "铃纹筹 · 粮袋后" -- 932
-	}, { -- 933
+	}, { -- 932
 		id = "e2_wood_b", -- 933
 		kind = "wood", -- 933
 		x = 820, -- 933
@@ -1460,7 +1460,7 @@ ____exports.ESCORT3_ROOM = { -- 942
 		depth = 16, -- 964
 		label = "试射靶一 820", -- 964
 		kind = "target" -- 964
-	}, { -- 965
+	}, { -- 964
 		x = 940, -- 965
 		y = 0, -- 965
 		h = 84, -- 965
@@ -1576,7 +1576,7 @@ ____exports.ESCORT4_ROOM = { -- 983
 		label = "火器手 620 · 中档", -- 1006
 		kind = "gunner", -- 1006
 		drop = "ammo" -- 1006
-	}, { -- 1007
+	}, { -- 1006
 		x = 840, -- 1007
 		y = 0, -- 1007
 		h = 84, -- 1007
@@ -1584,7 +1584,7 @@ ____exports.ESCORT4_ROOM = { -- 983
 		label = "火器手 840 · 浅档", -- 1007
 		kind = "gunner", -- 1007
 		drop = "ammo" -- 1007
-	}, { -- 1008
+	}, { -- 1007
 		x = 1060, -- 1008
 		y = 0, -- 1008
 		h = 84, -- 1008
@@ -1698,7 +1698,7 @@ ____exports.ESCORT5_ROOM = { -- 1026
 		label = "火器手 560 · 中档", -- 1048
 		kind = "gunner", -- 1048
 		drop = "ammo" -- 1048
-	}, { -- 1049
+	}, { -- 1048
 		x = 780, -- 1049
 		y = 0, -- 1049
 		h = 84, -- 1049
@@ -1706,7 +1706,7 @@ ____exports.ESCORT5_ROOM = { -- 1026
 		label = "火器手 780 · 浅档", -- 1049
 		kind = "gunner", -- 1049
 		drop = "ammo" -- 1049
-	}, { -- 1050
+	}, { -- 1049
 		x = 980, -- 1050
 		y = 0, -- 1050
 		h = 84, -- 1050
@@ -1740,7 +1740,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 760 · 上档", -- 1075
 	kind = "gunner", -- 1075
 	drop = "ammo" -- 1075
-}, { -- 1076
+}, { -- 1075
 	x = 940, -- 1076
 	y = 0, -- 1076
 	h = 84, -- 1076
@@ -1748,7 +1748,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 940 · 中档", -- 1076
 	kind = "breaker", -- 1076
 	drop = "wedge" -- 1076
-}, { -- 1077
+}, { -- 1076
 	x = 1140, -- 1077
 	y = 0, -- 1077
 	h = 84, -- 1077
@@ -1756,7 +1756,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1140 · 浅档", -- 1077
 	kind = "gunner", -- 1077
 	drop = "ammo" -- 1077
-}, { -- 1078
+}, { -- 1077
 	x = 1260, -- 1078
 	y = 0, -- 1078
 	h = 84, -- 1078
@@ -1764,7 +1764,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 1260 · 上档", -- 1078
 	kind = "breaker", -- 1078
 	drop = "wedge" -- 1078
-}}, {{ -- 1080
+}}, {{ -- 1078
 	x = 800, -- 1081
 	y = 0, -- 1081
 	h = 84, -- 1081
@@ -1772,7 +1772,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 800 · 中档", -- 1081
 	kind = "shield", -- 1081
 	drop = "shield" -- 1081
-}, { -- 1082
+}, { -- 1081
 	x = 1020, -- 1082
 	y = 0, -- 1082
 	h = 84, -- 1082
@@ -1780,7 +1780,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1020 · 上档", -- 1082
 	kind = "gunner", -- 1082
 	drop = "ammo" -- 1082
-}, { -- 1083
+}, { -- 1082
 	x = 1180, -- 1083
 	y = 0, -- 1083
 	h = 84, -- 1083
@@ -1788,7 +1788,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1180 · 浅档", -- 1083
 	kind = "gunner", -- 1083
 	drop = "ammo" -- 1083
-}}}, escort2 = {____exports.ESCORT2_ROOM.spawns, {{ -- 1086
+}}}, escort2 = {____exports.ESCORT2_ROOM.spawns, {{ -- 1083
 	x = 680, -- 1089
 	y = 0, -- 1089
 	h = 84, -- 1089
@@ -1796,7 +1796,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 680 · 浅档", -- 1089
 	kind = "breaker", -- 1089
 	drop = "wedge" -- 1089
-}, { -- 1090
+}, { -- 1089
 	x = 920, -- 1090
 	y = 0, -- 1090
 	h = 84, -- 1090
@@ -1804,7 +1804,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 920 · 上档", -- 1090
 	kind = "gunner", -- 1090
 	drop = "ammo" -- 1090
-}, { -- 1091
+}, { -- 1090
 	x = 1140, -- 1091
 	y = 0, -- 1091
 	h = 84, -- 1091
@@ -1812,7 +1812,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 1140 · 上档", -- 1091
 	kind = "breaker", -- 1091
 	drop = "wedge" -- 1091
-}, { -- 1092
+}, { -- 1091
 	x = 1260, -- 1092
 	y = 0, -- 1092
 	h = 84, -- 1092
@@ -1820,7 +1820,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1260 · 浅档", -- 1092
 	kind = "gunner", -- 1092
 	drop = "ammo" -- 1092
-}}, {{ -- 1094
+}}, {{ -- 1092
 	x = 640, -- 1095
 	y = 0, -- 1095
 	h = 84, -- 1095
@@ -1828,7 +1828,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 640 · 上档", -- 1095
 	kind = "gunner", -- 1095
 	drop = "ammo" -- 1095
-}, { -- 1096
+}, { -- 1095
 	x = 880, -- 1096
 	y = 0, -- 1096
 	h = 84, -- 1096
@@ -1836,7 +1836,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 880 · 中档", -- 1096
 	kind = "shield", -- 1096
 	drop = "shield" -- 1096
-}, { -- 1097
+}, { -- 1096
 	x = 1140, -- 1097
 	y = 0, -- 1097
 	h = 84, -- 1097
@@ -1844,7 +1844,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1140 · 浅档", -- 1097
 	kind = "gunner", -- 1097
 	drop = "ammo" -- 1097
-}}}, escort4 = {____exports.ESCORT4_ROOM.spawns, {{ -- 1100
+}}}, escort4 = {____exports.ESCORT4_ROOM.spawns, {{ -- 1097
 	x = 580, -- 1103
 	y = 0, -- 1103
 	h = 84, -- 1103
@@ -1852,7 +1852,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 580 · 浅档", -- 1103
 	kind = "gunner", -- 1103
 	drop = "ammo" -- 1103
-}, { -- 1104
+}, { -- 1103
 	x = 780, -- 1104
 	y = 0, -- 1104
 	h = 84, -- 1104
@@ -1860,7 +1860,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 780 · 中档", -- 1104
 	kind = "breaker", -- 1104
 	drop = "wedge" -- 1104
-}, { -- 1105
+}, { -- 1104
 	x = 980, -- 1105
 	y = 0, -- 1105
 	h = 84, -- 1105
@@ -1868,7 +1868,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 980 · 浅档", -- 1105
 	kind = "shield", -- 1105
 	drop = "shield" -- 1105
-}, { -- 1106
+}, { -- 1105
 	x = 1140, -- 1106
 	y = 0, -- 1106
 	h = 84, -- 1106
@@ -1876,7 +1876,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1140 · 上档", -- 1106
 	kind = "gunner", -- 1106
 	drop = "ammo" -- 1106
-}}, {{ -- 1108
+}}, {{ -- 1106
 	x = 640, -- 1109
 	y = 0, -- 1109
 	h = 84, -- 1109
@@ -1884,7 +1884,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 640 · 中档", -- 1109
 	kind = "shield", -- 1109
 	drop = "shield" -- 1109
-}, { -- 1110
+}, { -- 1109
 	x = 820, -- 1110
 	y = 0, -- 1110
 	h = 84, -- 1110
@@ -1892,7 +1892,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 820 · 浅档", -- 1110
 	kind = "gunner", -- 1110
 	drop = "ammo" -- 1110
-}, { -- 1111
+}, { -- 1110
 	x = 1020, -- 1111
 	y = 0, -- 1111
 	h = 84, -- 1111
@@ -1900,7 +1900,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 1020 · 中档", -- 1111
 	kind = "breaker", -- 1111
 	drop = "wedge" -- 1111
-}, { -- 1112
+}, { -- 1111
 	x = 1180, -- 1112
 	y = 0, -- 1112
 	h = 84, -- 1112
@@ -1908,7 +1908,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1180 · 上档", -- 1112
 	kind = "gunner", -- 1112
 	drop = "ammo" -- 1112
-}}}, escort5 = {____exports.ESCORT5_ROOM.spawns, {{ -- 1115
+}}}, escort5 = {____exports.ESCORT5_ROOM.spawns, {{ -- 1112
 	x = 520, -- 1118
 	y = 0, -- 1118
 	h = 84, -- 1118
@@ -1916,7 +1916,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 520 · 浅档", -- 1118
 	kind = "gunner", -- 1118
 	drop = "ammo" -- 1118
-}, { -- 1119
+}, { -- 1118
 	x = 740, -- 1119
 	y = 0, -- 1119
 	h = 84, -- 1119
@@ -1924,7 +1924,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 740 · 中档", -- 1119
 	kind = "shield", -- 1119
 	drop = "shield" -- 1119
-}, { -- 1120
+}, { -- 1119
 	x = 920, -- 1120
 	y = 0, -- 1120
 	h = 84, -- 1120
@@ -1932,7 +1932,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "破障手 920 · 浅档", -- 1120
 	kind = "breaker", -- 1120
 	drop = "wedge" -- 1120
-}, { -- 1121
+}, { -- 1120
 	x = 1100, -- 1121
 	y = 0, -- 1121
 	h = 84, -- 1121
@@ -1940,7 +1940,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 1100 · 上档", -- 1121
 	kind = "gunner", -- 1121
 	drop = "ammo" -- 1121
-}}, {{ -- 1123
+}}, {{ -- 1121
 	x = 580, -- 1124
 	y = 0, -- 1124
 	h = 84, -- 1124
@@ -1948,7 +1948,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "持盾手 580 · 中档", -- 1124
 	kind = "shield", -- 1124
 	drop = "shield" -- 1124
-}, { -- 1125
+}, { -- 1124
 	x = 760, -- 1125
 	y = 0, -- 1125
 	h = 84, -- 1125
@@ -1956,7 +1956,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 760 · 上档", -- 1125
 	kind = "gunner", -- 1125
 	drop = "ammo" -- 1125
-}, { -- 1126
+}, { -- 1125
 	x = 940, -- 1126
 	y = 0, -- 1126
 	h = 84, -- 1126
@@ -1964,7 +1964,7 @@ ____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ --
 	label = "火器手 940 · 浅档", -- 1126
 	kind = "gunner", -- 1126
 	drop = "ammo" -- 1126
-}, { -- 1127
+}, { -- 1126
 	x = 1100, -- 1127
 	y = 0, -- 1127
 	h = 84, -- 1127
@@ -2084,7 +2084,7 @@ ____exports.S1_CROSSROAD = { -- 1136
 		label = "单方向火器手 760", -- 1160
 		kind = "gunner", -- 1160
 		drop = "ammo" -- 1160
-	}, { -- 1161
+	}, { -- 1160
 		x = 880, -- 1161
 		y = 0, -- 1161
 		h = 84, -- 1161
@@ -2124,7 +2124,7 @@ ____exports.S2_DRYGOODS = { -- 1182
 		y = 0, -- 1193
 		depth = 0, -- 1193
 		label = "废木料 · 薄木摊挡脚下" -- 1193
-	}, { -- 1194
+	}, { -- 1193
 		id = "s2_scrap_2", -- 1194
 		kind = "scrap", -- 1194
 		x = 760, -- 1194
@@ -2257,7 +2257,7 @@ ____exports.S2_DRYGOODS = { -- 1182
 		kind = "shield", -- 1222
 		shieldHp = 2, -- 1222
 		drop = "shield" -- 1222
-	}, { -- 1223
+	}, { -- 1222
 		x = 1060, -- 1223
 		y = 0, -- 1223
 		h = 84, -- 1223
@@ -2265,7 +2265,7 @@ ____exports.S2_DRYGOODS = { -- 1182
 		label = "远侧火器手 1060", -- 1223
 		kind = "gunner", -- 1223
 		drop = "ammo" -- 1223
-	}, { -- 1224
+	}, { -- 1223
 		x = 1140, -- 1224
 		y = 0, -- 1224
 		h = 84, -- 1224
@@ -2369,7 +2369,7 @@ ____exports.S3_ARCHWAY = { -- 1244
 		steps = 3, -- 1264
 		label = "进口台阶", -- 1264
 		lanes = {"upper"} -- 1264
-	}, { -- 1265
+	}, { -- 1264
 		x0 = 260, -- 1265
 		x1 = 380, -- 1265
 		y0 = 0, -- 1265
@@ -2387,7 +2387,7 @@ ____exports.S3_ARCHWAY = { -- 1244
 		label = "高处火器手 860", -- 1269
 		kind = "gunner", -- 1269
 		drop = "ammo" -- 1269
-	}, { -- 1270
+	}, { -- 1269
 		x = 980, -- 1270
 		y = 0, -- 1270
 		h = 84, -- 1270
@@ -2514,7 +2514,7 @@ ____exports.C1_YARD = { -- 1286
 		label = "截断压近者 900", -- 1313
 		kind = "breaker", -- 1313
 		drop = "wedge" -- 1313
-	}, { -- 1314
+	}, { -- 1313
 		x = 1200, -- 1314
 		y = 0, -- 1314
 		h = 84, -- 1314
@@ -2657,7 +2657,7 @@ ____exports.C2_GRANARY = { -- 1330
 		label = "棚尾火器手 1580", -- 1368
 		kind = "gunner", -- 1368
 		drop = "ammo" -- 1368
-	}, { -- 1369
+	}, { -- 1368
 		x = 1340, -- 1369
 		y = 0, -- 1369
 		h = 84, -- 1369
@@ -2718,7 +2718,7 @@ local function placeSolids(room) -- 1417
 	local blocks = {} -- 1418
 	for ____, solid in ipairs(room.solids) do -- 1419
 		local x = solid.x + room.originX -- 1420
-		if room.depth ~= nil and solid.lanes ~= nil then -- 1421
+		if room.depth ~= nil and solid.lanes ~= nil then -- 1420
 			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1422
 				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1423
 			end -- 1423
@@ -2733,7 +2733,7 @@ local function placeStairs(room) -- 1432
 	for ____, stair in ipairs(room.stairs) do -- 1434
 		local x0 = stair.x0 + room.originX -- 1435
 		local x1 = stair.x1 + room.originX -- 1436
-		if room.depth ~= nil and stair.lanes ~= nil then -- 1437
+		if room.depth ~= nil and stair.lanes ~= nil then -- 1436
 			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1438
 				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1439
 			end -- 1439
@@ -2747,7 +2747,7 @@ end -- 1432
 -- 返回新对象，`rooms.ts` 里的常量保持可读的段内读数。
 function ____exports.withOrigin(room) -- 1452
 	local ox = room.originX -- 1453
-	if ox == 0 then -- 1454
+	if ox == 0 then -- 1453
 		return room.depth == nil and room or __TS__ObjectAssign( -- 1455
 			{}, -- 1455
 			room, -- 1455

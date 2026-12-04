@@ -3313,10 +3313,13 @@ export class Play {
         }
         if (this.phase === "tower-knock") {
             this.phaseTick += 1;
+            const replyFlashTick = Math.max(TOWER_REPLY_TICK + 16, Math.round(t.knockTicks * 0.48));
             if (this.phaseTick === TOWER_REPLY_TICK) {
                 this.knocks = 2;
                 this.emit("knock", { count: 2, x: this.player.x, room: "tower" });
-                this.flashSet("门里回叩两下 · 守卒应门", 1.2);
+                this.flashSet("叩两下 · 第二声", 0.6);
+            } else if (this.phaseTick === replyFlashTick) {
+                this.flashSet("门里回叩两下 · 守卒应门", 1.1);
             } else if (this.phaseTick >= t.knockTicks) {
                 this.openTowerDoor();
                 this.phase = "tower-enter";
