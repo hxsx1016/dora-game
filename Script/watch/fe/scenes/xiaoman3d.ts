@@ -9,7 +9,6 @@
 
 import { Camera3D, Color, Director, DrawNode, Model3D, Node, Node3D, Size, Surface3D, Vec2, Vec3, View } from "Dora";
 import { BOTTLE_FLY_TIME, BottlePoint, GRAVITY, Play } from "Script/watch/play";
-import { DOG_DEPTH, SCAVENGER_DEPTH } from "Script/watch/rooms";
 import { StageViewport, isMobilePlatform } from "Script/watch/platform";
 import { CameraDirector, WorldProjection } from "Script/watch/fe/camera";
 import { ActorsRenderer } from "Script/watch/fe/renderer/actors";
@@ -254,10 +253,10 @@ export class Xiaoman3DScene implements WorldProjection {
                 Math.max(0.24, 0.92 - (a.y - ground) / 170));
         }
         if (p.room.scavenger !== undefined) {
-            this.placeShadow("scavenger", p.scavX, p.room.scavenger.y, SCAVENGER_DEPTH, 17, 10, 0.85);
+            this.placeShadow("scavenger", p.scavX, p.room.scavenger.y, p.scavDepth, 17, 10, 0.85);
         }
         if (p.room.key === "forest") {
-            this.placeShadow("dog", p.dogX, 0, DOG_DEPTH, 20, 9, 0.82);
+            this.placeShadow("dog", p.dogX, 0, p.dogDepth, 20, 9, 0.82);
         }
 
         // 更新 3D 体素主角小满 + 暗黑写实 3D NPC / 动态道具 / 光照
@@ -349,8 +348,8 @@ export class Xiaoman3DScene implements WorldProjection {
         }
         const tx = focusWorldX - offsetX;
         const ty = baseTargetY + (cam.y - 82) * 0.0045 - offsetY * this.pitchCos;
-        // 镜头深度温和跟随小满前后纵深，凸显 3D 空间透视且不打乱互逆投影
-        const tz = -p.player.depth * 0.0035 + offsetY * this.pitchSin;
+        // 镜头深度轻度跟随小满前后纵深：让角色走到场地近侧边界时自然逼近屏幕底沿，同时保持严格互逆投影
+        const tz = -p.player.depth * 0.0012 + offsetY * this.pitchSin;
 
         this.cameraX = tx;
         this.cameraY = ty + rise;

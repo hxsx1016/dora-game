@@ -14,7 +14,6 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
 import type { WorldProjection } from "Script/watch/fe/camera";
-import { DOG_DEPTH, SCAVENGER_DEPTH } from "Script/watch/rooms";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
 
 const PATH_SKY      = "assets/xiaoman3d/sky_backdrop.glb";
@@ -93,6 +92,20 @@ function smoothstep(e0: number, e1: number, x: number): number {
     return t * t * (3 - 2 * t);
 }
 
+function wrapYawDeg(deg: number): number {
+    let a = deg % 360;
+    if (a > 180) {
+        a -= 360;
+    } else if (a < -180) {
+        a += 360;
+    }
+    return a;
+}
+
+function shortestYawDelta(fromDeg: number, toDeg: number): number {
+    return wrapYawDeg(toDeg - fromDeg);
+}
+
 function drawGroundRing(draw: DrawNode.Type, cam: WorldProjection, ring: EchoRing3D, radius: number, col: Color.Type, segs: number = 28): void {
     const pts: Vec2.Type[] = [];
     let i = 0;
@@ -131,6 +144,7 @@ export class Xiaoman3DEntities {
     private scavAnim = "";
     private scavYaw = -80;
     private prevScavX = 0;
+    private prevScavDepth = 0;
     private basinShakeTimer = 0;
     private prevBottleLandT = 0;
 
@@ -139,6 +153,7 @@ export class Xiaoman3DEntities {
     private dogAnim = "";
     private dogYaw = -84;
     private prevDogX = 0;
+    private prevDogDepth = 0;
     private creekLantern: Model3D.Type | undefined;
     private grasses: Model3D.Type[] = [];
     private twigs: Model3D.Type[] = [];
@@ -258,7 +273,9 @@ export class Xiaoman3DEntities {
             this.prevBottleLandT = 0;
             this.prevCartAxle = p.cartAxle;
             this.prevScavX = p.scavX;
+            this.prevScavDepth = p.scavDepth;
             this.prevDogX = p.dogX;
+            this.prevDogDepth = p.dogDepth;
             this.doorOpenFrac = p.towerDoorOpen ? 1 : 0;
             this.creekReveal = 0;
             this.lastSnappedTwig = -1;
@@ -339,8 +356,8 @@ export class Xiaoman3DEntities {
                 this.latch = mountModel(this.container, PATH_LATCH);
             }
             this.latch.visible = true;
-            this.latch.position = Vec3((latchBounds.x + latchBounds.width * 0.5) / 100, latchBounds.y / 100, -0.52);
-            this.latch.scale = Vec3(Math.max(0.7, latchBounds.width / 48), 1.0, 1.0);
+            this.latch.position = Vec3((latchBounds.x + latchBounds.width * 0.5) / 100, latchBounds.y / 100, 0.02);
+            this.latch.scale = Vec3(Math.max(0.7, latchBounds.width / 48), 1.0, 1.35);
         } else if (this.latch !== undefined) {
             this.latch.visible = false;
         }
@@ -433,27 +450,37 @@ export class Xiaoman3DEntities {
             this.basin.angles = Vec3(0, 0, 0);
         }
 
-        // 4. 暗黑拾荒者 3D 角色与脚底/鞋尖转向
+        // 4. 暗黑拾荒者 3D 角色与全平面 (x, depth) 转向
         if (p.room.scavenger !== undefined) {
             if (this.scav === undefined) {
                 this.scav = this.registerAnimated(mountModel(this.container, PATH_SCAV));
             }
             this.scav.visible = true;
-            this.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, -SCAVENGER_DEPTH / 100);
+            this.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, -p.scavDepth / 100);
 
             const dx = p.scavX - this.prevScavX;
+            const dDepth = p.scavDepth - this.prevScavDepth;
             this.prevScavX = p.scavX;
+            this.prevScavDepth = p.scavDepth;
+            const stepMove = Math.sqrt(dx * dx + dDepth * dDepth);
 
-            let desiredDir = p.scavDir;
-            if (p.scavState === "turn" || p.scavState === "walk") {
-                desiredDir = p.scavTargetX >= p.scavX ? 1 : -1;
-            } else if (p.scavState === "chase") {
-                desiredDir = p.player.x >= p.scavX ? 1 : -1;
-            } else if (Math.abs(dx) > 0.02) {
-                desiredDir = dx > 0 ? 1 : -1;
+            let targetYaw = p.scavDir >= 0 ? 80 : -80;
+            if (p.scavState === "chase") {
+                const vx = p.player.x - p.scavX;
+                const vz = -(p.player.depth - p.scavDepth);
+                if (vx * vx + vz * vz > 1) {
+                    targetYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+                }
+            } else if (p.scavState === "turn" || p.scavState === "walk") {
+                const vx = p.scavTargetX - p.scavX;
+                const vz = -(p.scavTargetDepth - p.scavDepth);
+                if (vx * vx + vz * vz > 1) {
+                    targetYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+                }
+            } else if (stepMove > 0.02) {
+                targetYaw = wrapYawDeg(Math.atan2(dx, -dDepth) * (180 / Math.PI));
             }
-            const targetYaw = desiredDir >= 0 ? 80 : -80;
-            this.scavYaw += (targetYaw - this.scavYaw) * Math.min(1, dt * 10);
+            this.scavYaw = wrapYawDeg(this.scavYaw + shortestYawDelta(this.scavYaw, targetYaw) * Math.min(1, dt * 10));
             this.scav.angles = Vec3(0, this.scavYaw, 0);
 
             let nextAnim = "idle";
@@ -461,7 +488,7 @@ export class Xiaoman3DEntities {
                 nextAnim = "chase";
             } else if (p.scavState === "turn") {
                 nextAnim = "turn";
-            } else if (p.scavState === "walk" || p.scavState === "back" || (p.scavState === "patrol" && Math.abs(dx) > 0.01)) {
+            } else if (p.scavState === "walk" || p.scavState === "back" || (p.scavState === "patrol" && stepMove > 0.01)) {
                 nextAnim = "walk";
             } else {
                 nextAnim = "idle";
@@ -471,17 +498,23 @@ export class Xiaoman3DEntities {
                 this.scav.play(nextAnim, true);
             }
 
-            // 地面微弱警戒视线扇形（仅作氛围可读，无卡通箭头）
-            const lookDir = this.scavYaw >= 0 ? 1 : -1;
+            // 地面微弱警戒视线扇形（随拾荒者 (x, depth) 与 3D 朝向实时扫动）
             const alert = p.scavState === "chase" || p.scavState === "turn";
             const coneCol = alert ? Color(188, 72, 54, 48) : Color(128, 152, 184, 28);
             const edgeCol = alert ? Color(214, 96, 68, 86) : Color(156, 182, 212, 52);
             const sx = p.scavX;
+            const sy = -p.scavDepth;
+            const rad = this.scavYaw * (Math.PI / 180);
+            const fx = Math.sin(rad);
+            const fy = Math.cos(rad);
+            const px = -fy;
+            const py = fx;
             const coneLen = alert ? 115 : 88;
+            const halfSpread = 34;
             groundFx.drawPolygon([
-                Vec2(sx, 0),
-                Vec2(sx + lookDir * coneLen, -34),
-                Vec2(sx + lookDir * coneLen, 34),
+                Vec2(sx, sy),
+                Vec2(sx + fx * coneLen + px * halfSpread, sy + fy * coneLen + py * halfSpread),
+                Vec2(sx + fx * coneLen - px * halfSpread, sy + fy * coneLen - py * halfSpread),
             ], coneCol, 0.8, edgeCol);
         }
 
@@ -552,23 +585,30 @@ export class Xiaoman3DEntities {
         this.roomLightB.range = 4.6;
         this.roomLightB.position = Vec3(ox + 7.45, 1.85, 0.65);
 
-        // 1. 3D 暗林猎犬（竖耳/追击/嗅探动画）
+        // 1. 3D 暗林猎犬（竖耳/追击/嗅探动画，支持跨纵深全向转向）
         if (this.dog === undefined) {
             this.dog = this.registerAnimated(mountModel(this.container, PATH_DOG));
         }
         this.dog.visible = true;
-        this.dog.position = Vec3(p.dogX / 100, 0.0, -DOG_DEPTH / 100);
+        this.dog.position = Vec3(p.dogX / 100, 0.0, -p.dogDepth / 100);
 
         const ddx = p.dogX - this.prevDogX;
+        const ddDepth = p.dogDepth - this.prevDogDepth;
         this.prevDogX = p.dogX;
-        let dogDir = this.dogYaw >= 0 ? 1 : -1;
+        this.prevDogDepth = p.dogDepth;
+        const dogMove = Math.sqrt(ddx * ddx + ddDepth * ddDepth);
+
+        let targetDogYaw = this.dogYaw >= 0 ? 84 : -84;
         if (p.dogState === "chase" || p.dogState === "ear") {
-            dogDir = p.player.x >= p.dogX ? 1 : -1;
-        } else if (Math.abs(ddx) > 0.02) {
-            dogDir = ddx > 0 ? 1 : -1;
+            const vx = p.player.x - p.dogX;
+            const vz = -(p.player.depth - p.dogDepth);
+            if (vx * vx + vz * vz > 1) {
+                targetDogYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+            }
+        } else if (dogMove > 0.02) {
+            targetDogYaw = wrapYawDeg(Math.atan2(ddx, -ddDepth) * (180 / Math.PI));
         }
-        const targetDogYaw = dogDir >= 0 ? 84 : -84;
-        this.dogYaw += (targetDogYaw - this.dogYaw) * Math.min(1, dt * 12);
+        this.dogYaw = wrapYawDeg(this.dogYaw + shortestYawDelta(this.dogYaw, targetDogYaw) * Math.min(1, dt * 12));
         this.dog.angles = Vec3(0, this.dogYaw, 0);
 
         let nextDogAnim = "walk";
@@ -578,7 +618,7 @@ export class Xiaoman3DEntities {
             nextDogAnim = "chase";
         } else if (p.dogState === "sniff") {
             nextDogAnim = "sniff";
-        } else if (Math.abs(ddx) > 0.01) {
+        } else if (dogMove > 0.01) {
             nextDogAnim = "walk";
         } else {
             nextDogAnim = "idle";
@@ -628,6 +668,7 @@ export class Xiaoman3DEntities {
             m.position = Vec3(tx / 100, 0.005, 0.06);
             m.angles = Vec3(0, ti * 35, 0);
             if (!p.player.crouch && p.player.y <= 8 && Math.abs(p.player.x - tx) <= 18
+                && Math.abs(p.player.depth + 6) <= 24
                 && (Math.abs(p.player.vx) > 10 || Math.abs(p.player.depthSpeed) > 10)) {
                 curTwig = ti;
             }

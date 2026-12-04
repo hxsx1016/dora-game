@@ -267,7 +267,7 @@ do
 	for _, rm in ipairs(roomList) do
 		local pr = new(play.Play, rm)
 		fe:bindPlay(pr, 1280, 720)
-		for _, d in ipairs({ -30, 0, 30 }) do
+		for _, d in ipairs({ -100, -30, 0, 30, 80 }) do
 			pr.player.depth = d
 			stepFrames(pr, inp, fe, 1)
 			local wx, wy = pr.player.x + 80, pr.player.y + 12
@@ -277,8 +277,134 @@ do
 			if err > maxErr then maxErr = err end
 		end
 	end
-	check("5.1 四房跨纵深 worldToScreen/screenToWorld 严格互逆", maxErr < 0.01,
+	check("5.1 四房宽纵深 worldToScreen/screenToWorld 严格互逆", maxErr < 0.01,
 		string.format("maxErr=%.6f", maxErr))
+
+	-- ---------------------------------------------------------------- 6. 真 3D 纵深场地边界、绕桌潜行与跨纵深追捕验证
+	-- 6.1 四房走到近侧场地边界时，脚底自然接近屏幕底沿（消除 -44 处 1/4 屏空气墙）
+	local edgeCases = {
+		{ rm = rooms.OUTSIDE_ROOM, x = 200, y = 0, openDoor = false },
+		{ rm = rooms.VILLAGE_ROOM, x = 200, y = 0, openDoor = false },
+		{ rm = rooms.FOREST_ROOM,  x = 200, y = 0, openDoor = false },
+		{ rm = rooms.TOWER_ROOM,   x = 540, y = 0, openDoor = true  },
+	}
+	local edgeOk = true
+	local edgeDetails = {}
+	for _, ec in ipairs(edgeCases) do
+		local pe = new(play.Play, ec.rm)
+		pe.player.x, pe.player.y, pe.player.depth = ec.x, ec.y, 0
+		if ec.openDoor then
+			pe.towerDoorOpen = true
+			for _, b in ipairs(pe.boxes) do
+				if b.id == "tower_door" then b.hidden = true end
+			end
+		end
+		if pe.room.scavenger ~= nil then pe.scavState = "gone" end
+		if pe.room.story ~= nil and pe.room.story.dog ~= nil then pe.dogState = "gone"; pe.dogX = 2000 end
+		fe:bindPlay(pe, 1280, 720)
+		inp.moveX, inp.moveY = 0, 1
+		stepFrames(pe, inp, fe, 90)
+		inp.moveY = 0
+		local foot = fe.cam:worldToScreen(pe.player.x, 0, pe.player.depth)
+		local ok = pe.player.depth <= -100 and foot.y >= 15 and foot.y <= 125
+		if not ok then edgeOk = false end
+		table.insert(edgeDetails, string.format("%s:d=%.0f,fy=%.1f", ec.rm.key, pe.player.depth, foot.y))
+	end
+	check("6.1 四房近侧边界推进至屏底沿附近（无 -44 空气墙）", edgeOk, table.concat(edgeDetails, " "))
+
+	-- 6.2 空村引开拾荒者后，站姿可沿木桌靠屏幕侧绕行通过（不再被迫钻桌底）
+	do
+		local pv = new(play.Play, rooms.VILLAGE_ROOM)
+		pv.scavState = "stall"
+		pv.scavX = 560
+		pv.scavTargetX = 580
+		pv.scavT = 300
+		pv.player.x, pv.player.depth = 240, 0
+		fe:bindPlay(pv, 1280, 720)
+		inp.moveX, inp.moveY = 0, 1
+		stepFrames(pv, inp, fe, 45)
+		inp.moveX, inp.moveY = 1, 0
+		stepFrames(pv, inp, fe, 145)
+		inp.moveX = 0
+		check("6.2 空村站姿可从木桌靠屏幕侧自由绕行",
+			not pv.player.crouch and pv.caughtT == 0 and pv.player.x >= 445 and pv.player.depth <= -55,
+			string.format("x=%.1f depth=%.1f crouch=%s caught=%.2f", pv.player.x, pv.player.depth, tostring(pv.player.crouch), pv.caughtT))
+	end
+
+	-- 6.3 空村桌前暴露触发拾荒者跨纵深追捕，钻回桌底立即安全隐蔽
+	do
+		local pv = new(play.Play, rooms.VILLAGE_ROOM)
+		pv.player.x, pv.player.depth = 360, -82
+		fe:bindPlay(pv, 1280, 720)
+		inp.moveX, inp.moveY = 0, 0
+		stepFrames(pv, inp, fe, 95)
+		local chasedAcrossDepth = pv.scavChase and pv.scavDepth < -20
+		local caughtOrClosed = pv.caughtT > 0 or (math.abs(pv.scavDepth - pv.player.depth) < 40 and pv.scavX < 440)
+		check("6.3a 空村桌前暴露会触发拾荒者跨纵深追捕",
+			chasedAcrossDepth and caughtOrClosed,
+			string.format("chase=%s scav=(%.1f,%.1f) caught=%.2f", tostring(pv.scavChase), pv.scavX, pv.scavDepth, pv.caughtT))
+
+		local pvHide = new(play.Play, rooms.VILLAGE_ROOM)
+		pvHide.player.x, pvHide.player.depth = 360, 0
+		pvHide.scavX, pvHide.scavDepth, pvHide.scavChase, pvHide.scavState = 435, -30, true, "chase"
+		fe:bindPlay(pvHide, 1280, 720)
+		inp.crouch.held = true
+		stepFrames(pvHide, inp, fe, 65)
+		inp.crouch.held = false
+		check("6.3b 空村钻入木桌下可摆脱追捕且不被隔桌抓取",
+			pvHide.caughtT == 0 and not pvHide.scavChase,
+			string.format("chase=%s caught=%.2f", tostring(pvHide.scavChase), pvHide.caughtT))
+	end
+
+	-- 6.4 城外上层护栏与下层水门水道槽物理防逃课（无空气墙且不可绕过红布车谜题）
+	do
+		local po = new(play.Play, rooms.OUTSIDE_ROOM)
+		fe:bindPlay(po, 1280, 720)
+		po.player.x, po.player.y, po.player.depth = 420, 96, 0
+		inp.moveX, inp.moveY = 0, 1
+		stepFrames(po, inp, fe, 45)
+		local deckHeld = po.player.y >= 95.5 and po.player.depth >= -55
+		po.player.x, po.player.y, po.player.depth = 220, 0, -100
+		inp.moveX, inp.moveY = 1, 0
+		stepFrames(po, inp, fe, 55)
+		inp.moveX = 0
+		local canalBlocked = po.player.x + po.player.w / 2 <= 277.5
+		check("6.4 城外护栏与水门水道槽防止跳台/绕拱逃课",
+			deckHeld and canalBlocked,
+			string.format("deckHeld=%s x=%.1f", tostring(deckHeld), po.player.x))
+	end
+
+	-- 6.5 森林猎犬对前后纵深移动同样警觉并跨纵深追击
+	do
+		local pf = new(play.Play, rooms.FOREST_ROOM)
+		pf.player.x, pf.player.depth = 660, -72
+		pf.dogX, pf.dogDepth, pf.dogState = 700, 6, "patrol"
+		fe:bindPlay(pf, 1280, 720)
+		inp.moveX, inp.moveY = 0, 1
+		stepFrames(pf, inp, fe, 65)
+		inp.moveY = 0
+		check("6.5 森林猎犬感知前后纵深移动并跨纵深追击",
+			(pf.dogState == "chase" or pf.caughtT > 0) and pf.dogDepth < -20,
+			string.format("state=%s dog=(%.1f,%.1f) player=(%.1f,%.1f) caught=%.2f",
+				pf.dogState, pf.dogX, pf.dogDepth, pf.player.x, pf.player.depth, pf.caughtT))
+	end
+
+	-- 6.6 北塔开门后站姿可绕行值夜桌前侧
+	do
+		local pt = new(play.Play, rooms.TOWER_ROOM)
+		pt.towerDoorOpen = true
+		for _, b in ipairs(pt.boxes) do
+			if b.id == "tower_door" then b.hidden = true end
+		end
+		pt.player.x, pt.player.depth = 510, -75
+		fe:bindPlay(pt, 1280, 720)
+		inp.moveX, inp.moveY = 1, 0
+		stepFrames(pt, inp, fe, 80)
+		inp.moveX = 0
+		check("6.6 北塔站姿可从值夜桌前侧自由绕行",
+			pt.player.x >= 660 and pt.player.depth <= -65,
+			string.format("x=%.1f depth=%.1f", pt.player.x, pt.player.depth))
+	end
 
 	-- 切回男主像素模式，确认 3D 场景彻底退场
 	fe.contract:setMockRoute("soldier")

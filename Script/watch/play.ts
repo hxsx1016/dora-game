@@ -13,6 +13,7 @@ import { Rect } from "Dora";
 import {
     BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
     withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, FOREST_BURROW, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
+    OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom,
 } from "Script/watch/rooms";
 import {
     ALL_TALENTS, ArchiveState, CheckpointSnap, createRun, createStoryTalents, draftTalentOffers,
@@ -206,6 +207,8 @@ const WALL_ROAD_END = 1150;
 /** 走路时能自动抬脚的高度：矮台阶直接走上去，柜台 44 仍要跳。 */
 const STEP_UP = 24;
 const DEPTH_SPEED_RATIO = 0.55;
+/** 小满线真 3D 四房的纵深移动倍率：在完整 3D 场地中前后走与左右走手感一致，不沿用 2.5D 压扁减速。 */
+const CHILD_3D_DEPTH_SPEED_RATIO = 0.88;
 const DIAGONAL_SCALE = 1 / Math.sqrt(2);
 
 /** 轴对齐盒（世界单位）。 */
@@ -431,10 +434,12 @@ export class Play {
     private pendingMuseumIntentTarget = "";
     /** 拾荒者位置与状态机。 */
     scavX = 0;
+    scavDepth = SCAVENGER_DEPTH;
     scavDir = 1;
     scavState: "patrol" | "turn" | "walk" | "stall" | "back" | "chase" = "patrol";
     scavT = 0;
     scavTargetX = 0;
+    scavTargetDepth = SCAVENGER_DEPTH;
     /** 是否已过第一院通行线。 */
     passed = false;
 
@@ -499,10 +504,12 @@ export class Play {
     private eventSeq = 0;
     /** 森林里的狗。 */
     dogX = 0;
+    dogDepth = DOG_DEPTH;
     dogDir = 1;
     dogState: "patrol" | "ear" | "chase" | "sniff" | "back" = "patrol";
     dogT = 0;
     dogTargetX = 0;
+    dogTargetDepth = DOG_DEPTH;
     /** 拾荒者的发现计数与追逐标志。 */
     scavSee = 0;
     scavChase = false;
@@ -724,11 +731,15 @@ export class Play {
         if (wr.story !== undefined) {
             this.dogX = wr.story.dog === undefined ? 0 : wr.story.dog.x0;
         }
+        this.dogDepth = DOG_DEPTH;
+        this.dogTargetDepth = DOG_DEPTH;
         this.cam.x = this.player.x;
         this.cam.y = this.player.y + CAM_LOOK_UP;
         this.cartAxle = wr.cart.startX;
         this.escort = new Escort(safeAnchorX(wr.marks));
         this.scavX = wr.scavenger !== undefined ? wr.scavenger.x0 : 0;
+        this.scavDepth = SCAVENGER_DEPTH;
+        this.scavTargetDepth = SCAVENGER_DEPTH;
         if (this.isCampaign) {
             this.setupCampaign();
         } else {
@@ -1428,7 +1439,10 @@ export class Play {
         let i = 0;
         for (i = 0; i < room.floors.length; i++) {
             const f = room.floors[i];
-            this.floors.push({ x0: f.x0, x1: f.x1, y0: f.y, y1: f.y });
+            this.floors.push({
+                x0: f.x0, x1: f.x1, y0: f.y, y1: f.y,
+                depth: room.depth === undefined ? undefined : f.depth,
+            });
         }
         for (i = 0; i < room.solids.length; i++) {
             const s: SolidSpec = room.solids[i];
@@ -1450,8 +1464,11 @@ export class Play {
         const arch = room.arch;
         if (arch.h > 0) {
             const bottom = arch.y + arch.h;
-            this.boxes.push({ x0: arch.x0, x1: arch.x1, y0: bottom, y1: bottom + (arch.thickness ?? 1),
-                depth: room.depth, label: arch.label });
+            this.boxes.push({
+                x0: arch.x0, x1: arch.x1, y0: bottom, y1: bottom + (arch.thickness ?? 1),
+                depth: room.depth === undefined ? undefined : (arch.depth ?? room.depth),
+                label: arch.label,
+            });
         }
         for (i = 0; i < room.stairs.length; i++) {
             const st = room.stairs[i];
@@ -2342,7 +2359,8 @@ export class Play {
 
         // 两个地面方向各自结算碰撞，斜着走时可以贴着实体边缘绕行。
         const previousDepth = a.depth;
-        this.slideDepth(a, depthDir * speed * DEPTH_SPEED_RATIO * diagonal * dt);
+        const depthRatio = isChild3DRoom(this.room.key) ? CHILD_3D_DEPTH_SPEED_RATIO : DEPTH_SPEED_RATIO;
+        this.slideDepth(a, depthDir * speed * depthRatio * diagonal * dt);
         a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
         this.slideX(a, a.vx * dt);
         this.fallY(a, dt, true);
@@ -3266,9 +3284,14 @@ export class Play {
                 this.partner.vx = 0;
                 this.partner.facing = 1;
             }
+            const depthGap = this.player.depth - this.partner.depth;
+            if (Math.abs(depthGap) > 2) {
+                const maxD = SOLDIER_SPEED * CHILD_3D_DEPTH_SPEED_RATIO * dt;
+                this.slideDepth(this.partner, Math.max(-maxD, Math.min(maxD, depthGap)));
+            }
         }
         if (this.phase === "tower-wait") {
-            const near = Math.abs(this.player.x - t.doorX) <= 50;
+            const near = Math.abs(this.player.x - t.doorX) <= 50 && Math.abs(this.player.depth) <= 68;
             if (near && input.interact.pressed) {
                 this.phase = "tower-knock";
                 this.phaseTick = 0;
@@ -3304,7 +3327,7 @@ export class Play {
         }
         if (this.phase === "tower-desk") {
             const deskX = this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
-            const near = Math.abs(this.player.x - deskX) <= 80 && this.player.y < 20;
+            const near = Math.abs(this.player.x - deskX) <= 80 && Math.abs(this.player.depth) <= 72 && this.player.y < 20;
             if (!near || !input.interact.held) {
                 this.deskHold = 0;
                 return;
@@ -3412,7 +3435,7 @@ export class Play {
             return;
         }
         if (this.room.key === "village") {
-            this.stepScavChase();
+            this.stepScavChase(dt);
         } else if (this.room.key === "forest") {
             this.stepForestRoute();
             this.stepDog(dt);
@@ -3424,14 +3447,126 @@ export class Play {
         }
     }
 
-    /** 村口：暴露的小满被看见 24 拍后，拾荒者转为追逐。 */
-    private stepScavChase(): void {
+    /** 玩家是否正真实藏身在空村木桌之下（需同时位于桌板 x 与 depth 投影内，绕桌前暴露不算躲藏）。 */
+    private isUnderVillageTable(p: Actor = this.player): boolean {
+        const arch = this.room.arch;
+        if (this.room.key !== "village" || arch.h <= 0) {
+            return false;
+        }
+        const archDepth = arch.depth ?? this.room.depth;
+        return p.x > arch.x0 && p.x < arch.x1
+            && overlapsDepth(p.depth, archDepth, ACTOR_DEPTH_HALF)
+            && p.y + p.h <= arch.y + arch.h;
+    }
+
+    /** 3D 地面 (x, depth) 平面步进与绕障（供拾荒者与森林猎犬跨纵深巡逻/追捕使用，避免穿桌/穿墙）。 */
+    private moveNpcOnPlane(
+        x: number,
+        depth: number,
+        targetX: number,
+        targetDepth: number,
+        speed: number,
+        dt: number,
+        halfW: number,
+        halfD: number,
+        height: number,
+    ): { x: number; depth: number; arrived: boolean } {
+        const dx = targetX - x;
+        const dz = targetDepth - depth;
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        const maxStep = speed * dt;
+        if (dist <= 0.001) {
+            return { x, depth, arrived: true };
+        }
+        const step = Math.min(dist, maxStep);
+        let vx = (dx / dist) * step;
+        let vz = (dz / dist) * step;
+
+        const road = this.room.depth;
+        const minD = road !== undefined ? road.min + halfD : depth;
+        const maxD = road !== undefined ? road.max - halfD : depth;
+
+        // 先尝试沿 X 推进；若撞到局部纵深障碍（如木桌/瓶架），自动向较近的空侧绕行。
+        let nx = Math.max(this.room.minX + halfW, Math.min(this.room.maxX - halfW, x + vx));
+        let blocker: Box | undefined;
+        for (let i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
+                continue;
+            }
+            if (height <= b.y0 + 0.001 || b.y1 <= 0.001) {
+                continue;
+            }
+            if (!overlapsDepth(depth, b.depth, halfD)) {
+                continue;
+            }
+            if (nx + halfW > b.x0 && nx - halfW < b.x1) {
+                if (x <= b.x0) {
+                    nx = b.x0 - halfW;
+                } else if (x >= b.x1) {
+                    nx = b.x1 + halfW;
+                } else {
+                    nx = x;
+                }
+                blocker = b;
+            }
+        }
+
+        if (blocker !== undefined && blocker.depth !== undefined && road !== undefined) {
+            const frontLane = blocker.depth.min - halfD - 4;
+            const backLane = blocker.depth.max + halfD + 4;
+            const canFront = frontLane >= minD;
+            const canBack = backLane <= maxD;
+            if (canFront || canBack) {
+                let steerDepth = depth;
+                if (canFront && canBack) {
+                    const frontCost = Math.abs(frontLane - depth) + Math.abs(targetDepth - frontLane) * 0.5;
+                    const backCost = Math.abs(backLane - depth) + Math.abs(targetDepth - backLane) * 0.5;
+                    steerDepth = frontCost <= backCost ? frontLane : backLane;
+                } else {
+                    steerDepth = canFront ? frontLane : backLane;
+                }
+                const sdz = steerDepth - depth;
+                if (Math.abs(sdz) > 0.5) {
+                    vz = (sdz > 0 ? 1 : -1) * Math.min(Math.abs(sdz), maxStep);
+                }
+            }
+        }
+
+        let nd = Math.max(minD, Math.min(maxD, depth + vz));
+        for (let i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            const fp = b.depth;
+            if (fp === undefined || b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
+                continue;
+            }
+            if (height <= b.y0 + 0.001 || b.y1 <= 0.001) {
+                continue;
+            }
+            if (nx + halfW <= b.x0 || nx - halfW >= b.x1) {
+                continue;
+            }
+            const front = fp.min - halfD;
+            const back = fp.max + halfD;
+            if (depth <= front && nd > front) {
+                nd = front;
+            } else if (depth >= back && nd < back) {
+                nd = back;
+            }
+        }
+
+        const rem = Math.sqrt((targetX - nx) * (targetX - nx) + (targetDepth - nd) * (targetDepth - nd));
+        return { x: nx, depth: nd, arrived: rem < 4 };
+    }
+
+    /** 村口：暴露的小满被看见 24 拍后，拾荒者跨 (x, depth) 平面追逐；钻桌底可隐蔽，绕桌前无遮蔽会触发追捕。 */
+    private stepScavChase(dt: number): void {
         const s = this.room.scavenger;
         if (s === undefined) {
             return;
         }
         const p = this.player;
-        // 过了第一院通行线 440 就算进了院子，他不再追——这是「钻桌成功」的落点。
+        // 过了第一院通行线 440 就算进了院子，他不再追——这是「过桌成功」的落点。
         if (this.passed && p.x > this.ox + 440) {
             if (this.scavChase) {
                 this.scavChase = false;
@@ -3441,9 +3576,23 @@ export class Play {
             return;
         }
         const dx = p.x - this.scavX;
-        const dist = Math.abs(dx);
-        const hidden = p.crouch || (this.room.arch.h > 0 && p.x > this.room.arch.x0 && p.x < this.room.arch.x1);
-        const visible = !hidden && dist < 240 && Math.abs(p.y - s.y) < 40;
+        const dz = p.depth - this.scavDepth;
+        const dist2D = Math.sqrt(dx * dx + dz * dz);
+        const arch = this.room.arch;
+        const archDepth = arch.depth ?? this.room.depth;
+        const underTable = this.isUnderVillageTable(p);
+        // 蹲在桌左后方或瓶架后方时借障碍物遮挡视线；在桌前空地（depth 超出桌板）无遮蔽。
+        const behindTableOrShelf = p.crouch && p.y <= 4 && (
+            (p.x <= this.ox + 150)
+            || (arch.h > 0 && p.x <= arch.x0 + 8 && overlapsDepth(p.depth, archDepth, 10))
+        );
+        // 拾荒者被陶瓶引开转向/走向/驻留观察落点时，背对小满不具备身后视野（贴身碰撞除外）。
+        const distracted = this.scavState === "turn" || this.scavState === "walk" || this.scavState === "stall";
+        const lookDir = distracted ? (this.scavTargetX >= this.scavX ? 1 : -1) : this.scavDir;
+        const behindBack = distracted && (lookDir > 0 ? p.x < this.scavX - 8 : p.x > this.scavX + 8) && dist2D > 28;
+        const hidden = underTable || behindTableOrShelf || behindBack;
+        const sightRange = p.crouch ? 175 : 260;
+        const visible = !hidden && dist2D < sightRange && Math.abs(p.y - s.y) < 65;
         if (!this.scavChase) {
             if (visible) {
                 this.scavSee += 1;
@@ -3451,6 +3600,7 @@ export class Play {
                     this.scavChase = true;
                     this.scavState = "chase";
                     this.scavTargetX = p.x;
+                    this.scavTargetDepth = p.depth;
                     this.flashSet("他看见你了", 1.2);
                 }
             } else {
@@ -3458,22 +3608,25 @@ export class Play {
             }
             return;
         }
-        // 蹲下或钻桌后立刻安全遮蔽（不可隔桌捕人），60 拍甩掉视线回到巡逻。
-        if (hidden) {
+        // 钻回桌底或躲回桌后遮蔽（不可隔桌捕人），60 拍甩掉视线回到巡逻。
+        if (underTable || behindTableOrShelf) {
             this.scavSee = 0;
             this.scavT = this.scavT > 0 ? this.scavT : 60;
             this.scavT -= 1;
             if (this.scavT <= 0) {
                 this.scavChase = false;
-                this.scavState = "patrol";
+                this.scavState = "back";
                 this.flashSet("他失去了目标", 1.0);
             }
             return;
         }
-        // 追逐：以 96 单位/秒靠近，接触即被抓。
-        const dir = p.x > this.scavX ? 1 : -1;
-        this.scavX += dir * 96 / 60;
-        if (Math.abs(p.x - this.scavX) < 18 && inReachDepth(p.depth, SCAVENGER_DEPTH) && Math.abs(p.y - s.y) < 40) {
+        // 追逐：以 96 单位/秒沿 3D 地面 (x, depth) 绕过木桌靠近，接触即被抓。
+        this.scavTargetX = p.x;
+        this.scavTargetDepth = p.depth;
+        const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, p.x, p.depth, 96, dt, 14, 9, s.h);
+        this.scavX = moved.x;
+        this.scavDepth = moved.depth;
+        if (Math.abs(p.x - this.scavX) < 18 && inReachDepth(p.depth, this.scavDepth) && Math.abs(p.y - s.y) < 40) {
             this.caught();
             return;
         }
@@ -3488,7 +3641,7 @@ export class Play {
             && p.depth >= roof.depth.min && p.depth <= roof.depth.max;
     }
 
-    /** 森林的狗：先转耳朵，再追；树根窄洞与草丛蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
+    /** 森林的狗：先转耳朵，再跨 (x, depth) 追逐；树根窄洞与草丛内蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
     private stepDog(dt: number): void {
         const dog = this.room.story === undefined ? undefined : this.room.story.dog;
         if (dog === undefined) {
@@ -3496,9 +3649,13 @@ export class Play {
         }
         const p = this.player;
         const ox = this.ox;
-        const dist = Math.abs(p.x - this.dogX);
+        const ddx = p.x - this.dogX;
+        const ddz = p.depth - this.dogDepth;
+        const dist = Math.sqrt(ddx * ddx + ddz * ddz);
         const inBurrowCover = this.insideBurrow();
-        const inBrushCover = p.crouch && (
+        // 高草丛位于 depth [-56, +66] 带内（前景草 z=+0.36、后景草 z=-0.48），远离草丛的前景空地不算草后隐蔽。
+        const inBrushDepth = p.depth >= -56 && p.depth <= 66;
+        const inBrushCover = p.crouch && inBrushDepth && (
             (p.x >= ox + 700 && p.x <= ox + 790)
             || (p.x >= ox + 1150 && p.x <= ox + 1240)
         );
@@ -3515,12 +3672,17 @@ export class Play {
                 this.dogX = dog.x1;
                 this.dogDir = -1;
             }
-            const moving = Math.abs(p.vx) > 1 || !p.onGround;
+            const depthReturn = DOG_DEPTH - this.dogDepth;
+            if (Math.abs(depthReturn) > 0.5) {
+                const maxD = dog.speed * 0.6 * dt;
+                this.dogDepth += Math.max(-maxD, Math.min(maxD, depthReturn));
+            }
+            const moving = Math.abs(p.vx) > 1 || Math.abs(p.depthSpeed) > 1 || !p.onGround;
             const twigOffsets = [235, 455, 865, 1115];
             let nearTwig = false;
             let ti = 0;
             for (ti = 0; ti < twigOffsets.length; ti++) {
-                if (Math.abs(p.x - (ox + twigOffsets[ti])) <= 18 && p.y <= 8) {
+                if (Math.abs(p.x - (ox + twigOffsets[ti])) <= 18 && Math.abs(p.depth + 6) <= 24 && p.y <= 8) {
                     nearTwig = true;
                     break;
                 }
@@ -3530,6 +3692,7 @@ export class Play {
                 this.dogState = "ear";
                 this.dogT = nearTwig ? Math.min(earNeedTicks, 12) : earNeedTicks;
                 this.dogTargetX = p.x;
+                this.dogTargetDepth = p.depth;
                 this.flashSet(inDitchSprint ? "旧渠枯枝响 · 狗立刻转耳" : (nearTwig ? "踩断枯枝 · 狗立刻转耳" : "狗转耳朵"), 0.8);
             }
             return;
@@ -3545,14 +3708,18 @@ export class Play {
             if (this.dogT <= 0) {
                 this.dogState = "chase";
                 this.dogTargetX = p.x;
+                this.dogTargetDepth = p.depth;
                 this.flashSet("狗追来了", 1.4);
             }
             return;
         }
         if (this.dogState === "chase") {
-            const dir = p.x > this.dogX ? 1 : -1;
-            this.dogX += dir * dog.speed * 1.4 * dt;
-            if (!sheltered && Math.abs(p.x - this.dogX) < 18 && inReachDepth(p.depth, DOG_DEPTH) && Math.abs(p.y) < 40) {
+            this.dogTargetX = p.x;
+            this.dogTargetDepth = p.depth;
+            const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, p.x, p.depth, dog.speed * 1.4, dt, 16, 9, 38);
+            this.dogX = moved.x;
+            this.dogDepth = moved.depth;
+            if (!sheltered && Math.abs(p.x - this.dogX) < 18 && inReachDepth(p.depth, this.dogDepth) && Math.abs(p.y) < 40) {
                 this.caught();
                 this.dogState = "sniff";
                 this.dogT = 60;
@@ -3570,11 +3737,13 @@ export class Play {
             }
             return;
         }
-        // back：走回巡逻起点。
-        const dir = dog.x0 > this.dogX ? 1 : -1;
-        this.dogX += dir * dog.speed * dt;
-        if (Math.abs(this.dogX - dog.x0) < 2) {
+        // back：沿平面走回巡逻起点。
+        const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, dog.x0, DOG_DEPTH, dog.speed, dt, 16, 9, 38);
+        this.dogX = moved.x;
+        this.dogDepth = moved.depth;
+        if (moved.arrived) {
             this.dogX = dog.x0;
+            this.dogDepth = DOG_DEPTH;
             this.dogState = "patrol";
         }
     }
@@ -3614,11 +3783,15 @@ export class Play {
         const p = this.player;
         p.x = this.ox + 140;
         p.y = 0;
+        p.depth = 0;
+        p.depthSpeed = 0;
         p.vy = 0;
         p.vx = 0;
         p.onGround = true;
         if (this.room.key === "village" && this.room.scavenger !== undefined) {
             this.scavX = this.room.scavenger.x0;
+            this.scavDepth = SCAVENGER_DEPTH;
+            this.scavTargetDepth = SCAVENGER_DEPTH;
             this.scavState = "patrol";
             this.scavSee = 0;
             this.scavChase = false;
@@ -3626,6 +3799,8 @@ export class Play {
         }
         if (this.room.key === "forest" && this.room.story !== undefined && this.room.story.dog !== undefined) {
             this.dogX = this.room.story.dog.x0;
+            this.dogDepth = DOG_DEPTH;
+            this.dogTargetDepth = DOG_DEPTH;
             this.dogState = "patrol";
             this.dogT = 0;
         }
@@ -5040,10 +5215,11 @@ export class Play {
 
     canPickUpBottle(): boolean {
         const bottle = this.room.bottle;
-        if (bottle === undefined || !this.bottleOnShelf() || !inReachDepth(this.player.depth)) return false;
+        if (bottle === undefined || !this.bottleOnShelf()) return false;
         const dx = this.player.x - bottle.x;
         const dy = this.player.y + this.player.h * 0.5 - bottle.y;
-        return dx * dx + dy * dy < 56 * 56;
+        const dz = this.player.depth;
+        return dx * dx + dz * dz <= 53 * 53 && dx * dx + dy * dy < 56 * 56;
     }
 
     /** 村口：拾瓶、蓄力、投掷、拾荒者与通行线。 */
@@ -5138,14 +5314,15 @@ export class Play {
             this.passed = true;
             this.flashSet("过了第一院 · 通行线 440", 1.4);
         }
-        // 桌下听脚步：蹲在桌板下时，拾荒者的脚步会随距离变近或变远。
-        const underTable = p.crouch && p.x >= this.ox + 304 && p.x <= this.ox + 416;
+        // 桌下听脚步：蹲在桌板投影下时，拾荒者的脚步会随距离变近或变远。
+        const underTable = p.crouch && this.isUnderVillageTable(p);
         if (underTable) {
             this.footHintT -= 1;
             if (this.footHintT <= 0) {
                 this.footHintT = 90;
-                const scavX = this.scavX;
-                const near = Math.abs(scavX - p.x) < 120;
+                const sdx = this.scavX - p.x;
+                const sdz = this.scavDepth - p.depth;
+                const near = Math.sqrt(sdx * sdx + sdz * sdz) < 120;
                 const walkingAway = this.scavState === "walk" && Math.abs(this.scavTargetX - p.x) >= 120;
                 const heard = this.scavState === "chase" || (near && !walkingAway);
                 this.flashSet(heard ? "桌下 · 脚步近了，别出声" : "桌下 · 脚步远了，趁现在钻", 1.2);
@@ -5249,11 +5426,11 @@ export class Play {
             stallTicks: heard ? stallTicks : 0,
             scavState: this.scavState,
         });
-        this.hearBottle(x, surface);
+        this.hearBottle(x, surface, fly.target.depth);
     }
 
     /** 落地才结算听觉：软土消音不惊动，砖面单响常规驻留，铁盆余振两响加长驻留。 */
-    private hearBottle(x: number, surface: "soft" | "iron" | "brick" = "brick"): void {
+    private hearBottle(x: number, surface: "soft" | "iron" | "brick" = "brick", landDepth: number = SCAVENGER_DEPTH): void {
         const s = this.room.scavenger;
         if (s === undefined) {
             return;
@@ -5270,11 +5447,18 @@ export class Play {
         this.scavState = "turn";
         this.scavT = s.hearTicks;
         this.scavTargetX = surface === "iron" && this.room.basinX !== undefined ? this.room.basinX : x;
+        // 避免把声源目标纵深定进后墙暗渠内（depth >= 30），铁盆取盆沿近侧，砖地钳在可走院坪内。
+        const road = this.room.depth;
+        const minD = road !== undefined ? road.min + 12 : -40;
+        const maxD = Math.min(road !== undefined ? road.max - 12 : 40, CULVERT.front - 12);
+        this.scavTargetDepth = surface === "iron"
+            ? Math.max(minD, Math.min(maxD, 14))
+            : Math.max(minD, Math.min(maxD, landDepth));
         this.scavStallBonus = surface === "iron" ? 90 : 0;
         this.flashSet(surface === "iron" ? "铁盆余振两响 · 他停下来细听" : "砖地一响 · 他转头", 1.1);
     }
 
-    /** 拾荒者：巡逻 → 转头 18 拍 → 赶到落点 → 停 120 拍（铁盆 210 拍） → 走回巡逻段。 */
+    /** 拾荒者：巡逻 → 转头 18 拍 → 沿 3D 地面赶到落点 → 停 120 拍（铁盆 210 拍） → 走回巡逻段。 */
     private stepScav(dt: number, s: ScavSpec): void {
         // 追逐由 stepScavChase 单独推进；这里只管巡查与「听见后过去看看」。
         if (this.scavState === "chase") {
@@ -5288,14 +5472,15 @@ export class Play {
             return;
         }
         if (this.scavState === "walk") {
-            const d = this.scavTargetX - this.scavX;
-            if (Math.abs(d) < 4) {
+            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, this.scavTargetX, this.scavTargetDepth, s.approachSpeed, dt, 14, 9, s.h);
+            this.scavX = moved.x;
+            this.scavDepth = moved.depth;
+            if (moved.arrived) {
                 this.scavState = "stall";
                 this.scavT = s.stallTicks + this.scavStallBonus;
                 this.scavStallBonus = 0;
                 return;
             }
-            this.scavX += (d > 0 ? 1 : -1) * s.approachSpeed * dt;
             return;
         }
         if (this.scavState === "stall") {
@@ -5306,12 +5491,15 @@ export class Play {
             return;
         }
         if (this.scavState === "back") {
-            const home = Math.max(s.x0, Math.min(s.x1, this.scavX));
-            if (Math.abs(home - this.scavX) < 2) {
+            const homeX = Math.max(s.x0, Math.min(s.x1, this.scavX));
+            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, homeX, SCAVENGER_DEPTH, s.approachSpeed, dt, 14, 9, s.h);
+            this.scavX = moved.x;
+            this.scavDepth = moved.depth;
+            if (moved.arrived) {
+                this.scavDepth = SCAVENGER_DEPTH;
                 this.scavState = "patrol";
                 return;
             }
-            this.scavX += (home > this.scavX ? 1 : -1) * s.approachSpeed * dt;
             return;
         }
         this.scavX += this.scavDir * s.patrolSpeed * dt;
@@ -5321,6 +5509,11 @@ export class Play {
         } else if (this.scavX <= s.x0) {
             this.scavX = s.x0;
             this.scavDir = 1;
+        }
+        const depthBack = SCAVENGER_DEPTH - this.scavDepth;
+        if (Math.abs(depthBack) > 0.5) {
+            const maxD = s.patrolSpeed * 0.6 * dt;
+            this.scavDepth += Math.max(-maxD, Math.min(maxD, depthBack));
         }
     }
 
@@ -5811,6 +6004,7 @@ export class Play {
         }
         const latch = this.cartLatchBounds();
         if (latch !== undefined && a.y < latch.y + latch.height - 0.001
+            && overlapsDepth(a.depth, OUTSIDE_ARCH_OPEN_DEPTH, ACTOR_DEPTH_HALF)
             && nx + half > latch.x && nx - half < latch.x + latch.width) {
             if (a.x <= latch.x) {
                 nx = latch.x - half;
@@ -5884,7 +6078,8 @@ export class Play {
         let i = 0;
         for (i = 0; i < this.floors.length; i++) {
             const f = this.floors[i];
-            if (x + half > f.x0 && x - half < f.x1 && f.y1 <= ceiling && f.y1 > g) {
+            if (x + half > f.x0 && x - half < f.x1 && f.y1 <= ceiling && f.y1 > g
+                && overlapsDepth(depth, f.depth, ACTOR_DEPTH_HALF)) {
                 g = f.y1;
             }
         }

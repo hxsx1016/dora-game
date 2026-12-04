@@ -1601,10 +1601,10 @@ export class NarrativeRenderer {
                 return { cue: "潜", text: "走到右侧后墙暗渠口，蹲伏钻入", urgent: false };
             }
             if (p.hasBottle) {
-                return { cue: "诱", text: "按住 [F] 瞄准右侧砖地松开投瓶，再按 [CTRL] 钻过桌底", urgent: false };
+                return { cue: "诱", text: "按住 [F] 瞄准右侧砖地松开投瓶，引开后可从桌前绕行或按 [CTRL] 钻过桌底", urgent: false };
             }
             if (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall") {
-                return { cue: "潜", text: "拾荒者被声响引开 —— 趁隙按住 [CTRL] 钻过桌底", urgent: false };
+                return { cue: "潜", text: "拾荒者被声响引开 —— 趁隙从桌前绕过，或按住 [CTRL] 钻过桌底", urgent: false };
             }
             return { cue: "潜", text: "到瓶架旁按 [E] 拾陶瓶，投响引开拾荒者", urgent: false };
         }
