@@ -1171,254 +1171,261 @@ function SceneFxSystem.prototype.drawForegroundWeather(self, fgGlow, p, cam, w, 
 	local weather = weatherOfRoom(key) -- 873
 	local wind = self:windAt(self.time, key) -- 874
 	local camParallaxBase = cam.x * 0.00045 -- 875
-	do -- 875
-		local i = 0 -- 877
-		while i < #self.particles do -- 877
-			local pt = self.particles[i + 1] -- 878
-			local parallax = pt.layer == 0 and 0.35 or (pt.layer == 1 and 0.85 or 1.55) -- 879
-			local nx = (pt.fx - camParallaxBase * parallax) % 1 -- 880
-			if nx < 0 then -- 880
-				nx = nx + 1 -- 882
-			end -- 882
-			local x = nx * w -- 884
-			local y = pt.fy * h -- 885
-			local tw = 0.55 + 0.45 * math.sin(pt.phase) -- 886
-			local layerAlpha = pt.layer == 0 and 0.45 or (pt.layer == 1 and 0.78 or 1) -- 887
-			if weather == "rain" then -- 887
-				local len = (11 + pt.layer * 8) * pt.speedMul * 0.75 -- 890
-				local tilt = (3.5 + wind * 5.2) * (0.7 + pt.layer * 0.25) -- 891
-				local alpha = math.floor((46 + pt.layer * 24) * tw * layerAlpha + 0.5) -- 892
-				fgGlow:drawSegment( -- 893
-					Vec2(x, y), -- 894
-					Vec2(x + tilt, y + len), -- 895
-					pt.layer == 2 and 1.15 or 0.8, -- 896
-					Color(168, 194, 216, alpha) -- 897
-				) -- 897
-			elseif weather == "siege" or weather == "embers" then -- 897
-				if pt.bright then -- 897
-					local col = weather == "siege" and Color( -- 901
-						255, -- 901
-						134, -- 901
-						62, -- 901
-						math.floor(168 * tw * layerAlpha + 0.5) -- 901
-					) or Color( -- 901
-						242, -- 902
-						160, -- 902
-						82, -- 902
-						math.floor(132 * tw * layerAlpha + 0.5) -- 902
-					) -- 902
-					local tailX = x + (2.5 + wind * 4.2) * (0.5 + pt.layer * 0.3) -- 903
-					local tailY = y - 2.8 * (0.6 + pt.layer * 0.25) -- 904
-					fgGlow:drawSegment( -- 905
-						Vec2(tailX, tailY), -- 905
-						Vec2(x, y), -- 905
-						pt.size * 0.38, -- 905
-						col -- 905
-					) -- 905
-					fgGlow:drawDot( -- 906
+	local fxScale = math.max( -- 876
+		0.45, -- 876
+		math.min( -- 876
+			2.5, -- 876
+			math.min(w / 1280, h / 720) -- 876
+		) -- 876
+	) -- 876
+	do -- 876
+		local i = 0 -- 878
+		while i < #self.particles do -- 878
+			local pt = self.particles[i + 1] -- 879
+			local parallax = pt.layer == 0 and 0.35 or (pt.layer == 1 and 0.85 or 1.55) -- 880
+			local nx = (pt.fx - camParallaxBase * parallax) % 1 -- 881
+			if nx < 0 then -- 881
+				nx = nx + 1 -- 883
+			end -- 883
+			local x = nx * w -- 885
+			local y = pt.fy * h -- 886
+			local tw = 0.55 + 0.45 * math.sin(pt.phase) -- 887
+			local layerAlpha = pt.layer == 0 and 0.45 or (pt.layer == 1 and 0.78 or 1) -- 888
+			if weather == "rain" then -- 888
+				local len = (11 + pt.layer * 8) * pt.speedMul * 0.75 * fxScale -- 891
+				local tilt = (3.5 + wind * 5.2) * (0.7 + pt.layer * 0.25) * fxScale -- 892
+				local alpha = math.floor((46 + pt.layer * 24) * tw * layerAlpha + 0.5) -- 893
+				fgGlow:drawSegment( -- 894
+					Vec2(x, y), -- 895
+					Vec2(x + tilt, y + len), -- 896
+					(pt.layer == 2 and 1.15 or 0.8) * fxScale, -- 897
+					Color(168, 194, 216, alpha) -- 898
+				) -- 898
+			elseif weather == "siege" or weather == "embers" then -- 898
+				if pt.bright then -- 898
+					local col = weather == "siege" and Color( -- 902
+						255, -- 902
+						134, -- 902
+						62, -- 902
+						math.floor(168 * tw * layerAlpha + 0.5) -- 902
+					) or Color( -- 902
+						242, -- 903
+						160, -- 903
+						82, -- 903
+						math.floor(132 * tw * layerAlpha + 0.5) -- 903
+					) -- 903
+					local tailX = x + (2.5 + wind * 4.2) * (0.5 + pt.layer * 0.3) * fxScale -- 904
+					local tailY = y - 2.8 * (0.6 + pt.layer * 0.25) * fxScale -- 905
+					fgGlow:drawSegment( -- 906
+						Vec2(tailX, tailY), -- 906
 						Vec2(x, y), -- 906
-						pt.size * 0.54, -- 906
-						Color( -- 906
-							255, -- 906
-							214, -- 906
-							138, -- 906
-							math.floor(145 * tw * layerAlpha + 0.5) -- 906
-						) -- 906
+						pt.size * 0.38 * fxScale, -- 906
+						col -- 906
 					) -- 906
-				else -- 906
-					fgGlow:drawDot( -- 909
-						Vec2(x, y), -- 909
-						pt.size * 0.68, -- 909
-						Color( -- 909
-							142, -- 909
-							148, -- 909
-							162, -- 909
-							math.floor(52 * tw * layerAlpha + 0.5) -- 909
-						) -- 909
-					) -- 909
-				end -- 909
-			elseif weather == "forest" then -- 909
-				if pt.bright and pt.layer >= 1 then -- 909
-					local col = i % 3 == 0 and PALETTE.amberCore or PALETTE.emerald -- 914
-					local r = pt.size * (0.85 + 0.35 * tw) -- 915
-					fgGlow:drawDot( -- 916
-						Vec2(x, y), -- 916
-						r, -- 916
-						toColor(col, 155 * tw * layerAlpha) -- 916
-					) -- 916
+					fgGlow:drawDot( -- 907
+						Vec2(x, y), -- 907
+						pt.size * 0.54 * fxScale, -- 907
+						Color( -- 907
+							255, -- 907
+							214, -- 907
+							138, -- 907
+							math.floor(145 * tw * layerAlpha + 0.5) -- 907
+						) -- 907
+					) -- 907
+				else -- 907
+					fgGlow:drawDot( -- 910
+						Vec2(x, y), -- 910
+						pt.size * 0.68 * fxScale, -- 910
+						Color( -- 910
+							142, -- 910
+							148, -- 910
+							162, -- 910
+							math.floor(52 * tw * layerAlpha + 0.5) -- 910
+						) -- 910
+					) -- 910
+				end -- 910
+			elseif weather == "forest" then -- 910
+				if pt.bright and pt.layer >= 1 then -- 910
+					local col = i % 3 == 0 and PALETTE.amberCore or PALETTE.emerald -- 915
+					local r = pt.size * (0.85 + 0.35 * tw) * fxScale -- 916
 					fgGlow:drawDot( -- 917
 						Vec2(x, y), -- 917
-						r * 2.8, -- 917
-						toColor(col, 32 * tw * layerAlpha) -- 917
+						r, -- 917
+						toColor(col, 155 * tw * layerAlpha) -- 917
 					) -- 917
-				else -- 917
-					fgGlow:drawDot( -- 919
-						Vec2(x, y), -- 919
-						pt.size * 0.72, -- 919
-						Color( -- 919
-							128, -- 919
-							164, -- 919
-							152, -- 919
-							math.floor(62 * tw * layerAlpha + 0.5) -- 919
-						) -- 919
-					) -- 919
-				end -- 919
-			else -- 919
-				local col = pt.bright and PALETTE.amberCore or PALETTE.amber -- 923
-				fgGlow:drawDot( -- 924
-					Vec2(x, y), -- 924
-					pt.size * 0.85, -- 924
-					toColor(col, 128 * tw * layerAlpha) -- 924
-				) -- 924
-				if pt.layer == 2 and pt.bright then -- 924
-					fgGlow:drawDot( -- 926
-						Vec2(x, y), -- 926
-						pt.size * 2.4, -- 926
-						toColor(PALETTE.amber, 26 * tw) -- 926
-					) -- 926
-				end -- 926
-			end -- 926
-			i = i + 1 -- 877
-		end -- 877
-	end -- 877
+					fgGlow:drawDot( -- 918
+						Vec2(x, y), -- 918
+						r * 2.8, -- 918
+						toColor(col, 32 * tw * layerAlpha) -- 918
+					) -- 918
+				else -- 918
+					fgGlow:drawDot( -- 920
+						Vec2(x, y), -- 920
+						pt.size * 0.72 * fxScale, -- 920
+						Color( -- 920
+							128, -- 920
+							164, -- 920
+							152, -- 920
+							math.floor(62 * tw * layerAlpha + 0.5) -- 920
+						) -- 920
+					) -- 920
+				end -- 920
+			else -- 920
+				local col = pt.bright and PALETTE.amberCore or PALETTE.amber -- 924
+				fgGlow:drawDot( -- 925
+					Vec2(x, y), -- 925
+					pt.size * 0.85 * fxScale, -- 925
+					toColor(col, 128 * tw * layerAlpha) -- 925
+				) -- 925
+				if pt.layer == 2 and pt.bright then -- 925
+					fgGlow:drawDot( -- 927
+						Vec2(x, y), -- 927
+						pt.size * 2.4 * fxScale, -- 927
+						toColor(PALETTE.amber, 26 * tw) -- 927
+					) -- 927
+				end -- 927
+			end -- 927
+			i = i + 1 -- 878
+		end -- 878
+	end -- 878
 end -- 865
-function SceneFxSystem.prototype.drawTitleAtmosphere(self, bgGlow, fgGlow, backdropArt, worldArt, w, h, time) -- 933
-	local artW = math.max(w, h * 16 / 9) -- 943
-	local artH = artW * 9 / 16 -- 944
-	local ox = (w - artW) * 0.5 -- 945
-	local oy = (h - artH) * 0.5 -- 946
-	local wind = self:windAt(time, "outside") -- 947
-	local moonX = ox + artW * 0.833 -- 950
-	local moonY = oy + artH * 0.915 -- 951
-	local moonPulse = 0.88 + 0.12 * math.sin(time * 0.9) -- 952
-	fillRadialGlow( -- 953
-		bgGlow, -- 953
-		moonX, -- 953
-		moonY, -- 953
-		artH * 0.22 * moonPulse, -- 953
-		artH * 0.22 * moonPulse, -- 953
-		Color( -- 954
-			176, -- 954
-			206, -- 954
-			232, -- 954
-			math.floor(42 * moonPulse + 0.5) -- 954
-		), -- 954
-		Color(24, 38, 60, 0), -- 954
-		20 -- 954
-	) -- 954
-	local px = math.max(0.5, artH / 720) -- 957
-	local cloudW = 540 * px -- 958
-	local cloudX = time * 9 * px % (w + cloudW) - cloudW * 0.5 -- 959
-	backdropArt:tryPlace( -- 960
-		"ink_mist_curve", -- 960
-		"title_cloud_a", -- 960
-		w - cloudX, -- 960
-		oy + artH * 0.84, -- 960
-		cloudW, -- 960
-		82 * px, -- 960
-		{ -- 960
-			color = Color(86, 108, 138, 255), -- 961
-			opacity = 0.16, -- 961
-			layer = 4 -- 961
-		} -- 961
-	) -- 961
-	local mistW = 680 * px -- 963
-	local mist1 = time * 13 * px % (w + mistW) - mistW * 0.5 -- 964
-	local mist2 = (time * 8 * px + w * 0.45) % (w + mistW) - mistW * 0.5 -- 965
-	backdropArt:tryPlace( -- 966
-		"ink_mist_curve", -- 966
-		"title_valley_mist_1", -- 966
-		w - mist1, -- 966
-		oy + artH * 0.42, -- 966
-		mistW, -- 966
-		136 * px, -- 966
-		{ -- 966
-			color = Color(74, 96, 126, 255), -- 967
-			opacity = 0.22, -- 967
-			layer = 4 -- 967
-		} -- 967
-	) -- 967
-	backdropArt:tryPlace( -- 969
-		"ink_mist_curve", -- 969
-		"title_valley_mist_2", -- 969
-		w - mist2, -- 969
-		oy + artH * 0.52, -- 969
-		600 * px, -- 969
-		116 * px, -- 969
-		{ -- 969
-			color = Color(62, 82, 110, 255), -- 970
-			opacity = 0.16, -- 970
-			layer = 4, -- 970
-			facing = -1 -- 970
-		} -- 970
-	) -- 970
-	local doorX = ox + artW * 0.902 -- 974
-	local doorY = oy + artH * 0.684 -- 975
-	local lampPulse = 0.84 + 0.16 * math.sin(time * 2.7 + math.sin(time * 1.1)) -- 976
-	fillRadialGlow( -- 977
-		bgGlow, -- 977
-		doorX, -- 977
-		doorY, -- 977
-		artH * 0.14 * lampPulse, -- 977
-		artH * 0.13 * lampPulse, -- 977
-		Color( -- 978
-			255, -- 978
-			202, -- 978
-			114, -- 978
-			math.floor(108 * lampPulse + 0.5) -- 978
-		), -- 978
-		Color(236, 152, 62, 0), -- 978
-		18 -- 978
-	) -- 978
-	fillRadialGlow( -- 979
-		bgGlow, -- 979
-		doorX, -- 979
-		doorY, -- 979
-		artH * 0.045 * lampPulse, -- 979
-		artH * 0.045 * lampPulse, -- 979
-		Color( -- 980
-			255, -- 980
-			240, -- 980
-			192, -- 980
-			math.floor(168 * lampPulse + 0.5) -- 980
-		), -- 980
-		Color(255, 196, 102, 0), -- 980
-		12 -- 980
-	) -- 980
-	local winX = ox + artW * 0.893 -- 982
-	local winY = oy + artH * 0.778 -- 983
-	fillRadialGlow( -- 984
-		bgGlow, -- 984
-		winX, -- 984
-		winY, -- 984
-		artH * 0.045 * lampPulse, -- 984
-		artH * 0.045 * lampPulse, -- 984
-		Color( -- 985
-			255, -- 985
-			212, -- 985
-			128, -- 985
-			math.floor(92 * lampPulse + 0.5) -- 985
-		), -- 985
-		Color(238, 168, 72, 0), -- 985
-		12 -- 985
-	) -- 985
-	do -- 985
-		local i = 0 -- 988
-		while i < 42 do -- 988
-			local speed = 0.014 + i % 5 * 0.005 -- 989
-			local pxPos = (1 - (hash01(i * 17.3) + time * speed * (0.7 + wind * 0.5)) % 1) * w -- 990
-			local py = (hash01(i * 31.1) + time * (0.012 + i % 3 * 0.006)) % 1 * h -- 991
-			local tw = 0.45 + 0.55 * math.sin(time * 2.1 + i * 1.4) -- 992
-			local isWarm = i % 3 == 0 and pxPos > w * 0.45 -- 993
-			local col = isWarm and PALETTE.amberCore or PALETTE.jadeMist -- 994
-			local r = (1 + i % 3 * 0.55) * px -- 995
-			fgGlow:drawDot( -- 996
-				Vec2(pxPos, py), -- 996
-				r, -- 996
-				toColor(col, (isWarm and 132 or 76) * tw) -- 996
-			) -- 996
-			i = i + 1 -- 988
-		end -- 988
-	end -- 988
-end -- 933
-return ____exports -- 933
+function SceneFxSystem.prototype.drawTitleAtmosphere(self, bgGlow, fgGlow, backdropArt, worldArt, w, h, time) -- 934
+	local artW = math.max(w, h * 16 / 9) -- 944
+	local artH = artW * 9 / 16 -- 945
+	local ox = (w - artW) * 0.5 -- 946
+	local oy = (h - artH) * 0.5 -- 947
+	local wind = self:windAt(time, "outside") -- 948
+	local moonX = ox + artW * 0.833 -- 951
+	local moonY = oy + artH * 0.915 -- 952
+	local moonPulse = 0.88 + 0.12 * math.sin(time * 0.9) -- 953
+	fillRadialGlow( -- 954
+		bgGlow, -- 954
+		moonX, -- 954
+		moonY, -- 954
+		artH * 0.22 * moonPulse, -- 954
+		artH * 0.22 * moonPulse, -- 954
+		Color( -- 955
+			176, -- 955
+			206, -- 955
+			232, -- 955
+			math.floor(42 * moonPulse + 0.5) -- 955
+		), -- 955
+		Color(24, 38, 60, 0), -- 955
+		20 -- 955
+	) -- 955
+	local px = math.max(0.5, artH / 720) -- 958
+	local cloudW = 540 * px -- 959
+	local cloudX = time * 9 * px % (w + cloudW) - cloudW * 0.5 -- 960
+	backdropArt:tryPlace( -- 961
+		"ink_mist_curve", -- 961
+		"title_cloud_a", -- 961
+		w - cloudX, -- 961
+		oy + artH * 0.84, -- 961
+		cloudW, -- 961
+		82 * px, -- 961
+		{ -- 961
+			color = Color(86, 108, 138, 255), -- 962
+			opacity = 0.16, -- 962
+			layer = 4 -- 962
+		} -- 962
+	) -- 962
+	local mistW = 680 * px -- 964
+	local mist1 = time * 13 * px % (w + mistW) - mistW * 0.5 -- 965
+	local mist2 = (time * 8 * px + w * 0.45) % (w + mistW) - mistW * 0.5 -- 966
+	backdropArt:tryPlace( -- 967
+		"ink_mist_curve", -- 967
+		"title_valley_mist_1", -- 967
+		w - mist1, -- 967
+		oy + artH * 0.42, -- 967
+		mistW, -- 967
+		136 * px, -- 967
+		{ -- 967
+			color = Color(74, 96, 126, 255), -- 968
+			opacity = 0.22, -- 968
+			layer = 4 -- 968
+		} -- 968
+	) -- 968
+	backdropArt:tryPlace( -- 970
+		"ink_mist_curve", -- 970
+		"title_valley_mist_2", -- 970
+		w - mist2, -- 970
+		oy + artH * 0.52, -- 970
+		600 * px, -- 970
+		116 * px, -- 970
+		{ -- 970
+			color = Color(62, 82, 110, 255), -- 971
+			opacity = 0.16, -- 971
+			layer = 4, -- 971
+			facing = -1 -- 971
+		} -- 971
+	) -- 971
+	local doorX = ox + artW * 0.902 -- 975
+	local doorY = oy + artH * 0.684 -- 976
+	local lampPulse = 0.84 + 0.16 * math.sin(time * 2.7 + math.sin(time * 1.1)) -- 977
+	fillRadialGlow( -- 978
+		bgGlow, -- 978
+		doorX, -- 978
+		doorY, -- 978
+		artH * 0.14 * lampPulse, -- 978
+		artH * 0.13 * lampPulse, -- 978
+		Color( -- 979
+			255, -- 979
+			202, -- 979
+			114, -- 979
+			math.floor(108 * lampPulse + 0.5) -- 979
+		), -- 979
+		Color(236, 152, 62, 0), -- 979
+		18 -- 979
+	) -- 979
+	fillRadialGlow( -- 980
+		bgGlow, -- 980
+		doorX, -- 980
+		doorY, -- 980
+		artH * 0.045 * lampPulse, -- 980
+		artH * 0.045 * lampPulse, -- 980
+		Color( -- 981
+			255, -- 981
+			240, -- 981
+			192, -- 981
+			math.floor(168 * lampPulse + 0.5) -- 981
+		), -- 981
+		Color(255, 196, 102, 0), -- 981
+		12 -- 981
+	) -- 981
+	local winX = ox + artW * 0.893 -- 983
+	local winY = oy + artH * 0.778 -- 984
+	fillRadialGlow( -- 985
+		bgGlow, -- 985
+		winX, -- 985
+		winY, -- 985
+		artH * 0.045 * lampPulse, -- 985
+		artH * 0.045 * lampPulse, -- 985
+		Color( -- 986
+			255, -- 986
+			212, -- 986
+			128, -- 986
+			math.floor(92 * lampPulse + 0.5) -- 986
+		), -- 986
+		Color(238, 168, 72, 0), -- 986
+		12 -- 986
+	) -- 986
+	do -- 986
+		local i = 0 -- 989
+		while i < 42 do -- 989
+			local speed = 0.014 + i % 5 * 0.005 -- 990
+			local pxPos = (1 - (hash01(i * 17.3) + time * speed * (0.7 + wind * 0.5)) % 1) * w -- 991
+			local py = (hash01(i * 31.1) + time * (0.012 + i % 3 * 0.006)) % 1 * h -- 992
+			local tw = 0.45 + 0.55 * math.sin(time * 2.1 + i * 1.4) -- 993
+			local isWarm = i % 3 == 0 and pxPos > w * 0.45 -- 994
+			local col = isWarm and PALETTE.amberCore or PALETTE.jadeMist -- 995
+			local r = (1 + i % 3 * 0.55) * px -- 996
+			fgGlow:drawDot( -- 997
+				Vec2(pxPos, py), -- 997
+				r, -- 997
+				toColor(col, (isWarm and 132 or 76) * tw) -- 997
+			) -- 997
+			i = i + 1 -- 989
+		end -- 989
+	end -- 989
+end -- 934
+return ____exports -- 934

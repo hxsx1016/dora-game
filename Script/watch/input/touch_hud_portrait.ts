@@ -421,7 +421,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         const topY = stageY + stageH;
 
         if (topY < h) {
-            deckDraw.drawRect(Rect(0, topY, w, h - topY), toColor(PALETTE.inkVoid, 252));
+            deckDraw.drawRect(Rect(0, topY, w, h - topY), toColor(PALETTE.inkVoid, 255));
             deckDraw.drawSegment(Vec2(0, topY), Vec2(w, topY), 1.0, toColor(PALETTE.silkDim, 140));
             const barContentH = Math.max(32, (h - topY) - safeT);
             const labelY = h - safeT - barContentH * 0.5;

@@ -523,13 +523,133 @@ stepFrames(2)
 feHook.jumpRoom("escort1")
 stepFrames(5)
 
--- 切换到横屏尺寸验证不崩溃
+-- 切换到横屏尺寸验证不崩溃与 20:9 默认 16:9 / 铺满全屏自适应
 mockViewW = 2400
 mockViewH = 1080
-mockInsets = { left = 96, right = 48, top = 0, bottom = 40 }
+mockDpr = 3.0
+mockInsets = { left = 96, right = 0, top = 0, bottom = 40 }
 stepFrames(4)
 local vpLand = feHook.getViewport()
 assert(vpLand.isPortrait == false, "FAIL boot smoke: landscape viewport should have isPortrait=false")
+if expectedTarget == "android" then
+	assert(vpLand.stageX == 240 and vpLand.stageW == 1920 and vpLand.stageH == 1080,
+		string.format("FAIL boot smoke: android 20:9 default should be centered 1920x1080 (got %dx%d @ %d,%d)",
+			vpLand.stageW, vpLand.stageH, vpLand.stageX, vpLand.stageY))
+	local ctrl = feHook.getTouchController()
+	assert(ctrl ~= nil and ctrl:getTopRightStageAvoidUi() == 0,
+		"FAIL boot smoke: android 20:9 standard16x9 pause pill sits in right matte so HUD avoid should be 0, got "
+			.. tostring(ctrl and ctrl:getTopRightStageAvoidUi()))
+
+	-- 检查横屏物理 dp 校准（6.1" 2400x1080 dpr=3 时按键直径应 >= 44dp，不再缩成 ~31dp）
+	local ctx209 = ctrl.lastContext
+	assert(ctx209 ~= nil and ctx209.overlayScale ~= nil, "FAIL boot smoke: missing touch overlay context")
+	for _, btn in ipairs(ctx209.buttons) do
+		if btn.id == "jump" or btn.id == "fire" or btn.id == "interact" then
+			local diamDp = (btn.r * 2 * ctx209.overlayScale) / mockDpr
+			assert(diamDp >= 43.0 and diamDp <= 76.0,
+				string.format("FAIL boot smoke: button %s diameter %.1fdp out of [43,76]dp range", btn.id, diamDp))
+		end
+	end
+
+	-- 验证切换「铺满全屏」与恢复「标准 16:9」
+	local inpHook = package.loaded["watch.input"]
+	local targetMod = require("Script.watch.target")
+	local actTarget = targetMod.getActiveTarget()
+	assert(actTarget:applySettingsDelta("aspectMode", 1, inpHook.settings, inpHook) == "viewport",
+		"FAIL boot smoke: android aspectMode toggle did not return viewport")
+	assert(inpHook.settings.aspectMode == "fill", "FAIL boot smoke: aspectMode did not switch to fill")
+	local platformMod = require("Script.watch.platform")
+	local vpFill = platformMod.computeStageViewport(2400, 1080, "fill")
+	assert(vpFill.stageX == 0 and vpFill.stageW == 2400 and vpFill.stageH == 1080,
+		"FAIL boot smoke: fill mode should span full 2400x1080")
+	assert(actTarget:applySettingsDelta("aspectMode", 1, inpHook.settings, inpHook) == "viewport",
+		"FAIL boot smoke: android aspectMode toggle back failed")
+	assert(inpHook.settings.aspectMode == "standard16x9", "FAIL boot smoke: aspectMode did not restore standard16x9")
+
+	-- 分屏紧凑竖屏 (1080x1140) 与近方形折叠屏 (1080x1100)：严格不顶穿顶栏
+	mockViewW, mockViewH, mockDpr = 1080, 1140, 3.0
+	mockInsets = { left = 0, right = 0, top = 120, bottom = 48 }
+	stepFrames(3)
+	local vpSplit = feHook.getViewport()
+	assert(vpSplit.isPortrait == true, "FAIL boot smoke: 1080x1140 split-screen should be portrait")
+	assert(vpSplit.stageY + vpSplit.stageH + vpSplit.topBarH <= vpSplit.fullH,
+		string.format("FAIL boot smoke: split-screen stage overlaps topBar (%d+%d+%d > %d)",
+			vpSplit.stageY, vpSplit.stageH, vpSplit.topBarH, vpSplit.fullH))
+
+	mockViewW, mockViewH, mockDpr = 1080, 1100, 3.0
+	mockInsets = { left = 0, right = 0, top = 80, bottom = 40 }
+	stepFrames(3)
+	local vpSquare = feHook.getViewport()
+	assert(vpSquare.isPortrait == true and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH,
+		"FAIL boot smoke: 1080x1100 near-square split-screen should fit cleanly in portrait")
+
+	-- 折叠屏展开态横屏 (2208x1768 dpr=2.5) 与平板 16:10 (2560x1600 dpr=2.0)
+	mockViewW, mockViewH, mockDpr = 2208, 1768, 2.5
+	mockInsets = { left = 0, right = 0, top = 0, bottom = 40 }
+	stepFrames(3)
+	local vpFold = feHook.getViewport()
+	assert(vpFold.isPortrait == false and vpFold.stageY > 0, "FAIL boot smoke: foldable landscape should letterbox 16:9")
+	assert(ctrl:getTopRightStageAvoidUi() == 0,
+		"FAIL boot smoke: foldable top-matte pause pill should not push HUD chapter badge left")
+
+	mockViewW, mockViewH, mockDpr = 2560, 1600, 2.0
+	mockInsets = { left = 0, right = 0, top = 0, bottom = 32 }
+	stepFrames(3)
+	local ctxTab = ctrl.lastContext
+	for _, btn in ipairs(ctxTab.buttons) do
+		if btn.id == "fire" then
+			local diamDp = (btn.r * 2 * ctxTab.overlayScale) / mockDpr
+			assert(diamDp <= 78.0, string.format("FAIL boot smoke: tablet fire button too large (%.1fdp)", diamDp))
+		end
+	end
+
+	-- 切回 2400x1080 以便后续 BackButton 测试
+	mockViewW, mockViewH, mockDpr = 2400, 1080, 3.0
+	mockInsets = { left = 96, right = 48, top = 0, bottom = 40 }
+	stepFrames(3)
+
+	-- 真 3D 镜头跨比例几何回归（验证竖屏不穿地、俯角保真、互逆投影 0 误差）
+	local new = require("lualib_bundle").__TS__New
+	local Xiaoman3DCamera = require("Script.watch.fe.scenes.xiaoman3d_camera").Xiaoman3DCamera
+	local cam3d = new(Xiaoman3DCamera, "verify-adapt")
+	local fakeCam = { x = 602, y = 82, zoom = 1 }
+	local function makeCue(seq)
+		return {
+			tower = { active = true, seqElapsed = seq or 3.5, doorOpenFrac = 1, knockFlash = 0 },
+			gate = { active = false, morph = 0, effectiveMorph = 0, countTick = 0, reunionPixelReturn = 0 },
+			outside = { clothMemoryT = 0, latchOpenT = 0 },
+		}
+	end
+	local function test3dShot(roomKey, phase, px, crouch, seq, vpObj, tag)
+		local fakePlay = {
+			paused = false, ox = 0, aimHold = 0, hasBottle = false, deskHold = 0,
+			scavX = 450, cartAxle = 300, towerDoorOpen = true, phase = phase,
+			player = { x = px, y = 0, depth = 0, crouch = crouch },
+			room = { key = roomKey, cart = { baseY = 0 }, story = { tower = { doorX = 445 }, gate = { doorX = 860 } } },
+		}
+		cam3d:reset()
+		cam3d:update(fakePlay, fakeCam, 1 / 60, vpObj.stageW, vpObj.stageH, vpObj, makeCue(seq))
+		local eye = cam3d:getEye()
+		assert(eye.y >= 0.23, string.format("FAIL boot smoke 3D: %s eyeY=%.3f < 0.23 (underground!)", tag, eye.y))
+		local spt = cam3d:worldToScreen(px, 42, 0)
+		local wpt = cam3d:screenToWorld(spt.x, spt.y, 0)
+		local err = math.sqrt((wpt.x - px) ^ 2 + (wpt.y - 42) ^ 2)
+		assert(err < 0.01, string.format("FAIL boot smoke 3D: %s round-trip err=%.6f", tag, err))
+		return eye
+	end
+	local vpBase169 = platformMod.computeStageViewport(1280, 720, "standard16x9")
+	local vpPort920 = platformMod.computeStageViewport(1080, 2400, "standard16x9")
+	local eyeDesk169 = test3dShot("tower", "tower-given", 602, false, 3.5, vpBase169, "tower-desk-write 16:9")
+	local eyeDeskPort = test3dShot("tower", "tower-given", 602, false, 3.5, vpPort920, "tower-desk-write 9:20")
+	local elev169 = math.deg(math.atan(eyeDesk169.y - 0.34, math.sqrt((eyeDesk169.x - 6.02) ^ 2 + (eyeDesk169.z + 0.03) ^ 2)))
+	local elevPort = math.deg(math.atan(eyeDeskPort.y - 0.34, math.sqrt((eyeDeskPort.x - 6.02) ^ 2 + (eyeDeskPort.z + 0.03) ^ 2)))
+	assert(math.abs(elevPort - elev169) < 1.0,
+		string.format("FAIL boot smoke 3D: tower-desk-write elevation drifted 16:9=%.1fdeg portrait=%.1fdeg", elev169, elevPort))
+	test3dShot("tower", "tower-knock", 410, false, 0, vpPort920, "tower-knock-ots 9:20")
+	test3dShot("village", "play", 350, true, 0, vpPort920, "village-undertable 9:20")
+	test3dShot("forest", "play", 1420, false, 0, vpPort920, "forest-tower-reveal 9:20")
+	test3dShot("tower", "tower-given", 602, false, 3.5, vpSplit, "tower-desk-write split-portrait")
+end
 
 -- 触发 BackButton（局内应打开暂停，再触发两次回到标题再双击退出）
 if globalSlots["AppEvent"] then

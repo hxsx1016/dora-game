@@ -442,7 +442,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 75
 		if topY < h then -- 421
 			deckDraw:drawRect( -- 424
 				Rect(0, topY, w, h - topY), -- 424
-				toColor(PALETTE.inkVoid, 252) -- 424
+				toColor(PALETTE.inkVoid, 255) -- 424
 			) -- 424
 			deckDraw:drawSegment( -- 425
 				Vec2(0, topY), -- 425

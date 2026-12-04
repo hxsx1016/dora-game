@@ -73,7 +73,7 @@ function HudRenderer.prototype.update(self, dt, p) -- 71
 		self.ghostHp = p.hp -- 76
 	end -- 76
 end -- 71
-function HudRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, p, cam, vfx, letterboxFrac, uiScale, assistHintsEnabled, suppressReticle, inputMode, gamepadLayout, safe, retryHoldProgress, touchOverlayVisible, pointerUi, pointerInside) -- 80
+function HudRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, p, cam, vfx, letterboxFrac, uiScale, assistHintsEnabled, suppressReticle, inputMode, gamepadLayout, safe, retryHoldProgress, touchOverlayVisible, pointerUi, pointerInside, touchPauseAvoidUi) -- 80
 	if assistHintsEnabled == nil then -- 80
 		assistHintsEnabled = true -- 91
 	end -- 91
@@ -98,1511 +98,1516 @@ function HudRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiArt, uiGlow, text
 	if pointerInside == nil then -- 97
 		pointerInside = false -- 99
 	end -- 99
-	local w = cam.viewW / uiScale -- 101
-	local h = cam.viewH / uiScale -- 102
-	local hudAlpha = math.max(0, 1 - letterboxFrac * 1.15) -- 103
-	self.lastInteractPromptRect = nil -- 104
-	self.lastInteractPromptMode = "none" -- 105
-	if hudAlpha > 0.05 then -- 105
-		if p.childMode then -- 105
-			self:drawChildStatus( -- 109
-				uiDraw, -- 109
-				uiInkDraw, -- 109
-				uiArt, -- 109
-				texts, -- 109
-				p, -- 109
-				h, -- 109
-				hudAlpha, -- 109
-				assistHintsEnabled, -- 109
-				inputMode, -- 109
-				gamepadLayout, -- 109
-				safe -- 109
-			) -- 109
-		else -- 109
-			self:drawSoldierStatus( -- 111
-				uiDraw, -- 111
-				uiInkDraw, -- 111
-				uiArt, -- 111
-				texts, -- 111
-				p, -- 111
-				h, -- 111
-				hudAlpha, -- 111
-				assistHintsEnabled, -- 111
-				inputMode, -- 111
-				gamepadLayout, -- 111
-				safe -- 111
-			) -- 111
-		end -- 111
-		self:drawChapterBadge( -- 114
-			uiDraw, -- 114
-			uiInkDraw, -- 114
-			uiArt, -- 114
-			texts, -- 114
-			p, -- 114
-			w, -- 114
-			h, -- 114
-			hudAlpha, -- 114
-			inputMode, -- 114
-			safe, -- 114
-			touchOverlayVisible, -- 114
-			pointerUi, -- 114
-			pointerInside -- 114
-		) -- 114
-		self:drawContextualObjective( -- 115
-			uiDraw, -- 115
-			uiInkDraw, -- 115
-			uiArt, -- 115
-			texts, -- 115
-			p, -- 115
-			w, -- 115
-			h, -- 115
-			hudAlpha, -- 115
-			assistHintsEnabled, -- 115
-			inputMode, -- 115
-			gamepadLayout, -- 115
-			safe -- 115
-		) -- 115
-		if assistHintsEnabled then -- 115
-			local prompt = deriveWorldPrompt(p) -- 118
-			if prompt ~= nil then -- 118
-				local clickMode = prompt.keyTag == "E" and "tap" or ((prompt.keyTag == "按住 E" or prompt.keyTag == "松开再按住 E") and "hold" or "none") -- 120
-				local adapted = { -- 123
-					x = prompt.x, -- 124
-					y = prompt.y, -- 125
-					keyTag = getActiveTarget():adaptWorldKeyTag(prompt.keyTag, inputMode, gamepadLayout), -- 126
-					label = prompt.label, -- 127
-					urgent = prompt.urgent, -- 128
-					progress = prompt.progress -- 129
-				} -- 129
-				self:drawWorldPrompts( -- 131
-					uiDraw, -- 131
-					uiInkDraw, -- 131
-					uiArt, -- 131
-					texts, -- 131
-					{adapted}, -- 131
-					cam, -- 131
-					hudAlpha, -- 131
-					uiScale, -- 131
-					safe, -- 131
-					clickMode, -- 131
-					inputMode, -- 131
-					pointerUi, -- 131
-					pointerInside -- 131
-				) -- 131
-			end -- 131
-		end -- 131
-		if vfx.deflectFlash > 0.25 then -- 131
-			local dx = cam:sx(vfx.deflectX) / uiScale -- 136
-			local dy = cam:sy(vfx.deflectY) / uiScale + 34 + (1 - vfx.deflectFlash) * 16 -- 137
-			texts:put( -- 138
-				"sm", -- 138
-				"掩体挡下", -- 138
-				dx, -- 138
-				dy, -- 138
-				toColor(PALETTE.textBright), -- 138
-				0.5, -- 138
-				0.5, -- 138
-				"Center", -- 138
-				2, -- 138
-				vfx.deflectFlash, -- 138
-				0.1 -- 138
-			) -- 138
-		end -- 138
-	end -- 138
-	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 143
-	local inPrologueIntro = p.room.key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide") -- 144
-	local canRetryNow = not inTowerEnding and not inPrologueIntro and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive -- 146
-	if retryHoldProgress > 0.02 and canRetryNow then -- 146
-		local cx = w * 0.5 -- 148
-		local cy = h - 32 - safe.top -- 149
-		local bw = 240 -- 150
-		local isMaleRoguelike = p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() -- 151
-		local holdKey = inputMode == "gamepad" and "BACK" or "R" -- 152
-		local holdLabel = isMaleRoguelike and ("长按 " .. holdKey) .. " 重开本轮护送" or ("长按 " .. holdKey) .. " 重试检查点" -- 153
-		drawSilkVeil( -- 154
-			uiDraw, -- 154
-			uiArt, -- 154
-			"hud_retry_hold_veil", -- 154
-			cx, -- 154
-			cy, -- 154
-			bw + 60, -- 154
-			34, -- 154
-			PALETTE.inkWarm, -- 154
-			0.84, -- 154
-			2 -- 154
-		) -- 154
-		texts:put( -- 155
-			"xs", -- 155
-			holdLabel, -- 155
-			cx, -- 155
-			cy + 7, -- 155
-			toColor(PALETTE.amberCore), -- 155
-			0.5, -- 155
-			0.5, -- 155
-			"Center", -- 155
-			1, -- 155
-			0.96, -- 155
-			0.08 -- 155
-		) -- 155
-		local x0 = cx - bw * 0.44 -- 156
-		local x1 = cx + bw * 0.44 -- 157
-		uiInkDraw:drawSegment( -- 158
-			Vec2(x0, cy - 8), -- 158
-			Vec2(x1, cy - 8), -- 158
-			1.4, -- 158
-			toColor(PALETTE.silkDim, 120) -- 158
+	local w = cam.viewW / uiScale -- 102
+	local h = cam.viewH / uiScale -- 103
+	local hudAlpha = math.max(0, 1 - letterboxFrac * 1.15) -- 104
+	self.lastInteractPromptRect = nil -- 105
+	self.lastInteractPromptMode = "none" -- 106
+	if hudAlpha > 0.05 then -- 106
+		if p.childMode then -- 106
+			self:drawChildStatus( -- 110
+				uiDraw, -- 110
+				uiInkDraw, -- 110
+				uiArt, -- 110
+				texts, -- 110
+				p, -- 110
+				h, -- 110
+				hudAlpha, -- 110
+				assistHintsEnabled, -- 110
+				inputMode, -- 110
+				gamepadLayout, -- 110
+				safe -- 110
+			) -- 110
+		else -- 110
+			self:drawSoldierStatus( -- 112
+				uiDraw, -- 112
+				uiInkDraw, -- 112
+				uiArt, -- 112
+				texts, -- 112
+				p, -- 112
+				h, -- 112
+				hudAlpha, -- 112
+				assistHintsEnabled, -- 112
+				inputMode, -- 112
+				gamepadLayout, -- 112
+				safe -- 112
+			) -- 112
+		end -- 112
+		local effectivePauseAvoid = touchOverlayVisible and (touchPauseAvoidUi ~= nil and touchPauseAvoidUi or 208) or 0 -- 115
+		self:drawChapterBadge( -- 118
+			uiDraw, -- 118
+			uiInkDraw, -- 118
+			uiArt, -- 118
+			texts, -- 118
+			p, -- 118
+			w, -- 118
+			h, -- 118
+			hudAlpha, -- 118
+			inputMode, -- 118
+			safe, -- 118
+			touchOverlayVisible, -- 118
+			pointerUi, -- 118
+			pointerInside, -- 118
+			effectivePauseAvoid -- 118
+		) -- 118
+		self:drawContextualObjective( -- 119
+			uiDraw, -- 119
+			uiInkDraw, -- 119
+			uiArt, -- 119
+			texts, -- 119
+			p, -- 119
+			w, -- 119
+			h, -- 119
+			hudAlpha, -- 119
+			assistHintsEnabled, -- 119
+			inputMode, -- 119
+			gamepadLayout, -- 119
+			safe -- 119
+		) -- 119
+		if assistHintsEnabled then -- 119
+			local prompt = deriveWorldPrompt(p) -- 122
+			if prompt ~= nil then -- 122
+				local clickMode = prompt.keyTag == "E" and "tap" or ((prompt.keyTag == "按住 E" or prompt.keyTag == "松开再按住 E") and "hold" or "none") -- 124
+				local adapted = { -- 127
+					x = prompt.x, -- 128
+					y = prompt.y, -- 129
+					keyTag = getActiveTarget():adaptWorldKeyTag(prompt.keyTag, inputMode, gamepadLayout), -- 130
+					label = prompt.label, -- 131
+					urgent = prompt.urgent, -- 132
+					progress = prompt.progress -- 133
+				} -- 133
+				self:drawWorldPrompts( -- 135
+					uiDraw, -- 135
+					uiInkDraw, -- 135
+					uiArt, -- 135
+					texts, -- 135
+					{adapted}, -- 135
+					cam, -- 135
+					hudAlpha, -- 135
+					uiScale, -- 135
+					safe, -- 135
+					clickMode, -- 135
+					inputMode, -- 135
+					pointerUi, -- 135
+					pointerInside -- 135
+				) -- 135
+			end -- 135
+		end -- 135
+		if vfx.deflectFlash > 0.25 then -- 135
+			local dx = cam:sx(vfx.deflectX) / uiScale -- 140
+			local dy = cam:sy(vfx.deflectY) / uiScale + 34 + (1 - vfx.deflectFlash) * 16 -- 141
+			texts:put( -- 142
+				"sm", -- 142
+				"掩体挡下", -- 142
+				dx, -- 142
+				dy, -- 142
+				toColor(PALETTE.textBright), -- 142
+				0.5, -- 142
+				0.5, -- 142
+				"Center", -- 142
+				2, -- 142
+				vfx.deflectFlash, -- 142
+				0.1 -- 142
+			) -- 142
+		end -- 142
+	end -- 142
+	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 147
+	local inPrologueIntro = p.room.key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide") -- 148
+	local canRetryNow = not inTowerEnding and not inPrologueIntro and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive -- 150
+	if retryHoldProgress > 0.02 and canRetryNow then -- 150
+		local cx = w * 0.5 -- 152
+		local cy = h - 32 - safe.top -- 153
+		local bw = 240 -- 154
+		local isMaleRoguelike = p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() -- 155
+		local holdKey = inputMode == "gamepad" and "BACK" or "R" -- 156
+		local holdLabel = isMaleRoguelike and ("长按 " .. holdKey) .. " 重开本轮护送" or ("长按 " .. holdKey) .. " 重试检查点" -- 157
+		drawSilkVeil( -- 158
+			uiDraw, -- 158
+			uiArt, -- 158
+			"hud_retry_hold_veil", -- 158
+			cx, -- 158
+			cy, -- 158
+			bw + 60, -- 158
+			34, -- 158
+			PALETTE.inkWarm, -- 158
+			0.84, -- 158
+			2 -- 158
 		) -- 158
-		uiInkDraw:drawSegment( -- 159
-			Vec2(x0, cy - 8), -- 159
-			Vec2( -- 159
-				x0 + (x1 - x0) * math.min(1, retryHoldProgress), -- 159
-				cy - 8 -- 159
-			), -- 159
-			2.8, -- 159
-			toColor(PALETTE.rouge, 235) -- 159
+		texts:put( -- 159
+			"xs", -- 159
+			holdLabel, -- 159
+			cx, -- 159
+			cy + 7, -- 159
+			toColor(PALETTE.amberCore), -- 159
+			0.5, -- 159
+			0.5, -- 159
+			"Center", -- 159
+			1, -- 159
+			0.96, -- 159
+			0.08 -- 159
 		) -- 159
-	end -- 159
-	if not suppressReticle then -- 159
-		self:drawReticleOverlay( -- 163
-			uiInkDraw, -- 163
-			uiArt, -- 163
-			uiGlow, -- 163
-			p, -- 163
-			cam, -- 163
-			vfx, -- 163
-			letterboxFrac, -- 163
-			uiScale, -- 163
-			inputMode == "touch" -- 163
+		local x0 = cx - bw * 0.44 -- 160
+		local x1 = cx + bw * 0.44 -- 161
+		uiInkDraw:drawSegment( -- 162
+			Vec2(x0, cy - 8), -- 162
+			Vec2(x1, cy - 8), -- 162
+			1.4, -- 162
+			toColor(PALETTE.silkDim, 120) -- 162
+		) -- 162
+		uiInkDraw:drawSegment( -- 163
+			Vec2(x0, cy - 8), -- 163
+			Vec2( -- 163
+				x0 + (x1 - x0) * math.min(1, retryHoldProgress), -- 163
+				cy - 8 -- 163
+			), -- 163
+			2.8, -- 163
+			toColor(PALETTE.rouge, 235) -- 163
 		) -- 163
 	end -- 163
+	if not suppressReticle then -- 163
+		self:drawReticleOverlay( -- 167
+			uiInkDraw, -- 167
+			uiArt, -- 167
+			uiGlow, -- 167
+			p, -- 167
+			cam, -- 167
+			vfx, -- 167
+			letterboxFrac, -- 167
+			uiScale, -- 167
+			inputMode == "touch" -- 167
+		) -- 167
+	end -- 167
 end -- 80
-function HudRenderer.prototype.talentCardRects(self, w, h, count, touchMode, safeTop) -- 168
-	if touchMode == nil then -- 168
-		touchMode = false -- 168
-	end -- 168
-	if safeTop == nil then -- 168
-		safeTop = 0 -- 168
-	end -- 168
-	if self.talentRectProvider ~= nil then -- 168
-		return self:talentRectProvider( -- 170
-			w, -- 170
-			h, -- 170
-			count, -- 170
-			touchMode, -- 170
-			safeTop -- 170
-		) -- 170
-	end -- 170
-	local out = {} -- 172
-	if count <= 0 then -- 172
-		return out -- 174
+function HudRenderer.prototype.talentCardRects(self, w, h, count, touchMode, safeTop) -- 172
+	if touchMode == nil then -- 172
+		touchMode = false -- 172
+	end -- 172
+	if safeTop == nil then -- 172
+		safeTop = 0 -- 172
+	end -- 172
+	if self.talentRectProvider ~= nil then -- 172
+		return self:talentRectProvider( -- 174
+			w, -- 174
+			h, -- 174
+			count, -- 174
+			touchMode, -- 174
+			safeTop -- 174
+		) -- 174
 	end -- 174
-	local cardW = touchMode and 212 or 204 -- 176
-	local cardH = touchMode and 50 or 38 -- 177
-	local gap = 14 -- 178
-	local totalW = count * cardW + (count - 1) * gap -- 179
-	local startX = (w - totalW) * 0.5 -- 180
-	local y = h - (touchMode and 132 or 120) - safeTop -- 181
-	local i = 0 -- 182
-	do -- 182
-		i = 0 -- 183
-		while i < count do -- 183
-			out[#out + 1] = Rect(startX + i * (cardW + gap), y, cardW, cardH) -- 184
-			i = i + 1 -- 183
-		end -- 183
-	end -- 183
-	return out -- 186
-end -- 168
-function HudRenderer.prototype.drawReticleOverlay(self, uiInkDraw, uiArt, uiGlow, p, cam, vfx, letterboxFrac, uiScale, touchMode) -- 190
-	if touchMode == nil then -- 190
-		touchMode = false -- 199
-	end -- 199
-	if not p.paused and letterboxFrac < 0.5 and not p.gripping and p.escort.state ~= "calming" and not p.gateNeedConfirm and p.phase ~= "prologue-give" then -- 199
-		self:drawReticle( -- 203
-			uiInkDraw, -- 203
-			uiArt, -- 203
-			uiGlow, -- 203
-			p, -- 203
-			cam, -- 203
-			vfx, -- 203
-			uiScale, -- 203
-			touchMode -- 203
-		) -- 203
+	local out = {} -- 176
+	if count <= 0 then -- 176
+		return out -- 178
+	end -- 178
+	local cardW = touchMode and 212 or 204 -- 180
+	local cardH = touchMode and 50 or 38 -- 181
+	local gap = 14 -- 182
+	local totalW = count * cardW + (count - 1) * gap -- 183
+	local startX = (w - totalW) * 0.5 -- 184
+	local y = h - (touchMode and 132 or 120) - safeTop -- 185
+	local i = 0 -- 186
+	do -- 186
+		i = 0 -- 187
+		while i < count do -- 187
+			out[#out + 1] = Rect(startX + i * (cardW + gap), y, cardW, cardH) -- 188
+			i = i + 1 -- 187
+		end -- 187
+	end -- 187
+	return out -- 190
+end -- 172
+function HudRenderer.prototype.drawReticleOverlay(self, uiInkDraw, uiArt, uiGlow, p, cam, vfx, letterboxFrac, uiScale, touchMode) -- 194
+	if touchMode == nil then -- 194
+		touchMode = false -- 203
 	end -- 203
-end -- 190
-function HudRenderer.prototype.drawSoldierStatus(self, uiDraw, uiInkDraw, uiArt, texts, p, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 207
-	local bx = 28 + safe.left -- 220
-	local by = h - 72 - safe.top -- 221
-	local lowHp = p.hp <= 1 -- 222
-	local segCount = math.max(1, p.maxHp) -- 224
-	local segW = segCount >= 5 and 42 or 54 -- 225
-	local segH = 9 -- 226
-	local gap = segCount >= 5 and 6 or 8 -- 227
-	local veilW = math.max(340, 124 + segCount * (segW + gap)) -- 228
-	drawSilkVeil( -- 229
-		uiDraw, -- 229
-		uiArt, -- 229
-		"hud_soldier_veil", -- 229
-		bx + veilW * 0.44, -- 229
-		by + 24, -- 229
-		veilW, -- 229
-		56, -- 229
-		PALETTE.inkWash, -- 229
-		0.62 * alpha, -- 229
-		-1 -- 229
-	) -- 229
-	texts:put( -- 230
-		"md", -- 230
-		"戍", -- 230
-		bx + 16, -- 230
-		by + 25, -- 230
-		toColor(lowHp and PALETTE.rouge or PALETTE.cyanCore), -- 230
-		0.5, -- 230
-		0.5, -- 230
-		"Center", -- 230
-		0, -- 230
-		alpha, -- 230
-		0.1 -- 230
-	) -- 230
-	uiInkDraw:drawSegment( -- 231
-		Vec2(bx + 32, by + 9), -- 231
-		Vec2(bx + 32, by + 40), -- 231
-		0.8, -- 231
-		toColor(PALETTE.silkDim, 130 * alpha) -- 231
-	) -- 231
-	texts:put( -- 232
-		"xs", -- 232
-		"周戍 · 体力", -- 232
-		bx + 44, -- 232
-		by + 36, -- 232
-		toColor(PALETTE.textMid), -- 232
-		0, -- 232
-		0.5, -- 232
-		"Left", -- 232
-		1.4, -- 232
-		alpha, -- 232
-		0.08 -- 232
-	) -- 232
-	local barX = bx + 44 -- 234
-	local barY = by + 16 -- 235
-	local i = 0 -- 237
-	do -- 237
-		i = 0 -- 238
-		while i < segCount do -- 238
-			local sx = barX + i * (segW + gap) -- 239
-			local scx = sx + segW * 0.5 -- 240
-			if not uiArt:tryPlace( -- 240
-				"ink_bamboo_slot", -- 241
-				"hp_slot_" .. tostring(i), -- 241
-				scx, -- 241
-				barY, -- 241
-				segW, -- 241
-				segH, -- 241
-				{ -- 241
-					color = toColor(PALETTE.silkDim), -- 242
-					opacity = 0.72 * alpha, -- 242
-					layer = 1 -- 242
-				} -- 242
-			) then -- 242
-				uiInkDraw:drawRect( -- 244
-					Rect(sx, barY - 3, segW, 6), -- 244
-					Color(0, 0, 0, 0), -- 244
-					0.8, -- 244
-					toColor(PALETTE.silkDim, 145 * alpha) -- 244
-				) -- 244
-			end -- 244
-			if self.ghostHp > i and self.ghostHp > p.hp then -- 244
-				local frac = math.min(1, self.ghostHp - i) -- 247
+	if not p.paused and letterboxFrac < 0.5 and not p.gripping and p.escort.state ~= "calming" and not p.gateNeedConfirm and p.phase ~= "prologue-give" then -- 203
+		self:drawReticle( -- 207
+			uiInkDraw, -- 207
+			uiArt, -- 207
+			uiGlow, -- 207
+			p, -- 207
+			cam, -- 207
+			vfx, -- 207
+			uiScale, -- 207
+			touchMode -- 207
+		) -- 207
+	end -- 207
+end -- 194
+function HudRenderer.prototype.drawSoldierStatus(self, uiDraw, uiInkDraw, uiArt, texts, p, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 211
+	local bx = 28 + safe.left -- 224
+	local by = h - 72 - safe.top -- 225
+	local lowHp = p.hp <= 1 -- 226
+	local segCount = math.max(1, p.maxHp) -- 228
+	local segW = segCount >= 5 and 42 or 54 -- 229
+	local segH = 9 -- 230
+	local gap = segCount >= 5 and 6 or 8 -- 231
+	local veilW = math.max(340, 124 + segCount * (segW + gap)) -- 232
+	drawSilkVeil( -- 233
+		uiDraw, -- 233
+		uiArt, -- 233
+		"hud_soldier_veil", -- 233
+		bx + veilW * 0.44, -- 233
+		by + 24, -- 233
+		veilW, -- 233
+		56, -- 233
+		PALETTE.inkWash, -- 233
+		0.62 * alpha, -- 233
+		-1 -- 233
+	) -- 233
+	texts:put( -- 234
+		"md", -- 234
+		"戍", -- 234
+		bx + 16, -- 234
+		by + 25, -- 234
+		toColor(lowHp and PALETTE.rouge or PALETTE.cyanCore), -- 234
+		0.5, -- 234
+		0.5, -- 234
+		"Center", -- 234
+		0, -- 234
+		alpha, -- 234
+		0.1 -- 234
+	) -- 234
+	uiInkDraw:drawSegment( -- 235
+		Vec2(bx + 32, by + 9), -- 235
+		Vec2(bx + 32, by + 40), -- 235
+		0.8, -- 235
+		toColor(PALETTE.silkDim, 130 * alpha) -- 235
+	) -- 235
+	texts:put( -- 236
+		"xs", -- 236
+		"周戍 · 体力", -- 236
+		bx + 44, -- 236
+		by + 36, -- 236
+		toColor(PALETTE.textMid), -- 236
+		0, -- 236
+		0.5, -- 236
+		"Left", -- 236
+		1.4, -- 236
+		alpha, -- 236
+		0.08 -- 236
+	) -- 236
+	local barX = bx + 44 -- 238
+	local barY = by + 16 -- 239
+	local i = 0 -- 241
+	do -- 241
+		i = 0 -- 242
+		while i < segCount do -- 242
+			local sx = barX + i * (segW + gap) -- 243
+			local scx = sx + segW * 0.5 -- 244
+			if not uiArt:tryPlace( -- 244
+				"ink_bamboo_slot", -- 245
+				"hp_slot_" .. tostring(i), -- 245
+				scx, -- 245
+				barY, -- 245
+				segW, -- 245
+				segH, -- 245
+				{ -- 245
+					color = toColor(PALETTE.silkDim), -- 246
+					opacity = 0.72 * alpha, -- 246
+					layer = 1 -- 246
+				} -- 246
+			) then -- 246
 				uiInkDraw:drawRect( -- 248
-					Rect(sx + 3, barY - 2, (segW - 6) * frac, 4), -- 248
-					toColor(PALETTE.crimsonCore, 150 * alpha) -- 248
+					Rect(sx, barY - 3, segW, 6), -- 248
+					Color(0, 0, 0, 0), -- 248
+					0.8, -- 248
+					toColor(PALETTE.silkDim, 145 * alpha) -- 248
 				) -- 248
 			end -- 248
-			if p.hp > i then -- 248
-				local pulse = lowHp and 0.72 + 0.28 * math.sin(self.time * 7) or 1 -- 251
-				local fillCol = lowHp and PALETTE.rouge or PALETTE.moonPale -- 252
-				if not uiArt:tryPlace( -- 252
-					"ink_bamboo_slip", -- 253
-					"hp_fill_" .. tostring(i), -- 253
-					scx, -- 253
-					barY, -- 253
-					segW, -- 253
-					segH, -- 253
-					{ -- 253
-						color = toColor(fillCol), -- 254
-						opacity = 0.94 * alpha * pulse, -- 254
-						layer = 2 -- 254
-					} -- 254
-				) then -- 254
-					uiInkDraw:drawRect( -- 256
-						Rect(sx + 2, barY - 2.5, segW - 4, 5), -- 256
-						toColor(fillCol, 230 * alpha * pulse) -- 256
-					) -- 256
-				end -- 256
-			end -- 256
-			i = i + 1 -- 238
-		end -- 238
-	end -- 238
-	local covX = barX + segCount * (segW + gap) + 6 -- 261
-	local hasAliveEnemy = false -- 262
-	do -- 262
-		i = 0 -- 263
-		while i < #p.enemies do -- 263
-			if p.enemies[i + 1].alive then -- 263
-				hasAliveEnemy = true -- 265
-				break -- 266
-			end -- 266
-			i = i + 1 -- 263
-		end -- 263
-	end -- 263
-	if p.coverHug then -- 263
-		if hasAliveEnemy and not p.coverBlocking then -- 263
-			uiInkDraw:drawRect( -- 271
-				Rect(covX, barY - 9, 72, 18), -- 271
-				toColor(PALETTE.inkWarm, 185 * alpha), -- 271
-				0.8, -- 271
-				toColor(PALETTE.amber, 200 * alpha) -- 271
-			) -- 271
-			texts:put( -- 272
-				"xs", -- 272
-				"背向掩体", -- 272
-				covX + 36, -- 272
-				barY, -- 272
-				toColor(PALETTE.amberCore), -- 272
-				0.5, -- 272
-				0.5, -- 272
-				"Center", -- 272
-				0.6, -- 272
-				alpha, -- 272
-				0 -- 272
-			) -- 272
-		else -- 272
-			uiInkDraw:drawRect( -- 274
-				Rect(covX, barY - 9, 54, 18), -- 274
-				toColor(PALETTE.cyanDim, 165 * alpha), -- 274
-				0.8, -- 274
-				toColor(PALETTE.cyanCore, 180 * alpha) -- 274
-			) -- 274
-			texts:put( -- 275
-				"xs", -- 275
-				"掩体中", -- 275
-				covX + 27, -- 275
-				barY, -- 275
-				toColor(PALETTE.textBright), -- 275
-				0.5, -- 275
-				0.5, -- 275
-				"Center", -- 275
-				0.6, -- 275
-				alpha, -- 275
-				0 -- 275
+			if self.ghostHp > i and self.ghostHp > p.hp then -- 248
+				local frac = math.min(1, self.ghostHp - i) -- 251
+				uiInkDraw:drawRect( -- 252
+					Rect(sx + 3, barY - 2, (segW - 6) * frac, 4), -- 252
+					toColor(PALETTE.crimsonCore, 150 * alpha) -- 252
+				) -- 252
+			end -- 252
+			if p.hp > i then -- 252
+				local pulse = lowHp and 0.72 + 0.28 * math.sin(self.time * 7) or 1 -- 255
+				local fillCol = lowHp and PALETTE.rouge or PALETTE.moonPale -- 256
+				if not uiArt:tryPlace( -- 256
+					"ink_bamboo_slip", -- 257
+					"hp_fill_" .. tostring(i), -- 257
+					scx, -- 257
+					barY, -- 257
+					segW, -- 257
+					segH, -- 257
+					{ -- 257
+						color = toColor(fillCol), -- 258
+						opacity = 0.94 * alpha * pulse, -- 258
+						layer = 2 -- 258
+					} -- 258
+				) then -- 258
+					uiInkDraw:drawRect( -- 260
+						Rect(sx + 2, barY - 2.5, segW - 4, 5), -- 260
+						toColor(fillCol, 230 * alpha * pulse) -- 260
+					) -- 260
+				end -- 260
+			end -- 260
+			i = i + 1 -- 242
+		end -- 242
+	end -- 242
+	local covX = barX + segCount * (segW + gap) + 6 -- 265
+	local hasAliveEnemy = false -- 266
+	do -- 266
+		i = 0 -- 267
+		while i < #p.enemies do -- 267
+			if p.enemies[i + 1].alive then -- 267
+				hasAliveEnemy = true -- 269
+				break -- 270
+			end -- 270
+			i = i + 1 -- 267
+		end -- 267
+	end -- 267
+	if p.coverHug then -- 267
+		if hasAliveEnemy and not p.coverBlocking then -- 267
+			uiInkDraw:drawRect( -- 275
+				Rect(covX, barY - 9, 72, 18), -- 275
+				toColor(PALETTE.inkWarm, 185 * alpha), -- 275
+				0.8, -- 275
+				toColor(PALETTE.amber, 200 * alpha) -- 275
 			) -- 275
-		end -- 275
-	elseif assistHintsEnabled and p.coverNear then -- 275
-		uiInkDraw:drawRect( -- 278
-			Rect(covX, barY - 9, 54, 18), -- 278
-			Color( -- 278
-				14, -- 278
-				17, -- 278
-				25, -- 278
-				math.floor(150 * alpha + 0.5) -- 278
-			), -- 278
-			0.8, -- 278
-			toColor(PALETTE.silkLine, 165 * alpha) -- 278
-		) -- 278
-		texts:put( -- 279
-			"xs", -- 279
-			"可贴靠", -- 279
-			covX + 27, -- 279
-			barY, -- 279
-			toColor(PALETTE.textMid), -- 279
-			0.5, -- 279
-			0.5, -- 279
-			"Center", -- 279
-			0.6, -- 279
-			alpha, -- 279
-			0.08 -- 279
-		) -- 279
-	end -- 279
-	local ____p_isCampaign_5 = p.isCampaign -- 282
-	if ____p_isCampaign_5 then -- 282
-		local ____opt_0 = p.room.campaign -- 282
-		local ____temp_4 = (____opt_0 and ____opt_0.chapter) == "S" -- 282
-		if not ____temp_4 then -- 282
-			local ____opt_2 = p.room.campaign -- 282
-			____temp_4 = (____opt_2 and ____opt_2.chapter) == "C" -- 282
-		end -- 282
-		____p_isCampaign_5 = ____temp_4 -- 282
-	end -- 282
-	local showCampaignFear = ____p_isCampaign_5 and (p.escort.fear > 0 or p.escort.state == "frozen" or p.escort.state == "calming") -- 282
-	if p.room.key == "prologue" or p.room.key == "street" or p.room.key == "checkpoint" or showCampaignFear then -- 282
-		local subY = by - 24 -- 285
-		local frozen = p.escort.state == "frozen" -- 286
-		local calming = p.escort.state == "calming" -- 287
-		drawSilkVeil( -- 289
-			uiDraw, -- 289
-			uiArt, -- 289
-			"hud_fear_veil", -- 289
-			bx + 126, -- 289
-			subY + 6, -- 289
-			260, -- 289
-			30, -- 289
-			frozen and PALETTE.inkWarm or PALETTE.inkWash, -- 289
-			0.64 * alpha, -- 289
-			-1 -- 289
-		) -- 289
-		texts:put( -- 290
-			"xs", -- 290
-			"小满 · 惊惧", -- 290
-			bx + 14, -- 290
-			subY + 6, -- 290
-			toColor(frozen and PALETTE.crimsonCore or PALETTE.textMid), -- 290
-			0, -- 290
-			0.5, -- 290
-			"Left", -- 290
-			1, -- 290
-			alpha, -- 290
-			0.08 -- 290
-		) -- 290
-		local k = 0 -- 292
-		do -- 292
-			k = 0 -- 293
-			while k < FEAR_MAX do -- 293
-				local dx = bx + 114 + k * 20 -- 294
-				local dy = subY + 6 -- 295
-				local lit = k < p.escort.fear -- 296
-				local dc = frozen and PALETTE.rouge or PALETTE.amber -- 297
-				uiArt:tryPlace( -- 298
-					"ink_enso_fine", -- 298
-					"fear_ring_" .. tostring(k), -- 298
-					dx, -- 298
-					dy, -- 298
-					14, -- 298
-					14, -- 298
-					{ -- 298
-						color = toColor(lit and dc or PALETTE.silkLine), -- 299
-						opacity = (lit and 0.92 or 0.64) * alpha, -- 299
-						layer = 2 -- 299
-					} -- 299
-				) -- 299
-				if lit then -- 299
-					drawBlossomDot( -- 302
-						uiInkDraw, -- 302
-						uiArt, -- 302
-						"fear_dot_" .. tostring(k), -- 302
-						dx, -- 302
-						dy, -- 302
-						10, -- 302
-						dc, -- 302
-						0.96 * alpha, -- 302
-						3 -- 302
-					) -- 302
-				end -- 302
-				k = k + 1 -- 293
-			end -- 293
-		end -- 293
-		if frozen then -- 293
-			local pulse = 0.65 + 0.35 * math.sin(self.time * 7) -- 307
-			if assistHintsEnabled then -- 307
-				local calmKey = getActiveTarget():adaptWorldKeyTag("E", inputMode, gamepadLayout) -- 309
-				local keyW = math.max( -- 310
-					22, -- 310
-					visualTextWidth(calmKey, 15) + 10 -- 310
-				) -- 310
-				drawSilkKeycap( -- 311
-					uiInkDraw, -- 311
-					texts, -- 311
-					bx + 170, -- 311
-					subY - 5, -- 311
-					keyW, -- 311
-					22, -- 311
-					calmKey, -- 311
-					PALETTE.rouge, -- 311
-					alpha * pulse, -- 311
-					true -- 311
-				) -- 311
-				texts:put( -- 312
-					"xs", -- 312
-					"轻敲安抚", -- 312
-					bx + 176 + keyW, -- 312
-					subY + 6, -- 312
-					toColor(PALETTE.crimsonCore), -- 312
-					0, -- 312
-					0.5, -- 312
-					"Left", -- 312
-					0.8, -- 312
-					alpha * pulse, -- 312
-					0.08 -- 312
-				) -- 312
-			else -- 312
-				texts:put( -- 314
-					"xs", -- 314
-					"受惊停步", -- 314
-					bx + 172, -- 314
-					subY + 6, -- 314
-					toColor(PALETTE.crimsonCore), -- 314
-					0, -- 314
-					0.5, -- 314
-					"Left", -- 314
-					0.8, -- 314
-					alpha * pulse, -- 314
-					0.08 -- 314
+			texts:put( -- 276
+				"xs", -- 276
+				"背向掩体", -- 276
+				covX + 36, -- 276
+				barY, -- 276
+				toColor(PALETTE.amberCore), -- 276
+				0.5, -- 276
+				0.5, -- 276
+				"Center", -- 276
+				0.6, -- 276
+				alpha, -- 276
+				0 -- 276
+			) -- 276
+		else -- 276
+			uiInkDraw:drawRect( -- 278
+				Rect(covX, barY - 9, 54, 18), -- 278
+				toColor(PALETTE.cyanDim, 165 * alpha), -- 278
+				0.8, -- 278
+				toColor(PALETTE.cyanCore, 180 * alpha) -- 278
+			) -- 278
+			texts:put( -- 279
+				"xs", -- 279
+				"掩体中", -- 279
+				covX + 27, -- 279
+				barY, -- 279
+				toColor(PALETTE.textBright), -- 279
+				0.5, -- 279
+				0.5, -- 279
+				"Center", -- 279
+				0.6, -- 279
+				alpha, -- 279
+				0 -- 279
+			) -- 279
+		end -- 279
+	elseif assistHintsEnabled and p.coverNear then -- 279
+		uiInkDraw:drawRect( -- 282
+			Rect(covX, barY - 9, 54, 18), -- 282
+			Color( -- 282
+				14, -- 282
+				17, -- 282
+				25, -- 282
+				math.floor(150 * alpha + 0.5) -- 282
+			), -- 282
+			0.8, -- 282
+			toColor(PALETTE.silkLine, 165 * alpha) -- 282
+		) -- 282
+		texts:put( -- 283
+			"xs", -- 283
+			"可贴靠", -- 283
+			covX + 27, -- 283
+			barY, -- 283
+			toColor(PALETTE.textMid), -- 283
+			0.5, -- 283
+			0.5, -- 283
+			"Center", -- 283
+			0.6, -- 283
+			alpha, -- 283
+			0.08 -- 283
+		) -- 283
+	end -- 283
+	local ____p_isCampaign_5 = p.isCampaign -- 286
+	if ____p_isCampaign_5 then -- 286
+		local ____opt_0 = p.room.campaign -- 286
+		local ____temp_4 = (____opt_0 and ____opt_0.chapter) == "S" -- 286
+		if not ____temp_4 then -- 286
+			local ____opt_2 = p.room.campaign -- 286
+			____temp_4 = (____opt_2 and ____opt_2.chapter) == "C" -- 286
+		end -- 286
+		____p_isCampaign_5 = ____temp_4 -- 286
+	end -- 286
+	local showCampaignFear = ____p_isCampaign_5 and (p.escort.fear > 0 or p.escort.state == "frozen" or p.escort.state == "calming") -- 286
+	if p.room.key == "prologue" or p.room.key == "street" or p.room.key == "checkpoint" or showCampaignFear then -- 286
+		local subY = by - 24 -- 289
+		local frozen = p.escort.state == "frozen" -- 290
+		local calming = p.escort.state == "calming" -- 291
+		drawSilkVeil( -- 293
+			uiDraw, -- 293
+			uiArt, -- 293
+			"hud_fear_veil", -- 293
+			bx + 126, -- 293
+			subY + 6, -- 293
+			260, -- 293
+			30, -- 293
+			frozen and PALETTE.inkWarm or PALETTE.inkWash, -- 293
+			0.64 * alpha, -- 293
+			-1 -- 293
+		) -- 293
+		texts:put( -- 294
+			"xs", -- 294
+			"小满 · 惊惧", -- 294
+			bx + 14, -- 294
+			subY + 6, -- 294
+			toColor(frozen and PALETTE.crimsonCore or PALETTE.textMid), -- 294
+			0, -- 294
+			0.5, -- 294
+			"Left", -- 294
+			1, -- 294
+			alpha, -- 294
+			0.08 -- 294
+		) -- 294
+		local k = 0 -- 296
+		do -- 296
+			k = 0 -- 297
+			while k < FEAR_MAX do -- 297
+				local dx = bx + 114 + k * 20 -- 298
+				local dy = subY + 6 -- 299
+				local lit = k < p.escort.fear -- 300
+				local dc = frozen and PALETTE.rouge or PALETTE.amber -- 301
+				uiArt:tryPlace( -- 302
+					"ink_enso_fine", -- 302
+					"fear_ring_" .. tostring(k), -- 302
+					dx, -- 302
+					dy, -- 302
+					14, -- 302
+					14, -- 302
+					{ -- 302
+						color = toColor(lit and dc or PALETTE.silkLine), -- 303
+						opacity = (lit and 0.92 or 0.64) * alpha, -- 303
+						layer = 2 -- 303
+					} -- 303
+				) -- 303
+				if lit then -- 303
+					drawBlossomDot( -- 306
+						uiInkDraw, -- 306
+						uiArt, -- 306
+						"fear_dot_" .. tostring(k), -- 306
+						dx, -- 306
+						dy, -- 306
+						10, -- 306
+						dc, -- 306
+						0.96 * alpha, -- 306
+						3 -- 306
+					) -- 306
+				end -- 306
+				k = k + 1 -- 297
+			end -- 297
+		end -- 297
+		if frozen then -- 297
+			local pulse = 0.65 + 0.35 * math.sin(self.time * 7) -- 311
+			if assistHintsEnabled then -- 311
+				local calmKey = getActiveTarget():adaptWorldKeyTag("E", inputMode, gamepadLayout) -- 313
+				local keyW = math.max( -- 314
+					22, -- 314
+					visualTextWidth(calmKey, 15) + 10 -- 314
 				) -- 314
-			end -- 314
-		elseif calming then -- 314
-			texts:put( -- 317
-				"xs", -- 317
-				"轻敲安抚中", -- 317
-				bx + 172, -- 317
-				subY + 6, -- 317
-				toColor(PALETTE.emerald), -- 317
-				0, -- 317
-				0.5, -- 317
-				"Left", -- 317
-				0.8, -- 317
-				alpha, -- 317
-				0.08 -- 317
-			) -- 317
-		end -- 317
-	end -- 317
-	if not self.roguelikeUiHandled then -- 317
-		local ranks = p:getStoryTalentRanks() -- 322
-		if ranks ~= nil then -- 322
-			local parts = {} -- 324
-			if ranks.vitality > 0 then -- 324
-				parts[#parts + 1] = "厚甲" .. tostring(ranks.vitality) -- 325
-			end -- 325
-			if ranks.focus > 0 then -- 325
-				parts[#parts + 1] = "凝神" .. tostring(ranks.focus) -- 326
-			end -- 326
-			if ranks.guard > 0 then -- 326
-				parts[#parts + 1] = "护身" .. tostring(ranks.guard) -- 327
-			end -- 327
-			if ranks.salvage > 0 then -- 327
-				parts[#parts + 1] = "拾料" .. tostring(ranks.salvage) -- 328
-			end -- 328
-			if #parts > 0 then -- 328
-				local subY = by - 22 -- 330
-				local txt = "本领 · " .. table.concat(parts, " · ") -- 331
-				drawSilkVeil( -- 332
-					uiDraw, -- 332
-					uiArt, -- 332
-					"hud_talent_ranks_veil", -- 332
-					bx + 126, -- 332
-					subY + 6, -- 332
-					260, -- 332
-					26, -- 332
-					PALETTE.inkWash, -- 332
-					0.56 * alpha, -- 332
-					-1 -- 332
-				) -- 332
-				texts:put( -- 333
-					"xs", -- 333
-					txt, -- 333
-					bx + 14, -- 333
-					subY + 6, -- 333
-					toColor(PALETTE.amberCore), -- 333
-					0, -- 333
-					0.5, -- 333
-					"Left", -- 333
-					0.8, -- 333
-					alpha, -- 333
-					0.08 -- 333
-				) -- 333
-			end -- 333
-		elseif p.isCampaign and p.room.campaign ~= nil and (p.room.campaign.chapter == "S" or p.room.campaign.chapter == "C") then -- 333
-			local inv = p.run.inventory -- 336
-			local items = {} -- 337
-			if inv.shield > 0 then -- 337
-				items[#items + 1] = "残盾" .. tostring(inv.shield) -- 338
-			end -- 338
-			if inv.wedge > 0 then -- 338
-				items[#items + 1] = "木楔" .. tostring(inv.wedge) -- 339
-			end -- 339
-			if inv.ammo > 0 then -- 339
-				items[#items + 1] = "弹包" .. tostring(inv.ammo) -- 340
-			end -- 340
-			if inv.scrap > 0 then -- 340
-				items[#items + 1] = "木料" .. tostring(inv.scrap) -- 341
-			end -- 341
-			local companionText = p.run.joined and "小满同行" or "小满等待" -- 342
-			local summary = #items > 0 and (companionText .. " · ") .. table.concat(items, " ") or companionText -- 343
-			local subY = by - 22 -- 344
-			drawSilkVeil( -- 345
-				uiDraw, -- 345
-				uiArt, -- 345
-				"hud_camp_veil", -- 345
-				bx + 126, -- 345
-				subY + 6, -- 345
-				260, -- 345
-				26, -- 345
-				PALETTE.inkWash, -- 345
-				0.54 * alpha, -- 345
-				-1 -- 345
-			) -- 345
-			texts:put( -- 346
-				"xs", -- 346
-				summary, -- 346
-				bx + 14, -- 346
-				subY + 6, -- 346
-				toColor(p.run.joined and PALETTE.cyanCore or PALETTE.amberCore), -- 346
-				0, -- 346
-				0.5, -- 346
-				"Left", -- 346
-				0.8, -- 346
-				alpha, -- 346
-				0.08 -- 346
-			) -- 346
-		end -- 346
-	end -- 346
-end -- 207
-function HudRenderer.prototype.drawChildStatus(self, uiDraw, uiInkDraw, uiArt, texts, p, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 351
-	local bx = 28 + safe.left -- 364
-	local by = h - 68 - safe.top -- 365
-	local alert = p.scavChase or p.dogState == "chase" or p.dogState == "ear" or p.scavSee > 0 -- 366
-	local leadCol = alert and PALETTE.rouge or (p.player.crouch and PALETTE.emerald or PALETTE.amberCore) -- 367
-	drawSilkVeil( -- 369
-		uiDraw, -- 369
-		uiArt, -- 369
-		"hud_child_veil", -- 369
-		bx + 144, -- 369
-		by + 22, -- 369
-		316, -- 369
-		48, -- 369
-		alert and PALETTE.inkWarm or PALETTE.inkWash, -- 369
-		0.58 * alpha, -- 369
-		-1 -- 369
-	) -- 369
-	texts:put( -- 370
-		"md", -- 370
-		alert and "危" or "满", -- 370
-		bx + 16, -- 370
-		by + 22, -- 370
-		toColor(leadCol), -- 370
-		0.5, -- 370
-		0.5, -- 370
-		"Center", -- 370
-		0, -- 370
-		alpha, -- 370
-		0.1 -- 370
-	) -- 370
-	uiInkDraw:drawSegment( -- 371
-		Vec2(bx + 32, by + 7), -- 371
-		Vec2(bx + 32, by + 37), -- 371
-		0.8, -- 371
-		toColor(PALETTE.silkDim, 130 * alpha) -- 371
-	) -- 371
-	texts:put( -- 372
-		"xs", -- 372
-		"小满 · 潜行", -- 372
-		bx + 44, -- 372
-		by + 33, -- 372
-		toColor(PALETTE.amberCore), -- 372
-		0, -- 372
-		0.5, -- 372
-		"Left", -- 372
-		1.4, -- 372
-		alpha, -- 372
-		0.08 -- 372
-	) -- 372
-	local posture = assistHintsEnabled and "轻步前行 · 保持隐蔽" or "轻步前行" -- 374
-	local col = PALETTE.textMid -- 375
-	if alert then -- 375
-		posture = (p.scavChase or p.dogState == "chase") and (assistHintsEnabled and "已被发现 · 速寻隐蔽" or "已被发现") or (assistHintsEnabled and "引起警觉 · 停步蹲伏" or "引起警觉") -- 377
-		col = PALETTE.crimsonCore -- 380
-	elseif p.player.crouch then -- 380
-		posture = assistHintsEnabled and "低姿伏行 · 匿迹于影" or "低姿伏行" -- 382
-		col = PALETTE.emerald -- 383
-	elseif p.hasBottle then -- 383
-		posture = assistHintsEnabled and getActiveTarget():adaptHintSentence(inputMode == "kbm" and "手持陶瓶 · 按住 [F] 或左键瞄投" or "手持陶瓶 · 按住 [F] 瞄投", inputMode, gamepadLayout) or "手持陶瓶" -- 385
-		col = PALETTE.amberCore -- 392
-	end -- 392
-	texts:put( -- 394
-		"xs", -- 394
-		posture, -- 394
-		bx + 44, -- 394
-		by + 12, -- 394
-		toColor(col), -- 394
-		0, -- 394
-		0.5, -- 394
-		"Left", -- 394
-		0.6, -- 394
-		alpha, -- 394
-		0.08 -- 394
-	) -- 394
-end -- 351
-function HudRenderer.prototype.drawChapterBadge(self, uiDraw, uiInkDraw, uiArt, texts, p, w, h, alpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside) -- 397
-	if pointerInside == nil then -- 397
-		pointerInside = false -- 410
-	end -- 410
-	local theme = themeOf(p.room.key) -- 412
-	local rx = w - 32 - safe.right - (touchOverlayVisible and 208 or 0) -- 413
-	local cy = h - 44 - safe.top -- 414
-	local pauseTip = inputMode == "gamepad" and "START 暂歇" or "Esc / 点击 暂歇" -- 415
-	local box = self:getChapterPauseRect(w, h, safe, touchOverlayVisible) -- 416
-	local hover = inputMode == "kbm" and not touchOverlayVisible and pointerInside and pointerUi ~= nil and box.width > 0 and box:containsPoint(pointerUi) -- 417
-	drawSilkVeil( -- 420
-		uiDraw, -- 420
-		uiArt, -- 420
-		"hud_chap_veil", -- 420
-		rx - 82, -- 420
-		cy, -- 420
-		240, -- 420
-		44, -- 420
-		hover and PALETTE.inkWarm or PALETTE.inkWash, -- 420
-		(hover and 0.72 or 0.44) * alpha, -- 420
-		-1 -- 420
-	) -- 420
-	if hover then -- 420
-		uiInkDraw:drawRect( -- 422
-			box, -- 422
-			Color(0, 0, 0, 0), -- 422
-			0.9, -- 422
-			toColor(PALETTE.amber, 175 * alpha) -- 422
-		) -- 422
-	end -- 422
-	texts:put( -- 424
-		"xs", -- 424
-		(theme.numeralZh .. " · ") .. theme.titleZh, -- 424
-		rx, -- 424
-		touchOverlayVisible and cy or cy + 9, -- 424
-		toColor(PALETTE.textBright), -- 424
-		1, -- 424
-		0.5, -- 424
-		"Right", -- 424
-		1.2, -- 424
-		alpha, -- 424
-		0.08 -- 424
-	) -- 424
-	if not touchOverlayVisible then -- 424
-		texts:put( -- 426
-			"xs", -- 426
-			pauseTip, -- 426
-			rx, -- 426
-			cy - 11, -- 426
-			toColor(hover and PALETTE.amberCore or PALETTE.textDim), -- 426
-			1, -- 426
-			0.5, -- 426
-			"Right", -- 426
-			1, -- 426
-			(hover and 0.98 or 0.78) * alpha, -- 426
-			0.08 -- 426
-		) -- 426
-	end -- 426
-end -- 397
-function HudRenderer.prototype.drawContextualObjective(self, uiDraw, uiInkDraw, uiArt, texts, p, w, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 430
-	local touchMode = inputMode == "touch" -- 444
-	local talentOffers = p:getStoryTalentOffers() -- 445
-	if not self.roguelikeUiHandled and #talentOffers > 0 and not p.craftBench.active and not p.reloadOpen then -- 445
-		local boxes = self:talentCardRects( -- 447
-			w, -- 447
-			h, -- 447
-			#talentOffers, -- 447
-			touchMode, -- 447
-			safe.top -- 447
-		) -- 447
-		local cx = w * 0.5 -- 448
-		local titleY = h - 54 - safe.top -- 449
-		local talentHint = inputMode == "gamepad" and "护送本领三选一 · LB/RB 择项 · L3 确认或点选" or (touchMode and "护送本领三选一 · 轻触卡面习得" or "护送本领三选一 · 按 1 / 2 / 3 或点击习得") -- 450
-		drawSilkVeil( -- 455
-			uiDraw, -- 455
-			uiArt, -- 455
-			"hud_talent_head_veil", -- 455
-			cx, -- 455
-			titleY, -- 455
-			410, -- 455
-			26, -- 455
-			PALETTE.inkWash, -- 455
-			0.72 * alpha, -- 455
-			-1 -- 455
-		) -- 455
-		drawHairline( -- 456
-			uiInkDraw, -- 456
-			uiArt, -- 456
-			"hud_talent_head_line", -- 456
-			cx, -- 456
-			titleY + 13, -- 456
-			330, -- 456
-			PALETTE.amber, -- 456
-			0.52 * alpha, -- 456
-			true, -- 456
-			2 -- 456
-		) -- 456
-		texts:put( -- 457
-			"xs", -- 457
-			talentHint, -- 457
-			cx, -- 457
-			titleY, -- 457
-			toColor(PALETTE.amberCore), -- 457
-			0.5, -- 457
-			0.5, -- 457
-			"Center", -- 457
-			1.2, -- 457
-			alpha, -- 457
-			0.08 -- 457
-		) -- 457
-		local ti = 0 -- 459
-		do -- 459
-			ti = 0 -- 460
-			while ti < #talentOffers do -- 460
-				local box = boxes[ti + 1] -- 461
-				local bx = box.x -- 462
-				local by = box.y -- 463
-				local bh = box.height -- 464
-				local cy = by + bh * 0.5 -- 465
-				local gpFocus = inputMode == "gamepad" and ti == self.talentSelected -- 466
-				local borderCol = gpFocus and PALETTE.rouge or PALETTE.amber -- 467
-				uiDraw:drawRect( -- 468
-					box, -- 469
-					toColor( -- 470
-						gpFocus and PALETTE.inkWarm or PALETTE.panelBgDeep, -- 470
-						math.floor((gpFocus and 235 or 215) * alpha + 0.5) -- 470
-					), -- 470
-					gpFocus and 1.5 or 0.9, -- 471
-					toColor( -- 472
-						borderCol, -- 472
-						math.floor((gpFocus and 235 or 185) * alpha + 0.5) -- 472
-					) -- 472
-				) -- 472
-				if inputMode == "kbm" then -- 472
-					drawSilkKeycap( -- 475
-						uiInkDraw, -- 475
-						texts, -- 475
-						bx + 8, -- 475
-						cy - 11, -- 475
-						22, -- 475
-						22, -- 475
-						"" .. tostring(ti + 1), -- 475
-						borderCol, -- 475
-						alpha, -- 475
-						true -- 475
-					) -- 475
-					texts:put( -- 476
-						"xs", -- 476
-						talentNames[talentOffers[ti + 1]], -- 476
-						bx + 38, -- 476
-						cy, -- 476
-						toColor(PALETTE.textBright), -- 476
-						0, -- 476
-						0.5, -- 476
-						"Left", -- 476
-						0.6, -- 476
-						alpha, -- 476
-						0.08 -- 476
-					) -- 476
-				else -- 476
-					drawBlossomDot( -- 478
-						uiInkDraw, -- 478
-						uiArt, -- 478
-						"hud_talent_dot_" .. tostring(ti), -- 478
-						bx + 18, -- 478
-						cy, -- 478
-						gpFocus and 12 or 8, -- 478
-						borderCol, -- 478
-						alpha, -- 478
-						4 -- 478
-					) -- 478
-					texts:put( -- 479
-						"xs", -- 479
-						talentNames[talentOffers[ti + 1]], -- 479
-						bx + 34, -- 479
-						cy, -- 479
-						toColor(PALETTE.textBright), -- 479
-						0, -- 479
-						0.5, -- 479
-						"Left", -- 479
-						0.6, -- 479
-						alpha, -- 479
-						0.08 -- 479
-					) -- 479
-				end -- 479
-				ti = ti + 1 -- 460
-			end -- 460
-		end -- 460
-	end -- 460
-	if p.room.key == "gate" and p.room.story ~= nil and p.room.story.gate ~= nil then -- 460
-		local g = p.room.story.gate -- 488
-		if p.phase == "gate-wait" or p.phase == "gate-hand" then -- 488
-			local bw = 400 -- 490
-			local cx = w * 0.5 -- 491
-			local by = h - 64 - safe.top -- 492
-			local tied = p.phase == "gate-hand" -- 493
-			local ratio = tied and 1 or math.max( -- 494
-				0, -- 494
-				math.min( -- 494
-					1, -- 494
-					p.handTicks / math.max(1, p.handNeedTicks) -- 494
-				) -- 494
-			) -- 494
-			local holdInteractKey = getActiveTarget():adaptWorldKeyTag("按住 E", inputMode, gamepadLayout) -- 495
-			local reholdInteractKey = getActiveTarget():adaptWorldKeyTag("松开再按住 E", inputMode, gamepadLayout) -- 496
-			local label = tied and "我们走吧。" or (p.handTicks > 0 and (("牵起小满 · " .. tostring(p.handTicks)) .. " / ") .. tostring(p.handNeedTicks) or (p.handArmed and holdInteractKey .. " · 把手伸给她" or reholdInteractKey .. " · 把手伸给她")) -- 497
-			drawSilkVeil( -- 501
-				uiDraw, -- 501
-				uiArt, -- 501
-				"hud_hand_veil", -- 501
-				cx, -- 501
-				by + 18, -- 501
-				bw + 90, -- 501
-				48, -- 501
-				PALETTE.inkWash, -- 501
-				0.76 * alpha, -- 501
-				-1 -- 501
-			) -- 501
-			drawHairline( -- 502
-				uiInkDraw, -- 502
-				uiArt, -- 502
-				"hud_hand_top", -- 502
-				cx, -- 502
-				by + 39, -- 502
-				bw - 20, -- 502
-				PALETTE.amber, -- 502
-				0.55 * alpha, -- 502
-				false, -- 502
-				2 -- 502
-			) -- 502
-			texts:put( -- 503
-				"xs", -- 503
-				label, -- 503
-				cx, -- 503
-				by + 26, -- 503
-				toColor(PALETTE.textBright), -- 503
-				0.5, -- 503
-				0.5, -- 503
-				"Center", -- 503
-				1.8, -- 503
-				alpha, -- 503
-				0.08 -- 503
-			) -- 503
-			local pbw = bw - 80 -- 505
-			local pbx = cx - pbw * 0.5 -- 506
-			local pby = by + 9 -- 507
-			uiInkDraw:drawSegment( -- 508
-				Vec2(pbx, pby), -- 508
-				Vec2(pbx + pbw, pby), -- 508
-				1.4, -- 508
-				toColor(PALETTE.silkDim, 115 * alpha) -- 508
+				drawSilkKeycap( -- 315
+					uiInkDraw, -- 315
+					texts, -- 315
+					bx + 170, -- 315
+					subY - 5, -- 315
+					keyW, -- 315
+					22, -- 315
+					calmKey, -- 315
+					PALETTE.rouge, -- 315
+					alpha * pulse, -- 315
+					true -- 315
+				) -- 315
+				texts:put( -- 316
+					"xs", -- 316
+					"轻敲安抚", -- 316
+					bx + 176 + keyW, -- 316
+					subY + 6, -- 316
+					toColor(PALETTE.crimsonCore), -- 316
+					0, -- 316
+					0.5, -- 316
+					"Left", -- 316
+					0.8, -- 316
+					alpha * pulse, -- 316
+					0.08 -- 316
+				) -- 316
+			else -- 316
+				texts:put( -- 318
+					"xs", -- 318
+					"受惊停步", -- 318
+					bx + 172, -- 318
+					subY + 6, -- 318
+					toColor(PALETTE.crimsonCore), -- 318
+					0, -- 318
+					0.5, -- 318
+					"Left", -- 318
+					0.8, -- 318
+					alpha * pulse, -- 318
+					0.08 -- 318
+				) -- 318
+			end -- 318
+		elseif calming then -- 318
+			texts:put( -- 321
+				"xs", -- 321
+				"轻敲安抚中", -- 321
+				bx + 172, -- 321
+				subY + 6, -- 321
+				toColor(PALETTE.emerald), -- 321
+				0, -- 321
+				0.5, -- 321
+				"Left", -- 321
+				0.8, -- 321
+				alpha, -- 321
+				0.08 -- 321
+			) -- 321
+		end -- 321
+	end -- 321
+	if not self.roguelikeUiHandled then -- 321
+		local ranks = p:getStoryTalentRanks() -- 326
+		if ranks ~= nil then -- 326
+			local parts = {} -- 328
+			if ranks.vitality > 0 then -- 328
+				parts[#parts + 1] = "厚甲" .. tostring(ranks.vitality) -- 329
+			end -- 329
+			if ranks.focus > 0 then -- 329
+				parts[#parts + 1] = "凝神" .. tostring(ranks.focus) -- 330
+			end -- 330
+			if ranks.guard > 0 then -- 330
+				parts[#parts + 1] = "护身" .. tostring(ranks.guard) -- 331
+			end -- 331
+			if ranks.salvage > 0 then -- 331
+				parts[#parts + 1] = "拾料" .. tostring(ranks.salvage) -- 332
+			end -- 332
+			if #parts > 0 then -- 332
+				local subY = by - 22 -- 334
+				local txt = "本领 · " .. table.concat(parts, " · ") -- 335
+				drawSilkVeil( -- 336
+					uiDraw, -- 336
+					uiArt, -- 336
+					"hud_talent_ranks_veil", -- 336
+					bx + 126, -- 336
+					subY + 6, -- 336
+					260, -- 336
+					26, -- 336
+					PALETTE.inkWash, -- 336
+					0.56 * alpha, -- 336
+					-1 -- 336
+				) -- 336
+				texts:put( -- 337
+					"xs", -- 337
+					txt, -- 337
+					bx + 14, -- 337
+					subY + 6, -- 337
+					toColor(PALETTE.amberCore), -- 337
+					0, -- 337
+					0.5, -- 337
+					"Left", -- 337
+					0.8, -- 337
+					alpha, -- 337
+					0.08 -- 337
+				) -- 337
+			end -- 337
+		elseif p.isCampaign and p.room.campaign ~= nil and (p.room.campaign.chapter == "S" or p.room.campaign.chapter == "C") then -- 337
+			local inv = p.run.inventory -- 340
+			local items = {} -- 341
+			if inv.shield > 0 then -- 341
+				items[#items + 1] = "残盾" .. tostring(inv.shield) -- 342
+			end -- 342
+			if inv.wedge > 0 then -- 342
+				items[#items + 1] = "木楔" .. tostring(inv.wedge) -- 343
+			end -- 343
+			if inv.ammo > 0 then -- 343
+				items[#items + 1] = "弹包" .. tostring(inv.ammo) -- 344
+			end -- 344
+			if inv.scrap > 0 then -- 344
+				items[#items + 1] = "木料" .. tostring(inv.scrap) -- 345
+			end -- 345
+			local companionText = p.run.joined and "小满同行" or "小满等待" -- 346
+			local summary = #items > 0 and (companionText .. " · ") .. table.concat(items, " ") or companionText -- 347
+			local subY = by - 22 -- 348
+			drawSilkVeil( -- 349
+				uiDraw, -- 349
+				uiArt, -- 349
+				"hud_camp_veil", -- 349
+				bx + 126, -- 349
+				subY + 6, -- 349
+				260, -- 349
+				26, -- 349
+				PALETTE.inkWash, -- 349
+				0.54 * alpha, -- 349
+				-1 -- 349
+			) -- 349
+			texts:put( -- 350
+				"xs", -- 350
+				summary, -- 350
+				bx + 14, -- 350
+				subY + 6, -- 350
+				toColor(p.run.joined and PALETTE.cyanCore or PALETTE.amberCore), -- 350
+				0, -- 350
+				0.5, -- 350
+				"Left", -- 350
+				0.8, -- 350
+				alpha, -- 350
+				0.08 -- 350
+			) -- 350
+		end -- 350
+	end -- 350
+end -- 211
+function HudRenderer.prototype.drawChildStatus(self, uiDraw, uiInkDraw, uiArt, texts, p, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 355
+	local bx = 28 + safe.left -- 368
+	local by = h - 68 - safe.top -- 369
+	local alert = p.scavChase or p.dogState == "chase" or p.dogState == "ear" or p.scavSee > 0 -- 370
+	local leadCol = alert and PALETTE.rouge or (p.player.crouch and PALETTE.emerald or PALETTE.amberCore) -- 371
+	drawSilkVeil( -- 373
+		uiDraw, -- 373
+		uiArt, -- 373
+		"hud_child_veil", -- 373
+		bx + 144, -- 373
+		by + 22, -- 373
+		316, -- 373
+		48, -- 373
+		alert and PALETTE.inkWarm or PALETTE.inkWash, -- 373
+		0.58 * alpha, -- 373
+		-1 -- 373
+	) -- 373
+	texts:put( -- 374
+		"md", -- 374
+		alert and "危" or "满", -- 374
+		bx + 16, -- 374
+		by + 22, -- 374
+		toColor(leadCol), -- 374
+		0.5, -- 374
+		0.5, -- 374
+		"Center", -- 374
+		0, -- 374
+		alpha, -- 374
+		0.1 -- 374
+	) -- 374
+	uiInkDraw:drawSegment( -- 375
+		Vec2(bx + 32, by + 7), -- 375
+		Vec2(bx + 32, by + 37), -- 375
+		0.8, -- 375
+		toColor(PALETTE.silkDim, 130 * alpha) -- 375
+	) -- 375
+	texts:put( -- 376
+		"xs", -- 376
+		"小满 · 潜行", -- 376
+		bx + 44, -- 376
+		by + 33, -- 376
+		toColor(PALETTE.amberCore), -- 376
+		0, -- 376
+		0.5, -- 376
+		"Left", -- 376
+		1.4, -- 376
+		alpha, -- 376
+		0.08 -- 376
+	) -- 376
+	local posture = assistHintsEnabled and "轻步前行 · 保持隐蔽" or "轻步前行" -- 378
+	local col = PALETTE.textMid -- 379
+	if alert then -- 379
+		posture = (p.scavChase or p.dogState == "chase") and (assistHintsEnabled and "已被发现 · 速寻隐蔽" or "已被发现") or (assistHintsEnabled and "引起警觉 · 停步蹲伏" or "引起警觉") -- 381
+		col = PALETTE.crimsonCore -- 384
+	elseif p.player.crouch then -- 384
+		posture = assistHintsEnabled and "低姿伏行 · 匿迹于影" or "低姿伏行" -- 386
+		col = PALETTE.emerald -- 387
+	elseif p.hasBottle then -- 387
+		posture = assistHintsEnabled and getActiveTarget():adaptHintSentence(inputMode == "kbm" and "手持陶瓶 · 按住 [F] 或左键瞄投" or "手持陶瓶 · 按住 [F] 瞄投", inputMode, gamepadLayout) or "手持陶瓶" -- 389
+		col = PALETTE.amberCore -- 396
+	end -- 396
+	texts:put( -- 398
+		"xs", -- 398
+		posture, -- 398
+		bx + 44, -- 398
+		by + 12, -- 398
+		toColor(col), -- 398
+		0, -- 398
+		0.5, -- 398
+		"Left", -- 398
+		0.6, -- 398
+		alpha, -- 398
+		0.08 -- 398
+	) -- 398
+end -- 355
+function HudRenderer.prototype.drawChapterBadge(self, uiDraw, uiInkDraw, uiArt, texts, p, w, h, alpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside, pauseAvoidUi) -- 401
+	if pointerInside == nil then -- 401
+		pointerInside = false -- 414
+	end -- 414
+	if pauseAvoidUi == nil then -- 414
+		pauseAvoidUi = 0 -- 415
+	end -- 415
+	local theme = themeOf(p.room.key) -- 417
+	local rx = w - 32 - safe.right - pauseAvoidUi -- 418
+	local cy = h - 44 - safe.top -- 419
+	local pauseTip = inputMode == "gamepad" and "START 暂歇" or "Esc / 点击 暂歇" -- 420
+	local box = self:getChapterPauseRect(w, h, safe, touchOverlayVisible) -- 421
+	local hover = inputMode == "kbm" and not touchOverlayVisible and pointerInside and pointerUi ~= nil and box.width > 0 and box:containsPoint(pointerUi) -- 422
+	drawSilkVeil( -- 425
+		uiDraw, -- 425
+		uiArt, -- 425
+		"hud_chap_veil", -- 425
+		rx - 82, -- 425
+		cy, -- 425
+		240, -- 425
+		44, -- 425
+		hover and PALETTE.inkWarm or PALETTE.inkWash, -- 425
+		(hover and 0.72 or 0.44) * alpha, -- 425
+		-1 -- 425
+	) -- 425
+	if hover then -- 425
+		uiInkDraw:drawRect( -- 427
+			box, -- 427
+			Color(0, 0, 0, 0), -- 427
+			0.9, -- 427
+			toColor(PALETTE.amber, 175 * alpha) -- 427
+		) -- 427
+	end -- 427
+	texts:put( -- 429
+		"xs", -- 429
+		(theme.numeralZh .. " · ") .. theme.titleZh, -- 429
+		rx, -- 429
+		touchOverlayVisible and cy or cy + 9, -- 429
+		toColor(PALETTE.textBright), -- 429
+		1, -- 429
+		0.5, -- 429
+		"Right", -- 429
+		1.2, -- 429
+		alpha, -- 429
+		0.08 -- 429
+	) -- 429
+	if not touchOverlayVisible then -- 429
+		texts:put( -- 431
+			"xs", -- 431
+			pauseTip, -- 431
+			rx, -- 431
+			cy - 11, -- 431
+			toColor(hover and PALETTE.amberCore or PALETTE.textDim), -- 431
+			1, -- 431
+			0.5, -- 431
+			"Right", -- 431
+			1, -- 431
+			(hover and 0.98 or 0.78) * alpha, -- 431
+			0.08 -- 431
+		) -- 431
+	end -- 431
+end -- 401
+function HudRenderer.prototype.drawContextualObjective(self, uiDraw, uiInkDraw, uiArt, texts, p, w, h, alpha, assistHintsEnabled, inputMode, gamepadLayout, safe) -- 435
+	local touchMode = inputMode == "touch" -- 449
+	local talentOffers = p:getStoryTalentOffers() -- 450
+	if not self.roguelikeUiHandled and #talentOffers > 0 and not p.craftBench.active and not p.reloadOpen then -- 450
+		local boxes = self:talentCardRects( -- 452
+			w, -- 452
+			h, -- 452
+			#talentOffers, -- 452
+			touchMode, -- 452
+			safe.top -- 452
+		) -- 452
+		local cx = w * 0.5 -- 453
+		local titleY = h - 54 - safe.top -- 454
+		local talentHint = inputMode == "gamepad" and "护送本领三选一 · LB/RB 择项 · L3 确认或点选" or (touchMode and "护送本领三选一 · 轻触卡面习得" or "护送本领三选一 · 按 1 / 2 / 3 或点击习得") -- 455
+		drawSilkVeil( -- 460
+			uiDraw, -- 460
+			uiArt, -- 460
+			"hud_talent_head_veil", -- 460
+			cx, -- 460
+			titleY, -- 460
+			410, -- 460
+			26, -- 460
+			PALETTE.inkWash, -- 460
+			0.72 * alpha, -- 460
+			-1 -- 460
+		) -- 460
+		drawHairline( -- 461
+			uiInkDraw, -- 461
+			uiArt, -- 461
+			"hud_talent_head_line", -- 461
+			cx, -- 461
+			titleY + 13, -- 461
+			330, -- 461
+			PALETTE.amber, -- 461
+			0.52 * alpha, -- 461
+			true, -- 461
+			2 -- 461
+		) -- 461
+		texts:put( -- 462
+			"xs", -- 462
+			talentHint, -- 462
+			cx, -- 462
+			titleY, -- 462
+			toColor(PALETTE.amberCore), -- 462
+			0.5, -- 462
+			0.5, -- 462
+			"Center", -- 462
+			1.2, -- 462
+			alpha, -- 462
+			0.08 -- 462
+		) -- 462
+		local ti = 0 -- 464
+		do -- 464
+			ti = 0 -- 465
+			while ti < #talentOffers do -- 465
+				local box = boxes[ti + 1] -- 466
+				local bx = box.x -- 467
+				local by = box.y -- 468
+				local bh = box.height -- 469
+				local cy = by + bh * 0.5 -- 470
+				local gpFocus = inputMode == "gamepad" and ti == self.talentSelected -- 471
+				local borderCol = gpFocus and PALETTE.rouge or PALETTE.amber -- 472
+				uiDraw:drawRect( -- 473
+					box, -- 474
+					toColor( -- 475
+						gpFocus and PALETTE.inkWarm or PALETTE.panelBgDeep, -- 475
+						math.floor((gpFocus and 235 or 215) * alpha + 0.5) -- 475
+					), -- 475
+					gpFocus and 1.5 or 0.9, -- 476
+					toColor( -- 477
+						borderCol, -- 477
+						math.floor((gpFocus and 235 or 185) * alpha + 0.5) -- 477
+					) -- 477
+				) -- 477
+				if inputMode == "kbm" then -- 477
+					drawSilkKeycap( -- 480
+						uiInkDraw, -- 480
+						texts, -- 480
+						bx + 8, -- 480
+						cy - 11, -- 480
+						22, -- 480
+						22, -- 480
+						"" .. tostring(ti + 1), -- 480
+						borderCol, -- 480
+						alpha, -- 480
+						true -- 480
+					) -- 480
+					texts:put( -- 481
+						"xs", -- 481
+						talentNames[talentOffers[ti + 1]], -- 481
+						bx + 38, -- 481
+						cy, -- 481
+						toColor(PALETTE.textBright), -- 481
+						0, -- 481
+						0.5, -- 481
+						"Left", -- 481
+						0.6, -- 481
+						alpha, -- 481
+						0.08 -- 481
+					) -- 481
+				else -- 481
+					drawBlossomDot( -- 483
+						uiInkDraw, -- 483
+						uiArt, -- 483
+						"hud_talent_dot_" .. tostring(ti), -- 483
+						bx + 18, -- 483
+						cy, -- 483
+						gpFocus and 12 or 8, -- 483
+						borderCol, -- 483
+						alpha, -- 483
+						4 -- 483
+					) -- 483
+					texts:put( -- 484
+						"xs", -- 484
+						talentNames[talentOffers[ti + 1]], -- 484
+						bx + 34, -- 484
+						cy, -- 484
+						toColor(PALETTE.textBright), -- 484
+						0, -- 484
+						0.5, -- 484
+						"Left", -- 484
+						0.6, -- 484
+						alpha, -- 484
+						0.08 -- 484
+					) -- 484
+				end -- 484
+				ti = ti + 1 -- 465
+			end -- 465
+		end -- 465
+	end -- 465
+	if p.room.key == "gate" and p.room.story ~= nil and p.room.story.gate ~= nil then -- 465
+		local g = p.room.story.gate -- 493
+		if p.phase == "gate-wait" or p.phase == "gate-hand" then -- 493
+			local bw = 400 -- 495
+			local cx = w * 0.5 -- 496
+			local by = h - 64 - safe.top -- 497
+			local tied = p.phase == "gate-hand" -- 498
+			local ratio = tied and 1 or math.max( -- 499
+				0, -- 499
+				math.min( -- 499
+					1, -- 499
+					p.handTicks / math.max(1, p.handNeedTicks) -- 499
+				) -- 499
+			) -- 499
+			local holdInteractKey = getActiveTarget():adaptWorldKeyTag("按住 E", inputMode, gamepadLayout) -- 500
+			local reholdInteractKey = getActiveTarget():adaptWorldKeyTag("松开再按住 E", inputMode, gamepadLayout) -- 501
+			local label = tied and "我们走吧。" or (p.handTicks > 0 and (("牵起小满 · " .. tostring(p.handTicks)) .. " / ") .. tostring(p.handNeedTicks) or (p.handArmed and holdInteractKey .. " · 把手伸给她" or reholdInteractKey .. " · 把手伸给她")) -- 502
+			drawSilkVeil( -- 506
+				uiDraw, -- 506
+				uiArt, -- 506
+				"hud_hand_veil", -- 506
+				cx, -- 506
+				by + 18, -- 506
+				bw + 90, -- 506
+				48, -- 506
+				PALETTE.inkWash, -- 506
+				0.76 * alpha, -- 506
+				-1 -- 506
+			) -- 506
+			drawHairline( -- 507
+				uiInkDraw, -- 507
+				uiArt, -- 507
+				"hud_hand_top", -- 507
+				cx, -- 507
+				by + 39, -- 507
+				bw - 20, -- 507
+				PALETTE.amber, -- 507
+				0.55 * alpha, -- 507
+				false, -- 507
+				2 -- 507
+			) -- 507
+			texts:put( -- 508
+				"xs", -- 508
+				label, -- 508
+				cx, -- 508
+				by + 26, -- 508
+				toColor(PALETTE.textBright), -- 508
+				0.5, -- 508
+				0.5, -- 508
+				"Center", -- 508
+				1.8, -- 508
+				alpha, -- 508
+				0.08 -- 508
 			) -- 508
-			if ratio > 0.002 then -- 508
-				uiInkDraw:drawSegment( -- 510
-					Vec2(pbx, pby), -- 510
-					Vec2(pbx + pbw * ratio, pby), -- 510
-					2.8, -- 510
-					toColor(PALETTE.amber, 230 * alpha) -- 510
-				) -- 510
-				uiInkDraw:drawSegment( -- 511
-					Vec2(pbx, pby), -- 511
-					Vec2(pbx + pbw * ratio, pby), -- 511
-					1, -- 511
-					toColor(PALETTE.amberCore, 165 * alpha) -- 511
-				) -- 511
-			end -- 511
-			uiArt:tryPlace( -- 513
-				"ink_enso_fine", -- 513
-				"hand_knock_1", -- 513
-				pbx + pbw * 0.62, -- 513
-				pby, -- 513
-				11, -- 513
-				11, -- 513
-				{ -- 513
-					color = toColor(PALETTE.amber), -- 514
-					opacity = (p.knocks >= 1 and 0.9 or 0.45) * alpha, -- 514
-					layer = 3 -- 514
-				} -- 514
-			) -- 514
-			uiArt:tryPlace( -- 516
-				"ink_enso_fine", -- 516
-				"hand_knock_2", -- 516
-				pbx + pbw * 0.72, -- 516
-				pby, -- 516
-				11, -- 516
-				11, -- 516
-				{ -- 516
-					color = toColor(PALETTE.amber), -- 517
-					opacity = (p.knocks >= 2 and 0.9 or 0.45) * alpha, -- 517
-					layer = 3 -- 517
-				} -- 517
-			) -- 517
-		end -- 517
-		if p.phase == "gate-hold" or p.phase == "gate-idle" then -- 517
-			local bw = 400 -- 521
-			local cx = w * 0.5 -- 522
-			local by = h - 64 - safe.top -- 523
-			local ratio = math.max( -- 524
-				0, -- 524
-				math.min( -- 524
-					1, -- 524
-					p.gateTick / math.max(1, g.holdTicks) -- 524
-				) -- 524
-			) -- 524
-			local secLeft = math.max(0, (g.holdTicks - p.gateTick) / 60) -- 525
-			local secStr = __TS__NumberToFixed(secLeft, 1) -- 526
-			drawSilkVeil( -- 528
-				uiDraw, -- 528
-				uiArt, -- 528
-				"hud_gate_veil", -- 528
-				cx, -- 528
-				by + 18, -- 528
-				bw + 90, -- 528
-				48, -- 528
-				PALETTE.inkWash, -- 528
-				0.76 * alpha, -- 528
-				-1 -- 528
-			) -- 528
-			drawHairline( -- 529
-				uiInkDraw, -- 529
-				uiArt, -- 529
-				"hud_gate_top", -- 529
-				cx, -- 529
-				by + 39, -- 529
-				bw - 20, -- 529
-				PALETTE.rougeSoft, -- 529
-				0.55 * alpha, -- 529
-				false, -- 529
-				2 -- 529
+			local pbw = bw - 80 -- 510
+			local pbx = cx - pbw * 0.5 -- 511
+			local pby = by + 9 -- 512
+			uiInkDraw:drawSegment( -- 513
+				Vec2(pbx, pby), -- 513
+				Vec2(pbx + pbw, pby), -- 513
+				1.4, -- 513
+				toColor(PALETTE.silkDim, 115 * alpha) -- 513
+			) -- 513
+			if ratio > 0.002 then -- 513
+				uiInkDraw:drawSegment( -- 515
+					Vec2(pbx, pby), -- 515
+					Vec2(pbx + pbw * ratio, pby), -- 515
+					2.8, -- 515
+					toColor(PALETTE.amber, 230 * alpha) -- 515
+				) -- 515
+				uiInkDraw:drawSegment( -- 516
+					Vec2(pbx, pby), -- 516
+					Vec2(pbx + pbw * ratio, pby), -- 516
+					1, -- 516
+					toColor(PALETTE.amberCore, 165 * alpha) -- 516
+				) -- 516
+			end -- 516
+			uiArt:tryPlace( -- 518
+				"ink_enso_fine", -- 518
+				"hand_knock_1", -- 518
+				pbx + pbw * 0.62, -- 518
+				pby, -- 518
+				11, -- 518
+				11, -- 518
+				{ -- 518
+					color = toColor(PALETTE.amber), -- 519
+					opacity = (p.knocks >= 1 and 0.9 or 0.45) * alpha, -- 519
+					layer = 3 -- 519
+				} -- 519
+			) -- 519
+			uiArt:tryPlace( -- 521
+				"ink_enso_fine", -- 521
+				"hand_knock_2", -- 521
+				pbx + pbw * 0.72, -- 521
+				pby, -- 521
+				11, -- 521
+				11, -- 521
+				{ -- 521
+					color = toColor(PALETTE.amber), -- 522
+					opacity = (p.knocks >= 2 and 0.9 or 0.45) * alpha, -- 522
+					layer = 3 -- 522
+				} -- 522
+			) -- 522
+		end -- 522
+		if p.phase == "gate-hold" or p.phase == "gate-idle" then -- 522
+			local bw = 400 -- 526
+			local cx = w * 0.5 -- 527
+			local by = h - 64 - safe.top -- 528
+			local ratio = math.max( -- 529
+				0, -- 529
+				math.min( -- 529
+					1, -- 529
+					p.gateTick / math.max(1, g.holdTicks) -- 529
+				) -- 529
 			) -- 529
-			local idleNeedConfirmLabel = assistHintsEnabled and getActiveTarget():adaptHintSentence("绞盘待命 · 按 [E] 重新守门", inputMode, gamepadLayout) or "绞盘待命" -- 531
-			local label = p.phase == "gate-idle" and (p.gateNeedConfirm and idleNeedConfirmLabel or "待小满就位 · 绞盘启") or ("城门死守 · 余 " .. secStr) .. " 秒" -- 534
-			texts:put( -- 537
-				"xs", -- 537
-				label, -- 537
-				cx, -- 537
-				by + 26, -- 537
-				toColor(PALETTE.textBright), -- 537
-				0.5, -- 537
-				0.5, -- 537
-				"Center", -- 537
-				1.8, -- 537
-				alpha, -- 537
-				0.08 -- 537
-			) -- 537
-			local pbw = bw - 80 -- 539
-			local pbx = cx - pbw * 0.5 -- 540
-			local pby = by + 9 -- 541
-			uiInkDraw:drawSegment( -- 542
-				Vec2(pbx, pby), -- 542
-				Vec2(pbx + pbw, pby), -- 542
-				1.4, -- 542
-				toColor(PALETTE.silkDim, 115 * alpha) -- 542
+			local secLeft = math.max(0, (g.holdTicks - p.gateTick) / 60) -- 530
+			local secStr = __TS__NumberToFixed(secLeft, 1) -- 531
+			drawSilkVeil( -- 533
+				uiDraw, -- 533
+				uiArt, -- 533
+				"hud_gate_veil", -- 533
+				cx, -- 533
+				by + 18, -- 533
+				bw + 90, -- 533
+				48, -- 533
+				PALETTE.inkWash, -- 533
+				0.76 * alpha, -- 533
+				-1 -- 533
+			) -- 533
+			drawHairline( -- 534
+				uiInkDraw, -- 534
+				uiArt, -- 534
+				"hud_gate_top", -- 534
+				cx, -- 534
+				by + 39, -- 534
+				bw - 20, -- 534
+				PALETTE.rougeSoft, -- 534
+				0.55 * alpha, -- 534
+				false, -- 534
+				2 -- 534
+			) -- 534
+			local idleNeedConfirmLabel = assistHintsEnabled and getActiveTarget():adaptHintSentence("绞盘待命 · 按 [E] 重新守门", inputMode, gamepadLayout) or "绞盘待命" -- 536
+			local label = p.phase == "gate-idle" and (p.gateNeedConfirm and idleNeedConfirmLabel or "待小满就位 · 绞盘启") or ("城门死守 · 余 " .. secStr) .. " 秒" -- 539
+			texts:put( -- 542
+				"xs", -- 542
+				label, -- 542
+				cx, -- 542
+				by + 26, -- 542
+				toColor(PALETTE.textBright), -- 542
+				0.5, -- 542
+				0.5, -- 542
+				"Center", -- 542
+				1.8, -- 542
+				alpha, -- 542
+				0.08 -- 542
 			) -- 542
-			if ratio > 0.002 then -- 542
-				uiInkDraw:drawSegment( -- 544
-					Vec2(pbx, pby), -- 544
-					Vec2(pbx + pbw * ratio, pby), -- 544
-					2.8, -- 544
-					toColor(PALETTE.rouge, 230 * alpha) -- 544
-				) -- 544
-				uiInkDraw:drawSegment( -- 545
-					Vec2(pbx, pby), -- 545
-					Vec2(pbx + pbw * ratio, pby), -- 545
-					1, -- 545
-					toColor(PALETTE.crimsonCore, 165 * alpha) -- 545
-				) -- 545
-			end -- 545
-			local waves = {0, 540 / 2700, 900 / 2700, 1500 / 2700} -- 547
-			local k = 0 -- 548
-			do -- 548
-				k = 0 -- 549
-				while k < #waves do -- 549
-					local wx = pbx + pbw * waves[k + 1] -- 550
-					local passed = p.gateSpawned > k -- 551
-					if passed then -- 551
-						drawBlossomDot( -- 553
-							uiInkDraw, -- 553
-							uiArt, -- 553
-							"gate_wave_" .. tostring(k), -- 553
-							wx, -- 553
-							pby, -- 553
-							10, -- 553
-							PALETTE.moonPale, -- 553
-							0.92 * alpha, -- 553
-							3 -- 553
-						) -- 553
-					else -- 553
-						uiArt:tryPlace( -- 555
-							"ink_enso_fine", -- 555
-							"gate_wave_" .. tostring(k), -- 555
-							wx, -- 555
-							pby, -- 555
-							11, -- 555
-							11, -- 555
-							{ -- 555
-								color = toColor(PALETTE.rouge), -- 556
-								opacity = 0.84 * alpha, -- 556
-								layer = 3 -- 556
-							} -- 556
-						) -- 556
-					end -- 556
-					k = k + 1 -- 549
-				end -- 549
-			end -- 549
-		end -- 549
-		return -- 561
-	end -- 561
-	if not assistHintsEnabled then -- 561
-		return -- 565
-	end -- 565
-	if p.room.key == "checkpoint" or p.room.key == "outside" then -- 565
-		local cx = w * 0.5 -- 568
-		local by = h - 44 - safe.top -- 569
-		local step1 = p.cartDocked -- 570
-		local ____temp_6 -- 571
-		if p.room.key == "checkpoint" then -- 571
-			____temp_6 = p.gateOpen -- 571
-		else -- 571
-			____temp_6 = p.checkpoint >= p.room.arch.x1 -- 571
-		end -- 571
-		local step2 = ____temp_6 -- 571
-		local t1 = p.room.key == "checkpoint" and "红布板车入窝" or "上层拉车让拱" -- 572
-		local t2 = p.room.key == "checkpoint" and "双人汇合出口" or "蹲伏穿拱赴塔" -- 573
-		drawSilkVeil( -- 575
-			uiDraw, -- 575
-			uiArt, -- 575
-			"hud_obj_veil", -- 575
-			cx, -- 575
-			by, -- 575
-			380, -- 575
-			34, -- 575
-			PALETTE.inkWash, -- 575
-			0.58 * alpha, -- 575
-			-1 -- 575
-		) -- 575
-		local x1 = cx - 134 -- 577
-		if step1 then -- 577
-			drawBlossomDot( -- 579
-				uiInkDraw, -- 579
-				uiArt, -- 579
-				"obj_m1", -- 579
-				x1, -- 579
-				by, -- 579
-				11, -- 579
-				PALETTE.emerald, -- 579
-				0.94 * alpha, -- 579
-				3 -- 579
-			) -- 579
-		else -- 579
-			uiArt:tryPlace( -- 581
-				"ink_enso_fine", -- 581
-				"obj_m1", -- 581
-				x1, -- 581
-				by, -- 581
-				11, -- 581
-				11, -- 581
-				{ -- 581
-					color = toColor(PALETTE.silkLine), -- 581
-					opacity = 0.72 * alpha, -- 581
-					layer = 3 -- 581
-				} -- 581
-			) -- 581
-		end -- 581
-		texts:put( -- 583
-			"xs", -- 583
-			t1, -- 583
-			x1 + 13, -- 583
-			by, -- 583
-			toColor(step1 and PALETTE.emerald or PALETTE.textMid), -- 583
-			0, -- 583
-			0.5, -- 583
-			"Left", -- 583
-			1, -- 583
-			alpha, -- 583
-			0.08 -- 583
-		) -- 583
-		local x2 = cx + 18 -- 585
-		if step2 then -- 585
-			drawBlossomDot( -- 587
-				uiInkDraw, -- 587
-				uiArt, -- 587
-				"obj_m2", -- 587
-				x2, -- 587
-				by, -- 587
-				11, -- 587
-				PALETTE.emerald, -- 587
-				0.94 * alpha, -- 587
-				3 -- 587
-			) -- 587
-		else -- 587
-			uiArt:tryPlace( -- 589
-				"ink_enso_fine", -- 589
-				"obj_m2", -- 589
-				x2, -- 589
-				by, -- 589
-				11, -- 589
-				11, -- 589
-				{ -- 589
-					color = toColor(PALETTE.silkDim), -- 589
-					opacity = 0.62 * alpha, -- 589
-					layer = 3 -- 589
-				} -- 589
-			) -- 589
-		end -- 589
-		texts:put( -- 591
-			"xs", -- 591
-			t2, -- 591
-			x2 + 13, -- 591
-			by, -- 591
-			toColor(step2 and PALETTE.emerald or PALETTE.textDim), -- 591
-			0, -- 591
-			0.5, -- 591
-			"Left", -- 591
-			1, -- 591
-			alpha, -- 591
-			0.08 -- 591
-		) -- 591
-	end -- 591
-end -- 430
-function HudRenderer.prototype.drawWorldPrompts(self, uiDraw, uiInkDraw, uiArt, texts, prompts, cam, alpha, uiScale, safe, clickMode, inputMode, pointerUi, pointerInside) -- 595
-	if clickMode == nil then -- 595
-		clickMode = "none" -- 605
-	end -- 605
-	if inputMode == nil then -- 605
-		inputMode = "kbm" -- 606
-	end -- 606
-	if pointerInside == nil then -- 606
-		pointerInside = false -- 608
-	end -- 608
-	local bob = math.sin(self.time * 3.4) * 2.8 -- 610
-	local viewW = cam.viewW / uiScale -- 611
-	local viewH = cam.viewH / uiScale -- 612
-	local i = 0 -- 613
-	do -- 613
-		i = 0 -- 614
-		while i < #prompts do -- 614
-			local pr = prompts[i + 1] -- 615
-			local keyW = math.max( -- 616
-				24, -- 616
-				visualTextWidth(pr.keyTag, 15) + 16 -- 616
-			) -- 616
-			local labelW = visualTextWidth(pr.label, 15) -- 617
-			local pillW = keyW + labelW + 24 -- 618
-			local padX = math.max(115, pillW * 0.5 + 24) -- 619
-			local point = cam:worldToScreen(pr.x, pr.y) -- 620
-			local sx = math.max( -- 621
-				padX + safe.left, -- 621
-				math.min(viewW - padX - safe.right, point.x / uiScale) -- 621
+			local pbw = bw - 80 -- 544
+			local pbx = cx - pbw * 0.5 -- 545
+			local pby = by + 9 -- 546
+			uiInkDraw:drawSegment( -- 547
+				Vec2(pbx, pby), -- 547
+				Vec2(pbx + pbw, pby), -- 547
+				1.4, -- 547
+				toColor(PALETTE.silkDim, 115 * alpha) -- 547
+			) -- 547
+			if ratio > 0.002 then -- 547
+				uiInkDraw:drawSegment( -- 549
+					Vec2(pbx, pby), -- 549
+					Vec2(pbx + pbw * ratio, pby), -- 549
+					2.8, -- 549
+					toColor(PALETTE.rouge, 230 * alpha) -- 549
+				) -- 549
+				uiInkDraw:drawSegment( -- 550
+					Vec2(pbx, pby), -- 550
+					Vec2(pbx + pbw * ratio, pby), -- 550
+					1, -- 550
+					toColor(PALETTE.crimsonCore, 165 * alpha) -- 550
+				) -- 550
+			end -- 550
+			local waves = {0, 540 / 2700, 900 / 2700, 1500 / 2700} -- 552
+			local k = 0 -- 553
+			do -- 553
+				k = 0 -- 554
+				while k < #waves do -- 554
+					local wx = pbx + pbw * waves[k + 1] -- 555
+					local passed = p.gateSpawned > k -- 556
+					if passed then -- 556
+						drawBlossomDot( -- 558
+							uiInkDraw, -- 558
+							uiArt, -- 558
+							"gate_wave_" .. tostring(k), -- 558
+							wx, -- 558
+							pby, -- 558
+							10, -- 558
+							PALETTE.moonPale, -- 558
+							0.92 * alpha, -- 558
+							3 -- 558
+						) -- 558
+					else -- 558
+						uiArt:tryPlace( -- 560
+							"ink_enso_fine", -- 560
+							"gate_wave_" .. tostring(k), -- 560
+							wx, -- 560
+							pby, -- 560
+							11, -- 560
+							11, -- 560
+							{ -- 560
+								color = toColor(PALETTE.rouge), -- 561
+								opacity = 0.84 * alpha, -- 561
+								layer = 3 -- 561
+							} -- 561
+						) -- 561
+					end -- 561
+					k = k + 1 -- 554
+				end -- 554
+			end -- 554
+		end -- 554
+		return -- 566
+	end -- 566
+	if not assistHintsEnabled then -- 566
+		return -- 570
+	end -- 570
+	if p.room.key == "checkpoint" or p.room.key == "outside" then -- 570
+		local cx = w * 0.5 -- 573
+		local by = h - 44 - safe.top -- 574
+		local step1 = p.cartDocked -- 575
+		local ____temp_6 -- 576
+		if p.room.key == "checkpoint" then -- 576
+			____temp_6 = p.gateOpen -- 576
+		else -- 576
+			____temp_6 = p.checkpoint >= p.room.arch.x1 -- 576
+		end -- 576
+		local step2 = ____temp_6 -- 576
+		local t1 = p.room.key == "checkpoint" and "红布板车入窝" or "上层拉车让拱" -- 577
+		local t2 = p.room.key == "checkpoint" and "双人汇合出口" or "蹲伏穿拱赴塔" -- 578
+		drawSilkVeil( -- 580
+			uiDraw, -- 580
+			uiArt, -- 580
+			"hud_obj_veil", -- 580
+			cx, -- 580
+			by, -- 580
+			380, -- 580
+			34, -- 580
+			PALETTE.inkWash, -- 580
+			0.58 * alpha, -- 580
+			-1 -- 580
+		) -- 580
+		local x1 = cx - 134 -- 582
+		if step1 then -- 582
+			drawBlossomDot( -- 584
+				uiInkDraw, -- 584
+				uiArt, -- 584
+				"obj_m1", -- 584
+				x1, -- 584
+				by, -- 584
+				11, -- 584
+				PALETTE.emerald, -- 584
+				0.94 * alpha, -- 584
+				3 -- 584
+			) -- 584
+		else -- 584
+			uiArt:tryPlace( -- 586
+				"ink_enso_fine", -- 586
+				"obj_m1", -- 586
+				x1, -- 586
+				by, -- 586
+				11, -- 586
+				11, -- 586
+				{ -- 586
+					color = toColor(PALETTE.silkLine), -- 586
+					opacity = 0.72 * alpha, -- 586
+					layer = 3 -- 586
+				} -- 586
+			) -- 586
+		end -- 586
+		texts:put( -- 588
+			"xs", -- 588
+			t1, -- 588
+			x1 + 13, -- 588
+			by, -- 588
+			toColor(step1 and PALETTE.emerald or PALETTE.textMid), -- 588
+			0, -- 588
+			0.5, -- 588
+			"Left", -- 588
+			1, -- 588
+			alpha, -- 588
+			0.08 -- 588
+		) -- 588
+		local x2 = cx + 18 -- 590
+		if step2 then -- 590
+			drawBlossomDot( -- 592
+				uiInkDraw, -- 592
+				uiArt, -- 592
+				"obj_m2", -- 592
+				x2, -- 592
+				by, -- 592
+				11, -- 592
+				PALETTE.emerald, -- 592
+				0.94 * alpha, -- 592
+				3 -- 592
+			) -- 592
+		else -- 592
+			uiArt:tryPlace( -- 594
+				"ink_enso_fine", -- 594
+				"obj_m2", -- 594
+				x2, -- 594
+				by, -- 594
+				11, -- 594
+				11, -- 594
+				{ -- 594
+					color = toColor(PALETTE.silkDim), -- 594
+					opacity = 0.62 * alpha, -- 594
+					layer = 3 -- 594
+				} -- 594
+			) -- 594
+		end -- 594
+		texts:put( -- 596
+			"xs", -- 596
+			t2, -- 596
+			x2 + 13, -- 596
+			by, -- 596
+			toColor(step2 and PALETTE.emerald or PALETTE.textDim), -- 596
+			0, -- 596
+			0.5, -- 596
+			"Left", -- 596
+			1, -- 596
+			alpha, -- 596
+			0.08 -- 596
+		) -- 596
+	end -- 596
+end -- 435
+function HudRenderer.prototype.drawWorldPrompts(self, uiDraw, uiInkDraw, uiArt, texts, prompts, cam, alpha, uiScale, safe, clickMode, inputMode, pointerUi, pointerInside) -- 600
+	if clickMode == nil then -- 600
+		clickMode = "none" -- 610
+	end -- 610
+	if inputMode == nil then -- 610
+		inputMode = "kbm" -- 611
+	end -- 611
+	if pointerInside == nil then -- 611
+		pointerInside = false -- 613
+	end -- 613
+	local bob = math.sin(self.time * 3.4) * 2.8 -- 615
+	local viewW = cam.viewW / uiScale -- 616
+	local viewH = cam.viewH / uiScale -- 617
+	local i = 0 -- 618
+	do -- 618
+		i = 0 -- 619
+		while i < #prompts do -- 619
+			local pr = prompts[i + 1] -- 620
+			local keyW = math.max( -- 621
+				24, -- 621
+				visualTextWidth(pr.keyTag, 15) + 16 -- 621
 			) -- 621
-			local sy = math.max( -- 622
-				96 + safe.bottom, -- 622
-				math.min(viewH - 110 - safe.top, point.y / uiScale + bob) -- 622
-			) -- 622
-			local px = sx - pillW * 0.5 -- 624
-			local py = sy - 12 -- 625
-			local pillRect = Rect(px - 10, py - 5, pillW + 20, 34) -- 626
-			local hover = i == 0 and clickMode ~= "none" and inputMode == "kbm" and pointerInside and pointerUi ~= nil and pillRect:containsPoint(pointerUi) -- 627
-			if i == 0 and clickMode ~= "none" then -- 627
-				self.lastInteractPromptRect = pillRect -- 630
-				self.lastInteractPromptMode = clickMode -- 631
-			end -- 631
-			local accent = hover and PALETTE.amberCore or (pr.urgent and PALETTE.rouge or PALETTE.silkLine) -- 633
-			uiInkDraw:drawSegment( -- 635
-				Vec2(sx, sy - 14), -- 635
-				Vec2(sx, sy - 27), -- 635
-				0.8, -- 635
-				toColor(accent, 135 * alpha) -- 635
-			) -- 635
-			drawBlossomDot( -- 636
-				uiInkDraw, -- 636
-				uiArt, -- 636
-				"wp_anchor_" .. tostring(i), -- 636
-				sx, -- 636
-				sy - 28, -- 636
-				7, -- 636
-				accent, -- 636
-				0.85 * alpha, -- 636
-				3 -- 636
-			) -- 636
-			drawSilkVeil( -- 638
-				uiDraw, -- 638
-				uiArt, -- 638
-				"wp_bg_" .. tostring(i), -- 638
-				sx, -- 638
-				py + 12, -- 638
-				pillW + 40, -- 638
-				32, -- 638
-				hover and PALETTE.inkWarm or PALETTE.inkWash, -- 638
-				(hover and 0.9 or 0.78) * alpha, -- 638
-				0 -- 638
-			) -- 638
-			if hover then -- 638
-				uiInkDraw:drawRect( -- 640
-					pillRect, -- 640
-					Color(0, 0, 0, 0), -- 640
-					1, -- 640
-					toColor(PALETTE.amberCore, 210 * alpha) -- 640
-				) -- 640
-			end -- 640
-			drawHairline( -- 642
-				uiInkDraw, -- 642
-				uiArt, -- 642
-				"wp_line_" .. tostring(i), -- 642
-				sx, -- 642
-				py + 24, -- 642
-				pillW + 4, -- 642
-				accent, -- 642
-				(hover and 0.78 or 0.45) * alpha, -- 642
-				false, -- 642
-				2 -- 642
-			) -- 642
-			drawSilkKeycap( -- 643
-				uiInkDraw, -- 643
-				texts, -- 643
-				px + 2, -- 643
-				py + 2, -- 643
-				keyW, -- 643
-				20, -- 643
-				pr.keyTag, -- 643
-				accent, -- 643
-				alpha, -- 643
-				pr.urgent or hover -- 643
+			local labelW = visualTextWidth(pr.label, 15) -- 622
+			local pillW = keyW + labelW + 24 -- 623
+			local padX = math.max(115, pillW * 0.5 + 24) -- 624
+			local point = cam:worldToScreen(pr.x, pr.y) -- 625
+			local sx = math.max( -- 626
+				padX + safe.left, -- 626
+				math.min(viewW - padX - safe.right, point.x / uiScale) -- 626
+			) -- 626
+			local sy = math.max( -- 627
+				96 + safe.bottom, -- 627
+				math.min(viewH - 110 - safe.top, point.y / uiScale + bob) -- 627
+			) -- 627
+			local px = sx - pillW * 0.5 -- 629
+			local py = sy - 12 -- 630
+			local pillRect = Rect(px - 10, py - 5, pillW + 20, 34) -- 631
+			local hover = i == 0 and clickMode ~= "none" and inputMode == "kbm" and pointerInside and pointerUi ~= nil and pillRect:containsPoint(pointerUi) -- 632
+			if i == 0 and clickMode ~= "none" then -- 632
+				self.lastInteractPromptRect = pillRect -- 635
+				self.lastInteractPromptMode = clickMode -- 636
+			end -- 636
+			local accent = hover and PALETTE.amberCore or (pr.urgent and PALETTE.rouge or PALETTE.silkLine) -- 638
+			uiInkDraw:drawSegment( -- 640
+				Vec2(sx, sy - 14), -- 640
+				Vec2(sx, sy - 27), -- 640
+				0.8, -- 640
+				toColor(accent, 135 * alpha) -- 640
+			) -- 640
+			drawBlossomDot( -- 641
+				uiInkDraw, -- 641
+				uiArt, -- 641
+				"wp_anchor_" .. tostring(i), -- 641
+				sx, -- 641
+				sy - 28, -- 641
+				7, -- 641
+				accent, -- 641
+				0.85 * alpha, -- 641
+				3 -- 641
+			) -- 641
+			drawSilkVeil( -- 643
+				uiDraw, -- 643
+				uiArt, -- 643
+				"wp_bg_" .. tostring(i), -- 643
+				sx, -- 643
+				py + 12, -- 643
+				pillW + 40, -- 643
+				32, -- 643
+				hover and PALETTE.inkWarm or PALETTE.inkWash, -- 643
+				(hover and 0.9 or 0.78) * alpha, -- 643
+				0 -- 643
 			) -- 643
-			texts:put( -- 644
-				"xs", -- 644
-				pr.label, -- 644
-				px + keyW + 12, -- 644
-				py + 12, -- 644
-				toColor(hover and PALETTE.amberCore or PALETTE.textBright), -- 644
-				0, -- 644
-				0.5, -- 644
-				"Left", -- 644
-				0.8, -- 644
-				alpha, -- 644
-				0.08 -- 644
-			) -- 644
-			i = i + 1 -- 614
-		end -- 614
-	end -- 614
-end -- 595
-function HudRenderer.prototype.drawReticle(self, uiInkDraw, uiArt, uiGlow, p, cam, vfx, uiScale, touchMode) -- 648
-	local mx = p.aimX / uiScale -- 658
-	local my = p.aimY / uiScale -- 659
-	if mx <= 0 and my <= 0 then -- 659
-		return -- 661
-	end -- 661
-	if p.childMode then -- 661
-		local aiming = p.room.key == "village" and p.hasBottle -- 665
-		if touchMode and (not aiming or p.aimHold <= 0) then -- 665
-			return -- 667
-		end -- 667
-		local col = aiming and PALETTE.amberCore or PALETTE.silkDim -- 669
-		uiInkDraw:drawDot( -- 670
-			Vec2(mx, my), -- 670
-			aiming and 2 or 1.6, -- 670
-			toColor(col, aiming and 215 or 120) -- 670
-		) -- 670
-		if aiming then -- 670
-			local sz = p.aimHold > 0 and 32 or 24 -- 672
-			uiArt:tryPlace( -- 673
-				"ink_enso_fine", -- 673
-				"reticle_child", -- 673
-				mx, -- 673
-				my, -- 673
-				sz, -- 673
-				sz, -- 673
-				{ -- 673
-					color = toColor(PALETTE.amberCore), -- 674
-					opacity = 0.82, -- 674
-					angle = self.time * 24, -- 674
-					layer = 5 -- 674
-				} -- 674
-			) -- 674
-		end -- 674
-		return -- 677
-	end -- 677
-	local wAim = cam:screenToWorld(p.aimX, p.aimY) -- 680
-	local onEnemy = false -- 681
-	local i = 0 -- 682
-	do -- 682
-		i = 0 -- 683
-		while i < #p.enemies do -- 683
-			local e = p.enemies[i + 1] -- 684
-			local ey = e.y + (e.depth or 0) * DEPTH_Y_SCALE -- 685
-			if e.alive and math.abs(wAim.x - e.x) <= e.w * 0.85 and wAim.y >= ey - 6 and wAim.y <= ey + e.h + 6 then -- 685
-				onEnemy = true -- 687
-			end -- 687
-			i = i + 1 -- 683
-		end -- 683
-	end -- 683
-	local col = onEnemy and PALETTE.rouge or PALETTE.textBright -- 691
-	local gap = (onEnemy and 5.5 or 7) + vfx.crosshairKick * 0.72 -- 692
-	local arm = onEnemy and 8.5 or 9.5 -- 693
-	local bg = Color(10, 12, 18, 160) -- 694
-	uiInkDraw:drawSegment( -- 696
-		Vec2(mx - gap - arm, my), -- 696
-		Vec2(mx - gap, my), -- 696
-		2.1, -- 696
-		bg -- 696
-	) -- 696
-	uiInkDraw:drawSegment( -- 697
-		Vec2(mx + gap, my), -- 697
-		Vec2(mx + gap + arm, my), -- 697
-		2.1, -- 697
-		bg -- 697
-	) -- 697
-	uiInkDraw:drawSegment( -- 698
-		Vec2(mx, my - gap - arm), -- 698
-		Vec2(mx, my - gap), -- 698
-		2.1, -- 698
-		bg -- 698
-	) -- 698
-	uiInkDraw:drawSegment( -- 699
-		Vec2(mx, my + gap), -- 699
-		Vec2(mx, my + gap + arm), -- 699
-		2.1, -- 699
-		bg -- 699
-	) -- 699
+			if hover then -- 643
+				uiInkDraw:drawRect( -- 645
+					pillRect, -- 645
+					Color(0, 0, 0, 0), -- 645
+					1, -- 645
+					toColor(PALETTE.amberCore, 210 * alpha) -- 645
+				) -- 645
+			end -- 645
+			drawHairline( -- 647
+				uiInkDraw, -- 647
+				uiArt, -- 647
+				"wp_line_" .. tostring(i), -- 647
+				sx, -- 647
+				py + 24, -- 647
+				pillW + 4, -- 647
+				accent, -- 647
+				(hover and 0.78 or 0.45) * alpha, -- 647
+				false, -- 647
+				2 -- 647
+			) -- 647
+			drawSilkKeycap( -- 648
+				uiInkDraw, -- 648
+				texts, -- 648
+				px + 2, -- 648
+				py + 2, -- 648
+				keyW, -- 648
+				20, -- 648
+				pr.keyTag, -- 648
+				accent, -- 648
+				alpha, -- 648
+				pr.urgent or hover -- 648
+			) -- 648
+			texts:put( -- 649
+				"xs", -- 649
+				pr.label, -- 649
+				px + keyW + 12, -- 649
+				py + 12, -- 649
+				toColor(hover and PALETTE.amberCore or PALETTE.textBright), -- 649
+				0, -- 649
+				0.5, -- 649
+				"Left", -- 649
+				0.8, -- 649
+				alpha, -- 649
+				0.08 -- 649
+			) -- 649
+			i = i + 1 -- 619
+		end -- 619
+	end -- 619
+end -- 600
+function HudRenderer.prototype.drawReticle(self, uiInkDraw, uiArt, uiGlow, p, cam, vfx, uiScale, touchMode) -- 653
+	local mx = p.aimX / uiScale -- 663
+	local my = p.aimY / uiScale -- 664
+	if mx <= 0 and my <= 0 then -- 664
+		return -- 666
+	end -- 666
+	if p.childMode then -- 666
+		local aiming = p.room.key == "village" and p.hasBottle -- 670
+		if touchMode and (not aiming or p.aimHold <= 0) then -- 670
+			return -- 672
+		end -- 672
+		local col = aiming and PALETTE.amberCore or PALETTE.silkDim -- 674
+		uiInkDraw:drawDot( -- 675
+			Vec2(mx, my), -- 675
+			aiming and 2 or 1.6, -- 675
+			toColor(col, aiming and 215 or 120) -- 675
+		) -- 675
+		if aiming then -- 675
+			local sz = p.aimHold > 0 and 32 or 24 -- 677
+			uiArt:tryPlace( -- 678
+				"ink_enso_fine", -- 678
+				"reticle_child", -- 678
+				mx, -- 678
+				my, -- 678
+				sz, -- 678
+				sz, -- 678
+				{ -- 678
+					color = toColor(PALETTE.amberCore), -- 679
+					opacity = 0.82, -- 679
+					angle = self.time * 24, -- 679
+					layer = 5 -- 679
+				} -- 679
+			) -- 679
+		end -- 679
+		return -- 682
+	end -- 682
+	local wAim = cam:screenToWorld(p.aimX, p.aimY) -- 685
+	local onEnemy = false -- 686
+	local i = 0 -- 687
+	do -- 687
+		i = 0 -- 688
+		while i < #p.enemies do -- 688
+			local e = p.enemies[i + 1] -- 689
+			local ey = e.y + (e.depth or 0) * DEPTH_Y_SCALE -- 690
+			if e.alive and math.abs(wAim.x - e.x) <= e.w * 0.85 and wAim.y >= ey - 6 and wAim.y <= ey + e.h + 6 then -- 690
+				onEnemy = true -- 692
+			end -- 692
+			i = i + 1 -- 688
+		end -- 688
+	end -- 688
+	local col = onEnemy and PALETTE.rouge or PALETTE.textBright -- 696
+	local gap = (onEnemy and 5.5 or 7) + vfx.crosshairKick * 0.72 -- 697
+	local arm = onEnemy and 8.5 or 9.5 -- 698
+	local bg = Color(10, 12, 18, 160) -- 699
 	uiInkDraw:drawSegment( -- 701
 		Vec2(mx - gap - arm, my), -- 701
 		Vec2(mx - gap, my), -- 701
-		1.1, -- 701
-		toColor(col, 230) -- 701
+		2.1, -- 701
+		bg -- 701
 	) -- 701
 	uiInkDraw:drawSegment( -- 702
 		Vec2(mx + gap, my), -- 702
 		Vec2(mx + gap + arm, my), -- 702
-		1.1, -- 702
-		toColor(col, 230) -- 702
+		2.1, -- 702
+		bg -- 702
 	) -- 702
 	uiInkDraw:drawSegment( -- 703
 		Vec2(mx, my - gap - arm), -- 703
 		Vec2(mx, my - gap), -- 703
-		1.1, -- 703
-		toColor(col, 230) -- 703
+		2.1, -- 703
+		bg -- 703
 	) -- 703
 	uiInkDraw:drawSegment( -- 704
 		Vec2(mx, my + gap), -- 704
 		Vec2(mx, my + gap + arm), -- 704
-		1.1, -- 704
-		toColor(col, 230) -- 704
+		2.1, -- 704
+		bg -- 704
 	) -- 704
-	uiInkDraw:drawDot( -- 705
-		Vec2(mx, my), -- 705
-		1.8, -- 705
-		toColor(onEnemy and PALETTE.crimsonCore or PALETTE.textBright, 240) -- 705
-	) -- 705
-	if onEnemy then -- 705
-		local sz = 30 + math.sin(self.time * 11) * 1.8 -- 708
-		uiArt:tryPlace( -- 709
-			"ink_enso_fine", -- 709
-			"reticle_lock", -- 709
-			mx, -- 709
-			my, -- 709
-			sz, -- 709
-			sz, -- 709
-			{ -- 709
-				color = toColor(PALETTE.rouge), -- 710
-				opacity = 0.88, -- 710
-				angle = self.time * 38, -- 710
-				layer = 5 -- 710
-			} -- 710
-		) -- 710
-		fillRadialGlow( -- 712
-			uiGlow, -- 712
-			mx, -- 712
-			my, -- 712
-			16, -- 712
-			16, -- 712
-			toColor(PALETTE.rouge, 30), -- 712
-			Color(182, 58, 56, 0), -- 712
-			10 -- 712
-		) -- 712
-	end -- 712
-end -- 648
-return ____exports -- 648
+	uiInkDraw:drawSegment( -- 706
+		Vec2(mx - gap - arm, my), -- 706
+		Vec2(mx - gap, my), -- 706
+		1.1, -- 706
+		toColor(col, 230) -- 706
+	) -- 706
+	uiInkDraw:drawSegment( -- 707
+		Vec2(mx + gap, my), -- 707
+		Vec2(mx + gap + arm, my), -- 707
+		1.1, -- 707
+		toColor(col, 230) -- 707
+	) -- 707
+	uiInkDraw:drawSegment( -- 708
+		Vec2(mx, my - gap - arm), -- 708
+		Vec2(mx, my - gap), -- 708
+		1.1, -- 708
+		toColor(col, 230) -- 708
+	) -- 708
+	uiInkDraw:drawSegment( -- 709
+		Vec2(mx, my + gap), -- 709
+		Vec2(mx, my + gap + arm), -- 709
+		1.1, -- 709
+		toColor(col, 230) -- 709
+	) -- 709
+	uiInkDraw:drawDot( -- 710
+		Vec2(mx, my), -- 710
+		1.8, -- 710
+		toColor(onEnemy and PALETTE.crimsonCore or PALETTE.textBright, 240) -- 710
+	) -- 710
+	if onEnemy then -- 710
+		local sz = 30 + math.sin(self.time * 11) * 1.8 -- 713
+		uiArt:tryPlace( -- 714
+			"ink_enso_fine", -- 714
+			"reticle_lock", -- 714
+			mx, -- 714
+			my, -- 714
+			sz, -- 714
+			sz, -- 714
+			{ -- 714
+				color = toColor(PALETTE.rouge), -- 715
+				opacity = 0.88, -- 715
+				angle = self.time * 38, -- 715
+				layer = 5 -- 715
+			} -- 715
+		) -- 715
+		fillRadialGlow( -- 717
+			uiGlow, -- 717
+			mx, -- 717
+			my, -- 717
+			16, -- 717
+			16, -- 717
+			toColor(PALETTE.rouge, 30), -- 717
+			Color(182, 58, 56, 0), -- 717
+			10 -- 717
+		) -- 717
+	end -- 717
+end -- 653
+return ____exports -- 653
