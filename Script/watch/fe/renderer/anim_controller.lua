@@ -381,223 +381,262 @@ end -- 393
 ____exports.EnemyAnimState = __TS__Class() -- 465
 local EnemyAnimState = ____exports.EnemyAnimState -- 465
 EnemyAnimState.name = "EnemyAnimState" -- 465
-function EnemyAnimState.prototype.____constructor(self, e, index) -- 485
-	self.prevX = 0 -- 466
-	self.prevDepth = 0 -- 467
-	self.speed = 0 -- 468
-	self.walkCycle = 0 -- 469
-	self.alive = true -- 470
-	self.deathTime = 0 -- 471
-	self.deathSlideX = 0 -- 472
-	self.deathDir = 1 -- 473
-	self.corpseLanded = false -- 474
-	self.warnTime = 0 -- 475
-	self.warnMax = 36 -- 476
-	self.wasWarn = false -- 477
-	self.swingTime = 0 -- 478
-	self.wasSwing = false -- 479
-	self.hitTime = 0 -- 480
-	self.hitFlash = 0 -- 481
-	self.hitJitterPhase = 0 -- 482
-	self.idlePhase = 0 -- 483
-	self.prevX = e.x -- 486
-	self.prevDepth = e.depth or 0 -- 487
-	self.alive = e.alive -- 488
-	self.idlePhase = index * 1.37 % 6.283 -- 489
-end -- 485
-function EnemyAnimState.prototype.update(self, dt, e, playerX, outCues) -- 492
-	if dt <= 0 then -- 492
-		return -- 494
-	end -- 494
-	local depth = e.depth or 0 -- 496
-	local dx = e.x - self.prevX -- 497
-	local dd = depth - self.prevDepth -- 498
-	local dist = math.sqrt(dx * dx + dd * dd) -- 499
-	self.speed = dist / math.max(0.001, dt) -- 500
-	self.prevX = e.x -- 501
-	self.prevDepth = depth -- 502
-	if e.alive and self.speed > 5 then -- 502
-		self.walkCycle = (self.walkCycle + dist / math.max(36, e.h * 0.95)) % 1 -- 505
-	end -- 505
-	if not e.alive then -- 505
-		if self.alive then -- 505
-			self.alive = false -- 510
-			self.deathTime = 0 -- 511
-			self.deathSlideX = 0 -- 512
-			self.deathDir = e.x >= playerX and 1 or -1 -- 513
-			self.corpseLanded = false -- 514
-			self.hitFlash = 1 -- 515
-			self.hitJitterPhase = 0 -- 516
-		else -- 516
-			self.deathTime = self.deathTime + dt -- 518
-			if self.deathTime < 0.3 then -- 518
-				local decay = 1 - self.deathTime / 0.3 -- 521
-				self.deathSlideX = self.deathSlideX + self.deathDir * 82 * decay * dt -- 522
-				self.hitJitterPhase = self.hitJitterPhase + dt * 62 -- 523
-			elseif not self.corpseLanded then -- 523
-				self.corpseLanded = true -- 525
-				outCues[#outCues + 1] = { -- 526
-					x = e.x + self.deathSlideX, -- 527
-					y = e.y, -- 528
-					depth = depth, -- 529
-					facing = self.deathDir, -- 530
-					kind = "land", -- 531
-					strength = 0.72 -- 532
-				} -- 532
-			end -- 532
-		end -- 532
-	else -- 532
-		self.alive = true -- 537
-		self.deathTime = 0 -- 538
-		self.deathSlideX = 0 -- 539
-		self.corpseLanded = false -- 540
-	end -- 540
-	if e.warnT > 0 then -- 540
-		if not self.wasWarn then -- 540
-			self.warnTime = 0 -- 545
-			self.warnMax = math.max(12, e.warnT) -- 546
-			self.wasWarn = true -- 547
-		else -- 547
-			self.warnTime = self.warnTime + dt -- 549
-		end -- 549
-	else -- 549
-		self.wasWarn = false -- 552
-		self.warnTime = 0 -- 553
-	end -- 553
-	local swinging = (e.swingT or 0) > 0 -- 556
-	if swinging then -- 556
-		if not self.wasSwing then -- 556
-			self.swingTime = 0 -- 559
-			self.wasSwing = true -- 560
-		else -- 560
-			self.swingTime = self.swingTime + dt -- 562
-		end -- 562
-	else -- 562
-		self.wasSwing = false -- 565
-		self.swingTime = 0 -- 566
-	end -- 566
-	if e.hitT > 0 then -- 566
-		self.hitTime = self.hitTime + dt -- 570
-		self.hitFlash = math.min(1, e.hitT * 2.8) -- 571
-		self.hitJitterPhase = self.hitJitterPhase + dt * 64 -- 572
-	else -- 572
-		self.hitTime = 0 -- 574
-		self.hitFlash = math.max(0, self.hitFlash - dt * 5.2) -- 575
-	end -- 575
-end -- 492
-____exports.ActorAnimController = __TS__Class() -- 580
-local ActorAnimController = ____exports.ActorAnimController -- 580
-ActorAnimController.name = "ActorAnimController" -- 580
-function ActorAnimController.prototype.____constructor(self) -- 580
-	self.player = __TS__New(____exports.ActorMotionState) -- 581
-	self.partner = __TS__New(____exports.ActorMotionState) -- 582
-	self.enemies = {} -- 583
-	self.footstepCues = {} -- 584
-	self.slideGhosts = {} -- 585
-	self.ghostSpawnCd = 0 -- 586
-	self.scavCycle = 0 -- 587
-	self.prevScavX = 0 -- 588
-	self.dogCycle = 0 -- 589
-	self.prevDogX = 0 -- 590
-end -- 580
-function ActorAnimController.prototype.reset(self, p) -- 592
-	self.player:reset(p.player) -- 593
-	self.partner:reset(p.partner) -- 594
+function EnemyAnimState.prototype.____constructor(self, e, index, playerX) -- 487
+	self.facing = -1 -- 467
+	self.prevX = 0 -- 468
+	self.prevDepth = 0 -- 469
+	self.speed = 0 -- 470
+	self.walkCycle = 0 -- 471
+	self.alive = true -- 472
+	self.deathTime = 0 -- 473
+	self.deathSlideX = 0 -- 474
+	self.deathDir = 1 -- 475
+	self.corpseLanded = false -- 476
+	self.warnTime = 0 -- 477
+	self.warnMax = 36 -- 478
+	self.wasWarn = false -- 479
+	self.swingTime = 0 -- 480
+	self.wasSwing = false -- 481
+	self.hitTime = 0 -- 482
+	self.hitFlash = 0 -- 483
+	self.hitJitterPhase = 0 -- 484
+	self.idlePhase = 0 -- 485
+	self.enemy = e -- 488
+	self.prevX = e.x -- 489
+	self.prevDepth = e.depth or 0 -- 490
+	self.alive = e.alive -- 491
+	self.facing = playerX ~= nil and (playerX >= e.x and 1 or -1) or -1 -- 492
+	self.idlePhase = index * 1.37 % 6.283 -- 493
+	if not e.alive then -- 493
+		self.deathTime = 1 -- 496
+		self.corpseLanded = true -- 497
+	end -- 497
+end -- 487
+function EnemyAnimState.prototype.update(self, dt, e, playerX, outCues) -- 501
+	if dt <= 0 then -- 501
+		return -- 503
+	end -- 503
+	local depth = e.depth or 0 -- 505
+	local dx = e.x - self.prevX -- 506
+	local dd = depth - self.prevDepth -- 507
+	local dist = math.sqrt(dx * dx + dd * dd) -- 508
+	self.speed = dist / math.max(0.001, dt) -- 509
+	self.prevX = e.x -- 510
+	self.prevDepth = depth -- 511
+	if e.alive then -- 511
+		self.facing = playerX >= e.x and 1 or -1 -- 514
+		if self.speed > 5 then -- 514
+			self.walkCycle = (self.walkCycle + dist / math.max(36, e.h * 0.95)) % 1 -- 516
+		end -- 516
+	end -- 516
+	if not e.alive then -- 516
+		if self.alive then -- 516
+			self.alive = false -- 522
+			self.deathTime = 0 -- 523
+			self.deathSlideX = 0 -- 524
+			self.deathDir = e.x >= playerX and 1 or -1 -- 525
+			self.corpseLanded = false -- 526
+			self.hitFlash = 1 -- 527
+			self.hitJitterPhase = 0 -- 528
+		else -- 528
+			self.deathTime = self.deathTime + dt -- 530
+			if self.deathTime < 0.3 then -- 530
+				local decay = 1 - self.deathTime / 0.3 -- 533
+				self.deathSlideX = self.deathSlideX + self.deathDir * 82 * decay * dt -- 534
+				self.hitJitterPhase = self.hitJitterPhase + dt * 62 -- 535
+			elseif not self.corpseLanded then -- 535
+				self.corpseLanded = true -- 537
+				outCues[#outCues + 1] = { -- 538
+					x = e.x + self.deathSlideX, -- 539
+					y = e.y, -- 540
+					depth = depth, -- 541
+					facing = self.deathDir, -- 542
+					kind = "land", -- 543
+					strength = 0.72 -- 544
+				} -- 544
+			end -- 544
+		end -- 544
+	else -- 544
+		self.alive = true -- 549
+		self.deathTime = 0 -- 550
+		self.deathSlideX = 0 -- 551
+		self.corpseLanded = false -- 552
+	end -- 552
+	if e.warnT > 0 then -- 552
+		if not self.wasWarn then -- 552
+			self.warnTime = 0 -- 557
+			self.warnMax = math.max(12, e.warnT) -- 558
+			self.wasWarn = true -- 559
+		else -- 559
+			self.warnTime = self.warnTime + dt -- 561
+		end -- 561
+	else -- 561
+		self.wasWarn = false -- 564
+		self.warnTime = 0 -- 565
+	end -- 565
+	local swinging = (e.swingT or 0) > 0 -- 568
+	if swinging then -- 568
+		if not self.wasSwing then -- 568
+			self.swingTime = 0 -- 571
+			self.wasSwing = true -- 572
+		else -- 572
+			self.swingTime = self.swingTime + dt -- 574
+		end -- 574
+	else -- 574
+		self.wasSwing = false -- 577
+		self.swingTime = 0 -- 578
+	end -- 578
+	if e.hitT > 0 then -- 578
+		self.hitTime = self.hitTime + dt -- 582
+		self.hitFlash = math.min(1, e.hitT * 2.8) -- 583
+		self.hitJitterPhase = self.hitJitterPhase + dt * 64 -- 584
+	else -- 584
+		self.hitTime = 0 -- 586
+		self.hitFlash = math.max(0, self.hitFlash - dt * 5.2) -- 587
+	end -- 587
+end -- 501
+____exports.ActorAnimController = __TS__Class() -- 592
+local ActorAnimController = ____exports.ActorAnimController -- 592
+ActorAnimController.name = "ActorAnimController" -- 592
+function ActorAnimController.prototype.____constructor(self) -- 592
+	self.player = __TS__New(____exports.ActorMotionState) -- 593
+	self.partner = __TS__New(____exports.ActorMotionState) -- 594
 	self.enemies = {} -- 595
-	do -- 595
-		local i = 0 -- 596
-		while i < #p.enemies do -- 596
-			local ____self_enemies_0 = self.enemies -- 596
-			____self_enemies_0[#____self_enemies_0 + 1] = __TS__New(____exports.EnemyAnimState, p.enemies[i + 1], i) -- 597
-			i = i + 1 -- 596
-		end -- 596
-	end -- 596
-	self.footstepCues = {} -- 599
-	self.slideGhosts = {} -- 600
-	self.ghostSpawnCd = 0 -- 601
-	self.scavCycle = 0 -- 602
-	self.prevScavX = p.scavX -- 603
-	self.dogCycle = 0 -- 604
-	self.prevDogX = p.dogX -- 605
+	self.footstepCues = {} -- 596
+	self.slideGhosts = {} -- 597
+	self.ghostSpawnCd = 0 -- 598
+	self.scavCycle = 0 -- 599
+	self.prevScavX = 0 -- 600
+	self.dogCycle = 0 -- 601
+	self.prevDogX = 0 -- 602
 end -- 592
-function ActorAnimController.prototype.drainFootsteps(self) -- 608
-	local out = self.footstepCues -- 609
-	self.footstepCues = {} -- 610
-	return out -- 611
-end -- 608
-function ActorAnimController.prototype.updateSlideGhosts(self, dt, a, active, progress) -- 615
-	if dt <= 0 then -- 615
-		return -- 617
-	end -- 617
-	if active and progress >= 0.08 and progress <= 0.78 then -- 617
-		self.ghostSpawnCd = self.ghostSpawnCd - dt -- 620
-		if self.ghostSpawnCd <= 0 then -- 620
-			if #self.slideGhosts >= 4 then -- 620
-				table.remove(self.slideGhosts, 1) -- 623
-			end -- 623
-			local ____self_slideGhosts_1 = self.slideGhosts -- 623
-			____self_slideGhosts_1[#____self_slideGhosts_1 + 1] = { -- 625
-				x = a.x, -- 626
-				y = a.y, -- 627
-				depth = a.depth, -- 628
-				facing = a.facing >= 0 and 1 or -1, -- 629
-				progress = progress, -- 630
-				life = 0.16, -- 631
-				maxLife = 0.16 -- 632
-			} -- 632
-			self.ghostSpawnCd = 0.04 -- 634
-		end -- 634
-	else -- 634
-		self.ghostSpawnCd = 0 -- 637
-	end -- 637
-	local w = 0 -- 639
-	do -- 639
-		local i = 0 -- 640
-		while i < #self.slideGhosts do -- 640
-			local g = self.slideGhosts[i + 1] -- 641
-			g.life = g.life - dt -- 642
-			if g.life > 0 then -- 642
-				self.slideGhosts[w + 1] = g -- 644
-				w = w + 1 -- 645
-			end -- 645
-			i = i + 1 -- 640
-		end -- 640
-	end -- 640
-	__TS__ArraySetLength(self.slideGhosts, w) -- 640
-end -- 615
-function ActorAnimController.prototype.updateEnemiesAndNpcs(self, dt, p) -- 651
-	if dt <= 0 then -- 651
-		return -- 653
-	end -- 653
-	if #self.enemies ~= #p.enemies then -- 653
-		self.enemies = {} -- 656
-		do -- 656
-			local i = 0 -- 657
-			while i < #p.enemies do -- 657
-				local ____self_enemies_2 = self.enemies -- 657
-				____self_enemies_2[#____self_enemies_2 + 1] = __TS__New(____exports.EnemyAnimState, p.enemies[i + 1], i) -- 658
-				i = i + 1 -- 657
+function ActorAnimController.prototype.reset(self, p) -- 604
+	self.player:reset(p.player) -- 605
+	self.partner:reset(p.partner) -- 606
+	self.enemies = {} -- 607
+	do -- 607
+		local i = 0 -- 608
+		while i < #p.enemies do -- 608
+			local ____self_enemies_0 = self.enemies -- 608
+			____self_enemies_0[#____self_enemies_0 + 1] = __TS__New(____exports.EnemyAnimState, p.enemies[i + 1], i, p.player.x) -- 609
+			i = i + 1 -- 608
+		end -- 608
+	end -- 608
+	self.footstepCues = {} -- 611
+	self.slideGhosts = {} -- 612
+	self.ghostSpawnCd = 0 -- 613
+	self.scavCycle = 0 -- 614
+	self.prevScavX = p.scavX -- 615
+	self.dogCycle = 0 -- 616
+	self.prevDogX = p.dogX -- 617
+end -- 604
+function ActorAnimController.prototype.drainFootsteps(self) -- 620
+	local out = self.footstepCues -- 621
+	self.footstepCues = {} -- 622
+	return out -- 623
+end -- 620
+function ActorAnimController.prototype.updateSlideGhosts(self, dt, a, active, progress) -- 627
+	if dt <= 0 then -- 627
+		return -- 629
+	end -- 629
+	if active and progress >= 0.08 and progress <= 0.78 then -- 629
+		self.ghostSpawnCd = self.ghostSpawnCd - dt -- 632
+		if self.ghostSpawnCd <= 0 then -- 632
+			if #self.slideGhosts >= 4 then -- 632
+				table.remove(self.slideGhosts, 1) -- 635
+			end -- 635
+			local ____self_slideGhosts_1 = self.slideGhosts -- 635
+			____self_slideGhosts_1[#____self_slideGhosts_1 + 1] = { -- 637
+				x = a.x, -- 638
+				y = a.y, -- 639
+				depth = a.depth, -- 640
+				facing = a.facing >= 0 and 1 or -1, -- 641
+				progress = progress, -- 642
+				life = 0.16, -- 643
+				maxLife = 0.16 -- 644
+			} -- 644
+			self.ghostSpawnCd = 0.04 -- 646
+		end -- 646
+	else -- 646
+		self.ghostSpawnCd = 0 -- 649
+	end -- 649
+	local w = 0 -- 651
+	do -- 651
+		local i = 0 -- 652
+		while i < #self.slideGhosts do -- 652
+			local g = self.slideGhosts[i + 1] -- 653
+			g.life = g.life - dt -- 654
+			if g.life > 0 then -- 654
+				self.slideGhosts[w + 1] = g -- 656
+				w = w + 1 -- 657
 			end -- 657
-		end -- 657
-	end -- 657
-	do -- 657
-		local i = 0 -- 661
-		while i < #p.enemies do -- 661
-			self.enemies[i + 1]:update(dt, p.enemies[i + 1], p.player.x, self.footstepCues) -- 662
-			i = i + 1 -- 661
-		end -- 661
-	end -- 661
-	local scavDist = math.abs(p.scavX - self.prevScavX) -- 665
-	self.prevScavX = p.scavX -- 666
-	if scavDist > 0.05 then -- 666
-		local stride = p.scavState == "chase" and 56 or 44 -- 668
-		self.scavCycle = (self.scavCycle + scavDist / stride) % 1 -- 669
-	end -- 669
-	local dogDist = math.abs(p.dogX - self.prevDogX) -- 672
-	self.prevDogX = p.dogX -- 673
-	if dogDist > 0.05 then -- 673
-		local stride = p.dogState == "chase" and 54 or 36 -- 675
-		self.dogCycle = (self.dogCycle + dogDist / stride) % 1 -- 676
-	end -- 676
-end -- 651
-return ____exports -- 651
+			i = i + 1 -- 652
+		end -- 652
+	end -- 652
+	__TS__ArraySetLength(self.slideGhosts, w) -- 652
+end -- 627
+function ActorAnimController.prototype.updateEnemiesAndNpcs(self, dt, p) -- 663
+	local needsSync = #self.enemies ~= #p.enemies -- 666
+	if not needsSync then -- 666
+		do -- 666
+			local i = 0 -- 668
+			while i < #p.enemies do -- 668
+				if self.enemies[i + 1].enemy ~= p.enemies[i + 1] then -- 668
+					needsSync = true -- 670
+					break -- 671
+				end -- 671
+				i = i + 1 -- 668
+			end -- 668
+		end -- 668
+	end -- 668
+	if needsSync then -- 668
+		local next = {} -- 676
+		do -- 676
+			local i = 0 -- 677
+			while i < #p.enemies do -- 677
+				local target = p.enemies[i + 1] -- 678
+				local existing -- 679
+				if i < #self.enemies and self.enemies[i + 1].enemy == target then -- 679
+					existing = self.enemies[i + 1] -- 681
+				else -- 681
+					do -- 681
+						local j = 0 -- 683
+						while j < #self.enemies do -- 683
+							if self.enemies[j + 1].enemy == target then -- 683
+								existing = self.enemies[j + 1] -- 685
+								break -- 686
+							end -- 686
+							j = j + 1 -- 683
+						end -- 683
+					end -- 683
+				end -- 683
+				next[#next + 1] = existing or __TS__New(____exports.EnemyAnimState, target, i, p.player.x) -- 690
+				i = i + 1 -- 677
+			end -- 677
+		end -- 677
+		self.enemies = next -- 692
+	end -- 692
+	if dt <= 0 then -- 692
+		return -- 695
+	end -- 695
+	do -- 695
+		local i = 0 -- 697
+		while i < #p.enemies do -- 697
+			self.enemies[i + 1]:update(dt, p.enemies[i + 1], p.player.x, self.footstepCues) -- 698
+			i = i + 1 -- 697
+		end -- 697
+	end -- 697
+	local scavDist = math.abs(p.scavX - self.prevScavX) -- 701
+	self.prevScavX = p.scavX -- 702
+	if scavDist > 0.05 then -- 702
+		local stride = p.scavState == "chase" and 56 or 44 -- 704
+		self.scavCycle = (self.scavCycle + scavDist / stride) % 1 -- 705
+	end -- 705
+	local dogDist = math.abs(p.dogX - self.prevDogX) -- 708
+	self.prevDogX = p.dogX -- 709
+	if dogDist > 0.05 then -- 709
+		local stride = p.dogState == "chase" and 54 or 36 -- 711
+		self.dogCycle = (self.dogCycle + dogDist / stride) % 1 -- 712
+	end -- 712
+end -- 663
+return ____exports -- 663

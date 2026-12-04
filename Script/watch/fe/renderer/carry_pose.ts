@@ -9,7 +9,7 @@
 
 import { Color, DrawNode, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
-import { AssetSlotHost } from "Script/watch/fe/assets";
+import { AssetSlotHost, SOLDIER_REF_H } from "Script/watch/fe/assets";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { depthOrder } from "Script/watch/fe/occlusion";
 import { FePluginContext, FeRenderPlugin, PartyPose } from "Script/watch/fe/plugins";
@@ -304,7 +304,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
             const duoTint = depthEnabled && soldier.depth > 6 ? Color(tone, tone, Math.min(255, tone + 8), 255) : undefined;
             const sx = cam.sx(soldier.x);
             const sy = cam.sy(soldier.y, soldier.depth);
-            const duoH = cam.len(soldier.h * 1.03) * dScale;
+            const duoH = cam.len(88) * dScale;
             const duoLayer = depthEnabled ? depthOrder(soldier.depth, 4) : 4;
             const walking = speed > 8 && soldier.onGround;
             const handClip = walking
@@ -316,6 +316,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
+                refHeight: SOLDIER_REF_H,
                 facing: f,
                 scaleXMul: Math.max(0.78, turnSquish),
                 scaleYMul: breathSquash,
@@ -344,7 +345,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
             const scx = cam.sx(childWX);
             const scy = cam.sy(childWY, childDepth);
             const cW = cam.len(22) * dScale;
-            const cH = cam.len(64) * dScale;
+            const cH = cam.len(56) * dScale;
             const cLayer = depthEnabled ? depthOrder(childDepth, 4) : 4;
             const pose = { facing: f, layer: cLayer };
             partnerPlaced = (speed > 8 && worldArt.tryPlaceRun("child", "carry_child_walk", scx, scy, cW, cH, this.animTime * 1.8, pose))
@@ -431,25 +432,26 @@ export class CarryPosePlugin implements FeRenderPlugin {
         // 蹲背攀爬连贯 4 帧高精像素动画（单膝下蹲 → 蹬背攀肩 → 撑膝起立 → 托稳站定）
         if (this.mode === "mounting" && kMount < 0.96) {
             const mountFrame = kMount < 0.28 ? 0 : (kMount < 0.56 ? 1 : (kMount < 0.80 ? 2 : 3));
-            const mountH = cam.len(soldier.h * 1.06) * dScale;
+            const mountH = cam.len(88) * dScale;
             if (worldArt.tryPlacePath(DUO_MOUNT_CLIPS[mountFrame], "carry_duo_mount", scx, scy, mountH, mountH, {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
+                refHeight: SOLDIER_REF_H,
                 facing: faceSign,
                 color: duoTint,
                 layer: baseLayer,
             })) {
                 return { player: true, partner: true };
             }
-            const playerPlaced = worldArt.tryPlace("fe_soldier_kneel_mount", "carry_soldier_kneel", scx, scy, cam.len(42) * dScale, cam.len(soldier.h * 0.90) * dScale, {
+            const playerPlaced = worldArt.tryPlace("fe_soldier_kneel_mount", "carry_soldier_kneel", scx, scy, cam.len(42) * dScale, cam.len(88 * 0.90) * dScale, {
                 facing: faceSign,
                 color: duoTint,
                 layer: baseLayer,
             });
             const cx = cam.sx(childWX);
             const cy = cam.sy(childWY, soldier.depth);
-            const partnerPlaced = worldArt.tryPlace(kMount < 0.45 ? "child_crouch" : "child_peek", "carry_child", cx, cy, cam.len(22) * dScale, cam.len(42 + (1 - kMount) * 18) * dScale, {
+            const partnerPlaced = worldArt.tryPlace(kMount < 0.45 ? "child_crouch" : "child_peek", "carry_child", cx, cy, cam.len(22) * dScale, cam.len(56) * dScale, {
                 facing: faceSign,
                 color: duoTint,
                 layer: baseLayer + 1,
@@ -481,16 +483,18 @@ export class CarryPosePlugin implements FeRenderPlugin {
                 duoPath = DUO_CARRY_IDLE_CLIPS[idleIdx];
             }
             const duoLayer = depthEnabled ? depthOrder(soldier.depth, 4) : 4;
-            const crouchScale = (soldier.covered || p.coverHug) ? 0.88 : 1.06;
-            const duoH = cam.len(soldier.h * crouchScale) * dScale;
+            const covering = soldier.covered || p.coverHug;
+            const duoH = cam.len(88) * dScale;
             const sx = cam.sx(soldier.x) + recoilOffsetX;
             const sy = cam.sy(soldier.y, soldier.depth);
             if (worldArt.tryPlacePath(duoPath, "carry_duo_sprite", sx, sy, duoH, duoH, {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
+                refHeight: SOLDIER_REF_H,
                 facing: duoFacing,
-                scaleXMul: Math.max(0.76, turnScaleX),
+                scaleXMul: Math.max(0.76, turnScaleX) * (covering ? 1.04 : 1.0),
+                scaleYMul: covering ? 0.90 : 1.0,
                 color: duoTint,
                 layer: duoLayer,
             })) {
@@ -517,7 +521,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
         // 翻滚或合体帧缺失：保留原生周戍动作，仅在身后低层贴合小满像素精灵（零矢量棍臂）
         const cx = cam.sx(childWX);
         const cy = cam.sy(childWY, soldier.depth);
-        const partnerPlaced = worldArt.tryPlace("child_peek", "carry_child", cx, cy, cam.len(22), cam.len(40), {
+        const partnerPlaced = worldArt.tryPlace("child_peek", "carry_child", cx, cy, cam.len(22) * dScale, cam.len(56) * dScale, {
             facing: faceSign,
             layer: depthEnabled ? depthOrder(soldier.depth, 3) : 3,
         });
@@ -555,7 +559,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
         const cx = cam.sx(childWX);
         const cy = cam.sy(childWY, soldier.depth);
         const cW = cam.len(22) * dScale;
-        const cH = cam.len(64) * dScale;
+        const cH = cam.len(56) * dScale;
 
         const handing = ctx.view.craftBench.justCraftedTimer > 0;
         const slot = handing ? "child_offer" : "child_idle";

@@ -8,10 +8,25 @@ import { ACTOR_DEPTH_HALF, DEPTH_Y_SCALE, overlapsDepth } from "Script/watch/dep
 import { depthOrder } from "Script/watch/fe/occlusion";
 import { PartyPose } from "Script/watch/fe/plugins";
 import { CameraDirector } from "Script/watch/fe/camera";
-import { AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
+import {
+    AssetSlotHost,
+    AssetSlotKey,
+    CHILD_REF_H,
+    DOG_REF_H,
+    ENEMY_BRK_REF_H,
+    ENEMY_GUN_REF_H,
+    ENEMY_LDR_REF_H,
+    ENEMY_SHD_REF_H,
+    SCAV_REF_H,
+    SOLDIER_REF_H,
+} from "Script/watch/fe/assets";
 import { ActorAnimController, FootstepCue } from "Script/watch/fe/renderer/anim_controller";
 import { ClothRibbonSystem } from "Script/watch/fe/renderer/cloth_ribbon";
 import { PALETTE, drawDiamond, fillRadialGlow, toColor } from "Script/watch/fe/theme";
+
+/** 视觉渲染站立基准高度（世界单位，与 play.ts SOLDIER_H/CHILD_H 对齐，与蹲伏碰撞箱高度解耦） */
+const SOLDIER_STAND_H = 88;
+const CHILD_STAND_H = 56;
 
 interface SlideDust {
     depth: number;
@@ -505,7 +520,7 @@ export class ActorsRenderer {
             const gx = cam.sx(g.x);
             const gy = cam.sy(g.y, g.depth);
             const W = cam.len(a.w) * dScale;
-            const H = cam.len(a.h) * dScale;
+            const H = cam.len(SOLDIER_STAND_H) * dScale;
             const layer = depthEnabled ? depthOrder(g.depth, 3) : 3;
             assets.tryPlaceSlide("actor_soldier_ghost_" + i, gx, gy, W, H, g.progress, {
                 facing: g.facing,
@@ -641,7 +656,7 @@ export class ActorsRenderer {
         const shadowY = !a.onGround ? cam.sy(groundY, a.depth) : by;
         const airH = Math.max(0, a.y - groundY);
         const dScale = cam.depthScale(a.depth, depthEnabled);
-        const H = cam.len(a.h) * dScale;
+        const H = cam.len(SOLDIER_STAND_H) * dScale;
         const W = cam.len(a.w) * dScale;
         const f = a.facing;
         const speed = Math.max(Math.abs(a.vx), Math.abs(a.depthSpeed));
@@ -672,7 +687,6 @@ export class ActorsRenderer {
 
         let slot: AssetSlotKey = "soldier_idle";
         let animClip = "";
-        let height = H;
         let frame = 0;
         let facing = f;
         let extraScaleY = 1;
@@ -706,6 +720,7 @@ export class ActorsRenderer {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
+                refHeight: SOLDIER_REF_H,
                 facing: aimFace,
                 angle: juice.angleOffset,
                 scaleXMul: juice.scaleXMul,
@@ -785,8 +800,7 @@ export class ActorsRenderer {
             crouchRibbonMul = progress > 0.12 && progress < 0.82 ? 0.58 : 0.82;
         } else if (p.phase === "prologue-give") {
             slot = "soldier_offer";
-            height *= 0.75;
-            crouchRibbonMul = 0.75;
+            crouchRibbonMul = 0.74;
             facing = p.partner.x >= a.x ? 1 : -1;
         } else if (isControlled && p.gripping) {
             slot = "soldier_push";
@@ -794,14 +808,12 @@ export class ActorsRenderer {
             const pushIdx = this.cartMoving ? (Math.floor(motion.pushCycle * 4) % 4) : 0;
             animClip = ZS_PUSH_CLIPS[pushIdx];
             frame = this.cartMoving ? step : 0;
-            height *= 0.91;
-            crouchRibbonMul = 0.88;
+            crouchRibbonMul = 0.85;
         } else if (isControlled && p.escort.state === "calming") {
             slot = "soldier_knock";
             const calm = p.escort.calmTick;
             frame = (calm >= 12 && calm < 18) || (calm >= 36 && calm < 42) ? 1 : 0;
-            height *= 0.76;
-            crouchRibbonMul = 0.72;
+            crouchRibbonMul = 0.65;
         } else if (p.phase === "gate-send" && p.room.story?.gate !== undefined &&
             Math.abs(a.x - p.room.story.gate.doorX) <= 60 && speed <= 8) {
             slot = "soldier_hold";
@@ -819,8 +831,7 @@ export class ActorsRenderer {
             slot = "soldier_cover";
             animClip = ZS_COVER_CLIPS[Math.floor(motion.coverTime * 2.2) % 2];
             extraScaleY = 1 + Math.sin(motion.coverTime * 3.1) * 0.012;
-            height *= 0.77;
-            crouchRibbonMul = 0.74;
+            crouchRibbonMul = 0.73;
         } else if (!a.onGround) {
             const jIdx = a.vy > 80 ? 0 : (a.vy > -65 ? 1 : 2);
             animClip = ZS_JUMP_CLIPS[jIdx];
@@ -856,14 +867,15 @@ export class ActorsRenderer {
             color: hitTint,
         };
         const sliding = slot === "soldier_slide"
-            && assets.tryPlaceSlide("actor_soldier", drawX, by, W, height, slideProg, pose);
+            && assets.tryPlaceSlide("actor_soldier", drawX, by, W, H, slideProg, pose);
         const running = animClip === "" && (slot === "soldier_run" || slot === "soldier_idle") && a.onGround
             && gait !== undefined && gait.effort > 0
-            && assets.tryPlaceRun("soldier", "actor_soldier", drawX, by, W, height, gait.cycle, pose, gait.effort);
+            && assets.tryPlaceRun("soldier", "actor_soldier", drawX, by, W, H, gait.cycle, pose, gait.effort);
         const placedAnim = animClip !== "" && assets.tryPlacePath(animClip, "actor_soldier", drawX, by, H, H, {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
+            refHeight: SOLDIER_REF_H,
             facing,
             angle: juice.angleOffset,
             scaleXMul: juice.scaleXMul,
@@ -871,9 +883,10 @@ export class ActorsRenderer {
             color: hitTint,
             layer: actorLayer,
         });
-        if (sliding || running || placedAnim || assets.tryPlace(slot, "actor_soldier", drawX, by, W, height, pose)) {
+        if (sliding || running || placedAnim || assets.tryPlace(slot, "actor_soldier", drawX, by, W, H, pose)) {
             // 实时渲染铁盔红缨 + 靛青抹额飘带（滑铲/蹲伏/受击由手绘帧直接承载盔缨，避免后仰浮空）
-            const ribbonOpacity = (a.rollT > 0 || slot === "soldier_hit" || slot === "soldier_offer" || slot === "soldier_knock")
+            const ribbonOpacity = (a.rollT > 0 || slot === "soldier_hit" || slot === "soldier_offer"
+                || slot === "soldier_knock" || slot === "soldier_cover")
                 ? 0.0 : 1.0;
             this.ribbons.updateAndDrawSoldier(
                 fgDraw, cam, this.lastRibbonDt, a.x, a.y, a.h, a.depth, facing, dScale, shadeMul, crouchRibbonMul, ribbonOpacity,
@@ -884,7 +897,7 @@ export class ActorsRenderer {
             }
             return;
         }
-        fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, height), Color(32, 46, 66, 220));
+        fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, H), Color(32, 46, 66, 220));
     }
 
     /** 小满 2D（14 关节真交替跑/跳/6 帧平滑爬行 + 实时双髻红发带 Verlet 物理）。 */
@@ -904,6 +917,9 @@ export class ActorsRenderer {
         const shadowY = !a.onGround ? cam.sy(groundY, a.depth) : by;
         const airH = Math.max(0, a.y - groundY);
         const dScale = cam.depthScale(a.depth, depthEnabled);
+        // 精灵统一以站立参考高度 CHILD_STAND_H(56) 配合 CHILD_REF_H(144) 缩放，
+        // 绝不把蹲爬碰撞箱 a.h(34) 叠乘到已有解剖比例的精灵上导致双重缩水或跳变。
+        const standH = cam.len(CHILD_STAND_H) * dScale;
         const H = cam.len(a.h) * dScale;
         const W = cam.len(a.w) * dScale;
         const f = a.facing;
@@ -916,7 +932,6 @@ export class ActorsRenderer {
         const afraid = !isControlled && p.escort.fear > 0;
         let slot: AssetSlotKey = "child_idle";
         let animClip = "";
-        let height = H;
         let frame = 0;
         let extraScaleY = 1;
         let shiverX = 0;
@@ -950,7 +965,6 @@ export class ActorsRenderer {
             }
         } else if (afraid && p.escort.state === "frozen") {
             slot = "child_fear";
-            height *= 0.74;
             shiverX = Math.sin(this.animTime * 42) * 1.4;
             if (Math.floor(this.animTime * 7) % 2 === 1) {
                 animClip = XM_FEAR_B_CLIP;
@@ -958,7 +972,6 @@ export class ActorsRenderer {
         } else if (!isControlled && nearCover &&
             (p.room.key === "street" || p.room.key === "checkpoint") && speed < 8) {
             slot = "child_peek";
-            height *= 0.83;
             if (Math.floor(this.animTime * 2.2) % 2 === 1) {
                 animClip = XM_PEEK_B_CLIP;
             }
@@ -1005,11 +1018,12 @@ export class ActorsRenderer {
         this.drawGroundedShadow(fgDraw, assets, "shadow_child", cx, by, shadowY, W, airH, actorLayer, dScale, isControlled);
         const running = animClip === "" && (slot === "child_run" || slot === "child_idle") && a.onGround
             && gait !== undefined && gait.effort > 0
-            && assets.tryPlaceRun("child", "actor_child", drawX, by, W, height, gait.cycle, pose, gait.effort);
-        const placedAnim = animClip !== "" && assets.tryPlacePath(animClip, "actor_child", drawX, by, H, H, {
+            && assets.tryPlaceRun("child", "actor_child", drawX, by, W, standH, gait.cycle, pose, gait.effort);
+        const placedAnim = animClip !== "" && assets.tryPlacePath(animClip, "actor_child", drawX, by, standH, standH, {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
+            refHeight: CHILD_REF_H,
             facing,
             angle: juice.angleOffset,
             scaleXMul: juice.scaleXMul,
@@ -1017,17 +1031,21 @@ export class ActorsRenderer {
             color: depthTint,
             layer: actorLayer,
         });
-        if (running || placedAnim || assets.tryPlace(slot, "actor_child", drawX, by, W, height, pose)) {
+        if (running || placedAnim || assets.tryPlace(slot, "actor_child", drawX, by, W, standH, pose)) {
+            const ribbonVisualH = a.crouch
+                ? 28
+                : (slot === "child_fear" || slot === "child_peek" ? 40 : CHILD_STAND_H);
             this.ribbons.updateAndDrawChild(
-                fgDraw, cam, this.lastRibbonDt, a.x, a.y, a.h, a.depth, facing, dScale, shadeMul, a.crouch,
+                fgDraw, cam, this.lastRibbonDt, a.x, a.y, ribbonVisualH, a.depth, facing, dScale, shadeMul, a.crouch,
             );
             if (afraid) {
                 const px = Math.max(0.5, cam.viewH / 720);
-                this.drawFear(fgGlow, p, cx, by + H + 14 * px, px);
+                const fearTopH = slot === "child_fear" ? standH * 0.72 : H;
+                this.drawFear(fgGlow, p, cx, by + fearTopH + 14 * px, px);
             }
             return;
         }
-        fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, height), Color(168, 126, 72, 220));
+        fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, H), Color(168, 126, 72, 220));
         if (afraid) {
             const px = Math.max(0.5, cam.viewH / 720);
             this.drawFear(fgGlow, p, cx, by + H + 16 * px, px);
@@ -1086,7 +1104,10 @@ export class ActorsRenderer {
         const by = cam.sy(e.y, depth);
         const H = cam.len(e.h) * dScale;
         const W = cam.len(e.w) * dScale;
-        const f = p.player.x >= e.x ? 1 : -1;
+        // 存活期间朝向玩家；死亡后锁定死亡瞬间朝向，避免玩家跨过尸体时尸体左右翻身
+        const f = e.alive
+            ? (p.player.x >= e.x ? 1 : -1)
+            : (es !== undefined ? es.facing : (p.player.x >= e.x ? 1 : -1));
 
         if (e.kind === "target") {
             const targetLayer = depthEnabled ? depthOrder(depth, 3) : 3;
@@ -1137,6 +1158,7 @@ export class ActorsRenderer {
                 ? Color(255, Math.round(218 - 44 * hitFlash), Math.round(192 - 52 * hitFlash), 255)
                 : Color(baseTone, baseTone, Math.min(255, baseTone + (depthEnabled && depth > 6 ? 8 : 0)), 255));
         let drawHeight = H * 1.01;
+        let enemyRefH = ENEMY_GUN_REF_H;
         let cleaving = false;
         let cleaveFrac = 0;
 
@@ -1149,6 +1171,7 @@ export class ActorsRenderer {
         };
 
         if (e.kind === "shield" && ((e.shieldHp ?? 0) > 0 || !e.alive || e.hitT > 0)) {
+            enemyRefH = ENEMY_SHD_REF_H;
             if (!e.alive) {
                 enemyClip = pickDeathClip(EN_SHD_HIT_CLIP, EN_SHD_FALL_CLIPS);
             } else if (e.hitT > 0) {
@@ -1165,6 +1188,7 @@ export class ActorsRenderer {
             }
         } else if (e.kind === "breaker") {
             drawHeight = H * 1.03;
+            enemyRefH = ENEMY_BRK_REF_H;
             if (!e.alive) {
                 enemyClip = pickDeathClip(EN_BRK_HIT_CLIP, EN_BRK_FALL_CLIPS);
             } else if (e.hitT > 0) {
@@ -1191,6 +1215,7 @@ export class ActorsRenderer {
             }
         } else if (e.kind === "leader") {
             drawHeight = H * 1.04;
+            enemyRefH = ENEMY_LDR_REF_H;
             if (!e.alive) {
                 enemyClip = pickDeathClip(EN_LDR_HIT_CLIP, EN_LDR_FALL_CLIPS);
             } else if (e.hitT > 0) {
@@ -1203,6 +1228,7 @@ export class ActorsRenderer {
                 enemyClip = EN_LDR_IDLE_CLIP;
             }
         } else {
+            enemyRefH = ENEMY_GUN_REF_H;
             if (!e.alive) {
                 enemyClip = pickDeathClip(EN_GUN_HIT_CLIP, EN_GUN_FALL_CLIPS);
             } else if (e.hitT > 0) {
@@ -1214,6 +1240,9 @@ export class ActorsRenderer {
             } else {
                 enemyClip = EN_GUN_IDLE_CLIP;
             }
+        }
+        if (enemyClip === EN_GUN_DOWN_CLIP) {
+            enemyRefH = ENEMY_GUN_REF_H;
         }
 
         if (enemyClip !== "" && assets.tryPlacePath(
@@ -1227,6 +1256,7 @@ export class ActorsRenderer {
                 anchorX: 0.5,
                 anchorY: 0,
                 preserveAspect: true,
+                refHeight: enemyRefH,
                 facing: f,
                 angle: hitAngle,
                 scaleYMul: breathY,
@@ -1376,6 +1406,7 @@ export class ActorsRenderer {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
+            refHeight: SCAV_REF_H,
             facing: f,
             scaleYMul: scavBreath,
             layer: 3,
@@ -1427,12 +1458,12 @@ export class ActorsRenderer {
             dogClip = DOG_WALK_CLIPS[beat4];
             frame = beat4 % 2 === 0 ? 0 : 2;
         }
-        const dogH = H * 1.12;
         this.drawGroundedShadow(fgDraw, assets, "shadow_dog", cx, by, by, W * 0.92, 0, 3, 1, false);
-        if (assets.tryPlacePath(dogClip, "actor_dog", cx, by, dogH, dogH, {
+        if (assets.tryPlacePath(dogClip, "actor_dog", cx, by, H, H, {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
+            refHeight: DOG_REF_H,
             facing: f,
             layer: 3,
         }) || assets.tryPlace("dog", "actor_dog", cx, by, W, H, { facing: f, frame, layer: 3 })) {

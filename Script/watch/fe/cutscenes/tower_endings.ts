@@ -1379,7 +1379,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         // 脚底接触影
         uiDraw.drawEllipse(Vec2(xiaomanX, xiaomanY + 2 * s), 34 * s, 8 * s, Color(4, 6, 12, 190));
         const childSlot = (k1Pulse > 0.25 || k2Pulse > 0.25) ? "child_knock" : (openK > 0.45 ? "child_offer" : "child_idle");
-        uiArt.tryPlace(childSlot, "fe05_porch_child", xiaomanX, xiaomanY, 108 * s, 148 * s, {
+        uiArt.tryPlace(childSlot, "fe05_porch_child", xiaomanX, xiaomanY, 96 * s, 131 * s, {
             facing: 1, opacity: 0.98, layer: 2,
         });
         // 提灯照亮小满手腕上的指南针红绳布套（近景提亮点，不发光特效）
@@ -1673,7 +1673,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         uiArt.tryPlace("soldier_idle", "fe05_m03_room_soldier", groupX - 38 * s, groupY, 118 * s, 166 * s, {
             facing: 1, opacity: 0.90, layer: 1,
         });
-        uiArt.tryPlace("child_idle", "fe05_m03_room_child", groupX + 42 * s, groupY, 86 * s, 116 * s, {
+        uiArt.tryPlace("child_idle", "fe05_m03_room_child", groupX + 42 * s, groupY, 78 * s, 106 * s, {
             facing: 1, opacity: 0.92, layer: 1,
         });
         return false;

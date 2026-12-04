@@ -5,7 +5,7 @@ import { Play } from "Script/watch/play";
 import { LANE_DEPTH } from "Script/watch/depth";
 import { DepthRange, SolidSpec } from "Script/watch/rooms";
 import { CameraDirector } from "Script/watch/fe/camera";
-import { AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
+import { AssetSlotHost, AssetSlotKey, GUARD_REF_H } from "Script/watch/fe/assets";
 import { DepthOcclusion, depthOrder, occlusionTint } from "Script/watch/fe/occlusion";
 import {
     PALETTE,
@@ -1062,6 +1062,7 @@ export class StageRenderer {
                     anchorX: 0.5,
                     anchorY: 0,
                     preserveAspect: true,
+                    refHeight: GUARD_REF_H,
                     facing: -1,
                     opacity: 0.96,
                     layer: 3,

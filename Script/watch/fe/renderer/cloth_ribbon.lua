@@ -366,7 +366,7 @@ function ClothRibbonSystem.prototype.updateAndDrawChild(self, draw, cam, dt, wx,
 	local f = facing >= 0 and 1 or -1 -- 295
 	local wind = self:windAt() -- 296
 	local anchorX = crouching and wx - f * 1.6 or wx - f * 2.6 -- 298
-	local anchorY = crouching and wy + h * 0.72 or wy + h * 0.785 -- 299
+	local anchorY = crouching and wy + h * 0.8 or wy + h * 0.785 -- 299
 	self.xmRibbonA:step( -- 301
 		dt, -- 301
 		anchorX, -- 301

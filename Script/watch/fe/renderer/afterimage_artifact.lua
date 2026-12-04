@@ -295,65 +295,66 @@ function AfterimageArtifactPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGl
 				local cx = cam:sx(g.x) -- 340
 				local by = cam:sy(g.y, g.depth) -- 341
 				local fullH = cam:len(g.h) -- 342
-				local bodyH = g.rolling and fullH * 0.62 or (g.crouched and fullH * 0.8 or fullH) -- 343
-				local halfW = fullH * 0.14 -- 344
-				local f = g.facing -- 345
-				local goldAlpha = math.floor(normAlpha * 0.82 * 255 + 0.5) -- 347
-				local paleGold = Color(218, 190, 128, goldAlpha) -- 348
-				local ghostSlot = g.rolling and "soldier_roll" or (g.crouched and "soldier_cover" or (g.carrying and "fe_carry_walk" or "soldier_run")) -- 351
-				local ghostW = cam:len(g.carrying and 36 or 28) -- 354
-				local ghostLayer = p.room.depth ~= nil and depthOrder(g.depth, 2) or 2 -- 355
-				worldArt:tryPlace( -- 356
-					ghostSlot, -- 356
-					"fe06_ghost_" .. tostring(i), -- 356
-					cx, -- 356
-					by, -- 356
-					ghostW, -- 356
-					bodyH, -- 356
-					{ -- 356
-						facing = f, -- 357
-						frame = i, -- 358
-						color = Color(216, 228, 242, 255), -- 359
-						opacity = normAlpha, -- 360
-						layer = ghostLayer -- 361
-					} -- 361
-				) -- 361
-				drawEllipseOutline( -- 365
-					fgDraw, -- 365
-					cx, -- 365
-					by + 1, -- 365
-					halfW * 1.05, -- 365
-					2.4, -- 365
-					Color(0, 0, 0, 0), -- 365
-					0.9, -- 365
-					paleGold, -- 365
-					16 -- 365
-				) -- 365
-				local midY = by + bodyH * 0.56 -- 368
-				if hasPrevTrail and math.abs(cx - prevTrailX) < cam:len(72) then -- 368
-					fgGlow:drawSegment( -- 370
-						Vec2(prevTrailX, prevTrailY), -- 371
-						Vec2(cx, midY), -- 372
-						1, -- 373
-						Color( -- 374
-							220, -- 374
-							198, -- 374
-							146, -- 374
-							math.floor(goldAlpha * 0.55 + 0.5) -- 374
-						) -- 374
-					) -- 374
-				end -- 374
-				prevTrailX = cx -- 377
-				prevTrailY = midY -- 378
-				hasPrevTrail = true -- 379
-			end -- 379
-			::__continue41:: -- 379
+				local bodyH = fullH -- 344
+				local visualMidH = g.rolling and fullH * 0.56 or (g.crouched and fullH * 0.73 or fullH) -- 345
+				local halfW = fullH * 0.14 -- 346
+				local f = g.facing -- 347
+				local goldAlpha = math.floor(normAlpha * 0.82 * 255 + 0.5) -- 349
+				local paleGold = Color(218, 190, 128, goldAlpha) -- 350
+				local ghostSlot = g.rolling and "soldier_roll" or (g.crouched and "soldier_cover" or (g.carrying and "fe_carry_walk" or "soldier_run")) -- 353
+				local ghostW = cam:len(g.carrying and 36 or 28) -- 356
+				local ghostLayer = p.room.depth ~= nil and depthOrder(g.depth, 2) or 2 -- 357
+				worldArt:tryPlace( -- 358
+					ghostSlot, -- 358
+					"fe06_ghost_" .. tostring(i), -- 358
+					cx, -- 358
+					by, -- 358
+					ghostW, -- 358
+					bodyH, -- 358
+					{ -- 358
+						facing = f, -- 359
+						frame = i, -- 360
+						color = Color(216, 228, 242, 255), -- 361
+						opacity = normAlpha, -- 362
+						layer = ghostLayer -- 363
+					} -- 363
+				) -- 363
+				drawEllipseOutline( -- 367
+					fgDraw, -- 367
+					cx, -- 367
+					by + 1, -- 367
+					halfW * 1.05, -- 367
+					2.4, -- 367
+					Color(0, 0, 0, 0), -- 367
+					0.9, -- 367
+					paleGold, -- 367
+					16 -- 367
+				) -- 367
+				local midY = by + visualMidH * 0.56 -- 370
+				if hasPrevTrail and math.abs(cx - prevTrailX) < cam:len(72) then -- 370
+					fgGlow:drawSegment( -- 372
+						Vec2(prevTrailX, prevTrailY), -- 373
+						Vec2(cx, midY), -- 374
+						1, -- 375
+						Color( -- 376
+							220, -- 376
+							198, -- 376
+							146, -- 376
+							math.floor(goldAlpha * 0.55 + 0.5) -- 376
+						) -- 376
+					) -- 376
+				end -- 376
+				prevTrailX = cx -- 379
+				prevTrailY = midY -- 380
+				hasPrevTrail = true -- 381
+			end -- 381
+			::__continue41:: -- 381
 			i = i + 1 -- 322
 		end -- 322
 	end -- 322
-	self.maxRenderedAlpha = peakAlpha -- 382
+	self.maxRenderedAlpha = peakAlpha -- 384
 end -- 303
-function ____exports.createAfterimageArtifactPlugin() -- 386
-	return __TS__New(____exports.AfterimageArtifactPlugin) -- 387
-end -- 386
-return ____exports -- 386
+function ____exports.createAfterimageArtifactPlugin() -- 388
+	return __TS__New(____exports.AfterimageArtifactPlugin) -- 389
+end -- 388
+return ____exports -- 388

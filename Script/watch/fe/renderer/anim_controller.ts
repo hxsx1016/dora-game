@@ -463,6 +463,8 @@ export class ActorMotionState {
 }
 
 export class EnemyAnimState {
+    readonly enemy: Enemy;
+    facing = -1;
     prevX = 0;
     prevDepth = 0;
     speed = 0;
@@ -482,11 +484,18 @@ export class EnemyAnimState {
     hitJitterPhase = 0;
     idlePhase = 0;
 
-    constructor(e: Enemy, index: number) {
+    constructor(e: Enemy, index: number, playerX?: number) {
+        this.enemy = e;
         this.prevX = e.x;
         this.prevDepth = e.depth ?? 0;
         this.alive = e.alive;
+        this.facing = playerX !== undefined ? (playerX >= e.x ? 1 : -1) : -1;
         this.idlePhase = (index * 1.37) % 6.283;
+        // 若初始化时敌兵已处于死亡态（例如读档续玩城门守点），直接落稳在尸体终态，绝不重播受击倒地动画
+        if (!e.alive) {
+            this.deathTime = 1;
+            this.corpseLanded = true;
+        }
     }
 
     update(dt: number, e: Enemy, playerX: number, outCues: FootstepCue[]): void {
@@ -501,8 +510,11 @@ export class EnemyAnimState {
         this.prevX = e.x;
         this.prevDepth = depth;
 
-        if (e.alive && this.speed > 5) {
-            this.walkCycle = (this.walkCycle + dist / Math.max(36, e.h * 0.95)) % 1;
+        if (e.alive) {
+            this.facing = playerX >= e.x ? 1 : -1;
+            if (this.speed > 5) {
+                this.walkCycle = (this.walkCycle + dist / Math.max(36, e.h * 0.95)) % 1;
+            }
         }
 
         if (!e.alive) {
@@ -594,7 +606,7 @@ export class ActorAnimController {
         this.partner.reset(p.partner);
         this.enemies = [];
         for (let i = 0; i < p.enemies.length; i++) {
-            this.enemies.push(new EnemyAnimState(p.enemies[i], i));
+            this.enemies.push(new EnemyAnimState(p.enemies[i], i, p.player.x));
         }
         this.footstepCues = [];
         this.slideGhosts = [];
@@ -649,14 +661,38 @@ export class ActorAnimController {
     }
 
     updateEnemiesAndNpcs(dt: number, p: Play): void {
+        // 按 Enemy 对象引用增量同步动画状态：城门守点追加刷怪时完整保留已有敌兵与尸体的 deathTime/deathSlideX/facing，
+        // 避免刷新波次瞬间整表清空重建导致场上尸体起立重播受击倒地动画；同时可自动识别数组重建或撤场。
+        let needsSync = this.enemies.length !== p.enemies.length;
+        if (!needsSync) {
+            for (let i = 0; i < p.enemies.length; i++) {
+                if (this.enemies[i].enemy !== p.enemies[i]) {
+                    needsSync = true;
+                    break;
+                }
+            }
+        }
+        if (needsSync) {
+            const next: EnemyAnimState[] = [];
+            for (let i = 0; i < p.enemies.length; i++) {
+                const target = p.enemies[i];
+                let existing: EnemyAnimState | undefined;
+                if (i < this.enemies.length && this.enemies[i].enemy === target) {
+                    existing = this.enemies[i];
+                } else {
+                    for (let j = 0; j < this.enemies.length; j++) {
+                        if (this.enemies[j].enemy === target) {
+                            existing = this.enemies[j];
+                            break;
+                        }
+                    }
+                }
+                next.push(existing ?? new EnemyAnimState(target, i, p.player.x));
+            }
+            this.enemies = next;
+        }
         if (dt <= 0) {
             return;
-        }
-        if (this.enemies.length !== p.enemies.length) {
-            this.enemies = [];
-            for (let i = 0; i < p.enemies.length; i++) {
-                this.enemies.push(new EnemyAnimState(p.enemies[i], i));
-            }
         }
         for (let i = 0; i < p.enemies.length; i++) {
             this.enemies[i].update(dt, p.enemies[i], p.player.x, this.footstepCues);

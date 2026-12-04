@@ -1669,8 +1669,8 @@ function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDr
 		"fe05_porch_child", -- 1382
 		xiaomanX, -- 1382
 		xiaomanY, -- 1382
-		108 * s, -- 1382
-		148 * s, -- 1382
+		96 * s, -- 1382
+		131 * s, -- 1382
 		{facing = 1, opacity = 0.98, layer = 2} -- 1382
 	) -- 1382
 	if openK > 0.15 then -- 1382
@@ -2082,8 +2082,8 @@ function TowerEndingsPlugin.prototype.drawM03PixelRoomAndWindow(self, uiDraw, ui
 		"fe05_m03_room_child", -- 1676
 		groupX + 42 * s, -- 1676
 		groupY, -- 1676
-		86 * s, -- 1676
-		116 * s, -- 1676
+		78 * s, -- 1676
+		106 * s, -- 1676
 		{facing = 1, opacity = 0.92, layer = 1} -- 1676
 	) -- 1676
 	return false -- 1679

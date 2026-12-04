@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +38,19 @@ TRANSITION_PHASES = 8
 TRANSITION_LEVELS = 12
 SLIDE_FRAMES = 64
 SLIDE_SIZE = (300, 198)
+
+# 统一解剖基准参考高度（像素），与 Script/watch/fe/assets.ts 及 actors.ts 中的 refHeight 严格一一对应：
+# 同一角色所有姿态均按「站立基准高度 / 站立原画高度」的恒定像素密度烘焙，禁止把蹲伏/跪地帧拉满站立全高。
+SOLDIER_REF_H = 198
+CHILD_REF_H = 144
+CHILD_IN_DUO_H = round(SOLDIER_REF_H * (56.0 / 88.0))  # 126px，严格对齐 CHILD_H(56) / SOLDIER_H(88)
+ENEMY_GUN_REF_H = 192
+ENEMY_SHD_REF_H = 188
+ENEMY_BRK_REF_H = 192
+ENEMY_LDR_REF_H = 196
+SCAV_REF_H = 184
+DOG_REF_H = 80
+GUARD_REF_H = 190
 
 # 轻提中间调，确保暗黑明代夜色场景下衣褶、青布与肤色清晰可读（对齐 #43 / 48072a0）
 MIDTONES = [value + round(9 * value * (255 - value) / 16256) for value in range(256)] * 3
@@ -75,7 +89,7 @@ def trim_alpha(image: Image.Image) -> Image.Image:
     return cleaned.crop(bbox if bbox is not None else bounds)
 
 
-def finish_pixels(cel: Image.Image, step: float = 2.0, midtone_lift: bool = True) -> Image.Image:
+def finish_pixels(cel: Image.Image, step: float = 2.0, midtone_lift: bool = True, ground_snap: bool = False) -> Image.Image:
     grid_w = max(2, round(cel.width / step))
     grid_h = max(2, round(cel.height / step))
     sample = cel.resize((grid_w, grid_h), Image.Resampling.BOX)
@@ -85,7 +99,20 @@ def finish_pixels(cel: Image.Image, step: float = 2.0, midtone_lift: bool = True
         rgb = rgb.point(MIDTONES)
     rgb.putalpha(alpha)
     clean = Image.composite(rgb, Image.new("RGBA", (grid_w, grid_h)), alpha)
-    return clean.resize(cel.size, Image.Resampling.NEAREST)
+    out = clean.resize(cel.size, Image.Resampling.NEAREST)
+    if ground_snap:
+        bb = out.getchannel("A").getbbox()
+        if bb is not None and bb[3] < out.height:
+            grounded = Image.new("RGBA", out.size)
+            grounded.alpha_composite(out, (0, out.height - bb[3]))
+            return grounded
+    return out
+
+
+def trim_solid_bbox(im: Image.Image, thresh: int = 112) -> Image.Image:
+    mask = im.getchannel("A").point(lambda a: 255 if a >= thresh else 0)
+    bb = mask.getbbox()
+    return im.crop(bb) if bb is not None else im
 
 
 def cut_poly(
@@ -203,9 +230,17 @@ def solve_2bone_ik(
     return mid, end
 
 
-def ground_and_center(im: Image.Image, cel_size: tuple[int, int], foot_lift: int = 0) -> Image.Image:
+def ground_and_center(
+    im: Image.Image,
+    cel_size: tuple[int, int],
+    foot_lift: int = 0,
+    fit_scale: bool = True,
+) -> Image.Image:
     cw, ch = cel_size
-    if im.size != cel_size:
+    if fit_scale and im.size != cel_size:
+        ratio = min(cw / max(1, im.width), ch / max(1, im.height))
+        im = im.resize((max(2, int(round(im.width * ratio))), max(2, int(round(im.height * ratio)))), Image.Resampling.LANCZOS)
+    elif not fit_scale and (im.width > cw or im.height > ch):
         ratio = min(cw / max(1, im.width), ch / max(1, im.height))
         im = im.resize((max(2, int(round(im.width * ratio))), max(2, int(round(im.height * ratio)))), Image.Resampling.LANCZOS)
     mask = im.getchannel("A").point(lambda a: 255 if a >= 150 else 0)
@@ -526,8 +561,9 @@ def build_soldier_rig(run_img: Image.Image) -> ArticulatedRig:
     )
     # 腿长：upper ≈ 72.1, lower ≈ 48.3 -> 合计 120.4，加上 boot_height=36 -> 满伸展髋高=156
     # 取 hip_height=134，确保大步跨出 82px 时双腿都能充分伸展与自然屈膝！
+    # field=(308, 342) -> cel=(180, 200) 缩放率 0.5844/0.5848，与 soldier_idle(198/338=0.5858) 严格 1:1 等比。
     return ArticulatedRig(
-        field=(316, 344),
+        field=(308, 342),
         cel=(180, 200),
         hip_height=134.0,
         stride_len=82.0,
@@ -620,8 +656,9 @@ def build_child_rig(run_img: Image.Image) -> ArticulatedRig:
         cut_poly(run_img, boot_poly, 1.0),
     )
     # 小满腿长：upper ≈ 59.5, lower ≈ 43.7 -> 103.2 + boot(29) = 132 -> 取 hip_height=118, stride=64
+    # field=(314, 358) -> cel=(144, 164) 缩放率 0.4586/0.4581，与 child_idle(144/314=0.4586) 严格 1:1 等比。
     return ArticulatedRig(
-        field=(284, 330),
+        field=(314, 358),
         cel=(144, 164),
         hip_height=118.0,
         stride_len=64.0,
@@ -1020,9 +1057,9 @@ def build_child_crawl_6(crouch_img: Image.Image) -> list[Image.Image]:
         draw_rotated(canvas, arm_near, (166, 86), (ox + 166 - s * 14.0, oy + 86 - max(0.0, -c) * 5.0), -s * 0.16)
         draw_rotated(canvas, satchel, (96, 68), (ox + 96, oy + 68 + body_dy), math.sin(u * 2.0 * math.pi - 0.6) * 0.08)
 
-        scale = 144.0 / 315.0
+        scale = CHILD_REF_H / 314.0
         scaled = canvas.resize((max(4, round(field[0] * scale)), max(4, round(field[1] * scale))), Image.Resampling.LANCZOS)
-        frames.append(finish_pixels(ground_and_center(scaled, (144, 144)), step=2.0))
+        frames.append(finish_pixels(ground_and_center(scaled, (144, 144), fit_scale=False), step=2.0, ground_snap=True))
     return frames
 
 
@@ -1034,7 +1071,7 @@ def synth_biped_walk_4(
     waist_frac: float = 0.64, stride_px: float = 12.0, bob_px: float = 4.0,
     center_ratio: float | None = None,
 ) -> list[Image.Image]:
-    """腰线严格设在武器下方（waist_frac=0.64），避免长柄斧/鸟铳被重复裁切。"""
+    """腰线严格设在武器下方（waist_frac=0.64），避免长柄斧/鸟铳被重复裁切；全程保持 1:1 解剖尺度不缩水、脚底贴地。"""
     scale = target_h / max(1, base_im.height)
     nw = max(4, round(base_im.width * scale))
     nh = max(4, round(base_im.height * scale))
@@ -1049,15 +1086,15 @@ def synth_biped_walk_4(
     leg_right = lower.crop((max(0, mid_x - 6), 0, lw, lh))
 
     out_frames: list[Image.Image] = []
-    pad_w = nw + 44
-    pad_h = max(canvas_h, nh + 18)
+    pad_w = nw + 48
+    pad_h = max(canvas_h, nh + 24)
     for idx in range(4):
         u = idx / 4.0
         s = math.sin(u * 2.0 * math.pi)
         c = math.cos(u * 2.0 * math.pi)
         canvas = Image.new("RGBA", (pad_w, pad_h))
         ox = (pad_w - nw) // 2
-        by = pad_h - nh
+        by = pad_h - nh - 8
         bob = int(round(abs(c) * bob_px))
 
         l_rot = leg_left.rotate(-s * 14.0, resample=Image.Resampling.BICUBIC, expand=True)
@@ -1073,8 +1110,24 @@ def synth_biped_walk_4(
         canvas.alpha_composite(up_rot, (ox - (up_rot.width - upper.width) // 2,
                                         by - bob - (up_rot.height - upper.height) // 2))
 
-        cel = ground_and_center(canvas, (pad_w, canvas_h))
-        out_frames.append(finish_pixels(normalize_pose_cel(cel, target_h, center_ratio=center_ratio), step=2.0))
+        # 直接裁切有效像素并水平居中、脚底贴地，不经由 ground_and_center 缩小整图！
+        cropped = trim_solid_bbox(canvas, thresh=112)
+        if center_ratio is not None:
+            cx = cropped.width * center_ratio
+        else:
+            alpha_np = np.asarray(cropped.getchannel("A"), dtype=np.float32)
+            h_c, w_c = alpha_np.shape
+            band = alpha_np[int(h_c * 0.28):max(int(h_c * 0.28) + 1, int(h_c * 0.66)), :]
+            col_mass = band.sum(axis=0)
+            tot = float(col_mass.sum())
+            cx = float((np.arange(w_c, dtype=np.float32) * col_mass).sum() / tot) if tot > 1e-3 else w_c * 0.5
+        half = int(math.ceil(max(cx, cropped.width - cx))) + 3
+        cw = max(16, half * 2)
+        ch = max(canvas_h, cropped.height)
+        out = Image.new("RGBA", (cw, ch))
+        px = max(0, min(cw - cropped.width, int(round(cw * 0.5 - cx))))
+        out.alpha_composite(cropped, (px, ch - cropped.height))
+        out_frames.append(finish_pixels(out, step=2.0, ground_snap=True))
     return out_frames
 
 
@@ -1084,37 +1137,39 @@ def synth_collapse_frames(hit_im: Image.Image, target_h: int, canvas_h: int) -> 
     frames: list[Image.Image] = []
     for ang_deg, drop_ratio in ((28.0, 0.86), (62.0, 0.56)):
         rot = im.rotate(ang_deg, resample=Image.Resampling.BICUBIC, expand=True)
+        # 旋转后先裁掉四角透明空区再压低重心并严格贴底，杜绝倒地帧悬空 22..40px！
+        rot = trim_solid_bbox(rot, thresh=112)
         sh = max(8, round(rot.height * (0.94 if drop_ratio > 0.7 else 0.88)))
         rot = rot.resize((rot.width, sh), Image.Resampling.LANCZOS)
         cw = max(rot.width + 12, 160)
-        canvas = Image.new("RGBA", (cw, canvas_h))
-        canvas.alpha_composite(rot, ((cw - rot.width) // 2, max(0, canvas_h - rot.height)))
-        frames.append(finish_pixels(canvas, step=2.0))
+        ch = max(canvas_h, rot.height)
+        canvas = Image.new("RGBA", (cw, ch))
+        canvas.alpha_composite(rot, ((cw - rot.width) // 2, ch - rot.height))
+        frames.append(finish_pixels(canvas, step=2.0, ground_snap=True))
     return frames
 
 
-def synth_dog_gallop_6(dog_ext: Image.Image, dog_gath: Image.Image, target_h: int = 88, canvas_h: int = 92) -> list[Image.Image]:
-    s1 = target_h / max(1, dog_ext.height)
-    s2 = target_h / max(1, dog_gath.height)
-    ext = dog_ext.resize((round(dog_ext.width * s1), round(dog_ext.height * s1)), Image.Resampling.LANCZOS)
-    gath = dog_gath.resize((round(dog_gath.width * s2), round(dog_gath.height * s2)), Image.Resampling.LANCZOS)
+def synth_dog_gallop_6(dog_ext: Image.Image, dog_gath: Image.Image, scale: float, canvas_h: int = 92) -> list[Image.Image]:
+    ext = dog_ext.resize((max(4, round(dog_ext.width * scale)), max(4, round(dog_ext.height * scale))), Image.Resampling.LANCZOS)
+    gath = dog_gath.resize((max(4, round(dog_gath.width * scale)), max(4, round(dog_gath.height * scale))), Image.Resampling.LANCZOS)
     specs = [
-        (gath, -7.0, 1, 0.94),
+        (gath, -7.0, 1, 0.96),
         (gath, 9.0, 3, 1.00),
-        (ext, 6.0, 7, 1.07),
-        (ext, -2.0, 8, 1.10),
-        (ext, -10.0, 3, 1.02),
-        (gath, -4.0, 0, 0.96),
+        (ext, 6.0, 6, 1.05),
+        (ext, -2.0, 6, 1.07),
+        (ext, -10.0, 2, 1.01),
+        (gath, -4.0, 0, 0.97),
     ]
     out: list[Image.Image] = []
     for base, pitch, lift, sx in specs:
         w2 = max(8, round(base.width * sx))
         h2 = max(8, round(base.height / math.sqrt(sx)))
-        rot = base.resize((w2, h2), Image.Resampling.LANCZOS).rotate(pitch, resample=Image.Resampling.BICUBIC, expand=True)
+        rot = trim_solid_bbox(base.resize((w2, h2), Image.Resampling.LANCZOS).rotate(pitch, resample=Image.Resampling.BICUBIC, expand=True), thresh=112)
         cw = max(rot.width + 10, 148)
-        canvas = Image.new("RGBA", (cw, canvas_h))
-        canvas.alpha_composite(rot, ((cw - rot.width) // 2, max(0, canvas_h - rot.height - lift)))
-        out.append(finish_pixels(canvas, step=2.0))
+        ch = max(canvas_h, rot.height + lift)
+        canvas = Image.new("RGBA", (cw, ch))
+        canvas.alpha_composite(rot, ((cw - rot.width) // 2, ch - rot.height - lift))
+        out.append(finish_pixels(canvas, step=2.0, ground_snap=(lift == 0)))
     return out
 
 
@@ -1191,7 +1246,10 @@ def main() -> None:
     sources.update(zip(("soldier_fire_run", "soldier_fire_run_step", "child_pull_step", "child_peek_alt"), ex_raw))
     slide_raw = [trim_alpha(c) for c in grid_alpha(CHAR_SRC / "zhoushu-slide.png", 2, 2)]
 
-    # 1. actors-hd.png
+    # 1. actors-hd.png（按站立原画高度计算恒定解剖像素密度，禁止把蹲伏/跪地/翻滚帧拉满站立全高）
+    zs_scale = SOLDIER_REF_H / max(1, sources["soldier_idle"].height)
+    xm_scale = CHILD_REF_H / max(1, sources["child_idle"].height)
+    hold_from_standalone = (CHAR_SRC / "zhoushu-hold.png").is_file()
     hd_cels: dict[str, Image.Image] = {}
     for key in (
         "soldier_idle", "soldier_run", "soldier_step", "soldier_roll",
@@ -1202,7 +1260,19 @@ def main() -> None:
         "child_aim", "child_throw", "child_knock", "child_offer",
         "soldier_fire_run", "soldier_fire_run_step", "child_pull_step",
     ):
-        target_h = 198 if key.startswith("soldier") else 144
+        if key in ("soldier_fire_run", "soldier_fire_run_step"):
+            # extra-poses 独立高分源图：与奔跑帧(183px)同人体比例，而非拉满站立198px
+            target_h = 184
+        elif key == "child_pull_step":
+            # extra-poses 独立高分源图：与 child_pull(128px)同人体比例
+            target_h = max(32, round(sources["child_pull"].height * xm_scale))
+        elif key == "soldier_hold" and hold_from_standalone:
+            # zhoushu-hold.png 双手高举过头（脚底至头盔顶占总高 90.2%，扎步态本体约 186px，双掌自然上延至 206px）
+            target_h = 206
+        elif key.startswith("soldier"):
+            target_h = max(32, round(sources[key].height * zs_scale))
+        else:
+            target_h = max(32, round(sources[key].height * xm_scale))
         center = 0.5 if key == "soldier_roll" else (0.34 if "fire" in key else None)
         hd_cels[key] = normalize_pose_cel(sources[key], target_h, center_ratio=center)
 
@@ -1212,7 +1282,7 @@ def main() -> None:
         slide_cels_hd.append(sc)
         hd_cels[f"soldier_slide_{idx}"] = sc
 
-    pack_clip_atlas("actors-hd", {k: finish_pixels(v, step=2.0) for k, v in hd_cels.items()}, max_w=2048)
+    pack_clip_atlas("actors-hd", {k: finish_pixels(v, step=2.0, ground_snap=True) for k, v in hd_cels.items()}, max_w=2048)
 
     if (CHAR_SRC / "duo-poses.png").is_file() and (ART / "actors_extra.clip").is_file():
         manifest = XML.parse(ART / "actors_extra.clip").getroot()
@@ -1262,23 +1332,24 @@ def main() -> None:
     def make_idle_breath(base_cel: Image.Image, sx: float, sy: float) -> Image.Image:
         nw = max(4, round(base_cel.width * sx))
         nh = max(4, round(base_cel.height * sy))
-        scaled = base_cel.resize((nw, nh), Image.Resampling.LANCZOS)
-        cw = max(base_cel.width + 6, nw + 4)
-        ch = max(base_cel.height + 4, nh + 4)
+        scaled = trim_solid_bbox(base_cel.resize((nw, nh), Image.Resampling.LANCZOS), thresh=112)
+        cw = max(base_cel.width + 6, scaled.width + 4)
+        ch = max(base_cel.height, scaled.height)
         cv = Image.new("RGBA", (cw, ch))
-        cv.alpha_composite(scaled, ((cw - nw) // 2, max(0, ch - nh)))
-        return finish_pixels(cv, step=2.0)
+        cv.alpha_composite(scaled, ((cw - scaled.width) // 2, ch - scaled.height))
+        return finish_pixels(cv, step=2.0, ground_snap=True)
 
     def make_recoil_cel(src: Image.Image, shift_x: int, tilt_deg: float) -> Image.Image:
-        rot = src.rotate(tilt_deg, resample=Image.Resampling.BICUBIC, expand=True)
-        cw = max(src.width + 18, rot.width + 8)
-        ch = max(src.height + 12, rot.height + 4)
+        rot = trim_solid_bbox(src.rotate(tilt_deg, resample=Image.Resampling.BICUBIC, expand=True), thresh=112)
+        cw = max(src.width + 18, rot.width + abs(shift_x) * 2 + 8)
+        ch = max(src.height, rot.height)
         cv = Image.new("RGBA", (cw, ch))
-        cv.alpha_composite(rot, ((cw - rot.width) // 2 + shift_x, max(0, ch - rot.height)))
-        return finish_pixels(cv, step=2.0)
+        px = max(0, min(cw - rot.width, (cw - rot.width) // 2 + shift_x))
+        cv.alpha_composite(rot, (px, ch - rot.height))
+        return finish_pixels(cv, step=2.0, ground_snap=True)
 
     zs_anim: dict[str, Image.Image] = {
-        "zs_idle_0": finish_pixels(hd_cels["soldier_idle"], step=2.0),
+        "zs_idle_0": finish_pixels(hd_cels["soldier_idle"], step=2.0, ground_snap=True),
         "zs_idle_1": make_idle_breath(hd_cels["soldier_idle"], 1.008, 0.992),
         "zs_idle_2": make_idle_breath(hd_cels["soldier_idle"], 1.016, 0.985),
         "zs_idle_3": make_idle_breath(hd_cels["soldier_idle"], 1.006, 0.994),
@@ -1351,7 +1422,7 @@ def main() -> None:
         zs_anim[k] = finish_pixels(render_rig_pose(zs_rig, pose), step=2.0)
 
     fire_base = hd_cels["soldier_fire"]
-    zs_anim["zs_fire_0"] = finish_pixels(fire_base, step=2.0)
+    zs_anim["zs_fire_0"] = finish_pixels(fire_base, step=2.0, ground_snap=True)
     zs_anim["zs_fire_1"] = make_recoil_cel(fire_base, -4, 4.2)
     zs_anim["zs_fire_2"] = make_recoil_cel(fire_base, -6, 2.4)
     zs_anim["zs_fire_3"] = make_recoil_cel(fire_base, -2, 0.6)
@@ -1362,16 +1433,16 @@ def main() -> None:
         zs_anim[f"zs_aim_lower_{idx}"] = finish_pixels(render_rig_pose(zs_rig, p_body), step=2.0)
     zs_anim.update(build_aim_arms_variants(sources["soldier_fire"]))
 
-    zs_anim["zs_cover_0"] = finish_pixels(hd_cels["soldier_cover"], step=2.0)
+    zs_anim["zs_cover_0"] = finish_pixels(hd_cels["soldier_cover"], step=2.0, ground_snap=True)
     zs_anim["zs_cover_1"] = make_idle_breath(hd_cels["soldier_cover"], 1.015, 0.980)
     zs_anim["zs_hit_0"] = make_recoil_cel(hd_cels["soldier_hit"], -5, 6.5)
-    zs_anim["zs_hit_1"] = finish_pixels(hd_cels["soldier_hit"], step=2.0)
-    zs_anim["zs_push_0"] = finish_pixels(hd_cels["soldier_push"], step=2.0)
+    zs_anim["zs_hit_1"] = finish_pixels(hd_cels["soldier_hit"], step=2.0, ground_snap=True)
+    zs_anim["zs_push_0"] = finish_pixels(hd_cels["soldier_push"], step=2.0, ground_snap=True)
     zs_anim["zs_push_1"] = make_idle_breath(hd_cels["soldier_push"], 1.02, 0.975)
-    zs_anim["zs_push_2"] = finish_pixels(hd_cels["soldier_push_step"], step=2.0)
+    zs_anim["zs_push_2"] = finish_pixels(hd_cels["soldier_push_step"], step=2.0, ground_snap=True)
     zs_anim["zs_push_3"] = make_idle_breath(hd_cels["soldier_push_step"], 1.02, 0.980)
     for i in range(4):
-        zs_anim[f"zs_slide_{i}"] = finish_pixels(slide_cels_hd[i], step=2.0)
+        zs_anim[f"zs_slide_{i}"] = finish_pixels(slide_cels_hd[i], step=2.0, ground_snap=True)
 
     pack_clip_atlas("actors_zhoushu_anim", zs_anim, max_w=2048)
 
@@ -1398,7 +1469,7 @@ def main() -> None:
     save_motion_grid("xiaoman-run-transition", xm_trans_96, xm_rig.cel, TRANSITION_PHASES)
 
     xm_anim: dict[str, Image.Image] = {
-        "xm_idle_0": finish_pixels(hd_cels["child_idle"], step=2.0),
+        "xm_idle_0": finish_pixels(hd_cels["child_idle"], step=2.0, ground_snap=True),
         "xm_idle_1": make_idle_breath(hd_cels["child_idle"], 1.010, 0.990),
         "xm_idle_2": make_idle_breath(hd_cels["child_idle"], 1.018, 0.982),
         "xm_idle_3": make_idle_breath(hd_cels["child_idle"], 1.008, 0.992),
@@ -1459,37 +1530,44 @@ def main() -> None:
     xm_anim["xm_peek_b"] = make_idle_breath(hd_cels["child_peek"], 1.016, 0.984)
     pack_clip_atlas("actors_xiaoman_anim", xm_anim, max_w=2048)
 
-    # 5. 兄妹合体全帧（actors_duo_anim）
+    # 5. 兄妹合体全帧（actors_duo_anim，统一对齐 SOLDIER_REF_H=198 像素密度）
     duo_frames: dict[str, Image.Image] = {}
+    duo_xm_scale = CHILD_IN_DUO_H / float(CHILD_REF_H)  # 126/144 = 0.875，使合体中小满严格为 56/88 身高比
 
     def compose_hand_in_hand(zs_im: Image.Image, xm_im: Image.Image, is_idle: bool = False) -> Image.Image:
-        """干净并排间距 + 真实青布补线袖口伸臂交握，彻底杜绝腿部重叠与浮空袖块。"""
+        """干净并排间距 + 真实青布补线袖口伸臂交握，按真实 56:88 身高比缩放小满。"""
         cw, ch = 264, 206
         cv = Image.new("RGBA", (cw, ch))
-        zx = 14 if not is_idle else 54
-        zy = ch - zs_im.height
-        xx = 128 if not is_idle else 132
-        xy = ch - xm_im.height
+        xm_scaled = xm_im.resize(
+            (max(4, round(xm_im.width * duo_xm_scale)), max(4, round(xm_im.height * duo_xm_scale))),
+            Image.Resampling.LANCZOS,
+        )
+        xm_scaled = trim_solid_bbox(xm_scaled, thresh=112)
+        zs_clean = trim_solid_bbox(zs_im, thresh=112)
+        zx = 18 if not is_idle else 58
+        zy = ch - zs_clean.height
+        xx = 136 if not is_idle else 142
+        xy = ch - xm_scaled.height
         # 先画牵手连接臂（从周戍右肩/前臂自然斜向下伸向小满左肩/小手）
         cd = ImageDraw.Draw(cv)
-        zs_sh = (zx + zs_im.width // 2 + 12, ch - 134)
-        xm_sh = (xx + xm_im.width // 2 - 10, ch - 94)
-        clasp = (int((zs_sh[0] + xm_sh[0]) * 0.52), ch - 90)
+        zs_sh = (zx + zs_clean.width // 2 + 12, ch - 132)
+        xm_sh = (xx + xm_scaled.width // 2 - 10, ch - 82)
+        clasp = (int((zs_sh[0] + xm_sh[0]) * 0.52), ch - 78)
         # 周戍靛青袖臂 + 青布补线袖口
         cd.line([zs_sh, clasp], fill=(44, 62, 68, 255), width=11)
         cd.line([zs_sh, clasp], fill=(66, 92, 98, 255), width=7)
         cuff_pt = (int(clasp[0] - 8), int(clasp[1] - 4))
         cd.line([cuff_pt, clasp], fill=(122, 152, 160, 255), width=6)  # 补线袖口亮边
         # 小满暖红袖臂向哥哥伸出
-        cd.line([xm_sh, clasp], fill=(138, 52, 42, 255), width=8)
-        cd.line([xm_sh, clasp], fill=(176, 74, 58, 255), width=5)
+        cd.line([xm_sh, clasp], fill=(138, 52, 42, 255), width=7)
+        cd.line([xm_sh, clasp], fill=(176, 74, 58, 255), width=4)
 
-        cv.alpha_composite(zs_im, (zx, zy))
-        cv.alpha_composite(xm_im, (xx, xy))
+        cv.alpha_composite(zs_clean, (zx, zy))
+        cv.alpha_composite(xm_scaled, (xx, xy))
         # 最前层点出交握双手暖肤色，视觉焦点清晰可读
         cd = ImageDraw.Draw(cv)
         cd.ellipse((clasp[0] - 6, clasp[1] - 4, clasp[0] + 7, clasp[1] + 6), fill=(218, 172, 140, 255), outline=(64, 42, 32, 255))
-        return finish_pixels(cv, step=2.0)
+        return finish_pixels(cv, step=2.0, ground_snap=True)
 
     duo_frames["duo_hand_idle_0"] = compose_hand_in_hand(hd_cels["soldier_idle"], hd_cels["child_idle"], is_idle=True)
     duo_frames["duo_hand_idle_1"] = compose_hand_in_hand(
@@ -1508,19 +1586,21 @@ def main() -> None:
             render_rig_pose(zs_rig, z_pose), render_rig_pose(xm_rig, x_pose), is_idle=False
         )
 
-    # 蹲背攀爬 4 帧 & 背负开火护耳 4 帧（统一 pixel finish + 稳定脚底）
+    # 蹲背攀爬 4 帧 & 背负开火护耳 4 帧（以站立背负总高 202..204px 为锚点，消除开火弯腰拉大 +15%~20%）
     duo_hand_mount_raw = [chroma_key_magenta(c) for c in split_grid_even(ANIM_V2_SRC / "duo_hand_mount_8f.jpg", 4, 2, inset=4)]
     duo_idle_fire_raw = [chroma_key_magenta(c) for c in split_grid_even(ANIM_V2_SRC / "duo_carry_idle_fire_8f.jpg", 4, 2, inset=4)]
-    duo_mount_scale = 208.0 / max(1, duo_hand_mount_raw[7].height)
-    duo_fire_scale = 208.0 / max(1, duo_idle_fire_raw[4].height)
+    duo_mount_scale = 204.0 / max(1, duo_hand_mount_raw[7].height)
+    duo_fire_scale = 202.0 / max(1, duo_idle_fire_raw[0].height)
     for i in range(4):
         m_im = duo_hand_mount_raw[4 + i]
         duo_frames[f"duo_mount_{i}"] = finish_pixels(
-            normalize_pose_cel(m_im, max(32, round(m_im.height * duo_mount_scale)), canvas_size=(192, 210)), step=2.0
+            normalize_pose_cel(m_im, max(32, round(m_im.height * duo_mount_scale)), canvas_size=(192, 210)),
+            step=2.0, ground_snap=True,
         )
         f_im = duo_idle_fire_raw[4 + i]
         duo_frames[f"duo_carry_fire_{i}"] = finish_pixels(
-            normalize_pose_cel(f_im, max(32, round(f_im.height * duo_fire_scale)), center_ratio=0.38, canvas_size=(224, 210)), step=2.0
+            normalize_pose_cel(f_im, max(32, round(f_im.height * duo_fire_scale)), center_ratio=0.38, canvas_size=(224, 210)),
+            step=2.0, ground_snap=True,
         )
 
     # 从 duo-poses.png 的背负待机帧（干净像素源！）精确抠出伏背小满（完全剔除周戍头盔与蓝灰铠甲！）
@@ -1582,7 +1662,7 @@ def main() -> None:
 
     pack_clip_atlas("actors_duo_anim", duo_frames, max_w=2048)
 
-    # 6. 敌兵、精英倭寇、拾荒者、猎犬、北塔守卒（actors_enemies_anim）
+    # 6. 敌兵、精英倭寇、拾荒者、猎犬、北塔守卒（actors_enemies_anim，同兵种严格共享单一解剖缩放率）
     gunner_raw = [chroma_key_magenta(c) for c in split_grid_even(ANIM_V2_SRC / "enemy_gunner_8f.jpg", 4, 2, inset=4)]
     elites_raw = [chroma_key_magenta(c) for c in split_grid_even(ANIM_V2_SRC / "enemy_elites_12f.jpg", 4, 3, inset=4)]
     scav_dog_raw = [chroma_key_magenta(c) for c in split_grid_even(ANIM_V2_SRC / "scavenger_dog_8f.jpg", 4, 2, inset=4)]
@@ -1591,73 +1671,138 @@ def main() -> None:
     enemy_frames: dict[str, Image.Image] = {}
 
     def pack_norm(im: Image.Image, target_h: int, center_ratio: float | None = None) -> Image.Image:
-        return finish_pixels(normalize_pose_cel(im, target_h, center_ratio=center_ratio), step=2.0)
+        return finish_pixels(normalize_pose_cel(im, target_h, center_ratio=center_ratio), step=2.0, ground_snap=True)
 
-    en_gun_idle = normalize_pose_cel(gunner_raw[0], 192)
-    enemy_frames["en_gun_idle_0"] = finish_pixels(en_gun_idle, step=2.0)
+    def scaled_h(im: Image.Image, scale: float) -> int:
+        return max(24, round(im.height * scale))
+
+    # 6a. 火器手（ENEMY_GUN_REF_H=192）
+    s_gun = ENEMY_GUN_REF_H / max(1, gunner_raw[0].height)
+    en_gun_idle = normalize_pose_cel(gunner_raw[0], scaled_h(gunner_raw[0], s_gun))
+    enemy_frames["en_gun_idle_0"] = finish_pixels(en_gun_idle, step=2.0, ground_snap=True)
     enemy_frames["en_gun_idle_1"] = make_idle_breath(en_gun_idle, 1.008, 0.992)
-    for i, wf in enumerate(synth_biped_walk_4(gunner_raw[2], 192, 196, waist_frac=0.66, stride_px=13.0)):
+    for i, wf in enumerate(synth_biped_walk_4(gunner_raw[2], scaled_h(gunner_raw[2], s_gun), ENEMY_GUN_REF_H, waist_frac=0.66, stride_px=13.0)):
         enemy_frames[f"en_gun_walk_{i}"] = wf
-    enemy_frames["en_gun_aim"] = pack_norm(gunner_raw[4], 192, center_ratio=0.36)
-    enemy_frames["en_gun_fire"] = pack_norm(gunner_raw[5], 192, center_ratio=0.38)
-    enemy_frames["en_gun_hit"] = pack_norm(gunner_raw[6], 192)
-    for i, ff in enumerate(synth_collapse_frames(gunner_raw[6], 192, 196)):
+    enemy_frames["en_gun_aim"] = pack_norm(gunner_raw[4], scaled_h(gunner_raw[4], s_gun), center_ratio=0.36)
+    enemy_frames["en_gun_fire"] = pack_norm(gunner_raw[5], scaled_h(gunner_raw[5], s_gun), center_ratio=0.38)
+    enemy_frames["en_gun_hit"] = pack_norm(gunner_raw[6], scaled_h(gunner_raw[6], s_gun))
+    for i, ff in enumerate(synth_collapse_frames(gunner_raw[6], scaled_h(gunner_raw[6], s_gun), ENEMY_GUN_REF_H)):
         enemy_frames[f"en_gun_fall_{i}"] = ff
-    enemy_frames["en_gun_down"] = finish_pixels(normalize_pose_cel(gunner_raw[7], 76, canvas_size=(180, 196)), step=2.0)
+    enemy_frames["en_gun_down"] = finish_pixels(
+        normalize_pose_cel(gunner_raw[7], scaled_h(gunner_raw[7], s_gun), canvas_size=(180, ENEMY_GUN_REF_H)),
+        step=2.0, ground_snap=True,
+    )
 
-    enemy_frames["en_shd_idle"] = pack_norm(elites_raw[0], 188)
-    for i, wf in enumerate(synth_biped_walk_4(elites_raw[1], 188, 196, waist_frac=0.65, stride_px=12.0)):
+    # 6b. 持盾手（ENEMY_SHD_REF_H=188）
+    s_shd = ENEMY_SHD_REF_H / max(1, elites_raw[0].height)
+    en_shd_idle_cel = normalize_pose_cel(elites_raw[0], scaled_h(elites_raw[0], s_shd))
+    enemy_frames["en_shd_idle"] = finish_pixels(en_shd_idle_cel, step=2.0, ground_snap=True)
+    for i, wf in enumerate(synth_biped_walk_4(elites_raw[1], scaled_h(elites_raw[1], s_shd), ENEMY_SHD_REF_H, waist_frac=0.65, stride_px=12.0)):
         enemy_frames[f"en_shd_walk_{i}"] = wf
-    enemy_frames["en_shd_bash"] = pack_norm(elites_raw[2], 188)
-    enemy_frames["en_shd_bash_antic"] = make_recoil_cel(normalize_pose_cel(elites_raw[0], 188), -4, 5.0)
-    enemy_frames["en_shd_hit"] = pack_norm(elites_raw[3], 188)
-    for i, ff in enumerate(synth_collapse_frames(elites_raw[3], 188, 196)):
+    enemy_frames["en_shd_bash"] = pack_norm(elites_raw[2], scaled_h(elites_raw[2], s_shd))
+    enemy_frames["en_shd_bash_antic"] = make_recoil_cel(en_shd_idle_cel, -4, 5.0)
+    enemy_frames["en_shd_hit"] = pack_norm(elites_raw[3], scaled_h(elites_raw[3], s_shd))
+    for i, ff in enumerate(synth_collapse_frames(elites_raw[3], scaled_h(elites_raw[3], s_shd), ENEMY_SHD_REF_H)):
         enemy_frames[f"en_shd_fall_{i}"] = ff
 
-    # 破障斧手：腰线取 0.68 严格位于横持战斧下方，彻底杜绝斧柄重影！
-    for i, wf in enumerate(synth_biped_walk_4(elites_raw[4], 192, 200, waist_frac=0.68, stride_px=14.0)):
+    # 6c. 破障斧手（ENEMY_BRK_REF_H=192；腰线取 0.68 严格位于横持战斧下方，举斧 windup 自然伸出头顶而不压小本体）
+    s_brk = ENEMY_BRK_REF_H / max(1, elites_raw[4].height)
+    for i, wf in enumerate(synth_biped_walk_4(elites_raw[4], scaled_h(elites_raw[4], s_brk), ENEMY_BRK_REF_H, waist_frac=0.68, stride_px=14.0)):
         enemy_frames[f"en_brk_walk_{i}"] = wf
     enemy_frames["en_brk_walk"] = enemy_frames["en_brk_walk_0"]
-    enemy_frames["en_brk_windup"] = pack_norm(elites_raw[5], 196)
-    enemy_frames["en_brk_windup_peak"] = make_recoil_cel(normalize_pose_cel(elites_raw[5], 196), -5, 8.0)
-    enemy_frames["en_brk_cleave"] = pack_norm(elites_raw[6], 192, center_ratio=0.42)
-    enemy_frames["en_brk_recover"] = make_recoil_cel(normalize_pose_cel(elites_raw[6], 192, center_ratio=0.42), 4, -5.0)
-    enemy_frames["en_brk_hit"] = pack_norm(elites_raw[7], 192)
-    for i, ff in enumerate(synth_collapse_frames(elites_raw[7], 192, 200)):
+    en_brk_windup_cel = normalize_pose_cel(elites_raw[5], scaled_h(elites_raw[5], s_brk))
+    enemy_frames["en_brk_windup"] = finish_pixels(en_brk_windup_cel, step=2.0, ground_snap=True)
+    enemy_frames["en_brk_windup_peak"] = make_recoil_cel(en_brk_windup_cel, -5, 8.0)
+    en_brk_cleave_cel = normalize_pose_cel(elites_raw[6], scaled_h(elites_raw[6], s_brk), center_ratio=0.42)
+    enemy_frames["en_brk_cleave"] = finish_pixels(en_brk_cleave_cel, step=2.0, ground_snap=True)
+    enemy_frames["en_brk_recover"] = make_recoil_cel(en_brk_cleave_cel, 4, -5.0)
+    enemy_frames["en_brk_hit"] = pack_norm(elites_raw[7], scaled_h(elites_raw[7], s_brk))
+    for i, ff in enumerate(synth_collapse_frames(elites_raw[7], scaled_h(elites_raw[7], s_brk), ENEMY_BRK_REF_H)):
         enemy_frames[f"en_brk_fall_{i}"] = ff
 
-    enemy_frames["en_ldr_idle"] = pack_norm(elites_raw[8], 196)
-    for i, wf in enumerate(synth_biped_walk_4(elites_raw[9], 196, 200, waist_frac=0.65, stride_px=13.0)):
+    # 6d. 朱缨头领（ENEMY_LDR_REF_H=196）
+    s_ldr = ENEMY_LDR_REF_H / max(1, elites_raw[8].height)
+    enemy_frames["en_ldr_idle"] = pack_norm(elites_raw[8], scaled_h(elites_raw[8], s_ldr))
+    for i, wf in enumerate(synth_biped_walk_4(elites_raw[9], scaled_h(elites_raw[9], s_ldr), ENEMY_LDR_REF_H, waist_frac=0.65, stride_px=13.0)):
         enemy_frames[f"en_ldr_walk_{i}"] = wf
     enemy_frames["en_ldr_walk"] = enemy_frames["en_ldr_walk_0"]
-    enemy_frames["en_ldr_aim"] = pack_norm(elites_raw[10], 196, center_ratio=0.38)
-    enemy_frames["en_ldr_fire"] = make_recoil_cel(normalize_pose_cel(elites_raw[10], 196, center_ratio=0.38), -4, 4.5)
-    enemy_frames["en_ldr_hit"] = pack_norm(elites_raw[11], 196)
-    for i, ff in enumerate(synth_collapse_frames(elites_raw[11], 196, 200)):
+    en_ldr_aim_cel = normalize_pose_cel(elites_raw[10], scaled_h(elites_raw[10], s_ldr), center_ratio=0.38)
+    enemy_frames["en_ldr_aim"] = finish_pixels(en_ldr_aim_cel, step=2.0, ground_snap=True)
+    enemy_frames["en_ldr_fire"] = make_recoil_cel(en_ldr_aim_cel, -4, 4.5)
+    enemy_frames["en_ldr_hit"] = pack_norm(elites_raw[11], scaled_h(elites_raw[11], s_ldr))
+    for i, ff in enumerate(synth_collapse_frames(elites_raw[11], scaled_h(elites_raw[11], s_ldr), ENEMY_LDR_REF_H)):
         enemy_frames[f"en_ldr_fall_{i}"] = ff
 
-    for i, wf in enumerate(synth_biped_walk_4(scav_dog_raw[0], 184, 190, waist_frac=0.60, stride_px=11.0)):
+    # 6e. 拾荒者（SCAV_REF_H=184）
+    s_scav = SCAV_REF_H / max(1, scav_dog_raw[2].height)
+    for i, wf in enumerate(synth_biped_walk_4(scav_dog_raw[0], scaled_h(scav_dog_raw[0], s_scav), SCAV_REF_H, waist_frac=0.60, stride_px=11.0)):
         enemy_frames[f"scav_walk_{i}"] = wf
-    enemy_frames["scav_turn"] = pack_norm(scav_dog_raw[2], 184)
-    for i, rf in enumerate(synth_biped_walk_4(scav_dog_raw[3], 184, 190, waist_frac=0.58, stride_px=16.0, bob_px=6.0)):
+    enemy_frames["scav_turn"] = pack_norm(scav_dog_raw[2], scaled_h(scav_dog_raw[2], s_scav))
+    for i, rf in enumerate(synth_biped_walk_4(scav_dog_raw[3], scaled_h(scav_dog_raw[3], s_scav), SCAV_REF_H, waist_frac=0.58, stride_px=16.0, bob_px=6.0)):
         enemy_frames[f"scav_run_{i}"] = rf
     enemy_frames["scav_run"] = enemy_frames["scav_run_0"]
 
-    for i, wf in enumerate(synth_biped_walk_4(scav_dog_raw[4], 88, 92, waist_frac=0.52, stride_px=8.0, bob_px=2.5)):
+    # 6f. 猎犬（DOG_REF_H=80，步行/警觉/飞奔严格共用同一解剖缩放率，消除警觉骤然变大）
+    s_dog = DOG_REF_H / max(1, scav_dog_raw[4].height)
+    for i, wf in enumerate(synth_biped_walk_4(scav_dog_raw[4], scaled_h(scav_dog_raw[4], s_dog), DOG_REF_H, waist_frac=0.52, stride_px=8.0, bob_px=2.5)):
         enemy_frames[f"dog_walk_{i}"] = wf
     enemy_frames["dog_walk"] = enemy_frames["dog_walk_0"]
-    enemy_frames["dog_alert"] = pack_norm(scav_dog_raw[5], 88)
-    for i, df in enumerate(synth_dog_gallop_6(scav_dog_raw[6], scav_dog_raw[7], 88, 92)):
+    enemy_frames["dog_alert"] = pack_norm(scav_dog_raw[5], scaled_h(scav_dog_raw[5], s_dog))
+    for i, df in enumerate(synth_dog_gallop_6(scav_dog_raw[6], scav_dog_raw[7], s_dog, canvas_h=92)):
         enemy_frames[f"dog_run_{i}"] = df
 
+    # 6g. 北塔守卒（GUARD_REF_H=190）
+    s_grd = GUARD_REF_H / max(1, guard_raw[0].height)
     for i in range(4):
-        enemy_frames[f"guard_lantern_{i}"] = pack_norm(guard_raw[i], 190, center_ratio=0.38)
-        enemy_frames[f"guard_write_{i}"] = pack_norm(guard_raw[4 + i], 190, center_ratio=0.44)
+        enemy_frames[f"guard_lantern_{i}"] = pack_norm(guard_raw[i], scaled_h(guard_raw[i], s_grd), center_ratio=0.38)
+        enemy_frames[f"guard_write_{i}"] = pack_norm(guard_raw[4 + i], scaled_h(guard_raw[4 + i], s_grd), center_ratio=0.44)
 
     pack_clip_atlas("actors_enemies_anim", enemy_frames, max_w=2048)
 
-    # 7. 更新 QA 检查拼图
-    qa_dir = ROOT / ".build" / "character-motion" / "qa_sheets"
+    # 7. 比例与贴地硬性自检（防止蹲伏膨胀、行走缩水、倒地浮空回归）
+    def content_metrics(im: Image.Image) -> tuple[int, int]:
+        bb = im.getchannel("A").point(lambda a: 255 if a > 16 else 0).getbbox()
+        if bb is None:
+            return 0, im.height
+        return bb[3] - bb[1], im.height - bb[3]
+
+    grounded_checks: list[tuple[str, Image.Image]] = [
+        *((f"actors-hd/{k}", finish_pixels(v, step=2.0, ground_snap=True)) for k, v in hd_cels.items()),
+        *((f"actors_zhoushu_anim/{k}", v) for k, v in zs_anim.items() if not k.startswith(("zs_jump_0", "zs_jump_1", "zs_jump_2", "zs_aim_arms"))),
+        *((f"actors_xiaoman_anim/{k}", v) for k, v in xm_anim.items() if not k.startswith(("xm_jump_0", "xm_jump_1", "xm_jump_2"))),
+        *((f"actors_duo_anim/{k}", v) for k, v in duo_frames.items()),
+        *((f"actors_enemies_anim/{k}", v) for k, v in enemy_frames.items() if not k.startswith("dog_run_")),
+    ]
+    qa_errors: list[str] = []
+    for label, im in grounded_checks:
+        _, bot_pad = content_metrics(im)
+        if bot_pad > 2:
+            qa_errors.append(f"接地偏移超限: {label} bottom_pad={bot_pad}px")
+
+    # 校验关键姿态像素高与原画解剖比例一致（±5%）
+    ratio_checks = [
+        ("zs_cover_0", zs_anim["zs_cover_0"], SOLDIER_REF_H * sources["soldier_cover"].height / sources["soldier_idle"].height),
+        ("zs_push_0", zs_anim["zs_push_0"], SOLDIER_REF_H * sources["soldier_push"].height / sources["soldier_idle"].height),
+        ("xm_crawl_0", xm_anim["xm_crawl_0"], CHILD_REF_H * sources["child_crouch"].height / sources["child_idle"].height),
+        ("xm_fear_b", xm_anim["xm_fear_b"], CHILD_REF_H * sources["child_fear"].height / sources["child_idle"].height),
+        ("xm_peek_b", xm_anim["xm_peek_b"], CHILD_REF_H * sources["child_peek"].height / sources["child_idle"].height),
+        ("en_gun_walk_0", enemy_frames["en_gun_walk_0"], ENEMY_GUN_REF_H * gunner_raw[2].height / gunner_raw[0].height),
+        ("en_shd_walk_0", enemy_frames["en_shd_walk_0"], ENEMY_SHD_REF_H * elites_raw[1].height / elites_raw[0].height),
+        ("en_brk_walk_0", enemy_frames["en_brk_walk_0"], ENEMY_BRK_REF_H),
+        ("en_ldr_walk_0", enemy_frames["en_ldr_walk_0"], ENEMY_LDR_REF_H * elites_raw[9].height / elites_raw[8].height),
+        ("dog_alert", enemy_frames["dog_alert"], DOG_REF_H * scav_dog_raw[5].height / scav_dog_raw[4].height),
+    ]
+    for label, im, expected_h in ratio_checks:
+        actual_h, _ = content_metrics(im)
+        err = abs(actual_h - expected_h) / max(1.0, expected_h)
+        if err > 0.06:
+            qa_errors.append(f"比例偏差超限: {label} actual={actual_h}px expected={expected_h:.1f}px ({err * 100:.1f}%)")
+    if qa_errors:
+        raise RuntimeError("图集比例/贴地自检失败:\n  " + "\n  ".join(qa_errors))
+
+    # 8. 更新 QA 检查拼图（优先输出到 BUILD_SCRATCH_ROOT，不污染源码工作区）
+    scratch_root = os.environ.get("BUILD_SCRATCH_ROOT")
+    qa_dir = (Path(scratch_root) / "2026gamejam" / "qa_sheets") if scratch_root else (ROOT / ".build" / "character-motion" / "qa_sheets")
     qa_dir.mkdir(parents=True, exist_ok=True)
 
     def save_strip(name: str, ims: list[Image.Image], bg=(26, 30, 38, 255)) -> None:

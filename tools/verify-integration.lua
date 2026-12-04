@@ -317,6 +317,140 @@ do
         and cueCount("combat:shot_enemy") == 2 and cueCount("combat:gate_failed") == 1)
 end
 
+-- Issue #1 regression: crouching, crawling and fear poses keep constant anatomical scale.
+do
+    local keys = new(Input)
+    local street = new(play.Play, rooms.STREET_ROOM)
+    street.player.onGround = true
+    street.player.vx = 0
+    fe:bindPlay(street, 1280, 720)
+    fe.screen = "play"
+    fe:renderPlay(play.STEP, street, keys, 1280, 720)
+    local idle = fe.worldArt.visibleLastFrame["actor_soldier:assets/art/actors-hd.clip|soldier_idle"]
+    check("soldier standing idle renders before cover crouch", idle ~= nil and idle.visible)
+    local idleScaleY = math.abs(idle.scaleY)
+    local idleVisualH = idle.height * idleScaleY
+
+    street.coverHug = true
+    fe:renderPlay(play.STEP, street, keys, 1280, 720)
+    local cover = fe.worldArt.visibleLastFrame["actor_soldier:assets/art/actors_zhoushu_anim.clip|zs_cover_0"]
+        or fe.worldArt.visibleLastFrame["actor_soldier:assets/art/actors_zhoushu_anim.clip|zs_cover_1"]
+    check("soldier cover crouch renders at standing pixel scale without inflating",
+        cover ~= nil and cover.visible
+        and math.abs(math.abs(cover.scaleY) - idleScaleY) / idleScaleY < 0.03
+        and (cover.height * math.abs(cover.scaleY)) / idleVisualH > 0.68
+        and (cover.height * math.abs(cover.scaleY)) / idleVisualH < 0.78)
+
+    street.coverHug = false
+    street.escort.fear = 2
+    street.escort.state = "frozen"
+    fe.actors.animTime = 0.01
+    fe:renderPlay(0, street, keys, 1280, 720)
+    local fearA = fe.worldArt.visibleLastFrame["actor_child:assets/art/actors-hd.clip|child_fear"]
+    fe.actors.animTime = 0.20
+    fe:renderPlay(0, street, keys, 1280, 720)
+    local fearB = fe.worldArt.visibleLastFrame["actor_child:assets/art/actors_xiaoman_anim.clip|xm_fear_b"]
+    check("child fear alternation keeps identical scale and height",
+        fearA ~= nil and fearB ~= nil
+        and math.abs(math.abs(fearA.scaleY) - math.abs(fearB.scaleY)) / math.abs(fearA.scaleY) < 0.01
+        and math.abs(fearA.height * math.abs(fearA.scaleY) - fearB.height * math.abs(fearB.scaleY))
+            / (fearA.height * math.abs(fearA.scaleY)) < 0.02)
+
+    local village = new(play.Play, rooms.VILLAGE_ROOM)
+    village.player.onGround = true
+    village.player.vx = 0
+    fe:bindPlay(village, 1280, 720)
+    fe.screen = "play"
+    fe:renderPlay(play.STEP, village, keys, 1280, 720)
+    local childIdle = fe.worldArt.visibleLastFrame["actor_child:assets/art/actors-hd.clip|child_idle"]
+    check("child standing idle renders before crawl", childIdle ~= nil and childIdle.visible)
+    local childScaleY = math.abs(childIdle.scaleY)
+    village.player.crouch = true
+    village.player.h = 34
+    fe:renderPlay(play.STEP, village, keys, 1280, 720)
+    local crawl = fe.worldArt.visibleLastFrame["actor_child:assets/art/actors_xiaoman_anim.clip|xm_crawl_0"]
+    check("child crawl keeps standing reference scale instead of double-shrinking with crouch hitbox",
+        crawl ~= nil and crawl.visible
+        and math.abs(math.abs(crawl.scaleY) - childScaleY) / childScaleY < 0.02)
+end
+
+-- Issue #2 regression: spawning later gate waves must not flash, stand up, or flip lying corpses.
+do
+    local gate = new(play.Play, rooms.GATE_ROOM)
+    local keys = new(Input)
+    gate.phase, gate.gateTick, gate.gateSpawned = "gate-hold", 0, 0
+    gate.enemies = {}
+    gate.invulnT = 9999
+    gate.player.x = gate.ox + gate.room.story.gate.winchX
+    gate.partner.x = gate.room.story.gate.waitX
+    fe:bindPlay(gate, 1280, 720)
+    fe.screen = "play"
+
+    local function renderTick()
+        gate:update(play.STEP, keys)
+        fe:renderPlay(play.STEP, gate, keys, 1280, 720)
+    end
+
+    renderTick()
+    check("gate wave 1 spawns on first hold tick", #gate.enemies == 1)
+    gate.enemies[1].alive = false
+    for _ = 1, 28 do renderTick() end
+
+    local downKey = "actor_enemy_0:assets/art/actors_enemies_anim.clip|en_gun_down"
+    local hitKey = "actor_enemy_0:assets/art/actors_enemies_anim.clip|en_gun_hit"
+    local fall0Key = "actor_enemy_0:assets/art/actors_enemies_anim.clip|en_gun_fall_0"
+    local fall1Key = "actor_enemy_0:assets/art/actors_enemies_anim.clip|en_gun_fall_1"
+    local settledSprite = fe.worldArt.visibleLastFrame[downKey]
+    local es0 = fe.actors.anim.enemies[1]
+    check("dead gate wave-1 enemy settles flat on ground",
+        settledSprite ~= nil and settledSprite.visible
+        and es0 ~= nil and es0.deathTime > 0.30 and es0.corpseLanded
+        and math.abs(settledSprite.opacity - 0.78) < 0.02)
+    local prevDeathTime = es0.deathTime
+    local prevSlideX = es0.deathSlideX
+    local prevFacingSign = settledSprite.scaleX >= 0 and 1 or -1
+
+    -- Jump right up to wave-2 spawn mark (gateTick 540 -> 541 pushes enemy #2).
+    gate.gateTick = 540
+    local flashed = false
+    for _ = 1, 5 do
+        renderTick()
+        local vis = fe.worldArt.visibleLastFrame
+        local s = vis[downKey]
+        local cur = fe.actors.anim.enemies[1]
+        if s == nil or not s.visible or vis[hitKey] ~= nil or vis[fall0Key] ~= nil or vis[fall1Key] ~= nil
+            or math.abs(s.opacity - 0.78) >= 0.02
+            or cur ~= es0 or cur.deathTime < prevDeathTime or math.abs(cur.deathSlideX - prevSlideX) > 0.01 then
+            flashed = true
+        end
+        prevDeathTime = cur.deathTime
+    end
+    check("spawning gate wave 2 preserves wave-1 corpse without flashing or replaying death",
+        #gate.enemies == 2 and not flashed)
+
+    -- Crossing past the corpse must keep its death-time facing locked.
+    gate.player.x = gate.enemies[1].x + 120
+    fe:renderPlay(play.STEP, gate, keys, 1280, 720)
+    local afterCross = fe.worldArt.visibleLastFrame[downKey]
+    check("crossing over a corpse does not flip its horizontal facing",
+        afterCross ~= nil and ((afterCross.scaleX >= 0 and 1 or -1) == prevFacingSign))
+
+    -- Binding a freshly restored play containing an already-dead enemy renders it settled immediately.
+    local restored = new(play.Play, rooms.GATE_ROOM)
+    restored.phase, restored.gateTick, restored.gateSpawned = "gate-hold", 600, 2
+    restored.enemies = {
+        {x = restored.ox + 620, y = 0, w = 26, h = 84, alive = false, hitT = 0, warnT = 0, fireCd = 90},
+        {x = restored.ox + 682, y = 0, w = 26, h = 84, alive = true, hitT = 0, warnT = 0, fireCd = 135},
+    }
+    fe:bindPlay(restored, 1280, 720)
+    fe:renderPlay(play.STEP, restored, keys, 1280, 720)
+    local restoredCorpse = fe.worldArt.visibleLastFrame[downKey]
+    check("restored dead enemy renders flat immediately without replaying hit or fall",
+        restoredCorpse ~= nil and restoredCorpse.visible
+        and fe.worldArt.visibleLastFrame[hitKey] == nil
+        and fe.actors.anim.enemies[1].deathTime >= 1)
+end
+
 -- The presentation adapter consumes queued events once and sees migrated room changes.
 local adapter = new(Adapter)
 p = new(play.Play, rooms.TOWER_ROOM)

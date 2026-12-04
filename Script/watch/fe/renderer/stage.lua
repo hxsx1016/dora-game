@@ -9,6 +9,8 @@ local Rect = ____Dora.Rect -- 3
 local Vec2 = ____Dora.Vec2 -- 3
 local ____depth = require("Script.watch.depth") -- 5
 local LANE_DEPTH = ____depth.LANE_DEPTH -- 5
+local ____assets = require("Script.watch.fe.assets") -- 8
+local GUARD_REF_H = ____assets.GUARD_REF_H -- 8
 local ____occlusion = require("Script.watch.fe.occlusion") -- 9
 local depthOrder = ____occlusion.depthOrder -- 9
 local occlusionTint = ____occlusion.occlusionTint -- 9
@@ -1926,54 +1928,46 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 					anchorX = 0.5, -- 1062
 					anchorY = 0, -- 1063
 					preserveAspect = true, -- 1064
-					facing = -1, -- 1065
-					opacity = 0.96, -- 1066
-					layer = 3 -- 1067
-				} -- 1067
-			) then -- 1067
-				fgDraw:drawRect( -- 1069
-					Rect( -- 1069
-						guardX - cam:len(11), -- 1069
-						groundY, -- 1069
-						cam:len(22), -- 1069
-						cam:len(68) -- 1069
-					), -- 1069
-					Color(34, 42, 54, 240) -- 1069
-				) -- 1069
-				fgDraw:drawCircle( -- 1070
-					Vec2( -- 1070
-						guardX, -- 1070
-						groundY + cam:len(76) -- 1070
+					refHeight = GUARD_REF_H, -- 1065
+					facing = -1, -- 1066
+					opacity = 0.96, -- 1067
+					layer = 3 -- 1068
+				} -- 1068
+			) then -- 1068
+				fgDraw:drawRect( -- 1070
+					Rect( -- 1070
+						guardX - cam:len(11), -- 1070
+						groundY, -- 1070
+						cam:len(22), -- 1070
+						cam:len(68) -- 1070
 					), -- 1070
-					cam:len(9.5), -- 1070
-					Color(42, 50, 62, 245) -- 1070
+					Color(34, 42, 54, 240) -- 1070
 				) -- 1070
-			end -- 1070
-			if not assets:tryPlace( -- 1070
-				"prop_table", -- 1073
-				"tower_guard_desk", -- 1073
-				deskCx, -- 1073
-				groundY, -- 1073
-				deskW * 1.06, -- 1073
-				deskH * 1.04, -- 1073
-				{ -- 1073
-					color = Color(214, 188, 158, 255), -- 1074
-					opacity = 0.98, -- 1075
-					layer = 4 -- 1076
-				} -- 1076
-			) then -- 1076
-				fgDraw:drawRect( -- 1078
-					Rect( -- 1078
-						deskCx - deskW * 0.5, -- 1078
-						groundY, -- 1078
-						cam:len(6), -- 1078
-						deskH -- 1078
-					), -- 1078
-					Color(78, 52, 34, 255) -- 1078
-				) -- 1078
+				fgDraw:drawCircle( -- 1071
+					Vec2( -- 1071
+						guardX, -- 1071
+						groundY + cam:len(76) -- 1071
+					), -- 1071
+					cam:len(9.5), -- 1071
+					Color(42, 50, 62, 245) -- 1071
+				) -- 1071
+			end -- 1071
+			if not assets:tryPlace( -- 1071
+				"prop_table", -- 1074
+				"tower_guard_desk", -- 1074
+				deskCx, -- 1074
+				groundY, -- 1074
+				deskW * 1.06, -- 1074
+				deskH * 1.04, -- 1074
+				{ -- 1074
+					color = Color(214, 188, 158, 255), -- 1075
+					opacity = 0.98, -- 1076
+					layer = 4 -- 1077
+				} -- 1077
+			) then -- 1077
 				fgDraw:drawRect( -- 1079
 					Rect( -- 1079
-						deskCx + deskW * 0.5 - cam:len(6), -- 1079
+						deskCx - deskW * 0.5, -- 1079
 						groundY, -- 1079
 						cam:len(6), -- 1079
 						deskH -- 1079
@@ -1982,207 +1976,216 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 				) -- 1079
 				fgDraw:drawRect( -- 1080
 					Rect( -- 1080
-						deskCx - deskW * 0.52, -- 1080
-						deskTop - cam:len(6), -- 1080
-						deskW * 1.04, -- 1080
-						cam:len(8) -- 1080
+						deskCx + deskW * 0.5 - cam:len(6), -- 1080
+						groundY, -- 1080
+						cam:len(6), -- 1080
+						deskH -- 1080
 					), -- 1080
-					Color(108, 74, 46, 255), -- 1080
-					1, -- 1080
-					Color(148, 108, 68, 220) -- 1080
+					Color(78, 52, 34, 255) -- 1080
 				) -- 1080
-			end -- 1080
-			fgDraw:drawRect( -- 1083
-				Rect( -- 1083
-					deskCx + cam:len(4), -- 1083
-					deskTop + cam:len(1), -- 1083
-					cam:len(22), -- 1083
-					cam:len(4.5) -- 1083
-				), -- 1083
-				Color(232, 222, 198, 245) -- 1083
-			) -- 1083
-			if writing then -- 1083
-				assets:tryPlace( -- 1085
-					"prop_lantern", -- 1085
-					"tower_desk_lamp", -- 1085
-					deskCx + cam:len(34), -- 1085
-					deskTop + cam:len(10), -- 1085
-					cam:len(14), -- 1085
-					cam:len(20), -- 1085
-					{layer = 5} -- 1085
-				) -- 1085
-				fillRadialGlow( -- 1086
-					fgGlow, -- 1086
+				fgDraw:drawRect( -- 1081
+					Rect( -- 1081
+						deskCx - deskW * 0.52, -- 1081
+						deskTop - cam:len(6), -- 1081
+						deskW * 1.04, -- 1081
+						cam:len(8) -- 1081
+					), -- 1081
+					Color(108, 74, 46, 255), -- 1081
+					1, -- 1081
+					Color(148, 108, 68, 220) -- 1081
+				) -- 1081
+			end -- 1081
+			fgDraw:drawRect( -- 1084
+				Rect( -- 1084
+					deskCx + cam:len(4), -- 1084
+					deskTop + cam:len(1), -- 1084
+					cam:len(22), -- 1084
+					cam:len(4.5) -- 1084
+				), -- 1084
+				Color(232, 222, 198, 245) -- 1084
+			) -- 1084
+			if writing then -- 1084
+				assets:tryPlace( -- 1086
+					"prop_lantern", -- 1086
+					"tower_desk_lamp", -- 1086
 					deskCx + cam:len(34), -- 1086
-					deskTop + cam:len(12), -- 1086
-					cam:len(24), -- 1086
-					cam:len(22), -- 1086
-					Color( -- 1086
-						255, -- 1086
-						214, -- 1086
-						134, -- 1086
-						math.floor(88 * pulse + 0.5) -- 1086
-					), -- 1086
-					Color(255, 180, 86, 0), -- 1086
-					12 -- 1086
+					deskTop + cam:len(10), -- 1086
+					cam:len(14), -- 1086
+					cam:len(20), -- 1086
+					{layer = 5} -- 1086
 				) -- 1086
-			else -- 1086
-				fillRadialGlow( -- 1088
-					fgGlow, -- 1088
-					deskCx + cam:len(3), -- 1088
-					deskTop + cam:len(18), -- 1088
-					cam:len(30), -- 1088
-					cam:len(28), -- 1088
-					Color( -- 1088
-						255, -- 1088
-						214, -- 1088
-						134, -- 1088
-						math.floor(78 * pulse + 0.5) -- 1088
-					), -- 1088
-					Color(255, 180, 86, 0), -- 1088
-					12 -- 1088
-				) -- 1088
-			end -- 1088
-			if p.deskHold >= 12 or p.towerHanded then -- 1088
-				if not assets:tryPlacePath( -- 1088
-					"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 1092
-					"tower_desk_pouch", -- 1092
-					deskCx - cam:len(22), -- 1092
-					deskTop + cam:len(8), -- 1092
-					cam:len(18), -- 1092
-					cam:len(18), -- 1092
-					{anchorX = 0.5, anchorY = 0.5, smooth = true, layer = 5} -- 1092
-				) then -- 1092
-					fgDraw:drawRect( -- 1098
-						Rect( -- 1098
-							deskCx - cam:len(28), -- 1098
-							deskTop + cam:len(2), -- 1098
-							cam:len(14), -- 1098
-							cam:len(6) -- 1098
-						), -- 1098
-						Color(156, 62, 48, 245) -- 1098
-					) -- 1098
-				end -- 1098
-			end -- 1098
-			if writing then -- 1098
-				fgDraw:drawRect( -- 1102
-					Rect( -- 1102
-						deskCx - cam:len(6), -- 1102
-						deskTop + cam:len(2), -- 1102
-						cam:len(10), -- 1102
-						cam:len(3) -- 1102
-					), -- 1102
-					Color(236, 228, 206, 240) -- 1102
-				) -- 1102
-			end -- 1102
-		end -- 1102
-	end -- 1102
+				fillRadialGlow( -- 1087
+					fgGlow, -- 1087
+					deskCx + cam:len(34), -- 1087
+					deskTop + cam:len(12), -- 1087
+					cam:len(24), -- 1087
+					cam:len(22), -- 1087
+					Color( -- 1087
+						255, -- 1087
+						214, -- 1087
+						134, -- 1087
+						math.floor(88 * pulse + 0.5) -- 1087
+					), -- 1087
+					Color(255, 180, 86, 0), -- 1087
+					12 -- 1087
+				) -- 1087
+			else -- 1087
+				fillRadialGlow( -- 1089
+					fgGlow, -- 1089
+					deskCx + cam:len(3), -- 1089
+					deskTop + cam:len(18), -- 1089
+					cam:len(30), -- 1089
+					cam:len(28), -- 1089
+					Color( -- 1089
+						255, -- 1089
+						214, -- 1089
+						134, -- 1089
+						math.floor(78 * pulse + 0.5) -- 1089
+					), -- 1089
+					Color(255, 180, 86, 0), -- 1089
+					12 -- 1089
+				) -- 1089
+			end -- 1089
+			if p.deskHold >= 12 or p.towerHanded then -- 1089
+				if not assets:tryPlacePath( -- 1089
+					"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 1093
+					"tower_desk_pouch", -- 1093
+					deskCx - cam:len(22), -- 1093
+					deskTop + cam:len(8), -- 1093
+					cam:len(18), -- 1093
+					cam:len(18), -- 1093
+					{anchorX = 0.5, anchorY = 0.5, smooth = true, layer = 5} -- 1093
+				) then -- 1093
+					fgDraw:drawRect( -- 1099
+						Rect( -- 1099
+							deskCx - cam:len(28), -- 1099
+							deskTop + cam:len(2), -- 1099
+							cam:len(14), -- 1099
+							cam:len(6) -- 1099
+						), -- 1099
+						Color(156, 62, 48, 245) -- 1099
+					) -- 1099
+				end -- 1099
+			end -- 1099
+			if writing then -- 1099
+				fgDraw:drawRect( -- 1103
+					Rect( -- 1103
+						deskCx - cam:len(6), -- 1103
+						deskTop + cam:len(2), -- 1103
+						cam:len(10), -- 1103
+						cam:len(3) -- 1103
+					), -- 1103
+					Color(236, 228, 206, 240) -- 1103
+				) -- 1103
+			end -- 1103
+		end -- 1103
+	end -- 1103
 end -- 967
-function StageRenderer.prototype.drawGrassCluster(self, fgDraw, fgGlow, x0, y0, sw, sh, playerX, centerWorldX, time) -- 1108
-	local blades = math.max( -- 1115
-		12, -- 1115
-		math.floor(sw / 8) -- 1115
-	) -- 1115
-	local nearPlayer = math.abs(playerX - centerWorldX) < 62 -- 1116
-	local k = 0 -- 1117
-	do -- 1117
-		k = 0 -- 1118
-		while k < blades do -- 1118
-			local t = (k + 0.5) / blades -- 1119
-			local bx = x0 + sw * t -- 1120
-			local hRatio = 0.78 + 0.52 * hash01(k * 17.3 + x0 * 0.01) -- 1121
-			local bh = sh * hRatio * 1.95 -- 1122
-			local sway = math.sin(time * 2.1 + k * 0.8) * 6 + (nearPlayer and (t < 0.5 and -9 or 9) or 0) -- 1123
-			local col = k & 1 == 0 and Color(20, 58, 54, 235) or Color(34, 88, 76, 240) -- 1124
-			fgDraw:drawPolygon( -- 1125
-				{ -- 1125
-					Vec2(bx - 7, y0), -- 1126
-					Vec2(bx + 7, y0), -- 1127
-					Vec2(bx + sway, y0 + bh) -- 1128
-				}, -- 1128
-				col -- 1129
-			) -- 1129
-			k = k + 1 -- 1118
-		end -- 1118
-	end -- 1118
-	if nearPlayer then -- 1118
-		fgGlow:drawSegment( -- 1132
-			Vec2(x0, y0 + 2), -- 1132
-			Vec2(x0 + sw, y0 + 2), -- 1132
-			2, -- 1132
-			toColor(PALETTE.emerald, 145) -- 1132
-		) -- 1132
-	end -- 1132
-end -- 1108
-function StageRenderer.prototype.drawArch(self, draw, assets, p, cam) -- 1136
-	local a = p.room.arch -- 1142
-	if p.room.key ~= "outside" or a.h <= 0 or a.x1 <= a.x0 then -- 1142
-		return -- 1144
-	end -- 1144
-	local x0 = cam:sx(a.x0) -- 1146
-	local x1 = cam:sx(a.x1) -- 1147
-	local y0 = cam:sy(a.y) -- 1148
-	local y1 = cam:sy(a.y + a.h) -- 1149
-	local cx = (x0 + x1) * 0.5 -- 1150
-	local aw = x1 - x0 -- 1151
-	local ah = y1 - y0 -- 1152
-	draw:drawRect( -- 1153
-		Rect( -- 1153
-			x0, -- 1153
-			y0, -- 1153
-			aw, -- 1153
-			ah + cam:len(8) -- 1153
-		), -- 1153
-		Color(13, 15, 20, 242) -- 1153
-	) -- 1153
-	if not assets:tryPlace( -- 1153
-		"fe_outside_arch", -- 1154
-		"outside_arch_vault", -- 1154
-		cx, -- 1154
-		y0, -- 1154
-		aw + cam:len(24), -- 1154
-		ah + cam:len(22), -- 1154
-		{layer = 2} -- 1154
-	) then -- 1154
-		draw:drawRect( -- 1155
-			Rect( -- 1155
-				x0 - cam:len(7), -- 1155
-				y0, -- 1155
-				cam:len(7), -- 1155
-				ah -- 1155
-			), -- 1155
-			Color(62, 63, 67, 255) -- 1155
-		) -- 1155
+function StageRenderer.prototype.drawGrassCluster(self, fgDraw, fgGlow, x0, y0, sw, sh, playerX, centerWorldX, time) -- 1109
+	local blades = math.max( -- 1116
+		12, -- 1116
+		math.floor(sw / 8) -- 1116
+	) -- 1116
+	local nearPlayer = math.abs(playerX - centerWorldX) < 62 -- 1117
+	local k = 0 -- 1118
+	do -- 1118
+		k = 0 -- 1119
+		while k < blades do -- 1119
+			local t = (k + 0.5) / blades -- 1120
+			local bx = x0 + sw * t -- 1121
+			local hRatio = 0.78 + 0.52 * hash01(k * 17.3 + x0 * 0.01) -- 1122
+			local bh = sh * hRatio * 1.95 -- 1123
+			local sway = math.sin(time * 2.1 + k * 0.8) * 6 + (nearPlayer and (t < 0.5 and -9 or 9) or 0) -- 1124
+			local col = k & 1 == 0 and Color(20, 58, 54, 235) or Color(34, 88, 76, 240) -- 1125
+			fgDraw:drawPolygon( -- 1126
+				{ -- 1126
+					Vec2(bx - 7, y0), -- 1127
+					Vec2(bx + 7, y0), -- 1128
+					Vec2(bx + sway, y0 + bh) -- 1129
+				}, -- 1129
+				col -- 1130
+			) -- 1130
+			k = k + 1 -- 1119
+		end -- 1119
+	end -- 1119
+	if nearPlayer then -- 1119
+		fgGlow:drawSegment( -- 1133
+			Vec2(x0, y0 + 2), -- 1133
+			Vec2(x0 + sw, y0 + 2), -- 1133
+			2, -- 1133
+			toColor(PALETTE.emerald, 145) -- 1133
+		) -- 1133
+	end -- 1133
+end -- 1109
+function StageRenderer.prototype.drawArch(self, draw, assets, p, cam) -- 1137
+	local a = p.room.arch -- 1143
+	if p.room.key ~= "outside" or a.h <= 0 or a.x1 <= a.x0 then -- 1143
+		return -- 1145
+	end -- 1145
+	local x0 = cam:sx(a.x0) -- 1147
+	local x1 = cam:sx(a.x1) -- 1148
+	local y0 = cam:sy(a.y) -- 1149
+	local y1 = cam:sy(a.y + a.h) -- 1150
+	local cx = (x0 + x1) * 0.5 -- 1151
+	local aw = x1 - x0 -- 1152
+	local ah = y1 - y0 -- 1153
+	draw:drawRect( -- 1154
+		Rect( -- 1154
+			x0, -- 1154
+			y0, -- 1154
+			aw, -- 1154
+			ah + cam:len(8) -- 1154
+		), -- 1154
+		Color(13, 15, 20, 242) -- 1154
+	) -- 1154
+	if not assets:tryPlace( -- 1154
+		"fe_outside_arch", -- 1155
+		"outside_arch_vault", -- 1155
+		cx, -- 1155
+		y0, -- 1155
+		aw + cam:len(24), -- 1155
+		ah + cam:len(22), -- 1155
+		{layer = 2} -- 1155
+	) then -- 1155
 		draw:drawRect( -- 1156
 			Rect( -- 1156
-				x1, -- 1156
+				x0 - cam:len(7), -- 1156
 				y0, -- 1156
 				cam:len(7), -- 1156
 				ah -- 1156
 			), -- 1156
-			Color(72, 72, 74, 255) -- 1156
+			Color(62, 63, 67, 255) -- 1156
 		) -- 1156
-	end -- 1156
-	local latch = p:cartLatchBounds() -- 1159
-	if latch ~= nil then -- 1159
-		local bx0 = cam:sx(latch.x) -- 1161
-		local bx1 = cam:sx(latch.x + latch.width) -- 1162
-		local deckY = cam:sy(p.room.cart.baseY) -- 1163
-		assets:tryPlace( -- 1164
-			"fe_pillar_wood", -- 1164
-			"outside_arch_bolt", -- 1164
-			(bx0 + bx1) * 0.5, -- 1164
-			y0 + 2, -- 1164
-			bx1 - bx0, -- 1164
-			ah - 2, -- 1164
-			{layer = 3} -- 1164
-		) -- 1164
-		draw:drawSegment( -- 1165
-			Vec2((bx0 + bx1) * 0.5, y1), -- 1165
-			Vec2((bx0 + bx1) * 0.5, deckY), -- 1165
-			2.4, -- 1165
-			Color(96, 102, 110, 220) -- 1165
+		draw:drawRect( -- 1157
+			Rect( -- 1157
+				x1, -- 1157
+				y0, -- 1157
+				cam:len(7), -- 1157
+				ah -- 1157
+			), -- 1157
+			Color(72, 72, 74, 255) -- 1157
+		) -- 1157
+	end -- 1157
+	local latch = p:cartLatchBounds() -- 1160
+	if latch ~= nil then -- 1160
+		local bx0 = cam:sx(latch.x) -- 1162
+		local bx1 = cam:sx(latch.x + latch.width) -- 1163
+		local deckY = cam:sy(p.room.cart.baseY) -- 1164
+		assets:tryPlace( -- 1165
+			"fe_pillar_wood", -- 1165
+			"outside_arch_bolt", -- 1165
+			(bx0 + bx1) * 0.5, -- 1165
+			y0 + 2, -- 1165
+			bx1 - bx0, -- 1165
+			ah - 2, -- 1165
+			{layer = 3} -- 1165
 		) -- 1165
-	end -- 1165
-end -- 1136
-return ____exports -- 1136
+		draw:drawSegment( -- 1166
+			Vec2((bx0 + bx1) * 0.5, y1), -- 1166
+			Vec2((bx0 + bx1) * 0.5, deckY), -- 1166
+			2.4, -- 1166
+			Color(96, 102, 110, 220) -- 1166
+		) -- 1166
+	end -- 1166
+end -- 1137
+return ____exports -- 1137
