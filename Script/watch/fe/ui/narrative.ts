@@ -15,6 +15,7 @@ import {
     MUTE_SFX_CAPTIONS,
     NEEDLE_NOTE_LINES,
     ScriptDialogueLine,
+    SpeakerId,
     dialogueById,
     dialogueTierOf,
     speakerIdOf,
@@ -27,6 +28,7 @@ import { getActiveTarget } from "Script/watch/target";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import {
     PALETTE,
+    RGBA,
     drawBlossomDot,
     drawHairline,
     drawLoneSeal,
@@ -39,6 +41,252 @@ import {
     toColor,
     visualTextWidth,
 } from "Script/watch/fe/theme";
+
+export function speakerAccentOf(sp: SpeakerId, urgent: boolean = false): RGBA {
+    if (urgent) return PALETTE.rouge;
+    if (sp === "zhoushu") return PALETTE.cyan;
+    if (sp === "xiaoman") return PALETTE.amber;
+    if (sp === "father") return PALETTE.amberDim;
+    if (sp === "mother") return PALETTE.rougeSoft;
+    if (sp === "raider") return PALETTE.rouge;
+    if (sp === "guard") return PALETTE.amberCore;
+    if (sp === "scavenger") return PALETTE.silkDim;
+    return PALETTE.silkLine;
+}
+
+export function speakerSealOf(sp: SpeakerId): string {
+    if (sp === "zhoushu") return "兄";
+    if (sp === "xiaoman") return "妹";
+    if (sp === "father") return "父";
+    if (sp === "mother") return "母";
+    if (sp === "raider") return "寇";
+    if (sp === "scavenger") return "民";
+    if (sp === "guard") return "卒";
+    return "记";
+}
+
+function speakerPortraitPath(sp: SpeakerId): { path: string; wScale: number; hScale: number; yOff: number; smooth: boolean } | undefined {
+    if (sp === "zhoushu") {
+        return { path: "assets/art/actors-hd.clip|soldier_idle", wScale: 0.44, hScale: 0.92, yOff: -2, smooth: false };
+    }
+    if (sp === "xiaoman") {
+        return { path: "assets/art/actors-hd.clip|child_idle", wScale: 0.42, hScale: 0.88, yOff: -2, smooth: false };
+    }
+    if (sp === "guard") {
+        return { path: "assets/art/sprites_fe.clip|tower_guard_lantern", wScale: 0.62, hScale: 0.88, yOff: -1, smooth: false };
+    }
+    if (sp === "raider") {
+        return { path: "assets/art/sprites.clip|enemy_idle", wScale: 0.56, hScale: 0.86, yOff: -1, smooth: false };
+    }
+    if (sp === "scavenger") {
+        return { path: "assets/art/sprites.clip|scavenger_idle", wScale: 0.36, hScale: 0.86, yOff: -1, smooth: false };
+    }
+    if (sp === "father") {
+        return { path: "assets/art/cutscene_story_parts.clip|prologue_father_hand", wScale: 0.86, hScale: 0.72, yOff: 0, smooth: true };
+    }
+    if (sp === "mother") {
+        return { path: "assets/art/cutscene_story_parts.clip|f01_mother_stitch", wScale: 0.86, hScale: 0.68, yOff: 0, smooth: true };
+    }
+    return undefined;
+}
+
+/** 绘制宋明水墨角色肖像小圆窗（供 A 级演出对白框与过场插件复用） */
+export function drawSpeakerPortrait(
+    uiDraw: DrawNode.Type,
+    uiInkDraw: DrawNode.Type,
+    uiGlow: DrawNode.Type | undefined,
+    art: AssetSlotHost,
+    texts: TextPool,
+    speaker: SpeakerId,
+    cx: number,
+    cy: number,
+    size: number,
+    alpha: number,
+    urgent: boolean,
+    slotPrefix: string,
+): void {
+    const a = Math.max(0, Math.min(1, alpha));
+    if (a <= 0.02) {
+        return;
+    }
+    const accent = speakerAccentOf(speaker, urgent);
+    const half = size * 0.5;
+    if (uiGlow !== undefined) {
+        fillRadialGlow(
+            uiGlow,
+            cx,
+            cy,
+            half * 1.45,
+            half * 1.35,
+            toColor(accent, Math.round(52 * a)),
+            toColor(accent, 0),
+            12,
+        );
+    }
+    // 暗墨方窗底 + 外重内细宋明双边框
+    uiDraw.drawRect(
+        Rect(cx - half, cy - half, size, size),
+        Color(10, 14, 22, Math.round(238 * a)),
+        1.2,
+        toColor(accent, Math.round(210 * a)),
+    );
+    uiInkDraw.drawRect(
+        Rect(cx - half + 3, cy - half + 3, size - 6, size - 6),
+        Color(0, 0, 0, 0),
+        0.65,
+        toColor(PALETTE.silkDim, Math.round(118 * a)),
+    );
+
+    const spriteSpec = speakerPortraitPath(speaker);
+    if (spriteSpec !== undefined) {
+        art.tryPlacePath(
+            spriteSpec.path,
+            slotPrefix + "_portrait_" + speaker,
+            cx,
+            cy + spriteSpec.yOff,
+            size * spriteSpec.wScale,
+            size * spriteSpec.hScale,
+            {
+                anchorX: 0.5,
+                anchorY: 0.5,
+                preserveAspect: true,
+                smooth: spriteSpec.smooth,
+                opacity: 0.96 * a,
+                layer: 4,
+            },
+        );
+    } else {
+        texts.put("md", speakerSealOf(speaker), cx, cy, toColor(accent), 0.5, 0.5, TextAlign.Center, 0, 0.92 * a, 0.08);
+    }
+
+    // 右下角极小角色印签（兄/妹/父/母/寇/民/卒）
+    const tagSize = 17;
+    const tx = cx + half - tagSize * 0.5 + 2;
+    const ty = cy - half + tagSize * 0.5 - 2;
+    uiInkDraw.drawRect(
+        Rect(tx - tagSize * 0.5, ty - tagSize * 0.5, tagSize, tagSize),
+        Color(12, 16, 24, Math.round(244 * a)),
+        0.9,
+        toColor(accent, Math.round(215 * a)),
+    );
+    texts.put("xs", speakerSealOf(speaker), tx, ty, toColor(urgent ? PALETTE.crimsonCore : accent), 0.5, 0.5, TextAlign.Center, 0, 0.98 * a, 0.06);
+}
+
+export interface CinematicDialogueOptions {
+    speaker: SpeakerId;
+    who: string;
+    text: string;
+    subText?: string;
+    subAlpha?: number;
+    urgent?: boolean;
+    alpha: number;
+    elapsed: number;
+    cx: number;
+    cy: number;
+    maxW: number;
+    slotPrefix: string;
+    pulsePhase?: number;
+}
+
+/** 绘制 A 级主线演出对白框（含左侧角色肖像窗、独立说话人名牌、21px 清晰正文与入场微弹） */
+export function drawCinematicDialoguePanel(
+    uiDraw: DrawNode.Type,
+    uiInkDraw: DrawNode.Type,
+    uiGlow: DrawNode.Type | undefined,
+    art: AssetSlotHost,
+    texts: TextPool,
+    opts: CinematicDialogueOptions,
+): void {
+    const enterK = Math.max(0, Math.min(1, opts.elapsed / 0.16));
+    const ease = 1 - (1 - enterK) * (1 - enterK);
+    const a = Math.max(0, Math.min(1, opts.alpha * (0.25 + 0.75 * ease)));
+    if (a <= 0.02 || opts.text === "") {
+        return;
+    }
+    const urgent = opts.urgent === true;
+    const accent = speakerAccentOf(opts.speaker, urgent);
+    const hasSub = opts.subText !== undefined && opts.subText !== "" && (opts.subAlpha ?? 1) > 0.02;
+    const portraitSize = 52;
+    const leftPad = 24;
+    const portraitGap = 18;
+    const rightPad = 28;
+    const reservedLeft = leftPad + portraitSize + portraitGap;
+
+    const mdW = visualTextWidth(opts.text, 21);
+    const smW = visualTextWidth(opts.text, 18);
+    const subW = hasSub ? visualTextWidth(opts.subText ?? "", 15) : 0;
+    const maxBodyAvail = Math.max(300, opts.maxW - reservedLeft - rightPad);
+    const useSmallBody = mdW > maxBodyAvail;
+    const bodyW = useSmallBody ? smW : mdW;
+    const panelW = Math.min(opts.maxW, Math.max(540, reservedLeft + Math.max(bodyW, subW) + rightPad));
+    const panelH = hasSub ? 88 : 74;
+    const lift = (1 - ease) * 8;
+    const cy = opts.cy - lift;
+    const leftX = opts.cx - panelW * 0.5;
+
+    // 柔边烟黛长幕 + 极细角色主色外框 + 上沿游丝
+    drawSilkVeil(uiDraw, art, opts.slotPrefix + "_veil", opts.cx, cy, panelW + 32, panelH + 8, urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.92 * a, 2);
+    uiInkDraw.drawRect(
+        Rect(leftX, cy - panelH * 0.5, panelW, panelH),
+        Color(10, 13, 21, Math.round(168 * a)),
+        1.0,
+        toColor(accent, Math.round((urgent ? 185 : 135) * a)),
+    );
+    drawHairline(uiInkDraw, art, opts.slotPrefix + "_top", opts.cx, cy + panelH * 0.5, panelW * 0.76, accent, (urgent ? 0.85 : 0.68) * a, true, 3);
+
+    // 左侧角色肖像圆/方窗
+    drawSpeakerPortrait(
+        uiDraw,
+        uiInkDraw,
+        uiGlow,
+        art,
+        texts,
+        opts.speaker,
+        leftX + leftPad + portraitSize * 0.5,
+        cy,
+        portraitSize,
+        a,
+        urgent,
+        opts.slotPrefix,
+    );
+
+    // 右侧独立名牌 + 细丝分隔 + 正文
+    const textX = leftX + reservedLeft;
+    const nameLabel = opts.who !== "" ? opts.who : "见闻 · 细察";
+    const nameY = hasSub ? cy + 25 : cy + 17;
+    const bodyY = hasSub ? cy + 1 : cy - 11;
+
+    texts.put("xs", nameLabel, textX, nameY, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 2.0, 0.96 * a, 0.08);
+    const nameW = visualTextWidth(nameLabel, 15) + 12;
+    const divX0 = textX + nameW;
+    const divX1 = leftX + panelW - rightPad;
+    if (divX1 > divX0 + 24) {
+        uiInkDraw.drawSegment(Vec2(divX0, nameY), Vec2(divX1, nameY), 0.7, toColor(accent, Math.round(92 * a)));
+    }
+
+    texts.put(
+        useSmallBody ? "sm" : "md",
+        opts.text,
+        textX,
+        bodyY,
+        toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
+        0,
+        0.5,
+        TextAlign.Left,
+        useSmallBody ? 0.8 : 1.0,
+        0.99 * a,
+        0.08,
+    );
+
+    if (hasSub) {
+        const sa = Math.max(0, Math.min(1, opts.subAlpha ?? 1)) * a;
+        texts.put("xs", opts.subText ?? "", textX, cy - 24, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
+    }
+
+    // 右下角呼吸微星（提示正在演播）
+    const pulse = 0.55 + 0.45 * Math.sin((opts.pulsePhase ?? opts.elapsed) * 3.8);
+    drawBlossomDot(uiInkDraw, art, opts.slotPrefix + "_dot", leftX + panelW - 16, cy - panelH * 0.5 + 14, 8, accent, 0.80 * pulse * a, 4);
+}
 
 export class NarrativeRenderer {
     /** 当前电影遮幅展开比例（0..1） */
@@ -66,17 +314,41 @@ export class NarrativeRenderer {
     private lastFlashSeen = "";
     private gateHoldCleared = false;
     private lastGatepathCarry = false;
+    private lastProloguePhase = "";
+    /** 跨房残句防吞标记：正常推进切房时保留正在播的最后一句，但一旦新房触发正式对白立即礼让 */
+    private isCarryOverLine = false;
+    /** P03 递针套后右上角轻柔保留手书预览的余留计时（秒） */
+    private notePeekT = 0;
+    /** 调试/验收读数：最近一帧对白呈现模式与世界跟随气泡坐标 */
+    private lastRenderMode: "none" | "bark" | "cinematic" = "none";
+    private lastBubbleX = 0;
+    private lastBubbleY = 0;
     /** 静音游玩方向性声效字幕（如 [两下轻敲] [砖地脆响]） */
     private muteCaption = "";
     private muteCaptionT = 0;
 
-    onEnterRoom(roomKey: string): void {
+    onEnterRoom(roomKey: string, preserveCarryOver: boolean = false): void {
+        const canCarry = preserveCarryOver
+            && this.activeLine !== undefined
+            && this.activeLine.id !== "D23"
+            && this.activeLineT > 0.25
+            && this.activeLineElapsed > 0.12
+            && roomKey !== "gate"
+            && roomKey !== "tower"
+            && roomKey !== "museum"
+            && roomKey !== "prologue";
         this.lastRoomKey = roomKey;
         this.bannerT = this.bannerMax;
         this.wipeT = 1.0;
-        this.activeLine = undefined;
-        this.activeLineT = 0;
-        this.activeLineElapsed = 0;
+        if (canCarry && this.activeLine !== undefined) {
+            this.activeLineT = Math.min(this.activeLineT, 2.2);
+            this.isCarryOverLine = true;
+        } else {
+            this.activeLine = undefined;
+            this.activeLineT = 0;
+            this.activeLineElapsed = 0;
+            this.isCarryOverLine = false;
+        }
         this.queuedLines = [];
         this.triggeredBeats = {};
         this.lastS2BoardOpen = false;
@@ -86,6 +358,9 @@ export class NarrativeRenderer {
         this.lastFlashSeen = "";
         this.gateHoldCleared = false;
         this.lastGatepathCarry = false;
+        this.lastProloguePhase = "";
+        this.notePeekT = 0;
+        this.lastRenderMode = "none";
         this.muteCaption = "";
         this.muteCaptionT = 0;
     }
@@ -94,6 +369,7 @@ export class NarrativeRenderer {
         this.activeLine = line;
         this.activeLineT = line !== undefined ? line.duration : 0;
         this.activeLineElapsed = 0;
+        this.isCarryOverLine = false;
         if (line !== undefined) {
             this.activeLineSeq += 1;
         }
@@ -111,12 +387,23 @@ export class NarrativeRenderer {
         };
     }
 
+    /** 供自动化测试核查 P1 呈现模式（bark/cinematic）、气泡屏幕锚点与手书留驻计时 */
+    getPresentationDebug(): { renderMode: string; bubbleX: number; bubbleY: number; notePeekT: number; isCarryOver: boolean } {
+        return {
+            renderMode: this.lastRenderMode,
+            bubbleX: this.lastBubbleX,
+            bubbleY: this.lastBubbleY,
+            notePeekT: this.notePeekT,
+            isCarryOver: this.isCarryOverLine,
+        };
+    }
+
     private triggerOnce(beatKey: string, lineIds: string[], replaceCurrent: boolean = false): void {
         if (this.triggeredBeats[beatKey]) {
             return;
         }
         this.triggeredBeats[beatKey] = true;
-        if (replaceCurrent) {
+        if (replaceCurrent || this.isCarryOverLine) {
             this.setActiveLine(undefined);
             this.queuedLines = [];
         }
@@ -524,6 +811,16 @@ export class NarrativeRenderer {
         if (p.room.key === "tower" && p.phase !== "tower-wait") {
             this.bannerT = 0;
         }
+        if (p.room.key === "prologue") {
+            if (this.lastProloguePhase === "prologue-give" && p.phase === "prologue-follow") {
+                // 递针套特写刚收尾时，在右上角轻柔保留 2.8s 手书预览，让玩家边走也能从容看清托孤原字
+                this.notePeekT = 2.8;
+            }
+            this.lastProloguePhase = p.phase;
+        }
+        if (this.notePeekT > 0) {
+            this.notePeekT = Math.max(0, this.notePeekT - dt);
+        }
         if (this.bannerT > 0) {
             this.bannerT = Math.max(0, this.bannerT - dt);
         }
@@ -569,10 +866,16 @@ export class NarrativeRenderer {
             this.drawTowerRegistryCard(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout);
         }
 
-        // 4. 分道渲染（P0 彻底解耦）：顶部极简目标指引条 + 专属剧情对白通道
+        // 4. 分道渲染（P0/P1）：可选发现微光 + 顶部目标指引条 + 专属双模态剧情对白（头顶跟随气泡 / A 级肖像演出框）+ 手书余留卡
         if (!p.paused && !showRegistry) {
+            if (cam !== undefined && this.letterbox < 0.35) {
+                this.drawDiscoveryMarkers(uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe);
+            }
             this.drawGuidanceStrip(uiDraw, uiInkDraw, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe);
             this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
+            if (this.notePeekT > 0 && p.room.key === "prologue" && p.phase === "prologue-follow") {
+                this.drawNeedleNotePeek(uiDraw, uiInkDraw, art, texts, w, h, safe);
+            }
         }
 
         // 5. 切场烟岚行书区域标题卡
@@ -593,8 +896,8 @@ export class NarrativeRenderer {
 
     /**
      * 过场插件接管画面（cutsceneHandled === true）时的专用剧本对白与静音声效字幕通道：
-     * - 只在当前过场阶段未由插件独占底部字幕时透出 activeLine（P01/P02/P03/G05/M03 尾声），
-     * - 绝不叠加常规战斗 HUD、章名横幅或按键教学，确保 Wave 2 对白（D01–D65）与过场视觉零互吞、零叠字。
+     * - 统一以 A 级肖像演出对白框渲染（含左侧角色肖像窗、名牌与清晰 21px 正文），
+     * - 绝不叠加常规战斗 HUD、章名横幅或按键教学，确保与过场视觉零互吞、零叠字。
      */
     drawCutsceneDialogue(
         uiDraw: DrawNode.Type,
@@ -605,6 +908,7 @@ export class NarrativeRenderer {
         w: number,
         h: number,
         safe: SafeInsets = ZERO_SAFE_INSETS,
+        uiGlow?: DrawNode.Type,
     ): void {
         if (p.paused) {
             return;
@@ -621,11 +925,11 @@ export class NarrativeRenderer {
             || (key === "tower" && p.phase === "tower-end" && p.storyRoute === "soldier" && p.phaseTick >= 200);
 
         const cx = w * 0.5;
-        const cy = (key === "gate" && p.phase === "gate-wait" ? 68 : 42) + safe.bottom * 0.5;
+        const cy = (key === "gate" && p.phase === "gate-wait" ? 78 : 54) + safe.bottom * 0.5;
 
         if (this.muteCaptionT > 0 && this.muteCaption !== "") {
             const capAlpha = Math.min(1, this.muteCaptionT * 2.5);
-            const capY = cy + 44;
+            const capY = cy + 52;
             drawSilkVeil(uiDraw, art, "cut_mute_veil", cx, capY, 172, 26, PALETTE.inkWarm, 0.76 * capAlpha, 0);
             texts.put("xs", this.muteCaption, cx, capY, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.94 * capAlpha, 0.08);
         }
@@ -633,30 +937,22 @@ export class NarrativeRenderer {
         if (!allowDialogue || this.activeLine === undefined) {
             return;
         }
-        const spoken = this.activeLine.who !== ""
-            ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
-            : this.activeLine.text;
-        const cue = this.activeLine.who === "周戍" ? "兄"
-            : (this.activeLine.who === "小满" ? "妹" : "");
-        const urgent = this.activeLine.urgent === true;
-        const hasCue = cue !== "";
-        const textW = visualTextWidth(spoken, 18);
-        const contentW = textW + (hasCue ? 48 : 0);
-        const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(500, contentW + 180));
-        const stripH = 50;
-
-        drawSilkVeil(uiDraw, art, "cut_sub_veil", cx, cy, stripW, stripH, urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.86, 2);
-        drawHairline(uiInkDraw, art, "cut_sub_top", cx, cy + 21, stripW * 0.72, urgent ? PALETTE.rouge : PALETTE.silkDim, urgent ? 0.72 : 0.52, true, 3);
-        if (hasCue) {
-            const startX = cx - contentW * 0.5;
-            const cueCol = urgent ? PALETTE.rouge : (p.childMode ? PALETTE.amber : PALETTE.cyan);
-            drawBlossomDot(uiInkDraw, art, "cut_cue_dot", startX + 6, cy - 1, 10, cueCol, 0.94, 4);
-            texts.put("xs", cue, startX + 24, cy - 1, toColor(urgent ? PALETTE.crimsonCore : cueCol), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
-            uiInkDraw.drawSegment(Vec2(startX + 38, cy - 8), Vec2(startX + 38, cy + 6), 0.75, toColor(PALETTE.silkDim, 115));
-            texts.put("sm", spoken, startX + 48, cy - 1, toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.9, 0.98, 0.08);
-        } else {
-            texts.put("sm", spoken, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
-        }
+        this.lastRenderMode = "cinematic";
+        const sp = speakerIdOf(this.activeLine);
+        const fadeOut = this.activeLineT < 0.18 ? Math.max(0.25, this.activeLineT / 0.18) : 1;
+        drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
+            speaker: sp,
+            who: this.activeLine.who,
+            text: this.activeLine.text,
+            urgent: this.activeLine.urgent === true,
+            alpha: fadeOut,
+            elapsed: this.activeLineElapsed,
+            cx,
+            cy,
+            maxW: w - 56 - safe.left - safe.right,
+            slotPrefix: "cut_dlg",
+            pulsePhase: this.time,
+        });
     }
 
     /** 过滤高频纯战斗反馈噪点（命中/打空/翻滚/敌兵波次），禁止占据指引条或剧情对白条 */
@@ -770,15 +1066,282 @@ export class NarrativeRenderer {
         }
     }
 
+    /** 解析说话人在当前房间的世界空间锚点（2D 像素与 3D 小满低模均通过 cam.worldToScreen 精准投影） */
+    private resolveSpeakerAnchor(p: Play, sp: SpeakerId): { x: number; y: number; depth: number } | undefined {
+        if (sp === "zhoushu") {
+            if (!p.childMode) {
+                return { x: p.player.x, y: p.player.y + p.player.h + 24, depth: p.player.depth };
+            }
+            if (p.partner.alive) {
+                return { x: p.partner.x, y: p.partner.y + p.partner.h + 24, depth: p.partner.depth };
+            }
+            return undefined;
+        }
+        if (sp === "xiaoman") {
+            if (p.childMode) {
+                return { x: p.player.x, y: p.player.y + p.player.h + 22, depth: p.player.depth };
+            }
+            if (p.carryOn) {
+                return {
+                    x: p.player.x - p.player.facing * 10,
+                    y: p.player.y + p.player.h + 30,
+                    depth: p.player.depth,
+                };
+            }
+            if (p.partner.alive) {
+                return { x: p.partner.x, y: p.partner.y + p.partner.h + 22, depth: p.partner.depth };
+            }
+            return { x: p.player.x, y: p.player.y + p.player.h + 24, depth: p.player.depth };
+        }
+        if (sp === "raider") {
+            let best: { x: number; y: number; depth: number } | undefined;
+            let bestDist = 1e9;
+            let i = 0;
+            for (i = 0; i < p.enemies.length; i++) {
+                const e = p.enemies[i];
+                if (e.alive) {
+                    const d = Math.abs(e.x - p.player.x);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = { x: e.x, y: e.y + e.h + 22, depth: e.depth ?? 0 };
+                    }
+                }
+            }
+            return best;
+        }
+        if (sp === "scavenger") {
+            const sx = p.scavX > 0 ? p.scavX : p.ox + 520;
+            return { x: sx, y: 84, depth: 0 };
+        }
+        if (sp === "guard" && p.room.key === "tower") {
+            const gx = p.phase === "tower-enter" ? p.ox + 490 : p.ox + 605;
+            return { x: gx, y: 112, depth: 0 };
+        }
+        return undefined;
+    }
+
     /**
-     * 通道 2（专属剧情对白通道）：
+     * P1 B 级行进间头顶跟随气泡（参考《SANABI》《Katana ZERO》）：
+     * - 气泡直接锚定在说话角色头顶上方，带尖角指向说话人，视线无需离开角色即可读清；
+     * - 自动钳制在安全可视区内，并在附近存在世界 [E] 胶囊时主动抬高，零叠字。
+     */
+    private drawBarkBubble(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        line: ScriptDialogueLine,
+        anchor: { x: number; y: number; depth: number },
+        cam: CameraDirector,
+        uiScale: number,
+        w: number,
+        h: number,
+        safe: SafeInsets,
+        worldPromptActive: boolean,
+    ): void {
+        const sp = speakerIdOf(line);
+        const urgent = line.urgent === true;
+        const accent = speakerAccentOf(sp, urgent);
+        const enterK = Math.max(0, Math.min(1, this.activeLineElapsed / 0.14));
+        const ease = 1 - (1 - enterK) * (1 - enterK);
+        const fadeOut = this.activeLineT < 0.18 ? Math.max(0.25, this.activeLineT / 0.18) : 1;
+        const alpha = (0.28 + 0.72 * ease) * fadeOut;
+
+        const pt = cam.worldToScreen(anchor.x, anchor.y, anchor.depth);
+        const scale = Math.max(0.25, uiScale);
+        const rawX = pt.x / scale;
+        const rawY = pt.y / scale + (worldPromptActive ? 42 : 0) + (1 - ease) * -6;
+
+        const nameLabel = line.who !== "" ? line.who : speakerSealOf(sp);
+        const nameW = visualTextWidth(nameLabel, 15);
+        const maxBubW = Math.min(w - 64 - safe.left - safe.right, 520);
+        const bodySmW = visualTextWidth(line.text, 18);
+        const useXs = nameW + bodySmW + 46 > maxBubW;
+        const bodyW = useXs ? visualTextWidth(line.text, 15) : bodySmW;
+        const bubW = Math.min(maxBubW, Math.max(180, nameW + bodyW + 48));
+        const bubH = 42;
+
+        const minX = bubW * 0.5 + 22 + safe.left;
+        const maxX = w - bubW * 0.5 - 22 - safe.right;
+        const bx = Math.max(minX, Math.min(maxX, rawX));
+        const minY = 98 + safe.bottom;
+        const maxY = h - 118 - safe.top;
+        const by = Math.max(minY, Math.min(maxY, rawY + bubH * 0.5 + 12));
+
+        this.lastRenderMode = "bark";
+        this.lastBubbleX = bx;
+        this.lastBubbleY = by;
+
+        const leftX = bx - bubW * 0.5;
+        const botY = by - bubH * 0.5;
+        const topY = by + bubH * 0.5;
+
+        // 气泡柔光 + 烟黛暗底 + 角色主色极细边框
+        fillRadialGlow(
+            uiGlow,
+            bx,
+            by,
+            bubW * 0.52,
+            bubH * 0.95,
+            toColor(accent, Math.round(32 * alpha)),
+            toColor(accent, 0),
+            10,
+        );
+        uiDraw.drawRect(
+            Rect(leftX, botY, bubW, bubH),
+            Color(10, 14, 22, Math.round(234 * alpha)),
+            1.15,
+            toColor(accent, Math.round((urgent ? 220 : 175) * alpha)),
+        );
+        drawHairline(uiInkDraw, art, "bark_top_line", bx, topY, bubW * 0.72, accent, 0.72 * alpha, false, 3);
+
+        // 指向说话人头顶的精致小三角尾标
+        const tipX = Math.max(leftX + 18, Math.min(leftX + bubW - 18, rawX));
+        uiDraw.drawPolygon(
+            [Vec2(tipX - 7, botY + 0.5), Vec2(tipX + 7, botY + 0.5), Vec2(tipX, botY - 8)],
+            Color(10, 14, 22, Math.round(234 * alpha)),
+            0.9,
+            toColor(accent, Math.round(175 * alpha)),
+        );
+
+        // 气泡内：角色名签 + 细竖隔 + 正文
+        const padX = 14;
+        const nameX = leftX + padX;
+        const divX = nameX + nameW + 9;
+        const textX = divX + 10;
+        texts.put("xs", nameLabel, nameX, by, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 0.8, 0.96 * alpha, 0.08);
+        uiInkDraw.drawSegment(Vec2(divX, by - 9), Vec2(divX, by + 9), 0.8, toColor(accent, Math.round(115 * alpha)));
+        texts.put(
+            useXs ? "xs" : "sm",
+            line.text,
+            textX,
+            by,
+            toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
+            0,
+            0.5,
+            TextAlign.Left,
+            useXs ? 0.5 : 0.7,
+            0.99 * alpha,
+            0.08,
+        );
+    }
+
+    /**
+     * P1 P03 递针套后右上角轻柔留驻的托孤手书微卡（不阻塞移动，让玩家边走也能完整读清手书原词）
+     */
+    private drawNeedleNotePeek(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        w: number,
+        h: number,
+        safe: SafeInsets,
+    ): void {
+        const fadeIn = Math.min(1, (2.8 - this.notePeekT) / 0.28);
+        const fadeOut = Math.min(1, this.notePeekT / 0.55);
+        const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
+        if (alpha <= 0.02) {
+            return;
+        }
+        const cardW = 276;
+        const cardH = 86;
+        const cx = w - cardW * 0.5 - 28 - safe.right;
+        const cy = h - 134 - safe.top;
+        const lx = cx - cardW * 0.5;
+        const by = cy - cardH * 0.5;
+
+        if (!art.tryPlace("ink_song_paper", "note_peek_paper", cx, cy, cardW, cardH, { opacity: 0.94 * alpha, layer: 1 })) {
+            uiDraw.drawRect(Rect(lx, by, cardW, cardH), toColor(PALETTE.xuanPaper, Math.round(240 * alpha)), 1.0, toColor(PALETTE.rouge, Math.round(145 * alpha)));
+        }
+        uiInkDraw.drawRect(Rect(lx + 6, by + 6, cardW - 12, cardH - 12), Color(0, 0, 0, 0), 0.8, toColor(PALETTE.rouge, Math.round(118 * alpha)));
+        art.tryPlacePath("assets/art/sprites_fe.clip|tower_pouch_note", "note_peek_pouch", lx + 34, cy, 42, 34, {
+            anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.95 * alpha, layer: 3,
+        });
+        const tx = lx + 64;
+        texts.put("xs", "针套折纸手书", tx, cy + 22, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.2, 0.90 * alpha, 0);
+        texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.6, 0.96 * alpha, 0);
+        texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 16, cy - 24, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.0, 0.88 * alpha, 0);
+    }
+
+    /**
+     * P1 可选环境发现点微光与轻提示（终结 6 处可选发现纯盲摸）
+     */
+    private drawDiscoveryMarkers(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        cam: CameraDirector,
+        uiScale: number,
+        assistHintsEnabled: boolean,
+        inputMode: InputMode,
+        gamepadLayout: GamepadLayout,
+        w: number,
+        h: number,
+        safe: SafeInsets,
+    ): void {
+        const key = p.room.key;
+        const ox = p.ox;
+        const px = p.player.x;
+        let target: { beat: string; wx: number; wy: number; label: string } | undefined;
+
+        if (key === "prologue" && p.phase === "prologue-follow") {
+            if (!this.triggeredBeats["opt_pinwheel"] && Math.abs(px - (ox + 125)) <= 165) {
+                target = { beat: "opt_pinwheel", wx: ox + 125, wy: 76, label: "纸风车" };
+            } else if (!this.triggeredBeats["p3_well"] && Math.abs(px - (ox + 485)) <= 150) {
+                target = { beat: "p3_well", wx: ox + 485, wy: 68, label: "红绳木桶" };
+            }
+        } else if (key === "s2-drygoods") {
+            if (this.lastS2BoardOpen && !this.triggeredBeats["opt_shadowdisc"] && Math.abs(px - (ox + 555)) <= 155) {
+                target = { beat: "opt_shadowdisc", wx: ox + 555, wy: 74, label: "影戏盘" };
+            } else if (!this.triggeredBeats["opt_needlebox"] && Math.abs(px - (ox + 1360)) <= 165) {
+                target = { beat: "opt_needlebox", wx: ox + 1360, wy: 72, label: "旧针线匣" };
+            }
+        } else if (key === "outside" && !this.triggeredBeats["opt_shell"] && Math.abs(px - (ox + 890)) <= 160) {
+            target = { beat: "opt_shell", wx: ox + 890, wy: 78, label: "贝壳风铃" };
+        } else if (key === "forest" && !this.triggeredBeats["opt_hollow"] && Math.abs(px - (ox + 350)) <= 145) {
+            target = { beat: "opt_hollow", wx: ox + 350, wy: 56, label: "老松树洞" };
+        } else if (key === "tower" && p.phase === "tower-wait" && !this.triggeredBeats["opt_lantern"] && Math.abs(px - (ox + 345)) <= 135) {
+            target = { beat: "opt_lantern", wx: ox + 345, wy: 74, label: "晓风旧灯" };
+        }
+
+        if (target === undefined) {
+            return;
+        }
+        const scale = Math.max(0.25, uiScale);
+        const pt = cam.worldToScreen(target.wx, target.wy, 0);
+        const sx = Math.max(72 + safe.left, Math.min(w - 72 - safe.right, pt.x / scale));
+        const sy = Math.max(96 + safe.bottom, Math.min(h - 110 - safe.top, pt.y / scale + Math.sin(this.time * 3.0) * 3));
+        const pulse = 0.65 + 0.35 * Math.sin(this.time * 4.0);
+
+        fillRadialGlow(uiGlow, sx, sy, 26, 26, Color(246, 208, 134, Math.round(74 * pulse)), Color(246, 208, 134, 0), 10);
+        drawBlossomDot(uiInkDraw, art, "disc_glint", sx, sy, 10, PALETTE.amberCore, 0.92 * pulse, 4);
+
+        const nearEnough = Math.abs(px - target.wx) <= 95;
+        if (nearEnough) {
+            const rawTag = assistHintsEnabled
+                ? (getActiveTarget().adaptWorldKeyTag("E", inputMode, gamepadLayout) + " 细看 · " + target.label)
+                : ("细看 · " + target.label);
+            const tw = visualTextWidth(rawTag, 15) + 28;
+            drawSilkVeil(uiDraw, art, "disc_tag_veil", sx, sy + 24, tw, 24, PALETTE.inkWash, 0.78, 1);
+            texts.put("xs", rawTag, sx, sy + 24, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.94, 0.08);
+        }
+    }
+
+    /**
+     * 通道 2（专属双模态剧情对白通道）：
      * - 100% 仅承载角色对白（activeLine）、静音方向声效字幕与城门数数台词；
-     * - 绝不混入操作教程与战斗闪字，彻底消除玩家的横幅盲症。
+     * - tier="bark" 且具备世界角色锚点时渲染为角色头顶跟随气泡（《SANABI》风格）；
+     * - tier="cinematic" 或无世界锚点时渲染为带角色肖像窗的 A 级演出对白框。
      */
     private drawDialogueStrip(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
-        _uiGlow: DrawNode.Type,
+        uiGlow: DrawNode.Type,
         art: AssetSlotHost,
         texts: TextPool,
         p: Play,
@@ -786,30 +1349,38 @@ export class NarrativeRenderer {
         h: number,
         inputMode: InputMode,
         safe: SafeInsets,
-        _cam?: CameraDirector,
-        _uiScale: number = 1,
-        _worldPromptActive: boolean = false,
+        cam?: CameraDirector,
+        uiScale: number = 1,
+        worldPromptActive: boolean = false,
     ): void {
+        this.lastRenderMode = "none";
         const cx = w * 0.5;
         const touchLift = inputMode === "touch" && this.letterbox <= 0.4 ? 22 : 0;
-        const cy = (this.letterbox > 0.4 ? 36 : 44) + touchLift + safe.bottom * 0.5;
+        const cy = (this.letterbox > 0.4 ? 46 : 54) + touchLift + safe.bottom * 0.5;
 
-        // 静音方向性声效微标（位于对白区正上方，不阻塞操作）
+        // 静音方向性声效微标（位于底区上方，不阻塞操作）
         if (this.muteCaptionT > 0 && this.muteCaption !== "") {
             const capAlpha = Math.min(1, this.muteCaptionT * 2.5);
-            const capY = cy + 44;
+            const capY = cy + 52;
             drawSilkVeil(uiDraw, art, "mute_sfx_veil", cx, capY, 172, 26, PALETTE.inkWarm, 0.76 * capAlpha, 0);
             texts.put("xs", this.muteCaption, cx, capY, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.94 * capAlpha, 0.08);
         }
 
         if (p.room.key === "gate" && p.phase === "gate-count") {
-            const countText = p.countTick >= GATE_COUNT_END
-                ? "小满：「……二十了。我往北去了。」"
-                : "铁门合拢了。她在门外安静地数着数，等里面的人出来……";
-            const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(520, visualTextWidth(countText, 18) + 160));
-            drawSilkVeil(uiDraw, art, "sub_veil", cx, cy, stripW, 52, PALETTE.inkWash, 0.84, -1);
-            drawHairline(uiInkDraw, art, "sub_top_line", cx, cy + 22, stripW * 0.72, PALETTE.silkDim, 0.52, true, 2);
-            texts.put("sm", countText, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
+            const done = p.countTick >= GATE_COUNT_END;
+            this.lastRenderMode = "cinematic";
+            drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
+                speaker: done ? "xiaoman" : "narrator",
+                who: done ? "小满" : "",
+                text: done ? "……二十了。我往北去了。" : "铁门合拢了。她在门外安静地数着数，等里面的人出来……",
+                alpha: 0.98,
+                elapsed: 0.5,
+                cx,
+                cy,
+                maxW: w - 56 - safe.left - safe.right,
+                slotPrefix: "gate_cnt_dlg",
+                pulsePhase: this.time,
+            });
             return;
         }
 
@@ -817,35 +1388,48 @@ export class NarrativeRenderer {
             return;
         }
 
-        const spoken = this.activeLine.who !== ""
-            ? (this.activeLine.who + "：「" + this.activeLine.text + "」")
-            : this.activeLine.text;
         const sp = speakerIdOf(this.activeLine);
-        const cue = sp === "zhoushu" ? "兄"
-            : (sp === "xiaoman" ? "妹"
-                : (sp === "raider" ? "寇"
-                    : (sp === "guard" ? "卒"
-                        : (sp === "scavenger" ? "民" : ""))));
-        const urgent = this.activeLine.urgent === true;
-        const hasCue = cue !== "";
-        const textW = visualTextWidth(spoken, 18);
-        const contentW = textW + (hasCue ? 48 : 0);
-        const stripW = Math.min(w - 72 - safe.left - safe.right, Math.max(540, contentW + 200));
-        const stripH = 54;
+        const tier = dialogueTierOf(this.activeLine);
 
-        drawSilkVeil(uiDraw, art, "sub_veil", cx, cy, stripW, stripH, urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.88, -1);
-        const railCol = urgent ? PALETTE.rouge : (sp === "xiaoman" ? PALETTE.amber : (sp === "zhoushu" ? PALETTE.cyan : PALETTE.silkDim));
-        drawHairline(uiInkDraw, art, "sub_top_line", cx, cy + 23, stripW * 0.72, railCol, urgent ? 0.78 : 0.62, true, 2);
-
-        if (hasCue) {
-            const startX = cx - contentW * 0.5;
-            drawBlossomDot(uiInkDraw, art, "sub_cue_dot", startX + 6, cy - 1, 10, railCol, 0.94, 4);
-            texts.put("xs", cue, startX + 24, cy - 1, toColor(urgent ? PALETTE.crimsonCore : railCol), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
-            uiInkDraw.drawSegment(Vec2(startX + 38, cy - 8), Vec2(startX + 38, cy + 6), 0.75, toColor(PALETTE.silkDim, 115));
-            texts.put("sm", spoken, startX + 48, cy - 1, toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.9, 0.98, 0.08);
-        } else {
-            texts.put("sm", spoken, cx, cy - 1, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.0, 0.98, 0.08);
+        // B 级行进间短语：优先以角色头顶世界空间跟随气泡呈现
+        if (tier === "bark" && cam !== undefined) {
+            const anchor = this.resolveSpeakerAnchor(p, sp);
+            if (anchor !== undefined) {
+                this.drawBarkBubble(
+                    uiDraw,
+                    uiInkDraw,
+                    uiGlow,
+                    art,
+                    texts,
+                    this.activeLine,
+                    anchor,
+                    cam,
+                    uiScale,
+                    w,
+                    h,
+                    safe,
+                    worldPromptActive,
+                );
+                return;
+            }
         }
+
+        // A 级演出对白（或无在场锚点的回退）：带角色肖像窗的宋明精装对话幕
+        this.lastRenderMode = "cinematic";
+        const fadeOut = this.activeLineT < 0.18 ? Math.max(0.25, this.activeLineT / 0.18) : 1;
+        drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
+            speaker: sp,
+            who: this.activeLine.who,
+            text: this.activeLine.text,
+            urgent: this.activeLine.urgent === true,
+            alpha: fadeOut,
+            elapsed: this.activeLineElapsed,
+            cx,
+            cy,
+            maxW: w - 56 - safe.left - safe.right,
+            slotPrefix: "main_dlg",
+            pulsePhase: this.time,
+        });
     }
 
     /** 军粮棚保留一句推进目标，按键随辅助设置显示。 */

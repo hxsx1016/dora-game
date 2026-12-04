@@ -34,6 +34,7 @@ import { DualRouteContract, DualRouteSnapshot } from "Script/watch/fe/contract";
 import { CUFF_PALETTE, drawPatchedCuff } from "Script/watch/fe/cutscenes/cuff_shots";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
 import { NEEDLE_NOTE_LINES } from "Script/watch/dialogues";
+import { drawCinematicDialoguePanel } from "Script/watch/fe/ui/narrative";
 import { getActiveTarget } from "Script/watch/target";
 import type { WatchFrontend } from "Script/watch/fe/frontend";
 import {
@@ -2119,24 +2120,41 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
     ): void {
         const line = this.lastSubtitle;
         if (line !== "") {
-            const cy = barH + 34 * s;
-            const stripW = Math.min(ctx.uiW - 120 * s, 720 * s);
-            drawSilkVeil(uiDraw, uiArt, "fe05_sub_veil", ctx.uiW * 0.5, cy, stripW, 48 * s, PALETTE.inkWash, 0.82, 3);
-            drawHairline(uiInkDraw, uiArt, "fe05_sub_hair", ctx.uiW * 0.5, cy + 21 * s, stripW * 0.68, PALETTE.silkDim, 0.54, true, 4);
+            const cy = barH + 42 * s;
             const isSpoken = line === F03_DIALOGUE || line === M03_DIALOGUE;
-            ctx.texts.put(
-                isSpoken ? "md" : "sm",
-                line,
-                ctx.uiW * 0.5,
-                cy - 1 * s,
-                toColor(isSpoken ? PALETTE.amberCore : PALETTE.textBright),
-                0.5,
-                0.5,
-                TextAlign.Center,
-                isSpoken ? 1.8 : 1.0,
-                0.98,
-                0.08,
-            );
+            if (isSpoken) {
+                const sp = line === F03_DIALOGUE ? "xiaoman" : "zhoushu";
+                const who = line === F03_DIALOGUE ? "小满" : "周戍";
+                drawCinematicDialoguePanel(uiDraw, uiInkDraw, undefined, uiArt, ctx.texts, {
+                    speaker: sp,
+                    who,
+                    text: line,
+                    alpha: 0.98,
+                    elapsed: 0.4,
+                    cx: ctx.uiW * 0.5,
+                    cy,
+                    maxW: Math.min(ctx.uiW - 80 * s, 720 * s),
+                    slotPrefix: "fe05_spoken",
+                    pulsePhase: this.animTime,
+                });
+            } else {
+                const stripW = Math.min(ctx.uiW - 120 * s, 720 * s);
+                drawSilkVeil(uiDraw, uiArt, "fe05_sub_veil", ctx.uiW * 0.5, cy, stripW, 44 * s, PALETTE.inkWash, 0.80, 3);
+                drawHairline(uiInkDraw, uiArt, "fe05_sub_hair", ctx.uiW * 0.5, cy + 19 * s, stripW * 0.68, PALETTE.silkDim, 0.50, true, 4);
+                ctx.texts.put(
+                    "sm",
+                    line,
+                    ctx.uiW * 0.5,
+                    cy - 1 * s,
+                    toColor(PALETTE.textBright),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    1.0,
+                    0.96,
+                    0.08,
+                );
+            }
         }
 
         // 低引导规范：仅当玩家在暂停菜单主动打开「按键辅助」且定格读完解锁后，才在底遮幅极淡提示重开

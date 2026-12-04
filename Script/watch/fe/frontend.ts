@@ -360,6 +360,8 @@ export class WatchFrontend {
     /** 绑定新的 Play 实例（切房间或重试时调用），对齐镜头并挂接高清坐标反算 */
     bindPlay(p: Play, w: number, h: number): void {
         this.syncRuntimeHooks();
+        const prevRoomKey = this.boundPlay !== undefined ? this.boundPlay.room.key : "";
+        const preserveCarryOver = prevRoomKey !== "" && prevRoomKey !== p.room.key && p.run.source === "official";
         this.boundPlay = p;
         p.useEscortDeathSummary = true;
         p.openTalentDraft();
@@ -376,7 +378,7 @@ export class WatchFrontend {
         this.occlusion.reset();
         this.vfx.reset();
         this.hud.reset(p);
-        this.narrative.onEnterRoom(p.room.key);
+        this.narrative.onEnterRoom(p.room.key, preserveCarryOver);
 
         const initView = this.contract.peekSnapshot(p);
         if (this.plugins.length > 0) {
@@ -1001,6 +1003,7 @@ export class WatchFrontend {
                     uiW,
                     uiH,
                     this.stageVp.safeUi,
+                    this.uiGlow,
                 );
             }
 

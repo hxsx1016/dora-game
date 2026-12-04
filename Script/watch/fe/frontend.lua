@@ -363,959 +363,962 @@ function WatchFrontend.prototype.setVisible(self, v) -- 350
 end -- 350
 function WatchFrontend.prototype.bindPlay(self, p, w, h) -- 361
 	self:syncRuntimeHooks() -- 362
-	self.boundPlay = p -- 363
-	p.useEscortDeathSummary = true -- 364
-	p:openTalentDraft() -- 365
-	p.worldMapper = function(sx, sy) return self.cam:screenToWorld(sx, sy) end -- 366
-	self.xiaoman3d:hide() -- 367
-	self.cam.projection = nil -- 368
-	self.cam:snap(p, w, h) -- 369
-	self.adapter:reset(p) -- 370
-	self.contract:resetForRoom(p) -- 371
-	self.audio:stopRoomTransient() -- 372
-	self.soundscape:resetForRoom(p) -- 373
-	self.actors:reset(p) -- 374
-	self.sceneFx:reset(p.room.key) -- 375
-	self.occlusion:reset() -- 376
-	self.vfx:reset() -- 377
-	self.hud:reset(p) -- 378
-	self.narrative:onEnterRoom(p.room.key) -- 379
-	local initView = self.contract:peekSnapshot(p) -- 381
-	if #self.plugins > 0 then -- 382
-		local i = 0 -- 383
-		do -- 383
-			i = 0 -- 384
-			while i < #self.plugins do -- 384
-				local pl = self.plugins[i + 1] -- 385
-				if pl.onBindPlay ~= nil then -- 386
-					pl:onBindPlay(p, initView) -- 387
-				end -- 387
-				i = i + 1 -- 384
-			end -- 384
-		end -- 384
-	end -- 384
-	self.roguelikeUi:onBindPlay(p, initView) -- 391
+	local prevRoomKey = self.boundPlay ~= nil and self.boundPlay.room.key or "" -- 363
+	local preserveCarryOver = prevRoomKey ~= "" and prevRoomKey ~= p.room.key and p.run.source == "official" -- 364
+	self.boundPlay = p -- 365
+	p.useEscortDeathSummary = true -- 366
+	p:openTalentDraft() -- 367
+	p.worldMapper = function(sx, sy) return self.cam:screenToWorld(sx, sy) end -- 368
+	self.xiaoman3d:hide() -- 369
+	self.cam.projection = nil -- 370
+	self.cam:snap(p, w, h) -- 371
+	self.adapter:reset(p) -- 372
+	self.contract:resetForRoom(p) -- 373
+	self.audio:stopRoomTransient() -- 374
+	self.soundscape:resetForRoom(p) -- 375
+	self.actors:reset(p) -- 376
+	self.sceneFx:reset(p.room.key) -- 377
+	self.occlusion:reset() -- 378
+	self.vfx:reset() -- 379
+	self.hud:reset(p) -- 380
+	self.narrative:onEnterRoom(p.room.key, preserveCarryOver) -- 381
+	local initView = self.contract:peekSnapshot(p) -- 383
+	if #self.plugins > 0 then -- 384
+		local i = 0 -- 385
+		do -- 385
+			i = 0 -- 386
+			while i < #self.plugins do -- 386
+				local pl = self.plugins[i + 1] -- 387
+				if pl.onBindPlay ~= nil then -- 388
+					pl:onBindPlay(p, initView) -- 389
+				end -- 389
+				i = i + 1 -- 386
+			end -- 386
+		end -- 386
+	end -- 386
+	self.roguelikeUi:onBindPlay(p, initView) -- 393
 end -- 361
-function WatchFrontend.prototype.clearAll(self) -- 394
-	self.bgDraw:clear() -- 395
-	self.escortTowerDraw:clear() -- 396
-	self.bgGlow:clear() -- 397
-	self.groundDraw:clear() -- 398
-	self.fgDraw:clear() -- 399
-	self.worldOverlayDraw:clear() -- 400
-	self.fgGlow:clear() -- 401
-	self.uiDraw:clear() -- 402
-	self.uiInkDraw:clear() -- 403
-	self.uiGlow:clear() -- 404
-	self.uiMask:clear() -- 405
-	self.backdropArt:beginFrame() -- 406
-	self.groundArt:beginFrame() -- 407
-	self.dioramaBg:beginFrame() -- 408
-	self.dioramaWorld:beginFrame() -- 409
-	self.dioramaFg:beginFrame() -- 410
-	self.worldArt:beginFrame() -- 411
-	self.uiArt:beginFrame() -- 412
-	self.texts:beginFrame() -- 413
-end -- 394
-function WatchFrontend.prototype.finishFrame(self) -- 416
-	self.backdropArt:endFrame() -- 417
-	self.groundArt:endFrame() -- 418
-	self.dioramaBg:endFrame() -- 419
-	self.dioramaWorld:endFrame() -- 420
-	self.dioramaFg:endFrame() -- 421
-	self.worldArt:endFrame() -- 422
-	self.uiArt:endFrame() -- 423
-	self.texts:endFrame() -- 424
-end -- 416
-function WatchFrontend.prototype.setStagePlacement(self, vp) -- 428
-	self.stageVp = vp -- 429
-	self.layerRoot.position = Vec2(vp.stageX, vp.stageY) -- 430
-	self:drawStageMatte(vp) -- 431
-end -- 428
-function WatchFrontend.prototype.drawStageMatte(self, vp) -- 435
-	self.stageMatte:clear() -- 436
-	if vp.isPortrait then -- 437
-		return -- 438
-	end -- 438
-	local sx = vp.stageX -- 440
-	local sy = vp.stageY -- 441
-	local sw = vp.stageW -- 442
-	local sh = vp.stageH -- 443
-	local rightX = sx + sw -- 444
-	local topY = sy + sh -- 445
-	if sx <= 0 and sy <= 0 and rightX >= vp.fullW and topY >= vp.fullH then -- 446
-		return -- 447
-	end -- 447
-	local ink = toColor(PALETTE.inkVoid, 255) -- 449
-	local line = toColor(PALETTE.silkDim, 92) -- 450
-	if sx > 0 then -- 451
-		self.stageMatte:drawRect( -- 452
-			Rect(0, 0, sx, vp.fullH), -- 452
-			ink -- 452
-		) -- 452
-	end -- 452
-	if rightX < vp.fullW then -- 454
-		self.stageMatte:drawRect( -- 455
-			Rect(rightX, 0, vp.fullW - rightX, vp.fullH), -- 455
-			ink -- 455
-		) -- 455
-	end -- 455
-	if sy > 0 then -- 457
-		self.stageMatte:drawRect( -- 458
-			Rect(sx, 0, sw, sy), -- 458
-			ink -- 458
-		) -- 458
-	end -- 458
-	if topY < vp.fullH then -- 460
-		self.stageMatte:drawRect( -- 461
-			Rect(sx, topY, sw, vp.fullH - topY), -- 461
-			ink -- 461
-		) -- 461
-	end -- 461
-	if sx > 0 or rightX < vp.fullW then -- 463
-		self.stageMatte:drawSegment( -- 464
-			Vec2(sx, sy), -- 464
-			Vec2(sx, topY), -- 464
-			1, -- 464
-			line -- 464
-		) -- 464
-		self.stageMatte:drawSegment( -- 465
-			Vec2(rightX, sy), -- 465
-			Vec2(rightX, topY), -- 465
-			1, -- 465
-			line -- 465
-		) -- 465
-	end -- 465
-	if sy > 0 or topY < vp.fullH then -- 467
-		self.stageMatte:drawSegment( -- 468
-			Vec2(sx, sy), -- 468
-			Vec2(rightX, sy), -- 468
-			1, -- 468
-			line -- 468
-		) -- 468
-		self.stageMatte:drawSegment( -- 469
-			Vec2(sx, topY), -- 469
-			Vec2(rightX, topY), -- 469
-			1, -- 469
-			line -- 469
-		) -- 469
-	end -- 469
-end -- 435
-function WatchFrontend.prototype.showToast(self, text, duration) -- 474
-	if duration == nil then -- 474
-		duration = 1.8 -- 474
-	end -- 474
-	self.toastText = text -- 475
-	self.toastTimer = duration -- 476
-end -- 474
-function WatchFrontend.prototype.getToastText(self) -- 479
-	return self.toastTimer > 0 and self.toastText or "" -- 480
-end -- 479
-function WatchFrontend.prototype.drawToast(self, uiW) -- 483
-	if self.toastTimer <= 0 or self.toastText == "" then -- 484
-		return -- 485
-	end -- 485
-	local alpha = math.min(1, self.toastTimer * 2.4) -- 487
-	local cx = uiW * 0.5 -- 488
-	local cy = 82 + self.stageVp.safeUi.bottom * 0.6 -- 489
-	local veilW = math.max( -- 490
-		340, -- 490
-		math.min( -- 490
-			uiW - 80, -- 490
-			visualTextWidth(self.toastText, 18) + 84 -- 490
-		) -- 490
-	) -- 490
-	drawSilkVeil( -- 491
-		self.uiDraw, -- 491
-		self.uiArt, -- 491
-		"fe_toast_veil", -- 491
-		cx, -- 491
-		cy, -- 491
-		veilW, -- 491
-		40, -- 491
-		PALETTE.inkWarm, -- 491
-		0.88 * alpha, -- 491
-		9 -- 491
-	) -- 491
-	self.texts:put( -- 492
-		"sm", -- 492
-		self.toastText, -- 492
-		cx, -- 492
-		cy, -- 492
-		toColor(PALETTE.amberCore), -- 492
-		0.5, -- 492
-		0.5, -- 492
-		"Center", -- 492
-		1.4, -- 492
-		0.96 * alpha, -- 492
-		0.08 -- 492
+function WatchFrontend.prototype.clearAll(self) -- 396
+	self.bgDraw:clear() -- 397
+	self.escortTowerDraw:clear() -- 398
+	self.bgGlow:clear() -- 399
+	self.groundDraw:clear() -- 400
+	self.fgDraw:clear() -- 401
+	self.worldOverlayDraw:clear() -- 402
+	self.fgGlow:clear() -- 403
+	self.uiDraw:clear() -- 404
+	self.uiInkDraw:clear() -- 405
+	self.uiGlow:clear() -- 406
+	self.uiMask:clear() -- 407
+	self.backdropArt:beginFrame() -- 408
+	self.groundArt:beginFrame() -- 409
+	self.dioramaBg:beginFrame() -- 410
+	self.dioramaWorld:beginFrame() -- 411
+	self.dioramaFg:beginFrame() -- 412
+	self.worldArt:beginFrame() -- 413
+	self.uiArt:beginFrame() -- 414
+	self.texts:beginFrame() -- 415
+end -- 396
+function WatchFrontend.prototype.finishFrame(self) -- 418
+	self.backdropArt:endFrame() -- 419
+	self.groundArt:endFrame() -- 420
+	self.dioramaBg:endFrame() -- 421
+	self.dioramaWorld:endFrame() -- 422
+	self.dioramaFg:endFrame() -- 423
+	self.worldArt:endFrame() -- 424
+	self.uiArt:endFrame() -- 425
+	self.texts:endFrame() -- 426
+end -- 418
+function WatchFrontend.prototype.setStagePlacement(self, vp) -- 430
+	self.stageVp = vp -- 431
+	self.layerRoot.position = Vec2(vp.stageX, vp.stageY) -- 432
+	self:drawStageMatte(vp) -- 433
+end -- 430
+function WatchFrontend.prototype.drawStageMatte(self, vp) -- 437
+	self.stageMatte:clear() -- 438
+	if vp.isPortrait then -- 439
+		return -- 440
+	end -- 440
+	local sx = vp.stageX -- 442
+	local sy = vp.stageY -- 443
+	local sw = vp.stageW -- 444
+	local sh = vp.stageH -- 445
+	local rightX = sx + sw -- 446
+	local topY = sy + sh -- 447
+	if sx <= 0 and sy <= 0 and rightX >= vp.fullW and topY >= vp.fullH then -- 448
+		return -- 449
+	end -- 449
+	local ink = toColor(PALETTE.inkVoid, 255) -- 451
+	local line = toColor(PALETTE.silkDim, 92) -- 452
+	if sx > 0 then -- 453
+		self.stageMatte:drawRect( -- 454
+			Rect(0, 0, sx, vp.fullH), -- 454
+			ink -- 454
+		) -- 454
+	end -- 454
+	if rightX < vp.fullW then -- 456
+		self.stageMatte:drawRect( -- 457
+			Rect(rightX, 0, vp.fullW - rightX, vp.fullH), -- 457
+			ink -- 457
+		) -- 457
+	end -- 457
+	if sy > 0 then -- 459
+		self.stageMatte:drawRect( -- 460
+			Rect(sx, 0, sw, sy), -- 460
+			ink -- 460
+		) -- 460
+	end -- 460
+	if topY < vp.fullH then -- 462
+		self.stageMatte:drawRect( -- 463
+			Rect(sx, topY, sw, vp.fullH - topY), -- 463
+			ink -- 463
+		) -- 463
+	end -- 463
+	if sx > 0 or rightX < vp.fullW then -- 465
+		self.stageMatte:drawSegment( -- 466
+			Vec2(sx, sy), -- 466
+			Vec2(sx, topY), -- 466
+			1, -- 466
+			line -- 466
+		) -- 466
+		self.stageMatte:drawSegment( -- 467
+			Vec2(rightX, sy), -- 467
+			Vec2(rightX, topY), -- 467
+			1, -- 467
+			line -- 467
+		) -- 467
+	end -- 467
+	if sy > 0 or topY < vp.fullH then -- 469
+		self.stageMatte:drawSegment( -- 470
+			Vec2(sx, sy), -- 470
+			Vec2(rightX, sy), -- 470
+			1, -- 470
+			line -- 470
+		) -- 470
+		self.stageMatte:drawSegment( -- 471
+			Vec2(sx, topY), -- 471
+			Vec2(rightX, topY), -- 471
+			1, -- 471
+			line -- 471
+		) -- 471
+	end -- 471
+end -- 437
+function WatchFrontend.prototype.showToast(self, text, duration) -- 476
+	if duration == nil then -- 476
+		duration = 1.8 -- 476
+	end -- 476
+	self.toastText = text -- 477
+	self.toastTimer = duration -- 478
+end -- 476
+function WatchFrontend.prototype.getToastText(self) -- 481
+	return self.toastTimer > 0 and self.toastText or "" -- 482
+end -- 481
+function WatchFrontend.prototype.drawToast(self, uiW) -- 485
+	if self.toastTimer <= 0 or self.toastText == "" then -- 486
+		return -- 487
+	end -- 487
+	local alpha = math.min(1, self.toastTimer * 2.4) -- 489
+	local cx = uiW * 0.5 -- 490
+	local cy = 82 + self.stageVp.safeUi.bottom * 0.6 -- 491
+	local veilW = math.max( -- 492
+		340, -- 492
+		math.min( -- 492
+			uiW - 80, -- 492
+			visualTextWidth(self.toastText, 18) + 84 -- 492
+		) -- 492
 	) -- 492
-end -- 483
-function WatchFrontend.prototype.tryClickHudPause(self, p, input, w, h) -- 496
-	if not input:isKbmMode() or p.paused or p.escortFailed or p.craftBench.active or p.reloadOpen or p.talentModalActive or self.roguelikeUi:isLedgerOpen() or self.narrative.letterbox >= 0.5 then -- 497
-		return false -- 499
-	end -- 499
-	local useUiPtr = input.uiInside or input.uiPressed -- 501
-	local ____useUiPtr_4 -- 502
-	if useUiPtr then -- 502
-		____useUiPtr_4 = input.uiInside -- 502
-	else -- 502
-		____useUiPtr_4 = input.inside -- 502
-	end -- 502
-	local inside = ____useUiPtr_4 -- 502
-	local ____useUiPtr_5 -- 503
-	if useUiPtr then -- 503
-		____useUiPtr_5 = input.uiPressed -- 503
-	else -- 503
-		____useUiPtr_5 = input.fire.pressed -- 503
-	end -- 503
-	local pressed = ____useUiPtr_5 -- 503
-	if not inside or not pressed then -- 504
-		return false -- 505
+	drawSilkVeil( -- 493
+		self.uiDraw, -- 493
+		self.uiArt, -- 493
+		"fe_toast_veil", -- 493
+		cx, -- 493
+		cy, -- 493
+		veilW, -- 493
+		40, -- 493
+		PALETTE.inkWarm, -- 493
+		0.88 * alpha, -- 493
+		9 -- 493
+	) -- 493
+	self.texts:put( -- 494
+		"sm", -- 494
+		self.toastText, -- 494
+		cx, -- 494
+		cy, -- 494
+		toColor(PALETTE.amberCore), -- 494
+		0.5, -- 494
+		0.5, -- 494
+		"Center", -- 494
+		1.4, -- 494
+		0.96 * alpha, -- 494
+		0.08 -- 494
+	) -- 494
+end -- 485
+function WatchFrontend.prototype.tryClickHudPause(self, p, input, w, h) -- 498
+	if not input:isKbmMode() or p.paused or p.escortFailed or p.craftBench.active or p.reloadOpen or p.talentModalActive or self.roguelikeUi:isLedgerOpen() or self.narrative.letterbox >= 0.5 then -- 499
+		return false -- 501
+	end -- 501
+	local useUiPtr = input.uiInside or input.uiPressed -- 503
+	local ____useUiPtr_4 -- 504
+	if useUiPtr then -- 504
+		____useUiPtr_4 = input.uiInside -- 504
+	else -- 504
+		____useUiPtr_4 = input.inside -- 504
+	end -- 504
+	local inside = ____useUiPtr_4 -- 504
+	local ____useUiPtr_5 -- 505
+	if useUiPtr then -- 505
+		____useUiPtr_5 = input.uiPressed -- 505
+	else -- 505
+		____useUiPtr_5 = input.fire.pressed -- 505
 	end -- 505
-	local uiScale = math.max( -- 507
-		0.25, -- 507
-		math.min(w / 1280, h / 720) -- 507
-	) -- 507
-	local rawX = useUiPtr and input.uiX or input.mx -- 508
-	local rawY = useUiPtr and input.uiY or input.my -- 509
-	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 510
-	local touchOverlayVisible = input:shouldShowTouchControls() and not self.stageVp.isPortrait -- 511
-	local rect = self.hud:getChapterPauseRect(w / uiScale, h / uiScale, self.stageVp.safeUi, touchOverlayVisible) -- 512
-	return rect.width > 0 and rect:containsPoint(pointer) -- 513
-end -- 496
-function WatchFrontend.prototype.tryClickWorldPrompt(self, p, input, w, h) -- 517
-	if not input:isKbmMode() or p.paused or p.escortFailed or p.craftBench.active or p.reloadOpen or p.talentModalActive or self.roguelikeUi:isLedgerOpen() or self.narrative.letterbox >= 0.5 then -- 518
-		return "none" -- 520
-	end -- 520
-	local hit = self.hud:getInteractPromptHit() -- 522
-	if hit == nil then -- 523
-		return "none" -- 524
-	end -- 524
-	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 526
-	local ____useUiPtr_6 -- 527
-	if useUiPtr then -- 527
-		____useUiPtr_6 = input.uiInside -- 527
-	else -- 527
-		____useUiPtr_6 = input.inside -- 527
-	end -- 527
-	local inside = ____useUiPtr_6 -- 527
-	local ____useUiPtr_7 -- 528
-	if useUiPtr then -- 528
-		____useUiPtr_7 = input.uiPressed -- 528
-	else -- 528
-		____useUiPtr_7 = input.fire.pressed -- 528
-	end -- 528
-	local pressed = ____useUiPtr_7 -- 528
-	local ____useUiPtr_8 -- 529
+	local pressed = ____useUiPtr_5 -- 505
+	if not inside or not pressed then -- 506
+		return false -- 507
+	end -- 507
+	local uiScale = math.max( -- 509
+		0.25, -- 509
+		math.min(w / 1280, h / 720) -- 509
+	) -- 509
+	local rawX = useUiPtr and input.uiX or input.mx -- 510
+	local rawY = useUiPtr and input.uiY or input.my -- 511
+	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 512
+	local touchOverlayVisible = input:shouldShowTouchControls() and not self.stageVp.isPortrait -- 513
+	local rect = self.hud:getChapterPauseRect(w / uiScale, h / uiScale, self.stageVp.safeUi, touchOverlayVisible) -- 514
+	return rect.width > 0 and rect:containsPoint(pointer) -- 515
+end -- 498
+function WatchFrontend.prototype.tryClickWorldPrompt(self, p, input, w, h) -- 519
+	if not input:isKbmMode() or p.paused or p.escortFailed or p.craftBench.active or p.reloadOpen or p.talentModalActive or self.roguelikeUi:isLedgerOpen() or self.narrative.letterbox >= 0.5 then -- 520
+		return "none" -- 522
+	end -- 522
+	local hit = self.hud:getInteractPromptHit() -- 524
+	if hit == nil then -- 525
+		return "none" -- 526
+	end -- 526
+	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 528
+	local ____useUiPtr_6 -- 529
 	if useUiPtr then -- 529
-		____useUiPtr_8 = input.uiHeld -- 529
+		____useUiPtr_6 = input.uiInside -- 529
 	else -- 529
-		____useUiPtr_8 = input.fire.held -- 529
+		____useUiPtr_6 = input.inside -- 529
 	end -- 529
-	local held = ____useUiPtr_8 -- 529
-	if not inside then -- 530
-		return "none" -- 531
+	local inside = ____useUiPtr_6 -- 529
+	local ____useUiPtr_7 -- 530
+	if useUiPtr then -- 530
+		____useUiPtr_7 = input.uiPressed -- 530
+	else -- 530
+		____useUiPtr_7 = input.fire.pressed -- 530
+	end -- 530
+	local pressed = ____useUiPtr_7 -- 530
+	local ____useUiPtr_8 -- 531
+	if useUiPtr then -- 531
+		____useUiPtr_8 = input.uiHeld -- 531
+	else -- 531
+		____useUiPtr_8 = input.fire.held -- 531
 	end -- 531
-	if hit.mode == "tap" and not pressed then -- 533
-		return "none" -- 534
-	end -- 534
-	if hit.mode == "hold" and not held and not pressed then -- 536
-		return "none" -- 537
-	end -- 537
-	local uiScale = math.max( -- 539
-		0.25, -- 539
-		math.min(w / 1280, h / 720) -- 539
-	) -- 539
-	local rawX = useUiPtr and input.uiX or input.mx -- 540
-	local rawY = useUiPtr and input.uiY or input.my -- 541
-	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 542
-	return hit.rect:containsPoint(pointer) and hit.mode or "none" -- 543
-end -- 517
-function WatchFrontend.prototype.canPickStoryTalent(self, p) -- 546
-	return not p.escortFailed and not p.paused and not p.craftBench.active and not p.reloadOpen and self.roguelikeUi:canPickTalent() -- 547
-end -- 546
-function WatchFrontend.prototype.getStoryTalentBoxes(self, p, w, h, touchMode) -- 551
-	local offers = p:getStoryTalentOffers() -- 552
-	if not self:canPickStoryTalent(p) or #offers == 0 then -- 553
-		return {} -- 554
-	end -- 554
-	local uiScale = math.max( -- 556
-		0.25, -- 556
-		math.min(w / 1280, h / 720) -- 556
-	) -- 556
-	return self.hud:talentCardRects( -- 557
-		w / uiScale, -- 557
-		h / uiScale, -- 557
-		#offers, -- 557
-		touchMode, -- 557
-		self.stageVp.safeUi.top -- 557
-	) -- 557
-end -- 551
-function WatchFrontend.prototype.getEscortDeathBoxes(self, p, w, h) -- 561
-	if not p.escortFailed then -- 562
-		return nil -- 563
-	end -- 563
-	local uiScale = math.max( -- 565
-		0.25, -- 565
-		math.min(w / 1280, h / 720) -- 565
-	) -- 565
-	return computeEscortDeathButtons(w / uiScale, h / uiScale) -- 566
-end -- 561
-function WatchFrontend.prototype.tryPickEscortDeathAtPointer(self, p, input, w, h) -- 570
-	if not p.escortFailed then -- 571
-		return "" -- 572
-	end -- 572
-	if input.inputMode == "gamepad" and not input.uiPressed then -- 574
-		return "" -- 575
-	end -- 575
-	local useUiPtr = input.uiInside or input.uiPressed -- 577
-	local ____useUiPtr_9 -- 578
-	if useUiPtr then -- 578
-		____useUiPtr_9 = input.uiInside -- 578
-	else -- 578
-		____useUiPtr_9 = input.inside -- 578
-	end -- 578
-	local inside = ____useUiPtr_9 -- 578
-	if not inside then -- 579
-		return "" -- 580
+	local held = ____useUiPtr_8 -- 531
+	if not inside then -- 532
+		return "none" -- 533
+	end -- 533
+	if hit.mode == "tap" and not pressed then -- 535
+		return "none" -- 536
+	end -- 536
+	if hit.mode == "hold" and not held and not pressed then -- 538
+		return "none" -- 539
+	end -- 539
+	local uiScale = math.max( -- 541
+		0.25, -- 541
+		math.min(w / 1280, h / 720) -- 541
+	) -- 541
+	local rawX = useUiPtr and input.uiX or input.mx -- 542
+	local rawY = useUiPtr and input.uiY or input.my -- 543
+	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 544
+	return hit.rect:containsPoint(pointer) and hit.mode or "none" -- 545
+end -- 519
+function WatchFrontend.prototype.canPickStoryTalent(self, p) -- 548
+	return not p.escortFailed and not p.paused and not p.craftBench.active and not p.reloadOpen and self.roguelikeUi:canPickTalent() -- 549
+end -- 548
+function WatchFrontend.prototype.getStoryTalentBoxes(self, p, w, h, touchMode) -- 553
+	local offers = p:getStoryTalentOffers() -- 554
+	if not self:canPickStoryTalent(p) or #offers == 0 then -- 555
+		return {} -- 556
+	end -- 556
+	local uiScale = math.max( -- 558
+		0.25, -- 558
+		math.min(w / 1280, h / 720) -- 558
+	) -- 558
+	return self.hud:talentCardRects( -- 559
+		w / uiScale, -- 559
+		h / uiScale, -- 559
+		#offers, -- 559
+		touchMode, -- 559
+		self.stageVp.safeUi.top -- 559
+	) -- 559
+end -- 553
+function WatchFrontend.prototype.getEscortDeathBoxes(self, p, w, h) -- 563
+	if not p.escortFailed then -- 564
+		return nil -- 565
+	end -- 565
+	local uiScale = math.max( -- 567
+		0.25, -- 567
+		math.min(w / 1280, h / 720) -- 567
+	) -- 567
+	return computeEscortDeathButtons(w / uiScale, h / uiScale) -- 568
+end -- 563
+function WatchFrontend.prototype.tryPickEscortDeathAtPointer(self, p, input, w, h) -- 572
+	if not p.escortFailed then -- 573
+		return "" -- 574
+	end -- 574
+	if input.inputMode == "gamepad" and not input.uiPressed then -- 576
+		return "" -- 577
+	end -- 577
+	local useUiPtr = input.uiInside or input.uiPressed -- 579
+	local ____useUiPtr_9 -- 580
+	if useUiPtr then -- 580
+		____useUiPtr_9 = input.uiInside -- 580
+	else -- 580
+		____useUiPtr_9 = input.inside -- 580
 	end -- 580
-	local uiScale = math.max( -- 582
-		0.25, -- 582
-		math.min(w / 1280, h / 720) -- 582
-	) -- 582
-	local rawX = useUiPtr and input.uiX or input.mx -- 583
-	local rawY = useUiPtr and input.uiY or input.my -- 584
-	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 585
-	local btns = computeEscortDeathButtons(w / uiScale, h / uiScale) -- 586
-	if btns.retry:containsPoint(pointer) then -- 587
-		self.roguelikeUi.deathSelected = 0 -- 588
-		return "retry" -- 589
-	end -- 589
-	if btns.title:containsPoint(pointer) then -- 591
-		self.roguelikeUi.deathSelected = 1 -- 592
-		return "title" -- 593
-	end -- 593
-	return "" -- 595
-end -- 570
-function WatchFrontend.prototype.playMenuUiSound(self, kind) -- 598
-	if kind == "hover" then -- 599
-		self.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.5, 0.045) -- 600
-	elseif kind == "confirm" then -- 601
-		self.audio:playUi("ui:confirm", "assets/audio/ui/menu_confirm.wav", 0.72, 0.05) -- 602
-	elseif kind == "back" then -- 603
-		self.audio:playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05) -- 604
-	elseif kind == "start" then -- 605
-		self.audio:playUi("ui:start", "assets/audio/ui/game_start.wav", 0.82, 0.08) -- 606
-	elseif kind == "pauseOpen" then -- 607
-		self.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08) -- 608
-	elseif kind == "pauseClose" then -- 609
-		self.audio:playUi("ui:pause_close", "assets/audio/ui/pause_close.wav", 0.66, 0.08) -- 610
-	elseif kind == "toggle" then -- 611
-		self.audio:playUi("ui:toggle", "assets/audio/ui/setting_toggle.wav", 0.64, 0.04) -- 612
-	end -- 612
-end -- 598
-function WatchFrontend.prototype.renderMenu(self, dt, input, w, h) -- 617
-	self:syncRuntimeHooks() -- 618
-	local safeDt = math.min( -- 619
-		0.05, -- 619
-		math.max(0, dt) -- 619
-	) -- 619
-	self.time = self.time + safeDt -- 620
-	if self.toastTimer > 0 then -- 621
-		self.toastTimer = math.max(0, self.toastTimer - safeDt) -- 622
-	end -- 622
-	if self.screen == "title" and self.boundPlay ~= nil then -- 624
-		self.audio:stopRoomTransient() -- 625
-		self.boundPlay = nil -- 626
-	end -- 626
-	self.audio:update(safeDt) -- 628
-	self.xiaoman3d:hide() -- 629
-	self.cam.projection = nil -- 630
-	self.soundscape:updateMenu(self.screen, self.audio) -- 631
-	self:setVisible(true) -- 632
-	self:clearAll() -- 633
-	local uiScale = self:resizeInterface(w, h) -- 634
-	local act = self.menus:updateAndDrawScreen( -- 635
-		dt, -- 636
-		self.screen, -- 637
-		input, -- 638
-		self.stage, -- 639
-		self.bgDraw, -- 640
-		self.bgGlow, -- 641
-		self.backdropArt, -- 642
-		self.uiArt, -- 643
-		self.uiDraw, -- 644
-		self.uiInkDraw, -- 645
-		self.uiGlow, -- 646
-		self.texts, -- 647
-		w, -- 648
-		h, -- 649
-		uiScale, -- 650
-		self.stageVp.safeUi -- 651
-	) -- 651
-	if self.screen == "title" then -- 653
-		self.sceneFx:drawTitleAtmosphere( -- 654
-			self.bgGlow, -- 654
-			self.fgGlow, -- 654
-			self.backdropArt, -- 654
-			self.worldArt, -- 654
-			w, -- 654
-			h, -- 654
-			self.time -- 654
-		) -- 654
-	end -- 654
-	self:drawToast(w / uiScale) -- 656
-	self:finishFrame() -- 657
-	return act -- 658
-end -- 617
-function WatchFrontend.prototype.tryPickTalentAtPointer(self, p, input, w, h) -- 662
-	local offers = p:getStoryTalentOffers() -- 663
-	if not self:canPickStoryTalent(p) or #offers == 0 then -- 664
-		return false -- 665
-	end -- 665
-	if input.inputMode == "gamepad" and not input.uiPressed then -- 667
-		return false -- 668
-	end -- 668
-	local useUiPtr = input.uiInside or input.uiPressed -- 670
-	local ____useUiPtr_10 -- 671
-	if useUiPtr then -- 671
-		____useUiPtr_10 = input.uiInside -- 671
-	else -- 671
-		____useUiPtr_10 = input.inside -- 671
-	end -- 671
-	local inside = ____useUiPtr_10 -- 671
-	if not inside then -- 672
-		return false -- 673
+	local inside = ____useUiPtr_9 -- 580
+	if not inside then -- 581
+		return "" -- 582
+	end -- 582
+	local uiScale = math.max( -- 584
+		0.25, -- 584
+		math.min(w / 1280, h / 720) -- 584
+	) -- 584
+	local rawX = useUiPtr and input.uiX or input.mx -- 585
+	local rawY = useUiPtr and input.uiY or input.my -- 586
+	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 587
+	local btns = computeEscortDeathButtons(w / uiScale, h / uiScale) -- 588
+	if btns.retry:containsPoint(pointer) then -- 589
+		self.roguelikeUi.deathSelected = 0 -- 590
+		return "retry" -- 591
+	end -- 591
+	if btns.title:containsPoint(pointer) then -- 593
+		self.roguelikeUi.deathSelected = 1 -- 594
+		return "title" -- 595
+	end -- 595
+	return "" -- 597
+end -- 572
+function WatchFrontend.prototype.playMenuUiSound(self, kind) -- 600
+	if kind == "hover" then -- 601
+		self.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.5, 0.045) -- 602
+	elseif kind == "confirm" then -- 603
+		self.audio:playUi("ui:confirm", "assets/audio/ui/menu_confirm.wav", 0.72, 0.05) -- 604
+	elseif kind == "back" then -- 605
+		self.audio:playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05) -- 606
+	elseif kind == "start" then -- 607
+		self.audio:playUi("ui:start", "assets/audio/ui/game_start.wav", 0.82, 0.08) -- 608
+	elseif kind == "pauseOpen" then -- 609
+		self.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08) -- 610
+	elseif kind == "pauseClose" then -- 611
+		self.audio:playUi("ui:pause_close", "assets/audio/ui/pause_close.wav", 0.66, 0.08) -- 612
+	elseif kind == "toggle" then -- 613
+		self.audio:playUi("ui:toggle", "assets/audio/ui/setting_toggle.wav", 0.64, 0.04) -- 614
+	end -- 614
+end -- 600
+function WatchFrontend.prototype.renderMenu(self, dt, input, w, h) -- 619
+	self:syncRuntimeHooks() -- 620
+	local safeDt = math.min( -- 621
+		0.05, -- 621
+		math.max(0, dt) -- 621
+	) -- 621
+	self.time = self.time + safeDt -- 622
+	if self.toastTimer > 0 then -- 623
+		self.toastTimer = math.max(0, self.toastTimer - safeDt) -- 624
+	end -- 624
+	if self.screen == "title" and self.boundPlay ~= nil then -- 626
+		self.audio:stopRoomTransient() -- 627
+		self.boundPlay = nil -- 628
+	end -- 628
+	self.audio:update(safeDt) -- 630
+	self.xiaoman3d:hide() -- 631
+	self.cam.projection = nil -- 632
+	self.soundscape:updateMenu(self.screen, self.audio) -- 633
+	self:setVisible(true) -- 634
+	self:clearAll() -- 635
+	local uiScale = self:resizeInterface(w, h) -- 636
+	local act = self.menus:updateAndDrawScreen( -- 637
+		dt, -- 638
+		self.screen, -- 639
+		input, -- 640
+		self.stage, -- 641
+		self.bgDraw, -- 642
+		self.bgGlow, -- 643
+		self.backdropArt, -- 644
+		self.uiArt, -- 645
+		self.uiDraw, -- 646
+		self.uiInkDraw, -- 647
+		self.uiGlow, -- 648
+		self.texts, -- 649
+		w, -- 650
+		h, -- 651
+		uiScale, -- 652
+		self.stageVp.safeUi -- 653
+	) -- 653
+	if self.screen == "title" then -- 655
+		self.sceneFx:drawTitleAtmosphere( -- 656
+			self.bgGlow, -- 656
+			self.fgGlow, -- 656
+			self.backdropArt, -- 656
+			self.worldArt, -- 656
+			w, -- 656
+			h, -- 656
+			self.time -- 656
+		) -- 656
+	end -- 656
+	self:drawToast(w / uiScale) -- 658
+	self:finishFrame() -- 659
+	return act -- 660
+end -- 619
+function WatchFrontend.prototype.tryPickTalentAtPointer(self, p, input, w, h) -- 664
+	local offers = p:getStoryTalentOffers() -- 665
+	if not self:canPickStoryTalent(p) or #offers == 0 then -- 666
+		return false -- 667
+	end -- 667
+	if input.inputMode == "gamepad" and not input.uiPressed then -- 669
+		return false -- 670
+	end -- 670
+	local useUiPtr = input.uiInside or input.uiPressed -- 672
+	local ____useUiPtr_10 -- 673
+	if useUiPtr then -- 673
+		____useUiPtr_10 = input.uiInside -- 673
+	else -- 673
+		____useUiPtr_10 = input.inside -- 673
 	end -- 673
-	local uiScale = math.max( -- 675
-		0.25, -- 675
-		math.min(w / 1280, h / 720) -- 675
-	) -- 675
-	local uiW = w / uiScale -- 676
-	local uiH = h / uiScale -- 677
-	local rawX = useUiPtr and input.uiX or input.mx -- 678
-	local rawY = useUiPtr and input.uiY or input.my -- 679
-	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 680
-	local boxes = self.hud:talentCardRects( -- 681
-		uiW, -- 681
-		uiH, -- 681
-		#offers, -- 681
-		input:isTouchMode(), -- 681
-		self.stageVp.safeUi.top -- 681
-	) -- 681
-	local i = 0 -- 682
-	do -- 682
-		i = 0 -- 683
-		while i < #boxes do -- 683
-			if boxes[i + 1]:containsPoint(pointer) then -- 684
-				return p:chooseTalent(i) -- 685
-			end -- 685
-			i = i + 1 -- 683
-		end -- 683
-	end -- 683
-	local ledger = self.roguelikeUi:getLedgerButtonRect() -- 689
-	local toggle = self.roguelikeUi:getExpandToggleRect() -- 690
-	return ledger.width > 0 and ledger:containsPoint(pointer) or toggle.width > 0 and toggle:containsPoint(pointer) -- 691
-end -- 662
-function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 696
-	self:syncRuntimeHooks() -- 697
-	self:setVisible(true) -- 698
-	if self.boundPlay ~= p then -- 699
-		self:bindPlay(p, w, h) -- 700
-	end -- 700
-	local safeDt = math.min( -- 702
-		0.05, -- 702
-		math.max(0.001, dt) -- 702
-	) -- 702
-	if self.toastTimer > 0 then -- 703
-		self.toastTimer = math.max(0, self.toastTimer - safeDt) -- 704
-	end -- 704
-	self.audio:setPaused(p.paused) -- 706
-	self.audio:setCameraRef( -- 707
-		self.cam.x, -- 707
-		w / math.max(0.25, self.cam.ppu) -- 707
-	) -- 707
-	self.audio:update(safeDt) -- 708
-	local ev -- 710
-	local worldDt = 0 -- 711
-	local uiDt = 0 -- 712
-	if not p.paused then -- 714
-		ev = self.adapter:sample(p) -- 716
-		local ____ev_shotFired_11 -- 717
-		if ev.shotFired then -- 717
-			____ev_shotFired_11 = self.actors:previewShotMuzzle(p, ev.shotTrace) -- 717
-		else -- 717
-			____ev_shotFired_11 = nil -- 717
-		end -- 717
-		local shotMuzzle = ____ev_shotFired_11 -- 717
-		self.vfx:ingest(ev, p, self.cam, shotMuzzle) -- 718
-		self.audio:ingestEvents(ev, p) -- 719
-		if ev.playerHit then -- 720
-			input:vibrate(0.036) -- 721
-		elseif ev.reloadSolved or ev.benchCrafted or ev.handJustTied or ev.cartJustDocked then -- 722
-			input:vibrate(0.024) -- 723
-		elseif ev.coverDeflect then -- 724
-			input:vibrate(0.018) -- 725
-		elseif ev.knockPulse then -- 726
-			input:vibrate(0.014) -- 727
-		end -- 727
-	else -- 727
-		ev = self.adapter:emptyFrame(p) -- 731
-		self.narrative.wipeT = 0 -- 732
-	end -- 732
-	local view = self.contract:sample(p, p.paused and 0 or safeDt, input, ev) -- 735
-	if not p.paused then -- 736
-		local clampedScale = math.max( -- 737
-			0, -- 737
-			math.min(2, view.timeScale) -- 737
-		) -- 737
-		uiDt = safeDt -- 738
-		worldDt = safeDt * clampedScale -- 739
-	end -- 739
-	local uiScale = self:resizeInterface(w, h) -- 742
-	local uiW = w / uiScale -- 743
-	local uiH = h / uiScale -- 744
-	local ctx = { -- 746
-		p = p, -- 747
-		view = view, -- 748
-		events = ev, -- 749
-		input = input, -- 750
-		cam = self.cam, -- 751
-		audio = self.audio, -- 752
-		assets = self.worldArt, -- 753
-		backdropArt = self.backdropArt, -- 754
-		worldArt = self.worldArt, -- 755
-		uiArt = self.uiArt, -- 756
-		uiMask = self.uiMask, -- 757
-		dioramaBg = self.dioramaBg, -- 758
-		dioramaWorld = self.dioramaWorld, -- 759
-		dioramaFg = self.dioramaFg, -- 760
-		texts = self.texts, -- 761
-		worldDt = worldDt, -- 762
-		uiDt = uiDt, -- 763
-		w = w, -- 764
-		h = h, -- 765
-		uiW = uiW, -- 766
-		uiH = uiH, -- 767
-		uiScale = uiScale, -- 768
-		safeUi = self.stageVp.safeUi, -- 769
-		paused = p.paused -- 770
-	} -- 770
-	local i = 0 -- 774
-	do -- 774
-		i = 0 -- 775
-		while i < #self.plugins do -- 775
-			local pl = self.plugins[i + 1] -- 776
-			if pl.update ~= nil then -- 777
-				pl:update(ctx) -- 778
-			end -- 778
-			i = i + 1 -- 775
-		end -- 775
-	end -- 775
-	self.roguelikeUi:update(ctx) -- 781
-	if not p.paused then -- 783
-		self.time = self.time + worldDt -- 784
-		self.cam:update(worldDt, p, w, h) -- 785
-		self.escortWorld:update(worldDt, p, ev.carryStarted) -- 786
-		self.audio:setCameraRef( -- 787
-			self.cam.x, -- 787
-			w / math.max(0.25, self.cam.ppu) -- 787
-		) -- 787
-		self.soundscape:updatePlay(worldDt, p, view, self.audio) -- 788
-		local actorDt = self.vfx:isHitstopped() and 0 or worldDt -- 789
-		self.actors:update(actorDt, p, self.cam, ev.playerHit) -- 790
-		self.vfx:ingestFootsteps(self.actors:drainFootsteps()) -- 791
-		if view.visualMode == "pixel" then -- 792
-			self.sceneFx:update(worldDt, p, self.cam) -- 793
-		end -- 793
-		self.vfx:update( -- 795
-			worldDt, -- 795
-			themeOf(p.room.key).ambient -- 795
-		) -- 795
-		self.hud:update(safeDt, p) -- 796
-		self.narrative:update( -- 797
-			safeDt, -- 797
-			p, -- 797
-			ev, -- 797
-			input.frameInteractPressed, -- 797
-			self.audio -- 797
+	local inside = ____useUiPtr_10 -- 673
+	if not inside then -- 674
+		return false -- 675
+	end -- 675
+	local uiScale = math.max( -- 677
+		0.25, -- 677
+		math.min(w / 1280, h / 720) -- 677
+	) -- 677
+	local uiW = w / uiScale -- 678
+	local uiH = h / uiScale -- 679
+	local rawX = useUiPtr and input.uiX or input.mx -- 680
+	local rawY = useUiPtr and input.uiY or input.my -- 681
+	local pointer = Vec2(rawX / uiScale, rawY / uiScale) -- 682
+	local boxes = self.hud:talentCardRects( -- 683
+		uiW, -- 683
+		uiH, -- 683
+		#offers, -- 683
+		input:isTouchMode(), -- 683
+		self.stageVp.safeUi.top -- 683
+	) -- 683
+	local i = 0 -- 684
+	do -- 684
+		i = 0 -- 685
+		while i < #boxes do -- 685
+			if boxes[i + 1]:containsPoint(pointer) then -- 686
+				return p:chooseTalent(i) -- 687
+			end -- 687
+			i = i + 1 -- 685
+		end -- 685
+	end -- 685
+	local ledger = self.roguelikeUi:getLedgerButtonRect() -- 691
+	local toggle = self.roguelikeUi:getExpandToggleRect() -- 692
+	return ledger.width > 0 and ledger:containsPoint(pointer) or toggle.width > 0 and toggle:containsPoint(pointer) -- 693
+end -- 664
+function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 698
+	self:syncRuntimeHooks() -- 699
+	self:setVisible(true) -- 700
+	if self.boundPlay ~= p then -- 701
+		self:bindPlay(p, w, h) -- 702
+	end -- 702
+	local safeDt = math.min( -- 704
+		0.05, -- 704
+		math.max(0.001, dt) -- 704
+	) -- 704
+	if self.toastTimer > 0 then -- 705
+		self.toastTimer = math.max(0, self.toastTimer - safeDt) -- 706
+	end -- 706
+	self.audio:setPaused(p.paused) -- 708
+	self.audio:setCameraRef( -- 709
+		self.cam.x, -- 709
+		w / math.max(0.25, self.cam.ppu) -- 709
+	) -- 709
+	self.audio:update(safeDt) -- 710
+	local ev -- 712
+	local worldDt = 0 -- 713
+	local uiDt = 0 -- 714
+	if not p.paused then -- 716
+		ev = self.adapter:sample(p) -- 718
+		local ____ev_shotFired_11 -- 719
+		if ev.shotFired then -- 719
+			____ev_shotFired_11 = self.actors:previewShotMuzzle(p, ev.shotTrace) -- 719
+		else -- 719
+			____ev_shotFired_11 = nil -- 719
+		end -- 719
+		local shotMuzzle = ____ev_shotFired_11 -- 719
+		self.vfx:ingest(ev, p, self.cam, shotMuzzle) -- 720
+		self.audio:ingestEvents(ev, p) -- 721
+		if ev.playerHit then -- 722
+			input:vibrate(0.036) -- 723
+		elseif ev.reloadSolved or ev.benchCrafted or ev.handJustTied or ev.cartJustDocked then -- 724
+			input:vibrate(0.024) -- 725
+		elseif ev.coverDeflect then -- 726
+			input:vibrate(0.018) -- 727
+		elseif ev.knockPulse then -- 728
+			input:vibrate(0.014) -- 729
+		end -- 729
+	else -- 729
+		ev = self.adapter:emptyFrame(p) -- 733
+		self.narrative.wipeT = 0 -- 734
+	end -- 734
+	local view = self.contract:sample(p, p.paused and 0 or safeDt, input, ev) -- 737
+	if not p.paused then -- 738
+		local clampedScale = math.max( -- 739
+			0, -- 739
+			math.min(2, view.timeScale) -- 739
+		) -- 739
+		uiDt = safeDt -- 740
+		worldDt = safeDt * clampedScale -- 741
+	end -- 741
+	local uiScale = self:resizeInterface(w, h) -- 744
+	local uiW = w / uiScale -- 745
+	local uiH = h / uiScale -- 746
+	local ctx = { -- 748
+		p = p, -- 749
+		view = view, -- 750
+		events = ev, -- 751
+		input = input, -- 752
+		cam = self.cam, -- 753
+		audio = self.audio, -- 754
+		assets = self.worldArt, -- 755
+		backdropArt = self.backdropArt, -- 756
+		worldArt = self.worldArt, -- 757
+		uiArt = self.uiArt, -- 758
+		uiMask = self.uiMask, -- 759
+		dioramaBg = self.dioramaBg, -- 760
+		dioramaWorld = self.dioramaWorld, -- 761
+		dioramaFg = self.dioramaFg, -- 762
+		texts = self.texts, -- 763
+		worldDt = worldDt, -- 764
+		uiDt = uiDt, -- 765
+		w = w, -- 766
+		h = h, -- 767
+		uiW = uiW, -- 768
+		uiH = uiH, -- 769
+		uiScale = uiScale, -- 770
+		safeUi = self.stageVp.safeUi, -- 771
+		paused = p.paused -- 772
+	} -- 772
+	local i = 0 -- 776
+	do -- 776
+		i = 0 -- 777
+		while i < #self.plugins do -- 777
+			local pl = self.plugins[i + 1] -- 778
+			if pl.update ~= nil then -- 779
+				pl:update(ctx) -- 780
+			end -- 780
+			i = i + 1 -- 777
+		end -- 777
+	end -- 777
+	self.roguelikeUi:update(ctx) -- 783
+	if not p.paused then -- 785
+		self.time = self.time + worldDt -- 786
+		self.cam:update(worldDt, p, w, h) -- 787
+		self.escortWorld:update(worldDt, p, ev.carryStarted) -- 788
+		self.audio:setCameraRef( -- 789
+			self.cam.x, -- 789
+			w / math.max(0.25, self.cam.ppu) -- 789
+		) -- 789
+		self.soundscape:updatePlay(worldDt, p, view, self.audio) -- 790
+		local actorDt = self.vfx:isHitstopped() and 0 or worldDt -- 791
+		self.actors:update(actorDt, p, self.cam, ev.playerHit) -- 792
+		self.vfx:ingestFootsteps(self.actors:drainFootsteps()) -- 793
+		if view.visualMode == "pixel" then -- 794
+			self.sceneFx:update(worldDt, p, self.cam) -- 795
+		end -- 795
+		self.vfx:update( -- 797
+			worldDt, -- 797
+			themeOf(p.room.key).ambient -- 797
 		) -- 797
-	else -- 797
-		self.cam:update(0, p, w, h) -- 799
-	end -- 799
-	self:clearAll() -- 802
-	local use3D = self.xiaoman3d:supports(p, view.visualMode) -- 804
-	if use3D then -- 805
-		self.xiaoman3d:render( -- 806
-			p, -- 806
-			self.cam, -- 806
-			self.actors, -- 806
-			worldDt, -- 806
-			w, -- 806
-			h, -- 806
-			self.stageVp, -- 806
-			self.worldOverlayDraw -- 806
-		) -- 806
-	else -- 806
-		self.xiaoman3d:hide() -- 808
-		self.cam.projection = nil -- 809
-		local backdropHandled = false -- 812
-		do -- 812
-			i = 0 -- 813
-			while i < #self.plugins do -- 813
-				local pl = self.plugins[i + 1] -- 814
-				if pl.drawBackdrop ~= nil and pl:drawBackdrop(self.bgDraw, self.bgGlow, self.backdropArt, ctx) then -- 815
-					backdropHandled = true -- 816
-				end -- 816
-				i = i + 1 -- 813
-			end -- 813
-		end -- 813
-		if not backdropHandled then -- 819
-			self.stage:drawBackdrop( -- 820
-				self.bgDraw, -- 820
-				self.bgGlow, -- 820
-				self.backdropArt, -- 820
-				p, -- 820
-				self.cam, -- 820
-				self.time -- 820
-			) -- 820
-		end -- 820
-		if view.visualMode == "pixel" then -- 822
-			self.escortWorld:drawBackdropOverlay( -- 823
-				self.bgDraw, -- 823
-				self.bgGlow, -- 823
-				self.backdropArt, -- 823
-				p, -- 823
-				self.cam, -- 823
-				self.time, -- 823
-				self.escortTowerDraw -- 823
-			) -- 823
-			self.sceneFx:drawBackdropFx( -- 824
-				self.bgDraw, -- 824
-				self.bgGlow, -- 824
-				self.backdropArt, -- 824
-				p, -- 824
-				self.cam -- 824
-			) -- 824
-		end -- 824
-		local worldHandled = false -- 828
-		do -- 828
-			i = 0 -- 829
-			while i < #self.plugins do -- 829
-				local pl = self.plugins[i + 1] -- 830
-				if pl.drawWorld ~= nil and pl:drawWorld(self.fgDraw, self.fgGlow, self.worldArt, ctx) then -- 831
-					worldHandled = true -- 832
-				end -- 832
-				i = i + 1 -- 829
-			end -- 829
-		end -- 829
-		if not worldHandled then -- 835
-			self.stage:drawPlayableWorld( -- 836
-				self.groundDraw, -- 837
-				self.fgGlow, -- 838
-				self.worldArt, -- 839
-				p, -- 840
-				self.cam, -- 841
-				self.time, -- 842
-				self.occlusion, -- 843
-				worldDt, -- 844
-				self.groundArt, -- 845
-				self.fgDraw, -- 846
-				self.worldOverlayDraw -- 847
-			) -- 847
-		end -- 847
-		local propsHandled = false -- 852
-		do -- 852
-			i = 0 -- 853
-			while i < #self.plugins do -- 853
-				local pl = self.plugins[i + 1] -- 854
-				if pl.drawPropsOverlay ~= nil and pl:drawPropsOverlay(self.fgDraw, self.fgGlow, self.worldArt, ctx) then -- 855
-					propsHandled = true -- 856
-				end -- 856
-				i = i + 1 -- 853
-			end -- 853
-		end -- 853
-		if not propsHandled then -- 859
-			self.props:drawAll( -- 860
-				self.fgDraw, -- 860
-				self.fgGlow, -- 860
-				self.worldArt, -- 860
-				p, -- 860
-				self.cam, -- 860
-				self.time, -- 860
-				self.occlusion, -- 860
-				worldDt, -- 860
-				self.groundArt -- 860
-			) -- 860
-		end -- 860
-		if view.visualMode == "pixel" then -- 862
-			self.escortWorld:drawWorldSetpieces( -- 863
-				self.fgDraw, -- 863
-				self.fgGlow, -- 863
-				self.worldArt, -- 863
-				p, -- 863
-				view, -- 863
-				self.cam, -- 863
-				self.time -- 863
-			) -- 863
-			self.sceneFx:drawWorldFx( -- 864
-				self.fgDraw, -- 864
-				self.fgGlow, -- 864
-				self.worldArt, -- 864
-				p, -- 864
-				self.cam -- 864
-			) -- 864
-		end -- 864
-		if view.visualMode ~= "museum" then -- 868
-			local pose -- 869
-			for ____, pl in ipairs(self.plugins) do -- 870
-				if pl.drawPartyPose ~= nil then -- 871
-					pose = pl:drawPartyPose(self.fgDraw, self.fgGlow, self.worldArt, ctx) -- 872
-					if pose ~= nil then -- 873
-						break -- 873
-					end -- 873
-				end -- 873
-			end -- 873
-			self.actors:drawAll( -- 876
-				self.worldOverlayDraw, -- 876
-				self.fgGlow, -- 876
-				self.worldArt, -- 876
-				p, -- 876
-				self.cam, -- 876
-				pose -- 876
-			) -- 876
-		end -- 876
-		do -- 876
-			i = 0 -- 878
-			while i < #self.plugins do -- 878
-				local pl = self.plugins[i + 1] -- 879
-				if pl.drawActorsOverlay ~= nil then -- 880
-					pl:drawActorsOverlay(self.fgDraw, self.fgGlow, self.worldArt, ctx) -- 881
-				end -- 881
-				i = i + 1 -- 878
-			end -- 878
+		self.hud:update(safeDt, p) -- 798
+		self.narrative:update( -- 799
+			safeDt, -- 799
+			p, -- 799
+			ev, -- 799
+			input.frameInteractPressed, -- 799
+			self.audio -- 799
+		) -- 799
+	else -- 799
+		self.cam:update(0, p, w, h) -- 801
+	end -- 801
+	self:clearAll() -- 804
+	local use3D = self.xiaoman3d:supports(p, view.visualMode) -- 806
+	if use3D then -- 807
+		self.xiaoman3d:render( -- 808
+			p, -- 808
+			self.cam, -- 808
+			self.actors, -- 808
+			worldDt, -- 808
+			w, -- 808
+			h, -- 808
+			self.stageVp, -- 808
+			self.worldOverlayDraw -- 808
+		) -- 808
+	else -- 808
+		self.xiaoman3d:hide() -- 810
+		self.cam.projection = nil -- 811
+		local backdropHandled = false -- 814
+		do -- 814
+			i = 0 -- 815
+			while i < #self.plugins do -- 815
+				local pl = self.plugins[i + 1] -- 816
+				if pl.drawBackdrop ~= nil and pl:drawBackdrop(self.bgDraw, self.bgGlow, self.backdropArt, ctx) then -- 817
+					backdropHandled = true -- 818
+				end -- 818
+				i = i + 1 -- 815
+			end -- 815
+		end -- 815
+		if not backdropHandled then -- 821
+			self.stage:drawBackdrop( -- 822
+				self.bgDraw, -- 822
+				self.bgGlow, -- 822
+				self.backdropArt, -- 822
+				p, -- 822
+				self.cam, -- 822
+				self.time -- 822
+			) -- 822
+		end -- 822
+		if view.visualMode == "pixel" then -- 824
+			self.escortWorld:drawBackdropOverlay( -- 825
+				self.bgDraw, -- 825
+				self.bgGlow, -- 825
+				self.backdropArt, -- 825
+				p, -- 825
+				self.cam, -- 825
+				self.time, -- 825
+				self.escortTowerDraw -- 825
+			) -- 825
+			self.sceneFx:drawBackdropFx( -- 826
+				self.bgDraw, -- 826
+				self.bgGlow, -- 826
+				self.backdropArt, -- 826
+				p, -- 826
+				self.cam -- 826
+			) -- 826
+		end -- 826
+		local worldHandled = false -- 830
+		do -- 830
+			i = 0 -- 831
+			while i < #self.plugins do -- 831
+				local pl = self.plugins[i + 1] -- 832
+				if pl.drawWorld ~= nil and pl:drawWorld(self.fgDraw, self.fgGlow, self.worldArt, ctx) then -- 833
+					worldHandled = true -- 834
+				end -- 834
+				i = i + 1 -- 831
+			end -- 831
+		end -- 831
+		if not worldHandled then -- 837
+			self.stage:drawPlayableWorld( -- 838
+				self.groundDraw, -- 839
+				self.fgGlow, -- 840
+				self.worldArt, -- 841
+				p, -- 842
+				self.cam, -- 843
+				self.time, -- 844
+				self.occlusion, -- 845
+				worldDt, -- 846
+				self.groundArt, -- 847
+				self.fgDraw, -- 848
+				self.worldOverlayDraw -- 849
+			) -- 849
+		end -- 849
+		local propsHandled = false -- 854
+		do -- 854
+			i = 0 -- 855
+			while i < #self.plugins do -- 855
+				local pl = self.plugins[i + 1] -- 856
+				if pl.drawPropsOverlay ~= nil and pl:drawPropsOverlay(self.fgDraw, self.fgGlow, self.worldArt, ctx) then -- 857
+					propsHandled = true -- 858
+				end -- 858
+				i = i + 1 -- 855
+			end -- 855
+		end -- 855
+		if not propsHandled then -- 861
+			self.props:drawAll( -- 862
+				self.fgDraw, -- 862
+				self.fgGlow, -- 862
+				self.worldArt, -- 862
+				p, -- 862
+				self.cam, -- 862
+				self.time, -- 862
+				self.occlusion, -- 862
+				worldDt, -- 862
+				self.groundArt -- 862
+			) -- 862
+		end -- 862
+		if view.visualMode == "pixel" then -- 864
+			self.escortWorld:drawWorldSetpieces( -- 865
+				self.fgDraw, -- 865
+				self.fgGlow, -- 865
+				self.worldArt, -- 865
+				p, -- 865
+				view, -- 865
+				self.cam, -- 865
+				self.time -- 865
+			) -- 865
+			self.sceneFx:drawWorldFx( -- 866
+				self.fgDraw, -- 866
+				self.fgGlow, -- 866
+				self.worldArt, -- 866
+				p, -- 866
+				self.cam -- 866
+			) -- 866
+		end -- 866
+		if view.visualMode ~= "museum" then -- 870
+			local pose -- 871
+			for ____, pl in ipairs(self.plugins) do -- 872
+				if pl.drawPartyPose ~= nil then -- 873
+					pose = pl:drawPartyPose(self.fgDraw, self.fgGlow, self.worldArt, ctx) -- 874
+					if pose ~= nil then -- 875
+						break -- 875
+					end -- 875
+				end -- 875
+			end -- 875
+			self.actors:drawAll( -- 878
+				self.worldOverlayDraw, -- 878
+				self.fgGlow, -- 878
+				self.worldArt, -- 878
+				p, -- 878
+				self.cam, -- 878
+				pose -- 878
+			) -- 878
 		end -- 878
-		self.roguelikeUi:drawActorsOverlay(self.worldOverlayDraw, self.fgGlow, self.worldArt, ctx) -- 884
-		self.vfx:drawWorldVfx(self.fgGlow, self.worldArt, self.cam, p.room.depth ~= nil) -- 887
-		if view.visualMode == "pixel" then -- 890
-			self.stage:drawForegroundFraming( -- 891
-				self.worldOverlayDraw, -- 891
-				w, -- 891
-				h, -- 891
-				p, -- 891
-				self.cam -- 891
-			) -- 891
-			self.escortWorld:drawForegroundFraming( -- 892
-				self.worldOverlayDraw, -- 892
-				self.fgGlow, -- 892
-				self.worldArt, -- 892
-				p, -- 892
-				self.cam, -- 892
-				self.time -- 892
-			) -- 892
-			self.sceneFx:drawForegroundWeather( -- 893
-				self.fgGlow, -- 893
-				p, -- 893
-				self.cam, -- 893
+		do -- 878
+			i = 0 -- 880
+			while i < #self.plugins do -- 880
+				local pl = self.plugins[i + 1] -- 881
+				if pl.drawActorsOverlay ~= nil then -- 882
+					pl:drawActorsOverlay(self.fgDraw, self.fgGlow, self.worldArt, ctx) -- 883
+				end -- 883
+				i = i + 1 -- 880
+			end -- 880
+		end -- 880
+		self.roguelikeUi:drawActorsOverlay(self.worldOverlayDraw, self.fgGlow, self.worldArt, ctx) -- 886
+		self.vfx:drawWorldVfx(self.fgGlow, self.worldArt, self.cam, p.room.depth ~= nil) -- 889
+		if view.visualMode == "pixel" then -- 892
+			self.stage:drawForegroundFraming( -- 893
+				self.worldOverlayDraw, -- 893
 				w, -- 893
-				h -- 893
+				h, -- 893
+				p, -- 893
+				self.cam -- 893
 			) -- 893
-		end -- 893
-	end -- 893
-	self.vfx:drawScreenVfx( -- 896
-		self.fgGlow, -- 896
-		w, -- 896
-		h, -- 896
-		p.room.key, -- 896
-		view.visualMode ~= "pixel" -- 896
-	) -- 896
-	local action = {type = "none"} -- 899
-	if p.paused then -- 900
-		local canSaveCurrent = p.run.source == "official" and not p.run.finished and p.room.key ~= "museum" and not (p.room.key == "tower" and p.phase == "tower-end") -- 901
-		action = self.menus:updateAndDrawPause( -- 905
-			safeDt, -- 906
-			input, -- 907
-			self.uiDraw, -- 908
-			self.uiInkDraw, -- 909
-			self.uiArt, -- 910
-			self.uiGlow, -- 911
-			self.texts, -- 912
-			uiW, -- 913
-			uiH, -- 914
-			uiScale, -- 915
-			view.assistHintsEnabled, -- 916
-			function() -- 917
-				local next = self.contract:toggleAssistHints() -- 918
-				input.settings.assistHints = next -- 919
-				saveControlSettings(input.settings) -- 920
-			end, -- 917
-			self.stageVp.safeUi, -- 922
-			p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom(), -- 923
-			view.roguelike.active, -- 924
-			function() -- 925
-				self.roguelikeUi:openLedger() -- 926
-			end, -- 925
-			canSaveCurrent -- 928
-		) -- 928
-	else -- 928
-		local cutsceneHandled = false -- 932
-		do -- 932
-			i = 0 -- 933
-			while i < #self.plugins do -- 933
-				local pl = self.plugins[i + 1] -- 934
-				if pl.drawCutsceneOverlay ~= nil and pl:drawCutsceneOverlay( -- 935
-					self.uiDraw, -- 936
-					self.uiInkDraw, -- 936
-					self.uiArt, -- 936
-					self.uiGlow, -- 936
-					ctx -- 936
-				) then -- 936
-					cutsceneHandled = true -- 937
-				end -- 937
-				i = i + 1 -- 933
-			end -- 933
-		end -- 933
-		local roguelikeModal = not cutsceneHandled and self.roguelikeUi:isModalOverlayActive() -- 941
-		if not cutsceneHandled and not roguelikeModal then -- 942
-			local touchOverlayVisible = input:shouldShowTouchControls() and not self.stageVp.isPortrait -- 943
-			local useHudPtr = input.uiInside or input.uiPressed or input.uiHeld -- 944
-			local ____useHudPtr_12 -- 945
-			if useHudPtr then -- 945
-				____useHudPtr_12 = input.uiInside -- 945
-			else -- 945
-				____useHudPtr_12 = input.inside -- 945
-			end -- 945
-			local hudPtrInside = ____useHudPtr_12 -- 945
-			local hudPtr = Vec2((useHudPtr and input.uiX or input.mx) / uiScale, (useHudPtr and input.uiY or input.my) / uiScale) -- 946
-			self.hud:draw( -- 947
-				self.uiDraw, -- 948
-				self.uiInkDraw, -- 949
-				self.uiArt, -- 950
-				self.uiGlow, -- 951
-				self.texts, -- 952
-				p, -- 953
-				self.cam, -- 954
-				self.vfx, -- 955
-				self.narrative.letterbox, -- 956
-				uiScale, -- 957
-				view.assistHintsEnabled, -- 958
-				true, -- 959
-				input.inputMode, -- 960
-				input.gamepadLayout, -- 961
-				self.stageVp.safeUi, -- 962
-				input.retryHoldProgress, -- 963
-				touchOverlayVisible, -- 964
-				hudPtr, -- 965
-				hudPtrInside -- 966
-			) -- 966
-			local suppressBanner = self.roguelikeUi:isSuppressingRoomBanner() -- 968
-			local savedBannerT = self.narrative.bannerT -- 969
-			if suppressBanner then -- 970
-				self.narrative.bannerT = 0 -- 971
-			end -- 971
-			self.narrative:draw( -- 973
-				self.uiDraw, -- 974
-				self.uiInkDraw, -- 975
-				self.uiGlow, -- 976
-				self.uiArt, -- 977
-				self.texts, -- 978
-				p, -- 979
-				uiW, -- 980
-				uiH, -- 981
-				view.assistHintsEnabled, -- 982
-				input.inputMode, -- 983
-				input.gamepadLayout, -- 984
-				self.stageVp.safeUi, -- 985
-				self.cam, -- 986
-				uiScale, -- 987
-				self.hud:getInteractPromptHit() ~= nil -- 988
-			) -- 988
-			if suppressBanner then -- 990
-				self.narrative.bannerT = savedBannerT -- 991
-			end -- 991
-		elseif cutsceneHandled then -- 993
-			self.narrative:drawCutsceneDialogue( -- 995
-				self.uiDraw, -- 996
-				self.uiInkDraw, -- 997
-				self.uiArt, -- 998
-				self.texts, -- 999
-				p, -- 1000
-				uiW, -- 1001
-				uiH, -- 1002
-				self.stageVp.safeUi -- 1003
-			) -- 1003
-		end -- 1003
-		local suppressReticle = cutsceneHandled or roguelikeModal or view.reloadSession.active or view.craftBench.active -- 1007
-		do -- 1007
-			i = 0 -- 1008
-			while i < #self.plugins do -- 1008
-				local pl = self.plugins[i + 1] -- 1009
-				if pl.drawFullSpeedUi ~= nil and pl:drawFullSpeedUi( -- 1010
-					self.uiDraw, -- 1011
-					self.uiInkDraw, -- 1011
-					self.uiArt, -- 1011
-					self.uiGlow, -- 1011
-					ctx -- 1011
-				) then -- 1011
-					suppressReticle = true -- 1012
-				end -- 1012
-				i = i + 1 -- 1008
-			end -- 1008
-		end -- 1008
-		if not cutsceneHandled and self.roguelikeUi:drawFullSpeedUi( -- 1015
-			self.uiDraw, -- 1016
-			self.uiInkDraw, -- 1016
-			self.uiArt, -- 1016
-			self.uiGlow, -- 1016
-			ctx -- 1016
-		) then -- 1016
-			suppressReticle = true -- 1017
-		end -- 1017
-		if not suppressReticle then -- 1019
-			self.hud:drawReticleOverlay( -- 1020
-				self.uiInkDraw, -- 1021
-				self.uiArt, -- 1022
-				self.uiGlow, -- 1023
-				p, -- 1024
-				self.cam, -- 1025
-				self.vfx, -- 1026
-				self.narrative.letterbox, -- 1027
-				uiScale, -- 1028
-				input:isTouchMode() -- 1029
-			) -- 1029
-		end -- 1029
-		if view.isRehearsal then -- 1034
-			local badgeText = view.rehearsalTag ~= "" and "排演 · " .. view.rehearsalTag or "排演模式" -- 1035
-			drawSilkVeil( -- 1036
-				self.uiDraw, -- 1036
-				self.uiArt, -- 1036
-				"rehearsal_tag_veil", -- 1036
-				uiW * 0.5, -- 1036
-				uiH - 22 - self.stageVp.safeUi.top, -- 1036
-				168, -- 1036
-				26, -- 1036
-				PALETTE.inkWarm, -- 1036
-				0.74, -- 1036
-				8 -- 1036
-			) -- 1036
-			self.texts:put( -- 1037
-				"xs", -- 1037
-				badgeText, -- 1037
-				uiW * 0.5, -- 1037
-				uiH - 22 - self.stageVp.safeUi.top, -- 1037
-				toColor(PALETTE.amberCore), -- 1037
-				0.5, -- 1037
-				0.5, -- 1037
-				"Center", -- 1037
-				1.2, -- 1037
-				0.92, -- 1037
-				0.08 -- 1037
-			) -- 1037
-		end -- 1037
-	end -- 1037
-	self:drawToast(uiW) -- 1041
-	self:finishFrame() -- 1042
-	return action -- 1043
-end -- 696
-return ____exports -- 696
+			self.escortWorld:drawForegroundFraming( -- 894
+				self.worldOverlayDraw, -- 894
+				self.fgGlow, -- 894
+				self.worldArt, -- 894
+				p, -- 894
+				self.cam, -- 894
+				self.time -- 894
+			) -- 894
+			self.sceneFx:drawForegroundWeather( -- 895
+				self.fgGlow, -- 895
+				p, -- 895
+				self.cam, -- 895
+				w, -- 895
+				h -- 895
+			) -- 895
+		end -- 895
+	end -- 895
+	self.vfx:drawScreenVfx( -- 898
+		self.fgGlow, -- 898
+		w, -- 898
+		h, -- 898
+		p.room.key, -- 898
+		view.visualMode ~= "pixel" -- 898
+	) -- 898
+	local action = {type = "none"} -- 901
+	if p.paused then -- 902
+		local canSaveCurrent = p.run.source == "official" and not p.run.finished and p.room.key ~= "museum" and not (p.room.key == "tower" and p.phase == "tower-end") -- 903
+		action = self.menus:updateAndDrawPause( -- 907
+			safeDt, -- 908
+			input, -- 909
+			self.uiDraw, -- 910
+			self.uiInkDraw, -- 911
+			self.uiArt, -- 912
+			self.uiGlow, -- 913
+			self.texts, -- 914
+			uiW, -- 915
+			uiH, -- 916
+			uiScale, -- 917
+			view.assistHintsEnabled, -- 918
+			function() -- 919
+				local next = self.contract:toggleAssistHints() -- 920
+				input.settings.assistHints = next -- 921
+				saveControlSettings(input.settings) -- 922
+			end, -- 919
+			self.stageVp.safeUi, -- 924
+			p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom(), -- 925
+			view.roguelike.active, -- 926
+			function() -- 927
+				self.roguelikeUi:openLedger() -- 928
+			end, -- 927
+			canSaveCurrent -- 930
+		) -- 930
+	else -- 930
+		local cutsceneHandled = false -- 934
+		do -- 934
+			i = 0 -- 935
+			while i < #self.plugins do -- 935
+				local pl = self.plugins[i + 1] -- 936
+				if pl.drawCutsceneOverlay ~= nil and pl:drawCutsceneOverlay( -- 937
+					self.uiDraw, -- 938
+					self.uiInkDraw, -- 938
+					self.uiArt, -- 938
+					self.uiGlow, -- 938
+					ctx -- 938
+				) then -- 938
+					cutsceneHandled = true -- 939
+				end -- 939
+				i = i + 1 -- 935
+			end -- 935
+		end -- 935
+		local roguelikeModal = not cutsceneHandled and self.roguelikeUi:isModalOverlayActive() -- 943
+		if not cutsceneHandled and not roguelikeModal then -- 944
+			local touchOverlayVisible = input:shouldShowTouchControls() and not self.stageVp.isPortrait -- 945
+			local useHudPtr = input.uiInside or input.uiPressed or input.uiHeld -- 946
+			local ____useHudPtr_12 -- 947
+			if useHudPtr then -- 947
+				____useHudPtr_12 = input.uiInside -- 947
+			else -- 947
+				____useHudPtr_12 = input.inside -- 947
+			end -- 947
+			local hudPtrInside = ____useHudPtr_12 -- 947
+			local hudPtr = Vec2((useHudPtr and input.uiX or input.mx) / uiScale, (useHudPtr and input.uiY or input.my) / uiScale) -- 948
+			self.hud:draw( -- 949
+				self.uiDraw, -- 950
+				self.uiInkDraw, -- 951
+				self.uiArt, -- 952
+				self.uiGlow, -- 953
+				self.texts, -- 954
+				p, -- 955
+				self.cam, -- 956
+				self.vfx, -- 957
+				self.narrative.letterbox, -- 958
+				uiScale, -- 959
+				view.assistHintsEnabled, -- 960
+				true, -- 961
+				input.inputMode, -- 962
+				input.gamepadLayout, -- 963
+				self.stageVp.safeUi, -- 964
+				input.retryHoldProgress, -- 965
+				touchOverlayVisible, -- 966
+				hudPtr, -- 967
+				hudPtrInside -- 968
+			) -- 968
+			local suppressBanner = self.roguelikeUi:isSuppressingRoomBanner() -- 970
+			local savedBannerT = self.narrative.bannerT -- 971
+			if suppressBanner then -- 972
+				self.narrative.bannerT = 0 -- 973
+			end -- 973
+			self.narrative:draw( -- 975
+				self.uiDraw, -- 976
+				self.uiInkDraw, -- 977
+				self.uiGlow, -- 978
+				self.uiArt, -- 979
+				self.texts, -- 980
+				p, -- 981
+				uiW, -- 982
+				uiH, -- 983
+				view.assistHintsEnabled, -- 984
+				input.inputMode, -- 985
+				input.gamepadLayout, -- 986
+				self.stageVp.safeUi, -- 987
+				self.cam, -- 988
+				uiScale, -- 989
+				self.hud:getInteractPromptHit() ~= nil -- 990
+			) -- 990
+			if suppressBanner then -- 992
+				self.narrative.bannerT = savedBannerT -- 993
+			end -- 993
+		elseif cutsceneHandled then -- 995
+			self.narrative:drawCutsceneDialogue( -- 997
+				self.uiDraw, -- 998
+				self.uiInkDraw, -- 999
+				self.uiArt, -- 1000
+				self.texts, -- 1001
+				p, -- 1002
+				uiW, -- 1003
+				uiH, -- 1004
+				self.stageVp.safeUi, -- 1005
+				self.uiGlow -- 1006
+			) -- 1006
+		end -- 1006
+		local suppressReticle = cutsceneHandled or roguelikeModal or view.reloadSession.active or view.craftBench.active -- 1010
+		do -- 1010
+			i = 0 -- 1011
+			while i < #self.plugins do -- 1011
+				local pl = self.plugins[i + 1] -- 1012
+				if pl.drawFullSpeedUi ~= nil and pl:drawFullSpeedUi( -- 1013
+					self.uiDraw, -- 1014
+					self.uiInkDraw, -- 1014
+					self.uiArt, -- 1014
+					self.uiGlow, -- 1014
+					ctx -- 1014
+				) then -- 1014
+					suppressReticle = true -- 1015
+				end -- 1015
+				i = i + 1 -- 1011
+			end -- 1011
+		end -- 1011
+		if not cutsceneHandled and self.roguelikeUi:drawFullSpeedUi( -- 1018
+			self.uiDraw, -- 1019
+			self.uiInkDraw, -- 1019
+			self.uiArt, -- 1019
+			self.uiGlow, -- 1019
+			ctx -- 1019
+		) then -- 1019
+			suppressReticle = true -- 1020
+		end -- 1020
+		if not suppressReticle then -- 1022
+			self.hud:drawReticleOverlay( -- 1023
+				self.uiInkDraw, -- 1024
+				self.uiArt, -- 1025
+				self.uiGlow, -- 1026
+				p, -- 1027
+				self.cam, -- 1028
+				self.vfx, -- 1029
+				self.narrative.letterbox, -- 1030
+				uiScale, -- 1031
+				input:isTouchMode() -- 1032
+			) -- 1032
+		end -- 1032
+		if view.isRehearsal then -- 1037
+			local badgeText = view.rehearsalTag ~= "" and "排演 · " .. view.rehearsalTag or "排演模式" -- 1038
+			drawSilkVeil( -- 1039
+				self.uiDraw, -- 1039
+				self.uiArt, -- 1039
+				"rehearsal_tag_veil", -- 1039
+				uiW * 0.5, -- 1039
+				uiH - 22 - self.stageVp.safeUi.top, -- 1039
+				168, -- 1039
+				26, -- 1039
+				PALETTE.inkWarm, -- 1039
+				0.74, -- 1039
+				8 -- 1039
+			) -- 1039
+			self.texts:put( -- 1040
+				"xs", -- 1040
+				badgeText, -- 1040
+				uiW * 0.5, -- 1040
+				uiH - 22 - self.stageVp.safeUi.top, -- 1040
+				toColor(PALETTE.amberCore), -- 1040
+				0.5, -- 1040
+				0.5, -- 1040
+				"Center", -- 1040
+				1.2, -- 1040
+				0.92, -- 1040
+				0.08 -- 1040
+			) -- 1040
+		end -- 1040
+	end -- 1040
+	self:drawToast(uiW) -- 1044
+	self:finishFrame() -- 1045
+	return action -- 1046
+end -- 698
+return ____exports -- 698
