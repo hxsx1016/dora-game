@@ -1257,132 +1257,138 @@ function LowpolyWorldPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, wo
 		self.forest:drawActorsOverlay(fgDraw, fgGlow, worldArt, ctx) -- 1030
 	end -- 1030
 end -- 1017
-function LowpolyWorldPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1038
-	if not self.active then -- 1038
-		return false -- 1046
-	end -- 1046
-	local key = ctx.p.room.key -- 1048
-	if key == "village" and ctx.cam.projection == nil then -- 1048
-		return self.village:drawForegroundOverlay( -- 1050
-			uiDraw, -- 1050
-			uiInkDraw, -- 1050
-			uiArt, -- 1050
-			uiGlow, -- 1050
-			ctx -- 1050
-		) -- 1050
-	end -- 1050
-	if key == "forest" and ctx.cam.projection == nil then -- 1050
-		return self.forest:drawForegroundOverlay( -- 1053
-			uiDraw, -- 1053
-			uiInkDraw, -- 1053
-			uiArt, -- 1053
-			uiGlow, -- 1053
-			ctx -- 1053
-		) -- 1053
+function LowpolyWorldPlugin.prototype.getOutsideMemoryProgress(self) -- 1034
+	if self.memoryTimer < 0 or self.memoryTimer >= SEWING_MEMORY_DURATION then -- 1034
+		return 0 -- 1036
+	end -- 1036
+	return clamp01(self.memoryTimer / SEWING_MEMORY_DURATION) -- 1038
+end -- 1034
+function LowpolyWorldPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1045
+	if not self.active then -- 1045
+		return false -- 1053
 	end -- 1053
-	if key == "outside" then -- 1053
-		self:drawOutsideSewingMemoryOverlay( -- 1056
-			uiDraw, -- 1056
-			uiInkDraw, -- 1056
-			uiArt, -- 1056
-			uiGlow, -- 1056
-			ctx -- 1056
-		) -- 1056
-		return false -- 1057
+	local key = ctx.p.room.key -- 1055
+	if key == "village" and ctx.cam.projection == nil then -- 1055
+		return self.village:drawForegroundOverlay( -- 1057
+			uiDraw, -- 1057
+			uiInkDraw, -- 1057
+			uiArt, -- 1057
+			uiGlow, -- 1057
+			ctx -- 1057
+		) -- 1057
 	end -- 1057
-	return false -- 1059
-end -- 1038
-function LowpolyWorldPlugin.prototype.drawOutsideSewingMemoryOverlay(self, uiDraw, _uiInkDraw, uiArt, uiGlow, ctx) -- 1066
-	if self.memoryTimer < 0 or self.memoryTimer >= SEWING_MEMORY_DURATION then -- 1066
-		return -- 1074
-	end -- 1074
-	local prog = clamp01(self.memoryTimer / SEWING_MEMORY_DURATION) -- 1076
-	local alpha = smoothstep(0, 0.2, prog) * (1 - smoothstep(0.72, 1, prog)) -- 1077
-	if alpha <= 0.01 then -- 1077
-		return -- 1079
-	end -- 1079
-	local inv = 1 / math.max(0.25, ctx.uiScale) -- 1081
-	local handPt = ctx.cam.projection ~= nil and ctx.cam:worldToScreen(self.memoryAnchorWorldX, self.memoryAnchorWorldY) or projectWorld3D( -- 1082
-		self.memoryAnchorWorldX, -- 1084
-		self.memoryAnchorWorldY, -- 1084
-		0, -- 1084
-		ctx.cam, -- 1084
-		self.outsideProj -- 1084
-	) -- 1084
-	local cx = math.max( -- 1085
-		190, -- 1085
-		math.min(ctx.uiW - 190, handPt.x * inv - 20) -- 1085
-	) -- 1085
-	local cy = math.max( -- 1086
-		170, -- 1086
-		math.min(ctx.uiH - 150, handPt.y * inv + 104) -- 1086
-	) -- 1086
-	local pullT = smoothstep(0.14, 0.82, prog) -- 1087
-	local zoom = 0.94 + pullT * 0.09 -- 1088
-	fillRadialGlow( -- 1091
-		uiGlow, -- 1091
-		cx, -- 1091
-		cy, -- 1091
-		215 * zoom, -- 1091
-		152 * zoom, -- 1091
-		Color( -- 1091
-			238, -- 1091
-			186, -- 1091
-			114, -- 1091
-			math.floor(88 * alpha + 0.5) -- 1091
-		), -- 1091
-		Color(214, 152, 82, 0), -- 1091
-		22 -- 1091
+	if key == "forest" and ctx.cam.projection == nil then -- 1057
+		return self.forest:drawForegroundOverlay( -- 1060
+			uiDraw, -- 1060
+			uiInkDraw, -- 1060
+			uiArt, -- 1060
+			uiGlow, -- 1060
+			ctx -- 1060
+		) -- 1060
+	end -- 1060
+	if key == "outside" and ctx.cam.projection == nil then -- 1060
+		self:drawOutsideSewingMemoryOverlay( -- 1063
+			uiDraw, -- 1063
+			uiInkDraw, -- 1063
+			uiArt, -- 1063
+			uiGlow, -- 1063
+			ctx -- 1063
+		) -- 1063
+		return false -- 1064
+	end -- 1064
+	return false -- 1066
+end -- 1045
+function LowpolyWorldPlugin.prototype.drawOutsideSewingMemoryOverlay(self, uiDraw, _uiInkDraw, uiArt, uiGlow, ctx) -- 1073
+	if self.memoryTimer < 0 or self.memoryTimer >= SEWING_MEMORY_DURATION then -- 1073
+		return -- 1081
+	end -- 1081
+	local prog = clamp01(self.memoryTimer / SEWING_MEMORY_DURATION) -- 1083
+	local alpha = smoothstep(0, 0.2, prog) * (1 - smoothstep(0.72, 1, prog)) -- 1084
+	if alpha <= 0.01 then -- 1084
+		return -- 1086
+	end -- 1086
+	local inv = 1 / math.max(0.25, ctx.uiScale) -- 1088
+	local handPt = ctx.cam.projection ~= nil and ctx.cam:worldToScreen(self.memoryAnchorWorldX, self.memoryAnchorWorldY) or projectWorld3D( -- 1089
+		self.memoryAnchorWorldX, -- 1091
+		self.memoryAnchorWorldY, -- 1091
+		0, -- 1091
+		ctx.cam, -- 1091
+		self.outsideProj -- 1091
 	) -- 1091
-	uiArt:tryPlace( -- 1092
-		"ink_petal_mist", -- 1092
-		"fe04_f01_memory_mist", -- 1092
-		cx, -- 1092
-		cy, -- 1092
-		380 * zoom, -- 1092
-		260 * zoom, -- 1092
-		{ -- 1092
-			color = Color(36, 24, 18, 255), -- 1093
-			opacity = 0.72 * alpha, -- 1094
-			layer = 3 -- 1095
-		} -- 1095
-	) -- 1095
-	if not uiArt:tryPlacePath( -- 1095
-		"assets/art/cutscene_story_parts.clip|f01_mother_stitch", -- 1098
-		"fe04_f01_mother_stitch", -- 1099
-		cx + pullT * 6, -- 1100
-		cy + pullT * 4, -- 1101
-		296 * zoom, -- 1102
-		218 * zoom, -- 1103
-		{ -- 1104
-			anchorX = 0.5, -- 1105
-			anchorY = 0.5, -- 1106
-			color = Color(246, 224, 196, 255), -- 1107
-			opacity = 0.96 * alpha, -- 1108
-			smooth = true, -- 1109
-			layer = 4 -- 1110
-		} -- 1110
-	) then -- 1110
-		uiDraw:drawEllipse( -- 1113
-			Vec2(cx, cy), -- 1113
-			116, -- 1113
-			70, -- 1113
-			Color( -- 1113
-				32, -- 1113
-				22, -- 1113
-				16, -- 1113
-				math.floor(196 * alpha + 0.5) -- 1113
-			) -- 1113
-		) -- 1113
-	end -- 1113
-end -- 1066
-function ____exports.createLowpolyWorldPlugin() -- 1118
-	return __TS__New(____exports.LowpolyWorldPlugin) -- 1119
-end -- 1118
+	local cx = math.max( -- 1092
+		190, -- 1092
+		math.min(ctx.uiW - 190, handPt.x * inv - 20) -- 1092
+	) -- 1092
+	local cy = math.max( -- 1093
+		170, -- 1093
+		math.min(ctx.uiH - 150, handPt.y * inv + 104) -- 1093
+	) -- 1093
+	local pullT = smoothstep(0.14, 0.82, prog) -- 1094
+	local zoom = 0.94 + pullT * 0.09 -- 1095
+	fillRadialGlow( -- 1098
+		uiGlow, -- 1098
+		cx, -- 1098
+		cy, -- 1098
+		215 * zoom, -- 1098
+		152 * zoom, -- 1098
+		Color( -- 1098
+			238, -- 1098
+			186, -- 1098
+			114, -- 1098
+			math.floor(88 * alpha + 0.5) -- 1098
+		), -- 1098
+		Color(214, 152, 82, 0), -- 1098
+		22 -- 1098
+	) -- 1098
+	uiArt:tryPlace( -- 1099
+		"ink_petal_mist", -- 1099
+		"fe04_f01_memory_mist", -- 1099
+		cx, -- 1099
+		cy, -- 1099
+		380 * zoom, -- 1099
+		260 * zoom, -- 1099
+		{ -- 1099
+			color = Color(36, 24, 18, 255), -- 1100
+			opacity = 0.72 * alpha, -- 1101
+			layer = 3 -- 1102
+		} -- 1102
+	) -- 1102
+	if not uiArt:tryPlacePath( -- 1102
+		"assets/art/cutscene_story_parts.clip|f01_mother_stitch", -- 1105
+		"fe04_f01_mother_stitch", -- 1106
+		cx + pullT * 6, -- 1107
+		cy + pullT * 4, -- 1108
+		296 * zoom, -- 1109
+		218 * zoom, -- 1110
+		{ -- 1111
+			anchorX = 0.5, -- 1112
+			anchorY = 0.5, -- 1113
+			color = Color(246, 224, 196, 255), -- 1114
+			opacity = 0.96 * alpha, -- 1115
+			smooth = true, -- 1116
+			layer = 4 -- 1117
+		} -- 1117
+	) then -- 1117
+		uiDraw:drawEllipse( -- 1120
+			Vec2(cx, cy), -- 1120
+			116, -- 1120
+			70, -- 1120
+			Color( -- 1120
+				32, -- 1120
+				22, -- 1120
+				16, -- 1120
+				math.floor(196 * alpha + 0.5) -- 1120
+			) -- 1120
+		) -- 1120
+	end -- 1120
+end -- 1073
+function ____exports.createLowpolyWorldPlugin() -- 1125
+	return __TS__New(____exports.LowpolyWorldPlugin) -- 1126
+end -- 1125
 --- 零冲突注册辅助：供 M2 合流接线与 verify-fe04.lua 独立测试调用（避免循环 require）
-function ____exports.registerFe04Plugins(fe) -- 1123
-	local lowpolyWorld = __TS__New(____exports.LowpolyWorldPlugin) -- 1126
-	fe:registerPlugin(lowpolyWorld) -- 1127
-	return {lowpolyWorld = lowpolyWorld} -- 1128
-end -- 1123
-return ____exports -- 1123
+function ____exports.registerFe04Plugins(fe) -- 1130
+	local lowpolyWorld = __TS__New(____exports.LowpolyWorldPlugin) -- 1133
+	fe:registerPlugin(lowpolyWorld) -- 1134
+	return {lowpolyWorld = lowpolyWorld} -- 1135
+end -- 1130
+return ____exports -- 1130

@@ -39,6 +39,7 @@ import { PALETTE, drawSilkVeil, themeOf, toColor, visualTextWidth } from "Script
 import { MingArtAuditPlugin } from "Script/watch/fe/renderer/ming_audit";
 import { GateTransitionPlugin } from "Script/watch/fe/scenes/gate_transition";
 import { Xiaoman3DScene } from "Script/watch/fe/scenes/xiaoman3d";
+import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 import { LowpolyWorldPlugin } from "Script/watch/fe/scenes/lowpoly_world";
 import { AfterimageArtifactPlugin } from "Script/watch/fe/renderer/afterimage_artifact";
 import { CarryPosePlugin } from "Script/watch/fe/renderer/carry_pose";
@@ -803,9 +804,39 @@ export class WatchFrontend {
 
         this.clearAll();
 
-        const use3D = this.xiaoman3d.supports(p, view.visualMode);
+        const gatePl = this.getPlugin("fe-01-gate-transition") as GateTransitionPlugin | undefined;
+        const lpPl = this.getPlugin("fe-04-lowpoly-world") as LowpolyWorldPlugin | undefined;
+        const towerPl = this.getPlugin("fe-05-tower-endings") as TowerEndingsPlugin | undefined;
+        const gateDbg = gatePl !== undefined ? gatePl.getDebugState() : undefined;
+        const towerLive = towerPl !== undefined ? towerPl.getLiveState() : undefined;
+
+        const use3D = this.xiaoman3d.supports(
+            p,
+            view.visualMode,
+            view,
+            gateDbg !== undefined ? gateDbg.reunionPixelReturn : 0,
+        );
         if (use3D) {
-            this.xiaoman3d.render(p, this.cam, this.actors, worldDt, w, h, this.stageVp, this.worldOverlayDraw);
+            const camCue: CinematicCamContext = {
+                tower: {
+                    active: towerLive !== undefined ? towerLive.active : false,
+                    seqElapsed: towerLive !== undefined ? towerLive.seqElapsed : 0,
+                    doorOpenFrac: 0,
+                    knockFlash: 0,
+                },
+                gate: {
+                    active: gateDbg !== undefined ? gateDbg.active : false,
+                    morph: gateDbg !== undefined ? gateDbg.morph : 0,
+                    effectiveMorph: gateDbg !== undefined ? gateDbg.effectiveMorph : 0,
+                    countTick: gateDbg !== undefined ? gateDbg.countTick : p.countTick,
+                    reunionPixelReturn: gateDbg !== undefined ? gateDbg.reunionPixelReturn : 0,
+                },
+                outside: {
+                    clothMemoryT: lpPl !== undefined ? lpPl.getOutsideMemoryProgress() : 0,
+                    latchOpenT: 0,
+                },
+            };
+            this.xiaoman3d.render(p, this.cam, this.actors, worldDt, w, h, this.stageVp, this.worldOverlayDraw, camCue);
         } else {
             this.xiaoman3d.hide();
             this.cam.projection = undefined;
@@ -895,7 +926,7 @@ export class WatchFrontend {
                 this.sceneFx.drawForegroundWeather(this.fgGlow, p, this.cam, w, h);
             }
         }
-        this.vfx.drawScreenVfx(this.fgGlow, w, h, p.room.key, view.visualMode !== "pixel");
+        this.vfx.drawScreenVfx(this.fgGlow, w, h, p.room.key, !use3D && view.visualMode !== "pixel");
 
         // 7. 水墨 HUD、旁白/过场插件、全速 UI 插件与暂停垂纱
         let action: MenuAction = { type: "none" };
@@ -988,6 +1019,7 @@ export class WatchFrontend {
                     this.cam,
                     uiScale,
                     this.hud.getInteractPromptHit() !== undefined,
+                    use3D,
                 );
                 if (suppressBanner) {
                     this.narrative.bannerT = savedBannerT;

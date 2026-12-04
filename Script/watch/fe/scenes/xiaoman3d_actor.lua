@@ -204,141 +204,177 @@ function Xiaoman3DActor.prototype.update(self, p, dt) -- 126
 			self.scaleVel = 0 -- 242
 		end -- 242
 	end -- 242
-	self.pivot.position = Vec3(a.x / 100, a.y / 100, -a.depth / 100) -- 247
-	if self.model ~= nil then -- 247
-		self.model.angles = Vec3(self.pitchDeg, self.yawDeg * YAW_SIGN, self.rollDeg) -- 249
-		local xzScale = 1 / math.sqrt(math.max(0.75, self.scaleY)) -- 250
-		self.model.scale = Vec3(xzScale, self.scaleY, xzScale) -- 251
-	end -- 251
-	local inShadowCover = a.crouch or p.room.key == "village" and a.x >= p.ox + 290 and a.x <= p.ox + 430 or p.room.key == "outside" and a.y < 60 and a.x >= p.ox + 250 and a.x <= p.ox + 400 -- 255
-	self.personalLight.intensity = inShadowCover and 1.18 or 0.9 -- 258
-	self.personalLight.position = Vec3(0, a.crouch and 0.28 or 0.42, 0.34) -- 259
-	if self.heldBottle ~= nil then -- 259
-		self.heldBottle.visible = p.room.key == "village" and p.hasBottle and not flying -- 263
-	end -- 263
-	local cartDelta = math.abs(p.cartAxle - self.prevCartAxle) -- 267
-	if not paused then -- 267
-		self.prevCartAxle = p.cartAxle -- 269
-	end -- 269
-	self:selectAnimation(p, horizSpeed, cartDelta) -- 271
+	local visX = a.x / 100 -- 247
+	local visY = a.y / 100 -- 248
+	local visZ = -a.depth / 100 -- 249
+	if p.room.key == "tower" and (p.phase == "tower-given" or p.phase == "tower-end") then -- 249
+		visX = p.ox / 100 + 5.36 -- 251
+		visY = 0 -- 252
+		visZ = 0.26 -- 253
+	elseif p.room.key == "tower" and p.phase == "tower-desk" and p.deskHold > 0 and visX > p.ox / 100 + 5.42 and math.abs(visZ) < 0.46 then -- 253
+		visX = p.ox / 100 + 5.42 -- 255
+		visZ = 0.24 -- 256
+	end -- 256
+	self.pivot.position = Vec3(visX, visY, visZ) -- 258
+	if self.model ~= nil then -- 258
+		self.model.angles = Vec3(self.pitchDeg, self.yawDeg * YAW_SIGN, self.rollDeg) -- 260
+		local xzScale = 1 / math.sqrt(math.max(0.75, self.scaleY)) -- 261
+		self.model.scale = Vec3(xzScale, self.scaleY, xzScale) -- 262
+	end -- 262
+	local inShadowCover = a.crouch or p.room.key == "village" and a.x >= p.ox + 290 and a.x <= p.ox + 430 or p.room.key == "outside" and a.y < 60 and a.x >= p.ox + 250 and a.x <= p.ox + 400 -- 266
+	self.personalLight.intensity = inShadowCover and 1.18 or 0.9 -- 269
+	self.personalLight.position = Vec3(0, a.crouch and 0.28 or 0.42, 0.34) -- 270
+	if self.heldBottle ~= nil then -- 270
+		self.heldBottle.visible = p.room.key == "village" and p.hasBottle and not flying -- 274
+	end -- 274
+	local cartDelta = math.abs(p.cartAxle - self.prevCartAxle) -- 278
+	if not paused then -- 278
+		self.prevCartAxle = p.cartAxle -- 280
+	end -- 280
+	self:selectAnimation(p, horizSpeed, cartDelta) -- 282
 end -- 126
-function Xiaoman3DActor.prototype.computeTargetYaw(self, p, horizSpeed) -- 274
-	local a = p.player -- 275
-	if p.room.key == "tower" then -- 275
-		if p.phase == "tower-knock" or p.phase == "tower-open" then -- 275
-			return 162 -- 279
-		end -- 279
-		if p.deskHold > 0 or p.phase == "tower-given" then -- 279
-			return 118 -- 282
-		end -- 282
-	end -- 282
-	if p.gripping then -- 282
-		local axleX = p.cartAxle -- 286
-		return axleX <= a.x and -76 or 76 -- 287
-	end -- 287
-	if p.hasBottle and p.aimHold > 0 and p.bottleAimX >= 0 then -- 287
-		local dx = p.bottleAimX - a.x -- 290
-		local dz = a.depth - p.bottleAimDepth -- 291
-		return wrapAngleDeg(math.atan(dx, dz) * (180 / math.pi)) -- 292
-	end -- 292
-	if self.throwTimer > 0 and p.bottleFly ~= nil then -- 292
-		local flight = p.bottleFly -- 295
-		return wrapAngleDeg(math.atan(flight.target.x - flight.x0, flight.startDepth - flight.target.depth) * (180 / math.pi)) -- 296
-	end -- 296
-	if horizSpeed > 2.5 then -- 296
-		local velX = a.vx -- 302
-		local velZ = -a.depthSpeed -- 303
-		return wrapAngleDeg(math.atan(velX, velZ) * (180 / math.pi)) -- 304
-	end -- 304
-	return self.targetYawDeg -- 307
-end -- 274
-function Xiaoman3DActor.prototype.selectAnimation(self, p, horizSpeed, cartDelta) -- 310
-	local a = p.player -- 311
-	local next = "idle" -- 312
-	local loop = true -- 313
-	local speed = 1 -- 314
-	if p.room.key == "tower" and p.phase == "tower-knock" then -- 314
-		next = "knock" -- 317
-		loop = true -- 318
-		speed = 1.05 -- 319
-	elseif p.room.key == "tower" and (p.deskHold > 0 or p.phase == "tower-given") then -- 319
-		next = "offer" -- 321
-		loop = true -- 322
-		speed = 0.95 -- 323
-	elseif self.throwTimer > 0 then -- 323
-		next = "throw" -- 325
-		loop = false -- 326
-		speed = 1.15 -- 327
-	elseif p.hasBottle and p.aimHold > 0 then -- 327
-		next = "aim" -- 329
-		loop = true -- 330
-		speed = 1 -- 331
-	elseif p.gripping then -- 331
-		next = cartDelta > 0.05 and "pull_walk" or "pull_idle" -- 333
-		loop = true -- 334
-		speed = cartDelta > 0.05 and 1.05 or 0.9 -- 335
-	elseif not a.onGround then -- 335
-		next = "jump" -- 337
-		loop = true -- 338
-		speed = 1 -- 339
-	elseif a.crouch then -- 339
-		next = horizSpeed > 8 and "crouch_walk" or "crouch_idle" -- 341
-		loop = true -- 342
-		speed = horizSpeed > 8 and math.max( -- 343
-			0.75, -- 343
-			math.min(1.25, horizSpeed / 78) -- 343
-		) or 1 -- 343
-	elseif self.listenTimer > 0 and horizSpeed <= 8 then -- 343
+function Xiaoman3DActor.prototype.computeTargetYaw(self, p, horizSpeed) -- 285
+	local a = p.player -- 286
+	if p.room.key == "gate" then -- 286
+		if p.phase == "gate-count" then -- 286
+			if p.countTick >= 1080 and p.countTick < 1440 then -- 286
+				return -86 -- 291
+			end -- 291
+			if p.countTick >= 1440 then -- 291
+				return 76 -- 294
+			end -- 294
+			return 34 -- 296
+		end -- 296
+		if p.phase == "gate-wait" or p.phase == "gate-hand" then -- 296
+			return -78 -- 299
+		end -- 299
+	end -- 299
+	if p.room.key == "tower" then -- 299
+		if p.phase == "tower-knock" or p.phase == "tower-open" then -- 299
+			return 104 -- 304
+		end -- 304
+		if p.deskHold > 0 or p.phase == "tower-given" then -- 304
+			return 82 -- 307
+		end -- 307
+		if p.phase == "tower-end" then -- 307
+			return 128 -- 310
+		end -- 310
+	end -- 310
+	if p.gripping then -- 310
+		local axleX = p.cartAxle -- 314
+		return axleX <= a.x and -76 or 76 -- 315
+	end -- 315
+	if p.hasBottle and p.aimHold > 0 and p.bottleAimX >= 0 then -- 315
+		local dx = p.bottleAimX - a.x -- 318
+		local dz = a.depth - p.bottleAimDepth -- 319
+		return wrapAngleDeg(math.atan(dx, dz) * (180 / math.pi)) -- 320
+	end -- 320
+	if self.throwTimer > 0 and p.bottleFly ~= nil then -- 320
+		local flight = p.bottleFly -- 323
+		return wrapAngleDeg(math.atan(flight.target.x - flight.x0, flight.startDepth - flight.target.depth) * (180 / math.pi)) -- 324
+	end -- 324
+	if horizSpeed > 2.5 then -- 324
+		local velX = a.vx -- 330
+		local velZ = -a.depthSpeed -- 331
+		return wrapAngleDeg(math.atan(velX, velZ) * (180 / math.pi)) -- 332
+	end -- 332
+	return self.targetYawDeg -- 335
+end -- 285
+function Xiaoman3DActor.prototype.selectAnimation(self, p, horizSpeed, cartDelta) -- 338
+	local a = p.player -- 339
+	local next = "idle" -- 340
+	local loop = true -- 341
+	local speed = 1 -- 342
+	if p.room.key == "gate" and p.phase == "gate-count" and p.countTick >= 1080 and p.countTick < 1440 then -- 342
 		next = "listen" -- 345
 		loop = true -- 346
-		speed = 1 -- 347
-	elseif horizSpeed > 135 then -- 347
-		next = "run" -- 349
+		speed = 0.85 -- 347
+	elseif p.room.key == "gate" and p.phase == "gate-wait" then -- 347
+		next = "listen" -- 349
 		loop = true -- 350
-		speed = math.max( -- 351
-			0.95, -- 351
-			math.min(1.3, horizSpeed / 160) -- 351
-		) -- 351
-	elseif horizSpeed > 8 then -- 351
-		next = "walk" -- 353
+		speed = 0.78 -- 351
+	elseif p.room.key == "tower" and p.phase == "tower-knock" then -- 351
+		next = "knock" -- 353
 		loop = true -- 354
-		speed = math.max( -- 355
-			0.72, -- 355
-			math.min(1.18, horizSpeed / 112) -- 355
-		) -- 355
-	else -- 355
-		next = "idle" -- 357
+		speed = 1.05 -- 355
+	elseif p.room.key == "tower" and (p.deskHold > 0 or p.phase == "tower-given") then -- 355
+		next = "offer" -- 357
 		loop = true -- 358
-		speed = 1 -- 359
-	end -- 359
-	self:playAnim(next, loop, speed) -- 362
-end -- 310
-function Xiaoman3DActor.prototype.playAnim(self, name, loop, speed) -- 365
-	local m = self.model -- 366
-	if m == nil then -- 366
-		return -- 368
-	end -- 368
-	m.speed = speed -- 370
-	if self.currentAnim ~= name or self.animLoop ~= loop then -- 370
-		self.currentAnim = name -- 372
-		self.animLoop = loop -- 373
-		m:play(name, loop) -- 374
-	end -- 374
-end -- 365
-function Xiaoman3DActor.prototype.getDebugState(self, p) -- 378
-	local pos = self.pivot.position -- 379
-	return { -- 380
-		loaded = self.model ~= nil, -- 381
-		visible = self.pivot.visible, -- 382
-		yawDeg = self.yawDeg, -- 383
-		targetYawDeg = self.targetYawDeg, -- 384
-		animName = self.currentAnim, -- 385
-		animCount = self.model ~= nil and self.model.animationCount or 0, -- 386
-		hasHandSocket = self.hasSocket, -- 387
-		bottleInHand = self.heldBottle ~= nil and self.heldBottle.visible, -- 388
-		worldX = p ~= nil and p.player.x or pos.x * 100, -- 389
-		worldY = p ~= nil and p.player.y or pos.y * 100, -- 390
-		worldZ = p ~= nil and -p.player.depth or pos.z * 100 -- 391
-	} -- 391
-end -- 378
-return ____exports -- 378
+		speed = 0.95 -- 359
+	elseif self.throwTimer > 0 then -- 359
+		next = "throw" -- 361
+		loop = false -- 362
+		speed = 1.15 -- 363
+	elseif p.hasBottle and p.aimHold > 0 then -- 363
+		next = "aim" -- 365
+		loop = true -- 366
+		speed = 1 -- 367
+	elseif p.gripping then -- 367
+		next = cartDelta > 0.05 and "pull_walk" or "pull_idle" -- 369
+		loop = true -- 370
+		speed = cartDelta > 0.05 and 1.05 or 0.9 -- 371
+	elseif not a.onGround then -- 371
+		next = "jump" -- 373
+		loop = true -- 374
+		speed = 1 -- 375
+	elseif a.crouch then -- 375
+		next = horizSpeed > 8 and "crouch_walk" or "crouch_idle" -- 377
+		loop = true -- 378
+		speed = horizSpeed > 8 and math.max( -- 379
+			0.75, -- 379
+			math.min(1.25, horizSpeed / 78) -- 379
+		) or 1 -- 379
+	elseif self.listenTimer > 0 and horizSpeed <= 8 then -- 379
+		next = "listen" -- 381
+		loop = true -- 382
+		speed = 1 -- 383
+	elseif horizSpeed > 135 then -- 383
+		next = "run" -- 385
+		loop = true -- 386
+		speed = math.max( -- 387
+			0.95, -- 387
+			math.min(1.3, horizSpeed / 160) -- 387
+		) -- 387
+	elseif horizSpeed > 8 then -- 387
+		next = "walk" -- 389
+		loop = true -- 390
+		speed = math.max( -- 391
+			0.72, -- 391
+			math.min(1.18, horizSpeed / 112) -- 391
+		) -- 391
+	else -- 391
+		next = "idle" -- 393
+		loop = true -- 394
+		speed = 1 -- 395
+	end -- 395
+	self:playAnim(next, loop, speed) -- 398
+end -- 338
+function Xiaoman3DActor.prototype.playAnim(self, name, loop, speed) -- 401
+	local m = self.model -- 402
+	if m == nil then -- 402
+		return -- 404
+	end -- 404
+	m.speed = speed -- 406
+	if self.currentAnim ~= name or self.animLoop ~= loop then -- 406
+		self.currentAnim = name -- 408
+		self.animLoop = loop -- 409
+		m:play(name, loop) -- 410
+	end -- 410
+end -- 401
+function Xiaoman3DActor.prototype.getDebugState(self, p) -- 414
+	local pos = self.pivot.position -- 415
+	return { -- 416
+		loaded = self.model ~= nil, -- 417
+		visible = self.pivot.visible, -- 418
+		yawDeg = self.yawDeg, -- 419
+		targetYawDeg = self.targetYawDeg, -- 420
+		animName = self.currentAnim, -- 421
+		animCount = self.model ~= nil and self.model.animationCount or 0, -- 422
+		hasHandSocket = self.hasSocket, -- 423
+		bottleInHand = self.heldBottle ~= nil and self.heldBottle.visible, -- 424
+		worldX = p ~= nil and p.player.x or pos.x * 100, -- 425
+		worldY = p ~= nil and p.player.y or pos.y * 100, -- 426
+		worldZ = p ~= nil and -p.player.depth or pos.z * 100 -- 427
+	} -- 427
+end -- 414
+return ____exports -- 414

@@ -845,6 +845,7 @@ export class NarrativeRenderer {
         cam?: CameraDirector,
         uiScale: number = 1,
         worldPromptActive: boolean = false,
+        in3D: boolean = false,
     ): void {
         // 1. 电影遮幅（极轻霜丝边）
         if (this.letterbox > 0.01) {
@@ -855,13 +856,13 @@ export class NarrativeRenderer {
             uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.7, toColor(PALETTE.silkDim, 70 * this.letterbox));
         }
 
-        // 2. 城门「数到二十」清雅水墨暗角与龙藏体中文大写计数
-        if (p.room.key === "gate" && p.phase === "gate-count") {
+        // 2. 城门「数到二十」清雅水墨暗角与龙藏体中文大写计数（真 3D 城门由 GateTransitionPlugin 的极简水墨计数承接，避免叠压）
+        if (!in3D && p.room.key === "gate" && p.phase === "gate-count") {
             this.drawGateCountOverlay(uiDraw, uiInkDraw, art, texts, p, w, h);
         }
 
-        // 3. 北塔尾声「登记簿末页」高清冷素宣纸页
-        const showRegistry = p.room.key === "tower" && (p.phase === "tower-end" || (p.phase === "tower-given" && p.phaseTick >= 120));
+        // 3. 北塔尾声「登记簿末页」高清冷素宣纸页（真 3D 模式下由实体桌面 Surface3D 承接，禁止平面弹页）
+        const showRegistry = !in3D && p.room.key === "tower" && (p.phase === "tower-end" || (p.phase === "tower-given" && p.phaseTick >= 120));
         if (showRegistry) {
             this.drawTowerRegistryCard(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout);
         }
@@ -883,14 +884,16 @@ export class NarrativeRenderer {
             this.drawAreaBanner(uiDraw, uiInkDraw, art, texts, p.room.key, w, h);
         }
 
-        // 6. 房间切换烟墨舒卷转场
+        // 6. 房间切换烟墨舒卷转场（真 3D 连续切房柔化暗渡，避免生硬黑闪）
         if (this.wipeT > 0.01) {
-            const k = Math.min(1, this.wipeT * 1.15);
-            const a = Math.round(255 * k * k);
+            const k = Math.min(1, this.wipeT * (in3D ? 0.95 : 1.15));
+            const a = Math.round((in3D ? 196 : 255) * k * k);
             uiDraw.drawRect(Rect(0, 0, w, h), Color(9, 11, 17, a));
-            art.tryPlace("ink_petal_mist", "wipe_mist", w * 0.5, h * 0.5, w * 0.65, h * 0.65, {
-                color: toColor(PALETTE.inkMist), opacity: 0.20 * this.wipeT, layer: 5,
-            });
+            if (!in3D) {
+                art.tryPlace("ink_petal_mist", "wipe_mist", w * 0.5, h * 0.5, w * 0.65, h * 0.65, {
+                    color: toColor(PALETTE.inkMist), opacity: 0.20 * this.wipeT, layer: 5,
+                });
+            }
         }
     }
 

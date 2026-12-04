@@ -1031,6 +1031,13 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
         }
     }
 
+    getOutsideMemoryProgress(): number {
+        if (this.memoryTimer < 0 || this.memoryTimer >= SEWING_MEMORY_DURATION) {
+            return 0;
+        }
+        return clamp01(this.memoryTimer / SEWING_MEMORY_DURATION);
+    }
+
     /**
      * 前景遮挡与城外 0.5 秒缝布回忆：
      * 始终返回 false（绝不压隐 HUD、字幕、准星或 fe-05 北塔登记簿演出）。
@@ -1052,7 +1059,7 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
         if (key === "forest" && ctx.cam.projection === undefined) {
             return this.forest.drawForegroundOverlay(uiDraw, uiInkDraw, uiArt, uiGlow, ctx);
         }
-        if (key === "outside") {
+        if (key === "outside" && ctx.cam.projection === undefined) {
             this.drawOutsideSewingMemoryOverlay(uiDraw, uiInkDraw, uiArt, uiGlow, ctx);
             return false;
         }

@@ -61,14 +61,16 @@ end
 
 print("==== XIAOMAN 3D 自动化验收开始 ====")
 
--- ---------------------------------------------------------------- 1. 全量 20 份 GLB 资产加载检查
+-- ---------------------------------------------------------------- 1. 全量 28 份 GLB 资产加载检查
 do
 	local glbs = {
-		"outside.glb", "village.glb", "forest.glb", "tower.glb",
+		"gate.glb", "outside.glb", "village.glb", "forest.glb", "tower.glb",
 		"xiaoman.glb", "scavenger.glb", "dog.glb", "guard.glb",
 		"cart.glb", "bottle.glb", "basin.glb", "door.glb",
-		"lantern.glb", "ledger.glb", "pouch.glb", "latch.glb",
+		"lantern.glb", "ledger.glb", "pouch.glb", "brush.glb", "bowl.glb",
+		"gate_door.glb", "gate_cloth.glb", "latch.glb",
 		"grass.glb", "twig.glb", "bough.glb", "sky_backdrop.glb",
+		"vfx_orb.glb", "vfx_ring.glb", "vfx_shard.glb",
 	}
 	local missing, failed = 0, 0
 	for _, f in ipairs(glbs) do
@@ -86,7 +88,7 @@ do
 			end
 		end
 	end
-	check("1.1 全部 20 份 3D GLB 离线可读并可加载", missing == 0 and failed == 0,
+	check("1.1 全部 28 份 3D GLB 离线可读并可加载", missing == 0 and failed == 0,
 		string.format("total=%d missing=%d failed=%d", #glbs, missing, failed))
 end
 
@@ -257,6 +259,70 @@ do
 		string.format("door %.2f->%.2f guard=%s actor=%s",
 			stTClosed.entities.doorOpenFrac, stTOpen.entities.doorOpenFrac,
 			stTOpen.entities.guardAnim, stTOpen.actor.animName))
+
+	-- 4.5 北塔实机全 3D 一镜到底：3/4 过肩叩门 → 俯冲实体桌面 Surface3D 写字 → 热碗 → 西窗留灯
+	fe.contract:exitRehearsal()
+	local pLive = new(play.Play, rooms.TOWER_ROOM)
+	pLive.storyRoute = "child"
+	inp = newInput()
+	fe:bindPlay(pLive, 1280, 720)
+	pLive.player.x = pLive.ox + 416
+	stepFrames(pLive, inp, fe, 2)
+	inp.interact.pressed = true
+	inp.interact.held = true
+	stepFrames(pLive, inp, fe, 2)
+	inp.interact.held = false
+	local stKnock = fe.xiaoman3d:getDebugState()
+	stepFrames(pLive, inp, fe, pLive.room.story.tower.knockTicks + 4)
+	pLive.player.x = pLive.ox + 605
+	pLive.player.y = 0
+	stepFrames(pLive, inp, fe, 2)
+	inp.interact.held = true
+	stepFrames(pLive, inp, fe, 38)
+	inp.interact.held = false
+	stepFrames(pLive, inp, fe, 130) -- 约 3.5s 俯冲桌面写第一行
+	local stWrite = fe.xiaoman3d:getDebugState()
+	stepFrames(pLive, inp, fe, 240) -- 约 7.5s 热碗滑入 + 西窗留灯仰摇
+	local stWin = fe.xiaoman3d:getDebugState()
+	check("4.5 北塔全 3D 一镜到底（过肩叩门/桌面Surface3D写字/热碗/西窗灯）",
+		stKnock.cameraShot == "tower-knock-ots"
+		and stWrite.cameraShot == "tower-desk-write"
+		and stWrite.entities.tower.paperVisible == true
+		and stWrite.entities.tower.row1CharsShown >= 4
+		and stWin.cameraShot == "tower-west-window"
+		and stWin.entities.tower.bowlVisible == true
+		and stWin.entities.tower.lampAtWindow == true,
+		string.format("shots=%s->%s->%s chars=%d bowl=%s winLamp=%s",
+			stKnock.cameraShot, stWrite.cameraShot, stWin.cameraShot,
+			stWrite.entities.tower.row1CharsShown,
+			tostring(stWin.entities.tower.bowlVisible),
+			tostring(stWin.entities.tower.lampAtWindow)))
+
+	-- 4.6 城门风台 24 秒真 3D 转景（实机模式启用 gate.glb，门扇闭合 + 18s 贴耳运镜 + 24s 迈步）
+	local pGate = new(play.Play, rooms.GATE_ROOM)
+	pGate.hp = 2
+	inp = newInput()
+	fe:bindPlay(pGate, 1280, 720)
+	pGate.phase = "gate-send"
+	pGate.player.x = pGate.room.story.gate.doorX
+	pGate.partner.x = pGate.room.story.gate.doorX + 30
+	stepFrames(pGate, inp, fe, 1)
+	inp.interact.pressed = true
+	stepFrames(pGate, inp, fe, 2)
+	local stG0 = fe.xiaoman3d:getDebugState()
+	pGate.countTick = 1120
+	stepFrames(pGate, inp, fe, 12)
+	local stG18 = fe.xiaoman3d:getDebugState()
+	check("4.6 城门 24s 转景真 3D 启用（gate.glb 门闭 + 18s 贴耳运镜）",
+		stG0.active and stG0.room == "gate"
+		and stG18.entities.gateDoorCloseFrac > 0.95
+		and stG18.actor.animName == "listen"
+		and stG18.cameraShot == "gate-ear-listen",
+		string.format("room=%s close=%.2f anim=%s shot=%s",
+			stG0.room, stG18.entities.gateDoorCloseFrac, stG18.actor.animName, stG18.cameraShot))
+
+	fe.contract:enterRehearsal("xm3d-verify")
+	fe.contract:setMockRoute("child")
 end
 
 -- ---------------------------------------------------------------- 5. 投影严格互逆与切回像素线隔离

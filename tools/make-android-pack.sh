@@ -118,7 +118,10 @@ REQ_LUA=(
     Script/watch/fe/scenes/dark_pixel_assets.lua
     Script/watch/fe/scenes/xiaoman3d.lua
     Script/watch/fe/scenes/xiaoman3d_actor.lua
+    Script/watch/fe/scenes/xiaoman3d_camera.lua
     Script/watch/fe/scenes/xiaoman3d_entities.lua
+    Script/watch/fe/scenes/xiaoman3d_tower.lua
+    Script/watch/fe/scenes/xiaoman3d_vfx.lua
 )
 if [ "$PROFILE" = "android" ]; then
     REQ_LUA+=(

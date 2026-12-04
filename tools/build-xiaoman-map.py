@@ -1,5 +1,6 @@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从本作的玩法坐标和四房布景函数构建小满线场景。支持 Blender 后台模式与纯 Python 离线导出。"""
+"""从本作的玩法坐标和五房布景函数构建小满线真 3D 场景。支持 Blender 后台模式与纯 Python 离线导出。"""
 
 import json
 import math
@@ -207,33 +208,89 @@ def anchors_forest(b):
 
 
 def anchors_tower(b):
-    # 望楼室内地坪至剖面石沿 -1.16（对齐左右塔墙 -1.20 与门楣 -1.10），外侧下沉作剖面台阶落差
-    b.box("M_xm3d_stone", 0.0, 7.2, -1.16, 1.9, -0.10, 0.0)
+    # 望楼门廊石坪与值夜室暖木地面同齐 y=0.0（零叠面、零 Z-fighting），前侧剖面石沿 -1.16 下沉作台阶落差
+    b.box("M_xm3d_stone", 0.0, 4.72, -1.16, 1.9, -0.10, 0.0)
+    b.box("M_xm3d_wood_dark", 4.72, 7.00, -1.16, 1.20, -0.10, 0.0)
+    b.box("M_xm3d_stone", 4.72, 7.00, 1.20, 1.9, -0.10, 0.0)
+    b.box("M_xm3d_stone", 7.00, 7.2, -1.16, 1.9, -0.10, 0.0)
     b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.22, -1.16, -0.14, 0.025)
     b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.9, -1.22, -0.18, -0.08)
-    b.box("M_xm3d_stone_dark", 1.80, 4.00, -1.20, 1.20, 0.0, 2.20)
-    b.box("M_xm3d_stone", 4.00, 4.90, -1.10, 1.10, 1.10, 1.40)
-    b.box("M_xm3d_wood_dark", 4.30, 4.36, 0.55, 0.95, 0.0, 1.20)
-    b.box("M_xm3d_wood_dark", 4.64, 4.70, 0.55, 0.95, 0.0, 1.20)
-    b.box("M_xm3d_wood", 4.30, 4.70, 0.55, 0.95, 1.14, 1.24)
-    # 门洞 4.36–4.64 留空（动态门在运行时，开门后真空通行）
-    b.box("M_xm3d_stone_dark", 7.00, 7.20, -1.20, 1.20, 0.0, 2.20)
-    b.box("M_xm3d_stone_dark", 4.90, 7.20, 1.20, 1.55, 0.0, 1.80)
-    b.box("M_xm3d_wood", 5.60, 6.50, -0.42, 0.42, 0.27, 0.32)         # 值夜桌：collider 高 32
+    # 塔身左厚墙（前缘剖开收到 depth=0.22，保证 3/4 过肩叩门镜头清晰看到小满与整扇大门）
+    b.box("M_xm3d_stone_dark", 1.80, 4.00, 0.22, 1.25, 0.0, 2.25)
+    # 门廊顶石楣与深色木过梁（跨过可走带 depth=-0.55..1.25，净高 1.12 供人物与大门通行）
+    b.box("M_xm3d_stone", 4.00, 4.90, -0.55, 1.25, 1.14, 1.46)
+    b.box("M_xm3d_wood_dark", 4.28, 4.72, -0.52, 0.56, 1.10, 1.16)
+    # 实体 3D 门框与门槛（门扇铰链在后侧门柱 x=4.48, depth=0.42 即 z=-0.42，向室内 +X 平开 96°；前侧完全剖空不遮挡过肩运镜）
+    b.box("M_xm3d_stone_dark", 4.30, 4.70, 0.46, 1.25, 0.0, 2.15)
+    b.box("M_xm3d_wood_dark", 4.34, 4.66, 0.40, 0.48, 0.0, 1.14)
+    b.box("M_xm3d_stone", 4.32, 4.68, -0.46, 0.44, 0.0, 0.025)          # 磨旧石门槛
+    # 塔身右墙
+    b.box("M_xm3d_stone_dark", 7.00, 7.20, -0.85, 1.55, 0.0, 2.25)
+    # 值夜室背墙：在西窗 x=6.45..6.95, y=0.92..1.72 真实开孔，透出背后月夜 3D 山峦与天幕！
+    b.box("M_xm3d_stone_dark", 4.90, 6.45, 1.20, 1.55, 0.0, 2.10)
+    b.box("M_xm3d_stone_dark", 6.45, 7.00, 1.20, 1.55, 0.0, 0.92)       # 西窗下窗肚墙
+    b.box("M_xm3d_stone_dark", 6.45, 7.00, 1.20, 1.55, 1.72, 2.10)      # 西窗上墙
+    # 值夜桌：collider 高 32（严格保留 5.60..6.50, d=-0.42..0.42, y=0.27..0.32）
+    b.box("M_xm3d_wood", 5.60, 6.50, -0.42, 0.42, 0.27, 0.32)
     for lx in (5.66, 6.34):
         for ld in (-0.32, 0.24):
             b.box("M_xm3d_wood_dark", lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.27)
-    b.box("M_xm3d_void", 6.60, 7.00, 1.15, 1.25, 1.10, 1.80)        # 西窗
-    b.box("M_xm3d_wood_dark", 6.58, 7.02, 1.12, 1.28, 1.04, 1.12)
-    b.box("M_xm3d_wood_dark", 6.78, 6.82, 1.13, 1.27, 1.10, 1.80)
-    b.box("M_xm3d_wood_dark", 6.60, 7.00, 1.13, 1.27, 1.42, 1.46)
-    for i in range(6):
-        x0 = 4.95 + i * 0.26
-        b.box("M_xm3d_stone", x0, x0 + 0.26, 1.40, 2.00, 0.0, 0.18 + i * 0.18)
+    # 桌面底围挡横枨（增加明代条案厚重感，避开 (605, 0) 采样线）
+    b.box("M_xm3d_wood_dark", 5.74, 6.34, 0.24, 0.30, 0.18, 0.27)
+    b.box("M_xm3d_wood_dark", 5.74, 6.34, -0.30, -0.24, 0.18, 0.27)
+    # 西窗实木深窗台（y=0.95 承托 3D 暖灯 lantern.glb）+ 镂空明式窗棂（外置 d=1.48..1.55 透景）
+    b.box("M_xm3d_wood", 6.40, 7.00, 1.04, 1.58, 0.88, 0.95)            # 宽木窗台
+    b.box("M_xm3d_wood_dark", 6.43, 6.48, 1.46, 1.55, 0.95, 1.74)       # 左窗框
+    b.box("M_xm3d_wood_dark", 6.94, 6.99, 1.46, 1.55, 0.95, 1.74)       # 右窗框
+    b.box("M_xm3d_wood_dark", 6.43, 6.99, 1.46, 1.55, 1.69, 1.74)       # 顶窗框
+    b.box("M_xm3d_wood_dark", 6.69, 6.73, 1.48, 1.54, 0.95, 1.70)       # 中竖棂
+    b.box("M_xm3d_wood_dark", 6.46, 6.96, 1.48, 1.54, 1.24, 1.27)       # 下横棂
+    b.box("M_xm3d_wood_dark", 6.46, 6.96, 1.48, 1.54, 1.49, 1.52)       # 上横棂
+    # 后侧石梯（收在西窗左侧 4.95..6.25，不遮挡开孔西窗）
+    for i in range(5):
+        x0 = 4.95 + i * 0.25
+        b.box("M_xm3d_stone", x0, x0 + 0.25, 1.56, 2.08, 0.0, 0.18 + i * 0.18)
+
+
+def anchors_gate(b):
+    """城门风台（GATE_ROOM：doorX=860, threshold=874, waitX=960, exitX=1020）：明代城门拱券、护城河石阶、悬挑木栈道。"""
+    # 城内石板道 0..8.60 与城外风台基础 8.60..12.60
+    b.box("M_xm3d_stone", 0.0, 8.62, -1.60, 1.60, -0.10, 0.0)
+    b.box("M_xm3d_stone", 8.62, 12.60, -0.72, 0.52, -0.12, 0.0)
+    b.box("M_xm3d_stone_dark", 8.58, 8.86, -0.52, 0.52, 0.0, 0.03)      # 城门厚石门槛（874）
+    # 城内街垒与绞盘底座（供 0s 初帧平视角过渡衔接）
+    b.box("M_xm3d_stone_dark", 5.20, 6.00, -0.30, 0.70, 0.0, 0.44)
+    # 城门厚砖城台（x=8.15..8.78）：后侧实体墙墩 + 上方拱门洞楣 + 垛口（前侧剖空露出重型铁钉城门与贴耳小满）
+    b.box("M_xm3d_stone_dark", 8.15, 8.78, 0.50, 2.40, 0.0, 2.75)       # 后侧城门墙墩
+    b.box("M_xm3d_stone", 8.15, 8.78, 0.46, 2.44, 2.75, 2.86)           # 城墙压顶
+    # 城门巨型木石过梁（净高 1.58m，留出 0..1.58, d=-0.50..0.50 给动态城门扇 gate_door.glb）
+    b.box("M_xm3d_stone", 8.10, 8.84, -0.56, 2.40, 1.58, 2.75)
+    b.box("M_xm3d_wood_dark", 8.16, 8.76, -0.54, 0.54, 1.52, 1.60)      # 门洞大木门额
+    # 城墙垛口（merlons）
+    for d0 in (-0.42, 0.24, 0.90, 1.56):
+        b.box("M_xm3d_stone", 8.20, 8.74, d0, d0 + 0.42, 2.86, 3.18)
+    # 前景悬挑木栈道（x=9.20..12.30）：12s 透视展开时越过下沉石阶，营造强烈 3D 纵深层次
+    b.box("M_xm3d_wood_dark", 9.18, 12.32, -0.68, -0.54, -0.10, -0.01)  # 前纵梁
+    b.box("M_xm3d_wood_dark", 9.18, 12.32, 0.16, 0.30, -0.10, -0.01)    # 后纵梁
+    for i in range(13):
+        px0 = 9.24 + i * 0.235
+        b.box("M_xm3d_wood", px0, px0 + 0.195, -0.70, 0.34, -0.015, 0.018)
+    # 栈道木桩与系红布右柱（x=10.35 为高柱，挂迎风飘动的 3D 红布 gate_cloth.glb，18..24s 清晰入镜）
+    for px in (9.40, 10.35, 11.20, 12.05):
+        tall = (px == 10.35)
+        b.cyl("M_xm3d_wood_dark", px, -0.58, 0.055, -0.68, 0.72 if tall else 0.46)
+        b.cyl("M_xm3d_wood", px, -0.58, 0.072, 0.66 if tall else 0.40, 0.71 if tall else 0.45)
+    # 后排通往护城河的 5 级下沉石阶（d=0.52..1.90, y=-0.06..-0.66）
+    for s in range(5):
+        sd0 = 0.52 + s * 0.27
+        sy1 = -0.06 - s * 0.12
+        b.box("M_xm3d_stone_dark" if s % 2 else "M_xm3d_stone", 9.55, 12.10, sd0, sd0 + 0.28, sy1 - 0.14, sy1)
+    # 护城河深暗水面延展至整个木栈道下方与远岸（杜绝栈道底部的灰空）
+    b.box("M_xm3d_metal", 8.40, 16.00, -1.80, 4.80, -0.78, -0.64)
 
 
 ANCHORS = {"outside": anchors_outside, "village": anchors_village,
-           "forest": anchors_forest, "tower": anchors_tower}
+           "forest": anchors_forest, "tower": anchors_tower, "gate": anchors_gate}
 
 
 def outside_backdrop(b):
@@ -293,60 +350,34 @@ def forest_backdrop(b):
 
 
 def tower_backdrop(b):
-    """望楼门廊的横梁、柱础和值夜室空白墙面，西窗与交物桌留给演出。"""
-    for x in (0.68, 2.68, 4.18, 5.30, 6.97):
-        b.box(DARK_STONE, x - 0.15, x + 0.15, 0.81, 1.15, 0, 0.20)
-        b.box(DARK_WOOD, x - 0.085, x + 0.085, 0.87, 1.09, 0.2, 2.08)
-        b.box(WOOD, x - 0.18, x + 0.18, 0.84, 1.12, 1.93, 2.08)
-    b.box(DARK_WOOD, 0.45, 7.17, 0.82, 1.18, 2.08, 2.22)
-    for x in (5.02, 5.72, 6.42):
-        b.box(WOOD, x, x + 0.065, 1.13, 1.2, 0.38, 1.76)
-    b.box(WOOD, 4.95, 6.51, 1.12, 1.20, 1.69, 1.76)
+    """望楼门廊的横梁、柱础和值夜室木架，西窗与交物桌留给 3D 运镜演出。"""
+    for x in (0.68, 2.68, 4.18, 5.26):
+        b.box(DARK_STONE, x - 0.15, x + 0.15, 0.86, 1.18, 0, 0.20)
+        b.box(DARK_WOOD, x - 0.085, x + 0.085, 0.90, 1.12, 0.2, 2.08)
+        b.box(WOOD, x - 0.18, x + 0.18, 0.87, 1.15, 1.93, 2.08)
+    b.box(DARK_WOOD, 0.45, 7.12, 0.88, 1.20, 2.08, 2.22)
+    # 值夜室内木壁架与立柱（位于西窗左侧 5.00..6.28，给室内特写增加建筑层次）
+    for x in (5.02, 5.66, 6.26):
+        b.box(WOOD, x, x + 0.065, 1.12, 1.20, 0.34, 1.82)
+    b.box(WOOD, 4.98, 6.32, 1.04, 1.20, 1.10, 1.16)
+    b.box(WOOD, 4.98, 6.32, 1.10, 1.20, 1.72, 1.78)
+
+
+def gate_backdrop(b):
+    """城门后景延伸城墙、远垛与护城河对岸石堤。"""
+    # 城内远侧延展城墙
+    b.box(STONE, 3.20, 8.15, 1.85, 2.38, 0.0, 2.35)
+    b.box(DARK_STONE, 3.20, 8.15, 1.80, 2.42, 2.35, 2.45)
+    x = 3.35
+    while x + 0.44 < 8.10:
+        b.box(STONE, x, x + 0.44, 1.88, 2.24, 2.45, 2.78)
+        x += 0.84
+    # 河对岸低矮远石堤（纵深 3.6..4.1，烘托护城河宽度）
+    b.box(DARK_STONE, 8.80, 14.50, 3.70, 4.20, -0.76, -0.18)
 
 
 BACKDROPS = {"outside": outside_backdrop, "village": village_backdrop,
-             "forest": forest_backdrop, "tower": tower_backdrop}
-
-
-def clear_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def make_material(name):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    color, rough, metal = MATERIALS[name]
-    nodes = mat.node_tree.nodes
-    bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if bsdf is None:
-        bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-        out = next((n for n in nodes if n.type == "OUTPUT_MATERIAL"), None)
-        if out is None:
-            out = nodes.new("ShaderNodeOutputMaterial")
-        mat.node_tree.links.new(bsdf.outputs[0], out.inputs[0])
-    bsdf.inputs["Base Color"].default_value = color
-    bsdf.inputs["Roughness"].default_value = rough
-    bsdf.inputs["Metallic"].default_value = metal
-    mat.diffuse_color = color
-    return mat
-
-
-def build_object(name, batch):
-    mesh = bpy.data.meshes.new(name + "_mesh")
-    mesh.from_pydata(batch["verts"], [], batch["faces"])
-    mesh.validate()
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    # 统一外法线
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
-    mesh.calc_loop_triangles()
-    return obj, len(mesh.loop_triangles)
+             "forest": forest_backdrop, "tower": tower_backdrop, "gate": gate_backdrop}
 
 
 def export_room_pure_python(room, batch, path):

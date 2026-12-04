@@ -243,8 +243,19 @@ export class Xiaoman3DActor {
             }
         }
 
-        // 2. 更新世界位置、朝向与体积守恒弹性尺度（1 glTF unit = 100 game units, gltf_z = -depth/100）
-        this.pivot.position = Vec3(a.x / 100, a.y / 100, -a.depth / 100);
+        // 2. 更新世界位置、朝向与体积守恒弹性尺度（仅在北塔交物/写录演出期让小满自然立于条案左侧，绝不穿进桌面遮挡实体宣纸！）
+        let visX = a.x / 100;
+        let visY = a.y / 100;
+        let visZ = -a.depth / 100;
+        if (p.room.key === "tower" && (p.phase === "tower-given" || p.phase === "tower-end")) {
+            visX = p.ox / 100 + 5.36;
+            visY = 0;
+            visZ = 0.26;
+        } else if (p.room.key === "tower" && p.phase === "tower-desk" && p.deskHold > 0 && visX > p.ox / 100 + 5.42 && Math.abs(visZ) < 0.46) {
+            visX = p.ox / 100 + 5.42;
+            visZ = 0.24;
+        }
+        this.pivot.position = Vec3(visX, visY, visZ);
         if (this.model !== undefined) {
             this.model.angles = Vec3(this.pitchDeg, this.yawDeg * YAW_SIGN, this.rollDeg);
             const xzScale = 1.0 / Math.sqrt(Math.max(0.75, this.scaleY));
@@ -274,12 +285,29 @@ export class Xiaoman3DActor {
     private computeTargetYaw(p: Play, horizSpeed: number): number {
         const a = p.player;
         // 剧情与特殊交互朝向优先
+        if (p.room.key === "gate") {
+            if (p.phase === "gate-count") {
+                if (p.countTick >= 1080 && p.countTick < 1440) {
+                    return -86; // 18s..24s 侧身贴耳向重型木门板倾听
+                }
+                if (p.countTick >= 1440) {
+                    return 76; // 数满二十后望向北侧红布与远塔微灯
+                }
+                return 34; // 初段面朝风台微偏镜头
+            }
+            if (p.phase === "gate-wait" || p.phase === "gate-hand") {
+                return -78; // 听见门后两下轻叩，面向城门抬手待握
+            }
+        }
         if (p.room.key === "tower") {
             if (p.phase === "tower-knock" || p.phase === "tower-open") {
-                return 162; // 3/4 背面朝北塔木门抬手叩门
+                return 104; // 面向右侧厚木门 (+X) 与铜环抬手叩门，配合 3/4 过肩运镜
             }
             if (p.deskHold > 0 || p.phase === "tower-given") {
-                return 118; // 面向值夜桌与守卫递出针套和纸条
+                return 82; // 面向值夜桌与守卒递出针套、指南针和纸条
+            }
+            if (p.phase === "tower-end") {
+                return 128; // 抬头微侧望向西窗暖灯
             }
         }
         if (p.gripping) {
@@ -313,7 +341,15 @@ export class Xiaoman3DActor {
         let loop = true;
         let speed = 1.0;
 
-        if (p.room.key === "tower" && p.phase === "tower-knock") {
+        if (p.room.key === "gate" && p.phase === "gate-count" && p.countTick >= 1080 && p.countTick < 1440) {
+            next = "listen";
+            loop = true;
+            speed = 0.85;
+        } else if (p.room.key === "gate" && p.phase === "gate-wait") {
+            next = "listen";
+            loop = true;
+            speed = 0.78;
+        } else if (p.room.key === "tower" && p.phase === "tower-knock") {
             next = "knock";
             loop = true;
             speed = 1.05;

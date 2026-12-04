@@ -173,8 +173,9 @@ do
 	check("3.2 Live tower-knock 第 12 拍精确对齐 knock2",
 		stK2.knockCount == 2 and k2Cnt == 1 and k2Be == 1)
 
-	-- 推进完 tower-knock (剩余 24 拍)：门内回叩两声与开门声各响 1 次，进入跨门槛阶段
-	stepFrames(25, DT, p, inp, fe, true)
+	-- 推进完 tower-knock (方案 B 共 90 拍，剩余 knockTicks-12+1 拍)：门内回叩两声与开门声各响 1 次，进入跨门槛阶段
+	local remainKnock = (p.room.story.tower.knockTicks or 90) - 12 + 1
+	stepFrames(remainKnock, DT, p, inp, fe, true)
 	local stOpen = plugin:getDebugState()
 	local r1Cnt, r1Be = countCue(fe.audio, "tower:reply:1")
 	local r2Cnt, r2Be = countCue(fe.audio, "tower:reply:2")

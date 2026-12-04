@@ -77,7 +77,8 @@ check("1.2 叩第一下", p.phase == "tower-knock" and p.knocks == 1,
 rel(i, "interact")
 step(p, i, 12)
 check("1.3 守卒回叩两下", p.knocks == 2, "knocks=" .. tostring(p.knocks))
-step(p, i, 24)
+local remainKnock = p.room.story.tower.knockTicks - 12
+step(p, i, remainKnock)
 check("1.4 门开、让出门板", p.phase == "tower-enter" and p.towerDoorOpen and doorHidden(p),
 	string.format("phase=%s open=%s hidden=%s", p.phase, tostring(p.towerDoorOpen), tostring(doorHidden(p))))
 local b15 = table.concat(drainBeats(p), ",")
