@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""从本作的玩法坐标和四房布景函数构建小满线场景。使用 Blender 的后台模式运行。"""
+"""从本作的玩法坐标和四房布景函数构建小满线场景。支持 Blender 后台模式与纯 Python 离线导出。"""
 
 import json
 import math
@@ -7,13 +7,18 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
-import bpy
-import bmesh
+try:
+    import bpy
+    import bmesh
+except ImportError:
+    bpy = None
+    bmesh = None
 
 TOOLS = Path(__file__).resolve().parent
 OUT_DIR = TOOLS.parent / "assets" / "xiaoman3d"
 sys.path.insert(0, str(TOOLS))
 textures = import_module("texture-xiaoman-maps")
+from glb_voxel_lib import GlbBuilder
 
 MATERIALS = {
     "M_xm3d_stone":      ((0.56, 0.55, 0.52, 1.0), 0.82, 0.0),   # 灰砖 / 石阶 / 台面
@@ -94,62 +99,90 @@ class RoomBatch:
 
 
 def anchors_outside(b):
-    """城外：下层贯通通路 + 架高台面 + 低拱（rooms.ts arch y:0 h:44）。"""
-    b.box("M_xm3d_earth", 0.0, 12.4, -2.4, 2.4, -0.10, 0.0)
-    b.box("M_xm3d_stone", 0.0, 0.40, -0.90, 0.90, 0.0, 0.96)          # 街口左墙
+    """城外：下层贯通通路 + 水门前岸/水道槽 + 架高台面与护栏 + 低拱（rooms.ts arch y:0 h:44）。"""
+    # 地面按水门前岸（d >= -1.42）与低拱前侧水道槽（x 2.76–3.64, d < -0.58）裁切，
+    # 既开放近屏至 d=-1.40 的完整岸坪，又用凹陷暗河槽物理封堵拱前绕行且零视线遮挡。
+    b.box("M_xm3d_earth", 0.0, 2.76, -1.42, 2.4, -0.10, 0.0)
+    b.box("M_xm3d_earth", 2.76, 3.64, -0.58, 2.4, -0.10, 0.0)
+    b.box("M_xm3d_earth", 3.64, 12.4, -1.42, 2.4, -0.10, 0.0)
+    # 护城河前岸与水门水道槽（凹陷水面 + 暗石岸沿，清晰标示近侧可走边界）
+    b.box("M_xm3d_stone_dark", 0.0, 12.4, -2.4, -1.42, -0.22, -0.14)
+    b.box("M_xm3d_metal", 0.0, 12.4, -2.4, -1.42, -0.14, -0.06)
+    b.box("M_xm3d_stone_dark", 2.76, 3.64, -1.42, -0.58, -0.22, -0.14)
+    b.box("M_xm3d_metal", 2.76, 3.64, -1.42, -0.58, -0.14, -0.06)
+    b.box("M_xm3d_stone_dark", 0.0, 2.76, -1.46, -1.40, -0.10, 0.04)     # 左侧水岸石沿
+    b.box("M_xm3d_stone_dark", 3.64, 12.4, -1.46, -1.40, -0.10, 0.04)    # 右侧水岸石沿
+    b.box("M_xm3d_stone_dark", 2.70, 2.76, -1.46, -0.58, -0.10, 0.04)    # 水道左岸沿
+    b.box("M_xm3d_stone_dark", 3.64, 3.70, -1.46, -0.58, -0.10, 0.04)    # 水道右岸沿
+    b.box("M_xm3d_stone_dark", 2.76, 3.64, -0.62, -0.58, -0.10, 0.02)    # 拱口前石唇
+    b.box("M_xm3d_stone", 0.0, 0.40, -1.42, 1.15, 0.0, 0.96)             # 街口左墙（齐前岸）
     seg = (1.28 - 0.56) / 6.0                       # rooms.ts steps=5 → buildWorld n=steps+1=6 级
     for i in range(1, 6):                            # k=0 首级与地板齐（几何留给地面）
         x0 = 0.56 + i * seg
         x1 = 0.56 + (i + 1) * seg if i < 5 else 1.28
         b.box("M_xm3d_stone", x0, x1, -0.75, 0.75, 0.0, 0.96 * i / 5.0)
-    # 台面 128–512：顶板 0.84–0.96，下层贯通；支柱在可走带 depth 外
+    # 台面 128–512：顶板 0.84–0.96，下层贯通；支柱在可走带 depth 外；前缘设通透木护栏防跳下逃课
     b.box("M_xm3d_stone", 1.28, 5.12, -0.60, 1.55, 0.84, 0.96)
     for px in (1.36, 2.10, 2.86, 3.62, 4.38, 4.96):
         b.box("M_xm3d_stone_dark", px, px + 0.16, 1.19, 1.35, 0.0, 0.84)
-    # 低拱在下层：净高 0.44（楣底 0.44、顶 0.56），拱脚 y0–0.56 且放 depth 两侧
-    b.box("M_xm3d_stone_dark", 2.80, 2.92, 0.55, 0.95, 0.0, 0.56)
-    b.box("M_xm3d_stone_dark", 3.48, 3.60, 0.55, 0.95, 0.0, 0.56)
-    b.box("M_xm3d_stone", 2.80, 3.60, -0.58, 0.95, 0.44, 0.56)
+    for rx in (1.32, 2.08, 2.84, 3.60, 4.36, 5.04):
+        b.box(DARK_WOOD, rx, rx + 0.06, -0.64, -0.58, 0.96, 1.42)
+    b.box(WOOD, 1.28, 5.12, -0.64, -0.58, 1.38, 1.43)                    # 护栏上横杆
+    b.box(DARK_WOOD, 1.28, 5.12, -0.63, -0.59, 1.16, 1.20)               # 护栏中横杆
+    # 低拱在下层：净高 0.44（楣底 0.44、顶 0.56），后拱脚延至背柱 1.15 封实后绕通道
+    b.box("M_xm3d_stone_dark", 2.80, 2.92, 0.55, 1.15, 0.0, 0.84)
+    b.box("M_xm3d_stone_dark", 3.48, 3.60, 0.55, 1.15, 0.0, 0.84)
+    b.box("M_xm3d_stone", 2.80, 3.60, -0.58, 1.15, 0.44, 0.56)
     # 城墙 512–600：y0.96 以上，下面 0–0.96 贯通（不加热断端板）
-    b.box("M_xm3d_stone", 5.12, 6.00, -1.20, 1.20, 0.96, 2.30)
+    b.box("M_xm3d_stone", 5.12, 6.00, -1.42, 1.20, 0.96, 2.30)
     # 墙根阶 700–820 到 0.64；平台 820–940 顶 0.64
     for x0, x1, h in [(7.30, 7.60, 0.64 / 3), (7.60, 7.90, 0.64 * 2 / 3), (7.90, 8.20, 0.64)]:
         b.box("M_xm3d_stone", x0, x1, -0.75, 0.75, 0.0, h)
     b.box("M_xm3d_stone", 8.20, 9.40, -1.30, 1.30, 0.0, 0.64)
-    b.box("M_xm3d_stone_dark", 12.00, 12.40, -1.10, 1.10, 0.0, 1.40)
+    b.box("M_xm3d_stone_dark", 12.00, 12.40, -1.42, 1.15, 0.0, 1.40)
 
 
 def anchors_village(b):
-    b.box("M_xm3d_earth", 0.0, 7.2, -2.0, 2.0, -0.10, 0.0)
-    b.box("M_xm3d_earth", 2.72, 3.04, -0.5, 0.5, -0.06, -0.02)      # 软土
-    b.box("M_xm3d_stone", 6.08, 7.20, -0.9, 0.9, 0.0, 0.02)         # 砖地
-    b.box("M_xm3d_wood", 3.04, 4.16, -0.42, 0.42, 0.44, 0.50)        # 桌面 44
+    # 院坪铺至前墙缘 -1.35，其前设低矮石路沿与略暗外巷地坪自然收边，无莫名空气墙
+    b.box("M_xm3d_earth", 0.0, 7.2, -1.36, 2.0, -0.10, 0.0)
+    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.42, -1.35, -0.10, 0.035)     # 前院石路沿
+    b.box("M_xm3d_earth", 0.0, 7.2, -2.0, -1.42, -0.14, -0.05)           # 院外低巷地坪
+    b.box("M_xm3d_earth", 2.72, 3.04, -0.5, 0.5, -0.06, -0.02)           # 软土
+    b.box("M_xm3d_stone", 6.08, 7.20, -0.9, 0.9, 0.0, 0.02)              # 砖地
+    b.box("M_xm3d_wood", 3.04, 4.16, -0.42, 0.42, 0.44, 0.50)            # 桌面 44（桌前/桌后可自由绕行）
     for lx in (3.10, 4.02):
         for ld in (-0.34, 0.26):
             b.box("M_xm3d_wood_dark", lx, lx + 0.08, ld, ld + 0.08, 0.0, 0.44)
-    b.box("M_xm3d_wood_dark", 0.96, 1.28, -0.44, 0.44, 0.0, 0.48)    # 瓶架
+    b.box("M_xm3d_wood_dark", 0.96, 1.28, -0.44, 0.44, 0.0, 0.48)        # 瓶架
     b.box("M_xm3d_wood", 0.96, 1.28, -0.44, 0.44, 0.48, 0.52)
-    b.cyl("M_xm3d_metal", 5.48, 0.18, 0.19, 0.0, 0.10, 10)           # 铁盆
+    b.cyl("M_xm3d_metal", 5.48, 0.18, 0.19, 0.0, 0.10, 10)               # 铁盆
     for a, c in ((0.0, 3.4), (4.4, 6.4)):
         b.box("M_xm3d_plaster", a, c, 1.05, 1.35, 0.0, 2.20)
         b.box("M_xm3d_stone_dark", a, c, 1.03, 1.37, 0.0, 0.28)
+    # 补合后院两处墙豁口（矮残墙 + 木栅），让远侧 depth=+95 边界实体可见
+    for a, c in ((3.4, 4.4), (6.4, 7.0)):
+        b.box("M_xm3d_stone_dark", a, c, 1.05, 1.26, 0.0, 0.52)
+        b.box(DARK_WOOD, a, c, 1.10, 1.18, 0.52, 1.02)
     b.box("M_xm3d_plaster", 0.0, 0.30, -1.35, 1.35, 0.0, 2.20)
     b.box("M_xm3d_plaster", 7.00, 7.20, -1.35, 1.35, 0.0, 2.20)
     b.box("M_xm3d_wood_dark", 6.40, 7.20, 1.00, 1.40, 1.20, 1.36)
     # 暗渠口 560–640：蹲下才能钻过去（与 stepVillage 的蹲姿切房同源）
-    b.box("M_xm3d_stone_dark", 5.56, 5.64, 0.30, 0.95, 0.0, 0.56)     # 左壁
-    b.box("M_xm3d_stone_dark", 6.36, 6.44, 0.30, 0.95, 0.0, 0.56)     # 右壁
-    b.box("M_xm3d_stone", 5.56, 6.44, 0.30, 0.95, 0.44, 0.56)          # 矮楣（净高 0.44）
-    b.box("M_xm3d_earth", 5.64, 6.36, 0.30, 0.95, -0.08, 0.0)          # 渠底
-    b.box("M_xm3d_void", 5.64, 6.36, 0.90, 0.95, 0.0, 0.44)            # 洞内暗
-    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.0, 0.06)              # 口沿底
-    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.50, 0.56)             # 口沿顶
+    b.box("M_xm3d_stone_dark", 5.56, 5.64, 0.30, 0.95, 0.0, 0.56)        # 左壁
+    b.box("M_xm3d_stone_dark", 6.36, 6.44, 0.30, 0.95, 0.0, 0.56)        # 右壁
+    b.box("M_xm3d_stone", 5.56, 6.44, 0.30, 0.95, 0.44, 0.56)            # 矮楣（净高 0.44）
+    b.box("M_xm3d_earth", 5.64, 6.36, 0.30, 0.95, -0.08, 0.0)            # 渠底
+    b.box("M_xm3d_void", 5.64, 6.36, 0.90, 0.95, 0.0, 0.44)              # 洞内暗
+    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.0, 0.06)             # 口沿底
+    b.box("M_xm3d_metal", 5.60, 6.40, 0.30, 0.34, 0.50, 0.56)            # 口沿顶
 
 
 def anchors_forest(b):
     b.box("M_xm3d_earth", 0.0, 7.00, -2.2, 2.2, -0.12, 0.0)
     b.box("M_xm3d_earth", 7.90, 11.50, -2.2, 2.2, -0.12, 0.0)
     b.box("M_xm3d_earth", 12.60, 16.0, -2.2, 2.2, -0.12, 0.0)
+    # 前景林径腐木路沿（低矮不遮挡，自然收住 depth=-140 前边界）
+    for x0, x1 in ((0.0, 6.95), (7.95, 11.42), (12.68, 16.0)):
+        b.box(DARK_WOOD, x0, x1, -1.52, -1.44, -0.04, 0.055)
     b.cyl("M_xm3d_wood_dark", 3.02, 0.68, 0.16, 0.0, 0.44, 8)
     b.cyl("M_xm3d_wood_dark", 3.78, 0.68, 0.16, 0.0, 0.44, 8)
     b.box("M_xm3d_wood_dark", 3.00, 3.80, -0.30, 0.72, 0.44, 0.54)
@@ -174,7 +207,10 @@ def anchors_forest(b):
 
 
 def anchors_tower(b):
-    b.box("M_xm3d_stone", 0.0, 7.2, -1.9, 1.9, -0.10, 0.0)
+    # 望楼室内地坪至剖面石沿 -1.16（对齐左右塔墙 -1.20 与门楣 -1.10），外侧下沉作剖面台阶落差
+    b.box("M_xm3d_stone", 0.0, 7.2, -1.16, 1.9, -0.10, 0.0)
+    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.22, -1.16, -0.14, 0.025)
+    b.box("M_xm3d_stone_dark", 0.0, 7.2, -1.9, -1.22, -0.18, -0.08)
     b.box("M_xm3d_stone_dark", 1.80, 4.00, -1.20, 1.20, 0.0, 2.20)
     b.box("M_xm3d_stone", 4.00, 4.90, -1.10, 1.10, 1.10, 1.40)
     b.box("M_xm3d_wood_dark", 4.30, 4.36, 0.55, 0.95, 0.0, 1.20)
@@ -313,22 +349,78 @@ def build_object(name, batch):
     return obj, len(mesh.loop_triangles)
 
 
+def export_room_pure_python(room, batch, path):
+    """无 Blender 环境下直接用纯 Python 导出与 Blender Y-up glTF 完全同构的粗模，再交由 texture-xiaoman-maps 烘焙 PBR。"""
+    glb = GlbBuilder(generator="tools/build-xiaoman-map.py")
+    triangles = 0
+    for mat_name, geometry in batch.by_mat.items():
+        verts = geometry["verts"]
+        faces = geometry["faces"]
+        if not verts or not faces:
+            continue
+        color, rough, metal = MATERIALS[mat_name]
+        mat_idx = glb.add_material(mat_name, base_color=color, metallic=metal, roughness=rough)
+        positions, normals, indices = [], [], []
+        for face in faces:
+            if len(face) == 3:
+                tris = (face,)
+            elif len(face) == 4:
+                tris = ((face[0], face[1], face[2]), (face[0], face[2], face[3]))
+            else:
+                tris = tuple((face[0], face[k], face[k + 1]) for k in range(1, len(face) - 1))
+            for i0, i1, i2 in tris:
+                # Blender (x, y=depth, z=height) -> glTF Y-up (x, z, -y)（右手系 +90° 绕 X 旋转，绕序保真）
+                a = verts[i0]
+                b_pt = verts[i1]
+                c = verts[i2]
+                p0 = (a[0], a[2], -a[1])
+                p1 = (b_pt[0], b_pt[2], -b_pt[1])
+                p2 = (c[0], c[2], -c[1])
+                e1 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+                e2 = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
+                nx = e1[1] * e2[2] - e1[2] * e2[1]
+                ny = e1[2] * e2[0] - e1[0] * e2[2]
+                nz = e1[0] * e2[1] - e1[1] * e2[0]
+                nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+                if nlen < 1e-10:
+                    continue
+                n = (nx / nlen, ny / nlen, nz / nlen)
+                base = len(positions) // 3
+                positions.extend(p0)
+                positions.extend(p1)
+                positions.extend(p2)
+                normals.extend(n)
+                normals.extend(n)
+                normals.extend(n)
+                indices.extend((base, base + 1, base + 2))
+                triangles += 1
+        obj_name = room + "_" + mat_name.removeprefix("M_xm3d_")
+        uvs = [0.0] * ((len(positions) // 3) * 2)
+        mesh_idx = glb.add_mesh(obj_name + "_mesh", [({"positions": positions, "normals": normals, "uvs": uvs, "indices": indices}, mat_idx)])
+        glb.add_node(obj_name, mesh=mesh_idx)
+    glb.save(str(path))
+    return triangles
+
+
 def export_room(room):
-    clear_scene()
     batch = RoomBatch()
     ANCHORS[room](batch)
     batch.layer = "backdrop"
     BACKDROPS[room](batch)
-    triangles = 0
-    for name, geometry in batch.by_mat.items():
-        if geometry["verts"]:
-            obj, count = build_object(room + "_" + name.removeprefix("M_xm3d_"), geometry)
-            obj.data.materials.append(make_material(name))
-            triangles += count
     path = OUT_DIR / (room + ".glb")
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True,
-                              export_apply=True, use_selection=True, export_cameras=False, export_lights=False)
+    if bpy is not None:
+        clear_scene()
+        triangles = 0
+        for name, geometry in batch.by_mat.items():
+            if geometry["verts"]:
+                obj, count = build_object(room + "_" + name.removeprefix("M_xm3d_"), geometry)
+                obj.data.materials.append(make_material(name))
+                triangles += count
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True,
+                                  export_apply=True, use_selection=True, export_cameras=False, export_lights=False)
+    else:
+        triangles = export_room_pure_python(room, batch, path)
     textures.process_room(room)
     return {"room": room, "triangles": triangles, "bytes": path.stat().st_size, "items": batch.items}
 

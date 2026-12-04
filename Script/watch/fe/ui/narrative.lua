@@ -2022,10 +2022,10 @@ function NarrativeRenderer.prototype.composeGuidanceLine(self, p, assistHintsEna
 			return {cue = "潜", text = "走到右侧后墙暗渠口，蹲伏钻入", urgent = false} -- 1601
 		end -- 1601
 		if p.hasBottle then -- 1603
-			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地松开投瓶，再按 [CTRL] 钻过桌底", urgent = false} -- 1604
+			return {cue = "诱", text = "按住 [F] 瞄准右侧砖地松开投瓶，引开后可从桌前绕行或按 [CTRL] 钻过桌底", urgent = false} -- 1604
 		end -- 1604
 		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1606
-			return {cue = "潜", text = "拾荒者被声响引开 —— 趁隙按住 [CTRL] 钻过桌底", urgent = false} -- 1607
+			return {cue = "潜", text = "拾荒者被声响引开 —— 趁隙从桌前绕过，或按住 [CTRL] 钻过桌底", urgent = false} -- 1607
 		end -- 1607
 		return {cue = "潜", text = "到瓶架旁按 [E] 拾陶瓶，投响引开拾荒者", urgent = false} -- 1609
 	end -- 1609

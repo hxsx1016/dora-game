@@ -11,6 +11,8 @@ export interface FloorSpec {
     y: number;
     x0: number;
     x1: number;
+    /** 可选：该楼板在前后纵深上的有效范围（缺省时覆盖整个房间纵深）。 */
+    depth?: DepthRange;
 }
 
 /** 地面前后坐标，min 靠玩家、max 靠远景。y 始终表示离地高度。 */
@@ -117,6 +119,8 @@ export interface ArchSpec {
     x1: number;
     y: number;
     h: number;
+    /** 可选：拱顶/桌板在前后纵深上的真实占位（缺省时沿用房间纵深）。 */
+    depth?: DepthRange;
     label: string;
 }
 
@@ -327,7 +331,19 @@ export const CHECKPOINT_ROOM: RoomSpec = {
     ],
 };
 
-// 小满线交互模型的纵深坐标，单位与角色位置相同。
+// 小满线真 3D 四房独立纵深边界（与 3D 场地实体边界及屏幕可视底沿对齐，不再复用 2.5D 的窄带 LANE_ROAD）。
+export const OUTSIDE_DEPTH: DepthRange = { min: -140, max: 115 };
+export const OUTSIDE_ARCH_OPEN_DEPTH: DepthRange = { min: -58, max: 55 };
+export const VILLAGE_DEPTH: DepthRange = { min: -130, max: 95 };
+export const VILLAGE_TABLE_DEPTH: DepthRange = { min: -42, max: 42 };
+export const FOREST_DEPTH: DepthRange = { min: -140, max: 100 };
+export const TOWER_DEPTH: DepthRange = { min: -108, max: 110 };
+
+export function isChild3DRoom(key: string): boolean {
+    return key === "outside" || key === "village" || key === "forest" || key === "tower";
+}
+
+// 小满线交互模型的默认纵深坐标，单位与角色位置相同。
 export const SCAVENGER_DEPTH = -2;
 export const DOG_DEPTH = 6;
 export const CULVERT = { left: 564, right: 636, front: 30, back: 95, clearance: 44 };
@@ -346,23 +362,29 @@ export const OUTSIDE_ROOM: RoomSpec = {
     minX: 0,
     maxX: 1240,
     height: 230,
-    depth: LANE_ROAD,
+    depth: OUTSIDE_DEPTH,
     floors: [
         { y: 0, x0: 0, x1: 1240 },
-        { y: 96, x0: 128, x1: 512 },
-        { y: 64, x0: 820, x1: 940 },
+        { y: 96, x0: 128, x1: 512, depth: { min: -60, max: OUTSIDE_DEPTH.max } },
+        { y: 64, x0: 820, x1: 940, depth: { min: -130, max: OUTSIDE_DEPTH.max } },
     ],
     solids: [
         // 城墙基座：只占 96 以上，挡住台面上的玩家；下层 0–96 是通的，墙根小路就从下面穿过去。
-        { x: 512, w: 88, h: 134, y: 96, depth: LANE_ROAD, label: "台面右端城墙 · 下层可通" },
-        { x: 0, w: 40, h: 96, y: 0, depth: LANE_ROAD, label: "街口" },
-        { x: 1200, w: 40, h: 140, y: 0, depth: LANE_ROAD, label: "墙根尽头" },
+        { x: 512, w: 88, h: 134, y: 96, depth: OUTSIDE_DEPTH, label: "台面右端城墙 · 下层可通" },
+        { x: 0, w: 40, h: 96, y: 0, depth: OUTSIDE_DEPTH, label: "街口" },
+        { x: 1200, w: 40, h: 140, y: 0, depth: OUTSIDE_DEPTH, label: "墙根尽头" },
+        // 上层栈台前缘低栏杆：防止从二层台面直接跳落到低拱右侧跳过拉车解谜。
+        { x: 128, w: 384, h: 56, y: 96, depth: { min: -66, max: -58 }, label: "台面护栏" },
+        // 低拱前侧 recessed 水门水道槽（位于地坪之下不遮挡视线）与后侧实心拱脚，让低拱成为唯一地面通道。
+        { x: 276, w: 88, h: 84, y: 0, depth: { min: OUTSIDE_DEPTH.min, max: -58 }, label: "水门水道槽 · 不可涉水" },
+        { x: 280, w: 12, h: 84, y: 0, depth: { min: 55, max: OUTSIDE_DEPTH.max }, label: "低拱左后柱" },
+        { x: 348, w: 12, h: 84, y: 0, depth: { min: 55, max: OUTSIDE_DEPTH.max }, label: "低拱右后柱" },
     ],
     zones: [],
-    arch: { x0: 280, x1: 360, y: 0, h: 44, thickness: 12, label: "拱 280–360 · 净高 44" },
+    arch: { x0: 280, x1: 360, y: 0, h: 44, thickness: 12, depth: { min: -58, max: OUTSIDE_DEPTH.max }, label: "拱 280–360 · 净高 44" },
     stairs: [
-        { x0: 56, x1: 128, y0: 0, y1: 96, steps: 5, depth: LANE_ROAD, label: "石阶 0–96（每级 19.2 可直走）" },
-        { x0: 700, x1: 820, y0: 0, y1: 64, steps: 3, depth: LANE_ROAD, label: "墙根石阶 0 / 16 / 32 / 48 / 64" },
+        { x0: 56, x1: 128, y0: 0, y1: 96, steps: 5, depth: { min: -75, max: 75 }, label: "石阶 0–96（每级 19.2 可直走）" },
+        { x0: 700, x1: 820, y0: 0, y1: 64, steps: 3, depth: { min: -75, max: 75 }, label: "墙根石阶 0 / 16 / 32 / 48 / 64" },
     ],
     cart: {
         startX: 304,
@@ -391,26 +413,26 @@ export const OUTSIDE_ROOM: RoomSpec = {
 };
 
 /**
- * 村口：瓶架 112、观察位 160、桌下 304–416（净高 44）、第一院通行线 440、
- * 软土 272（D5 完整）、砖地 608、拾荒者巡逻 464–512。
- * 小满脚底中心 290 起必须蹲，超过 430 才站起；160→440 约 2.63 秒。
+ * 村口：瓶架 112、观察位 160、木桌 304–416（真实 3D 占位 depth [-42,+42]，桌下净高 44，桌前可绕但暴露）、
+ * 第一院通行线 440、软土 272、砖地 608、拾荒者巡逻 464–512（支持跨纵深警戒与追捕）。
  */
 export const VILLAGE_ROOM: RoomSpec = {
     key: "village",
     originX: 0,
     name: "村口 · 架、桌、砖地",
-    caption: "点 E 拾瓶，按住 F 瞄，松手投；砖地一响，拾荒者转身，趁他走开钻过桌下",
+    caption: "点 E 拾瓶，按住 F 瞄，松手投；引开拾荒者后可钻桌下隐蔽，也可趁隙从桌前绕过",
     minX: 0,
     maxX: 720,
     height: 200,
-    depth: LANE_ROAD,
+    depth: VILLAGE_DEPTH,
     floors: [{ y: 0, x0: 0, x1: 720 }],
     solids: [
-        { x: 96, w: 32, h: 52, y: 0, depth: LANE_ROAD, label: "瓶架", art: "cover_wood" },
-        // 桌腿只是视觉（drawVillage 补画），碰撞交给 arch：站 56 进不去、蹲 34 能过。
+        { x: 0, w: 30, h: 220, y: 0, depth: VILLAGE_DEPTH, label: "左院墙" },
+        { x: 96, w: 32, h: 52, y: 0, depth: { min: -44, max: 44 }, label: "瓶架", art: "cover_wood" },
+        // 木桌仅占自身 3D 桌板深度 [-42, +42]，桌前/桌后可自由绕行，桌下净高 44 仅蹲姿可钻。
         ...CULVERT_WALLS,
         { x: CULVERT.left, w: CULVERT.right - CULVERT.left, y: CULVERT.clearance, h: 12, depth: { min: CULVERT.front, max: CULVERT.back }, label: "暗渠横梁" },
-        { x: 672, w: 48, h: 96, y: 0, depth: LANE_ROAD, label: "院墙" },
+        { x: 672, w: 48, h: 96, y: 0, depth: VILLAGE_DEPTH, label: "院墙" },
     ],
     zones: [
         { x0: 256, x1: 288, y: 0, h: 6, tint: 2, label: "软土 272" },
@@ -419,7 +441,7 @@ export const VILLAGE_ROOM: RoomSpec = {
         { x0: 592, x1: 624, y: 0, h: 6, tint: 3, label: "砖地 608" },
         { x0: 560, x1: 640, y: 0, h: 6, tint: 1, label: "暗渠口 560–640 · 蹲下钻" },
     ],
-    arch: { x0: 304, x1: 416, y: 0, h: 44, thickness: 6, label: "桌下 304–416 · 净高 44" },
+    arch: { x0: 304, x1: 416, y: 0, h: 44, thickness: 6, depth: VILLAGE_TABLE_DEPTH, label: "桌下 304–416 · 净高 44" },
     stairs: [],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
     spawns: [{ x: 160, y: 0, h: 56, label: "小满 160" }],
@@ -690,11 +712,14 @@ export const FOREST_ROOM: RoomSpec = {
     minX: 0,
     maxX: 1600,
     height: 200,
-    depth: LANE_ROAD,
+    depth: FOREST_DEPTH,
     floors: [{ y: 0, x0: 0, x1: 1600 }],
     solids: [
         FOREST_BURROW,
-        { x: 1560, w: 40, h: 160, y: 0, depth: LANE_ROAD, label: "林缘 1560" },
+        { x: 286, w: 32, h: 44, y: 0, depth: { min: 52, max: 84 }, label: "树根窄洞左柱" },
+        { x: 362, w: 32, h: 44, y: 0, depth: { min: 52, max: 84 }, label: "树根窄洞右柱" },
+        { x: 1215, w: 18, h: 48, y: 0, depth: { min: 58, max: 92 }, label: "溪湾石灯座" },
+        { x: 1560, w: 40, h: 160, y: 0, depth: FOREST_DEPTH, label: "林缘 1560" },
     ],
     zones: [
         { x0: 300, x1: 380, y: 0, h: 6, tint: 2, label: "树根窄洞 300–380 · 蹲行" },
@@ -704,8 +729,8 @@ export const FOREST_ROOM: RoomSpec = {
     ],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
     stairs: [
-        { x0: 520, x1: 640, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: LANE_ROAD, label: "矮台 520–640 · 高 22" },
-        { x0: 980, x1: 1100, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: LANE_ROAD, label: "矮台 980–1100 · 高 22" },
+        { x0: 520, x1: 640, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: { min: -90, max: 90 }, label: "矮台 520–640 · 高 22" },
+        { x0: 980, x1: 1100, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: { min: -90, max: 90 }, label: "矮台 980–1100 · 高 22" },
     ],
     cart: { startX: 0, endX: 0, baseY: 0, bodyW: 0, bodyH: 0, wheelR: 0, handleOffset: 0, clothSide: 1 },
     spawns: [{ x: 120, y: 0, h: 56, label: "小满 120" }],
@@ -723,7 +748,7 @@ export const FOREST_ROOM: RoomSpec = {
     story: { dog: { x0: 620, x1: 780, speed: 56, range: 300 } },
 };
 
-export const TOWER_DESK: SolidSpec = { x: 560, w: 90, h: 32, y: 0, depth: LANE_ROAD, id: "tower_desk", art: "cover_wood", label: "值夜桌 560–650 · 长按 E 交物" };
+export const TOWER_DESK: SolidSpec = { x: 560, w: 90, h: 32, y: 0, depth: { min: -42, max: 42 }, id: "tower_desk", art: "cover_wood", label: "值夜桌 560–650 · 长按 E 交物" };
 
 /**
  * 塔门与尾声：小满走到门前，按一次 E 敲两下；守卫开门接过针套和纸条，
@@ -737,13 +762,15 @@ export const TOWER_ROOM: RoomSpec = {
     minX: 0,
     maxX: 720,
     height: 220,
-    depth: LANE_ROAD,
+    depth: TOWER_DEPTH,
     floors: [{ y: 0, x0: 0, x1: 720 }],
     solids: [
-        { x: 180, w: 220, h: 200, y: 0, depth: LANE_ROAD, label: "塔身左 180–400" },
-        { x: 430, w: 40, h: 120, y: 0, depth: LANE_ROAD, id: "tower_door", label: "塔门 430–470 · E 叩两下" },
-        { x: 700, w: 20, h: 220, y: 0, depth: LANE_ROAD, label: "塔身右墙 700–720" },
-        { x: 400, w: 90, h: 30, y: 110, depth: LANE_ROAD, label: "门楣 400–490" },
+        { x: 180, w: 220, h: 200, y: 0, depth: TOWER_DEPTH, label: "塔身左 180–400" },
+        { x: 430, w: 40, h: 120, y: 0, depth: TOWER_DEPTH, id: "tower_door", label: "塔门 430–470 · E 叩两下" },
+        { x: 430, w: 6, h: 120, y: 0, depth: { min: 55, max: 95 }, label: "门框左柱" },
+        { x: 464, w: 6, h: 120, y: 0, depth: { min: 55, max: 95 }, label: "门框右柱" },
+        { x: 700, w: 20, h: 220, y: 0, depth: TOWER_DEPTH, label: "塔身右墙 700–720" },
+        { x: 400, w: 90, h: 30, y: 110, depth: TOWER_DEPTH, label: "门楣 400–490" },
         TOWER_DESK,
         { x: 660, w: 40, h: 8, y: 120, decorative: true, label: "西窗 660–700" },
     ],
@@ -1437,7 +1464,7 @@ export function withOrigin(room: RoomSpec): RoomSpec {
         maxX: shift(room.maxX),
         height: room.height,
         depth: room.depth,
-        floors: room.floors.map((f) => ({ y: f.y, x0: shift(f.x0), x1: shift(f.x1) })),
+        floors: room.floors.map((f) => ({ y: f.y, x0: shift(f.x0), x1: shift(f.x1), depth: f.depth })),
         solids: placeSolids(room),
         zones: room.zones.map((z) => ({ x0: shift(z.x0), x1: shift(z.x1), y: z.y, h: z.h, tint: z.tint, label: z.label })),
         arch: { ...room.arch, x0: shift(room.arch.x0), x1: shift(room.arch.x1) },
