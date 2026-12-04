@@ -11,7 +11,7 @@
 import { App } from "Dora";
 import {
     TriModeInputDriver,
-    TRI_MODE_SETTINGS_ROWS,
+    TRI_MODE_SETTINGS_ROWS_ANDROID,
     triAdaptHintSentence,
     triAdaptWorldKeyTag,
     triApplySettingsDelta,
@@ -30,6 +30,7 @@ import {
     KeyActionId,
     PlatformCaps,
     SettingsRowDef,
+    StageAspectMode,
     StageViewport,
     TargetInputDriver,
     TargetRuntime,
@@ -89,8 +90,8 @@ export const TARGET: TargetRuntime = {
         return cfg !== undefined && cfg.isRelease === true;
     },
 
-    computeStageViewport(fullW: number, fullH: number): StageViewport {
-        return computeAdaptiveViewport(fullW, fullH);
+    computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport {
+        return computeAdaptiveViewport(fullW, fullH, aspectMode);
     },
 
     triggerHaptics(seconds: number, enabled: boolean): void {
@@ -160,14 +161,14 @@ export const TARGET: TargetRuntime = {
             return "左右或 " + triKeyTagFor("confirm", "gamepad", layout) + " 切换   ·   " + triKeyTagFor("back", "gamepad", layout) + " 返回暂停";
         }
         if (mode === "kbm") {
-            return "←/→ 或滚轮/点击切换   ·   Esc / 右键返回";
+            return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存";
         }
         return "轻触任意条目切换   ·   设置自动保存";
     },
 
     controlsFooterRightHint(mode: InputMode): string {
         if (mode === "gamepad") return "LB / RB 或左右切换键位图";
-        if (mode === "kbm") return "←/→ 切页   ·   外接键鼠实时热切";
+        if (mode === "kbm") return "←/→ 切页   ·   外接键鼠实时热切 · 鼠标右键返回";
         return "轻触右上页签切图 · 暂歇菜单可调操控设置";
     },
 
@@ -176,13 +177,13 @@ export const TARGET: TargetRuntime = {
             return triKeyTagFor("confirm", "gamepad", layout) + " 确认   ·   " + triKeyTagFor("back", "gamepad", layout) + " 返回标题";
         }
         if (mode === "kbm") {
-            return "↑/↓ 选择   ·   Enter / 左键确认   ·   Esc / 右键返回";
+            return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题";
         }
         return "轻触任一入口继续";
     },
 
     settingsRows(): SettingsRowDef[] {
-        return TRI_MODE_SETTINGS_ROWS;
+        return TRI_MODE_SETTINGS_ROWS_ANDROID;
     },
 
     settingsPauseLabel(settings: ControlSettings): string {
@@ -201,7 +202,12 @@ export const TARGET: TargetRuntime = {
         return triSettingsValueText(rowId, settings, activeMode, "开");
     },
 
-    applySettingsDelta(rowId: string, delta: number, settings: ControlSettings, input: Input): "none" | "audio" | "back" | "control" {
+    applySettingsDelta(
+        rowId: string,
+        delta: number,
+        settings: ControlSettings,
+        input: Input,
+    ): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport" {
         return triApplySettingsDelta(rowId, delta, settings, input, true);
     },
 

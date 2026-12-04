@@ -5,7 +5,10 @@
  */
 
 import { App, PlatformType, Rect, View } from "Dora";
-import { SafeInsets, StageViewport } from "Script/watch/target_types";
+import { SafeInsets, StageAspectMode, StageViewport } from "Script/watch/target_types";
+
+const TARGET_ASPECT = 16 / 9;
+const ASPECT_EPS = 0.006;
 
 /** 判断舞台是否接近 KTR1/KTR2 等紧凑非 16:9 掌机屏（3:2 或 4:3）。 */
 export function isCompactAspect(stageW: number, stageH: number): boolean {
@@ -59,35 +62,66 @@ export function readSafeInsets(fullW: number, fullH: number): SafeInsets {
     };
 }
 
-/** 仅横屏安全区视口计算（用于安卓掌机等锁定横屏设备，零竖屏分支）。 */
-export function computeLandscapeSafeViewport(fullW: number, fullH: number): StageViewport {
-    const w = Math.max(320, fullW > 0 ? fullW : View.size.width);
-    const h = Math.max(180, fullH > 0 ? fullH : View.size.height);
-    const safe = readSafeInsets(w, h);
-    const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
+function buildLandscapeViewport(
+    w: number,
+    h: number,
+    safe: SafeInsets,
+    aspectMode: StageAspectMode = "standard16x9",
+): StageViewport {
+    let stageX = 0;
+    let stageY = 0;
+    let stageW = w;
+    let stageH = h;
+    if (aspectMode !== "fill") {
+        const aspect = w / h;
+        if (aspect > TARGET_ASPECT + ASPECT_EPS) {
+            stageH = h;
+            stageW = Math.min(w, Math.round(h * TARGET_ASPECT));
+            stageX = Math.round((w - stageW) * 0.5);
+        } else if (aspect < TARGET_ASPECT - ASPECT_EPS) {
+            stageW = w;
+            stageH = Math.min(h, Math.round(w / TARGET_ASPECT));
+            stageY = Math.round((h - stageH) * 0.5);
+        }
+    }
+    const uiScale = Math.max(0.25, Math.min(stageW / 1280, stageH / 720));
+    const rightMargin = w - (stageX + stageW);
+    const topMargin = h - (stageY + stageH);
     const safeUi: SafeInsets = {
-        left: Math.min(140, safe.left / uiScale),
-        right: Math.min(140, safe.right / uiScale),
-        top: Math.min(90, safe.top / uiScale),
-        bottom: Math.min(90, safe.bottom / uiScale),
+        left: Math.min(140, Math.max(0, safe.left - stageX) / uiScale),
+        right: Math.min(140, Math.max(0, safe.right - rightMargin) / uiScale),
+        top: Math.min(90, Math.max(0, safe.top - topMargin) / uiScale),
+        bottom: Math.min(90, Math.max(0, safe.bottom - stageY) / uiScale),
     };
     return {
         fullW: w,
         fullH: h,
-        stageX: 0,
-        stageY: 0,
-        stageW: w,
-        stageH: h,
+        stageX,
+        stageY,
+        stageW,
+        stageH,
         deckH: 0,
         topBarH: 0,
         isPortrait: false,
         portraitScale: 1,
         uiScale,
-        uiW: w / uiScale,
-        uiH: h / uiScale,
+        uiW: stageW / uiScale,
+        uiH: stageH / uiScale,
         safe,
         safeUi,
     };
+}
+
+/** 仅横屏安全区视口计算（用于安卓掌机等锁定横屏设备，零竖屏分支）。 */
+export function computeLandscapeSafeViewport(
+    fullW: number,
+    fullH: number,
+    aspectMode: StageAspectMode = "standard16x9",
+): StageViewport {
+    const w = Math.max(320, fullW > 0 ? fullW : View.size.width);
+    const h = Math.max(180, fullH > 0 ? fullH : View.size.height);
+    const safe = readSafeInsets(w, h);
+    return buildLandscapeViewport(w, h, safe, aspectMode);
 }
 
 /** 计算竖屏覆盖层逻辑缩放：高 DPI 安卓全屏按 devicePixelRatio 放大，桌面/Web 逻辑像素环境保持 1。 */
@@ -120,37 +154,18 @@ function computePortraitScale(w: number): number {
 }
 
 /** 支持横竖屏自适应的视口计算（用于安卓手机/平板与 Web）。 */
-export function computeAdaptiveViewport(fullW: number, fullH: number): StageViewport {
+export function computeAdaptiveViewport(
+    fullW: number,
+    fullH: number,
+    aspectMode: StageAspectMode = "standard16x9",
+): StageViewport {
     const w = Math.max(320, fullW > 0 ? fullW : View.size.width);
     const h = Math.max(180, fullH > 0 ? fullH : View.size.height);
     const safe = readSafeInsets(w, h);
     const isPortrait = h > w * 1.05;
 
     if (!isPortrait) {
-        const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
-        const safeUi: SafeInsets = {
-            left: Math.min(140, safe.left / uiScale),
-            right: Math.min(140, safe.right / uiScale),
-            top: Math.min(90, safe.top / uiScale),
-            bottom: Math.min(90, safe.bottom / uiScale),
-        };
-        return {
-            fullW: w,
-            fullH: h,
-            stageX: 0,
-            stageY: 0,
-            stageW: w,
-            stageH: h,
-            deckH: 0,
-            topBarH: 0,
-            isPortrait: false,
-            portraitScale: 1,
-            uiScale,
-            uiW: w / uiScale,
-            uiH: h / uiScale,
-            safe,
-            safeUi,
-        };
+        return buildLandscapeViewport(w, h, safe, aspectMode);
     }
 
     const portraitScale = computePortraitScale(w);

@@ -9,7 +9,7 @@
 
 import { App, Node, PlatformType, View } from "Dora";
 import { KbmPoller } from "Script/watch/input/kbm_core";
-import { applyVolumeSetting, saveControlSettings, volumeSettingText } from "Script/watch/controls_config";
+import { applyVolumeSetting, aspectModeLabelOf, saveControlSettings, volumeSettingText } from "Script/watch/controls_config";
 import type { Input } from "Script/watch/input";
 import {
     ControlSettings,
@@ -20,6 +20,7 @@ import {
     PlatformCaps,
     PlatformKind,
     SettingsRowDef,
+    StageAspectMode,
     StageViewport,
     TargetAttachHooks,
     TargetFrameSync,
@@ -29,6 +30,8 @@ import {
     getReleaseConfig,
 } from "Script/watch/target_types";
 
+const TARGET_ASPECT = 16 / 9;
+const ASPECT_EPS = 0.006;
 const RETRY_HOLD_DEADZONE = 0.08;
 const RETRY_HOLD_DURATION = 0.65;
 
@@ -38,6 +41,7 @@ const WINDOWS_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "sfxVol", title: "音效与环境" },
     { id: "voiceVol", title: "人声音量" },
     { id: "fullscreen", title: "显示模式" },
+    { id: "aspectMode", title: "画面比例" },
     { id: "assistHints", title: "按键辅助" },
     { id: "crouchToggle", title: "蹲伏方式" },
     { id: "back", title: "返回" },
@@ -84,24 +88,44 @@ function keyTagKbm(action: KeyActionId): string {
     return "T";
 }
 
-function computeWindowsViewport(fullW: number, fullH: number): StageViewport {
+function computeWindowsViewport(
+    fullW: number,
+    fullH: number,
+    aspectMode: StageAspectMode = "standard16x9",
+): StageViewport {
     const w = Math.max(320, fullW > 0 ? fullW : View.size.width);
     const h = Math.max(180, fullH > 0 ? fullH : View.size.height);
-    const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
+    let stageX = 0;
+    let stageY = 0;
+    let stageW = w;
+    let stageH = h;
+    if (aspectMode !== "fill") {
+        const aspect = w / h;
+        if (aspect > TARGET_ASPECT + ASPECT_EPS) {
+            stageH = h;
+            stageW = Math.min(w, Math.round(h * TARGET_ASPECT));
+            stageX = Math.round((w - stageW) * 0.5);
+        } else if (aspect < TARGET_ASPECT - ASPECT_EPS) {
+            stageW = w;
+            stageH = Math.min(h, Math.round(w / TARGET_ASPECT));
+            stageY = Math.round((h - stageH) * 0.5);
+        }
+    }
+    const uiScale = Math.max(0.25, Math.min(stageW / 1280, stageH / 720));
     return {
         fullW: w,
         fullH: h,
-        stageX: 0,
-        stageY: 0,
-        stageW: w,
-        stageH: h,
+        stageX,
+        stageY,
+        stageW,
+        stageH,
         deckH: 0,
         topBarH: 0,
         isPortrait: false,
         portraitScale: 1,
         uiScale,
-        uiW: w / uiScale,
-        uiH: h / uiScale,
+        uiW: stageW / uiScale,
+        uiH: stageH / uiScale,
         safe: ZERO_SAFE_INSETS,
         safeUi: ZERO_SAFE_INSETS,
     };
@@ -305,8 +329,8 @@ export const TARGET: TargetRuntime = {
         return cfg !== undefined && cfg.isRelease === true;
     },
 
-    computeStageViewport(fullW: number, fullH: number): StageViewport {
-        return computeWindowsViewport(fullW, fullH);
+    computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport {
+        return computeWindowsViewport(fullW, fullH, aspectMode);
     },
 
     triggerHaptics(_seconds: number, _enabled: boolean): void {
@@ -380,6 +404,9 @@ export const TARGET: TargetRuntime = {
         if (rowId === "fullscreen") {
             return App.fullScreen ? "全屏" : "窗口";
         }
+        if (rowId === "aspectMode") {
+            return aspectModeLabelOf(settings.aspectMode);
+        }
         if (rowId === "assistHints") {
             return settings.assistHints ? "开" : "关";
         }
@@ -394,9 +421,14 @@ export const TARGET: TargetRuntime = {
         delta: number,
         settings: ControlSettings,
         _input: Input,
-    ): "none" | "audio" | "back" | "control" | "display" | "assist" {
+    ): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport" {
         if (rowId === "back") return "back";
         if (rowId === "fullscreen") return "display";
+        if (rowId === "aspectMode") {
+            settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+            saveControlSettings(settings);
+            return "viewport";
+        }
         if (rowId === "assistHints") {
             settings.assistHints = !settings.assistHints;
             saveControlSettings(settings);

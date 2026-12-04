@@ -227,6 +227,8 @@ export class MenuRenderer {
     onAudioSettingsChanged?: (input: Input) => void;
     /** 按键辅助设置项实时变化回调 */
     onAssistSettingsChanged?: (input: Input) => void;
+    /** 画面比例设置项实时变化回调（由 app.ts 挂载以立刻重算视口与留白遮幅） */
+    onViewportSettingsChanged?: (input: Input) => void;
     /** 显示模式全屏切换回调（由 app.ts 挂载以同步持久化配置） */
     onToggleFullscreen?: () => void;
 
@@ -1699,9 +1701,14 @@ export class MenuRenderer {
         const panelW = Math.min(760, w - marginX * 2);
         const panelX = (w - panelW) * 0.5;
         const touchRows = frame.mode === "touch";
-        const rowH = touchRows ? 38 : 34;
-        const rowStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
-        const firstY = topHeadY - 76;
+        const baseRowH = touchRows ? 38 : 34;
+        const defaultStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
+        const firstY = topHeadY - (rows.length <= 12 ? 76 : 64);
+        const footerClearY = 40 + frame.safe.bottom * 0.45 + 36;
+        const rowStep = rows.length > 1
+            ? Math.min(defaultStep, Math.floor(Math.max(120, firstY - footerClearY) / (rows.length - 1)))
+            : defaultStep;
+        const rowH = rows.length <= 12 ? baseRowH : Math.min(baseRowH, Math.max(26, rowStep - 4));
 
         const boxes: Rect.Type[] = [];
         let i = 0;
@@ -1729,6 +1736,9 @@ export class MenuRenderer {
             }
             if (res === "assist" && this.onAssistSettingsChanged !== undefined) {
                 this.onAssistSettingsChanged(input);
+            }
+            if (res === "viewport" && this.onViewportSettingsChanged !== undefined) {
+                this.onViewportSettingsChanged(input);
             }
             if (res === "display") {
                 if (this.onToggleFullscreen !== undefined) {

@@ -183,14 +183,16 @@ export class EscortWorldRenderer {
         }
         this.drawDistantNorthTower(towerDraw, bgGlow, w, h, cam.x, time, spec, dynamicDawn, key === "escort2", paintedWindow);
 
-        // 3. 流动海雾/山岚水墨带（柔和低透明度，消除平板背景感）
-        const mistShift = ((time * 12 + cam.x * 0.16) % (w + 460)) - 230;
+        // 3. 流动海雾/山岚水墨带（按 720p 基准随屏高等比缩放，避免高 DPI 缩成细条）
+        const px = Math.max(0.5, h / 720);
+        const mistWrap = w + 460 * px;
+        const mistShift = ((time * 12 * px + cam.x * 0.16 * px) % mistWrap) - 230 * px;
         const mistCol = key === "escort3" ? PALETTE.amberDim : PALETTE.jadeMist;
         const mistOp = key === "escort4" ? 0.24 : 0.17;
-        backdropArt.tryPlace("ink_mist_curve", "escort_mist_a", mistShift, h * 0.34, 620, 120, {
+        backdropArt.tryPlace("ink_mist_curve", "escort_mist_a", mistShift, h * 0.34, 620 * px, 120 * px, {
             color: toColor(mistCol), opacity: mistOp, layer: 5,
         });
-        backdropArt.tryPlace("ink_mist_curve", "escort_mist_b", (mistShift + w * 0.55) % (w + 460) - 230, h * 0.46, 540, 100, {
+        backdropArt.tryPlace("ink_mist_curve", "escort_mist_b", (mistShift + w * 0.55) % mistWrap - 230 * px, h * 0.46, 540 * px, 100 * px, {
             color: toColor(PALETTE.inkMist), opacity: mistOp * 0.85, layer: 5, facing: -1,
         });
 
@@ -265,41 +267,42 @@ export class EscortWorldRenderer {
         }
         const w = cam.viewW;
         const h = cam.viewH;
-        const parallaxX = cam.x * 1.26;
-        const sway = Math.sin(time * 1.6) * 4;
+        const px = Math.max(0.5, h / 720);
+        const parallaxX = cam.x * 1.26 * px;
+        const sway = Math.sin(time * 1.6) * 4 * px;
 
         // 顶部极轻前景官仓横梁贴图框（用暗黑像素木梁替换纯黑矩形）
         if (key === "escort2") {
-            const tileW = 140;
+            const tileW = 140 * px;
             const cols = Math.ceil(w / tileW) + 2;
             const offset = (parallaxX * 0.18) % tileW;
             for (let c = 0; c < cols; c++) {
-                worldArt.tryPlace("fe_beam_wood", "escort2_fg_top_" + c, c * tileW - offset, h - 24, tileW + 2, 26, {
+                worldArt.tryPlace("fe_beam_wood", "escort2_fg_top_" + c, c * tileW - offset, h - 24 * px, tileW + 2 * px, 26 * px, {
                     layer: 5200, color: Color(96, 86, 80, 255), opacity: 0.92,
                 });
             }
         } else if (key === "escort3" || key === "escort4" || key === "escort5") {
             // 山路前景两侧落地暗黑松冠立牌（锚在底部边缘外侧，形成自然画幅压边）
-            worldArt.tryPlace("grass_low", "escort_fg_bush_l", 78 + sway * 0.4, -4, 190, 48, {
+            worldArt.tryPlace("grass_low", "escort_fg_bush_l", 78 * px + sway * 0.4, -4 * px, 190 * px, 48 * px, {
                 color: Color(24, 34, 42, 255), opacity: 0.82, layer: 5200,
             });
-            worldArt.tryPlace("grass_low", "escort_fg_bush_r", w - 82 - sway * 0.35, -4, 198, 52, {
+            worldArt.tryPlace("grass_low", "escort_fg_bush_r", w - 82 * px - sway * 0.35, -4 * px, 198 * px, 52 * px, {
                 color: Color(24, 34, 42, 255), opacity: 0.82, layer: 5200, facing: -1,
             });
         }
 
         // 底部近景暗黑像素碎岩立牌（替换昔日纯黑几何多边形灰模）
-        const stride = 280;
-        const startSlot = Math.floor((parallaxX - 200) / stride);
+        const stride = 280 * px;
+        const startSlot = Math.floor((parallaxX - 200 * px) / stride);
         for (let s = startSlot; s <= startSlot + 6; s++) {
             const sx = s * stride - parallaxX + w * 0.5;
-            if (sx < -140 || sx > w + 140) {
+            if (sx < -140 * px || sx > w + 140 * px) {
                 continue;
             }
             const hSeed = Math.abs(Math.sin(s * 12.9898) * 43758.5453) % 1;
-            const rockH = 18 + hSeed * 14;
-            const rockW = 68 + hSeed * 36;
-            worldArt.tryPlace("dp_fg_rock", "escort_fg_rock_" + (s - startSlot), sx, -2, rockW, rockH, {
+            const rockH = (18 + hSeed * 14) * px;
+            const rockW = (68 + hSeed * 36) * px;
+            worldArt.tryPlace("dp_fg_rock", "escort_fg_rock_" + (s - startSlot), sx, -2 * px, rockW, rockH, {
                 layer: 5190,
                 opacity: 0.88,
                 facing: s % 2 === 0 ? 1 : -1,
@@ -321,8 +324,9 @@ export class EscortWorldRenderer {
         behindWindow: boolean,
         paintedWindow?: Vec2.Type,
     ): void {
-        const s = spec.scale;
-        const tx = w * spec.screenXFrac - camX * 0.045;
+        const px = Math.max(0.5, h / 720);
+        const s = spec.scale * px;
+        const tx = w * spec.screenXFrac - camX * 0.045 * px;
         const ty = h * spec.screenYFrac;
         const pulse = 0.86 + 0.14 * Math.sin(time * 2.5);
         const alphaMul = behindWindow ? 0.62 : 1.0;
@@ -331,8 +335,8 @@ export class EscortWorldRenderer {
         const bodyH = 62 * s;
         if (paintedWindow === undefined) {
             // 远山脊底座
-            const ridgeW = 190 * s + 95;
-            const ridgeH = 44 * s + 22;
+            const ridgeW = 190 * s + 95 * px;
+            const ridgeH = 44 * s + 22 * px;
             const ridgeCol = Color(
                 Math.round(20 + dawnWarmth * 16),
                 Math.round(26 + dawnWarmth * 14),
@@ -379,7 +383,7 @@ export class EscortWorldRenderer {
         // 西窗一点不灭暖琥珀灯火（视觉核心锚点！）
         const lampX = paintedWindow?.x ?? (tx - topW * 0.14);
         const lampY = paintedWindow?.y ?? (ty + bodyH * 0.64);
-        const glowR = spec.beaconR * pulse;
+        const glowR = spec.beaconR * pulse * px;
         fillRadialGlow(bgGlow, lampX, lampY, glowR * 1.35, glowR,
             Color(255, 206, 122, Math.round(92 * pulse * alphaMul)),
             Color(255, 178, 86, 0), 16);

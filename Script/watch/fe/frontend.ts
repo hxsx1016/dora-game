@@ -53,6 +53,7 @@ import { computeEscortDeathButtons, RoguelikeUiPlugin } from "Script/watch/fe/ui
 export class WatchFrontend {
     private occlusion = new DepthOcclusion();
     private layerRoot: Node.Type;
+    private stageMatte: DrawNode.Type;
     private bgDraw: DrawNode.Type;
     private escortTowerDraw: DrawNode.Type;
     private bgGlow: DrawNode.Type;
@@ -104,6 +105,9 @@ export class WatchFrontend {
         this.layerRoot = Node();
         this.layerRoot.order = 5;
         this.layerRoot.addTo(parent);
+        this.stageMatte = DrawNode();
+        this.stageMatte.order = 50;
+        this.stageMatte.addTo(parent);
         ensureSecondHalfAssetsRegistered();
         ensureDarkPixelAssetsRegistered();
         this.xiaoman3d = new Xiaoman3DScene(this.layerRoot);
@@ -345,6 +349,7 @@ export class WatchFrontend {
     /** 显示或隐藏整套高清前端（切回 D1 灰盒调试模式时自动隐藏） */
     setVisible(v: boolean): void {
         this.layerRoot.visible = v;
+        this.stageMatte.visible = v;
         if (!v) {
             this.xiaoman3d.hide();
             this.cam.projection = undefined;
@@ -419,10 +424,50 @@ export class WatchFrontend {
         this.texts.endFrame();
     }
 
-    /** 同步主舞台视口与偏移（横屏原点 0,0；竖屏自动抬升至上半屏 16:9 舞台）。 */
+    /** 同步主舞台视口与偏移（横屏 16:9 标准画幅居中并绘制宋明暗墨留白；竖屏自动抬升至上半屏 16:9 舞台）。 */
     setStagePlacement(vp: StageViewport): void {
         this.stageVp = vp;
         this.layerRoot.position = Vec2(vp.stageX, vp.stageY);
+        this.drawStageMatte(vp);
+    }
+
+    /** 横屏标准 16:9 画幅下的宋明暗墨遮幅（位于主舞台与 3D 之上、触控层之下，零每帧重绘开销）。 */
+    private drawStageMatte(vp: StageViewport): void {
+        this.stageMatte.clear();
+        if (vp.isPortrait) {
+            return;
+        }
+        const sx = vp.stageX;
+        const sy = vp.stageY;
+        const sw = vp.stageW;
+        const sh = vp.stageH;
+        const rightX = sx + sw;
+        const topY = sy + sh;
+        if (sx <= 0 && sy <= 0 && rightX >= vp.fullW && topY >= vp.fullH) {
+            return;
+        }
+        const ink = toColor(PALETTE.inkVoid, 255);
+        const line = toColor(PALETTE.silkDim, 92);
+        if (sx > 0) {
+            this.stageMatte.drawRect(Rect(0, 0, sx, vp.fullH), ink);
+        }
+        if (rightX < vp.fullW) {
+            this.stageMatte.drawRect(Rect(rightX, 0, vp.fullW - rightX, vp.fullH), ink);
+        }
+        if (sy > 0) {
+            this.stageMatte.drawRect(Rect(sx, 0, sw, sy), ink);
+        }
+        if (topY < vp.fullH) {
+            this.stageMatte.drawRect(Rect(sx, topY, sw, vp.fullH - topY), ink);
+        }
+        if (sx > 0 || rightX < vp.fullW) {
+            this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(sx, topY), 1.0, line);
+            this.stageMatte.drawSegment(Vec2(rightX, sy), Vec2(rightX, topY), 1.0, line);
+        }
+        if (sy > 0 || topY < vp.fullH) {
+            this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(rightX, sy), 1.0, line);
+            this.stageMatte.drawSegment(Vec2(sx, topY), Vec2(rightX, topY), 1.0, line);
+        }
     }
 
     /** 底部轻量水墨提示条（供 Android 双击返回退出等系统提示）。 */

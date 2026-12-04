@@ -1,9 +1,9 @@
 -- 四端目标严格输入隔离与运行时性能基线验收脚本（Dora SSR 无头真跑）：
 -- 覆盖：
--- 1. windows  ：纯键鼠（0 触控、0 手柄、0 竖屏、5 行声音设置、单页键鼠说明）；
--- 2. android  ：通用安卓双模（0 键鼠、触屏+手柄、横竖屏自适应、36-Label 轻量池、12 行操控+声音设置、双页说明）；
--- 3. handheld ：安卓掌机触屏+手柄（0 键鼠、0 竖屏、36-Label 轻量池、自动/手柄/触屏循环、双页说明、手柄态隐藏零空转）；
--- 4. web      ：全包含三模（键鼠+触屏+手柄+竖屏、不可退出、可全屏、需音频解锁、3 页说明、12 行设置）；
+-- 1. windows  ：纯键鼠（0 触控、0 手柄、0 竖屏、9 行游戏设置、单页键鼠说明）；
+-- 2. android  ：通用安卓三模（触屏+键鼠+手柄、横竖屏自适应、36-Label 轻量池、14 行操控+声音+画幅设置、三页说明）；
+-- 3. handheld ：安卓掌机触屏+手柄（0 键鼠、0 竖屏、36-Label 轻量池、自动/手柄/触屏循环、双页说明、14 行设置、手柄态隐藏零空转）；
+-- 4. web      ：全包含三模（键鼠+触屏+手柄+竖屏、不可退出、可全屏、需音频解锁、3 页说明、15 行设置）；
 -- 5. 600 帧输入循环（syncFrame + update + renderOverlay）微基准耗时采样。
 
 local Dora = require("Dora")
@@ -118,7 +118,8 @@ do
 	check("windows: portrait viewport disabled even on 390x844",
 		not vpNarrow.isPortrait and vpNarrow.deckH == 0 and not inp:shouldShowTouchControls())
 
-	check("windows: settings has 8 rows (4 volumes + display + assist + crouchToggle + back)", #t:settingsRows() == 8 and t:settingsHeaderTitle() == "游戏设置")
+	check("windows: settings has 9 rows (4 volumes + display + aspectMode + assist + crouchToggle + back)",
+		#t:settingsRows() == 9 and t:settingsHeaderTitle() == "游戏设置")
 	check("windows: controls guide has single kbm page", #t.controlsGuideTabs == 1 and t.controlsGuideTabs[1].mode == "kbm")
 	check("windows: adaptHintSentence is zero-allocation passthrough",
 		t:adaptHintSentence("按 [E] 交互，左键发铳", "kbm", "xbox") == "按 [E] 交互，左键发铳")
@@ -191,7 +192,16 @@ do
 	inp:setInputMode("kbm")
 	check("android: portrait hides virtual touch controls in kbm mode", not inp:shouldShowTouchControls())
 
-	check("android: settings has 12 rows (control + touch + 4 volumes + back)", #t:settingsRows() == 12 and t:settingsHeaderTitle() == "操控与声音")
+	check("android: settings has 14 rows (control + touch + 4 volumes + aspectMode + assist + back)",
+		#t:settingsRows() == 14 and t:settingsHeaderTitle() == "操控与声音")
+	check("android: settings aspectMode toggles standard16x9 <-> fill",
+		t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+		and inp.settings.aspectMode == "fill"
+		and t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+		and inp.settings.aspectMode == "standard16x9")
+	check("android: settings assistHints toggles cleanly",
+		t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist"
+		and t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist")
 	check("android: controls guide has 3 tabs (touch, kbm, gamepad)",
 		#t.controlsGuideTabs == 3 and t.controlsGuideTabs[1].mode == "touch"
 		and t.controlsGuideTabs[2].mode == "kbm" and t.controlsGuideTabs[3].mode == "gamepad")
@@ -244,7 +254,7 @@ do
 	check("handheld: ignores kbm mode switch", inp:isGamepadMode())
 	check("handheld: modePrefOrder excludes kbm", #t.modePrefOrder == 3 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "gamepad" and t.modePrefOrder[3] == "touch")
 	check("handheld: controls guide has 2 tabs (gamepad, touch)", #t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "gamepad" and t.controlsGuideTabs[2].mode == "touch")
-	check("handheld: settings has 12 rows", #t:settingsRows() == 12)
+	check("handheld: settings has 14 rows", #t:settingsRows() == 14)
 
 	local vpNarrow = platform.computeStageViewport(390, 844)
 	check("handheld: portrait deck physically disabled (locked landscape)",
@@ -291,8 +301,8 @@ do
 	check("web: caps disallow quit, allow fullscreen, need audio unlock",
 		caps.isWeb and not caps.canQuit and caps.canToggleFullscreen and caps.needsAudioUnlock)
 	check("web: 36-Label TouchControls pool", inp:getTouchControls():getAllocatedLabelCount() == 36)
-	check("web: 3 controls guide tabs and 12 settings rows",
-		#t.controlsGuideTabs == 3 and #t:settingsRows() == 12)
+	check("web: 3 controls guide tabs and 15 settings rows",
+		#t.controlsGuideTabs == 3 and #t:settingsRows() == 15)
 	check("web: portrait deck active on 390x844", platform.computeStageViewport(390, 844).isPortrait)
 
 	local vp = platform.computeStageViewport(1280, 720)

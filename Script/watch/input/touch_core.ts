@@ -915,7 +915,7 @@ export class TouchRouter {
             }
         }
 
-        const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: viewX >= 0 && viewX <= vp.stageW && viewY >= 0 && viewY <= vp.stageH };
+        const stage = viewToStage(viewX, viewY, vp);
 
         // 2b. 局内直点矩形热区优先于模态指针（折笺本领卡 / 折戟小结按钮 / 世界交互气泡，手柄混用触屏同样可用）
         if (this.ctx.gameplayActive && this.ctx.rectZones.length > 0) {
@@ -959,7 +959,7 @@ export class TouchRouter {
             this.qHadUiTouch = true;
             const rPad = portrait ? this.ctx.portraitReloadPad : undefined;
             const inReloadPad = rPad !== undefined && rPad.rect.containsPoint(Vec2(ov.x, ov.y));
-            if (this.modalFingerId < 0 && (!portrait || stage.inside || inReloadPad)) {
+            if (this.modalFingerId < 0 && (stage.inside || inReloadPad)) {
                 const mapped = inReloadPad ? this.mapReloadPadToStage(ov.x, ov.y) : { x: stage.x, y: stage.y };
                 this.modalFingerId = id;
                 this.uiX = mapped.x;
@@ -1344,7 +1344,7 @@ export class TouchRouter {
                 this.uiX = mapped.x;
                 this.uiY = mapped.y;
             } else {
-                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                const stage = viewToStage(viewX, viewY, vp);
                 this.uiX = stage.x;
                 this.uiY = stage.y;
             }
@@ -1357,7 +1357,7 @@ export class TouchRouter {
         }
 
         if (f.kind === "aim_canvas" && this.aimCanvasFingerId === id) {
-            const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+            const stage = viewToStage(viewX, viewY, vp);
             const cancel = this.ctx.fireCancelCenter ?? this.ctx.bottleCancelCenter;
             const inCancelRing = f.movedDistOv >= 10 && hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r;
             this.aimCanvasCancelHover = inCancelRing || (portrait && !stage.inside);
@@ -1418,7 +1418,7 @@ export class TouchRouter {
             const dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y);
             this.bottleCancelHover = dCancel <= cancel.r;
             if (!this.bottleCancelHover) {
-                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                const stage = viewToStage(viewX, viewY, vp);
                 // 竖屏从下屏「投瓶」钮起拖时全程保持连续相对增量（跨上下屏边界不再坐标跳变）；
                 // 直接在上屏拖瞄或横屏拖瞄则跟手落在指尖上方 12px（消除 52px 3D 透视纵深漂移）
                 if (portrait && this.bottleFromDeckButton) {
@@ -1458,7 +1458,7 @@ export class TouchRouter {
                 this.uiX = mapped.x;
                 this.uiY = mapped.y;
             } else {
-                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                const stage = viewToStage(viewX, viewY, vp);
                 this.uiX = stage.x;
                 this.uiY = stage.y;
             }

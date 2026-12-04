@@ -10,7 +10,7 @@ GitHub Release 仅发布 **3 个通用产物**（文件名均带前缀 `Westward
 | --- | --- |
 | `windows-x64.zip` | Windows 10/11 x64 通用便携包（Direct3D 12）。完整解压后双击 `WestwardWatch/WestwardWatch.exe`。 |
 | `android-universal.apk` | Android 通用安装包，同时包含 `arm64-v8a` 与 `armeabi-v7a`，支持触屏与手柄、横竖屏自适应（兼容手机、平板及安卓掌机）。 |
-| `web-html.zip` | 离线网页文件包。完整解压后双击根目录 `index.html`，保留同级 `html-loader.js`、`html-assets/`、引擎脚本、图标及其他随包文件（支持键鼠、触屏与手柄）。 |
+| `web-html.zip` | 离线网页文件包。完整解压后双击 `WestwardWatch-Web/WestwardWatch.html`，保留同级 `runtime/` 目录即可离线游玩（支持键鼠、触屏与手柄）。 |
 
 Actions 的 `westward-watch-web-bundles` 保留 14 天，内含 **`WestwardWatch-<版本>-web-html.zip`、`WestwardWatch-<版本>-web-server.zip` 和 `SHA256SUMS-web.txt`**。`web-server.zip` 供 HTTP 静态托管，Pages 部署使用同一次导出的 `web-server/`。如需本地调试 OpenGL 版、锁定横屏掌机版或 Dora 源码包，仍可分别调用 `tools/make-windows-pack.sh --backend opengl`、`tools/make-android-pack.sh --profile handheld`、`tools/make-dora-source-pack.sh` 手工组装。
 

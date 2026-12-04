@@ -21,6 +21,7 @@ export type InputMode = "kbm" | "touch" | "gamepad";
 export type InputModePref = "auto" | "kbm" | "touch" | "gamepad";
 export type DefaultInputMode = InputMode;
 export type GamepadLayout = "xbox" | "nintendo";
+export type StageAspectMode = "standard16x9" | "fill";
 
 export interface SafeInsets {
     left: number;
@@ -110,6 +111,7 @@ export interface ControlSettings {
     winHeight: number;
     muted: boolean;
     assistHints: boolean;
+    aspectMode: StageAspectMode;
 }
 
 export type KeyActionId =
@@ -213,7 +215,7 @@ export interface TargetRuntime {
     canToggleFullscreen(): boolean;
     canQuitApp(): boolean;
     isReleaseMode(): boolean;
-    computeStageViewport(fullW: number, fullH: number): StageViewport;
+    computeStageViewport(fullW: number, fullH: number, aspectMode?: StageAspectMode): StageViewport;
     triggerHaptics(seconds: number, enabled: boolean): void;
 
     // 提示文案与操作指南（各端只保留自身支持模式的文案）
@@ -240,7 +242,7 @@ export interface TargetRuntime {
         delta: number,
         settings: ControlSettings,
         input: Input,
-    ): "none" | "audio" | "back" | "control" | "display" | "assist";
+    ): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport";
 
     // 创建该端专属输入驱动
     createDriver(settings: ControlSettings): TargetInputDriver;

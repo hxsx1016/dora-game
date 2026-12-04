@@ -143,7 +143,7 @@ export class Input {
             this.settings.modePref = "auto";
         }
         this.driver = this.target.createDriver(this.settings);
-        this.stageVp = this.target.computeStageViewport(1280, 720);
+        this.stageVp = this.target.computeStageViewport(1280, 720, this.settings.aspectMode);
         this.gamepadLayout = this.settings.gamepadLayout;
         this.inputMode = this.driver.defaultMode;
         if (this.settings.modePref !== "auto") {

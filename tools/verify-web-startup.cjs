@@ -1,6 +1,8 @@
 // 用全新浏览器上下文分别启动静态部署包和解压后的离线包。
 const { chromium } = require("playwright-core");
-const { resolve } = require("node:path");
+const fs = require("node:fs");
+const os = require("node:os");
+const { basename, join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 async function start(page, url, name) {
@@ -68,21 +70,63 @@ async function check(browser, name, url) {
             Module.FS.unlink(path);
         });
         await waitForStoredFile(reopened, mount, null);
-        console.log(name + " 启动、关页续读和删除存档通过");
+        // 校验常见桌面浏览器宽扁可视区（~2.13:1）下 canvas 尺寸随视口平滑同步且无崩溃
+        await reopened.setViewportSize({ width: 1280, height: 600 });
+        await reopened.waitForTimeout(250);
+        const canvasInfo = await reopened.evaluate(() => {
+            const c = document.getElementById("canvas");
+            const r = c ? c.getBoundingClientRect() : null;
+            return {
+                state: document.documentElement.dataset.doraState,
+                cw: c ? c.width : 0,
+                ch: c ? c.height : 0,
+                rw: r ? Math.round(r.width) : 0,
+                rh: r ? Math.round(r.height) : 0,
+            };
+        });
+        if (canvasInfo.state !== "running" || canvasInfo.rw !== 1280 || canvasInfo.rh !== 600 || canvasInfo.cw <= 0 || canvasInfo.ch <= 0) {
+            throw new Error(name + " 宽视口缩放状态异常: " + JSON.stringify(canvasInfo));
+        }
+        console.log(name + " 启动、关页续读、删除存档和宽视口自适应通过");
     } finally {
         await context.close();
     }
 }
 
-async function main() {
-    const [serverUrl, offlineIndex] = process.argv.slice(2);
-    if (!serverUrl || !offlineIndex) {
-        throw new Error("用法：node tools/verify-web-startup.cjs <静态包 URL> <离线包 index.html>");
+async function checkUnextractedOfflineHint(browser, offlineEntryPath) {
+    const tmpDir = fs.mkdtempSync(join(os.tmpdir(), "dora-web-unextracted-"));
+    const isolatedEntry = join(tmpDir, basename(offlineEntryPath));
+    fs.copyFileSync(offlineEntryPath, isolatedEntry);
+    const context = await browser.newContext();
+    try {
+        const page = await context.newPage();
+        await page.goto(pathToFileURL(isolatedEntry).href, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(
+            () => document.documentElement.dataset.doraState === "faulted",
+            undefined, { timeout: 15000 },
+        );
+        const message = await page.locator("#status-message").innerText();
+        if (!message.includes("runtime") || !message.includes("完整解压")) {
+            throw new Error("未解压提示不符合预期: " + message);
+        }
+        console.log("Web 离线包未解压兜底提示通过");
+    } finally {
+        await context.close();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+}
+
+async function main() {
+    const [serverUrl, offlineEntry] = process.argv.slice(2);
+    if (!serverUrl || !offlineEntry) {
+        throw new Error("用法：node tools/verify-web-startup.cjs <静态包 URL> <离线包 WestwardWatch.html>");
+    }
+    const resolvedOfflineEntry = resolve(offlineEntry);
     const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
     try {
         await check(browser, "Web 静态包", serverUrl);
-        await check(browser, "Web 离线包", pathToFileURL(resolve(offlineIndex)).href);
+        await check(browser, "Web 离线包", pathToFileURL(resolvedOfflineEntry).href);
+        await checkUnextractedOfflineHint(browser, resolvedOfflineEntry);
     } finally {
         await browser.close();
     }

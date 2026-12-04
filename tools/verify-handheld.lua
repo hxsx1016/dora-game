@@ -238,51 +238,54 @@ input:consumeEdges()
 local fe = new(Frontend, root)
 local vp32 = platform.computeStageViewport(1620, 1080)
 local vp43 = platform.computeStageViewport(1280, 960)
+check("handheld default standard16x9 centers 16:9 stage on 3:2 and 4:3",
+	math.abs(vp32.stageW / vp32.stageH - 16 / 9) < 0.01 and vp32.stageY > 0
+	and math.abs(vp43.stageW / vp43.stageH - 16 / 9) < 0.01 and vp43.stageY > 0)
 input:setStageViewport(vp32)
 fe:setStagePlacement(vp32)
 fe.screen = "title"
 fe.menus.selected = 0
 
-gp:setFrameContext(makeCtx({ stageW = 1620, stageH = 1080, uiScale = vp32.uiScale, modal = true, gameplayActive = false }), 1 / 60)
+gp:setFrameContext(makeCtx({ stageW = vp32.stageW, stageH = vp32.stageH, uiScale = vp32.uiScale, modal = true, gameplayActive = false }), 1 / 60)
 for _ = 1, 2 do
 	gp:setSimulatedState({ down = true })
 	input:update()
-	fe:renderMenu(1 / 60, input, 1620, 1080)
+	fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 	gp:setSimulatedState({})
 	input:update()
-	fe:renderMenu(1 / 60, input, 1620, 1080)
+	fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 end
 check("gamepad down navigates title menu to controls (index 2)", fe.menus.selected == 2)
 
 gp:setSimulatedState({ a = true })
 input:update()
-local actOpenCtrl = fe:renderMenu(1 / 60, input, 1620, 1080)
+local actOpenCtrl = fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 check("Xbox A confirms title selection to openControls", actOpenCtrl.type == "openControls")
 gp:setSimulatedState({})
 input:update()
 
 fe.screen = "controls"
 fe.menus:resetInput()
-fe:renderMenu(1 / 60, input, 1620, 1080)
+fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 check("controls screen auto-selects gamepad tab in gamepad mode", fe.menus.controlsTab == "gamepad")
 
 gp:setSimulatedState({ rb = true })
 input:update()
-fe:renderMenu(1 / 60, input, 1620, 1080)
+fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 check("RB switches controls tab from gamepad to touch", fe.menus.controlsTab == "touch")
 
 gp:setSimulatedState({})
 input:update()
-fe:renderMenu(1 / 60, input, 1620, 1080)
+fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 
 gp:setSimulatedState({ rb = true })
 input:update()
-fe:renderMenu(1 / 60, input, 1620, 1080)
+fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 check("RB wraps back to gamepad (no kbm tab on handheld)", fe.menus.controlsTab == "gamepad")
 
 gp:setSimulatedState({ b = true })
 input:update()
-local actCtrlBack = fe:renderMenu(1 / 60, input, 1620, 1080)
+local actCtrlBack = fe:renderMenu(1 / 60, input, vp32.stageW, vp32.stageH)
 check("Xbox B leaves controls screen back to title", actCtrlBack.type == "backTitle")
 
 gp:toggleLayout()
@@ -293,16 +296,16 @@ fe.screen = "chapters"
 fe.menus:openChapters()
 gp:setSimulatedState({})
 input:update()
-fe:renderMenu(1 / 60, input, 1280, 960)
+fe:renderMenu(1 / 60, input, vp43.stageW, vp43.stageH)
 
 gp:setSimulatedState({ b = true })
 input:update()
-local actNinConfirm = fe:renderMenu(1 / 60, input, 1280, 960)
+local actNinConfirm = fe:renderMenu(1 / 60, input, vp43.stageW, vp43.stageH)
 check("Nintendo B confirms chapter jump", actNinConfirm.type == "jump")
 
 gp:setSimulatedState({ a = true })
 input:update()
-local actNinBack = fe:renderMenu(1 / 60, input, 1280, 960)
+local actNinBack = fe:renderMenu(1 / 60, input, vp43.stageW, vp43.stageH)
 check("Nintendo A backs out of chapters", actNinBack.type == "backTitle")
 gp:toggleLayout()
 
@@ -318,24 +321,24 @@ storyRun.story.route = "soldier"
 local pReload = new(playMod.Play, esc1Room, nil, storyRun)
 input:setStageViewport(vp32)
 fe:setStagePlacement(vp32)
-fe:bindPlay(pReload, 1620, 1080)
+fe:bindPlay(pReload, vp32.stageW, vp32.stageH)
 fe.screen = "play"
 pReload:beginReload()
 check("reload session opens on escort1", pReload.reloadOpen == true)
 
-gp:setFrameContext(makeCtx({ modal = true, reloadActive = true, stageW = 1620, stageH = 1080, uiScale = vp32.uiScale }), 1 / 60)
+gp:setFrameContext(makeCtx({ modal = true, reloadActive = true, stageW = vp32.stageW, stageH = vp32.stageH, uiScale = vp32.uiScale }), 1 / 60)
 gp:setSimulatedState({ leftX = 0.85, leftY = -0.85 })
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 check("gamepad diagonal stick auto-commits 0 -> 4", #pReload.reloadPath == 2 and pReload.reloadPath[2] == 4)
 
 gp:setSimulatedState({})
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 
 gp:setSimulatedState({ leftX = 0.85, leftY = -0.85 })
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 check("gamepad second diagonal push 4 -> 8 solves reload with echo", (not pReload.reloadOpen) and pReload.reloadPendingEffect == "echo")
 
 -- 5b) 手柄模式下直接混用触屏一笔划连 0 -> 4 -> 8（不强弹虚拟摇杆！）
@@ -350,27 +353,27 @@ ctrl:syncContext({
 	isFullscreen = false, storyTalentBoxes = {}, dt = 1 / 60,
 })
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 
 local rw = fe:getPlugin("fe-02-reload-wheel")
 local n0 = rw:getNodeUiPos(0)
 local n4 = rw:getNodeUiPos(4)
 local n8 = rw:getNodeUiPos(8)
 local sc32 = vp32.uiScale
-router:injectTouch("began", 1, n0.x * sc32, n0.y * sc32, false)
+router:injectTouch("began", 1, vp32.stageX + n0.x * sc32, vp32.stageY + n0.y * sc32, false)
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 check("hybrid touch on reload wheel keeps gamepad mode without popping virtual HUD", input:isGamepadMode() and not input:shouldShowTouchControls())
 
-router:injectTouch("moved", 1, n4.x * sc32, n4.y * sc32, false)
+router:injectTouch("moved", 1, vp32.stageX + n4.x * sc32, vp32.stageY + n4.y * sc32, false)
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
 check("hybrid touch drag connects center bell node 4", #pReload.reloadPath == 2 and pReload.reloadPath[2] == 4)
 
-router:injectTouch("moved", 1, n8.x * sc32, n8.y * sc32, false)
+router:injectTouch("moved", 1, vp32.stageX + n8.x * sc32, vp32.stageY + n8.y * sc32, false)
 input:update()
-fe:renderPlay(1 / 60, pReload, input, 1620, 1080)
-router:injectTouch("ended", 1, n8.x * sc32, n8.y * sc32, false)
+fe:renderPlay(1 / 60, pReload, input, vp32.stageW, vp32.stageH)
+router:injectTouch("ended", 1, vp32.stageX + n8.x * sc32, vp32.stageY + n8.y * sc32, false)
 input:update()
 check("hybrid touch one-stroke drag solves 3x3 reload with echo", (not pReload.reloadOpen) and pReload.reloadPendingEffect == "echo")
 
@@ -387,39 +390,39 @@ storyRunCraft.inventory.bell = 1
 local pCraft = new(playMod.Play, esc3Room, nil, storyRunCraft)
 input:setStageViewport(vp43)
 fe:setStagePlacement(vp43)
-fe:bindPlay(pCraft, 1280, 960)
+fe:bindPlay(pCraft, vp43.stageW, vp43.stageH)
 pCraft:openCraftBench()
 check("craft bench opens on escort3", pCraft.craftBench.active == true)
 
-gp:setFrameContext(makeCtx({ modal = true, craftActive = true, stageW = 1280, stageH = 960, uiScale = vp43.uiScale }), 1 / 60)
+gp:setFrameContext(makeCtx({ modal = true, craftActive = true, stageW = vp43.stageW, stageH = vp43.stageH, uiScale = vp43.uiScale }), 1 / 60)
 gp:setSimulatedState({ right = true })
 input:update()
-fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
+fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
 local cb = fe:getPlugin("fe-02-craft-bench")
 check("gamepad right selects second recipe card on craft bench", cb:getState().selectedIndex == 1)
 
 gp:setSimulatedState({})
 input:update()
-fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
+fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
 
 gp:setSimulatedState({ a = true })
 input:update()
-fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
+fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
 check("gamepad A crafts and equips selected weapon", pCraft.equippedWeapon == "echo_gun")
 
 gp:setSimulatedState({})
 input:update()
-fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
+fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
 
 gp:setSimulatedState({ b = true })
 input:update()
-fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
+fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
 check("gamepad B closes craft bench cleanly", not pCraft.craftBench.active)
 
 -- 6b. 男主线三选一本领卡：手柄 LB/RB + L3 与手柄下混用触屏点卡
 local offersBefore = pReload:getStoryTalentOffers()
 check("escort1 provides 3 story talent offers", #offersBefore == 3)
-gp:setFrameContext(makeCtx({ modal = false, gameplayActive = true, talentOfferCount = #offersBefore, stageW = 1620, stageH = 1080, uiScale = vp32.uiScale }), 1 / 60)
+gp:setFrameContext(makeCtx({ modal = false, gameplayActive = true, talentOfferCount = #offersBefore, stageW = vp32.stageW, stageH = vp32.stageH, uiScale = vp32.uiScale }), 1 / 60)
 gp:setSimulatedState({ rb = true })
 input:update()
 check("RB emits talentDelta=+1", input.talentDelta == 1)
@@ -438,8 +441,8 @@ assert(#offers3 == 3, "escort3 must deal its three cards after the workbench clo
 do
 	gp:setSimulatedState({})
 	input:update()
-	fe:renderPlay(1 / 60, pCraft, input, 1280, 960)
-	local boxes3 = fe:getStoryTalentBoxes(pCraft, 1280, 960, false)
+	fe:renderPlay(1 / 60, pCraft, input, vp43.stageW, vp43.stageH)
+	local boxes3 = fe:getStoryTalentBoxes(pCraft, vp43.stageW, vp43.stageH, false)
 	ctrl:syncContext({
 		viewport = vp43, mode = 1, screen = "play", play = pCraft, run = storyRunCraft, cam = fe.cam,
 		router = router, overlayActive = false, allowAutoGameplayTouch = true, allowMouseOnOverlay = false,
@@ -448,8 +451,8 @@ do
 	})
 	assert(#boxes3 == 3, "all post-workbench cards must be visible")
 	local b1 = boxes3[2]
-	router:injectTouch("began", 9, (b1.x + b1.width * 0.5) * vp43.uiScale, (b1.y + b1.height * 0.5) * vp43.uiScale, false)
-	router:injectTouch("ended", 9, (b1.x + b1.width * 0.5) * vp43.uiScale, (b1.y + b1.height * 0.5) * vp43.uiScale, false)
+	router:injectTouch("began", 9, vp43.stageX + (b1.x + b1.width * 0.5) * vp43.uiScale, vp43.stageY + (b1.y + b1.height * 0.5) * vp43.uiScale, false)
+	router:injectTouch("ended", 9, vp43.stageX + (b1.x + b1.width * 0.5) * vp43.uiScale, vp43.stageY + (b1.y + b1.height * 0.5) * vp43.uiScale, false)
 	input:update()
 	check("hybrid touch tap on talent card emits zoneTap=talent:1 while keeping gamepad mode",
 		input.touchZoneTap == "talent:1" and input:isGamepadMode())

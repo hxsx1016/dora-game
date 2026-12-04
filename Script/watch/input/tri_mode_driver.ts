@@ -10,7 +10,7 @@
  * 注意：Windows 纯键鼠发行包不引入、不打包本模块。
  */
 
-import { Node } from "Dora";
+import { App, Node } from "Dora";
 import { AimTargetCandidate, collectAimTargets, projectMuzzle } from "Script/watch/input/aim_assist";
 import { GamepadFrameContext, GamepadRawState, GamepadRouter } from "Script/watch/input/gamepad_core";
 import { KbmPoller } from "Script/watch/input/kbm_core";
@@ -23,6 +23,7 @@ import {
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     applyVolumeSetting,
+    aspectModeLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
     modePrefLabelOf,
@@ -54,7 +55,7 @@ export interface TriModeDriverConfig {
     canToggleFullscreen: boolean;
 }
 
-export const TRI_MODE_SETTINGS_ROWS: SettingsRowDef[] = [
+export const TRI_MODE_SETTINGS_ROWS_ANDROID: SettingsRowDef[] = [
     { id: "modePref", title: "操作模式" },
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
@@ -66,6 +67,26 @@ export const TRI_MODE_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "bgmVol", title: "音乐音量" },
     { id: "sfxVol", title: "音效与环境" },
     { id: "voiceVol", title: "人声音量" },
+    { id: "aspectMode", title: "画面比例" },
+    { id: "assistHints", title: "按键辅助" },
+    { id: "back", title: "返回暂歇菜单" },
+];
+
+export const TRI_MODE_SETTINGS_ROWS_WEB: SettingsRowDef[] = [
+    { id: "modePref", title: "操作模式" },
+    { id: "aimAssist", title: "瞄准磁吸" },
+    { id: "gpLayout", title: "手柄确认键" },
+    { id: "crouchMode", title: "蹲伏方式" },
+    { id: "touchOpacity", title: "触控按键透度" },
+    { id: "touchScale", title: "触控按键大小" },
+    { id: "haptics", title: "触觉震动反馈" },
+    { id: "masterVol", title: "主音量" },
+    { id: "bgmVol", title: "音乐音量" },
+    { id: "sfxVol", title: "音效与环境" },
+    { id: "voiceVol", title: "人声音量" },
+    { id: "aspectMode", title: "画面比例" },
+    { id: "fullscreen", title: "显示模式" },
+    { id: "assistHints", title: "按键辅助" },
     { id: "back", title: "返回暂歇菜单" },
 ];
 
@@ -286,10 +307,13 @@ export function triSettingsValueText(
     }
     if (rowId === "aimAssist") return settings.aimAssist ? "开（触屏与手柄共用）" : "关";
     if (rowId === "gpLayout") return layoutLabelOf(settings.gamepadLayout);
-    if (rowId === "crouchMode") return settings.crouchToggle ? "点按切换" : "持续按住";
+    if (rowId === "crouchMode") return settings.crouchToggle ? "点按切换" : "按住蹲伏";
     if (rowId === "touchOpacity") return opacityLabelOf(settings.touchOpacity);
     if (rowId === "touchScale") return scaleLabelOf(settings.touchScale);
     if (rowId === "haptics") return settings.haptics ? hapticsOnLabel : "关";
+    if (rowId === "aspectMode") return aspectModeLabelOf(settings.aspectMode);
+    if (rowId === "fullscreen") return App.fullScreen ? "全屏" : "窗口";
+    if (rowId === "assistHints") return settings.assistHints ? "开" : "关";
     return volumeSettingText(rowId, settings);
 }
 
@@ -299,8 +323,9 @@ export function triApplySettingsDelta(
     settings: ControlSettings,
     input: Input,
     vibrateOnHapticsToggle: boolean,
-): "none" | "audio" | "back" | "control" {
+): "none" | "audio" | "back" | "control" | "display" | "assist" | "viewport" {
     if (rowId === "back") return "back";
+    if (rowId === "fullscreen") return "display";
     const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
     const wrap = Math.abs(delta) >= 2;
     if (rowId === "modePref") {
@@ -340,6 +365,16 @@ export function triApplySettingsDelta(
             input.vibrate(0.018);
         }
         return "control";
+    }
+    if (rowId === "aspectMode") {
+        settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+        saveControlSettings(settings);
+        return "viewport";
+    }
+    if (rowId === "assistHints") {
+        settings.assistHints = !settings.assistHints;
+        saveControlSettings(settings);
+        return "assist";
     }
     if (applyVolumeSetting(rowId, step, settings, wrap)) return "audio";
     return "none";

@@ -740,7 +740,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 			return -- 914
 		end -- 914
 	end -- 914
-	local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = viewX >= 0 and viewX <= vp.stageW and viewY >= 0 and viewY <= vp.stageH}) -- 918
+	local stage = viewToStage(viewX, viewY, vp) -- 918
 	if self.ctx.gameplayActive and #self.ctx.rectZones > 0 then -- 918
 		local zone = self:hitTestRectZones(ov.x, ov.y) -- 922
 		if zone ~= nil then -- 922
@@ -785,7 +785,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		end -- 960
 		local rPad = ____portrait_27 -- 960
 		local inReloadPad = rPad ~= nil and rPad.rect:containsPoint(Vec2(ov.x, ov.y)) -- 961
-		if self.modalFingerId < 0 and (not portrait or stage.inside or inReloadPad) then -- 961
+		if self.modalFingerId < 0 and (stage.inside or inReloadPad) then -- 961
 			local mapped = inReloadPad and self:mapReloadPadToStage(ov.x, ov.y) or ({x = stage.x, y = stage.y}) -- 963
 			self.modalFingerId = id -- 964
 			self.uiX = mapped.x -- 965
@@ -1193,7 +1193,7 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 			self.uiX = mapped.x -- 1344
 			self.uiY = mapped.y -- 1345
 		else -- 1345
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1347
+			local stage = viewToStage(viewX, viewY, vp) -- 1347
 			self.uiX = stage.x -- 1348
 			self.uiY = stage.y -- 1349
 		end -- 1349
@@ -1204,7 +1204,7 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 		return -- 1356
 	end -- 1356
 	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1356
-		local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1360
+		local stage = viewToStage(viewX, viewY, vp) -- 1360
 		local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1361
 		local inCancelRing = f.movedDistOv >= 10 and hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1362
 		self.aimCanvasCancelHover = inCancelRing or portrait and not stage.inside -- 1363
@@ -1271,7 +1271,7 @@ function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMous
 		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1418
 		self.bottleCancelHover = dCancel <= cancel.r -- 1419
 		if not self.bottleCancelHover then -- 1419
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1421
+			local stage = viewToStage(viewX, viewY, vp) -- 1421
 			if portrait and self.bottleFromDeckButton then -- 1421
 				local dx = ov.x - self.bottleOriginOvX -- 1425
 				local dy = ov.y - self.bottleOriginOvY -- 1426
@@ -1324,7 +1324,7 @@ function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMous
 			self.uiX = mapped.x -- 1458
 			self.uiY = mapped.y -- 1459
 		else -- 1459
-			local stage = portrait and viewToStage(viewX, viewY, vp) or ({x = viewX, y = viewY, inside = true}) -- 1461
+			local stage = viewToStage(viewX, viewY, vp) -- 1461
 			self.uiX = stage.x -- 1462
 			self.uiY = stage.y -- 1463
 		end -- 1463

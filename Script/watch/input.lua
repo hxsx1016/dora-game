@@ -94,7 +94,7 @@ function Input.prototype.____constructor(self) -- 140
 		self.settings.modePref = "auto" -- 143
 	end -- 143
 	self.driver = self.target:createDriver(self.settings) -- 145
-	self.stageVp = self.target:computeStageViewport(1280, 720) -- 146
+	self.stageVp = self.target:computeStageViewport(1280, 720, self.settings.aspectMode) -- 146
 	self.gamepadLayout = self.settings.gamepadLayout -- 147
 	self.inputMode = self.driver.defaultMode -- 148
 	if self.settings.modePref ~= "auto" then -- 148

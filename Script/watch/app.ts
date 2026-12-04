@@ -79,9 +79,15 @@ function refreshViewportIfSafeChanged(): void {
     if (root === undefined || viewW <= 0 || viewH <= 0) {
         return;
     }
-    const probe = computeStageViewport(viewW, viewH);
+    const probe = computeStageViewport(viewW, viewH, input?.settings.aspectMode);
     const sig = safeSigOf(probe.safe);
-    if (sig !== lastSafeSig || probe.portraitScale !== stageVp.portraitScale || probe.isPortrait !== stageVp.isPortrait) {
+    if (sig !== lastSafeSig
+        || probe.portraitScale !== stageVp.portraitScale
+        || probe.isPortrait !== stageVp.isPortrait
+        || probe.stageX !== stageVp.stageX
+        || probe.stageY !== stageVp.stageY
+        || probe.stageW !== stageVp.stageW
+        || probe.stageH !== stageVp.stageH) {
         applySize();
     }
 }
@@ -620,6 +626,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     fe.menus.onToggleFullscreen = () => {
         toggleFullscreen();
     };
+    fe.menus.onViewportSettingsChanged = () => {
+        applySize();
+    };
     // 桌面原生端启动时恢复持久化的显示偏好（全屏或上次窗口大小）
     if (isDesktopNative() && canToggleFullscreen() && testViewportOverride === undefined) {
         try {
@@ -1011,7 +1020,7 @@ function applySize(): void {
     }
     root.size = Size(viewW, viewH);
     root.position = Vec2(-viewW / 2, -viewH / 2);
-    stageVp = computeStageViewport(viewW, viewH);
+    stageVp = computeStageViewport(viewW, viewH, input?.settings.aspectMode);
     lastSafeSig = safeSigOf(stageVp.safe);
     if (input !== undefined) {
         input.setStageViewport(stageVp);

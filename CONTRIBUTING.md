@@ -48,6 +48,6 @@ Windows 引导会探测写权限。便携目录只读时，优先写入引擎用
 
 - **Windows 通用便携包**使用 [Windows 发行工作流](.github/workflows/release-windows.yml)。`v*` 标签触发 `windows-x64.zip` 组装，并在 Windows 上检查包体结构、PE 元数据、便携启动及只读回退。本地组包入口为 `tools/make-windows-pack.sh`（源码包可用 `tools/make-dora-source-pack.sh` 本地按需打包）；Windows 包需要 Dora SSR v1.10.2 引擎及 Win32 启动器。
 - **Android 通用包**由 [Android 发行工作流](.github/workflows/release-android.yml) 构建 `android-universal.apk`（兼容 `arm64-v8a` / `armeabi-v7a`，支持触屏与手柄、横竖屏自适应）。上传至公开发行页需要正式签名。
-- **Web 网页离线包**由 [Web 工作流](.github/workflows/deploy-web.yml) 随版本标签构建并上传 `web-html.zip` 到同版 Release。完整解压后打开 `index.html`。部署 GitHub Pages 是单独的可选步骤。
+- **Web 网页离线包**由 [Web 工作流](.github/workflows/deploy-web.yml) 随版本标签构建并上传 `web-html.zip` 到同版 Release。完整解压后打开 `WestwardWatch-Web/WestwardWatch.html`（运行时、资源分片、品牌图标与引擎许可统一收拢在 `runtime/`）。部署 GitHub Pages 是单独的可选步骤。
 
 发行页文案最开头列出三个主包的直链下载，各包完整性可通过 GitHub Release 资产自带的 `sha256` 摘要核验。玩家下载入口统一指向 [GitHub Releases](https://github.com/hxsx1016/dora-game/releases)。
