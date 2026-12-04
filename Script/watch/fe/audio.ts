@@ -200,6 +200,8 @@ export class AudioDirector {
     private foleyCooldowns: Record<string, number> = {};
     private clockSec = 0;
     private jitterSeq = 0;
+    private dialogueCueCount = 0;
+    private lastDialogueCueSpeaker = "";
     private camCenterX = 0;
     private camSpanX = 1000;
     private paused = false;
@@ -726,6 +728,52 @@ export class AudioDirector {
         this.jitterSeq = (this.jitterSeq + 1) % 7;
         const jitter = 0.94 + this.jitterSeq * 0.02;
         return this.playFireAndForget("sfx", path, clamp01(volume * jitter), pan, false);
+    }
+
+    /**
+     * 播放无配音台词的宋明轻声开口提示音（Voice Blip）：
+     * - 按说话人区分轻柔古琴泛音/竹简/宣纸音色，带 2D 声像定位；
+     * - 走 voice 音轨服从玩家人声音量设置，且不污染局内事件 playLog。
+     */
+    playDialogueCue(speaker: string, worldX?: number, urgent: boolean = false): boolean {
+        if (this.paused) {
+            return false;
+        }
+        const cueKey = "dlg:" + (speaker !== "" ? speaker : "narrator");
+        const prevAt = this.foleyCooldowns[cueKey] ?? -99;
+        if ((this.clockSec - prevAt) * 1000 < 140) {
+            return false;
+        }
+        this.foleyCooldowns[cueKey] = this.clockSec;
+        let path = "assets/audio/ui/menu_hover.wav";
+        let vol = 0.44;
+        if (speaker === "zhoushu") {
+            path = "assets/audio/ui/menu_confirm.wav";
+            vol = urgent ? 0.46 : 0.34;
+        } else if (speaker === "xiaoman") {
+            path = "assets/audio/ui/menu_hover.wav";
+            vol = urgent ? 0.56 : 0.46;
+        } else if (speaker === "raider") {
+            path = "assets/audio/ui/setting_toggle.wav";
+            vol = 0.48;
+        } else if (speaker === "guard" || speaker === "father" || speaker === "scavenger") {
+            path = "assets/audio/ui/menu_back.wav";
+            vol = 0.42;
+        } else if (speaker === "mother") {
+            path = "assets/audio/ui/menu_hover.wav";
+            vol = urgent ? 0.52 : 0.42;
+        } else {
+            path = "assets/audio/ui/menu_hover.wav";
+            vol = 0.32;
+        }
+        const pan = worldX !== undefined && worldX >= 0 ? this.panForWorldX(worldX) * 0.65 : 0;
+        this.dialogueCueCount += 1;
+        this.lastDialogueCueSpeaker = speaker;
+        return this.playFireAndForget("voice", path, vol, pan, false);
+    }
+
+    getDialogueCueStats(): { count: number; lastSpeaker: string } {
+        return { count: this.dialogueCueCount, lastSpeaker: this.lastDialogueCueSpeaker };
     }
 
     private playFireAndForget(
