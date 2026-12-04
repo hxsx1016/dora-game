@@ -1056,6 +1056,7 @@ function syncFrameAdapters(frameDt: number): void {
         storyTalentBoxes,
         escortDeathBoxes: p && fe ? fe.getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) : undefined,
         ledgerBox: fe?.roguelikeUi.getLedgerButtonRect(),
+        talentToggleBox: fe?.roguelikeUi.getExpandToggleRect(),
         ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
         dt: frameDt,
     });
@@ -1303,7 +1304,7 @@ function tickFrontend(frameDt: number): void {
     p.aimY = input.my;
 
     const zoneTap = input.touchZoneTap;
-    if (zoneTap !== "ledger:toggle") input.touchZoneTap = "";
+    if (zoneTap !== "ledger:toggle" && zoneTap !== "talent:toggle") input.touchZoneTap = "";
 
     // 男主线肉鸽护送倒地：轮回小结页（折戟山道 → 重整再赴 / 返回标题）
     if (!p.paused && p.escortFailed) {

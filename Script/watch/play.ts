@@ -1118,6 +1118,9 @@ export class Play {
             this.closeReloadPuzzle();
             return true;
         }
+        if (kind === "reloadUseAmmo") {
+            return this.useAmmoPack();
+        }
         if (kind === "craftSubmit") {
             const recipeId = intent.recipeId;
             const requestId = intent.requestId;
@@ -1962,6 +1965,32 @@ export class Play {
         this.updateCamera(dt);
         // 本拍结束把血量与演出拍写回跨房快照：切房、R 重试、菜单续读都读它。
         this.syncStory();
+    }
+
+    /** 当前是否处于必须蹲伏的实体矮顶（拱门、空村暗渠、森林树根洞等）下方。 */
+    isUnderLowCeiling(): boolean {
+        return this.childMode && this.needsCrouch(this.player);
+    }
+
+    /** 当前是否可以立刻使用备用弹包补满膛内（装填中或换弹盘开启时）。 */
+    canUseAmmoPack(): boolean {
+        return this.isCampaign && !this.childMode && this.player.alive
+            && this.run.inventory.ammo > 0 && (this.reloadT > 0 || this.reloadOpen);
+    }
+
+    /** 消耗一袋备用弹包：立刻清空装填冷却并收起换弹盘。 */
+    useAmmoPack(): boolean {
+        if (!this.canUseAmmoPack()) {
+            return false;
+        }
+        const inv = this.run.inventory;
+        this.reloadT = 0;
+        this.closeReloadPuzzle();
+        inv.ammo -= 1;
+        this.flashSet("备用弹包 · 膛内补满", 1.0);
+        this.log("用备用弹包");
+        this.emit("interactUsed", { kind: "ammo", x: this.player.x });
+        return true;
     }
 
     /** 身体已在低梁下时保留蹲姿，直到脚下的占地完全离开梁底。 */

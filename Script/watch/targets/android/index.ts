@@ -306,6 +306,7 @@ class AndroidInputDriver implements TargetInputDriver {
                 escortDeathBoxes: ctx.escortDeathBoxes,
                 ledgerOpen: ctx.ledgerOpen,
                 ledgerBox: ctx.ledgerBox,
+                talentToggleBox: ctx.talentToggleBox,
                 enemyTargets,
                 dt: ctx.dt,
             });

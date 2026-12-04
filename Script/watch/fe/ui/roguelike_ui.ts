@@ -760,6 +760,16 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             return;
         }
 
+        // 触控热区点击「收束 / 展开」筹签：同步解冻或恢复选筹模态，防止收束后世界假死
+        if (ctx.input.touchZoneTap === "talent:toggle" && rg.offers.length > 0 && !modalBlocking) {
+            ctx.input.touchZoneTap = "";
+            const nextCompact = this.drawerState === "expanded";
+            this.setCompact(nextCompact);
+            ctx.p.talentModalActive = !nextCompact;
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+            return;
+        }
+
         // V 键随时展阅或合上「行军札记」
         if (vPressed && rg.active && !modalBlocking) {
             this.toggleLedgerWithSound(ctx);
@@ -788,11 +798,12 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             return;
         }
 
-        // 点击收束/展卷切换徽章
+        // 点击收束/展卷切换徽章：同步解除或恢复 talentModalActive，使收束后可自由走位观察
         if (rg.offers.length > 0 && !modalBlocking && leftClick && inside
             && this.expandToggleBox.width > 0 && this.expandToggleBox.containsPoint(ptr)) {
             const nextCompact = this.drawerState === "expanded";
             this.setCompact(nextCompact);
+            ctx.p.talentModalActive = !nextCompact;
             ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
             return;
         }
@@ -1232,10 +1243,12 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             cursorX += badgeW + 6;
         }
 
-        // 「札记」按钮（紧接本领微章带右侧；触屏与键鼠均可直接点开行军札记）
+        // 「札记」按钮（紧接本领微章带右侧；触屏扩大热区便于拇指点击）
+        const ledgerTouch = ctx.input.isTouchMode();
         const ledgerLabel = ctx.input.inputMode === "kbm" ? "札记 V" : "札记";
-        const ledgerW = ctx.input.inputMode === "kbm" ? 64 : 48;
-        const ledgerRect = Rect(cursorX, rowCenterY - badgeH * 0.5, ledgerW, badgeH);
+        const ledgerW = ctx.input.inputMode === "kbm" ? 64 : (ledgerTouch ? 76 : 48);
+        const ledgerH = ledgerTouch ? Math.max(badgeH, 36) : badgeH;
+        const ledgerRect = Rect(cursorX, rowCenterY - ledgerH * 0.5, ledgerW, ledgerH);
         this.ledgerButtonBox = ledgerRect;
         const ptrX = (ctx.input.uiInside ? ctx.input.uiX : ctx.input.mx) / ctx.uiScale;
         const ptrY = (ctx.input.uiInside ? ctx.input.uiY : ctx.input.my) / ctx.uiScale;
@@ -1420,15 +1433,17 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 : "途中整备 · 择一军筹 · 按 1 / 2 / 3 或点击落印");
         ctx.texts.put("xs", headText, cx, headY, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.96 * appear, 0.08);
 
-        // 右侧轻巧「收起」钮（允许手动折回顶部迷你筹签）
+        // 右侧轻巧「收起」钮（允许手动折回顶部迷你筹签，触屏扩大热区）
         const lastBox = boxes[boxes.length - 1];
-        const togX = Math.min(ctx.uiW - 86 - safe.right, lastBox.x + lastBox.width - 52);
-        const togRect = Rect(togX, headY - 12, 54, 24);
+        const togW = touchMode ? 76 : 54;
+        const togH = touchMode ? 34 : 24;
+        const togX = Math.min(ctx.uiW - togW - 18 - safe.right, lastBox.x + lastBox.width - togW);
+        const togRect = Rect(togX, headY - togH * 0.5, togW, togH);
         this.expandToggleBox = togRect;
         const expPtr = Vec2((ctx.input.uiInside ? ctx.input.uiX : ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside ? ctx.input.uiY : ctx.input.my) / ctx.uiScale);
         const expTogHot = !touchMode && (ctx.input.uiInside || ctx.input.inside) && togRect.containsPoint(expPtr);
-        uiDraw.drawRoundedRect(togRect, 4, toColor(expTogHot ? PALETTE.inkWarm : PALETTE.inkWash, (expTogHot ? 225 : 185) * appear), expTogHot ? 1.15 : 0.85, toColor(expTogHot ? PALETTE.amberCore : PALETTE.silkDim, (expTogHot ? 225 : 165) * appear));
-        ctx.texts.put("xs", "收束", togRect.x + 27, headY, toColor(expTogHot ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, (expTogHot ? 0.98 : 0.88) * appear, 0.08);
+        uiDraw.drawRoundedRect(togRect, 5, toColor(expTogHot ? PALETTE.inkWarm : PALETTE.inkWash, (expTogHot ? 225 : 185) * appear), expTogHot ? 1.15 : 0.85, toColor(expTogHot ? PALETTE.amberCore : PALETTE.silkDim, (expTogHot ? 225 : 165) * appear));
+        ctx.texts.put("xs", "收束", togRect.x + togW * 0.5, headY, toColor(expTogHot ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, (expTogHot ? 0.98 : 0.88) * appear, 0.08);
 
         // 3. 逐张错落渲染宋明竖幅筹签卡
         let i = 0;
@@ -1643,14 +1658,16 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             }
         }
 
-        // 右侧「展开」按钮（可随时重新展卷细阅）
+        // 右侧「展开」按钮（可随时重新展卷细阅，触屏扩大热区）
         const last = boxes[boxes.length - 1];
-        const togRect = Rect(last.x + last.width + 8, last.y + (last.height - 26) * 0.5, 50, 26);
+        const cTogW = touchMode ? 76 : 50;
+        const cTogH = touchMode ? 36 : 26;
+        const togRect = Rect(Math.min(ctx.uiW - cTogW - 10 - safe.right, last.x + last.width + 8), last.y + (last.height - cTogH) * 0.5, cTogW, cTogH);
         this.expandToggleBox = togRect;
         const cmpPtr = Vec2((ctx.input.uiInside ? ctx.input.uiX : ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside ? ctx.input.uiY : ctx.input.my) / ctx.uiScale);
         const cmpTogHot = !touchMode && (ctx.input.uiInside || ctx.input.inside) && togRect.containsPoint(cmpPtr);
-        uiDraw.drawRoundedRect(togRect, 4, toColor(cmpTogHot ? PALETTE.rougeSoft : PALETTE.inkWash, cmpTogHot ? 225 : 190), cmpTogHot ? 1.2 : 0.9, toColor(cmpTogHot ? PALETTE.amberCore : PALETTE.amber, cmpTogHot ? 235 : 175));
-        ctx.texts.put("xs", "展开", togRect.x + 25, togRect.y + 13, toColor(cmpTogHot ? PALETTE.textBright : PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, cmpTogHot ? 0.98 : 0.92, 0.08);
+        uiDraw.drawRoundedRect(togRect, 5, toColor(cmpTogHot ? PALETTE.rougeSoft : PALETTE.inkWash, cmpTogHot ? 225 : 190), cmpTogHot ? 1.2 : 0.9, toColor(cmpTogHot ? PALETTE.amberCore : PALETTE.amber, cmpTogHot ? 235 : 175));
+        ctx.texts.put("xs", "展开", togRect.x + cTogW * 0.5, togRect.y + cTogH * 0.5, toColor(cmpTogHot ? PALETTE.textBright : PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, cmpTogHot ? 0.98 : 0.92, 0.08);
     }
 
     // ---------- 模块 A3：朱砂落印「契印」与二阶贝塞尔墨芒归身 ----------
@@ -1938,9 +1955,10 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         const metaInfo = "筹号 " + rg.seed + "  ·  用时 " + mmss(rg.ticks) + routeZh;
         ctx.texts.put("xs", metaInfo, inX + 158, headY - 2, toColor(PALETTE.xuanInkSub), 0, 0.5, TextAlign.Left, 1.0, 0.88 * appear, 0);
 
-        // 右上「合卷」钮
-        const closeW = 76;
-        const closeH = 26;
+        // 右上「合卷」钮（触屏扩大热区）
+        const ledgerCloseTouch = ctx.input.isTouchMode();
+        const closeW = ledgerCloseTouch ? 104 : 76;
+        const closeH = ledgerCloseTouch ? 38 : 26;
         const closeRect = Rect(inX + inW - closeW - 14, headY - closeH * 0.5, closeW, closeH);
         this.ledgerCloseBox = closeRect;
         const ledPtr = Vec2((ctx.input.uiInside ? ctx.input.uiX : ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside ? ctx.input.uiY : ctx.input.my) / ctx.uiScale);

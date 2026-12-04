@@ -178,6 +178,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
 
     private wasActive = false;
     private selectedIdx = 0;
+    private touchArmedIdx = -1;
     private animTime = 0;
     private openAnimT = 0;
 
@@ -328,9 +329,9 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         for (i = 0; i < count; i++) {
             this.cardBoxes.push(Rect(cardsAreaX + i * (cardW + gap), cardY, cardW, cardH));
         }
-        const closeW = touchMode ? 88 : 76;
-        const closeH = touchMode ? 32 : 26;
-        this.closeBox = Rect(benchX + benchW - closeW - 16, benchY + benchH - closeH - 12, closeW, closeH);
+        const closeW = touchMode ? 104 : 76;
+        const closeH = touchMode ? 38 : 26;
+        this.closeBox = Rect(benchX + benchW - closeW - 16, benchY + benchH - closeH - 10, closeW, closeH);
         return { benchX, benchY, benchW, benchH, matW };
     }
 
@@ -361,6 +362,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         if (justOpened) {
             this.openAnimT = 0;
             this.pendingRecipeId = "";
+            this.touchArmedIdx = -1;
             this.missingFlashT = 0;
             this.missingList = [];
             this.selectedIdx = Math.max(0, Math.min(Math.max(0, bench.recipes.length - 1), this.selectedIdx));
@@ -369,6 +371,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
             this.prevRight = ctx.input.uiRightPressed;
         } else if (!bench.active && this.wasActive) {
             this.pendingRecipeId = "";
+            this.touchArmedIdx = -1;
             this.missingFlashT = 0;
         }
         this.wasActive = bench.active;
@@ -514,10 +517,21 @@ export class CraftBenchPlugin implements FeRenderPlugin {
 
         if (move !== 0) {
             this.pointerActive = false;
+            this.touchArmedIdx = -1;
             this.selectedIdx = (this.selectedIdx + move + count) % count;
         } else if (pointerMoved && hitCard >= 0) {
             this.pointerActive = true;
             this.selectedIdx = hitCard;
+        }
+
+        // 触屏安全二段确认：首次轻触先选中预看并标红「再点确认打造」，二次点击同一卡面才扣料提交
+        if (!justOpened && touchMode && sim?.click === undefined && click && hitCard >= 0) {
+            if (this.touchArmedIdx !== hitCard) {
+                this.selectedIdx = hitCard;
+                this.touchArmedIdx = hitCard;
+                ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+                return;
+            }
         }
 
         const triggerConfirm = confirm || (click && hitCard >= 0);
@@ -526,6 +540,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         }
         if (click && hitCard >= 0) {
             this.selectedIdx = hitCard;
+            this.touchArmedIdx = -1;
         }
 
         // 试握演出期间不接受二次确认，保证幂等与节拍完整
@@ -931,20 +946,29 @@ export class CraftBenchPlugin implements FeRenderPlugin {
             layer: 3,
         });
 
-        // 底部动作条（零按键教学文案，仅表达当前动作语义）
+        // 底部动作条（触屏二段确认时给出明确「再点确认打造」高亮提示，防止首次误扣整局稀缺材料）
+        const touchArmed = ctx.input.isTouchMode() && selected && this.touchArmedIdx === this.selectedIdx;
         const btnRect = Rect(box.x + 14, box.y + 14, box.width - 28, 34);
         const btnLabel = equipped
             ? "已佩此铳"
-            : (recipe.crafted ? "改佩此铳" : (isPending ? "制器中……" : (canCraft ? "制成并试握" : "材料不足")));
+            : (recipe.crafted
+                ? (touchArmed ? "再点改佩此铳" : "改佩此铳")
+                : (isPending
+                    ? "制器中……"
+                    : (canCraft
+                        ? (touchArmed ? "再点确认打造" : (ctx.input.isTouchMode() ? "点选预看 · 制成" : "制成并试握"))
+                        : "材料不足")));
         const btnBg = equipped
             ? Color(168, 46, 44, Math.round(32 * appear))
-            : (selected && (canCraft || recipe.crafted)
-                ? Color(32, 30, 32, Math.round(218 * appear))
-                : Color(32, 30, 32, Math.round((highlightMissing ? 42 : 24) * appear)));
-        const btnTextCol = selected && (canCraft || recipe.crafted) && !equipped
+            : (touchArmed && (canCraft || recipe.crafted)
+                ? Color(168, 46, 44, Math.round(232 * appear))
+                : (selected && (canCraft || recipe.crafted)
+                    ? Color(32, 30, 32, Math.round(218 * appear))
+                    : Color(32, 30, 32, Math.round((highlightMissing ? 42 : 24) * appear))));
+        const btnTextCol = (touchArmed || selected) && (canCraft || recipe.crafted) && !equipped
             ? PALETTE.xuanPaper
             : (highlightMissing ? PALETTE.rouge : PALETTE.xuanInk);
-        uiInkDraw.drawRect(btnRect, btnBg, 0.9, toColor(highlightMissing ? PALETTE.rouge : PALETTE.xuanInkSub, 175 * appear));
+        uiInkDraw.drawRect(btnRect, btnBg, touchArmed ? 1.3 : 0.9, toColor(touchArmed || highlightMissing ? PALETTE.rouge : PALETTE.xuanInkSub, (touchArmed ? 240 : 175) * appear));
         ctx.texts.put(
             "sm",
             btnLabel,

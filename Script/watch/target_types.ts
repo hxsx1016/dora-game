@@ -171,6 +171,7 @@ export interface TargetFrameSync {
     escortDeathBoxes?: { retry: Rect.Type; title: Rect.Type };
     ledgerOpen?: boolean;
     ledgerBox?: Rect.Type;
+    talentToggleBox?: Rect.Type;
     storyTalentBoxes: Rect.Type[];
     dt: number;
 }

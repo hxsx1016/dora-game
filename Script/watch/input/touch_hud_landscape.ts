@@ -66,6 +66,7 @@ export interface TouchOverlaySyncParams {
     escortDeathBoxes?: { retry: Rect.Type; title: Rect.Type };
     ledgerOpen?: boolean;
     ledgerBox?: Rect.Type;
+    talentToggleBox?: Rect.Type;
     storyTalentBoxes: Rect.Type[];
     enemyTargets?: AimTargetCandidate[];
     dt: number;
@@ -154,6 +155,7 @@ function isNearLowLedgeForButton(p: Play): boolean {
 }
 
 function isInLowArch(p: Play): boolean {
+    if (p.isUnderLowCeiling()) return true;
     const arch = p.room.arch;
     if (arch.h <= 0) return false;
     return p.player.x >= arch.x0 - 10 && p.player.x <= arch.x1 + 10 && p.player.y <= arch.y + arch.h;
@@ -282,7 +284,8 @@ export class TouchControls {
             && (p.gripping || p.cartHandleInReach());
         const canBottleAim = isPlayMode && p !== undefined && p.childMode && p.room.key === "village" && p.hasBottle && !p.passed;
         const peacefulRoom = p !== undefined && (p.room.key === "museum" || p.room.key === "tower");
-        const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !p.gripping
+        const gateWait = isPlayMode && p !== undefined && p.phase === "gate-wait";
+        const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !gateWait && !p.gripping
             && !cutsceneBlocking && !modal && p.escort.state !== "calming";
 
         const buttons: TouchButtonSpec[] = [];
@@ -294,8 +297,8 @@ export class TouchControls {
         const stickMaxR = pGeom !== undefined ? pGeom.stickMaxR : STICK_BASE_R_LANDSCAPE * sc;
         const stickDefaultX = pGeom !== undefined ? pGeom.stickDefaultX : safeL + 126 * sc;
         const stickDefaultY = pGeom !== undefined ? pGeom.stickDefaultY : safeB + 126 * sc;
-        const stickZoneMaxX = pGeom !== undefined ? pGeom.stickZoneMaxX : ovW * 0.46;
-        const stickZoneMaxY = pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110;
+        const stickZoneMaxX = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxX : ovW * 0.46);
+        const stickZoneMaxY = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110);
 
         let bottleCancelCenter = { x: ovW - safeR - 106 * sc, y: safeB + 124 * sc, r: 44 * sc };
 
@@ -378,6 +381,10 @@ export class TouchControls {
             };
             if (!p.escortFailed && !params.ledgerOpen && params.ledgerBox && params.ledgerBox.width > 0) {
                 addZone("ledger:toggle", params.ledgerBox);
+            }
+            if (!p.escortFailed && !params.ledgerOpen && p.getStoryTalentOffers().length > 0
+                && params.talentToggleBox && params.talentToggleBox.width > 0) {
+                addZone("talent:toggle", params.talentToggleBox);
             }
             if (params.escortDeathBoxes) {
                 addZone("escort:retry", params.escortDeathBoxes.retry);
@@ -464,44 +471,64 @@ export class TouchControls {
                 const bottomY = safeB + 110 * sc;
                 bottleCancelCenter = { x: rightX - 186 * sc, y: bottomY + 126 * sc, r: 42 * sc };
 
-                if (!p.childMode) {
+                if (gateWait) {
                     buttons.push({
-                        id: "fire",
-                        x: rightX,
-                        y: bottomY + 12 * sc,
-                        r: 45 * sc,
-                        label: router.getFireStickVisual().dragging ? "松手射" : "开火",
-                        subLabel: "拖瞄",
-                        accent: "rouge",
-                        active: router.isButtonHeld("fire"),
-                        highlighted: p.reloadPendingEffect !== "",
-                        progress: 0,
-                        dimmed: p.gripping,
+                        id: "interact",
+                        x: ovW * 0.5,
+                        y: safeB + 82 * sc,
+                        r: 50 * sc,
+                        label: interactMeta.label,
+                        subLabel: interactMeta.subLabel !== "" ? interactMeta.subLabel : "按住不放",
+                        accent: "amber",
+                        active: router.isButtonHeld("interact"),
+                        highlighted: true,
+                        progress: interactMeta.progress,
+                        dimmed: false,
                     });
-                    buttons.push({
-                        id: "jump",
-                        x: rightX - 116 * sc,
-                        y: bottomY - 8 * sc,
-                        r: 34 * sc,
-                        label: nearLedge ? "翻越" : "翻滚",
-                        accent: "cyan",
-                        active: router.isButtonHeld("jump"),
-                        highlighted: nearLedge,
-                        progress: 0,
-                        dimmed: p.gripping,
-                    });
-                    buttons.push({
-                        id: "cover",
-                        x: rightX - 120 * sc,
-                        y: bottomY + 94 * sc,
-                        r: 32 * sc,
-                        label: router.coverToggled ? "离掩" : "掩体",
-                        accent: "cyan",
-                        active: router.coverToggled,
-                        highlighted: p.coverNear && !router.coverToggled,
-                        progress: 0,
-                        dimmed: !p.coverNear && !router.coverToggled,
-                    });
+                } else if (!p.childMode) {
+                    if (!peacefulRoom) {
+                        buttons.push({
+                            id: "fire",
+                            x: rightX,
+                            y: bottomY + 12 * sc,
+                            r: 45 * sc,
+                            label: router.getFireStickVisual().dragging ? "松手射" : "开火",
+                            subLabel: "拖瞄",
+                            accent: "rouge",
+                            active: router.isButtonHeld("fire"),
+                            highlighted: p.reloadPendingEffect !== "",
+                            progress: 0,
+                            dimmed: p.gripping,
+                        });
+                    }
+                    if (!peacefulRoom || p.phase !== "tower-end") {
+                        buttons.push({
+                            id: "jump",
+                            x: peacefulRoom ? rightX : (rightX - 116 * sc),
+                            y: peacefulRoom ? (bottomY + 10 * sc) : (bottomY - 8 * sc),
+                            r: 34 * sc,
+                            label: nearLedge ? "翻越" : (peacefulRoom ? "跳跃" : "翻滚"),
+                            accent: "cyan",
+                            active: router.isButtonHeld("jump"),
+                            highlighted: nearLedge,
+                            progress: 0,
+                            dimmed: p.gripping,
+                        });
+                    }
+                    if (!peacefulRoom) {
+                        buttons.push({
+                            id: "cover",
+                            x: rightX - 120 * sc,
+                            y: bottomY + 94 * sc,
+                            r: 32 * sc,
+                            label: router.coverToggled ? "离掩" : "掩体",
+                            accent: "cyan",
+                            active: router.coverToggled,
+                            highlighted: p.coverNear && !router.coverToggled,
+                            progress: 0,
+                            dimmed: !p.coverNear && !router.coverToggled,
+                        });
+                    }
                     buttons.push({
                         id: "interact",
                         x: rightX - 10 * sc,
@@ -716,15 +743,17 @@ export class TouchControls {
             return;
         }
 
-        if (ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal) {
+        // 仅在竖屏且读满 8 秒后于下屏显示归程提示（横屏由底部「继续 · 归程」胶囊钮承载，避免叠字与过早提示）
+        if (portraitVisible && ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal
+            && this.lastPlay !== undefined && this.lastPlay.towerEndReady()) {
             const rx = ovW * 0.5;
-            const ry = portraitVisible ? Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5) : (vp.safe.bottom / sc + 54);
+            const ry = Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5);
             drawSilkVeil(this.padDraw, this.padArt, "touch_restart_veil", rx, ry, 230, 36, PALETTE.inkWash, 0.78 * baseAlpha, 1);
             drawHairline(this.padInkDraw, this.padArt, "touch_restart_line", rx, ry + 16, 180, PALETTE.amber, 0.52 * baseAlpha, true, 2);
             this.texts.put("xs", "轻触屏幕再次启程", rx, ry, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.6, 0.94, 0.08);
         }
 
-        if (ctx.gameplayActive && !ctx.modal && !ctx.cutsceneBlocking) {
+        if (ctx.gameplayActive && !ctx.modal && !ctx.cutsceneBlocking && ctx.stickZoneMaxX > 0) {
             this.drawStick(router, ctx, baseAlpha);
         }
 

@@ -207,49 +207,70 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         const postY = Math.min(deckH - 26, geom.stickDefaultY + geom.stickMaxR + Math.round(42 * u));
         const bottleCancelCenter = { x: rightX - Math.round(14 * u), y: bottomY + Math.round(10 * u), r: Math.round(34 * u) };
 
-        if (!p.childMode) {
-            const cw = Math.round(86 * u);
-            const ch = Math.round(32 * u);
+        const peacefulRoom = p.room.key === "museum" || p.room.key === "tower";
+        const gateWait = isPlayMode && p.phase === "gate-wait";
+
+        if (gateWait) {
             buttons.push({
-                id: "cover",
-                x: geom.stickDefaultX,
-                y: postY,
-                r: 24 * u,
-                shape: "pill",
-                toggle: true,
-                rect: Rect(geom.stickDefaultX - cw * 0.5, postY - ch * 0.5, cw, ch),
-                label: router.coverToggled ? "离掩体" : "贴掩体",
-                accent: "cyan",
-                active: router.coverToggled || p.coverHug,
-                highlighted: p.coverNear && !router.coverToggled,
-                progress: 0,
-                dimmed: !p.coverNear && !router.coverToggled,
+                id: "interact",
+                x: ovW * 0.5,
+                y: Math.max(safeB + Math.round(78 * u), deckH * 0.48),
+                r: Math.round(48 * u),
+                label: interactMeta.label,
+                subLabel: interactMeta.subLabel !== "" ? interactMeta.subLabel : "按住不放",
+                accent: "amber",
+                active: router.isButtonHeld("interact"),
+                highlighted: true,
+                progress: interactMeta.progress,
+                dimmed: false,
             });
-            buttons.push({
-                id: "fire",
-                x: rightX,
-                y: bottomY + Math.round(8 * u),
-                r: Math.round(36 * u),
-                label: router.getFireStickVisual().dragging ? "松手射" : "开火",
-                subLabel: "拖瞄",
-                accent: "rouge",
-                active: router.isButtonHeld("fire"),
-                highlighted: p.reloadPendingEffect !== "",
-                progress: 0,
-                dimmed: p.gripping,
-            });
-            buttons.push({
-                id: "jump",
-                x: rightX - Math.round(84 * u),
-                y: bottomY - Math.round(16 * u),
-                r: Math.round(28 * u),
-                label: nearLedge ? "翻越" : "翻滚",
-                accent: "cyan",
-                active: router.isButtonHeld("jump"),
-                highlighted: nearLedge,
-                progress: 0,
-                dimmed: p.gripping,
-            });
+        } else if (!p.childMode) {
+            if (!peacefulRoom) {
+                const cw = Math.round(86 * u);
+                const ch = Math.round(32 * u);
+                buttons.push({
+                    id: "cover",
+                    x: geom.stickDefaultX,
+                    y: postY,
+                    r: 24 * u,
+                    shape: "pill",
+                    toggle: true,
+                    rect: Rect(geom.stickDefaultX - cw * 0.5, postY - ch * 0.5, cw, ch),
+                    label: router.coverToggled ? "离掩体" : "贴掩体",
+                    accent: "cyan",
+                    active: router.coverToggled || p.coverHug,
+                    highlighted: p.coverNear && !router.coverToggled,
+                    progress: 0,
+                    dimmed: !p.coverNear && !router.coverToggled,
+                });
+                buttons.push({
+                    id: "fire",
+                    x: rightX,
+                    y: bottomY + Math.round(8 * u),
+                    r: Math.round(36 * u),
+                    label: router.getFireStickVisual().dragging ? "松手射" : "开火",
+                    subLabel: "拖瞄",
+                    accent: "rouge",
+                    active: router.isButtonHeld("fire"),
+                    highlighted: p.reloadPendingEffect !== "",
+                    progress: 0,
+                    dimmed: p.gripping,
+                });
+            }
+            if (!peacefulRoom || p.phase !== "tower-end") {
+                buttons.push({
+                    id: "jump",
+                    x: peacefulRoom ? rightX : (rightX - Math.round(84 * u)),
+                    y: peacefulRoom ? (bottomY + Math.round(8 * u)) : (bottomY - Math.round(16 * u)),
+                    r: Math.round(28 * u),
+                    label: nearLedge ? "翻越" : (peacefulRoom ? "跳跃" : "翻滚"),
+                    accent: "cyan",
+                    active: router.isButtonHeld("jump"),
+                    highlighted: nearLedge,
+                    progress: 0,
+                    dimmed: p.gripping,
+                });
+            }
             buttons.push({
                 id: "interact",
                 x: rightX - Math.round(10 * u),
