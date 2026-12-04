@@ -236,25 +236,8 @@ export class CarryPosePlugin implements FeRenderPlugin {
         let childWY = partner.y;
         let childDepth = partner.depth;
 
-        // 地面站立/步行牵手时使用整体手绘合体精灵 duo_hand_walk（周戍左、小满右牵手前行），彻底告别拆散棍条手臂
-        if (soldier.rollT <= 0 && !p.gripping) {
-            const sx = cam.sx(soldier.x);
-            const sy = cam.sy(soldier.y, soldier.depth);
-            const bob = speed > 8 ? Math.abs(Math.sin(this.animTime * 10.5)) * cam.len(2.2) : Math.sin(this.animTime * 2.2) * cam.len(0.6);
-            const duoH = cam.len(soldier.h * 1.03);
-            if (worldArt.tryPlacePath("assets/art/actors_extra.clip|duo_hand_walk", "carry_duo_hand", sx, sy + bob, duoH, duoH, {
-                anchorX: 0.28,
-                anchorY: 0,
-                preserveAspect: true,
-                facing: f,
-                layer: depthEnabled ? depthOrder(soldier.depth, 4) : 4,
-            })) {
-                fgDraw.drawEllipse(Vec2(sx + f * cam.len(24), sy + 1), cam.len(12), 3.0, Color(10, 10, 12, 125));
-                this.childAnchorX = childWX;
-                this.childAnchorY = childWY;
-                return { player: true, partner: true };
-            }
-        }
+        // 原整体手绘合体精灵 duo_hand_walk 是 136px 厚涂版本，会与 66px 像素角色脱节；
+        // 不再使用，交给下方原生 soldier/child 像素帧与牵手微光来表现。
 
         let partnerPlaced = false;
         if (!nearPartner) {
@@ -359,43 +342,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
             return { player: playerPlaced, partner: partnerPlaced };
         }
 
-        // Phase 3 背负态整体手绘像素精灵（duo_carry_idle / duo_carry_run / duo_carry_fire），取代错位贴图 + 棍状手臂
-        if (kMount >= 0.72 && soldier.rollT <= 0 && !p.gripping) {
-            const firing = p.ticks < this.shotUntil;
-            const duoClip = firing ? "duo_carry_fire" : (walking ? "duo_carry_run" : "duo_carry_idle");
-            const duoAnchorX = firing ? 0.36 : 0.54;
-            const duoFacing = firing ? this.shotFacing : faceSign;
-            const duoLayer = depthEnabled ? depthOrder(soldier.depth, 4) : 4;
-            const crouchScale = (soldier.covered || p.coverHug) ? 0.86 : 1.05;
-            const duoH = cam.len(soldier.h * crouchScale);
-            const sx = cam.sx(soldier.x);
-            const sy = cam.sy(soldier.y, soldier.depth) + cam.len(bob * 0.7);
-            if (worldArt.tryPlacePath("assets/art/actors_extra.clip|" + duoClip, "carry_duo_sprite", sx, sy, duoH, duoH, {
-                anchorX: duoAnchorX,
-                anchorY: 0,
-                preserveAspect: true,
-                facing: duoFacing,
-                layer: duoLayer,
-            })) {
-                // 换弹慢时期间肩侧保留一缕极克制微杏提灯微光，提示小满正搭手协助换弹
-                if (this.reachT > 0.05) {
-                    const reachFrac = smoothStep(this.reachT);
-                    const gx = sx + sf * cam.len(14 + reachFrac * 8);
-                    const gy = sy + duoH * 0.72;
-                    fillRadialGlow(
-                        fgGlow,
-                        gx,
-                        gy,
-                        cam.len(10 * reachFrac),
-                        cam.len(10 * reachFrac),
-                        toColor(PALETTE.amberCore, 82 * reachFrac),
-                        Color(244, 234, 214, 0),
-                        10,
-                    );
-                }
-                return { player: true, partner: true };
-            }
-        }
+        // 原背负态 duo_carry_* 也是 136px 厚涂合体帧；改用下方原生周戍动作 + child_peek 像素小满。
 
         // 翻滚或合体帧缺失：保留原生周戍动作，仅在身后低层贴合小满像素精灵（零矢量棍臂）
         const cx = cam.sx(childWX);

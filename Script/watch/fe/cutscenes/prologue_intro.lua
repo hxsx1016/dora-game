@@ -1010,304 +1010,317 @@ function PrologueIntroPlugin.prototype.drawP02EscapeVignette(self, uiDraw, uiInk
 			2.2, -- 996
 			Color(176, 144, 106, 210) -- 996
 		) -- 996
-		if not ctx.uiArt:tryPlaceRun( -- 996
+		local childPlaced = ctx.uiArt:tryPlaceRun( -- 998
 			"child", -- 998
 			"p02_escape_child", -- 998
 			childX, -- 998
 			groundY, -- 998
 			46, -- 998
 			74, -- 998
-			self.stageElapsed * 1.8, -- 998
-			{facing = 1, layer = 3} -- 998
-		) then -- 998
-			uiDraw:drawRect( -- 1002
-				Rect(childX - 12, groundY, 24, 54), -- 1002
-				Color(168, 72, 54, 235) -- 1002
-			) -- 1002
-		end -- 1002
-	end -- 1002
+			self.stageElapsed * 1.8, -- 999
+			{facing = 1, layer = 3} -- 999
+		) or ctx.uiArt:tryPlace( -- 999
+			"child_run", -- 1000
+			"p02_escape_child", -- 1000
+			childX, -- 1000
+			groundY, -- 1000
+			46, -- 1000
+			74, -- 1000
+			{ -- 1000
+				facing = 1, -- 1001
+				layer = 3, -- 1002
+				frame = math.floor(self.stageElapsed * 10) % 2 -- 1003
+			} -- 1003
+		) -- 1003
+		if not childPlaced then -- 1003
+			uiDraw:drawRect( -- 1006
+				Rect(childX - 12, groundY, 24, 54), -- 1006
+				Color(168, 72, 54, 235) -- 1006
+			) -- 1006
+		end -- 1006
+	end -- 1006
 end -- 949
-function PrologueIntroPlugin.prototype.drawP02HiddenCabinet(self, uiDraw, uiInkDraw, uiArt, ctx) -- 1009
-	local w = ctx.uiW -- 1015
-	local h = ctx.uiH -- 1016
-	local t = self.stageElapsed -- 1017
-	local closeK = smoothstep(0, 0.26, t) -- 1018
-	uiDraw:drawRect( -- 1021
-		Rect(0, 0, w, h), -- 1021
-		Color(7, 8, 11, 255) -- 1021
-	) -- 1021
-	self:placeOpeningPlate( -- 1022
-		uiArt, -- 1022
-		OPENING_ART.bowlStop, -- 1022
-		"p02_bowl_stop", -- 1022
-		w, -- 1022
-		h, -- 1022
-		1 -- 1022
-	) -- 1022
-	local halfSlit = w * (0.057 - 0.045 * closeK) -- 1025
-	local left = math.floor(w * 0.5 - halfSlit + 0.5) -- 1026
-	local right = math.floor(w * 0.5 + halfSlit + 0.5) -- 1027
-	local panelScale = math.max((w * 0.5 + 2) / 125, (h + 4) / 273) -- 1028
-	local panelH = 273 * panelScale -- 1029
-	local doorTint = Color(171, 152, 135, 255) -- 1030
-	local doorFallback = Color(37, 27, 22, 255) -- 1031
-	if not uiArt:tryPlacePath( -- 1031
-		"assets/art/cutscene_well_museum.clip|prologue_cabinet_left", -- 1032
-		"p02_hidden_door_l", -- 1032
-		left, -- 1033
-		h * 0.5, -- 1033
-		125 * panelScale, -- 1033
-		panelH, -- 1033
-		{anchorX = 1, color = doorTint, smooth = true, layer = 3} -- 1033
-	) then -- 1033
-		uiInkDraw:drawRect( -- 1034
-			Rect(0, 0, left, h), -- 1034
-			doorFallback -- 1034
-		) -- 1034
-	end -- 1034
-	if not uiArt:tryPlacePath( -- 1034
-		"assets/art/cutscene_well_museum.clip|prologue_cabinet_right", -- 1036
-		"p02_hidden_door_r", -- 1036
-		right, -- 1037
+function PrologueIntroPlugin.prototype.drawP02HiddenCabinet(self, uiDraw, uiInkDraw, uiArt, ctx) -- 1013
+	local w = ctx.uiW -- 1019
+	local h = ctx.uiH -- 1020
+	local t = self.stageElapsed -- 1021
+	local closeK = smoothstep(0, 0.26, t) -- 1022
+	uiDraw:drawRect( -- 1025
+		Rect(0, 0, w, h), -- 1025
+		Color(7, 8, 11, 255) -- 1025
+	) -- 1025
+	self:placeOpeningPlate( -- 1026
+		uiArt, -- 1026
+		OPENING_ART.bowlStop, -- 1026
+		"p02_bowl_stop", -- 1026
+		w, -- 1026
+		h, -- 1026
+		1 -- 1026
+	) -- 1026
+	local halfSlit = w * (0.057 - 0.045 * closeK) -- 1029
+	local left = math.floor(w * 0.5 - halfSlit + 0.5) -- 1030
+	local right = math.floor(w * 0.5 + halfSlit + 0.5) -- 1031
+	local panelScale = math.max((w * 0.5 + 2) / 125, (h + 4) / 273) -- 1032
+	local panelH = 273 * panelScale -- 1033
+	local doorTint = Color(171, 152, 135, 255) -- 1034
+	local doorFallback = Color(37, 27, 22, 255) -- 1035
+	if not uiArt:tryPlacePath( -- 1035
+		"assets/art/cutscene_well_museum.clip|prologue_cabinet_left", -- 1036
+		"p02_hidden_door_l", -- 1036
+		left, -- 1037
 		h * 0.5, -- 1037
-		128 * panelScale, -- 1037
+		125 * panelScale, -- 1037
 		panelH, -- 1037
-		{anchorX = 0, color = doorTint, smooth = true, layer = 3} -- 1037
+		{anchorX = 1, color = doorTint, smooth = true, layer = 3} -- 1037
 	) then -- 1037
 		uiInkDraw:drawRect( -- 1038
-			Rect(right, 0, w - right, h), -- 1038
+			Rect(0, 0, left, h), -- 1038
 			doorFallback -- 1038
 		) -- 1038
 	end -- 1038
-	local sillH = h * 0.06 -- 1042
-	local lintelH = h * 0.055 -- 1043
-	local dark = Color(9, 8, 9, 255) -- 1044
-	local woodRim = Color(31, 23, 19, 255) -- 1045
-	fillVGradRect( -- 1046
-		uiInkDraw, -- 1046
-		0, -- 1046
-		0, -- 1046
-		w, -- 1046
-		sillH, -- 1046
-		dark, -- 1046
-		woodRim -- 1046
-	) -- 1046
-	fillVGradRect( -- 1047
-		uiInkDraw, -- 1047
-		0, -- 1047
-		h - lintelH, -- 1047
-		w, -- 1047
-		lintelH, -- 1047
-		woodRim, -- 1047
-		dark -- 1047
-	) -- 1047
-	local shade = Color(5, 6, 9, 210) -- 1048
-	local clear = Color(5, 6, 9, 0) -- 1049
-	local shadeW = w * 0.31 -- 1050
-	fillHGradRect( -- 1051
+	if not uiArt:tryPlacePath( -- 1038
+		"assets/art/cutscene_well_museum.clip|prologue_cabinet_right", -- 1040
+		"p02_hidden_door_r", -- 1040
+		right, -- 1041
+		h * 0.5, -- 1041
+		128 * panelScale, -- 1041
+		panelH, -- 1041
+		{anchorX = 0, color = doorTint, smooth = true, layer = 3} -- 1041
+	) then -- 1041
+		uiInkDraw:drawRect( -- 1042
+			Rect(right, 0, w - right, h), -- 1042
+			doorFallback -- 1042
+		) -- 1042
+	end -- 1042
+	local sillH = h * 0.06 -- 1046
+	local lintelH = h * 0.055 -- 1047
+	local dark = Color(9, 8, 9, 255) -- 1048
+	local woodRim = Color(31, 23, 19, 255) -- 1049
+	fillVGradRect( -- 1050
+		uiInkDraw, -- 1050
+		0, -- 1050
+		0, -- 1050
+		w, -- 1050
+		sillH, -- 1050
+		dark, -- 1050
+		woodRim -- 1050
+	) -- 1050
+	fillVGradRect( -- 1051
 		uiInkDraw, -- 1051
 		0, -- 1051
-		0, -- 1051
-		shadeW, -- 1051
-		h, -- 1051
-		shade, -- 1051
-		clear -- 1051
+		h - lintelH, -- 1051
+		w, -- 1051
+		lintelH, -- 1051
+		woodRim, -- 1051
+		dark -- 1051
 	) -- 1051
-	fillHGradRect( -- 1052
-		uiInkDraw, -- 1052
-		w - shadeW, -- 1052
-		0, -- 1052
-		shadeW, -- 1052
-		h, -- 1052
-		clear, -- 1052
-		shade -- 1052
-	) -- 1052
-	if self.vignetteAlpha > 0.005 then -- 1052
-		local a = math.floor(140 * self.vignetteAlpha + 0.5) -- 1056
-		local edge = w * 0.08 -- 1057
-		fillHGradRect( -- 1058
-			uiInkDraw, -- 1058
-			0, -- 1058
-			0, -- 1058
-			edge, -- 1058
-			h, -- 1058
-			Color(124, 38, 42, a), -- 1058
-			Color(124, 38, 42, 0) -- 1058
-		) -- 1058
-		fillHGradRect( -- 1059
-			uiInkDraw, -- 1059
-			w - edge, -- 1059
-			0, -- 1059
-			edge, -- 1059
-			h, -- 1059
-			Color(124, 38, 42, 0), -- 1059
-			Color(124, 38, 42, a) -- 1059
-		) -- 1059
-	end -- 1059
-end -- 1009
-function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, ctx) -- 1065
-	local p = ctx.p -- 1070
-	local cam = ctx.cam -- 1071
-	local flash = self.p04FlashIntensity -- 1072
-	local hintAlpha = self.p04PostHintAlpha -- 1073
-	local zhou = p.childMode and p.partner or p.player -- 1075
-	local xiao = p.childMode and p.player or p.partner -- 1076
-	local zX = cam:sx(zhou.x) -- 1077
-	local zY = cam:sy(zhou.y, zhou.depth) -- 1078
-	local zH = cam:len(zhou.h) -- 1079
-	local xX = cam:sx(xiao.x) -- 1080
-	local xY = cam:sy(xiao.y, xiao.depth) -- 1081
-	local xH = cam:len(xiao.h) -- 1082
-	if flash > 0.01 then -- 1082
-		fillGradQuad( -- 1087
-			fgGlow, -- 1088
-			cam.viewW, -- 1089
-			cam.groundScreenY + cam:len(18), -- 1089
-			Color( -- 1089
-				238, -- 1089
-				178, -- 1089
-				108, -- 1089
-				math.floor(96 * flash + 0.5) -- 1089
-			), -- 1089
-			cam.viewW, -- 1090
-			cam.groundScreenY + cam:len(195), -- 1090
-			Color( -- 1090
-				224, -- 1090
-				148, -- 1090
-				82, -- 1090
-				math.floor(72 * flash + 0.5) -- 1090
-			), -- 1090
-			zX - cam:len(140), -- 1091
-			cam.groundScreenY + cam:len(140), -- 1091
-			Color(200, 120, 62, 0), -- 1091
-			zX - cam:len(140), -- 1092
-			cam.groundScreenY, -- 1092
-			Color(200, 120, 62, 0) -- 1092
-		) -- 1092
-		local wallBaseY = cam.groundScreenY + cam:len(14) -- 1096
-		local shAlpha = math.floor(148 * flash + 0.5) -- 1097
-		local shCol = Color(8, 10, 14, shAlpha) -- 1098
-		fgDraw:drawPolygon( -- 1100
-			{ -- 1100
-				Vec2( -- 1101
-					zX - cam:len(14), -- 1101
-					wallBaseY -- 1101
-				), -- 1101
-				Vec2( -- 1102
-					zX + cam:len(6), -- 1102
-					wallBaseY -- 1102
-				), -- 1102
-				Vec2( -- 1103
-					zX - cam:len(38), -- 1103
-					wallBaseY + zH * 1.18 -- 1103
-				), -- 1103
-				Vec2( -- 1104
-					zX - cam:len(64), -- 1104
-					wallBaseY + zH * 1.12 -- 1104
-				) -- 1104
-			}, -- 1104
-			shCol -- 1105
-		) -- 1105
-		fgDraw:drawPolygon( -- 1107
-			{ -- 1107
+	local shade = Color(5, 6, 9, 210) -- 1052
+	local clear = Color(5, 6, 9, 0) -- 1053
+	local shadeW = w * 0.31 -- 1054
+	fillHGradRect( -- 1055
+		uiInkDraw, -- 1055
+		0, -- 1055
+		0, -- 1055
+		shadeW, -- 1055
+		h, -- 1055
+		shade, -- 1055
+		clear -- 1055
+	) -- 1055
+	fillHGradRect( -- 1056
+		uiInkDraw, -- 1056
+		w - shadeW, -- 1056
+		0, -- 1056
+		shadeW, -- 1056
+		h, -- 1056
+		clear, -- 1056
+		shade -- 1056
+	) -- 1056
+	if self.vignetteAlpha > 0.005 then -- 1056
+		local a = math.floor(140 * self.vignetteAlpha + 0.5) -- 1060
+		local edge = w * 0.08 -- 1061
+		fillHGradRect( -- 1062
+			uiInkDraw, -- 1062
+			0, -- 1062
+			0, -- 1062
+			edge, -- 1062
+			h, -- 1062
+			Color(124, 38, 42, a), -- 1062
+			Color(124, 38, 42, 0) -- 1062
+		) -- 1062
+		fillHGradRect( -- 1063
+			uiInkDraw, -- 1063
+			w - edge, -- 1063
+			0, -- 1063
+			edge, -- 1063
+			h, -- 1063
+			Color(124, 38, 42, 0), -- 1063
+			Color(124, 38, 42, a) -- 1063
+		) -- 1063
+	end -- 1063
+end -- 1013
+function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, ctx) -- 1069
+	local p = ctx.p -- 1074
+	local cam = ctx.cam -- 1075
+	local flash = self.p04FlashIntensity -- 1076
+	local hintAlpha = self.p04PostHintAlpha -- 1077
+	local zhou = p.childMode and p.partner or p.player -- 1079
+	local xiao = p.childMode and p.player or p.partner -- 1080
+	local zX = cam:sx(zhou.x) -- 1081
+	local zY = cam:sy(zhou.y, zhou.depth) -- 1082
+	local zH = cam:len(zhou.h) -- 1083
+	local xX = cam:sx(xiao.x) -- 1084
+	local xY = cam:sy(xiao.y, xiao.depth) -- 1085
+	local xH = cam:len(xiao.h) -- 1086
+	if flash > 0.01 then -- 1086
+		fillGradQuad( -- 1091
+			fgGlow, -- 1092
+			cam.viewW, -- 1093
+			cam.groundScreenY + cam:len(18), -- 1093
+			Color( -- 1093
+				238, -- 1093
+				178, -- 1093
+				108, -- 1093
+				math.floor(96 * flash + 0.5) -- 1093
+			), -- 1093
+			cam.viewW, -- 1094
+			cam.groundScreenY + cam:len(195), -- 1094
+			Color( -- 1094
+				224, -- 1094
+				148, -- 1094
+				82, -- 1094
+				math.floor(72 * flash + 0.5) -- 1094
+			), -- 1094
+			zX - cam:len(140), -- 1095
+			cam.groundScreenY + cam:len(140), -- 1095
+			Color(200, 120, 62, 0), -- 1095
+			zX - cam:len(140), -- 1096
+			cam.groundScreenY, -- 1096
+			Color(200, 120, 62, 0) -- 1096
+		) -- 1096
+		local wallBaseY = cam.groundScreenY + cam:len(14) -- 1100
+		local shAlpha = math.floor(148 * flash + 0.5) -- 1101
+		local shCol = Color(8, 10, 14, shAlpha) -- 1102
+		fgDraw:drawPolygon( -- 1104
+			{ -- 1104
+				Vec2( -- 1105
+					zX - cam:len(14), -- 1105
+					wallBaseY -- 1105
+				), -- 1105
+				Vec2( -- 1106
+					zX + cam:len(6), -- 1106
+					wallBaseY -- 1106
+				), -- 1106
+				Vec2( -- 1107
+					zX - cam:len(38), -- 1107
+					wallBaseY + zH * 1.18 -- 1107
+				), -- 1107
 				Vec2( -- 1108
-					xX - cam:len(10), -- 1108
-					wallBaseY -- 1108
-				), -- 1108
-				Vec2( -- 1109
-					xX + cam:len(6), -- 1109
-					wallBaseY -- 1109
-				), -- 1109
-				Vec2( -- 1110
-					xX - cam:len(26), -- 1110
-					wallBaseY + xH * 1.12 -- 1110
-				), -- 1110
-				Vec2( -- 1111
-					xX - cam:len(44), -- 1111
-					wallBaseY + xH * 1.06 -- 1111
-				) -- 1111
-			}, -- 1111
-			shCol -- 1112
-		) -- 1112
-		local shieldK = smoothstep(0.1, 0.24, self.p04Elapsed) * (1 - smoothstep(0.5, 0.78, self.p04Elapsed)) -- 1115
-		if shieldK > 0.02 then -- 1115
-			local armX = zX + cam:len(10) -- 1117
-			local armY = zY + zH * 0.66 -- 1118
-			local cuffW = cam:len(13) -- 1119
-			local cuffH = cam:len(7) -- 1120
-			local sa = math.floor(235 * shieldK + 0.5) -- 1121
-			fgDraw:drawPolygon( -- 1122
-				{ -- 1122
-					Vec2( -- 1123
-						zX + cam:len(2), -- 1123
-						armY - cuffH * 0.4 -- 1123
-					), -- 1123
-					Vec2(armX + cuffW, armY + cuffH * 0.9), -- 1124
-					Vec2(armX + cuffW * 0.72, armY + cuffH * 1.75), -- 1125
-					Vec2( -- 1126
-						zX - cam:len(2), -- 1126
-						armY + cuffH * 0.5 -- 1126
-					) -- 1126
-				}, -- 1126
-				toColor(____exports.CUFF_SHARED_SPEC.indigoCloth, sa) -- 1127
-			) -- 1127
-			fgDraw:drawSegment( -- 1129
-				Vec2(armX + cuffW * 0.45, armY + cuffH * 0.75), -- 1130
-				Vec2(armX + cuffW * 0.82, armY + cuffH * 1.25), -- 1131
-				1.3, -- 1132
-				toColor( -- 1133
-					____exports.CUFF_SHARED_SPEC.mendStitch, -- 1133
-					math.floor(210 * shieldK + 0.5) -- 1133
-				) -- 1133
-			) -- 1133
-			fillGradQuad( -- 1136
-				fgDraw, -- 1137
-				zX + cam:len(4), -- 1138
-				zY + zH * 0.85, -- 1138
-				Color( -- 1138
-					10, -- 1138
-					12, -- 1138
-					18, -- 1138
-					math.floor(92 * shieldK + 0.5) -- 1138
-				), -- 1138
-				zX + cam:len(4), -- 1139
-				zY, -- 1139
-				Color( -- 1139
-					10, -- 1139
-					12, -- 1139
-					18, -- 1139
-					math.floor(62 * shieldK + 0.5) -- 1139
-				), -- 1139
-				xX - cam:len(18), -- 1140
-				xY, -- 1140
-				Color(10, 12, 18, 0), -- 1140
-				xX - cam:len(18), -- 1141
-				xY + xH, -- 1141
-				Color(10, 12, 18, 0) -- 1141
-			) -- 1141
-		end -- 1141
-	end -- 1141
-	if hintAlpha > 0.02 then -- 1141
-		local baseWx = self.p04AnchorWorldX > 0 and self.p04AnchorWorldX or zhou.x -- 1148
-		local hintCenterX = cam:sx(baseWx + 74 + 62 * 0.52) -- 1149
-		local groundY = cam:sy(0, 0) -- 1150
-		local sheenBoost = flash * 0.55 -- 1151
-		local aNorm = clamp01(hintAlpha + sheenBoost) -- 1152
-		fillRadialGlow( -- 1153
-			fgGlow, -- 1154
-			hintCenterX, -- 1155
-			groundY + cam:len(8), -- 1156
-			cam:len(62 * 0.55), -- 1157
-			cam:len(12), -- 1158
-			Color( -- 1159
-				232, -- 1159
-				214, -- 1159
-				178, -- 1159
-				math.floor((46 + 84 * flash) * aNorm + 0.5) -- 1159
-			), -- 1159
-			Color(214, 186, 142, 0), -- 1160
-			12 -- 1161
-		) -- 1161
-	end -- 1161
-end -- 1065
-return ____exports -- 1065
+					zX - cam:len(64), -- 1108
+					wallBaseY + zH * 1.12 -- 1108
+				) -- 1108
+			}, -- 1108
+			shCol -- 1109
+		) -- 1109
+		fgDraw:drawPolygon( -- 1111
+			{ -- 1111
+				Vec2( -- 1112
+					xX - cam:len(10), -- 1112
+					wallBaseY -- 1112
+				), -- 1112
+				Vec2( -- 1113
+					xX + cam:len(6), -- 1113
+					wallBaseY -- 1113
+				), -- 1113
+				Vec2( -- 1114
+					xX - cam:len(26), -- 1114
+					wallBaseY + xH * 1.12 -- 1114
+				), -- 1114
+				Vec2( -- 1115
+					xX - cam:len(44), -- 1115
+					wallBaseY + xH * 1.06 -- 1115
+				) -- 1115
+			}, -- 1115
+			shCol -- 1116
+		) -- 1116
+		local shieldK = smoothstep(0.1, 0.24, self.p04Elapsed) * (1 - smoothstep(0.5, 0.78, self.p04Elapsed)) -- 1119
+		if shieldK > 0.02 then -- 1119
+			local armX = zX + cam:len(10) -- 1121
+			local armY = zY + zH * 0.66 -- 1122
+			local cuffW = cam:len(13) -- 1123
+			local cuffH = cam:len(7) -- 1124
+			local sa = math.floor(235 * shieldK + 0.5) -- 1125
+			fgDraw:drawPolygon( -- 1126
+				{ -- 1126
+					Vec2( -- 1127
+						zX + cam:len(2), -- 1127
+						armY - cuffH * 0.4 -- 1127
+					), -- 1127
+					Vec2(armX + cuffW, armY + cuffH * 0.9), -- 1128
+					Vec2(armX + cuffW * 0.72, armY + cuffH * 1.75), -- 1129
+					Vec2( -- 1130
+						zX - cam:len(2), -- 1130
+						armY + cuffH * 0.5 -- 1130
+					) -- 1130
+				}, -- 1130
+				toColor(____exports.CUFF_SHARED_SPEC.indigoCloth, sa) -- 1131
+			) -- 1131
+			fgDraw:drawSegment( -- 1133
+				Vec2(armX + cuffW * 0.45, armY + cuffH * 0.75), -- 1134
+				Vec2(armX + cuffW * 0.82, armY + cuffH * 1.25), -- 1135
+				1.3, -- 1136
+				toColor( -- 1137
+					____exports.CUFF_SHARED_SPEC.mendStitch, -- 1137
+					math.floor(210 * shieldK + 0.5) -- 1137
+				) -- 1137
+			) -- 1137
+			fillGradQuad( -- 1140
+				fgDraw, -- 1141
+				zX + cam:len(4), -- 1142
+				zY + zH * 0.85, -- 1142
+				Color( -- 1142
+					10, -- 1142
+					12, -- 1142
+					18, -- 1142
+					math.floor(92 * shieldK + 0.5) -- 1142
+				), -- 1142
+				zX + cam:len(4), -- 1143
+				zY, -- 1143
+				Color( -- 1143
+					10, -- 1143
+					12, -- 1143
+					18, -- 1143
+					math.floor(62 * shieldK + 0.5) -- 1143
+				), -- 1143
+				xX - cam:len(18), -- 1144
+				xY, -- 1144
+				Color(10, 12, 18, 0), -- 1144
+				xX - cam:len(18), -- 1145
+				xY + xH, -- 1145
+				Color(10, 12, 18, 0) -- 1145
+			) -- 1145
+		end -- 1145
+	end -- 1145
+	if hintAlpha > 0.02 then -- 1145
+		local baseWx = self.p04AnchorWorldX > 0 and self.p04AnchorWorldX or zhou.x -- 1152
+		local hintCenterX = cam:sx(baseWx + 74 + 62 * 0.52) -- 1153
+		local groundY = cam:sy(0, 0) -- 1154
+		local sheenBoost = flash * 0.55 -- 1155
+		local aNorm = clamp01(hintAlpha + sheenBoost) -- 1156
+		fillRadialGlow( -- 1157
+			fgGlow, -- 1158
+			hintCenterX, -- 1159
+			groundY + cam:len(8), -- 1160
+			cam:len(62 * 0.55), -- 1161
+			cam:len(12), -- 1162
+			Color( -- 1163
+				232, -- 1163
+				214, -- 1163
+				178, -- 1163
+				math.floor((46 + 84 * flash) * aNorm + 0.5) -- 1163
+			), -- 1163
+			Color(214, 186, 142, 0), -- 1164
+			12 -- 1165
+		) -- 1165
+	end -- 1165
+end -- 1069
+return ____exports -- 1069

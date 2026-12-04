@@ -161,31 +161,33 @@ export const ASSET_SLOTS: Record<AssetSlotKey, AssetSlotConfig> = {
     bgFar_crossroad_drygoods: backdrop("bg_crossroad_drygoods", true),
     bgFar_archway_yard: backdrop("bg_archway_yard", true),
     bgFar_granary: backdrop("bg_granary", true),
-    bgFar_escort_ridge: backdrop("bg_escort_ridge", true),
+    // 城外山道底图压到 480×270 并以最近邻采样，和前面几章的像素背景保持同一颗粒度。
+    bgFar_escort_ridge: backdrop("bg_escort_ridge"),
     bgFar_museum: backdrop("bg_museum_hall", true),
     title_backdrop: backdrop("title"),
-    soldier_idle: character("soldier_idle"),
-    soldier_run: character(["soldier_run", "soldier_step"]),
-    soldier_roll: character("soldier_roll"),
-    soldier_slide: character(["soldier_slide_0", "soldier_slide_1", "soldier_slide_2", "soldier_slide_3"]),
-    soldier_cover: character("soldier_cover"),
-    soldier_push: character(["soldier_push", "soldier_push_step"]),
-    soldier_hold: character("soldier_hold"),
-    soldier_offer: character("soldier_offer"),
-    soldier_knock: character(["soldier_cover", "soldier_knock"]),
-    soldier_hit: character("soldier_hit"),
-    soldier_fire: character("soldier_fire"),
-    soldier_fire_move: character(["soldier_fire_run", "soldier_fire", "soldier_fire_run_step", "soldier_fire"]),
-    child_idle: character("child_idle"),
-    child_run: character(["child_run", "child_step"]),
-    child_crouch: character(["child_crouch", "child_crouch_step"]),
-    child_fear: character("child_fear"),
-    child_peek: character("child_peek"),
-    child_pull: character(["child_pull", "child_pull_step"]),
-    child_aim: character("child_aim"),
-    child_throw: character("child_throw"),
-    child_knock: character("child_knock"),
-    child_offer: character("child_offer"),
+    // 角色与敌人统一使用 sprites.clip 的 66px 原始像素帧，和背景、道具保持同一颗粒度。
+    soldier_idle: actor("soldier_idle"),
+    soldier_run: actor(["soldier_run", "soldier_step"]),
+    soldier_roll: actor("soldier_roll"),
+    soldier_slide: actor("soldier_roll"),
+    soldier_cover: actor("soldier_cover"),
+    soldier_push: actor(["soldier_push", "soldier_push_step"]),
+    soldier_hold: actor("soldier_hold"),
+    soldier_offer: actor("soldier_offer"),
+    soldier_knock: actor(["soldier_cover", "soldier_knock"]),
+    soldier_hit: actor("soldier_hit"),
+    soldier_fire: actor("soldier_fire"),
+    soldier_fire_move: actor(["soldier_fire_run", "soldier_fire", "soldier_fire_run_step", "soldier_fire"]),
+    child_idle: actor("child_idle"),
+    child_run: actor(["child_run", "child_step"]),
+    child_crouch: actor(["child_crouch", "child_crouch_step"]),
+    child_fear: actor("child_fear"),
+    child_peek: actor("child_peek"),
+    child_pull: actor(["child_pull", "child_pull_step"]),
+    child_aim: actor("child_aim"),
+    child_throw: actor("child_throw"),
+    child_knock: actor("child_knock"),
+    child_offer: actor("child_offer"),
     enemy_idle: actor("enemy_idle", 0.50),
     enemy_aim: actor("enemy_aim", 0.51),
     enemy_down: actor("enemy_down"),
@@ -423,18 +425,16 @@ export class AssetSlotHost {
     /** 按具体资源路径或 clip 帧路径直接放置精灵，缺失时静默返回 false */
     /** 循环进度为圈数。每个人物只复用一个精灵节点，逐帧改同一张贴图的采样范围。 */
     tryPlaceRun(
-        actor: keyof typeof RUN_ATLASES,
-        instanceKey: string,
-        x: number, y: number, targetW: number, targetH: number,
-        cycles: number,
-        options: SpritePlacement = {},
-        effort: number = 1,
+        _actor: keyof typeof RUN_ATLASES,
+        _instanceKey: string,
+        _x: number, _y: number, _targetW: number, _targetH: number,
+        _cycles: number,
+        _options: SpritePlacement = {},
+        _effort: number = 1,
     ): boolean {
-        if (effort < 1 && this.tryPlaceRunTransition(actor, instanceKey, x, y, targetW, targetH, cycles, effort, options)) {
-            return true;
-        }
-        const frame = Math.floor((cycles - Math.floor(cycles)) * RUN_FRAME_COUNT);
-        return this.tryPlaceMotionFrame(RUN_ATLASES[actor], frame, instanceKey, x, y, targetW, targetH, options);
+        // 高清跑步图集是 3 倍超采样版本，会与 66px 像素角色/背景脱节；
+        // 这里交回 sprites.clip 的 soldier_run / child_run 两帧步态。
+        return false;
     }
 
     /** 部分步幅沿用当前步相，急停后可收回同一只脚。 */
@@ -452,13 +452,13 @@ export class AssetSlotHost {
     }
 
     tryPlaceSlide(
-        instanceKey: string,
-        x: number, y: number, targetW: number, targetH: number,
-        progress: number,
-        options: SpritePlacement = {},
+        _instanceKey: string,
+        _x: number, _y: number, _targetW: number, _targetH: number,
+        _progress: number,
+        _options: SpritePlacement = {},
     ): boolean {
-        const frame = Math.max(0, Math.min(SLIDE_FRAME_COUNT - 1, Math.floor(progress * SLIDE_FRAME_COUNT)));
-        return this.tryPlaceMotionFrame(SLIDE_ATLAS, frame, instanceKey, x, y, targetW, targetH, options);
+        // 滑铲图集同样是高清 3 倍超采样；回落 sprites.clip 的 soldier_roll 单帧。
+        return false;
     }
 
     private tryPlaceMotionFrame(

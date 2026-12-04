@@ -959,547 +959,519 @@ function ActorsRenderer.prototype.drawEnemy(self, fgDraw, fgGlow, assets, e, ind
 		return -- 677
 	end -- 677
 	local enemyLayer = p.room.depth == nil and 3 or depthOrder(depth, 3) -- 680
-	if not e.alive then -- 680
-		if assets:tryPlace( -- 680
-			"enemy_hd_down", -- 686
-			"actor_enemy_" .. tostring(index), -- 686
-			cx, -- 686
-			by, -- 686
-			W, -- 686
-			H * 0.27, -- 686
-			{ -- 686
-				facing = f, -- 687
-				opacity = 0.9, -- 687
-				layer = enemyLayer, -- 687
-				color = Color(214, 204, 192, 255) -- 687
-			} -- 687
-		) then -- 687
-			fgDraw:drawEllipse( -- 689
-				Vec2(cx, by + 1), -- 689
-				W * 0.9, -- 689
-				3.4, -- 689
-				Color(12, 11, 13, 150) -- 689
-			) -- 689
-			return -- 690
-		end -- 690
-	else -- 690
-		local lastX = self.enemyLastX[index + 1] -- 693
-		local moving = lastX ~= nil and math.abs(e.x - lastX) > 0.45 -- 694
-		self.enemyLastX[index + 1] = e.x -- 695
-		local slot = "enemy_hd_idle" -- 696
-		local frame = 0 -- 697
-		if e.hitT > 0 then -- 697
-			slot = "enemy_hd_hit" -- 699
-		elseif e.warnT > 0 and (e.kind == "gunner" or e.kind == "leader" or e.kind == nil) then -- 699
-			slot = "enemy_hd_fire" -- 701
-		elseif moving then -- 701
-			slot = "enemy_hd_run" -- 703
-			frame = math.floor(self.animTime * 9) % 2 -- 704
-		end -- 704
-		local tint = e.kind == "leader" and Color(255, 226, 214, 255) or (e.kind == "shield" and Color(240, 234, 226, 255) or Color(255, 255, 255, 255)) -- 706
-		if assets:tryPlace( -- 706
-			slot, -- 709
-			"actor_enemy_" .. tostring(index), -- 709
-			cx, -- 709
-			by, -- 709
-			W, -- 709
-			H, -- 709
-			{facing = f, frame = frame, layer = enemyLayer, color = tint} -- 709
-		) then -- 709
-			fgDraw:drawEllipse( -- 712
-				Vec2(cx, by + 1), -- 712
-				W * 0.58, -- 712
-				3.8, -- 712
-				Color(12, 11, 13, 145) -- 712
-			) -- 712
-			self:drawEnemyArchetypeGear( -- 713
-				fgDraw, -- 713
-				fgGlow, -- 713
-				assets, -- 713
-				e, -- 713
-				index, -- 713
-				cx, -- 713
-				by, -- 713
-				H, -- 713
-				f, -- 713
-				cam, -- 713
-				enemyLayer + 1 -- 713
-			) -- 713
-			if e.warnT > 0 then -- 713
-				self:drawEnemyWarning( -- 715
-					fgGlow, -- 715
-					e, -- 715
-					p, -- 715
-					cam, -- 715
-					f -- 715
-				) -- 715
-			end -- 715
-			return -- 717
-		end -- 717
-	end -- 717
-	if not e.alive then -- 717
-		local flash = e.hitT > 0 and math.min(1, e.hitT / 0.4) or 0 -- 722
-		fgDraw:drawPolygon( -- 723
-			{ -- 723
-				Vec2(cx - H * 0.3, by), -- 724
-				Vec2(cx + H * 0.28, by), -- 725
-				Vec2(cx + H * 0.2, by + H * 0.14), -- 726
-				Vec2(cx - H * 0.24, by + H * 0.11) -- 727
-			}, -- 727
-			flash > 0.2 and Color(220, 120, 130, 220) or Color(28, 22, 34, 215) -- 728
-		) -- 728
-		if flash > 0 then -- 728
-			fillRadialGlow( -- 730
-				fgGlow, -- 730
-				cx, -- 730
-				by + 12, -- 730
-				34 * flash, -- 730
-				18 * flash, -- 730
-				toColor(PALETTE.crimson, 180 * flash), -- 730
-				Color(255, 48, 82, 0), -- 730
-				12 -- 730
-			) -- 730
-		end -- 730
-		return -- 732
-	end -- 732
-	local sw = H * 0.112 -- 735
-	fgDraw:drawEllipse( -- 736
-		Vec2(cx, by + 1), -- 736
-		sw * 1.9, -- 736
-		4, -- 736
-		Color(4, 6, 10, 165) -- 736
-	) -- 736
-	local hipY = by + H * 0.44 -- 739
-	local kneeY = by + H * 0.23 -- 740
-	local shY = by + H * 0.79 -- 741
-	fgDraw:drawSegment( -- 742
-		Vec2(cx - 5, hipY), -- 742
-		Vec2(cx - 7, kneeY), -- 742
-		H * 0.044, -- 742
-		Color(20, 16, 26, 255) -- 742
-	) -- 742
-	fgDraw:drawSegment( -- 743
-		Vec2(cx - 7, kneeY), -- 743
-		Vec2(cx - 8, by + 2), -- 743
-		H * 0.038, -- 743
-		Color(20, 16, 26, 255) -- 743
-	) -- 743
-	fgDraw:drawSegment( -- 744
-		Vec2(cx + 5, hipY), -- 744
-		Vec2(cx + 7, kneeY), -- 744
-		H * 0.046, -- 744
-		Color(28, 22, 36, 255) -- 744
+	local slot = "enemy_idle" -- 684
+	if not e.alive then -- 684
+		slot = "enemy_down" -- 686
+	elseif e.hitT > 0 then -- 686
+		slot = "enemy_hit" -- 688
+	elseif e.warnT > 0 then -- 688
+		slot = "enemy_aim" -- 690
+	end -- 690
+	local height = e.alive and H or H * 0.24 -- 692
+	if assets:tryPlace( -- 692
+		slot, -- 693
+		"actor_enemy_" .. tostring(index), -- 693
+		cx, -- 693
+		by, -- 693
+		W, -- 693
+		height, -- 693
+		{facing = f, opacity = e.alive and 1 or 0.78, layer = enemyLayer} -- 693
+	) then -- 693
+		fgDraw:drawEllipse( -- 696
+			Vec2(cx, by + 1), -- 696
+			W * (e.alive and 0.58 or 0.72), -- 696
+			3.8, -- 696
+			Color(12, 11, 13, e.alive and 145 or 140) -- 697
+		) -- 697
+		if e.alive then -- 697
+			self:drawEnemyArchetypeGear( -- 699
+				fgDraw, -- 699
+				fgGlow, -- 699
+				assets, -- 699
+				e, -- 699
+				index, -- 699
+				cx, -- 699
+				by, -- 699
+				H, -- 699
+				f, -- 699
+				cam, -- 699
+				enemyLayer + 1 -- 699
+			) -- 699
+			if e.warnT > 0 then -- 699
+				self:drawEnemyWarning( -- 701
+					fgGlow, -- 701
+					e, -- 701
+					p, -- 701
+					cam, -- 701
+					f -- 701
+				) -- 701
+			end -- 701
+		end -- 701
+		return -- 704
+	end -- 704
+	if not e.alive then -- 704
+		local flash = e.hitT > 0 and math.min(1, e.hitT / 0.4) or 0 -- 708
+		fgDraw:drawPolygon( -- 709
+			{ -- 709
+				Vec2(cx - H * 0.3, by), -- 710
+				Vec2(cx + H * 0.28, by), -- 711
+				Vec2(cx + H * 0.2, by + H * 0.14), -- 712
+				Vec2(cx - H * 0.24, by + H * 0.11) -- 713
+			}, -- 713
+			flash > 0.2 and Color(220, 120, 130, 220) or Color(28, 22, 34, 215) -- 714
+		) -- 714
+		if flash > 0 then -- 714
+			fillRadialGlow( -- 716
+				fgGlow, -- 716
+				cx, -- 716
+				by + 12, -- 716
+				34 * flash, -- 716
+				18 * flash, -- 716
+				toColor(PALETTE.crimson, 180 * flash), -- 716
+				Color(255, 48, 82, 0), -- 716
+				12 -- 716
+			) -- 716
+		end -- 716
+		return -- 718
+	end -- 718
+	local sw = H * 0.112 -- 721
+	fgDraw:drawEllipse( -- 722
+		Vec2(cx, by + 1), -- 722
+		sw * 1.9, -- 722
+		4, -- 722
+		Color(4, 6, 10, 165) -- 722
+	) -- 722
+	local hipY = by + H * 0.44 -- 725
+	local kneeY = by + H * 0.23 -- 726
+	local shY = by + H * 0.79 -- 727
+	fgDraw:drawSegment( -- 728
+		Vec2(cx - 5, hipY), -- 728
+		Vec2(cx - 7, kneeY), -- 728
+		H * 0.044, -- 728
+		Color(20, 16, 26, 255) -- 728
+	) -- 728
+	fgDraw:drawSegment( -- 729
+		Vec2(cx - 7, kneeY), -- 729
+		Vec2(cx - 8, by + 2), -- 729
+		H * 0.038, -- 729
+		Color(20, 16, 26, 255) -- 729
+	) -- 729
+	fgDraw:drawSegment( -- 730
+		Vec2(cx + 5, hipY), -- 730
+		Vec2(cx + 7, kneeY), -- 730
+		H * 0.046, -- 730
+		Color(28, 22, 36, 255) -- 730
+	) -- 730
+	fgDraw:drawSegment( -- 731
+		Vec2(cx + 7, kneeY), -- 731
+		Vec2(cx + 8, by + 2), -- 731
+		H * 0.04, -- 731
+		Color(28, 22, 36, 255) -- 731
+	) -- 731
+	fgDraw:drawPolygon( -- 733
+		{ -- 733
+			Vec2(cx - sw * 0.68, hipY), -- 734
+			Vec2(cx + sw * 0.68, hipY), -- 735
+			Vec2(cx + sw * 1.12, shY), -- 736
+			Vec2(cx - sw * 1.12, shY) -- 737
+		}, -- 737
+		Color(111, 68, 55, 255), -- 738
+		1.3, -- 738
+		Color(143, 101, 66, 220) -- 738
+	) -- 738
+	fgDraw:drawPolygon( -- 739
+		{ -- 739
+			Vec2(cx - sw * 1.26, shY - 6), -- 740
+			Vec2(cx + sw * 1.26, shY - 6), -- 741
+			Vec2(cx + sw * 0.96, shY + 5), -- 742
+			Vec2(cx - sw * 0.96, shY + 5) -- 743
+		}, -- 743
+		Color(98, 82, 62, 255) -- 744
 	) -- 744
-	fgDraw:drawSegment( -- 745
-		Vec2(cx + 7, kneeY), -- 745
-		Vec2(cx + 8, by + 2), -- 745
-		H * 0.04, -- 745
-		Color(28, 22, 36, 255) -- 745
-	) -- 745
-	fgDraw:drawPolygon( -- 747
-		{ -- 747
-			Vec2(cx - sw * 0.68, hipY), -- 748
-			Vec2(cx + sw * 0.68, hipY), -- 749
-			Vec2(cx + sw * 1.12, shY), -- 750
-			Vec2(cx - sw * 1.12, shY) -- 751
-		}, -- 751
-		Color(111, 68, 55, 255), -- 752
-		1.3, -- 752
-		Color(143, 101, 66, 220) -- 752
-	) -- 752
-	fgDraw:drawPolygon( -- 753
-		{ -- 753
-			Vec2(cx - sw * 1.26, shY - 6), -- 754
-			Vec2(cx + sw * 1.26, shY - 6), -- 755
-			Vec2(cx + sw * 0.96, shY + 5), -- 756
-			Vec2(cx - sw * 0.96, shY + 5) -- 757
-		}, -- 757
-		Color(98, 82, 62, 255) -- 758
+	local headR = H * 0.086 -- 746
+	local headY = shY + headR * 1.32 -- 747
+	fgDraw:drawCircle( -- 748
+		Vec2(cx, headY), -- 748
+		headR * 0.82, -- 748
+		Color(187, 142, 103, 255) -- 748
+	) -- 748
+	fgDraw:drawPolygon( -- 749
+		{ -- 749
+			Vec2(cx - headR * 1.65, headY + headR * 0.22), -- 750
+			Vec2(cx + headR * 1.65, headY + headR * 0.22), -- 751
+			Vec2(cx - f * headR * 0.18, headY + headR * 1.22) -- 752
+		}, -- 752
+		Color(136, 105, 65, 255), -- 753
+		1.1, -- 753
+		Color(177, 145, 91, 220) -- 753
+	) -- 753
+	local gunX = cx + f * H * 0.34 -- 755
+	local gunY = by + H * 0.69 -- 756
+	fgDraw:drawSegment( -- 757
+		Vec2(cx - f * 6, gunY - 2), -- 757
+		Vec2(gunX, gunY), -- 757
+		2.8, -- 757
+		Color(118, 87, 61, 255) -- 757
+	) -- 757
+	self:drawEnemyArchetypeGear( -- 758
+		fgDraw, -- 758
+		fgGlow, -- 758
+		assets, -- 758
+		e, -- 758
+		index, -- 758
+		cx, -- 758
+		by, -- 758
+		H, -- 758
+		f, -- 758
+		cam, -- 758
+		enemyLayer + 1 -- 758
 	) -- 758
-	local headR = H * 0.086 -- 760
-	local headY = shY + headR * 1.32 -- 761
-	fgDraw:drawCircle( -- 762
-		Vec2(cx, headY), -- 762
-		headR * 0.82, -- 762
-		Color(187, 142, 103, 255) -- 762
-	) -- 762
-	fgDraw:drawPolygon( -- 763
-		{ -- 763
-			Vec2(cx - headR * 1.65, headY + headR * 0.22), -- 764
-			Vec2(cx + headR * 1.65, headY + headR * 0.22), -- 765
-			Vec2(cx - f * headR * 0.18, headY + headR * 1.22) -- 766
-		}, -- 766
-		Color(136, 105, 65, 255), -- 767
-		1.1, -- 767
-		Color(177, 145, 91, 220) -- 767
-	) -- 767
-	local gunX = cx + f * H * 0.34 -- 769
-	local gunY = by + H * 0.69 -- 770
-	fgDraw:drawSegment( -- 771
-		Vec2(cx - f * 6, gunY - 2), -- 771
-		Vec2(gunX, gunY), -- 771
-		2.8, -- 771
-		Color(118, 87, 61, 255) -- 771
-	) -- 771
-	self:drawEnemyArchetypeGear( -- 772
-		fgDraw, -- 772
-		fgGlow, -- 772
-		assets, -- 772
-		e, -- 772
-		index, -- 772
-		cx, -- 772
-		by, -- 772
-		H, -- 772
-		f, -- 772
-		cam, -- 772
-		enemyLayer + 1 -- 772
-	) -- 772
-	if e.warnT > 0 then -- 772
-		self:drawEnemyWarning( -- 774
-			fgGlow, -- 774
-			e, -- 774
-			p, -- 774
-			cam, -- 774
-			f -- 774
-		) -- 774
-	end -- 774
+	if e.warnT > 0 then -- 758
+		self:drawEnemyWarning( -- 760
+			fgGlow, -- 760
+			e, -- 760
+			p, -- 760
+			cam, -- 760
+			f -- 760
+		) -- 760
+	end -- 760
 end -- 629
-function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 779
-	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 779
-		local shX = cx + f * cam:len(13) -- 793
-		local cracked = (e.shieldHp or 2) <= 1 -- 794
-		if not assets:tryPlace( -- 794
-			"fe_gear_rattan_shield", -- 795
-			"enemy_shield_" .. tostring(index), -- 795
-			shX, -- 795
-			by + H * 0.44, -- 795
-			cam:len(22), -- 795
-			H * 0.64, -- 795
-			{ -- 795
-				facing = f, -- 796
-				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 797
-				layer = layer -- 798
-			} -- 798
-		) then -- 798
-			local shW = math.max( -- 800
-				5, -- 800
-				cam:len(8) -- 800
-			) -- 800
-			fgDraw:drawRect( -- 801
-				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 801
-				Color(96, 66, 42, 250), -- 801
-				1.3, -- 801
-				Color(168, 174, 180, 230) -- 801
-			) -- 801
-		end -- 801
-		if cracked then -- 801
-			fgDraw:drawSegment( -- 804
-				Vec2( -- 804
-					shX - cam:len(4), -- 804
-					by + H * 0.3 -- 804
-				), -- 804
-				Vec2( -- 804
-					shX + cam:len(4), -- 804
-					by + H * 0.56 -- 804
-				), -- 804
-				1.4, -- 804
-				Color(24, 18, 16, 235) -- 804
-			) -- 804
-		end -- 804
-	elseif e.kind == "breaker" then -- 804
-		local swing = (e.swingT or 0) > 0 -- 807
-		local handleX0 = cx - f * cam:len(4) -- 808
-		local handleY0 = by + H * 0.44 -- 809
-		local tipX = cx + f * cam:len(swing and 26 or 19) -- 810
-		local tipY = by + H * (swing and 0.46 or 0.78) -- 811
-		fgDraw:drawSegment( -- 812
-			Vec2(handleX0, handleY0), -- 812
-			Vec2(tipX, tipY), -- 812
-			math.max( -- 812
-				2.2, -- 812
-				cam:len(3) -- 812
+function ActorsRenderer.prototype.drawEnemyArchetypeGear(self, fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, layer) -- 765
+	if e.kind == "shield" and (e.shieldHp or 0) > 0 then -- 765
+		local shX = cx + f * cam:len(13) -- 779
+		local cracked = (e.shieldHp or 2) <= 1 -- 780
+		if not assets:tryPlace( -- 780
+			"fe_gear_rattan_shield", -- 781
+			"enemy_shield_" .. tostring(index), -- 781
+			shX, -- 781
+			by + H * 0.44, -- 781
+			cam:len(22), -- 781
+			H * 0.64, -- 781
+			{ -- 781
+				facing = f, -- 782
+				color = cracked and Color(224, 178, 146, 255) or Color(255, 255, 255, 255), -- 783
+				layer = layer -- 784
+			} -- 784
+		) then -- 784
+			local shW = math.max( -- 786
+				5, -- 786
+				cam:len(8) -- 786
+			) -- 786
+			fgDraw:drawRect( -- 787
+				Rect(shX - shW * 0.5, by + H * 0.08, shW, H * 0.72), -- 787
+				Color(96, 66, 42, 250), -- 787
+				1.3, -- 787
+				Color(168, 174, 180, 230) -- 787
+			) -- 787
+		end -- 787
+		if cracked then -- 787
+			fgDraw:drawSegment( -- 790
+				Vec2( -- 790
+					shX - cam:len(4), -- 790
+					by + H * 0.3 -- 790
+				), -- 790
+				Vec2( -- 790
+					shX + cam:len(4), -- 790
+					by + H * 0.56 -- 790
+				), -- 790
+				1.4, -- 790
+				Color(24, 18, 16, 235) -- 790
+			) -- 790
+		end -- 790
+	elseif e.kind == "breaker" then -- 790
+		local swing = (e.swingT or 0) > 0 -- 793
+		local handleX0 = cx - f * cam:len(4) -- 794
+		local handleY0 = by + H * 0.44 -- 795
+		local tipX = cx + f * cam:len(swing and 26 or 19) -- 796
+		local tipY = by + H * (swing and 0.46 or 0.78) -- 797
+		fgDraw:drawSegment( -- 798
+			Vec2(handleX0, handleY0), -- 798
+			Vec2(tipX, tipY), -- 798
+			math.max( -- 798
+				2.2, -- 798
+				cam:len(3) -- 798
+			), -- 798
+			Color(98, 66, 44, 255) -- 798
+		) -- 798
+		fgDraw:drawPolygon( -- 799
+			{ -- 799
+				Vec2( -- 800
+					tipX - f * cam:len(3), -- 800
+					tipY - cam:len(4) -- 800
+				), -- 800
+				Vec2( -- 801
+					tipX + f * cam:len(9), -- 801
+					tipY - cam:len(1) -- 801
+				), -- 801
+				Vec2( -- 802
+					tipX + f * cam:len(7), -- 802
+					tipY + cam:len(9) -- 802
+				), -- 802
+				Vec2( -- 803
+					tipX - f * cam:len(2), -- 803
+					tipY + cam:len(6) -- 803
+				) -- 803
+			}, -- 803
+			Color(148, 154, 162, 250), -- 804
+			1, -- 804
+			Color(224, 228, 232, 220) -- 804
+		) -- 804
+		if swing then -- 804
+			fgGlow:drawArc( -- 806
+				Vec2( -- 806
+					cx + f * cam:len(10), -- 806
+					by + H * 0.56 -- 806
+				), -- 806
+				cam:len(18), -- 806
+				f > 0 and -40 or 140, -- 806
+				f > 0 and 50 or 230, -- 806
+				1.8, -- 806
+				toColor(PALETTE.rouge, 195) -- 806
+			) -- 806
+		end -- 806
+	elseif e.kind == "leader" then -- 806
+		local topY = by + H * 1.02 -- 810
+		fgDraw:drawSegment( -- 811
+			Vec2(cx, topY), -- 811
+			Vec2( -- 811
+				cx - f * cam:len(10), -- 811
+				topY + cam:len(9) -- 811
+			), -- 811
+			2.2, -- 811
+			toColor(PALETTE.rouge, 240) -- 811
+		) -- 811
+		fgDraw:drawDot( -- 812
+			Vec2( -- 812
+				cx - f * cam:len(10), -- 812
+				topY + cam:len(9) -- 812
 			), -- 812
-			Color(98, 66, 44, 255) -- 812
+			2.6, -- 812
+			toColor(PALETTE.crimsonCore, 235) -- 812
 		) -- 812
-		fgDraw:drawPolygon( -- 813
-			{ -- 813
-				Vec2( -- 814
-					tipX - f * cam:len(3), -- 814
-					tipY - cam:len(4) -- 814
-				), -- 814
-				Vec2( -- 815
-					tipX + f * cam:len(9), -- 815
-					tipY - cam:len(1) -- 815
-				), -- 815
-				Vec2( -- 816
-					tipX + f * cam:len(7), -- 816
-					tipY + cam:len(9) -- 816
-				), -- 816
-				Vec2( -- 817
-					tipX - f * cam:len(2), -- 817
-					tipY + cam:len(6) -- 817
-				) -- 817
-			}, -- 817
-			Color(148, 154, 162, 250), -- 818
-			1, -- 818
-			Color(224, 228, 232, 220) -- 818
-		) -- 818
-		if swing then -- 818
-			fgGlow:drawArc( -- 820
-				Vec2( -- 820
-					cx + f * cam:len(10), -- 820
-					by + H * 0.56 -- 820
-				), -- 820
-				cam:len(18), -- 820
-				f > 0 and -40 or 140, -- 820
-				f > 0 and 50 or 230, -- 820
-				1.8, -- 820
-				toColor(PALETTE.rouge, 195) -- 820
-			) -- 820
-		end -- 820
-	elseif e.kind == "leader" then -- 820
-		local topY = by + H * 1.02 -- 824
-		fgDraw:drawSegment( -- 825
-			Vec2(cx, topY), -- 825
-			Vec2( -- 825
-				cx - f * cam:len(10), -- 825
-				topY + cam:len(9) -- 825
-			), -- 825
-			2.2, -- 825
-			toColor(PALETTE.rouge, 240) -- 825
-		) -- 825
-		fgDraw:drawDot( -- 826
-			Vec2( -- 826
-				cx - f * cam:len(10), -- 826
-				topY + cam:len(9) -- 826
-			), -- 826
-			2.6, -- 826
-			toColor(PALETTE.crimsonCore, 235) -- 826
-		) -- 826
+	end -- 812
+end -- 765
+function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 817
+	local s = p.room.scavenger -- 824
+	if s == nil then -- 824
+		return -- 826
 	end -- 826
-end -- 779
-function ActorsRenderer.prototype.drawScavenger(self, fgDraw, fgGlow, assets, p, cam) -- 831
-	local s = p.room.scavenger -- 838
-	if s == nil then -- 838
-		return -- 840
-	end -- 840
-	local cx = cam:sx(p.scavX) -- 842
-	local by = cam:sy(s.y) -- 843
-	local H = cam:len(s.h) -- 844
-	local W = cam:len(26) -- 845
-	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 846
-	local alert = p.scavChase or p.scavSee > 0 -- 849
-	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 850
-	local eyeY = by + H * 0.8 -- 851
-	local coneLen = cam:len(alert and 155 or 115) -- 852
-	fgGlow:drawVertices({ -- 853
-		{ -- 854
-			Vec2(cx + f * 6, eyeY), -- 854
-			toColor(coneCol, alert and 78 or 34) -- 854
-		}, -- 854
-		{ -- 855
-			Vec2(cx + f * coneLen, by + H * 1.05), -- 855
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 855
-		}, -- 855
-		{ -- 856
-			Vec2(cx + f * coneLen, by + 4), -- 856
-			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 856
-		} -- 856
-	}) -- 856
-	local frame = 0 -- 859
-	if p.scavState == "turn" then -- 859
-		frame = 2 -- 861
-	elseif p.scavState == "chase" then -- 861
-		frame = math.floor(self.animTime * 12) % 2 == 0 and 3 or 1 -- 863
-	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 863
-		frame = math.floor(self.animTime * 8) % 2 -- 865
-	end -- 865
-	if assets:tryPlace( -- 865
-		"scavenger", -- 867
-		"actor_scav", -- 867
-		cx, -- 867
-		by, -- 867
-		W, -- 867
-		H, -- 867
-		{facing = f, frame = frame, layer = 3} -- 867
-	) then -- 867
-		return -- 868
-	end -- 868
-	fgDraw:drawEllipse( -- 871
-		Vec2(cx, by + 1), -- 871
-		W * 0.62, -- 871
-		4, -- 871
-		Color(4, 6, 10, 155) -- 871
-	) -- 871
-	local walk = p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" or p.scavState == "chase" -- 872
-	local stride = walk and math.sin(self.animTime * (p.scavState == "chase" and 13 or 7)) * W * 0.36 or 0 -- 873
-	fgDraw:drawSegment( -- 875
-		Vec2(cx - 4, by + H * 0.4), -- 875
-		Vec2(cx - stride, by + 2), -- 875
-		W * 0.16, -- 875
-		Color(32, 30, 28, 255) -- 875
-	) -- 875
-	fgDraw:drawSegment( -- 876
-		Vec2(cx + 4, by + H * 0.4), -- 876
-		Vec2(cx + stride, by + 2), -- 876
-		W * 0.16, -- 876
-		Color(44, 40, 36, 255) -- 876
-	) -- 876
-	fgDraw:drawPolygon( -- 878
-		{ -- 878
-			Vec2(cx - W * 0.45, by + H * 0.25), -- 879
-			Vec2(cx + W * 0.42, by + H * 0.25), -- 880
-			Vec2(cx + f * W * 0.22 + W * 0.32, by + H * 0.78), -- 881
-			Vec2(cx + f * W * 0.22 - W * 0.34, by + H * 0.74) -- 882
-		}, -- 882
-		Color(56, 52, 46, 255), -- 883
-		1.2, -- 883
-		Color(128, 118, 100, 180) -- 883
-	) -- 883
-	local headX = cx + f * 5 -- 885
-	local headY = by + H * 0.88 -- 886
-	fgDraw:drawCircle( -- 887
-		Vec2(headX, headY), -- 887
-		W * 0.3, -- 887
-		Color(42, 38, 34, 255) -- 887
-	) -- 887
-	fgGlow:drawDot( -- 888
-		Vec2(headX + f * 6, headY), -- 888
-		3, -- 888
-		toColor(coneCol, 245) -- 888
-	) -- 888
-	local indY = by + H + 18 -- 891
-	if p.scavChase then -- 891
-		drawDiamond( -- 893
-			fgGlow, -- 893
-			cx, -- 893
-			indY, -- 893
-			9, -- 893
-			12, -- 893
-			toColor(PALETTE.crimson, 240), -- 893
-			1.5, -- 893
-			toColor(PALETTE.crimsonCore) -- 893
-		) -- 893
-	elseif p.scavSee > 0 then -- 893
-		local frac = math.min(1, p.scavSee / 24) -- 895
-		fgGlow:drawArc( -- 896
-			Vec2(cx, indY), -- 896
-			11, -- 896
-			90, -- 896
-			90 - 360 * frac, -- 896
-			2.4, -- 896
-			toColor(PALETTE.crimson, 235) -- 896
-		) -- 896
-		fgGlow:drawDot( -- 897
-			Vec2(cx, indY), -- 897
-			3, -- 897
-			toColor(PALETTE.amber) -- 897
-		) -- 897
-	elseif p.scavState == "turn" or p.scavState == "walk" then -- 897
-		drawDiamond( -- 899
-			fgGlow, -- 899
-			cx, -- 899
-			indY, -- 899
-			6, -- 899
-			8, -- 899
-			toColor(PALETTE.amber, 220) -- 899
-		) -- 899
-	end -- 899
-end -- 831
-function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 904
-	local cx = cam:sx(p.dogX) -- 911
-	local by = cam:sy(0) -- 912
-	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 913
-	local W = cam:len(34) -- 914
-	local H = cam:len(28) -- 915
-	local frame = 0 -- 917
-	if p.dogState == "ear" then -- 917
-		frame = 1 -- 919
-	elseif p.dogState == "sniff" then -- 919
-		frame = 3 -- 921
-	elseif p.dogState == "patrol" or p.dogState == "chase" or p.dogState == "back" then -- 921
-		frame = math.floor(self.animTime * (p.dogState == "chase" and 14 or 8)) % 2 == 0 and 0 or 2 -- 923
-	end -- 923
-	if assets:tryPlace( -- 923
-		"dog", -- 925
-		"actor_dog", -- 925
-		cx, -- 925
-		by, -- 925
-		W, -- 925
-		H, -- 925
-		{facing = f, frame = frame, layer = 3} -- 925
-	) then -- 925
-		return -- 926
-	end -- 926
-	fgDraw:drawEllipse( -- 929
-		Vec2(cx, by + 1), -- 929
-		W * 0.56, -- 929
-		3.5, -- 929
-		Color(4, 8, 10, 155) -- 929
-	) -- 929
-	local running = p.dogState == "patrol" or p.dogState == "chase" or p.dogState == "back" -- 930
-	local gallop = running and math.sin(self.animTime * (p.dogState == "chase" and 18 or 10)) * 9 or 0 -- 931
-	fgDraw:drawSegment( -- 934
-		Vec2(cx - f * W * 0.28, by + H * 0.48), -- 934
-		Vec2(cx - f * W * 0.36 - gallop, by + 2), -- 934
-		2.8, -- 934
-		Color(26, 30, 34, 255) -- 934
-	) -- 934
-	fgDraw:drawSegment( -- 935
-		Vec2(cx + f * W * 0.28, by + H * 0.48), -- 935
-		Vec2(cx + f * W * 0.34 + gallop, by + 2), -- 935
-		2.8, -- 935
-		Color(36, 40, 44, 255) -- 935
-	) -- 935
-	fgDraw:drawPolygon( -- 937
-		{ -- 937
-			Vec2(cx - W * 0.42, by + H * 0.36), -- 938
-			Vec2(cx + W * 0.38, by + H * 0.42), -- 939
-			Vec2(cx + W * 0.34, by + H * 0.78), -- 940
-			Vec2(cx - W * 0.38, by + H * 0.72) -- 941
-		}, -- 941
-		Color(38, 42, 48, 255), -- 942
-		1.2, -- 942
-		Color(102, 118, 126, 175) -- 942
-	) -- 942
-	local hx = cx + f * W * 0.42 -- 943
-	local hy = by + H * 0.84 -- 944
-	fgDraw:drawPolygon( -- 945
-		{ -- 945
-			Vec2(hx - f * 8, hy - 6), -- 946
-			Vec2(hx + f * 12, hy - 2), -- 947
-			Vec2(hx + f * 4, hy + 8), -- 948
-			Vec2(hx - f * 6, hy + 14) -- 949
-		}, -- 949
-		Color(44, 48, 54, 255) -- 950
-	) -- 950
-	local alert = p.dogState == "ear" or p.dogState == "chase" -- 952
-	local eyeCol = alert and PALETTE.crimson or PALETTE.amber -- 953
-	fgGlow:drawDot( -- 954
-		Vec2(hx + f * 4, hy + 2), -- 954
-		2.8, -- 954
-		toColor(eyeCol, 250) -- 954
-	) -- 954
-	fillRadialGlow( -- 955
-		fgGlow, -- 955
-		hx + f * 4, -- 955
-		hy + 2, -- 955
-		16, -- 955
-		16, -- 955
-		toColor(eyeCol, alert and 135 or 70), -- 955
-		Color(eyeCol.r, eyeCol.g, eyeCol.b, 0), -- 955
-		12 -- 955
-	) -- 955
-	if alert then -- 955
-		local r = 12 + self.animTime * 42 % 24 -- 958
-		fgGlow:drawArc( -- 959
-			Vec2(hx, hy + 12), -- 959
-			r, -- 959
-			35, -- 959
-			145, -- 959
-			1.8, -- 959
-			toColor(PALETTE.crimson, 210 * (1 - r / 38)) -- 959
-		) -- 959
-	end -- 959
-end -- 904
-return ____exports -- 904
+	local cx = cam:sx(p.scavX) -- 828
+	local by = cam:sy(s.y) -- 829
+	local H = cam:len(s.h) -- 830
+	local W = cam:len(26) -- 831
+	local f = p.scavState == "chase" and (p.player.x >= p.scavX and 1 or -1) or p.scavDir -- 832
+	local alert = p.scavChase or p.scavSee > 0 -- 835
+	local coneCol = alert and PALETTE.crimson or PALETTE.amber -- 836
+	local eyeY = by + H * 0.8 -- 837
+	local coneLen = cam:len(alert and 155 or 115) -- 838
+	fgGlow:drawVertices({ -- 839
+		{ -- 840
+			Vec2(cx + f * 6, eyeY), -- 840
+			toColor(coneCol, alert and 78 or 34) -- 840
+		}, -- 840
+		{ -- 841
+			Vec2(cx + f * coneLen, by + H * 1.05), -- 841
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 841
+		}, -- 841
+		{ -- 842
+			Vec2(cx + f * coneLen, by + 4), -- 842
+			Color(coneCol.r, coneCol.g, coneCol.b, 0) -- 842
+		} -- 842
+	}) -- 842
+	local frame = 0 -- 845
+	if p.scavState == "turn" then -- 845
+		frame = 2 -- 847
+	elseif p.scavState == "chase" then -- 847
+		frame = math.floor(self.animTime * 12) % 2 == 0 and 3 or 1 -- 849
+	elseif p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" then -- 849
+		frame = math.floor(self.animTime * 8) % 2 -- 851
+	end -- 851
+	if assets:tryPlace( -- 851
+		"scavenger", -- 853
+		"actor_scav", -- 853
+		cx, -- 853
+		by, -- 853
+		W, -- 853
+		H, -- 853
+		{facing = f, frame = frame, layer = 3} -- 853
+	) then -- 853
+		return -- 854
+	end -- 854
+	fgDraw:drawEllipse( -- 857
+		Vec2(cx, by + 1), -- 857
+		W * 0.62, -- 857
+		4, -- 857
+		Color(4, 6, 10, 155) -- 857
+	) -- 857
+	local walk = p.scavState == "patrol" or p.scavState == "walk" or p.scavState == "back" or p.scavState == "chase" -- 858
+	local stride = walk and math.sin(self.animTime * (p.scavState == "chase" and 13 or 7)) * W * 0.36 or 0 -- 859
+	fgDraw:drawSegment( -- 861
+		Vec2(cx - 4, by + H * 0.4), -- 861
+		Vec2(cx - stride, by + 2), -- 861
+		W * 0.16, -- 861
+		Color(32, 30, 28, 255) -- 861
+	) -- 861
+	fgDraw:drawSegment( -- 862
+		Vec2(cx + 4, by + H * 0.4), -- 862
+		Vec2(cx + stride, by + 2), -- 862
+		W * 0.16, -- 862
+		Color(44, 40, 36, 255) -- 862
+	) -- 862
+	fgDraw:drawPolygon( -- 864
+		{ -- 864
+			Vec2(cx - W * 0.45, by + H * 0.25), -- 865
+			Vec2(cx + W * 0.42, by + H * 0.25), -- 866
+			Vec2(cx + f * W * 0.22 + W * 0.32, by + H * 0.78), -- 867
+			Vec2(cx + f * W * 0.22 - W * 0.34, by + H * 0.74) -- 868
+		}, -- 868
+		Color(56, 52, 46, 255), -- 869
+		1.2, -- 869
+		Color(128, 118, 100, 180) -- 869
+	) -- 869
+	local headX = cx + f * 5 -- 871
+	local headY = by + H * 0.88 -- 872
+	fgDraw:drawCircle( -- 873
+		Vec2(headX, headY), -- 873
+		W * 0.3, -- 873
+		Color(42, 38, 34, 255) -- 873
+	) -- 873
+	fgGlow:drawDot( -- 874
+		Vec2(headX + f * 6, headY), -- 874
+		3, -- 874
+		toColor(coneCol, 245) -- 874
+	) -- 874
+	local indY = by + H + 18 -- 877
+	if p.scavChase then -- 877
+		drawDiamond( -- 879
+			fgGlow, -- 879
+			cx, -- 879
+			indY, -- 879
+			9, -- 879
+			12, -- 879
+			toColor(PALETTE.crimson, 240), -- 879
+			1.5, -- 879
+			toColor(PALETTE.crimsonCore) -- 879
+		) -- 879
+	elseif p.scavSee > 0 then -- 879
+		local frac = math.min(1, p.scavSee / 24) -- 881
+		fgGlow:drawArc( -- 882
+			Vec2(cx, indY), -- 882
+			11, -- 882
+			90, -- 882
+			90 - 360 * frac, -- 882
+			2.4, -- 882
+			toColor(PALETTE.crimson, 235) -- 882
+		) -- 882
+		fgGlow:drawDot( -- 883
+			Vec2(cx, indY), -- 883
+			3, -- 883
+			toColor(PALETTE.amber) -- 883
+		) -- 883
+	elseif p.scavState == "turn" or p.scavState == "walk" then -- 883
+		drawDiamond( -- 885
+			fgGlow, -- 885
+			cx, -- 885
+			indY, -- 885
+			6, -- 885
+			8, -- 885
+			toColor(PALETTE.amber, 220) -- 885
+		) -- 885
+	end -- 885
+end -- 817
+function ActorsRenderer.prototype.drawDog(self, fgDraw, fgGlow, assets, p, cam) -- 890
+	local cx = cam:sx(p.dogX) -- 897
+	local by = cam:sy(0) -- 898
+	local f = p.dogState == "chase" and (p.player.x >= p.dogX and 1 or -1) or p.dogDir -- 899
+	local W = cam:len(34) -- 900
+	local H = cam:len(28) -- 901
+	local frame = 0 -- 903
+	if p.dogState == "ear" then -- 903
+		frame = 1 -- 905
+	elseif p.dogState == "sniff" then -- 905
+		frame = 3 -- 907
+	elseif p.dogState == "patrol" or p.dogState == "chase" or p.dogState == "back" then -- 907
+		frame = math.floor(self.animTime * (p.dogState == "chase" and 14 or 8)) % 2 == 0 and 0 or 2 -- 909
+	end -- 909
+	if assets:tryPlace( -- 909
+		"dog", -- 911
+		"actor_dog", -- 911
+		cx, -- 911
+		by, -- 911
+		W, -- 911
+		H, -- 911
+		{facing = f, frame = frame, layer = 3} -- 911
+	) then -- 911
+		return -- 912
+	end -- 912
+	fgDraw:drawEllipse( -- 915
+		Vec2(cx, by + 1), -- 915
+		W * 0.56, -- 915
+		3.5, -- 915
+		Color(4, 8, 10, 155) -- 915
+	) -- 915
+	local running = p.dogState == "patrol" or p.dogState == "chase" or p.dogState == "back" -- 916
+	local gallop = running and math.sin(self.animTime * (p.dogState == "chase" and 18 or 10)) * 9 or 0 -- 917
+	fgDraw:drawSegment( -- 920
+		Vec2(cx - f * W * 0.28, by + H * 0.48), -- 920
+		Vec2(cx - f * W * 0.36 - gallop, by + 2), -- 920
+		2.8, -- 920
+		Color(26, 30, 34, 255) -- 920
+	) -- 920
+	fgDraw:drawSegment( -- 921
+		Vec2(cx + f * W * 0.28, by + H * 0.48), -- 921
+		Vec2(cx + f * W * 0.34 + gallop, by + 2), -- 921
+		2.8, -- 921
+		Color(36, 40, 44, 255) -- 921
+	) -- 921
+	fgDraw:drawPolygon( -- 923
+		{ -- 923
+			Vec2(cx - W * 0.42, by + H * 0.36), -- 924
+			Vec2(cx + W * 0.38, by + H * 0.42), -- 925
+			Vec2(cx + W * 0.34, by + H * 0.78), -- 926
+			Vec2(cx - W * 0.38, by + H * 0.72) -- 927
+		}, -- 927
+		Color(38, 42, 48, 255), -- 928
+		1.2, -- 928
+		Color(102, 118, 126, 175) -- 928
+	) -- 928
+	local hx = cx + f * W * 0.42 -- 929
+	local hy = by + H * 0.84 -- 930
+	fgDraw:drawPolygon( -- 931
+		{ -- 931
+			Vec2(hx - f * 8, hy - 6), -- 932
+			Vec2(hx + f * 12, hy - 2), -- 933
+			Vec2(hx + f * 4, hy + 8), -- 934
+			Vec2(hx - f * 6, hy + 14) -- 935
+		}, -- 935
+		Color(44, 48, 54, 255) -- 936
+	) -- 936
+	local alert = p.dogState == "ear" or p.dogState == "chase" -- 938
+	local eyeCol = alert and PALETTE.crimson or PALETTE.amber -- 939
+	fgGlow:drawDot( -- 940
+		Vec2(hx + f * 4, hy + 2), -- 940
+		2.8, -- 940
+		toColor(eyeCol, 250) -- 940
+	) -- 940
+	fillRadialGlow( -- 941
+		fgGlow, -- 941
+		hx + f * 4, -- 941
+		hy + 2, -- 941
+		16, -- 941
+		16, -- 941
+		toColor(eyeCol, alert and 135 or 70), -- 941
+		Color(eyeCol.r, eyeCol.g, eyeCol.b, 0), -- 941
+		12 -- 941
+	) -- 941
+	if alert then -- 941
+		local r = 12 + self.animTime * 42 % 24 -- 944
+		fgGlow:drawArc( -- 945
+			Vec2(hx, hy + 12), -- 945
+			r, -- 945
+			35, -- 945
+			145, -- 945
+			1.8, -- 945
+			toColor(PALETTE.crimson, 210 * (1 - r / 38)) -- 945
+		) -- 945
+	end -- 945
+end -- 890
+return ____exports -- 890

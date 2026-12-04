@@ -679,43 +679,29 @@ export class ActorsRenderer {
 
         const enemyLayer = p.room.depth === undefined ? 3 : depthOrder(depth, 3);
 
-        // 敌人改用主角同一套 HD 像素骨架（actors-enemy-hd，暖褐配色），
-        // 盾、斧、朱缨仍由 drawEnemyArchetypeGear 叠加，保持单位辨识度。
+        // 敌人同样使用 sprites.clip 的 63px 原始像素帧；盾、斧、朱缨仍由
+        // drawEnemyArchetypeGear 叠加。倒地用专门的趴卧帧，朝向沿用死亡前最后一帧。
+        let slot: AssetSlotKey = "enemy_idle";
         if (!e.alive) {
-            // 倒地：预制的趴卧帧，身体下缘直接贴地；朝向沿用死亡前最后一帧。
-            if (assets.tryPlace("enemy_hd_down", "actor_enemy_" + index, cx, by, W, H * 0.27, {
-                facing: f, opacity: 0.9, layer: enemyLayer, color: Color(214, 204, 192, 255),
-            })) {
-                fgDraw.drawEllipse(Vec2(cx, by + 1), W * 0.9, 3.4, Color(12, 11, 13, 150));
-                return;
-            }
-        } else {
-            const lastX = this.enemyLastX[index];
-            const moving = lastX !== undefined && Math.abs(e.x - lastX) > 0.45;
-            this.enemyLastX[index] = e.x;
-            let slot: AssetSlotKey = "enemy_hd_idle";
-            let frame = 0;
-            if (e.hitT > 0) {
-                slot = "enemy_hd_hit";
-            } else if (e.warnT > 0 && (e.kind === "gunner" || e.kind === "leader" || e.kind === undefined)) {
-                slot = "enemy_hd_fire";
-            } else if (moving) {
-                slot = "enemy_hd_run";
-                frame = Math.floor(this.animTime * 9) % 2;
-            }
-            const tint = e.kind === "leader"
-                ? Color(255, 226, 214, 255)
-                : (e.kind === "shield" ? Color(240, 234, 226, 255) : Color(255, 255, 255, 255));
-            if (assets.tryPlace(slot, "actor_enemy_" + index, cx, by, W, H, {
-                facing: f, frame, layer: enemyLayer, color: tint,
-            })) {
-                fgDraw.drawEllipse(Vec2(cx, by + 1), W * 0.58, 3.8, Color(12, 11, 13, 145));
+            slot = "enemy_down";
+        } else if (e.hitT > 0) {
+            slot = "enemy_hit";
+        } else if (e.warnT > 0) {
+            slot = "enemy_aim";
+        }
+        const height = e.alive ? H : H * 0.24;
+        if (assets.tryPlace(slot, "actor_enemy_" + index, cx, by, W, height, {
+            facing: f, opacity: e.alive ? 1 : 0.78, layer: enemyLayer,
+        })) {
+            fgDraw.drawEllipse(Vec2(cx, by + 1), W * (e.alive ? 0.58 : 0.72), 3.8,
+                Color(12, 11, 13, e.alive ? 145 : 140));
+            if (e.alive) {
                 this.drawEnemyArchetypeGear(fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, enemyLayer + 1);
                 if (e.warnT > 0) {
                     this.drawEnemyWarning(fgGlow, e, p, cam, f);
                 }
-                return;
             }
+            return;
         }
 
         if (!e.alive) {

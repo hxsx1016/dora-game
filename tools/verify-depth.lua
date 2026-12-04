@@ -309,7 +309,7 @@ do
     for key, sprite in pairs(frontend.worldArt.visibleLastFrame) do
         if key:match("^depth_solid_152_[^:]+:assets/art/sprites%.clip|cover_wood$") then cabinet = sprite end
     end
-    local actor = frontend.worldArt.visibleLastFrame["actor_soldier:assets/art/actors-hd.clip|soldier_idle"]
+    local actor = frontend.worldArt.visibleLastFrame["actor_soldier:assets/art/sprites.clip|soldier_idle"]
     check("actual cabinet sprite is sorted, darkened and faded",
         cabinet and actor and cabinet.order > actor.order and near(cabinet.opacity, obscuredOpacity) and cabinet.color.r < 190)
     play.player.x = 320
@@ -322,7 +322,7 @@ do
     local nearPost = frontend.worldArt.visibleLastFrame["depth_solid_648_-44:assets/art/sprites.clip|wall"]
     local farPost = frontend.worldArt.visibleLastFrame["depth_solid_648_20:assets/art/sprites.clip|wall"]
     local sill = frontend.worldArt.visibleLastFrame["gate_sill_648:assets/art/sprites.clip|slab"]
-    actor = frontend.worldArt.visibleLastFrame["actor_soldier:assets/art/actors-hd.clip|soldier_idle"]
+    actor = frontend.worldArt.visibleLastFrame["actor_soldier:assets/art/sprites.clip|soldier_idle"]
     check("door passage draws the actor between the posts",
         nearPost and farPost and actor and sill and nearPost.order > actor.order and actor.order > farPost.order and
         near(nearPost.opacity, obscuredOpacity) and near(farPost.opacity, 1))
