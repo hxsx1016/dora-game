@@ -385,6 +385,7 @@ jobs:
             "runtime\Script\Lib\lualib_bundle.lua",
             "runtime\Script\watch\target.lua",
             "runtime\Script\watch\targets\windows\index.lua",
+            "runtime\Script\watch\input\input_seq.lua",
             "runtime\Script\watch\input\kbm_core.lua",
             "runtime\assets\art\title.png",
             "runtime\assets\art\brand\game_logo_h.png",
@@ -418,6 +419,8 @@ jobs:
             "runtime\Script\watch\input\aim_assist.lua",
             "runtime\Script\watch\input\touch_core.lua",
             "runtime\Script\watch\input\gamepad_core.lua",
+            "runtime\Script\watch\input\tri_mode_arbiter.lua",
+            "runtime\Script\watch\input\tri_mode_driver.lua",
             "runtime\Script\watch\targets\android",
             "runtime\Script\watch\targets\handheld",
             "runtime\Script\watch\targets\web"

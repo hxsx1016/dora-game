@@ -201,9 +201,11 @@ if not runningInDora then
 		function n:onTapBegan() end
 		function n:onTapMoved() end
 		function n:onTapEnded() end
+		function n:onTapCancelled() end
 		function n:onCleanup() end
 		function n:onKeyDown() end
 		function n:onKeyUp() end
+		function n:onMouseMove() end
 		function n:onMouseWheel() end
 		function n:onButtonDown() end
 		function n:onButtonUp() end
@@ -404,6 +406,9 @@ if not runningInDora then
 		Touch = {},
 		Mouse = {
 			position = makeVec2(0, 0),
+			leftButtonPressed = false,
+			rightButtonPressed = false,
+			middleButtonPressed = false,
 			isLeftButtonPressed = function() return false end,
 			isRightButtonPressed = function() return false end,
 			isMiddleButtonPressed = function() return false end,
@@ -471,6 +476,8 @@ if expectedTarget == "android" then
 	assert(feHook.getTouchController() ~= nil, "FAIL boot smoke: android missing TouchControls")
 	assert(feHook.getTouchRouter() ~= nil, "FAIL boot smoke: android missing TouchRouter")
 	assert(feHook.getGamepad() ~= nil, "FAIL boot smoke: android universal APK missing GamepadRouter")
+	local inputHook = package.loaded["watch.input"]
+	assert(inputHook ~= nil and inputHook:getKbmPoller() ~= nil, "FAIL boot smoke: android universal APK missing KbmPoller")
 elseif expectedTarget == "handheld" then
 	assert(feHook.getTouchController() ~= nil, "FAIL boot smoke: handheld missing TouchControls")
 	assert(feHook.getTouchRouter() ~= nil, "FAIL boot smoke: handheld missing TouchRouter")

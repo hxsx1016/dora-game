@@ -222,7 +222,7 @@ jobs:
             echo "Repository signing secrets unavailable in this context; using ephemeral debug keystore."
           fi
 
-      - name: Build & Sign Android Universal APK (touch + gamepad)
+      - name: Build & Sign Android Universal APK (touch + kbm + gamepad)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -335,6 +335,10 @@ jobs:
                   "assets/Script/watch/platform_mobile.lua",
                   "assets/Script/watch/controls_config.lua",
                   "assets/Script/watch/input.lua",
+                  "assets/Script/watch/input/input_seq.lua",
+                  "assets/Script/watch/input/tri_mode_arbiter.lua",
+                  "assets/Script/watch/input/tri_mode_driver.lua",
+                  "assets/Script/watch/input/kbm_core.lua",
                   "assets/Script/watch/input/aim_assist.lua",
                   "assets/Script/watch/input/gamepad_core.lua",
                   "assets/Script/watch/input/touch_core.lua",
@@ -355,7 +359,6 @@ jobs:
               forbidden = (
                   "assets/www/index.html",
                   "assets/Audio/GeneralUserGS.sf3",
-                  "assets/Script/watch/input/kbm_core.lua",
                   "assets/Script/watch/targets/windows/index.lua",
                   "assets/Script/watch/targets/handheld/index.lua",
                   "assets/Script/watch/targets/web/index.lua",
@@ -371,7 +374,7 @@ jobs:
                   assert not n.endswith("libgodot_android.so") and not n.endswith("libgojni.so"), f"Bloated lib present: {n}"
                   if n.endswith(".so"):
                       assert z.getinfo(n).compress_type == zipfile.ZIP_STORED, f"Native lib not STORED: {n}"
-          print("[android-universal] APK internal structure, touch+gamepad support, dual ABI & uncompressed .so check PASSED.")
+          print("[android-universal] APK internal structure, touch+kbm+gamepad support, dual ABI & uncompressed .so check PASSED.")
           PY
 
       - name: Cleanup keystore file
