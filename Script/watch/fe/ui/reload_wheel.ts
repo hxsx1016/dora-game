@@ -270,6 +270,8 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
     private readonly cellStep = 66;
     private readonly hitRadius = 25;
     private resetBox: Rect.Type = Rect(0, 0, 0, 0);
+    private cancelBox: Rect.Type = Rect(0, 0, 0, 0);
+    private ammoBox: Rect.Type = Rect(0, 0, 0, 0);
     private lastUiPtrX = 0;
     private lastUiPtrY = 0;
 
@@ -297,6 +299,18 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             x: this.panelCx + (spec.col - 1) * this.cellStep,
             y: (this.panelCy - 6) + (spec.row - 1) * this.cellStep,
         };
+    }
+
+    getResetBox(): Rect.Type {
+        return this.resetBox;
+    }
+
+    getCancelBox(): Rect.Type {
+        return this.cancelBox;
+    }
+
+    getAmmoBox(): Rect.Type {
+        return this.ammoBox;
     }
 
     getClockReadings(): ReloadClockReadings {
@@ -375,6 +389,17 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
         const maxCy = Math.max(minCy, ctx.uiH - this.panelH * 0.5 - 66 - safe.top);
         this.panelCy = Math.max(minCy, Math.min(maxCy, ctx.uiH * 0.52));
         this.resetBox = Rect(this.panelCx + 56, this.panelCy + this.panelH * 0.5 - 45, 72, 26);
+
+        const x0 = this.panelCx - this.panelW * 0.5;
+        const barY = Math.max(safe.bottom + 8, this.panelCy - this.panelH * 0.5 - 42);
+        const barH = 34;
+        if (ctx.p.canUseAmmoPack()) {
+            this.cancelBox = Rect(x0, barY, 106, barH);
+            this.ammoBox = Rect(x0 + 116, barY, this.panelW - 116, barH);
+        } else {
+            this.cancelBox = Rect(this.panelCx - 66, barY, 132, barH);
+            this.ammoBox = Rect(0, 0, 0, 0);
+        }
     }
 
     update(ctx: FePluginContext): void {
@@ -586,11 +611,27 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
 
         const lastNode = activePath[activePath.length - 1];
         const useTouchHit = touchMode || ctx.input.uiHeld || ctx.input.uiPressed;
-        const activeHitR = useTouchHit ? 38 : this.hitRadius;
+        // 触屏命中半径严格小于 cellStep/2（30 < 33），避免相邻节点重叠抢点
+        const activeHitR = useTouchHit ? 30 : this.hitRadius;
         const hitNode = inside ? this.hitTestNode(ptrX, ptrY, activeHitR) : -1;
 
+        // 0. 点击「收起」主动取消换弹盘，或点击「备用弹包」立刻满膛收盘
+        const ptrPt = Vec2(ptrX, ptrY);
+        if (leftPressed && inside && this.ammoBox.width > 0 && this.ammoBox.containsPoint(ptrPt)) {
+            this.dragging = false;
+            this.dragAdvanced = false;
+            this.submitIntent(ctx.p, { kind: "reloadUseAmmo" });
+            return;
+        }
+        if (leftPressed && inside && this.cancelBox.width > 0 && this.cancelBox.containsPoint(ptrPt)) {
+            this.dragging = false;
+            this.dragAdvanced = false;
+            this.submitIntent(ctx.p, { kind: "reloadCancel" });
+            return;
+        }
+
         // 1. 右键或点击「重画」按钮主动清空重画（不重计倒计时）
-        const hitResetBtn = inside && (touchMode || activePath.length > 1) && this.resetBox.containsPoint(Vec2(ptrX, ptrY));
+        const hitResetBtn = inside && (touchMode || activePath.length > 1) && this.resetBox.containsPoint(ptrPt);
         if ((rightPressed || (leftPressed && hitResetBtn)) && activePath.length > 1) {
             this.dragging = false;
             this.dragAdvanced = false;
@@ -618,11 +659,15 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             }
         } else if (this.dragging && leftHeld) {
             if (hitNode >= 0 && hitNode !== lastNode) {
+                const prevNode = activePath.length >= 2 ? activePath[activePath.length - 2] : -1;
                 if (activePath.indexOf(hitNode) < 0 && isAdjacentNode(lastNode, hitNode)) {
                     this.dragAdvanced = true;
                     this.commitNodeStep(ctx, hitNode, activePath);
+                } else if (useTouchHit && hitNode === prevNode) {
+                    // 触屏指腹轻抖掠回刚离开的上一节点时不误清路径
+                    return;
                 } else {
-                    // 仅当拖入已访问旧节点（且不是刚离开的当前末点）或非法跳格点时判无效重画
+                    // 拖入更早旧节点或非法跳格点时判无效重画
                     this.dragging = false;
                     this.dragAdvanced = false;
                     this.triggerInvalidReset(ctx, activePath, true);
@@ -746,16 +791,20 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
 
     private hitTestNode(uiX: number, uiY: number, hitR: number = this.hitRadius): number {
         const r2 = hitR * hitR;
+        let bestIdx = -1;
+        let bestD2 = r2 + 1;
         let i = 0;
         for (i = 0; i < RELOAD_GRID.length; i++) {
             const pos = this.getNodeUiPos(i);
             const dx = uiX - pos.x;
             const dy = uiY - pos.y;
-            if (dx * dx + dy * dy <= r2) {
-                return i;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= r2 && d2 < bestD2) {
+                bestD2 = d2;
+                bestIdx = i;
             }
         }
-        return -1;
+        return bestIdx;
     }
 
     private ingestAppliedEffects(ctx: FePluginContext): void {
@@ -1068,6 +1117,54 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
                 0.82 * appear,
                 0,
             );
+        }
+
+        // 9. 盘底操作条：始终允许「收起」取消换弹盘；持有备用弹包时直出「弹包秒装」解除触控死锁
+        if (active && this.cancelBox.width > 0) {
+            const cb = Rect(this.cancelBox.x + shakeX, this.cancelBox.y, this.cancelBox.width, this.cancelBox.height);
+            uiDraw.drawRoundedRect(
+                cb,
+                6,
+                toColor(PALETTE.inkWash, 212 * appear),
+                1.0,
+                toColor(PALETTE.silkDim, 185 * appear),
+            );
+            ctx.texts.put(
+                "xs",
+                "收起盘面",
+                cb.x + cb.width * 0.5,
+                cb.y + cb.height * 0.5,
+                toColor(PALETTE.textMid),
+                0.5,
+                0.5,
+                TextAlign.Center,
+                1.0,
+                0.94 * appear,
+                0.06,
+            );
+            if (this.ammoBox.width > 0 && ctx.p.canUseAmmoPack()) {
+                const ab = Rect(this.ammoBox.x + shakeX, this.ammoBox.y, this.ammoBox.width, this.ammoBox.height);
+                uiDraw.drawRoundedRect(
+                    ab,
+                    6,
+                    toColor(PALETTE.rougeSoft, 224 * appear),
+                    1.2,
+                    toColor(PALETTE.amberCore, 235 * appear),
+                );
+                ctx.texts.put(
+                    "xs",
+                    "备用弹包 ×" + ctx.p.run.inventory.ammo,
+                    ab.x + ab.width * 0.5,
+                    ab.y + ab.height * 0.5,
+                    toColor(PALETTE.amberCore),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    1.0,
+                    0.98 * appear,
+                    0.06,
+                );
+            }
         }
 
         return active;

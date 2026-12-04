@@ -115,8 +115,10 @@ check("stick moves right without false shot", input.moveX == 1 and input.moveY =
 
 router:injectTouch("began", 2, 860, 260, false)
 input:update()
-check("second finger shoots while stick stays right", input.moveX == 1 and input.fire.pressed and input.mx > 500)
+check("second finger aims on touch-down without premature blind shot", input.moveX == 1 and not input.fire.pressed and input.mx > 500)
 router:injectTouch("ended", 2, 860, 260, false)
+input:update()
+check("second finger shoots on release while stick stays right", input.moveX == 1 and input.fire.pressed and input.mx > 500)
 router:injectTouch("ended", 1, 208, 195, false)
 input:update()
 check("releasing fingers zeroes stick", input.moveX == 0 and input.moveY == 0)
@@ -312,7 +314,7 @@ router:injectTouch("ended", 17, n8.x, n8.y, false)
 input:update()
 check("touch pattern swipe 0->4->8 solves echo reload", (not pEsc.reloadOpen) and pEsc.reloadPendingEffect == "echo")
 
--- 6. 选章页触控防误触：首点未选驿站仅预览，二次点击才跳转
+-- 6. 选章页触控松手确认 + 防误触：按下不误跳，首点松手预看，二次松手才跳转
 fe.screen = "chapters"
 fe.menus:openChapters()
 syncTouch("chapters", nil, 1)
@@ -324,16 +326,155 @@ local st2x = (marginX + 34) + 2 * stepX
 local st2y = 210
 router:injectTouch("began", 18, st2x, st2y, false)
 input:update()
-local act1 = fe:renderMenu(1 / 60, input, W, H)
+local act1Down = fe:renderMenu(1 / 60, input, W, H)
 router:injectTouch("ended", 18, st2x, st2y, false)
 input:update()
-check("first touch on unselected chapter previews without jumping", act1.type == "none" and fe.menus.chapterSelected == 2)
+local act1 = fe:renderMenu(1 / 60, input, W, H)
+check("first touch on unselected chapter previews on release without jumping",
+	act1Down.type == "none" and act1.type == "none" and fe.menus.chapterSelected == 2)
 router:injectTouch("began", 19, st2x, st2y, false)
 input:update()
-local act2 = fe:renderMenu(1 / 60, input, W, H)
+local act2Down = fe:renderMenu(1 / 60, input, W, H)
 router:injectTouch("ended", 19, st2x, st2y, false)
 input:update()
-check("second touch on same chapter confirms jump", act2.type == "jump")
+local act2 = fe:renderMenu(1 / 60, input, W, H)
+check("second touch on same chapter confirms jump on release", act2Down.type == "none" and act2.type == "jump")
+
+-- 6b. 史话页左右滑翻页
+fe.screen = "history"
+fe.menus:openHistory(false)
+syncTouch("history", nil, 1)
+fe:renderMenu(1 / 60, input, W, H)
+local startHistIdx = fe.menus.historyCardIndex
+router:injectTouch("began", 40, 720, 360, false)
+input:update()
+fe:renderMenu(1 / 60, input, W, H)
+router:injectTouch("moved", 40, 560, 360, false)
+input:update()
+fe:renderMenu(1 / 60, input, W, H)
+router:injectTouch("ended", 40, 560, 360, false)
+input:update()
+fe:renderMenu(1 / 60, input, W, H)
+check("history screen swipe left advances card", fe.menus.historyCardIndex == startHistIdx + 1)
+
+-- 6c. P0/P1/P2 专项验收：开火取消圈、摇杆 20° 轴向防串道、纯纵深轻步、随身战备、换弹取消/弹包、工台二段、静默房精简、竖屏下屏换弹大盘
+fe.screen = "play"
+fe:bindPlay(pStreet, W, H)
+local ctxFireTest = syncTouch("play", pStreet, 1, streetRun)
+local fireBtn = findBtn(ctxFireTest, "fire")
+local fireCancel = ctxFireTest.fireCancelCenter
+router:injectTouch("began", 41, fireBtn.x, fireBtn.y, false)
+input:update()
+check("fire button touch-down previews aim without premature shot", not input.fire.pressed)
+router:injectTouch("moved", 41, fireCancel.x, fireCancel.y, false)
+input:update()
+router:injectTouch("ended", 41, fireCancel.x, fireCancel.y, false)
+input:update()
+check("dragging fire button into cancel ring aborts shot cleanly", not input.fire.pressed)
+
+-- 摇杆轻微 18° 斜推保持纯横走不误串纵深
+router:injectTouch("began", 42, 150, 150, false)
+router:injectTouch("moved", 42, 210, 170, false)
+input:update()
+check("shallow 18-deg joystick slant stays pure horizontal without depth drift", input.moveX == 1 and input.moveY == 0)
+router:injectTouch("ended", 42, 210, 170, false)
+input:update()
+
+-- 小满纯纵深内圈轻步 + 博物馆静默房无开火钮 + 博物馆西窗灯交互钮高亮
+fe:bindPlay(pVillage, W, H)
+syncTouch("play", pVillage, 1)
+router:injectTouch("began", 43, 150, 150, false)
+router:injectTouch("moved", 43, 150, 122, false)
+input:update()
+check("child pure-depth inner ring triggers slow walk", input.moveX == 0 and input.moveY == 1 and input.cover.held)
+router:injectTouch("ended", 43, 150, 122, false)
+input:update()
+
+-- 空村直接拖动舞台画面即可瞄投（无需按投瓶钮）
+pVillage.hasBottle = true
+pVillage.bottleFly = nil
+pVillage.aimHold = 0
+syncTouch("play", pVillage, 1)
+router:injectTouch("began", 44, 780, 260, false)
+for _ = 1, 10 do
+	syncTouch("play", pVillage, 1)
+	router:injectTouch("moved", 44, 790, 260, false)
+	input:update()
+	pVillage.aimX = input.mx
+	pVillage.aimY = input.my
+	input:beginStep(true)
+	pVillage:update(1 / 60, input)
+	input:endStep()
+end
+check("direct stage drag builds bottle aimHold without pressing bottle button", pVillage.aimHold >= 0.12)
+router:injectTouch("ended", 44, 790, 260, false)
+input:update()
+input:beginStep(true)
+pVillage:update(1 / 60, input)
+input:endStep()
+check("direct stage release throws bottle cleanly", (not pVillage.hasBottle) and pVillage.bottleFly ~= nil)
+
+local pMuseum = new(play.Play, rooms.MUSEUM_ROOM)
+pMuseum.phase = "museum-hall"
+pMuseum.player.x = pMuseum.ox + 1245
+fe:bindPlay(pMuseum, W, H)
+local ctxMuseum = syncTouch("play", pMuseum, 1)
+local museumInter = findBtn(ctxMuseum, "interact")
+check("museum peaceful room hides combat fire/cover buttons and lights up lamp interact",
+	findBtn(ctxMuseum, "fire") == nil and findBtn(ctxMuseum, "cover") == nil
+	and museumInter ~= nil and museumInter.label == "转灯" and museumInter.highlighted)
+
+-- 护送段随身战备独立钮 + 换弹盘收起与备用弹包 + 工台二段确认
+local pEsc3 = new(play.Play, rooms.ESCORT3_ROOM, nil, escRun)
+pEsc3.talentModalActive = false
+pEsc3.run.inventory.shield = 1
+pEsc3.run.inventory.ammo = 1
+pEsc3.run.inventory.wood = 1
+pEsc3.run.inventory.bell = 1
+fe:bindPlay(pEsc3, W, H)
+local ctxTac = syncTouch("play", pEsc3, 1, escRun)
+local tacZone = findZone(ctxTac, "tactical:use")
+check("escort room exposes dedicated tactical:use consumable zone", tacZone ~= nil)
+check("useTacticalItem deploys braced shield directly", pEsc3:useTacticalItem() and pEsc3.bracedShield ~= nil)
+
+fe.contract:submitIntent(pEsc3, { kind = "reloadOpen" })
+syncTouch("play", pEsc3, 1, escRun)
+fe:renderPlay(1 / 60, pEsc3, input, W, H)
+check("reload wheel supports ammo-pack instant close intent",
+	fe.contract:submitIntent(pEsc3, { kind = "reloadUseAmmo" }) and not pEsc3.reloadOpen and pEsc3.run.inventory.ammo == 0)
+
+-- 竖屏掌机台：换弹大九宫格映射 + 掩体/蹲伏移至右手区
+local vpPort = platform.computeStageViewport(430, 932)
+input:setStageViewport(vpPort)
+fe:setStagePlacement(vpPort)
+pEsc3.reloadPendingEffect = ""
+local ctxPortNorm = ctrl:syncContext({
+	viewport = vpPort, mode = 1, screen = "play", play = pEsc3, run = escRun, cam = fe.cam,
+	overlayActive = true, allowAutoGameplayTouch = true, allowMouseOnOverlay = false,
+	showWebTopPills = false, canToggleFullscreen = false, router = router,
+	assistHintsEnabled = false, isMuted = false, isFullscreen = false, storyTalentBoxes = {}, dt = 1 / 60,
+})
+local portCover = findBtn(ctxPortNorm, "cover")
+check("portrait soldier places cover button on right-hand side",
+	portCover ~= nil and portCover.x > (vpPort.fullW / vpPort.portraitScale) * 0.5)
+
+fe.contract:submitIntent(pEsc3, { kind = "reloadOpen" })
+fe:renderPlay(1 / 60, pEsc3, input, vpPort.stageW, vpPort.stageH)
+local ctxPortReload = ctrl:syncContext({
+	viewport = vpPort, mode = 1, screen = "play", play = pEsc3, run = escRun, cam = fe.cam,
+	overlayActive = true, allowAutoGameplayTouch = true, allowMouseOnOverlay = false,
+	showWebTopPills = false, canToggleFullscreen = false, router = router,
+	assistHintsEnabled = false, isMuted = false, isFullscreen = false, storyTalentBoxes = {},
+	reloadWheelLayout = fe:getReloadWheelLayout(), dt = 1 / 60,
+})
+check("portrait reload modal builds lower-deck 3x3 pad and cancel zone",
+	ctxPortReload.portraitReloadPad ~= nil and findZone(ctxPortReload, "reload:cancel") ~= nil)
+fe.contract:submitIntent(pEsc3, { kind = "reloadCancel" })
+
+-- 切回横屏供后续用例继续
+input:setStageViewport(vp)
+fe:setStagePlacement(vp)
+fe:bindPlay(pEsc, W, H)
 
 -- 7. 男主线肉鸽「折戟山道」轮回小结触控热区：重整再赴 / 返回标题
 fe.screen = "play"

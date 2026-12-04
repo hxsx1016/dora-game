@@ -108,6 +108,16 @@ export interface TouchFrameContext {
     buttons: TouchButtonSpec[];
     rectZones: TouchRectZone[];
     bottleCancelCenter: { x: number; y: number; r: number };
+    fireCancelCenter?: { x: number; y: number; r: number };
+    portraitReloadPad?: {
+        cx: number;
+        cy: number;
+        step: number;
+        wheelCx: number;
+        wheelCy: number;
+        wheelStep: number;
+        rect: Rect.Type;
+    };
 }
 
 export interface TouchStickVisual {
@@ -124,11 +134,16 @@ export interface TouchStickVisual {
 export interface TouchFireStickVisual {
     active: boolean;
     dragging: boolean;
+    stageAiming: boolean;
     originX: number;
     originY: number;
     knobX: number;
     knobY: number;
     radius: number;
+    cancelHover: boolean;
+    cancelX: number;
+    cancelY: number;
+    cancelR: number;
 }
 
 export interface TouchBottleDragVisual {
@@ -209,12 +224,13 @@ interface FingerState {
     curOvY: number;
     movedDistOv: number;
     firedOnDrag?: boolean;
+    mappedReloadPad?: boolean;
 }
 
 const STICK_DEAD_RATIO = 0.18;
 const FIRE_STICK_DRAG_THRESHOLD_OV = 16;
 const FIRE_STICK_MAX_R_OV = 54;
-const BOTTLE_AIM_Y_OFFSET_UI = 52;
+const BOTTLE_AIM_Y_OFFSET_UI = 12;
 const SYNTHETIC_MOUSE_COOLDOWN_SEC = 0.25;
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -300,17 +316,20 @@ export class TouchRouter {
     private jumpFingerId = -1;
     private fireFingerId = -1;
     private fireStickDragging = false;
+    private fireCancelHover = false;
     private fireOriginX = 1110;
     private fireOriginY = 154;
     private fireKnobX = 1110;
     private fireKnobY = 154;
     private bottleFingerId = -1;
+    private bottleFromDeckButton = false;
     private bottleOriginOvX = 0;
     private bottleOriginOvY = 0;
     private bottleCancelHover = false;
     private bottleFingerOvX = 0;
     private bottleFingerOvY = 0;
     private aimCanvasFingerId = -1;
+    private aimCanvasCancelHover = false;
 
     private modalFingerId = -1;
     private uiX = 0;
@@ -590,12 +609,17 @@ export class TouchRouter {
         if (this.fireFingerId === id) {
             this.fireFingerId = -1;
             this.fireStickDragging = false;
+            this.fireCancelHover = false;
         }
         if (this.bottleFingerId === id) {
             this.bottleFingerId = -1;
+            this.bottleFromDeckButton = false;
             this.bottleCancelHover = false;
         }
-        if (this.aimCanvasFingerId === id) this.aimCanvasFingerId = -1;
+        if (this.aimCanvasFingerId === id) {
+            this.aimCanvasFingerId = -1;
+            this.aimCanvasCancelHover = false;
+        }
         if (this.modalFingerId === id) {
             this.modalFingerId = -1;
             this.uiHeld = false;
@@ -629,14 +653,22 @@ export class TouchRouter {
     }
 
     getFireStickVisual(): TouchFireStickVisual {
+        const cancel = this.ctx.fireCancelCenter ?? this.ctx.bottleCancelCenter;
+        const aimF = this.aimCanvasFingerId >= 0 ? this.fingers[this.aimCanvasFingerId] : undefined;
+        const stageAiming = aimF !== undefined && aimF.movedDistOv >= 10;
         return {
             active: this.fireFingerId >= 0,
             dragging: this.fireStickDragging,
+            stageAiming,
             originX: this.fireOriginX,
             originY: this.fireOriginY,
             knobX: this.fireKnobX,
             knobY: this.fireKnobY,
             radius: FIRE_STICK_MAX_R_OV * this.settings.touchScale,
+            cancelHover: this.fireStickDragging ? this.fireCancelHover : (stageAiming ? this.aimCanvasCancelHover : false),
+            cancelX: cancel.x,
+            cancelY: cancel.y,
+            cancelR: cancel.r,
         };
     }
 
@@ -688,7 +720,9 @@ export class TouchRouter {
             interactHeld: this.interactFingerId >= 0 || cartHold,
             interactPressed: this.qInteractPressed,
             aimHeld: this.bottleFingerId >= 0,
-            fireHeld: this.fireFingerId >= 0 || this.aimCanvasFingerId >= 0,
+            // 触屏按住开火钮/右屏属于“拖瞄”而非开火，仅在实际触发击发边沿（松手未取消）时置 fireHeld，
+            // 避免 applyKeyHeld 在 TouchBegan 瞬间误合成 fire.pressed 导致拖瞄前盲射走火
+            fireHeld: this.qFirePressed,
             firePressed: this.qFirePressed,
             flarePressed: this.qFlarePressed,
             pausePressed: this.qPausePressed,
@@ -744,6 +778,19 @@ export class TouchRouter {
         return snap;
     }
 
+    private mapReloadPadToStage(ovX: number, ovY: number): { x: number; y: number } {
+        const pad = this.ctx.portraitReloadPad;
+        const vp = this.ctx.viewport;
+        if (pad === undefined) {
+            return { x: vp.stageW * 0.5, y: vp.stageH * 0.5 };
+        }
+        const nx = (ovX - pad.cx) / Math.max(1, pad.step);
+        const ny = (ovY - pad.cy) / Math.max(1, pad.step);
+        const uiX = pad.wheelCx + nx * pad.wheelStep;
+        const uiY = (pad.wheelCy - 6) + ny * pad.wheelStep;
+        return { x: uiX * vp.uiScale, y: uiY * vp.uiScale };
+    }
+
     private toOverlay(viewX: number, viewY: number): { x: number; y: number } {
         const sc = Math.max(0.25, this.ctx.overlayScale);
         return { x: viewX / sc, y: viewY / sc };
@@ -774,7 +821,7 @@ export class TouchRouter {
                 }
                 continue;
             }
-            const hitR = b.r * 1.22;
+            const hitR = b.r * 1.12;
             const d = hypot(ovX - b.x, ovY - b.y);
             if (d <= hitR && d < bestDist) {
                 bestDist = d;
@@ -897,14 +944,18 @@ export class TouchRouter {
         }
 
         // 2c. 模态界面（标题 / 选章 / 说明 / 暂停 / 3×3 换弹盘 / 工台 / 折笺 / 折戟小结）：统一单指舞台 UI 指针
+        // 竖屏换弹盘开启时，允许直接划动下半屏大九宫格并线性映射至上屏换弹盘逻辑坐标
         if (this.ctx.modal || !this.ctx.gameplayActive) {
             this.qHadUiTouch = true;
-            if (this.modalFingerId < 0 && (!portrait || stage.inside)) {
+            const rPad = portrait ? this.ctx.portraitReloadPad : undefined;
+            const inReloadPad = rPad !== undefined && rPad.rect.containsPoint(Vec2(ov.x, ov.y));
+            if (this.modalFingerId < 0 && (!portrait || stage.inside || inReloadPad)) {
+                const mapped = inReloadPad ? this.mapReloadPadToStage(ov.x, ov.y) : { x: stage.x, y: stage.y };
                 this.modalFingerId = id;
-                this.uiX = stage.x;
-                this.uiY = stage.y;
-                this.uiPrevX = stage.x;
-                this.uiPrevY = stage.y;
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+                this.uiPrevX = mapped.x;
+                this.uiPrevY = mapped.y;
                 this.uiHeld = true;
                 this.uiPressedQueue = true;
                 this.fingers[id] = {
@@ -920,6 +971,7 @@ export class TouchRouter {
                     curOvX: ov.x,
                     curOvY: ov.y,
                     movedDistOv: 0,
+                    mappedReloadPad: inReloadPad,
                 };
             }
             return;
@@ -950,8 +1002,42 @@ export class TouchRouter {
 
         const ovH = vp.fullH / Math.max(0.25, this.ctx.overlayScale);
         const allowStageShoot = stage.inside && (portrait || ov.y <= ovH - 84);
+
+        // 空村小满持瓶时：支持直接按住/拖动舞台画面精准抛物线瞄准（零右手跨屏遮挡视线）
+        if (this.ctx.canBottleAim && this.bottleFingerId < 0 && allowStageShoot) {
+            this.bottleFingerId = id;
+            this.bottleFromDeckButton = false;
+            this.bottleOriginOvX = ov.x;
+            this.bottleOriginOvY = ov.y;
+            this.bottleCancelHover = false;
+            this.bottleFingerOvX = ov.x;
+            this.bottleFingerOvY = ov.y;
+            this.aimX = clamp(stage.x, 16, Math.max(32, vp.stageW - 16));
+            this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 20));
+            this.hasAim = true;
+            this.vibrate(0.014);
+            this.fingers[id] = {
+                id,
+                fromMouse: false,
+                kind: "btn",
+                btnId: "bottle",
+                startViewX: viewX,
+                startViewY: viewY,
+                curViewX: viewX,
+                curViewY: viewY,
+                startOvX: ov.x,
+                startOvY: ov.y,
+                curOvX: ov.x,
+                curOvY: ov.y,
+                movedDistOv: 0,
+            };
+            return;
+        }
+
+        // 右半屏舞台：按下先预览准星并吸附敌兵（不盲射走火），拖动可精瞄，松手开火（拖入取消圈或竖屏拖出上屏则放弃）
         if (this.ctx.canShoot && this.aimCanvasFingerId < 0 && allowStageShoot) {
             this.aimCanvasFingerId = id;
+            this.aimCanvasCancelHover = false;
             const assisted = snapPointAim(
                 stage.x,
                 stage.y,
@@ -962,8 +1048,6 @@ export class TouchRouter {
             this.aimX = assisted.x;
             this.aimY = assisted.y;
             this.hasAim = true;
-            this.qFirePressed = true;
-            this.vibrate(0.016);
             this.fingers[id] = {
                 id,
                 fromMouse: false,
@@ -991,13 +1075,18 @@ export class TouchRouter {
     ): void {
         const vp = this.ctx.viewport;
         const r = this.ctx.stickMaxR;
+        const safeL = vp.safe.left / Math.max(0.25, this.ctx.overlayScale);
+        const safeB = vp.safe.bottom / Math.max(0.25, this.ctx.overlayScale);
         let ox = this.ctx.stickDefaultX;
         let oy = this.ctx.stickDefaultY;
         if (!this.ctx.stickFixedOrigin) {
-            const safeL = vp.safe.left / Math.max(0.25, this.ctx.overlayScale);
-            const safeB = vp.safe.bottom / Math.max(0.25, this.ctx.overlayScale);
             ox = clamp(ovX, safeL + r + 14, Math.max(safeL + r + 14, this.ctx.stickZoneMaxX - 18));
             oy = clamp(ovY, safeB + r + 14, Math.max(safeB + r + 14, this.ctx.stickZoneMaxY - r * 0.6));
+        } else {
+            // 竖屏允许围绕默认圆心小范围柔和浮动落锚，消除落指偏离圆心即瞬间蹿出的问题
+            const softSpan = Math.min(26, r * 0.45);
+            ox = clamp(ovX, Math.max(safeL + r * 0.72, this.ctx.stickDefaultX - softSpan), Math.min(this.ctx.stickZoneMaxX - r * 0.6, this.ctx.stickDefaultX + softSpan));
+            oy = clamp(ovY, Math.max(safeB + r * 0.72, this.ctx.stickDefaultY - softSpan), Math.min(this.ctx.stickZoneMaxY - r * 0.5, this.ctx.stickDefaultY + softSpan));
         }
         this.stickFingerId = id;
         this.stickOriginX = ox;
@@ -1053,7 +1142,11 @@ export class TouchRouter {
         if (btn.id === "interact") {
             this.triggerInteractAction(id);
         } else if (btn.id === "jump") {
-            if (this.ctx.childMode && this.crouchToggled && !this.ctx.inLowArch) {
+            // 实体矮顶（拱门、暗渠、树根洞）下方禁止误清蹲伏或无效起跳
+            if (this.ctx.childMode && this.ctx.inLowArch) {
+                return;
+            }
+            if (this.ctx.childMode && this.crouchToggled) {
                 this.crouchToggled = false;
             }
             this.jumpFingerId = id;
@@ -1122,6 +1215,7 @@ export class TouchRouter {
             if (!fromMouse) this.vibrate(0.012);
         } else if (btn.id === "bottle") {
             this.bottleFingerId = id;
+            this.bottleFromDeckButton = this.enablePortrait && vp.isPortrait;
             this.bottleOriginOvX = btn.x;
             this.bottleOriginOvY = btn.y;
             this.bottleCancelHover = false;
@@ -1138,9 +1232,33 @@ export class TouchRouter {
     private updateStickFromOverlay(ovX: number, ovY: number): void {
         const maxR = Math.max(24, this.ctx.stickMaxR);
         const dead = maxR * STICK_DEAD_RATIO;
-        const dx = ovX - this.stickOriginX;
-        const dy = ovY - this.stickOriginY;
-        const dist = hypot(dx, dy);
+        let dx = ovX - this.stickOriginX;
+        let dy = ovY - this.stickOriginY;
+        let dist = hypot(dx, dy);
+
+        // 横屏浮动摇杆动态跟手：手指拉出外圈后锚点随行，保证折返急停零粘滞
+        if (!this.ctx.stickFixedOrigin && dist > maxR * 1.12) {
+            const vp = this.ctx.viewport;
+            const safeL = vp.safe.left / Math.max(0.25, this.ctx.overlayScale);
+            const safeB = vp.safe.bottom / Math.max(0.25, this.ctx.overlayScale);
+            const pull = dist - maxR * 1.12;
+            const nxDir = dx / dist;
+            const nyDir = dy / dist;
+            this.stickOriginX = clamp(
+                this.stickOriginX + nxDir * pull,
+                safeL + maxR * 0.72,
+                Math.max(safeL + maxR * 0.72, this.ctx.stickZoneMaxX - 18),
+            );
+            this.stickOriginY = clamp(
+                this.stickOriginY + nyDir * pull,
+                safeB + maxR * 0.72,
+                Math.max(safeB + maxR * 0.72, this.ctx.stickZoneMaxY - maxR * 0.5),
+            );
+            dx = ovX - this.stickOriginX;
+            dy = ovY - this.stickOriginY;
+            dist = hypot(dx, dy);
+        }
+
         if (dist <= 0.001) {
             this.stickKnobX = this.stickOriginX;
             this.stickKnobY = this.stickOriginY;
@@ -1161,14 +1279,28 @@ export class TouchRouter {
         }
         const nx = (dx / dist) * (clamped / maxR);
         const ny = (dy / dist) * (clamped / maxR);
+        const absNx = Math.abs(nx);
+        const absNy = Math.abs(ny);
 
-        this.stickMoveX = Math.abs(nx) >= 0.22 ? (nx > 0 ? 1 : -1) : 0;
+        this.stickMoveX = absNx >= 0.22 ? (nx > 0 ? 1 : -1) : 0;
         if (this.ctx.allowDepth) {
-            this.stickMoveY = Math.abs(ny) >= 0.30 ? (ny > 0 ? -1 : 1) : 0;
+            // 横向轴优先扇区 + 滞回门槛：避免左右走位轻微斜推（<32°）就误串前后纵深
+            if (absNx < 0.22) {
+                this.stickMoveY = absNy >= 0.30 ? (ny > 0 ? -1 : 1) : 0;
+            } else {
+                const ratio = absNy / absNx;
+                if (this.stickMoveY !== 0) {
+                    this.stickMoveY = (absNy >= 0.34 && ratio >= 0.48) ? (ny > 0 ? -1 : 1) : 0;
+                } else {
+                    this.stickMoveY = (absNy >= 0.44 && ratio >= 0.62) ? (ny > 0 ? -1 : 1) : 0;
+                }
+            }
         } else {
             this.stickMoveY = 0;
         }
-        this.stickSlow = this.ctx.childMode && this.stickMoveX !== 0 && clamped < maxR * 0.56;
+        // 小满内圈轻步：同时支持纯纵深潜行（moveY!=0），并放宽内圈至 0.64R 便于拇指稳控
+        const movingAny = this.stickMoveX !== 0 || this.stickMoveY !== 0;
+        this.stickSlow = this.ctx.childMode && movingAny && clamped < maxR * 0.64;
     }
 
     private handleTouchMoved(id: number, viewX: number, viewY: number, fromMouse: boolean): void {
@@ -1193,9 +1325,15 @@ export class TouchRouter {
         f.curOvY = ov.y;
 
         if (f.kind === "modal" && this.modalFingerId === id) {
-            const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-            this.uiX = stage.x;
-            this.uiY = stage.y;
+            if (f.mappedReloadPad === true) {
+                const mapped = this.mapReloadPadToStage(ov.x, ov.y);
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+            } else {
+                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                this.uiX = stage.x;
+                this.uiY = stage.y;
+            }
             return;
         }
 
@@ -1206,16 +1344,21 @@ export class TouchRouter {
 
         if (f.kind === "aim_canvas" && this.aimCanvasFingerId === id) {
             const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-            const assisted = snapPointAim(
-                clamp(stage.x, 8, Math.max(16, vp.stageW - 8)),
-                clamp(stage.y, 8, Math.max(16, vp.stageH - 8)),
-                this.ctx.enemyTargets,
-                34 * vp.uiScale,
-                this.settings.aimAssist,
-            );
-            this.aimX = assisted.x;
-            this.aimY = assisted.y;
-            this.hasAim = true;
+            const cancel = this.ctx.fireCancelCenter ?? this.ctx.bottleCancelCenter;
+            const inCancelRing = f.movedDistOv >= 10 && hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r;
+            this.aimCanvasCancelHover = inCancelRing || (portrait && !stage.inside);
+            if (!this.aimCanvasCancelHover) {
+                const assisted = snapPointAim(
+                    clamp(stage.x, 8, Math.max(16, vp.stageW - 8)),
+                    clamp(stage.y, 8, Math.max(16, vp.stageH - 8)),
+                    this.ctx.enemyTargets,
+                    38 * vp.uiScale,
+                    this.settings.aimAssist,
+                );
+                this.aimX = assisted.x;
+                this.aimY = assisted.y;
+                this.hasAim = true;
+            }
             return;
         }
 
@@ -1230,20 +1373,26 @@ export class TouchRouter {
             if (dist >= FIRE_STICK_DRAG_THRESHOLD_OV * this.settings.touchScale) {
                 this.fireStickDragging = true;
                 f.firedOnDrag = true;
-                const pt = snapConeAim(
-                    this.ctx.playerScreenX,
-                    this.ctx.playerScreenY,
-                    dx / dist,
-                    dy / dist,
-                    260 * vp.uiScale,
-                    vp.stageW,
-                    vp.stageH,
-                    this.ctx.enemyTargets,
-                    this.settings.aimAssist,
-                );
-                this.aimX = pt.x;
-                this.aimY = pt.y;
-                this.hasAim = true;
+                const cancel = this.ctx.fireCancelCenter ?? this.ctx.bottleCancelCenter;
+                this.fireCancelHover = hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r;
+                if (!this.fireCancelHover) {
+                    const pt = snapConeAim(
+                        this.ctx.playerScreenX,
+                        this.ctx.playerScreenY,
+                        dx / dist,
+                        dy / dist,
+                        260 * vp.uiScale,
+                        vp.stageW,
+                        vp.stageH,
+                        this.ctx.enemyTargets,
+                        this.settings.aimAssist,
+                    );
+                    this.aimX = pt.x;
+                    this.aimY = pt.y;
+                    this.hasAim = true;
+                }
+            } else {
+                this.fireCancelHover = false;
             }
             return;
         }
@@ -1256,7 +1405,9 @@ export class TouchRouter {
             this.bottleCancelHover = dCancel <= cancel.r;
             if (!this.bottleCancelHover) {
                 const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-                if (portrait && !stage.inside) {
+                // 竖屏从下屏「投瓶」钮起拖时全程保持连续相对增量（跨上下屏边界不再坐标跳变）；
+                // 直接在上屏拖瞄或横屏拖瞄则跟手落在指尖上方 12px（消除 52px 3D 透视纵深漂移）
+                if (portrait && this.bottleFromDeckButton) {
                     const dx = ov.x - this.bottleOriginOvX;
                     const dy = ov.y - this.bottleOriginOvY;
                     const dir = this.ctx.playerFacing < 0 ? -1 : 1;
@@ -1265,7 +1416,7 @@ export class TouchRouter {
                     this.aimY = clamp(this.ctx.playerScreenY + dy * 1.4, 16, Math.max(32, vp.stageH - 16));
                 } else {
                     this.aimX = clamp(stage.x, 16, Math.max(32, vp.stageW - 16));
-                    this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 28));
+                    this.aimY = clamp(stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, 16, Math.max(32, vp.stageH - 20));
                 }
                 this.hasAim = true;
             }
@@ -1288,9 +1439,15 @@ export class TouchRouter {
         const portrait = this.enablePortrait && vp.isPortrait;
         const ov = this.toOverlay(viewX, viewY);
         if (f.kind === "modal" && this.modalFingerId === id) {
-            const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
-            this.uiX = stage.x;
-            this.uiY = stage.y;
+            if (f.mappedReloadPad === true) {
+                const mapped = this.mapReloadPadToStage(ov.x, ov.y);
+                this.uiX = mapped.x;
+                this.uiY = mapped.y;
+            } else {
+                const stage = portrait ? viewToStage(viewX, viewY, vp) : { x: viewX, y: viewY, inside: true };
+                this.uiX = stage.x;
+                this.uiY = stage.y;
+            }
             this.uiHeld = false;
             this.uiReleasedQueue = true;
             this.modalFingerId = -1;
@@ -1298,10 +1455,19 @@ export class TouchRouter {
             return;
         }
 
-        if (f.kind === "btn" && f.btnId === "fire" && this.fireFingerId === id) {
-            if (this.ctx.canShoot) {
+        if (f.kind === "aim_canvas" && this.aimCanvasFingerId === id) {
+            if (this.ctx.canShoot && !this.aimCanvasCancelHover) {
                 this.qFirePressed = true;
                 if (!fromMouse) this.vibrate(0.016);
+            } else if (this.aimCanvasCancelHover && !fromMouse) {
+                this.vibrate(0.010);
+            }
+        } else if (f.kind === "btn" && f.btnId === "fire" && this.fireFingerId === id) {
+            if (this.ctx.canShoot && !this.fireCancelHover) {
+                this.qFirePressed = true;
+                if (!fromMouse) this.vibrate(0.016);
+            } else if (this.fireCancelHover && !fromMouse) {
+                this.vibrate(0.010);
             }
         } else if (f.kind === "btn" && f.btnId === "bottle" && this.bottleFingerId === id) {
             const cancel = this.ctx.bottleCancelCenter;
