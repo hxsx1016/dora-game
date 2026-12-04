@@ -296,7 +296,7 @@ export class ClothRibbonSystem {
         const wind = this.windAt();
         // 实测 144px 小满图双髻发结位于后颅 x = -f*2.6, y = 0.785*h（彻底消除浮空断节）
         const anchorX = crouching ? (wx - f * 1.6) : (wx - f * 2.6);
-        const anchorY = crouching ? (wy + h * 0.72) : (wy + h * 0.785);
+        const anchorY = crouching ? (wy + h * 0.80) : (wy + h * 0.785);
 
         this.xmRibbonA.step(dt, anchorX, anchorY, f, wind.wx, wind.wy, this.time, 0.7);
         this.xmRibbonB.step(dt, anchorX - f * 0.9, anchorY - 1.1, f, wind.wx, wind.wy, this.time, 2.3);

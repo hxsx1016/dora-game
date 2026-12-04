@@ -54,6 +54,8 @@ export interface AssetSlotConfig {
     anchorY: number;
     preserveAspect: boolean;
     smooth?: boolean;
+    /** 统一解剖参考高度（像素）：设置后按 targetH / refHeight 等比缩放，不随低姿裁切或抬手扩展扭曲头身比例 */
+    refHeight?: number;
 }
 
 export interface SpritePlacement {
@@ -67,6 +69,8 @@ export interface SpritePlacement {
     /** 次级物理挤压拉伸倍率（转向弹性、起跳拉伸、落地缓冲） */
     scaleXMul?: number;
     scaleYMul?: number;
+    /** 覆盖单次放置的解剖参考高度（像素），与 build_character_motion_v3.py *_REF_H 一一对应 */
+    refHeight?: number;
 }
 
 export interface PathPlacementOptions extends SpritePlacement {
@@ -114,9 +118,21 @@ function feClip(
     return { paths: frames.map(name => "assets/art/sprites_fe.clip|" + name), anchorX, anchorY, preserveAspect };
 }
 
-function character(names: string | string[]): AssetSlotConfig {
+/** 角色统一解剖参考高度（像素），与 tools/build_character_motion_v3.py 严格同步 */
+export const SOLDIER_REF_H = 198;
+export const CHILD_REF_H = 144;
+export const ENEMY_GUN_REF_H = 192;
+export const ENEMY_SHD_REF_H = 188;
+export const ENEMY_BRK_REF_H = 192;
+export const ENEMY_LDR_REF_H = 196;
+export const SCAV_REF_H = 184;
+export const DOG_REF_H = 80;
+export const GUARD_REF_H = 190;
+
+function character(names: string | string[], refHeight?: number): AssetSlotConfig {
     const frames = typeof names === "string" ? [names] : names;
-    return { paths: frames.map(name => "assets/art/actors-hd.clip|" + name), anchorY: 0, preserveAspect: true };
+    const resolvedRef = refHeight ?? (frames[0].indexOf("child") === 0 ? CHILD_REF_H : SOLDIER_REF_H);
+    return { paths: frames.map(name => "assets/art/actors-hd.clip|" + name), anchorY: 0, preserveAspect: true, refHeight: resolvedRef };
 }
 
 export const RUN_FRAME_COUNT = 160;
@@ -130,18 +146,19 @@ interface MotionAtlas {
     width: number;
     height: number;
     columns: number;
+    refHeight: number;
 }
 
 const RUN_ATLASES = {
-    soldier: { path: "assets/art/zhoushu-run.png", width: 180, height: 200, columns: 10 },
-    child: { path: "assets/art/xiaoman-run.png", width: 144, height: 164, columns: 10 },
+    soldier: { path: "assets/art/zhoushu-run.png", width: 180, height: 200, columns: 10, refHeight: SOLDIER_REF_H },
+    child: { path: "assets/art/xiaoman-run.png", width: 144, height: 164, columns: 10, refHeight: CHILD_REF_H },
 };
 const RUN_TRANSITIONS = {
     soldier: { ...RUN_ATLASES.soldier, path: "assets/art/zhoushu-run-transition.png", columns: RUN_TRANSITION_PHASES },
     child: { ...RUN_ATLASES.child, path: "assets/art/xiaoman-run-transition.png", columns: RUN_TRANSITION_PHASES },
 };
 const SLIDE_ATLAS: MotionAtlas = {
-    path: "assets/art/zhoushu-slide.png", width: 300, height: 198, columns: 8,
+    path: "assets/art/zhoushu-slide.png", width: 300, height: 198, columns: 8, refHeight: SOLDIER_REF_H,
 };
 
 export const ASSET_SLOTS: Record<AssetSlotKey, AssetSlotConfig> = {
@@ -404,7 +421,7 @@ export class AssetSlotHost {
         const anchorX = typeof cfg.anchorX === "number"
             ? cfg.anchorX
             : (cfg.anchorX !== undefined ? (cfg.anchorX[frame] ?? 0.5) : 0.5);
-        return this.placeResolvedPath(path, anchorX, cfg.anchorY, cfg.preserveAspect, cfg.smooth === true, instanceKey, x, y, targetW, targetH, options);
+        return this.placeResolvedPath(path, anchorX, cfg.anchorY, cfg.preserveAspect, cfg.smooth === true, instanceKey, x, y, targetW, targetH, options, undefined, options.refHeight ?? cfg.refHeight);
     }
 
     /** 按具体资源路径或 clip 帧路径直接放置精灵，缺失时静默返回 false */
@@ -463,7 +480,7 @@ export class AssetSlotHost {
         const row = Math.floor(frame / columns);
         const rect = Rect(col * (width + 2 * ATLAS_GUTTER) + ATLAS_GUTTER,
             row * (height + 2 * ATLAS_GUTTER) + ATLAS_GUTTER, width, height);
-        return this.placeResolvedPath(path, 0.5, 0, true, false, instanceKey, x, y, targetW, targetH, options, rect);
+        return this.placeResolvedPath(path, 0.5, 0, true, false, instanceKey, x, y, targetW, targetH, options, rect, options.refHeight ?? atlas.refHeight);
     }
 
     /** 按具体资源路径或 clip 帧路径直接放置精灵，缺失时静默返回 false */
@@ -488,6 +505,8 @@ export class AssetSlotHost {
             targetW,
             targetH,
             options,
+            undefined,
+            options.refHeight,
         );
     }
 
@@ -501,6 +520,7 @@ export class AssetSlotHost {
         x: number, y: number, targetW: number, targetH: number,
         options: SpritePlacement,
         textureRect?: Rect.Type,
+        refHeight?: number,
     ): boolean {
         const key = instanceKey + ":" + path;
         let sprite = this.sprites[key];
@@ -529,7 +549,8 @@ export class AssetSlotHost {
         if (textureRect !== undefined) {
             sprite.textureRect = textureRect;
         }
-        const baseScaleY = targetH / Math.max(1, textureRect?.height ?? sprite.height);
+        const denomH = refHeight ?? (textureRect?.height ?? sprite.height);
+        const baseScaleY = targetH / Math.max(1, denomH);
         const baseScaleX = preserveAspect ? baseScaleY : targetW / Math.max(1, sprite.width);
         const scaleX = baseScaleX * (options.scaleXMul ?? 1);
         const scaleY = baseScaleY * (options.scaleYMul ?? 1);

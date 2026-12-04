@@ -6,6 +6,8 @@ local ____exports = {} -- 1
 local ____Dora = require("Dora") -- 10
 local Color = ____Dora.Color -- 10
 local Vec2 = ____Dora.Vec2 -- 10
+local ____assets = require("Script.watch.fe.assets") -- 12
+local SOLDIER_REF_H = ____assets.SOLDIER_REF_H -- 12
 local ____occlusion = require("Script.watch.fe.occlusion") -- 14
 local depthOrder = ____occlusion.depthOrder -- 14
 local ____theme = require("Script.watch.fe.theme") -- 16
@@ -246,7 +248,7 @@ function CarryPosePlugin.prototype.drawHandInHand(self, fgDraw, fgGlow, worldArt
 		) or nil -- 304
 		local sx = cam:sx(soldier.x) -- 305
 		local sy = cam:sy(soldier.y, soldier.depth) -- 306
-		local duoH = cam:len(soldier.h * 1.03) * dScale -- 307
+		local duoH = cam:len(88) * dScale -- 307
 		local duoLayer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 308
 		local walking = speed > 8 and soldier.onGround -- 309
 		local handClip = walking and DUO_HAND_CLIPS[math.floor(self.carryStride * 8) % #DUO_HAND_CLIPS + 1] or DUO_HAND_IDLE_CLIPS[math.floor(self.animTime * 2) % #DUO_HAND_IDLE_CLIPS + 1] -- 310
@@ -263,370 +265,374 @@ function CarryPosePlugin.prototype.drawHandInHand(self, fgDraw, fgGlow, worldArt
 				anchorX = 0.5, -- 316
 				anchorY = 0, -- 317
 				preserveAspect = true, -- 318
-				facing = f, -- 319
-				scaleXMul = math.max(0.78, turnSquish), -- 320
-				scaleYMul = breathSquash, -- 321
-				color = duoTint, -- 322
-				layer = duoLayer -- 323
-			} -- 323
-		) then -- 323
-			worldArt:tryPlace( -- 326
-				"dp_shadow_contact", -- 326
-				"carry_duo_hand_sh", -- 326
-				sx + f * cam:len(26) * dScale, -- 326
-				sy + 1, -- 326
-				cam:len(28) * dScale, -- 326
-				cam:len(8.5) * dScale, -- 326
-				{layer = duoLayer - 1, opacity = 0.78} -- 326
-			) -- 326
-			self.childAnchorX = childWX -- 329
-			self.childAnchorY = childWY -- 330
-			return {player = true, partner = true} -- 331
-		end -- 331
-	end -- 331
-	local partnerPlaced = false -- 335
-	if not nearPartner then -- 335
-		local lag = speed > 8 and math.sin(self.animTime * 13.5) * 2.4 or 0 -- 338
-		childWX = soldier.x - f * 26 + lag -- 339
-		childWY = soldier.y -- 340
-		childDepth = soldier.depth -- 341
-		local dScale = cam:depthScale(childDepth, depthEnabled) -- 343
-		local scx = cam:sx(childWX) -- 344
-		local scy = cam:sy(childWY, childDepth) -- 345
-		local cW = cam:len(22) * dScale -- 346
-		local cH = cam:len(64) * dScale -- 347
-		local cLayer = depthEnabled and depthOrder(childDepth, 4) or 4 -- 348
-		local pose = {facing = f, layer = cLayer} -- 349
-		partnerPlaced = speed > 8 and worldArt:tryPlaceRun( -- 350
-			"child", -- 350
-			"carry_child_walk", -- 350
-			scx, -- 350
-			scy, -- 350
-			cW, -- 350
-			cH, -- 350
-			self.animTime * 1.8, -- 350
-			pose -- 350
-		) or worldArt:tryPlace( -- 350
-			"child_idle", -- 351
+				refHeight = SOLDIER_REF_H, -- 319
+				facing = f, -- 320
+				scaleXMul = math.max(0.78, turnSquish), -- 321
+				scaleYMul = breathSquash, -- 322
+				color = duoTint, -- 323
+				layer = duoLayer -- 324
+			} -- 324
+		) then -- 324
+			worldArt:tryPlace( -- 327
+				"dp_shadow_contact", -- 327
+				"carry_duo_hand_sh", -- 327
+				sx + f * cam:len(26) * dScale, -- 327
+				sy + 1, -- 327
+				cam:len(28) * dScale, -- 327
+				cam:len(8.5) * dScale, -- 327
+				{layer = duoLayer - 1, opacity = 0.78} -- 327
+			) -- 327
+			self.childAnchorX = childWX -- 330
+			self.childAnchorY = childWY -- 331
+			return {player = true, partner = true} -- 332
+		end -- 332
+	end -- 332
+	local partnerPlaced = false -- 336
+	if not nearPartner then -- 336
+		local lag = speed > 8 and math.sin(self.animTime * 13.5) * 2.4 or 0 -- 339
+		childWX = soldier.x - f * 26 + lag -- 340
+		childWY = soldier.y -- 341
+		childDepth = soldier.depth -- 342
+		local dScale = cam:depthScale(childDepth, depthEnabled) -- 344
+		local scx = cam:sx(childWX) -- 345
+		local scy = cam:sy(childWY, childDepth) -- 346
+		local cW = cam:len(22) * dScale -- 347
+		local cH = cam:len(56) * dScale -- 348
+		local cLayer = depthEnabled and depthOrder(childDepth, 4) or 4 -- 349
+		local pose = {facing = f, layer = cLayer} -- 350
+		partnerPlaced = speed > 8 and worldArt:tryPlaceRun( -- 351
+			"child", -- 351
 			"carry_child_walk", -- 351
 			scx, -- 351
 			scy, -- 351
 			cW, -- 351
 			cH, -- 351
+			self.animTime * 1.8, -- 351
 			pose -- 351
-		) -- 351
-		worldArt:tryPlace( -- 352
-			"dp_shadow_contact", -- 352
-			"carry_child_walk_sh", -- 352
+		) or worldArt:tryPlace( -- 351
+			"child_idle", -- 352
+			"carry_child_walk", -- 352
 			scx, -- 352
-			scy + 1, -- 352
-			cW * 1.4, -- 352
-			cam:len(8) * dScale, -- 352
-			{layer = cLayer - 1, opacity = 0.8} -- 352
+			scy, -- 352
+			cW, -- 352
+			cH, -- 352
+			pose -- 352
 		) -- 352
-	end -- 352
-	self.childAnchorX = childWX -- 357
-	self.childAnchorY = childWY -- 358
-	local playerPlaced = false -- 361
-	if speed <= 8 and soldier.rollT <= 0 then -- 361
-		playerPlaced = worldArt:tryPlace( -- 363
-			"fe_soldier_hand_hold", -- 364
-			"carry_soldier_hold", -- 365
-			cam:sx(soldier.x), -- 366
-			cam:sy(soldier.y, soldier.depth), -- 367
-			cam:len(36), -- 368
-			cam:len(soldier.h), -- 369
-			{ -- 370
-				facing = f, -- 371
-				layer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 372
-			} -- 372
-		) -- 372
-	end -- 372
-	local sHandX = cam:sx(soldier.x - f * 8) -- 376
-	local sHandY = cam:sy(soldier.y + soldier.h * 0.46, soldier.depth) -- 377
-	local cHandX = cam:sx(childWX + f * 7) -- 378
-	local cHandY = cam:sy(childWY + 36, childDepth) -- 379
-	local claspX = (sHandX + cHandX) * 0.5 -- 380
-	local claspY = (sHandY + cHandY) * 0.5 -- 381
-	fillRadialGlow( -- 382
-		fgGlow, -- 382
-		claspX, -- 382
-		claspY, -- 382
-		cam:len(10), -- 382
-		cam:len(8), -- 382
-		toColor(PALETTE.amberCore, 76), -- 382
-		Color(244, 234, 214, 0), -- 382
-		10 -- 382
-	) -- 382
-	return {player = playerPlaced, partner = partnerPlaced} -- 383
+		worldArt:tryPlace( -- 353
+			"dp_shadow_contact", -- 353
+			"carry_child_walk_sh", -- 353
+			scx, -- 353
+			scy + 1, -- 353
+			cW * 1.4, -- 353
+			cam:len(8) * dScale, -- 353
+			{layer = cLayer - 1, opacity = 0.8} -- 353
+		) -- 353
+	end -- 353
+	self.childAnchorX = childWX -- 358
+	self.childAnchorY = childWY -- 359
+	local playerPlaced = false -- 362
+	if speed <= 8 and soldier.rollT <= 0 then -- 362
+		playerPlaced = worldArt:tryPlace( -- 364
+			"fe_soldier_hand_hold", -- 365
+			"carry_soldier_hold", -- 366
+			cam:sx(soldier.x), -- 367
+			cam:sy(soldier.y, soldier.depth), -- 368
+			cam:len(36), -- 369
+			cam:len(soldier.h), -- 370
+			{ -- 371
+				facing = f, -- 372
+				layer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 373
+			} -- 373
+		) -- 373
+	end -- 373
+	local sHandX = cam:sx(soldier.x - f * 8) -- 377
+	local sHandY = cam:sy(soldier.y + soldier.h * 0.46, soldier.depth) -- 378
+	local cHandX = cam:sx(childWX + f * 7) -- 379
+	local cHandY = cam:sy(childWY + 36, childDepth) -- 380
+	local claspX = (sHandX + cHandX) * 0.5 -- 381
+	local claspY = (sHandY + cHandY) * 0.5 -- 382
+	fillRadialGlow( -- 383
+		fgGlow, -- 383
+		claspX, -- 383
+		claspY, -- 383
+		cam:len(10), -- 383
+		cam:len(8), -- 383
+		toColor(PALETTE.amberCore, 76), -- 383
+		Color(244, 234, 214, 0), -- 383
+		10 -- 383
+	) -- 383
+	return {player = playerPlaced, partner = partnerPlaced} -- 384
 end -- 279
-function CarryPosePlugin.prototype.drawCarriedOrMounting(self, fgGlow, worldArt, ctx) -- 387
-	local p = ctx.p -- 392
-	local cam = ctx.cam -- 393
-	local soldier = p.player -- 394
-	local depthEnabled = p.room.depth ~= nil -- 395
-	local sf = self.smoothedFacing -- 396
-	local faceSign = sf >= 0 and 1 or -1 -- 397
-	local speed = math.max( -- 398
-		math.abs(soldier.vx), -- 398
-		math.abs(soldier.depthSpeed) -- 398
-	) -- 398
-	local kMount = self.mode == "mounting" and smoothStep(self.mountT) or 1 -- 401
-	local crouchDip = self.mode == "mounting" and math.sin(kMount * math.pi) * 14 or ((soldier.covered or p.coverHug) and 10 or (soldier.rollT > 0 and 18 or 0)) -- 402
-	local walking = speed > 8 and soldier.onGround -- 406
-	local bob = walking and math.abs(math.sin(self.animTime * 10.5)) * 2 or math.sin(self.animTime * 2.5) * 0.8 -- 407
-	local targetBackX = soldier.x - sf * 13 -- 412
-	local targetBackY = soldier.y + 30 - crouchDip + bob -- 413
-	local startGroundX = soldier.x - sf * 24 -- 414
-	local startGroundY = soldier.y -- 415
-	local arcLift = self.mode == "mounting" and math.sin(kMount * math.pi) * 8 or 0 -- 416
-	local childWX = startGroundX + (targetBackX - startGroundX) * kMount -- 418
-	local childWY = startGroundY + (targetBackY - startGroundY) * kMount + arcLift -- 419
-	self.childAnchorX = childWX -- 420
-	self.childAnchorY = childWY -- 421
-	local scx = cam:sx(soldier.x) -- 423
-	local scy = cam:sy(soldier.y, soldier.depth) -- 424
-	local baseLayer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 425
-	local dScale = cam:depthScale(soldier.depth, depthEnabled) -- 426
-	local dShade = cam:depthShade(soldier.depth, depthEnabled) -- 427
-	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 428
-	local duoTint = depthEnabled and soldier.depth > 6 and Color( -- 429
-		tone, -- 429
-		tone, -- 429
-		math.min(255, tone + 8), -- 429
-		255 -- 429
-	) or nil -- 429
-	if self.mode == "mounting" and kMount < 0.96 then -- 429
-		local mountFrame = kMount < 0.28 and 0 or (kMount < 0.56 and 1 or (kMount < 0.8 and 2 or 3)) -- 433
-		local mountH = cam:len(soldier.h * 1.06) * dScale -- 434
-		if worldArt:tryPlacePath( -- 434
-			DUO_MOUNT_CLIPS[mountFrame + 1], -- 435
-			"carry_duo_mount", -- 435
-			scx, -- 435
-			scy, -- 435
-			mountH, -- 435
-			mountH, -- 435
-			{ -- 435
-				anchorX = 0.5, -- 436
-				anchorY = 0, -- 437
-				preserveAspect = true, -- 438
-				facing = faceSign, -- 439
-				color = duoTint, -- 440
-				layer = baseLayer -- 441
-			} -- 441
-		) then -- 441
-			return {player = true, partner = true} -- 443
-		end -- 443
-		local playerPlaced = worldArt:tryPlace( -- 445
-			"fe_soldier_kneel_mount", -- 445
-			"carry_soldier_kneel", -- 445
-			scx, -- 445
-			scy, -- 445
-			cam:len(42) * dScale, -- 445
-			cam:len(soldier.h * 0.9) * dScale, -- 445
-			{facing = faceSign, color = duoTint, layer = baseLayer} -- 445
-		) -- 445
-		local cx = cam:sx(childWX) -- 450
-		local cy = cam:sy(childWY, soldier.depth) -- 451
-		local partnerPlaced = worldArt:tryPlace( -- 452
-			kMount < 0.45 and "child_crouch" or "child_peek", -- 452
-			"carry_child", -- 452
-			cx, -- 452
-			cy, -- 452
-			cam:len(22) * dScale, -- 452
-			cam:len(42 + (1 - kMount) * 18) * dScale, -- 452
-			{facing = faceSign, color = duoTint, layer = baseLayer + 1} -- 452
-		) -- 452
-		return {player = playerPlaced, partner = partnerPlaced} -- 457
-	end -- 457
-	if kMount >= 0.72 and soldier.rollT <= 0 and not p.gripping then -- 457
-		local firing = p.ticks < self.shotUntil -- 462
-		local duoPath = DUO_CARRY_IDLE_CLIPS[1] -- 463
-		local duoFacing = faceSign -- 464
-		local recoilOffsetX = 0 -- 465
-		local turnScaleX = 1 - math.abs(math.abs(sf) - 1) * 0.24 -- 466
-		if firing then -- 466
-			local elapsed = math.max(0, p.ticks - self.shotStartTick) -- 468
-			local fIdx = elapsed < 2 and 0 or (elapsed < 5 and 1 or (elapsed < 12 and 2 or 3)) -- 469
-			duoPath = DUO_CARRY_FIRE_CLIPS[fIdx + 1] -- 470
-			duoFacing = self.shotFacing -- 471
-			if fIdx == 2 then -- 471
-				recoilOffsetX = -duoFacing * cam:len(3.2) * dScale -- 473
-			end -- 473
-		elseif walking then -- 473
-			local runIdx = math.floor(self.carryStride * 8) % 8 -- 476
-			duoPath = DUO_CARRY_RUN_CLIPS[runIdx + 1] -- 477
-		else -- 477
-			local ping = { -- 479
-				0, -- 479
-				1, -- 479
-				2, -- 479
-				3, -- 479
-				2, -- 479
-				1 -- 479
-			} -- 479
-			local idleIdx = ping[math.floor(self.animTime * 5.2) % #ping + 1] -- 480
-			duoPath = DUO_CARRY_IDLE_CLIPS[idleIdx + 1] -- 481
-		end -- 481
-		local duoLayer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 483
-		local crouchScale = (soldier.covered or p.coverHug) and 0.88 or 1.06 -- 484
-		local duoH = cam:len(soldier.h * crouchScale) * dScale -- 485
-		local sx = cam:sx(soldier.x) + recoilOffsetX -- 486
-		local sy = cam:sy(soldier.y, soldier.depth) -- 487
-		if worldArt:tryPlacePath( -- 487
-			duoPath, -- 488
-			"carry_duo_sprite", -- 488
-			sx, -- 488
-			sy, -- 488
-			duoH, -- 488
-			duoH, -- 488
-			{ -- 488
-				anchorX = 0.5, -- 489
-				anchorY = 0, -- 490
-				preserveAspect = true, -- 491
-				facing = duoFacing, -- 492
-				scaleXMul = math.max(0.76, turnScaleX), -- 493
-				color = duoTint, -- 494
-				layer = duoLayer -- 495
-			} -- 495
-		) then -- 495
-			if self.reachT > 0.05 then -- 495
-				local reachFrac = smoothStep(self.reachT) -- 499
-				local gx = sx + sf * cam:len(14 + reachFrac * 8) -- 500
-				local gy = sy + duoH * 0.72 -- 501
-				fillRadialGlow( -- 502
-					fgGlow, -- 503
-					gx, -- 504
-					gy, -- 505
-					cam:len(10 * reachFrac), -- 506
-					cam:len(10 * reachFrac), -- 507
-					toColor(PALETTE.amberCore, 82 * reachFrac), -- 508
-					Color(244, 234, 214, 0), -- 509
-					10 -- 510
-				) -- 510
-			end -- 510
-			return {player = true, partner = true} -- 513
-		end -- 513
-	end -- 513
-	local cx = cam:sx(childWX) -- 518
-	local cy = cam:sy(childWY, soldier.depth) -- 519
-	local partnerPlaced = worldArt:tryPlace( -- 520
-		"child_peek", -- 520
-		"carry_child", -- 520
-		cx, -- 520
-		cy, -- 520
-		cam:len(22), -- 520
-		cam:len(40), -- 520
-		{ -- 520
-			facing = faceSign, -- 521
-			layer = depthEnabled and depthOrder(soldier.depth, 3) or 3 -- 522
-		} -- 522
-	) -- 522
-	return {player = false, partner = partnerPlaced} -- 524
-end -- 387
-function CarryPosePlugin.prototype.drawAtBench(self, fgDraw, fgGlow, worldArt, ctx) -- 528
-	local p = ctx.p -- 534
-	local cam = ctx.cam -- 535
-	local soldier = p.player -- 536
-	local depthEnabled = p.room.depth ~= nil -- 537
-	local f = soldier.facing >= 0 and 1 or -1 -- 538
-	local dropK = smoothStep(self.benchDropT) -- 539
-	local startX = soldier.x - f * 12 -- 542
-	local startY = soldier.y + 26 -- 543
-	local standX = soldier.x + f * 30 -- 544
-	local standY = soldier.y -- 545
-	local childWX = startX + (standX - startX) * dropK -- 546
-	local childWY = startY + (standY - startY) * dropK -- 547
-	self.childAnchorX = childWX -- 548
-	self.childAnchorY = childWY -- 549
-	local dScale = cam:depthScale(soldier.depth, depthEnabled) -- 551
-	local dShade = cam:depthShade(soldier.depth, depthEnabled) -- 552
-	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 553
-	local depthTint = depthEnabled and soldier.depth > 6 and Color( -- 554
-		tone, -- 554
-		tone, -- 554
-		math.min(255, tone + 6), -- 554
-		255 -- 554
-	) or nil -- 554
-	local cx = cam:sx(childWX) -- 555
-	local cy = cam:sy(childWY, soldier.depth) -- 556
-	local cW = cam:len(22) * dScale -- 557
-	local cH = cam:len(64) * dScale -- 558
-	local handing = ctx.view.craftBench.justCraftedTimer > 0 -- 560
-	local slot = handing and "child_offer" or "child_idle" -- 561
-	local benchLayer = depthEnabled and depthOrder(soldier.depth, 5) or 5 -- 562
-	local partnerPlaced = worldArt:tryPlace( -- 563
-		slot, -- 563
-		"carry_child_bench", -- 563
-		cx, -- 563
-		cy, -- 563
-		cW, -- 563
-		cH, -- 563
-		{facing = -f, color = depthTint, layer = benchLayer} -- 563
-	) -- 563
-	worldArt:tryPlace( -- 568
-		"dp_shadow_contact", -- 568
-		"carry_child_bench_sh", -- 568
-		cx, -- 568
-		cam:sy(soldier.y, soldier.depth) + 1, -- 568
-		cW * 1.45 * math.max(0.3, dropK), -- 568
-		cam:len(8) * dScale, -- 568
-		{layer = benchLayer - 1, opacity = 0.8} -- 568
-	) -- 568
-	if handing then -- 568
-		local prog = clamp01(1 - ctx.view.craftBench.justCraftedTimer) -- 574
-		local midX = cam:sx(soldier.x + f * (22 - prog * 10)) -- 575
-		local midY = cam:sy( -- 576
-			soldier.y + 44 + math.sin(prog * math.pi) * 5, -- 576
-			soldier.depth -- 576
-		) -- 576
-		local gunClip = ctx.view.craftBench.equippedWeapon == "echo_gun" and "craft_echo_gun" or "craft_lantern_gun" -- 577
-		local gunW = cam:len(38) -- 578
-		local gunH = cam:len(14) -- 579
-		if not worldArt:tryPlacePath( -- 579
-			"assets/art/vfx_craft_art.clip|" .. gunClip, -- 580
-			"carry_bench_gun", -- 580
-			midX, -- 580
-			midY, -- 580
-			gunW, -- 580
-			gunH, -- 580
-			{ -- 580
-				anchorX = 0.5, -- 581
-				anchorY = 0.5, -- 582
-				preserveAspect = true, -- 583
-				facing = f, -- 584
-				smooth = true, -- 585
-				layer = depthEnabled and depthOrder(soldier.depth, 6) or 6 -- 586
-			} -- 586
-		) then -- 586
-			local gunLen = cam:len(22) -- 588
-			fgDraw:drawSegment( -- 589
-				Vec2(midX - f * gunLen * 0.4, midY - 2), -- 589
-				Vec2(midX + f * gunLen * 0.25, midY + 1), -- 589
-				3.2, -- 589
-				Color(108, 74, 52, 255) -- 589
-			) -- 589
-			fgDraw:drawSegment( -- 590
-				Vec2(midX + f * gunLen * 0.1, midY + 1), -- 590
-				Vec2(midX + f * gunLen * 0.65, midY + 3), -- 590
-				1.8, -- 590
-				Color(148, 144, 134, 245) -- 590
-			) -- 590
-		end -- 590
-		fillRadialGlow( -- 592
-			fgGlow, -- 592
-			midX, -- 592
-			midY, -- 592
-			cam:len(15), -- 592
-			cam:len(11), -- 592
-			toColor(PALETTE.amberCore, 72), -- 592
-			Color(244, 234, 214, 0), -- 592
-			10 -- 592
-		) -- 592
-	end -- 592
-	return partnerPlaced -- 594
-end -- 528
-function ____exports.createCarryPosePlugin() -- 598
-	return __TS__New(____exports.CarryPosePlugin) -- 599
-end -- 598
-return ____exports -- 598
+function CarryPosePlugin.prototype.drawCarriedOrMounting(self, fgGlow, worldArt, ctx) -- 388
+	local p = ctx.p -- 393
+	local cam = ctx.cam -- 394
+	local soldier = p.player -- 395
+	local depthEnabled = p.room.depth ~= nil -- 396
+	local sf = self.smoothedFacing -- 397
+	local faceSign = sf >= 0 and 1 or -1 -- 398
+	local speed = math.max( -- 399
+		math.abs(soldier.vx), -- 399
+		math.abs(soldier.depthSpeed) -- 399
+	) -- 399
+	local kMount = self.mode == "mounting" and smoothStep(self.mountT) or 1 -- 402
+	local crouchDip = self.mode == "mounting" and math.sin(kMount * math.pi) * 14 or ((soldier.covered or p.coverHug) and 10 or (soldier.rollT > 0 and 18 or 0)) -- 403
+	local walking = speed > 8 and soldier.onGround -- 407
+	local bob = walking and math.abs(math.sin(self.animTime * 10.5)) * 2 or math.sin(self.animTime * 2.5) * 0.8 -- 408
+	local targetBackX = soldier.x - sf * 13 -- 413
+	local targetBackY = soldier.y + 30 - crouchDip + bob -- 414
+	local startGroundX = soldier.x - sf * 24 -- 415
+	local startGroundY = soldier.y -- 416
+	local arcLift = self.mode == "mounting" and math.sin(kMount * math.pi) * 8 or 0 -- 417
+	local childWX = startGroundX + (targetBackX - startGroundX) * kMount -- 419
+	local childWY = startGroundY + (targetBackY - startGroundY) * kMount + arcLift -- 420
+	self.childAnchorX = childWX -- 421
+	self.childAnchorY = childWY -- 422
+	local scx = cam:sx(soldier.x) -- 424
+	local scy = cam:sy(soldier.y, soldier.depth) -- 425
+	local baseLayer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 426
+	local dScale = cam:depthScale(soldier.depth, depthEnabled) -- 427
+	local dShade = cam:depthShade(soldier.depth, depthEnabled) -- 428
+	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 429
+	local duoTint = depthEnabled and soldier.depth > 6 and Color( -- 430
+		tone, -- 430
+		tone, -- 430
+		math.min(255, tone + 8), -- 430
+		255 -- 430
+	) or nil -- 430
+	if self.mode == "mounting" and kMount < 0.96 then -- 430
+		local mountFrame = kMount < 0.28 and 0 or (kMount < 0.56 and 1 or (kMount < 0.8 and 2 or 3)) -- 434
+		local mountH = cam:len(88) * dScale -- 435
+		if worldArt:tryPlacePath( -- 435
+			DUO_MOUNT_CLIPS[mountFrame + 1], -- 436
+			"carry_duo_mount", -- 436
+			scx, -- 436
+			scy, -- 436
+			mountH, -- 436
+			mountH, -- 436
+			{ -- 436
+				anchorX = 0.5, -- 437
+				anchorY = 0, -- 438
+				preserveAspect = true, -- 439
+				refHeight = SOLDIER_REF_H, -- 440
+				facing = faceSign, -- 441
+				color = duoTint, -- 442
+				layer = baseLayer -- 443
+			} -- 443
+		) then -- 443
+			return {player = true, partner = true} -- 445
+		end -- 445
+		local playerPlaced = worldArt:tryPlace( -- 447
+			"fe_soldier_kneel_mount", -- 447
+			"carry_soldier_kneel", -- 447
+			scx, -- 447
+			scy, -- 447
+			cam:len(42) * dScale, -- 447
+			cam:len(88 * 0.9) * dScale, -- 447
+			{facing = faceSign, color = duoTint, layer = baseLayer} -- 447
+		) -- 447
+		local cx = cam:sx(childWX) -- 452
+		local cy = cam:sy(childWY, soldier.depth) -- 453
+		local partnerPlaced = worldArt:tryPlace( -- 454
+			kMount < 0.45 and "child_crouch" or "child_peek", -- 454
+			"carry_child", -- 454
+			cx, -- 454
+			cy, -- 454
+			cam:len(22) * dScale, -- 454
+			cam:len(56) * dScale, -- 454
+			{facing = faceSign, color = duoTint, layer = baseLayer + 1} -- 454
+		) -- 454
+		return {player = playerPlaced, partner = partnerPlaced} -- 459
+	end -- 459
+	if kMount >= 0.72 and soldier.rollT <= 0 and not p.gripping then -- 459
+		local firing = p.ticks < self.shotUntil -- 464
+		local duoPath = DUO_CARRY_IDLE_CLIPS[1] -- 465
+		local duoFacing = faceSign -- 466
+		local recoilOffsetX = 0 -- 467
+		local turnScaleX = 1 - math.abs(math.abs(sf) - 1) * 0.24 -- 468
+		if firing then -- 468
+			local elapsed = math.max(0, p.ticks - self.shotStartTick) -- 470
+			local fIdx = elapsed < 2 and 0 or (elapsed < 5 and 1 or (elapsed < 12 and 2 or 3)) -- 471
+			duoPath = DUO_CARRY_FIRE_CLIPS[fIdx + 1] -- 472
+			duoFacing = self.shotFacing -- 473
+			if fIdx == 2 then -- 473
+				recoilOffsetX = -duoFacing * cam:len(3.2) * dScale -- 475
+			end -- 475
+		elseif walking then -- 475
+			local runIdx = math.floor(self.carryStride * 8) % 8 -- 478
+			duoPath = DUO_CARRY_RUN_CLIPS[runIdx + 1] -- 479
+		else -- 479
+			local ping = { -- 481
+				0, -- 481
+				1, -- 481
+				2, -- 481
+				3, -- 481
+				2, -- 481
+				1 -- 481
+			} -- 481
+			local idleIdx = ping[math.floor(self.animTime * 5.2) % #ping + 1] -- 482
+			duoPath = DUO_CARRY_IDLE_CLIPS[idleIdx + 1] -- 483
+		end -- 483
+		local duoLayer = depthEnabled and depthOrder(soldier.depth, 4) or 4 -- 485
+		local covering = soldier.covered or p.coverHug -- 486
+		local duoH = cam:len(88) * dScale -- 487
+		local sx = cam:sx(soldier.x) + recoilOffsetX -- 488
+		local sy = cam:sy(soldier.y, soldier.depth) -- 489
+		if worldArt:tryPlacePath( -- 489
+			duoPath, -- 490
+			"carry_duo_sprite", -- 490
+			sx, -- 490
+			sy, -- 490
+			duoH, -- 490
+			duoH, -- 490
+			{ -- 490
+				anchorX = 0.5, -- 491
+				anchorY = 0, -- 492
+				preserveAspect = true, -- 493
+				refHeight = SOLDIER_REF_H, -- 494
+				facing = duoFacing, -- 495
+				scaleXMul = math.max(0.76, turnScaleX) * (covering and 1.04 or 1), -- 496
+				scaleYMul = covering and 0.9 or 1, -- 497
+				color = duoTint, -- 498
+				layer = duoLayer -- 499
+			} -- 499
+		) then -- 499
+			if self.reachT > 0.05 then -- 499
+				local reachFrac = smoothStep(self.reachT) -- 503
+				local gx = sx + sf * cam:len(14 + reachFrac * 8) -- 504
+				local gy = sy + duoH * 0.72 -- 505
+				fillRadialGlow( -- 506
+					fgGlow, -- 507
+					gx, -- 508
+					gy, -- 509
+					cam:len(10 * reachFrac), -- 510
+					cam:len(10 * reachFrac), -- 511
+					toColor(PALETTE.amberCore, 82 * reachFrac), -- 512
+					Color(244, 234, 214, 0), -- 513
+					10 -- 514
+				) -- 514
+			end -- 514
+			return {player = true, partner = true} -- 517
+		end -- 517
+	end -- 517
+	local cx = cam:sx(childWX) -- 522
+	local cy = cam:sy(childWY, soldier.depth) -- 523
+	local partnerPlaced = worldArt:tryPlace( -- 524
+		"child_peek", -- 524
+		"carry_child", -- 524
+		cx, -- 524
+		cy, -- 524
+		cam:len(22) * dScale, -- 524
+		cam:len(56) * dScale, -- 524
+		{ -- 524
+			facing = faceSign, -- 525
+			layer = depthEnabled and depthOrder(soldier.depth, 3) or 3 -- 526
+		} -- 526
+	) -- 526
+	return {player = false, partner = partnerPlaced} -- 528
+end -- 388
+function CarryPosePlugin.prototype.drawAtBench(self, fgDraw, fgGlow, worldArt, ctx) -- 532
+	local p = ctx.p -- 538
+	local cam = ctx.cam -- 539
+	local soldier = p.player -- 540
+	local depthEnabled = p.room.depth ~= nil -- 541
+	local f = soldier.facing >= 0 and 1 or -1 -- 542
+	local dropK = smoothStep(self.benchDropT) -- 543
+	local startX = soldier.x - f * 12 -- 546
+	local startY = soldier.y + 26 -- 547
+	local standX = soldier.x + f * 30 -- 548
+	local standY = soldier.y -- 549
+	local childWX = startX + (standX - startX) * dropK -- 550
+	local childWY = startY + (standY - startY) * dropK -- 551
+	self.childAnchorX = childWX -- 552
+	self.childAnchorY = childWY -- 553
+	local dScale = cam:depthScale(soldier.depth, depthEnabled) -- 555
+	local dShade = cam:depthShade(soldier.depth, depthEnabled) -- 556
+	local tone = math.floor(255 * math.min(1, dShade + 0.06) + 0.5) -- 557
+	local depthTint = depthEnabled and soldier.depth > 6 and Color( -- 558
+		tone, -- 558
+		tone, -- 558
+		math.min(255, tone + 6), -- 558
+		255 -- 558
+	) or nil -- 558
+	local cx = cam:sx(childWX) -- 559
+	local cy = cam:sy(childWY, soldier.depth) -- 560
+	local cW = cam:len(22) * dScale -- 561
+	local cH = cam:len(56) * dScale -- 562
+	local handing = ctx.view.craftBench.justCraftedTimer > 0 -- 564
+	local slot = handing and "child_offer" or "child_idle" -- 565
+	local benchLayer = depthEnabled and depthOrder(soldier.depth, 5) or 5 -- 566
+	local partnerPlaced = worldArt:tryPlace( -- 567
+		slot, -- 567
+		"carry_child_bench", -- 567
+		cx, -- 567
+		cy, -- 567
+		cW, -- 567
+		cH, -- 567
+		{facing = -f, color = depthTint, layer = benchLayer} -- 567
+	) -- 567
+	worldArt:tryPlace( -- 572
+		"dp_shadow_contact", -- 572
+		"carry_child_bench_sh", -- 572
+		cx, -- 572
+		cam:sy(soldier.y, soldier.depth) + 1, -- 572
+		cW * 1.45 * math.max(0.3, dropK), -- 572
+		cam:len(8) * dScale, -- 572
+		{layer = benchLayer - 1, opacity = 0.8} -- 572
+	) -- 572
+	if handing then -- 572
+		local prog = clamp01(1 - ctx.view.craftBench.justCraftedTimer) -- 578
+		local midX = cam:sx(soldier.x + f * (22 - prog * 10)) -- 579
+		local midY = cam:sy( -- 580
+			soldier.y + 44 + math.sin(prog * math.pi) * 5, -- 580
+			soldier.depth -- 580
+		) -- 580
+		local gunClip = ctx.view.craftBench.equippedWeapon == "echo_gun" and "craft_echo_gun" or "craft_lantern_gun" -- 581
+		local gunW = cam:len(38) -- 582
+		local gunH = cam:len(14) -- 583
+		if not worldArt:tryPlacePath( -- 583
+			"assets/art/vfx_craft_art.clip|" .. gunClip, -- 584
+			"carry_bench_gun", -- 584
+			midX, -- 584
+			midY, -- 584
+			gunW, -- 584
+			gunH, -- 584
+			{ -- 584
+				anchorX = 0.5, -- 585
+				anchorY = 0.5, -- 586
+				preserveAspect = true, -- 587
+				facing = f, -- 588
+				smooth = true, -- 589
+				layer = depthEnabled and depthOrder(soldier.depth, 6) or 6 -- 590
+			} -- 590
+		) then -- 590
+			local gunLen = cam:len(22) -- 592
+			fgDraw:drawSegment( -- 593
+				Vec2(midX - f * gunLen * 0.4, midY - 2), -- 593
+				Vec2(midX + f * gunLen * 0.25, midY + 1), -- 593
+				3.2, -- 593
+				Color(108, 74, 52, 255) -- 593
+			) -- 593
+			fgDraw:drawSegment( -- 594
+				Vec2(midX + f * gunLen * 0.1, midY + 1), -- 594
+				Vec2(midX + f * gunLen * 0.65, midY + 3), -- 594
+				1.8, -- 594
+				Color(148, 144, 134, 245) -- 594
+			) -- 594
+		end -- 594
+		fillRadialGlow( -- 596
+			fgGlow, -- 596
+			midX, -- 596
+			midY, -- 596
+			cam:len(15), -- 596
+			cam:len(11), -- 596
+			toColor(PALETTE.amberCore, 72), -- 596
+			Color(244, 234, 214, 0), -- 596
+			10 -- 596
+		) -- 596
+	end -- 596
+	return partnerPlaced -- 598
+end -- 532
+function ____exports.createCarryPosePlugin() -- 602
+	return __TS__New(____exports.CarryPosePlugin) -- 603
+end -- 602
+return ____exports -- 602

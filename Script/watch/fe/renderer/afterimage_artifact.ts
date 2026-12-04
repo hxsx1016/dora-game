@@ -340,7 +340,9 @@ export class AfterimageArtifactPlugin implements FeRenderPlugin {
             const cx = cam.sx(g.x);
             const by = cam.sy(g.y, g.depth);
             const fullH = cam.len(g.h);
-            const bodyH = g.rolling ? fullH * 0.62 : (g.crouched ? fullH * 0.80 : fullH);
+            // actors-hd 已统一按 SOLDIER_REF_H(198) 烘焙真实低姿比例，不再对翻滚/掩体做二次缩小
+            const bodyH = fullH;
+            const visualMidH = g.rolling ? fullH * 0.56 : (g.crouched ? fullH * 0.73 : fullH);
             const halfW = fullH * 0.14;
             const f = g.facing;
 
@@ -365,7 +367,7 @@ export class AfterimageArtifactPlugin implements FeRenderPlugin {
             drawEllipseOutline(fgDraw, cx, by + 1, halfW * 1.05, 2.4, Color(0, 0, 0, 0), 0.9, paleGold, 16);
 
             // 3. 轻柔连接上一点轨迹的微金虚丝（仅在连续两点间，不跨屏拉长线）
-            const midY = by + bodyH * 0.56;
+            const midY = by + visualMidH * 0.56;
             if (hasPrevTrail && Math.abs(cx - prevTrailX) < cam.len(72)) {
                 fgGlow.drawSegment(
                     Vec2(prevTrailX, prevTrailY),
