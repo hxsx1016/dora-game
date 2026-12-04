@@ -30,6 +30,7 @@ export {
 };
 
 export const MODE_PREF_ORDER: InputModePref[] = ["auto", "kbm", "touch", "gamepad"];
+export const ANDROID_MODE_PREF_ORDER: InputModePref[] = ["auto", "touch", "kbm", "gamepad"];
 
 const DEFAULT_CONTROLS_FILE = "watch-save/controls.txt";
 const PORTABLE_SETTINGS_FILE = "settings.ini";
@@ -287,6 +288,14 @@ export function modePrefLabelOf(pref: InputModePref): string {
     if (pref === "touch") return "触屏";
     if (pref === "gamepad") return "手柄";
     return "自动";
+}
+
+export function modeLockLabelOf(pref: InputModePref): string {
+    return pref === "auto" ? "关（自动切换）" : "开（已锁定）";
+}
+
+export function modePauseBadgeOf(pref: InputModePref): string {
+    return pref === "auto" ? "自动" : ("锁定" + modePrefLabelOf(pref));
 }
 
 export function inputModeLabelOf(mode: InputMode): string {

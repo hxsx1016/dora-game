@@ -10,7 +10,7 @@
  * 注意：Windows 纯键鼠发行包不引入、不打包本模块。
  */
 
-import { App, Node } from "Dora";
+import { App, Node, Vec2 } from "Dora";
 import { AimTargetCandidate, collectAimTargets, projectMuzzle } from "Script/watch/input/aim_assist";
 import { GamepadFrameContext, GamepadRawState, GamepadRouter } from "Script/watch/input/gamepad_core";
 import { KbmPoller } from "Script/watch/input/kbm_core";
@@ -26,6 +26,7 @@ import {
     aspectModeLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
+    modeLockLabelOf,
     modePrefLabelOf,
     nextStepValue,
     opacityLabelOf,
@@ -56,7 +57,8 @@ export interface TriModeDriverConfig {
 }
 
 export const TRI_MODE_SETTINGS_ROWS_ANDROID: SettingsRowDef[] = [
-    { id: "modePref", title: "操作模式" },
+    { id: "modeLock", title: "锁定操作模式" },
+    { id: "modeSelect", title: "操作模式" },
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
     { id: "crouchMode", title: "蹲伏方式" },
@@ -73,7 +75,8 @@ export const TRI_MODE_SETTINGS_ROWS_ANDROID: SettingsRowDef[] = [
 ];
 
 export const TRI_MODE_SETTINGS_ROWS_WEB: SettingsRowDef[] = [
-    { id: "modePref", title: "操作模式" },
+    { id: "modeLock", title: "锁定操作模式" },
+    { id: "modeSelect", title: "操作模式" },
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
     { id: "crouchMode", title: "蹲伏方式" },
@@ -294,12 +297,25 @@ export function triControlsGuideRows(tab: InputMode): ControlsGuidePage {
     return TRI_GUIDE_KBM;
 }
 
+export function triSettingsHeaderSummary(activeMode: InputMode, settings?: ControlSettings): string {
+    const stateText = settings !== undefined && settings.modePref !== "auto" ? "已锁定" : "自动切换";
+    return "当前模式：" + inputModeLabelOf(activeMode) + "（" + stateText + "） · 操控与音量实时生效";
+}
+
 export function triSettingsValueText(
     rowId: string,
     settings: ControlSettings,
     activeMode: InputMode,
     hapticsOnLabel: string,
 ): string {
+    if (rowId === "modeLock") {
+        return modeLockLabelOf(settings.modePref);
+    }
+    if (rowId === "modeSelect") {
+        return settings.modePref === "auto"
+            ? ("自动 · " + inputModeLabelOf(activeMode))
+            : modePrefLabelOf(settings.modePref);
+    }
     if (rowId === "modePref") {
         return settings.modePref === "auto"
             ? ("自动切换（" + inputModeLabelOf(activeMode) + "）")
@@ -328,6 +344,14 @@ export function triApplySettingsDelta(
     if (rowId === "fullscreen") return "display";
     const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
     const wrap = Math.abs(delta) >= 2;
+    if (rowId === "modeLock") {
+        input.toggleModeLock();
+        return "control";
+    }
+    if (rowId === "modeSelect") {
+        input.cycleLockedMode(step);
+        return "control";
+    }
     if (rowId === "modePref") {
         input.cycleModePref(step);
         return "control";
@@ -428,6 +452,8 @@ export class TriModeInputDriver implements TargetInputDriver {
         }
         const activeMode = modeOverride ?? ctx.input.inputMode;
         const pref = this.settings.modePref;
+        const modeLocked = pref !== "auto";
+        const inMenuScreen = ctx.screen !== "play" || ctx.play === undefined || ctx.play.paused;
         this.touchControls.syncContext({
             viewport: ctx.viewport,
             mode: ctx.mode,
@@ -438,6 +464,8 @@ export class TriModeInputDriver implements TargetInputDriver {
             router: this.touchRouter,
             overlayActive: this.shouldShowTouchControlsForMode(activeMode),
             activeInputMode: activeMode,
+            modeLocked,
+            inMenuScreen,
             allowAutoGameplayTouch: pref === "auto" || pref === "touch",
             // 严禁鼠标操作触控浮层，彻底杜绝鼠标点击被吞成触控
             allowMouseOnOverlay: false,
@@ -451,6 +479,7 @@ export class TriModeInputDriver implements TargetInputDriver {
             ledgerOpen: ctx.ledgerOpen,
             ledgerBox: ctx.ledgerBox,
             talentToggleBox: ctx.talentToggleBox,
+            hudPauseBox: ctx.hudPauseBox,
             reloadWheelLayout: ctx.reloadWheelLayout,
             craftSelectedIdx: ctx.craftSelectedIdx,
             enemyTargets: this.lastEnemyTargets,
@@ -770,7 +799,53 @@ export class TriModeInputDriver implements TargetInputDriver {
 
         input.frameInteractPressed = input.interact.pressed;
 
-        // 指针与 UI 指针按当前活跃模式清晰分流；若手动锁模，仍允许点击/轻触菜单设置解绑防死锁
+        const modeLocked = this.settings.modePref !== "auto";
+        const syncCtx = this.lastSyncCtx;
+        const inMenuScreen = syncCtx === undefined || syncCtx.screen !== "play" || syncCtx.play === undefined || syncCtx.play.paused;
+        const inSettingsScreen = syncCtx !== undefined && syncCtx.settingsOpen === true;
+        const inActivePlay = syncCtx !== undefined && syncCtx.screen === "play" && syncCtx.play !== undefined && !syncCtx.play.paused;
+
+        // 锁定态局内应急呼出暂歇：防外设中途断连无法进菜单解锁，绝不切模、绝不触发玩法动作
+        if (modeLocked && inActivePlay) {
+            if (activeMode !== "touch" && touch.emergencyPausePressed) {
+                input.pause.pressed = true;
+            }
+            const uiScale = Math.max(0.25, input.getStageViewport().uiScale);
+            const pauseBox = syncCtx !== undefined ? syncCtx.hudPauseBox : undefined;
+            const mouseHitHudPause = kbm.mouseLeftPressed && kbm.mouseInsideStage
+                && pauseBox !== undefined && pauseBox.width > 0
+                && pauseBox.containsPoint(Vec2(kbm.mouseStageX / uiScale, kbm.mouseStageY / uiScale));
+            if (activeMode === "gamepad" && mouseHitHudPause) {
+                input.pause.pressed = true;
+            } else if (activeMode === "touch" && kbm.mouseLeftPressed
+                && (this.touchRouter.hitsPauseButton(kbm.mouseViewX, kbm.mouseViewY) || mouseHitHudPause)) {
+                input.pause.pressed = true;
+            }
+        }
+
+        // 锁定态设置页防死锁离散导航逃生（仅设置页，绝不切模；手柄仅认十字键/确认/返回防摇杆漂移）
+        if (modeLocked && inSettingsScreen) {
+            if (activeMode !== "kbm") {
+                if (kbm.navUp) input.navUp = true;
+                if (kbm.navDown) input.navDown = true;
+                if (kbm.navLeft) input.navLeft = true;
+                if (kbm.navRight) input.navRight = true;
+                if (kbm.navConfirm) input.navConfirm = true;
+                if (kbm.pausePressed) input.navBack = true;
+            }
+            if (activeMode !== "gamepad") {
+                if (gp.dpadUp) input.navUp = true;
+                if (gp.dpadDown) input.navDown = true;
+                if (gp.dpadLeft) input.navLeft = true;
+                if (gp.dpadRight) input.navRight = true;
+                if (gp.navConfirm) input.navConfirm = true;
+                if (gp.navBack) input.navBack = true;
+            }
+        }
+
+        // 指针与 UI 指针按当前活跃模式清晰分流；锁定态仅在菜单/暂停页允许跨设备点击逃生防锁死，局内严格隔离
+        const allowMenuPointerEscape = modeLocked && inMenuScreen;
+
         if (activeMode === "touch") {
             if (touch.uiHeld || touch.uiPressed || touch.uiReleased || touch.uiInside) {
                 input.uiX = touch.uiX;
@@ -812,7 +887,7 @@ export class TriModeInputDriver implements TargetInputDriver {
                 input.mdy = 0;
                 input.inside = false;
             }
-            if (this.settings.modePref === "touch" && kbm.mouseInsideStage
+            if (allowMenuPointerEscape && kbm.mouseInsideStage
                 && (kbm.mouseLeft || kbm.mouseLeftPressed || kbm.mouseLeftReleased)) {
                 input.uiDx = kbm.mouseStageX - input.uiX;
                 input.uiDy = kbm.mouseStageY - input.uiY;
@@ -847,7 +922,7 @@ export class TriModeInputDriver implements TargetInputDriver {
                 input.mdy = 0;
                 input.inside = false;
             }
-            if (this.settings.modePref === "gamepad" && (touch.uiHeld || touch.uiPressed || touch.uiReleased)) {
+            if (allowMenuPointerEscape && (touch.uiHeld || touch.uiPressed || touch.uiReleased)) {
                 input.uiX = touch.uiX;
                 input.uiY = touch.uiY;
                 input.uiDx = touch.uiDx;
@@ -857,7 +932,7 @@ export class TriModeInputDriver implements TargetInputDriver {
                 input.uiPressed = touch.uiPressed;
                 input.uiReleased = touch.uiReleased;
                 input.uiRightPressed = false;
-            } else if (this.settings.modePref === "gamepad" && kbm.mouseInsideStage
+            } else if (allowMenuPointerEscape && kbm.mouseInsideStage
                 && (kbm.mouseLeft || kbm.mouseLeftPressed || kbm.mouseLeftReleased)) {
                 input.uiDx = kbm.mouseStageX - input.uiX;
                 input.uiDy = kbm.mouseStageY - input.uiY;
@@ -882,12 +957,25 @@ export class TriModeInputDriver implements TargetInputDriver {
             return;
         }
 
-        // 键鼠模式（kbm）
+        // 键鼠模式（kbm）：锁定态在菜单/暂停页允许触屏点击逃生防手机误锁死，局内严格仅认键鼠
         input.mdx = kbm.mouseStageX - input.mx;
         input.mdy = kbm.mouseStageY - input.my;
         input.mx = kbm.mouseStageX;
         input.my = kbm.mouseStageY;
         input.inside = kbm.mouseInsideStage;
+
+        if (allowMenuPointerEscape && (touch.uiHeld || touch.uiPressed || touch.uiReleased)) {
+            input.uiX = touch.uiX;
+            input.uiY = touch.uiY;
+            input.uiDx = touch.uiDx;
+            input.uiDy = touch.uiDy;
+            input.uiInside = touch.uiInside;
+            input.uiHeld = touch.uiHeld;
+            input.uiPressed = touch.uiPressed;
+            input.uiReleased = touch.uiReleased;
+            input.uiRightPressed = false;
+            return;
+        }
 
         input.uiX = kbm.mouseStageX;
         input.uiY = kbm.mouseStageY;

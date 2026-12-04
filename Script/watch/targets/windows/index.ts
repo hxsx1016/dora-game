@@ -396,7 +396,7 @@ export const TARGET: TargetRuntime = {
         return "游戏设置";
     },
 
-    settingsHeaderSummary(_activeMode: InputMode): string {
+    settingsHeaderSummary(_activeMode: InputMode, _settings?: ControlSettings): string {
         return "键鼠模式 · 音量、显示、按键辅助与蹲伏方式自动保存";
     },
 

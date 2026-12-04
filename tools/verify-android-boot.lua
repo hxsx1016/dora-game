@@ -518,6 +518,8 @@ feHook.setScreen("saves")
 stepFrames(2)
 feHook.setScreen("controls")
 stepFrames(2)
+feHook.setScreen("settings")
+stepFrames(2)
 feHook.jumpRoom("escort1")
 stepFrames(5)
 

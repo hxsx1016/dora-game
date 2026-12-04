@@ -482,8 +482,24 @@ check("pause settings item opens 操控设置 sub-panel via gamepad A", fe.menus
 gp:setSimulatedState({})
 input:update()
 
--- 下移 2 次到第 2 行「手柄确认键」(0=modePref, 1=aimAssist, 2=gpLayout)
-for _ = 1, 2 do
+-- 第 0 行「锁定操作模式」按 A 锁定当前手柄，再按 A 解锁回自动
+gp:setSimulatedState({ a = true })
+input:update()
+fe:renderPlay(1 / 60, pCraft, input, 1620, 1080)
+check("handheld settings row 0 locks current gamepad mode directly",
+	input:isModeLocked() and input.settings.modePref == "gamepad" and input:isGamepadMode())
+gp:setSimulatedState({})
+input:update()
+gp:setSimulatedState({ a = true })
+input:update()
+fe:renderPlay(1 / 60, pCraft, input, 1620, 1080)
+check("handheld settings row 0 unlocks back to auto smoothly",
+	(not input:isModeLocked()) and input.settings.modePref == "auto" and input:isGamepadMode())
+gp:setSimulatedState({})
+input:update()
+
+-- 下移 3 次到第 3 行「手柄确认键」(0=modeLock, 1=modeSelect, 2=aimAssist, 3=gpLayout)
+for _ = 1, 3 do
 	gp:setSimulatedState({ down = true })
 	input:update()
 	fe:renderPlay(1 / 60, pCraft, input, 1620, 1080)

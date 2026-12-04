@@ -12,7 +12,7 @@
 import { BlendFunc, BlendOp, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
 import { Input } from "Script/watch/input";
-import { saveControlSettings } from "Script/watch/controls_config";
+import { inputModeLabelOf, saveControlSettings } from "Script/watch/controls_config";
 import { StageViewport, computeStageViewport } from "Script/watch/platform";
 import { FrameEvents, PlayAdapter } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
@@ -122,6 +122,17 @@ export class WatchFrontend {
         };
         this.menus.onAssistSettingsChanged = (inp: Input) => {
             this.contract.setAssistHintsEnabled(inp.settings.assistHints);
+        };
+        this.menus.onControlSettingsChanged = (inp: Input, rowId: string) => {
+            if (rowId === "modeLock") {
+                if (inp.isModeLocked()) {
+                    this.showToast("已锁定" + inputModeLabelOf(inp.inputMode) + "模式 · 不再自动切换", 2.2);
+                } else {
+                    this.showToast("已解除锁定 · 恢复自动切换操作模式", 2.0);
+                }
+            } else if (rowId === "modeSelect") {
+                this.showToast("已锁定" + inputModeLabelOf(inp.inputMode) + "模式 · 随时可在设置中解锁", 2.4);
+            }
         };
 
         const additive = BlendFunc(BlendOp.SrcAlpha, BlendOp.One);
@@ -493,6 +504,12 @@ export class WatchFrontend {
         const veilW = Math.max(340, Math.min(uiW - 80, visualTextWidth(this.toastText, 18) + 84));
         drawSilkVeil(this.uiDraw, this.uiArt, "fe_toast_veil", cx, cy, veilW, 40, PALETTE.inkWarm, 0.88 * alpha, 9);
         this.texts.put("sm", this.toastText, cx, cy, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.96 * alpha, 0.08);
+    }
+
+    /** 返回右上角章节/暂歇徽章的舞台 UI 坐标热区（供锁定态应急呼出暂歇菜单使用）。 */
+    getHudPauseRect(w: number, h: number, touchOverlayVisible: boolean): Rect.Type {
+        const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
+        return this.hud.getChapterPauseRect(w / uiScale, h / uiScale, this.stageVp.safeUi, touchOverlayVisible);
     }
 
     /** 局内键鼠模式：检测左键点击是否命中右上角「Esc 暂歇」章节徽章。 */

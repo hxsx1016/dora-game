@@ -620,6 +620,8 @@ export class MenuRenderer {
     onAudioSettingsChanged?: (input: Input) => void;
     /** 按键辅助设置项实时变化回调 */
     onAssistSettingsChanged?: (input: Input) => void;
+    /** 操控设置项实时变化回调（如锁定/切换操作模式时提示用户） */
+    onControlSettingsChanged?: (input: Input, rowId: string) => void;
     /** 画面比例设置项实时变化回调（由 app.ts 挂载以立刻重算视口与留白遮幅） */
     onViewportSettingsChanged?: (input: Input) => void;
     /** 显示模式全屏切换回调（由 app.ts 挂载以同步持久化配置） */
@@ -2534,7 +2536,7 @@ export class MenuRenderer {
         const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
         const topHeadY = h - 56 - frame.safe.top * 0.35;
         texts.put("banner", target.settingsHeaderTitle(), marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.96, 0.10);
-        const curSummary = target.settingsHeaderSummary(input.inputMode);
+        const curSummary = target.settingsHeaderSummary(input.inputMode, s);
         texts.put("xs", curSummary, marginX + 224, topHeadY - 4, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.88, 0.08);
         drawHairline(uiInkDraw, uiArt, "set_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
@@ -2543,8 +2545,8 @@ export class MenuRenderer {
         const touchRows = frame.mode === "touch";
         const baseRowH = touchRows ? 38 : 34;
         const defaultStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
-        const firstY = topHeadY - (rows.length <= 12 ? 76 : 64);
-        const footerClearY = 40 + frame.safe.bottom * 0.45 + 36;
+        const firstY = topHeadY - (rows.length <= 12 ? 76 : (rows.length >= 15 ? 58 : 64));
+        const footerClearY = 40 + frame.safe.bottom * 0.45 + (rows.length >= 15 ? 30 : 36);
         const rowStep = rows.length > 1
             ? Math.min(defaultStep, Math.floor(Math.max(120, firstY - footerClearY) / (rows.length - 1)))
             : defaultStep;
@@ -2555,8 +2557,8 @@ export class MenuRenderer {
         for (i = 0; i < rows.length; i++) {
             boxes.push(Rect(panelX, firstY - i * rowStep, panelW, rowH));
         }
-        const decMinX = panelX + panelW - (touchRows ? 216 : 196);
-        const incMinX = panelX + panelW - (touchRows ? 104 : 92);
+        const decMinX = panelX + panelW - (touchRows ? 286 : 210);
+        const incMinX = panelX + panelW - (touchRows ? 145 : 96);
         const hoverRow = hitIndex(boxes, frame.pointer, frame.inside);
         const wheelOnValueRow = frame.wheelY !== 0 && hoverRow >= 0 && rows[hoverRow].id !== "back";
         const prevSetSel = this.settingsSelected;
@@ -2576,6 +2578,9 @@ export class MenuRenderer {
             }
             if (res === "assist" && this.onAssistSettingsChanged !== undefined) {
                 this.onAssistSettingsChanged(input);
+            }
+            if (res === "control" && this.onControlSettingsChanged !== undefined) {
+                this.onControlSettingsChanged(input, rowId);
             }
             if (res === "viewport" && this.onViewportSettingsChanged !== undefined) {
                 this.onViewportSettingsChanged(input);
@@ -2633,8 +2638,8 @@ export class MenuRenderer {
                 const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
                 const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
                 if (frame.mode === "touch") {
-                    const decRect = Rect(decMinX, box.y + 2, 50, box.height - 4);
-                    const incRect = Rect(panelX + panelW - 54, box.y + 2, 50, box.height - 4);
+                    const decRect = Rect(decMinX, box.y + 2, 46, box.height - 4);
+                    const incRect = Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4);
                     uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
                     uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
                     texts.put("sm", "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);

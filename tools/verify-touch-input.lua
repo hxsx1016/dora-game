@@ -533,6 +533,73 @@ appTouch:releaseAll(true)
 appInput:update()
 check("background releaseAll clears stick completely", appInput.moveX == 0 and appInput.moveY == 0)
 
+-- 端到端 app.ts 锁模验证：锁定触屏后，局内键盘快捷键（E/Space/Escape/1）彻底不穿透
+appPlay.paused = false
+appFe.screen = "play"
+appInput:setModePref("touch")
+appInput:consumeEdges()
+appInput.pickRoom = 0
+appRoot:emit("KeyDown", "Space")
+appRoot:emit("KeyDown", "E")
+appRoot:emit("KeyDown", "Escape")
+appRoot:emit("KeyDown", "1")
+appInput:update(1 / 60)
+check("app.ts blocks gameplay keyboard shortcuts (Space/E/Esc/1) when locked to touch",
+	appInput:isTouchMode()
+	and (not appInput.jump.pressed)
+	and (not appInput.interact.pressed)
+	and (not appInput.pause.pressed)
+	and appInput.pickRoom == 0)
+appRoot:emit("KeyUp", "Space")
+appRoot:emit("KeyUp", "E")
+appRoot:emit("KeyUp", "Escape")
+appRoot:emit("KeyUp", "1")
+appInput:consumeEdges()
+
+-- 端到端自动模式验证：未锁定时首按 Space 不丢键并自动切入 kbm
+appInput:setModePref("auto")
+appInput:setInputMode("touch")
+appInput:consumeEdges()
+appRoot:emit("KeyDown", "Space")
+appInput:update(1 / 60)
+check("app.ts auto mode keeps Space first-tap and switches touch -> kbm",
+	appInput:isKbmMode() and appInput.jump.pressed)
+appRoot:emit("KeyUp", "Space")
+appInput:consumeEdges()
+appInput:update(1 / 60)
+
+-- 端到端 P0 Android 防变砖：锁定 kbm 后进入设置页，真手指点第 0 行「锁定操作模式」直接解锁回 auto
+local vpApp = hook.applyViewportForTest(1280, 720)
+appInput:setModePref("kbm")
+hook.setScreen("settings")
+appInput:syncFrame({
+	viewport = vpApp,
+	mode = 1,
+	screen = "settings",
+	play = appPlay,
+	run = nil,
+	cam = nil,
+	input = appInput,
+	assistHintsEnabled = false,
+	isMuted = false,
+	isFullscreen = false,
+	storyTalentBoxes = {},
+	settingsOpen = true,
+	dt = 1 / 60,
+})
+appFe:renderMenu(1 / 60, appInput, 1280, 720)
+check("android settings enters cleanly while locked to kbm",
+	appInput:isModeLocked() and appInput.settings.modePref == "kbm" and appInput:isKbmMode())
+-- 设置页第 0 行在 y = (720 - 56 - 58) = 606 附近，中心 x = 640
+hook.injectTouch("began", 31, 640, 620, false)
+appInput:update(1 / 60)
+appFe:renderMenu(1 / 60, appInput, 1280, 720)
+hook.injectTouch("ended", 31, 640, 620, false)
+appInput:update(1 / 60)
+check("android locked kbm can be unlocked by finger tap on settings row 0 (anti-brick e2e)",
+	(not appInput:isModeLocked()) and appInput.settings.modePref == "auto" and appInput:isKbmMode())
+hook.applyViewportForTest(nil, nil)
+
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 appRoot:cleanup()

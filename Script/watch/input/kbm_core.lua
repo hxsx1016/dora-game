@@ -12,626 +12,628 @@ local Vec2 = ____Dora.Vec2 -- 15
 local View = ____Dora.View -- 15
 local ____input_seq = require("Script.watch.input.input_seq") -- 16
 local nextInputEventSeq = ____input_seq.nextInputEventSeq -- 16
-local NAV_REPEAT_DELAY = 0.36 -- 84
-local NAV_REPEAT_INTERVAL = 0.095 -- 85
-local DEFAULT_MOUSE_MOVE_SWITCH_PX = 20 -- 86
-local MOUSE_MOVE_WINDOW_SEC = 0.35 -- 87
+local NAV_REPEAT_DELAY = 0.36 -- 86
+local NAV_REPEAT_INTERVAL = 0.095 -- 87
+local DEFAULT_MOUSE_MOVE_SWITCH_PX = 20 -- 88
+local MOUSE_MOVE_WINDOW_SEC = 0.35 -- 89
 --- 系统级/锁定键/媒体键不视为游戏键鼠输入，避免 Android 系统键或误碰大小写键抢切模式。
-local IGNORED_SYSTEM_KEYS = { -- 90
-	[""] = true, -- 91
-	Unknown = true, -- 92
-	Application = true, -- 93
-	CapsLock = true, -- 94
-	PrintScreen = true, -- 95
-	ScrollLock = true, -- 96
-	Pause = true, -- 97
-	NumLock = true, -- 98
-	VolumeUp = true, -- 99
-	VolumeDown = true, -- 100
-	AudioMute = true, -- 101
-	Power = true, -- 102
-	["AC Back"] = true, -- 103
-	["AC Home"] = true, -- 104
-	["AC Search"] = true -- 105
-} -- 105
-local function isIgnoredSystemKey(key) -- 108
-	return IGNORED_SYSTEM_KEYS[key] == true -- 109
-end -- 108
-____exports.KbmPoller = __TS__Class() -- 112
-local KbmPoller = ____exports.KbmPoller -- 112
-KbmPoller.name = "KbmPoller" -- 112
-function KbmPoller.prototype.____constructor(self) -- 112
-	self.rawMouseX = -1 -- 113
-	self.rawMouseY = -1 -- 114
-	self.rawMouseInited = false -- 115
-	self.prevMouseLeft = false -- 116
-	self.prevMouseRight = false -- 117
-	self.nativeMouseX = 0 -- 120
-	self.nativeMouseY = 0 -- 121
-	self.hasNativeMousePos = false -- 122
-	self.moveBaselineInited = false -- 123
-	self.moveBaseX = 0 -- 124
-	self.moveBaseY = 0 -- 125
-	self.moveAccumDist = 0 -- 126
-	self.moveWindowElapsed = 0 -- 127
-	self.lastUiScale = 1 -- 128
-	self.lastVpW = 0 -- 129
-	self.lastVpH = 0 -- 130
-	self.mouseMoveSwitchPx = DEFAULT_MOUSE_MOVE_SWITCH_PX -- 131
-	self.pendingMouseIntentMoved = false -- 132
-	self.pendingMouseMoveSeq = 0 -- 133
-	self.pendingMouseActionSeq = 0 -- 134
-	self.latchTouchEvents = true -- 137
-	self.disableIme = false -- 138
-	self.pendingLeftPressed = false -- 139
-	self.pendingLeftHeld = false -- 140
-	self.pendingLeftReleased = false -- 141
-	self.deferredLeftRelease = false -- 142
-	self.pendingRightPressed = false -- 143
-	self.pendingRightHeld = false -- 144
-	self.hasPendingClickPos = false -- 145
-	self.pendingClickX = 0 -- 146
-	self.pendingClickY = 0 -- 147
-	self.pendingWheelY = 0 -- 148
-	self.ignoreStuckLeft = false -- 151
-	self.ignoreStuckRight = false -- 152
-	self.pendingKbPressed = false -- 155
-	self.pendingKbActionSeq = 0 -- 156
-	self.pendingLedgerToggle = false -- 157
-	self.pendingPausePressed = false -- 158
-	self.pendingBackSpacePressed = false -- 159
-	self.pendingConfirm = false -- 160
-	self.pendingInteractConfirm = false -- 161
-	self.pendingRetryTap = false -- 162
-	self.prevUp = false -- 164
-	self.prevDown = false -- 165
-	self.prevLeft = false -- 166
-	self.prevRight = false -- 167
-	self.prevConfirm = false -- 168
-	self.prevConfirmWithE = false -- 169
-	self.prevBackSpace = false -- 170
-	self.prevCrouch = false -- 171
-	self.prevPause = false -- 172
-	self.prevRetry = false -- 173
-	self.prevLedgerV = false -- 174
-	self.prevAnyKbPolled = false -- 175
-	self.holdUpT = 0 -- 177
-	self.holdDownT = 0 -- 178
-	self.holdLeftT = 0 -- 179
-	self.holdRightT = 0 -- 180
-	self.imeSuppressedOnce = false -- 183
-end -- 112
-function KbmPoller.prototype.suppressIme(self) -- 185
-	if not self.disableIme or self.imeNode == nil then -- 185
-		return -- 187
-	end -- 187
-	do -- 187
-		pcall(function() -- 187
-			self.imeNode:attachIME() -- 192
-			self.imeNode:detachIME() -- 193
-			self.imeSuppressedOnce = true -- 194
-		end) -- 194
-	end -- 194
-end -- 185
-function KbmPoller.prototype.resetMouseMotionBaseline(self) -- 201
-	self.moveBaselineInited = false -- 202
-	self.moveAccumDist = 0 -- 203
-	self.moveWindowElapsed = 0 -- 204
-	self.pendingMouseIntentMoved = false -- 205
-	self.pendingMouseMoveSeq = 0 -- 206
-end -- 201
-function KbmPoller.prototype.clearTransient(self) -- 209
-	self.pendingLeftPressed = false -- 210
-	self.pendingLeftHeld = false -- 211
-	self.pendingLeftReleased = false -- 212
-	self.deferredLeftRelease = false -- 213
-	self.pendingRightPressed = false -- 214
-	self.pendingRightHeld = false -- 215
-	self.hasPendingClickPos = false -- 216
-	self.pendingWheelY = 0 -- 217
-	self.pendingKbPressed = false -- 218
-	self.pendingKbActionSeq = 0 -- 219
-	self.pendingMouseActionSeq = 0 -- 220
-	self:resetMouseMotionBaseline() -- 221
-	self.pendingLedgerToggle = false -- 222
-	self.pendingPausePressed = false -- 223
-	self.pendingBackSpacePressed = false -- 224
-	self.pendingConfirm = false -- 225
-	self.pendingInteractConfirm = false -- 226
-	self.pendingRetryTap = false -- 227
-	self.holdUpT = 0 -- 228
-	self.holdDownT = 0 -- 229
-	self.holdLeftT = 0 -- 230
-	self.holdRightT = 0 -- 231
-	self.prevMouseLeft = false -- 232
-	self.prevMouseRight = false -- 233
-	if self.latchTouchEvents then -- 233
-		do -- 233
-			pcall(function() -- 233
-				if Mouse.leftButtonPressed then -- 233
-					self.ignoreStuckLeft = true -- 237
-				end -- 237
-				if Mouse.rightButtonPressed then -- 237
-					self.ignoreStuckRight = true -- 240
-				end -- 240
-			end) -- 240
-		end -- 240
-	end -- 240
-end -- 209
-function KbmPoller.prototype.injectMouseEvent(self, phase, x, y, button) -- 249
-	if button == nil then -- 249
-		button = 1 -- 249
-	end -- 249
-	if phase == "move" then -- 249
-		self:recordNativeMouseMove(x, y) -- 251
-	elseif phase == "began" then -- 251
-		self:recordMouseButtonBegan(x, y, button, true) -- 253
-	elseif phase == "ended" then -- 253
-		self:recordMouseButtonEnded(button, true) -- 255
-	elseif phase == "wheel" then -- 255
-		self:recordMouseWheel(x, y) -- 257
-	end -- 257
-end -- 249
-function KbmPoller.prototype.recordNativeMouseMove(self, viewX, viewY) -- 261
-	self.nativeMouseX = viewX -- 262
-	self.nativeMouseY = viewY -- 263
-	self.hasNativeMousePos = true -- 264
-	if not self.moveBaselineInited then -- 264
-		self.moveBaseX = viewX -- 267
-		self.moveBaseY = viewY -- 268
-		self.moveBaselineInited = true -- 269
-		self.moveAccumDist = 0 -- 270
-		self.moveWindowElapsed = 0 -- 271
-		return -- 272
-	end -- 272
-	local dx = viewX - self.moveBaseX -- 275
-	local dy = viewY - self.moveBaseY -- 276
-	self.moveBaseX = viewX -- 277
-	self.moveBaseY = viewY -- 278
-	local step = math.sqrt(dx * dx + dy * dy) -- 280
-	if step <= 0.01 then -- 280
-		return -- 282
-	end -- 282
-	self.moveAccumDist = self.moveAccumDist + step -- 285
-	self.moveWindowElapsed = 0 -- 286
-	local thresh = math.max( -- 287
-		14, -- 287
-		math.min(36, self.mouseMoveSwitchPx * self.lastUiScale) -- 287
-	) -- 287
-	if self.moveAccumDist >= thresh then -- 287
-		self.pendingMouseIntentMoved = true -- 289
-		self.pendingMouseMoveSeq = nextInputEventSeq() -- 290
-		self.moveAccumDist = 0 -- 291
-	end -- 291
-end -- 261
-function KbmPoller.prototype.recordMouseButtonBegan(self, viewX, viewY, mouseButton, isMouse) -- 295
-	self.nativeMouseX = viewX -- 296
-	self.nativeMouseY = viewY -- 297
-	self.hasNativeMousePos = true -- 298
-	self.moveBaseX = viewX -- 299
-	self.moveBaseY = viewY -- 300
-	self.moveBaselineInited = true -- 301
-	if isMouse and mouseButton == 2 then -- 301
-		self.pendingRightPressed = true -- 304
-		self.pendingRightHeld = true -- 305
-		self.ignoreStuckRight = false -- 306
-		self.pendingClickX = viewX -- 307
-		self.pendingClickY = viewY -- 308
-		self.hasPendingClickPos = true -- 309
-		self.pendingMouseActionSeq = nextInputEventSeq() -- 310
-	elseif not isMouse or mouseButton == 1 then -- 310
-		self.pendingLeftPressed = true -- 312
-		self.pendingLeftHeld = true -- 313
-		self.ignoreStuckLeft = false -- 314
-		self.pendingClickX = viewX -- 315
-		self.pendingClickY = viewY -- 316
-		self.hasPendingClickPos = true -- 317
-		self.pendingMouseActionSeq = nextInputEventSeq() -- 318
-	elseif isMouse and mouseButton == 3 then -- 318
+local IGNORED_SYSTEM_KEYS = { -- 92
+	[""] = true, -- 93
+	Unknown = true, -- 94
+	Application = true, -- 95
+	CapsLock = true, -- 96
+	PrintScreen = true, -- 97
+	ScrollLock = true, -- 98
+	Pause = true, -- 99
+	NumLock = true, -- 100
+	VolumeUp = true, -- 101
+	VolumeDown = true, -- 102
+	AudioMute = true, -- 103
+	Power = true, -- 104
+	["AC Back"] = true, -- 105
+	["AC Home"] = true, -- 106
+	["AC Search"] = true -- 107
+} -- 107
+local function isIgnoredSystemKey(key) -- 110
+	return IGNORED_SYSTEM_KEYS[key] == true -- 111
+end -- 110
+____exports.KbmPoller = __TS__Class() -- 114
+local KbmPoller = ____exports.KbmPoller -- 114
+KbmPoller.name = "KbmPoller" -- 114
+function KbmPoller.prototype.____constructor(self) -- 114
+	self.rawMouseX = -1 -- 115
+	self.rawMouseY = -1 -- 116
+	self.rawMouseInited = false -- 117
+	self.prevMouseLeft = false -- 118
+	self.prevMouseRight = false -- 119
+	self.nativeMouseX = 0 -- 122
+	self.nativeMouseY = 0 -- 123
+	self.hasNativeMousePos = false -- 124
+	self.moveBaselineInited = false -- 125
+	self.moveBaseX = 0 -- 126
+	self.moveBaseY = 0 -- 127
+	self.moveAccumDist = 0 -- 128
+	self.moveWindowElapsed = 0 -- 129
+	self.lastUiScale = 1 -- 130
+	self.lastVpW = 0 -- 131
+	self.lastVpH = 0 -- 132
+	self.mouseMoveSwitchPx = DEFAULT_MOUSE_MOVE_SWITCH_PX -- 133
+	self.pendingMouseIntentMoved = false -- 134
+	self.pendingMouseMoveSeq = 0 -- 135
+	self.pendingMouseActionSeq = 0 -- 136
+	self.latchTouchEvents = true -- 139
+	self.disableIme = false -- 140
+	self.pendingLeftPressed = false -- 141
+	self.pendingLeftHeld = false -- 142
+	self.pendingLeftReleased = false -- 143
+	self.deferredLeftRelease = false -- 144
+	self.pendingRightPressed = false -- 145
+	self.pendingRightHeld = false -- 146
+	self.hasPendingClickPos = false -- 147
+	self.pendingClickX = 0 -- 148
+	self.pendingClickY = 0 -- 149
+	self.pendingWheelY = 0 -- 150
+	self.ignoreStuckLeft = false -- 153
+	self.ignoreStuckRight = false -- 154
+	self.pendingKbPressed = false -- 157
+	self.pendingKbActionSeq = 0 -- 158
+	self.pendingLedgerToggle = false -- 159
+	self.pendingPausePressed = false -- 160
+	self.pendingBackSpacePressed = false -- 161
+	self.pendingConfirm = false -- 162
+	self.pendingInteractConfirm = false -- 163
+	self.pendingRetryTap = false -- 164
+	self.prevUp = false -- 166
+	self.prevDown = false -- 167
+	self.prevLeft = false -- 168
+	self.prevRight = false -- 169
+	self.prevConfirm = false -- 170
+	self.prevConfirmWithE = false -- 171
+	self.prevBackSpace = false -- 172
+	self.prevCrouch = false -- 173
+	self.prevPause = false -- 174
+	self.prevRetry = false -- 175
+	self.prevLedgerV = false -- 176
+	self.prevAnyKbPolled = false -- 177
+	self.holdUpT = 0 -- 179
+	self.holdDownT = 0 -- 180
+	self.holdLeftT = 0 -- 181
+	self.holdRightT = 0 -- 182
+	self.imeSuppressedOnce = false -- 185
+end -- 114
+function KbmPoller.prototype.suppressIme(self) -- 187
+	if not self.disableIme or self.imeNode == nil then -- 187
+		return -- 189
+	end -- 189
+	do -- 189
+		pcall(function() -- 189
+			self.imeNode:attachIME() -- 194
+			self.imeNode:detachIME() -- 195
+			self.imeSuppressedOnce = true -- 196
+		end) -- 196
+	end -- 196
+end -- 187
+function KbmPoller.prototype.resetMouseMotionBaseline(self) -- 203
+	self.moveBaselineInited = false -- 204
+	self.moveAccumDist = 0 -- 205
+	self.moveWindowElapsed = 0 -- 206
+	self.pendingMouseIntentMoved = false -- 207
+	self.pendingMouseMoveSeq = 0 -- 208
+end -- 203
+function KbmPoller.prototype.clearTransient(self) -- 211
+	self.pendingLeftPressed = false -- 212
+	self.pendingLeftHeld = false -- 213
+	self.pendingLeftReleased = false -- 214
+	self.deferredLeftRelease = false -- 215
+	self.pendingRightPressed = false -- 216
+	self.pendingRightHeld = false -- 217
+	self.hasPendingClickPos = false -- 218
+	self.pendingWheelY = 0 -- 219
+	self.pendingKbPressed = false -- 220
+	self.pendingKbActionSeq = 0 -- 221
+	self.pendingMouseActionSeq = 0 -- 222
+	self:resetMouseMotionBaseline() -- 223
+	self.pendingLedgerToggle = false -- 224
+	self.pendingPausePressed = false -- 225
+	self.pendingBackSpacePressed = false -- 226
+	self.pendingConfirm = false -- 227
+	self.pendingInteractConfirm = false -- 228
+	self.pendingRetryTap = false -- 229
+	self.holdUpT = 0 -- 230
+	self.holdDownT = 0 -- 231
+	self.holdLeftT = 0 -- 232
+	self.holdRightT = 0 -- 233
+	self.prevMouseLeft = false -- 234
+	self.prevMouseRight = false -- 235
+	if self.latchTouchEvents then -- 235
+		do -- 235
+			pcall(function() -- 235
+				if Mouse.leftButtonPressed then -- 235
+					self.ignoreStuckLeft = true -- 239
+				end -- 239
+				if Mouse.rightButtonPressed then -- 239
+					self.ignoreStuckRight = true -- 242
+				end -- 242
+			end) -- 242
+		end -- 242
+	end -- 242
+end -- 211
+function KbmPoller.prototype.injectMouseEvent(self, phase, x, y, button) -- 251
+	if button == nil then -- 251
+		button = 1 -- 251
+	end -- 251
+	if phase == "move" then -- 251
+		self:recordNativeMouseMove(x, y) -- 253
+	elseif phase == "began" then -- 253
+		self:recordMouseButtonBegan(x, y, button, true) -- 255
+	elseif phase == "ended" then -- 255
+		self:recordMouseButtonEnded(button, true) -- 257
+	elseif phase == "wheel" then -- 257
+		self:recordMouseWheel(x, y) -- 259
+	end -- 259
+end -- 251
+function KbmPoller.prototype.recordNativeMouseMove(self, viewX, viewY) -- 263
+	self.nativeMouseX = viewX -- 264
+	self.nativeMouseY = viewY -- 265
+	self.hasNativeMousePos = true -- 266
+	if not self.moveBaselineInited then -- 266
+		self.moveBaseX = viewX -- 269
+		self.moveBaseY = viewY -- 270
+		self.moveBaselineInited = true -- 271
+		self.moveAccumDist = 0 -- 272
+		self.moveWindowElapsed = 0 -- 273
+		return -- 274
+	end -- 274
+	local dx = viewX - self.moveBaseX -- 277
+	local dy = viewY - self.moveBaseY -- 278
+	self.moveBaseX = viewX -- 279
+	self.moveBaseY = viewY -- 280
+	local step = math.sqrt(dx * dx + dy * dy) -- 282
+	if step <= 0.01 then -- 282
+		return -- 284
+	end -- 284
+	self.moveAccumDist = self.moveAccumDist + step -- 287
+	self.moveWindowElapsed = 0 -- 288
+	local thresh = math.max( -- 289
+		14, -- 289
+		math.min(36, self.mouseMoveSwitchPx * self.lastUiScale) -- 289
+	) -- 289
+	if self.moveAccumDist >= thresh then -- 289
+		self.pendingMouseIntentMoved = true -- 291
+		self.pendingMouseMoveSeq = nextInputEventSeq() -- 292
+		self.moveAccumDist = 0 -- 293
+	end -- 293
+end -- 263
+function KbmPoller.prototype.recordMouseButtonBegan(self, viewX, viewY, mouseButton, isMouse) -- 297
+	self.nativeMouseX = viewX -- 298
+	self.nativeMouseY = viewY -- 299
+	self.hasNativeMousePos = true -- 300
+	self.moveBaseX = viewX -- 301
+	self.moveBaseY = viewY -- 302
+	self.moveBaselineInited = true -- 303
+	if isMouse and mouseButton == 2 then -- 303
+		self.pendingRightPressed = true -- 306
+		self.pendingRightHeld = true -- 307
+		self.ignoreStuckRight = false -- 308
+		self.pendingClickX = viewX -- 309
+		self.pendingClickY = viewY -- 310
+		self.hasPendingClickPos = true -- 311
+		self.pendingMouseActionSeq = nextInputEventSeq() -- 312
+	elseif not isMouse or mouseButton == 1 then -- 312
+		self.pendingLeftPressed = true -- 314
+		self.pendingLeftHeld = true -- 315
+		self.ignoreStuckLeft = false -- 316
+		self.pendingClickX = viewX -- 317
+		self.pendingClickY = viewY -- 318
+		self.hasPendingClickPos = true -- 319
 		self.pendingMouseActionSeq = nextInputEventSeq() -- 320
-	end -- 320
-end -- 295
-function KbmPoller.prototype.recordMouseButtonEnded(self, mouseButton, isMouse) -- 324
-	if isMouse and mouseButton == 2 then -- 324
-		self.pendingRightHeld = false -- 326
-	elseif not isMouse or mouseButton == 1 then -- 326
-		self.pendingLeftHeld = false -- 328
-		self.pendingLeftReleased = true -- 329
-	end -- 329
-end -- 324
-function KbmPoller.prototype.recordMouseWheel(self, dx, dy) -- 333
-	self.pendingWheelY = self.pendingWheelY + dy -- 334
-	if math.abs(dy) > 0.001 or math.abs(dx) > 0.001 then -- 334
-		self.pendingMouseActionSeq = nextInputEventSeq() -- 336
-	end -- 336
-end -- 333
-function KbmPoller.prototype.attach(self, parent, hooks, options) -- 340
-	self.latchTouchEvents = (options and options.latchTouchEvents) ~= false -- 341
-	self.disableIme = (options and options.disableIme) == true -- 342
-	if (options and options.mouseMoveSwitchPx) ~= nil and options.mouseMoveSwitchPx > 0 then -- 342
-		self.mouseMoveSwitchPx = options.mouseMoveSwitchPx -- 344
-	end -- 344
-	parent:onKeyDown(function(key) -- 347
-		local keyStr = key -- 348
-		if isIgnoredSystemKey(keyStr) then -- 348
-			return -- 350
-		end -- 350
-		self.pendingKbPressed = true -- 352
-		self.pendingKbActionSeq = nextInputEventSeq() -- 353
-		if hooks.onFirstUserGesture ~= nil then -- 353
-			hooks:onFirstUserGesture() -- 355
-		end -- 355
-		if self.disableIme and not self.imeSuppressedOnce then -- 355
-			self:suppressIme() -- 358
-		end -- 358
-		if key == "F11" or key == "Return" and (Keyboard:isKeyPressed("LAlt") or Keyboard:isKeyPressed("RAlt")) then -- 358
-			if hooks.onToggleFullscreen ~= nil then -- 358
-				hooks:onToggleFullscreen() -- 364
-			end -- 364
-			return -- 366
-		end -- 366
-		if key == "Return" or key == "Space" then -- 366
-			self.pendingConfirm = true -- 369
-		elseif key == "E" then -- 369
-			self.pendingInteractConfirm = true -- 371
-		elseif key == "V" then -- 371
-			self.pendingLedgerToggle = true -- 373
-		elseif key == "Escape" then -- 373
-			self.pendingPausePressed = true -- 375
-		elseif key == "BackSpace" then -- 375
-			self.pendingBackSpacePressed = true -- 377
-		elseif key == "R" then -- 377
-			self.pendingRetryTap = true -- 379
-		end -- 379
-		if hooks.onKeyDownEvent ~= nil then -- 379
-			hooks:onKeyDownEvent(keyStr) -- 382
-		end -- 382
-	end) -- 347
-	local pointerNode = Node() -- 387
-	pointerNode.size = Size(16384, 16384) -- 388
-	pointerNode.anchor = Vec2(0.5, 0.5) -- 389
-	pointerNode.position = Vec2(0, 0) -- 390
-	pointerNode.order = 120 -- 391
-	pointerNode.swallowTouches = false -- 392
-	pointerNode.swallowMouseWheel = false -- 393
-	pointerNode.touchEnabled = true -- 394
-	pointerNode:onTapBegan(function(touch) -- 395
-		local isMouse = touch.fromMouse == true -- 396
-		if not isMouse and not self.latchTouchEvents then -- 396
-			return -- 398
-		end -- 398
-		if hooks.onFirstUserGesture ~= nil then -- 398
-			hooks:onFirstUserGesture() -- 401
-		end -- 401
-		if self.disableIme and not self.imeSuppressedOnce then -- 401
-			self:suppressIme() -- 404
-		end -- 404
-		local vl = touch.viewLocation -- 406
-		self:recordMouseButtonBegan(vl.x, vl.y, touch.mouseButton, isMouse) -- 407
-	end) -- 395
-	pointerNode:onTapEnded(function(touch) -- 409
-		local isMouse = touch.fromMouse == true -- 410
-		if not isMouse and not self.latchTouchEvents then -- 410
-			return -- 412
-		end -- 412
-		self:recordMouseButtonEnded(touch.mouseButton, isMouse) -- 414
-	end) -- 409
-	pointerNode:onMouseMove(function(touch) -- 416
-		if touch.fromMouse == false then -- 416
-			return -- 418
-		end -- 418
-		local vl = touch.viewLocation -- 420
-		self:recordNativeMouseMove(vl.x, vl.y) -- 421
-	end) -- 416
-	pointerNode:onMouseWheel(function(delta) -- 423
-		self:recordMouseWheel(delta.x, delta.y) -- 424
-	end) -- 423
-	pointerNode:gslot( -- 426
-		"AppEvent", -- 426
-		function(eventType) -- 426
-			if eventType == "WindowFocusLost" then -- 426
-				self:clearTransient() -- 428
-				return -- 429
-			end -- 429
-			if eventType == "WindowFocusGained" or eventType == "WindowShown" then -- 429
-				self:resetMouseMotionBaseline() -- 432
-				if self.disableIme then -- 432
-					self:suppressIme() -- 434
-				end -- 434
-			end -- 434
-		end -- 426
-	) -- 426
-	pointerNode:addTo(parent) -- 438
-	if self.disableIme then -- 438
-		local imeGuard = Node() -- 441
-		imeGuard.visible = false -- 442
-		imeGuard:addTo(parent) -- 443
-		self.imeNode = imeGuard -- 444
-		local bootFrames = 0 -- 446
-		imeGuard:schedule(function() -- 447
-			bootFrames = bootFrames + 1 -- 448
-			if bootFrames == 3 or bootFrames == 15 then -- 448
-				self:suppressIme() -- 450
-			end -- 450
-			return bootFrames >= 15 -- 452
-		end) -- 447
-	end -- 447
-end -- 340
-function KbmPoller.prototype.stepRepeat(self, held, prevHeld, holdT, dt) -- 457
-	if not held then -- 457
-		return {false, 0} -- 459
-	end -- 459
-	if not prevHeld then -- 459
-		return {true, 0} -- 462
-	end -- 462
-	local nextT = holdT + dt -- 464
-	if nextT >= NAV_REPEAT_DELAY then -- 464
-		return {true, NAV_REPEAT_DELAY - NAV_REPEAT_INTERVAL} -- 466
-	end -- 466
-	return {false, nextT} -- 468
-end -- 457
-function KbmPoller.prototype.sample(self, vp, dt) -- 471
-	if dt == nil then -- 471
-		dt = 1 / 60 -- 471
-	end -- 471
-	local safeDt = math.min( -- 472
-		0.05, -- 472
-		math.max(0.001, dt) -- 472
-	) -- 472
-	self.lastUiScale = math.max(0.25, vp.uiScale > 0 and vp.uiScale or 1) -- 473
-	local vpChanged = self.lastVpW > 0 and self.lastVpH > 0 and (math.abs(vp.fullW - self.lastVpW) > 1 or math.abs(vp.fullH - self.lastVpH) > 1) -- 476
-	self.lastVpW = vp.fullW -- 478
-	self.lastVpH = vp.fullH -- 479
-	if vpChanged then -- 479
-		self:resetMouseMotionBaseline() -- 481
-	end -- 481
-	if self.moveAccumDist > 0 then -- 481
-		self.moveWindowElapsed = self.moveWindowElapsed + safeDt -- 485
-		if self.moveWindowElapsed >= MOUSE_MOVE_WINDOW_SEC then -- 485
-			self.moveAccumDist = 0 -- 487
-			self.moveWindowElapsed = 0 -- 488
-		end -- 488
-	end -- 488
-	local vs = App.visualSize -- 493
-	local vw = View.size.width > 0 and View.size.width or vp.fullW -- 494
-	local vh = View.size.height > 0 and View.size.height or vp.fullH -- 495
-	local sw = vs.width > 0 and vs.width or 1 -- 496
-	local sh = vs.height > 0 and vs.height or 1 -- 497
-	local fullX -- 498
-	local fullY -- 499
-	if self.hasPendingClickPos then -- 499
-		fullX = self.pendingClickX -- 501
-		fullY = self.pendingClickY -- 502
-		self.hasPendingClickPos = false -- 503
-	elseif not self.latchTouchEvents and self.hasNativeMousePos then -- 503
-		fullX = self.nativeMouseX -- 505
-		fullY = self.nativeMouseY -- 506
-	else -- 506
-		local p = Mouse.position -- 508
-		fullX = p.x * vw / sw -- 509
-		fullY = vh - p.y * vh / sh -- 510
-	end -- 510
-	local polledLeft = false -- 514
-	local polledRight = false -- 515
-	if self.latchTouchEvents then -- 515
-		local rawLeft = Mouse.leftButtonPressed -- 517
-		if self.ignoreStuckLeft and not rawLeft then -- 517
-			self.ignoreStuckLeft = false -- 519
-		end -- 519
-		local ____table_ignoreStuckLeft_6 -- 521
-		if self.ignoreStuckLeft then -- 521
-			____table_ignoreStuckLeft_6 = false -- 521
-		else -- 521
-			____table_ignoreStuckLeft_6 = rawLeft -- 521
+	elseif isMouse and mouseButton == 3 then -- 320
+		self.pendingMouseActionSeq = nextInputEventSeq() -- 322
+	end -- 322
+end -- 297
+function KbmPoller.prototype.recordMouseButtonEnded(self, mouseButton, isMouse) -- 326
+	if isMouse and mouseButton == 2 then -- 326
+		self.pendingRightHeld = false -- 328
+	elseif not isMouse or mouseButton == 1 then -- 328
+		self.pendingLeftHeld = false -- 330
+		self.pendingLeftReleased = true -- 331
+	end -- 331
+end -- 326
+function KbmPoller.prototype.recordMouseWheel(self, dx, dy) -- 335
+	self.pendingWheelY = self.pendingWheelY + dy -- 336
+	if math.abs(dy) > 0.001 or math.abs(dx) > 0.001 then -- 336
+		self.pendingMouseActionSeq = nextInputEventSeq() -- 338
+	end -- 338
+end -- 335
+function KbmPoller.prototype.attach(self, parent, hooks, options) -- 342
+	self.latchTouchEvents = (options and options.latchTouchEvents) ~= false -- 343
+	self.disableIme = (options and options.disableIme) == true -- 344
+	if (options and options.mouseMoveSwitchPx) ~= nil and options.mouseMoveSwitchPx > 0 then -- 344
+		self.mouseMoveSwitchPx = options.mouseMoveSwitchPx -- 346
+	end -- 346
+	parent:onKeyDown(function(key) -- 349
+		local keyStr = key -- 350
+		if isIgnoredSystemKey(keyStr) then -- 350
+			return -- 352
+		end -- 352
+		self.pendingKbPressed = true -- 354
+		self.pendingKbActionSeq = nextInputEventSeq() -- 355
+		if hooks.onFirstUserGesture ~= nil then -- 355
+			hooks:onFirstUserGesture() -- 357
+		end -- 357
+		if self.disableIme and not self.imeSuppressedOnce then -- 357
+			self:suppressIme() -- 360
+		end -- 360
+		if key == "F11" or key == "Return" and (Keyboard:isKeyPressed("LAlt") or Keyboard:isKeyPressed("RAlt")) then -- 360
+			if hooks.onToggleFullscreen ~= nil then -- 360
+				hooks:onToggleFullscreen() -- 366
+			end -- 366
+			return -- 368
+		end -- 368
+		if key == "Return" or key == "Space" then -- 368
+			self.pendingConfirm = true -- 371
+		elseif key == "E" then -- 371
+			self.pendingInteractConfirm = true -- 373
+		elseif key == "V" then -- 373
+			self.pendingLedgerToggle = true -- 375
+		elseif key == "Escape" then -- 375
+			self.pendingPausePressed = true -- 377
+		elseif key == "BackSpace" then -- 377
+			self.pendingBackSpacePressed = true -- 379
+		elseif key == "R" then -- 379
+			self.pendingRetryTap = true -- 381
+		end -- 381
+		if hooks.onKeyDownEvent ~= nil then -- 381
+			hooks:onKeyDownEvent(keyStr) -- 384
+		end -- 384
+	end) -- 349
+	local pointerNode = Node() -- 389
+	pointerNode.size = Size(16384, 16384) -- 390
+	pointerNode.anchor = Vec2(0.5, 0.5) -- 391
+	pointerNode.position = Vec2(0, 0) -- 392
+	pointerNode.order = 120 -- 393
+	pointerNode.swallowTouches = false -- 394
+	pointerNode.swallowMouseWheel = false -- 395
+	pointerNode.touchEnabled = true -- 396
+	pointerNode:onTapBegan(function(touch) -- 397
+		local isMouse = touch.fromMouse == true -- 398
+		if not isMouse and not self.latchTouchEvents then -- 398
+			return -- 400
+		end -- 400
+		if hooks.onFirstUserGesture ~= nil then -- 400
+			hooks:onFirstUserGesture() -- 403
+		end -- 403
+		if self.disableIme and not self.imeSuppressedOnce then -- 403
+			self:suppressIme() -- 406
+		end -- 406
+		local vl = touch.viewLocation -- 408
+		self:recordMouseButtonBegan(vl.x, vl.y, touch.mouseButton, isMouse) -- 409
+	end) -- 397
+	pointerNode:onTapEnded(function(touch) -- 411
+		local isMouse = touch.fromMouse == true -- 412
+		if not isMouse and not self.latchTouchEvents then -- 412
+			return -- 414
+		end -- 414
+		self:recordMouseButtonEnded(touch.mouseButton, isMouse) -- 416
+	end) -- 411
+	pointerNode:onMouseMove(function(touch) -- 418
+		if touch.fromMouse == false then -- 418
+			return -- 420
+		end -- 420
+		local vl = touch.viewLocation -- 422
+		self:recordNativeMouseMove(vl.x, vl.y) -- 423
+	end) -- 418
+	pointerNode:onMouseWheel(function(delta) -- 425
+		self:recordMouseWheel(delta.x, delta.y) -- 426
+	end) -- 425
+	pointerNode:gslot( -- 428
+		"AppEvent", -- 428
+		function(eventType) -- 428
+			if eventType == "WindowFocusLost" then -- 428
+				self:clearTransient() -- 430
+				return -- 431
+			end -- 431
+			if eventType == "WindowFocusGained" or eventType == "WindowShown" then -- 431
+				self:resetMouseMotionBaseline() -- 434
+				if self.disableIme then -- 434
+					self:suppressIme() -- 436
+				end -- 436
+			end -- 436
+		end -- 428
+	) -- 428
+	pointerNode:addTo(parent) -- 440
+	if self.disableIme then -- 440
+		local imeGuard = Node() -- 443
+		imeGuard.visible = false -- 444
+		imeGuard:addTo(parent) -- 445
+		self.imeNode = imeGuard -- 446
+		local bootFrames = 0 -- 448
+		imeGuard:schedule(function() -- 449
+			bootFrames = bootFrames + 1 -- 450
+			if bootFrames == 3 or bootFrames == 15 then -- 450
+				self:suppressIme() -- 452
+			end -- 452
+			return bootFrames >= 15 -- 454
+		end) -- 449
+	end -- 449
+end -- 342
+function KbmPoller.prototype.stepRepeat(self, held, prevHeld, holdT, dt) -- 459
+	if not held then -- 459
+		return {false, 0} -- 461
+	end -- 461
+	if not prevHeld then -- 461
+		return {true, 0} -- 464
+	end -- 464
+	local nextT = holdT + dt -- 466
+	if nextT >= NAV_REPEAT_DELAY then -- 466
+		return {true, NAV_REPEAT_DELAY - NAV_REPEAT_INTERVAL} -- 468
+	end -- 468
+	return {false, nextT} -- 470
+end -- 459
+function KbmPoller.prototype.sample(self, vp, dt) -- 473
+	if dt == nil then -- 473
+		dt = 1 / 60 -- 473
+	end -- 473
+	local safeDt = math.min( -- 474
+		0.05, -- 474
+		math.max(0.001, dt) -- 474
+	) -- 474
+	self.lastUiScale = math.max(0.25, vp.uiScale > 0 and vp.uiScale or 1) -- 475
+	local vpChanged = self.lastVpW > 0 and self.lastVpH > 0 and (math.abs(vp.fullW - self.lastVpW) > 1 or math.abs(vp.fullH - self.lastVpH) > 1) -- 478
+	self.lastVpW = vp.fullW -- 480
+	self.lastVpH = vp.fullH -- 481
+	if vpChanged then -- 481
+		self:resetMouseMotionBaseline() -- 483
+	end -- 483
+	if self.moveAccumDist > 0 then -- 483
+		self.moveWindowElapsed = self.moveWindowElapsed + safeDt -- 487
+		if self.moveWindowElapsed >= MOUSE_MOVE_WINDOW_SEC then -- 487
+			self.moveAccumDist = 0 -- 489
+			self.moveWindowElapsed = 0 -- 490
+		end -- 490
+	end -- 490
+	local vs = App.visualSize -- 495
+	local vw = View.size.width > 0 and View.size.width or vp.fullW -- 496
+	local vh = View.size.height > 0 and View.size.height or vp.fullH -- 497
+	local sw = vs.width > 0 and vs.width or 1 -- 498
+	local sh = vs.height > 0 and vs.height or 1 -- 499
+	local fullX -- 500
+	local fullY -- 501
+	if self.hasPendingClickPos then -- 501
+		fullX = self.pendingClickX -- 503
+		fullY = self.pendingClickY -- 504
+		self.hasPendingClickPos = false -- 505
+	elseif not self.latchTouchEvents and self.hasNativeMousePos then -- 505
+		fullX = self.nativeMouseX -- 507
+		fullY = self.nativeMouseY -- 508
+	else -- 508
+		local p = Mouse.position -- 510
+		fullX = p.x * vw / sw -- 511
+		fullY = vh - p.y * vh / sh -- 512
+	end -- 512
+	local polledLeft = false -- 516
+	local polledRight = false -- 517
+	if self.latchTouchEvents then -- 517
+		local rawLeft = Mouse.leftButtonPressed -- 519
+		if self.ignoreStuckLeft and not rawLeft then -- 519
+			self.ignoreStuckLeft = false -- 521
 		end -- 521
-		polledLeft = ____table_ignoreStuckLeft_6 -- 521
-		local rawRight = Mouse.rightButtonPressed -- 523
-		if self.ignoreStuckRight and not rawRight then -- 523
-			self.ignoreStuckRight = false -- 525
-		end -- 525
-		local ____table_ignoreStuckRight_7 -- 527
-		if self.ignoreStuckRight then -- 527
-			____table_ignoreStuckRight_7 = false -- 527
-		else -- 527
-			____table_ignoreStuckRight_7 = rawRight -- 527
+		local ____table_ignoreStuckLeft_6 -- 523
+		if self.ignoreStuckLeft then -- 523
+			____table_ignoreStuckLeft_6 = false -- 523
+		else -- 523
+			____table_ignoreStuckLeft_6 = rawLeft -- 523
+		end -- 523
+		polledLeft = ____table_ignoreStuckLeft_6 -- 523
+		local rawRight = Mouse.rightButtonPressed -- 525
+		if self.ignoreStuckRight and not rawRight then -- 525
+			self.ignoreStuckRight = false -- 527
 		end -- 527
-		polledRight = ____table_ignoreStuckRight_7 -- 527
-	end -- 527
-	local mouseLeft -- 530
-	local mouseLeftPressed -- 531
-	local mouseLeftReleased -- 532
-	if self.pendingLeftPressed then -- 532
-		mouseLeftPressed = true -- 534
-		mouseLeft = true -- 535
-		mouseLeftReleased = false -- 536
-		if self.pendingLeftReleased and not polledLeft and not self.pendingLeftHeld then -- 536
-			self.deferredLeftRelease = true -- 539
-		end -- 539
-		self.pendingLeftPressed = false -- 541
-		self.pendingLeftReleased = false -- 542
-	elseif self.deferredLeftRelease then -- 542
-		self.deferredLeftRelease = false -- 544
-		mouseLeft = polledLeft or self.pendingLeftHeld -- 545
-		mouseLeftPressed = false -- 546
-		mouseLeftReleased = not mouseLeft -- 547
-	else -- 547
-		mouseLeft = polledLeft or self.pendingLeftHeld -- 549
-		mouseLeftPressed = mouseLeft and not self.prevMouseLeft -- 550
-		mouseLeftReleased = not mouseLeft and self.prevMouseLeft or self.pendingLeftReleased -- 551
-		self.pendingLeftReleased = false -- 552
-	end -- 552
-	local mouseRight -- 555
-	local mouseRightPressed -- 556
-	if self.pendingRightPressed then -- 556
-		mouseRightPressed = true -- 558
-		mouseRight = true -- 559
-		self.pendingRightPressed = false -- 560
-	else -- 560
-		mouseRight = polledRight or self.pendingRightHeld -- 562
-		mouseRightPressed = mouseRight and not self.prevMouseRight -- 563
-	end -- 563
-	local mouseIntentMoved = self.pendingMouseIntentMoved -- 566
-	local kbmMotionSeq = self.pendingMouseMoveSeq -- 567
-	self.pendingMouseIntentMoved = false -- 568
-	self.pendingMouseMoveSeq = 0 -- 569
-	local mouseMoved -- 571
-	if not self.latchTouchEvents then -- 571
-		mouseMoved = mouseIntentMoved -- 574
-	else -- 574
-		local polledMoved = self.rawMouseInited and not vpChanged and math.abs(fullX - self.rawMouseX) + math.abs(fullY - self.rawMouseY) >= 2 -- 576
-		mouseMoved = mouseIntentMoved or polledMoved -- 578
-		if mouseMoved and kbmMotionSeq == 0 then -- 578
-			kbmMotionSeq = nextInputEventSeq() -- 580
-		end -- 580
-	end -- 580
-	local mouseClicked = mouseLeftPressed or mouseRightPressed -- 584
-	local mouseWheelY = self.pendingWheelY -- 585
-	self.pendingWheelY = 0 -- 586
-	local mouseWheelMoved = math.abs(mouseWheelY) > 0.001 -- 587
-	local anyRealMouseEvent = mouseClicked or mouseWheelMoved or mouseIntentMoved -- 588
-	local mouseActionSeq = self.pendingMouseActionSeq -- 590
-	self.pendingMouseActionSeq = 0 -- 591
-	if (mouseClicked or mouseWheelMoved) and mouseActionSeq == 0 then -- 591
-		mouseActionSeq = nextInputEventSeq() -- 593
-	end -- 593
-	self.rawMouseX = fullX -- 596
-	self.rawMouseY = fullY -- 597
-	self.rawMouseInited = true -- 598
-	self.prevMouseLeft = mouseLeft -- 599
-	self.prevMouseRight = mouseRight -- 600
-	local stX = vp.stageW > 0 and vp.stageX or 0 -- 602
-	local stY = vp.stageH > 0 and vp.stageY or 0 -- 603
-	local stW = vp.stageW > 0 and vp.stageW or vw -- 604
-	local stH = vp.stageH > 0 and vp.stageH or vh -- 605
-	local mouseStageX = fullX - stX -- 606
-	local mouseStageY = fullY - stY -- 607
-	local mouseInsideStage = mouseStageX >= 0 and mouseStageX <= stW and mouseStageY >= 0 and mouseStageY <= stH -- 608
-	local left = Keyboard:isKeyPressed("A") or Keyboard:isKeyPressed("Left") -- 611
-	local right = Keyboard:isKeyPressed("D") or Keyboard:isKeyPressed("Right") -- 612
-	local up = Keyboard:isKeyPressed("W") or Keyboard:isKeyPressed("Up") -- 613
-	local down = Keyboard:isKeyPressed("S") or Keyboard:isKeyPressed("Down") -- 614
-	local jump = Keyboard:isKeyPressed("Space") -- 615
-	local crouch = Keyboard:isKeyPressed("LCtrl") or Keyboard:isKeyPressed("RCtrl") or Keyboard:isKeyPressed("C") -- 616
-	local cover = Keyboard:isKeyPressed("LShift") or Keyboard:isKeyPressed("RShift") -- 617
-	local interact = Keyboard:isKeyPressed("E") -- 618
-	local aim = Keyboard:isKeyPressed("F") -- 619
-	local flare = Keyboard:isKeyPressed("Q") -- 620
-	local pause = Keyboard:isKeyPressed("Escape") -- 621
-	local retry = Keyboard:isKeyPressed("R") -- 622
-	local toggleView = Keyboard:isKeyPressed("G") -- 623
-	local tab = Keyboard:isKeyPressed("Tab") -- 624
-	local ledgerV = Keyboard:isKeyPressed("V") -- 625
-	local ret = Keyboard:isKeyPressed("Return") -- 626
-	local bs = Keyboard:isKeyPressed("BackSpace") -- 627
-	local n1 = Keyboard:isKeyPressed("1") -- 628
-	local n2 = Keyboard:isKeyPressed("2") -- 629
-	local n3 = Keyboard:isKeyPressed("3") -- 630
-	local confirm = ret or jump -- 632
-	local confirmWithE = confirm or interact -- 633
-	local navUp, nextUpT = table.unpack( -- 635
-		self:stepRepeat(up, self.prevUp, self.holdUpT, safeDt), -- 635
-		1, -- 635
-		2 -- 635
-	) -- 635
-	local navDown, nextDownT = table.unpack( -- 636
-		self:stepRepeat(down, self.prevDown, self.holdDownT, safeDt), -- 636
-		1, -- 636
-		2 -- 636
-	) -- 636
-	local navLeft, nextLeftT = table.unpack( -- 637
-		self:stepRepeat(left, self.prevLeft, self.holdLeftT, safeDt), -- 637
+		local ____table_ignoreStuckRight_7 -- 529
+		if self.ignoreStuckRight then -- 529
+			____table_ignoreStuckRight_7 = false -- 529
+		else -- 529
+			____table_ignoreStuckRight_7 = rawRight -- 529
+		end -- 529
+		polledRight = ____table_ignoreStuckRight_7 -- 529
+	end -- 529
+	local mouseLeft -- 532
+	local mouseLeftPressed -- 533
+	local mouseLeftReleased -- 534
+	if self.pendingLeftPressed then -- 534
+		mouseLeftPressed = true -- 536
+		mouseLeft = true -- 537
+		mouseLeftReleased = false -- 538
+		if self.pendingLeftReleased and not polledLeft and not self.pendingLeftHeld then -- 538
+			self.deferredLeftRelease = true -- 541
+		end -- 541
+		self.pendingLeftPressed = false -- 543
+		self.pendingLeftReleased = false -- 544
+	elseif self.deferredLeftRelease then -- 544
+		self.deferredLeftRelease = false -- 546
+		mouseLeft = polledLeft or self.pendingLeftHeld -- 547
+		mouseLeftPressed = false -- 548
+		mouseLeftReleased = not mouseLeft -- 549
+	else -- 549
+		mouseLeft = polledLeft or self.pendingLeftHeld -- 551
+		mouseLeftPressed = mouseLeft and not self.prevMouseLeft -- 552
+		mouseLeftReleased = not mouseLeft and self.prevMouseLeft or self.pendingLeftReleased -- 553
+		self.pendingLeftReleased = false -- 554
+	end -- 554
+	local mouseRight -- 557
+	local mouseRightPressed -- 558
+	if self.pendingRightPressed then -- 558
+		mouseRightPressed = true -- 560
+		mouseRight = true -- 561
+		self.pendingRightPressed = false -- 562
+	else -- 562
+		mouseRight = polledRight or self.pendingRightHeld -- 564
+		mouseRightPressed = mouseRight and not self.prevMouseRight -- 565
+	end -- 565
+	local mouseIntentMoved = self.pendingMouseIntentMoved -- 568
+	local kbmMotionSeq = self.pendingMouseMoveSeq -- 569
+	self.pendingMouseIntentMoved = false -- 570
+	self.pendingMouseMoveSeq = 0 -- 571
+	local mouseMoved -- 573
+	if not self.latchTouchEvents then -- 573
+		mouseMoved = mouseIntentMoved -- 576
+	else -- 576
+		local polledMoved = self.rawMouseInited and not vpChanged and math.abs(fullX - self.rawMouseX) + math.abs(fullY - self.rawMouseY) >= 2 -- 578
+		mouseMoved = mouseIntentMoved or polledMoved -- 580
+		if mouseMoved and kbmMotionSeq == 0 then -- 580
+			kbmMotionSeq = nextInputEventSeq() -- 582
+		end -- 582
+	end -- 582
+	local mouseClicked = mouseLeftPressed or mouseRightPressed -- 586
+	local mouseWheelY = self.pendingWheelY -- 587
+	self.pendingWheelY = 0 -- 588
+	local mouseWheelMoved = math.abs(mouseWheelY) > 0.001 -- 589
+	local anyRealMouseEvent = mouseClicked or mouseWheelMoved or mouseIntentMoved -- 590
+	local mouseActionSeq = self.pendingMouseActionSeq -- 592
+	self.pendingMouseActionSeq = 0 -- 593
+	if (mouseClicked or mouseWheelMoved) and mouseActionSeq == 0 then -- 593
+		mouseActionSeq = nextInputEventSeq() -- 595
+	end -- 595
+	self.rawMouseX = fullX -- 598
+	self.rawMouseY = fullY -- 599
+	self.rawMouseInited = true -- 600
+	self.prevMouseLeft = mouseLeft -- 601
+	self.prevMouseRight = mouseRight -- 602
+	local stX = vp.stageW > 0 and vp.stageX or 0 -- 604
+	local stY = vp.stageH > 0 and vp.stageY or 0 -- 605
+	local stW = vp.stageW > 0 and vp.stageW or vw -- 606
+	local stH = vp.stageH > 0 and vp.stageH or vh -- 607
+	local mouseStageX = fullX - stX -- 608
+	local mouseStageY = fullY - stY -- 609
+	local mouseInsideStage = mouseStageX >= 0 and mouseStageX <= stW and mouseStageY >= 0 and mouseStageY <= stH -- 610
+	local left = Keyboard:isKeyPressed("A") or Keyboard:isKeyPressed("Left") -- 613
+	local right = Keyboard:isKeyPressed("D") or Keyboard:isKeyPressed("Right") -- 614
+	local up = Keyboard:isKeyPressed("W") or Keyboard:isKeyPressed("Up") -- 615
+	local down = Keyboard:isKeyPressed("S") or Keyboard:isKeyPressed("Down") -- 616
+	local jump = Keyboard:isKeyPressed("Space") -- 617
+	local crouch = Keyboard:isKeyPressed("LCtrl") or Keyboard:isKeyPressed("RCtrl") or Keyboard:isKeyPressed("C") -- 618
+	local cover = Keyboard:isKeyPressed("LShift") or Keyboard:isKeyPressed("RShift") -- 619
+	local interact = Keyboard:isKeyPressed("E") -- 620
+	local aim = Keyboard:isKeyPressed("F") -- 621
+	local flare = Keyboard:isKeyPressed("Q") -- 622
+	local pause = Keyboard:isKeyPressed("Escape") -- 623
+	local retry = Keyboard:isKeyPressed("R") -- 624
+	local toggleView = Keyboard:isKeyPressed("G") -- 625
+	local tab = Keyboard:isKeyPressed("Tab") -- 626
+	local ledgerV = Keyboard:isKeyPressed("V") -- 627
+	local ret = Keyboard:isKeyPressed("Return") -- 628
+	local bs = Keyboard:isKeyPressed("BackSpace") -- 629
+	local n1 = Keyboard:isKeyPressed("1") -- 630
+	local n2 = Keyboard:isKeyPressed("2") -- 631
+	local n3 = Keyboard:isKeyPressed("3") -- 632
+	local confirm = ret or jump -- 634
+	local confirmWithE = confirm or interact -- 635
+	local navUp, nextUpT = table.unpack( -- 637
+		self:stepRepeat(up, self.prevUp, self.holdUpT, safeDt), -- 637
 		1, -- 637
 		2 -- 637
 	) -- 637
-	local navRight, nextRightT = table.unpack( -- 638
-		self:stepRepeat(right, self.prevRight, self.holdRightT, safeDt), -- 638
+	local navDown, nextDownT = table.unpack( -- 638
+		self:stepRepeat(down, self.prevDown, self.holdDownT, safeDt), -- 638
 		1, -- 638
 		2 -- 638
 	) -- 638
-	self.holdUpT = nextUpT -- 639
-	self.holdDownT = nextDownT -- 640
-	self.holdLeftT = nextLeftT -- 641
-	self.holdRightT = nextRightT -- 642
-	local navConfirm = self.pendingConfirm or confirm and not self.prevConfirm -- 644
-	local uiConfirmWithE = self.pendingConfirm or self.pendingInteractConfirm or confirmWithE and not self.prevConfirmWithE -- 645
-	local uiBackSpace = bs and not self.prevBackSpace or self.pendingBackSpacePressed -- 646
-	local crouchPressed = crouch and not self.prevCrouch -- 647
-	local pausePressed = pause and not self.prevPause or self.pendingPausePressed -- 648
-	local retryTapPressed = retry and not self.prevRetry or self.pendingRetryTap -- 649
-	local ledgerTogglePressed = ledgerV and not self.prevLedgerV or self.pendingLedgerToggle -- 650
-	self.pendingBackSpacePressed = false -- 652
-	self.pendingConfirm = false -- 653
-	self.pendingInteractConfirm = false -- 654
-	self.pendingPausePressed = false -- 655
-	self.pendingRetryTap = false -- 656
-	self.pendingLedgerToggle = false -- 657
-	local anyKbPolled = left or right or up or down or jump or crouch or cover or interact or aim or flare or pause or retry or toggleView or tab or ledgerV or n1 or n2 or n3 or ret or bs -- 659
-	local kbEdgePolled = anyKbPolled and not self.prevAnyKbPolled or navConfirm or uiConfirmWithE or uiBackSpace or crouchPressed or pausePressed or retryTapPressed or ledgerTogglePressed -- 662
-	local kbPressed = self.pendingKbPressed or kbEdgePolled -- 665
-	local kbActionSeq = self.pendingKbActionSeq -- 666
-	self.pendingKbPressed = false -- 667
-	self.pendingKbActionSeq = 0 -- 668
-	if kbPressed and kbActionSeq == 0 then -- 668
-		kbActionSeq = nextInputEventSeq() -- 670
-	end -- 670
-	local kbmActionSeq = kbActionSeq > mouseActionSeq and kbActionSeq or mouseActionSeq -- 673
-	self.prevUp = up -- 675
-	self.prevDown = down -- 676
-	self.prevLeft = left -- 677
-	self.prevRight = right -- 678
-	self.prevConfirm = confirm -- 679
-	self.prevConfirmWithE = confirmWithE -- 680
-	self.prevBackSpace = bs -- 681
-	self.prevCrouch = crouch -- 682
-	self.prevPause = pause -- 683
-	self.prevRetry = retry -- 684
-	self.prevLedgerV = ledgerV -- 685
-	self.prevAnyKbPolled = anyKbPolled -- 686
-	local anyKb = anyKbPolled or kbPressed -- 688
-	return { -- 690
-		mouseStageX = mouseStageX, -- 691
-		mouseStageY = mouseStageY, -- 692
-		mouseInsideStage = mouseInsideStage, -- 693
-		mouseLeft = mouseLeft, -- 694
-		mouseLeftPressed = mouseLeftPressed, -- 695
-		mouseLeftReleased = mouseLeftReleased, -- 696
-		mouseRight = mouseRight, -- 697
-		mouseRightPressed = mouseRightPressed, -- 698
-		mouseMoved = mouseMoved, -- 699
-		mouseIntentMoved = mouseIntentMoved, -- 700
-		mouseClicked = mouseClicked, -- 701
-		mouseWheelY = mouseWheelY, -- 702
-		mouseWheelMoved = mouseWheelMoved, -- 703
-		anyRealMouseEvent = anyRealMouseEvent, -- 704
-		moveX = (right and 1 or 0) - (left and 1 or 0), -- 705
-		moveY = (down and 1 or 0) - (up and 1 or 0), -- 706
-		jump = jump, -- 707
-		crouch = crouch, -- 708
-		crouchPressed = crouchPressed, -- 709
-		cover = cover, -- 710
-		interact = interact, -- 711
-		aim = aim, -- 712
-		flare = flare, -- 713
-		pause = pause, -- 714
-		pausePressed = pausePressed, -- 715
-		retry = retry, -- 716
-		retryTapPressed = retryTapPressed, -- 717
-		toggleView = toggleView, -- 718
-		tab = tab, -- 719
-		pick = n1 and 1 or (n2 and 2 or (n3 and 3 or 0)), -- 720
-		anyKb = anyKb, -- 721
-		kbPressed = kbPressed, -- 722
-		ledgerTogglePressed = ledgerTogglePressed, -- 723
-		kbmActionSeq = kbmActionSeq, -- 724
-		kbmMotionSeq = kbmMotionSeq, -- 725
-		navUp = navUp, -- 726
-		navDown = navDown, -- 727
-		navLeft = navLeft, -- 728
-		navRight = navRight, -- 729
-		navConfirm = navConfirm, -- 730
-		navBack = false, -- 731
-		uiConfirmWithE = uiConfirmWithE, -- 732
-		uiBackSpace = uiBackSpace -- 733
-	} -- 733
-end -- 471
-return ____exports -- 471
+	local navLeft, nextLeftT = table.unpack( -- 639
+		self:stepRepeat(left, self.prevLeft, self.holdLeftT, safeDt), -- 639
+		1, -- 639
+		2 -- 639
+	) -- 639
+	local navRight, nextRightT = table.unpack( -- 640
+		self:stepRepeat(right, self.prevRight, self.holdRightT, safeDt), -- 640
+		1, -- 640
+		2 -- 640
+	) -- 640
+	self.holdUpT = nextUpT -- 641
+	self.holdDownT = nextDownT -- 642
+	self.holdLeftT = nextLeftT -- 643
+	self.holdRightT = nextRightT -- 644
+	local navConfirm = self.pendingConfirm or confirm and not self.prevConfirm -- 646
+	local uiConfirmWithE = self.pendingConfirm or self.pendingInteractConfirm or confirmWithE and not self.prevConfirmWithE -- 647
+	local uiBackSpace = bs and not self.prevBackSpace or self.pendingBackSpacePressed -- 648
+	local crouchPressed = crouch and not self.prevCrouch -- 649
+	local pausePressed = pause and not self.prevPause or self.pendingPausePressed -- 650
+	local retryTapPressed = retry and not self.prevRetry or self.pendingRetryTap -- 651
+	local ledgerTogglePressed = ledgerV and not self.prevLedgerV or self.pendingLedgerToggle -- 652
+	self.pendingBackSpacePressed = false -- 654
+	self.pendingConfirm = false -- 655
+	self.pendingInteractConfirm = false -- 656
+	self.pendingPausePressed = false -- 657
+	self.pendingRetryTap = false -- 658
+	self.pendingLedgerToggle = false -- 659
+	local anyKbPolled = left or right or up or down or jump or crouch or cover or interact or aim or flare or pause or retry or toggleView or tab or ledgerV or n1 or n2 or n3 or ret or bs -- 661
+	local kbEdgePolled = anyKbPolled and not self.prevAnyKbPolled or navConfirm or uiConfirmWithE or uiBackSpace or crouchPressed or pausePressed or retryTapPressed or ledgerTogglePressed -- 664
+	local kbPressed = self.pendingKbPressed or kbEdgePolled -- 667
+	local kbActionSeq = self.pendingKbActionSeq -- 668
+	self.pendingKbPressed = false -- 669
+	self.pendingKbActionSeq = 0 -- 670
+	if kbPressed and kbActionSeq == 0 then -- 670
+		kbActionSeq = nextInputEventSeq() -- 672
+	end -- 672
+	local kbmActionSeq = kbActionSeq > mouseActionSeq and kbActionSeq or mouseActionSeq -- 675
+	self.prevUp = up -- 677
+	self.prevDown = down -- 678
+	self.prevLeft = left -- 679
+	self.prevRight = right -- 680
+	self.prevConfirm = confirm -- 681
+	self.prevConfirmWithE = confirmWithE -- 682
+	self.prevBackSpace = bs -- 683
+	self.prevCrouch = crouch -- 684
+	self.prevPause = pause -- 685
+	self.prevRetry = retry -- 686
+	self.prevLedgerV = ledgerV -- 687
+	self.prevAnyKbPolled = anyKbPolled -- 688
+	local anyKb = anyKbPolled or kbPressed -- 690
+	return { -- 692
+		mouseViewX = fullX, -- 693
+		mouseViewY = fullY, -- 694
+		mouseStageX = mouseStageX, -- 695
+		mouseStageY = mouseStageY, -- 696
+		mouseInsideStage = mouseInsideStage, -- 697
+		mouseLeft = mouseLeft, -- 698
+		mouseLeftPressed = mouseLeftPressed, -- 699
+		mouseLeftReleased = mouseLeftReleased, -- 700
+		mouseRight = mouseRight, -- 701
+		mouseRightPressed = mouseRightPressed, -- 702
+		mouseMoved = mouseMoved, -- 703
+		mouseIntentMoved = mouseIntentMoved, -- 704
+		mouseClicked = mouseClicked, -- 705
+		mouseWheelY = mouseWheelY, -- 706
+		mouseWheelMoved = mouseWheelMoved, -- 707
+		anyRealMouseEvent = anyRealMouseEvent, -- 708
+		moveX = (right and 1 or 0) - (left and 1 or 0), -- 709
+		moveY = (down and 1 or 0) - (up and 1 or 0), -- 710
+		jump = jump, -- 711
+		crouch = crouch, -- 712
+		crouchPressed = crouchPressed, -- 713
+		cover = cover, -- 714
+		interact = interact, -- 715
+		aim = aim, -- 716
+		flare = flare, -- 717
+		pause = pause, -- 718
+		pausePressed = pausePressed, -- 719
+		retry = retry, -- 720
+		retryTapPressed = retryTapPressed, -- 721
+		toggleView = toggleView, -- 722
+		tab = tab, -- 723
+		pick = n1 and 1 or (n2 and 2 or (n3 and 3 or 0)), -- 724
+		anyKb = anyKb, -- 725
+		kbPressed = kbPressed, -- 726
+		ledgerTogglePressed = ledgerTogglePressed, -- 727
+		kbmActionSeq = kbmActionSeq, -- 728
+		kbmMotionSeq = kbmMotionSeq, -- 729
+		navUp = navUp, -- 730
+		navDown = navDown, -- 731
+		navLeft = navLeft, -- 732
+		navRight = navRight, -- 733
+		navConfirm = navConfirm, -- 734
+		navBack = false, -- 735
+		uiConfirmWithE = uiConfirmWithE, -- 736
+		uiBackSpace = uiBackSpace -- 737
+	} -- 737
+end -- 473
+return ____exports -- 473

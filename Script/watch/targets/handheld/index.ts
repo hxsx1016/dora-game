@@ -23,6 +23,8 @@ import {
     aspectModeLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
+    modeLockLabelOf,
+    modePauseBadgeOf,
     modePrefLabelOf,
     nextStepValue,
     opacityLabelOf,
@@ -52,7 +54,8 @@ import {
 const HANDHELD_MODE_PREFS: InputModePref[] = ["auto", "gamepad", "touch"];
 
 const HANDHELD_SETTINGS_ROWS: SettingsRowDef[] = [
-    { id: "modePref", title: "操作模式" },
+    { id: "modeLock", title: "锁定操作模式" },
+    { id: "modeSelect", title: "操作模式" },
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
     { id: "crouchMode", title: "手柄蹲伏方式" },
@@ -238,6 +241,8 @@ class HandheldInputDriver implements TargetInputDriver {
     private gamepadRouter: GamepadRouter;
     private touchControls: TouchControls | undefined;
     private settings: ControlSettings;
+    private lastSyncCtx: TargetFrameSync | undefined;
+    private lastEnemyTargets: AimTargetCandidate[] = [];
 
     constructor(settings: ControlSettings) {
         this.settings = settings;
@@ -286,35 +291,9 @@ class HandheldInputDriver implements TargetInputDriver {
             ? collectAimTargets(p, ctx.cam, vp.stageW, vp.stageH)
             : [];
 
-        if (this.touchControls !== undefined) {
-            const pref = this.settings.modePref;
-            this.touchControls.syncContext({
-                viewport: vp,
-                mode: ctx.mode,
-                screen: ctx.screen,
-                play: p,
-                run: ctx.run,
-                cam: ctx.cam,
-                router: this.touchRouter,
-                overlayActive: this.shouldShowTouchControls(ctx.input, vp),
-                allowAutoGameplayTouch: pref === "auto" || pref === "touch",
-                allowMouseOnOverlay: false,
-                showWebTopPills: false,
-                canToggleFullscreen: false,
-                assistHintsEnabled: ctx.assistHintsEnabled,
-                isMuted: ctx.isMuted,
-                isFullscreen: false,
-                storyTalentBoxes: ctx.storyTalentBoxes,
-                escortDeathBoxes: ctx.escortDeathBoxes,
-                ledgerOpen: ctx.ledgerOpen,
-                ledgerBox: ctx.ledgerBox,
-                talentToggleBox: ctx.talentToggleBox,
-                reloadWheelLayout: ctx.reloadWheelLayout,
-                craftSelectedIdx: ctx.craftSelectedIdx,
-                enemyTargets,
-                dt: ctx.dt,
-            });
-        }
+        this.lastSyncCtx = ctx;
+        this.lastEnemyTargets = enemyTargets;
+        this.syncTouchOverlay(ctx);
 
         const muzzle = p !== undefined ? projectMuzzle(p, ctx.cam) : undefined;
         const playerScreenX = muzzle?.x ?? vp.stageW * 0.5;
@@ -357,9 +336,58 @@ class HandheldInputDriver implements TargetInputDriver {
         this.touchRouter.vibrate(seconds);
     }
 
+    private syncTouchOverlay(ctx: TargetFrameSync, modeOverride?: InputMode, dtOverride?: number): void {
+        if (this.touchControls === undefined) {
+            return;
+        }
+        const pref = this.settings.modePref;
+        const activeMode = modeOverride ?? ctx.input.inputMode;
+        const modeLocked = pref !== "auto";
+        const inMenuScreen = ctx.screen !== "play" || ctx.play === undefined || ctx.play.paused;
+        const overlayActive = pref === "touch"
+            ? true
+            : (pref === "gamepad" ? false : activeMode === "touch");
+        this.touchControls.syncContext({
+            viewport: ctx.viewport,
+            mode: ctx.mode,
+            screen: ctx.screen,
+            play: ctx.play,
+            run: ctx.run,
+            cam: ctx.cam,
+            router: this.touchRouter,
+            overlayActive,
+            activeInputMode: activeMode,
+            modeLocked,
+            inMenuScreen,
+            allowAutoGameplayTouch: pref === "auto" || pref === "touch",
+            allowMouseOnOverlay: false,
+            showWebTopPills: false,
+            canToggleFullscreen: false,
+            assistHintsEnabled: ctx.assistHintsEnabled,
+            isMuted: ctx.isMuted,
+            isFullscreen: false,
+            storyTalentBoxes: ctx.storyTalentBoxes,
+            escortDeathBoxes: ctx.escortDeathBoxes,
+            ledgerOpen: ctx.ledgerOpen,
+            ledgerBox: ctx.ledgerBox,
+            talentToggleBox: ctx.talentToggleBox,
+            hudPauseBox: ctx.hudPauseBox,
+            reloadWheelLayout: ctx.reloadWheelLayout,
+            craftSelectedIdx: ctx.craftSelectedIdx,
+            enemyTargets: this.lastEnemyTargets,
+            dt: dtOverride !== undefined ? dtOverride : ctx.dt,
+        });
+    }
+
     onInputModeChanged(mode: InputMode): void {
         if (mode !== "touch") {
             this.touchRouter.releaseAll(false);
+        }
+        if (mode !== "gamepad") {
+            this.gamepadRouter.clearTransient();
+        }
+        if (this.lastSyncCtx !== undefined) {
+            this.syncTouchOverlay(this.lastSyncCtx, mode, 0);
         }
     }
 
@@ -410,16 +438,27 @@ class HandheldInputDriver implements TargetInputDriver {
             input.setInputMode("gamepad");
         }
 
-        input.moveX = gp.moveX !== 0 ? gp.moveX : touch.moveX;
-        input.moveY = gp.moveY !== 0 ? gp.moveY : touch.moveY;
+        const activeMode = input.inputMode;
+        const modeLocked = pref !== "auto";
+        const syncCtx = this.lastSyncCtx;
+        const inMenuScreen = syncCtx === undefined || syncCtx.screen !== "play" || syncCtx.play === undefined || syncCtx.play.paused;
+        const inSettingsScreen = syncCtx !== undefined && syncCtx.settingsOpen === true;
+        const inActivePlay = syncCtx !== undefined && syncCtx.screen === "play" && syncCtx.play !== undefined && !syncCtx.play.paused;
+
+        // 锁定态严格只消费目标外设输入；自动态维持掌机双模混用
+        const acceptGp = !modeLocked || activeMode === "gamepad";
+        const acceptTouch = !modeLocked || activeMode === "touch";
+
+        input.moveX = (acceptGp && gp.moveX !== 0) ? gp.moveX : (acceptTouch ? touch.moveX : 0);
+        input.moveY = (acceptGp && gp.moveY !== 0) ? gp.moveY : (acceptTouch ? touch.moveY : 0);
         input.applyKeyHeld(
-            gp.jumpHeld || touch.jumpHeld,
-            gp.crouchHeld || touch.crouchHeld,
-            gp.coverHeld || touch.coverHeld,
-            gp.interactHeld || touch.interactHeld,
-            gp.aimHeld || touch.aimHeld,
-            gp.fireHeld || touch.fireHeld,
-            gp.flareHeld,
+            (acceptGp && gp.jumpHeld) || (acceptTouch && touch.jumpHeld),
+            (acceptGp && gp.crouchHeld) || (acceptTouch && touch.crouchHeld),
+            (acceptGp && gp.coverHeld) || (acceptTouch && touch.coverHeld),
+            (acceptGp && gp.interactHeld) || (acceptTouch && touch.interactHeld),
+            (acceptGp && gp.aimHeld) || (acceptTouch && touch.aimHeld),
+            (acceptGp && gp.fireHeld) || (acceptTouch && touch.fireHeld),
+            acceptGp && gp.flareHeld,
             false,
             false,
             false,
@@ -428,68 +467,86 @@ class HandheldInputDriver implements TargetInputDriver {
 
         input.resetFrameSignals();
 
-        if (gp.jumpPressed) input.jump.pressed = true;
-        if (gp.crouchPressed) input.crouch.pressed = true;
-        if (gp.interactPressed) input.interact.pressed = true;
-        if (gp.aimPressed) input.aim.pressed = true;
-        if (gp.firePressed) input.fire.pressed = true;
-        if (gp.flarePressed) input.flare.pressed = true;
-        if (gp.pausePressed) input.pause.pressed = true;
-        if (gp.retryPressed) input.retry.pressed = true;
-        if (gp.artifactPressed) input.artifactTogglePressed = true;
-        if (gp.anyButtonPressed) input.splashSkipPressed = true;
-        if (gp.bottleCanceled) {
-            input.bottleCanceled = true;
-            input.aim.held = false;
-            input.aim.pressed = false;
-            input.aim.released = false;
+        if (acceptGp) {
+            if (gp.jumpPressed) input.jump.pressed = true;
+            if (gp.crouchPressed) input.crouch.pressed = true;
+            if (gp.interactPressed) input.interact.pressed = true;
+            if (gp.aimPressed) input.aim.pressed = true;
+            if (gp.firePressed) input.fire.pressed = true;
+            if (gp.flarePressed) input.flare.pressed = true;
+            if (gp.pausePressed) input.pause.pressed = true;
+            if (gp.retryPressed) input.retry.pressed = true;
+            if (gp.artifactPressed) input.artifactTogglePressed = true;
+            if (gp.anyButtonPressed) input.splashSkipPressed = true;
+            if (gp.bottleCanceled) {
+                input.bottleCanceled = true;
+                input.aim.held = false;
+                input.aim.pressed = false;
+                input.aim.released = false;
+            }
+            input.navUp = gp.navUp;
+            input.navDown = gp.navDown;
+            input.navLeft = gp.navLeft;
+            input.navRight = gp.navRight;
+            input.navConfirm = gp.navConfirm;
+            input.navBack = gp.navBack;
+            input.navPrevTab = gp.navPrevTab;
+            input.navNextTab = gp.navNextTab;
+            input.reloadDirCol = gp.reloadDirCol;
+            input.reloadDirRow = gp.reloadDirRow;
+            input.reloadStepEdge = gp.reloadStepEdge;
+            input.reloadAutoStep = gp.reloadAutoStep;
+            input.reloadConfirm = gp.reloadConfirm;
+            input.reloadReset = gp.reloadReset;
+            input.talentDelta = gp.talentDelta;
+            input.talentConfirm = gp.talentConfirm;
+            input.retryHoldProgress = gp.retryHoldProgress;
         }
-        input.navUp = gp.navUp;
-        input.navDown = gp.navDown;
-        input.navLeft = gp.navLeft;
-        input.navRight = gp.navRight;
-        input.navConfirm = gp.navConfirm;
-        input.navBack = gp.navBack;
-        input.navPrevTab = gp.navPrevTab;
-        input.navNextTab = gp.navNextTab;
-        input.reloadDirCol = gp.reloadDirCol;
-        input.reloadDirRow = gp.reloadDirRow;
-        input.reloadStepEdge = gp.reloadStepEdge;
-        input.reloadAutoStep = gp.reloadAutoStep;
-        input.reloadConfirm = gp.reloadConfirm;
-        input.reloadReset = gp.reloadReset;
-        input.talentDelta = gp.talentDelta;
-        input.talentConfirm = gp.talentConfirm;
-        input.retryHoldProgress = gp.retryHoldProgress;
 
-        if (touch.jumpPressed) input.jump.pressed = true;
-        if (touch.interactPressed) input.interact.pressed = true;
-        if (touch.firePressed) input.fire.pressed = true;
-        if (touch.flarePressed) input.flare.pressed = true;
-        if (touch.pausePressed) input.pause.pressed = true;
-        if (touch.retryPressed) input.retry.pressed = true;
-        if (touch.artifactPressed) input.artifactTogglePressed = true;
-        if (touch.mutePressed) input.muteTogglePressed = true;
-        if (touch.anyTapBegan) input.splashSkipPressed = true;
-        if (touch.zoneTap !== "") input.touchZoneTap = touch.zoneTap;
-        if (touch.navUp) input.navUp = true;
-        if (touch.navDown) input.navDown = true;
-        if (touch.navLeft) input.navLeft = true;
-        if (touch.navRight) input.navRight = true;
-        if (touch.navConfirm) input.navConfirm = true;
-        if (touch.navBack) input.navBack = true;
-        if (touch.bottleCanceled) {
-            input.bottleCanceled = true;
-            input.aim.held = false;
-            input.aim.pressed = false;
-            input.aim.released = false;
+        if (acceptTouch) {
+            if (touch.jumpPressed) input.jump.pressed = true;
+            if (touch.interactPressed) input.interact.pressed = true;
+            if (touch.firePressed) input.fire.pressed = true;
+            if (touch.flarePressed) input.flare.pressed = true;
+            if (touch.pausePressed) input.pause.pressed = true;
+            if (touch.retryPressed) input.retry.pressed = true;
+            if (touch.artifactPressed) input.artifactTogglePressed = true;
+            if (touch.mutePressed) input.muteTogglePressed = true;
+            if (touch.anyTapBegan) input.splashSkipPressed = true;
+            if (touch.zoneTap !== "") input.touchZoneTap = touch.zoneTap;
+            if (touch.navUp) input.navUp = true;
+            if (touch.navDown) input.navDown = true;
+            if (touch.navLeft) input.navLeft = true;
+            if (touch.navRight) input.navRight = true;
+            if (touch.navConfirm) input.navConfirm = true;
+            if (touch.navBack) input.navBack = true;
+            if (touch.bottleCanceled) {
+                input.bottleCanceled = true;
+                input.aim.held = false;
+                input.aim.pressed = false;
+                input.aim.released = false;
+            }
+        }
+
+        // 锁定手柄态局内轻触右上角徽章可应急暂歇；锁定触屏态设置页保留十字键/确认/返回防死锁逃生
+        if (modeLocked && inActivePlay && activeMode === "gamepad" && touch.emergencyPausePressed) {
+            input.pause.pressed = true;
+        }
+        if (modeLocked && inSettingsScreen && activeMode !== "gamepad") {
+            if (gp.dpadUp) input.navUp = true;
+            if (gp.dpadDown) input.navDown = true;
+            if (gp.dpadLeft) input.navLeft = true;
+            if (gp.dpadRight) input.navRight = true;
+            if (gp.navConfirm) input.navConfirm = true;
+            if (gp.navBack) input.navBack = true;
         }
 
         input.craftConfirm = input.navConfirm;
         input.craftCancel = input.navBack;
         input.frameInteractPressed = input.interact.pressed;
 
-        if (touch.uiHeld || touch.uiPressed || touch.uiReleased || touch.uiInside) {
+        const allowTouchUiPtr = acceptTouch || (modeLocked && inMenuScreen);
+        if (allowTouchUiPtr && (touch.uiHeld || touch.uiPressed || touch.uiReleased || touch.uiInside)) {
             input.uiX = touch.uiX;
             input.uiY = touch.uiY;
             input.uiDx = touch.uiDx;
@@ -679,19 +736,27 @@ export const TARGET: TargetRuntime = {
     },
 
     settingsPauseLabel(settings: ControlSettings): string {
-        const pref = settings.modePref;
-        return "操控设置 · " + modePrefLabelOf(pref);
+        return "操控设置 · " + modePauseBadgeOf(settings.modePref);
     },
 
     settingsHeaderTitle(): string {
         return "操控与声音";
     },
 
-    settingsHeaderSummary(activeMode: InputMode): string {
-        return "当前模式：" + inputModeLabelOf(activeMode) + " · 操控与四通道音量实时生效";
+    settingsHeaderSummary(activeMode: InputMode, settings?: ControlSettings): string {
+        const stateText = settings !== undefined && settings.modePref !== "auto" ? "已锁定" : "自动切换";
+        return "当前模式：" + inputModeLabelOf(activeMode) + "（" + stateText + "） · 操控与音量实时生效";
     },
 
     settingsValueText(rowId: string, settings: ControlSettings, activeMode: InputMode): string {
+        if (rowId === "modeLock") {
+            return modeLockLabelOf(settings.modePref);
+        }
+        if (rowId === "modeSelect") {
+            return settings.modePref === "auto"
+                ? ("自动 · " + inputModeLabelOf(activeMode))
+                : modePrefLabelOf(settings.modePref);
+        }
         if (rowId === "modePref") {
             const pref = settings.modePref;
             return pref === "auto"
@@ -718,6 +783,14 @@ export const TARGET: TargetRuntime = {
         if (rowId === "back") return "back";
         const step = delta >= 2 ? 1 : (delta <= -2 ? -1 : delta);
         const wrap = Math.abs(delta) >= 2;
+        if (rowId === "modeLock") {
+            input.toggleModeLock();
+            return "control";
+        }
+        if (rowId === "modeSelect") {
+            input.cycleLockedMode(step);
+            return "control";
+        }
         if (rowId === "modePref") {
             input.cycleModePref(step);
             return "control";
