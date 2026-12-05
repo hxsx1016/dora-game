@@ -26,7 +26,7 @@ end -- 40
 ____exports.Input = __TS__Class() -- 52
 local Input = ____exports.Input -- 52
 Input.name = "Input" -- 52
-function Input.prototype.____constructor(self) -- 142
+function Input.prototype.____constructor(self) -- 143
 	self.moveX = 0 -- 53
 	self.moveY = 0 -- 54
 	self.jump = emptyKey() -- 56
@@ -88,295 +88,297 @@ function Input.prototype.____constructor(self) -- 142
 	self.craftCancel = false -- 130
 	self.talentDelta = 0 -- 133
 	self.talentConfirm = false -- 134
-	self.retryHoldProgress = 0 -- 137
-	self.lastPick = 0 -- 140
-	self.target = getActiveTarget() -- 143
-	if self.settings.modePref ~= "auto" and __TS__ArrayIndexOf(self.target.supportedModes, self.settings.modePref) < 0 then -- 144
-		self.settings.modePref = "auto" -- 145
-	end -- 145
-	self.driver = self.target:createDriver(self.settings) -- 147
-	self.stageVp = self.target:computeStageViewport(1280, 720, self.settings.aspectMode) -- 148
-	self.gamepadLayout = self.settings.gamepadLayout -- 149
-	self.inputMode = self.driver.defaultMode -- 150
-	if self.settings.modePref ~= "auto" then -- 151
-		self.inputMode = self.settings.modePref -- 152
-	end -- 152
-end -- 142
-function Input.prototype.attach(self, parent, hooks) -- 156
-	self.driver:attach(parent, hooks) -- 157
-end -- 156
-function Input.prototype.syncFrame(self, ctx) -- 160
-	self.driver:syncFrame(ctx) -- 161
-end -- 160
-function Input.prototype.renderOverlay(self) -- 164
-	self.driver:renderOverlay() -- 165
-end -- 164
-function Input.prototype.getKbmPoller(self) -- 168
-	local ____temp_0 -- 169
-	if self.driver.getKbmPoller ~= nil then -- 169
-		____temp_0 = self.driver:getKbmPoller() -- 169
-	else -- 169
-		____temp_0 = nil -- 169
-	end -- 169
-	return ____temp_0 -- 169
-end -- 168
-function Input.prototype.getTouchRouter(self) -- 172
-	local ____temp_1 -- 173
-	if self.driver.getTouchRouter ~= nil then -- 173
-		____temp_1 = self.driver:getTouchRouter() -- 173
-	else -- 173
-		____temp_1 = nil -- 173
-	end -- 173
-	return ____temp_1 -- 173
-end -- 172
-function Input.prototype.getGamepadRouter(self) -- 176
-	local ____temp_2 -- 177
-	if self.driver.getGamepadRouter ~= nil then -- 177
-		____temp_2 = self.driver:getGamepadRouter() -- 177
-	else -- 177
-		____temp_2 = nil -- 177
-	end -- 177
-	return ____temp_2 -- 177
-end -- 176
-function Input.prototype.getTouchControls(self) -- 180
-	local ____temp_3 -- 181
-	if self.driver.getTouchControls ~= nil then -- 181
-		____temp_3 = self.driver:getTouchControls() -- 181
-	else -- 181
-		____temp_3 = nil -- 181
-	end -- 181
-	return ____temp_3 -- 181
-end -- 180
-function Input.prototype.getTouchPauseAvoidUi(self) -- 185
-	local ctrl = self:getTouchControls() -- 186
-	if ctrl ~= nil and type(ctrl.getTopRightStageAvoidUi) == "function" then -- 187
-		return ctrl:getTopRightStageAvoidUi() -- 188
-	end -- 188
-	return nil -- 190
-end -- 185
-function Input.prototype.injectTouch(self, phase, id, x, y, fromMouse) -- 193
-	if self.driver.injectTouch ~= nil then -- 194
-		self.driver:injectTouch( -- 195
-			phase, -- 195
-			id, -- 195
-			x, -- 195
-			y, -- 195
-			fromMouse -- 195
-		) -- 195
-	end -- 195
-end -- 193
-function Input.prototype.injectMouseEvent(self, phase, x, y, button) -- 199
-	if self.driver.injectMouseEvent ~= nil then -- 200
-		self.driver:injectMouseEvent(phase, x, y, button) -- 201
-	end -- 201
-end -- 199
-function Input.prototype.setGamepadSim(self, state) -- 205
-	if self.driver.setGamepadSim ~= nil then -- 206
-		self.driver:setGamepadSim(state) -- 207
-	end -- 207
-end -- 205
-function Input.prototype.setStageViewport(self, vp) -- 211
-	self.stageVp = vp -- 212
-end -- 211
-function Input.prototype.getStageViewport(self) -- 215
-	return self.stageVp -- 216
-end -- 215
-function Input.prototype.isTouchMode(self) -- 219
-	return self.inputMode == "touch" -- 220
-end -- 219
-function Input.prototype.isGamepadMode(self) -- 223
-	return self.inputMode == "gamepad" -- 224
-end -- 223
-function Input.prototype.isKbmMode(self) -- 227
-	return self.inputMode == "kbm" -- 228
-end -- 227
-function Input.prototype.isModeLocked(self) -- 231
-	return self.settings.modePref ~= "auto" -- 232
-end -- 231
-function Input.prototype.setInputMode(self, mode) -- 235
-	if __TS__ArrayIndexOf(self.target.supportedModes, mode) < 0 then -- 236
-		return -- 237
-	end -- 237
-	if self.inputMode == mode then -- 239
-		return -- 239
-	end -- 239
-	self.inputMode = mode -- 240
-	if self.driver.onInputModeChanged ~= nil then -- 241
-		self.driver:onInputModeChanged(mode) -- 242
-	end -- 242
-end -- 235
-function Input.prototype.setModePref(self, pref) -- 246
-	if __TS__ArrayIndexOf(self.target.modePrefOrder, pref) < 0 then -- 247
-		return -- 248
-	end -- 248
-	self.settings.modePref = pref -- 250
-	if pref ~= "auto" then -- 251
-		self:setInputMode(pref) -- 252
-	end -- 252
-	if self.driver.onInputModeChanged ~= nil then -- 255
-		self.driver:onInputModeChanged(self.inputMode) -- 256
-	end -- 256
-	saveControlSettings(self.settings) -- 258
-end -- 246
-function Input.prototype.toggleModeLock(self) -- 262
-	if self.settings.modePref == "auto" then -- 263
-		local targetMode = __TS__ArrayIndexOf(self.target.supportedModes, self.inputMode) >= 0 and self.inputMode or self.target.defaultInputMode -- 264
-		self:setModePref(targetMode) -- 267
-		return true -- 268
-	end -- 268
-	self:setModePref("auto") -- 270
-	return false -- 271
-end -- 262
-function Input.prototype.cycleLockedMode(self, delta) -- 275
-	if delta == nil then -- 275
-		delta = 1 -- 275
-	end -- 275
-	local modes = self.target.supportedModes -- 276
-	if #modes <= 1 then -- 277
-		return modes[1] or self.inputMode -- 278
-	end -- 278
-	local cur = self.settings.modePref ~= "auto" and self.settings.modePref or self.inputMode -- 280
-	local idx = __TS__ArrayIndexOf(modes, cur) -- 281
-	local base = idx >= 0 and idx or 0 -- 282
-	local len = #modes -- 283
-	local next = modes[(base + delta + len) % len + 1] -- 284
-	self:setModePref(next) -- 285
-	return next -- 286
-end -- 275
-function Input.prototype.cycleModePref(self, delta) -- 289
-	if delta == nil then -- 289
-		delta = 1 -- 289
-	end -- 289
-	local order = self.target.modePrefOrder -- 290
-	if #order <= 1 then -- 291
-		return order[1] or self.inputMode -- 292
-	end -- 292
-	local next = nextPrefInList(self.settings.modePref, order, delta) -- 294
-	self:setModePref(next) -- 295
-	return next -- 296
-end -- 289
-function Input.prototype.shouldShowTouchControls(self) -- 299
-	return self.driver:shouldShowTouchControls(self, self.stageVp) -- 300
-end -- 299
-function Input.prototype.markKeyboardActivity(self) -- 303
-	if not self.target.supportsKbm then -- 304
-		return -- 305
-	end -- 305
-	self.userInteracted = true -- 307
-	self.kbmActivitySeq = self.kbmActivitySeq + 1 -- 308
-	if self.settings.modePref == "auto" then -- 309
-		self:setInputMode("kbm") -- 310
-	end -- 310
-end -- 303
-function Input.prototype.vibrate(self, seconds) -- 314
-	self.driver:vibrate(seconds) -- 315
-end -- 314
-function Input.prototype.clearTransient(self, keepTouchToggles) -- 318
-	if keepTouchToggles == nil then -- 318
-		keepTouchToggles = false -- 318
-	end -- 318
-	self.driver:clearTransient(keepTouchToggles) -- 319
-end -- 318
-function Input.prototype.update(self, dt) -- 322
-	if dt == nil then -- 322
-		dt = 1 / 60 -- 322
-	end -- 322
-	self.driver:pollInto(self, dt) -- 323
-end -- 322
-function Input.prototype.applyKeyHeld(self, jump, crouch, cover, interact, aim, fire, flare, pause, retry, toggleView, tab) -- 327
-	self.jump = edge(self.jump, jump) -- 340
-	self.crouch = edge(self.crouch, crouch) -- 341
-	self.cover = edge(self.cover, cover) -- 342
-	self.interact = edge(self.interact, interact) -- 343
-	self.aim = edge(self.aim, aim) -- 344
-	self.fire = edge(self.fire, fire) -- 345
-	self.flare = edge(self.flare, flare) -- 346
-	self.pause = edge(self.pause, pause) -- 347
-	self.retry = edge(self.retry, retry) -- 348
-	self.toggleView = edge(self.toggleView, toggleView) -- 349
-	self.tab = edge(self.tab, tab) -- 350
-end -- 327
-function Input.prototype.resetFrameSignals(self) -- 354
-	self.artifactTogglePressed = false -- 355
-	self.bottleCanceled = false -- 356
-	self.touchZoneTap = "" -- 357
-	self.muteTogglePressed = false -- 358
-	self.fullscreenTogglePressed = false -- 359
-	self.splashSkipPressed = false -- 360
-	self.ledgerTogglePressed = false -- 361
-	self.retryTapPressed = false -- 362
-	self.uiWheelY = 0 -- 363
-	self.navUp = false -- 365
-	self.navDown = false -- 366
-	self.navLeft = false -- 367
-	self.navRight = false -- 368
-	self.navConfirm = false -- 369
-	self.navBack = false -- 370
-	self.navPrevTab = false -- 371
-	self.navNextTab = false -- 372
-	self.reloadDirCol = 0 -- 374
-	self.reloadDirRow = 0 -- 375
-	self.reloadStepEdge = false -- 376
-	self.reloadAutoStep = false -- 377
-	self.reloadConfirm = false -- 378
-	self.reloadReset = false -- 379
-	self.craftConfirm = false -- 381
-	self.craftCancel = false -- 382
-	self.talentDelta = 0 -- 384
-	self.talentConfirm = false -- 385
-	self.retryHoldProgress = 0 -- 386
-end -- 354
-function Input.prototype.applyPickRoom(self, pick) -- 389
-	if self.suppressPickRoomOnce then -- 390
-		self.suppressPickRoomOnce = false -- 391
-		self.pickRoom = 0 -- 392
-	elseif pick ~= 0 and pick ~= self.lastPick then -- 393
-		self.pickRoom = pick -- 394
-	end -- 394
-	self.lastPick = pick -- 396
-end -- 389
-function Input.prototype.consumePickRoom(self) -- 399
-	self.pickRoom = 0 -- 400
-	self.suppressPickRoomOnce = true -- 401
-end -- 399
-function Input.prototype.requestPickRoom(self, slot) -- 404
-	if slot >= 1 and slot <= 3 then -- 405
-		self.pickRoom = slot -- 406
-	end -- 406
-end -- 404
-function Input.prototype.beginStep(self, first) -- 410
-	if not first then -- 411
-		self:clearEdges() -- 412
-	end -- 412
-end -- 410
-function Input.prototype.endStep(self) -- 416
-	self:clearEdges() -- 417
-end -- 416
-function Input.prototype.consumeEdges(self) -- 420
-	self:clearEdges() -- 421
-end -- 420
-function Input.prototype.clearEdges(self) -- 424
-	self.jump.pressed = false -- 425
-	self.jump.released = false -- 426
-	self.crouch.pressed = false -- 427
-	self.crouch.released = false -- 428
-	self.cover.pressed = false -- 429
-	self.cover.released = false -- 430
-	self.interact.pressed = false -- 431
-	self.interact.released = false -- 432
-	self.aim.pressed = false -- 433
-	self.aim.released = false -- 434
-	self.fire.pressed = false -- 435
-	self.fire.released = false -- 436
-	self.flare.pressed = false -- 437
-	self.flare.released = false -- 438
-	self.pause.pressed = false -- 439
-	self.pause.released = false -- 440
-	self.retry.pressed = false -- 441
-	self.retry.released = false -- 442
-	self.toggleView.pressed = false -- 443
-	self.toggleView.released = false -- 444
-	self.tab.pressed = false -- 445
-	self.tab.released = false -- 446
-end -- 424
-return ____exports -- 424
+	self.talentToggle = false -- 135
+	self.retryHoldProgress = 0 -- 138
+	self.lastPick = 0 -- 141
+	self.target = getActiveTarget() -- 144
+	if self.settings.modePref ~= "auto" and __TS__ArrayIndexOf(self.target.supportedModes, self.settings.modePref) < 0 then -- 145
+		self.settings.modePref = "auto" -- 146
+	end -- 146
+	self.driver = self.target:createDriver(self.settings) -- 148
+	self.stageVp = self.target:computeStageViewport(1280, 720, self.settings.aspectMode) -- 149
+	self.gamepadLayout = self.settings.gamepadLayout -- 150
+	self.inputMode = self.driver.defaultMode -- 151
+	if self.settings.modePref ~= "auto" then -- 152
+		self.inputMode = self.settings.modePref -- 153
+	end -- 153
+end -- 143
+function Input.prototype.attach(self, parent, hooks) -- 157
+	self.driver:attach(parent, hooks) -- 158
+end -- 157
+function Input.prototype.syncFrame(self, ctx) -- 161
+	self.driver:syncFrame(ctx) -- 162
+end -- 161
+function Input.prototype.renderOverlay(self) -- 165
+	self.driver:renderOverlay() -- 166
+end -- 165
+function Input.prototype.getKbmPoller(self) -- 169
+	local ____temp_0 -- 170
+	if self.driver.getKbmPoller ~= nil then -- 170
+		____temp_0 = self.driver:getKbmPoller() -- 170
+	else -- 170
+		____temp_0 = nil -- 170
+	end -- 170
+	return ____temp_0 -- 170
+end -- 169
+function Input.prototype.getTouchRouter(self) -- 173
+	local ____temp_1 -- 174
+	if self.driver.getTouchRouter ~= nil then -- 174
+		____temp_1 = self.driver:getTouchRouter() -- 174
+	else -- 174
+		____temp_1 = nil -- 174
+	end -- 174
+	return ____temp_1 -- 174
+end -- 173
+function Input.prototype.getGamepadRouter(self) -- 177
+	local ____temp_2 -- 178
+	if self.driver.getGamepadRouter ~= nil then -- 178
+		____temp_2 = self.driver:getGamepadRouter() -- 178
+	else -- 178
+		____temp_2 = nil -- 178
+	end -- 178
+	return ____temp_2 -- 178
+end -- 177
+function Input.prototype.getTouchControls(self) -- 181
+	local ____temp_3 -- 182
+	if self.driver.getTouchControls ~= nil then -- 182
+		____temp_3 = self.driver:getTouchControls() -- 182
+	else -- 182
+		____temp_3 = nil -- 182
+	end -- 182
+	return ____temp_3 -- 182
+end -- 181
+function Input.prototype.getTouchPauseAvoidUi(self) -- 186
+	local ctrl = self:getTouchControls() -- 187
+	if ctrl ~= nil and type(ctrl.getTopRightStageAvoidUi) == "function" then -- 188
+		return ctrl:getTopRightStageAvoidUi() -- 189
+	end -- 189
+	return nil -- 191
+end -- 186
+function Input.prototype.injectTouch(self, phase, id, x, y, fromMouse) -- 194
+	if self.driver.injectTouch ~= nil then -- 195
+		self.driver:injectTouch( -- 196
+			phase, -- 196
+			id, -- 196
+			x, -- 196
+			y, -- 196
+			fromMouse -- 196
+		) -- 196
+	end -- 196
+end -- 194
+function Input.prototype.injectMouseEvent(self, phase, x, y, button) -- 200
+	if self.driver.injectMouseEvent ~= nil then -- 201
+		self.driver:injectMouseEvent(phase, x, y, button) -- 202
+	end -- 202
+end -- 200
+function Input.prototype.setGamepadSim(self, state) -- 206
+	if self.driver.setGamepadSim ~= nil then -- 207
+		self.driver:setGamepadSim(state) -- 208
+	end -- 208
+end -- 206
+function Input.prototype.setStageViewport(self, vp) -- 212
+	self.stageVp = vp -- 213
+end -- 212
+function Input.prototype.getStageViewport(self) -- 216
+	return self.stageVp -- 217
+end -- 216
+function Input.prototype.isTouchMode(self) -- 220
+	return self.inputMode == "touch" -- 221
+end -- 220
+function Input.prototype.isGamepadMode(self) -- 224
+	return self.inputMode == "gamepad" -- 225
+end -- 224
+function Input.prototype.isKbmMode(self) -- 228
+	return self.inputMode == "kbm" -- 229
+end -- 228
+function Input.prototype.isModeLocked(self) -- 232
+	return self.settings.modePref ~= "auto" -- 233
+end -- 232
+function Input.prototype.setInputMode(self, mode) -- 236
+	if __TS__ArrayIndexOf(self.target.supportedModes, mode) < 0 then -- 237
+		return -- 238
+	end -- 238
+	if self.inputMode == mode then -- 240
+		return -- 240
+	end -- 240
+	self.inputMode = mode -- 241
+	if self.driver.onInputModeChanged ~= nil then -- 242
+		self.driver:onInputModeChanged(mode) -- 243
+	end -- 243
+end -- 236
+function Input.prototype.setModePref(self, pref) -- 247
+	if __TS__ArrayIndexOf(self.target.modePrefOrder, pref) < 0 then -- 248
+		return -- 249
+	end -- 249
+	self.settings.modePref = pref -- 251
+	if pref ~= "auto" then -- 252
+		self:setInputMode(pref) -- 253
+	end -- 253
+	if self.driver.onInputModeChanged ~= nil then -- 256
+		self.driver:onInputModeChanged(self.inputMode) -- 257
+	end -- 257
+	saveControlSettings(self.settings) -- 259
+end -- 247
+function Input.prototype.toggleModeLock(self) -- 263
+	if self.settings.modePref == "auto" then -- 264
+		local targetMode = __TS__ArrayIndexOf(self.target.supportedModes, self.inputMode) >= 0 and self.inputMode or self.target.defaultInputMode -- 265
+		self:setModePref(targetMode) -- 268
+		return true -- 269
+	end -- 269
+	self:setModePref("auto") -- 271
+	return false -- 272
+end -- 263
+function Input.prototype.cycleLockedMode(self, delta) -- 276
+	if delta == nil then -- 276
+		delta = 1 -- 276
+	end -- 276
+	local modes = self.target.supportedModes -- 277
+	if #modes <= 1 then -- 278
+		return modes[1] or self.inputMode -- 279
+	end -- 279
+	local cur = self.settings.modePref ~= "auto" and self.settings.modePref or self.inputMode -- 281
+	local idx = __TS__ArrayIndexOf(modes, cur) -- 282
+	local base = idx >= 0 and idx or 0 -- 283
+	local len = #modes -- 284
+	local next = modes[(base + delta + len) % len + 1] -- 285
+	self:setModePref(next) -- 286
+	return next -- 287
+end -- 276
+function Input.prototype.cycleModePref(self, delta) -- 290
+	if delta == nil then -- 290
+		delta = 1 -- 290
+	end -- 290
+	local order = self.target.modePrefOrder -- 291
+	if #order <= 1 then -- 292
+		return order[1] or self.inputMode -- 293
+	end -- 293
+	local next = nextPrefInList(self.settings.modePref, order, delta) -- 295
+	self:setModePref(next) -- 296
+	return next -- 297
+end -- 290
+function Input.prototype.shouldShowTouchControls(self) -- 300
+	return self.driver:shouldShowTouchControls(self, self.stageVp) -- 301
+end -- 300
+function Input.prototype.markKeyboardActivity(self) -- 304
+	if not self.target.supportsKbm then -- 305
+		return -- 306
+	end -- 306
+	self.userInteracted = true -- 308
+	self.kbmActivitySeq = self.kbmActivitySeq + 1 -- 309
+	if self.settings.modePref == "auto" then -- 310
+		self:setInputMode("kbm") -- 311
+	end -- 311
+end -- 304
+function Input.prototype.vibrate(self, seconds) -- 315
+	self.driver:vibrate(seconds) -- 316
+end -- 315
+function Input.prototype.clearTransient(self, keepTouchToggles) -- 319
+	if keepTouchToggles == nil then -- 319
+		keepTouchToggles = false -- 319
+	end -- 319
+	self.driver:clearTransient(keepTouchToggles) -- 320
+end -- 319
+function Input.prototype.update(self, dt) -- 323
+	if dt == nil then -- 323
+		dt = 1 / 60 -- 323
+	end -- 323
+	self.driver:pollInto(self, dt) -- 324
+end -- 323
+function Input.prototype.applyKeyHeld(self, jump, crouch, cover, interact, aim, fire, flare, pause, retry, toggleView, tab) -- 328
+	self.jump = edge(self.jump, jump) -- 341
+	self.crouch = edge(self.crouch, crouch) -- 342
+	self.cover = edge(self.cover, cover) -- 343
+	self.interact = edge(self.interact, interact) -- 344
+	self.aim = edge(self.aim, aim) -- 345
+	self.fire = edge(self.fire, fire) -- 346
+	self.flare = edge(self.flare, flare) -- 347
+	self.pause = edge(self.pause, pause) -- 348
+	self.retry = edge(self.retry, retry) -- 349
+	self.toggleView = edge(self.toggleView, toggleView) -- 350
+	self.tab = edge(self.tab, tab) -- 351
+end -- 328
+function Input.prototype.resetFrameSignals(self) -- 355
+	self.artifactTogglePressed = false -- 356
+	self.bottleCanceled = false -- 357
+	self.touchZoneTap = "" -- 358
+	self.muteTogglePressed = false -- 359
+	self.fullscreenTogglePressed = false -- 360
+	self.splashSkipPressed = false -- 361
+	self.ledgerTogglePressed = false -- 362
+	self.retryTapPressed = false -- 363
+	self.uiWheelY = 0 -- 364
+	self.navUp = false -- 366
+	self.navDown = false -- 367
+	self.navLeft = false -- 368
+	self.navRight = false -- 369
+	self.navConfirm = false -- 370
+	self.navBack = false -- 371
+	self.navPrevTab = false -- 372
+	self.navNextTab = false -- 373
+	self.reloadDirCol = 0 -- 375
+	self.reloadDirRow = 0 -- 376
+	self.reloadStepEdge = false -- 377
+	self.reloadAutoStep = false -- 378
+	self.reloadConfirm = false -- 379
+	self.reloadReset = false -- 380
+	self.craftConfirm = false -- 382
+	self.craftCancel = false -- 383
+	self.talentDelta = 0 -- 385
+	self.talentConfirm = false -- 386
+	self.talentToggle = false -- 387
+	self.retryHoldProgress = 0 -- 388
+end -- 355
+function Input.prototype.applyPickRoom(self, pick) -- 391
+	if self.suppressPickRoomOnce then -- 392
+		self.suppressPickRoomOnce = false -- 393
+		self.pickRoom = 0 -- 394
+	elseif pick ~= 0 and pick ~= self.lastPick then -- 395
+		self.pickRoom = pick -- 396
+	end -- 396
+	self.lastPick = pick -- 398
+end -- 391
+function Input.prototype.consumePickRoom(self) -- 401
+	self.pickRoom = 0 -- 402
+	self.suppressPickRoomOnce = true -- 403
+end -- 401
+function Input.prototype.requestPickRoom(self, slot) -- 406
+	if slot >= 1 and slot <= 3 then -- 407
+		self.pickRoom = slot -- 408
+	end -- 408
+end -- 406
+function Input.prototype.beginStep(self, first) -- 412
+	if not first then -- 413
+		self:clearEdges() -- 414
+	end -- 414
+end -- 412
+function Input.prototype.endStep(self) -- 418
+	self:clearEdges() -- 419
+end -- 418
+function Input.prototype.consumeEdges(self) -- 422
+	self:clearEdges() -- 423
+end -- 422
+function Input.prototype.clearEdges(self) -- 426
+	self.jump.pressed = false -- 427
+	self.jump.released = false -- 428
+	self.crouch.pressed = false -- 429
+	self.crouch.released = false -- 430
+	self.cover.pressed = false -- 431
+	self.cover.released = false -- 432
+	self.interact.pressed = false -- 433
+	self.interact.released = false -- 434
+	self.aim.pressed = false -- 435
+	self.aim.released = false -- 436
+	self.fire.pressed = false -- 437
+	self.fire.released = false -- 438
+	self.flare.pressed = false -- 439
+	self.flare.released = false -- 440
+	self.pause.pressed = false -- 441
+	self.pause.released = false -- 442
+	self.retry.pressed = false -- 443
+	self.retry.released = false -- 444
+	self.toggleView.pressed = false -- 445
+	self.toggleView.released = false -- 446
+	self.tab.pressed = false -- 447
+	self.tab.released = false -- 448
+end -- 426
+return ____exports -- 426

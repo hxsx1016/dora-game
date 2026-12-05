@@ -65,6 +65,7 @@ local ____waypoint_overlay = require("Script.watch.fe.ui.waypoint_overlay") -- 4
 local WaypointOverlay = ____waypoint_overlay.WaypointOverlay -- 40
 local ____tutorial_book = require("Script.watch.fe.ui.tutorial_book") -- 41
 local JitTipCardRenderer = ____tutorial_book.JitTipCardRenderer -- 41
+local computeJitTipCloseRect = ____tutorial_book.computeJitTipCloseRect -- 41
 local ____menus = require("Script.watch.fe.ui.menus") -- 42
 local MenuRenderer = ____menus.MenuRenderer -- 42
 local ____theme = require("Script.watch.fe.theme") -- 43
@@ -1589,305 +1590,335 @@ function WatchFrontend.prototype.renderPlay(self, dt, p, input, w, h) -- 739
 	self:finishFrame() -- 1243
 	return action -- 1244
 end -- 739
-function WatchFrontend.prototype.drawTutorialStageUi(self, p, input, uiW, uiH, uiScale, touchOverlayVisible) -- 1248
-	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 1256
-	local ____useUiPtr_27 -- 1257
-	if useUiPtr then -- 1257
-		____useUiPtr_27 = input.uiInside -- 1257
-	else -- 1257
-		____useUiPtr_27 = input.inside -- 1257
-	end -- 1257
-	local ptrInside = ____useUiPtr_27 -- 1257
-	local ptr = Vec2((useUiPtr and input.uiX or input.mx) / uiScale, (useUiPtr and input.uiY or input.my) / uiScale) -- 1258
-	local clicked = input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed -- 1259
-	local ____opt_28 = p.tutorialGuide -- 1262
-	if (____opt_28 and ____opt_28.completed) == true then -- 1262
-		local dlgW = math.min(580, uiW - 96) -- 1263
-		local dlgH = 264 -- 1264
-		local dlgX = (uiW - dlgW) * 0.5 -- 1265
-		local dlgY = (uiH - dlgH) * 0.5 -- 1266
-		local btnW = 204 -- 1267
-		local btnH = 42 -- 1268
-		local btnGap = 28 -- 1269
-		local btnY = dlgY + 34 -- 1270
-		local btn0 = Rect(uiW * 0.5 - btnW - btnGap * 0.5, btnY, btnW, btnH) -- 1271
-		local btn1 = Rect(uiW * 0.5 + btnGap * 0.5, btnY, btnW, btnH) -- 1272
-		local hit0 = ptrInside and btn0:containsPoint(ptr) -- 1273
-		local hit1 = ptrInside and btn1:containsPoint(ptr) -- 1274
-		if input.navLeft or input.navPrevTab then -- 1276
-			self.tutorialDoneSel = 0 -- 1277
-		elseif input.navRight or input.navNextTab then -- 1278
-			self.tutorialDoneSel = 1 -- 1279
-		elseif hit0 then -- 1280
-			self.tutorialDoneSel = 0 -- 1281
-		elseif hit1 then -- 1282
-			self.tutorialDoneSel = 1 -- 1283
-		end -- 1283
-		self.uiDraw:drawRect( -- 1286
-			Rect(0, 0, uiW, uiH), -- 1286
-			Color(7, 10, 16, 178) -- 1286
-		) -- 1286
-		self.uiDraw:drawRect( -- 1287
-			Rect(dlgX, dlgY, dlgW, dlgH), -- 1287
-			Color(14, 18, 28, 246) -- 1287
-		) -- 1287
-		drawFiligreeCorners( -- 1288
-			self.uiInkDraw, -- 1288
-			self.uiArt, -- 1288
-			"tut_done_frame", -- 1288
-			dlgX, -- 1288
-			dlgY, -- 1288
-			dlgW, -- 1288
-			dlgH, -- 1288
-			PALETTE.amberCore, -- 1288
-			0.88, -- 1288
-			28, -- 1288
-			true, -- 1288
-			5 -- 1288
-		) -- 1288
-		self.texts:put( -- 1289
-			"lg", -- 1289
-			"初演成器 · 准备启程", -- 1289
-			uiW * 0.5, -- 1289
-			dlgY + dlgH - 42, -- 1289
-			toColor(PALETTE.textBright), -- 1289
-			0.5, -- 1289
-			0.5, -- 1289
-			"Center", -- 1289
-			3, -- 1289
-			0.98, -- 1289
-			0.1 -- 1289
-		) -- 1289
-		drawHairline( -- 1290
-			self.uiInkDraw, -- 1290
-			self.uiArt, -- 1290
-			"tut_done_div", -- 1290
-			uiW * 0.5, -- 1290
-			dlgY + dlgH - 70, -- 1290
-			dlgW - 88, -- 1290
-			PALETTE.silkDim, -- 1290
-			0.58, -- 1290
-			true, -- 1290
-			4 -- 1290
-		) -- 1290
-		self.texts:put( -- 1291
-			"sm", -- 1291
-			"已掌握切道绕障、掩体射击、推车安抚与潜行投瓶", -- 1291
-			uiW * 0.5, -- 1291
-			dlgY + dlgH - 106, -- 1291
-			toColor(PALETTE.amberCore), -- 1291
-			0.5, -- 1291
-			0.5, -- 1291
-			"Center", -- 1291
-			0.8, -- 1291
-			0.96, -- 1291
-			0.08 -- 1291
-		) -- 1291
-		self.texts:put( -- 1292
-			"xs", -- 1292
-			"暂歇可随时开关「游戏辅助」或重看图解 · 进阶招式将在局内随遇随教", -- 1292
-			uiW * 0.5, -- 1292
-			dlgY + dlgH - 134, -- 1292
-			toColor(PALETTE.textMid), -- 1292
-			0.5, -- 1292
-			0.5, -- 1292
-			"Center", -- 1292
-			0.4, -- 1292
-			0.9, -- 1292
-			0.08 -- 1292
-		) -- 1292
-		local function drawBtn(box, label, selected, primary) -- 1294
-			if selected and primary then -- 1295
-				fillRadialGlow( -- 1296
-					self.uiGlow, -- 1296
-					box.x + box.width * 0.5, -- 1296
-					box.y + box.height * 0.5, -- 1296
-					box.width * 0.55, -- 1296
-					28, -- 1296
-					toColor(PALETTE.rouge, 54), -- 1296
-					Color(182, 58, 56, 0), -- 1296
-					12 -- 1296
-				) -- 1296
-			end -- 1296
-			local fill = selected and (primary and toColor(PALETTE.rougeSoft, 215) or Color(30, 38, 54, 224)) or Color(18, 22, 32, 178) -- 1298
-			local bd = selected and (primary and PALETTE.rouge or PALETTE.amberCore) or PALETTE.silkDim -- 1301
-			self.uiInkDraw:drawRect( -- 1302
-				box, -- 1302
-				fill, -- 1302
-				selected and 1.3 or 0.9, -- 1302
-				toColor(bd, selected and 238 or 145) -- 1302
-			) -- 1302
-			self.texts:put( -- 1303
-				"sm", -- 1303
-				label, -- 1303
-				box.x + box.width * 0.5, -- 1303
-				box.y + box.height * 0.5, -- 1303
-				toColor(selected and PALETTE.textBright or PALETTE.textMid), -- 1303
-				0.5, -- 1303
-				0.5, -- 1303
-				"Center", -- 1303
-				1.4, -- 1303
-				selected and 1 or 0.86, -- 1303
-				0.08 -- 1303
-			) -- 1303
-		end -- 1294
-		drawBtn(btn0, "即刻启程（开始正篇）", self.tutorialDoneSel == 0, true) -- 1305
-		drawBtn(btn1, "返回标题", self.tutorialDoneSel == 1, false) -- 1306
-		if input.navBack or input.uiRightPressed then -- 1308
-			self:playMenuUiSound("back") -- 1309
-			return {type = "toTitle"} -- 1310
-		end -- 1310
-		if clicked and (hit0 or hit1) or input.navConfirm then -- 1312
-			input.fire.pressed = false -- 1313
-			input.uiPressed = false -- 1314
-			local goStart = hit0 or not hit1 and self.tutorialDoneSel == 0 -- 1315
-			self:playMenuUiSound(goStart and "start" or "back") -- 1316
-			return {type = goStart and "start" or "toTitle"} -- 1317
+function WatchFrontend.prototype.getTutorialQuickBoxes(self, uiW, uiH, touchOverlayVisible) -- 1249
+	local safe = self.stageVp.safeUi -- 1250
+	local btnW = 78 -- 1251
+	local btnH = 26 -- 1252
+	local gap = 8 -- 1253
+	local topY = uiH - (touchOverlayVisible and 98 or 88) - safe.top -- 1254
+	local rightEdge = uiW - 32 - safe.right -- 1255
+	return { -- 1256
+		skip = Rect(rightEdge - btnW, topY - btnH * 0.5, btnW, btnH), -- 1257
+		reset = Rect(rightEdge - btnW * 2 - gap, topY - btnH * 0.5, btnW, btnH) -- 1258
+	} -- 1258
+end -- 1249
+function WatchFrontend.prototype.getJitTipCloseRect(self, uiW, uiH) -- 1263
+	local kind = self.jitTip.activeKind -- 1264
+	if kind == nil then -- 1265
+		return nil -- 1266
+	end -- 1266
+	return computeJitTipCloseRect(uiW, uiH, self.stageVp.safeUi, kind) -- 1268
+end -- 1263
+function WatchFrontend.prototype.drawTutorialStageUi(self, p, input, uiW, uiH, uiScale, touchOverlayVisible) -- 1271
+	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 1279
+	local ____useUiPtr_27 -- 1280
+	if useUiPtr then -- 1280
+		____useUiPtr_27 = input.uiInside -- 1280
+	else -- 1280
+		____useUiPtr_27 = input.inside -- 1280
+	end -- 1280
+	local ptrInside = ____useUiPtr_27 -- 1280
+	local ptr = Vec2((useUiPtr and input.uiX or input.mx) / uiScale, (useUiPtr and input.uiY or input.my) / uiScale) -- 1281
+	local clicked = input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed -- 1282
+	local ____opt_28 = p.tutorialGuide -- 1285
+	if (____opt_28 and ____opt_28.completed) == true then -- 1285
+		local dlgW = math.min(580, uiW - 96) -- 1286
+		local dlgH = 264 -- 1287
+		local dlgX = (uiW - dlgW) * 0.5 -- 1288
+		local dlgY = (uiH - dlgH) * 0.5 -- 1289
+		local btnW = 204 -- 1290
+		local btnH = 42 -- 1291
+		local btnGap = 28 -- 1292
+		local btnY = dlgY + 34 -- 1293
+		local btn0 = Rect(uiW * 0.5 - btnW - btnGap * 0.5, btnY, btnW, btnH) -- 1294
+		local btn1 = Rect(uiW * 0.5 + btnGap * 0.5, btnY, btnW, btnH) -- 1295
+		local hit0 = ptrInside and btn0:containsPoint(ptr) -- 1296
+		local hit1 = ptrInside and btn1:containsPoint(ptr) -- 1297
+		if input.navLeft or input.navPrevTab then -- 1299
+			self.tutorialDoneSel = 0 -- 1300
+		elseif input.navRight or input.navNextTab then -- 1301
+			self.tutorialDoneSel = 1 -- 1302
+		elseif hit0 then -- 1303
+			self.tutorialDoneSel = 0 -- 1304
+		elseif hit1 then -- 1305
+			self.tutorialDoneSel = 1 -- 1306
+		end -- 1306
+		self.uiDraw:drawRect( -- 1309
+			Rect(0, 0, uiW, uiH), -- 1309
+			Color(7, 10, 16, 178) -- 1309
+		) -- 1309
+		self.uiDraw:drawRect( -- 1310
+			Rect(dlgX, dlgY, dlgW, dlgH), -- 1310
+			Color(14, 18, 28, 246) -- 1310
+		) -- 1310
+		drawFiligreeCorners( -- 1311
+			self.uiInkDraw, -- 1311
+			self.uiArt, -- 1311
+			"tut_done_frame", -- 1311
+			dlgX, -- 1311
+			dlgY, -- 1311
+			dlgW, -- 1311
+			dlgH, -- 1311
+			PALETTE.amberCore, -- 1311
+			0.88, -- 1311
+			28, -- 1311
+			true, -- 1311
+			5 -- 1311
+		) -- 1311
+		self.texts:put( -- 1312
+			"lg", -- 1312
+			"初演成器 · 准备启程", -- 1312
+			uiW * 0.5, -- 1312
+			dlgY + dlgH - 42, -- 1312
+			toColor(PALETTE.textBright), -- 1312
+			0.5, -- 1312
+			0.5, -- 1312
+			"Center", -- 1312
+			3, -- 1312
+			0.98, -- 1312
+			0.1 -- 1312
+		) -- 1312
+		drawHairline( -- 1313
+			self.uiInkDraw, -- 1313
+			self.uiArt, -- 1313
+			"tut_done_div", -- 1313
+			uiW * 0.5, -- 1313
+			dlgY + dlgH - 70, -- 1313
+			dlgW - 88, -- 1313
+			PALETTE.silkDim, -- 1313
+			0.58, -- 1313
+			true, -- 1313
+			4 -- 1313
+		) -- 1313
+		self.texts:put( -- 1314
+			"sm", -- 1314
+			"已掌握切道绕障、掩体射击、推车安抚与潜行投瓶", -- 1314
+			uiW * 0.5, -- 1314
+			dlgY + dlgH - 106, -- 1314
+			toColor(PALETTE.amberCore), -- 1314
+			0.5, -- 1314
+			0.5, -- 1314
+			"Center", -- 1314
+			0.8, -- 1314
+			0.96, -- 1314
+			0.08 -- 1314
+		) -- 1314
+		self.texts:put( -- 1315
+			"xs", -- 1315
+			"暂歇可随时开关「游戏辅助」或重看图解 · 进阶招式将在局内随遇随教", -- 1315
+			uiW * 0.5, -- 1315
+			dlgY + dlgH - 134, -- 1315
+			toColor(PALETTE.textMid), -- 1315
+			0.5, -- 1315
+			0.5, -- 1315
+			"Center", -- 1315
+			0.4, -- 1315
+			0.9, -- 1315
+			0.08 -- 1315
+		) -- 1315
+		local function drawBtn(box, label, selected, primary) -- 1317
+			if selected and primary then -- 1318
+				fillRadialGlow( -- 1319
+					self.uiGlow, -- 1319
+					box.x + box.width * 0.5, -- 1319
+					box.y + box.height * 0.5, -- 1319
+					box.width * 0.55, -- 1319
+					28, -- 1319
+					toColor(PALETTE.rouge, 54), -- 1319
+					Color(182, 58, 56, 0), -- 1319
+					12 -- 1319
+				) -- 1319
+			end -- 1319
+			local fill = selected and (primary and toColor(PALETTE.rougeSoft, 215) or Color(30, 38, 54, 224)) or Color(18, 22, 32, 178) -- 1321
+			local bd = selected and (primary and PALETTE.rouge or PALETTE.amberCore) or PALETTE.silkDim -- 1324
+			self.uiInkDraw:drawRect( -- 1325
+				box, -- 1325
+				fill, -- 1325
+				selected and 1.3 or 0.9, -- 1325
+				toColor(bd, selected and 238 or 145) -- 1325
+			) -- 1325
+			self.texts:put( -- 1326
+				"sm", -- 1326
+				label, -- 1326
+				box.x + box.width * 0.5, -- 1326
+				box.y + box.height * 0.5, -- 1326
+				toColor(selected and PALETTE.textBright or PALETTE.textMid), -- 1326
+				0.5, -- 1326
+				0.5, -- 1326
+				"Center", -- 1326
+				1.4, -- 1326
+				selected and 1 or 0.86, -- 1326
+				0.08 -- 1326
+			) -- 1326
 		end -- 1317
-		return {type = "none"} -- 1319
-	end -- 1319
-	local safe = self.stageVp.safeUi -- 1323
-	local btnW = 78 -- 1324
-	local btnH = 26 -- 1325
-	local gap = 8 -- 1326
-	local topY = uiH - (touchOverlayVisible and 98 or 88) - safe.top -- 1327
-	local rightEdge = uiW - 32 - safe.right -- 1328
-	local skipBox = Rect(rightEdge - btnW, topY - btnH * 0.5, btnW, btnH) -- 1329
-	local resetBox = Rect(rightEdge - btnW * 2 - gap, topY - btnH * 0.5, btnW, btnH) -- 1330
-	local skipHover = ptrInside and skipBox:containsPoint(ptr) -- 1331
-	local resetHover = ptrInside and resetBox:containsPoint(ptr) -- 1332
-	self.uiDraw:drawRect( -- 1334
-		resetBox, -- 1334
-		Color(14, 18, 28, resetHover and 228 or 178), -- 1334
-		0.9, -- 1334
-		toColor(resetHover and PALETTE.cyanCore or PALETTE.silkDim, resetHover and 225 or 140) -- 1334
-	) -- 1334
-	self.texts:put( -- 1335
-		"xs", -- 1335
-		"重练本节", -- 1335
-		resetBox.x + btnW * 0.5, -- 1335
-		topY, -- 1335
-		toColor(resetHover and PALETTE.cyanCore or PALETTE.textMid), -- 1335
-		0.5, -- 1335
-		0.5, -- 1335
-		"Center", -- 1335
-		0.4, -- 1335
-		0.94, -- 1335
-		0.08 -- 1335
-	) -- 1335
-	self.uiDraw:drawRect( -- 1337
-		skipBox, -- 1337
-		Color(24, 18, 22, skipHover and 232 or 184), -- 1337
-		0.9, -- 1337
-		toColor(skipHover and PALETTE.amberCore or PALETTE.rougeSoft, skipHover and 235 or 165) -- 1337
-	) -- 1337
-	self.texts:put( -- 1338
-		"xs", -- 1338
-		"跳过本节", -- 1338
-		skipBox.x + btnW * 0.5, -- 1338
-		topY, -- 1338
-		toColor(skipHover and PALETTE.amberCore or PALETTE.textBright), -- 1338
-		0.5, -- 1338
-		0.5, -- 1338
-		"Center", -- 1338
-		0.4, -- 1338
-		0.96, -- 1338
-		0.08 -- 1338
-	) -- 1338
-	if clicked and resetHover then -- 1340
-		input.fire.pressed = false -- 1341
-		input.fire.held = false -- 1342
-		input.uiPressed = false -- 1343
-		self:playMenuUiSound("toggle") -- 1344
-		return {type = "tutorialResetStep"} -- 1345
-	end -- 1345
-	if clicked and skipHover then -- 1347
-		input.fire.pressed = false -- 1348
-		input.fire.held = false -- 1349
-		input.uiPressed = false -- 1350
-		self:playMenuUiSound("confirm") -- 1351
-		return {type = "tutorialSkipStep"} -- 1352
-	end -- 1352
-	return {type = "none"} -- 1354
-end -- 1248
-function WatchFrontend.prototype.updateAndDrawJitTip(self, p, input, uiDt, uiW, uiH, uiScale, blocked) -- 1358
-	if p.reloadOpen and not input.settings.reloadTipSeen then -- 1368
-		input.settings.reloadTipSeen = true -- 1369
-		saveControlSettings(input.settings) -- 1370
-		if self.jitTip.activeKind == "reload" then -- 1371
-			self.jitTip:dismiss() -- 1372
-		end -- 1372
-	end -- 1372
-	if p.craftBench.active and not input.settings.craftTipSeen then -- 1375
-		input.settings.craftTipSeen = true -- 1376
-		saveControlSettings(input.settings) -- 1377
-		if self.jitTip.activeKind == "craft" then -- 1378
-			self.jitTip:dismiss() -- 1379
-		end -- 1379
-	end -- 1379
-	if not input.settings.assistHints then -- 1383
-		self.jitTip:dismiss() -- 1384
-		return -- 1385
-	end -- 1385
-	if blocked or p.paused or p.escortFailed or p.reloadOpen or p.craftBench.active or p.talentModalActive or #p:getStoryTalentOffers() > 0 then -- 1387
-		return -- 1389
-	end -- 1389
-	if self.jitTip.activeKind == nil then -- 1392
-		local ____opt_30 = p.room.campaign -- 1393
-		if (____opt_30 and ____opt_30.reloadPuzzle) == true and not input.settings.reloadTipSeen then -- 1393
-			self.jitTip:show("reload") -- 1394
-		elseif p.room.key == "escort3" and p.player.x >= p.room.minX + 120 and not input.settings.craftTipSeen then -- 1395
-			self.jitTip:show("craft") -- 1396
-		end -- 1396
-	end -- 1396
-	local kind = self.jitTip.activeKind -- 1400
-	if kind == nil then -- 1401
-		return -- 1401
+		drawBtn(btn0, "即刻启程（开始正篇）", self.tutorialDoneSel == 0, true) -- 1328
+		drawBtn(btn1, "返回标题", self.tutorialDoneSel == 1, false) -- 1329
+		if input.navBack or input.uiRightPressed then -- 1331
+			self:playMenuUiSound("back") -- 1332
+			return {type = "toTitle"} -- 1333
+		end -- 1333
+		if clicked and (hit0 or hit1) or input.navConfirm then -- 1335
+			input.fire.pressed = false -- 1336
+			input.uiPressed = false -- 1337
+			local goStart = hit0 or not hit1 and self.tutorialDoneSel == 0 -- 1338
+			self:playMenuUiSound(goStart and "start" or "back") -- 1339
+			return {type = goStart and "start" or "toTitle"} -- 1340
+		end -- 1340
+		return {type = "none"} -- 1342
+	end -- 1342
+	local quickBoxes = self:getTutorialQuickBoxes(uiW, uiH, touchOverlayVisible) -- 1346
+	local skipBox = quickBoxes.skip -- 1347
+	local resetBox = quickBoxes.reset -- 1348
+	local topY = skipBox.y + skipBox.height * 0.5 -- 1349
+	local skipHover = ptrInside and skipBox:containsPoint(ptr) -- 1350
+	local resetHover = ptrInside and resetBox:containsPoint(ptr) -- 1351
+	self.uiDraw:drawRect( -- 1353
+		resetBox, -- 1353
+		Color(14, 18, 28, resetHover and 228 or 178), -- 1353
+		0.9, -- 1353
+		toColor(resetHover and PALETTE.cyanCore or PALETTE.silkDim, resetHover and 225 or 140) -- 1353
+	) -- 1353
+	self.texts:put( -- 1354
+		"xs", -- 1354
+		"重练本节", -- 1354
+		resetBox.x + resetBox.width * 0.5, -- 1354
+		topY, -- 1354
+		toColor(resetHover and PALETTE.cyanCore or PALETTE.textMid), -- 1354
+		0.5, -- 1354
+		0.5, -- 1354
+		"Center", -- 1354
+		0.4, -- 1354
+		0.94, -- 1354
+		0.08 -- 1354
+	) -- 1354
+	self.uiDraw:drawRect( -- 1356
+		skipBox, -- 1356
+		Color(24, 18, 22, skipHover and 232 or 184), -- 1356
+		0.9, -- 1356
+		toColor(skipHover and PALETTE.amberCore or PALETTE.rougeSoft, skipHover and 235 or 165) -- 1356
+	) -- 1356
+	self.texts:put( -- 1357
+		"xs", -- 1357
+		"跳过本节", -- 1357
+		skipBox.x + skipBox.width * 0.5, -- 1357
+		topY, -- 1357
+		toColor(skipHover and PALETTE.amberCore or PALETTE.textBright), -- 1357
+		0.5, -- 1357
+		0.5, -- 1357
+		"Center", -- 1357
+		0.4, -- 1357
+		0.96, -- 1357
+		0.08 -- 1357
+	) -- 1357
+	if input.inputMode == "gamepad" then -- 1358
+		self.texts:put( -- 1359
+			"xs", -- 1359
+			"START 暂歇可重练 / 跳过", -- 1359
+			resetBox.x - 12, -- 1359
+			topY, -- 1359
+			toColor(PALETTE.textDim), -- 1359
+			1, -- 1359
+			0.5, -- 1359
+			"Right", -- 1359
+			0.3, -- 1359
+			0.84, -- 1359
+			0.06 -- 1359
+		) -- 1359
+	end -- 1359
+	if clicked and resetHover then -- 1362
+		input.fire.pressed = false -- 1363
+		input.fire.held = false -- 1364
+		input.uiPressed = false -- 1365
+		self:playMenuUiSound("toggle") -- 1366
+		return {type = "tutorialResetStep"} -- 1367
+	end -- 1367
+	if clicked and skipHover then -- 1369
+		input.fire.pressed = false -- 1370
+		input.fire.held = false -- 1371
+		input.uiPressed = false -- 1372
+		self:playMenuUiSound("confirm") -- 1373
+		return {type = "tutorialSkipStep"} -- 1374
+	end -- 1374
+	return {type = "none"} -- 1376
+end -- 1271
+function WatchFrontend.prototype.updateAndDrawJitTip(self, p, input, uiDt, uiW, uiH, uiScale, blocked) -- 1380
+	if p.reloadOpen and not input.settings.reloadTipSeen then -- 1390
+		input.settings.reloadTipSeen = true -- 1391
+		saveControlSettings(input.settings) -- 1392
+		if self.jitTip.activeKind == "reload" then -- 1393
+			self.jitTip:dismiss() -- 1394
+		end -- 1394
+	end -- 1394
+	if p.craftBench.active and not input.settings.craftTipSeen then -- 1397
+		input.settings.craftTipSeen = true -- 1398
+		saveControlSettings(input.settings) -- 1399
+		if self.jitTip.activeKind == "craft" then -- 1400
+			self.jitTip:dismiss() -- 1401
+		end -- 1401
 	end -- 1401
-	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 1403
-	local ____useUiPtr_32 -- 1404
-	if useUiPtr then -- 1404
-		____useUiPtr_32 = input.uiInside -- 1404
-	else -- 1404
-		____useUiPtr_32 = input.inside -- 1404
-	end -- 1404
-	local ptrInside = ____useUiPtr_32 -- 1404
-	local ptr = Vec2((useUiPtr and input.uiX or input.mx) / uiScale, (useUiPtr and input.uiY or input.my) / uiScale) -- 1405
-	local clicked = input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed -- 1406
-	local res = self.jitTip:updateAndDraw( -- 1408
-		{ -- 1409
-			dt = uiDt, -- 1410
-			inside = ptrInside, -- 1411
-			pointer = ptr, -- 1412
-			click = clicked, -- 1413
-			mode = input.inputMode, -- 1414
-			layout = input.settings.gamepadLayout, -- 1415
-			safe = self.stageVp.safeUi -- 1416
-		}, -- 1416
-		self.uiDraw, -- 1418
-		self.uiInkDraw, -- 1419
-		self.uiArt, -- 1420
-		self.uiGlow, -- 1421
-		self.texts, -- 1422
-		uiW, -- 1423
-		uiH, -- 1424
-		function(soundKind) return self:playMenuUiSound(soundKind) end -- 1425
-	) -- 1425
-	if res == "dismissed" then -- 1428
-		if kind == "reload" and not input.settings.reloadTipSeen then -- 1429
-			input.settings.reloadTipSeen = true -- 1430
-			saveControlSettings(input.settings) -- 1431
-		elseif kind == "craft" and not input.settings.craftTipSeen then -- 1432
-			input.settings.craftTipSeen = true -- 1433
-			saveControlSettings(input.settings) -- 1434
-		end -- 1434
-		if clicked then -- 1436
-			input.fire.pressed = false -- 1437
-			input.uiPressed = false -- 1438
-		end -- 1438
-	elseif res == "consumed" and clicked then -- 1440
-		input.fire.pressed = false -- 1441
-		input.uiPressed = false -- 1442
-	end -- 1442
-end -- 1358
-return ____exports -- 1358
+	if not input.settings.assistHints then -- 1405
+		self.jitTip:dismiss() -- 1406
+		return -- 1407
+	end -- 1407
+	if blocked or p.paused or p.escortFailed or p.reloadOpen or p.craftBench.active or p.talentModalActive or #p:getStoryTalentOffers() > 0 then -- 1409
+		return -- 1411
+	end -- 1411
+	if self.jitTip.activeKind == nil then -- 1414
+		local ____opt_30 = p.room.campaign -- 1415
+		if (____opt_30 and ____opt_30.reloadPuzzle) == true and not input.settings.reloadTipSeen then -- 1415
+			self.jitTip:show("reload") -- 1416
+		elseif p.room.key == "escort3" and p.player.x >= p.room.minX + 120 and not input.settings.craftTipSeen then -- 1417
+			self.jitTip:show("craft") -- 1418
+		end -- 1418
+	end -- 1418
+	local kind = self.jitTip.activeKind -- 1422
+	if kind == nil then -- 1423
+		return -- 1423
+	end -- 1423
+	local useUiPtr = input.uiInside or input.uiPressed or input.uiHeld -- 1425
+	local ____useUiPtr_32 -- 1426
+	if useUiPtr then -- 1426
+		____useUiPtr_32 = input.uiInside -- 1426
+	else -- 1426
+		____useUiPtr_32 = input.inside -- 1426
+	end -- 1426
+	local ptrInside = ____useUiPtr_32 -- 1426
+	local ptr = Vec2((useUiPtr and input.uiX or input.mx) / uiScale, (useUiPtr and input.uiY or input.my) / uiScale) -- 1427
+	local clicked = input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed -- 1428
+	local res = self.jitTip:updateAndDraw( -- 1430
+		{ -- 1431
+			dt = uiDt, -- 1432
+			inside = ptrInside, -- 1433
+			pointer = ptr, -- 1434
+			click = clicked, -- 1435
+			mode = input.inputMode, -- 1436
+			layout = input.settings.gamepadLayout, -- 1437
+			safe = self.stageVp.safeUi -- 1438
+		}, -- 1438
+		self.uiDraw, -- 1440
+		self.uiInkDraw, -- 1441
+		self.uiArt, -- 1442
+		self.uiGlow, -- 1443
+		self.texts, -- 1444
+		uiW, -- 1445
+		uiH, -- 1446
+		function(soundKind) return self:playMenuUiSound(soundKind) end -- 1447
+	) -- 1447
+	if res == "dismissed" then -- 1450
+		if kind == "reload" and not input.settings.reloadTipSeen then -- 1451
+			input.settings.reloadTipSeen = true -- 1452
+			saveControlSettings(input.settings) -- 1453
+		elseif kind == "craft" and not input.settings.craftTipSeen then -- 1454
+			input.settings.craftTipSeen = true -- 1455
+			saveControlSettings(input.settings) -- 1456
+		end -- 1456
+		if clicked then -- 1458
+			input.fire.pressed = false -- 1459
+			input.uiPressed = false -- 1460
+		end -- 1460
+	elseif res == "consumed" and clicked then -- 1462
+		input.fire.pressed = false -- 1463
+		input.uiPressed = false -- 1464
+	end -- 1464
+end -- 1380
+return ____exports -- 1380

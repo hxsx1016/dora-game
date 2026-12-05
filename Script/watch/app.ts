@@ -1191,6 +1191,15 @@ function syncFrameAdapters(frameDt: number): void {
         && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
         ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
         : undefined;
+    // 演练关快捷钮与随用随教卡关闭钮：把舞台 UI 坐标热区交给触控层，触屏才能直点（非模态局内不产生 uiPressed）
+    const tutorialQuick = isPlayMode && fe !== undefined && p !== undefined
+        && p.room.key === "tutorial" && p.tutorialGuide !== undefined && p.tutorialGuide.completed !== true && !p.paused
+        ? fe.getTutorialQuickBoxes(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
+        : undefined;
+    const jitTipClose = isPlayMode && fe !== undefined && p !== undefined
+        && !p.paused && !p.reloadOpen && !p.craftBench.active && !p.talentModalActive && !p.escortFailed
+        ? fe.getJitTipCloseRect(stageVp.stageW, stageVp.stageH)
+        : undefined;
     input.syncFrame({
         viewport: stageVp,
         mode: 1,
@@ -1211,6 +1220,8 @@ function syncFrameAdapters(frameDt: number): void {
         ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
         settingsOpen,
         hudPauseBox,
+        tutorialQuick,
+        jitTipClose,
         dt: frameDt,
     });
 }
@@ -1511,6 +1522,25 @@ function tickFrontend(frameDt: number): void {
             if (cIdx >= 0) {
                 fe.selectCraftBenchCardFromTouch(p, cIdx);
             }
+        } else if (zoneTap === "tutorial:reset" && p.room.key === "tutorial") {
+            p.tutorialDirector?.resetStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+            input.fire.pressed = false;
+        } else if (zoneTap === "tutorial:skip" && p.room.key === "tutorial") {
+            p.tutorialDirector?.skipStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+            input.fire.pressed = false;
+        } else if (zoneTap === "jit:dismiss") {
+            const jitKind = fe.jitTip.activeKind;
+            if (jitKind === "reload" && !input.settings.reloadTipSeen) {
+                input.settings.reloadTipSeen = true;
+                saveControlSettings(input.settings);
+            } else if (jitKind === "craft" && !input.settings.craftTipSeen) {
+                input.settings.craftTipSeen = true;
+                saveControlSettings(input.settings);
+            }
+            fe.jitTip.dismiss();
+            input.fire.pressed = false;
         }
     }
 

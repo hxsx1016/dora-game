@@ -107,6 +107,10 @@ export interface TouchOverlaySyncParams {
     ledgerBox?: Rect.Type;
     talentToggleBox?: Rect.Type;
     hudPauseBox?: Rect.Type;
+    /** 演练关右上「重练/跳过」舞台 UI 热区 */
+    tutorialQuick?: { reset: Rect.Type; skip: Rect.Type };
+    /** 随用随教卡「知道了」舞台 UI 热区 */
+    jitTipClose?: Rect.Type;
     reloadWheelLayout?: { panelCenterX: number; panelCenterY: number; cellStep: number };
     craftSelectedIdx?: number;
     storyTalentBoxes: Rect.Type[];
@@ -496,6 +500,18 @@ export class TouchControls {
                     (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale,
                     b.height * vp.uiScale / overlayScale) });
             };
+
+            // C0. 演练关快捷钮与随用随教卡关闭钮：仅触屏态注册，避免手柄态「首次触屏只唤醒」时误触发
+            if (overlayActive) {
+                const quick = params.tutorialQuick;
+                if (quick !== undefined) {
+                    addZone("tutorial:reset", quick.reset);
+                    addZone("tutorial:skip", quick.skip);
+                }
+                if (params.jitTipClose !== undefined) {
+                    addZone("jit:dismiss", params.jitTipClose);
+                }
+            }
 
             // C1. 竖屏下屏 3×3 换弹大盘映射 + 重画/收起/备用弹包大按钮
             if (p.reloadOpen && isPortrait && overlayActive && deckHOv >= 168) {

@@ -38,7 +38,7 @@ import { HudRenderer } from "Script/watch/fe/ui/hud";
 import { NarrativeRenderer } from "Script/watch/fe/ui/narrative";
 import { resolveObjectiveGuide } from "Script/watch/fe/objective_guide";
 import { WaypointOverlay } from "Script/watch/fe/ui/waypoint_overlay";
-import { JitTipCardRenderer } from "Script/watch/fe/ui/tutorial_book";
+import { JitTipCardRenderer, computeJitTipCloseRect } from "Script/watch/fe/ui/tutorial_book";
 import { MenuAction, MenuRenderer, ScreenKind, UiSoundKind } from "Script/watch/fe/ui/menus";
 import { PALETTE, drawFiligreeCorners, drawHairline, drawSilkVeil, fillRadialGlow, themeOf, toColor, visualTextWidth } from "Script/watch/fe/theme";
 import { MingArtAuditPlugin } from "Script/watch/fe/renderer/ming_audit";
@@ -1245,6 +1245,29 @@ export class WatchFrontend {
     }
 
     /** 演练关内轻量控制条（重练本节 / 跳过本节）与 4 节全部完成后的「初演成器」结算卡。 */
+    /** 演练关右上「重练本节 / 跳过本节」按钮矩形（UI 坐标）；绘制与触屏直点热区共用同一几何。 */
+    getTutorialQuickBoxes(uiW: number, uiH: number, touchOverlayVisible: boolean): { reset: Rect.Type; skip: Rect.Type } {
+        const safe = this.stageVp.safeUi;
+        const btnW = 78;
+        const btnH = 26;
+        const gap = 8;
+        const topY = uiH - (touchOverlayVisible ? 98 : 88) - safe.top;
+        const rightEdge = uiW - 32 - safe.right;
+        return {
+            skip: Rect(rightEdge - btnW, topY - btnH * 0.5, btnW, btnH),
+            reset: Rect(rightEdge - btnW * 2 - gap, topY - btnH * 0.5, btnW, btnH),
+        };
+    }
+
+    /** 随用随教轻示范卡「知道了」按钮的 UI 坐标热区（仅当前有卡时返回）。 */
+    getJitTipCloseRect(uiW: number, uiH: number): Rect.Type | undefined {
+        const kind = this.jitTip.activeKind;
+        if (kind === undefined) {
+            return undefined;
+        }
+        return computeJitTipCloseRect(uiW, uiH, this.stageVp.safeUi, kind);
+    }
+
     private drawTutorialStageUi(
         p: Play,
         input: Input,
@@ -1320,22 +1343,21 @@ export class WatchFrontend {
         }
 
         // 2. 演练进行中：右上轻量「重练本节」「跳过本节」按钮（触屏横屏时下移避开顶部虚拟暂停钮）
-        const safe = this.stageVp.safeUi;
-        const btnW = 78;
-        const btnH = 26;
-        const gap = 8;
-        const topY = uiH - (touchOverlayVisible ? 98 : 88) - safe.top;
-        const rightEdge = uiW - 32 - safe.right;
-        const skipBox = Rect(rightEdge - btnW, topY - btnH * 0.5, btnW, btnH);
-        const resetBox = Rect(rightEdge - btnW * 2 - gap, topY - btnH * 0.5, btnW, btnH);
+        const quickBoxes = this.getTutorialQuickBoxes(uiW, uiH, touchOverlayVisible);
+        const skipBox = quickBoxes.skip;
+        const resetBox = quickBoxes.reset;
+        const topY = skipBox.y + skipBox.height * 0.5;
         const skipHover = ptrInside && skipBox.containsPoint(ptr);
         const resetHover = ptrInside && resetBox.containsPoint(ptr);
 
         this.uiDraw.drawRect(resetBox, Color(14, 18, 28, resetHover ? 228 : 178), 0.9, toColor(resetHover ? PALETTE.cyanCore : PALETTE.silkDim, resetHover ? 225 : 140));
-        this.texts.put("xs", "重练本节", resetBox.x + btnW * 0.5, topY, toColor(resetHover ? PALETTE.cyanCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+        this.texts.put("xs", "重练本节", resetBox.x + resetBox.width * 0.5, topY, toColor(resetHover ? PALETTE.cyanCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
 
         this.uiDraw.drawRect(skipBox, Color(24, 18, 22, skipHover ? 232 : 184), 0.9, toColor(skipHover ? PALETTE.amberCore : PALETTE.rougeSoft, skipHover ? 235 : 165));
-        this.texts.put("xs", "跳过本节", skipBox.x + btnW * 0.5, topY, toColor(skipHover ? PALETTE.amberCore : PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+        this.texts.put("xs", "跳过本节", skipBox.x + skipBox.width * 0.5, topY, toColor(skipHover ? PALETTE.amberCore : PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+        if (input.inputMode === "gamepad") {
+            this.texts.put("xs", "START 暂歇可重练 / 跳过", resetBox.x - 12, topY, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 0.3, 0.84, 0.06);
+        }
 
         if (clicked && resetHover) {
             input.fire.pressed = false;

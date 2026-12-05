@@ -187,6 +187,10 @@ export interface TargetFrameSync {
     settingsOpen?: boolean;
     /** 局内右上角章节/暂歇徽章的舞台 UI 坐标热区，供锁定态应急呼出暂歇菜单 */
     hudPauseBox?: Rect.Type;
+    /** 演练关右上「重练本节 / 跳过本节」的舞台 UI 坐标热区，供触屏直点 */
+    tutorialQuick?: { reset: Rect.Type; skip: Rect.Type };
+    /** 局内随用随教轻示范卡「知道了」的舞台 UI 坐标热区，供触屏直点 */
+    jitTipClose?: Rect.Type;
     dt: number;
 }
 
