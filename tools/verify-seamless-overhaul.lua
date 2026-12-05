@@ -227,6 +227,30 @@ do
 		p.cityZone == 3 and p.phase == "gate-idle" and p.wantRoom == "",
 		string.format("zone=%d phase=%s want=%s", p.cityZone, tostring(p.phase), tostring(p.wantRoom)))
 
+	-- 2.11b 小满实机走位：无缝地图把「北城门绞盘 5720–5780（高 60）」摆在了中道上，
+	--       她必须自行切空车道绕过再回中道；旧 gate-idle 只会「撞墙→起跳」，51.2 的跳高过不去 60，会无限跳在 5706。
+	p.player.x = p.ox + 5580
+	p.partner.x = p.ox + 5530
+	p.partner.y = 0
+	p.partner.vy = 0
+	p.partner.depth = 0
+	p.partner.depthSpeed = 0
+	p.partner.onGround = true
+	local walkAirStall, walkLastX = 0, p.partner.x
+	for _ = 1, 900 do
+		stepPlay(p, fe, inp, 1)
+		local wa = p.partner
+		if wa.y > 1 and math.abs(wa.x - walkLastX) < 0.3 then
+			walkAirStall = walkAirStall + 1
+		end
+		walkLastX = wa.x
+	end
+	check("2.11b 小满自行绕过北城门绞盘走到门洞等待点",
+		p.phase == "gate-idle" and math.abs(p.partner.x - (p.ox + 6640)) <= 3 and p:isGatePartnerReady() == true,
+		string.format("phase=%s childX=%.1f ready=%s", tostring(p.phase), p.partner.x - p.ox, tostring(p:isGatePartnerReady())))
+	check("2.11c 绞盘前不再原地死跳", walkAirStall <= 10,
+		string.format("airStall=%d depth=%.1f", walkAirStall, p.partner.depth))
+
 	-- 城门拉绞盘 -> 进入 gate-hold 并弹出锚点3 gate_pre_hold
 	p.player.x = p.ox + 5755
 	p.partner.x = p.ox + 6640

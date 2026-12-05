@@ -3676,14 +3676,33 @@ export class Play {
         }
         if (this.phase === "gate-idle") {
             // 这一段小满自己走向门洞等待点，就位后站住；周戍自由回绞盘。
+            // 无缝夜城里北城门绞盘（5720、高 60）正压在中道上，她跳不过去；
+            // 复用同行段的「高障碍纵深绕行」先切空车道绕过再回中道，避免「撞墙→起跳」原地死跳。
             const a = this.partner;
             const gap = g.waitX - a.x;
             if (Math.abs(gap) > 3) {
-                a.facing = gap > 0 ? 1 : -1;
-                a.vx = a.facing * CHILD_SPEED;
+                const dir = gap > 0 ? 1 : -1;
+                a.facing = dir;
+                const blocker = this.findBlockingHighBox(a, dir);
+                let targetDepth = 0;
+                if (blocker !== undefined) {
+                    const bypass = this.chooseBypassDepth(a, blocker, targetDepth);
+                    if (bypass !== undefined) {
+                        targetDepth = bypass;
+                    }
+                } else if (this.findBlockingHighBox(a, dir, targetDepth) !== undefined) {
+                    // 已切到空档绕行高障碍时，越过障碍 X 区间前别急着折回被挡的中道。
+                    targetDepth = a.depth;
+                }
+                const previousDepth = a.depth;
+                const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
+                this.slideDepth(a, Math.max(-travel, Math.min(travel, targetDepth - previousDepth)));
+                a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
+                a.vx = dir * CHILD_SPEED;
                 const beforeX = a.x;
-                this.slideX(a, a.facing * CHILD_SPEED * dt);
-                if (Math.abs(a.x - beforeX) < 0.4 && a.onGround) {
+                this.slideX(a, dir * CHILD_SPEED * dt);
+                // 只有街垒这类矮障碍（高 44）才起跳；高障碍已由纵深绕行处理，不再原地死跳。
+                if (blocker === undefined && a.onGround && Math.abs(a.x - beforeX) < 0.4) {
                     a.vy = CHILD_JUMP;
                     a.onGround = false;
                 }
@@ -3691,6 +3710,12 @@ export class Play {
             } else {
                 a.vx = 0;
                 a.x = g.waitX;
+                // 就位时把纵深收回中道：门洞等待点是中道站位，后续牵手/出门从 m 线出发。
+                const previousDepth = a.depth;
+                const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
+                this.slideDepth(a, Math.max(-travel, Math.min(travel, 0 - previousDepth)));
+                a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
+                this.fallY(a, dt);
             }
             // 方案 A：中道走入左侧绞盘区（15..182）自动就位；若在上下道或台顶，近处按 E 直接归位并开守。
             const nearWinch = this.isNearGateWinchZone(p);
