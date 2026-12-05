@@ -7,8 +7,11 @@
  *      密林 0.62 过溪湾渐回 0.86 → 北塔入室恢复 1.00；红布回忆瞬时回暖至 0.94）；
  *    - 菜单、暂停、男主正常线或饱和度接近 1.0 时自动卸载 View.postEffect，零开销零干扰；
  *    - 后处理只抓取场景根节点（Director.entry，3D 场景所在层），HUD/字幕在 Director.ui 通道不受影响；
- *      GL 系后端（Android / Web / Linux）的抓帧贴图 V 轴与 D3D/Metal 相反，直接挂内置着色器会把
- *      3D 场景整层上下翻转（v0.2.12 安卓小满线事故），在 GL 后端修复前这类平台一律不挂载；
+ *      GL 系后端（Android / Web / Linux）的 Dora 抓帧合成通道会把整层 3D 场景上下翻转
+ *      （v0.2.12 安卓小满线事故；xmake 版 Dora 1.10.2 上实测自定义 V 翻转片段着色器不生效，
+ *      运行时 `.sc` 通道也不会执行到片段着色器），因此 GL 平台一律不挂载原生后处理，
+ *      只保留 2D 情绪色罩/暗角/雨丝图层；D3D/Metal（Windows/macOS/iOS）保持内置饱和度着色器。
+ *      引擎侧抓帧方向修复见 docs/原生后处理朝向与GL抓帧翻转.md 的后续方案。
  *    - 任何异常自动安全降级，不阻断渲染。
  * 2. 2D 城门残血冰火撕裂光场（gate-hold <80% / gate-send）：
  *    - 左侧城内持续晃动的暗橘红战火逆光与残火星；
@@ -48,16 +51,16 @@ export interface AtmosphereGradeDebug {
 
 /**
  * 原生后处理着色器策略：
- * - `builtin`：内置 `builtin:fs_spritesaturation`（D3D12 / Metal 后端，抓帧贴图朝向与场景一致）；
- * - `vflip`：自带 V 轴翻转采样片段着色器（GL 系后端修复后启用）；
- * - `off`：不挂载原生后处理，仅保留 2D 情绪色罩/暗角/雨丝图层（GL 后端当前的安全兜底）。
+ * - `builtin`：内置 `builtin:fs_spritesaturation`（D3D12 / Metal 后端，抓帧合成朝向与场景一致）；
+ * - `off`：不挂载原生后处理，仅保留 2D 情绪色罩/暗角/雨丝图层。
+ *
+ * 说明：GL 系后端曾尝试 `vflip`（自定义 V 轴翻转片段着色器）路径，实测 xmake 版 Dora 1.10.2
+ * 的 View.postEffect 只激活抓帧合成通道、不会执行自定义片段着色器，反而仍整层翻转；
+ * 故 GL 平台永久退回 `off`，具体复现与引擎侧修复方案见 docs/原生后处理朝向与GL抓帧翻转.md。
  */
-export type ViewPostFxMode = "builtin" | "vflip" | "off";
+export type ViewPostFxMode = "builtin" | "off";
 
-/**
- * GL 系后端当前采用的原生后处理策略：
- * v0.2.13 热修阶段先 `off`（只保留 2D 图层），随后由 V 翻转自定义着色器接管。
- */
+/** GL 系后端采用的原生后处理策略：抓帧通道会翻转 3D 场景层，必须关闭。 */
 const GL_VIEW_POST_FX_MODE: ViewPostFxMode = "off";
 
 /** GL 系后端当前原生后处理策略（验收脚本据此断言平台表；不改热修开关）。 */
@@ -162,7 +165,7 @@ export class AtmosphereGradeSystem {
         this.shaderInitTried = true;
         this.postFxMode = resolveViewPostFxMode();
         if (this.postFxMode === "off") {
-            // GL 系后端的 Dora 后处理抓帧会垂直翻转 3D 场景层，修复前一律不挂载原生后处理。
+            // GL 系后端（Dora 抓帧合成会翻转 3D 场景层）不挂载原生后处理。
             this.satEffect = undefined;
             this.shaderSupported = false;
             return false;
