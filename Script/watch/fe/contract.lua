@@ -7,7 +7,7 @@ local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local __TS__ArrayIndexOf = ____lualib.__TS__ArrayIndexOf -- 1
 local ____exports = {} -- 1
-local cloneRecordNum -- 352
+local cloneRecordNum -- 1
 local ____play = require("Script.watch.play") -- 20
 local GATE_COUNT_END = ____play.GATE_COUNT_END -- 20
 local gateCountAtTick = ____play.gateCountAtTick -- 20
@@ -54,7 +54,7 @@ local function buildStageNodes(specs, currentRoomKey, clearedMap) -- 232
 	do -- 238
 		i = 0 -- 239
 		while i < #specs do -- 239
-			if specs[i + 1].key == currentRoomKey then -- 240
+			if specs[i + 1].key == currentRoomKey then -- 239
 				curIdx = i -- 241
 				break -- 242
 			end -- 242
@@ -160,7 +160,7 @@ local function defaultRecipes() -- 331
 		enhancedEffect = "light", -- 337
 		cost = {wood_tally = 2}, -- 338
 		crafted = false -- 339
-	}, { -- 341
+	}, { -- 339
 		id = "echo_gun", -- 342
 		name = "回声铳", -- 343
 		desc = "以一枚木纹筹与一枚铃纹筹改制，增强铃纹回声诱导", -- 344
@@ -254,20 +254,20 @@ local function createInitialRehearsalState(tag) -- 431
 	} -- 448
 end -- 431
 local function asRecord(value) -- 452
-	if value ~= nil and type(value) == "table" then -- 453
+	if value ~= nil and type(value) == "table" then -- 452
 		return value -- 454
 	end -- 454
 	return nil -- 456
 end -- 452
 local function readNum(rec, key) -- 459
-	if rec == nil then -- 460
+	if rec == nil then -- 459
 		return nil -- 461
 	end -- 461
 	local v = rec[key] -- 463
 	return type(v) == "number" and v or nil -- 464
 end -- 459
 local function readBool(rec, key) -- 467
-	if rec == nil then -- 468
+	if rec == nil then -- 467
 		return nil -- 469
 	end -- 469
 	local v = rec[key] -- 471
@@ -280,18 +280,18 @@ local function readBool(rec, key) -- 467
 	return ____temp_0 -- 472
 end -- 467
 local function readStr(rec, key) -- 475
-	if rec == nil then -- 476
+	if rec == nil then -- 475
 		return nil -- 477
 	end -- 477
 	local v = rec[key] -- 479
 	return type(v) == "string" and v or nil -- 480
 end -- 475
 local function readNumArray(rec, key) -- 483
-	if rec == nil then -- 484
+	if rec == nil then -- 483
 		return nil -- 485
 	end -- 485
 	local v = rec[key] -- 487
-	if not __TS__ArrayIsArray(v) then -- 488
+	if not __TS__ArrayIsArray(v) then -- 487
 		return nil -- 489
 	end -- 489
 	local out = {} -- 491
@@ -299,7 +299,7 @@ local function readNumArray(rec, key) -- 483
 	do -- 492
 		i = 0 -- 493
 		while i < #v do -- 493
-			if type(v[i + 1]) == "number" then -- 494
+			if type(v[i + 1]) == "number" then -- 493
 				out[#out + 1] = v[i + 1] -- 495
 			end -- 495
 			i = i + 1 -- 493
@@ -308,39 +308,39 @@ local function readNumArray(rec, key) -- 483
 	return out -- 498
 end -- 483
 local function readNumMap(rec, key) -- 501
-	if rec == nil then -- 502
+	if rec == nil then -- 501
 		return nil -- 503
 	end -- 503
 	local obj = asRecord(rec[key]) -- 505
-	if obj == nil then -- 506
+	if obj == nil then -- 505
 		return nil -- 507
 	end -- 507
 	local out = {} -- 509
 	for k in pairs(obj) do -- 510
 		local val = obj[k] -- 511
-		if type(val) == "number" then -- 512
+		if type(val) == "number" then -- 511
 			out[k] = val -- 513
 		end -- 513
 	end -- 513
 	return out -- 516
 end -- 501
 local function parseStoryRoute(v) -- 519
-	if v == "child" or v == "soldier" then -- 520
+	if v == "child" or v == "soldier" then -- 519
 		return v -- 521
 	end -- 521
 	return "undecided" -- 523
 end -- 519
 local function parseReloadEffect(v) -- 526
-	if v == "push" or v == "knockback" then -- 527
+	if v == "push" or v == "knockback" then -- 526
 		return "knockback" -- 528
 	end -- 528
-	if v == "echo" or v == "light" then -- 530
+	if v == "echo" or v == "light" then -- 528
 		return v -- 531
 	end -- 531
 	return "normal" -- 533
 end -- 526
 local function parseMuseumPhase(v) -- 536
-	if v == "well_open" or v == "well_reflect" or v == "hall_walk" or v == "lamp_turn" or v == "return_cabinet" or v == "done" then -- 538
+	if v == "well_open" or v == "well_reflect" or v == "hall_walk" or v == "lamp_turn" or v == "return_cabinet" or v == "done" then -- 536
 		return v -- 545
 	end -- 545
 	return "locked" -- 547
@@ -349,7 +349,7 @@ end -- 536
 -- - 0 = 左下起点，8 = 右上枪机复位终点；
 -- - 4 = 中心铃纹（echo，优先），2 = 右下灯纹（light），其余有效路径 = 推退（knockback）。
 local function deriveReloadEffectFromPath(path) -- 555
-	if #path < 2 then -- 556
+	if #path < 2 then -- 555
 		return "normal" -- 557
 	end -- 557
 	local hasBell = false -- 559
@@ -358,55 +358,55 @@ local function deriveReloadEffectFromPath(path) -- 555
 	do -- 561
 		i = 0 -- 562
 		while i < #path do -- 562
-			if path[i + 1] == 4 then -- 563
+			if path[i + 1] == 4 then -- 562
 				hasBell = true -- 564
-			elseif path[i + 1] == 2 then -- 565
+			elseif path[i + 1] == 2 then -- 564
 				hasLamp = true -- 566
 			end -- 566
 			i = i + 1 -- 562
 		end -- 562
 	end -- 562
-	if hasBell then -- 569
+	if hasBell then -- 562
 		return "echo" -- 570
 	end -- 570
-	if hasLamp then -- 572
+	if hasLamp then -- 570
 		return "light" -- 573
 	end -- 573
 	return "knockback" -- 575
 end -- 555
 local function deriveVisualMode(roomKey, phase, storyRoute, museumPhase, countProgress, reunionCompleted) -- 578
-	if roomKey == "museum" or museumPhase == "well_reflect" or museumPhase == "hall_walk" or museumPhase == "lamp_turn" or museumPhase == "return_cabinet" then -- 587
+	if roomKey == "museum" or museumPhase == "well_reflect" or museumPhase == "hall_walk" or museumPhase == "lamp_turn" or museumPhase == "return_cabinet" then -- 578
 		return "museum" -- 593
 	end -- 593
-	if roomKey == "gate" then -- 595
-		if phase == "gate-hand" then -- 596
+	if roomKey == "gate" then -- 593
+		if phase == "gate-hand" then -- 593
 			return "pixel" -- 597
 		end -- 597
-		if phase == "gate-wait" then -- 599
+		if phase == "gate-wait" then -- 597
 			return reunionCompleted and "pixel" or "lowpoly" -- 600
 		end -- 600
-		if phase == "gate-count" then -- 602
-			if storyRoute == "soldier" and reunionCompleted then -- 603
+		if phase == "gate-count" then -- 600
+			if storyRoute == "soldier" and reunionCompleted then -- 600
 				return "pixel" -- 604
 			end -- 604
-			if countProgress <= 0 then -- 606
+			if countProgress <= 0 then -- 604
 				return "pixel" -- 607
 			end -- 607
-			if countProgress >= 1 then -- 609
+			if countProgress >= 1 then -- 607
 				return "lowpoly" -- 610
 			end -- 610
 			return "transition" -- 612
 		end -- 612
-		if phase == "gate-walk" then -- 614
+		if phase == "gate-walk" then -- 612
 			return storyRoute == "soldier" and "pixel" or (storyRoute == "child" and "lowpoly" or "pixel") -- 615
 		end -- 615
 		return "pixel" -- 617
 	end -- 617
-	if roomKey == "gatepath" or roomKey == "escort1" or roomKey == "escort2" or roomKey == "escort3" or roomKey == "escort4" or roomKey == "escort5" then -- 619
+	if roomKey == "gatepath" or roomKey == "escort1" or roomKey == "escort2" or roomKey == "escort3" or roomKey == "escort4" or roomKey == "escort5" then -- 617
 		return "pixel" -- 621
 	end -- 621
-	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" then -- 623
-		if storyRoute == "child" then -- 624
+	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" then -- 621
+		if storyRoute == "child" then -- 621
 			return "lowpoly" -- 625
 		end -- 625
 		return "pixel" -- 627
@@ -438,7 +438,7 @@ function DualRouteContract.prototype.enterRehearsal(self, tag) -- 660
 		tag = "rehearsal" -- 660
 	end -- 660
 	self.source = "rehearsal" -- 661
-	if self.rehearsal == nil then -- 662
+	if self.rehearsal == nil then -- 661
 		self.rehearsal = createInitialRehearsalState(tag) -- 663
 	else -- 663
 		self.rehearsal.tag = tag -- 665
@@ -462,7 +462,7 @@ function DualRouteContract.prototype.ensureRehearsal(self, tag) -- 685
 	if tag == nil then -- 685
 		tag = "mock" -- 685
 	end -- 685
-	if self.source ~= "rehearsal" or self.rehearsal == nil then -- 686
+	if self.source ~= "rehearsal" or self.rehearsal == nil then -- 685
 		self:enterRehearsal(tag) -- 687
 	end -- 687
 	return self.rehearsal -- 689
@@ -496,7 +496,7 @@ function DualRouteContract.prototype.resetForRoom(self, p) -- 732
 	self.liveReloadInvalidFlash = 0 -- 735
 	self.liveFocusTimeScale = 1 -- 736
 	self.liveArchiveCache = self:readLiveArchive(p) -- 737
-	if self.rehearsal ~= nil then -- 738
+	if self.rehearsal ~= nil then -- 737
 		self.rehearsal.gateReunion = createEmptyGateReunion() -- 739
 		self.rehearsal.gateHoldArmed = true -- 740
 		self.rehearsal.gatePrevInteractHeld = false -- 741
@@ -526,9 +526,9 @@ function DualRouteContract.prototype.submitIntent(self, p, intent) -- 770
 		____allowed_2 = ____temp_1 -- 772
 	end -- 772
 	local accepted = ____allowed_2 -- 772
-	local ____self_intentLog_3 = self.intentLog -- 775
+	local ____self_intentLog_3 = self.intentLog -- 772
 	____self_intentLog_3[#____self_intentLog_3 + 1] = {tick = p.ticks, source = self.source, intent = intent, accepted = accepted} -- 775
-	if #self.intentLog > MAX_INTENT_LOG then -- 781
+	if #self.intentLog > MAX_INTENT_LOG then -- 775
 		table.remove(self.intentLog, 1) -- 782
 	end -- 782
 	return accepted -- 784
@@ -540,7 +540,7 @@ end -- 789
 function DualRouteContract.prototype.setMockCountTick(self, tick, duration) -- 794
 	local st = self:ensureRehearsal("mock") -- 795
 	st.countTickOverride = tick -- 796
-	if duration ~= nil and duration > 0 then -- 797
+	if duration ~= nil and duration > 0 then -- 796
 		st.countDurationOverride = duration -- 798
 	end -- 798
 end -- 794
@@ -550,53 +550,53 @@ function DualRouteContract.prototype.setMockTimeScale(self, scale) -- 802
 end -- 802
 function DualRouteContract.prototype.setMockGateReunion(self, patch) -- 807
 	local st = self:ensureRehearsal("mock") -- 808
-	if patch.active ~= nil then -- 809
+	if patch.active ~= nil then -- 808
 		st.gateReunion.active = patch.active -- 809
 	end -- 809
-	if patch.knockHeard ~= nil then -- 810
+	if patch.knockHeard ~= nil then -- 809
 		st.gateReunion.knockHeard = patch.knockHeard -- 810
 	end -- 810
-	if patch.holdProgress ~= nil then -- 811
+	if patch.holdProgress ~= nil then -- 810
 		st.gateReunion.holdProgress = math.max( -- 811
 			0, -- 811
 			math.min(1, patch.holdProgress) -- 811
 		) -- 811
 	end -- 811
-	if patch.holding ~= nil then -- 812
+	if patch.holding ~= nil then -- 811
 		st.gateReunion.holding = patch.holding -- 812
 	end -- 812
-	if patch.completed ~= nil then -- 813
+	if patch.completed ~= nil then -- 812
 		st.gateReunion.completed = patch.completed -- 813
 	end -- 813
-	if patch.releasedAbortCount ~= nil then -- 814
+	if patch.releasedAbortCount ~= nil then -- 813
 		st.gateReunion.releasedAbortCount = patch.releasedAbortCount -- 814
 	end -- 814
 end -- 807
 function DualRouteContract.prototype.setMockBackCarry(self, patch) -- 817
 	local st = self:ensureRehearsal("mock") -- 818
-	if patch.active ~= nil then -- 819
+	if patch.active ~= nil then -- 818
 		st.backCarry.active = patch.active -- 819
 	end -- 819
-	if patch.handInHand ~= nil then -- 820
+	if patch.handInHand ~= nil then -- 819
 		st.backCarry.handInHand = patch.handInHand -- 820
 	end -- 820
-	if patch.mounting ~= nil then -- 821
+	if patch.mounting ~= nil then -- 820
 		st.backCarry.mounting = patch.mounting -- 821
 	end -- 821
-	if patch.atBench ~= nil then -- 822
+	if patch.atBench ~= nil then -- 821
 		st.backCarry.atBench = patch.atBench -- 822
 	end -- 822
 end -- 817
 function DualRouteContract.prototype.triggerMockReload(self, active, options) -- 825
 	local st = self:ensureRehearsal("mock") -- 829
 	st.reloadSession.active = active -- 830
-	if active then -- 831
+	if active then -- 830
 		st.reloadSession.elapsed = 0 -- 832
 		st.reloadSession.duration = options and options.duration or DEFAULT_RELOAD_DURATION -- 833
 		st.reloadSession.path = {} -- 834
 		st.reloadSession.previewEffect = "normal" -- 835
 		st.reloadSession.invalidFlash = 0 -- 836
-		if (options and options.firstTime) ~= nil then -- 837
+		if (options and options.firstTime) ~= nil then -- 836
 			st.reloadSession.firstTime = options.firstTime -- 838
 		end -- 838
 		st.timeScaleOverride = options and options.slowTimeScale or DEFAULT_SLOW_TIME_SCALE -- 840
@@ -610,10 +610,10 @@ function DualRouteContract.prototype.triggerMockBench(self, active, options) -- 
 	local st = self:ensureRehearsal("mock") -- 852
 	st.craftBench.active = active -- 853
 	st.backCarry.atBench = active -- 854
-	if (options and options.inventory) ~= nil then -- 855
+	if (options and options.inventory) ~= nil then -- 854
 		st.craftBench.inventory = cloneRecordNum(options.inventory) -- 856
 	end -- 856
-	if (options and options.equippedWeapon) ~= nil then -- 858
+	if (options and options.equippedWeapon) ~= nil then -- 856
 		st.craftBench.equippedWeapon = options.equippedWeapon -- 859
 	end -- 859
 end -- 848
@@ -621,22 +621,22 @@ function DualRouteContract.prototype.setMockArchive(self, childCleared, soldierC
 	local st = self:ensureRehearsal("mock") -- 864
 	st.archive.childCleared = childCleared -- 865
 	st.archive.soldierCleared = soldierCleared -- 866
-	if artifactOwned ~= nil then -- 867
+	if artifactOwned ~= nil then -- 866
 		st.archive.artifactOwned = artifactOwned -- 868
 	end -- 868
-	if childCleared and soldierCleared and st.archive.museumPhase == "locked" then -- 870
+	if childCleared and soldierCleared and st.archive.museumPhase == "locked" then -- 868
 		st.archive.museumPhase = "well_open" -- 871
-	elseif (not childCleared or not soldierCleared) and st.archive.museumPhase == "well_open" then -- 872
+	elseif (not childCleared or not soldierCleared) and st.archive.museumPhase == "well_open" then -- 871
 		st.archive.museumPhase = "locked" -- 873
 	end -- 873
 end -- 863
 function DualRouteContract.prototype.enterMockMuseum(self, phase) -- 877
 	local st = self:ensureRehearsal("mock") -- 878
 	st.archive.museumPhase = phase -- 879
-	if phase == "done" then -- 880
+	if phase == "done" then -- 879
 		st.archive.museumSeen = true -- 881
 	end -- 881
-	if phase == "well_reflect" or phase == "hall_walk" or phase == "lamp_turn" or phase == "return_cabinet" or phase == "done" then -- 884
+	if phase == "well_reflect" or phase == "hall_walk" or phase == "lamp_turn" or phase == "return_cabinet" or phase == "done" then -- 881
 		st.archive.artifactOwned = true -- 890
 	end -- 890
 end -- 877
@@ -648,59 +648,59 @@ function DualRouteContract.prototype.setMockRoguelike(self, patch) -- 894
 		____patch_active_14 = true -- 897
 	end -- 897
 	rg.active = ____patch_active_14 -- 897
-	if patch.showRouteTrack ~= nil then -- 898
+	if patch.showRouteTrack ~= nil then -- 897
 		rg.showRouteTrack = patch.showRouteTrack -- 898
 	end -- 898
-	if patch.seed ~= nil then -- 899
+	if patch.seed ~= nil then -- 898
 		rg.seed = patch.seed -- 899
 	end -- 899
-	if patch.ticks ~= nil then -- 900
+	if patch.ticks ~= nil then -- 899
 		rg.ticks = patch.ticks -- 900
 	end -- 900
-	if patch.routeTag ~= nil then -- 901
+	if patch.routeTag ~= nil then -- 900
 		rg.routeTag = patch.routeTag -- 901
 	end -- 901
-	if patch.roomKey ~= nil then -- 902
+	if patch.roomKey ~= nil then -- 901
 		rg.roomKey = patch.roomKey -- 902
 	end -- 902
-	if patch.clearOffers == true then -- 903
+	if patch.clearOffers == true then -- 902
 		rg.offers = {} -- 904
-	elseif patch.offers ~= nil then -- 905
+	elseif patch.offers ~= nil then -- 904
 		rg.offers = __TS__ArraySlice(patch.offers) -- 906
 	end -- 906
-	if patch.ranks ~= nil then -- 908
+	if patch.ranks ~= nil then -- 906
 		rg.ranks = cloneRecordNum(patch.ranks) -- 909
 	end -- 909
-	if patch.supplies ~= nil then -- 911
+	if patch.supplies ~= nil then -- 909
 		rg.supplies = cloneRecordNum(patch.supplies) -- 912
 	end -- 912
-	if patch.hp ~= nil then -- 914
+	if patch.hp ~= nil then -- 912
 		rg.hp = patch.hp -- 914
 	end -- 914
-	if patch.maxHp ~= nil then -- 915
+	if patch.maxHp ~= nil then -- 914
 		rg.maxHp = patch.maxHp -- 915
 	end -- 915
-	if patch.equippedWeapon ~= nil then -- 916
+	if patch.equippedWeapon ~= nil then -- 915
 		rg.equippedWeapon = patch.equippedWeapon -- 916
 	end -- 916
-	if patch.activeReloadTicks ~= nil then -- 917
+	if patch.activeReloadTicks ~= nil then -- 916
 		rg.activeReloadTicks = patch.activeReloadTicks -- 917
 	end -- 917
-	if patch.activeInvulnTicks ~= nil then -- 918
+	if patch.activeInvulnTicks ~= nil then -- 917
 		rg.activeInvulnTicks = patch.activeInvulnTicks -- 918
 	end -- 918
-	if patch.activeCraftTicks ~= nil then -- 919
+	if patch.activeCraftTicks ~= nil then -- 918
 		rg.activeCraftTicks = patch.activeCraftTicks -- 919
 	end -- 919
-	if patch.stages ~= nil then -- 920
+	if patch.stages ~= nil then -- 919
 		rg.stages = __TS__ArrayMap( -- 921
 			patch.stages, -- 921
 			function(____, s) return __TS__ObjectAssign({}, s) end -- 921
 		) -- 921
-	elseif #rg.stages == 0 then -- 922
+	elseif #rg.stages == 0 then -- 921
 		rg.stages = buildStageNodes(ESCORT_STAGE_SPECS, rg.roomKey ~= "" and rg.roomKey or "escort1") -- 923
 	end -- 923
-	if patch.talentLabelHints ~= nil then -- 925
+	if patch.talentLabelHints ~= nil then -- 923
 		rg.talentLabelHints = {} -- 926
 		for k in pairs(patch.talentLabelHints) do -- 927
 			rg.talentLabelHints[k] = patch.talentLabelHints[k] -- 928
@@ -726,18 +726,18 @@ function DualRouteContract.prototype.sampleLive(self, p, dt, events) -- 943
 		____temp_15 = nil -- 946
 	end -- 946
 	local storyRec = ____asRecord_16(____temp_15) -- 946
-	if dt > 0 and self.liveReloadInvalidFlash > 0 then -- 948
+	if dt > 0 and self.liveReloadInvalidFlash > 0 then -- 946
 		self.liveReloadInvalidFlash = math.max(0, self.liveReloadInvalidFlash - dt) -- 949
 	end -- 949
-	if events ~= nil and #events.rawEvents > 0 then -- 951
+	if events ~= nil and #events.rawEvents > 0 then -- 949
 		local ei = 0 -- 952
 		do -- 952
 			ei = 0 -- 953
 			while ei < #events.rawEvents do -- 953
 				local ename = events.rawEvents[ei + 1].name -- 954
-				if ename == "handRelease" then -- 955
+				if ename == "handRelease" then -- 954
 					self.liveReleasedAbortCount = self.liveReleasedAbortCount + 1 -- 956
-				elseif ename == "reloadInvalid" then -- 957
+				elseif ename == "reloadInvalid" then -- 956
 					self.liveReloadInvalidFlash = 0.35 -- 958
 				end -- 958
 				ei = ei + 1 -- 953
@@ -924,7 +924,7 @@ function DualRouteContract.prototype.sampleLive(self, p, dt, events) -- 943
 	local liveReloadDuration = type(needTicksFn) == "function" and math.max( -- 1024
 		0.5, -- 1025
 		needTicksFn(p) / 60 -- 1025
-	) or DEFAULT_RELOAD_DURATION -- 1026
+	) or DEFAULT_RELOAD_DURATION -- 1025
 	local ____readBool_result_46 = readBool(rsRec, "firstTime") -- 1029
 	if ____readBool_result_46 == nil then -- 1029
 		____readBool_result_46 = reloadTryCount <= 1 -- 1029
@@ -988,7 +988,7 @@ end -- 943
 function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, storyRec) -- 1085
 	local roomKey = p.room.key -- 1091
 	local isEscort = (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 -- 1092
-	local ____opt_49 = p.room.campaign -- 1093
+	local ____opt_49 = p.room.campaign -- 1092
 	local campChapter = ____opt_49 and ____opt_49.chapter -- 1093
 	local isCampaignRun = p.isCampaign and (campChapter == "S" or campChapter == "C") -- 1094
 	local rawOffers = p:getStoryTalentOffers() -- 1096
@@ -1004,10 +1004,10 @@ function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, st
 	local ranks = {} -- 1102
 	local srcRanks = p:getStoryTalentRanks() -- 1103
 	local totalRanks = 0 -- 1104
-	if srcRanks ~= nil then -- 1105
+	if srcRanks ~= nil then -- 1104
 		for k in pairs(srcRanks) do -- 1106
 			local v = srcRanks[k] -- 1107
-			if type(v) == "number" and v > 0 then -- 1108
+			if type(v) == "number" and v > 0 then -- 1107
 				ranks[k] = v -- 1109
 				totalRanks = totalRanks + v -- 1110
 			end -- 1110
@@ -1034,10 +1034,10 @@ function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, st
 	local clearedSegs = ____asRecord_52(____temp_51) -- 1127
 	local stages = {} -- 1128
 	local showRouteTrack = false -- 1129
-	if isEscort then -- 1130
+	if isEscort then -- 1129
 		stages = buildStageNodes(ESCORT_STAGE_SPECS, roomKey, clearedSegs) -- 1131
 		showRouteTrack = true -- 1132
-	elseif isCampaignRun then -- 1133
+	elseif isCampaignRun then -- 1132
 		stages = buildStageNodes(CAMPAIGN_STAGE_SPECS, roomKey) -- 1134
 		showRouteTrack = true -- 1135
 	end -- 1135
@@ -1063,16 +1063,16 @@ function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, st
 		____asRecord_54_result_57 = ____asRecord_56(____temp_55) -- 1143
 	end -- 1143
 	local rawMeta = ____asRecord_54_result_57 -- 1143
-	if rawMeta ~= nil then -- 1145
+	if rawMeta ~= nil then -- 1143
 		for k in pairs(rawMeta) do -- 1146
 			local v = rawMeta[k] -- 1147
-			if type(v) == "string" then -- 1148
+			if type(v) == "string" then -- 1147
 				talentLabelHints[k] = v -- 1149
 			else -- 1149
 				local obj = asRecord(v) -- 1151
 				local n = readStr(obj, "name") -- 1152
 				local d = readStr(obj, "desc") -- 1153
-				if n ~= nil then -- 1154
+				if n ~= nil then -- 1153
 					talentLabelHints[k] = d ~= nil and d ~= "" and (n .. "·") .. d or n -- 1155
 				end -- 1155
 			end -- 1155
@@ -1107,7 +1107,7 @@ function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, st
 end -- 1085
 function DualRouteContract.prototype.readLiveCraftBench(self, cbRec, pRec, runRec) -- 1190
 	local recipes = defaultRecipes() -- 1195
-	if cbRec ~= nil and __TS__ArrayIsArray(cbRec.recipes) then -- 1196
+	if cbRec ~= nil and __TS__ArrayIsArray(cbRec.recipes) then -- 1195
 		local rawList = cbRec.recipes -- 1197
 		local parsed = {} -- 1198
 		local i = 0 -- 1199
@@ -1116,12 +1116,12 @@ function DualRouteContract.prototype.readLiveCraftBench(self, cbRec, pRec, runRe
 			while i < #rawList do -- 1200
 				do -- 1200
 					local item = asRecord(rawList[i + 1]) -- 1201
-					if item == nil then -- 1202
+					if item == nil then -- 1201
 						goto __continue180 -- 1203
 					end -- 1203
 					local id = readStr(item, "id") -- 1205
 					local name = readStr(item, "name") -- 1206
-					if id == nil or name == nil then -- 1207
+					if id == nil or name == nil then -- 1206
 						goto __continue180 -- 1208
 					end -- 1208
 					local ____id_59 = id -- 1211
@@ -1146,7 +1146,7 @@ function DualRouteContract.prototype.readLiveCraftBench(self, cbRec, pRec, runRe
 				i = i + 1 -- 1200
 			end -- 1200
 		end -- 1200
-		if #parsed > 0 then -- 1219
+		if #parsed > 0 then -- 1200
 			local ____readBool_result_64 = readBool(cbRec, "active") -- 1221
 			if ____readBool_result_64 == nil then -- 1221
 				____readBool_result_64 = false -- 1221
@@ -1255,20 +1255,20 @@ function DualRouteContract.prototype.readLiveArchive(self, p) -- 1240
 	end -- 1253
 	local museumSeen = ____readBool_result_81_82 -- 1253
 	local livePhase = p.phase -- 1262
-	if p.room.key == "museum" then -- 1263
-		if livePhase == "museum-cabinet" then -- 1264
-			museumPhase = museumPhase == "well_reflect" and "well_reflect" or "hall_walk" -- 1265
-		elseif livePhase == "museum-hall" or livePhase == "museum-lamp" then -- 1266
+	if p.room.key == "museum" then -- 1262
+		if livePhase == "museum-cabinet" then -- 1262
+			museumPhase = p.run.source ~= "chapter" and museumPhase == "well_reflect" and "well_reflect" or "hall_walk" -- 1265
+		elseif livePhase == "museum-hall" or livePhase == "museum-lamp" then -- 1265
 			museumPhase = "hall_walk" -- 1267
-		elseif livePhase == "museum-return" then -- 1268
+		elseif livePhase == "museum-return" then -- 1267
 			museumPhase = "lamp_turn" -- 1269
-		elseif livePhase == "museum-knock" or livePhase == "museum-done" then -- 1270
+		elseif livePhase == "museum-knock" or livePhase == "museum-done" then -- 1269
 			museumPhase = "return_cabinet" -- 1271
 		end -- 1271
-	elseif p.room.key == "prologue" and museumPhase == "locked" and childCleared and soldierCleared and not museumSeen then -- 1273
+	elseif p.room.key == "prologue" and museumPhase == "locked" and childCleared and soldierCleared and not museumSeen then -- 1271
 		local backendWellOpen = readBool(pRec, "wellOpen") == true -- 1274
 		local hasBackendWell = readNum(pRec, "wellX") ~= nil -- 1275
-		if backendWellOpen or livePhase == "prologue-well" or artifactOwned and hasBackendWell then -- 1276
+		if backendWellOpen or livePhase == "prologue-well" or artifactOwned and hasBackendWell then -- 1275
 			museumPhase = "well_open" -- 1277
 		end -- 1277
 	end -- 1277
@@ -1281,49 +1281,49 @@ function DualRouteContract.prototype.readLiveArchive(self, p) -- 1240
 	} -- 1286
 end -- 1240
 function DualRouteContract.prototype.forwardLiveIntent(self, p, intent) -- 1290
-	if intent.kind == "craftSubmit" then -- 1291
-		if self.livePendingCraftRequests[intent.requestId] == true then -- 1292
+	if intent.kind == "craftSubmit" then -- 1290
+		if self.livePendingCraftRequests[intent.requestId] == true then -- 1290
 			return false -- 1293
 		end -- 1293
 		self.livePendingCraftRequests[intent.requestId] = true -- 1295
 	end -- 1295
 	local pRec = asRecord(p) -- 1297
-	if pRec == nil then -- 1298
+	if pRec == nil then -- 1297
 		return false -- 1299
 	end -- 1299
 	local handler = pRec.submitFeIntent -- 1301
-	if type(handler) == "function" then -- 1302
+	if type(handler) == "function" then -- 1301
 		local fn = handler -- 1303
 		local result = fn(p, intent) -- 1304
-		if result ~= false then -- 1305
+		if result ~= false then -- 1304
 			return true -- 1306
 		end -- 1306
-		if intent.kind == "museumInteract" and intent.target == "well_pickup" then -- 1309
+		if intent.kind == "museumInteract" and intent.target == "well_pickup" then -- 1306
 			local wellRes = fn(p, {kind = "wellPick"}) -- 1310
 			return wellRes ~= false -- 1311
 		end -- 1311
 		return false -- 1313
 	end -- 1313
-	if intent.kind == "chooseTalent" then -- 1315
+	if intent.kind == "chooseTalent" then -- 1313
 		local choose = pRec.chooseTalent -- 1316
-		if type(choose) == "function" then -- 1317
+		if type(choose) == "function" then -- 1316
 			return choose(p, intent.slot) == true -- 1318
 		end -- 1318
 	end -- 1318
 	local tapNode = pRec.reloadTapNode -- 1322
-	if type(tapNode) == "function" then -- 1323
+	if type(tapNode) == "function" then -- 1322
 		local fn = tapNode -- 1324
-		if intent.kind == "reloadTapNode" then -- 1325
+		if intent.kind == "reloadTapNode" then -- 1324
 			fn(p, intent.node) -- 1326
 			return true -- 1327
 		end -- 1327
-		if intent.kind == "reloadPathCommit" and #intent.path > 0 then -- 1329
+		if intent.kind == "reloadPathCommit" and #intent.path > 0 then -- 1327
 			local i = 0 -- 1330
 			do -- 1330
 				i = 0 -- 1331
 				while i < #intent.path do -- 1331
 					do -- 1331
-						if i == 0 and intent.path[i + 1] == 0 then -- 1332
+						if i == 0 and intent.path[i + 1] == 0 then -- 1331
 							goto __continue205 -- 1333
 						end -- 1333
 						fn(p, intent.path[i + 1]) -- 1335
@@ -1345,33 +1345,33 @@ function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 
 		0, -- 1349
 		math.min(1, countElapsedTicks / countDurationTicks) -- 1349
 	) -- 1349
-	if p.room.key == "gate" and p.phase == "gate-count" and st.storyRoute == "soldier" then -- 1352
-		if countElapsedTicks < countDurationTicks then -- 1353
+	if p.room.key == "gate" and p.phase == "gate-count" and st.storyRoute == "soldier" then -- 1349
+		if countElapsedTicks < countDurationTicks then -- 1349
 			st.gateReunion.active = false -- 1354
 			st.gateReunion.knockHeard = false -- 1355
 			st.gateReunion.holding = false -- 1356
 			st.gateReunion.holdProgress = 0 -- 1357
 			st.gateHoldArmed = not input.interact.held -- 1358
 			st.gatePrevInteractHeld = input.interact.held -- 1359
-		elseif not st.gateReunion.completed then -- 1360
+		elseif not st.gateReunion.completed then -- 1359
 			st.gateReunion.active = true -- 1361
 			st.gateReunion.knockHeard = true -- 1362
-			if not st.gateHoldArmed and not input.interact.held then -- 1363
+			if not st.gateHoldArmed and not input.interact.held then -- 1362
 				st.gateHoldArmed = true -- 1364
 			end -- 1364
-			if dt > 0 then -- 1366
-				if st.gateHoldArmed and input.interact.held then -- 1367
+			if dt > 0 then -- 1364
+				if st.gateHoldArmed and input.interact.held then -- 1364
 					st.gateReunion.holding = true -- 1368
 					st.gateReunion.holdProgress = math.min(1, st.gateReunion.holdProgress + dt / GATE_REUNION_HOLD_SECONDS) -- 1369
-					if st.gateReunion.holdProgress >= 1 then -- 1373
+					if st.gateReunion.holdProgress >= 1 then -- 1369
 						st.gateReunion.holdProgress = 1 -- 1374
 						st.gateReunion.holding = false -- 1375
 						st.gateReunion.completed = true -- 1376
 						st.backCarry.handInHand = true -- 1377
 					end -- 1377
 				else -- 1377
-					if st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1380
-						local ____st_gateReunion_83, ____releasedAbortCount_84 = st.gateReunion, "releasedAbortCount" -- 1381
+					if st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1377
+						local ____st_gateReunion_83, ____releasedAbortCount_84 = st.gateReunion, "releasedAbortCount" -- 1377
 						____st_gateReunion_83[____releasedAbortCount_84] = ____st_gateReunion_83[____releasedAbortCount_84] + 1 -- 1381
 					end -- 1381
 					st.gateReunion.holding = false -- 1383
@@ -1381,13 +1381,13 @@ function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 
 			st.gatePrevInteractHeld = input.interact.held -- 1387
 		end -- 1387
 	end -- 1387
-	if st.reloadSession.active and dt > 0 then -- 1392
-		local ____st_reloadSession_85, ____elapsed_86 = st.reloadSession, "elapsed" -- 1393
+	if st.reloadSession.active and dt > 0 then -- 1387
+		local ____st_reloadSession_85, ____elapsed_86 = st.reloadSession, "elapsed" -- 1387
 		____st_reloadSession_85[____elapsed_86] = ____st_reloadSession_85[____elapsed_86] + dt -- 1393
-		if st.reloadSession.invalidFlash > 0 then -- 1394
+		if st.reloadSession.invalidFlash > 0 then -- 1393
 			st.reloadSession.invalidFlash = math.max(0, st.reloadSession.invalidFlash - dt) -- 1395
 		end -- 1395
-		if st.reloadSession.elapsed >= st.reloadSession.duration then -- 1397
+		if st.reloadSession.elapsed >= st.reloadSession.duration then -- 1395
 			st.reloadSession.active = false -- 1398
 			st.reloadSession.elapsed = 0 -- 1399
 			st.reloadSession.path = {} -- 1400
@@ -1397,7 +1397,7 @@ function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 
 			st.timeScaleOverride = nil -- 1404
 		end -- 1404
 	end -- 1404
-	if st.craftBench.justCraftedTimer > 0 and dt > 0 then -- 1409
+	if st.craftBench.justCraftedTimer > 0 and dt > 0 then -- 1404
 		st.craftBench.justCraftedTimer = math.max(0, st.craftBench.justCraftedTimer - dt) -- 1410
 	end -- 1410
 	local baseScale = st.timeScaleOverride ~= nil and math.max(0, st.timeScaleOverride) or (st.reloadSession.active and DEFAULT_SLOW_TIME_SCALE or 1) -- 1413
@@ -1460,40 +1460,40 @@ function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 
 	} -- 1480
 end -- 1345
 function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1484
-	if intent.kind == "gateReunionHold" then -- 1485
-		if not st.gateReunion.active or st.gateReunion.completed then -- 1486
+	if intent.kind == "gateReunionHold" then -- 1484
+		if not st.gateReunion.active or st.gateReunion.completed then -- 1484
 			return false -- 1487
 		end -- 1487
-		if not intent.holding and st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1489
-			local ____st_gateReunion_87, ____releasedAbortCount_88 = st.gateReunion, "releasedAbortCount" -- 1490
+		if not intent.holding and st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1487
+			local ____st_gateReunion_87, ____releasedAbortCount_88 = st.gateReunion, "releasedAbortCount" -- 1487
 			____st_gateReunion_87[____releasedAbortCount_88] = ____st_gateReunion_87[____releasedAbortCount_88] + 1 -- 1490
 			st.gateReunion.holdProgress = 0 -- 1491
 		end -- 1491
 		st.gateReunion.holding = intent.holding -- 1493
 		return true -- 1494
 	end -- 1494
-	if intent.kind == "reloadOpen" then -- 1496
+	if intent.kind == "reloadOpen" then -- 1494
 		self:triggerMockReload(true) -- 1497
 		return true -- 1498
 	end -- 1498
-	if intent.kind == "reloadTapNode" then -- 1500
-		if not st.reloadSession.active then -- 1501
+	if intent.kind == "reloadTapNode" then -- 1498
+		if not st.reloadSession.active then -- 1498
 			return false -- 1502
 		end -- 1502
-		if #st.reloadSession.path == 0 then -- 1504
-			local ____st_reloadSession_path_89 = st.reloadSession.path -- 1505
+		if #st.reloadSession.path == 0 then -- 1502
+			local ____st_reloadSession_path_89 = st.reloadSession.path -- 1502
 			____st_reloadSession_path_89[#____st_reloadSession_path_89 + 1] = 0 -- 1505
 		end -- 1505
-		if __TS__ArrayIndexOf(st.reloadSession.path, intent.node) >= 0 then -- 1507
+		if __TS__ArrayIndexOf(st.reloadSession.path, intent.node) >= 0 then -- 1505
 			st.reloadSession.invalidFlash = 0.35 -- 1508
 			st.reloadSession.path = {0} -- 1509
 			st.reloadSession.previewEffect = "normal" -- 1510
 			return false -- 1511
 		end -- 1511
-		local ____st_reloadSession_path_90 = st.reloadSession.path -- 1513
+		local ____st_reloadSession_path_90 = st.reloadSession.path -- 1511
 		____st_reloadSession_path_90[#____st_reloadSession_path_90 + 1] = intent.node -- 1513
 		st.reloadSession.previewEffect = deriveReloadEffectFromPath(st.reloadSession.path) -- 1514
-		if intent.node == 8 then -- 1515
+		if intent.node == 8 then -- 1514
 			st.reloadSession.nextEffect = st.reloadSession.previewEffect -- 1516
 			st.reloadSession.active = false -- 1517
 			st.reloadSession.elapsed = 0 -- 1518
@@ -1503,19 +1503,19 @@ function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1
 		end -- 1521
 		return true -- 1523
 	end -- 1523
-	if intent.kind == "reloadPathPreview" then -- 1525
-		if not st.reloadSession.active then -- 1526
+	if intent.kind == "reloadPathPreview" then -- 1523
+		if not st.reloadSession.active then -- 1523
 			return false -- 1527
 		end -- 1527
 		st.reloadSession.path = __TS__ArraySlice(intent.path) -- 1529
 		st.reloadSession.previewEffect = deriveReloadEffectFromPath(intent.path) -- 1530
 		return true -- 1531
 	end -- 1531
-	if intent.kind == "reloadPathCommit" then -- 1533
-		if not st.reloadSession.active then -- 1534
+	if intent.kind == "reloadPathCommit" then -- 1531
+		if not st.reloadSession.active then -- 1531
 			return false -- 1535
 		end -- 1535
-		if #intent.path < 2 then -- 1537
+		if #intent.path < 2 then -- 1535
 			st.reloadSession.invalidFlash = 0.35 -- 1538
 			st.reloadSession.path = {} -- 1539
 			st.reloadSession.previewEffect = "normal" -- 1540
@@ -1531,7 +1531,7 @@ function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1
 		st.timeScaleOverride = nil -- 1550
 		return true -- 1551
 	end -- 1551
-	if intent.kind == "reloadCancel" or intent.kind == "reloadUseAmmo" then -- 1553
+	if intent.kind == "reloadCancel" or intent.kind == "reloadUseAmmo" then -- 1551
 		st.reloadSession.active = false -- 1554
 		st.reloadSession.elapsed = 0 -- 1555
 		st.reloadSession.path = {} -- 1556
@@ -1539,8 +1539,8 @@ function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1
 		st.timeScaleOverride = nil -- 1558
 		return true -- 1559
 	end -- 1559
-	if intent.kind == "craftSubmit" then -- 1561
-		if not st.craftBench.active or st.handledCraftRequestIds[intent.requestId] == true then -- 1562
+	if intent.kind == "craftSubmit" then -- 1559
+		if not st.craftBench.active or st.handledCraftRequestIds[intent.requestId] == true then -- 1559
 			return false -- 1563
 		end -- 1563
 		local target -- 1565
@@ -1548,18 +1548,18 @@ function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1
 		do -- 1566
 			i = 0 -- 1567
 			while i < #st.craftBench.recipes do -- 1567
-				if st.craftBench.recipes[i + 1].id == intent.recipeId then -- 1568
+				if st.craftBench.recipes[i + 1].id == intent.recipeId then -- 1567
 					target = st.craftBench.recipes[i + 1] -- 1569
 					break -- 1570
 				end -- 1570
 				i = i + 1 -- 1567
 			end -- 1567
 		end -- 1567
-		if target == nil or target.crafted then -- 1573
+		if target == nil or target.crafted then -- 1567
 			return false -- 1574
 		end -- 1574
 		for mat in pairs(target.cost) do -- 1576
-			if (st.craftBench.inventory[mat] or 0) < target.cost[mat] then -- 1577
+			if (st.craftBench.inventory[mat] or 0) < target.cost[mat] then -- 1576
 				return false -- 1578
 			end -- 1578
 		end -- 1578
@@ -1573,49 +1573,49 @@ function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1
 		st.craftBench.firstCraftDone = true -- 1588
 		return true -- 1589
 	end -- 1589
-	if intent.kind == "craftEquip" then -- 1591
+	if intent.kind == "craftEquip" then -- 1589
 		st.craftBench.equippedWeapon = intent.weaponId -- 1592
 		return true -- 1593
 	end -- 1593
-	if intent.kind == "craftClose" then -- 1595
+	if intent.kind == "craftClose" then -- 1593
 		st.craftBench.active = false -- 1596
 		st.backCarry.atBench = false -- 1597
 		return true -- 1598
 	end -- 1598
-	if intent.kind == "museumInteract" then -- 1600
-		if intent.target == "well_pickup" and st.archive.museumPhase == "well_open" then -- 1601
+	if intent.kind == "museumInteract" then -- 1598
+		if intent.target == "well_pickup" and st.archive.museumPhase == "well_open" then -- 1598
 			st.archive.artifactOwned = true -- 1602
 			st.archive.museumPhase = "well_reflect" -- 1603
 			return true -- 1604
 		end -- 1604
-		if intent.target == "enter_hall" and st.archive.museumPhase == "well_reflect" then -- 1606
+		if intent.target == "enter_hall" and st.archive.museumPhase == "well_reflect" then -- 1604
 			st.archive.museumPhase = "hall_walk" -- 1607
 			return true -- 1608
 		end -- 1608
-		if intent.target == "lamp_turn" and st.archive.museumPhase == "hall_walk" then -- 1610
+		if intent.target == "lamp_turn" and st.archive.museumPhase == "hall_walk" then -- 1608
 			st.archive.museumPhase = "lamp_turn" -- 1611
 			return true -- 1612
 		end -- 1612
-		if intent.target == "begin_return_cabinet" and st.archive.museumPhase == "lamp_turn" then -- 1614
+		if intent.target == "begin_return_cabinet" and st.archive.museumPhase == "lamp_turn" then -- 1612
 			st.archive.museumPhase = "return_cabinet" -- 1615
 			return true -- 1616
 		end -- 1616
-		if intent.target == "return_cabinet" then -- 1618
+		if intent.target == "return_cabinet" then -- 1616
 			st.archive.museumPhase = "done" -- 1619
 			st.archive.museumSeen = true -- 1620
 			return true -- 1621
 		end -- 1621
 		return false -- 1623
 	end -- 1623
-	if intent.kind == "chooseTalent" then -- 1625
+	if intent.kind == "chooseTalent" then -- 1623
 		local rg = st.roguelike -- 1626
 		local id = rg.offers[intent.slot + 1] -- 1627
-		if id == nil then -- 1628
+		if id == nil then -- 1627
 			return false -- 1629
 		end -- 1629
 		rg.ranks[id] = (rg.ranks[id] or 0) + 1 -- 1631
 		rg.totalRanks = rg.totalRanks + 1 -- 1632
-		if id == "vitality" then -- 1633
+		if id == "vitality" then -- 1632
 			rg.maxHp = rg.maxHp + 1 -- 1634
 			rg.hp = rg.hp + 1 -- 1635
 		end -- 1635

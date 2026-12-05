@@ -641,7 +641,8 @@ export class MenuRenderer {
 
     private chaptersFromPause = false;
     private lastEndingSelected = SOLDIER_END_IDX >= 0 ? SOLDIER_END_IDX : 0;
-    private museumLockFlash = 0;
+    private chapterMuseumConfirm = false;
+    private chapterMuseumConfirmSel = 1;
     private pauseShowControls = false;
     private pauseShowSettings = false;
     private pauseShowSaves = false;
@@ -726,6 +727,10 @@ export class MenuRenderer {
         return this.titleTutorialPrompt;
     }
 
+    isShowingChapterMuseumConfirm(): boolean {
+        return this.chapterMuseumConfirm;
+    }
+
     refreshSaveSlots(): void {
         this.saveSlots = listSaveSlots();
         const auto = this.saveSlots[0];
@@ -767,7 +772,8 @@ export class MenuRenderer {
     openChapters(roomIndex?: number, route: StoryRoute = ""): void {
         this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
-        this.museumLockFlash = 0;
+        this.chapterMuseumConfirm = false;
+        this.chapterMuseumConfirmSel = 1;
         const targetKey = roomIndex !== undefined && ROOMS[roomIndex] !== undefined ? ROOMS[roomIndex].key : "";
         const desiredRoute: StoryRoute = route !== ""
             ? route
@@ -787,11 +793,15 @@ export class MenuRenderer {
     confirmUnsavedExit(action: MenuAction): void {
         this.unsavedExit = action;
         this.unsavedExitSel = 1;
+        this.chapterMuseumConfirm = false;
+        this.chapterMuseumConfirmSel = 1;
         this.resetInput();
     }
 
     openPause(): void {
         this.unsavedExit = undefined;
+        this.chapterMuseumConfirm = false;
+        this.chapterMuseumConfirmSel = 1;
         this.pauseSelected = 0;
         this.pauseShowControls = false;
         this.pauseShowSettings = false;
@@ -966,9 +976,6 @@ export class MenuRenderer {
         safeUi: SafeInsets = ZERO_SAFE_INSETS,
     ): MenuAction {
         this.time += dt;
-        if (this.museumLockFlash > 0) {
-            this.museumLockFlash = Math.max(0, this.museumLockFlash - Math.min(0.05, Math.max(0, dt)));
-        }
         if (this.splashGuardT > 0) {
             this.splashGuardT = Math.max(0, this.splashGuardT - Math.min(0.05, Math.max(0, dt)));
         }
@@ -1450,7 +1457,7 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
-    /** 居中水墨二次确认弹窗（用于覆盖自动存档 / 覆盖槽位 / 删除槽位，默认选中「取消」防误删）。 */
+    /** 居中水墨二次确认弹窗（用于覆盖自动存档 / 覆盖槽位 / 删除槽位 / 隐藏关卡进入确认，默认选中「取消」防误触）。 */
     private drawConfirmDialog(
         frame: MenuFrame,
         uiDraw: DrawNode.Type,
@@ -1465,12 +1472,14 @@ export class MenuRenderer {
         cancelLabel: string,
         selected: number,
         setSelected: (next: number) => void,
+        subMessage?: string,
     ): "none" | "confirm" | "cancel" {
         if (frame.back || frame.rightClick) {
             return "cancel";
         }
+        const hasSub = subMessage !== undefined && subMessage !== "";
         const dlgW = Math.min(540, w - 120);
-        const dlgH = 224;
+        const dlgH = hasSub ? 248 : 224;
         const dlgX = (w - dlgW) * 0.5;
         const dlgY = (h - dlgH) * 0.5;
         const btnW = 166;
@@ -1502,7 +1511,12 @@ export class MenuRenderer {
         drawFiligreeCorners(uiInkDraw, uiArt, "confirm_dlg_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.silkLine, 0.85, 28, true, 5);
         texts.put("lg", heading, w * 0.5, dlgY + dlgH - 44, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 3.0, 0.98, 0.10);
         drawHairline(uiInkDraw, uiArt, "confirm_dlg_div", w * 0.5, dlgY + dlgH - 72, dlgW - 84, PALETTE.silkDim, 0.56, true, 4);
-        texts.put("sm", message, w * 0.5, dlgY + dlgH - 110, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+        if (hasSub) {
+            texts.put("sm", message, w * 0.5, dlgY + dlgH - 104, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+            texts.put("xs", subMessage, w * 0.5, dlgY + dlgH - 136, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+        } else {
+            texts.put("sm", message, w * 0.5, dlgY + dlgH - 110, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+        }
 
         const labels = [confirmLabel, cancelLabel];
         let bi = 0;
@@ -1971,6 +1985,55 @@ export class MenuRenderer {
         w: number,
         h: number,
     ): MenuAction {
+        if (this.chapterMuseumConfirm) {
+            const museumEntry = CHAPTERS[this.chapterSelected];
+            if (museumEntry === undefined || !museumEntry.isMuseum) {
+                this.chapterMuseumConfirm = false;
+            } else {
+                const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
+                const hiddenMsg = bothCleared
+                    ? "这是隐藏关卡，是否直接进入体验？"
+                    : "这是双结局隐藏关卡，是否直接进入体验？";
+                const hiddenSub = bothCleared
+                    ? "也可从正式序章旧井触发 · 章节试玩不写入正式档案"
+                    : "正式解锁需双结局后入序章旧井 · 章节试玩不写正式档案";
+                const dlgRes = this.drawConfirmDialog(
+                    frame,
+                    uiDraw,
+                    uiInkDraw,
+                    uiArt,
+                    texts,
+                    w,
+                    h,
+                    "进入隐藏关卡",
+                    hiddenMsg,
+                    "进入隐藏关",
+                    "暂不进入",
+                    this.chapterMuseumConfirmSel,
+                    (sel: number) => {
+                        this.chapterMuseumConfirmSel = sel;
+                    },
+                    hiddenSub,
+                );
+                if (dlgRes === "confirm") {
+                    this.chapterMuseumConfirm = false;
+                    this.emitSound("start");
+                    this.resetInput();
+                    return {
+                        type: "jump",
+                        roomIndex: museumEntry.roomIndex,
+                        route: museumEntry.route,
+                    };
+                }
+                if (dlgRes === "cancel") {
+                    this.chapterMuseumConfirm = false;
+                    this.emitSound("back");
+                    this.resetInput();
+                }
+                return { type: "none" };
+            }
+        }
+
         const back: MenuAction = { type: this.chaptersFromPause ? "backPause" : "backTitle" };
         if (frame.back || frame.rightClick) {
             this.emitSound("back");
@@ -1998,7 +2061,6 @@ export class MenuRenderer {
             this.chapterSelected = hitStation;
         }
         if (this.chapterSelected !== prevSelected) {
-            this.museumLockFlash = 0;
             if (CHAPTERS[this.chapterSelected]?.isEnding) {
                 this.lastEndingSelected = this.chapterSelected;
             }
@@ -2059,7 +2121,7 @@ export class MenuRenderer {
         const activeVolumeTag = activeEntry.volumeTagOverride ?? theme.volumeTagZh;
         const activeWhisper = activeEntry.whisperOverride ?? theme.introWhisper;
         const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
-        const museumLocked = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
+        const museumHidden = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
         const visualTag = activeEntry.visualMode === "3d" ? "真 3D 视角" : "2D 像素";
         const trackAccent = activeEntry.isHub
             ? PALETTE.rouge
@@ -2081,13 +2143,13 @@ export class MenuRenderer {
         uiArt.tryPlace("ink_frame_mask", "chap_win_shadow", winX + winW * 0.5, winY + winH * 0.5, winW + 38, winH + 30, {
             color: toColor(PALETTE.inkVoid), opacity: 0.88, layer: -2,
         });
-        const bgSlot: AssetSlotKey = museumLocked
+        const bgSlot: AssetSlotKey = museumHidden
             ? "slide_e01_well"
             : (activeEntry.previewSlotOverride ?? (("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey));
         const slotAnchorY = ASSET_SLOTS[bgSlot]?.anchorY ?? 0;
         const artH = winH - 8;
         uiArt.tryPlace(bgSlot, "chap_win_art", winX + winW * 0.5, winY + 4 + artH * slotAnchorY, winW - 8, artH, {
-            opacity: museumLocked ? 0.62 : 0.94, layer: -1,
+            opacity: museumHidden ? 0.62 : 0.94, layer: -1,
         });
         fillVGradRect(uiInkDraw, winX, winY, winW, 56, Color(10, 12, 19, 210), Color(10, 12, 19, 0));
         fillVGradRect(uiInkDraw, winX, winY + winH - 42, winW, 42, Color(10, 12, 19, 0), Color(10, 12, 19, 155));
@@ -2109,7 +2171,7 @@ export class MenuRenderer {
             0.08,
         );
 
-        // 画窗右上角：当前正式存档 / 已通关 / 未解锁微标
+        // 画窗右上角：当前正式存档 / 已通关 / 隐藏关卡微标
         const isCurrentSess = this.isSessionChapter(activeEntry);
         const isCleared = this.isEntryCleared(activeEntry);
         let winStatusLabel = "";
@@ -2117,9 +2179,9 @@ export class MenuRenderer {
         if (isCurrentSess) {
             winStatusLabel = "当前存档";
             winStatusCol = PALETTE.cyanCore;
-        } else if (museumLocked) {
-            winStatusLabel = bothCleared ? "旧井可启" : "未解锁";
-            winStatusCol = bothCleared ? PALETTE.amber : PALETTE.textDim;
+        } else if (museumHidden) {
+            winStatusLabel = bothCleared ? "旧井可启" : "隐藏关卡";
+            winStatusCol = bothCleared ? PALETTE.amber : PALETTE.amberDim;
         } else if (isCleared) {
             winStatusLabel = activeEntry.isMuseum ? "已开启" : "已通关";
             winStatusCol = activeEntry.track === "soldier" ? PALETTE.cyan : (activeEntry.isMuseum ? PALETTE.emerald : PALETTE.amber);
@@ -2165,8 +2227,8 @@ export class MenuRenderer {
         drawHairline(uiInkDraw, uiArt, "chap_info_line", infoX + Math.min(210, infoW * 0.5), divY, Math.min(420, infoW), PALETTE.silkDim, 0.56, false, 2);
 
         const whisperY = divY - 24;
-        const displayWhisper = museumLocked
-            ? (bothCleared ? "双结局已成，序章旧井井口已现微光。" : "两行结局汇流之后，旧井深处另有回响。")
+        const displayWhisper = museumHidden
+            ? (bothCleared ? "双结局已成，序章旧井微光已现，亦可由此入关。" : "两行结局汇流之后，旧井深处另有回响。")
             : activeWhisper;
         texts.put("sm", displayWhisper, infoX, whisperY, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.95, 0.08);
 
@@ -2184,11 +2246,11 @@ export class MenuRenderer {
                 ruleText = "已解锁回看：直接重温博物馆西厅，不影响正式档案。";
                 ruleCol = PALETTE.emerald;
             } else if (bothCleared) {
-                ruleText = "双结局已成！请从标题「开始游戏」入序章，走近旧井拾取即可开启。";
-                ruleCol = this.museumLockFlash > 0 ? PALETTE.crimsonCore : PALETTE.amber;
+                ruleText = "隐藏关卡：可回正式序章旧井开启，亦可由此直接试玩。";
+                ruleCol = PALETTE.amber;
             } else {
-                ruleText = "解锁条件：正式局先后通关「北塔·团圆」与「北塔·留灯」，再入序章旧井。";
-                ruleCol = this.museumLockFlash > 0 ? PALETTE.crimsonCore : PALETTE.textDim;
+                ruleText = "隐藏关卡：正式解锁需双结局入旧井，亦可由此提前试玩。";
+                ruleCol = PALETTE.amberDim;
             }
         }
         if (ruleText !== "") {
@@ -2258,39 +2320,31 @@ export class MenuRenderer {
         }
 
         const goX = infoX;
-        const goW = museumLocked ? Math.min(290, infoW) : 206;
+        const goW = museumHidden ? 228 : 206;
         const goBox = Rect(goX, goY, goW, goH);
         const goHover = frame.inside && goBox.containsPoint(frame.pointer);
         const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.4);
         const chapConfirmTag = getActiveTarget().keyTagFor("confirm", frame.mode, frame.layout);
-        if (museumLocked) {
-            uiInkDraw.drawRect(goBox, Color(20, 24, 34, 195), 1.0, toColor(bothCleared ? PALETTE.amber : PALETTE.silkDim, bothCleared ? 185 : 115));
-            drawDiamond(uiInkDraw, goX + 18, goY + goH * 0.5, 5.5, Color(0, 0, 0, 0), 1.1, toColor(bothCleared ? PALETTE.amber : PALETTE.silkDim, 195));
-            texts.put(
-                "sm",
-                bothCleared ? "请至正式序章旧井开启" : "需双结局通关后开启",
-                goX + 34,
-                goY + goH * 0.5,
-                toColor(bothCleared ? PALETTE.amberCore : PALETTE.textDim),
-                0,
-                0.5,
-                TextAlign.Left,
-                1.6,
-                0.92,
-                0.08,
-            );
-        } else {
-            drawSilkRibbon(uiDraw, uiArt, "chap_go_rib", goX + 100, goY + goH * 0.5, 238, 38, goHover ? PALETTE.rouge : PALETTE.rougeSoft, (goHover ? 0.68 : 0.46) * breathe, 0);
-            drawHairline(uiInkDraw, uiArt, "chap_go_line", goX + 90, goY + 3, 184, PALETTE.silkLine, goHover ? 0.68 : 0.40, false, 2);
-            drawBlossomDot(uiInkDraw, uiArt, "chap_go_dot", goX + 14, goY + goH * 0.5, 14, PALETTE.rouge, 0.96, 4);
-            texts.put("md", activeEntry.isMuseum ? "重温西厅" : "入此卷章", goX + 34, goY + goH * 0.5, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.4, 1, 0.10);
-            texts.put("xs", chapConfirmTag, goX + 152, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, 0.82, 0.08);
-            const previewHint = this.chaptersFromPause
-                ? "独立试玩 · 正式档保留在自动档"
-                : "独立试玩 · 不覆盖正式存档";
-            if (goX + goW + 170 <= infoX + infoW) {
-                texts.put("xs", previewHint, goX + goW + 18, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.78, 0.08);
-            }
+        const goLabel = museumHidden ? "进入隐藏关" : (activeEntry.isMuseum ? "重温西厅" : "入此卷章");
+        const goRibbonW = museumHidden ? 260 : 238;
+        const goRibbonX = goX + (museumHidden ? 112 : 100);
+        const goLineW = museumHidden ? 206 : 184;
+        const goLineX = goX + (museumHidden ? 102 : 90);
+        const goTagX = goX + (museumHidden ? 168 : 152);
+        const goDotCol = museumHidden ? PALETTE.amber : PALETTE.rouge;
+        const goRibCol = museumHidden
+            ? (goHover ? PALETTE.amber : PALETTE.amberDim)
+            : (goHover ? PALETTE.rouge : PALETTE.rougeSoft);
+        drawSilkRibbon(uiDraw, uiArt, "chap_go_rib", goRibbonX, goY + goH * 0.5, goRibbonW, 38, goRibCol, (goHover ? 0.68 : 0.46) * breathe, 0);
+        drawHairline(uiInkDraw, uiArt, "chap_go_line", goLineX, goY + 3, goLineW, PALETTE.silkLine, goHover ? 0.68 : 0.40, false, 2);
+        drawBlossomDot(uiInkDraw, uiArt, "chap_go_dot", goX + 14, goY + goH * 0.5, 14, goDotCol, 0.96, 4);
+        texts.put("md", goLabel, goX + 34, goY + goH * 0.5, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.4, 1, 0.10);
+        texts.put("xs", chapConfirmTag, goTagX, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, 0.82, 0.08);
+        const previewHint = this.chaptersFromPause
+            ? "独立试玩 · 正式档保留在自动档"
+            : "独立试玩 · 不覆盖正式存档";
+        if (goX + goW + 170 <= infoX + infoW) {
+            texts.put("xs", previewHint, goX + goW + 18, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.78, 0.08);
         }
 
         // ── 下半区：真实三轨分叉驿道图 ──
@@ -2413,19 +2467,23 @@ export class MenuRenderer {
                 drawDiamond(uiInkDraw, sx, sy, 8.2, Color(26, 14, 18, 240), 1.4, toColor(PALETTE.rouge, 235));
                 drawDiamond(uiInkDraw, sx, sy, 3.6, toColor(PALETTE.crimsonCore, 235));
             } else if (entry.isMuseum) {
-                const lockedNode = !this.archiveMuseumSeen;
+                const hiddenNode = !this.archiveMuseumSeen;
                 drawDiamond(
                     uiInkDraw,
                     sx,
                     sy,
                     8.0,
-                    lockedNode ? Color(14, 18, 26, 225) : toColor(PALETTE.emerald, 195),
+                    hiddenNode ? Color(14, 18, 26, 225) : toColor(PALETTE.emerald, 195),
                     1.3,
-                    toColor(baseCol, lockedNode ? (bothCleared ? 225 : 135) : 235),
+                    toColor(baseCol, hiddenNode ? (bothCleared ? 225 : 175) : 235),
                 );
-                if (!lockedNode || bothCleared) {
-                    drawDiamond(uiInkDraw, sx, sy, 3.2, toColor(lockedNode ? PALETTE.amberCore : PALETTE.textBright, 225));
-                }
+                drawDiamond(
+                    uiInkDraw,
+                    sx,
+                    sy,
+                    3.2,
+                    toColor(hiddenNode ? (bothCleared ? PALETTE.amberCore : PALETTE.amberDim) : PALETTE.textBright, hiddenNode ? (bothCleared ? 225 : 185) : 225),
+                );
             } else if (entry.isEnding) {
                 if (cleared) {
                     fillRadialGlow(uiGlow, sx, sy, 18, 18, toColor(baseCol, 28 * breathe), Color(baseCol.r, baseCol.g, baseCol.b, 0), 10);
@@ -2458,8 +2516,8 @@ export class MenuRenderer {
                     : (entry.isHub ? PALETTE.crimsonCore : PALETTE.textMid);
             texts.put("xs", entryShortName, sx, labelY, toColor(labelCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1 : 0.88, 0.08);
             if (entry.isMuseum) {
-                const subTag = this.archiveMuseumSeen ? "可重温" : (bothCleared ? "旧井可启" : "双通关启");
-                texts.put("xs", subTag, sx, sy + 22, toColor(this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.textDim)), 0.5, 0.5, TextAlign.Center, 0.4, 0.82, 0.06);
+                const subTag = this.archiveMuseumSeen ? "可重温" : (bothCleared ? "旧井可启" : "隐藏关卡");
+                texts.put("xs", subTag, sx, sy + 22, toColor(this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.amberDim)), 0.5, 0.5, TextAlign.Center, 0.4, 0.86, 0.06);
             }
         }
 
@@ -2482,9 +2540,11 @@ export class MenuRenderer {
             ? (hitStation >= 0 && hitStation === prevSelected)
             : (hitStation >= 0);
         if (!presetClicked && (keys.confirm || (frame.click && (stationConfirmed || winHover || goHover)))) {
-            if (museumLocked) {
-                this.museumLockFlash = 1.8;
-                this.emitSound("back");
+            if (museumHidden) {
+                this.chapterMuseumConfirm = true;
+                this.chapterMuseumConfirmSel = 1;
+                this.emitSound("confirm");
+                this.resetInput();
                 return { type: "none" };
             }
             this.emitSound("start");
