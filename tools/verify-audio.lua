@@ -16,6 +16,7 @@ local testStorage <close> = require("tools.test-storage")("audio")
 local Dora = require("Dora")
 local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
+local tutmod = require("Script.watch.tutorial_stage")
 local play = require("Script.watch.play")
 local runmod = require("Script.watch.run")
 local Input = require("Script.watch.input").Input
@@ -460,7 +461,7 @@ do
 
 	-- 6.3 教学房、序章夜袭 P01-P02、城门送别全覆盖音乐
 	fe.screen = "play"
-	local pTut = new(play.Play, rooms.TUTORIAL_ROOM)
+	local pTut = new(play.Play, tutmod.TUTORIAL_ROOM)
 	fe:bindPlay(pTut, 1280, 720)
 	fe:renderPlay(DT, pTut, inp, 1280, 720)
 	local tutId = fe.audio:getCurrentBgmId()
@@ -508,20 +509,24 @@ do
 		combatLayer == "combat_pulse" and stealthLayer == "stealth_chase",
 		string.format("combat=%s stealth=%s", tostring(combatLayer), tostring(stealthLayer)))
 
-	-- 6.6 七类角色声纹气口与可选发现音播放不污染 playLog
+	-- 6.6 七类角色声纹气口与可选发现音播放不污染 playLog（两次 0.1s 推进绕过 140ms 同类防连发冷却）
+	fe.audio:update(0.1)
+	fe.audio:update(0.1)
 	local logBeforeNpc = #fe.audio:getPlayLog()
-	fe.audio:playDialogueCue("周戍", "小心")
-	fe.audio:playDialogueCue("小满", "哥！")
-	fe.audio:playDialogueCue("倭寇", "站住")
-	fe.audio:playDialogueCue("拾荒者", "谁？")
-	fe.audio:playDialogueCue("北塔守卒", "进来说话")
-	fe.audio:playDialogueCue("", "夜风渐凉")
+	local vc1 = fe.audio:playDialogueCue("zhoushu", 320, false)
+	local vc2 = fe.audio:playDialogueCue("xiaoman", 340, true)
+	local vc3 = fe.audio:playDialogueCue("raider", 600, false)
+	local vc4 = fe.audio:playDialogueCue("scavenger", 480, false)
+	local vc5 = fe.audio:playDialogueCue("guard", 500, false)
+	local vc6 = fe.audio:playDialogueCue("", nil, false)
 	local discOk = fe.audio:playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, 0)
 	local npcOk = fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.wav", 0.5, 0)
 	local logAfterNpc = #fe.audio:getPlayLog()
 	check("6.6 角色声纹/可选发现/NPC演出音零污染 playLog",
-		discOk and npcOk and logAfterNpc == logBeforeNpc,
-		string.format("disc=%s npc=%s before=%d after=%d", tostring(discOk), tostring(npcOk), logBeforeNpc, logAfterNpc))
+		vc1 and vc2 and vc3 and vc4 and vc5 and vc6 and discOk and npcOk and logAfterNpc == logBeforeNpc,
+		string.format("vc=%s/%s/%s/%s/%s/%s disc=%s npc=%s log=%d->%d",
+			tostring(vc1), tostring(vc2), tostring(vc3), tostring(vc4), tostring(vc5), tostring(vc6),
+			tostring(discOk), tostring(npcOk), logBeforeNpc, logAfterNpc))
 end
 
 fe.audio:stopRoomTransient()

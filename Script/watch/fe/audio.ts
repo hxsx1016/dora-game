@@ -1414,7 +1414,8 @@ export class AudioDirector {
         if (path === "" || !Content.exist(path)) {
             return false;
         }
-        this.pruneStoppedSources();
+        // 为 BGM / 动态层 / 环境循环 / UI 总线稳定预留 SoLoud 32 声道余量（最多保留 12 个瞬态单次源）
+        this.pruneStoppedSources(11);
         const cueVol = clamp01(volume);
         const bus = this.buses[track];
         const src = safeCreateSource(path, false, bus);
@@ -1601,7 +1602,7 @@ export class AudioDirector {
         }
 
         if (path !== "" && Content.exist(path)) {
-            this.pruneStoppedSources();
+            this.pruneStoppedSources(11);
             const bus = this.buses[track];
             const src = safeCreateSource(path, false, bus);
             if (src !== undefined) {
@@ -2203,7 +2204,7 @@ export class AudioDirector {
         return ALL_TRACKS;
     }
 
-    private pruneStoppedSources(): void {
+    private pruneStoppedSources(maxKeep?: number): void {
         let w = 0;
         let i = 0;
         for (i = 0; i < this.activeSources.length; i++) {
@@ -2216,6 +2217,20 @@ export class AudioDirector {
             }
         }
         this.activeSources.length = w;
+        if (maxKeep !== undefined && this.activeSources.length > maxKeep) {
+            const drop = this.activeSources.length - maxKeep;
+            let d = 0;
+            for (d = 0; d < drop; d++) {
+                const old = this.activeSources[d];
+                old.stop(0);
+                old.removeFromParent(true);
+            }
+            let k = 0;
+            for (k = 0; k < maxKeep; k++) {
+                this.activeSources[k] = this.activeSources[k + drop];
+            }
+            this.activeSources.length = maxKeep;
+        }
     }
 
     private pruneStoppedUiSources(): void {
