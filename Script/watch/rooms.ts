@@ -701,6 +701,20 @@ export const GATE_PATH_ROOM: RoomSpec = {
 
 export const FOREST_BURROW = { x: 300, w: 80, h: 10, y: 44, depth: { min: -30, max: 72 }, label: "树根窄洞顶" };
 
+export interface ForestBushZone {
+    readonly x0: number;
+    readonly x1: number;
+    readonly depth: DepthRange;
+    readonly label: string;
+}
+
+/** 北塔森林三处可蹲伏隐蔽的高草丛（单一真源：玩法判定、3D/2D 草丛集群渲染与追逐引导光环共用，全部落在干岸与岸畔）。 */
+export const FOREST_BUSH_ZONES: readonly ForestBushZone[] = [
+    { x0: 410, x1: 500, depth: { min: -32, max: 68 }, label: "林径草丛" },
+    { x0: 805, x1: 905, depth: { min: -32, max: 68 }, label: "渠畔高草丛" },
+    { x0: 1105, x1: 1160, depth: { min: -32, max: 68 }, label: "溪畔芦苇丛" },
+];
+
 /**
  * 北塔森林：小满独自走。草后可以等，狗听见脚步会转耳朵、赶来、停一会儿再回线。
  * 最后一段从林缘自己选时机走到灯下门廊。

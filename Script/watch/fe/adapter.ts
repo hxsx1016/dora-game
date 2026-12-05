@@ -759,20 +759,23 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
 
     const tower = room.story?.tower;
     if (p.phase === "tower-wait" && tower !== undefined) {
-        const near = Math.abs(player.x - tower.doorX) <= 50;
+        const near = p.isNearTowerDoor();
         return { x: tower.doorX, y: 127, keyTag: near ? "E" : "→", label: near ? "敲木门" : "走到木门前", urgent: false };
     }
     if (p.phase === "tower-enter") {
-        return { x: 605, y: 64, keyTag: "→", label: "跨过门槛 · 走到值夜桌前", urgent: false };
+        return { x: p.ox + 605, y: 64, keyTag: "→", label: "跨过门槛 · 走到值夜桌前", urgent: false };
     }
     if (p.phase === "tower-desk") {
+        if (!p.isNearTowerDesk()) {
+            return { x: p.ox + 605, y: 64, keyTag: "→", label: "走近值夜桌交物", urgent: false };
+        }
         return {
-            x: 605, y: 64, keyTag: "按住 E", label: "交出针套、指南针和纸条",
+            x: p.ox + 605, y: 64, keyTag: "按住 E", label: "交出针套、指南针和纸条",
             progress: p.deskHold / 36, urgent: true,
         };
     }
     if (p.phase === "tower-given") {
-        return { x: 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };
+        return { x: p.ox + 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };
     }
 
     if (room.key !== "prologue" && !p.childMode && p.coverNear && !p.coverHug && !p.gripping &&
