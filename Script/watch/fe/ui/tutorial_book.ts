@@ -1,16 +1,18 @@
 /**
- * 《向西守望》5 页三模动态图文指南（tutorial_book.ts）。
+ * 《向西守望》4 页动态小剧场新手图解 + 局内随用随教轻示范卡（tutorial_book.ts）。
  *
  * 设计要点：
  * - 严格保持四端隔离：零引入 touch_* / gamepad_core / tri_mode_* / platform_mobile，
- *   仅按纯 InputMode 枚举与 TargetRuntime.controlsGuideTabs 动态渲染对应端示意图与要点；
- * - 5 页体系：
- *   1. 操控模式全览（实时切换 键鼠键鼠位图 / 手柄轮廓图（含 Xbox & 日系布局）/ 触屏摇杆手势图）；
- *   2. 双主角、三道纵深与「游戏辅助」铜针信标图例；
- *   3. 周戍：掩体正面挡弹 vs 背向受敌、翻滚翻越、安抚受惊小满与战备；
- *   4. 小满：三姿态声波半径、矮拱桌底蹲行与投瓶三材质（软土/砖地/铁盆）声学对照；
- *   5. 慢时 3×3 换弹盘实时连线演示、安全工台改制与城门 80% 血量双线分叉。
- * - 支持标题页进入（带醒目「开始新手演练」朱砂按钮）与暂停菜单进入（只读图鉴查阅）。
+ *   仅按纯 InputMode 枚举与 TargetRuntime.controlsGuideTabs 动态渲染对应端图示与键帽；
+ * - 4 页视觉优先体系（砍掉长文卡片，全页实机精灵循环动画，每页正文约 45~60 字，零中后期剧透）：
+ *   1. 一 按键：大画幅引线直标键鼠 / 手柄 / 触屏图 + 右侧互动动作预览窗（悬停/点击/上下键即时演练动作）；
+ *   2. 二 走位：2.5D 透视路面实机绕障动画（遇木栏按 W/上推切里侧绕过）+ 角色印章/视野内外路标动效图例；
+ *   3. 三 周戍：左侧大画幅「背靠掩体挡枪 ✓ vs 正面暴露 ✕」实机动画对比 + 右侧翻滚反击 / 推车与连按两下安抚；
+ *   4. 四 小满：左侧三档脚步声圈 + 真实蹲伏钻桌底动画 + 右侧瓶架投瓶砸铁盆双响引开守卫实机演示。
+ * - 随用随教轻示范卡（JitTipCardRenderer）：
+ *   - 「reload」：首次进入护送段（reloadPuzzle）且选完本领后在右侧非阻塞浮现 3×3 换弹盘动态示范（可点切三纹样）；
+ *   - 「craft」：首次走近第三段山腰工台时在右侧非阻塞浮现筹码→引路灯铳/回声铳对照轻卡；
+ *   - 局内暂歇打开新手教程且处于护送段/已解锁换弹时，右下角提供「换弹图解」速查入口。
  */
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
@@ -18,16 +20,12 @@ import { AssetSlotHost } from "Script/watch/fe/assets";
 import {
     PALETTE,
     RGBA,
-    drawBlossomDot,
     drawDiamond,
     drawFiligreeCorners,
     drawHairline,
     drawSilkKeycap,
-    drawSilkVeil,
-    fillHGradRect,
     fillRadialGlow,
     toColor,
-    visualTextWidth,
 } from "Script/watch/fe/theme";
 import { drawReloadPatternGlyph } from "Script/watch/fe/ui/reload_glyph";
 import { TextPool } from "Script/watch/fe/ui/textpool";
@@ -35,6 +33,8 @@ import { getActiveTarget } from "Script/watch/target";
 import { GamepadLayout, InputMode, SafeInsets } from "Script/watch/target_types";
 
 export type TutorialBookResult = "none" | "back" | "startTutorial";
+
+export type TutorialActionId = "move" | "cover" | "fire" | "interact" | "jump" | "crouch";
 
 export interface TutorialBookInput {
     dt: number;
@@ -56,22 +56,50 @@ export interface TutorialBookInput {
     mode: InputMode;
     layout: GamepadLayout;
     safe: SafeInsets;
+    /** 局内暂歇查阅且处于护送段/已学换弹时，允许一键展开 3×3 换弹速查浮层 */
+    allowReloadCheatSheet?: boolean;
 }
 
 export const TUTORIAL_BOOK_PAGES = [
-    { id: "controls", shortTitle: "一 操控", fullTitle: "操控模式全览" },
-    { id: "basics", shortTitle: "二 纵深", fullTitle: "双主角、纵深与游戏辅助" },
-    { id: "combat", shortTitle: "三 交锋", fullTitle: "周戍 · 掩体交锋与护送" },
-    { id: "stealth", shortTitle: "四 潜行", fullTitle: "小满 · 潜行声响与投瓶" },
-    { id: "advanced", shortTitle: "五 进阶", fullTitle: "换弹盘、工台与双线分叉" },
+    { id: "controls", shortTitle: "一 按键", fullTitle: "按键速查 · 点击或悬停看动作" },
+    { id: "basics", shortTitle: "二 走位", fullTitle: "切道绕路与看懂路标" },
+    { id: "combat", shortTitle: "三 周戍", fullTitle: "挡枪、反击与照看小满" },
+    { id: "stealth", shortTitle: "四 小满", fullTitle: "轻步钻桌与丢瓶引怪" },
 ] as const;
 
-interface GuideCardItem {
+interface ActionPreviewSpec {
+    id: TutorialActionId;
     title: string;
-    line1: string;
-    line2: string;
+    shortNote: string;
     accent: RGBA;
 }
+
+const ACTION_SPECS: readonly ActionPreviewSpec[] = [
+    { id: "move", title: "移动与切道", shortNote: "左右赶路 · 上下绕障", accent: PALETTE.cyanCore },
+    { id: "cover", title: "贴掩体 / 轻步", shortNote: "周戍挡枪 · 小满放轻步", accent: PALETTE.emerald },
+    { id: "fire", title: "射击 / 丢瓶", shortNote: "瞄准击敌 · 投瓶声诱", accent: PALETTE.rouge },
+    { id: "interact", title: "交互 / 安抚", shortNote: "推车拾瓶 · 连按安抚", accent: PALETTE.amberCore },
+    { id: "jump", title: "翻滚 / 跳跃", shortNote: "翻滚躲红线 · 翻越矮台", accent: PALETTE.cyan },
+    { id: "crouch", title: "蹲下钻低处", shortNote: "小满静音钻桌底矮洞", accent: PALETTE.emerald },
+];
+
+interface KeyHotspot {
+    rect: Rect.Type;
+    actionIdx: number;
+}
+
+interface ReloadDemoPath {
+    shortTag: string;
+    title: string;
+    col: RGBA;
+    cells: number[];
+}
+
+const RELOAD_DEMO_PATHS: readonly ReloadDemoPath[] = [
+    { shortTag: "铃·震晕", title: "过铃纹 → 震慑周围敌兵", col: PALETTE.cyanCore, cells: [0, 3, 4, 5, 8] },
+    { shortTag: "灯·穿墙", title: "过灯纹 → 穿透掩体破障", col: PALETTE.amberCore, cells: [0, 1, 2, 5, 8] },
+    { shortTag: "推·击退", title: "绕边缘 → 强力击退破阵", col: PALETTE.rouge, cells: [0, 3, 6, 7, 8] },
+];
 
 function hitRectIndex(boxes: Rect.Type[], ptr: Vec2.Type, inside: boolean): number {
     if (!inside) return -1;
@@ -83,7 +111,8 @@ function hitRectIndex(boxes: Rect.Type[], ptr: Vec2.Type, inside: boolean): numb
 }
 
 function drawKeyBox(
-    draw: DrawNode.Type,
+    bgDraw: DrawNode.Type,
+    borderDraw: DrawNode.Type,
     texts: TextPool,
     x: number,
     y: number,
@@ -91,11 +120,29 @@ function drawKeyBox(
     h: number,
     label: string,
     accent: RGBA,
-    highlight: boolean = false,
+    active: boolean,
 ): void {
-    const bg = highlight ? Color(34, 42, 56, 232) : Color(16, 20, 30, 218);
-    draw.drawRect(Rect(x, y, w, h), bg, highlight ? 1.3 : 0.85, toColor(accent, highlight ? 235 : 155));
-    texts.put("xs", label, x + w * 0.5, y + h * 0.5, toColor(highlight ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
+    const bg = active ? Color(34, 46, 64, 240) : Color(16, 20, 30, 224);
+    bgDraw.drawRect(Rect(x, y, w, h), bg);
+    borderDraw.drawRect(
+        Rect(x, y, w, h),
+        Color(0, 0, 0, 0),
+        active ? 1.8 : 0.9,
+        toColor(accent, active ? 250 : 155),
+    );
+    texts.put(
+        "xs",
+        label,
+        x + w * 0.5,
+        y + h * 0.5,
+        toColor(active ? PALETTE.textBright : PALETTE.textMid),
+        0.5,
+        0.5,
+        TextAlign.Center,
+        0,
+        active ? 1.0 : 0.92,
+        0.08,
+    );
 }
 
 function drawArrowSegment(
@@ -124,10 +171,207 @@ function drawArrowSegment(
     ], col);
 }
 
+/** 细锐单边空心环（直接填充极薄环带且 borderWidth=0，避免 Dora drawRing 双边加粗成厚圈） */
+function drawThinRing(
+    draw: DrawNode.Type,
+    center: Vec2.Type,
+    radius: number,
+    thickness: number,
+    col: Color.Type,
+): void {
+    const inner = Math.max(0.5, radius - thickness * 0.5);
+    const outer = radius + thickness * 0.5;
+    draw.drawRing(center, inner, outer, col, 0);
+}
+
+/** 矢量绿色对勾（零缺字风险，清晰醒目） */
+function drawCheckMark(draw: DrawNode.Type, cx: number, cy: number, r: number, col: Color.Type): void {
+    draw.drawSegment(Vec2(cx - r * 0.85, cy - r * 0.05), Vec2(cx - r * 0.18, cy - r * 0.72), 2.4, col);
+    draw.drawSegment(Vec2(cx - r * 0.18, cy - r * 0.72), Vec2(cx + r * 0.92, cy + r * 0.72), 2.4, col);
+}
+
+/** 矢量朱砂叉号（零缺字风险） */
+function drawCrossMark(draw: DrawNode.Type, cx: number, cy: number, r: number, col: Color.Type): void {
+    draw.drawSegment(Vec2(cx - r * 0.72, cy - r * 0.72), Vec2(cx + r * 0.72, cy + r * 0.72), 2.3, col);
+    draw.drawSegment(Vec2(cx - r * 0.72, cy + r * 0.72), Vec2(cx + r * 0.72, cy - r * 0.72), 2.3, col);
+}
+
+/** 绘制带图标的对/错小徽章 */
+function drawVerdictBadge(
+    uiDraw: DrawNode.Type,
+    uiInkDraw: DrawNode.Type,
+    texts: TextPool,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    ok: boolean,
+    label: string,
+    alpha: number = 1,
+): void {
+    const col = ok ? PALETTE.emerald : PALETTE.rouge;
+    const bg = ok ? Color(18, 34, 28, Math.round(225 * alpha)) : Color(42, 18, 22, Math.round(228 * alpha));
+    uiDraw.drawRect(Rect(x, y, w, h), bg);
+    uiInkDraw.drawRect(Rect(x, y, w, h), Color(0, 0, 0, 0), 1.2, toColor(col, Math.round(235 * alpha)));
+    if (ok) {
+        drawCheckMark(uiInkDraw, x + 15, y + h * 0.5, 6.5, toColor(col, Math.round(248 * alpha)));
+    } else {
+        drawCrossMark(uiInkDraw, x + 15, y + h * 0.5, 6.0, toColor(col, Math.round(248 * alpha)));
+    }
+    texts.put("xs", label, x + 28, y + h * 0.5, toColor(ok ? PALETTE.textBright : PALETTE.crimsonCore, Math.round(248 * alpha)), 0, 0.5, TextAlign.Left, 0.4, 0.96, 0.08);
+}
+
+/** 迷你浮空键帽标签（绘制在 uiInkDraw + texts 上，位于实机精灵上方） */
+function drawFloatingKeyBadge(
+    uiInkDraw: DrawNode.Type,
+    texts: TextPool,
+    cx: number,
+    cy: number,
+    label: string,
+    accent: RGBA,
+    pulse: number = 1,
+): void {
+    const w = Math.max(36, Math.min(118, label.length * 11 + 18));
+    const h = 23;
+    drawSilkKeycap(uiInkDraw, texts, cx - w * 0.5, cy - h * 0.5, w, h, label, accent, 0.95, pulse > 0.55);
+}
+
+function drawLeaderCallout(
+    uiInkDraw: DrawNode.Type,
+    texts: TextPool,
+    ax: number,
+    ay: number,
+    tx: number,
+    ty: number,
+    label: string,
+    accent: RGBA,
+    align: TextAlign,
+    active: boolean,
+): void {
+    const col = toColor(accent, active ? 245 : 175);
+    uiInkDraw.drawDot(Vec2(ax, ay), active ? 3.2 : 2.2, col);
+    uiInkDraw.drawSegment(Vec2(ax, ay), Vec2(tx, ty), active ? 1.5 : 0.95, col);
+    const anchorX = align === TextAlign.Left ? 0 : (align === TextAlign.Right ? 1 : 0.5);
+    const ox = align === TextAlign.Left ? 6 : (align === TextAlign.Right ? -6 : 0);
+    const oy = align === TextAlign.Center ? (ty >= ay ? 10 : -10) : 0;
+    texts.put(
+        "xs",
+        label,
+        tx + ox,
+        ty + oy,
+        toColor(active ? PALETTE.textBright : accent, active ? 255 : 225),
+        anchorX,
+        0.5,
+        align,
+        0.4,
+        active ? 1.0 : 0.90,
+        0.08,
+    );
+}
+
+/** 绘制通用 3×3 动态连线换弹盘（供局内轻示范卡与暂歇速查浮层共用） */
+function drawReloadGridDemo(
+    uiDraw: DrawNode.Type,
+    uiInkDraw: DrawNode.Type,
+    uiArt: AssetSlotHost,
+    uiGlow: DrawNode.Type,
+    texts: TextPool,
+    gcx: number,
+    gcy: number,
+    gridStep: number,
+    demoIdx: number,
+    demoProg: number,
+    keyPrefix: string,
+): void {
+    const activeDemo = RELOAD_DEMO_PATHS[demoIdx % RELOAD_DEMO_PATHS.length];
+    const cellPos = (id: number): { x: number; y: number } => {
+        const col = id % 3;
+        const row = Math.floor(id / 3);
+        return { x: gcx + (col - 1) * gridStep, y: gcy + (row - 1) * gridStep };
+    };
+
+    // 9 个格底框
+    let cid = 0;
+    for (cid = 0; cid < 9; cid++) {
+        const pt = cellPos(cid);
+        const inPath = activeDemo.cells.indexOf(cid) >= 0;
+        const col = cid === 0 ? PALETTE.emerald : (cid === 8 ? PALETTE.amberCore : (inPath ? activeDemo.col : PALETTE.silkDim));
+        uiDraw.drawRect(Rect(pt.x - 14, pt.y - 14, 28, 28), Color(16, 20, 30, 232));
+        uiInkDraw.drawRect(Rect(pt.x - 14, pt.y - 14, 28, 28), Color(0, 0, 0, 0), inPath ? 1.4 : 0.85, toColor(col, inPath ? 240 : 140));
+    }
+
+    // 动态连线轨迹
+    const segTotal = activeDemo.cells.length - 1;
+    const drawnSegs = Math.min(segTotal, demoProg * (segTotal + 1.15));
+    let s = 0;
+    for (s = 0; s < segTotal; s++) {
+        const frac = Math.max(0, Math.min(1, drawnSegs - s));
+        if (frac <= 0.01) break;
+        const p0 = cellPos(activeDemo.cells[s]);
+        const p1 = cellPos(activeDemo.cells[s + 1]);
+        const ex = p0.x + (p1.x - p0.x) * frac;
+        const ey = p0.y + (p1.y - p0.y) * frac;
+        uiInkDraw.drawSegment(Vec2(p0.x, p0.y), Vec2(ex, ey), 2.8, toColor(activeDemo.col, 240));
+        fillRadialGlow(uiGlow, ex, ey, 14, 14, toColor(activeDemo.col, 68), Color(244, 234, 214, 0), 8);
+    }
+
+    // 格内纹样与起终标识
+    for (cid = 0; cid < 9; cid++) {
+        const pt = cellPos(cid);
+        if (cid === 4) {
+            drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 9.5, "echo", PALETTE.cyanCore, 0.96, uiArt, keyPrefix + "_bell", 5);
+        } else if (cid === 2) {
+            drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 9.5, "light", PALETTE.amberCore, 0.96, uiArt, keyPrefix + "_lamp", 5);
+        } else if (cid === 6) {
+            drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 9.5, "knockback", PALETTE.rouge, 0.96, uiArt, keyPrefix + "_push", 5);
+        } else if (cid === 0) {
+            drawDiamond(uiInkDraw, pt.x, pt.y, 5, 5, toColor(PALETTE.emerald, 245));
+            texts.put("xs", "起", pt.x - 22, pt.y, toColor(PALETTE.emerald), 1, 0.5, TextAlign.Right, 0, 0.90, 0.08);
+        } else if (cid === 8) {
+            drawDiamond(uiInkDraw, pt.x, pt.y, 5, 5, toColor(PALETTE.amberCore, 245));
+            texts.put("xs", "终", pt.x + 22, pt.y, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0, 0.90, 0.08);
+        }
+    }
+}
+
+function reloadKeyTextFor(mode: InputMode, layout: GamepadLayout): string {
+    if (mode === "touch") return "换弹钮";
+    if (mode === "gamepad") return layout === "nintendo" ? "A / R3" : "B / R3";
+    return "Q / 右键";
+}
+
+function actionKeyTextFor(action: TutorialActionId, mode: InputMode, layout: GamepadLayout): string {
+    const target = getActiveTarget();
+    if (action === "move") return mode === "kbm" ? "WASD" : "左摇杆";
+    if (action === "cover") {
+        if (mode === "touch") return "掩体 / 内圈";
+        return target.keyTagFor("cover", mode, layout);
+    }
+    if (action === "fire") {
+        if (mode === "kbm") return "鼠标左键";
+        if (mode === "touch") return "拖屏 / 开火";
+        return target.keyTagFor("fire", mode, layout);
+    }
+    if (action === "interact") return target.keyTagFor("interact", mode, layout);
+    if (action === "jump") return target.keyTagFor("jump", mode, layout);
+    return target.keyTagFor("crouch", mode, layout);
+}
+
+// ============================================================================
+// 1. 4 页动态小剧场新手图解（TutorialBookRenderer）
+// ============================================================================
+
 export class TutorialBookRenderer {
     page = 0;
     modeTab: InputMode = "kbm";
     modeTabManual = false;
+    /** 第 1 页当前高亮演示的动作索引（0..5，悬停/点击键帽或上下键即时切换） */
+    selectedActionIdx = 0;
+    private actionManual = false;
+    /** 局内暂歇查阅换弹速查浮层 */
+    showReloadOverlay = false;
+    private reloadDemoIdx = 0;
+    private reloadDemoManual = false;
     private time = 0;
 
     reset(defaultMode?: InputMode): void {
@@ -136,6 +380,11 @@ export class TutorialBookRenderer {
             this.modeTab = defaultMode;
         }
         this.modeTabManual = false;
+        this.selectedActionIdx = 0;
+        this.actionManual = false;
+        this.showReloadOverlay = false;
+        this.reloadDemoIdx = 0;
+        this.reloadDemoManual = false;
     }
 
     updateAndDraw(
@@ -159,15 +408,21 @@ export class TutorialBookRenderer {
             this.modeTab = modeTabs.findIndex(t => t.mode === inp.mode) >= 0 ? inp.mode : modeTabs[0].mode;
         }
 
-        const marginX = Math.max(64, 48 + Math.max(inp.safe.left, inp.safe.right));
-        const topHeadY = h - 54 - inp.safe.top * 0.35;
+        // 若正展开暂歇态「换弹图解」速查浮层，优先响应浮层交互（不渲染底层小剧场精灵防透穿）
+        if (this.showReloadOverlay) {
+            this.drawReloadCheatSheetOverlay(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, onSound);
+            return "none";
+        }
 
-        // 1. 操控模式页签（LB / RB 或点击切换，保持与掌机/安卓既有验证完全兼容）
-        const modeTabW = 74;
+        const marginX = Math.max(56, 44 + Math.max(inp.safe.left, inp.safe.right));
+        const topHeadY = h - 50 - inp.safe.top * 0.35;
+
+        // 1. 操控模式页签（LB / RB 或点击切换）
+        const modeTabW = 72;
         const modeTabH = 26;
         const modeTabGap = 8;
         const modeBoxes: Rect.Type[] = [];
-        const ctaW = canLaunchStage ? 156 : 0;
+        const ctaW = canLaunchStage ? 162 : 0;
         const ctaH = 34;
         const ctaX = w - marginX - ctaW;
         const ctaY = topHeadY - ctaH * 0.5;
@@ -176,7 +431,7 @@ export class TutorialBookRenderer {
 
         if (hasMultiModes) {
             const totalModeW = modeTabW * modeTabs.length + modeTabGap * (modeTabs.length - 1);
-            const rightAnchor = canLaunchStage ? (ctaX - 18) : (w - marginX);
+            const rightAnchor = canLaunchStage ? (ctaX - 16) : (w - marginX);
             const modeStartX = rightAnchor - totalModeW;
             const modeY = topHeadY - modeTabH * 0.5;
             let k = 0;
@@ -203,11 +458,11 @@ export class TutorialBookRenderer {
             }
         }
 
-        // 2. 5 页图文页签热区
-        const pageBarY = topHeadY - 58;
+        // 2. 4 页动态图解页签热区
+        const pageBarY = topHeadY - 56;
         const pageCount = TUTORIAL_BOOK_PAGES.length;
-        const pageGap = 10;
-        const pageBarW = Math.min(w - marginX * 2, 760);
+        const pageGap = 12;
+        const pageBarW = Math.min(w - marginX * 2, 640);
         const pageTabW = (pageBarW - pageGap * (pageCount - 1)) / pageCount;
         const pageStartX = marginX;
         const pageBoxes: Rect.Type[] = [];
@@ -217,18 +472,24 @@ export class TutorialBookRenderer {
         }
         const hitPage = hitRectIndex(pageBoxes, inp.pointer, inp.inside);
 
-        // 3. 底部导航热区（返回 / 上一页 / 下一页 / 立即演练）
-        const footerY = 34 + inp.safe.bottom * 0.4;
-        const backBox = Rect(marginX - 4, footerY - 6, 216, 40);
+        // 3. 底部导航热区
+        const footerY = 32 + inp.safe.bottom * 0.4;
+        const backBox = Rect(marginX - 4, footerY - 6, 210, 38);
         const backHover = inp.inside && backBox.containsPoint(inp.pointer);
-        const navBtnW = 108;
-        const navBtnH = 32;
-        const prevBox = Rect(w * 0.5 - navBtnW - 36, footerY - 2, navBtnW, navBtnH);
-        const nextBox = Rect(w * 0.5 + 36, footerY - 2, navBtnW, navBtnH);
+        const navBtnW = 104;
+        const navBtnH = 30;
+        const prevBox = Rect(w * 0.5 - navBtnW - 34, footerY - 2, navBtnW, navBtnH);
+        const nextBox = Rect(w * 0.5 + 34, footerY - 2, navBtnW, navBtnH);
         const prevHover = inp.inside && prevBox.containsPoint(inp.pointer);
         const nextHover = inp.inside && nextBox.containsPoint(inp.pointer);
 
-        // 4. 输入响应（严格维持：Esc/B/右键返回；←/→/滚轮/滑动翻页；点击「开始新手演练」启动演练关）
+        // 暂歇查阅且处于护送段 / 已看过换弹时，右下显示「换弹图解」速查按钮
+        const showReloadBtn = !canLaunchStage && inp.allowReloadCheatSheet === true;
+        const reloadBtnW = 122;
+        const reloadBtnBox = Rect(w - marginX - reloadBtnW, footerY - 2, reloadBtnW, 30);
+        const reloadBtnHover = showReloadBtn && inp.inside && reloadBtnBox.containsPoint(inp.pointer);
+
+        // 4. 输入响应（保持既有约定：Esc/B/右键返回；←/→/滚轮/滑动翻页；末页确认启演练）
         if (inp.back || inp.rightClick || (inp.click && backHover)) {
             if (onSound !== undefined) onSound("back");
             return "back";
@@ -236,6 +497,12 @@ export class TutorialBookRenderer {
         if (canLaunchStage && inp.click && ctaHover) {
             if (onSound !== undefined) onSound("start");
             return "startTutorial";
+        }
+        if (showReloadBtn && inp.click && reloadBtnHover) {
+            this.showReloadOverlay = true;
+            this.reloadDemoManual = false;
+            if (onSound !== undefined) onSound("confirm");
+            return "none";
         }
         if (inp.click && hitPage >= 0) {
             if (this.page !== hitPage && onSound !== undefined) onSound("hover");
@@ -246,38 +513,29 @@ export class TutorialBookRenderer {
         } else if (inp.right || inp.swipeLeft || inp.wheelY < -0.25 || (inp.click && nextHover)) {
             this.page = (this.page + 1) % pageCount;
             if (onSound !== undefined) onSound("hover");
-        } else if (inp.confirm && !(inp.click && (hitMode >= 0 || hitPage >= 0 || prevHover || nextHover || ctaHover))) {
-            if (this.page < pageCount - 1) {
-                this.page += 1;
-                if (onSound !== undefined) onSound("hover");
-            } else if (canLaunchStage) {
-                if (onSound !== undefined) onSound("start");
-                return "startTutorial";
-            } else {
-                if (onSound !== undefined) onSound("back");
-                return "back";
+        } else if (inp.confirm && !(inp.click && (hitMode >= 0 || hitPage >= 0 || prevHover || nextHover || ctaHover || reloadBtnHover))) {
+            // 第 1 页点击键帽/预览点只切换预览动作，不直接翻页
+            const suppressPage1ClickConfirm = this.page === 0 && inp.click;
+            if (!suppressPage1ClickConfirm) {
+                if (this.page < pageCount - 1) {
+                    this.page += 1;
+                    if (onSound !== undefined) onSound("hover");
+                } else if (canLaunchStage) {
+                    if (onSound !== undefined) onSound("start");
+                    return "startTutorial";
+                } else {
+                    if (onSound !== undefined) onSound("back");
+                    return "back";
+                }
             }
         }
 
-        // 5. 渲染背景烟墨与页眉
-        uiDraw.drawRect(Rect(0, 0, w, h), Color(9, 12, 19, 224));
+        // 5. 页眉与烟墨底幕
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(9, 12, 19, 228));
         texts.put("banner", "新手教程", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const curPageMeta = TUTORIAL_BOOK_PAGES[this.page];
-        const modeCaption = this.modeTab === "touch" ? "触屏" : (this.modeTab === "gamepad" ? "手柄" : "键鼠");
-        texts.put(
-            "xs",
-            curPageMeta.fullTitle + " · 当前图解：" + modeCaption,
-            marginX + 190,
-            topHeadY - 3,
-            toColor(PALETTE.amberCore),
-            0,
-            0.5,
-            TextAlign.Left,
-            1.2,
-            0.90,
-            0.08,
-        );
-        drawHairline(uiInkDraw, uiArt, "tut_top_line", w * 0.5, topHeadY - 24, w - marginX * 2, PALETTE.silkDim, 0.55, false, 2);
+        texts.put("xs", curPageMeta.fullTitle, marginX + 208, topHeadY - 3, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.0, 0.92, 0.08);
+        drawHairline(uiInkDraw, uiArt, "tut_top_line", w * 0.5, topHeadY - 23, w - marginX * 2, PALETTE.silkDim, 0.55, false, 2);
 
         // 右上角模式页签
         if (hasMultiModes) {
@@ -286,62 +544,55 @@ export class TutorialBookRenderer {
                 const tb = modeBoxes[ti];
                 const active = this.modeTab === modeTabs[ti].mode;
                 const hover = hitMode === ti;
+                uiDraw.drawRect(tb, active ? toColor(PALETTE.cyanDim, 145) : Color(14, 18, 28, hover ? 190 : 135));
                 uiInkDraw.drawRect(
                     tb,
-                    active ? toColor(PALETTE.cyanDim, 145) : Color(14, 18, 28, hover ? 190 : 135),
-                    0.9,
-                    toColor(active ? PALETTE.cyanCore : (hover ? PALETTE.textBright : PALETTE.silkDim), active ? 230 : 150),
+                    Color(0, 0, 0, 0),
+                    0.95,
+                    toColor(active ? PALETTE.cyanCore : (hover ? PALETTE.textBright : PALETTE.silkDim), active ? 235 : 150),
                 );
                 texts.put("xs", modeTabs[ti].label, tb.x + tb.width * 0.5, tb.y + tb.height * 0.5, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, active ? 0.98 : 0.84, 0.08);
             }
         }
 
-        // 右上角醒目朱砂按钮「开始新手演练」
+        // 右上角朱砂主按钮「开始新手演练」
         if (canLaunchStage) {
             const breathe = 0.78 + 0.22 * Math.sin(this.time * 3.0);
-            fillRadialGlow(uiGlow, ctaX + ctaW * 0.5, ctaY + ctaH * 0.5, ctaW * 0.62, 28, toColor(PALETTE.rouge, (ctaHover ? 85 : 48) * breathe), Color(182, 58, 56, 0), 12);
-            uiDraw.drawRect(ctaBox, toColor(ctaHover ? PALETTE.rouge : PALETTE.rougeSoft, ctaHover ? 235 : 205), 1.2, toColor(PALETTE.crimsonCore, 235));
+            fillRadialGlow(uiGlow, ctaX + ctaW * 0.5, ctaY + ctaH * 0.5, ctaW * 0.62, 28, toColor(PALETTE.rouge, (ctaHover ? 88 : 50) * breathe), Color(182, 58, 56, 0), 12);
+            uiDraw.drawRect(ctaBox, toColor(ctaHover ? PALETTE.rouge : PALETTE.rougeSoft, ctaHover ? 238 : 208));
+            uiInkDraw.drawRect(ctaBox, Color(0, 0, 0, 0), 1.25, toColor(PALETTE.crimsonCore, 238));
             texts.put("sm", "开始新手演练", ctaX + ctaW * 0.5, ctaY + ctaH * 0.5, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 1.4, 1.0, 0.08);
         }
 
-        // 5 页切换栏
+        // 4 页切换栏
         for (pi = 0; pi < pageCount; pi++) {
             const pb = pageBoxes[pi];
             const active = this.page === pi;
             const hover = hitPage === pi;
-            uiDraw.drawRect(
+            uiDraw.drawRect(pb, active ? toColor(PALETTE.rougeSoft, 168) : Color(14, 18, 28, hover ? 185 : 138));
+            uiInkDraw.drawRect(
                 pb,
-                active ? toColor(PALETTE.rougeSoft, 160) : Color(14, 18, 28, hover ? 185 : 138),
-                active ? 1.2 : 0.8,
-                toColor(active ? PALETTE.rouge : (hover ? PALETTE.silkLine : PALETTE.silkDim), active ? 235 : 145),
+                Color(0, 0, 0, 0),
+                active ? 1.3 : 0.8,
+                toColor(active ? PALETTE.rouge : (hover ? PALETTE.silkLine : PALETTE.silkDim), active ? 240 : 145),
             );
-            texts.put("xs", TUTORIAL_BOOK_PAGES[pi].shortTitle, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.84, 0.08);
+            texts.put("xs", TUTORIAL_BOOK_PAGES[pi].shortTitle, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.86, 0.08);
         }
 
-        // 6. 主内容区（左半宣纸示意图框 + 右半要点卡）
-        const areaY = 86 + inp.safe.bottom * 0.4;
-        const areaH = Math.max(300, pageBarY - 14 - areaY);
+        // 6. 主画幅内容区
+        const areaY = 78 + inp.safe.bottom * 0.4;
+        const areaH = Math.max(300, pageBarY - 12 - areaY);
         const areaW = w - marginX * 2;
-        const leftW = Math.round(areaW * 0.48);
-        const gapW = 24;
-        const rightW = areaW - leftW - gapW;
-        const leftRect = Rect(marginX, areaY, leftW, areaH);
-        const rightRect = Rect(marginX + leftW + gapW, areaY, rightW, areaH);
-
-        // 左图框底板
-        uiDraw.drawRect(leftRect, Color(15, 19, 28, 224));
-        drawFiligreeCorners(uiInkDraw, uiArt, "tut_left_box", leftRect.x, leftRect.y, leftRect.width, leftRect.height, PALETTE.silkDim, 0.65, 24, true, 2);
+        const stageRect = Rect(marginX, areaY, areaW, areaH);
 
         if (this.page === 0) {
-            this.drawPage1Controls(uiDraw, uiInkDraw, uiArt, uiGlow, texts, leftRect, rightRect, this.modeTab, inp.layout, hasMultiModes);
+            this.drawPage1Controls(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout, onSound);
         } else if (this.page === 1) {
-            this.drawPage2Basics(uiDraw, uiInkDraw, uiArt, uiGlow, texts, leftRect, rightRect, this.modeTab);
+            this.drawPage2Basics(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab);
         } else if (this.page === 2) {
-            this.drawPage3Combat(uiDraw, uiInkDraw, uiArt, uiGlow, texts, leftRect, rightRect, this.modeTab, inp.layout);
-        } else if (this.page === 3) {
-            this.drawPage4Stealth(uiDraw, uiInkDraw, uiArt, uiGlow, texts, leftRect, rightRect, this.modeTab, inp.layout);
+            this.drawPage3Combat(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout);
         } else {
-            this.drawPage5Advanced(uiDraw, uiInkDraw, uiArt, uiGlow, texts, leftRect, rightRect, this.modeTab, inp.layout);
+            this.drawPage4Stealth(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout);
         }
 
         // 7. 底部导航条
@@ -349,665 +600,1177 @@ export class TutorialBookRenderer {
             ? target.keyTagFor("back", "gamepad", inp.layout)
             : (inp.mode === "touch" ? "返回" : "ESC / 右键");
         const backKeyW = inp.mode === "touch" ? 64 : 96;
-        drawSilkKeycap(uiInkDraw, texts, marginX, footerY + 2, backKeyW, 24, backKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.94, backHover);
-        texts.put("sm", backLabel, marginX + backKeyW + 10, footerY + 14, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
+        drawSilkKeycap(uiInkDraw, texts, marginX, footerY + 1, backKeyW, 24, backKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.94, backHover);
+        texts.put("sm", backLabel, marginX + backKeyW + 10, footerY + 13, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.2, 0.94, 0.08);
 
-        // 上一页 / 页码 / 下一页
-        uiInkDraw.drawRect(prevBox, Color(16, 20, 30, prevHover ? 220 : 165), 0.9, toColor(prevHover ? PALETTE.amberCore : PALETTE.silkDim, prevHover ? 225 : 145));
+        uiDraw.drawRect(prevBox, Color(16, 20, 30, prevHover ? 220 : 165));
+        uiInkDraw.drawRect(prevBox, Color(0, 0, 0, 0), 0.9, toColor(prevHover ? PALETTE.amberCore : PALETTE.silkDim, prevHover ? 225 : 145));
         texts.put("xs", "< 上一页", prevBox.x + prevBox.width * 0.5, prevBox.y + prevBox.height * 0.5, toColor(prevHover ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.95, 0.08);
-        texts.put("sm", (this.page + 1) + " / " + pageCount, w * 0.5, footerY + 14, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.95, 0.08);
-        uiInkDraw.drawRect(nextBox, Color(16, 20, 30, nextHover ? 220 : 165), 0.9, toColor(nextHover ? PALETTE.amberCore : PALETTE.silkDim, nextHover ? 225 : 145));
+        texts.put("sm", (this.page + 1) + " / " + pageCount, w * 0.5, footerY + 13, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.95, 0.08);
+        uiDraw.drawRect(nextBox, Color(16, 20, 30, nextHover ? 220 : 165));
+        uiInkDraw.drawRect(nextBox, Color(0, 0, 0, 0), 0.9, toColor(nextHover ? PALETTE.amberCore : PALETTE.silkDim, nextHover ? 225 : 145));
         texts.put("xs", "下一页 >", nextBox.x + nextBox.width * 0.5, nextBox.y + nextBox.height * 0.5, toColor(nextHover ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.95, 0.08);
 
-        const rightNote = canLaunchStage
-            ? (hasMultiModes ? "左右键翻页 · LB/RB 切端 · 随时点右上进入实操" : "左右键或滚轮翻页 · 随时点右上进入实操演练")
-            : "暂停中可随时查阅 · 返回标题页可进入实操演练";
-        texts.put("xs", rightNote, w - marginX, footerY + 14, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 0.6, 0.86, 0.08);
+        if (showReloadBtn) {
+            uiDraw.drawRect(reloadBtnBox, Color(26, 24, 20, reloadBtnHover ? 235 : 190));
+            uiInkDraw.drawRect(reloadBtnBox, Color(0, 0, 0, 0), 1.0, toColor(reloadBtnHover ? PALETTE.amberCore : PALETTE.amber, 220));
+            texts.put("xs", "3×3 换弹图解", reloadBtnBox.x + reloadBtnBox.width * 0.5, reloadBtnBox.y + reloadBtnBox.height * 0.5, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+        } else {
+            const rightNote = canLaunchStage
+                ? (hasMultiModes ? "左右翻页 · LB/RB 切端 · 随时点右上实操" : "左右键或滚轮翻页 · 点右上立刻实操")
+                : "暂歇可随时查阅 · 返回标题可进演练";
+            texts.put("xs", rightNote, w - marginX, footerY + 13, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 0.5, 0.86, 0.08);
+        }
 
         return "none";
     }
 
-    // ==================== 辅助：右侧 4 张结构化要点卡 ====================
-    private drawRightCards(
+    // ==================== 暂歇态「3×3 换弹图解」单焦点速查浮层 ====================
+    private drawReloadCheatSheetOverlay(
+        inp: TutorialBookInput,
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
         texts: TextPool,
-        box: Rect.Type,
-        sectionTitle: string,
-        cards: readonly GuideCardItem[],
+        w: number,
+        h: number,
+        onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
     ): void {
-        const topY = box.y + box.height - 16;
-        texts.put("md", sectionTitle, box.x + 6, topY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.8, 0.98, 0.08);
-        const listTop = topY - 28;
-        const availH = Math.max(220, listTop - box.y);
-        const gap = 12;
-        const cardH = Math.floor((availH - gap * (cards.length - 1)) / cards.length);
+        const cardW = Math.min(620, w - 96);
+        const cardH = Math.min(390, h - 120);
+        const cx = (w - cardW) * 0.5;
+        const cy = (h - cardH) * 0.5;
+        const closeBox = Rect(cx + cardW - 102, cy + cardH - 46, 82, 28);
+        const closeHover = inp.inside && closeBox.containsPoint(inp.pointer);
 
+        // 底部 3 个纹样按钮（可点击切换连线演示）
+        const pillW = Math.floor((cardW - 88) / 3);
+        const pillH = 30;
+        const pillY = cy + 62;
+        const pillBoxes: Rect.Type[] = [];
         let i = 0;
-        for (i = 0; i < cards.length; i++) {
-            const c = cards[i];
-            const cy = listTop - (i + 1) * cardH - i * gap;
-            uiDraw.drawRect(Rect(box.x, cy, box.width, cardH), Color(15, 19, 29, 214), 0.85, toColor(c.accent, 118));
-            uiDraw.drawRect(Rect(box.x, cy, 3.5, cardH), toColor(c.accent, 235));
-            const titleY = cy + cardH - 22;
-            const line1Y = cy + cardH * 0.44;
-            const line2Y = cy + 20;
-            drawDiamond(uiInkDraw, box.x + 17, titleY, 4.2, 4.2, toColor(c.accent, 235));
-            texts.put("sm", c.title, box.x + 28, titleY, toColor(c.accent), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
-            texts.put("xs", c.line1, box.x + 16, line1Y, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.4, 0.94, 0.08);
-            if (c.line2 !== "") {
-                texts.put("xs", c.line2, box.x + 16, line2Y, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.4, 0.88, 0.08);
+        for (i = 0; i < RELOAD_DEMO_PATHS.length; i++) {
+            pillBoxes.push(Rect(cx + 32 + i * (pillW + 12), pillY, pillW, pillH));
+        }
+        const hitPill = hitRectIndex(pillBoxes, inp.pointer, inp.inside);
+
+        if (inp.back || inp.rightClick || (inp.click && closeHover)) {
+            this.showReloadOverlay = false;
+            if (onSound !== undefined) onSound("back");
+            return;
+        }
+        if (inp.click && hitPill >= 0) {
+            this.reloadDemoIdx = hitPill;
+            this.reloadDemoManual = true;
+            if (onSound !== undefined) onSound("hover");
+        } else if (inp.left) {
+            this.reloadDemoIdx = (this.reloadDemoIdx + RELOAD_DEMO_PATHS.length - 1) % RELOAD_DEMO_PATHS.length;
+            this.reloadDemoManual = true;
+            if (onSound !== undefined) onSound("hover");
+        } else if (inp.right) {
+            this.reloadDemoIdx = (this.reloadDemoIdx + 1) % RELOAD_DEMO_PATHS.length;
+            this.reloadDemoManual = true;
+            if (onSound !== undefined) onSound("hover");
+        }
+
+        const cycle = 2.8;
+        if (!this.reloadDemoManual) {
+            this.reloadDemoIdx = Math.floor(this.time / cycle) % RELOAD_DEMO_PATHS.length;
+        }
+        const demoProg = (this.time % cycle) / cycle;
+        const activeDemo = RELOAD_DEMO_PATHS[this.reloadDemoIdx];
+
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 10, 16, 210));
+        uiDraw.drawRect(Rect(cx, cy, cardW, cardH), Color(14, 18, 28, 246));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_reload_ov", cx, cy, cardW, cardH, PALETTE.amberCore, 0.85, 26, true, 5);
+
+        texts.put("md", "慢时 3×3 换弹盘速查", cx + 28, cy + cardH - 32, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.4, 0.98, 0.08);
+        uiDraw.drawRect(closeBox, Color(24, 28, 40, closeHover ? 235 : 185));
+        uiInkDraw.drawRect(closeBox, Color(0, 0, 0, 0), 0.95, toColor(closeHover ? PALETTE.amberCore : PALETTE.silkDim, 220));
+        texts.put("xs", "返回图解", closeBox.x + closeBox.width * 0.5, closeBox.y + closeBox.height * 0.5, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+        drawHairline(uiInkDraw, uiArt, "tut_reload_div", w * 0.5, cy + cardH - 54, cardW - 56, PALETTE.silkDim, 0.55, false, 2);
+
+        // 居中放大 3×3 换弹盘演示
+        texts.put("sm", activeDemo.title, w * 0.5, cy + cardH - 78, toColor(activeDemo.col), 0.5, 0.5, TextAlign.Center, 0.6, 0.98, 0.08);
+        drawReloadGridDemo(uiDraw, uiInkDraw, uiArt, uiGlow, texts, w * 0.5, cy + cardH * 0.5 + 4, 46, this.reloadDemoIdx, demoProg, "tut_ov_gl");
+
+        // 3 个纹样切换钮
+        for (i = 0; i < RELOAD_DEMO_PATHS.length; i++) {
+            const pb = pillBoxes[i];
+            const active = i === this.reloadDemoIdx;
+            const d = RELOAD_DEMO_PATHS[i];
+            uiDraw.drawRect(pb, active ? Color(28, 34, 48, 238) : Color(16, 20, 30, 190));
+            uiInkDraw.drawRect(pb, Color(0, 0, 0, 0), active ? 1.35 : 0.85, toColor(d.col, active ? 240 : 135));
+            texts.put("xs", d.shortTag, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : d.col), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+        }
+
+        const rKey = reloadKeyTextFor(this.modeTab, inp.layout);
+        texts.put("xs", "按 [" + rKey + "] 开盘降速 · 一笔从左下连至右上", w * 0.5, cy + 28, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.08);
+    }
+
+    // ==================== 第 1 页：按键速查（大画幅直标 + 右侧互动动作预览窗） ====================
+    private drawPage1Controls(
+        inp: TutorialBookInput,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        stage: Rect.Type,
+        mode: InputMode,
+        layout: GamepadLayout,
+        onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
+    ): void {
+        const gap = 18;
+        const leftW = Math.round(stage.width * 0.64);
+        const rightW = stage.width - leftW - gap;
+        const left = Rect(stage.x, stage.y, leftW, stage.height);
+        const right = Rect(stage.x + leftW + gap, stage.y, rightW, stage.height);
+
+        // 键盘/手柄上下键也可以切换右侧动作预览
+        if (inp.up) {
+            this.selectedActionIdx = (this.selectedActionIdx + ACTION_SPECS.length - 1) % ACTION_SPECS.length;
+            this.actionManual = true;
+            if (onSound !== undefined) onSound("hover");
+        } else if (inp.down) {
+            this.selectedActionIdx = (this.selectedActionIdx + 1) % ACTION_SPECS.length;
+            this.actionManual = true;
+            if (onSound !== undefined) onSound("hover");
+        } else if (!this.actionManual) {
+            this.selectedActionIdx = Math.floor(this.time / 3.4) % ACTION_SPECS.length;
+        }
+
+        // 底框
+        uiDraw.drawRect(left, Color(14, 18, 27, 224));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p1_l", left.x, left.y, left.width, left.height, PALETTE.silkDim, 0.65, 22, true, 2);
+        uiDraw.drawRect(right, Color(14, 18, 27, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p1_r", right.x, right.y, right.width, right.height, PALETTE.amberDim, 0.72, 22, true, 2);
+
+        const hotspots: KeyHotspot[] = [];
+        const cx = left.x + left.width * 0.5;
+        const cy = left.y + left.height * 0.5;
+
+        // 先收集当前端硬件图热区并判定悬停/点击
+        if (mode === "kbm") {
+            const ks = Math.max(40, Math.min(50, Math.floor(left.width * 0.068)));
+            const kg = 8;
+            const kbX = left.x + Math.max(28, Math.round(left.width * 0.06));
+            const kbY = cy - ks * 1.45;
+            const wasdRect = Rect(kbX, kbY + ks + kg, (ks + kg) * 3 - kg, (ks + kg) * 2 - kg);
+            const eRect = Rect(kbX + (ks + kg) * 2, kbY + (ks + kg) * 2, ks, ks);
+            const fRect = Rect(kbX + (ks + kg) * 3, kbY + ks + kg, ks, ks);
+            const shiftRect = Rect(kbX, kbY, Math.round(ks * 1.55), ks - 4);
+            const ctrlRect = Rect(kbX + Math.round(ks * 1.55) + kg, kbY, Math.round(ks * 1.25), ks - 4);
+            const spaceRect = Rect(kbX + Math.round(ks * 2.8) + kg * 2, kbY, Math.round(ks * 1.5), ks - 4);
+            const mx = left.x + left.width - Math.max(194, Math.round(left.width * 0.28));
+            const my = cy - 68;
+            const mw = 96;
+            const mh = 142;
+            const lmbRect = Rect(mx + 2, my + mh * 0.50, mw * 0.5 - 3, mh * 0.48);
+            const rmbRect = Rect(mx + mw * 0.5 + 1, my + mh * 0.50, mw * 0.5 - 3, mh * 0.48);
+
+            // E/F 与 W/A/S/D 细分热区（E 优先于 WASD 框）
+            hotspots.push({ rect: eRect, actionIdx: 3 });
+            hotspots.push({ rect: fRect, actionIdx: 2 });
+            hotspots.push({ rect: wasdRect, actionIdx: 0 });
+            hotspots.push({ rect: shiftRect, actionIdx: 1 });
+            hotspots.push({ rect: ctrlRect, actionIdx: 5 });
+            hotspots.push({ rect: spaceRect, actionIdx: 4 });
+            hotspots.push({ rect: lmbRect, actionIdx: 2 });
+            hotspots.push({ rect: rmbRect, actionIdx: 3 });
+
+            this.applyPage1Hotspots(inp, hotspots, onSound);
+            const sel = this.selectedActionIdx;
+
+            // 绘制键盘区
+            const moveOn = sel === 0;
+            const covOn = sel === 1;
+            const fireOn = sel === 2;
+            const intOn = sel === 3;
+            const jmpOn = sel === 4;
+            const crcOn = sel === 5;
+
+            drawKeyBox(uiDraw, uiInkDraw, texts, kbX + ks + kg, kbY + (ks + kg) * 2, ks, ks, "W", PALETTE.cyanCore, moveOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, kbX, kbY + ks + kg, ks, ks, "A", PALETTE.cyanCore, moveOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, kbX + ks + kg, kbY + ks + kg, ks, ks, "S", PALETTE.cyanCore, moveOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, kbX + (ks + kg) * 2, kbY + ks + kg, ks, ks, "D", PALETTE.cyanCore, moveOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, eRect.x, eRect.y, eRect.width, eRect.height, "E", PALETTE.amberCore, intOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, fRect.x, fRect.y, fRect.width, fRect.height, "F", PALETTE.rouge, fireOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, shiftRect.x, shiftRect.y, shiftRect.width, shiftRect.height, "SHIFT", PALETTE.emerald, covOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, ctrlRect.x, ctrlRect.y, ctrlRect.width, ctrlRect.height, "CTRL", PALETTE.emerald, crcOn);
+            drawKeyBox(uiDraw, uiInkDraw, texts, spaceRect.x, spaceRect.y, spaceRect.width, spaceRect.height, "SPACE", PALETTE.cyan, jmpOn);
+
+            // 鼠标本体 + 左右键
+            uiDraw.drawRect(Rect(mx, my, mw, mh), Color(20, 25, 36, 228));
+            uiInkDraw.drawRect(Rect(mx, my, mw, mh), Color(0, 0, 0, 0), 1.3, toColor(PALETTE.silkLine, 190));
+            uiDraw.drawRect(lmbRect, toColor(fireOn ? PALETTE.rouge : PALETTE.rougeSoft, fireOn ? 205 : 130));
+            uiInkDraw.drawRect(lmbRect, Color(0, 0, 0, 0), fireOn ? 1.8 : 1.0, toColor(PALETTE.rouge, fireOn ? 250 : 195));
+            uiDraw.drawRect(rmbRect, toColor(PALETTE.amberDim, 105));
+            uiInkDraw.drawRect(rmbRect, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.amberCore, 185));
+            uiDraw.drawRect(Rect(mx + mw * 0.5 - 3, my + mh * 0.72, 6, 18), Color(12, 15, 22, 238));
+            uiInkDraw.drawRect(Rect(mx + mw * 0.5 - 3, my + mh * 0.72, 6, 18), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.silkLine, 200));
+            texts.put("xs", "左键", lmbRect.x + lmbRect.width * 0.44, lmbRect.y + lmbRect.height * 0.44, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.95, 0.08);
+            texts.put("xs", "右键", rmbRect.x + rmbRect.width * 0.56, rmbRect.y + rmbRect.height * 0.44, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
+            texts.put("xs", "移动瞄准", mx + mw * 0.5, my + 28, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0, 0.90, 0.08);
+
+            // 直接引线标注（扫一眼即懂，零查表）
+            drawLeaderCallout(uiInkDraw, texts, kbX + ks * 1.5 + kg, kbY + (ks + kg) * 3 - 4, kbX + ks * 1.5 + kg, kbY + (ks + kg) * 3 + 36, "移动 · 上下切道", PALETTE.cyanCore, TextAlign.Center, moveOn);
+            drawLeaderCallout(uiInkDraw, texts, eRect.x + eRect.width * 0.5, eRect.y + eRect.height, eRect.x + eRect.width + 24, eRect.y + eRect.height + 30, "交互 · 推车 · 安抚", PALETTE.amberCore, TextAlign.Left, intOn);
+            drawLeaderCallout(uiInkDraw, texts, shiftRect.x + shiftRect.width * 0.45, shiftRect.y, shiftRect.x + shiftRect.width * 0.45, shiftRect.y - 38, "贴掩体 / 轻步", PALETTE.emerald, TextAlign.Center, covOn);
+            drawLeaderCallout(uiInkDraw, texts, ctrlRect.x + ctrlRect.width * 0.5, ctrlRect.y, ctrlRect.x + ctrlRect.width * 0.5, ctrlRect.y - 68, "蹲下钻桌底", PALETTE.emerald, TextAlign.Center, crcOn);
+            drawLeaderCallout(uiInkDraw, texts, spaceRect.x + spaceRect.width * 0.5, spaceRect.y, spaceRect.x + spaceRect.width * 0.5, spaceRect.y - 38, "翻滚 / 跳跃", PALETTE.cyan, TextAlign.Center, jmpOn);
+            drawLeaderCallout(uiInkDraw, texts, lmbRect.x + lmbRect.width * 0.5, lmbRect.y + lmbRect.height, mx + 20, my + mh + 36, "射击 / 丢瓶", PALETTE.rouge, TextAlign.Center, fireOn);
+            drawLeaderCallout(uiInkDraw, texts, rmbRect.x + rmbRect.width * 0.72, my, mx + mw * 0.65, my - 34, "取消 / 换弹", PALETTE.amberCore, TextAlign.Center, false);
+
+            texts.put("xs", "长按 R 重试检查点 · ESC 暂歇", cx, left.y + 22, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.86, 0.08);
+        } else if (mode === "gamepad") {
+            const isNin = layout === "nintendo";
+            const gw = Math.max(250, Math.min(316, left.width - 230));
+            const gh = 152;
+            const gx = cx - gw * 0.5;
+            const gy = cy - gh * 0.5 - 6;
+
+            const ltRect = Rect(gx + 16, gy + gh + 6, 94, 26);
+            const rtRect = Rect(gx + gw - 110, gy + gh + 6, 94, 26);
+            const lStickRect = Rect(gx + 38, gy + 56, 68, 68);
+            const rStickRect = Rect(cx + 8, gy + 24, 58, 58);
+            const fx = gx + gw - 66;
+            const fy = gy + 94;
+            const yRect = Rect(fx - 15, fy + 18, 30, 24);
+            const xRect = Rect(fx - 47, fy - 10, 30, 24);
+            const bRect = Rect(fx + 17, fy - 10, 30, 24);
+            const aRect = Rect(fx - 15, fy - 38, 30, 24);
+
+            hotspots.push({ rect: lStickRect, actionIdx: 0 });
+            hotspots.push({ rect: ltRect, actionIdx: 1 });
+            hotspots.push({ rect: rtRect, actionIdx: 2 });
+            hotspots.push({ rect: rStickRect, actionIdx: 2 });
+            hotspots.push({ rect: yRect, actionIdx: 3 });
+            hotspots.push({ rect: xRect, actionIdx: 3 });
+            hotspots.push({ rect: isNin ? bRect : aRect, actionIdx: 4 });
+            hotspots.push({ rect: isNin ? aRect : bRect, actionIdx: 5 });
+
+            this.applyPage1Hotspots(inp, hotspots, onSound);
+            const sel = this.selectedActionIdx;
+
+            // 手柄主体
+            uiDraw.drawRect(Rect(gx, gy + 22, gw, gh - 22), Color(20, 25, 36, 228));
+            uiInkDraw.drawRect(Rect(gx, gy + 22, gw, gh - 22), Color(0, 0, 0, 0), 1.3, toColor(PALETTE.silkLine, 185));
+            drawKeyBox(uiDraw, uiInkDraw, texts, ltRect.x, ltRect.y, ltRect.width, ltRect.height, "LT / LB", PALETTE.emerald, sel === 1);
+            drawKeyBox(uiDraw, uiInkDraw, texts, rtRect.x, rtRect.y, rtRect.width, rtRect.height, "RT", PALETTE.rouge, sel === 2);
+
+            // 左摇杆
+            const lsx = lStickRect.x + lStickRect.width * 0.5;
+            const lsy = lStickRect.y + lStickRect.height * 0.5;
+            drawThinRing(uiInkDraw, Vec2(lsx, lsy), 28, sel === 0 ? 2.4 : 1.6, toColor(PALETTE.cyanCore, sel === 0 ? 250 : 210));
+            drawThinRing(uiInkDraw, Vec2(lsx, lsy), 13, 1.3, toColor(PALETTE.emerald, 195));
+            texts.put("xs", "L", lsx, lsy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
+
+            // 右摇杆
+            const rsx = rStickRect.x + rStickRect.width * 0.5;
+            const rsy = rStickRect.y + rStickRect.height * 0.5;
+            drawThinRing(uiInkDraw, Vec2(rsx, rsy), 22, sel === 2 ? 2.2 : 1.5, toColor(PALETTE.amberCore, sel === 2 ? 245 : 200));
+            texts.put("xs", "R", rsx, rsy, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
+
+            // ABXY
+            drawKeyBox(uiDraw, uiInkDraw, texts, yRect.x, yRect.y, yRect.width, yRect.height, "Y", PALETTE.amberCore, sel === 3);
+            drawKeyBox(uiDraw, uiInkDraw, texts, xRect.x, xRect.y, xRect.width, xRect.height, "X", PALETTE.amber, sel === 3);
+            drawKeyBox(uiDraw, uiInkDraw, texts, bRect.x, bRect.y, bRect.width, bRect.height, "B", isNin ? PALETTE.cyan : PALETTE.emerald, isNin ? sel === 4 : sel === 5);
+            drawKeyBox(uiDraw, uiInkDraw, texts, aRect.x, aRect.y, aRect.width, aRect.height, "A", isNin ? PALETTE.emerald : PALETTE.cyan, isNin ? sel === 5 : sel === 4);
+
+            // 引线直标
+            drawLeaderCallout(uiInkDraw, texts, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height + 34, "贴掩体 / 轻步", PALETTE.emerald, TextAlign.Center, sel === 1);
+            drawLeaderCallout(uiInkDraw, texts, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height + 34, "射击 / 丢瓶", PALETTE.rouge, TextAlign.Center, sel === 2);
+            drawLeaderCallout(uiInkDraw, texts, lsx - 28, lsy, gx - 26, lsy, "移动 / 轻推慢走", PALETTE.cyanCore, TextAlign.Right, sel === 0);
+            drawLeaderCallout(uiInkDraw, texts, rsx, rsy - 24, rsx, gy - 24, "右摇杆瞄准", PALETTE.amberCore, TextAlign.Center, sel === 2);
+            drawLeaderCallout(uiInkDraw, texts, yRect.x + yRect.width, yRect.y + 12, gx + gw + 22, yRect.y + 20, "Y/RB 交互安抚", PALETTE.amberCore, TextAlign.Left, sel === 3);
+            if (isNin) {
+                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, gx + gw + 22, bRect.y + 10, "B 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
+                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, gx + gw + 22, aRect.y - 6, "A 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
+            } else {
+                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, gx + gw + 22, bRect.y + 10, "B 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
+                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, gx + gw + 22, aRect.y - 6, "A 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
+            }
+
+            texts.put("xs", (isNin ? "日系布局" : "标准布局") + " · START 暂歇 · 长按 BACK 重试", cx, left.y + 22, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.86, 0.08);
+        } else {
+            // 触屏掌机大画幅直标
+            const sx = left.x + 28;
+            const sy = left.y + 62;
+            const sw = left.width - 56;
+            const sh = left.height - 110;
+            uiDraw.drawRect(Rect(sx, sy, sw, sh), Color(12, 16, 24, 232));
+            uiInkDraw.drawRect(Rect(sx, sy, sw, sh), Color(0, 0, 0, 0), 1.2, toColor(PALETTE.silkDim, 175));
+
+            const jx = sx + Math.max(92, sw * 0.18);
+            const jy = sy + Math.max(82, sh * 0.34);
+            const aimX = sx + sw * 0.52;
+            const aimY = sy + sh * 0.64;
+            const bx = sx + sw - Math.max(76, sw * 0.13);
+            const by = sy + Math.max(62, sh * 0.24);
+
+            const joyRect = Rect(jx - 50, jy - 50, 100, 100);
+            const aimRect = Rect(aimX - 68, aimY - 36, 136, 72);
+            const fireBtnRect = Rect(bx - 30, by - 30, 60, 60);
+            const intBtnRect = Rect(bx - 92, by - 6, 48, 48);
+            const covBtnRect = Rect(bx - 42, by + 48, 48, 48);
+            const jmpBtnRect = Rect(bx - 102, by + 56, 48, 48);
+
+            hotspots.push({ rect: joyRect, actionIdx: 0 });
+            hotspots.push({ rect: aimRect, actionIdx: 2 });
+            hotspots.push({ rect: fireBtnRect, actionIdx: 2 });
+            hotspots.push({ rect: intBtnRect, actionIdx: 3 });
+            hotspots.push({ rect: covBtnRect, actionIdx: 1 });
+            hotspots.push({ rect: jmpBtnRect, actionIdx: 4 });
+
+            this.applyPage1Hotspots(inp, hotspots, onSound);
+            const sel = this.selectedActionIdx;
+
+            // 左侧双圈摇杆
+            drawThinRing(uiInkDraw, Vec2(jx, jy), 46, sel === 0 ? 2.4 : 1.6, toColor(PALETTE.cyanCore, sel === 0 ? 248 : 210));
+            drawThinRing(uiInkDraw, Vec2(jx, jy), 23, 1.4, toColor(PALETTE.emerald, 195));
+            uiInkDraw.drawDot(Vec2(jx + 10, jy + 6), 11, toColor(PALETTE.cyanCore, 230));
+            drawLeaderCallout(uiInkDraw, texts, jx, jy + 48, jx, jy + 82, "内圈轻步 · 外圈奔跑", PALETTE.cyanCore, TextAlign.Center, sel === 0);
+
+            // 中上拖屏瞄准
+            fillRadialGlow(uiGlow, aimX, aimY, 38, 26, toColor(PALETTE.rouge, sel === 2 ? 78 : 48), Color(182, 58, 56, 0), 10);
+            drawArrowSegment(uiInkDraw, aimX - 36, aimY - 14, aimX + 38, aimY + 14, toColor(PALETTE.amberCore, 235), 1.8);
+            texts.put("xs", "拖屏瞄准 · 滑入取消圈放弃", aimX, aimY + 34, toColor(sel === 2 ? PALETTE.textBright : PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.94, 0.08);
+
+            // 右下四圆钮
+            uiDraw.drawDot(Vec2(bx, by), 28, toColor(PALETTE.rougeSoft, sel === 2 ? 205 : 150));
+            drawThinRing(uiInkDraw, Vec2(bx, by), 28, sel === 2 ? 2.2 : 1.5, toColor(PALETTE.rouge, 240));
+            texts.put("xs", "射/投", bx, by, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
+
+            uiDraw.drawDot(Vec2(bx - 72, by + 18), 23, Color(20, 26, 38, sel === 3 ? 240 : 205));
+            drawThinRing(uiInkDraw, Vec2(bx - 72, by + 18), 23, sel === 3 ? 2.0 : 1.4, toColor(PALETTE.amberCore, 225));
+            texts.put("xs", "交互", bx - 72, by + 18, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
+
+            uiDraw.drawDot(Vec2(bx - 16, by + 76), 24, Color(20, 26, 38, sel === 1 || sel === 5 ? 240 : 205));
+            drawThinRing(uiInkDraw, Vec2(bx - 16, by + 76), 24, sel === 1 || sel === 5 ? 2.0 : 1.4, toColor(PALETTE.emerald, 225));
+            texts.put("xs", "掩/蹲", bx - 16, by + 76, toColor(PALETTE.emerald), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
+
+            uiDraw.drawDot(Vec2(bx - 82, by + 84), 24, Color(20, 26, 38, sel === 4 ? 240 : 205));
+            drawThinRing(uiInkDraw, Vec2(bx - 82, by + 84), 24, sel === 4 ? 2.0 : 1.4, toColor(PALETTE.cyan, 225));
+            texts.put("xs", "滚/跳", bx - 82, by + 84, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
+
+            texts.put("xs", "竖屏自动切为上画面 + 下掌机台 · 推车点一次即锁柄", cx, left.y + 24, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.3, 0.88, 0.08);
+        }
+
+        // 右侧：互动动作演示小窗（实时用真精灵演练当前选中的按键动作）
+        this.drawPage1ActionPreview(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, right, mode, layout, onSound);
+    }
+
+    private applyPage1Hotspots(
+        inp: TutorialBookInput,
+        hotspots: readonly KeyHotspot[],
+        onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
+    ): void {
+        if (!inp.inside) return;
+        let i = 0;
+        for (i = 0; i < hotspots.length; i++) {
+            if (hotspots[i].rect.containsPoint(inp.pointer)) {
+                const nextIdx = hotspots[i].actionIdx;
+                if (nextIdx !== this.selectedActionIdx) {
+                    this.selectedActionIdx = nextIdx;
+                    if (onSound !== undefined) onSound("hover");
+                }
+                this.actionManual = true;
+                return;
             }
         }
     }
 
-    // ==================== 第 1 页：操控模式全览 ====================
-    private drawPage1Controls(
+    private drawPage1ActionPreview(
+        inp: TutorialBookInput,
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
-        _uiArt: AssetSlotHost,
+        uiArt: AssetSlotHost,
         uiGlow: DrawNode.Type,
         texts: TextPool,
-        left: Rect.Type,
-        right: Rect.Type,
+        box: Rect.Type,
         mode: InputMode,
         layout: GamepadLayout,
-        hasMultiModes: boolean,
+        onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
     ): void {
-        const cx = left.x + left.width * 0.5;
-        const cy = left.y + left.height * 0.5;
+        const spec = ACTION_SPECS[this.selectedActionIdx];
+        const keyStr = actionKeyTextFor(spec.id, mode, layout);
+        const cx = box.x + box.width * 0.5;
 
-        if (mode === "kbm") {
-            texts.put("sm", "键鼠区位示意图（左手位移机关 · 右手瞄射换弹）", cx, left.y + left.height - 26, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+        // 顶部高亮键帽 + 动作大名
+        const topY = box.y + box.height - 34;
+        drawFloatingKeyBadge(uiInkDraw, texts, cx, topY, keyStr, spec.accent, 1);
+        texts.put("md", spec.title, cx, topY - 34, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.2, 0.98, 0.08);
 
-            // 左侧键盘核心区
-            const kbX = left.x + 28;
-            const kbY = cy - 66;
-            const ks = 44;
-            const kg = 7;
-            drawKeyBox(uiInkDraw, texts, kbX, kbY + (ks + kg) * 2, ks, ks, "Q", PALETTE.amber, true);
-            drawKeyBox(uiInkDraw, texts, kbX + ks + kg, kbY + (ks + kg) * 2, ks, ks, "W", PALETTE.cyanCore, true);
-            drawKeyBox(uiInkDraw, texts, kbX + (ks + kg) * 2, kbY + (ks + kg) * 2, ks, ks, "E", PALETTE.amberCore, true);
-            drawKeyBox(uiInkDraw, texts, kbX + (ks + kg) * 3, kbY + (ks + kg) * 2, ks, ks, "R", PALETTE.silkDim, false);
+        // 中部实机精灵微舞台
+        const stagePad = 18;
+        const stX = box.x + stagePad;
+        const stY = box.y + 92;
+        const stW = box.width - stagePad * 2;
+        const stH = Math.max(150, topY - 56 - stY);
+        uiDraw.drawRect(Rect(stX, stY, stW, stH), Color(10, 14, 22, 238));
+        uiInkDraw.drawRect(Rect(stX, stY, stW, stH), Color(0, 0, 0, 0), 0.9, toColor(spec.accent, 140));
 
-            drawKeyBox(uiInkDraw, texts, kbX, kbY + ks + kg, ks, ks, "A", PALETTE.cyanCore, true);
-            drawKeyBox(uiInkDraw, texts, kbX + ks + kg, kbY + ks + kg, ks, ks, "S", PALETTE.cyanCore, true);
-            drawKeyBox(uiInkDraw, texts, kbX + (ks + kg) * 2, kbY + ks + kg, ks, ks, "D", PALETTE.cyanCore, true);
-            drawKeyBox(uiInkDraw, texts, kbX + (ks + kg) * 3, kbY + ks + kg, ks, ks, "F", PALETTE.amber, true);
+        const gY = stY + 26;
+        uiInkDraw.drawSegment(Vec2(stX + 10, gY), Vec2(stX + stW - 10, gY), 1.1, toColor(PALETTE.silkDim, 145));
 
-            drawKeyBox(uiInkDraw, texts, kbX, kbY, ks * 1.45, ks - 4, "SHIFT", PALETTE.cyan, true);
-            drawKeyBox(uiInkDraw, texts, kbX + ks * 1.45 + kg, kbY, ks * 1.15, ks - 4, "CTRL", PALETTE.emerald, true);
-            drawKeyBox(uiInkDraw, texts, kbX + ks * 2.6 + kg * 2, kbY, ks * 1.4, ks - 4, "SPACE", PALETTE.silkLine, true);
+        const t = (this.time % 2.4) / 2.4;
+        const runFrame = Math.floor(this.time * 6) % 2;
 
-            // 右侧鼠标示意图
-            const mx = left.x + left.width - 134;
-            const my = cy - 42;
-            const mw = 86;
-            const mh = 128;
-            uiDraw.drawRect(Rect(mx, my, mw, mh), Color(20, 25, 36, 224), 1.3, toColor(PALETTE.silkLine, 195));
-            uiDraw.drawRect(Rect(mx + 2, my + mh * 0.52, mw * 0.5 - 3, mh * 0.46), toColor(PALETTE.rougeSoft, 145), 1.0, toColor(PALETTE.rouge, 225));
-            uiDraw.drawRect(Rect(mx + mw * 0.5 + 1, my + mh * 0.52, mw * 0.5 - 3, mh * 0.46), toColor(PALETTE.amberDim, 125), 1.0, toColor(PALETTE.amberCore, 210));
-            uiInkDraw.drawRect(Rect(mx + mw * 0.5 - 5, my + mh * 0.68, 10, 22), Color(12, 15, 22, 235), 1.0, toColor(PALETTE.silkLine, 210));
-            texts.put("xs", "左射/投", mx + mw * 0.25, my + mh * 0.74, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
-            texts.put("xs", "右换弹", mx + mw * 0.75, my + mh * 0.74, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
-            texts.put("xs", "移动准星", mx + mw * 0.5, my + 26, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0, 0.90, 0.08);
-
-            // 图底简注
-            texts.put("xs", "WASD 左右与里外纵深  ·  E 交互/推车  ·  Q/右键 换弹盘", cx, left.y + 48, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
-            texts.put("xs", "SHIFT 掩体/轻步  ·  CTRL/C 蹲伏  ·  SPACE 翻滚/跳  ·  长按 R 重试", cx, left.y + 24, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.88, 0.08);
-        } else if (mode === "gamepad") {
-            const isNin = layout === "nintendo";
-            const confirmBtn = isNin ? "B" : "A";
-            const cancelBtn = isNin ? "A" : "B";
-            texts.put("sm", "手柄区位示意图（" + (isNin ? "日系 B确认" : "标准 A确认") + "）", cx, left.y + left.height - 26, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
-
-            // 手柄主体轮廓
-            const gx = cx - 156;
-            const gy = cy - 68;
-            const gw = 312;
-            const gh = 148;
-            uiDraw.drawRect(Rect(gx, gy + 26, gw, gh - 26), Color(22, 27, 38, 224), 1.3, toColor(PALETTE.silkLine, 185));
-            uiDraw.drawRect(Rect(gx + 14, gy + gh + 4, 86, 22), Color(24, 34, 48, 220), 1.0, toColor(PALETTE.cyan, 210));
-            uiDraw.drawRect(Rect(gx + gw - 100, gy + gh + 4, 86, 22), toColor(PALETTE.rougeSoft, 180), 1.0, toColor(PALETTE.rouge, 225));
-            texts.put("xs", "LT/LB 掩体/轻步", gx + 57, gy + gh + 15, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.95, 0.08);
-            texts.put("xs", "RT 开火/投瓶", gx + gw - 57, gy + gh + 15, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.95, 0.08);
-
-            // 左摇杆（位移+纵深）
-            uiInkDraw.drawRing(Vec2(gx + 70, gy + 88), 24, 28, Color(0, 0, 0, 0), 1.4, toColor(PALETTE.cyanCore, 225));
-            uiInkDraw.drawRing(Vec2(gx + 70, gy + 88), 11, 13, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.emerald, 175));
-            texts.put("xs", "左摇杆", gx + 70, gy + 44, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
-
-            // 右摇杆（360 瞄准）
-            uiInkDraw.drawRing(Vec2(cx + 38, gy + 58), 20, 24, Color(0, 0, 0, 0), 1.3, toColor(PALETTE.amberCore, 215));
-            texts.put("xs", "右摇杆瞄", cx + 38, gy + 24, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-
-            // 右侧 ABXY 四键
-            const fx = gx + gw - 62;
-            const fy = gy + 94;
-            drawKeyBox(uiInkDraw, texts, fx - 14, fy + 16, 28, 22, "Y", PALETTE.amberCore, true);
-            drawKeyBox(uiInkDraw, texts, fx - 44, fy - 10, 28, 22, "X", PALETTE.rouge, true);
-            drawKeyBox(uiInkDraw, texts, fx + 16, fy - 10, 28, 22, "B", isNin ? PALETTE.cyanCore : PALETTE.emerald, true);
-            drawKeyBox(uiInkDraw, texts, fx - 14, fy - 36, 28, 22, "A", isNin ? PALETTE.emerald : PALETTE.cyanCore, true);
-
-            texts.put("xs", "Y/RB 交互安抚  ·  " + confirmBtn + " 翻滚/跳  ·  " + cancelBtn + " 蹲伏/换弹", cx, left.y + 48, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
-            texts.put("xs", "左摇杆轻推内圈自动轻步  ·  START 暂歇  ·  长按 BACK 重试", cx, left.y + 24, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.88, 0.08);
+        if (spec.id === "move") {
+            // 演示左右走 + 上下切道微缩
+            const walkX = stX + stW * (0.24 + 0.52 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2)));
+            const facing = t < 0.5 ? 1 : -1;
+            const depthShift = t > 0.35 && t < 0.75 ? 20 : 0;
+            const scale = depthShift > 0 ? 0.88 : 1.0;
+            uiInkDraw.drawSegment(Vec2(stX + 18, gY + 22), Vec2(stX + stW - 18, gY + 22), 0.7, toColor(PALETTE.cyanDim, 110));
+            uiArt.tryPlace("soldier_run", "p1_act_move", walkX, gY + depthShift, 84 * scale, 108 * scale, { frame: runFrame, facing, layer: 4 });
+            if (depthShift > 0) {
+                drawArrowSegment(uiInkDraw, walkX, gY + 6, walkX, gY + 24, toColor(PALETTE.cyanCore, 220), 1.6);
+            }
+        } else if (spec.id === "cover") {
+            const covX = cx + 8;
+            uiArt.tryPlace("cover_stone", "p1_act_cov_st", covX, gY, 54, 48, { layer: 2 });
+            uiArt.tryPlace("soldier_cover", "p1_act_cov_zs", covX - 38, gY, 84, 104, { facing: 1, layer: 4 });
+            if (t > 0.35 && t < 0.75) {
+                drawArrowSegment(uiInkDraw, stX + stW - 14, gY + 34, covX + 26, gY + 34, toColor(PALETTE.rouge, 235), 2.0);
+                fillRadialGlow(uiGlow, covX + 24, gY + 34, 18, 18, toColor(PALETTE.amberCore, 110), Color(244, 234, 214, 0), 8);
+                uiArt.tryPlace("fe_vfx_hit_spark", "p1_act_cov_sp", covX + 24, gY + 34, 24, 24, { layer: 5 });
+            }
+            uiInkDraw.drawArc(Vec2(covX - 10, gY + 32), 24, -55, 55, 2.0, toColor(PALETTE.emerald, 235));
+        } else if (spec.id === "fire") {
+            const sx = stX + stW * 0.30;
+            const ex = stX + stW * 0.76;
+            const firing = t > 0.35 && t < 0.72;
+            const enemyDown = t > 0.52;
+            uiArt.tryPlace(firing ? "soldier_fire" : "soldier_idle", "p1_act_fire_zs", sx, gY, 90, 108, { facing: 1, layer: 4 });
+            uiArt.tryPlace(enemyDown ? "enemy_down" : "enemy_aim", "p1_act_fire_en", ex, gY, 72, 100, { facing: -1, layer: 3, refHeight: 63 });
+            if (firing) {
+                uiArt.tryPlace("fe_vfx_muzzle", "p1_act_fire_mz", sx + 54, gY + 72, 24, 16, { layer: 5 });
+                uiInkDraw.drawSegment(Vec2(sx + 58, gY + 72), Vec2(ex - 12, gY + (enemyDown ? 26 : 68)), 2.0, toColor(PALETTE.amberCore, 235));
+                fillRadialGlow(uiGlow, sx + 56, gY + 72, 18, 14, toColor(PALETTE.amberCore, 95), Color(244, 234, 214, 0), 8);
+            }
+        } else if (spec.id === "interact") {
+            const pushPhase = t < 0.5;
+            if (pushPhase) {
+                const shift = (t / 0.5) * 44;
+                uiArt.tryPlace("prop_cart", "p1_act_int_cart", stX + stW * 0.44 + shift, gY, 64, 46, { layer: 3 });
+                uiArt.tryPlace("soldier_push", "p1_act_int_zs", stX + stW * 0.25 + shift, gY, 84, 104, { frame: runFrame, facing: 1, layer: 4 });
+            } else {
+                const sub = (t - 0.5) / 0.5;
+                uiArt.tryPlace("soldier_knock", "p1_act_int_kn", cx - 28, gY, 82, 104, { frame: Math.floor(sub * 4) % 2, facing: 1, layer: 4 });
+                uiArt.tryPlace(sub > 0.6 ? "child_idle" : "child_fear", "p1_act_int_xm", cx + 28, gY, 56, 78, { facing: -1, layer: 4 });
+                if (sub > 0.6) {
+                    drawCheckMark(uiInkDraw, cx + 28, gY + 90, 7, toColor(PALETTE.emerald, 240));
+                }
+            }
+        } else if (spec.id === "jump") {
+            const dash = t < 0.6 ? (t / 0.6) : 1;
+            const px = stX + stW * (0.24 + 0.48 * dash);
+            const rolling = t > 0.12 && t < 0.58;
+            uiArt.tryPlace(rolling ? "soldier_roll" : "soldier_idle", "p1_act_jmp_zs", px, gY, 86, 104, { facing: 1, layer: 4 });
+            if (rolling) {
+                uiInkDraw.drawSegment(Vec2(stX + 18, gY + 64), Vec2(stX + stW - 18, gY + 64), 1.6, toColor(PALETTE.rouge, 210));
+            }
         } else {
-            texts.put("sm", "触屏水墨掌机布局示意图（左手走位 · 右手瞄射交互）", cx, left.y + left.height - 26, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
-            const sx = left.x + 26;
-            const sy = left.y + 72;
-            const sw = left.width - 52;
-            const sh = left.height - 122;
-            uiDraw.drawRect(Rect(sx, sy, sw, sh), Color(12, 16, 24, 232), 1.2, toColor(PALETTE.silkDim, 170));
-            // 左下双圈摇杆
-            const jx = sx + 74;
-            const jy = sy + 64;
-            uiInkDraw.drawRing(Vec2(jx, jy), 42, 46, Color(0, 0, 0, 0), 1.3, toColor(PALETTE.cyanCore, 210));
-            uiInkDraw.drawRing(Vec2(jx, jy), 20, 22, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.emerald, 180));
-            uiInkDraw.drawDot(Vec2(jx + 10, jy + 6), 11, toColor(PALETTE.cyanCore, 220));
-            texts.put("xs", "内圈轻步/外圈跑", jx, sy + 122, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-
-            // 右上拖屏瞄准提示弧
-            const ax = sx + sw * 0.56;
-            const ay = sy + sh * 0.62;
-            fillRadialGlow(uiGlow, ax, ay, 34, 24, toColor(PALETTE.rouge, 56), Color(182, 58, 56, 0), 10);
-            drawArrowSegment(uiInkDraw, ax - 32, ay - 14, ax + 34, ay + 16, toColor(PALETTE.amberCore, 225), 1.5);
-            texts.put("xs", "拖屏瞄准松手射/投", ax, ay + 30, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-
-            // 右下情景按键扇区
-            const bx = sx + sw - 66;
-            const by = sy + 52;
-            uiInkDraw.drawRing(Vec2(bx, by), 24, 27, toColor(PALETTE.rougeSoft, 155), 1.2, toColor(PALETTE.rouge, 235));
-            texts.put("xs", "开火/投", bx, by, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
-            uiInkDraw.drawRing(Vec2(bx - 56, by + 18), 18, 20, Color(20, 26, 38, 210), 1.0, toColor(PALETTE.amberCore, 220));
-            texts.put("xs", "交互", bx - 56, by + 18, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
-            uiInkDraw.drawRing(Vec2(bx - 16, by + 58), 17, 19, Color(20, 26, 38, 210), 1.0, toColor(PALETTE.cyan, 210));
-            texts.put("xs", "掩体/蹲", bx - 16, by + 58, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
-
-            texts.put("xs", "竖屏手机自动切为「上画面 + 下掌机台」 · 推车点一次即可锁柄", cx, left.y + 44, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.08);
-            texts.put("xs", "拖瞄时滑入取消圈可放弃发射/投瓶，零误触消耗", cx, left.y + 22, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.88, 0.08);
+            // crouch under table
+            uiArt.tryPlace("prop_table", "p1_act_crc_tb", cx, gY, 106, 62, { layer: 2 });
+            const px = stX + stW * (0.16 + 0.68 * t);
+            const under = px > cx - 64 && px < cx + 64;
+            uiArt.tryPlace(under ? "child_crouch" : "child_run", "p1_act_crc_xm", px, gY, 64, 78, { frame: runFrame, facing: 1, layer: 4 });
+            drawThinRing(uiInkDraw, Vec2(px, gY + 8), under ? 15 : 25, 1.5, toColor(PALETTE.emerald, 205));
         }
 
-        // 右侧：当前模式速查与核心规则
-        const guide = getActiveTarget().controlsGuideRows(mode);
-        const cards: GuideCardItem[] = [
-            {
-                title: "周戍核心操作（战斗 · 掩体 · 机关）",
-                line1: guide.soldierRows[0][0] + "：" + guide.soldierRows[0][1],
-                line2: guide.soldierRows[1][0] + "：" + guide.soldierRows[1][1],
-                accent: PALETTE.cyan,
-            },
-            {
-                title: "掩体、翻滚与交互",
-                line1: guide.soldierRows[2][0] + "：" + guide.soldierRows[2][1],
-                line2: guide.soldierRows[3][0] + "：" + guide.soldierRows[3][1],
-                accent: PALETTE.amber,
-            },
-            {
-                title: "小满潜行操作（轻步 · 蹲伏 · 投瓶）",
-                line1: guide.childRows[1][0] + " / " + guide.childRows[2][0] + "：轻步控声与蹲伏钻行",
-                line2: guide.childRows[4][0] + " / " + guide.childRows[5][0] + "：拾瓶瞄投与交互拉车",
-                accent: PALETTE.emerald,
-            },
-            {
-                title: hasMultiModes ? "多模式热切换与自定义" : "桌面端专属手感优化",
-                line1: hasMultiModes
-                    ? "支持触屏 / 手柄 / 键鼠随时直接操作切换，或去「操控设置」锁定"
-                    : "已自动防 Shift 弹中文输入法；可在「游戏设置」切换蹲伏点按/按住",
-                line2: "右上「开始新手演练」可立刻进场实操，练完不污染任何正式存档",
-                accent: PALETTE.rouge,
-            },
-        ];
-        this.drawRightCards(uiDraw, uiInkDraw, texts, right, "当前操控要诀", cards);
+        // 一行极简说明（<= 12 字）
+        texts.put("sm", spec.shortNote, cx, box.y + 62, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
+
+        // 底部 6 个可点击小圆点（切换 6 个核心动作）
+        const dotGap = 24;
+        const dotStartX = cx - (ACTION_SPECS.length - 1) * dotGap * 0.5;
+        const dotY = box.y + 26;
+        let di = 0;
+        for (di = 0; di < ACTION_SPECS.length; di++) {
+            const dx = dotStartX + di * dotGap;
+            const dBox = Rect(dx - 10, dotY - 10, 20, 20);
+            const dHit = inp.inside && dBox.containsPoint(inp.pointer);
+            if (inp.click && dHit) {
+                this.selectedActionIdx = di;
+                this.actionManual = true;
+                if (onSound !== undefined) onSound("hover");
+            }
+            const active = di === this.selectedActionIdx;
+            const col = ACTION_SPECS[di].accent;
+            if (active) {
+                uiInkDraw.drawDot(Vec2(dx, dotY), 5.5, toColor(col, 245));
+            } else {
+                drawThinRing(uiInkDraw, Vec2(dx, dotY), 4.2, 1.4, toColor(dHit ? PALETTE.textBright : PALETTE.silkDim, 195));
+            }
+        }
     }
 
-    // ==================== 第 2 页：双主角、纵深与游戏辅助 ====================
+    // ==================== 第 2 页：切道绕路与看懂路标（2.5D 透视实机小剧场） ====================
     private drawPage2Basics(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
         uiGlow: DrawNode.Type,
         texts: TextPool,
-        left: Rect.Type,
-        right: Rect.Type,
+        stage: Rect.Type,
         mode: InputMode,
     ): void {
-        const cx = left.x + left.width * 0.5;
-        // 1. 顶部双主角立绘对照
-        const topY = left.y + left.height - 70;
-        const cardW = (left.width - 54) * 0.5;
-        const leftCardX = left.x + 20;
-        const rightCardX = leftCardX + cardW + 14;
-        uiDraw.drawRect(Rect(leftCardX, topY - 40, cardW, 92), Color(18, 24, 34, 215), 1.0, toColor(PALETTE.cyan, 165));
-        uiArt.tryPlacePath("assets/art/actors-hd.clip|soldier_idle", "tut_p2_zs", leftCardX + 36, topY + 6, 40, 74, { opacity: 0.96, layer: 4, smooth: false });
-        texts.put("sm", "周戍（守城兵）", leftCardX + 68, topY + 20, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
-        texts.put("xs", "掩体挡弹 · 火铳交锋", leftCardX + 68, topY - 6, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.4, 0.90, 0.08);
-        texts.put("xs", "推车抬闩 · 护送小满", leftCardX + 68, topY - 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, 0.86, 0.08);
+        const gap = 16;
+        const topH = Math.round(stage.height * 0.64);
+        const botH = stage.height - topH - gap;
+        const topRect = Rect(stage.x, stage.y + botH + gap, stage.width, topH);
 
-        uiDraw.drawRect(Rect(rightCardX, topY - 40, cardW, 92), Color(26, 22, 20, 215), 1.0, toColor(PALETTE.amber, 165));
-        uiArt.tryPlacePath("assets/art/actors-hd.clip|child_idle", "tut_p2_xm", rightCardX + 36, topY + 2, 34, 62, { opacity: 0.96, layer: 4, smooth: false });
-        texts.put("sm", "小满（八岁童）", rightCardX + 66, topY + 20, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
-        texts.put("xs", "轻步蹲伏 · 钻桌穿拱", rightCardX + 66, topY - 6, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.4, 0.90, 0.08);
-        texts.put("xs", "投瓶声诱 · 独赴北塔", rightCardX + 66, topY - 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, 0.86, 0.08);
+        // 1. 上方大画幅：2.5D 透视路面绕障实机动画
+        uiDraw.drawRect(topRect, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p2_top", topRect.x, topRect.y, topRect.width, topRect.height, PALETTE.cyanDim, 0.7, 24, true, 2);
 
-        // 2. 中部：三道纵深绕障示意图
-        const laneTop = topY - 62;
-        const laneH = 114;
-        const laneX = left.x + 20;
-        const laneW = left.width - 40;
-        const laneY = laneTop - laneH;
-        uiDraw.drawRect(Rect(laneX, laneY, laneW, laneH), Color(13, 17, 25, 224), 0.9, toColor(PALETTE.silkDim, 125));
-        const rowH = laneH / 3;
-        uiInkDraw.drawSegment(Vec2(laneX + 6, laneY + rowH), Vec2(laneX + laneW - 6, laneY + rowH), 0.7, toColor(PALETTE.silkDim, 90));
-        uiInkDraw.drawSegment(Vec2(laneX + 6, laneY + rowH * 2), Vec2(laneX + laneW - 6, laneY + rowH * 2), 0.7, toColor(PALETTE.silkDim, 90));
-        texts.put("xs", "远道（里）", laneX + 12, laneY + rowH * 2.5, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.4, 0.92, 0.08);
-        texts.put("xs", "中道（主路）", laneX + 12, laneY + rowH * 1.5, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.4, 0.88, 0.08);
-        texts.put("xs", "近道（外）", laneX + 12, laneY + rowH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, 0.84, 0.08);
+        const depthKey = mode === "kbm" ? "W / S" : "左摇杆上下";
+        texts.put("md", "遇障挡路 · 按 [" + depthKey + "] 往里侧绕过", topRect.x + 26, topRect.y + topRect.height - 28, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.2, 0.98, 0.08);
 
-        // 中道障碍 + 绕行折线箭头指向远道机关
-        const obsX = laneX + laneW * 0.46;
-        uiDraw.drawRect(Rect(obsX, laneY + rowH + 6, 62, rowH - 12), Color(74, 52, 38, 225), 1.0, toColor(PALETTE.amber, 195));
-        texts.put("xs", "倒柜/粮袋", obsX + 31, laneY + rowH * 1.5, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-        const startX = obsX - 52;
-        const midY = laneY + rowH * 1.5;
-        const farY = laneY + rowH * 2.5;
-        const endX = obsX + 114;
-        uiInkDraw.drawSegment(Vec2(startX, midY), Vec2(obsX - 18, farY), 1.7, toColor(PALETTE.cyanCore, 235));
-        drawArrowSegment(uiInkDraw, obsX - 18, farY, endX, farY, toColor(PALETTE.cyanCore, 235), 1.7);
-        drawDiamond(uiInkDraw, endX + 16, farY, 8, 8, Color(16, 20, 30, 220), 1.2, toColor(PALETTE.amberCore, 240));
-        texts.put("xs", "机关/暗渠", endX + 28, farY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0, 0.94, 0.08);
+        // 透视三层石路（梯形地面：外侧宽，里侧略窄且靠上，一眼懂 2.5D 纵深）
+        const roadBot = topRect.y + 26;
+        const roadH = Math.min(186, topRect.height - 96);
+        const roadTop = roadBot + roadH;
+        const inset = Math.min(82, topRect.width * 0.08);
+        const rL = topRect.x + 36;
+        const rR = topRect.x + topRect.width - 36;
 
-        // 3. 底部：游戏辅助信标图例（3 种实机信标）
-        const legY = left.y + 44;
-        const colW = (left.width - 36) / 3;
-        const x1 = left.x + 18 + colW * 0.5;
-        const x2 = x1 + colW;
-        const x3 = x2 + colW;
-        // 视野内菱标
-        fillRadialGlow(uiGlow, x1, legY + 18, 18, 18, toColor(PALETTE.amberCore, 52), Color(244, 234, 214, 0), 10);
-        drawDiamond(uiInkDraw, x1, legY + 18, 10, 10, Color(14, 18, 26, 220), 1.3, toColor(PALETTE.amberCore, 240));
-        drawDiamond(uiInkDraw, x1, legY + 18, 4.5, 4.5, toColor(PALETTE.amberCore, 245));
-        texts.put("xs", "视野内目标标", x1, legY - 12, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
-        // 视野外边缘箭标
-        drawDiamond(uiInkDraw, x2 - 14, legY + 18, 11, 11, Color(14, 18, 26, 220), 1.3, toColor(PALETTE.cyanCore, 235));
-        drawArrowSegment(uiInkDraw, x2 - 2, legY + 18, x2 + 22, legY + 18, toColor(PALETTE.cyanCore, 240), 1.8);
-        texts.put("xs", "视野外 · 约12步", x2, legY - 12, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
-        // 纵深错位微标
-        uiDraw.drawRect(Rect(x3 - 46, legY + 7, 92, 22), Color(14, 18, 26, 226), 1.0, toColor(PALETTE.amberCore, 210));
-        uiInkDraw.drawPolygon([Vec2(x3 - 34, legY + 23), Vec2(x3 - 39, legY + 14), Vec2(x3 - 29, legY + 14)], toColor(PALETTE.amberCore, 240));
-        texts.put("xs", mode === "kbm" ? "按 W 里道" : "上推里道", x3 + 8, legY + 18, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.94, 0.08);
-        texts.put("xs", "纵深错位提示", x3, legY - 12, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
+        uiDraw.drawPolygon([
+            Vec2(rL, roadBot),
+            Vec2(rR, roadBot),
+            Vec2(rR - inset, roadTop),
+            Vec2(rL + inset, roadTop),
+        ], Color(22, 26, 36, 220), 1.0, toColor(PALETTE.silkDim, 120));
 
-        const depthKey = mode === "kbm" ? "W / S（或上下方向键）" : "左摇杆上下推";
-        this.drawRightCards(uiDraw, uiInkDraw, texts, right, "怎么看懂这款游戏", [
-            {
-                title: "双线交互叙事玩法",
-                line1: "本作融合了「机关解谜、掩体交锋、潜行声诱」与双主角叙事。",
-                line2: "顶部目标卡左侧印章（戍·周戍 / 满·小满）会实时标明你正操控谁。",
-                accent: PALETTE.cyan,
-            },
-            {
-                title: "善用前后三道纵深绕行",
-                line1: "按 " + depthKey + " 可在近道、中道、远道间自由穿行。",
-                line2: "许多窗板、门背横闩、粮袋绕路与暗渠都藏在远道，走不进时试着切道！",
-                accent: PALETTE.amber,
-            },
-            {
-                title: "「游戏辅助」全程空间引路",
-                line1: "默认开启：目标在视野内亮起铜针菱标，在视野外贴边显示箭头与步距。",
-                line2: "走到目标横坐标附近但前后纵深不对时，还会自动弹出里道/近道提醒。",
-                accent: PALETTE.emerald,
-            },
-            {
-                title: "随时切换沉浸模式",
-                line1: "熟悉玩法后，可在「暂歇菜单 → 游戏辅助」或「设置」中随时关闭。",
-                line2: "关闭后隐藏空间信标与按键胶囊，只留纯粹宋明水墨画面与对白。",
-                accent: PALETTE.silkLine,
-            },
-        ]);
+        const yMidLine = roadBot + roadH * 0.36;
+        const yFarLine = roadBot + roadH * 0.68;
+        uiInkDraw.drawSegment(Vec2(rL + inset * 0.36, yMidLine), Vec2(rR - inset * 0.36, yMidLine), 0.85, toColor(PALETTE.silkDim, 110));
+        uiInkDraw.drawSegment(Vec2(rL + inset * 0.68, yFarLine), Vec2(rR - inset * 0.68, yFarLine), 0.85, toColor(PALETTE.cyanDim, 130));
+
+        // 左侧三道极简标签
+        texts.put("xs", "里侧", rL + inset * 0.82 + 12, (yFarLine + roadTop) * 0.5, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.4, 0.94, 0.08);
+        texts.put("xs", "主路", rL + inset * 0.52 + 12, (yMidLine + yFarLine) * 0.5, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.4, 0.86, 0.08);
+        texts.put("xs", "外侧", rL + inset * 0.18 + 12, (roadBot + yMidLine) * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, 0.80, 0.08);
+
+        // 中道挡路木栏 + 里侧发光铜针目标
+        const laneMidY = (yMidLine + yFarLine) * 0.5 - 6;
+        const laneFarY = (yFarLine + roadTop) * 0.5 - 4;
+        const barX = topRect.x + topRect.width * 0.47;
+        const goalX = topRect.x + topRect.width * 0.74;
+
+        uiArt.tryPlace("cover_wood", "tut_p2_bar", barX, laneMidY, 74, 56, { layer: 4 });
+        // 发光目标圈 + 青铜司南菱标
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.2);
+        fillRadialGlow(uiGlow, goalX, laneFarY + 26, 30 * pulse, 24 * pulse, toColor(PALETTE.amberCore, 72), Color(244, 234, 214, 0), 10);
+        drawThinRing(uiInkDraw, Vec2(goalX, laneFarY + 4), 21, 1.8, toColor(PALETTE.amberCore, 220));
+        drawDiamond(uiInkDraw, goalX, laneFarY + 42, 10, 10, Color(14, 18, 26, 225), 1.4, toColor(PALETTE.amberCore, 248));
+        drawDiamond(uiInkDraw, goalX, laneFarY + 42, 4.5, 4.5, toColor(PALETTE.amberCore, 250));
+
+        // 绕行折线路径虚影
+        const startX = topRect.x + topRect.width * 0.22;
+        const turnX = barX - 96;
+        uiInkDraw.drawSegment(Vec2(startX, laneMidY + 6), Vec2(turnX, laneMidY + 6), 1.2, toColor(PALETTE.cyanDim, 130));
+        uiInkDraw.drawSegment(Vec2(turnX, laneMidY + 6), Vec2(turnX + 36, laneFarY + 6), 1.4, toColor(PALETTE.cyan, 185));
+        drawArrowSegment(uiInkDraw, turnX + 36, laneFarY + 6, goalX - 24, laneFarY + 6, toColor(PALETTE.cyan, 195), 1.4);
+
+        // 实机周戍循环走位演示（4.2s 周期）
+        const p = (this.time % 4.2) / 4.2;
+        const runFrame = Math.floor(this.time * 7) % 2;
+        let zx = startX;
+        let zy = laneMidY;
+        let zScale = 1.0;
+        let moving = true;
+        let showUpKey = false;
+        let reached = false;
+
+        if (p < 0.24) {
+            const k = p / 0.24;
+            zx = startX + (turnX - startX) * k;
+            zy = laneMidY;
+        } else if (p < 0.42) {
+            const k = (p - 0.24) / 0.18;
+            zx = turnX + 36 * k;
+            zy = laneMidY + (laneFarY - laneMidY) * k;
+            zScale = 1.0 - 0.14 * k;
+            showUpKey = true;
+        } else if (p < 0.78) {
+            const k = (p - 0.42) / 0.36;
+            zx = (turnX + 36) + (goalX - (turnX + 36)) * k;
+            zy = laneFarY;
+            zScale = 0.86;
+        } else {
+            zx = goalX;
+            zy = laneFarY;
+            zScale = 0.86;
+            moving = false;
+            reached = true;
+        }
+
+        // 里侧深度在木栏之后（layer 3 < 木栏 layer 4），真实体现前后遮挡关系！
+        const zsLayer = zy > laneMidY + 10 ? 3 : 5;
+        uiArt.tryPlace(moving ? "soldier_run" : "soldier_idle", "tut_p2_hero", zx, zy, 86 * zScale, 108 * zScale, { frame: runFrame, facing: 1, layer: zsLayer });
+
+        if (showUpKey) {
+            drawFloatingKeyBadge(uiInkDraw, texts, zx, zy + 114 * zScale, mode === "kbm" ? "按 W 切里侧" : "上推切里侧", PALETTE.cyanCore, 1);
+        }
+        if (reached) {
+            drawVerdictBadge(uiDraw, uiInkDraw, texts, goalX - 50, laneFarY + 88, 100, 26, true, "绕过抵达");
+        }
+
+        // 2. 底部三枚实机徽章（看懂控谁 / 视野内目标 / 视野外箭头）
+        const cardGap = 16;
+        const cardW = (stage.width - cardGap * 2) / 3;
+        const by = stage.y;
+
+        // 徽章 1：双主角与角色印
+        const c1 = Rect(stage.x, by, cardW, botH);
+        uiDraw.drawRect(c1, Color(14, 18, 28, 224));
+        uiInkDraw.drawRect(c1, Color(0, 0, 0, 0), 0.9, toColor(PALETTE.cyanDim, 155));
+        const roleFlip = Math.floor(this.time / 2.2) % 2 === 0;
+        uiArt.tryPlace("soldier_idle", "tut_p2_zs_mini", c1.x + 48, c1.y + 24, 52, 74, { opacity: roleFlip ? 1.0 : 0.45, layer: 4 });
+        uiArt.tryPlace("child_idle", "tut_p2_xm_mini", c1.x + 98, c1.y + 24, 42, 60, { opacity: roleFlip ? 0.45 : 1.0, layer: 4 });
+        // 角色印章
+        const sealX = c1.x + 144;
+        const sealY = c1.y + botH - 44;
+        uiDraw.drawRect(Rect(sealX, sealY - 13, 26, 26), toColor(roleFlip ? PALETTE.cyanDim : PALETTE.amberDim, 185));
+        uiInkDraw.drawRect(Rect(sealX, sealY - 13, 26, 26), Color(0, 0, 0, 0), 1.1, toColor(roleFlip ? PALETTE.cyanCore : PALETTE.amberCore, 240));
+        texts.put("xs", roleFlip ? "戍" : "满", sealX + 13, sealY, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0, 1.0, 0.08);
+        texts.put("sm", roleFlip ? "当前控周戍" : "当前控小满", sealX + 36, sealY, toColor(roleFlip ? PALETTE.cyanCore : PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+        texts.put("xs", "顶栏印章标当前主角", sealX, c1.y + 42, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.90, 0.08);
+
+        // 徽章 2：画面内铜针菱标
+        const c2 = Rect(stage.x + cardW + cardGap, by, cardW, botH);
+        uiDraw.drawRect(c2, Color(14, 18, 28, 224));
+        uiInkDraw.drawRect(c2, Color(0, 0, 0, 0), 0.9, toColor(PALETTE.amberDim, 160));
+        const m2x = c2.x + 54;
+        const m2y = c2.y + botH * 0.54;
+        fillRadialGlow(uiGlow, m2x, m2y, 24 * pulse, 24 * pulse, toColor(PALETTE.amberCore, 65), Color(244, 234, 214, 0), 10);
+        drawDiamond(uiInkDraw, m2x, m2y, 12, 12, Color(14, 18, 26, 225), 1.4, toColor(PALETTE.amberCore, 245));
+        drawDiamond(uiInkDraw, m2x, m2y, 5, 5, toColor(PALETTE.amberCore, 250));
+        texts.put("sm", "画面内 · 青铜菱标", c2.x + 96, c2.y + botH - 44, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+        texts.put("xs", "走到发光处即可交互", c2.x + 96, c2.y + 42, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.90, 0.08);
+
+        // 徽章 3：画面外边缘箭标
+        const c3 = Rect(stage.x + (cardW + cardGap) * 2, by, cardW, botH);
+        uiDraw.drawRect(c3, Color(14, 18, 28, 224));
+        uiInkDraw.drawRect(c3, Color(0, 0, 0, 0), 0.9, toColor(PALETTE.cyanDim, 160));
+        const m3x = c3.x + 48;
+        const m3y = c3.y + botH * 0.54;
+        const nudge = Math.sin(this.time * 4.5) * 4;
+        drawDiamond(uiInkDraw, m3x - 8, m3y, 11, 11, Color(14, 18, 26, 225), 1.3, toColor(PALETTE.cyanCore, 235));
+        drawArrowSegment(uiInkDraw, m3x + 6, m3y, m3x + 30 + nudge, m3y, toColor(PALETTE.cyanCore, 245), 2.0);
+        texts.put("sm", "画面外 · 约 12 步", c3.x + 96, c3.y + botH - 44, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+        texts.put("xs", "暂歇可随时开关辅助", c3.x + 96, c3.y + 42, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.88, 0.08);
     }
 
-    // ==================== 第 3 页：周戍战斗、掩体与护送 ====================
+    // ==================== 第 3 页：周戍 · 挡枪对比、反击与护送（全实机动画剧场） ====================
     private drawPage3Combat(
-        uiDraw: DrawNode.Type,
-        uiInkDraw: DrawNode.Type,
-        _uiArt: AssetSlotHost,
-        uiGlow: DrawNode.Type,
-        texts: TextPool,
-        left: Rect.Type,
-        right: Rect.Type,
-        mode: InputMode,
-        layout: GamepadLayout,
-    ): void {
-        const cx = left.x + left.width * 0.5;
-        const pad = 20;
-        const innerW = left.width - pad * 2;
-
-        // 1. 掩体正面 vs 背向示意图
-        const covY = left.y + left.height - 146;
-        const covH = 120;
-        uiDraw.drawRect(Rect(left.x + pad, covY, innerW, covH), Color(13, 17, 25, 224), 0.9, toColor(PALETTE.cyanDim, 145));
-        texts.put("xs", "掩体朝向判定：站在来敌相反一侧贴靠才挡弹", cx, covY + covH - 16, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
-        const barX = cx - 22;
-        const barY = covY + 20;
-        uiDraw.drawRect(Rect(barX, barY, 44, 48), Color(78, 84, 92, 235), 1.1, toColor(PALETTE.silkLine, 195));
-        texts.put("xs", "石垒", cx, barY + 24, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-        // 来敌弹道（右侧向左飞）
-        drawArrowSegment(uiInkDraw, left.x + left.width - 36, barY + 34, barX + 48, barY + 34, toColor(PALETTE.rouge, 240), 2.0);
-        texts.put("xs", "敌方火铳", left.x + left.width - 66, barY + 52, toColor(PALETTE.crimsonCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-        // 左侧挡弹护弧（安全）
-        uiInkDraw.drawArc(Vec2(barX - 18, barY + 24), 22, -60, 60, 2.2, toColor(PALETTE.emerald, 240));
-        texts.put("xs", "正面挡弹", barX - 58, barY + 24, toColor(PALETTE.emerald), 0.5, 0.5, TextAlign.Center, 0, 0.95, 0.08);
-        // 右侧背向红叉（暴露）
-        const badX = barX + 66;
-        uiInkDraw.drawSegment(Vec2(badX - 8, barY + 8), Vec2(badX + 8, barY + 22), 1.8, toColor(PALETTE.rouge, 235));
-        uiInkDraw.drawSegment(Vec2(badX - 8, barY + 22), Vec2(badX + 8, barY + 8), 1.8, toColor(PALETTE.rouge, 235));
-        texts.put("xs", "暴露无效", badX + 42, barY + 14, toColor(PALETTE.crimsonCore), 0.5, 0.5, TextAlign.Center, 0, 0.90, 0.08);
-
-        // 2. 底部两张小示意卡：安抚受惊小满 + 随身战备
-        const subY = left.y + 22;
-        const subH = covY - subY - 14;
-        const halfW = (innerW - 12) * 0.5;
-        // 左小卡：安抚小满
-        uiDraw.drawRect(Rect(left.x + pad, subY, halfW, subH), Color(24, 18, 22, 220), 0.9, toColor(PALETTE.rougeSoft, 155));
-        const lx = left.x + pad + halfW * 0.5;
-        texts.put("sm", "安抚受惊小满", lx, subY + subH - 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
-        let d = 0;
-        for (d = 0; d < 3; d++) {
-            drawDiamond(uiInkDraw, lx - 22 + d * 22, subY + subH * 0.54, 6, 6, toColor(PALETTE.rouge, 230));
-        }
-        fillRadialGlow(uiGlow, lx, subY + subH * 0.54, 34, 14, toColor(PALETTE.rouge, 38), Color(182, 58, 56, 0), 10);
-        texts.put("xs", "枪声惊吓满 3 点会停步", lx, subY + 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
-        texts.put("xs", "走近轻敲两下交互即安抚", lx, subY + 20, toColor(PALETTE.emerald), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
-
-        // 右小卡：战备与翻越
-        const rxBox = left.x + pad + halfW + 12;
-        uiDraw.drawRect(Rect(rxBox, subY, halfW, subH), Color(16, 21, 30, 220), 0.9, toColor(PALETTE.amberDim, 155));
-        const rx = rxBox + halfW * 0.5;
-        texts.put("sm", "随身战备与推车", rx, subY + subH - 22, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
-        texts.put("xs", "木楔：加固薄木挡多扛枪", rx, subY + subH * 0.56, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
-        texts.put("xs", "残盾：开阔处临时挡一弹", rx, subY + 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.3, 0.90, 0.08);
-        texts.put("xs", "红布车：握车柄推入轮窝", rx, subY + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.88, 0.08);
-
-        const target = getActiveTarget();
-        const coverKey = target.keyTagFor("cover", mode, layout);
-        const fireKey = target.keyTagFor("fire", mode, layout);
-        const jumpKey = target.keyTagFor("jump", mode, layout);
-        const interKey = target.keyTagFor("interact", mode, layout);
-        this.drawRightCards(uiDraw, uiInkDraw, texts, right, "周戍战斗与护送要诀", [
-            {
-                title: "看红线预警 · 正面贴掩体挡弹",
-                line1: "敌兵举铳前会亮起红线预警，靠近掩体用「" + coverKey + "」贴靠即可挡弹。",
-                line2: "切记站在来敌相反一侧——背向敌兵贴掩体无法挡下子弹！",
-                accent: PALETTE.cyan,
-            },
-            {
-                title: "翻滚闪避与矮柜翻越",
-                line1: "按「" + jumpKey + "」在平地可迅速翻滚躲开红线，贴近矮栏/柜台则直接翻越。",
-                line2: "用「" + fireKey + "」瞄准击倒举铳敌兵，击倒持盾/破障敌兵会掉落战备。",
-                accent: PALETTE.rouge,
-            },
-            {
-                title: "推车机关与门背横闩",
-                line1: "遇到红布板车，走到车柄处按「" + interKey + "」握柄推动至轮窝落锁。",
-                line2: "木帘、窗板、门背横闩走近亮起交互提示后按「" + interKey + "」触发。",
-                accent: PALETTE.amber,
-            },
-            {
-                title: "照看小满 · 两下轻敲安抚",
-                line1: "密集交火会让小满受惊停步，此时顶部与视野边缘都会出现红色警标。",
-                line2: "快步回到她身旁，连按两次「" + interKey + "」轻敲安抚后即可继续同行。",
-                accent: PALETTE.emerald,
-            },
-        ]);
-    }
-
-    // ==================== 第 4 页：小满潜行、声响与投瓶 ====================
-    private drawPage4Stealth(
-        uiDraw: DrawNode.Type,
-        uiInkDraw: DrawNode.Type,
-        _uiArt: AssetSlotHost,
-        uiGlow: DrawNode.Type,
-        texts: TextPool,
-        left: Rect.Type,
-        right: Rect.Type,
-        mode: InputMode,
-        layout: GamepadLayout,
-    ): void {
-        const cx = left.x + left.width * 0.5;
-        const pad = 20;
-        const innerW = left.width - pad * 2;
-
-        // 1. 上半：三姿态声波半径对比 + 矮拱穿行
-        const topH = 128;
-        const topY = left.y + left.height - 20 - topH;
-        uiDraw.drawRect(Rect(left.x + pad, topY, innerW, topH), Color(13, 17, 25, 224), 0.9, toColor(PALETTE.emeraldDim, 165));
-        texts.put("xs", "脚步声波范围与低矮通道（净高 44 仅蹲伏可过）", cx, topY + topH - 16, toColor(PALETTE.emerald), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
-        const rx1 = left.x + pad + innerW * 0.25;
-        const ry = topY + 52;
-        uiInkDraw.drawRing(Vec2(rx1, ry), 38, 40, Color(0, 0, 0, 0), 1.1, toColor(PALETTE.rouge, 185));
-        uiInkDraw.drawRing(Vec2(rx1, ry), 24, 26, Color(0, 0, 0, 0), 1.1, toColor(PALETTE.amber, 200));
-        uiInkDraw.drawRing(Vec2(rx1, ry), 11, 13, Color(0, 0, 0, 0), 1.2, toColor(PALETTE.emerald, 235));
-        texts.put("xs", "跑(大) · 轻(中) · 蹲(静)", rx1, topY + 14, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.2, 0.90, 0.08);
-
-        // 右侧矮拱/木桌剖面
-        const ax0 = left.x + pad + innerW * 0.58;
-        const aw = innerW * 0.34;
-        uiDraw.drawRect(Rect(ax0, topY + 58, aw, 18), Color(86, 62, 44, 230), 1.0, toColor(PALETTE.amber, 200));
-        uiDraw.drawRect(Rect(ax0 + 4, topY + 24, 8, 34), Color(66, 48, 36, 220));
-        uiDraw.drawRect(Rect(ax0 + aw - 12, topY + 24, 8, 34), Color(66, 48, 36, 220));
-        drawArrowSegment(uiInkDraw, ax0 - 16, topY + 38, ax0 + aw + 16, topY + 38, toColor(PALETTE.emerald, 235), 1.6);
-        texts.put("xs", "蹲伏穿桌底/矮拱", ax0 + aw * 0.5, topY + 14, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.2, 0.94, 0.08);
-
-        // 2. 下半：投瓶抛物线 + 三材质声学对比（软土 / 砖地 / 铁盆）
-        const botY = left.y + 22;
-        const botH = topY - botY - 14;
-        uiDraw.drawRect(Rect(left.x + pad, botY, innerW, botH), Color(15, 19, 28, 224), 0.9, toColor(PALETTE.amberDim, 160));
-        texts.put("xs", "投瓶抛物线与三材质声响对比", cx, botY + botH - 18, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
-
-        const groundY = botY + 46;
-        const startX = left.x + pad + 32;
-        const sxSoft = left.x + pad + innerW * 0.36;
-        const sxBrick = left.x + pad + innerW * 0.62;
-        const sxIron = left.x + pad + innerW * 0.85;
-        uiInkDraw.drawSegment(Vec2(left.x + pad + 12, groundY), Vec2(left.x + pad + innerW - 12, groundY), 1.1, toColor(PALETTE.silkDim, 145));
-
-        // 绘制至铁盆的弧线轨迹
-        const arcSteps = 12;
-        let k = 0;
-        for (k = 0; k < arcSteps; k++) {
-            const t0 = k / arcSteps;
-            const t1 = (k + 1) / arcSteps;
-            const px0 = startX + (sxIron - startX) * t0;
-            const py0 = groundY + 18 + Math.sin(t0 * Math.PI) * (botH - 96);
-            const px1 = startX + (sxIron - startX) * t1;
-            const py1 = groundY + 18 + Math.sin(t1 * Math.PI) * (botH - 96);
-            if (k % 2 === 0) {
-                uiInkDraw.drawSegment(Vec2(px0, py0), Vec2(px1, py1), 1.6, toColor(PALETTE.amberCore, 215));
-            }
-        }
-        // 三材质标识
-        uiDraw.drawRect(Rect(sxSoft - 24, groundY - 6, 48, 8), Color(72, 62, 52, 220));
-        texts.put("xs", "软土 · 无声", sxSoft, groundY - 22, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0, 0.86, 0.08);
-
-        uiDraw.drawRect(Rect(sxBrick - 24, groundY - 6, 48, 8), Color(110, 114, 122, 230));
-        uiInkDraw.drawRing(Vec2(sxBrick, groundY + 6), 12, 14, Color(0, 0, 0, 0), 1.1, toColor(PALETTE.cyan, 195));
-        texts.put("xs", "砖地 · 单响", sxBrick, groundY - 22, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
-
-        uiDraw.drawRect(Rect(sxIron - 22, groundY - 4, 44, 14), Color(138, 124, 102, 235), 1.0, toColor(PALETTE.amberCore, 230));
-        fillRadialGlow(uiGlow, sxIron, groundY + 8, 28, 22, toColor(PALETTE.amberCore, 65), Color(244, 234, 214, 0), 10);
-        uiInkDraw.drawRing(Vec2(sxIron, groundY + 8), 16, 18, Color(0, 0, 0, 0), 1.2, toColor(PALETTE.amberCore, 230));
-        uiInkDraw.drawRing(Vec2(sxIron, groundY + 8), 25, 27, Color(0, 0, 0, 0), 0.9, toColor(PALETTE.amber, 165));
-        texts.put("xs", "铁盆 · 双响最久", sxIron, groundY - 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.98, 0.08);
-
-        const target = getActiveTarget();
-        const crouchKey = target.keyTagFor("crouch", mode, layout);
-        const interKey = target.keyTagFor("interact", mode, layout);
-        const aimKey = target.keyTagFor("aim", mode, layout);
-        this.drawRightCards(uiDraw, uiInkDraw, texts, right, "小满潜行与诱敌要诀", [
-            {
-                title: "控声避耳 · 轻步与蹲伏",
-                line1: "拾荒者与巡逻猎犬对脚步声极敏感，靠近时放慢步子或按「" + crouchKey + "」伏低。",
-                line2: "猎犬竖耳警觉时立刻蹲伏不动，等它回线再稳步穿过林径。",
-                accent: PALETTE.emerald,
-            },
-            {
-                title: "钻桌底、穿矮拱与后墙暗渠",
-                line1: "所有净高 44 的木桌底、石拱、树根窄洞与后墙暗渠必须蹲伏才能钻过。",
-                line2: "遇到进不去的暗渠，先看信标上的里道提示，走到后墙深处再蹲伏！",
-                accent: PALETTE.cyan,
-            },
-            {
-                title: "拾瓶瞄投 · 巧用铁盆双响",
-                line1: "在瓶架旁按「" + interKey + "」拾起陶瓶，按住「" + aimKey + "」瞄准落点松手投出。",
-                line2: "软土砸不出声；砖地引开片刻；砸中铁盆双响余振最久，最易脱身。",
-                accent: PALETTE.amber,
-            },
-            {
-                title: "取消投掷与脱险保底",
-                line1: mode === "kbm"
-                    ? "瞄准时点击右键可取消投瓶；若被拾荒者追击，速按蹲伏钻入桌底甩开视线。"
-                    : (mode === "touch"
-                        ? "拖瞄时滑入取消圈可放弃投瓶；被追击时立刻点蹲伏钻入桌底。"
-                        : "瞄准时按取消键可放弃投瓶；被追击时立刻蹲伏钻入桌底甩开视线。"),
-                line2: "小满篇（城外/村庄/森林/北塔）为真 3D 视角，同样支持全程空间信标。",
-                accent: PALETTE.rouge,
-            },
-        ]);
-    }
-
-    // ==================== 第 5 页：慢时 3×3 换弹盘、工台与双线分叉 ====================
-    private drawPage5Advanced(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
         uiGlow: DrawNode.Type,
         texts: TextPool,
-        left: Rect.Type,
-        right: Rect.Type,
+        stage: Rect.Type,
         mode: InputMode,
         layout: GamepadLayout,
     ): void {
-        const cx = left.x + left.width * 0.5;
+        const target = getActiveTarget();
+        const coverKey = target.keyTagFor("cover", mode, layout);
+        const fireKey = target.keyTagFor("fire", mode, layout);
+        const jumpKey = target.keyTagFor("jump", mode, layout);
+        const interKey = target.keyTagFor("interact", mode, layout);
+
+        const gap = 18;
+        const leftW = Math.round(stage.width * 0.53);
+        const rightW = stage.width - leftW - gap;
+        const left = Rect(stage.x, stage.y, leftW, stage.height);
+        const halfH = Math.floor((stage.height - gap) * 0.5);
+        const rTop = Rect(stage.x + leftW + gap, stage.y + halfH + gap, rightW, stage.height - halfH - gap);
+        const rBot = Rect(stage.x + leftW + gap, stage.y, rightW, halfH);
+
+        // ---------- 左侧大格：掩体挡枪 ✓ vs ✕ 同步循环动画（3.4s 周期） ----------
+        uiDraw.drawRect(left, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p3_l", left.x, left.y, left.width, left.height, PALETTE.cyanDim, 0.72, 22, true, 2);
+        texts.put("md", "红线亮起 · 背靠掩体挡枪", left.x + 22, left.y + left.height - 26, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.0, 0.98, 0.08);
+
+        const cyc = (this.time % 3.4) / 3.4;
+        const aiming = cyc < 0.48;
+        const firing = cyc >= 0.48 && cyc < 0.66;
+        const hitPhase = cyc >= 0.54;
+
         const pad = 20;
         const innerW = left.width - pad * 2;
+        const sceneH = Math.floor((left.height - 102) * 0.5);
+        const topSceneY = left.y + 46 + sceneH + 12;
+        const botSceneY = left.y + 46;
 
-        // 1. 上半：实时动态演示迷你 3×3 换弹盘（循环演示 灯纹 / 铃纹 / 推退 3 条路线）
-        const wheelH = 162;
-        const wheelY = left.y + left.height - 20 - wheelH;
-        uiDraw.drawRect(Rect(left.x + pad, wheelY, innerW, wheelH), Color(13, 17, 26, 228), 0.9, toColor(PALETTE.amberDim, 165));
+        // 上分屏：✓ 站在来敌相反一侧（安全挡弹）
+        uiDraw.drawRect(Rect(left.x + pad, topSceneY, innerW, sceneH), Color(12, 22, 22, 220));
+        uiInkDraw.drawRect(Rect(left.x + pad, topSceneY, innerW, sceneH), Color(0, 0, 0, 0), 1.0, toColor(PALETTE.emeraldDim, 180));
+        const gTop = topSceneY + 18;
+        uiInkDraw.drawSegment(Vec2(left.x + pad + 10, gTop), Vec2(left.x + pad + innerW - 10, gTop), 1.0, toColor(PALETTE.silkDim, 130));
 
-        const demoCycle = 3.0;
-        const demoIdx = Math.floor(this.time / demoCycle) % 3;
-        const demoProg = (this.time % demoCycle) / demoCycle;
-        const demoPaths: { name: string; col: RGBA; cells: number[] }[] = [
-            { name: "演示一：经灯纹 → 穿掩体破障弹", col: PALETTE.amberCore, cells: [0, 1, 2, 5, 8] },
-            { name: "演示二：经铃纹 → 声波震慑回声弹", col: PALETTE.cyanCore, cells: [0, 3, 4, 5, 8] },
-            { name: "演示三：经推退 → 强击击退弹", col: PALETTE.rouge, cells: [0, 3, 6, 7, 8] },
+        const covX1 = left.x + pad + innerW * 0.46;
+        const enX1 = left.x + pad + innerW * 0.84;
+        const zsX1 = covX1 - 44;
+        uiArt.tryPlace("cover_stone", "tut_p3_cov1", covX1, gTop, 56, 52, { layer: 3 });
+        uiArt.tryPlace("soldier_cover", "tut_p3_zs1", zsX1, gTop, 82, 102, { facing: 1, layer: 4 });
+        uiArt.tryPlace("enemy_aim", "tut_p3_en1", enX1, gTop, 74, 98, { facing: -1, layer: 3 });
+
+        if (aiming) {
+            uiInkDraw.drawSegment(Vec2(enX1 - 32, gTop + 70), Vec2(covX1 + 26, gTop + 38), 1.5, toColor(PALETTE.rouge, 215));
+        } else if (firing) {
+            uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_mz1", enX1 - 36, gTop + 70, 26, 18, { facing: -1, layer: 5 });
+            uiInkDraw.drawSegment(Vec2(enX1 - 34, gTop + 70), Vec2(covX1 + 26, gTop + 38), 2.4, toColor(PALETTE.amberCore, 245));
+            uiArt.tryPlace("fe_vfx_hit_spark", "tut_p3_sp1", covX1 + 24, gTop + 38, 28, 28, { layer: 5 });
+            fillRadialGlow(uiGlow, covX1 + 24, gTop + 38, 22, 22, toColor(PALETTE.amberCore, 120), Color(244, 234, 214, 0), 8);
+        }
+        uiInkDraw.drawArc(Vec2(covX1 - 12, gTop + 36), 24, -55, 55, 2.2, toColor(PALETTE.emerald, hitPhase ? 250 : 175));
+        drawFloatingKeyBadge(uiInkDraw, texts, zsX1, gTop + 106, coverKey, PALETTE.emerald, aiming ? 1 : 0.4);
+        drawVerdictBadge(uiDraw, uiInkDraw, texts, left.x + pad + 10, topSceneY + sceneH - 34, 118, 26, true, "背面挡住", hitPhase ? 1 : 0.78);
+
+        // 下分屏：✕ 站在来敌同一侧（暴露挨枪）
+        uiDraw.drawRect(Rect(left.x + pad, botSceneY, innerW, sceneH), Color(24, 14, 18, 220));
+        uiInkDraw.drawRect(Rect(left.x + pad, botSceneY, innerW, sceneH), Color(0, 0, 0, 0), 1.0, toColor(PALETTE.rougeSoft, 185));
+        const gBot = botSceneY + 18;
+        uiInkDraw.drawSegment(Vec2(left.x + pad + 10, gBot), Vec2(left.x + pad + innerW - 10, gBot), 1.0, toColor(PALETTE.silkDim, 130));
+
+        const covX2 = left.x + pad + innerW * 0.34;
+        const zsX2 = covX2 + 46;
+        const enX2 = left.x + pad + innerW * 0.84;
+        uiArt.tryPlace("cover_stone", "tut_p3_cov2", covX2, gBot, 56, 52, { layer: 3 });
+        uiArt.tryPlace(hitPhase ? "soldier_hit" : "soldier_cover", "tut_p3_zs2", zsX2, gBot, 82, 102, { facing: 1, layer: 4 });
+        uiArt.tryPlace("enemy_aim", "tut_p3_en2", enX2, gBot, 74, 98, { facing: -1, layer: 3 });
+
+        if (aiming) {
+            uiInkDraw.drawSegment(Vec2(enX2 - 32, gBot + 70), Vec2(zsX2 + 12, gBot + 60), 1.6, toColor(PALETTE.rouge, 235));
+        } else if (firing) {
+            uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_mz2", enX2 - 36, gBot + 70, 26, 18, { facing: -1, layer: 5 });
+            uiInkDraw.drawSegment(Vec2(enX2 - 34, gBot + 70), Vec2(zsX2 + 10, gBot + 60), 2.6, toColor(PALETTE.rouge, 250));
+            fillRadialGlow(uiGlow, zsX2 + 8, gBot + 60, 26, 26, toColor(PALETTE.rouge, 140), Color(182, 58, 56, 0), 8);
+        }
+        drawVerdictBadge(uiDraw, uiInkDraw, texts, left.x + pad + 10, botSceneY + sceneH - 34, 118, 26, false, "正面挨枪", hitPhase ? 1 : 0.78);
+
+        texts.put("xs", "站掩体背面按 [" + coverKey + "] 贴靠", left.x + left.width * 0.5, left.y + 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+
+        // ---------- 右上小格：翻滚躲线 + 瞄准反击 ----------
+        uiDraw.drawRect(rTop, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p3_rt", rTop.x, rTop.y, rTop.width, rTop.height, PALETTE.rougeSoft, 0.72, 18, true, 2);
+        texts.put("sm", "翻滚躲红线 · 瞄准反击", rTop.x + 20, rTop.y + rTop.height - 24, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
+
+        const gRT = rTop.y + 46;
+        uiInkDraw.drawSegment(Vec2(rTop.x + 20, gRT), Vec2(rTop.x + rTop.width - 20, gRT), 1.0, toColor(PALETTE.silkDim, 130));
+        const rc = (this.time % 3.6) / 3.6;
+        const rEnX = rTop.x + rTop.width * 0.78;
+        let rZsX = rTop.x + rTop.width * 0.24;
+        if (rc < 0.26) {
+            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 70), Vec2(rZsX + 12, gRT + 70), 1.6, toColor(PALETTE.rouge, 225));
+            uiArt.tryPlace("soldier_idle", "tut_p3_rzs", rZsX, gRT, 82, 102, { facing: 1, layer: 4 });
+            uiArt.tryPlace("enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
+            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 108, jumpKey, PALETTE.cyan, 1);
+        } else if (rc < 0.54) {
+            const k = (rc - 0.26) / 0.28;
+            rZsX = rTop.x + rTop.width * (0.24 + 0.18 * k);
+            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 70), Vec2(rTop.x + 26, gRT + 70), 1.4, toColor(PALETTE.rouge, 170));
+            uiArt.tryPlace("soldier_roll", "tut_p3_rzs", rZsX, gRT, 84, 96, { facing: 1, layer: 4 });
+            uiArt.tryPlace("enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
+        } else {
+            rZsX = rTop.x + rTop.width * 0.42;
+            const shot = rc < 0.74;
+            const down = rc > 0.64;
+            uiArt.tryPlace(shot ? "soldier_fire" : "soldier_idle", "tut_p3_rzs", rZsX, gRT, 86, 102, { facing: 1, layer: 4 });
+            uiArt.tryPlace(down ? "enemy_down" : "enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
+            if (shot) {
+                uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_rmz", rZsX + 50, gRT + 68, 24, 16, { layer: 5 });
+                uiInkDraw.drawSegment(Vec2(rZsX + 54, gRT + 68), Vec2(rEnX - 12, gRT + (down ? 24 : 66)), 2.2, toColor(PALETTE.amberCore, 245));
+            }
+            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 108, fireKey, PALETTE.rouge, shot ? 1 : 0.4);
+        }
+        texts.put("xs", "[" + jumpKey + "] 翻滚/翻越  ·  [" + fireKey + "] 瞄射", rTop.x + rTop.width * 0.5, rTop.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.08);
+
+        // ---------- 右下小格：推红布车 + 连按两下安抚小满 ----------
+        uiDraw.drawRect(rBot, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p3_rb", rBot.x, rBot.y, rBot.width, rBot.height, PALETTE.amberDim, 0.72, 18, true, 2);
+        const subGap = 12;
+        const subW = (rBot.width - 32 - subGap) * 0.5;
+        const subX1 = rBot.x + 16;
+        const subX2 = subX1 + subW + subGap;
+        const gRB = rBot.y + 46;
+        uiInkDraw.drawSegment(Vec2(subX1 + subW + subGap * 0.5, rBot.y + 16), Vec2(subX1 + subW + subGap * 0.5, rBot.y + rBot.height - 16), 0.8, toColor(PALETTE.silkDim, 110));
+
+        // 左半：推红布车入发光轮窝
+        texts.put("sm", "推红布车入窝", subX1 + subW * 0.5, rBot.y + rBot.height - 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
+        uiInkDraw.drawSegment(Vec2(subX1 + 8, gRB), Vec2(subX1 + subW - 8, gRB), 1.0, toColor(PALETTE.silkDim, 130));
+        const pc = (this.time % 3.2) / 3.2;
+        const pushFrac = Math.min(1, pc / 0.68);
+        const dockX = subX1 + subW * 0.76;
+        drawThinRing(uiInkDraw, Vec2(dockX, gRB + 8), 15, 1.6, toColor(PALETTE.amberCore, 215));
+        const cartX = subX1 + subW * 0.44 + (dockX - (subX1 + subW * 0.44)) * pushFrac;
+        uiArt.tryPlace("prop_cart", "tut_p3_cart", cartX, gRB, 58, 42, { layer: 3 });
+        uiArt.tryPlace("soldier_push", "tut_p3_pzs", cartX - 42, gRB, 76, 94, { frame: Math.floor(this.time * 6) % 2, facing: 1, layer: 4 });
+        if (pushFrac >= 0.98) {
+            drawCheckMark(uiInkDraw, dockX, gRB + 58, 7, toColor(PALETTE.emerald, 245));
+        }
+        texts.put("xs", "握柄 [" + interKey + "] 推入", subX1 + subW * 0.5, rBot.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.90, 0.08);
+
+        // 右半：安抚受惊小满（3 颗红惊标 -> 连按 2 下 E -> 起身）
+        texts.put("sm", "安抚受惊小满", subX2 + subW * 0.5, rBot.y + rBot.height - 22, toColor(PALETTE.emerald), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
+        uiInkDraw.drawSegment(Vec2(subX2 + 8, gRB), Vec2(subX2 + subW - 8, gRB), 1.0, toColor(PALETTE.silkDim, 130));
+        const cc = (this.time % 3.2) / 3.2;
+        const calmed = cc > 0.65;
+        const xmX = subX2 + subW * 0.68;
+        const czsX = subX2 + subW * 0.32;
+        uiArt.tryPlace(calmed ? "child_idle" : "child_fear", "tut_p3_cxm", xmX, gRB, 52, 72, { facing: -1, layer: 4 });
+        uiArt.tryPlace(calmed ? "soldier_idle" : "soldier_knock", "tut_p3_czs", czsX, gRB, 76, 94, { frame: Math.floor(this.time * 5) % 2, facing: 1, layer: 4 });
+        if (!calmed) {
+            let d = 0;
+            for (d = 0; d < 3; d++) {
+                drawDiamond(uiInkDraw, xmX - 16 + d * 16, gRB + 86, 4.5, 4.5, toColor(PALETTE.rouge, 235));
+            }
+            const tapFlash = (Math.floor(cc * 10) % 2) === 0 ? 1 : 0.3;
+            drawFloatingKeyBadge(uiInkDraw, texts, czsX + 18, gRB + 104, interKey + " x2", PALETTE.amberCore, tapFlash);
+        } else {
+            drawCheckMark(uiInkDraw, xmX, gRB + 86, 7.5, toColor(PALETTE.emerald, 245));
+        }
+        texts.put("xs", "走近连按两下 [" + interKey + "]", subX2 + subW * 0.5, rBot.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.90, 0.08);
+    }
+
+    // ==================== 第 4 页：小满 · 轻步钻桌与丢瓶引怪（左右双实机剧场） ====================
+    private drawPage4Stealth(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        stage: Rect.Type,
+        mode: InputMode,
+        layout: GamepadLayout,
+    ): void {
+        const target = getActiveTarget();
+        const crouchKey = target.keyTagFor("crouch", mode, layout);
+        const interKey = target.keyTagFor("interact", mode, layout);
+        const aimKey = target.keyTagFor("aim", mode, layout);
+
+        const gap = 18;
+        const halfW = Math.floor((stage.width - gap) * 0.5);
+        const left = Rect(stage.x, stage.y, halfW, stage.height);
+        const right = Rect(stage.x + halfW + gap, stage.y, stage.width - halfW - gap, stage.height);
+
+        // ---------- 左半：三档脚步声圈 + 真实小满蹲着钻桌底 ----------
+        uiDraw.drawRect(left, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p4_l", left.x, left.y, left.width, left.height, PALETTE.emeraldDim, 0.72, 22, true, 2);
+        texts.put("md", "压低脚步 · 蹲下钻低处", left.x + 22, left.y + left.height - 26, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.0, 0.98, 0.08);
+
+        // 上子格：三档姿态声圈实机对比（跑 / 轻步 / 蹲走）
+        const pad = 20;
+        const innerW = left.width - pad * 2;
+        const topSubH = Math.floor((left.height - 96) * 0.48);
+        const topSubY = left.y + left.height - 50 - topSubH;
+        uiDraw.drawRect(Rect(left.x + pad, topSubY, innerW, topSubH), Color(11, 15, 22, 224));
+        uiInkDraw.drawRect(Rect(left.x + pad, topSubY, innerW, topSubH), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.emeraldDim, 145));
+
+        const gNoise = topSubY + 56;
+        const activePose = Math.floor(this.time / 1.4) % 3;
+        const pulse = 0.85 + 0.15 * Math.sin(this.time * 6.0);
+        const colW = innerW / 3;
+        const poses: { slot: "child_run" | "child_idle" | "child_crouch"; r: number; col: RGBA; label: string }[] = [
+            { slot: "child_run", r: 34, col: PALETTE.rouge, label: "跑 · 易惊敌" },
+            { slot: "child_idle", r: 22, col: PALETTE.amber, label: mode === "kbm" ? "SHIFT 轻步" : "轻推摇杆" },
+            { slot: "child_crouch", r: 12, col: PALETTE.emerald, label: crouchKey + " 蹲走" },
         ];
-        const activeDemo = demoPaths[demoIdx];
-        texts.put("xs", activeDemo.name, cx, wheelY + wheelH - 16, toColor(activeDemo.col), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
-
-        // 九宫格绘制（cell 0=左下，cell 8=右上，与实机 reload_wheel.ts 完全一致！）
-        const gridStep = 40;
-        const gcx = left.x + pad + 92;
-        const gcy = wheelY + wheelH * 0.46;
-        const cellPos = (id: number): { x: number; y: number } => {
-            const col = id % 3;
-            const row = Math.floor(id / 3);
-            return { x: gcx + (col - 1) * gridStep, y: gcy + (row - 1) * gridStep };
-        };
-
-        // 绘制动态连线轨迹
-        const segTotal = activeDemo.cells.length - 1;
-        const drawnSegs = Math.min(segTotal, demoProg * (segTotal + 1.2));
-        let s = 0;
-        for (s = 0; s < segTotal; s++) {
-            const frac = Math.max(0, Math.min(1, drawnSegs - s));
-            if (frac <= 0.01) break;
-            const p0 = cellPos(activeDemo.cells[s]);
-            const p1 = cellPos(activeDemo.cells[s + 1]);
-            const ex = p0.x + (p1.x - p0.x) * frac;
-            const ey = p0.y + (p1.y - p0.y) * frac;
-            uiInkDraw.drawSegment(Vec2(p0.x, p0.y), Vec2(ex, ey), 2.8, toColor(activeDemo.col, 235));
-            fillRadialGlow(uiGlow, ex, ey, 14, 14, toColor(activeDemo.col, 62), Color(244, 234, 214, 0), 8);
+        let pi = 0;
+        for (pi = 0; pi < 3; pi++) {
+            const pSpec = poses[pi];
+            const px = left.x + pad + colW * (pi + 0.5);
+            const focus = pi === activePose;
+            const rr = pSpec.r * (focus ? pulse : 0.92);
+            drawThinRing(uiInkDraw, Vec2(px, gNoise + 6), rr, focus ? 2.0 : 1.3, toColor(pSpec.col, focus ? 245 : 140));
+            uiArt.tryPlace(pSpec.slot, "tut_p4_pose_" + pi, px, gNoise + 4, 58, 72, { frame: Math.floor(this.time * 5) % 2, facing: 1, opacity: focus ? 1.0 : 0.62, layer: 4 });
+            texts.put("xs", pSpec.label, px, topSubY + 14, toColor(focus ? PALETTE.textBright : pSpec.col), 0.5, 0.5, TextAlign.Center, 0.2, focus ? 0.98 : 0.86, 0.08);
         }
 
-        // 9 个格点 + 纹样图标
-        let cid = 0;
-        for (cid = 0; cid < 9; cid++) {
-            const pt = cellPos(cid);
-            const inPath = activeDemo.cells.indexOf(cid) >= 0;
-            const col = cid === 0 ? PALETTE.emerald : (cid === 8 ? PALETTE.amberCore : (inPath ? activeDemo.col : PALETTE.silkDim));
-            uiDraw.drawRect(Rect(pt.x - 13, pt.y - 13, 26, 26), Color(16, 20, 30, 230), inPath ? 1.3 : 0.8, toColor(col, inPath ? 235 : 135));
-            if (cid === 4) {
-                drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 10, "echo", PALETTE.cyanCore, 0.95, uiArt, "tut_gl_echo", 5);
-            } else if (cid === 2) {
-                drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 10, "light", PALETTE.amberCore, 0.95, uiArt, "tut_gl_light", 5);
-            } else if (cid === 6) {
-                drawReloadPatternGlyph(uiInkDraw, pt.x, pt.y, 10, "knockback", PALETTE.rouge, 0.95, uiArt, "tut_gl_push", 5);
-            } else if (cid === 0 || cid === 8) {
-                drawDiamond(uiInkDraw, pt.x, pt.y, 4.5, 4.5, toColor(col, 240));
+        // 下子格：真实小满蹲着钻过木桌
+        const botSubY = left.y + 44;
+        const botSubH = topSubY - botSubY - 14;
+        uiDraw.drawRect(Rect(left.x + pad, botSubY, innerW, botSubH), Color(11, 15, 22, 224));
+        uiInkDraw.drawRect(Rect(left.x + pad, botSubY, innerW, botSubH), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.cyanDim, 145));
+
+        const gDuck = botSubY + 26;
+        const tableCx = left.x + left.width * 0.5;
+        uiInkDraw.drawSegment(Vec2(left.x + pad + 14, gDuck), Vec2(left.x + pad + innerW - 14, gDuck), 1.0, toColor(PALETTE.silkDim, 130));
+        uiArt.tryPlace("prop_table", "tut_p4_table", tableCx, gDuck, 140, 74, { layer: 2 });
+
+        const dc = (this.time % 3.6) / 3.6;
+        const xStart = left.x + pad + 54;
+        const xEnd = left.x + pad + innerW - 54;
+        const mx = xStart + (xEnd - xStart) * Math.min(1, dc / 0.82);
+        const under = mx > tableCx - 86 && mx < tableCx + 86;
+        uiArt.tryPlace(under ? "child_crouch" : "child_run", "tut_p4_duck_xm", mx, gDuck, 66, 78, { frame: Math.floor(this.time * 7) % 2, facing: 1, layer: 4 });
+        if (under) {
+            drawFloatingKeyBadge(uiInkDraw, texts, mx, gDuck + 88, crouchKey, PALETTE.emerald, 1);
+        } else if (dc >= 0.82) {
+            drawCheckMark(uiInkDraw, mx, gDuck + 92, 7.5, toColor(PALETTE.emerald, 245));
+        }
+
+        texts.put("xs", "按 [" + crouchKey + "] 蹲下钻桌底 / 矮洞，避开敌人视线", left.x + left.width * 0.5, left.y + 20, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
+
+        // ---------- 右半：瓶架拾瓶 → 砸铁盆双响 → 守卫冒问号走开 ----------
+        uiDraw.drawRect(right, Color(13, 17, 26, 232));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_p4_r", right.x, right.y, right.width, right.height, PALETTE.amberDim, 0.72, 22, true, 2);
+        texts.put("md", "丢瓶砸铁盆 · 声东击西", right.x + 22, right.y + right.height - 26, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.0, 0.98, 0.08);
+
+        const rPad = 20;
+        const rInW = right.width - rPad * 2;
+        const sceneY = right.y + 114;
+        const sceneH = right.height - 166;
+        uiDraw.drawRect(Rect(right.x + rPad, sceneY, rInW, sceneH), Color(11, 15, 22, 224));
+        uiInkDraw.drawRect(Rect(right.x + rPad, sceneY, rInW, sceneH), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.amberDim, 150));
+
+        const gThrow = sceneY + 38;
+        uiInkDraw.drawSegment(Vec2(right.x + rPad + 12, gThrow), Vec2(right.x + rPad + rInW - 12, gThrow), 1.1, toColor(PALETTE.silkDim, 145));
+
+        const xmX = right.x + rPad + rInW * 0.14;
+        const softX = right.x + rPad + rInW * 0.34;
+        const brickX = right.x + rPad + rInW * 0.51;
+        const basinX = right.x + rPad + rInW * 0.68;
+        const guardHomeX = right.x + rPad + rInW * 0.87;
+
+        // 地面三材质实物
+        uiArt.tryPlace("fe_bottle_rack", "tut_p4_rack", xmX - 28, gThrow + 16, 36, 32, { layer: 2 });
+        uiArt.tryPlace("fe_ground_soft", "tut_p4_soft", softX, gThrow - 2, 54, 14, { layer: 2 });
+        uiArt.tryPlace("fe_ground_brick", "tut_p4_brick", brickX, gThrow - 2, 54, 14, { layer: 2 });
+
+        const tc = (this.time % 4.4) / 4.4;
+        const landed = tc >= 0.46;
+        uiArt.tryPlace(landed ? "fe_basin_tilt" : "fe_basin_flat", "tut_p4_basin", basinX, gThrow + 10, 48, 28, { layer: 3 });
+
+        // 抛物线虚线（始终微弱可见）
+        const arcPeak = Math.min(130, sceneH - 96);
+        let k = 0;
+        for (k = 0; k < 12; k++) {
+            if (k % 2 !== 0) continue;
+            const t0 = k / 12;
+            const t1 = (k + 1) / 12;
+            const px0 = (xmX + 16) + (basinX - (xmX + 16)) * t0;
+            const py0 = gThrow + 46 + Math.sin(t0 * Math.PI) * arcPeak;
+            const px1 = (xmX + 16) + (basinX - (xmX + 16)) * t1;
+            const py1 = gThrow + 46 + Math.sin(t1 * Math.PI) * arcPeak;
+            uiInkDraw.drawSegment(Vec2(px0, py0), Vec2(px1, py1), 1.4, toColor(PALETTE.amberCore, tc < 0.46 ? 215 : 80));
+        }
+
+        // 小满动作：瞄准 -> 投出 -> 溜走
+        if (tc < 0.24) {
+            uiArt.tryPlace("child_aim", "tut_p4_txm", xmX, gThrow, 64, 78, { facing: 1, layer: 4 });
+            drawFloatingKeyBadge(uiInkDraw, texts, xmX + 24, gThrow + 96, aimKey, PALETTE.amberCore, 1);
+        } else if (tc < 0.46) {
+            uiArt.tryPlace("child_throw", "tut_p4_txm", xmX, gThrow, 64, 78, { facing: 1, layer: 4 });
+            const fly = (tc - 0.24) / 0.22;
+            const bx = (xmX + 16) + (basinX - (xmX + 16)) * fly;
+            const by = gThrow + 46 + Math.sin(fly * Math.PI) * arcPeak;
+            uiArt.tryPlace("prop_bottle", "tut_p4_bot", bx, by, 18, 24, { angle: fly * 420, layer: 5 });
+        } else {
+            uiArt.tryPlace("child_crouch", "tut_p4_txm", xmX + 20 * Math.min(1, (tc - 0.46) / 0.35), gThrow, 64, 78, { frame: Math.floor(this.time * 6) % 2, facing: 1, layer: 4 });
+            // 砸中铁盆双层金波纹！
+            const ringT = Math.min(1, (tc - 0.46) / 0.40);
+            const r1 = 12 + ringT * 38;
+            const r2 = 6 + Math.max(0, ringT - 0.22) * 34;
+            const alpha = Math.round(235 * (1 - ringT * 0.72));
+            fillRadialGlow(uiGlow, basinX, gThrow + 12, 34, 24, toColor(PALETTE.amberCore, Math.round(95 * (1 - ringT * 0.6))), Color(244, 234, 214, 0), 10);
+            drawThinRing(uiInkDraw, Vec2(basinX, gThrow + 12), r1, 2.0, toColor(PALETTE.amberCore, alpha));
+            if (ringT > 0.22) {
+                drawThinRing(uiInkDraw, Vec2(basinX, gThrow + 12), r2, 1.6, toColor(PALETTE.amber, alpha));
             }
         }
 
-        // 右侧图例说明（起/终 + 3 纹样）
-        const lx = gcx + 82;
-        texts.put("xs", "左下起笔 → 一笔连至右上", lx, wheelY + wheelH - 46, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.3, 0.94, 0.08);
-        texts.put("xs", "铃纹（中）：震慑敌兵", lx, wheelY + wheelH - 76, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 0.3, 0.92, 0.08);
-        texts.put("xs", "灯纹（右下）：穿透掩体", lx, wheelY + wheelH - 104, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.3, 0.92, 0.08);
-        texts.put("xs", "推退（左上）：击退破阵", lx, wheelY + wheelH - 132, toColor(PALETTE.crimsonCore), 0, 0.5, TextAlign.Left, 0.3, 0.92, 0.08);
+        // 右侧巡逻守卫反应：听到铁盆双响 -> 冒「？」转身走向铁盆
+        let gX = guardHomeX;
+        let gFrame = 0;
+        let gFacing = -1;
+        if (tc >= 0.52 && tc < 0.66) {
+            gFrame = 2; // turn
+            texts.put("md", "?", gX, gThrow + 104, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 1.0, 0.08);
+        } else if (tc >= 0.66) {
+            const walk = Math.min(1, (tc - 0.66) / 0.28);
+            gX = guardHomeX - (guardHomeX - (basinX + 34)) * walk;
+            gFrame = 1;
+            texts.put("sm", "?", gX, gThrow + 104, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
+        }
+        uiArt.tryPlace("scavenger", "tut_p4_scav", gX, gThrow, 68, 92, { frame: gFrame, facing: gFacing, layer: 4 });
 
-        // 2. 下半：城门 45 秒 · 80% 血量双线分叉图
-        const forkY = left.y + 22;
-        const forkH = wheelY - forkY - 14;
-        uiDraw.drawRect(Rect(left.x + pad, forkY, innerW, forkH), Color(15, 19, 28, 224), 0.9, toColor(PALETTE.rougeSoft, 155));
-        texts.put("xs", "城门 45 秒守点 · 血量决定双线走向", cx, forkY + forkH - 16, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+        // 三材质极简对照条（直接压在地面下方）
+        const legY = right.y + 68;
+        const legW = (rInW - 16) / 3;
+        const drawMatPill = (idx: number, title: string, accent: RGBA, best: boolean): void => {
+            const px = right.x + rPad + idx * (legW + 8);
+            uiDraw.drawRect(Rect(px, legY, legW, 34), best ? Color(34, 28, 18, 232) : Color(16, 20, 30, 210));
+            uiInkDraw.drawRect(Rect(px, legY, legW, 34), Color(0, 0, 0, 0), best ? 1.35 : 0.85, toColor(accent, best ? 240 : 145));
+            texts.put("xs", title, px + legW * 0.5, legY + 17, toColor(best ? PALETTE.amberCore : accent), 0.5, 0.5, TextAlign.Center, 0.3, best ? 0.98 : 0.90, 0.08);
+        };
+        drawMatPill(0, "软土 · 无声", PALETTE.textDim, false);
+        drawMatPill(1, "砖地 · 响一声", PALETTE.cyanCore, false);
+        drawMatPill(2, "铁盆 · 双响最久", PALETTE.amberCore, true);
 
-        const hubX = left.x + pad + 56;
-        const hubY = forkY + forkH * 0.44;
-        uiDraw.drawRect(Rect(hubX - 42, hubY - 18, 84, 36), toColor(PALETTE.rougeSoft, 165), 1.1, toColor(PALETTE.rouge, 230));
-        texts.put("xs", "城门守点", hubX, hubY, toColor(PALETTE.sealText), 0.5, 0.5, TextAlign.Center, 0, 0.96, 0.08);
+        texts.put("xs", "[" + interKey + "] 拾瓶  ·  按住 [" + aimKey + "] 瞄准松手投出", right.x + right.width * 0.5, right.y + 26, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.94, 0.08);
+    }
+}
 
-        const branchX = hubX + 76;
-        const upY = hubY + 26;
-        const dnY = hubY - 26;
-        drawArrowSegment(uiInkDraw, hubX + 42, hubY + 6, branchX, upY, toColor(PALETTE.cyanCore, 220), 1.5);
-        drawArrowSegment(uiInkDraw, hubX + 42, hubY - 6, branchX, dnY, toColor(PALETTE.amberCore, 220), 1.5);
+// ============================================================================
+// 2. 局内随用随教轻示范卡（JitTipCardRenderer — 非阻塞滑入，用即自动完成）
+// ============================================================================
 
-        const boxW = Math.max(150, left.x + pad + innerW - branchX - 18);
-        uiDraw.drawRect(Rect(branchX + 6, upY - 15, boxW, 30), Color(18, 28, 38, 220), 0.9, toColor(PALETTE.cyan, 195));
-        texts.put("xs", "满血(>=80%) → 双人同行(2D)", branchX + 14, upY, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 0.2, 0.94, 0.08);
-        uiDraw.drawRect(Rect(branchX + 6, dnY - 15, boxW, 30), Color(32, 24, 18, 220), 0.9, toColor(PALETTE.amber, 195));
-        texts.put("xs", "负伤(<80%) → 小满独行(3D)", branchX + 14, dnY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.2, 0.94, 0.08);
+export type JitTipKind = "reload" | "craft";
 
-        const reloadKey = mode === "kbm"
-            ? "Q 或鼠标右键"
-            : (mode === "touch" ? "换弹钮" : (layout === "nintendo" ? "A / R3" : "B / R3"));
-        this.drawRightCards(uiDraw, uiInkDraw, texts, right, "护送进阶与双线机制", [
-            {
-                title: "慢时 3×3 连线换弹（护送段启用）",
-                line1: "进入城外护送段后，按「" + reloadKey + "」展开 3×3 盘，世界立即降速至 1/4。",
-                line2: "从左下起笔一笔相邻连到右上，经过铃纹/灯纹/推退即可强化下一发火铳！",
-                accent: PALETTE.amber,
-            },
-            {
-                title: "沿途取材与安全工台改制",
-                line1: "护送第二段（粮棚）沿途收集木纹筹与铃纹筹，抵达第三段山腰工台。",
-                line2: "按交互打开工台，可改制「引路灯铳」或「回声铳」并当场试射体验。",
-                accent: PALETTE.cyan,
-            },
-            {
-                title: "城门守点双线分叉",
-                line1: "共通篇抵达城门后，周戍需贴街垒挡弹并守满 45 秒。",
-                line2: "满血（80% 以上）触发牵手走 2D 双人护送；负伤则进入 3D 小满独行线。",
-                accent: PALETTE.rouge,
-            },
-            {
-                title: "双线通关开启隐藏终章",
-                line1: "任意通关一条路线后，可直接在「选择章节」城门枢纽一键选血量体验另一线。",
-                line2: "双线皆通关后，序章后院旧井将开启隐藏纪念厅番外篇！",
-                accent: PALETTE.emerald,
-            },
-        ]);
+export interface JitTipInput {
+    dt: number;
+    inside: boolean;
+    pointer: Vec2.Type;
+    click: boolean;
+    mode: InputMode;
+    layout: GamepadLayout;
+    safe: SafeInsets;
+}
+
+export type JitTipResult = "none" | "consumed" | "dismissed";
+
+export class JitTipCardRenderer {
+    activeKind: JitTipKind | undefined = undefined;
+    private elapsed = 0;
+    private demoIdx = 0;
+    private demoManual = false;
+
+    show(kind: JitTipKind): void {
+        if (this.activeKind === kind) return;
+        this.activeKind = kind;
+        this.elapsed = 0;
+        this.demoIdx = 0;
+        this.demoManual = false;
+    }
+
+    dismiss(): void {
+        this.activeKind = undefined;
+        this.elapsed = 0;
+    }
+
+    updateAndDraw(
+        inp: JitTipInput,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        uiW: number,
+        uiH: number,
+        onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
+    ): JitTipResult {
+        if (this.activeKind === undefined) return "none";
+
+        this.elapsed += Math.min(0.05, Math.max(0, inp.dt));
+        // 超过 18 秒无干扰自动收起
+        if (this.elapsed >= 18.0) {
+            this.dismiss();
+            return "dismissed";
+        }
+
+        const isReload = this.activeKind === "reload";
+        const cardW = 316;
+        const cardH = isReload ? 252 : 220;
+        const slideT = Math.min(1, this.elapsed / 0.24);
+        const ease = 1 - (1 - slideT) * (1 - slideT);
+        const targetX = uiW - cardW - 22 - inp.safe.right;
+        const cardX = targetX + (1 - ease) * 72;
+        const cardY = uiH - 76 - inp.safe.top - cardH;
+        const cardRect = Rect(cardX, cardY, cardW, cardH);
+
+        const closeBox = Rect(cardX + cardW - 74, cardY + cardH - 34, 62, 22);
+        const closeHover = inp.inside && closeBox.containsPoint(inp.pointer);
+
+        if (inp.click && closeHover) {
+            if (onSound !== undefined) onSound("confirm");
+            this.dismiss();
+            return "dismissed";
+        }
+
+        // 底卡
+        uiDraw.drawRect(cardRect, Color(13, 17, 27, 236));
+        drawFiligreeCorners(uiInkDraw, uiArt, "jit_tip_frame", cardX, cardY, cardW, cardH, PALETTE.amberCore, 0.82, 18, true, 5);
+
+        // 关闭小钮
+        uiDraw.drawRect(closeBox, Color(26, 32, 46, closeHover ? 240 : 195));
+        uiInkDraw.drawRect(closeBox, Color(0, 0, 0, 0), 0.9, toColor(closeHover ? PALETTE.amberCore : PALETTE.silkDim, 220));
+        texts.put("xs", "知道了", closeBox.x + closeBox.width * 0.5, closeBox.y + closeBox.height * 0.5, toColor(closeHover ? PALETTE.amberCore : PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.2, 0.92, 0.08);
+
+        if (isReload) {
+            texts.put("sm", "新招 · 慢时换弹", cardX + 16, cardY + cardH - 23, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
+            drawHairline(uiInkDraw, uiArt, "jit_div", cardX + cardW * 0.5, cardY + cardH - 42, cardW - 28, PALETTE.silkDim, 0.5, false, 2);
+
+            const pillW = Math.floor((cardW - 40) / 3);
+            const pillY = cardY + 42;
+            const pillBoxes: Rect.Type[] = [];
+            let i = 0;
+            for (i = 0; i < RELOAD_DEMO_PATHS.length; i++) {
+                pillBoxes.push(Rect(cardX + 14 + i * (pillW + 6), pillY, pillW, 24));
+            }
+            const hitPill = hitRectIndex(pillBoxes, inp.pointer, inp.inside);
+            let consumed = false;
+            if (inp.click && hitPill >= 0) {
+                this.demoIdx = hitPill;
+                this.demoManual = true;
+                consumed = true;
+                if (onSound !== undefined) onSound("hover");
+            }
+
+            const cycle = 2.6;
+            if (!this.demoManual) {
+                this.demoIdx = Math.floor(this.elapsed / cycle) % RELOAD_DEMO_PATHS.length;
+            }
+            const demoProg = (this.elapsed % cycle) / cycle;
+
+            drawReloadGridDemo(uiDraw, uiInkDraw, uiArt, uiGlow, texts, cardX + cardW * 0.5, cardY + 134, 36, this.demoIdx, demoProg, "jit_gl");
+
+            for (i = 0; i < RELOAD_DEMO_PATHS.length; i++) {
+                const pb = pillBoxes[i];
+                const d = RELOAD_DEMO_PATHS[i];
+                const active = i === this.demoIdx;
+                uiDraw.drawRect(pb, active ? Color(28, 34, 48, 238) : Color(16, 20, 30, 195));
+                uiInkDraw.drawRect(pb, Color(0, 0, 0, 0), active ? 1.25 : 0.8, toColor(d.col, active ? 240 : 140));
+                texts.put("xs", d.shortTag, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : d.col), 0.5, 0.5, TextAlign.Center, 0.2, 0.94, 0.08);
+            }
+
+            const rKey = reloadKeyTextFor(inp.mode, inp.layout);
+            texts.put("xs", "按 [" + rKey + "] 开盘 · 左下连到右上", cardX + cardW * 0.5, cardY + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
+            if (consumed || (inp.click && inp.inside && cardRect.containsPoint(inp.pointer))) {
+                return "consumed";
+            }
+            return "none";
+        }
+
+        // 工台轻示范卡（实机道具对照：木纹筹 -> 引路灯铳 / 铃纹筹 -> 回声铳）
+        texts.put("sm", "山腰工台 · 改制火铳", cardX + 16, cardY + cardH - 23, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
+        drawHairline(uiInkDraw, uiArt, "jit_div", cardX + cardW * 0.5, cardY + cardH - 42, cardW - 28, PALETTE.silkDim, 0.5, false, 2);
+
+        const row1Y = cardY + cardH - 86;
+        const row2Y = cardY + cardH - 144;
+        const drawRecipeRow = (ry: number, matSlot: "fe_icon_wood_tally" | "fe_icon_bell_tally", wepSlot: "fe_weapon_lantern_gun" | "fe_weapon_echo_gun", label: string, accent: RGBA, key: string): void => {
+            uiDraw.drawRect(Rect(cardX + 14, ry - 22, cardW - 28, 46), Color(18, 22, 32, 220));
+            uiInkDraw.drawRect(Rect(cardX + 14, ry - 22, cardW - 28, 46), Color(0, 0, 0, 0), 0.9, toColor(accent, 155));
+            uiArt.tryPlace(matSlot, key + "_m", cardX + 38, ry, 24, 30, { layer: 4 });
+            drawArrowSegment(uiInkDraw, cardX + 58, ry, cardX + 82, ry, toColor(accent, 230), 1.6);
+            uiArt.tryPlace(wepSlot, key + "_w", cardX + 124, ry, 64, 24, { layer: 4 });
+            texts.put("xs", label, cardX + 168, ry, toColor(accent), 0, 0.5, TextAlign.Left, 0.3, 0.96, 0.08);
+        };
+        drawRecipeRow(row1Y, "fe_icon_wood_tally", "fe_weapon_lantern_gun", "引路灯铳 · 强灯纹", PALETTE.amberCore, "jit_cr_1");
+        drawRecipeRow(row2Y, "fe_icon_bell_tally", "fe_weapon_echo_gun", "回声铳 · 强铃纹", PALETTE.cyanCore, "jit_cr_2");
+
+        const interKey = getActiveTarget().keyTagFor("interact", inp.mode, inp.layout);
+        texts.put("xs", "走近工台按 [" + interKey + "] 改制并当场试射", cardX + cardW * 0.5, cardY + 24, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
+
+        if (inp.click && inp.inside && cardRect.containsPoint(inp.pointer)) {
+            return "consumed";
+        }
+        return "none";
     }
 }

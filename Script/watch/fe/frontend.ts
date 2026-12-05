@@ -36,6 +36,7 @@ import { HudRenderer } from "Script/watch/fe/ui/hud";
 import { NarrativeRenderer } from "Script/watch/fe/ui/narrative";
 import { resolveObjectiveGuide } from "Script/watch/fe/objective_guide";
 import { WaypointOverlay } from "Script/watch/fe/ui/waypoint_overlay";
+import { JitTipCardRenderer } from "Script/watch/fe/ui/tutorial_book";
 import { MenuAction, MenuRenderer, ScreenKind, UiSoundKind } from "Script/watch/fe/ui/menus";
 import { PALETTE, drawFiligreeCorners, drawHairline, drawSilkVeil, fillRadialGlow, themeOf, toColor, visualTextWidth } from "Script/watch/fe/theme";
 import { MingArtAuditPlugin } from "Script/watch/fe/renderer/ming_audit";
@@ -92,6 +93,7 @@ export class WatchFrontend {
     readonly hud = new HudRenderer();
     readonly narrative = new NarrativeRenderer();
     readonly waypoints = new WaypointOverlay();
+    readonly jitTip = new JitTipCardRenderer();
     readonly menus = new MenuRenderer();
     readonly roguelikeUi: RoguelikeUiPlugin;
 
@@ -395,6 +397,7 @@ export class WatchFrontend {
         this.vfx.reset();
         this.hud.reset(p);
         this.waypoints.reset();
+        this.jitTip.dismiss();
         this.narrative.onEnterRoom(p.room.key, preserveCarryOver);
 
         const initView = this.contract.peekSnapshot(p);
@@ -1158,6 +1161,17 @@ export class WatchFrontend {
             // 演练关专属：右上快捷「重练本节 / 跳过本节」按钮与通关「初演成器」收束卡
             if (p.room.key === "tutorial") {
                 action = this.drawTutorialStageUi(p, input, uiW, uiH, uiScale, touchOverlayVisible);
+            } else {
+                // 随用随教：首次进护送段（3×3 换弹盘）或走近第三段工台时右侧滑入非阻塞轻示范卡
+                this.updateAndDrawJitTip(
+                    p,
+                    input,
+                    uiDt,
+                    uiW,
+                    uiH,
+                    uiScale,
+                    cutsceneHandled || roguelikeModal || view.isRehearsal,
+                );
             }
 
             // 排演态显式标注（对齐 64fc06f 录屏标注要求，避免排演样片与正式玩法混淆）
@@ -1217,8 +1231,8 @@ export class WatchFrontend {
             drawFiligreeCorners(this.uiInkDraw, this.uiArt, "tut_done_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.amberCore, 0.88, 28, true, 5);
             this.texts.put("lg", "初演成器 · 准备启程", uiW * 0.5, dlgY + dlgH - 42, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 3.0, 0.98, 0.10);
             drawHairline(this.uiInkDraw, this.uiArt, "tut_done_div", uiW * 0.5, dlgY + dlgH - 70, dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
-            this.texts.put("sm", "已掌握三道纵深、掩体瞄射、推车安抚与潜行投瓶", uiW * 0.5, dlgY + dlgH - 106, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
-            this.texts.put("xs", "局内随时可按暂歇开关「游戏辅助」或翻阅 5 页图文指南（含 3×3 换弹盘演示）", uiW * 0.5, dlgY + dlgH - 134, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.90, 0.08);
+            this.texts.put("sm", "已掌握切道绕障、掩体射击、推车安抚与潜行投瓶", uiW * 0.5, dlgY + dlgH - 106, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+            this.texts.put("xs", "暂歇可随时开关「游戏辅助」或重看图解 · 进阶招式将在局内随遇随教", uiW * 0.5, dlgY + dlgH - 134, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.90, 0.08);
 
             const drawBtn = (box: Rect.Type, label: string, selected: boolean, primary: boolean): void => {
                 if (selected && primary) {
@@ -1281,5 +1295,94 @@ export class WatchFrontend {
             return { type: "tutorialSkipStep" };
         }
         return { type: "none" };
+    }
+
+    /** 局内随用随教轻示范卡：首次护送段（3×3 换弹盘）与第三段山腰工台非阻塞右侧滑入，用即自动完成并落盘。 */
+    private updateAndDrawJitTip(
+        p: Play,
+        input: Input,
+        uiDt: number,
+        uiW: number,
+        uiH: number,
+        uiScale: number,
+        blocked: boolean,
+    ): void {
+        // 玩家亲自打开换弹盘或工台即视作已上手，立即收起轻卡并落盘
+        if (p.reloadOpen && !input.settings.reloadTipSeen) {
+            input.settings.reloadTipSeen = true;
+            saveControlSettings(input.settings);
+            if (this.jitTip.activeKind === "reload") {
+                this.jitTip.dismiss();
+            }
+        }
+        if (p.craftBench.active && !input.settings.craftTipSeen) {
+            input.settings.craftTipSeen = true;
+            saveControlSettings(input.settings);
+            if (this.jitTip.activeKind === "craft") {
+                this.jitTip.dismiss();
+            }
+        }
+
+        if (!input.settings.assistHints) {
+            this.jitTip.dismiss();
+            return;
+        }
+        if (blocked || p.paused || p.escortFailed || p.reloadOpen || p.craftBench.active
+            || p.talentModalActive || p.getStoryTalentOffers().length > 0) {
+            return;
+        }
+
+        if (this.jitTip.activeKind === undefined) {
+            if (p.room.campaign?.reloadPuzzle === true && !input.settings.reloadTipSeen) {
+                this.jitTip.show("reload");
+            } else if (p.room.key === "escort3" && p.player.x >= p.room.minX + 120 && !input.settings.craftTipSeen) {
+                this.jitTip.show("craft");
+            }
+        }
+
+        const kind = this.jitTip.activeKind;
+        if (kind === undefined) return;
+
+        const useUiPtr = input.uiInside || input.uiPressed || input.uiHeld;
+        const ptrInside = useUiPtr ? input.uiInside : input.inside;
+        const ptr = Vec2((useUiPtr ? input.uiX : input.mx) / uiScale, (useUiPtr ? input.uiY : input.my) / uiScale);
+        const clicked = input.uiPressed || (input.inputMode !== "gamepad" && input.fire.pressed);
+
+        const res = this.jitTip.updateAndDraw(
+            {
+                dt: uiDt,
+                inside: ptrInside,
+                pointer: ptr,
+                click: clicked,
+                mode: input.inputMode,
+                layout: input.settings.gamepadLayout,
+                safe: this.stageVp.safeUi,
+            },
+            this.uiDraw,
+            this.uiInkDraw,
+            this.uiArt,
+            this.uiGlow,
+            this.texts,
+            uiW,
+            uiH,
+            (soundKind) => this.playMenuUiSound(soundKind),
+        );
+
+        if (res === "dismissed") {
+            if (kind === "reload" && !input.settings.reloadTipSeen) {
+                input.settings.reloadTipSeen = true;
+                saveControlSettings(input.settings);
+            } else if (kind === "craft" && !input.settings.craftTipSeen) {
+                input.settings.craftTipSeen = true;
+                saveControlSettings(input.settings);
+            }
+            if (clicked) {
+                input.fire.pressed = false;
+                input.uiPressed = false;
+            }
+        } else if (res === "consumed" && clicked) {
+            input.fire.pressed = false;
+            input.uiPressed = false;
+        }
     }
 }

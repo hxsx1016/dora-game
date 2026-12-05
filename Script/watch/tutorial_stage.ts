@@ -34,7 +34,7 @@ export const TUTORIAL_ROOM: RoomSpec = {
     key: "tutorial",
     originX: 0,
     name: "北城习场 · 初演指引",
-    caption: "4 节精简实操：三道纵深绕障 → 掩体挡弹瞄射 → 推车与安抚 → 切小满穿拱投瓶诱敌",
+    caption: "4 节实战：绕路切道 → 挡枪射击 → 推车安抚 → 潜行投瓶",
     minX: 0,
     maxX: 1760,
     height: 220,
@@ -61,7 +61,7 @@ export const TUTORIAL_ROOM: RoomSpec = {
         h: 44,
         thickness: 10,
         depth: LANE_ROAD,
-        label: "演练矮拱 · 净高 44",
+        label: "演练矮拱 · 蹲下通过",
     },
     stairs: [],
     cart: {
@@ -156,7 +156,7 @@ export class TutorialDirector {
             p.gripping = false;
             p.escort.fear = 0;
             p.escort.state = "follow";
-            p.flashSet("第 1 节 · 三道纵深与信标追踪", 1.8);
+            p.flashSet("第 1 节 · 切道绕障", 1.8);
         } else if (s === 2) {
             this.coverPracticed = false;
             this.coverHoldT = 0;
@@ -166,7 +166,7 @@ export class TutorialDirector {
             p.enemies = [];
             p.spawnTutorialEnemy(650, 0, "gunner");
             p.spawnTutorialEnemy(720, LANE_DEPTH.upper, "target");
-            p.flashSet("第 2 节 · 掩体挡弹与火铳瞄射", 1.8);
+            p.flashSet("第 2 节 · 掩体挡枪与射击", 1.8);
         } else if (s === 3) {
             this.calmTriggered = false;
             if (reposition || p.childMode) {
@@ -178,7 +178,7 @@ export class TutorialDirector {
             p.gripping = false;
             p.escort.fear = 0;
             p.escort.state = "follow";
-            p.flashSet("第 3 节 · 推车入窝与安抚小满", 1.8);
+            p.flashSet("第 3 节 · 推车与安抚小满", 1.8);
         } else if (s === 4) {
             this.archPassed = false;
             this.bottleDistracted = false;
@@ -200,7 +200,7 @@ export class TutorialDirector {
             p.partner.x = 1090;
             p.partner.y = 0;
             p.partner.depth = 0;
-            p.flashSet("第 4 节 · 切换小满：蹲伏穿拱与投瓶诱敌", 2.0);
+            p.flashSet("第 4 节 · 小满：钻拱与丢瓶", 2.0);
         }
         this.refreshGuide(p);
     }
@@ -238,12 +238,12 @@ export class TutorialDirector {
             if (!this.coverPracticed) {
                 if (p.coveredFlash > 0.1) {
                     this.coverPracticed = true;
-                    p.flashSet("挡下这一枪！现可瞄准击倒前方靶标", 1.8);
+                    p.flashSet("挡住了！瞄准击倒前方靶标", 1.8);
                 } else if (p.coverHug && p.player.x <= 480) {
                     this.coverHoldT += dt;
                     if (this.coverHoldT >= 0.45) {
                         this.coverPracticed = true;
-                        p.flashSet("贴掩体已就位！瞄准击倒前方靶标", 1.6);
+                        p.flashSet("已贴掩体！瞄准击倒前方靶标", 1.6);
                     }
                 }
             }
@@ -268,7 +268,7 @@ export class TutorialDirector {
                 p.escort.state = "frozen";
                 p.escort.targetX = p.partner.x;
                 p.escort.note = "三格 · 蹲下捂耳";
-                p.flashSet("板车落窝！小满受惊停步，走近按 [E] 安抚她", 2.0);
+                p.flashSet("小满受惊停步！走近连按两下 [E] 安抚", 2.0);
             } else if (this.calmTriggered && p.escort.state !== "frozen" && p.escort.state !== "calming") {
                 this.enterStep(p, 4, false);
                 return;
@@ -278,12 +278,12 @@ export class TutorialDirector {
             if (!this.archPassed
                 && (p.player.x >= p.room.arch.x1 - 4 || (p.player.crouch && p.player.x >= archCx - TUT_S4_ARCH_R))) {
                 this.archPassed = true;
-                p.flashSet("钻进矮拱！去瓶架按 [E] 拾瓶", 1.6);
+                p.flashSet("钻进矮拱！去瓶架按 [E] 拿瓶", 1.6);
             }
             if (!this.bottleDistracted
                 && (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall" || (p.bottleLandT > 0 && p.bottleLandSurface !== "soft"))) {
                 this.bottleDistracted = true;
-                p.flashSet("守卫已被声响引开！快穿过右侧终点门柱", 1.8);
+                p.flashSet("守卫被引开了！快穿过终点", 1.8);
             }
             if (p.player.x >= TUT_S4_EXIT_X - TUT_S4_EXIT_R) {
                 this.completed = true;
@@ -299,7 +299,7 @@ export class TutorialDirector {
             p.tutorialGuide = {
                 actorRole: "xiaoman",
                 cue: "成",
-                headline: "演练完成！随时可正式启程或返回标题",
+                headline: "演练完成！随时启程或返回标题",
                 urgent: false,
                 stepCurrent: TUTORIAL_TOTAL_STEPS,
                 stepTotal: TUTORIAL_TOTAL_STEPS,
@@ -319,11 +319,11 @@ export class TutorialDirector {
             actorRole = "zhoushu";
             cue = "纵";
             headline = p.player.x < 200
-                ? "向右走近木栏，跟着铜针信标按 [W] 切到远道绕过障碍"
-                : "按 [W] 走进远道绕过木栏，踩进右侧光环完成本节";
+                ? "走近木栏，按 [W] 往里侧绕过"
+                : "按 [W] 绕过木栏，踩进右侧光环";
             wps.push({
                 id: "tut_s1_goal",
-                label: "远道标点",
+                label: "里侧标点",
                 category: "move",
                 worldX: TUT_S1_GOAL_X,
                 worldY: 42,
@@ -342,7 +342,7 @@ export class TutorialDirector {
             if (!this.coverPracticed) {
                 cue = warnEnemy !== undefined ? "警" : "守";
                 urgent = warnEnemy !== undefined;
-                headline = "贴石垒左侧按住 [SHIFT] 挡下演练弹，再左键瞄射清除木靶";
+                headline = "站石垒左侧按住 [SHIFT] 挡枪，再射击清靶";
                 wps.push({
                     id: "tut_s2_cover",
                     label: "石垒掩体",
@@ -372,7 +372,7 @@ export class TutorialDirector {
                 }
             } else {
                 cue = "战";
-                headline = "瞄准射击击倒剩余演练靶标（也可用 [SPACE] 体验翻滚）";
+                headline = "瞄准击倒剩余靶标（[SPACE] 可翻滚）";
                 if (focus !== undefined) {
                     wps.push({
                         id: "tut_s2_enemy",
@@ -392,7 +392,7 @@ export class TutorialDirector {
             if (!p.cartDocked) {
                 cue = "机";
                 if (p.gripping) {
-                    headline = "按住 [E]+[D] 将红布板车向右推入发光轮窝";
+                    headline = "按住 [E]+[D] 把红布车推入轮窝";
                     wps.push({
                         id: "tut_s3_dock",
                         label: "板车轮窝",
@@ -406,7 +406,7 @@ export class TutorialDirector {
                         depthAlignTolerance: 0,
                     });
                 } else {
-                    headline = "走到红布板车左柄处，按住 [E]+[D] 推入右侧轮窝";
+                    headline = "到红布车左柄按住 [E]+[D] 推入轮窝";
                     wps.push({
                         id: "tut_s3_handle",
                         label: "红布车左柄",
@@ -422,7 +422,7 @@ export class TutorialDirector {
             } else {
                 cue = "危";
                 urgent = true;
-                headline = "小满受惊停步 —— 走到她身旁按 [E] 轻敲两下安抚";
+                headline = "小满受惊了 —— 走近连按两下 [E] 安抚";
                 wps.push({
                     id: "tut_s3_calm",
                     label: "安抚小满",
@@ -442,10 +442,10 @@ export class TutorialDirector {
             actorRole = "xiaoman";
             if (!this.archPassed) {
                 cue = "潜";
-                headline = "已切控小满！按住 [CTRL] 蹲伏穿过前方低矮木拱";
+                headline = "已切小满！按住 [CTRL] 蹲下钻过矮拱";
                 wps.push({
                     id: "tut_s4_arch",
-                    label: "蹲伏穿拱",
+                    label: "蹲下钻拱",
                     category: "move",
                     worldX: (p.room.arch.x0 + p.room.arch.x1) * 0.5,
                     worldY: 32,
@@ -459,7 +459,7 @@ export class TutorialDirector {
             } else if (!this.bottleDistracted) {
                 if (p.hasBottle) {
                     cue = "诱";
-                    headline = "按住 [F] 瞄准右侧铁盆松手投瓶，借双响引开巡逻守卫";
+                    headline = "按住 [F] 瞄准铁盆松手投出，引开守卫";
                     wps.push({
                         id: "tut_s4_basin",
                         label: "投向铁盆",
@@ -474,7 +474,7 @@ export class TutorialDirector {
                     });
                 } else {
                     cue = "潜";
-                    headline = "走到瓶架旁按 [E] 拾起陶瓶，准备投响诱敌";
+                    headline = "到瓶架旁按 [E] 拾起陶瓶";
                     wps.push({
                         id: "tut_s4_bottle",
                         label: "瓶架拾瓶",
@@ -489,7 +489,7 @@ export class TutorialDirector {
                 }
             } else {
                 cue = "行";
-                headline = "守卫已被引开！快穿过右侧终门柱完成全部演练";
+                headline = "守卫被引开了！穿过右侧终门柱";
                 wps.push({
                     id: "tut_s4_exit",
                     label: "演练终点",
