@@ -28,14 +28,19 @@ Dora cli run -p . --entry init.lua
 
 ## 存档与回归
 
-标题页「继续游戏」读取正式局的自动档。「开始游戏」确认重开后替换自动档，保留手动槽与跨局档案。章节预览使用独立的 `chapter` 来源。测试存档时使用隔离文件，覆盖正式局保存、重启续读及预览后原档可读三种情况。
+标题页「继续游戏」读取**最近一次**存档（自动档或三个手动槽中 `savedAt` 最新者）。「开始游戏」固定从序章重开，覆盖自动档，保留手动槽与已解锁内容（通关记录、时间穿梭器、博物馆）。章节预览使用独立的 `chapter` 来源。测试存档时使用隔离文件，覆盖正式局保存、重启续读及预览后原档可读三种情况。
 
-| 布局 | 跨局档案 | 自动档 | 三个手动槽 |
-| --- | --- | --- | --- |
-| Windows 便携包，默认在游戏根目录的 `saves/` | `profile.sav` | `autosave.sav` | `slots/slot_1.sav` 至 `slot_3.sav`（同目录） |
-| 常规布局，在引擎可写目录的 `watch-save/` | `archive.txt` | `session.txt` | `slots/slot_1.sav` 至 `slot_3.sav`（同目录） |
+三端使用同一套相对布局（物理落点由引擎决定）：
 
-Windows 引导会探测写权限。便携目录只读时，优先写入引擎用户目录下的 `saves/`，再回退到用户目录本身。旧版档案、自动档与设置的迁移规则见 [Windows 启动引导](tools/windows-boot.lua)。
+| 平台 | 存档根目录 | 文件 |
+| --- | --- | --- |
+| Windows 便携包 | 游戏根目录 `saves/`（只读时回退 `%APPDATA%\IppClub\DoraGame-<id>\saves\`） | `profile.sav` / `autosave.sav` / `slots/slot_1..3.sav` / `settings.ini` / `backups/` |
+| Android / 掌机 | 应用私有存储（`Content.writablePath`，卸载即清） | 同上 |
+| Web | 浏览器 IndexedDB 的 `/user`（离线包与解压目录绑定） | 同上 |
+
+自动档每次写入会滚动 `backups/autosave.sav.1..3` 历史代；覆盖/删除前会隔离到 `backups/*.prev` 或 `*.reset`。旧版 `watch-save/` 布局（`archive.txt` / `session.txt` / `slots/` / `controls.txt`）由存档模块在启动时自动迁移并保留读取回退；Windows 引导仍会额外迁移 `save/` 与 `%APPDATA%` 下的更旧存档。迁移与兼容规则见 [存档模块](Script/watch/save.ts)。
+
+存档相关回归：`dofile("tools/verify-session-save.lua")`（局中档/槽位/坏档）、`verify-windows-portable.lua`（便携布局/设置）、`verify-save-layout.lua`（三端布局迁移与写权限探针）、`verify-save-compat.lua`（版本迁移与清除全部存档）。
 
 1. 在仓库根目录运行 `python3 tools/check-repo.py` 与 `python3 tools/audit-assets.py`，检查 TS/Lua 配对、Markdown 相对链接、素材、图集与字库。
 2. 改 TypeScript 后，核对并提交本次构建产生差异的同名 Lua。在干净检出中重建后，以 `git diff --exit-code -- init.lua Script/watch/` 检查产物一致性。

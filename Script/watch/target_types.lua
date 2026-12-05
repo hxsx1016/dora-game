@@ -16,19 +16,19 @@ ____exports.VOLUME_STEPS = { -- 37
 	0.9, -- 37
 	1 -- 37
 } -- 37
-function ____exports.getReleaseConfig() -- 261
+function ____exports.getReleaseConfig() -- 262
 	local ____opt_0 = _G.package -- 262
-	local reg = ____opt_0 and ____opt_0.loaded -- 262
-	local ____temp_2 -- 263
-	if reg ~= nil then -- 263
-		____temp_2 = reg["watch.release"] -- 263
-	else -- 263
-		____temp_2 = nil -- 263
-	end -- 263
-	local cfg = ____temp_2 -- 263
+	local reg = ____opt_0 and ____opt_0.loaded -- 263
+	local ____temp_2 -- 264
+	if reg ~= nil then -- 264
+		____temp_2 = reg["watch.release"] -- 264
+	else -- 264
+		____temp_2 = nil -- 264
+	end -- 264
+	local cfg = ____temp_2 -- 264
 	if cfg ~= nil and type(cfg) == "table" then -- 264
-		return cfg -- 265
-	end -- 265
-	return nil -- 267
-end -- 261
-return ____exports -- 261
+		return cfg -- 266
+	end -- 266
+	return nil -- 268
+end -- 262
+return ____exports -- 262

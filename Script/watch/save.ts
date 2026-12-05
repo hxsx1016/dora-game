@@ -2,29 +2,52 @@
  * 玩家档案的本地持久化。
  *
  * 档案只记跨局结果（两种通关、神器、博物馆进度），与 RunState 的局内状态分开。
+ *
+ * 三端统一布局（相对 `Content.writablePath`；物理落点由引擎决定：
+ * Windows 便携包 `<游戏根>/saves/`、Android 应用私有目录、Web 浏览器 IndexedDB 的 `/user`）：
+ *   profile.sav          跨局档案
+ *   autosave.sav         自动存档（另有 backups/autosave.sav.1..3 历史代）
+ *   slots/slot_1..3.sav  三个手动槽
+ *   settings.ini         设置（见 controls_config.ts）
+ *   backups/             上一版 .prev、自动档历史代、损坏/重置隔离件
+ * 旧版 `watch-save/` 布局（archive.txt / session.txt / slots / controls.txt）在启动时自动迁移；
+ * 迁移失败或目录只读时仍可直接读取旧档，绝不因换布局丢进度。
+ *
  * 替换策略：先写 `.tmp` → 校验 → 备份旧档到 `.prev`（**校验备份成功才继续**） →
  * 覆盖目标 → 回读校验；任一步失败都保留旧档与有效候选件，绝不先删唯一有效旧档。
- * 启动自愈顺序：目标缺失 → 完整 `.tmp` → 完整 `.prev`；目标损坏 → 完整 `.tmp`/`.prev`。
+ * 启动自愈顺序：目标缺失 → 完整 `.tmp` → 完整 `.prev` → 自动档历史代；
+ * 目标损坏 → 完整 `.tmp`/`.prev`/历史代。
  * 所有破坏性动作（覆盖、删除、隔离）之前都先验证备份/恢复结果与内容。
  * 自动测试用 `setSaveFile` 指向隔离文件，损坏备份也按该路径派生，绝不碰玩家档案。
  */
 import { Content } from "Dora";
 import { roomIndexByKey } from "Script/watch/rooms";
 import { MuseumPhase, RouteTag, StoryRoute, isMuseumPhase } from "Script/watch/run";
-import { getReleaseConfig } from "Script/watch/target_types";
 
-export const SAVE_VERSION = 1;
+/** 当前写出的档案 schema 版本；读取更旧版本时走 migrate* 升级。 */
+export const PROFILE_VERSION = 2;
+export const SESSION_VERSION = 2;
+/** @deprecated 兼容旧脚本；等同 PROFILE_VERSION。 */
+export const SAVE_VERSION = PROFILE_VERSION;
+
+/** 旧版布局（只读迁移源，不再写入）。 */
 export const SAVE_DIR = "watch-save";
 export const SAVE_FILE = "watch-save/archive.txt";
-export const PORTABLE_PROFILE_FILE = "profile.sav";
-export const PORTABLE_AUTOSAVE_FILE = "autosave.sav";
-export const SAVE_SLOT_COUNT = 3;
-export type SaveSlotId = "auto" | 1 | 2 | 3;
+export const LEGACY_SESSION_FILE = "watch-save/session.txt";
+export const LEGACY_SETTINGS_FILE = "watch-save/controls.txt";
 
-function isPortableSaveLayout(): boolean {
-    const cfg = getReleaseConfig();
-    return cfg !== undefined && cfg.saveLayout === "portable";
-}
+/** 三端统一布局。 */
+export const PROFILE_FILE = "profile.sav";
+export const AUTOSAVE_FILE = "autosave.sav";
+/** @deprecated 兼容旧脚本；等同 PROFILE_FILE。 */
+export const PORTABLE_PROFILE_FILE = PROFILE_FILE;
+/** @deprecated 兼容旧脚本；等同 AUTOSAVE_FILE。 */
+export const PORTABLE_AUTOSAVE_FILE = AUTOSAVE_FILE;
+export const BACKUP_DIR = "backups";
+export const SAVE_SLOT_COUNT = 3;
+/** 自动档额外保留的历史代数（backups/autosave.sav.1..N）。 */
+export const AUTOSAVE_HISTORY = 3;
+export type SaveSlotId = "auto" | 1 | 2 | 3;
 
 export interface SaveState {
     childCleared: boolean;
@@ -93,11 +116,12 @@ function effectiveSaveFile(): string {
     if (customSaveFile !== "") {
         return customSaveFile;
     }
-    return isPortableSaveLayout() ? PORTABLE_PROFILE_FILE : SAVE_FILE;
+    return PROFILE_FILE;
 }
 
-function usePortableBackupsForProfile(): boolean {
-    return customSaveFile === "" && isPortableSaveLayout();
+/** 正式档案（非测试隔离路径）才使用 backups/ 与旧布局迁移。 */
+function isManagedProfile(): boolean {
+    return customSaveFile === "";
 }
 
 /** 引擎的 `exist/load/copy/remove` 只认绝对路径；兼容 Unix `/` 与 Windows 盘符 `C:\...`。 */
@@ -134,9 +158,201 @@ function ensureDir(dir: string): void {
 
 function prevPathFor(target: string, useBackupsDir: boolean): string {
     if (useBackupsDir) {
-        return absPath("backups/" + baseNameOf(target) + ".prev");
+        return absPath(BACKUP_DIR + "/" + baseNameOf(target) + ".prev");
     }
     return target + ".prev";
+}
+
+/** 自动档历史代路径（backups/autosave.sav.1 = 最近一代）。 */
+function historyPathFor(target: string, generation: number): string {
+    return absPath(BACKUP_DIR + "/" + baseNameOf(target) + "." + generation);
+}
+
+// ==================== 三端统一布局：旧版迁移与写权限探测 ====================
+
+interface LegacyImportSpec {
+    /** 旧版相对路径（相对 writablePath）。 */
+    legacy: string;
+    /** 统一布局相对路径。 */
+    canonical: string;
+    /** 旧版是否有 .prev 恢复件。 */
+    hasPrev: boolean;
+    /** 进度文件按存在即有效；设置文件要求非空。 */
+    progress: boolean;
+}
+
+function legacyImportSpecs(): LegacyImportSpec[] {
+    const specs: LegacyImportSpec[] = [
+        { legacy: SAVE_FILE, canonical: PROFILE_FILE, hasPrev: true, progress: true },
+        { legacy: LEGACY_SESSION_FILE, canonical: AUTOSAVE_FILE, hasPrev: true, progress: true },
+        { legacy: LEGACY_SETTINGS_FILE, canonical: "settings.ini", hasPrev: false, progress: false },
+    ];
+    let slot = 1;
+    for (; slot <= SAVE_SLOT_COUNT; slot++) {
+        specs.push({
+            legacy: "watch-save/slots/slot_" + slot + ".sav",
+            canonical: "slots/slot_" + slot + ".sav",
+            hasPrev: true,
+            progress: true,
+        });
+    }
+    return specs;
+}
+
+function fileHasData(path: string, progress: boolean): boolean {
+    if (!ops.exist(path) || ops.isdir(path)) {
+        return false;
+    }
+    if (progress) {
+        return true;
+    }
+    const raw = ops.load(path);
+    if (raw === undefined) {
+        return false;
+    }
+    const text = normalize(raw);
+    let i = 0;
+    for (; i < text.length; i++) {
+        const ch = text.charAt(i);
+        if (ch !== " " && ch !== "\n" && ch !== "\r" && ch !== "\t") {
+            return true;
+        }
+    }
+    return false;
+}
+
+function legacyImportDone(canonicalRel: string): boolean {
+    const marker = absPath(BACKUP_DIR + "/" + baseNameOf(canonicalRel) + ".legacy-imported");
+    return ops.exist(marker) && ops.load(marker) === "done";
+}
+
+/**
+ * 把一个旧布局文件（主件/临时件/上一版）复制到统一布局。
+ * 只在目标尚未被统一布局占用时写入；复制后回读一致才算成功。
+ * 旧件缺失或目标已被占用都属正常，不视为失败。
+ */
+function migrateLegacyFile(spec: LegacyImportSpec): boolean {
+    if (legacyImportDone(spec.canonical)) {
+        return true;
+    }
+    const dest = absPath(spec.canonical);
+    const destTmp = dest + ".tmp";
+    const destPrev = prevPathFor(dest, true);
+    const legacyMain = absPath(spec.legacy);
+    const legacyTmp = legacyMain + ".tmp";
+    const legacyPrev = legacyMain + ".prev";
+    // 统一布局的恢复候选已存在时，说明它才是更新的进度，不要用旧布局覆盖。
+    const pendingRecovery = !fileHasData(dest, spec.progress)
+        && (fileHasData(destTmp, spec.progress) || fileHasData(destPrev, spec.progress));
+    const pairs: { src: string; dst: string; isMain: boolean }[] = [
+        { src: legacyMain, dst: dest, isMain: true },
+        { src: legacyTmp, dst: destTmp, isMain: false },
+    ];
+    if (spec.hasPrev) {
+        pairs.push({ src: legacyPrev, dst: destPrev, isMain: false });
+    }
+    let found = false;
+    let i = 0;
+    for (i = 0; i < pairs.length; i++) {
+        const pair = pairs[i];
+        if (!fileHasData(pair.src, spec.progress)) {
+            continue;
+        }
+        found = true;
+        if (pendingRecovery && pair.isMain) {
+            continue;
+        }
+        if (fileHasData(pair.dst, spec.progress)) {
+            continue;
+        }
+        ensureDir(dirOf(pair.dst));
+        const original = ops.load(pair.src);
+        if (original === undefined) {
+            return false;
+        }
+        if (!ops.copy(pair.src, pair.dst) || ops.load(pair.dst) !== original) {
+            ops.remove(pair.dst);
+            return false;
+        }
+    }
+    if (!found) {
+        return true;
+    }
+    ensureDir(absPath(BACKUP_DIR));
+    return ops.save(absPath(BACKUP_DIR + "/" + baseNameOf(spec.canonical) + ".legacy-imported"), "done");
+}
+
+let layoutReady = false;
+
+/** 启动时调用一次：建备份目录并把旧版 watch-save/ 进度迁移到统一布局（失败下次再试）。 */
+export function ensureSaveLayout(): void {
+    if (layoutReady) {
+        return;
+    }
+    layoutReady = true;
+    if (customSaveFile !== "" || customSessionFile !== "") {
+        return;
+    }
+    ensureDir(absPath(BACKUP_DIR));
+    const specs = legacyImportSpecs();
+    let i = 0;
+    for (i = 0; i < specs.length; i++) {
+        // 单个文件迁移失败不阻塞其余文件；下次启动会重试。
+        migrateLegacyFile(specs[i]);
+    }
+}
+
+/** 只给回归脚本用：强制再跑一次旧布局迁移。 */
+export function migrateLegacyLayoutForTest(): void {
+    layoutReady = false;
+    ensureSaveLayout();
+}
+
+/** 旧布局是否尚未迁移完成（迁移标记存在后不再复活玩家已删除的旧档）。 */
+function legacyFallbackEnabled(canonicalRel: string): boolean {
+    return customSaveFile === "" && customSessionFile === "" && !legacyImportDone(canonicalRel);
+}
+
+/** 旧布局候选恢复件（仅在迁移标记缺失且本次会话无法写入统一布局时启用）。 */
+function legacyRecoveryCandidates(legacyRel: string, hasPrev: boolean, canonicalRel: string): string[] {
+    if (!legacyFallbackEnabled(canonicalRel)) {
+        return [];
+    }
+    const base = absPath(legacyRel);
+    const out: string[] = [];
+    if (ops.exist(base)) {
+        out.push(base);
+    }
+    if (ops.exist(base + ".tmp")) {
+        out.push(base + ".tmp");
+    }
+    if (hasPrev && ops.exist(base + ".prev")) {
+        out.push(base + ".prev");
+    }
+    return out;
+}
+
+/**
+ * 写权限探测：在可写根目录写一个小探针文件再回读删除。
+ * Android / Web 没有发布引导脚本，靠这一探针在标题页尽早暴露只读或磁盘写满。
+ */
+export function probeSaveStorage(): boolean {
+    const probe = absPath(".save-rw-probe.tmp");
+    try {
+        if (!ops.save(probe, "ok")) {
+            return false;
+        }
+        const ok = ops.load(probe) === "ok";
+        ops.remove(probe);
+        return ok;
+    } catch {
+        return false;
+    }
+}
+
+/** 存档根目录（给菜单/诊断显示用）。 */
+export function saveRootPath(): string {
+    return Content.writablePath;
 }
 
 /** 测试用：切到隔离档案文件；传空则回正式档案。写入时始终检查目标的实际版本。 */
@@ -238,7 +454,7 @@ function intOf(text: string, fallback: number): number {
 
 function formatSave(state: SaveState): string {
     return [
-        "version=" + SAVE_VERSION,
+        "version=" + PROFILE_VERSION,
         "childCleared=" + (state.childCleared ? "true" : "false"),
         "soldierCleared=" + (state.soldierCleared ? "true" : "false"),
         "artifactOwned=" + (state.artifactOwned ? "true" : "false"),
@@ -256,8 +472,8 @@ interface Parsed {
 }
 
 /**
- * 严格解析：版本行必须存在；高于 SAVE_VERSION → unsupported；
- * 同版本六个字段缺一或取值非法 → corrupt（旧版本没有可选字段，缺省才补）。
+ * 严格解析：版本行必须存在；高于 PROFILE_VERSION → unsupported（原件受保护、拒绝覆盖）；
+ * 低于当前版本走同构迁移（目前 v1 与 v2 字段一致）；字段缺一或取值非法 → corrupt。
  */
 function parseSave(text: string): Parsed {
     const bad: Parsed = { ok: false, status: "corrupt", reason: "", state: emptySave() };
@@ -276,13 +492,18 @@ function parseSave(text: string): Parsed {
         bad.reason = "version 不是十进制整数";
         return bad;
     }
-    if (version > SAVE_VERSION) {
-        return { ok: false, status: "unsupported", reason: "版本 " + version + " 高于 " + SAVE_VERSION, state: emptySave() };
+    if (version > PROFILE_VERSION) {
+        return {
+            ok: false, status: "unsupported",
+            reason: "版本 " + version + " 高于 " + PROFILE_VERSION, state: emptySave(),
+        };
     }
-    if (version !== SAVE_VERSION) {
-        bad.reason = "不支持的旧版本 " + version;
+    if (version < 1) {
+        bad.reason = "version 非法 " + version;
         return bad;
     }
+    // 目前 v1 与 v2 字段完全一致（v2 只是把"旧档需要迁移"的语义显式化）；
+    // 以后新增版本时在这里按 version 逐级迁移字段，不要把旧档判成损坏。
     const boolKeys = ["childCleared", "soldierCleared", "artifactOwned", "museumSeen"];
     const bools: boolean[] = [];
     let i = 0;
@@ -310,7 +531,7 @@ function parseSave(text: string): Parsed {
     return {
         ok: true,
         status: "ok",
-        reason: "版本 " + version,
+        reason: version === PROFILE_VERSION ? "版本 " + version : ("已从版本 " + version + " 迁移"),
         state: {
             childCleared: bools[0],
             soldierCleared: bools[1],
@@ -397,18 +618,19 @@ interface RecoveryRead<T> {
 
 /** 主件缺失时仍可读取有效恢复件；只有主件确实重建成功才报告已修复。 */
 function readRecoveryFiles<T>(
-    target: string, tmp: string, prev: string,
+    target: string, candidates: string[],
     parse: (text: string) => { ok: boolean; state?: T; status: LoadStatus; reason: string }, missingDetail: string,
 ): RecoveryRead<T> {
     let status: LoadStatus = "missing";
     let detail = missingDetail;
-    for (const path of [tmp, prev]) {
+    for (const path of candidates) {
         if (!ops.exist(path)) continue;
         const parsed = parse(loadText(path));
         if (parsed.ok && parsed.state !== undefined) {
             ensureDir(dirOf(target));
             const restored = copyVerified(path, target);
-            if (restored && path === tmp) ops.remove(tmp);
+            // 只有本布局的临时候选被吸收后可删除；.prev / 旧布局恢复件一律保留。
+            if (restored && path === target + ".tmp") ops.remove(path);
             detail = restored ? "已从恢复文件重建主存档" : "已读取恢复文件，未能重建主存档";
             return { state: parsed.state, status: "ok", detail, recovered: restored, backup: "" };
         }
@@ -420,20 +642,32 @@ function readRecoveryFiles<T>(
     return { state: undefined, status, detail, recovered: false, backup: "" };
 }
 
+/** 恢复候选的展示名（写进提示文案便于玩家与客服定位）。 */
+function recoveryLabel(candidate: string): string {
+    if (candidate.endsWith(".tmp")) return ".tmp";
+    if (candidate.endsWith(".prev")) return ".prev";
+    const tail = candidate.charAt(candidate.length - 1);
+    if (candidate.indexOf(".") >= 0 && tail >= "0" && tail <= "9") return "自动档历史备份";
+    return "旧版布局文件";
+}
+
 /**
  * 读取档案。
  * 自愈顺序：
- *   目标缺失 → 完整 `.tmp` → 完整 `.prev`；
- *   目标损坏 → 完整 `.tmp`（最新候选）→ 完整 `.prev`。
+ *   目标缺失 → 完整 `.tmp` → 完整 `.prev` → 旧版 watch-save/ 迁移候选；
+ *   目标损坏 → 同上。
  * 损坏/未知版本先派生备份；普通写档按原件版本判断能否覆盖。
  */
 export function loadSave(): LoadResult {
+    ensureSaveLayout();
     const target = absPath(effectiveSaveFile());
-    const useBackups = usePortableBackupsForProfile();
+    const useBackups = isManagedProfile();
     const tmp = target + ".tmp";
     const prev = prevPathFor(target, useBackups);
+    const legacy = isManagedProfile() ? legacyRecoveryCandidates(SAVE_FILE, true, PROFILE_FILE) : [];
+    const recoveryCandidates = [tmp, prev].concat(legacy);
     if (!ops.exist(target)) {
-        const result = readRecoveryFiles<SaveState>(target, tmp, prev, parseSave, "无档案，按新档起局");
+        const result = readRecoveryFiles<SaveState>(target, recoveryCandidates, parseSave, "无档案，按新档起局");
         const action = result.status === "ok" ? "keep" : (result.status === "missing" ? "none" : "reset");
         return { ...result, state: result.state ?? emptySave(), action };
     }
@@ -454,21 +688,23 @@ export function loadSave(): LoadResult {
 
     if (parsed.status === "corrupt") {
         const broken = backupCorrupt(target, ".corrupt", useBackups);
-        if (broken !== "" && restoreFrom(tmp, target, false, parseSave)) {
-            return {
-                state: parseSave(loadText(target)).state,
-                status: "ok",
-                detail: "原档损坏（" + parsed.reason + "），已用完整 .tmp 恢复，损坏件备份为 " + broken,
-                recovered: true, backup: broken, action: "keep",
-            };
-        }
-        if (broken !== "" && restoreFrom(prev, target, true, parseSave)) {
-            return {
-                state: parseSave(loadText(target)).state,
-                status: "ok",
-                detail: "原档损坏（" + parsed.reason + "），已用 .prev 恢复，损坏件备份为 " + broken,
-                recovered: true, backup: broken, action: "keep",
-            };
+        if (broken !== "") {
+            for (const candidate of recoveryCandidates) {
+                if (!ops.exist(candidate)) {
+                    continue;
+                }
+                const consume = candidate === tmp;
+                if (!restoreFrom(candidate, target, !consume, parseSave)) {
+                    continue;
+                }
+                return {
+                    state: parseSave(loadText(target)).state,
+                    status: "ok",
+                    detail: "原档损坏（" + parsed.reason + "），已用" + recoveryLabel(candidate)
+                        + " 恢复，损坏件备份为 " + broken,
+                    recovered: true, backup: broken, action: "keep",
+                };
+            }
         }
         // 后备候选无效/复制失败：不动它们，如实返回损坏，不谎报 recovered。
         return {
@@ -509,10 +745,34 @@ function dirOf(path: string): string {
  * 未知版本原件（按路径保护）拒绝写入。
  */
 export function saveSave(state: SaveState): boolean {
-    return writeSaveFile(savePath(), formatSave(state), usePortableBackupsForProfile(), parseSave, fault);
+    return writeSaveFile(savePath(), formatSave(state), isManagedProfile(), parseSave, fault, false);
 }
 
-function writeSaveFile(target: string, text: string, useBackups: boolean, parse: SaveParser, failure: SaveFault = ""): boolean {
+/**
+ * 自动档写入成功后滚动历史代：backups/autosave.sav.1（最近一代）..N。
+ * 只保留最近 AUTOSAVE_HISTORY 代；滚动失败不阻断本次保存（.prev 仍是最低保障）。
+ */
+function rotateAutosaveHistory(target: string): void {
+    let generation = AUTOSAVE_HISTORY;
+    if (ops.exist(historyPathFor(target, generation))) ops.remove(historyPathFor(target, generation));
+    for (generation = AUTOSAVE_HISTORY - 1; generation >= 1; generation--) {
+        const from = historyPathFor(target, generation);
+        if (!ops.exist(from)) continue;
+        const to = historyPathFor(target, generation + 1);
+        if (!copyVerified(from, to)) continue;
+        ops.remove(from);
+    }
+    const prev = prevPathFor(target, true);
+    if (ops.exist(prev)) {
+        ensureDir(absPath(BACKUP_DIR));
+        copyVerified(prev, historyPathFor(target, 1));
+    }
+}
+
+function writeSaveFile(
+    target: string, text: string, useBackups: boolean, parse: SaveParser,
+    failure: SaveFault = "", keepHistory: boolean = false,
+): boolean {
     if (failure === "write") return false;
     ensureDir(dirOf(target));
     const tmp = target + ".tmp";
@@ -560,6 +820,9 @@ function writeSaveFile(target: string, text: string, useBackups: boolean, parse:
         return false;
     }
     ops.remove(tmp);
+    if (keepHistory && useBackups) {
+        rotateAutosaveHistory(target);
+    }
     return true;
 }
 
@@ -577,7 +840,7 @@ function removeSaveFiles(target: string, useBackups: boolean): boolean {
  */
 export function resetSave(): boolean {
     const target = absPath(effectiveSaveFile());
-    const useBackups = usePortableBackupsForProfile();
+    const useBackups = isManagedProfile();
     const files = [target, target + ".tmp", prevPathFor(target, useBackups)].filter(path => ops.exist(path));
     if (files.length === 0) return false;
     for (const path of files) {
@@ -603,8 +866,8 @@ export function saveSignature(state: SaveState): string {
 // 独立于跨局双通关档案 watch-save/archive.txt，避免影响既有关闭/损坏隔离测试。
 // 仅正式剧情（source === "official"）写盘，复用 .tmp -> .prev -> 回读校验的原子落盘协议。
 
-export const SESSION_VERSION = 1;
-export const SESSION_FILE = "watch-save/session.txt";
+/** @deprecated 旧版局中档路径；仅作迁移源。 */
+export const SESSION_FILE = LEGACY_SESSION_FILE;
 
 export interface GateEnemySave {
     x: number;
@@ -706,11 +969,12 @@ function effectiveSessionFile(): string {
     if (customSessionFile !== "") {
         return customSessionFile;
     }
-    return isPortableSaveLayout() ? PORTABLE_AUTOSAVE_FILE : SESSION_FILE;
+    return AUTOSAVE_FILE;
 }
 
-function usePortableBackupsForSession(): boolean {
-    return customSessionFile === "" && isPortableSaveLayout();
+/** 正式自动档（非测试隔离路径）才使用 backups/、历史代与旧布局迁移。 */
+function isManagedSession(): boolean {
+    return customSessionFile === "";
 }
 
 export function getSlotFile(slot: SaveSlotId): string {
@@ -720,9 +984,7 @@ export function getSlotFile(slot: SaveSlotId): string {
     if (customSessionFile !== "") {
         return customSessionFile + ".slot" + slot;
     }
-    return isPortableSaveLayout()
-        ? ("slots/slot_" + slot + ".sav")
-        : ("watch-save/slots/slot_" + slot + ".sav");
+    return "slots/slot_" + slot + ".sav";
 }
 
 export function setSessionFile(path: string): void {
@@ -904,12 +1166,13 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
         return { ok: false, status: "corrupt", reason: "缺少 version 行" };
     }
     const ver = intOf(verRaw, -1);
-    if (ver < 0) {
+    if (ver < 1) {
         return { ok: false, status: "corrupt", reason: "version 非法" };
     }
     if (ver > SESSION_VERSION) {
         return { ok: false, status: "unsupported", reason: "局中存档版本 " + ver + " 高于当前 " + SESSION_VERSION };
     }
+    // v1 与 v2 字段一致：v2 起把「旧档需迁移」显式化；未来新增字段按可选字段兼容，不升版本。
     const roomKey = fields.roomKey;
     if (roomKey === undefined || roomKey === "") {
         return { ok: false, status: "corrupt", reason: "缺少 roomKey" };
@@ -1018,15 +1281,54 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
     };
 }
 
-function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadResult {
+function legacySlotRel(slot: SaveSlotId): string {
+    return slot === "auto"
+        ? LEGACY_SESSION_FILE
+        : ("watch-save/slots/slot_" + slot + ".sav");
+}
+
+/** 自动档历史代候选（仅受管自动档；手动槽不轮转）。 */
+function sessionHistoryCandidates(target: string, slot: SaveSlotId, useBackups: boolean): string[] {
+    const out: string[] = [];
+    if (slot !== "auto" || !useBackups) {
+        return out;
+    }
+    let generation = 1;
+    for (; generation <= AUTOSAVE_HISTORY; generation++) {
+        const path = historyPathFor(target, generation);
+        if (ops.exist(path)) {
+            out.push(path);
+        }
+    }
+    return out;
+}
+
+/** 局中档恢复候选：本布局 .tmp/.prev → 自动档历史代 → 旧版 watch-save/ 布局。 */
+function sessionRecoveryCandidates(target: string, slot: SaveSlotId, useBackups: boolean): string[] {
+    const out: string[] = [target + ".tmp", prevPathFor(target, useBackups)];
+    const history = sessionHistoryCandidates(target, slot, useBackups);
+    let i = 0;
+    for (i = 0; i < history.length; i++) {
+        out.push(history[i]);
+    }
+    if (useBackups) {
+        const legacy = legacyRecoveryCandidates(legacySlotRel(slot), true, getSlotFile(slot));
+        for (i = 0; i < legacy.length; i++) {
+            out.push(legacy[i]);
+        }
+    }
+    return out;
+}
+
+function loadSessionAtPath(relFile: string, useBackups: boolean, slot: SaveSlotId): SessionLoadResult {
     const target = absPath(relFile);
-    const tmp = target + ".tmp";
-    const prev = prevPathFor(target, useBackups);
+    const candidates = sessionRecoveryCandidates(target, slot, useBackups);
     if (!ops.exist(target)) {
-        return readRecoveryFiles<SessionSave>(target, tmp, prev, parseSession, "无局中存档");
+        return readRecoveryFiles<SessionSave>(target, candidates, parseSession, "无局中存档");
     }
     const parsed = parseSession(loadText(target));
     if (parsed.ok && parsed.state !== undefined) {
+        const tmp = target + ".tmp";
         if (ops.exist(tmp) && sameContent(tmp, target)) {
             ops.remove(tmp);
         }
@@ -1034,13 +1336,22 @@ function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadRes
     }
     if (parsed.status === "corrupt") {
         const broken = backupCorrupt(target, ".corrupt", useBackups);
-        if (broken !== "" && restoreFrom(tmp, target, false, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "原局中存档损坏，已用 .tmp 恢复", recovered: true, backup: broken };
-        }
-        if (broken !== "" && restoreFrom(prev, target, true, parseSession)) {
-            const p = parseSession(loadText(target));
-            return { state: p.state, status: "ok", detail: "原局中存档损坏，已用 .prev 恢复", recovered: true, backup: broken };
+        if (broken !== "") {
+            for (const candidate of candidates) {
+                if (!ops.exist(candidate)) {
+                    continue;
+                }
+                const consume = candidate === target + ".tmp";
+                if (!restoreFrom(candidate, target, !consume, parseSession)) {
+                    continue;
+                }
+                const p = parseSession(loadText(target));
+                return {
+                    state: p.state, status: "ok",
+                    detail: "原局中存档损坏，已用" + recoveryLabel(candidate) + " 恢复",
+                    recovered: true, backup: broken,
+                };
+            }
         }
         return { state: undefined, status: "corrupt", detail: parsed.reason, recovered: false, backup: broken };
     }
@@ -1050,10 +1361,8 @@ function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadRes
 
 function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
     const rel = getSlotFile(slot);
-    const useBackups = usePortableBackupsForSession();
+    const useBackups = isManagedSession();
     const target = absPath(rel);
-    const tmp = target + ".tmp";
-    const prev = prevPathFor(target, useBackups);
     const empty: SaveSlotSummary = {
         id: slot,
         exists: false,
@@ -1066,11 +1375,12 @@ function peekSlotSummary(slot: SaveSlotId): SaveSlotSummary {
         playSeconds: 0,
         recovered: false,
     };
-    const candidates: { path: string; rec: boolean }[] = [
-        { path: target, rec: false },
-        { path: tmp, rec: true },
-        { path: prev, rec: true },
-    ];
+    const candidates: { path: string; rec: boolean }[] = [{ path: target, rec: false }];
+    const recovery = sessionRecoveryCandidates(target, slot, useBackups);
+    let candidateIdx = 0;
+    for (; candidateIdx < recovery.length; candidateIdx++) {
+        candidates.push({ path: recovery[candidateIdx], rec: true });
+    }
     let unreadableStatus: LoadStatus = "missing";
     let i = 0;
     for (i = 0; i < candidates.length; i++) {
@@ -1105,16 +1415,21 @@ export function hasSlotSave(slot: SaveSlotId): boolean {
 }
 
 export function loadSlot(slot: SaveSlotId): SessionLoadResult {
-    return loadSessionAtPath(getSlotFile(slot), usePortableBackupsForSession());
+    ensureSaveLayout();
+    return loadSessionAtPath(getSlotFile(slot), isManagedSession(), slot);
 }
 
 export function saveSlot(slot: SaveSlotId, state: SessionSave): boolean {
     if (roomIndexByKey(state.roomKey) < 0) return false;
-    return writeSaveFile(absPath(getSlotFile(slot)), formatSession(state), usePortableBackupsForSession(), parseSession);
+    ensureSaveLayout();
+    // 自动档写入成功后滚动历史代，给软锁/坏状态留 2~3 代回滚空间。
+    return writeSaveFile(
+        absPath(getSlotFile(slot)), formatSession(state), isManagedSession(), parseSession, "", slot === "auto",
+    );
 }
 
 export function deleteSlot(slot: SaveSlotId): boolean {
-    return removeSaveFiles(absPath(getSlotFile(slot)), usePortableBackupsForSession());
+    return removeSaveFiles(absPath(getSlotFile(slot)), isManagedSession());
 }
 
 export function listSaveSlots(): SaveSlotSummary[] {
@@ -1142,20 +1457,36 @@ export function saveSession(state: SessionSave): boolean {
     return saveSlot("auto", state);
 }
 
+/**
+ * 自动档整组文件（主件 / .tmp / .prev / 历史代 / 旧布局候选）。
+ * 开新局、片尾与"清除全部存档"都按整组处理，避免删了主件又被恢复件复活。
+ */
+function autoSessionGroup(): { path: string; status: LoadStatus }[] {
+    ensureSaveLayout();
+    const target = absPath(getSlotFile("auto"));
+    const useBackups = isManagedSession();
+    const files: { path: string; status: LoadStatus }[] = [];
+    const candidates = [target, target + ".tmp", prevPathFor(target, useBackups)].concat(
+        sessionRecoveryCandidates(target, "auto", useBackups),
+    );
+    let i = 0;
+    for (i = 0; i < candidates.length; i++) {
+        const path = candidates[i];
+        if (!ops.exist(path)) continue;
+        if (files.some(file => file.path === path)) continue;
+        const text = ops.load(path);
+        if (text === undefined) continue;
+        files.push({ path, status: parseSession(text).status });
+    }
+    return files;
+}
+
 export function clearSession(): boolean {
     // 开新局及片尾也调用此入口；标题页只对可续读的进度显示覆盖确认。
     const target = absPath(getSlotFile("auto"));
-    const useBackups = usePortableBackupsForSession();
-    const files: { path: string; status: LoadStatus }[] = [];
-    let needsBackup = false;
-    for (const path of [target, target + ".tmp", prevPathFor(target, useBackups)]) {
-        if (!ops.exist(path)) continue;
-        const text = ops.load(path);
-        if (text === undefined) return false;
-        const status = parseSession(text).status;
-        files.push({ path, status });
-        if (status !== "ok") needsBackup = true;
-    }
+    const useBackups = isManagedSession();
+    const files = autoSessionGroup();
+    const needsBackup = files.some(file => file.status !== "ok");
     // 同组恢复件可能是唯一可读的旧进度；整组隔离成功后再让新局占用自动槽。
     if (needsBackup) {
         for (const file of files) {
@@ -1163,5 +1494,91 @@ export function clearSession(): boolean {
             if (backupCorrupt(file.path, suffix, useBackups) === "") return false;
         }
     }
+    for (const file of files) {
+        if (!ops.remove(file.path)) {
+            return false;
+        }
+    }
     return removeSaveFiles(target, useBackups);
+}
+
+/** 所有槽位（自动档 + 三个手动槽）中最近一次保存的槽位；用于「继续游戏」读最近进度。 */
+export function findMostRecentSlot(): SaveSlotId | undefined {
+    const slots = listSaveSlots();
+    let best: SaveSlotSummary | undefined;
+    let i = 0;
+    for (i = 0; i < slots.length; i++) {
+        const slot = slots[i];
+        if (!slot.exists) continue;
+        if (best === undefined) {
+            best = slot;
+            continue;
+        }
+        // savedAt=0 的旧档视为最旧；同一时间戳时优先自动档（顺序在前）。
+        if (slot.savedAt > best.savedAt) {
+            best = slot;
+        }
+    }
+    return best !== undefined ? best.id : undefined;
+}
+
+/**
+ * 清除全部存档（设置/存档页「清除全部存档」入口）。
+ * 先逐份隔离到 backups/*.reset（或测试隔离路径旁的 .reset），全部备份成功后才删除；
+ * 任何一步失败都保留现场并返回 false。旧布局文件未迁移时也一并处理，避免删除后复活。
+ */
+export function clearAllSaves(): boolean {
+    ensureSaveLayout();
+    const files: { path: string; status: LoadStatus }[] = [];
+    const add = (path: string, parse: SaveParser): void => {
+        if (!ops.exist(path)) return;
+        if (files.some(file => file.path === path)) return;
+        files.push({ path: path, status: parse(loadText(path)).status });
+    };
+    const profileTarget = absPath(effectiveSaveFile());
+    const profileBackups = isManagedProfile();
+    add(profileTarget, parseSave);
+    add(profileTarget + ".tmp", parseSave);
+    add(prevPathFor(profileTarget, profileBackups), parseSave);
+    const profileLegacy = isManagedProfile() ? legacyRecoveryCandidates(SAVE_FILE, true, PROFILE_FILE) : [];
+    let i = 0;
+    for (i = 0; i < profileLegacy.length; i++) {
+        add(profileLegacy[i], parseSave);
+    }
+    const autoGroup = autoSessionGroup();
+    for (i = 0; i < autoGroup.length; i++) {
+        add(autoGroup[i].path, parseSession);
+    }
+    let slot = 1;
+    for (; slot <= SAVE_SLOT_COUNT; slot++) {
+        const slotId: SaveSlotId = slot === 1 ? 1 : (slot === 2 ? 2 : 3);
+        const target = absPath(getSlotFile(slotId));
+        const backups = isManagedSession();
+        add(target, parseSession);
+        add(target + ".tmp", parseSession);
+        add(prevPathFor(target, backups), parseSession);
+        const legacy = isManagedSession() ? legacyRecoveryCandidates(legacySlotRel(slotId), true, getSlotFile(slotId)) : [];
+        let k = 0;
+        for (k = 0; k < legacy.length; k++) {
+            add(legacy[k], parseSession);
+        }
+    }
+    if (files.length === 0) {
+        clearProfilePending();
+        return true;
+    }
+    const managedBackups = isManagedProfile() && isManagedSession();
+    for (i = 0; i < files.length; i++) {
+        const suffix = files[i].status === "ok" ? ".reset" : "." + files[i].status;
+        if (backupCorrupt(files[i].path, suffix, managedBackups) === "") {
+            return false;
+        }
+    }
+    for (i = 0; i < files.length; i++) {
+        if (!ops.remove(files[i].path)) {
+            return false;
+        }
+    }
+    clearProfilePending();
+    return true;
 }

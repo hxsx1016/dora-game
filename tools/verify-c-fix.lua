@@ -159,7 +159,7 @@ Content:save(abs(Y), "version=1\nchildCleared=yes\nsoldierCleared=true\nartifact
 local b4 = save.loadSave()
 check("B4 非法布尔判 corrupt", b4.status == "corrupt", b4.detail)
 -- B5 未知版本保护
-Content:save(abs(Y), "version=2\nchildCleared=true\n")
+Content:save(abs(Y), "version=99\nchildCleared=true\n")
 local b5 = save.loadSave()
 check("B5 高版本判 unsupported", b5.status == "unsupported" and b5.action == "reset", b5.detail)
 check("B5 原件保留", Content:exist(abs(Y)), "")
@@ -464,7 +464,7 @@ check("H8 tmp 保留为候选", Content:exist(abs(HF .. ".tmp")), "")
 -- H9 切走再切回未知版本档：保护位按路径，不因切档失效
 local HY = "watch-save/test-cfix-he.txt"
 dropDerived(HY)
-Content:save(abs(HY), "version=2\nchildCleared=true\n")
+Content:save(abs(HY), "version=99\nchildCleared=true\n")
 save.setSaveFile(HY)
 local h9 = save.loadSave()
 check("H9 未知版本置保护", h9.status == "unsupported" and save.saveSave(h8) == false, h9.status)

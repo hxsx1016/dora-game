@@ -21,7 +21,7 @@
 
 ## 二、各输入方式的键位
 
-按上表选用对应列。「执器要诀」仅列出本目标支持的输入页。设置保存在 `watch-save/controls.txt`，Windows 便携包使用 `saves/settings.ini`。[配置读写](../Script/watch/controls_config.ts)
+按上表选用对应列。「执器要诀」仅列出本目标支持的输入页。设置保存在统一布局的 `settings.ini`（Windows 便携包在 `saves/settings.ini`，Android/掌机在应用私有目录，Web 在浏览器本地存储）；旧版 `watch-save/controls.txt` 会自动迁移并保留读取回退。存档与设置位置见 [开发与提交指南](../CONTRIBUTING.md)。[配置读写](../Script/watch/controls_config.ts)
 
 ### 1. 通用与菜单导航
 

@@ -26,7 +26,6 @@ import {
     ZERO_SAFE_INSETS,
     canQuitApp,
     canToggleFullscreen,
-    getReleaseConfig,
 } from "Script/watch/platform";
 import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
@@ -80,6 +79,7 @@ export interface MenuAction {
         | "loadSlot"
         | "saveSlot"
         | "deleteSlot"
+        | "clearAllSaves"
         | "openHistory"
         | "backTitle"
         | "backEpilogue"
@@ -666,6 +666,10 @@ export class MenuRenderer {
     private titleConfirmSel = 1;
     private titleTutorialPrompt = false;
     private titleTutorialSel = 0;
+    /** 设置页「清除全部存档」确认状态（由 app 注入 onClearAllSaves 执行）。 */
+    private settingsClearConfirm = false;
+    private settingsClearSel = 1;
+    onClearAllSaves?: () => void;
     private saveConfirmKind: "" | "overwrite" | "delete" = "";
     private saveConfirmSlot: SaveSlotId = 1;
     private saveConfirmSel = 1;
@@ -747,10 +751,21 @@ export class MenuRenderer {
 
     refreshSaveSlots(): void {
         this.saveSlots = listSaveSlots();
-        const auto = this.saveSlots[0];
-        this.hasSession = auto.exists;
-        this.sessionRoute = auto.exists ? auto.route : "";
-        this.setSessionRoomKey(auto.exists ? auto.roomKey : "");
+        // 「继续游戏」对齐主流单机：自动档或手动槽取最近一次保存，而不是只认自动档。
+        let best: SaveSlotSummary | undefined;
+        let i = 0;
+        for (i = 0; i < this.saveSlots.length; i++) {
+            const slot = this.saveSlots[i];
+            if (!slot.exists) {
+                continue;
+            }
+            if (best === undefined || slot.savedAt > best.savedAt) {
+                best = slot;
+            }
+        }
+        this.hasSession = best !== undefined;
+        this.sessionRoute = best !== undefined ? best.route : "";
+        this.setSessionRoomKey(best !== undefined ? best.roomKey : "");
     }
 
     openSaves(fromPause: boolean = false): void {
@@ -767,6 +782,8 @@ export class MenuRenderer {
 
     openSettings(): void {
         this.settingsSelected = 0;
+        this.settingsClearConfirm = false;
+        this.settingsClearSel = 1;
         this.titleConfirmNewGame = false;
         this.resetInput();
     }
@@ -1028,7 +1045,7 @@ export class MenuRenderer {
             return this.drawSavesPanel(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, false, false);
         }
         if (screen === "settings") {
-            if (this.drawPauseSettings(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h)) {
+            if (this.drawPauseSettings(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, true)) {
                 return { type: "backTitle" };
             }
             return { type: "none" };
@@ -1297,7 +1314,7 @@ export class MenuRenderer {
                 w,
                 h,
                 "开启新旅程",
-                "当前已有自动存档，开始新游戏将覆盖自动存档（手动槽位保留）。",
+                "开始新游戏会从序章重新开始并覆盖自动存档；手动槽位与已解锁内容（通关记录、时间穿梭器、博物馆）保留。",
                 "确认开始",
                 "取消返回",
                 this.titleConfirmSel,
@@ -1621,15 +1638,12 @@ export class MenuRenderer {
         uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 208));
 
         const target = getActiveTarget();
-        const isPortableSave = getReleaseConfig()?.saveLayout === "portable";
         const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
         const topHeadY = h - 58 - frame.safe.top * 0.35;
         texts.put("lg", fromPause ? "存取档案" : "读取存档", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const subDesc = fromPause
             ? (canSave ? "自动存档随进度更新 · 可存入或读取三处手动槽位" : "当前段落仅可读取或清理已有存档")
-            : (isPortableSave
-                ? "便携目录 saves/ · 支持自动存档与三处独立槽位"
-                : "本机存档 · 支持自动存档与三处独立槽位");
+            : "存档保存在本机 · 支持自动存档与三处独立槽位";
         texts.put("xs", subDesc, marginX + 168, topHeadY - 2, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
         drawHairline(uiInkDraw, uiArt, "saves_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
@@ -2655,14 +2669,22 @@ export class MenuRenderer {
         texts: TextPool,
         w: number,
         h: number,
+        allowClearAll: boolean = false,
     ): boolean {
+        if (this.settingsClearConfirm) {
+            return this.drawSettingsClearConfirm(frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
+        }
         if (frame.back) {
             this.emitSound("back");
             return true;
         }
 
         const target = getActiveTarget();
-        const rows = target.settingsRows();
+        const rows = target.settingsRows().slice();
+        // 「清除全部存档」只在标题设置页出现（暂停内清档会直接放弃当前局，语义容易误解）。
+        if (allowClearAll) {
+            rows.push({ id: "clearSaves", title: "清除全部存档" });
+        }
         const s = input.settings;
         if (this.settingsSelected >= rows.length) {
             this.settingsSelected = 0;
@@ -2709,6 +2731,13 @@ export class MenuRenderer {
         }
 
         const applyDelta = (rowId: string, delta: number): boolean => {
+            if (rowId === "clearSaves") {
+                this.settingsClearConfirm = true;
+                this.settingsClearSel = 1;
+                this.emitSound("confirm");
+                this.resetInput();
+                return false;
+            }
             const res = target.applySettingsDelta(rowId, delta, s, input);
             if (res === "back") {
                 this.emitSound("back");
@@ -2773,7 +2802,9 @@ export class MenuRenderer {
                 0.08,
             );
 
-            const rawVal = target.settingsValueText(row.id, s, input.inputMode);
+            const rawVal = row.id === "clearSaves"
+                ? "清除"
+                : target.settingsValueText(row.id, s, input.inputMode);
             const val = row.id === "aspectMode" && input.getStageViewport().isPortrait
                 ? (rawVal + "（横屏生效）")
                 : rawVal;
@@ -2864,6 +2895,50 @@ export class MenuRenderer {
             }
             this.resetInput();
             return false;
+        }
+        return false;
+    }
+
+    /** 设置页「清除全部存档」二次确认；确认后由 app 执行清档并回标题。 */
+    private drawSettingsClearConfirm(
+        frame: MenuFrame,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        texts: TextPool,
+        w: number,
+        h: number,
+    ): boolean {
+        const res = this.drawConfirmDialog(
+            frame,
+            uiDraw,
+            uiInkDraw,
+            uiArt,
+            texts,
+            w,
+            h,
+            "清除全部存档",
+            "将先备份再清空跨局档案、自动存档与三个手动槽位。清除后回到序章，已解锁内容一并重置。",
+            "确认清除",
+            "取消",
+            this.settingsClearSel,
+            (sel: number) => {
+                this.settingsClearSel = sel;
+            },
+        );
+        if (res === "confirm") {
+            this.settingsClearConfirm = false;
+            this.emitSound("back");
+            this.resetInput();
+            if (this.onClearAllSaves !== undefined) {
+                this.onClearAllSaves();
+            }
+            return true;
+        }
+        if (res === "cancel") {
+            this.settingsClearConfirm = false;
+            this.emitSound("back");
+            this.resetInput();
         }
         return false;
     }
