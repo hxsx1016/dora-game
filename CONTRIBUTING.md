@@ -39,7 +39,7 @@ Windows 引导会探测写权限。便携目录只读时，优先写入引擎用
 
 1. 在仓库根目录运行 `python3 tools/check-repo.py` 与 `python3 tools/audit-assets.py`，检查 TS/Lua 配对、Markdown 相对链接、素材、图集与字库。
 2. 改 TypeScript 后，核对并提交本次构建产生差异的同名 Lua。在干净检出中重建后，以 `git diff --exit-code -- init.lua Script/watch/` 检查产物一致性。
-3. 按改动在引擎项目上下文用 `dofile("tools/verify-session-save.lua")` 等脚本回归。片头用 `verify-brand-splash.lua`，正式局续读用 `verify-session-save.lua`，Windows 存档布局用 `verify-windows-portable.lua`，红布车用 `verify-p1-gameplay.lua`，低模四房用 `verify-xiaoman3d.lua`，各端输入隔离用 `verify-target-isolation.lua`。
+3. 按改动在引擎项目上下文用 `dofile("tools/verify-session-save.lua")` 等脚本回归。片头用 `verify-brand-splash.lua`，正式局续读用 `verify-session-save.lua`，Windows 存档布局用 `verify-windows-portable.lua`，红布车用 `verify-p1-gameplay.lua`，低模四房用 `verify-xiaoman3d.lua`，原生后处理朝向用 `verify-postfx-orientation.lua`，各端输入隔离用 `verify-target-isolation.lua`。
 4. 改输入、渲染或打包时记录设备、系统、分辨率和实际启动结果。提交前执行 `git diff --cached --check` 和 `git diff --cached --stat`，提交信息沿用 `类型(范围): 变更摘要`。
 
 ## 公开试玩发行
