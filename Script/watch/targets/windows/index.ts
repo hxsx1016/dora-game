@@ -128,6 +128,13 @@ function computeWindowsViewport(
         uiH: stageH / uiScale,
         safe: ZERO_SAFE_INSETS,
         safeUi: ZERO_SAFE_INSETS,
+        portraitUi: false,
+        uiFullScale: uiScale,
+        uiFullW: stageW / uiScale,
+        uiFullH: stageH / uiScale,
+        infoBandY0: 0,
+        infoBandY1: 0,
+        controlDeckTop: 0,
     };
 }
 
@@ -313,6 +320,7 @@ export const TARGET: TargetRuntime = {
             needsAudioUnlock: false,
             isRelease: cfg !== undefined && cfg.isRelease === true,
             defaultInputMode: "kbm",
+            defaultAspectMode: "standard16x9",
         };
     },
 
@@ -426,6 +434,7 @@ export const TARGET: TargetRuntime = {
         if (rowId === "fullscreen") return "display";
         if (rowId === "aspectMode") {
             settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+            settings.aspectModeExplicit = true;
             saveControlSettings(settings);
             return "viewport";
         }

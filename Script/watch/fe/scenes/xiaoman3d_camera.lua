@@ -9,10 +9,10 @@ local View = ____Dora.View -- 12
 local ____play = require("Script.watch.play") -- 13
 local GATE_COUNT_END = ____play.GATE_COUNT_END -- 13
 local function clamp(v, lo, hi) -- 47
-	if v < lo then -- 48
+	if v < lo then -- 47
 		return lo -- 48
 	end -- 48
-	if v > hi then -- 49
+	if v > hi then -- 48
 		return hi -- 49
 	end -- 49
 	return v -- 50
@@ -65,9 +65,9 @@ function Xiaoman3DCamera.prototype.____constructor(self, name) -- 109
 	self.fullW = 1280 -- 105
 	self.fullH = 720 -- 106
 	self.activeShotName = "follow" -- 107
-	self.appliedEyeX = 0 -- 557
-	self.appliedEyeY = 1.6 -- 558
-	self.appliedEyeZ = 4.2 -- 559
+	self.appliedEyeX = 0 -- 560
+	self.appliedEyeY = 1.6 -- 561
+	self.appliedEyeZ = 4.2 -- 562
 	self.camera = Camera3D(name) -- 110
 end -- 109
 function Xiaoman3DCamera.prototype.reset(self) -- 113
@@ -90,7 +90,7 @@ end -- 131
 function Xiaoman3DCamera.prototype.update(self, p, cam, dt, w, h, vp, cue) -- 135
 	local paused = p.paused or dt <= 0 -- 144
 	local safeDt = paused and 0 or math.min(0.05, dt) -- 145
-	if not paused then -- 146
+	if not paused then -- 145
 		self.time = self.time + safeDt -- 147
 		self.shakeTrauma = math.max(0, self.shakeTrauma - safeDt * 2.6) -- 148
 	end -- 148
@@ -101,402 +101,403 @@ function Xiaoman3DCamera.prototype.update(self, p, cam, dt, w, h, vp, cue) -- 13
 	self.focal = self.fullH / (2 * math.tan(View.fieldOfView * math.pi / 360)) -- 155
 	local stageAspect = w / math.max(1, h) -- 157
 	local aspectComp = stageAspect < 16 / 9 and clamp(stageAspect / (16 / 9), 0.82, 1) or 1 -- 158
-	local viewScale = self.fullH / math.max(1, h) -- 161
-	local roomKey = p.room.key -- 164
-	local ox = p.ox / 100 -- 165
-	local px = p.player.x / 100 -- 166
-	local py = p.player.y / 100 -- 167
-	local pz = -p.player.depth / 100 -- 168
-	local baseDist = roomKey == "village" and 3.85 or (roomKey == "tower" and 4 or 4.22) -- 170
-	local riseRatio = roomKey == "village" and 0.22 or (roomKey == "tower" and 0.22 or 0.27) -- 171
-	local baseTargetY = roomKey == "village" and 0.66 or 0.82 -- 172
-	if roomKey == "outside" then -- 173
-		local lowerArchZone = (1 - smoothstep(0.3, 0.72, py)) * smoothstep(ox + 1.85, ox + 2.45, px) * (1 - smoothstep(ox + 3.95, ox + 4.55, px)) -- 175
-		local onUpper = smoothstep(0.35, 0.8, py) -- 178
-		riseRatio = lerp( -- 179
-			lerp(0.25, 0.16, lowerArchZone), -- 179
-			0.27, -- 179
-			onUpper -- 179
-		) -- 179
-		baseTargetY = lerp( -- 180
-			lerp(0.8, 0.66, lowerArchZone), -- 180
-			0.82, -- 180
-			onUpper -- 180
-		) -- 180
-	elseif roomKey == "forest" and p.player.crouch then -- 181
-		local burrowZone = smoothstep(ox + 2.4, ox + 2.95, px) * (1 - smoothstep(ox + 3.85, ox + 4.4, px)) -- 183
-		riseRatio = lerp(0.27, 0.17, burrowZone) -- 185
-		baseTargetY = lerp(0.82, 0.66, burrowZone) -- 186
-	end -- 186
-	local baseDistScaled = baseDist / (math.max(0.5, cam.zoom) * aspectComp) -- 188
-	local baseRise = baseDistScaled * riseRatio -- 189
-	local desTx = cam.x / 100 -- 191
-	local desTy = baseTargetY + (cam.y - 82) * 0.0045 -- 192
-	local desTz = pz * 0.12 -- 194
-	local desEx = desTx -- 195
-	local desEy = desTy + baseRise -- 196
-	local desEz = desTz + baseDistScaled -- 197
-	local smoothRate = 6.5 -- 198
-	local breathAmp = 0.008 -- 199
-	self.activeShotName = "follow" -- 200
+	local gateDistComp = math.max(1, aspectComp) -- 163
+	local viewScale = self.fullH / math.max(1, h) -- 164
+	local roomKey = p.room.key -- 167
+	local ox = p.ox / 100 -- 168
+	local px = p.player.x / 100 -- 169
+	local py = p.player.y / 100 -- 170
+	local pz = -p.player.depth / 100 -- 171
+	local baseDist = roomKey == "village" and 3.85 or (roomKey == "tower" and 4 or 4.22) -- 173
+	local riseRatio = roomKey == "village" and 0.22 or (roomKey == "tower" and 0.22 or 0.27) -- 174
+	local baseTargetY = roomKey == "village" and 0.66 or 0.82 -- 175
+	if roomKey == "outside" then -- 175
+		local lowerArchZone = (1 - smoothstep(0.3, 0.72, py)) * smoothstep(ox + 1.85, ox + 2.45, px) * (1 - smoothstep(ox + 3.95, ox + 4.55, px)) -- 178
+		local onUpper = smoothstep(0.35, 0.8, py) -- 181
+		riseRatio = lerp( -- 182
+			lerp(0.25, 0.16, lowerArchZone), -- 182
+			0.27, -- 182
+			onUpper -- 182
+		) -- 182
+		baseTargetY = lerp( -- 183
+			lerp(0.8, 0.66, lowerArchZone), -- 183
+			0.82, -- 183
+			onUpper -- 183
+		) -- 183
+	elseif roomKey == "forest" and p.player.crouch then -- 183
+		local burrowZone = smoothstep(ox + 2.4, ox + 2.95, px) * (1 - smoothstep(ox + 3.85, ox + 4.4, px)) -- 186
+		riseRatio = lerp(0.27, 0.17, burrowZone) -- 188
+		baseTargetY = lerp(0.82, 0.66, burrowZone) -- 189
+	end -- 189
+	local baseDistScaled = baseDist / (math.max(0.5, cam.zoom) * aspectComp) -- 191
+	local baseRise = baseDistScaled * riseRatio -- 192
+	local desTx = cam.x / 100 -- 194
+	local desTy = baseTargetY + (cam.y - 82) * 0.0045 -- 195
+	local desTz = pz * 0.12 -- 197
+	local desEx = desTx -- 198
+	local desEy = desTy + baseRise -- 199
+	local desEz = desTz + baseDistScaled -- 200
+	local smoothRate = 6.5 -- 201
+	local breathAmp = 0.008 -- 202
+	self.activeShotName = "follow" -- 203
 	if roomKey == "outside" then -- 203
-		local mem = clamp01(cue.outside.clothMemoryT) -- 205
-		if mem > 0.01 then -- 206
-			local memW = math.sin(mem * math.pi) -- 207
-			local clothX = p.cartAxle / 100 - 0.28 -- 208
-			local clothY = (p.room.cart.baseY + 26) / 100 -- 209
-			desTx = lerp(desTx, clothX, memW * 0.42) -- 210
-			desTy = lerp(desTy, clothY + 0.16, memW * 0.38) -- 211
-			desEx = lerp(desEx, clothX - 0.35, memW * 0.35) -- 212
-			desEy = lerp(desEy, clothY + 0.56, memW * 0.35) -- 213
-			desEz = lerp(desEz, 2.85, memW * 0.4) -- 214
-			self.activeShotName = "outside-cloth" -- 215
-		elseif cue.outside.latchOpenT > 0.01 and cue.outside.latchOpenT < 1 then -- 216
-			local lw = math.sin(cue.outside.latchOpenT * math.pi) -- 217
-			desTx = lerp(desTx, ox + 3.2, lw * 0.45) -- 218
-			desTy = lerp(desTy, 0.56, lw * 0.35) -- 219
-			desEy = lerp(desEy, 1.28, lw * 0.45) -- 220
-			desEz = lerp(desEz, 3.65, lw * 0.25) -- 221
-			self.activeShotName = "outside-latch" -- 222
-		end -- 222
-	elseif roomKey == "village" then -- 224
-		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 227
-		breathAmp = 0 -- 228
-		if underTable then -- 229
-			local lookAhead = p.scavX > p.player.x and 0.42 or -0.22 -- 230
-			desTx = px + lookAhead -- 231
-			desTy = 0.42 -- 232
-			desTz = lerp(pz, -0.06, 0.45) -- 233
-			desEx = desTx -- 234
-			desEy = 0.62 -- 235
-			desEz = 3.15 -- 236
-			smoothRate = 4.6 -- 237
-			self.activeShotName = "village-undertable" -- 238
-		elseif p.hasBottle and p.aimHold > 0 then -- 239
-			desEx = desTx -- 240
-			smoothRate = 6 -- 241
-			self.activeShotName = "village-aim" -- 242
-		end -- 242
-	elseif roomKey == "forest" then -- 244
-		local creekSpot = smoothstep(p.ox + 1140, p.ox + 1235, p.player.x) * (1 - smoothstep(p.ox + 1280, p.ox + 1350, p.player.x)) -- 246
-		local bankReveal = smoothstep(p.ox + 1300, p.ox + 1465, p.player.x) -- 248
-		if bankReveal > 0.02 then -- 249
-			local revealDist = 4.65 / aspectComp -- 250
-			desTx = lerp(desTx, ox + 14.3, bankReveal * 0.72) -- 251
-			desTy = lerp(desTy, 1.48, bankReveal * 0.82) -- 252
-			desTz = lerp(desTz, -0.95, bankReveal * 0.65) -- 253
-			desEx = lerp(desEx, ox + 13.05, bankReveal * 0.7) -- 254
-			desEy = lerp(desEy, 0.78, bankReveal * 0.75) -- 255
-			desEz = lerp(desEz, revealDist, bankReveal * 0.72) -- 256
-			smoothRate = 3.2 -- 257
-			self.activeShotName = "forest-tower-reveal" -- 258
-		elseif creekSpot > 0.02 then -- 259
-			desTx = lerp(desTx, ox + 12.2, creekSpot * 0.45) -- 260
-			desTy = lerp(desTy, 0.56, creekSpot * 0.45) -- 261
-			desEy = lerp(desEy, 1.62, creekSpot * 0.35) -- 262
-			desEz = lerp(desEz, 3.65, creekSpot * 0.38) -- 263
-			smoothRate = 4 -- 264
-			self.activeShotName = "forest-creek" -- 265
-		end -- 265
-	elseif roomKey == "tower" then -- 267
+		local mem = clamp01(cue.outside.clothMemoryT) -- 208
+		if mem > 0.01 then -- 208
+			local memW = math.sin(mem * math.pi) -- 210
+			local clothX = p.cartAxle / 100 - 0.28 -- 211
+			local clothY = (p.room.cart.baseY + 26) / 100 -- 212
+			desTx = lerp(desTx, clothX, memW * 0.42) -- 213
+			desTy = lerp(desTy, clothY + 0.16, memW * 0.38) -- 214
+			desEx = lerp(desEx, clothX - 0.35, memW * 0.35) -- 215
+			desEy = lerp(desEy, clothY + 0.56, memW * 0.35) -- 216
+			desEz = lerp(desEz, 2.85, memW * 0.4) -- 217
+			self.activeShotName = "outside-cloth" -- 218
+		elseif cue.outside.latchOpenT > 0.01 and cue.outside.latchOpenT < 1 then -- 218
+			local lw = math.sin(cue.outside.latchOpenT * math.pi) -- 220
+			desTx = lerp(desTx, ox + 3.2, lw * 0.45) -- 221
+			desTy = lerp(desTy, 0.56, lw * 0.35) -- 222
+			desEy = lerp(desEy, 1.28, lw * 0.45) -- 223
+			desEz = lerp(desEz, 3.65, lw * 0.25) -- 224
+			self.activeShotName = "outside-latch" -- 225
+		end -- 225
+	elseif roomKey == "village" then -- 225
+		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 230
+		breathAmp = 0 -- 231
+		if underTable then -- 231
+			local lookAhead = p.scavX > p.player.x and 0.42 or -0.22 -- 233
+			desTx = px + lookAhead -- 234
+			desTy = 0.42 -- 235
+			desTz = lerp(pz, -0.06, 0.45) -- 236
+			desEx = desTx -- 237
+			desEy = 0.62 -- 238
+			desEz = 3.15 -- 239
+			smoothRate = 4.6 -- 240
+			self.activeShotName = "village-undertable" -- 241
+		elseif p.hasBottle and p.aimHold > 0 then -- 241
+			desEx = desTx -- 243
+			smoothRate = 6 -- 244
+			self.activeShotName = "village-aim" -- 245
+		end -- 245
+	elseif roomKey == "forest" then -- 245
+		local creekSpot = smoothstep(p.ox + 1140, p.ox + 1235, p.player.x) * (1 - smoothstep(p.ox + 1280, p.ox + 1350, p.player.x)) -- 249
+		local bankReveal = smoothstep(p.ox + 1300, p.ox + 1465, p.player.x) -- 251
+		if bankReveal > 0.02 then -- 251
+			local revealDist = 4.65 / aspectComp -- 253
+			desTx = lerp(desTx, ox + 14.3, bankReveal * 0.72) -- 254
+			desTy = lerp(desTy, 1.48, bankReveal * 0.82) -- 255
+			desTz = lerp(desTz, -0.95, bankReveal * 0.65) -- 256
+			desEx = lerp(desEx, ox + 13.05, bankReveal * 0.7) -- 257
+			desEy = lerp(desEy, 0.78, bankReveal * 0.75) -- 258
+			desEz = lerp(desEz, revealDist, bankReveal * 0.72) -- 259
+			smoothRate = 3.2 -- 260
+			self.activeShotName = "forest-tower-reveal" -- 261
+		elseif creekSpot > 0.02 then -- 261
+			desTx = lerp(desTx, ox + 12.2, creekSpot * 0.45) -- 263
+			desTy = lerp(desTy, 0.56, creekSpot * 0.45) -- 264
+			desEy = lerp(desEy, 1.62, creekSpot * 0.35) -- 265
+			desEz = lerp(desEz, 3.65, creekSpot * 0.38) -- 266
+			smoothRate = 4 -- 267
+			self.activeShotName = "forest-creek" -- 268
+		end -- 268
+	elseif roomKey == "tower" then -- 268
 		local ____opt_2 = p.room.story -- 268
 		local ____opt_0 = ____opt_2 and ____opt_2.tower -- 268
-		local doorX = (____opt_0 and ____opt_0.doorX or p.ox + 445) / 100 -- 268
-		local phase = p.phase -- 269
-		local openF = clamp01(cue.tower.doorOpenFrac) -- 270
-		local seq = cue.tower.seqElapsed -- 271
-		if phase == "tower-wait" and not p.towerDoorOpen then -- 273
-			local nearDoor = smoothstep(doorX - 0.9, doorX - 0.15, px) -- 275
-			desTx = lerp((px + doorX) * 0.5, doorX + 0.08, nearDoor * 0.55) -- 276
-			desTy = lerp(0.76, 0.64, nearDoor) -- 277
-			desTz = lerp(0, -0.05, nearDoor) -- 278
-			desEx = desTx -- 279
-			desEy = lerp(1.42, 1.08, nearDoor) -- 280
-			desEz = lerp(3.85, 3.1, nearDoor) -- 281
-			smoothRate = 4.8 -- 282
-			breathAmp = 0 -- 283
-			self.activeShotName = "tower-porch" -- 284
-		elseif phase == "tower-knock" then -- 285
-			desTx = doorX - 0.02 -- 287
-			desTy = 0.48 -- 288
-			desTz = -0.02 -- 289
-			desEx = doorX - 0.78 -- 290
-			desEy = 0.84 -- 291
-			desEz = 1.68 -- 292
-			smoothRate = 5.4 -- 293
-			breathAmp = 0.004 -- 294
-			self.activeShotName = "tower-knock-ots" -- 295
-		elseif phase == "tower-enter" then -- 296
-			local across = smoothstep(doorX - 0.1, doorX + 1.15, px) -- 298
-			local sweep = math.max(openF * 0.55, across) -- 299
-			desTx = lerp(doorX + 0.35, ox + 5.72, sweep) -- 300
-			desTy = lerp(0.58, 0.64, sweep) -- 301
-			desTz = lerp(-0.08, -0.14, sweep) -- 302
-			desEx = lerp(doorX - 0.72, ox + 5.42, sweep) -- 303
-			desEy = lerp(1.04, 1.32, sweep) -- 304
-			desEz = lerp(2.15, 3.1, sweep) -- 305
-			smoothRate = 3.8 -- 306
-			self.activeShotName = "tower-enter" -- 307
-		elseif phase == "tower-desk" then -- 308
-			local holdF = clamp01(p.deskHold / 36) -- 310
-			desTx = lerp(ox + 5.95, ox + 6.02, holdF) -- 311
-			desTy = lerp(0.54, 0.44, holdF) -- 312
-			desTz = lerp(-0.06, -0.02, holdF) -- 313
-			desEx = lerp(ox + 5.62, ox + 5.76, holdF) -- 314
-			desEy = lerp(1.06, 0.96, holdF) -- 315
-			desEz = lerp(2.45, 1.78, holdF) -- 316
-			smoothRate = 4.2 -- 317
-			self.activeShotName = "tower-desk" -- 318
-		elseif phase == "tower-given" or phase == "tower-end" then -- 319
-			local diveT = smoothstep(0.6, 2.25, seq) -- 324
-			local bowlPan = smoothstep(4.25, 5.1, seq) -- 325
-			local windowTilt = smoothstep(5.15, 7.25, seq) -- 326
-			local ax = ox + 5.76 -- 329
-			local ay = 0.96 -- 329
-			local az = 1.78 -- 329
-			local atx = ox + 6.02 -- 330
-			local aty = 0.44 -- 330
-			local atz = -0.02 -- 330
-			local bx = ox + 6.02 + bowlPan * 0.14 -- 333
-			local by = 0.88 -- 334
-			local bz = 0.46 -- 335
-			local btx = ox + 6.02 + bowlPan * 0.08 -- 336
-			local bty = 0.34 -- 337
-			local btz = -0.03 -- 338
-			local cx = ox + 5.44 -- 341
-			local cy = 0.78 -- 342
-			local cz = 1.54 -- 343
-			local ctx = ox + 6.3 -- 344
-			local cty = 0.78 -- 345
-			local ctz = -0.66 -- 346
-			local midEx = lerp(ax, bx, diveT) -- 348
-			local midEy = lerp(ay, by, diveT) -- 349
-			local midEz = lerp(az, bz, diveT) -- 350
-			local midTx = lerp(atx, btx, diveT) -- 351
-			local midTy = lerp(aty, bty, diveT) -- 352
-			local midTz = lerp(atz, btz, diveT) -- 353
-			desEx = lerp(midEx, cx, windowTilt) -- 355
-			desEy = lerp(midEy, cy, windowTilt) -- 356
-			desEz = lerp(midEz, cz, windowTilt) -- 357
-			desTx = lerp(midTx, ctx, windowTilt) -- 358
-			desTy = lerp(midTy, cty, windowTilt) -- 359
-			desTz = lerp(midTz, ctz, windowTilt) -- 360
-			smoothRate = 3 -- 362
-			breathAmp = 0.003 -- 363
-			self.activeShotName = windowTilt > 0.25 and "tower-west-window" or (diveT > 0.25 and "tower-desk-write" or "tower-handover") -- 364
-		end -- 364
-	elseif roomKey == "gate" or roomKey == "city_night" then -- 366
-		local ____opt_6 = p.room.story -- 370
-		local ____opt_4 = ____opt_6 and ____opt_6.gate -- 370
-		local doorX = (____opt_4 and ____opt_4.doorX or p.ox + 860) / 100 -- 370
-		local m = clamp01(cue.gate.effectiveMorph) -- 371
-		local tick = cue.gate.countTick -- 372
-		if p.phase == "gate-walk" then -- 374
-			desTx = math.max(doorX + 0.75, px + 0.55) -- 376
-			desTy = 0.78 -- 377
-			desTz = pz * 0.35 -- 378
-			desEx = desTx - 0.25 -- 379
-			desEy = 1.56 -- 380
-			desEz = 4.05 / aspectComp -- 381
-			smoothRate = 3.4 -- 382
-			self.activeShotName = "gate-walk" -- 383
-		else -- 383
-			local reveal = smoothstep(0, 1, m) -- 385
-			local earPush = p.phase == "gate-count" and smoothstep(1020, 1140, tick) * (1 - smoothstep(1320, GATE_COUNT_END, tick)) or 0 -- 386
-			local reunionLift = clamp01(cue.gate.reunionPixelReturn) -- 389
-			local flatDist = 6.8 / aspectComp -- 392
-			local deepDist = 3.85 / aspectComp -- 393
-			desTx = lerp(doorX + 0.52, doorX + 1.08, reveal) - earPush * 0.42 - reunionLift * 0.35 -- 395
-			desTy = lerp(0.76, 0.72, reveal) - earPush * 0.14 + reunionLift * 0.22 -- 396
-			desTz = lerp(0, -0.22, reveal) + earPush * 0.14 -- 397
-			desEx = lerp(doorX + 0.52, doorX + 0.22, reveal) - earPush * 0.22 -- 399
-			desEy = lerp(0.92, 1.38, reveal) - earPush * 0.36 + reunionLift * 0.16 -- 400
-			desEz = lerp(flatDist, deepDist, reveal) - earPush * 1.15 + reunionLift * 1.85 -- 401
-			smoothRate = p.phase == "gate-count" and 3.2 or 4.5 -- 403
-			breathAmp = (1 - reunionLift) * 0.008 -- 404
-			self.activeShotName = earPush > 0.25 and "gate-ear-listen" or "gate-24s-morph" -- 405
-		end -- 405
-	end -- 405
-	local dxPx = vp.stageX + w * 0.5 - self.fullW * 0.5 -- 413
-	local dyPx = vp.stageY + h * 0.5 - self.fullH * 0.5 -- 414
-	local uOff = dxPx / math.max(1, self.focal) -- 415
-	local vOff = dyPx / math.max(1, self.focal) -- 416
-	local tiltNorm = math.sqrt(1 + uOff * uOff + vOff * vOff) -- 417
-	local rayScale = viewScale * tiltNorm -- 418
-	local baseEyeY = desEy -- 419
-	if math.abs(rayScale - 1) > 0.0001 then -- 420
-		desEx = desTx + (desEx - desTx) * rayScale -- 421
-		desEy = desTy + (desEy - desTy) * rayScale -- 422
-		desEz = desTz + (desEz - desTz) * rayScale -- 423
-		local minEyeY = math.min(baseEyeY, 0.24) -- 425
-		if desEy < minEyeY then -- 426
-			desEy = minEyeY -- 427
-		end -- 427
-	end -- 427
-	if math.abs(uOff) > 0.00001 or math.abs(vOff) > 0.00001 then -- 431
-		local vx = desTx - desEx -- 432
-		local vy = desTy - desEy -- 433
-		local vz = desTz - desEz -- 434
-		local distLen = math.max( -- 435
-			0.1, -- 435
-			math.sqrt(vx * vx + vy * vy + vz * vz) -- 435
-		) -- 435
-		local f0x = vx / distLen -- 436
-		local f0y = vy / distLen -- 437
-		local f0z = vz / distLen -- 438
-		local hLen = math.sqrt(f0x * f0x + f0z * f0z) -- 439
-		local h0x = hLen < 0.0001 and 0 or f0x / hLen -- 440
-		local h0z = hLen < 0.0001 and -1 or f0z / hLen -- 441
-		local r0x = -h0z -- 442
-		local r0z = h0x -- 443
-		local vNorm = math.sqrt(1 + vOff * vOff) -- 445
-		local sinP0 = clamp(f0y, -0.98, 0.98) -- 446
-		local rhs = clamp(sinP0 * tiltNorm / vNorm, -0.98, 0.98) -- 447
-		local phiP = math.asin(rhs) - math.atan(vOff) -- 448
-		local cosP = math.cos(phiP) -- 449
-		local sinP = math.sin(phiP) -- 450
-		local aCoef = cosP - vOff * sinP -- 452
-		local bCoef = uOff -- 453
-		local abLen = math.max( -- 454
-			0.0001, -- 454
-			math.sqrt(aCoef * aCoef + bCoef * bCoef) -- 454
-		) -- 454
-		local hpx = (aCoef * h0x - bCoef * r0x) / abLen -- 455
-		local hpz = (aCoef * h0z - bCoef * r0z) / abLen -- 456
-		desTx = desEx + cosP * hpx * distLen -- 458
-		desTy = desEy + sinP * distLen -- 459
-		desTz = desEz + cosP * hpz * distLen -- 460
-	end -- 460
-	local viewChanged = w ~= self.lastViewW or h ~= self.lastViewH or vp.stageX ~= self.lastStageX or vp.stageY ~= self.lastStageY or self.fullW ~= self.lastFullW or self.fullH ~= self.lastFullH -- 464
-	local roomChanged = not self.initialized or self.lastRoom ~= roomKey or viewChanged -- 470
-	if roomChanged then -- 471
-		self.eyeX = desEx -- 472
-		self.eyeY = desEy -- 473
-		self.eyeZ = desEz -- 474
-		self.targetX = desTx -- 475
-		self.targetY = desTy -- 476
-		self.targetZ = desTz -- 477
-		self.initialized = true -- 478
-		self.lastRoom = roomKey -- 479
-		self.lastViewW = w -- 480
-		self.lastViewH = h -- 481
-		self.lastStageX = vp.stageX -- 482
-		self.lastStageY = vp.stageY -- 483
-		self.lastFullW = self.fullW -- 484
-		self.lastFullH = self.fullH -- 485
-	elseif not paused then -- 486
-		local alpha = 1 - math.exp(-smoothRate * safeDt) -- 487
-		self.eyeX = lerp(self.eyeX, desEx, alpha) -- 488
-		self.eyeY = lerp(self.eyeY, desEy, alpha) -- 489
-		self.eyeZ = lerp(self.eyeZ, desEz, alpha) -- 490
-		self.targetX = lerp(self.targetX, desTx, alpha) -- 491
-		self.targetY = lerp(self.targetY, desTy, alpha) -- 492
-		self.targetZ = lerp(self.targetZ, desTz, alpha) -- 493
-	end -- 493
-	local activeBreath = (paused or p.aimHold > 0) and 0 or breathAmp -- 497
-	local shakeMag = self.shakeTrauma * self.shakeTrauma * 0.045 -- 498
-	local sx = (shakeMag > 0.0001 and math.sin(self.time * 57) * shakeMag or 0) + math.sin(self.time * 0.95) * activeBreath -- 499
-	local sy = (shakeMag > 0.0001 and math.cos(self.time * 63) * shakeMag * 0.8 or 0) + math.cos(self.time * 1.35) * activeBreath * 0.7 -- 501
-	local finalEx = self.eyeX + sx -- 504
-	local finalEy = self.eyeY + sy -- 505
-	local finalEz = self.eyeZ -- 506
-	local finalTx = self.targetX + sx -- 507
-	local finalTy = self.targetY + sy * 0.65 -- 508
-	local finalTz = self.targetZ -- 509
-	local fx = finalTx - finalEx -- 512
-	local fy = finalTy - finalEy -- 513
-	local fz = finalTz - finalEz -- 514
-	local fl = math.max( -- 515
-		0.0001, -- 515
-		math.sqrt(fx * fx + fy * fy + fz * fz) -- 515
-	) -- 515
-	fx = fx / fl -- 516
-	fy = fy / fl -- 517
-	fz = fz / fl -- 518
-	local rx = -fz -- 521
-	local ry = 0 -- 522
-	local rz = fx -- 523
-	local rl = math.sqrt(rx * rx + rz * rz) -- 524
-	if rl < 0.0001 then -- 525
-		rx = 1 -- 526
-		ry = 0 -- 527
-		rz = 0 -- 528
-	else -- 528
-		rx = rx / rl -- 530
-		rz = rz / rl -- 531
-	end -- 531
-	local ux = ry * fz - rz * fy -- 535
-	local uy = rz * fx - rx * fz -- 536
-	local uz = rx * fy - ry * fx -- 537
-	self.fwdX = fx -- 539
-	self.fwdY = fy -- 540
-	self.fwdZ = fz -- 541
-	self.rightX = rx -- 542
-	self.rightY = ry -- 543
-	self.rightZ = rz -- 544
-	self.upX = ux -- 545
-	self.upY = uy -- 546
-	self.upZ = uz -- 547
-	self.appliedEyeX = finalEx -- 550
-	self.appliedEyeY = finalEy -- 551
-	self.appliedEyeZ = finalEz -- 552
-	self.camera:lookAt( -- 554
-		Vec3(finalEx, finalEy, finalEz), -- 554
-		Vec3(finalTx, finalTy, finalTz) -- 554
-	) -- 554
+		local doorX = (____opt_0 and ____opt_0.doorX or p.ox + 445) / 100 -- 271
+		local phase = p.phase -- 272
+		local openF = clamp01(cue.tower.doorOpenFrac) -- 273
+		local seq = cue.tower.seqElapsed -- 274
+		if phase == "tower-wait" and not p.towerDoorOpen then -- 274
+			local nearDoor = smoothstep(doorX - 0.9, doorX - 0.15, px) -- 278
+			desTx = lerp((px + doorX) * 0.5, doorX + 0.08, nearDoor * 0.55) -- 279
+			desTy = lerp(0.76, 0.64, nearDoor) -- 280
+			desTz = lerp(0, -0.05, nearDoor) -- 281
+			desEx = desTx -- 282
+			desEy = lerp(1.42, 1.08, nearDoor) -- 283
+			desEz = lerp(3.85, 3.1, nearDoor) -- 284
+			smoothRate = 4.8 -- 285
+			breathAmp = 0 -- 286
+			self.activeShotName = "tower-porch" -- 287
+		elseif phase == "tower-knock" then -- 287
+			desTx = doorX - 0.02 -- 290
+			desTy = 0.48 -- 291
+			desTz = -0.02 -- 292
+			desEx = doorX - 0.78 -- 293
+			desEy = 0.84 -- 294
+			desEz = 1.68 -- 295
+			smoothRate = 5.4 -- 296
+			breathAmp = 0.004 -- 297
+			self.activeShotName = "tower-knock-ots" -- 298
+		elseif phase == "tower-enter" then -- 298
+			local across = smoothstep(doorX - 0.1, doorX + 1.15, px) -- 301
+			local sweep = math.max(openF * 0.55, across) -- 302
+			desTx = lerp(doorX + 0.35, ox + 5.72, sweep) -- 303
+			desTy = lerp(0.58, 0.64, sweep) -- 304
+			desTz = lerp(-0.08, -0.14, sweep) -- 305
+			desEx = lerp(doorX - 0.72, ox + 5.42, sweep) -- 306
+			desEy = lerp(1.04, 1.32, sweep) -- 307
+			desEz = lerp(2.15, 3.1, sweep) -- 308
+			smoothRate = 3.8 -- 309
+			self.activeShotName = "tower-enter" -- 310
+		elseif phase == "tower-desk" then -- 310
+			local holdF = clamp01(p.deskHold / 36) -- 313
+			desTx = lerp(ox + 5.95, ox + 6.02, holdF) -- 314
+			desTy = lerp(0.54, 0.44, holdF) -- 315
+			desTz = lerp(-0.06, -0.02, holdF) -- 316
+			desEx = lerp(ox + 5.62, ox + 5.76, holdF) -- 317
+			desEy = lerp(1.06, 0.96, holdF) -- 318
+			desEz = lerp(2.45, 1.78, holdF) -- 319
+			smoothRate = 4.2 -- 320
+			self.activeShotName = "tower-desk" -- 321
+		elseif phase == "tower-given" or phase == "tower-end" then -- 321
+			local diveT = smoothstep(0.6, 2.25, seq) -- 327
+			local bowlPan = smoothstep(4.25, 5.1, seq) -- 328
+			local windowTilt = smoothstep(5.15, 7.25, seq) -- 329
+			local ax = ox + 5.76 -- 332
+			local ay = 0.96 -- 332
+			local az = 1.78 -- 332
+			local atx = ox + 6.02 -- 333
+			local aty = 0.44 -- 333
+			local atz = -0.02 -- 333
+			local bx = ox + 6.02 + bowlPan * 0.14 -- 336
+			local by = 0.88 -- 337
+			local bz = 0.46 -- 338
+			local btx = ox + 6.02 + bowlPan * 0.08 -- 339
+			local bty = 0.34 -- 340
+			local btz = -0.03 -- 341
+			local cx = ox + 5.44 -- 344
+			local cy = 0.78 -- 345
+			local cz = 1.54 -- 346
+			local ctx = ox + 6.3 -- 347
+			local cty = 0.78 -- 348
+			local ctz = -0.66 -- 349
+			local midEx = lerp(ax, bx, diveT) -- 351
+			local midEy = lerp(ay, by, diveT) -- 352
+			local midEz = lerp(az, bz, diveT) -- 353
+			local midTx = lerp(atx, btx, diveT) -- 354
+			local midTy = lerp(aty, bty, diveT) -- 355
+			local midTz = lerp(atz, btz, diveT) -- 356
+			desEx = lerp(midEx, cx, windowTilt) -- 358
+			desEy = lerp(midEy, cy, windowTilt) -- 359
+			desEz = lerp(midEz, cz, windowTilt) -- 360
+			desTx = lerp(midTx, ctx, windowTilt) -- 361
+			desTy = lerp(midTy, cty, windowTilt) -- 362
+			desTz = lerp(midTz, ctz, windowTilt) -- 363
+			smoothRate = 3 -- 365
+			breathAmp = 0.003 -- 366
+			self.activeShotName = windowTilt > 0.25 and "tower-west-window" or (diveT > 0.25 and "tower-desk-write" or "tower-handover") -- 367
+		end -- 367
+	elseif roomKey == "gate" or roomKey == "city_night" then -- 367
+		local ____opt_6 = p.room.story -- 367
+		local ____opt_4 = ____opt_6 and ____opt_6.gate -- 367
+		local doorX = (____opt_4 and ____opt_4.doorX or p.ox + 860) / 100 -- 373
+		local m = clamp01(cue.gate.effectiveMorph) -- 374
+		local tick = cue.gate.countTick -- 375
+		if p.phase == "gate-walk" then -- 375
+			desTx = math.max(doorX + 0.75, px + 0.55) -- 379
+			desTy = 0.78 -- 380
+			desTz = pz * 0.35 -- 381
+			desEx = desTx - 0.25 -- 382
+			desEy = 1.56 -- 383
+			desEz = 4.05 / gateDistComp -- 384
+			smoothRate = 3.4 -- 385
+			self.activeShotName = "gate-walk" -- 386
+		else -- 386
+			local reveal = smoothstep(0, 1, m) -- 388
+			local earPush = p.phase == "gate-count" and smoothstep(1020, 1140, tick) * (1 - smoothstep(1320, GATE_COUNT_END, tick)) or 0 -- 389
+			local reunionLift = clamp01(cue.gate.reunionPixelReturn) -- 392
+			local flatDist = 6.8 / gateDistComp -- 395
+			local deepDist = 3.85 / gateDistComp -- 396
+			desTx = lerp(doorX + 0.52, doorX + 1.08, reveal) - earPush * 0.42 - reunionLift * 0.35 -- 398
+			desTy = lerp(0.76, 0.72, reveal) - earPush * 0.14 + reunionLift * 0.22 -- 399
+			desTz = lerp(0, -0.22, reveal) + earPush * 0.14 -- 400
+			desEx = lerp(doorX + 0.52, doorX + 0.22, reveal) - earPush * 0.22 -- 402
+			desEy = lerp(0.92, 1.38, reveal) - earPush * 0.36 + reunionLift * 0.16 -- 403
+			desEz = lerp(flatDist, deepDist, reveal) - earPush * 1.15 + reunionLift * 1.85 -- 404
+			smoothRate = p.phase == "gate-count" and 3.2 or 4.5 -- 406
+			breathAmp = (1 - reunionLift) * 0.008 -- 407
+			self.activeShotName = earPush > 0.25 and "gate-ear-listen" or "gate-24s-morph" -- 408
+		end -- 408
+	end -- 408
+	local dxPx = vp.stageX + w * 0.5 - self.fullW * 0.5 -- 416
+	local dyPx = vp.stageY + h * 0.5 - self.fullH * 0.5 -- 417
+	local uOff = dxPx / math.max(1, self.focal) -- 418
+	local vOff = dyPx / math.max(1, self.focal) -- 419
+	local tiltNorm = math.sqrt(1 + uOff * uOff + vOff * vOff) -- 420
+	local rayScale = viewScale * tiltNorm -- 421
+	local baseEyeY = desEy -- 422
+	if math.abs(rayScale - 1) > 0.0001 then -- 422
+		desEx = desTx + (desEx - desTx) * rayScale -- 424
+		desEy = desTy + (desEy - desTy) * rayScale -- 425
+		desEz = desTz + (desEz - desTz) * rayScale -- 426
+		local minEyeY = math.min(baseEyeY, 0.24) -- 428
+		if desEy < minEyeY then -- 428
+			desEy = minEyeY -- 430
+		end -- 430
+	end -- 430
+	if math.abs(uOff) > 0.00001 or math.abs(vOff) > 0.00001 then -- 430
+		local vx = desTx - desEx -- 435
+		local vy = desTy - desEy -- 436
+		local vz = desTz - desEz -- 437
+		local distLen = math.max( -- 438
+			0.1, -- 438
+			math.sqrt(vx * vx + vy * vy + vz * vz) -- 438
+		) -- 438
+		local f0x = vx / distLen -- 439
+		local f0y = vy / distLen -- 440
+		local f0z = vz / distLen -- 441
+		local hLen = math.sqrt(f0x * f0x + f0z * f0z) -- 442
+		local h0x = hLen < 0.0001 and 0 or f0x / hLen -- 443
+		local h0z = hLen < 0.0001 and -1 or f0z / hLen -- 444
+		local r0x = -h0z -- 445
+		local r0z = h0x -- 446
+		local vNorm = math.sqrt(1 + vOff * vOff) -- 448
+		local sinP0 = clamp(f0y, -0.98, 0.98) -- 449
+		local rhs = clamp(sinP0 * tiltNorm / vNorm, -0.98, 0.98) -- 450
+		local phiP = math.asin(rhs) - math.atan(vOff) -- 451
+		local cosP = math.cos(phiP) -- 452
+		local sinP = math.sin(phiP) -- 453
+		local aCoef = cosP - vOff * sinP -- 455
+		local bCoef = uOff -- 456
+		local abLen = math.max( -- 457
+			0.0001, -- 457
+			math.sqrt(aCoef * aCoef + bCoef * bCoef) -- 457
+		) -- 457
+		local hpx = (aCoef * h0x - bCoef * r0x) / abLen -- 458
+		local hpz = (aCoef * h0z - bCoef * r0z) / abLen -- 459
+		desTx = desEx + cosP * hpx * distLen -- 461
+		desTy = desEy + sinP * distLen -- 462
+		desTz = desEz + cosP * hpz * distLen -- 463
+	end -- 463
+	local viewChanged = w ~= self.lastViewW or h ~= self.lastViewH or vp.stageX ~= self.lastStageX or vp.stageY ~= self.lastStageY or self.fullW ~= self.lastFullW or self.fullH ~= self.lastFullH -- 467
+	local roomChanged = not self.initialized or self.lastRoom ~= roomKey or viewChanged -- 473
+	if roomChanged then -- 473
+		self.eyeX = desEx -- 475
+		self.eyeY = desEy -- 476
+		self.eyeZ = desEz -- 477
+		self.targetX = desTx -- 478
+		self.targetY = desTy -- 479
+		self.targetZ = desTz -- 480
+		self.initialized = true -- 481
+		self.lastRoom = roomKey -- 482
+		self.lastViewW = w -- 483
+		self.lastViewH = h -- 484
+		self.lastStageX = vp.stageX -- 485
+		self.lastStageY = vp.stageY -- 486
+		self.lastFullW = self.fullW -- 487
+		self.lastFullH = self.fullH -- 488
+	elseif not paused then -- 488
+		local alpha = 1 - math.exp(-smoothRate * safeDt) -- 490
+		self.eyeX = lerp(self.eyeX, desEx, alpha) -- 491
+		self.eyeY = lerp(self.eyeY, desEy, alpha) -- 492
+		self.eyeZ = lerp(self.eyeZ, desEz, alpha) -- 493
+		self.targetX = lerp(self.targetX, desTx, alpha) -- 494
+		self.targetY = lerp(self.targetY, desTy, alpha) -- 495
+		self.targetZ = lerp(self.targetZ, desTz, alpha) -- 496
+	end -- 496
+	local activeBreath = (paused or p.aimHold > 0) and 0 or breathAmp -- 500
+	local shakeMag = self.shakeTrauma * self.shakeTrauma * 0.045 -- 501
+	local sx = (shakeMag > 0.0001 and math.sin(self.time * 57) * shakeMag or 0) + math.sin(self.time * 0.95) * activeBreath -- 502
+	local sy = (shakeMag > 0.0001 and math.cos(self.time * 63) * shakeMag * 0.8 or 0) + math.cos(self.time * 1.35) * activeBreath * 0.7 -- 504
+	local finalEx = self.eyeX + sx -- 507
+	local finalEy = self.eyeY + sy -- 508
+	local finalEz = self.eyeZ -- 509
+	local finalTx = self.targetX + sx -- 510
+	local finalTy = self.targetY + sy * 0.65 -- 511
+	local finalTz = self.targetZ -- 512
+	local fx = finalTx - finalEx -- 515
+	local fy = finalTy - finalEy -- 516
+	local fz = finalTz - finalEz -- 517
+	local fl = math.max( -- 518
+		0.0001, -- 518
+		math.sqrt(fx * fx + fy * fy + fz * fz) -- 518
+	) -- 518
+	fx = fx / fl -- 519
+	fy = fy / fl -- 520
+	fz = fz / fl -- 521
+	local rx = -fz -- 524
+	local ry = 0 -- 525
+	local rz = fx -- 526
+	local rl = math.sqrt(rx * rx + rz * rz) -- 527
+	if rl < 0.0001 then -- 527
+		rx = 1 -- 529
+		ry = 0 -- 530
+		rz = 0 -- 531
+	else -- 531
+		rx = rx / rl -- 533
+		rz = rz / rl -- 534
+	end -- 534
+	local ux = ry * fz - rz * fy -- 538
+	local uy = rz * fx - rx * fz -- 539
+	local uz = rx * fy - ry * fx -- 540
+	self.fwdX = fx -- 542
+	self.fwdY = fy -- 543
+	self.fwdZ = fz -- 544
+	self.rightX = rx -- 545
+	self.rightY = ry -- 546
+	self.rightZ = rz -- 547
+	self.upX = ux -- 548
+	self.upY = uy -- 549
+	self.upZ = uz -- 550
+	self.appliedEyeX = finalEx -- 553
+	self.appliedEyeY = finalEy -- 554
+	self.appliedEyeZ = finalEz -- 555
+	self.camera:lookAt( -- 557
+		Vec3(finalEx, finalEy, finalEz), -- 557
+		Vec3(finalTx, finalTy, finalTz) -- 557
+	) -- 557
 end -- 135
-function Xiaoman3DCamera.prototype.worldToScreen(self, x, y, depth) -- 561
-	if depth == nil then -- 561
-		depth = 0 -- 561
-	end -- 561
-	local dx = x / 100 - self.appliedEyeX -- 562
-	local dy = y / 100 - self.appliedEyeY -- 563
-	local dz = -depth / 100 - self.appliedEyeZ -- 564
-	local zCam = math.max(0.05, dx * self.fwdX + dy * self.fwdY + dz * self.fwdZ) -- 565
-	local xCam = dx * self.rightX + dy * self.rightY + dz * self.rightZ -- 566
-	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 567
-	return {x = self.fullW / 2 + xCam * self.focal / zCam - self.stageX, y = self.fullH / 2 + yCam * self.focal / zCam - self.stageY} -- 568
-end -- 561
-function Xiaoman3DCamera.prototype.worldToScreenEx(self, x, y, depth) -- 574
-	if depth == nil then -- 574
-		depth = 0 -- 574
-	end -- 574
-	local dx = x / 100 - self.appliedEyeX -- 575
-	local dy = y / 100 - self.appliedEyeY -- 576
-	local dz = -depth / 100 - self.appliedEyeZ -- 577
-	local rawZ = dx * self.fwdX + dy * self.fwdY + dz * self.fwdZ -- 578
-	local inFront = rawZ > 0.05 -- 579
-	local zCam = math.max(0.05, rawZ) -- 580
-	local xCam = dx * self.rightX + dy * self.rightY + dz * self.rightZ -- 581
-	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 582
-	local sx = self.fullW / 2 + xCam * self.focal / zCam - self.stageX -- 583
-	local sy = self.fullH / 2 + yCam * self.focal / zCam - self.stageY -- 584
-	local dirX = inFront and sx - (self.lastViewW > 0 and self.lastViewW or self.fullW) * 0.5 or xCam -- 585
-	local dirY = inFront and sy - (self.lastViewH > 0 and self.lastViewH or self.fullH) * 0.5 or yCam -- 586
-	if math.abs(dirX) < 0.0001 and math.abs(dirY) < 0.0001 then -- 587
-		dirX = 0 -- 588
-		dirY = -1 -- 589
-	end -- 589
-	return { -- 591
-		x = sx, -- 591
-		y = sy, -- 591
-		inFront = inFront, -- 591
-		dirX = dirX, -- 591
-		dirY = dirY -- 591
-	} -- 591
-end -- 574
-function Xiaoman3DCamera.prototype.screenToWorld(self, x, y, depth) -- 594
-	if depth == nil then -- 594
-		depth = 0 -- 594
-	end -- 594
-	local u = (x + self.stageX - self.fullW / 2) / self.focal -- 595
-	local v = (y + self.stageY - self.fullH / 2) / self.focal -- 596
-	local dirX = self.fwdX + u * self.rightX + v * self.upX -- 597
-	local dirY = self.fwdY + u * self.rightY + v * self.upY -- 598
-	local dirZ = self.fwdZ + u * self.rightZ + v * self.upZ -- 599
-	local z = -depth / 100 -- 600
-	local denom = math.abs(dirZ) < 0.000001 and -0.000001 or dirZ -- 601
-	local t = (z - self.appliedEyeZ) / denom -- 602
-	return {x = (self.appliedEyeX + dirX * t) * 100, y = (self.appliedEyeY + dirY * t) * 100} -- 603
-end -- 594
-return ____exports -- 594
+function Xiaoman3DCamera.prototype.worldToScreen(self, x, y, depth) -- 564
+	if depth == nil then -- 564
+		depth = 0 -- 564
+	end -- 564
+	local dx = x / 100 - self.appliedEyeX -- 565
+	local dy = y / 100 - self.appliedEyeY -- 566
+	local dz = -depth / 100 - self.appliedEyeZ -- 567
+	local zCam = math.max(0.05, dx * self.fwdX + dy * self.fwdY + dz * self.fwdZ) -- 568
+	local xCam = dx * self.rightX + dy * self.rightY + dz * self.rightZ -- 569
+	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 570
+	return {x = self.fullW / 2 + xCam * self.focal / zCam - self.stageX, y = self.fullH / 2 + yCam * self.focal / zCam - self.stageY} -- 571
+end -- 564
+function Xiaoman3DCamera.prototype.worldToScreenEx(self, x, y, depth) -- 577
+	if depth == nil then -- 577
+		depth = 0 -- 577
+	end -- 577
+	local dx = x / 100 - self.appliedEyeX -- 578
+	local dy = y / 100 - self.appliedEyeY -- 579
+	local dz = -depth / 100 - self.appliedEyeZ -- 580
+	local rawZ = dx * self.fwdX + dy * self.fwdY + dz * self.fwdZ -- 581
+	local inFront = rawZ > 0.05 -- 582
+	local zCam = math.max(0.05, rawZ) -- 583
+	local xCam = dx * self.rightX + dy * self.rightY + dz * self.rightZ -- 584
+	local yCam = dx * self.upX + dy * self.upY + dz * self.upZ -- 585
+	local sx = self.fullW / 2 + xCam * self.focal / zCam - self.stageX -- 586
+	local sy = self.fullH / 2 + yCam * self.focal / zCam - self.stageY -- 587
+	local dirX = inFront and sx - (self.lastViewW > 0 and self.lastViewW or self.fullW) * 0.5 or xCam -- 588
+	local dirY = inFront and sy - (self.lastViewH > 0 and self.lastViewH or self.fullH) * 0.5 or yCam -- 589
+	if math.abs(dirX) < 0.0001 and math.abs(dirY) < 0.0001 then -- 589
+		dirX = 0 -- 591
+		dirY = -1 -- 592
+	end -- 592
+	return { -- 594
+		x = sx, -- 594
+		y = sy, -- 594
+		inFront = inFront, -- 594
+		dirX = dirX, -- 594
+		dirY = dirY -- 594
+	} -- 594
+end -- 577
+function Xiaoman3DCamera.prototype.screenToWorld(self, x, y, depth) -- 597
+	if depth == nil then -- 597
+		depth = 0 -- 597
+	end -- 597
+	local u = (x + self.stageX - self.fullW / 2) / self.focal -- 598
+	local v = (y + self.stageY - self.fullH / 2) / self.focal -- 599
+	local dirX = self.fwdX + u * self.rightX + v * self.upX -- 600
+	local dirY = self.fwdY + u * self.rightY + v * self.upY -- 601
+	local dirZ = self.fwdZ + u * self.rightZ + v * self.upZ -- 602
+	local z = -depth / 100 -- 603
+	local denom = math.abs(dirZ) < 0.000001 and -0.000001 or dirZ -- 604
+	local t = (z - self.appliedEyeZ) / denom -- 605
+	return {x = (self.appliedEyeX + dirX * t) * 100, y = (self.appliedEyeY + dirY * t) * 100} -- 606
+end -- 597
+return ____exports -- 597

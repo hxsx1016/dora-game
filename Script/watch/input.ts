@@ -142,6 +142,14 @@ export class Input {
 
     constructor() {
         this.target = getActiveTarget();
+        // 旧存档 / 首次启动：玩家未在设置里显式改过画幅时，按本端默认策略迁移一次。
+        // 安卓端默认铺满全屏（20:9 横屏不再两侧留黑边），Windows / 掌机 / Web 仍默认标准 16:9。
+        if (!this.settings.aspectModeExplicit) {
+            const defaultAspectMode = this.target.getPlatformCaps().defaultAspectMode;
+            if (this.settings.aspectMode !== defaultAspectMode) {
+                this.settings.aspectMode = defaultAspectMode;
+            }
+        }
         if (this.settings.modePref !== "auto" && this.target.supportedModes.indexOf(this.settings.modePref) < 0) {
             this.settings.modePref = "auto";
         }

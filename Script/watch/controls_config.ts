@@ -104,6 +104,7 @@ export function defaultControlSettings(): ControlSettings {
         muted: false,
         assistHints: true,
         aspectMode: "standard16x9",
+        aspectModeExplicit: false,
         tutorialPrompted: false,
         reloadTipSeen: false,
         craftTipSeen: false,
@@ -177,6 +178,8 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             out.assistHints = readBool(v, out.assistHints);
         } else if (k === "aspectMode") {
             if (v === "standard16x9" || v === "fill") out.aspectMode = v;
+        } else if (k === "aspectModeExplicit") {
+            out.aspectModeExplicit = readBool(v, out.aspectModeExplicit);
         } else if (k === "tutorialPrompted") {
             out.tutorialPrompted = readBool(v, out.tutorialPrompted);
         } else if (k === "reloadTipSeen") {
@@ -248,6 +251,7 @@ export function saveControlSettings(s: ControlSettings): void {
             + "muted=" + (s.muted ? "1" : "0") + "\n"
             + "assistHints=" + (s.assistHints ? "1" : "0") + "\n"
             + "aspectMode=" + s.aspectMode + "\n"
+            + "aspectModeExplicit=" + (s.aspectModeExplicit ? "1" : "0") + "\n"
             + "tutorialPrompted=" + (s.tutorialPrompted ? "1" : "0") + "\n"
             + "reloadTipSeen=" + (s.reloadTipSeen ? "1" : "0") + "\n"
             + "craftTipSeen=" + (s.craftTipSeen ? "1" : "0") + "\n";

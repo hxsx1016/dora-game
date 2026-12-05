@@ -11,6 +11,7 @@ import {
     StageViewport,
     canQuitApp,
     canToggleFullscreen,
+    computeMenuViewport,
     computeStageViewport,
     getReleaseConfig,
     isDesktopNative,
@@ -43,6 +44,8 @@ let play: Play | undefined;
 let fe: WatchFrontend | undefined;
 const clock = new StepClock();
 let stageVp: StageViewport = computeStageViewport(1280, 720);
+/** 竖屏全屏菜单/暂停帧使用的 UI 视口（指针与安全区按全屏画布换算）。 */
+let menuVp: StageViewport = computeMenuViewport(stageVp);
 let testViewportOverride: { w: number; h: number } | undefined;
 let audioUnlocked = false;
 let appClock = 0;
@@ -1151,6 +1154,7 @@ function applySize(): void {
     root.size = Size(viewW, viewH);
     root.position = Vec2(-viewW / 2, -viewH / 2);
     stageVp = computeStageViewport(viewW, viewH, input?.settings.aspectMode);
+    menuVp = computeMenuViewport(stageVp);
     lastSafeSig = safeSigOf(stageVp.safe);
     if (input !== undefined) {
         input.setStageViewport(stageVp);
@@ -1170,7 +1174,11 @@ function syncFrameAdapters(frameDt: number): void {
     }
     const p = play;
     const isPlayMode = fe !== undefined && fe.screen === "play" && p !== undefined;
-    const storyTalentBoxes = target.supportsTouch && isPlayMode && fe !== undefined && p !== undefined
+    // 竖屏全屏 UI（菜单/暂停）帧：指针与安全区按全屏画布换算，局内舞台热区全部失效。
+    const pausedPlay = isPlayMode && p !== undefined && p.paused;
+    const fullscreenUi = fe !== undefined && fe.shouldUseFullscreenUi(pausedPlay);
+    const uiVp = fullscreenUi ? menuVp : stageVp;
+    const storyTalentBoxes = !fullscreenUi && target.supportsTouch && isPlayMode && fe !== undefined && p !== undefined
         && !p.paused && !p.craftBench.active && !p.reloadOpen
         ? fe.getStoryTalentBoxes(p, stageVp.stageW, stageVp.stageH, input.isTouchMode())
         : [];
@@ -1185,8 +1193,8 @@ function syncFrameAdapters(frameDt: number): void {
     }
     const settingsOpen = fe !== undefined
         && (fe.screen === "settings" || (isPlayMode && p !== undefined && p.paused && fe.menus.isShowingPauseSettings()));
-    const touchOverlayVisible = input.shouldShowTouchControls() && !stageVp.isPortrait;
-    const hudPauseBox = isPlayMode && fe !== undefined && p !== undefined
+    const touchOverlayVisible = input.shouldShowTouchControls() && !stageVp.isPortrait && !fullscreenUi;
+    const hudPauseBox = !fullscreenUi && isPlayMode && fe !== undefined && p !== undefined
         && !p.paused && !p.escortFailed && !p.craftBench.active && !p.reloadOpen
         && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
         ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
@@ -1201,7 +1209,7 @@ function syncFrameAdapters(frameDt: number): void {
         ? fe.getJitTipCloseRect(stageVp.stageW, stageVp.stageH)
         : undefined;
     input.syncFrame({
-        viewport: stageVp,
+        viewport: uiVp,
         mode: 1,
         screen: fe !== undefined ? fe.screen : "title",
         play: p,
@@ -1212,12 +1220,12 @@ function syncFrameAdapters(frameDt: number): void {
         isMuted: fe !== undefined ? fe.audio.isAllMuted() : false,
         isFullscreen: isFs,
         storyTalentBoxes,
-        escortDeathBoxes: p && fe ? fe.getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) : undefined,
-        ledgerBox: fe?.roguelikeUi.getLedgerButtonRect(),
-        talentToggleBox: fe?.roguelikeUi.getExpandToggleRect(),
-        reloadWheelLayout: p?.reloadOpen ? fe?.getReloadWheelLayout() : undefined,
-        craftSelectedIdx: p?.craftBench.active ? fe?.getCraftBenchSelectedIndex() : undefined,
-        ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
+        escortDeathBoxes: !fullscreenUi && p && fe ? fe.getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) : undefined,
+        ledgerBox: fullscreenUi ? undefined : fe?.roguelikeUi.getLedgerButtonRect(),
+        talentToggleBox: fullscreenUi ? undefined : fe?.roguelikeUi.getExpandToggleRect(),
+        reloadWheelLayout: !fullscreenUi && p?.reloadOpen ? fe?.getReloadWheelLayout() : undefined,
+        craftSelectedIdx: !fullscreenUi && p?.craftBench.active ? fe?.getCraftBenchSelectedIndex() : undefined,
+        ledgerOpen: !fullscreenUi && (fe?.roguelikeUi.isLedgerOpen() ?? false),
         settingsOpen,
         hudPauseBox,
         tutorialQuick,

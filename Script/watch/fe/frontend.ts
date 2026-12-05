@@ -13,7 +13,7 @@ import { BlendFunc, BlendOp, Color, DrawNode, Node, Rect, TextAlign, Vec2 } from
 import { Play } from "Script/watch/play";
 import { Input } from "Script/watch/input";
 import { inputModeLabelOf, saveControlSettings } from "Script/watch/controls_config";
-import { StageViewport, computeStageViewport } from "Script/watch/platform";
+import { SafeInsets, StageViewport, computeStageViewport } from "Script/watch/platform";
 import { FrameEvents, PlayAdapter } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { AudioDirector } from "Script/watch/fe/audio";
@@ -55,6 +55,9 @@ import { WellMuseumPlugin } from "Script/watch/fe/scenes/well_museum";
 import { ReloadWheelPlugin } from "Script/watch/fe/ui/reload_wheel";
 import { CraftBenchPlugin } from "Script/watch/fe/ui/craft_bench";
 import { computeEscortDeathButtons, RoguelikeUiPlugin } from "Script/watch/fe/ui/roguelike_ui";
+
+/** 竖屏信息带内容设计高度上限（状态行 72 + 目标卡 40 + 对白面板 88 + 行距）；触控层胶囊定位依赖同一数值。 */
+const PORTRAIT_BAND_DESIGN_H = 286;
 
 export class WatchFrontend {
     private occlusion = new DepthOcclusion();
@@ -108,6 +111,19 @@ export class WatchFrontend {
     private time = 0;
     private boundPlay: Play | undefined;
     private stageVp: StageViewport = computeStageViewport(1280, 720);
+    /** 当前 UI 是否处于竖屏全屏画布（菜单/暂停），用于 toast 与指针安全区换算 */
+    private fullscreenUi = false;
+    /** 竖屏信息带独立层（舞台与操控台之间，承载体力/徽章/目标/对白） */
+    private bandRoot: Node.Type;
+    private bandDraw: DrawNode.Type;
+    private bandInk: DrawNode.Type;
+    private bandGlow: DrawNode.Type;
+    private bandArt: AssetSlotHost;
+    private bandTexts: TextPool;
+    /** 当前 UI 安全区内缩（物理 View 像素，全屏分支换算到全屏设计画布） */
+    private uiSafe: SafeInsets = { left: 0, right: 0, top: 0, bottom: 0 };
+    /** layerRoot/matte 当前是否处于舞台位（false 表示正被全屏菜单临时接管） */
+    private stageTransformActive = true;
     private toastText = "";
     private toastTimer = 0;
     private tutorialDoneSel = 0;
@@ -191,9 +207,11 @@ export class WatchFrontend {
         this.fgGlow.blendFunc = additive;
         this.fgGlow.addTo(this.layerRoot);
 
+        // 竖屏全屏 UI 通道：uiLayer 独立挂在 parent（order 52），恒在 stageMatte(50) 之上、触控 overlay(60) 之下，
+        // 因此全屏菜单/暂停不会被舞台遮幅或操控台底墨盖住；横屏仍按 stage 位置 + 舞台缩放还原。
         this.uiLayer = Node();
-        this.uiLayer.order = 40;
-        this.uiLayer.addTo(this.layerRoot);
+        this.uiLayer.order = 52;
+        this.uiLayer.addTo(parent);
 
         this.uiDraw = DrawNode();
         this.uiDraw.order = 0;
@@ -215,6 +233,24 @@ export class WatchFrontend {
         this.uiMask.addTo(this.uiLayer);
 
         this.texts = new TextPool(this.uiLayer, 10);
+
+        // 竖屏信息带：独立全屏设计画布层（order 51，介于舞台遮幅 50 与全屏 UI 52 之间）。
+        this.bandRoot = Node();
+        this.bandRoot.order = 51;
+        this.bandRoot.visible = false;
+        this.bandRoot.addTo(parent);
+        this.bandDraw = DrawNode();
+        this.bandDraw.order = 0;
+        this.bandDraw.addTo(this.bandRoot);
+        this.bandArt = new AssetSlotHost(this.bandRoot, 2);
+        this.bandInk = DrawNode();
+        this.bandInk.order = 4;
+        this.bandInk.addTo(this.bandRoot);
+        this.bandGlow = DrawNode();
+        this.bandGlow.order = 6;
+        this.bandGlow.blendFunc = additive;
+        this.bandGlow.addTo(this.bandRoot);
+        this.bandTexts = new TextPool(this.bandRoot, 10, { xs: 24, sm: 10, md: 8, lg: 2, seal: 4, sealLg: 2 });
 
         // 内建肉鸽表现模块（《行军筹签记》）：须在首次 registerPlugin() 触发 syncRuntimeHooks() 前初始化，
         // 实现 FeRenderPlugin 契约并与 11 枚 M2 分层插件零冲突协同（getPlugins() 严格保持 11 枚）。
@@ -368,6 +404,72 @@ export class WatchFrontend {
         }
     }
 
+    /** 切到舞台 UI 变换（横屏与竖屏局内常规态；与旧版像素级等价）。 */
+    private applyStageUi(): void {
+        const vp = this.stageVp;
+        const scale = Math.max(0.25, Math.min(vp.stageW / 1280, vp.stageH / 720));
+        this.uiLayer.position = Vec2(vp.stageX, vp.stageY);
+        this.uiLayer.scaleX = scale;
+        this.uiLayer.scaleY = scale;
+        this.fullscreenUi = false;
+        this.uiSafe = vp.safeUi;
+    }
+
+    /** 切到竖屏全屏 UI 变换（设计画布 = uiFullW × uiFullH）。 */
+    private applyFullscreenUi(): void {
+        const vp = this.stageVp;
+        const scale = Math.max(0.25, vp.uiFullScale);
+        this.uiLayer.position = Vec2(0, 0);
+        this.uiLayer.scaleX = scale;
+        this.uiLayer.scaleY = scale;
+        this.fullscreenUi = true;
+        this.uiSafe = this.fullscreenSafeInsets();
+    }
+
+    /** 竖屏全屏画布内的安全区内缩（设计单位）。 */
+    private fullscreenSafeInsets(): SafeInsets {
+        const vp = this.stageVp;
+        const scale = Math.max(0.25, vp.uiFullScale);
+        return {
+            left: Math.min(160, Math.max(0, vp.safe.left) / scale),
+            right: Math.min(160, Math.max(0, vp.safe.right) / scale),
+            top: Math.min(160, Math.max(0, vp.safe.top) / scale),
+            bottom: Math.min(160, Math.max(0, vp.safe.bottom) / scale),
+        };
+    }
+
+    /** 当前是否应走竖屏全屏 UI 通道（菜单类界面，或局内暂停）。 */
+    shouldUseFullscreenUi(pausedPlay: boolean = false): boolean {
+        const vp = this.stageVp;
+        if (!vp.isPortrait || !vp.portraitUi) {
+            return false;
+        }
+        if (this.screen !== "play") {
+            return true;
+        }
+        return pausedPlay;
+    }
+
+    /** 恢复舞台位（layerRoot + 遮幅 + 舞台 UI 变换）。 */
+    private useStageTransform(): void {
+        if (!this.stageTransformActive) {
+            this.stageTransformActive = true;
+            this.layerRoot.position = Vec2(this.stageVp.stageX, this.stageVp.stageY);
+            this.drawStageMatte(this.stageVp);
+        }
+        this.applyStageUi();
+    }
+
+    /** 全屏菜单/暂停接管：菜单屏连 layerRoot 一起铺满全屏并清掉舞台遮幅；暂停只接管 UI 层。 */
+    private useFullscreenTransform(takeLayerRoot: boolean): void {
+        this.stageTransformActive = false;
+        if (takeLayerRoot) {
+            this.layerRoot.position = Vec2(0, 0);
+            this.stageMatte.clear();
+        }
+        this.applyFullscreenUi();
+    }
+
     private resizeInterface(w: number, h: number): number {
         const scale = Math.max(0.25, Math.min(w / 1280, h / 720));
         this.uiLayer.scaleX = scale;
@@ -464,7 +566,9 @@ export class WatchFrontend {
     setStagePlacement(vp: StageViewport): void {
         this.stageVp = vp;
         this.layerRoot.position = Vec2(vp.stageX, vp.stageY);
+        this.stageTransformActive = true;
         this.drawStageMatte(vp);
+        this.applyStageUi();
     }
 
     /** 标准 16:9 与竖屏舞台的宋明暗墨遮幅（位于主舞台与 3D 之上、触控层之下，彻底封堵 3D 与超宽背景溢出）。 */
@@ -521,10 +625,101 @@ export class WatchFrontend {
         }
         const alpha = Math.min(1, this.toastTimer * 2.4);
         const cx = uiW * 0.5;
-        const cy = 82 + this.stageVp.safeUi.bottom * 0.6;
+        const cy = 82 + this.uiSafe.bottom * 0.6;
         const veilW = Math.max(340, Math.min(uiW - 80, visualTextWidth(this.toastText, 18) + 84));
         drawSilkVeil(this.uiDraw, this.uiArt, "fe_toast_veil", cx, cy, veilW, 40, PALETTE.inkWarm, 0.88 * alpha, 9);
         this.texts.put("sm", this.toastText, cx, cy, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.96 * alpha, 0.08);
+    }
+
+    /**
+     * 竖屏信息带渲染：体力/恐惧、章节徽章、任务目标、重试进度与剧情对白，统一画在
+     * 「舞台下缘 ~ 操控台上缘」的全屏设计画布上（字号 ≈ 12~14dp），舞台只保留世界锚点层。
+     */
+    private renderPortraitBand(p: Play, input: Input, assistHintsEnabled: boolean, playing: boolean): void {
+        const vp = this.stageVp;
+        const active = playing && vp.isPortrait && vp.portraitUi && !p.paused
+            && this.narrative.letterbox < 0.55;
+        if (!active) {
+            this.bandRoot.visible = false;
+            return;
+        }
+        const scale = Math.max(0.25, vp.uiFullScale);
+        const bandW = vp.fullW / scale;
+        const bandDesignH = Math.max(24, (vp.infoBandY1 - vp.infoBandY0) / scale);
+        // 信息带内容有上限高度：内容（顶栏状态 + 底缘对白）在带内垂直居中，避免高屏留出大片空黑。
+        const bandH = Math.min(bandDesignH, PORTRAIT_BAND_DESIGN_H);
+        const bandPx = bandH * scale;
+        const bandY0 = vp.infoBandY0 + Math.max(0, Math.round(((vp.infoBandY1 - vp.infoBandY0) - bandPx) * 0.5));
+        this.bandRoot.visible = true;
+        this.bandRoot.position = Vec2(0, bandY0);
+        this.bandRoot.scaleX = scale;
+        this.bandRoot.scaleY = scale;
+        this.bandDraw.clear();
+        this.bandInk.clear();
+        this.bandGlow.clear();
+        this.bandArt.beginFrame();
+        this.bandTexts.beginFrame();
+        const safe: SafeInsets = {
+            left: vp.safe.left / scale,
+            right: vp.safe.right / scale,
+            top: 0,
+            bottom: 0,
+        };
+        this.hud.draw(
+            this.bandDraw,
+            this.bandInk,
+            this.bandArt,
+            this.bandGlow,
+            this.bandTexts,
+            p,
+            this.cam,
+            this.vfx,
+            this.narrative.letterbox,
+            scale,
+            assistHintsEnabled,
+            true,
+            input.inputMode,
+            input.gamepadLayout,
+            safe,
+            input.retryHoldProgress,
+            true,
+            Vec2(0, 0),
+            false,
+            200,
+            true,
+            true,
+            bandW,
+            bandH,
+        );
+        this.narrative.drawPortraitBandGuidance(
+            this.bandDraw,
+            this.bandInk,
+            this.bandGlow,
+            this.bandArt,
+            this.bandTexts,
+            p,
+            bandW,
+            bandH,
+            assistHintsEnabled,
+            input.inputMode,
+            input.gamepadLayout,
+            safe,
+        );
+        this.narrative.drawPortraitBandDialogue(
+            this.bandDraw,
+            this.bandInk,
+            this.bandGlow,
+            this.bandArt,
+            this.bandTexts,
+            p,
+            bandW,
+            bandH,
+            input.inputMode,
+            input.gamepadLayout,
+            safe,
+        );
+        this.bandTexts.endFrame();
+        this.bandArt.endFrame();
     }
 
     /** 返回右上角章节/暂歇徽章的舞台 UI 坐标热区（供锁定态应急呼出暂歇菜单使用）。 */
@@ -674,7 +869,22 @@ export class WatchFrontend {
         this.soundscape.updateMenu(this.screen, this.audio, this.menus.epilogueEnding);
         this.setVisible(true);
         this.clearAll();
-        const uiScale = this.resizeInterface(w, h);
+        this.bandRoot.visible = false;
+        const fullscreenMenu = this.shouldUseFullscreenUi();
+        let uiScale = 0;
+        let menuW = w;
+        let menuH = h;
+        let menuSafe = this.stageVp.safeUi;
+        if (fullscreenMenu) {
+            this.useFullscreenTransform(true);
+            uiScale = Math.max(0.25, this.stageVp.uiFullScale);
+            menuW = this.stageVp.fullW;
+            menuH = this.stageVp.fullH;
+            menuSafe = this.fullscreenSafeInsets();
+        } else {
+            this.useStageTransform();
+            uiScale = this.resizeInterface(w, h);
+        }
         const act = this.menus.updateAndDrawScreen(
             dt,
             this.screen,
@@ -688,15 +898,23 @@ export class WatchFrontend {
             this.uiInkDraw,
             this.uiGlow,
             this.texts,
-            w,
-            h,
+            menuW,
+            menuH,
             uiScale,
-            this.stageVp.safeUi,
+            menuSafe,
         );
         if (this.screen === "title") {
-            this.sceneFx.drawTitleAtmosphere(this.bgGlow, this.fgGlow, this.backdropArt, this.worldArt, w, h, this.time);
+            this.sceneFx.drawTitleAtmosphere(
+                this.bgGlow,
+                this.fgGlow,
+                this.backdropArt,
+                this.worldArt,
+                fullscreenMenu ? this.stageVp.fullW : w,
+                fullscreenMenu ? this.stageVp.fullH : h,
+                this.time,
+            );
         }
-        this.drawToast(w / uiScale);
+        this.drawToast(menuW / uiScale);
         this.finishFrame();
         return act;
     }
@@ -741,6 +959,11 @@ export class WatchFrontend {
         this.setVisible(true);
         if (this.boundPlay !== p) {
             this.bindPlay(p, w, h);
+        }
+        // 竖屏暂停：世界留在舞台位，UI 层切到全屏画布绘制暂停菜单；其余状态恢复舞台 UI 变换。
+        const pauseFullscreen = p.paused && this.shouldUseFullscreenUi(true);
+        if (!pauseFullscreen) {
+            this.useStageTransform();
         }
         const safeDt = Math.min(0.05, Math.max(0.001, dt));
         if (this.toastTimer > 0) {
@@ -1007,6 +1230,13 @@ export class WatchFrontend {
                 && !p.run.finished
                 && p.room.key !== "museum"
                 && !(p.room.key === "tower" && p.phase === "tower-end");
+            if (pauseFullscreen) {
+                this.useFullscreenTransform(false);
+            }
+            const pauseScale = pauseFullscreen ? Math.max(0.25, this.stageVp.uiFullScale) : uiScale;
+            const pauseW = pauseFullscreen ? this.stageVp.uiFullW : uiW;
+            const pauseH = pauseFullscreen ? this.stageVp.uiFullH : uiH;
+            const pauseSafe = pauseFullscreen ? this.fullscreenSafeInsets() : this.stageVp.safeUi;
             action = this.menus.updateAndDrawPause(
                 safeDt,
                 input,
@@ -1015,16 +1245,16 @@ export class WatchFrontend {
                 this.uiArt,
                 this.uiGlow,
                 this.texts,
-                uiW,
-                uiH,
-                uiScale,
+                pauseW,
+                pauseH,
+                pauseScale,
                 view.assistHintsEnabled,
                 () => {
                     const next = this.contract.toggleAssistHints();
                     input.settings.assistHints = next;
                     saveControlSettings(input.settings);
                 },
-                this.stageVp.safeUi,
+                pauseSafe,
                 p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom(),
                 view.roguelike.active,
                 () => {
@@ -1053,6 +1283,8 @@ export class WatchFrontend {
             }
             const guideState = resolveObjectiveGuide(p, view.assistHintsEnabled);
             const touchOverlayVisible = input.shouldShowTouchControls() && !this.stageVp.isPortrait;
+            const portraitBand = this.stageVp.isPortrait && this.stageVp.portraitUi;
+            const bandActive = portraitBand && this.narrative.letterbox < 0.55;
             if (!cutsceneHandled && !roguelikeModal) {
                 const touchPauseAvoidUi = touchOverlayVisible ? input.getTouchPauseAvoidUi() : 0;
                 const useHudPtr = input.uiInside || input.uiPressed || input.uiHeld;
@@ -1080,6 +1312,7 @@ export class WatchFrontend {
                         hudPtr,
                         hudPtrInside,
                         touchPauseAvoidUi,
+                        !portraitBand,
                     );
                 }
                 if (!storyDlgActive
@@ -1134,6 +1367,7 @@ export class WatchFrontend {
                     use3D,
                     hasRouteTrackTop,
                     guideState,
+                    bandActive,
                 );
                 if (suppressBanner) {
                     this.narrative.bannerT = savedBannerT;
@@ -1239,7 +1473,8 @@ export class WatchFrontend {
             }
         }
 
-        this.drawToast(uiW);
+        this.renderPortraitBand(p, input, view.assistHintsEnabled, action.type === "none");
+        this.drawToast(pauseFullscreen ? this.stageVp.uiFullW : uiW);
         this.finishFrame();
         return action;
     }
