@@ -225,20 +225,22 @@ return ____exports
 LUA
 
 # 阶段自检：确认当前 profile 仅包含预期模块，无跨端冗余残留
+# 两种 profile 共用同一套引擎运行时裁剪：模板 APK 的 Font/Image/Script 白名单
+# 由 patch-android-apk.py 剔除，这里对 stage 资产再做一次兜底检查。
+FORBIDDEN_ENGINE=(
+    assets/Font
+    assets/Image
+    assets/Script/Lib/Dora
+    assets/Script/Lib/Agent
+    assets/Script/Lib/UI
+    assets/assets/xiaoman3d/manifest.json
+)
 if [ "$PROFILE" = "android" ]; then
     FORBIDDEN_LUA=(
         Script/watch/testdrive.lua
         Script/watch/targets/windows
         Script/watch/targets/handheld
         Script/watch/targets/web
-    )
-    FORBIDDEN_ENGINE=(
-        assets/Font
-        assets/Image
-        assets/Script/Lib/Dora
-        assets/Script/Lib/Agent
-        assets/Script/Lib/UI
-        assets/assets/xiaoman3d/manifest.json
     )
 else
     FORBIDDEN_LUA=(
