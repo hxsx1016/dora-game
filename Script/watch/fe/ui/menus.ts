@@ -1394,11 +1394,11 @@ export class MenuRenderer {
         drawFiligreeCorners(uiInkDraw, uiArt, "tut_prompt_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.amberCore, 0.85, 28, true, 5);
         texts.put("lg", "初次启程 · 先熟悉操控与玩法？", w * 0.5, dlgY + dlgH - 38, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, 0.98, 0.10);
         drawHairline(uiInkDraw, uiArt, "tut_prompt_div", w * 0.5, dlgY + dlgH - 64, dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
-        texts.put("xs", "演练约需 1 分钟，独立于正篇不留档；后续随时可从标题页「新手教程」再次进入。", w * 0.5, dlgY + dlgH - 86, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
+        texts.put("xs", "实战演练约 1 分钟，不留存档；随时可在标题页「新手教程」重看。", w * 0.5, dlgY + dlgH - 86, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
 
         const options: { label: string; accent: RGBA; primary?: boolean }[] = [
-            { label: "进入新手演练（精简 4 节 · 推荐）", accent: PALETTE.rouge, primary: true },
-            { label: "先看 5 页图文指南", accent: PALETTE.amberCore },
+            { label: "进入新手演练（1 分钟上手 · 推荐）", accent: PALETTE.rouge, primary: true },
+            { label: "先看 4 页动态图解", accent: PALETTE.amberCore },
             { label: "直接进入正篇", accent: PALETTE.silkLine },
         ];
         let bi = 0;
@@ -2498,7 +2498,7 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
-    /** 新手教程 V4：5 页三模动态图文指南 + 可选实操演练入口（标题页含演练按钮，暂停菜单只读查阅） */
+    /** 新手教程 V5：4 页动态小剧场图解 + 可选实操演练入口（标题页含演练按钮，暂停菜单只读查阅） */
     private drawControls(
         dt: number,
         frame: MenuFrame,
@@ -2511,6 +2511,7 @@ export class MenuRenderer {
         h: number,
         backLabel: string = "返回标题",
         canLaunchStage: boolean = true,
+        allowReloadCheatSheet: boolean = false,
     ): MenuAction {
         this.tutorialBook.modeTab = this.controlsTab;
         this.tutorialBook.modeTabManual = this.controlsTabManual;
@@ -2535,6 +2536,7 @@ export class MenuRenderer {
                 mode: frame.mode,
                 layout: frame.layout,
                 safe: frame.safe,
+                allowReloadCheatSheet,
             },
             uiDraw,
             uiInkDraw,
@@ -2815,7 +2817,8 @@ export class MenuRenderer {
         }
 
         if (this.pauseShowControls) {
-            const ctrlAct = this.drawControls(dt, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停", false);
+            const allowReload = isMaleRoguelike || input.settings.reloadTipSeen;
+            const ctrlAct = this.drawControls(dt, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停", false, allowReload);
             if (ctrlAct.type === "backTitle") {
                 this.pauseShowControls = false;
                 this.resetInput();

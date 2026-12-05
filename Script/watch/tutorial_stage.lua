@@ -21,7 +21,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 	key = "tutorial", -- 34
 	originX = 0, -- 35
 	name = "北城习场 · 初演指引", -- 36
-	caption = "4 节精简实操：三道纵深绕障 → 掩体挡弹瞄射 → 推车与安抚 → 切小满穿拱投瓶诱敌", -- 37
+	caption = "4 节实战：绕路切道 → 挡枪射击 → 推车安抚 → 潜行投瓶", -- 37
 	minX = 0, -- 38
 	maxX = 1760, -- 39
 	height = 220, -- 40
@@ -89,7 +89,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		h = 44, -- 61
 		thickness = 10, -- 62
 		depth = LANE_ROAD, -- 63
-		label = "演练矮拱 · 净高 44" -- 64
+		label = "演练矮拱 · 蹲下通过" -- 64
 	}, -- 64
 	stairs = {}, -- 66
 	cart = { -- 67
@@ -174,7 +174,7 @@ function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -
 		p.gripping = false -- 156
 		p.escort.fear = 0 -- 157
 		p.escort.state = "follow" -- 158
-		p:flashSet("第 1 节 · 三道纵深与信标追踪", 1.8) -- 159
+		p:flashSet("第 1 节 · 切道绕障", 1.8) -- 159
 	elseif s == 2 then -- 160
 		self.coverPracticed = false -- 161
 		self.coverHoldT = 0 -- 162
@@ -184,7 +184,7 @@ function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -
 		p.enemies = {} -- 166
 		p:spawnTutorialEnemy(650, 0, "gunner") -- 167
 		p:spawnTutorialEnemy(720, LANE_DEPTH.upper, "target") -- 168
-		p:flashSet("第 2 节 · 掩体挡弹与火铳瞄射", 1.8) -- 169
+		p:flashSet("第 2 节 · 掩体挡枪与射击", 1.8) -- 169
 	elseif s == 3 then -- 170
 		self.calmTriggered = false -- 171
 		if reposition or p.childMode then -- 172
@@ -196,7 +196,7 @@ function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -
 		p.gripping = false -- 178
 		p.escort.fear = 0 -- 179
 		p.escort.state = "follow" -- 180
-		p:flashSet("第 3 节 · 推车入窝与安抚小满", 1.8) -- 181
+		p:flashSet("第 3 节 · 推车与安抚小满", 1.8) -- 181
 	elseif s == 4 then -- 182
 		self.archPassed = false -- 183
 		self.bottleDistracted = false -- 184
@@ -218,7 +218,7 @@ function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -
 		p.partner.x = 1090 -- 200
 		p.partner.y = 0 -- 201
 		p.partner.depth = 0 -- 202
-		p:flashSet("第 4 节 · 切换小满：蹲伏穿拱与投瓶诱敌", 2) -- 203
+		p:flashSet("第 4 节 · 小满：钻拱与丢瓶", 2) -- 203
 	end -- 203
 	self:refreshGuide(p) -- 205
 end -- 137
@@ -250,12 +250,12 @@ function TutorialDirector.prototype.update(self, p, dt) -- 218
 		if not self.coverPracticed then -- 238
 			if p.coveredFlash > 0.1 then -- 239
 				self.coverPracticed = true -- 240
-				p:flashSet("挡下这一枪！现可瞄准击倒前方靶标", 1.8) -- 241
+				p:flashSet("挡住了！瞄准击倒前方靶标", 1.8) -- 241
 			elseif p.coverHug and p.player.x <= 480 then -- 242
 				self.coverHoldT = self.coverHoldT + dt -- 243
 				if self.coverHoldT >= 0.45 then -- 244
 					self.coverPracticed = true -- 245
-					p:flashSet("贴掩体已就位！瞄准击倒前方靶标", 1.6) -- 246
+					p:flashSet("已贴掩体！瞄准击倒前方靶标", 1.6) -- 246
 				end -- 246
 			end -- 246
 		end -- 246
@@ -288,7 +288,7 @@ function TutorialDirector.prototype.update(self, p, dt) -- 218
 			p.escort.state = "frozen" -- 268
 			p.escort.targetX = p.partner.x -- 269
 			p.escort.note = "三格 · 蹲下捂耳" -- 270
-			p:flashSet("板车落窝！小满受惊停步，走近按 [E] 安抚她", 2) -- 271
+			p:flashSet("小满受惊停步！走近连按两下 [E] 安抚", 2) -- 271
 		elseif self.calmTriggered and p.escort.state ~= "frozen" and p.escort.state ~= "calming" then -- 272
 			self:enterStep(p, 4, false) -- 273
 			return -- 274
@@ -297,11 +297,11 @@ function TutorialDirector.prototype.update(self, p, dt) -- 218
 		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 277
 		if not self.archPassed and (p.player.x >= p.room.arch.x1 - 4 or p.player.crouch and p.player.x >= archCx - TUT_S4_ARCH_R) then -- 278
 			self.archPassed = true -- 280
-			p:flashSet("钻进矮拱！去瓶架按 [E] 拾瓶", 1.6) -- 281
+			p:flashSet("钻进矮拱！去瓶架按 [E] 拿瓶", 1.6) -- 281
 		end -- 281
 		if not self.bottleDistracted and (p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" or p.bottleLandT > 0 and p.bottleLandSurface ~= "soft") then -- 283
 			self.bottleDistracted = true -- 285
-			p:flashSet("守卫已被声响引开！快穿过右侧终点门柱", 1.8) -- 286
+			p:flashSet("守卫被引开了！快穿过终点", 1.8) -- 286
 		end -- 286
 		if p.player.x >= TUT_S4_EXIT_X - TUT_S4_EXIT_R then -- 288
 			self.completed = true -- 289
@@ -315,7 +315,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		p.tutorialGuide = { -- 299
 			actorRole = "xiaoman", -- 300
 			cue = "成", -- 301
-			headline = "演练完成！随时可正式启程或返回标题", -- 302
+			headline = "演练完成！随时启程或返回标题", -- 302
 			urgent = false, -- 303
 			stepCurrent = ____exports.TUTORIAL_TOTAL_STEPS, -- 304
 			stepTotal = ____exports.TUTORIAL_TOTAL_STEPS, -- 305
@@ -332,10 +332,10 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 	if self.step == 1 then -- 318
 		actorRole = "zhoushu" -- 319
 		cue = "纵" -- 320
-		headline = p.player.x < 200 and "向右走近木栏，跟着铜针信标按 [W] 切到远道绕过障碍" or "按 [W] 走进远道绕过木栏，踩进右侧光环完成本节" -- 321
+		headline = p.player.x < 200 and "走近木栏，按 [W] 往里侧绕过" or "按 [W] 绕过木栏，踩进右侧光环" -- 321
 		wps[#wps + 1] = { -- 324
 			id = "tut_s1_goal", -- 325
-			label = "远道标点", -- 326
+			label = "里侧标点", -- 326
 			category = "move", -- 327
 			worldX = TUT_S1_GOAL_X, -- 328
 			worldY = 42, -- 329
@@ -360,7 +360,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		if not self.coverPracticed then -- 342
 			cue = warnEnemy ~= nil and "警" or "守" -- 343
 			urgent = warnEnemy ~= nil -- 344
-			headline = "贴石垒左侧按住 [SHIFT] 挡下演练弹，再左键瞄射清除木靶" -- 345
+			headline = "站石垒左侧按住 [SHIFT] 挡枪，再射击清靶" -- 345
 			wps[#wps + 1] = { -- 346
 				id = "tut_s2_cover", -- 347
 				label = "石垒掩体", -- 348
@@ -390,7 +390,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 			end -- 370
 		else -- 370
 			cue = "战" -- 374
-			headline = "瞄准射击击倒剩余演练靶标（也可用 [SPACE] 体验翻滚）" -- 375
+			headline = "瞄准击倒剩余靶标（[SPACE] 可翻滚）" -- 375
 			if focus ~= nil then -- 376
 				wps[#wps + 1] = { -- 377
 					id = "tut_s2_enemy", -- 378
@@ -410,7 +410,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		if not p.cartDocked then -- 392
 			cue = "机" -- 393
 			if p.gripping then -- 394
-				headline = "按住 [E]+[D] 将红布板车向右推入发光轮窝" -- 395
+				headline = "按住 [E]+[D] 把红布车推入轮窝" -- 395
 				wps[#wps + 1] = { -- 396
 					id = "tut_s3_dock", -- 397
 					label = "板车轮窝", -- 398
@@ -424,7 +424,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 					depthAlignTolerance = 0 -- 406
 				} -- 406
 			else -- 406
-				headline = "走到红布板车左柄处，按住 [E]+[D] 推入右侧轮窝" -- 409
+				headline = "到红布车左柄按住 [E]+[D] 推入轮窝" -- 409
 				wps[#wps + 1] = { -- 410
 					id = "tut_s3_handle", -- 411
 					label = "红布车左柄", -- 412
@@ -440,7 +440,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		else -- 419
 			cue = "危" -- 423
 			urgent = true -- 424
-			headline = "小满受惊停步 —— 走到她身旁按 [E] 轻敲两下安抚" -- 425
+			headline = "小满受惊了 —— 走近连按两下 [E] 安抚" -- 425
 			wps[#wps + 1] = { -- 426
 				id = "tut_s3_calm", -- 427
 				label = "安抚小满", -- 428
@@ -460,10 +460,10 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		actorRole = "xiaoman" -- 442
 		if not self.archPassed then -- 443
 			cue = "潜" -- 444
-			headline = "已切控小满！按住 [CTRL] 蹲伏穿过前方低矮木拱" -- 445
+			headline = "已切小满！按住 [CTRL] 蹲下钻过矮拱" -- 445
 			wps[#wps + 1] = { -- 446
 				id = "tut_s4_arch", -- 447
-				label = "蹲伏穿拱", -- 448
+				label = "蹲下钻拱", -- 448
 				category = "move", -- 449
 				worldX = (p.room.arch.x0 + p.room.arch.x1) * 0.5, -- 450
 				worldY = 32, -- 451
@@ -477,7 +477,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 		elseif not self.bottleDistracted then -- 459
 			if p.hasBottle then -- 460
 				cue = "诱" -- 461
-				headline = "按住 [F] 瞄准右侧铁盆松手投瓶，借双响引开巡逻守卫" -- 462
+				headline = "按住 [F] 瞄准铁盆松手投出，引开守卫" -- 462
 				wps[#wps + 1] = { -- 463
 					id = "tut_s4_basin", -- 464
 					label = "投向铁盆", -- 465
@@ -492,7 +492,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 				} -- 473
 			else -- 473
 				cue = "潜" -- 476
-				headline = "走到瓶架旁按 [E] 拾起陶瓶，准备投响诱敌" -- 477
+				headline = "到瓶架旁按 [E] 拾起陶瓶" -- 477
 				local ____opt_0 = p.room.bottle -- 482
 				wps[#wps + 1] = { -- 478
 					id = "tut_s4_bottle", -- 479
@@ -508,7 +508,7 @@ function TutorialDirector.prototype.refreshGuide(self, p) -- 297
 			end -- 487
 		else -- 487
 			cue = "行" -- 491
-			headline = "守卫已被引开！快穿过右侧终门柱完成全部演练" -- 492
+			headline = "守卫被引开了！穿过右侧终门柱" -- 492
 			wps[#wps + 1] = { -- 493
 				id = "tut_s4_exit", -- 494
 				label = "演练终点", -- 495

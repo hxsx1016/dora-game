@@ -114,6 +114,10 @@ export interface ControlSettings {
     aspectMode: StageAspectMode;
     /** 首次点击「开始游戏」的新手轻引导弹窗是否已提示过（提示一次后不再打断）。 */
     tutorialPrompted: boolean;
+    /** 局内首次遇到护送段 3×3 换弹盘轻示范卡是否已看过。 */
+    reloadTipSeen: boolean;
+    /** 局内首次走近山腰安全工台轻示范卡是否已看过。 */
+    craftTipSeen: boolean;
 }
 
 export type KeyActionId =

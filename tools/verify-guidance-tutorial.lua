@@ -213,15 +213,19 @@ do
 	package.loaded["watch.target"] = nil
 	targetMod.resetActiveTarget()
 
-	-- tutorialPrompted 默认 false 且往返落盘准确
+	-- tutorialPrompted / reloadTipSeen / craftTipSeen 默认 false 且往返落盘准确
 	local tmpCfg = Path(Content.writablePath, "verify-guide-controls.txt")
 	controlsCfg.setControlSettingsFile(tmpCfg)
 	local def = controlsCfg.defaultControlSettings()
-	check("3.2 defaultControlSettings tutorialPrompted=false", def.tutorialPrompted == false)
+	check("3.2 defaultControlSettings 新手/随遇轻卡标志默认 false",
+		def.tutorialPrompted == false and def.reloadTipSeen == false and def.craftTipSeen == false)
 	def.tutorialPrompted = true
+	def.reloadTipSeen = true
+	def.craftTipSeen = true
 	controlsCfg.saveControlSettings(def)
 	local reloaded = controlsCfg.loadControlSettings()
-	check("3.3 tutorialPrompted=true 落盘往返保留", reloaded.tutorialPrompted == true)
+	check("3.3 tutorialPrompted/reloadTipSeen/craftTipSeen 落盘往返保留",
+		reloaded.tutorialPrompted == true and reloaded.reloadTipSeen == true and reloaded.craftTipSeen == true)
 	Content:remove(tmpCfg)
 
 	-- 首次「开始游戏」三选一轻弹窗流程
@@ -261,9 +265,9 @@ do
 end
 
 -- ============================================================================
--- 4. 5 页三模动态图文指南（全 5 页 × 三操控模式 × 标题/暂停双态渲染）
+-- 4. 4 页动态小剧场新手图解 + 互动键位预览 + 局内随用随教轻示范卡
 -- ============================================================================
-print("== 4. 5 页三模动态图文指南验证 ==")
+print("== 4. 4 页动态小剧场新手图解与随用随教轻卡验证 ==")
 do
 	local root = Dora.Node()
 	local fe = new(Frontend, root)
@@ -274,7 +278,10 @@ do
 	fe.screen = "controls"
 	fe.menus.tutorialBook:reset("kbm")
 
-	-- 依次翻阅全部 5 页（0 -> 4），并验证三种图解模式（kbm / touch / gamepad × xbox/nintendo）渲染零报错
+	local tutBookMod = require("Script.watch.fe.ui.tutorial_book")
+	check("4.0 教程精简为 4 页动态小剧场结构", #tutBookMod.TUTORIAL_BOOK_PAGES == 4, "pages=" .. tostring(#tutBookMod.TUTORIAL_BOOK_PAGES))
+
+	-- 依次翻阅全部 4 页（0 -> 3），并验证四种端/布局组合渲染零报错
 	local modes = {
 		{ mode = "kbm", layout = "xbox" },
 		{ mode = "touch", layout = "xbox" },
@@ -287,7 +294,7 @@ do
 		fe.menus.tutorialBook.modeTab = m.mode
 		fe.menus.tutorialBook.modeTabManual = true
 		inp.settings.gamepadLayout = m.layout
-		for page = 0, 4 do
+		for page = 0, 3 do
 			fe.menus.tutorialBook.page = page
 			local act = fe:renderMenu(DT, inp, 1280, 720)
 			if act.type == "none" then
@@ -295,8 +302,17 @@ do
 			end
 		end
 	end
-	check("4.1 5 页图文指南 × 4 种端/布局组合共 20 帧渲染零报错",
-		renderedCount == 20, "rendered=" .. tostring(renderedCount))
+	check("4.1 4 页动态图解 × 4 种端/布局组合共 16 帧渲染零报错",
+		renderedCount == 16, "rendered=" .. tostring(renderedCount))
+
+	-- 第 1 页上下键可切换互动动作预览
+	fe.menus.tutorialBook:reset("kbm")
+	fe.menus.tutorialBook.page = 0
+	fe.menus.tutorialBook.selectedActionIdx = 0
+	fe.menus:onKeyEvent("Down")
+	fe:renderMenu(DT, inp, 1280, 720)
+	check("4.1b 第 1 页下方向键即时切换互动动作预览 0 -> 1",
+		fe.menus.tutorialBook.selectedActionIdx == 1, tostring(fe.menus.tutorialBook.selectedActionIdx))
 
 	-- 键盘右键翻页 0 -> 1
 	fe.menus.tutorialBook.page = 0
@@ -304,8 +320,8 @@ do
 	fe:renderMenu(DT, inp, 1280, 720)
 	check("4.2 右方向键平滑翻页 0 -> 1", fe.menus.tutorialBook.page == 1)
 
-	-- 末页确认启动演练关
-	fe.menus.tutorialBook.page = 4
+	-- 末页确认启动演练关（page = 3）
+	fe.menus.tutorialBook.page = 3
 	fe.menus:onKeyEvent("Return")
 	local actFromBook = fe:renderMenu(DT, inp, 1280, 720)
 	check("4.3 标题页进入教程末页确认可直接启动演练关", actFromBook.type == "startTutorial", tostring(actFromBook.type))
@@ -317,6 +333,62 @@ do
 	inp.uiRightPressed = false
 	check("4.4 教程页右键直接返回标题（兼容既有桌面 UX 约定）", actRightBack.type == "backTitle", tostring(actRightBack.type))
 
+	-- 暂歇态 3×3 换弹图解速查浮层渲染与退出零报错
+	fe.menus.tutorialBook.showReloadOverlay = true
+	local actOv = fe:renderMenu(DT, inp, 1280, 720)
+	inp.uiRightPressed = true
+	fe:renderMenu(DT, inp, 1280, 720)
+	inp.uiRightPressed = false
+	check("4.5 暂歇 3×3 换弹图解速查浮层渲染并可右键关闭",
+		actOv.type == "none" and fe.menus.tutorialBook.showReloadOverlay == false)
+
+	-- 局内随用随教轻示范卡（escort1 换弹盘 + escort3 山腰工台，非阻塞触发且用即自动完成落盘）
+	local tmpJitCfg = Path(Content.writablePath, "verify-guide-jit-controls.txt")
+	controlsCfg.setControlSettingsFile(tmpJitCfg)
+	local esc1Room, esc3Room = nil, nil
+	for _, r in ipairs(rooms.ROOMS) do
+		if r.key == "escort1" then esc1Room = r end
+		if r.key == "escort3" then esc3Room = r end
+	end
+	local escRun = runmod.createRun(20261205, "official")
+	escRun.story.route = "soldier"
+	escRun.story.settled = true
+	local pEsc1 = new(playmod.Play, esc1Room, nil, escRun)
+	fe:bindPlay(pEsc1, 1280, 720)
+	pEsc1:chooseTalent(0)
+	inp.settings.assistHints = true
+	inp.settings.reloadTipSeen = false
+	inp.settings.craftTipSeen = false
+	fe:renderPlay(DT, pEsc1, inp, 1280, 720)
+	check("4.6 首次进护送段选完本领后右侧滑入 3×3 换弹轻示范卡",
+		fe.jitTip.activeKind == "reload", tostring(fe.jitTip.activeKind))
+
+	-- 玩家开盘后自动收起并落盘 reloadTipSeen = true
+	pEsc1.reloadOpen = true
+	fe:renderPlay(DT, pEsc1, inp, 1280, 720)
+	check("4.7 打开实机换弹盘后自动收起换弹轻卡并标记 reloadTipSeen=true",
+		fe.jitTip.activeKind == nil and inp.settings.reloadTipSeen == true)
+
+	-- 进入 escort3 靠近工台触发工台轻示范卡；关闭游戏辅助时隐藏
+	local pEsc3 = new(playmod.Play, esc3Room, nil, escRun)
+	fe:bindPlay(pEsc3, 1280, 720)
+	pEsc3.player.x = esc3Room.minX + 200
+	fe:renderPlay(DT, pEsc3, inp, 1280, 720)
+	check("4.8 首次走近第三段山腰工台滑入工台改制轻示范卡",
+		fe.jitTip.activeKind == "craft", tostring(fe.jitTip.activeKind))
+
+	inp.settings.assistHints = false
+	fe:renderPlay(DT, pEsc3, inp, 1280, 720)
+	check("4.9 关闭游戏辅助时立即隐藏随用随教轻示范卡", fe.jitTip.activeKind == nil)
+
+	inp.settings.assistHints = true
+	pEsc3.craftBench.active = true
+	fe:renderPlay(DT, pEsc3, inp, 1280, 720)
+	check("4.10 打开实机工台自动标记 craftTipSeen=true 不再重复提示",
+		inp.settings.craftTipSeen == true and fe.jitTip.activeKind == nil)
+
+	Content:remove(tmpJitCfg)
+	controlsCfg.setControlSettingsFile("")
 	root:cleanup()
 end
 
