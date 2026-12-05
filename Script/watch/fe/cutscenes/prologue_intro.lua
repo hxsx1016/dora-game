@@ -56,20 +56,20 @@ local function clamp01(v) -- 110
 	) -- 111
 end -- 110
 local function smoothstep(edge0, edge1, x) -- 114
-	if edge1 <= edge0 then -- 114
+	if edge1 <= edge0 then -- 115
 		return x >= edge1 and 1 or 0 -- 116
 	end -- 116
 	local t = clamp01((x - edge0) / (edge1 - edge0)) -- 118
 	return t * t * (3 - 2 * t) -- 119
 end -- 114
 local function asRecord(value) -- 122
-	if value ~= nil and type(value) == "table" then -- 122
+	if value ~= nil and type(value) == "table" then -- 123
 		return value -- 124
 	end -- 124
 	return nil -- 126
 end -- 122
 local function readNum(rec, key) -- 129
-	if rec == nil then -- 129
+	if rec == nil then -- 130
 		return nil -- 131
 	end -- 131
 	local v = rec[key] -- 133
@@ -115,13 +115,13 @@ function PrologueIntroPlugin.prototype.onBindPlay(self, p, _view) -- 175
 	self:syncRuntimeHook() -- 179
 end -- 175
 function PrologueIntroPlugin.prototype.clearTransientState(self, clearRehearsal) -- 183
-	if self.fireLoopActive and self.lastAudio ~= nil then -- 183
+	if self.fireLoopActive and self.lastAudio ~= nil then -- 184
 		self.lastAudio:stopLoop("fe03_night_fire", 0) -- 185
 	end -- 185
-	if clearRehearsal then -- 185
+	if clearRehearsal then -- 187
 		self.rehearsalActive = false -- 188
 		self.rehearsalSequence = false -- 189
-		if self.enteredContractRehearsal and self.boundContract ~= nil then -- 189
+		if self.enteredContractRehearsal and self.boundContract ~= nil then -- 190
 			self.boundContract:exitRehearsal() -- 191
 		end -- 191
 		self.enteredContractRehearsal = false -- 193
@@ -155,16 +155,16 @@ function PrologueIntroPlugin.prototype.syncRuntimeHook(self) -- 217
 		____temp_0 = nil -- 219
 	end -- 219
 	local loaded = ____temp_0 -- 219
-	if loaded == nil then -- 219
+	if loaded == nil then -- 220
 		return -- 221
 	end -- 221
 	local rawFe = loaded["watch.fe"] -- 223
-	if rawFe ~= nil and type(rawFe) == "table" then -- 223
+	if rawFe ~= nil and type(rawFe) == "table" then -- 224
 		local watchFe = rawFe -- 225
-		if watchFe.prologue ~= self then -- 225
+		if watchFe.prologue ~= self then -- 226
 			watchFe.prologue = self -- 227
 		end -- 227
-		if self.boundContract == nil and watchFe.contract ~= nil and type(watchFe.contract) == "table" then -- 227
+		if self.boundContract == nil and watchFe.contract ~= nil and type(watchFe.contract) == "table" then -- 229
 			self.boundContract = watchFe.contract -- 230
 		end -- 230
 	end -- 230
@@ -173,23 +173,23 @@ function PrologueIntroPlugin.prototype.startRehearsal(self, mode, escapeDuration
 	self:clearTransientState(false) -- 237
 	self.rehearsalActive = true -- 238
 	self.rehearsalSequence = mode == "sequence" -- 239
-	if contract ~= nil then -- 239
+	if contract ~= nil then -- 240
 		self.boundContract = contract -- 241
 	else -- 241
 		self:syncRuntimeHook() -- 243
 	end -- 243
-	if self.boundContract ~= nil and not self.boundContract:isRehearsal() then -- 243
+	if self.boundContract ~= nil and not self.boundContract:isRehearsal() then -- 245
 		self.boundContract:enterRehearsal("fe03-prologue") -- 246
 		self.enteredContractRehearsal = true -- 247
 	end -- 247
 	self.escapeDuration = escapeDuration ~= nil and escapeDuration > 0.5 and escapeDuration or ____exports.PROLOGUE_TIMINGS.p02EscapeDuration -- 249
-	if mode == "p01" or mode == "sequence" then -- 249
+	if mode == "p01" or mode == "sequence" then -- 253
 		self:enterStage("p01_wake", ____exports.PROLOGUE_TIMINGS.p01Duration) -- 254
-	elseif mode == "p02" then -- 254
+	elseif mode == "p02" then -- 255
 		self:enterStage("p02_shadow", ____exports.PROLOGUE_TIMINGS.p02ShadowDuration) -- 256
-	elseif mode == "p02_escape" then -- 256
+	elseif mode == "p02_escape" then -- 257
 		self:enterEscapeFromDoorway(false) -- 258
-	elseif mode == "p04" then -- 258
+	elseif mode == "p04" then -- 259
 		self:triggerP04(0, 0) -- 260
 	end -- 260
 end -- 236
@@ -200,17 +200,17 @@ function PrologueIntroPlugin.prototype.seekRehearsal(self, stage, seconds) -- 27
 	local t = math.max(0, seconds) -- 271
 	self.rehearsalActive = true -- 272
 	self.rehearsalSequence = false -- 273
-	if stage == "p01_wake" then -- 273
+	if stage == "p01_wake" then -- 274
 		self:enterStage("p01_wake", ____exports.PROLOGUE_TIMINGS.p01Duration) -- 275
 		self.stageElapsed = math.min(____exports.PROLOGUE_TIMINGS.p01Duration, t) -- 276
 		return -- 277
 	end -- 277
-	if stage == "p02_shadow" then -- 277
+	if stage == "p02_shadow" then -- 279
 		self:enterStage("p02_shadow", ____exports.PROLOGUE_TIMINGS.p02ShadowDuration) -- 280
 		self.stageElapsed = math.min(____exports.PROLOGUE_TIMINGS.p02ShadowDuration, t) -- 281
 		return -- 282
 	end -- 282
-	if stage == "p02_escape" then -- 282
+	if stage == "p02_escape" then -- 284
 		self:enterEscapeFromDoorway(false) -- 285
 		local clamped = math.min(self.escapeDuration, t) -- 286
 		self.stageElapsed = clamped -- 287
@@ -220,14 +220,14 @@ function PrologueIntroPlugin.prototype.seekRehearsal(self, stage, seconds) -- 27
 		self.vignetteAlpha = clamp01(0.14 + u * 0.56) -- 292
 		return -- 293
 	end -- 293
-	if stage == "p02_hidden" then -- 293
+	if stage == "p02_hidden" then -- 295
 		self:enterHiddenCabinet() -- 296
 		self.stageElapsed = math.min(____exports.PROLOGUE_TIMINGS.p02HiddenLinger, t) -- 297
 		local fadeK = clamp01(1 - self.stageElapsed / ____exports.PROLOGUE_TIMINGS.p02HiddenFadeOut) -- 298
 		self.vignetteAlpha = self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02HiddenFadeOut and 0 or self.hiddenStartVignette * fadeK -- 299
 		return -- 302
 	end -- 302
-	if stage == "p04_flash" then -- 302
+	if stage == "p04_flash" then -- 304
 		self.stage = "idle" -- 305
 		self:triggerP04(220, 0) -- 306
 		self.p04Elapsed = math.min(____exports.PROLOGUE_TIMINGS.p04FlashDuration, t) -- 307
@@ -237,7 +237,7 @@ function PrologueIntroPlugin.prototype.seekRehearsal(self, stage, seconds) -- 27
 	self:clearTransientState(false) -- 311
 end -- 270
 function PrologueIntroPlugin.prototype.triggerCabinetEnter(self) -- 315
-	if self.stage == "p02_escape" or self.stage == "p02_shadow" then -- 315
+	if self.stage == "p02_escape" or self.stage == "p02_shadow" then -- 316
 		self:enterHiddenCabinet() -- 317
 	end -- 317
 end -- 315
@@ -273,7 +273,7 @@ function PrologueIntroPlugin.prototype.enterStage(self, next, duration) -- 353
 	self.stage = next -- 354
 	self.stageElapsed = 0 -- 355
 	self.stageDuration = duration -- 356
-	if next ~= "p02_escape" and next ~= "p02_hidden" then -- 356
+	if next ~= "p02_escape" and next ~= "p02_hidden" then -- 357
 		self.vignetteAlpha = 0 -- 358
 		self.heartbeatHz = 0 -- 359
 		self.heartbeatPulse = 0 -- 360
@@ -293,7 +293,7 @@ function PrologueIntroPlugin.prototype.enterEscapeFromDoorway(self, isRetry) -- 
 	self.heartbeatPhase = 0 -- 376
 	self.heartbeatBeatCount = 0 -- 377
 	self.heartbeatPulse = 0 -- 378
-	if isRetry then -- 378
+	if isRetry then -- 379
 		self.escapeRetryCount = self.escapeRetryCount + 1 -- 380
 	end -- 380
 end -- 365
@@ -318,20 +318,20 @@ function PrologueIntroPlugin.prototype.triggerP04(self, anchorX, anchorY) -- 396
 end -- 396
 function PrologueIntroPlugin.prototype.recomputeP04Weights(self) -- 405
 	local t = self.p04Elapsed -- 406
-	if t < 0.08 then -- 406
+	if t < 0.08 then -- 407
 		self.p04FlashIntensity = clamp01(t / 0.08) -- 408
-	elseif t < 0.55 then -- 408
+	elseif t < 0.55 then -- 409
 		local k = (t - 0.08) / 0.47 -- 410
 		local flicker = 0.86 + 0.14 * math.sin(t * 46) -- 411
 		self.p04FlashIntensity = clamp01((1 - k * k) * flicker) -- 412
 	else -- 412
 		self.p04FlashIntensity = 0 -- 414
 	end -- 414
-	if t >= 0.18 then -- 414
+	if t >= 0.18 then -- 416
 		local reveal = smoothstep(0.18, 0.42, t) -- 417
 		local settle = t > 0.55 and 0.42 + 0.43 * (1 - smoothstep(0.55, 0.95, t)) or 0.85 -- 418
 		self.p04PostHintAlpha = math.max(self.p04PostHintAlpha, reveal * settle) -- 419
-		if t > 0.55 then -- 419
+		if t > 0.55 then -- 420
 			self.p04PostHintAlpha = 0.42 + 0.43 * (1 - smoothstep(0.55, 0.95, t)) -- 421
 		end -- 421
 	end -- 421
@@ -343,45 +343,45 @@ function PrologueIntroPlugin.prototype.update(self, ctx) -- 430
 	self.lastAudio = ctx.audio -- 431
 	self:syncRuntimeHook() -- 432
 	local p = ctx.p -- 433
-	if self.lastRoomKey ~= "" and self.lastRoomKey ~= p.room.key then -- 433
+	if self.lastRoomKey ~= "" and self.lastRoomKey ~= p.room.key then -- 435
 		self:onBindPlay(p, ctx.view) -- 436
 	end -- 436
-	if ctx.paused or ctx.worldDt <= 0 then -- 436
+	if ctx.paused or ctx.worldDt <= 0 then -- 440
 		return -- 441
 	end -- 441
 	local dt = ctx.worldDt -- 444
-	if not self.rehearsalActive then -- 444
+	if not self.rehearsalActive then -- 447
 		self:syncLiveBackendTriggers(ctx) -- 448
 	end -- 448
-	if self.stage == "p01_wake" then -- 448
+	if self.stage == "p01_wake" then -- 452
 		self:stepP01(ctx, dt) -- 453
-	elseif self.stage == "p02_shadow" then -- 453
+	elseif self.stage == "p02_shadow" then -- 454
 		self:stepP02Shadow(ctx, dt) -- 455
-	elseif self.stage == "p02_escape" then -- 455
+	elseif self.stage == "p02_escape" then -- 456
 		self:stepP02Escape(ctx, dt) -- 457
-	elseif self.stage == "p02_hidden" then -- 457
+	elseif self.stage == "p02_hidden" then -- 458
 		self:stepP02Hidden(ctx, dt) -- 459
 	end -- 459
-	if self.p04Active then -- 459
+	if self.p04Active then -- 463
 		self:stepP04(ctx, dt) -- 464
 	end -- 464
 end -- 430
 function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 468
 	local p = ctx.p -- 469
 	local pRec = asRecord(p) -- 470
-	if p.room.key == "prologue" then -- 470
+	if p.room.key == "prologue" or p.room.key == "city_night" then -- 473
 		local phase = p.phase -- 474
-		if phase == "prologue-wake" and self.stage ~= "p01_wake" then -- 474
+		if phase == "prologue-wake" and self.stage ~= "p01_wake" then -- 475
 			self:enterStage("p01_wake", ____exports.PROLOGUE_TIMINGS.p01Duration) -- 476
-		elseif phase == "prologue-shadow" and self.stage ~= "p02_shadow" then -- 476
+		elseif phase == "prologue-shadow" and self.stage ~= "p02_shadow" then -- 477
 			self:enterStage("p02_shadow", ____exports.PROLOGUE_TIMINGS.p02ShadowDuration) -- 478
-		elseif phase == "prologue-escape" and self.stage ~= "p02_escape" then -- 478
+		elseif phase == "prologue-escape" and self.stage ~= "p02_escape" then -- 479
 			local dur = readNum(pRec, "escapeDuration") or ____exports.PROLOGUE_TIMINGS.p02EscapeDuration -- 480
 			self.escapeDuration = math.max(0.5, dur) -- 481
 			self:enterEscapeFromDoorway(false) -- 482
-		elseif phase == "prologue-hide" and self.stage ~= "p02_hidden" then -- 482
+		elseif phase == "prologue-hide" and self.stage ~= "p02_hidden" then -- 483
 			self:enterHiddenCabinet() -- 484
-		elseif (phase == "prologue-wait" or phase == "prologue-give" or phase == "prologue-follow") and (self.stage == "p01_wake" or self.stage == "p02_shadow" or self.stage == "p02_escape" or self.stage == "p02_hidden") then -- 484
+		elseif (phase == "prologue-wait" or phase == "prologue-give" or phase == "prologue-follow" or phase == "city-explore") and (self.stage == "p01_wake" or self.stage == "p02_shadow" or self.stage == "p02_escape" or self.stage == "p02_hidden") then -- 486
 			self.stage = "idle" -- 492
 			self.vignetteAlpha = 0 -- 493
 			self.heartbeatHz = 0 -- 494
@@ -394,10 +394,10 @@ function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 468
 		while i < #ctx.events.rawEvents do -- 501
 			local ev = ctx.events.rawEvents[i + 1] -- 502
 			local ename = ev.name -- 503
-			if ename == "prologueBeat" and ev.data.beat == "escapeRetry" and self.stage == "p02_escape" then -- 503
+			if ename == "prologueBeat" and ev.data.beat == "escapeRetry" and self.stage == "p02_escape" then -- 504
 				self:retryEscape() -- 505
-			elseif ename == "p04WallFlash" or ename == "wallPeekFlash" then -- 505
-				if not self.p04TriggeredOnce and p.run.story.segments.p04_wall_flash ~= true then -- 505
+			elseif ename == "p04WallFlash" or ename == "wallPeekFlash" then -- 506
+				if not self.p04TriggeredOnce and p.run.story.segments.p04_wall_flash ~= true then -- 507
 					p.run.story.segments.p04_wall_flash = true -- 508
 					self:triggerP04(p.player.x, p.player.y) -- 509
 				end -- 509
@@ -405,11 +405,11 @@ function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 468
 			i = i + 1 -- 501
 		end -- 501
 	end -- 501
-	if not self.p04TriggeredOnce and p.run.story.segments.p04_wall_flash ~= true and not p.childMode and p.player.alive and p.partner.alive then -- 501
-		local inPrologueCourtyard = p.room.key == "prologue" and p.phase == "prologue-follow" and p.player.x >= p.ox + 470 and p.player.x <= p.ox + 635 -- 516
+	if not self.p04TriggeredOnce and p.run.story.segments.p04_wall_flash ~= true and not p.childMode and p.player.alive and p.partner.alive then -- 515
+		local inPrologueCourtyard = (p.room.key == "prologue" or p.room.key == "city_night") and (p.phase == "prologue-follow" or p.phase == "city-explore") and p.player.x >= p.ox + 470 and p.player.x <= p.ox + 720 -- 516
 		local inStreetWallRoot = p.room.key == "street" and p.player.x >= p.ox + 115 and p.player.x <= p.ox + 265 and self:hasAliveEnemy(p) -- 519
 		local inS1WellRoot = p.room.key == "s1-crossroad" and p.player.x >= p.ox + 185 and p.player.x <= p.ox + 320 -- 522
-		if inPrologueCourtyard or inStreetWallRoot or inS1WellRoot then -- 522
+		if inPrologueCourtyard or inStreetWallRoot or inS1WellRoot then -- 524
 			p.run.story.segments.p04_wall_flash = true -- 525
 			self:triggerP04(p.player.x, p.player.y) -- 526
 		end -- 526
@@ -420,7 +420,7 @@ function PrologueIntroPlugin.prototype.hasAliveEnemy(self, p) -- 531
 	do -- 532
 		i = 0 -- 533
 		while i < #p.enemies do -- 533
-			if p.enemies[i + 1].alive then -- 533
+			if p.enemies[i + 1].alive then -- 534
 				return true -- 535
 			end -- 535
 			i = i + 1 -- 533
@@ -431,7 +431,7 @@ end -- 531
 function PrologueIntroPlugin.prototype.stepP01(self, ctx, dt) -- 541
 	self.stageElapsed = self.stageElapsed + dt -- 542
 	local tick = ctx.p.ticks -- 543
-	if not self.fireLoopActive then -- 543
+	if not self.fireLoopActive then -- 545
 		self.fireLoopActive = true -- 546
 		ctx.audio:playLoop( -- 547
 			"fe03_night_fire", -- 547
@@ -441,7 +441,7 @@ function PrologueIntroPlugin.prototype.stepP01(self, ctx, dt) -- 541
 			tick -- 547
 		) -- 547
 	end -- 547
-	if self.stageElapsed >= 0.12 then -- 547
+	if self.stageElapsed >= 0.12 then -- 549
 		ctx.audio:playOnce( -- 550
 			self:cueKey("p01_father_call"), -- 551
 			"voice", -- 552
@@ -451,7 +451,7 @@ function PrologueIntroPlugin.prototype.stepP01(self, ctx, dt) -- 541
 			tick -- 556
 		) -- 556
 	end -- 556
-	if self.stageElapsed >= 1.9 then -- 556
+	if self.stageElapsed >= 1.9 then -- 559
 		ctx.audio:playOnce( -- 560
 			self:cueKey("p01_bed_press"), -- 561
 			"sfx", -- 562
@@ -461,10 +461,10 @@ function PrologueIntroPlugin.prototype.stepP01(self, ctx, dt) -- 541
 			tick -- 566
 		) -- 566
 	end -- 566
-	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p01Duration then -- 566
-		if self.rehearsalSequence then -- 566
+	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p01Duration then -- 570
+		if self.rehearsalSequence then -- 571
 			self:enterStage("p02_shadow", ____exports.PROLOGUE_TIMINGS.p02ShadowDuration) -- 572
-		elseif self.rehearsalActive then -- 572
+		elseif self.rehearsalActive then -- 573
 			self.stageElapsed = ____exports.PROLOGUE_TIMINGS.p01Duration -- 574
 			self.stage = "idle" -- 575
 		else -- 575
@@ -475,7 +475,7 @@ end -- 541
 function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 583
 	self.stageElapsed = self.stageElapsed + dt -- 584
 	local tick = ctx.p.ticks -- 585
-	if self.stageElapsed >= 0.08 then -- 585
+	if self.stageElapsed >= 0.08 then -- 587
 		ctx.audio:playOnce( -- 588
 			self:cueKey("p02_door_commotion"), -- 589
 			"ambience", -- 590
@@ -485,7 +485,7 @@ function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 583
 			tick -- 594
 		) -- 594
 	end -- 594
-	if self.stageElapsed >= 0.65 then -- 594
+	if self.stageElapsed >= 0.65 then -- 597
 		ctx.audio:playOnce( -- 598
 			self:cueKey("p02_shadow_strike"), -- 599
 			"sfx", -- 600
@@ -495,7 +495,7 @@ function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 583
 			tick -- 604
 		) -- 604
 	end -- 604
-	if self.stageElapsed >= 1.02 then -- 604
+	if self.stageElapsed >= 1.02 then -- 607
 		ctx.audio:playOnce( -- 608
 			self:cueKey("p02_bowl_roll"), -- 609
 			"sfx", -- 610
@@ -505,7 +505,7 @@ function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 583
 			tick -- 614
 		) -- 614
 	end -- 614
-	if self.stageElapsed >= 1.85 then -- 614
+	if self.stageElapsed >= 1.85 then -- 617
 		ctx.audio:playOnce( -- 618
 			self:cueKey("p02_bowl_hit"), -- 619
 			"sfx", -- 620
@@ -515,8 +515,8 @@ function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 583
 			tick -- 624
 		) -- 624
 	end -- 624
-	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02ShadowDuration then -- 624
-		if self.rehearsalActive then -- 624
+	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02ShadowDuration then -- 628
+		if self.rehearsalActive then -- 629
 			self:enterEscapeFromDoorway(false) -- 631
 		else -- 631
 			self.stageElapsed = ____exports.PROLOGUE_TIMINGS.p02ShadowDuration -- 634
@@ -527,21 +527,21 @@ function PrologueIntroPlugin.prototype.stepP02Escape(self, ctx, dt) -- 639
 	self.stageElapsed = self.stageElapsed + dt -- 640
 	local pRec = asRecord(ctx.p) -- 643
 	local liveRemain = readNum(pRec, "escapeRemaining") -- 644
-	if not self.rehearsalActive and liveRemain ~= nil then -- 644
+	if not self.rehearsalActive and liveRemain ~= nil then -- 645
 		self.escapeRemaining = math.max(0, liveRemain) -- 646
 	else -- 646
 		self.escapeRemaining = math.max(0, self.escapeRemaining - dt) -- 648
 	end -- 648
-	if self.rehearsalActive then -- 648
-		if ctx.input.moveX ~= 0 then -- 648
+	if self.rehearsalActive then -- 652
+		if ctx.input.moveX ~= 0 then -- 653
 			self.escapePlayerX = clamp01(self.escapePlayerX + ctx.input.moveX * dt * 0.34) -- 654
 		end -- 654
-		if self.escapePlayerX >= 0.85 and ctx.input.interact.pressed or self.escapePlayerX >= 0.98 then -- 654
+		if self.escapePlayerX >= 0.85 and ctx.input.interact.pressed or self.escapePlayerX >= 0.98 then -- 656
 			self:enterHiddenCabinet() -- 657
 			return -- 658
 		end -- 658
 	end -- 658
-	if self.escapeRemaining <= 0 and (self.rehearsalActive or liveRemain == nil) then -- 658
+	if self.escapeRemaining <= 0 and (self.rehearsalActive or liveRemain == nil) then -- 663
 		self:retryEscape() -- 664
 		return -- 665
 	end -- 665
@@ -550,7 +550,7 @@ function PrologueIntroPlugin.prototype.stepP02Escape(self, ctx, dt) -- 639
 	local prevCycle = math.floor(self.heartbeatPhase) -- 672
 	self.heartbeatPhase = self.heartbeatPhase + dt * self.heartbeatHz -- 673
 	local currCycle = math.floor(self.heartbeatPhase) -- 674
-	if currCycle > prevCycle then -- 674
+	if currCycle > prevCycle then -- 675
 		self.heartbeatBeatCount = self.heartbeatBeatCount + 1 -- 676
 		self.heartbeatPulse = 1 -- 677
 		ctx.audio:playOnce( -- 678
@@ -563,7 +563,7 @@ function PrologueIntroPlugin.prototype.stepP02Escape(self, ctx, dt) -- 639
 		) -- 684
 	else -- 684
 		local frac = self.heartbeatPhase - currCycle -- 688
-		if frac >= 0.2 and frac <= 0.28 then -- 688
+		if frac >= 0.2 and frac <= 0.28 then -- 689
 			self.heartbeatPulse = math.max(self.heartbeatPulse, 0.56) -- 690
 		end -- 690
 		self.heartbeatPulse = math.max(0, self.heartbeatPulse - dt * 3.8) -- 692
@@ -581,14 +581,14 @@ function PrologueIntroPlugin.prototype.stepP02Hidden(self, ctx, dt) -- 699
 		"prologue:p02_cabinet_shut", -- 708
 		tick -- 709
 	) -- 709
-	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02HiddenFadeOut then -- 709
+	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02HiddenFadeOut then -- 713
 		self.vignetteAlpha = 0 -- 714
 	else -- 714
 		self.vignetteAlpha = self.hiddenStartVignette * (1 - self.stageElapsed / ____exports.PROLOGUE_TIMINGS.p02HiddenFadeOut) -- 716
 	end -- 716
 	self.heartbeatHz = 0 -- 719
 	self.heartbeatPulse = 0 -- 720
-	if self.stageElapsed >= 0.3 then -- 720
+	if self.stageElapsed >= 0.3 then -- 723
 		ctx.audio:playOnce( -- 724
 			self:cueKey("p02_footsteps_fade"), -- 725
 			"sfx", -- 726
@@ -598,13 +598,13 @@ function PrologueIntroPlugin.prototype.stepP02Hidden(self, ctx, dt) -- 699
 			tick -- 730
 		) -- 730
 	end -- 730
-	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02HiddenLinger then -- 730
+	if self.stageElapsed >= ____exports.PROLOGUE_TIMINGS.p02HiddenLinger then -- 734
 		self.stageElapsed = ____exports.PROLOGUE_TIMINGS.p02HiddenLinger -- 735
 		self.vignetteAlpha = 0 -- 736
 	end -- 736
 end -- 699
 function PrologueIntroPlugin.prototype.stepP04(self, ctx, dt) -- 740
-	if self.p04Elapsed == 0 then -- 740
+	if self.p04Elapsed == 0 then -- 741
 		ctx.audio:playOnce( -- 742
 			self:cueKey("p04_gunflash"), -- 743
 			"sfx", -- 744
@@ -616,7 +616,7 @@ function PrologueIntroPlugin.prototype.stepP04(self, ctx, dt) -- 740
 	end -- 748
 	self.p04Elapsed = self.p04Elapsed + dt -- 751
 	self:recomputeP04Weights() -- 752
-	if self.p04Elapsed >= ____exports.PROLOGUE_TIMINGS.p04FlashDuration then -- 752
+	if self.p04Elapsed >= ____exports.PROLOGUE_TIMINGS.p04FlashDuration then -- 753
 		self.p04Elapsed = ____exports.PROLOGUE_TIMINGS.p04FlashDuration -- 754
 		self.p04FlashIntensity = 0 -- 755
 		self.p04Active = false -- 756
@@ -624,7 +624,7 @@ function PrologueIntroPlugin.prototype.stepP04(self, ctx, dt) -- 740
 	end -- 758
 end -- 740
 function PrologueIntroPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, worldArt, ctx) -- 763
-	if self.stage == "p02_escape" and not self.rehearsalActive and ctx.p.room.key == "prologue" then -- 763
+	if self.stage == "p02_escape" and not self.rehearsalActive and (ctx.p.room.key == "prologue" or ctx.p.room.key == "city_night") then -- 769
 		local cam = ctx.cam -- 770
 		local cabX = cam:sx(ctx.p.ox + PROLOGUE_CABINET_X + 18) -- 771
 		local cabY = cam:sy(0, 0) -- 772
@@ -663,13 +663,13 @@ function PrologueIntroPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, w
 			) -- 790
 		) -- 790
 	end -- 790
-	if not self.p04Active and self.p04PostHintAlpha <= 0.01 then -- 790
+	if not self.p04Active and self.p04PostHintAlpha <= 0.01 then -- 793
 		return -- 794
 	end -- 794
 	self:drawP04WorldAction(fgDraw, fgGlow, worldArt, ctx) -- 796
 end -- 763
 function PrologueIntroPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 800
-	if self.stage == "p01_wake" then -- 800
+	if self.stage == "p01_wake" then -- 807
 		self:drawP01Wake( -- 808
 			uiDraw, -- 808
 			uiInkDraw, -- 808
@@ -679,7 +679,7 @@ function PrologueIntroPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDr
 		) -- 808
 		return true -- 809
 	end -- 809
-	if self.stage == "p02_shadow" then -- 809
+	if self.stage == "p02_shadow" then -- 811
 		self:drawP02ShadowAndBowl( -- 812
 			uiDraw, -- 812
 			uiInkDraw, -- 812
@@ -689,11 +689,11 @@ function PrologueIntroPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDr
 		) -- 812
 		return true -- 813
 	end -- 813
-	if self.stage == "p02_escape" then -- 813
+	if self.stage == "p02_escape" then -- 815
 		self:drawP02EscapeVignette(uiDraw, uiInkDraw, uiGlow, ctx) -- 816
 		return true -- 818
 	end -- 818
-	if self.stage == "p02_hidden" then -- 818
+	if self.stage == "p02_hidden" then -- 820
 		self:drawP02HiddenCabinet( -- 821
 			uiDraw, -- 821
 			uiInkDraw, -- 821
@@ -719,7 +719,7 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 	local sitPan = smoothstep(2.65, 3.85, t) -- 847
 	local handPress = smoothstep(1.75, 2.35, t) * (1 - smoothstep(3.15, 3.85, t) * 0.65) -- 848
 	local fadeOut = 1 - smoothstep(3.72, 4, t) -- 849
-	if eyeOpen > 0.01 then -- 849
+	if eyeOpen > 0.01 then -- 851
 		local panX = -sitPan * w * 0.16 -- 852
 		local sitLiftY = sitPan * h * 0.06 -- 853
 		local fireFlicker = 0.84 + 0.16 * math.sin(t * 9.5) * math.cos(t * 5.2) -- 854
@@ -782,7 +782,7 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 					42, -- 897
 					36, -- 897
 					math.floor(48 * eyeOpen * fadeOut + 0.5) -- 897
-				) or Color( -- 897
+				) or Color( -- 898
 					24, -- 898
 					20, -- 898
 					22, -- 898
@@ -801,7 +801,7 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 			end -- 893
 		end -- 893
 		local doorVis = smoothstep(2.25, 3.2, t) -- 903
-		if doorVis > 0.01 then -- 903
+		if doorVis > 0.01 then -- 904
 			local doorX = w * 0.84 + panX * 0.95 -- 905
 			local crackW = 14 + sitPan * 18 -- 906
 			local doorBot = h * 0.14 - sitLiftY * 0.4 -- 907
@@ -923,14 +923,14 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 				math.floor(140 * eyeOpen * fadeOut + 0.5) -- 964
 			) -- 964
 		) -- 964
-		if handPress > 0.02 then -- 964
+		if handPress > 0.02 then -- 968
 			local hx = dipX -- 969
 			local hy = bedTopY - pressDepth + 12 -- 970
 			local handOp = handPress * fadeOut -- 971
 			local warmR = math.floor(218 + 26 * fireFlicker + 0.5) -- 972
 			local warmG = math.floor(192 + 18 * fireFlicker + 0.5) -- 973
 			local warmB = math.floor(172 + 10 * fireFlicker + 0.5) -- 974
-			if not uiArt:tryPlacePath( -- 974
+			if not uiArt:tryPlacePath( -- 975
 				"assets/art/cutscene_story_parts.clip|prologue_father_hand", -- 976
 				"p01_father_hand", -- 977
 				hx + 18, -- 978
@@ -971,7 +971,7 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 		end -- 1005
 	end -- 1005
 	local lidH = h * 0.52 * (1 - eyeOpen) -- 1011
-	if lidH > 1 then -- 1011
+	if lidH > 1 then -- 1012
 		ctx.uiMask:drawRect( -- 1013
 			Rect(0, h - lidH, w, lidH), -- 1013
 			Color(5, 6, 9, 255) -- 1013
@@ -1000,9 +1000,9 @@ function PrologueIntroPlugin.prototype.drawP01Wake(self, uiDraw, uiInkDraw, uiAr
 			Color(5, 6, 9, 0) -- 1017
 		) -- 1017
 	end -- 1017
-	if self.rehearsalActive then -- 1017
+	if self.rehearsalActive then -- 1021
 		local callAlpha = smoothstep(0.1, 0.32, t) * (1 - smoothstep(1.05, 1.55, t)) -- 1022
-		if callAlpha > 0.02 then -- 1022
+		if callAlpha > 0.02 then -- 1023
 			drawSilkVeil( -- 1024
 				uiDraw, -- 1024
 				uiArt, -- 1024
@@ -1145,7 +1145,7 @@ function PrologueIntroPlugin.prototype.drawP02ShadowAndBowl(self, uiDraw, uiInkD
 		21, -- 1110
 		Color(11, 10, 14, 202) -- 1110
 	) -- 1110
-	if cutProg > 0.01 then -- 1110
+	if cutProg > 0.01 then -- 1113
 		local sx = w * (0.02 + cutProg * 0.46) -- 1114
 		uiInkDraw:drawPolygon( -- 1115
 			{ -- 1115
@@ -1190,7 +1190,7 @@ function PrologueIntroPlugin.prototype.drawP02ShadowAndBowl(self, uiDraw, uiInkD
 		Color(156, 128, 96, 200) -- 1132
 	) -- 1132
 	local rollK = smoothstep(0.98, 1.85, t) -- 1135
-	if t >= 0.96 then -- 1135
+	if t >= 0.96 then -- 1136
 		local startX = w * 0.14 -- 1137
 		local stopX = threshX - 22 -- 1138
 		local bx = startX + (stopX - startX) * rollK -- 1139
@@ -1202,7 +1202,7 @@ function PrologueIntroPlugin.prototype.drawP02ShadowAndBowl(self, uiDraw, uiInkD
 			5.2, -- 1143
 			Color(6, 6, 10, 175) -- 1143
 		) -- 1143
-		if not uiArt:tryPlacePath( -- 1143
+		if not uiArt:tryPlacePath( -- 1144
 			"assets/art/cutscene_story_parts.clip|prologue_bowl_roll", -- 1145
 			"p02_rolling_bowl", -- 1146
 			bx, -- 1147
@@ -1223,9 +1223,9 @@ function PrologueIntroPlugin.prototype.drawP02ShadowAndBowl(self, uiDraw, uiInkD
 				Color(168, 164, 152, 245) -- 1159
 			) -- 1159
 		end -- 1159
-		if t >= 1.84 then -- 1159
+		if t >= 1.84 then -- 1161
 			local impact = 1 - smoothstep(1.84, 2, t) -- 1162
-			if impact > 0.02 then -- 1162
+			if impact > 0.02 then -- 1163
 				uiInkDraw:drawSegment( -- 1164
 					Vec2(threshX - 2, floorY + 8), -- 1165
 					Vec2(threshX - 14 - (1 - impact) * 12, floorY + 18 + (1 - impact) * 8), -- 1166
@@ -1241,7 +1241,7 @@ function PrologueIntroPlugin.prototype.drawP02ShadowAndBowl(self, uiDraw, uiInkD
 		end -- 1168
 	end -- 1168
 	local wobble = math.sin(t * 11) * 4 -- 1175
-	if not uiArt:tryPlacePath( -- 1175
+	if not uiArt:tryPlacePath( -- 1176
 		"assets/art/cutscene_well_museum.clip|prologue_cabinet_doors", -- 1177
 		"p02_shadow_cabinet_edge", -- 1178
 		w + 22 + wobble * 0.4, -- 1179
@@ -1277,7 +1277,7 @@ function PrologueIntroPlugin.prototype.drawP02EscapeVignette(self, uiDraw, uiInk
 	local w = ctx.uiW -- 1208
 	local h = ctx.uiH -- 1209
 	local a = clamp01(self.vignetteAlpha) -- 1210
-	if a > 0.005 then -- 1210
+	if a > 0.005 then -- 1212
 		local edgeX = w * (0.09 + 0.06 * a) -- 1213
 		local edgeY = h * (0.11 + 0.07 * a) -- 1214
 		local peakA = math.floor(168 * a + 0.5) -- 1215
@@ -1321,7 +1321,7 @@ function PrologueIntroPlugin.prototype.drawP02EscapeVignette(self, uiDraw, uiInk
 			cZero, -- 1224
 			cEdge -- 1224
 		) -- 1224
-		if self.heartbeatPulse > 0.02 then -- 1224
+		if self.heartbeatPulse > 0.02 then -- 1227
 			local pa = math.floor(62 * self.heartbeatPulse * a + 0.5) -- 1228
 			local cPulse = Color(rouge.r, rouge.g, rouge.b, pa) -- 1229
 			local cPulseZero = Color(rouge.r, rouge.g, rouge.b, 0) -- 1230
@@ -1345,7 +1345,7 @@ function PrologueIntroPlugin.prototype.drawP02EscapeVignette(self, uiDraw, uiInk
 			) -- 1232
 		end -- 1232
 	end -- 1232
-	if self.rehearsalActive then -- 1232
+	if self.rehearsalActive then -- 1237
 		local groundY = h * 0.24 -- 1238
 		local doorX = w * 0.14 -- 1239
 		local cabX = w * 0.8 -- 1240
@@ -1372,7 +1372,7 @@ function PrologueIntroPlugin.prototype.drawP02EscapeVignette(self, uiDraw, uiInk
 			2.2, -- 1249
 			Color(176, 144, 106, 210) -- 1249
 		) -- 1249
-		if not ctx.uiArt:tryPlaceRun( -- 1249
+		if not ctx.uiArt:tryPlaceRun( -- 1251
 			"child", -- 1251
 			"p02_escape_child", -- 1251
 			childX, -- 1251
@@ -1412,7 +1412,7 @@ function PrologueIntroPlugin.prototype.drawP02HiddenCabinet(self, uiDraw, uiInkD
 			layer = 3 -- 1290
 		} -- 1290
 	) -- 1290
-	if not placedDoors then -- 1290
+	if not placedDoors then -- 1293
 		local slitW = w * (0.28 - 0.21 * closeK) -- 1294
 		local leftW = (w - slitW) * 0.5 -- 1295
 		uiDraw:drawRect( -- 1296
@@ -1457,7 +1457,7 @@ function PrologueIntroPlugin.prototype.drawP02HiddenCabinet(self, uiDraw, uiInkD
 		) -- 1304
 	end -- 1304
 	local footFade = 1 - smoothstep(0.3, 0.8, t) -- 1308
-	if footFade > 0.02 then -- 1308
+	if footFade > 0.02 then -- 1309
 		local shadowX = w * 0.5 + (1 - footFade) * 38 -- 1310
 		fillRadialGlow( -- 1311
 			uiGlow, -- 1312
@@ -1475,7 +1475,7 @@ function PrologueIntroPlugin.prototype.drawP02HiddenCabinet(self, uiDraw, uiInkD
 			12 -- 1319
 		) -- 1319
 	end -- 1319
-	if self.vignetteAlpha > 0.005 then -- 1319
+	if self.vignetteAlpha > 0.005 then -- 1324
 		local a = math.floor(140 * self.vignetteAlpha + 0.5) -- 1325
 		local edge = w * 0.08 -- 1326
 		fillHGradRect( -- 1327
@@ -1511,7 +1511,7 @@ function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, 
 	local xX = cam:sx(xiao.x) -- 1350
 	local xY = cam:sy(xiao.y, xiao.depth) -- 1351
 	local xH = cam:len(xiao.h) -- 1352
-	if flash > 0.01 then -- 1352
+	if flash > 0.01 then -- 1355
 		fillGradQuad( -- 1357
 			fgGlow, -- 1358
 			cam.viewW, -- 1359
@@ -1583,7 +1583,7 @@ function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, 
 			shCol -- 1382
 		) -- 1382
 		local shieldK = smoothstep(0.1, 0.24, self.p04Elapsed) * (1 - smoothstep(0.5, 0.78, self.p04Elapsed)) -- 1385
-		if shieldK > 0.02 then -- 1385
+		if shieldK > 0.02 then -- 1386
 			local armX = zX + cam:len(10) -- 1387
 			local armY = zY + zH * 0.66 -- 1388
 			local cuffW = cam:len(13) -- 1389
@@ -1640,7 +1640,7 @@ function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, 
 			) -- 1411
 		end -- 1411
 	end -- 1411
-	if hintAlpha > 0.02 then -- 1411
+	if hintAlpha > 0.02 then -- 1417
 		local baseWx = self.p04AnchorWorldX > 0 and self.p04AnchorWorldX or zhou.x -- 1418
 		local hintBaseX = cam:sx(baseWx + 74) -- 1419
 		local groundY = cam:sy(0, 0) -- 1420
@@ -1668,7 +1668,7 @@ function PrologueIntroPlugin.prototype.drawP04WorldAction(self, fgDraw, fgGlow, 
 				layer = 4200 -- 1443
 			} -- 1443
 		) -- 1443
-		if not placedBoard then -- 1443
+		if not placedBoard then -- 1446
 			local boardY = groundY + cam:len(34) -- 1447
 			fgDraw:drawRect( -- 1448
 				Rect( -- 1449

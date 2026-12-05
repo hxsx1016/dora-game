@@ -227,7 +227,7 @@ function SoundscapeDirector.prototype.updatePlay(self, dt, p, view, audio) -- 14
 	self:syncPlayBgm(p, view, audio) -- 161
 	self:syncPlayAmbience(dt, p, view, audio) -- 164
 	local inArch = p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 8 and p.player.x <= p.room.arch.x1 + 8 and p.player.y <= p.room.arch.y + p.room.arch.h -- 167
-	local inCabinet = p.room.key == "prologue" and (p.phase == "prologue-wait" or p.phase == "prologue-hide") -- 171
+	local inCabinet = (p.room.key == "prologue" or p.room.key == "city_night") and (p.phase == "prologue-wait" or p.phase == "prologue-hide") -- 171
 	local inDitch = p.room.key == "village" and p.player.crouch and p.player.x >= p.ox + 540 -- 172
 	audio:setSpaceMuffled(inArch or inCabinet or inDitch) -- 173
 	self:syncFoley(dt, p, view, audio) -- 176
@@ -244,367 +244,429 @@ function SoundscapeDirector.prototype.syncPlayBgm(self, p, view, audio) -- 179
 		else -- 188
 			desired = BGM_CATALOG.museum -- 190
 		end -- 190
-	elseif key == "prologue" then -- 192
+	elseif key == "city_night" then -- 192
 		if phase == "prologue-wake" or phase == "prologue-shadow" or phase == "prologue-escape" or phase == "prologue-hide" then -- 193
 			desired = nil -- 194
-		else -- 194
+		elseif (string.find(phase, "prologue-", nil, true) or 0) - 1 == 0 then -- 195
 			desired = BGM_CATALOG.prologue -- 196
-		end -- 196
-	elseif key == "street" or key == "s1-crossroad" or key == "s2-drygoods" or key == "s3-archway" then -- 198
-		desired = BGM_CATALOG.street -- 199
-	elseif key == "checkpoint" or key == "c1-yard" or key == "c2-granary" then -- 200
-		desired = BGM_CATALOG.checkpoint -- 201
-	elseif key == "gate" then -- 202
-		if phase == "gate-hold" then -- 203
-			desired = BGM_CATALOG.gate_siege -- 204
-		elseif phase == "gate-idle" then -- 205
-			desired = BGM_CATALOG.checkpoint -- 206
-			manualDuck = 0.65 -- 207
-		elseif phase == "gate-send" or phase == "gate-farewell" then -- 208
-			desired = nil -- 209
-		elseif phase == "gate-count" then -- 210
-			desired = BGM_CATALOG.gate_count -- 211
-			if view.countNumber >= 18 then -- 212
-				manualDuck = 0 -- 213
-			elseif view.countNumber >= 15 then -- 214
-				manualDuck = 0.35 -- 215
-			end -- 215
-		elseif phase == "gate-hand" or view.storyRoute == "soldier" and view.gateReunion.completed then -- 217
-			desired = BGM_CATALOG.reunion -- 218
-		elseif phase == "gate-walk" then -- 219
-			desired = view.storyRoute == "soldier" and BGM_CATALOG.reunion or BGM_CATALOG.child_lone -- 220
-		else -- 220
-			desired = BGM_CATALOG.gate_count -- 222
-			manualDuck = 0.35 -- 223
-		end -- 223
-	elseif key == "gatepath" then -- 225
-		desired = BGM_CATALOG.reunion -- 226
-	elseif key == "escort3" then -- 227
-		desired = BGM_CATALOG.escort_bench -- 228
-	elseif key == "escort1" or key == "escort2" or key == "escort4" or key == "escort5" then -- 229
-		desired = BGM_CATALOG.escort_combat -- 230
-	elseif key == "outside" or key == "village" then -- 231
-		desired = BGM_CATALOG.child_lone -- 232
-	elseif key == "forest" then -- 233
-		desired = p.player.x >= p.ox + 1140 and BGM_CATALOG.creek_dawn or BGM_CATALOG.forest_stalk -- 234
-	elseif key == "tower" then -- 235
-		local endingActive = phase == "tower-knock" or phase == "tower-given" or phase == "tower-end" -- 236
-		if endingActive then -- 237
-			desired = view.storyRoute == "soldier" and BGM_CATALOG.ending_m03 or BGM_CATALOG.ending_f03 -- 238
-		else -- 238
-			desired = BGM_CATALOG.creek_dawn -- 240
-			manualDuck = 0.72 -- 241
-		end -- 241
-	end -- 241
-	audio:setBgmManualDuck(manualDuck) -- 245
-	if desired == nil then -- 246
-		if audio:getCurrentBgmId() ~= "" then -- 247
-			audio:stopBgm(1.2) -- 248
-		end -- 248
-		return -- 250
-	end -- 250
-	local ____temp_0 -- 252
-	if desired.id == "ending_f03" or desired.id == "ending_m03" then -- 252
-		____temp_0 = self.prevPhase ~= "tower-knock" and self.prevPhase ~= "tower-given" and self.prevPhase ~= "tower-end" -- 253
-	else -- 253
-		____temp_0 = desired.id == "gate_siege" and self.prevPhase ~= "gate-hold" -- 254
-	end -- 254
-	local forceRestart = ____temp_0 -- 252
-	audio:playBgm(desired.id, desired.path, { -- 256
-		volume = desired.volume, -- 257
-		looping = desired.looping, -- 258
-		loopPoint = desired.loopPoint, -- 259
-		fadeIn = desired.fadeIn, -- 260
-		restart = forceRestart -- 261
-	}) -- 261
-end -- 179
-function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio) -- 265
-	local key = p.room.key -- 266
-	local phase = p.phase -- 267
-	if key == "prologue" and phase ~= "prologue-wake" and view.visualMode ~= "museum" then -- 270
-		audio:setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24) -- 271
-	elseif key == "street" or key == "s1-crossroad" or key == "s2-drygoods" or key == "s3-archway" then -- 272
-		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "street_fire_ember_loop.ogg", 0.34) -- 273
-	elseif key == "checkpoint" or key == "c1-yard" or key == "c2-granary" then -- 274
-		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "checkpoint_wind_chains_loop.ogg", 0.36) -- 275
-	elseif key == "gate" and (phase == "gate-idle" or phase == "gate-hold" or phase == "gate-send") then -- 276
-		local gateWounded = p.maxHp > 0 and p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp -- 277
-		local ambPath = phase == "gate-send" and gateWounded and "assets/audio/prologue/night_distant_fire.ogg" or AMB_ROOT .. "gate_siege_ambience_loop.ogg" -- 278
-		local ambVol = phase == "gate-hold" and 0.42 or (gateWounded and 0.38 or 0.28) -- 281
-		audio:setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol) -- 282
-	elseif key == "gatepath" or key == "escort1" or key == "escort2" or key == "escort4" or key == "escort5" then -- 283
-		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_mountain_night_loop.ogg", 0.34) -- 284
-	elseif key == "escort3" then -- 285
-		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_bench_lantern_loop.ogg", 0.38) -- 286
-	else -- 286
-		audio:stopSceneAmbience("scene_main_amb", 0.3) -- 288
+		elseif phase == "city-explore" then -- 197
+			desired = p.player.x >= 2740 and BGM_CATALOG.checkpoint or BGM_CATALOG.street -- 198
+		elseif phase == "gate-hold" then -- 199
+			desired = BGM_CATALOG.gate_siege -- 200
+		elseif phase == "gate-idle" then -- 201
+			desired = BGM_CATALOG.checkpoint -- 202
+			manualDuck = 0.65 -- 203
+		elseif phase == "gate-send" or phase == "gate-farewell" then -- 204
+			desired = nil -- 205
+		elseif phase == "gate-count" then -- 206
+			desired = BGM_CATALOG.gate_count -- 207
+			if view.countNumber >= 18 then -- 208
+				manualDuck = 0 -- 208
+			elseif view.countNumber >= 15 then -- 209
+				manualDuck = 0.35 -- 209
+			end -- 209
+		elseif phase == "gate-hand" or view.storyRoute == "soldier" and view.gateReunion.completed then -- 210
+			desired = BGM_CATALOG.reunion -- 211
+		elseif phase == "gate-walk" then -- 212
+			desired = view.storyRoute == "soldier" and BGM_CATALOG.reunion or BGM_CATALOG.child_lone -- 213
+		else -- 213
+			desired = BGM_CATALOG.gate_count -- 215
+			manualDuck = 0.35 -- 216
+		end -- 216
+	elseif key == "north_road" then -- 218
+		if p.player.x < 760 then -- 219
+			desired = BGM_CATALOG.reunion -- 220
+		elseif p.player.x >= 2420 and p.player.x <= 3080 then -- 221
+			desired = BGM_CATALOG.escort_bench -- 222
+		else -- 222
+			desired = BGM_CATALOG.escort_combat -- 224
+		end -- 224
+	elseif key == "prologue" then -- 226
+		if phase == "prologue-wake" or phase == "prologue-shadow" or phase == "prologue-escape" or phase == "prologue-hide" then -- 227
+			desired = nil -- 228
+		else -- 228
+			desired = BGM_CATALOG.prologue -- 230
+		end -- 230
+	elseif key == "street" or key == "s1-crossroad" or key == "s2-drygoods" or key == "s3-archway" then -- 232
+		desired = BGM_CATALOG.street -- 233
+	elseif key == "checkpoint" or key == "c1-yard" or key == "c2-granary" then -- 234
+		desired = BGM_CATALOG.checkpoint -- 235
+	elseif key == "gate" then -- 236
+		if phase == "gate-hold" then -- 237
+			desired = BGM_CATALOG.gate_siege -- 238
+		elseif phase == "gate-idle" then -- 239
+			desired = BGM_CATALOG.checkpoint -- 240
+			manualDuck = 0.65 -- 241
+		elseif phase == "gate-send" or phase == "gate-farewell" then -- 242
+			desired = nil -- 243
+		elseif phase == "gate-count" then -- 244
+			desired = BGM_CATALOG.gate_count -- 245
+			if view.countNumber >= 18 then -- 246
+				manualDuck = 0 -- 247
+			elseif view.countNumber >= 15 then -- 248
+				manualDuck = 0.35 -- 249
+			end -- 249
+		elseif phase == "gate-hand" or view.storyRoute == "soldier" and view.gateReunion.completed then -- 251
+			desired = BGM_CATALOG.reunion -- 252
+		elseif phase == "gate-walk" then -- 253
+			desired = view.storyRoute == "soldier" and BGM_CATALOG.reunion or BGM_CATALOG.child_lone -- 254
+		else -- 254
+			desired = BGM_CATALOG.gate_count -- 256
+			manualDuck = 0.35 -- 257
+		end -- 257
+	elseif key == "gatepath" then -- 259
+		desired = BGM_CATALOG.reunion -- 260
+	elseif key == "escort3" then -- 261
+		desired = BGM_CATALOG.escort_bench -- 262
+	elseif key == "escort1" or key == "escort2" or key == "escort4" or key == "escort5" then -- 263
+		desired = BGM_CATALOG.escort_combat -- 264
+	elseif key == "outside" or key == "village" then -- 265
+		desired = BGM_CATALOG.child_lone -- 266
+	elseif key == "forest" then -- 267
+		desired = p.player.x >= p.ox + 1140 and BGM_CATALOG.creek_dawn or BGM_CATALOG.forest_stalk -- 268
+	elseif key == "tower" then -- 269
+		local endingActive = phase == "tower-knock" or phase == "tower-given" or phase == "tower-end" -- 270
+		if endingActive then -- 271
+			desired = view.storyRoute == "soldier" and BGM_CATALOG.ending_m03 or BGM_CATALOG.ending_f03 -- 272
+		else -- 272
+			desired = BGM_CATALOG.creek_dawn -- 274
+			manualDuck = 0.72 -- 275
+		end -- 275
+	end -- 275
+	audio:setBgmManualDuck(manualDuck) -- 279
+	if desired == nil then -- 280
+		if audio:getCurrentBgmId() ~= "" then -- 281
+			audio:stopBgm(1.2) -- 282
+		end -- 282
+		return -- 284
+	end -- 284
+	local ____temp_0 -- 286
+	if desired.id == "ending_f03" or desired.id == "ending_m03" then -- 286
+		____temp_0 = self.prevPhase ~= "tower-knock" and self.prevPhase ~= "tower-given" and self.prevPhase ~= "tower-end" -- 287
+	else -- 287
+		____temp_0 = desired.id == "gate_siege" and self.prevPhase ~= "gate-hold" -- 288
 	end -- 288
-	if key == "gate" and phase == "gate-hold" then -- 292
-		if self.prevPhase ~= "gate-hold" then -- 293
-			audio:playFoley( -- 294
-				"gate:winch_start", -- 294
-				CMB_ROOT .. "gate_winch_start.wav", -- 294
-				0.8, -- 294
-				-0.25, -- 294
-				250 -- 294
-			) -- 294
-			self.gateTarpPlayed = false -- 295
-		end -- 295
-		local progress = clamp01(p.gateTick / 2700) -- 297
-		audio:setSceneAmbience("scene_winch_chain", "ambience", AMB_ROOT .. "gate_winch_chain_loop.ogg", 0.26 + progress * 0.16) -- 298
-		if not self.gateTarpPlayed and p.gateTick >= 720 then -- 299
-			self.gateTarpPlayed = true -- 300
-			audio:playFoley( -- 301
-				"gate:tarp_fall", -- 301
-				CMB_ROOT .. "gate_tarp_fall.wav", -- 301
-				0.72, -- 301
-				0.18, -- 301
-				500 -- 301
-			) -- 301
-		end -- 301
-	else -- 301
-		if key == "gate" and self.prevPhase == "gate-hold" and phase == "gate-send" then -- 304
-			audio:playFoley( -- 305
-				"gate:winch_lock", -- 305
-				CMB_ROOT .. "gate_winch_lock.wav", -- 305
-				0.88, -- 305
-				-0.1, -- 305
-				250 -- 305
-			) -- 305
-		end -- 305
-		audio:stopSceneAmbience("scene_winch_chain", 0.25) -- 307
-	end -- 307
-	local nearCulvert = p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 40 and p.player.x <= p.room.arch.x1 + 40 or key == "village" and p.player.x >= p.ox + 520 or key == "forest" and p.player.x >= p.ox + 830 and p.player.x <= p.ox + 1230 -- 311
-	if nearCulvert and view.visualMode ~= "museum" then -- 314
-		audio:setSceneAmbience("scene_culvert_drip", "water", AMB_ROOT .. "culvert_drip_echo_loop.ogg", 0.3) -- 315
-	else -- 315
-		audio:stopSceneAmbience("scene_culvert_drip", 0.35) -- 317
-	end -- 317
-	if key ~= "outside" and p.room.cart.bodyW > 0 and dt > 0.0001 then -- 321
-		local speed = math.abs(p.cartAxle - self.prevCartAxle) / dt -- 322
-		if speed > 4 then -- 323
-			local vol = math.min(0.46, 0.18 + speed / 64 * 0.28) -- 324
-			audio:setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.wav", vol) -- 325
-		else -- 325
-			audio:stopSceneAmbience("scene_cart_wheel", 0.12) -- 327
-		end -- 327
-	else -- 327
-		audio:stopSceneAmbience("scene_cart_wheel", 0.12) -- 330
-	end -- 330
-	self.prevCartAxle = p.cartAxle -- 332
-end -- 265
-function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 335
-	local key = p.room.key -- 336
-	local inCutscene = view.visualMode == "museum" or key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-give") or key == "gate" and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") -- 337
-	local offerCount = #p:getStoryTalentOffers() -- 343
-	if offerCount > 0 and self.prevOfferCount == 0 then -- 344
-		audio:playUi("ui:talent_appear", UI_ROOT .. "talent_appear.wav", 0.72, 0.2) -- 345
-	end -- 345
-	self.prevOfferCount = offerCount -- 347
-	if not p.craftBench.active and self.prevWeapon ~= "" and p.equippedWeapon ~= self.prevWeapon then -- 350
-		audio:playFoley( -- 351
-			"weapon:switch", -- 351
-			CMB_ROOT .. "weapon_switch_artifact.wav", -- 351
-			0.78, -- 351
-			0, -- 351
-			140 -- 351
-		) -- 351
-	end -- 351
-	self.prevWeapon = p.equippedWeapon -- 353
-	if key == "village" and p.hasBottle and not self.prevHasBottle then -- 356
-		audio:playFoley( -- 357
-			"village:bottle_pickup", -- 357
-			FOL_ROOT .. "bottle_pickup.wav", -- 357
-			0.76, -- 357
-			audio:panForWorldX(p.player.x), -- 357
-			180 -- 357
-		) -- 357
-	end -- 357
-	self.prevHasBottle = p.hasBottle -- 359
-	if dt > 0 and key == "village" and p.childMode and p.player.crouch and p.room.scavenger ~= nil then -- 362
-		local underTable = p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 363
-		local scavDist = math.abs(p.scavX - p.player.x) -- 364
-		local scavDanger = p.scavState == "chase" or p.scavState == "turn" or scavDist <= 220 -- 365
-		if underTable and scavDanger then -- 366
-			self.undertableHeartbeatCd = self.undertableHeartbeatCd - dt -- 367
-			if self.undertableHeartbeatCd <= 0 then -- 368
-				local panic = clamp01(1 - scavDist / 240) -- 369
-				audio:playFoley( -- 370
-					"village:undertable_heartbeat", -- 371
-					"assets/audio/prologue/heartbeat.wav", -- 372
-					0.32 + panic * 0.28, -- 373
-					0, -- 374
-					420 -- 375
-				) -- 375
-				self.undertableHeartbeatCd = 0.88 - panic * 0.3 -- 377
-			end -- 377
-		else -- 377
-			self.undertableHeartbeatCd = math.min(self.undertableHeartbeatCd, 0.2) -- 380
-		end -- 380
-	else -- 380
-		self.undertableHeartbeatCd = 0 -- 383
-	end -- 383
-	if dt > 0 and p.childMode and not inCutscene and (key == "outside" or key == "village" or key == "forest") then -- 387
-		local moving = math.abs(p.player.vx) > 6 or math.abs(p.player.depthSpeed) > 6 or not p.player.onGround or p.gripping or p.aimHold > 0 -- 388
-		if moving then -- 389
-			self.childIdleSec = 0 -- 390
-			self.childSelfKnockPending = -1 -- 391
-		else -- 391
-			self.childIdleSec = self.childIdleSec + dt -- 393
-			if self.childSelfKnockCd > 0 then -- 394
-				self.childSelfKnockCd = math.max(0, self.childSelfKnockCd - dt) -- 395
-			end -- 395
-			if self.childSelfKnockPending >= 0 then -- 397
-				self.childSelfKnockPending = self.childSelfKnockPending - dt -- 398
-				if self.childSelfKnockPending <= 0 then -- 399
-					self.childSelfKnockPending = -1 -- 400
-					audio:playFoley( -- 401
-						"child:self_knock_2", -- 401
-						"assets/audio/sfx/knock.wav", -- 401
-						0.22, -- 401
-						audio:panForWorldX(p.player.x), -- 401
-						120 -- 401
-					) -- 401
-				end -- 401
-			elseif self.childIdleSec >= 3.2 and self.childSelfKnockCd <= 0 then -- 403
-				audio:playFoley( -- 404
-					"child:self_knock_1", -- 404
-					"assets/audio/sfx/knock.wav", -- 404
-					0.2, -- 404
-					audio:panForWorldX(p.player.x), -- 404
-					120 -- 404
-				) -- 404
-				self.childSelfKnockPending = 0.22 -- 405
-				self.childSelfKnockCd = 9.5 -- 406
-			end -- 406
-		end -- 406
-	else -- 406
-		self.childIdleSec = 0 -- 410
-		self.childSelfKnockPending = -1 -- 411
-	end -- 411
-	self:syncLocomotionAndCombatFoley(dt, p, audio, inCutscene) -- 414
-	self.prevPhase = p.phase -- 415
-end -- 335
-function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, audio, suppressLocomotion) -- 418
-	local a = p.player -- 419
-	local pan = audio:panForWorldX(a.x) -- 420
-	if not suppressLocomotion and dt > 0 then -- 422
-		if a.rollT > 0 and self.prevRollT <= 0 then -- 424
-			audio:playFoley( -- 425
-				"foley:roll", -- 425
-				FOL_ROOT .. "soldier_roll.wav", -- 425
-				0.74, -- 425
-				pan, -- 425
-				220 -- 425
-			) -- 425
-		end -- 425
-		if not a.onGround and self.prevOnGround and a.vy > 80 then -- 429
-			local jPath = p.childMode and FOL_ROOT .. "jump_child.wav" or FOL_ROOT .. "jump_soldier.wav" -- 430
-			audio:playFoley( -- 431
-				"foley:jump", -- 431
-				jPath, -- 431
-				0.56, -- 431
-				pan, -- 431
-				160 -- 431
-			) -- 431
-		elseif a.onGround and not self.prevOnGround and self.prevVy < -60 then -- 432
-			local lPath = p.childMode and FOL_ROOT .. "land_child.wav" or FOL_ROOT .. "land_soldier.wav" -- 433
-			local impactVol = clamp01(0.36 + math.min( -- 434
-				1, -- 434
-				math.abs(self.prevVy) / 420 -- 434
-			) * 0.42) -- 434
-			audio:playFoley( -- 435
-				"foley:land", -- 435
-				lPath, -- 435
-				impactVol, -- 435
-				pan, -- 435
-				120 -- 435
-			) -- 435
-		end -- 435
-		if a.crouch and not self.prevCrouch and a.onGround then -- 439
-			audio:playFoley( -- 440
-				"foley:crouch", -- 440
-				FOL_ROOT .. "crouch_rustle.wav", -- 440
-				0.34, -- 440
-				pan, -- 440
-				180 -- 440
-			) -- 440
-		end -- 440
-		local speedX = math.abs(a.vx) -- 444
-		if a.onGround and a.rollT <= 0 and speedX > 12 then -- 445
-			self.stepAccum = self.stepAccum + speedX * dt -- 446
-			local stride = p.childMode and (a.crouch and 26 or 34) or 48 -- 447
-			if self.stepAccum >= stride then -- 448
-				self.stepAccum = self.stepAccum - stride -- 449
-				self.stepIdx = self.stepIdx + 1 -- 450
-				local stepInfo = self:pickPlayerFootstep(p, self.stepIdx) -- 451
-				audio:playFoley( -- 452
-					"foley:step", -- 452
-					stepInfo.path, -- 452
-					stepInfo.vol, -- 452
-					pan, -- 452
-					140 -- 452
-				) -- 452
-			end -- 452
-		elseif speedX <= 4 then -- 454
-			self.stepAccum = math.min(self.stepAccum, 16) -- 455
-		end -- 455
-		if p.room.key == "gatepath" and not p.childMode and p.partner.alive and math.abs(p.partner.vx) > 8 then -- 459
-			self.partnerStepAccum = self.partnerStepAccum + math.abs(p.partner.vx) * dt -- 460
-			if self.partnerStepAccum >= 32 then -- 461
-				self.partnerStepAccum = self.partnerStepAccum - 32 -- 462
-				self.partnerStepIdx = self.partnerStepIdx + 1 -- 463
-				local cPath = CHILD_STONE_STEPS[self.partnerStepIdx % #CHILD_STONE_STEPS + 1] -- 464
+	local forceRestart = ____temp_0 -- 286
+	audio:playBgm(desired.id, desired.path, { -- 290
+		volume = desired.volume, -- 291
+		looping = desired.looping, -- 292
+		loopPoint = desired.loopPoint, -- 293
+		fadeIn = desired.fadeIn, -- 294
+		restart = forceRestart -- 295
+	}) -- 295
+end -- 179
+function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio) -- 299
+	local key = p.room.key -- 300
+	local phase = p.phase -- 301
+	if key == "city_night" then -- 304
+		if phase == "prologue-wake" or view.visualMode == "museum" then -- 305
+			audio:stopSceneAmbience("scene_main_amb", 0.3) -- 306
+		elseif (string.find(phase, "prologue-", nil, true) or 0) - 1 == 0 then -- 307
+			audio:setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24) -- 308
+		elseif phase == "city-explore" then -- 309
+			if p.player.x >= 2740 then -- 310
+				audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "checkpoint_wind_chains_loop.ogg", 0.36) -- 311
+			else -- 311
+				audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "street_fire_ember_loop.ogg", 0.34) -- 313
+			end -- 313
+		elseif phase == "gate-idle" or phase == "gate-hold" or phase == "gate-send" then -- 315
+			local gateWounded = p.maxHp > 0 and p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp -- 316
+			local ambPath = phase == "gate-send" and gateWounded and "assets/audio/prologue/night_distant_fire.ogg" or AMB_ROOT .. "gate_siege_ambience_loop.ogg" -- 317
+			local ambVol = phase == "gate-hold" and 0.42 or (gateWounded and 0.38 or 0.28) -- 320
+			audio:setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol) -- 321
+		else -- 321
+			audio:stopSceneAmbience("scene_main_amb", 0.3) -- 323
+		end -- 323
+	elseif key == "north_road" then -- 325
+		if p.player.x >= 2420 and p.player.x <= 3080 then -- 326
+			audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_bench_lantern_loop.ogg", 0.38) -- 327
+		else -- 327
+			audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_mountain_night_loop.ogg", 0.34) -- 329
+		end -- 329
+	elseif key == "prologue" and phase ~= "prologue-wake" and view.visualMode ~= "museum" then -- 331
+		audio:setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24) -- 332
+	elseif key == "street" or key == "s1-crossroad" or key == "s2-drygoods" or key == "s3-archway" then -- 333
+		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "street_fire_ember_loop.ogg", 0.34) -- 334
+	elseif key == "checkpoint" or key == "c1-yard" or key == "c2-granary" then -- 335
+		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "checkpoint_wind_chains_loop.ogg", 0.36) -- 336
+	elseif key == "gate" and (phase == "gate-idle" or phase == "gate-hold" or phase == "gate-send") then -- 337
+		local gateWounded = p.maxHp > 0 and p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp -- 338
+		local ambPath = phase == "gate-send" and gateWounded and "assets/audio/prologue/night_distant_fire.ogg" or AMB_ROOT .. "gate_siege_ambience_loop.ogg" -- 339
+		local ambVol = phase == "gate-hold" and 0.42 or (gateWounded and 0.38 or 0.28) -- 342
+		audio:setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol) -- 343
+	elseif key == "gatepath" or key == "escort1" or key == "escort2" or key == "escort4" or key == "escort5" then -- 344
+		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_mountain_night_loop.ogg", 0.34) -- 345
+	elseif key == "escort3" then -- 346
+		audio:setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT .. "escort_bench_lantern_loop.ogg", 0.38) -- 347
+	else -- 347
+		audio:stopSceneAmbience("scene_main_amb", 0.3) -- 349
+	end -- 349
+	if (key == "gate" or key == "city_night") and phase == "gate-hold" then -- 353
+		if self.prevPhase ~= "gate-hold" then -- 354
+			audio:playFoley( -- 355
+				"gate:winch_start", -- 355
+				CMB_ROOT .. "gate_winch_start.wav", -- 355
+				0.8, -- 355
+				-0.25, -- 355
+				250 -- 355
+			) -- 355
+			self.gateTarpPlayed = false -- 356
+		end -- 356
+		local progress = clamp01(p.gateTick / 2700) -- 358
+		audio:setSceneAmbience("scene_winch_chain", "ambience", AMB_ROOT .. "gate_winch_chain_loop.ogg", 0.26 + progress * 0.16) -- 359
+		if not self.gateTarpPlayed and p.gateTick >= 720 then -- 360
+			self.gateTarpPlayed = true -- 361
+			audio:playFoley( -- 362
+				"gate:tarp_fall", -- 362
+				CMB_ROOT .. "gate_tarp_fall.wav", -- 362
+				0.72, -- 362
+				0.18, -- 362
+				500 -- 362
+			) -- 362
+		end -- 362
+	else -- 362
+		if (key == "gate" or key == "city_night") and self.prevPhase == "gate-hold" and phase == "gate-send" then -- 365
+			audio:playFoley( -- 366
+				"gate:winch_lock", -- 366
+				CMB_ROOT .. "gate_winch_lock.wav", -- 366
+				0.88, -- 366
+				-0.1, -- 366
+				250 -- 366
+			) -- 366
+		end -- 366
+		audio:stopSceneAmbience("scene_winch_chain", 0.25) -- 368
+	end -- 368
+	local nearCulvert = p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 40 and p.player.x <= p.room.arch.x1 + 40 or key == "village" and p.player.x >= p.ox + 520 or key == "forest" and p.player.x >= p.ox + 830 and p.player.x <= p.ox + 1230 -- 372
+	if nearCulvert and view.visualMode ~= "museum" then -- 375
+		audio:setSceneAmbience("scene_culvert_drip", "water", AMB_ROOT .. "culvert_drip_echo_loop.ogg", 0.3) -- 376
+	else -- 376
+		audio:stopSceneAmbience("scene_culvert_drip", 0.35) -- 378
+	end -- 378
+	if key ~= "outside" and p.room.cart.bodyW > 0 and dt > 0.0001 then -- 382
+		local speed = math.abs(p.cartAxle - self.prevCartAxle) / dt -- 383
+		if speed > 4 then -- 384
+			local vol = math.min(0.46, 0.18 + speed / 64 * 0.28) -- 385
+			audio:setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.wav", vol) -- 386
+		else -- 386
+			audio:stopSceneAmbience("scene_cart_wheel", 0.12) -- 388
+		end -- 388
+	else -- 388
+		audio:stopSceneAmbience("scene_cart_wheel", 0.12) -- 391
+	end -- 391
+	self.prevCartAxle = p.cartAxle -- 393
+end -- 299
+function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 396
+	local key = p.room.key -- 397
+	local inCutscene = view.visualMode == "museum" or (key == "prologue" or key == "city_night") and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-give") or (key == "gate" or key == "city_night") and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") -- 398
+	local offerCount = #p:getStoryTalentOffers() -- 404
+	if offerCount > 0 and self.prevOfferCount == 0 then -- 405
+		audio:playUi("ui:talent_appear", UI_ROOT .. "talent_appear.wav", 0.72, 0.2) -- 406
+	end -- 406
+	self.prevOfferCount = offerCount -- 408
+	if not p.craftBench.active and self.prevWeapon ~= "" and p.equippedWeapon ~= self.prevWeapon then -- 411
+		audio:playFoley( -- 412
+			"weapon:switch", -- 412
+			CMB_ROOT .. "weapon_switch_artifact.wav", -- 412
+			0.78, -- 412
+			0, -- 412
+			140 -- 412
+		) -- 412
+	end -- 412
+	self.prevWeapon = p.equippedWeapon -- 414
+	if key == "village" and p.hasBottle and not self.prevHasBottle then -- 417
+		audio:playFoley( -- 418
+			"village:bottle_pickup", -- 418
+			FOL_ROOT .. "bottle_pickup.wav", -- 418
+			0.76, -- 418
+			audio:panForWorldX(p.player.x), -- 418
+			180 -- 418
+		) -- 418
+	end -- 418
+	self.prevHasBottle = p.hasBottle -- 420
+	if dt > 0 and key == "village" and p.childMode and p.player.crouch and p.room.scavenger ~= nil then -- 423
+		local underTable = p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 424
+		local scavDist = math.abs(p.scavX - p.player.x) -- 425
+		local scavDanger = p.scavState == "chase" or p.scavState == "turn" or scavDist <= 220 -- 426
+		if underTable and scavDanger then -- 427
+			self.undertableHeartbeatCd = self.undertableHeartbeatCd - dt -- 428
+			if self.undertableHeartbeatCd <= 0 then -- 429
+				local panic = clamp01(1 - scavDist / 240) -- 430
+				audio:playFoley( -- 431
+					"village:undertable_heartbeat", -- 432
+					"assets/audio/prologue/heartbeat.wav", -- 433
+					0.32 + panic * 0.28, -- 434
+					0, -- 435
+					420 -- 436
+				) -- 436
+				self.undertableHeartbeatCd = 0.88 - panic * 0.3 -- 438
+			end -- 438
+		else -- 438
+			self.undertableHeartbeatCd = math.min(self.undertableHeartbeatCd, 0.2) -- 441
+		end -- 441
+	else -- 441
+		self.undertableHeartbeatCd = 0 -- 444
+	end -- 444
+	if dt > 0 and p.childMode and not inCutscene and (key == "outside" or key == "village" or key == "forest") then -- 448
+		local moving = math.abs(p.player.vx) > 6 or math.abs(p.player.depthSpeed) > 6 or not p.player.onGround or p.gripping or p.aimHold > 0 -- 449
+		if moving then -- 450
+			self.childIdleSec = 0 -- 451
+			self.childSelfKnockPending = -1 -- 452
+		else -- 452
+			self.childIdleSec = self.childIdleSec + dt -- 454
+			if self.childSelfKnockCd > 0 then -- 455
+				self.childSelfKnockCd = math.max(0, self.childSelfKnockCd - dt) -- 456
+			end -- 456
+			if self.childSelfKnockPending >= 0 then -- 458
+				self.childSelfKnockPending = self.childSelfKnockPending - dt -- 459
+				if self.childSelfKnockPending <= 0 then -- 460
+					self.childSelfKnockPending = -1 -- 461
+					audio:playFoley( -- 462
+						"child:self_knock_2", -- 462
+						"assets/audio/sfx/knock.wav", -- 462
+						0.22, -- 462
+						audio:panForWorldX(p.player.x), -- 462
+						120 -- 462
+					) -- 462
+				end -- 462
+			elseif self.childIdleSec >= 3.2 and self.childSelfKnockCd <= 0 then -- 464
 				audio:playFoley( -- 465
-					"foley:partner_step", -- 465
-					cPath, -- 465
-					0.44, -- 465
-					audio:panForWorldX(p.partner.x), -- 465
-					140 -- 465
+					"child:self_knock_1", -- 465
+					"assets/audio/sfx/knock.wav", -- 465
+					0.2, -- 465
+					audio:panForWorldX(p.player.x), -- 465
+					120 -- 465
 				) -- 465
-			end -- 465
-		end -- 465
-	end -- 465
-	local i = 0 -- 471
-	do -- 471
-		i = 0 -- 472
-		while i < #p.enemies do -- 472
-			local en = p.enemies[i + 1] -- 473
-			local warnNow = en.alive and en.warnT > 0 -- 474
-			local warnWas = self.enemyWarnPrev[i] == true -- 475
-			if warnNow and not warnWas then -- 476
-				audio:playFoley( -- 477
-					"combat:enemy_warn:" .. tostring(i), -- 477
-					CMB_ROOT .. "enemy_warn.wav", -- 477
-					0.68, -- 477
-					audio:panForWorldX(en.x), -- 477
-					300 -- 477
-				) -- 477
-			end -- 477
-			self.enemyWarnPrev[i] = warnNow -- 479
-			i = i + 1 -- 472
-		end -- 472
+				self.childSelfKnockPending = 0.22 -- 466
+				self.childSelfKnockCd = 9.5 -- 467
+			end -- 467
+		end -- 467
+	else -- 467
+		self.childIdleSec = 0 -- 471
+		self.childSelfKnockPending = -1 -- 472
 	end -- 472
-	self.prevOnGround = a.onGround -- 482
-	self.prevVy = a.vy -- 483
-	self.prevRollT = a.rollT -- 484
-	self.prevCrouch = a.crouch -- 485
-end -- 418
-function SoundscapeDirector.prototype.pickPlayerFootstep(self, p, idx) -- 488
-	if not p.childMode then -- 489
-		return {path = SOLDIER_STONE_STEPS[idx % #SOLDIER_STONE_STEPS + 1], vol = p.player.crouch and 0.34 or 0.54} -- 490
-	end -- 490
-	local key = p.room.key -- 495
-	local slowFactor = p.player.crouch and 0.52 or (math.abs(p.player.vx) <= 95 and 0.68 or 1) -- 496
-	if key == "forest" then -- 497
-		if p.player.x >= p.ox + 1310 then -- 498
-			return {path = CHILD_WATER_STEPS[idx % #CHILD_WATER_STEPS + 1], vol = 0.46 * slowFactor} -- 499
-		end -- 499
-		return {path = CHILD_MOSS_STEPS[idx % #CHILD_MOSS_STEPS + 1], vol = 0.36 * slowFactor} -- 501
-	end -- 501
-	if key == "village" and p.player.x >= p.ox + 540 then -- 503
-		return {path = CHILD_WATER_STEPS[idx % #CHILD_WATER_STEPS + 1], vol = 0.42 * slowFactor} -- 504
-	end -- 504
-	return {path = CHILD_STONE_STEPS[idx % #CHILD_STONE_STEPS + 1], vol = 0.48 * slowFactor} -- 506
-end -- 488
-return ____exports -- 488
+	self:syncLocomotionAndCombatFoley(dt, p, audio, inCutscene) -- 475
+	self.prevPhase = p.phase -- 476
+end -- 396
+function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, audio, suppressLocomotion) -- 479
+	local a = p.player -- 480
+	local pan = audio:panForWorldX(a.x) -- 481
+	if not suppressLocomotion and dt > 0 then -- 483
+		if a.rollT > 0 and self.prevRollT <= 0 then -- 485
+			audio:playFoley( -- 486
+				"foley:roll", -- 486
+				FOL_ROOT .. "soldier_roll.wav", -- 486
+				0.74, -- 486
+				pan, -- 486
+				220 -- 486
+			) -- 486
+		end -- 486
+		if not a.onGround and self.prevOnGround and a.vy > 80 then -- 490
+			local jPath = p.childMode and FOL_ROOT .. "jump_child.wav" or FOL_ROOT .. "jump_soldier.wav" -- 491
+			audio:playFoley( -- 492
+				"foley:jump", -- 492
+				jPath, -- 492
+				0.56, -- 492
+				pan, -- 492
+				160 -- 492
+			) -- 492
+		elseif a.onGround and not self.prevOnGround and self.prevVy < -60 then -- 493
+			local lPath = p.childMode and FOL_ROOT .. "land_child.wav" or FOL_ROOT .. "land_soldier.wav" -- 494
+			local impactVol = clamp01(0.36 + math.min( -- 495
+				1, -- 495
+				math.abs(self.prevVy) / 420 -- 495
+			) * 0.42) -- 495
+			audio:playFoley( -- 496
+				"foley:land", -- 496
+				lPath, -- 496
+				impactVol, -- 496
+				pan, -- 496
+				120 -- 496
+			) -- 496
+		end -- 496
+		if a.crouch and not self.prevCrouch and a.onGround then -- 500
+			audio:playFoley( -- 501
+				"foley:crouch", -- 501
+				FOL_ROOT .. "crouch_rustle.wav", -- 501
+				0.34, -- 501
+				pan, -- 501
+				180 -- 501
+			) -- 501
+		end -- 501
+		local speedX = math.abs(a.vx) -- 505
+		if a.onGround and a.rollT <= 0 and speedX > 12 then -- 506
+			self.stepAccum = self.stepAccum + speedX * dt -- 507
+			local stride = p.childMode and (a.crouch and 26 or 34) or 48 -- 508
+			if self.stepAccum >= stride then -- 509
+				self.stepAccum = self.stepAccum - stride -- 510
+				self.stepIdx = self.stepIdx + 1 -- 511
+				local stepInfo = self:pickPlayerFootstep(p, self.stepIdx) -- 512
+				audio:playFoley( -- 513
+					"foley:step", -- 513
+					stepInfo.path, -- 513
+					stepInfo.vol, -- 513
+					pan, -- 513
+					140 -- 513
+				) -- 513
+			end -- 513
+		elseif speedX <= 4 then -- 515
+			self.stepAccum = math.min(self.stepAccum, 16) -- 516
+		end -- 516
+		if p.room.key == "gatepath" and not p.childMode and p.partner.alive and math.abs(p.partner.vx) > 8 then -- 520
+			self.partnerStepAccum = self.partnerStepAccum + math.abs(p.partner.vx) * dt -- 521
+			if self.partnerStepAccum >= 32 then -- 522
+				self.partnerStepAccum = self.partnerStepAccum - 32 -- 523
+				self.partnerStepIdx = self.partnerStepIdx + 1 -- 524
+				local cPath = CHILD_STONE_STEPS[self.partnerStepIdx % #CHILD_STONE_STEPS + 1] -- 525
+				audio:playFoley( -- 526
+					"foley:partner_step", -- 526
+					cPath, -- 526
+					0.44, -- 526
+					audio:panForWorldX(p.partner.x), -- 526
+					140 -- 526
+				) -- 526
+			end -- 526
+		end -- 526
+	end -- 526
+	local i = 0 -- 532
+	do -- 532
+		i = 0 -- 533
+		while i < #p.enemies do -- 533
+			local en = p.enemies[i + 1] -- 534
+			local warnNow = en.alive and en.warnT > 0 -- 535
+			local warnWas = self.enemyWarnPrev[i] == true -- 536
+			if warnNow and not warnWas then -- 537
+				audio:playFoley( -- 538
+					"combat:enemy_warn:" .. tostring(i), -- 538
+					CMB_ROOT .. "enemy_warn.wav", -- 538
+					0.68, -- 538
+					audio:panForWorldX(en.x), -- 538
+					300 -- 538
+				) -- 538
+			end -- 538
+			self.enemyWarnPrev[i] = warnNow -- 540
+			i = i + 1 -- 533
+		end -- 533
+	end -- 533
+	self.prevOnGround = a.onGround -- 543
+	self.prevVy = a.vy -- 544
+	self.prevRollT = a.rollT -- 545
+	self.prevCrouch = a.crouch -- 546
+end -- 479
+function SoundscapeDirector.prototype.pickPlayerFootstep(self, p, idx) -- 549
+	if not p.childMode then -- 550
+		return {path = SOLDIER_STONE_STEPS[idx % #SOLDIER_STONE_STEPS + 1], vol = p.player.crouch and 0.34 or 0.54} -- 551
+	end -- 551
+	local key = p.room.key -- 556
+	local slowFactor = p.player.crouch and 0.52 or (math.abs(p.player.vx) <= 95 and 0.68 or 1) -- 557
+	if key == "forest" then -- 558
+		if p.player.x >= p.ox + 1310 then -- 559
+			return {path = CHILD_WATER_STEPS[idx % #CHILD_WATER_STEPS + 1], vol = 0.46 * slowFactor} -- 560
+		end -- 560
+		return {path = CHILD_MOSS_STEPS[idx % #CHILD_MOSS_STEPS + 1], vol = 0.36 * slowFactor} -- 562
+	end -- 562
+	if key == "village" and p.player.x >= p.ox + 540 then -- 564
+		return {path = CHILD_WATER_STEPS[idx % #CHILD_WATER_STEPS + 1], vol = 0.42 * slowFactor} -- 565
+	end -- 565
+	return {path = CHILD_STONE_STEPS[idx % #CHILD_STONE_STEPS + 1], vol = 0.48 * slowFactor} -- 567
+end -- 549
+return ____exports -- 549

@@ -168,8 +168,9 @@ export class AtmosphereGradeSystem {
             return 1.0;
         }
 
-        // 1. 2D 城门残血末段与女主线 P05 送别
-        if (key === "gate" && !use3D) {
+        // 1. 2D 城门残血末段与女主线 P05 送别（支持旧 gate 与无缝夜城北城门段）
+        const isGateRoom = key === "gate" || (key === "city_night" && p.phase.indexOf("gate-") === 0);
+        if (isGateRoom && !use3D) {
             const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
             if (p.phase === "gate-farewell" && (view.storyRoute === "child" || gateWounded)) {
                 this.modeTag = "gate-2d-farewell";
@@ -189,7 +190,7 @@ export class AtmosphereGradeSystem {
         }
 
         // 2. 3D 全程五房饱和度弧线（随孤寂与夜色递进降饱和，回忆与北塔入室柔和回暖）
-        if (key === "gate") {
+        if (isGateRoom) {
             const m = clamp01(cue?.gate.effectiveMorph ?? 0);
             const silent = cue?.gate.behindGateSilent === true;
             const reunion = clamp01(cue?.gate.reunionPixelReturn ?? 0);
@@ -241,7 +242,7 @@ export class AtmosphereGradeSystem {
         this.applyPostSaturation(this.currentSat, true);
 
         // 推进 3D 屏幕冷雨对象池（暂停绝对冻结）
-        if (use3D && (p.room.key === "outside" || p.room.key === "gate")) {
+        if (use3D && (p.room.key === "outside" || p.room.key === "gate" || p.room.key === "city_night")) {
             let i = 0;
             for (i = 0; i < this.rainPool.length; i++) {
                 const r = this.rainPool[i];
@@ -279,7 +280,7 @@ export class AtmosphereGradeSystem {
         const fxScale = Math.max(0.5, Math.min(2.2, Math.min(w / 1280, h / 720)));
 
         // ── A. 2D 城门残血末段（gate-hold <80% / gate-send）：冰火撕裂光场 + 持续暗朱墨烟压迫渐晕 ──
-        if (!use3D && key === "gate" && (p.phase === "gate-hold" || p.phase === "gate-send")) {
+        if (!use3D && (key === "gate" || key === "city_night") && (p.phase === "gate-hold" || p.phase === "gate-send")) {
             const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
             if (!gateWounded) {
                 return;
@@ -352,7 +353,7 @@ export class AtmosphereGradeSystem {
         let vigSpanY = 0.16;
         let rainAlpha = 0;
 
-        if (key === "gate") {
+        if (key === "gate" || key === "city_night") {
             const m = clamp01(cue?.gate.effectiveMorph ?? 0);
             const silent = cue?.gate.behindGateSilent === true;
             const imp = clamp01(cue?.gate.behindGateImpulse ?? 0);

@@ -35,7 +35,7 @@ local rgba = ____theme.rgba -- 45
 local toColor = ____theme.toColor -- 46
 local GATE_AUDIO_ROOT = "assets/audio/gate/" -- 91
 local LINE_P05 = "小满，慢慢数到二十。哥要是还没出来，你就往北塔走。" -- 92
-local LINE_P05_KNOCK = "到了北塔敲两下门，把针套里的字递进去。" -- 93
+local LINE_P05_KNOCK = "到了北塔敲两下门，把布袋里的铜腰牌和字条递进去。" -- 93
 local LINE_G05 = "我们走吧。" -- 94
 --- 统一明初守卒补线青布袖口色板（与《明朝全局美术设定》完全一致，灰度亮度差 > 60%）
 ____exports.CUFF_PALETTE = { -- 97
@@ -831,7 +831,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 		return -- 621
 	end -- 621
 	self.activeShot = "" -- 624
-	if p.room.key == "prologue" and p.phase == "prologue-give" then -- 627
+	if (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" then -- 627
 		self.activeShot = "P03" -- 628
 		self.p03Progress = clamp01(p.phaseTick / PROLOGUE_GIVE_TICKS) -- 629
 		if not ctx.paused and self.p03Progress >= 0.18 then -- 630
@@ -859,7 +859,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 	else -- 651
 		self.p03Progress = 0 -- 653
 	end -- 653
-	if p.room.key == "gate" and p.phase == "gate-farewell" then -- 657
+	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-farewell" then -- 657
 		self.activeShot = "P05" -- 658
 		self.p05Progress = clamp01(p.phaseTick / GATE_FAREWELL_TICKS) -- 659
 		self.p05ExitTimer = p.phaseTick / 60 -- 660
@@ -891,7 +891,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 		self.p05Progress = 0 -- 686
 		self.p05ExitTimer = -1 -- 687
 	end -- 687
-	local inGateReunion = p.room.key == "gate" and (p.phase == "gate-wait" or p.phase == "gate-hand" or p.phase == "gate-count" and view.storyRoute == "soldier" and (view.gateReunion.active or view.gateReunion.completed)) -- 691
+	local inGateReunion = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-wait" or p.phase == "gate-hand" or p.phase == "gate-count" and view.storyRoute == "soldier" and (view.gateReunion.active or view.gateReunion.completed)) -- 691
 	if inGateReunion then -- 698
 		self.activeShot = "G05" -- 699
 		local gr = view.gateReunion -- 700
@@ -1417,7 +1417,7 @@ function CuffShotsPlugin.prototype.renderP03Shot(self, uiDraw, uiInkDraw, uiArt,
 		local tx = lx + 86 -- 992
 		ctx.texts:put( -- 993
 			"xs", -- 993
-			"青布针套 · 内藏指南针与手书", -- 993
+			"红布袋 · 宁村所铜腰牌与手书", -- 993
 			tx, -- 993
 			cardCy + 34, -- 993
 			toColor(PALETTE.rouge), -- 993
@@ -1510,7 +1510,7 @@ function CuffShotsPlugin.prototype.renderP03Shot(self, uiDraw, uiInkDraw, uiArt,
 		) -- 1006
 	) -- 1006
 	if self.rehearsalShot == "P03" then -- 1007
-		local subText = prog < 0.68 and "青布袖口掠过柜沿，轻轻拂开了碎瓷。" or "是我，别怕。这针套里是指南针和写给北塔的字条，替我揣怀里。" -- 1008
+		local subText = prog < 0.68 and "青布袖口掠过柜沿，轻轻拂开了碎瓷。" or "别怕，哥来了。这是娘缝的红布袋，里头是爹的宁村所铜腰牌和写给北塔的字条，替我贴身揣紧。" -- 1008
 		drawCinematicDialoguePanel( -- 1011
 			uiDraw, -- 1011
 			uiInkDraw, -- 1011

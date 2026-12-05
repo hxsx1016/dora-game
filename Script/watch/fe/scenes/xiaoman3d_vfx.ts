@@ -470,7 +470,7 @@ export class Xiaoman3DVfx {
         const room = p.room.key;
         const warm = room === "tower";
         const forest = room === "forest";
-        const gate = room === "gate";
+        const gate = room === "gate" || room === "city_night";
 
         let i = 0;
         for (i = 0; i < MAX_MOTES; i++) {

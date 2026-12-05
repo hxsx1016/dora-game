@@ -372,6 +372,8 @@ export const ROOM_THEMES: Record<string, RoomTheme> = {
 };
 
 const ROOM_VARIANTS: Record<string, [string, string, string, string, string, string]> = {
+    city_night: ["prologue", "宁村夜城 · 穿城赴门", "宁村夜城", "护紧怀里的红布袋与宁村所铜腰牌，从周家后屋穿过集市与军粮棚，直赴北城门。", "壹", "第壹幕"],
+    north_road: ["outside", "北塔山道 · 破晓护送", "北塔山道", "背起小满沿城外山道北上，在山腰避风棚改制火铳，护她直抵北塔灯下。", "贰", "第贰幕"],
     "s1-crossroad": ["street", "街道 · 十字街", "十字街", "井背可退，转角火器压近。从街口选外街或布行继续北上。", "贰", "第贰章"],
     "s2-drygoods": ["street", "街道 · 布行", "布行", "外街短跨或入布行放窗板，两路穿过敌阵同通牌楼。", "贰", "第贰章"],
     "s3-archway": ["street", "街道 · 牌楼后巷", "牌楼后巷", "登装卸坡探清火线，或沿墙脚绕行，候检门前再汇合。", "贰", "第贰章"],
@@ -383,11 +385,13 @@ const ROOM_VARIANTS: Record<string, [string, string, string, string, string, str
     escort3: ["forest", "山腰工台 · 第三段改制", "山腰工台", "暂放小满，择引路灯铳或回声铳改制试射，再背起前行。", "陆", "第陆章"],
     escort4: ["forest", "山道 · 第四段脱身", "山道脱身", "窄道追兵紧逼，在慢时连线与伏身翻滚间夺出一条生路。", "柒", "第柒章"],
     escort5: ["tower", "塔前山道 · 第五段", "塔前山道", "北塔孤灯已在前方。带着改制火铳护她走完最后一段山路。", "柒", "第柒章"],
-    museum: ["prologue", "博物馆 · 西厅", "西厅", "玻璃柜静立晨光之中，那枚青布针套仍在等待回响。", "番", "番外"],
+    museum: ["prologue", "博物馆 · 西厅", "西厅", "玻璃柜静立晨光之中，那枚宁村所铜腰牌仍在等待回响。", "番", "番外"],
     tutorial: ["checkpoint", "北城习场 · 初演指引", "北城习场", "先在这里练熟走位、掩体、机关与潜行，再踏上赴塔长路。", "习", "初习"],
 };
 
 const VARIANT_BACKDROPS: Record<string, string> = {
+    city_night: "prologue",
+    north_road: "escort_ridge",
     "s1-crossroad": "crossroad_drygoods",
     "s2-drygoods": "crossroad_drygoods",
     "s3-archway": "archway_yard",
@@ -407,7 +411,7 @@ for (const key in ROOM_VARIANTS) {
     const [baseKey, titleZh, shortNameZh, introWhisper, numZh, actZh] = ROOM_VARIANTS[key];
     const base = ROOM_THEMES[baseKey];
     const backdropKey = VARIANT_BACKDROPS[key] ?? baseKey;
-    const soldierPath = key === "gatepath" || key.startsWith("escort");
+    const soldierPath = key === "gatepath" || key === "north_road" || key.startsWith("escort");
     ROOM_THEMES[key] = {
         ...base, key, backdropKey, titleZh, shortNameZh, introWhisper,
         numeralZh: numZh ?? (soldierPath ? ROOM_THEMES.outside.numeralZh : base.numeralZh),

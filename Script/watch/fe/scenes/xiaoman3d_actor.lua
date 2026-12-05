@@ -127,365 +127,366 @@ function Xiaoman3DActor.prototype.update(self, p, dt, cue) -- 131
 	local safeDt = paused and 0 or math.min(0.05, dt) -- 164
 	if not paused then -- 165
 		self.animClock = self.animClock + safeDt -- 166
-		if p.room.key == "gate" and p.phase == "gate-walk" then -- 167
-			if self.prevPhase ~= "gate-walk" then -- 168
-				self.gateWalkTimer = 0 -- 169
-			end -- 169
-			self.gateWalkTimer = self.gateWalkTimer + safeDt -- 171
-		else -- 171
-			self.gateWalkTimer = 0 -- 173
-		end -- 173
-		self.prevPhase = p.phase -- 175
-	end -- 175
-	if self.model ~= nil then -- 178
-		if paused then -- 179
-			if not self.model.paused then -- 180
-				self.model:pause() -- 181
-			end -- 181
-		elseif self.model.paused then -- 183
-			self.model:resume() -- 184
-		end -- 184
-	end -- 184
-	local flying = p.bottleFly ~= nil -- 189
-	if flying and not self.prevBottleFly then -- 190
-		self.throwTimer = 0.44 -- 191
-	end -- 191
-	self.prevBottleFly = flying -- 193
-	if not paused then -- 195
-		if self.throwTimer > 0 then -- 196
-			self.throwTimer = math.max(0, self.throwTimer - safeDt) -- 197
-		end -- 197
-		if self.listenTimer > 0 then -- 199
-			self.listenTimer = math.max(0, self.listenTimer - safeDt) -- 200
-		end -- 200
-	end -- 200
-	local horizSpeed = math.sqrt(a.vx * a.vx + a.depthSpeed * a.depthSpeed) -- 204
-	if p.room.key == "forest" then -- 205
-		if p.dogState == "ear" and self.prevDogState ~= "ear" then -- 206
-			self.listenTimer = 0.72 -- 207
-		end -- 207
-		local curTwig = -1 -- 209
-		if not a.crouch and a.y <= 8 and horizSpeed > 12 then -- 210
-			local i = 0 -- 211
-			do -- 211
-				i = 0 -- 212
-				while i < #TWIG_OFFSETS do -- 212
-					if math.abs(a.x - (p.ox + TWIG_OFFSETS[i + 1])) <= 18 then -- 213
-						curTwig = i -- 214
-						break -- 215
-					end -- 215
-					i = i + 1 -- 212
-				end -- 212
-			end -- 212
-		end -- 212
-		if curTwig >= 0 and curTwig ~= self.lastTwigIdx then -- 219
-			self.listenTimer = 0.65 -- 220
-		end -- 220
-		self.lastTwigIdx = curTwig -- 222
-	end -- 222
-	self.prevDogState = p.dogState -- 224
-	local movingNow = horizSpeed > 2.5 or not a.onGround or p.gripping or p.aimHold > 0 or a.crouch -- 227
-	if not paused then -- 228
-		if movingNow or p.room.key == "gate" or p.room.key == "tower" then -- 229
-			self.idleStillTimer = 0 -- 230
-		else -- 230
-			self.idleStillTimer = self.idleStillTimer + safeDt -- 232
-		end -- 232
-	end -- 232
-	local behindImpulse = cue and cue.gate.behindGateImpulse or 0 -- 235
-	local clothMem = cue and cue.outside.clothMemoryT or 0 -- 236
-	local underTableFear = p.room.key == "village" and a.crouch and a.x >= p.ox + 286 and a.x <= p.ox + 432 and (p.scavState == "chase" or p.scavState == "turn" or math.abs(p.scavX - a.x) <= 220) -- 237
-	local emotionPitch = 0 -- 244
-	if a.onGround and not p.gripping and not a.crouch then -- 245
-		if p.room.key == "outside" then -- 246
-			emotionPitch = 4.2 * (1 - math.sin(math.max( -- 247
-				0, -- 247
-				math.min(1, clothMem) -- 247
-			) * math.pi) * 0.8) -- 247
-		elseif p.room.key == "village" then -- 248
-			emotionPitch = 5.8 -- 249
-		elseif p.room.key == "forest" then -- 250
-			local creekFade = math.max( -- 251
-				0, -- 251
-				math.min(1, (a.x - (p.ox + 1140)) / 260) -- 251
-			) -- 251
-			emotionPitch = 6.6 * (1 - creekFade) -- 252
-		elseif p.room.key == "gate" and p.phase == "gate-count" and p.countTick >= 652 then -- 253
-			emotionPitch = 4.8 -- 254
-		end -- 254
-	end -- 254
-	self.targetYawDeg = self:computeTargetYaw(p, horizSpeed) -- 258
-	if not paused then -- 259
-		local diff = shortestDeltaDeg(self.yawDeg, self.targetYawDeg) -- 260
-		local turnRate = math.min(1, safeDt * 13.5) -- 261
-		local stepYaw = diff * turnRate -- 262
-		self.yawDeg = wrapAngleDeg(self.yawDeg + stepYaw) -- 263
-		local yawVel = safeDt > 0.0005 and stepYaw / safeDt or 0 -- 266
-		local speedGain = math.min(1, horizSpeed / 120) -- 267
-		local targetRoll = math.max( -- 268
-			-9, -- 268
-			math.min(9, -yawVel * 0.032 * speedGain) -- 268
-		) -- 268
-		if underTableFear then -- 269
-			targetRoll = targetRoll + math.sin(self.animClock * 42) * 1.9 -- 270
-		elseif p.room.key == "gate" and behindImpulse > 0.12 then -- 271
-			targetRoll = targetRoll + math.sin(self.animClock * 46) * (3.2 * behindImpulse) -- 272
-		end -- 272
-		self.rollDeg = self.rollDeg + (targetRoll - self.rollDeg) * math.min(1, safeDt * 14) -- 274
-		local accel = safeDt > 0.0005 and (horizSpeed - self.prevHorizSpeed) / safeDt or 0 -- 277
-		local targetPitch = a.onGround and not p.gripping and not a.crouch and math.max( -- 278
-			-6, -- 279
-			math.min(10, accel * 0.008 + emotionPitch) -- 279
-		) or 0 -- 280
-		self.pitchDeg = self.pitchDeg + (targetPitch - self.pitchDeg) * math.min(1, safeDt * 12) -- 281
-		self.prevHorizSpeed = horizSpeed -- 282
-		if self.wasOnGround and not a.onGround and a.vy > 30 then -- 285
-			self.scaleY = 1.12 -- 286
-			self.scaleVel = 0.6 -- 287
-		elseif not self.wasOnGround and a.onGround then -- 288
-			self.scaleY = 0.86 -- 289
-			self.scaleVel = -1.2 -- 290
-		elseif p.room.key == "gate" and behindImpulse > 0.75 and self.scaleY > 0.94 then -- 291
-			self.scaleY = 0.91 -- 292
-			self.scaleVel = -0.6 -- 293
-		end -- 293
-		self.wasOnGround = a.onGround -- 295
-		local spForce = (1 - self.scaleY) * 190 - self.scaleVel * 22 -- 296
-		self.scaleVel = self.scaleVel + spForce * safeDt -- 297
-		self.scaleY = math.max( -- 298
-			0.82, -- 298
-			math.min(1.16, self.scaleY + self.scaleVel * safeDt) -- 298
-		) -- 298
-		if math.abs(self.scaleY - 1) < 0.002 and math.abs(self.scaleVel) < 0.01 then -- 299
-			self.scaleY = 1 -- 300
-			self.scaleVel = 0 -- 301
-		end -- 301
-	end -- 301
-	local visX = a.x / 100 -- 306
-	local visY = a.y / 100 -- 307
-	local visZ = -a.depth / 100 -- 308
-	if p.room.key == "tower" and (p.phase == "tower-given" or p.phase == "tower-end") then -- 309
-		visX = p.ox / 100 + 5.36 -- 310
-		visY = 0 -- 311
-		visZ = 0.26 -- 312
-	elseif p.room.key == "tower" and p.phase == "tower-desk" and p.deskHold > 0 and visX > p.ox / 100 + 5.42 and math.abs(visZ) < 0.46 then -- 313
-		visX = p.ox / 100 + 5.42 -- 314
-		visZ = 0.24 -- 315
-	end -- 315
-	self.pivot.position = Vec3(visX, visY, visZ) -- 317
-	if self.model ~= nil then -- 318
-		self.model.angles = Vec3(self.pitchDeg, self.yawDeg * YAW_SIGN, self.rollDeg) -- 319
-		local xzScale = 1 / math.sqrt(math.max(0.75, self.scaleY)) -- 320
-		self.model.scale = Vec3(xzScale, self.scaleY, xzScale) -- 321
-	end -- 321
-	local inShadowCover = a.crouch or p.room.key == "village" and a.x >= p.ox + 290 and a.x <= p.ox + 430 or p.room.key == "outside" and a.y < 60 and a.x >= p.ox + 250 and a.x <= p.ox + 400 -- 325
-	local lightR = 204 -- 328
-	local lightG = 216 -- 329
-	local lightB = 234 -- 330
-	local lightInt = inShadowCover and 0.86 or 0.62 -- 331
-	if p.room.key == "gate" then -- 332
-		local m = math.max( -- 333
-			0, -- 333
-			math.min(1, cue and cue.gate.effectiveMorph or 0) -- 333
-		) -- 333
-		lightR = math.floor(240 + (196 - 240) * m + 0.5) -- 334
-		lightG = math.floor(218 + (212 - 218) * m + 0.5) -- 335
-		lightB = math.floor(188 + (236 - 188) * m + 0.5) -- 336
-		lightInt = 0.76 - 0.2 * m + behindImpulse * 0.14 -- 337
-	elseif p.room.key == "outside" then -- 338
-		local memW = math.sin(math.max( -- 339
-			0, -- 339
-			math.min(1, clothMem) -- 339
-		) * math.pi) -- 339
-		lightR = math.floor(198 + (255 - 198) * memW + 0.5) -- 340
-		lightG = math.floor(214 + (216 - 214) * memW + 0.5) -- 341
-		lightB = math.floor(236 + (152 - 236) * memW + 0.5) -- 342
-		lightInt = (inShadowCover and 0.84 or 0.62) + memW * 0.34 -- 343
-	elseif p.room.key == "village" then -- 344
-		lightR = 186 -- 345
-		lightG = 204 -- 346
-		lightB = 228 -- 347
-		lightInt = inShadowCover and 0.82 or 0.56 -- 348
-	elseif p.room.key == "forest" then -- 349
-		local creekWarm = math.max( -- 350
-			0, -- 350
-			math.min(1, (a.x - (p.ox + 1140)) / 280) -- 350
-		) -- 350
-		lightR = math.floor(188 + (242 - 188) * creekWarm + 0.5) -- 351
-		lightG = math.floor(212 + (214 - 212) * creekWarm + 0.5) -- 352
-		lightB = math.floor(218 + (174 - 218) * creekWarm + 0.5) -- 353
-		lightInt = (inShadowCover and 0.8 or 0.58) + creekWarm * 0.2 -- 354
-	elseif p.room.key == "tower" then -- 355
-		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 356
-		lightR = indoors and 255 or 212 -- 357
-		lightG = indoors and 224 or 218 -- 358
-		lightB = indoors and 176 or 230 -- 359
-		lightInt = indoors and 0.96 or 0.7 -- 360
-	end -- 360
-	self.personalLight.color = Color3(lightR, lightG, lightB) -- 362
-	self.personalLight.intensity = lightInt -- 363
-	self.personalLight.position = Vec3(0, a.crouch and 0.28 or 0.42, 0.34) -- 364
-	if self.heldBottle ~= nil then -- 367
-		self.heldBottle.visible = p.room.key == "village" and p.hasBottle and not flying -- 368
-	end -- 368
-	local cartDelta = math.abs(p.cartAxle - self.prevCartAxle) -- 372
-	if not paused then -- 373
-		self.prevCartAxle = p.cartAxle -- 374
-	end -- 374
-	self:selectAnimation(p, horizSpeed, cartDelta) -- 376
+		local isGate = p.room.key == "gate" or p.room.key == "city_night" -- 167
+		if isGate and p.phase == "gate-walk" then -- 168
+			if self.prevPhase ~= "gate-walk" then -- 169
+				self.gateWalkTimer = 0 -- 170
+			end -- 170
+			self.gateWalkTimer = self.gateWalkTimer + safeDt -- 172
+		else -- 172
+			self.gateWalkTimer = 0 -- 174
+		end -- 174
+		self.prevPhase = p.phase -- 176
+	end -- 176
+	if self.model ~= nil then -- 179
+		if paused then -- 180
+			if not self.model.paused then -- 181
+				self.model:pause() -- 182
+			end -- 182
+		elseif self.model.paused then -- 184
+			self.model:resume() -- 185
+		end -- 185
+	end -- 185
+	local flying = p.bottleFly ~= nil -- 190
+	if flying and not self.prevBottleFly then -- 191
+		self.throwTimer = 0.44 -- 192
+	end -- 192
+	self.prevBottleFly = flying -- 194
+	if not paused then -- 196
+		if self.throwTimer > 0 then -- 197
+			self.throwTimer = math.max(0, self.throwTimer - safeDt) -- 198
+		end -- 198
+		if self.listenTimer > 0 then -- 200
+			self.listenTimer = math.max(0, self.listenTimer - safeDt) -- 201
+		end -- 201
+	end -- 201
+	local horizSpeed = math.sqrt(a.vx * a.vx + a.depthSpeed * a.depthSpeed) -- 205
+	if p.room.key == "forest" then -- 206
+		if p.dogState == "ear" and self.prevDogState ~= "ear" then -- 207
+			self.listenTimer = 0.72 -- 208
+		end -- 208
+		local curTwig = -1 -- 210
+		if not a.crouch and a.y <= 8 and horizSpeed > 12 then -- 211
+			local i = 0 -- 212
+			do -- 212
+				i = 0 -- 213
+				while i < #TWIG_OFFSETS do -- 213
+					if math.abs(a.x - (p.ox + TWIG_OFFSETS[i + 1])) <= 18 then -- 214
+						curTwig = i -- 215
+						break -- 216
+					end -- 216
+					i = i + 1 -- 213
+				end -- 213
+			end -- 213
+		end -- 213
+		if curTwig >= 0 and curTwig ~= self.lastTwigIdx then -- 220
+			self.listenTimer = 0.65 -- 221
+		end -- 221
+		self.lastTwigIdx = curTwig -- 223
+	end -- 223
+	self.prevDogState = p.dogState -- 225
+	local movingNow = horizSpeed > 2.5 or not a.onGround or p.gripping or p.aimHold > 0 or a.crouch -- 228
+	if not paused then -- 229
+		if movingNow or p.room.key == "gate" or p.room.key == "tower" then -- 230
+			self.idleStillTimer = 0 -- 231
+		else -- 231
+			self.idleStillTimer = self.idleStillTimer + safeDt -- 233
+		end -- 233
+	end -- 233
+	local behindImpulse = cue and cue.gate.behindGateImpulse or 0 -- 236
+	local clothMem = cue and cue.outside.clothMemoryT or 0 -- 237
+	local underTableFear = p.room.key == "village" and a.crouch and a.x >= p.ox + 286 and a.x <= p.ox + 432 and (p.scavState == "chase" or p.scavState == "turn" or math.abs(p.scavX - a.x) <= 220) -- 238
+	local emotionPitch = 0 -- 245
+	if a.onGround and not p.gripping and not a.crouch then -- 246
+		if p.room.key == "outside" then -- 247
+			emotionPitch = 4.2 * (1 - math.sin(math.max( -- 248
+				0, -- 248
+				math.min(1, clothMem) -- 248
+			) * math.pi) * 0.8) -- 248
+		elseif p.room.key == "village" then -- 249
+			emotionPitch = 5.8 -- 250
+		elseif p.room.key == "forest" then -- 251
+			local creekFade = math.max( -- 252
+				0, -- 252
+				math.min(1, (a.x - (p.ox + 1140)) / 260) -- 252
+			) -- 252
+			emotionPitch = 6.6 * (1 - creekFade) -- 253
+		elseif p.room.key == "gate" and p.phase == "gate-count" and p.countTick >= 652 then -- 254
+			emotionPitch = 4.8 -- 255
+		end -- 255
+	end -- 255
+	self.targetYawDeg = self:computeTargetYaw(p, horizSpeed) -- 259
+	if not paused then -- 260
+		local diff = shortestDeltaDeg(self.yawDeg, self.targetYawDeg) -- 261
+		local turnRate = math.min(1, safeDt * 13.5) -- 262
+		local stepYaw = diff * turnRate -- 263
+		self.yawDeg = wrapAngleDeg(self.yawDeg + stepYaw) -- 264
+		local yawVel = safeDt > 0.0005 and stepYaw / safeDt or 0 -- 267
+		local speedGain = math.min(1, horizSpeed / 120) -- 268
+		local targetRoll = math.max( -- 269
+			-9, -- 269
+			math.min(9, -yawVel * 0.032 * speedGain) -- 269
+		) -- 269
+		if underTableFear then -- 270
+			targetRoll = targetRoll + math.sin(self.animClock * 42) * 1.9 -- 271
+		elseif p.room.key == "gate" and behindImpulse > 0.12 then -- 272
+			targetRoll = targetRoll + math.sin(self.animClock * 46) * (3.2 * behindImpulse) -- 273
+		end -- 273
+		self.rollDeg = self.rollDeg + (targetRoll - self.rollDeg) * math.min(1, safeDt * 14) -- 275
+		local accel = safeDt > 0.0005 and (horizSpeed - self.prevHorizSpeed) / safeDt or 0 -- 278
+		local targetPitch = a.onGround and not p.gripping and not a.crouch and math.max( -- 279
+			-6, -- 280
+			math.min(10, accel * 0.008 + emotionPitch) -- 280
+		) or 0 -- 281
+		self.pitchDeg = self.pitchDeg + (targetPitch - self.pitchDeg) * math.min(1, safeDt * 12) -- 282
+		self.prevHorizSpeed = horizSpeed -- 283
+		if self.wasOnGround and not a.onGround and a.vy > 30 then -- 286
+			self.scaleY = 1.12 -- 287
+			self.scaleVel = 0.6 -- 288
+		elseif not self.wasOnGround and a.onGround then -- 289
+			self.scaleY = 0.86 -- 290
+			self.scaleVel = -1.2 -- 291
+		elseif p.room.key == "gate" and behindImpulse > 0.75 and self.scaleY > 0.94 then -- 292
+			self.scaleY = 0.91 -- 293
+			self.scaleVel = -0.6 -- 294
+		end -- 294
+		self.wasOnGround = a.onGround -- 296
+		local spForce = (1 - self.scaleY) * 190 - self.scaleVel * 22 -- 297
+		self.scaleVel = self.scaleVel + spForce * safeDt -- 298
+		self.scaleY = math.max( -- 299
+			0.82, -- 299
+			math.min(1.16, self.scaleY + self.scaleVel * safeDt) -- 299
+		) -- 299
+		if math.abs(self.scaleY - 1) < 0.002 and math.abs(self.scaleVel) < 0.01 then -- 300
+			self.scaleY = 1 -- 301
+			self.scaleVel = 0 -- 302
+		end -- 302
+	end -- 302
+	local visX = a.x / 100 -- 307
+	local visY = a.y / 100 -- 308
+	local visZ = -a.depth / 100 -- 309
+	if p.room.key == "tower" and (p.phase == "tower-given" or p.phase == "tower-end") then -- 310
+		visX = p.ox / 100 + 5.36 -- 311
+		visY = 0 -- 312
+		visZ = 0.26 -- 313
+	elseif p.room.key == "tower" and p.phase == "tower-desk" and p.deskHold > 0 and visX > p.ox / 100 + 5.42 and math.abs(visZ) < 0.46 then -- 314
+		visX = p.ox / 100 + 5.42 -- 315
+		visZ = 0.24 -- 316
+	end -- 316
+	self.pivot.position = Vec3(visX, visY, visZ) -- 318
+	if self.model ~= nil then -- 319
+		self.model.angles = Vec3(self.pitchDeg, self.yawDeg * YAW_SIGN, self.rollDeg) -- 320
+		local xzScale = 1 / math.sqrt(math.max(0.75, self.scaleY)) -- 321
+		self.model.scale = Vec3(xzScale, self.scaleY, xzScale) -- 322
+	end -- 322
+	local inShadowCover = a.crouch or p.room.key == "village" and a.x >= p.ox + 290 and a.x <= p.ox + 430 or p.room.key == "outside" and a.y < 60 and a.x >= p.ox + 250 and a.x <= p.ox + 400 -- 326
+	local lightR = 204 -- 329
+	local lightG = 216 -- 330
+	local lightB = 234 -- 331
+	local lightInt = inShadowCover and 0.86 or 0.62 -- 332
+	if p.room.key == "gate" or p.room.key == "city_night" then -- 333
+		local m = math.max( -- 334
+			0, -- 334
+			math.min(1, cue and cue.gate.effectiveMorph or 0) -- 334
+		) -- 334
+		lightR = math.floor(240 + (196 - 240) * m + 0.5) -- 335
+		lightG = math.floor(218 + (212 - 218) * m + 0.5) -- 336
+		lightB = math.floor(188 + (236 - 188) * m + 0.5) -- 337
+		lightInt = 0.76 - 0.2 * m + behindImpulse * 0.14 -- 338
+	elseif p.room.key == "outside" then -- 339
+		local memW = math.sin(math.max( -- 340
+			0, -- 340
+			math.min(1, clothMem) -- 340
+		) * math.pi) -- 340
+		lightR = math.floor(198 + (255 - 198) * memW + 0.5) -- 341
+		lightG = math.floor(214 + (216 - 214) * memW + 0.5) -- 342
+		lightB = math.floor(236 + (152 - 236) * memW + 0.5) -- 343
+		lightInt = (inShadowCover and 0.84 or 0.62) + memW * 0.34 -- 344
+	elseif p.room.key == "village" then -- 345
+		lightR = 186 -- 346
+		lightG = 204 -- 347
+		lightB = 228 -- 348
+		lightInt = inShadowCover and 0.82 or 0.56 -- 349
+	elseif p.room.key == "forest" then -- 350
+		local creekWarm = math.max( -- 351
+			0, -- 351
+			math.min(1, (a.x - (p.ox + 1140)) / 280) -- 351
+		) -- 351
+		lightR = math.floor(188 + (242 - 188) * creekWarm + 0.5) -- 352
+		lightG = math.floor(212 + (214 - 212) * creekWarm + 0.5) -- 353
+		lightB = math.floor(218 + (174 - 218) * creekWarm + 0.5) -- 354
+		lightInt = (inShadowCover and 0.8 or 0.58) + creekWarm * 0.2 -- 355
+	elseif p.room.key == "tower" then -- 356
+		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 357
+		lightR = indoors and 255 or 212 -- 358
+		lightG = indoors and 224 or 218 -- 359
+		lightB = indoors and 176 or 230 -- 360
+		lightInt = indoors and 0.96 or 0.7 -- 361
+	end -- 361
+	self.personalLight.color = Color3(lightR, lightG, lightB) -- 363
+	self.personalLight.intensity = lightInt -- 364
+	self.personalLight.position = Vec3(0, a.crouch and 0.28 or 0.42, 0.34) -- 365
+	if self.heldBottle ~= nil then -- 368
+		self.heldBottle.visible = p.room.key == "village" and p.hasBottle and not flying -- 369
+	end -- 369
+	local cartDelta = math.abs(p.cartAxle - self.prevCartAxle) -- 373
+	if not paused then -- 374
+		self.prevCartAxle = p.cartAxle -- 375
+	end -- 375
+	self:selectAnimation(p, horizSpeed, cartDelta) -- 377
 end -- 131
-function Xiaoman3DActor.prototype.computeTargetYaw(self, p, horizSpeed) -- 379
-	local a = p.player -- 380
-	if p.room.key == "gate" then -- 382
-		if p.phase == "gate-count" then -- 383
-			if p.countTick >= 1080 and p.countTick < 1440 then -- 384
-				return -86 -- 385
-			end -- 385
-			if p.countTick >= 1440 then -- 387
-				return 62 -- 388
-			end -- 388
-			return -74 -- 390
-		end -- 390
-		if p.phase == "gate-walk" and self.gateWalkTimer > 0.2 and self.gateWalkTimer < 0.95 then -- 392
-			return -36 -- 393
-		end -- 393
-		if p.phase == "gate-wait" or p.phase == "gate-hand" then -- 395
-			return -78 -- 396
-		end -- 396
-	end -- 396
-	if p.room.key == "tower" then -- 399
-		if p.phase == "tower-knock" or p.phase == "tower-open" then -- 400
-			return 104 -- 401
-		end -- 401
-		if p.deskHold > 0 or p.phase == "tower-given" then -- 403
-			return 82 -- 404
-		end -- 404
-		if p.phase == "tower-end" then -- 406
-			return 128 -- 407
-		end -- 407
-	end -- 407
-	if p.gripping then -- 410
-		local axleX = p.cartAxle -- 411
-		return axleX <= a.x and -76 or 76 -- 412
-	end -- 412
-	if p.hasBottle and p.aimHold > 0 and p.bottleAimX >= 0 then -- 414
-		local dx = p.bottleAimX - a.x -- 415
-		local dz = a.depth - p.bottleAimDepth -- 416
-		return wrapAngleDeg(math.atan(dx, dz) * (180 / math.pi)) -- 417
-	end -- 417
-	if self.throwTimer > 0 and p.bottleFly ~= nil then -- 419
-		local flight = p.bottleFly -- 420
-		return wrapAngleDeg(math.atan(flight.target.x - flight.x0, flight.startDepth - flight.target.depth) * (180 / math.pi)) -- 421
-	end -- 421
-	if horizSpeed > 2.5 then -- 426
-		local velX = a.vx -- 427
-		local velZ = -a.depthSpeed -- 428
-		return wrapAngleDeg(math.atan(velX, velZ) * (180 / math.pi)) -- 429
-	end -- 429
-	if self.idleStillTimer >= 2.6 and (p.room.key == "outside" or p.room.key == "village" or p.room.key == "forest") then -- 433
-		return -64 -- 434
-	end -- 434
-	return self.targetYawDeg -- 437
-end -- 379
-function Xiaoman3DActor.prototype.selectAnimation(self, p, horizSpeed, cartDelta) -- 440
-	local a = p.player -- 441
-	local next = "idle" -- 442
-	local loop = true -- 443
-	local speed = 1 -- 444
-	if p.room.key == "gate" and p.phase == "gate-count" and p.countTick >= 738 and p.countTick < 1440 then -- 446
-		next = "listen" -- 447
-		loop = true -- 448
-		speed = p.countTick >= 1080 and 0.85 or 0.72 -- 449
-	elseif p.room.key == "gate" and p.phase == "gate-wait" then -- 450
-		next = "listen" -- 451
-		loop = true -- 452
-		speed = 0.78 -- 453
-	elseif p.room.key == "tower" and p.phase == "tower-knock" then -- 454
-		next = "knock" -- 455
-		loop = true -- 456
-		speed = 1.05 -- 457
-	elseif p.room.key == "tower" and (p.deskHold > 0 or p.phase == "tower-given") then -- 458
-		next = "offer" -- 459
-		loop = true -- 460
-		speed = 0.95 -- 461
-	elseif self.throwTimer > 0 then -- 462
-		next = "throw" -- 463
-		loop = false -- 464
-		speed = 1.15 -- 465
-	elseif p.hasBottle and p.aimHold > 0 then -- 466
-		next = "aim" -- 467
-		loop = true -- 468
-		speed = 1 -- 469
-	elseif p.gripping then -- 470
-		next = cartDelta > 0.05 and "pull_walk" or "pull_idle" -- 471
-		loop = true -- 472
-		speed = cartDelta > 0.05 and 1.05 or 0.9 -- 473
-	elseif not a.onGround then -- 474
-		next = "jump" -- 475
-		loop = true -- 476
-		speed = 1 -- 477
-	elseif a.crouch then -- 478
-		next = horizSpeed > 8 and "crouch_walk" or "crouch_idle" -- 479
-		loop = true -- 480
-		speed = horizSpeed > 8 and math.max( -- 481
-			0.75, -- 481
-			math.min(1.25, horizSpeed / 78) -- 481
-		) or 1 -- 481
-	elseif (self.listenTimer > 0 or self.idleStillTimer >= 3) and horizSpeed <= 8 then -- 482
-		next = "listen" -- 483
-		loop = true -- 484
-		speed = self.listenTimer > 0 and 1 or 0.78 -- 485
-	elseif horizSpeed > 135 then -- 486
-		next = "run" -- 487
-		loop = true -- 488
-		speed = math.max( -- 489
-			0.95, -- 489
-			math.min(1.3, horizSpeed / 160) -- 489
-		) -- 489
-	elseif horizSpeed > 8 then -- 490
-		next = "walk" -- 491
-		loop = true -- 492
-		local gateEase = p.room.key == "gate" and p.phase == "gate-walk" and math.max( -- 493
-			0.62, -- 494
-			math.min(1, 0.62 + self.gateWalkTimer * 0.28) -- 494
-		) or 1 -- 495
-		speed = math.max( -- 496
-			0.62, -- 496
-			math.min(1.18, horizSpeed / 112 * gateEase) -- 496
-		) -- 496
-	else -- 496
-		next = "idle" -- 498
-		loop = true -- 499
-		speed = 1 -- 500
-	end -- 500
-	self:playAnim(next, loop, speed) -- 503
-end -- 440
-function Xiaoman3DActor.prototype.playAnim(self, name, loop, speed) -- 506
-	local m = self.model -- 507
-	if m == nil then -- 508
-		return -- 509
-	end -- 509
-	m.speed = speed -- 511
-	if self.currentAnim ~= name or self.animLoop ~= loop then -- 512
-		self.currentAnim = name -- 513
-		self.animLoop = loop -- 514
-		m:play(name, loop) -- 515
-	end -- 515
-end -- 506
-function Xiaoman3DActor.prototype.getDebugState(self, p) -- 519
-	local pos = self.pivot.position -- 520
-	return { -- 521
-		loaded = self.model ~= nil, -- 522
-		visible = self.pivot.visible, -- 523
-		yawDeg = self.yawDeg, -- 524
-		targetYawDeg = self.targetYawDeg, -- 525
-		animName = self.currentAnim, -- 526
-		animCount = self.model ~= nil and self.model.animationCount or 0, -- 527
-		hasHandSocket = self.hasSocket, -- 528
-		bottleInHand = self.heldBottle ~= nil and self.heldBottle.visible, -- 529
-		worldX = p ~= nil and p.player.x or pos.x * 100, -- 530
-		worldY = p ~= nil and p.player.y or pos.y * 100, -- 531
-		worldZ = p ~= nil and -p.player.depth or pos.z * 100 -- 532
-	} -- 532
-end -- 519
-return ____exports -- 519
+function Xiaoman3DActor.prototype.computeTargetYaw(self, p, horizSpeed) -- 380
+	local a = p.player -- 381
+	if p.room.key == "gate" or p.room.key == "city_night" then -- 383
+		if p.phase == "gate-count" then -- 384
+			if p.countTick >= 1080 and p.countTick < 1440 then -- 385
+				return -86 -- 386
+			end -- 386
+			if p.countTick >= 1440 then -- 388
+				return 62 -- 389
+			end -- 389
+			return -74 -- 391
+		end -- 391
+		if p.phase == "gate-walk" and self.gateWalkTimer > 0.2 and self.gateWalkTimer < 0.95 then -- 393
+			return -36 -- 394
+		end -- 394
+		if p.phase == "gate-wait" or p.phase == "gate-hand" then -- 396
+			return -78 -- 397
+		end -- 397
+	end -- 397
+	if p.room.key == "tower" then -- 400
+		if p.phase == "tower-knock" or p.phase == "tower-open" then -- 401
+			return 104 -- 402
+		end -- 402
+		if p.deskHold > 0 or p.phase == "tower-given" then -- 404
+			return 82 -- 405
+		end -- 405
+		if p.phase == "tower-end" then -- 407
+			return 128 -- 408
+		end -- 408
+	end -- 408
+	if p.gripping then -- 411
+		local axleX = p.cartAxle -- 412
+		return axleX <= a.x and -76 or 76 -- 413
+	end -- 413
+	if p.hasBottle and p.aimHold > 0 and p.bottleAimX >= 0 then -- 415
+		local dx = p.bottleAimX - a.x -- 416
+		local dz = a.depth - p.bottleAimDepth -- 417
+		return wrapAngleDeg(math.atan(dx, dz) * (180 / math.pi)) -- 418
+	end -- 418
+	if self.throwTimer > 0 and p.bottleFly ~= nil then -- 420
+		local flight = p.bottleFly -- 421
+		return wrapAngleDeg(math.atan(flight.target.x - flight.x0, flight.startDepth - flight.target.depth) * (180 / math.pi)) -- 422
+	end -- 422
+	if horizSpeed > 2.5 then -- 427
+		local velX = a.vx -- 428
+		local velZ = -a.depthSpeed -- 429
+		return wrapAngleDeg(math.atan(velX, velZ) * (180 / math.pi)) -- 430
+	end -- 430
+	if self.idleStillTimer >= 2.6 and (p.room.key == "outside" or p.room.key == "village" or p.room.key == "forest") then -- 434
+		return -64 -- 435
+	end -- 435
+	return self.targetYawDeg -- 438
+end -- 380
+function Xiaoman3DActor.prototype.selectAnimation(self, p, horizSpeed, cartDelta) -- 441
+	local a = p.player -- 442
+	local next = "idle" -- 443
+	local loop = true -- 444
+	local speed = 1 -- 445
+	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-count" and p.countTick >= 738 and p.countTick < 1440 then -- 447
+		next = "listen" -- 448
+		loop = true -- 449
+		speed = p.countTick >= 1080 and 0.85 or 0.72 -- 450
+	elseif (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-wait" then -- 451
+		next = "listen" -- 452
+		loop = true -- 453
+		speed = 0.78 -- 454
+	elseif p.room.key == "tower" and p.phase == "tower-knock" then -- 455
+		next = "knock" -- 456
+		loop = true -- 457
+		speed = 1.05 -- 458
+	elseif p.room.key == "tower" and (p.deskHold > 0 or p.phase == "tower-given") then -- 459
+		next = "offer" -- 460
+		loop = true -- 461
+		speed = 0.95 -- 462
+	elseif self.throwTimer > 0 then -- 463
+		next = "throw" -- 464
+		loop = false -- 465
+		speed = 1.15 -- 466
+	elseif p.hasBottle and p.aimHold > 0 then -- 467
+		next = "aim" -- 468
+		loop = true -- 469
+		speed = 1 -- 470
+	elseif p.gripping then -- 471
+		next = cartDelta > 0.05 and "pull_walk" or "pull_idle" -- 472
+		loop = true -- 473
+		speed = cartDelta > 0.05 and 1.05 or 0.9 -- 474
+	elseif not a.onGround then -- 475
+		next = "jump" -- 476
+		loop = true -- 477
+		speed = 1 -- 478
+	elseif a.crouch then -- 479
+		next = horizSpeed > 8 and "crouch_walk" or "crouch_idle" -- 480
+		loop = true -- 481
+		speed = horizSpeed > 8 and math.max( -- 482
+			0.75, -- 482
+			math.min(1.25, horizSpeed / 78) -- 482
+		) or 1 -- 482
+	elseif (self.listenTimer > 0 or self.idleStillTimer >= 3) and horizSpeed <= 8 then -- 483
+		next = "listen" -- 484
+		loop = true -- 485
+		speed = self.listenTimer > 0 and 1 or 0.78 -- 486
+	elseif horizSpeed > 135 then -- 487
+		next = "run" -- 488
+		loop = true -- 489
+		speed = math.max( -- 490
+			0.95, -- 490
+			math.min(1.3, horizSpeed / 160) -- 490
+		) -- 490
+	elseif horizSpeed > 8 then -- 491
+		next = "walk" -- 492
+		loop = true -- 493
+		local gateEase = (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-walk" and math.max( -- 494
+			0.62, -- 495
+			math.min(1, 0.62 + self.gateWalkTimer * 0.28) -- 495
+		) or 1 -- 496
+		speed = math.max( -- 497
+			0.62, -- 497
+			math.min(1.18, horizSpeed / 112 * gateEase) -- 497
+		) -- 497
+	else -- 497
+		next = "idle" -- 499
+		loop = true -- 500
+		speed = 1 -- 501
+	end -- 501
+	self:playAnim(next, loop, speed) -- 504
+end -- 441
+function Xiaoman3DActor.prototype.playAnim(self, name, loop, speed) -- 507
+	local m = self.model -- 508
+	if m == nil then -- 509
+		return -- 510
+	end -- 510
+	m.speed = speed -- 512
+	if self.currentAnim ~= name or self.animLoop ~= loop then -- 513
+		self.currentAnim = name -- 514
+		self.animLoop = loop -- 515
+		m:play(name, loop) -- 516
+	end -- 516
+end -- 507
+function Xiaoman3DActor.prototype.getDebugState(self, p) -- 520
+	local pos = self.pivot.position -- 521
+	return { -- 522
+		loaded = self.model ~= nil, -- 523
+		visible = self.pivot.visible, -- 524
+		yawDeg = self.yawDeg, -- 525
+		targetYawDeg = self.targetYawDeg, -- 526
+		animName = self.currentAnim, -- 527
+		animCount = self.model ~= nil and self.model.animationCount or 0, -- 528
+		hasHandSocket = self.hasSocket, -- 529
+		bottleInHand = self.heldBottle ~= nil and self.heldBottle.visible, -- 530
+		worldX = p ~= nil and p.player.x or pos.x * 100, -- 531
+		worldY = p ~= nil and p.player.y or pos.y * 100, -- 532
+		worldZ = p ~= nil and -p.player.depth or pos.z * 100 -- 533
+	} -- 533
+end -- 520
+return ____exports -- 520

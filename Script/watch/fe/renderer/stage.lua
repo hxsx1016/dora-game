@@ -41,37 +41,37 @@ local function roomSeed(key) -- 29
 end -- 29
 --- 将特定明代场景道具（空筐墙/粮袋堆/木帘/窗板/石井栏）映射至专属 props_ming.clip 手绘精灵，避免退化为通用砖木块
 local function dedicatedSolidProp(solid) -- 46
-	if solid.art == "basket_wall" then -- 46
+	if solid.art == "basket_wall" then -- 47
 		return {clip = "basket_wall", natAR = 144 / 90, heightMul = 1.08, tileable = true} -- 48
 	end -- 48
-	if solid.art == "curtain" then -- 48
+	if solid.art == "curtain" then -- 50
 		return {clip = "curtain", natAR = 144 / 126, heightMul = 1.06, tileable = false} -- 51
 	end -- 51
-	if solid.art == "board" then -- 51
+	if solid.art == "board" then -- 53
 		return {clip = "window_board", natAR = 88 / 144, heightMul = 1.04, tileable = false} -- 54
 	end -- 54
-	if solid.art == "thin_wood" then -- 54
+	if solid.art == "thin_wood" then -- 56
 		return {clip = "window_board", natAR = 88 / 144, heightMul = 1, tileable = true} -- 57
 	end -- 57
-	if solid.id == "s1_well" or solid.art == "well" or (string.find(solid.label, "井背", nil, true) or 0) - 1 >= 0 then -- 57
+	if solid.id == "s1_well" or solid.art == "well" or (string.find(solid.label, "井背", nil, true) or 0) - 1 >= 0 then -- 59
 		return {clip = "well_curb", natAR = 144 / 120, heightMul = 1.12, tileable = false} -- 60
 	end -- 60
-	if solid.art == "grain_sack" or (string.find(solid.label, "粮台", nil, true) or 0) - 1 >= 0 or (string.find(solid.label, "粮袋", nil, true) or 0) - 1 >= 0 then -- 60
+	if solid.art == "grain_sack" or (string.find(solid.label, "粮台", nil, true) or 0) - 1 >= 0 or (string.find(solid.label, "粮袋", nil, true) or 0) - 1 >= 0 then -- 62
 		return {clip = "grain_sack", natAR = 144 / 74, heightMul = 1.12, tileable = true} -- 63
 	end -- 63
 	return nil -- 65
 end -- 46
 local function coverArt(solid) -- 68
-	if solid.art == "gate_post" or solid.art == "wall" then -- 68
+	if solid.art == "gate_post" or solid.art == "wall" then -- 69
 		return "wall" -- 70
 	end -- 70
-	if solid.art == "thin_wood" or solid.art == "board" or solid.art == "cover_wood" then -- 70
+	if solid.art == "thin_wood" or solid.art == "board" or solid.art == "cover_wood" then -- 72
 		return "cover_wood" -- 73
 	end -- 73
-	if solid.art == "cover_stone" then -- 73
+	if solid.art == "cover_stone" then -- 75
 		return "cover_stone" -- 76
 	end -- 76
-	if solid.art == "fence" then -- 76
+	if solid.art == "fence" then -- 78
 		return "fence" -- 79
 	end -- 79
 	return ((string.find(solid.label, "柜", nil, true) or 0) - 1 >= 0 or (string.find(solid.label, "货", nil, true) or 0) - 1 >= 0) and "cover_wood" or "cover_stone" -- 81
@@ -124,7 +124,7 @@ function StageRenderer.prototype.drawBackdrop(self, bgDraw, bgGlow, assets, p, c
 		0, -- 129
 		math.max(h - artH, backRoadY - artH * 0.25) -- 129
 	) -- 129
-	if assets:tryPlace( -- 129
+	if assets:tryPlace( -- 130
 		farSlot, -- 130
 		"scene", -- 130
 		w * (0.5 - progress * 0.08), -- 130
@@ -178,7 +178,7 @@ function StageRenderer.prototype.drawBackdrop(self, bgDraw, bgGlow, assets, p, c
 		toColor(theme.skyHorizon), -- 140
 		toColor(theme.skyMid) -- 140
 	) -- 140
-	if theme.showMoon then -- 140
+	if theme.showMoon then -- 141
 		local mx = w * theme.moonXFrac - (cam.x - p.room.minX) * 0.015 -- 142
 		local my = h * theme.moonYFrac -- 143
 		local mr = math.max(18, h * 0.044) -- 144
@@ -211,7 +211,7 @@ end -- 108
 function StageRenderer.prototype.drawDressing(self, assets, backdropKey, cam, progress, backRoadY) -- 159
 	local w = cam.viewW -- 166
 	local x = w * (0.76 - progress * 0.24) -- 167
-	if backdropKey == "forest" or backdropKey == "outside" or backdropKey == "tower" then -- 167
+	if backdropKey == "forest" or backdropKey == "outside" or backdropKey == "tower" then -- 170
 		assets:tryPlace( -- 171
 			"pine", -- 171
 			"mid_pine", -- 171
@@ -221,7 +221,7 @@ function StageRenderer.prototype.drawDressing(self, assets, backdropKey, cam, pr
 			cam:len(104), -- 171
 			{layer = 1, opacity = 0.48} -- 172
 		) -- 172
-	elseif backdropKey == "street" then -- 172
+	elseif backdropKey == "street" then -- 173
 		assets:tryPlace( -- 174
 			"dp_ruin_house_a", -- 174
 			"mid_ruin", -- 174
@@ -232,7 +232,7 @@ function StageRenderer.prototype.drawDressing(self, assets, backdropKey, cam, pr
 			{layer = 1, opacity = 0.42} -- 175
 		) -- 175
 	end -- 175
-	if backdropKey == "street" or backdropKey == "checkpoint" or backdropKey == "prologue" then -- 175
+	if backdropKey == "street" or backdropKey == "checkpoint" or backdropKey == "prologue" then -- 177
 		local lanternSway = math.sin(progress * 6 + cam.x * 0.004) * 2.5 -- 178
 		assets:tryPlace( -- 179
 			"prop_lantern", -- 179
@@ -336,7 +336,7 @@ function StageRenderer.prototype.drawPlayableWorld(self, groundDraw, fgGlow, ass
 		occlusion, -- 228
 		fadeDt -- 228
 	) -- 228
-	if p.room.key == "gate" then -- 228
+	if p.room.key == "gate" or p.room.key == "city_night" and (string.find(p.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 229
 		self:drawGateShutter( -- 230
 			rLine, -- 230
 			fgGlow, -- 230
@@ -370,10 +370,10 @@ function StageRenderer.prototype.drawForegroundFraming(self, fgDraw, w, h, _p, _
 end -- 236
 function StageRenderer.prototype.drawBoundaryClosures(self, assets, p, cam) -- 248
 	local road = p.room.depth -- 249
-	if road == nil then -- 249
+	if road == nil then -- 250
 		return -- 251
 	end -- 251
-	if p.room.key == "outside" or p.room.key == "village" or p.room.key == "forest" or p.room.key == "tower" or p.room.key == "museum" then -- 251
+	if p.room.key == "outside" or p.room.key == "village" or p.room.key == "forest" or p.room.key == "tower" or p.room.key == "museum" then -- 253
 		return -- 254
 	end -- 254
 	local function hasWallNear(targetX) -- 256
@@ -382,10 +382,10 @@ function StageRenderer.prototype.drawBoundaryClosures(self, assets, p, cam) -- 2
 			while i < #p.room.solids do -- 257
 				do -- 257
 					local s = p.room.solids[i + 1] -- 258
-					if s.decorative == true then -- 258
+					if s.decorative == true then -- 259
 						goto __continue36 -- 259
 					end -- 259
-					if s.h >= 100 and (math.abs(s.x - targetX) <= 85 or math.abs(s.x + s.w - targetX) <= 85) then -- 259
+					if s.h >= 100 and (math.abs(s.x - targetX) <= 85 or math.abs(s.x + s.w - targetX) <= 85) then -- 260
 						return true -- 261
 					end -- 261
 				end -- 261
@@ -401,9 +401,9 @@ function StageRenderer.prototype.drawBoundaryClosures(self, assets, p, cam) -- 2
 	local frontY = cam:sy(0, road.min) -- 269
 	local barW = cam:len(46) -- 270
 	local barH = cam:len(84) -- 271
-	if not hasWallNear(minX) then -- 271
+	if not hasWallNear(minX) then -- 272
 		local lx = cam:sx(minX + 6) -- 273
-		if lx + barW > -20 and lx - barW < cam.viewW + 20 then -- 273
+		if lx + barW > -20 and lx - barW < cam.viewW + 20 then -- 274
 			assets:tryPlace( -- 275
 				"dp_boundary_barricade", -- 275
 				"bound_left_back", -- 275
@@ -430,9 +430,9 @@ function StageRenderer.prototype.drawBoundaryClosures(self, assets, p, cam) -- 2
 			) -- 279
 		end -- 279
 	end -- 279
-	if not hasWallNear(maxX) then -- 279
+	if not hasWallNear(maxX) then -- 283
 		local rx = cam:sx(maxX - 6) -- 284
-		if rx + barW > -20 and rx - barW < cam.viewW + 20 then -- 284
+		if rx + barW > -20 and rx - barW < cam.viewW + 20 then -- 285
 			assets:tryPlace( -- 286
 				"dp_boundary_barricade", -- 286
 				"bound_right_back", -- 286
@@ -479,7 +479,7 @@ function StageRenderer.prototype.drawFloors(self, groundDraw, roadLineDraw, grou
 			end -- 310
 			local road = ____isMain_0 -- 310
 			local top = cam:sy(floor.y, road and road.min or 0) -- 311
-			if road ~= nil then -- 311
+			if road ~= nil then -- 312
 				self:drawRoad( -- 313
 					groundDraw, -- 313
 					roadLineDraw, -- 313
@@ -496,7 +496,7 @@ function StageRenderer.prototype.drawFloors(self, groundDraw, roadLineDraw, grou
 			end -- 313
 			local height = cam:len(isMain and 22 or 12) -- 315
 			local bottom = top - height -- 316
-			if isMain and bottom > 0 then -- 316
+			if isMain and bottom > 0 then -- 317
 				fillVGradRect( -- 318
 					groundDraw, -- 318
 					left, -- 318
@@ -526,7 +526,7 @@ function StageRenderer.prototype.drawFloors(self, groundDraw, roadLineDraw, grou
 						height, -- 326
 						{layer = 3} -- 326
 					) -- 326
-					if grass and isMain and j % 3 == 1 then -- 326
+					if grass and isMain and j % 3 == 1 then -- 327
 						groundArt:tryPlace( -- 328
 							"grass_low", -- 328
 							(("edge_" .. tostring(i)) .. "_") .. tostring(j), -- 328
@@ -553,7 +553,7 @@ end -- 296
 function StageRenderer.prototype.drawRoad(self, groundDraw, roadLineDraw, groundArt, floorIdx, left, right, front, back, road, cam, theme) -- 342
 	local width = right - left -- 355
 	local height = back - front -- 356
-	if width <= 1 or height <= 1 then -- 356
+	if width <= 1 or height <= 1 then -- 357
 		return -- 358
 	end -- 358
 	local nearCol = lerpRGBA(theme.groundBody, PALETTE.steelMid, 0.36) -- 360
@@ -607,7 +607,7 @@ function StageRenderer.prototype.drawRoad(self, groundDraw, roadLineDraw, ground
 					do -- 380
 						local tx0 = left + col * twBase -- 381
 						local tw = math.min(twBase, right - tx0) -- 382
-						if tw <= 2 then -- 382
+						if tw <= 2 then -- 383
 							goto __continue56 -- 383
 						end -- 383
 						groundArt:tryPlace( -- 384
@@ -645,7 +645,7 @@ function StageRenderer.prototype.drawRoad(self, groundDraw, roadLineDraw, ground
 			do -- 395
 				local tx0 = left + col * curbW -- 396
 				local tw = math.min(curbW, right - tx0) -- 397
-				if tw <= 2 then -- 397
+				if tw <= 2 then -- 398
 					goto __continue59 -- 398
 				end -- 398
 				groundArt:tryPlace( -- 399
@@ -673,7 +673,7 @@ function StageRenderer.prototype.drawRoad(self, groundDraw, roadLineDraw, ground
 		while j <= lastJoint do -- 411
 			do -- 411
 				local xFront = cam:sx(j * stepWorld) -- 412
-				if xFront < left - 60 or xFront > right + 60 then -- 412
+				if xFront < left - 60 or xFront > right + 60 then -- 413
 					goto __continue62 -- 413
 				end -- 413
 				local xBack = vpX + (xFront - vpX) * cam:depthScale(road.max, true) -- 415
@@ -757,7 +757,7 @@ function StageRenderer.prototype.drawStairs(self, fgDraw, fgGlow, assets, p, cam
 						local wx1 = wx0 + stepW -- 461
 						local x0 = cam:sx(wx0) -- 462
 						local x1 = cam:sx(wx1) -- 463
-						if x1 < 0 or x0 > cam.viewW then -- 463
+						if x1 < 0 or x0 > cam.viewW then -- 464
 							goto __continue70 -- 465
 						end -- 465
 						local y1 = cam:sy(wy, dMin) -- 467
@@ -765,7 +765,7 @@ function StageRenderer.prototype.drawStairs(self, fgDraw, fgGlow, assets, p, cam
 						local yRear = cam:sy(wy, dMax) -- 469
 						local sw = x1 - x0 -- 470
 						local cx = (x0 + x1) * 0.5 -- 471
-						if yRear > y1 + 1 then -- 471
+						if yRear > y1 + 1 then -- 473
 							assets:tryPlace( -- 474
 								"dp_stone_top", -- 474
 								(("stairs_cap_" .. tostring(i)) .. "_") .. tostring(k), -- 474
@@ -777,7 +777,7 @@ function StageRenderer.prototype.drawStairs(self, fgDraw, fgGlow, assets, p, cam
 							) -- 474
 						end -- 474
 						local riserH = y1 - y0 -- 479
-						if riserH > 2 then -- 479
+						if riserH > 2 then -- 480
 							local courseH = math.max( -- 481
 								12, -- 481
 								cam:len(14) -- 481
@@ -841,9 +841,9 @@ function StageRenderer.prototype.isSolidActive(self, p, s) -- 499
 			local b = p.boxes[i + 1] -- 504
 			local sameId = s.id ~= nil and b.id == s.id -- 505
 			local sameGeom = math.abs(b.x0 - s.x) < 0.5 and math.abs(b.y0 - s.y) < 0.5 and math.abs(b.x1 - b.x0 - s.w) < 0.5 and math.abs(b.y1 - b.y0 - s.h) < 0.5 and (s.depth == nil or b.depth ~= nil and math.abs(b.depth.min - s.depth.min) < 0.5) -- 506
-			if sameId or sameGeom then -- 506
+			if sameId or sameGeom then -- 509
 				matched = true -- 510
-				if b.broken ~= true and b.hidden ~= true then -- 510
+				if b.broken ~= true and b.hidden ~= true then -- 511
 					anyVisible = true -- 512
 				end -- 512
 			end -- 512
@@ -859,10 +859,10 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 		while i < #p.room.solids do -- 532
 			do -- 532
 				local s = p.room.solids[i + 1] -- 533
-				if s.decorative == true then -- 533
-					if p.room.depth ~= nil and (s.art == "stove_hearth" or s.art == "well") then -- 533
+				if s.decorative == true then -- 535
+					if p.room.depth ~= nil and (s.art == "stove_hearth" or s.art == "well") then -- 536
 						local bx = cam:sx(s.x + s.w * 0.5) -- 537
-						if bx > -80 and bx < cam.viewW + 80 then -- 537
+						if bx > -80 and bx < cam.viewW + 80 then -- 538
 							local backDepth = p.room.depth.max -- 539
 							local by = cam:sy(0, backDepth) -- 540
 							local dLayer = depthOrder(backDepth, -2) -- 541
@@ -876,7 +876,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 								cam:len(7) * dScale, -- 543
 								{layer = dLayer - 1, opacity = 0.72} -- 543
 							) -- 543
-							if s.art == "stove_hearth" then -- 543
+							if s.art == "stove_hearth" then -- 546
 								assets:tryPlace( -- 547
 									"dp_stove_hearth", -- 547
 									"decor_stove_" .. tostring(i), -- 547
@@ -901,18 +901,18 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 					end -- 551
 					goto __continue83 -- 557
 				end -- 557
-				if s.id == "e3_bench" or s.id == "tower_desk" then -- 557
+				if s.id == "e3_bench" or s.id == "tower_desk" then -- 559
 					goto __continue83 -- 560
 				end -- 560
-				if not self:isSolidActive(p, s) then -- 560
+				if not self:isSolidActive(p, s) then -- 563
 					goto __continue83 -- 564
 				end -- 564
-				if (p.room.key == "village" or p.room.key == "tutorial") and (string.find(s.label, "瓶架", nil, true) or 0) - 1 >= 0 then -- 564
+				if (p.room.key == "village" or p.room.key == "tutorial") and (string.find(s.label, "瓶架", nil, true) or 0) - 1 >= 0 then -- 567
 					goto __continue83 -- 568
 				end -- 568
 				local x0 = cam:sx(s.x) -- 570
 				local x1 = cam:sx(s.x + s.w) -- 571
-				if p.room.depth ~= nil and s.depth ~= nil then -- 571
+				if p.room.depth ~= nil and s.depth ~= nil then -- 572
 					local opacity = occlusion:update( -- 573
 						"solid_" .. tostring(i), -- 573
 						{ -- 573
@@ -926,7 +926,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 						p, -- 576
 						fadeDt -- 576
 					) -- 576
-					if x1 > 0 and x0 < cam.viewW then -- 576
+					if x1 > 0 and x0 < cam.viewW then -- 577
 						self:drawDepthSolid( -- 578
 							fgDraw, -- 578
 							overlayDraw, -- 578
@@ -948,10 +948,10 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 				local y1 = cam:sy(s.y + s.h) -- 583
 				local sw = x1 - x0 -- 584
 				local sh = y1 - y0 -- 585
-				if sw <= 1 or sh <= 1 or x1 < 0 or x0 > cam.viewW then -- 585
+				if sw <= 1 or sh <= 1 or x1 < 0 or x0 > cam.viewW then -- 586
 					goto __continue83 -- 587
 				end -- 587
-				if p.room.key == "outside" and s.y > 10 then -- 587
+				if p.room.key == "outside" and s.y > 10 then -- 591
 					local groundY = cam:sy(0) -- 592
 					local pierW = cam:len(16) -- 593
 					assets:tryPlace( -- 594
@@ -973,8 +973,8 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 						{layer = 0} -- 595
 					) -- 595
 				end -- 595
-				if s.passable == true then -- 595
-					if not assets:tryPlace( -- 595
+				if s.passable == true then -- 599
+					if not assets:tryPlace( -- 600
 						"grass", -- 600
 						"hide_grass_" .. tostring(i), -- 600
 						(x0 + x1) * 0.5, -- 600
@@ -997,7 +997,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 					end -- 602
 					goto __continue83 -- 604
 				end -- 604
-				if (string.find(s.label, "绞盘", nil, true) or 0) - 1 >= 0 then -- 604
+				if (string.find(s.label, "绞盘", nil, true) or 0) - 1 >= 0 then -- 608
 					self:drawWinch( -- 609
 						fgDraw, -- 609
 						assets, -- 609
@@ -1010,7 +1010,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 					) -- 609
 					goto __continue83 -- 610
 				end -- 610
-				if p.room.key == "tower" then -- 610
+				if p.room.key == "tower" then -- 614
 					self:drawTowerStructure( -- 615
 						fgDraw, -- 615
 						fgGlow, -- 615
@@ -1026,7 +1026,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 					) -- 615
 					goto __continue83 -- 616
 				end -- 616
-				if s.art == "red_cart" then -- 616
+				if s.art == "red_cart" then -- 620
 					assets:tryPlace( -- 621
 						"dp_shadow_contact", -- 621
 						"red_cart_sh", -- 621
@@ -1047,7 +1047,7 @@ function StageRenderer.prototype.drawSolids(self, fgDraw, overlayDraw, fgGlow, a
 					) -- 622
 					goto __continue83 -- 623
 				end -- 623
-				if s.h <= 64 and s.y <= 2 then -- 623
+				if s.h <= 64 and s.y <= 2 then -- 627
 					self:drawCoverBlock( -- 628
 						overlayDraw, -- 628
 						fgGlow, -- 628
@@ -1088,7 +1088,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 	local capHeight = rear - top -- 658
 	local center = (left + right) * 0.5 -- 659
 	local dShade = cam:depthShade(depth.min, true) -- 660
-	if (string.find(solid.label, "绞盘", nil, true) or 0) - 1 >= 0 then -- 660
+	if (string.find(solid.label, "绞盘", nil, true) or 0) - 1 >= 0 then -- 663
 		assets:tryPlace( -- 664
 			"dp_shadow_contact", -- 664
 			"winch_sh_" .. tostring(solid.x), -- 664
@@ -1110,7 +1110,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 		) -- 667
 		return -- 668
 	end -- 668
-	if solid.art == "latch" then -- 668
+	if solid.art == "latch" then -- 672
 		local groundY = cam:sy(0, depth.min) -- 673
 		local postH = math.max(frontH, top - groundY) -- 674
 		assets:tryPlace( -- 675
@@ -1171,7 +1171,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 		) -- 685
 		return -- 686
 	end -- 686
-	if solid.art == "gate_post" and depth.min > LANE_DEPTH.middle then -- 686
+	if solid.art == "gate_post" and depth.min > LANE_DEPTH.middle then -- 689
 		assets:tryPlace( -- 690
 			"slab", -- 690
 			"gate_sill_" .. tostring(solid.x), -- 690
@@ -1184,7 +1184,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 				color = Color(180, 169, 150, 255) -- 691
 			} -- 691
 		) -- 691
-		if p.room.key ~= "gate" then -- 691
+		if p.room.key ~= "gate" then -- 693
 			local beamY = cam:sy(solid.y + solid.h - 10, LANE_DEPTH.lower) -- 694
 			local beamW = math.max( -- 695
 				width * 2.8, -- 695
@@ -1219,7 +1219,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 		{layer = layer - 1, opacity = 0.78 * opacity} -- 707
 	) -- 707
 	local propArt = dedicatedSolidProp(solid) -- 713
-	if propArt ~= nil then -- 713
+	if propArt ~= nil then -- 714
 		local propPath = "assets/art/props_ming.clip|" .. propArt.clip -- 715
 		local drawH = frontH * propArt.heightMul -- 716
 		local cols = propArt.tileable and math.max( -- 717
@@ -1228,7 +1228,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 				6, -- 718
 				math.floor(solid.w / math.max(1, solid.h) / propArt.natAR + 0.5) -- 718
 			) -- 718
-		) or 1 -- 718
+		) or 1 -- 719
 		local colW = width / cols -- 720
 		local tint = occlusionTint( -- 721
 			opacity, -- 721
@@ -1242,7 +1242,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			local col = 0 -- 723
 			while col < cols do -- 723
 				local tileKey = col == 0 and key or (key .. "_c") .. tostring(col) -- 724
-				if assets:tryPlacePath( -- 724
+				if assets:tryPlacePath( -- 725
 					propPath, -- 725
 					tileKey, -- 725
 					left + (col + 0.5) * colW, -- 725
@@ -1263,7 +1263,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 				col = col + 1 -- 723
 			end -- 723
 		end -- 723
-		if placedProp then -- 723
+		if placedProp then -- 736
 			return -- 737
 		end -- 737
 	end -- 737
@@ -1274,13 +1274,13 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 		capHeight, -- 744
 		cam:len(10) -- 744
 	) or capHeight -- 744
-	if slot ~= "fence" and not isSoftCloth and visCapH > 2 and frontH > 8 then -- 744
+	if slot ~= "fence" and not isSoftCloth and visCapH > 2 and frontH > 8 then -- 747
 		local viewShift = (cam.viewW * 0.5 - center) / math.max(240, cam.viewW * 0.5) -- 748
 		local sidePx = math.min( -- 749
 			cam:len(14), -- 749
 			math.abs(viewShift) * visCapH * 0.65 -- 749
 		) -- 749
-		if sidePx >= 2.2 then -- 749
+		if sidePx >= 2.2 then -- 750
 			local sideSlot = timber and "dp_wood_side" or (isStoneCover and "dp_stone_side" or "dp_wall_side") -- 751
 			local sideX = viewShift > 0 and right + sidePx * 0.5 or left - sidePx * 0.5 -- 752
 			assets:tryPlace( -- 753
@@ -1304,7 +1304,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			) -- 756
 		end -- 756
 	end -- 756
-	if isSoftCloth then -- 756
+	if isSoftCloth then -- 762
 		assets:tryPlace( -- 763
 			"fe_beam_wood", -- 763
 			(("cap_" .. tostring(solid.x)) .. "_") .. tostring(depth.min), -- 763
@@ -1324,7 +1324,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 				layer = layer + 1 -- 766
 			} -- 766
 		) -- 766
-	elseif slot ~= "fence" and visCapH > 1 then -- 766
+	elseif slot ~= "fence" and visCapH > 1 then -- 768
 		local capSlot = timber and "dp_wood_top" or (isStoneCover and "dp_stone_top" or "dp_wall_top") -- 769
 		local capTint = occlusionTint( -- 770
 			opacity, -- 770
@@ -1347,7 +1347,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			} -- 774
 		) -- 774
 	end -- 774
-	if timber and solid.h > solid.w * 1.6 then -- 774
+	if timber and solid.h > solid.w * 1.6 then -- 779
 		local segs = math.max( -- 780
 			1, -- 780
 			math.min( -- 780
@@ -1381,7 +1381,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 		end -- 783
 		return -- 789
 	end -- 789
-	if timber and solid.w > solid.h * 5 then -- 789
+	if timber and solid.w > solid.h * 5 then -- 793
 		local segs = math.max( -- 794
 			2, -- 794
 			math.min( -- 794
@@ -1423,7 +1423,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			10, -- 810
 			math.floor(solid.w / 72 + 0.5) -- 810
 		) -- 810
-	) or math.max( -- 810
+	) or math.max( -- 811
 		1, -- 811
 		math.min( -- 811
 			10, -- 811
@@ -1437,7 +1437,7 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			10, -- 814
 			math.ceil(solid.h * 1.25 / math.max(1, solid.w / cols)) -- 814
 		) -- 814
-	) or math.max( -- 814
+	) or math.max( -- 815
 		1, -- 815
 		math.min( -- 815
 			6, -- 815
@@ -1472,11 +1472,11 @@ function StageRenderer.prototype.drawDepthSolid(self, draw, overlayDraw, fgGlow,
 			row = row + 1 -- 819
 		end -- 819
 	end -- 819
-	if not p.childMode and solid.h <= 64 and solid.y <= 2 and (p.coverHug or p.coverNear) then -- 819
+	if not p.childMode and solid.h <= 64 and solid.y <= 2 and (p.coverHug or p.coverNear) then -- 829
 		local plx = p.player.x -- 830
 		local nearLeft = math.abs(plx - solid.x) < 42 -- 831
 		local nearRight = math.abs(plx - (solid.x + solid.w)) < 42 -- 832
-		if (nearLeft or nearRight) and math.abs(p.player.depth - (depth.min + depth.max) * 0.5) <= 28 then -- 832
+		if (nearLeft or nearRight) and math.abs(p.player.depth - (depth.min + depth.max) * 0.5) <= 28 then -- 833
 			local edgeX = nearLeft and left - 1.5 or right + 1.5 -- 834
 			local col = p.coverHug and (timber and PALETTE.amberCore or PALETTE.moonPale) or PALETTE.silkDim -- 835
 			overlayDraw:drawSegment( -- 836
@@ -1548,7 +1548,7 @@ function StageRenderer.prototype.drawCoverBlock(self, fgDraw, fgGlow, assets, x0
 		local c = 0 -- 873
 		while c < cols do -- 873
 			local k = c == 0 and "cover_" .. tostring(s.x) or (("cover_" .. tostring(s.x)) .. "_") .. tostring(c) -- 874
-			if assets:tryPlace( -- 874
+			if assets:tryPlace( -- 875
 				slot, -- 875
 				k, -- 875
 				x0 + (c + 0.5) * tileW, -- 875
@@ -1562,7 +1562,7 @@ function StageRenderer.prototype.drawCoverBlock(self, fgDraw, fgGlow, assets, x0
 			c = c + 1 -- 873
 		end -- 873
 	end -- 873
-	if not placed then -- 873
+	if not placed then -- 879
 		fillVGradRect( -- 880
 			fgDraw, -- 880
 			x0, -- 880
@@ -1579,11 +1579,11 @@ function StageRenderer.prototype.drawCoverBlock(self, fgDraw, fgGlow, assets, x0
 			toColor(theme.groundRim) -- 881
 		) -- 881
 	end -- 881
-	if not p.childMode and (p.coverHug or p.coverNear) then -- 881
+	if not p.childMode and (p.coverHug or p.coverNear) then -- 885
 		local plx = p.player.x -- 886
 		local nearLeft = math.abs(plx - s.x) < 42 -- 887
 		local nearRight = math.abs(plx - (s.x + s.w)) < 42 -- 888
-		if nearLeft or nearRight then -- 888
+		if nearLeft or nearRight then -- 889
 			local edgeX = nearLeft and x0 - 1.5 or x0 + sw + 1.5 -- 890
 			local isWood = slot == "cover_wood" -- 891
 			local col = p.coverHug and (isWood and PALETTE.amberCore or PALETTE.moonPale) or PALETTE.silkDim -- 892
@@ -1597,7 +1597,7 @@ function StageRenderer.prototype.drawCoverBlock(self, fgDraw, fgGlow, assets, x0
 	end -- 893
 end -- 861
 function StageRenderer.prototype.drawWinch(self, draw, assets, x0, y0, sw, sh, p, layer) -- 901
-	if layer == nil then -- 901
+	if layer == nil then -- 906
 		layer = 2 -- 906
 	end -- 906
 	local cx = x0 + sw * 0.5 -- 908
@@ -1637,29 +1637,29 @@ function StageRenderer.prototype.drawGateShutter(self, fgDraw, fgGlow, assets, p
 		____temp_3 = nil -- 928
 	end -- 928
 	local g = ____temp_3 -- 928
-	if g == nil then -- 928
+	if g == nil then -- 929
 		return -- 930
 	end -- 930
 	local closeFrac = 0.08 -- 933
-	if p.phase == "gate-hold" then -- 933
+	if p.phase == "gate-hold" then -- 934
 		closeFrac = 0.08 + 0.36 * math.min( -- 935
 			1, -- 935
 			p.gateTick / math.max(1, g.holdTicks) -- 935
 		) -- 935
-	elseif p.phase == "gate-send" then -- 935
+	elseif p.phase == "gate-send" then -- 936
 		closeFrac = 0.44 -- 937
-	elseif p.phase == "gate-count" then -- 937
+	elseif p.phase == "gate-count" then -- 938
 		closeFrac = 0.44 + 0.56 * math.min(1, p.countTick / 360) -- 939
-	elseif p.phase == "gate-walk" or p.phase == "gate-wait" or p.phase == "gate-hand" then -- 939
+	elseif p.phase == "gate-walk" or p.phase == "gate-wait" or p.phase == "gate-hand" then -- 940
 		closeFrac = 1 -- 941
 	end -- 941
-	local gx0 = cam:sx(864) -- 943
-	local gx1 = cam:sx(1016) -- 944
+	local gx0 = cam:sx(g.doorX + 4) -- 943
+	local gx1 = cam:sx(g.doorX + 156) -- 944
 	local topY = cam:sy(160) -- 945
 	local botY = cam:sy(160 * (1 - closeFrac)) -- 946
 	local shutterW = gx1 - gx0 -- 947
 	local shutterH = topY - botY -- 948
-	if shutterH > 2 then -- 948
+	if shutterH > 2 then -- 949
 		fillVGradRect( -- 950
 			fgDraw, -- 950
 			gx0, -- 950
@@ -1693,7 +1693,7 @@ function StageRenderer.prototype.drawGateShutter(self, fgDraw, fgGlow, assets, p
 			end -- 954
 		end -- 954
 	end -- 954
-	if closeFrac < 0.98 then -- 954
+	if closeFrac < 0.98 then -- 960
 		local gapH = math.max( -- 961
 			8, -- 961
 			botY - cam:sy(0) -- 961
@@ -1716,7 +1716,7 @@ function StageRenderer.prototype.drawGateShutter(self, fgDraw, fgGlow, assets, p
 	end -- 963
 end -- 920
 function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets, x0, y0, sw, sh, s, p, cam, time) -- 967
-	if s.id == "tower_door" then -- 967
+	if s.id == "tower_door" then -- 975
 		return -- 976
 	end -- 976
 	fillVGradRect( -- 978
@@ -1734,7 +1734,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 		1, -- 979
 		Color(42, 54, 72, 145) -- 979
 	) -- 979
-	if (string.find(s.label, "塔身", nil, true) or 0) - 1 >= 0 then -- 979
+	if (string.find(s.label, "塔身", nil, true) or 0) - 1 >= 0 then -- 981
 		self:tileMasonry( -- 982
 			assets, -- 982
 			s, -- 982
@@ -1743,7 +1743,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 			sw, -- 982
 			sh -- 982
 		) -- 982
-		if s.w >= 60 then -- 982
+		if s.w >= 60 then -- 983
 			local ribs = 4 -- 985
 			local r = 1 -- 986
 			do -- 986
@@ -1805,7 +1805,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 			) -- 1005
 		end -- 1005
 	end -- 1005
-	if (string.find(s.label, "门楣", nil, true) or 0) - 1 >= 0 then -- 1005
+	if (string.find(s.label, "门楣", nil, true) or 0) - 1 >= 0 then -- 1010
 		self:tileMasonry( -- 1011
 			assets, -- 1011
 			s, -- 1011
@@ -1818,7 +1818,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 		local cx = x0 + sw * 0.5 -- 1017
 		local lampY = y0 - 8 -- 1018
 		local doorHeight = y0 - math.max(0, y0 - sh * 3.8) -- 1019
-		if not opened then -- 1019
+		if not opened then -- 1020
 			assets:tryPlace( -- 1021
 				"prop_tower_door", -- 1021
 				"tower_door", -- 1021
@@ -1892,7 +1892,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 			4.5, -- 1042
 			toColor(PALETTE.amberCore) -- 1042
 		) -- 1042
-		if opened then -- 1042
+		if opened then -- 1045
 			local deskCx = cam:sx(p.ox + 605) -- 1046
 			local groundY = cam:sy(0) -- 1047
 			local deskW = cam:len(84) -- 1048
@@ -1917,7 +1917,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 			local guardX = deskCx + cam:len(26) -- 1056
 			local guardFrame = math.floor(time * (writing and 3.2 or 3.8)) % 4 -- 1057
 			local guardClip = writing and GUARD_WRITE_CLIPS[guardFrame + 1] or GUARD_LANTERN_CLIPS[guardFrame + 1] -- 1058
-			if not assets:tryPlacePath( -- 1058
+			if not assets:tryPlacePath( -- 1061
 				guardClip, -- 1061
 				"tower_guard_npc", -- 1061
 				guardX, -- 1061
@@ -1952,7 +1952,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 					Color(42, 50, 62, 245) -- 1071
 				) -- 1071
 			end -- 1071
-			if not assets:tryPlace( -- 1071
+			if not assets:tryPlace( -- 1074
 				"prop_table", -- 1074
 				"tower_guard_desk", -- 1074
 				deskCx, -- 1074
@@ -2004,7 +2004,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 				), -- 1084
 				Color(232, 222, 198, 245) -- 1084
 			) -- 1084
-			if writing then -- 1084
+			if writing then -- 1085
 				assets:tryPlace( -- 1086
 					"prop_lantern", -- 1086
 					"tower_desk_lamp", -- 1086
@@ -2046,8 +2046,8 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 					12 -- 1089
 				) -- 1089
 			end -- 1089
-			if p.deskHold >= 12 or p.towerHanded then -- 1089
-				if not assets:tryPlacePath( -- 1089
+			if p.deskHold >= 12 or p.towerHanded then -- 1092
+				if not assets:tryPlacePath( -- 1093
 					"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 1093
 					"tower_desk_pouch", -- 1093
 					deskCx - cam:len(22), -- 1093
@@ -2067,7 +2067,7 @@ function StageRenderer.prototype.drawTowerStructure(self, fgDraw, fgGlow, assets
 					) -- 1099
 				end -- 1099
 			end -- 1099
-			if writing then -- 1099
+			if writing then -- 1102
 				fgDraw:drawRect( -- 1103
 					Rect( -- 1103
 						deskCx - cam:len(6), -- 1103
@@ -2108,7 +2108,7 @@ function StageRenderer.prototype.drawGrassCluster(self, fgDraw, fgGlow, x0, y0, 
 			k = k + 1 -- 1119
 		end -- 1119
 	end -- 1119
-	if nearPlayer then -- 1119
+	if nearPlayer then -- 1132
 		fgGlow:drawSegment( -- 1133
 			Vec2(x0, y0 + 2), -- 1133
 			Vec2(x0 + sw, y0 + 2), -- 1133
@@ -2119,7 +2119,7 @@ function StageRenderer.prototype.drawGrassCluster(self, fgDraw, fgGlow, x0, y0, 
 end -- 1109
 function StageRenderer.prototype.drawArch(self, draw, assets, p, cam) -- 1137
 	local a = p.room.arch -- 1143
-	if p.room.key ~= "outside" or a.h <= 0 or a.x1 <= a.x0 then -- 1143
+	if p.room.key ~= "outside" or a.h <= 0 or a.x1 <= a.x0 then -- 1144
 		return -- 1145
 	end -- 1145
 	local x0 = cam:sx(a.x0) -- 1147
@@ -2138,7 +2138,7 @@ function StageRenderer.prototype.drawArch(self, draw, assets, p, cam) -- 1137
 		), -- 1154
 		Color(13, 15, 20, 242) -- 1154
 	) -- 1154
-	if not assets:tryPlace( -- 1154
+	if not assets:tryPlace( -- 1155
 		"fe_outside_arch", -- 1155
 		"outside_arch_vault", -- 1155
 		cx, -- 1155
@@ -2167,7 +2167,7 @@ function StageRenderer.prototype.drawArch(self, draw, assets, p, cam) -- 1137
 		) -- 1157
 	end -- 1157
 	local latch = p:cartLatchBounds() -- 1160
-	if latch ~= nil then -- 1160
+	if latch ~= nil then -- 1161
 		local bx0 = cam:sx(latch.x) -- 1162
 		local bx1 = cam:sx(latch.x + latch.width) -- 1163
 		local deckY = cam:sy(p.room.cart.baseY) -- 1164

@@ -363,7 +363,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 breathAmp = 0.003;
                 this.activeShotName = windowTilt > 0.25 ? "tower-west-window" : (diveT > 0.25 ? "tower-desk-write" : "tower-handover");
             }
-        } else if (roomKey === "gate") {
+        } else if (roomKey === "gate" || roomKey === "city_night") {
             // 城门风台 24 秒真 3D 透视展开运镜：
             // 0s（扁平长焦侧视，贴近像素城门构图）→ 12s（透视展开，悬挑木栈道掠过下沉石阶）
             // → 18s–21s（略推近贴耳听门板与寒夜白气）→ 24s（舒展望向红布木桩与远方 3D 北塔微灯）

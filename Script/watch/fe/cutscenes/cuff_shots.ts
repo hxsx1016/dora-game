@@ -90,7 +90,7 @@ export interface CuffShotDebugState {
 
 const GATE_AUDIO_ROOT = "assets/audio/gate/";
 const LINE_P05 = "小满，慢慢数到二十。哥要是还没出来，你就往北塔走。";
-const LINE_P05_KNOCK = "到了北塔敲两下门，把针套里的字递进去。";
+const LINE_P05_KNOCK = "到了北塔敲两下门，把布袋里的铜腰牌和字条递进去。";
 const LINE_G05 = "我们走吧。";
 
 /** 统一明初守卒补线青布袖口色板（与《明朝全局美术设定》完全一致，灰度亮度差 > 60%） */
@@ -623,8 +623,8 @@ export class CuffShotsPlugin implements FeRenderPlugin {
 
         this.activeShot = "";
 
-        // 2. P03 柜边相认（正式模式：prologue-give 180 拍 = 3.0s，完整呈现拂瓷与递针套）
-        if (p.room.key === "prologue" && p.phase === "prologue-give") {
+        // 2. P03 柜边相认（正式模式：prologue-give 180 拍 = 3.0s，完整呈现拂瓷与递红布袋腰牌）
+        if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give") {
             this.activeShot = "P03";
             this.p03Progress = clamp01(p.phaseTick / PROLOGUE_GIVE_TICKS);
             if (!ctx.paused && this.p03Progress >= 0.18) {
@@ -654,7 +654,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         }
 
         // 3. P05 城门送别：独占独立 gate-farewell 阶段（220 拍 ≈ 3.67s），播完嘱咐与落门再进入 G01 数到二十
-        if (p.room.key === "gate" && p.phase === "gate-farewell") {
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-farewell") {
             this.activeShot = "P05";
             this.p05Progress = clamp01(p.phaseTick / GATE_FAREWELL_TICKS);
             this.p05ExitTimer = p.phaseTick / 60;
@@ -688,7 +688,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         }
 
         // 4. G05 男主线风台重逢（同时兼容 story-b1-carry 的 gate-wait/gate-hand 与 contract.ts 排演态）
-        const inGateReunion = p.room.key === "gate"
+        const inGateReunion = (p.room.key === "gate" || p.room.key === "city_night")
             && (p.phase === "gate-wait"
                 || p.phase === "gate-hand"
                 || (p.phase === "gate-count"
@@ -990,7 +990,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
 
             // 右侧：焦墨清晰托孤原词
             const tx = lx + 86;
-            ctx.texts.put("xs", "青布针套 · 内藏指南针与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
+            ctx.texts.put("xs", "红布袋 · 宁村所铜腰牌与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
             uiInkDraw.drawSegment(Vec2(tx, cardCy + 20), Vec2(lx + cardW - 18, cardCy + 20), 0.75, toColor(PALETTE.rouge, Math.round(92 * noteAlpha)));
             ctx.texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cardCy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
             ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 32, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
@@ -1007,7 +1007,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         if (this.rehearsalShot === "P03") {
             const subText = prog < 0.68
                 ? "青布袖口掠过柜沿，轻轻拂开了碎瓷。"
-                : "是我，别怕。这针套里是指南针和写给北塔的字条，替我揣怀里。";
+                : "别怕，哥来了。这是娘缝的红布袋，里头是爹的宁村所铜腰牌和写给北塔的字条，替我贴身揣紧。";
             drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
                 speaker: prog < 0.68 ? "narrator" : "zhoushu",
                 who: prog < 0.68 ? "" : "周戍",

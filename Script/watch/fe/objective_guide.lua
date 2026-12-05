@@ -30,7 +30,7 @@ local function findBoxById(p, id) -- 81
 		i = 0 -- 83
 		while i < #p.boxes do -- 83
 			local b = p.boxes[i + 1] -- 84
-			if b.id == id then -- 84
+			if b.id == id then -- 85
 				return { -- 86
 					cx = (b.x0 + b.x1) * 0.5, -- 87
 					y1 = b.y1, -- 88
@@ -58,7 +58,7 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 		while i < #p.enemies do -- 104
 			do -- 104
 				local e = p.enemies[i + 1] -- 105
-				if not e.alive then -- 105
+				if not e.alive then -- 106
 					goto __continue10 -- 106
 				end -- 106
 				local d = math.abs(e.x - p.player.x) -- 107
@@ -69,11 +69,11 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 					depth = e.depth or 0, -- 108
 					warn = e.warnT > 0 -- 108
 				} -- 108
-				if info.warn and d < bestWarnDist then -- 108
+				if info.warn and d < bestWarnDist then -- 109
 					bestWarnDist = d -- 110
 					bestWarn = info -- 111
 				end -- 111
-				if d < bestAnyDist then -- 111
+				if d < bestAnyDist then -- 113
 					bestAnyDist = d -- 114
 					bestAny = info -- 115
 				end -- 115
@@ -82,7 +82,7 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 			i = i + 1 -- 104
 		end -- 104
 	end -- 104
-	if preferWarning and bestWarn ~= nil then -- 104
+	if preferWarning and bestWarn ~= nil then -- 118
 		return bestWarn -- 119
 	end -- 119
 	return bestAny -- 121
@@ -93,7 +93,7 @@ local function countAliveEnemies(p) -- 124
 	do -- 126
 		i = 0 -- 127
 		while i < #p.enemies do -- 127
-			if p.enemies[i + 1].alive then -- 127
+			if p.enemies[i + 1].alive then -- 128
 				n = n + 1 -- 128
 			end -- 128
 			i = i + 1 -- 127
@@ -118,11 +118,11 @@ local function makeFrozenCompanionWaypoint(p) -- 133
 	} -- 146
 end -- 133
 local function makeLaggingCompanionWaypoint(p) -- 150
-	if p.childMode or p.carryOn or not p.partner.alive then -- 150
+	if p.childMode or p.carryOn or not p.partner.alive then -- 151
 		return nil -- 151
 	end -- 151
 	local dist = math.abs(p.player.x - p.partner.x) -- 152
-	if dist < 220 then -- 152
+	if dist < 220 then -- 153
 		return nil -- 153
 	end -- 153
 	return { -- 154
@@ -141,37 +141,37 @@ local function resolveGranaryHeadline(p, showKeys) -- 167
 	local ____p_0 = p -- 168
 	local player = ____p_0.player -- 168
 	local room = ____p_0.room -- 168
-	if p.cartDocked then -- 168
-		if p.run.c2Latch then -- 168
-			local ____opt_1 = room.campaign -- 168
+	if p.cartDocked then -- 169
+		if p.run.c2Latch then -- 170
+			local ____opt_1 = room.campaign -- 171
 			local exit = ____opt_1 and ____opt_1.exitX -- 171
-			if exit ~= nil and player.x >= exit then -- 171
+			if exit ~= nil and player.x >= exit then -- 172
 				return "在棚口等小满跟上" -- 172
 			end -- 172
 			return "带小满沿中道往右出棚赴城门" -- 173
 		end -- 173
 		return showKeys and "到轮窝右侧中道，靠近连杆按 [E] 抬起门闩" or "到轮窝右侧中道，靠近连杆抬闩" -- 175
 	end -- 175
-	if p.gripping then -- 175
+	if p.gripping then -- 177
 		return showKeys and "按住 [D] 将红布板车推入右侧轮窝" or "往右把车推入轮窝" -- 177
 	end -- 177
-	if p:cartHandleInReach() then -- 177
+	if p:cartHandleInReach() then -- 178
 		return showKeys and "按 [E] 握住车柄，再向右推车入窝" or "握住车柄，往右推车" -- 178
 	end -- 178
-	local ____opt_3 = room.companion -- 178
+	local ____opt_3 = room.companion -- 180
 	local bypass = ____opt_3 and ____opt_3.groundBypass -- 180
-	if bypass ~= nil and player.x - player.w / 2 < bypass.x1 then -- 180
-		if player.x + player.w / 2 <= bypass.x0 then -- 180
+	if bypass ~= nil and player.x - player.w / 2 < bypass.x1 then -- 181
+		if player.x + player.w / 2 <= bypass.x0 then -- 182
 			return "先绕到粮袋后方远道，再向右去推板车" -- 182
 		end -- 182
 		return "沿粮袋后方往右走，绕过矮台再回中道寻车柄" -- 183
 	end -- 183
 	local track = room.cart.depth or 0 -- 185
-	if not inReachDepth(player.depth, track) then -- 185
+	if not inReachDepth(player.depth, track) then -- 186
 		return player.depth > track and (showKeys and "按 [S] 回到中道，找红布车左侧车柄" or "往近处回到中道，找板车左侧的车柄") or (showKeys and "按 [W] 回到中道，找红布车左侧车柄" or "往远处回到中道，找板车左侧的车柄") -- 187
 	end -- 187
 	local handleX = p.cartAxle + room.cart.handleOffset -- 191
-	if math.abs(player.x - handleX) <= CART_REACH_HINT then -- 191
+	if math.abs(player.x - handleX) <= CART_REACH_HINT then -- 192
 		return "落到地面，靠近车柄" -- 192
 	end -- 192
 	return player.x < handleX and "向右走到红布车左侧车柄旁" or "向左回到红布车左侧车柄旁" -- 193
@@ -191,9 +191,9 @@ end -- 196
 function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 	local key = p.room.key -- 212
 	local role = actorRoleOf(p) -- 213
-	if key == "tutorial" then -- 213
+	if key == "tutorial" then -- 216
 		local snap = p.tutorialGuide -- 217
-		if snap == nil or snap.completed then -- 217
+		if snap == nil or snap.completed then -- 218
 			return emptyGuide(p) -- 219
 		end -- 219
 		return { -- 221
@@ -205,20 +205,20 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = assistHintsEnabled and snap.waypoints or ({}) -- 227
 		} -- 227
 	end -- 227
-	if key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 227
+	if (key == "prologue" or key == "city_night") and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 232
 		return emptyGuide(p) -- 233
 	end -- 233
-	if key == "gate" and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 233
+	if (key == "gate" or key == "city_night") and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 235
 		return emptyGuide(p) -- 236
 	end -- 236
-	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 236
+	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 238
 		return emptyGuide(p) -- 239
 	end -- 239
-	if key == "museum" and p.phase == "museum-knock" then -- 239
+	if key == "museum" and p.phase == "museum-knock" then -- 241
 		return emptyGuide(p) -- 242
 	end -- 242
-	if not assistHintsEnabled then -- 242
-		if key == "c2-granary" then -- 242
+	if not assistHintsEnabled then -- 246
+		if key == "c2-granary" then -- 247
 			return { -- 248
 				actorRole = role, -- 248
 				cue = "", -- 248
@@ -227,9 +227,9 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = {} -- 248
 			} -- 248
 		end -- 248
-		if p.childMode and key == "outside" and p.checkpoint < p.room.arch.x1 then -- 248
+		if p.childMode and key == "outside" and p.checkpoint < p.room.arch.x1 then -- 250
 			local inArch = p.cartDocked and p.player.y <= p.room.arch.y + 22 and p.player.x >= p.room.arch.x0 + 8 -- 251
-			if not inArch then -- 251
+			if not inArch then -- 252
 				local headline = not p.cartDocked and "红布车右边伸着车柄，前面是个空车窝。" or (p.player.y > p.room.arch.y + 22 and "车轮落进窝里，左边的石阶通向拱下。" or "拱下的铁栓收起来了，伏低身子就能过去。") -- 253
 				return { -- 256
 					actorRole = role, -- 256
@@ -240,8 +240,8 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				} -- 256
 			end -- 256
 		end -- 256
-		if key == "tower" then -- 256
-			if p.phase == "tower-wait" then -- 256
+		if key == "tower" then -- 259
+			if p.phase == "tower-wait" then -- 260
 				return { -- 260
 					actorRole = role, -- 260
 					cue = "", -- 260
@@ -250,7 +250,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					waypoints = {} -- 260
 				} -- 260
 			end -- 260
-			if p.phase == "tower-enter" then -- 260
+			if p.phase == "tower-enter" then -- 261
 				return { -- 261
 					actorRole = role, -- 261
 					cue = "", -- 261
@@ -259,12 +259,12 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					waypoints = {} -- 261
 				} -- 261
 			end -- 261
-			if p.phase == "tower-desk" then -- 261
+			if p.phase == "tower-desk" then -- 262
 				local nearDesk = p:isNearTowerDesk() -- 263
 				return { -- 264
 					actorRole = role, -- 265
 					cue = "", -- 266
-					headline = nearDesk and "在值夜桌前长按交互键，交出针套、指南针与纸条。" or "走近值夜桌，长按交互键交出针套、指南针与纸条。", -- 267
+					headline = nearDesk and "在值夜桌前长按交互键，交出红布袋、铜腰牌与纸条。" or "走近值夜桌，长按交互键交出红布袋、铜腰牌与纸条。", -- 267
 					urgent = nearDesk, -- 268
 					waypoints = {} -- 269
 				} -- 269
@@ -272,7 +272,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		end -- 269
 		return emptyGuide(p) -- 273
 	end -- 273
-	if not p.childMode and p.escort.state == "frozen" and key ~= "prologue" and key ~= "gate" then -- 273
+	if not p.childMode and p.escort.state == "frozen" and key ~= "prologue" and key ~= "gate" then -- 277
 		return { -- 278
 			actorRole = "zhoushu", -- 279
 			cue = "危", -- 280
@@ -281,8 +281,8 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = {makeFrozenCompanionWaypoint(p)} -- 283
 		} -- 283
 	end -- 283
-	if key == "prologue" then -- 283
-		if p.phase == "prologue-escape" then -- 283
+	if key == "prologue" then -- 288
+		if p.phase == "prologue-escape" then -- 289
 			local cabX = p.ox + PROLOGUE_CABINET_LOCAL_X -- 290
 			return { -- 291
 				actorRole = "xiaoman", -- 292
@@ -307,7 +307,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			} -- 309
 		end -- 309
 		local wellUnlocked = p.run.archive.childCleared and p.run.archive.soldierCleared and not p.run.archive.museumSeen -- 313
-		if p.phase == "prologue-wait" then -- 313
+		if p.phase == "prologue-wait" then -- 314
 			local wps = {{ -- 315
 				id = "prologue_give", -- 316
 				label = "倒柜后小满", -- 317
@@ -319,7 +319,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 323
 				promptYieldRadius = 56 -- 324
 			}} -- 324
-			if wellUnlocked then -- 324
+			if wellUnlocked then -- 326
 				wps[#wps + 1] = { -- 327
 					id = "prologue_well", -- 328
 					label = "后院旧井", -- 329
@@ -336,7 +336,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			return { -- 340
 				actorRole = "zhoushu", -- 341
 				cue = "行", -- 342
-				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出指南针", -- 343
+				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌", -- 343
 				urgent = false, -- 344
 				stepProgress = {current = 2, total = 3}, -- 345
 				waypoints = wps -- 346
@@ -353,7 +353,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0, -- 357
 			promptYieldRadius = 56 -- 358
 		}} -- 358
-		if wellUnlocked then -- 358
+		if wellUnlocked then -- 360
 			wps[#wps + 1] = { -- 361
 				id = "prologue_well", -- 362
 				label = "后院旧井", -- 363
@@ -376,9 +376,9 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 380
 		} -- 380
 	end -- 380
-	if key == "street" then -- 380
+	if key == "street" then -- 385
 		local enemy = findNearestAliveEnemy(p, true) -- 386
-		if enemy ~= nil then -- 386
+		if enemy ~= nil then -- 387
 			return { -- 388
 				actorRole = "zhoushu", -- 389
 				cue = enemy.warn and "警" or "战", -- 390
@@ -410,7 +410,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 418
 		}} -- 418
 		local lag = makeLaggingCompanionWaypoint(p) -- 420
-		if lag ~= nil then -- 420
+		if lag ~= nil then -- 421
 			wps[#wps + 1] = lag -- 421
 		end -- 421
 		return { -- 422
@@ -422,11 +422,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 428
 		} -- 428
 	end -- 428
-	if key == "checkpoint" then -- 428
-		if not p.cartDocked then -- 428
+	if key == "checkpoint" then -- 432
+		if not p.cartDocked then -- 433
 			local handleX = p.cartAxle + p.room.cart.handleOffset -- 434
 			local trackDepth = p.room.cart.depth or 0 -- 435
-			if p.gripping then -- 435
+			if p.gripping then -- 436
 				return { -- 437
 					actorRole = "zhoushu", -- 438
 					cue = "机", -- 439
@@ -478,7 +478,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 485
 		}} -- 485
 		local lag = makeLaggingCompanionWaypoint(p) -- 487
-		if lag ~= nil then -- 487
+		if lag ~= nil then -- 488
 			wps[#wps + 1] = lag -- 488
 		end -- 488
 		return { -- 489
@@ -490,11 +490,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 495
 		} -- 495
 	end -- 495
-	if key == "s1-crossroad" then -- 495
-		local ____opt_5 = p.room.campaign -- 495
+	if key == "s1-crossroad" then -- 500
+		local ____opt_5 = p.room.campaign -- 501
 		local exitX = ____opt_5 and ____opt_5.exitX or p.ox + 1500 -- 501
 		local enemy = findNearestAliveEnemy(p, true) -- 502
-		if enemy ~= nil and p.player.x < exitX - 240 then -- 502
+		if enemy ~= nil and p.player.x < exitX - 240 then -- 503
 			return { -- 504
 				actorRole = "zhoushu", -- 505
 				cue = enemy.warn and "警" or "战", -- 506
@@ -526,7 +526,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 534
 		}} -- 534
 		local lag = makeLaggingCompanionWaypoint(p) -- 536
-		if lag ~= nil then -- 536
+		if lag ~= nil then -- 537
 			wps[#wps + 1] = lag -- 537
 		end -- 537
 		return { -- 538
@@ -538,14 +538,14 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 544
 		} -- 544
 	end -- 544
-	if key == "s2-drygoods" then -- 544
-		local ____opt_7 = p.room.campaign -- 544
+	if key == "s2-drygoods" then -- 549
+		local ____opt_7 = p.room.campaign -- 550
 		local exitX = ____opt_7 and ____opt_7.exitX or p.ox + 1740 -- 550
-		local ____opt_9 = p.run.props.s2_board -- 550
+		local ____opt_9 = p.run.props.s2_board -- 551
 		local boardOpened = (____opt_9 and ____opt_9.broken) == true -- 551
 		local boardBox = findBoxById(p, "s2_board") -- 552
 		local isDrygoods = p.run.route == "drygoods" or not boardOpened and p.player.depth >= 12 and p.player.x < (boardBox and boardBox.cx or p.ox + 720) -- 553
-		if not boardOpened and isDrygoods and boardBox ~= nil then -- 553
+		if not boardOpened and isDrygoods and boardBox ~= nil then -- 555
 			return { -- 556
 				actorRole = "zhoushu", -- 557
 				cue = "机", -- 558
@@ -566,7 +566,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			} -- 571
 		end -- 571
 		local enemy = findNearestAliveEnemy(p, true) -- 576
-		if enemy ~= nil and p.player.x < exitX - 240 then -- 576
+		if enemy ~= nil and p.player.x < exitX - 240 then -- 577
 			local wps = {{ -- 578
 				id = "s2_enemy", -- 579
 				label = enemy.warn and "举铳敌兵" or "装卸面敌兵", -- 580
@@ -579,7 +579,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				depthAlignTolerance = 0, -- 587
 				promptYieldRadius = 0 -- 588
 			}} -- 588
-			if not boardOpened and boardBox ~= nil and p.player.x < boardBox.cx + 120 then -- 588
+			if not boardOpened and boardBox ~= nil and p.player.x < boardBox.cx + 120 then -- 590
 				wps[#wps + 1] = { -- 591
 					id = "s2_board_opt", -- 592
 					label = "远道窗板", -- 593
@@ -612,7 +612,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 623
 		}} -- 623
 		local lag = makeLaggingCompanionWaypoint(p) -- 625
-		if lag ~= nil then -- 625
+		if lag ~= nil then -- 626
 			wps[#wps + 1] = lag -- 626
 		end -- 626
 		return { -- 627
@@ -624,11 +624,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 633
 		} -- 633
 	end -- 633
-	if key == "s3-archway" then -- 633
-		local ____opt_13 = p.room.campaign -- 633
+	if key == "s3-archway" then -- 638
+		local ____opt_13 = p.room.campaign -- 639
 		local exitX = ____opt_13 and ____opt_13.exitX or p.ox + 1320 -- 639
 		local enemy = findNearestAliveEnemy(p, true) -- 640
-		if enemy ~= nil and p.player.x < exitX - 200 then -- 640
+		if enemy ~= nil and p.player.x < exitX - 200 then -- 641
 			return { -- 642
 				actorRole = "zhoushu", -- 643
 				cue = enemy.warn and "警" or "战", -- 644
@@ -660,7 +660,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 672
 		}} -- 672
 		local lag = makeLaggingCompanionWaypoint(p) -- 674
-		if lag ~= nil then -- 674
+		if lag ~= nil then -- 675
 			wps[#wps + 1] = lag -- 675
 		end -- 675
 		return { -- 676
@@ -672,10 +672,10 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 682
 		} -- 682
 	end -- 682
-	if key == "c1-yard" then -- 682
-		local ____opt_15 = p.room.campaign -- 682
+	if key == "c1-yard" then -- 687
+		local ____opt_15 = p.room.campaign -- 688
 		local exitX = ____opt_15 and ____opt_15.exitX or p.ox + 1860 -- 688
-		if not p.run.c1Latch then -- 688
+		if not p.run.c1Latch then -- 689
 			local latchBox = findBoxById(p, "c1_latch") -- 690
 			local lx = latchBox and latchBox.cx or p.ox + 1770 -- 691
 			local ly = (latchBox and latchBox.y1 or 64) + 16 -- 692
@@ -692,7 +692,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 703
 				promptYieldRadius = 64 -- 704
 			}} -- 704
-			if enemy ~= nil and math.abs(enemy.x - p.player.x) < 340 then -- 704
+			if enemy ~= nil and math.abs(enemy.x - p.player.x) < 340 then -- 706
 				wps[#wps + 1] = { -- 707
 					id = "c1_enemy", -- 708
 					label = enemy.warn and "举铳敌兵" or "截断敌兵", -- 709
@@ -727,7 +727,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 742
 		}} -- 742
 		local lag = makeLaggingCompanionWaypoint(p) -- 744
-		if lag ~= nil then -- 744
+		if lag ~= nil then -- 745
 			wps[#wps + 1] = lag -- 745
 		end -- 745
 		return { -- 746
@@ -739,15 +739,15 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 752
 		} -- 752
 	end -- 752
-	if key == "c2-granary" then -- 752
-		local ____opt_29 = p.room.campaign -- 752
+	if key == "c2-granary" then -- 757
+		local ____opt_29 = p.room.campaign -- 758
 		local exitX = ____opt_29 and ____opt_29.exitX or p.ox + 1700 -- 758
 		local headline = resolveGranaryHeadline(p, true) -- 759
-		if not p.cartDocked then -- 759
+		if not p.cartDocked then -- 760
 			local handleX = p.cartAxle + p.room.cart.handleOffset -- 761
 			local trackDepth = p.room.cart.depth or 0 -- 762
 			local wps = {} -- 763
-			if p.gripping then -- 763
+			if p.gripping then -- 764
 				wps[#wps + 1] = { -- 765
 					id = "c2_dock", -- 766
 					label = "板车轮窝", -- 767
@@ -773,10 +773,10 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 787
 					promptYieldRadius = 68 -- 788
 				} -- 788
-				local ____opt_31 = p.run.props.c2_curtain -- 788
+				local ____opt_31 = p.run.props.c2_curtain -- 790
 				local curtainDone = (____opt_31 and ____opt_31.revealed) == true -- 790
 				local postBox = findBoxById(p, "c2_post") -- 791
-				if not curtainDone and postBox ~= nil and p.player.x > p.ox + 860 then -- 791
+				if not curtainDone and postBox ~= nil and p.player.x > p.ox + 860 then -- 792
 					wps[#wps + 1] = { -- 793
 						id = "c2_curtain_post", -- 794
 						label = "远柱放帘", -- 795
@@ -799,7 +799,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = wps -- 812
 			} -- 812
 		end -- 812
-		if not p.run.c2Latch then -- 812
+		if not p.run.c2Latch then -- 815
 			local latchBox = findBoxById(p, "c2_latch") -- 816
 			return { -- 817
 				actorRole = "zhoushu", -- 818
@@ -831,7 +831,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 844
 		}} -- 844
 		local lag = makeLaggingCompanionWaypoint(p) -- 846
-		if lag ~= nil then -- 846
+		if lag ~= nil then -- 847
 			wps[#wps + 1] = lag -- 847
 		end -- 847
 		return { -- 848
@@ -843,13 +843,13 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 854
 		} -- 854
 	end -- 854
-	if key == "gate" then -- 854
-		local ____opt_39 = p.room.story -- 854
+	if key == "gate" then -- 859
+		local ____opt_39 = p.room.story -- 860
 		local g = ____opt_39 and ____opt_39.gate -- 860
 		local winchX = g and g.winchX or p.ox + 118 -- 861
 		local doorX = g and g.doorX or p.ox + 860 -- 862
 		local exitX = g and g.exitX or p.ox + 990 -- 863
-		if p.phase == "gate-idle" then -- 863
+		if p.phase == "gate-idle" then -- 864
 			local partnerReady = p:isGatePartnerReady() -- 865
 			local nearWinch = p:isNearGateWinchZone() -- 866
 			local atWinch = p:isAtGateWinch() -- 867
@@ -878,13 +878,13 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 893
 			} -- 893
 		end -- 893
-		if p.phase == "gate-hold" then -- 893
+		if p.phase == "gate-hold" then -- 897
 			local enemy = findNearestAliveEnemy(p, true) -- 898
 			local hasAlive = enemy ~= nil -- 899
 			local threatened = enemy ~= nil and enemy.warn -- 900
 			local wrongSide = p.coverHug and hasAlive and not p.coverBlocking -- 901
 			local wps = {} -- 902
-			if enemy ~= nil then -- 902
+			if enemy ~= nil then -- 903
 				wps[#wps + 1] = { -- 904
 					id = "gate_enemy", -- 905
 					label = threatened and "举铳来敌" or "来犯敌兵", -- 906
@@ -898,7 +898,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					promptYieldRadius = 0 -- 914
 				} -- 914
 			end -- 914
-			if wrongSide or not p.coverHug then -- 914
+			if wrongSide or not p.coverHug then -- 917
 				wps[#wps + 1] = { -- 918
 					id = "gate_barricade", -- 919
 					label = "街垒左侧掩体", -- 920
@@ -924,7 +924,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = wps -- 944
 			} -- 944
 		end -- 944
-		if p.phase == "gate-send" then -- 944
+		if p.phase == "gate-send" then -- 947
 			return { -- 948
 				actorRole = "zhoushu", -- 949
 				cue = "行", -- 950
@@ -947,7 +947,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 966
 			} -- 966
 		end -- 966
-		if p.phase == "gate-wait" then -- 966
+		if p.phase == "gate-wait" then -- 970
 			return { -- 971
 				actorRole = "xiaoman", -- 972
 				cue = "牵", -- 973
@@ -984,12 +984,12 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			}} -- 1003
 		} -- 1003
 	end -- 1003
-	if key == "gatepath" then -- 1003
-		local ____opt_47 = p.room.story -- 1003
+	if key == "gatepath" then -- 1009
+		local ____opt_47 = p.room.story -- 1010
 		local gp = ____opt_47 and ____opt_47.gatepath -- 1010
 		local carryX = gp and gp.carryX or p.ox + 840 -- 1011
 		local exitX = gp and gp.exitX or p.ox + 980 -- 1012
-		if not p.carryOn then -- 1012
+		if not p.carryOn then -- 1013
 			local carryRingR = 22 -- 1014
 			local stair = p.room.stairs[1] -- 1015
 			local platformY = stair ~= nil and stair.y1 or 48 -- 1016
@@ -1031,15 +1031,15 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			}} -- 1051
 		} -- 1051
 	end -- 1051
-	if key == "escort1" or key == "escort2" or key == "escort3" or key == "escort4" or key == "escort5" then -- 1051
-		local ____opt_53 = p.room.campaign -- 1051
+	if key == "escort1" or key == "escort2" or key == "escort3" or key == "escort4" or key == "escort5" then -- 1057
+		local ____opt_53 = p.room.campaign -- 1058
 		local exitX = ____opt_53 and ____opt_53.exitX or p.room.maxX - 100 -- 1058
-		if key == "escort3" then -- 1058
+		if key == "escort3" then -- 1061
 			local crafted = p.craftBench.firstCraftDone -- 1062
 			local benchBox = findBoxById(p, "e3_bench") -- 1063
 			local benchX = benchBox and benchBox.cx or p.ox + 620 -- 1064
 			local benchDepth = benchBox and benchBox.depth or 16 -- 1065
-			if not crafted then -- 1065
+			if not crafted then -- 1066
 				return { -- 1067
 					actorRole = "zhoushu", -- 1068
 					cue = "机", -- 1069
@@ -1072,7 +1072,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				depthAlignTolerance = 0 -- 1098
 			}} -- 1098
 			local target = findNearestAliveEnemy(p, false) -- 1100
-			if target ~= nil then -- 1100
+			if target ~= nil then -- 1101
 				wps[#wps + 1] = { -- 1102
 					id = "e3_target", -- 1103
 					label = "试射木靶", -- 1104
@@ -1096,7 +1096,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		local enemy = findNearestAliveEnemy(p, true) -- 1124
 		local aliveCount = countAliveEnemies(p) -- 1125
 		local wps = {} -- 1126
-		if key == "escort2" and #p.pickups > 0 then -- 1126
+		if key == "escort2" and #p.pickups > 0 then -- 1129
 			local bestPk = p.pickups[1] -- 1130
 			local bestD = 1000000000 -- 1131
 			local pi = 0 -- 1132
@@ -1105,11 +1105,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				while pi < #p.pickups do -- 1133
 					do -- 1133
 						local pk = p.pickups[pi + 1] -- 1134
-						if pk.kind ~= "wood" and pk.kind ~= "bell" then -- 1134
+						if pk.kind ~= "wood" and pk.kind ~= "bell" then -- 1135
 							goto __continue99 -- 1135
 						end -- 1135
 						local d = math.abs(pk.x - p.player.x) -- 1136
-						if d < bestD then -- 1136
+						if d < bestD then -- 1137
 							bestD = d -- 1138
 							bestPk = pk -- 1139
 						end -- 1139
@@ -1118,7 +1118,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					pi = pi + 1 -- 1133
 				end -- 1133
 			end -- 1133
-			if bestPk ~= nil and (bestPk.kind == "wood" or bestPk.kind == "bell") then -- 1133
+			if bestPk ~= nil and (bestPk.kind == "wood" or bestPk.kind == "bell") then -- 1142
 				wps[#wps + 1] = { -- 1143
 					id = "e2_pk_" .. bestPk.id, -- 1144
 					label = bestPk.kind == "bell" and "铃纹筹" or "木纹筹", -- 1145
@@ -1144,7 +1144,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			depthAlignTolerance = 0 -- 1166
 		} -- 1166
 		__TS__ArrayUnshift(wps, exitWp) -- 1168
-		if enemy ~= nil and enemy.warn then -- 1168
+		if enemy ~= nil and enemy.warn then -- 1170
 			wps[#wps + 1] = { -- 1171
 				id = key .. "_warn_enemy", -- 1172
 				label = "举铳敌兵", -- 1173
@@ -1164,7 +1164,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = wps -- 1187
 			} -- 1187
 		end -- 1187
-		if p.reloadOpen then -- 1187
+		if p.reloadOpen then -- 1191
 			return { -- 1192
 				actorRole = "zhoushu", -- 1193
 				cue = "弹", -- 1194
@@ -1173,7 +1173,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = {} -- 1197
 			} -- 1197
 		end -- 1197
-		if key == "escort2" and #p.pickups > 0 then -- 1197
+		if key == "escort2" and #p.pickups > 0 then -- 1201
 			return { -- 1202
 				actorRole = "zhoushu", -- 1203
 				cue = "筹", -- 1204
@@ -1191,11 +1191,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = wps -- 1223
 		} -- 1223
 	end -- 1223
-	if key == "outside" then -- 1223
-		if not p.cartDocked then -- 1223
+	if key == "outside" then -- 1228
+		if not p.cartDocked then -- 1229
 			local handleX = p.cartAxle + p.room.cart.handleOffset -- 1230
 			local onUpper = p.player.y >= p.room.cart.baseY - 25 -- 1231
-			if not onUpper then -- 1231
+			if not onUpper then -- 1232
 				local stair = p.room.stairs[1] -- 1233
 				local sx = stair ~= nil and stair.x1 or p.ox + 128 -- 1234
 				return { -- 1235
@@ -1216,7 +1216,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					}} -- 1249
 				} -- 1249
 			end -- 1249
-			if p.gripping then -- 1249
+			if p.gripping then -- 1253
 				local stopX = p.room.cart.endX + p.room.cart.handleOffset -- 1254
 				return { -- 1255
 					actorRole = "xiaoman", -- 1256
@@ -1261,8 +1261,8 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1297
 		local archRingR = 32 -- 1298
 		local inOrPastArch = p.checkpoint >= p.room.arch.x1 or p.player.y <= p.room.arch.y + 22 and p.player.x >= archCx - archRingR -- 1299
-		if not inOrPastArch then -- 1299
-			if p.player.y > p.room.arch.y + 22 then -- 1299
+		if not inOrPastArch then -- 1301
+			if p.player.y > p.room.arch.y + 22 then -- 1302
 				local stair = p.room.stairs[1] -- 1303
 				local sx = stair ~= nil and stair.x0 - 4 or p.ox + 52 -- 1304
 				return { -- 1305
@@ -1323,9 +1323,9 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			}} -- 1361
 		} -- 1361
 	end -- 1361
-	if key == "village" then -- 1361
+	if key == "village" then -- 1367
 		local tableCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1368
-		if p.scavChase then -- 1368
+		if p.scavChase then -- 1369
 			return { -- 1370
 				actorRole = "xiaoman", -- 1371
 				cue = "危", -- 1372
@@ -1348,7 +1348,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1388
 			} -- 1388
 		end -- 1388
-		if p.passed then -- 1388
+		if p.passed then -- 1392
 			local culvX = p.ox + (CULVERT.left + CULVERT.right) * 0.5 -- 1393
 			local culvDepth = (CULVERT.front + CULVERT.back) * 0.5 -- 1394
 			return { -- 1395
@@ -1372,7 +1372,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1412
 			} -- 1412
 		end -- 1412
-		if p.hasBottle then -- 1412
+		if p.hasBottle then -- 1416
 			local basinX = p.room.basinX or p.ox + 548 -- 1417
 			local brickX = p.room.brickX or p.ox + 608 -- 1418
 			return { -- 1419
@@ -1393,7 +1393,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					groundY = 0, -- 1435
 					depthAlignTolerance = 0, -- 1436
 					promptYieldRadius = 0 -- 1437
-				}, { -- 1437
+				}, { -- 1439
 					id = "vil_brick", -- 1440
 					label = "砖地响点", -- 1441
 					category = "throw", -- 1442
@@ -1408,7 +1408,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1450
 			} -- 1450
 		end -- 1450
-		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1450
+		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1455
 			local passX = p.room.passLine or p.ox + 440 -- 1456
 			return { -- 1457
 				actorRole = "xiaoman", -- 1458
@@ -1449,7 +1449,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			}} -- 1492
 		} -- 1492
 	end -- 1492
-	if key == "forest" then -- 1492
+	if key == "forest" then -- 1498
 		local burrowX0 = p.ox + FOREST_BURROW.x -- 1499
 		local burrowX1 = burrowX0 + FOREST_BURROW.w -- 1500
 		local burrowCx = (burrowX0 + burrowX1) * 0.5 -- 1501
@@ -1458,7 +1458,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		local burrowDepthTol = 50 -- 1504
 		local creekCx = p.ox + 1220 -- 1505
 		local exitX = p.ox + 1500 -- 1506
-		if p.dogState == "chase" then -- 1506
+		if p.dogState == "chase" then -- 1507
 			local shelters = {{ -- 1508
 				x = burrowCx, -- 1520
 				depth = burrowDepth, -- 1521
@@ -1509,7 +1509,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				si = 1 -- 1553
 				while si < #shelters do -- 1553
 					local d = math.abs(p.player.x - shelters[si + 1].x) -- 1554
-					if d < bestDist then -- 1554
+					if d < bestDist then -- 1555
 						bestDist = d -- 1556
 						best = shelters[si + 1] -- 1557
 					end -- 1557
@@ -1537,7 +1537,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1581
 			} -- 1581
 		end -- 1581
-		if p.dogState == "ear" then -- 1581
+		if p.dogState == "ear" then -- 1585
 			return { -- 1586
 				actorRole = "xiaoman", -- 1587
 				cue = "警", -- 1588
@@ -1558,7 +1558,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		end -- 1600
 		local inBurrowRing = p.player.crouch and p.player.x >= burrowCx - burrowRingR and p.player.depth >= FOREST_BURROW.depth.min and p.player.depth <= FOREST_BURROW.depth.max -- 1604
 		local passedBurrow = p.player.x >= burrowX1 or inBurrowRing -- 1608
-		if not passedBurrow then -- 1608
+		if not passedBurrow then -- 1609
 			return { -- 1610
 				actorRole = "xiaoman", -- 1611
 				cue = "潜", -- 1612
@@ -1579,7 +1579,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1626
 			} -- 1626
 		end -- 1626
-		if p.player.x < p.ox + 1160 then -- 1626
+		if p.player.x < p.ox + 1160 then -- 1630
 			return { -- 1631
 				actorRole = "xiaoman", -- 1632
 				cue = "潜", -- 1633
@@ -1616,12 +1616,12 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			}} -- 1665
 		} -- 1665
 	end -- 1665
-	if key == "tower" then -- 1665
-		local ____opt_65 = p.room.story -- 1665
-		local ____opt_63 = ____opt_65 and ____opt_65.tower -- 1665
+	if key == "tower" then -- 1671
+		local ____opt_65 = p.room.story -- 1672
+		local ____opt_63 = ____opt_65 and ____opt_65.tower -- 1672
 		local doorX = ____opt_63 and ____opt_63.doorX or p.ox + 445 -- 1672
 		local deskX = p.ox + 605 -- 1673
-		if p.phase == "tower-wait" then -- 1673
+		if p.phase == "tower-wait" then -- 1674
 			return { -- 1675
 				actorRole = "xiaoman", -- 1676
 				cue = "行", -- 1677
@@ -1641,7 +1641,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1690
 			} -- 1690
 		end -- 1690
-		if p.phase == "tower-enter" then -- 1690
+		if p.phase == "tower-enter" then -- 1694
 			return { -- 1695
 				actorRole = "xiaoman", -- 1696
 				cue = "行", -- 1697
@@ -1661,12 +1661,12 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1710
 			} -- 1710
 		end -- 1710
-		if p.phase == "tower-desk" then -- 1710
+		if p.phase == "tower-desk" then -- 1714
 			local nearDesk = p:isNearTowerDesk() -- 1715
 			return { -- 1716
 				actorRole = p.childMode and "xiaoman" or "zhoushu", -- 1717
 				cue = "交", -- 1718
-				headline = nearDesk and "站在值夜桌前长按 [E]，交出针套、指南针与纸条" or "走近值夜桌前，再长按 [E] 交出针套、指南针与纸条", -- 1719
+				headline = nearDesk and "站在值夜桌前长按 [E]，交出红布袋、铜腰牌与纸条" or "走近值夜桌前，再长按 [E] 交出红布袋、铜腰牌与纸条", -- 1719
 				urgent = nearDesk, -- 1722
 				stepProgress = {current = 3, total = 3}, -- 1723
 				waypoints = {{ -- 1724
@@ -1687,13 +1687,13 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 		end -- 1736
 		return emptyGuide(p) -- 1740
 	end -- 1740
-	if key == "museum" then -- 1740
-		local ____opt_67 = p.room.story -- 1740
+	if key == "museum" then -- 1744
+		local ____opt_67 = p.room.story -- 1745
 		local m = ____opt_67 and ____opt_67.museum -- 1745
 		local cabX = m and m.cabinetX or p.ox + 200 -- 1746
 		local hallX = m and m.hallX or p.ox + 900 -- 1747
 		local lampX = m and m.lampX or p.ox + 1250 -- 1748
-		if p.phase == "museum-cabinet" then -- 1748
+		if p.phase == "museum-cabinet" then -- 1749
 			return { -- 1750
 				actorRole = "zhoushu", -- 1751
 				cue = "瞻", -- 1752
@@ -1702,7 +1702,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				stepProgress = {current = 1, total = 4}, -- 1755
 				waypoints = {{ -- 1756
 					id = "mus_cab", -- 1757
-					label = "青布针套展柜", -- 1758
+					label = "铜腰牌展柜", -- 1758
 					category = "interact", -- 1759
 					worldX = cabX, -- 1760
 					worldY = 78, -- 1761
@@ -1713,7 +1713,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1765
 			} -- 1765
 		end -- 1765
-		if p.phase == "museum-hall" then -- 1765
+		if p.phase == "museum-hall" then -- 1769
 			local atHall = p.player.x >= hallX -- 1770
 			return { -- 1771
 				actorRole = "zhoushu", -- 1772
@@ -1734,7 +1734,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1788
 			} -- 1788
 		end -- 1788
-		if p.phase == "museum-lamp" then -- 1788
+		if p.phase == "museum-lamp" then -- 1792
 			return { -- 1793
 				actorRole = "zhoushu", -- 1794
 				cue = "灯", -- 1795
@@ -1754,7 +1754,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				}} -- 1808
 			} -- 1808
 		end -- 1808
-		if p.phase == "museum-return" then -- 1808
+		if p.phase == "museum-return" then -- 1812
 			return { -- 1813
 				actorRole = "zhoushu", -- 1814
 				cue = "归", -- 1815
@@ -1783,6 +1783,294 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = {} -- 1838
 		} -- 1838
 	end -- 1838
-	return emptyGuide(p) -- 1842
+	if key == "city_night" then -- 1843
+		local px = p.player.x -- 1844
+		if p.phase == "prologue-escape" then -- 1845
+			return { -- 1846
+				actorRole = "xiaoman", -- 1847
+				cue = "危", -- 1848
+				headline = "快向右奔跑躲进倒柜后方！", -- 1849
+				urgent = true, -- 1850
+				waypoints = {{ -- 1851
+					id = "cn_cab", -- 1852
+					label = "倒柜躲避", -- 1852
+					category = "defend", -- 1852
+					worldX = p.ox + PROLOGUE_CABINET_LOCAL_X, -- 1853
+					worldY = 42, -- 1853
+					depth = 0, -- 1853
+					primary = true, -- 1854
+					urgent = true, -- 1854
+					groundRingRadius = 18, -- 1854
+					groundY = 0, -- 1854
+					depthAlignTolerance = 0, -- 1855
+					promptYieldRadius = 40 -- 1855
+				}} -- 1855
+			} -- 1855
+		end -- 1855
+		if p.phase == "prologue-wait" then -- 1859
+			return { -- 1860
+				actorRole = "zhoushu", -- 1861
+				cue = "行", -- 1862
+				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌", -- 1863
+				urgent = false, -- 1864
+				waypoints = {{ -- 1865
+					id = "cn_give", -- 1866
+					label = "倒柜后小满", -- 1866
+					category = "interact", -- 1866
+					worldX = p.partner.x, -- 1867
+					worldY = p.partner.y + p.partner.h + 24, -- 1867
+					depth = p.partner.depth, -- 1867
+					primary = true, -- 1868
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1868
+					promptYieldRadius = 56 -- 1868
+				}} -- 1868
+			} -- 1868
+		end -- 1868
+		if p.phase == "prologue-follow" then -- 1872
+			return { -- 1873
+				actorRole = "zhoushu", -- 1874
+				cue = "行", -- 1875
+				headline = "带小满走出周家屋门，经后院往城西集市", -- 1876
+				urgent = false, -- 1877
+				waypoints = {{ -- 1878
+					id = "cn_house_door", -- 1879
+					label = "周家屋门", -- 1879
+					category = "move", -- 1879
+					worldX = 650, -- 1880
+					worldY = 74, -- 1880
+					depth = 0, -- 1880
+					primary = true, -- 1880
+					depthAlignTolerance = 0, -- 1881
+					promptYieldRadius = 68 -- 1881
+				}} -- 1881
+			} -- 1881
+		end -- 1881
+		if p.phase == "city-explore" then -- 1885
+			local nearEnemyX = -1 -- 1887
+			local nearEnemyD = 1000000000 -- 1888
+			local ei = 0 -- 1889
+			do -- 1889
+				ei = 0 -- 1890
+				while ei < #p.enemies do -- 1890
+					local e = p.enemies[ei + 1] -- 1891
+					if e.alive and e.x >= px - 140 and e.x <= px + 520 then -- 1892
+						local d = math.abs(e.x - px) -- 1893
+						if d < nearEnemyD then -- 1894
+							nearEnemyD = d -- 1894
+							nearEnemyX = e.x -- 1894
+						end -- 1894
+					end -- 1894
+					ei = ei + 1 -- 1890
+				end -- 1890
+			end -- 1890
+			if nearEnemyX >= 0 then -- 1897
+				return { -- 1898
+					actorRole = "zhoushu", -- 1899
+					cue = "战", -- 1900
+					headline = "贴掩体按 [Shift] 避弹，左键点射清除前方敌兵", -- 1901
+					urgent = false, -- 1902
+					waypoints = {} -- 1903
+				} -- 1903
+			end -- 1903
+			if px < 2740 then -- 1906
+				return { -- 1907
+					actorRole = "zhoushu", -- 1907
+					cue = "行", -- 1907
+					headline = "护小满穿过城西集市与布行，向东赴石牌楼", -- 1907
+					urgent = false, -- 1907
+					waypoints = {} -- 1907
+				} -- 1907
+			end -- 1907
+			if px < 3880 and not p.run.c1Latch then -- 1909
+				return { -- 1910
+					actorRole = "zhoushu", -- 1911
+					cue = "锁", -- 1911
+					headline = "清完候检院巡卒，走到粮棚侧门前按 [E] 抬起横闩", -- 1912
+					urgent = false, -- 1913
+					waypoints = {{ -- 1914
+						id = "cn_c1_latch", -- 1915
+						label = "粮棚侧门横闩", -- 1915
+						category = "interact", -- 1915
+						worldX = 3746, -- 1916
+						worldY = 56, -- 1916
+						depth = 0, -- 1916
+						primary = true, -- 1916
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1917
+						promptYieldRadius = 62 -- 1917
+					}} -- 1917
+				} -- 1917
+			end -- 1917
+			if px < 5340 then -- 1921
+				if not p.cartDocked then -- 1922
+					return { -- 1923
+						actorRole = "zhoushu", -- 1924
+						cue = "车", -- 1924
+						headline = "握住红布板车车柄 [E]，按 [D] 推入石槽轮窝", -- 1925
+						urgent = false, -- 1926
+						waypoints = {{ -- 1927
+							id = "cn_cart", -- 1928
+							label = "红布板车", -- 1928
+							category = "interact", -- 1928
+							worldX = p.cartAxle + p.room.cart.handleOffset, -- 1929
+							worldY = 42, -- 1929
+							depth = 0, -- 1929
+							primary = true, -- 1929
+							depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1930
+							promptYieldRadius = 64 -- 1930
+						}} -- 1930
+					} -- 1930
+				end -- 1930
+				if not p.run.c2Latch then -- 1934
+					return { -- 1935
+						actorRole = "zhoushu", -- 1936
+						cue = "锁", -- 1936
+						headline = "车轮已入窝 —— 到连杆前按 [E] 抬闩打开北城门通道", -- 1937
+						urgent = false, -- 1938
+						waypoints = {{ -- 1939
+							id = "cn_c2_latch", -- 1940
+							label = "连杆抬闩", -- 1940
+							category = "interact", -- 1940
+							worldX = 5056, -- 1941
+							worldY = 56, -- 1941
+							depth = 0, -- 1941
+							primary = true, -- 1941
+							depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1942
+							promptYieldRadius = 62 -- 1942
+						}} -- 1942
+					} -- 1942
+				end -- 1942
+			end -- 1942
+			return { -- 1947
+				actorRole = "zhoushu", -- 1947
+				cue = "行", -- 1947
+				headline = "直行走出军粮棚，进入北城门广场", -- 1947
+				urgent = false, -- 1947
+				waypoints = {} -- 1947
+			} -- 1947
+		end -- 1947
+		local ____opt_75 = p.room.story -- 1950
+		local g = ____opt_75 and ____opt_75.gate -- 1950
+		if g ~= nil then -- 1951
+			if p.phase == "gate-idle" then -- 1952
+				return { -- 1953
+					actorRole = "zhoushu", -- 1954
+					cue = "守", -- 1954
+					headline = p:isGatePartnerReady() and "小满已躲进门洞 —— 回到左侧绞盘启动守城门" or "护小满走到右侧城门洞，再回左侧绞盘拉升铁闸", -- 1955
+					urgent = true, -- 1956
+					waypoints = {{ -- 1957
+						id = "cn_winch", -- 1958
+						label = "城门绞盘", -- 1958
+						category = "defend", -- 1958
+						worldX = g.winchX, -- 1959
+						worldY = 64, -- 1959
+						depth = 0, -- 1959
+						primary = true, -- 1959
+						urgent = true, -- 1959
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1960
+						promptYieldRadius = 68 -- 1960
+					}} -- 1960
+				} -- 1960
+			end -- 1960
+			if p.phase == "gate-hold" then -- 1964
+				local remain = math.max( -- 1965
+					0, -- 1965
+					math.ceil((g.holdTicks - p.gateTick) / 60) -- 1965
+				) -- 1965
+				return { -- 1966
+					actorRole = "zhoushu", -- 1967
+					cue = "守", -- 1967
+					headline = ("死守北城门（余 " .. tostring(remain)) .. " 秒）· 贴街垒按 [Shift] 挡弹，保住体力", -- 1968
+					urgent = p.hp * 100 < 80 * math.max(1, p.maxHp), -- 1969
+					waypoints = {} -- 1970
+				} -- 1970
+			end -- 1970
+			if p.phase == "gate-send" then -- 1973
+				return { -- 1974
+					actorRole = "zhoushu", -- 1975
+					cue = "送", -- 1975
+					headline = "铁闸已起 —— 速到城门洞边按 [E] 送小满出城", -- 1976
+					urgent = true, -- 1977
+					waypoints = {{ -- 1978
+						id = "cn_gate_send", -- 1979
+						label = "送小满出城", -- 1979
+						category = "interact", -- 1979
+						worldX = g.doorX, -- 1980
+						worldY = 74, -- 1980
+						depth = 0, -- 1980
+						primary = true, -- 1980
+						urgent = true, -- 1980
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1981
+						promptYieldRadius = 68 -- 1981
+					}} -- 1981
+				} -- 1981
+			end -- 1981
+			if p.phase == "gate-wait" then -- 1985
+				return { -- 1986
+					actorRole = "xiaoman", -- 1986
+					cue = "牵", -- 1986
+					headline = "门内传来两下轻敲 —— 长按 [E] 牵起哥哥的手", -- 1986
+					urgent = true, -- 1986
+					waypoints = {} -- 1986
+				} -- 1986
+			end -- 1986
+			if p.phase == "gate-walk" then -- 1988
+				return { -- 1989
+					actorRole = "xiaoman", -- 1989
+					cue = "行", -- 1989
+					headline = "向北走出城门，顺着远方微灯去北塔", -- 1989
+					urgent = false, -- 1989
+					waypoints = {} -- 1989
+				} -- 1989
+			end -- 1989
+		end -- 1989
+	end -- 1989
+	if key == "north_road" then -- 1995
+		local px = p.player.x -- 1996
+		if not p.northCarryDone then -- 1997
+			return { -- 1998
+				actorRole = "zhoushu", -- 1998
+				cue = "行", -- 1998
+				headline = "牵小满沿城外残坊向东行至高石阶，背起她上山", -- 1998
+				urgent = false, -- 1998
+				waypoints = {} -- 1998
+			} -- 1998
+		end -- 1998
+		if px >= 2420 and px <= 3060 then -- 2000
+			if p.run.story.craftedWeapon == "" then -- 2001
+				return { -- 2002
+					actorRole = "zhoushu", -- 2003
+					cue = "工", -- 2003
+					headline = "在山腰避风棚工台前按 [E] 改制火铳（也可直接继续东行）", -- 2004
+					urgent = false, -- 2005
+					waypoints = {{ -- 2006
+						id = "nr_bench", -- 2007
+						label = "改制工台", -- 2007
+						category = "interact", -- 2007
+						worldX = 2620, -- 2008
+						worldY = 54, -- 2008
+						depth = 0, -- 2008
+						primary = true, -- 2008
+						depthAlignTolerance = 0, -- 2009
+						promptYieldRadius = 72 -- 2009
+					}} -- 2009
+				} -- 2009
+			end -- 2009
+			return { -- 2013
+				actorRole = "zhoushu", -- 2013
+				cue = "行", -- 2013
+				headline = "可对草靶试射新铳，或向东离棚背起小满冲刺北塔", -- 2013
+				urgent = false, -- 2013
+				waypoints = {} -- 2013
+			} -- 2013
+		end -- 2013
+		return { -- 2015
+			actorRole = "zhoushu", -- 2015
+			cue = "行", -- 2015
+			headline = "背负小满沿北山道突围，直抵远方北塔孤灯", -- 2015
+			urgent = false, -- 2015
+			waypoints = {} -- 2015
+		} -- 2015
+	end -- 2015
+	return emptyGuide(p) -- 2018
 end -- 211
 return ____exports -- 211

@@ -158,10 +158,10 @@ do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
 	end
-	check("2.4 P03 递针套实机展示宣纸手书「女童小满，托北塔收留。」",
+	check("2.4 P03 递物实机展示宣纸手书「宁村所周氏女小满，托北塔收留。」",
 		p.phase == "prologue-give"
-		and hasVisibleSubstr(fe, "女童小满，托北塔收留。")
-		and hasVisibleSubstr(fe, "青布针套"),
+		and hasVisibleSubstr(fe, "宁村所周氏女小满，托北塔收留。")
+		and hasVisibleSubstr(fe, "红布袋"),
 		"vis=" .. table.concat(visibleTexts(fe), " | "))
 
 	-- P03 结束后进入 prologue-follow：右上角手书余留卡生效，且 D02 转为世界空间头顶气泡
@@ -176,7 +176,7 @@ do
 		and dlgFollow.id == "D02"
 		and dbgFollow.renderMode == "bark"
 		and dbgFollow.notePeekT > 1.5
-		and hasVisibleSubstr(fe, "女童小满，托北塔收留。"),
+		and hasVisibleSubstr(fe, "宁村所周氏女小满，托北塔收留。"),
 		string.format("id=%s mode=%s peek=%.2f bub=(%.0f,%.0f)", dlgFollow.id, dbgFollow.renderMode, dbgFollow.notePeekT, dbgFollow.bubbleX, dbgFollow.bubbleY))
 
 	-- 跨房防吞句保护：正在播 D02 时正常走入 S1，残句保留并在新房节拍触发时立即礼让

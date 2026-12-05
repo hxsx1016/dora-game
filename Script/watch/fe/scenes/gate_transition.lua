@@ -180,7 +180,7 @@ function GateTransitionPlugin.prototype.getDebugState(self) -- 189
 	} -- 211
 end -- 189
 function GateTransitionPlugin.prototype.shouldActivate(self, p, view) -- 215
-	if p.room.key ~= "gate" then -- 216
+	if p.room.key ~= "gate" and p.room.key ~= "city_night" then -- 216
 		return false -- 217
 	end -- 217
 	if p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand" then -- 219

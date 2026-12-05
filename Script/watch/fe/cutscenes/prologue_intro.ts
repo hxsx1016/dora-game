@@ -469,8 +469,8 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
         const p = ctx.p;
         const pRec = asRecord(p);
 
-        // 监听未来后端可能新增的序章前期相位（当前后端未实现时绝不误触）
-        if (p.room.key === "prologue") {
+        // 监听序章前期相位（支持旧 prologue 与无缝第一幕 city_night）
+        if (p.room.key === "prologue" || p.room.key === "city_night") {
             const phase = p.phase as string;
             if (phase === "prologue-wake" && this.stage !== "p01_wake") {
                 this.enterStage("p01_wake", PROLOGUE_TIMINGS.p01Duration);
@@ -483,7 +483,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
             } else if (phase === "prologue-hide" && this.stage !== "p02_hidden") {
                 this.enterHiddenCabinet();
             } else if (
-                (phase === "prologue-wait" || phase === "prologue-give" || phase === "prologue-follow")
+                (phase === "prologue-wait" || phase === "prologue-give" || phase === "prologue-follow" || phase === "city-explore")
                 && (this.stage === "p01_wake"
                     || this.stage === "p02_shadow"
                     || this.stage === "p02_escape"
@@ -513,9 +513,9 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
 
         // 正式局内自然触发 P04：双人同行经兵房巷出口/十字街起始墙根段（跨房持久去重，避免序章与 S1 重复播放两次）
         if (!this.p04TriggeredOnce && p.run.story.segments["p04_wall_flash"] !== true && !p.childMode && p.player.alive && p.partner.alive) {
-            const inPrologueCourtyard = p.room.key === "prologue"
-                && p.phase === "prologue-follow"
-                && p.player.x >= p.ox + 470 && p.player.x <= p.ox + 635;
+            const inPrologueCourtyard = (p.room.key === "prologue" || p.room.key === "city_night")
+                && (p.phase === "prologue-follow" || p.phase === "city-explore")
+                && p.player.x >= p.ox + 470 && p.player.x <= p.ox + 720;
             const inStreetWallRoot = p.room.key === "street"
                 && p.player.x >= p.ox + 115 && p.player.x <= p.ox + 265
                 && this.hasAliveEnemy(p);
@@ -766,7 +766,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
         worldArt: FePluginContext["worldArt"],
         ctx: FePluginContext,
     ): void {
-        if (this.stage === "p02_escape" && !this.rehearsalActive && ctx.p.room.key === "prologue") {
+        if (this.stage === "p02_escape" && !this.rehearsalActive && (ctx.p.room.key === "prologue" || ctx.p.room.key === "city_night")) {
             const cam = ctx.cam;
             const cabX = cam.sx(ctx.p.ox + PROLOGUE_CABINET_X + 18);
             const cabY = cam.sy(0, 0);

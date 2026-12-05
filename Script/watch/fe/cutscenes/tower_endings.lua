@@ -1003,10 +1003,10 @@ function TowerEndingsPlugin.prototype.composeSubtitle(self, route) -- 1007
 		return "[门内回敲]  静默一息，门后轻轻回敲两声。" -- 1013
 	end -- 1013
 	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1015
-		return route == "child" and "守卒推门提灯，暖光先照见她腕上的针套。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1016
+		return route == "child" and "守卒推门提灯，暖光先照见她怀里的红布袋与铜腰牌。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1016
 	end -- 1016
 	if t < ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 1020
-		return route == "child" and "她把针套与纸条摊在案前，守卒展开收籍末页。" or "两人站在值夜室内，守卒摊开收籍末页。" -- 1021
+		return route == "child" and "她把红布袋、铜腰牌与纸条摊在案前，守卒展开收籍末页。" or "两人站在值夜室内，守卒摊开收籍末页。" -- 1021
 	end -- 1021
 	if t < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 1025
 		if route == "child" then -- 1026
@@ -1027,7 +1027,7 @@ function TowerEndingsPlugin.prototype.composeSubtitle(self, route) -- 1007
 		return M03_DIALOGUE -- 1041
 	end -- 1041
 	if t < 6.85 then -- 1043
-		return "守卒写满第二行。小满解下针套轻放案上，两只手端起热碗。" -- 1044
+		return "守卒写满第二行。小满取下红布袋轻放案上，两只手端起热碗。" -- 1044
 	end -- 1044
 	return "" -- 1046
 end -- 1007
@@ -2256,7 +2256,7 @@ function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, 
 	end -- 1756
 	if r1Prog > 0.65 then -- 1758
 		local subA = smoothstep(0.65, 1, r1Prog) * reveal -- 1759
-		local subText = route == "child" and "怀黄铜指南针、手书一纸；守城戍卒周戍所托。" or "与守城戍卒同行抵塔，安然入室。" -- 1760
+		local subText = route == "child" and "怀宁村所铜腰牌、手书一纸；守城戍卒周戍所托。" or "与守城戍卒同行抵塔，安然入室。" -- 1760
 		ctx.texts:put( -- 1763
 			"xs", -- 1763
 			subText, -- 1763

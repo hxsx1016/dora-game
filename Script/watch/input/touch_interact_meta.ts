@@ -48,7 +48,7 @@ export function deriveInteractActionMeta(
         const kt = prompt.keyTag;
         if (kt.indexOf("E") >= 0) {
             let short = "交互";
-            if (prompt.label.indexOf("指南针") >= 0 || prompt.label.indexOf("针套") >= 0) short = "递物";
+            if (prompt.label.indexOf("指南针") >= 0 || prompt.label.indexOf("针套") >= 0 || prompt.label.indexOf("腰牌") >= 0 || prompt.label.indexOf("布袋") >= 0) short = "递物";
             else if (prompt.label.indexOf("安抚") >= 0) short = "安抚";
             else if (prompt.label.indexOf("守门") >= 0) short = "守门";
             else if (prompt.label.indexOf("送小满") >= 0) short = "送别";
