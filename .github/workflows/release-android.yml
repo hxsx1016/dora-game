@@ -265,6 +265,21 @@ jobs:
             cat SHA256SUMS-android.txt
           )
 
+      - name: Enforce Android package size budget
+        env:
+          VER: ${{ steps.meta.outputs.version }}
+          OUT_DIR: ${{ runner.temp }}/android-out
+        run: |
+          apk="$OUT_DIR/WestwardWatch-${VER}-android-universal.apk"
+          test -f "$apk" || { echo "未找到 Android universal APK" >&2; exit 1; }
+          size=$(stat -c%s "$apk")
+          limit=$((138 * 1000 * 1000))
+          echo "Android APK: ${size} bytes（预算 ${limit}）"
+          if [ "$size" -gt "$limit" ]; then
+            echo "Android 包体超出预算（v0.2.13 基线约 131MB，排查引擎 Font/Image/Script 裁剪与素材优化是否生效）" >&2
+            exit 1
+          fi
+
       - name: Verify APK metadata, profile isolation, rotation, 16KB alignment & permissions
         run: |
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
