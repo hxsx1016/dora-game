@@ -12,7 +12,8 @@
    - 剔除非 LAUNCHER intent-filter（dora-ssr:// 与 ZIP 关联）以及离线单机不需要的高危权限；
 3. 白名单裁剪模板 APK：移除旧签名、Dev/Test/Tools/www/Doc/dora-wa/GeneralUserGS.sf3、
    libgojni.so 与 libgodot_android.so，并按目标 ABI 筛选；
-4. 严格保持 lib/*.so 与 resources.arsc 为 ZIP_STORED（适配 extractNativeLibs=false），
+4. 白名单裁剪模板 APK 中引擎自带、游戏不用的 Font/Image/Script 运行时资源；
+5. 严格保持 lib/*.so 与 resources.arsc 为 ZIP_STORED（适配 extractNativeLibs=false），
    供后续 zipalign -P 16（Android 15+ 16KB 页对齐）与 apksigner v2/v3 正式签名。
 """
 
@@ -520,6 +521,12 @@ def rewrite_manifest(
 def should_skip_template_entry(name: str, keep_abis: set[str], strip_controller_db: bool = False) -> bool:
     if strip_controller_db and name == "assets/gamecontrollerdb.txt":
         return True
+    # 运行时不需要引擎自带的默认字体/图标/脚本库（与 Windows 便携包同款裁剪；
+    # 游戏使用 assets/font 下自有字库，Lua 只依赖 lib/lualib_bundle.lua）。
+    if name.startswith(("assets/Font/", "assets/Image/")):
+        return True
+    if name.startswith("assets/Script/"):
+        return name != "assets/Script/Lib/lualib_bundle.lua"
     if (
         name == "assets/Script/init.lua"
         or name == "assets/Script/init.yue"

@@ -240,7 +240,7 @@ export class CarryPosePlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "fe02:carry_start:r" + ctx.events.roomSessionId,
                     "sfx",
-                    "assets/audio/combat/carry_start.wav",
+                    "assets/audio/combat/carry_start.ogg",
                     0.82,
                     "combat:carry_start",
                     p.ticks,

@@ -247,7 +247,7 @@ function AfterimageArtifactPlugin.prototype.update(self, ctx) -- 211
 		self.totalSpawned = self.totalSpawned + 1 -- 294
 		ctx.audio:playFoley( -- 295
 			"afterimage:whoosh", -- 295
-			"assets/audio/combat/afterimage_whoosh.wav", -- 295
+			"assets/audio/combat/afterimage_whoosh.ogg", -- 295
 			0.34, -- 295
 			ctx.audio:panForWorldX(a.x), -- 295
 			300 -- 295

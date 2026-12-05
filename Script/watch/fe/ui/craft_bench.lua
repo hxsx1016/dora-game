@@ -444,7 +444,7 @@ function CraftBenchPlugin.prototype.detectCraftCompletion(self, ctx, bench) -- 4
 			ctx.audio:playOnce( -- 492
 				(("fe02:craft_done:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. newlyCrafted.id, -- 493
 				"sfx", -- 494
-				"assets/audio/combat/craft_done.wav", -- 495
+				"assets/audio/combat/craft_done.ogg", -- 495
 				0.88, -- 496
 				"craft:done:" .. newlyCrafted.id, -- 497
 				ctx.p.ticks -- 498
@@ -562,7 +562,7 @@ function CraftBenchPlugin.prototype.processInputs(self, ctx, bench, justOpened) 
 		if self.touchArmedIdx ~= hitCard then -- 590
 			self.selectedIdx = hitCard -- 591
 			self.touchArmedIdx = hitCard -- 592
-			ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045) -- 593
+			ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 593
 			return -- 594
 		end -- 594
 	end -- 594
@@ -597,7 +597,7 @@ function CraftBenchPlugin.prototype.processInputs(self, ctx, bench, justOpened) 
 		ctx.audio:playOnce( -- 634
 			(((("fe02:craft_lack:r" .. tostring(ctx.events.roomSessionId)) .. ":") .. recipe.id) .. ":") .. tostring(ctx.p.ticks), -- 635
 			"sfx", -- 636
-			"assets/audio/combat/craft_insufficient.wav", -- 637
+			"assets/audio/combat/craft_insufficient.ogg", -- 637
 			0.76, -- 638
 			"craft:insufficient:" .. recipe.id, -- 639
 			ctx.p.ticks -- 640

@@ -20,21 +20,21 @@ end
 
 -- 1. 验证全部 15 份新增音频文件离线可读
 local requiredAudio = {
-    "assets/audio/combat/shot.wav",
-    "assets/audio/combat/cover_block.wav",
-    "assets/audio/combat/actor_hit.wav",
-    "assets/audio/sfx/knock.wav",
-    "assets/audio/prologue/father_wake.wav",
+    "assets/audio/combat/shot.ogg",
+    "assets/audio/combat/cover_block.ogg",
+    "assets/audio/combat/actor_hit.ogg",
+    "assets/audio/sfx/knock.ogg",
+    "assets/audio/prologue/father_wake.ogg",
     "assets/audio/prologue/night_distant_fire.ogg",
-    "assets/audio/prologue/bed_creak.wav",
-    "assets/audio/prologue/door_commotion.wav",
-    "assets/audio/prologue/shadow_strike.wav",
-    "assets/audio/prologue/bowl_roll.wav",
-    "assets/audio/prologue/bowl_hit.wav",
-    "assets/audio/prologue/heartbeat.wav",
-    "assets/audio/prologue/cabinet_shut.wav",
-    "assets/audio/prologue/footsteps_fade.wav",
-    "assets/audio/prologue/distant_gunflash.wav",
+    "assets/audio/prologue/bed_creak.ogg",
+    "assets/audio/prologue/door_commotion.ogg",
+    "assets/audio/prologue/shadow_strike.ogg",
+    "assets/audio/prologue/bowl_roll.ogg",
+    "assets/audio/prologue/bowl_hit.ogg",
+    "assets/audio/prologue/heartbeat.ogg",
+    "assets/audio/prologue/cabinet_shut.ogg",
+    "assets/audio/prologue/footsteps_fade.ogg",
+    "assets/audio/prologue/distant_gunflash.ogg",
 }
 for _, path in ipairs(requiredAudio) do
     check("audio exists: " .. path, Content:exist(path))

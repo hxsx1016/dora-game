@@ -29,29 +29,29 @@ local VILLAGE_BASIN_OFFSET_X = 548 -- 102
 local VILLAGE_BASIN_HIT_RADIUS = 24 -- 103
 local VILLAGE_SOFT_HIT_RADIUS = 34 -- 104
 local UI_PREWARM_FILES = { -- 106
-	"assets/audio/ui/menu_hover.wav", -- 107
-	"assets/audio/ui/menu_confirm.wav", -- 108
-	"assets/audio/ui/menu_back.wav", -- 109
-	"assets/audio/ui/game_start.wav", -- 110
-	"assets/audio/ui/pause_open.wav", -- 111
-	"assets/audio/ui/pause_close.wav", -- 112
-	"assets/audio/ui/setting_toggle.wav", -- 113
-	"assets/audio/ui/chapter_banner.wav", -- 114
-	"assets/audio/ui/talent_appear.wav", -- 115
-	"assets/audio/ui/talent_pick.wav", -- 116
-	"assets/audio/ui/segment_clear.wav" -- 117
+	"assets/audio/ui/menu_hover.ogg", -- 107
+	"assets/audio/ui/menu_confirm.ogg", -- 108
+	"assets/audio/ui/menu_back.ogg", -- 109
+	"assets/audio/ui/game_start.ogg", -- 110
+	"assets/audio/ui/pause_open.ogg", -- 111
+	"assets/audio/ui/pause_close.ogg", -- 112
+	"assets/audio/ui/setting_toggle.ogg", -- 113
+	"assets/audio/ui/chapter_banner.ogg", -- 114
+	"assets/audio/ui/talent_appear.ogg", -- 115
+	"assets/audio/ui/talent_pick.ogg", -- 116
+	"assets/audio/ui/segment_clear.ogg" -- 117
 } -- 117
 local VOICE_CUE_ROOT = "assets/audio/voice_cue/" -- 120
 local SPEAKER_VOICE_CUES = { -- 121
-	zhoushu = {VOICE_CUE_ROOT .. "zhoushu_1.wav", VOICE_CUE_ROOT .. "zhoushu_2.wav", VOICE_CUE_ROOT .. "zhoushu_3.wav"}, -- 122
-	xiaoman = {VOICE_CUE_ROOT .. "xiaoman_1.wav", VOICE_CUE_ROOT .. "xiaoman_2.wav", VOICE_CUE_ROOT .. "xiaoman_3.wav"}, -- 127
-	xiaoman_urgent = {VOICE_CUE_ROOT .. "xiaoman_urgent_1.wav", VOICE_CUE_ROOT .. "xiaoman_urgent_2.wav"}, -- 132
-	raider = {VOICE_CUE_ROOT .. "raider_1.wav", VOICE_CUE_ROOT .. "raider_2.wav", VOICE_CUE_ROOT .. "raider_3.wav"}, -- 136
-	scavenger = {VOICE_CUE_ROOT .. "scavenger_1.wav", VOICE_CUE_ROOT .. "scavenger_2.wav", VOICE_CUE_ROOT .. "scavenger_3.wav"}, -- 141
-	guard = {VOICE_CUE_ROOT .. "guard_1.wav", VOICE_CUE_ROOT .. "guard_2.wav", VOICE_CUE_ROOT .. "guard_3.wav"}, -- 146
-	father = {VOICE_CUE_ROOT .. "father_1.wav", VOICE_CUE_ROOT .. "father_2.wav"}, -- 151
-	mother = {VOICE_CUE_ROOT .. "mother_1.wav", VOICE_CUE_ROOT .. "mother_2.wav"}, -- 155
-	narrator = {VOICE_CUE_ROOT .. "narrator_1.wav", VOICE_CUE_ROOT .. "narrator_2.wav"} -- 159
+	zhoushu = {VOICE_CUE_ROOT .. "zhoushu_1.ogg", VOICE_CUE_ROOT .. "zhoushu_2.ogg", VOICE_CUE_ROOT .. "zhoushu_3.ogg"}, -- 122
+	xiaoman = {VOICE_CUE_ROOT .. "xiaoman_1.ogg", VOICE_CUE_ROOT .. "xiaoman_2.ogg", VOICE_CUE_ROOT .. "xiaoman_3.ogg"}, -- 127
+	xiaoman_urgent = {VOICE_CUE_ROOT .. "xiaoman_urgent_1.ogg", VOICE_CUE_ROOT .. "xiaoman_urgent_2.ogg"}, -- 132
+	raider = {VOICE_CUE_ROOT .. "raider_1.ogg", VOICE_CUE_ROOT .. "raider_2.ogg", VOICE_CUE_ROOT .. "raider_3.ogg"}, -- 136
+	scavenger = {VOICE_CUE_ROOT .. "scavenger_1.ogg", VOICE_CUE_ROOT .. "scavenger_2.ogg", VOICE_CUE_ROOT .. "scavenger_3.ogg"}, -- 141
+	guard = {VOICE_CUE_ROOT .. "guard_1.ogg", VOICE_CUE_ROOT .. "guard_2.ogg", VOICE_CUE_ROOT .. "guard_3.ogg"}, -- 146
+	father = {VOICE_CUE_ROOT .. "father_1.ogg", VOICE_CUE_ROOT .. "father_2.ogg"}, -- 151
+	mother = {VOICE_CUE_ROOT .. "mother_1.ogg", VOICE_CUE_ROOT .. "mother_2.ogg"}, -- 155
+	narrator = {VOICE_CUE_ROOT .. "narrator_1.ogg", VOICE_CUE_ROOT .. "narrator_2.ogg"} -- 159
 } -- 159
 local function clamp01(v) -- 165
 	return math.max( -- 166
@@ -1346,7 +1346,7 @@ function AudioDirector.prototype.playDialogueCue(self, speaker, worldX, urgent) 
 	end -- 1372
 	local pool = SPEAKER_VOICE_CUES[poolName] or SPEAKER_VOICE_CUES.narrator -- 1374
 	local picked = self:pickVariant("vc:" .. poolName, pool) -- 1375
-	local path = resolveExisting(picked, "assets/audio/ui/menu_hover.wav") -- 1377
+	local path = resolveExisting(picked, "assets/audio/ui/menu_hover.ogg") -- 1377
 	local vol = 0.62 -- 1379
 	if spKey == "zhoushu" then -- 1380
 		vol = urgent and 0.7 or 0.58 -- 1381
@@ -1818,7 +1818,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1865
 			key, -- 1866
 			"sfx", -- 1867
-			"assets/audio/sfx/knock.wav", -- 1868
+			"assets/audio/sfx/knock.ogg", -- 1868
 			vol, -- 1869
 			(("knock:" .. roomTag) .. ":") .. tostring(countNum), -- 1870
 			e.tick, -- 1871
@@ -1830,13 +1830,13 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	if name == "shotResolved" then -- 1877
 		local hit = e.data.hit == true -- 1878
 		local weapon = p.equippedWeapon -- 1879
-		local shotPath = "assets/audio/combat/shot.wav" -- 1880
+		local shotPath = "assets/audio/combat/shot.ogg" -- 1880
 		if weapon == "guide_lantern_gun" then -- 1881
-			shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.wav", shotPath) -- 1882
+			shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.ogg", shotPath) -- 1882
 		elseif weapon == "echo_gun" then -- 1883
-			shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.wav", shotPath) -- 1884
+			shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.ogg", shotPath) -- 1884
 		elseif isArtifactWeaponId(weapon) then -- 1885
-			shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.wav", shotPath) -- 1886
+			shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.ogg", shotPath) -- 1886
 		end -- 1886
 		self:playOnce( -- 1888
 			key, -- 1889
@@ -1851,7 +1851,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		if hit then -- 1898
 			local enemyPan = self:panFromData(e) -- 1899
 			if e.data.shield == true then -- 1900
-				local shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.wav", "assets/audio/combat/cover_block.wav") -- 1901
+				local shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", "assets/audio/combat/cover_block.ogg") -- 1901
 				self:playOnce( -- 1902
 					key .. ":shield", -- 1902
 					"sfx", -- 1902
@@ -1863,7 +1863,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 					{pan = enemyPan} -- 1902
 				) -- 1902
 			else -- 1902
-				local downPath = "assets/audio/combat/enemy_down.wav" -- 1904
+				local downPath = "assets/audio/combat/enemy_down.ogg" -- 1904
 				if Content:exist(downPath) then -- 1905
 					self:playOnce( -- 1906
 						key .. ":down", -- 1906
@@ -1876,7 +1876,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 						{pan = enemyPan} -- 1906
 					) -- 1906
 				end -- 1906
-				local downVocal = self:pickVariant("npc:raider_down", {"assets/audio/npc/raider_down_1.wav", "assets/audio/npc/raider_down_2.wav"}) -- 1909
+				local downVocal = self:pickVariant("npc:raider_down", {"assets/audio/npc/raider_down_1.ogg", "assets/audio/npc/raider_down_2.ogg"}) -- 1909
 				if Content:exist(downVocal) then -- 1913
 					self:playNpcCue( -- 1914
 						"npc:raider_down", -- 1914
@@ -1895,7 +1895,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1921
 			key, -- 1921
 			"sfx", -- 1921
-			"assets/audio/combat/shot.wav", -- 1921
+			"assets/audio/combat/shot.ogg", -- 1921
 			0.85, -- 1921
 			"trial:shot", -- 1921
 			e.tick, -- 1921
@@ -1905,13 +1905,13 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	end -- 1922
 	if name == "coverBlocked" then -- 1924
 		local ent = type(e.data.entity) == "string" and e.data.entity or "" -- 1925
-		local blockPath = "assets/audio/combat/cover_block.wav" -- 1926
+		local blockPath = "assets/audio/combat/cover_block.ogg" -- 1926
 		if (string.find(ent, "盾", nil, true) or 0) - 1 >= 0 then -- 1927
-			blockPath = resolveExisting("assets/audio/combat/cover_block_shield.wav", blockPath) -- 1928
+			blockPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", blockPath) -- 1928
 		elseif (string.find(ent, "木", nil, true) or 0) - 1 >= 0 or (string.find(ent, "柜", nil, true) or 0) - 1 >= 0 or (string.find(ent, "帘", nil, true) or 0) - 1 >= 0 or (string.find(ent, "板", nil, true) or 0) - 1 >= 0 then -- 1929
-			blockPath = resolveExisting("assets/audio/combat/cover_block_wood.wav", blockPath) -- 1930
+			blockPath = resolveExisting("assets/audio/combat/cover_block_wood.ogg", blockPath) -- 1930
 		elseif ent ~= "" then -- 1931
-			blockPath = resolveExisting("assets/audio/combat/cover_block_stone.wav", blockPath) -- 1932
+			blockPath = resolveExisting("assets/audio/combat/cover_block_stone.ogg", blockPath) -- 1932
 		end -- 1932
 		local pan = self:panFromData(e) -- 1934
 		self:playOnce( -- 1935
@@ -1924,18 +1924,18 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			e.seq, -- 1935
 			{pan = pan} -- 1935
 		) -- 1935
-		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.wav") then -- 1936
+		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 1936
 			self:playOnce( -- 1937
 				key .. ":eshot", -- 1937
 				"sfx", -- 1937
-				"assets/audio/combat/shot_enemy.wav", -- 1937
+				"assets/audio/combat/shot_enemy.ogg", -- 1937
 				0.56, -- 1937
 				"combat:shot_enemy", -- 1937
 				e.tick, -- 1937
 				e.seq, -- 1937
 				{pan = pan} -- 1937
 			) -- 1937
-			local whiz = self:pickVariant("combat:whiz", {"assets/audio/combat/bullet_whiz_1.wav", "assets/audio/combat/bullet_whiz_2.wav"}) -- 1939
+			local whiz = self:pickVariant("combat:whiz", {"assets/audio/combat/bullet_whiz_1.ogg", "assets/audio/combat/bullet_whiz_2.ogg"}) -- 1939
 			if Content:exist(whiz) then -- 1943
 				self:playFoley( -- 1944
 					"combat:whiz", -- 1944
@@ -1953,18 +1953,18 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1951
 			key, -- 1951
 			"sfx", -- 1951
-			"assets/audio/combat/actor_hit.wav", -- 1951
+			"assets/audio/combat/actor_hit.ogg", -- 1951
 			0.9, -- 1951
 			"actor:hit", -- 1951
 			e.tick, -- 1951
 			e.seq, -- 1951
 			{pan = pan * 0.4} -- 1951
 		) -- 1951
-		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.wav") then -- 1952
+		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 1952
 			self:playOnce( -- 1953
 				key .. ":eshot", -- 1953
 				"sfx", -- 1953
-				"assets/audio/combat/shot_enemy.wav", -- 1953
+				"assets/audio/combat/shot_enemy.ogg", -- 1953
 				0.62, -- 1953
 				"combat:shot_enemy", -- 1953
 				e.tick, -- 1953
@@ -1972,10 +1972,10 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 				{pan = pan} -- 1953
 			) -- 1953
 		end -- 1953
-		if not p.childMode and Content:exist("assets/audio/npc/zhoushu_hurt.wav") then -- 1955
+		if not p.childMode and Content:exist("assets/audio/npc/zhoushu_hurt.ogg") then -- 1955
 			self:playNpcCue( -- 1956
 				"npc:zhoushu_hurt", -- 1956
-				"assets/audio/npc/zhoushu_hurt.wav", -- 1956
+				"assets/audio/npc/zhoushu_hurt.ogg", -- 1956
 				0.66, -- 1956
 				0, -- 1956
 				220, -- 1956
@@ -1985,11 +1985,11 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		return -- 1958
 	end -- 1958
 	if name == "gateFailed" then -- 1960
-		if Content:exist("assets/audio/combat/campaign_failed.wav") then -- 1961
+		if Content:exist("assets/audio/combat/campaign_failed.ogg") then -- 1961
 			self:playOnce( -- 1962
 				key .. ":fail", -- 1962
 				"sfx", -- 1962
-				"assets/audio/combat/campaign_failed.wav", -- 1962
+				"assets/audio/combat/campaign_failed.ogg", -- 1962
 				0.86, -- 1962
 				"combat:gate_failed", -- 1962
 				e.tick, -- 1962
@@ -2002,7 +2002,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1967
 			key, -- 1967
 			"sfx", -- 1967
-			resolveExisting("assets/audio/combat/campaign_failed.wav", "assets/audio/combat/actor_hit.wav"), -- 1967
+			resolveExisting("assets/audio/combat/campaign_failed.ogg", "assets/audio/combat/actor_hit.ogg"), -- 1967
 			0.88, -- 1967
 			"combat:campaign_failed", -- 1967
 			e.tick, -- 1967
@@ -2014,7 +2014,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1971
 			key, -- 1971
 			"sfx", -- 1971
-			"assets/audio/combat/gate_winch_start.wav", -- 1971
+			"assets/audio/combat/gate_winch_start.ogg", -- 1971
 			0.82, -- 1971
 			"gate:winch_restart", -- 1971
 			e.tick, -- 1971
@@ -2026,7 +2026,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1975
 			key, -- 1975
 			"sfx", -- 1975
-			"assets/audio/foley/bottle_throw.wav", -- 1975
+			"assets/audio/foley/bottle_throw.ogg", -- 1975
 			0.78, -- 1975
 			"bottle:thrown", -- 1975
 			e.tick, -- 1975
@@ -2047,7 +2047,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 				surface = "soft" -- 1987
 			end -- 1987
 		end -- 1987
-		local path = surface == "iron" and "assets/audio/child/bottle_iron.wav" or (surface == "soft" and "assets/audio/child/bottle_soft.wav" or "assets/audio/child/bottle_brick.wav") -- 1990
+		local path = surface == "iron" and "assets/audio/child/bottle_iron.ogg" or (surface == "soft" and "assets/audio/child/bottle_soft.ogg" or "assets/audio/child/bottle_brick.ogg") -- 1990
 		self:playOnce( -- 1993
 			key, -- 1993
 			"sfx", -- 1993
@@ -2064,7 +2064,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 1997
 			key, -- 1997
 			"sfx", -- 1997
-			"assets/audio/child/cart_dock.wav", -- 1997
+			"assets/audio/child/cart_dock.ogg", -- 1997
 			0.88, -- 1997
 			"cart:docked", -- 1997
 			e.tick, -- 1997
@@ -2079,7 +2079,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2003
 				key, -- 2003
 				"sfx", -- 2003
-				"assets/audio/foley/fear_freeze.wav", -- 2003
+				"assets/audio/foley/fear_freeze.ogg", -- 2003
 				0.84, -- 2003
 				"escort:fear_freeze", -- 2003
 				e.tick, -- 2003
@@ -2089,7 +2089,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2005
 				key, -- 2005
 				"sfx", -- 2005
-				"assets/audio/foley/fear_gasp.wav", -- 2005
+				"assets/audio/foley/fear_gasp.ogg", -- 2005
 				0.78, -- 2005
 				"escort:fear_gasp", -- 2005
 				e.tick, -- 2005
@@ -2100,11 +2100,11 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	end -- 2007
 	if name == "pickup" then -- 2009
 		local kind = type(e.data.kind) == "string" and e.data.kind or "gear" -- 2010
-		local pickPath = "assets/audio/interact/pickup_gear.wav" -- 2011
+		local pickPath = "assets/audio/interact/pickup_gear.ogg" -- 2011
 		if kind == "bell" then -- 2012
-			pickPath = "assets/audio/interact/pickup_bell.wav" -- 2013
+			pickPath = "assets/audio/interact/pickup_bell.ogg" -- 2013
 		elseif kind == "wood" or kind == "scrap" or kind == "wedge" then -- 2014
-			pickPath = "assets/audio/interact/pickup_wood.wav" -- 2015
+			pickPath = "assets/audio/interact/pickup_wood.ogg" -- 2015
 		end -- 2015
 		self:playOnce( -- 2017
 			key, -- 2017
@@ -2122,7 +2122,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2021
 			key, -- 2021
 			"sfx", -- 2021
-			"assets/audio/interact/pickup_rejected.wav", -- 2021
+			"assets/audio/interact/pickup_rejected.ogg", -- 2021
 			0.68, -- 2021
 			"interact:pickup_rejected", -- 2021
 			e.tick, -- 2021
@@ -2134,7 +2134,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2025
 			key, -- 2025
 			"sfx", -- 2025
-			"assets/audio/interact/wedge_craft_loop.wav", -- 2025
+			"assets/audio/interact/wedge_craft_loop.ogg", -- 2025
 			0.72, -- 2025
 			"craft:start", -- 2025
 			e.tick, -- 2025
@@ -2147,7 +2147,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2032
 			key, -- 2032
 			"sfx", -- 2032
-			"assets/audio/combat/craft_done.wav", -- 2032
+			"assets/audio/combat/craft_done.ogg", -- 2032
 			0.88, -- 2032
 			"craft:done" .. recipeTag, -- 2032
 			e.tick, -- 2032
@@ -2159,7 +2159,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2036
 			key, -- 2036
 			"sfx", -- 2036
-			"assets/audio/interact/bench_open.wav", -- 2036
+			"assets/audio/interact/bench_open.ogg", -- 2036
 			0.76, -- 2036
 			"bench:open", -- 2036
 			e.tick, -- 2036
@@ -2171,7 +2171,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2040
 			key, -- 2040
 			"sfx", -- 2040
-			"assets/audio/interact/bench_close.wav", -- 2040
+			"assets/audio/interact/bench_close.ogg", -- 2040
 			0.7, -- 2040
 			"bench:close", -- 2040
 			e.tick, -- 2040
@@ -2183,7 +2183,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2044
 			key, -- 2044
 			"sfx", -- 2044
-			"assets/audio/interact/bench_equip.wav", -- 2044
+			"assets/audio/interact/bench_equip.ogg", -- 2044
 			0.8, -- 2044
 			"bench:equip", -- 2044
 			e.tick, -- 2044
@@ -2196,7 +2196,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2049
 			key, -- 2049
 			"sfx", -- 2049
-			"assets/audio/combat/craft_insufficient.wav", -- 2049
+			"assets/audio/combat/craft_insufficient.ogg", -- 2049
 			0.76, -- 2049
 			"craft:insufficient" .. recipeTag, -- 2049
 			e.tick, -- 2049
@@ -2206,7 +2206,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	end -- 2050
 	if name == "propBroken" then -- 2052
 		local phase = type(e.data.phase) == "string" and e.data.phase or "broken" -- 2053
-		local propPath = phase == "crack" and "assets/audio/combat/prop_crack.wav" or "assets/audio/combat/prop_break.wav" -- 2054
+		local propPath = phase == "crack" and "assets/audio/combat/prop_crack.ogg" or "assets/audio/combat/prop_break.ogg" -- 2054
 		self:playOnce( -- 2055
 			key, -- 2055
 			"sfx", -- 2055
@@ -2223,21 +2223,21 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		local kind = type(e.data.kind) == "string" and e.data.kind or "" -- 2059
 		local path = "" -- 2060
 		if kind == "wedge" then -- 2061
-			path = "assets/audio/interact/wedge_place.wav" -- 2061
+			path = "assets/audio/interact/wedge_place.ogg" -- 2061
 		elseif kind == "ammo" then -- 2062
-			path = "assets/audio/interact/ammo_quickload.wav" -- 2062
+			path = "assets/audio/interact/ammo_quickload.ogg" -- 2062
 		elseif kind == "shield" then -- 2063
-			path = "assets/audio/interact/shield_deploy.wav" -- 2063
+			path = "assets/audio/interact/shield_deploy.ogg" -- 2063
 		elseif kind == "pass" then -- 2064
-			path = "assets/audio/interact/pass_signal.wav" -- 2064
+			path = "assets/audio/interact/pass_signal.ogg" -- 2064
 		elseif kind == "open_board" then -- 2065
-			path = "assets/audio/interact/window_board_drop.wav" -- 2065
+			path = "assets/audio/interact/window_board_drop.ogg" -- 2065
 		elseif kind == "lower_curtain" then -- 2066
-			path = "assets/audio/interact/curtain_lower.wav" -- 2066
+			path = "assets/audio/interact/curtain_lower.ogg" -- 2066
 		elseif kind == "raise_latch" then -- 2067
-			path = "assets/audio/interact/latch_raise.wav" -- 2067
+			path = "assets/audio/interact/latch_raise.ogg" -- 2067
 		elseif kind == "bridge" or kind == "drop_bridge" then -- 2068
-			path = resolveExisting("assets/audio/interact/window_board_drop.wav", "assets/audio/interact/latch_raise.wav") -- 2068
+			path = resolveExisting("assets/audio/interact/window_board_drop.ogg", "assets/audio/interact/latch_raise.ogg") -- 2068
 		end -- 2068
 		if path ~= "" then -- 2069
 			self:playOnce( -- 2070
@@ -2257,7 +2257,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2075
 			key, -- 2075
 			"sfx", -- 2075
-			"assets/audio/ui/chapter_banner.wav", -- 2075
+			"assets/audio/ui/chapter_banner.ogg", -- 2075
 			0.62, -- 2075
 			"ui:room_change", -- 2075
 			e.tick, -- 2075
@@ -2269,7 +2269,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2079
 			key, -- 2079
 			"sfx", -- 2079
-			"assets/audio/ui/segment_clear.wav", -- 2079
+			"assets/audio/ui/segment_clear.ogg", -- 2079
 			0.74, -- 2079
 			"ui:" .. name, -- 2079
 			e.tick, -- 2079
@@ -2281,7 +2281,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2083
 			key, -- 2083
 			"sfx", -- 2083
-			"assets/audio/gate/reunion_hold.wav", -- 2083
+			"assets/audio/gate/reunion_hold.ogg", -- 2083
 			0.9, -- 2083
 			"gate:hand_held", -- 2083
 			e.tick, -- 2083
@@ -2293,7 +2293,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2087
 			key, -- 2087
 			"sfx", -- 2087
-			"assets/audio/gate/reunion_release.wav", -- 2087
+			"assets/audio/gate/reunion_release.ogg", -- 2087
 			0.7, -- 2087
 			"gate:hand_release", -- 2087
 			e.tick, -- 2087
@@ -2305,7 +2305,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2091
 			key, -- 2091
 			"sfx", -- 2091
-			"assets/audio/combat/carry_start.wav", -- 2091
+			"assets/audio/combat/carry_start.ogg", -- 2091
 			0.82, -- 2091
 			"combat:carry_start", -- 2091
 			e.tick, -- 2091
@@ -2317,7 +2317,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2095
 			key, -- 2095
 			"sfx", -- 2095
-			"assets/audio/combat/reload_open.wav", -- 2095
+			"assets/audio/combat/reload_open.ogg", -- 2095
 			0.8, -- 2095
 			"reload:open", -- 2095
 			e.tick, -- 2095
@@ -2335,8 +2335,8 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			) -- 2100
 		) or 1 -- 2100
 		local nodePath = resolveExisting( -- 2101
-			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".wav", -- 2101
-			"assets/audio/combat/reload_node.wav" -- 2101
+			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".ogg", -- 2101
+			"assets/audio/combat/reload_node.ogg" -- 2101
 		) -- 2101
 		self:playOnce( -- 2102
 			key, -- 2102
@@ -2353,7 +2353,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2106
 			key, -- 2106
 			"sfx", -- 2106
-			"assets/audio/combat/reload_invalid.wav", -- 2106
+			"assets/audio/combat/reload_invalid.ogg", -- 2106
 			0.72, -- 2106
 			"reload:invalid", -- 2106
 			e.tick, -- 2106
@@ -2366,7 +2366,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2111
 			key, -- 2111
 			"sfx", -- 2111
-			"assets/audio/combat/reload_solved.wav", -- 2111
+			"assets/audio/combat/reload_solved.ogg", -- 2111
 			0.9, -- 2111
 			"reload:solved:" .. eff, -- 2111
 			e.tick, -- 2111
@@ -2378,7 +2378,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2115
 			key, -- 2115
 			"sfx", -- 2115
-			"assets/audio/combat/reload_timeout.wav", -- 2115
+			"assets/audio/combat/reload_timeout.ogg", -- 2115
 			0.78, -- 2115
 			"reload:timeout", -- 2115
 			e.tick, -- 2115
@@ -2388,7 +2388,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 	end -- 2116
 	if name == "reloadApplied" then -- 2118
 		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 2119
-		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.wav" or (eff == "light" and "assets/audio/combat/reload_fx_light.wav" or "assets/audio/combat/reload_fx_push.wav") -- 2120
+		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.ogg" or (eff == "light" and "assets/audio/combat/reload_fx_light.ogg" or "assets/audio/combat/reload_fx_push.ogg") -- 2120
 		self:playOnce( -- 2123
 			key, -- 2123
 			"sfx", -- 2123
@@ -2405,7 +2405,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2127
 			key, -- 2127
 			"sfx", -- 2127
-			"assets/audio/museum/artifact_pickup.wav", -- 2127
+			"assets/audio/museum/artifact_pickup.ogg", -- 2127
 			0.88, -- 2127
 			"museum:artifact_found", -- 2127
 			e.tick, -- 2127
@@ -2420,7 +2420,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2134
 				key, -- 2134
 				"sfx", -- 2134
-				"assets/audio/museum/weapon_holster.wav", -- 2134
+				"assets/audio/museum/weapon_holster.ogg", -- 2134
 				0.78, -- 2134
 				"museum:step:cabinet", -- 2134
 				e.tick, -- 2134
@@ -2430,7 +2430,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2136
 				key, -- 2136
 				"sfx", -- 2136
-				"assets/audio/museum/child_steps_echo.wav", -- 2136
+				"assets/audio/museum/child_steps_echo.ogg", -- 2136
 				0.76, -- 2136
 				"museum:step:hall", -- 2136
 				e.tick, -- 2136
@@ -2440,14 +2440,14 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2138
 				key, -- 2138
 				"sfx", -- 2138
-				"assets/audio/museum/lamp_turn.wav", -- 2138
+				"assets/audio/museum/lamp_turn.ogg", -- 2138
 				0.82, -- 2138
 				"museum:step:lamp", -- 2138
 				e.tick, -- 2138
 				e.seq -- 2138
 			) -- 2138
 		elseif step == "knock" then -- 2139
-			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.wav" or "assets/audio/museum/knock_hall_first.wav" -- 2140
+			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.ogg" or "assets/audio/museum/knock_hall_first.ogg" -- 2140
 			self:playOnce( -- 2143
 				key, -- 2143
 				"sfx", -- 2143
@@ -2464,7 +2464,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 		self:playOnce( -- 2148
 			key, -- 2148
 			"voice", -- 2148
-			"assets/audio/museum/line_dawn.wav", -- 2148
+			"assets/audio/museum/line_dawn.ogg", -- 2148
 			0.88, -- 2148
 			"museum:done", -- 2148
 			e.tick, -- 2148
@@ -2479,7 +2479,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2155
 				key, -- 2155
 				"sfx", -- 2155
-				"assets/audio/child/cart_dock.wav", -- 2155
+				"assets/audio/child/cart_dock.ogg", -- 2155
 				0.84, -- 2155
 				"story:red_cart", -- 2155
 				e.tick, -- 2155
@@ -2490,14 +2490,14 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2157
 				key, -- 2157
 				"sfx", -- 2157
-				"assets/audio/child/sewing_memory.wav", -- 2157
+				"assets/audio/child/sewing_memory.ogg", -- 2157
 				0.86, -- 2157
 				"story:red_cart_memory", -- 2157
 				e.tick, -- 2157
 				e.seq -- 2157
 			) -- 2157
 		elseif beat == "footstep_near" then -- 2158
-			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.wav", "assets/audio/museum/hall_footstep.wav") -- 2159
+			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2159
 			self:playOnce( -- 2160
 				key, -- 2160
 				"sfx", -- 2160
@@ -2509,7 +2509,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 				{pan = pan} -- 2160
 			) -- 2160
 		elseif beat == "footstep_far" then -- 2161
-			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.wav", "assets/audio/museum/hall_footstep.wav") -- 2162
+			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2162
 			self:playOnce( -- 2163
 				key, -- 2163
 				"sfx", -- 2163
@@ -2524,7 +2524,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2165
 				key, -- 2165
 				"sfx", -- 2165
-				"assets/audio/child/twig_snap.wav", -- 2165
+				"assets/audio/child/twig_snap.ogg", -- 2165
 				0.76, -- 2165
 				"story:" .. beat, -- 2165
 				e.tick, -- 2165
@@ -2535,7 +2535,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2167
 				key, -- 2167
 				"sfx", -- 2167
-				"assets/audio/child/dog_step.wav", -- 2167
+				"assets/audio/child/dog_step.ogg", -- 2167
 				0.78, -- 2167
 				"story:path_ditch", -- 2167
 				e.tick, -- 2167
@@ -2546,7 +2546,7 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2169
 				key, -- 2169
 				"sfx", -- 2169
-				"assets/audio/tower/lamp_move.wav", -- 2169
+				"assets/audio/tower/lamp_move.ogg", -- 2169
 				0.74, -- 2169
 				"story:water_lantern", -- 2169
 				e.tick, -- 2169
@@ -2556,14 +2556,14 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2171
 				key, -- 2171
 				"sfx", -- 2171
-				"assets/audio/tower/door_open.wav", -- 2171
+				"assets/audio/tower/door_open.ogg", -- 2171
 				0.78, -- 2171
 				"story:tower_door", -- 2171
 				e.tick, -- 2171
 				e.seq -- 2171
 			) -- 2171
 		elseif beat == "tower_threshold" then -- 2172
-			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.wav", "assets/audio/museum/hall_footstep.wav") -- 2173
+			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2173
 			self:playOnce( -- 2174
 				key, -- 2174
 				"sfx", -- 2174
@@ -2577,14 +2577,14 @@ function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, che
 			self:playOnce( -- 2176
 				key, -- 2176
 				"sfx", -- 2176
-				"assets/audio/tower/needle_case_place.wav", -- 2176
+				"assets/audio/tower/needle_case_place.ogg", -- 2176
 				0.86, -- 2176
 				"story:tower_handover", -- 2176
 				e.tick, -- 2176
 				e.seq -- 2176
 			) -- 2176
 		elseif beat == "talent_picked" then -- 2177
-			local pTal = resolveExisting("assets/audio/ui/talent_pick.wav", "assets/audio/combat/reload_solved.wav") -- 2178
+			local pTal = resolveExisting("assets/audio/ui/talent_pick.ogg", "assets/audio/combat/reload_solved.ogg") -- 2178
 			self:playOnce( -- 2179
 				key, -- 2179
 				"sfx", -- 2179

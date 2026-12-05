@@ -236,7 +236,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 277
 				ctx.audio:playOnce( -- 315
 					(("fe04:forest:dog_alert:" .. tostring(ctx.events.roomSessionId)) .. ":") .. tostring(self.dogAlertCount), -- 316
 					"sfx", -- 317
-					CHILD_AUDIO_ROOT .. "dog_alert.wav", -- 318
+					CHILD_AUDIO_ROOT .. "dog_alert.ogg", -- 318
 					0.82, -- 319
 					"fe04:forest:dog_alert", -- 320
 					p.ticks, -- 321
@@ -245,7 +245,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 277
 				) -- 323
 			elseif p.dogState == "chase" and self.prevDogState ~= "chase" then -- 325
 				self.dogAlertCount = self.dogAlertCount + 1 -- 326
-				local chasePath = Content:exist("assets/audio/foley/dog_chase_bark.wav") and "assets/audio/foley/dog_chase_bark.wav" or CHILD_AUDIO_ROOT .. "dog_alert.wav" -- 327
+				local chasePath = Content:exist("assets/audio/foley/dog_chase_bark.ogg") and "assets/audio/foley/dog_chase_bark.ogg" or CHILD_AUDIO_ROOT .. "dog_alert.ogg" -- 327
 				ctx.audio:playOnce( -- 330
 					(("fe04:forest:dog_chase:" .. tostring(ctx.events.roomSessionId)) .. ":") .. tostring(self.dogAlertCount), -- 331
 					"sfx", -- 332
@@ -270,7 +270,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 277
 						ctx.audio:playOnce( -- 352
 							(("fe04:forest:dog_step:" .. tostring(ctx.events.roomSessionId)) .. ":") .. tostring(self.dogStepCount), -- 353
 							"sfx", -- 354
-							CHILD_AUDIO_ROOT .. "dog_step.wav", -- 355
+							CHILD_AUDIO_ROOT .. "dog_step.ogg", -- 355
 							vol, -- 356
 							"fe04:forest:dog_step", -- 357
 							p.ticks, -- 358
@@ -283,7 +283,7 @@ function ForestCreekScene.prototype.update(self, ctx) -- 277
 			if p.dogState == "sniff" then -- 365
 				local sniffDist = math.abs(p.player.x - p.dogX) -- 366
 				local sniffVol = 0.24 + 0.36 * clamp01(1 - sniffDist / 360) -- 367
-				ctx.audio:setSceneAmbience("fe04_dog_sniff", "sfx", CHILD_AUDIO_ROOT .. "dog_sniff_loop.wav", sniffVol) -- 368
+				ctx.audio:setSceneAmbience("fe04_dog_sniff", "sfx", CHILD_AUDIO_ROOT .. "dog_sniff_loop.ogg", sniffVol) -- 368
 			else -- 368
 				ctx.audio:stopSceneAmbience("fe04_dog_sniff", 0.2) -- 370
 			end -- 370
@@ -353,7 +353,7 @@ function ForestCreekScene.prototype.triggerTwigSnap(self, ctx, worldX, listenDir
 	ctx.audio:playOnce( -- 425
 		(("fe04:forest:twig:" .. tostring(ctx.events.roomSessionId)) .. ":") .. tostring(self.twigSnapCount), -- 426
 		"sfx", -- 427
-		CHILD_AUDIO_ROOT .. "twig_snap.wav", -- 428
+		CHILD_AUDIO_ROOT .. "twig_snap.ogg", -- 428
 		0.84, -- 429
 		"fe04:forest:twig_snap", -- 430
 		ctx.p.ticks, -- 431

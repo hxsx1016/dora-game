@@ -298,7 +298,7 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "fe04:outside:sewing:" + ctx.events.roomSessionId,
                     "ambience",
-                    CHILD_AUDIO_ROOT + "sewing_memory.wav",
+                    CHILD_AUDIO_ROOT + "sewing_memory.ogg",
                     0.68,
                     "fe04:outside:sewing_memory",
                     p.ticks,
@@ -318,7 +318,7 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
 
             ctx.audio.playLoop("fe04_outside_wind", "wind", CHILD_AUDIO_ROOT + "wind_outside_loop.ogg", 0.36, p.ticks);
             if (this.cartWheelVol > 0.03) {
-                ctx.audio.playLoop("fe04_cart_wheel", "ambience", CHILD_AUDIO_ROOT + "cart_wheel_loop.wav", this.cartWheelVol, p.ticks);
+                ctx.audio.playLoop("fe04_cart_wheel", "ambience", CHILD_AUDIO_ROOT + "cart_wheel_loop.ogg", this.cartWheelVol, p.ticks);
             } else {
                 ctx.audio.stopLoop("fe04_cart_wheel", 0.12);
             }

@@ -67,7 +67,7 @@ def check_static_and_dynamic_assets() -> tuple[int, list[str]]:
         text = path.read_text(encoding="utf-8")
         for m in ASSET_REF_RE.finditer(text):
             refs.add(m.group(0))
-        # 解析 const FOO_ROOT = "assets/.../" + "bar.wav" 形式的动态路径
+        # 解析 const FOO_ROOT = "assets/.../" + "bar.ogg" 形式的动态路径
         roots: dict[str, str] = {}
         for cm in DIR_CONST_RE.finditer(text):
             roots[cm.group(1)] = cm.group(2)
