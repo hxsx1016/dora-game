@@ -6,6 +6,9 @@
  *    - 通过 u_adjustment.x 平滑调节真实画面饱和度（城门残血 0.82 → 24s 转景坠至 0.64 → 城外 0.66 → 空村 0.58/桌下 0.52 →
  *      密林 0.62 过溪湾渐回 0.86 → 北塔入室恢复 1.00；红布回忆瞬时回暖至 0.94）；
  *    - 菜单、暂停、男主正常线或饱和度接近 1.0 时自动卸载 View.postEffect，零开销零干扰；
+ *    - 后处理只抓取场景根节点（Director.entry，3D 场景所在层），HUD/字幕在 Director.ui 通道不受影响；
+ *      GL 系后端（Android / Web / Linux）的抓帧贴图 V 轴与 D3D/Metal 相反，直接挂内置着色器会把
+ *      3D 场景整层上下翻转（v0.2.12 安卓小满线事故），在 GL 后端修复前这类平台一律不挂载；
  *    - 任何异常自动安全降级，不阻断渲染。
  * 2. 2D 城门残血冰火撕裂光场（gate-hold <80% / gate-send）：
  *    - 左侧城内持续晃动的暗橘红战火逆光与残火星；
@@ -17,7 +20,7 @@
  *    - 密林冷月斜光束与溪湾破晓天际微曦、红布回忆琥珀边缘光晕、北塔暖室油灯柔晕。
  */
 
-import { Color, DrawNode, Rect, SpriteEffect, Vec2, View } from "Dora";
+import { App, Color, DrawNode, PlatformType, Rect, SpriteEffect, Vec2, View } from "Dora";
 import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
@@ -36,10 +39,47 @@ export interface AtmosphereGradeDebug {
     targetSaturation: number;
     postEffectActive: boolean;
     shaderSupported: boolean;
+    postEffectMode: ViewPostFxMode;
     vignetteStrength: number;
     washAlpha: number;
     rainIntensity: number;
     modeTag: string;
+}
+
+/**
+ * 原生后处理着色器策略：
+ * - `builtin`：内置 `builtin:fs_spritesaturation`（D3D12 / Metal 后端，抓帧贴图朝向与场景一致）；
+ * - `vflip`：自带 V 轴翻转采样片段着色器（GL 系后端修复后启用）；
+ * - `off`：不挂载原生后处理，仅保留 2D 情绪色罩/暗角/雨丝图层（GL 后端当前的安全兜底）。
+ */
+export type ViewPostFxMode = "builtin" | "vflip" | "off";
+
+/**
+ * GL 系后端当前采用的原生后处理策略：
+ * v0.2.13 热修阶段先 `off`（只保留 2D 图层），随后由 V 翻转自定义着色器接管。
+ */
+const GL_VIEW_POST_FX_MODE: ViewPostFxMode = "off";
+
+/** GL 系后端当前原生后处理策略（验收脚本据此断言平台表；不改热修开关）。 */
+export function glViewPostFxMode(): ViewPostFxMode {
+    return GL_VIEW_POST_FX_MODE;
+}
+
+/** 按引擎平台决定原生后处理策略（独立可测；GL 系后端共用 GL_VIEW_POST_FX_MODE）。 */
+export function viewPostFxModeForPlatform(platform: string): ViewPostFxMode {
+    if (platform === PlatformType.Windows || platform === PlatformType.macOS || platform === PlatformType.iOS) {
+        return "builtin";
+    }
+    return GL_VIEW_POST_FX_MODE;
+}
+
+/** 当前运行平台的原生后处理策略；任何读取异常都退回 off，绝不冒险挂载会翻转画面的着色器。 */
+export function resolveViewPostFxMode(): ViewPostFxMode {
+    try {
+        return viewPostFxModeForPlatform(App.platform);
+    } catch {
+        return "off";
+    }
 }
 
 const RAIN_POOL_SIZE = 48;
@@ -69,6 +109,7 @@ export class AtmosphereGradeSystem {
     private shaderInitTried = false;
     private shaderSupported = false;
     private postEffectMounted = false;
+    private postFxMode: ViewPostFxMode = "off";
 
     private time = 0;
     private currentSat = 1.0;
@@ -119,6 +160,13 @@ export class AtmosphereGradeSystem {
             return this.shaderSupported;
         }
         this.shaderInitTried = true;
+        this.postFxMode = resolveViewPostFxMode();
+        if (this.postFxMode === "off") {
+            // GL 系后端的 Dora 后处理抓帧会垂直翻转 3D 场景层，修复前一律不挂载原生后处理。
+            this.satEffect = undefined;
+            this.shaderSupported = false;
+            return false;
+        }
         try {
             const eff = SpriteEffect("builtin:vs_sprite", "builtin:fs_spritesaturation");
             if (eff !== undefined) {
@@ -144,6 +192,7 @@ export class AtmosphereGradeSystem {
             return;
         }
         if (!this.ensureShader() || this.satEffect === undefined) {
+            this.clearPostEffect();
             return;
         }
         try {
@@ -556,6 +605,7 @@ export class AtmosphereGradeSystem {
             targetSaturation: this.targetSat,
             postEffectActive: this.postEffectMounted,
             shaderSupported: this.shaderSupported,
+            postEffectMode: this.postFxMode,
             vignetteStrength: this.lastVignette,
             washAlpha: this.lastWashAlpha,
             rainIntensity: this.lastRainIntensity,

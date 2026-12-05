@@ -678,6 +678,25 @@ if expectedTarget == "android" then
 	test3dShot("tower", "tower-given", 602, false, 3.5, vpSplit, "tower-desk-write split-portrait")
 end
 
+-- 原生后处理平台策略回归（v0.2.12 安卓小满线整层翻转事故）：
+-- GL 系后端（Android / Web / Linux）的 Dora 后处理抓帧贴图 V 轴与 D3D/Metal 相反，
+-- 挂 builtin:fs_spritesaturation 会把 Director.entry 里的 3D 场景整层上下翻转，
+-- 因此这些平台必须拒绝内置后处理，仅保留 2D 情绪图层。
+do
+	local gradeMod = require("Script.watch.fe.renderer.atmosphere_grade")
+	assert(type(gradeMod.viewPostFxModeForPlatform) == "function", "FAIL boot smoke: atmosphere_grade policy helper missing")
+	for _, plat in ipairs({ "Android", "Web", "Linux" }) do
+		assert(gradeMod.viewPostFxModeForPlatform(plat) == "off",
+			string.format("FAIL boot smoke: %s must not mount native View.postEffect (GL grabber flips 3D layer)", plat))
+	end
+	for _, plat in ipairs({ "Windows", "macOS", "iOS" }) do
+		assert(gradeMod.viewPostFxModeForPlatform(plat) == "builtin",
+			string.format("FAIL boot smoke: %s should keep builtin saturation post effect", plat))
+	end
+	assert(gradeMod.resolveViewPostFxMode() == "off",
+		"FAIL boot smoke: android target resolved View.postEffect mode must be off")
+end
+
 -- 触发 BackButton（局内应打开暂停，再触发两次回到标题再双击退出）
 if globalSlots["AppEvent"] then
 	for _, fn in ipairs(globalSlots["AppEvent"]) do
