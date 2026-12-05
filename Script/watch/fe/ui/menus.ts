@@ -88,6 +88,7 @@ export interface MenuAction {
         | "quit";
     discardUnsaved?: boolean;
     roomIndex?: number;
+    zoneIdx?: number;
     route?: "child" | "soldier";
     gatePreset?: GatePreviewPreset;
     slot?: SaveSlotId;
@@ -107,14 +108,16 @@ type ChapterTrack = "common" | "soldier" | "child" | "extra";
 interface ChapterEntry {
     room: (typeof ROOMS)[number];
     roomIndex: number;
+    zoneIdx?: number;
     track: ChapterTrack;
-    /** 轨道列位：common/soldier 为 0..6，child 为 0/2/4/6（与主干对齐），extra 为 7。 */
+    /** 轨道列位：common/soldier/child 均为 0/2/4/6（三轨上下对齐），extra 为 7。 */
     col: number;
     route?: "child" | "soldier";
     visualMode: "2d" | "3d";
     isHub?: boolean;
     isEnding?: boolean;
     isMuseum?: boolean;
+    actCodeOverride?: string;
     titleOverride?: string;
     shortNameOverride?: string;
     lineTagOverride?: string;
@@ -126,6 +129,7 @@ interface ChapterEntry {
 
 interface ChapterBlueprint {
     key: string;
+    zoneIdx?: number;
     track: ChapterTrack;
     col: number;
     visualMode: "2d" | "3d";
@@ -133,6 +137,7 @@ interface ChapterBlueprint {
     isHub?: boolean;
     isEnding?: boolean;
     isMuseum?: boolean;
+    actCodeOverride?: string;
     titleOverride?: string;
     shortNameOverride?: string;
     lineTagOverride?: string;
@@ -142,77 +147,82 @@ interface ChapterBlueprint {
     previewSlotOverride?: AssetSlotKey;
 }
 
-// 真实剧情分叉拓扑：共通前半程（7 关，2D）→ 城门「四十五秒」80% 血量分线 →
-// 上轨：满血(≥80%)双人同行线（7 关，2D 像素）；下轨：受伤(<80%)小满独行线（4 关，真 3D）；
+// 真实剧情分叉拓扑（无缝长卷版 · 13 站）：
+// 共通长卷「孤城夜行」（4 锚点，一镜走穿周宅→西市→牌楼官仓→北城门，2D 1:1 立面）→ 城门「四十五秒」80% 血量分线 →
+// 上轨：满血(≥80%)双人同行线（北山长道 3 锚点 + 北塔团圆，2D）；下轨：受伤(<80%)小满独行线（4 站，真 3D）；
 // 右端双结局汇流至「博物馆·西厅」（双通关经序章旧井开启，看过后可直达重温）。
 const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
-    // ── 共通篇 · 孤城夜行（2D 像素，索引 0..6） ──
+    // ── 共通篇 · 孤城夜行（无缝大地图 city_night，索引 0..3） ──
     {
-        key: "prologue", track: "common", col: 0, visualMode: "2d",
+        key: "city_night", zoneIdx: 0, track: "common", col: 0, visualMode: "2d",
+        actCodeOverride: "序章",
+        titleOverride: "序章 · 周宅夜起",
+        shortNameOverride: "周宅夜起",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+        whisperOverride: "周戍交付宁村所铜腰牌与家书，推门步入火光映照的青石院。",
+        ruleHint: "无缝长卷起点：从屋内交托一镜走穿西市、官仓直抵北城门，血量全程继承。",
+        previewSlotOverride: "bgFar_prologue",
     },
     {
-        key: "s1-crossroad", track: "common", col: 1, visualMode: "2d",
+        key: "city_night", zoneIdx: 1, track: "common", col: 2, visualMode: "2d",
+        actCodeOverride: "城中·一",
+        titleOverride: "城中 · 西市街市",
+        shortNameOverride: "西市街市",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+        whisperOverride: "酒旗与干货布招在夜风里翻飞，兄妹借摊架穿出西市。",
+        ruleHint: "无缝长卷中段：清开商铺街流寇后直通牌楼过道与官仓，无切房黑屏。",
+        previewSlotOverride: "bgFar_crossroad_drygoods",
     },
     {
-        key: "s2-drygoods", track: "common", col: 2, visualMode: "2d",
+        key: "city_night", zoneIdx: 2, track: "common", col: 4, visualMode: "2d",
+        actCodeOverride: "城中·二",
+        titleOverride: "城中 · 牌楼官仓",
+        shortNameOverride: "牌楼官仓",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
+        whisperOverride: "断门闩、推红布粮车护住小满，穿过官仓直抵北城门下。",
+        ruleHint: "无缝长卷后段：推车破门后无缝步入北城门广场，保持满血可进双人线。",
+        previewSlotOverride: "bgFar_granary",
     },
     {
-        key: "s3-archway", track: "common", col: 3, visualMode: "2d",
-        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
-    },
-    {
-        key: "c1-yard", track: "common", col: 4, visualMode: "2d",
-        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：周戍血量跨房继承，抵达「城门 · 四十五秒」末尾判定双线走向。",
-    },
-    {
-        key: "c2-granary", track: "common", col: 5, visualMode: "2d",
-        lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        ruleHint: "共通前半程：推车出棚后即入城门守点，保持满血将开启双人同行线。",
-    },
-    {
-        key: "gate", track: "common", col: 6, visualMode: "2d", isHub: true,
+        key: "city_night", zoneIdx: 3, track: "common", col: 6, visualMode: "2d", isHub: true,
+        actCodeOverride: "分叉枢纽",
+        titleOverride: "城门 · 四十五秒",
+        shortNameOverride: "北城门",
         lineTagOverride: "分叉枢纽", volumeTagOverride: "共通终章 · 血量分叉枢纽",
+        whisperOverride: "摇起绞盘、死守四十五秒；城门升起之时，生死去路由此分岔。",
         ruleHint: "分叉判定：守满 45 秒结束时满血(≥80%)入双人 2D 线，受伤(<80%)入小满 3D 线。",
+        previewSlotOverride: "bgFar_gate",
     },
-    // ── 双人同行线 · 兄妹护送（2D 像素，满血 ≥80%，索引 7..13） ──
+    // ── 双人同行线 · 北山长道（无缝长道 north_road + 北塔团圆，满血 ≥80%，索引 4..7） ──
     {
-        key: "gatepath", track: "soldier", col: 0, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门守点结束血量 ≥ 80%（默认满血 3/3），牵手进入本线。",
-    },
-    {
-        key: "escort1", track: "soldier", col: 1, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门满血(≥80%)开启五段背负护送，全程 2D 像素与慢时换弹。",
-    },
-    {
-        key: "escort2", track: "soldier", col: 2, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门满血(≥80%)开启，沿途搜集木纹筹与铃纹筹供工台改制。",
+        key: "north_road", zoneIdx: 0, track: "soldier", col: 0, visualMode: "2d",
+        actCodeOverride: "双人·一",
+        titleOverride: "北道 · 城外入山",
+        shortNameOverride: "城外北道",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
+        whisperOverride: "回身牵起小满的手出北门，踏上山阶即背起她边护边退。",
+        ruleHint: "分支条件：城门满血(≥80%)牵手出城，一镜走穿城外山阶、风灯棚与破晓绝壁。",
+        previewSlotOverride: "bgFar_outside",
     },
     {
-        key: "escort3", track: "soldier", col: 3, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门满血(≥80%)开启，章节直达已预置工台改制材料可供试握。",
+        key: "north_road", zoneIdx: 1, track: "soldier", col: 2, visualMode: "2d",
+        actCodeOverride: "双人·二",
+        titleOverride: "北道 · 山腰风灯棚",
+        shortNameOverride: "山腰风灯棚",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
+        whisperOverride: "暂歇风灯棚下，与小满言明去处并在工台改制护身火铳。",
+        ruleHint: "分支条件：山腰歇脚互动对话后可在工台改制长铳，章节直达已预置材料。",
         previewSlotOverride: "slide_m02_lantern_gun",
     },
     {
-        key: "escort4", track: "soldier", col: 4, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门满血(≥80%)开启，窄道突围并向北塔山脚挺进。",
-    },
-    {
-        key: "escort5", track: "soldier", col: 5, visualMode: "2d",
-        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 兄妹护送",
-        ruleHint: "分支条件：城门满血(≥80%)开启，闯过塔前山道即可抵达「北塔·团圆」。",
+        key: "north_road", zoneIdx: 2, track: "soldier", col: 4, visualMode: "2d",
+        actCodeOverride: "双人·三",
+        titleOverride: "北道 · 破晓绝壁",
+        shortNameOverride: "破晓绝壁",
+        lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
+        whisperOverride: "东天渐白、北塔西窗灯火近在眼前，闯过最后一程山道。",
+        ruleHint: "分支条件：城门满血(≥80%)开启，闯过破晓绝壁即可抵达「北塔·团圆」。",
+        previewSlotOverride: "bgFar_escort_ridge",
     },
     {
         key: "tower", track: "soldier", col: 6, visualMode: "2d", route: "soldier", isEnding: true,
@@ -224,7 +234,7 @@ const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
         ruleHint: "双人线结局（2D 像素）：正式局由此线抵达北塔，即记入「团圆」通关档案。",
         previewSlotOverride: "slide_tower_room_m03_warm",
     },
-    // ── 小满独行线 · 独赴北塔（真 3D 视角，受伤 <80%，索引 14..17） ──
+    // ── 小满独行线 · 独赴北塔（真 3D 视角，受伤 <80%，索引 8..11） ──
     {
         key: "outside", track: "child", col: 0, visualMode: "3d",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
@@ -250,7 +260,7 @@ const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
         ruleHint: "小满线结局（真 3D）：正式局由此线抵达北塔，即记入「留灯」通关档案。",
         previewSlotOverride: "slide_tower_room_f03_lit",
     },
-    // ── 双通关番外 · 博物馆西厅（索引 18） ──
+    // ── 双通关番外 · 博物馆西厅（索引 12） ──
     {
         key: "museum", track: "extra", col: 7, visualMode: "2d", isMuseum: true,
         titleOverride: "番外 · 博物馆西厅",
@@ -272,6 +282,7 @@ const CHAPTERS: ChapterEntry[] = (() => {
             out.push({
                 room: ROOMS[idx],
                 roomIndex: idx,
+                zoneIdx: bp.zoneIdx,
                 track: bp.track,
                 col: bp.col,
                 route: bp.route,
@@ -279,6 +290,7 @@ const CHAPTERS: ChapterEntry[] = (() => {
                 isHub: bp.isHub,
                 isEnding: bp.isEnding,
                 isMuseum: bp.isMuseum,
+                actCodeOverride: bp.actCodeOverride,
                 titleOverride: bp.titleOverride,
                 shortNameOverride: bp.shortNameOverride,
                 lineTagOverride: bp.lineTagOverride,
@@ -293,7 +305,7 @@ const CHAPTERS: ChapterEntry[] = (() => {
 })();
 
 const COMMON_START = 0;
-const GATE_CHAPTER_IDX = CHAPTERS.findIndex(c => c.room.key === "gate");
+const GATE_CHAPTER_IDX = CHAPTERS.findIndex(c => c.isHub === true);
 const SOLDIER_START = CHAPTERS.findIndex(c => c.track === "soldier");
 const SOLDIER_END_IDX = CHAPTERS.findIndex(c => c.track === "soldier" && c.isEnding === true);
 const CHILD_START = CHAPTERS.findIndex(c => c.track === "child");
@@ -423,13 +435,15 @@ function computeChapterLayout(w: number, h: number, safe: SafeInsets): ChapterMa
         if (entry.track === "common") {
             sx = trackX0 + entry.col * stepX;
             sy = row0Y;
+            hitW = Math.min(148, stepX * 1.35);
         } else if (entry.track === "soldier") {
             sx = trackX0 + entry.col * stepX;
             sy = row1Y;
+            hitW = Math.min(148, stepX * 1.35);
         } else if (entry.track === "child") {
             sx = trackX0 + entry.col * stepX;
             sy = row2Y;
-            hitW = Math.min(156, stepX * 1.45);
+            hitW = Math.min(148, stepX * 1.35);
         } else {
             sx = museumX;
             sy = museumY;
@@ -769,7 +783,7 @@ export class MenuRenderer {
         return this.chaptersFromPause;
     }
 
-    openChapters(roomIndex?: number, route: StoryRoute = ""): void {
+    openChapters(roomIndex?: number, route: StoryRoute = "", zoneIdx?: number): void {
         this.unsavedExit = undefined;
         this.chaptersFromPause = roomIndex !== undefined;
         this.chapterMuseumConfirm = false;
@@ -778,8 +792,14 @@ export class MenuRenderer {
         const desiredRoute: StoryRoute = route !== ""
             ? route
             : (targetKey === "tower" ? "child" : "");
-        this.chapterSelected = Math.max(0, CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
-            && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute)));
+        let found = CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
+            && (zoneIdx === undefined || chapter.zoneIdx === undefined || chapter.zoneIdx === zoneIdx)
+            && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute));
+        if (found < 0 && roomIndex !== undefined) {
+            found = CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
+                && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute));
+        }
+        this.chapterSelected = Math.max(0, found);
         if (CHAPTERS[this.chapterSelected]?.isEnding) {
             this.lastEndingSelected = this.chapterSelected;
         }
@@ -1953,6 +1973,9 @@ export class MenuRenderer {
         if (!this.hasSession || this.sessionRoomKey === "" || entry.room.key !== this.sessionRoomKey) {
             return false;
         }
+        if (entry.zoneIdx !== undefined && entry.zoneIdx !== 0) {
+            return false;
+        }
         if (entry.route === undefined) {
             return true;
         }
@@ -2159,7 +2182,7 @@ export class MenuRenderer {
 
         texts.put(
             "xs",
-            theme.actCode + "  ·  " + activeLineTag + "  ·  " + visualTag,
+            (activeEntry.actCodeOverride ?? theme.actCode) + "  ·  " + activeLineTag + "  ·  " + visualTag,
             winX + 18,
             winY + 20,
             toColor(activeEntry.visualMode === "3d" ? PALETTE.amberCore : PALETTE.textMid),
@@ -2259,7 +2282,7 @@ export class MenuRenderer {
 
         // 城门分叉枢纽专属：试玩起手血量切换（满血 3/3 进双人 2D 线 / 负伤 2/3 进小满 3D 线）
         let presetClicked = false;
-        const isGateHub = activeRoom.key === "gate";
+        const isGateHub = activeEntry.isHub === true;
         const goY = winY + 8;
         const goH = 40;
         if (isGateHub) {
@@ -2551,6 +2574,7 @@ export class MenuRenderer {
             return {
                 type: "jump",
                 roomIndex: activeEntry.roomIndex,
+                zoneIdx: activeEntry.zoneIdx,
                 route: activeEntry.route,
                 gatePreset: isGateHub ? this.gatePreviewPreset : undefined,
             };

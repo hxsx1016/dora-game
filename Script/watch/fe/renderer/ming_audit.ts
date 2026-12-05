@@ -354,7 +354,7 @@ export class MingArtAuditPlugin implements FeRenderPlugin {
         ctx: FePluginContext,
     ): boolean {
         const roomKey = ctx.p.room.key;
-        if (CORE_MING_BACKDROPS[roomKey] !== undefined) {
+        if (CORE_MING_BACKDROPS[roomKey] !== undefined || roomKey === "city_night" || roomKey === "north_road") {
             return false;
         }
         // 低模/博物馆视角由对应专章插件处理，不抢占

@@ -831,7 +831,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 		return -- 621
 	end -- 621
 	self.activeShot = "" -- 624
-	if p.room.key == "prologue" and p.phase == "prologue-give" then -- 627
+	if (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" then -- 627
 		self.activeShot = "P03" -- 628
 		self.p03Progress = clamp01(p.phaseTick / PROLOGUE_GIVE_TICKS) -- 629
 		if not ctx.paused and self.p03Progress >= 0.18 then -- 630
@@ -859,7 +859,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 	else -- 651
 		self.p03Progress = 0 -- 653
 	end -- 653
-	if p.room.key == "gate" and p.phase == "gate-farewell" then -- 657
+	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-farewell" then -- 657
 		self.activeShot = "P05" -- 658
 		self.p05Progress = clamp01(p.phaseTick / GATE_FAREWELL_TICKS) -- 659
 		self.p05ExitTimer = p.phaseTick / 60 -- 660
@@ -891,7 +891,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 605
 		self.p05Progress = 0 -- 686
 		self.p05ExitTimer = -1 -- 687
 	end -- 687
-	local inGateReunion = p.room.key == "gate" and (p.phase == "gate-wait" or p.phase == "gate-hand" or p.phase == "gate-count" and view.storyRoute == "soldier" and (view.gateReunion.active or view.gateReunion.completed)) -- 691
+	local inGateReunion = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-wait" or p.phase == "gate-hand" or p.phase == "gate-count" and view.storyRoute == "soldier" and (view.gateReunion.active or view.gateReunion.completed)) -- 691
 	if inGateReunion then -- 698
 		self.activeShot = "G05" -- 699
 		local gr = view.gateReunion -- 700

@@ -570,7 +570,7 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return undefined;
     }
 
-    if (room.key === "prologue" && p.phase === "prologue-wait") {
+    if ((room.key === "prologue" || room.key === "city_night") && p.phase === "prologue-wait") {
         const reach = room.story?.prologue?.giveReach ?? 46;
         if (Math.abs(player.x - p.partner.x) <= reach && inReachDepth(player.depth, p.partner.depth)) {
             return { x: p.partner.x, y: p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, keyTag: "E", label: "递出红布袋与铜腰牌", urgent: false };
@@ -647,7 +647,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return { x: player.x, y: player.y + player.h + 24, keyTag: "→", label: "走到高石阶", urgent: false };
     }
     if (p.inCraftBenchReach()) {
-        return { x: room.minX + 620, y: 92, keyTag: "E", label: "在工台制作", urgent: false };
+        const bx = room.key === "north_road" ? (room.minX + 2620) : (room.minX + 620);
+        return { x: bx, y: 92, keyTag: "E", label: "在工台改制火铳", urgent: false };
     }
     if ((room.key === "escort2" || room.key === "escort3" || room.key === "escort4" || room.key === "escort5") && p.carryOn) {
         let hasAliveEnemy = false;
@@ -665,13 +666,13 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     const cart = room.cart;
-    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary" || (room.key === "tutorial" && !p.childMode)) && !p.cartDocked && cart.bodyW > 0) {
+    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary" || room.key === "city_night" || (room.key === "tutorial" && !p.childMode)) && !p.cartDocked && cart.bodyW > 0) {
         const handleX = p.cartAxle + cart.handleOffset;
         if (p.gripping || p.cartHandleInReach()) {
             return {
                 x: handleX,
                 y: cart.baseY + (cart.depth ?? 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46,
-                keyTag: room.key === "c2-granary" ? "E 握柄 + D" : "按住 E + D",
+                keyTag: (room.key === "c2-granary" || room.key === "city_night") ? "E 握柄 + D" : "按住 E + D",
                 label: room.key === "outside" ? "向前拉车" : "向前推车",
                 urgent: false,
             };
@@ -775,8 +776,8 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return { x: 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };
     }
 
-    if (room.key !== "prologue" && !p.childMode && p.coverNear && !p.coverHug && !p.gripping &&
-        p.escort.state !== "calming" && (gate === undefined || p.phase === "gate-hold")) {
+    if (room.key !== "prologue" && !p.isPrologueLike() && !p.childMode && p.coverNear && !p.coverHug && !p.gripping &&
+        p.escort.state !== "calming" && (gate === undefined || p.phase === "gate-hold" || p.phase === "city-explore")) {
         return {
             x: player.x, y: player.y + player.depth * DEPTH_Y_SCALE + player.h + 25,
             keyTag: "按住 Shift", label: "贴靠掩体", urgent: gate !== undefined,

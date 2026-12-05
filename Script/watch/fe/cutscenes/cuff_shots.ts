@@ -623,8 +623,8 @@ export class CuffShotsPlugin implements FeRenderPlugin {
 
         this.activeShot = "";
 
-        // 2. P03 柜边相认（正式模式：prologue-give 180 拍 = 3.0s，完整呈现拂瓷与递针套）
-        if (p.room.key === "prologue" && p.phase === "prologue-give") {
+        // 2. P03 柜边相认（正式模式：prologue-give 180 拍 = 3.0s，完整呈现拂瓷与递红布袋腰牌）
+        if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give") {
             this.activeShot = "P03";
             this.p03Progress = clamp01(p.phaseTick / PROLOGUE_GIVE_TICKS);
             if (!ctx.paused && this.p03Progress >= 0.18) {
@@ -654,7 +654,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         }
 
         // 3. P05 城门送别：独占独立 gate-farewell 阶段（220 拍 ≈ 3.67s），播完嘱咐与落门再进入 G01 数到二十
-        if (p.room.key === "gate" && p.phase === "gate-farewell") {
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-farewell") {
             this.activeShot = "P05";
             this.p05Progress = clamp01(p.phaseTick / GATE_FAREWELL_TICKS);
             this.p05ExitTimer = p.phaseTick / 60;
@@ -688,7 +688,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         }
 
         // 4. G05 男主线风台重逢（同时兼容 story-b1-carry 的 gate-wait/gate-hand 与 contract.ts 排演态）
-        const inGateReunion = p.room.key === "gate"
+        const inGateReunion = (p.room.key === "gate" || p.room.key === "city_night")
             && (p.phase === "gate-wait"
                 || p.phase === "gate-hand"
                 || (p.phase === "gate-count"

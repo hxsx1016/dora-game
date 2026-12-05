@@ -592,7 +592,7 @@ function deriveVisualMode(
     ) {
         return "museum";
     }
-    if (roomKey === "gate") {
+    if (roomKey === "gate" || (roomKey === "city_night" && phase.indexOf("gate-") === 0)) {
         if (phase === "gate-hand") {
             return "pixel";
         }
@@ -616,7 +616,7 @@ function deriveVisualMode(
         }
         return "pixel";
     }
-    if (roomKey === "gatepath" || roomKey === "escort1" || roomKey === "escort2" || roomKey === "escort3"
+    if (roomKey === "gatepath" || roomKey === "north_road" || roomKey === "escort1" || roomKey === "escort2" || roomKey === "escort3"
         || roomKey === "escort4" || roomKey === "escort5") {
         return "pixel";
     }
@@ -977,10 +977,10 @@ export class DualRouteContract {
         // 3. 风台长按牵手重逢（兼容嵌套 gateReunion 与 A单后端 gate-wait/gate-hand + handTicks/handNeedTicks）
         const grRec = asRecord(pRec !== undefined ? pRec["gateReunion"] : undefined);
         const flatHold = readNum(pRec, "gateHoldProgress");
-        const inGateWaitOrHand = p.room.key === "gate" && (p.phase === "gate-wait" || p.phase === "gate-hand");
+        const inGateWaitOrHand = (p.room.key === "gate" || p.room.key === "city_night") && (p.phase === "gate-wait" || p.phase === "gate-hand");
         const handTicks = readNum(pRec, "handTicks") ?? 0;
         const handNeedTicks = Math.max(1, readNum(pRec, "handNeedTicks") ?? 36);
-        const handTied = p.room.key === "gate" && p.phase === "gate-hand";
+        const handTied = (p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-hand";
         const derivedHoldProg = handTied ? 1 : (inGateWaitOrHand ? Math.max(0, Math.min(1, handTicks / handNeedTicks)) : 0);
         const gateReunion: GateReunionSnapshot = {
             active: readBool(grRec, "active") ?? inGateWaitOrHand,
@@ -991,12 +991,13 @@ export class DualRouteContract {
             releasedAbortCount: readNum(grRec, "releasedAbortCount") ?? this.liveReleasedAbortCount,
         };
 
-        // 4. 牵手与背负姿态（兼容嵌套 backCarry、B1 carryOn 与 B2 第三段工台放下态 craftBench.active）
+        // 4. 牵手与背负姿态（兼容嵌套 backCarry、B1 carryOn、north_road 牵手起行与 B2 工台放下态 craftBench.active）
         const bcRec = asRecord(pRec !== undefined ? pRec["backCarry"] : undefined);
         const cbRecEarly = asRecord(pRec !== undefined ? pRec["craftBench"] : undefined);
         const benchActiveLive = readBool(cbRecEarly, "active") ?? false;
         const carryOn = readBool(pRec, "carryOn") ?? readBool(storyRec, "carry") ?? false;
-        const handInHandLive = handTied || (p.room.key === "gatepath" && !carryOn);
+        const handInHandLive = handTied
+            || ((p.room.key === "gatepath" || (p.room.key === "north_road" && !p.northBenchRestDone)) && !carryOn);
         const backCarry: BackCarrySnapshot = {
             active: readBool(bcRec, "active") ?? carryOn,
             handInHand: readBool(bcRec, "handInHand") ?? handInHandLive,
@@ -1270,7 +1271,7 @@ export class DualRouteContract {
             } else if (livePhase === "museum-knock" || livePhase === "museum-done") {
                 museumPhase = "return_cabinet";
             }
-        } else if (p.room.key === "prologue" && museumPhase === "locked" && childCleared && soldierCleared && !museumSeen) {
+        } else if ((p.room.key === "prologue" || p.room.key === "city_night") && museumPhase === "locked" && childCleared && soldierCleared && !museumSeen) {
             const backendWellOpen = readBool(pRec, "wellOpen") === true;
             const hasBackendWell = readNum(pRec, "wellX") !== undefined;
             if (backendWellOpen || livePhase === "prologue-well" || (artifactOwned && hasBackendWell)) {

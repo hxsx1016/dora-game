@@ -64,9 +64,9 @@ fe.screen = "chapters"
 fe.menus:setArchiveState({ childCleared = false, soldierCleared = false, museumSeen = false })
 fe.menus:openChapters()
 
--- 1. 节点数量与非重叠热区检查
+-- 1. 节点数量与非重叠热区检查（无缝长卷版：4 共通 + 4 双人 + 4 小满3D + 1 博物馆 = 13 站）
 local count = fe.menus:getChapterCount()
-check("1.1 选章总数 = 19（7共通 + 7双人 + 4小满3D + 1博物馆）", count == 19, "count=" .. tostring(count))
+check("1.1 选章总数 = 13（4共通 + 4双人 + 4小满3D + 1博物馆）", count == 13, "count=" .. tostring(count))
 
 for _, res in ipairs({ { 1280, 720 }, { 960, 720 } }) do
 	local rw, rh = res[1], res[2]
@@ -80,19 +80,21 @@ for _, res in ipairs({ { 1280, 720 }, { 960, 720 } }) do
 			end
 		end
 	end
-	check(string.format("1.2 %dx%d 全部 19 个站点热区零重叠", rw, rh), overlapPairs == 0, "overlaps=" .. tostring(overlapPairs))
+	check(string.format("1.2 %dx%d 全部 13 个站点热区零重叠", rw, rh), overlapPairs == 0, "overlaps=" .. tostring(overlapPairs))
 end
 
 -- 2. 三轨几何拓扑不变量（1280x720）
-local b0 = fe.menus:getChapterStationBox(0, 1280, 720)   -- prologue (common 0)
-local bGate = fe.menus:getChapterStationBox(6, 1280, 720) -- gate (common 6)
-local bSol0 = fe.menus:getChapterStationBox(7, 1280, 720) -- gatepath (soldier 0)
-local bReunion = fe.menus:getChapterStationBox(13, 1280, 720) -- tower soldier (soldier 6)
-local bChild0 = fe.menus:getChapterStationBox(14, 1280, 720) -- outside (child 0)
-local bVillage = fe.menus:getChapterStationBox(15, 1280, 720) -- village (child 2)
-local bForest = fe.menus:getChapterStationBox(16, 1280, 720) -- forest (child 4)
-local bLamp = fe.menus:getChapterStationBox(17, 1280, 720) -- tower child (child 6)
-local bMuseum = fe.menus:getChapterStationBox(18, 1280, 720) -- museum (extra)
+local b0 = fe.menus:getChapterStationBox(0, 1280, 720)       -- city_night z0 (common col 0)
+local bCol2 = fe.menus:getChapterStationBox(1, 1280, 720)    -- city_night z1 (common col 2)
+local bCol4 = fe.menus:getChapterStationBox(2, 1280, 720)    -- city_night z2 (common col 4)
+local bGate = fe.menus:getChapterStationBox(3, 1280, 720)    -- city_night z3 hub (common col 6)
+local bSol0 = fe.menus:getChapterStationBox(4, 1280, 720)    -- north_road z0 (soldier col 0)
+local bReunion = fe.menus:getChapterStationBox(7, 1280, 720) -- tower soldier (soldier col 6)
+local bChild0 = fe.menus:getChapterStationBox(8, 1280, 720)  -- outside (child col 0)
+local bVillage = fe.menus:getChapterStationBox(9, 1280, 720) -- village (child col 2)
+local bForest = fe.menus:getChapterStationBox(10, 1280, 720) -- forest (child col 4)
+local bLamp = fe.menus:getChapterStationBox(11, 1280, 720)   -- tower child (child col 6)
+local bMuseum = fe.menus:getChapterStationBox(12, 1280, 720) -- museum (extra)
 
 local x0, y0 = centerOf(b0)
 local xGate, yGate = centerOf(bGate)
@@ -101,8 +103,8 @@ local xReunion, yReunion = centerOf(bReunion)
 local xChild0, yChild0 = centerOf(bChild0)
 local xLamp, yLamp = centerOf(bLamp)
 local xMus, yMus = centerOf(bMuseum)
-local xCol2, _ = centerOf(fe.menus:getChapterStationBox(2, 1280, 720))
-local xCol4, _ = centerOf(fe.menus:getChapterStationBox(4, 1280, 720))
+local xCol2, _ = centerOf(bCol2)
+local xCol4, _ = centerOf(bCol4)
 local xVil, _ = centerOf(bVillage)
 local xFor, _ = centerOf(bForest)
 
@@ -123,21 +125,21 @@ check("2.4 博物馆位于双终章右侧且垂直居中",
 fe.menus:openChapters()
 fe.menus:onKeyEvent("Down")
 fe:renderMenu(DT, input, 1280, 720)
-check("3.1 共通第 1 站按下切至双人线第 1 站（兄妹同行）", fe.menus.chapterSelected == 7, "sel=" .. tostring(fe.menus.chapterSelected))
+check("3.1 共通第 1 站按下切至双人线第 1 站（城外北道）", fe.menus.chapterSelected == 4, "sel=" .. tostring(fe.menus.chapterSelected))
 
 fe.menus:onKeyEvent("Down")
 fe:renderMenu(DT, input, 1280, 720)
-check("3.2 双人线第 1 站按下切至小满 3D 线第 1 站（拱与红布）", fe.menus.chapterSelected == 14, "sel=" .. tostring(fe.menus.chapterSelected))
+check("3.2 双人线第 1 站按下切至小满 3D 线第 1 站（拱与红布）", fe.menus.chapterSelected == 8, "sel=" .. tostring(fe.menus.chapterSelected))
 
 fe.menus:onKeyEvent("Left")
 fe:renderMenu(DT, input, 1280, 720)
-check("3.3 小满线起点按左回到城门分叉枢纽（四十五秒）", fe.menus.chapterSelected == 6, "sel=" .. tostring(fe.menus.chapterSelected))
+check("3.3 小满线起点按左回到城门分叉枢纽（北城门）", fe.menus.chapterSelected == 3, "sel=" .. tostring(fe.menus.chapterSelected))
 
 -- 城门默认满血预设 -> 按右进双人线
 check("3.4 城门默认起手血量预设为 full", fe.menus.gatePreviewPreset == "full")
 fe.menus:onKeyEvent("Right")
 fe:renderMenu(DT, input, 1280, 720)
-check("3.5 城门满血预设下按右流向双人线起点", fe.menus.chapterSelected == 7, "sel=" .. tostring(fe.menus.chapterSelected))
+check("3.5 城门满血预设下按右流向双人线起点", fe.menus.chapterSelected == 4, "sel=" .. tostring(fe.menus.chapterSelected))
 
 -- 回到城门，按 Q 切换负伤 2/3 预设 -> 按右进小满 3D 线
 fe.menus:onKeyEvent("Left")
@@ -148,34 +150,40 @@ check("3.6 城门按 Q 切换为负伤 2/3 预设", fe.menus.gatePreviewPreset =
 
 fe.menus:onKeyEvent("Return")
 local gateInjuredAct = fe:renderMenu(DT, input, 1280, 720)
-check("3.7 城门负伤预设确认跳关携带 gatePreset=injured",
-	gateInjuredAct.type == "jump" and rooms.ROOMS[gateInjuredAct.roomIndex + 1].key == "gate" and gateInjuredAct.gatePreset == "injured",
-	string.format("type=%s preset=%s", tostring(gateInjuredAct.type), tostring(gateInjuredAct.gatePreset)))
+check("3.7 城门负伤预设确认跳关携带 zoneIdx=3 与 gatePreset=injured",
+	gateInjuredAct.type == "jump" and rooms.ROOMS[gateInjuredAct.roomIndex + 1].key == "city_night"
+		and gateInjuredAct.zoneIdx == 3 and gateInjuredAct.gatePreset == "injured",
+	string.format("type=%s key=%s zone=%s preset=%s", tostring(gateInjuredAct.type),
+		tostring(gateInjuredAct.roomIndex and rooms.ROOMS[gateInjuredAct.roomIndex + 1].key),
+		tostring(gateInjuredAct.zoneIdx), tostring(gateInjuredAct.gatePreset)))
 
 fe.menus:onKeyEvent("Right")
 fe:renderMenu(DT, input, 1280, 720)
-check("3.8 城门负伤预设下按右流向小满 3D 线起点", fe.menus.chapterSelected == 14, "sel=" .. tostring(fe.menus.chapterSelected))
+check("3.8 城门负伤预设下按右流向小满 3D 线起点", fe.menus.chapterSelected == 8, "sel=" .. tostring(fe.menus.chapterSelected))
 
--- 4. 城门负伤预设底层血量注入 + 失败重试仍保持负伤 + 满血预设保持 3/3
+-- 4. 城门负伤预设底层血量注入 + 失败重试仍保持负伤 + 满血预设保持 3/3（兼容旧 GATE_ROOM 与无缝 city_night zone 3）
 local rFull = runmod.createRun(20261204, "chapter", runmod.createArchive())
-appMod.applyChapterPreviewRoute(rFull, "gate", nil, "full")
-local pGateFull = new(playmod.Play, rooms.GATE_ROOM, nil, rFull)
-check("4.1 城门满血试玩起手 3/3", pGateFull.hp == 3 and pGateFull.maxHp == 3, string.format("hp=%d/%d", pGateFull.hp, pGateFull.maxHp))
+appMod.applyChapterPreviewRoute(rFull, "city_night", nil, "full")
+local pGateFull = new(playmod.Play, rooms.CITY_NIGHT_ROOM, nil, rFull)
+pGateFull:applyCityNightZone(3)
+check("4.1 无缝城门满血试玩起手 3/3", pGateFull.hp == 3 and pGateFull.maxHp == 3 and pGateFull.phase == "gate-idle",
+	string.format("hp=%d/%d phase=%s", pGateFull.hp, pGateFull.maxHp, tostring(pGateFull.phase)))
 
 local rInj = runmod.createRun(20261204, "chapter", runmod.createArchive())
-appMod.applyChapterPreviewRoute(rInj, "gate", nil, "injured")
-local pGateInj = new(playmod.Play, rooms.GATE_ROOM, nil, rInj)
-check("4.2 城门负伤试玩起手 2/3（<80% 门槛）", pGateInj.hp == 2 and pGateInj.maxHp == 3, string.format("hp=%d/%d", pGateInj.hp, pGateInj.maxHp))
+appMod.applyChapterPreviewRoute(rInj, "city_night", nil, "injured")
+local pGateInj = new(playmod.Play, rooms.CITY_NIGHT_ROOM, nil, rInj)
+pGateInj:applyCityNightZone(3)
+check("4.2 无缝城门负伤试玩起手 2/3（<80% 门槛）", pGateInj.hp == 2 and pGateInj.maxHp == 3, string.format("hp=%d/%d", pGateInj.hp, pGateInj.maxHp))
 pGateInj:gateFailed()
-check("4.3 城门负伤试玩被击倒重试后仍保持 2/3 血量", pGateInj.hp == 2 and pGateInj.maxHp == 3, string.format("hp=%d/%d", pGateInj.hp, pGateInj.maxHp))
+check("4.3 无缝城门负伤试玩被击倒重试后仍保持 2/3 血量", pGateInj.hp == 2 and pGateInj.maxHp == 3, string.format("hp=%d/%d", pGateInj.hp, pGateInj.maxHp))
 
 -- 5. 博物馆隐藏关卡：未看过前弹二次确认可提前进入（不污染正式档案），看过后直接重温，正式局旧井仍严格要求双通关
 fe.menus:setArchiveState({ childCleared = false, soldierCleared = false, museumSeen = false })
 fe.menus:openChapters(rooms.roomIndexByKey("tower"), "soldier")
-check("5.1 openChapters(tower, soldier) 定位北塔·团圆", fe.menus.chapterSelected == 13, "sel=" .. tostring(fe.menus.chapterSelected))
+check("5.1 openChapters(tower, soldier) 定位北塔·团圆", fe.menus.chapterSelected == 7, "sel=" .. tostring(fe.menus.chapterSelected))
 fe.menus:onKeyEvent("Right")
 fe:renderMenu(DT, input, 1280, 720)
-check("5.2 终章按右进入博物馆隐藏关节点", fe.menus.chapterSelected == 18, "sel=" .. tostring(fe.menus.chapterSelected))
+check("5.2 终章按右进入博物馆隐藏关节点", fe.menus.chapterSelected == 12, "sel=" .. tostring(fe.menus.chapterSelected))
 
 -- 5.3 未正式看过前按确认：先弹出「进入隐藏关卡」确认框，不直接跳转
 fe.menus:onKeyEvent("Return")
@@ -188,7 +196,7 @@ check("5.3 未看过博物馆时先弹隐藏关卡确认框",
 fe.menus:onKeyEvent("Escape")
 local escDlgAct = fe:renderMenu(DT, input, 1280, 720)
 check("5.4 确认框按 Esc 取消留在选章页原节点",
-	escDlgAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == false and fe.menus.chapterSelected == 18,
+	escDlgAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == false and fe.menus.chapterSelected == 12,
 	string.format("type=%s dlg=%s sel=%s", tostring(escDlgAct.type), tostring(fe.menus:isShowingChapterMuseumConfirm()), tostring(fe.menus.chapterSelected)))
 
 -- 5.5 再次打开确认框，默认焦点落在「暂不进入」防误触：直接按回车安全取消
@@ -238,7 +246,7 @@ do
 	end
 	local tap1 = touchTap(xMus, yMus)
 	check("5.6b 触屏首次轻触博物馆驿站仅选中预览不弹窗",
-		tap1.type == "none" and fe.menus.chapterSelected == 18 and fe.menus:isShowingChapterMuseumConfirm() == false,
+		tap1.type == "none" and fe.menus.chapterSelected == 12 and fe.menus:isShowingChapterMuseumConfirm() == false,
 		string.format("type=%s sel=%s dlg=%s", tostring(tap1.type), tostring(fe.menus.chapterSelected), tostring(fe.menus:isShowingChapterMuseumConfirm())))
 
 	local tap2 = touchTap(xMus, yMus)
@@ -265,7 +273,7 @@ end
 -- 5.7 从博物馆按左回到原来源终章（北塔·团圆）
 fe.menus:onKeyEvent("Left")
 fe:renderMenu(DT, input, 1280, 720)
-check("5.7 从博物馆按左回到原来源终章（北塔·团圆）", fe.menus.chapterSelected == 13, "sel=" .. tostring(fe.menus.chapterSelected))
+check("5.7 从博物馆按左回到原来源终章（北塔·团圆）", fe.menus.chapterSelected == 7, "sel=" .. tostring(fe.menus.chapterSelected))
 
 -- 5.8 双通关但未看过博物馆（旧井可启态）仍走确认弹窗且可提前进入
 fe.menus:setArchiveState({ childCleared = true, soldierCleared = true, museumSeen = false })

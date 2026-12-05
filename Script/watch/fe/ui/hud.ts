@@ -153,7 +153,7 @@ export class HudRenderer {
 
         // 长按 R（键鼠）或长按 BACK（手柄）重试检查点 / 重开护送进度条（防止误触瞬退）
         const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
-        const inPrologueIntro = p.room.key === "prologue"
+        const inPrologueIntro = (p.room.key === "prologue" || p.room.key === "city_night")
             && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
         const canRetryNow = !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive;
         if (retryHoldProgress > 0.02 && canRetryNow) {
@@ -291,7 +291,7 @@ export class HudRenderer {
             texts.put("xs", "可贴靠", covX + 27, barY, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, alpha, 0.08);
         }
 
-        const showCampaignFear = p.isCampaign && (p.room.campaign?.chapter === "S" || p.room.campaign?.chapter === "C")
+        const showCampaignFear = (p.isCampaign && (p.room.campaign?.chapter === "S" || p.room.campaign?.chapter === "C") || p.isCityExplore())
             && (p.escort.fear > 0 || p.escort.state === "frozen" || p.escort.state === "calming");
         if (p.room.key === "prologue" || p.room.key === "street" || p.room.key === "checkpoint" || showCampaignFear) {
             const subY = by - 24;
@@ -497,7 +497,8 @@ export class HudRenderer {
         // 工台与 3×3 慢时换弹界面已分别由 CraftBenchPlugin / ReloadWheelPlugin 全速层接管，
         // 此处不再叠绘旧版灰盒工台与顶部换弹条，避免新旧双层 UI 互相遮挡与错位键位提示。
 
-        if (p.room.key === "gate" && p.room.story !== undefined && p.room.story.gate !== undefined) {
+        if ((p.room.key === "gate" || (p.room.key === "city_night" && p.phase.indexOf("gate-") === 0))
+            && p.room.story !== undefined && p.room.story.gate !== undefined) {
             const g = p.room.story.gate;
             if (p.phase === "gate-wait" || p.phase === "gate-hand") {
                 const bw = 400;

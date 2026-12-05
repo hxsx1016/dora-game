@@ -354,7 +354,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 		self.distantTower.angles = Vec3(0, -22, 0) -- 348
 		self.distantTower.scale = Vec3(1, 1, 1) -- 349
 	end -- 349
-	if p.room.key == "gate" then -- 352
+	if p.room.key == "gate" or p.room.key == "city_night" then -- 352
 		self:updateGate( -- 353
 			p, -- 353
 			safeDt, -- 353

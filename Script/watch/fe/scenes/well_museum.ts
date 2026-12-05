@@ -652,7 +652,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         if (p.run.source === "chapter") {
             return { open: false, reason: "chapter_preview" };
         }
-        if (p.room.key !== "prologue") {
+        if (p.room.key !== "prologue" && p.room.key !== "city_night") {
             return { open: false, reason: "not_prologue" };
         }
         if (p.phase !== "prologue-wait" && (p.phase as string) !== "prologue-well") {
@@ -791,7 +791,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
 
             if (gate.open && this.nearWell && interactPressed) {
                 const liveNeedsSecondEnter = !view.isRehearsal
-                    && p.room.key === "prologue"
+                    && (p.room.key === "prologue" || p.room.key === "city_night")
                     && view.archive.artifactOwned
                     && !view.archive.museumSeen;
                 const alreadyAwarded = !liveNeedsSecondEnter

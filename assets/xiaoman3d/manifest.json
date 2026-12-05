@@ -5,8 +5,8 @@
   "rooms": [
     {
       "room": "outside",
-      "triangles": 2664,
-      "bytes": 886688,
+      "triangles": 2744,
+      "bytes": 941880,
       "items": [
         {
           "layer": "gameplay",
@@ -2421,13 +2421,115 @@
               -1.9839
             ]
           ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              12.55,
+              0.0,
+              -2.95
+            ],
+            [
+              14.55,
+              0.3,
+              -1.85
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "box",
+          "material": "M_xm3d_plaster",
+          "bounds": [
+            [
+              12.6,
+              0.3,
+              -2.9
+            ],
+            [
+              14.5,
+              1.68,
+              -1.9
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "taper_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              12.42,
+              1.66,
+              -3.08
+            ],
+            [
+              14.68,
+              2.36,
+              -1.72
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "box",
+          "material": "M_xm3d_wood_dark",
+          "bounds": [
+            [
+              13.15,
+              0.3,
+              -1.92
+            ],
+            [
+              13.78,
+              1.24,
+              -1.86
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "box",
+          "material": "M_xm3d_wood",
+          "bounds": [
+            [
+              13.08,
+              1.24,
+              -1.92
+            ],
+            [
+              13.85,
+              1.32,
+              -1.83
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_plaster",
+          "bounds": [
+            [
+              12.46,
+              0.0,
+              -1.72
+            ],
+            [
+              13.05,
+              0.88,
+              -1.48
+            ]
+          ]
         }
       ]
     },
     {
       "room": "village",
-      "triangles": 2080,
-      "bytes": 906000,
+      "triangles": 3304,
+      "bytes": 1136888,
       "items": [
         {
           "layer": "gameplay",
@@ -4383,13 +4485,727 @@
               -2.0898
             ]
           ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.45,
+              -0.03,
+              -2.6353
+            ],
+            [
+              5.7693,
+              0.406,
+              -2.3789
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.1886,
+              -0.03,
+              -2.6327
+            ],
+            [
+              5.5097,
+              0.406,
+              -2.3785
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.2733,
+              -0.03,
+              -2.4515
+            ],
+            [
+              5.5224,
+              0.406,
+              -2.1406
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.2915,
+              -0.02,
+              -2.6085
+            ],
+            [
+              5.6685,
+              1.218,
+              -2.2315
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.2926,
+              1.178,
+              -2.5837
+            ],
+            [
+              5.5487,
+              2.262,
+              -2.3363
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.2926,
+              2.222,
+              -2.5024
+            ],
+            [
+              5.4374,
+              2.842,
+              -2.3576
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.3707,
+              1.334,
+              -2.588
+            ],
+            [
+              6.3026,
+              1.8618,
+              -2.3567
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              5.6259,
+              1.7562,
+              -2.8976
+            ],
+            [
+              6.9249,
+              2.1132,
+              -2.1994
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              4.5537,
+              1.682,
+              -2.4833
+            ],
+            [
+              5.4853,
+              2.1344,
+              -2.252
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              3.8984,
+              2.0439,
+              -2.6471
+            ],
+            [
+              5.2741,
+              2.4232,
+              -1.915
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.3447,
+              2.088,
+              -2.588
+            ],
+            [
+              6.0568,
+              2.465,
+              -2.3567
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              5.4566,
+              2.3896,
+              -2.9335
+            ],
+            [
+              6.652,
+              2.7242,
+              -2.1382
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_crown",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              4.5201,
+              2.436,
+              -2.9925
+            ],
+            [
+              6.0165,
+              3.016,
+              -1.8342
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.151,
+              -0.03,
+              -3.2119
+            ],
+            [
+              6.5356,
+              0.455,
+              -2.9665
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.9159,
+              -0.03,
+              -3.3148
+            ],
+            [
+              6.2227,
+              0.455,
+              -2.9819
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.0937,
+              -0.03,
+              -3.0509
+            ],
+            [
+              6.2897,
+              0.455,
+              -2.6771
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.9688,
+              -0.02,
+              -3.2313
+            ],
+            [
+              6.3912,
+              1.365,
+              -2.8087
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.1074,
+              1.325,
+              -3.1986
+            ],
+            [
+              6.3991,
+              2.535,
+              -2.9214
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.2369,
+              2.495,
+              -3.1111
+            ],
+            [
+              6.3991,
+              3.185,
+              -2.9489
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.1495,
+              1.495,
+              -3.188
+            ],
+            [
+              6.3062,
+              2.0865,
+              -2.949
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              4.4951,
+              1.9682,
+              -3.6644
+            ],
+            [
+              5.8479,
+              2.3682,
+              -2.7179
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.1786,
+              1.885,
+              -3.091
+            ],
+            [
+              7.17,
+              2.392,
+              -2.852
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              6.5036,
+              2.2906,
+              -3.3329
+            ],
+            [
+              7.8662,
+              2.7156,
+              -2.3766
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              5.4286,
+              2.34,
+              -3.188
+            ],
+            [
+              6.3374,
+              2.7625,
+              -2.949
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              4.8089,
+              2.678,
+              -3.5214
+            ],
+            [
+              6.0135,
+              3.053,
+              -2.7389
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_crown",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              5.5014,
+              2.73,
+              -3.5524
+            ],
+            [
+              7.093,
+              3.38,
+              -2.4471
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.3283,
+              -0.03,
+              -2.4856
+            ],
+            [
+              7.6615,
+              0.378,
+              -2.3227
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.116,
+              -0.03,
+              -2.6146
+            ],
+            [
+              7.3833,
+              0.378,
+              -2.3468
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.1682,
+              -0.03,
+              -2.4086
+            ],
+            [
+              7.3911,
+              0.378,
+              -2.1151
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.1745,
+              -0.02,
+              -2.5555
+            ],
+            [
+              7.5641,
+              1.134,
+              -2.2045
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.3339,
+              1.094,
+              -2.5351
+            ],
+            [
+              7.6244,
+              2.106,
+              -2.3049
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.4896,
+              2.066,
+              -2.4574
+            ],
+            [
+              7.6426,
+              2.646,
+              -2.3226
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.3738,
+              1.242,
+              -2.548
+            ],
+            [
+              8.2311,
+              1.7334,
+              -2.321
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              7.7059,
+              1.6351,
+              -2.9423
+            ],
+            [
+              8.6922,
+              1.9674,
+              -2.1219
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.6498,
+              1.566,
+              -2.439
+            ],
+            [
+              7.5134,
+              1.9872,
+              -2.212
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              6.1144,
+              1.903,
+              -2.6445
+            ],
+            [
+              7.3401,
+              2.256,
+              -1.8551
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              7.4206,
+              1.944,
+              -2.548
+            ],
+            [
+              8.2109,
+              2.295,
+              -2.321
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_canopy",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              7.6504,
+              2.2248,
+              -2.9207
+            ],
+            [
+              8.6826,
+              2.5363,
+              -2.1871
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "pine_crown",
+          "material": "M_xm3d_foliage_pine",
+          "bounds": [
+            [
+              6.8565,
+              2.268,
+              -2.8468
+            ],
+            [
+              8.2703,
+              2.808,
+              -1.8911
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "boulder",
+          "material": "M_xm3d_moss_rock",
+          "bounds": [
+            [
+              5.5461,
+              -0.04,
+              -2.0605
+            ],
+            [
+              6.1102,
+              0.2,
+              -1.5915
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "boulder",
+          "material": "M_xm3d_moss_rock",
+          "bounds": [
+            [
+              6.2274,
+              -0.04,
+              -2.164
+            ],
+            [
+              7.013,
+              0.24,
+              -1.6248
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "tapered cylinder",
+          "material": "M_xm3d_bark",
+          "bounds": [
+            [
+              6.31,
+              -0.02,
+              -2.13
+            ],
+            [
+              6.86,
+              0.52,
+              -1.71
+            ]
+          ]
         }
       ]
     },
     {
       "room": "forest",
-      "triangles": 9440,
-      "bytes": 1825880,
+      "triangles": 9592,
+      "bytes": 1848680,
       "items": [
         {
           "layer": "gameplay",
@@ -9845,6 +10661,142 @@
               15.0241,
               0.18,
               -1.6657
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone",
+          "bounds": [
+            [
+              16.06,
+              0.0,
+              -1.35
+            ],
+            [
+              16.4,
+              0.16,
+              -0.35
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              16.38,
+              0.0,
+              -1.49
+            ],
+            [
+              16.72,
+              0.32,
+              -0.49
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone",
+          "bounds": [
+            [
+              16.7,
+              0.0,
+              -1.63
+            ],
+            [
+              17.04,
+              0.48,
+              -0.63
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              17.02,
+              0.0,
+              -1.77
+            ],
+            [
+              17.36,
+              0.64,
+              -0.77
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone",
+          "bounds": [
+            [
+              17.34,
+              0.0,
+              -1.91
+            ],
+            [
+              17.68,
+              0.8,
+              -0.91
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              16.22,
+              0.0,
+              -1.7
+            ],
+            [
+              16.44,
+              0.68,
+              -1.48
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone",
+          "bounds": [
+            [
+              16.16,
+              0.68,
+              -1.76
+            ],
+            [
+              16.5,
+              0.84,
+              -1.42
+            ]
+          ]
+        },
+        {
+          "layer": "backdrop",
+          "shape": "taper_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              16.12,
+              0.84,
+              -1.8
+            ],
+            [
+              16.54,
+              1.02,
+              -1.38
             ]
           ]
         }

@@ -168,7 +168,7 @@ export class SoundscapeDirector {
             && p.player.x >= p.room.arch.x0 - 8
             && p.player.x <= p.room.arch.x1 + 8
             && p.player.y <= p.room.arch.y + p.room.arch.h;
-        const inCabinet = p.room.key === "prologue" && (p.phase === "prologue-wait" || p.phase === "prologue-hide");
+        const inCabinet = (p.room.key === "prologue" || p.room.key === "city_night") && (p.phase === "prologue-wait" || p.phase === "prologue-hide");
         const inDitch = p.room.key === "village" && p.player.crouch && p.player.x >= p.ox + 540;
         audio.setSpaceMuffled(inArch || inCabinet || inDitch);
 
@@ -188,6 +188,40 @@ export class SoundscapeDirector {
                 desired = undefined;
             } else {
                 desired = BGM_CATALOG.museum;
+            }
+        } else if (key === "city_night") {
+            if (phase === "prologue-wake" || phase === "prologue-shadow" || phase === "prologue-escape" || phase === "prologue-hide") {
+                desired = undefined;
+            } else if (phase.indexOf("prologue-") === 0) {
+                desired = BGM_CATALOG.prologue;
+            } else if (phase === "city-explore") {
+                desired = p.player.x >= 2740 ? BGM_CATALOG.checkpoint : BGM_CATALOG.street;
+            } else if (phase === "gate-hold") {
+                desired = BGM_CATALOG.gate_siege;
+            } else if (phase === "gate-idle") {
+                desired = BGM_CATALOG.checkpoint;
+                manualDuck = 0.65;
+            } else if (phase === "gate-send" || phase === "gate-farewell") {
+                desired = undefined;
+            } else if (phase === "gate-count") {
+                desired = BGM_CATALOG.gate_count;
+                if (view.countNumber >= 18) manualDuck = 0.0;
+                else if (view.countNumber >= 15) manualDuck = 0.35;
+            } else if (phase === "gate-hand" || (view.storyRoute === "soldier" && view.gateReunion.completed)) {
+                desired = BGM_CATALOG.reunion;
+            } else if (phase === "gate-walk") {
+                desired = view.storyRoute === "soldier" ? BGM_CATALOG.reunion : BGM_CATALOG.child_lone;
+            } else {
+                desired = BGM_CATALOG.gate_count;
+                manualDuck = 0.35;
+            }
+        } else if (key === "north_road") {
+            if (p.player.x < 760) {
+                desired = BGM_CATALOG.reunion;
+            } else if (p.player.x >= 2420 && p.player.x <= 3080) {
+                desired = BGM_CATALOG.escort_bench;
+            } else {
+                desired = BGM_CATALOG.escort_combat;
             }
         } else if (key === "prologue") {
             if (phase === "prologue-wake" || phase === "prologue-shadow" || phase === "prologue-escape" || phase === "prologue-hide") {
@@ -267,7 +301,34 @@ export class SoundscapeDirector {
         const phase = p.phase;
 
         // 1. 主场景底噪（仅补齐原插件未覆盖的房间，避免与 fe-01 / fe-04 / fe-05 / fe-06 既有循环重叠）
-        if (key === "prologue" && phase !== "prologue-wake" && view.visualMode !== "museum") {
+        if (key === "city_night") {
+            if (phase === "prologue-wake" || view.visualMode === "museum") {
+                audio.stopSceneAmbience("scene_main_amb", 0.3);
+            } else if (phase.indexOf("prologue-") === 0) {
+                audio.setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24);
+            } else if (phase === "city-explore") {
+                if (p.player.x >= 2740) {
+                    audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "checkpoint_wind_chains_loop.ogg", 0.36);
+                } else {
+                    audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "street_fire_ember_loop.ogg", 0.34);
+                }
+            } else if (phase === "gate-idle" || phase === "gate-hold" || phase === "gate-send") {
+                const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
+                const ambPath = (phase === "gate-send" && gateWounded)
+                    ? "assets/audio/prologue/night_distant_fire.ogg"
+                    : (AMB_ROOT + "gate_siege_ambience_loop.ogg");
+                const ambVol = phase === "gate-hold" ? 0.42 : (gateWounded ? 0.38 : 0.28);
+                audio.setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol);
+            } else {
+                audio.stopSceneAmbience("scene_main_amb", 0.3);
+            }
+        } else if (key === "north_road") {
+            if (p.player.x >= 2420 && p.player.x <= 3080) {
+                audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "escort_bench_lantern_loop.ogg", 0.38);
+            } else {
+                audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "escort_mountain_night_loop.ogg", 0.34);
+            }
+        } else if (key === "prologue" && phase !== "prologue-wake" && view.visualMode !== "museum") {
             audio.setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24);
         } else if (key === "street" || key === "s1-crossroad" || key === "s2-drygoods" || key === "s3-archway") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "street_fire_ember_loop.ogg", 0.34);
@@ -289,7 +350,7 @@ export class SoundscapeDirector {
         }
 
         // 2. 城门 45 秒守点绞盘铁链拉升音 + 启止落锁 + 第 12s 破棚布坠落
-        if (key === "gate" && phase === "gate-hold") {
+        if ((key === "gate" || key === "city_night") && phase === "gate-hold") {
             if (this.prevPhase !== "gate-hold") {
                 audio.playFoley("gate:winch_start", CMB_ROOT + "gate_winch_start.wav", 0.80, -0.25, 250);
                 this.gateTarpPlayed = false;
@@ -301,7 +362,7 @@ export class SoundscapeDirector {
                 audio.playFoley("gate:tarp_fall", CMB_ROOT + "gate_tarp_fall.wav", 0.72, 0.18, 500);
             }
         } else {
-            if (key === "gate" && this.prevPhase === "gate-hold" && phase === "gate-send") {
+            if ((key === "gate" || key === "city_night") && this.prevPhase === "gate-hold" && phase === "gate-send") {
                 audio.playFoley("gate:winch_lock", CMB_ROOT + "gate_winch_lock.wav", 0.88, -0.1, 250);
             }
             audio.stopSceneAmbience("scene_winch_chain", 0.25);
@@ -335,8 +396,8 @@ export class SoundscapeDirector {
     private syncFoley(dt: number, p: Play, view: DualRouteSnapshot, audio: AudioDirector): void {
         const key = p.room.key;
         const inCutscene = view.visualMode === "museum"
-            || (key === "prologue" && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-give"))
-            || (key === "gate" && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
+            || ((key === "prologue" || key === "city_night") && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-give"))
+            || ((key === "gate" || key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"));
 
         // 本领卡浮现音效

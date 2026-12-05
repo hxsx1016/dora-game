@@ -618,7 +618,8 @@ do
 		and wf.continueStory().room.key == "tower")
 	wf.setScreen("epilogue")
 	selectAction("replayStory")
-	check("8.5 玩家重试后才进入正式序章并清掉旧自动档", fe.screen == "play" and wf.getPlay().room.key == "prologue"
+	check("8.5 玩家重试后才进入正式序章并清掉旧自动档", fe.screen == "play"
+		and (wf.getPlay().room.key == "city_night" or wf.getPlay().room.key == "prologue")
 		and wf.getPlay().run.source == "official" and not Content:exist(auto))
 	appRoot:removeFromParent()
 	cleanAuto()
@@ -736,7 +737,8 @@ do
 	fe.menus:onKeyEvent("Return")
 	scheduler:update(1 / 60)
 	check("重试成功后进入所选章节且正式局背包可续读", fe.screen == "play" and hook.getPlay().run.source == "chapter"
-		and hook.getPlay().room.key == "s1-crossroad" and savemod.loadSession().state.wood == 1,
+		and ((hook.getPlay().room.key == "city_night" and hook.getPlay().cityZone == 1) or hook.getPlay().room.key == "s1-crossroad")
+		and savemod.loadSession().state.wood == 1,
 		string.format("%s %s %s wood=%s index=%d", fe.screen, hook.getPlay().run.source, hook.getPlay().room.key, savemod.loadSession().state.wood, fe.menus.chapterSelected))
 	playing = assert(hook.continueStory())
 	playing.inventory.wood = 0
@@ -753,7 +755,8 @@ do
 	scheduler:update(1 / 60)
 	check("明确放弃后直达先前选中的章节且保留上次写成的正式档",
 		fe.screen == "play" and hook.getPlay().run.source == "chapter"
-		and hook.getPlay().room.key == "s1-crossroad" and savemod.loadSession().state.wood == 1)
+		and ((hook.getPlay().room.key == "city_night" and hook.getPlay().cityZone == 1) or hook.getPlay().room.key == "s1-crossroad")
+		and savemod.loadSession().state.wood == 1)
 	savemod.setFileOpsForTest(nil)
 	for _, route in ipairs({"soldier", "child"}) do
 		local routeRun = runmod.createRun(42, "official", savemod.emptySave())

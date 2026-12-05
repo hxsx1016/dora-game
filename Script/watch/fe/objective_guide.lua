@@ -204,10 +204,10 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = assistHintsEnabled and snap.waypoints or ({}) -- 227
 		} -- 227
 	end -- 227
-	if key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 232
+	if (key == "prologue" or key == "city_night") and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 232
 		return emptyGuide(p) -- 233
 	end -- 233
-	if key == "gate" and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 235
+	if (key == "gate" or key == "city_night") and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 235
 		return emptyGuide(p) -- 236
 	end -- 236
 	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 238
@@ -1762,6 +1762,294 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = {} -- 1813
 		} -- 1813
 	end -- 1813
-	return emptyGuide(p) -- 1817
+	if key == "city_night" then -- 1818
+		local px = p.player.x -- 1819
+		if p.phase == "prologue-escape" then -- 1820
+			return { -- 1821
+				actorRole = "xiaoman", -- 1822
+				cue = "危", -- 1823
+				headline = "快向右奔跑躲进倒柜后方！", -- 1824
+				urgent = true, -- 1825
+				waypoints = {{ -- 1826
+					id = "cn_cab", -- 1827
+					label = "倒柜躲避", -- 1827
+					category = "defend", -- 1827
+					worldX = p.ox + PROLOGUE_CABINET_LOCAL_X, -- 1828
+					worldY = 42, -- 1828
+					depth = 0, -- 1828
+					primary = true, -- 1829
+					urgent = true, -- 1829
+					groundRingRadius = 18, -- 1829
+					groundY = 0, -- 1829
+					depthAlignTolerance = 0, -- 1830
+					promptYieldRadius = 40 -- 1830
+				}} -- 1830
+			} -- 1830
+		end -- 1830
+		if p.phase == "prologue-wait" then -- 1834
+			return { -- 1835
+				actorRole = "zhoushu", -- 1836
+				cue = "行", -- 1837
+				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌", -- 1838
+				urgent = false, -- 1839
+				waypoints = {{ -- 1840
+					id = "cn_give", -- 1841
+					label = "倒柜后小满", -- 1841
+					category = "interact", -- 1841
+					worldX = p.partner.x, -- 1842
+					worldY = p.partner.y + p.partner.h + 24, -- 1842
+					depth = p.partner.depth, -- 1842
+					primary = true, -- 1843
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1843
+					promptYieldRadius = 56 -- 1843
+				}} -- 1843
+			} -- 1843
+		end -- 1843
+		if p.phase == "prologue-follow" then -- 1847
+			return { -- 1848
+				actorRole = "zhoushu", -- 1849
+				cue = "行", -- 1850
+				headline = "带小满走出周家屋门，经后院往城西集市", -- 1851
+				urgent = false, -- 1852
+				waypoints = {{ -- 1853
+					id = "cn_house_door", -- 1854
+					label = "周家屋门", -- 1854
+					category = "move", -- 1854
+					worldX = 650, -- 1855
+					worldY = 74, -- 1855
+					depth = 0, -- 1855
+					primary = true, -- 1855
+					depthAlignTolerance = 0, -- 1856
+					promptYieldRadius = 68 -- 1856
+				}} -- 1856
+			} -- 1856
+		end -- 1856
+		if p.phase == "city-explore" then -- 1860
+			local nearEnemyX = -1 -- 1862
+			local nearEnemyD = 1000000000 -- 1863
+			local ei = 0 -- 1864
+			do -- 1864
+				ei = 0 -- 1865
+				while ei < #p.enemies do -- 1865
+					local e = p.enemies[ei + 1] -- 1866
+					if e.alive and e.x >= px - 140 and e.x <= px + 520 then -- 1867
+						local d = math.abs(e.x - px) -- 1868
+						if d < nearEnemyD then -- 1869
+							nearEnemyD = d -- 1869
+							nearEnemyX = e.x -- 1869
+						end -- 1869
+					end -- 1869
+					ei = ei + 1 -- 1865
+				end -- 1865
+			end -- 1865
+			if nearEnemyX >= 0 then -- 1872
+				return { -- 1873
+					actorRole = "zhoushu", -- 1874
+					cue = "战", -- 1875
+					headline = "贴掩体按 [Shift] 避弹，左键点射清除前方敌兵", -- 1876
+					urgent = false, -- 1877
+					waypoints = {} -- 1878
+				} -- 1878
+			end -- 1878
+			if px < 2740 then -- 1881
+				return { -- 1882
+					actorRole = "zhoushu", -- 1882
+					cue = "行", -- 1882
+					headline = "护小满穿过城西集市与布行，向东赴石牌楼", -- 1882
+					urgent = false, -- 1882
+					waypoints = {} -- 1882
+				} -- 1882
+			end -- 1882
+			if px < 3880 and not p.run.c1Latch then -- 1884
+				return { -- 1885
+					actorRole = "zhoushu", -- 1886
+					cue = "锁", -- 1886
+					headline = "清完候检院巡卒，走到粮棚侧门前按 [E] 抬起横闩", -- 1887
+					urgent = false, -- 1888
+					waypoints = {{ -- 1889
+						id = "cn_c1_latch", -- 1890
+						label = "粮棚侧门横闩", -- 1890
+						category = "interact", -- 1890
+						worldX = 3746, -- 1891
+						worldY = 56, -- 1891
+						depth = 0, -- 1891
+						primary = true, -- 1891
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1892
+						promptYieldRadius = 62 -- 1892
+					}} -- 1892
+				} -- 1892
+			end -- 1892
+			if px < 5340 then -- 1896
+				if not p.cartDocked then -- 1897
+					return { -- 1898
+						actorRole = "zhoushu", -- 1899
+						cue = "车", -- 1899
+						headline = "握住红布板车车柄 [E]，按 [D] 推入石槽轮窝", -- 1900
+						urgent = false, -- 1901
+						waypoints = {{ -- 1902
+							id = "cn_cart", -- 1903
+							label = "红布板车", -- 1903
+							category = "interact", -- 1903
+							worldX = p.cartAxle + p.room.cart.handleOffset, -- 1904
+							worldY = 42, -- 1904
+							depth = 0, -- 1904
+							primary = true, -- 1904
+							depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1905
+							promptYieldRadius = 64 -- 1905
+						}} -- 1905
+					} -- 1905
+				end -- 1905
+				if not p.run.c2Latch then -- 1909
+					return { -- 1910
+						actorRole = "zhoushu", -- 1911
+						cue = "锁", -- 1911
+						headline = "车轮已入窝 —— 到连杆前按 [E] 抬闩打开北城门通道", -- 1912
+						urgent = false, -- 1913
+						waypoints = {{ -- 1914
+							id = "cn_c2_latch", -- 1915
+							label = "连杆抬闩", -- 1915
+							category = "interact", -- 1915
+							worldX = 5056, -- 1916
+							worldY = 56, -- 1916
+							depth = 0, -- 1916
+							primary = true, -- 1916
+							depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1917
+							promptYieldRadius = 62 -- 1917
+						}} -- 1917
+					} -- 1917
+				end -- 1917
+			end -- 1917
+			return { -- 1922
+				actorRole = "zhoushu", -- 1922
+				cue = "行", -- 1922
+				headline = "直行走出军粮棚，进入北城门广场", -- 1922
+				urgent = false, -- 1922
+				waypoints = {} -- 1922
+			} -- 1922
+		end -- 1922
+		local ____opt_75 = p.room.story -- 1925
+		local g = ____opt_75 and ____opt_75.gate -- 1925
+		if g ~= nil then -- 1926
+			if p.phase == "gate-idle" then -- 1927
+				return { -- 1928
+					actorRole = "zhoushu", -- 1929
+					cue = "守", -- 1929
+					headline = p:isGatePartnerReady() and "小满已躲进门洞 —— 回到左侧绞盘启动守城门" or "护小满走到右侧城门洞，再回左侧绞盘拉升铁闸", -- 1930
+					urgent = true, -- 1931
+					waypoints = {{ -- 1932
+						id = "cn_winch", -- 1933
+						label = "城门绞盘", -- 1933
+						category = "defend", -- 1933
+						worldX = g.winchX, -- 1934
+						worldY = 64, -- 1934
+						depth = 0, -- 1934
+						primary = true, -- 1934
+						urgent = true, -- 1934
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1935
+						promptYieldRadius = 68 -- 1935
+					}} -- 1935
+				} -- 1935
+			end -- 1935
+			if p.phase == "gate-hold" then -- 1939
+				local remain = math.max( -- 1940
+					0, -- 1940
+					math.ceil((g.holdTicks - p.gateTick) / 60) -- 1940
+				) -- 1940
+				return { -- 1941
+					actorRole = "zhoushu", -- 1942
+					cue = "守", -- 1942
+					headline = ("死守北城门（余 " .. tostring(remain)) .. " 秒）· 贴街垒按 [Shift] 挡弹，保住体力", -- 1943
+					urgent = p.hp * 100 < 80 * math.max(1, p.maxHp), -- 1944
+					waypoints = {} -- 1945
+				} -- 1945
+			end -- 1945
+			if p.phase == "gate-send" then -- 1948
+				return { -- 1949
+					actorRole = "zhoushu", -- 1950
+					cue = "送", -- 1950
+					headline = "铁闸已起 —— 速到城门洞边按 [E] 送小满出城", -- 1951
+					urgent = true, -- 1952
+					waypoints = {{ -- 1953
+						id = "cn_gate_send", -- 1954
+						label = "送小满出城", -- 1954
+						category = "interact", -- 1954
+						worldX = g.doorX, -- 1955
+						worldY = 74, -- 1955
+						depth = 0, -- 1955
+						primary = true, -- 1955
+						urgent = true, -- 1955
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1956
+						promptYieldRadius = 68 -- 1956
+					}} -- 1956
+				} -- 1956
+			end -- 1956
+			if p.phase == "gate-wait" then -- 1960
+				return { -- 1961
+					actorRole = "xiaoman", -- 1961
+					cue = "牵", -- 1961
+					headline = "门内传来两下轻敲 —— 长按 [E] 牵起哥哥的手", -- 1961
+					urgent = true, -- 1961
+					waypoints = {} -- 1961
+				} -- 1961
+			end -- 1961
+			if p.phase == "gate-walk" then -- 1963
+				return { -- 1964
+					actorRole = "xiaoman", -- 1964
+					cue = "行", -- 1964
+					headline = "向北走出城门，顺着远方微灯去北塔", -- 1964
+					urgent = false, -- 1964
+					waypoints = {} -- 1964
+				} -- 1964
+			end -- 1964
+		end -- 1964
+	end -- 1964
+	if key == "north_road" then -- 1970
+		local px = p.player.x -- 1971
+		if not p.northCarryDone then -- 1972
+			return { -- 1973
+				actorRole = "zhoushu", -- 1973
+				cue = "行", -- 1973
+				headline = "牵小满沿城外残坊向东行至高石阶，背起她上山", -- 1973
+				urgent = false, -- 1973
+				waypoints = {} -- 1973
+			} -- 1973
+		end -- 1973
+		if px >= 2420 and px <= 3060 then -- 1975
+			if p.run.story.craftedWeapon == "" then -- 1976
+				return { -- 1977
+					actorRole = "zhoushu", -- 1978
+					cue = "工", -- 1978
+					headline = "在山腰避风棚工台前按 [E] 改制火铳（也可直接继续东行）", -- 1979
+					urgent = false, -- 1980
+					waypoints = {{ -- 1981
+						id = "nr_bench", -- 1982
+						label = "改制工台", -- 1982
+						category = "interact", -- 1982
+						worldX = 2620, -- 1983
+						worldY = 54, -- 1983
+						depth = 0, -- 1983
+						primary = true, -- 1983
+						depthAlignTolerance = 0, -- 1984
+						promptYieldRadius = 72 -- 1984
+					}} -- 1984
+				} -- 1984
+			end -- 1984
+			return { -- 1988
+				actorRole = "zhoushu", -- 1988
+				cue = "行", -- 1988
+				headline = "可对草靶试射新铳，或向东离棚背起小满冲刺北塔", -- 1988
+				urgent = false, -- 1988
+				waypoints = {} -- 1988
+			} -- 1988
+		end -- 1988
+		return { -- 1990
+			actorRole = "zhoushu", -- 1990
+			cue = "行", -- 1990
+			headline = "背负小满沿北山道突围，直抵远方北塔孤灯", -- 1990
+			urgent = false, -- 1990
+			waypoints = {} -- 1990
+		} -- 1990
+	end -- 1990
+	return emptyGuide(p) -- 1993
 end -- 211
 return ____exports -- 211

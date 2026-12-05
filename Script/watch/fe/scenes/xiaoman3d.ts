@@ -20,6 +20,7 @@ import { BASIN_DEPTH, BASIN_BASE_HEIGHT, Xiaoman3DEntities, Xiaoman3DEntitiesDeb
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 
 const ROOM_MODELS: Record<string, string> = {
+    city_night: "assets/xiaoman3d/gate.glb",
     gate: "assets/xiaoman3d/gate.glb",
     outside: "assets/xiaoman3d/outside.glb",
     village: "assets/xiaoman3d/village.glb",
@@ -162,7 +163,7 @@ export class Xiaoman3DScene implements WorldProjection {
      *   以及男主重逢抬镜回切像素风完成前 (reunionPixelReturn < 0.96) 全程启用真 3D！
      */
     supports(p: Play, visualMode: string, view?: DualRouteSnapshot, gateReunionReturn: number = 0): boolean {
-        if (p.room.key === "gate") {
+        if (p.room.key === "gate" || p.room.key === "city_night") {
             if (view !== undefined && view.dataSource === "rehearsal") {
                 return false;
             }
@@ -206,7 +207,7 @@ export class Xiaoman3DScene implements WorldProjection {
         let spec = 0.24;
         let exp = 0.96;
 
-        if (key === "gate") {
+        if (key === "gate" || key === "city_night") {
             const m = Math.max(0, Math.min(1, cue.gate.effectiveMorph));
             const silent = cue.gate.behindGateSilent === true;
             const imp = Math.max(0, Math.min(1, cue.gate.behindGateImpulse ?? 0));
@@ -296,7 +297,9 @@ export class Xiaoman3DScene implements WorldProjection {
 
         this.ensureSurfaces();
 
-        const centerX = (p.room.minX + p.room.maxX) / 2;
+        const isCityGate = p.room.key === "city_night" && p.room.story?.gate !== undefined;
+        const gateDoorOffset = isCityGate ? (p.room.story!.gate!.doorX - 860) : 0;
+        const centerX = isCityGate ? (gateDoorOffset + 600) : ((p.room.minX + p.room.maxX) / 2);
         this.glow.x = -centerX;
         if (this.effects !== undefined) {
             this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
@@ -308,7 +311,7 @@ export class Xiaoman3DScene implements WorldProjection {
         }
 
         if (this.model !== undefined) {
-            this.model.position = Vec3(p.ox / 100, 0, 0);
+            this.model.position = Vec3((p.ox + gateDoorOffset) / 100, 0, 0);
         }
 
         this.configureEnvironment();

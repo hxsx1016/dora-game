@@ -2686,278 +2686,1018 @@ ____exports.CAMPAIGN_ROOMS = { -- 1383
 	____exports.C1_YARD, -- 1383
 	____exports.C2_GRANARY -- 1383
 } -- 1383
-____exports.ROOMS = { -- 1391
-	____exports.PROLOGUE_ROOM, -- 1391
-	____exports.STREET_ROOM, -- 1391
-	____exports.S1_CROSSROAD, -- 1391
-	____exports.S2_DRYGOODS, -- 1391
-	____exports.S3_ARCHWAY, -- 1391
-	____exports.C1_YARD, -- 1391
-	____exports.C2_GRANARY, -- 1391
-	____exports.CHECKPOINT_ROOM, -- 1391
-	____exports.GATE_ROOM, -- 1391
-	____exports.GATE_PATH_ROOM, -- 1391
-	____exports.ESCORT1_ROOM, -- 1391
-	____exports.ESCORT2_ROOM, -- 1391
-	____exports.ESCORT3_ROOM, -- 1391
-	____exports.ESCORT4_ROOM, -- 1391
-	____exports.ESCORT5_ROOM, -- 1391
-	____exports.OUTSIDE_ROOM, -- 1391
-	____exports.VILLAGE_ROOM, -- 1391
-	____exports.FOREST_ROOM, -- 1391
-	____exports.TOWER_ROOM, -- 1391
-	____exports.MUSEUM_ROOM -- 1391
-} -- 1391
-function ____exports.roomIndexByKey(key) -- 1414
-	return __TS__ArrayFindIndex( -- 1415
-		____exports.ROOMS, -- 1415
-		function(____, room) return room.key == key end -- 1415
-	) -- 1415
-end -- 1414
-local function placeSolids(room) -- 1418
-	local blocks = {} -- 1419
-	for ____, solid in ipairs(room.solids) do -- 1420
-		local x = solid.x + room.originX -- 1421
-		if room.depth ~= nil and solid.lanes ~= nil then -- 1422
-			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1423
-				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1424
-			end -- 1424
-		else -- 1424
-			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1427
-		end -- 1427
-	end -- 1427
-	return blocks -- 1430
-end -- 1418
-local function placeStairs(room) -- 1433
-	local out = {} -- 1434
-	for ____, stair in ipairs(room.stairs) do -- 1435
-		local x0 = stair.x0 + room.originX -- 1436
-		local x1 = stair.x1 + room.originX -- 1437
-		if room.depth ~= nil and stair.lanes ~= nil then -- 1438
-			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1439
-				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1440
-			end -- 1440
-		else -- 1440
-			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1443
-		end -- 1443
-	end -- 1443
-	return out -- 1446
-end -- 1433
+--- 第一幕无缝古城（city_night，0..7200）：
+-- 将原 7 个零碎黑屏房（周家后屋 → 后院 → 城西集市与布行 → 石牌楼 → 候检院 → 军粮棚 → 北城门）
+-- 合并为一张 1:1 真实建筑比例的连续夜城地图，零黑屏切房，进出屋舍平滑掀盖推拉镜头。
+____exports.CITY_NIGHT_ROOM = { -- 1396
+	key = "city_night", -- 1397
+	originX = 0, -- 1398
+	name = "第一幕 · 宁村夜城", -- 1399
+	caption = "周家后屋 → 城西集市布行 → 石牌楼与候检院 → 军粮棚推车 → 北城门死守突围（无缝一镜到底）", -- 1400
+	minX = 0, -- 1401
+	maxX = 7060, -- 1402
+	height = 240, -- 1403
+	depth = LANE_ROAD, -- 1404
+	floors = {{y = 0, x0 = 0, x1 = 7060}}, -- 1405
+	solids = { -- 1406
+		{ -- 1408
+			x = 152, -- 1408
+			w = 98, -- 1408
+			h = 32, -- 1408
+			y = 0, -- 1408
+			label = "倒柜 152–250 · 高 32", -- 1408
+			lanes = {"lower", "middle"}, -- 1408
+			art = "cover_wood" -- 1408
+		}, -- 1408
+		{ -- 1409
+			x = 56, -- 1409
+			w = 44, -- 1409
+			h = 18, -- 1409
+			y = 0, -- 1409
+			label = "侧灶 56–100 · 高 18", -- 1409
+			decorative = true, -- 1409
+			art = "stove_hearth" -- 1409
+		}, -- 1409
+		{ -- 1410
+			x = 396, -- 1410
+			w = 34, -- 1410
+			h = 12, -- 1410
+			y = 0, -- 1410
+			label = "井沿 396–430 · 高 12", -- 1410
+			decorative = true, -- 1410
+			art = "well" -- 1410
+		}, -- 1410
+		{ -- 1413
+			x = 1180, -- 1413
+			w = 72, -- 1413
+			h = 42, -- 1413
+			y = 0, -- 1413
+			label = "集市竹筐摊 1180–1252", -- 1413
+			lanes = {"lower", "middle"}, -- 1413
+			art = "basket_wall", -- 1413
+			id = "cn_basket_1", -- 1413
+			breakable = {kind = "basket_wall", hp = 2, wedgeable = false} -- 1413
+		}, -- 1413
+		{ -- 1414
+			x = 1360, -- 1414
+			w = 92, -- 1414
+			h = 44, -- 1414
+			y = 0, -- 1414
+			label = "货摊木柜 1360–1452", -- 1414
+			lanes = {"middle", "upper"}, -- 1414
+			art = "cover_wood" -- 1414
+		}, -- 1414
+		{ -- 1415
+			x = 1690, -- 1415
+			w = 100, -- 1415
+			h = 44, -- 1415
+			y = 0, -- 1415
+			label = "布行长柜台 1690–1790", -- 1415
+			lanes = {"lower", "middle"}, -- 1415
+			art = "cover_wood" -- 1415
+		}, -- 1415
+		{ -- 1416
+			x = 1890, -- 1417
+			w = 36, -- 1417
+			h = 120, -- 1417
+			y = 0, -- 1417
+			label = "布行窗板索 1890–1926", -- 1417
+			lanes = {"upper"}, -- 1417
+			art = "cover_wood", -- 1418
+			id = "s2_board", -- 1418
+			interact = {kind = "open_board", reach = 52} -- 1418
+		}, -- 1418
+		{ -- 1420
+			x = 1930, -- 1421
+			w = 88, -- 1421
+			h = 48, -- 1421
+			y = 0, -- 1421
+			label = "布行落窗板 1930–2018", -- 1421
+			lanes = {"lower", "middle"}, -- 1421
+			art = "board", -- 1422
+			id = "s2_board_cover", -- 1422
+			hidden = true -- 1422
+		}, -- 1422
+		{ -- 1424
+			x = 2080, -- 1424
+			w = 78, -- 1424
+			h = 42, -- 1424
+			y = 0, -- 1424
+			label = "染坊石墩 2080–2158", -- 1424
+			lanes = {"middle", "upper"}, -- 1424
+			art = "cover_stone" -- 1424
+		}, -- 1424
+		{ -- 1425
+			x = 2420, -- 1425
+			w = 58, -- 1425
+			h = 36, -- 1425
+			y = 0, -- 1425
+			label = "街尾石槽 2420–2478", -- 1425
+			lanes = {"lower"}, -- 1425
+			art = "cover_stone" -- 1425
+		}, -- 1425
+		{ -- 1428
+			x = 2880, -- 1428
+			w = 36, -- 1428
+			h = 136, -- 1428
+			y = 0, -- 1428
+			label = "牌楼左石柱", -- 1428
+			lanes = {"lower", "upper"}, -- 1428
+			art = "gate_post" -- 1428
+		}, -- 1428
+		{ -- 1429
+			x = 3160, -- 1429
+			w = 68, -- 1429
+			h = 40, -- 1429
+			y = 0, -- 1429
+			label = "候检木栅 3160–3228", -- 1429
+			lanes = {"lower", "middle"}, -- 1429
+			art = "fence" -- 1429
+		}, -- 1429
+		{ -- 1430
+			x = 3420, -- 1430
+			w = 96, -- 1430
+			h = 44, -- 1430
+			y = 0, -- 1430
+			label = "候检查验台 3420–3516", -- 1430
+			lanes = {"middle", "upper"}, -- 1430
+			art = "cover_wood" -- 1430
+		}, -- 1430
+		{ -- 1431
+			x = 3730, -- 1432
+			w = 32, -- 1432
+			h = 30, -- 1432
+			y = 36, -- 1432
+			label = "粮棚侧门横闩 3730–3762", -- 1432
+			lanes = {"middle"}, -- 1432
+			art = "latch", -- 1433
+			id = "c1_latch", -- 1433
+			interact = {kind = "raise_latch", reach = 56} -- 1433
+		}, -- 1433
+		{ -- 1435
+			x = 3826, -- 1436
+			w = 28, -- 1436
+			h = 146, -- 1436
+			y = 0, -- 1436
+			label = "粮棚侧木门 3826–3854", -- 1436
+			depth = LANE_ROAD, -- 1436
+			art = "wall", -- 1437
+			id = "c1_door" -- 1437
+		}, -- 1437
+		{ -- 1441
+			x = 4080, -- 1441
+			w = 112, -- 1441
+			h = 48, -- 1441
+			y = 0, -- 1441
+			label = "粮袋掩体堆 4080–4192", -- 1441
+			lanes = {"lower", "middle"}, -- 1441
+			art = "grain_sack" -- 1441
+		}, -- 1441
+		{ -- 1442
+			x = 4380, -- 1442
+			w = 92, -- 1442
+			h = 46, -- 1442
+			y = 0, -- 1442
+			label = "高垛米袋 4380–4472", -- 1442
+			lanes = {"upper"}, -- 1442
+			art = "grain_sack" -- 1442
+		}, -- 1442
+		{ -- 1443
+			x = 4720, -- 1444
+			w = 36, -- 1444
+			h = 148, -- 1444
+			y = 0, -- 1444
+			label = "粮棚远柱 4720–4756", -- 1444
+			lanes = {"upper"}, -- 1444
+			art = "cover_wood", -- 1445
+			id = "c2_post", -- 1445
+			interact = {kind = "lower_curtain", reach = 52} -- 1445
+		}, -- 1445
+		{ -- 1447
+			x = 4756, -- 1448
+			w = 110, -- 1448
+			h = 120, -- 1448
+			y = 24, -- 1448
+			label = "木帘落点 4756–4866", -- 1448
+			lanes = {"lower", "middle"}, -- 1448
+			art = "curtain", -- 1449
+			soft = true, -- 1449
+			id = "c2_curtain", -- 1449
+			hidden = true -- 1449
+		}, -- 1449
+		{ -- 1451
+			x = 5040, -- 1452
+			w = 32, -- 1452
+			h = 28, -- 1452
+			y = 38, -- 1452
+			label = "粮棚连杆抬闩 5040–5072", -- 1452
+			lanes = {"middle"}, -- 1452
+			art = "latch", -- 1453
+			id = "c2_latch", -- 1453
+			interact = {kind = "raise_latch", reach = 56} -- 1453
+		}, -- 1453
+		{ -- 1455
+			x = 5264, -- 1456
+			w = 28, -- 1456
+			h = 152, -- 1456
+			y = 0, -- 1456
+			label = "粮棚后栅门 5264–5292", -- 1456
+			depth = LANE_ROAD, -- 1456
+			art = "wall", -- 1457
+			id = "c2_gate_door" -- 1457
+		}, -- 1457
+		{ -- 1461
+			x = 5720, -- 1461
+			w = 60, -- 1461
+			h = 60, -- 1461
+			y = 0, -- 1461
+			label = "城门绞盘 5720–5780 · 高 60", -- 1461
+			lanes = {"middle"}, -- 1461
+			art = "winch" -- 1461
+		}, -- 1461
+		{ -- 1462
+			x = 6200, -- 1462
+			w = 80, -- 1462
+			h = 44, -- 1462
+			y = 0, -- 1462
+			label = "城门街垒 6200–6280 · 高 44", -- 1462
+			lanes = {"middle", "upper"}, -- 1462
+			art = "cover_stone" -- 1462
+		}, -- 1462
+		{ -- 1463
+			x = 6520, -- 1463
+			w = 24, -- 1463
+			h = 160, -- 1463
+			y = 0, -- 1463
+			label = "北城门左门柱", -- 1463
+			lanes = {"lower", "upper"}, -- 1463
+			art = "gate_post" -- 1463
+		}, -- 1463
+		{ -- 1464
+			x = 6696, -- 1464
+			w = 24, -- 1464
+			h = 160, -- 1464
+			y = 0, -- 1464
+			label = "北城门右门柱", -- 1464
+			lanes = {"lower", "upper"}, -- 1464
+			art = "gate_post" -- 1464
+		}, -- 1464
+		{ -- 1465
+			x = 6720, -- 1465
+			w = 160, -- 1465
+			h = 180, -- 1465
+			y = 0, -- 1465
+			label = "北城门外墙 6720", -- 1465
+			depth = LANE_ROAD, -- 1465
+			art = "wall" -- 1465
+		}, -- 1465
+		{ -- 1466
+			x = 6520, -- 1466
+			w = 200, -- 1466
+			h = 56, -- 1466
+			y = 160, -- 1466
+			label = "北城门门楣 6520–6720", -- 1466
+			depth = LANE_ROAD, -- 1466
+			art = "wall" -- 1466
+		} -- 1466
+	}, -- 1466
+	zones = {{ -- 1468
+		x0 = 380, -- 1469
+		x1 = 470, -- 1469
+		y = 0, -- 1469
+		h = 6, -- 1469
+		tint = 2, -- 1469
+		label = "旧井 380–470" -- 1469
+	}, { -- 1470
+		x0 = 6540, -- 1470
+		x1 = 6680, -- 1470
+		y = 0, -- 1470
+		h = 8, -- 1470
+		tint = 4, -- 1470
+		label = "北城门洞 6540–6680" -- 1470
+	}}, -- 1470
+	arch = { -- 1472
+		x0 = 0, -- 1472
+		x1 = 0, -- 1472
+		y = 0, -- 1472
+		h = 0, -- 1472
+		label = "" -- 1472
+	}, -- 1472
+	stairs = {}, -- 1473
+	cart = { -- 1474
+		startX = 4600, -- 1475
+		endX = 4940, -- 1475
+		baseY = 0, -- 1475
+		depth = 0, -- 1475
+		bodyW = 48, -- 1475
+		bodyH = 26, -- 1475
+		wheelR = 12, -- 1475
+		handleOffset = -50, -- 1475
+		clothSide = -1 -- 1475
+	}, -- 1475
+	spawns = { -- 1478
+		{ -- 1480
+			x = 1520, -- 1480
+			y = 0, -- 1480
+			h = 84, -- 1480
+			depth = 0, -- 1480
+			label = "集市火器手 1520", -- 1480
+			kind = "gunner", -- 1480
+			drop = "ammo" -- 1480
+		}, -- 1480
+		{ -- 1481
+			x = 1850, -- 1481
+			y = 0, -- 1481
+			h = 84, -- 1481
+			depth = 26, -- 1481
+			label = "布行火器手 1850", -- 1481
+			kind = "gunner", -- 1481
+			drop = "ammo" -- 1481
+		}, -- 1481
+		{ -- 1482
+			x = 2220, -- 1482
+			y = 0, -- 1482
+			h = 84, -- 1482
+			depth = -18, -- 1482
+			label = "染坊持盾手 2220", -- 1482
+			kind = "shield", -- 1482
+			shieldHp = 2, -- 1482
+			drop = "shield" -- 1482
+		}, -- 1482
+		{ -- 1484
+			x = 3290, -- 1484
+			y = 0, -- 1484
+			h = 84, -- 1484
+			depth = 18, -- 1484
+			label = "候检巡卒 3290", -- 1484
+			kind = "gunner", -- 1484
+			drop = "ammo" -- 1484
+		}, -- 1484
+		{ -- 1485
+			x = 3610, -- 1485
+			y = 0, -- 1485
+			h = 84, -- 1485
+			depth = -16, -- 1485
+			label = "院口火器手 3610", -- 1485
+			kind = "gunner", -- 1485
+			drop = "wedge" -- 1485
+		}, -- 1485
+		{ -- 1487
+			x = 4320, -- 1487
+			y = 0, -- 1487
+			h = 84, -- 1487
+			depth = -18, -- 1487
+			label = "粮棚火器手 4320", -- 1487
+			kind = "gunner", -- 1487
+			drop = "ammo" -- 1487
+		}, -- 1487
+		{ -- 1488
+			x = 4920, -- 1488
+			y = 0, -- 1488
+			h = 84, -- 1488
+			depth = 20, -- 1488
+			label = "棚尾持盾手 4920", -- 1488
+			kind = "shield", -- 1488
+			shieldHp = 2, -- 1488
+			drop = "shield" -- 1488
+		} -- 1488
+	}, -- 1488
+	pickups = { -- 1490
+		{ -- 1491
+			id = "cn_ammo_1", -- 1491
+			kind = "ammo", -- 1491
+			x = 1620, -- 1491
+			y = 0, -- 1491
+			depth = -24, -- 1491
+			label = "弹丸袋" -- 1491
+		}, -- 1491
+		{ -- 1492
+			id = "cn_wood_1", -- 1492
+			kind = "wood", -- 1492
+			x = 2340, -- 1492
+			y = 0, -- 1492
+			depth = 20, -- 1492
+			label = "松木料" -- 1492
+		}, -- 1492
+		{ -- 1493
+			id = "cn_ammo_2", -- 1493
+			kind = "ammo", -- 1493
+			x = 3460, -- 1493
+			y = 0, -- 1493
+			depth = -24, -- 1493
+			label = "弹丸袋" -- 1493
+		}, -- 1493
+		{ -- 1494
+			id = "cn_bell_1", -- 1494
+			kind = "bell", -- 1494
+			x = 4520, -- 1494
+			y = 0, -- 1494
+			depth = -28, -- 1494
+			label = "铜铃筹" -- 1494
+		}, -- 1494
+		{ -- 1495
+			id = "cn_ammo_3", -- 1495
+			kind = "ammo", -- 1495
+			x = 5480, -- 1495
+			y = 0, -- 1495
+			depth = 0, -- 1495
+			label = "弹丸袋" -- 1495
+		} -- 1495
+	}, -- 1495
+	marks = { -- 1497
+		{x = 300, y = 0, kind = 1, label = "倒柜后小满 300"}, -- 1498
+		{x = 640, y = 0, kind = 0, label = "周家屋门 640"}, -- 1499
+		{x = 930, y = 0, kind = 0, label = "院门入集市 930"}, -- 1500
+		{x = 2880, y = 0, kind = 0, label = "石牌楼 2880"}, -- 1501
+		{x = 3826, y = 0, kind = 0, label = "军粮棚口 3826"}, -- 1502
+		{x = 4940, y = 0, kind = 0, label = "车轮窝 4940"}, -- 1503
+		{x = 5798, y = 0, kind = 1, label = "北城门绞盘 5798"}, -- 1504
+		{x = 6540, y = 0, kind = 3, label = "北城门边 6540"}, -- 1505
+		{x = 6640, y = 0, kind = 1, label = "门洞等待点 6640"}, -- 1506
+		{x = 6670, y = 0, kind = 3, label = "出北城门 6670"} -- 1507
+	}, -- 1507
+	dims = {{x0 = 0, x1 = 640, text = "周家后屋"}, {x0 = 960, x1 = 2740, text = "城西集市布行"}, {x0 = 3880, x1 = 5340, text = "军粮棚"}, {x0 = 5720, x1 = 6720, text = "北城门广场"}}, -- 1509
+	story = {prologue = {giveReach = 46}, gate = { -- 1515
+		winchX = 5798, -- 1517
+		waitX = 6640, -- 1517
+		doorX = 6540, -- 1517
+		exitX = 6670, -- 1517
+		holdTicks = 2700 -- 1517
+	}} -- 1517
+} -- 1517
+--- 第二幕男主线连续北山道（north_road，0..5600）：
+-- 将原 6 个切碎段落（gatepath + escort1..5）收束为一条有起承转合的连续北上山路：
+-- - A 段（0..1900）：牵手出城 → 高石阶背起小满 → 首次背负突围 + 拾取松木与铜铃；
+-- - B 段（1900..3600）：山腰避风棚暖灯歇脚 → 放下小满交心（Anchor 4B）→ 工台改制火铳 + 1 次简明行军专长 → 试射再背起；
+-- - C 段（3600..5600）：危崖破晓压境 → 最终 4 敌突围 → 直抵北塔门前触发团圆结局。
+____exports.NORTH_ROAD_ROOM = { -- 1528
+	key = "north_road", -- 1529
+	originX = 0, -- 1530
+	name = "第二幕 · 北塔山道", -- 1531
+	caption = "城外残坊背起小满 → 山腰工棚歇脚改制火铳 → 危崖破晓直抵北塔（连续山道）", -- 1532
+	minX = 0, -- 1533
+	maxX = 5600, -- 1534
+	height = 240, -- 1535
+	depth = LANE_ROAD, -- 1536
+	floors = {{y = 0, x0 = 0, x1 = 5600}}, -- 1537
+	solids = { -- 1538
+		{ -- 1540
+			x = 340, -- 1540
+			w = 84, -- 1540
+			h = 38, -- 1540
+			y = 0, -- 1540
+			label = "城外矮石墙 340–424", -- 1540
+			lanes = {"upper"}, -- 1540
+			art = "cover_stone" -- 1540
+		}, -- 1540
+		{ -- 1541
+			x = 1080, -- 1541
+			w = 90, -- 1541
+			h = 44, -- 1541
+			y = 0, -- 1541
+			label = "断墙掩体 1080–1170", -- 1541
+			lanes = {"lower", "middle"}, -- 1541
+			art = "cover_stone" -- 1541
+		}, -- 1541
+		{ -- 1542
+			x = 1440, -- 1542
+			w = 80, -- 1542
+			h = 42, -- 1542
+			y = 0, -- 1542
+			label = "残木车厢 1440–1520", -- 1542
+			lanes = {"middle", "upper"}, -- 1542
+			art = "cover_wood" -- 1542
+		}, -- 1542
+		{ -- 1545
+			x = 2560, -- 1545
+			w = 120, -- 1545
+			h = 44, -- 1545
+			y = 0, -- 1545
+			label = "避风棚工台 2560–2680 · 高 44", -- 1545
+			lanes = {"middle", "upper"}, -- 1545
+			art = "cover_wood", -- 1545
+			id = "e3_bench" -- 1545
+		}, -- 1545
+		{ -- 1546
+			x = 2740, -- 1546
+			w = 48, -- 1546
+			h = 52, -- 1546
+			y = 0, -- 1546
+			label = "试射薄掩体 2740–2788 · 高 52", -- 1546
+			lanes = {"lower", "middle"}, -- 1546
+			art = "cover_stone", -- 1546
+			id = "e3_cover" -- 1546
+		}, -- 1546
+		{ -- 1547
+			x = 3180, -- 1547
+			w = 36, -- 1547
+			h = 136, -- 1547
+			y = 0, -- 1547
+			label = "出棚木门柱", -- 1547
+			lanes = {"lower", "upper"}, -- 1547
+			art = "gate_post" -- 1547
+		}, -- 1547
+		{ -- 1550
+			x = 3820, -- 1550
+			w = 88, -- 1550
+			h = 42, -- 1550
+			y = 0, -- 1550
+			label = "塌方石堆 3820–3908", -- 1550
+			lanes = {"lower", "middle"}, -- 1550
+			art = "cover_stone", -- 1550
+			id = "nr_fall_1" -- 1550
+		}, -- 1550
+		{ -- 1551
+			x = 4160, -- 1551
+			w = 28, -- 1551
+			h = 50, -- 1551
+			y = 0, -- 1551
+			label = "薄木护板 4160", -- 1551
+			lanes = {"upper"}, -- 1551
+			art = "cover_wood", -- 1551
+			id = "nr_wood_1", -- 1551
+			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 1551
+		}, -- 1551
+		{ -- 1552
+			x = 4480, -- 1552
+			w = 94, -- 1552
+			h = 44, -- 1552
+			y = 0, -- 1552
+			label = "危崖石墩 4480–4574", -- 1552
+			lanes = {"middle", "upper"}, -- 1552
+			art = "cover_stone" -- 1552
+		}, -- 1552
+		{ -- 1553
+			x = 4920, -- 1553
+			w = 86, -- 1553
+			h = 42, -- 1553
+			y = 0, -- 1553
+			label = "塔道残碑 4920–5006", -- 1553
+			lanes = {"lower", "middle"}, -- 1553
+			art = "cover_stone" -- 1553
+		}, -- 1553
+		{ -- 1554
+			x = 5540, -- 1554
+			w = 60, -- 1554
+			h = 200, -- 1554
+			y = 0, -- 1554
+			label = "北塔山门壁 5540–5600", -- 1554
+			depth = LANE_ROAD, -- 1554
+			art = "wall" -- 1554
+		} -- 1554
+	}, -- 1554
+	zones = {{ -- 1556
+		x0 = 2440, -- 1557
+		x1 = 3060, -- 1557
+		y = 0, -- 1557
+		h = 130, -- 1557
+		tint = 3, -- 1557
+		label = "山腰暖灯避风棚 2440–3060" -- 1557
+	}}, -- 1557
+	arch = { -- 1559
+		x0 = 0, -- 1559
+		x1 = 0, -- 1559
+		y = 0, -- 1559
+		h = 0, -- 1559
+		label = "" -- 1559
+	}, -- 1559
+	stairs = {{ -- 1560
+		x0 = 680, -- 1561
+		x1 = 780, -- 1561
+		y0 = 0, -- 1561
+		y1 = 36, -- 1561
+		steps = 4, -- 1561
+		label = "城外高石阶 680–780", -- 1561
+		lanes = {"lower", "middle", "upper"} -- 1561
+	}}, -- 1561
+	cart = NO_CART, -- 1563
+	spawns = { -- 1564
+		{ -- 1566
+			x = 1280, -- 1566
+			y = 0, -- 1566
+			h = 84, -- 1566
+			depth = 24, -- 1566
+			label = "山脚火器手 1280", -- 1566
+			kind = "gunner", -- 1566
+			drop = "ammo" -- 1566
+		}, -- 1566
+		{ -- 1567
+			x = 1580, -- 1567
+			y = 0, -- 1567
+			h = 84, -- 1567
+			depth = -18, -- 1567
+			label = "残坊持盾手 1580", -- 1567
+			kind = "shield", -- 1567
+			shieldHp = 2, -- 1567
+			drop = "shield" -- 1567
+		}, -- 1567
+		{ -- 1568
+			x = 1780, -- 1568
+			y = 0, -- 1568
+			h = 84, -- 1568
+			depth = 16, -- 1568
+			label = "山坡破障手 1780", -- 1568
+			kind = "breaker", -- 1568
+			drop = "wedge" -- 1568
+		}, -- 1568
+		{ -- 1570
+			x = 2860, -- 1570
+			y = 0, -- 1570
+			h = 84, -- 1570
+			depth = 16, -- 1570
+			label = "试射靶一 2860", -- 1570
+			kind = "target" -- 1570
+		}, -- 1570
+		{ -- 1571
+			x = 2980, -- 1571
+			y = 0, -- 1571
+			h = 84, -- 1571
+			depth = -16, -- 1571
+			label = "试射靶二 2980", -- 1571
+			kind = "target" -- 1571
+		}, -- 1571
+		{ -- 1573
+			x = 4040, -- 1573
+			y = 0, -- 1573
+			h = 84, -- 1573
+			depth = 26, -- 1573
+			label = "危崖火器手 4040", -- 1573
+			kind = "gunner", -- 1573
+			drop = "ammo" -- 1573
+		}, -- 1573
+		{ -- 1574
+			x = 4380, -- 1574
+			y = 0, -- 1574
+			h = 84, -- 1574
+			depth = -22, -- 1574
+			label = "山道破障手 4380", -- 1574
+			kind = "breaker", -- 1574
+			drop = "wedge" -- 1574
+		}, -- 1574
+		{ -- 1575
+			x = 4720, -- 1575
+			y = 0, -- 1575
+			h = 84, -- 1575
+			depth = 14, -- 1575
+			label = "塔前持盾手 4720", -- 1575
+			kind = "shield", -- 1575
+			shieldHp = 2, -- 1575
+			drop = "shield" -- 1575
+		}, -- 1575
+		{ -- 1576
+			x = 5120, -- 1576
+			y = 0, -- 1576
+			h = 84, -- 1576
+			depth = -12, -- 1576
+			label = "塔前火器手 5120", -- 1576
+			kind = "gunner", -- 1576
+			drop = "ammo" -- 1576
+		} -- 1576
+	}, -- 1576
+	pickups = { -- 1578
+		{ -- 1579
+			id = "nr_wood_1", -- 1579
+			kind = "wood", -- 1579
+			x = 1360, -- 1579
+			y = 0, -- 1579
+			depth = -24, -- 1579
+			label = "松木料" -- 1579
+		}, -- 1579
+		{ -- 1580
+			id = "nr_bell_1", -- 1580
+			kind = "bell", -- 1580
+			x = 1680, -- 1580
+			y = 0, -- 1580
+			depth = 24, -- 1580
+			label = "铜铃筹" -- 1580
+		}, -- 1580
+		{ -- 1581
+			id = "nr_wood_2", -- 1581
+			kind = "wood", -- 1581
+			x = 2180, -- 1581
+			y = 0, -- 1581
+			depth = 0, -- 1581
+			label = "松木料" -- 1581
+		}, -- 1581
+		{ -- 1582
+			id = "nr_bell_2", -- 1582
+			kind = "bell", -- 1582
+			x = 2320, -- 1582
+			y = 0, -- 1582
+			depth = -20, -- 1582
+			label = "铜铃筹" -- 1582
+		}, -- 1582
+		{ -- 1583
+			id = "nr_ammo_1", -- 1583
+			kind = "ammo", -- 1583
+			x = 3560, -- 1583
+			y = 0, -- 1583
+			depth = 0, -- 1583
+			label = "弹丸袋" -- 1583
+		}, -- 1583
+		{ -- 1584
+			id = "nr_ammo_2", -- 1584
+			kind = "ammo", -- 1584
+			x = 4620, -- 1584
+			y = 0, -- 1584
+			depth = -26, -- 1584
+			label = "弹丸袋" -- 1584
+		} -- 1584
+	}, -- 1584
+	marks = { -- 1586
+		{x = 760, y = 0, kind = 1, label = "高石阶背起小满 760"}, -- 1587
+		{x = 2480, y = 0, kind = 0, label = "避风棚歇脚点 2480"}, -- 1588
+		{x = 2620, y = 0, kind = 3, label = "改制工台 2620"}, -- 1589
+		{x = 3180, y = 0, kind = 0, label = "重新背起出发 3180"}, -- 1590
+		{x = 5440, y = 0, kind = 0, label = "抵北塔山门 5440"} -- 1591
+	}, -- 1591
+	dims = {{x0 = 0, x1 = 1900, text = "城外残坊"}, {x0 = 2440, x1 = 3060, text = "山腰避风棚"}, {x0 = 3600, x1 = 5600, text = "危崖赴塔"}}, -- 1593
+	campaign = { -- 1598
+		chapter = "O", -- 1598
+		act = 1, -- 1598
+		budget = 360, -- 1598
+		goal = "reach_exit", -- 1598
+		exitX = 5440, -- 1598
+		next = "tower", -- 1598
+		checkpoint = 1, -- 1598
+		reloadPuzzle = true -- 1598
+	}, -- 1598
+	story = {gatepath = {carryX = 760, exitX = 5440, next = "tower"}} -- 1599
+} -- 1599
+____exports.ROOMS = { -- 1602
+	____exports.PROLOGUE_ROOM, -- 1602
+	____exports.STREET_ROOM, -- 1602
+	____exports.S1_CROSSROAD, -- 1602
+	____exports.S2_DRYGOODS, -- 1602
+	____exports.S3_ARCHWAY, -- 1602
+	____exports.C1_YARD, -- 1602
+	____exports.C2_GRANARY, -- 1602
+	____exports.CHECKPOINT_ROOM, -- 1602
+	____exports.GATE_ROOM, -- 1602
+	____exports.GATE_PATH_ROOM, -- 1602
+	____exports.ESCORT1_ROOM, -- 1602
+	____exports.ESCORT2_ROOM, -- 1602
+	____exports.ESCORT3_ROOM, -- 1602
+	____exports.ESCORT4_ROOM, -- 1602
+	____exports.ESCORT5_ROOM, -- 1602
+	____exports.OUTSIDE_ROOM, -- 1602
+	____exports.VILLAGE_ROOM, -- 1602
+	____exports.FOREST_ROOM, -- 1602
+	____exports.TOWER_ROOM, -- 1602
+	____exports.MUSEUM_ROOM, -- 1602
+	____exports.CITY_NIGHT_ROOM, -- 1602
+	____exports.NORTH_ROAD_ROOM -- 1602
+} -- 1602
+function ____exports.roomIndexByKey(key) -- 1627
+	return __TS__ArrayFindIndex( -- 1628
+		____exports.ROOMS, -- 1628
+		function(____, room) return room.key == key end -- 1628
+	) -- 1628
+end -- 1627
+local function placeSolids(room) -- 1631
+	local blocks = {} -- 1632
+	for ____, solid in ipairs(room.solids) do -- 1633
+		local x = solid.x + room.originX -- 1634
+		if room.depth ~= nil and solid.lanes ~= nil then -- 1635
+			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1636
+				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1637
+			end -- 1637
+		else -- 1637
+			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1640
+		end -- 1640
+	end -- 1640
+	return blocks -- 1643
+end -- 1631
+local function placeStairs(room) -- 1646
+	local out = {} -- 1647
+	for ____, stair in ipairs(room.stairs) do -- 1648
+		local x0 = stair.x0 + room.originX -- 1649
+		local x1 = stair.x1 + room.originX -- 1650
+		if room.depth ~= nil and stair.lanes ~= nil then -- 1651
+			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1652
+				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1653
+			end -- 1653
+		else -- 1653
+			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1656
+		end -- 1656
+	end -- 1656
+	return out -- 1659
+end -- 1646
 --- 把段内坐标搬进世界坐标：只加 originX，段内锚点一律不改。
 -- 返回新对象，`rooms.ts` 里的常量保持可读的段内读数。
-function ____exports.withOrigin(room) -- 1453
-	local ox = room.originX -- 1454
-	if ox == 0 then -- 1455
-		return room.depth == nil and room or __TS__ObjectAssign( -- 1456
-			{}, -- 1456
-			room, -- 1456
-			{ -- 1456
-				solids = placeSolids(room), -- 1456
-				stairs = placeStairs(room) -- 1456
-			} -- 1456
-		) -- 1456
-	end -- 1456
-	local function shift(x) -- 1458
-		return x + ox -- 1458
-	end -- 1458
-	local ____room_key_15 = room.key -- 1460
-	local ____room_name_16 = room.name -- 1461
-	local ____room_caption_17 = room.caption -- 1462
-	local ____shift_result_18 = shift(room.minX) -- 1464
-	local ____shift_result_19 = shift(room.maxX) -- 1465
-	local ____room_height_20 = room.height -- 1466
-	local ____room_depth_21 = room.depth -- 1467
-	local ____TS__ArrayMap_result_22 = __TS__ArrayMap( -- 1468
-		room.floors, -- 1468
-		function(____, f) return { -- 1468
-			y = f.y, -- 1468
-			x0 = shift(f.x0), -- 1468
-			x1 = shift(f.x1), -- 1468
-			depth = f.depth -- 1468
-		} end -- 1468
-	) -- 1468
-	local ____placeSolids_result_23 = placeSolids(room) -- 1469
-	local ____TS__ArrayMap_result_24 = __TS__ArrayMap( -- 1470
-		room.zones, -- 1470
-		function(____, z) return { -- 1470
-			x0 = shift(z.x0), -- 1470
-			x1 = shift(z.x1), -- 1470
-			y = z.y, -- 1470
-			h = z.h, -- 1470
-			tint = z.tint, -- 1470
-			label = z.label -- 1470
-		} end -- 1470
-	) -- 1470
-	local ____TS__ObjectAssign_result_25 = __TS__ObjectAssign( -- 1471
-		{}, -- 1471
-		room.arch, -- 1471
-		{ -- 1471
-			x0 = shift(room.arch.x0), -- 1471
-			x1 = shift(room.arch.x1) -- 1471
-		} -- 1471
-	) -- 1471
-	local ____placeStairs_result_26 = placeStairs(room) -- 1472
-	local ____TS__ObjectAssign_result_27 = __TS__ObjectAssign( -- 1473
-		{}, -- 1473
-		room.cart, -- 1474
-		{ -- 1473
-			startX = shift(room.cart.startX), -- 1475
-			endX = shift(room.cart.endX) -- 1476
-		} -- 1476
-	) -- 1476
-	local ____TS__ArrayMap_result_28 = __TS__ArrayMap( -- 1478
-		room.spawns, -- 1478
-		function(____, s) return __TS__ObjectAssign( -- 1478
-			{}, -- 1478
-			s, -- 1478
-			{x = shift(s.x)} -- 1478
-		) end -- 1478
-	) -- 1478
-	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1479
-		room.marks, -- 1479
-		function(____, m) return { -- 1479
-			x = shift(m.x), -- 1479
-			y = m.y, -- 1479
-			kind = m.kind, -- 1479
-			label = m.label -- 1479
-		} end -- 1479
-	) -- 1479
-	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1480
-		room.dims, -- 1480
-		function(____, d) return { -- 1480
-			x0 = shift(d.x0), -- 1480
-			x1 = shift(d.x1), -- 1480
-			text = d.text -- 1480
-		} end -- 1480
-	) -- 1480
-	local ____temp_2 -- 1481
-	if room.scavenger == nil then -- 1481
-		____temp_2 = nil -- 1481
-	else -- 1481
-		____temp_2 = { -- 1481
-			x0 = shift(room.scavenger.x0), -- 1482
-			x1 = shift(room.scavenger.x1), -- 1482
-			y = room.scavenger.y, -- 1482
-			h = room.scavenger.h, -- 1482
-			patrolSpeed = room.scavenger.patrolSpeed, -- 1483
-			approachSpeed = room.scavenger.approachSpeed, -- 1483
-			hearTicks = room.scavenger.hearTicks, -- 1484
-			stallTicks = room.scavenger.stallTicks, -- 1484
-			range = room.scavenger.range -- 1484
-		} -- 1484
-	end -- 1484
-	local ____temp_3 -- 1486
-	if room.bottle == nil then -- 1486
-		____temp_3 = nil -- 1486
-	else -- 1486
-		____temp_3 = { -- 1486
-			x = shift(room.bottle.x), -- 1486
-			y = room.bottle.y -- 1486
-		} -- 1486
-	end -- 1486
-	local ____temp_4 -- 1487
-	if room.brickX == nil then -- 1487
-		____temp_4 = nil -- 1487
-	else -- 1487
-		____temp_4 = shift(room.brickX) -- 1487
-	end -- 1487
-	local ____temp_5 -- 1488
-	if room.basinX == nil then -- 1488
-		____temp_5 = nil -- 1488
-	else -- 1488
-		____temp_5 = shift(room.basinX) -- 1488
-	end -- 1488
-	local ____temp_6 -- 1489
-	if room.softX == nil then -- 1489
-		____temp_6 = nil -- 1489
-	else -- 1489
-		____temp_6 = shift(room.softX) -- 1489
-	end -- 1489
-	local ____temp_7 -- 1490
-	if room.passLine == nil then -- 1490
-		____temp_7 = nil -- 1490
-	else -- 1490
-		____temp_7 = shift(room.passLine) -- 1490
-	end -- 1490
-	local ____temp_8 -- 1491
-	if room.campaign == nil then -- 1491
-		____temp_8 = nil -- 1491
-	else -- 1491
-		____temp_8 = __TS__ObjectAssign( -- 1491
-			{}, -- 1491
-			room.campaign, -- 1491
-			{exitX = shift(room.campaign.exitX)} -- 1491
-		) -- 1491
-	end -- 1491
-	local ____temp_9 -- 1492
-	if room.pickups == nil then -- 1492
-		____temp_9 = nil -- 1492
-	else -- 1492
-		____temp_9 = __TS__ArrayMap( -- 1492
-			room.pickups, -- 1492
-			function(____, p) return __TS__ObjectAssign( -- 1492
-				{}, -- 1492
-				p, -- 1492
-				{x = shift(p.x)} -- 1492
-			) end -- 1492
-		) -- 1492
-	end -- 1492
-	local ____temp_14 -- 1493
-	if room.companion == nil then -- 1493
-		____temp_14 = nil -- 1493
-	else -- 1493
-		local ____room_companion_13 = room.companion -- 1494
-		local ____temp_10 -- 1495
-		if room.companion.waitX == nil then -- 1495
-			____temp_10 = nil -- 1495
-		else -- 1495
-			____temp_10 = shift(room.companion.waitX) -- 1495
-		end -- 1495
-		local ____temp_11 -- 1496
-		if room.companion.joinX == nil then -- 1496
-			____temp_11 = nil -- 1496
-		else -- 1496
-			____temp_11 = shift(room.companion.joinX) -- 1496
-		end -- 1496
-		local ____temp_12 -- 1497
-		if room.companion.groundBypass == nil then -- 1497
-			____temp_12 = nil -- 1497
-		else -- 1497
-			____temp_12 = { -- 1497
-				x0 = shift(room.companion.groundBypass.x0), -- 1498
-				x1 = shift(room.companion.groundBypass.x1) -- 1498
-			} -- 1498
-		end -- 1498
-		____temp_14 = __TS__ObjectAssign({}, ____room_companion_13, {waitX = ____temp_10, joinX = ____temp_11, groundBypass = ____temp_12}) -- 1493
-	end -- 1493
-	return { -- 1459
-		key = ____room_key_15, -- 1460
-		name = ____room_name_16, -- 1461
-		caption = ____room_caption_17, -- 1462
-		originX = 0, -- 1463
-		minX = ____shift_result_18, -- 1464
-		maxX = ____shift_result_19, -- 1465
-		height = ____room_height_20, -- 1466
-		depth = ____room_depth_21, -- 1467
-		floors = ____TS__ArrayMap_result_22, -- 1468
-		solids = ____placeSolids_result_23, -- 1469
-		zones = ____TS__ArrayMap_result_24, -- 1470
-		arch = ____TS__ObjectAssign_result_25, -- 1471
-		stairs = ____placeStairs_result_26, -- 1472
-		cart = ____TS__ObjectAssign_result_27, -- 1473
-		spawns = ____TS__ArrayMap_result_28, -- 1478
-		marks = ____TS__ArrayMap_result_29, -- 1479
-		dims = ____TS__ArrayMap_result_30, -- 1480
-		scavenger = ____temp_2, -- 1481
-		bottle = ____temp_3, -- 1486
-		brickX = ____temp_4, -- 1487
-		basinX = ____temp_5, -- 1488
-		softX = ____temp_6, -- 1489
-		passLine = ____temp_7, -- 1490
-		campaign = ____temp_8, -- 1491
-		pickups = ____temp_9, -- 1492
-		companion = ____temp_14, -- 1493
-		story = shiftStory(room.story, ox) -- 1501
-	} -- 1501
-end -- 1453
-return ____exports -- 1453
+function ____exports.withOrigin(room) -- 1666
+	local ox = room.originX -- 1667
+	if ox == 0 then -- 1668
+		return room.depth == nil and room or __TS__ObjectAssign( -- 1669
+			{}, -- 1669
+			room, -- 1669
+			{ -- 1669
+				solids = placeSolids(room), -- 1669
+				stairs = placeStairs(room) -- 1669
+			} -- 1669
+		) -- 1669
+	end -- 1669
+	local function shift(x) -- 1671
+		return x + ox -- 1671
+	end -- 1671
+	local ____room_key_15 = room.key -- 1673
+	local ____room_name_16 = room.name -- 1674
+	local ____room_caption_17 = room.caption -- 1675
+	local ____shift_result_18 = shift(room.minX) -- 1677
+	local ____shift_result_19 = shift(room.maxX) -- 1678
+	local ____room_height_20 = room.height -- 1679
+	local ____room_depth_21 = room.depth -- 1680
+	local ____TS__ArrayMap_result_22 = __TS__ArrayMap( -- 1681
+		room.floors, -- 1681
+		function(____, f) return { -- 1681
+			y = f.y, -- 1681
+			x0 = shift(f.x0), -- 1681
+			x1 = shift(f.x1), -- 1681
+			depth = f.depth -- 1681
+		} end -- 1681
+	) -- 1681
+	local ____placeSolids_result_23 = placeSolids(room) -- 1682
+	local ____TS__ArrayMap_result_24 = __TS__ArrayMap( -- 1683
+		room.zones, -- 1683
+		function(____, z) return { -- 1683
+			x0 = shift(z.x0), -- 1683
+			x1 = shift(z.x1), -- 1683
+			y = z.y, -- 1683
+			h = z.h, -- 1683
+			tint = z.tint, -- 1683
+			label = z.label -- 1683
+		} end -- 1683
+	) -- 1683
+	local ____TS__ObjectAssign_result_25 = __TS__ObjectAssign( -- 1684
+		{}, -- 1684
+		room.arch, -- 1684
+		{ -- 1684
+			x0 = shift(room.arch.x0), -- 1684
+			x1 = shift(room.arch.x1) -- 1684
+		} -- 1684
+	) -- 1684
+	local ____placeStairs_result_26 = placeStairs(room) -- 1685
+	local ____TS__ObjectAssign_result_27 = __TS__ObjectAssign( -- 1686
+		{}, -- 1686
+		room.cart, -- 1687
+		{ -- 1686
+			startX = shift(room.cart.startX), -- 1688
+			endX = shift(room.cart.endX) -- 1689
+		} -- 1689
+	) -- 1689
+	local ____TS__ArrayMap_result_28 = __TS__ArrayMap( -- 1691
+		room.spawns, -- 1691
+		function(____, s) return __TS__ObjectAssign( -- 1691
+			{}, -- 1691
+			s, -- 1691
+			{x = shift(s.x)} -- 1691
+		) end -- 1691
+	) -- 1691
+	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1692
+		room.marks, -- 1692
+		function(____, m) return { -- 1692
+			x = shift(m.x), -- 1692
+			y = m.y, -- 1692
+			kind = m.kind, -- 1692
+			label = m.label -- 1692
+		} end -- 1692
+	) -- 1692
+	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1693
+		room.dims, -- 1693
+		function(____, d) return { -- 1693
+			x0 = shift(d.x0), -- 1693
+			x1 = shift(d.x1), -- 1693
+			text = d.text -- 1693
+		} end -- 1693
+	) -- 1693
+	local ____temp_2 -- 1694
+	if room.scavenger == nil then -- 1694
+		____temp_2 = nil -- 1694
+	else -- 1694
+		____temp_2 = { -- 1694
+			x0 = shift(room.scavenger.x0), -- 1695
+			x1 = shift(room.scavenger.x1), -- 1695
+			y = room.scavenger.y, -- 1695
+			h = room.scavenger.h, -- 1695
+			patrolSpeed = room.scavenger.patrolSpeed, -- 1696
+			approachSpeed = room.scavenger.approachSpeed, -- 1696
+			hearTicks = room.scavenger.hearTicks, -- 1697
+			stallTicks = room.scavenger.stallTicks, -- 1697
+			range = room.scavenger.range -- 1697
+		} -- 1697
+	end -- 1697
+	local ____temp_3 -- 1699
+	if room.bottle == nil then -- 1699
+		____temp_3 = nil -- 1699
+	else -- 1699
+		____temp_3 = { -- 1699
+			x = shift(room.bottle.x), -- 1699
+			y = room.bottle.y -- 1699
+		} -- 1699
+	end -- 1699
+	local ____temp_4 -- 1700
+	if room.brickX == nil then -- 1700
+		____temp_4 = nil -- 1700
+	else -- 1700
+		____temp_4 = shift(room.brickX) -- 1700
+	end -- 1700
+	local ____temp_5 -- 1701
+	if room.basinX == nil then -- 1701
+		____temp_5 = nil -- 1701
+	else -- 1701
+		____temp_5 = shift(room.basinX) -- 1701
+	end -- 1701
+	local ____temp_6 -- 1702
+	if room.softX == nil then -- 1702
+		____temp_6 = nil -- 1702
+	else -- 1702
+		____temp_6 = shift(room.softX) -- 1702
+	end -- 1702
+	local ____temp_7 -- 1703
+	if room.passLine == nil then -- 1703
+		____temp_7 = nil -- 1703
+	else -- 1703
+		____temp_7 = shift(room.passLine) -- 1703
+	end -- 1703
+	local ____temp_8 -- 1704
+	if room.campaign == nil then -- 1704
+		____temp_8 = nil -- 1704
+	else -- 1704
+		____temp_8 = __TS__ObjectAssign( -- 1704
+			{}, -- 1704
+			room.campaign, -- 1704
+			{exitX = shift(room.campaign.exitX)} -- 1704
+		) -- 1704
+	end -- 1704
+	local ____temp_9 -- 1705
+	if room.pickups == nil then -- 1705
+		____temp_9 = nil -- 1705
+	else -- 1705
+		____temp_9 = __TS__ArrayMap( -- 1705
+			room.pickups, -- 1705
+			function(____, p) return __TS__ObjectAssign( -- 1705
+				{}, -- 1705
+				p, -- 1705
+				{x = shift(p.x)} -- 1705
+			) end -- 1705
+		) -- 1705
+	end -- 1705
+	local ____temp_14 -- 1706
+	if room.companion == nil then -- 1706
+		____temp_14 = nil -- 1706
+	else -- 1706
+		local ____room_companion_13 = room.companion -- 1707
+		local ____temp_10 -- 1708
+		if room.companion.waitX == nil then -- 1708
+			____temp_10 = nil -- 1708
+		else -- 1708
+			____temp_10 = shift(room.companion.waitX) -- 1708
+		end -- 1708
+		local ____temp_11 -- 1709
+		if room.companion.joinX == nil then -- 1709
+			____temp_11 = nil -- 1709
+		else -- 1709
+			____temp_11 = shift(room.companion.joinX) -- 1709
+		end -- 1709
+		local ____temp_12 -- 1710
+		if room.companion.groundBypass == nil then -- 1710
+			____temp_12 = nil -- 1710
+		else -- 1710
+			____temp_12 = { -- 1710
+				x0 = shift(room.companion.groundBypass.x0), -- 1711
+				x1 = shift(room.companion.groundBypass.x1) -- 1711
+			} -- 1711
+		end -- 1711
+		____temp_14 = __TS__ObjectAssign({}, ____room_companion_13, {waitX = ____temp_10, joinX = ____temp_11, groundBypass = ____temp_12}) -- 1706
+	end -- 1706
+	return { -- 1672
+		key = ____room_key_15, -- 1673
+		name = ____room_name_16, -- 1674
+		caption = ____room_caption_17, -- 1675
+		originX = 0, -- 1676
+		minX = ____shift_result_18, -- 1677
+		maxX = ____shift_result_19, -- 1678
+		height = ____room_height_20, -- 1679
+		depth = ____room_depth_21, -- 1680
+		floors = ____TS__ArrayMap_result_22, -- 1681
+		solids = ____placeSolids_result_23, -- 1682
+		zones = ____TS__ArrayMap_result_24, -- 1683
+		arch = ____TS__ObjectAssign_result_25, -- 1684
+		stairs = ____placeStairs_result_26, -- 1685
+		cart = ____TS__ObjectAssign_result_27, -- 1686
+		spawns = ____TS__ArrayMap_result_28, -- 1691
+		marks = ____TS__ArrayMap_result_29, -- 1692
+		dims = ____TS__ArrayMap_result_30, -- 1693
+		scavenger = ____temp_2, -- 1694
+		bottle = ____temp_3, -- 1699
+		brickX = ____temp_4, -- 1700
+		basinX = ____temp_5, -- 1701
+		softX = ____temp_6, -- 1702
+		passLine = ____temp_7, -- 1703
+		campaign = ____temp_8, -- 1704
+		pickups = ____temp_9, -- 1705
+		companion = ____temp_14, -- 1706
+		story = shiftStory(room.story, ox) -- 1714
+	} -- 1714
+end -- 1666
+return ____exports -- 1666

@@ -285,7 +285,7 @@ function Xiaoman3DCamera.prototype.update(self, p, cam, dt, w, h, vp, cue) -- 13
 			breathAmp = 0.003 -- 363
 			self.activeShotName = windowTilt > 0.25 and "tower-west-window" or (diveT > 0.25 and "tower-desk-write" or "tower-handover") -- 364
 		end -- 364
-	elseif roomKey == "gate" then -- 366
+	elseif roomKey == "gate" or roomKey == "city_night" then -- 366
 		local ____opt_6 = p.room.story -- 370
 		local ____opt_4 = ____opt_6 and ____opt_6.gate -- 370
 		local doorX = (____opt_4 and ____opt_4.doorX or p.ox + 860) / 100 -- 370

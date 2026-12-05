@@ -226,7 +226,7 @@ export class StageRenderer {
         this.drawStairs(rLine, fgGlow, assets, p, cam, theme);
         this.drawBoundaryClosures(assets, p, cam);
         this.drawSolids(rLine, oDraw, fgGlow, assets, p, cam, theme, time, occlusion, fadeDt);
-        if (p.room.key === "gate") {
+        if (p.room.key === "gate" || (p.room.key === "city_night" && p.phase.indexOf("gate-") === 0)) {
             this.drawGateShutter(rLine, fgGlow, assets, p, cam, time);
         }
         this.drawArch(rLine, assets, p, cam);
@@ -940,8 +940,8 @@ export class StageRenderer {
         } else if (p.phase === "gate-walk" || p.phase === "gate-wait" || p.phase === "gate-hand") {
             closeFrac = 1.0;
         }
-        const gx0 = cam.sx(864);
-        const gx1 = cam.sx(1016);
+        const gx0 = cam.sx(g.doorX + 4);
+        const gx1 = cam.sx(g.doorX + 156);
         const topY = cam.sy(160);
         const botY = cam.sy(160 * (1 - closeFrac));
         const shutterW = gx1 - gx0;

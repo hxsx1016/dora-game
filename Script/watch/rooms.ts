@@ -1388,6 +1388,217 @@ export const CAMPAIGN_ROOMS: RoomSpec[] = [
     C2_GRANARY,
 ];
 
+/**
+ * 第一幕无缝古城（city_night，0..7200）：
+ * 将原 7 个零碎黑屏房（周家后屋 → 后院 → 城西集市与布行 → 石牌楼 → 候检院 → 军粮棚 → 北城门）
+ * 合并为一张 1:1 真实建筑比例的连续夜城地图，零黑屏切房，进出屋舍平滑掀盖推拉镜头。
+ */
+export const CITY_NIGHT_ROOM: RoomSpec = {
+    key: "city_night",
+    originX: 0,
+    name: "第一幕 · 宁村夜城",
+    caption: "周家后屋 → 城西集市布行 → 石牌楼与候检院 → 军粮棚推车 → 北城门死守突围（无缝一镜到底）",
+    minX: 0,
+    maxX: 7060,
+    height: 240,
+    depth: LANE_ROAD,
+    floors: [{ y: 0, x0: 0, x1: 7060 }],
+    solids: [
+        // ── Zone 0: 周家后屋（0..640）与后院（640..940）──
+        { x: 152, w: 98, h: 32, y: 0, label: "倒柜 152–250 · 高 32", lanes: ["lower", "middle"], art: "cover_wood" },
+        { x: 56, w: 44, h: 18, y: 0, label: "侧灶 56–100 · 高 18", decorative: true, art: "stove_hearth" },
+        { x: 396, w: 34, h: 12, y: 0, label: "井沿 396–430 · 高 12", decorative: true, art: "well" },
+
+        // ── Zone 1: 城西集市与布行（940..2740）──
+        { x: 1180, w: 72, h: 42, y: 0, label: "集市竹筐摊 1180–1252", lanes: ["lower", "middle"], art: "basket_wall", id: "cn_basket_1", breakable: { kind: "basket_wall", hp: 2, wedgeable: false } },
+        { x: 1360, w: 92, h: 44, y: 0, label: "货摊木柜 1360–1452", lanes: ["middle", "upper"], art: "cover_wood" },
+        { x: 1690, w: 100, h: 44, y: 0, label: "布行长柜台 1690–1790", lanes: ["lower", "middle"], art: "cover_wood" },
+        {
+            x: 1890, w: 36, h: 120, y: 0, label: "布行窗板索 1890–1926", lanes: ["upper"],
+            art: "cover_wood", id: "s2_board", interact: { kind: "open_board", reach: 52 },
+        },
+        {
+            x: 1930, w: 88, h: 48, y: 0, label: "布行落窗板 1930–2018", lanes: ["lower", "middle"],
+            art: "board", id: "s2_board_cover", hidden: true,
+        },
+        { x: 2080, w: 78, h: 42, y: 0, label: "染坊石墩 2080–2158", lanes: ["middle", "upper"], art: "cover_stone" },
+        { x: 2420, w: 58, h: 36, y: 0, label: "街尾石槽 2420–2478", lanes: ["lower"], art: "cover_stone" },
+
+        // ── Zone 2A: 石牌楼与候检院（2740..3880）──
+        { x: 2880, w: 36, h: 136, y: 0, label: "牌楼左石柱", lanes: ["lower", "upper"], art: "gate_post" },
+        { x: 3160, w: 68, h: 40, y: 0, label: "候检木栅 3160–3228", lanes: ["lower", "middle"], art: "fence" },
+        { x: 3420, w: 96, h: 44, y: 0, label: "候检查验台 3420–3516", lanes: ["middle", "upper"], art: "cover_wood" },
+        {
+            x: 3730, w: 32, h: 30, y: 36, label: "粮棚侧门横闩 3730–3762", lanes: ["middle"],
+            art: "latch", id: "c1_latch", interact: { kind: "raise_latch", reach: 56 },
+        },
+        {
+            x: 3826, w: 28, h: 146, y: 0, label: "粮棚侧木门 3826–3854", depth: LANE_ROAD,
+            art: "wall", id: "c1_door",
+        },
+
+        // ── Zone 2B: 军粮棚室内与红布板车（3880..5340）──
+        { x: 4080, w: 112, h: 48, y: 0, label: "粮袋掩体堆 4080–4192", lanes: ["lower", "middle"], art: "grain_sack" },
+        { x: 4380, w: 92, h: 46, y: 0, label: "高垛米袋 4380–4472", lanes: ["upper"], art: "grain_sack" },
+        {
+            x: 4720, w: 36, h: 148, y: 0, label: "粮棚远柱 4720–4756", lanes: ["upper"],
+            art: "cover_wood", id: "c2_post", interact: { kind: "lower_curtain", reach: 52 },
+        },
+        {
+            x: 4756, w: 110, h: 120, y: 24, label: "木帘落点 4756–4866", lanes: ["lower", "middle"],
+            art: "curtain", soft: true, id: "c2_curtain", hidden: true,
+        },
+        {
+            x: 5040, w: 32, h: 28, y: 38, label: "粮棚连杆抬闩 5040–5072", lanes: ["middle"],
+            art: "latch", id: "c2_latch", interact: { kind: "raise_latch", reach: 56 },
+        },
+        {
+            x: 5264, w: 28, h: 152, y: 0, label: "粮棚后栅门 5264–5292", depth: LANE_ROAD,
+            art: "wall", id: "c2_gate_door",
+        },
+
+        // ── Zone 3: 北城门广场与城门（5340..7060，严格平移 GATE_ROOM +5680 对齐门洞 6520..6720）──
+        { x: 5720, w: 60, h: 60, y: 0, label: "城门绞盘 5720–5780 · 高 60", lanes: ["middle"], art: "winch" },
+        { x: 6200, w: 80, h: 44, y: 0, label: "城门街垒 6200–6280 · 高 44", lanes: ["middle", "upper"], art: "cover_stone" },
+        { x: 6520, w: 24, h: 160, y: 0, label: "北城门左门柱", lanes: ["lower", "upper"], art: "gate_post" },
+        { x: 6696, w: 24, h: 160, y: 0, label: "北城门右门柱", lanes: ["lower", "upper"], art: "gate_post" },
+        { x: 6720, w: 160, h: 180, y: 0, label: "北城门外墙 6720", depth: LANE_ROAD, art: "wall" },
+        { x: 6520, w: 200, h: 56, y: 160, label: "北城门门楣 6520–6720", depth: LANE_ROAD, art: "wall" },
+    ],
+    zones: [
+        { x0: 380, x1: 470, y: 0, h: 6, tint: 2, label: "旧井 380–470" },
+        { x0: 6540, x1: 6680, y: 0, h: 8, tint: 4, label: "北城门洞 6540–6680" },
+    ],
+    arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
+    stairs: [],
+    cart: {
+        startX: 4600, endX: 4940, baseY: 0, depth: 0, bodyW: 48, bodyH: 26, wheelR: 12, handleOffset: -50, clothSide: -1,
+    },
+    // 敌人按区惰性唤醒（步入所在区后才苏醒开火，避免跨区远程偷枪）
+    spawns: [
+        // Zone 1 城西集市与布行（3 名）
+        { x: 1520, y: 0, h: 84, depth: 0, label: "集市火器手 1520", kind: "gunner", drop: "ammo" },
+        { x: 1850, y: 0, h: 84, depth: 26, label: "布行火器手 1850", kind: "gunner", drop: "ammo" },
+        { x: 2220, y: 0, h: 84, depth: -18, label: "染坊持盾手 2220", kind: "shield", shieldHp: 2, drop: "shield" },
+        // Zone 2A 牌楼与候检院（2 名）
+        { x: 3290, y: 0, h: 84, depth: 18, label: "候检巡卒 3290", kind: "gunner", drop: "ammo" },
+        { x: 3610, y: 0, h: 84, depth: -16, label: "院口火器手 3610", kind: "gunner", drop: "wedge" },
+        // Zone 2B 军粮棚（2 名）
+        { x: 4320, y: 0, h: 84, depth: -18, label: "粮棚火器手 4320", kind: "gunner", drop: "ammo" },
+        { x: 4920, y: 0, h: 84, depth: 20, label: "棚尾持盾手 4920", kind: "shield", shieldHp: 2, drop: "shield" },
+    ],
+    pickups: [
+        { id: "cn_ammo_1", kind: "ammo", x: 1620, y: 0, depth: -24, label: "弹丸袋" },
+        { id: "cn_wood_1", kind: "wood", x: 2340, y: 0, depth: 20, label: "松木料" },
+        { id: "cn_ammo_2", kind: "ammo", x: 3460, y: 0, depth: -24, label: "弹丸袋" },
+        { id: "cn_bell_1", kind: "bell", x: 4520, y: 0, depth: -28, label: "铜铃筹" },
+        { id: "cn_ammo_3", kind: "ammo", x: 5480, y: 0, depth: 0, label: "弹丸袋" },
+    ],
+    marks: [
+        { x: 300, y: 0, kind: 1, label: "倒柜后小满 300" },
+        { x: 640, y: 0, kind: 0, label: "周家屋门 640" },
+        { x: 930, y: 0, kind: 0, label: "院门入集市 930" },
+        { x: 2880, y: 0, kind: 0, label: "石牌楼 2880" },
+        { x: 3826, y: 0, kind: 0, label: "军粮棚口 3826" },
+        { x: 4940, y: 0, kind: 0, label: "车轮窝 4940" },
+        { x: 5798, y: 0, kind: 1, label: "北城门绞盘 5798" },
+        { x: 6540, y: 0, kind: 3, label: "北城门边 6540" },
+        { x: 6640, y: 0, kind: 1, label: "门洞等待点 6640" },
+        { x: 6670, y: 0, kind: 3, label: "出北城门 6670" },
+    ],
+    dims: [
+        { x0: 0, x1: 640, text: "周家后屋" },
+        { x0: 960, x1: 2740, text: "城西集市布行" },
+        { x0: 3880, x1: 5340, text: "军粮棚" },
+        { x0: 5720, x1: 6720, text: "北城门广场" },
+    ],
+    story: {
+        prologue: { giveReach: 46 },
+        gate: { winchX: 5798, waitX: 6640, doorX: 6540, exitX: 6670, holdTicks: 2700 },
+    },
+};
+
+/**
+ * 第二幕男主线连续北山道（north_road，0..5600）：
+ * 将原 6 个切碎段落（gatepath + escort1..5）收束为一条有起承转合的连续北上山路：
+ * - A 段（0..1900）：牵手出城 → 高石阶背起小满 → 首次背负突围 + 拾取松木与铜铃；
+ * - B 段（1900..3600）：山腰避风棚暖灯歇脚 → 放下小满交心（Anchor 4B）→ 工台改制火铳 + 1 次简明行军专长 → 试射再背起；
+ * - C 段（3600..5600）：危崖破晓压境 → 最终 4 敌突围 → 直抵北塔门前触发团圆结局。
+ */
+export const NORTH_ROAD_ROOM: RoomSpec = {
+    key: "north_road",
+    originX: 0,
+    name: "第二幕 · 北塔山道",
+    caption: "城外残坊背起小满 → 山腰工棚歇脚改制火铳 → 危崖破晓直抵北塔（连续山道）",
+    minX: 0,
+    maxX: 5600,
+    height: 240,
+    depth: LANE_ROAD,
+    floors: [{ y: 0, x0: 0, x1: 5600 }],
+    solids: [
+        // ── Segment A: 城外残坊与背起石阶（0..1900）──
+        { x: 340, w: 84, h: 38, y: 0, label: "城外矮石墙 340–424", lanes: ["upper"], art: "cover_stone" },
+        { x: 1080, w: 90, h: 44, y: 0, label: "断墙掩体 1080–1170", lanes: ["lower", "middle"], art: "cover_stone" },
+        { x: 1440, w: 80, h: 42, y: 0, label: "残木车厢 1440–1520", lanes: ["middle", "upper"], art: "cover_wood" },
+
+        // ── Segment B: 山腰避风棚与改制工台（1900..3600）──
+        { x: 2560, w: 120, h: 44, y: 0, label: "避风棚工台 2560–2680 · 高 44", lanes: ["middle", "upper"], art: "cover_wood", id: "e3_bench" },
+        { x: 2740, w: 48, h: 52, y: 0, label: "试射薄掩体 2740–2788 · 高 52", lanes: ["lower", "middle"], art: "cover_stone", id: "e3_cover" },
+        { x: 3180, w: 36, h: 136, y: 0, label: "出棚木门柱", lanes: ["lower", "upper"], art: "gate_post" },
+
+        // ── Segment C: 危崖破晓与北塔石阶（3600..5600）──
+        { x: 3820, w: 88, h: 42, y: 0, label: "塌方石堆 3820–3908", lanes: ["lower", "middle"], art: "cover_stone", id: "nr_fall_1" },
+        { x: 4160, w: 28, h: 50, y: 0, label: "薄木护板 4160", lanes: ["upper"], art: "cover_wood", id: "nr_wood_1", breakable: { hp: 2, kind: "thin_wood", wedgeable: true } },
+        { x: 4480, w: 94, h: 44, y: 0, label: "危崖石墩 4480–4574", lanes: ["middle", "upper"], art: "cover_stone" },
+        { x: 4920, w: 86, h: 42, y: 0, label: "塔道残碑 4920–5006", lanes: ["lower", "middle"], art: "cover_stone" },
+        { x: 5540, w: 60, h: 200, y: 0, label: "北塔山门壁 5540–5600", depth: LANE_ROAD, art: "wall" },
+    ],
+    zones: [
+        { x0: 2440, x1: 3060, y: 0, h: 130, tint: 3, label: "山腰暖灯避风棚 2440–3060" },
+    ],
+    arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
+    stairs: [
+        { x0: 680, x1: 780, y0: 0, y1: 36, steps: 4, label: "城外高石阶 680–780", lanes: ["lower", "middle", "upper"] },
+    ],
+    cart: NO_CART,
+    spawns: [
+        // Segment A 背负突围（3 名）
+        { x: 1280, y: 0, h: 84, depth: 24, label: "山脚火器手 1280", kind: "gunner", drop: "ammo" },
+        { x: 1580, y: 0, h: 84, depth: -18, label: "残坊持盾手 1580", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 1780, y: 0, h: 84, depth: 16, label: "山坡破障手 1780", kind: "breaker", drop: "wedge" },
+        // Segment B 试射木靶（2 个）
+        { x: 2860, y: 0, h: 84, depth: 16, label: "试射靶一 2860", kind: "target" },
+        { x: 2980, y: 0, h: 84, depth: -16, label: "试射靶二 2980", kind: "target" },
+        // Segment C 危崖破晓最终突围（4 名）
+        { x: 4040, y: 0, h: 84, depth: 26, label: "危崖火器手 4040", kind: "gunner", drop: "ammo" },
+        { x: 4380, y: 0, h: 84, depth: -22, label: "山道破障手 4380", kind: "breaker", drop: "wedge" },
+        { x: 4720, y: 0, h: 84, depth: 14, label: "塔前持盾手 4720", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 5120, y: 0, h: 84, depth: -12, label: "塔前火器手 5120", kind: "gunner", drop: "ammo" },
+    ],
+    pickups: [
+        { id: "nr_wood_1", kind: "wood", x: 1360, y: 0, depth: -24, label: "松木料" },
+        { id: "nr_bell_1", kind: "bell", x: 1680, y: 0, depth: 24, label: "铜铃筹" },
+        { id: "nr_wood_2", kind: "wood", x: 2180, y: 0, depth: 0, label: "松木料" },
+        { id: "nr_bell_2", kind: "bell", x: 2320, y: 0, depth: -20, label: "铜铃筹" },
+        { id: "nr_ammo_1", kind: "ammo", x: 3560, y: 0, depth: 0, label: "弹丸袋" },
+        { id: "nr_ammo_2", kind: "ammo", x: 4620, y: 0, depth: -26, label: "弹丸袋" },
+    ],
+    marks: [
+        { x: 760, y: 0, kind: 1, label: "高石阶背起小满 760" },
+        { x: 2480, y: 0, kind: 0, label: "避风棚歇脚点 2480" },
+        { x: 2620, y: 0, kind: 3, label: "改制工台 2620" },
+        { x: 3180, y: 0, kind: 0, label: "重新背起出发 3180" },
+        { x: 5440, y: 0, kind: 0, label: "抵北塔山门 5440" },
+    ],
+    dims: [
+        { x0: 0, x1: 1900, text: "城外残坊" },
+        { x0: 2440, x1: 3060, text: "山腰避风棚" },
+        { x0: 3600, x1: 5600, text: "危崖赴塔" },
+    ],
+    campaign: { chapter: "O", act: 1, budget: 360, goal: "reach_exit", exitX: 5440, next: "tower", checkpoint: 1, reloadPuzzle: true },
+    story: { gatepath: { carryX: 760, exitX: 5440, next: "tower" } },
+};
+
 export const ROOMS: RoomSpec[] = [
     PROLOGUE_ROOM,
     STREET_ROOM,
@@ -1409,6 +1620,8 @@ export const ROOMS: RoomSpec[] = [
     FOREST_ROOM,
     TOWER_ROOM,
     MUSEUM_ROOM,
+    CITY_NIGHT_ROOM,
+    NORTH_ROAD_ROOM,
 ];
 
 export function roomIndexByKey(key: string): number {

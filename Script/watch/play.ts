@@ -332,7 +332,7 @@ interface Ray {
 
 /** 每个房间进入时的剧情初态。 */
 function phaseOf(key: string): string {
-    if (key === "prologue") {
+    if (key === "prologue" || key === "city_night") {
         // 默认仍是可玩的等待段；标题「开始游戏」由 app 把首帧切到 prologue-wake，
         // 让正式入口从 P01「叫醒」起播，而章节直达/调试/验收夹具保持旧行为。
         return "prologue-wait";
@@ -560,6 +560,25 @@ export class Play {
     storyDialogElapsed = 0;
     private storyDialogJustClosedT = 0;
     private storyDialogCompleted: Record<string, boolean> = {};
+    /** 第一幕无缝夜城当前区域索引（0=周家后屋/院子，1=集市布行，2=牌楼/候检院/军粮棚，3=北城门） */
+    cityZone = 0;
+    /** 第二幕连续北山道：已背起小满 / 已在避风棚歇脚 */
+    northCarryDone = false;
+    northBenchRestDone = false;
+
+    isPrologueLike(): boolean {
+        return this.room.key === "prologue"
+            || (this.room.key === "city_night" && this.phase.indexOf("prologue-") === 0);
+    }
+
+    isCityExplore(): boolean {
+        return this.room.key === "city_night" && this.phase === "city-explore";
+    }
+
+    isGateLike(): boolean {
+        return this.room.key === "gate"
+            || (this.room.key === "city_night" && this.phase.indexOf("gate-") === 0);
+    }
 
     isStoryDialogActive(): boolean {
         return this.storyDialogIds.length > 0 && this.storyDialogIdx < this.storyDialogIds.length;
@@ -772,9 +791,10 @@ export class Play {
             this.equippedWeapon = story.craftedWeapon === "" ? "standard_gun" : story.craftedWeapon;
         }
         this.isCampaign = wr.campaign !== undefined;
+        this.storyDialogEnabled = (wr.key === "city_night" || wr.key === "north_road") && this.run.source !== "debug";
         this.cam = { x: (wr.minX + wr.maxX) / 2, y: wr.height / 2 };
         this.buildWorld();
-        // 周戍段（序章/街道/检查站/城门）操控周戍；其余路段操控小满。
+        // 周戍段（序章/街道/检查站/城门/无缝夜城/北山道）操控周戍；其余路段操控小满。
         // 男主线背着妹妹进城外时仍控周戍：出入口同一间房，操控权按已锁路线分。
         const lockedRoute = this.run.story === undefined ? "" : this.run.story.route;
         // 男主线背着妹妹进城外与北塔时仍控周戍；北塔团圆线小满作为 partner 站立身侧。
@@ -782,10 +802,21 @@ export class Play {
         this.childMode = !soldierRoom
             && (wr.key === "outside" || wr.key === "village" || wr.key === "forest" || wr.key === "tower");
         const soloRoom = wr.key === "museum";
-        const playerIdx = wr.key === "checkpoint" ? 1 : 0;
-        const partnerIdx = soloRoom ? -1 : (wr.key === "checkpoint" ? 0 : (this.childMode ? -1 : 1));
-        this.player = makeActor(wr, playerIdx);
-        this.partner = makeActor(wr, partnerIdx);
+        if (wr.key === "city_night") {
+            this.player = {
+                x: wr.minX + 80, y: 0, depth: 0, depthSpeed: 0, vx: 0, vy: 0,
+                w: SOLDIER_W, h: SOLDIER_H, onGround: true, facing: 1, crouch: false, rollT: 0, covered: false, alive: true,
+            };
+            this.partner = {
+                x: wr.minX + 300, y: 0, depth: 0, depthSpeed: 0, vx: 0, vy: 0,
+                w: CHILD_W, h: CHILD_H, onGround: true, facing: 1, crouch: true, rollT: 0, covered: false, alive: true,
+            };
+        } else {
+            const playerIdx = wr.key === "checkpoint" ? 1 : 0;
+            const partnerIdx = soloRoom ? -1 : (wr.key === "checkpoint" ? 0 : (this.childMode ? -1 : 1));
+            this.player = makeActor(wr, playerIdx);
+            this.partner = makeActor(wr, partnerIdx);
+        }
         this.phase = phaseOf(wr.key);
         if (soloRoom) {
             // 章节直达重温博物馆一律从玻璃柜前完整起播，绝不读/写正式档 museumPhase。
@@ -816,6 +847,9 @@ export class Play {
             this.setupCampaign();
         } else {
             this.buildEnemies();
+            if (wr.key === "city_night") {
+                this.setupCityNightProps();
+            }
         }
         // 重试/复演：洞后检查点已提交则车已在 432 落窝，小满回到洞后。
         if (resume !== undefined && resume.checkpoint > 0) {
@@ -962,12 +996,21 @@ export class Play {
 
     inCraftBenchReach(): boolean {
         const x = this.player.x - this.room.minX;
-        return this.room.key === "escort3" && !this.craftBench.active && x >= 472 && x <= 710 && this.player.y < 60;
+        if (this.craftBench.active || this.player.y >= 60) {
+            return false;
+        }
+        if (this.room.key === "escort3") {
+            return x >= 472 && x <= 710;
+        }
+        if (this.room.key === "north_road") {
+            return x >= 2472 && x <= 2720;
+        }
+        return false;
     }
 
     /** 走到工台按 E：放下小满，开面板。安全区不刷敌兵。 */
     openCraftBench(): void {
-        if (this.room.key !== "escort3" || this.craftBench.active) {
+        if ((this.room.key !== "escort3" && this.room.key !== "north_road") || this.craftBench.active) {
             return;
         }
         this.jumpBufT = 0;
@@ -987,7 +1030,7 @@ export class Play {
         });
     }
 
-    /** 关面板离站：重新背起小满，材料不足/未选也不拦路；第三段随即展开与刚改制武器联动的本领抽卡。 */
+    /** 关面板离站：重新背起小满，材料不足/未选也不拦路；工台后随即展开与刚改制武器联动的本领抽卡。 */
     closeCraftBench(): void {
         if (!this.craftBench.active) {
             return;
@@ -999,24 +1042,25 @@ export class Play {
         this.flashSet("重新背起小满 · 往山道", 1.4);
         this.log("离站背起");
         this.emit("benchClose", { equipped: this.equippedWeapon, crafted: this.run.story.craftedWeapon });
-        if (this.room.key === "escort3" && this.storyRoute === "soldier") {
+        if ((this.room.key === "escort3" || this.room.key === "north_road") && this.storyRoute === "soldier") {
             this.triggerDeferredEscort3Draft();
         }
     }
 
-    /** 第三段安全工台后置抽卡：确保玩家先选定引路灯铳/回声铳，再据此加权抽取 3 选 1 本领。 */
+    /** 第三段安全工台/北山道避风棚后置抽卡：确保玩家先选定引路灯铳/回声铳，再据此加权抽取 3 选 1 本领。 */
     triggerDeferredEscort3Draft(): boolean {
-        if (this.room.key !== "escort3" || this.storyRoute !== "soldier" || this.run.finished) {
+        const key = this.room.key;
+        if ((key !== "escort3" && key !== "north_road") || this.storyRoute !== "soldier" || this.run.finished) {
             return false;
         }
         if (this.run.story.talents === undefined) {
             this.run.story.talents = createStoryTalents(this.run.seed, 1);
         }
         const st = this.run.story.talents;
-        if (!st.deferred && st.room === "escort3") {
+        if (!st.deferred && st.room === key) {
             return false;
         }
-        draftTalentOffers(st, "escort3", this.equippedWeapon);
+        draftTalentOffers(st, key, this.equippedWeapon);
         if (this.useEscortDeathSummary && st.offers.length > 0) {
             this.jumpBufT = 0;
             this.talentModalActive = true;
@@ -1203,7 +1247,7 @@ export class Play {
             gateTick: this.gateTick,
             gateEnemies: this.phase === "gate-hold" ? this.enemies.map(e =>
                 ({ x: e.x, alive: e.alive, warnT: e.warnT, fireCd: e.fireCd })) : undefined,
-            gateInvuln: this.room.key === "gate" ? this.invulnT : 0,
+            gateInvuln: this.isGateLike() ? this.invulnT : 0,
             gateFailCount: this.gateFailCount,
             gateNeedConfirm: this.gateNeedConfirm,
             hasBottle: this.hasBottle,
@@ -1225,7 +1269,11 @@ export class Play {
     /** 城门守点：角色是否已进入左侧绞盘操作带（含绞盘左右与台顶）。 */
     isNearGateWinchZone(a: Actor = this.player): boolean {
         const g = this.room.story?.gate;
-        return g !== undefined && a.x >= this.ox + 15 && a.x <= g.winchX + 64 && a.y <= 64;
+        if (g === undefined) {
+            return false;
+        }
+        const leftBound = Math.max(this.ox + 15, g.winchX - 103);
+        return a.x >= leftBound && a.x <= g.winchX + 64 && a.y <= 64;
     }
 
     /** 城门守点：是否同时处于左侧绞盘操作带与中道纵深（自动开局条件）。 */
@@ -1416,7 +1464,7 @@ export class Play {
     submitFeIntent(intent: { kind: string; [key: string]: unknown }): boolean {
         const kind = intent === undefined ? "" : intent.kind;
         if (kind === "gateReunionHold") {
-            if (this.room.key !== "gate" || (this.phase !== "gate-wait" && this.phase !== "gate-count")) {
+            if (!this.isGateLike() || (this.phase !== "gate-wait" && this.phase !== "gate-count")) {
                 return false;
             }
             const holding = intent.holding === true;
@@ -1612,7 +1660,7 @@ export class Play {
             this.maxHp = story.maxHp;
             this.hp = Math.max(1, Math.min(story.hp, story.maxHp));
         }
-        if (this.run.source === "chapter" && this.room.key === "gate" && story.hp > 0 && story.hp < story.maxHp) {
+        if (this.run.source === "chapter" && (this.room.key === "gate" || this.room.key === "city_night") && story.hp > 0 && story.hp < story.maxHp) {
             this.gatePreviewHp = Math.min(story.hp, this.maxHp);
         }
         this.storyRoute = story.route;
@@ -1694,9 +1742,17 @@ export class Play {
                 }
             }
         }
-        // 序章：从正式入口重开时重播 P01/P02；已递针套/已跟随的续读直接从对应段起。
-        if (this.room.key === "prologue") {
+        // 序章 / 无缝夜城序章段：从正式入口重开时重播 P01/P02；已递物/已跟随/已探索城西的续读直接从对应段起。
+        if (this.room.key === "prologue" || this.room.key === "city_night") {
             const ph = story.phase;
+            if (this.room.key === "city_night" && ph === "city-explore") {
+                this.phase = "city-explore";
+                this.run.joined = true;
+                this.partner.crouch = false;
+                this.partner.h = CHILD_H;
+                this.partner.alive = true;
+                return;
+            }
             if (ph === "prologue-wait" || ph === "prologue-give" || ph === "prologue-follow") {
                 this.phase = ph;
                 this.phaseTick = story.phaseTick;
@@ -1718,10 +1774,13 @@ export class Play {
                     this.partner.h = CHILD_CROUCH_H;
                 }
                 this.cam.x = this.player.x;
+                return;
             }
-            return;
+            if (this.room.key === "prologue" || ph.indexOf("gate-") !== 0) {
+                return;
+            }
         }
-        if (this.room.key !== "gate") {
+        if (this.room.key !== "gate" && this.room.key !== "city_night") {
             return;
         }
         const g = this.room.story === undefined ? undefined : this.room.story.gate;
@@ -1848,7 +1907,8 @@ export class Play {
         this.roomStartTick = this.run.ticks;
         this.objectiveDone = c.goal === "raise_latch" && this.run.c1Latch;
         // S1 / S3 与护送段开局即同行（S3 章节直达无 followAfter 机关，必须保底 joined=true 防出口死锁）。
-        if (wr.key === "s1-crossroad" || wr.key === "s3-archway" || wr.key === "escort1" || wr.key === "escort2"
+        if (wr.key === "s1-crossroad" || wr.key === "s3-archway" || wr.key === "north_road"
+            || wr.key === "escort1" || wr.key === "escort2"
             || wr.key === "escort3" || wr.key === "escort4" || wr.key === "escort5") {
             this.run.joined = true;
         } else if (wr.companion !== undefined && wr.companion.followAfter !== undefined) {
@@ -1895,11 +1955,11 @@ export class Play {
             } else {
                 st.variant = 0;
             }
-            // 第三段安全工台先让玩家改制装备，关闭工台（或越过工台区）后再按新武器加权抽本领；
-            // 其余护送段进房即抽 3 选 1。
-            if (wr.key === "escort3") {
-                if (st.room !== "escort3") {
-                    st.room = "escort3";
+            // 第三段安全工台/北山道避风棚先让玩家改制装备，关闭工台（或越过工台区）后再按新武器加权抽 1 次本领；
+            // 其余旧护送段进房即抽 3 选 1。
+            if (wr.key === "escort3" || wr.key === "north_road") {
+                if (st.room !== wr.key) {
+                    st.room = wr.key;
                     st.deferred = true;
                     st.offers = [];
                 }
@@ -1950,11 +2010,166 @@ export class Play {
         }
     }
 
+    /** 第一幕无缝夜城初始化拾取物、可交互门闩/窗板与红布板车状态。 */
+    private setupCityNightProps(): void {
+        const wr = this.room;
+        this.pickups = wr.pickups === undefined ? [] : wr.pickups.slice();
+        let i = 0;
+        for (i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.id === undefined) {
+                continue;
+            }
+            if (this.run.c1Latch && (b.id === "c1_door" || b.id === "c1_latch")) {
+                b.broken = true;
+                continue;
+            }
+            if (this.run.c2Latch && (b.id === "c2_gate_door" || b.id === "c2_latch")) {
+                b.broken = true;
+                continue;
+            }
+            const st = this.run.props[b.id];
+            if (st !== undefined) {
+                b.broken = st.broken;
+                b.breakable = b.breakable === undefined ? undefined : { ...b.breakable, hp: st.hp };
+                b.hidden = b.hidden === true && st.revealed !== true;
+                if (b.hidden) {
+                    b.broken = true;
+                }
+            } else if (b.hidden === true) {
+                b.broken = true;
+            }
+        }
+        if (wr.cart.bodyW > 0) {
+            this.cartAxle = wr.cart.startX;
+            if (this.run.props["c2_cart"] !== undefined && this.run.props["c2_cart"].broken) {
+                this.cartAxle = wr.cart.endX;
+                this.cartDocked = true;
+            }
+        }
+    }
+
+    /** 章节选关直达第一幕无缝夜城的指定区域（0=周家后屋, 1=集市布行, 2=牌楼候检院军粮棚, 3=北城门守点）。 */
+    applyCityNightZone(zoneIdx: number): void {
+        if (this.room.key !== "city_night") {
+            return;
+        }
+        this.cityZone = Math.max(0, Math.min(3, zoneIdx));
+        this.childMode = false;
+        this.player.w = SOLDIER_W;
+        this.player.h = SOLDIER_H;
+        this.partner.alive = true;
+        this.partner.crouch = false;
+        this.partner.h = CHILD_H;
+        if (this.cityZone === 0) {
+            this.phase = "prologue-wait";
+            this.placeActorSafely(this.player, 260, 0, 0);
+            this.placeActorSafely(this.partner, 300, 0, 0);
+            this.partner.crouch = true;
+            this.partner.h = CHILD_CROUCH_H;
+        } else if (this.cityZone === 1) {
+            this.phase = "city-explore";
+            this.run.joined = true;
+            this.checkpoint = 980;
+            this.placeActorSafely(this.player, 990, 0, 0);
+            this.placeActorSafely(this.partner, 945, 0, 0);
+        } else if (this.cityZone === 2) {
+            this.phase = "city-explore";
+            this.run.joined = true;
+            this.checkpoint = 2780;
+            this.placeActorSafely(this.player, 2790, 0, 0);
+            this.placeActorSafely(this.partner, 2745, 0, 0);
+            // 跳过集市段敌兵，避免身后跨区追枪
+            let i = 0;
+            for (i = 0; i < this.enemies.length; i++) {
+                if (this.enemies[i].x < 2600) {
+                    this.enemies[i].alive = false;
+                }
+            }
+        } else {
+            this.phase = "gate-idle";
+            this.run.joined = true;
+            this.run.c1Latch = true;
+            this.run.c2Latch = true;
+            this.cartDocked = true;
+            if (this.room.cart !== undefined) {
+                this.cartAxle = this.room.cart.endX;
+            }
+            this.checkpoint = 5560;
+            this.enemies = [];
+            let bi = 0;
+            for (bi = 0; bi < this.boxes.length; bi++) {
+                const bid = this.boxes[bi].id;
+                if (bid === "c1_door" || bid === "c1_latch" || bid === "c2_gate_door" || bid === "c2_latch") {
+                    this.boxes[bi].broken = true;
+                }
+            }
+            this.placeActorSafely(this.player, 5580, 0, 0);
+            this.placeActorSafely(this.partner, 5660, 0, 0);
+        }
+        this.cam.x = this.player.x;
+        this.cam.y = this.player.y + CAM_LOOK_UP;
+    }
+
+    /** 章节选关直达第二幕连续北山道的指定段（0=城外残坊, 1=山腰避风棚与工台, 2=危崖破晓赴北塔）。 */
+    applyNorthRoadZone(zoneIdx: number): void {
+        if (this.room.key !== "north_road") {
+            return;
+        }
+        const z = Math.max(0, Math.min(2, zoneIdx));
+        this.run.joined = true;
+        this.run.story.route = "soldier";
+        this.storyRoute = "soldier";
+        this.storySettled = true;
+        if (z === 0) {
+            this.northCarryDone = false;
+            this.northBenchRestDone = false;
+            this.carryOn = false;
+            this.run.story.carry = false;
+            this.placeActorSafely(this.player, 80, 0, 0);
+            this.placeActorSafely(this.partner, 130, 0, 0);
+        } else if (z === 1) {
+            this.northCarryDone = true;
+            this.northBenchRestDone = true;
+            this.carryOn = false;
+            this.run.story.carry = false;
+            this.checkpoint = 2480;
+            // 选章直达工棚时若材料不足，补足一组基础试制材料方便体验改制火铳
+            if (this.run.inventory.wood < 2) this.run.inventory.wood = 2;
+            if (this.run.inventory.bell < 2) this.run.inventory.bell = 2;
+            this.placeActorSafely(this.player, 2480, 0, 0);
+            this.placeActorSafely(this.partner, 2515, 0, 14);
+            let i = 0;
+            for (i = 0; i < this.enemies.length; i++) {
+                if (this.enemies[i].x < 2200) {
+                    this.enemies[i].alive = false;
+                }
+            }
+        } else {
+            this.northCarryDone = true;
+            this.northBenchRestDone = true;
+            this.carryOn = true;
+            this.run.story.carry = true;
+            this.checkpoint = 3420;
+            this.placeActorSafely(this.player, 3440, 0, 0);
+            this.carryPose();
+            let i = 0;
+            for (i = 0; i < this.enemies.length; i++) {
+                if (this.enemies[i].x < 3400 && this.enemies[i].kind !== "target") {
+                    this.enemies[i].alive = false;
+                }
+            }
+        }
+        this.cam.x = this.player.x;
+        this.cam.y = this.player.y + CAM_LOOK_UP;
+    }
+
     private buildEnemies(): void {
         this.enemies = [];
-        if (this.isCampaign) {
+        if (this.isCampaign || this.room.key === "city_night") {
             const variants = ESCORT_VARIANTS[this.room.key];
             const useVariant = this.isEscortRoom()
+                && this.room.key !== "north_road"
                 && this.run.story.route === "soldier"
                 && this.run.source !== "debug"
                 && variants !== undefined
@@ -2325,11 +2540,14 @@ export class Play {
             if (!this.carryOn) {
                 this.stepCampaignPartner(dt);
             }
+        } else if (this.isCityExplore()) {
+            this.stepCityNight(dt, input);
+            this.stepCampaignPartner(dt);
         }
         // 敌兵先于剧情结算：守点最后一拍的开火不能被「进入送别」吞掉。
-        // campaign 房也走 stepEnemies：内部再分流到护送敌兵，城门/街道的旧敌兵不进这段。
+        // campaign 房与 city_night 探索段走 stepCampaignEnemies；城门守点走 gate 敌兵。
         this.stepEnemies(dt, input);
-        if (!this.isCampaign) {
+        if (!this.isCampaign && !this.isCityExplore()) {
             this.stepStory(dt, input);
             this.stepEscort(dt, input);
             this.stepVillage(dt, input);
@@ -2741,12 +2959,21 @@ export class Play {
         }
     }
 
-    /** 城门待就位期间软拦住门洞（x <= ox + 820），防止玩家跟着小满走进门洞错过绞盘。 */
+    /** 城门待就位期间软拦住门洞（x <= doorX - 40），防止玩家跟着小满走进门洞错过绞盘；周家后屋递物前拦住屋门（x <= 615）。 */
     private clampGateIdleBarrier(a: Actor): void {
-        if (this.room.key !== "gate" || this.phase !== "gate-idle") {
+        if (this.room.key === "city_night" && this.phase.indexOf("prologue-") === 0 && this.phase !== "prologue-follow") {
+            const houseLimit = this.ox + 615;
+            if (a.x > houseLimit) {
+                a.x = houseLimit;
+                a.vx = Math.min(0, a.vx);
+            }
             return;
         }
-        const limitX = this.ox + 820;
+        const g = this.room.story?.gate;
+        if (g === undefined || this.phase !== "gate-idle") {
+            return;
+        }
+        const limitX = g.doorX - 40;
         if (a.x > limitX) {
             a.x = limitX;
             a.vx = Math.min(0, a.vx);
@@ -2919,11 +3146,11 @@ export class Play {
         if (this.room.key === "gatepath") {
             return true;
         }
-        if (this.room.key === "prologue") {
-            return this.phase === "prologue-follow";
+        if (this.room.key === "prologue" || this.room.key === "city_night") {
+            return this.phase === "prologue-follow" || this.phase === "city-explore";
         }
         if (this.room.key === "escort1" || this.room.key === "escort2" || this.room.key === "escort3"
-            || this.room.key === "escort4" || this.room.key === "escort5") {
+            || this.room.key === "escort4" || this.room.key === "escort5" || this.room.key === "north_road") {
             return true;
         }
         return this.room.key === "street";
@@ -2934,14 +3161,11 @@ export class Play {
         if (this.caughtT > 0) {
             return true;
         }
-        if (this.room.key === "prologue"
-            && (this.phase === "prologue-wake" || this.phase === "prologue-shadow" || this.phase === "prologue-hide")) {
+        if (this.isPrologueLike()
+            && (this.phase === "prologue-wake" || this.phase === "prologue-shadow" || this.phase === "prologue-hide" || this.phase === "prologue-give")) {
             return true;
         }
-        if (this.room.key === "prologue" && this.phase === "prologue-give") {
-            return true;
-        }
-        if (this.room.key === "gate" && (this.phase === "gate-farewell" || this.phase === "gate-count" || this.phase === "gate-wait" || this.phase === "gate-hand")) {
+        if (this.isGateLike() && (this.phase === "gate-farewell" || this.phase === "gate-count" || this.phase === "gate-wait" || this.phase === "gate-hand")) {
             return true;
         }
         if (this.room.key === "tower" && (this.phase === "tower-knock" || this.phase === "tower-given")) {
@@ -3020,6 +3244,14 @@ export class Play {
 
     /** 剧情段分派。 */
     private stepStory(dt: number, input: Input): void {
+        if (this.room.key === "city_night") {
+            if (this.phase.indexOf("gate-") === 0) {
+                this.stepGate(dt, input);
+            } else {
+                this.stepPrologue(dt, input);
+            }
+            return;
+        }
         if (this.room.key === "prologue") {
             this.stepPrologue(dt, input);
         } else if (this.room.key === "street") {
@@ -3219,11 +3451,136 @@ export class Play {
             }
             return;
         }
-        // 跟随段：两人一起到门口（正式/选章直入 S1 十字街，消除双重街道；调试模式保留 street 兼容旧单房验证）。
+        // 跟随段：两人一起走出周家屋门
+        if (this.room.key === "city_night") {
+            if (this.player.x >= this.ox + 660) {
+                this.phase = "city-explore";
+                this.phaseTick = 0;
+                this.run.joined = true;
+                this.hp = this.maxHp;
+                this.checkpoint = 660;
+                this.sessionDirty = true;
+                this.emit("storyBeat", { beat: "city_out", x: this.player.x, room: "city_night" });
+            }
+            return;
+        }
         if (this.player.x >= this.ox + 660 && child.x >= this.ox + 620) {
             const next = this.run.source === "debug" ? "street" : "s1-crossroad";
             this.requestRoom(next, "序章跟到门口");
             this.flashSet(next === "s1-crossroad" ? "进十字街" : "进街道", 1.2);
+        }
+    }
+
+    /** 第一幕无缝夜城探索段（后院 → 城西集市与布行 → 石牌楼与候检院 → 军粮棚 → 无缝踏入北城门广场）。 */
+    private stepCityNight(dt: number, input: Input): void {
+        const p = this.player;
+        if (this.reloadT > 0) {
+            this.reloadT -= 1;
+        }
+        if (this.bracedShield !== undefined) {
+            this.bracedShield.x = p.x + p.facing * 26;
+            this.bracedShield.y = p.y;
+            const shBox = this.boxes.find((b) => b.id === "braced_shield");
+            if (shBox !== undefined) {
+                shBox.x0 = this.bracedShield.x - 15;
+                shBox.x1 = this.bracedShield.x + 15;
+                shBox.y0 = this.bracedShield.y;
+                shBox.y1 = this.bracedShield.y + this.bracedShield.h;
+            }
+        }
+        // 自动拾取路边物资
+        let i = 0;
+        for (i = 0; i < this.pickups.length; i++) {
+            const pk = this.pickups[i];
+            if (this.run.taken[pk.id] === true) {
+                continue;
+            }
+            const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 10, max: (pk.depth ?? 0) + 10 }, 10);
+            const dy = Math.abs((pk.y + (pk.depth ?? 0)) - (p.y + p.depth));
+            if (Math.abs(pk.x - p.x) >= 44 || dy >= 60 || !sameDepth) {
+                continue;
+            }
+            if (this.addItem(pk.kind)) {
+                this.run.taken[pk.id] = true;
+                this.flashSet("拾取 " + pk.label, 1.0);
+                this.emit("pickup", { kind: pk.kind, x: pk.x, y: pk.y, label: pk.label });
+            }
+        }
+        // 小满受惊安抚
+        this.calmConsumed = false;
+        if (this.partner.alive && this.run.joined
+            && (this.escort.fear > 0 || this.escort.state === "frozen" || this.escort.state === "calming")) {
+            const dist = inReachDepth(p.depth, this.partner.depth) ? Math.abs(p.x - this.partner.x) : 1e9;
+            const hadK1 = this.escort.knock1;
+            const hadK2 = this.escort.knock2;
+            this.calmConsumed = this.escort.update(input, p.x, p.facing, this.partner.x, dist);
+            if (!hadK1 && this.escort.knock1) {
+                this.emit("knock", { count: 1, x: this.partner.x, room: this.room.key });
+            }
+            if (!hadK2 && this.escort.knock2) {
+                this.emit("knock", { count: 2, x: this.partner.x, room: this.room.key });
+            }
+            this.partner.crouch = this.escort.crouchPose;
+            this.partner.h = this.partner.crouch ? CHILD_CROUCH_H : CHILD_H;
+        }
+        // 机关与红布板车交互
+        const cartOwnsInteract = this.room.cart.bodyW > 0 && !this.cartDocked && (this.gripping || this.cartHandleInReach());
+        if (!this.calmConsumed && !this.stepCraft(input) && input.interact.pressed && !cartOwnsInteract) {
+            const b = this.nearbyCampaignMechanism();
+            if (b !== undefined) {
+                this.useInteract(b);
+            } else {
+                this.useTacticalItem();
+            }
+        }
+        this.stepCampaignCart(dt, input);
+
+        // 动态分区记录与平滑检查点（零黑屏）
+        const prevZone = this.cityZone;
+        if (p.x >= 5340) {
+            this.cityZone = 3;
+        } else if (p.x >= 2740) {
+            this.cityZone = 2;
+        } else if (p.x >= 940) {
+            this.cityZone = 1;
+        } else {
+            this.cityZone = 0;
+        }
+        if (this.cityZone !== prevZone) {
+            if (this.cityZone === 1 && this.checkpoint < 980) {
+                this.checkpoint = 980;
+                this.sessionDirty = true;
+            } else if (this.cityZone === 2 && this.checkpoint < 2780) {
+                this.checkpoint = 2780;
+                this.sessionDirty = true;
+            } else if (this.cityZone === 3 && this.checkpoint < 5520) {
+                this.checkpoint = 5520;
+                this.sessionDirty = true;
+            }
+        }
+        if (p.x >= 3940 && this.checkpoint < 3940) {
+            this.checkpoint = 3940;
+            this.sessionDirty = true;
+        }
+
+        // 踏入北城门广场（x >= 5540）：无缝转入北城门 45 秒守点前奏（gate-idle），清空城内残余敌兵并补满状态
+        if (p.x >= 5540) {
+            this.phase = "gate-idle";
+            this.phaseTick = 0;
+            this.gateTick = 0;
+            this.gateSpawned = 0;
+            this.enemies = [];
+            this.hp = this.maxHp;
+            this.checkpoint = 5540;
+            this.sessionDirty = true;
+            this.escort.fear = 0;
+            this.escort.state = "follow";
+            this.partner.crouch = false;
+            this.partner.h = CHILD_H;
+            if (this.partner.x < 5460) {
+                this.placeActorSafely(this.partner, 5490, 0, 0);
+            }
+            this.emit("storyBeat", { beat: "enter_gate_square", x: p.x, room: "city_night" });
         }
     }
 
@@ -3240,8 +3597,10 @@ export class Play {
 
     private spawnGateWave(): Enemy {
         const idx = this.gateSpawned++;
+        const g = this.room.story?.gate;
+        const baseSpawnX = g !== undefined ? (g.doorX - 240) : (this.ox + 620);
         const enemy: Enemy = {
-            x: this.ox + 620 + idx * 62, y: 0, w: 26, h: 84,
+            x: baseSpawnX + idx * 62, y: 0, w: 26, h: 84,
             alive: true, hitT: 0, warnT: 0, fireCd: 90 + idx * 45,
         };
         this.enemies.push(enemy);
@@ -3315,7 +3674,9 @@ export class Play {
             const atWait = this.isGatePartnerReady();
             const snapWinchIfNeeded = (): void => {
                 if (!inReachDepth(p.depth) || p.y >= 20) {
-                    const snapX = (p.x + p.w / 2 > this.ox + 40 && p.x - p.w / 2 < this.ox + 100) ? g.winchX : p.x;
+                    const winchLeft = g.winchX - 78;
+                    const winchRight = g.winchX - 18;
+                    const snapX = (p.x + p.w / 2 > winchLeft && p.x - p.w / 2 < winchRight) ? g.winchX : p.x;
                     this.placeActorSafely(p, snapX, 0, 0);
                 }
             };
@@ -3485,7 +3846,8 @@ export class Play {
                 this.flashSet("袖口先入画 · 她抓住了", 1.8);
             } else if (this.phaseTick >= 90 && this.wantRoom === "") {
                 this.emit("storyExit", { route: "soldier", via: "hand", handTicks: this.handTicks, hp: this.hp, maxHp: this.maxHp });
-                this.requestRoom("gatepath", "牵手同行");
+                const nextMale = this.room.key === "city_night" ? "north_road" : "gatepath";
+                this.requestRoom(nextMale, "牵手同行");
             }
             return;
         }
@@ -3550,11 +3912,15 @@ export class Play {
         s.craftedWeapon = this.run.story.craftedWeapon;
         s.equippedWeapon = this.equippedWeapon;
         s.ending = this.run.story.ending;
-        if (this.room.key === "gate" || this.room.key === "gatepath") {
-            s.phase = this.phase;
-            s.phaseTick = this.phaseTick;
+        if (this.room.key === "gate" || this.room.key === "gatepath" || this.room.key === "city_night") {
+            if (this.room.key !== "city_night"
+                || this.phase === "prologue-wait" || this.phase === "prologue-give" || this.phase === "prologue-follow"
+                || this.phase === "city-explore" || this.phase.indexOf("gate-") === 0) {
+                s.phase = this.phase;
+                s.phaseTick = this.phaseTick;
+            }
         }
-        if (this.room.key === "gate") {
+        if (this.isGateLike()) {
             s.countTick = this.countTick;
             s.handTicks = this.handTicks;
         }
@@ -4366,7 +4732,7 @@ export class Play {
     /** 当前是否可以长按交互将废木料削成木楔。 */
     canCraftWedgeFromScrap(): boolean {
         const inv = this.run.inventory;
-        return !this.childMode && this.isCampaign && this.player.alive
+        return !this.childMode && (this.isCampaign || this.isCityExplore()) && this.player.alive
             && inv.scrap > 0 && inv.wedge < CONSUMABLE_CAP
             && !this.gripping && this.nearbyCampaignMechanism() === undefined;
     }
@@ -4377,7 +4743,7 @@ export class Play {
         label: string;
         count: number;
     } | undefined {
-        if (!this.isCampaign || this.childMode || !this.player.alive || this.paused || this.craftBench.active) {
+        if ((!this.isCampaign && !this.isCityExplore()) || this.childMode || !this.player.alive || this.paused || this.craftBench.active) {
             return undefined;
         }
         const inv = this.run.inventory;
@@ -4397,6 +4763,7 @@ export class Play {
         }
         const canBraceHere = (this.room.key === "c2-granary"
             && this.player.x >= this.room.minX + 960 && this.player.x <= this.room.minX + 1320)
+            || (this.isCityExplore() && this.player.x >= 4400 && this.player.x <= 5040)
             || this.isEscortRoom();
         if (inv.shield > 0 && this.bracedShield === undefined && canBraceHere) {
             return { kind: "shield", label: "架盾", count: inv.shield };
@@ -4550,7 +4917,7 @@ export class Play {
 
     /** 本拍能按 E 的机关；没有就返回 undefined。 */
     nearbyCampaignMechanism(): Box | undefined {
-        if (!this.isCampaign || this.paused || !this.player.alive || this.reloadOpen || this.craftBench.active) return undefined;
+        if ((!this.isCampaign && !this.isCityExplore()) || this.paused || !this.player.alive || this.reloadOpen || this.craftBench.active) return undefined;
         const p = this.player;
         let best: Box | undefined = undefined;
         let bestD = 1e9;
@@ -4599,8 +4966,44 @@ export class Play {
             this.flashSet(this.run.joined ? "转布行线 · 小满同行" : "转布行线 · 放下窗板让小满汇合", 1.5);
             this.log("转布行线");
         }
-        // 第三段安全工台：靠近工台（含整张 560..680 台面与两侧接近日）按 E 开面板，不穿透到普通机关提示。
-        // 若玩家未开工台即越过工台区（x >= 940），也兜底触发第三段本领抽卡。
+        // 第三段安全工台 / 第二幕北山道避风棚：高石阶自动背起 → 山腰避风棚放下歇脚交心 → 工台改制 → 离棚再背起并抽 1 次专长。
+        if (wr.key === "north_road") {
+            if (!this.northCarryDone && !this.carryOn && p.x >= wr.minX + 760) {
+                this.northCarryDone = true;
+                this.carryOn = true;
+                this.run.story.carry = true;
+                this.carryPose();
+                this.checkpoint = 760;
+                this.captureCheckpoint(760);
+                this.flashSet("背起小满 · 沿北山道突围", 1.8);
+                this.emit("carryStart", { x: p.x, tied: this.tied, route: this.storyRoute, ticks: this.ticks });
+            }
+            if (!this.northBenchRestDone && p.x >= wr.minX + 2460) {
+                this.northBenchRestDone = true;
+                this.carryOn = false;
+                this.run.story.carry = false;
+                this.placeActorSafely(this.partner, 2508, 0, 14);
+                this.checkpoint = 2480;
+                this.captureCheckpoint(2480);
+                this.flashSet("山腰避风棚 · 放下小满歇口气", 1.8);
+                this.startStoryDialog("north_bench_rest", INTERACTIVE_STORY_SEQUENCES.north_bench_rest);
+            }
+            if (input.interact.pressed && this.inCraftBenchReach()) {
+                this.openCraftBench();
+                return;
+            }
+            if (this.northBenchRestDone && !this.carryOn && p.x >= wr.minX + 3080) {
+                this.carryOn = true;
+                this.run.story.carry = true;
+                this.carryPose();
+                this.checkpoint = 3140;
+                this.captureCheckpoint(3140);
+                this.flashSet("重新背起小满 · 破晓赴北塔", 1.6);
+                if (this.storyRoute === "soldier" && this.run.story.talents?.deferred === true) {
+                    this.triggerDeferredEscort3Draft();
+                }
+            }
+        }
         if (wr.key === "escort3") {
             if (input.interact.pressed && this.inCraftBenchReach()) {
                 this.openCraftBench();
@@ -4730,14 +5133,15 @@ export class Play {
             return;
         }
         if (kind === "raise_latch") {
-            if (wr.key === "c2-granary" && !this.cartDocked) {
-                this.flashSet("车轮还没入窝 · 先把车推到底", 1.0);
+            const isGranaryLatch = wr.key === "c2-granary" || (wr.key === "city_night" && b.id === "c2_latch");
+            if (isGranaryLatch && !this.cartDocked) {
+                this.flashSet("车轮还没入窝 · 先把红布板车推到底", 1.2);
                 return;
             }
             b.broken = true;
             this.objectiveDone = true;
-            // 两道门闩分开记：C1 抬闩恢复同行，C2 连杆只在车轮入窝后成立。
-            if (wr.key === "c1-yard") {
+            // 两道门闩分开记：C1 抬闩开军粮棚侧门，C2 连杆在车轮入窝后开粮棚后栅门。
+            if (wr.key === "c1-yard" || (wr.key === "city_night" && b.id === "c1_latch")) {
                 this.run.c1Latch = true;
                 this.run.joined = true;
                 for (const door of this.boxes) {
@@ -4749,6 +5153,12 @@ export class Play {
             } else {
                 this.run.c2Latch = true;
                 this.run.joined = true;
+                for (const door of this.boxes) {
+                    if (door.id === "c2_gate_door") {
+                        door.broken = true;
+                    }
+                }
+                this.run.props["c2_gate_door"] = { broken: true, hp: 0, wedge: false };
             }
             this.run.props[b.id ?? "latch"] = { broken: true, hp: 0, wedge: false };
             this.emit("objectiveDone", { goal: "raise_latch", room: wr.key });
@@ -4768,8 +5178,9 @@ export class Play {
         const p = this.player;
         const handleX = this.cartAxle + c.handleOffset;
         if (!this.gripping) {
+            const cartBlocked = wr.key === "city_night" ? (this.run.c2Latch === true) : this.objectiveDone;
             if (input.interact.pressed && !this.cartDocked && Math.abs(p.x - handleX) <= CART_REACH
-                && Math.abs(p.y - c.baseY) <= 40 && inReachDepth(p.depth, c.depth ?? 0) && !this.objectiveDone) {
+                && Math.abs(p.y - c.baseY) <= 40 && inReachDepth(p.depth, c.depth ?? 0) && !cartBlocked) {
                 this.gripping = true;
                 this.flashSet("握住车柄 · 往右推车", 1.0);
             }
@@ -4865,8 +5276,9 @@ export class Play {
             this.run.story.segments[wr.key] = true;
             this.emit("segmentDone", { room: wr.key, act: c.act, next: c.next ?? "", ticks: this.ticks });
         }
-        // 第五段出口就是全程走完；塔门由房间数据接上。
-        if (wr.key === "escort5") {
+        // 第五段出口 / 北山道终点就是全程走完；塔门由房间数据接上。
+        if (wr.key === "escort5" || wr.key === "north_road") {
+            this.run.story.segments["escort5"] = true;
             this.escortDone = true;
             this.run.story.escortDone = true;
         }
@@ -5294,6 +5706,40 @@ export class Play {
     }
 
     private campaignFailed(): void {
+        // 第一幕无缝夜城探索段与第二幕连续北山道：倒地回当前最近区域检查点，绝不把玩家打回开头
+        if (this.room.key === "city_night" || this.room.key === "north_road") {
+            const p = this.player;
+            const respawnX = this.room.key === "city_night"
+                ? (this.checkpoint >= 3900 ? 3940 : (this.checkpoint >= 2760 ? 2780 : 980))
+                : (this.checkpoint >= 3080 ? 3140 : (this.checkpoint >= 2460 ? 2480 : 90));
+            this.hp = this.maxHp;
+            this.invulnT = INVULN_RESPAWN_TICKS;
+            this.reloadT = 0;
+            this.closeReloadPuzzle();
+            this.gripping = false;
+            this.flashSet("重整旗鼓 · 回到本区起势点", 1.8);
+            this.placeActorSafely(p, respawnX, 0, 0);
+            if (!this.carryOn && this.partner.alive) {
+                this.placeActorSafely(this.partner, Math.max(this.room.minX + 30, respawnX - 46), 0, 0);
+            } else if (this.carryOn) {
+                this.carryPose();
+            }
+            this.cam.x = p.x;
+            let ei = 0;
+            for (ei = 0; ei < this.enemies.length; ei++) {
+                const e = this.enemies[ei];
+                if (!e.alive || e.x < respawnX - 120) {
+                    continue;
+                }
+                e.x = e.homeX === undefined ? e.x : e.homeX;
+                e.warnT = 0;
+                e.fireCd = 45;
+                e.swingT = 0;
+                e.awake = false;
+            }
+            this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp });
+            return;
+        }
         // 正式男主线五段护送：战斗死亡回男主入口（首场 escort1）并推进轮次派生新种子。
         // 挂载高清前端时先展示宋明水墨「折戟重整」小结页，再由玩家确认重开或回标题；
         // 独立无头测试（useEscortDeathSummary === false）立即执行重置并置 wantRoom = "escort1"。
@@ -5381,9 +5827,9 @@ export class Play {
         this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp });
     }
 
-    /** 当前房是否是男主五段护送的一段。 */
+    /** 当前房是否是男主护送段（含新版连续北山道 north_road 与旧五段 escort1–5）。 */
     isEscortRoom(): boolean {
-        return this.room.key.indexOf("escort") === 0;
+        return this.room.key === "north_road" || this.room.key.indexOf("escort") === 0;
     }
 
     /** 阵亡时已结算新轮次，小结确认后只切回第一段。 */
@@ -5499,13 +5945,13 @@ export class Play {
         if (this.coveredFlash > 0) {
             this.coveredFlash -= dt;
         }
-        if (this.isCampaign) {
+        if (this.isCampaign || this.isCityExplore()) {
             this.stepCampaignEnemies(dt, input);
             return;
         }
         // 只有城门守点期间与演练关第 2 节的演练火器手会开火；街道、检查站与木靶保持纯靶子。
         const tutorialGunnerActive = this.room.key === "tutorial" && !this.childMode && this.player.x >= 350 && this.player.x <= 780;
-        if ((this.room.key !== "gate" || this.phase !== "gate-hold") && !tutorialGunnerActive) {
+        if ((!this.isGateLike() || this.phase !== "gate-hold") && !tutorialGunnerActive) {
             return;
         }
         for (i = 0; i < this.enemies.length; i++) {
@@ -6167,7 +6613,7 @@ export class Play {
     }
 
     private shoot(a: Actor): void {
-        if (this.isCampaign && this.reloadT > 0) {
+        if ((this.isCampaign || this.isCityExplore()) && this.reloadT > 0) {
             this.flashSet("装填中 · 等枪机复位", 0.35);
             return;
         }
@@ -6269,7 +6715,7 @@ export class Play {
         } else {
             this.flashSet("打空", 0.35);
         }
-        if (this.isCampaign) {
+        if (this.isCampaign || this.isCityExplore()) {
             this.beginReload();
         }
         this.emit("shotResolved", {
@@ -6303,8 +6749,9 @@ export class Play {
 
     /** 把一次开火派发成危险事件；是否真的吓到她由 childExposed 判。 */
     private applyFireDanger(shotX: number): void {
-        const isStorySc = this.isCampaign && this.run.joined
-            && (this.room.campaign?.chapter === "S" || this.room.campaign?.chapter === "C");
+        const isStorySc = (this.isCampaign && this.run.joined
+            && (this.room.campaign?.chapter === "S" || this.room.campaign?.chapter === "C"))
+            || (this.isCityExplore() && this.run.joined);
         if ((this.room.key !== "checkpoint" && !isStorySc) || !this.partner.alive) {
             return;
         }
@@ -6418,7 +6865,7 @@ export class Play {
 
     /** 命中敌人后的掉落：盾完整掉残盾，破障手掉木楔，火器手掉弹包。 */
     private dropFor(e: Enemy): void {
-        if (!this.isCampaign || e.drop === undefined || e.drop === "none") {
+        if ((!this.isCampaign && !this.isCityExplore()) || e.drop === undefined || e.drop === "none") {
             return;
         }
         if (e.drop === "shield" && (e.shieldHp ?? 0) <= 0) {

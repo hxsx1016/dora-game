@@ -229,10 +229,10 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
     }
 
     // 纯过场定格阶段不显示顶部目标卡与信标（保留画面纯净）
-    if (key === "prologue" && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-hide" || p.phase === "prologue-give")) {
+    if ((key === "prologue" || key === "city_night") && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-hide" || p.phase === "prologue-give")) {
         return emptyGuide(p);
     }
-    if (key === "gate" && (p.phase === "gate-count" || p.phase === "gate-farewell" || p.phase === "gate-hand")) {
+    if ((key === "gate" || key === "city_night") && (p.phase === "gate-count" || p.phase === "gate-farewell" || p.phase === "gate-hand")) {
         return emptyGuide(p);
     }
     if (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end")) {
@@ -1812,6 +1812,182 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             stepProgress: { current: 4, total: 4 },
             waypoints: [],
         };
+    }
+
+    // ── 16. 第一幕无缝夜城（city_night）：周家后屋 → 集市布行 → 牌楼候检院 → 军粮棚 → 北城门 ──
+    if (key === "city_night") {
+        const px = p.player.x;
+        if (p.phase === "prologue-escape") {
+            return {
+                actorRole: "xiaoman",
+                cue: "危",
+                headline: "快向右奔跑躲进倒柜后方！",
+                urgent: true,
+                waypoints: [{
+                    id: "cn_cab", label: "倒柜躲避", category: "defend",
+                    worldX: p.ox + PROLOGUE_CABINET_LOCAL_X, worldY: 42, depth: 0,
+                    primary: true, urgent: true, groundRingRadius: 18, groundY: 0,
+                    depthAlignTolerance: 0, promptYieldRadius: 40,
+                }],
+            };
+        }
+        if (p.phase === "prologue-wait") {
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌",
+                urgent: false,
+                waypoints: [{
+                    id: "cn_give", label: "倒柜后小满", category: "interact",
+                    worldX: p.partner.x, worldY: p.partner.y + p.partner.h + 24, depth: p.partner.depth,
+                    primary: true, depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 56,
+                }],
+            };
+        }
+        if (p.phase === "prologue-follow") {
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "带小满走出周家屋门，经后院往城西集市",
+                urgent: false,
+                waypoints: [{
+                    id: "cn_house_door", label: "周家屋门", category: "move",
+                    worldX: 650, worldY: 74, depth: 0, primary: true,
+                    depthAlignTolerance: 0, promptYieldRadius: 68,
+                }],
+            };
+        }
+        if (p.phase === "city-explore") {
+            // 找前方最近存活敌兵（同区 460u 内）
+            let nearEnemyX = -1;
+            let nearEnemyD = 1e9;
+            let ei = 0;
+            for (ei = 0; ei < p.enemies.length; ei++) {
+                const e = p.enemies[ei];
+                if (e.alive && e.x >= px - 140 && e.x <= px + 520) {
+                    const d = Math.abs(e.x - px);
+                    if (d < nearEnemyD) { nearEnemyD = d; nearEnemyX = e.x; }
+                }
+            }
+            if (nearEnemyX >= 0) {
+                return {
+                    actorRole: "zhoushu",
+                    cue: "战",
+                    headline: "贴掩体按 [Shift] 避弹，左键点射清除前方敌兵",
+                    urgent: false,
+                    waypoints: [],
+                };
+            }
+            if (px < 2740) {
+                return { actorRole: "zhoushu", cue: "行", headline: "护小满穿过城西集市与布行，向东赴石牌楼", urgent: false, waypoints: [] };
+            }
+            if (px < 3880 && !p.run.c1Latch) {
+                return {
+                    actorRole: "zhoushu", cue: "锁",
+                    headline: "清完候检院巡卒，走到粮棚侧门前按 [E] 抬起横闩",
+                    urgent: false,
+                    waypoints: [{
+                        id: "cn_c1_latch", label: "粮棚侧门横闩", category: "interact",
+                        worldX: 3746, worldY: 56, depth: 0, primary: true,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                    }],
+                };
+            }
+            if (px < 5340) {
+                if (!p.cartDocked) {
+                    return {
+                        actorRole: "zhoushu", cue: "车",
+                        headline: "握住红布板车车柄 [E]，按 [D] 推入石槽轮窝",
+                        urgent: false,
+                        waypoints: [{
+                            id: "cn_cart", label: "红布板车", category: "interact",
+                            worldX: p.cartAxle + p.room.cart.handleOffset, worldY: 42, depth: 0, primary: true,
+                            depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 64,
+                        }],
+                    };
+                }
+                if (!p.run.c2Latch) {
+                    return {
+                        actorRole: "zhoushu", cue: "锁",
+                        headline: "车轮已入窝 —— 到连杆前按 [E] 抬闩打开北城门通道",
+                        urgent: false,
+                        waypoints: [{
+                            id: "cn_c2_latch", label: "连杆抬闩", category: "interact",
+                            worldX: 5056, worldY: 56, depth: 0, primary: true,
+                            depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                        }],
+                    };
+                }
+            }
+            return { actorRole: "zhoushu", cue: "行", headline: "直行走出军粮棚，进入北城门广场", urgent: false, waypoints: [] };
+        }
+        // 北城门守点段（gate-idle / gate-hold / gate-send / gate-wait / gate-walk）
+        const g = p.room.story?.gate;
+        if (g !== undefined) {
+            if (p.phase === "gate-idle") {
+                return {
+                    actorRole: "zhoushu", cue: "守",
+                    headline: p.isGatePartnerReady() ? "小满已躲进门洞 —— 回到左侧绞盘启动守城门" : "护小满走到右侧城门洞，再回左侧绞盘拉升铁闸",
+                    urgent: true,
+                    waypoints: [{
+                        id: "cn_winch", label: "城门绞盘", category: "defend",
+                        worldX: g.winchX, worldY: 64, depth: 0, primary: true, urgent: true,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 68,
+                    }],
+                };
+            }
+            if (p.phase === "gate-hold") {
+                const remain = Math.max(0, Math.ceil((g.holdTicks - p.gateTick) / 60));
+                return {
+                    actorRole: "zhoushu", cue: "守",
+                    headline: "死守北城门（余 " + remain + " 秒）· 贴街垒按 [Shift] 挡弹，保住体力",
+                    urgent: p.hp * 100 < 80 * Math.max(1, p.maxHp),
+                    waypoints: [],
+                };
+            }
+            if (p.phase === "gate-send") {
+                return {
+                    actorRole: "zhoushu", cue: "送",
+                    headline: "铁闸已起 —— 速到城门洞边按 [E] 送小满出城",
+                    urgent: true,
+                    waypoints: [{
+                        id: "cn_gate_send", label: "送小满出城", category: "interact",
+                        worldX: g.doorX, worldY: 74, depth: 0, primary: true, urgent: true,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 68,
+                    }],
+                };
+            }
+            if (p.phase === "gate-wait") {
+                return { actorRole: "xiaoman", cue: "牵", headline: "门内传来两下轻敲 —— 长按 [E] 牵起哥哥的手", urgent: true, waypoints: [] };
+            }
+            if (p.phase === "gate-walk") {
+                return { actorRole: "xiaoman", cue: "行", headline: "向北走出城门，顺着远方微灯去北塔", urgent: false, waypoints: [] };
+            }
+        }
+    }
+
+    // ── 17. 第二幕男主线连续北山道（north_road）──
+    if (key === "north_road") {
+        const px = p.player.x;
+        if (!p.northCarryDone) {
+            return { actorRole: "zhoushu", cue: "行", headline: "牵小满沿城外残坊向东行至高石阶，背起她上山", urgent: false, waypoints: [] };
+        }
+        if (px >= 2420 && px <= 3060) {
+            if (p.run.story.craftedWeapon === "") {
+                return {
+                    actorRole: "zhoushu", cue: "工",
+                    headline: "在山腰避风棚工台前按 [E] 改制火铳（也可直接继续东行）",
+                    urgent: false,
+                    waypoints: [{
+                        id: "nr_bench", label: "改制工台", category: "interact",
+                        worldX: 2620, worldY: 54, depth: 0, primary: true,
+                        depthAlignTolerance: 0, promptYieldRadius: 72,
+                    }],
+                };
+            }
+            return { actorRole: "zhoushu", cue: "行", headline: "可对草靶试射新铳，或向东离棚背起小满冲刺北塔", urgent: false, waypoints: [] };
+        }
+        return { actorRole: "zhoushu", cue: "行", headline: "背负小满沿北山道突围，直抵远方北塔孤灯", urgent: false, waypoints: [] };
     }
 
     return emptyGuide(p);

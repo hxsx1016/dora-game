@@ -164,7 +164,8 @@ export class Xiaoman3DActor {
         const safeDt = paused ? 0 : Math.min(0.05, dt);
         if (!paused) {
             this.animClock += safeDt;
-            if (p.room.key === "gate" && p.phase === "gate-walk") {
+            const isGate = p.room.key === "gate" || p.room.key === "city_night";
+            if (isGate && p.phase === "gate-walk") {
                 if (this.prevPhase !== "gate-walk") {
                     this.gateWalkTimer = 0;
                 }
@@ -329,7 +330,7 @@ export class Xiaoman3DActor {
         let lightG = 216;
         let lightB = 234;
         let lightInt = inShadowCover ? 0.86 : 0.62;
-        if (p.room.key === "gate") {
+        if (p.room.key === "gate" || p.room.key === "city_night") {
             const m = Math.max(0, Math.min(1, cue?.gate.effectiveMorph ?? 0));
             lightR = Math.round(240 + (196 - 240) * m);
             lightG = Math.round(218 + (212 - 218) * m);
@@ -379,7 +380,7 @@ export class Xiaoman3DActor {
     private computeTargetYaw(p: Play, horizSpeed: number): number {
         const a = p.player;
         // 剧情与特殊交互朝向优先
-        if (p.room.key === "gate") {
+        if (p.room.key === "gate" || p.room.key === "city_night") {
             if (p.phase === "gate-count") {
                 if (p.countTick >= 1080 && p.countTick < 1440) {
                     return -86; // 18s..24s 侧身贴耳向重型木门板倾听
@@ -443,11 +444,11 @@ export class Xiaoman3DActor {
         let loop = true;
         let speed = 1.0;
 
-        if (p.room.key === "gate" && p.phase === "gate-count" && p.countTick >= 738 && p.countTick < 1440) {
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-count" && p.countTick >= 738 && p.countTick < 1440) {
             next = "listen";
             loop = true;
             speed = p.countTick >= 1080 ? 0.85 : 0.72;
-        } else if (p.room.key === "gate" && p.phase === "gate-wait") {
+        } else if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-wait") {
             next = "listen";
             loop = true;
             speed = 0.78;
@@ -490,7 +491,7 @@ export class Xiaoman3DActor {
         } else if (horizSpeed > 8) {
             next = "walk";
             loop = true;
-            const gateEase = (p.room.key === "gate" && p.phase === "gate-walk")
+            const gateEase = ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-walk")
                 ? Math.max(0.62, Math.min(1.0, 0.62 + this.gateWalkTimer * 0.28))
                 : 1.0;
             speed = Math.max(0.62, Math.min(1.18, (horizSpeed / 112) * gateEase));

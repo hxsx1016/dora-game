@@ -524,7 +524,165 @@ export class NarrativeRenderer {
         }
         this.lastEscortCalming = calmingNow;
 
-        // 3. 逐场非阻塞剧情对白（P0：修齐音画时序、移除超长拥堵队列并接齐全部可选发现）
+        // 3. 逐场非阻塞剧情对白（兼容旧八房与无缝第一幕 city_night / 第二幕 north_road）
+        if (key === "city_night") {
+            if (p.phase.indexOf("prologue-") === 0) {
+                if (p.phase === "prologue-wake") {
+                    if (p.introTick < 120) this.triggerOnce("p0_wake_father", ["D30"], true);
+                    else this.triggerOnce("p0_wake_mother", ["D31"], true);
+                } else if (p.phase === "prologue-shadow") {
+                    if (p.introTick < 90) this.triggerOnce("p0_shadow_call", ["D32"], true);
+                    else this.triggerOnce("p0_shadow_raider", ["D33"], true);
+                } else if (p.phase === "prologue-escape") {
+                    this.triggerOnce("p0_shadow_raider", ["D33"]);
+                    this.triggerOnce("p0_escape_cry", ["D34"]);
+                } else if (p.phase === "prologue-hide") {
+                    this.queuedLines = [];
+                    if (this.activeLine !== undefined && this.activeLine.id !== "D34") {
+                        this.setActiveLine(undefined);
+                    } else if (this.activeLine !== undefined && this.activeLineT > 0.65) {
+                        this.activeLineT = 0.65;
+                    }
+                } else if (p.phase === "prologue-wait") {
+                    this.triggerOnce("p1_call", ["D35", "D36"], true);
+                } else if (p.phase === "prologue-give") {
+                    this.triggerOnce("p2_give", ["D01"], true);
+                } else if (p.phase === "prologue-follow") {
+                    if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
+                        this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"], true);
+                    }
+                }
+                return;
+            }
+            if (p.phase === "city-explore") {
+                if (px >= 660 && px < 940) {
+                    this.showZoneWatermark("周家后院 · 院门", "第壹幕 · 出院入市");
+                    this.triggerOnce("cn_out_yard", ["CITY_OUT_01"]);
+                    if (interactPressed && px >= 700 && px <= 800 && Math.abs(p.player.y) < 20) {
+                        this.triggerOnce("p3_well", ["D21", "D22"], true);
+                    }
+                } else if (px >= 940 && px < 2740) {
+                    this.showZoneWatermark("城西集市 · 布行", "第壹幕 · 避战穿城");
+                    if (px >= 1180 && px < 1460) {
+                        this.triggerOnce("cn_s1_standoff", ["D23", "D24"]);
+                    }
+                    let boardOpen = false;
+                    let bi = 0;
+                    for (bi = 0; bi < p.boxes.length; bi++) {
+                        if (p.boxes[bi].id === "s2_board_cover" && !p.boxes[bi].hidden) {
+                            boardOpen = true;
+                            break;
+                        }
+                    }
+                    if (!boardOpen && px >= 1780 && px <= 1980) {
+                        this.triggerOnce("cn_s2_hint", ["D05"]);
+                    }
+                    if (boardOpen && !this.lastS2BoardOpen) {
+                        this.showMuteCaption("boardDrop", 2.0);
+                        this.triggerOnce("cn_s2_drop", ["D42"], true);
+                    }
+                    this.lastS2BoardOpen = boardOpen;
+                    if (px >= 2340) {
+                        this.triggerOnce("cn_s1_after", ["D40", "D41"]);
+                    }
+                    if (boardOpen && interactPressed && px >= 1910 && px <= 2040 && Math.abs(p.player.y) < 20) {
+                        this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true);
+                    }
+                    if (interactPressed && px >= 2360 && px <= 2520 && Math.abs(p.player.y) < 20) {
+                        this.triggerOnce("opt_needlebox", ["OPT_NEEDLEBOX"], true);
+                    }
+                } else if (px >= 2740 && px < 3880) {
+                    this.showZoneWatermark("石牌楼 · 候检院", "第壹幕 · 潜入粮棚");
+                    if (px >= 2960 && px < 3420) {
+                        this.triggerOnce("cn_c1_enter", ["C1A", "C1B"]);
+                    }
+                    const latchRaised = p.run.c1Latch === true;
+                    if (latchRaised && !this.lastC1LatchRaised) {
+                        this.showMuteCaption("latchOpen", 2.0);
+                        this.triggerOnce("cn_c1_latch", ["C1C"], true);
+                    }
+                    this.lastC1LatchRaised = latchRaised;
+                } else if (px >= 3880 && px < 5340) {
+                    this.showZoneWatermark("军粮棚 · 暗道", "第壹幕 · 推车抬闩");
+                    if (!p.cartDocked && px >= 4400) {
+                        this.triggerOnce("cn_c2_groove", ["D07", "D43"]);
+                    }
+                    if (p.cartDocked && !this.lastCartDocked) {
+                        this.showMuteCaption("latchOpen", 2.0);
+                        this.triggerOnce("cn_c2_docked", ["D08"], true);
+                    }
+                    this.lastCartDocked = p.cartDocked;
+                } else {
+                    this.showZoneWatermark("北城门 · 死守突围", "第壹幕终 · 双线分岔");
+                }
+                return;
+            }
+            if (p.phase.indexOf("gate-") === 0) {
+                this.showZoneWatermark("北城门 · 死守突围", "第壹幕终 · 双线分岔");
+                if (p.phase === "gate-idle") {
+                    this.gateHoldCleared = false;
+                    this.triggerOnce("g1_winch", ["D59", "D60"]);
+                } else if (p.phase === "gate-hold") {
+                    if (!this.gateHoldCleared) {
+                        this.gateHoldCleared = true;
+                        this.setActiveLine(undefined);
+                        this.queuedLines = [];
+                    }
+                    if (p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp) {
+                        this.triggerOnce("g2_wound", ["GATE_WOUND", "GATE_WOUND_XM", "GATE_WOUND_ZS"], true);
+                    }
+                } else if (p.phase === "gate-send") {
+                    const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
+                    this.triggerOnce(
+                        "g3_farewell",
+                        gateWounded ? ["D10", "GATE_SEND_CHILD_XM", "GATE_SEND_CHILD_ZS"] : ["D10", "D45"],
+                        true,
+                    );
+                } else if (p.phase === "gate-farewell" || p.phase === "gate-count") {
+                    if (this.activeLine !== undefined) {
+                        this.setActiveLine(undefined);
+                        this.queuedLines = [];
+                    }
+                } else if (p.phase === "gate-wait") {
+                    this.triggerOnce("g4_reunion_call", ["D48", "D49"], true);
+                } else if (p.phase === "gate-hand") {
+                    if (this.activeLine !== undefined) {
+                        this.setActiveLine(undefined);
+                        this.queuedLines = [];
+                    }
+                }
+                return;
+            }
+        }
+
+        if (key === "north_road") {
+            if (px < 1900) {
+                this.showZoneWatermark("城外残坊 · 北山道", "第贰幕 · 背负突围");
+                this.triggerOnce("nr_start", ["G06A", "G06B"]);
+                if (p.carryOn && !this.lastGatepathCarry) {
+                    this.triggerOnce("nr_carry", ["G06C", "D51"], true);
+                }
+                this.lastGatepathCarry = p.carryOn;
+            } else if (px < 3500) {
+                this.showZoneWatermark("山腰避风棚 · 改制工台", "第贰幕 · 歇脚备械");
+                if (px >= 2460 && px <= 2780) {
+                    this.triggerOnce("nr_bench_hint", ["E3A", "E3B"]);
+                }
+                if (events !== undefined && events.benchCrafted) {
+                    const lineId = p.run.story.craftedWeapon === "lantern_gun" ? "E3C_LANTERN" : "E3C";
+                    this.triggerOnce("nr_bench_crafted", [lineId], true);
+                }
+            } else {
+                this.showZoneWatermark("危崖破晓 · 赴北塔", "第贰幕终 · 最后冲刺");
+                if (px >= 3800 && px <= 4300) {
+                    this.triggerOnce("nr_cliff", ["E4A", "E4B"]);
+                } else if (px >= 4800) {
+                    this.triggerOnce("nr_dawn", ["E5A", "E5B"]);
+                }
+            }
+            return;
+        }
+
         if (key === "prologue") {
             if (p.phase === "prologue-wake") {
                 if (p.introTick < 120) {
@@ -908,8 +1066,8 @@ export class NarrativeRenderer {
         }
 
         const wantCinema =
-            (p.room.key === "prologue" && p.phase === "prologue-give")
-            || (p.room.key === "gate" && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
+            ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give")
+            || ((p.room.key === "gate" || p.room.key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || p.reloadOpen
             || ((p.room.key === "tower" || p.room.key === "museum") && p.phase !== "tower-wait");
         const target = wantCinema ? 1 : 0;
@@ -919,9 +1077,9 @@ export class NarrativeRenderer {
         if (p.room.key === "tower" && p.phase !== "tower-wait") {
             this.bannerT = 0;
         }
-        if (p.room.key === "prologue") {
+        if (p.room.key === "prologue" || p.room.key === "city_night") {
             if (this.lastProloguePhase === "prologue-give" && p.phase === "prologue-follow") {
-                // 递针套特写刚收尾时，在右上角轻柔保留 2.8s 手书预览，让玩家边走也能从容看清托孤原字
+                // 递红布袋腰牌特写刚收尾时，在右上角轻柔保留 2.8s 手书预览，让玩家边走也能从容看清托孤原字
                 this.notePeekT = 2.8;
             }
             this.lastProloguePhase = p.phase;
@@ -973,7 +1131,7 @@ export class NarrativeRenderer {
         }
 
         // 2. 城门「数到二十」清雅水墨暗角与龙藏体中文大写计数（真 3D 城门由 GateTransitionPlugin 的极简水墨计数承接，避免叠压）
-        if (!in3D && p.room.key === "gate" && p.phase === "gate-count") {
+        if (!in3D && (p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-count") {
             this.drawGateCountOverlay(uiDraw, uiInkDraw, art, texts, p, w, h);
         }
 
@@ -1038,17 +1196,17 @@ export class NarrativeRenderer {
         }
         const key = p.room.key;
         const allowDialogue =
-            (key === "prologue"
+            ((key === "prologue" || key === "city_night")
                 && (p.phase === "prologue-wake"
                     || p.phase === "prologue-shadow"
                     || p.phase === "prologue-escape"
                     || (p.phase === "prologue-hide" && this.activeLine !== undefined && this.activeLine.id === "D34")
                     || p.phase === "prologue-give"))
-            || (key === "gate" && p.phase === "gate-wait")
+            || ((key === "gate" || key === "city_night") && p.phase === "gate-wait")
             || (key === "tower" && p.phase === "tower-end" && p.storyRoute === "soldier" && p.phaseTick >= 200);
 
         const cx = w * 0.5;
-        const cy = (key === "gate" && p.phase === "gate-wait" ? 78 : 54) + safe.bottom * 0.5;
+        const cy = ((key === "gate" || key === "city_night") && p.phase === "gate-wait" ? 78 : 54) + safe.bottom * 0.5;
 
         if (this.muteCaptionT > 0 && this.muteCaption !== "") {
             const capAlpha = Math.min(1, this.muteCaptionT * 2.5);
@@ -1251,7 +1409,8 @@ export class NarrativeRenderer {
             ? getActiveTarget().adaptHintSentence(guide.headline, inputMode, gamepadLayout)
             : guide.headline;
 
-        const hasGateTopHud = p.room.key === "gate" && (p.phase === "gate-idle" || p.phase === "gate-hold" || p.phase === "gate-wait" || p.phase === "gate-hand");
+        const hasGateTopHud = (p.room.key === "gate" || p.room.key === "city_night")
+            && (p.phase === "gate-idle" || p.phase === "gate-hold" || p.phase === "gate-wait" || p.phase === "gate-hand");
         const hasTalentTopHud = p.getStoryTalentOffers().length > 0 && !p.craftBench.active && !p.reloadOpen;
         if (hasTalentTopHud && !guide.urgent) {
             return;
@@ -1736,7 +1895,7 @@ export class NarrativeRenderer {
             texts.put("xs", this.muteCaption, cx, capY, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.4, 0.94 * capAlpha, 0.08);
         }
 
-        if (p.room.key === "gate" && p.phase === "gate-count") {
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-count") {
             const done = p.countTick >= GATE_COUNT_END;
             this.lastRenderMode = "cinematic";
             drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
@@ -2005,11 +2164,11 @@ export class NarrativeRenderer {
         if (alpha <= 0.02) {
             return;
         }
-        // 右上角克制区域水印（永不遮挡画面中央玩法与顶部指引卡）
+        // 右上角克制区域水印（位于 HUD 暂歇键正下方，永不与右上角章名/暂歇键或中央玩法叠压）
         const titleStr = this.customWatermarkTitle !== "" ? this.customWatermarkTitle : theme.titleZh;
         const subStr = this.customWatermarkSub !== "" ? this.customWatermarkSub : (theme.actCode + " · " + theme.volumeTagZh);
         const rx = w - 26 - safe.right;
-        const ty = h - 76 - safe.top;
+        const ty = h - 114 - safe.top;
         const tw = Math.max(visualTextWidth(titleStr, 20), visualTextWidth(subStr, 14)) + 34;
         const cx = rx - tw * 0.5 + 8;
 

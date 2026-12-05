@@ -23,6 +23,7 @@ import { DualRouteContract } from "Script/watch/fe/contract";
 import { DepthOcclusion } from "Script/watch/fe/occlusion";
 import { FePluginContext, FeRenderPlugin, PartyPose } from "Script/watch/fe/plugins";
 import { StageRenderer } from "Script/watch/fe/renderer/stage";
+import { WorldFacadeRenderer } from "Script/watch/fe/renderer/world_facade";
 import { PropsRenderer } from "Script/watch/fe/renderer/props";
 import { ActorsRenderer } from "Script/watch/fe/renderer/actors";
 import { DioramaLayerHost } from "Script/watch/fe/renderer/diorama_grid";
@@ -57,6 +58,7 @@ import { computeEscortDeathButtons, RoguelikeUiPlugin } from "Script/watch/fe/ui
 
 export class WatchFrontend {
     private occlusion = new DepthOcclusion();
+    private worldFacade = new WorldFacadeRenderer();
     private layerRoot: Node.Type;
     private stageMatte: DrawNode.Type;
     private bgDraw: DrawNode.Type;
@@ -900,12 +902,17 @@ export class WatchFrontend {
             this.xiaoman3d.hide();
             this.cam.projection = undefined;
 
-            // 1. 远景与中景视差舞台（可由插件接管）
+            // 1. 远景与中景视差舞台（无缝 1:1 世界建筑立面优先，其余走插件或旧底图）
             let backdropHandled = false;
-            for (i = 0; i < this.plugins.length; i++) {
-                const pl = this.plugins[i];
-                if (pl.drawBackdrop !== undefined && pl.drawBackdrop(this.bgDraw, this.bgGlow, this.backdropArt, ctx)) {
-                    backdropHandled = true;
+            if (view.visualMode === "pixel" && this.worldFacade.supports(p.room.key)) {
+                backdropHandled = this.worldFacade.drawBackdrop(this.bgDraw, this.bgGlow, this.backdropArt, p, this.cam, this.time);
+            }
+            if (!backdropHandled) {
+                for (i = 0; i < this.plugins.length; i++) {
+                    const pl = this.plugins[i];
+                    if (pl.drawBackdrop !== undefined && pl.drawBackdrop(this.bgDraw, this.bgGlow, this.backdropArt, ctx)) {
+                        backdropHandled = true;
+                    }
                 }
             }
             if (!backdropHandled) {
@@ -978,8 +985,9 @@ export class WatchFrontend {
             // 5. 世界空间特效
             this.vfx.drawWorldVfx(this.fgGlow, this.worldArt, this.cam, p.room.depth !== undefined);
 
-            // 6. 近景压边与暗角 + 屏幕环境粒子/受击红边（低模与现代博物馆自有前景压边，不叠绘像素暗块）
+            // 6. 室内剖面屋顶淡入淡出 + 近景压边与暗角 + 屏幕环境粒子/受击红边
             if (view.visualMode === "pixel") {
+                this.worldFacade.drawInteriorCutaways(this.worldOverlayDraw, this.worldArt, p, this.cam, worldDt);
                 this.stage.drawForegroundFraming(this.worldOverlayDraw, w, h, p, this.cam);
                 this.escortWorld.drawForegroundFraming(this.worldOverlayDraw, this.fgGlow, this.worldArt, p, this.cam, this.time);
                 this.sceneFx.drawForegroundWeather(this.fgGlow, p, this.cam, w, h);
@@ -1129,7 +1137,7 @@ export class WatchFrontend {
                 }
             } else if (cutsceneHandled) {
                 // 序章限时逃柜期间，若开启「游戏辅助」，在红晕之上透出倒柜空间信标与逃生目标卡；关闭则保持零字纯红晕
-                if (p.room.key === "prologue" && p.phase === "prologue-escape" && view.assistHintsEnabled) {
+                if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-escape" && view.assistHintsEnabled) {
                     this.waypoints.draw(
                         safeDt,
                         this.uiDraw,
