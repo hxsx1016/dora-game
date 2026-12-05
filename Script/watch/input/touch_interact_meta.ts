@@ -33,6 +33,9 @@ export function deriveInteractActionMeta(
         return { label: "牵手", subLabel: "长按", urgent: true, progress: prog, available: true };
     }
     if (p.phase === "tower-desk") {
+        if (!p.isNearTowerDesk()) {
+            return { label: "走近桌前", urgent: false, progress: 0, available: false };
+        }
         const prog = Math.max(0, Math.min(1, p.deskHold / 36));
         return { label: "交物", subLabel: "长按", urgent: true, progress: prog, available: true };
     }

@@ -559,16 +559,18 @@ do
 		string.format("before=%s inRing=%s",
 			burrowWp and burrowWp.id or "nil", gInBurrow.waypoints[1] and gInBurrow.waypoints[1].id or "nil"))
 
-	-- 追逐态下验证中段与后段 for_hide 均落在真实草丛隐蔽区并可甩开猎犬
-	pFor.player.x = pFor.ox + 720
+	-- 追逐态下验证中段与后段 for_hide 均落在 FOREST_BUSH_ZONES 真实干岸高草丛内并可甩开猎犬
+	local midZone = rooms.FOREST_BUSH_ZONES[2]
+	local farZone = rooms.FOREST_BUSH_ZONES[3]
+	pFor.player.x = pFor.ox + 780
 	pFor.player.depth = 0
 	pFor.dogState = "chase"
 	local gHideMid = guideMod.resolveObjectiveGuide(pFor, true)
 	local hideMid = gHideMid.waypoints[1]
-	pFor.player.x = pFor.ox + 1180
+	pFor.player.x = pFor.ox + 1140
 	local gHideFar = guideMod.resolveObjectiveGuide(pFor, true)
 	local hideFar = gHideFar.waypoints[1]
-	-- 蹲在中段隐蔽圈圆心，连续更新 90 拍应成功脱战（不再 chase）
+	-- 蹲在中段隐蔽草丛圆心，连续更新 90 拍应激活 inBrushCover 并成功脱战（不再 chase）
 	pFor.player.x = hideMid.worldX
 	pFor.player.y = 0
 	pFor.player.depth = hideMid.depth
@@ -579,13 +581,14 @@ do
 	for _ = 1, 90 do
 		pFor:update(DT, inp)
 	end
+	local shelteredInBrush = pFor.inBrushCover == true
 	inp.crouch.held = false
-	check("6.4 北塔森林 for_hide 指向真实草丛（745/1195）且圈内蹲伏可真实脱战",
-		hideMid ~= nil and hideMid.id == "for_hide" and hideMid.worldX >= 700 and hideMid.worldX <= 790
-		and hideFar ~= nil and hideFar.id == "for_hide" and hideFar.worldX >= 1150 and hideFar.worldX <= 1240
-		and pFor.dogState ~= "chase" and pFor.caughtT == 0,
-		string.format("midX=%.1f farX=%.1f dogState=%s",
-			hideMid and hideMid.worldX or -1, hideFar and hideFar.worldX or -1, tostring(pFor.dogState)))
+	check("6.4 北塔森林 for_hide 指向干岸高草丛真源且圈内蹲伏激活隐蔽并脱战",
+		hideMid ~= nil and hideMid.id == "for_hide" and hideMid.worldX >= midZone.x0 and hideMid.worldX <= midZone.x1
+		and hideFar ~= nil and hideFar.id == "for_hide" and hideFar.worldX >= farZone.x0 and hideFar.worldX <= farZone.x1
+		and shelteredInBrush and pFor.dogState ~= "chase" and pFor.caughtT == 0,
+		string.format("midX=%.1f farX=%.1f inBrush=%s dogState=%s",
+			hideMid and hideMid.worldX or -1, hideFar and hideFar.worldX or -1, tostring(shelteredInBrush), tostring(pFor.dogState)))
 
 	-- 6.5 双人线城外巷路：gp_carry 光环左沿对齐 carryX 且 groundY=48，踩进光环即背起小满切 gp_exit
 	local rGp = runmod.createRun(20261204, "official")

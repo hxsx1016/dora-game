@@ -639,7 +639,7 @@ def build_simple_props():
         "main": {"name": "M_basin_iron", "roughness": 0.34, "metallic": 0.62, "emissive": (0.06, 0.08, 0.10)},
     })
 
-    # ---- door.glb (North Tower heavy timber door hinged at z=0 extending +Z 0.84 m, height 1.12 m, animated knockers!)
+    # ---- door.glb (North Tower bi-fold inner heavy timber leaf: hinged at z=0 extending +Z 0.80 m, height 1.12 m, animated knockers!)
     vs = 0.040
     door_g = VoxelGrid(vs, (-0.75 * vs, 0.0, 0.0))
     DOOR_W = hex_rgb("#3A291D")
@@ -648,19 +648,19 @@ def build_simple_props():
     BAND = hex_rgb("#2F3640")
     RIVET = hex_rgb("#5A6472")
     KNOCK = hex_rgb("#D8AF60")
-    # 2 voxels thick (~0.08m centered X), 28 voxels tall (1.12m), 21 voxels wide along +Z (0..0.84m)
-    door_g.fill(0, 1, 0, 27, 0, 20, DOOR_W)
-    for pz in (0, 5, 10, 15, 20):
+    # 2 voxels thick (~0.08m centered X: -0.03..+0.05), 28 voxels tall (1.12m), 20 voxels wide along +Z (0..0.80m)
+    door_g.fill(0, 1, 0, 27, 0, 19, DOOR_W)
+    for pz in (0, 5, 10, 15, 19):
         door_g.paint_box(0, 1, 0, 27, pz, pz, DOOR_DK)
-    for pz in (2, 7, 13, 18):
+    for pz in (2, 7, 13, 17):
         door_g.paint_box(0, 1, 1, 26, pz, pz, DOOR_HI)
     # Iron strap hinges & rivets
     for py in (4, 14, 23):
-        door_g.paint_box(0, 1, py, py, 0, 20, BAND, "iron")
-        for pz in (2, 8, 13, 18):
+        door_g.paint_box(0, 1, py, py, 0, 19, BAND, "iron")
+        for pz in (2, 8, 13, 17):
             door_g.set(0, py, pz, RIVET, "iron")
             door_g.set(1, py, pz, RIVET, "iron")
-    # Door knocker boss plates at z=11..12 (0.44..0.52m), y=11..12 (0.44..0.52m)
+    # Door knocker boss plates at z=10..12 (0.40..0.52m, world z≈0 when hinged at z=-0.44), y=11..13 (0.44..0.56m)
     door_g.paint_box(0, 1, 11, 13, 10, 12, BAND, "iron")
     door_g.set(0, 12, 11, KNOCK, "brass")
     door_g.set(1, 12, 11, KNOCK, "brass")
@@ -707,14 +707,42 @@ def build_simple_props():
         [
             ("root", None, (0, 0, 0), None),
             ("door", "door", (0, 0, 0), "root"),
-            ("knocker_out", "knocker_out", (-0.036, 0.49, 0.46), "door"),
-            ("knocker_in", "knocker_in", (0.056, 0.49, 0.46), "door"),
+            ("knocker_out", "knocker_out", (-0.036, 0.49, 0.44), "door"),
+            ("knocker_in", "knocker_in", (0.056, 0.49, 0.44), "door"),
         ],
         door_anims,
         {
             "main":  {"name": "M_tower_door_wood", "roughness": 0.86},
             "iron":  {"name": "M_tower_door_iron", "roughness": 0.45, "metallic": 0.55},
             "brass": {"name": "M_tower_door_ring", "roughness": 0.32, "metallic": 0.68, "emissive": (0.24, 0.17, 0.06)},
+        },
+    )
+
+    # ---- door_ext.glb (North Tower bi-fold outer leaf: hinged on -X edge x=0..0.08, z=0..0.80m, height 1.12m)
+    # Mounted at doorPivot-local (-0.03, 0, +0.80):
+    # - Closed (0 deg): seamless flush continuation spanning total 1.60m (d=-1.16..+0.44) right to the porch front curb;
+    # - Open (-170 deg): book-folds cleanly onto the -X face of door.glb with zero desk collision and zero camera occlusion.
+    ext_g = VoxelGrid(vs, (0.0, 0.0, 0.0))
+    ext_g.fill(0, 1, 0, 27, 0, 19, DOOR_W)
+    for pz in (0, 5, 10, 15, 19):
+        ext_g.paint_box(0, 1, 0, 27, pz, pz, DOOR_DK)
+    for pz in (2, 7, 12, 17):
+        ext_g.paint_box(0, 1, 1, 26, pz, pz, DOOR_HI)
+    # Matching horizontal iron straps & rivets + folding-seam iron knuckles along pz=0
+    for py in (4, 14, 23):
+        ext_g.paint_box(0, 1, py, py, 0, 19, BAND, "iron")
+        ext_g.paint_box(0, 1, py - 1, py + 1, 0, 0, BAND, "iron")
+        for pz in (2, 8, 13, 17):
+            ext_g.set(0, py, pz, RIVET, "iron")
+            ext_g.set(1, py, pz, RIVET, "iron")
+    export_voxel_rig(
+        "door_ext.glb",
+        {"door_ext": ext_g},
+        [("root", "door_ext", (0, 0, 0), None)],
+        None,
+        {
+            "main": {"name": "M_tower_door_wood", "roughness": 0.86},
+            "iron": {"name": "M_tower_door_iron", "roughness": 0.45, "metallic": 0.55},
         },
     )
 
@@ -911,40 +939,49 @@ def build_simple_props():
         "iron": {"name": "M_latch_iron", "roughness": 0.40, "metallic": 0.58, "emissive": (0.14, 0.16, 0.20)},
     })
 
-    # ---- grass.glb (Organic fanned wild sedge & fern clump, ~0.62 m wide x 0.22 m tall, zero toothpick look!)
-    vs = 0.022
-    g = VoxelGrid(vs, (-14.0 * vs, 0.0, -6.0 * vs))
-    G_BASE = hex_rgb("#1E332A")
-    G_MID  = hex_rgb("#315444")
-    G_LEAF = hex_rgb("#4B7560")
-    G_TIP  = hex_rgb("#7BA690")
-    # 4 natural dense radiating tufts with angled curved blades fanning outward
+    # ---- grass.glb (Lush multi-tiered woodland stealth bush & wild reed clump, ~0.72 m wide x 0.47 m tall!)
+    vs = 0.026
+    g = VoxelGrid(vs, (-14.0 * vs, 0.0, -7.5 * vs))
+    G_BASE = hex_rgb("#1E382C")
+    G_MID  = hex_rgb("#34634C")
+    G_LEAF = hex_rgb("#548F70")
+    G_TIP  = hex_rgb("#8BC4A6")
+    # Dense low mossy bush bed so hiding patches look solid and unmistakably conceal crouching Xiaoman
+    g.fill(6, 21, 0, 2, 4, 10, G_BASE)
+    g.fill(8, 19, 3, 4, 5, 9, G_MID)
+    for bx_ in range(5, 23, 2):
+        for bz_ in (3, 11):
+            g.fill(bx_, bx_ + 1, 0, 2, bz_, bz_, G_BASE)
+    # 15 radiating dense tall arched blades & fern fronds (heights 11..18 voxels = 0.29..0.47 m)
     tufts = [
-        (5,  5, 7, -1,  0), (9,  7, 9,  0,  1), (14, 4, 10, 1, -1),
-        (18, 6, 8,  1,  1), (22, 5, 7,  1,  0), (11, 3, 6, -1, -1),
-        (16, 8, 8,  0,  1), (7,  8, 6, -1,  1), (20, 3, 6,  1, -1),
+        (4,  6, 12, -1,  0), (7,  8, 15, -1,  1), (10, 5, 16, -1, -1),
+        (13, 7, 18,  0,  0), (16, 6, 17,  1, -1), (19, 8, 15,  1,  1),
+        (22, 6, 12,  1,  0), (8,  4, 13, -1, -1), (12, 9, 15,  0,  1),
+        (15, 4, 14,  0, -1), (18, 9, 14,  1,  1), (6,  9, 11, -1,  1),
+        (21, 4, 11,  1, -1), (11, 7, 17,  0,  1), (15, 8, 16,  1,  0),
     ]
     for cx_, cz_, bh, lean_x, lean_z in tufts:
         # Broad leafy base rosette
-        g.fill(cx_ - 1, cx_ + 1, 0, 1, cz_ - 1, cz_ + 1, G_BASE)
-        g.set(cx_, 2, cz_, G_MID)
-        # Curving arched main blade
-        for y in range(2, bh):
-            shift = 0 if y < bh // 2 else (1 if y < bh - 2 else 2)
+        g.fill(cx_ - 1, cx_ + 1, 0, 3, cz_ - 1, cz_ + 1, G_BASE)
+        g.fill(cx_, cx_ + (1 if lean_x >= 0 else 0), 3, 5, cz_, cz_, G_MID)
+        # Curving arched main reed/fern blade (2-voxel thick lower stem tapering to bright moonlit tip)
+        for y in range(4, bh):
+            frac = (y - 3) / max(1, bh - 3)
+            shift = 0 if frac < 0.35 else (1 if frac < 0.72 else 2)
             bx = cx_ + lean_x * shift
-            bz = cz_ + lean_z * (1 if y >= bh - 2 else 0)
-            col = G_TIP if y >= bh - 1 else (G_LEAF if y >= bh - 3 else G_MID)
+            bz = cz_ + lean_z * (1 if frac >= 0.55 else 0)
+            col = G_TIP if y >= bh - 2 else (G_LEAF if y >= bh - 5 else G_MID)
             g.set(bx, y, bz, col)
-            if y == 3:
-                g.set(bx - lean_x, y, bz, G_MID)
-        # Secondary fanning side frond
-        side_h = max(3, bh - 3)
-        for y in range(1, side_h):
-            sx = cx_ - lean_x * (1 if y >= 2 else 0) + (1 if lean_x == 0 and y >= 2 else 0)
-            sz = cz_ + (1 if y >= side_h - 1 else 0)
-            g.set(sx, y, sz, G_TIP if y == side_h - 1 else G_LEAF)
+            if y < bh - 3:
+                g.set(bx - lean_x if lean_x != 0 else bx + 1, y, bz, G_LEAF if y >= bh - 5 else G_MID)
+        # Secondary fanning side frond for fuller silhouette
+        side_h = max(6, bh - 4)
+        for y in range(2, side_h):
+            sx = cx_ - lean_x * (1 if y >= 4 else 0) + (1 if lean_x == 0 and y >= 4 else 0)
+            sz = cz_ + (1 if y >= side_h - 2 else 0)
+            g.set(sx, y, sz, G_TIP if y >= side_h - 1 else G_LEAF)
     export_voxel_rig("grass.glb", {"grass": g}, [("root", "grass", (0, 0, 0), None)], None, {
-        "main": {"name": "M_forest_grass", "roughness": 0.86, "emissive": (0.05, 0.09, 0.08)},
+        "main": {"name": "M_forest_grass", "roughness": 0.84, "emissive": (0.07, 0.13, 0.10)},
     })
 
     # ---- twig.glb (Readable bleached forest snapping twigs cluster on trail)

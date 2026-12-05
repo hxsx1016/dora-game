@@ -9,6 +9,7 @@ local LANE_DEPTH = ____depth.LANE_DEPTH -- 10
 local ____rooms = require("Script.watch.rooms") -- 11
 local CULVERT = ____rooms.CULVERT -- 11
 local FOREST_BURROW = ____rooms.FOREST_BURROW -- 11
+local FOREST_BUSH_ZONES = ____rooms.FOREST_BUSH_ZONES -- 11
 local CART_REACH_HINT = 56 -- 67
 local PROLOGUE_CABINET_LOCAL_X = 132 -- 68
 local WORLD_UNITS_PER_STEP = 38 -- 69
@@ -29,7 +30,7 @@ local function findBoxById(p, id) -- 81
 		i = 0 -- 83
 		while i < #p.boxes do -- 83
 			local b = p.boxes[i + 1] -- 84
-			if b.id == id then -- 85
+			if b.id == id then -- 84
 				return { -- 86
 					cx = (b.x0 + b.x1) * 0.5, -- 87
 					y1 = b.y1, -- 88
@@ -57,7 +58,7 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 		while i < #p.enemies do -- 104
 			do -- 104
 				local e = p.enemies[i + 1] -- 105
-				if not e.alive then -- 106
+				if not e.alive then -- 105
 					goto __continue10 -- 106
 				end -- 106
 				local d = math.abs(e.x - p.player.x) -- 107
@@ -68,11 +69,11 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 					depth = e.depth or 0, -- 108
 					warn = e.warnT > 0 -- 108
 				} -- 108
-				if info.warn and d < bestWarnDist then -- 109
+				if info.warn and d < bestWarnDist then -- 108
 					bestWarnDist = d -- 110
 					bestWarn = info -- 111
 				end -- 111
-				if d < bestAnyDist then -- 113
+				if d < bestAnyDist then -- 111
 					bestAnyDist = d -- 114
 					bestAny = info -- 115
 				end -- 115
@@ -81,7 +82,7 @@ local function findNearestAliveEnemy(p, preferWarning) -- 98
 			i = i + 1 -- 104
 		end -- 104
 	end -- 104
-	if preferWarning and bestWarn ~= nil then -- 118
+	if preferWarning and bestWarn ~= nil then -- 104
 		return bestWarn -- 119
 	end -- 119
 	return bestAny -- 121
@@ -92,7 +93,7 @@ local function countAliveEnemies(p) -- 124
 	do -- 126
 		i = 0 -- 127
 		while i < #p.enemies do -- 127
-			if p.enemies[i + 1].alive then -- 128
+			if p.enemies[i + 1].alive then -- 127
 				n = n + 1 -- 128
 			end -- 128
 			i = i + 1 -- 127
@@ -117,11 +118,11 @@ local function makeFrozenCompanionWaypoint(p) -- 133
 	} -- 146
 end -- 133
 local function makeLaggingCompanionWaypoint(p) -- 150
-	if p.childMode or p.carryOn or not p.partner.alive then -- 151
+	if p.childMode or p.carryOn or not p.partner.alive then -- 150
 		return nil -- 151
 	end -- 151
 	local dist = math.abs(p.player.x - p.partner.x) -- 152
-	if dist < 220 then -- 153
+	if dist < 220 then -- 152
 		return nil -- 153
 	end -- 153
 	return { -- 154
@@ -140,37 +141,37 @@ local function resolveGranaryHeadline(p, showKeys) -- 167
 	local ____p_0 = p -- 168
 	local player = ____p_0.player -- 168
 	local room = ____p_0.room -- 168
-	if p.cartDocked then -- 169
-		if p.run.c2Latch then -- 170
-			local ____opt_1 = room.campaign -- 171
+	if p.cartDocked then -- 168
+		if p.run.c2Latch then -- 168
+			local ____opt_1 = room.campaign -- 168
 			local exit = ____opt_1 and ____opt_1.exitX -- 171
-			if exit ~= nil and player.x >= exit then -- 172
+			if exit ~= nil and player.x >= exit then -- 171
 				return "在棚口等小满跟上" -- 172
 			end -- 172
 			return "带小满沿中道往右出棚赴城门" -- 173
 		end -- 173
 		return showKeys and "到轮窝右侧中道，靠近连杆按 [E] 抬起门闩" or "到轮窝右侧中道，靠近连杆抬闩" -- 175
 	end -- 175
-	if p.gripping then -- 177
+	if p.gripping then -- 175
 		return showKeys and "按住 [D] 将红布板车推入右侧轮窝" or "往右把车推入轮窝" -- 177
 	end -- 177
-	if p:cartHandleInReach() then -- 178
+	if p:cartHandleInReach() then -- 177
 		return showKeys and "按 [E] 握住车柄，再向右推车入窝" or "握住车柄，往右推车" -- 178
 	end -- 178
-	local ____opt_3 = room.companion -- 180
+	local ____opt_3 = room.companion -- 178
 	local bypass = ____opt_3 and ____opt_3.groundBypass -- 180
-	if bypass ~= nil and player.x - player.w / 2 < bypass.x1 then -- 181
-		if player.x + player.w / 2 <= bypass.x0 then -- 182
+	if bypass ~= nil and player.x - player.w / 2 < bypass.x1 then -- 180
+		if player.x + player.w / 2 <= bypass.x0 then -- 180
 			return "先绕到粮袋后方远道，再向右去推板车" -- 182
 		end -- 182
 		return "沿粮袋后方往右走，绕过矮台再回中道寻车柄" -- 183
 	end -- 183
 	local track = room.cart.depth or 0 -- 185
-	if not inReachDepth(player.depth, track) then -- 186
+	if not inReachDepth(player.depth, track) then -- 185
 		return player.depth > track and (showKeys and "按 [S] 回到中道，找红布车左侧车柄" or "往近处回到中道，找板车左侧的车柄") or (showKeys and "按 [W] 回到中道，找红布车左侧车柄" or "往远处回到中道，找板车左侧的车柄") -- 187
 	end -- 187
 	local handleX = p.cartAxle + room.cart.handleOffset -- 191
-	if math.abs(player.x - handleX) <= CART_REACH_HINT then -- 192
+	if math.abs(player.x - handleX) <= CART_REACH_HINT then -- 191
 		return "落到地面，靠近车柄" -- 192
 	end -- 192
 	return player.x < handleX and "向右走到红布车左侧车柄旁" or "向左回到红布车左侧车柄旁" -- 193
@@ -190,9 +191,9 @@ end -- 196
 function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 	local key = p.room.key -- 212
 	local role = actorRoleOf(p) -- 213
-	if key == "tutorial" then -- 216
+	if key == "tutorial" then -- 213
 		local snap = p.tutorialGuide -- 217
-		if snap == nil or snap.completed then -- 218
+		if snap == nil or snap.completed then -- 217
 			return emptyGuide(p) -- 219
 		end -- 219
 		return { -- 221
@@ -204,20 +205,20 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			waypoints = assistHintsEnabled and snap.waypoints or ({}) -- 227
 		} -- 227
 	end -- 227
-	if key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 232
+	if key == "prologue" and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-hide" or p.phase == "prologue-give") then -- 227
 		return emptyGuide(p) -- 233
 	end -- 233
-	if key == "gate" and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 235
+	if key == "gate" and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 233
 		return emptyGuide(p) -- 236
 	end -- 236
-	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 238
+	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 236
 		return emptyGuide(p) -- 239
 	end -- 239
-	if key == "museum" and p.phase == "museum-knock" then -- 241
+	if key == "museum" and p.phase == "museum-knock" then -- 239
 		return emptyGuide(p) -- 242
 	end -- 242
-	if not assistHintsEnabled then -- 246
-		if key == "c2-granary" then -- 247
+	if not assistHintsEnabled then -- 242
+		if key == "c2-granary" then -- 242
 			return { -- 248
 				actorRole = role, -- 248
 				cue = "", -- 248
@@ -226,9 +227,9 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				waypoints = {} -- 248
 			} -- 248
 		end -- 248
-		if p.childMode and key == "outside" and p.checkpoint < p.room.arch.x1 then -- 250
+		if p.childMode and key == "outside" and p.checkpoint < p.room.arch.x1 then -- 248
 			local inArch = p.cartDocked and p.player.y <= p.room.arch.y + 22 and p.player.x >= p.room.arch.x0 + 8 -- 251
-			if not inArch then -- 252
+			if not inArch then -- 251
 				local headline = not p.cartDocked and "红布车右边伸着车柄，前面是个空车窝。" or (p.player.y > p.room.arch.y + 22 and "车轮落进窝里，左边的石阶通向拱下。" or "拱下的铁栓收起来了，伏低身子就能过去。") -- 253
 				return { -- 256
 					actorRole = role, -- 256
@@ -239,8 +240,8 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				} -- 256
 			end -- 256
 		end -- 256
-		if p.childMode and key == "tower" then -- 259
-			if p.phase == "tower-wait" then -- 260
+		if key == "tower" then -- 256
+			if p.phase == "tower-wait" then -- 256
 				return { -- 260
 					actorRole = role, -- 260
 					cue = "", -- 260
@@ -249,7 +250,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					waypoints = {} -- 260
 				} -- 260
 			end -- 260
-			if p.phase == "tower-enter" then -- 261
+			if p.phase == "tower-enter" then -- 260
 				return { -- 261
 					actorRole = role, -- 261
 					cue = "", -- 261
@@ -258,1510 +259,1530 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 					waypoints = {} -- 261
 				} -- 261
 			end -- 261
-			if p.phase == "tower-desk" then -- 262
-				return { -- 262
-					actorRole = role, -- 262
-					cue = "", -- 262
-					headline = "将针套、指南针与纸条轻放案前。", -- 262
-					urgent = false, -- 262
-					waypoints = {} -- 262
-				} -- 262
-			end -- 262
-		end -- 262
-		return emptyGuide(p) -- 264
-	end -- 264
-	if not p.childMode and p.escort.state == "frozen" and key ~= "prologue" and key ~= "gate" then -- 268
-		return { -- 269
-			actorRole = "zhoushu", -- 270
-			cue = "危", -- 271
-			headline = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚她", -- 272
-			urgent = true, -- 273
-			waypoints = {makeFrozenCompanionWaypoint(p)} -- 274
-		} -- 274
-	end -- 274
-	if key == "prologue" then -- 279
-		if p.phase == "prologue-escape" then -- 280
-			local cabX = p.ox + PROLOGUE_CABINET_LOCAL_X -- 281
-			return { -- 282
-				actorRole = "xiaoman", -- 283
-				cue = "危", -- 284
-				headline = "快向右奔跑躲进倒柜后方！", -- 285
-				urgent = true, -- 286
-				stepProgress = {current = 1, total = 3}, -- 287
-				waypoints = {{ -- 288
-					id = "prologue_cabinet", -- 289
-					label = "倒柜躲避", -- 290
-					category = "defend", -- 291
-					worldX = cabX, -- 292
-					worldY = 42, -- 293
-					depth = 0, -- 294
-					primary = true, -- 295
-					urgent = true, -- 296
-					groundRingRadius = 18, -- 297
-					groundY = 0, -- 298
-					depthAlignTolerance = 0, -- 299
-					promptYieldRadius = 40 -- 300
-				}} -- 300
-			} -- 300
-		end -- 300
-		local wellUnlocked = p.run.archive.childCleared and p.run.archive.soldierCleared and not p.run.archive.museumSeen -- 304
-		if p.phase == "prologue-wait" then -- 305
-			local wps = {{ -- 306
-				id = "prologue_give", -- 307
-				label = "倒柜后小满", -- 308
-				category = "interact", -- 309
-				worldX = p.partner.x, -- 310
-				worldY = p.partner.y + p.partner.h + 24, -- 311
-				depth = p.partner.depth, -- 312
-				primary = true, -- 313
-				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 314
-				promptYieldRadius = 56 -- 315
-			}} -- 315
-			if wellUnlocked then -- 317
-				wps[#wps + 1] = { -- 318
-					id = "prologue_well", -- 319
-					label = "后院旧井", -- 320
-					category = "interact", -- 321
-					worldX = p.ox + 430, -- 322
-					worldY = 36, -- 323
-					depth = 0, -- 324
-					primary = false, -- 325
-					groundRingRadius = 28, -- 326
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 327
-					promptYieldRadius = 62 -- 328
-				} -- 328
-			end -- 328
-			return { -- 331
-				actorRole = "zhoushu", -- 332
-				cue = "行", -- 333
-				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出指南针", -- 334
-				urgent = false, -- 335
-				stepProgress = {current = 2, total = 3}, -- 336
-				waypoints = wps -- 337
-			} -- 337
-		end -- 337
-		local wps = {{ -- 340
-			id = "prologue_exit", -- 341
-			label = "院门出口", -- 342
-			category = "move", -- 343
-			worldX = p.ox + 660, -- 344
-			worldY = 74, -- 345
-			depth = 0, -- 346
-			primary = true, -- 347
-			depthAlignTolerance = 0, -- 348
-			promptYieldRadius = 56 -- 349
-		}} -- 349
-		if wellUnlocked then -- 351
-			wps[#wps + 1] = { -- 352
-				id = "prologue_well", -- 353
-				label = "后院旧井", -- 354
-				category = "interact", -- 355
-				worldX = p.ox + 430, -- 356
-				worldY = 36, -- 357
-				depth = 0, -- 358
-				primary = false, -- 359
-				groundRingRadius = 28, -- 360
-				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 361
-				promptYieldRadius = 62 -- 362
-			} -- 362
-		end -- 362
-		return { -- 365
-			actorRole = "zhoushu", -- 366
-			cue = "行", -- 367
-			headline = "带小满向右穿过院门柱，前往城中街道", -- 368
-			urgent = false, -- 369
-			stepProgress = {current = 3, total = 3}, -- 370
-			waypoints = wps -- 371
-		} -- 371
-	end -- 371
-	if key == "street" then -- 376
-		local enemy = findNearestAliveEnemy(p, true) -- 377
-		if enemy ~= nil then -- 378
-			return { -- 379
-				actorRole = "zhoushu", -- 380
-				cue = enemy.warn and "警" or "战", -- 381
-				headline = enemy.warn and "倭寇举铳 —— 贴柜台按住 [SHIFT] 挡弹或先手击倒" or "左键瞄射街心敌兵，[W/S] 切换前后车道借掩体推进", -- 382
-				urgent = enemy.warn, -- 385
-				stepProgress = {current = 1, total = 2}, -- 386
-				waypoints = {{ -- 387
-					id = "street_enemy", -- 388
-					label = enemy.warn and "举铳敌兵" or "街心敌兵", -- 389
-					category = "combat", -- 390
-					worldX = enemy.x, -- 391
-					worldY = enemy.y + enemy.h + 22, -- 392
-					depth = enemy.depth, -- 393
-					primary = true, -- 394
-					urgent = enemy.warn, -- 395
-					depthAlignTolerance = 0, -- 396
-					promptYieldRadius = 0 -- 397
-				}} -- 397
-			} -- 397
-		end -- 397
-		local wps = {{ -- 401
-			id = "street_exit", -- 402
-			label = "检查站入口", -- 403
-			category = "move", -- 404
-			worldX = p.ox + 900, -- 405
-			worldY = 76, -- 406
-			depth = 0, -- 407
-			primary = true, -- 408
-			depthAlignTolerance = 0 -- 409
-		}} -- 409
-		local lag = makeLaggingCompanionWaypoint(p) -- 411
-		if lag ~= nil then -- 412
-			wps[#wps + 1] = lag -- 412
-		end -- 412
-		return { -- 413
-			actorRole = "zhoushu", -- 414
-			cue = "行", -- 415
-			headline = "带小满从右侧门洞前往检查站", -- 416
-			urgent = false, -- 417
-			stepProgress = {current = 2, total = 2}, -- 418
-			waypoints = wps -- 419
-		} -- 419
-	end -- 419
-	if key == "checkpoint" then -- 423
-		if not p.cartDocked then -- 424
-			local handleX = p.cartAxle + p.room.cart.handleOffset -- 425
-			local trackDepth = p.room.cart.depth or 0 -- 426
-			if p.gripping then -- 427
-				return { -- 428
-					actorRole = "zhoushu", -- 429
-					cue = "机", -- 430
-					headline = "持续按住 [E]+[D] 将红布板车推入右侧装卸窝", -- 431
-					urgent = false, -- 432
-					stepProgress = {current = 1, total = 2}, -- 433
-					waypoints = {{ -- 434
-						id = "cp_dock", -- 435
-						label = "装卸轮窝", -- 436
-						category = "interact", -- 437
-						worldX = p.room.cart.endX, -- 438
-						worldY = p.room.cart.baseY + 28, -- 439
-						depth = trackDepth, -- 440
-						primary = true, -- 441
-						groundRingRadius = 34, -- 442
-						groundY = p.room.cart.baseY, -- 443
-						depthAlignTolerance = 0, -- 444
-						promptYieldRadius = 0 -- 445
-					}} -- 445
-				} -- 445
-			end -- 445
-			return { -- 449
-				actorRole = "zhoushu", -- 450
-				cue = "机", -- 451
-				headline = "走到红布板车左柄处，按住 [E]+[D] 推入装卸窝", -- 452
-				urgent = false, -- 453
-				stepProgress = {current = 1, total = 2}, -- 454
-				waypoints = {{ -- 455
-					id = "cp_cart", -- 456
-					label = "红布车左柄", -- 457
-					category = "interact", -- 458
-					worldX = handleX, -- 459
-					worldY = p.room.cart.baseY + p.room.cart.bodyH + 26, -- 460
-					depth = trackDepth, -- 461
-					primary = true, -- 462
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 463
-					promptYieldRadius = 68 -- 464
-				}} -- 464
-			} -- 464
-		end -- 464
-		local wps = {{ -- 468
-			id = "cp_exit", -- 469
-			label = "检查站出口", -- 470
-			category = "move", -- 471
-			worldX = p.ox + 860, -- 472
-			worldY = 74, -- 473
-			depth = 0, -- 474
-			primary = true, -- 475
-			depthAlignTolerance = 0 -- 476
-		}} -- 476
-		local lag = makeLaggingCompanionWaypoint(p) -- 478
-		if lag ~= nil then -- 479
-			wps[#wps + 1] = lag -- 479
-		end -- 479
-		return { -- 480
-			actorRole = "zhoushu", -- 481
-			cue = "行", -- 482
-			headline = "车轮落窝，带小满向右离开检查站", -- 483
-			urgent = false, -- 484
-			stepProgress = {current = 2, total = 2}, -- 485
-			waypoints = wps -- 486
-		} -- 486
-	end -- 486
-	if key == "s1-crossroad" then -- 491
-		local ____opt_5 = p.room.campaign -- 492
-		local exitX = ____opt_5 and ____opt_5.exitX or p.ox + 1500 -- 492
-		local enemy = findNearestAliveEnemy(p, true) -- 493
-		if enemy ~= nil and p.player.x < exitX - 240 then -- 494
-			return { -- 495
-				actorRole = "zhoushu", -- 496
-				cue = enemy.warn and "警" or "战", -- 497
-				headline = enemy.warn and "敌兵举铳预警 —— 贴掩体按住 [SHIFT] 挡弹，或先手射击击倒" or "借柜台与前后车道推进，瞄准清除前方街角敌兵", -- 498
-				urgent = enemy.warn, -- 501
-				stepProgress = {current = 1, total = 2}, -- 502
-				waypoints = {{ -- 503
-					id = "s1_enemy", -- 504
-					label = enemy.warn and "举铳敌兵" or "街角敌兵", -- 505
-					category = "combat", -- 506
-					worldX = enemy.x, -- 507
-					worldY = enemy.y + enemy.h + 22, -- 508
-					depth = enemy.depth, -- 509
-					primary = true, -- 510
-					urgent = enemy.warn, -- 511
-					depthAlignTolerance = 0, -- 512
-					promptYieldRadius = 0 -- 513
-				}} -- 513
-			} -- 513
-		end -- 513
-		local wps = {{ -- 517
-			id = "s1_exit", -- 518
-			label = "街尾门柱", -- 519
-			category = "move", -- 520
-			worldX = exitX, -- 521
-			worldY = 78, -- 522
-			depth = 0, -- 523
-			primary = true, -- 524
-			depthAlignTolerance = 0 -- 525
-		}} -- 525
-		local lag = makeLaggingCompanionWaypoint(p) -- 527
-		if lag ~= nil then -- 528
-			wps[#wps + 1] = lag -- 528
-		end -- 528
-		return { -- 529
-			actorRole = "zhoushu", -- 530
-			cue = "行", -- 531
-			headline = "街道已通，带小满向右穿过街尾门柱前往布行", -- 532
-			urgent = false, -- 533
-			stepProgress = {current = 2, total = 2}, -- 534
-			waypoints = wps -- 535
-		} -- 535
-	end -- 535
-	if key == "s2-drygoods" then -- 540
-		local ____opt_7 = p.room.campaign -- 541
-		local exitX = ____opt_7 and ____opt_7.exitX or p.ox + 1740 -- 541
-		local ____opt_9 = p.run.props.s2_board -- 542
-		local boardOpened = (____opt_9 and ____opt_9.broken) == true -- 542
-		local boardBox = findBoxById(p, "s2_board") -- 543
-		local isDrygoods = p.run.route == "drygoods" or not boardOpened and p.player.depth >= 12 and p.player.x < (boardBox and boardBox.cx or p.ox + 720) -- 544
-		if not boardOpened and isDrygoods and boardBox ~= nil then -- 546
-			return { -- 547
-				actorRole = "zhoushu", -- 548
-				cue = "机", -- 549
-				headline = "沿远道绕至布行窗板背后，按 [E] 放下窗板接应小满", -- 550
-				urgent = false, -- 551
-				stepProgress = {current = 1, total = 2}, -- 552
-				waypoints = {{ -- 553
-					id = "s2_board", -- 554
-					label = "布行窗板", -- 555
-					category = "interact", -- 556
-					worldX = boardBox.cx, -- 557
-					worldY = boardBox.y1 + 16, -- 558
-					depth = boardBox.depth, -- 559
-					primary = true, -- 560
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 561
-					promptYieldRadius = 58 -- 562
-				}} -- 562
-			} -- 562
-		end -- 562
-		local enemy = findNearestAliveEnemy(p, true) -- 567
-		if enemy ~= nil and p.player.x < exitX - 240 then -- 568
-			local wps = {{ -- 569
-				id = "s2_enemy", -- 570
-				label = enemy.warn and "举铳敌兵" or "装卸面敌兵", -- 571
-				category = "combat", -- 572
-				worldX = enemy.x, -- 573
-				worldY = enemy.y + enemy.h + 22, -- 574
-				depth = enemy.depth, -- 575
-				primary = true, -- 576
-				urgent = enemy.warn, -- 577
-				depthAlignTolerance = 0, -- 578
-				promptYieldRadius = 0 -- 579
-			}} -- 579
-			if not boardOpened and boardBox ~= nil and p.player.x < boardBox.cx + 120 then -- 581
-				wps[#wps + 1] = { -- 582
-					id = "s2_board_opt", -- 583
-					label = "远道窗板", -- 584
-					category = "interact", -- 585
-					worldX = boardBox.cx, -- 586
-					worldY = boardBox.y1 + 16, -- 587
-					depth = boardBox.depth, -- 588
-					primary = false, -- 589
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 590
-					promptYieldRadius = 58 -- 591
-				} -- 591
-			end -- 591
-			return { -- 594
-				actorRole = "zhoushu", -- 595
-				cue = enemy.warn and "警" or "战", -- 596
-				headline = enemy.warn and "敌兵举铳 —— 贴石柱或摊挡按住 [SHIFT] 挡弹，或先手反击" or "突破装卸面敌兵（也可走远道放窗板掩护），向牌楼推进", -- 597
-				urgent = enemy.warn, -- 600
-				stepProgress = {current = boardOpened and 2 or 1, total = 2}, -- 601
-				waypoints = wps -- 602
-			} -- 602
-		end -- 602
-		local wps = {{ -- 606
-			id = "s2_exit", -- 607
-			label = "牌楼出口", -- 608
-			category = "move", -- 609
-			worldX = exitX, -- 610
-			worldY = 82, -- 611
-			depth = 0, -- 612
-			primary = true, -- 613
-			depthAlignTolerance = 0 -- 614
-		}} -- 614
-		local lag = makeLaggingCompanionWaypoint(p) -- 616
-		if lag ~= nil then -- 617
-			wps[#wps + 1] = lag -- 617
-		end -- 617
-		return { -- 618
-			actorRole = "zhoushu", -- 619
-			cue = "行", -- 620
-			headline = "带小满向右穿过右侧牌楼，进入后巷", -- 621
-			urgent = false, -- 622
-			stepProgress = {current = 2, total = 2}, -- 623
-			waypoints = wps -- 624
-		} -- 624
-	end -- 624
-	if key == "s3-archway" then -- 629
-		local ____opt_13 = p.room.campaign -- 630
-		local exitX = ____opt_13 and ____opt_13.exitX or p.ox + 1320 -- 630
-		local enemy = findNearestAliveEnemy(p, true) -- 631
-		if enemy ~= nil and p.player.x < exitX - 200 then -- 632
-			return { -- 633
-				actorRole = "zhoushu", -- 634
-				cue = enemy.warn and "警" or "战", -- 635
-				headline = enemy.warn and "高处火器手举铳 —— 贴粮袋按住 [SHIFT] 挡弹或反击" or "借粮袋与装卸坡清除后巷敌兵，前往候检门", -- 636
-				urgent = enemy.warn, -- 639
-				stepProgress = {current = 1, total = 2}, -- 640
-				waypoints = {{ -- 641
-					id = "s3_enemy", -- 642
-					label = enemy.warn and "举铳敌兵" or "后巷敌兵", -- 643
-					category = "combat", -- 644
-					worldX = enemy.x, -- 645
-					worldY = enemy.y + enemy.h + 22, -- 646
-					depth = enemy.depth, -- 647
-					primary = true, -- 648
-					urgent = enemy.warn, -- 649
-					depthAlignTolerance = 0, -- 650
-					promptYieldRadius = 0 -- 651
-				}} -- 651
-			} -- 651
-		end -- 651
-		local wps = {{ -- 655
-			id = "s3_exit", -- 656
-			label = "候检门出口", -- 657
-			category = "move", -- 658
-			worldX = exitX, -- 659
-			worldY = 82, -- 660
-			depth = 0, -- 661
-			primary = true, -- 662
-			depthAlignTolerance = 0 -- 663
-		}} -- 663
-		local lag = makeLaggingCompanionWaypoint(p) -- 665
-		if lag ~= nil then -- 666
-			wps[#wps + 1] = lag -- 666
-		end -- 666
-		return { -- 667
-			actorRole = "zhoushu", -- 668
-			cue = "行", -- 669
-			headline = "与小满汇合，向右穿过候检门进入候检院", -- 670
-			urgent = false, -- 671
-			stepProgress = {current = 2, total = 2}, -- 672
-			waypoints = wps -- 673
-		} -- 673
-	end -- 673
-	if key == "c1-yard" then -- 678
-		local ____opt_15 = p.room.campaign -- 679
-		local exitX = ____opt_15 and ____opt_15.exitX or p.ox + 1860 -- 679
-		if not p.run.c1Latch then -- 680
-			local latchBox = findBoxById(p, "c1_latch") -- 681
-			local lx = latchBox and latchBox.cx or p.ox + 1770 -- 682
-			local ly = (latchBox and latchBox.y1 or 64) + 16 -- 683
-			local lDepth = latchBox and latchBox.depth or LANE_DEPTH.upper -- 684
-			local enemy = findNearestAliveEnemy(p, true) -- 685
-			local wps = {{ -- 686
-				id = "c1_latch", -- 687
-				label = "门背横闩", -- 688
-				category = "interact", -- 689
-				worldX = lx, -- 690
-				worldY = ly, -- 691
-				depth = lDepth, -- 692
-				primary = true, -- 693
-				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 694
-				promptYieldRadius = 64 -- 695
-			}} -- 695
-			if enemy ~= nil and math.abs(enemy.x - p.player.x) < 340 then -- 697
-				wps[#wps + 1] = { -- 698
-					id = "c1_enemy", -- 699
-					label = enemy.warn and "举铳敌兵" or "截断敌兵", -- 700
-					category = "combat", -- 701
-					worldX = enemy.x, -- 702
-					worldY = enemy.y + enemy.h + 20, -- 703
-					depth = enemy.depth, -- 704
-					primary = false, -- 705
-					urgent = enemy.warn, -- 706
-					depthAlignTolerance = 0, -- 707
-					promptYieldRadius = 0 -- 708
-				} -- 708
-			end -- 708
-			local nearDoor = math.abs(p.player.x - lx) < 220 -- 711
-			return { -- 712
-				actorRole = "zhoushu", -- 713
-				cue = enemy and enemy.warn and "警" or "机", -- 714
-				headline = enemy and enemy.warn and "敌兵举铳 —— 贴查验台按住 [SHIFT] 挡弹或击倒，再去远道抬闩" or (nearDoor and "绕到侧门远道背面，按 [E] 抬起门背横闩" or "穿过队栏与查验台，去最右侧远道侧门背面按 [E] 抬起横闩"), -- 715
-				urgent = (enemy and enemy.warn) == true, -- 720
-				stepProgress = {current = 1, total = 2}, -- 721
-				waypoints = wps -- 722
-			} -- 722
-		end -- 722
-		local wps = {{ -- 725
-			id = "c1_exit", -- 726
-			label = "军粮棚入口", -- 727
-			category = "move", -- 728
-			worldX = exitX, -- 729
-			worldY = 82, -- 730
-			depth = 0, -- 731
-			primary = true, -- 732
-			depthAlignTolerance = 0 -- 733
-		}} -- 733
-		local lag = makeLaggingCompanionWaypoint(p) -- 735
-		if lag ~= nil then -- 736
-			wps[#wps + 1] = lag -- 736
-		end -- 736
-		return { -- 737
-			actorRole = "zhoushu", -- 738
-			cue = "行", -- 739
-			headline = "侧门已开，带小满向右穿过门洞进入军粮棚", -- 740
-			urgent = false, -- 741
-			stepProgress = {current = 2, total = 2}, -- 742
-			waypoints = wps -- 743
-		} -- 743
-	end -- 743
-	if key == "c2-granary" then -- 748
-		local ____opt_29 = p.room.campaign -- 749
-		local exitX = ____opt_29 and ____opt_29.exitX or p.ox + 1700 -- 749
-		local headline = resolveGranaryHeadline(p, true) -- 750
-		if not p.cartDocked then -- 751
-			local handleX = p.cartAxle + p.room.cart.handleOffset -- 752
-			local trackDepth = p.room.cart.depth or 0 -- 753
-			local wps = {} -- 754
-			if p.gripping then -- 755
-				wps[#wps + 1] = { -- 756
-					id = "c2_dock", -- 757
-					label = "板车轮窝", -- 758
-					category = "interact", -- 759
-					worldX = p.room.cart.endX, -- 760
-					worldY = p.room.cart.baseY + 28, -- 761
-					depth = trackDepth, -- 762
-					primary = true, -- 763
-					groundRingRadius = 34, -- 764
-					groundY = p.room.cart.baseY, -- 765
-					depthAlignTolerance = 0, -- 766
-					promptYieldRadius = 0 -- 767
-				} -- 767
-			else -- 767
-				wps[#wps + 1] = { -- 770
-					id = "c2_cart_handle", -- 771
-					label = "红布车左柄", -- 772
-					category = "interact", -- 773
-					worldX = handleX, -- 774
-					worldY = p.room.cart.baseY + p.room.cart.bodyH + 28, -- 775
-					depth = trackDepth, -- 776
-					primary = true, -- 777
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 778
-					promptYieldRadius = 68 -- 779
-				} -- 779
-				local ____opt_31 = p.run.props.c2_curtain -- 781
-				local curtainDone = (____opt_31 and ____opt_31.revealed) == true -- 781
-				local postBox = findBoxById(p, "c2_post") -- 782
-				if not curtainDone and postBox ~= nil and p.player.x > p.ox + 860 then -- 783
-					wps[#wps + 1] = { -- 784
-						id = "c2_curtain_post", -- 785
-						label = "远柱放帘", -- 786
-						category = "interact", -- 787
-						worldX = postBox.cx, -- 788
-						worldY = 84, -- 789
-						depth = postBox.depth, -- 790
-						primary = false, -- 791
-						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 792
-						promptYieldRadius = 58 -- 793
-					} -- 793
-				end -- 793
-			end -- 793
-			return { -- 797
-				actorRole = "zhoushu", -- 798
-				cue = "机", -- 799
-				headline = headline, -- 800
-				urgent = false, -- 801
-				stepProgress = {current = 1, total = 3}, -- 802
-				waypoints = wps -- 803
-			} -- 803
-		end -- 803
-		if not p.run.c2Latch then -- 806
-			local latchBox = findBoxById(p, "c2_latch") -- 807
-			return { -- 808
-				actorRole = "zhoushu", -- 809
-				cue = "机", -- 810
-				headline = headline, -- 811
-				urgent = false, -- 812
-				stepProgress = {current = 2, total = 3}, -- 813
-				waypoints = {{ -- 814
-					id = "c2_latch", -- 815
-					label = "连杆门闩", -- 816
-					category = "interact", -- 817
-					worldX = latchBox and latchBox.cx or p.ox + 1575, -- 818
-					worldY = (latchBox and latchBox.y1 or 64) + 18, -- 819
-					depth = latchBox and latchBox.depth or 0, -- 820
-					primary = true, -- 821
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 822
-					promptYieldRadius = 58 -- 823
-				}} -- 823
-			} -- 823
-		end -- 823
-		local wps = {{ -- 827
-			id = "c2_exit", -- 828
-			label = "棚尾城门", -- 829
-			category = "move", -- 830
-			worldX = exitX, -- 831
-			worldY = 82, -- 832
-			depth = 0, -- 833
-			primary = true, -- 834
-			depthAlignTolerance = 0 -- 835
-		}} -- 835
-		local lag = makeLaggingCompanionWaypoint(p) -- 837
-		if lag ~= nil then -- 838
-			wps[#wps + 1] = lag -- 838
-		end -- 838
-		return { -- 839
-			actorRole = "zhoushu", -- 840
-			cue = "行", -- 841
-			headline = headline, -- 842
-			urgent = false, -- 843
-			stepProgress = {current = 3, total = 3}, -- 844
-			waypoints = wps -- 845
-		} -- 845
-	end -- 845
-	if key == "gate" then -- 850
-		local ____opt_39 = p.room.story -- 851
-		local g = ____opt_39 and ____opt_39.gate -- 851
-		local winchX = g and g.winchX or p.ox + 118 -- 852
-		local doorX = g and g.doorX or p.ox + 860 -- 853
-		local exitX = g and g.exitX or p.ox + 990 -- 854
-		if p.phase == "gate-idle" then -- 855
-			local partnerReady = p:isGatePartnerReady() -- 856
-			local nearWinch = p:isNearGateWinchZone() -- 857
-			local atWinch = p:isAtGateWinch() -- 858
-			local needReturn = not p.gateNeedConfirm and partnerReady and not atWinch -- 859
-			local urgent = p.gateNeedConfirm or needReturn -- 860
-			local headline = p.gateNeedConfirm and (nearWinch and "按 [E] 确认重新开启 45 秒守门" or "回到左侧绞盘处按 [E] 重新开启 45 秒守门") or (needReturn and "小满已到门洞 —— 速回左侧绞盘中道（或近处按 [E]）开启守点" or "守在左侧绞盘，待小满至右侧门洞即开启 45 秒守点") -- 861
-			return { -- 866
-				actorRole = "zhoushu", -- 867
-				cue = p.gateNeedConfirm and "警" or "守", -- 868
-				headline = headline, -- 869
-				urgent = urgent, -- 870
-				stepProgress = {current = 1, total = 3}, -- 871
-				waypoints = {{ -- 872
-					id = "gate_winch", -- 873
-					label = needReturn and "速回绞盘" or "绞盘就位", -- 874
-					category = "defend", -- 875
-					worldX = winchX, -- 876
-					worldY = 66, -- 877
-					depth = 0, -- 878
-					primary = true, -- 879
-					urgent = urgent, -- 880
-					groundRingRadius = 34, -- 881
-					groundY = 0, -- 882
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 883
-					promptYieldRadius = 56 -- 884
-				}} -- 884
-			} -- 884
-		end -- 884
-		if p.phase == "gate-hold" then -- 888
-			local enemy = findNearestAliveEnemy(p, true) -- 889
-			local hasAlive = enemy ~= nil -- 890
-			local threatened = enemy ~= nil and enemy.warn -- 891
-			local wrongSide = p.coverHug and hasAlive and not p.coverBlocking -- 892
-			local wps = {} -- 893
-			if enemy ~= nil then -- 894
-				wps[#wps + 1] = { -- 895
-					id = "gate_enemy", -- 896
-					label = threatened and "举铳来敌" or "来犯敌兵", -- 897
-					category = "combat", -- 898
-					worldX = enemy.x, -- 899
-					worldY = enemy.y + enemy.h + 22, -- 900
-					depth = enemy.depth, -- 901
-					primary = true, -- 902
-					urgent = threatened, -- 903
-					depthAlignTolerance = 0, -- 904
-					promptYieldRadius = 0 -- 905
-				} -- 905
-			end -- 905
-			if wrongSide or not p.coverHug then -- 908
-				wps[#wps + 1] = { -- 909
-					id = "gate_barricade", -- 910
-					label = "街垒左侧掩体", -- 911
-					category = "defend", -- 912
-					worldX = p.ox + 502, -- 913
-					worldY = 52, -- 914
-					depth = 0, -- 915
-					primary = enemy == nil, -- 916
-					urgent = wrongSide, -- 917
-					groundRingRadius = 20, -- 918
-					groundY = 0, -- 919
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 920
-					promptYieldRadius = 68 -- 921
-				} -- 921
-			end -- 921
-			local headline = threatened and "倭寇举铳 —— 贴街垒按住 [SHIFT] 挡弹或先手击倒！" or (wrongSide and "背向来敌无法挡弹 —— 换到街垒左侧贴靠挡弹！" or "贴街垒按住 [SHIFT] 挡弹并瞄射守满 45 秒（血量决定分岔）") -- 924
-			return { -- 929
-				actorRole = "zhoushu", -- 930
-				cue = (threatened or wrongSide) and "警" or "守", -- 931
-				headline = headline, -- 932
-				urgent = threatened or wrongSide, -- 933
-				stepProgress = {current = 2, total = 3}, -- 934
-				waypoints = wps -- 935
-			} -- 935
-		end -- 935
-		if p.phase == "gate-send" then -- 938
-			return { -- 939
-				actorRole = "zhoushu", -- 940
-				cue = "行", -- 941
-				headline = "守满了！快走到右侧城门洞按 [E] 送小满出城", -- 942
-				urgent = true, -- 943
-				stepProgress = {current = 3, total = 3}, -- 944
-				waypoints = {{ -- 945
-					id = "gate_door", -- 946
-					label = "城门洞送别", -- 947
-					category = "interact", -- 948
-					worldX = doorX, -- 949
-					worldY = 94, -- 950
-					depth = 0, -- 951
-					primary = true, -- 952
-					urgent = true, -- 953
-					groundRingRadius = 36, -- 954
-					groundY = 0, -- 955
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 956
-					promptYieldRadius = 64 -- 957
-				}} -- 957
-			} -- 957
-		end -- 957
-		if p.phase == "gate-wait" then -- 961
-			return { -- 962
-				actorRole = "xiaoman", -- 963
-				cue = "牵", -- 964
-				headline = "门后传来两下轻叩 —— 持续按住 [E] 伸手牵起周戍（勿松手）", -- 965
-				urgent = true, -- 966
-				waypoints = {{ -- 967
-					id = "gate_hand", -- 968
-					label = "伸手牵起", -- 969
-					category = "interact", -- 970
-					worldX = doorX + 30, -- 971
-					worldY = 84, -- 972
-					depth = 0, -- 973
-					primary = true, -- 974
-					urgent = true, -- 975
-					depthAlignTolerance = 0, -- 976
-					promptYieldRadius = 80 -- 977
-				}} -- 977
-			} -- 977
-		end -- 977
-		return { -- 981
-			actorRole = role, -- 982
-			cue = "行", -- 983
-			headline = "沿门外小道向右走出城门", -- 984
-			urgent = false, -- 985
-			waypoints = {{ -- 986
-				id = "gate_exit", -- 987
-				label = "门外小道", -- 988
-				category = "move", -- 989
-				worldX = exitX, -- 990
-				worldY = 74, -- 991
-				depth = 0, -- 992
-				primary = true, -- 993
-				depthAlignTolerance = 0 -- 994
-			}} -- 994
-		} -- 994
-	end -- 994
-	if key == "gatepath" then -- 1000
-		local ____opt_47 = p.room.story -- 1001
-		local gp = ____opt_47 and ____opt_47.gatepath -- 1001
-		local carryX = gp and gp.carryX or p.ox + 840 -- 1002
-		local exitX = gp and gp.exitX or p.ox + 980 -- 1003
-		if not p.carryOn then -- 1004
-			local carryRingR = 22 -- 1005
-			local stair = p.room.stairs[1] -- 1006
-			local platformY = stair ~= nil and stair.y1 or 48 -- 1007
-			return { -- 1008
-				actorRole = "zhoushu", -- 1009
-				cue = "行", -- 1010
-				headline = "牵起小满沿巷路向右，踏上高石阶背起她", -- 1011
-				urgent = false, -- 1012
-				stepProgress = {current = 1, total = 2}, -- 1013
-				waypoints = {{ -- 1014
-					id = "gp_carry", -- 1015
-					label = "高石阶前", -- 1016
-					category = "move", -- 1017
-					worldX = carryX + carryRingR, -- 1018
-					worldY = platformY + 48, -- 1019
-					depth = 0, -- 1020
-					primary = true, -- 1021
-					groundRingRadius = carryRingR, -- 1022
-					groundY = platformY, -- 1023
-					depthAlignTolerance = 0 -- 1024
-				}} -- 1024
-			} -- 1024
-		end -- 1024
-		return { -- 1028
-			actorRole = "zhoushu", -- 1029
-			cue = "行", -- 1030
-			headline = "背起小满踏上高石阶，从平台尽头启程护送", -- 1031
-			urgent = false, -- 1032
-			stepProgress = {current = 2, total = 2}, -- 1033
-			waypoints = {{ -- 1034
-				id = "gp_exit", -- 1035
-				label = "山路入口", -- 1036
-				category = "move", -- 1037
-				worldX = exitX, -- 1038
-				worldY = 94, -- 1039
-				depth = 0, -- 1040
-				primary = true, -- 1041
-				depthAlignTolerance = 0 -- 1042
-			}} -- 1042
-		} -- 1042
-	end -- 1042
-	if key == "escort1" or key == "escort2" or key == "escort3" or key == "escort4" or key == "escort5" then -- 1048
-		local ____opt_53 = p.room.campaign -- 1049
-		local exitX = ____opt_53 and ____opt_53.exitX or p.room.maxX - 100 -- 1049
-		if key == "escort3" then -- 1052
-			local crafted = p.craftBench.firstCraftDone -- 1053
-			local benchBox = findBoxById(p, "e3_bench") -- 1054
-			local benchX = benchBox and benchBox.cx or p.ox + 620 -- 1055
-			local benchDepth = benchBox and benchBox.depth or 16 -- 1056
-			if not crafted then -- 1057
-				return { -- 1058
-					actorRole = "zhoushu", -- 1059
-					cue = "机", -- 1060
-					headline = p:inCraftBenchReach() and "按 [E] 打开安全工台，使用筹码改制专属火铳" or "走到山腰安全工台旁按 [E] 改制武器", -- 1061
-					urgent = false, -- 1064
-					stepProgress = {current = 1, total = 2}, -- 1065
-					waypoints = {{ -- 1066
-						id = "e3_bench", -- 1067
-						label = "安全工台", -- 1068
-						category = "interact", -- 1069
-						worldX = benchX, -- 1070
-						worldY = 66, -- 1071
-						depth = benchDepth, -- 1072
-						primary = true, -- 1073
-						groundRingRadius = 36, -- 1074
-						groundY = 0, -- 1075
-						depthAlignTolerance = 0, -- 1076
-						promptYieldRadius = 72 -- 1077
-					}} -- 1077
-				} -- 1077
-			end -- 1077
-			local wps = {{ -- 1081
-				id = "e3_exit", -- 1082
-				label = "出站门柱", -- 1083
-				category = "move", -- 1084
-				worldX = exitX, -- 1085
-				worldY = 82, -- 1086
-				depth = 0, -- 1087
-				primary = true, -- 1088
-				depthAlignTolerance = 0 -- 1089
-			}} -- 1089
-			local target = findNearestAliveEnemy(p, false) -- 1091
-			if target ~= nil then -- 1092
-				wps[#wps + 1] = { -- 1093
-					id = "e3_target", -- 1094
-					label = "试射木靶", -- 1095
-					category = "combat", -- 1096
-					worldX = target.x, -- 1097
-					worldY = target.y + target.h + 18, -- 1098
-					depth = target.depth, -- 1099
-					primary = false, -- 1100
-					depthAlignTolerance = 0 -- 1101
-				} -- 1101
-			end -- 1101
-			return { -- 1104
-				actorRole = "zhoushu", -- 1105
-				cue = "行", -- 1106
-				headline = "改制完成！可对右侧木靶试射新枪，随后向右出站再背小满", -- 1107
-				urgent = false, -- 1108
-				stepProgress = {current = 2, total = 2}, -- 1109
-				waypoints = wps -- 1110
-			} -- 1110
-		end -- 1110
-		local enemy = findNearestAliveEnemy(p, true) -- 1115
-		local aliveCount = countAliveEnemies(p) -- 1116
-		local wps = {} -- 1117
-		if key == "escort2" and #p.pickups > 0 then -- 1120
-			local bestPk = p.pickups[1] -- 1121
-			local bestD = 1000000000 -- 1122
-			local pi = 0 -- 1123
-			do -- 1123
-				pi = 0 -- 1124
-				while pi < #p.pickups do -- 1124
-					do -- 1124
-						local pk = p.pickups[pi + 1] -- 1125
-						if pk.kind ~= "wood" and pk.kind ~= "bell" then -- 1126
-							goto __continue99 -- 1126
-						end -- 1126
-						local d = math.abs(pk.x - p.player.x) -- 1127
-						if d < bestD then -- 1128
-							bestD = d -- 1129
-							bestPk = pk -- 1130
-						end -- 1130
-					end -- 1130
-					::__continue99:: -- 1130
-					pi = pi + 1 -- 1124
-				end -- 1124
-			end -- 1124
+			if p.phase == "tower-desk" then -- 261
+				local nearDesk = p:isNearTowerDesk() -- 263
+				return { -- 264
+					actorRole = role, -- 265
+					cue = "", -- 266
+					headline = nearDesk and "在值夜桌前长按交互键，交出针套、指南针与纸条。" or "走近值夜桌，长按交互键交出针套、指南针与纸条。", -- 267
+					urgent = nearDesk, -- 268
+					waypoints = {} -- 269
+				} -- 269
+			end -- 269
+		end -- 269
+		return emptyGuide(p) -- 273
+	end -- 273
+	if not p.childMode and p.escort.state == "frozen" and key ~= "prologue" and key ~= "gate" then -- 273
+		return { -- 278
+			actorRole = "zhoushu", -- 279
+			cue = "危", -- 280
+			headline = "小满受惊停步 —— 走近按 [E] 轻敲两下安抚她", -- 281
+			urgent = true, -- 282
+			waypoints = {makeFrozenCompanionWaypoint(p)} -- 283
+		} -- 283
+	end -- 283
+	if key == "prologue" then -- 283
+		if p.phase == "prologue-escape" then -- 283
+			local cabX = p.ox + PROLOGUE_CABINET_LOCAL_X -- 290
+			return { -- 291
+				actorRole = "xiaoman", -- 292
+				cue = "危", -- 293
+				headline = "快向右奔跑躲进倒柜后方！", -- 294
+				urgent = true, -- 295
+				stepProgress = {current = 1, total = 3}, -- 296
+				waypoints = {{ -- 297
+					id = "prologue_cabinet", -- 298
+					label = "倒柜躲避", -- 299
+					category = "defend", -- 300
+					worldX = cabX, -- 301
+					worldY = 42, -- 302
+					depth = 0, -- 303
+					primary = true, -- 304
+					urgent = true, -- 305
+					groundRingRadius = 18, -- 306
+					groundY = 0, -- 307
+					depthAlignTolerance = 0, -- 308
+					promptYieldRadius = 40 -- 309
+				}} -- 309
+			} -- 309
+		end -- 309
+		local wellUnlocked = p.run.archive.childCleared and p.run.archive.soldierCleared and not p.run.archive.museumSeen -- 313
+		if p.phase == "prologue-wait" then -- 313
+			local wps = {{ -- 315
+				id = "prologue_give", -- 316
+				label = "倒柜后小满", -- 317
+				category = "interact", -- 318
+				worldX = p.partner.x, -- 319
+				worldY = p.partner.y + p.partner.h + 24, -- 320
+				depth = p.partner.depth, -- 321
+				primary = true, -- 322
+				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 323
+				promptYieldRadius = 56 -- 324
+			}} -- 324
+			if wellUnlocked then -- 324
+				wps[#wps + 1] = { -- 327
+					id = "prologue_well", -- 328
+					label = "后院旧井", -- 329
+					category = "interact", -- 330
+					worldX = p.ox + 430, -- 331
+					worldY = 36, -- 332
+					depth = 0, -- 333
+					primary = false, -- 334
+					groundRingRadius = 28, -- 335
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 336
+					promptYieldRadius = 62 -- 337
+				} -- 337
+			end -- 337
+			return { -- 340
+				actorRole = "zhoushu", -- 341
+				cue = "行", -- 342
+				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出指南针", -- 343
+				urgent = false, -- 344
+				stepProgress = {current = 2, total = 3}, -- 345
+				waypoints = wps -- 346
+			} -- 346
+		end -- 346
+		local wps = {{ -- 349
+			id = "prologue_exit", -- 350
+			label = "院门出口", -- 351
+			category = "move", -- 352
+			worldX = p.ox + 660, -- 353
+			worldY = 74, -- 354
+			depth = 0, -- 355
+			primary = true, -- 356
+			depthAlignTolerance = 0, -- 357
+			promptYieldRadius = 56 -- 358
+		}} -- 358
+		if wellUnlocked then -- 358
+			wps[#wps + 1] = { -- 361
+				id = "prologue_well", -- 362
+				label = "后院旧井", -- 363
+				category = "interact", -- 364
+				worldX = p.ox + 430, -- 365
+				worldY = 36, -- 366
+				depth = 0, -- 367
+				primary = false, -- 368
+				groundRingRadius = 28, -- 369
+				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 370
+				promptYieldRadius = 62 -- 371
+			} -- 371
+		end -- 371
+		return { -- 374
+			actorRole = "zhoushu", -- 375
+			cue = "行", -- 376
+			headline = "带小满向右穿过院门柱，前往城中街道", -- 377
+			urgent = false, -- 378
+			stepProgress = {current = 3, total = 3}, -- 379
+			waypoints = wps -- 380
+		} -- 380
+	end -- 380
+	if key == "street" then -- 380
+		local enemy = findNearestAliveEnemy(p, true) -- 386
+		if enemy ~= nil then -- 386
+			return { -- 388
+				actorRole = "zhoushu", -- 389
+				cue = enemy.warn and "警" or "战", -- 390
+				headline = enemy.warn and "倭寇举铳 —— 贴柜台按住 [SHIFT] 挡弹或先手击倒" or "左键瞄射街心敌兵，[W/S] 切换前后车道借掩体推进", -- 391
+				urgent = enemy.warn, -- 394
+				stepProgress = {current = 1, total = 2}, -- 395
+				waypoints = {{ -- 396
+					id = "street_enemy", -- 397
+					label = enemy.warn and "举铳敌兵" or "街心敌兵", -- 398
+					category = "combat", -- 399
+					worldX = enemy.x, -- 400
+					worldY = enemy.y + enemy.h + 22, -- 401
+					depth = enemy.depth, -- 402
+					primary = true, -- 403
+					urgent = enemy.warn, -- 404
+					depthAlignTolerance = 0, -- 405
+					promptYieldRadius = 0 -- 406
+				}} -- 406
+			} -- 406
+		end -- 406
+		local wps = {{ -- 410
+			id = "street_exit", -- 411
+			label = "检查站入口", -- 412
+			category = "move", -- 413
+			worldX = p.ox + 900, -- 414
+			worldY = 76, -- 415
+			depth = 0, -- 416
+			primary = true, -- 417
+			depthAlignTolerance = 0 -- 418
+		}} -- 418
+		local lag = makeLaggingCompanionWaypoint(p) -- 420
+		if lag ~= nil then -- 420
+			wps[#wps + 1] = lag -- 421
+		end -- 421
+		return { -- 422
+			actorRole = "zhoushu", -- 423
+			cue = "行", -- 424
+			headline = "带小满从右侧门洞前往检查站", -- 425
+			urgent = false, -- 426
+			stepProgress = {current = 2, total = 2}, -- 427
+			waypoints = wps -- 428
+		} -- 428
+	end -- 428
+	if key == "checkpoint" then -- 428
+		if not p.cartDocked then -- 428
+			local handleX = p.cartAxle + p.room.cart.handleOffset -- 434
+			local trackDepth = p.room.cart.depth or 0 -- 435
+			if p.gripping then -- 435
+				return { -- 437
+					actorRole = "zhoushu", -- 438
+					cue = "机", -- 439
+					headline = "持续按住 [E]+[D] 将红布板车推入右侧装卸窝", -- 440
+					urgent = false, -- 441
+					stepProgress = {current = 1, total = 2}, -- 442
+					waypoints = {{ -- 443
+						id = "cp_dock", -- 444
+						label = "装卸轮窝", -- 445
+						category = "interact", -- 446
+						worldX = p.room.cart.endX, -- 447
+						worldY = p.room.cart.baseY + 28, -- 448
+						depth = trackDepth, -- 449
+						primary = true, -- 450
+						groundRingRadius = 34, -- 451
+						groundY = p.room.cart.baseY, -- 452
+						depthAlignTolerance = 0, -- 453
+						promptYieldRadius = 0 -- 454
+					}} -- 454
+				} -- 454
+			end -- 454
+			return { -- 458
+				actorRole = "zhoushu", -- 459
+				cue = "机", -- 460
+				headline = "走到红布板车左柄处，按住 [E]+[D] 推入装卸窝", -- 461
+				urgent = false, -- 462
+				stepProgress = {current = 1, total = 2}, -- 463
+				waypoints = {{ -- 464
+					id = "cp_cart", -- 465
+					label = "红布车左柄", -- 466
+					category = "interact", -- 467
+					worldX = handleX, -- 468
+					worldY = p.room.cart.baseY + p.room.cart.bodyH + 26, -- 469
+					depth = trackDepth, -- 470
+					primary = true, -- 471
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 472
+					promptYieldRadius = 68 -- 473
+				}} -- 473
+			} -- 473
+		end -- 473
+		local wps = {{ -- 477
+			id = "cp_exit", -- 478
+			label = "检查站出口", -- 479
+			category = "move", -- 480
+			worldX = p.ox + 860, -- 481
+			worldY = 74, -- 482
+			depth = 0, -- 483
+			primary = true, -- 484
+			depthAlignTolerance = 0 -- 485
+		}} -- 485
+		local lag = makeLaggingCompanionWaypoint(p) -- 487
+		if lag ~= nil then -- 487
+			wps[#wps + 1] = lag -- 488
+		end -- 488
+		return { -- 489
+			actorRole = "zhoushu", -- 490
+			cue = "行", -- 491
+			headline = "车轮落窝，带小满向右离开检查站", -- 492
+			urgent = false, -- 493
+			stepProgress = {current = 2, total = 2}, -- 494
+			waypoints = wps -- 495
+		} -- 495
+	end -- 495
+	if key == "s1-crossroad" then -- 495
+		local ____opt_5 = p.room.campaign -- 495
+		local exitX = ____opt_5 and ____opt_5.exitX or p.ox + 1500 -- 501
+		local enemy = findNearestAliveEnemy(p, true) -- 502
+		if enemy ~= nil and p.player.x < exitX - 240 then -- 502
+			return { -- 504
+				actorRole = "zhoushu", -- 505
+				cue = enemy.warn and "警" or "战", -- 506
+				headline = enemy.warn and "敌兵举铳预警 —— 贴掩体按住 [SHIFT] 挡弹，或先手射击击倒" or "借柜台与前后车道推进，瞄准清除前方街角敌兵", -- 507
+				urgent = enemy.warn, -- 510
+				stepProgress = {current = 1, total = 2}, -- 511
+				waypoints = {{ -- 512
+					id = "s1_enemy", -- 513
+					label = enemy.warn and "举铳敌兵" or "街角敌兵", -- 514
+					category = "combat", -- 515
+					worldX = enemy.x, -- 516
+					worldY = enemy.y + enemy.h + 22, -- 517
+					depth = enemy.depth, -- 518
+					primary = true, -- 519
+					urgent = enemy.warn, -- 520
+					depthAlignTolerance = 0, -- 521
+					promptYieldRadius = 0 -- 522
+				}} -- 522
+			} -- 522
+		end -- 522
+		local wps = {{ -- 526
+			id = "s1_exit", -- 527
+			label = "街尾门柱", -- 528
+			category = "move", -- 529
+			worldX = exitX, -- 530
+			worldY = 78, -- 531
+			depth = 0, -- 532
+			primary = true, -- 533
+			depthAlignTolerance = 0 -- 534
+		}} -- 534
+		local lag = makeLaggingCompanionWaypoint(p) -- 536
+		if lag ~= nil then -- 536
+			wps[#wps + 1] = lag -- 537
+		end -- 537
+		return { -- 538
+			actorRole = "zhoushu", -- 539
+			cue = "行", -- 540
+			headline = "街道已通，带小满向右穿过街尾门柱前往布行", -- 541
+			urgent = false, -- 542
+			stepProgress = {current = 2, total = 2}, -- 543
+			waypoints = wps -- 544
+		} -- 544
+	end -- 544
+	if key == "s2-drygoods" then -- 544
+		local ____opt_7 = p.room.campaign -- 544
+		local exitX = ____opt_7 and ____opt_7.exitX or p.ox + 1740 -- 550
+		local ____opt_9 = p.run.props.s2_board -- 550
+		local boardOpened = (____opt_9 and ____opt_9.broken) == true -- 551
+		local boardBox = findBoxById(p, "s2_board") -- 552
+		local isDrygoods = p.run.route == "drygoods" or not boardOpened and p.player.depth >= 12 and p.player.x < (boardBox and boardBox.cx or p.ox + 720) -- 553
+		if not boardOpened and isDrygoods and boardBox ~= nil then -- 553
+			return { -- 556
+				actorRole = "zhoushu", -- 557
+				cue = "机", -- 558
+				headline = "沿远道绕至布行窗板背后，按 [E] 放下窗板接应小满", -- 559
+				urgent = false, -- 560
+				stepProgress = {current = 1, total = 2}, -- 561
+				waypoints = {{ -- 562
+					id = "s2_board", -- 563
+					label = "布行窗板", -- 564
+					category = "interact", -- 565
+					worldX = boardBox.cx, -- 566
+					worldY = boardBox.y1 + 16, -- 567
+					depth = boardBox.depth, -- 568
+					primary = true, -- 569
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 570
+					promptYieldRadius = 58 -- 571
+				}} -- 571
+			} -- 571
+		end -- 571
+		local enemy = findNearestAliveEnemy(p, true) -- 576
+		if enemy ~= nil and p.player.x < exitX - 240 then -- 576
+			local wps = {{ -- 578
+				id = "s2_enemy", -- 579
+				label = enemy.warn and "举铳敌兵" or "装卸面敌兵", -- 580
+				category = "combat", -- 581
+				worldX = enemy.x, -- 582
+				worldY = enemy.y + enemy.h + 22, -- 583
+				depth = enemy.depth, -- 584
+				primary = true, -- 585
+				urgent = enemy.warn, -- 586
+				depthAlignTolerance = 0, -- 587
+				promptYieldRadius = 0 -- 588
+			}} -- 588
+			if not boardOpened and boardBox ~= nil and p.player.x < boardBox.cx + 120 then -- 588
+				wps[#wps + 1] = { -- 591
+					id = "s2_board_opt", -- 592
+					label = "远道窗板", -- 593
+					category = "interact", -- 594
+					worldX = boardBox.cx, -- 595
+					worldY = boardBox.y1 + 16, -- 596
+					depth = boardBox.depth, -- 597
+					primary = false, -- 598
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 599
+					promptYieldRadius = 58 -- 600
+				} -- 600
+			end -- 600
+			return { -- 603
+				actorRole = "zhoushu", -- 604
+				cue = enemy.warn and "警" or "战", -- 605
+				headline = enemy.warn and "敌兵举铳 —— 贴石柱或摊挡按住 [SHIFT] 挡弹，或先手反击" or "突破装卸面敌兵（也可走远道放窗板掩护），向牌楼推进", -- 606
+				urgent = enemy.warn, -- 609
+				stepProgress = {current = boardOpened and 2 or 1, total = 2}, -- 610
+				waypoints = wps -- 611
+			} -- 611
+		end -- 611
+		local wps = {{ -- 615
+			id = "s2_exit", -- 616
+			label = "牌楼出口", -- 617
+			category = "move", -- 618
+			worldX = exitX, -- 619
+			worldY = 82, -- 620
+			depth = 0, -- 621
+			primary = true, -- 622
+			depthAlignTolerance = 0 -- 623
+		}} -- 623
+		local lag = makeLaggingCompanionWaypoint(p) -- 625
+		if lag ~= nil then -- 625
+			wps[#wps + 1] = lag -- 626
+		end -- 626
+		return { -- 627
+			actorRole = "zhoushu", -- 628
+			cue = "行", -- 629
+			headline = "带小满向右穿过右侧牌楼，进入后巷", -- 630
+			urgent = false, -- 631
+			stepProgress = {current = 2, total = 2}, -- 632
+			waypoints = wps -- 633
+		} -- 633
+	end -- 633
+	if key == "s3-archway" then -- 633
+		local ____opt_13 = p.room.campaign -- 633
+		local exitX = ____opt_13 and ____opt_13.exitX or p.ox + 1320 -- 639
+		local enemy = findNearestAliveEnemy(p, true) -- 640
+		if enemy ~= nil and p.player.x < exitX - 200 then -- 640
+			return { -- 642
+				actorRole = "zhoushu", -- 643
+				cue = enemy.warn and "警" or "战", -- 644
+				headline = enemy.warn and "高处火器手举铳 —— 贴粮袋按住 [SHIFT] 挡弹或反击" or "借粮袋与装卸坡清除后巷敌兵，前往候检门", -- 645
+				urgent = enemy.warn, -- 648
+				stepProgress = {current = 1, total = 2}, -- 649
+				waypoints = {{ -- 650
+					id = "s3_enemy", -- 651
+					label = enemy.warn and "举铳敌兵" or "后巷敌兵", -- 652
+					category = "combat", -- 653
+					worldX = enemy.x, -- 654
+					worldY = enemy.y + enemy.h + 22, -- 655
+					depth = enemy.depth, -- 656
+					primary = true, -- 657
+					urgent = enemy.warn, -- 658
+					depthAlignTolerance = 0, -- 659
+					promptYieldRadius = 0 -- 660
+				}} -- 660
+			} -- 660
+		end -- 660
+		local wps = {{ -- 664
+			id = "s3_exit", -- 665
+			label = "候检门出口", -- 666
+			category = "move", -- 667
+			worldX = exitX, -- 668
+			worldY = 82, -- 669
+			depth = 0, -- 670
+			primary = true, -- 671
+			depthAlignTolerance = 0 -- 672
+		}} -- 672
+		local lag = makeLaggingCompanionWaypoint(p) -- 674
+		if lag ~= nil then -- 674
+			wps[#wps + 1] = lag -- 675
+		end -- 675
+		return { -- 676
+			actorRole = "zhoushu", -- 677
+			cue = "行", -- 678
+			headline = "与小满汇合，向右穿过候检门进入候检院", -- 679
+			urgent = false, -- 680
+			stepProgress = {current = 2, total = 2}, -- 681
+			waypoints = wps -- 682
+		} -- 682
+	end -- 682
+	if key == "c1-yard" then -- 682
+		local ____opt_15 = p.room.campaign -- 682
+		local exitX = ____opt_15 and ____opt_15.exitX or p.ox + 1860 -- 688
+		if not p.run.c1Latch then -- 688
+			local latchBox = findBoxById(p, "c1_latch") -- 690
+			local lx = latchBox and latchBox.cx or p.ox + 1770 -- 691
+			local ly = (latchBox and latchBox.y1 or 64) + 16 -- 692
+			local lDepth = latchBox and latchBox.depth or LANE_DEPTH.upper -- 693
+			local enemy = findNearestAliveEnemy(p, true) -- 694
+			local wps = {{ -- 695
+				id = "c1_latch", -- 696
+				label = "门背横闩", -- 697
+				category = "interact", -- 698
+				worldX = lx, -- 699
+				worldY = ly, -- 700
+				depth = lDepth, -- 701
+				primary = true, -- 702
+				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 703
+				promptYieldRadius = 64 -- 704
+			}} -- 704
+			if enemy ~= nil and math.abs(enemy.x - p.player.x) < 340 then -- 704
+				wps[#wps + 1] = { -- 707
+					id = "c1_enemy", -- 708
+					label = enemy.warn and "举铳敌兵" or "截断敌兵", -- 709
+					category = "combat", -- 710
+					worldX = enemy.x, -- 711
+					worldY = enemy.y + enemy.h + 20, -- 712
+					depth = enemy.depth, -- 713
+					primary = false, -- 714
+					urgent = enemy.warn, -- 715
+					depthAlignTolerance = 0, -- 716
+					promptYieldRadius = 0 -- 717
+				} -- 717
+			end -- 717
+			local nearDoor = math.abs(p.player.x - lx) < 220 -- 720
+			return { -- 721
+				actorRole = "zhoushu", -- 722
+				cue = enemy and enemy.warn and "警" or "机", -- 723
+				headline = enemy and enemy.warn and "敌兵举铳 —— 贴查验台按住 [SHIFT] 挡弹或击倒，再去远道抬闩" or (nearDoor and "绕到侧门远道背面，按 [E] 抬起门背横闩" or "穿过队栏与查验台，去最右侧远道侧门背面按 [E] 抬起横闩"), -- 724
+				urgent = (enemy and enemy.warn) == true, -- 729
+				stepProgress = {current = 1, total = 2}, -- 730
+				waypoints = wps -- 731
+			} -- 731
+		end -- 731
+		local wps = {{ -- 734
+			id = "c1_exit", -- 735
+			label = "军粮棚入口", -- 736
+			category = "move", -- 737
+			worldX = exitX, -- 738
+			worldY = 82, -- 739
+			depth = 0, -- 740
+			primary = true, -- 741
+			depthAlignTolerance = 0 -- 742
+		}} -- 742
+		local lag = makeLaggingCompanionWaypoint(p) -- 744
+		if lag ~= nil then -- 744
+			wps[#wps + 1] = lag -- 745
+		end -- 745
+		return { -- 746
+			actorRole = "zhoushu", -- 747
+			cue = "行", -- 748
+			headline = "侧门已开，带小满向右穿过门洞进入军粮棚", -- 749
+			urgent = false, -- 750
+			stepProgress = {current = 2, total = 2}, -- 751
+			waypoints = wps -- 752
+		} -- 752
+	end -- 752
+	if key == "c2-granary" then -- 752
+		local ____opt_29 = p.room.campaign -- 752
+		local exitX = ____opt_29 and ____opt_29.exitX or p.ox + 1700 -- 758
+		local headline = resolveGranaryHeadline(p, true) -- 759
+		if not p.cartDocked then -- 759
+			local handleX = p.cartAxle + p.room.cart.handleOffset -- 761
+			local trackDepth = p.room.cart.depth or 0 -- 762
+			local wps = {} -- 763
+			if p.gripping then -- 763
+				wps[#wps + 1] = { -- 765
+					id = "c2_dock", -- 766
+					label = "板车轮窝", -- 767
+					category = "interact", -- 768
+					worldX = p.room.cart.endX, -- 769
+					worldY = p.room.cart.baseY + 28, -- 770
+					depth = trackDepth, -- 771
+					primary = true, -- 772
+					groundRingRadius = 34, -- 773
+					groundY = p.room.cart.baseY, -- 774
+					depthAlignTolerance = 0, -- 775
+					promptYieldRadius = 0 -- 776
+				} -- 776
+			else -- 776
+				wps[#wps + 1] = { -- 779
+					id = "c2_cart_handle", -- 780
+					label = "红布车左柄", -- 781
+					category = "interact", -- 782
+					worldX = handleX, -- 783
+					worldY = p.room.cart.baseY + p.room.cart.bodyH + 28, -- 784
+					depth = trackDepth, -- 785
+					primary = true, -- 786
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 787
+					promptYieldRadius = 68 -- 788
+				} -- 788
+				local ____opt_31 = p.run.props.c2_curtain -- 788
+				local curtainDone = (____opt_31 and ____opt_31.revealed) == true -- 790
+				local postBox = findBoxById(p, "c2_post") -- 791
+				if not curtainDone and postBox ~= nil and p.player.x > p.ox + 860 then -- 791
+					wps[#wps + 1] = { -- 793
+						id = "c2_curtain_post", -- 794
+						label = "远柱放帘", -- 795
+						category = "interact", -- 796
+						worldX = postBox.cx, -- 797
+						worldY = 84, -- 798
+						depth = postBox.depth, -- 799
+						primary = false, -- 800
+						depthAlignTolerance = INTERACT_DEPTH_REACH, -- 801
+						promptYieldRadius = 58 -- 802
+					} -- 802
+				end -- 802
+			end -- 802
+			return { -- 806
+				actorRole = "zhoushu", -- 807
+				cue = "机", -- 808
+				headline = headline, -- 809
+				urgent = false, -- 810
+				stepProgress = {current = 1, total = 3}, -- 811
+				waypoints = wps -- 812
+			} -- 812
+		end -- 812
+		if not p.run.c2Latch then -- 812
+			local latchBox = findBoxById(p, "c2_latch") -- 816
+			return { -- 817
+				actorRole = "zhoushu", -- 818
+				cue = "机", -- 819
+				headline = headline, -- 820
+				urgent = false, -- 821
+				stepProgress = {current = 2, total = 3}, -- 822
+				waypoints = {{ -- 823
+					id = "c2_latch", -- 824
+					label = "连杆门闩", -- 825
+					category = "interact", -- 826
+					worldX = latchBox and latchBox.cx or p.ox + 1575, -- 827
+					worldY = (latchBox and latchBox.y1 or 64) + 18, -- 828
+					depth = latchBox and latchBox.depth or 0, -- 829
+					primary = true, -- 830
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 831
+					promptYieldRadius = 58 -- 832
+				}} -- 832
+			} -- 832
+		end -- 832
+		local wps = {{ -- 836
+			id = "c2_exit", -- 837
+			label = "棚尾城门", -- 838
+			category = "move", -- 839
+			worldX = exitX, -- 840
+			worldY = 82, -- 841
+			depth = 0, -- 842
+			primary = true, -- 843
+			depthAlignTolerance = 0 -- 844
+		}} -- 844
+		local lag = makeLaggingCompanionWaypoint(p) -- 846
+		if lag ~= nil then -- 846
+			wps[#wps + 1] = lag -- 847
+		end -- 847
+		return { -- 848
+			actorRole = "zhoushu", -- 849
+			cue = "行", -- 850
+			headline = headline, -- 851
+			urgent = false, -- 852
+			stepProgress = {current = 3, total = 3}, -- 853
+			waypoints = wps -- 854
+		} -- 854
+	end -- 854
+	if key == "gate" then -- 854
+		local ____opt_39 = p.room.story -- 854
+		local g = ____opt_39 and ____opt_39.gate -- 860
+		local winchX = g and g.winchX or p.ox + 118 -- 861
+		local doorX = g and g.doorX or p.ox + 860 -- 862
+		local exitX = g and g.exitX or p.ox + 990 -- 863
+		if p.phase == "gate-idle" then -- 863
+			local partnerReady = p:isGatePartnerReady() -- 865
+			local nearWinch = p:isNearGateWinchZone() -- 866
+			local atWinch = p:isAtGateWinch() -- 867
+			local needReturn = not p.gateNeedConfirm and partnerReady and not atWinch -- 868
+			local urgent = p.gateNeedConfirm or needReturn -- 869
+			local headline = p.gateNeedConfirm and (nearWinch and "按 [E] 确认重新开启 45 秒守门" or "回到左侧绞盘处按 [E] 重新开启 45 秒守门") or (needReturn and "小满已到门洞 —— 速回左侧绞盘中道（或近处按 [E]）开启守点" or "守在左侧绞盘，待小满至右侧门洞即开启 45 秒守点") -- 870
+			return { -- 875
+				actorRole = "zhoushu", -- 876
+				cue = p.gateNeedConfirm and "警" or "守", -- 877
+				headline = headline, -- 878
+				urgent = urgent, -- 879
+				stepProgress = {current = 1, total = 3}, -- 880
+				waypoints = {{ -- 881
+					id = "gate_winch", -- 882
+					label = needReturn and "速回绞盘" or "绞盘就位", -- 883
+					category = "defend", -- 884
+					worldX = winchX, -- 885
+					worldY = 66, -- 886
+					depth = 0, -- 887
+					primary = true, -- 888
+					urgent = urgent, -- 889
+					groundRingRadius = 34, -- 890
+					groundY = 0, -- 891
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 892
+					promptYieldRadius = 56 -- 893
+				}} -- 893
+			} -- 893
+		end -- 893
+		if p.phase == "gate-hold" then -- 893
+			local enemy = findNearestAliveEnemy(p, true) -- 898
+			local hasAlive = enemy ~= nil -- 899
+			local threatened = enemy ~= nil and enemy.warn -- 900
+			local wrongSide = p.coverHug and hasAlive and not p.coverBlocking -- 901
+			local wps = {} -- 902
+			if enemy ~= nil then -- 902
+				wps[#wps + 1] = { -- 904
+					id = "gate_enemy", -- 905
+					label = threatened and "举铳来敌" or "来犯敌兵", -- 906
+					category = "combat", -- 907
+					worldX = enemy.x, -- 908
+					worldY = enemy.y + enemy.h + 22, -- 909
+					depth = enemy.depth, -- 910
+					primary = true, -- 911
+					urgent = threatened, -- 912
+					depthAlignTolerance = 0, -- 913
+					promptYieldRadius = 0 -- 914
+				} -- 914
+			end -- 914
+			if wrongSide or not p.coverHug then -- 914
+				wps[#wps + 1] = { -- 918
+					id = "gate_barricade", -- 919
+					label = "街垒左侧掩体", -- 920
+					category = "defend", -- 921
+					worldX = p.ox + 502, -- 922
+					worldY = 52, -- 923
+					depth = 0, -- 924
+					primary = enemy == nil, -- 925
+					urgent = wrongSide, -- 926
+					groundRingRadius = 20, -- 927
+					groundY = 0, -- 928
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 929
+					promptYieldRadius = 68 -- 930
+				} -- 930
+			end -- 930
+			local headline = threatened and "倭寇举铳 —— 贴街垒按住 [SHIFT] 挡弹或先手击倒！" or (wrongSide and "背向来敌无法挡弹 —— 换到街垒左侧贴靠挡弹！" or "贴街垒按住 [SHIFT] 挡弹并瞄射守满 45 秒（血量决定分岔）") -- 933
+			return { -- 938
+				actorRole = "zhoushu", -- 939
+				cue = (threatened or wrongSide) and "警" or "守", -- 940
+				headline = headline, -- 941
+				urgent = threatened or wrongSide, -- 942
+				stepProgress = {current = 2, total = 3}, -- 943
+				waypoints = wps -- 944
+			} -- 944
+		end -- 944
+		if p.phase == "gate-send" then -- 944
+			return { -- 948
+				actorRole = "zhoushu", -- 949
+				cue = "行", -- 950
+				headline = "守满了！快走到右侧城门洞按 [E] 送小满出城", -- 951
+				urgent = true, -- 952
+				stepProgress = {current = 3, total = 3}, -- 953
+				waypoints = {{ -- 954
+					id = "gate_door", -- 955
+					label = "城门洞送别", -- 956
+					category = "interact", -- 957
+					worldX = doorX, -- 958
+					worldY = 94, -- 959
+					depth = 0, -- 960
+					primary = true, -- 961
+					urgent = true, -- 962
+					groundRingRadius = 36, -- 963
+					groundY = 0, -- 964
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 965
+					promptYieldRadius = 64 -- 966
+				}} -- 966
+			} -- 966
+		end -- 966
+		if p.phase == "gate-wait" then -- 966
+			return { -- 971
+				actorRole = "xiaoman", -- 972
+				cue = "牵", -- 973
+				headline = "门后传来两下轻叩 —— 持续按住 [E] 伸手牵起周戍（勿松手）", -- 974
+				urgent = true, -- 975
+				waypoints = {{ -- 976
+					id = "gate_hand", -- 977
+					label = "伸手牵起", -- 978
+					category = "interact", -- 979
+					worldX = doorX + 30, -- 980
+					worldY = 84, -- 981
+					depth = 0, -- 982
+					primary = true, -- 983
+					urgent = true, -- 984
+					depthAlignTolerance = 0, -- 985
+					promptYieldRadius = 80 -- 986
+				}} -- 986
+			} -- 986
+		end -- 986
+		return { -- 990
+			actorRole = role, -- 991
+			cue = "行", -- 992
+			headline = "沿门外小道向右走出城门", -- 993
+			urgent = false, -- 994
+			waypoints = {{ -- 995
+				id = "gate_exit", -- 996
+				label = "门外小道", -- 997
+				category = "move", -- 998
+				worldX = exitX, -- 999
+				worldY = 74, -- 1000
+				depth = 0, -- 1001
+				primary = true, -- 1002
+				depthAlignTolerance = 0 -- 1003
+			}} -- 1003
+		} -- 1003
+	end -- 1003
+	if key == "gatepath" then -- 1003
+		local ____opt_47 = p.room.story -- 1003
+		local gp = ____opt_47 and ____opt_47.gatepath -- 1010
+		local carryX = gp and gp.carryX or p.ox + 840 -- 1011
+		local exitX = gp and gp.exitX or p.ox + 980 -- 1012
+		if not p.carryOn then -- 1012
+			local carryRingR = 22 -- 1014
+			local stair = p.room.stairs[1] -- 1015
+			local platformY = stair ~= nil and stair.y1 or 48 -- 1016
+			return { -- 1017
+				actorRole = "zhoushu", -- 1018
+				cue = "行", -- 1019
+				headline = "牵起小满沿巷路向右，踏上高石阶背起她", -- 1020
+				urgent = false, -- 1021
+				stepProgress = {current = 1, total = 2}, -- 1022
+				waypoints = {{ -- 1023
+					id = "gp_carry", -- 1024
+					label = "高石阶前", -- 1025
+					category = "move", -- 1026
+					worldX = carryX + carryRingR, -- 1027
+					worldY = platformY + 48, -- 1028
+					depth = 0, -- 1029
+					primary = true, -- 1030
+					groundRingRadius = carryRingR, -- 1031
+					groundY = platformY, -- 1032
+					depthAlignTolerance = 0 -- 1033
+				}} -- 1033
+			} -- 1033
+		end -- 1033
+		return { -- 1037
+			actorRole = "zhoushu", -- 1038
+			cue = "行", -- 1039
+			headline = "背起小满踏上高石阶，从平台尽头启程护送", -- 1040
+			urgent = false, -- 1041
+			stepProgress = {current = 2, total = 2}, -- 1042
+			waypoints = {{ -- 1043
+				id = "gp_exit", -- 1044
+				label = "山路入口", -- 1045
+				category = "move", -- 1046
+				worldX = exitX, -- 1047
+				worldY = 94, -- 1048
+				depth = 0, -- 1049
+				primary = true, -- 1050
+				depthAlignTolerance = 0 -- 1051
+			}} -- 1051
+		} -- 1051
+	end -- 1051
+	if key == "escort1" or key == "escort2" or key == "escort3" or key == "escort4" or key == "escort5" then -- 1051
+		local ____opt_53 = p.room.campaign -- 1051
+		local exitX = ____opt_53 and ____opt_53.exitX or p.room.maxX - 100 -- 1058
+		if key == "escort3" then -- 1058
+			local crafted = p.craftBench.firstCraftDone -- 1062
+			local benchBox = findBoxById(p, "e3_bench") -- 1063
+			local benchX = benchBox and benchBox.cx or p.ox + 620 -- 1064
+			local benchDepth = benchBox and benchBox.depth or 16 -- 1065
+			if not crafted then -- 1065
+				return { -- 1067
+					actorRole = "zhoushu", -- 1068
+					cue = "机", -- 1069
+					headline = p:inCraftBenchReach() and "按 [E] 打开安全工台，使用筹码改制专属火铳" or "走到山腰安全工台旁按 [E] 改制武器", -- 1070
+					urgent = false, -- 1073
+					stepProgress = {current = 1, total = 2}, -- 1074
+					waypoints = {{ -- 1075
+						id = "e3_bench", -- 1076
+						label = "安全工台", -- 1077
+						category = "interact", -- 1078
+						worldX = benchX, -- 1079
+						worldY = 66, -- 1080
+						depth = benchDepth, -- 1081
+						primary = true, -- 1082
+						groundRingRadius = 36, -- 1083
+						groundY = 0, -- 1084
+						depthAlignTolerance = 0, -- 1085
+						promptYieldRadius = 72 -- 1086
+					}} -- 1086
+				} -- 1086
+			end -- 1086
+			local wps = {{ -- 1090
+				id = "e3_exit", -- 1091
+				label = "出站门柱", -- 1092
+				category = "move", -- 1093
+				worldX = exitX, -- 1094
+				worldY = 82, -- 1095
+				depth = 0, -- 1096
+				primary = true, -- 1097
+				depthAlignTolerance = 0 -- 1098
+			}} -- 1098
+			local target = findNearestAliveEnemy(p, false) -- 1100
+			if target ~= nil then -- 1100
+				wps[#wps + 1] = { -- 1102
+					id = "e3_target", -- 1103
+					label = "试射木靶", -- 1104
+					category = "combat", -- 1105
+					worldX = target.x, -- 1106
+					worldY = target.y + target.h + 18, -- 1107
+					depth = target.depth, -- 1108
+					primary = false, -- 1109
+					depthAlignTolerance = 0 -- 1110
+				} -- 1110
+			end -- 1110
+			return { -- 1113
+				actorRole = "zhoushu", -- 1114
+				cue = "行", -- 1115
+				headline = "改制完成！可对右侧木靶试射新枪，随后向右出站再背小满", -- 1116
+				urgent = false, -- 1117
+				stepProgress = {current = 2, total = 2}, -- 1118
+				waypoints = wps -- 1119
+			} -- 1119
+		end -- 1119
+		local enemy = findNearestAliveEnemy(p, true) -- 1124
+		local aliveCount = countAliveEnemies(p) -- 1125
+		local wps = {} -- 1126
+		if key == "escort2" and #p.pickups > 0 then -- 1126
+			local bestPk = p.pickups[1] -- 1130
+			local bestD = 1000000000 -- 1131
+			local pi = 0 -- 1132
+			do -- 1132
+				pi = 0 -- 1133
+				while pi < #p.pickups do -- 1133
+					do -- 1133
+						local pk = p.pickups[pi + 1] -- 1134
+						if pk.kind ~= "wood" and pk.kind ~= "bell" then -- 1134
+							goto __continue99 -- 1135
+						end -- 1135
+						local d = math.abs(pk.x - p.player.x) -- 1136
+						if d < bestD then -- 1136
+							bestD = d -- 1138
+							bestPk = pk -- 1139
+						end -- 1139
+					end -- 1139
+					::__continue99:: -- 1139
+					pi = pi + 1 -- 1133
+				end -- 1133
+			end -- 1133
 			if bestPk ~= nil and (bestPk.kind == "wood" or bestPk.kind == "bell") then -- 1133
-				wps[#wps + 1] = { -- 1134
-					id = "e2_pk_" .. bestPk.id, -- 1135
-					label = bestPk.kind == "bell" and "铃纹筹" or "木纹筹", -- 1136
-					category = "interact", -- 1137
-					worldX = bestPk.x, -- 1138
-					worldY = bestPk.y + 34, -- 1139
-					depth = bestPk.depth or 0, -- 1140
-					primary = false, -- 1141
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1142
-					promptYieldRadius = 48 -- 1143
-				} -- 1143
-			end -- 1143
-		end -- 1143
-		local exitLabel = key == "escort5" and "北塔门前" or (key == "escort2" and "粮棚出口" or "安全出口") -- 1148
-		local exitWp = { -- 1149
-			id = key .. "_exit", -- 1150
-			label = exitLabel, -- 1151
-			category = "move", -- 1152
-			worldX = exitX, -- 1153
-			worldY = 82, -- 1154
-			depth = 0, -- 1155
-			primary = true, -- 1156
-			depthAlignTolerance = 0 -- 1157
-		} -- 1157
-		__TS__ArrayUnshift(wps, exitWp) -- 1159
-		if enemy ~= nil and enemy.warn then -- 1161
-			wps[#wps + 1] = { -- 1162
-				id = key .. "_warn_enemy", -- 1163
-				label = "举铳敌兵", -- 1164
-				category = "combat", -- 1165
-				worldX = enemy.x, -- 1166
-				worldY = enemy.y + enemy.h + 22, -- 1167
-				depth = enemy.depth, -- 1168
-				primary = false, -- 1169
-				urgent = true, -- 1170
-				depthAlignTolerance = 0 -- 1171
-			} -- 1171
-			return { -- 1173
-				actorRole = "zhoushu", -- 1174
-				cue = "警", -- 1175
-				headline = "敌兵举铳 —— 贴掩体按住 [SHIFT] 挡弹或翻滚避开，按 [Q] 可慢时换弹", -- 1176
-				urgent = true, -- 1177
-				waypoints = wps -- 1178
-			} -- 1178
-		end -- 1178
-		if p.reloadOpen then -- 1182
-			return { -- 1183
-				actorRole = "zhoushu", -- 1184
-				cue = "弹", -- 1185
-				headline = "慢时换弹：从左下起点一笔连至右上复位（经铃纹/灯纹获特效）", -- 1186
-				urgent = false, -- 1187
-				waypoints = {} -- 1188
-			} -- 1188
-		end -- 1188
-		if key == "escort2" and #p.pickups > 0 then -- 1192
-			return { -- 1193
-				actorRole = "zhoushu", -- 1194
-				cue = "筹", -- 1195
-				headline = "背负小满沿途拾取木纹筹与铃纹筹（下段工台改制用），向右出棚", -- 1196
-				urgent = false, -- 1197
-				waypoints = wps -- 1198
-			} -- 1198
-		end -- 1198
-		local headline = aliveCount > 0 and (key == "escort5" and "带着改制火铳突破塔前敌兵，护小满直抵北塔门前" or "背负小满突破拦路敌兵向右脱身（[Q] 或右键可开慢时换弹盘）") or (key == "escort5" and "前方就是北塔！背着小满向右抵达塔门" or "敌阻已清，背着小满向右抵达安全出口") -- 1202
-		return { -- 1209
-			actorRole = "zhoushu", -- 1210
-			cue = aliveCount > 0 and "战" or "行", -- 1211
-			headline = headline, -- 1212
-			urgent = false, -- 1213
-			waypoints = wps -- 1214
-		} -- 1214
-	end -- 1214
-	if key == "outside" then -- 1219
-		if not p.cartDocked then -- 1220
-			local handleX = p.cartAxle + p.room.cart.handleOffset -- 1221
-			local onUpper = p.player.y >= p.room.cart.baseY - 25 -- 1222
-			if not onUpper then -- 1223
-				local stair = p.room.stairs[1] -- 1224
-				local sx = stair ~= nil and stair.x1 or p.ox + 128 -- 1225
-				return { -- 1226
-					actorRole = "xiaoman", -- 1227
-					cue = "行", -- 1228
-					headline = "先沿左侧石阶登上二楼台面，去找红布车右柄", -- 1229
-					urgent = false, -- 1230
-					stepProgress = {current = 1, total = 3}, -- 1231
-					waypoints = {{ -- 1232
-						id = "out_stair_up", -- 1233
-						label = "左侧石阶", -- 1234
-						category = "move", -- 1235
-						worldX = sx, -- 1236
-						worldY = p.room.cart.baseY + 24, -- 1237
-						depth = 0, -- 1238
-						primary = true, -- 1239
-						depthAlignTolerance = 0 -- 1240
-					}} -- 1240
-				} -- 1240
-			end -- 1240
-			if p.gripping then -- 1244
-				local stopX = p.room.cart.endX + p.room.cart.handleOffset -- 1245
-				return { -- 1246
-					actorRole = "xiaoman", -- 1247
-					cue = "机", -- 1248
-					headline = "持续按住 [E]+[D] 拉着红布车走到右侧光环处落窝", -- 1249
-					urgent = false, -- 1250
-					stepProgress = {current = 1, total = 3}, -- 1251
-					waypoints = {{ -- 1252
-						id = "out_cart_dock", -- 1253
-						label = "拉至此处", -- 1254
-						category = "interact", -- 1255
-						worldX = stopX, -- 1256
-						worldY = p.room.cart.baseY + 26, -- 1257
-						depth = p.room.cart.depth or 0, -- 1258
-						primary = true, -- 1259
-						groundRingRadius = 20, -- 1260
-						groundY = p.room.cart.baseY, -- 1261
-						depthAlignTolerance = 0, -- 1262
-						promptYieldRadius = 0 -- 1263
-					}} -- 1263
-				} -- 1263
-			end -- 1263
-			return { -- 1267
-				actorRole = "xiaoman", -- 1268
-				cue = "机", -- 1269
-				headline = p:cartHandleInReach() and "按住 [E]+[D] 把红布车向右拉入空车窝" or "走到红布车右侧车柄处，按住 [E]+[D] 拉入空车窝", -- 1270
-				urgent = false, -- 1273
-				stepProgress = {current = 1, total = 3}, -- 1274
-				waypoints = {{ -- 1275
-					id = "out_cart_handle", -- 1276
-					label = "红布车右柄", -- 1277
-					category = "interact", -- 1278
-					worldX = handleX, -- 1279
-					worldY = p.room.cart.baseY + p.room.cart.bodyH + 26, -- 1280
-					depth = 0, -- 1281
-					primary = true, -- 1282
-					depthAlignTolerance = 28, -- 1283
-					promptYieldRadius = 64 -- 1284
-				}} -- 1284
-			} -- 1284
-		end -- 1284
-		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1288
-		local archRingR = 32 -- 1289
-		local inOrPastArch = p.checkpoint >= p.room.arch.x1 or p.player.y <= p.room.arch.y + 22 and p.player.x >= archCx - archRingR -- 1290
-		if not inOrPastArch then -- 1292
-			if p.player.y > p.room.arch.y + 22 then -- 1293
-				local stair = p.room.stairs[1] -- 1294
-				local sx = stair ~= nil and stair.x0 - 4 or p.ox + 52 -- 1295
-				return { -- 1296
-					actorRole = "xiaoman", -- 1297
-					cue = "行", -- 1298
-					headline = "车轮落窝、拱栓已收！返回左侧石阶下回地面", -- 1299
-					urgent = false, -- 1300
-					stepProgress = {current = 2, total = 3}, -- 1301
-					waypoints = {{ -- 1302
-						id = "out_stair_down", -- 1303
-						label = "下楼石阶", -- 1304
-						category = "move", -- 1305
-						worldX = sx, -- 1306
-						worldY = 42, -- 1307
-						depth = 0, -- 1308
-						primary = true, -- 1309
-						depthAlignTolerance = 0, -- 1310
-						promptYieldRadius = 68 -- 1311
-					}} -- 1311
-				} -- 1311
-			end -- 1311
-			return { -- 1315
-				actorRole = "xiaoman", -- 1316
-				cue = "潜", -- 1317
-				headline = "走到低矮拱洞口，按住 [CTRL] 蹲伏向右穿过矮拱", -- 1318
-				urgent = false, -- 1319
-				stepProgress = {current = 2, total = 3}, -- 1320
-				waypoints = {{ -- 1321
-					id = "out_arch", -- 1322
-					label = "低矮拱洞", -- 1323
-					category = "move", -- 1324
-					worldX = archCx, -- 1325
-					worldY = 32, -- 1326
-					depth = 0, -- 1327
-					primary = true, -- 1328
-					groundRingRadius = archRingR, -- 1329
-					groundY = 0, -- 1330
-					depthAlignTolerance = 36, -- 1331
-					promptYieldRadius = 66 -- 1332
-				}} -- 1332
-			} -- 1332
-		end -- 1332
-		return { -- 1336
-			actorRole = "xiaoman", -- 1337
-			cue = "行", -- 1338
-			headline = p.player.x < p.room.arch.x1 and "保持 [CTRL] 蹲伏穿出矮拱，沿墙根小路向右前往北塔" or "沿墙根小路向右，朝远方北塔灯火前行", -- 1339
-			urgent = false, -- 1342
-			stepProgress = {current = 3, total = 3}, -- 1343
-			waypoints = {{ -- 1344
-				id = "out_exit", -- 1345
-				label = "墙根去路", -- 1346
-				category = "move", -- 1347
-				worldX = p.ox + 1160, -- 1348
-				worldY = 84, -- 1349
-				depth = 0, -- 1350
-				primary = true, -- 1351
-				depthAlignTolerance = 0 -- 1352
-			}} -- 1352
-		} -- 1352
-	end -- 1352
-	if key == "village" then -- 1358
-		local tableCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1359
-		if p.scavChase then -- 1360
-			return { -- 1361
-				actorRole = "xiaoman", -- 1362
-				cue = "危", -- 1363
-				headline = "拾荒者追来 —— 速按 [CTRL] 钻进木桌底下甩开视线！", -- 1364
-				urgent = true, -- 1365
-				stepProgress = {current = 2, total = 3}, -- 1366
-				waypoints = {{ -- 1367
-					id = "vil_table_hide", -- 1368
-					label = "钻进桌底", -- 1369
-					category = "defend", -- 1370
-					worldX = tableCx, -- 1371
-					worldY = 28, -- 1372
-					depth = 0, -- 1373
-					primary = true, -- 1374
-					urgent = true, -- 1375
-					groundRingRadius = 38, -- 1376
-					groundY = 0, -- 1377
-					depthAlignTolerance = 32, -- 1378
-					promptYieldRadius = 56 -- 1379
-				}} -- 1379
-			} -- 1379
-		end -- 1379
-		if p.passed then -- 1383
-			local culvX = p.ox + (CULVERT.left + CULVERT.right) * 0.5 -- 1384
-			local culvDepth = (CULVERT.front + CULVERT.back) * 0.5 -- 1385
-			return { -- 1386
-				actorRole = "xiaoman", -- 1387
-				cue = "潜", -- 1388
-				headline = "走到右侧后墙暗渠口，按 [W] 贴近后墙并按 [CTRL] 蹲伏钻入", -- 1389
-				urgent = false, -- 1390
-				stepProgress = {current = 3, total = 3}, -- 1391
-				waypoints = {{ -- 1392
-					id = "vil_culvert", -- 1393
-					label = "后墙暗渠", -- 1394
-					category = "move", -- 1395
-					worldX = culvX, -- 1396
-					worldY = 30, -- 1397
-					depth = culvDepth, -- 1398
-					primary = true, -- 1399
-					groundRingRadius = 32, -- 1400
-					groundY = 0, -- 1401
-					depthAlignTolerance = 24, -- 1402
-					promptYieldRadius = 58 -- 1403
-				}} -- 1403
-			} -- 1403
-		end -- 1403
-		if p.hasBottle then -- 1407
-			local basinX = p.room.basinX or p.ox + 548 -- 1408
-			local brickX = p.room.brickX or p.ox + 608 -- 1409
-			return { -- 1410
-				actorRole = "xiaoman", -- 1411
-				cue = "诱", -- 1412
-				headline = "按住 [F] 瞄准右侧铁盆或砖地松手投瓶，引开拾荒者", -- 1413
-				urgent = false, -- 1414
-				stepProgress = {current = 2, total = 3}, -- 1415
-				waypoints = {{ -- 1416
-					id = "vil_basin", -- 1418
-					label = "投向铁盆", -- 1419
-					category = "throw", -- 1420
-					worldX = basinX, -- 1421
-					worldY = 22, -- 1422
-					depth = 18, -- 1423
-					primary = true, -- 1424
-					groundRingRadius = 30, -- 1425
-					groundY = 0, -- 1426
-					depthAlignTolerance = 0, -- 1427
-					promptYieldRadius = 0 -- 1428
-				}, { -- 1430
-					id = "vil_brick", -- 1431
-					label = "砖地响点", -- 1432
-					category = "throw", -- 1433
-					worldX = brickX, -- 1434
-					worldY = 16, -- 1435
-					depth = 0, -- 1436
-					primary = false, -- 1437
-					groundRingRadius = 24, -- 1438
-					groundY = 0, -- 1439
-					depthAlignTolerance = 0, -- 1440
-					promptYieldRadius = 0 -- 1441
-				}} -- 1441
-			} -- 1441
-		end -- 1441
-		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1446
-			local passX = p.room.passLine or p.ox + 440 -- 1447
-			return { -- 1448
-				actorRole = "xiaoman", -- 1449
-				cue = "潜", -- 1450
-				headline = "拾荒者已被声响引开 —— 趁隙从桌前绕行或按 [CTRL] 钻过桌底！", -- 1451
-				urgent = false, -- 1452
-				stepProgress = {current = 2, total = 3}, -- 1453
-				waypoints = {{ -- 1454
-					id = "vil_pass", -- 1455
-					label = "越过院中", -- 1456
-					category = "move", -- 1457
-					worldX = passX + 18, -- 1458
-					worldY = 34, -- 1459
-					depth = 0, -- 1460
-					primary = true, -- 1461
-					depthAlignTolerance = 0, -- 1462
-					promptYieldRadius = 62 -- 1463
-				}} -- 1463
-			} -- 1463
-		end -- 1463
-		local bottle = p.room.bottle -- 1467
-		return { -- 1468
-			actorRole = "xiaoman", -- 1469
-			cue = "潜", -- 1470
-			headline = "先到左侧瓶架旁按 [E] 拾起陶瓶，再投响引开拾荒者", -- 1471
-			urgent = false, -- 1472
-			stepProgress = {current = 1, total = 3}, -- 1473
-			waypoints = {{ -- 1474
-				id = "vil_bottle", -- 1475
-				label = "瓶架拾瓶", -- 1476
-				category = "interact", -- 1477
-				worldX = bottle and bottle.x or p.ox + 112, -- 1478
-				worldY = (bottle and bottle.y or 52) + 22, -- 1479
-				depth = 0, -- 1480
-				primary = true, -- 1481
-				depthAlignTolerance = 36, -- 1482
-				promptYieldRadius = 60 -- 1483
-			}} -- 1483
-		} -- 1483
-	end -- 1483
-	if key == "forest" then -- 1489
-		local burrowX0 = p.ox + FOREST_BURROW.x -- 1490
-		local burrowX1 = burrowX0 + FOREST_BURROW.w -- 1491
-		local burrowCx = (burrowX0 + burrowX1) * 0.5 -- 1492
-		local burrowRingR = 32 -- 1493
-		local burrowDepth = (FOREST_BURROW.depth.min + FOREST_BURROW.depth.max) * 0.5 -- 1494
-		local burrowDepthTol = 50 -- 1495
-		local creekCx = p.ox + 1220 -- 1496
-		local exitX = p.ox + 1500 -- 1497
-		if p.dogState == "chase" then -- 1498
-			local shelters = {{ -- 1499
-				x = burrowCx, -- 1501
-				depth = burrowDepth, -- 1502
-				tol = burrowDepthTol, -- 1503
-				minX = burrowX0, -- 1504
-				maxX = burrowX1, -- 1505
-				minD = FOREST_BURROW.depth.min, -- 1506
-				maxD = FOREST_BURROW.depth.max, -- 1507
-				label = "树根窄洞" -- 1508
-			}, { -- 1510
-				x = p.ox + 745, -- 1511
-				depth = 5, -- 1512
-				tol = 50, -- 1513
-				minX = p.ox + 700, -- 1514
-				maxX = p.ox + 790, -- 1515
-				minD = -56, -- 1516
-				maxD = 66, -- 1517
-				label = "草丛隐蔽" -- 1518
-			}, { -- 1520
-				x = p.ox + 1195, -- 1521
-				depth = 5, -- 1522
-				tol = 50, -- 1523
-				minX = p.ox + 1150, -- 1524
-				maxX = p.ox + 1240, -- 1525
-				minD = -56, -- 1526
-				maxD = 66, -- 1527
-				label = "草丛隐蔽" -- 1528
+				wps[#wps + 1] = { -- 1143
+					id = "e2_pk_" .. bestPk.id, -- 1144
+					label = bestPk.kind == "bell" and "铃纹筹" or "木纹筹", -- 1145
+					category = "interact", -- 1146
+					worldX = bestPk.x, -- 1147
+					worldY = bestPk.y + 34, -- 1148
+					depth = bestPk.depth or 0, -- 1149
+					primary = false, -- 1150
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 1151
+					promptYieldRadius = 48 -- 1152
+				} -- 1152
+			end -- 1152
+		end -- 1152
+		local exitLabel = key == "escort5" and "北塔门前" or (key == "escort2" and "粮棚出口" or "安全出口") -- 1157
+		local exitWp = { -- 1158
+			id = key .. "_exit", -- 1159
+			label = exitLabel, -- 1160
+			category = "move", -- 1161
+			worldX = exitX, -- 1162
+			worldY = 82, -- 1163
+			depth = 0, -- 1164
+			primary = true, -- 1165
+			depthAlignTolerance = 0 -- 1166
+		} -- 1166
+		__TS__ArrayUnshift(wps, exitWp) -- 1168
+		if enemy ~= nil and enemy.warn then -- 1168
+			wps[#wps + 1] = { -- 1171
+				id = key .. "_warn_enemy", -- 1172
+				label = "举铳敌兵", -- 1173
+				category = "combat", -- 1174
+				worldX = enemy.x, -- 1175
+				worldY = enemy.y + enemy.h + 22, -- 1176
+				depth = enemy.depth, -- 1177
+				primary = false, -- 1178
+				urgent = true, -- 1179
+				depthAlignTolerance = 0 -- 1180
+			} -- 1180
+			return { -- 1182
+				actorRole = "zhoushu", -- 1183
+				cue = "警", -- 1184
+				headline = "敌兵举铳 —— 贴掩体按住 [SHIFT] 挡弹或翻滚避开，按 [Q] 可慢时换弹", -- 1185
+				urgent = true, -- 1186
+				waypoints = wps -- 1187
+			} -- 1187
+		end -- 1187
+		if p.reloadOpen then -- 1187
+			return { -- 1192
+				actorRole = "zhoushu", -- 1193
+				cue = "弹", -- 1194
+				headline = "慢时换弹：从左下起点一笔连至右上复位（经铃纹/灯纹获特效）", -- 1195
+				urgent = false, -- 1196
+				waypoints = {} -- 1197
+			} -- 1197
+		end -- 1197
+		if key == "escort2" and #p.pickups > 0 then -- 1197
+			return { -- 1202
+				actorRole = "zhoushu", -- 1203
+				cue = "筹", -- 1204
+				headline = "背负小满沿途拾取木纹筹与铃纹筹（下段工台改制用），向右出棚", -- 1205
+				urgent = false, -- 1206
+				waypoints = wps -- 1207
+			} -- 1207
+		end -- 1207
+		local headline = aliveCount > 0 and (key == "escort5" and "带着改制火铳突破塔前敌兵，护小满直抵北塔门前" or "背负小满突破拦路敌兵向右脱身（[Q] 或右键可开慢时换弹盘）") or (key == "escort5" and "前方就是北塔！背着小满向右抵达塔门" or "敌阻已清，背着小满向右抵达安全出口") -- 1211
+		return { -- 1218
+			actorRole = "zhoushu", -- 1219
+			cue = aliveCount > 0 and "战" or "行", -- 1220
+			headline = headline, -- 1221
+			urgent = false, -- 1222
+			waypoints = wps -- 1223
+		} -- 1223
+	end -- 1223
+	if key == "outside" then -- 1223
+		if not p.cartDocked then -- 1223
+			local handleX = p.cartAxle + p.room.cart.handleOffset -- 1230
+			local onUpper = p.player.y >= p.room.cart.baseY - 25 -- 1231
+			if not onUpper then -- 1231
+				local stair = p.room.stairs[1] -- 1233
+				local sx = stair ~= nil and stair.x1 or p.ox + 128 -- 1234
+				return { -- 1235
+					actorRole = "xiaoman", -- 1236
+					cue = "行", -- 1237
+					headline = "先沿左侧石阶登上二楼台面，去找红布车右柄", -- 1238
+					urgent = false, -- 1239
+					stepProgress = {current = 1, total = 3}, -- 1240
+					waypoints = {{ -- 1241
+						id = "out_stair_up", -- 1242
+						label = "左侧石阶", -- 1243
+						category = "move", -- 1244
+						worldX = sx, -- 1245
+						worldY = p.room.cart.baseY + 24, -- 1246
+						depth = 0, -- 1247
+						primary = true, -- 1248
+						depthAlignTolerance = 0 -- 1249
+					}} -- 1249
+				} -- 1249
+			end -- 1249
+			if p.gripping then -- 1249
+				local stopX = p.room.cart.endX + p.room.cart.handleOffset -- 1254
+				return { -- 1255
+					actorRole = "xiaoman", -- 1256
+					cue = "机", -- 1257
+					headline = "持续按住 [E]+[D] 拉着红布车走到右侧光环处落窝", -- 1258
+					urgent = false, -- 1259
+					stepProgress = {current = 1, total = 3}, -- 1260
+					waypoints = {{ -- 1261
+						id = "out_cart_dock", -- 1262
+						label = "拉至此处", -- 1263
+						category = "interact", -- 1264
+						worldX = stopX, -- 1265
+						worldY = p.room.cart.baseY + 26, -- 1266
+						depth = p.room.cart.depth or 0, -- 1267
+						primary = true, -- 1268
+						groundRingRadius = 20, -- 1269
+						groundY = p.room.cart.baseY, -- 1270
+						depthAlignTolerance = 0, -- 1271
+						promptYieldRadius = 0 -- 1272
+					}} -- 1272
+				} -- 1272
+			end -- 1272
+			return { -- 1276
+				actorRole = "xiaoman", -- 1277
+				cue = "机", -- 1278
+				headline = p:cartHandleInReach() and "按住 [E]+[D] 把红布车向右拉入空车窝" or "走到红布车右侧车柄处，按住 [E]+[D] 拉入空车窝", -- 1279
+				urgent = false, -- 1282
+				stepProgress = {current = 1, total = 3}, -- 1283
+				waypoints = {{ -- 1284
+					id = "out_cart_handle", -- 1285
+					label = "红布车右柄", -- 1286
+					category = "interact", -- 1287
+					worldX = handleX, -- 1288
+					worldY = p.room.cart.baseY + p.room.cart.bodyH + 26, -- 1289
+					depth = 0, -- 1290
+					primary = true, -- 1291
+					depthAlignTolerance = 28, -- 1292
+					promptYieldRadius = 64 -- 1293
+				}} -- 1293
+			} -- 1293
+		end -- 1293
+		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1297
+		local archRingR = 32 -- 1298
+		local inOrPastArch = p.checkpoint >= p.room.arch.x1 or p.player.y <= p.room.arch.y + 22 and p.player.x >= archCx - archRingR -- 1299
+		if not inOrPastArch then -- 1299
+			if p.player.y > p.room.arch.y + 22 then -- 1299
+				local stair = p.room.stairs[1] -- 1303
+				local sx = stair ~= nil and stair.x0 - 4 or p.ox + 52 -- 1304
+				return { -- 1305
+					actorRole = "xiaoman", -- 1306
+					cue = "行", -- 1307
+					headline = "车轮落窝、拱栓已收！返回左侧石阶下回地面", -- 1308
+					urgent = false, -- 1309
+					stepProgress = {current = 2, total = 3}, -- 1310
+					waypoints = {{ -- 1311
+						id = "out_stair_down", -- 1312
+						label = "下楼石阶", -- 1313
+						category = "move", -- 1314
+						worldX = sx, -- 1315
+						worldY = 42, -- 1316
+						depth = 0, -- 1317
+						primary = true, -- 1318
+						depthAlignTolerance = 0, -- 1319
+						promptYieldRadius = 68 -- 1320
+					}} -- 1320
+				} -- 1320
+			end -- 1320
+			return { -- 1324
+				actorRole = "xiaoman", -- 1325
+				cue = "潜", -- 1326
+				headline = "走到低矮拱洞口，按住 [CTRL] 蹲伏向右穿过矮拱", -- 1327
+				urgent = false, -- 1328
+				stepProgress = {current = 2, total = 3}, -- 1329
+				waypoints = {{ -- 1330
+					id = "out_arch", -- 1331
+					label = "低矮拱洞", -- 1332
+					category = "move", -- 1333
+					worldX = archCx, -- 1334
+					worldY = 32, -- 1335
+					depth = 0, -- 1336
+					primary = true, -- 1337
+					groundRingRadius = archRingR, -- 1338
+					groundY = 0, -- 1339
+					depthAlignTolerance = 36, -- 1340
+					promptYieldRadius = 66 -- 1341
+				}} -- 1341
+			} -- 1341
+		end -- 1341
+		return { -- 1345
+			actorRole = "xiaoman", -- 1346
+			cue = "行", -- 1347
+			headline = p.player.x < p.room.arch.x1 and "保持 [CTRL] 蹲伏穿出矮拱，沿墙根小路向右前往北塔" or "沿墙根小路向右，朝远方北塔灯火前行", -- 1348
+			urgent = false, -- 1351
+			stepProgress = {current = 3, total = 3}, -- 1352
+			waypoints = {{ -- 1353
+				id = "out_exit", -- 1354
+				label = "墙根去路", -- 1355
+				category = "move", -- 1356
+				worldX = p.ox + 1160, -- 1357
+				worldY = 84, -- 1358
+				depth = 0, -- 1359
+				primary = true, -- 1360
+				depthAlignTolerance = 0 -- 1361
+			}} -- 1361
+		} -- 1361
+	end -- 1361
+	if key == "village" then -- 1361
+		local tableCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 1368
+		if p.scavChase then -- 1368
+			return { -- 1370
+				actorRole = "xiaoman", -- 1371
+				cue = "危", -- 1372
+				headline = "拾荒者追来 —— 速按 [CTRL] 钻进木桌底下甩开视线！", -- 1373
+				urgent = true, -- 1374
+				stepProgress = {current = 2, total = 3}, -- 1375
+				waypoints = {{ -- 1376
+					id = "vil_table_hide", -- 1377
+					label = "钻进桌底", -- 1378
+					category = "defend", -- 1379
+					worldX = tableCx, -- 1380
+					worldY = 28, -- 1381
+					depth = 0, -- 1382
+					primary = true, -- 1383
+					urgent = true, -- 1384
+					groundRingRadius = 38, -- 1385
+					groundY = 0, -- 1386
+					depthAlignTolerance = 32, -- 1387
+					promptYieldRadius = 56 -- 1388
+				}} -- 1388
+			} -- 1388
+		end -- 1388
+		if p.passed then -- 1388
+			local culvX = p.ox + (CULVERT.left + CULVERT.right) * 0.5 -- 1393
+			local culvDepth = (CULVERT.front + CULVERT.back) * 0.5 -- 1394
+			return { -- 1395
+				actorRole = "xiaoman", -- 1396
+				cue = "潜", -- 1397
+				headline = "走到右侧后墙暗渠口，按 [W] 贴近后墙并按 [CTRL] 蹲伏钻入", -- 1398
+				urgent = false, -- 1399
+				stepProgress = {current = 3, total = 3}, -- 1400
+				waypoints = {{ -- 1401
+					id = "vil_culvert", -- 1402
+					label = "后墙暗渠", -- 1403
+					category = "move", -- 1404
+					worldX = culvX, -- 1405
+					worldY = 30, -- 1406
+					depth = culvDepth, -- 1407
+					primary = true, -- 1408
+					groundRingRadius = 32, -- 1409
+					groundY = 0, -- 1410
+					depthAlignTolerance = 24, -- 1411
+					promptYieldRadius = 58 -- 1412
+				}} -- 1412
+			} -- 1412
+		end -- 1412
+		if p.hasBottle then -- 1412
+			local basinX = p.room.basinX or p.ox + 548 -- 1417
+			local brickX = p.room.brickX or p.ox + 608 -- 1418
+			return { -- 1419
+				actorRole = "xiaoman", -- 1420
+				cue = "诱", -- 1421
+				headline = "按住 [F] 瞄准右侧铁盆或砖地松手投瓶，引开拾荒者", -- 1422
+				urgent = false, -- 1423
+				stepProgress = {current = 2, total = 3}, -- 1424
+				waypoints = {{ -- 1425
+					id = "vil_basin", -- 1427
+					label = "投向铁盆", -- 1428
+					category = "throw", -- 1429
+					worldX = basinX, -- 1430
+					worldY = 22, -- 1431
+					depth = 18, -- 1432
+					primary = true, -- 1433
+					groundRingRadius = 30, -- 1434
+					groundY = 0, -- 1435
+					depthAlignTolerance = 0, -- 1436
+					promptYieldRadius = 0 -- 1437
+				}, { -- 1437
+					id = "vil_brick", -- 1440
+					label = "砖地响点", -- 1441
+					category = "throw", -- 1442
+					worldX = brickX, -- 1443
+					worldY = 16, -- 1444
+					depth = 0, -- 1445
+					primary = false, -- 1446
+					groundRingRadius = 24, -- 1447
+					groundY = 0, -- 1448
+					depthAlignTolerance = 0, -- 1449
+					promptYieldRadius = 0 -- 1450
+				}} -- 1450
+			} -- 1450
+		end -- 1450
+		if p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" then -- 1450
+			local passX = p.room.passLine or p.ox + 440 -- 1456
+			return { -- 1457
+				actorRole = "xiaoman", -- 1458
+				cue = "潜", -- 1459
+				headline = "拾荒者已被声响引开 —— 趁隙从桌前绕行或按 [CTRL] 钻过桌底！", -- 1460
+				urgent = false, -- 1461
+				stepProgress = {current = 2, total = 3}, -- 1462
+				waypoints = {{ -- 1463
+					id = "vil_pass", -- 1464
+					label = "越过院中", -- 1465
+					category = "move", -- 1466
+					worldX = passX + 18, -- 1467
+					worldY = 34, -- 1468
+					depth = 0, -- 1469
+					primary = true, -- 1470
+					depthAlignTolerance = 0, -- 1471
+					promptYieldRadius = 62 -- 1472
+				}} -- 1472
+			} -- 1472
+		end -- 1472
+		local bottle = p.room.bottle -- 1476
+		return { -- 1477
+			actorRole = "xiaoman", -- 1478
+			cue = "潜", -- 1479
+			headline = "先到左侧瓶架旁按 [E] 拾起陶瓶，再投响引开拾荒者", -- 1480
+			urgent = false, -- 1481
+			stepProgress = {current = 1, total = 3}, -- 1482
+			waypoints = {{ -- 1483
+				id = "vil_bottle", -- 1484
+				label = "瓶架拾瓶", -- 1485
+				category = "interact", -- 1486
+				worldX = bottle and bottle.x or p.ox + 112, -- 1487
+				worldY = (bottle and bottle.y or 52) + 22, -- 1488
+				depth = 0, -- 1489
+				primary = true, -- 1490
+				depthAlignTolerance = 36, -- 1491
+				promptYieldRadius = 60 -- 1492
+			}} -- 1492
+		} -- 1492
+	end -- 1492
+	if key == "forest" then -- 1492
+		local burrowX0 = p.ox + FOREST_BURROW.x -- 1499
+		local burrowX1 = burrowX0 + FOREST_BURROW.w -- 1500
+		local burrowCx = (burrowX0 + burrowX1) * 0.5 -- 1501
+		local burrowRingR = 32 -- 1502
+		local burrowDepth = (FOREST_BURROW.depth.min + FOREST_BURROW.depth.max) * 0.5 -- 1503
+		local burrowDepthTol = 50 -- 1504
+		local creekCx = p.ox + 1220 -- 1505
+		local exitX = p.ox + 1500 -- 1506
+		if p.dogState == "chase" then -- 1506
+			local shelters = {{ -- 1508
+				x = burrowCx, -- 1520
+				depth = burrowDepth, -- 1521
+				tol = burrowDepthTol, -- 1522
+				minX = burrowX0, -- 1523
+				maxX = burrowX1, -- 1524
+				minD = FOREST_BURROW.depth.min, -- 1525
+				maxD = FOREST_BURROW.depth.max, -- 1526
+				ringR = 34, -- 1527
+				label = "树根窄洞" -- 1528
 			}} -- 1528
-			local best = shelters[1] -- 1531
-			local bestDist = math.abs(p.player.x - best.x) -- 1532
-			local si = 1 -- 1533
-			do -- 1533
-				si = 1 -- 1534
-				while si < #shelters do -- 1534
-					local d = math.abs(p.player.x - shelters[si + 1].x) -- 1535
-					if d < bestDist then -- 1536
-						bestDist = d -- 1537
-						best = shelters[si + 1] -- 1538
-					end -- 1538
-					si = si + 1 -- 1534
-				end -- 1534
-			end -- 1534
-			local inShelter = p.player.crouch and p.player.x >= best.minX and p.player.x <= best.maxX and p.player.depth >= best.minD and p.player.depth <= best.maxD -- 1541
-			return { -- 1544
-				actorRole = "xiaoman", -- 1545
-				cue = "危", -- 1546
-				headline = inShelter and "已入隐蔽区 —— 保持 [CTRL] 伏低不动，等猎犬退回！" or "猎犬追来 —— 速按 [CTRL] 伏低躲进光环内的草丛或树根窄洞！", -- 1547
-				urgent = true, -- 1550
-				waypoints = {{ -- 1551
-					id = "for_hide", -- 1552
-					label = best.label, -- 1553
-					category = "defend", -- 1554
-					worldX = best.x, -- 1555
-					worldY = 30, -- 1556
-					depth = best.depth, -- 1557
-					primary = true, -- 1558
-					urgent = true, -- 1559
-					groundRingRadius = 34, -- 1560
-					groundY = 0, -- 1561
-					depthAlignTolerance = best.tol -- 1562
-				}} -- 1562
-			} -- 1562
-		end -- 1562
-		if p.dogState == "ear" then -- 1566
-			return { -- 1567
-				actorRole = "xiaoman", -- 1568
-				cue = "警", -- 1569
-				headline = "猎犬竖耳警觉 —— 立刻按住 [CTRL] 伏低不动，等它退回", -- 1570
-				urgent = true, -- 1571
-				waypoints = {{ -- 1572
-					id = "for_dog", -- 1573
-					label = "警觉猎犬", -- 1574
-					category = "combat", -- 1575
-					worldX = p.dogX, -- 1576
-					worldY = 56, -- 1577
-					depth = 6, -- 1578
-					primary = true, -- 1579
-					urgent = true, -- 1580
-					depthAlignTolerance = 0 -- 1581
+			local bi = 0 -- 1531
+			do -- 1531
+				bi = 0 -- 1532
+				while bi < #FOREST_BUSH_ZONES do -- 1532
+					local bz = FOREST_BUSH_ZONES[bi + 1] -- 1533
+					local bx0 = p.ox + bz.x0 -- 1534
+					local bx1 = p.ox + bz.x1 -- 1535
+					local bdMid = (bz.depth.min + bz.depth.max) * 0.5 -- 1536
+					local bdHalf = (bz.depth.max - bz.depth.min) * 0.5 -- 1537
+					shelters[#shelters + 1] = { -- 1538
+						x = (bx0 + bx1) * 0.5, -- 1539
+						depth = bdMid, -- 1540
+						tol = math.max( -- 1541
+							36, -- 1541
+							math.floor(bdHalf + 0.5) -- 1541
+						), -- 1541
+						minX = bx0, -- 1542
+						maxX = bx1, -- 1543
+						minD = bz.depth.min, -- 1544
+						maxD = bz.depth.max, -- 1545
+						ringR = math.min( -- 1546
+							34, -- 1546
+							math.max( -- 1546
+								24, -- 1546
+								math.floor((bx1 - bx0) * 0.42 + 0.5) -- 1546
+							) -- 1546
+						), -- 1546
+						label = bz.label -- 1547
+					} -- 1547
+					bi = bi + 1 -- 1532
+				end -- 1532
+			end -- 1532
+			local best = shelters[1] -- 1550
+			local bestDist = math.abs(p.player.x - best.x) -- 1551
+			local si = 1 -- 1552
+			do -- 1552
+				si = 1 -- 1553
+				while si < #shelters do -- 1553
+					local d = math.abs(p.player.x - shelters[si + 1].x) -- 1554
+					if d < bestDist then -- 1554
+						bestDist = d -- 1556
+						best = shelters[si + 1] -- 1557
+					end -- 1557
+					si = si + 1 -- 1553
+				end -- 1553
+			end -- 1553
+			local inShelter = p.player.crouch and p.player.x >= best.minX and p.player.x <= best.maxX and p.player.depth >= best.minD and p.player.depth <= best.maxD -- 1560
+			return { -- 1563
+				actorRole = "xiaoman", -- 1564
+				cue = "危", -- 1565
+				headline = inShelter and "已入隐蔽区 —— 保持 [CTRL] 伏低不动，等猎犬退回！" or "猎犬追来 —— 速按 [CTRL] 伏低躲进光环内的草丛或树根窄洞！", -- 1566
+				urgent = true, -- 1569
+				waypoints = {{ -- 1570
+					id = "for_hide", -- 1571
+					label = best.label, -- 1572
+					category = "defend", -- 1573
+					worldX = best.x, -- 1574
+					worldY = 30, -- 1575
+					depth = best.depth, -- 1576
+					primary = true, -- 1577
+					urgent = true, -- 1578
+					groundRingRadius = best.ringR, -- 1579
+					groundY = 0, -- 1580
+					depthAlignTolerance = best.tol -- 1581
 				}} -- 1581
 			} -- 1581
 		end -- 1581
-		local inBurrowRing = p.player.crouch and p.player.x >= burrowCx - burrowRingR and p.player.depth >= FOREST_BURROW.depth.min and p.player.depth <= FOREST_BURROW.depth.max -- 1585
-		local passedBurrow = p.player.x >= burrowX1 or inBurrowRing -- 1589
-		if not passedBurrow then -- 1590
-			return { -- 1591
-				actorRole = "xiaoman", -- 1592
-				cue = "潜", -- 1593
-				headline = "按住 [CTRL] 蹲伏穿过前方树根窄洞", -- 1594
-				urgent = false, -- 1595
-				stepProgress = {current = 1, total = 3}, -- 1596
-				waypoints = {{ -- 1597
-					id = "for_burrow", -- 1598
-					label = "树根窄洞", -- 1599
-					category = "move", -- 1600
-					worldX = burrowCx, -- 1601
-					worldY = 28, -- 1602
-					depth = burrowDepth, -- 1603
-					primary = true, -- 1604
-					groundRingRadius = burrowRingR, -- 1605
-					groundY = 0, -- 1606
-					depthAlignTolerance = burrowDepthTol -- 1607
-				}} -- 1607
-			} -- 1607
-		end -- 1607
-		if p.player.x < p.ox + 1160 then -- 1611
-			return { -- 1612
-				actorRole = "xiaoman", -- 1613
-				cue = "潜", -- 1614
-				headline = p.player.x < burrowX1 and "保持 [CTRL] 穿出树根窄洞，随后避开巡逻猎犬前往溪湾" or "按住 [SHIFT] 轻步或 [CTRL] 伏低避开巡逻猎犬，前往溪湾", -- 1615
-				urgent = false, -- 1618
-				stepProgress = {current = 2, total = 3}, -- 1619
-				waypoints = {{ -- 1620
-					id = "for_creek", -- 1621
-					label = "溪湾去路", -- 1622
-					category = "move", -- 1623
-					worldX = creekCx, -- 1624
-					worldY = 48, -- 1625
-					depth = 0, -- 1626
-					primary = true, -- 1627
-					depthAlignTolerance = 0 -- 1628
-				}} -- 1628
-			} -- 1628
-		end -- 1628
-		return { -- 1632
-			actorRole = "xiaoman", -- 1633
-			cue = "行", -- 1634
-			headline = "踏过溪湾，沿林缘走向远方北塔孤灯", -- 1635
-			urgent = false, -- 1636
-			stepProgress = {current = 3, total = 3}, -- 1637
-			waypoints = {{ -- 1638
-				id = "for_exit", -- 1639
-				label = "北塔林缘", -- 1640
-				category = "move", -- 1641
-				worldX = exitX, -- 1642
-				worldY = 74, -- 1643
-				depth = 0, -- 1644
-				primary = true, -- 1645
-				depthAlignTolerance = 0 -- 1646
-			}} -- 1646
-		} -- 1646
-	end -- 1646
-	if key == "tower" then -- 1652
-		local ____opt_65 = p.room.story -- 1653
-		local ____opt_63 = ____opt_65 and ____opt_65.tower -- 1653
-		local doorX = ____opt_63 and ____opt_63.doorX or p.ox + 445 -- 1653
-		local deskX = p.ox + 605 -- 1654
-		if p.phase == "tower-wait" then -- 1655
-			return { -- 1656
-				actorRole = "xiaoman", -- 1657
-				cue = "行", -- 1658
-				headline = "走到北塔木门前按 [E] 轻叩两下", -- 1659
-				urgent = false, -- 1660
-				stepProgress = {current = 1, total = 3}, -- 1661
-				waypoints = {{ -- 1662
-					id = "tow_door", -- 1663
-					label = "北塔木门", -- 1664
-					category = "interact", -- 1665
-					worldX = doorX, -- 1666
-					worldY = 82, -- 1667
-					depth = 0, -- 1668
-					primary = true, -- 1669
-					depthAlignTolerance = 0, -- 1670
-					promptYieldRadius = 68 -- 1671
-				}} -- 1671
-			} -- 1671
-		end -- 1671
-		if p.phase == "tower-enter" then -- 1675
-			return { -- 1676
-				actorRole = "xiaoman", -- 1677
-				cue = "行", -- 1678
-				headline = "塔门已开，向右跨过门槛走向值夜桌", -- 1679
-				urgent = false, -- 1680
-				stepProgress = {current = 2, total = 3}, -- 1681
-				waypoints = {{ -- 1682
-					id = "tow_desk_walk", -- 1683
-					label = "值夜桌", -- 1684
-					category = "move", -- 1685
-					worldX = deskX, -- 1686
-					worldY = 54, -- 1687
-					depth = 0, -- 1688
-					primary = true, -- 1689
-					depthAlignTolerance = 0, -- 1690
-					promptYieldRadius = 64 -- 1691
-				}} -- 1691
-			} -- 1691
-		end -- 1691
-		if p.phase == "tower-desk" then -- 1695
-			return { -- 1696
-				actorRole = "xiaoman", -- 1697
-				cue = "交", -- 1698
-				headline = "站在值夜桌前长按 [E]，交出针套、指南针与纸条", -- 1699
-				urgent = false, -- 1700
-				stepProgress = {current = 3, total = 3}, -- 1701
-				waypoints = {{ -- 1702
-					id = "tow_desk_give", -- 1703
-					label = "长按交物", -- 1704
-					category = "interact", -- 1705
-					worldX = deskX, -- 1706
-					worldY = 54, -- 1707
-					depth = 0, -- 1708
-					primary = true, -- 1709
-					depthAlignTolerance = 0, -- 1710
-					promptYieldRadius = 72 -- 1711
-				}} -- 1711
-			} -- 1711
-		end -- 1711
-		return emptyGuide(p) -- 1715
-	end -- 1715
-	if key == "museum" then -- 1719
-		local ____opt_67 = p.room.story -- 1720
-		local m = ____opt_67 and ____opt_67.museum -- 1720
-		local cabX = m and m.cabinetX or p.ox + 200 -- 1721
-		local hallX = m and m.hallX or p.ox + 900 -- 1722
-		local lampX = m and m.lampX or p.ox + 1250 -- 1723
-		if p.phase == "museum-cabinet" then -- 1724
-			return { -- 1725
-				actorRole = "zhoushu", -- 1726
-				cue = "瞻", -- 1727
-				headline = "走到玻璃展柜前按 [E] 收枪入袖", -- 1728
-				urgent = false, -- 1729
-				stepProgress = {current = 1, total = 4}, -- 1730
-				waypoints = {{ -- 1731
-					id = "mus_cab", -- 1732
-					label = "青布针套展柜", -- 1733
-					category = "interact", -- 1734
-					worldX = cabX, -- 1735
-					worldY = 78, -- 1736
-					depth = 0, -- 1737
-					primary = true, -- 1738
-					depthAlignTolerance = 0, -- 1739
-					promptYieldRadius = 68 -- 1740
-				}} -- 1740
-			} -- 1740
-		end -- 1740
-		if p.phase == "museum-hall" then -- 1744
-			local atHall = p.player.x >= hallX -- 1745
-			return { -- 1746
-				actorRole = "zhoushu", -- 1747
-				cue = atHall and "听" or "行", -- 1748
-				headline = atHall and "已到西厅走廊 —— 按 [E] 倾听远处孩子的脚步声" or "沿西厅长廊向右前行至走廊处，按 [E] 倾听孩子的脚步声", -- 1749
-				urgent = false, -- 1752
-				stepProgress = {current = 2, total = 4}, -- 1753
-				waypoints = {{ -- 1754
-					id = "mus_hall", -- 1755
-					label = "西厅走廊", -- 1756
-					category = atHall and "interact" or "move", -- 1757
-					worldX = hallX, -- 1758
-					worldY = 84, -- 1759
-					depth = 0, -- 1760
-					primary = true, -- 1761
-					depthAlignTolerance = 0, -- 1762
-					promptYieldRadius = 72 -- 1763
-				}} -- 1763
-			} -- 1763
-		end -- 1763
-		if p.phase == "museum-lamp" then -- 1767
-			return { -- 1768
-				actorRole = "zhoushu", -- 1769
-				cue = "灯", -- 1770
-				headline = "走到末厅西窗下按 [E]，把展灯转向西窗", -- 1771
-				urgent = false, -- 1772
-				stepProgress = {current = 3, total = 4}, -- 1773
-				waypoints = {{ -- 1774
-					id = "mus_lamp", -- 1775
-					label = "末厅西窗灯", -- 1776
-					category = "interact", -- 1777
-					worldX = lampX, -- 1778
-					worldY = 88, -- 1779
-					depth = 0, -- 1780
-					primary = true, -- 1781
-					depthAlignTolerance = 0, -- 1782
-					promptYieldRadius = 68 -- 1783
-				}} -- 1783
-			} -- 1783
-		end -- 1783
-		if p.phase == "museum-return" then -- 1787
-			return { -- 1788
-				actorRole = "zhoushu", -- 1789
-				cue = "归", -- 1790
-				headline = "折返玻璃展柜旁按 [E] 轻敲两下", -- 1791
-				urgent = false, -- 1792
-				stepProgress = {current = 4, total = 4}, -- 1793
-				waypoints = {{ -- 1794
-					id = "mus_ret", -- 1795
-					label = "回到展柜边", -- 1796
-					category = "interact", -- 1797
-					worldX = cabX, -- 1798
-					worldY = 78, -- 1799
-					depth = 0, -- 1800
-					primary = true, -- 1801
-					depthAlignTolerance = 0, -- 1802
-					promptYieldRadius = 68 -- 1803
-				}} -- 1803
-			} -- 1803
-		end -- 1803
-		return { -- 1807
-			actorRole = "zhoushu", -- 1808
-			cue = "灯", -- 1809
-			headline = "西窗灯火常明，可在柜边按 [E] 静望或随时暂歇返回", -- 1810
-			urgent = false, -- 1811
-			stepProgress = {current = 4, total = 4}, -- 1812
-			waypoints = {} -- 1813
-		} -- 1813
-	end -- 1813
-	return emptyGuide(p) -- 1817
+		if p.dogState == "ear" then -- 1581
+			return { -- 1586
+				actorRole = "xiaoman", -- 1587
+				cue = "警", -- 1588
+				headline = "猎犬竖耳警觉 —— 立刻按住 [CTRL] 伏低不动，等它退回", -- 1589
+				urgent = true, -- 1590
+				waypoints = {{ -- 1591
+					id = "for_dog", -- 1592
+					label = "警觉猎犬", -- 1593
+					category = "combat", -- 1594
+					worldX = p.dogX, -- 1595
+					worldY = 56, -- 1596
+					depth = 6, -- 1597
+					primary = true, -- 1598
+					urgent = true, -- 1599
+					depthAlignTolerance = 0 -- 1600
+				}} -- 1600
+			} -- 1600
+		end -- 1600
+		local inBurrowRing = p.player.crouch and p.player.x >= burrowCx - burrowRingR and p.player.depth >= FOREST_BURROW.depth.min and p.player.depth <= FOREST_BURROW.depth.max -- 1604
+		local passedBurrow = p.player.x >= burrowX1 or inBurrowRing -- 1608
+		if not passedBurrow then -- 1608
+			return { -- 1610
+				actorRole = "xiaoman", -- 1611
+				cue = "潜", -- 1612
+				headline = "按住 [CTRL] 蹲伏穿过前方树根窄洞", -- 1613
+				urgent = false, -- 1614
+				stepProgress = {current = 1, total = 3}, -- 1615
+				waypoints = {{ -- 1616
+					id = "for_burrow", -- 1617
+					label = "树根窄洞", -- 1618
+					category = "move", -- 1619
+					worldX = burrowCx, -- 1620
+					worldY = 28, -- 1621
+					depth = burrowDepth, -- 1622
+					primary = true, -- 1623
+					groundRingRadius = burrowRingR, -- 1624
+					groundY = 0, -- 1625
+					depthAlignTolerance = burrowDepthTol -- 1626
+				}} -- 1626
+			} -- 1626
+		end -- 1626
+		if p.player.x < p.ox + 1160 then -- 1626
+			return { -- 1631
+				actorRole = "xiaoman", -- 1632
+				cue = "潜", -- 1633
+				headline = p.player.x < burrowX1 and "保持 [CTRL] 穿出树根窄洞，随后借高草丛避开巡逻猎犬前往溪湾" or "按住 [CTRL] 躲进高草丛隐蔽或 [SHIFT] 轻步避开猎犬，前往溪湾", -- 1634
+				urgent = false, -- 1637
+				stepProgress = {current = 2, total = 3}, -- 1638
+				waypoints = {{ -- 1639
+					id = "for_creek", -- 1640
+					label = "溪湾去路", -- 1641
+					category = "move", -- 1642
+					worldX = creekCx, -- 1643
+					worldY = 48, -- 1644
+					depth = 0, -- 1645
+					primary = true, -- 1646
+					depthAlignTolerance = 0 -- 1647
+				}} -- 1647
+			} -- 1647
+		end -- 1647
+		return { -- 1651
+			actorRole = "xiaoman", -- 1652
+			cue = "行", -- 1653
+			headline = "踏过溪湾，沿林缘走向远方北塔孤灯", -- 1654
+			urgent = false, -- 1655
+			stepProgress = {current = 3, total = 3}, -- 1656
+			waypoints = {{ -- 1657
+				id = "for_exit", -- 1658
+				label = "北塔林缘", -- 1659
+				category = "move", -- 1660
+				worldX = exitX, -- 1661
+				worldY = 74, -- 1662
+				depth = 0, -- 1663
+				primary = true, -- 1664
+				depthAlignTolerance = 0 -- 1665
+			}} -- 1665
+		} -- 1665
+	end -- 1665
+	if key == "tower" then -- 1665
+		local ____opt_65 = p.room.story -- 1665
+		local ____opt_63 = ____opt_65 and ____opt_65.tower -- 1665
+		local doorX = ____opt_63 and ____opt_63.doorX or p.ox + 445 -- 1672
+		local deskX = p.ox + 605 -- 1673
+		if p.phase == "tower-wait" then -- 1673
+			return { -- 1675
+				actorRole = "xiaoman", -- 1676
+				cue = "行", -- 1677
+				headline = "走到北塔木门前按 [E] 轻叩两下", -- 1678
+				urgent = false, -- 1679
+				stepProgress = {current = 1, total = 3}, -- 1680
+				waypoints = {{ -- 1681
+					id = "tow_door", -- 1682
+					label = "北塔木门", -- 1683
+					category = "interact", -- 1684
+					worldX = doorX, -- 1685
+					worldY = 82, -- 1686
+					depth = 0, -- 1687
+					primary = true, -- 1688
+					depthAlignTolerance = 0, -- 1689
+					promptYieldRadius = 68 -- 1690
+				}} -- 1690
+			} -- 1690
+		end -- 1690
+		if p.phase == "tower-enter" then -- 1690
+			return { -- 1695
+				actorRole = "xiaoman", -- 1696
+				cue = "行", -- 1697
+				headline = "塔门已开，向右跨过门槛走向值夜桌", -- 1698
+				urgent = false, -- 1699
+				stepProgress = {current = 2, total = 3}, -- 1700
+				waypoints = {{ -- 1701
+					id = "tow_desk_walk", -- 1702
+					label = "值夜桌", -- 1703
+					category = "move", -- 1704
+					worldX = deskX, -- 1705
+					worldY = 54, -- 1706
+					depth = 0, -- 1707
+					primary = true, -- 1708
+					depthAlignTolerance = 0, -- 1709
+					promptYieldRadius = 240 -- 1710
+				}} -- 1710
+			} -- 1710
+		end -- 1710
+		if p.phase == "tower-desk" then -- 1710
+			local nearDesk = p:isNearTowerDesk() -- 1715
+			return { -- 1716
+				actorRole = p.childMode and "xiaoman" or "zhoushu", -- 1717
+				cue = "交", -- 1718
+				headline = nearDesk and "站在值夜桌前长按 [E]，交出针套、指南针与纸条" or "走近值夜桌前，再长按 [E] 交出针套、指南针与纸条", -- 1719
+				urgent = nearDesk, -- 1722
+				stepProgress = {current = 3, total = 3}, -- 1723
+				waypoints = {{ -- 1724
+					id = "tow_desk_give", -- 1725
+					label = nearDesk and "长按交物" or "走近值夜桌", -- 1726
+					category = nearDesk and "interact" or "move", -- 1727
+					worldX = deskX, -- 1728
+					worldY = 54, -- 1729
+					depth = 0, -- 1730
+					primary = true, -- 1731
+					urgent = nearDesk, -- 1732
+					groundRingRadius = nearDesk and 0 or 48, -- 1733
+					groundY = 0, -- 1734
+					depthAlignTolerance = nearDesk and 0 or 72, -- 1735
+					promptYieldRadius = 112 -- 1736
+				}} -- 1736
+			} -- 1736
+		end -- 1736
+		return emptyGuide(p) -- 1740
+	end -- 1740
+	if key == "museum" then -- 1740
+		local ____opt_67 = p.room.story -- 1740
+		local m = ____opt_67 and ____opt_67.museum -- 1745
+		local cabX = m and m.cabinetX or p.ox + 200 -- 1746
+		local hallX = m and m.hallX or p.ox + 900 -- 1747
+		local lampX = m and m.lampX or p.ox + 1250 -- 1748
+		if p.phase == "museum-cabinet" then -- 1748
+			return { -- 1750
+				actorRole = "zhoushu", -- 1751
+				cue = "瞻", -- 1752
+				headline = "走到玻璃展柜前按 [E] 收枪入袖", -- 1753
+				urgent = false, -- 1754
+				stepProgress = {current = 1, total = 4}, -- 1755
+				waypoints = {{ -- 1756
+					id = "mus_cab", -- 1757
+					label = "青布针套展柜", -- 1758
+					category = "interact", -- 1759
+					worldX = cabX, -- 1760
+					worldY = 78, -- 1761
+					depth = 0, -- 1762
+					primary = true, -- 1763
+					depthAlignTolerance = 0, -- 1764
+					promptYieldRadius = 68 -- 1765
+				}} -- 1765
+			} -- 1765
+		end -- 1765
+		if p.phase == "museum-hall" then -- 1765
+			local atHall = p.player.x >= hallX -- 1770
+			return { -- 1771
+				actorRole = "zhoushu", -- 1772
+				cue = atHall and "听" or "行", -- 1773
+				headline = atHall and "已到西厅走廊 —— 按 [E] 倾听远处孩子的脚步声" or "沿西厅长廊向右前行至走廊处，按 [E] 倾听孩子的脚步声", -- 1774
+				urgent = false, -- 1777
+				stepProgress = {current = 2, total = 4}, -- 1778
+				waypoints = {{ -- 1779
+					id = "mus_hall", -- 1780
+					label = "西厅走廊", -- 1781
+					category = atHall and "interact" or "move", -- 1782
+					worldX = hallX, -- 1783
+					worldY = 84, -- 1784
+					depth = 0, -- 1785
+					primary = true, -- 1786
+					depthAlignTolerance = 0, -- 1787
+					promptYieldRadius = 72 -- 1788
+				}} -- 1788
+			} -- 1788
+		end -- 1788
+		if p.phase == "museum-lamp" then -- 1788
+			return { -- 1793
+				actorRole = "zhoushu", -- 1794
+				cue = "灯", -- 1795
+				headline = "走到末厅西窗下按 [E]，把展灯转向西窗", -- 1796
+				urgent = false, -- 1797
+				stepProgress = {current = 3, total = 4}, -- 1798
+				waypoints = {{ -- 1799
+					id = "mus_lamp", -- 1800
+					label = "末厅西窗灯", -- 1801
+					category = "interact", -- 1802
+					worldX = lampX, -- 1803
+					worldY = 88, -- 1804
+					depth = 0, -- 1805
+					primary = true, -- 1806
+					depthAlignTolerance = 0, -- 1807
+					promptYieldRadius = 68 -- 1808
+				}} -- 1808
+			} -- 1808
+		end -- 1808
+		if p.phase == "museum-return" then -- 1808
+			return { -- 1813
+				actorRole = "zhoushu", -- 1814
+				cue = "归", -- 1815
+				headline = "折返玻璃展柜旁按 [E] 轻敲两下", -- 1816
+				urgent = false, -- 1817
+				stepProgress = {current = 4, total = 4}, -- 1818
+				waypoints = {{ -- 1819
+					id = "mus_ret", -- 1820
+					label = "回到展柜边", -- 1821
+					category = "interact", -- 1822
+					worldX = cabX, -- 1823
+					worldY = 78, -- 1824
+					depth = 0, -- 1825
+					primary = true, -- 1826
+					depthAlignTolerance = 0, -- 1827
+					promptYieldRadius = 68 -- 1828
+				}} -- 1828
+			} -- 1828
+		end -- 1828
+		return { -- 1832
+			actorRole = "zhoushu", -- 1833
+			cue = "灯", -- 1834
+			headline = "西窗灯火常明，可在柜边按 [E] 静望或随时暂歇返回", -- 1835
+			urgent = false, -- 1836
+			stepProgress = {current = 4, total = 4}, -- 1837
+			waypoints = {} -- 1838
+		} -- 1838
+	end -- 1838
+	return emptyGuide(p) -- 1842
 end -- 211
 return ____exports -- 211

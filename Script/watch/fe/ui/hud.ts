@@ -140,7 +140,7 @@ export class HudRenderer {
                         urgent: prompt.urgent,
                         progress: prompt.progress,
                     };
-                    this.drawWorldPrompts(uiDraw, uiInkDraw, uiArt, texts, [adapted], cam, hudAlpha, uiScale, safe, clickMode, inputMode, pointerUi, pointerInside);
+                    this.drawWorldPrompts(uiDraw, uiInkDraw, uiArt, uiGlow, texts, [adapted], cam, hudAlpha, uiScale, safe, clickMode, inputMode, pointerUi, pointerInside);
                 }
             }
 
@@ -376,10 +376,11 @@ export class HudRenderer {
         const bx = 28 + safe.left;
         const by = h - 68 - safe.top;
         const alert = p.scavChase || p.dogState === "chase" || p.dogState === "ear" || p.scavSee > 0;
-        const leadCol = alert ? PALETTE.rouge : (p.player.crouch ? PALETTE.emerald : PALETTE.amberCore);
+        const hiddenInBrush = p.inBrushCover && !alert;
+        const leadCol = alert ? PALETTE.rouge : ((p.player.crouch || hiddenInBrush) ? PALETTE.emerald : PALETTE.amberCore);
 
         drawSilkVeil(uiDraw, uiArt, "hud_child_veil", bx + 144, by + 22, 316, 48, alert ? PALETTE.inkWarm : PALETTE.inkWash, 0.58 * alpha, -1);
-        texts.put("md", alert ? "危" : "满", bx + 16, by + 22, toColor(leadCol), 0.5, 0.5, TextAlign.Center, 0, alpha, 0.10);
+        texts.put("md", alert ? "危" : (hiddenInBrush ? "隐" : "满"), bx + 16, by + 22, toColor(leadCol), 0.5, 0.5, TextAlign.Center, 0, alpha, 0.10);
         uiInkDraw.drawSegment(Vec2(bx + 32, by + 7), Vec2(bx + 32, by + 37), 0.8, toColor(PALETTE.silkDim, 130 * alpha));
         texts.put("xs", "小满 · 潜行", bx + 44, by + 33, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, alpha, 0.08);
 
@@ -390,6 +391,9 @@ export class HudRenderer {
                 ? (assistHintsEnabled ? "已被发现 · 速寻隐蔽" : "已被发现")
                 : (assistHintsEnabled ? "引起警觉 · 停步蹲伏" : "引起警觉");
             col = PALETTE.crimsonCore;
+        } else if (hiddenInBrush) {
+            posture = assistHintsEnabled ? "草丛隐蔽 · 猎犬难察" : "草丛隐蔽";
+            col = PALETTE.emerald;
         } else if (p.player.crouch) {
             posture = assistHintsEnabled ? "低姿伏行 · 匿迹于影" : "低姿伏行";
             col = PALETTE.emerald;
@@ -591,6 +595,7 @@ export class HudRenderer {
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
         texts: TextPool,
         prompts: WorldPrompt[],
         cam: CameraDirector,
@@ -637,6 +642,31 @@ export class HudRenderer {
             drawHairline(uiInkDraw, uiArt, "wp_line_" + i, sx, py + 24, pillW + 4, accent, (hover ? 0.78 : 0.45) * alpha, false, 2);
             drawSilkKeycap(uiInkDraw, texts, px + 2, py + 2, keyW, 20, pr.keyTag, accent, alpha, pr.urgent || hover);
             texts.put("xs", pr.label, px + keyW + 12, py + 12, toColor(hover ? PALETTE.amberCore : PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, alpha, 0.08);
+
+            // 长按类交互胶囊底缘实时蓄力进度条（按住第一帧即给出清晰进度反馈）
+            const isHoldPrompt = (i === 0 && clickMode === "hold") || (pr.progress !== undefined && pr.progress > 0.005);
+            if (isHoldPrompt) {
+                const barW = pillW + 8;
+                const barH = 4;
+                const barX = sx - barW * 0.5;
+                const barY = py - 5;
+                const prog = Math.max(0, Math.min(1, pr.progress ?? 0));
+                uiDraw.drawRect(Rect(barX, barY, barW, barH), Color(14, 18, 26, Math.round(215 * alpha)), 0.7, toColor(PALETTE.amber, 145 * alpha));
+                if (prog > 0.005) {
+                    const fillW = Math.max(4, barW * prog);
+                    uiDraw.drawRect(Rect(barX, barY, fillW, barH), toColor(PALETTE.amberCore, 245 * alpha));
+                    fillRadialGlow(
+                        uiGlow,
+                        barX + fillW,
+                        barY + barH * 0.5,
+                        18,
+                        8,
+                        toColor(PALETTE.amberCore, 135 * alpha),
+                        Color(PALETTE.amberCore.r, PALETTE.amberCore.g, PALETTE.amberCore.b, 0),
+                        10,
+                    );
+                }
+            }
         }
     }
 

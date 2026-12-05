@@ -17,8 +17,9 @@ import { isMobilePlatform } from "Script/watch/platform";
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 import { TOWER_ENDING_TIMINGS } from "Script/watch/fe/cutscenes/tower_endings";
 
-const PATH_DOOR    = "assets/xiaoman3d/door.glb";
-const PATH_GUARD   = "assets/xiaoman3d/guard.glb";
+const PATH_DOOR     = "assets/xiaoman3d/door.glb";
+const PATH_DOOR_EXT = "assets/xiaoman3d/door_ext.glb";
+const PATH_GUARD    = "assets/xiaoman3d/guard.glb";
 const PATH_LANTERN = "assets/xiaoman3d/lantern.glb";
 const PATH_LEDGER  = "assets/xiaoman3d/ledger.glb";
 const PATH_POUCH   = "assets/xiaoman3d/pouch.glb";
@@ -77,7 +78,10 @@ export interface Tower3DDebugState {
 
 export class Xiaoman3DTowerController {
     private container = Node3D();
+    private doorPivot = Node3D();
+    private doorExtPivot = Node3D();
     private door: Model3D.Type | undefined;
+    private doorExt: Model3D.Type | undefined;
     private guard: Model3D.Type | undefined;
     private lantern: Model3D.Type | undefined;
     private ledger: Model3D.Type | undefined;
@@ -114,6 +118,10 @@ export class Xiaoman3DTowerController {
 
     constructor(root: Node3D.Type) {
         root.addChild(this.container);
+        this.container.addChild(this.doorPivot);
+        this.doorPivot.addChild(this.doorExtPivot);
+        this.doorPivot.visible = false;
+        this.doorExtPivot.visible = false;
     }
 
     resetRoom(p: Play): void {
@@ -132,7 +140,10 @@ export class Xiaoman3DTowerController {
     }
 
     hide(): void {
+        this.doorPivot.visible = false;
+        this.doorExtPivot.visible = false;
         if (this.door !== undefined) this.door.visible = false;
+        if (this.doorExt !== undefined) this.doorExt.visible = false;
         if (this.guard !== undefined) this.guard.visible = false;
         if (this.lantern !== undefined) this.lantern.visible = false;
         if (this.ledger !== undefined) this.ledger.visible = false;
@@ -336,8 +347,11 @@ export class Xiaoman3DTowerController {
 
         // 1. 懒加载全部北塔 3D 资产与实体宣纸 Surface3D
         if (this.door === undefined) {
-            this.door = mountModel(this.container, PATH_DOOR);
+            this.door = mountModel(this.doorPivot, PATH_DOOR);
             this.animatedModels.push(this.door);
+        }
+        if (this.doorExt === undefined) {
+            this.doorExt = mountModel(this.doorExtPivot, PATH_DOOR_EXT);
         }
         if (this.guard === undefined) {
             this.guard = mountModel(this.container, PATH_GUARD);
@@ -363,7 +377,8 @@ export class Xiaoman3DTowerController {
         const phase = p.phase;
         const handed = p.towerHanded || phase === "tower-given" || phase === "tower-end";
 
-        // 2. 第一幕：3D 厚木门叩门/回叩/平开 96°（铰链在门框内后侧 x=4.48, z=-0.42）
+        // 2. 第一幕：3D 双折厚木塔门（总宽 1.60m 覆盖 d=-1.16..+0.44 齐平石坪前缘，杜绝肉眼可绕错觉；
+        //    开门时内扇绕后铰链 (4.48, 0, -0.44) 向室内平开 +92° 仅探至 x=5.28 远离值夜桌 5.60，外折扇同步 -170° 对折贴合零穿模！）
         const inKnock = phase === "tower-knock";
         const replyTick = Math.round(knockTicks * 0.48); // ~44 拍门内回叩
         const preCreak = inKnock ? smoothstep(knockTicks * 0.72, knockTicks, p.phaseTick) * 0.22 : 0;
@@ -401,11 +416,20 @@ export class Xiaoman3DTowerController {
             ? ((p.phaseTick < 26 || (p.phaseTick >= replyTick && p.phaseTick <= replyTick + 22))
                 ? Math.sin(this.time * 52) * 1.35 : 0)
             : 0;
+        this.doorPivot.visible = true;
+        this.doorPivot.position = Vec3(doorX + 0.03, 0.0, -0.44);
+        this.doorPivot.angles = Vec3(0, this.doorOpenFrac * 92 + doorJitter, 0);
         this.door.visible = true;
-        this.door.position = Vec3(doorX + 0.03, 0.0, -0.42);
+        this.door.position = Vec3(0, 0, 0);
         this.door.scale = Vec3(1.0, 1.0, 1.0);
-        // 向室内 (+X) 平开 96°：+Y 旋转使 +Z 门叶优雅摆进门后靠墙，零遮挡！
-        this.door.angles = Vec3(0, this.doorOpenFrac * 96 + doorJitter, 0);
+        this.door.angles = Vec3(0, 0, 0);
+        this.doorExtPivot.visible = true;
+        this.doorExtPivot.position = Vec3(-0.03, 0.0, 0.80);
+        this.doorExtPivot.angles = Vec3(0, -this.doorOpenFrac * 170, 0);
+        this.doorExt.visible = true;
+        this.doorExt.position = Vec3(0, 0, 0);
+        this.doorExt.scale = Vec3(1.0, 1.0, 1.0);
+        this.doorExt.angles = Vec3(0, 0, 0);
 
         // 3. 实体桌面：3D 登记簿 + Surface3D 宣纸 + 3D 针套指南针（正向平摆，零斜角穿模）
         const ledgerX = ox + 6.06;
