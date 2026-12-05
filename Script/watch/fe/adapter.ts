@@ -683,7 +683,7 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
             };
         }
     }
-    if (room.key === "outside" && p.cartDocked && p.checkpoint < room.arch.x1 && player.y > room.arch.y + 1) {
+    if (room.key === "outside" && p.cartDocked && p.checkpoint < room.arch.x1 && player.y > room.arch.y + 22) {
         const stairs = room.stairs[0];
         if (stairs !== undefined) {
             return { x: stairs.x0, y: stairs.y0 + 30, keyTag: "←", label: "从石阶下到地面", urgent: false };
