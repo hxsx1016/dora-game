@@ -11,6 +11,7 @@
 
 import { Color3, Model3D, Node3D, PointLight3D, Vec3 } from "Dora";
 import { Play } from "Script/watch/play";
+import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 
 const XIAOMAN_MODEL_PATH = "assets/xiaoman3d/xiaoman.glb";
 const BOTTLE_MODEL_PATH = "assets/xiaoman3d/bottle.glb";
@@ -81,6 +82,10 @@ export class Xiaoman3DActor {
     private prevDogState = "";
     private prevCartAxle = 0;
     private lastTwigIdx = -1;
+    private animClock = 0;
+    private idleStillTimer = 0;
+    private gateWalkTimer = 0;
+    private prevPhase = "";
 
     constructor(root: Node3D.Type) {
         root.addChild(this.pivot);
@@ -123,7 +128,7 @@ export class Xiaoman3DActor {
         }
     }
 
-    update(p: Play, dt: number): void {
+    update(p: Play, dt: number, cue?: CinematicCamContext): void {
         this.ensureLoaded();
         const a = p.player;
         if (!a.alive) {
@@ -141,6 +146,9 @@ export class Xiaoman3DActor {
             this.prevDogState = p.dogState;
             this.prevCartAxle = p.cartAxle;
             this.lastTwigIdx = -1;
+            this.idleStillTimer = 0;
+            this.gateWalkTimer = 0;
+            this.prevPhase = p.phase;
             // 默认 3/4 朝右偏镜头视角，入场即见正侧脸、红袄与斜挎包
             this.yawDeg = a.facing >= 0 ? 58 : -58;
             this.targetYawDeg = this.yawDeg;
@@ -154,6 +162,18 @@ export class Xiaoman3DActor {
 
         const paused = p.paused || dt <= 0;
         const safeDt = paused ? 0 : Math.min(0.05, dt);
+        if (!paused) {
+            this.animClock += safeDt;
+            if (p.room.key === "gate" && p.phase === "gate-walk") {
+                if (this.prevPhase !== "gate-walk") {
+                    this.gateWalkTimer = 0;
+                }
+                this.gateWalkTimer += safeDt;
+            } else {
+                this.gateWalkTimer = 0;
+            }
+            this.prevPhase = p.phase;
+        }
 
         if (this.model !== undefined) {
             if (paused) {
@@ -203,7 +223,38 @@ export class Xiaoman3DActor {
         }
         this.prevDogState = p.dogState;
 
-        // 1. 计算目标 3D 朝向 + 弯道侧倾（Turn Banking）+ 加减速重心微倾 + 起跳落地守恒弹性
+        // 1. 计算目标 3D 朝向 + 弯道侧倾（Turn Banking）+ 孤寂低头/惊颤微倾 + 起跳落地守恒弹性
+        const movingNow = horizSpeed > 2.5 || !a.onGround || p.gripping || p.aimHold > 0 || a.crouch;
+        if (!paused) {
+            if (movingNow || p.room.key === "gate" || p.room.key === "tower") {
+                this.idleStillTimer = 0;
+            } else {
+                this.idleStillTimer += safeDt;
+            }
+        }
+        const behindImpulse = cue?.gate.behindGateImpulse ?? 0;
+        const clothMem = cue?.outside.clothMemoryT ?? 0;
+        const underTableFear = p.room.key === "village"
+            && a.crouch
+            && a.x >= p.ox + 286
+            && a.x <= p.ox + 432
+            && (p.scavState === "chase" || p.scavState === "turn" || Math.abs(p.scavX - a.x) <= 220);
+
+        // 随路程推进的孤寂微低头前倾（城外 -> 空村 -> 密林加深，溪湾见水灯与北塔入室后舒展抬头）
+        let emotionPitch = 0;
+        if (a.onGround && !p.gripping && !a.crouch) {
+            if (p.room.key === "outside") {
+                emotionPitch = 4.2 * (1 - Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI) * 0.8);
+            } else if (p.room.key === "village") {
+                emotionPitch = 5.8;
+            } else if (p.room.key === "forest") {
+                const creekFade = Math.max(0, Math.min(1, (a.x - (p.ox + 1140)) / 260));
+                emotionPitch = 6.6 * (1 - creekFade);
+            } else if (p.room.key === "gate" && p.phase === "gate-count" && p.countTick >= 652) {
+                emotionPitch = 4.8;
+            }
+        }
+
         this.targetYawDeg = this.computeTargetYaw(p, horizSpeed);
         if (!paused) {
             const diff = shortestDeltaDeg(this.yawDeg, this.targetYawDeg);
@@ -211,27 +262,35 @@ export class Xiaoman3DActor {
             const stepYaw = diff * turnRate;
             this.yawDeg = wrapAngleDeg(this.yawDeg + stepYaw);
 
-            // 弯道侧倾：随角速度自然压弯 ±9°，停步即回正
+            // 弯道侧倾 + 桌下恐惧微颤 + 城门后撞击惊颤
             const yawVel = safeDt > 0.0005 ? stepYaw / safeDt : 0;
             const speedGain = Math.min(1, horizSpeed / 120);
-            const targetRoll = Math.max(-9, Math.min(9, -yawVel * 0.032 * speedGain));
+            let targetRoll = Math.max(-9, Math.min(9, -yawVel * 0.032 * speedGain));
+            if (underTableFear) {
+                targetRoll += Math.sin(this.animClock * 42) * 1.9;
+            } else if (p.room.key === "gate" && behindImpulse > 0.12) {
+                targetRoll += Math.sin(this.animClock * 46) * (3.2 * behindImpulse);
+            }
             this.rollDeg += (targetRoll - this.rollDeg) * Math.min(1, safeDt * 14);
 
-            // 加速度前倾 / 急停轻微后仰
+            // 加速度前倾 / 急停轻微后仰 + 孤寂情绪低头
             const accel = safeDt > 0.0005 ? (horizSpeed - this.prevHorizSpeed) / safeDt : 0;
             const targetPitch = a.onGround && !p.gripping && !a.crouch
-                ? Math.max(-6, Math.min(5, accel * 0.008))
+                ? Math.max(-6, Math.min(10, accel * 0.008 + emotionPitch))
                 : 0;
             this.pitchDeg += (targetPitch - this.pitchDeg) * Math.min(1, safeDt * 12);
             this.prevHorizSpeed = horizSpeed;
 
-            // 起跳拉长 / 落地缓冲压缩（体积守恒阻尼弹簧）
+            // 起跳拉长 / 落地缓冲压缩（体积守恒阻尼弹簧）+ 门后重撞缩肩惊颤
             if (this.wasOnGround && !a.onGround && a.vy > 30) {
                 this.scaleY = 1.12;
                 this.scaleVel = 0.6;
             } else if (!this.wasOnGround && a.onGround) {
                 this.scaleY = 0.86;
                 this.scaleVel = -1.2;
+            } else if (p.room.key === "gate" && behindImpulse > 0.75 && this.scaleY > 0.94) {
+                this.scaleY = 0.91;
+                this.scaleVel = -0.6;
             }
             this.wasOnGround = a.onGround;
             const spForce = (1.0 - this.scaleY) * 190 - this.scaleVel * 22;
@@ -262,11 +321,46 @@ export class Xiaoman3DActor {
             this.model.scale = Vec3(xzScale, this.scaleY, xzScale);
         }
 
-        // 3. 桌底/暗拱内略微增强小满近身补光，保持暗处亮色主角高可读性
+        // 3. 情绪联动近身补光：野外收敛为偏冷孤影（保留剪影可读），红布回忆与北塔入室平滑回暖
         const inShadowCover = a.crouch
             || (p.room.key === "village" && a.x >= p.ox + 290 && a.x <= p.ox + 430)
             || (p.room.key === "outside" && a.y < 60 && a.x >= p.ox + 250 && a.x <= p.ox + 400);
-        this.personalLight.intensity = inShadowCover ? 1.18 : 0.90;
+        let lightR = 204;
+        let lightG = 216;
+        let lightB = 234;
+        let lightInt = inShadowCover ? 0.86 : 0.62;
+        if (p.room.key === "gate") {
+            const m = Math.max(0, Math.min(1, cue?.gate.effectiveMorph ?? 0));
+            lightR = Math.round(240 + (196 - 240) * m);
+            lightG = Math.round(218 + (212 - 218) * m);
+            lightB = Math.round(188 + (236 - 188) * m);
+            lightInt = 0.76 - 0.20 * m + behindImpulse * 0.14;
+        } else if (p.room.key === "outside") {
+            const memW = Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI);
+            lightR = Math.round(198 + (255 - 198) * memW);
+            lightG = Math.round(214 + (216 - 214) * memW);
+            lightB = Math.round(236 + (152 - 236) * memW);
+            lightInt = (inShadowCover ? 0.84 : 0.62) + memW * 0.34;
+        } else if (p.room.key === "village") {
+            lightR = 186;
+            lightG = 204;
+            lightB = 228;
+            lightInt = inShadowCover ? 0.82 : 0.56;
+        } else if (p.room.key === "forest") {
+            const creekWarm = Math.max(0, Math.min(1, (a.x - (p.ox + 1140)) / 280));
+            lightR = Math.round(188 + (242 - 188) * creekWarm);
+            lightG = Math.round(212 + (214 - 212) * creekWarm);
+            lightB = Math.round(218 + (174 - 218) * creekWarm);
+            lightInt = (inShadowCover ? 0.80 : 0.58) + creekWarm * 0.20;
+        } else if (p.room.key === "tower") {
+            const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+            lightR = indoors ? 255 : 212;
+            lightG = indoors ? 224 : 218;
+            lightB = indoors ? 176 : 230;
+            lightInt = indoors ? 0.96 : 0.70;
+        }
+        this.personalLight.color = Color3(lightR, lightG, lightB);
+        this.personalLight.intensity = lightInt;
         this.personalLight.position = Vec3(0, a.crouch ? 0.28 : 0.42, 0.34);
 
         // 4. 更新右手持瓶挂点可见性
@@ -291,9 +385,12 @@ export class Xiaoman3DActor {
                     return -86; // 18s..24s 侧身贴耳向重型木门板倾听
                 }
                 if (p.countTick >= 1440) {
-                    return 76; // 数满二十后望向北侧红布与远塔微灯
+                    return 62; // 数满二十后迟疑望向北侧红布与远塔微灯
                 }
-                return 34; // 初段面朝风台微偏镜头
+                return -74; // 女主线 1..17 声全程面朝城门紧盯门缝（不再背过身冷漠数数）
+            }
+            if (p.phase === "gate-walk" && this.gateWalkTimer > 0.20 && this.gateWalkTimer < 0.95) {
+                return -36; // 刚迈步离开城门时忍不住回头望门一眼
             }
             if (p.phase === "gate-wait" || p.phase === "gate-hand") {
                 return -78; // 听见门后两下轻叩，面向城门抬手待握
@@ -332,6 +429,11 @@ export class Xiaoman3DActor {
             return wrapAngleDeg(Math.atan2(velX, velZ) * (180 / Math.PI));
         }
 
+        // 野外久站（>=2.6s）忍不住微侧头朝西（城门方向）张望
+        if (this.idleStillTimer >= 2.6 && (p.room.key === "outside" || p.room.key === "village" || p.room.key === "forest")) {
+            return -64;
+        }
+
         return this.targetYawDeg;
     }
 
@@ -341,10 +443,10 @@ export class Xiaoman3DActor {
         let loop = true;
         let speed = 1.0;
 
-        if (p.room.key === "gate" && p.phase === "gate-count" && p.countTick >= 1080 && p.countTick < 1440) {
+        if (p.room.key === "gate" && p.phase === "gate-count" && p.countTick >= 738 && p.countTick < 1440) {
             next = "listen";
             loop = true;
-            speed = 0.85;
+            speed = p.countTick >= 1080 ? 0.85 : 0.72;
         } else if (p.room.key === "gate" && p.phase === "gate-wait") {
             next = "listen";
             loop = true;
@@ -377,10 +479,10 @@ export class Xiaoman3DActor {
             next = horizSpeed > 8 ? "crouch_walk" : "crouch_idle";
             loop = true;
             speed = horizSpeed > 8 ? Math.max(0.75, Math.min(1.25, horizSpeed / 78)) : 1.0;
-        } else if (this.listenTimer > 0 && horizSpeed <= 8) {
+        } else if ((this.listenTimer > 0 || this.idleStillTimer >= 3.0) && horizSpeed <= 8) {
             next = "listen";
             loop = true;
-            speed = 1.0;
+            speed = this.listenTimer > 0 ? 1.0 : 0.78;
         } else if (horizSpeed > 135) {
             next = "run";
             loop = true;
@@ -388,7 +490,10 @@ export class Xiaoman3DActor {
         } else if (horizSpeed > 8) {
             next = "walk";
             loop = true;
-            speed = Math.max(0.72, Math.min(1.18, horizSpeed / 112));
+            const gateEase = (p.room.key === "gate" && p.phase === "gate-walk")
+                ? Math.max(0.62, Math.min(1.0, 0.62 + this.gateWalkTimer * 0.28))
+                : 1.0;
+            speed = Math.max(0.62, Math.min(1.18, (horizSpeed / 112) * gateEase));
         } else {
             next = "idle";
             loop = true;

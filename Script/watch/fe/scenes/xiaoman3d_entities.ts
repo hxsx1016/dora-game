@@ -132,6 +132,7 @@ export class Xiaoman3DEntities {
     private gateClothPlaying = false;
     private gateDoorCloseFrac = 0;
     private gateBreathTimer = 0;
+    private prevBehindGateImpulse = 0;
 
     // Outside 城外
     private cart: Model3D.Type | undefined;
@@ -314,6 +315,7 @@ export class Xiaoman3DEntities {
             this.latchLiftFrac = p.cartLatchBounds() === undefined ? 1 : 0;
             this.gateDoorCloseFrac = p.countTick >= 360 ? 1 : 0;
             this.gateBreathTimer = 0;
+            this.prevBehindGateImpulse = 0;
             this.clothWispTimer = 0;
             this.culvertMistTimer = 0;
             if (p.room.key === "tower") {
@@ -348,7 +350,7 @@ export class Xiaoman3DEntities {
         }
 
         if (p.room.key === "gate") {
-            this.updateGate(p, safeDt, vfx, cue);
+            this.updateGate(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "outside") {
             this.updateOutside(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "village") {
@@ -372,25 +374,41 @@ export class Xiaoman3DEntities {
 
     // ---------------------------------------------------------------- Gate 城门风台 24 秒真 3D 转景
 
-    private updateGate(p: Play, dt: number, vfx: Xiaoman3DVfx, cue: CinematicCamContext): void {
+    private updateGate(
+        p: Play,
+        dt: number,
+        vfx: Xiaoman3DVfx,
+        cue: CinematicCamContext,
+        onShake: (trauma: number) => void,
+    ): void {
         const ox = p.ox / 100;
         const doorX = (p.room.story?.gate?.doorX ?? p.ox + 860) / 100;
         const m = clamp01(cue.gate.effectiveMorph);
         const tick = cue.gate.countTick;
+        const imp = clamp01(cue.gate.behindGateImpulse ?? 0);
+        const silent = cue.gate.behindGateSilent === true;
 
-        // 从城内火光微暖过渡到城外寒夜冷月护城河
+        // 门内断后搏杀脉冲上升沿：触发城门轻微镜头震动与门缝灰尘簌落
+        if (dt > 0 && imp > this.prevBehindGateImpulse + 0.15) {
+            onShake(Math.min(0.32, 0.10 + imp * 0.22));
+            vfx.spawnWoodSplinters(doorX * 100 + 8, 92, 0);
+        }
+        this.prevBehindGateImpulse = imp;
+
+        // 从城内火光微暖过渡到城外极寒铅青冷月（12 声死寂后进一步压冷）
+        const coldShift = silent ? Math.min(1, m + 0.18) : m;
         this.moonLight.color = Color3(
-            Math.round(lerp(160, 128, m)),
-            Math.round(lerp(172, 166, m)),
-            Math.round(lerp(196, 222, m)),
+            Math.round(lerp(158, 108, coldShift)),
+            Math.round(lerp(170, 148, coldShift)),
+            Math.round(lerp(194, 212, coldShift)),
         );
-        this.moonLight.intensity = lerp(1.38, 1.72, m);
+        this.moonLight.intensity = lerp(1.36, 1.56, m);
         this.moonLight.angles = Vec3(-42, lerp(-18, -32, m), 0);
 
-        this.fillLight.color = Color3(64, 88, 122);
-        this.fillLight.intensity = 0.58;
+        this.fillLight.color = Color3(54, 76, 110);
+        this.fillLight.intensity = lerp(0.54, 0.38, coldShift);
 
-        // 1. 重型铁钉城门扇（0..6s 沉稳闭合，将城内暖光收束成一道渐暗门缝）
+        // 1. 重型铁钉城门扇（0..6s 沉稳闭合，门后撞击脉冲时门板微颤）
         if (this.gateDoor === undefined) {
             this.gateDoor = mountModel(this.container, PATH_GATE_DOOR);
         }
@@ -399,20 +417,31 @@ export class Xiaoman3DEntities {
             : 1.0;
         this.gateDoorCloseFrac = targetClose;
         this.gateDoor.visible = true;
-        this.gateDoor.position = Vec3(doorX + 0.04, 0.0, -0.50);
+        const rattle = imp > 0.05 ? Math.sin(this.time * 58) * 0.012 * imp : 0;
+        this.gateDoor.position = Vec3(doorX + 0.04 + rattle, 0.0, -0.50);
         // 门扇从城内微开 (-54°) 沉稳合拢至 0° 封闭门洞
-        this.gateDoor.angles = Vec3(0, -(1 - this.gateDoorCloseFrac) * 54, 0);
+        this.gateDoor.angles = Vec3(0, -(1 - this.gateDoorCloseFrac) * 54 + rattle * 45, 0);
 
-        // 城门内缝隙暖光（随门合拢渐弱，男主线待握重逢时再亮起一丝回叩微温）
-        const innerWarm = (1 - this.gateDoorCloseFrac * 0.86) + (p.phase === "gate-wait" ? 0.25 : 0);
-        this.roomLightA.color = Color3(248, 178, 92);
-        this.roomLightA.intensity = Math.max(0.25, 2.35 * innerWarm) * (0.94 + Math.sin(this.time * 3.1) * 0.06);
+        // 城门内缝隙暖光：1..12 声随门内搏斗火光急促闪烁；12 声撞门死寂后彻底熄灭（男主线待握重逢时回暖）
+        const fireFlick = 0.84 + Math.sin(this.time * 13.5) * 0.16;
+        let innerWarm = (1 - this.gateDoorCloseFrac * 0.86) + imp * 0.95;
+        if (silent && p.phase !== "gate-wait") {
+            innerWarm = Math.max(0.02, imp * 0.55);
+        } else if (p.phase === "gate-wait") {
+            innerWarm += 0.28;
+        }
+        this.roomLightA.color = Color3(
+            Math.round(lerp(248, 224, imp)),
+            Math.round(lerp(176, 98, imp)),
+            Math.round(lerp(92, 48, imp)),
+        );
+        this.roomLightA.intensity = Math.max(0.04, 2.35 * innerWarm) * (imp > 0.1 ? fireFlick : (0.94 + Math.sin(this.time * 3.1) * 0.06));
         this.roomLightA.range = 4.6;
         this.roomLightA.position = Vec3(doorX - 0.35, 0.82, 0.05);
 
         // 外侧栈道冷月聚焦 + 远方红布木桩微光
-        this.roomLightB.color = Color3(156, 192, 232);
-        this.roomLightB.intensity = lerp(0.70, 1.55, m);
+        this.roomLightB.color = Color3(144, 182, 226);
+        this.roomLightB.intensity = lerp(0.68, 1.38, m);
         this.roomLightB.range = 5.0;
         this.roomLightB.position = Vec3(ox + 10.65, 1.32, 0.42);
 
@@ -453,11 +482,21 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(148, 182, 228);
-        this.moonLight.intensity = 1.78;
+        // 孤寒铅青主月光 + 压低平光以拉大寒夜影调对比（红布回忆瞬间柔和回暖）
+        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
+        this.moonLight.color = Color3(
+            Math.round(lerp(126, 174, memW)),
+            Math.round(lerp(164, 182, memW)),
+            Math.round(lerp(218, 206, memW)),
+        );
+        this.moonLight.intensity = lerp(1.56, 1.70, memW);
         this.moonLight.angles = Vec3(-44, -26, 0);
-        this.fillLight.color = Color3(74, 98, 134);
-        this.fillLight.intensity = 0.62;
+        this.fillLight.color = Color3(
+            Math.round(lerp(56, 92, memW)),
+            Math.round(lerp(78, 92, memW)),
+            Math.round(lerp(116, 102, memW)),
+        );
+        this.fillLight.intensity = lerp(0.44, 0.56, memW);
 
         // 远端北塔微灯点光源（1120 处）
         const pulse = 0.92 + Math.sin(this.time * 2.4) * 0.08;
@@ -467,7 +506,6 @@ export class Xiaoman3DEntities {
         this.roomLightA.position = Vec3(ox + 11.20, 1.55, -0.75);
 
         // 首次握柄 3D 红布记忆暖光（用实体 3D 暖光 + 金尘替代平面 2D 缝布贴图弹窗！）
-        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
         this.roomLightB.color = Color3(
             Math.round(lerp(166, 255, memW)),
             Math.round(lerp(192, 192, memW)),
@@ -569,11 +607,12 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(138, 172, 220);
-        this.moonLight.intensity = 1.62;
+        // 空村幽闭墨青布光：压低环境补光拉大阴影反差，强化桌底孤身躲避压迫感
+        this.moonLight.color = Color3(118, 152, 204);
+        this.moonLight.intensity = 1.46;
         this.moonLight.angles = Vec3(-52, -32, 0);
-        this.fillLight.color = Color3(68, 88, 118);
-        this.fillLight.intensity = 0.58;
+        this.fillLight.color = Color3(48, 66, 96);
+        this.fillLight.intensity = 0.36;
 
         // 院门斜射月光聚焦在铁盆(548)、硬砖(608)与暗渠口(600)
         const culvertPulse = p.passed ? (0.85 + 0.15 * Math.sin(this.time * 2.2)) : 1.0;
@@ -736,11 +775,21 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(138, 178, 212);
-        this.moonLight.intensity = 1.76;
+        // 密林前半段深寒雾青 -> 走近溪湾水灯与林缘 (1140..1450) 平滑渗入拂晓前微暖靛紫
+        const creekDawn = smoothstep(p.ox + 1140, p.ox + 1450, p.player.x);
+        this.moonLight.color = Color3(
+            Math.round(lerp(120, 166, creekDawn)),
+            Math.round(lerp(164, 178, creekDawn)),
+            Math.round(lerp(198, 212, creekDawn)),
+        );
+        this.moonLight.intensity = lerp(1.52, 1.74, creekDawn);
         this.moonLight.angles = Vec3(-46, -24, 0);
-        this.fillLight.color = Color3(68, 96, 114);
-        this.fillLight.intensity = 0.68;
+        this.fillLight.color = Color3(
+            Math.round(lerp(52, 82, creekDawn)),
+            Math.round(lerp(76, 94, creekDawn)),
+            Math.round(lerp(96, 116, creekDawn)),
+        );
+        this.fillLight.intensity = lerp(0.46, 0.64, creekDawn);
 
         // 溪湾水灯暖光（1224 处）
         const flick = 0.90 + Math.sin(this.time * 3.6) * 0.06 + Math.cos(this.time * 6.1) * 0.04;

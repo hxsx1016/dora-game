@@ -11,7 +11,7 @@
  * 5. 护送试炼肉鸽模式（mode 2）完整音频驱动。
  */
 
-import { Play } from "Script/watch/play";
+import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
 import { AudioDirector } from "Script/watch/fe/audio";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
@@ -91,6 +91,10 @@ export class SoundscapeDirector {
     private enemyWarnPrev: Record<number, boolean> = {};
     private gateTarpPlayed = false;
     private lastSplashActive = false;
+    private undertableHeartbeatCd = 0;
+    private childIdleSec = 0;
+    private childSelfKnockCd = 0;
+    private childSelfKnockPending = -1;
 
     resetForRoom(p: Play): void {
         this.boundRoomKey = p.room.key;
@@ -107,6 +111,10 @@ export class SoundscapeDirector {
         this.prevOfferCount = p.getStoryTalentOffers().length;
         this.enemyWarnPrev = {};
         this.gateTarpPlayed = false;
+        this.undertableHeartbeatCd = 0;
+        this.childIdleSec = 0;
+        this.childSelfKnockCd = 2.0;
+        this.childSelfKnockPending = -1;
     }
 
     /** 菜单态（开机序幕 / 标题 / 选章 / 要诀）声景与音乐控制 */
@@ -266,7 +274,12 @@ export class SoundscapeDirector {
         } else if (key === "checkpoint" || key === "c1-yard" || key === "c2-granary") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "checkpoint_wind_chains_loop.ogg", 0.36);
         } else if (key === "gate" && (phase === "gate-idle" || phase === "gate-hold" || phase === "gate-send")) {
-            audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "gate_siege_ambience_loop.ogg", phase === "gate-hold" ? 0.42 : 0.28);
+            const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
+            const ambPath = (phase === "gate-send" && gateWounded)
+                ? "assets/audio/prologue/night_distant_fire.ogg"
+                : (AMB_ROOT + "gate_siege_ambience_loop.ogg");
+            const ambVol = phase === "gate-hold" ? 0.42 : (gateWounded ? 0.38 : 0.28);
+            audio.setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol);
         } else if (key === "gatepath" || key === "escort1" || key === "escort2" || key === "escort4" || key === "escort5") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "escort_mountain_night_loop.ogg", 0.34);
         } else if (key === "escort3") {
@@ -344,6 +357,59 @@ export class SoundscapeDirector {
             audio.playFoley("village:bottle_pickup", FOL_ROOT + "bottle_pickup.wav", 0.76, audio.panForWorldX(p.player.x), 180);
         }
         this.prevHasBottle = p.hasBottle;
+
+        // 空村木桌下躲避拾荒者心跳声（拾荒者靠近或警戒时节奏加快，强化孤身害怕感）
+        if (dt > 0 && key === "village" && p.childMode && p.player.crouch && p.room.scavenger !== undefined) {
+            const underTable = p.player.x >= p.ox + 286 && p.player.x <= p.ox + 432;
+            const scavDist = Math.abs(p.scavX - p.player.x);
+            const scavDanger = p.scavState === "chase" || p.scavState === "turn" || scavDist <= 220;
+            if (underTable && scavDanger) {
+                this.undertableHeartbeatCd -= dt;
+                if (this.undertableHeartbeatCd <= 0) {
+                    const panic = clamp01(1 - scavDist / 240);
+                    audio.playFoley(
+                        "village:undertable_heartbeat",
+                        "assets/audio/prologue/heartbeat.wav",
+                        0.32 + panic * 0.28,
+                        0,
+                        420,
+                    );
+                    this.undertableHeartbeatCd = 0.88 - panic * 0.30;
+                }
+            } else {
+                this.undertableHeartbeatCd = Math.min(this.undertableHeartbeatCd, 0.2);
+            }
+        } else {
+            this.undertableHeartbeatCd = 0;
+        }
+
+        // 小满独行线停步自我安抚：静立片刻后轻拍怀里针套敲出极轻的两下暗号（模仿哥哥哄自己）
+        if (dt > 0 && p.childMode && !inCutscene && (key === "outside" || key === "village" || key === "forest")) {
+            const moving = Math.abs(p.player.vx) > 6 || Math.abs(p.player.depthSpeed) > 6 || !p.player.onGround || p.gripping || p.aimHold > 0;
+            if (moving) {
+                this.childIdleSec = 0;
+                this.childSelfKnockPending = -1;
+            } else {
+                this.childIdleSec += dt;
+                if (this.childSelfKnockCd > 0) {
+                    this.childSelfKnockCd = Math.max(0, this.childSelfKnockCd - dt);
+                }
+                if (this.childSelfKnockPending >= 0) {
+                    this.childSelfKnockPending -= dt;
+                    if (this.childSelfKnockPending <= 0) {
+                        this.childSelfKnockPending = -1;
+                        audio.playFoley("child:self_knock_2", "assets/audio/sfx/knock.wav", 0.22, audio.panForWorldX(p.player.x), 120);
+                    }
+                } else if (this.childIdleSec >= 3.2 && this.childSelfKnockCd <= 0) {
+                    audio.playFoley("child:self_knock_1", "assets/audio/sfx/knock.wav", 0.20, audio.panForWorldX(p.player.x), 120);
+                    this.childSelfKnockPending = 0.22;
+                    this.childSelfKnockCd = 9.5;
+                }
+            }
+        } else {
+            this.childIdleSec = 0;
+            this.childSelfKnockPending = -1;
+        }
 
         this.syncLocomotionAndCombatFoley(dt, p, audio, inCutscene);
         this.prevPhase = p.phase;

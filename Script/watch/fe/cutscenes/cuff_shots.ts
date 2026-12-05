@@ -19,7 +19,7 @@
  */
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
-import { GATE_FAREWELL_TICKS, Play, PROLOGUE_GIVE_TICKS } from "Script/watch/play";
+import { GATE_FAREWELL_TICKS, GATE_ROUTE_PERCENT, Play, PROLOGUE_GIVE_TICKS } from "Script/watch/play";
 import { NEEDLE_NOTE_LINES } from "Script/watch/dialogues";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
@@ -1046,6 +1046,12 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         const boxW = w;
         const boxH = Math.max(120, h - barH * 2);
 
+        const isChildRoute = this.rehearsalShot === ""
+            && (ctx.view.storyRoute === "child"
+                || (ctx.view.storyRoute !== "soldier"
+                    && ctx.p.maxHp > 0
+                    && ctx.p.hp * 100 < GATE_ROUTE_PERCENT * ctx.p.maxHp));
+
         uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 14, Math.round(238 * fade)));
         // 门柱后方望出去的护城河冷月水光 + 微缩水波纹理
         fillVGradRect(uiDraw, bx, by, boxW, boxH, Color(12, 19, 30, Math.round(248 * fade)), Color(24, 38, 54, Math.round(248 * fade)));
@@ -1060,31 +1066,74 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         const releaseT = smoothstep(0.68, 0.94, prog);
         const pinchT = smoothstep(0.24, 0.42, prog) * (1 - releaseT);
 
+        // 女主断后线（冰火割裂）：左侧城内暗橘战火急促晃动，重门压下时像铡刀一样切灭最后一点暖光
+        if (isChildRoute) {
+            const fireAlive = clamp01(1 - releaseT * 1.15);
+            if (fireAlive > 0.01) {
+                const fireFlicker = 0.78 + 0.22 * Math.sin(this.animTime * 15.0 + Math.sin(this.animTime * 6.3));
+                fillRadialGlow(
+                    uiGlow,
+                    bx + boxW * 0.14,
+                    by + boxH * 0.56,
+                    boxW * 0.46,
+                    boxH * 0.64,
+                    Color(214, 78, 42, Math.round(118 * fireAlive * fireFlicker * fade)),
+                    Color(148, 32, 24, 0),
+                    16,
+                );
+                // 左侧城内飘升残火星
+                let ei = 0;
+                for (ei = 0; ei < 9; ei++) {
+                    const phase = (this.animTime * (0.45 + (ei % 3) * 0.18) + ei * 0.17) % 1;
+                    const ex = bx + boxW * (0.04 + ((ei * 0.047) % 0.36)) + Math.sin(this.animTime * 3.4 + ei) * 14;
+                    const ey = by + boxH * (0.14 + phase * 0.76);
+                    const ea = Math.round(165 * fireAlive * fade * Math.sin(phase * Math.PI));
+                    uiGlow.drawDot(Vec2(ex, ey), 1.8 + (ei % 3) * 0.8, Color(246, 152, 74, ea));
+                }
+            }
+        }
+
+        // 女主断后线手部拉扯顿挫：小满在 0.42..0.68 死死拽回一次不肯松手，周戍强忍颤抖掰开她的手
+        const tugBack = isChildRoute
+            ? Math.sin(smoothstep(0.42, 0.68, prog) * Math.PI) * (1 - releaseT)
+            : 0;
+        const trembleX = isChildRoute ? Math.sin(this.animTime * 34) * (1.8 + tugBack * 2.2) * (1 - releaseT) : 0;
+        const trembleY = isChildRoute ? Math.cos(this.animTime * 29) * (1.4 + tugBack * 1.6) * (1 - releaseT) : 0;
+
         // 周戍补线袖口（位于门内左侧，最后随落门抽离画边）
-        const cuffX = w * 0.40 - releaseT * 310;
-        const cuffY = by + boxH * 0.50;
+        const cuffX = w * 0.40 - releaseT * 310 + tugBack * 18 + trembleX;
+        const cuffY = by + boxH * 0.50 + trembleY;
         drawPatchedCuff(uiDraw, uiGlow, {
             wristX: cuffX,
             wristY: cuffY,
-            angleRad: -0.05,
+            angleRad: -0.05 + tugBack * 0.04,
             scale: 1.28,
             pose: pinchT > 0.25 ? "pinch" : "open",
             opacity: fade * (1 - releaseT * 0.88),
-            stitchHighlight: 0.45 + 0.30 * pinchT,
-            warmth: 0.12,
+            stitchHighlight: 0.45 + 0.30 * pinchT + (isChildRoute ? 0.15 : 0),
+            warmth: isChildRoute ? (0.34 * (1 - releaseT)) : 0.12,
             uiArt,
             instanceKey: "p05_zhou_cuff",
             layer: 4,
         });
+        // 女主断后线：周戍腕际与青布袖沿渗出的暗胭脂血迹（门落下时随袖口退入阴影）
+        if (isChildRoute) {
+            const stainA = Math.round(188 * fade * (1 - releaseT * 0.92));
+            if (stainA > 4) {
+                uiInkDraw.drawEllipse(Vec2(cuffX - 24, cuffY - 12), 18, 9, Color(138, 28, 32, stainA));
+                uiInkDraw.drawEllipse(Vec2(cuffX - 8, cuffY - 6), 11, 5.5, Color(164, 38, 40, Math.round(stainA * 0.88)));
+                uiInkDraw.drawDot(Vec2(cuffX + 10, cuffY - 14), 3.4, Color(152, 32, 34, Math.round(stainA * 0.82)));
+            }
+        }
 
-        // 小满小手（先攥紧补袖，落门抽袖后停在张开手指姿态，无缝衔接 G01 首帧）
-        const childHandX = w * 0.56 + releaseT * 46;
-        const childHandY = by + boxH * 0.46 - releaseT * 14;
+        // 小满小手（先攥紧补袖，女主线额外拉扯挽留，落门抽袖后停在张开手指姿态，无缝衔接 G01 首帧）
+        const childHandX = w * 0.56 + releaseT * 46 - tugBack * 34 - trembleX * 0.7;
+        const childHandY = by + boxH * 0.46 - releaseT * 14 + tugBack * 6 + trembleY * 0.6;
         drawChildHand(
             uiDraw,
             childHandX,
             childHandY,
-            Math.PI + 0.10,
+            Math.PI + 0.10 - tugBack * 0.05,
             1.28,
             releaseT > 0.35 ? "open_fingers" : "clutch",
             fade,
@@ -1105,6 +1154,10 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 layer: 6,
             });
             uiInkDraw.drawSegment(Vec2(0, by + boxH - dropH), Vec2(gateW, by + boxH - dropH), 2.8, Color(138, 122, 102, Math.round(220 * fade)));
+            if (isChildRoute) {
+                // 重门合拢瞬间冷青寒影漫过全幅，强化最后一点暖光被门切断的失落感
+                uiInkDraw.drawRect(Rect(0, by, w, boxH), Color(12, 20, 34, Math.round(64 * releaseT * fade)));
+            }
         }
 
         // 上下电影遮幅（无浮空方框）
@@ -1112,6 +1165,19 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         uiInkDraw.drawRect(Rect(0, h - barH, w, barH), Color(6, 8, 12, Math.round(245 * fade)));
         uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
         uiInkDraw.drawSegment(Vec2(0, h - barH), Vec2(w, h - barH), 0.9, toColor(PALETTE.silkDim, Math.round(86 * fade)));
+
+        // 女主断后线专属：上方小满破碎挽留插话（打破单向交代指令的冷漠感）
+        if (isChildRoute) {
+            const pleaAlpha = fade * smoothstep(0.32, 0.42, prog) * (1 - smoothstep(0.76, 0.88, prog));
+            if (pleaAlpha > 0.02) {
+                const pleaText = "小满：「哥！你别关门……要是数到二十你还没出来呢？！」";
+                const pleaCx = w * 0.58 + Math.sin(this.animTime * 28) * 1.1;
+                const pleaCy = h - barH - 42;
+                drawSilkVeil(uiDraw, uiArt, "p05_child_plea_veil", pleaCx, pleaCy, 540, 38, PALETTE.inkWarm, 0.84 * pleaAlpha, 5);
+                drawHairline(uiInkDraw, uiArt, "p05_child_plea_line", pleaCx, pleaCy - 18, 420, PALETTE.rouge, 0.68 * pleaAlpha, true, 6);
+                ctx.texts.put("sm", pleaText, pleaCx, pleaCy, toColor(PALETTE.crimsonCore), 0.5, 0.5, TextAlign.Center, 0.9, 0.98 * pleaAlpha, 0.08);
+            }
+        }
 
         // 定稿双段叮嘱（A 级周戍肖像对白框：同步传递「数到二十」与「塔下敲两下递字」）
         const lineAlpha = fade * smoothstep(0.12, 0.24, prog) * (1 - smoothstep(0.88, 0.99, prog));

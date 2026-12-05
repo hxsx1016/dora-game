@@ -27,6 +27,7 @@ import { PropsRenderer } from "Script/watch/fe/renderer/props";
 import { ActorsRenderer } from "Script/watch/fe/renderer/actors";
 import { DioramaLayerHost } from "Script/watch/fe/renderer/diorama_grid";
 import { SceneFxSystem } from "Script/watch/fe/renderer/scene_fx";
+import { AtmosphereGradeSystem } from "Script/watch/fe/renderer/atmosphere_grade";
 import { VfxSystem } from "Script/watch/fe/renderer/vfx";
 import { EscortWorldRenderer } from "Script/watch/fe/scenes/escort_world";
 import { ensureSecondHalfAssetsRegistered } from "Script/watch/fe/scenes/second_half_assets";
@@ -89,6 +90,7 @@ export class WatchFrontend {
     readonly props = new PropsRenderer();
     readonly actors = new ActorsRenderer();
     readonly sceneFx = new SceneFxSystem();
+    readonly atmosphereGrade = new AtmosphereGradeSystem();
     readonly vfx = new VfxSystem();
     readonly hud = new HudRenderer();
     readonly narrative = new NarrativeRenderer();
@@ -107,6 +109,9 @@ export class WatchFrontend {
     private toastText = "";
     private toastTimer = 0;
     private tutorialDoneSel = 0;
+    /** 3D 城外红布回忆的 1.85 秒温润琥珀滤镜与偏镜延展计时（不改动 lowpoly_world 原 0.54s 契约） */
+    private outsideMemory3dTimer = -1;
+    private outsideMemory3dDone = false;
 
     constructor(parent: Node.Type) {
         this.layerRoot = Node();
@@ -118,6 +123,9 @@ export class WatchFrontend {
         ensureSecondHalfAssetsRegistered();
         ensureDarkPixelAssetsRegistered();
         this.xiaoman3d = new Xiaoman3DScene(this.layerRoot);
+        this.layerRoot.onCleanup(() => {
+            this.atmosphereGrade.clearPostEffect();
+        });
 
         this.audio.attachHost(this.layerRoot);
         this.menus.onUiSound = (kind: UiSoundKind) => {
@@ -393,6 +401,9 @@ export class WatchFrontend {
         this.soundscape.resetForRoom(p);
         this.actors.reset(p);
         this.sceneFx.reset(p.room.key);
+        this.atmosphereGrade.reset();
+        this.outsideMemory3dTimer = -1;
+        this.outsideMemory3dDone = false;
         this.occlusion.reset();
         this.vfx.reset();
         this.hud.reset(p);
@@ -654,6 +665,7 @@ export class WatchFrontend {
         }
         this.audio.update(safeDt);
         this.xiaoman3d.hide();
+        this.atmosphereGrade.clearPostEffect();
         this.cam.projection = undefined;
         this.soundscape.updateMenu(this.screen, this.audio);
         this.setVisible(true);
@@ -834,32 +846,55 @@ export class WatchFrontend {
         const gateDbg = gatePl !== undefined ? gatePl.getDebugState() : undefined;
         const towerLive = towerPl !== undefined ? towerPl.getLiveState() : undefined;
 
+        const rawClothMem = lpPl !== undefined ? lpPl.getOutsideMemoryProgress() : 0;
+        if (p.room.key === "outside") {
+            const beatTriggered = ev.storyBeats.some((b) => b.beat === "red_cart_memory");
+            if (!this.outsideMemory3dDone && (rawClothMem > 0.001 || beatTriggered)) {
+                this.outsideMemory3dDone = true;
+                this.outsideMemory3dTimer = 0;
+            }
+            if (!p.paused && this.outsideMemory3dTimer >= 0) {
+                this.outsideMemory3dTimer += worldDt;
+                if (this.outsideMemory3dTimer >= 1.85) {
+                    this.outsideMemory3dTimer = -1;
+                }
+            }
+        } else {
+            this.outsideMemory3dTimer = -1;
+            this.outsideMemory3dDone = false;
+        }
+        const clothMemory3dT = this.outsideMemory3dTimer >= 0
+            ? Math.max(0, Math.min(1, this.outsideMemory3dTimer / 1.85))
+            : rawClothMem;
+
         const use3D = this.xiaoman3d.supports(
             p,
             view.visualMode,
             view,
             gateDbg !== undefined ? gateDbg.reunionPixelReturn : 0,
         );
+        const camCue: CinematicCamContext = {
+            tower: {
+                active: towerLive !== undefined ? towerLive.active : false,
+                seqElapsed: towerLive !== undefined ? towerLive.seqElapsed : 0,
+                doorOpenFrac: 0,
+                knockFlash: 0,
+            },
+            gate: {
+                active: gateDbg !== undefined ? gateDbg.active : false,
+                morph: gateDbg !== undefined ? gateDbg.morph : 0,
+                effectiveMorph: gateDbg !== undefined ? gateDbg.effectiveMorph : 0,
+                countTick: gateDbg !== undefined ? gateDbg.countTick : p.countTick,
+                reunionPixelReturn: gateDbg !== undefined ? gateDbg.reunionPixelReturn : 0,
+                behindGateImpulse: gateDbg !== undefined ? gateDbg.behindGateImpulse : 0,
+                behindGateSilent: gateDbg !== undefined ? gateDbg.behindGateSilent : false,
+            },
+            outside: {
+                clothMemoryT: clothMemory3dT,
+                latchOpenT: 0,
+            },
+        };
         if (use3D) {
-            const camCue: CinematicCamContext = {
-                tower: {
-                    active: towerLive !== undefined ? towerLive.active : false,
-                    seqElapsed: towerLive !== undefined ? towerLive.seqElapsed : 0,
-                    doorOpenFrac: 0,
-                    knockFlash: 0,
-                },
-                gate: {
-                    active: gateDbg !== undefined ? gateDbg.active : false,
-                    morph: gateDbg !== undefined ? gateDbg.morph : 0,
-                    effectiveMorph: gateDbg !== undefined ? gateDbg.effectiveMorph : 0,
-                    countTick: gateDbg !== undefined ? gateDbg.countTick : p.countTick,
-                    reunionPixelReturn: gateDbg !== undefined ? gateDbg.reunionPixelReturn : 0,
-                },
-                outside: {
-                    clothMemoryT: lpPl !== undefined ? lpPl.getOutsideMemoryProgress() : 0,
-                    latchOpenT: 0,
-                },
-            };
             this.xiaoman3d.render(p, this.cam, this.actors, worldDt, w, h, this.stageVp, this.worldOverlayDraw, camCue);
         } else {
             this.xiaoman3d.hide();
@@ -950,6 +985,8 @@ export class WatchFrontend {
                 this.sceneFx.drawForegroundWeather(this.fgGlow, p, this.cam, w, h);
             }
         }
+        this.atmosphereGrade.update(worldDt, p, view, use3D, camCue);
+        this.atmosphereGrade.drawOverlay(this.worldOverlayDraw, this.fgGlow, p, view, w, h, use3D, camCue);
         this.vfx.drawScreenVfx(this.fgGlow, w, h, p.room.key, !use3D && view.visualMode !== "pixel");
 
         // 7. 水墨 HUD、旁白/过场插件、全速 UI 插件与暂停垂纱

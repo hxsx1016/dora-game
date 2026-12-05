@@ -195,6 +195,51 @@ export class Xiaoman3DScene implements WorldProjection {
         this.envConfigured = true;
     }
 
+    /** 按五房情绪曲线动态驱动 3D 全局环境漫反射与曝光（消除原五房写死 1.08 曝光导致的平直明亮感） */
+    private updateDynamicEnvironment(p: Play, cue: CinematicCamContext): void {
+        const v3 = getView3D();
+        if (v3.setEnvironmentIntensity === undefined) {
+            return;
+        }
+        const key = p.room.key;
+        let diff = 0.34;
+        let spec = 0.24;
+        let exp = 0.96;
+
+        if (key === "gate") {
+            const m = Math.max(0, Math.min(1, cue.gate.effectiveMorph));
+            const silent = cue.gate.behindGateSilent === true;
+            const imp = Math.max(0, Math.min(1, cue.gate.behindGateImpulse ?? 0));
+            diff = 0.38 - 0.08 * m;
+            spec = 0.26 - 0.04 * m;
+            exp = 1.05 - (silent ? 0.16 : 0.11) * m + imp * 0.06;
+        } else if (key === "outside") {
+            const memW = Math.sin(Math.max(0, Math.min(1, cue.outside.clothMemoryT)) * Math.PI);
+            diff = 0.30 + memW * 0.08;
+            spec = 0.22 + memW * 0.05;
+            exp = 0.92 + memW * 0.12;
+        } else if (key === "village") {
+            const underTable = p.player.crouch && p.player.x >= p.ox + 286 && p.player.x <= p.ox + 432;
+            diff = underTable ? 0.24 : 0.28;
+            spec = 0.20;
+            exp = underTable ? 0.82 : 0.86;
+        } else if (key === "forest") {
+            const dawn = Math.max(0, Math.min(1, (p.player.x - (p.ox + 1140)) / 310));
+            diff = 0.29 + dawn * 0.07;
+            spec = 0.21 + dawn * 0.05;
+            exp = 0.89 + dawn * 0.10;
+        } else if (key === "tower") {
+            const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+            const warm = indoors
+                ? ((p.phase === "tower-given" || p.phase === "tower-end") ? 1.0 : Math.max(0, Math.min(1, (p.player.x - (p.ox + 455)) / 105)))
+                : 0;
+            diff = 0.33 + warm * 0.07;
+            spec = 0.24 + warm * 0.05;
+            exp = 0.94 + warm * 0.14;
+        }
+        v3.setEnvironmentIntensity(diff, spec, exp);
+    }
+
     private restoreEnvironment(): void {
         if (!this.envConfigured) {
             return;
@@ -312,8 +357,9 @@ export class Xiaoman3DScene implements WorldProjection {
             this.placeShadow("dog", p.dogX, 0, p.dogDepth, 20, 9, 0.82);
         }
 
+        this.updateDynamicEnvironment(p, richCue);
         const eye = this.cam3d.getEye();
-        this.actor.update(p, safeDt);
+        this.actor.update(p, safeDt, richCue);
         this.entities.update(
             p,
             safeDt,

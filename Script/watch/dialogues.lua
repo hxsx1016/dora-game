@@ -336,493 +336,574 @@ ____exports.SCRIPT_DIALOGUES = { -- 70
 		duration = 2.8, -- 128
 		urgent = true -- 128
 	}, -- 128
-	D10 = { -- 131
-		id = "D10", -- 131
-		who = "小满", -- 131
-		speaker = "xiaoman", -- 131
-		tier = "bark", -- 131
-		text = "门升起来了！哥，你也一块儿出来呀！", -- 131
-		duration = 2.2 -- 131
-	}, -- 131
-	D11 = { -- 132
-		id = "D11", -- 132
-		who = "周戍", -- 132
-		speaker = "zhoushu", -- 132
-		tier = "cinematic", -- 132
-		text = "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", -- 132
-		duration = 4.2, -- 132
-		voiced = true -- 132
-	}, -- 132
-	D25 = { -- 133
-		id = "D25", -- 133
+	GATE_WOUND_XM = { -- 129
+		id = "GATE_WOUND_XM", -- 129
+		who = "小满", -- 129
+		speaker = "xiaoman", -- 129
+		tier = "bark", -- 129
+		text = "哥！你腿流血了——别守了，快过来！", -- 129
+		duration = 2.4, -- 129
+		urgent = true -- 129
+	}, -- 129
+	GATE_WOUND_ZS = { -- 130
+		id = "GATE_WOUND_ZS", -- 130
+		who = "周戍", -- 130
+		speaker = "zhoushu", -- 130
+		tier = "bark", -- 130
+		text = "别探头！躲柱后，再撑几息！", -- 130
+		duration = 2.2, -- 130
+		urgent = true -- 130
+	}, -- 130
+	D10 = { -- 133
+		id = "D10", -- 133
 		who = "小满", -- 133
 		speaker = "xiaoman", -- 133
 		tier = "bark", -- 133
-		text = "……要是中间数岔了呢？", -- 133
+		text = "门升起来了！哥，你也一块儿出来呀！", -- 133
 		duration = 2.2 -- 133
 	}, -- 133
-	D26 = { -- 134
-		id = "D26", -- 134
-		who = "周戍", -- 134
-		speaker = "zhoushu", -- 134
+	GATE_SEND_CHILD_XM = { -- 134
+		id = "GATE_SEND_CHILD_XM", -- 134
+		who = "小满", -- 134
+		speaker = "xiaoman", -- 134
 		tier = "bark", -- 134
-		text = "顺着往下数，不许重头来。", -- 134
-		duration = 2.4 -- 134
+		text = "哥你腿上流了好多血，我扶你一块儿走！", -- 134
+		duration = 2.4, -- 134
+		urgent = true -- 134
 	}, -- 134
-	D12 = { -- 135
-		id = "D12", -- 135
+	GATE_SEND_CHILD_ZS = { -- 135
+		id = "GATE_SEND_CHILD_ZS", -- 135
 		who = "周戍", -- 135
 		speaker = "zhoushu", -- 135
-		tier = "cinematic", -- 135
-		text = "到了北塔敲两下门，把针套里的字递进去，守卒会收留你。", -- 135
-		duration = 2.8 -- 135
+		tier = "bark", -- 135
+		text = "城里守不住了，门栓得有人在里头落……小满，听哥一回，先出去！", -- 135
+		duration = 2.8, -- 135
+		urgent = true -- 135
 	}, -- 135
-	D46 = { -- 136
-		id = "D46", -- 136
-		who = "小满", -- 136
-		speaker = "xiaoman", -- 136
-		tier = "bark", -- 136
-		text = "那你快点出来。", -- 136
-		duration = 2 -- 136
+	D11 = { -- 136
+		id = "D11", -- 136
+		who = "周戍", -- 136
+		speaker = "zhoushu", -- 136
+		tier = "cinematic", -- 136
+		text = "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", -- 136
+		duration = 4.2, -- 136
+		voiced = true -- 136
 	}, -- 136
-	D47 = { -- 137
-		id = "D47", -- 137
-		who = "周戍", -- 137
-		speaker = "zhoushu", -- 137
+	D25 = { -- 137
+		id = "D25", -- 137
+		who = "小满", -- 137
+		speaker = "xiaoman", -- 137
 		tier = "bark", -- 137
-		text = "你数慢一点。", -- 137
-		duration = 2 -- 137
+		text = "……要是中间数岔了呢？", -- 137
+		duration = 2.2 -- 137
 	}, -- 137
-	D61 = { -- 138
-		id = "D61", -- 138
-		who = "小满", -- 138
-		speaker = "xiaoman", -- 138
+	D26 = { -- 138
+		id = "D26", -- 138
+		who = "周戍", -- 138
+		speaker = "zhoushu", -- 138
 		tier = "bark", -- 138
-		text = "汤公把城筑得这么牢……", -- 138
+		text = "顺着往下数，不许重头来。", -- 138
 		duration = 2.4 -- 138
 	}, -- 138
-	D62 = { -- 139
-		id = "D62", -- 139
+	D12 = { -- 139
+		id = "D12", -- 139
 		who = "周戍", -- 139
 		speaker = "zhoushu", -- 139
-		tier = "bark", -- 139
-		text = "他筑的是墙，哥守的是你。", -- 139
-		duration = 2.6 -- 139
+		tier = "cinematic", -- 139
+		text = "到了北塔敲两下门，把针套里的字递进去，守卒会收留你。", -- 139
+		duration = 2.8 -- 139
 	}, -- 139
-	D13 = { -- 142
-		id = "D13", -- 142
+	D46 = { -- 140
+		id = "D46", -- 140
+		who = "小满", -- 140
+		speaker = "xiaoman", -- 140
+		tier = "bark", -- 140
+		text = "那你快点出来。", -- 140
+		duration = 2 -- 140
+	}, -- 140
+	D47 = { -- 141
+		id = "D47", -- 141
+		who = "周戍", -- 141
+		speaker = "zhoushu", -- 141
+		tier = "bark", -- 141
+		text = "你数慢一点。", -- 141
+		duration = 2 -- 141
+	}, -- 141
+	D61 = { -- 142
+		id = "D61", -- 142
 		who = "小满", -- 142
 		speaker = "xiaoman", -- 142
-		tier = "cinematic", -- 142
-		text = "……二十了。我往北塔去了。", -- 142
-		duration = 3 -- 142
+		tier = "bark", -- 142
+		text = "汤公把城筑得这么牢……", -- 142
+		duration = 2.4 -- 142
 	}, -- 142
-	D48 = { -- 143
-		id = "D48", -- 143
+	D62 = { -- 143
+		id = "D62", -- 143
 		who = "周戍", -- 143
 		speaker = "zhoushu", -- 143
-		tier = "cinematic", -- 143
-		text = "小满——别数了，哥冲出来了！", -- 143
-		duration = 2.2 -- 143
+		tier = "bark", -- 143
+		text = "他筑的是墙，哥守的是你。", -- 143
+		duration = 2.6 -- 143
 	}, -- 143
-	D49 = { -- 144
-		id = "D49", -- 144
-		who = "小满", -- 144
-		speaker = "xiaoman", -- 144
-		tier = "cinematic", -- 144
-		text = "哥！", -- 144
-		duration = 1.6 -- 144
-	}, -- 144
-	D50 = { -- 145
-		id = "D50", -- 145
-		who = "周戍", -- 145
-		speaker = "zhoushu", -- 145
-		tier = "cinematic", -- 145
-		text = "抓紧我，咱们一起往北塔走。", -- 145
-		duration = 2.4 -- 145
-	}, -- 145
-	D51 = { -- 146
-		id = "D51", -- 146
+	D13 = { -- 146
+		id = "D13", -- 146
 		who = "小满", -- 146
 		speaker = "xiaoman", -- 146
-		tier = "bark", -- 146
-		text = "哥，你的手一直在抖。", -- 146
-		duration = 2 -- 146
+		tier = "cinematic", -- 146
+		text = "……二十了。哥只是腿疼走得慢，我先去北塔等你。", -- 146
+		duration = 3.2 -- 146
 	}, -- 146
-	D52 = { -- 147
-		id = "D52", -- 147
+	D48 = { -- 147
+		id = "D48", -- 147
 		who = "周戍", -- 147
 		speaker = "zhoushu", -- 147
-		tier = "bark", -- 147
-		text = "留着路上再抖。抱紧领口，别松手。", -- 147
-		duration = 2.4 -- 147
+		tier = "cinematic", -- 147
+		text = "小满——别数了，哥冲出来了！", -- 147
+		duration = 2.2 -- 147
 	}, -- 147
-	G06A = { -- 150
-		id = "G06A", -- 150
+	D49 = { -- 148
+		id = "D49", -- 148
+		who = "小满", -- 148
+		speaker = "xiaoman", -- 148
+		tier = "cinematic", -- 148
+		text = "哥！", -- 148
+		duration = 1.6 -- 148
+	}, -- 148
+	D50 = { -- 149
+		id = "D50", -- 149
+		who = "周戍", -- 149
+		speaker = "zhoushu", -- 149
+		tier = "cinematic", -- 149
+		text = "抓紧我，咱们一起往北塔走。", -- 149
+		duration = 2.4 -- 149
+	}, -- 149
+	D51 = { -- 150
+		id = "D51", -- 150
 		who = "小满", -- 150
 		speaker = "xiaoman", -- 150
 		tier = "bark", -- 150
-		text = "去哪儿？", -- 150
-		duration = 1.8 -- 150
+		text = "哥，你的手一直在抖。", -- 150
+		duration = 2 -- 150
 	}, -- 150
-	G06B = { -- 151
-		id = "G06B", -- 151
+	D52 = { -- 151
+		id = "D52", -- 151
 		who = "周戍", -- 151
 		speaker = "zhoushu", -- 151
 		tier = "bark", -- 151
-		text = "北塔。你看山头那盏灯，还亮着。", -- 151
-		duration = 2.6 -- 151
+		text = "留着路上再抖。抱紧领口，别松手。", -- 151
+		duration = 2.4 -- 151
 	}, -- 151
-	G06C = { -- 152
-		id = "G06C", -- 152
-		who = "周戍", -- 152
-		speaker = "zhoushu", -- 152
-		tier = "bark", -- 152
-		text = "脚跑肿了吧？上来，哥背你翻过前头石阶。", -- 152
-		duration = 2.6 -- 152
-	}, -- 152
-	V1_SCAV = { -- 155
-		id = "V1_SCAV", -- 155
-		who = "拾荒者", -- 155
-		speaker = "scavenger", -- 155
+	G06A = { -- 154
+		id = "G06A", -- 154
+		who = "小满", -- 154
+		speaker = "xiaoman", -- 154
+		tier = "bark", -- 154
+		text = "去哪儿？", -- 154
+		duration = 1.8 -- 154
+	}, -- 154
+	G06B = { -- 155
+		id = "G06B", -- 155
+		who = "周戍", -- 155
+		speaker = "zhoushu", -- 155
 		tier = "bark", -- 155
-		text = "谁在废院里乱翻？城破了，这院里的存粮归我！", -- 155
-		duration = 2.8, -- 155
-		urgent = true -- 155
+		text = "北塔。你看山头那盏灯，还亮着。", -- 155
+		duration = 2.6 -- 155
 	}, -- 155
-	D27 = { -- 156
-		id = "D27", -- 156
-		who = "拾荒者", -- 156
-		speaker = "scavenger", -- 156
-		tier = "cinematic", -- 156
-		text = "沟底下藏了个娃娃？方才是你摔的瓦罐？", -- 156
-		duration = 2.8 -- 156
+	G06C = { -- 156
+		id = "G06C", -- 156
+		who = "周戍", -- 156
+		speaker = "zhoushu", -- 156
+		tier = "bark", -- 156
+		text = "脚跑肿了吧？上来，哥背你翻过前头石阶。", -- 156
+		duration = 2.6 -- 156
 	}, -- 156
-	D28 = { -- 157
-		id = "D28", -- 157
-		who = "小满", -- 157
-		speaker = "xiaoman", -- 157
-		tier = "cinematic", -- 157
-		text = "大叔……你见着我哥么？守城的，穿着青布号衣。", -- 157
-		duration = 2.8 -- 157
-	}, -- 157
-	D29 = { -- 158
-		id = "D29", -- 158
-		who = "拾荒者", -- 158
-		speaker = "scavenger", -- 158
-		tier = "cinematic", -- 158
-		text = "没见着。我躲进村那会儿，这儿灶早就凉透了……快走吧。", -- 158
-		duration = 3.2 -- 158
-	}, -- 158
-	D14 = { -- 161
-		id = "D14", -- 161
-		who = "守卒", -- 161
-		speaker = "guard", -- 161
-		tier = "bark", -- 161
-		text = "外头何人？", -- 161
-		duration = 1.8 -- 161
+	V1_SCAV = { -- 159
+		id = "V1_SCAV", -- 159
+		who = "拾荒者", -- 159
+		speaker = "scavenger", -- 159
+		tier = "bark", -- 159
+		text = "谁在废院里乱翻？城破了，这院里的存粮归我！", -- 159
+		duration = 2.8, -- 159
+		urgent = true -- 159
+	}, -- 159
+	V2_UNDERTABLE = { -- 160
+		id = "V2_UNDERTABLE", -- 160
+		who = "小满", -- 160
+		speaker = "xiaoman", -- 160
+		tier = "bark", -- 160
+		text = "咚、咚……哥说敲两下就不怕了……哥你快点来啊，我好怕……", -- 160
+		duration = 3.2 -- 160
+	}, -- 160
+	D27 = { -- 161
+		id = "D27", -- 161
+		who = "拾荒者", -- 161
+		speaker = "scavenger", -- 161
+		tier = "cinematic", -- 161
+		text = "沟底下藏了个娃娃？方才是你摔的瓦罐？", -- 161
+		duration = 2.6 -- 161
 	}, -- 161
-	D15 = { -- 162
-		id = "D15", -- 162
+	D28 = { -- 162
+		id = "D28", -- 162
 		who = "小满", -- 162
 		speaker = "xiaoman", -- 162
-		tier = "bark", -- 162
-		text = "我……宁村城里出来的，哥教我敲两下门。", -- 162
-		duration = 2.2 -- 162
+		tier = "cinematic", -- 162
+		text = "大叔……你见着我哥么？守城的，穿着青布号衣。", -- 162
+		duration = 2.8 -- 162
 	}, -- 162
-	D16 = { -- 163
-		id = "D16", -- 163
-		who = "守卒", -- 163
-		speaker = "guard", -- 163
-		tier = "bark", -- 163
-		text = "孩子，叫什么名？", -- 163
-		duration = 1.6 -- 163
+	D29 = { -- 163
+		id = "D29", -- 163
+		who = "拾荒者", -- 163
+		speaker = "scavenger", -- 163
+		tier = "cinematic", -- 163
+		text = "没见着。我躲进村那会儿，这儿灶早就凉透了……快走吧。", -- 163
+		duration = 3 -- 163
 	}, -- 163
-	D17 = { -- 164
-		id = "D17", -- 164
+	V3_DENIAL = { -- 164
+		id = "V3_DENIAL", -- 164
 		who = "小满", -- 164
 		speaker = "xiaoman", -- 164
-		tier = "bark", -- 164
-		text = "小满。这是哥托我递来的针套和字条。", -- 164
-		duration = 2.2 -- 164
+		tier = "cinematic", -- 164
+		text = "不可能！我哥只是腿伤了走得慢……他不会出事的对不对？！", -- 164
+		duration = 3.4, -- 164
+		urgent = true -- 164
 	}, -- 164
-	D63 = { -- 165
-		id = "D63", -- 165
-		who = "守卒", -- 165
-		speaker = "guard", -- 165
-		tier = "bark", -- 165
-		text = "姓周？当年跟着信国公汤和筑宁村城的周家？", -- 165
-		duration = 2.4 -- 165
-	}, -- 165
-	D64 = { -- 166
-		id = "D64", -- 166
-		who = "小满", -- 166
-		speaker = "xiaoman", -- 166
-		tier = "bark", -- 166
-		text = "嗯，我爹给汤公搬过城墙石头。", -- 166
-		duration = 2 -- 166
-	}, -- 166
-	D18 = { -- 167
-		id = "D18", -- 167
+	D14 = { -- 167
+		id = "D14", -- 167
 		who = "守卒", -- 167
 		speaker = "guard", -- 167
 		tier = "bark", -- 167
-		text = "字条上写着周戍——送你出城那人呢？", -- 167
-		duration = 2.2 -- 167
+		text = "外头何人？", -- 167
+		duration = 1.8 -- 167
 	}, -- 167
-	D19 = { -- 168
-		id = "D19", -- 168
+	D15 = { -- 168
+		id = "D15", -- 168
 		who = "小满", -- 168
 		speaker = "xiaoman", -- 168
 		tier = "bark", -- 168
-		text = "哥还在城门那头落闩……我数到二十，他没出来。", -- 168
-		duration = 2.6 -- 168
+		text = "我……宁村城里出来的，哥教我敲两下门。", -- 168
+		duration = 2.2 -- 168
 	}, -- 168
-	D53 = { -- 169
-		id = "D53", -- 169
+	D16 = { -- 169
+		id = "D16", -- 169
 		who = "守卒", -- 169
 		speaker = "guard", -- 169
 		tier = "bark", -- 169
-		text = "门外还有一位守城军爷？", -- 169
-		duration = 1.8 -- 169
+		text = "孩子，叫什么名？", -- 169
+		duration = 1.6 -- 169
 	}, -- 169
-	D54 = { -- 170
-		id = "D54", -- 170
+	D17 = { -- 170
+		id = "D17", -- 170
 		who = "小满", -- 170
 		speaker = "xiaoman", -- 170
 		tier = "bark", -- 170
-		text = "是我哥周戍。城门是他放下的。", -- 170
+		text = "小满。这是哥托我递来的针套和字条。", -- 170
 		duration = 2.2 -- 170
 	}, -- 170
-	D20 = { -- 171
-		id = "D20", -- 171
-		who = "小满", -- 171
-		speaker = "xiaoman", -- 171
-		tier = "cinematic", -- 171
-		text = "朝西那盏灯，能留着吗？", -- 171
-		duration = 3, -- 171
-		voiced = true -- 171
+	D63 = { -- 171
+		id = "D63", -- 171
+		who = "守卒", -- 171
+		speaker = "guard", -- 171
+		tier = "bark", -- 171
+		text = "姓周？当年跟着信国公汤和筑宁村城的周家？", -- 171
+		duration = 2.4 -- 171
 	}, -- 171
-	D55 = { -- 172
-		id = "D55", -- 172
+	D64 = { -- 172
+		id = "D64", -- 172
 		who = "小满", -- 172
 		speaker = "xiaoman", -- 172
-		tier = "cinematic", -- 172
-		text = "哥，西窗上那盏灯还亮着。", -- 172
-		duration = 2.4 -- 172
+		tier = "bark", -- 172
+		text = "嗯，我爹给汤公搬过城墙石头。", -- 172
+		duration = 2 -- 172
 	}, -- 172
-	D56 = { -- 173
-		id = "D56", -- 173
-		who = "周戍", -- 173
-		speaker = "zhoushu", -- 173
+	D18 = { -- 173
+		id = "D18", -- 173
+		who = "守卒", -- 173
+		speaker = "guard", -- 173
 		tier = "cinematic", -- 173
-		text = "亮着。只要一路朝它走，就找得见。", -- 173
-		duration = 2.6 -- 173
+		text = "字条上写着周戍——送你出城那人呢？", -- 173
+		duration = 2.4 -- 173
 	}, -- 173
-	D65 = { -- 174
-		id = "D65", -- 174
-		who = "守卒", -- 174
-		speaker = "guard", -- 174
+	D19 = { -- 174
+		id = "D19", -- 174
+		who = "小满", -- 174
+		speaker = "xiaoman", -- 174
 		tier = "cinematic", -- 174
-		text = "当年汤公花甲之年还来海边筑城，守的就是墙里百姓。你们安歇吧，灯我替你们看着。", -- 174
-		duration = 3.8 -- 174
+		text = "哥腿伤了，还在城门那头落闩……我数得很慢了，数到二十，门里头就没声了……他会不会回不来了？", -- 174
+		duration = 3.6 -- 174
 	}, -- 174
-	E1A = { -- 177
-		id = "E1A", -- 177
+	D53 = { -- 175
+		id = "D53", -- 175
+		who = "守卒", -- 175
+		speaker = "guard", -- 175
+		tier = "bark", -- 175
+		text = "门外还有一位守城军爷？", -- 175
+		duration = 1.8 -- 175
+	}, -- 175
+	D54 = { -- 176
+		id = "D54", -- 176
+		who = "小满", -- 176
+		speaker = "xiaoman", -- 176
+		tier = "bark", -- 176
+		text = "是我哥周戍。城门是他放下的。", -- 176
+		duration = 2.2 -- 176
+	}, -- 176
+	D20 = { -- 177
+		id = "D20", -- 177
 		who = "小满", -- 177
 		speaker = "xiaoman", -- 177
-		tier = "bark", -- 177
-		text = "哥的背好热。火铳响的时候，我把脸埋进去就不怕了。", -- 177
-		duration = 2.8 -- 177
+		tier = "cinematic", -- 177
+		text = "朝西那盏灯，能留着吗？", -- 177
+		duration = 3, -- 177
+		voiced = true -- 177
 	}, -- 177
-	E1B = { -- 178
-		id = "E1B", -- 178
-		who = "周戍", -- 178
-		speaker = "zhoushu", -- 178
-		tier = "bark", -- 178
-		text = "抱紧领口。冲过前头残坊就离城远了。", -- 178
-		duration = 2.6 -- 178
+	D55 = { -- 178
+		id = "D55", -- 178
+		who = "小满", -- 178
+		speaker = "xiaoman", -- 178
+		tier = "cinematic", -- 178
+		text = "哥，西窗上那盏灯还亮着。", -- 178
+		duration = 2.4 -- 178
 	}, -- 178
-	E2A = { -- 179
-		id = "E2A", -- 179
-		who = "小满", -- 179
-		speaker = "xiaoman", -- 179
-		tier = "bark", -- 179
-		text = "粮棚梁上挂着铜铃和松木料，刚好能拿去修家伙。", -- 179
+	D56 = { -- 179
+		id = "D56", -- 179
+		who = "周戍", -- 179
+		speaker = "zhoushu", -- 179
+		tier = "cinematic", -- 179
+		text = "亮着。只要一路朝它走，就找得见。", -- 179
 		duration = 2.6 -- 179
 	}, -- 179
-	E2B = { -- 180
-		id = "E2B", -- 180
-		who = "周戍", -- 180
-		speaker = "zhoushu", -- 180
-		tier = "bark", -- 180
-		text = "哥顺手收着。到山腰工台，把火铳再改稳些。", -- 180
-		duration = 2.6 -- 180
+	D65 = { -- 180
+		id = "D65", -- 180
+		who = "守卒", -- 180
+		speaker = "guard", -- 180
+		tier = "cinematic", -- 180
+		text = "当年汤公花甲之年还来海边筑城，守的就是墙里百姓。你们安歇吧，灯我替你们看着。", -- 180
+		duration = 3.8 -- 180
 	}, -- 180
-	E3A = { -- 181
-		id = "E3A", -- 181
-		who = "周戍", -- 181
-		speaker = "zhoushu", -- 181
-		tier = "bark", -- 181
-		text = "先在干草席上歇会儿，风灯暖着，哥去工台改铳。", -- 181
-		duration = 2.6 -- 181
-	}, -- 181
-	E3B = { -- 182
-		id = "E3B", -- 182
-		who = "小满", -- 182
-		speaker = "xiaoman", -- 182
-		tier = "bark", -- 182
-		text = "我不累。哥，你手上有伤，慢些修。", -- 182
-		duration = 2.4 -- 182
-	}, -- 182
-	E3C = { -- 183
-		id = "E3C", -- 183
+	E1A = { -- 183
+		id = "E1A", -- 183
 		who = "小满", -- 183
 		speaker = "xiaoman", -- 183
 		tier = "bark", -- 183
-		text = "铜铃铳响得好清亮！这回隔着远也能把追兵引开。", -- 183
-		duration = 2.6 -- 183
+		text = "哥的背好热。火铳响的时候，我把脸埋进去就不怕了。", -- 183
+		duration = 2.8 -- 183
 	}, -- 183
-	E3C_LANTERN = { -- 184
-		id = "E3C_LANTERN", -- 184
-		who = "小满", -- 184
-		speaker = "xiaoman", -- 184
+	E1B = { -- 184
+		id = "E1B", -- 184
+		who = "周戍", -- 184
+		speaker = "zhoushu", -- 184
 		tier = "bark", -- 184
-		text = "引路灯铳照得好亮！前头山道一眼就看清了。", -- 184
+		text = "抱紧领口。冲过前头残坊就离城远了。", -- 184
 		duration = 2.6 -- 184
 	}, -- 184
-	E4A = { -- 185
-		id = "E4A", -- 185
+	E2A = { -- 185
+		id = "E2A", -- 185
 		who = "小满", -- 185
 		speaker = "xiaoman", -- 185
 		tier = "bark", -- 185
-		text = "山风好大……哥，北塔的屋檐我都看清楚了！", -- 185
+		text = "粮棚梁上挂着铜铃和松木料，刚好能拿去修家伙。", -- 185
 		duration = 2.6 -- 185
 	}, -- 185
-	E4B = { -- 186
-		id = "E4B", -- 186
+	E2B = { -- 186
+		id = "E2B", -- 186
 		who = "周戍", -- 186
 		speaker = "zhoushu", -- 186
 		tier = "bark", -- 186
-		text = "快翻过这道窄崖了！抓牢，哥带你冲过去。", -- 186
+		text = "哥顺手收着。到山腰工台，把火铳再改稳些。", -- 186
 		duration = 2.6 -- 186
 	}, -- 186
-	E5A = { -- 187
-		id = "E5A", -- 187
-		who = "小满", -- 187
-		speaker = "xiaoman", -- 187
+	E3A = { -- 187
+		id = "E3A", -- 187
+		who = "周戍", -- 187
+		speaker = "zhoushu", -- 187
 		tier = "bark", -- 187
-		text = "哥，天边泛白了——北塔的灯真的还亮着！", -- 187
-		duration = 2.8 -- 187
+		text = "先在干草席上歇会儿，风灯暖着，哥去工台改铳。", -- 187
+		duration = 2.6 -- 187
 	}, -- 187
-	E5B = { -- 188
-		id = "E5B", -- 188
-		who = "周戍", -- 188
-		speaker = "zhoushu", -- 188
+	E3B = { -- 188
+		id = "E3B", -- 188
+		who = "小满", -- 188
+		speaker = "xiaoman", -- 188
 		tier = "bark", -- 188
-		text = "亮着。穿过这道坡，咱们就能敲门了。", -- 188
-		duration = 2.6 -- 188
+		text = "我不累。哥，你手上有伤，慢些修。", -- 188
+		duration = 2.4 -- 188
 	}, -- 188
-	O3_WIND = { -- 191
-		id = "O3_WIND", -- 191
+	E3C = { -- 189
+		id = "E3C", -- 189
+		who = "小满", -- 189
+		speaker = "xiaoman", -- 189
+		tier = "bark", -- 189
+		text = "铜铃铳响得好清亮！这回隔着远也能把追兵引开。", -- 189
+		duration = 2.6 -- 189
+	}, -- 189
+	E3C_LANTERN = { -- 190
+		id = "E3C_LANTERN", -- 190
+		who = "小满", -- 190
+		speaker = "xiaoman", -- 190
+		tier = "bark", -- 190
+		text = "引路灯铳照得好亮！前头山道一眼就看清了。", -- 190
+		duration = 2.6 -- 190
+	}, -- 190
+	E4A = { -- 191
+		id = "E4A", -- 191
 		who = "小满", -- 191
 		speaker = "xiaoman", -- 191
 		tier = "bark", -- 191
-		text = "风好冷……怀里的指南针还指着北，北塔灯就在那头。", -- 191
-		duration = 3 -- 191
+		text = "山风好大……哥，北塔的屋檐我都看清楚了！", -- 191
+		duration = 2.6 -- 191
 	}, -- 191
-	F4_CREEK = { -- 192
-		id = "F4_CREEK", -- 192
-		who = "小满", -- 192
-		speaker = "xiaoman", -- 192
+	E4B = { -- 192
+		id = "E4B", -- 192
+		who = "周戍", -- 192
+		speaker = "zhoushu", -- 192
 		tier = "bark", -- 192
-		text = "水里的那一点灯，和山坡上北塔的是同一盏……快到了。", -- 192
-		duration = 3 -- 192
+		text = "快翻过这道窄崖了！抓牢，哥带你冲过去。", -- 192
+		duration = 2.6 -- 192
 	}, -- 192
-	OPT_PINWHEEL = { -- 195
-		id = "OPT_PINWHEEL", -- 195
-		who = "", -- 195
-		speaker = "narrator", -- 195
-		tier = "cinematic", -- 195
-		text = "缺了一角的纸风车在墙影里旋成完整一圈，她伸指虚追半下，又快步跟回兄长身侧。", -- 195
-		duration = 3.4 -- 195
-	}, -- 195
-	OPT_SHADOWDISC = { -- 196
-		id = "OPT_SHADOWDISC", -- 196
-		who = "", -- 196
-		speaker = "narrator", -- 196
-		tier = "cinematic", -- 196
-		text = "影戏盘轻轻一转，墙上原本错开的两道人影缓缓合到了一处，并肩而立。", -- 196
-		duration = 3.4 -- 196
-	}, -- 196
-	OPT_SHELL = { -- 197
-		id = "OPT_SHELL", -- 197
-		who = "", -- 197
-		speaker = "narrator", -- 197
-		tier = "cinematic", -- 197
-		text = "盐棚檐角的贝壳风铃随海风轻碰出两声脆响，像极了兄长教过的两下暗号。", -- 197
+	E5A = { -- 193
+		id = "E5A", -- 193
+		who = "小满", -- 193
+		speaker = "xiaoman", -- 193
+		tier = "bark", -- 193
+		text = "哥，天边泛白了——北塔的灯真的还亮着！", -- 193
+		duration = 2.8 -- 193
+	}, -- 193
+	E5B = { -- 194
+		id = "E5B", -- 194
+		who = "周戍", -- 194
+		speaker = "zhoushu", -- 194
+		tier = "bark", -- 194
+		text = "亮着。穿过这道坡，咱们就能敲门了。", -- 194
+		duration = 2.6 -- 194
+	}, -- 194
+	O1_GATE_SILENT = { -- 197
+		id = "O1_GATE_SILENT", -- 197
+		who = "小满", -- 197
+		speaker = "xiaoman", -- 197
+		tier = "bark", -- 197
+		text = "城门里没声儿了……针套还在怀里，哥一定只是腿疼走得慢。", -- 197
 		duration = 3.4 -- 197
 	}, -- 197
-	OPT_NEEDLEBOX = { -- 198
-		id = "OPT_NEEDLEBOX", -- 198
-		who = "", -- 198
-		speaker = "narrator", -- 198
+	O2_RED_CLOTH = { -- 198
+		id = "O2_RED_CLOTH", -- 198
+		who = "小满", -- 198
+		speaker = "xiaoman", -- 198
 		tier = "cinematic", -- 198
-		text = "织房半开的窗台下放着旧针线匣，油灯微火静静照着半匹没来得及织完的麻布。", -- 198
-		duration = 3.4 -- 198
+		text = "这块红布……跟哥袖口那道线一样。以前拉车，我都抓着哥衣角。", -- 198
+		duration = 3.2 -- 198
 	}, -- 198
-	OPT_HOLLOW = { -- 199
-		id = "OPT_HOLLOW", -- 199
-		who = "", -- 199
-		speaker = "narrator", -- 199
-		tier = "cinematic", -- 199
-		text = "拨开老松树洞口的干叶，里头安稳蜷着几枚干松果，山风在这里轻了一半。", -- 199
-		duration = 3.2 -- 199
+	O3_WIND = { -- 199
+		id = "O3_WIND", -- 199
+		who = "小满", -- 199
+		speaker = "xiaoman", -- 199
+		tier = "bark", -- 199
+		text = "风好冷……哥怎么还没追上来？说好了就差几步的……北塔灯就在那头。", -- 199
+		duration = 3.6 -- 199
 	}, -- 199
-	OPT_LANTERN = { -- 200
-		id = "OPT_LANTERN", -- 200
-		who = "", -- 200
-		speaker = "narrator", -- 200
+	F2_LONELY = { -- 200
+		id = "F2_LONELY", -- 200
+		who = "小满", -- 200
+		speaker = "xiaoman", -- 200
 		tier = "cinematic", -- 200
-		text = "扶正被晓风吹斜的旧风灯，灯焰稳了下来，她拢手在灯罩边暖了一瞬。", -- 200
-		duration = 3.2 -- 200
-	} -- 200
-} -- 200
+		text = "哥……你到底在哪儿啊？脚好疼，我走不动了……你是不是出事了……", -- 200
+		duration = 3.6, -- 200
+		urgent = true -- 200
+	}, -- 200
+	F4_CREEK = { -- 201
+		id = "F4_CREEK", -- 201
+		who = "小满", -- 201
+		speaker = "xiaoman", -- 201
+		tier = "bark", -- 201
+		text = "水里的灯晃了一下，和山坡上北塔的是同一盏……哥，你千万别出事，我这就去给你留灯。", -- 201
+		duration = 3.8 -- 201
+	}, -- 201
+	OPT_PINWHEEL = { -- 204
+		id = "OPT_PINWHEEL", -- 204
+		who = "", -- 204
+		speaker = "narrator", -- 204
+		tier = "cinematic", -- 204
+		text = "缺了一角的纸风车在墙影里旋成完整一圈，她伸指虚追半下，又快步跟回兄长身侧。", -- 204
+		duration = 3.4 -- 204
+	}, -- 204
+	OPT_SHADOWDISC = { -- 205
+		id = "OPT_SHADOWDISC", -- 205
+		who = "", -- 205
+		speaker = "narrator", -- 205
+		tier = "cinematic", -- 205
+		text = "影戏盘轻轻一转，墙上原本错开的两道人影缓缓合到了一处，并肩而立。", -- 205
+		duration = 3.4 -- 205
+	}, -- 205
+	OPT_SHELL = { -- 206
+		id = "OPT_SHELL", -- 206
+		who = "", -- 206
+		speaker = "narrator", -- 206
+		tier = "cinematic", -- 206
+		text = "盐棚檐角的贝壳风铃随海风轻碰出两声脆响，像极了兄长教过的两下暗号。", -- 206
+		duration = 3.4 -- 206
+	}, -- 206
+	OPT_NEEDLEBOX = { -- 207
+		id = "OPT_NEEDLEBOX", -- 207
+		who = "", -- 207
+		speaker = "narrator", -- 207
+		tier = "cinematic", -- 207
+		text = "织房半开的窗台下放着旧针线匣，油灯微火静静照着半匹没来得及织完的麻布。", -- 207
+		duration = 3.4 -- 207
+	}, -- 207
+	OPT_HOLLOW = { -- 208
+		id = "OPT_HOLLOW", -- 208
+		who = "", -- 208
+		speaker = "narrator", -- 208
+		tier = "cinematic", -- 208
+		text = "拨开老松树洞口的干叶，里头安稳蜷着几枚干松果，山风在这里轻了一半。", -- 208
+		duration = 3.2 -- 208
+	}, -- 208
+	OPT_LANTERN = { -- 209
+		id = "OPT_LANTERN", -- 209
+		who = "", -- 209
+		speaker = "narrator", -- 209
+		tier = "cinematic", -- 209
+		text = "扶正被晓风吹斜的旧风灯，灯焰稳了下来，她拢手在灯罩边暖了一瞬。", -- 209
+		duration = 3.2 -- 209
+	} -- 209
+} -- 209
 --- 静音游玩方向性声效字幕（与实体动作/材质反馈互证）
-____exports.MUTE_SFX_CAPTIONS = { -- 204
-	knockTwo = "[两下轻敲]", -- 205
-	knockReply = "[门内回叩]", -- 206
-	brickClink = "[砖地脆响]", -- 207
-	basinRing = "[铁盆余响]", -- 208
-	twigSnap = "[枯枝脆响]", -- 209
-	cartDock = "[车轮落窝]", -- 210
-	boardDrop = "[窗板闷震]", -- 211
-	latchOpen = "[横闩脱开]" -- 212
-} -- 212
+____exports.MUTE_SFX_CAPTIONS = { -- 213
+	knockTwo = "[两下轻敲]", -- 214
+	knockReply = "[门内回叩]", -- 215
+	brickClink = "[砖地脆响]", -- 216
+	basinRing = "[铁盆余响]", -- 217
+	twigSnap = "[枯枝脆响]", -- 218
+	cartDock = "[车轮落窝]", -- 219
+	boardDrop = "[窗板闷震]", -- 220
+	latchOpen = "[横闩脱开]", -- 221
+	behindGateLock = "[门内落闩沉响]", -- 222
+	behindGateShot = "[门内闷沉铳声]", -- 223
+	behindGateThud = "[门板重撞后骤寂]" -- 224
+} -- 224
 --- 片尾三张可选史话卡片（与 docs/向西守望-剧情与剧本.md 严格一致）
-____exports.HISTORY_CARDS = {{ -- 216
-	id = "fortress", -- 218
-	indexZh = "其一", -- 219
-	title = "海隅筑城", -- 220
-	subtitle = "洪武海防 · 宁村所与信国公汤和", -- 221
-	paragraphs = {"洪武年间，信国公汤和（1326—1395）以花甲之年奉诏经略东南海防。据《明史》载，他偕熟谙海事的方鸣谦勘察形胜，沿海筑卫所城五十有九、选兵戍守、立烽台候望，使戍卒长驻海滨。", "浙东温州海畔的宁村所便是其中一座。城外是他勘定的潮汐形胜，门里住的是奉诏安顿下的军户人家——一座座石头城墙落在潮声里，守的是江海，也护着墙内一户户寻常灶火。"}, -- 222
-	footnote = "正史依据：《明史》卷一百二十六《汤和传》；地方建置记述：洪武十九至二十年（1386—1387）。" -- 226
-}, { -- 228
-	id = "hearth", -- 229
-	indexZh = "其二", -- 230
-	title = "井边烟火", -- 231
-	subtitle = "浙东宁村所 · 十字街、古井与军户日常", -- 232
-	paragraphs = {"浙东宁村所旧志里，记着十字街、老古井、兵房、水门与环城护城河，也记着一代代军户在墙内安家落户、垦田补网、白日晒网补桶、入夜登城望海的寻常日月。", "风浪与兵火起落有时，留在地名与残碑里的，往往是一口打水的井、一只补过箍的红绳木桶、一辆系着旧红布的木车，以及一件灯下还没缝完的粗布衣。"}, -- 233
-	footnote = "本作人物周戍与小满为虚构军户兄妹，借海防器物与生活细部起兴，并非复原某一特定史事战例。" -- 237
-}, { -- 239
-	id = "lanterns", -- 240
-	indexZh = "其三", -- 241
-	title = "长灯不绝", -- 242
-	subtitle = "温州汤和信俗 · 国家级非物质文化遗产", -- 243
-	paragraphs = {"至嘉靖年间，沿海乡民已为汤和立庙奉祀；地方记述称宁村汤和庙始建于嘉靖七年（1528 年）。数百年来，祭祀、巡游、拦街福与拼字龙灯在龙湾一带代代相传。", "2008 年，「民间信俗（汤和信俗）」列入第二批国家级非物质文化遗产代表性项目名录（编号 X-85）。至今逢年过节，长龙在夜色里蜿蜒成「天下太平」四字——千灯照见的，仍是海边人家对一夜安稳最朴素的盼望。"}, -- 244
-	footnote = "愿每一扇向西敞开的窗台，都能等到归来的人。" -- 248
-}} -- 248
-function ____exports.dialogueById(id) -- 252
-	return ____exports.SCRIPT_DIALOGUES[id] -- 253
-end -- 252
-return ____exports -- 252
+____exports.HISTORY_CARDS = {{ -- 228
+	id = "fortress", -- 230
+	indexZh = "其一", -- 231
+	title = "海隅筑城", -- 232
+	subtitle = "洪武海防 · 宁村所与信国公汤和", -- 233
+	paragraphs = {"洪武年间，信国公汤和（1326—1395）以花甲之年奉诏经略东南海防。据《明史》载，他偕熟谙海事的方鸣谦勘察形胜，沿海筑卫所城五十有九、选兵戍守、立烽台候望，使戍卒长驻海滨。", "浙东温州海畔的宁村所便是其中一座。城外是他勘定的潮汐形胜，门里住的是奉诏安顿下的军户人家——一座座石头城墙落在潮声里，守的是江海，也护着墙内一户户寻常灶火。"}, -- 234
+	footnote = "正史依据：《明史》卷一百二十六《汤和传》；地方建置记述：洪武十九至二十年（1386—1387）。" -- 238
+}, { -- 240
+	id = "hearth", -- 241
+	indexZh = "其二", -- 242
+	title = "井边烟火", -- 243
+	subtitle = "浙东宁村所 · 十字街、古井与军户日常", -- 244
+	paragraphs = {"浙东宁村所旧志里，记着十字街、老古井、兵房、水门与环城护城河，也记着一代代军户在墙内安家落户、垦田补网、白日晒网补桶、入夜登城望海的寻常日月。", "风浪与兵火起落有时，留在地名与残碑里的，往往是一口打水的井、一只补过箍的红绳木桶、一辆系着旧红布的木车，以及一件灯下还没缝完的粗布衣。"}, -- 245
+	footnote = "本作人物周戍与小满为虚构军户兄妹，借海防器物与生活细部起兴，并非复原某一特定史事战例。" -- 249
+}, { -- 251
+	id = "lanterns", -- 252
+	indexZh = "其三", -- 253
+	title = "长灯不绝", -- 254
+	subtitle = "温州汤和信俗 · 国家级非物质文化遗产", -- 255
+	paragraphs = {"至嘉靖年间，沿海乡民已为汤和立庙奉祀；地方记述称宁村汤和庙始建于嘉靖七年（1528 年）。数百年来，祭祀、巡游、拦街福与拼字龙灯在龙湾一带代代相传。", "2008 年，「民间信俗（汤和信俗）」列入第二批国家级非物质文化遗产代表性项目名录（编号 X-85）。至今逢年过节，长龙在夜色里蜿蜒成「天下太平」四字——千灯照见的，仍是海边人家对一夜安稳最朴素的盼望。"}, -- 256
+	footnote = "愿每一扇向西敞开的窗台，都能等到归来的人。" -- 260
+}} -- 260
+function ____exports.dialogueById(id) -- 264
+	return ____exports.SCRIPT_DIALOGUES[id] -- 265
+end -- 264
+return ____exports -- 264

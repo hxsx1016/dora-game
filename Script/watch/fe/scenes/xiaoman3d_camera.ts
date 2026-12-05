@@ -27,6 +27,10 @@ export interface GateCamCue {
     effectiveMorph: number;
     countTick: number;
     reunionPixelReturn: number;
+    /** 门后断后闷声脉冲强度（0..1），驱动城门 3D 震动、火光闪灭与小满惊颤 */
+    behindGateImpulse?: number;
+    /** 门后是否已在第 12 声撞门后陷入彻底死寂 */
+    behindGateSilent?: boolean;
 }
 
 export interface OutsideCamCue {
