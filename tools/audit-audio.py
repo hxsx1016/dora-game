@@ -2,9 +2,9 @@
 """《向西守望》全量音频资产声学质量与完整性审计工具（纯 Python 标准库，CI 零外部依赖）。
 
 检查项：
-1. 全部 WAV 文件为合法 16-bit PCM、采样率 48000 Hz、立体声、非静音、零削波（Peak <= -0.5 dBFS）；
+1. 全部 WAV 文件（如保留）为合法 16-bit PCM、采样率 48000 Hz、立体声、非静音、零削波（Peak <= -0.5 dBFS）；
 2. 全部 OGG 文件为合法 Ogg Vorbis 封装（OggS + \\x01vorbis 头）、48000 Hz 立体声、有效时长；
-3. 全部无缝循环音轨（*_loop.*、night_distant_fire.wav、tower_wind_cold.wav、tower_room_warm.wav）
+3. 全部无缝循环音轨（*_loop.*、night_distant_fire.ogg、tower_wind_cold.ogg、tower_room_warm.ogg）
    时长 >= 6.0s 且 WAV 首尾采样跳变 < 0.025（零爆音接缝）；
 4. 与代码中静态引用的全部 assets/audio/** 路径双向核对（0 缺失、0 孤儿未登记资产）；
 5. 若当前 Python 环境具备 soundfile + numpy（如音频制作虚拟环境），附加执行 OGG 解码峰值与循环点接缝深度校验。
@@ -34,7 +34,7 @@ EXTRA_LOOP_FILES = {
 
 # 短动作循环（非长房间底噪，允许 0.5s–6.0s 紧凑时长）
 SHORT_ACTION_LOOPS = {
-    "interact/wedge_craft_loop.wav",
+    "interact/wedge_craft_loop.ogg",
 }
 
 # BGM 循环点（秒，与 Script/watch/fe/bgm.ts BGM_CATALOG 保持单一真源对齐）
@@ -145,7 +145,7 @@ def collect_code_audio_refs() -> set[str]:
         text = p.read_text(encoding="utf-8")
         for m in AUDIO_REF_RE.finditer(text):
             refs.add(m.group(0))
-        # 处理前缀常量拼接，例如 GATE_AUDIO_ROOT + "count_01.wav"、BGM_ROOT + "splash_brand.ogg" 等
+        # 处理前缀常量拼接，例如 GATE_AUDIO_ROOT + "count_01.ogg"、BGM_ROOT + "splash_brand.ogg" 等
         prefix_map = {
             "GATE_AUDIO_ROOT": "assets/audio/gate/",
             "CHILD_AUDIO_ROOT": "assets/audio/child/",
@@ -168,9 +168,9 @@ def collect_code_audio_refs() -> set[str]:
                 refs.add(base_dir + m.group(1))
     # 动态生成的编号资产（count_01..20, reload_node_1..6, step_*）
     for n in range(1, 21):
-        refs.add(f"assets/audio/gate/count_{n:02d}.wav")
+        refs.add(f"assets/audio/gate/count_{n:02d}.ogg")
     for n in range(1, 7):
-        refs.add(f"assets/audio/combat/reload_node_{n}.wav")
+        refs.add(f"assets/audio/combat/reload_node_{n}.ogg")
     return refs
 
 
@@ -240,12 +240,13 @@ def main() -> int:
                 errors.append(f"[OGG采样率非48k] {rel}: {info['sr']} Hz")
             if info["channels"] != 2:
                 errors.append(f"[OGG非立体声] {rel}: {info['channels']} ch")
-            if info["dur"] <= 1.0:
-                errors.append(f"[OGG时长异常] {rel}: dur={info['dur']:.2f}s")
+            if info["dur"] <= 0.03:
+                errors.append(f"[OGG时长异常] {rel}: dur={info['dur']:.3f}s")
             if is_loop:
                 loop_count += 1
-                if info["dur"] < 6.0:
-                    errors.append(f"[OGG循环过短] {rel}: dur={info['dur']:.2f}s")
+                min_dur = 0.5 if rel in SHORT_ACTION_LOOPS else 6.0
+                if info["dur"] < min_dur:
+                    errors.append(f"[OGG循环过短] {rel}: dur={info['dur']:.2f}s (< {min_dur:.1f}s)")
             if has_deep:
                 try:
                     data, dsr = sf.read(str(p), dtype="float64")

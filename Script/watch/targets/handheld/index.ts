@@ -17,10 +17,12 @@ import { TouchControls } from "Script/watch/input/touch_hud_landscape";
 import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
 import { computeLandscapeSafeViewport, triggerMobileHaptics } from "Script/watch/platform_mobile";
 import {
+    DEADZONE_STEPS,
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     applyVolumeSetting,
     aspectModeLabelOf,
+    deadzoneLabelOf,
     inputModeLabelOf,
     layoutLabelOf,
     modeLockLabelOf,
@@ -59,6 +61,7 @@ const HANDHELD_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "aimAssist", title: "瞄准磁吸" },
     { id: "gpLayout", title: "手柄确认键" },
     { id: "crouchMode", title: "手柄蹲伏方式" },
+    { id: "deadzone", title: "摇杆死区" },
     { id: "touchOpacity", title: "触控按键透度" },
     { id: "touchScale", title: "触控按键大小" },
     { id: "haptics", title: "触觉震动反馈" },
@@ -80,6 +83,7 @@ const GUIDE_GAMEPAD: ControlsGuidePage = {
         ["A 键", "平地翻滚 / 靠近矮柜翻越"],
         ["Y / RB 键", "递物 / 轻敲安抚 / 按住推车"],
         ["B / R3 · 摇杆连线", "开 3×3 慢时换弹盘 · 盘内 B 清空重画"],
+        ["START / BACK / L3", "暂歇 / 长按重试 / 取得神器后切换"],
     ],
     childRows: [
         ["左摇杆轻推", "内圈轻步慢走（LT/LB 亦可）"],
@@ -87,7 +91,7 @@ const GUIDE_GAMEPAD: ControlsGuidePage = {
         ["A 键", "跳跃攀上石阶与矮台"],
         ["Y / RB 键", "拾瓶 / 敲塔门 / 握柄拉车"],
         ["RT/X 按住→松开", "右摇杆调落点投瓶 · B 取消"],
-        ["START / BACK", "暂歇 / 长按重试 · L3 切神器"],
+        ["START / BACK", "暂歇 / 长按重试检查点"],
     ],
 };
 
@@ -208,6 +212,16 @@ function adaptHintSentenceHandheld(text: string, mode: InputMode, layout: Gamepa
             .split("左键").join("点屏或「开火」")
             .split("鼠标").join("触屏")
             .split("按 E 再次启程").join("轻触屏幕再次启程")
+            .split("点按 E").join("点按「交互」")
+            .split("点 E").join("点按「交互」")
+            .split("按 E").join("点按「交互」")
+            .split("按住 F").join("按住「投瓶」")
+            .split("按 F").join("「开火」")
+            .split("点 F").join("「开火」")
+            .split("按空格").join("「跳跃」")
+            .split("空格").join("「跳跃」")
+            .split("按 Q").join("「换弹」")
+            .split("按 T").join("「穿梭」")
             .split("Esc 暂歇").join("轻触右上暂歇");
     }
     const backBtn = layout === "nintendo" ? "A" : "B";
@@ -230,6 +244,20 @@ function adaptHintSentenceHandheld(text: string, mode: InputMode, layout: Gamepa
         .split("左键发铳").join("按 [RT/X] 发铳")
         .split("按 E 再次启程").join("按 Y 再次启程")
         .split("按住 E").join("按住 Y")
+        .split("点按 E").join("按 Y")
+        .split("点 E").join("按 Y")
+        .split("按 E").join("按 Y")
+        .split("按住 F").join("按住 RT")
+        .split("按 F").join("按 RT/X")
+        .split("点 F").join("按 RT/X")
+        .split("按空格").join("按 A")
+        .split("空格").join("A")
+        .split("按左键").join("按 RT/X")
+        .split("点左键").join("按 RT/X")
+        .split("左键").join("RT/X")
+        .split("按 Q").join("按 B / R3")
+        .split("点 Q").join("按 B / R3")
+        .split("按 T").join("按 L3")
         .split("方向键").join("左摇杆")
         .split("Esc 暂歇").join("START 暂歇")
         .split("返回").join("按 " + backBtn + " 返回");
@@ -373,6 +401,8 @@ class HandheldInputDriver implements TargetInputDriver {
             ledgerBox: ctx.ledgerBox,
             talentToggleBox: ctx.talentToggleBox,
             hudPauseBox: ctx.hudPauseBox,
+            tutorialQuick: ctx.tutorialQuick,
+            jitTipClose: ctx.jitTipClose,
             reloadWheelLayout: ctx.reloadWheelLayout,
             craftSelectedIdx: ctx.craftSelectedIdx,
             enemyTargets: this.lastEnemyTargets,
@@ -478,7 +508,7 @@ class HandheldInputDriver implements TargetInputDriver {
             if (gp.pausePressed) input.pause.pressed = true;
             if (gp.retryPressed) input.retry.pressed = true;
             if (gp.artifactPressed) input.artifactTogglePressed = true;
-            if (gp.anyButtonPressed) input.splashSkipPressed = true;
+            if (gp.anyActionEdge) input.splashSkipPressed = true;
             if (gp.bottleCanceled) {
                 input.bottleCanceled = true;
                 input.aim.held = false;
@@ -501,6 +531,7 @@ class HandheldInputDriver implements TargetInputDriver {
             input.reloadReset = gp.reloadReset;
             input.talentDelta = gp.talentDelta;
             input.talentConfirm = gp.talentConfirm;
+            input.talentToggle = gp.talentToggle;
             input.retryHoldProgress = gp.retryHoldProgress;
         }
 
@@ -768,6 +799,7 @@ export const TARGET: TargetRuntime = {
         if (rowId === "aimAssist") return settings.aimAssist ? "开（触屏与手柄共用）" : "关";
         if (rowId === "gpLayout") return layoutLabelOf(settings.gamepadLayout);
         if (rowId === "crouchMode") return settings.crouchToggle ? "点按切换" : "持续按住";
+        if (rowId === "deadzone") return deadzoneLabelOf(settings.deadzoneLeft);
         if (rowId === "touchOpacity") return opacityLabelOf(settings.touchOpacity);
         if (rowId === "touchScale") return scaleLabelOf(settings.touchScale);
         if (rowId === "haptics") return settings.haptics ? "开" : "关";
@@ -810,6 +842,12 @@ export const TARGET: TargetRuntime = {
         }
         if (rowId === "crouchMode") {
             settings.crouchToggle = !settings.crouchToggle;
+            saveControlSettings(settings);
+            return "control";
+        }
+        if (rowId === "deadzone") {
+            settings.deadzoneLeft = nextStepValue(settings.deadzoneLeft, DEADZONE_STEPS, step);
+            settings.deadzoneRight = Math.max(0.08, Math.round((settings.deadzoneLeft - 0.04) * 100) / 100);
             saveControlSettings(settings);
             return "control";
         }

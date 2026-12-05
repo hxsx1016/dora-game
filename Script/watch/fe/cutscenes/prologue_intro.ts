@@ -70,17 +70,17 @@ export const PROLOGUE_TIMINGS = {
 };
 
 const PROLOGUE_AUDIO = {
-    fatherWake: "assets/audio/prologue/father_wake.wav",
+    fatherWake: "assets/audio/prologue/father_wake.ogg",
     nightFire: "assets/audio/prologue/night_distant_fire.ogg",
-    bedCreak: "assets/audio/prologue/bed_creak.wav",
-    doorCommotion: "assets/audio/prologue/door_commotion.wav",
-    shadowStrike: "assets/audio/prologue/shadow_strike.wav",
-    bowlRoll: "assets/audio/prologue/bowl_roll.wav",
-    bowlHit: "assets/audio/prologue/bowl_hit.wav",
-    heartbeat: "assets/audio/prologue/heartbeat.wav",
-    cabinetShut: "assets/audio/prologue/cabinet_shut.wav",
-    footstepsFade: "assets/audio/prologue/footsteps_fade.wav",
-    distantGunflash: "assets/audio/prologue/distant_gunflash.wav",
+    bedCreak: "assets/audio/prologue/bed_creak.ogg",
+    doorCommotion: "assets/audio/prologue/door_commotion.ogg",
+    shadowStrike: "assets/audio/prologue/shadow_strike.ogg",
+    bowlRoll: "assets/audio/prologue/bowl_roll.ogg",
+    bowlHit: "assets/audio/prologue/bowl_hit.ogg",
+    heartbeat: "assets/audio/prologue/heartbeat.ogg",
+    cabinetShut: "assets/audio/prologue/cabinet_shut.ogg",
+    footstepsFade: "assets/audio/prologue/footsteps_fade.ogg",
+    distantGunflash: "assets/audio/prologue/distant_gunflash.ogg",
 };
 
 export interface PrologueIntroSnapshot {
@@ -601,7 +601,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
             this.motherBracePlayed = true;
             ctx.audio.playNpcCue(
                 "fe03:mother_brace",
-                "assets/audio/npc/mother_brace.wav",
+                "assets/audio/npc/mother_brace.ogg",
                 0.76,
                 0.22,
                 800,

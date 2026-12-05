@@ -23,7 +23,7 @@ local toColor = ____theme.toColor -- 43
 local GRAVITY = 1000 -- 46
 local BOTTLE_FLY_T = 0.62 -- 47
 local CHILD_AUDIO_ROOT = "assets/audio/child/" -- 48
-local SCAV_STEPS = {"assets/audio/foley/step_scavenger_1.wav", "assets/audio/foley/step_scavenger_2.wav"} -- 49
+local SCAV_STEPS = {"assets/audio/foley/step_scavenger_1.ogg", "assets/audio/foley/step_scavenger_2.ogg"} -- 49
 local NPC_AUDIO_ROOT = "assets/audio/npc/" -- 53
 --- 空村铁盆世界坐标（位于拾荒者巡逻右侧、与硬砖 brickX=608 ± 34 清晰分离、完全在听觉半径 480 内）
 ____exports.VILLAGE_BASIN_OFFSET_X = 548 -- 56
@@ -321,7 +321,7 @@ function VillageUndertableScene.prototype.update(self, ctx) -- 354
 				end -- 427
 				ctx.audio:playNpcCue( -- 429
 					"village:scav_alert", -- 429
-					NPC_AUDIO_ROOT .. "scavenger_alert.wav", -- 429
+					NPC_AUDIO_ROOT .. "scavenger_alert.ogg", -- 429
 					0.72, -- 429
 					scavPan, -- 429
 					400, -- 429
@@ -330,7 +330,7 @@ function VillageUndertableScene.prototype.update(self, ctx) -- 354
 			elseif p.scavState == "stall" then -- 430
 				ctx.audio:playNpcCue( -- 431
 					"village:scav_search", -- 431
-					NPC_AUDIO_ROOT .. "scavenger_search.wav", -- 431
+					NPC_AUDIO_ROOT .. "scavenger_search.ogg", -- 431
 					0.64, -- 431
 					scavPan, -- 431
 					600, -- 431
@@ -339,7 +339,7 @@ function VillageUndertableScene.prototype.update(self, ctx) -- 354
 			elseif p.scavState == "chase" then -- 432
 				ctx.audio:playNpcCue( -- 433
 					"village:scav_shout", -- 433
-					NPC_AUDIO_ROOT .. "scavenger_shout.wav", -- 433
+					NPC_AUDIO_ROOT .. "scavenger_shout.ogg", -- 433
 					0.82, -- 433
 					scavPan, -- 433
 					500, -- 433
@@ -488,7 +488,7 @@ function VillageUndertableScene.prototype.onBottleLanded(self, ctx, ev) -- 522
 		ctx.audio:playOnce( -- 546
 			key, -- 547
 			"sfx", -- 548
-			CHILD_AUDIO_ROOT .. "bottle_iron_ring.wav", -- 549
+			CHILD_AUDIO_ROOT .. "bottle_iron_ring.ogg", -- 549
 			0.82, -- 550
 			"fe04:bottle:iron_ring", -- 551
 			ev.tick, -- 552
@@ -535,7 +535,7 @@ function VillageUndertableScene.prototype.onBottleLanded(self, ctx, ev) -- 522
 			ctx.audio:playOnce( -- 570
 				key, -- 571
 				"sfx", -- 572
-				CHILD_AUDIO_ROOT .. "bottle_soft.wav", -- 573
+				CHILD_AUDIO_ROOT .. "bottle_soft.ogg", -- 573
 				0.76, -- 574
 				"fe04:bottle:soft_thud", -- 575
 				ev.tick, -- 576

@@ -290,7 +290,7 @@ function ____exports.getActiveTarget()
 end
 return ____exports
 LUA
-rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' "$ROOT/assets/" "$RT/assets/"
+rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' "$ROOT/assets/" "$RT/assets/"
 
 echo "== 3/4 自校验包内结构与白名单裁剪"
 for forbidden in \
@@ -311,7 +311,8 @@ for forbidden in \
     "runtime/Script/watch/targets/android" \
     "runtime/Script/watch/targets/handheld" \
     "runtime/Script/watch/targets/web" \
-    "runtime/assets/audio/gate/MANIFEST.md"; do
+    "runtime/assets/audio/gate/MANIFEST.md" \
+    "runtime/assets/xiaoman3d/manifest.json"; do
     if [ -e "$OUT/$forbidden" ]; then
         echo "打包自检失败：发现不应包含的冗余文件/目录 $forbidden" >&2
         exit 1
@@ -434,8 +435,8 @@ for required in \
     "runtime/assets/art/zhoushu-slide.png" \
     "runtime/assets/font/lxgw-neo-zhisong.ttf" \
     "runtime/assets/font/longcang-brush.ttf" \
-    "runtime/assets/audio/combat/shot.wav" \
-    "runtime/assets/audio/sfx/knock.wav" \
+    "runtime/assets/audio/combat/shot.ogg" \
+    "runtime/assets/audio/sfx/knock.ogg" \
     "runtime/assets/audio/prologue/night_distant_fire.ogg"; do
     if [ ! -s "$OUT/$required" ]; then
         echo "打包自检失败：缺少必要产物 $required" >&2

@@ -69,6 +69,8 @@ export interface GamepadSnapshot {
     /** 本帧手柄摇杆主动推离静止区或显著摆动的单调序号，0 表示无。 */
     gamepadMotionSeq: number;
     anyButtonPressed: boolean;
+    /** 本帧是否存在任一离散动作边沿（按键/十字键/L3R3/返回/扳机），用于序幕跳过等"任意键"判定 */
+    anyActionEdge: boolean;
     moveX: number;
     moveY: number;
     jumpHeld: boolean;
@@ -113,6 +115,7 @@ export interface GamepadSnapshot {
     reloadReset: boolean;
     talentDelta: number;
     talentConfirm: boolean;
+    talentToggle: boolean;
 }
 
 const MAX_CONTROLLER_SLOTS = 4;
@@ -124,7 +127,8 @@ const TRIGGER_RELEASE_THRESHOLD = 0.20;
 const STICK_SWITCH_MIN_THRESHOLD = 0.35;
 const STICK_SWITCH_DEADZONE_MARGIN = 0.15;
 const STICK_SWITCH_DELTA_THRESHOLD = 0.12;
-const RETRY_HOLD_SEC = 0.55;
+/** 手柄长按重试阈值：掌机 BACK/Select 常被当作返回键，0.55s 太短会误重开整轮护送，放长到 1.2s 并要求静止。 */
+const RETRY_HOLD_SEC = 1.2;
 const BOTTLE_AIM_SPEED_UI = 460;
 
 interface NormalizedRaw {
@@ -561,6 +565,13 @@ export class GamepadRouter {
         }
         const hadGamepadInput = gamepadActionSeq > 0 || gamepadMotionSeq > 0;
 
+        // 长按重试期间若推摇杆或按任意动作键，视为误触/战斗操作并立即取消，避免掌机误重开整轮护送
+        const retryInterrupted = Math.abs(raw.leftX) > 0.35 || Math.abs(raw.leftY) > 0.35
+            || Math.abs(raw.rightX) > 0.35 || Math.abs(raw.rightY) > 0.35
+            || aPressed || bPressed || xPressed || yPressed
+            || lbPressed || rbPressed || lsPressed || rsPressed
+            || ltEdge || rtEdge;
+
         // 1. 避让 Dora Go 移动端客户端「Back + Start」退出组合键
         let pausePressed = false;
         let retryPressed = false;
@@ -578,7 +589,7 @@ export class GamepadRouter {
             if (startPressed && !raw.back) {
                 pausePressed = true;
             }
-            if (raw.back && !raw.start && this.ctx.gameplayActive && !this.ctx.modal && !this.ctx.inTowerEnd) {
+            if (raw.back && !raw.start && !retryInterrupted && this.ctx.gameplayActive && !this.ctx.modal && !this.ctx.inTowerEnd) {
                 this.backHoldSec += dt;
                 if (this.backHoldSec >= RETRY_HOLD_SEC && !this.backRetryFired) {
                     retryPressed = true;
@@ -589,7 +600,8 @@ export class GamepadRouter {
                 this.backRetryFired = false;
             }
         }
-        const retryHoldProgress = raw.back && !this.chordLocked && !raw.start && this.ctx.gameplayActive && !this.ctx.modal
+        const retryHoldProgress = raw.back && !this.chordLocked && !raw.start && !retryInterrupted
+            && this.ctx.gameplayActive && !this.ctx.modal
             ? clamp(this.backHoldSec / RETRY_HOLD_SEC, 0, 1)
             : 0;
 
@@ -713,11 +725,16 @@ export class GamepadRouter {
         // 5. 局内三选一折笺本领卡手柄切选（同时支持 LB/RB + L3 与模态下左右 + 确认）
         let talentDelta = 0;
         let talentConfirm = false;
+        let talentToggle = false;
         if (this.ctx.talentOfferCount > 0 && !this.ctx.reloadActive && !this.ctx.craftActive) {
             if (lbPressed) talentDelta -= 1;
             if (rbPressed) talentDelta += 1;
-            if (lsPressed || rsPressed || (raw.lb && rbPressed) || (raw.rb && lbPressed)) {
+            if (lsPressed || (raw.lb && rbPressed) || (raw.rb && lbPressed)) {
                 talentConfirm = true;
+            }
+            // R3 专用于收束/展开筹签；落印只认 L3（或手柄确认键），避免同帧既落印又折叠
+            if (rsPressed) {
+                talentToggle = true;
             }
         }
 
@@ -862,6 +879,7 @@ export class GamepadRouter {
             gamepadActionSeq,
             gamepadMotionSeq,
             anyButtonPressed,
+            anyActionEdge,
             moveX,
             moveY,
             jumpHeld,
@@ -905,6 +923,7 @@ export class GamepadRouter {
             reloadReset,
             talentDelta,
             talentConfirm,
+            talentToggle,
         };
     }
 }

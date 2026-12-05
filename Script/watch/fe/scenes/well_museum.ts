@@ -86,16 +86,16 @@ export const MUSEUM_TIMINGS = {
 const MUSEUM_AUDIO_ROOT = "assets/audio/museum/";
 export const MUSEUM_AUDIO = {
     wellDripLoop: MUSEUM_AUDIO_ROOT + "well_drip_loop.ogg",
-    artifactPickup: MUSEUM_AUDIO_ROOT + "artifact_pickup.wav",
-    matchCutTransition: MUSEUM_AUDIO_ROOT + "match_cut_transition.wav",
+    artifactPickup: MUSEUM_AUDIO_ROOT + "artifact_pickup.ogg",
+    matchCutTransition: MUSEUM_AUDIO_ROOT + "match_cut_transition.ogg",
     hallAmbienceLoop: MUSEUM_AUDIO_ROOT + "hall_ambience_loop.ogg",
-    hallFootstep: MUSEUM_AUDIO_ROOT + "hall_footstep.wav",
-    weaponHolster: MUSEUM_AUDIO_ROOT + "weapon_holster.wav",
-    childStepsEcho: MUSEUM_AUDIO_ROOT + "child_steps_echo.wav",
-    lampTurn: MUSEUM_AUDIO_ROOT + "lamp_turn.wav",
-    knockHallFirst: MUSEUM_AUDIO_ROOT + "knock_hall_first.wav",
-    knockCabinetSecond: MUSEUM_AUDIO_ROOT + "knock_cabinet_second.wav",
-    lineDawn: MUSEUM_AUDIO_ROOT + "line_dawn.wav",
+    hallFootstep: MUSEUM_AUDIO_ROOT + "hall_footstep.ogg",
+    weaponHolster: MUSEUM_AUDIO_ROOT + "weapon_holster.ogg",
+    childStepsEcho: MUSEUM_AUDIO_ROOT + "child_steps_echo.ogg",
+    lampTurn: MUSEUM_AUDIO_ROOT + "lamp_turn.ogg",
+    knockHallFirst: MUSEUM_AUDIO_ROOT + "knock_hall_first.ogg",
+    knockCabinetSecond: MUSEUM_AUDIO_ROOT + "knock_cabinet_second.ogg",
+    lineDawn: MUSEUM_AUDIO_ROOT + "line_dawn.ogg",
 };
 
 const LOOP_WELL_DRIP = "fe06_well_drip";

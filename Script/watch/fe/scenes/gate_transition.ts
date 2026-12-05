@@ -98,7 +98,7 @@ function pad2(n: number): string {
 }
 
 function countVoicePath(n: number): string {
-    return GATE_AUDIO_ROOT + "count_" + pad2(n) + ".wav";
+    return GATE_AUDIO_ROOT + "count_" + pad2(n) + ".ogg";
 }
 
 function countVoiceVolume(n: number): number {
@@ -391,27 +391,27 @@ export class GateTransitionPlugin implements FeRenderPlugin {
                         this.behindGateImpulse = 0.42;
                         this.behindGateCaption = "[门内落闩沉响]";
                         this.behindGateCaptionAge = 0;
-                        ctx.audio.playOnce("gate:behind:lock:" + sid, "sfx", "assets/audio/combat/gate_winch_lock.wav", 0.46, "gate:behind:lock", tick);
+                        ctx.audio.playOnce("gate:behind:lock:" + sid, "sfx", "assets/audio/combat/gate_winch_lock.ogg", 0.46, "gate:behind:lock", tick);
                     } else if (countNum === 5) {
                         this.behindGateImpulse = 0.65;
                         this.behindGateCaption = "[门内闷沉铳声]";
                         this.behindGateCaptionAge = 0;
-                        ctx.audio.playOnce("gate:behind:shot1:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.wav", 0.54, "gate:behind:shot1", tick);
+                        ctx.audio.playOnce("gate:behind:shot1:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.ogg", 0.54, "gate:behind:shot1", tick);
                     } else if (countNum === 8) {
                         this.behindGateImpulse = 0.72;
                         this.behindGateCaption = "[门内兵刃骚动]";
                         this.behindGateCaptionAge = 0;
-                        ctx.audio.playOnce("gate:behind:clash:" + sid, "sfx", "assets/audio/prologue/door_commotion.wav", 0.52, "gate:behind:clash", tick);
+                        ctx.audio.playOnce("gate:behind:clash:" + sid, "sfx", "assets/audio/prologue/door_commotion.ogg", 0.52, "gate:behind:clash", tick);
                     } else if (countNum === 10) {
                         this.behindGateImpulse = 0.82;
                         this.behindGateCaption = "[门内急促铳声]";
                         this.behindGateCaptionAge = 0;
-                        ctx.audio.playOnce("gate:behind:shot2:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.wav", 0.62, "gate:behind:shot2", tick);
+                        ctx.audio.playOnce("gate:behind:shot2:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.ogg", 0.62, "gate:behind:shot2", tick);
                     } else if (countNum === 12) {
                         this.behindGateImpulse = 1.0;
                         this.behindGateCaption = "[门板重撞后骤寂]";
                         this.behindGateCaptionAge = 0;
-                        ctx.audio.playOnce("gate:behind:thud:" + sid, "sfx", "assets/audio/prologue/shadow_strike.wav", 0.68, "gate:behind:thud", tick);
+                        ctx.audio.playOnce("gate:behind:thud:" + sid, "sfx", "assets/audio/prologue/shadow_strike.ogg", 0.68, "gate:behind:thud", tick);
                     }
                 }
             }
@@ -426,7 +426,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
             ctx.audio.playOnce(
                 "gate:breath19:" + ctx.events.roomSessionId,
                 "voice",
-                GATE_AUDIO_ROOT + "breath_soft.wav",
+                GATE_AUDIO_ROOT + "breath_soft.ogg",
                 0.48,
                 "gate:breath_19",
                 tick,
@@ -452,7 +452,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "gate:rehearsal:knock:1:" + ctx.events.roomSessionId,
                     "sfx",
-                    GATE_AUDIO_ROOT + "knock_wall.wav",
+                    GATE_AUDIO_ROOT + "knock_wall.ogg",
                     0.88,
                     "knock:gate:1",
                     tick,
@@ -464,7 +464,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "gate:rehearsal:knock:2:" + ctx.events.roomSessionId,
                         "sfx",
-                        GATE_AUDIO_ROOT + "knock_wall.wav",
+                        GATE_AUDIO_ROOT + "knock_wall.ogg",
                         0.92,
                         "knock:gate:2",
                         tick,
@@ -483,7 +483,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
             ctx.audio.playLoop("gate_wind", "wind", GATE_AUDIO_ROOT + "wind_loop.ogg", windVol, tick);
             ctx.audio.playLoop("gate_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.ogg", waterVol, tick);
             if (isChildWait) {
-                ctx.audio.playLoop("gate_breath", "ambience", GATE_AUDIO_ROOT + "breath_soft.wav", 0.24, tick);
+                ctx.audio.playLoop("gate_breath", "ambience", GATE_AUDIO_ROOT + "breath_soft.ogg", 0.24, tick);
             } else {
                 ctx.audio.stopLoop("gate_breath", 0.2);
             }

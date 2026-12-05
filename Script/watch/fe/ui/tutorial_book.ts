@@ -515,7 +515,8 @@ export class TutorialBookRenderer {
             if (onSound !== undefined) onSound("start");
             return "startTutorial";
         }
-        if (showReloadBtn && inp.click && reloadBtnHover) {
+        // 手柄/键盘：↑ 或确认键在「换弹图解」钮上可打开速查（触屏仍用直点）
+        if (showReloadBtn && ((inp.click && reloadBtnHover) || inp.up)) {
             this.showReloadOverlay = true;
             this.reloadDemoManual = false;
             if (onSound !== undefined) onSound("confirm");
@@ -1726,6 +1727,15 @@ export class TutorialBookRenderer {
 
 export type JitTipKind = "reload" | "craft";
 
+/** 随用随教轻示范卡「知道了」按钮的舞台 UI 坐标矩形（供绘制与触屏直点热区共用同一几何）。 */
+export function computeJitTipCloseRect(uiW: number, uiH: number, safe: SafeInsets, kind: JitTipKind): Rect.Type {
+    const cardW = 316;
+    const cardH = kind === "reload" ? 252 : 220;
+    const cardX = uiW - cardW - 22 - safe.right;
+    const cardY = uiH - 76 - safe.top - cardH;
+    return Rect(cardX + cardW - 74, cardY + cardH - 34, 62, 22);
+}
+
 export interface JitTipInput {
     dt: number;
     inside: boolean;
@@ -1787,7 +1797,7 @@ export class JitTipCardRenderer {
         const cardY = uiH - 76 - inp.safe.top - cardH;
         const cardRect = Rect(cardX, cardY, cardW, cardH);
 
-        const closeBox = Rect(cardX + cardW - 74, cardY + cardH - 34, 62, 22);
+        const closeBox = computeJitTipCloseRect(uiW, uiH, inp.safe, this.activeKind);
         const closeHover = inp.inside && closeBox.containsPoint(inp.pointer);
 
         if (inp.click && closeHover) {

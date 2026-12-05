@@ -492,7 +492,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "fe02:craft_done:r" + ctx.events.roomSessionId + ":" + newlyCrafted.id,
                     "sfx",
-                    "assets/audio/combat/craft_done.wav",
+                    "assets/audio/combat/craft_done.ogg",
                     0.88,
                     "craft:done:" + newlyCrafted.id,
                     ctx.p.ticks,
@@ -590,7 +590,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
             if (this.touchArmedIdx !== hitCard) {
                 this.selectedIdx = hitCard;
                 this.touchArmedIdx = hitCard;
-                ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+                ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
                 return;
             }
         }
@@ -634,7 +634,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
             ctx.audio.playOnce(
                 "fe02:craft_lack:r" + ctx.events.roomSessionId + ":" + recipe.id + ":" + ctx.p.ticks,
                 "sfx",
-                "assets/audio/combat/craft_insufficient.wav",
+                "assets/audio/combat/craft_insufficient.ogg",
                 0.76,
                 "craft:insufficient:" + recipe.id,
                 ctx.p.ticks,

@@ -262,6 +262,20 @@ jobs:
           cd "$RUNNER_TEMP/web-out"
           sha256sum "WestwardWatch-${VER}-web-html.zip" > SHA256SUMS-web.txt
 
+      - name: Enforce Web package size budget
+        env:
+          VER: ${{ steps.meta.outputs.version }}
+        run: |
+          f="$RUNNER_TEMP/web-out/WestwardWatch-${VER}-web-html.zip"
+          test -f "$f" || { echo "未找到 Web 离线包 ZIP" >&2; exit 1; }
+          size=$(stat -c%s "$f")
+          limit=$((70 * 1000 * 1000))
+          echo "Web HTML ZIP: ${size} bytes（预算 ${limit}）"
+          if [ "$size" -gt "$limit" ]; then
+            echo "Web 包体超出预算（v0.2.13 基线约 65MB，排查内置字体裁剪/wasm gzip/素材优化是否生效）" >&2
+            exit 1
+          fi
+
       - name: Upload Web ZIP artifacts
         uses: actions/upload-artifact@v4
         with:

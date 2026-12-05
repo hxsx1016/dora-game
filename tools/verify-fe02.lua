@@ -22,17 +22,17 @@ end
 
 -- 1. 音频资源离线可读核验（全部 11 份战斗/换弹/工台 WAV）
 local audioFiles = {
-	"assets/audio/combat/carry_start.wav",
-	"assets/audio/combat/reload_open.wav",
-	"assets/audio/combat/reload_node.wav",
-	"assets/audio/combat/reload_invalid.wav",
-	"assets/audio/combat/reload_solved.wav",
-	"assets/audio/combat/reload_solved_knockback.wav",
-	"assets/audio/combat/reload_solved_echo.wav",
-	"assets/audio/combat/reload_solved_light.wav",
-	"assets/audio/combat/reload_timeout.wav",
-	"assets/audio/combat/craft_done.wav",
-	"assets/audio/combat/craft_insufficient.wav",
+	"assets/audio/combat/carry_start.ogg",
+	"assets/audio/combat/reload_open.ogg",
+	"assets/audio/combat/reload_node.ogg",
+	"assets/audio/combat/reload_invalid.ogg",
+	"assets/audio/combat/reload_solved.ogg",
+	"assets/audio/combat/reload_solved_knockback.ogg",
+	"assets/audio/combat/reload_solved_echo.ogg",
+	"assets/audio/combat/reload_solved_light.ogg",
+	"assets/audio/combat/reload_timeout.ogg",
+	"assets/audio/combat/craft_done.ogg",
+	"assets/audio/combat/craft_insufficient.ogg",
 }
 for _, path in ipairs(audioFiles) do
 	check("audio asset exists: " .. path, Dora.Content:exist(path))

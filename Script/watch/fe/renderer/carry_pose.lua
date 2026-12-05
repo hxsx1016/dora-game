@@ -193,7 +193,7 @@ function CarryPosePlugin.prototype.update(self, ctx) -- 153
 			ctx.audio:playOnce( -- 240
 				"fe02:carry_start:r" .. tostring(ctx.events.roomSessionId), -- 241
 				"sfx", -- 242
-				"assets/audio/combat/carry_start.wav", -- 243
+				"assets/audio/combat/carry_start.ogg", -- 243
 				0.82, -- 244
 				"combat:carry_start", -- 245
 				p.ticks -- 246

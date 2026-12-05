@@ -25,6 +25,7 @@ import { AssetSlotHost } from "Script/watch/fe/assets";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
 import { drawCinematicDialoguePanel } from "Script/watch/fe/ui/narrative";
+import { wrapBlock } from "Script/watch/fe/ui/text_layout";
 import { getActiveTarget } from "Script/watch/target";
 import type { WatchFrontend } from "Script/watch/fe/frontend";
 import {
@@ -631,7 +632,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "cuff:p03:wipe:" + ctx.events.roomSessionId,
                     "sfx",
-                    GATE_AUDIO_ROOT + "cloth_wipe_wood.wav",
+                    GATE_AUDIO_ROOT + "cloth_wipe_wood.ogg",
                     0.86,
                     "cuff:p03:cloth_wipe_wood",
                     p.ticks,
@@ -641,7 +642,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "cuff:p03:compass:" + ctx.events.roomSessionId,
                     "sfx",
-                    "assets/audio/interact/compass_handover.wav",
+                    "assets/audio/interact/compass_handover.ogg",
                     0.82,
                     "cuff:p03:compass_handover",
                     p.ticks,
@@ -663,7 +664,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:p05:line:" + ctx.events.roomSessionId,
                         "voice",
-                        GATE_AUDIO_ROOT + "line_farewell.wav",
+                        GATE_AUDIO_ROOT + "line_farewell.ogg",
                         0.88,
                         "cuff:p05:line_farewell",
                         p.ticks,
@@ -673,7 +674,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:p05:slam:" + ctx.events.roomSessionId,
                         "sfx",
-                        GATE_AUDIO_ROOT + "gate_slam.wav",
+                        GATE_AUDIO_ROOT + "gate_slam.ogg",
                         0.92,
                         "cuff:p05:gate_slam",
                         p.ticks,
@@ -707,7 +708,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:g05:release:" + ctx.events.roomSessionId + ":" + gr.releasedAbortCount,
                         "sfx",
-                        GATE_AUDIO_ROOT + "reunion_release.wav",
+                        GATE_AUDIO_ROOT + "reunion_release.ogg",
                         0.72,
                         "cuff:g05:reunion_release",
                         p.ticks,
@@ -725,7 +726,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                         ctx.audio.playOnce(
                             "cuff:g05:clasp:" + ctx.events.roomSessionId,
                             "sfx",
-                            GATE_AUDIO_ROOT + "reunion_hold.wav",
+                            GATE_AUDIO_ROOT + "reunion_hold.ogg",
                             0.88,
                             "cuff:g05:hand_held",
                             p.ticks,
@@ -736,7 +737,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                         ctx.audio.playOnce(
                             "cuff:g05:line:" + ctx.events.roomSessionId,
                             "voice",
-                            GATE_AUDIO_ROOT + "line_reunion.wav",
+                            GATE_AUDIO_ROOT + "line_reunion.ogg",
                             0.94,
                             "cuff:g05:line_reunion",
                             p.ticks,
@@ -772,27 +773,27 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         const sid = ctx.events.roomSessionId;
         const t = this.rehearsalTime;
         if (this.rehearsalShot === "P03" && t >= 0.85) {
-            ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.wav", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
+            ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.ogg", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
         } else if (this.rehearsalShot === "P05") {
             if (t >= 0.9) {
-                ctx.audio.playOnce("reh:p05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_farewell.wav", 0.90, "cuff:p05:line_farewell", ctx.p.ticks);
+                ctx.audio.playOnce("reh:p05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_farewell.ogg", 0.90, "cuff:p05:line_farewell", ctx.p.ticks);
             }
             if (t >= 2.75) {
-                ctx.audio.playOnce("reh:p05:slam:" + sid, "sfx", GATE_AUDIO_ROOT + "gate_slam.wav", 0.94, "cuff:p05:gate_slam", ctx.p.ticks);
+                ctx.audio.playOnce("reh:p05:slam:" + sid, "sfx", GATE_AUDIO_ROOT + "gate_slam.ogg", 0.94, "cuff:p05:gate_slam", ctx.p.ticks);
                 ctx.audio.playLoop("reh_p05_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.ogg", 0.42, ctx.p.ticks);
             }
         } else if (this.rehearsalShot === "G05") {
             if (t >= 0.05) {
-                ctx.audio.playOnce("reh:g05:knock1:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.wav", 0.88, "knock:gate:1", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:knock1:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.ogg", 0.88, "knock:gate:1", ctx.p.ticks);
             }
             if (t >= 0.25) {
-                ctx.audio.playOnce("reh:g05:knock2:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.wav", 0.92, "knock:gate:2", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:knock2:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.ogg", 0.92, "knock:gate:2", ctx.p.ticks);
             }
             if (t >= 1.55) {
-                ctx.audio.playOnce("reh:g05:clasp:" + sid, "sfx", GATE_AUDIO_ROOT + "reunion_hold.wav", 0.88, "cuff:g05:hand_held", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:clasp:" + sid, "sfx", GATE_AUDIO_ROOT + "reunion_hold.ogg", 0.88, "cuff:g05:hand_held", ctx.p.ticks);
             }
             if (t >= 2.35) {
-                ctx.audio.playOnce("reh:g05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_reunion.wav", 0.94, "cuff:g05:line_reunion", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_reunion.ogg", 0.94, "cuff:g05:line_reunion", ctx.p.ticks);
             }
         }
     }
@@ -988,12 +989,16 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.98 * noteAlpha, layer: 7,
             });
 
-            // 右侧：焦墨清晰托孤原词
+            // 右侧：焦墨清晰托孤原词（按卡片内宽折行，避免 15 字单行冲出卡外）
             const tx = lx + 86;
+            const note = wrapBlock(NEEDLE_NOTE_LINES[0], cardW - 86 - 18 - 6, 18, 0.8);
             ctx.texts.put("xs", "红布袋 · 宁村所铜腰牌与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
             uiInkDraw.drawSegment(Vec2(tx, cardCy + 20), Vec2(lx + cardW - 18, cardCy + 20), 0.75, toColor(PALETTE.rouge, Math.round(92 * noteAlpha)));
-            ctx.texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cardCy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
-            ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 32, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
+            let ni = 0;
+            for (ni = 0; ni < note.lines.length; ni += 1) {
+                ctx.texts.put("sm", note.lines[ni], tx, cardCy + 4 - ni * 24, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
+            }
+            ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 46, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
         }
 
         // 左右柔暗边缘过渡，让双袖自然融于画边阴影

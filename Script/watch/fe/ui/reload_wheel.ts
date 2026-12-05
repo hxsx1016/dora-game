@@ -505,7 +505,7 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             ctx.audio.playOnce(
                 "fe02:reload_open:r" + ctx.events.roomSessionId + ":t" + ctx.p.ticks,
                 "sfx",
-                "assets/audio/combat/reload_open.wav",
+                "assets/audio/combat/reload_open.ogg",
                 0.80,
                 "reload:open",
                 ctx.p.ticks,
@@ -541,7 +541,7 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "fe02:reload_timeout:r" + ctx.events.roomSessionId + ":t" + ctx.p.ticks,
                     "sfx",
-                    "assets/audio/combat/reload_timeout.wav",
+                    "assets/audio/combat/reload_timeout.ogg",
                     0.78,
                     "reload:timeout",
                     ctx.p.ticks,
@@ -549,10 +549,10 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             }
         } else {
             const effectWav = this.settledEffect === "echo"
-                ? "assets/audio/combat/reload_solved_echo.wav"
+                ? "assets/audio/combat/reload_solved_echo.ogg"
                 : (this.settledEffect === "light"
-                    ? "assets/audio/combat/reload_solved_light.wav"
-                    : "assets/audio/combat/reload_solved_knockback.wav");
+                    ? "assets/audio/combat/reload_solved_light.ogg"
+                    : "assets/audio/combat/reload_solved_knockback.ogg");
             ctx.audio.playOnce(
                 "fe02:reload_solved_fx:r" + ctx.events.roomSessionId + ":t" + ctx.p.ticks + ":" + this.settledEffect,
                 "sfx",
@@ -754,8 +754,8 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
         // 仅在实际连入节点时亮起并按步数发声（排演或非 live 补播）
         this.nodePulseSeq += 1;
         const stepIdx = Math.max(1, Math.min(6, this.lastKnownPath.length));
-        const pitched = "assets/audio/combat/reload_node_" + stepIdx + ".wav";
-        const nodePath = Content.exist(pitched) ? pitched : "assets/audio/combat/reload_node.wav";
+        const pitched = "assets/audio/combat/reload_node_" + stepIdx + ".ogg";
+        const nodePath = Content.exist(pitched) ? pitched : "assets/audio/combat/reload_node.ogg";
         ctx.audio.playOnce(
             "fe02:reload_node:r" + ctx.events.roomSessionId + ":n" + this.nodePulseSeq + ":" + node,
             "sfx",
@@ -781,7 +781,7 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             ctx.audio.playOnce(
                 "fe02:reload_invalid:r" + ctx.events.roomSessionId + ":e" + this.nodePulseSeq,
                 "sfx",
-                "assets/audio/combat/reload_invalid.wav",
+                "assets/audio/combat/reload_invalid.ogg",
                 0.72,
                 "reload:invalid",
                 ctx.p.ticks,

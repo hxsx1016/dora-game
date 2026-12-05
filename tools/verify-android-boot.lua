@@ -630,6 +630,33 @@ if expectedTarget == "android" then
 		end
 	end
 
+	-- KTR 3:2 (1620x1080) / 4:3 (1280x960)：默认标准 16:9 必须上下留边，触控按钮不得越出屏幕
+	local platformModKtr = require("Script.watch.platform")
+	mockViewW, mockViewH, mockDpr = 1620, 1080, 2.4
+	mockInsets = { left = 0, right = 0, top = 0, bottom = 0 }
+	stepFrames(3)
+	local vpKtr32 = feHook.getViewport()
+	assert(vpKtr32.isPortrait == false, "FAIL boot smoke: 1620x1080 should be landscape")
+	assert(vpKtr32.stageW == 1620 and vpKtr32.stageH == 911,
+		string.format("FAIL boot smoke: 1620x1080 standard16x9 should letterbox 1620x911, got %dx%d", vpKtr32.stageW, vpKtr32.stageH))
+	assert(vpKtr32.stageY > 0, "FAIL boot smoke: 1620x1080 letterbox top matte missing")
+	local ctxKtr32 = ctrl.lastContext
+	assert(ctxKtr32 ~= nil, "FAIL boot smoke: missing 3:2 touch context")
+	local ktrOvW = vpKtr32.fullW / ctxKtr32.overlayScale
+	local ktrOvH = vpKtr32.fullH / ctxKtr32.overlayScale
+	for _, btn in ipairs(ctxKtr32.buttons) do
+		assert(btn.x >= 0 and btn.x <= ktrOvW + 1 and btn.y >= 0 and btn.y <= ktrOvH + 1,
+			string.format("FAIL boot smoke: 3:2 button %s center (%.1f,%.1f) outside viewport %.0fx%.0f", btn.id, btn.x, btn.y, ktrOvW, ktrOvH))
+	end
+
+	mockViewW, mockViewH, mockDpr = 1280, 960, 2.0
+	stepFrames(3)
+	local vpKtr43 = feHook.getViewport()
+	assert(vpKtr43.stageW == 1280 and vpKtr43.stageH == 720 and vpKtr43.stageY == 120,
+		string.format("FAIL boot smoke: 1280x960 standard16x9 should letterbox 1280x720@y120, got %dx%d@%d", vpKtr43.stageW, vpKtr43.stageH, vpKtr43.stageY))
+	local fill43 = platformModKtr.computeStageViewport(1280, 960, "fill")
+	assert(fill43.stageW == 1280 and fill43.stageH == 960, "FAIL boot smoke: 4:3 fill should span full screen")
+
 	-- 切回 2400x1080 以便后续 BackButton 测试
 	mockViewW, mockViewH, mockDpr = 2400, 1080, 3.0
 	mockInsets = { left = 96, right = 48, top = 0, bottom = 40 }

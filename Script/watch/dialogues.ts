@@ -76,7 +76,7 @@ export const INTERACTIVE_STORY_SEQUENCES: Record<string, readonly string[]> = {
 
 /** 全篇定稿对白表（D01–D65 + 因果停步锚点 + 双线情绪递进） */
 export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
-    // ── P0 家门（开篇唤醒与逃柜：与 father_wake.wav 及父亲撑床沿画面严格同轨） ──
+    // ── P0 家门（开篇唤醒与逃柜：与 father_wake.ogg 及父亲撑床沿画面严格同轨） ──
     D30: { id: "D30", who: "父亲", speaker: "father", tier: "cinematic", text: "小满，快醒醒！别点灯，倭寇破城了！", duration: 2.0, urgent: true, voiced: true },
     D31: { id: "D31", who: "母亲", speaker: "mother", tier: "cinematic", text: "我把门顶上！小满——快从后屋躲进柜子里！", duration: 2.0, urgent: true },
     D32: { id: "D32", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "爹？娘？外头起火了……", duration: 1.5 },
