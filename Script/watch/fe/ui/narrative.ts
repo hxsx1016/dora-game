@@ -27,6 +27,11 @@ import { getActiveTarget } from "Script/watch/target";
 import { ObjectiveGuideState, resolveObjectiveGuide } from "Script/watch/fe/objective_guide";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import {
+    layoutBarkDialogue,
+    layoutCinematicDialogue,
+    wrapBlock,
+} from "Script/watch/fe/ui/text_layout";
+import {
     PALETTE,
     RGBA,
     drawBlossomDot,
@@ -209,32 +214,32 @@ export function drawCinematicDialoguePanel(
     const accent = speakerAccentOf(opts.speaker, urgent);
     const hasSub = opts.subText !== undefined && opts.subText !== "" && (opts.subAlpha ?? 1) > 0.02;
     const portraitSize = 52;
-    const leftPad = 24;
-    const portraitGap = 18;
     const rightPad = 28;
-    const reservedLeft = leftPad + portraitSize + portraitGap;
-
-    const mdW = visualTextWidth(opts.text, 21);
-    const smW = visualTextWidth(opts.text, 18);
-    const subW = hasSub ? visualTextWidth(opts.subText ?? "", 15) : 0;
-    const maxBodyAvail = Math.max(300, opts.maxW - reservedLeft - rightPad);
-    const useSmallBody = mdW > maxBodyAvail;
-    const bodyW = useSmallBody ? smW : mdW;
-    const panelW = Math.min(opts.maxW, Math.max(540, reservedLeft + Math.max(bodyW, subW) + rightPad));
-    const panelH = hasSub ? 88 : 74;
     const lift = (1 - ease) * 8;
-    const cy = opts.cy - lift;
-    const leftX = opts.cx - panelW * 0.5;
+    // 先折行 + 反推面板宽高：单行时与原实现逐像素一致，多行时底边固定、向上生长
+    const layout = layoutCinematicDialogue({
+        text: opts.text,
+        who: opts.who,
+        subText: opts.subText,
+        hasSub: hasSub,
+        cx: opts.cx,
+        cy: opts.cy - lift,
+        maxW: opts.maxW,
+    });
+    const panelW = layout.panelW;
+    const panelH = layout.panelH;
+    const leftX = layout.leftX;
+    const cy = layout.centerY;
 
     // 柔边烟黛长幕 + 极细角色主色外框 + 上沿游丝
     drawSilkVeil(uiDraw, art, opts.slotPrefix + "_veil", opts.cx, cy, panelW + 32, panelH + 8, urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.92 * a, 2);
     uiInkDraw.drawRect(
-        Rect(leftX, cy - panelH * 0.5, panelW, panelH),
+        Rect(leftX, layout.bottomY, panelW, panelH),
         Color(10, 13, 21, Math.round(168 * a)),
         1.0,
         toColor(accent, Math.round((urgent ? 185 : 135) * a)),
     );
-    drawHairline(uiInkDraw, art, opts.slotPrefix + "_top", opts.cx, cy + panelH * 0.5, panelW * 0.76, accent, (urgent ? 0.85 : 0.68) * a, true, 3);
+    drawHairline(uiInkDraw, art, opts.slotPrefix + "_top", opts.cx, layout.hairlineY, panelW * 0.76, accent, (urgent ? 0.85 : 0.68) * a, true, 3);
 
     // 左侧角色肖像圆/方窗
     drawSpeakerPortrait(
@@ -244,50 +249,47 @@ export function drawCinematicDialoguePanel(
         art,
         texts,
         opts.speaker,
-        leftX + leftPad + portraitSize * 0.5,
-        cy,
+        layout.portraitCx,
+        layout.portraitCy,
         portraitSize,
         a,
         urgent,
         opts.slotPrefix,
     );
 
-    // 右侧独立名牌 + 细丝分隔 + 正文
-    const textX = leftX + reservedLeft;
-    const nameLabel = opts.who !== "" ? opts.who : "见闻 · 细察";
-    const nameY = hasSub ? cy + 25 : cy + 17;
-    const bodyY = hasSub ? cy + 1 : cy - 11;
-
-    texts.put("xs", nameLabel, textX, nameY, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 2.0, 0.96 * a, 0.08);
-    const nameW = visualTextWidth(nameLabel, 15) + 12;
-    const divX0 = textX + nameW;
+    // 右侧独立名牌 + 细丝分隔 + 逐行正文
+    texts.put("xs", layout.name, layout.textX, layout.nameY, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 2.0, 0.96 * a, 0.08);
+    const divX0 = layout.textX + layout.nameWidth;
     const divX1 = leftX + panelW - rightPad;
     if (divX1 > divX0 + 24) {
-        uiInkDraw.drawSegment(Vec2(divX0, nameY), Vec2(divX1, nameY), 0.7, toColor(accent, Math.round(92 * a)));
+        uiInkDraw.drawSegment(Vec2(divX0, layout.nameY), Vec2(divX1, layout.nameY), 0.7, toColor(accent, Math.round(92 * a)));
     }
 
-    texts.put(
-        useSmallBody ? "sm" : "md",
-        opts.text,
-        textX,
-        bodyY,
-        toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
-        0,
-        0.5,
-        TextAlign.Left,
-        useSmallBody ? 0.8 : 1.0,
-        0.99 * a,
-        0.08,
-    );
+    let li = 0;
+    for (li = 0; li < layout.lines.length; li += 1) {
+        texts.put(
+            layout.font.bucket,
+            layout.lines[li],
+            layout.textX,
+            layout.bodyY[li],
+            toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
+            0,
+            0.5,
+            TextAlign.Left,
+            layout.font.spacing,
+            0.99 * a,
+            0.08,
+        );
+    }
 
     if (hasSub) {
         const sa = Math.max(0, Math.min(1, opts.subAlpha ?? 1)) * a;
-        texts.put("xs", opts.subText ?? "", textX, cy - 24, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
+        texts.put("xs", layout.subText, layout.textX, layout.subY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
     }
 
     // 右下角呼吸微星（提示正在演播）
     const pulse = 0.55 + 0.45 * Math.sin((opts.pulsePhase ?? opts.elapsed) * 3.8);
-    drawBlossomDot(uiInkDraw, art, opts.slotPrefix + "_dot", leftX + panelW - 16, cy - panelH * 0.5 + 14, 8, accent, 0.80 * pulse * a, 4);
+    drawBlossomDot(uiInkDraw, art, opts.slotPrefix + "_dot", layout.dotX, layout.dotY, 8, accent, 0.80 * pulse * a, 4);
 }
 
 export class NarrativeRenderer {
@@ -724,7 +726,7 @@ export class NarrativeRenderer {
                 // 可选发现 01：巷壁纸风车（递物后折返巷口左侧按 E，零阻塞）
                 if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
                     if (this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"], true)) {
-                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.wav", 0.82, audio.panForWorldX(px));
+                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.ogg", 0.82, audio.panForWorldX(px));
                     }
                 }
             }
@@ -764,13 +766,13 @@ export class NarrativeRenderer {
             // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
             if (boardOpen && interactPressed && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true)) {
-                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             // 可选发现 04：布行后织房旧针线匣（此前仅定义未接线，现补齐触发）
             if (interactPressed && px >= ox + 1280 && px <= ox + 1440 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_needlebox", ["OPT_NEEDLEBOX"], true)) {
-                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.ogg", 0.84, audio.panForWorldX(px));
                 }
             }
             this.lastS2BoardOpen = boardOpen;
@@ -913,7 +915,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 830 && px <= ox + 950 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shell", ["OPT_SHELL"], true)) {
-                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.ogg", 0.86, audio.panForWorldX(px));
                 }
             }
             return;
@@ -950,7 +952,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 300 && px <= ox + 400 && p.player.crouch) {
                 if (this.triggerOnce("opt_hollow", ["OPT_HOLLOW"], true)) {
-                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             return;
@@ -960,7 +962,7 @@ export class NarrativeRenderer {
             // 可选发现 06：门廊扶正风灯（叩门前于门廊外侧按 E，不抢占 doorX=445±50 叩门热区）
             if (p.phase === "tower-wait" && interactPressed && px >= ox + 300 && px <= ox + 385) {
                 if (this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true)) {
-                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.ogg", 0.84, audio.panForWorldX(px));
                 }
             } else if (p.phase === "tower-enter") {
                 // 门开探身望向门外，立即接应门问话 D14–D15，不提前问姓名
@@ -1665,28 +1667,26 @@ export class NarrativeRenderer {
         const rawY = pt.y / scale + (worldPromptActive ? 42 : 0) + (1 - ease) * -6;
 
         const nameLabel = line.who !== "" ? line.who : speakerSealOf(sp);
-        const nameW = visualTextWidth(nameLabel, 15);
         const maxBubW = Math.min(w - 64 - safe.left - safe.right, 520);
-        const bodySmW = visualTextWidth(line.text, 18);
-        const useXs = nameW + bodySmW + 46 > maxBubW;
-        const bodyW = useXs ? visualTextWidth(line.text, 15) : bodySmW;
-        const bubW = Math.min(maxBubW, Math.max(180, nameW + bodyW + 48));
-        const bubH = 42;
+        const bl = layoutBarkDialogue(line.text, nameLabel, maxBubW);
+        const bubW = bl.width;
+        const bubH = bl.height;
 
         const minX = bubW * 0.5 + 22 + safe.left;
         const maxX = w - bubW * 0.5 - 22 - safe.right;
         const bx = Math.max(minX, Math.min(maxX, rawX));
-        const minY = 98 + safe.bottom;
-        const maxY = h - 118 - safe.top;
-        const by = Math.max(minY, Math.min(maxY, rawY + bubH * 0.5 + 12));
+        // 底边（尖角）固定在说话人头顶上方：单行与旧版一致，多行只向上生长
+        const minBotY = 98 + safe.bottom - 21;
+        const maxBotY = h - 97 - safe.top - bubH;
+        const botY = Math.max(minBotY, Math.min(maxBotY, rawY + 12));
+        const by = botY + bubH * 0.5;
 
         this.lastRenderMode = "bark";
         this.lastBubbleX = bx;
         this.lastBubbleY = by;
 
         const leftX = bx - bubW * 0.5;
-        const botY = by - bubH * 0.5;
-        const topY = by + bubH * 0.5;
+        const topY = botY + bubH;
 
         // 气泡柔光 + 烟黛暗底 + 角色主色极细边框
         fillRadialGlow(
@@ -1716,26 +1716,46 @@ export class NarrativeRenderer {
             toColor(accent, Math.round(175 * alpha)),
         );
 
-        // 气泡内：角色名签 + 细竖隔 + 正文
+        // 气泡内文字：单行沿用「名签 + 竖隔 + 正文」同行；需要折行时改为名签置顶 + 正文 1~2 行
         const padX = 14;
         const nameX = leftX + padX;
-        const divX = nameX + nameW + 9;
-        const textX = divX + 10;
-        texts.put("xs", nameLabel, nameX, by, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 0.8, 0.96 * alpha, 0.08);
-        uiInkDraw.drawSegment(Vec2(divX, by - 9), Vec2(divX, by + 9), 0.8, toColor(accent, Math.round(115 * alpha)));
-        texts.put(
-            useXs ? "xs" : "sm",
-            line.text,
-            textX,
-            by,
-            toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
-            0,
-            0.5,
-            TextAlign.Left,
-            useXs ? 0.5 : 0.7,
-            0.99 * alpha,
-            0.08,
-        );
+        if (!bl.stacked) {
+            const divX = nameX + bl.nameWidth + 9;
+            const textX = leftX + bl.textX;
+            texts.put("xs", nameLabel, nameX, botY + bl.nameY, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 0.8, 0.96 * alpha, 0.08);
+            uiInkDraw.drawSegment(Vec2(divX, botY + bl.nameY - 9), Vec2(divX, botY + bl.nameY + 9), 0.8, toColor(accent, Math.round(115 * alpha)));
+            texts.put(
+                bl.font.bucket,
+                bl.lines[0],
+                textX,
+                botY + bl.bodyY[0],
+                toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
+                0,
+                0.5,
+                TextAlign.Left,
+                bl.font.spacing,
+                0.99 * alpha,
+                0.08,
+            );
+        } else {
+            texts.put("xs", nameLabel, nameX, botY + bl.nameY, toColor(urgent ? PALETTE.crimsonCore : accent), 0, 0.5, TextAlign.Left, 0.8, 0.96 * alpha, 0.08);
+            let bi = 0;
+            for (bi = 0; bi < bl.lines.length; bi += 1) {
+                texts.put(
+                    bl.font.bucket,
+                    bl.lines[bi],
+                    nameX,
+                    botY + bl.bodyY[bi],
+                    toColor(urgent ? PALETTE.crimsonCore : PALETTE.textBright),
+                    0,
+                    0.5,
+                    TextAlign.Left,
+                    bl.font.spacing,
+                    0.99 * alpha,
+                    0.08,
+                );
+            }
+        }
     }
 
     /**
@@ -1771,9 +1791,14 @@ export class NarrativeRenderer {
             anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.95 * alpha, layer: 3,
         });
         const tx = lx + 64;
-        texts.put("xs", "红布袋 · 托孤手书", tx, cy + 22, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.2, 0.90 * alpha, 0);
-        texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.6, 0.96 * alpha, 0);
-        texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 16, cy - 24, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.0, 0.88 * alpha, 0);
+        const note = wrapBlock(NEEDLE_NOTE_LINES[0], cardW - 64 - 16, 18, 0.6);
+        texts.put("xs", "红布袋 · 托孤手书", tx, cy + 24, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.2, 0.90 * alpha, 0);
+        let ni = 0;
+        for (ni = 0; ni < note.lines.length; ni += 1) {
+            texts.put("sm", note.lines[ni], tx, cy + 6 - ni * 22, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.6, 0.96 * alpha, 0);
+        }
+        const noteSignY = note.lines.length > 1 ? cy - 34 : cy - 24;
+        texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 16, noteSignY, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.0, 0.88 * alpha, 0);
     }
 
     /**
@@ -1804,10 +1829,22 @@ export class NarrativeRenderer {
         const stepNum = p.storyDialogIdx + 1;
         const totalNum = p.storyDialogIds.length;
         const ready = p.storyDialogElapsed >= 0.30;
-        const rawPrompt = inputMode === "touch"
-            ? ("轻触继续  (" + stepNum + "/" + totalNum + ")")
-            : ("按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")");
-        const promptText = getActiveTarget().adaptHintSentence(rawPrompt, inputMode, gamepadLayout);
+        // 逐句推进提示必须按当前输入模式给出真实可用键位：手柄若仍显示 E/空格/左键，掌机会误以为对白卡死。
+        const storyTarget = getActiveTarget();
+        let promptText: string;
+        if (inputMode === "touch") {
+            promptText = "轻触继续  (" + stepNum + "/" + totalNum + ")";
+        } else if (inputMode === "gamepad") {
+            const interactTag = storyTarget.keyTagFor("interact", "gamepad", gamepadLayout);
+            const jumpTag = storyTarget.keyTagFor("jump", "gamepad", gamepadLayout);
+            promptText = "按 " + interactTag + " / " + jumpTag + " 继续  (" + stepNum + "/" + totalNum + ")";
+        } else {
+            promptText = storyTarget.adaptHintSentence(
+                "按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")",
+                inputMode,
+                gamepadLayout,
+            );
+        }
         const subPulse = ready ? (0.70 + 0.30 * Math.sin(this.time * 4.2)) : 0.35;
 
         drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {

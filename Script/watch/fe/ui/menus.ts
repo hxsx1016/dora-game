@@ -2837,6 +2837,10 @@ export class MenuRenderer {
         const hint = target.settingsFooterHint(frame.mode, frame.layout);
         texts.put("xs", hint, w * 0.5, backY + 14, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
 
+        // 音量/透度/按键大小是连续档位：确认键只 +1 档、到顶不回绕，避免 100% 一按变 0%（静音级）。
+        const clampStepRowIds = ["masterVol", "bgmVol", "sfxVol", "voiceVol", "touchOpacity", "touchScale"];
+        const isClampStepRow = (id: string): boolean => clampStepRowIds.indexOf(id) >= 0;
+
         if (frame.rightClick) {
             if (hoverRow >= 0 && rows[hoverRow].id !== "back") {
                 this.settingsSelected = hoverRow;
@@ -2858,7 +2862,7 @@ export class MenuRenderer {
         if (hit >= 0) {
             this.settingsSelected = hit;
             const rowId = rows[hit].id;
-            let clickDelta = 2;
+            let clickDelta = isClampStepRow(rowId) ? 1 : 2;
             if (rowId !== "back") {
                 if (frame.pointer.x >= decMinX && frame.pointer.x < incMinX) {
                     clickDelta = -1;
@@ -2890,7 +2894,7 @@ export class MenuRenderer {
         }
         if (frame.keys.confirm) {
             const id = rows[this.settingsSelected].id;
-            if (applyDelta(id, 2)) {
+            if (applyDelta(id, isClampStepRow(id) ? 1 : 2)) {
                 return true;
             }
             this.resetInput();

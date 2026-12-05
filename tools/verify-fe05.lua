@@ -9,7 +9,7 @@
 -- 5. M03 男主同行线（序章像素风 + 周戍亲口报姓名写满第二行 + 解下针套轻放案上 + 双手端起热碗）
 -- 6. 防误触与暂停双冻：旧按键未松开不解锁、8 秒定格前按键拦截消化、暂停冻结时间/灯光/音频、恢复不重播
 -- 7. 室内重试边界：室内重试不重关塔门、不重播敲门/开门音、登记簿固定双槽永不重复追加行
--- 8. 全部 15 份 assets/audio/tower/*.wav 离线存在且 playedBackend=true，退出排演与切房零残留
+-- 8. 全部 15 份 assets/audio/tower/*.ogg 离线存在且 playedBackend=true，退出排演与切房零残留
 
 local Dora = require("Dora")
 local Content = Dora.Content
@@ -129,13 +129,13 @@ end
 -- ---------------------------------------------------------------- 2. 全部 15 份分轨 WAV 资产离线存在检查
 do
 	local expected = {
-		"door_knock_1.wav", "door_knock_2.wav",
-		"door_reply_1.wav", "door_reply_2.wav",
-		"door_open.wav", "book_open.wav",
-		"brush_write_1.wav", "brush_write_2.wav",
-		"lamp_move.wav", "needle_case_place.wav", "bowl_set.wav",
+		"door_knock_1.ogg", "door_knock_2.ogg",
+		"door_reply_1.ogg", "door_reply_2.ogg",
+		"door_open.ogg", "book_open.ogg",
+		"brush_write_1.ogg", "brush_write_2.ogg",
+		"lamp_move.ogg", "needle_case_place.ogg", "bowl_set.ogg",
 		"tower_wind_cold.ogg", "tower_room_warm.ogg",
-		"line_xiaoman_lamp.wav", "line_zhoushu_name.wav",
+		"line_xiaoman_lamp.ogg", "line_zhoushu_name.ogg",
 	}
 	local missing = {}
 	for _, fn in ipairs(expected) do
@@ -144,7 +144,7 @@ do
 			table.insert(missing, fn)
 		end
 	end
-	check("2.1 全部 15 份 assets/audio/tower/*.wav 离线存在",
+	check("2.1 全部 15 份 assets/audio/tower/*.ogg 离线存在",
 		#missing == 0,
 		#missing == 0 and "15/15 OK" or ("missing=" .. table.concat(missing, ",")))
 end

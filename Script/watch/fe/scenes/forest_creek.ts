@@ -315,7 +315,7 @@ export class ForestCreekScene {
                     ctx.audio.playOnce(
                         "fe04:forest:dog_alert:" + ctx.events.roomSessionId + ":" + this.dogAlertCount,
                         "sfx",
-                        CHILD_AUDIO_ROOT + "dog_alert.wav",
+                        CHILD_AUDIO_ROOT + "dog_alert.ogg",
                         0.82,
                         "fe04:forest:dog_alert",
                         p.ticks,
@@ -324,9 +324,9 @@ export class ForestCreekScene {
                     );
                 } else if (p.dogState === "chase" && this.prevDogState !== "chase") {
                     this.dogAlertCount += 1;
-                    const chasePath = Content.exist("assets/audio/foley/dog_chase_bark.wav")
-                        ? "assets/audio/foley/dog_chase_bark.wav"
-                        : (CHILD_AUDIO_ROOT + "dog_alert.wav");
+                    const chasePath = Content.exist("assets/audio/foley/dog_chase_bark.ogg")
+                        ? "assets/audio/foley/dog_chase_bark.ogg"
+                        : (CHILD_AUDIO_ROOT + "dog_alert.ogg");
                     ctx.audio.playOnce(
                         "fe04:forest:dog_chase:" + ctx.events.roomSessionId + ":" + this.dogAlertCount,
                         "sfx",
@@ -352,7 +352,7 @@ export class ForestCreekScene {
                             ctx.audio.playOnce(
                                 "fe04:forest:dog_step:" + ctx.events.roomSessionId + ":" + this.dogStepCount,
                                 "sfx",
-                                CHILD_AUDIO_ROOT + "dog_step.wav",
+                                CHILD_AUDIO_ROOT + "dog_step.ogg",
                                 vol,
                                 "fe04:forest:dog_step",
                                 p.ticks,
@@ -365,7 +365,7 @@ export class ForestCreekScene {
                 if (p.dogState === "sniff") {
                     const sniffDist = Math.abs(p.player.x - p.dogX);
                     const sniffVol = 0.24 + 0.36 * clamp01(1 - sniffDist / 360);
-                    ctx.audio.setSceneAmbience("fe04_dog_sniff", "sfx", CHILD_AUDIO_ROOT + "dog_sniff_loop.wav", sniffVol);
+                    ctx.audio.setSceneAmbience("fe04_dog_sniff", "sfx", CHILD_AUDIO_ROOT + "dog_sniff_loop.ogg", sniffVol);
                 } else {
                     ctx.audio.stopSceneAmbience("fe04_dog_sniff", 0.2);
                 }
@@ -425,7 +425,7 @@ export class ForestCreekScene {
         ctx.audio.playOnce(
             "fe04:forest:twig:" + ctx.events.roomSessionId + ":" + this.twigSnapCount,
             "sfx",
-            CHILD_AUDIO_ROOT + "twig_snap.wav",
+            CHILD_AUDIO_ROOT + "twig_snap.ogg",
             0.84,
             "fe04:forest:twig_snap",
             ctx.p.ticks,

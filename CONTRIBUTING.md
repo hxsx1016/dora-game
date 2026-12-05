@@ -56,3 +56,21 @@ Dora cli run -p . --entry init.lua
 - **Web 网页离线包**由 [Web 工作流](.github/workflows/deploy-web.yml) 随版本标签构建并上传 `web-html.zip` 到同版 Release。完整解压后打开 `WestwardWatch-Web/WestwardWatch.html`（运行时、资源分片、品牌图标与引擎许可统一收拢在 `runtime/`）。部署 GitHub Pages 是单独的可选步骤。
 
 发行页文案最开头列出三个主包的直链下载，各包完整性可通过 GitHub Release 资产自带的 `sha256` 摘要核验。玩家下载入口统一指向 [GitHub Releases](https://github.com/hxsx1016/dora-game/releases)。
+
+## 包体优化与素材重制
+
+三端发行包共用同一套 `assets/` 运行时素材，体积主要由音频、PNG 与引擎运行时决定。发布预算（release workflows 超限会失败）：Windows x64 ZIP ≤ 76 MB、Web 离线 HTML ZIP ≤ 70 MB、Android universal APK ≤ 138 MB（2026-12 基线下实测约 71 MB / 65 MB / 131 MB）。
+
+素材重制工具（需要本机相应工具，结果直接提交；CI 不依赖这些工具）：
+
+- 音频：`python3 tools/optimize-audio.py --ffmpeg <ffmpeg>`。全部运行时音效/人声为 OGG Vorbis 48 kHz 立体声（`-q 6`），脚本同时改写 TS/Lua、`tools/` 与 CI 中的引用；新增音频请直接放 `.ogg` 或跑该脚本。
+- 图片：`python3 tools/optimize-images.py`。全部 PNG 走 oxipng 无损压缩，不透明背景/CG/品牌图额外做 256 色量化（PSNR ≥ 40 dB 才采用）。
+- 字体：`python3 tools/build-font-subset.py`。按 `init.ts` 与 `Script/watch/**/*.ts` 字符串字面量字符集子集化两套 OFL 字库；新增文案后重跑，`tools/audit-assets.py` 会以 0 缺字作硬门禁。
+
+打包裁剪：
+
+- Windows：`tools/make-windows-pack.sh` 只复制引擎 `Shader`/`LICENSES` 与 `lualib_bundle.lua`，剔除引擎 `Font`/`Image`/`Agent`/`Dora` 及 `assets/xiaoman3d/manifest.json`。
+- Android：`tools/patch-android-apk.py` 白名单剔除模板 APK 的引擎 `Font`/`Image`/`Script` 运行时资源，只保留 `assets/Script/Lib/lualib_bundle.lua` 与游戏脚本。
+- Web：`tools/export-html.mjs` 裁剪 Web Player 内置的引擎默认字体（`/builtin/Font/*`），并将引擎 wasm 预 gzip（离线 loader 用 `DecompressionStream` 解压）。
+
+验证顺序：`python3 tools/check-repo.py`、`python3 tools/audit-assets.py`、`python3 tools/audit-audio.py`，随后按平台组包并核对包体预算。

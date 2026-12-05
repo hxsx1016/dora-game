@@ -381,70 +381,91 @@ function ____exports.volumeLabelOf(vol) -- 333
 	) * 100 + 0.5) -- 334
 	return pct <= 0 and "静音" or tostring(pct) .. "%" -- 335
 end -- 333
-function ____exports.nextClampedStepValue(cur, steps, delta) -- 338
-	if delta == nil then -- 338
-		delta = 1 -- 338
-	end -- 338
-	local bestIdx = 0 -- 339
-	local bestDist = 999 -- 340
-	local i = 0 -- 341
-	do -- 341
-		i = 0 -- 342
-		while i < #steps do -- 342
-			local d = math.abs(steps[i + 1] - cur) -- 343
-			if d < bestDist then -- 343
-				bestDist = d -- 345
-				bestIdx = i -- 346
-			end -- 346
-			i = i + 1 -- 342
-		end -- 342
-	end -- 342
-	local clamped = math.max( -- 349
-		0, -- 349
-		math.min(#steps - 1, bestIdx + delta) -- 349
-	) -- 349
-	return steps[clamped + 1] -- 350
-end -- 338
-function ____exports.applyVolumeSetting(rowId, delta, s, wrap) -- 353
-	if wrap == nil then -- 353
-		wrap = false -- 357
-	end -- 357
-	local stepFn = wrap and ____exports.nextStepValue or ____exports.nextClampedStepValue -- 359
-	if rowId == "masterVol" then -- 359
-		s.masterVol = stepFn(s.masterVol, VOLUME_STEPS, delta) -- 361
-		____exports.saveControlSettings(s) -- 362
-		return true -- 363
-	end -- 363
-	if rowId == "bgmVol" then -- 363
-		s.bgmVol = stepFn(s.bgmVol, VOLUME_STEPS, delta) -- 366
-		____exports.saveControlSettings(s) -- 367
-		return true -- 368
-	end -- 368
-	if rowId == "sfxVol" then -- 368
-		s.sfxVol = stepFn(s.sfxVol, VOLUME_STEPS, delta) -- 371
+--- 手柄摇杆死区档位（仅左摇杆可调，右摇杆自动取左摇杆 -0.04，用于掌机漂移手柄自救）。
+____exports.DEADZONE_STEPS = { -- 339
+	0.1, -- 339
+	0.14, -- 339
+	0.18, -- 339
+	0.22, -- 339
+	0.28 -- 339
+} -- 339
+function ____exports.deadzoneLabelOf(value) -- 341
+	local pct = math.floor(math.max( -- 342
+		0, -- 342
+		math.min(0.45, value) -- 342
+	) * 100 + 0.5) -- 342
+	if pct >= 26 then -- 342
+		return tostring(pct) .. "% · 大" -- 343
+	end -- 343
+	if pct <= 12 then -- 343
+		return tostring(pct) .. "% · 小" -- 344
+	end -- 344
+	return tostring(pct) .. "% · 标准" -- 345
+end -- 341
+function ____exports.nextClampedStepValue(cur, steps, delta) -- 348
+	if delta == nil then -- 348
+		delta = 1 -- 348
+	end -- 348
+	local bestIdx = 0 -- 349
+	local bestDist = 999 -- 350
+	local i = 0 -- 351
+	do -- 351
+		i = 0 -- 352
+		while i < #steps do -- 352
+			local d = math.abs(steps[i + 1] - cur) -- 353
+			if d < bestDist then -- 353
+				bestDist = d -- 355
+				bestIdx = i -- 356
+			end -- 356
+			i = i + 1 -- 352
+		end -- 352
+	end -- 352
+	local clamped = math.max( -- 359
+		0, -- 359
+		math.min(#steps - 1, bestIdx + delta) -- 359
+	) -- 359
+	return steps[clamped + 1] -- 360
+end -- 348
+function ____exports.applyVolumeSetting(rowId, delta, s, wrap) -- 363
+	if wrap == nil then -- 363
+		wrap = false -- 367
+	end -- 367
+	local stepFn = wrap and ____exports.nextStepValue or ____exports.nextClampedStepValue -- 369
+	if rowId == "masterVol" then -- 369
+		s.masterVol = stepFn(s.masterVol, VOLUME_STEPS, delta) -- 371
 		____exports.saveControlSettings(s) -- 372
 		return true -- 373
 	end -- 373
-	if rowId == "voiceVol" then -- 373
-		s.voiceVol = stepFn(s.voiceVol, VOLUME_STEPS, delta) -- 376
+	if rowId == "bgmVol" then -- 373
+		s.bgmVol = stepFn(s.bgmVol, VOLUME_STEPS, delta) -- 376
 		____exports.saveControlSettings(s) -- 377
 		return true -- 378
 	end -- 378
-	return false -- 380
-end -- 353
-function ____exports.volumeSettingText(rowId, s) -- 383
-	if rowId == "masterVol" then -- 383
-		return ____exports.volumeLabelOf(s.masterVol) -- 384
-	end -- 384
-	if rowId == "bgmVol" then -- 384
-		return ____exports.volumeLabelOf(s.bgmVol) -- 385
-	end -- 385
-	if rowId == "sfxVol" then -- 385
-		return ____exports.volumeLabelOf(s.sfxVol) -- 386
-	end -- 386
-	if rowId == "voiceVol" then -- 386
-		return ____exports.volumeLabelOf(s.voiceVol) -- 387
-	end -- 387
-	return "" -- 388
-end -- 383
-return ____exports -- 383
+	if rowId == "sfxVol" then -- 378
+		s.sfxVol = stepFn(s.sfxVol, VOLUME_STEPS, delta) -- 381
+		____exports.saveControlSettings(s) -- 382
+		return true -- 383
+	end -- 383
+	if rowId == "voiceVol" then -- 383
+		s.voiceVol = stepFn(s.voiceVol, VOLUME_STEPS, delta) -- 386
+		____exports.saveControlSettings(s) -- 387
+		return true -- 388
+	end -- 388
+	return false -- 390
+end -- 363
+function ____exports.volumeSettingText(rowId, s) -- 393
+	if rowId == "masterVol" then -- 393
+		return ____exports.volumeLabelOf(s.masterVol) -- 394
+	end -- 394
+	if rowId == "bgmVol" then -- 394
+		return ____exports.volumeLabelOf(s.bgmVol) -- 395
+	end -- 395
+	if rowId == "sfxVol" then -- 395
+		return ____exports.volumeLabelOf(s.sfxVol) -- 396
+	end -- 396
+	if rowId == "voiceVol" then -- 396
+		return ____exports.volumeLabelOf(s.voiceVol) -- 397
+	end -- 397
+	return "" -- 398
+end -- 393
+return ____exports -- 393

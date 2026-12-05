@@ -35,6 +35,7 @@ import { CUFF_PALETTE, drawPatchedCuff } from "Script/watch/fe/cutscenes/cuff_sh
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
 import { NEEDLE_NOTE_LINES } from "Script/watch/dialogues";
 import { drawCinematicDialoguePanel } from "Script/watch/fe/ui/narrative";
+import { wrapBlock } from "Script/watch/fe/ui/text_layout";
 import { getActiveTarget } from "Script/watch/target";
 import type { WatchFrontend } from "Script/watch/fe/frontend";
 import {
@@ -105,21 +106,21 @@ export const TOWER_ENDING_TIMINGS: TowerEndingTimings = {
 const TOWER_AUDIO_ROOT = "assets/audio/tower/";
 
 export const TOWER_AUDIO_FILES = {
-    knock1: TOWER_AUDIO_ROOT + "door_knock_1.wav",
-    knock2: TOWER_AUDIO_ROOT + "door_knock_2.wav",
-    reply1: TOWER_AUDIO_ROOT + "door_reply_1.wav",
-    reply2: TOWER_AUDIO_ROOT + "door_reply_2.wav",
-    doorOpen: TOWER_AUDIO_ROOT + "door_open.wav",
-    bookOpen: TOWER_AUDIO_ROOT + "book_open.wav",
-    brush1: TOWER_AUDIO_ROOT + "brush_write_1.wav",
-    brush2: TOWER_AUDIO_ROOT + "brush_write_2.wav",
-    lampMove: TOWER_AUDIO_ROOT + "lamp_move.wav",
-    needlePlace: TOWER_AUDIO_ROOT + "needle_case_place.wav",
-    bowlSet: TOWER_AUDIO_ROOT + "bowl_set.wav",
+    knock1: TOWER_AUDIO_ROOT + "door_knock_1.ogg",
+    knock2: TOWER_AUDIO_ROOT + "door_knock_2.ogg",
+    reply1: TOWER_AUDIO_ROOT + "door_reply_1.ogg",
+    reply2: TOWER_AUDIO_ROOT + "door_reply_2.ogg",
+    doorOpen: TOWER_AUDIO_ROOT + "door_open.ogg",
+    bookOpen: TOWER_AUDIO_ROOT + "book_open.ogg",
+    brush1: TOWER_AUDIO_ROOT + "brush_write_1.ogg",
+    brush2: TOWER_AUDIO_ROOT + "brush_write_2.ogg",
+    lampMove: TOWER_AUDIO_ROOT + "lamp_move.ogg",
+    needlePlace: TOWER_AUDIO_ROOT + "needle_case_place.ogg",
+    bowlSet: TOWER_AUDIO_ROOT + "bowl_set.ogg",
     windCold: TOWER_AUDIO_ROOT + "tower_wind_cold.ogg",
     roomWarm: TOWER_AUDIO_ROOT + "tower_room_warm.ogg",
-    lineXiaomanLamp: TOWER_AUDIO_ROOT + "line_xiaoman_lamp.wav",
-    lineZhoushuName: TOWER_AUDIO_ROOT + "line_zhoushu_name.wav",
+    lineXiaomanLamp: TOWER_AUDIO_ROOT + "line_xiaoman_lamp.ogg",
+    lineZhoushuName: TOWER_AUDIO_ROOT + "line_zhoushu_name.ogg",
 };
 
 /**
@@ -967,7 +968,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             }
             if (t >= 0.50 && !this.npcCuesPlayed["guard_step"]) {
                 this.npcCuesPlayed["guard_step"] = true;
-                audio.playNpcCue("tower:guard_step", "assets/audio/npc/guard_step.wav", 0.64, 0.14, 500, "sfx");
+                audio.playNpcCue("tower:guard_step", "assets/audio/npc/guard_step.ogg", 0.64, 0.14, 500, "sfx");
             }
             if (t >= TOWER_ENDING_TIMINGS.reply2Sec) {
                 this.playTowerOnce(audio, "reply2", "sfx", TOWER_AUDIO_FILES.reply2, 0.80, "tower:reply:2", tick);
@@ -985,7 +986,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
         if (t >= 4.05 && !this.npcCuesPlayed["pour_bowl"]) {
             this.npcCuesPlayed["pour_bowl"] = true;
-            audio.playNpcCue("tower:pour_bowl", "assets/audio/npc/tower_pour_bowl.wav", 0.58, 0.24, 500, "sfx");
+            audio.playNpcCue("tower:pour_bowl", "assets/audio/npc/tower_pour_bowl.ogg", 0.58, 0.24, 500, "sfx");
         }
 
         if (route === "child") {
@@ -997,7 +998,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             }
             if (t >= 5.05 && !this.npcCuesPlayed["window_open"]) {
                 this.npcCuesPlayed["window_open"] = true;
-                audio.playNpcCue("tower:window_open", "assets/audio/npc/tower_window_open.wav", 0.62, -0.32, 500, "sfx");
+                audio.playNpcCue("tower:window_open", "assets/audio/npc/tower_window_open.ogg", 0.62, -0.32, 500, "sfx");
             }
             if (t >= 5.20) {
                 this.playTowerOnce(audio, "f03_lamp", "sfx", TOWER_AUDIO_FILES.lampMove, 0.82, "tower:f03:lamp_move", tick);
@@ -1955,8 +1956,13 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                     1.0,
                     toColor(PALETTE.rouge, Math.round(110 * noteReadA)),
                 );
-                ctx.texts.put("xs", NEEDLE_NOTE_LINES[0], cardX, cardY + 10 * s, toColor(PALETTE.xuanInk), 0.5, 0.5, TextAlign.Center, 0.6, 0.94 * noteReadA, 0);
-                ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], cardX + 74 * s, cardY - 12 * s, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 0.8, 0.88 * noteReadA, 0);
+                const note = wrapBlock(NEEDLE_NOTE_LINES[0], 236 * s - 24, 15, 0.6);
+                let ni = 0;
+                for (ni = 0; ni < note.lines.length; ni += 1) {
+                    ctx.texts.put("xs", note.lines[ni], cardX, cardY + 10 * s - ni * 16 * s, toColor(PALETTE.xuanInk), 0.5, 0.5, TextAlign.Center, 0.6, 0.94 * noteReadA, 0);
+                }
+                const signY = cardY - (note.lines.length > 1 ? 22 : 12) * s;
+                ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], cardX + 74 * s, signY, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 0.8, 0.88 * noteReadA, 0);
             }
             const bowlK = smoothstep(4.35, 5.15, t);
             if (bowlK > 0.02) {
@@ -2186,21 +2192,26 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                 });
             } else {
                 const stripW = Math.min(ctx.uiW - 120 * s, 720 * s);
-                drawSilkVeil(uiDraw, uiArt, "fe05_sub_veil", ctx.uiW * 0.5, cy, stripW, 44 * s, PALETTE.inkWash, 0.80, 3);
-                drawHairline(uiInkDraw, uiArt, "fe05_sub_hair", ctx.uiW * 0.5, cy + 19 * s, stripW * 0.68, PALETTE.silkDim, 0.50, true, 4);
-                ctx.texts.put(
-                    "sm",
-                    line,
-                    ctx.uiW * 0.5,
-                    cy - 1 * s,
-                    toColor(PALETTE.textBright),
-                    0.5,
-                    0.5,
-                    TextAlign.Center,
-                    1.0,
-                    0.96,
-                    0.08,
-                );
+                const sub = wrapBlock(line, stripW - 28, 18, 1.0);
+                const stripH = 44 * s + (sub.lines.length - 1) * 22;
+                drawSilkVeil(uiDraw, uiArt, "fe05_sub_veil", ctx.uiW * 0.5, cy, stripW, stripH, PALETTE.inkWash, 0.80, 3);
+                drawHairline(uiInkDraw, uiArt, "fe05_sub_hair", ctx.uiW * 0.5, cy + stripH * 0.5 - 3 * s, stripW * 0.68, PALETTE.silkDim, 0.50, true, 4);
+                let si = 0;
+                for (si = 0; si < sub.lines.length; si += 1) {
+                    ctx.texts.put(
+                        "sm",
+                        sub.lines[si],
+                        ctx.uiW * 0.5,
+                        cy - 1 * s + (sub.lines.length - 1) * 11 - si * 22,
+                        toColor(PALETTE.textBright),
+                        0.5,
+                        0.5,
+                        TextAlign.Center,
+                        1.0,
+                        0.96,
+                        0.08,
+                    );
+                }
             }
         }
 

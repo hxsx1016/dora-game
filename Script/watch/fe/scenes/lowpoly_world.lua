@@ -235,7 +235,7 @@ function LowpolyWorldPlugin.prototype.updateOutside(self, ctx) -- 269
 			ctx.audio:playOnce( -- 298
 				"fe04:outside:sewing:" .. tostring(ctx.events.roomSessionId), -- 299
 				"ambience", -- 300
-				CHILD_AUDIO_ROOT .. "sewing_memory.wav", -- 301
+				CHILD_AUDIO_ROOT .. "sewing_memory.ogg", -- 301
 				0.68, -- 302
 				"fe04:outside:sewing_memory", -- 303
 				p.ticks -- 304
@@ -260,7 +260,7 @@ function LowpolyWorldPlugin.prototype.updateOutside(self, ctx) -- 269
 			ctx.audio:playLoop( -- 321
 				"fe04_cart_wheel", -- 321
 				"ambience", -- 321
-				CHILD_AUDIO_ROOT .. "cart_wheel_loop.wav", -- 321
+				CHILD_AUDIO_ROOT .. "cart_wheel_loop.ogg", -- 321
 				self.cartWheelVol, -- 321
 				p.ticks -- 321
 			) -- 321

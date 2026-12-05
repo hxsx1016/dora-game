@@ -12,7 +12,7 @@
 -- 7. 中途退出续读恢复验证（hall_walk 中厅续读 + lamp_turn 续读）
 -- 8. 暂停冻结与恢复零漂移验证（E01/E02 全阶段与残影）
 -- 9. 「时间穿梭器」移动轨迹残影彩蛋（门控、冷白/微金透明度 <= 0.34、慢时 0.25x 同步减速、切房清零）
--- 10. 全部 11 份 assets/audio/museum/*.wav 离线存在性与实际后端播放校验
+-- 10. 全部 11 份 assets/audio/museum/*.ogg 离线存在性与实际后端播放校验
 
 local Dora = require("Dora")
 local new = require("lualib_bundle").__TS__New
@@ -122,16 +122,16 @@ do
 
 	local expectedWavs = {
 		"assets/audio/museum/well_drip_loop.ogg",
-		"assets/audio/museum/artifact_pickup.wav",
-		"assets/audio/museum/match_cut_transition.wav",
+		"assets/audio/museum/artifact_pickup.ogg",
+		"assets/audio/museum/match_cut_transition.ogg",
 		"assets/audio/museum/hall_ambience_loop.ogg",
-		"assets/audio/museum/hall_footstep.wav",
-		"assets/audio/museum/weapon_holster.wav",
-		"assets/audio/museum/child_steps_echo.wav",
-		"assets/audio/museum/lamp_turn.wav",
-		"assets/audio/museum/knock_hall_first.wav",
-		"assets/audio/museum/knock_cabinet_second.wav",
-		"assets/audio/museum/line_dawn.wav",
+		"assets/audio/museum/hall_footstep.ogg",
+		"assets/audio/museum/weapon_holster.ogg",
+		"assets/audio/museum/child_steps_echo.ogg",
+		"assets/audio/museum/lamp_turn.ogg",
+		"assets/audio/museum/knock_hall_first.ogg",
+		"assets/audio/museum/knock_cabinet_second.ogg",
+		"assets/audio/museum/line_dawn.ogg",
 	}
 	local allExist = true
 	for _, path in ipairs(expectedWavs) do

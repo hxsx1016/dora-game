@@ -58,6 +58,7 @@ let profileRetryAt = 0;
 let finishedAutosaveRetryAt: number | undefined = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
+let lastKbmActivitySeq = 0;
 let lastAppliedIdle: boolean | undefined;
 let pendingWinSizeSaveTimer = -1;
 let startupNoticeShown = false;
@@ -107,6 +108,27 @@ function randomRunSeed(): number {
 
 function isReleaseBuild(): boolean {
     return isReleaseMode();
+}
+
+/**
+ * 统一应用「窗口/应用前台焦点」状态：真实 AppEvent 路径与验收模拟共用同一入口，
+ * 保证音频挂起/恢复、电源空闲与前台判定只有一份实现。
+ */
+function applyWindowFocusState(focused: boolean, eventLabel: string): void {
+    windowFocused = focused;
+    if (fe !== undefined) {
+        if (focused) {
+            // 恢复顺序由 AudioDirector 保证：先 unfreeze（总线仍为 0）→ 落暂停目标 → 淡入
+            fe.audio.setAppSuspended(false);
+            const pausedNow = play !== undefined && play.paused && fe.screen === "play";
+            fe.audio.setPaused(pausedNow);
+            fe.audio.diagEvent("focusGained(" + eventLabel + ")");
+        } else {
+            fe.audio.diagEvent("focusLost(" + eventLabel + ")");
+            fe.audio.setAppSuspended(true);
+        }
+    }
+    syncPowerMode();
 }
 
 function syncPowerMode(): void {
@@ -286,26 +308,26 @@ function handleWindowClose(nativeCount?: number): void {
             play.cancelBottleAim(input);
             const saved = saveCurrentSession();
             fe.menus.openPause();
-            fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+            fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08);
             input?.clearTransient(true);
             syncPowerMode();
             fe.showToast((saved ? "已暂歇并自动存档" : "已暂歇") + " · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
             return;
         }
         fe.menus.focusQuit("play");
-        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.50, 0.045);
+        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
         fe.showToast("点击「退出游戏」安全退出 · 连点关闭还差 " + remain + " 次强制退出", 2.6);
         return;
     }
     if (fe.screen === "title") {
         fe.menus.focusQuit("title");
-        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.50, 0.045);
+        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
         fe.showToast("点击「退出游戏」安全退出 · 连点关闭还差 " + remain + " 次强制退出", 2.6);
         return;
     }
     fe.screen = "title";
     fe.menus.focusQuit("title");
-    fe.audio.playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05);
+    fe.audio.playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05);
     fe.showToast("已返回标题 · 点击「退出游戏」或再连点关闭 " + remain + " 次强制退出", 2.6);
 }
 
@@ -853,6 +875,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             flushProfile();
             saveCurrentSession();
             input?.clearTransient(false);
+            fe?.audio.flushDiag();
             return;
         }
         if (eventType === "WillEnterBackground" || eventType === "DidEnterBackground" || eventType === "WindowFocusLost") {
@@ -868,20 +891,11 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 play.cancelBottleAim(input);
                 fe.menus.openPause();
             }
-            if (fe !== undefined) {
-                fe.audio.setAppSuspended(true);
-            }
-            syncPowerMode();
+            applyWindowFocusState(false, eventType);
             return;
         }
-        if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained") {
-            windowFocused = true;
-            if (fe !== undefined) {
-                fe.audio.setAppSuspended(false);
-                const paused = play !== undefined && play.paused && fe.screen === "play";
-                fe.audio.setPaused(paused);
-            }
-            syncPowerMode();
+        if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained" || eventType === "WindowShown") {
+            applyWindowFocusState(true, eventType);
             if (isMobilePlatform()) {
                 safeProbeTimer = 0;
                 refreshViewportIfSafeChanged();
@@ -899,6 +913,10 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     reg["watch.touch"] = input.getTouchRouter();
     reg["watch.gamepad"] = input.getGamepadRouter();
     reg["watch.fe"] = {
+        /** 验收专用：模拟窗口失焦/回焦，走与真实 AppEvent 完全相同的应用入口。 */
+        setWindowFocused: (focused: boolean) => {
+            applyWindowFocusState(focused, "debug-sim");
+        },
         setScreen: (sc: ScreenKind) => {
             if (fe === undefined) {
                 return;
@@ -1155,6 +1173,11 @@ function enterPlayRoom(
 ): void {
     current = idx;
     clock.reset();
+    // 任何场景入口都不允许带着音频挂起态进入：无论焦点事件是否成对到达，这里强制恢复一次
+    if (fe !== undefined && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        fe.audio.diagEvent("enter-room-resume:" + (ROOMS[idx] !== undefined ? ROOMS[idx].key : idx));
+    }
     if (fe !== undefined) {
         fe.screen = "play";
     }
@@ -1198,6 +1221,10 @@ function enterPlayRoom(
 /** 启动独立新手演练关（RunSource="tutorial" + 临时空档案，零污染正式自动档、手动槽位与跨局档案）。 */
 function startTutorialStage(): Play | undefined {
     clock.reset();
+    if (fe !== undefined && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        fe.audio.diagEvent("enter-tutorial-resume");
+    }
     if (fe !== undefined) {
         fe.screen = "play";
     }
@@ -1259,6 +1286,15 @@ function syncFrameAdapters(frameDt: number): void {
         && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
         ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
         : undefined;
+    // 演练关快捷钮与随用随教卡关闭钮：把舞台 UI 坐标热区交给触控层，触屏才能直点（非模态局内不产生 uiPressed）
+    const tutorialQuick = isPlayMode && fe !== undefined && p !== undefined
+        && p.room.key === "tutorial" && p.tutorialGuide !== undefined && p.tutorialGuide.completed !== true && !p.paused
+        ? fe.getTutorialQuickBoxes(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
+        : undefined;
+    const jitTipClose = isPlayMode && fe !== undefined && p !== undefined
+        && !p.paused && !p.reloadOpen && !p.craftBench.active && !p.talentModalActive && !p.escortFailed
+        ? fe.getJitTipCloseRect(stageVp.stageW, stageVp.stageH)
+        : undefined;
     input.syncFrame({
         viewport: stageVp,
         mode: 1,
@@ -1279,6 +1315,8 @@ function syncFrameAdapters(frameDt: number): void {
         ledgerOpen: fe?.roguelikeUi.isLedgerOpen() ?? false,
         settingsOpen,
         hudPauseBox,
+        tutorialQuick,
+        jitTipClose,
         dt: frameDt,
     });
 }
@@ -1316,6 +1354,23 @@ function tick(frameDt: number): void {
 
     if (input.userInteracted) {
         onFirstUserGesture();
+    }
+    // 焦点恢复事件可能被最小化/还原/全屏切换吞掉：键盘/鼠标真实活动只有前台窗口能收到，
+    // 作为第二路恢复信号（手柄与触屏在后台也可能有输入，故不参与判定）。
+    if (input.kbmActivitySeq !== lastKbmActivitySeq) {
+        lastKbmActivitySeq = input.kbmActivitySeq;
+        if (!windowFocused) {
+            windowFocused = true;
+            syncPowerMode();
+        }
+    }
+    // 音频挂起看门狗：窗口已在前台却仍处于挂起态（漏了 WindowFocusGained 等事件）→ 强制恢复，
+    // 杜绝「进双人线后声音没了」这类挂起态粘连造成的永久静音。
+    if (fe !== undefined && windowFocused && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        const pausedNow = play !== undefined && play.paused && fe.screen === "play";
+        fe.audio.setPaused(pausedNow);
+        fe.audio.diagEvent("watchdog-resume");
     }
     if (pendingWinSizeSaveTimer > 0) {
         pendingWinSizeSaveTimer -= frameDt;
@@ -1560,7 +1615,7 @@ function tickFrontend(frameDt: number): void {
             fe.contract.submitIntent(p, { kind: "reloadUseAmmo" });
         } else if (zoneTap === "ledger:close" && fe.roguelikeUi.isLedgerOpen()) {
             fe.roguelikeUi.closeLedger();
-            fe.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+            fe.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08);
         } else if (zoneTap === "craft:close" && p.craftBench.active) {
             fe.contract.submitIntent(p, { kind: "craftClose" });
         } else if (zoneTap === "craft:confirm" && p.craftBench.active) {
@@ -1570,6 +1625,25 @@ function tickFrontend(frameDt: number): void {
             if (cIdx >= 0) {
                 fe.selectCraftBenchCardFromTouch(p, cIdx);
             }
+        } else if (zoneTap === "tutorial:reset" && p.room.key === "tutorial") {
+            p.tutorialDirector?.resetStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+            input.fire.pressed = false;
+        } else if (zoneTap === "tutorial:skip" && p.room.key === "tutorial") {
+            p.tutorialDirector?.skipStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+            input.fire.pressed = false;
+        } else if (zoneTap === "jit:dismiss") {
+            const jitKind = fe.jitTip.activeKind;
+            if (jitKind === "reload" && !input.settings.reloadTipSeen) {
+                input.settings.reloadTipSeen = true;
+                saveControlSettings(input.settings);
+            } else if (jitKind === "craft" && !input.settings.craftTipSeen) {
+                input.settings.craftTipSeen = true;
+                saveControlSettings(input.settings);
+            }
+            fe.jitTip.dismiss();
+            input.fire.pressed = false;
         }
     }
 
@@ -1691,7 +1765,7 @@ function tickFrontend(frameDt: number): void {
         p.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
-        fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+        fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08);
         input.clearTransient(true);
         input.consumeEdges();
     }

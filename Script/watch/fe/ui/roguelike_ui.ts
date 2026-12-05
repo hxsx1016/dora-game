@@ -631,7 +631,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             for (ci = 0; ci < rg.offers.length; ci++) {
                 this.cardLiftT.push(0);
             }
-            ctx.audio.playUi("ui:talent_appear", "assets/audio/ui/talent_appear.wav", 0.68, 0.25);
+            ctx.audio.playUi("ui:talent_appear", "assets/audio/ui/talent_appear.ogg", 0.68, 0.25);
         }
 
         // 6. 推进落印 → 流墨归身状态机
@@ -672,6 +672,8 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 this.staggerTime += udt;
                 if (movingOrActing) {
                     this.drawerState = "compact";
+                    // 收束必须同步解冻世界：否则会留下「筹签已合上但人物动不了」的假死态。
+                    ctx.p.talentModalActive = false;
                     this.idleSinceMove = 0;
                 }
             } else if (this.drawerState === "compact") {
@@ -681,6 +683,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                     this.idleSinceMove += udt;
                     if (this.idleSinceMove >= AUTO_REEXPAND_IDLE_SEC) {
                         this.drawerState = "expanded";
+                        ctx.p.talentModalActive = true;
                         this.expandAnimT = 0;
                         this.staggerTime = 0;
                         this.idleSinceMove = 0;
@@ -760,13 +763,23 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             return;
         }
 
+        // 手柄 R3（右摇杆按下）收束/展开筹签：与触屏徽章同语义，方便掌机先看地形再选卡
+        if (ctx.input.talentToggle && rg.offers.length > 0 && !modalBlocking) {
+            ctx.input.talentToggle = false;
+            const nextCompact = this.drawerState === "expanded";
+            this.setCompact(nextCompact);
+            ctx.p.talentModalActive = !nextCompact;
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
+            return;
+        }
+
         // 触控热区点击「收束 / 展开」筹签：同步解冻或恢复选筹模态，防止收束后世界假死
         if (ctx.input.touchZoneTap === "talent:toggle" && rg.offers.length > 0 && !modalBlocking) {
             ctx.input.touchZoneTap = "";
             const nextCompact = this.drawerState === "expanded";
             this.setCompact(nextCompact);
             ctx.p.talentModalActive = !nextCompact;
-            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
             return;
         }
 
@@ -779,13 +792,13 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         if (this.ledgerOpen) {
             if (modalBlocking || escPressed || backPressed) {
                 this.ledgerOpen = false;
-                ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+                ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08);
                 return;
             }
             if (leftClick && inside) {
                 if (this.ledgerCloseBox.containsPoint(ptr) || !this.ledgerPanelBox.containsPoint(ptr)) {
                     this.ledgerOpen = false;
-                    ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+                    ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08);
                 }
             }
             return;
@@ -804,7 +817,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             const nextCompact = this.drawerState === "expanded";
             this.setCompact(nextCompact);
             ctx.p.talentModalActive = !nextCompact;
-            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
             return;
         }
 
@@ -815,7 +828,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 const clamped = clamp(hudSel, 0, rg.offers.length - 1);
                 if (clamped !== this.focusedSlot) {
                     this.focusedSlot = clamped;
-                    ctx.audio.playUi("ui:talent_hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+                    ctx.audio.playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
                 }
                 this.hoverSlot = -1;
             } else if (!touchMode && inside) {
@@ -835,7 +848,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                         if (this.setHudSelected !== undefined) {
                             this.setHudSelected(hit);
                         }
-                        ctx.audio.playUi("ui:talent_hover", "assets/audio/ui/menu_hover.wav", 0.44, 0.045);
+                        ctx.audio.playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045);
                     }
                 }
             } else {
@@ -849,11 +862,11 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
     private toggleLedgerWithSound(ctx: FePluginContext): void {
         if (this.ledgerOpen) {
             this.ledgerOpen = false;
-            ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+            ctx.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08);
         } else {
             this.ledgerOpen = true;
             this.ledgerAnimT = 0;
-            ctx.audio.playUi("ui:ledger_open", "assets/audio/ui/pause_open.wav", 0.56, 0.08);
+            ctx.audio.playUi("ui:ledger_open", "assets/audio/ui/pause_open.ogg", 0.56, 0.08);
         }
     }
 
@@ -1897,7 +1910,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 const hovered = dInside && box.containsPoint(dPtr);
                 if (hovered && moved && this.deathSelected !== i) {
                     this.deathSelected = i;
-                    ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.44, 0.045);
+                    ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045);
                 }
                 const active = i === this.deathSelected || hovered;
                 const color = active ? PALETTE.amberCore : PALETTE.silkLine;
