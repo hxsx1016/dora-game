@@ -757,19 +757,19 @@ function WatchFrontend.prototype.tryPickEscortDeathAtPointer(self, p, input, w, 
 end -- 611
 function WatchFrontend.prototype.playMenuUiSound(self, kind) -- 639
 	if kind == "hover" then -- 640
-		self.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.5, 0.045) -- 641
+		self.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 641
 	elseif kind == "confirm" then -- 642
-		self.audio:playUi("ui:confirm", "assets/audio/ui/menu_confirm.wav", 0.72, 0.05) -- 643
+		self.audio:playUi("ui:confirm", "assets/audio/ui/menu_confirm.ogg", 0.72, 0.05) -- 643
 	elseif kind == "back" then -- 644
-		self.audio:playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05) -- 645
+		self.audio:playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05) -- 645
 	elseif kind == "start" then -- 646
-		self.audio:playUi("ui:start", "assets/audio/ui/game_start.wav", 0.82, 0.08) -- 647
+		self.audio:playUi("ui:start", "assets/audio/ui/game_start.ogg", 0.82, 0.08) -- 647
 	elseif kind == "pauseOpen" then -- 648
-		self.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08) -- 649
+		self.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 649
 	elseif kind == "pauseClose" then -- 650
-		self.audio:playUi("ui:pause_close", "assets/audio/ui/pause_close.wav", 0.66, 0.08) -- 651
+		self.audio:playUi("ui:pause_close", "assets/audio/ui/pause_close.ogg", 0.66, 0.08) -- 651
 	elseif kind == "toggle" then -- 652
-		self.audio:playUi("ui:toggle", "assets/audio/ui/setting_toggle.wav", 0.64, 0.04) -- 653
+		self.audio:playUi("ui:toggle", "assets/audio/ui/setting_toggle.ogg", 0.64, 0.04) -- 653
 	end -- 653
 end -- 639
 function WatchFrontend.prototype.renderMenu(self, dt, input, w, h) -- 658

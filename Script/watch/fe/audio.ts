@@ -104,61 +104,61 @@ const VILLAGE_BASIN_HIT_RADIUS = 24;
 const VILLAGE_SOFT_HIT_RADIUS = 34;
 
 const UI_PREWARM_FILES: readonly string[] = [
-    "assets/audio/ui/menu_hover.wav",
-    "assets/audio/ui/menu_confirm.wav",
-    "assets/audio/ui/menu_back.wav",
-    "assets/audio/ui/game_start.wav",
-    "assets/audio/ui/pause_open.wav",
-    "assets/audio/ui/pause_close.wav",
-    "assets/audio/ui/setting_toggle.wav",
-    "assets/audio/ui/chapter_banner.wav",
-    "assets/audio/ui/talent_appear.wav",
-    "assets/audio/ui/talent_pick.wav",
-    "assets/audio/ui/segment_clear.wav",
+    "assets/audio/ui/menu_hover.ogg",
+    "assets/audio/ui/menu_confirm.ogg",
+    "assets/audio/ui/menu_back.ogg",
+    "assets/audio/ui/game_start.ogg",
+    "assets/audio/ui/pause_open.ogg",
+    "assets/audio/ui/pause_close.ogg",
+    "assets/audio/ui/setting_toggle.ogg",
+    "assets/audio/ui/chapter_banner.ogg",
+    "assets/audio/ui/talent_appear.ogg",
+    "assets/audio/ui/talent_pick.ogg",
+    "assets/audio/ui/segment_clear.ogg",
 ];
 
 const VOICE_CUE_ROOT = "assets/audio/voice_cue/";
 const SPEAKER_VOICE_CUES: Record<string, readonly string[]> = {
     zhoushu: [
-        VOICE_CUE_ROOT + "zhoushu_1.wav",
-        VOICE_CUE_ROOT + "zhoushu_2.wav",
-        VOICE_CUE_ROOT + "zhoushu_3.wav",
+        VOICE_CUE_ROOT + "zhoushu_1.ogg",
+        VOICE_CUE_ROOT + "zhoushu_2.ogg",
+        VOICE_CUE_ROOT + "zhoushu_3.ogg",
     ],
     xiaoman: [
-        VOICE_CUE_ROOT + "xiaoman_1.wav",
-        VOICE_CUE_ROOT + "xiaoman_2.wav",
-        VOICE_CUE_ROOT + "xiaoman_3.wav",
+        VOICE_CUE_ROOT + "xiaoman_1.ogg",
+        VOICE_CUE_ROOT + "xiaoman_2.ogg",
+        VOICE_CUE_ROOT + "xiaoman_3.ogg",
     ],
     xiaoman_urgent: [
-        VOICE_CUE_ROOT + "xiaoman_urgent_1.wav",
-        VOICE_CUE_ROOT + "xiaoman_urgent_2.wav",
+        VOICE_CUE_ROOT + "xiaoman_urgent_1.ogg",
+        VOICE_CUE_ROOT + "xiaoman_urgent_2.ogg",
     ],
     raider: [
-        VOICE_CUE_ROOT + "raider_1.wav",
-        VOICE_CUE_ROOT + "raider_2.wav",
-        VOICE_CUE_ROOT + "raider_3.wav",
+        VOICE_CUE_ROOT + "raider_1.ogg",
+        VOICE_CUE_ROOT + "raider_2.ogg",
+        VOICE_CUE_ROOT + "raider_3.ogg",
     ],
     scavenger: [
-        VOICE_CUE_ROOT + "scavenger_1.wav",
-        VOICE_CUE_ROOT + "scavenger_2.wav",
-        VOICE_CUE_ROOT + "scavenger_3.wav",
+        VOICE_CUE_ROOT + "scavenger_1.ogg",
+        VOICE_CUE_ROOT + "scavenger_2.ogg",
+        VOICE_CUE_ROOT + "scavenger_3.ogg",
     ],
     guard: [
-        VOICE_CUE_ROOT + "guard_1.wav",
-        VOICE_CUE_ROOT + "guard_2.wav",
-        VOICE_CUE_ROOT + "guard_3.wav",
+        VOICE_CUE_ROOT + "guard_1.ogg",
+        VOICE_CUE_ROOT + "guard_2.ogg",
+        VOICE_CUE_ROOT + "guard_3.ogg",
     ],
     father: [
-        VOICE_CUE_ROOT + "father_1.wav",
-        VOICE_CUE_ROOT + "father_2.wav",
+        VOICE_CUE_ROOT + "father_1.ogg",
+        VOICE_CUE_ROOT + "father_2.ogg",
     ],
     mother: [
-        VOICE_CUE_ROOT + "mother_1.wav",
-        VOICE_CUE_ROOT + "mother_2.wav",
+        VOICE_CUE_ROOT + "mother_1.ogg",
+        VOICE_CUE_ROOT + "mother_2.ogg",
     ],
     narrator: [
-        VOICE_CUE_ROOT + "narrator_1.wav",
-        VOICE_CUE_ROOT + "narrator_2.wav",
+        VOICE_CUE_ROOT + "narrator_1.ogg",
+        VOICE_CUE_ROOT + "narrator_2.ogg",
     ],
 };
 
@@ -1374,7 +1374,7 @@ export class AudioDirector {
         const pool = SPEAKER_VOICE_CUES[poolName] ?? SPEAKER_VOICE_CUES.narrator;
         const picked = this.pickVariant("vc:" + poolName, pool);
         // 兜底兼容：若某环境资源尚未打包则退回柔和宣纸提示音
-        const path = resolveExisting(picked, "assets/audio/ui/menu_hover.wav");
+        const path = resolveExisting(picked, "assets/audio/ui/menu_hover.ogg");
 
         let vol = 0.62;
         if (spKey === "zhoushu") {
@@ -1743,7 +1743,7 @@ export class AudioDirector {
 
     /**
      * 局内暂歇菜单状态切换：
-     * - 绝不调用全局 setPauseAllCurrent(true) 冻死音乐与 pause_open.wav；
+     * - 绝不调用全局 setPauseAllCurrent(true) 冻死音乐与 pause_open.ogg；
      * - 保持 BGM 不断流并平滑压暗 + 施加 1350 Hz 温暖低通滤波；
      * - 环境底噪轻柔淡暗至 0.28x，世界瞬时战斗/语音静音，独立 uiBus 全速清晰响应。
      */
@@ -1865,7 +1865,7 @@ export class AudioDirector {
             this.playOnce(
                 key,
                 "sfx",
-                "assets/audio/sfx/knock.wav",
+                "assets/audio/sfx/knock.ogg",
                 vol,
                 "knock:" + roomTag + ":" + countNum,
                 e.tick,
@@ -1877,13 +1877,13 @@ export class AudioDirector {
         if (name === "shotResolved") {
             const hit = e.data.hit === true;
             const weapon = p.equippedWeapon;
-            let shotPath = "assets/audio/combat/shot.wav";
+            let shotPath = "assets/audio/combat/shot.ogg";
             if (weapon === "guide_lantern_gun") {
-                shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.wav", shotPath);
+                shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.ogg", shotPath);
             } else if (weapon === "echo_gun") {
-                shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.wav", shotPath);
+                shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.ogg", shotPath);
             } else if (isArtifactWeaponId(weapon)) {
-                shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.wav", shotPath);
+                shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.ogg", shotPath);
             }
             this.playOnce(
                 key,
@@ -1898,17 +1898,17 @@ export class AudioDirector {
             if (hit) {
                 const enemyPan = this.panFromData(e);
                 if (e.data.shield === true) {
-                    const shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.wav", "assets/audio/combat/cover_block.wav");
+                    const shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", "assets/audio/combat/cover_block.ogg");
                     this.playOnce(key + ":shield", "sfx", shieldPath, 0.84, "cover:shield", e.tick, e.seq, { pan: enemyPan });
                 } else {
-                    const downPath = "assets/audio/combat/enemy_down.wav";
+                    const downPath = "assets/audio/combat/enemy_down.ogg";
                     if (Content.exist(downPath)) {
                         this.playOnce(key + ":down", "sfx", downPath, 0.78, "combat:enemy_down", e.tick, e.seq, { pan: enemyPan });
                     }
                     // 叠加敌兵倒地痛哼与甲械坠地拟音（走 NPC 通道不污染既定 playLog 断言）
                     const downVocal = this.pickVariant("npc:raider_down", [
-                        "assets/audio/npc/raider_down_1.wav",
-                        "assets/audio/npc/raider_down_2.wav",
+                        "assets/audio/npc/raider_down_1.ogg",
+                        "assets/audio/npc/raider_down_2.ogg",
                     ]);
                     if (Content.exist(downVocal)) {
                         this.playNpcCue("npc:raider_down", downVocal, 0.62, enemyPan, 120, "sfx");
@@ -1918,27 +1918,27 @@ export class AudioDirector {
             return;
         }
         if (name === "trialShot") {
-            this.playOnce(key, "sfx", "assets/audio/combat/shot.wav", 0.85, "trial:shot", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/shot.ogg", 0.85, "trial:shot", e.tick, e.seq);
             return;
         }
         if (name === "coverBlocked") {
             const ent = typeof e.data.entity === "string" ? e.data.entity : "";
-            let blockPath = "assets/audio/combat/cover_block.wav";
+            let blockPath = "assets/audio/combat/cover_block.ogg";
             if (ent.indexOf("盾") >= 0) {
-                blockPath = resolveExisting("assets/audio/combat/cover_block_shield.wav", blockPath);
+                blockPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", blockPath);
             } else if (ent.indexOf("木") >= 0 || ent.indexOf("柜") >= 0 || ent.indexOf("帘") >= 0 || ent.indexOf("板") >= 0) {
-                blockPath = resolveExisting("assets/audio/combat/cover_block_wood.wav", blockPath);
+                blockPath = resolveExisting("assets/audio/combat/cover_block_wood.ogg", blockPath);
             } else if (ent !== "") {
-                blockPath = resolveExisting("assets/audio/combat/cover_block_stone.wav", blockPath);
+                blockPath = resolveExisting("assets/audio/combat/cover_block_stone.ogg", blockPath);
             }
             const pan = this.panFromData(e);
             this.playOnce(key, "sfx", blockPath, 0.85, "cover:blocked", e.tick, e.seq, { pan });
-            if (typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.wav")) {
-                this.playOnce(key + ":eshot", "sfx", "assets/audio/combat/shot_enemy.wav", 0.56, "combat:shot_enemy", e.tick, e.seq, { pan });
+            if (typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.ogg")) {
+                this.playOnce(key + ":eshot", "sfx", "assets/audio/combat/shot_enemy.ogg", 0.56, "combat:shot_enemy", e.tick, e.seq, { pan });
                 // 敌铳子弹擦过掩体呼啸感
                 const whiz = this.pickVariant("combat:whiz", [
-                    "assets/audio/combat/bullet_whiz_1.wav",
-                    "assets/audio/combat/bullet_whiz_2.wav",
+                    "assets/audio/combat/bullet_whiz_1.ogg",
+                    "assets/audio/combat/bullet_whiz_2.ogg",
                 ]);
                 if (Content.exist(whiz)) {
                     this.playFoley("combat:whiz", whiz, 0.44, pan * 0.5, 160);
@@ -1948,31 +1948,31 @@ export class AudioDirector {
         }
         if (name === "actorHit") {
             const pan = this.panFromData(e);
-            this.playOnce(key, "sfx", "assets/audio/combat/actor_hit.wav", 0.9, "actor:hit", e.tick, e.seq, { pan: pan * 0.4 });
-            if (typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.wav")) {
-                this.playOnce(key + ":eshot", "sfx", "assets/audio/combat/shot_enemy.wav", 0.62, "combat:shot_enemy", e.tick, e.seq, { pan });
+            this.playOnce(key, "sfx", "assets/audio/combat/actor_hit.ogg", 0.9, "actor:hit", e.tick, e.seq, { pan: pan * 0.4 });
+            if (typeof e.data.enemyX === "number" && Content.exist("assets/audio/combat/shot_enemy.ogg")) {
+                this.playOnce(key + ":eshot", "sfx", "assets/audio/combat/shot_enemy.ogg", 0.62, "combat:shot_enemy", e.tick, e.seq, { pan });
             }
-            if (!p.childMode && Content.exist("assets/audio/npc/zhoushu_hurt.wav")) {
-                this.playNpcCue("npc:zhoushu_hurt", "assets/audio/npc/zhoushu_hurt.wav", 0.66, 0, 220, "voice");
+            if (!p.childMode && Content.exist("assets/audio/npc/zhoushu_hurt.ogg")) {
+                this.playNpcCue("npc:zhoushu_hurt", "assets/audio/npc/zhoushu_hurt.ogg", 0.66, 0, 220, "voice");
             }
             return;
         }
         if (name === "gateFailed") {
-            if (Content.exist("assets/audio/combat/campaign_failed.wav")) {
-                this.playOnce(key + ":fail", "sfx", "assets/audio/combat/campaign_failed.wav", 0.86, "combat:gate_failed", e.tick, e.seq);
+            if (Content.exist("assets/audio/combat/campaign_failed.ogg")) {
+                this.playOnce(key + ":fail", "sfx", "assets/audio/combat/campaign_failed.ogg", 0.86, "combat:gate_failed", e.tick, e.seq);
             }
             return;
         }
         if (name === "campaignFailed") {
-            this.playOnce(key, "sfx", resolveExisting("assets/audio/combat/campaign_failed.wav", "assets/audio/combat/actor_hit.wav"), 0.88, "combat:campaign_failed", e.tick, e.seq);
+            this.playOnce(key, "sfx", resolveExisting("assets/audio/combat/campaign_failed.ogg", "assets/audio/combat/actor_hit.ogg"), 0.88, "combat:campaign_failed", e.tick, e.seq);
             return;
         }
         if (name === "gateRestart") {
-            this.playOnce(key, "sfx", "assets/audio/combat/gate_winch_start.wav", 0.82, "gate:winch_restart", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/gate_winch_start.ogg", 0.82, "gate:winch_restart", e.tick, e.seq);
             return;
         }
         if (name === "bottleThrown") {
-            this.playOnce(key, "sfx", "assets/audio/foley/bottle_throw.wav", 0.78, "bottle:thrown", e.tick, e.seq, { pan: this.panForWorldX(p.player.x) });
+            this.playOnce(key, "sfx", "assets/audio/foley/bottle_throw.ogg", 0.78, "bottle:thrown", e.tick, e.seq, { pan: this.panForWorldX(p.player.x) });
             return;
         }
         if (name === "bottleLanded") {
@@ -1988,194 +1988,194 @@ export class AudioDirector {
                 }
             }
             const path = surface === "iron"
-                ? "assets/audio/child/bottle_iron.wav"
-                : (surface === "soft" ? "assets/audio/child/bottle_soft.wav" : "assets/audio/child/bottle_brick.wav");
+                ? "assets/audio/child/bottle_iron.ogg"
+                : (surface === "soft" ? "assets/audio/child/bottle_soft.ogg" : "assets/audio/child/bottle_brick.ogg");
             this.playOnce(key, "sfx", path, 0.9, "bottle:" + surface, e.tick, e.seq, { pan: this.panForWorldX(landX) });
             return;
         }
         if (name === "cartDocked") {
-            this.playOnce(key, "sfx", "assets/audio/child/cart_dock.wav", 0.88, "cart:docked", e.tick, e.seq, { pan: this.panFromData(e, p.cartAxle) });
+            this.playOnce(key, "sfx", "assets/audio/child/cart_dock.ogg", 0.88, "cart:docked", e.tick, e.seq, { pan: this.panFromData(e, p.cartAxle) });
             return;
         }
         if (name === "fearChanged") {
             const fear = typeof e.data.fear === "number" ? e.data.fear : 0;
             if (fear >= 3) {
-                this.playOnce(key, "sfx", "assets/audio/foley/fear_freeze.wav", 0.84, "escort:fear_freeze", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/foley/fear_freeze.ogg", 0.84, "escort:fear_freeze", e.tick, e.seq);
             } else if (e.data.exposed === true) {
-                this.playOnce(key, "sfx", "assets/audio/foley/fear_gasp.wav", 0.78, "escort:fear_gasp", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/foley/fear_gasp.ogg", 0.78, "escort:fear_gasp", e.tick, e.seq);
             }
             return;
         }
         if (name === "pickup") {
             const kind = typeof e.data.kind === "string" ? e.data.kind : "gear";
-            let pickPath = "assets/audio/interact/pickup_gear.wav";
+            let pickPath = "assets/audio/interact/pickup_gear.ogg";
             if (kind === "bell") {
-                pickPath = "assets/audio/interact/pickup_bell.wav";
+                pickPath = "assets/audio/interact/pickup_bell.ogg";
             } else if (kind === "wood" || kind === "scrap" || kind === "wedge") {
-                pickPath = "assets/audio/interact/pickup_wood.wav";
+                pickPath = "assets/audio/interact/pickup_wood.ogg";
             }
             this.playOnce(key, "sfx", pickPath, 0.80, "interact:pickup:" + kind, e.tick, e.seq, { pan: this.panFromData(e) });
             return;
         }
         if (name === "pickupRejected") {
-            this.playOnce(key, "sfx", "assets/audio/interact/pickup_rejected.wav", 0.68, "interact:pickup_rejected", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/interact/pickup_rejected.ogg", 0.68, "interact:pickup_rejected", e.tick, e.seq);
             return;
         }
         if (name === "craftStart") {
-            this.playOnce(key, "sfx", "assets/audio/interact/wedge_craft_loop.wav", 0.72, "craft:start", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/interact/wedge_craft_loop.ogg", 0.72, "craft:start", e.tick, e.seq);
             return;
         }
         if (name === "craftDone" || name === "benchCraft") {
             const recipeTag = typeof e.data.recipeId === "string"
                 ? (":" + e.data.recipeId)
                 : (typeof e.data.weapon === "string" ? (":" + e.data.weapon) : "");
-            this.playOnce(key, "sfx", "assets/audio/combat/craft_done.wav", 0.88, "craft:done" + recipeTag, e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/craft_done.ogg", 0.88, "craft:done" + recipeTag, e.tick, e.seq);
             return;
         }
         if (name === "benchOpen") {
-            this.playOnce(key, "sfx", "assets/audio/interact/bench_open.wav", 0.76, "bench:open", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/interact/bench_open.ogg", 0.76, "bench:open", e.tick, e.seq);
             return;
         }
         if (name === "benchClose") {
-            this.playOnce(key, "sfx", "assets/audio/interact/bench_close.wav", 0.70, "bench:close", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/interact/bench_close.ogg", 0.70, "bench:close", e.tick, e.seq);
             return;
         }
         if (name === "benchEquip") {
-            this.playOnce(key, "sfx", "assets/audio/interact/bench_equip.wav", 0.80, "bench:equip", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/interact/bench_equip.ogg", 0.80, "bench:equip", e.tick, e.seq);
             return;
         }
         if (name === "benchRejected") {
             const recipeTag = typeof e.data.recipeId === "string" ? (":" + e.data.recipeId) : "";
-            this.playOnce(key, "sfx", "assets/audio/combat/craft_insufficient.wav", 0.76, "craft:insufficient" + recipeTag, e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/craft_insufficient.ogg", 0.76, "craft:insufficient" + recipeTag, e.tick, e.seq);
             return;
         }
         if (name === "propBroken") {
             const phase = typeof e.data.phase === "string" ? e.data.phase : "broken";
-            const propPath = phase === "crack" ? "assets/audio/combat/prop_crack.wav" : "assets/audio/combat/prop_break.wav";
+            const propPath = phase === "crack" ? "assets/audio/combat/prop_crack.ogg" : "assets/audio/combat/prop_break.ogg";
             this.playOnce(key, "sfx", propPath, 0.84, "combat:prop_" + phase, e.tick, e.seq, { pan: this.panFromData(e) });
             return;
         }
         if (name === "interactUsed") {
             const kind = typeof e.data.kind === "string" ? e.data.kind : "";
             let path = "";
-            if (kind === "wedge") path = "assets/audio/interact/wedge_place.wav";
-            else if (kind === "ammo") path = "assets/audio/interact/ammo_quickload.wav";
-            else if (kind === "shield") path = "assets/audio/interact/shield_deploy.wav";
-            else if (kind === "pass") path = "assets/audio/interact/pass_signal.wav";
-            else if (kind === "open_board") path = "assets/audio/interact/window_board_drop.wav";
-            else if (kind === "lower_curtain") path = "assets/audio/interact/curtain_lower.wav";
-            else if (kind === "raise_latch") path = "assets/audio/interact/latch_raise.wav";
-            else if (kind === "bridge" || kind === "drop_bridge") path = resolveExisting("assets/audio/interact/window_board_drop.wav", "assets/audio/interact/latch_raise.wav");
+            if (kind === "wedge") path = "assets/audio/interact/wedge_place.ogg";
+            else if (kind === "ammo") path = "assets/audio/interact/ammo_quickload.ogg";
+            else if (kind === "shield") path = "assets/audio/interact/shield_deploy.ogg";
+            else if (kind === "pass") path = "assets/audio/interact/pass_signal.ogg";
+            else if (kind === "open_board") path = "assets/audio/interact/window_board_drop.ogg";
+            else if (kind === "lower_curtain") path = "assets/audio/interact/curtain_lower.ogg";
+            else if (kind === "raise_latch") path = "assets/audio/interact/latch_raise.ogg";
+            else if (kind === "bridge" || kind === "drop_bridge") path = resolveExisting("assets/audio/interact/window_board_drop.ogg", "assets/audio/interact/latch_raise.ogg");
             if (path !== "") {
                 this.playOnce(key, "sfx", path, 0.86, "interact:" + kind, e.tick, e.seq, { pan: this.panFromData(e) });
             }
             return;
         }
         if (name === "roomChange") {
-            this.playOnce(key, "sfx", "assets/audio/ui/chapter_banner.wav", 0.62, "ui:room_change", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/ui/chapter_banner.ogg", 0.62, "ui:room_change", e.tick, e.seq);
             return;
         }
         if (name === "objectiveDone" || name === "segmentDone") {
-            this.playOnce(key, "sfx", "assets/audio/ui/segment_clear.wav", 0.74, "ui:" + name, e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/ui/segment_clear.ogg", 0.74, "ui:" + name, e.tick, e.seq);
             return;
         }
         if (name === "handHeld") {
-            this.playOnce(key, "sfx", "assets/audio/gate/reunion_hold.wav", 0.9, "gate:hand_held", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/gate/reunion_hold.ogg", 0.9, "gate:hand_held", e.tick, e.seq);
             return;
         }
         if (name === "handRelease") {
-            this.playOnce(key, "sfx", "assets/audio/gate/reunion_release.wav", 0.7, "gate:hand_release", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/gate/reunion_release.ogg", 0.7, "gate:hand_release", e.tick, e.seq);
             return;
         }
         if (name === "carryStart") {
-            this.playOnce(key, "sfx", "assets/audio/combat/carry_start.wav", 0.82, "combat:carry_start", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/carry_start.ogg", 0.82, "combat:carry_start", e.tick, e.seq);
             return;
         }
         if (name === "reloadOpen") {
-            this.playOnce(key, "sfx", "assets/audio/combat/reload_open.wav", 0.8, "reload:open", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/reload_open.ogg", 0.8, "reload:open", e.tick, e.seq);
             return;
         }
         if (name === "reloadNode") {
             const nodeTag = typeof e.data.node === "number" ? ("" + e.data.node) : "0";
             const plen = typeof e.data.pathLength === "number" ? Math.max(1, Math.min(6, Math.floor(e.data.pathLength))) : 1;
-            const nodePath = resolveExisting("assets/audio/combat/reload_node_" + plen + ".wav", "assets/audio/combat/reload_node.wav");
+            const nodePath = resolveExisting("assets/audio/combat/reload_node_" + plen + ".ogg", "assets/audio/combat/reload_node.ogg");
             this.playOnce(key, "sfx", nodePath, 0.78, "reload:node:" + nodeTag, e.tick, e.seq);
             return;
         }
         if (name === "reloadInvalid") {
-            this.playOnce(key, "sfx", "assets/audio/combat/reload_invalid.wav", 0.72, "reload:invalid", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/reload_invalid.ogg", 0.72, "reload:invalid", e.tick, e.seq);
             return;
         }
         if (name === "reloadSolved") {
             const eff = typeof e.data.effect === "string" ? e.data.effect : "push";
-            this.playOnce(key, "sfx", "assets/audio/combat/reload_solved.wav", 0.9, "reload:solved:" + eff, e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/reload_solved.ogg", 0.9, "reload:solved:" + eff, e.tick, e.seq);
             return;
         }
         if (name === "reloadTimeout") {
-            this.playOnce(key, "sfx", "assets/audio/combat/reload_timeout.wav", 0.78, "reload:timeout", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/combat/reload_timeout.ogg", 0.78, "reload:timeout", e.tick, e.seq);
             return;
         }
         if (name === "reloadApplied") {
             const eff = typeof e.data.effect === "string" ? e.data.effect : "push";
             const fxPath = eff === "echo"
-                ? "assets/audio/combat/reload_fx_echo.wav"
-                : (eff === "light" ? "assets/audio/combat/reload_fx_light.wav" : "assets/audio/combat/reload_fx_push.wav");
+                ? "assets/audio/combat/reload_fx_echo.ogg"
+                : (eff === "light" ? "assets/audio/combat/reload_fx_light.ogg" : "assets/audio/combat/reload_fx_push.ogg");
             this.playOnce(key, "sfx", fxPath, 0.84, "reload:applied:" + eff, e.tick, e.seq, { pan: this.panFromData(e) });
             return;
         }
         if (name === "artifactFound") {
-            this.playOnce(key, "sfx", "assets/audio/museum/artifact_pickup.wav", 0.88, "museum:artifact_found", e.tick, e.seq);
+            this.playOnce(key, "sfx", "assets/audio/museum/artifact_pickup.ogg", 0.88, "museum:artifact_found", e.tick, e.seq);
             return;
         }
         if (name === "museumStep") {
             const step = typeof e.data.step === "string" ? e.data.step : "";
             const cnt = typeof e.data.count === "number" ? e.data.count : 1;
             if (step === "cabinet") {
-                this.playOnce(key, "sfx", "assets/audio/museum/weapon_holster.wav", 0.78, "museum:step:cabinet", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/museum/weapon_holster.ogg", 0.78, "museum:step:cabinet", e.tick, e.seq);
             } else if (step === "hall") {
-                this.playOnce(key, "sfx", "assets/audio/museum/child_steps_echo.wav", 0.76, "museum:step:hall", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/museum/child_steps_echo.ogg", 0.76, "museum:step:hall", e.tick, e.seq);
             } else if (step === "lamp") {
-                this.playOnce(key, "sfx", "assets/audio/museum/lamp_turn.wav", 0.82, "museum:step:lamp", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/museum/lamp_turn.ogg", 0.82, "museum:step:lamp", e.tick, e.seq);
             } else if (step === "knock") {
                 const knockPath = cnt >= 2
-                    ? "assets/audio/museum/knock_cabinet_second.wav"
-                    : "assets/audio/museum/knock_hall_first.wav";
+                    ? "assets/audio/museum/knock_cabinet_second.ogg"
+                    : "assets/audio/museum/knock_hall_first.ogg";
                 this.playOnce(key, "sfx", knockPath, 0.90, "museum:step:knock:" + cnt, e.tick, e.seq);
             }
             return;
         }
         if (name === "museumDone") {
-            this.playOnce(key, "voice", "assets/audio/museum/line_dawn.wav", 0.88, "museum:done", e.tick, e.seq);
+            this.playOnce(key, "voice", "assets/audio/museum/line_dawn.ogg", 0.88, "museum:done", e.tick, e.seq);
             return;
         }
         if (name === "storyBeat") {
             const beat = typeof e.data.beat === "string" ? e.data.beat : "";
             const pan = this.panFromData(e);
             if (beat === "red_cart") {
-                this.playOnce(key, "sfx", "assets/audio/child/cart_dock.wav", 0.84, "story:red_cart", e.tick, e.seq, { pan });
+                this.playOnce(key, "sfx", "assets/audio/child/cart_dock.ogg", 0.84, "story:red_cart", e.tick, e.seq, { pan });
             } else if (beat === "red_cart_memory") {
-                this.playOnce(key, "sfx", "assets/audio/child/sewing_memory.wav", 0.86, "story:red_cart_memory", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/child/sewing_memory.ogg", 0.86, "story:red_cart_memory", e.tick, e.seq);
             } else if (beat === "footstep_near") {
-                const pNear = resolveExisting("assets/audio/foley/step_scavenger_1.wav", "assets/audio/museum/hall_footstep.wav");
+                const pNear = resolveExisting("assets/audio/foley/step_scavenger_1.ogg", "assets/audio/museum/hall_footstep.ogg");
                 this.playOnce(key, "sfx", pNear, 0.76, "story:footstep_near", e.tick, e.seq, { pan });
             } else if (beat === "footstep_far") {
-                const pFar = resolveExisting("assets/audio/foley/step_scavenger_2.wav", "assets/audio/museum/hall_footstep.wav");
+                const pFar = resolveExisting("assets/audio/foley/step_scavenger_2.ogg", "assets/audio/museum/hall_footstep.ogg");
                 this.playOnce(key, "sfx", pFar, 0.36, "story:footstep_far", e.tick, e.seq, { pan });
             } else if (beat === "ditch" || beat === "path_burrow") {
-                this.playOnce(key, "sfx", "assets/audio/child/twig_snap.wav", 0.76, "story:" + beat, e.tick, e.seq, { pan });
+                this.playOnce(key, "sfx", "assets/audio/child/twig_snap.ogg", 0.76, "story:" + beat, e.tick, e.seq, { pan });
             } else if (beat === "path_ditch") {
-                this.playOnce(key, "sfx", "assets/audio/child/dog_step.wav", 0.78, "story:path_ditch", e.tick, e.seq, { pan });
+                this.playOnce(key, "sfx", "assets/audio/child/dog_step.ogg", 0.78, "story:path_ditch", e.tick, e.seq, { pan });
             } else if (beat === "water_lantern") {
-                this.playOnce(key, "sfx", "assets/audio/tower/lamp_move.wav", 0.74, "story:water_lantern", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/tower/lamp_move.ogg", 0.74, "story:water_lantern", e.tick, e.seq);
             } else if (beat === "tower_door") {
-                this.playOnce(key, "sfx", "assets/audio/tower/door_open.wav", 0.78, "story:tower_door", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/tower/door_open.ogg", 0.78, "story:tower_door", e.tick, e.seq);
             } else if (beat === "tower_threshold") {
-                const pStep = resolveExisting("assets/audio/foley/step_child_stone_1.wav", "assets/audio/museum/hall_footstep.wav");
+                const pStep = resolveExisting("assets/audio/foley/step_child_stone_1.ogg", "assets/audio/museum/hall_footstep.ogg");
                 this.playOnce(key, "sfx", pStep, 0.68, "story:tower_threshold", e.tick, e.seq);
             } else if (beat === "tower_handover") {
-                this.playOnce(key, "sfx", "assets/audio/tower/needle_case_place.wav", 0.86, "story:tower_handover", e.tick, e.seq);
+                this.playOnce(key, "sfx", "assets/audio/tower/needle_case_place.ogg", 0.86, "story:tower_handover", e.tick, e.seq);
             } else if (beat === "talent_picked") {
-                const pTal = resolveExisting("assets/audio/ui/talent_pick.wav", "assets/audio/combat/reload_solved.wav");
+                const pTal = resolveExisting("assets/audio/ui/talent_pick.ogg", "assets/audio/combat/reload_solved.ogg");
                 this.playOnce(key, "sfx", pTal, 0.82, "story:talent_picked", e.tick, e.seq);
             }
         }

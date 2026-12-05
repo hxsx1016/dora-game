@@ -2,7 +2,7 @@
 --
 -- 用法（引擎项目上下文）：dofile("tools/verify-audio.lua")
 -- 覆盖范围：
--- 1. 16 首原创 BGM (.ogg) 与 8 条新增场景环境 (.ogg) 及全部新增拟音/UI (.wav) 离线存在且可被 SoLoud 解码加载；
+-- 1. 16 首原创 BGM (.ogg) 与 8 条新增场景环境 (.ogg) 及全部新增拟音/UI (.ogg) 离线存在且可被 SoLoud 解码加载；
 -- 2. SoundscapeDirector 全流程状态机切换（splash -> title -> prologue -> street s1/s2/s3 无缝续播 ->
 --    checkpoint c1/c2 -> gate-hold 绞盘 -> gate-count 第18-20声让白 -> gatepath 重逢 ->
 --    escort1/3工台/4 -> outside/village -> forest 潜行/溪湾自动切曲 -> tower F03/M03 双结局分岔 -> museum）；
@@ -130,9 +130,9 @@ do
 	check("1.2 8条新增环境(.ogg)存在且SoLoud可加载", ambOk == 8, "ok=" .. ambOk .. "/8")
 
 	local uiFiles = {
-		"menu_hover.wav", "menu_confirm.wav", "menu_back.wav", "game_start.wav",
-		"pause_open.wav", "pause_close.wav", "chapter_banner.wav",
-		"talent_appear.wav", "talent_pick.wav", "segment_clear.wav", "setting_toggle.wav",
+		"menu_hover.ogg", "menu_confirm.ogg", "menu_back.ogg", "game_start.ogg",
+		"pause_open.ogg", "pause_close.ogg", "chapter_banner.ogg",
+		"talent_appear.ogg", "talent_pick.ogg", "segment_clear.ogg", "setting_toggle.ogg",
 	}
 	local uiOk = 0
 	for _, f in ipairs(uiFiles) do
@@ -141,16 +141,16 @@ do
 	check("1.3 11条宋明水墨UI音效全部就绪", uiOk == 11, "ok=" .. uiOk .. "/11")
 
 	local extraAssets = {
-		"voice_cue/zhoushu_1.wav", "voice_cue/xiaoman_1.wav", "voice_cue/xiaoman_urgent_1.wav",
-		"voice_cue/raider_1.wav", "voice_cue/scavenger_1.wav", "voice_cue/guard_1.wav",
-		"voice_cue/father_1.wav", "voice_cue/mother_1.wav", "voice_cue/narrator_1.wav",
-		"npc/raider_spot_1.wav", "npc/raider_down_1.wav", "npc/zhoushu_hurt.wav",
-		"npc/xiaoman_calm_sigh.wav", "npc/scavenger_alert.wav", "npc/scavenger_search.wav",
-		"npc/scavenger_shout.wav", "npc/mother_brace.wav", "npc/guard_step.wav",
-		"npc/tower_pour_bowl.wav", "npc/tower_window_open.wav",
-		"discover/opt_pinwheel.wav", "discover/opt_shadowdisc.wav", "discover/opt_shell_chime.wav",
-		"discover/opt_needlebox.wav", "discover/opt_hollow_leaves.wav", "discover/opt_lantern_steady.wav",
-		"child/dog_sniff_loop.wav", "combat/bullet_whiz_1.wav", "combat/bullet_whiz_2.wav",
+		"voice_cue/zhoushu_1.ogg", "voice_cue/xiaoman_1.ogg", "voice_cue/xiaoman_urgent_1.ogg",
+		"voice_cue/raider_1.ogg", "voice_cue/scavenger_1.ogg", "voice_cue/guard_1.ogg",
+		"voice_cue/father_1.ogg", "voice_cue/mother_1.ogg", "voice_cue/narrator_1.ogg",
+		"npc/raider_spot_1.ogg", "npc/raider_down_1.ogg", "npc/zhoushu_hurt.ogg",
+		"npc/xiaoman_calm_sigh.ogg", "npc/scavenger_alert.ogg", "npc/scavenger_search.ogg",
+		"npc/scavenger_shout.ogg", "npc/mother_brace.ogg", "npc/guard_step.ogg",
+		"npc/tower_pour_bowl.ogg", "npc/tower_window_open.ogg",
+		"discover/opt_pinwheel.ogg", "discover/opt_shadowdisc.ogg", "discover/opt_shell_chime.ogg",
+		"discover/opt_needlebox.ogg", "discover/opt_hollow_leaves.ogg", "discover/opt_lantern_steady.ogg",
+		"child/dog_sniff_loop.ogg", "combat/bullet_whiz_1.ogg", "combat/bullet_whiz_2.ogg",
 	}
 	local exOk = 0
 	for _, f in ipairs(extraAssets) do
@@ -350,37 +350,37 @@ do
 	fe.audio:ingestEvents({ roomSessionId = 9001, checkpoint = 0, rawEvents = { { seq = 29, tick = 38, name = "shotResolved", data = { hit = false } } } }, p)
 
 	local expectedPaths = {
-		"combat/shot.wav",
-		"combat/enemy_down.wav",
-		"combat/shot_enemy.wav",
-		"combat/shot_lantern_gun.wav",
-		"combat/shot_echo_gun.wav",
-		"combat/shot_time_shuttler.wav",
-		"combat/cover_block_wood.wav",
-		"combat/cover_block_stone.wav",
-		"combat/cover_block_shield.wav",
-		"combat/prop_crack.wav",
-		"combat/prop_break.wav",
-		"interact/pickup_bell.wav",
-		"interact/pickup_wood.wav",
-		"interact/pickup_rejected.wav",
-		"interact/window_board_drop.wav",
-		"interact/curtain_lower.wav",
-		"interact/latch_raise.wav",
-		"interact/shield_deploy.wav",
-		"interact/wedge_place.wav",
-		"interact/ammo_quickload.wav",
-		"interact/pass_signal.wav",
-		"foley/bottle_throw.wav",
-		"foley/fear_gasp.wav",
-		"foley/fear_freeze.wav",
-		"combat/reload_node_4.wav",
-		"combat/reload_fx_echo.wav",
-		"interact/bench_open.wav",
-		"interact/bench_equip.wav",
-		"interact/bench_close.wav",
-		"combat/campaign_failed.wav",
-		"ui/segment_clear.wav",
+		"combat/shot.ogg",
+		"combat/enemy_down.ogg",
+		"combat/shot_enemy.ogg",
+		"combat/shot_lantern_gun.ogg",
+		"combat/shot_echo_gun.ogg",
+		"combat/shot_time_shuttler.ogg",
+		"combat/cover_block_wood.ogg",
+		"combat/cover_block_stone.ogg",
+		"combat/cover_block_shield.ogg",
+		"combat/prop_crack.ogg",
+		"combat/prop_break.ogg",
+		"interact/pickup_bell.ogg",
+		"interact/pickup_wood.ogg",
+		"interact/pickup_rejected.ogg",
+		"interact/window_board_drop.ogg",
+		"interact/curtain_lower.ogg",
+		"interact/latch_raise.ogg",
+		"interact/shield_deploy.ogg",
+		"interact/wedge_place.ogg",
+		"interact/ammo_quickload.ogg",
+		"interact/pass_signal.ogg",
+		"foley/bottle_throw.ogg",
+		"foley/fear_gasp.ogg",
+		"foley/fear_freeze.ogg",
+		"combat/reload_node_4.ogg",
+		"combat/reload_fx_echo.ogg",
+		"interact/bench_open.ogg",
+		"interact/bench_equip.ogg",
+		"interact/bench_close.ogg",
+		"combat/campaign_failed.ogg",
+		"ui/segment_clear.ogg",
 	}
 	local hitAll, backendAll = 0, 0
 	for _, sub in ipairs(expectedPaths) do
@@ -408,8 +408,8 @@ do
 	pEsc.paused = true
 	fe:renderPlay(DT, pEsc, inp, 1280, 720)
 	local logBeforePause = #fe.audio:getPlayLog()
-	fe.audio:playUi("ui:test_hover", "assets/audio/ui/menu_hover.wav", 0.5, 0)
-	fe.audio:playUi("ui:test_confirm", "assets/audio/ui/menu_confirm.wav", 0.7, 0)
+	fe.audio:playUi("ui:test_hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0)
+	fe.audio:playUi("ui:test_confirm", "assets/audio/ui/menu_confirm.ogg", 0.7, 0)
 	local logAfterPause = #fe.audio:getPlayLog()
 	check("5.2 暂停态 UI 交互音不污染局内 playLog",
 		logAfterPause == logBeforePause,
@@ -428,8 +428,8 @@ do
 	-- 6.1 标题页按按键（hover/confirm/start）与 stopRoomTransient 绝不中断 BGM 与 UI 音效！
 	fe.screen = "title"
 	fe:renderMenu(DT, inp, 1280, 720)
-	fe.audio:playUi("ui:v2_hover", "assets/audio/ui/menu_hover.wav", 0.5, 0)
-	fe.audio:playUi("ui:v2_start", "assets/audio/ui/game_start.wav", 0.85, 0)
+	fe.audio:playUi("ui:v2_hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0)
+	fe.audio:playUi("ui:v2_start", "assets/audio/ui/game_start.ogg", 0.85, 0)
 	local bgmAliveBefore = fe.audio:isBgmPlaying()
 	fe.audio:stopRoomTransient()
 	local bgmAliveAfter = fe.audio:isBgmPlaying()
@@ -519,8 +519,8 @@ do
 	local vc4 = fe.audio:playDialogueCue("scavenger", 480, false)
 	local vc5 = fe.audio:playDialogueCue("guard", 500, false)
 	local vc6 = fe.audio:playDialogueCue("", nil, false)
-	local discOk = fe.audio:playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, 0)
-	local npcOk = fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.wav", 0.5, 0)
+	local discOk = fe.audio:playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.ogg", 0.86, 0)
+	local npcOk = fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.ogg", 0.5, 0)
 	local logAfterNpc = #fe.audio:getPlayLog()
 	check("6.6 角色声纹/可选发现/NPC演出音零污染 playLog",
 		vc1 and vc2 and vc3 and vc4 and vc5 and vc6 and discOk and npcOk and logAfterNpc == logBeforeNpc,

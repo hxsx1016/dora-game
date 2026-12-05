@@ -231,6 +231,58 @@ function loadAndVerifyRuntime(runtimeDir) {
     return { files, runtimeIndex };
 }
 
+/**
+ * 裁剪 Web Player 运行时自带的引擎默认字体（/builtin/Font/*，约 16.6 MiB）。
+ *
+ * 游戏全部文字使用 assets/font 下自有字库（Windows 便携包同样物理删除引擎 Font/），
+ * 该字体只作引擎兜底，占用 dora-player-runtime.data 的 96%。这里在运行时清单校验通过后、
+ * 重新分包前移除对应字节段，并同步重写 loadPackage 的文件偏移表与包尺寸。
+ * 返回释放的原始字节数；如运行时格式变化则直接报错，避免静默产出坏包。
+ */
+function trimRuntimeBuiltinFonts(runtimeFiles) {
+    const dataName = "dora-player-runtime.data";
+    const runtimeName = "dora-player-runtime.js";
+    const data = runtimeFiles[dataName];
+    const runtimeText = dec(runtimeFiles[runtimeName]);
+    const match = runtimeText.match(/loadPackage\(\{files:\[(.*?)\],remote_package_size:(\d+)\}\)/s);
+    if (!match) {
+        throw new Error("dora-player-runtime.js 缺少可识别的 loadPackage 文件表，无法裁剪内置字体");
+    }
+    const items = [...match[1].matchAll(/\{filename:"([^"]+)",start:(\d+),end:(\d+)\}/g)].map((m) => ({
+        filename: m[1],
+        start: Number(m[2]),
+        end: Number(m[3]),
+    }));
+    const kept = items.filter((item) => !item.filename.startsWith("/builtin/Font/"));
+    const removed = items.filter((item) => item.filename.startsWith("/builtin/Font/"));
+    if (removed.length === 0 || kept.length === 0) {
+        throw new Error("Web Player 运行时内置字体结构与预期不符，拒绝裁剪");
+    }
+    if (data.length !== Number(match[2])) {
+        throw new Error(`dora-player-runtime.data 尺寸与清单不一致: ${data.length} != ${match[2]}`);
+    }
+    const removedBytes = removed.reduce((sum, item) => sum + (item.end - item.start), 0);
+    const rebuilt = new Uint8Array(data.length - removedBytes);
+    const newItems = [];
+    let cursor = 0;
+    for (const item of kept) {
+        const chunk = data.subarray(item.start, item.end);
+        rebuilt.set(chunk, cursor);
+        newItems.push({ filename: item.filename, start: cursor, end: cursor + chunk.length });
+        cursor += chunk.length;
+    }
+    const newBody = newItems
+        .map((item) => `{filename:${JSON.stringify(item.filename)},start:${item.start},end:${item.end}}`)
+        .join(",");
+    const newRuntime =
+        runtimeText.slice(0, match.index) +
+        `loadPackage({files:[${newBody}],remote_package_size:${rebuilt.length}})` +
+        runtimeText.slice(match.index + match[0].length);
+    runtimeFiles[dataName] = rebuilt;
+    runtimeFiles[runtimeName] = enc(newRuntime);
+    return removedBytes;
+}
+
 function loadWebBrandIcons() {
     const iconDir = path.join(PROJECT, "art-source", "brand", "icons", "web");
     const icons = {};
@@ -339,6 +391,7 @@ function collectGameFiles() {
                 walkAssets(abs, rel);
             } else if (ent.isFile()) {
                 if (ent.name.toLowerCase().endsWith(".md")) continue;
+                if (rel === "assets/xiaoman3d/manifest.json") continue;
                 out[rel] = new Uint8Array(fs.readFileSync(abs));
             }
         }
@@ -915,11 +968,18 @@ const HTML_LOADER_FN = `async function(config) {
         (async () => {
           const raw = atob(encoded);
           if (raw.length !== record.size) throw new Error('HTML asset size mismatch: ' + name);
-          const bytes = new Uint8Array(raw.length);
+          let bytes = new Uint8Array(raw.length);
           for (let index = 0; index < raw.length; index++) bytes[index] = raw.charCodeAt(index);
           if (await checksum(bytes) !== record.sha256) throw new Error('HTML asset checksum mismatch: ' + name);
+          if (record.gzip) {
+            if (typeof DecompressionStream !== 'function') {
+              throw new Error('当前浏览器不支持 DecompressionStream，请升级浏览器后重试');
+            }
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+          }
           if (failure) return;
-          loaded += bytes.length;
+          loaded += record.size;
           window.doraSetProgress(0.5 * loaded / total, '正在载入水墨资源…');
           resolve(bytes);
         })().catch(reject).finally(finish);
@@ -1143,15 +1203,22 @@ function convertToHtmlPackage(serverFiles, runtimeIndex, manifest, version, comm
 
     for (let idx = 0; idx < wrappedSpecs.length; idx++) {
         const { key, srcKey } = wrappedSpecs[idx];
-        const data = out[srcKey];
+        let data = out[srcKey];
         if (!data) {
             throw new Error(`离线 HTML 封装缺少资源: ${srcKey}`);
+        }
+        // 引擎 wasm 体积大且可无损 gzip；离线包内先压缩再 base64，减少约 1/4 分片体积。
+        // 其他资源已是压缩格式（ogg/png/glb）或体积极小，不重复压缩。
+        const useGzip = key === "dora-player-runtime.wasm";
+        if (useGzip) {
+            data = zlib.gzipSync(data, { level: 9 });
         }
         const scriptRel = `${RUNTIME_DIR}/html-assets/${idx}.js`;
         records[key] = {
             script: scriptRel,
             size: data.length,
             sha256: sha256(data),
+            ...(useGzip ? { gzip: true } : {}),
         };
         const b64 = Buffer.from(data).toString("base64");
         out[scriptRel] = enc(`DoraHtmlPackage.deliver(${JSON.stringify(key)},"${b64}");\n`);
@@ -1207,6 +1274,8 @@ function main() {
     const opts = parseArgs(process.argv.slice(2));
     const runtimeDir = resolveRuntimeDir(opts.runtimeDir);
     const { files: runtimeFiles, runtimeIndex } = loadAndVerifyRuntime(runtimeDir);
+    const trimmedBuiltinBytes = trimRuntimeBuiltinFonts(runtimeFiles);
+    console.log(`[export-web] 裁剪 Web Player 内置引擎字体: ${formatMB(trimmedBuiltinBytes)}`);
     const brandIcons = loadWebBrandIcons();
     const packReadme = loadWebPackReadme();
     const gameFiles = collectGameFiles();

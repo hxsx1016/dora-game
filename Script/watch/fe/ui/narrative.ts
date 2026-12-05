@@ -724,7 +724,7 @@ export class NarrativeRenderer {
                 // 可选发现 01：巷壁纸风车（递物后折返巷口左侧按 E，零阻塞）
                 if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
                     if (this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"], true)) {
-                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.wav", 0.82, audio.panForWorldX(px));
+                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.ogg", 0.82, audio.panForWorldX(px));
                     }
                 }
             }
@@ -764,13 +764,13 @@ export class NarrativeRenderer {
             // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
             if (boardOpen && interactPressed && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true)) {
-                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             // 可选发现 04：布行后织房旧针线匣（此前仅定义未接线，现补齐触发）
             if (interactPressed && px >= ox + 1280 && px <= ox + 1440 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_needlebox", ["OPT_NEEDLEBOX"], true)) {
-                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.ogg", 0.84, audio.panForWorldX(px));
                 }
             }
             this.lastS2BoardOpen = boardOpen;
@@ -913,7 +913,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 830 && px <= ox + 950 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shell", ["OPT_SHELL"], true)) {
-                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.ogg", 0.86, audio.panForWorldX(px));
                 }
             }
             return;
@@ -950,7 +950,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 300 && px <= ox + 400 && p.player.crouch) {
                 if (this.triggerOnce("opt_hollow", ["OPT_HOLLOW"], true)) {
-                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             return;
@@ -960,7 +960,7 @@ export class NarrativeRenderer {
             // 可选发现 06：门廊扶正风灯（叩门前于门廊外侧按 E，不抢占 doorX=445±50 叩门热区）
             if (p.phase === "tower-wait" && interactPressed && px >= ox + 300 && px <= ox + 385) {
                 if (this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true)) {
-                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.ogg", 0.84, audio.panForWorldX(px));
                 }
             } else if (p.phase === "tower-enter") {
                 // 门开探身望向门外，立即接应门问话 D14–D15，不提前问姓名

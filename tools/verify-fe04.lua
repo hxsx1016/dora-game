@@ -2,7 +2,7 @@
 --
 -- 用法（引擎项目上下文）：dofile("tools/verify-fe04.lua")
 -- 覆盖范围：
--- 1. 全部 14 份 assets/audio/child/*.wav 离线可读
+-- 1. 全部 14 份 assets/audio/child/*.ogg 离线可读
 -- 2. visualMode === "lowpoly" 严格隔离（undecided / soldier 像素线绝不激活，child 四房完整接管）
 -- 3. 四房关键走面/车柄/投瓶落点/暗渠/塔门 wz = 0 跨分辨率（1280×720、1920×1080）与 screenToWorld 0.00 px 误差
 -- 4. outside 城外栈台：左端红布绝不随小满转向翻面；首次握车柄 0.54s 缝布回忆触发一次且不断档持续拉车输入；暂停冻结
@@ -112,9 +112,9 @@ print("==== FE-04 自动化验收开始 ====")
 -- ---------------------------------------------------------------- 1. 全部 14 份分轨 WAV 资产存在检查
 do
 	local required = {
-		"cart_wheel_loop.wav", "cart_dock.wav", "sewing_memory.wav",
-		"bottle_brick.wav", "bottle_iron.wav", "bottle_iron_ring.wav", "bottle_soft.wav",
-		"twig_snap.wav", "dog_step.wav", "dog_alert.wav", "creek_loop.ogg",
+		"cart_wheel_loop.ogg", "cart_dock.ogg", "sewing_memory.ogg",
+		"bottle_brick.ogg", "bottle_iron.ogg", "bottle_iron_ring.ogg", "bottle_soft.ogg",
+		"twig_snap.ogg", "dog_step.ogg", "dog_alert.ogg", "creek_loop.ogg",
 		"wind_outside_loop.ogg", "village_night_loop.ogg", "forest_wind_loop.ogg",
 	}
 	local missing = 0

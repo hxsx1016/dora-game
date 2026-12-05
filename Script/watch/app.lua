@@ -1121,7 +1121,7 @@ function tickFrontend(frameDt) -- 1361
 			fe.contract:submitIntent(p, {kind = "reloadUseAmmo"}) -- 1457
 		elseif zoneTap == "ledger:close" and fe.roguelikeUi:isLedgerOpen() then -- 1458
 			fe.roguelikeUi:closeLedger() -- 1459
-			fe.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08) -- 1460
+			fe.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 1460
 		elseif zoneTap == "craft:close" and p.craftBench.active then -- 1461
 			fe.contract:submitIntent(p, {kind = "craftClose"}) -- 1462
 		elseif zoneTap == "craft:confirm" and p.craftBench.active then -- 1463
@@ -1252,7 +1252,7 @@ function tickFrontend(frameDt) -- 1361
 		p:cancelBottleAim(input) -- 1588
 		saveCurrentSession() -- 1589
 		fe.menus:openPause() -- 1590
-		fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08) -- 1591
+		fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 1591
 		input:clearTransient(true) -- 1592
 		input:consumeEdges() -- 1593
 	end -- 1593
@@ -1574,7 +1574,7 @@ local function handleWindowClose(nativeCount) -- 251
 			play:cancelBottleAim(input) -- 279
 			local saved = saveCurrentSession() -- 280
 			fe.menus:openPause() -- 281
-			fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08) -- 282
+			fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 282
 			if input ~= nil then -- 283
 				input:clearTransient(true) -- 283
 			end -- 283
@@ -1586,7 +1586,7 @@ local function handleWindowClose(nativeCount) -- 251
 			return -- 286
 		end -- 286
 		fe.menus:focusQuit("play") -- 288
-		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.5, 0.045) -- 289
+		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 289
 		fe:showToast( -- 290
 			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 290
 			2.6 -- 290
@@ -1595,7 +1595,7 @@ local function handleWindowClose(nativeCount) -- 251
 	end -- 291
 	if fe.screen == "title" then -- 293
 		fe.menus:focusQuit("title") -- 294
-		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.5, 0.045) -- 295
+		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 295
 		fe:showToast( -- 296
 			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 296
 			2.6 -- 296
@@ -1604,7 +1604,7 @@ local function handleWindowClose(nativeCount) -- 251
 	end -- 297
 	fe.screen = "title" -- 299
 	fe.menus:focusQuit("title") -- 300
-	fe.audio:playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05) -- 301
+	fe.audio:playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05) -- 301
 	fe:showToast( -- 302
 		("已返回标题 · 点击「退出游戏」或再连点关闭 " .. tostring(remain)) .. " 次强制退出", -- 302
 		2.6 -- 302

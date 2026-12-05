@@ -232,6 +232,14 @@ if [ "$PROFILE" = "android" ]; then
         Script/watch/targets/handheld
         Script/watch/targets/web
     )
+    FORBIDDEN_ENGINE=(
+        assets/Font
+        assets/Image
+        assets/Script/Lib/Dora
+        assets/Script/Lib/Agent
+        assets/Script/Lib/UI
+        assets/assets/xiaoman3d/manifest.json
+    )
 else
     FORBIDDEN_LUA=(
         Script/watch/testdrive.lua
@@ -249,11 +257,17 @@ for bad in "${FORBIDDEN_LUA[@]}"; do
         exit 1
     fi
 done
+for bad in "${FORBIDDEN_ENGINE[@]}"; do
+    if [ -e "$STAGE/$bad" ]; then
+        echo "打包自检失败（profile=${PROFILE}）：发现不应包含的冗余引擎资源 $bad" >&2
+        exit 1
+    fi
+done
 
 echo "== 2b/5 校验打包脚本依赖图与启动无环约束"
 python3 "$ROOT/tools/verify-android-boot.py" --assets-dir "$STAGE/assets" --profile "$PROFILE"
 
-rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' "$ROOT/assets/" "$STAGE/assets/assets/"
+rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' "$ROOT/assets/" "$STAGE/assets/assets/"
 {
     printf '%s\n' "$VERSION"
     printf 'platform=Android\n'

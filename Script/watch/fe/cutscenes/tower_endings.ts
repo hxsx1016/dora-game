@@ -105,21 +105,21 @@ export const TOWER_ENDING_TIMINGS: TowerEndingTimings = {
 const TOWER_AUDIO_ROOT = "assets/audio/tower/";
 
 export const TOWER_AUDIO_FILES = {
-    knock1: TOWER_AUDIO_ROOT + "door_knock_1.wav",
-    knock2: TOWER_AUDIO_ROOT + "door_knock_2.wav",
-    reply1: TOWER_AUDIO_ROOT + "door_reply_1.wav",
-    reply2: TOWER_AUDIO_ROOT + "door_reply_2.wav",
-    doorOpen: TOWER_AUDIO_ROOT + "door_open.wav",
-    bookOpen: TOWER_AUDIO_ROOT + "book_open.wav",
-    brush1: TOWER_AUDIO_ROOT + "brush_write_1.wav",
-    brush2: TOWER_AUDIO_ROOT + "brush_write_2.wav",
-    lampMove: TOWER_AUDIO_ROOT + "lamp_move.wav",
-    needlePlace: TOWER_AUDIO_ROOT + "needle_case_place.wav",
-    bowlSet: TOWER_AUDIO_ROOT + "bowl_set.wav",
+    knock1: TOWER_AUDIO_ROOT + "door_knock_1.ogg",
+    knock2: TOWER_AUDIO_ROOT + "door_knock_2.ogg",
+    reply1: TOWER_AUDIO_ROOT + "door_reply_1.ogg",
+    reply2: TOWER_AUDIO_ROOT + "door_reply_2.ogg",
+    doorOpen: TOWER_AUDIO_ROOT + "door_open.ogg",
+    bookOpen: TOWER_AUDIO_ROOT + "book_open.ogg",
+    brush1: TOWER_AUDIO_ROOT + "brush_write_1.ogg",
+    brush2: TOWER_AUDIO_ROOT + "brush_write_2.ogg",
+    lampMove: TOWER_AUDIO_ROOT + "lamp_move.ogg",
+    needlePlace: TOWER_AUDIO_ROOT + "needle_case_place.ogg",
+    bowlSet: TOWER_AUDIO_ROOT + "bowl_set.ogg",
     windCold: TOWER_AUDIO_ROOT + "tower_wind_cold.ogg",
     roomWarm: TOWER_AUDIO_ROOT + "tower_room_warm.ogg",
-    lineXiaomanLamp: TOWER_AUDIO_ROOT + "line_xiaoman_lamp.wav",
-    lineZhoushuName: TOWER_AUDIO_ROOT + "line_zhoushu_name.wav",
+    lineXiaomanLamp: TOWER_AUDIO_ROOT + "line_xiaoman_lamp.ogg",
+    lineZhoushuName: TOWER_AUDIO_ROOT + "line_zhoushu_name.ogg",
 };
 
 /**
@@ -967,7 +967,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             }
             if (t >= 0.50 && !this.npcCuesPlayed["guard_step"]) {
                 this.npcCuesPlayed["guard_step"] = true;
-                audio.playNpcCue("tower:guard_step", "assets/audio/npc/guard_step.wav", 0.64, 0.14, 500, "sfx");
+                audio.playNpcCue("tower:guard_step", "assets/audio/npc/guard_step.ogg", 0.64, 0.14, 500, "sfx");
             }
             if (t >= TOWER_ENDING_TIMINGS.reply2Sec) {
                 this.playTowerOnce(audio, "reply2", "sfx", TOWER_AUDIO_FILES.reply2, 0.80, "tower:reply:2", tick);
@@ -985,7 +985,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
         if (t >= 4.05 && !this.npcCuesPlayed["pour_bowl"]) {
             this.npcCuesPlayed["pour_bowl"] = true;
-            audio.playNpcCue("tower:pour_bowl", "assets/audio/npc/tower_pour_bowl.wav", 0.58, 0.24, 500, "sfx");
+            audio.playNpcCue("tower:pour_bowl", "assets/audio/npc/tower_pour_bowl.ogg", 0.58, 0.24, 500, "sfx");
         }
 
         if (route === "child") {
@@ -997,7 +997,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             }
             if (t >= 5.05 && !this.npcCuesPlayed["window_open"]) {
                 this.npcCuesPlayed["window_open"] = true;
-                audio.playNpcCue("tower:window_open", "assets/audio/npc/tower_window_open.wav", 0.62, -0.32, 500, "sfx");
+                audio.playNpcCue("tower:window_open", "assets/audio/npc/tower_window_open.ogg", 0.62, -0.32, 500, "sfx");
             }
             if (t >= 5.20) {
                 this.playTowerOnce(audio, "f03_lamp", "sfx", TOWER_AUDIO_FILES.lampMove, 0.82, "tower:f03:lamp_move", tick);

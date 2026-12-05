@@ -391,7 +391,7 @@ jobs:
             "runtime\assets\art\brand\game_logo_h.png",
             "runtime\assets\art\brand\team_logo_dark.png",
             "runtime\assets\art\brand\app_icon.png",
-            "runtime\assets\audio\combat\shot.wav"
+            "runtime\assets\audio\combat\shot.ogg"
           )) {
             $p = Join-Path $root $req
             if (-not (Test-Path $p)) { throw "Missing required entry in Windows pack: $req" }
@@ -410,6 +410,7 @@ jobs:
             "runtime\Audio",
             "runtime\Font",
             "runtime\Image",
+            "runtime\assets\xiaoman3d\manifest.json",
             "runtime\Script\Dev",
             "runtime\Script\Tools",
             "runtime\Script\Lib\Agent",

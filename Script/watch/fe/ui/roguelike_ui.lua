@@ -534,7 +534,7 @@ function RoguelikeUiPlugin.prototype.update(self, ctx) -- 510
 				ci = ci + 1 -- 631
 			end -- 631
 		end -- 631
-		ctx.audio:playUi("ui:talent_appear", "assets/audio/ui/talent_appear.wav", 0.68, 0.25) -- 634
+		ctx.audio:playUi("ui:talent_appear", "assets/audio/ui/talent_appear.ogg", 0.68, 0.25) -- 634
 	end -- 634
 	if self.sealAnim ~= nil then -- 638
 		local ____self_sealAnim_2, ____elapsed_3 = self.sealAnim, "elapsed" -- 639
@@ -662,7 +662,7 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 		local nextCompact = self.drawerState == "expanded" -- 766
 		self:setCompact(nextCompact) -- 767
 		ctx.p.talentModalActive = not nextCompact -- 768
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045) -- 769
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 769
 		return -- 770
 	end -- 770
 	if vPressed and rg.active and not modalBlocking then -- 774
@@ -672,13 +672,13 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 	if self.ledgerOpen then -- 779
 		if modalBlocking or escPressed or backPressed then -- 780
 			self.ledgerOpen = false -- 781
-			ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08) -- 782
+			ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 782
 			return -- 783
 		end -- 783
 		if leftClick and inside then -- 785
 			if self.ledgerCloseBox:containsPoint(ptr) or not self.ledgerPanelBox:containsPoint(ptr) then -- 786
 				self.ledgerOpen = false -- 787
-				ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08) -- 788
+				ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 788
 			end -- 788
 		end -- 788
 		return -- 791
@@ -691,7 +691,7 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 		local nextCompact = self.drawerState == "expanded" -- 804
 		self:setCompact(nextCompact) -- 805
 		ctx.p.talentModalActive = not nextCompact -- 806
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045) -- 807
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 807
 		return -- 808
 	end -- 808
 	if #rg.offers > 0 and not modalBlocking and self.sealAnim == nil then -- 812
@@ -700,7 +700,7 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 			local clamped = clamp(hudSel, 0, #rg.offers - 1) -- 815
 			if clamped ~= self.focusedSlot then -- 816
 				self.focusedSlot = clamped -- 817
-				ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045) -- 818
+				ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 818
 			end -- 818
 			self.hoverSlot = -1 -- 820
 		elseif not touchMode and inside then -- 821
@@ -730,7 +730,7 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 					if self.setHudSelected ~= nil then -- 835
 						self.setHudSelected(hit) -- 836
 					end -- 836
-					ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.wav", 0.44, 0.045) -- 838
+					ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 838
 				end -- 838
 			end -- 838
 		else -- 838
@@ -743,11 +743,11 @@ end -- 739
 function RoguelikeUiPlugin.prototype.toggleLedgerWithSound(self, ctx) -- 849
 	if self.ledgerOpen then -- 850
 		self.ledgerOpen = false -- 851
-		ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08) -- 852
+		ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 852
 	else -- 852
 		self.ledgerOpen = true -- 854
 		self.ledgerAnimT = 0 -- 855
-		ctx.audio:playUi("ui:ledger_open", "assets/audio/ui/pause_open.wav", 0.56, 0.08) -- 856
+		ctx.audio:playUi("ui:ledger_open", "assets/audio/ui/pause_open.ogg", 0.56, 0.08) -- 856
 	end -- 856
 end -- 849
 function RoguelikeUiPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _worldArt, ctx) -- 862
@@ -2689,7 +2689,7 @@ function RoguelikeUiPlugin.prototype.drawDeathRecapOverlay(self, uiDraw, uiInkDr
 				local hovered = dInside and box:containsPoint(dPtr) -- 1897
 				if hovered and moved and self.deathSelected ~= i then -- 1898
 					self.deathSelected = i -- 1899
-					ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.44, 0.045) -- 1900
+					ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 1900
 				end -- 1900
 				local active = i == self.deathSelected or hovered -- 1902
 				local color = active and PALETTE.amberCore or PALETTE.silkLine -- 1903

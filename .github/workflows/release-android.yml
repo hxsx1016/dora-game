@@ -360,7 +360,7 @@ jobs:
                   "assets/assets/art/brand/game_logo_v.png",
                   "assets/assets/art/brand/team_logo_dark.png",
                   "assets/assets/font/lxgw-neo-zhisong.ttf",
-                  "assets/assets/audio/combat/shot.wav",
+                  "assets/assets/audio/combat/shot.ogg",
               )
               forbidden = (
                   "assets/www/index.html",
@@ -368,6 +368,11 @@ jobs:
                   "assets/Script/watch/targets/windows/index.lua",
                   "assets/Script/watch/targets/handheld/index.lua",
                   "assets/Script/watch/targets/web/index.lua",
+                  "assets/Font/sarasa-mono-sc-regular.ttf",
+                  "assets/Image/logo.png",
+                  "assets/Script/Lib/Agent/DoraAgent.lua",
+                  "assets/Script/Lib/Dora/zh-Hans/Dora.d.tl",
+                  "assets/assets/xiaoman3d/manifest.json",
               )
               for req in required:
                   assert req in names, f"[android-universal] Missing required APK asset: {req}"

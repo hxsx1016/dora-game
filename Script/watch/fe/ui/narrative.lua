@@ -869,7 +869,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 					if audio ~= nil then -- 727
 						audio:playDiscoveryCue( -- 727
 							"opt_pinwheel", -- 727
-							"assets/audio/discover/opt_pinwheel.wav", -- 727
+							"assets/audio/discover/opt_pinwheel.ogg", -- 727
 							0.82, -- 727
 							audio:panForWorldX(px) -- 727
 						) -- 727
@@ -916,7 +916,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 				if audio ~= nil then -- 767
 					audio:playDiscoveryCue( -- 767
 						"opt_shadowdisc", -- 767
-						"assets/audio/discover/opt_shadowdisc.wav", -- 767
+						"assets/audio/discover/opt_shadowdisc.ogg", -- 767
 						0.82, -- 767
 						audio:panForWorldX(px) -- 767
 					) -- 767
@@ -928,7 +928,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 				if audio ~= nil then -- 773
 					audio:playDiscoveryCue( -- 773
 						"opt_needlebox", -- 773
-						"assets/audio/discover/opt_needlebox.wav", -- 773
+						"assets/audio/discover/opt_needlebox.ogg", -- 773
 						0.84, -- 773
 						audio:panForWorldX(px) -- 773
 					) -- 773
@@ -1060,7 +1060,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 				if audio ~= nil then -- 916
 					audio:playDiscoveryCue( -- 916
 						"opt_shell", -- 916
-						"assets/audio/discover/opt_shell_chime.wav", -- 916
+						"assets/audio/discover/opt_shell_chime.ogg", -- 916
 						0.86, -- 916
 						audio:panForWorldX(px) -- 916
 					) -- 916
@@ -1100,7 +1100,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 				if audio ~= nil then -- 953
 					audio:playDiscoveryCue( -- 953
 						"opt_hollow", -- 953
-						"assets/audio/discover/opt_hollow_leaves.wav", -- 953
+						"assets/audio/discover/opt_hollow_leaves.ogg", -- 953
 						0.82, -- 953
 						audio:panForWorldX(px) -- 953
 					) -- 953
@@ -1115,7 +1115,7 @@ function NarrativeRenderer.prototype.stepScriptedBeats(self, p, events, interact
 				if audio ~= nil then -- 963
 					audio:playDiscoveryCue( -- 963
 						"opt_lantern", -- 963
-						"assets/audio/discover/opt_lantern_steady.wav", -- 963
+						"assets/audio/discover/opt_lantern_steady.ogg", -- 963
 						0.84, -- 963
 						audio:panForWorldX(px) -- 963
 					) -- 963

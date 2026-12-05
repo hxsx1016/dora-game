@@ -631,7 +631,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "cuff:p03:wipe:" + ctx.events.roomSessionId,
                     "sfx",
-                    GATE_AUDIO_ROOT + "cloth_wipe_wood.wav",
+                    GATE_AUDIO_ROOT + "cloth_wipe_wood.ogg",
                     0.86,
                     "cuff:p03:cloth_wipe_wood",
                     p.ticks,
@@ -641,7 +641,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 ctx.audio.playOnce(
                     "cuff:p03:compass:" + ctx.events.roomSessionId,
                     "sfx",
-                    "assets/audio/interact/compass_handover.wav",
+                    "assets/audio/interact/compass_handover.ogg",
                     0.82,
                     "cuff:p03:compass_handover",
                     p.ticks,
@@ -663,7 +663,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:p05:line:" + ctx.events.roomSessionId,
                         "voice",
-                        GATE_AUDIO_ROOT + "line_farewell.wav",
+                        GATE_AUDIO_ROOT + "line_farewell.ogg",
                         0.88,
                         "cuff:p05:line_farewell",
                         p.ticks,
@@ -673,7 +673,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:p05:slam:" + ctx.events.roomSessionId,
                         "sfx",
-                        GATE_AUDIO_ROOT + "gate_slam.wav",
+                        GATE_AUDIO_ROOT + "gate_slam.ogg",
                         0.92,
                         "cuff:p05:gate_slam",
                         p.ticks,
@@ -707,7 +707,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                     ctx.audio.playOnce(
                         "cuff:g05:release:" + ctx.events.roomSessionId + ":" + gr.releasedAbortCount,
                         "sfx",
-                        GATE_AUDIO_ROOT + "reunion_release.wav",
+                        GATE_AUDIO_ROOT + "reunion_release.ogg",
                         0.72,
                         "cuff:g05:reunion_release",
                         p.ticks,
@@ -725,7 +725,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                         ctx.audio.playOnce(
                             "cuff:g05:clasp:" + ctx.events.roomSessionId,
                             "sfx",
-                            GATE_AUDIO_ROOT + "reunion_hold.wav",
+                            GATE_AUDIO_ROOT + "reunion_hold.ogg",
                             0.88,
                             "cuff:g05:hand_held",
                             p.ticks,
@@ -736,7 +736,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                         ctx.audio.playOnce(
                             "cuff:g05:line:" + ctx.events.roomSessionId,
                             "voice",
-                            GATE_AUDIO_ROOT + "line_reunion.wav",
+                            GATE_AUDIO_ROOT + "line_reunion.ogg",
                             0.94,
                             "cuff:g05:line_reunion",
                             p.ticks,
@@ -772,27 +772,27 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         const sid = ctx.events.roomSessionId;
         const t = this.rehearsalTime;
         if (this.rehearsalShot === "P03" && t >= 0.85) {
-            ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.wav", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
+            ctx.audio.playOnce("reh:p03:wipe:" + sid, "sfx", GATE_AUDIO_ROOT + "cloth_wipe_wood.ogg", 0.88, "cuff:p03:cloth_wipe_wood", ctx.p.ticks);
         } else if (this.rehearsalShot === "P05") {
             if (t >= 0.9) {
-                ctx.audio.playOnce("reh:p05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_farewell.wav", 0.90, "cuff:p05:line_farewell", ctx.p.ticks);
+                ctx.audio.playOnce("reh:p05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_farewell.ogg", 0.90, "cuff:p05:line_farewell", ctx.p.ticks);
             }
             if (t >= 2.75) {
-                ctx.audio.playOnce("reh:p05:slam:" + sid, "sfx", GATE_AUDIO_ROOT + "gate_slam.wav", 0.94, "cuff:p05:gate_slam", ctx.p.ticks);
+                ctx.audio.playOnce("reh:p05:slam:" + sid, "sfx", GATE_AUDIO_ROOT + "gate_slam.ogg", 0.94, "cuff:p05:gate_slam", ctx.p.ticks);
                 ctx.audio.playLoop("reh_p05_water", "water", GATE_AUDIO_ROOT + "water_moat_loop.ogg", 0.42, ctx.p.ticks);
             }
         } else if (this.rehearsalShot === "G05") {
             if (t >= 0.05) {
-                ctx.audio.playOnce("reh:g05:knock1:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.wav", 0.88, "knock:gate:1", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:knock1:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.ogg", 0.88, "knock:gate:1", ctx.p.ticks);
             }
             if (t >= 0.25) {
-                ctx.audio.playOnce("reh:g05:knock2:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.wav", 0.92, "knock:gate:2", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:knock2:" + sid, "sfx", GATE_AUDIO_ROOT + "knock_wall.ogg", 0.92, "knock:gate:2", ctx.p.ticks);
             }
             if (t >= 1.55) {
-                ctx.audio.playOnce("reh:g05:clasp:" + sid, "sfx", GATE_AUDIO_ROOT + "reunion_hold.wav", 0.88, "cuff:g05:hand_held", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:clasp:" + sid, "sfx", GATE_AUDIO_ROOT + "reunion_hold.ogg", 0.88, "cuff:g05:hand_held", ctx.p.ticks);
             }
             if (t >= 2.35) {
-                ctx.audio.playOnce("reh:g05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_reunion.wav", 0.94, "cuff:g05:line_reunion", ctx.p.ticks);
+                ctx.audio.playOnce("reh:g05:line:" + sid, "voice", GATE_AUDIO_ROOT + "line_reunion.ogg", 0.94, "cuff:g05:line_reunion", ctx.p.ticks);
             }
         }
     }

@@ -638,19 +638,19 @@ export class WatchFrontend {
 
     private playMenuUiSound(kind: UiSoundKind): void {
         if (kind === "hover") {
-            this.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.50, 0.045);
+            this.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
         } else if (kind === "confirm") {
-            this.audio.playUi("ui:confirm", "assets/audio/ui/menu_confirm.wav", 0.72, 0.05);
+            this.audio.playUi("ui:confirm", "assets/audio/ui/menu_confirm.ogg", 0.72, 0.05);
         } else if (kind === "back") {
-            this.audio.playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05);
+            this.audio.playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05);
         } else if (kind === "start") {
-            this.audio.playUi("ui:start", "assets/audio/ui/game_start.wav", 0.82, 0.08);
+            this.audio.playUi("ui:start", "assets/audio/ui/game_start.ogg", 0.82, 0.08);
         } else if (kind === "pauseOpen") {
-            this.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+            this.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08);
         } else if (kind === "pauseClose") {
-            this.audio.playUi("ui:pause_close", "assets/audio/ui/pause_close.wav", 0.66, 0.08);
+            this.audio.playUi("ui:pause_close", "assets/audio/ui/pause_close.ogg", 0.66, 0.08);
         } else if (kind === "toggle") {
-            this.audio.playUi("ui:toggle", "assets/audio/ui/setting_toggle.wav", 0.64, 0.04);
+            this.audio.playUi("ui:toggle", "assets/audio/ui/setting_toggle.ogg", 0.64, 0.04);
         }
     }
 

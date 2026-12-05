@@ -279,26 +279,26 @@ function handleWindowClose(nativeCount?: number): void {
             play.cancelBottleAim(input);
             const saved = saveCurrentSession();
             fe.menus.openPause();
-            fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+            fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08);
             input?.clearTransient(true);
             syncPowerMode();
             fe.showToast((saved ? "已暂歇并自动存档" : "已暂歇") + " · 如需强制退出请连点关闭（还差 " + remain + " 次）", 3.0);
             return;
         }
         fe.menus.focusQuit("play");
-        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.50, 0.045);
+        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
         fe.showToast("点击「退出游戏」安全退出 · 连点关闭还差 " + remain + " 次强制退出", 2.6);
         return;
     }
     if (fe.screen === "title") {
         fe.menus.focusQuit("title");
-        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.50, 0.045);
+        fe.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
         fe.showToast("点击「退出游戏」安全退出 · 连点关闭还差 " + remain + " 次强制退出", 2.6);
         return;
     }
     fe.screen = "title";
     fe.menus.focusQuit("title");
-    fe.audio.playUi("ui:back", "assets/audio/ui/menu_back.wav", 0.66, 0.05);
+    fe.audio.playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05);
     fe.showToast("已返回标题 · 点击「退出游戏」或再连点关闭 " + remain + " 次强制退出", 2.6);
 }
 
@@ -1457,7 +1457,7 @@ function tickFrontend(frameDt: number): void {
             fe.contract.submitIntent(p, { kind: "reloadUseAmmo" });
         } else if (zoneTap === "ledger:close" && fe.roguelikeUi.isLedgerOpen()) {
             fe.roguelikeUi.closeLedger();
-            fe.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.wav", 0.54, 0.08);
+            fe.audio.playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08);
         } else if (zoneTap === "craft:close" && p.craftBench.active) {
             fe.contract.submitIntent(p, { kind: "craftClose" });
         } else if (zoneTap === "craft:confirm" && p.craftBench.active) {
@@ -1588,7 +1588,7 @@ function tickFrontend(frameDt: number): void {
         p.cancelBottleAim(input);
         saveCurrentSession();
         fe.menus.openPause();
-        fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.wav", 0.68, 0.08);
+        fe.audio.playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08);
         input.clearTransient(true);
         input.consumeEdges();
     }

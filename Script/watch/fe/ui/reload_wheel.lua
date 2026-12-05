@@ -409,7 +409,7 @@ function ReloadWheelPlugin.prototype.onSessionOpened(self, ctx) -- 483
 		ctx.audio:playOnce( -- 505
 			(("fe02:reload_open:r" .. tostring(ctx.events.roomSessionId)) .. ":t") .. tostring(ctx.p.ticks), -- 506
 			"sfx", -- 507
-			"assets/audio/combat/reload_open.wav", -- 508
+			"assets/audio/combat/reload_open.ogg", -- 508
 			0.8, -- 509
 			"reload:open", -- 510
 			ctx.p.ticks -- 511
@@ -445,14 +445,14 @@ function ReloadWheelPlugin.prototype.onSessionClosed(self, ctx) -- 516
 			ctx.audio:playOnce( -- 541
 				(("fe02:reload_timeout:r" .. tostring(ctx.events.roomSessionId)) .. ":t") .. tostring(ctx.p.ticks), -- 542
 				"sfx", -- 543
-				"assets/audio/combat/reload_timeout.wav", -- 544
+				"assets/audio/combat/reload_timeout.ogg", -- 544
 				0.78, -- 545
 				"reload:timeout", -- 546
 				ctx.p.ticks -- 547
 			) -- 547
 		end -- 547
 	else -- 547
-		local effectWav = self.settledEffect == "echo" and "assets/audio/combat/reload_solved_echo.wav" or (self.settledEffect == "light" and "assets/audio/combat/reload_solved_light.wav" or "assets/audio/combat/reload_solved_knockback.wav") -- 551
+		local effectWav = self.settledEffect == "echo" and "assets/audio/combat/reload_solved_echo.ogg" or (self.settledEffect == "light" and "assets/audio/combat/reload_solved_light.ogg" or "assets/audio/combat/reload_solved_knockback.ogg") -- 551
 		ctx.audio:playOnce( -- 556
 			(((("fe02:reload_solved_fx:r" .. tostring(ctx.events.roomSessionId)) .. ":t") .. tostring(ctx.p.ticks)) .. ":") .. self.settledEffect, -- 557
 			"sfx", -- 558
@@ -664,8 +664,8 @@ function ReloadWheelPlugin.prototype.commitNodeStep(self, ctx, node, activePath)
 		1, -- 756
 		math.min(6, #self.lastKnownPath) -- 756
 	) -- 756
-	local pitched = ("assets/audio/combat/reload_node_" .. tostring(stepIdx)) .. ".wav" -- 757
-	local nodePath = Content:exist(pitched) and pitched or "assets/audio/combat/reload_node.wav" -- 758
+	local pitched = ("assets/audio/combat/reload_node_" .. tostring(stepIdx)) .. ".ogg" -- 757
+	local nodePath = Content:exist(pitched) and pitched or "assets/audio/combat/reload_node.ogg" -- 758
 	ctx.audio:playOnce( -- 759
 		(((("fe02:reload_node:r" .. tostring(ctx.events.roomSessionId)) .. ":n") .. tostring(self.nodePulseSeq)) .. ":") .. tostring(node), -- 760
 		"sfx", -- 761
@@ -689,7 +689,7 @@ function ReloadWheelPlugin.prototype.triggerInvalidReset(self, ctx, activePath, 
 		ctx.audio:playOnce( -- 781
 			(("fe02:reload_invalid:r" .. tostring(ctx.events.roomSessionId)) .. ":e") .. tostring(self.nodePulseSeq), -- 782
 			"sfx", -- 783
-			"assets/audio/combat/reload_invalid.wav", -- 784
+			"assets/audio/combat/reload_invalid.ogg", -- 784
 			0.72, -- 785
 			"reload:invalid", -- 786
 			ctx.p.ticks -- 787
