@@ -9,6 +9,7 @@ local ____talent_catalog = require("Script.watch.fe.ui.talent_catalog") -- 1
 local drawTalentGlyph = ____talent_catalog.drawTalentGlyph -- 1
 local resolveTalentVisual = ____talent_catalog.resolveTalentVisual -- 1
 local ____Dora = require("Dora") -- 14
+local App = ____Dora.App -- 14
 local BlendFunc = ____Dora.BlendFunc -- 14
 local Color = ____Dora.Color -- 14
 local DrawNode = ____Dora.DrawNode -- 14
@@ -46,1840 +47,1963 @@ local visualTextWidth = ____theme.visualTextWidth -- 44
 local TWO_PI = math.pi * 2 -- 47
 local HALF_PI = math.pi * 0.5 -- 48
 local STICK_BASE_R_LANDSCAPE = 64 -- 49
-local function accentPalette(accent) -- 82
-	if accent == "cyan" then -- 82
-		return PALETTE.cyan -- 83
-	end -- 83
-	if accent == "amber" then -- 83
-		return PALETTE.amber -- 84
-	end -- 84
-	if accent == "rouge" then -- 84
-		return PALETTE.rouge -- 85
-	end -- 85
-	if accent == "emerald" then -- 85
-		return PALETTE.emerald -- 86
-	end -- 86
-	return PALETTE.silkLine -- 87
-end -- 82
-local function accentCore(accent) -- 90
-	if accent == "cyan" then -- 90
-		return PALETTE.cyanCore -- 91
-	end -- 91
-	if accent == "amber" then -- 91
-		return PALETTE.amberCore -- 92
-	end -- 92
-	if accent == "rouge" then -- 92
-		return PALETTE.crimsonCore -- 93
-	end -- 93
-	if accent == "emerald" then -- 93
-		return PALETTE.emerald -- 94
-	end -- 94
-	return PALETTE.textBright -- 95
-end -- 90
-local function drawRingArc(draw, cx, cy, r, startRad, sweepRad, thickness, color, segments) -- 98
-	if segments == nil then -- 98
-		segments = 28 -- 107
-	end -- 107
-	if r <= 1 or math.abs(sweepRad) <= 0.001 then -- 107
-		return -- 109
-	end -- 109
-	local n = math.max( -- 110
-		4, -- 110
-		math.ceil(segments * math.min( -- 110
-			1, -- 110
-			math.abs(sweepRad) / TWO_PI -- 110
-		)) -- 110
-	) -- 110
-	local prevX = cx + math.cos(startRad) * r -- 111
-	local prevY = cy + math.sin(startRad) * r -- 112
-	local i = 1 -- 113
-	do -- 113
-		i = 1 -- 114
-		while i <= n do -- 114
-			local a = startRad + sweepRad * i / n -- 115
-			local nx = cx + math.cos(a) * r -- 116
-			local ny = cy + math.sin(a) * r -- 117
-			draw:drawSegment( -- 118
-				Vec2(prevX, prevY), -- 118
-				Vec2(nx, ny), -- 118
-				thickness, -- 118
-				color -- 118
-			) -- 118
-			prevX = nx -- 119
-			prevY = ny -- 120
-			i = i + 1 -- 114
-		end -- 114
-	end -- 114
-end -- 98
-local function fillCirclePoly(draw, cx, cy, r, fill, borderWidth, borderColor, segments) -- 124
-	if borderWidth == nil then -- 124
-		borderWidth = 0 -- 130
-	end -- 130
-	if segments == nil then -- 130
-		segments = 26 -- 132
-	end -- 132
-	local pts = {} -- 134
-	local i = 0 -- 135
-	do -- 135
-		i = 0 -- 136
-		while i < segments do -- 136
-			local a = TWO_PI * i / segments -- 137
-			pts[#pts + 1] = Vec2( -- 138
-				cx + math.cos(a) * r, -- 138
-				cy + math.sin(a) * r -- 138
-			) -- 138
-			i = i + 1 -- 136
-		end -- 136
-	end -- 136
-	if borderWidth > 0 and borderColor ~= nil then -- 136
-		draw:drawPolygon(pts, fill, borderWidth, borderColor) -- 141
-	else -- 141
-		draw:drawPolygon(pts, fill) -- 143
-	end -- 143
-end -- 124
-local function isNearLowLedgeForButton(p) -- 147
-	if p.childMode then -- 147
-		return false -- 148
-	end -- 148
-	local a = p.player -- 149
-	local probeX = a.x + a.facing * 26 -- 150
-	local i = 0 -- 151
-	do -- 151
-		i = 0 -- 152
-		while i < #p.boxes do -- 152
-			do -- 152
-				local b = p.boxes[i + 1] -- 153
-				if b.broken == true or b.hidden == true then -- 153
-					goto __continue24 -- 154
-				end -- 154
-				local h = b.y1 - b.y0 -- 155
-				if h >= 24 and h <= 62 and probeX >= b.x0 - 16 and probeX <= b.x1 + 16 and math.abs(a.y - b.y0) <= 14 then -- 155
-					return true -- 158
-				end -- 158
-			end -- 158
-			::__continue24:: -- 158
-			i = i + 1 -- 152
-		end -- 152
-	end -- 152
-	return false -- 161
-end -- 147
-local function isInLowArch(p) -- 164
-	if p:isUnderLowCeiling() then -- 164
-		return true -- 165
+--- 横屏触控叠加层缩放（物理 dp 感知）：
+-- - 桌面 / Web 1x 逻辑像素保持 vp.uiScale 不变；
+-- - 高 DPI 物理像素视口（安卓手机/平板/高密移动 Web）向 ~46–52dp 目标收敛（dpr * 0.72），
+--   避免 6.1 寸 2400×1080 手机按钮缩到 ~31dp 或 11 寸平板按钮过大遮挡画面。
+local function computeLandscapeOverlayScale(vp) -- 57
+	local base = math.max(0.25, vp.uiScale) -- 58
+	local dpr = 1 -- 59
+	do -- 59
+		local function ____catch() -- 59
+			dpr = 1 -- 66
+		end -- 66
+		local ____try = pcall(function() -- 66
+			local rawDpr = App.devicePixelRatio -- 61
+			if type(rawDpr) == "number" and rawDpr > 1.05 then -- 61
+				dpr = math.max( -- 63
+					1, -- 63
+					math.min(4, rawDpr) -- 63
+				) -- 63
+			end -- 63
+		end) -- 63
+		if not ____try then -- 63
+			____catch() -- 63
+		end -- 63
+	end -- 63
+	local viewMatchesBuffer = false -- 68
+	do -- 68
+		local function ____catch() -- 68
+			viewMatchesBuffer = false -- 75
+		end -- 75
+		local ____try = pcall(function() -- 75
+			local bufW = App.bufferSize.width -- 70
+			if bufW > 0 and math.abs(vp.fullW - bufW) <= 8 then -- 70
+				viewMatchesBuffer = true -- 72
+			end -- 72
+		end) -- 72
+		if not ____try then -- 72
+			____catch() -- 72
+		end -- 72
+	end -- 72
+	if dpr > 1.05 and viewMatchesBuffer then -- 72
+		local dpTarget = dpr * 0.72 -- 78
+		local maxForHeight = math.max(base, vp.fullH / 460) -- 79
+		local minForTablet = base * 0.78 -- 80
+		return math.max( -- 81
+			minForTablet, -- 81
+			math.min(maxForHeight, dpTarget) -- 81
+		) -- 81
+	end -- 81
+	return base -- 83
+end -- 57
+local function accentPalette(accent) -- 117
+	if accent == "cyan" then -- 117
+		return PALETTE.cyan -- 118
+	end -- 118
+	if accent == "amber" then -- 118
+		return PALETTE.amber -- 119
+	end -- 119
+	if accent == "rouge" then -- 119
+		return PALETTE.rouge -- 120
+	end -- 120
+	if accent == "emerald" then -- 120
+		return PALETTE.emerald -- 121
+	end -- 121
+	return PALETTE.silkLine -- 122
+end -- 117
+local function accentCore(accent) -- 125
+	if accent == "cyan" then -- 125
+		return PALETTE.cyanCore -- 126
+	end -- 126
+	if accent == "amber" then -- 126
+		return PALETTE.amberCore -- 127
+	end -- 127
+	if accent == "rouge" then -- 127
+		return PALETTE.crimsonCore -- 128
+	end -- 128
+	if accent == "emerald" then -- 128
+		return PALETTE.emerald -- 129
+	end -- 129
+	return PALETTE.textBright -- 130
+end -- 125
+local function drawRingArc(draw, cx, cy, r, startRad, sweepRad, thickness, color, segments) -- 133
+	if segments == nil then -- 133
+		segments = 28 -- 142
+	end -- 142
+	if r <= 1 or math.abs(sweepRad) <= 0.001 then -- 142
+		return -- 144
+	end -- 144
+	local n = math.max( -- 145
+		4, -- 145
+		math.ceil(segments * math.min( -- 145
+			1, -- 145
+			math.abs(sweepRad) / TWO_PI -- 145
+		)) -- 145
+	) -- 145
+	local prevX = cx + math.cos(startRad) * r -- 146
+	local prevY = cy + math.sin(startRad) * r -- 147
+	local i = 1 -- 148
+	do -- 148
+		i = 1 -- 149
+		while i <= n do -- 149
+			local a = startRad + sweepRad * i / n -- 150
+			local nx = cx + math.cos(a) * r -- 151
+			local ny = cy + math.sin(a) * r -- 152
+			draw:drawSegment( -- 153
+				Vec2(prevX, prevY), -- 153
+				Vec2(nx, ny), -- 153
+				thickness, -- 153
+				color -- 153
+			) -- 153
+			prevX = nx -- 154
+			prevY = ny -- 155
+			i = i + 1 -- 149
+		end -- 149
+	end -- 149
+end -- 133
+local function fillCirclePoly(draw, cx, cy, r, fill, borderWidth, borderColor, segments) -- 159
+	if borderWidth == nil then -- 159
+		borderWidth = 0 -- 165
 	end -- 165
-	local arch = p.room.arch -- 166
-	if arch.h <= 0 then -- 166
-		return false -- 167
+	if segments == nil then -- 165
+		segments = 26 -- 167
 	end -- 167
-	return p.player.x >= arch.x0 - 10 and p.player.x <= arch.x1 + 10 and p.player.y <= arch.y + arch.h -- 168
-end -- 164
-____exports.TouchControls = __TS__Class() -- 171
-local TouchControls = ____exports.TouchControls -- 171
-TouchControls.name = "TouchControls" -- 171
-function TouchControls.prototype.____constructor(self, parent, portraitDelegate) -- 192
-	self.portraitTalentCards = {} -- 182
-	self.portraitModalPills = {} -- 183
-	self.portraitCraftCards = {} -- 184
-	self.lastScreen = "title" -- 187
-	self.time = 0 -- 189
-	self.hasDrawn = false -- 190
-	self.portraitDelegate = portraitDelegate -- 193
-	self.overlayRoot = Node() -- 195
-	self.overlayRoot.order = 60 -- 196
-	self.overlayRoot:addTo(parent) -- 197
-	if portraitDelegate ~= nil then -- 197
-		local deck = DrawNode() -- 200
-		deck.order = 0 -- 201
-		deck:addTo(self.overlayRoot) -- 202
-		self.deckDraw = deck -- 203
-	end -- 203
-	self.padDraw = DrawNode() -- 206
-	self.padDraw.order = 2 -- 207
-	self.padDraw:addTo(self.overlayRoot) -- 208
-	self.padArt = __TS__New(AssetSlotHost, self.overlayRoot, 3) -- 210
-	self.padInkDraw = DrawNode() -- 212
-	self.padInkDraw.order = 5 -- 213
-	self.padInkDraw:addTo(self.overlayRoot) -- 214
-	local additive = BlendFunc("SrcAlpha", "One") -- 216
-	self.padGlow = DrawNode() -- 217
-	self.padGlow.order = 7 -- 218
-	self.padGlow.blendFunc = additive -- 219
-	self.padGlow:addTo(self.overlayRoot) -- 220
-	self.texts = __TS__New(TextPool, self.overlayRoot, 10, {xs = 24, sm = 12}) -- 223
-end -- 192
-function TouchControls.prototype.getAllocatedLabelCount(self) -- 226
-	return self.texts.totalAllocated -- 227
-end -- 226
-function TouchControls.prototype.getLayoutSummary(self, router) -- 230
-	local buttonIds = {} -- 240
-	local zoneIds = {} -- 241
-	if self.lastContext ~= nil then -- 241
-		local i = 0 -- 243
-		do -- 243
-			i = 0 -- 244
-			while i < #self.lastContext.buttons do -- 244
-				buttonIds[#buttonIds + 1] = self.lastContext.buttons[i + 1].id -- 245
-				i = i + 1 -- 244
-			end -- 244
-		end -- 244
-		do -- 244
-			i = 0 -- 247
-			while i < #self.lastContext.rectZones do -- 247
-				zoneIds[#zoneIds + 1] = self.lastContext.rectZones[i + 1].id -- 248
-				i = i + 1 -- 247
-			end -- 247
-		end -- 247
-	end -- 247
-	local ____buttonIds_6 = buttonIds -- 252
-	local ____zoneIds_7 = zoneIds -- 253
-	local ____temp_0 -- 254
-	if self.lastContext ~= nil then -- 254
-		____temp_0 = self.lastContext.viewport.isPortrait -- 254
-	else -- 254
-		____temp_0 = false -- 254
-	end -- 254
-	local ____temp_1 -- 255
-	if self.lastContext ~= nil then -- 255
-		____temp_1 = self.lastContext.overlayActive -- 255
-	else -- 255
-		____temp_1 = false -- 255
-	end -- 255
-	local ____temp_2 -- 256
-	if router ~= nil then -- 256
-		____temp_2 = router.crouchToggled -- 256
-	else -- 256
-		____temp_2 = false -- 256
-	end -- 256
-	local ____temp_3 -- 257
-	if router ~= nil then -- 257
-		____temp_3 = router.slowToggled -- 257
-	else -- 257
-		____temp_3 = false -- 257
-	end -- 257
-	local ____temp_4 -- 258
-	if router ~= nil then -- 258
-		____temp_4 = router.coverToggled -- 258
-	else -- 258
-		____temp_4 = false -- 258
-	end -- 258
-	local ____temp_5 -- 259
-	if router ~= nil then -- 259
-		____temp_5 = router.cartGripLatched -- 259
-	else -- 259
-		____temp_5 = false -- 259
-	end -- 259
-	return { -- 251
-		buttonIds = ____buttonIds_6, -- 252
-		zoneIds = ____zoneIds_7, -- 253
-		isPortrait = ____temp_0, -- 254
-		overlayActive = ____temp_1, -- 255
-		crouchToggled = ____temp_2, -- 256
-		slowToggled = ____temp_3, -- 257
-		coverToggled = ____temp_4, -- 258
-		cartGripLatch = ____temp_5 -- 259
-	} -- 259
-end -- 230
-function TouchControls.prototype.syncContext(self, params) -- 263
-	self.time = self.time + math.min( -- 264
-		0.05, -- 264
-		math.max(0, params.dt) -- 264
-	) -- 264
-	self.portraitTalentCards = {} -- 265
-	self.portraitModalPills = {} -- 266
-	self.portraitCraftCards = {} -- 267
-	self.portraitReloadPadVis = nil -- 268
-	self.tacticalPill = nil -- 269
-	self.lastScreen = params.screen -- 270
-	self.lastPlay = params.play -- 271
-	local vp = params.viewport -- 273
-	local p = params.play -- 274
-	local router = params.router -- 275
-	local pDel = self.portraitDelegate -- 276
-	local isPortrait = pDel ~= nil and vp.isPortrait -- 277
-	local overlayScale = isPortrait and math.max(1, vp.portraitScale) or vp.uiScale -- 278
-	local ovW = vp.fullW / math.max(0.25, overlayScale) -- 279
-	local ovH = vp.fullH / math.max(0.25, overlayScale) -- 280
-	local deckHOv = vp.deckH / math.max(0.25, overlayScale) -- 281
-	local safeL = vp.safe.left / math.max(0.25, overlayScale) -- 282
-	local safeR = vp.safe.right / math.max(0.25, overlayScale) -- 283
-	local safeT = vp.safe.top / math.max(0.25, overlayScale) -- 284
-	local safeB = vp.safe.bottom / math.max(0.25, overlayScale) -- 285
-	local overlayActive = params.overlayActive -- 287
-	local sc = router.settings.touchScale -- 288
-	local isPlayMode = params.mode == 1 and params.screen == "play" and p ~= nil -- 290
-	local gameplayActive = isPlayMode -- 291
-	local ____temp_10 = not isPlayMode or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or params.ledgerOpen == true -- 292
-	if not ____temp_10 then -- 292
-		local ____opt_8 = p.tutorialGuide -- 292
-		____temp_10 = (____opt_8 and ____opt_8.completed) == true -- 292
-	end -- 292
-	local modal = ____temp_10 -- 292
-	local cutsceneBlocking = isPlayMode and p ~= nil and isCutsceneBlockingPlay(p) -- 295
-	local allowDepth = p ~= nil and p.room.depth ~= nil -- 297
-	local cart = p ~= nil and p.room.cart or nil -- 298
-	local cartNearby = p ~= nil and cart ~= nil and not p.cartDocked and cart.bodyW > 0 and (p.gripping or p:cartHandleInReach()) -- 299
-	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed -- 301
-	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower") -- 302
-	local gateWait = isPlayMode and p ~= nil and p.phase == "gate-wait" -- 303
-	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not gateWait and not p.gripping and not cutsceneBlocking and not modal and p.escort.state ~= "calming" -- 304
-	local buttons = {} -- 307
-	local rectZones = {} -- 308
-	local pGeom = isPortrait and pDel ~= nil and pDel:computeStickGeom( -- 310
-		vp, -- 311
-		ovW, -- 311
-		safeL, -- 311
-		safeB, -- 311
-		sc -- 311
-	) or nil -- 311
-	local stickMaxR = pGeom ~= nil and pGeom.stickMaxR or STICK_BASE_R_LANDSCAPE * sc -- 313
-	local stickDefaultX = pGeom ~= nil and pGeom.stickDefaultX or safeL + 126 * sc -- 314
-	local stickDefaultY = pGeom ~= nil and pGeom.stickDefaultY or safeB + 126 * sc -- 315
-	local stickZoneMaxX = gateWait and 0 or (pGeom ~= nil and pGeom.stickZoneMaxX or ovW * 0.46) -- 316
-	local stickZoneMaxY = gateWait and 0 or (pGeom ~= nil and pGeom.stickZoneMaxY or ovH - 110) -- 317
-	local bottleCancelCenter = {x = ovW - safeR - 106 * sc, y = safeB + 124 * sc, r = 44 * sc} -- 319
-	local fireCancelCenter = isPortrait and ({ -- 320
-		x = ovW * 0.5, -- 321
-		y = math.max(safeB + 40 * sc, deckHOv - 38 * sc), -- 321
-		r = 34 * sc -- 321
-	}) or ({x = ovW - safeR - 278 * sc, y = safeB + 236 * sc, r = 38 * sc}) -- 321
-	if overlayActive then -- 321
-		if isPortrait and pDel ~= nil then -- 321
-			pDel:pushTopButtons( -- 327
-				buttons, -- 328
-				vp, -- 328
-				ovW, -- 328
-				ovH, -- 328
-				safeR, -- 328
-				gameplayActive, -- 328
-				p, -- 328
-				params.isMuted, -- 329
-				params.isFullscreen, -- 329
-				params.canToggleFullscreen -- 329
-			) -- 329
-		elseif isPlayMode and not modal then -- 329
-			local px = ovW - safeR - 112 -- 332
-			local py = ovH - safeT - 66 -- 333
-			buttons[#buttons + 1] = { -- 334
-				id = "pause", -- 335
-				x = px + 46, -- 336
-				y = py + 21, -- 337
-				r = 28, -- 338
-				shape = "pill", -- 339
-				rect = Rect(px, py, 94, 42), -- 340
-				label = "暂歇", -- 341
-				accent = "silk", -- 342
-				active = false, -- 343
-				highlighted = false, -- 344
-				progress = 0, -- 345
-				dimmed = false -- 346
-			} -- 346
-			if params.showWebTopPills then -- 346
-				local mw = 58 -- 349
-				local mx = px - mw - 10 -- 350
-				buttons[#buttons + 1] = { -- 351
-					id = "mute", -- 352
-					x = mx + mw * 0.5, -- 353
-					y = py + 21, -- 354
-					r = 22, -- 355
-					shape = "pill", -- 356
-					rect = Rect(mx, py + 4, mw, 34), -- 357
-					label = params.isMuted and "静音" or "有声", -- 358
-					accent = params.isMuted and "rouge" or "cyan", -- 359
-					active = params.isMuted, -- 360
-					highlighted = false, -- 361
-					progress = 0, -- 362
-					dimmed = false -- 363
-				} -- 363
-				if params.canToggleFullscreen then -- 363
-					local fw = 58 -- 366
-					local fx = mx - fw - 8 -- 367
-					buttons[#buttons + 1] = { -- 368
-						id = "fullscreen", -- 369
-						x = fx + fw * 0.5, -- 370
-						y = py + 21, -- 371
-						r = 22, -- 372
-						shape = "pill", -- 373
-						rect = Rect(fx, py + 4, fw, 34), -- 374
-						label = params.isFullscreen and "窗口" or "全屏", -- 375
-						accent = "silk", -- 376
-						active = params.isFullscreen, -- 377
-						highlighted = false, -- 378
-						progress = 0, -- 379
-						dimmed = false -- 380
-					} -- 380
-				end -- 380
-			end -- 380
-		end -- 380
-	end -- 380
-	if isPortrait and pDel ~= nil and overlayActive and params.screen ~= "splash" and (not gameplayActive or isPlayMode and p ~= nil and p.paused) then -- 380
-		pDel:pushMenuNavButtons( -- 390
-			buttons, -- 390
-			vp, -- 390
-			ovW, -- 390
-			safeL, -- 390
-			safeR, -- 390
-			safeB -- 390
-		) -- 390
-	end -- 390
-	local prompt -- 394
-	local portraitReloadPad -- 395
-	if isPlayMode and p ~= nil and not p.paused and not cutsceneBlocking then -- 395
-		local function addZone(id, b) -- 397
-			rectZones[#rectZones + 1] = { -- 398
-				id = id, -- 398
-				rect = Rect((vp.stageX + b.x * vp.uiScale) / overlayScale, (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale, b.height * vp.uiScale / overlayScale) -- 398
-			} -- 398
-		end -- 397
-		if p.reloadOpen and isPortrait and overlayActive and deckHOv >= 168 then -- 397
-			local wheel = params.reloadWheelLayout or ({panelCenterX = 940, panelCenterY = 374, cellStep = 66}) -- 405
-			local padX = math.max(14, safeL + 12) -- 406
-			local btnY = safeB + 32 -- 407
-			local btnH = 38 -- 408
-			local gridBot = btnY + btnH + 22 -- 409
-			local gridTop = deckHOv - 20 -- 410
-			local availH = math.max(108, gridTop - gridBot) -- 411
-			local step = math.max( -- 412
-				46, -- 412
-				math.min( -- 412
-					72, -- 412
-					math.min((ovW - padX * 2 - 44) * 0.44, availH * 0.42) -- 412
-				) -- 412
-			) -- 412
-			local cx = ovW * 0.5 -- 413
-			local cy = gridBot + availH * 0.5 -- 414
-			local padHalf = step + 34 -- 415
-			local padRect = Rect(cx - padHalf, cy - padHalf, padHalf * 2, padHalf * 2) -- 416
-			portraitReloadPad = { -- 417
-				cx = cx, -- 418
-				cy = cy, -- 419
-				step = step, -- 420
-				wheelCx = wheel.panelCenterX, -- 421
-				wheelCy = wheel.panelCenterY, -- 422
-				wheelStep = wheel.cellStep, -- 423
-				rect = padRect -- 424
-			} -- 424
-			self.portraitReloadPadVis = { -- 426
-				cx = cx, -- 426
-				cy = cy, -- 426
-				step = step, -- 426
-				rect = padRect, -- 426
-				path = __TS__ArraySlice(p.reloadPath) -- 426
-			} -- 426
-			local hasAmmo = p:canUseAmmoPack() -- 428
-			local gap = 8 -- 429
-			local availW = ovW - padX * 2 -- 430
-			local count = hasAmmo and 3 or 2 -- 431
-			local bw = (availW - gap * (count - 1)) / count -- 432
-			local rReset = Rect(padX, btnY, bw, btnH) -- 433
-			local rCancel = Rect(padX + bw + gap, btnY, bw, btnH) -- 434
-			rectZones[#rectZones + 1] = {id = "reload:reset", rect = rReset} -- 435
-			rectZones[#rectZones + 1] = {id = "reload:cancel", rect = rCancel} -- 436
-			local ____self_portraitModalPills_11 = self.portraitModalPills -- 436
-			____self_portraitModalPills_11[#____self_portraitModalPills_11 + 1] = { -- 437
-				id = "reload:reset", -- 437
-				rect = rReset, -- 437
-				label = "重画", -- 437
-				accent = "rouge", -- 437
-				highlighted = #p.reloadPath > 1 -- 437
-			} -- 437
-			local ____self_portraitModalPills_12 = self.portraitModalPills -- 437
-			____self_portraitModalPills_12[#____self_portraitModalPills_12 + 1] = { -- 438
-				id = "reload:cancel", -- 438
-				rect = rCancel, -- 438
-				label = "收起盘面", -- 438
-				accent = "silk", -- 438
-				highlighted = false -- 438
-			} -- 438
-			if hasAmmo then -- 438
-				local rAmmo = Rect(padX + (bw + gap) * 2, btnY, bw, btnH) -- 440
-				rectZones[#rectZones + 1] = {id = "reload:ammo", rect = rAmmo} -- 441
-				local ____self_portraitModalPills_13 = self.portraitModalPills -- 441
-				____self_portraitModalPills_13[#____self_portraitModalPills_13 + 1] = { -- 442
-					id = "reload:ammo", -- 442
-					rect = rAmmo, -- 442
-					label = "弹包 ×" .. tostring(p.run.inventory.ammo), -- 442
-					accent = "amber", -- 442
-					highlighted = true -- 442
-				} -- 442
-			end -- 442
-		end -- 442
-		if p.craftBench.active and isPortrait and overlayActive and deckHOv >= 168 then -- 442
-			local padX = math.max(12, safeL + 10) -- 448
-			local gap = 8 -- 449
-			local availW = ovW - padX * 2 -- 450
-			local btnY = safeB + 32 -- 451
-			local btnH = 40 -- 452
-			local selIdx = params.craftSelectedIdx or 0 -- 453
-			local count = #CRAFT_RECIPES -- 454
-			if count > 0 then -- 454
-				local cardW = (availW - gap * (count - 1)) / count -- 456
-				local cardY = btnY + btnH + 12 -- 457
-				local cardH = math.max( -- 458
-					76, -- 458
-					math.min(138, deckHOv - cardY - 12) -- 458
-				) -- 458
-				local inv = p.run.inventory -- 459
-				local ci = 0 -- 460
-				do -- 460
-					ci = 0 -- 461
-					while ci < count do -- 461
-						local rec = CRAFT_RECIPES[ci + 1] -- 462
-						local r = Rect(padX + ci * (cardW + gap), cardY, cardW, cardH) -- 463
-						rectZones[#rectZones + 1] = { -- 464
-							id = "craft:card:" .. tostring(ci), -- 464
-							rect = r -- 464
-						} -- 464
-						local crafted = p.run.story.craftedWeapon == rec.id -- 465
-						local equipped = p.equippedWeapon == rec.id -- 466
-						local miss = missingMaterials(inv, rec) -- 467
-						local canCraft = not crafted and p.run.story.craftedWeapon == "" and #miss == 0 -- 468
-						local costParts = {} -- 469
-						if (rec.cost.wood or 0) > 0 then -- 469
-							costParts[#costParts + 1] = (("木 " .. tostring(inv.wood)) .. "/") .. tostring(rec.cost.wood or 0) -- 470
-						end -- 470
-						if (rec.cost.bell or 0) > 0 then -- 470
-							costParts[#costParts + 1] = (("铃 " .. tostring(inv.bell)) .. "/") .. tostring(rec.cost.bell or 0) -- 471
-						end -- 471
-						local ____self_portraitCraftCards_14 = self.portraitCraftCards -- 471
-						____self_portraitCraftCards_14[#____self_portraitCraftCards_14 + 1] = { -- 472
-							idx = ci, -- 473
-							rect = r, -- 474
-							title = rec.name, -- 475
-							sub = rec.enhancedEffect == "light" and "增强 · 灯纹穿透" or "增强 · 铃纹回声", -- 476
-							cost = table.concat(costParts, "  "), -- 477
-							selected = ci == selIdx, -- 478
-							canCraft = canCraft, -- 479
-							crafted = crafted, -- 480
-							equipped = equipped -- 481
-						} -- 481
-						ci = ci + 1 -- 461
-					end -- 461
-				end -- 461
-				local selRec = CRAFT_RECIPES[math.max( -- 484
-					0, -- 484
-					math.min(count - 1, selIdx) -- 484
-				) + 1] -- 484
-				local selCrafted = p.run.story.craftedWeapon == selRec.id -- 485
-				local selEquipped = p.equippedWeapon == selRec.id -- 486
-				local selCanCraft = not selCrafted and p.run.story.craftedWeapon == "" and #missingMaterials(inv, selRec) == 0 -- 487
-				local confirmW = availW * 0.62 -- 488
-				local closeW = availW - confirmW - gap -- 489
-				local rConf = Rect(padX, btnY, confirmW, btnH) -- 490
-				local rClose = Rect(padX + confirmW + gap, btnY, closeW, btnH) -- 491
-				rectZones[#rectZones + 1] = {id = "craft:confirm", rect = rConf} -- 492
-				rectZones[#rectZones + 1] = {id = "craft:close", rect = rClose} -- 493
-				local confLabel = selEquipped and "已佩此铳" or (selCrafted and "改佩 · " .. selRec.name or (selCanCraft and "确认打造 · " .. selRec.name or "材料不足")) -- 494
-				local ____self_portraitModalPills_15 = self.portraitModalPills -- 494
-				____self_portraitModalPills_15[#____self_portraitModalPills_15 + 1] = { -- 497
-					id = "craft:confirm", -- 498
-					rect = rConf, -- 499
-					label = confLabel, -- 500
-					accent = (selCanCraft or selCrafted and not selEquipped) and "amber" or "silk", -- 501
-					highlighted = selCanCraft or selCrafted and not selEquipped -- 502
-				} -- 502
-				local ____self_portraitModalPills_16 = self.portraitModalPills -- 502
-				____self_portraitModalPills_16[#____self_portraitModalPills_16 + 1] = { -- 504
-					id = "craft:close", -- 505
-					rect = rClose, -- 506
-					label = "收起工台", -- 507
-					accent = "silk", -- 508
-					highlighted = false -- 509
-				} -- 509
-			end -- 509
-		end -- 509
-		if not p.reloadOpen and not p.craftBench.active then -- 509
-			if not p.escortFailed and not params.ledgerOpen and params.ledgerBox and params.ledgerBox.width > 0 then -- 509
-				addZone("ledger:toggle", params.ledgerBox) -- 517
-			end -- 517
-			if not p.escortFailed and not params.ledgerOpen and #p:getStoryTalentOffers() > 0 and params.talentToggleBox and params.talentToggleBox.width > 0 then -- 517
-				addZone("talent:toggle", params.talentToggleBox) -- 521
-			end -- 521
-			if params.escortDeathBoxes then -- 521
-				addZone("escort:retry", params.escortDeathBoxes.retry) -- 524
-				addZone("escort:title", params.escortDeathBoxes.title) -- 525
-			end -- 525
-			do -- 525
-				local i = 0 -- 527
-				while i < #params.storyTalentBoxes do -- 527
-					addZone( -- 528
-						"talent:" .. tostring(i), -- 528
-						params.storyTalentBoxes[i + 1] -- 528
-					) -- 528
-					i = i + 1 -- 527
-				end -- 527
-			end -- 527
-			if isPortrait and overlayActive and deckHOv >= 160 then -- 527
-				local padX = math.max(12, safeL + 10) -- 531
-				local gap = 8 -- 532
-				local availW = ovW - padX * 2 -- 533
-				if params.ledgerOpen then -- 533
-					local bw = math.min(240, availW) -- 535
-					local bh = 44 -- 536
-					local rClose = Rect( -- 537
-						(ovW - bw) * 0.5, -- 537
-						safeB + math.max(54, deckHOv * 0.42 - bh * 0.5), -- 537
-						bw, -- 537
-						bh -- 537
-					) -- 537
-					rectZones[#rectZones + 1] = {id = "ledger:close", rect = rClose} -- 538
-					local ____self_portraitModalPills_17 = self.portraitModalPills -- 538
-					____self_portraitModalPills_17[#____self_portraitModalPills_17 + 1] = { -- 539
-						id = "ledger:close", -- 539
-						rect = rClose, -- 539
-						label = "合卷返回", -- 539
-						accent = "rouge", -- 539
-						highlighted = true -- 539
-					} -- 539
-				elseif p.escortFailed then -- 539
-					local bw = (availW - gap) * 0.5 -- 541
-					local bh = 46 -- 542
-					local by = safeB + math.max(54, deckHOv * 0.42 - bh * 0.5) -- 543
-					local rRetry = Rect(padX, by, bw, bh) -- 544
-					local rTitle = Rect(padX + bw + gap, by, bw, bh) -- 545
-					rectZones[#rectZones + 1] = {id = "escort:retry", rect = rRetry} -- 546
-					rectZones[#rectZones + 1] = {id = "escort:title", rect = rTitle} -- 547
-					local ____self_portraitModalPills_18 = self.portraitModalPills -- 547
-					____self_portraitModalPills_18[#____self_portraitModalPills_18 + 1] = { -- 548
-						id = "escort:retry", -- 548
-						rect = rRetry, -- 548
-						label = "重整再赴", -- 548
-						accent = "amber", -- 548
-						highlighted = true -- 548
-					} -- 548
-					local ____self_portraitModalPills_19 = self.portraitModalPills -- 548
-					____self_portraitModalPills_19[#____self_portraitModalPills_19 + 1] = { -- 549
-						id = "escort:title", -- 549
-						rect = rTitle, -- 549
-						label = "返回标题", -- 549
-						accent = "silk", -- 549
-						highlighted = false -- 549
-					} -- 549
-				elseif deckHOv >= 180 then -- 549
-					local offers = p:getStoryTalentOffers() -- 551
-					local count = math.min(#offers, #params.storyTalentBoxes) -- 552
-					if count > 0 then -- 552
-						local tall = p.talentModalActive -- 554
-						local cardW = (availW - gap * (count - 1)) / count -- 555
-						local togH = tall and 36 or 0 -- 556
-						local cardH = tall and math.max( -- 557
-							92, -- 557
-							math.min(148, deckHOv - safeB - togH - 54) -- 557
-						) or 48 -- 557
-						local cardY = deckHOv - cardH - 10 -- 558
-						do -- 558
-							local ti = 0 -- 559
-							while ti < count do -- 559
-								local r = Rect(padX + ti * (cardW + gap), cardY, cardW, cardH) -- 560
-								rectZones[#rectZones + 1] = { -- 561
-									id = "talent:" .. tostring(ti), -- 561
-									rect = r -- 561
-								} -- 561
-								local ____self_portraitTalentCards_20 = self.portraitTalentCards -- 561
-								____self_portraitTalentCards_20[#____self_portraitTalentCards_20 + 1] = {slot = ti, id = offers[ti + 1], rect = r, tall = tall} -- 562
-								ti = ti + 1 -- 559
-							end -- 559
-						end -- 559
-						if tall then -- 559
-							local tw = math.min(168, availW * 0.54) -- 565
-							local rTog = Rect( -- 566
-								(ovW - tw) * 0.5, -- 566
-								math.max(safeB + 30, cardY - togH - 10), -- 566
-								tw, -- 566
-								togH -- 566
-							) -- 566
-							rectZones[#rectZones + 1] = {id = "talent:toggle", rect = rTog} -- 567
-							local ____self_portraitModalPills_21 = self.portraitModalPills -- 567
-							____self_portraitModalPills_21[#____self_portraitModalPills_21 + 1] = { -- 568
-								id = "talent:toggle", -- 568
-								rect = rTog, -- 568
-								label = "收束看地形", -- 568
-								accent = "silk", -- 568
-								highlighted = false -- 568
-							} -- 568
+	local pts = {} -- 169
+	local i = 0 -- 170
+	do -- 170
+		i = 0 -- 171
+		while i < segments do -- 171
+			local a = TWO_PI * i / segments -- 172
+			pts[#pts + 1] = Vec2( -- 173
+				cx + math.cos(a) * r, -- 173
+				cy + math.sin(a) * r -- 173
+			) -- 173
+			i = i + 1 -- 171
+		end -- 171
+	end -- 171
+	if borderWidth > 0 and borderColor ~= nil then -- 171
+		draw:drawPolygon(pts, fill, borderWidth, borderColor) -- 176
+	else -- 176
+		draw:drawPolygon(pts, fill) -- 178
+	end -- 178
+end -- 159
+local function isNearLowLedgeForButton(p) -- 182
+	if p.childMode then -- 182
+		return false -- 183
+	end -- 183
+	local a = p.player -- 184
+	local probeX = a.x + a.facing * 26 -- 185
+	local i = 0 -- 186
+	do -- 186
+		i = 0 -- 187
+		while i < #p.boxes do -- 187
+			do -- 187
+				local b = p.boxes[i + 1] -- 188
+				if b.broken == true or b.hidden == true then -- 188
+					goto __continue32 -- 189
+				end -- 189
+				local h = b.y1 - b.y0 -- 190
+				if h >= 24 and h <= 62 and probeX >= b.x0 - 16 and probeX <= b.x1 + 16 and math.abs(a.y - b.y0) <= 14 then -- 190
+					return true -- 193
+				end -- 193
+			end -- 193
+			::__continue32:: -- 193
+			i = i + 1 -- 187
+		end -- 187
+	end -- 187
+	return false -- 196
+end -- 182
+local function isInLowArch(p) -- 199
+	if p:isUnderLowCeiling() then -- 199
+		return true -- 200
+	end -- 200
+	local arch = p.room.arch -- 201
+	if arch.h <= 0 then -- 201
+		return false -- 202
+	end -- 202
+	return p.player.x >= arch.x0 - 10 and p.player.x <= arch.x1 + 10 and p.player.y <= arch.y + arch.h -- 203
+end -- 199
+____exports.TouchControls = __TS__Class() -- 206
+local TouchControls = ____exports.TouchControls -- 206
+TouchControls.name = "TouchControls" -- 206
+function TouchControls.prototype.____constructor(self, parent, portraitDelegate) -- 227
+	self.portraitTalentCards = {} -- 217
+	self.portraitModalPills = {} -- 218
+	self.portraitCraftCards = {} -- 219
+	self.lastScreen = "title" -- 222
+	self.time = 0 -- 224
+	self.hasDrawn = false -- 225
+	self.portraitDelegate = portraitDelegate -- 228
+	self.overlayRoot = Node() -- 230
+	self.overlayRoot.order = 60 -- 231
+	self.overlayRoot:addTo(parent) -- 232
+	if portraitDelegate ~= nil then -- 232
+		local deck = DrawNode() -- 235
+		deck.order = 0 -- 236
+		deck:addTo(self.overlayRoot) -- 237
+		self.deckDraw = deck -- 238
+	end -- 238
+	self.padDraw = DrawNode() -- 241
+	self.padDraw.order = 2 -- 242
+	self.padDraw:addTo(self.overlayRoot) -- 243
+	self.padArt = __TS__New(AssetSlotHost, self.overlayRoot, 3) -- 245
+	self.padInkDraw = DrawNode() -- 247
+	self.padInkDraw.order = 5 -- 248
+	self.padInkDraw:addTo(self.overlayRoot) -- 249
+	local additive = BlendFunc("SrcAlpha", "One") -- 251
+	self.padGlow = DrawNode() -- 252
+	self.padGlow.order = 7 -- 253
+	self.padGlow.blendFunc = additive -- 254
+	self.padGlow:addTo(self.overlayRoot) -- 255
+	self.texts = __TS__New(TextPool, self.overlayRoot, 10, {xs = 24, sm = 12}) -- 258
+end -- 227
+function TouchControls.prototype.getAllocatedLabelCount(self) -- 261
+	return self.texts.totalAllocated -- 262
+end -- 261
+function TouchControls.prototype.getTopRightStageAvoidUi(self) -- 269
+	local ctx = self.lastContext -- 270
+	if ctx == nil or not ctx.overlayActive or ctx.viewport.isPortrait then -- 270
+		return 0 -- 272
+	end -- 272
+	local vp = ctx.viewport -- 274
+	local ovScale = math.max(0.25, ctx.overlayScale) -- 275
+	local uiScale = math.max(0.25, vp.uiScale) -- 276
+	local stageRight = vp.stageX + vp.stageW -- 277
+	local stageTop = vp.stageY + vp.stageH -- 278
+	local hudBandMinY = stageTop - 92 * uiScale -- 279
+	local maxAvoid = 0 -- 280
+	local i = 0 -- 281
+	do -- 281
+		i = 0 -- 282
+		while i < #ctx.buttons do -- 282
+			do -- 282
+				local btn = ctx.buttons[i + 1] -- 283
+				if btn.id ~= "pause" and btn.id ~= "mute" and btn.id ~= "fullscreen" then -- 283
+					goto __continue44 -- 285
+				end -- 285
+				local bx0 = (btn.rect ~= nil and btn.rect.x or btn.x - btn.r) * ovScale -- 287
+				local by0 = (btn.rect ~= nil and btn.rect.y or btn.y - btn.r) * ovScale -- 288
+				local by1 = (btn.rect ~= nil and btn.rect.y + btn.rect.height or btn.y + btn.r) * ovScale -- 289
+				if by0 >= stageTop or by1 <= hudBandMinY then -- 289
+					goto __continue44 -- 291
+				end -- 291
+				if bx0 < stageRight then -- 291
+					local intrusionUi = (stageRight - bx0) / uiScale + 18 -- 294
+					if intrusionUi > maxAvoid then -- 294
+						maxAvoid = intrusionUi -- 296
+					end -- 296
+				end -- 296
+			end -- 296
+			::__continue44:: -- 296
+			i = i + 1 -- 282
+		end -- 282
+	end -- 282
+	return math.max( -- 300
+		0, -- 300
+		math.min( -- 300
+			260, -- 300
+			math.floor(maxAvoid + 0.5) -- 300
+		) -- 300
+	) -- 300
+end -- 269
+function TouchControls.prototype.getLayoutSummary(self, router) -- 303
+	local buttonIds = {} -- 313
+	local zoneIds = {} -- 314
+	if self.lastContext ~= nil then -- 314
+		local i = 0 -- 316
+		do -- 316
+			i = 0 -- 317
+			while i < #self.lastContext.buttons do -- 317
+				buttonIds[#buttonIds + 1] = self.lastContext.buttons[i + 1].id -- 318
+				i = i + 1 -- 317
+			end -- 317
+		end -- 317
+		do -- 317
+			i = 0 -- 320
+			while i < #self.lastContext.rectZones do -- 320
+				zoneIds[#zoneIds + 1] = self.lastContext.rectZones[i + 1].id -- 321
+				i = i + 1 -- 320
+			end -- 320
+		end -- 320
+	end -- 320
+	local ____buttonIds_6 = buttonIds -- 325
+	local ____zoneIds_7 = zoneIds -- 326
+	local ____temp_0 -- 327
+	if self.lastContext ~= nil then -- 327
+		____temp_0 = self.lastContext.viewport.isPortrait -- 327
+	else -- 327
+		____temp_0 = false -- 327
+	end -- 327
+	local ____temp_1 -- 328
+	if self.lastContext ~= nil then -- 328
+		____temp_1 = self.lastContext.overlayActive -- 328
+	else -- 328
+		____temp_1 = false -- 328
+	end -- 328
+	local ____temp_2 -- 329
+	if router ~= nil then -- 329
+		____temp_2 = router.crouchToggled -- 329
+	else -- 329
+		____temp_2 = false -- 329
+	end -- 329
+	local ____temp_3 -- 330
+	if router ~= nil then -- 330
+		____temp_3 = router.slowToggled -- 330
+	else -- 330
+		____temp_3 = false -- 330
+	end -- 330
+	local ____temp_4 -- 331
+	if router ~= nil then -- 331
+		____temp_4 = router.coverToggled -- 331
+	else -- 331
+		____temp_4 = false -- 331
+	end -- 331
+	local ____temp_5 -- 332
+	if router ~= nil then -- 332
+		____temp_5 = router.cartGripLatched -- 332
+	else -- 332
+		____temp_5 = false -- 332
+	end -- 332
+	return { -- 324
+		buttonIds = ____buttonIds_6, -- 325
+		zoneIds = ____zoneIds_7, -- 326
+		isPortrait = ____temp_0, -- 327
+		overlayActive = ____temp_1, -- 328
+		crouchToggled = ____temp_2, -- 329
+		slowToggled = ____temp_3, -- 330
+		coverToggled = ____temp_4, -- 331
+		cartGripLatch = ____temp_5 -- 332
+	} -- 332
+end -- 303
+function TouchControls.prototype.syncContext(self, params) -- 336
+	self.time = self.time + math.min( -- 337
+		0.05, -- 337
+		math.max(0, params.dt) -- 337
+	) -- 337
+	self.portraitTalentCards = {} -- 338
+	self.portraitModalPills = {} -- 339
+	self.portraitCraftCards = {} -- 340
+	self.portraitReloadPadVis = nil -- 341
+	self.tacticalPill = nil -- 342
+	self.lastScreen = params.screen -- 343
+	self.lastPlay = params.play -- 344
+	local vp = params.viewport -- 346
+	local p = params.play -- 347
+	local router = params.router -- 348
+	local pDel = self.portraitDelegate -- 349
+	local isPortrait = pDel ~= nil and vp.isPortrait -- 350
+	local overlayScale = isPortrait and math.max(1, vp.portraitScale) or computeLandscapeOverlayScale(vp) -- 351
+	local ovW = vp.fullW / math.max(0.25, overlayScale) -- 352
+	local ovH = vp.fullH / math.max(0.25, overlayScale) -- 353
+	local deckHOv = vp.deckH / math.max(0.25, overlayScale) -- 354
+	local safeL = vp.safe.left / math.max(0.25, overlayScale) -- 355
+	local safeR = vp.safe.right / math.max(0.25, overlayScale) -- 356
+	local safeT = vp.safe.top / math.max(0.25, overlayScale) -- 357
+	local safeB = vp.safe.bottom / math.max(0.25, overlayScale) -- 358
+	local stageLeftOv = vp.stageX / math.max(0.25, overlayScale) -- 359
+	local stageRightOv = (vp.stageX + vp.stageW) / math.max(0.25, overlayScale) -- 360
+	local stageBotOv = vp.stageY / math.max(0.25, overlayScale) -- 361
+	local stageTopOv = (vp.stageY + vp.stageH) / math.max(0.25, overlayScale) -- 362
+	local leftMatteOv = stageLeftOv -- 363
+	local rightMatteOv = ovW - stageRightOv -- 364
+	local botMatteOv = stageBotOv -- 365
+	local topMatteOv = ovH - stageTopOv -- 366
+	local overlayActive = params.overlayActive -- 368
+	local sc = router.settings.touchScale -- 369
+	local isPlayMode = params.mode == 1 and params.screen == "play" and p ~= nil -- 371
+	local gameplayActive = isPlayMode -- 372
+	local ____temp_10 = not isPlayMode or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or params.ledgerOpen == true -- 373
+	if not ____temp_10 then -- 373
+		local ____opt_8 = p.tutorialGuide -- 373
+		____temp_10 = (____opt_8 and ____opt_8.completed) == true -- 373
+	end -- 373
+	local modal = ____temp_10 -- 373
+	local cutsceneBlocking = isPlayMode and p ~= nil and isCutsceneBlockingPlay(p) -- 376
+	local allowDepth = p ~= nil and p.room.depth ~= nil -- 378
+	local cart = p ~= nil and p.room.cart or nil -- 379
+	local cartNearby = p ~= nil and cart ~= nil and not p.cartDocked and cart.bodyW > 0 and (p.gripping or p:cartHandleInReach()) -- 380
+	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed -- 382
+	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower") -- 383
+	local gateWait = isPlayMode and p ~= nil and p.phase == "gate-wait" -- 384
+	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not gateWait and not p.gripping and not cutsceneBlocking and not modal and p.escort.state ~= "calming" -- 385
+	local buttons = {} -- 388
+	local rectZones = {} -- 389
+	local pGeom = isPortrait and pDel ~= nil and pDel:computeStickGeom( -- 391
+		vp, -- 392
+		ovW, -- 392
+		safeL, -- 392
+		safeB, -- 392
+		sc -- 392
+	) or nil -- 392
+	local stickMaxR = pGeom ~= nil and pGeom.stickMaxR or STICK_BASE_R_LANDSCAPE * sc -- 394
+	local landStickX = leftMatteOv > 24 and math.max( -- 396
+		safeL + 92 * sc, -- 397
+		math.min(safeL + 126 * sc, leftMatteOv * 0.55 + 48 * sc) -- 397
+	) or safeL + 126 * sc -- 397
+	local landStickY = botMatteOv > 2 and math.max(safeB + 112 * sc, stageBotOv + 66 * sc) or safeB + 126 * sc -- 399
+	local stickDefaultX = pGeom ~= nil and pGeom.stickDefaultX or landStickX -- 402
+	local stickDefaultY = pGeom ~= nil and pGeom.stickDefaultY or landStickY -- 403
+	local stickZoneMaxX = gateWait and 0 or (pGeom ~= nil and pGeom.stickZoneMaxX or ovW * 0.46) -- 404
+	local stickZoneMaxY = gateWait and 0 or (pGeom ~= nil and pGeom.stickZoneMaxY or ovH - 110) -- 405
+	local bottleCancelCenter = {x = ovW - safeR - 106 * sc, y = safeB + 124 * sc, r = 44 * sc} -- 407
+	local fireCancelCenter = isPortrait and ({ -- 408
+		x = ovW * 0.5, -- 409
+		y = math.max(safeB + 40 * sc, deckHOv - 38 * sc), -- 409
+		r = 34 * sc -- 409
+	}) or ({x = ovW - safeR - 278 * sc, y = safeB + 236 * sc, r = 38 * sc}) -- 409
+	if overlayActive then -- 409
+		if isPortrait and pDel ~= nil then -- 409
+			pDel:pushTopButtons( -- 415
+				buttons, -- 416
+				vp, -- 416
+				ovW, -- 416
+				ovH, -- 416
+				safeR, -- 416
+				gameplayActive, -- 416
+				p, -- 416
+				params.isMuted, -- 417
+				params.isFullscreen, -- 417
+				params.canToggleFullscreen -- 417
+			) -- 417
+		elseif isPlayMode and not modal then -- 417
+			local px = rightMatteOv - safeR >= 100 and math.max(stageRightOv + 4, ovW - safeR - 102) or ovW - safeR - 112 -- 420
+			local py = ovH - safeT - 66 -- 423
+			if topMatteOv >= 64 then -- 423
+				py = math.max( -- 426
+					stageTopOv + 8, -- 426
+					math.min( -- 426
+						ovH - safeT - 48, -- 426
+						stageTopOv + math.max(10, (topMatteOv - 42) * 0.35) -- 426
+					) -- 426
+				) -- 426
+			elseif topMatteOv > 2 then -- 426
+				py = stageTopOv - math.max(0, safeT - topMatteOv) - 58 -- 429
+			end -- 429
+			buttons[#buttons + 1] = { -- 431
+				id = "pause", -- 432
+				x = px + 46, -- 433
+				y = py + 21, -- 434
+				r = 28, -- 435
+				shape = "pill", -- 436
+				rect = Rect(px, py, 94, 42), -- 437
+				label = "暂歇", -- 438
+				accent = "silk", -- 439
+				active = false, -- 440
+				highlighted = false, -- 441
+				progress = 0, -- 442
+				dimmed = false -- 443
+			} -- 443
+			if params.showWebTopPills then -- 443
+				local mw = 58 -- 446
+				local mx = px - mw - 10 -- 447
+				buttons[#buttons + 1] = { -- 448
+					id = "mute", -- 449
+					x = mx + mw * 0.5, -- 450
+					y = py + 21, -- 451
+					r = 22, -- 452
+					shape = "pill", -- 453
+					rect = Rect(mx, py + 4, mw, 34), -- 454
+					label = params.isMuted and "静音" or "有声", -- 455
+					accent = params.isMuted and "rouge" or "cyan", -- 456
+					active = params.isMuted, -- 457
+					highlighted = false, -- 458
+					progress = 0, -- 459
+					dimmed = false -- 460
+				} -- 460
+				if params.canToggleFullscreen then -- 460
+					local fw = 58 -- 463
+					local fx = mx - fw - 8 -- 464
+					buttons[#buttons + 1] = { -- 465
+						id = "fullscreen", -- 466
+						x = fx + fw * 0.5, -- 467
+						y = py + 21, -- 468
+						r = 22, -- 469
+						shape = "pill", -- 470
+						rect = Rect(fx, py + 4, fw, 34), -- 471
+						label = params.isFullscreen and "窗口" or "全屏", -- 472
+						accent = "silk", -- 473
+						active = params.isFullscreen, -- 474
+						highlighted = false, -- 475
+						progress = 0, -- 476
+						dimmed = false -- 477
+					} -- 477
+				end -- 477
+			end -- 477
+		end -- 477
+	end -- 477
+	if isPortrait and pDel ~= nil and overlayActive and params.screen ~= "splash" and (not gameplayActive or isPlayMode and p ~= nil and p.paused) then -- 477
+		pDel:pushMenuNavButtons( -- 487
+			buttons, -- 487
+			vp, -- 487
+			ovW, -- 487
+			safeL, -- 487
+			safeR, -- 487
+			safeB -- 487
+		) -- 487
+	end -- 487
+	local prompt -- 491
+	local portraitReloadPad -- 492
+	if isPlayMode and p ~= nil and not p.paused and not cutsceneBlocking then -- 492
+		local function addZone(id, b) -- 494
+			rectZones[#rectZones + 1] = { -- 495
+				id = id, -- 495
+				rect = Rect((vp.stageX + b.x * vp.uiScale) / overlayScale, (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale, b.height * vp.uiScale / overlayScale) -- 495
+			} -- 495
+		end -- 494
+		if p.reloadOpen and isPortrait and overlayActive and deckHOv >= 168 then -- 494
+			local wheel = params.reloadWheelLayout or ({panelCenterX = 940, panelCenterY = 374, cellStep = 66}) -- 502
+			local padX = math.max(14, safeL + 12) -- 503
+			local btnY = safeB + 32 -- 504
+			local btnH = 38 -- 505
+			local gridBot = btnY + btnH + 22 -- 506
+			local gridTop = deckHOv - 20 -- 507
+			local availH = math.max(108, gridTop - gridBot) -- 508
+			local step = math.max( -- 509
+				46, -- 509
+				math.min( -- 509
+					72, -- 509
+					math.min((ovW - padX * 2 - 44) * 0.44, availH * 0.42) -- 509
+				) -- 509
+			) -- 509
+			local cx = ovW * 0.5 -- 510
+			local cy = gridBot + availH * 0.5 -- 511
+			local padHalf = step + 34 -- 512
+			local padRect = Rect(cx - padHalf, cy - padHalf, padHalf * 2, padHalf * 2) -- 513
+			portraitReloadPad = { -- 514
+				cx = cx, -- 515
+				cy = cy, -- 516
+				step = step, -- 517
+				wheelCx = wheel.panelCenterX, -- 518
+				wheelCy = wheel.panelCenterY, -- 519
+				wheelStep = wheel.cellStep, -- 520
+				rect = padRect -- 521
+			} -- 521
+			self.portraitReloadPadVis = { -- 523
+				cx = cx, -- 523
+				cy = cy, -- 523
+				step = step, -- 523
+				rect = padRect, -- 523
+				path = __TS__ArraySlice(p.reloadPath) -- 523
+			} -- 523
+			local hasAmmo = p:canUseAmmoPack() -- 525
+			local gap = 8 -- 526
+			local availW = ovW - padX * 2 -- 527
+			local count = hasAmmo and 3 or 2 -- 528
+			local bw = (availW - gap * (count - 1)) / count -- 529
+			local rReset = Rect(padX, btnY, bw, btnH) -- 530
+			local rCancel = Rect(padX + bw + gap, btnY, bw, btnH) -- 531
+			rectZones[#rectZones + 1] = {id = "reload:reset", rect = rReset} -- 532
+			rectZones[#rectZones + 1] = {id = "reload:cancel", rect = rCancel} -- 533
+			local ____self_portraitModalPills_11 = self.portraitModalPills -- 533
+			____self_portraitModalPills_11[#____self_portraitModalPills_11 + 1] = { -- 534
+				id = "reload:reset", -- 534
+				rect = rReset, -- 534
+				label = "重画", -- 534
+				accent = "rouge", -- 534
+				highlighted = #p.reloadPath > 1 -- 534
+			} -- 534
+			local ____self_portraitModalPills_12 = self.portraitModalPills -- 534
+			____self_portraitModalPills_12[#____self_portraitModalPills_12 + 1] = { -- 535
+				id = "reload:cancel", -- 535
+				rect = rCancel, -- 535
+				label = "收起盘面", -- 535
+				accent = "silk", -- 535
+				highlighted = false -- 535
+			} -- 535
+			if hasAmmo then -- 535
+				local rAmmo = Rect(padX + (bw + gap) * 2, btnY, bw, btnH) -- 537
+				rectZones[#rectZones + 1] = {id = "reload:ammo", rect = rAmmo} -- 538
+				local ____self_portraitModalPills_13 = self.portraitModalPills -- 538
+				____self_portraitModalPills_13[#____self_portraitModalPills_13 + 1] = { -- 539
+					id = "reload:ammo", -- 539
+					rect = rAmmo, -- 539
+					label = "弹包 ×" .. tostring(p.run.inventory.ammo), -- 539
+					accent = "amber", -- 539
+					highlighted = true -- 539
+				} -- 539
+			end -- 539
+		end -- 539
+		if p.craftBench.active and isPortrait and overlayActive and deckHOv >= 168 then -- 539
+			local padX = math.max(12, safeL + 10) -- 545
+			local gap = 8 -- 546
+			local availW = ovW - padX * 2 -- 547
+			local btnY = safeB + 32 -- 548
+			local btnH = 40 -- 549
+			local selIdx = params.craftSelectedIdx or 0 -- 550
+			local count = #CRAFT_RECIPES -- 551
+			if count > 0 then -- 551
+				local cardW = (availW - gap * (count - 1)) / count -- 553
+				local cardY = btnY + btnH + 12 -- 554
+				local cardH = math.max( -- 555
+					76, -- 555
+					math.min(138, deckHOv - cardY - 12) -- 555
+				) -- 555
+				local inv = p.run.inventory -- 556
+				local ci = 0 -- 557
+				do -- 557
+					ci = 0 -- 558
+					while ci < count do -- 558
+						local rec = CRAFT_RECIPES[ci + 1] -- 559
+						local r = Rect(padX + ci * (cardW + gap), cardY, cardW, cardH) -- 560
+						rectZones[#rectZones + 1] = { -- 561
+							id = "craft:card:" .. tostring(ci), -- 561
+							rect = r -- 561
+						} -- 561
+						local crafted = p.run.story.craftedWeapon == rec.id -- 562
+						local equipped = p.equippedWeapon == rec.id -- 563
+						local miss = missingMaterials(inv, rec) -- 564
+						local canCraft = not crafted and p.run.story.craftedWeapon == "" and #miss == 0 -- 565
+						local costParts = {} -- 566
+						if (rec.cost.wood or 0) > 0 then -- 566
+							costParts[#costParts + 1] = (("木 " .. tostring(inv.wood)) .. "/") .. tostring(rec.cost.wood or 0) -- 567
+						end -- 567
+						if (rec.cost.bell or 0) > 0 then -- 567
+							costParts[#costParts + 1] = (("铃 " .. tostring(inv.bell)) .. "/") .. tostring(rec.cost.bell or 0) -- 568
 						end -- 568
-					end -- 568
-				end -- 568
-			end -- 568
-		end -- 568
-	end -- 568
-	if isPlayMode and p ~= nil and not modal and not cutsceneBlocking then -- 568
-		prompt = deriveWorldPrompt(p) -- 576
-		if prompt ~= nil and (string.find(prompt.keyTag, "E", nil, true) or 0) - 1 >= 0 and params.cam ~= nil and params.assistHintsEnabled then -- 576
-			local keyW = math.max( -- 579
-				24, -- 579
-				visualTextWidth(prompt.keyTag, 15) + 16 -- 579
-			) -- 579
-			local labelW = visualTextWidth(prompt.label, 15) -- 580
-			local pillW = keyW + labelW + 24 -- 581
-			local padX = math.max(115, pillW * 0.5 + 24) -- 582
-			local point = params.cam:worldToScreen(prompt.x, prompt.y) -- 583
-			local sxUi = math.max( -- 584
-				padX + vp.safeUi.left, -- 584
-				math.min(vp.uiW - padX - vp.safeUi.right, point.x / vp.uiScale) -- 584
-			) -- 584
-			local syUi = math.max( -- 585
-				96 + vp.safeUi.bottom, -- 585
-				math.min(vp.uiH - 110 - vp.safeUi.top, point.y / vp.uiScale) -- 585
-			) -- 585
-			local vx = vp.stageX + (sxUi - pillW * 0.5 - 12) * vp.uiScale -- 586
-			local vy = vp.stageY + (syUi - 22) * vp.uiScale -- 587
-			rectZones[#rectZones + 1] = { -- 588
-				id = "worldPrompt", -- 589
-				rect = Rect(vx / overlayScale, vy / overlayScale, (pillW + 24) * vp.uiScale / overlayScale, 44 * vp.uiScale / overlayScale) -- 590
-			} -- 590
-		end -- 590
-	end -- 590
-	if isPlayMode and p ~= nil and not p.paused and not modal and params.modeLocked == true and not overlayActive and params.hudPauseBox ~= nil and params.hudPauseBox.width > 0 then -- 590
-		local b = params.hudPauseBox -- 602
-		rectZones[#rectZones + 1] = { -- 603
-			id = "emergencyPause", -- 604
-			rect = Rect((vp.stageX + b.x * vp.uiScale) / overlayScale, (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale, b.height * vp.uiScale / overlayScale) -- 605
-		} -- 605
-	end -- 605
-	if isPlayMode and p ~= nil and not p.paused and overlayActive and not isPortrait and p.room.key == "tower" and p.phase == "tower-end" and p:towerEndReady() then -- 605
-		local cx = ovW * 0.5 -- 616
-		local cy = safeB + 46 -- 617
-		buttons[#buttons + 1] = { -- 618
-			id = "nav_confirm", -- 619
-			x = cx, -- 620
-			y = cy, -- 621
-			r = 26, -- 622
-			shape = "pill", -- 623
-			rect = Rect(cx - 88, cy - 22, 176, 44), -- 624
-			label = "继续 · 归程", -- 625
-			accent = "amber", -- 626
-			active = false, -- 627
-			highlighted = true, -- 628
-			progress = 0, -- 629
-			dimmed = false -- 630
-		} -- 630
-	end -- 630
-	if overlayActive and gameplayActive and p ~= nil and not modal and not cutsceneBlocking then -- 630
-		local interactMeta = deriveInteractActionMeta( -- 636
-			p, -- 636
-			prompt or deriveWorldPrompt(p), -- 636
-			cartNearby, -- 636
-			router.cartGripLatched -- 636
-		) -- 636
-		local nearLedge = isNearLowLedgeForButton(p) -- 637
-		if isPortrait and pDel ~= nil and pGeom ~= nil then -- 637
-			bottleCancelCenter = pDel:pushActionButtons( -- 640
-				buttons, -- 641
-				vp, -- 641
-				ovW, -- 641
-				safeR, -- 641
-				safeB, -- 641
-				pGeom, -- 641
-				sc, -- 641
-				p, -- 642
-				isPlayMode, -- 642
-				canBottleAim, -- 642
-				nearLedge, -- 642
-				interactMeta, -- 642
-				router -- 642
-			) -- 642
-			if not p.childMode and not peacefulRoom and not gateWait then -- 642
-				local tac = p:getTacticalItemAction() -- 645
-				if tac ~= nil then -- 645
-					local u = pGeom.unitPortrait * sc -- 647
-					local pw = math.floor(76 * u + 0.5) -- 648
-					local ph = math.floor(32 * u + 0.5) -- 649
-					local rightX = ovW - safeR - math.floor(64 * u + 0.5) -- 650
-					local bottomY = math.max( -- 651
-						safeB + math.floor(68 * u + 0.5), -- 651
-						deckHOv * 0.36 -- 651
-					) -- 651
-					local tx = rightX - math.floor(166 * u + 0.5) -- 652
-					local ty = bottomY + math.floor(56 * u + 0.5) -- 653
-					local tr = Rect(tx - pw * 0.5, ty - ph * 0.5, pw, ph) -- 654
-					rectZones[#rectZones + 1] = {id = "tactical:use", rect = tr} -- 655
-					self.tacticalPill = { -- 656
-						rect = tr, -- 657
-						label = tac.label .. (tac.count > 0 and "×" .. tostring(tac.count) or ""), -- 658
-						accent = (tac.kind == "ammo" or tac.kind == "shield") and "rouge" or "amber" -- 659
-					} -- 659
-				end -- 659
-			end -- 659
-		else -- 659
-			local rightX = ovW - safeR - 92 * sc -- 664
-			local bottomY = safeB + 110 * sc -- 665
-			bottleCancelCenter = {x = rightX - 186 * sc, y = bottomY + 126 * sc, r = 42 * sc} -- 666
-			fireCancelCenter = {x = rightX - 196 * sc, y = bottomY + 136 * sc, r = 38 * sc} -- 667
-			local fireVis = router:getFireStickVisual() -- 668
-			local inLowCeiling = isInLowArch(p) -- 669
-			if gateWait then -- 669
-				local ____temp_23 = ovW * 0.5 -- 674
-				local ____temp_24 = safeB + 82 * sc -- 675
-				local ____temp_25 = 50 * sc -- 676
-				local ____interactMeta_label_26 = interactMeta.label -- 677
-				local ____temp_22 -- 678
-				if interactMeta.subLabel ~= "" then -- 678
-					____temp_22 = interactMeta.subLabel -- 678
-				else -- 678
-					____temp_22 = "按住不放" -- 678
-				end -- 678
-				buttons[#buttons + 1] = { -- 672
-					id = "interact", -- 673
-					x = ____temp_23, -- 674
-					y = ____temp_24, -- 675
-					r = ____temp_25, -- 676
-					label = ____interactMeta_label_26, -- 677
-					subLabel = ____temp_22, -- 678
-					accent = "amber", -- 679
-					active = router:isButtonHeld("interact"), -- 680
-					highlighted = true, -- 681
-					progress = interactMeta.progress, -- 682
-					dimmed = false -- 683
-				} -- 683
-			elseif not p.childMode then -- 683
-				if not peacefulRoom then -- 683
-					buttons[#buttons + 1] = { -- 687
-						id = "fire", -- 688
-						x = rightX, -- 689
-						y = bottomY + 12 * sc, -- 690
-						r = 44 * sc, -- 691
-						label = fireVis.dragging and (fireVis.cancelHover and "松手取消" or "松手射") or "开火", -- 692
-						subLabel = fireVis.dragging and "" or "拖瞄", -- 693
-						accent = "rouge", -- 694
-						active = router:isButtonHeld("fire"), -- 695
-						highlighted = p.reloadPendingEffect ~= "", -- 696
-						progress = 0, -- 697
-						dimmed = p.gripping -- 698
-					} -- 698
-				end -- 698
-				if not peacefulRoom or p.phase ~= "tower-end" then -- 698
-					buttons[#buttons + 1] = { -- 702
-						id = "jump", -- 703
-						x = peacefulRoom and rightX or rightX - 118 * sc, -- 704
-						y = peacefulRoom and bottomY + 10 * sc or bottomY - 12 * sc, -- 705
-						r = 33 * sc, -- 706
-						label = nearLedge and "翻越" or (peacefulRoom and "跳跃" or "翻滚"), -- 707
-						accent = "cyan", -- 708
-						active = router:isButtonHeld("jump"), -- 709
-						highlighted = nearLedge, -- 710
-						progress = 0, -- 711
-						dimmed = p.gripping -- 712
-					} -- 712
-				end -- 712
-				if not peacefulRoom then -- 712
-					buttons[#buttons + 1] = { -- 716
-						id = "cover", -- 717
-						x = rightX - 122 * sc, -- 718
-						y = bottomY + 92 * sc, -- 719
-						r = 31 * sc, -- 720
-						label = router.coverToggled and "离掩" or "掩体", -- 721
-						accent = "cyan", -- 722
-						active = router.coverToggled, -- 723
-						highlighted = p.coverNear and not router.coverToggled, -- 724
-						progress = 0, -- 725
-						dimmed = not p.coverNear and not router.coverToggled -- 726
-					} -- 726
-				end -- 726
-				buttons[#buttons + 1] = { -- 729
-					id = "interact", -- 730
-					x = rightX - 8 * sc, -- 731
-					y = bottomY + 126 * sc, -- 732
-					r = 36 * sc, -- 733
-					label = interactMeta.label, -- 734
-					subLabel = interactMeta.subLabel, -- 735
-					accent = interactMeta.urgent and "rouge" or "amber", -- 736
-					active = router:isButtonHeld("interact"), -- 737
-					highlighted = interactMeta.available, -- 738
-					progress = interactMeta.progress, -- 739
-					dimmed = not interactMeta.available -- 740
-				} -- 740
-				local ____temp_29 = isPlayMode and not peacefulRoom -- 742
-				if ____temp_29 then -- 742
-					local ____opt_27 = p.room.campaign -- 742
-					____temp_29 = (____opt_27 and ____opt_27.reloadPuzzle) == true -- 742
-				end -- 742
-				if ____temp_29 and p.reloadPendingEffect == "" and not p.reloadOpen then -- 742
-					buttons[#buttons + 1] = { -- 744
-						id = "flare", -- 745
-						x = rightX - 208 * sc, -- 746
-						y = bottomY + 10 * sc, -- 747
-						r = 28 * sc, -- 748
-						label = "换弹", -- 749
-						accent = "amber", -- 750
-						active = false, -- 751
-						highlighted = false, -- 752
-						progress = 0, -- 753
-						dimmed = p.gripping -- 754
-					} -- 754
-				end -- 754
-				if isPlayMode and p.archive.artifactOwned then -- 754
-					local eq = p.equippedWeapon == "time_shuttler" -- 758
-					local aw = 68 * sc -- 759
-					local ah = 34 * sc -- 760
-					local ax = rightX - 206 * sc -- 761
-					local ay = bottomY + 92 * sc -- 762
-					buttons[#buttons + 1] = { -- 763
-						id = "artifact", -- 764
-						x = ax, -- 765
-						y = ay, -- 766
-						r = 24 * sc, -- 767
-						shape = "pill", -- 768
-						rect = Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah), -- 769
-						label = eq and "收器" or "穿梭", -- 770
-						accent = "amber", -- 771
-						active = eq, -- 772
-						highlighted = eq, -- 773
-						progress = 0, -- 774
-						dimmed = false -- 775
-					} -- 775
-				end -- 775
-				if isPlayMode and not peacefulRoom then -- 775
-					local tac = p:getTacticalItemAction() -- 780
-					if tac ~= nil then -- 780
-						local tw = 86 * sc -- 782
-						local th = 36 * sc -- 783
-						local tx = rightX - 206 * sc -- 784
-						local ty = bottomY + 138 * sc -- 785
-						local tr = Rect(tx - tw * 0.5, ty - th * 0.5, tw, th) -- 786
-						rectZones[#rectZones + 1] = {id = "tactical:use", rect = tr} -- 787
-						self.tacticalPill = { -- 788
-							rect = tr, -- 789
-							label = tac.label .. (tac.count > 0 and "×" .. tostring(tac.count) or ""), -- 790
-							accent = (tac.kind == "ammo" or tac.kind == "shield") and "rouge" or "amber" -- 791
-						} -- 791
-					end -- 791
-				end -- 791
-			else -- 791
-				buttons[#buttons + 1] = { -- 796
-					id = "jump", -- 797
-					x = rightX, -- 798
-					y = bottomY + 12 * sc, -- 799
-					r = 38 * sc, -- 800
-					label = "跳跃", -- 801
-					accent = "amber", -- 802
-					active = router:isButtonHeld("jump"), -- 803
-					highlighted = false, -- 804
-					progress = 0, -- 805
-					dimmed = p.gripping or inLowCeiling -- 806
-				} -- 806
-				buttons[#buttons + 1] = { -- 808
-					id = "crouch", -- 809
-					x = rightX - 110 * sc, -- 810
-					y = bottomY - 8 * sc, -- 811
-					r = 34 * sc, -- 812
-					label = router.crouchToggled and "起身" or "蹲伏", -- 813
-					accent = "emerald", -- 814
-					active = router.crouchToggled or p.player.crouch, -- 815
-					highlighted = p.scavChase and not p.player.crouch or router.crouchToggled and not inLowCeiling, -- 816
-					progress = 0, -- 817
-					dimmed = false -- 818
-				} -- 818
-				buttons[#buttons + 1] = { -- 820
-					id = "cover", -- 821
-					x = rightX - 202 * sc, -- 822
-					y = bottomY - 14 * sc, -- 823
-					r = 29 * sc, -- 824
-					label = router.slowToggled and "常步" or "轻步", -- 825
-					accent = "silk", -- 826
-					active = router.slowToggled, -- 827
-					highlighted = false, -- 828
-					progress = 0, -- 829
-					dimmed = false -- 830
-				} -- 830
-				buttons[#buttons + 1] = { -- 832
-					id = "interact", -- 833
-					x = rightX - 10 * sc, -- 834
-					y = bottomY + 118 * sc, -- 835
-					r = 36 * sc, -- 836
-					label = interactMeta.label, -- 837
-					subLabel = interactMeta.subLabel, -- 838
-					accent = interactMeta.urgent and "rouge" or "amber", -- 839
-					active = router:isButtonHeld("interact"), -- 840
-					highlighted = interactMeta.available, -- 841
-					progress = interactMeta.progress, -- 842
-					dimmed = not interactMeta.available -- 843
-				} -- 843
-				if canBottleAim then -- 843
-					buttons[#buttons + 1] = { -- 846
-						id = "bottle", -- 847
-						x = rightX - 116 * sc, -- 848
-						y = bottomY + 98 * sc, -- 849
-						r = 38 * sc, -- 850
-						label = "投瓶", -- 851
-						subLabel = "拖瞄", -- 852
-						accent = "amber", -- 853
-						active = router:isButtonHeld("bottle"), -- 854
-						highlighted = true, -- 855
-						progress = math.min(1, p.aimHold / 0.12), -- 856
-						dimmed = false -- 857
-					} -- 857
-				end -- 857
-			end -- 857
-		end -- 857
-	end -- 857
-	local enemyTargets -- 865
-	if params.enemyTargets ~= nil then -- 865
-		enemyTargets = params.enemyTargets -- 867
-	elseif canShoot and router.settings.aimAssist and p ~= nil then -- 867
-		enemyTargets = collectAimTargets(p, params.cam, vp.stageW, vp.stageH) -- 869
-	else -- 869
-		enemyTargets = {} -- 871
-	end -- 871
-	local muzzle = p ~= nil and projectMuzzle(p, params.cam) or nil -- 874
-	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5 -- 875
-	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38 -- 876
-	local ctx = { -- 878
-		viewport = vp, -- 879
-		overlayScale = overlayScale, -- 880
-		overlayActive = overlayActive, -- 881
-		activeInputMode = params.activeInputMode or "touch", -- 882
-		modeLocked = params.modeLocked == true, -- 883
-		inMenuScreen = params.inMenuScreen == true, -- 884
-		allowAutoGameplayTouch = params.allowAutoGameplayTouch, -- 885
-		allowMouseOnOverlay = params.allowMouseOnOverlay, -- 886
-		modal = modal, -- 887
-		gameplayActive = gameplayActive, -- 888
-		cutsceneBlocking = cutsceneBlocking, -- 889
-		childMode = p ~= nil and p.childMode, -- 890
-		allowDepth = allowDepth, -- 891
-		canShoot = canShoot, -- 892
-		canBottleAim = canBottleAim, -- 893
-		cartNearby = cartNearby, -- 894
-		cartGripping = p ~= nil and p.gripping, -- 895
-		cartUsesToggle = p ~= nil and p.room.key == "c2-granary", -- 896
-		coverNear = p ~= nil and p.coverNear, -- 897
-		playerRolling = p ~= nil and p.player.rollT > 0, -- 898
-		inLowArch = p ~= nil and isInLowArch(p), -- 899
-		inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end", -- 900
-		playerFacing = p ~= nil and p.player.facing or 1, -- 901
-		playerScreenX = playerScreenX, -- 902
-		playerScreenY = playerScreenY, -- 903
-		enemyTargets = enemyTargets, -- 904
-		stickZoneMaxX = stickZoneMaxX, -- 905
-		stickZoneMaxY = stickZoneMaxY, -- 906
-		stickDefaultX = stickDefaultX, -- 907
-		stickDefaultY = stickDefaultY, -- 908
-		stickMaxR = stickMaxR, -- 909
-		stickFixedOrigin = isPortrait, -- 910
-		buttons = buttons, -- 911
-		rectZones = rectZones, -- 912
-		bottleCancelCenter = bottleCancelCenter, -- 913
-		fireCancelCenter = fireCancelCenter, -- 914
-		portraitReloadPad = portraitReloadPad -- 915
-	} -- 915
-	self.lastContext = ctx -- 918
-	router:setFrameContext(ctx, params.dt) -- 919
-	return ctx -- 920
-end -- 263
-function TouchControls.prototype.render(self, router) -- 923
-	local ctx = self.lastContext -- 924
-	local pDel = self.portraitDelegate -- 925
-	local portraitVisible = pDel ~= nil and ctx ~= nil and ctx.viewport.isPortrait -- 926
-	local visible = ctx ~= nil and (ctx.overlayActive or portraitVisible) -- 927
-	if not visible then -- 927
-		if not self.hasDrawn then -- 927
-			return -- 931
-		end -- 931
-		local ____opt_34 = self.deckDraw -- 931
-		if ____opt_34 ~= nil then -- 931
-			____opt_34:clear() -- 933
-		end -- 933
-		self.padDraw:clear() -- 934
-		self.padInkDraw:clear() -- 935
-		self.padGlow:clear() -- 936
-		self.padArt:beginFrame() -- 937
-		self.padArt:endFrame() -- 938
-		self.texts:hideAll() -- 939
-		self.hasDrawn = false -- 940
-		return -- 941
-	end -- 941
-	self.hasDrawn = true -- 944
-	local ____opt_36 = self.deckDraw -- 944
-	if ____opt_36 ~= nil then -- 944
-		____opt_36:clear() -- 945
-	end -- 945
-	self.padDraw:clear() -- 946
-	self.padInkDraw:clear() -- 947
-	self.padGlow:clear() -- 948
-	self.padArt:beginFrame() -- 949
-	self.texts:beginFrame() -- 950
-	local vp = ctx.viewport -- 952
-	local sc = math.max(0.25, ctx.overlayScale) -- 953
-	self.overlayRoot.scaleX = sc -- 954
-	self.overlayRoot.scaleY = sc -- 955
-	local ovW = vp.fullW / sc -- 957
-	local ovH = vp.fullH / sc -- 958
-	local baseAlpha = router.settings.touchOpacity -- 959
-	if portraitVisible and pDel ~= nil and self.deckDraw ~= nil then -- 959
-		pDel:drawFrame( -- 962
-			self.deckDraw, -- 962
-			self.padInkDraw, -- 962
-			self.texts, -- 962
-			ctx, -- 962
-			self.lastPlay, -- 962
-			ovW, -- 962
-			ovH -- 962
-		) -- 962
-	end -- 962
-	if not ctx.overlayActive then -- 962
-		self.padArt:endFrame() -- 966
-		self.texts:endFrame() -- 967
-		return -- 968
-	end -- 968
-	if portraitVisible and ctx.cutsceneBlocking and ctx.inTowerEnd and not ctx.modal and self.lastPlay ~= nil and self.lastPlay:towerEndReady() then -- 968
-		local rx = ovW * 0.5 -- 974
-		local ry = math.max(vp.safe.bottom / sc + 54, vp.deckH / sc * 0.5) -- 975
-		drawSilkVeil( -- 976
-			self.padDraw, -- 976
-			self.padArt, -- 976
-			"touch_restart_veil", -- 976
-			rx, -- 976
-			ry, -- 976
-			230, -- 976
-			36, -- 976
-			PALETTE.inkWash, -- 976
-			0.78 * baseAlpha, -- 976
-			1 -- 976
-		) -- 976
-		drawHairline( -- 977
-			self.padInkDraw, -- 977
-			self.padArt, -- 977
-			"touch_restart_line", -- 977
-			rx, -- 977
-			ry + 16, -- 977
-			180, -- 977
-			PALETTE.amber, -- 977
-			0.52 * baseAlpha, -- 977
-			true, -- 977
-			2 -- 977
-		) -- 977
-		self.texts:put( -- 978
-			"xs", -- 978
-			"轻触屏幕再次启程", -- 978
-			rx, -- 978
-			ry, -- 978
-			toColor(PALETTE.amberCore), -- 978
-			0.5, -- 978
-			0.5, -- 978
-			"Center", -- 978
-			1.6, -- 978
-			0.94, -- 978
-			0.08 -- 978
-		) -- 978
-	end -- 978
-	if ctx.gameplayActive and not ctx.modal and not ctx.cutsceneBlocking and ctx.stickZoneMaxX > 0 then -- 978
-		self:drawStick(router, ctx, baseAlpha) -- 982
-	end -- 982
-	self:drawPortraitStoryTalentCards(baseAlpha) -- 985
-	self:drawPortraitReloadPad(baseAlpha) -- 986
-	self:drawPortraitCraftCards(baseAlpha) -- 987
-	self:drawPortraitModalPills(baseAlpha) -- 988
-	self:drawTacticalPill(baseAlpha) -- 989
-	self:drawButtons(router, ctx, baseAlpha) -- 990
-	local bottleDrag = router:getBottleDragVisual() -- 992
-	local fireDrag = router:getFireStickVisual() -- 993
-	local showCancel = bottleDrag.active or fireDrag.dragging or fireDrag.stageAiming -- 994
-	if showCancel then -- 994
-		local cx = bottleDrag.active and bottleDrag.cancelX or fireDrag.cancelX -- 996
-		local cy = bottleDrag.active and bottleDrag.cancelY or fireDrag.cancelY -- 997
-		local cr = bottleDrag.active and bottleDrag.cancelR or fireDrag.cancelR -- 998
-		local ____bottleDrag_active_38 -- 999
-		if bottleDrag.active then -- 999
-			____bottleDrag_active_38 = bottleDrag.cancelHover -- 999
-		else -- 999
-			____bottleDrag_active_38 = fireDrag.cancelHover -- 999
-		end -- 999
-		local hot = ____bottleDrag_active_38 -- 999
-		fillCirclePoly( -- 1000
-			self.padDraw, -- 1001
-			cx, -- 1002
-			cy, -- 1003
-			cr, -- 1004
-			toColor(hot and PALETTE.crimsonDeep or PALETTE.inkWash, hot and 225 or 175), -- 1005
-			0, -- 1006
-			nil, -- 1007
-			22 -- 1008
-		) -- 1008
-		drawRingArc( -- 1010
-			self.padInkDraw, -- 1010
-			cx, -- 1010
-			cy, -- 1010
-			cr, -- 1010
-			0, -- 1010
-			TWO_PI, -- 1010
-			hot and 2.2 or 1.3, -- 1010
-			toColor(hot and PALETTE.crimsonCore or PALETTE.rouge, hot and 245 or 185), -- 1010
-			22 -- 1010
-		) -- 1010
-		self.texts:put( -- 1011
-			"xs", -- 1011
-			hot and "松手取消" or "拖此取消", -- 1011
-			cx, -- 1011
-			cy, -- 1011
-			toColor(hot and PALETTE.crimsonCore or PALETTE.textBright), -- 1011
-			0.5, -- 1011
-			0.5, -- 1011
-			"Center", -- 1011
-			0.8, -- 1011
-			0.96, -- 1011
-			0.08 -- 1011
-		) -- 1011
-	end -- 1011
-	self.padArt:endFrame() -- 1014
-	self.texts:endFrame() -- 1015
-end -- 923
-function TouchControls.prototype.drawStick(self, router, ctx, baseAlpha) -- 1018
-	local stick = router:getStickVisual() -- 1019
-	local stickAlpha = stick.active and math.min(1, baseAlpha + 0.16) or (ctx.viewport.isPortrait and math.min(0.95, baseAlpha * 0.92) or baseAlpha * 0.72) -- 1020
-	local ringCol = stick.active and PALETTE.textBright or PALETTE.silkDim -- 1023
-	fillCirclePoly( -- 1025
-		self.padDraw, -- 1026
-		stick.originX, -- 1027
-		stick.originY, -- 1028
-		stick.radius, -- 1029
-		toColor(PALETTE.inkWash, (stick.active and 118 or 78) * stickAlpha), -- 1030
-		0, -- 1031
-		nil, -- 1032
-		28 -- 1033
-	) -- 1033
-	drawRingArc( -- 1035
-		self.padInkDraw, -- 1035
-		stick.originX, -- 1035
-		stick.originY, -- 1035
-		stick.radius, -- 1035
-		0, -- 1035
-		TWO_PI, -- 1035
-		stick.active and 1.5 or 1, -- 1035
-		toColor(ringCol, 168 * stickAlpha), -- 1035
-		28 -- 1035
-	) -- 1035
-	if stick.allowDepth then -- 1035
-		local dOff = stick.radius - 10 -- 1038
-		self.padInkDraw:drawDot( -- 1039
-			Vec2(stick.originX, stick.originY + dOff), -- 1039
-			2.1, -- 1039
-			toColor(PALETTE.cyan, 155 * stickAlpha) -- 1039
-		) -- 1039
-		self.padInkDraw:drawDot( -- 1040
-			Vec2(stick.originX, stick.originY - dOff), -- 1040
-			2.1, -- 1040
-			toColor(PALETTE.cyan, 155 * stickAlpha) -- 1040
-		) -- 1040
-		self.padInkDraw:drawDot( -- 1041
-			Vec2(stick.originX - dOff, stick.originY), -- 1041
-			2.1, -- 1041
-			toColor(PALETTE.silkLine, 145 * stickAlpha) -- 1041
-		) -- 1041
-		self.padInkDraw:drawDot( -- 1042
-			Vec2(stick.originX + dOff, stick.originY), -- 1042
-			2.1, -- 1042
-			toColor(PALETTE.silkLine, 145 * stickAlpha) -- 1042
-		) -- 1042
-	end -- 1042
-	if ctx.childMode then -- 1042
-		drawRingArc( -- 1045
-			self.padInkDraw, -- 1046
-			stick.originX, -- 1047
-			stick.originY, -- 1048
-			stick.radius * 0.64, -- 1049
-			0, -- 1050
-			TWO_PI, -- 1051
-			0.95, -- 1052
-			toColor(stick.slowZone and PALETTE.emerald or PALETTE.silkDim, (stick.slowZone and 220 or 105) * stickAlpha), -- 1053
-			20 -- 1054
-		) -- 1054
-	end -- 1054
-	local knobR = math.max(16, stick.radius * 0.36) -- 1058
-	local knobAccent = stick.slowZone and PALETTE.emerald or (ctx.childMode and PALETTE.amber or PALETTE.cyan) -- 1059
-	if stick.active then -- 1059
-		fillRadialGlow( -- 1061
-			self.padGlow, -- 1061
-			stick.knobX, -- 1061
-			stick.knobY, -- 1061
-			knobR * 1.45, -- 1061
-			knobR * 1.45, -- 1061
-			toColor(knobAccent, 48 * stickAlpha), -- 1061
-			Color(0, 0, 0, 0), -- 1061
-			12 -- 1061
-		) -- 1061
-	end -- 1061
-	fillCirclePoly( -- 1063
-		self.padDraw, -- 1064
-		stick.knobX, -- 1065
-		stick.knobY, -- 1066
-		knobR, -- 1067
-		toColor(PALETTE.panelBgDeep, (stick.active and 215 or 155) * stickAlpha), -- 1068
-		1.3, -- 1069
-		toColor(stick.active and knobAccent or PALETTE.silkLine, 210 * stickAlpha), -- 1070
-		22 -- 1071
-	) -- 1071
-	drawBlossomDot( -- 1073
-		self.padInkDraw, -- 1073
-		self.padArt, -- 1073
-		"touch_stick_dot", -- 1073
-		stick.knobX, -- 1073
-		stick.knobY, -- 1073
-		stick.active and 11 or 7, -- 1073
-		knobAccent, -- 1073
-		0.85 * stickAlpha, -- 1073
-		4 -- 1073
-	) -- 1073
-	if stick.slowZone then -- 1073
-		self.texts:put( -- 1075
-			"xs", -- 1075
-			"轻步", -- 1075
-			stick.originX, -- 1075
-			stick.originY + stick.radius + 14, -- 1075
-			toColor(PALETTE.emerald), -- 1075
-			0.5, -- 1075
-			0.5, -- 1075
-			"Center", -- 1075
-			1, -- 1075
-			0.9, -- 1075
-			0.08 -- 1075
-		) -- 1075
-	end -- 1075
-end -- 1018
-function TouchControls.prototype.drawButtons(self, router, ctx, baseAlpha) -- 1079
-	local bottleDrag = router:getBottleDragVisual() -- 1080
-	local fireStick = router:getFireStickVisual() -- 1081
-	local fontKind = ctx.viewport.isPortrait and "xs" or "sm" -- 1082
-	local i = 0 -- 1084
-	do -- 1084
-		i = 0 -- 1085
-		while i < #ctx.buttons do -- 1085
-			do -- 1085
-				local b = ctx.buttons[i + 1] -- 1086
-				local bAlpha = baseAlpha * (b.dimmed and 0.42 or ((b.active or b.highlighted) and 1 or 0.84)) -- 1087
-				if bottleDrag.active and b.id ~= "bottle" and b.shape ~= "pill" then -- 1087
-					bAlpha = bAlpha * 0.25 -- 1089
-				end -- 1089
-				local col = accentPalette(b.accent) -- 1091
-				local core = accentCore(b.accent) -- 1092
-				local breathe = b.highlighted and 0.86 + 0.14 * math.sin(self.time * 4.2) or 1 -- 1093
-				if b.shape == "pill" and b.rect ~= nil then -- 1093
-					local r = b.rect -- 1096
-					local fillCol = b.active and toColor(col, 110 * bAlpha) or toColor(PALETTE.inkWash, 175 * bAlpha) -- 1097
-					self.padDraw:drawRoundedRect( -- 1100
-						r, -- 1101
-						6, -- 1102
-						fillCol, -- 1103
-						b.active and 1.4 or 1, -- 1104
-						toColor((b.active or b.highlighted) and col or PALETTE.silkLine, 200 * bAlpha) -- 1105
-					) -- 1105
-					if b.id == "pause" and not ctx.viewport.isPortrait then -- 1105
-						local icX = r.x + 22 -- 1108
-						local icY = r.y + r.height * 0.5 -- 1109
-						drawRingArc( -- 1110
-							self.padInkDraw, -- 1110
-							icX, -- 1110
-							icY, -- 1110
-							9, -- 1110
-							0, -- 1110
-							TWO_PI, -- 1110
-							1, -- 1110
-							toColor(PALETTE.silkLine, 175 * bAlpha), -- 1110
-							16 -- 1110
-						) -- 1110
-						self.padInkDraw:drawSegment( -- 1111
-							Vec2(icX - 2.6, icY - 3.6), -- 1111
-							Vec2(icX - 2.6, icY + 3.6), -- 1111
-							1.5, -- 1111
-							toColor(PALETTE.textBright, 225 * bAlpha) -- 1111
-						) -- 1111
-						self.padInkDraw:drawSegment( -- 1112
-							Vec2(icX + 2.6, icY - 3.6), -- 1112
-							Vec2(icX + 2.6, icY + 3.6), -- 1112
-							1.5, -- 1112
-							toColor(PALETTE.textBright, 225 * bAlpha) -- 1112
-						) -- 1112
-						self.texts:put( -- 1113
-							"xs", -- 1113
-							b.label, -- 1113
-							r.x + r.width * 0.5 + 10, -- 1113
-							icY, -- 1113
-							toColor(PALETTE.textBright), -- 1113
-							0.5, -- 1113
-							0.5, -- 1113
-							"Center", -- 1113
-							1, -- 1113
-							0.94 * bAlpha, -- 1113
-							0.08 -- 1113
-						) -- 1113
-					else -- 1113
-						if b.toggle and b.active then -- 1113
-							drawDiamond( -- 1116
-								self.padInkDraw, -- 1116
-								r.x + 11, -- 1116
-								r.y + r.height * 0.5, -- 1116
-								3.8, -- 1116
-								3.8, -- 1116
-								toColor(col, 235) -- 1116
-							) -- 1116
-						end -- 1116
-						self.texts:put( -- 1118
-							"xs", -- 1119
-							b.label, -- 1120
-							r.x + r.width * 0.5 + (b.toggle and b.active and 4 or 0), -- 1121
-							r.y + r.height * 0.5, -- 1122
-							toColor(b.active and core or PALETTE.textBright), -- 1123
-							0.5, -- 1124
-							0.5, -- 1125
-							"Center", -- 1126
-							0.6, -- 1127
-							math.min(1, bAlpha + 0.08), -- 1128
-							0.08 -- 1129
-						) -- 1129
-					end -- 1129
-					goto __continue108 -- 1132
-				end -- 1132
-				if b.active or b.highlighted then -- 1132
-					fillRadialGlow( -- 1136
-						self.padGlow, -- 1137
-						b.x, -- 1138
-						b.y, -- 1139
-						b.r * 1.38, -- 1140
-						b.r * 1.38, -- 1141
-						toColor(col, (b.active and 64 or 36) * bAlpha * breathe), -- 1142
-						Color(col.r, col.g, col.b, 0), -- 1143
-						12 -- 1144
-					) -- 1144
-				end -- 1144
-				fillCirclePoly( -- 1148
-					self.padDraw, -- 1149
-					b.x, -- 1150
-					b.y, -- 1151
-					b.r, -- 1152
-					toColor(b.active and PALETTE.inkWarm or PALETTE.inkWash, (b.active and 195 or 142) * bAlpha), -- 1153
-					0, -- 1154
-					nil, -- 1155
-					24 -- 1156
-				) -- 1156
-				drawRingArc( -- 1158
-					self.padInkDraw, -- 1159
-					b.x, -- 1160
-					b.y, -- 1161
-					b.r, -- 1162
-					0, -- 1163
-					TWO_PI, -- 1164
-					b.active and 2 or (b.highlighted and 1.5 or 1.05), -- 1165
-					toColor((b.active or b.highlighted) and col or PALETTE.silkDim, (b.active and 235 or 185) * bAlpha), -- 1166
-					24 -- 1167
-				) -- 1167
-				drawRingArc( -- 1169
-					self.padInkDraw, -- 1170
-					b.x, -- 1171
-					b.y, -- 1172
-					b.r - 4.2, -- 1173
-					0, -- 1174
-					TWO_PI, -- 1175
-					0.7, -- 1176
-					toColor(PALETTE.silkLine, (b.active and 110 or 52) * bAlpha), -- 1177
-					20 -- 1178
-				) -- 1178
-				if b.progress > 0.02 then -- 1178
-					drawRingArc( -- 1182
-						self.padInkDraw, -- 1183
-						b.x, -- 1184
-						b.y, -- 1185
-						b.r + 4, -- 1186
-						HALF_PI, -- 1187
-						-TWO_PI * math.min(1, b.progress), -- 1188
-						2.6, -- 1189
-						toColor(PALETTE.amberCore, 240), -- 1190
-						28 -- 1191
-					) -- 1191
-				end -- 1191
-				local hasSub = b.subLabel ~= nil and b.subLabel ~= "" -- 1195
-				self.texts:put( -- 1196
-					fontKind, -- 1197
-					b.label, -- 1198
-					b.x, -- 1199
-					hasSub and b.y + 6 or b.y, -- 1200
-					toColor(b.active and core or (b.dimmed and PALETTE.textDim or PALETTE.textBright)), -- 1201
-					0.5, -- 1202
-					0.5, -- 1203
-					"Center", -- 1204
-					0.6, -- 1205
-					bAlpha, -- 1206
-					0.08 -- 1207
-				) -- 1207
-				if hasSub and b.subLabel ~= nil then -- 1207
-					self.texts:put( -- 1210
-						"xs", -- 1211
-						b.subLabel, -- 1212
-						b.x, -- 1213
-						b.y - (ctx.viewport.isPortrait and 11 or 14), -- 1214
-						toColor(b.active and core or PALETTE.textDim), -- 1215
-						0.5, -- 1216
-						0.5, -- 1217
-						"Center", -- 1218
-						0.4, -- 1219
-						bAlpha * 0.85, -- 1220
-						0.06 -- 1221
-					) -- 1221
-				end -- 1221
-				if b.id == "fire" and fireStick.active and fireStick.dragging then -- 1221
-					self.padInkDraw:drawSegment( -- 1226
-						Vec2(fireStick.originX, fireStick.originY), -- 1226
-						Vec2(fireStick.knobX, fireStick.knobY), -- 1226
-						1.4, -- 1226
-						toColor(PALETTE.rouge, 190) -- 1226
-					) -- 1226
-					fillCirclePoly( -- 1227
-						self.padDraw, -- 1227
-						fireStick.knobX, -- 1227
-						fireStick.knobY, -- 1227
-						12, -- 1227
-						toColor(PALETTE.rouge, 210), -- 1227
-						1.2, -- 1227
-						toColor(PALETTE.crimsonCore, 240), -- 1227
-						16 -- 1227
-					) -- 1227
-				end -- 1227
-			end -- 1227
-			::__continue108:: -- 1227
-			i = i + 1 -- 1085
-		end -- 1085
-	end -- 1085
-end -- 1079
-function TouchControls.prototype.drawPortraitStoryTalentCards(self, alpha) -- 1232
-	local i = 0 -- 1233
-	do -- 1233
-		i = 0 -- 1234
-		while i < #self.portraitTalentCards do -- 1234
-			local card = self.portraitTalentCards[i + 1] -- 1235
-			local meta = resolveTalentVisual(card.id) -- 1236
-			local catalog = TALENT_CATALOG[card.id] -- 1237
-			local r = card.rect -- 1238
-			local cx = r.x + r.width * 0.5 -- 1239
-			local cy = r.y + r.height * 0.5 -- 1240
-			self.padDraw:drawRoundedRect( -- 1241
-				r, -- 1242
-				6, -- 1243
-				toColor( -- 1244
-					PALETTE.panelBgDeep, -- 1244
-					math.floor(236 * alpha + 0.5) -- 1244
-				), -- 1244
-				1.3, -- 1245
-				toColor( -- 1246
-					meta.accent, -- 1246
-					math.floor(220 * alpha + 0.5) -- 1246
-				) -- 1246
-			) -- 1246
-			if card.tall then -- 1246
-				local topY = r.y + r.height - 20 -- 1249
-				drawTalentGlyph( -- 1250
-					self.padInkDraw, -- 1250
-					r.x + 17, -- 1250
-					topY, -- 1250
-					8.5, -- 1250
-					card.id, -- 1250
-					meta.accent, -- 1250
-					math.min(1, alpha + 0.1), -- 1250
-					meta.accentCore -- 1250
-				) -- 1250
-				self.texts:put( -- 1251
-					"xs", -- 1252
-					(meta.title .. "·") .. meta.category, -- 1253
-					r.x + 30, -- 1254
-					topY, -- 1255
-					toColor(PALETTE.textBright), -- 1256
-					0, -- 1257
-					0.5, -- 1258
-					"Left", -- 1259
-					0.4, -- 1260
-					math.min(1, alpha + 0.14), -- 1261
-					0.06 -- 1262
+						local ____self_portraitCraftCards_14 = self.portraitCraftCards -- 568
+						____self_portraitCraftCards_14[#____self_portraitCraftCards_14 + 1] = { -- 569
+							idx = ci, -- 570
+							rect = r, -- 571
+							title = rec.name, -- 572
+							sub = rec.enhancedEffect == "light" and "增强 · 灯纹穿透" or "增强 · 铃纹回声", -- 573
+							cost = table.concat(costParts, "  "), -- 574
+							selected = ci == selIdx, -- 575
+							canCraft = canCraft, -- 576
+							crafted = crafted, -- 577
+							equipped = equipped -- 578
+						} -- 578
+						ci = ci + 1 -- 558
+					end -- 558
+				end -- 558
+				local selRec = CRAFT_RECIPES[math.max( -- 581
+					0, -- 581
+					math.min(count - 1, selIdx) -- 581
+				) + 1] -- 581
+				local selCrafted = p.run.story.craftedWeapon == selRec.id -- 582
+				local selEquipped = p.equippedWeapon == selRec.id -- 583
+				local selCanCraft = not selCrafted and p.run.story.craftedWeapon == "" and #missingMaterials(inv, selRec) == 0 -- 584
+				local confirmW = availW * 0.62 -- 585
+				local closeW = availW - confirmW - gap -- 586
+				local rConf = Rect(padX, btnY, confirmW, btnH) -- 587
+				local rClose = Rect(padX + confirmW + gap, btnY, closeW, btnH) -- 588
+				rectZones[#rectZones + 1] = {id = "craft:confirm", rect = rConf} -- 589
+				rectZones[#rectZones + 1] = {id = "craft:close", rect = rClose} -- 590
+				local confLabel = selEquipped and "已佩此铳" or (selCrafted and "改佩 · " .. selRec.name or (selCanCraft and "确认打造 · " .. selRec.name or "材料不足")) -- 591
+				local ____self_portraitModalPills_15 = self.portraitModalPills -- 591
+				____self_portraitModalPills_15[#____self_portraitModalPills_15 + 1] = { -- 594
+					id = "craft:confirm", -- 595
+					rect = rConf, -- 596
+					label = confLabel, -- 597
+					accent = (selCanCraft or selCrafted and not selEquipped) and "amber" or "silk", -- 598
+					highlighted = selCanCraft or selCrafted and not selEquipped -- 599
+				} -- 599
+				local ____self_portraitModalPills_16 = self.portraitModalPills -- 599
+				____self_portraitModalPills_16[#____self_portraitModalPills_16 + 1] = { -- 601
+					id = "craft:close", -- 602
+					rect = rClose, -- 603
+					label = "收起工台", -- 604
+					accent = "silk", -- 605
+					highlighted = false -- 606
+				} -- 606
+			end -- 606
+		end -- 606
+		if not p.reloadOpen and not p.craftBench.active then -- 606
+			if not p.escortFailed and not params.ledgerOpen and params.ledgerBox and params.ledgerBox.width > 0 then -- 606
+				addZone("ledger:toggle", params.ledgerBox) -- 614
+			end -- 614
+			if not p.escortFailed and not params.ledgerOpen and #p:getStoryTalentOffers() > 0 and params.talentToggleBox and params.talentToggleBox.width > 0 then -- 614
+				addZone("talent:toggle", params.talentToggleBox) -- 618
+			end -- 618
+			if params.escortDeathBoxes then -- 618
+				addZone("escort:retry", params.escortDeathBoxes.retry) -- 621
+				addZone("escort:title", params.escortDeathBoxes.title) -- 622
+			end -- 622
+			do -- 622
+				local i = 0 -- 624
+				while i < #params.storyTalentBoxes do -- 624
+					addZone( -- 625
+						"talent:" .. tostring(i), -- 625
+						params.storyTalentBoxes[i + 1] -- 625
+					) -- 625
+					i = i + 1 -- 624
+				end -- 624
+			end -- 624
+			if isPortrait and overlayActive and deckHOv >= 160 then -- 624
+				local padX = math.max(12, safeL + 10) -- 628
+				local gap = 8 -- 629
+				local availW = ovW - padX * 2 -- 630
+				if params.ledgerOpen then -- 630
+					local bw = math.min(240, availW) -- 632
+					local bh = 44 -- 633
+					local rClose = Rect( -- 634
+						(ovW - bw) * 0.5, -- 634
+						safeB + math.max(54, deckHOv * 0.42 - bh * 0.5), -- 634
+						bw, -- 634
+						bh -- 634
+					) -- 634
+					rectZones[#rectZones + 1] = {id = "ledger:close", rect = rClose} -- 635
+					local ____self_portraitModalPills_17 = self.portraitModalPills -- 635
+					____self_portraitModalPills_17[#____self_portraitModalPills_17 + 1] = { -- 636
+						id = "ledger:close", -- 636
+						rect = rClose, -- 636
+						label = "合卷返回", -- 636
+						accent = "rouge", -- 636
+						highlighted = true -- 636
+					} -- 636
+				elseif p.escortFailed then -- 636
+					local bw = (availW - gap) * 0.5 -- 638
+					local bh = 46 -- 639
+					local by = safeB + math.max(54, deckHOv * 0.42 - bh * 0.5) -- 640
+					local rRetry = Rect(padX, by, bw, bh) -- 641
+					local rTitle = Rect(padX + bw + gap, by, bw, bh) -- 642
+					rectZones[#rectZones + 1] = {id = "escort:retry", rect = rRetry} -- 643
+					rectZones[#rectZones + 1] = {id = "escort:title", rect = rTitle} -- 644
+					local ____self_portraitModalPills_18 = self.portraitModalPills -- 644
+					____self_portraitModalPills_18[#____self_portraitModalPills_18 + 1] = { -- 645
+						id = "escort:retry", -- 645
+						rect = rRetry, -- 645
+						label = "重整再赴", -- 645
+						accent = "amber", -- 645
+						highlighted = true -- 645
+					} -- 645
+					local ____self_portraitModalPills_19 = self.portraitModalPills -- 645
+					____self_portraitModalPills_19[#____self_portraitModalPills_19 + 1] = { -- 646
+						id = "escort:title", -- 646
+						rect = rTitle, -- 646
+						label = "返回标题", -- 646
+						accent = "silk", -- 646
+						highlighted = false -- 646
+					} -- 646
+				elseif deckHOv >= 180 then -- 646
+					local offers = p:getStoryTalentOffers() -- 648
+					local count = math.min(#offers, #params.storyTalentBoxes) -- 649
+					if count > 0 then -- 649
+						local tall = p.talentModalActive -- 651
+						local cardW = (availW - gap * (count - 1)) / count -- 652
+						local togH = tall and 36 or 0 -- 653
+						local cardH = tall and math.max( -- 654
+							92, -- 654
+							math.min(148, deckHOv - safeB - togH - 54) -- 654
+						) or 48 -- 654
+						local cardY = deckHOv - cardH - 10 -- 655
+						do -- 655
+							local ti = 0 -- 656
+							while ti < count do -- 656
+								local r = Rect(padX + ti * (cardW + gap), cardY, cardW, cardH) -- 657
+								rectZones[#rectZones + 1] = { -- 658
+									id = "talent:" .. tostring(ti), -- 658
+									rect = r -- 658
+								} -- 658
+								local ____self_portraitTalentCards_20 = self.portraitTalentCards -- 658
+								____self_portraitTalentCards_20[#____self_portraitTalentCards_20 + 1] = {slot = ti, id = offers[ti + 1], rect = r, tall = tall} -- 659
+								ti = ti + 1 -- 656
+							end -- 656
+						end -- 656
+						if tall then -- 656
+							local tw = math.min(168, availW * 0.54) -- 662
+							local rTog = Rect( -- 663
+								(ovW - tw) * 0.5, -- 663
+								math.max(safeB + 30, cardY - togH - 10), -- 663
+								tw, -- 663
+								togH -- 663
+							) -- 663
+							rectZones[#rectZones + 1] = {id = "talent:toggle", rect = rTog} -- 664
+							local ____self_portraitModalPills_21 = self.portraitModalPills -- 664
+							____self_portraitModalPills_21[#____self_portraitModalPills_21 + 1] = { -- 665
+								id = "talent:toggle", -- 665
+								rect = rTog, -- 665
+								label = "收束看地形", -- 665
+								accent = "silk", -- 665
+								highlighted = false -- 665
+							} -- 665
+						end -- 665
+					end -- 665
+				end -- 665
+			end -- 665
+		end -- 665
+	end -- 665
+	if isPlayMode and p ~= nil and not modal and not cutsceneBlocking then -- 665
+		prompt = deriveWorldPrompt(p) -- 673
+		if prompt ~= nil and (string.find(prompt.keyTag, "E", nil, true) or 0) - 1 >= 0 and params.cam ~= nil and params.assistHintsEnabled then -- 673
+			local keyW = math.max( -- 676
+				24, -- 676
+				visualTextWidth(prompt.keyTag, 15) + 16 -- 676
+			) -- 676
+			local labelW = visualTextWidth(prompt.label, 15) -- 677
+			local pillW = keyW + labelW + 24 -- 678
+			local padX = math.max(115, pillW * 0.5 + 24) -- 679
+			local point = params.cam:worldToScreen(prompt.x, prompt.y) -- 680
+			local sxUi = math.max( -- 681
+				padX + vp.safeUi.left, -- 681
+				math.min(vp.uiW - padX - vp.safeUi.right, point.x / vp.uiScale) -- 681
+			) -- 681
+			local syUi = math.max( -- 682
+				96 + vp.safeUi.bottom, -- 682
+				math.min(vp.uiH - 110 - vp.safeUi.top, point.y / vp.uiScale) -- 682
+			) -- 682
+			local vx = vp.stageX + (sxUi - pillW * 0.5 - 12) * vp.uiScale -- 683
+			local vy = vp.stageY + (syUi - 22) * vp.uiScale -- 684
+			rectZones[#rectZones + 1] = { -- 685
+				id = "worldPrompt", -- 686
+				rect = Rect(vx / overlayScale, vy / overlayScale, (pillW + 24) * vp.uiScale / overlayScale, 44 * vp.uiScale / overlayScale) -- 687
+			} -- 687
+		end -- 687
+	end -- 687
+	if isPlayMode and p ~= nil and not p.paused and not modal and params.modeLocked == true and not overlayActive and params.hudPauseBox ~= nil and params.hudPauseBox.width > 0 then -- 687
+		local b = params.hudPauseBox -- 699
+		rectZones[#rectZones + 1] = { -- 700
+			id = "emergencyPause", -- 701
+			rect = Rect((vp.stageX + b.x * vp.uiScale) / overlayScale, (vp.stageY + b.y * vp.uiScale) / overlayScale, b.width * vp.uiScale / overlayScale, b.height * vp.uiScale / overlayScale) -- 702
+		} -- 702
+	end -- 702
+	if isPlayMode and p ~= nil and not p.paused and overlayActive and not isPortrait and p.room.key == "tower" and p.phase == "tower-end" and p:towerEndReady() then -- 702
+		local cx = ovW * 0.5 -- 713
+		local cy = botMatteOv - safeB >= 56 and safeB + (botMatteOv - safeB) * 0.5 or (botMatteOv > 2 and math.max(safeB + 46, stageBotOv + 46) or safeB + 46) -- 714
+		buttons[#buttons + 1] = { -- 717
+			id = "nav_confirm", -- 718
+			x = cx, -- 719
+			y = cy, -- 720
+			r = 26, -- 721
+			shape = "pill", -- 722
+			rect = Rect(cx - 88, cy - 22, 176, 44), -- 723
+			label = "继续 · 归程", -- 724
+			accent = "amber", -- 725
+			active = false, -- 726
+			highlighted = true, -- 727
+			progress = 0, -- 728
+			dimmed = false -- 729
+		} -- 729
+	end -- 729
+	if overlayActive and gameplayActive and p ~= nil and not modal and not cutsceneBlocking then -- 729
+		local interactMeta = deriveInteractActionMeta( -- 735
+			p, -- 735
+			prompt or deriveWorldPrompt(p), -- 735
+			cartNearby, -- 735
+			router.cartGripLatched -- 735
+		) -- 735
+		local nearLedge = isNearLowLedgeForButton(p) -- 736
+		if isPortrait and pDel ~= nil and pGeom ~= nil then -- 736
+			bottleCancelCenter = pDel:pushActionButtons( -- 739
+				buttons, -- 740
+				vp, -- 740
+				ovW, -- 740
+				safeR, -- 740
+				safeB, -- 740
+				pGeom, -- 740
+				sc, -- 740
+				p, -- 741
+				isPlayMode, -- 741
+				canBottleAim, -- 741
+				nearLedge, -- 741
+				interactMeta, -- 741
+				router -- 741
+			) -- 741
+			if not p.childMode and not peacefulRoom and not gateWait then -- 741
+				local tac = p:getTacticalItemAction() -- 744
+				if tac ~= nil then -- 744
+					local u = pGeom.unitPortrait * sc -- 746
+					local pw = math.floor(76 * u + 0.5) -- 747
+					local ph = math.floor(32 * u + 0.5) -- 748
+					local rightX = ovW - safeR - math.floor(64 * u + 0.5) -- 749
+					local bottomY = math.max( -- 750
+						safeB + math.floor(68 * u + 0.5), -- 750
+						deckHOv * 0.36 -- 750
+					) -- 750
+					local tx = rightX - math.floor(166 * u + 0.5) -- 751
+					local ty = bottomY + math.floor(56 * u + 0.5) -- 752
+					local tr = Rect(tx - pw * 0.5, ty - ph * 0.5, pw, ph) -- 753
+					rectZones[#rectZones + 1] = {id = "tactical:use", rect = tr} -- 754
+					self.tacticalPill = { -- 755
+						rect = tr, -- 756
+						label = tac.label .. (tac.count > 0 and "×" .. tostring(tac.count) or ""), -- 757
+						accent = (tac.kind == "ammo" or tac.kind == "shield") and "rouge" or "amber" -- 758
+					} -- 758
+				end -- 758
+			end -- 758
+		else -- 758
+			local rightX = rightMatteOv > 24 and math.min( -- 763
+				ovW - safeR - 72 * sc, -- 764
+				math.max(ovW - safeR - 92 * sc, stageRightOv + rightMatteOv * 0.35) -- 764
+			) or ovW - safeR - 92 * sc -- 764
+			local bottomY = botMatteOv > 2 and math.max(safeB + 96 * sc, stageBotOv + 56 * sc) or safeB + 110 * sc -- 766
+			bottleCancelCenter = {x = rightX - 186 * sc, y = bottomY + 126 * sc, r = 42 * sc} -- 769
+			fireCancelCenter = {x = rightX - 196 * sc, y = bottomY + 136 * sc, r = 38 * sc} -- 770
+			local fireVis = router:getFireStickVisual() -- 771
+			local inLowCeiling = isInLowArch(p) -- 772
+			if gateWait then -- 772
+				local gateBtnY = botMatteOv - safeB >= 112 * sc and safeB + (botMatteOv - safeB) * 0.5 or (botMatteOv > 2 and math.max(safeB + 82 * sc, stageBotOv + 72 * sc) or safeB + 82 * sc) -- 775
+				local ____temp_23 = ovW * 0.5 -- 780
+				local ____temp_24 = 50 * sc -- 782
+				local ____interactMeta_label_25 = interactMeta.label -- 783
+				local ____temp_22 -- 784
+				if interactMeta.subLabel ~= "" then -- 784
+					____temp_22 = interactMeta.subLabel -- 784
+				else -- 784
+					____temp_22 = "按住不放" -- 784
+				end -- 784
+				buttons[#buttons + 1] = { -- 778
+					id = "interact", -- 779
+					x = ____temp_23, -- 780
+					y = gateBtnY, -- 781
+					r = ____temp_24, -- 782
+					label = ____interactMeta_label_25, -- 783
+					subLabel = ____temp_22, -- 784
+					accent = "amber", -- 785
+					active = router:isButtonHeld("interact"), -- 786
+					highlighted = true, -- 787
+					progress = interactMeta.progress, -- 788
+					dimmed = false -- 789
+				} -- 789
+			elseif not p.childMode then -- 789
+				if not peacefulRoom then -- 789
+					buttons[#buttons + 1] = { -- 793
+						id = "fire", -- 794
+						x = rightX, -- 795
+						y = bottomY + 12 * sc, -- 796
+						r = 44 * sc, -- 797
+						label = fireVis.dragging and (fireVis.cancelHover and "松手取消" or "松手射") or "开火", -- 798
+						subLabel = fireVis.dragging and "" or "拖瞄", -- 799
+						accent = "rouge", -- 800
+						active = router:isButtonHeld("fire"), -- 801
+						highlighted = p.reloadPendingEffect ~= "", -- 802
+						progress = 0, -- 803
+						dimmed = p.gripping -- 804
+					} -- 804
+				end -- 804
+				if not peacefulRoom or p.phase ~= "tower-end" then -- 804
+					buttons[#buttons + 1] = { -- 808
+						id = "jump", -- 809
+						x = peacefulRoom and rightX or rightX - 118 * sc, -- 810
+						y = peacefulRoom and bottomY + 10 * sc or bottomY - 12 * sc, -- 811
+						r = 33 * sc, -- 812
+						label = nearLedge and "翻越" or (peacefulRoom and "跳跃" or "翻滚"), -- 813
+						accent = "cyan", -- 814
+						active = router:isButtonHeld("jump"), -- 815
+						highlighted = nearLedge, -- 816
+						progress = 0, -- 817
+						dimmed = p.gripping -- 818
+					} -- 818
+				end -- 818
+				if not peacefulRoom then -- 818
+					buttons[#buttons + 1] = { -- 822
+						id = "cover", -- 823
+						x = rightX - 122 * sc, -- 824
+						y = bottomY + 92 * sc, -- 825
+						r = 31 * sc, -- 826
+						label = router.coverToggled and "离掩" or "掩体", -- 827
+						accent = "cyan", -- 828
+						active = router.coverToggled, -- 829
+						highlighted = p.coverNear and not router.coverToggled, -- 830
+						progress = 0, -- 831
+						dimmed = not p.coverNear and not router.coverToggled -- 832
+					} -- 832
+				end -- 832
+				buttons[#buttons + 1] = { -- 835
+					id = "interact", -- 836
+					x = rightX - 8 * sc, -- 837
+					y = bottomY + 126 * sc, -- 838
+					r = 36 * sc, -- 839
+					label = interactMeta.label, -- 840
+					subLabel = interactMeta.subLabel, -- 841
+					accent = interactMeta.urgent and "rouge" or "amber", -- 842
+					active = router:isButtonHeld("interact"), -- 843
+					highlighted = interactMeta.available, -- 844
+					progress = interactMeta.progress, -- 845
+					dimmed = not interactMeta.available -- 846
+				} -- 846
+				local ____temp_28 = isPlayMode and not peacefulRoom -- 848
+				if ____temp_28 then -- 848
+					local ____opt_26 = p.room.campaign -- 848
+					____temp_28 = (____opt_26 and ____opt_26.reloadPuzzle) == true -- 848
+				end -- 848
+				if ____temp_28 and p.reloadPendingEffect == "" and not p.reloadOpen then -- 848
+					buttons[#buttons + 1] = { -- 850
+						id = "flare", -- 851
+						x = rightX - 208 * sc, -- 852
+						y = bottomY + 10 * sc, -- 853
+						r = 28 * sc, -- 854
+						label = "换弹", -- 855
+						accent = "amber", -- 856
+						active = false, -- 857
+						highlighted = false, -- 858
+						progress = 0, -- 859
+						dimmed = p.gripping -- 860
+					} -- 860
+				end -- 860
+				if isPlayMode and p.archive.artifactOwned then -- 860
+					local eq = p.equippedWeapon == "time_shuttler" -- 864
+					local aw = 68 * sc -- 865
+					local ah = 34 * sc -- 866
+					local ax = rightX - 206 * sc -- 867
+					local ay = bottomY + 92 * sc -- 868
+					buttons[#buttons + 1] = { -- 869
+						id = "artifact", -- 870
+						x = ax, -- 871
+						y = ay, -- 872
+						r = 24 * sc, -- 873
+						shape = "pill", -- 874
+						rect = Rect(ax - aw * 0.5, ay - ah * 0.5, aw, ah), -- 875
+						label = eq and "收器" or "穿梭", -- 876
+						accent = "amber", -- 877
+						active = eq, -- 878
+						highlighted = eq, -- 879
+						progress = 0, -- 880
+						dimmed = false -- 881
+					} -- 881
+				end -- 881
+				if isPlayMode and not peacefulRoom then -- 881
+					local tac = p:getTacticalItemAction() -- 886
+					if tac ~= nil then -- 886
+						local tw = 86 * sc -- 888
+						local th = 36 * sc -- 889
+						local tx = rightX - 206 * sc -- 890
+						local ty = bottomY + 138 * sc -- 891
+						local tr = Rect(tx - tw * 0.5, ty - th * 0.5, tw, th) -- 892
+						rectZones[#rectZones + 1] = {id = "tactical:use", rect = tr} -- 893
+						self.tacticalPill = { -- 894
+							rect = tr, -- 895
+							label = tac.label .. (tac.count > 0 and "×" .. tostring(tac.count) or ""), -- 896
+							accent = (tac.kind == "ammo" or tac.kind == "shield") and "rouge" or "amber" -- 897
+						} -- 897
+					end -- 897
+				end -- 897
+			else -- 897
+				buttons[#buttons + 1] = { -- 902
+					id = "jump", -- 903
+					x = rightX, -- 904
+					y = bottomY + 12 * sc, -- 905
+					r = 38 * sc, -- 906
+					label = "跳跃", -- 907
+					accent = "amber", -- 908
+					active = router:isButtonHeld("jump"), -- 909
+					highlighted = false, -- 910
+					progress = 0, -- 911
+					dimmed = p.gripping or inLowCeiling -- 912
+				} -- 912
+				buttons[#buttons + 1] = { -- 914
+					id = "crouch", -- 915
+					x = rightX - 110 * sc, -- 916
+					y = bottomY - 8 * sc, -- 917
+					r = 34 * sc, -- 918
+					label = router.crouchToggled and "起身" or "蹲伏", -- 919
+					accent = "emerald", -- 920
+					active = router.crouchToggled or p.player.crouch, -- 921
+					highlighted = p.scavChase and not p.player.crouch or router.crouchToggled and not inLowCeiling, -- 922
+					progress = 0, -- 923
+					dimmed = false -- 924
+				} -- 924
+				buttons[#buttons + 1] = { -- 926
+					id = "cover", -- 927
+					x = rightX - 202 * sc, -- 928
+					y = bottomY - 14 * sc, -- 929
+					r = 29 * sc, -- 930
+					label = router.slowToggled and "常步" or "轻步", -- 931
+					accent = "silk", -- 932
+					active = router.slowToggled, -- 933
+					highlighted = false, -- 934
+					progress = 0, -- 935
+					dimmed = false -- 936
+				} -- 936
+				buttons[#buttons + 1] = { -- 938
+					id = "interact", -- 939
+					x = rightX - 10 * sc, -- 940
+					y = bottomY + 118 * sc, -- 941
+					r = 36 * sc, -- 942
+					label = interactMeta.label, -- 943
+					subLabel = interactMeta.subLabel, -- 944
+					accent = interactMeta.urgent and "rouge" or "amber", -- 945
+					active = router:isButtonHeld("interact"), -- 946
+					highlighted = interactMeta.available, -- 947
+					progress = interactMeta.progress, -- 948
+					dimmed = not interactMeta.available -- 949
+				} -- 949
+				if canBottleAim then -- 949
+					buttons[#buttons + 1] = { -- 952
+						id = "bottle", -- 953
+						x = rightX - 116 * sc, -- 954
+						y = bottomY + 98 * sc, -- 955
+						r = 38 * sc, -- 956
+						label = "投瓶", -- 957
+						subLabel = "拖瞄", -- 958
+						accent = "amber", -- 959
+						active = router:isButtonHeld("bottle"), -- 960
+						highlighted = true, -- 961
+						progress = math.min(1, p.aimHold / 0.12), -- 962
+						dimmed = false -- 963
+					} -- 963
+				end -- 963
+			end -- 963
+		end -- 963
+	end -- 963
+	local enemyTargets -- 971
+	if params.enemyTargets ~= nil then -- 971
+		enemyTargets = params.enemyTargets -- 973
+	elseif canShoot and router.settings.aimAssist and p ~= nil then -- 973
+		enemyTargets = collectAimTargets(p, params.cam, vp.stageW, vp.stageH) -- 975
+	else -- 975
+		enemyTargets = {} -- 977
+	end -- 977
+	local muzzle = p ~= nil and projectMuzzle(p, params.cam) or nil -- 980
+	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5 -- 981
+	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38 -- 982
+	local ctx = { -- 984
+		viewport = vp, -- 985
+		overlayScale = overlayScale, -- 986
+		overlayActive = overlayActive, -- 987
+		activeInputMode = params.activeInputMode or "touch", -- 988
+		modeLocked = params.modeLocked == true, -- 989
+		inMenuScreen = params.inMenuScreen == true, -- 990
+		allowAutoGameplayTouch = params.allowAutoGameplayTouch, -- 991
+		allowMouseOnOverlay = params.allowMouseOnOverlay, -- 992
+		modal = modal, -- 993
+		gameplayActive = gameplayActive, -- 994
+		cutsceneBlocking = cutsceneBlocking, -- 995
+		childMode = p ~= nil and p.childMode, -- 996
+		allowDepth = allowDepth, -- 997
+		canShoot = canShoot, -- 998
+		canBottleAim = canBottleAim, -- 999
+		cartNearby = cartNearby, -- 1000
+		cartGripping = p ~= nil and p.gripping, -- 1001
+		cartUsesToggle = p ~= nil and p.room.key == "c2-granary", -- 1002
+		coverNear = p ~= nil and p.coverNear, -- 1003
+		playerRolling = p ~= nil and p.player.rollT > 0, -- 1004
+		inLowArch = p ~= nil and isInLowArch(p), -- 1005
+		inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end", -- 1006
+		playerFacing = p ~= nil and p.player.facing or 1, -- 1007
+		playerScreenX = playerScreenX, -- 1008
+		playerScreenY = playerScreenY, -- 1009
+		enemyTargets = enemyTargets, -- 1010
+		stickZoneMaxX = stickZoneMaxX, -- 1011
+		stickZoneMaxY = stickZoneMaxY, -- 1012
+		stickDefaultX = stickDefaultX, -- 1013
+		stickDefaultY = stickDefaultY, -- 1014
+		stickMaxR = stickMaxR, -- 1015
+		stickFixedOrigin = isPortrait, -- 1016
+		buttons = buttons, -- 1017
+		rectZones = rectZones, -- 1018
+		bottleCancelCenter = bottleCancelCenter, -- 1019
+		fireCancelCenter = fireCancelCenter, -- 1020
+		portraitReloadPad = portraitReloadPad -- 1021
+	} -- 1021
+	self.lastContext = ctx -- 1024
+	router:setFrameContext(ctx, params.dt) -- 1025
+	return ctx -- 1026
+end -- 336
+function TouchControls.prototype.render(self, router) -- 1029
+	local ctx = self.lastContext -- 1030
+	local pDel = self.portraitDelegate -- 1031
+	local portraitVisible = pDel ~= nil and ctx ~= nil and ctx.viewport.isPortrait -- 1032
+	local visible = ctx ~= nil and (ctx.overlayActive or portraitVisible) -- 1033
+	if not visible then -- 1033
+		if not self.hasDrawn then -- 1033
+			return -- 1037
+		end -- 1037
+		local ____opt_33 = self.deckDraw -- 1037
+		if ____opt_33 ~= nil then -- 1037
+			____opt_33:clear() -- 1039
+		end -- 1039
+		self.padDraw:clear() -- 1040
+		self.padInkDraw:clear() -- 1041
+		self.padGlow:clear() -- 1042
+		self.padArt:beginFrame() -- 1043
+		self.padArt:endFrame() -- 1044
+		self.texts:hideAll() -- 1045
+		self.hasDrawn = false -- 1046
+		return -- 1047
+	end -- 1047
+	self.hasDrawn = true -- 1050
+	local ____opt_35 = self.deckDraw -- 1050
+	if ____opt_35 ~= nil then -- 1050
+		____opt_35:clear() -- 1051
+	end -- 1051
+	self.padDraw:clear() -- 1052
+	self.padInkDraw:clear() -- 1053
+	self.padGlow:clear() -- 1054
+	self.padArt:beginFrame() -- 1055
+	self.texts:beginFrame() -- 1056
+	local vp = ctx.viewport -- 1058
+	local sc = math.max(0.25, ctx.overlayScale) -- 1059
+	self.overlayRoot.scaleX = sc -- 1060
+	self.overlayRoot.scaleY = sc -- 1061
+	local ovW = vp.fullW / sc -- 1063
+	local ovH = vp.fullH / sc -- 1064
+	local baseAlpha = router.settings.touchOpacity -- 1065
+	if portraitVisible and pDel ~= nil and self.deckDraw ~= nil then -- 1065
+		pDel:drawFrame( -- 1068
+			self.deckDraw, -- 1068
+			self.padInkDraw, -- 1068
+			self.texts, -- 1068
+			ctx, -- 1068
+			self.lastPlay, -- 1068
+			ovW, -- 1068
+			ovH -- 1068
+		) -- 1068
+	end -- 1068
+	if not ctx.overlayActive then -- 1068
+		self.padArt:endFrame() -- 1072
+		self.texts:endFrame() -- 1073
+		return -- 1074
+	end -- 1074
+	if portraitVisible and ctx.cutsceneBlocking and ctx.inTowerEnd and not ctx.modal and self.lastPlay ~= nil and self.lastPlay:towerEndReady() then -- 1074
+		local rx = ovW * 0.5 -- 1080
+		local ry = math.max(vp.safe.bottom / sc + 54, vp.deckH / sc * 0.5) -- 1081
+		drawSilkVeil( -- 1082
+			self.padDraw, -- 1082
+			self.padArt, -- 1082
+			"touch_restart_veil", -- 1082
+			rx, -- 1082
+			ry, -- 1082
+			230, -- 1082
+			36, -- 1082
+			PALETTE.inkWash, -- 1082
+			0.78 * baseAlpha, -- 1082
+			1 -- 1082
+		) -- 1082
+		drawHairline( -- 1083
+			self.padInkDraw, -- 1083
+			self.padArt, -- 1083
+			"touch_restart_line", -- 1083
+			rx, -- 1083
+			ry + 16, -- 1083
+			180, -- 1083
+			PALETTE.amber, -- 1083
+			0.52 * baseAlpha, -- 1083
+			true, -- 1083
+			2 -- 1083
+		) -- 1083
+		self.texts:put( -- 1084
+			"xs", -- 1084
+			"轻触屏幕再次启程", -- 1084
+			rx, -- 1084
+			ry, -- 1084
+			toColor(PALETTE.amberCore), -- 1084
+			0.5, -- 1084
+			0.5, -- 1084
+			"Center", -- 1084
+			1.6, -- 1084
+			0.94, -- 1084
+			0.08 -- 1084
+		) -- 1084
+	end -- 1084
+	if ctx.gameplayActive and not ctx.modal and not ctx.cutsceneBlocking and ctx.stickZoneMaxX > 0 then -- 1084
+		self:drawStick(router, ctx, baseAlpha) -- 1088
+	end -- 1088
+	self:drawPortraitStoryTalentCards(baseAlpha) -- 1091
+	self:drawPortraitReloadPad(baseAlpha) -- 1092
+	self:drawPortraitCraftCards(baseAlpha) -- 1093
+	self:drawPortraitModalPills(baseAlpha) -- 1094
+	self:drawTacticalPill(baseAlpha) -- 1095
+	self:drawButtons(router, ctx, baseAlpha) -- 1096
+	local bottleDrag = router:getBottleDragVisual() -- 1098
+	local fireDrag = router:getFireStickVisual() -- 1099
+	local showCancel = bottleDrag.active or fireDrag.dragging or fireDrag.stageAiming -- 1100
+	if showCancel then -- 1100
+		local cx = bottleDrag.active and bottleDrag.cancelX or fireDrag.cancelX -- 1102
+		local cy = bottleDrag.active and bottleDrag.cancelY or fireDrag.cancelY -- 1103
+		local cr = bottleDrag.active and bottleDrag.cancelR or fireDrag.cancelR -- 1104
+		local ____bottleDrag_active_37 -- 1105
+		if bottleDrag.active then -- 1105
+			____bottleDrag_active_37 = bottleDrag.cancelHover -- 1105
+		else -- 1105
+			____bottleDrag_active_37 = fireDrag.cancelHover -- 1105
+		end -- 1105
+		local hot = ____bottleDrag_active_37 -- 1105
+		fillCirclePoly( -- 1106
+			self.padDraw, -- 1107
+			cx, -- 1108
+			cy, -- 1109
+			cr, -- 1110
+			toColor(hot and PALETTE.crimsonDeep or PALETTE.inkWash, hot and 225 or 175), -- 1111
+			0, -- 1112
+			nil, -- 1113
+			22 -- 1114
+		) -- 1114
+		drawRingArc( -- 1116
+			self.padInkDraw, -- 1116
+			cx, -- 1116
+			cy, -- 1116
+			cr, -- 1116
+			0, -- 1116
+			TWO_PI, -- 1116
+			hot and 2.2 or 1.3, -- 1116
+			toColor(hot and PALETTE.crimsonCore or PALETTE.rouge, hot and 245 or 185), -- 1116
+			22 -- 1116
+		) -- 1116
+		self.texts:put( -- 1117
+			"xs", -- 1117
+			hot and "松手取消" or "拖此取消", -- 1117
+			cx, -- 1117
+			cy, -- 1117
+			toColor(hot and PALETTE.crimsonCore or PALETTE.textBright), -- 1117
+			0.5, -- 1117
+			0.5, -- 1117
+			"Center", -- 1117
+			0.8, -- 1117
+			0.96, -- 1117
+			0.08 -- 1117
+		) -- 1117
+	end -- 1117
+	self.padArt:endFrame() -- 1120
+	self.texts:endFrame() -- 1121
+end -- 1029
+function TouchControls.prototype.drawStick(self, router, ctx, baseAlpha) -- 1124
+	local stick = router:getStickVisual() -- 1125
+	local stickAlpha = stick.active and math.min(1, baseAlpha + 0.16) or (ctx.viewport.isPortrait and math.min(0.95, baseAlpha * 0.92) or baseAlpha * 0.72) -- 1126
+	local ringCol = stick.active and PALETTE.textBright or PALETTE.silkDim -- 1129
+	fillCirclePoly( -- 1131
+		self.padDraw, -- 1132
+		stick.originX, -- 1133
+		stick.originY, -- 1134
+		stick.radius, -- 1135
+		toColor(PALETTE.inkWash, (stick.active and 118 or 78) * stickAlpha), -- 1136
+		0, -- 1137
+		nil, -- 1138
+		28 -- 1139
+	) -- 1139
+	drawRingArc( -- 1141
+		self.padInkDraw, -- 1141
+		stick.originX, -- 1141
+		stick.originY, -- 1141
+		stick.radius, -- 1141
+		0, -- 1141
+		TWO_PI, -- 1141
+		stick.active and 1.5 or 1, -- 1141
+		toColor(ringCol, 168 * stickAlpha), -- 1141
+		28 -- 1141
+	) -- 1141
+	if stick.allowDepth then -- 1141
+		local dOff = stick.radius - 10 -- 1144
+		self.padInkDraw:drawDot( -- 1145
+			Vec2(stick.originX, stick.originY + dOff), -- 1145
+			2.1, -- 1145
+			toColor(PALETTE.cyan, 155 * stickAlpha) -- 1145
+		) -- 1145
+		self.padInkDraw:drawDot( -- 1146
+			Vec2(stick.originX, stick.originY - dOff), -- 1146
+			2.1, -- 1146
+			toColor(PALETTE.cyan, 155 * stickAlpha) -- 1146
+		) -- 1146
+		self.padInkDraw:drawDot( -- 1147
+			Vec2(stick.originX - dOff, stick.originY), -- 1147
+			2.1, -- 1147
+			toColor(PALETTE.silkLine, 145 * stickAlpha) -- 1147
+		) -- 1147
+		self.padInkDraw:drawDot( -- 1148
+			Vec2(stick.originX + dOff, stick.originY), -- 1148
+			2.1, -- 1148
+			toColor(PALETTE.silkLine, 145 * stickAlpha) -- 1148
+		) -- 1148
+	end -- 1148
+	if ctx.childMode then -- 1148
+		drawRingArc( -- 1151
+			self.padInkDraw, -- 1152
+			stick.originX, -- 1153
+			stick.originY, -- 1154
+			stick.radius * 0.64, -- 1155
+			0, -- 1156
+			TWO_PI, -- 1157
+			0.95, -- 1158
+			toColor(stick.slowZone and PALETTE.emerald or PALETTE.silkDim, (stick.slowZone and 220 or 105) * stickAlpha), -- 1159
+			20 -- 1160
+		) -- 1160
+	end -- 1160
+	local knobR = math.max(16, stick.radius * 0.36) -- 1164
+	local knobAccent = stick.slowZone and PALETTE.emerald or (ctx.childMode and PALETTE.amber or PALETTE.cyan) -- 1165
+	if stick.active then -- 1165
+		fillRadialGlow( -- 1167
+			self.padGlow, -- 1167
+			stick.knobX, -- 1167
+			stick.knobY, -- 1167
+			knobR * 1.45, -- 1167
+			knobR * 1.45, -- 1167
+			toColor(knobAccent, 48 * stickAlpha), -- 1167
+			Color(0, 0, 0, 0), -- 1167
+			12 -- 1167
+		) -- 1167
+	end -- 1167
+	fillCirclePoly( -- 1169
+		self.padDraw, -- 1170
+		stick.knobX, -- 1171
+		stick.knobY, -- 1172
+		knobR, -- 1173
+		toColor(PALETTE.panelBgDeep, (stick.active and 215 or 155) * stickAlpha), -- 1174
+		1.3, -- 1175
+		toColor(stick.active and knobAccent or PALETTE.silkLine, 210 * stickAlpha), -- 1176
+		22 -- 1177
+	) -- 1177
+	drawBlossomDot( -- 1179
+		self.padInkDraw, -- 1179
+		self.padArt, -- 1179
+		"touch_stick_dot", -- 1179
+		stick.knobX, -- 1179
+		stick.knobY, -- 1179
+		stick.active and 11 or 7, -- 1179
+		knobAccent, -- 1179
+		0.85 * stickAlpha, -- 1179
+		4 -- 1179
+	) -- 1179
+	if stick.slowZone then -- 1179
+		self.texts:put( -- 1181
+			"xs", -- 1181
+			"轻步", -- 1181
+			stick.originX, -- 1181
+			stick.originY + stick.radius + 14, -- 1181
+			toColor(PALETTE.emerald), -- 1181
+			0.5, -- 1181
+			0.5, -- 1181
+			"Center", -- 1181
+			1, -- 1181
+			0.9, -- 1181
+			0.08 -- 1181
+		) -- 1181
+	end -- 1181
+end -- 1124
+function TouchControls.prototype.drawButtons(self, router, ctx, baseAlpha) -- 1185
+	local bottleDrag = router:getBottleDragVisual() -- 1186
+	local fireStick = router:getFireStickVisual() -- 1187
+	local fontKind = ctx.viewport.isPortrait and "xs" or "sm" -- 1188
+	local i = 0 -- 1190
+	do -- 1190
+		i = 0 -- 1191
+		while i < #ctx.buttons do -- 1191
+			do -- 1191
+				local b = ctx.buttons[i + 1] -- 1192
+				local bAlpha = baseAlpha * (b.dimmed and 0.42 or ((b.active or b.highlighted) and 1 or 0.84)) -- 1193
+				if bottleDrag.active and b.id ~= "bottle" and b.shape ~= "pill" then -- 1193
+					bAlpha = bAlpha * 0.25 -- 1195
+				end -- 1195
+				local col = accentPalette(b.accent) -- 1197
+				local core = accentCore(b.accent) -- 1198
+				local breathe = b.highlighted and 0.86 + 0.14 * math.sin(self.time * 4.2) or 1 -- 1199
+				if b.shape == "pill" and b.rect ~= nil then -- 1199
+					local r = b.rect -- 1202
+					local fillCol = b.active and toColor(col, 110 * bAlpha) or toColor(PALETTE.inkWash, 175 * bAlpha) -- 1203
+					self.padDraw:drawRoundedRect( -- 1206
+						r, -- 1207
+						6, -- 1208
+						fillCol, -- 1209
+						b.active and 1.4 or 1, -- 1210
+						toColor((b.active or b.highlighted) and col or PALETTE.silkLine, 200 * bAlpha) -- 1211
+					) -- 1211
+					if b.id == "pause" and not ctx.viewport.isPortrait then -- 1211
+						local icX = r.x + 22 -- 1214
+						local icY = r.y + r.height * 0.5 -- 1215
+						drawRingArc( -- 1216
+							self.padInkDraw, -- 1216
+							icX, -- 1216
+							icY, -- 1216
+							9, -- 1216
+							0, -- 1216
+							TWO_PI, -- 1216
+							1, -- 1216
+							toColor(PALETTE.silkLine, 175 * bAlpha), -- 1216
+							16 -- 1216
+						) -- 1216
+						self.padInkDraw:drawSegment( -- 1217
+							Vec2(icX - 2.6, icY - 3.6), -- 1217
+							Vec2(icX - 2.6, icY + 3.6), -- 1217
+							1.5, -- 1217
+							toColor(PALETTE.textBright, 225 * bAlpha) -- 1217
+						) -- 1217
+						self.padInkDraw:drawSegment( -- 1218
+							Vec2(icX + 2.6, icY - 3.6), -- 1218
+							Vec2(icX + 2.6, icY + 3.6), -- 1218
+							1.5, -- 1218
+							toColor(PALETTE.textBright, 225 * bAlpha) -- 1218
+						) -- 1218
+						self.texts:put( -- 1219
+							"xs", -- 1219
+							b.label, -- 1219
+							r.x + r.width * 0.5 + 10, -- 1219
+							icY, -- 1219
+							toColor(PALETTE.textBright), -- 1219
+							0.5, -- 1219
+							0.5, -- 1219
+							"Center", -- 1219
+							1, -- 1219
+							0.94 * bAlpha, -- 1219
+							0.08 -- 1219
+						) -- 1219
+					else -- 1219
+						if b.toggle and b.active then -- 1219
+							drawDiamond( -- 1222
+								self.padInkDraw, -- 1222
+								r.x + 11, -- 1222
+								r.y + r.height * 0.5, -- 1222
+								3.8, -- 1222
+								3.8, -- 1222
+								toColor(col, 235) -- 1222
+							) -- 1222
+						end -- 1222
+						self.texts:put( -- 1224
+							"xs", -- 1225
+							b.label, -- 1226
+							r.x + r.width * 0.5 + (b.toggle and b.active and 4 or 0), -- 1227
+							r.y + r.height * 0.5, -- 1228
+							toColor(b.active and core or PALETTE.textBright), -- 1229
+							0.5, -- 1230
+							0.5, -- 1231
+							"Center", -- 1232
+							0.6, -- 1233
+							math.min(1, bAlpha + 0.08), -- 1234
+							0.08 -- 1235
+						) -- 1235
+					end -- 1235
+					goto __continue126 -- 1238
+				end -- 1238
+				if b.active or b.highlighted then -- 1238
+					fillRadialGlow( -- 1242
+						self.padGlow, -- 1243
+						b.x, -- 1244
+						b.y, -- 1245
+						b.r * 1.38, -- 1246
+						b.r * 1.38, -- 1247
+						toColor(col, (b.active and 64 or 36) * bAlpha * breathe), -- 1248
+						Color(col.r, col.g, col.b, 0), -- 1249
+						12 -- 1250
+					) -- 1250
+				end -- 1250
+				fillCirclePoly( -- 1254
+					self.padDraw, -- 1255
+					b.x, -- 1256
+					b.y, -- 1257
+					b.r, -- 1258
+					toColor(b.active and PALETTE.inkWarm or PALETTE.inkWash, (b.active and 195 or 142) * bAlpha), -- 1259
+					0, -- 1260
+					nil, -- 1261
+					24 -- 1262
 				) -- 1262
-				local desc = catalog and catalog.shortDesc or (talentNames[card.id] or "行军备策") -- 1264
-				self.texts:put( -- 1265
-					"xs", -- 1266
-					desc, -- 1267
-					cx, -- 1268
-					cy + 2, -- 1269
-					toColor(meta.accentCore), -- 1270
-					0.5, -- 1271
-					0.5, -- 1272
-					"Center", -- 1273
-					0.2, -- 1274
-					math.min(1, alpha + 0.1), -- 1275
-					0.05 -- 1276
-				) -- 1276
-				self.texts:put( -- 1278
-					"xs", -- 1279
-					"轻触落印", -- 1280
-					cx, -- 1281
-					r.y + 16, -- 1282
-					toColor(PALETTE.amberCore), -- 1283
-					0.5, -- 1284
-					0.5, -- 1285
-					"Center", -- 1286
-					0.6, -- 1287
-					math.min(1, alpha + 0.12), -- 1288
-					0.06 -- 1289
-				) -- 1289
-			else -- 1289
-				drawTalentGlyph( -- 1292
-					self.padInkDraw, -- 1292
-					r.x + 17, -- 1292
-					cy, -- 1292
-					8.5, -- 1292
-					card.id, -- 1292
-					meta.accent, -- 1292
-					math.min(1, alpha + 0.1), -- 1292
-					meta.accentCore -- 1292
-				) -- 1292
-				self.texts:put( -- 1293
-					"xs", -- 1294
-					meta.title .. " · 落印", -- 1295
-					r.x + 31, -- 1296
-					cy, -- 1297
-					toColor(meta.accentCore), -- 1298
-					0, -- 1299
-					0.5, -- 1300
-					"Left", -- 1301
-					0.4, -- 1302
-					math.min(1, alpha + 0.12), -- 1303
-					0.08 -- 1304
-				) -- 1304
-			end -- 1304
-			i = i + 1 -- 1234
-		end -- 1234
-	end -- 1234
-end -- 1232
-function TouchControls.prototype.drawPortraitReloadPad(self, alpha) -- 1310
-	local pad = self.portraitReloadPadVis -- 1311
-	if pad == nil then -- 1311
-		return -- 1312
-	end -- 1312
-	self.padDraw:drawRoundedRect( -- 1313
-		pad.rect, -- 1314
-		10, -- 1315
-		toColor( -- 1316
-			PALETTE.inkWash, -- 1316
-			math.floor(218 * alpha + 0.5) -- 1316
-		), -- 1316
-		1.2, -- 1317
-		toColor( -- 1318
-			PALETTE.amberDim, -- 1318
-			math.floor(190 * alpha + 0.5) -- 1318
-		) -- 1318
-	) -- 1318
-	local function nodePos(idx) -- 1320
-		local col = idx % 3 -- 1321
-		local row = math.floor(idx / 3) -- 1322
-		return {x = pad.cx + (col - 1) * pad.step, y = pad.cy + (row - 1) * pad.step} -- 1323
-	end -- 1320
-	local i = 0 -- 1325
-	do -- 1325
-		i = 0 -- 1326
-		while i < 3 do -- 1326
-			local hA = nodePos(i * 3) -- 1327
-			local hB = nodePos(i * 3 + 2) -- 1328
-			self.padInkDraw:drawSegment( -- 1329
-				Vec2(hA.x, hA.y), -- 1329
-				Vec2(hB.x, hB.y), -- 1329
-				0.9, -- 1329
-				toColor(PALETTE.silkDim, 110 * alpha) -- 1329
-			) -- 1329
-			local vA = nodePos(i) -- 1330
-			local vB = nodePos(6 + i) -- 1331
-			self.padInkDraw:drawSegment( -- 1332
-				Vec2(vA.x, vA.y), -- 1332
-				Vec2(vB.x, vB.y), -- 1332
-				0.9, -- 1332
-				toColor(PALETTE.silkDim, 110 * alpha) -- 1332
-			) -- 1332
-			i = i + 1 -- 1326
-		end -- 1326
-	end -- 1326
-	do -- 1326
-		i = 0 -- 1334
-		while i < #pad.path - 1 do -- 1334
-			local a = nodePos(pad.path[i + 1]) -- 1335
-			local b = nodePos(pad.path[i + 1 + 1]) -- 1336
-			self.padInkDraw:drawSegment( -- 1337
-				Vec2(a.x, a.y), -- 1337
-				Vec2(b.x, b.y), -- 1337
-				3.4, -- 1337
-				toColor(PALETTE.amberCore, 235 * alpha) -- 1337
-			) -- 1337
-			i = i + 1 -- 1334
-		end -- 1334
-	end -- 1334
-	do -- 1334
-		i = 0 -- 1339
-		while i < 9 do -- 1339
-			local pt = nodePos(i) -- 1340
-			local inPath = __TS__ArrayIndexOf(pad.path, i) >= 0 -- 1341
-			local isStart = i == 0 -- 1342
-			local isTarget = i == 8 -- 1343
-			local isBell = i == 4 -- 1344
-			local isLamp = i == 2 -- 1345
-			local r = (isStart or isTarget or isBell or isLamp) and 16 or 11 -- 1346
-			local col = isBell and PALETTE.rouge or (isLamp and PALETTE.amberCore or (isTarget and PALETTE.cyanCore or PALETTE.textBright)) -- 1347
-			fillCirclePoly( -- 1348
-				self.padDraw, -- 1349
-				pt.x, -- 1350
-				pt.y, -- 1351
-				r, -- 1352
-				toColor(inPath and col or PALETTE.panelBgDeep, (inPath and 215 or 180) * alpha), -- 1353
-				1.4, -- 1354
-				toColor(col, (inPath and 245 or 170) * alpha), -- 1355
-				16 -- 1356
-			) -- 1356
-			local tag = isStart and "起" or (isTarget and "终" or (isBell and "铃" or (isLamp and "灯" or ""))) -- 1358
-			if tag ~= "" then -- 1358
-				self.texts:put( -- 1360
-					"xs", -- 1360
-					tag, -- 1360
-					pt.x, -- 1360
-					pt.y, -- 1360
-					toColor(inPath and PALETTE.inkVoid or col), -- 1360
-					0.5, -- 1360
-					0.5, -- 1360
-					"Center", -- 1360
-					0.4, -- 1360
-					0.96, -- 1360
-					0.06 -- 1360
-				) -- 1360
-			end -- 1360
-			i = i + 1 -- 1339
-		end -- 1339
-	end -- 1339
-end -- 1310
-function TouchControls.prototype.drawPortraitCraftCards(self, alpha) -- 1365
-	local i = 0 -- 1366
-	do -- 1366
-		i = 0 -- 1367
-		while i < #self.portraitCraftCards do -- 1367
-			local c = self.portraitCraftCards[i + 1] -- 1368
-			local r = c.rect -- 1369
-			local cx = r.x + r.width * 0.5 -- 1370
-			local accent = c.selected and PALETTE.amberCore or (c.canCraft and PALETTE.cyan or PALETTE.silkDim) -- 1371
-			self.padDraw:drawRoundedRect( -- 1372
-				r, -- 1373
-				6, -- 1374
-				toColor( -- 1375
-					c.selected and PALETTE.inkWarm or PALETTE.panelBgDeep, -- 1375
-					math.floor((c.selected and 242 or 216) * alpha + 0.5) -- 1375
-				), -- 1375
-				c.selected and 1.8 or 1, -- 1376
-				toColor( -- 1377
-					accent, -- 1377
-					math.floor((c.selected and 240 or 165) * alpha + 0.5) -- 1377
-				) -- 1377
-			) -- 1377
-			self.texts:put( -- 1379
-				"xs", -- 1379
-				c.title, -- 1379
-				cx, -- 1379
-				r.y + r.height - 18, -- 1379
-				toColor(PALETTE.textBright), -- 1379
-				0.5, -- 1379
-				0.5, -- 1379
-				"Center", -- 1379
-				0.8, -- 1379
-				0.96, -- 1379
-				0.06 -- 1379
-			) -- 1379
-			self.texts:put( -- 1380
-				"xs", -- 1380
-				c.sub, -- 1380
-				cx, -- 1380
-				r.y + r.height * 0.5, -- 1380
-				toColor(PALETTE.amberCore), -- 1380
-				0.5, -- 1380
-				0.5, -- 1380
-				"Center", -- 1380
-				0.4, -- 1380
-				0.9, -- 1380
-				0.05 -- 1380
-			) -- 1380
-			local foot = c.equipped and "已佩" or (c.crafted and "已制" or c.cost) -- 1381
-			self.texts:put( -- 1382
-				"xs", -- 1382
-				foot, -- 1382
-				cx, -- 1382
-				r.y + 18, -- 1382
-				toColor((c.canCraft or c.crafted) and PALETTE.emerald or PALETTE.rouge), -- 1382
-				0.5, -- 1382
-				0.5, -- 1382
-				"Center", -- 1382
-				0.4, -- 1382
-				0.92, -- 1382
-				0.05 -- 1382
-			) -- 1382
-			i = i + 1 -- 1367
-		end -- 1367
-	end -- 1367
-end -- 1365
-function TouchControls.prototype.drawPortraitModalPills(self, alpha) -- 1386
-	local i = 0 -- 1387
-	do -- 1387
-		i = 0 -- 1388
-		while i < #self.portraitModalPills do -- 1388
-			local pill = self.portraitModalPills[i + 1] -- 1389
-			local col = accentPalette(pill.accent) -- 1390
-			local core = accentCore(pill.accent) -- 1391
-			self.padDraw:drawRoundedRect( -- 1392
-				pill.rect, -- 1393
-				6, -- 1394
-				toColor( -- 1395
-					pill.highlighted and col or PALETTE.inkWash, -- 1395
-					math.floor((pill.highlighted and 168 or 206) * alpha + 0.5) -- 1395
-				), -- 1395
-				pill.highlighted and 1.4 or 1, -- 1396
-				toColor( -- 1397
-					pill.highlighted and core or PALETTE.silkLine, -- 1397
-					math.floor(220 * alpha + 0.5) -- 1397
-				) -- 1397
-			) -- 1397
-			self.texts:put( -- 1399
-				"xs", -- 1400
-				pill.label, -- 1401
-				pill.rect.x + pill.rect.width * 0.5, -- 1402
-				pill.rect.y + pill.rect.height * 0.5, -- 1403
-				toColor(pill.highlighted and PALETTE.textBright or PALETTE.textMid), -- 1404
-				0.5, -- 1405
-				0.5, -- 1406
-				"Center", -- 1407
-				0.8, -- 1408
-				0.96, -- 1409
-				0.06 -- 1410
-			) -- 1410
-			i = i + 1 -- 1388
-		end -- 1388
-	end -- 1388
-end -- 1386
-function TouchControls.prototype.drawTacticalPill(self, alpha) -- 1415
-	local pill = self.tacticalPill -- 1416
-	if pill == nil then -- 1416
-		return -- 1417
-	end -- 1417
-	local col = accentPalette(pill.accent) -- 1418
-	local core = accentCore(pill.accent) -- 1419
-	self.padDraw:drawRoundedRect( -- 1420
-		pill.rect, -- 1421
-		7, -- 1422
-		toColor( -- 1423
-			col, -- 1423
-			math.floor(145 * alpha + 0.5) -- 1423
-		), -- 1423
-		1.3, -- 1424
-		toColor( -- 1425
-			core, -- 1425
-			math.floor(230 * alpha + 0.5) -- 1425
-		) -- 1425
-	) -- 1425
-	self.texts:put( -- 1427
-		"xs", -- 1428
-		pill.label, -- 1429
-		pill.rect.x + pill.rect.width * 0.5, -- 1430
-		pill.rect.y + pill.rect.height * 0.5, -- 1431
-		toColor(PALETTE.textBright), -- 1432
-		0.5, -- 1433
-		0.5, -- 1434
-		"Center", -- 1435
-		0.8, -- 1436
-		math.min(1, alpha + 0.14), -- 1437
-		0.06 -- 1438
-	) -- 1438
-end -- 1415
-return ____exports -- 1415
+				drawRingArc( -- 1264
+					self.padInkDraw, -- 1265
+					b.x, -- 1266
+					b.y, -- 1267
+					b.r, -- 1268
+					0, -- 1269
+					TWO_PI, -- 1270
+					b.active and 2 or (b.highlighted and 1.5 or 1.05), -- 1271
+					toColor((b.active or b.highlighted) and col or PALETTE.silkDim, (b.active and 235 or 185) * bAlpha), -- 1272
+					24 -- 1273
+				) -- 1273
+				drawRingArc( -- 1275
+					self.padInkDraw, -- 1276
+					b.x, -- 1277
+					b.y, -- 1278
+					b.r - 4.2, -- 1279
+					0, -- 1280
+					TWO_PI, -- 1281
+					0.7, -- 1282
+					toColor(PALETTE.silkLine, (b.active and 110 or 52) * bAlpha), -- 1283
+					20 -- 1284
+				) -- 1284
+				if b.progress > 0.02 then -- 1284
+					drawRingArc( -- 1288
+						self.padInkDraw, -- 1289
+						b.x, -- 1290
+						b.y, -- 1291
+						b.r + 4, -- 1292
+						HALF_PI, -- 1293
+						-TWO_PI * math.min(1, b.progress), -- 1294
+						2.6, -- 1295
+						toColor(PALETTE.amberCore, 240), -- 1296
+						28 -- 1297
+					) -- 1297
+				end -- 1297
+				local hasSub = b.subLabel ~= nil and b.subLabel ~= "" -- 1301
+				self.texts:put( -- 1302
+					fontKind, -- 1303
+					b.label, -- 1304
+					b.x, -- 1305
+					hasSub and b.y + 6 or b.y, -- 1306
+					toColor(b.active and core or (b.dimmed and PALETTE.textDim or PALETTE.textBright)), -- 1307
+					0.5, -- 1308
+					0.5, -- 1309
+					"Center", -- 1310
+					0.6, -- 1311
+					bAlpha, -- 1312
+					0.08 -- 1313
+				) -- 1313
+				if hasSub and b.subLabel ~= nil then -- 1313
+					self.texts:put( -- 1316
+						"xs", -- 1317
+						b.subLabel, -- 1318
+						b.x, -- 1319
+						b.y - (ctx.viewport.isPortrait and 11 or 14), -- 1320
+						toColor(b.active and core or PALETTE.textDim), -- 1321
+						0.5, -- 1322
+						0.5, -- 1323
+						"Center", -- 1324
+						0.4, -- 1325
+						bAlpha * 0.85, -- 1326
+						0.06 -- 1327
+					) -- 1327
+				end -- 1327
+				if b.id == "fire" and fireStick.active and fireStick.dragging then -- 1327
+					self.padInkDraw:drawSegment( -- 1332
+						Vec2(fireStick.originX, fireStick.originY), -- 1332
+						Vec2(fireStick.knobX, fireStick.knobY), -- 1332
+						1.4, -- 1332
+						toColor(PALETTE.rouge, 190) -- 1332
+					) -- 1332
+					fillCirclePoly( -- 1333
+						self.padDraw, -- 1333
+						fireStick.knobX, -- 1333
+						fireStick.knobY, -- 1333
+						12, -- 1333
+						toColor(PALETTE.rouge, 210), -- 1333
+						1.2, -- 1333
+						toColor(PALETTE.crimsonCore, 240), -- 1333
+						16 -- 1333
+					) -- 1333
+				end -- 1333
+			end -- 1333
+			::__continue126:: -- 1333
+			i = i + 1 -- 1191
+		end -- 1191
+	end -- 1191
+end -- 1185
+function TouchControls.prototype.drawPortraitStoryTalentCards(self, alpha) -- 1338
+	local i = 0 -- 1339
+	do -- 1339
+		i = 0 -- 1340
+		while i < #self.portraitTalentCards do -- 1340
+			local card = self.portraitTalentCards[i + 1] -- 1341
+			local meta = resolveTalentVisual(card.id) -- 1342
+			local catalog = TALENT_CATALOG[card.id] -- 1343
+			local r = card.rect -- 1344
+			local cx = r.x + r.width * 0.5 -- 1345
+			local cy = r.y + r.height * 0.5 -- 1346
+			self.padDraw:drawRoundedRect( -- 1347
+				r, -- 1348
+				6, -- 1349
+				toColor( -- 1350
+					PALETTE.panelBgDeep, -- 1350
+					math.floor(236 * alpha + 0.5) -- 1350
+				), -- 1350
+				1.3, -- 1351
+				toColor( -- 1352
+					meta.accent, -- 1352
+					math.floor(220 * alpha + 0.5) -- 1352
+				) -- 1352
+			) -- 1352
+			if card.tall then -- 1352
+				local topY = r.y + r.height - 20 -- 1355
+				drawTalentGlyph( -- 1356
+					self.padInkDraw, -- 1356
+					r.x + 17, -- 1356
+					topY, -- 1356
+					8.5, -- 1356
+					card.id, -- 1356
+					meta.accent, -- 1356
+					math.min(1, alpha + 0.1), -- 1356
+					meta.accentCore -- 1356
+				) -- 1356
+				self.texts:put( -- 1357
+					"xs", -- 1358
+					(meta.title .. "·") .. meta.category, -- 1359
+					r.x + 30, -- 1360
+					topY, -- 1361
+					toColor(PALETTE.textBright), -- 1362
+					0, -- 1363
+					0.5, -- 1364
+					"Left", -- 1365
+					0.4, -- 1366
+					math.min(1, alpha + 0.14), -- 1367
+					0.06 -- 1368
+				) -- 1368
+				local desc = catalog and catalog.shortDesc or (talentNames[card.id] or "行军备策") -- 1370
+				self.texts:put( -- 1371
+					"xs", -- 1372
+					desc, -- 1373
+					cx, -- 1374
+					cy + 2, -- 1375
+					toColor(meta.accentCore), -- 1376
+					0.5, -- 1377
+					0.5, -- 1378
+					"Center", -- 1379
+					0.2, -- 1380
+					math.min(1, alpha + 0.1), -- 1381
+					0.05 -- 1382
+				) -- 1382
+				self.texts:put( -- 1384
+					"xs", -- 1385
+					"轻触落印", -- 1386
+					cx, -- 1387
+					r.y + 16, -- 1388
+					toColor(PALETTE.amberCore), -- 1389
+					0.5, -- 1390
+					0.5, -- 1391
+					"Center", -- 1392
+					0.6, -- 1393
+					math.min(1, alpha + 0.12), -- 1394
+					0.06 -- 1395
+				) -- 1395
+			else -- 1395
+				drawTalentGlyph( -- 1398
+					self.padInkDraw, -- 1398
+					r.x + 17, -- 1398
+					cy, -- 1398
+					8.5, -- 1398
+					card.id, -- 1398
+					meta.accent, -- 1398
+					math.min(1, alpha + 0.1), -- 1398
+					meta.accentCore -- 1398
+				) -- 1398
+				self.texts:put( -- 1399
+					"xs", -- 1400
+					meta.title .. " · 落印", -- 1401
+					r.x + 31, -- 1402
+					cy, -- 1403
+					toColor(meta.accentCore), -- 1404
+					0, -- 1405
+					0.5, -- 1406
+					"Left", -- 1407
+					0.4, -- 1408
+					math.min(1, alpha + 0.12), -- 1409
+					0.08 -- 1410
+				) -- 1410
+			end -- 1410
+			i = i + 1 -- 1340
+		end -- 1340
+	end -- 1340
+end -- 1338
+function TouchControls.prototype.drawPortraitReloadPad(self, alpha) -- 1416
+	local pad = self.portraitReloadPadVis -- 1417
+	if pad == nil then -- 1417
+		return -- 1418
+	end -- 1418
+	self.padDraw:drawRoundedRect( -- 1419
+		pad.rect, -- 1420
+		10, -- 1421
+		toColor( -- 1422
+			PALETTE.inkWash, -- 1422
+			math.floor(218 * alpha + 0.5) -- 1422
+		), -- 1422
+		1.2, -- 1423
+		toColor( -- 1424
+			PALETTE.amberDim, -- 1424
+			math.floor(190 * alpha + 0.5) -- 1424
+		) -- 1424
+	) -- 1424
+	local function nodePos(idx) -- 1426
+		local col = idx % 3 -- 1427
+		local row = math.floor(idx / 3) -- 1428
+		return {x = pad.cx + (col - 1) * pad.step, y = pad.cy + (row - 1) * pad.step} -- 1429
+	end -- 1426
+	local i = 0 -- 1431
+	do -- 1431
+		i = 0 -- 1432
+		while i < 3 do -- 1432
+			local hA = nodePos(i * 3) -- 1433
+			local hB = nodePos(i * 3 + 2) -- 1434
+			self.padInkDraw:drawSegment( -- 1435
+				Vec2(hA.x, hA.y), -- 1435
+				Vec2(hB.x, hB.y), -- 1435
+				0.9, -- 1435
+				toColor(PALETTE.silkDim, 110 * alpha) -- 1435
+			) -- 1435
+			local vA = nodePos(i) -- 1436
+			local vB = nodePos(6 + i) -- 1437
+			self.padInkDraw:drawSegment( -- 1438
+				Vec2(vA.x, vA.y), -- 1438
+				Vec2(vB.x, vB.y), -- 1438
+				0.9, -- 1438
+				toColor(PALETTE.silkDim, 110 * alpha) -- 1438
+			) -- 1438
+			i = i + 1 -- 1432
+		end -- 1432
+	end -- 1432
+	do -- 1432
+		i = 0 -- 1440
+		while i < #pad.path - 1 do -- 1440
+			local a = nodePos(pad.path[i + 1]) -- 1441
+			local b = nodePos(pad.path[i + 1 + 1]) -- 1442
+			self.padInkDraw:drawSegment( -- 1443
+				Vec2(a.x, a.y), -- 1443
+				Vec2(b.x, b.y), -- 1443
+				3.4, -- 1443
+				toColor(PALETTE.amberCore, 235 * alpha) -- 1443
+			) -- 1443
+			i = i + 1 -- 1440
+		end -- 1440
+	end -- 1440
+	do -- 1440
+		i = 0 -- 1445
+		while i < 9 do -- 1445
+			local pt = nodePos(i) -- 1446
+			local inPath = __TS__ArrayIndexOf(pad.path, i) >= 0 -- 1447
+			local isStart = i == 0 -- 1448
+			local isTarget = i == 8 -- 1449
+			local isBell = i == 4 -- 1450
+			local isLamp = i == 2 -- 1451
+			local r = (isStart or isTarget or isBell or isLamp) and 16 or 11 -- 1452
+			local col = isBell and PALETTE.rouge or (isLamp and PALETTE.amberCore or (isTarget and PALETTE.cyanCore or PALETTE.textBright)) -- 1453
+			fillCirclePoly( -- 1454
+				self.padDraw, -- 1455
+				pt.x, -- 1456
+				pt.y, -- 1457
+				r, -- 1458
+				toColor(inPath and col or PALETTE.panelBgDeep, (inPath and 215 or 180) * alpha), -- 1459
+				1.4, -- 1460
+				toColor(col, (inPath and 245 or 170) * alpha), -- 1461
+				16 -- 1462
+			) -- 1462
+			local tag = isStart and "起" or (isTarget and "终" or (isBell and "铃" or (isLamp and "灯" or ""))) -- 1464
+			if tag ~= "" then -- 1464
+				self.texts:put( -- 1466
+					"xs", -- 1466
+					tag, -- 1466
+					pt.x, -- 1466
+					pt.y, -- 1466
+					toColor(inPath and PALETTE.inkVoid or col), -- 1466
+					0.5, -- 1466
+					0.5, -- 1466
+					"Center", -- 1466
+					0.4, -- 1466
+					0.96, -- 1466
+					0.06 -- 1466
+				) -- 1466
+			end -- 1466
+			i = i + 1 -- 1445
+		end -- 1445
+	end -- 1445
+end -- 1416
+function TouchControls.prototype.drawPortraitCraftCards(self, alpha) -- 1471
+	local i = 0 -- 1472
+	do -- 1472
+		i = 0 -- 1473
+		while i < #self.portraitCraftCards do -- 1473
+			local c = self.portraitCraftCards[i + 1] -- 1474
+			local r = c.rect -- 1475
+			local cx = r.x + r.width * 0.5 -- 1476
+			local accent = c.selected and PALETTE.amberCore or (c.canCraft and PALETTE.cyan or PALETTE.silkDim) -- 1477
+			self.padDraw:drawRoundedRect( -- 1478
+				r, -- 1479
+				6, -- 1480
+				toColor( -- 1481
+					c.selected and PALETTE.inkWarm or PALETTE.panelBgDeep, -- 1481
+					math.floor((c.selected and 242 or 216) * alpha + 0.5) -- 1481
+				), -- 1481
+				c.selected and 1.8 or 1, -- 1482
+				toColor( -- 1483
+					accent, -- 1483
+					math.floor((c.selected and 240 or 165) * alpha + 0.5) -- 1483
+				) -- 1483
+			) -- 1483
+			self.texts:put( -- 1485
+				"xs", -- 1485
+				c.title, -- 1485
+				cx, -- 1485
+				r.y + r.height - 18, -- 1485
+				toColor(PALETTE.textBright), -- 1485
+				0.5, -- 1485
+				0.5, -- 1485
+				"Center", -- 1485
+				0.8, -- 1485
+				0.96, -- 1485
+				0.06 -- 1485
+			) -- 1485
+			self.texts:put( -- 1486
+				"xs", -- 1486
+				c.sub, -- 1486
+				cx, -- 1486
+				r.y + r.height * 0.5, -- 1486
+				toColor(PALETTE.amberCore), -- 1486
+				0.5, -- 1486
+				0.5, -- 1486
+				"Center", -- 1486
+				0.4, -- 1486
+				0.9, -- 1486
+				0.05 -- 1486
+			) -- 1486
+			local foot = c.equipped and "已佩" or (c.crafted and "已制" or c.cost) -- 1487
+			self.texts:put( -- 1488
+				"xs", -- 1488
+				foot, -- 1488
+				cx, -- 1488
+				r.y + 18, -- 1488
+				toColor((c.canCraft or c.crafted) and PALETTE.emerald or PALETTE.rouge), -- 1488
+				0.5, -- 1488
+				0.5, -- 1488
+				"Center", -- 1488
+				0.4, -- 1488
+				0.92, -- 1488
+				0.05 -- 1488
+			) -- 1488
+			i = i + 1 -- 1473
+		end -- 1473
+	end -- 1473
+end -- 1471
+function TouchControls.prototype.drawPortraitModalPills(self, alpha) -- 1492
+	local i = 0 -- 1493
+	do -- 1493
+		i = 0 -- 1494
+		while i < #self.portraitModalPills do -- 1494
+			local pill = self.portraitModalPills[i + 1] -- 1495
+			local col = accentPalette(pill.accent) -- 1496
+			local core = accentCore(pill.accent) -- 1497
+			self.padDraw:drawRoundedRect( -- 1498
+				pill.rect, -- 1499
+				6, -- 1500
+				toColor( -- 1501
+					pill.highlighted and col or PALETTE.inkWash, -- 1501
+					math.floor((pill.highlighted and 168 or 206) * alpha + 0.5) -- 1501
+				), -- 1501
+				pill.highlighted and 1.4 or 1, -- 1502
+				toColor( -- 1503
+					pill.highlighted and core or PALETTE.silkLine, -- 1503
+					math.floor(220 * alpha + 0.5) -- 1503
+				) -- 1503
+			) -- 1503
+			self.texts:put( -- 1505
+				"xs", -- 1506
+				pill.label, -- 1507
+				pill.rect.x + pill.rect.width * 0.5, -- 1508
+				pill.rect.y + pill.rect.height * 0.5, -- 1509
+				toColor(pill.highlighted and PALETTE.textBright or PALETTE.textMid), -- 1510
+				0.5, -- 1511
+				0.5, -- 1512
+				"Center", -- 1513
+				0.8, -- 1514
+				0.96, -- 1515
+				0.06 -- 1516
+			) -- 1516
+			i = i + 1 -- 1494
+		end -- 1494
+	end -- 1494
+end -- 1492
+function TouchControls.prototype.drawTacticalPill(self, alpha) -- 1521
+	local pill = self.tacticalPill -- 1522
+	if pill == nil then -- 1522
+		return -- 1523
+	end -- 1523
+	local col = accentPalette(pill.accent) -- 1524
+	local core = accentCore(pill.accent) -- 1525
+	self.padDraw:drawRoundedRect( -- 1526
+		pill.rect, -- 1527
+		7, -- 1528
+		toColor( -- 1529
+			col, -- 1529
+			math.floor(145 * alpha + 0.5) -- 1529
+		), -- 1529
+		1.3, -- 1530
+		toColor( -- 1531
+			core, -- 1531
+			math.floor(230 * alpha + 0.5) -- 1531
+		) -- 1531
+	) -- 1531
+	self.texts:put( -- 1533
+		"xs", -- 1534
+		pill.label, -- 1535
+		pill.rect.x + pill.rect.width * 0.5, -- 1536
+		pill.rect.y + pill.rect.height * 0.5, -- 1537
+		toColor(PALETTE.textBright), -- 1538
+		0.5, -- 1539
+		0.5, -- 1540
+		"Center", -- 1541
+		0.8, -- 1542
+		math.min(1, alpha + 0.14), -- 1543
+		0.06 -- 1544
+	) -- 1544
+end -- 1521
+return ____exports -- 1521

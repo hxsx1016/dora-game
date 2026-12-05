@@ -11,7 +11,7 @@ import { drawTalentGlyph, resolveTalentVisual } from "Script/watch/fe/ui/talent_
  * 注意：Windows 发行包不引入、不打包本模块。
  */
 
-import { BlendFunc, BlendOp, Color, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
+import { App, BlendFunc, BlendOp, Color, DrawNode, Node, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
 import { RunState, TALENT_CATALOG, Talent, talentNames } from "Script/watch/run";
 import { CRAFT_RECIPES, missingMaterials } from "Script/watch/craft";
@@ -47,6 +47,41 @@ import {
 const TWO_PI = Math.PI * 2;
 const HALF_PI = Math.PI * 0.5;
 const STICK_BASE_R_LANDSCAPE = 64;
+
+/**
+ * 横屏触控叠加层缩放（物理 dp 感知）：
+ * - 桌面 / Web 1x 逻辑像素保持 vp.uiScale 不变；
+ * - 高 DPI 物理像素视口（安卓手机/平板/高密移动 Web）向 ~46–52dp 目标收敛（dpr * 0.72），
+ *   避免 6.1 寸 2400×1080 手机按钮缩到 ~31dp 或 11 寸平板按钮过大遮挡画面。
+ */
+function computeLandscapeOverlayScale(vp: StageViewport): number {
+    const base = Math.max(0.25, vp.uiScale);
+    let dpr = 1;
+    try {
+        const rawDpr = App.devicePixelRatio;
+        if (typeof rawDpr === "number" && rawDpr > 1.05) {
+            dpr = Math.max(1, Math.min(4, rawDpr));
+        }
+    } catch {
+        dpr = 1;
+    }
+    let viewMatchesBuffer = false;
+    try {
+        const bufW = App.bufferSize.width;
+        if (bufW > 0 && Math.abs(vp.fullW - bufW) <= 8) {
+            viewMatchesBuffer = true;
+        }
+    } catch {
+        viewMatchesBuffer = false;
+    }
+    if (dpr > 1.05 && viewMatchesBuffer) {
+        const dpTarget = dpr * 0.72;
+        const maxForHeight = Math.max(base, vp.fullH / 460);
+        const minForTablet = base * 0.78;
+        return Math.max(minForTablet, Math.min(maxForHeight, dpTarget));
+    }
+    return base;
+}
 
 export interface TouchOverlaySyncParams {
     viewport: StageViewport;
@@ -227,6 +262,44 @@ export class TouchControls {
         return this.texts.totalAllocated;
     }
 
+    /**
+     * 计算横屏右上触控胶囊（暂歇/静音/全屏）实际侵入 16:9 舞台右侧的 UI 宽度。
+     * 若按钮完全落在 20:9/21:9 右侧墨色留白或 4:3/折叠屏顶部留白内，返回 0，不再无故左推章目标签。
+     */
+    getTopRightStageAvoidUi(): number {
+        const ctx = this.lastContext;
+        if (ctx === undefined || !ctx.overlayActive || ctx.viewport.isPortrait) {
+            return 0;
+        }
+        const vp = ctx.viewport;
+        const ovScale = Math.max(0.25, ctx.overlayScale);
+        const uiScale = Math.max(0.25, vp.uiScale);
+        const stageRight = vp.stageX + vp.stageW;
+        const stageTop = vp.stageY + vp.stageH;
+        const hudBandMinY = stageTop - 92 * uiScale;
+        let maxAvoid = 0;
+        let i = 0;
+        for (i = 0; i < ctx.buttons.length; i++) {
+            const btn = ctx.buttons[i];
+            if (btn.id !== "pause" && btn.id !== "mute" && btn.id !== "fullscreen") {
+                continue;
+            }
+            const bx0 = (btn.rect !== undefined ? btn.rect.x : (btn.x - btn.r)) * ovScale;
+            const by0 = (btn.rect !== undefined ? btn.rect.y : (btn.y - btn.r)) * ovScale;
+            const by1 = (btn.rect !== undefined ? (btn.rect.y + btn.rect.height) : (btn.y + btn.r)) * ovScale;
+            if (by0 >= stageTop || by1 <= hudBandMinY) {
+                continue;
+            }
+            if (bx0 < stageRight) {
+                const intrusionUi = (stageRight - bx0) / uiScale + 18;
+                if (intrusionUi > maxAvoid) {
+                    maxAvoid = intrusionUi;
+                }
+            }
+        }
+        return Math.max(0, Math.min(260, Math.round(maxAvoid)));
+    }
+
     getLayoutSummary(router?: TouchRouter): {
         buttonIds: string[];
         zoneIds: string[];
@@ -275,7 +348,7 @@ export class TouchControls {
         const router = params.router;
         const pDel = this.portraitDelegate;
         const isPortrait = pDel !== undefined && vp.isPortrait;
-        const overlayScale = isPortrait ? Math.max(1, vp.portraitScale) : vp.uiScale;
+        const overlayScale = isPortrait ? Math.max(1, vp.portraitScale) : computeLandscapeOverlayScale(vp);
         const ovW = vp.fullW / Math.max(0.25, overlayScale);
         const ovH = vp.fullH / Math.max(0.25, overlayScale);
         const deckHOv = vp.deckH / Math.max(0.25, overlayScale);
@@ -283,6 +356,14 @@ export class TouchControls {
         const safeR = vp.safe.right / Math.max(0.25, overlayScale);
         const safeT = vp.safe.top / Math.max(0.25, overlayScale);
         const safeB = vp.safe.bottom / Math.max(0.25, overlayScale);
+        const stageLeftOv = vp.stageX / Math.max(0.25, overlayScale);
+        const stageRightOv = (vp.stageX + vp.stageW) / Math.max(0.25, overlayScale);
+        const stageBotOv = vp.stageY / Math.max(0.25, overlayScale);
+        const stageTopOv = (vp.stageY + vp.stageH) / Math.max(0.25, overlayScale);
+        const leftMatteOv = stageLeftOv;
+        const rightMatteOv = ovW - stageRightOv;
+        const botMatteOv = stageBotOv;
+        const topMatteOv = ovH - stageTopOv;
 
         const overlayActive = params.overlayActive;
         const sc = router.settings.touchScale;
@@ -311,8 +392,15 @@ export class TouchControls {
             ? pDel.computeStickGeom(vp, ovW, safeL, safeB, sc)
             : undefined;
         const stickMaxR = pGeom !== undefined ? pGeom.stickMaxR : STICK_BASE_R_LANDSCAPE * sc;
-        const stickDefaultX = pGeom !== undefined ? pGeom.stickDefaultX : safeL + 126 * sc;
-        const stickDefaultY = pGeom !== undefined ? pGeom.stickDefaultY : safeB + 126 * sc;
+        // 20:9 / 21:9 横屏 16:9 留白态：摇杆略向外靠向左侧墨色留白，减少遮挡游戏舞台；4:3 / 16:10 留白态抬离下金线防骑边
+        const landStickX = leftMatteOv > 24
+            ? Math.max(safeL + 92 * sc, Math.min(safeL + 126 * sc, leftMatteOv * 0.55 + 48 * sc))
+            : (safeL + 126 * sc);
+        const landStickY = botMatteOv > 2
+            ? Math.max(safeB + 112 * sc, stageBotOv + 66 * sc)
+            : (safeB + 126 * sc);
+        const stickDefaultX = pGeom !== undefined ? pGeom.stickDefaultX : landStickX;
+        const stickDefaultY = pGeom !== undefined ? pGeom.stickDefaultY : landStickY;
         const stickZoneMaxX = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxX : ovW * 0.46);
         const stickZoneMaxY = gateWait ? 0 : (pGeom !== undefined ? pGeom.stickZoneMaxY : ovH - 110);
 
@@ -329,8 +417,17 @@ export class TouchControls {
                     params.isMuted, params.isFullscreen, params.canToggleFullscreen,
                 );
             } else if (isPlayMode && !modal) {
-                const px = ovW - safeR - 112;
-                const py = ovH - safeT - 66;
+                const px = rightMatteOv - safeR >= 100
+                    ? Math.max(stageRightOv + 4, ovW - safeR - 102)
+                    : (ovW - safeR - 112);
+                let py = ovH - safeT - 66;
+                if (topMatteOv >= 64) {
+                    // 4:3 / 折叠屏宽余顶部留白：贴近舞台上金线排布于顶遮罩内，既不遮挡画面也不悬浮过远
+                    py = Math.max(stageTopOv + 8, Math.min(ovH - safeT - 48, stageTopOv + Math.max(10, (topMatteOv - 42) * 0.35)));
+                } else if (topMatteOv > 2) {
+                    // 16:10 等薄顶留白：收回舞台右上内部，避免骑在金线边框上
+                    py = stageTopOv - Math.max(0, safeT - topMatteOv) - 58;
+                }
                 buttons.push({
                     id: "pause",
                     x: px + 46,
@@ -614,7 +711,9 @@ export class TouchControls {
         if (isPlayMode && p !== undefined && !p.paused && overlayActive && !isPortrait
             && p.room.key === "tower" && p.phase === "tower-end" && p.towerEndReady()) {
             const cx = ovW * 0.5;
-            const cy = safeB + 46;
+            const cy = botMatteOv - safeB >= 56
+                ? safeB + (botMatteOv - safeB) * 0.5
+                : (botMatteOv > 2 ? Math.max(safeB + 46, stageBotOv + 46) : (safeB + 46));
             buttons.push({
                 id: "nav_confirm",
                 x: cx,
@@ -661,18 +760,25 @@ export class TouchControls {
                     }
                 }
             } else {
-                const rightX = ovW - safeR - 92 * sc;
-                const bottomY = safeB + 110 * sc;
+                const rightX = rightMatteOv > 24
+                    ? Math.min(ovW - safeR - 72 * sc, Math.max(ovW - safeR - 92 * sc, stageRightOv + rightMatteOv * 0.35))
+                    : (ovW - safeR - 92 * sc);
+                const bottomY = botMatteOv > 2
+                    ? Math.max(safeB + 96 * sc, stageBotOv + 56 * sc)
+                    : (safeB + 110 * sc);
                 bottleCancelCenter = { x: rightX - 186 * sc, y: bottomY + 126 * sc, r: 42 * sc };
                 fireCancelCenter = { x: rightX - 196 * sc, y: bottomY + 136 * sc, r: 38 * sc };
                 const fireVis = router.getFireStickVisual();
                 const inLowCeiling = isInLowArch(p);
 
                 if (gateWait) {
+                    const gateBtnY = botMatteOv - safeB >= 112 * sc
+                        ? safeB + (botMatteOv - safeB) * 0.5
+                        : (botMatteOv > 2 ? Math.max(safeB + 82 * sc, stageBotOv + 72 * sc) : (safeB + 82 * sc));
                     buttons.push({
                         id: "interact",
                         x: ovW * 0.5,
-                        y: safeB + 82 * sc,
+                        y: gateBtnY,
                         r: 50 * sc,
                         label: interactMeta.label,
                         subLabel: interactMeta.subLabel !== "" ? interactMeta.subLabel : "按住不放",

@@ -3796,1287 +3796,1291 @@ function MenuRenderer.prototype.drawPauseSettings(self, frame, input, uiDraw, ui
 		96, -- 2587
 		56 + math.max(frame.safe.left, frame.safe.right) -- 2587
 	) -- 2587
-	local topHeadY = h - 56 - frame.safe.top * 0.35 -- 2588
-	texts:put( -- 2589
-		"banner", -- 2589
-		target:settingsHeaderTitle(), -- 2589
-		marginX, -- 2589
-		topHeadY, -- 2589
-		toColor(PALETTE.textBright), -- 2589
-		0, -- 2589
-		0.5, -- 2589
-		"Left", -- 2589
-		4, -- 2589
-		0.96, -- 2589
-		0.1 -- 2589
-	) -- 2589
-	local curSummary = target:settingsHeaderSummary(input.inputMode, s) -- 2590
-	texts:put( -- 2591
-		"xs", -- 2591
-		curSummary, -- 2591
-		marginX + 224, -- 2591
-		topHeadY - 4, -- 2591
-		toColor(PALETTE.amberCore), -- 2591
-		0, -- 2591
-		0.5, -- 2591
-		"Left", -- 2591
-		1.4, -- 2591
-		0.88, -- 2591
-		0.08 -- 2591
-	) -- 2591
-	drawHairline( -- 2592
-		uiInkDraw, -- 2592
-		uiArt, -- 2592
-		"set_top_line", -- 2592
-		w * 0.5, -- 2592
-		topHeadY - 30, -- 2592
-		w - marginX * 2, -- 2592
-		PALETTE.silkDim, -- 2592
-		0.6, -- 2592
-		true, -- 2592
-		2 -- 2592
+	local topHeadY = h - 52 - frame.safe.top * 0.35 -- 2588
+	local topLineY = topHeadY - 28 -- 2589
+	texts:put( -- 2590
+		"banner", -- 2590
+		target:settingsHeaderTitle(), -- 2590
+		marginX, -- 2590
+		topHeadY, -- 2590
+		toColor(PALETTE.textBright), -- 2590
+		0, -- 2590
+		0.5, -- 2590
+		"Left", -- 2590
+		4, -- 2590
+		0.96, -- 2590
+		0.1 -- 2590
+	) -- 2590
+	local curSummary = target:settingsHeaderSummary(input.inputMode, s) -- 2591
+	texts:put( -- 2592
+		"xs", -- 2592
+		curSummary, -- 2592
+		marginX + 224, -- 2592
+		topHeadY - 4, -- 2592
+		toColor(PALETTE.amberCore), -- 2592
+		0, -- 2592
+		0.5, -- 2592
+		"Left", -- 2592
+		1.4, -- 2592
+		0.88, -- 2592
+		0.08 -- 2592
 	) -- 2592
-	local panelW = math.min(760, w - marginX * 2) -- 2594
-	local panelX = (w - panelW) * 0.5 -- 2595
-	local touchRows = frame.mode == "touch" -- 2596
-	local baseRowH = touchRows and 38 or 34 -- 2597
-	local defaultStep = #rows <= 6 and 48 or (touchRows and 41 or 39) -- 2598
-	local firstY = topHeadY - (#rows <= 12 and 76 or (#rows >= 15 and 58 or 64)) -- 2599
-	local footerClearY = 40 + frame.safe.bottom * 0.45 + (#rows >= 15 and 30 or 36) -- 2600
-	local rowStep = #rows > 1 and math.min( -- 2601
-		defaultStep, -- 2602
-		math.floor(math.max(120, firstY - footerClearY) / (#rows - 1)) -- 2602
-	) or defaultStep -- 2602
-	local rowH = #rows <= 12 and baseRowH or math.min( -- 2604
-		baseRowH, -- 2604
-		math.max(26, rowStep - 4) -- 2604
-	) -- 2604
-	local boxes = {} -- 2606
-	local i = 0 -- 2607
-	do -- 2607
-		i = 0 -- 2608
-		while i < #rows do -- 2608
-			boxes[#boxes + 1] = Rect(panelX, firstY - i * rowStep, panelW, rowH) -- 2609
-			i = i + 1 -- 2608
-		end -- 2608
-	end -- 2608
-	local decMinX = panelX + panelW - (touchRows and 286 or 210) -- 2611
-	local incMinX = panelX + panelW - (touchRows and 145 or 96) -- 2612
-	local hoverRow = hitIndex(boxes, frame.pointer, frame.inside) -- 2613
-	local wheelOnValueRow = frame.wheelY ~= 0 and hoverRow >= 0 and rows[hoverRow + 1].id ~= "back" -- 2614
-	local prevSetSel = self.settingsSelected -- 2615
-	self.settingsSelected = self:verticalSelection(self.settingsSelected, boxes, frame, not wheelOnValueRow) -- 2616
-	if self.settingsSelected ~= prevSetSel then -- 2616
-		self:emitSound("hover") -- 2618
-	end -- 2618
-	local function applyDelta(rowId, delta) -- 2621
-		local res = target:applySettingsDelta(rowId, delta, s, input) -- 2622
-		if res == "back" then -- 2622
-			self:emitSound("back") -- 2624
-			return true -- 2625
-		end -- 2625
-		if res == "audio" and self.onAudioSettingsChanged ~= nil then -- 2625
-			self:onAudioSettingsChanged(input) -- 2628
-		end -- 2628
-		if res == "assist" and self.onAssistSettingsChanged ~= nil then -- 2628
-			self:onAssistSettingsChanged(input) -- 2631
-		end -- 2631
-		if res == "control" and self.onControlSettingsChanged ~= nil then -- 2631
-			self:onControlSettingsChanged(input, rowId) -- 2634
-		end -- 2634
-		if res == "viewport" and self.onViewportSettingsChanged ~= nil then -- 2634
-			self:onViewportSettingsChanged(input) -- 2637
-		end -- 2637
-		if res == "display" then -- 2637
-			if self.onToggleFullscreen ~= nil then -- 2637
-				self:onToggleFullscreen() -- 2641
-			elseif canToggleFullscreen() then -- 2641
-				do -- 2641
-					pcall(function() -- 2641
-						App.fullScreen = not App.fullScreen -- 2644
-					end) -- 2644
-				end -- 2644
-			end -- 2644
-		end -- 2644
-		if res ~= "none" then -- 2644
-			self:emitSound("toggle") -- 2651
-		end -- 2651
-		return false -- 2653
-	end -- 2621
-	do -- 2621
-		i = 0 -- 2656
-		while i < #rows do -- 2656
-			local row = rows[i + 1] -- 2657
-			local box = boxes[i + 1] -- 2658
-			local cy = box.y + box.height * 0.5 -- 2659
-			local active = self.settingsSelected == i -- 2660
-			if active then -- 2660
-				local breathe = 0.84 + 0.16 * math.sin(self.time * 2.4) -- 2663
-				drawSilkRibbon( -- 2664
-					uiDraw, -- 2664
-					uiArt, -- 2664
-					"set_rib_" .. tostring(i), -- 2664
-					panelX + panelW * 0.5, -- 2664
-					cy, -- 2664
-					panelW + 24, -- 2664
-					rowH, -- 2664
-					PALETTE.rougeSoft, -- 2664
-					0.48 * breathe, -- 2664
-					0 -- 2664
-				) -- 2664
-				drawHairline( -- 2665
-					uiInkDraw, -- 2665
-					uiArt, -- 2665
-					"set_line_" .. tostring(i), -- 2665
-					panelX + panelW * 0.5, -- 2665
-					box.y + 3, -- 2665
-					panelW - 24, -- 2665
-					PALETTE.silkLine, -- 2665
-					0.42 * breathe, -- 2665
-					false, -- 2665
-					2 -- 2665
-				) -- 2665
-				drawBlossomDot( -- 2666
-					uiInkDraw, -- 2666
-					uiArt, -- 2666
-					"set_dot_" .. tostring(i), -- 2666
-					panelX + 18, -- 2666
-					cy, -- 2666
-					14, -- 2666
-					PALETTE.rouge, -- 2666
-					0.96, -- 2666
-					4 -- 2666
-				) -- 2666
-				fillRadialGlow( -- 2667
-					uiGlow, -- 2667
-					panelX + 18, -- 2667
-					cy, -- 2667
-					20, -- 2667
-					14, -- 2667
-					toColor(PALETTE.rouge, 24 * breathe), -- 2667
-					Color(182, 58, 56, 0), -- 2667
-					10 -- 2667
-				) -- 2667
-			else -- 2667
-				drawBlossomDot( -- 2669
+	drawHairline( -- 2593
+		uiInkDraw, -- 2593
+		uiArt, -- 2593
+		"set_top_line", -- 2593
+		w * 0.5, -- 2593
+		topLineY, -- 2593
+		w - marginX * 2, -- 2593
+		PALETTE.silkDim, -- 2593
+		0.6, -- 2593
+		true, -- 2593
+		2 -- 2593
+	) -- 2593
+	local panelW = math.min(760, w - marginX * 2) -- 2595
+	local panelX = (w - panelW) * 0.5 -- 2596
+	local touchRows = frame.mode == "touch" -- 2597
+	local baseRowH = touchRows and 38 or 34 -- 2598
+	local defaultStep = #rows <= 6 and 48 or (touchRows and 41 or 39) -- 2599
+	local topListY = topLineY - 12 -- 2601
+	local footerClearY = 42 + frame.safe.bottom * 0.45 + 22 -- 2602
+	local availListH = math.max(140, topListY - footerClearY) -- 2603
+	local rowStep = #rows > 0 and math.min( -- 2604
+		defaultStep, -- 2605
+		math.floor(availListH / #rows) -- 2605
+	) or defaultStep -- 2605
+	local rowH = math.min( -- 2607
+		baseRowH, -- 2607
+		math.max(25, rowStep - 4) -- 2607
+	) -- 2607
+	local firstY = topListY - rowH -- 2608
+	local boxes = {} -- 2610
+	local i = 0 -- 2611
+	do -- 2611
+		i = 0 -- 2612
+		while i < #rows do -- 2612
+			boxes[#boxes + 1] = Rect(panelX, firstY - i * rowStep, panelW, rowH) -- 2613
+			i = i + 1 -- 2612
+		end -- 2612
+	end -- 2612
+	local decMinX = panelX + panelW - (touchRows and 286 or 210) -- 2615
+	local incMinX = panelX + panelW - (touchRows and 145 or 96) -- 2616
+	local hoverRow = hitIndex(boxes, frame.pointer, frame.inside) -- 2617
+	local wheelOnValueRow = frame.wheelY ~= 0 and hoverRow >= 0 and rows[hoverRow + 1].id ~= "back" -- 2618
+	local prevSetSel = self.settingsSelected -- 2619
+	self.settingsSelected = self:verticalSelection(self.settingsSelected, boxes, frame, not wheelOnValueRow) -- 2620
+	if self.settingsSelected ~= prevSetSel then -- 2620
+		self:emitSound("hover") -- 2622
+	end -- 2622
+	local function applyDelta(rowId, delta) -- 2625
+		local res = target:applySettingsDelta(rowId, delta, s, input) -- 2626
+		if res == "back" then -- 2626
+			self:emitSound("back") -- 2628
+			return true -- 2629
+		end -- 2629
+		if res == "audio" and self.onAudioSettingsChanged ~= nil then -- 2629
+			self:onAudioSettingsChanged(input) -- 2632
+		end -- 2632
+		if res == "assist" and self.onAssistSettingsChanged ~= nil then -- 2632
+			self:onAssistSettingsChanged(input) -- 2635
+		end -- 2635
+		if res == "control" and self.onControlSettingsChanged ~= nil then -- 2635
+			self:onControlSettingsChanged(input, rowId) -- 2638
+		end -- 2638
+		if res == "viewport" and self.onViewportSettingsChanged ~= nil then -- 2638
+			self:onViewportSettingsChanged(input) -- 2641
+		end -- 2641
+		if res == "display" then -- 2641
+			if self.onToggleFullscreen ~= nil then -- 2641
+				self:onToggleFullscreen() -- 2645
+			elseif canToggleFullscreen() then -- 2645
+				do -- 2645
+					pcall(function() -- 2645
+						App.fullScreen = not App.fullScreen -- 2648
+					end) -- 2648
+				end -- 2648
+			end -- 2648
+		end -- 2648
+		if res ~= "none" then -- 2648
+			self:emitSound("toggle") -- 2655
+		end -- 2655
+		return false -- 2657
+	end -- 2625
+	do -- 2625
+		i = 0 -- 2660
+		while i < #rows do -- 2660
+			local row = rows[i + 1] -- 2661
+			local box = boxes[i + 1] -- 2662
+			local cy = box.y + box.height * 0.5 -- 2663
+			local active = self.settingsSelected == i -- 2664
+			if active then -- 2664
+				local breathe = 0.84 + 0.16 * math.sin(self.time * 2.4) -- 2667
+				drawSilkRibbon( -- 2668
+					uiDraw, -- 2668
+					uiArt, -- 2668
+					"set_rib_" .. tostring(i), -- 2668
+					panelX + panelW * 0.5, -- 2668
+					cy, -- 2668
+					panelW + 24, -- 2668
+					rowH, -- 2668
+					PALETTE.rougeSoft, -- 2668
+					0.48 * breathe, -- 2668
+					0 -- 2668
+				) -- 2668
+				drawHairline( -- 2669
 					uiInkDraw, -- 2669
 					uiArt, -- 2669
-					"set_dot_" .. tostring(i), -- 2669
-					panelX + 18, -- 2669
-					cy, -- 2669
-					7, -- 2669
-					PALETTE.silkDim, -- 2669
-					0.42, -- 2669
-					3 -- 2669
+					"set_line_" .. tostring(i), -- 2669
+					panelX + panelW * 0.5, -- 2669
+					box.y + 3, -- 2669
+					panelW - 24, -- 2669
+					PALETTE.silkLine, -- 2669
+					0.42 * breathe, -- 2669
+					false, -- 2669
+					2 -- 2669
 				) -- 2669
-			end -- 2669
-			texts:put( -- 2672
-				"sm", -- 2673
-				row.title, -- 2674
-				panelX + 42, -- 2675
-				cy, -- 2676
-				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 2677
-				0, -- 2678
-				0.5, -- 2679
-				"Left", -- 2680
-				active and 2.4 or 1.6, -- 2681
-				active and 1 or 0.88, -- 2682
-				0.08 -- 2683
-			) -- 2683
-			local val = target:settingsValueText(row.id, s, input.inputMode) -- 2686
-			if val ~= "" then -- 2686
-				local hoverDec = hoverRow == i and frame.pointer.x >= decMinX and frame.pointer.x < incMinX -- 2688
-				local hoverInc = hoverRow == i and frame.pointer.x >= incMinX -- 2689
-				local valCol = active and PALETTE.amberCore or PALETTE.cyanCore -- 2690
-				if frame.mode == "touch" then -- 2690
-					local decRect = Rect(decMinX, box.y + 2, 46, box.height - 4) -- 2692
-					local incRect = Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4) -- 2693
-					uiInkDraw:drawRect( -- 2694
-						decRect, -- 2694
-						hoverDec and toColor(PALETTE.rougeSoft, 120) or Color(18, 22, 32, 165), -- 2694
-						0.9, -- 2694
-						toColor(hoverDec and PALETTE.amberCore or PALETTE.silkDim, hoverDec and 210 or 125) -- 2694
-					) -- 2694
-					uiInkDraw:drawRect( -- 2695
-						incRect, -- 2695
-						hoverInc and toColor(PALETTE.rougeSoft, 120) or Color(18, 22, 32, 165), -- 2695
-						0.9, -- 2695
-						toColor(hoverInc and PALETTE.amberCore or PALETTE.silkDim, hoverInc and 210 or 125) -- 2695
-					) -- 2695
-					texts:put( -- 2696
-						"sm", -- 2696
-						"-", -- 2696
-						decRect.x + decRect.width * 0.5, -- 2696
-						cy, -- 2696
-						toColor(PALETTE.textBright), -- 2696
-						0.5, -- 2696
-						0.5, -- 2696
-						"Center", -- 2696
-						0.4, -- 2696
-						0.95, -- 2696
-						0.06 -- 2696
-					) -- 2696
-					texts:put( -- 2697
-						"sm", -- 2697
-						"+", -- 2697
-						incRect.x + incRect.width * 0.5, -- 2697
-						cy, -- 2697
-						toColor(PALETTE.textBright), -- 2697
-						0.5, -- 2697
-						0.5, -- 2697
-						"Center", -- 2697
-						0.4, -- 2697
-						0.95, -- 2697
-						0.06 -- 2697
-					) -- 2697
-					local valCenterX = (decRect.x + decRect.width + incRect.x) * 0.5 -- 2698
-					texts:put( -- 2699
-						"sm", -- 2699
-						val, -- 2699
-						valCenterX, -- 2699
-						cy, -- 2699
-						toColor(valCol), -- 2699
-						0.5, -- 2699
-						0.5, -- 2699
-						"Center", -- 2699
-						0.8, -- 2699
-						active and 1 or 0.88, -- 2699
-						0.08 -- 2699
-					) -- 2699
-				else -- 2699
-					if hoverDec then -- 2699
-						uiInkDraw:drawRect( -- 2702
-							Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), -- 2702
-							toColor(PALETTE.rougeSoft, 90), -- 2702
-							0.8, -- 2702
-							toColor(PALETTE.amberCore, 165) -- 2702
-						) -- 2702
-					elseif hoverInc then -- 2702
-						uiInkDraw:drawRect( -- 2704
-							Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), -- 2704
-							toColor(PALETTE.rougeSoft, 90), -- 2704
-							0.8, -- 2704
-							toColor(PALETTE.amberCore, 165) -- 2704
-						) -- 2704
-					end -- 2704
-					local decorated = (active or hoverRow == i) and ("‹  " .. val) .. "  ›" or val -- 2706
-					texts:put( -- 2707
-						"sm", -- 2707
-						decorated, -- 2707
-						panelX + panelW - 24, -- 2707
-						cy, -- 2707
-						toColor(valCol), -- 2707
-						1, -- 2707
-						0.5, -- 2707
-						"Right", -- 2707
-						1, -- 2707
-						active and 1 or 0.86, -- 2707
-						0.08 -- 2707
-					) -- 2707
-				end -- 2707
-			end -- 2707
-			i = i + 1 -- 2656
-		end -- 2656
-	end -- 2656
-	local backY = 40 + frame.safe.bottom * 0.45 -- 2712
-	local hint = target:settingsFooterHint(frame.mode, frame.layout) -- 2713
-	texts:put( -- 2714
-		"xs", -- 2714
-		hint, -- 2714
-		w * 0.5, -- 2714
-		backY + 14, -- 2714
-		toColor(PALETTE.textDim), -- 2714
-		0.5, -- 2714
-		0.5, -- 2714
-		"Center", -- 2714
-		1.2, -- 2714
-		0.84, -- 2714
-		0.08 -- 2714
-	) -- 2714
-	if frame.rightClick then -- 2714
-		if hoverRow >= 0 and rows[hoverRow + 1].id ~= "back" then -- 2714
-			self.settingsSelected = hoverRow -- 2718
-			applyDelta(rows[hoverRow + 1].id, -1) -- 2719
-			self:resetInput() -- 2720
-			return false -- 2721
-		end -- 2721
-		self:emitSound("back") -- 2723
-		return true -- 2724
-	end -- 2724
-	if wheelOnValueRow then -- 2724
-		self.settingsSelected = hoverRow -- 2727
-		applyDelta(rows[hoverRow + 1].id, frame.wheelY > 0 and 1 or -1) -- 2728
-		self:resetInput() -- 2729
-		return false -- 2730
-	end -- 2730
-	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 2733
-	if hit >= 0 then -- 2733
-		self.settingsSelected = hit -- 2735
-		local rowId = rows[hit + 1].id -- 2736
-		local clickDelta = 2 -- 2737
-		if rowId ~= "back" then -- 2737
-			if frame.pointer.x >= decMinX and frame.pointer.x < incMinX then -- 2737
-				clickDelta = -1 -- 2740
-			elseif frame.pointer.x >= incMinX then -- 2740
-				clickDelta = 1 -- 2742
-			end -- 2742
-		end -- 2742
-		if applyDelta(rowId, clickDelta) then -- 2742
-			return true -- 2746
-		end -- 2746
-		self:resetInput() -- 2748
-		return false -- 2749
-	end -- 2749
-	if frame.keys.left or frame.prevTab then -- 2749
-		local id = rows[self.settingsSelected + 1].id -- 2752
-		if id ~= "back" then -- 2752
-			applyDelta(id, -1) -- 2754
-			self:resetInput() -- 2755
-		end -- 2755
-		return false -- 2757
-	end -- 2757
-	if frame.keys.right or frame.nextTab then -- 2757
-		local id = rows[self.settingsSelected + 1].id -- 2760
-		if id ~= "back" then -- 2760
-			applyDelta(id, 1) -- 2762
-			self:resetInput() -- 2763
-		end -- 2763
-		return false -- 2765
-	end -- 2765
-	if frame.keys.confirm then -- 2765
-		local id = rows[self.settingsSelected + 1].id -- 2768
-		if applyDelta(id, 2) then -- 2768
-			return true -- 2770
+				drawBlossomDot( -- 2670
+					uiInkDraw, -- 2670
+					uiArt, -- 2670
+					"set_dot_" .. tostring(i), -- 2670
+					panelX + 18, -- 2670
+					cy, -- 2670
+					14, -- 2670
+					PALETTE.rouge, -- 2670
+					0.96, -- 2670
+					4 -- 2670
+				) -- 2670
+				fillRadialGlow( -- 2671
+					uiGlow, -- 2671
+					panelX + 18, -- 2671
+					cy, -- 2671
+					20, -- 2671
+					14, -- 2671
+					toColor(PALETTE.rouge, 24 * breathe), -- 2671
+					Color(182, 58, 56, 0), -- 2671
+					10 -- 2671
+				) -- 2671
+			else -- 2671
+				drawBlossomDot( -- 2673
+					uiInkDraw, -- 2673
+					uiArt, -- 2673
+					"set_dot_" .. tostring(i), -- 2673
+					panelX + 18, -- 2673
+					cy, -- 2673
+					7, -- 2673
+					PALETTE.silkDim, -- 2673
+					0.42, -- 2673
+					3 -- 2673
+				) -- 2673
+			end -- 2673
+			texts:put( -- 2676
+				"sm", -- 2677
+				row.title, -- 2678
+				panelX + 42, -- 2679
+				cy, -- 2680
+				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 2681
+				0, -- 2682
+				0.5, -- 2683
+				"Left", -- 2684
+				active and 2.4 or 1.6, -- 2685
+				active and 1 or 0.88, -- 2686
+				0.08 -- 2687
+			) -- 2687
+			local rawVal = target:settingsValueText(row.id, s, input.inputMode) -- 2690
+			local val = row.id == "aspectMode" and input:getStageViewport().isPortrait and rawVal .. "（横屏生效）" or rawVal -- 2691
+			if val ~= "" then -- 2691
+				local hoverDec = hoverRow == i and frame.pointer.x >= decMinX and frame.pointer.x < incMinX -- 2695
+				local hoverInc = hoverRow == i and frame.pointer.x >= incMinX -- 2696
+				local valCol = active and PALETTE.amberCore or PALETTE.cyanCore -- 2697
+				if frame.mode == "touch" then -- 2697
+					local decRect = Rect(decMinX, box.y + 2, 46, box.height - 4) -- 2699
+					local incRect = Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4) -- 2700
+					uiInkDraw:drawRect( -- 2701
+						decRect, -- 2701
+						hoverDec and toColor(PALETTE.rougeSoft, 120) or Color(18, 22, 32, 165), -- 2701
+						0.9, -- 2701
+						toColor(hoverDec and PALETTE.amberCore or PALETTE.silkDim, hoverDec and 210 or 125) -- 2701
+					) -- 2701
+					uiInkDraw:drawRect( -- 2702
+						incRect, -- 2702
+						hoverInc and toColor(PALETTE.rougeSoft, 120) or Color(18, 22, 32, 165), -- 2702
+						0.9, -- 2702
+						toColor(hoverInc and PALETTE.amberCore or PALETTE.silkDim, hoverInc and 210 or 125) -- 2702
+					) -- 2702
+					texts:put( -- 2703
+						"sm", -- 2703
+						"-", -- 2703
+						decRect.x + decRect.width * 0.5, -- 2703
+						cy, -- 2703
+						toColor(PALETTE.textBright), -- 2703
+						0.5, -- 2703
+						0.5, -- 2703
+						"Center", -- 2703
+						0.4, -- 2703
+						0.95, -- 2703
+						0.06 -- 2703
+					) -- 2703
+					texts:put( -- 2704
+						"sm", -- 2704
+						"+", -- 2704
+						incRect.x + incRect.width * 0.5, -- 2704
+						cy, -- 2704
+						toColor(PALETTE.textBright), -- 2704
+						0.5, -- 2704
+						0.5, -- 2704
+						"Center", -- 2704
+						0.4, -- 2704
+						0.95, -- 2704
+						0.06 -- 2704
+					) -- 2704
+					local valCenterX = (decRect.x + decRect.width + incRect.x) * 0.5 -- 2705
+					texts:put( -- 2706
+						"sm", -- 2706
+						val, -- 2706
+						valCenterX, -- 2706
+						cy, -- 2706
+						toColor(valCol), -- 2706
+						0.5, -- 2706
+						0.5, -- 2706
+						"Center", -- 2706
+						0.8, -- 2706
+						active and 1 or 0.88, -- 2706
+						0.08 -- 2706
+					) -- 2706
+				else -- 2706
+					if hoverDec then -- 2706
+						uiInkDraw:drawRect( -- 2709
+							Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), -- 2709
+							toColor(PALETTE.rougeSoft, 90), -- 2709
+							0.8, -- 2709
+							toColor(PALETTE.amberCore, 165) -- 2709
+						) -- 2709
+					elseif hoverInc then -- 2709
+						uiInkDraw:drawRect( -- 2711
+							Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), -- 2711
+							toColor(PALETTE.rougeSoft, 90), -- 2711
+							0.8, -- 2711
+							toColor(PALETTE.amberCore, 165) -- 2711
+						) -- 2711
+					end -- 2711
+					local decorated = (active or hoverRow == i) and ("‹  " .. val) .. "  ›" or val -- 2713
+					texts:put( -- 2714
+						"sm", -- 2714
+						decorated, -- 2714
+						panelX + panelW - 24, -- 2714
+						cy, -- 2714
+						toColor(valCol), -- 2714
+						1, -- 2714
+						0.5, -- 2714
+						"Right", -- 2714
+						1, -- 2714
+						active and 1 or 0.86, -- 2714
+						0.08 -- 2714
+					) -- 2714
+				end -- 2714
+			end -- 2714
+			i = i + 1 -- 2660
+		end -- 2660
+	end -- 2660
+	local backY = 40 + frame.safe.bottom * 0.45 -- 2719
+	local hint = target:settingsFooterHint(frame.mode, frame.layout) -- 2720
+	texts:put( -- 2721
+		"xs", -- 2721
+		hint, -- 2721
+		w * 0.5, -- 2721
+		backY + 14, -- 2721
+		toColor(PALETTE.textDim), -- 2721
+		0.5, -- 2721
+		0.5, -- 2721
+		"Center", -- 2721
+		1.2, -- 2721
+		0.84, -- 2721
+		0.08 -- 2721
+	) -- 2721
+	if frame.rightClick then -- 2721
+		if hoverRow >= 0 and rows[hoverRow + 1].id ~= "back" then -- 2721
+			self.settingsSelected = hoverRow -- 2725
+			applyDelta(rows[hoverRow + 1].id, -1) -- 2726
+			self:resetInput() -- 2727
+			return false -- 2728
+		end -- 2728
+		self:emitSound("back") -- 2730
+		return true -- 2731
+	end -- 2731
+	if wheelOnValueRow then -- 2731
+		self.settingsSelected = hoverRow -- 2734
+		applyDelta(rows[hoverRow + 1].id, frame.wheelY > 0 and 1 or -1) -- 2735
+		self:resetInput() -- 2736
+		return false -- 2737
+	end -- 2737
+	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 2740
+	if hit >= 0 then -- 2740
+		self.settingsSelected = hit -- 2742
+		local rowId = rows[hit + 1].id -- 2743
+		local clickDelta = 2 -- 2744
+		if rowId ~= "back" then -- 2744
+			if frame.pointer.x >= decMinX and frame.pointer.x < incMinX then -- 2744
+				clickDelta = -1 -- 2747
+			elseif frame.pointer.x >= incMinX then -- 2747
+				clickDelta = 1 -- 2749
+			end -- 2749
+		end -- 2749
+		if applyDelta(rowId, clickDelta) then -- 2749
+			return true -- 2753
+		end -- 2753
+		self:resetInput() -- 2755
+		return false -- 2756
+	end -- 2756
+	if frame.keys.left or frame.prevTab then -- 2756
+		local id = rows[self.settingsSelected + 1].id -- 2759
+		if id ~= "back" then -- 2759
+			applyDelta(id, -1) -- 2761
+			self:resetInput() -- 2762
+		end -- 2762
+		return false -- 2764
+	end -- 2764
+	if frame.keys.right or frame.nextTab then -- 2764
+		local id = rows[self.settingsSelected + 1].id -- 2767
+		if id ~= "back" then -- 2767
+			applyDelta(id, 1) -- 2769
+			self:resetInput() -- 2770
 		end -- 2770
-		self:resetInput() -- 2772
-		return false -- 2773
-	end -- 2773
-	return false -- 2775
+		return false -- 2772
+	end -- 2772
+	if frame.keys.confirm then -- 2772
+		local id = rows[self.settingsSelected + 1].id -- 2775
+		if applyDelta(id, 2) then -- 2775
+			return true -- 2777
+		end -- 2777
+		self:resetInput() -- 2779
+		return false -- 2780
+	end -- 2780
+	return false -- 2782
 end -- 2562
-function MenuRenderer.prototype.updateAndDrawPause(self, dt, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, uiScale, assistHintsEnabled, onToggleAssist, safeUi, isMaleRoguelike, showLedgerEntry, onOpenLedger, canSaveSlots, isTutorialStage) -- 2783
-	if assistHintsEnabled == nil then -- 2783
-		assistHintsEnabled = true -- 2794
-	end -- 2794
-	if safeUi == nil then -- 2794
-		safeUi = ZERO_SAFE_INSETS -- 2796
-	end -- 2796
-	if isMaleRoguelike == nil then -- 2796
-		isMaleRoguelike = false -- 2797
-	end -- 2797
-	if showLedgerEntry == nil then -- 2797
-		showLedgerEntry = false -- 2798
-	end -- 2798
-	if canSaveSlots == nil then -- 2798
-		canSaveSlots = false -- 2800
-	end -- 2800
-	if isTutorialStage == nil then -- 2800
-		isTutorialStage = false -- 2801
+function MenuRenderer.prototype.updateAndDrawPause(self, dt, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, uiScale, assistHintsEnabled, onToggleAssist, safeUi, isMaleRoguelike, showLedgerEntry, onOpenLedger, canSaveSlots, isTutorialStage) -- 2790
+	if assistHintsEnabled == nil then -- 2790
+		assistHintsEnabled = true -- 2801
 	end -- 2801
-	self.time = self.time + dt -- 2803
-	local frame = self:readFrame(input, uiScale, safeUi) -- 2804
-	if self.unsavedExit ~= nil then -- 2804
-		return self:drawUnsavedExit( -- 2807
-			self.unsavedExit, -- 2807
-			frame, -- 2807
-			uiDraw, -- 2807
-			uiInkDraw, -- 2807
-			uiArt, -- 2807
-			texts, -- 2807
-			w, -- 2807
-			h -- 2807
-		) -- 2807
+	if safeUi == nil then -- 2801
+		safeUi = ZERO_SAFE_INSETS -- 2803
+	end -- 2803
+	if isMaleRoguelike == nil then -- 2803
+		isMaleRoguelike = false -- 2804
+	end -- 2804
+	if showLedgerEntry == nil then -- 2804
+		showLedgerEntry = false -- 2805
+	end -- 2805
+	if canSaveSlots == nil then -- 2805
+		canSaveSlots = false -- 2807
 	end -- 2807
-	if self.pauseShowControls then -- 2807
-		local ctrlAct = self:drawControls( -- 2811
-			dt, -- 2811
-			frame, -- 2811
-			uiDraw, -- 2811
-			uiInkDraw, -- 2811
-			uiArt, -- 2811
-			uiGlow, -- 2811
-			texts, -- 2811
-			w, -- 2811
-			h, -- 2811
-			"返回暂停", -- 2811
-			false -- 2811
-		) -- 2811
-		if ctrlAct.type == "backTitle" then -- 2811
-			self.pauseShowControls = false -- 2813
-			self:resetInput() -- 2814
-		end -- 2814
-		return {type = "none"} -- 2816
-	end -- 2816
-	if self.pauseShowSettings then -- 2816
-		if self:drawPauseSettings( -- 2816
-			frame, -- 2820
-			input, -- 2820
-			uiDraw, -- 2820
-			uiInkDraw, -- 2820
-			uiArt, -- 2820
-			uiGlow, -- 2820
-			texts, -- 2820
-			w, -- 2820
-			h -- 2820
-		) then -- 2820
-			self.pauseShowSettings = false -- 2821
-			self:resetInput() -- 2822
-		end -- 2822
-		return {type = "none"} -- 2824
-	end -- 2824
-	if self.pauseShowSaves then -- 2824
-		local saveAct = self:drawSavesPanel( -- 2828
-			frame, -- 2828
-			uiDraw, -- 2828
-			uiInkDraw, -- 2828
-			uiArt, -- 2828
-			uiGlow, -- 2828
-			texts, -- 2828
-			w, -- 2828
-			h, -- 2828
-			true, -- 2828
-			canSaveSlots -- 2828
-		) -- 2828
-		if saveAct.type == "backPause" then -- 2828
-			self.pauseShowSaves = false -- 2830
-			self:resetInput() -- 2831
-			return {type = "none"} -- 2832
-		end -- 2832
-		if saveAct.type == "loadSlot" then -- 2832
-			self.pauseShowSaves = false -- 2835
-			return saveAct -- 2836
-		end -- 2836
-		return saveAct -- 2838
-	end -- 2838
-	if frame.back or frame.rightClick then -- 2838
-		self.pauseShowControls = false -- 2842
-		self.pauseShowSettings = false -- 2843
-		self.pauseShowSaves = false -- 2844
-		self:emitSound("pauseClose") -- 2845
-		return {type = "resume"} -- 2846
-	end -- 2846
-	local allowFs = canToggleFullscreen() -- 2849
-	local allowQuit = canQuitApp() -- 2850
-	local pauseItems = __TS__ArrayFilter( -- 2851
-		PAUSE_ITEMS, -- 2851
-		function(____, item) return (item.id ~= "fullscreen" or allowFs) and (item.id ~= "quit" or allowQuit) and (item.id ~= "ledger" or showLedgerEntry) and (not isTutorialStage or item.id ~= "saves") end -- 2851
-	) -- 2851
-	if self.pauseSelected >= #pauseItems then -- 2851
-		self.pauseSelected = 0 -- 2858
-	end -- 2858
-	uiDraw:drawRect( -- 2861
-		Rect(0, 0, w, h), -- 2861
-		Color(8, 10, 16, 102) -- 2861
-	) -- 2861
-	fillHGradRect( -- 2862
-		uiDraw, -- 2862
-		0, -- 2862
-		0, -- 2862
-		w * 0.27 + frame.safe.left, -- 2862
-		h, -- 2862
-		Color(9, 11, 18, 232), -- 2862
-		Color(10, 13, 21, 198) -- 2862
-	) -- 2862
-	fillHGradRect( -- 2863
-		uiDraw, -- 2863
-		w * 0.27 + frame.safe.left, -- 2863
-		0, -- 2863
-		w * 0.21, -- 2863
-		h, -- 2863
-		Color(10, 13, 21, 198), -- 2863
-		Color(10, 13, 21, 0) -- 2863
-	) -- 2863
-	local menuX = 110 + frame.safe.left * 0.6 -- 2865
-	local veryCompact = #pauseItems >= 10 -- 2866
-	local compact = #pauseItems > 8 -- 2867
-	local headY = (veryCompact and h - 92 or (compact and h - 114 or h - 146)) - frame.safe.top * 0.35 -- 2868
-	uiArt:tryPlace( -- 2869
-		"ink_vstream", -- 2869
-		"pause_vstream", -- 2869
-		menuX - 32, -- 2869
-		h * 0.5, -- 2869
-		34, -- 2869
-		h * 0.78, -- 2869
-		{ -- 2869
-			color = toColor(PALETTE.silkDim), -- 2870
-			opacity = 0.48, -- 2870
-			layer = 1 -- 2870
-		} -- 2870
+	if isTutorialStage == nil then -- 2807
+		isTutorialStage = false -- 2808
+	end -- 2808
+	self.time = self.time + dt -- 2810
+	local frame = self:readFrame(input, uiScale, safeUi) -- 2811
+	if self.unsavedExit ~= nil then -- 2811
+		return self:drawUnsavedExit( -- 2814
+			self.unsavedExit, -- 2814
+			frame, -- 2814
+			uiDraw, -- 2814
+			uiInkDraw, -- 2814
+			uiArt, -- 2814
+			texts, -- 2814
+			w, -- 2814
+			h -- 2814
+		) -- 2814
+	end -- 2814
+	if self.pauseShowControls then -- 2814
+		local ctrlAct = self:drawControls( -- 2818
+			dt, -- 2818
+			frame, -- 2818
+			uiDraw, -- 2818
+			uiInkDraw, -- 2818
+			uiArt, -- 2818
+			uiGlow, -- 2818
+			texts, -- 2818
+			w, -- 2818
+			h, -- 2818
+			"返回暂停", -- 2818
+			false -- 2818
+		) -- 2818
+		if ctrlAct.type == "backTitle" then -- 2818
+			self.pauseShowControls = false -- 2820
+			self:resetInput() -- 2821
+		end -- 2821
+		return {type = "none"} -- 2823
+	end -- 2823
+	if self.pauseShowSettings then -- 2823
+		if self:drawPauseSettings( -- 2823
+			frame, -- 2827
+			input, -- 2827
+			uiDraw, -- 2827
+			uiInkDraw, -- 2827
+			uiArt, -- 2827
+			uiGlow, -- 2827
+			texts, -- 2827
+			w, -- 2827
+			h -- 2827
+		) then -- 2827
+			self.pauseShowSettings = false -- 2828
+			self:resetInput() -- 2829
+		end -- 2829
+		return {type = "none"} -- 2831
+	end -- 2831
+	if self.pauseShowSaves then -- 2831
+		local saveAct = self:drawSavesPanel( -- 2835
+			frame, -- 2835
+			uiDraw, -- 2835
+			uiInkDraw, -- 2835
+			uiArt, -- 2835
+			uiGlow, -- 2835
+			texts, -- 2835
+			w, -- 2835
+			h, -- 2835
+			true, -- 2835
+			canSaveSlots -- 2835
+		) -- 2835
+		if saveAct.type == "backPause" then -- 2835
+			self.pauseShowSaves = false -- 2837
+			self:resetInput() -- 2838
+			return {type = "none"} -- 2839
+		end -- 2839
+		if saveAct.type == "loadSlot" then -- 2839
+			self.pauseShowSaves = false -- 2842
+			return saveAct -- 2843
+		end -- 2843
+		return saveAct -- 2845
+	end -- 2845
+	if frame.back or frame.rightClick then -- 2845
+		self.pauseShowControls = false -- 2849
+		self.pauseShowSettings = false -- 2850
+		self.pauseShowSaves = false -- 2851
+		self:emitSound("pauseClose") -- 2852
+		return {type = "resume"} -- 2853
+	end -- 2853
+	local allowFs = canToggleFullscreen() -- 2856
+	local allowQuit = canQuitApp() -- 2857
+	local pauseItems = __TS__ArrayFilter( -- 2858
+		PAUSE_ITEMS, -- 2858
+		function(____, item) return (item.id ~= "fullscreen" or allowFs) and (item.id ~= "quit" or allowQuit) and (item.id ~= "ledger" or showLedgerEntry) and (not isTutorialStage or item.id ~= "saves") end -- 2858
+	) -- 2858
+	if self.pauseSelected >= #pauseItems then -- 2858
+		self.pauseSelected = 0 -- 2865
+	end -- 2865
+	uiDraw:drawRect( -- 2868
+		Rect(0, 0, w, h), -- 2868
+		Color(8, 10, 16, 102) -- 2868
+	) -- 2868
+	fillHGradRect( -- 2869
+		uiDraw, -- 2869
+		0, -- 2869
+		0, -- 2869
+		w * 0.27 + frame.safe.left, -- 2869
+		h, -- 2869
+		Color(9, 11, 18, 232), -- 2869
+		Color(10, 13, 21, 198) -- 2869
+	) -- 2869
+	fillHGradRect( -- 2870
+		uiDraw, -- 2870
+		w * 0.27 + frame.safe.left, -- 2870
+		0, -- 2870
+		w * 0.21, -- 2870
+		h, -- 2870
+		Color(10, 13, 21, 198), -- 2870
+		Color(10, 13, 21, 0) -- 2870
 	) -- 2870
-	drawMistCurve( -- 2872
-		uiArt, -- 2872
-		"pause_mist", -- 2872
-		menuX + 118, -- 2872
-		headY - 8, -- 2872
-		290, -- 2872
-		72, -- 2872
-		PALETTE.jadeMist, -- 2872
-		0.2, -- 2872
-		-1 -- 2872
-	) -- 2872
-	texts:put( -- 2874
-		"banner", -- 2874
-		"暂歇", -- 2874
-		menuX + 16, -- 2874
-		headY, -- 2874
-		toColor(PALETTE.textBright), -- 2874
-		0, -- 2874
-		0.5, -- 2874
-		"Left", -- 2874
-		10, -- 2874
-		0.98, -- 2874
-		0.1 -- 2874
-	) -- 2874
-	texts:put( -- 2875
-		"xs", -- 2875
-		"月夜暂驻 · 卷页留痕", -- 2875
-		menuX + 18, -- 2875
-		headY - 36, -- 2875
-		toColor(PALETTE.textDim), -- 2875
-		0, -- 2875
-		0.5, -- 2875
-		"Left", -- 2875
-		2, -- 2875
-		0.8, -- 2875
-		0.08 -- 2875
-	) -- 2875
-	drawHairline( -- 2876
-		uiInkDraw, -- 2876
-		uiArt, -- 2876
-		"pause_div", -- 2876
-		menuX + 124, -- 2876
-		headY - 56, -- 2876
-		240, -- 2876
-		PALETTE.silkDim, -- 2876
-		0.58, -- 2876
-		true, -- 2876
-		2 -- 2876
-	) -- 2876
-	local touchPause = frame.mode == "touch" -- 2878
-	local rowStep = veryCompact and (touchPause and 39 or 37) or (compact and 42 or 46) -- 2879
-	local rowH = veryCompact and (touchPause and 36 or 32) or (compact and (touchPause and 40 or 36) or 38) -- 2880
-	local firstY = veryCompact and headY - 88 or (compact and headY - 106 or headY - 120) -- 2881
-	local boxes = {} -- 2882
-	local i = 0 -- 2883
-	do -- 2883
-		i = 0 -- 2884
-		while i < #pauseItems do -- 2884
-			boxes[#boxes + 1] = Rect(menuX - 10, firstY - i * rowStep, 286, rowH) -- 2885
-			i = i + 1 -- 2884
-		end -- 2884
-	end -- 2884
-	local prevPauseSel = self.pauseSelected -- 2887
-	self.pauseSelected = self:verticalSelection(self.pauseSelected, boxes, frame) -- 2888
-	if self.pauseSelected ~= prevPauseSel then -- 2888
-		self:emitSound("hover") -- 2890
-	end -- 2890
+	local menuX = 110 + frame.safe.left * 0.6 -- 2872
+	local veryCompact = #pauseItems >= 10 -- 2873
+	local compact = #pauseItems > 8 -- 2874
+	local headY = (veryCompact and h - 92 or (compact and h - 114 or h - 146)) - frame.safe.top * 0.35 -- 2875
+	uiArt:tryPlace( -- 2876
+		"ink_vstream", -- 2876
+		"pause_vstream", -- 2876
+		menuX - 32, -- 2876
+		h * 0.5, -- 2876
+		34, -- 2876
+		h * 0.78, -- 2876
+		{ -- 2876
+			color = toColor(PALETTE.silkDim), -- 2877
+			opacity = 0.48, -- 2877
+			layer = 1 -- 2877
+		} -- 2877
+	) -- 2877
+	drawMistCurve( -- 2879
+		uiArt, -- 2879
+		"pause_mist", -- 2879
+		menuX + 118, -- 2879
+		headY - 8, -- 2879
+		290, -- 2879
+		72, -- 2879
+		PALETTE.jadeMist, -- 2879
+		0.2, -- 2879
+		-1 -- 2879
+	) -- 2879
+	texts:put( -- 2881
+		"banner", -- 2881
+		"暂歇", -- 2881
+		menuX + 16, -- 2881
+		headY, -- 2881
+		toColor(PALETTE.textBright), -- 2881
+		0, -- 2881
+		0.5, -- 2881
+		"Left", -- 2881
+		10, -- 2881
+		0.98, -- 2881
+		0.1 -- 2881
+	) -- 2881
+	texts:put( -- 2882
+		"xs", -- 2882
+		"月夜暂驻 · 卷页留痕", -- 2882
+		menuX + 18, -- 2882
+		headY - 36, -- 2882
+		toColor(PALETTE.textDim), -- 2882
+		0, -- 2882
+		0.5, -- 2882
+		"Left", -- 2882
+		2, -- 2882
+		0.8, -- 2882
+		0.08 -- 2882
+	) -- 2882
+	drawHairline( -- 2883
+		uiInkDraw, -- 2883
+		uiArt, -- 2883
+		"pause_div", -- 2883
+		menuX + 124, -- 2883
+		headY - 56, -- 2883
+		240, -- 2883
+		PALETTE.silkDim, -- 2883
+		0.58, -- 2883
+		true, -- 2883
+		2 -- 2883
+	) -- 2883
+	local touchPause = frame.mode == "touch" -- 2885
+	local rowStep = veryCompact and (touchPause and 39 or 37) or (compact and 42 or 46) -- 2886
+	local rowH = veryCompact and (touchPause and 36 or 32) or (compact and (touchPause and 40 or 36) or 38) -- 2887
+	local firstY = veryCompact and headY - 88 or (compact and headY - 106 or headY - 120) -- 2888
+	local boxes = {} -- 2889
+	local i = 0 -- 2890
 	do -- 2890
-		i = 0 -- 2893
-		while i < #pauseItems do -- 2893
-			local iy = boxes[i + 1].y -- 2894
-			local active = self.pauseSelected == i -- 2895
-			local cy = iy + rowH * 0.5 -- 2896
-			local shiftX = active and 10 or 0 -- 2897
-			local item = pauseItems[i + 1] -- 2898
-			local label = item.zh -- 2899
-			if item.id == "retry" and isTutorialStage then -- 2899
-				label = "重练当前小节" -- 2901
-			elseif item.id == "chapters" and isTutorialStage then -- 2901
-				label = "跳过当前小节" -- 2903
-			elseif item.id == "retry" and isMaleRoguelike then -- 2903
-				label = "重开本轮护送" -- 2905
-			elseif item.id == "assist" then -- 2905
-				label = assistHintsEnabled and "游戏辅助：开" or "游戏辅助：关" -- 2907
-			elseif item.id == "fullscreen" then -- 2907
-				label = App.fullScreen and "显示：全屏" or "显示：窗口" -- 2909
-			elseif item.id == "settings" then -- 2909
-				label = getActiveTarget():settingsPauseLabel(input.settings) -- 2911
-			end -- 2911
-			if active then -- 2911
-				local breathe = 0.84 + 0.16 * math.sin(self.time * 2.4) -- 2915
-				drawSilkRibbon( -- 2916
-					uiDraw, -- 2916
-					uiArt, -- 2916
-					"pause_rib_" .. tostring(i), -- 2916
-					menuX + 116, -- 2916
-					cy, -- 2916
-					282, -- 2916
-					rowH, -- 2916
-					PALETTE.rougeSoft, -- 2916
-					0.54 * breathe, -- 2916
-					0 -- 2916
-				) -- 2916
-				drawHairline( -- 2917
-					uiInkDraw, -- 2917
-					uiArt, -- 2917
-					"pause_line_" .. tostring(i), -- 2917
-					menuX + 106, -- 2917
-					iy + 3, -- 2917
-					210, -- 2917
-					PALETTE.silkLine, -- 2917
-					0.42 * breathe, -- 2917
-					false, -- 2917
-					2 -- 2917
-				) -- 2917
-				drawBlossomDot( -- 2918
-					uiInkDraw, -- 2918
-					uiArt, -- 2918
-					"pause_dot_" .. tostring(i), -- 2918
-					menuX + 12, -- 2918
-					cy, -- 2918
-					15, -- 2918
-					PALETTE.rouge, -- 2918
-					0.96, -- 2918
-					4 -- 2918
-				) -- 2918
-				fillRadialGlow( -- 2919
-					uiGlow, -- 2919
-					menuX + 12, -- 2919
-					cy, -- 2919
-					22, -- 2919
-					16, -- 2919
-					toColor(PALETTE.rouge, 26 * breathe), -- 2919
-					Color(182, 58, 56, 0), -- 2919
-					10 -- 2919
-				) -- 2919
-			else -- 2919
-				drawBlossomDot( -- 2921
-					uiInkDraw, -- 2921
-					uiArt, -- 2921
-					"pause_dot_" .. tostring(i), -- 2921
-					menuX + 12, -- 2921
-					cy, -- 2921
-					8, -- 2921
-					PALETTE.silkDim, -- 2921
-					0.4, -- 2921
-					3 -- 2921
-				) -- 2921
-			end -- 2921
-			texts:put( -- 2924
-				compact and "sm" or "md", -- 2925
-				label, -- 2926
-				menuX + 32 + shiftX, -- 2927
-				cy, -- 2928
-				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 2929
-				0, -- 2930
-				0.5, -- 2931
-				"Left", -- 2932
-				active and 3.4 or 2.2, -- 2933
-				active and 1 or 0.88, -- 2934
-				0.1 -- 2935
-			) -- 2935
-			i = i + 1 -- 2893
-		end -- 2893
-	end -- 2893
-	local pauseFooter = getActiveTarget():pauseFooterHint(frame.mode, frame.layout) -- 2939
-	texts:put( -- 2940
-		"xs", -- 2940
-		pauseFooter, -- 2940
-		menuX + 12, -- 2940
-		38 + frame.safe.bottom * 0.4, -- 2940
-		toColor(PALETTE.textDim), -- 2940
-		0, -- 2940
-		0.5, -- 2940
-		"Left", -- 2940
-		1.2, -- 2940
-		0.86, -- 2940
-		0.08 -- 2940
-	) -- 2940
-	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 2942
-	if hit >= 0 or frame.keys.confirm then -- 2942
-		local idx = hit >= 0 and hit or self.pauseSelected -- 2944
-		local id = pauseItems[idx + 1].id -- 2945
-		if id == "controls" then -- 2945
-			self.tutorialBook:reset(frame.mode) -- 2947
-			self.controlsTab = self.tutorialBook.modeTab -- 2948
-			self.controlsTabManual = false -- 2949
-			self.pauseShowControls = true -- 2950
-			self:emitSound("confirm") -- 2951
-			self:resetInput() -- 2952
-			return {type = "none"} -- 2953
-		end -- 2953
-		if id == "settings" then -- 2953
-			self:openPauseSettings() -- 2956
-			self:emitSound("confirm") -- 2957
-			return {type = "none"} -- 2958
-		end -- 2958
-		if id == "saves" then -- 2958
-			self:openSaves(true) -- 2961
-			self:emitSound("confirm") -- 2962
-			return {type = "none"} -- 2963
-		end -- 2963
-		if id == "ledger" then -- 2963
-			if onOpenLedger ~= nil then -- 2963
-				onOpenLedger() -- 2967
-			end -- 2967
-			self.pauseShowControls = false -- 2969
-			self.pauseShowSettings = false -- 2970
-			self:emitSound("confirm") -- 2971
-			return {type = "resume"} -- 2972
-		end -- 2972
-		if id == "assist" then -- 2972
-			if onToggleAssist ~= nil then -- 2972
-				onToggleAssist() -- 2976
-			end -- 2976
-			self:emitSound("toggle") -- 2978
-			self:resetInput() -- 2979
-			return {type = "none"} -- 2980
-		end -- 2980
-		if id == "fullscreen" then -- 2980
-			self:emitSound("toggle") -- 2983
-			self:resetInput() -- 2984
-			return {type = "toggleFullscreen"} -- 2985
-		end -- 2985
-		self.pauseShowControls = false -- 2987
-		self.pauseShowSettings = false -- 2988
-		if id == "resume" then -- 2988
-			self:emitSound("pauseClose") -- 2989
-			return {type = "resume"} -- 2989
-		end -- 2989
-		if id == "retry" then -- 2989
-			self:emitSound("confirm") -- 2991
-			return {type = isTutorialStage and "tutorialResetStep" or "retry"} -- 2992
+		i = 0 -- 2891
+		while i < #pauseItems do -- 2891
+			boxes[#boxes + 1] = Rect(menuX - 10, firstY - i * rowStep, 286, rowH) -- 2892
+			i = i + 1 -- 2891
+		end -- 2891
+	end -- 2891
+	local prevPauseSel = self.pauseSelected -- 2894
+	self.pauseSelected = self:verticalSelection(self.pauseSelected, boxes, frame) -- 2895
+	if self.pauseSelected ~= prevPauseSel then -- 2895
+		self:emitSound("hover") -- 2897
+	end -- 2897
+	do -- 2897
+		i = 0 -- 2900
+		while i < #pauseItems do -- 2900
+			local iy = boxes[i + 1].y -- 2901
+			local active = self.pauseSelected == i -- 2902
+			local cy = iy + rowH * 0.5 -- 2903
+			local shiftX = active and 10 or 0 -- 2904
+			local item = pauseItems[i + 1] -- 2905
+			local label = item.zh -- 2906
+			if item.id == "retry" and isTutorialStage then -- 2906
+				label = "重练当前小节" -- 2908
+			elseif item.id == "chapters" and isTutorialStage then -- 2908
+				label = "跳过当前小节" -- 2910
+			elseif item.id == "retry" and isMaleRoguelike then -- 2910
+				label = "重开本轮护送" -- 2912
+			elseif item.id == "assist" then -- 2912
+				label = assistHintsEnabled and "游戏辅助：开" or "游戏辅助：关" -- 2914
+			elseif item.id == "fullscreen" then -- 2914
+				label = App.fullScreen and "显示：全屏" or "显示：窗口" -- 2916
+			elseif item.id == "settings" then -- 2916
+				label = getActiveTarget():settingsPauseLabel(input.settings) -- 2918
+			end -- 2918
+			if active then -- 2918
+				local breathe = 0.84 + 0.16 * math.sin(self.time * 2.4) -- 2922
+				drawSilkRibbon( -- 2923
+					uiDraw, -- 2923
+					uiArt, -- 2923
+					"pause_rib_" .. tostring(i), -- 2923
+					menuX + 116, -- 2923
+					cy, -- 2923
+					282, -- 2923
+					rowH, -- 2923
+					PALETTE.rougeSoft, -- 2923
+					0.54 * breathe, -- 2923
+					0 -- 2923
+				) -- 2923
+				drawHairline( -- 2924
+					uiInkDraw, -- 2924
+					uiArt, -- 2924
+					"pause_line_" .. tostring(i), -- 2924
+					menuX + 106, -- 2924
+					iy + 3, -- 2924
+					210, -- 2924
+					PALETTE.silkLine, -- 2924
+					0.42 * breathe, -- 2924
+					false, -- 2924
+					2 -- 2924
+				) -- 2924
+				drawBlossomDot( -- 2925
+					uiInkDraw, -- 2925
+					uiArt, -- 2925
+					"pause_dot_" .. tostring(i), -- 2925
+					menuX + 12, -- 2925
+					cy, -- 2925
+					15, -- 2925
+					PALETTE.rouge, -- 2925
+					0.96, -- 2925
+					4 -- 2925
+				) -- 2925
+				fillRadialGlow( -- 2926
+					uiGlow, -- 2926
+					menuX + 12, -- 2926
+					cy, -- 2926
+					22, -- 2926
+					16, -- 2926
+					toColor(PALETTE.rouge, 26 * breathe), -- 2926
+					Color(182, 58, 56, 0), -- 2926
+					10 -- 2926
+				) -- 2926
+			else -- 2926
+				drawBlossomDot( -- 2928
+					uiInkDraw, -- 2928
+					uiArt, -- 2928
+					"pause_dot_" .. tostring(i), -- 2928
+					menuX + 12, -- 2928
+					cy, -- 2928
+					8, -- 2928
+					PALETTE.silkDim, -- 2928
+					0.4, -- 2928
+					3 -- 2928
+				) -- 2928
+			end -- 2928
+			texts:put( -- 2931
+				compact and "sm" or "md", -- 2932
+				label, -- 2933
+				menuX + 32 + shiftX, -- 2934
+				cy, -- 2935
+				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 2936
+				0, -- 2937
+				0.5, -- 2938
+				"Left", -- 2939
+				active and 3.4 or 2.2, -- 2940
+				active and 1 or 0.88, -- 2941
+				0.1 -- 2942
+			) -- 2942
+			i = i + 1 -- 2900
+		end -- 2900
+	end -- 2900
+	local pauseFooter = getActiveTarget():pauseFooterHint(frame.mode, frame.layout) -- 2946
+	texts:put( -- 2947
+		"xs", -- 2947
+		pauseFooter, -- 2947
+		menuX + 12, -- 2947
+		38 + frame.safe.bottom * 0.4, -- 2947
+		toColor(PALETTE.textDim), -- 2947
+		0, -- 2947
+		0.5, -- 2947
+		"Left", -- 2947
+		1.2, -- 2947
+		0.86, -- 2947
+		0.08 -- 2947
+	) -- 2947
+	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 2949
+	if hit >= 0 or frame.keys.confirm then -- 2949
+		local idx = hit >= 0 and hit or self.pauseSelected -- 2951
+		local id = pauseItems[idx + 1].id -- 2952
+		if id == "controls" then -- 2952
+			self.tutorialBook:reset(frame.mode) -- 2954
+			self.controlsTab = self.tutorialBook.modeTab -- 2955
+			self.controlsTabManual = false -- 2956
+			self.pauseShowControls = true -- 2957
+			self:emitSound("confirm") -- 2958
+			self:resetInput() -- 2959
+			return {type = "none"} -- 2960
+		end -- 2960
+		if id == "settings" then -- 2960
+			self:openPauseSettings() -- 2963
+			self:emitSound("confirm") -- 2964
+			return {type = "none"} -- 2965
+		end -- 2965
+		if id == "saves" then -- 2965
+			self:openSaves(true) -- 2968
+			self:emitSound("confirm") -- 2969
+			return {type = "none"} -- 2970
+		end -- 2970
+		if id == "ledger" then -- 2970
+			if onOpenLedger ~= nil then -- 2970
+				onOpenLedger() -- 2974
+			end -- 2974
+			self.pauseShowControls = false -- 2976
+			self.pauseShowSettings = false -- 2977
+			self:emitSound("confirm") -- 2978
+			return {type = "resume"} -- 2979
+		end -- 2979
+		if id == "assist" then -- 2979
+			if onToggleAssist ~= nil then -- 2979
+				onToggleAssist() -- 2983
+			end -- 2983
+			self:emitSound("toggle") -- 2985
+			self:resetInput() -- 2986
+			return {type = "none"} -- 2987
+		end -- 2987
+		if id == "fullscreen" then -- 2987
+			self:emitSound("toggle") -- 2990
+			self:resetInput() -- 2991
+			return {type = "toggleFullscreen"} -- 2992
 		end -- 2992
-		if id == "chapters" then -- 2992
-			self:emitSound("confirm") -- 2995
-			return {type = isTutorialStage and "tutorialSkipStep" or "openChapters"} -- 2996
+		self.pauseShowControls = false -- 2994
+		self.pauseShowSettings = false -- 2995
+		if id == "resume" then -- 2995
+			self:emitSound("pauseClose") -- 2996
+			return {type = "resume"} -- 2996
 		end -- 2996
-		if id == "quit" then -- 2996
-			self:emitSound("back") -- 2998
-			return {type = "quit"} -- 2998
-		end -- 2998
-		self:emitSound("back") -- 2999
-		return {type = "toTitle"} -- 3000
-	end -- 3000
-	return {type = "none"} -- 3002
-end -- 2783
-function MenuRenderer.prototype.drawEpilogue(self, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h) -- 3009
-	if frame.back or frame.rightClick then -- 3009
-		self:emitSound("back") -- 3020
-		return {type = "backTitle"} -- 3021
-	end -- 3021
-	uiDraw:drawRect( -- 3025
-		Rect(0, 0, w, h), -- 3025
-		Color(7, 9, 15, 214) -- 3025
-	) -- 3025
-	local cx = w * 0.5 -- 3026
-	local reunion = self.epilogueEnding == "reunion" -- 3027
-	local accentCol = reunion and PALETTE.amber or PALETTE.cyan -- 3028
-	drawMistCurve( -- 3029
-		uiArt, -- 3029
-		"ep_mist", -- 3029
-		cx, -- 3029
-		h * 0.62, -- 3029
-		620, -- 3029
-		120, -- 3029
-		accentCol, -- 3029
-		0.2, -- 3029
-		0 -- 3029
-	) -- 3029
-	fillRadialGlow( -- 3030
-		uiGlow, -- 3030
-		cx, -- 3030
-		h * 0.68, -- 3030
-		220, -- 3030
-		140, -- 3030
-		toColor(accentCol, 28), -- 3030
-		Color(10, 14, 22, 0), -- 3030
-		18 -- 3030
-	) -- 3030
-	local titleY = h * 0.72 -- 3033
-	texts:put( -- 3034
-		"title", -- 3034
-		"向西守望", -- 3034
-		cx - 18, -- 3034
-		titleY, -- 3034
-		toColor(PALETTE.textBright), -- 3034
-		0.5, -- 3034
-		0.5, -- 3034
-		"Center", -- 3034
-		12, -- 3034
-		0.98, -- 3034
-		0.12 -- 3034
-	) -- 3034
-	drawLoneSeal( -- 3035
-		uiInkDraw, -- 3035
-		uiArt, -- 3035
-		texts, -- 3035
-		"ep_seal", -- 3035
-		cx + 148, -- 3035
-		titleY - 2, -- 3035
-		24, -- 3035
-		46, -- 3035
-		"守", -- 3035
-		"望", -- 3035
-		PALETTE.sealRed, -- 3035
-		PALETTE.sealText, -- 3035
-		0.94, -- 3035
-		4 -- 3035
-	) -- 3035
-	drawHairline( -- 3036
-		uiInkDraw, -- 3036
+		if id == "retry" then -- 2996
+			self:emitSound("confirm") -- 2998
+			return {type = isTutorialStage and "tutorialResetStep" or "retry"} -- 2999
+		end -- 2999
+		if id == "chapters" then -- 2999
+			self:emitSound("confirm") -- 3002
+			return {type = isTutorialStage and "tutorialSkipStep" or "openChapters"} -- 3003
+		end -- 3003
+		if id == "quit" then -- 3003
+			self:emitSound("back") -- 3005
+			return {type = "quit"} -- 3005
+		end -- 3005
+		self:emitSound("back") -- 3006
+		return {type = "toTitle"} -- 3007
+	end -- 3007
+	return {type = "none"} -- 3009
+end -- 2790
+function MenuRenderer.prototype.drawEpilogue(self, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h) -- 3016
+	if frame.back or frame.rightClick then -- 3016
+		self:emitSound("back") -- 3027
+		return {type = "backTitle"} -- 3028
+	end -- 3028
+	uiDraw:drawRect( -- 3032
+		Rect(0, 0, w, h), -- 3032
+		Color(7, 9, 15, 214) -- 3032
+	) -- 3032
+	local cx = w * 0.5 -- 3033
+	local reunion = self.epilogueEnding == "reunion" -- 3034
+	local accentCol = reunion and PALETTE.amber or PALETTE.cyan -- 3035
+	drawMistCurve( -- 3036
 		uiArt, -- 3036
-		"ep_div", -- 3036
+		"ep_mist", -- 3036
 		cx, -- 3036
-		titleY - 46, -- 3036
-		360, -- 3036
-		PALETTE.silkDim, -- 3036
-		0.62, -- 3036
-		true, -- 3036
-		2 -- 3036
+		h * 0.62, -- 3036
+		620, -- 3036
+		120, -- 3036
+		accentCol, -- 3036
+		0.2, -- 3036
+		0 -- 3036
 	) -- 3036
-	local endingTitle = reunion and "终章 · 兄妹团圆" or "终章 · 西窗留灯" -- 3038
-	local verse = reunion and "簿页两行落墨，西窗灯火犹明。山海未静，此行终归同路。" or "西窗长灯未熄，簿页末行仍空——留给城门那头仍可能走来的人。" -- 3039
-	texts:put( -- 3042
-		"md", -- 3042
-		endingTitle, -- 3042
-		cx, -- 3042
-		titleY - 76, -- 3042
-		toColor(PALETTE.amberCore), -- 3042
-		0.5, -- 3042
-		0.5, -- 3042
-		"Center", -- 3042
-		3.2, -- 3042
-		0.96, -- 3042
-		0.08 -- 3042
+	fillRadialGlow( -- 3037
+		uiGlow, -- 3037
+		cx, -- 3037
+		h * 0.68, -- 3037
+		220, -- 3037
+		140, -- 3037
+		toColor(accentCol, 28), -- 3037
+		Color(10, 14, 22, 0), -- 3037
+		18 -- 3037
+	) -- 3037
+	local titleY = h * 0.72 -- 3040
+	texts:put( -- 3041
+		"title", -- 3041
+		"向西守望", -- 3041
+		cx - 18, -- 3041
+		titleY, -- 3041
+		toColor(PALETTE.textBright), -- 3041
+		0.5, -- 3041
+		0.5, -- 3041
+		"Center", -- 3041
+		12, -- 3041
+		0.98, -- 3041
+		0.12 -- 3041
+	) -- 3041
+	drawLoneSeal( -- 3042
+		uiInkDraw, -- 3042
+		uiArt, -- 3042
+		texts, -- 3042
+		"ep_seal", -- 3042
+		cx + 148, -- 3042
+		titleY - 2, -- 3042
+		24, -- 3042
+		46, -- 3042
+		"守", -- 3042
+		"望", -- 3042
+		PALETTE.sealRed, -- 3042
+		PALETTE.sealText, -- 3042
+		0.94, -- 3042
+		4 -- 3042
 	) -- 3042
-	texts:put( -- 3043
-		"sm", -- 3043
-		verse, -- 3043
+	drawHairline( -- 3043
+		uiInkDraw, -- 3043
+		uiArt, -- 3043
+		"ep_div", -- 3043
 		cx, -- 3043
-		titleY - 114, -- 3043
-		toColor(PALETTE.textMid), -- 3043
-		0.5, -- 3043
-		0.5, -- 3043
-		"Center", -- 3043
-		1, -- 3043
-		0.92, -- 3043
-		0.08 -- 3043
+		titleY - 46, -- 3043
+		360, -- 3043
+		PALETTE.silkDim, -- 3043
+		0.62, -- 3043
+		true, -- 3043
+		2 -- 3043
 	) -- 3043
-	if self.epilogueBothCleared then -- 3043
-		drawSilkVeil( -- 3046
-			uiDraw, -- 3046
-			uiArt, -- 3046
-			"ep_well_veil", -- 3046
-			cx, -- 3046
-			titleY - 152, -- 3046
-			560, -- 3046
-			30, -- 3046
-			PALETTE.inkWarm, -- 3046
-			0.68, -- 3046
-			0 -- 3046
-		) -- 3046
-		texts:put( -- 3047
-			"xs", -- 3047
-			"双结局已通 · 回到序章寻柜之前，后院深井似有冷白微光", -- 3047
-			cx, -- 3047
-			titleY - 152, -- 3047
-			toColor(PALETTE.cyanCore), -- 3047
-			0.5, -- 3047
-			0.5, -- 3047
-			"Center", -- 3047
-			1, -- 3047
-			0.9, -- 3047
-			0.08 -- 3047
-		) -- 3047
-	end -- 3047
-	local items = {{id = "history", zh = "了解历史 · 片尾史话"}, {id = "replay", zh = "再走一遍"}, {id = "title", zh = "返回标题"}} -- 3050
-	local btnW = 286 -- 3055
-	local btnH = 44 -- 3056
-	local gap = 14 -- 3057
-	local baseY = math.max(150, h * 0.34) -- 3058
-	local boxes = {} -- 3059
-	local i = 0 -- 3060
-	do -- 3060
-		i = 0 -- 3061
-		while i < #items do -- 3061
-			boxes[#boxes + 1] = Rect(cx - btnW * 0.5, baseY - i * (btnH + gap), btnW, btnH) -- 3062
-			i = i + 1 -- 3061
-		end -- 3061
-	end -- 3061
-	local prevEpSel = self.epilogueSelected -- 3064
-	self.epilogueSelected = self:verticalSelection(self.epilogueSelected, boxes, frame) -- 3065
-	if self.epilogueSelected ~= prevEpSel then -- 3065
-		self:emitSound("hover") -- 3067
-	end -- 3067
+	local endingTitle = reunion and "终章 · 兄妹团圆" or "终章 · 西窗留灯" -- 3045
+	local verse = reunion and "簿页两行落墨，西窗灯火犹明。山海未静，此行终归同路。" or "西窗长灯未熄，簿页末行仍空——留给城门那头仍可能走来的人。" -- 3046
+	texts:put( -- 3049
+		"md", -- 3049
+		endingTitle, -- 3049
+		cx, -- 3049
+		titleY - 76, -- 3049
+		toColor(PALETTE.amberCore), -- 3049
+		0.5, -- 3049
+		0.5, -- 3049
+		"Center", -- 3049
+		3.2, -- 3049
+		0.96, -- 3049
+		0.08 -- 3049
+	) -- 3049
+	texts:put( -- 3050
+		"sm", -- 3050
+		verse, -- 3050
+		cx, -- 3050
+		titleY - 114, -- 3050
+		toColor(PALETTE.textMid), -- 3050
+		0.5, -- 3050
+		0.5, -- 3050
+		"Center", -- 3050
+		1, -- 3050
+		0.92, -- 3050
+		0.08 -- 3050
+	) -- 3050
+	if self.epilogueBothCleared then -- 3050
+		drawSilkVeil( -- 3053
+			uiDraw, -- 3053
+			uiArt, -- 3053
+			"ep_well_veil", -- 3053
+			cx, -- 3053
+			titleY - 152, -- 3053
+			560, -- 3053
+			30, -- 3053
+			PALETTE.inkWarm, -- 3053
+			0.68, -- 3053
+			0 -- 3053
+		) -- 3053
+		texts:put( -- 3054
+			"xs", -- 3054
+			"双结局已通 · 回到序章寻柜之前，后院深井似有冷白微光", -- 3054
+			cx, -- 3054
+			titleY - 152, -- 3054
+			toColor(PALETTE.cyanCore), -- 3054
+			0.5, -- 3054
+			0.5, -- 3054
+			"Center", -- 3054
+			1, -- 3054
+			0.9, -- 3054
+			0.08 -- 3054
+		) -- 3054
+	end -- 3054
+	local items = {{id = "history", zh = "了解历史 · 片尾史话"}, {id = "replay", zh = "再走一遍"}, {id = "title", zh = "返回标题"}} -- 3057
+	local btnW = 286 -- 3062
+	local btnH = 44 -- 3063
+	local gap = 14 -- 3064
+	local baseY = math.max(150, h * 0.34) -- 3065
+	local boxes = {} -- 3066
+	local i = 0 -- 3067
 	do -- 3067
-		i = 0 -- 3070
-		while i < #items do -- 3070
-			local box = boxes[i + 1] -- 3071
-			local active = self.epilogueSelected == i -- 3072
-			local cy = box.y + box.height * 0.5 -- 3073
-			if active then -- 3073
-				local breathe = 0.86 + 0.14 * math.sin(self.time * 2.4) -- 3075
-				drawSilkRibbon( -- 3076
-					uiDraw, -- 3076
-					uiArt, -- 3076
-					"ep_rib_" .. tostring(i), -- 3076
-					cx, -- 3076
-					cy, -- 3076
-					btnW + 24, -- 3076
-					btnH, -- 3076
-					PALETTE.rougeSoft, -- 3076
-					0.62 * breathe, -- 3076
-					0 -- 3076
-				) -- 3076
-				drawHairline( -- 3077
-					uiInkDraw, -- 3077
-					uiArt, -- 3077
-					"ep_line_" .. tostring(i), -- 3077
-					cx, -- 3077
-					box.y + 3, -- 3077
-					btnW - 44, -- 3077
-					PALETTE.silkLine, -- 3077
-					0.48 * breathe, -- 3077
-					false, -- 3077
-					2 -- 3077
-				) -- 3077
-				drawBlossomDot( -- 3078
-					uiInkDraw, -- 3078
-					uiArt, -- 3078
-					"ep_dot_" .. tostring(i), -- 3078
-					box.x + 22, -- 3078
-					cy, -- 3078
-					13, -- 3078
-					PALETTE.rouge, -- 3078
-					0.96, -- 3078
-					4 -- 3078
-				) -- 3078
-			else -- 3078
-				drawSilkVeil( -- 3080
-					uiDraw, -- 3080
-					uiArt, -- 3080
-					"ep_idle_" .. tostring(i), -- 3080
-					cx, -- 3080
-					cy, -- 3080
-					btnW, -- 3080
-					btnH - 2, -- 3080
-					PALETTE.inkWash, -- 3080
-					0.58, -- 3080
-					0 -- 3080
-				) -- 3080
-				drawBlossomDot( -- 3081
-					uiInkDraw, -- 3081
-					uiArt, -- 3081
-					"ep_dot_" .. tostring(i), -- 3081
-					box.x + 22, -- 3081
-					cy, -- 3081
-					8, -- 3081
-					PALETTE.silkDim, -- 3081
-					0.42, -- 3081
-					3 -- 3081
-				) -- 3081
-			end -- 3081
-			texts:put( -- 3083
-				"sm", -- 3084
-				items[i + 1].zh, -- 3085
-				cx + 6, -- 3086
-				cy, -- 3087
-				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 3088
-				0.5, -- 3089
-				0.5, -- 3090
-				"Center", -- 3091
-				active and 2.6 or 1.6, -- 3092
-				active and 1 or 0.88, -- 3093
-				0.08 -- 3094
-			) -- 3094
-			i = i + 1 -- 3070
-		end -- 3070
-	end -- 3070
-	local footer = getActiveTarget():epilogueFooterHint(frame.mode, frame.layout) -- 3098
-	texts:put( -- 3099
-		"xs", -- 3099
-		footer, -- 3099
-		cx, -- 3099
-		38 + frame.safe.bottom * 0.4, -- 3099
-		toColor(PALETTE.textDim), -- 3099
-		0.5, -- 3099
-		0.5, -- 3099
-		"Center", -- 3099
-		1.2, -- 3099
-		0.84, -- 3099
-		0.08 -- 3099
-	) -- 3099
-	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 3101
-	if hit >= 0 or frame.keys.confirm then -- 3101
-		local idx = hit >= 0 and hit or self.epilogueSelected -- 3103
-		local id = items[idx + 1].id -- 3104
-		if id == "history" then -- 3104
-			self:emitSound("confirm") -- 3105
-			return {type = "openHistory"} -- 3105
-		end -- 3105
-		if id == "replay" then -- 3105
-			self:emitSound("start") -- 3106
-			return {type = "replayStory"} -- 3106
-		end -- 3106
-		self:emitSound("back") -- 3107
-		return {type = "backTitle"} -- 3108
-	end -- 3108
-	return {type = "none"} -- 3110
-end -- 3009
-function MenuRenderer.prototype.drawHistory(self, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h) -- 3117
-	if frame.back or frame.rightClick then -- 3117
-		self:emitSound("back") -- 3128
-		return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3129
-	end -- 3129
-	local total = #HISTORY_CARDS -- 3132
-	if frame.keys.left or frame.prevTab or frame.wheelY > 0.1 or frame.swipeRight then -- 3132
-		self.historyCardIndex = (self.historyCardIndex + total - 1) % total -- 3134
-		self:emitSound("toggle") -- 3135
-	elseif frame.keys.right or frame.nextTab or frame.wheelY < -0.1 or frame.swipeLeft then -- 3135
-		self.historyCardIndex = (self.historyCardIndex + 1) % total -- 3137
-		self:emitSound("toggle") -- 3138
-	end -- 3138
-	local card = HISTORY_CARDS[self.historyCardIndex + 1] -- 3140
-	uiDraw:drawRect( -- 3142
-		Rect(0, 0, w, h), -- 3142
-		Color(7, 9, 15, 206) -- 3142
-	) -- 3142
-	local cx = w * 0.5 -- 3143
-	local pageW = math.min(w - 110 - frame.safe.left - frame.safe.right, 860) -- 3144
-	local pageH = math.min(h - 140 - frame.safe.top - frame.safe.bottom, 500) -- 3145
-	local px = cx - pageW * 0.5 -- 3146
-	local py = (h - pageH) * 0.5 + 14 -- 3147
-	local midY = py + pageH * 0.5 -- 3148
-	uiArt:tryPlace( -- 3150
-		"ink_frame_mask", -- 3150
-		"hist_shadow", -- 3150
-		cx, -- 3150
-		midY - 6, -- 3150
-		pageW + 52, -- 3150
-		pageH + 46, -- 3150
-		{ -- 3150
-			color = toColor(PALETTE.voidDark), -- 3151
-			opacity = 0.84, -- 3151
-			layer = -1 -- 3151
-		} -- 3151
-	) -- 3151
-	if not uiArt:tryPlace( -- 3151
-		"ink_song_paper", -- 3153
-		"hist_paper", -- 3153
-		cx, -- 3153
-		midY, -- 3153
-		pageW, -- 3153
-		pageH, -- 3153
-		{opacity = 0.98, layer = 1} -- 3153
-	) then -- 3153
-		uiDraw:drawRect( -- 3154
-			Rect(px, py, pageW, pageH), -- 3154
-			toColor(PALETTE.xuanPaper, 248), -- 3154
-			1, -- 3154
-			toColor(PALETTE.silkDim, 180) -- 3154
-		) -- 3154
-	end -- 3154
-	fillRadialGlow( -- 3156
-		uiGlow, -- 3156
-		cx, -- 3156
-		midY + 40, -- 3156
-		260, -- 3156
-		140, -- 3156
-		Color(236, 224, 202, 16), -- 3156
-		Color(236, 224, 202, 0), -- 3156
-		14 -- 3156
-	) -- 3156
-	local inX = px + 42 -- 3159
-	local inY = py + 32 -- 3160
-	local inW = pageW - 84 -- 3161
-	local inH = pageH - 64 -- 3162
-	local redSilk = toColor(PALETTE.rouge, 118) -- 3163
-	local redSilkFaint = toColor(PALETTE.rouge, 58) -- 3164
-	uiInkDraw:drawRect( -- 3165
-		Rect(inX, inY, inW, inH), -- 3165
-		Color(0, 0, 0, 0), -- 3165
-		0.95, -- 3165
-		redSilk -- 3165
-	) -- 3165
-	uiInkDraw:drawRect( -- 3166
-		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 3166
-		Color(0, 0, 0, 0), -- 3166
-		0.55, -- 3166
-		redSilkFaint -- 3166
-	) -- 3166
-	local headY = inY + inH - 30 -- 3169
-	texts:put( -- 3170
-		"md", -- 3170
-		(("片尾史话  ·  " .. card.indexZh) .. " · ") .. card.title, -- 3170
-		inX + 20, -- 3170
-		headY, -- 3170
-		toColor(PALETTE.xuanInk), -- 3170
-		0, -- 3170
-		0.5, -- 3170
-		"Left", -- 3170
-		2, -- 3170
-		0.96, -- 3170
-		0 -- 3170
-	) -- 3170
-	texts:put( -- 3171
-		"xs", -- 3171
-		(tostring(self.historyCardIndex + 1) .. " / ") .. tostring(total), -- 3171
-		inX + inW - 20, -- 3171
-		headY, -- 3171
-		toColor(PALETTE.rouge), -- 3171
-		1, -- 3171
-		0.5, -- 3171
-		"Right", -- 3171
-		1.8, -- 3171
-		0.88, -- 3171
-		0 -- 3171
-	) -- 3171
-	uiInkDraw:drawSegment( -- 3172
-		Vec2(inX + 14, headY - 22), -- 3172
-		Vec2(inX + inW - 14, headY - 22), -- 3172
-		0.85, -- 3172
+		i = 0 -- 3068
+		while i < #items do -- 3068
+			boxes[#boxes + 1] = Rect(cx - btnW * 0.5, baseY - i * (btnH + gap), btnW, btnH) -- 3069
+			i = i + 1 -- 3068
+		end -- 3068
+	end -- 3068
+	local prevEpSel = self.epilogueSelected -- 3071
+	self.epilogueSelected = self:verticalSelection(self.epilogueSelected, boxes, frame) -- 3072
+	if self.epilogueSelected ~= prevEpSel then -- 3072
+		self:emitSound("hover") -- 3074
+	end -- 3074
+	do -- 3074
+		i = 0 -- 3077
+		while i < #items do -- 3077
+			local box = boxes[i + 1] -- 3078
+			local active = self.epilogueSelected == i -- 3079
+			local cy = box.y + box.height * 0.5 -- 3080
+			if active then -- 3080
+				local breathe = 0.86 + 0.14 * math.sin(self.time * 2.4) -- 3082
+				drawSilkRibbon( -- 3083
+					uiDraw, -- 3083
+					uiArt, -- 3083
+					"ep_rib_" .. tostring(i), -- 3083
+					cx, -- 3083
+					cy, -- 3083
+					btnW + 24, -- 3083
+					btnH, -- 3083
+					PALETTE.rougeSoft, -- 3083
+					0.62 * breathe, -- 3083
+					0 -- 3083
+				) -- 3083
+				drawHairline( -- 3084
+					uiInkDraw, -- 3084
+					uiArt, -- 3084
+					"ep_line_" .. tostring(i), -- 3084
+					cx, -- 3084
+					box.y + 3, -- 3084
+					btnW - 44, -- 3084
+					PALETTE.silkLine, -- 3084
+					0.48 * breathe, -- 3084
+					false, -- 3084
+					2 -- 3084
+				) -- 3084
+				drawBlossomDot( -- 3085
+					uiInkDraw, -- 3085
+					uiArt, -- 3085
+					"ep_dot_" .. tostring(i), -- 3085
+					box.x + 22, -- 3085
+					cy, -- 3085
+					13, -- 3085
+					PALETTE.rouge, -- 3085
+					0.96, -- 3085
+					4 -- 3085
+				) -- 3085
+			else -- 3085
+				drawSilkVeil( -- 3087
+					uiDraw, -- 3087
+					uiArt, -- 3087
+					"ep_idle_" .. tostring(i), -- 3087
+					cx, -- 3087
+					cy, -- 3087
+					btnW, -- 3087
+					btnH - 2, -- 3087
+					PALETTE.inkWash, -- 3087
+					0.58, -- 3087
+					0 -- 3087
+				) -- 3087
+				drawBlossomDot( -- 3088
+					uiInkDraw, -- 3088
+					uiArt, -- 3088
+					"ep_dot_" .. tostring(i), -- 3088
+					box.x + 22, -- 3088
+					cy, -- 3088
+					8, -- 3088
+					PALETTE.silkDim, -- 3088
+					0.42, -- 3088
+					3 -- 3088
+				) -- 3088
+			end -- 3088
+			texts:put( -- 3090
+				"sm", -- 3091
+				items[i + 1].zh, -- 3092
+				cx + 6, -- 3093
+				cy, -- 3094
+				toColor(active and PALETTE.textBright or PALETTE.textMid), -- 3095
+				0.5, -- 3096
+				0.5, -- 3097
+				"Center", -- 3098
+				active and 2.6 or 1.6, -- 3099
+				active and 1 or 0.88, -- 3100
+				0.08 -- 3101
+			) -- 3101
+			i = i + 1 -- 3077
+		end -- 3077
+	end -- 3077
+	local footer = getActiveTarget():epilogueFooterHint(frame.mode, frame.layout) -- 3105
+	texts:put( -- 3106
+		"xs", -- 3106
+		footer, -- 3106
+		cx, -- 3106
+		38 + frame.safe.bottom * 0.4, -- 3106
+		toColor(PALETTE.textDim), -- 3106
+		0.5, -- 3106
+		0.5, -- 3106
+		"Center", -- 3106
+		1.2, -- 3106
+		0.84, -- 3106
+		0.08 -- 3106
+	) -- 3106
+	local hit = frame.click and hitIndex(boxes, frame.pointer, frame.inside) or -1 -- 3108
+	if hit >= 0 or frame.keys.confirm then -- 3108
+		local idx = hit >= 0 and hit or self.epilogueSelected -- 3110
+		local id = items[idx + 1].id -- 3111
+		if id == "history" then -- 3111
+			self:emitSound("confirm") -- 3112
+			return {type = "openHistory"} -- 3112
+		end -- 3112
+		if id == "replay" then -- 3112
+			self:emitSound("start") -- 3113
+			return {type = "replayStory"} -- 3113
+		end -- 3113
+		self:emitSound("back") -- 3114
+		return {type = "backTitle"} -- 3115
+	end -- 3115
+	return {type = "none"} -- 3117
+end -- 3016
+function MenuRenderer.prototype.drawHistory(self, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h) -- 3124
+	if frame.back or frame.rightClick then -- 3124
+		self:emitSound("back") -- 3135
+		return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3136
+	end -- 3136
+	local total = #HISTORY_CARDS -- 3139
+	if frame.keys.left or frame.prevTab or frame.wheelY > 0.1 or frame.swipeRight then -- 3139
+		self.historyCardIndex = (self.historyCardIndex + total - 1) % total -- 3141
+		self:emitSound("toggle") -- 3142
+	elseif frame.keys.right or frame.nextTab or frame.wheelY < -0.1 or frame.swipeLeft then -- 3142
+		self.historyCardIndex = (self.historyCardIndex + 1) % total -- 3144
+		self:emitSound("toggle") -- 3145
+	end -- 3145
+	local card = HISTORY_CARDS[self.historyCardIndex + 1] -- 3147
+	uiDraw:drawRect( -- 3149
+		Rect(0, 0, w, h), -- 3149
+		Color(7, 9, 15, 206) -- 3149
+	) -- 3149
+	local cx = w * 0.5 -- 3150
+	local pageW = math.min(w - 110 - frame.safe.left - frame.safe.right, 860) -- 3151
+	local pageH = math.min(h - 140 - frame.safe.top - frame.safe.bottom, 500) -- 3152
+	local px = cx - pageW * 0.5 -- 3153
+	local py = (h - pageH) * 0.5 + 14 -- 3154
+	local midY = py + pageH * 0.5 -- 3155
+	uiArt:tryPlace( -- 3157
+		"ink_frame_mask", -- 3157
+		"hist_shadow", -- 3157
+		cx, -- 3157
+		midY - 6, -- 3157
+		pageW + 52, -- 3157
+		pageH + 46, -- 3157
+		{ -- 3157
+			color = toColor(PALETTE.voidDark), -- 3158
+			opacity = 0.84, -- 3158
+			layer = -1 -- 3158
+		} -- 3158
+	) -- 3158
+	if not uiArt:tryPlace( -- 3158
+		"ink_song_paper", -- 3160
+		"hist_paper", -- 3160
+		cx, -- 3160
+		midY, -- 3160
+		pageW, -- 3160
+		pageH, -- 3160
+		{opacity = 0.98, layer = 1} -- 3160
+	) then -- 3160
+		uiDraw:drawRect( -- 3161
+			Rect(px, py, pageW, pageH), -- 3161
+			toColor(PALETTE.xuanPaper, 248), -- 3161
+			1, -- 3161
+			toColor(PALETTE.silkDim, 180) -- 3161
+		) -- 3161
+	end -- 3161
+	fillRadialGlow( -- 3163
+		uiGlow, -- 3163
+		cx, -- 3163
+		midY + 40, -- 3163
+		260, -- 3163
+		140, -- 3163
+		Color(236, 224, 202, 16), -- 3163
+		Color(236, 224, 202, 0), -- 3163
+		14 -- 3163
+	) -- 3163
+	local inX = px + 42 -- 3166
+	local inY = py + 32 -- 3167
+	local inW = pageW - 84 -- 3168
+	local inH = pageH - 64 -- 3169
+	local redSilk = toColor(PALETTE.rouge, 118) -- 3170
+	local redSilkFaint = toColor(PALETTE.rouge, 58) -- 3171
+	uiInkDraw:drawRect( -- 3172
+		Rect(inX, inY, inW, inH), -- 3172
+		Color(0, 0, 0, 0), -- 3172
+		0.95, -- 3172
 		redSilk -- 3172
 	) -- 3172
-	texts:put( -- 3175
-		"xs", -- 3175
-		card.subtitle, -- 3175
-		inX + 20, -- 3175
-		headY - 42, -- 3175
-		toColor(PALETTE.xuanInkSub), -- 3175
-		0, -- 3175
-		0.5, -- 3175
-		"Left", -- 3175
-		1.4, -- 3175
-		0.86, -- 3175
-		0 -- 3175
-	) -- 3175
-	local function wrapZh(src, maxUnits) -- 3178
-		local out = {} -- 3179
-		local buf = "" -- 3180
-		local units = 0 -- 3181
-		local ci = 0 -- 3182
-		while ci < #src do -- 3182
-			local b = __TS__StringCharCodeAt(src, ci) -- 3184
-			local step = b < 128 and 1 or (b < 224 and 2 or (b < 240 and 3 or 4)) -- 3185
-			local ch = __TS__StringSlice(src, ci, ci + step) -- 3186
-			local u = b < 128 and 0.56 or 1.02 -- 3187
-			if units + u > maxUnits and buf ~= "" then -- 3187
-				out[#out + 1] = buf -- 3189
-				buf = ch -- 3190
-				units = u -- 3191
-			else -- 3191
-				buf = buf .. ch -- 3193
-				units = units + u -- 3194
-			end -- 3194
-			ci = ci + step -- 3196
-		end -- 3196
-		if buf ~= "" then -- 3196
-			out[#out + 1] = buf -- 3199
-		end -- 3199
-		return out -- 3201
-	end -- 3178
-	local charsPerLine = math.max( -- 3204
-		24, -- 3204
-		math.floor((inW - 44) / 20) -- 3204
-	) -- 3204
-	local cursorY = headY - 76 -- 3205
-	local pi = 0 -- 3206
-	do -- 3206
-		pi = 0 -- 3207
-		while pi < #card.paragraphs do -- 3207
-			local lines = wrapZh("　　" .. card.paragraphs[pi + 1], charsPerLine) -- 3208
-			local li = 0 -- 3209
-			do -- 3209
-				li = 0 -- 3210
-				while li < #lines do -- 3210
-					texts:put( -- 3211
-						"sm", -- 3211
-						lines[li + 1], -- 3211
-						inX + 22, -- 3211
-						cursorY, -- 3211
-						toColor(PALETTE.xuanInk), -- 3211
-						0, -- 3211
-						0.5, -- 3211
-						"Left", -- 3211
-						0.6, -- 3211
-						0.94, -- 3211
-						0 -- 3211
-					) -- 3211
-					cursorY = cursorY - 30 -- 3212
-					li = li + 1 -- 3210
-				end -- 3210
-			end -- 3210
-			cursorY = cursorY - 12 -- 3214
-			pi = pi + 1 -- 3207
-		end -- 3207
-	end -- 3207
-	local footY = inY + 26 -- 3218
-	uiInkDraw:drawSegment( -- 3219
-		Vec2(inX + 14, footY + 20), -- 3219
-		Vec2(inX + inW - 14, footY + 20), -- 3219
-		0.6, -- 3219
-		redSilkFaint -- 3219
-	) -- 3219
-	texts:put( -- 3220
-		"xs", -- 3220
-		card.footnote, -- 3220
-		inX + 20, -- 3220
-		footY, -- 3220
-		toColor(PALETTE.xuanInkSub), -- 3220
-		0, -- 3220
-		0.5, -- 3220
-		"Left", -- 3220
-		0.4, -- 3220
-		0.84, -- 3220
-		0 -- 3220
-	) -- 3220
-	local touchNav = frame.mode == "touch" -- 3223
-	local navH = touchNav and 44 or 34 -- 3224
-	local navW = touchNav and 152 or 132 -- 3225
-	local navY = math.max(24, py - (navH + 12)) -- 3226
-	local prevBox = Rect(cx - navW - 158, navY, navW, navH) -- 3227
-	local nextBox = Rect(cx + 158, navY, navW, navH) -- 3228
-	local backBox = Rect(cx - 94, navY, 188, navH) -- 3229
-	local function drawNavBtn(box, tag, label) -- 3231
-		local hover = frame.inside and box:containsPoint(frame.pointer) -- 3232
-		drawSilkVeil( -- 3233
-			uiDraw, -- 3233
-			uiArt, -- 3233
-			"hist_btn_" .. tag, -- 3233
-			box.x + box.width * 0.5, -- 3233
-			box.y + box.height * 0.5, -- 3233
-			box.width, -- 3233
-			box.height, -- 3233
-			hover and PALETTE.rougeSoft or PALETTE.inkWash, -- 3233
-			hover and 0.86 or 0.72, -- 3233
-			2 -- 3233
-		) -- 3233
-		texts:put( -- 3234
-			"xs", -- 3234
-			label, -- 3234
-			box.x + box.width * 0.5, -- 3234
-			box.y + box.height * 0.5, -- 3234
-			toColor(hover and PALETTE.textBright or PALETTE.textMid), -- 3234
-			0.5, -- 3234
-			0.5, -- 3234
-			"Center", -- 3234
-			1.4, -- 3234
-			0.94, -- 3234
-			0.08 -- 3234
-		) -- 3234
-		return hover and frame.click -- 3235
-	end -- 3231
-	if drawNavBtn(prevBox, "prev", "上一篇") then -- 3231
-		self.historyCardIndex = (self.historyCardIndex + total - 1) % total -- 3239
-		self:emitSound("toggle") -- 3240
-	end -- 3240
-	if drawNavBtn(nextBox, "next", "下一篇") then -- 3240
-		self.historyCardIndex = (self.historyCardIndex + 1) % total -- 3243
-		self:emitSound("toggle") -- 3244
-	end -- 3244
-	if drawNavBtn(backBox, "back", self.historyFromEpilogue and "返回尾声" or "返回标题") then -- 3244
-		self:emitSound("back") -- 3247
-		return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3248
-	end -- 3248
-	if frame.keys.confirm then -- 3248
-		if self.historyCardIndex + 1 < total then -- 3248
-			self.historyCardIndex = self.historyCardIndex + 1 -- 3253
-			self:emitSound("toggle") -- 3254
-		else -- 3254
-			self:emitSound("back") -- 3256
-			return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3257
-		end -- 3257
-	end -- 3257
-	return {type = "none"} -- 3260
-end -- 3117
-return ____exports -- 3117
+	uiInkDraw:drawRect( -- 3173
+		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 3173
+		Color(0, 0, 0, 0), -- 3173
+		0.55, -- 3173
+		redSilkFaint -- 3173
+	) -- 3173
+	local headY = inY + inH - 30 -- 3176
+	texts:put( -- 3177
+		"md", -- 3177
+		(("片尾史话  ·  " .. card.indexZh) .. " · ") .. card.title, -- 3177
+		inX + 20, -- 3177
+		headY, -- 3177
+		toColor(PALETTE.xuanInk), -- 3177
+		0, -- 3177
+		0.5, -- 3177
+		"Left", -- 3177
+		2, -- 3177
+		0.96, -- 3177
+		0 -- 3177
+	) -- 3177
+	texts:put( -- 3178
+		"xs", -- 3178
+		(tostring(self.historyCardIndex + 1) .. " / ") .. tostring(total), -- 3178
+		inX + inW - 20, -- 3178
+		headY, -- 3178
+		toColor(PALETTE.rouge), -- 3178
+		1, -- 3178
+		0.5, -- 3178
+		"Right", -- 3178
+		1.8, -- 3178
+		0.88, -- 3178
+		0 -- 3178
+	) -- 3178
+	uiInkDraw:drawSegment( -- 3179
+		Vec2(inX + 14, headY - 22), -- 3179
+		Vec2(inX + inW - 14, headY - 22), -- 3179
+		0.85, -- 3179
+		redSilk -- 3179
+	) -- 3179
+	texts:put( -- 3182
+		"xs", -- 3182
+		card.subtitle, -- 3182
+		inX + 20, -- 3182
+		headY - 42, -- 3182
+		toColor(PALETTE.xuanInkSub), -- 3182
+		0, -- 3182
+		0.5, -- 3182
+		"Left", -- 3182
+		1.4, -- 3182
+		0.86, -- 3182
+		0 -- 3182
+	) -- 3182
+	local function wrapZh(src, maxUnits) -- 3185
+		local out = {} -- 3186
+		local buf = "" -- 3187
+		local units = 0 -- 3188
+		local ci = 0 -- 3189
+		while ci < #src do -- 3189
+			local b = __TS__StringCharCodeAt(src, ci) -- 3191
+			local step = b < 128 and 1 or (b < 224 and 2 or (b < 240 and 3 or 4)) -- 3192
+			local ch = __TS__StringSlice(src, ci, ci + step) -- 3193
+			local u = b < 128 and 0.56 or 1.02 -- 3194
+			if units + u > maxUnits and buf ~= "" then -- 3194
+				out[#out + 1] = buf -- 3196
+				buf = ch -- 3197
+				units = u -- 3198
+			else -- 3198
+				buf = buf .. ch -- 3200
+				units = units + u -- 3201
+			end -- 3201
+			ci = ci + step -- 3203
+		end -- 3203
+		if buf ~= "" then -- 3203
+			out[#out + 1] = buf -- 3206
+		end -- 3206
+		return out -- 3208
+	end -- 3185
+	local charsPerLine = math.max( -- 3211
+		24, -- 3211
+		math.floor((inW - 44) / 20) -- 3211
+	) -- 3211
+	local cursorY = headY - 76 -- 3212
+	local pi = 0 -- 3213
+	do -- 3213
+		pi = 0 -- 3214
+		while pi < #card.paragraphs do -- 3214
+			local lines = wrapZh("　　" .. card.paragraphs[pi + 1], charsPerLine) -- 3215
+			local li = 0 -- 3216
+			do -- 3216
+				li = 0 -- 3217
+				while li < #lines do -- 3217
+					texts:put( -- 3218
+						"sm", -- 3218
+						lines[li + 1], -- 3218
+						inX + 22, -- 3218
+						cursorY, -- 3218
+						toColor(PALETTE.xuanInk), -- 3218
+						0, -- 3218
+						0.5, -- 3218
+						"Left", -- 3218
+						0.6, -- 3218
+						0.94, -- 3218
+						0 -- 3218
+					) -- 3218
+					cursorY = cursorY - 30 -- 3219
+					li = li + 1 -- 3217
+				end -- 3217
+			end -- 3217
+			cursorY = cursorY - 12 -- 3221
+			pi = pi + 1 -- 3214
+		end -- 3214
+	end -- 3214
+	local footY = inY + 26 -- 3225
+	uiInkDraw:drawSegment( -- 3226
+		Vec2(inX + 14, footY + 20), -- 3226
+		Vec2(inX + inW - 14, footY + 20), -- 3226
+		0.6, -- 3226
+		redSilkFaint -- 3226
+	) -- 3226
+	texts:put( -- 3227
+		"xs", -- 3227
+		card.footnote, -- 3227
+		inX + 20, -- 3227
+		footY, -- 3227
+		toColor(PALETTE.xuanInkSub), -- 3227
+		0, -- 3227
+		0.5, -- 3227
+		"Left", -- 3227
+		0.4, -- 3227
+		0.84, -- 3227
+		0 -- 3227
+	) -- 3227
+	local touchNav = frame.mode == "touch" -- 3230
+	local navH = touchNav and 44 or 34 -- 3231
+	local navW = touchNav and 152 or 132 -- 3232
+	local navY = math.max(24, py - (navH + 12)) -- 3233
+	local prevBox = Rect(cx - navW - 158, navY, navW, navH) -- 3234
+	local nextBox = Rect(cx + 158, navY, navW, navH) -- 3235
+	local backBox = Rect(cx - 94, navY, 188, navH) -- 3236
+	local function drawNavBtn(box, tag, label) -- 3238
+		local hover = frame.inside and box:containsPoint(frame.pointer) -- 3239
+		drawSilkVeil( -- 3240
+			uiDraw, -- 3240
+			uiArt, -- 3240
+			"hist_btn_" .. tag, -- 3240
+			box.x + box.width * 0.5, -- 3240
+			box.y + box.height * 0.5, -- 3240
+			box.width, -- 3240
+			box.height, -- 3240
+			hover and PALETTE.rougeSoft or PALETTE.inkWash, -- 3240
+			hover and 0.86 or 0.72, -- 3240
+			2 -- 3240
+		) -- 3240
+		texts:put( -- 3241
+			"xs", -- 3241
+			label, -- 3241
+			box.x + box.width * 0.5, -- 3241
+			box.y + box.height * 0.5, -- 3241
+			toColor(hover and PALETTE.textBright or PALETTE.textMid), -- 3241
+			0.5, -- 3241
+			0.5, -- 3241
+			"Center", -- 3241
+			1.4, -- 3241
+			0.94, -- 3241
+			0.08 -- 3241
+		) -- 3241
+		return hover and frame.click -- 3242
+	end -- 3238
+	if drawNavBtn(prevBox, "prev", "上一篇") then -- 3238
+		self.historyCardIndex = (self.historyCardIndex + total - 1) % total -- 3246
+		self:emitSound("toggle") -- 3247
+	end -- 3247
+	if drawNavBtn(nextBox, "next", "下一篇") then -- 3247
+		self.historyCardIndex = (self.historyCardIndex + 1) % total -- 3250
+		self:emitSound("toggle") -- 3251
+	end -- 3251
+	if drawNavBtn(backBox, "back", self.historyFromEpilogue and "返回尾声" or "返回标题") then -- 3251
+		self:emitSound("back") -- 3254
+		return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3255
+	end -- 3255
+	if frame.keys.confirm then -- 3255
+		if self.historyCardIndex + 1 < total then -- 3255
+			self.historyCardIndex = self.historyCardIndex + 1 -- 3260
+			self:emitSound("toggle") -- 3261
+		else -- 3261
+			self:emitSound("back") -- 3263
+			return {type = self.historyFromEpilogue and "backEpilogue" or "backTitle"} -- 3264
+		end -- 3264
+	end -- 3264
+	return {type = "none"} -- 3267
+end -- 3124
+return ____exports -- 3124

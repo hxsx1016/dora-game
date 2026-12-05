@@ -75,6 +75,10 @@ export class Xiaoman3DCamera implements WorldProjection {
     private lastRoom = "";
     private lastViewW = 0;
     private lastViewH = 0;
+    private lastStageX = -1;
+    private lastStageY = -1;
+    private lastFullW = 0;
+    private lastFullH = 0;
     private time = 0;
 
     // 3D 微震状态
@@ -140,8 +144,8 @@ export class Xiaoman3DCamera implements WorldProjection {
             this.shakeTrauma = Math.max(0, this.shakeTrauma - safeDt * 2.6);
         }
 
-        this.fullW = View.size.width;
-        this.fullH = View.size.height;
+        this.fullW = vp.fullW > 0 ? vp.fullW : View.size.width;
+        this.fullH = vp.fullH > 0 ? vp.fullH : View.size.height;
         this.stageX = vp.stageX;
         this.stageY = vp.stageY;
         this.focal = this.fullH / (2 * Math.tan(View.fieldOfView * Math.PI / 360));
@@ -152,7 +156,7 @@ export class Xiaoman3DCamera implements WorldProjection {
             : 1.0;
         const viewScale = this.fullH / Math.max(1, h);
 
-        // 1. 计算房间默认跟随基线 (desEye, desTarget)
+        // 1. 计算房间默认跟随基线 (desEye, desTarget)（统一在标准 16:9 距离空间编排，随后沿视线向量等比缩放）
         const roomKey = p.room.key;
         const ox = p.ox / 100;
         const px = p.player.x / 100;
@@ -177,7 +181,7 @@ export class Xiaoman3DCamera implements WorldProjection {
             riseRatio = lerp(0.27, 0.17, burrowZone);
             baseTargetY = lerp(0.82, 0.66, burrowZone);
         }
-        const baseDistScaled = (baseDist / (Math.max(0.5, cam.zoom) * aspectComp)) * viewScale;
+        const baseDistScaled = baseDist / (Math.max(0.5, cam.zoom) * aspectComp);
         const baseRise = baseDistScaled * riseRatio;
 
         let desTx = cam.x / 100;
@@ -191,7 +195,7 @@ export class Xiaoman3DCamera implements WorldProjection {
         let breathAmp = 0.008;
         this.activeShotName = "follow";
 
-        // 2. 分房 3D 电影运镜编排
+        // 2. 分房 3D 电影运镜编排（纯 16:9 基线坐标，避免单轴乘 viewScale 破坏俯仰与 3/4 过肩角度）
         if (roomKey === "outside") {
             // 城外红布记忆温柔偏镜（非阻塞，玩家仍可自由拉车）+ 落窝铁栓回望
             const mem = clamp01(cue.outside.clothMemoryT);
@@ -203,14 +207,14 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTy = lerp(desTy, clothY + 0.16, memW * 0.38);
                 desEx = lerp(desEx, clothX - 0.35, memW * 0.35);
                 desEy = lerp(desEy, clothY + 0.56, memW * 0.35);
-                desEz = lerp(desEz, 2.85 * viewScale, memW * 0.40);
+                desEz = lerp(desEz, 2.85, memW * 0.40);
                 this.activeShotName = "outside-cloth";
             } else if (cue.outside.latchOpenT > 0.01 && cue.outside.latchOpenT < 1.0) {
                 const lw = Math.sin(cue.outside.latchOpenT * Math.PI);
                 desTx = lerp(desTx, ox + 3.20, lw * 0.45);
                 desTy = lerp(desTy, 0.56, lw * 0.35);
                 desEy = lerp(desEy, 1.28, lw * 0.45);
-                desEz = lerp(desEz, 3.65 * viewScale, lw * 0.25);
+                desEz = lerp(desEz, 3.65, lw * 0.25);
                 this.activeShotName = "outside-latch";
             }
         } else if (roomKey === "village") {
@@ -225,7 +229,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = lerp(pz, -0.06, 0.45);
                 desEx = desTx;
                 desEy = 0.62;
-                desEz = 3.15 * viewScale;
+                desEz = 3.15;
                 smoothRate = 4.6;
                 this.activeShotName = "village-undertable";
             } else if (p.hasBottle && p.aimHold > 0) {
@@ -239,7 +243,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 * (1 - smoothstep(p.ox + 1280, p.ox + 1350, p.player.x));
             const bankReveal = smoothstep(p.ox + 1300, p.ox + 1465, p.player.x);
             if (bankReveal > 0.02) {
-                const revealDist = (4.65 / aspectComp) * viewScale;
+                const revealDist = 4.65 / aspectComp;
                 desTx = lerp(desTx, ox + 14.30, bankReveal * 0.72);
                 desTy = lerp(desTy, 1.48, bankReveal * 0.82);
                 desTz = lerp(desTz, -0.95, bankReveal * 0.65);
@@ -252,7 +256,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTx = lerp(desTx, ox + 12.20, creekSpot * 0.45);
                 desTy = lerp(desTy, 0.56, creekSpot * 0.45);
                 desEy = lerp(desEy, 1.62, creekSpot * 0.35);
-                desEz = lerp(desEz, 3.65 * viewScale, creekSpot * 0.38);
+                desEz = lerp(desEz, 3.65, creekSpot * 0.38);
                 smoothRate = 4.0;
                 this.activeShotName = "forest-creek";
             }
@@ -270,7 +274,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = lerp(0, -0.05, nearDoor);
                 desEx = desTx;
                 desEy = lerp(1.42, 1.08, nearDoor);
-                desEz = lerp(3.85, 3.10, nearDoor) * viewScale;
+                desEz = lerp(3.85, 3.10, nearDoor);
                 smoothRate = 4.8;
                 breathAmp = 0;
                 this.activeShotName = "tower-porch";
@@ -281,7 +285,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = -0.02;
                 desEx = doorX - 0.78;
                 desEy = 0.84;
-                desEz = 1.68 * viewScale;
+                desEz = 1.68;
                 smoothRate = 5.4;
                 breathAmp = 0.004;
                 this.activeShotName = "tower-knock-ots";
@@ -294,7 +298,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = lerp(-0.08, -0.14, sweep);
                 desEx = lerp(doorX - 0.72, ox + 5.42, sweep);
                 desEy = lerp(1.04, 1.32, sweep);
-                desEz = lerp(2.15, 3.10, sweep) * viewScale;
+                desEz = lerp(2.15, 3.10, sweep);
                 smoothRate = 3.8;
                 this.activeShotName = "tower-enter";
             } else if (phase === "tower-desk") {
@@ -305,7 +309,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = lerp(-0.06, -0.02, holdF);
                 desEx = lerp(ox + 5.62, ox + 5.76, holdF);
                 desEy = lerp(1.06, 0.96, holdF);
-                desEz = lerp(2.45, 1.78, holdF) * viewScale;
+                desEz = lerp(2.45, 1.78, holdF);
                 smoothRate = 4.2;
                 this.activeShotName = "tower-desk";
             } else if (phase === "tower-given" || phase === "tower-end") {
@@ -318,13 +322,13 @@ export class Xiaoman3DCamera implements WorldProjection {
                 const windowTilt = smoothstep(5.15, 7.25, seq);
 
                 // Phase A: 交物入镜位
-                const ax = ox + 5.76, ay = 0.96, az = 1.78 * viewScale;
+                const ax = ox + 5.76, ay = 0.96, az = 1.78;
                 const atx = ox + 6.02, aty = 0.44, atz = -0.02;
 
                 // Phase B: 俯冲桌面写字英雄机位（正对平铺在 3D ledger 上的高分 Surface3D 宣纸、3D 竹杆毛笔与针套指南针！）
                 const bx = ox + 6.02 + bowlPan * 0.14;
                 const by = 0.88;
-                const bz = 0.46 * viewScale;
+                const bz = 0.46;
                 const btx = ox + 6.02 + bowlPan * 0.08;
                 const bty = 0.34;
                 const btz = -0.03;
@@ -332,7 +336,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 // Phase C: 西窗留灯终镜仰摇机位（同时框住左前景小满、中前景留白宣纸、右前景热粥碗与背景开孔西窗暖灯！）
                 const cx = ox + 5.44;
                 const cy = 0.78;
-                const cz = 1.54 * viewScale;
+                const cz = 1.54;
                 const ctx = ox + 6.30;
                 const cty = 0.78;
                 const ctz = -0.66;
@@ -370,7 +374,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = pz * 0.35;
                 desEx = desTx - 0.25;
                 desEy = 1.56;
-                desEz = (4.05 / aspectComp) * viewScale;
+                desEz = 4.05 / aspectComp;
                 smoothRate = 3.4;
                 this.activeShotName = "gate-walk";
             } else {
@@ -381,8 +385,8 @@ export class Xiaoman3DCamera implements WorldProjection {
                 const reunionLift = clamp01(cue.gate.reunionPixelReturn);
 
                 // 0s 扁平远距机位 -> 24s 立体斜向 3D 风台机位
-                const flatDist = (6.80 / aspectComp) * viewScale;
-                const deepDist = (3.85 / aspectComp) * viewScale;
+                const flatDist = 6.80 / aspectComp;
+                const deepDist = 3.85 / aspectComp;
 
                 desTx = lerp(doorX + 0.52, doorX + 1.08, reveal) - earPush * 0.42 - reunionLift * 0.35;
                 desTy = lerp(0.76, 0.72, reveal) - earPush * 0.14 + reunionLift * 0.22;
@@ -398,20 +402,67 @@ export class Xiaoman3DCamera implements WorldProjection {
             }
         }
 
-        // 3. 视口偏心补偿（保障窄屏/安全区居中，且不破坏互逆）
-        const ddx = desTx - desEx;
-        const ddy = desTy - desEy;
-        const ddz = desTz - desEz;
-        const distLen = Math.max(0.1, Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz));
-        const vpOffsetX = (vp.stageX + w / 2 - this.fullW / 2) * distLen / this.focal;
-        const vpOffsetY = (vp.stageY + h / 2 - this.fullH / 2) * distLen / this.focal;
-        desTx -= vpOffsetX;
-        desEx -= vpOffsetX;
-        desTy -= vpOffsetY;
-        desEy -= vpOffsetY;
+        // 3. 沿视线向量等比缩放 + 光学轴精确倾角偏心补偿：
+        //    - 保持俯角/3/4 过肩角与舞台内物理投影高度完全不变（全屏 16:9 时恒等变换）；
+        //    - 通过旋转视线方向而非下压 eyeY 对准偏心舞台，杜绝竖屏相机穿入 3D 地板下方；
+        //    - worldToScreen / screenToWorld 仍基于最终 (finalEye, finalTarget) 正交基，保持 0.000000 px 严格互逆。
+        const dxPx = (vp.stageX + w * 0.5) - this.fullW * 0.5;
+        const dyPx = (vp.stageY + h * 0.5) - this.fullH * 0.5;
+        const uOff = dxPx / Math.max(1, this.focal);
+        const vOff = dyPx / Math.max(1, this.focal);
+        const tiltNorm = Math.sqrt(1 + uOff * uOff + vOff * vOff);
+        const rayScale = viewScale * tiltNorm;
+        const baseEyeY = desEy;
+        if (Math.abs(rayScale - 1) > 0.0001) {
+            desEx = desTx + (desEx - desTx) * rayScale;
+            desEy = desTy + (desEy - desTy) * rayScale;
+            desEz = desTz + (desEz - desTz) * rayScale;
+            // 仰拍低机位（如 forest-tower-reveal）在竖屏拉远时保底留出离地净空，防止钻入地面下方
+            const minEyeY = Math.min(baseEyeY, 0.24);
+            if (desEy < minEyeY) {
+                desEy = minEyeY;
+            }
+        }
 
-        // 4. 切房或视口分辨率切换首帧立即吸附，避免镜头横穿地图或滞后；同房内平滑阻尼过渡
-        const viewChanged = w !== this.lastViewW || h !== this.lastViewH;
+        if (Math.abs(uOff) > 0.00001 || Math.abs(vOff) > 0.00001) {
+            const vx = desTx - desEx;
+            const vy = desTy - desEy;
+            const vz = desTz - desEz;
+            const distLen = Math.max(0.1, Math.sqrt(vx * vx + vy * vy + vz * vz));
+            const f0x = vx / distLen;
+            const f0y = vy / distLen;
+            const f0z = vz / distLen;
+            const hLen = Math.sqrt(f0x * f0x + f0z * f0z);
+            const h0x = hLen < 0.0001 ? 0 : f0x / hLen;
+            const h0z = hLen < 0.0001 ? -1 : f0z / hLen;
+            const r0x = -h0z;
+            const r0z = h0x;
+
+            const vNorm = Math.sqrt(1 + vOff * vOff);
+            const sinP0 = clamp(f0y, -0.98, 0.98);
+            const rhs = clamp((sinP0 * tiltNorm) / vNorm, -0.98, 0.98);
+            const phiP = Math.asin(rhs) - Math.atan(vOff);
+            const cosP = Math.cos(phiP);
+            const sinP = Math.sin(phiP);
+
+            const aCoef = cosP - vOff * sinP;
+            const bCoef = uOff;
+            const abLen = Math.max(0.0001, Math.sqrt(aCoef * aCoef + bCoef * bCoef));
+            const hpx = (aCoef * h0x - bCoef * r0x) / abLen;
+            const hpz = (aCoef * h0z - bCoef * r0z) / abLen;
+
+            desTx = desEx + cosP * hpx * distLen;
+            desTy = desEy + sinP * distLen;
+            desTz = desEz + cosP * hpz * distLen;
+        }
+
+        // 4. 切房或视口几何变化（含舞台尺寸、偏心偏移或全屏尺寸切换）首帧立即吸附，避免滞后或穿墙
+        const viewChanged = w !== this.lastViewW
+            || h !== this.lastViewH
+            || vp.stageX !== this.lastStageX
+            || vp.stageY !== this.lastStageY
+            || this.fullW !== this.lastFullW
+            || this.fullH !== this.lastFullH;
         const roomChanged = !this.initialized || this.lastRoom !== roomKey || viewChanged;
         if (roomChanged) {
             this.eyeX = desEx;
@@ -424,6 +475,10 @@ export class Xiaoman3DCamera implements WorldProjection {
             this.lastRoom = roomKey;
             this.lastViewW = w;
             this.lastViewH = h;
+            this.lastStageX = vp.stageX;
+            this.lastStageY = vp.stageY;
+            this.lastFullW = this.fullW;
+            this.lastFullH = this.fullH;
         } else if (!paused) {
             const alpha = 1 - Math.exp(-smoothRate * safeDt);
             this.eyeX = lerp(this.eyeX, desEx, alpha);

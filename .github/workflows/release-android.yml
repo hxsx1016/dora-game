@@ -289,13 +289,19 @@ jobs:
           echo "$XMLTREE" | grep -E "screenOrientation.*=[[:space:]]*(\(type 0x10\))?(0x0*d|13)[[:space:]]*$"
           python3 - "$XMLTREE" <<'PY'
           import re, sys
-          m = re.search(r"configChanges[^=\n]*=(?:\(type 0x[0-9a-fA-F]+\))?(0x[0-9a-fA-F]+|\d+)", sys.argv[1])
+          tree = sys.argv[1]
+          m = re.search(r"configChanges[^=\n]*=(?:\(type 0x[0-9a-fA-F]+\))?(0x[0-9a-fA-F]+|\d+)", tree)
           assert m, "configChanges not found in AndroidManifest.xml:\n" + "\n".join(
-              l for l in sys.argv[1].splitlines() if "configChanges" in l
+              l for l in tree.splitlines() if "configChanges" in l
           )
           val = int(m.group(1), 0)
           assert (val & 0x1000), f"Missing density (0x1000) in configChanges: {m.group(0)} (0x{val:x})"
           print(f"[Manifest] configChanges=0x{val:x} includes density(0x1000)")
+          assert re.search(r"resizeableActivity[^=\n]*=(?:\(type 0x[0-9a-fA-F]+\))?(?:0xffffffff|true|-1)", tree, re.I), (
+              "Missing android:resizeableActivity=true in AndroidManifest.xml"
+          )
+          assert "android.max_aspect" in tree, "Missing android.max_aspect meta-data in AndroidManifest.xml"
+          print("[Manifest] resizeableActivity=true and android.max_aspect present")
           PY
           "$ZIPALIGN" -c -P 16 -v 4 "$apk" >/dev/null
           "$APKSIGNER" verify --verbose "$apk"

@@ -1,8 +1,8 @@
 diff --git a/Projects/Android/Dora/app/build.gradle b/Projects/Android/Dora/app/build.gradle
-index c0fc813..ba07001 100644
+index a37ca88..c23adea 100644
 --- a/Projects/Android/Dora/app/build.gradle
 +++ b/Projects/Android/Dora/app/build.gradle
-@@ -90,15 +90,16 @@ if (!xmakeExecutable) {
+@@ -91,15 +91,16 @@ if (!xmakeExecutable) {
  if (!xmakeExecutable || !new File(xmakeExecutable.toString()).isFile()) {
  	throw new GradleException('Install xmake or set DORA_XMAKE / -Pdora.xmake to its executable path')
  }
@@ -33,10 +33,19 @@ index f8f93f2..d85af1d 100644
 +    public void requestAppExit();
  }
 diff --git a/Projects/Android/Dora/app/src/main/AndroidManifest.xml b/Projects/Android/Dora/app/src/main/AndroidManifest.xml
-index 0890512..a888a7f 100644
+index 0890512..7eed319 100644
 --- a/Projects/Android/Dora/app/src/main/AndroidManifest.xml
 +++ b/Projects/Android/Dora/app/src/main/AndroidManifest.xml
-@@ -24,7 +24,7 @@
+@@ -18,13 +18,16 @@
+ 		android:label="@string/app_name"
+ 		android:networkSecurityConfig="@xml/network_security_config"
+ 		android:supportsRtl="true"
++		android:resizeableActivity="true"
+ 		android:theme="@style/AppTheme"
+ 		android:usesCleartextTraffic="true">
++		<meta-data android:name="android.max_aspect" android:value="2.6"/>
+ 		<activity android:name=".MainActivity"
++			android:resizeableActivity="true"
  			android:windowSoftInputMode="adjustPan"
  			android:exported="true"
  			android:theme="@style/AppTheme"
@@ -46,7 +55,7 @@ index 0890512..a888a7f 100644
  			<intent-filter>
  				<action android:name="android.intent.action.MAIN"/>
 diff --git a/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java b/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
-index 8fd272f..a7da20a 100644
+index 8fd272f..bdbcd8a 100644
 --- a/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
 +++ b/Projects/Android/Dora/app/src/main/java/org/ippclub/dorassr/MainActivity.java
 @@ -11,7 +11,9 @@ import android.content.ContentValues;
@@ -59,7 +68,130 @@ index 8fd272f..a7da20a 100644
  import android.graphics.Bitmap;
  import android.graphics.Color;
  import android.graphics.Insets;
-@@ -664,6 +666,61 @@ public class MainActivity extends SDLActivity {
+@@ -33,6 +35,7 @@ import android.os.Build;
+ import android.util.Base64;
+ import android.util.Log;
+ import android.util.TypedValue;
++import android.view.DisplayCutout;
+ import android.view.Gravity;
+ import android.view.KeyEvent;
+ import android.view.inputmethod.InputConnection;
+@@ -157,6 +160,7 @@ public class MainActivity extends SDLActivity {
+ 
+ 	private static native void nativeSetPath(String path);
+ 	private static native void nativeSetScreenDensity(float density);
++	private static native void nativeNotifyViewportChanged();
+ 	private static native String nativeGetInstallFile();
+ 	private static native void nativeIDEInputFocus(boolean ideFocused);
+ 	private static native void nativeIDEState(String state, String message);
+@@ -204,6 +208,10 @@ public class MainActivity extends SDLActivity {
+ 	private volatile float safeInsetTop;
+ 	private volatile float safeInsetRight;
+ 	private volatile float safeInsetBottom;
++	private int lastLayoutWidth = 0;
++	private int lastLayoutHeight = 0;
++	private boolean hasAppliedInsets = false;
++	private final Runnable syncViewportRunnable = this::syncWindowViewportAndInsets;
+ 	private static final class WaSupport {
+ 		static final boolean AVAILABLE = load();
+ 
+@@ -433,7 +441,12 @@ public class MainActivity extends SDLActivity {
+ 	}
+ 
+ 	private void configureEdgeToEdgeWindow() {
+-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++			WindowManager.LayoutParams attributes = getWindow().getAttributes();
++			attributes.layoutInDisplayCutoutMode =
++				WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
++			getWindow().setAttributes(attributes);
++		} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+ 			WindowManager.LayoutParams attributes = getWindow().getAttributes();
+ 			attributes.layoutInDisplayCutoutMode =
+ 				WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+@@ -446,23 +459,62 @@ public class MainActivity extends SDLActivity {
+ 		}
+ 		View decorView = getWindow().getDecorView();
+ 		decorView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
++			float nextLeft;
++			float nextTop;
++			float nextRight;
++			float nextBottom;
+ 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+ 				Insets bars = windowInsets.getInsets(
+ 					WindowInsets.Type.systemBars()
+-						| WindowInsets.Type.displayCutout()
+-						| WindowInsets.Type.mandatorySystemGestures());
+-				safeInsetLeft = bars.left;
+-				safeInsetTop = bars.top;
+-				safeInsetRight = bars.right;
+-				safeInsetBottom = bars.bottom;
++						| WindowInsets.Type.displayCutout());
++				Insets gestures = windowInsets.getInsetsIgnoringVisibility(
++					WindowInsets.Type.mandatorySystemGestures());
++				nextLeft = bars.left;
++				nextTop = bars.top;
++				nextRight = bars.right;
++				nextBottom = Math.max(bars.bottom, gestures.bottom);
+ 			} else {
+-				safeInsetLeft = windowInsets.getSystemWindowInsetLeft();
+-				safeInsetTop = windowInsets.getSystemWindowInsetTop();
+-				safeInsetRight = windowInsets.getSystemWindowInsetRight();
+-				safeInsetBottom = windowInsets.getSystemWindowInsetBottom();
++				int left = windowInsets.getSystemWindowInsetLeft();
++				int top = windowInsets.getSystemWindowInsetTop();
++				int right = windowInsets.getSystemWindowInsetRight();
++				int bottom = windowInsets.getSystemWindowInsetBottom();
++				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++					DisplayCutout cutout = windowInsets.getDisplayCutout();
++					if (cutout != null) {
++						left = Math.max(left, cutout.getSafeInsetLeft());
++						top = Math.max(top, cutout.getSafeInsetTop());
++						right = Math.max(right, cutout.getSafeInsetRight());
++						bottom = Math.max(bottom, cutout.getSafeInsetBottom());
++					}
++				}
++				nextLeft = left;
++				nextTop = top;
++				nextRight = right;
++				nextBottom = bottom;
++			}
++			boolean changed = hasAppliedInsets
++				&& (safeInsetLeft != nextLeft || safeInsetTop != nextTop
++					|| safeInsetRight != nextRight || safeInsetBottom != nextBottom);
++			safeInsetLeft = nextLeft;
++			safeInsetTop = nextTop;
++			safeInsetRight = nextRight;
++			safeInsetBottom = nextBottom;
++			hasAppliedInsets = true;
++			if (changed) {
++				MainActivity.nativeNotifyViewportChanged();
+ 			}
+ 			return windowInsets;
+ 		});
++		decorView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
++			int w = right - left;
++			int h = bottom - top;
++			if (w > 0 && h > 0 && (w != lastLayoutWidth || h != lastLayoutHeight)) {
++				lastLayoutWidth = w;
++				lastLayoutHeight = h;
++				uiHandler.removeCallbacks(syncViewportRunnable);
++				uiHandler.postDelayed(syncViewportRunnable, 60L);
++			}
++		});
+ 		decorView.requestApplyInsets();
+ 	}
+ 
+@@ -606,7 +658,7 @@ public class MainActivity extends SDLActivity {
+ 		if (compilerWebView != null) {
+ 			compilerWebView.onResume();
+ 		}
+-		hideSystemUI();
++		syncWindowViewportAndInsets();
+ 	}
+ 
+ 	@Override
+@@ -664,6 +716,80 @@ public class MainActivity extends SDLActivity {
  		return audioManager != null && audioManager.isMusicActive();
  	}
  
@@ -72,14 +204,33 @@ index 8fd272f..a7da20a 100644
 +		});
 +	}
 +
-+	@Override
-+	public void onConfigurationChanged(Configuration newConfig) {
-+		super.onConfigurationChanged(newConfig);
++	private void syncWindowViewportAndInsets() {
++		if (isFinishing() || isDestroyed()) return;
 +		MainActivity.nativeSetScreenDensity(getResources().getDisplayMetrics().density);
 +		View decor = getWindow() != null ? getWindow().getDecorView() : null;
 +		if (decor != null) {
 +			decor.requestApplyInsets();
 +		}
++		if (!isInMultiWindowMode()) {
++			hideSystemUI();
++		}
++		MainActivity.nativeNotifyViewportChanged();
++	}
++
++	@Override
++	public void onConfigurationChanged(Configuration newConfig) {
++		super.onConfigurationChanged(newConfig);
++		syncWindowViewportAndInsets();
++		uiHandler.removeCallbacks(syncViewportRunnable);
++		uiHandler.postDelayed(syncViewportRunnable, 80L);
++	}
++
++	@Override
++	public void onMultiWindowModeChanged(boolean isInMultiWindowMode, Configuration newConfig) {
++		super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
++		syncWindowViewportAndInsets();
++		uiHandler.removeCallbacks(syncViewportRunnable);
++		uiHandler.postDelayed(syncViewportRunnable, 80L);
 +	}
 +
 +	@Override
@@ -283,6 +434,18 @@ index 788bc2a..e52feee 100644
          } else {
              switch(action) {
                  case MotionEvent.ACTION_MOVE:
+diff --git a/Projects/Android/Dora/app/src/main/res/values/styles.xml b/Projects/Android/Dora/app/src/main/res/values/styles.xml
+index 0d55bd7..b1ed595 100644
+--- a/Projects/Android/Dora/app/src/main/res/values/styles.xml
++++ b/Projects/Android/Dora/app/src/main/res/values/styles.xml
+@@ -19,6 +19,7 @@
+         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+         <item name="android:navigationBarColor">@android:color/black</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+     </style>
+ 
+     <style name="DoraAlertDialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
 diff --git a/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c b/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c
 index 19a7004..2235996 100644
 --- a/Source/3rdParty/SDL2/src/video/android/SDL_androidmouse.c
@@ -371,10 +534,37 @@ index 19a7004..2235996 100644
  
      case ACTION_SCROLL:
 diff --git a/Source/Basic/Application.cpp b/Source/Basic/Application.cpp
-index 211e28c..9cfd8f0 100644
+index 211e28c..b6a9429 100644
 --- a/Source/Basic/Application.cpp
 +++ b/Source/Basic/Application.cpp
-@@ -1287,6 +1287,9 @@ int Application::run(MainFunc mainFunc) {
+@@ -223,7 +223,25 @@ JNIEXPORT void JNICALL Java_org_ippclub_dorassr_MainActivity_nativeIDEInputFocus
+ }
+ 
+ JNIEXPORT void JNICALL Java_org_ippclub_dorassr_MainActivity_nativeSetScreenDensity(JNIEnv* env, jclass cls, jfloat screenDensity) {
+-	g_androidScreenDensity = s_cast<float>(screenDensity);
++	const float nextDensity = std::max(s_cast<float>(screenDensity), 1.0f);
++	const float diff = g_androidScreenDensity - nextDensity;
++	const bool changed = g_androidScreenDensity > 0.0f && (diff > 0.001f || diff < -0.001f);
++	g_androidScreenDensity = nextDensity;
++	if (changed && Dora::Singleton<Dora::Application>::isInitialized() && SDL_WasInit(SDL_INIT_EVENTS)) {
++		SDL_Event event{};
++		event.type = SDL_WINDOWEVENT;
++		event.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
++		SDL_PushEvent(&event);
++	}
++}
++
++JNIEXPORT void JNICALL Java_org_ippclub_dorassr_MainActivity_nativeNotifyViewportChanged(JNIEnv* env, jclass cls) {
++	if (Dora::Singleton<Dora::Application>::isInitialized() && SDL_WasInit(SDL_INIT_EVENTS)) {
++		SDL_Event event{};
++		event.type = SDL_WINDOWEVENT;
++		event.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
++		SDL_PushEvent(&event);
++	}
+ }
+ }
+ static std::string g_androidInstallFile;
+@@ -1287,6 +1305,9 @@ int Application::run(MainFunc mainFunc) {
  	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
  	SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
  	SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
@@ -384,7 +574,27 @@ index 211e28c..9cfd8f0 100644
  	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
  
  	uint32_t windowFlags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_RESIZABLE;
-@@ -1708,6 +1711,26 @@ void Application::shutdown() {
+@@ -1486,6 +1507,7 @@ int Application::run(MainFunc mainFunc) {
+ 						pd.nwh = wmi.info.android.window;
+ 						bgfx::setPlatformData(pd);
+ 					}
++					updateWindowSize();
+ 					break;
+ 				}
+ #endif // BX_PLATFORM_ANDROID
+@@ -1632,8 +1654,9 @@ void Application::updateWindowSize() {
+ 	_visualWidth = MulDiv(_winWidth, DEFAULT_WIN_DPI, s_cast<int>(hdpi));
+ 	_visualHeight = MulDiv(_winHeight, DEFAULT_WIN_DPI, s_cast<int>(vdpi));
+ #elif BX_PLATFORM_ANDROID
+-	_visualWidth = s_cast<int>(_winWidth / g_androidScreenDensity);
+-	_visualHeight = s_cast<int>(_winHeight / g_androidScreenDensity);
++	const float density = std::max(g_androidScreenDensity, 1.0f);
++	_visualWidth = std::max(1, s_cast<int>(_winWidth / density));
++	_visualHeight = std::max(1, s_cast<int>(_winHeight / density));
+ #else
+ 	_visualWidth = _winWidth;
+ 	_visualHeight = _winHeight;
+@@ -1708,6 +1731,26 @@ void Application::shutdown() {
  		case "Linux"_hash:
  			_renderEvent.post("Quit"_slice);
  			break;

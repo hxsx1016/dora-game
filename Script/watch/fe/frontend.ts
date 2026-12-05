@@ -450,12 +450,9 @@ export class WatchFrontend {
         this.drawStageMatte(vp);
     }
 
-    /** 横屏标准 16:9 画幅下的宋明暗墨遮幅（位于主舞台与 3D 之上、触控层之下，零每帧重绘开销）。 */
+    /** 标准 16:9 与竖屏舞台的宋明暗墨遮幅（位于主舞台与 3D 之上、触控层之下，彻底封堵 3D 与超宽背景溢出）。 */
     private drawStageMatte(vp: StageViewport): void {
         this.stageMatte.clear();
-        if (vp.isPortrait) {
-            return;
-        }
         const sx = vp.stageX;
         const sy = vp.stageY;
         const sw = vp.stageW;
@@ -479,13 +476,15 @@ export class WatchFrontend {
         if (topY < vp.fullH) {
             this.stageMatte.drawRect(Rect(sx, topY, sw, vp.fullH - topY), ink);
         }
-        if (sx > 0 || rightX < vp.fullW) {
-            this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(sx, topY), 1.0, line);
-            this.stageMatte.drawSegment(Vec2(rightX, sy), Vec2(rightX, topY), 1.0, line);
-        }
-        if (sy > 0 || topY < vp.fullH) {
-            this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(rightX, sy), 1.0, line);
-            this.stageMatte.drawSegment(Vec2(sx, topY), Vec2(rightX, topY), 1.0, line);
+        if (!vp.isPortrait) {
+            if (sx > 0 || rightX < vp.fullW) {
+                this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(sx, topY), 1.0, line);
+                this.stageMatte.drawSegment(Vec2(rightX, sy), Vec2(rightX, topY), 1.0, line);
+            }
+            if (sy > 0 || topY < vp.fullH) {
+                this.stageMatte.drawSegment(Vec2(sx, sy), Vec2(rightX, sy), 1.0, line);
+                this.stageMatte.drawSegment(Vec2(sx, topY), Vec2(rightX, topY), 1.0, line);
+            }
         }
     }
 
@@ -998,6 +997,7 @@ export class WatchFrontend {
             const guideState = resolveObjectiveGuide(p, view.assistHintsEnabled);
             const touchOverlayVisible = input.shouldShowTouchControls() && !this.stageVp.isPortrait;
             if (!cutsceneHandled && !roguelikeModal) {
+                const touchPauseAvoidUi = touchOverlayVisible ? input.getTouchPauseAvoidUi() : 0;
                 const useHudPtr = input.uiInside || input.uiPressed || input.uiHeld;
                 const hudPtrInside = useHudPtr ? input.uiInside : input.inside;
                 const hudPtr = Vec2((useHudPtr ? input.uiX : input.mx) / uiScale, (useHudPtr ? input.uiY : input.my) / uiScale);
@@ -1021,6 +1021,7 @@ export class WatchFrontend {
                     touchOverlayVisible,
                     hudPtr,
                     hudPtrInside,
+                    touchPauseAvoidUi,
                 );
                 if (view.assistHintsEnabled
                     && !view.reloadSession.active

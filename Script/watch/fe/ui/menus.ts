@@ -2585,23 +2585,27 @@ export class MenuRenderer {
         uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 206));
 
         const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
-        const topHeadY = h - 56 - frame.safe.top * 0.35;
+        const topHeadY = h - 52 - frame.safe.top * 0.35;
+        const topLineY = topHeadY - 28;
         texts.put("banner", target.settingsHeaderTitle(), marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.96, 0.10);
         const curSummary = target.settingsHeaderSummary(input.inputMode, s);
         texts.put("xs", curSummary, marginX + 224, topHeadY - 4, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.88, 0.08);
-        drawHairline(uiInkDraw, uiArt, "set_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
+        drawHairline(uiInkDraw, uiArt, "set_top_line", w * 0.5, topLineY, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
         const panelW = Math.min(760, w - marginX * 2);
         const panelX = (w - panelW) * 0.5;
         const touchRows = frame.mode === "touch";
         const baseRowH = touchRows ? 38 : 34;
         const defaultStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
-        const firstY = topHeadY - (rows.length <= 12 ? 76 : (rows.length >= 15 ? 58 : 64));
-        const footerClearY = 40 + frame.safe.bottom * 0.45 + (rows.length >= 15 ? 30 : 36);
-        const rowStep = rows.length > 1
-            ? Math.min(defaultStep, Math.floor(Math.max(120, firstY - footerClearY) / (rows.length - 1)))
+        // 第 0 行顶边严格锚定在标题分割线之下 12 单位，杜绝 14–16 行时首行压线；底行严格避开底部提示条
+        const topListY = topLineY - 12;
+        const footerClearY = 42 + frame.safe.bottom * 0.45 + 22;
+        const availListH = Math.max(140, topListY - footerClearY);
+        const rowStep = rows.length > 0
+            ? Math.min(defaultStep, Math.floor(availListH / rows.length))
             : defaultStep;
-        const rowH = rows.length <= 12 ? baseRowH : Math.min(baseRowH, Math.max(26, rowStep - 4));
+        const rowH = Math.min(baseRowH, Math.max(25, rowStep - 4));
+        const firstY = topListY - rowH;
 
         const boxes: Rect.Type[] = [];
         let i = 0;
@@ -2683,7 +2687,10 @@ export class MenuRenderer {
                 0.08,
             );
 
-            const val = target.settingsValueText(row.id, s, input.inputMode);
+            const rawVal = target.settingsValueText(row.id, s, input.inputMode);
+            const val = row.id === "aspectMode" && input.getStageViewport().isPortrait
+                ? (rawVal + "（横屏生效）")
+                : rawVal;
             if (val !== "") {
                 const hoverDec = hoverRow === i && frame.pointer.x >= decMinX && frame.pointer.x < incMinX;
                 const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;

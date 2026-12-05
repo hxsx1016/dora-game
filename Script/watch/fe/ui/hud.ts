@@ -103,6 +103,7 @@ export class HudRenderer {
         touchOverlayVisible: boolean = false,
         pointerUi?: Vec2.Type,
         pointerInside: boolean = false,
+        touchPauseAvoidUi?: number,
     ): void {
         const w = cam.viewW / uiScale;
         const h = cam.viewH / uiScale;
@@ -118,7 +119,10 @@ export class HudRenderer {
                 this.drawSoldierStatus(uiDraw, uiInkDraw, uiArt, texts, p, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
             }
 
-            this.drawChapterBadge(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside);
+            const effectivePauseAvoid = touchOverlayVisible
+                ? (touchPauseAvoidUi !== undefined ? touchPauseAvoidUi : 208)
+                : 0;
+            this.drawChapterBadge(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside, effectivePauseAvoid);
             this.drawContextualObjective(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
 
             if (assistHintsEnabled) {
@@ -416,9 +420,10 @@ export class HudRenderer {
         touchOverlayVisible: boolean,
         pointerUi?: Vec2.Type,
         pointerInside: boolean = false,
+        pauseAvoidUi: number = 0,
     ): void {
         const theme = themeOf(p.room.key);
-        const rx = w - 32 - safe.right - (touchOverlayVisible ? 208 : 0);
+        const rx = w - 32 - safe.right - pauseAvoidUi;
         const cy = h - 44 - safe.top;
         const pauseTip = inputMode === "gamepad" ? "START 暂歇" : "Esc / 点击 暂歇";
         const box = this.getChapterPauseRect(w, h, safe, touchOverlayVisible);
