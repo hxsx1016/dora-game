@@ -25,6 +25,7 @@ import { AssetSlotHost } from "Script/watch/fe/assets";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
 import { drawCinematicDialoguePanel } from "Script/watch/fe/ui/narrative";
+import { wrapBlock } from "Script/watch/fe/ui/text_layout";
 import { getActiveTarget } from "Script/watch/target";
 import type { WatchFrontend } from "Script/watch/fe/frontend";
 import {
@@ -988,12 +989,16 @@ export class CuffShotsPlugin implements FeRenderPlugin {
                 anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.98 * noteAlpha, layer: 7,
             });
 
-            // 右侧：焦墨清晰托孤原词
+            // 右侧：焦墨清晰托孤原词（按卡片内宽折行，避免 15 字单行冲出卡外）
             const tx = lx + 86;
+            const note = wrapBlock(NEEDLE_NOTE_LINES[0], cardW - 86 - 18 - 6, 18, 0.8);
             ctx.texts.put("xs", "红布袋 · 宁村所铜腰牌与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
             uiInkDraw.drawSegment(Vec2(tx, cardCy + 20), Vec2(lx + cardW - 18, cardCy + 20), 0.75, toColor(PALETTE.rouge, Math.round(92 * noteAlpha)));
-            ctx.texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cardCy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
-            ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 32, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
+            let ni = 0;
+            for (ni = 0; ni < note.lines.length; ni += 1) {
+                ctx.texts.put("sm", note.lines[ni], tx, cardCy + 4 - ni * 24, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
+            }
+            ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 46, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
         }
 
         // 左右柔暗边缘过渡，让双袖自然融于画边阴影

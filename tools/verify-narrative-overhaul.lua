@@ -160,7 +160,7 @@ do
 	end
 	check("2.4 P03 递物实机展示宣纸手书「宁村所周氏女小满，托北塔收留。」",
 		p.phase == "prologue-give"
-		and hasVisibleSubstr(fe, "宁村所周氏女小满，托北塔收留。")
+		and hasVisibleSubstr(fe, "宁村所周氏女小满，") and hasVisibleSubstr(fe, "托北塔收留。")
 		and hasVisibleSubstr(fe, "红布袋"),
 		"vis=" .. table.concat(visibleTexts(fe), " | "))
 
@@ -176,7 +176,7 @@ do
 		and dlgFollow.id == "D02"
 		and dbgFollow.renderMode == "bark"
 		and dbgFollow.notePeekT > 1.5
-		and hasVisibleSubstr(fe, "宁村所周氏女小满，托北塔收留。"),
+		and hasVisibleSubstr(fe, "宁村所周氏女小满，") and hasVisibleSubstr(fe, "托北塔收留。"),
 		string.format("id=%s mode=%s peek=%.2f bub=(%.0f,%.0f)", dlgFollow.id, dbgFollow.renderMode, dbgFollow.notePeekT, dbgFollow.bubbleX, dbgFollow.bubbleY))
 
 	-- 跨房防吞句保护：正在播 D02 时正常走入 S1，残句保留并在新房节拍触发时立即礼让
@@ -308,6 +308,102 @@ do
 		and dbgV.bubbleX > 40 and dbgV.bubbleX < 1240
 		and dbgV.bubbleY > 80 and dbgV.bubbleY < 660,
 		string.format("id=%s mode=%s bub=(%.0f,%.0f)", fe.narrative:getActiveDialogue().id, dbgV.renderMode, dbgV.bubbleX, dbgV.bubbleY))
+
+	root:cleanup()
+end
+
+-- ---------------------------------------------------------------- 5. 对白折行 / 面板边界回归（长句不再出框）
+do
+	local textlayout = require("Script.watch.fe.ui.text_layout")
+	local narrativeMod = require("Script.watch.fe.ui.narrative")
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	fe.screen = "play"
+
+	-- 5.1 纯布局：全部台词在 1224/1100/960 三档宽度下均不越框、无避头尾违例
+	local total, overflow, viol = 0, 0, 0
+	for _, line in pairs(dlgmod.SCRIPT_DIALOGUES) do
+		if (line.tier or "bark") == "cinematic" then
+			for _, maxW in ipairs({ 1224, 1100, 960 }) do
+				total = total + 1
+				local L = textlayout.layoutCinematicDialogue({ text = line.text, who = line.who, hasSub = false, cx = 640, cy = 54, maxW = maxW })
+				local inner = L.panelW - textlayout.PANEL_RESERVED_LEFT - textlayout.PANEL_RIGHT_PAD
+				for i = 1, #L.lineWidths do
+					if L.lineWidths[i] > inner + 0.5 then overflow = overflow + 1 end
+				end
+				viol = viol + textlayout.lineBreakViolations(L.lines)
+			end
+		end
+	end
+	check("5.1 全部 cinematic 台词折行后不越框且无避头尾违例", overflow == 0 and viol == 0,
+		string.format("checked=%d overflow=%d violations=%d", total, overflow, viol))
+
+	-- 5.2 长句实际渲染：PB05（72 字）被折成 2 行，Label 实测宽度与屏幕右缘都在面板内
+	local pb05 = dlgmod.dialogueById("PB05")
+	local subText = "按 E / 空格 / 左键 继续  (5/6)"
+	local L5 = textlayout.layoutCinematicDialogue({ text = pb05.text, who = "周戍", subText = subText, hasSub = true, cx = 640, cy = 62, maxW = 1224 })
+	fe.texts:beginFrame()
+	narrativeMod.drawCinematicDialoguePanel(fe.uiDraw, fe.uiInkDraw, fe.uiGlow, fe.uiArt, fe.texts, {
+		speaker = "zhoushu", who = "周戍", text = pb05.text,
+		subText = subText, subAlpha = 1,
+		alpha = 1, elapsed = 1, cx = 640, cy = 62, maxW = 1224,
+		slotPrefix = "verify_long_dlg", pulsePhase = 0,
+	})
+	fe.texts:endFrame()
+	local bodyFound, maxRight, bad = 0, 0, 0
+	local innerRight = 640 + L5.panelW * 0.5 - textlayout.PANEL_RIGHT_PAD
+	local detail = {}
+	-- Dora Label 的 width 会把文本末尾的 '\0' 也占一个字形位（多算 字号+字距），
+	-- 这里减去该占位，得到真正的可见墨迹右缘。
+	local phantom = L5.font.fontSize + L5.font.spacing
+	for _, bucket in ipairs({ "md", "sm", "xs" }) do
+		local list = fe.texts.pools[bucket]
+		if list ~= nil then
+			for _, lb in ipairs(list) do
+				if lb.visible and lb.text ~= nil and lb.text ~= "" then
+					local anchorX = 0
+					if lb.anchor ~= nil then anchorX = lb.anchor.x end
+					local visibleWidth = lb.width - phantom
+					if visibleWidth < 0 then visibleWidth = lb.width end
+					local right = lb.position.x + (1 - anchorX) * visibleWidth
+					if right > maxRight then maxRight = right end
+					if right > 1278 then bad = bad + 1 end
+					for i = 1, #L5.lines do
+						if lb.text == L5.lines[i] then
+							bodyFound = bodyFound + 1
+							if right > innerRight + 3 then bad = bad + 1 end
+							detail[#detail + 1] = string.format("%s#%d w=%.1f vis=%.1f x=%.1f", bucket, #lb.text, lb.width, visibleWidth, lb.position.x)
+						end
+					end
+				end
+			end
+		end
+	end
+	check("5.2 PB05 折成 2 行且实际渲染不越面板/屏幕",
+		#L5.lines == 2 and bodyFound == #L5.lines and bad == 0,
+		string.format("lines=%d bodyFound=%d maxRight=%.1f innerRight=%.1f | %s", #L5.lines, bodyFound, maxRight, innerRight, table.concat(detail, " ; ")))
+
+	-- 5.3 单行短句的像素回归：正文仍落在 cy-11、名牌仍在 cy+17
+	fe.texts:beginFrame()
+	narrativeMod.drawCinematicDialoguePanel(fe.uiDraw, fe.uiInkDraw, fe.uiGlow, fe.uiArt, fe.texts, {
+		speaker = "zhoushu", who = "周戍", text = "我们走吧。",
+		alpha = 1, elapsed = 1, cx = 640, cy = 54, maxW = 1224,
+		slotPrefix = "verify_short_dlg", pulsePhase = 0,
+	})
+	fe.texts:endFrame()
+	local bodyY, nameY = nil, nil
+	for _, bucket in ipairs({ "md", "sm", "xs" }) do
+		local list = fe.texts.pools[bucket]
+		if list ~= nil then
+			for _, lb in ipairs(list) do
+				if lb.visible and lb.text == "我们走吧。" then bodyY = lb.position.y end
+				if lb.visible and lb.text == "周戍" then nameY = lb.position.y end
+			end
+		end
+	end
+	check("5.3 单行短句像素几何与旧版一致",
+		bodyY ~= nil and nameY ~= nil and math.abs(bodyY - 43) <= 0.5 and math.abs(nameY - 71) <= 0.5,
+		string.format("bodyY=%s nameY=%s", tostring(bodyY), tostring(nameY)))
 
 	root:cleanup()
 end
