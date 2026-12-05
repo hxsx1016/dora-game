@@ -130,6 +130,7 @@ export class WatchFrontend {
         });
 
         this.audio.attachHost(this.layerRoot);
+        this.audio.prewarmUiAudio();
         this.menus.onUiSound = (kind: UiSoundKind) => {
             this.playMenuUiSound(kind);
         };
@@ -669,7 +670,7 @@ export class WatchFrontend {
         this.xiaoman3d.hide();
         this.atmosphereGrade.clearPostEffect();
         this.cam.projection = undefined;
-        this.soundscape.updateMenu(this.screen, this.audio);
+        this.soundscape.updateMenu(this.screen, this.audio, this.menus.epilogueEnding);
         this.setVisible(true);
         this.clearAll();
         const uiScale = this.resizeInterface(w, h);

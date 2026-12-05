@@ -16,6 +16,7 @@ local testStorage <close> = require("tools.test-storage")("audio")
 local Dora = require("Dora")
 local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
+local tutmod = require("Script.watch.tutorial_stage")
 local play = require("Script.watch.play")
 local runmod = require("Script.watch.run")
 local Input = require("Script.watch.input").Input
@@ -95,12 +96,14 @@ print("==== 《向西守望》全量音频系统验收开始 ====")
 -- ---------------------------------------------------------------- 1. 全量新增 OGG/WAV 存在且可加载
 do
 	local bgms = {
-		"splash_brand.ogg", "title_westward_watch.ogg", "prologue_ember_night.ogg",
+		"splash_brand.ogg", "title_westward_watch.ogg", "tutorial_drill.ogg",
+		"prologue_raid_alarm.ogg", "prologue_ember_night.ogg",
 		"street_alley_tension.ogg", "checkpoint_granary.ogg", "gate_siege_45s.ogg",
-		"gate_count_drone.ogg", "reunion_hand_in_hand.ogg", "escort_combat.ogg",
-		"escort_craft_bench.ogg", "child_lone_journey.ogg", "forest_stalk_and_creek.ogg",
+		"gate_farewell_cuff.ogg", "gate_count_drone.ogg", "reunion_hand_in_hand.ogg",
+		"escort_combat.ogg", "escort_craft_bench.ogg", "escort_defeat.ogg",
+		"child_lone_journey.ogg", "forest_stalk_and_creek.ogg",
 		"creek_dawn_reflection.ogg", "ending_f03_lamp.ogg", "ending_m03_reunion.ogg",
-		"museum_dawn_peace.ogg",
+		"museum_dawn_peace.ogg", "layer_combat_pulse.ogg", "layer_stealth_chase.ogg",
 	}
 	local ambs = {
 		"title_coastal_night_loop.ogg", "street_fire_ember_loop.ogg",
@@ -123,7 +126,7 @@ do
 			if ok and src ~= nil then ambOk = ambOk + 1 end
 		end
 	end
-	check("1.1 16首原创BGM(.ogg)存在且SoLoud可加载", bgmOk == 16, "ok=" .. bgmOk .. "/16")
+	check("1.1 22条原创BGM与动态层(.ogg)存在且SoLoud可加载", bgmOk == 22, "ok=" .. bgmOk .. "/22")
 	check("1.2 8条新增环境(.ogg)存在且SoLoud可加载", ambOk == 8, "ok=" .. ambOk .. "/8")
 
 	local uiFiles = {
@@ -136,6 +139,28 @@ do
 		if Dora.Content:exist("assets/audio/ui/" .. f) then uiOk = uiOk + 1 end
 	end
 	check("1.3 11条宋明水墨UI音效全部就绪", uiOk == 11, "ok=" .. uiOk .. "/11")
+
+	local extraAssets = {
+		"voice_cue/zhoushu_1.wav", "voice_cue/xiaoman_1.wav", "voice_cue/xiaoman_urgent_1.wav",
+		"voice_cue/raider_1.wav", "voice_cue/scavenger_1.wav", "voice_cue/guard_1.wav",
+		"voice_cue/father_1.wav", "voice_cue/mother_1.wav", "voice_cue/narrator_1.wav",
+		"npc/raider_spot_1.wav", "npc/raider_down_1.wav", "npc/zhoushu_hurt.wav",
+		"npc/xiaoman_calm_sigh.wav", "npc/scavenger_alert.wav", "npc/scavenger_search.wav",
+		"npc/scavenger_shout.wav", "npc/mother_brace.wav", "npc/guard_step.wav",
+		"npc/tower_pour_bowl.wav", "npc/tower_window_open.wav",
+		"discover/opt_pinwheel.wav", "discover/opt_shadowdisc.wav", "discover/opt_shell_chime.wav",
+		"discover/opt_needlebox.wav", "discover/opt_hollow_leaves.wav", "discover/opt_lantern_steady.wav",
+		"child/dog_sniff_loop.wav", "combat/bullet_whiz_1.wav", "combat/bullet_whiz_2.wav",
+	}
+	local exOk = 0
+	for _, f in ipairs(extraAssets) do
+		local p = "assets/audio/" .. f
+		if Dora.Content:exist(p) then
+			local ok, src = pcall(function() return Dora.AudioSource(p, false) end)
+			if ok and src ~= nil then exOk = exOk + 1 end
+		end
+	end
+	check("1.4 角色气口/NPC生态/6发现/补强音效全部SoLoud可加载", exOk == #extraAssets, "ok=" .. exOk .. "/" .. #extraAssets)
 end
 
 -- ---------------------------------------------------------------- 2. BGM 状态机与相邻房间无缝续播
@@ -396,6 +421,112 @@ do
 	fe:renderMenu(DT, inp, 1280, 720)
 	check("5.3 退回标题 activeLoops 清零且未暂停",
 		next(fe.audio.activeLoops) == nil and not fe.audio:isPaused(), "")
+end
+
+-- ---------------------------------------------------------------- 6. v2 专业音频机制（7总线/不断音/100%覆盖/动态叠加层/角色声纹）
+do
+	-- 6.1 标题页按按键（hover/confirm/start）与 stopRoomTransient 绝不中断 BGM 与 UI 音效！
+	fe.screen = "title"
+	fe:renderMenu(DT, inp, 1280, 720)
+	fe.audio:playUi("ui:v2_hover", "assets/audio/ui/menu_hover.wav", 0.5, 0)
+	fe.audio:playUi("ui:v2_start", "assets/audio/ui/game_start.wav", 0.85, 0)
+	local bgmAliveBefore = fe.audio:isBgmPlaying()
+	fe.audio:stopRoomTransient()
+	local bgmAliveAfter = fe.audio:isBgmPlaying()
+	local uiStillLive = fe.audio:getActiveUiSourceCount() >= 1
+	check("6.1 标题按键与切房 stopRoomTransient 绝不中断 BGM 与 UI",
+		bgmAliveBefore and bgmAliveAfter and uiStillLive,
+		string.format("bgm=%s->%s uiActive=%d", tostring(bgmAliveBefore), tostring(bgmAliveAfter), fe.audio:getActiveUiSourceCount()))
+
+	-- 6.2 菜单二级页（history/epilogue）与护送战败（p.escortFailed）全覆盖音乐
+	fe.screen = "history"
+	fe:renderMenu(DT, inp, 1280, 720)
+	local histId = fe.audio:getCurrentBgmId()
+	fe.screen = "epilogue"
+	fe.menus.epilogueEnding = "reunion"
+	fe:renderMenu(DT, inp, 1280, 720)
+	local epiM = fe.audio:getCurrentBgmId()
+	fe.menus.epilogueEnding = "lamp"
+	fe:renderMenu(DT, inp, 1280, 720)
+	local epiF = fe.audio:getCurrentBgmId()
+	fe.screen = "play"
+	local pDefeat = new(play.Play, rooms.ESCORT1_ROOM)
+	pDefeat.escortFailed = true
+	fe:bindPlay(pDefeat, 1280, 720)
+	fe:renderPlay(DT, pDefeat, inp, 1280, 720)
+	local defeatId = fe.audio:getCurrentBgmId()
+	check("6.2 历史/战败/双尾声页面100%音乐覆盖",
+		histId == "museum" and defeatId == "escort_defeat" and epiM == "ending_m03" and epiF == "ending_f03",
+		string.format("hist=%s defeat=%s epiM=%s epiF=%s", histId, defeatId, epiM, epiF))
+
+	-- 6.3 教学房、序章夜袭 P01-P02、城门送别全覆盖音乐
+	fe.screen = "play"
+	local pTut = new(play.Play, tutmod.TUTORIAL_ROOM)
+	fe:bindPlay(pTut, 1280, 720)
+	fe:renderPlay(DT, pTut, inp, 1280, 720)
+	local tutId = fe.audio:getCurrentBgmId()
+
+	local pProWake = new(play.Play, rooms.PROLOGUE_ROOM)
+	pProWake.phase = "prologue-wake"
+	fe:bindPlay(pProWake, 1280, 720)
+	fe:renderPlay(DT, pProWake, inp, 1280, 720)
+	local wakeId = fe.audio:getCurrentBgmId()
+
+	local pGateSend = new(play.Play, rooms.GATE_ROOM)
+	pGateSend.phase = "gate-send"
+	fe:bindPlay(pGateSend, 1280, 720)
+	fe:renderPlay(DT, pGateSend, inp, 1280, 720)
+	local sendId = fe.audio:getCurrentBgmId()
+	check("6.3 教学/序章夜袭/城门送别100%专属配乐覆盖",
+		tutId == "tutorial" and wakeId == "prologue_alarm" and sendId == "gate_farewell",
+		string.format("tut=%s wake=%s send=%s", tutId, wakeId, sendId))
+
+	-- 6.4 局内暂停（setPaused）保持 BGM 暖柔低通续播不断音
+	pTut.paused = true
+	fe:renderPlay(DT, pTut, inp, 1280, 720)
+	local pausedBgmAlive = fe.audio:isPaused() and fe.audio:isBgmPlaying()
+	pTut.paused = false
+	fe:renderPlay(DT, pTut, inp, 1280, 720)
+	check("6.4 局内暂停仅对BGM压暗柔化不断音", pausedBgmAlive, "paused=" .. tostring(pausedBgmAlive))
+
+	-- 6.5 动态战斗叠加层（combat_pulse）与动态潜行追逐叠加层（stealth_chase）
+	local pStreet = new(play.Play, findRoom("s1-crossroad"))
+	fe:bindPlay(pStreet, 1280, 720)
+	if pStreet.enemies and pStreet.enemies[1] then
+		pStreet.enemies[1].alive = true
+		pStreet.enemies[1].warnT = 0.6
+	end
+	fe:renderPlay(DT, pStreet, inp, 1280, 720)
+	local combatLayer = fe.audio:getActiveBgmLayerId()
+
+	local pForChase = new(play.Play, rooms.FOREST_ROOM)
+	fe:bindPlay(pForChase, 1280, 720)
+	pForChase.player.x = pForChase.ox + 320
+	pForChase.dogState = "chase"
+	fe:renderPlay(DT, pForChase, inp, 1280, 720)
+	local stealthLayer = fe.audio:getActiveBgmLayerId()
+	check("6.5 动态战斗/潜行追逐叠加层按威胁实时激活",
+		combatLayer == "combat_pulse" and stealthLayer == "stealth_chase",
+		string.format("combat=%s stealth=%s", tostring(combatLayer), tostring(stealthLayer)))
+
+	-- 6.6 七类角色声纹气口与可选发现音播放不污染 playLog（两次 0.1s 推进绕过 140ms 同类防连发冷却）
+	fe.audio:update(0.1)
+	fe.audio:update(0.1)
+	local logBeforeNpc = #fe.audio:getPlayLog()
+	local vc1 = fe.audio:playDialogueCue("zhoushu", 320, false)
+	local vc2 = fe.audio:playDialogueCue("xiaoman", 340, true)
+	local vc3 = fe.audio:playDialogueCue("raider", 600, false)
+	local vc4 = fe.audio:playDialogueCue("scavenger", 480, false)
+	local vc5 = fe.audio:playDialogueCue("guard", 500, false)
+	local vc6 = fe.audio:playDialogueCue("", nil, false)
+	local discOk = fe.audio:playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, 0)
+	local npcOk = fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.wav", 0.5, 0)
+	local logAfterNpc = #fe.audio:getPlayLog()
+	check("6.6 角色声纹/可选发现/NPC演出音零污染 playLog",
+		vc1 and vc2 and vc3 and vc4 and vc5 and vc6 and discOk and npcOk and logAfterNpc == logBeforeNpc,
+		string.format("vc=%s/%s/%s/%s/%s/%s disc=%s npc=%s log=%d->%d",
+			tostring(vc1), tostring(vc2), tostring(vc3), tostring(vc4), tostring(vc5), tostring(vc6),
+			tostring(discOk), tostring(npcOk), logBeforeNpc, logAfterNpc))
 end
 
 fe.audio:stopRoomTransient()

@@ -39,21 +39,27 @@ SHORT_ACTION_LOOPS = {
 
 # BGM 循环点（秒，与 Script/watch/fe/bgm.ts BGM_CATALOG 保持单一真源对齐）
 BGM_LOOP_POINTS = {
-    "bgm/title_westward_watch.ogg": 8.0,
+    "bgm/title_westward_watch.ogg": 4.0,
+    "bgm/tutorial_drill.ogg": 0.0,
+    "bgm/prologue_raid_alarm.ogg": 0.0,
     "bgm/prologue_ember_night.ogg": 0.0,
     "bgm/street_alley_tension.ogg": 0.0,
     "bgm/checkpoint_granary.ogg": 0.0,
     "bgm/gate_siege_45s.ogg": 48.0,
+    "bgm/gate_farewell_cuff.ogg": 0.0,
     "bgm/gate_count_drone.ogg": 0.0,
     "bgm/reunion_hand_in_hand.ogg": 0.0,
     "bgm/escort_combat.ogg": 4.0,
     "bgm/escort_craft_bench.ogg": 0.0,
+    "bgm/escort_defeat.ogg": 0.0,
     "bgm/child_lone_journey.ogg": 0.0,
     "bgm/forest_stalk_and_creek.ogg": 0.0,
     "bgm/creek_dawn_reflection.ogg": 0.0,
     "bgm/ending_f03_lamp.ogg": 32.0,
     "bgm/ending_m03_reunion.ogg": 32.0,
     "bgm/museum_dawn_peace.ogg": 6.0,
+    "bgm/layer_combat_pulse.ogg": 0.0,
+    "bgm/layer_stealth_chase.ogg": 0.0,
 }
 
 
@@ -152,6 +158,10 @@ def collect_code_audio_refs() -> set[str]:
             "FOL_ROOT": "assets/audio/foley/",
             "CMB_ROOT": "assets/audio/combat/",
             "UI_ROOT": "assets/audio/ui/",
+            "VOICE_CUE_ROOT": "assets/audio/voice_cue/",
+            "NPC_ROOT": "assets/audio/npc/",
+            "NPC_AUDIO_ROOT": "assets/audio/npc/",
+            "DISCOVER_ROOT": "assets/audio/discover/",
         }
         for const_name, base_dir in prefix_map.items():
             for m in re.finditer(rf'{const_name}\s*\+\s*["\']([A-Za-z0-9_./-]+\.(?:wav|ogg))["\']', text):

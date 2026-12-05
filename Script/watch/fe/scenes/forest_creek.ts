@@ -362,8 +362,17 @@ export class ForestCreekScene {
                         }
                     }
                 }
+                if (p.dogState === "sniff") {
+                    const sniffDist = Math.abs(p.player.x - p.dogX);
+                    const sniffVol = 0.24 + 0.36 * clamp01(1 - sniffDist / 360);
+                    ctx.audio.setSceneAmbience("fe04_dog_sniff", "sfx", CHILD_AUDIO_ROOT + "dog_sniff_loop.wav", sniffVol);
+                } else {
+                    ctx.audio.stopSceneAmbience("fe04_dog_sniff", 0.2);
+                }
                 this.prevDogX = p.dogX;
                 this.prevDogState = p.dogState;
+            } else {
+                ctx.audio.stopSceneAmbience("fe04_dog_sniff", 0.2);
             }
 
             // 3. 更新断裂枯枝木屑
