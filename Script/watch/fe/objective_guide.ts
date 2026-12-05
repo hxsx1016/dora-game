@@ -846,25 +846,33 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         const g = p.room.story?.gate;
         const winchX = g?.winchX ?? (p.ox + 118);
         const doorX = g?.doorX ?? (p.ox + 860);
-        const exitX = g?.exitX ?? (p.ox + 1020);
+        const exitX = g?.exitX ?? (p.ox + 990);
         if (p.phase === "gate-idle") {
+            const partnerReady = p.isGatePartnerReady();
+            const nearWinch = p.isNearGateWinchZone();
+            const atWinch = p.isAtGateWinch();
+            const needReturn = !p.gateNeedConfirm && partnerReady && !atWinch;
+            const urgent = p.gateNeedConfirm || needReturn;
+            const headline = p.gateNeedConfirm
+                ? (nearWinch ? "按 [E] 确认重新开启 45 秒守门" : "回到左侧绞盘处按 [E] 重新开启 45 秒守门")
+                : (needReturn
+                    ? "小满已到门洞 —— 速回左侧绞盘中道（或近处按 [E]）开启守点"
+                    : "守在左侧绞盘，待小满至右侧门洞即开启 45 秒守点");
             return {
                 actorRole: "zhoushu",
                 cue: p.gateNeedConfirm ? "警" : "守",
-                headline: p.gateNeedConfirm
-                    ? "回到左侧绞盘处按 [E] 重新开启 45 秒守门"
-                    : "站到左侧绞盘就位，待小满至右侧门洞即开启 45 秒守点",
-                urgent: p.gateNeedConfirm,
+                headline,
+                urgent,
                 stepProgress: { current: 1, total: 3 },
                 waypoints: [{
                     id: "gate_winch",
-                    label: "绞盘就位",
+                    label: needReturn ? "速回绞盘" : "绞盘就位",
                     category: "defend",
                     worldX: winchX,
                     worldY: 66,
                     depth: 0,
                     primary: true,
-                    urgent: p.gateNeedConfirm,
+                    urgent,
                     groundRingRadius: 34,
                     groundY: 0,
                     depthAlignTolerance: 24,

@@ -669,6 +669,10 @@ export interface SessionSave {
     playerX?: number;
     playerY?: number;
     playerDepth?: number;
+    partnerX?: number;
+    partnerY?: number;
+    partnerDepth?: number;
+    bracedShieldHp?: number;
     gateTick?: number;
     gateEnemies?: GateEnemySave[];
     gateInvuln?: number;
@@ -872,9 +876,13 @@ export function formatSession(s: SessionSave): string {
         "playerX=" + (s.playerX === undefined ? -1 : Math.round(s.playerX)),
         "playerY=" + (s.playerY === undefined ? 0 : Math.round(s.playerY)),
         "playerDepth=" + (s.playerDepth === undefined ? 0 : Math.round(s.playerDepth)),
+        "partnerX=" + (s.partnerX === undefined ? -1 : Math.round(s.partnerX)),
+        "partnerY=" + (s.partnerY === undefined ? 0 : Math.round(s.partnerY)),
+        "partnerDepth=" + (s.partnerDepth === undefined ? 0 : Math.round(s.partnerDepth)),
+        "bracedShieldHp=" + Math.max(0, Math.round(s.bracedShieldHp ?? 0)),
         "gateTick=" + Math.round(s.gateTick ?? 0),
         "gateEnemies=" + (s.gateEnemies ?? []).map(e =>
-            [Math.round(e.x), e.alive ? 1 : 0, e.warnT, e.fireCd].join(":")).join(","),
+            [Math.max(0, Math.round(e.x)), e.alive ? 1 : 0, Math.max(0, Math.round(e.warnT)), Math.max(0, Math.round(e.fireCd))].join(":")).join(","),
         "gateInvuln=" + (s.gateInvuln ?? 0),
         "gateFailCount=" + (s.gateFailCount ?? 0),
         "gateNeedConfirm=" + (s.gateNeedConfirm === true ? "true" : "false"),
@@ -993,6 +1001,10 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
             playerX: intOf(fields.playerX ?? "-1", -1),
             playerY: intOf(fields.playerY ?? "0", 0),
             playerDepth: intOf(fields.playerDepth ?? "0", 0),
+            partnerX: fields.partnerX !== undefined ? intOf(fields.partnerX, -1) : undefined,
+            partnerY: fields.partnerY !== undefined ? intOf(fields.partnerY, 0) : undefined,
+            partnerDepth: fields.partnerDepth !== undefined ? intOf(fields.partnerDepth, 0) : undefined,
+            bracedShieldHp: Math.max(0, intOf(fields.bracedShieldHp ?? "0", 0)),
             gateTick: Math.max(0, intOf(fields.gateTick ?? "0", 0)),
             gateEnemies: parseGateEnemies(fields.gateEnemies),
             gateInvuln: Math.max(0, intOf(fields.gateInvuln ?? "0", 0)),

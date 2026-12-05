@@ -12,7 +12,7 @@
 import { Rect } from "Dora";
 import {
     BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
-    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, FOREST_BURROW, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
+    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, CULVERT_WALLS, FOREST_BURROW, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
     OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom,
 } from "Script/watch/rooms";
 import {
@@ -606,6 +606,10 @@ export class Play {
     maxHpAtGate = -1;
     /** 章节预览进入「城门·四十五秒」且选定负伤起手时，重试守点仍保留负伤血量。 */
     private gatePreviewHp = 0;
+    /** 城门数满二十后只发一次 gateCountDone，防读档/跳拍越过精确 1440 卡死男主线。 */
+    private gateCountDoneEmitted = false;
+    /** 城门待就位期间撞到门洞软拦截线的提示冷却（拍）。 */
+    private gateBarrierFlashCd = 0;
     /** 牵手长按已积累的有效拍；提前松手清零。 */
     handTicks = 0;
     /** 牵手需要的有效拍（只读，前端可用来画进度）。 */
@@ -1136,6 +1140,10 @@ export class Play {
             playerX: this.escortFailed ? undefined : this.player.x,
             playerY: this.escortFailed ? undefined : this.player.y,
             playerDepth: this.escortFailed ? undefined : this.player.depth,
+            partnerX: this.escortFailed || !this.partner.alive ? undefined : this.partner.x,
+            partnerY: this.escortFailed || !this.partner.alive ? undefined : this.partner.y,
+            partnerDepth: this.escortFailed || !this.partner.alive ? undefined : this.partner.depth,
+            bracedShieldHp: this.bracedShield !== undefined ? this.bracedShield.hp : 0,
             gateTick: this.gateTick,
             gateEnemies: this.phase === "gate-hold" ? this.enemies.map(e =>
                 ({ x: e.x, alive: e.alive, warnT: e.warnT, fireCd: e.fireCd })) : undefined,
@@ -1145,6 +1153,204 @@ export class Play {
             hasBottle: this.hasBottle,
             villagePassed: this.passed,
         };
+    }
+
+    /** 章节负伤预览进城门时记录的起手血量；0 表示正常满血起手。 */
+    getGatePreviewHp(): number {
+        return this.gatePreviewHp;
+    }
+
+    /** 城门守点：小满是否已到达门洞等待点附近。 */
+    isGatePartnerReady(): boolean {
+        const g = this.room.story?.gate;
+        return g !== undefined && this.partner.alive && Math.abs(this.partner.x - g.waitX) <= 60;
+    }
+
+    /** 城门守点：角色是否已进入左侧绞盘操作带（含绞盘左右与台顶）。 */
+    isNearGateWinchZone(a: Actor = this.player): boolean {
+        const g = this.room.story?.gate;
+        return g !== undefined && a.x >= this.ox + 15 && a.x <= g.winchX + 64 && a.y <= 64;
+    }
+
+    /** 城门守点：是否同时处于左侧绞盘操作带与中道纵深（自动开局条件）。 */
+    isAtGateWinch(a: Actor = this.player): boolean {
+        return this.isNearGateWinchZone(a) && inReachDepth(a.depth);
+    }
+
+    /** 将角色放到目标坐标并确保不嵌入任何活跃碰撞盒（供读档、重试与卡位兜底复用）。 */
+    placeActorSafely(a: Actor, x: number, y: number, depth: number): void {
+        const half = a.w / 2;
+        const road = this.room.depth;
+        a.x = Math.max(this.room.minX + half, Math.min(this.room.maxX - half, x));
+        a.y = Math.max(0, y);
+        a.depth = road === undefined ? 0 : Math.max(road.min, Math.min(road.max, depth));
+        a.vx = 0;
+        a.vy = 0;
+        a.depthSpeed = 0;
+        for (let i = 0; i < this.floors.length; i++) {
+            const f = this.floors[i];
+            if (f.y1 > 0 && a.x + half > f.x0 && a.x - half < f.x1
+                && overlapsDepth(a.depth, f.depth, ACTOR_DEPTH_HALF)
+                && a.y < f.y1 && f.y1 - a.y <= 3) {
+                a.y = f.y1;
+                a.onGround = true;
+            }
+        }
+        // 北塔值夜桌：保留读档契约，落入桌内时统一退回桌前可交物边缘。
+        if (this.room.key === "tower" && a.y < TOWER_DESK.y + TOWER_DESK.h
+            && overlapsDepth(a.depth, TOWER_DESK.depth, ACTOR_DEPTH_HALF)) {
+            const deskL = this.ox + TOWER_DESK.x;
+            const deskR = deskL + TOWER_DESK.w;
+            if (a.x + half > deskL && a.x - half < deskR) {
+                a.x = Math.max(this.room.minX + half, deskL - half);
+            }
+        }
+        // 空村暗渠侧壁：保留旧档兼容契约，卡入侧壁时沿纵深推出暗渠前缘。
+        if (this.room.key === "village") {
+            for (let i = 0; i < CULVERT_WALLS.length; i++) {
+                const w = CULVERT_WALLS[i];
+                const left = this.ox + w.x;
+                const right = left + w.w;
+                if (a.x + half > left && a.x - half < right && a.y < w.y + w.h
+                    && overlapsDepth(a.depth, w.depth, ACTOR_DEPTH_HALF)) {
+                    a.depth = CULVERT.front - ACTOR_DEPTH_HALF;
+                    break;
+                }
+            }
+        }
+        const overlapsSolid = (cx: number, cy: number, ch: number, cd: number): Box | undefined => {
+            for (let i = 0; i < this.boxes.length; i++) {
+                const b = this.boxes[i];
+                if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
+                    continue;
+                }
+                if (cx + half <= b.x0 || cx - half >= b.x1) {
+                    continue;
+                }
+                if (cy + ch <= b.y0 + 0.001 || cy >= b.y1 - 0.001) {
+                    continue;
+                }
+                if (!overlapsDepth(cd, b.depth, ACTOR_DEPTH_HALF)) {
+                    continue;
+                }
+                return b;
+            }
+            return undefined;
+        };
+        const minX = this.room.minX + half;
+        const maxX = this.room.maxX - half;
+        const isChildActor = a.w === CHILD_W;
+        for (let iter = 0; iter < 4; iter++) {
+            const b = overlapsSolid(a.x, a.y, a.h, a.depth);
+            if (b === undefined) {
+                break;
+            }
+            if (isChildActor && b.y0 >= a.y + CHILD_CROUCH_H && !a.crouch) {
+                a.crouch = true;
+                a.h = CHILD_CROUCH_H;
+                continue;
+            }
+            const candidates: Array<{ x: number; depth: number; cost: number }> = [];
+            const pushCandidate = (cx: number, cd: number): void => {
+                if (cx < minX || cx > maxX) return;
+                if (road !== undefined && (cd < road.min || cd > road.max)) return;
+                if (overlapsSolid(cx, a.y, a.h, cd) !== undefined) return;
+                candidates.push({ x: cx, depth: cd, cost: Math.abs(cx - a.x) + Math.abs(cd - a.depth) });
+            };
+            pushCandidate(b.x0 - half, a.depth);
+            pushCandidate(b.x1 + half, a.depth);
+            if (road !== undefined && b.depth !== undefined) {
+                pushCandidate(a.x, b.depth.min - ACTOR_DEPTH_HALF);
+                pushCandidate(a.x, b.depth.max + ACTOR_DEPTH_HALF);
+            }
+            if (candidates.length > 0) {
+                candidates.sort((u, v) => u.cost - v.cost);
+                a.x = candidates[0].x;
+                a.depth = candidates[0].depth;
+                break;
+            }
+            const leftX = b.x0 - half;
+            const rightX = b.x1 + half;
+            const canLeft = leftX >= minX;
+            const canRight = rightX <= maxX;
+            if (canLeft && (!canRight || Math.abs(leftX - a.x) <= Math.abs(rightX - a.x))) {
+                a.x = leftX;
+            } else if (canRight) {
+                a.x = rightX;
+            } else if (road !== undefined && b.depth !== undefined) {
+                const frontD = b.depth.min - ACTOR_DEPTH_HALF;
+                const backD = b.depth.max + ACTOR_DEPTH_HALF;
+                if (frontD >= road.min) a.depth = frontD;
+                else if (backD <= road.max) a.depth = backD;
+                else break;
+            } else {
+                break;
+            }
+        }
+        const ground = this.groundAt(a.x, a.y + 0.5, half, a.depth, 0);
+        if (a.y <= ground + 0.5) {
+            a.y = Math.max(0, ground);
+            a.onGround = true;
+        } else {
+            a.onGround = false;
+        }
+    }
+
+    /** 读档恢复战役房已架起的残盾（与架盾时的碰撞盒一致）。 */
+    restoreBracedShield(hp: number): void {
+        if (!this.isCampaign || hp <= 0) {
+            return;
+        }
+        const p = this.player;
+        const bx = p.x + p.facing * 26;
+        this.bracedShield = { x: bx, y: p.y, w: 30, h: 64, hp };
+        const existing = this.boxes.find((b) => b.id === "braced_shield");
+        if (existing !== undefined) {
+            existing.x0 = bx - 15;
+            existing.x1 = bx + 15;
+            existing.y0 = p.y;
+            existing.y1 = p.y + 64;
+            existing.broken = false;
+            existing.hidden = false;
+        } else {
+            this.boxes.push({
+                x0: bx - 15, x1: bx + 15,
+                y0: p.y, y1: p.y + 64, depth: { min: -46, max: 46 }, label: "架起的残盾", id: "braced_shield",
+                soft: true,
+            });
+        }
+    }
+
+    /** 读档落点离巡逻追逐 NPC 过近时把 NPC 推到巡逻远端，避免切入首帧秒抓。 */
+    protectResumeNpcOverlap(): void {
+        if (this.room.key === "village" && this.room.scavenger !== undefined) {
+            const s = this.room.scavenger;
+            if (Math.abs(this.player.x - this.scavX) < 110) {
+                const dist0 = Math.abs(this.player.x - s.x0);
+                const dist1 = Math.abs(this.player.x - s.x1);
+                this.scavX = dist0 >= dist1 ? s.x0 : s.x1;
+                this.scavDir = dist0 >= dist1 ? 1 : -1;
+                this.scavDepth = SCAVENGER_DEPTH;
+                this.scavTargetDepth = SCAVENGER_DEPTH;
+                this.scavState = "patrol";
+                this.scavSee = 0;
+                this.scavChase = false;
+                this.scavT = 0;
+            }
+        }
+        if (this.room.key === "forest" && this.room.story?.dog !== undefined) {
+            const dog = this.room.story.dog;
+            if (Math.abs(this.player.x - this.dogX) < 140) {
+                const dist0 = Math.abs(this.player.x - dog.x0);
+                const dist1 = Math.abs(this.player.x - dog.x1);
+                this.dogX = dist0 >= dist1 ? dog.x0 : dog.x1;
+                this.dogDir = dist0 >= dist1 ? 1 : -1;
+                this.dogDepth = DOG_DEPTH;
+                this.dogTargetDepth = DOG_DEPTH;
+                this.dogState = "patrol";
+                this.dogT = 0;
+            }
+        }
     }
 
     /**
@@ -1442,7 +1648,8 @@ export class Play {
                 this.player.y = 0;
                 this.player.depth = 0;
                 this.player.vx = 0;
-                this.partner.x = this.ox + 300;
+                // 跟随段重开/续读时将小满置于石柱（344–376）右侧紧随周戍，防止隔柱卡死。
+                this.partner.x = this.ox + (ph === "prologue-follow" ? 580 : 300);
                 this.partner.y = 0;
                 this.partner.depth = 0;
                 this.partner.vx = 0;
@@ -1497,6 +1704,7 @@ export class Play {
         if (story.phase === "gate-farewell" || story.phase === "gate-count" || story.phase === "gate-walk") {
             this.phase = story.phase === "gate-farewell" ? "gate-count" : story.phase;
             this.countTick = story.phase === "gate-farewell" ? 0 : Math.max(story.countTick, 0);
+            this.gateCountDoneEmitted = this.phase === "gate-walk" || (this.phase === "gate-count" && this.storyRoute === "child" && this.countTick >= GATE_COUNT_END);
             this.swapToChild(g.doorX + 30);
             this.countPrevMove = 0;
             this.countArmed = false;
@@ -1505,6 +1713,7 @@ export class Play {
         if (story.phase === "gate-wait" || story.phase === "gate-hand") {
             this.phase = story.phase;
             this.countTick = GATE_COUNT_END;
+            this.gateCountDoneEmitted = true;
             this.phaseTick = story.phaseTick;
             this.swapToChild(g.doorX + 30);
             this.handTicks = story.handDone ? GATE_HAND_TICKS : Math.max(0, Math.min(GATE_HAND_TICKS, story.handTicks));
@@ -1582,9 +1791,9 @@ export class Play {
         }
         this.roomStartTick = this.run.ticks;
         this.objectiveDone = c.goal === "raise_latch" && this.run.c1Latch;
-        // S1 是共同起点：小满当拍就在队尾，A 线全程带着走。
-        if (wr.key === "s1-crossroad" || wr.key === "escort1" || wr.key === "escort2" || wr.key === "escort3"
-            || wr.key === "escort4" || wr.key === "escort5") {
+        // S1 / S3 与护送段开局即同行（S3 章节直达无 followAfter 机关，必须保底 joined=true 防出口死锁）。
+        if (wr.key === "s1-crossroad" || wr.key === "s3-archway" || wr.key === "escort1" || wr.key === "escort2"
+            || wr.key === "escort3" || wr.key === "escort4" || wr.key === "escort5") {
             this.run.joined = true;
         } else if (wr.companion !== undefined && wr.companion.followAfter !== undefined) {
             // 布行线要在布行里等窗板放落；外檐线沿街一路同行。候检院则抬闩后保持同行（支持续读）。
@@ -2352,6 +2561,7 @@ export class Play {
             const rollSpd = this.isEscortRoom() ? ROLL_SPEED * (1 + 0.08 * this.talentRank("stride")) : ROLL_SPEED;
             a.vx = a.facing * rollSpd * curveMul;
             this.slideX(a, a.vx * rollStep);
+            this.clampGateIdleBarrier(a);
             this.fallY(a, dt, true);
             if (a.rollT <= 0) {
                 this.flashSet("翻滚结束", 0.5);
@@ -2447,6 +2657,7 @@ export class Play {
         this.slideDepth(a, depthDir * speed * depthRatio * diagonal * dt);
         a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
         this.slideX(a, a.vx * dt);
+        this.clampGateIdleBarrier(a);
         this.fallY(a, dt, true);
 
         // 点射：周戍按住左键，朝准星打一条线；两手握车或在博物馆/北塔静默室内不能开枪。
@@ -2460,6 +2671,73 @@ export class Play {
             input.uiRightPressed = false;
             this.beginReload();
         }
+    }
+
+    /** 城门待就位期间软拦住门洞（x <= ox + 820），防止玩家跟着小满走进门洞错过绞盘。 */
+    private clampGateIdleBarrier(a: Actor): void {
+        if (this.room.key !== "gate" || this.phase !== "gate-idle") {
+            return;
+        }
+        const limitX = this.ox + 820;
+        if (a.x > limitX) {
+            a.x = limitX;
+            a.vx = Math.min(0, a.vx);
+            if (this.gateBarrierFlashCd <= 0) {
+                this.gateBarrierFlashCd = 150;
+                this.flashSet("小满会去门洞躲好 · 回左侧绞盘开启守城门", 1.8);
+            }
+        }
+    }
+
+    /** 探测角色沿 dir 方向紧前方/身侧是否存在跳不过且占局部纵深的高障碍（如序章石柱）。 */
+    private findBlockingHighBox(a: Actor, dir: number, probeDepth: number = a.depth): Box | undefined {
+        if (dir === 0 || this.room.depth === undefined) {
+            return undefined;
+        }
+        const half = a.w / 2;
+        const probeMinX = dir > 0 ? a.x - half : a.x - half - 28;
+        const probeMaxX = dir > 0 ? a.x + half + 28 : a.x + half;
+        for (let i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true || b.depth === undefined) {
+                continue;
+            }
+            if (b.y1 - a.y <= 46) {
+                continue;
+            }
+            if (a.y + a.h <= b.y0 + 0.001 || a.y >= b.y1 - 0.001) {
+                continue;
+            }
+            if (probeMaxX <= b.x0 || probeMinX >= b.x1) {
+                continue;
+            }
+            if (!overlapsDepth(probeDepth, b.depth, ACTOR_DEPTH_HALF)) {
+                continue;
+            }
+            return b;
+        }
+        return undefined;
+    }
+
+    /** 为被高障碍挡住的同伴挑选最近的合法纵深绕行车道。 */
+    private chooseBypassDepth(a: Actor, blocker: Box, preferredDepth: number): number | undefined {
+        const road = this.room.depth;
+        if (road === undefined || blocker.depth === undefined) {
+            return undefined;
+        }
+        const frontLane = blocker.depth.min - ACTOR_DEPTH_HALF - 4;
+        const backLane = blocker.depth.max + ACTOR_DEPTH_HALF + 4;
+        const canFront = frontLane >= road.min;
+        const canBack = backLane <= road.max;
+        if (!canFront && !canBack) {
+            return undefined;
+        }
+        if (canFront && canBack) {
+            const frontCost = Math.abs(frontLane - a.depth) + Math.abs(preferredDepth - frontLane) * 0.4;
+            const backCost = Math.abs(backLane - a.depth) + Math.abs(preferredDepth - backLane) * 0.4;
+            return frontCost <= backCost ? frontLane : backLane;
+        }
+        return canFront ? frontLane : backLane;
     }
 
     /** 未操控的一方：站在出生点，跟着镜头外不动。D3 再接跟随与护送。 */
@@ -2522,26 +2800,39 @@ export class Play {
         }
         a.crouch = this.escort.crouchPose;
         a.h = a.crouch ? CHILD_CROUCH_H : CHILD_H;
+        const dir = this.escort.moveDir(a.x);
+        const blocker = !this.escort.stopped && dir !== 0 ? this.findBlockingHighBox(a, dir) : undefined;
         if (!this.escort.stopped) {
-            const targetDepth = this.escort.state === "follow" ? p.depth : 0;
+            let targetDepth = this.escort.state === "follow" ? p.depth : 0;
+            if (blocker !== undefined) {
+                const bypass = this.chooseBypassDepth(a, blocker, targetDepth);
+                if (bypass !== undefined) {
+                    targetDepth = bypass;
+                }
+            } else if (dir !== 0) {
+                // 已切到空档绕行高障碍时，在尚未越过障碍 X 区间前暂不提前折回被挡纵深。
+                const aheadPreferred = this.findBlockingHighBox(a, dir, targetDepth);
+                if (aheadPreferred !== undefined) {
+                    targetDepth = a.depth;
+                }
+            }
             const previousDepth = a.depth;
             const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
             const distance = Math.max(-travel, Math.min(travel, targetDepth - previousDepth));
             this.slideDepth(a, distance);
             a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
-            if (Math.abs(distance) > 0.5 && a.depth === previousDepth && a.onGround) {
+            if (Math.abs(distance) > 0.5 && a.depth === previousDepth && a.onGround && blocker === undefined) {
                 a.vy = CHILD_JUMP;
                 a.onGround = false;
             }
         }
-        const dir = this.escort.moveDir(a.x);
         a.vx = dir * CHILD_SPEED;
         if (dir !== 0) {
             a.facing = dir;
             const before = a.x;
             this.slideX(a, dir * CHILD_SPEED * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去，不卡在台前。
-            if (a.onGround && Math.abs(a.x - before) < 0.4) {
+            // 跟随时撞到矮台（柜台、台阶）：自己跳上去；高障碍则由纵深绕行解开，避免原地死跳。
+            if (blocker === undefined && a.onGround && Math.abs(a.x - before) < 0.4) {
                 a.vy = CHILD_JUMP;
                 a.onGround = false;
             }
@@ -2897,7 +3188,13 @@ export class Play {
         this.invulnT = Math.min(INVULN_HIT_TICKS, s.gateInvuln ?? 0);
         this.gateNeedConfirm = s.phase === "gate-idle" && s.gateNeedConfirm === true;
         this.gateRestartArmed = !this.gateNeedConfirm;
-        if (s.phase === "gate-idle" && !this.gateNeedConfirm) return;
+        if (s.phase === "gate-idle" && !this.gateNeedConfirm) {
+            if (s.partnerX !== undefined && s.partnerX >= 0) {
+                const px = Math.max(this.room.minX + this.partner.w / 2, Math.min(g.waitX, s.partnerX));
+                this.placeActorSafely(this.partner, px, s.partnerY ?? 0, s.partnerDepth ?? 0);
+            }
+            return;
+        }
         this.partner.x = g.waitX;
         if (s.phase !== "gate-hold") return;
         this.phase = "gate-hold";
@@ -2922,6 +3219,9 @@ export class Play {
             return;
         }
         const p = this.player;
+        if (this.gateBarrierFlashCd > 0) {
+            this.gateBarrierFlashCd -= 1;
+        }
         if (this.phase === "gate-idle") {
             // 这一段小满自己走向门洞等待点，就位后站住；周戍自由回绞盘。
             const a = this.partner;
@@ -2940,16 +3240,24 @@ export class Play {
                 a.vx = 0;
                 a.x = g.waitX;
             }
-            // 要真的碰到绞盘才算就位：±24 是身体边缘贴住的距离。
-            const atWinch = Math.abs(p.x - g.winchX) <= 24 && p.y < 20 && inReachDepth(p.depth);
-            const atWait = this.partner.alive && Math.abs(this.partner.x - g.waitX) <= 60;
+            // 方案 A：中道走入左侧绞盘区（15..182）自动就位；若在上下道或台顶，近处按 E 直接归位并开守。
+            const nearWinch = this.isNearGateWinchZone(p);
+            const atWinch = this.isAtGateWinch(p);
+            const atWait = this.isGatePartnerReady();
+            const snapWinchIfNeeded = (): void => {
+                if (!inReachDepth(p.depth) || p.y >= 20) {
+                    const snapX = (p.x + p.w / 2 > this.ox + 40 && p.x - p.w / 2 < this.ox + 100) ? g.winchX : p.x;
+                    this.placeActorSafely(p, snapX, 0, 0);
+                }
+            };
             if (this.gateNeedConfirm) {
                 // 倒地之后不自动重开：站位到位也要玩家按一次 E，确认「我知道要重来」。
                 // 倒地当拍烧掉的那次 E 不算新按：必须先看到松开，下一次按下才生效。
                 if (!input.interact.held) {
                     this.gateRestartArmed = true;
                 }
-                if (this.gateRestartArmed && atWinch && atWait && input.interact.pressed) {
+                if (this.gateRestartArmed && nearWinch && atWait && input.interact.pressed) {
+                    snapWinchIfNeeded();
                     this.gateNeedConfirm = false;
                     this.gateRestartArmed = true;
                     this.phase = "gate-hold";
@@ -2960,7 +3268,8 @@ export class Play {
                 }
                 return;
             }
-            if (atWinch && atWait) {
+            if ((atWinch && atWait) || (nearWinch && atWait && input.interact.pressed)) {
+                snapWinchIfNeeded();
                 this.phase = "gate-hold";
                 this.gateTick = 0;
                 this.gateSpawned = 0;
@@ -3003,6 +3312,7 @@ export class Play {
                 this.phase = this.run.source === "debug" ? "gate-count" : "gate-farewell";
                 this.phaseTick = 0;
                 this.countTick = 0;
+                this.gateCountDoneEmitted = false;
                 // 送别时已经按着 D 的不算「新按」，必须先松开。
                 this.countArmed = false;
                 this.countPrevMove = input.moveX;
@@ -3017,6 +3327,7 @@ export class Play {
                 this.phase = "gate-count";
                 this.phaseTick = 0;
                 this.countTick = 0;
+                this.gateCountDoneEmitted = false;
                 this.countArmed = false;
             }
             return;
@@ -3025,7 +3336,9 @@ export class Play {
             this.countTick += 1;
             if (this.countTick === 360) {
                 this.flashSet("门关上", 0.9);
-            } else if (this.countTick === GATE_COUNT_END) {
+            }
+            if (this.countTick >= GATE_COUNT_END && !this.gateCountDoneEmitted) {
+                this.gateCountDoneEmitted = true;
                 this.emit("gateCountDone", {
                     route: this.storyRoute, countTick: this.countTick,
                     hpAtGate: this.hpAtGate, maxHpAtGate: this.maxHpAtGate,
@@ -3871,13 +4184,19 @@ export class Play {
     /** 被抓复位：回本房间起点，敌人回位，已拿的瓶子保留。 */
     private recoverFromCaught(): void {
         const p = this.player;
-        p.x = this.ox + (this.room.key === "tutorial" ? 1310 : 140);
+        // 非演练关落于 x=150 避开空村瓶架（96..128 + 14=142），防止复位即嵌入架边。
+        p.x = this.ox + (this.room.key === "tutorial" ? 1310 : 150);
         p.y = 0;
         p.depth = 0;
         p.depthSpeed = 0;
         p.vy = 0;
         p.vx = 0;
         p.onGround = true;
+        this.bottleFly = undefined;
+        this.bottleLandT = 0;
+        this.bottleTargetX = -1;
+        this.bottleTargetY = 0;
+        this.bottleSurfaceY = -1;
         if ((this.room.key === "village" || this.room.key === "tutorial") && this.room.scavenger !== undefined) {
             this.scavX = this.room.scavenger.x0;
             this.scavDepth = SCAVENGER_DEPTH;
@@ -3899,13 +4218,13 @@ export class Play {
         this.flashSet("回到安全点", 1.2);
     }
 
-    /** 出口：车落窝、两人都进 [792,928] 才开。 */
+    /** 出口：车落窝、两人都进出口区（x >= ox + 792）才开，贴到右端也不会反向关门。 */
     private updateGate(): void {
         if (this.room.key !== "checkpoint") {
             this.gateOpen = false;
             return;
         }
-        const inZone = (x: number): boolean => x >= this.ox + 792 && x <= this.ox + 928;
+        const inZone = (x: number): boolean => x >= this.ox + 792;
         this.gateOpen = this.cartDocked && inZone(this.player.x) && inZone(this.partner.x);
     }
 
@@ -4100,6 +4419,9 @@ export class Play {
             if (b.breakable === undefined || b.broken === true || b.breakable.wedgeable === false) {
                 continue;
             }
+            if (b.id !== undefined && this.run.props[b.id]?.wedge === true) {
+                continue;
+            }
             if (!this.nearBox(b, 26)) {
                 continue;
             }
@@ -4199,12 +4521,12 @@ export class Play {
                 shBox.y1 = this.bracedShield.y + this.bracedShield.h;
             }
         }
-        // S2 从布行侧进入：转到窗板线，小满先去后仓等。
+        // S2 从布行侧门进入（x >= 160 且深贴下道）：转到窗板线，避免起手绕柱误触。
         if (wr.key === "s2-drygoods" && this.run.route !== "drygoods"
-            && p.x < wr.minX + 330 && p.depth <= -16) {
+            && p.x >= wr.minX + 160 && p.x < wr.minX + 330 && p.depth <= -24) {
             this.run.route = "drygoods";
             this.run.joined = this.run.props["s2_board"]?.broken === true;
-            this.flashSet(this.run.joined ? "转布行线 · 小满同行" : "转布行线 · 小满到窗板后等", 1.3);
+            this.flashSet(this.run.joined ? "转布行线 · 小满同行" : "转布行线 · 放下窗板让小满汇合", 1.5);
             this.log("转布行线");
         }
         // 第三段安全工台：靠近工台（含整张 560..680 台面与两侧接近日）按 E 开面板，不穿透到普通机关提示。
@@ -4459,7 +4781,13 @@ export class Play {
         }
         const p = this.player;
         const partnerOk = this.run.joined && this.partner.x >= c.exitX - 220;
-        if (p.x < c.exitX || !partnerOk) {
+        if (p.x < c.exitX) {
+            return;
+        }
+        if (!partnerOk) {
+            if (this.flash === "") {
+                this.flashSet(!this.run.joined ? "先完成机关让小满汇合" : "等小满跟上一起出关", 1.2);
+            }
             return;
         }
         // 段出口只结算一次：玩家真正走到出口、同伴跟上，记一段完成。
@@ -4499,6 +4827,16 @@ export class Play {
         // 工台打开时小满站在台边等，不跟着人绕台面。
         if (this.craftBench.active) {
             a.vx = 0;
+            a.depthSpeed = 0;
+            return;
+        }
+        // S1–C2 受惊蹲伏或安抚期间锁住原地，与护送惊惧状态一致。
+        if (this.escort.stopped) {
+            a.vx = 0;
+            a.depthSpeed = 0;
+            a.crouch = true;
+            a.h = CHILD_CROUCH_H;
+            this.fallY(a, dt);
             return;
         }
         let wait = false;
@@ -4544,28 +4882,47 @@ export class Play {
             this.fallY(a, dt);
             return;
         }
+        const dx = targetX - a.x;
+        const stopTol = wait ? 18 : 74;
+        const moveDir = Math.abs(dx) > stopTol ? (dx > 0 ? 1 : -1) : 0;
+        const highBlocker = moveDir !== 0 ? this.findBlockingHighBox(a, moveDir) : undefined;
         if (this.partnerStuck > 0.3) {
-            // 撞在柱列 / 台角上：退出障碍侧面，并直接换到 中 → 上 → 下 的下一条空档。
-            a.x += a.facing * 44;
+            // 撞在柱列 / 台角上：改走安全车道切换（slideDepth + slideX），不再盲目瞬移穿墙。
             this.partnerLaneIdx = (this.partnerLaneIdx + 1) % 3;
-            a.depth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
+            const laneDepth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
+            this.slideDepth(a, laneDepth - a.depth);
+            this.slideX(a, a.facing * 12);
             this.partnerLaneHold = 1.1;
             this.partnerStuck = 0;
         }
         if (this.partnerLaneHold > 0) {
             this.partnerLaneHold -= dt;
             targetDepth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
+        } else if (highBlocker !== undefined) {
+            const bypassDepth = this.chooseBypassDepth(a, highBlocker, targetDepth);
+            if (bypassDepth !== undefined) {
+                targetDepth = bypassDepth;
+            }
+        } else if (moveDir !== 0 && this.findBlockingHighBox(a, moveDir, targetDepth) !== undefined) {
+            targetDepth = a.depth;
         }
-        const dx = targetX - a.x;
-        const stopTol = wait ? 18 : 74;
-        if (Math.abs(dx) > stopTol) {
+        const dz = targetDepth - a.depth;
+        if (Math.abs(dz) > 2) {
+            const prevD = a.depth;
+            const step = Math.max(-CHILD_SPEED * DEPTH_SPEED_RATIO * dt, Math.min(CHILD_SPEED * DEPTH_SPEED_RATIO * dt, dz));
+            this.slideDepth(a, step);
+            a.depthSpeed = dt > 0 ? (a.depth - prevD) / dt : 0;
+        } else {
+            a.depthSpeed = 0;
+        }
+        if (moveDir !== 0) {
             const speed = Math.abs(dx) > 260 ? CHILD_SPEED * 1.4 : CHILD_SPEED;
             const before = a.x;
-            a.vx = dx > 0 ? speed : -speed;
-            a.facing = dx > 0 ? 1 : -1;
+            a.vx = moveDir * speed;
+            a.facing = moveDir;
             this.slideX(a, a.vx * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去，不卡在台前。
-            if (a.onGround && Math.abs(a.x - before) < 0.5) {
+            // 跟随时撞到矮台（柜台、台阶）：自己跳上去；高障碍由纵深绕行解开，避免原地死跳。
+            if (highBlocker === undefined && a.onGround && Math.abs(a.x - before) < 0.5) {
                 a.vy = CHILD_JUMP;
                 a.onGround = false;
             }
@@ -4574,12 +4931,6 @@ export class Play {
             a.vx = 0;
             this.partnerStuck = 0;
         }
-        const dz = targetDepth - a.depth;
-        if (Math.abs(dz) > 6) {
-            const step = Math.max(-CHILD_SPEED * DEPTH_SPEED_RATIO * dt, Math.min(CHILD_SPEED * DEPTH_SPEED_RATIO * dt, dz));
-            a.depth += step;
-        }
-        a.depthSpeed = 0;
         a.h = CHILD_H;
         a.crouch = false;
         this.fallY(a, dt);
@@ -5541,6 +5892,9 @@ export class Play {
             this.flashSet("落地 · 他没听见", 0.6);
             return;
         }
+        // 陶瓶引开时一并清除追逐标记，避免 stepScav 与 stepScavChase 双状态机互相拉扯。
+        this.scavChase = false;
+        this.scavSee = 0;
         this.scavState = "turn";
         this.scavT = s.hearTicks;
         this.scavTargetX = surface === "iron" && this.room.basinX !== undefined ? this.room.basinX : x;
@@ -5717,6 +6071,12 @@ export class Play {
             return;
         }
         if (this.room.key === "outside") {
+            // 跳越 380 检查点半径（26u）时兜底补记，避免越过洞后检查点后走到墙根终点却进不了村口。
+            if (this.cartDocked && this.checkpoint < 380 && this.player.x >= this.ox + 380 && this.player.y <= 56) {
+                this.checkpoint = 380;
+                this.checkpointCartAxle = this.cartAxle;
+                this.flashSet("检查点 · 车已落窝", 1.0);
+            }
             // 周戍 88 高过不了 44 的拱，切场由被护送的小满触发。
             // D4 起 388 只是「进墙根小路」，要把 640 走完（石阶 700–820、塔灯 1120）才进村口。
             if (this.checkpoint >= 380 && this.player.x >= WALL_ROAD_END) {
@@ -6095,7 +6455,13 @@ export class Play {
                 } else if (a.x >= b.x1) {
                     nx = b.x1 + half;
                 } else {
-                    nx = a.x;
+                    const canEscapeLeft = b.x0 - half >= room.minX;
+                    const canEscapeRight = b.x1 + half <= room.maxX;
+                    const preferLeft = canEscapeLeft && (!canEscapeRight || a.x < (b.x0 + b.x1) * 0.5);
+                    const movingOut = (preferLeft && dx < 0) || (!preferLeft && canEscapeRight && dx > 0);
+                    if (!movingOut) {
+                        nx = a.x;
+                    }
                 }
             }
         }
@@ -6108,7 +6474,13 @@ export class Play {
             } else if (a.x >= latch.x + latch.width) {
                 nx = latch.x + latch.width + half;
             } else {
-                nx = a.x;
+                const canEscapeLeft = latch.x - half >= room.minX;
+                const canEscapeRight = latch.x + latch.width + half <= room.maxX;
+                const preferLeft = canEscapeLeft && (!canEscapeRight || a.x < latch.x + latch.width * 0.5);
+                const movingOut = (preferLeft && dx < 0) || (!preferLeft && canEscapeRight && dx > 0);
+                if (!movingOut) {
+                    nx = a.x;
+                }
             }
         }
         a.x = nx;
@@ -6513,9 +6885,16 @@ export class Play {
             if (g !== undefined) {
                 if (this.phase === "gate-idle") {
                     if (this.gateNeedConfirm) {
-                        return "回到绞盘 118 按 E 重新就位 · 这一轮从 0 秒重算";
+                        return this.isNearGateWinchZone()
+                            ? "按 E 重新就位 · 这一轮从 0 秒重算"
+                            : "回到左侧绞盘按 E 重新就位 · 这一轮从 0 秒重算";
                     }
-                    return "小满到门洞 960、周戍贴住绞盘 118，两人就位才开始守点";
+                    if (this.isGatePartnerReady()) {
+                        return this.isNearGateWinchZone()
+                            ? "小满已就位 · 走入绞盘中道或按 E 开启守点"
+                            : "小满已到门洞 · 回左侧绞盘开启守点";
+                    }
+                    return "小满正在去门洞 · 守在左侧绞盘，两人就位即开始守点";
                 }
                 if (this.phase === "gate-hold") {
                     if (this.coveredFlash > 0) {
@@ -6535,7 +6914,7 @@ export class Play {
                     }
                     return "数到二十 " + this.countTick + " / 1440 拍 · 门正在关";
                 }
-                return "她自己走 · 跟着出城门 1120";
+                return "她自己走 · 向右走出城门";
             }
         }
         if (this.room.key === "forest") {

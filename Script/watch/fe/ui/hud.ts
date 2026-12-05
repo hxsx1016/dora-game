@@ -542,10 +542,21 @@ export class HudRenderer {
                 drawHairline(uiInkDraw, uiArt, "hud_gate_top", cx, by + 39, bw - 20, PALETTE.rougeSoft, 0.55 * alpha, false, 2);
 
                 const idleNeedConfirmLabel = assistHintsEnabled
-                    ? getActiveTarget().adaptHintSentence("绞盘待命 · 按 [E] 重新守门", inputMode, gamepadLayout)
-                    : "绞盘待命";
+                    ? getActiveTarget().adaptHintSentence(
+                        p.isNearGateWinchZone() ? "绞盘待命 · 按 [E] 重新守门" : "回左侧绞盘 · 按 [E] 重新守门",
+                        inputMode,
+                        gamepadLayout,
+                    )
+                    : (p.isNearGateWinchZone() ? "绞盘待命" : "回左侧绞盘");
+                const idleReadyLabel = p.isGatePartnerReady()
+                    ? (p.isNearGateWinchZone()
+                        ? (assistHintsEnabled
+                            ? getActiveTarget().adaptHintSentence("小满已就位 · 走入中道或按 [E] 启守", inputMode, gamepadLayout)
+                            : "小满已就位 · 绞盘启守")
+                        : "小满已就位 · 速回左侧绞盘")
+                    : "待小满就位 · 守在左侧绞盘";
                 const label = p.phase === "gate-idle"
-                    ? (p.gateNeedConfirm ? idleNeedConfirmLabel : "待小满就位 · 绞盘启")
+                    ? (p.gateNeedConfirm ? idleNeedConfirmLabel : idleReadyLabel)
                     : ("城门死守 · 余 " + secStr + " 秒");
                 texts.put("xs", label, cx, by + 26, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.8, alpha, 0.08);
 
