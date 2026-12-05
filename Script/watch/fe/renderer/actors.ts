@@ -1,7 +1,7 @@
 /** 角色像素帧随玩法姿态切换，脚底与当前相机共用世界坐标（V3 HFSM + 上下半身瞄准解耦 + Verlet 飘带 + 滑铲残影）。 */
 
 import { Color, DrawNode, Rect, Vec2 } from "Dora";
-import { Actor, Enemy, Play, Trace } from "Script/watch/play";
+import { Actor, Enemy, GATE_ROUTE_PERCENT, Play, Trace } from "Script/watch/play";
 import { FEAR_MAX } from "Script/watch/escort";
 import { STEP } from "Script/watch/clock";
 import { ACTOR_DEPTH_HALF, DEPTH_Y_SCALE, overlapsDepth } from "Script/watch/depth";
@@ -857,33 +857,56 @@ export class ActorsRenderer {
         const slideSquashX = a.rollT > 0 && slideProg < 0.20 ? 1.07 : 1.0;
         const slideSquashY = a.rollT > 0 && slideProg < 0.20 ? 0.93 : 1.0;
 
+        // 城门守点/送别残血（<80% 锁定小满断后线）：微跛步态、前倾喘息与腿侧暗胭脂血迹，不改动操控手感
+        const gateWounded = isControlled
+            && p.room.key === "gate"
+            && (p.phase === "gate-hold" || p.phase === "gate-send")
+            && p.maxHp > 0
+            && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
+        let limpY = 0;
+        let limpAngle = 0;
+        if (gateWounded && a.onGround && a.rollT <= 0) {
+            const moving = (gait?.speed ?? 0) > 8;
+            if (moving && gait !== undefined) {
+                const phase = gait.cycle % 1;
+                const dip = Math.max(0, Math.sin(phase * Math.PI * 2));
+                limpY = -dip * cam.len(3.4) * dScale;
+                limpAngle = facing * (2.6 + dip * 3.8);
+            } else {
+                const gasp = Math.sin(this.animTime * 5.2);
+                limpAngle = facing * (3.2 + gasp * 1.1);
+                extraScaleY *= 0.985 + gasp * 0.014;
+            }
+        }
+        const drawY = by + limpY;
+
         const pose = {
             facing,
             frame,
             layer: actorLayer,
-            angle: juice.angleOffset,
+            angle: juice.angleOffset + limpAngle,
             scaleXMul: juice.scaleXMul * slideSquashX,
             scaleYMul: juice.scaleYMul * extraScaleY * slideSquashY,
             color: hitTint,
         };
         const sliding = slot === "soldier_slide"
-            && assets.tryPlaceSlide("actor_soldier", drawX, by, W, H, slideProg, pose);
+            && assets.tryPlaceSlide("actor_soldier", drawX, drawY, W, H, slideProg, pose);
         const running = animClip === "" && (slot === "soldier_run" || slot === "soldier_idle") && a.onGround
             && gait !== undefined && gait.effort > 0
-            && assets.tryPlaceRun("soldier", "actor_soldier", drawX, by, W, H, gait.cycle, pose, gait.effort);
-        const placedAnim = animClip !== "" && assets.tryPlacePath(animClip, "actor_soldier", drawX, by, H, H, {
+            && assets.tryPlaceRun("soldier", "actor_soldier", drawX, drawY, W, H, gait.cycle, pose, gait.effort);
+        const placedAnim = animClip !== "" && assets.tryPlacePath(animClip, "actor_soldier", drawX, drawY, H, H, {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
             refHeight: SOLDIER_REF_H,
             facing,
-            angle: juice.angleOffset,
+            angle: juice.angleOffset + limpAngle,
             scaleXMul: juice.scaleXMul,
             scaleYMul: juice.scaleYMul * extraScaleY,
             color: hitTint,
             layer: actorLayer,
         });
-        if (sliding || running || placedAnim || assets.tryPlace(slot, "actor_soldier", drawX, by, W, H, pose)) {
+        if (sliding || running || placedAnim || assets.tryPlace(slot, "actor_soldier", drawX, drawY, W, H, pose)) {
             // 实时渲染铁盔红缨 + 靛青抹额飘带（滑铲/蹲伏/受击由手绘帧直接承载盔缨，避免后仰浮空）
             const ribbonOpacity = (a.rollT > 0 || slot === "soldier_hit" || slot === "soldier_offer"
                 || slot === "soldier_knock" || slot === "soldier_cover")
@@ -891,8 +914,16 @@ export class ActorsRenderer {
             this.ribbons.updateAndDrawSoldier(
                 fgDraw, cam, this.lastRibbonDt, a.x, a.y, a.h, a.depth, facing, dScale, shadeMul, crouchRibbonMul, ribbonOpacity,
             );
+            if (gateWounded && a.onGround) {
+                const dropPhase = (this.animTime * 1.45) % 1;
+                const legX = drawX - facing * W * 0.14;
+                const legY = drawY + H * (0.28 - dropPhase * 0.24);
+                const dropAlpha = Math.round(188 * (1 - dropPhase * 0.65));
+                fgDraw.drawDot(Vec2(legX, legY), Math.max(1.4, 2.2 * dScale), Color(156, 36, 38, dropAlpha));
+                fgDraw.drawEllipse(Vec2(cx - facing * W * 0.08, shadowY + 1), W * 0.24, Math.max(1.5, W * 0.08), Color(118, 26, 30, 128));
+            }
             if (juice.hitFlash > 0.35) {
-                fillRadialGlow(fgGlow, drawX, by + H * 0.56, H * 0.38, H * 0.44,
+                fillRadialGlow(fgGlow, drawX, drawY + H * 0.56, H * 0.38, H * 0.44,
                     Color(255, 232, 208, Math.round(86 * juice.hitFlash)), Color(214, 72, 56, 0), 12);
             }
             return;
@@ -930,6 +961,12 @@ export class ActorsRenderer {
         const actorLayer = depthEnabled ? depthOrder(a.depth, 5) : 5;
 
         const afraid = !isControlled && p.escort.fear > 0;
+        const gateWorried = !isControlled
+            && p.room.key === "gate"
+            && (p.phase === "gate-hold" || p.phase === "gate-send")
+            && p.maxHp > 0
+            && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp
+            && speed < 8;
         let slot: AssetSlotKey = "child_idle";
         let animClip = "";
         let frame = 0;
@@ -963,6 +1000,16 @@ export class ActorsRenderer {
                     frame = pBeat === 2 ? 1 : 0;
                 }
             }
+        } else if (gateWorried) {
+            // 城门守点见哥中铳流血：在门洞望向哥哥焦急微颤，送别临近时急切前倾探身
+            slot = p.phase === "gate-send" ? "child_peek" : "child_fear";
+            shiverX = Math.sin(this.animTime * (p.phase === "gate-send" ? 28 : 38)) * (p.phase === "gate-send" ? 1.15 : 1.35);
+            if (p.phase === "gate-send") {
+                animClip = Math.floor(this.animTime * 4.5) % 2 === 1 ? XM_PEEK_B_CLIP : "";
+            } else if (Math.floor(this.animTime * 6.5) % 2 === 1) {
+                animClip = XM_FEAR_B_CLIP;
+            }
+            extraScaleY = 1 + Math.sin(this.animTime * 6.2) * 0.016;
         } else if (afraid && p.escort.state === "frozen") {
             slot = "child_fear";
             shiverX = Math.sin(this.animTime * 42) * 1.4;
@@ -1000,7 +1047,9 @@ export class ActorsRenderer {
             extraScaleY = 1 + Math.sin(motion.idleTime * 2.8) * 0.01;
         }
 
-        const facing = slot === "child_pull" ? (p.room.cart.handleOffset < 0 ? 1 : -1) : f;
+        const facing = gateWorried
+            ? (p.player.x < a.x ? -1 : 1)
+            : (slot === "child_pull" ? (p.room.cart.handleOffset < 0 ? 1 : -1) : f);
         const drawX = cx + (juice.offsetX + shiverX) * dScale;
         const dShade = cam.depthShade(a.depth, depthEnabled);
         const shadeMul = depthEnabled && a.depth > 6 ? Math.min(1, dShade + 0.06) : 1;

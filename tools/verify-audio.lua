@@ -437,20 +437,23 @@ do
 		bgmAliveBefore and bgmAliveAfter and uiStillLive,
 		string.format("bgm=%s->%s uiActive=%d", tostring(bgmAliveBefore), tostring(bgmAliveAfter), fe.audio:getActiveUiSourceCount()))
 
-	-- 6.2 菜单二级页（history/epilogue/escortFailed）全覆盖音乐
+	-- 6.2 菜单二级页（history/epilogue）与护送战败（p.escortFailed）全覆盖音乐
 	fe.screen = "history"
 	fe:renderMenu(DT, inp, 1280, 720)
 	local histId = fe.audio:getCurrentBgmId()
-	fe.screen = "escortFailed"
-	fe:renderMenu(DT, inp, 1280, 720)
-	local defeatId = fe.audio:getCurrentBgmId()
 	fe.screen = "epilogue"
-	fe.menus.epilogueEnding = "M03"
+	fe.menus.epilogueEnding = "reunion"
 	fe:renderMenu(DT, inp, 1280, 720)
 	local epiM = fe.audio:getCurrentBgmId()
-	fe.menus.epilogueEnding = "F03"
+	fe.menus.epilogueEnding = "lamp"
 	fe:renderMenu(DT, inp, 1280, 720)
 	local epiF = fe.audio:getCurrentBgmId()
+	fe.screen = "play"
+	local pDefeat = new(play.Play, rooms.ESCORT1_ROOM)
+	pDefeat.escortFailed = true
+	fe:bindPlay(pDefeat, 1280, 720)
+	fe:renderPlay(DT, pDefeat, inp, 1280, 720)
+	local defeatId = fe.audio:getCurrentBgmId()
 	check("6.2 历史/战败/双尾声页面100%音乐覆盖",
 		histId == "museum" and defeatId == "escort_defeat" and epiM == "ending_m03" and epiF == "ending_f03",
 		string.format("hist=%s defeat=%s epiM=%s epiF=%s", histId, defeatId, epiM, epiF))
@@ -513,12 +516,12 @@ do
 	fe.audio:playDialogueCue("拾荒者", "谁？")
 	fe.audio:playDialogueCue("北塔守卒", "进来说话")
 	fe.audio:playDialogueCue("", "夜风渐凉")
-	fe.audio:playDiscoveryCue("OPT_SHELL_CHIME")
-	fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.wav", 0.5, 0)
+	local discOk = fe.audio:playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, 0)
+	local npcOk = fe.audio:playNpcCue("npc:test_guard", "assets/audio/npc/guard_step.wav", 0.5, 0)
 	local logAfterNpc = #fe.audio:getPlayLog()
 	check("6.6 角色声纹/可选发现/NPC演出音零污染 playLog",
-		logAfterNpc == logBeforeNpc,
-		string.format("before=%d after=%d", logBeforeNpc, logAfterNpc))
+		discOk and npcOk and logAfterNpc == logBeforeNpc,
+		string.format("disc=%s npc=%s before=%d after=%d", tostring(discOk), tostring(npcOk), logBeforeNpc, logAfterNpc))
 end
 
 fe.audio:stopRoomTransient()

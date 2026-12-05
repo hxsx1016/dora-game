@@ -124,11 +124,15 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D59: { id: "D59", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥，这老绞盘是当年爹跟着汤公修的那座吧？", duration: 2.4 },
     D60: { id: "D60", who: "周戍", speaker: "zhoushu", tier: "bark", text: "嗯，汤公筑城就是为了护人。你躲柱后，哥替你起闸！", duration: 2.6 },
 
-    // ── G2 守点受创预警（血量跌破 80% 时自然预告双线分岔因果） ──
+    // ── G2 守点受创预警（血量跌破 80% 时自然预告双线分岔因果 + 门洞小满惊慌回应） ──
     GATE_WOUND: { id: "GATE_WOUND", who: "周戍", speaker: "zhoushu", tier: "bark", text: "嘶……腿挨了一铳，待会儿怕是冲不出门了……", duration: 2.8, urgent: true },
+    GATE_WOUND_XM: { id: "GATE_WOUND_XM", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥！你腿流血了——别守了，快过来！", duration: 2.4, urgent: true },
+    GATE_WOUND_ZS: { id: "GATE_WOUND_ZS", who: "周戍", speaker: "zhoushu", tier: "bark", text: "别探头！躲柱后，再撑几息！", duration: 2.2, urgent: true },
 
-    // ── G3 城门洞（因果顺畅：先呼唤到门边，再由 P05 交付「数到二十」与「敲两下递字」） ──
+    // ── G3 城门洞（因果顺畅：先呼唤到门边，残血线点破伤势拉扯，再由 P05 交付「数到二十」与「敲两下递字」） ──
     D10: { id: "D10", who: "小满", speaker: "xiaoman", tier: "bark", text: "门升起来了！哥，你也一块儿出来呀！", duration: 2.2 },
+    GATE_SEND_CHILD_XM: { id: "GATE_SEND_CHILD_XM", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥你腿上流了好多血，我扶你一块儿走！", duration: 2.4, urgent: true },
+    GATE_SEND_CHILD_ZS: { id: "GATE_SEND_CHILD_ZS", who: "周戍", speaker: "zhoushu", tier: "bark", text: "城里守不住了，门栓得有人在里头落……小满，听哥一回，先出去！", duration: 2.8, urgent: true },
     D11: { id: "D11", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", duration: 4.2, voiced: true },
     D25: { id: "D25", who: "小满", speaker: "xiaoman", tier: "bark", text: "……要是中间数岔了呢？", duration: 2.2 },
     D26: { id: "D26", who: "周戍", speaker: "zhoushu", tier: "bark", text: "顺着往下数，不许重头来。", duration: 2.4 },
@@ -139,7 +143,7 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D62: { id: "D62", who: "周戍", speaker: "zhoushu", tier: "bark", text: "他筑的是墙，哥守的是你。", duration: 2.6 },
 
     // ── G4 外壕风台（双出口） ──
-    D13: { id: "D13", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "……二十了。我往北塔去了。", duration: 3.0 },
+    D13: { id: "D13", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "……二十了。哥只是腿疼走得慢，我先去北塔等你。", duration: 3.2 },
     D48: { id: "D48", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "小满——别数了，哥冲出来了！", duration: 2.2 },
     D49: { id: "D49", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥！", duration: 1.6 },
     D50: { id: "D50", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "抓紧我，咱们一起往北塔走。", duration: 2.4 },
@@ -151,11 +155,13 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     G06B: { id: "G06B", who: "周戍", speaker: "zhoushu", tier: "bark", text: "北塔。你看山头那盏灯，还亮着。", duration: 2.6 },
     G06C: { id: "G06C", who: "周戍", speaker: "zhoushu", tier: "bark", text: "脚跑肿了吧？上来，哥背你翻过前头石阶。", duration: 2.6 },
 
-    // ── V1/V3 废弃村庄与排水暗渠（先明示拾荒者护粮流民动机，再接隔栅交谈） ──
+    // ── V1/V3 废弃村庄与排水暗渠（护粮流民动机、桌下恐惧喊哥、暗渠隔栅打听与情绪激动） ──
     V1_SCAV: { id: "V1_SCAV", who: "拾荒者", speaker: "scavenger", tier: "bark", text: "谁在废院里乱翻？城破了，这院里的存粮归我！", duration: 2.8, urgent: true },
-    D27: { id: "D27", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "沟底下藏了个娃娃？方才是你摔的瓦罐？", duration: 2.8 },
+    V2_UNDERTABLE: { id: "V2_UNDERTABLE", who: "小满", speaker: "xiaoman", tier: "bark", text: "咚、咚……哥说敲两下就不怕了……哥你快点来啊，我好怕……", duration: 3.2 },
+    D27: { id: "D27", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "沟底下藏了个娃娃？方才是你摔的瓦罐？", duration: 2.6 },
     D28: { id: "D28", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "大叔……你见着我哥么？守城的，穿着青布号衣。", duration: 2.8 },
-    D29: { id: "D29", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "没见着。我躲进村那会儿，这儿灶早就凉透了……快走吧。", duration: 3.2 },
+    D29: { id: "D29", who: "拾荒者", speaker: "scavenger", tier: "cinematic", text: "没见着。我躲进村那会儿，这儿灶早就凉透了……快走吧。", duration: 3.0 },
+    V3_DENIAL: { id: "V3_DENIAL", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "不可能！我哥只是腿伤了走得慢……他不会出事的对不对？！", duration: 3.4, urgent: true },
 
     // ── T2 / T3 北塔门廊与值夜室（收束敲两下、针套手书、汤公旧部与西窗留灯） ──
     D14: { id: "D14", who: "守卒", speaker: "guard", tier: "bark", text: "外头何人？", duration: 1.8 },
@@ -164,8 +170,8 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D17: { id: "D17", who: "小满", speaker: "xiaoman", tier: "bark", text: "小满。这是哥托我递来的针套和字条。", duration: 2.2 },
     D63: { id: "D63", who: "守卒", speaker: "guard", tier: "bark", text: "姓周？当年跟着信国公汤和筑宁村城的周家？", duration: 2.4 },
     D64: { id: "D64", who: "小满", speaker: "xiaoman", tier: "bark", text: "嗯，我爹给汤公搬过城墙石头。", duration: 2.0 },
-    D18: { id: "D18", who: "守卒", speaker: "guard", tier: "bark", text: "字条上写着周戍——送你出城那人呢？", duration: 2.2 },
-    D19: { id: "D19", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥还在城门那头落闩……我数到二十，他没出来。", duration: 2.6 },
+    D18: { id: "D18", who: "守卒", speaker: "guard", tier: "cinematic", text: "字条上写着周戍——送你出城那人呢？", duration: 2.4 },
+    D19: { id: "D19", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥腿伤了，还在城门那头落闩……我数得很慢了，数到二十，门里头就没声了……他会不会回不来了？", duration: 3.6 },
     D53: { id: "D53", who: "守卒", speaker: "guard", tier: "bark", text: "门外还有一位守城军爷？", duration: 1.8 },
     D54: { id: "D54", who: "小满", speaker: "xiaoman", tier: "bark", text: "是我哥周戍。城门是他放下的。", duration: 2.2 },
     D20: { id: "D20", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "朝西那盏灯，能留着吗？", duration: 3.0, voiced: true },
@@ -187,9 +193,12 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     E5A: { id: "E5A", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥，天边泛白了——北塔的灯真的还亮着！", duration: 2.8 },
     E5B: { id: "E5B", who: "周戍", speaker: "zhoushu", tier: "bark", text: "亮着。穿过这道坡，咱们就能敲门了。", duration: 2.6 },
 
-    // ── 女主单人线独行心境与发现（outside O3 / forest F4） ──
-    O3_WIND: { id: "O3_WIND", who: "小满", speaker: "xiaoman", tier: "bark", text: "风好冷……怀里的指南针还指着北，北塔灯就在那头。", duration: 3.0 },
-    F4_CREEK: { id: "F4_CREEK", who: "小满", speaker: "xiaoman", tier: "bark", text: "水里的那一点灯，和山坡上北塔的是同一盏……快到了。", duration: 3.0 },
+    // ── 女主单人线独行心境递进（城外焦灼 → 红布刺痛 → 寒风盼归 → 密林孤惧失控 → 溪湾含泪留灯） ──
+    O1_GATE_SILENT: { id: "O1_GATE_SILENT", who: "小满", speaker: "xiaoman", tier: "bark", text: "城门里没声儿了……针套还在怀里，哥一定只是腿疼走得慢。", duration: 3.4 },
+    O2_RED_CLOTH: { id: "O2_RED_CLOTH", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "这块红布……跟哥袖口那道线一样。以前拉车，我都抓着哥衣角。", duration: 3.2 },
+    O3_WIND: { id: "O3_WIND", who: "小满", speaker: "xiaoman", tier: "bark", text: "风好冷……哥怎么还没追上来？说好了就差几步的……北塔灯就在那头。", duration: 3.6 },
+    F2_LONELY: { id: "F2_LONELY", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥……你到底在哪儿啊？脚好疼，我走不动了……你是不是出事了……", duration: 3.6, urgent: true },
+    F4_CREEK: { id: "F4_CREEK", who: "小满", speaker: "xiaoman", tier: "bark", text: "水里的灯晃了一下，和山坡上北塔的是同一盏……哥，你千万别出事，我这就去给你留灯。", duration: 3.8 },
 
     // ── 可选环境发现（静谧 A 级见闻卡，全部六处已接入世界星芒引导） ──
     OPT_PINWHEEL: { id: "OPT_PINWHEEL", who: "", speaker: "narrator", tier: "cinematic", text: "缺了一角的纸风车在墙影里旋成完整一圈，她伸指虚追半下，又快步跟回兄长身侧。", duration: 3.4 },
@@ -210,6 +219,9 @@ export const MUTE_SFX_CAPTIONS: Record<string, string> = {
     cartDock: "[车轮落窝]",
     boardDrop: "[窗板闷震]",
     latchOpen: "[横闩脱开]",
+    behindGateLock: "[门内落闩沉响]",
+    behindGateShot: "[门内闷沉铳声]",
+    behindGateThud: "[门板重撞后骤寂]",
 };
 
 /** 片尾三张可选史话卡片（与 docs/向西守望-剧情与剧本.md 严格一致） */

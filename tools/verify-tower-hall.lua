@@ -1,4 +1,15 @@
 -- 《向西守望》北塔门廊与值夜室：叩门 → 守卒回叩开门 → 跨门槛 → 桌前长按 E 交物 → 名簿留白/留灯
+do
+	local Dora = require("Dora")
+	local src = (debug.getinfo(1, "S").source or ""):gsub("^@", "")
+	local toolsDir = Dora.Path:getPath(src)
+	local repoRoot = Dora.Path:getPath(toolsDir)
+	if repoRoot ~= "" and Dora.Content:exist(Dora.Path(repoRoot, "init.lua")) then
+		Dora.Content:insertSearchPath(1, repoRoot)
+		Dora.Content:insertSearchPath(2, Dora.Path(repoRoot, "Script"))
+		Dora.Content:insertSearchPath(3, Dora.Path(repoRoot, "Script", "Lib"))
+	end
+end
 local new = require("lualib_bundle").__TS__New
 local rooms = require("Script.watch.rooms")
 local play = require("Script.watch.play")
@@ -140,6 +151,60 @@ check("6.1 团圆线两行姓名", ps.endingLines[1] == "小满" and ps.endingLi
 	string.format("lines=%s/%s", ps.endingLines[1], ps.endingLines[2]))
 check("6.2 团圆结局", ps.phase == "tower-end" and rs.story.ending == "reunion" and rs.archive.soldierCleared,
 	string.format("ending=%s soldier=%s", rs.story.ending, tostring(rs.archive.soldierCleared)))
+
+-- 7) 回归：长门前半段可叩门 + tower-desk 对白结束后无遮幅吞引导且跨门槛即无死区可长按 E
+do
+	local Dora = require("Dora")
+	local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+	local adapter = require("Script.watch.fe.adapter")
+	local r7 = makeRun("child", 2, 3)
+	local p7 = new(play.Play, rooms.TOWER_ROOM, nil, r7)
+	local i7 = newInput()
+	p7.player.x, p7.player.depth = 420, -92
+	local prDoor = adapter.deriveWorldPrompt(p7)
+	check("7.1 加长双折门前半段 (depth=-92) 可叩门且标牌一致",
+		p7:isNearTowerDoor() == true and prDoor ~= nil and prDoor.keyTag == "E",
+		string.format("near=%s key=%s", tostring(p7:isNearTowerDoor()), prDoor and prDoor.keyTag or "nil"))
+	tap(i7, "interact"); step(p7, i7, 1); rel(i7, "interact")
+	step(p7, i7, p7.room.story.tower.knockTicks + 4)
+
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	fe.screen = "play"
+	fe:bindPlay(p7, 1280, 720)
+	-- 推进到 tower-desk（刚过门槛 x=508 停步听完对白）
+	moveTo(p7, i7, 508, 120)
+	for _ = 1, 900 do
+		p7:update(play.STEP, i7)
+		fe:renderPlay(play.STEP, p7, i7, 1280, 720)
+	end
+	local prDesk = adapter.deriveWorldPrompt(p7)
+	check("7.2 tower-desk 对白播完后无电影黑边吞引导，世界按住 E 胶囊可见且 x=508 无死区",
+		p7.phase == "tower-desk"
+		and p7:isNearTowerDesk() == true
+		and fe.narrative.letterbox < 0.1
+		and fe.hud.activeWorldPrompt == true
+		and prDesk ~= nil and prDesk.keyTag == "按住 E",
+		string.format("phase=%s near=%s lb=%.2f activeWP=%s key=%s",
+			p7.phase, tostring(p7:isNearTowerDesk()), fe.narrative.letterbox,
+			tostring(fe.hud.activeWorldPrompt), prDesk and prDesk.keyTag or "nil"))
+
+	-- 直接在 x=508 长按 E 交物，切入 tower-given 后电影遮幅才重新展开
+	i7.interact.held = true
+	for _ = 1, 36 do
+		p7:update(play.STEP, i7)
+		fe:renderPlay(play.STEP, p7, i7, 1280, 720)
+	end
+	i7.interact.held = false
+	for _ = 1, 45 do
+		p7:update(play.STEP, i7)
+		fe:renderPlay(play.STEP, p7, i7, 1280, 720)
+	end
+	check("7.3 x=508 长按 E 成功交物进入 tower-given 并恢复电影遮幅",
+		p7.phase == "tower-given" and p7.towerHanded and fe.narrative.letterbox > 0.5,
+		string.format("phase=%s handed=%s lb=%.2f", p7.phase, tostring(p7.towerHanded), fe.narrative.letterbox))
+	root:cleanup()
+end
 
 print(string.format("北塔门廊与值夜室：%d 通过 / %d 失败", pass, fail))
 assert(fail == 0, "北塔门廊与值夜室回归失败")

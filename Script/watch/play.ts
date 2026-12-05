@@ -12,7 +12,7 @@
 import { Rect } from "Dora";
 import {
     BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
-    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, CULVERT_WALLS, FOREST_BURROW, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
+    withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, CULVERT_WALLS, FOREST_BURROW, FOREST_BUSH_ZONES, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
     OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom,
 } from "Script/watch/rooms";
 import {
@@ -512,6 +512,8 @@ export class Play {
     dogT = 0;
     dogTargetX = 0;
     dogTargetDepth = DOG_DEPTH;
+    /** 森林高草丛蹲伏隐蔽标志（由 FOREST_BUSH_ZONES 单一真源驱动，供 HUD 与 3D 草丛反馈读取）。 */
+    inBrushCover = false;
     /** 拾荒者的发现计数与追逐标志。 */
     scavSee = 0;
     scavChase = false;
@@ -551,6 +553,28 @@ export class Play {
     deskHold = 0;
     /** 片尾 8 秒定格前若持续按着交互/重开键，须先松开再新按。 */
     private towerEndMustRelease = false;
+
+    /** 判定玩家是否处于北塔双折门可叩门热区（覆盖全门面纵深 d=-108..+68，避免长门前半段按 E 无响应）。 */
+    isNearTowerDoor(): boolean {
+        const t = this.room.story?.tower;
+        if (this.room.key !== "tower" || t === undefined) {
+            return false;
+        }
+        return Math.abs(this.player.x - t.doorX) <= 50
+            && this.player.depth >= -108
+            && this.player.depth <= 68;
+    }
+
+    /** 判定玩家是否处于北塔值夜桌前可长按交物热区（覆盖跨门槛触发对白后的全部室内站位，并与世界提示/触控大钮共用）。 */
+    isNearTowerDesk(): boolean {
+        if (this.room.key !== "tower") {
+            return false;
+        }
+        const deskX = this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
+        return Math.abs(this.player.x - deskX) <= 105
+            && Math.abs(this.player.depth) <= 92
+            && this.player.y < 36;
+    }
 
     /** 片尾登记簿是否已定格满 8 秒且允许新按确认收页。 */
     towerEndReady(): boolean {
@@ -3691,8 +3715,7 @@ export class Play {
             }
         }
         if (this.phase === "tower-wait") {
-            const near = Math.abs(this.player.x - t.doorX) <= 50 && Math.abs(this.player.depth) <= 68;
-            if (near && input.interact.pressed) {
+            if (this.isNearTowerDoor() && input.interact.pressed) {
                 this.phase = "tower-knock";
                 this.phaseTick = 0;
                 this.knocks = 1;
@@ -3729,9 +3752,7 @@ export class Play {
             return;
         }
         if (this.phase === "tower-desk") {
-            const deskX = this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
-            const near = Math.abs(this.player.x - deskX) <= 80 && Math.abs(this.player.depth) <= 72 && this.player.y < 20;
-            if (!near || !input.interact.held) {
+            if (!this.isNearTowerDesk() || !input.interact.held) {
                 this.deskHold = 0;
                 return;
             }
@@ -4044,10 +4065,31 @@ export class Play {
             && p.depth >= roof.depth.min && p.depth <= roof.depth.max;
     }
 
-    /** 森林的狗：先转耳朵，再跨 (x, depth) 追逐；树根窄洞与草丛内蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
+    /** 判定小满是否正蹲伏在森林高草丛隐蔽区内（与 FOREST_BUSH_ZONES 渲染真源严格对齐）。 */
+    isInBrushCover(): boolean {
+        if (this.room.key !== "forest") {
+            return false;
+        }
+        const p = this.player;
+        if (!p.crouch || p.y > 12) {
+            return false;
+        }
+        const lx = p.x - this.ox;
+        let i = 0;
+        for (i = 0; i < FOREST_BUSH_ZONES.length; i++) {
+            const z = FOREST_BUSH_ZONES[i];
+            if (lx >= z.x0 && lx <= z.x1 && p.depth >= z.depth.min && p.depth <= z.depth.max) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 森林的狗：先转耳朵，再跨 (x, depth) 追逐；树根窄洞与高草丛蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
     private stepDog(dt: number): void {
         const dog = this.room.story === undefined ? undefined : this.room.story.dog;
         if (dog === undefined) {
+            this.inBrushCover = false;
             return;
         }
         const p = this.player;
@@ -4056,12 +4098,8 @@ export class Play {
         const ddz = p.depth - this.dogDepth;
         const dist = Math.sqrt(ddx * ddx + ddz * ddz);
         const inBurrowCover = this.insideBurrow();
-        // 高草丛位于 depth [-56, +66] 带内（前景草 z=+0.36、后景草 z=-0.48），远离草丛的前景空地不算草后隐蔽。
-        const inBrushDepth = p.depth >= -56 && p.depth <= 66;
-        const inBrushCover = p.crouch && inBrushDepth && (
-            (p.x >= ox + 700 && p.x <= ox + 790)
-            || (p.x >= ox + 1150 && p.x <= ox + 1240)
-        );
+        const inBrushCover = this.isInBrushCover();
+        this.inBrushCover = inBrushCover;
         const sheltered = inBurrowCover || inBrushCover;
         const inDitchSprint = !p.crouch && this.forestPath === "ditch" && p.x >= ox + 700 && p.x <= ox + 1140;
         const effectiveRange = inDitchSprint ? dog.range * 1.25 : dog.range;
@@ -4104,7 +4142,7 @@ export class Play {
             if (sheltered) {
                 this.dogState = "sniff";
                 this.dogT = 45;
-                this.flashSet("钻进遮蔽 · 狗顿住了", 0.9);
+                this.flashSet(inBrushCover ? "藏进草丛 · 狗顿住了" : "钻进遮蔽 · 狗顿住了", 0.9);
                 return;
             }
             this.dogT -= 1;
@@ -4129,7 +4167,7 @@ export class Play {
             } else if (dist > effectiveRange * 1.5 || sheltered) {
                 this.dogState = "sniff";
                 this.dogT = 60;
-                this.flashSet(inBurrowCover ? "树根窄洞遮住身形 · 狗停下了" : "狗停下了", 0.9);
+                this.flashSet(inBurrowCover ? "树根窄洞遮住身形 · 狗停下了" : (inBrushCover ? "高草丛遮住身形 · 狗停下了" : "狗停下了"), 0.9);
             }
             return;
         }
@@ -4212,6 +4250,7 @@ export class Play {
             this.dogTargetDepth = DOG_DEPTH;
             this.dogState = "patrol";
             this.dogT = 0;
+            this.inBrushCover = false;
         }
         this.cam.x = p.x;
         this.cam.y = p.y + CAM_LOOK_UP;

@@ -198,6 +198,34 @@ export class Xiaoman3DVfx {
         }
     }
 
+    /** 钻入或拨动森林隐蔽高草丛时，散落几片冷月青绿草叶作为清晰触觉反馈。 */
+    spawnBushLeaves(x: number, y: number, depth: number): void {
+        let k = 0;
+        for (k = 0; k < 4; k++) {
+            const f = (k / 4) - 0.375;
+            this.shards.push({
+                x: x + f * 16,
+                y: y + 18 + (k % 2) * 10,
+                depth: depth + (k % 2 === 0 ? 8 : -8),
+                vx: f * 48,
+                vy: 42 + (k % 3) * 14,
+                vz: (k % 2 === 0 ? 1 : -1) * 26,
+                rx: k * 33,
+                ry: k * 57,
+                rz: k * 19,
+                vrx: 180,
+                vry: -210,
+                vrz: 240,
+                life: 0,
+                maxLife: 0.58,
+                scale: 0.62,
+                r: 108,
+                g: 172,
+                b: 138,
+            });
+        }
+    }
+
     spawnKnockDust(worldX: number, worldY: number, worldZ: number): void {
         let k = 0;
         for (k = 0; k < 5; k++) {

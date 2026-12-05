@@ -9,6 +9,7 @@ local Rect = ____Dora.Rect -- 21
 local Vec2 = ____Dora.Vec2 -- 21
 local ____play = require("Script.watch.play") -- 22
 local GATE_FAREWELL_TICKS = ____play.GATE_FAREWELL_TICKS -- 22
+local GATE_ROUTE_PERCENT = ____play.GATE_ROUTE_PERCENT -- 22
 local PROLOGUE_GIVE_TICKS = ____play.PROLOGUE_GIVE_TICKS -- 22
 local ____dialogues = require("Script.watch.dialogues") -- 23
 local NEEDLE_NOTE_LINES = ____dialogues.NEEDLE_NOTE_LINES -- 23
@@ -25,6 +26,7 @@ local clamp01 = ____lowpoly.clamp01 -- 36
 local smoothstep = ____lowpoly.smoothstep -- 36
 local ____theme = require("Script.watch.fe.theme") -- 37
 local PALETTE = ____theme.PALETTE -- 38
+local drawHairline = ____theme.drawHairline -- 40
 local drawSilkVeil = ____theme.drawSilkVeil -- 41
 local fillRadialGlow = ____theme.fillRadialGlow -- 42
 local fillVGradRect = ____theme.fillVGradRect -- 43
@@ -1537,582 +1539,711 @@ function CuffShotsPlugin.prototype.renderP05FullShot(self, uiDraw, uiInkDraw, ui
 	local by = barH -- 1045
 	local boxW = w -- 1046
 	local boxH = math.max(120, h - barH * 2) -- 1047
-	uiDraw:drawRect( -- 1049
-		Rect(0, 0, w, h), -- 1049
-		Color( -- 1049
-			7, -- 1049
-			9, -- 1049
-			14, -- 1049
-			math.floor(238 * fade + 0.5) -- 1049
-		) -- 1049
-	) -- 1049
-	fillVGradRect( -- 1051
-		uiDraw, -- 1051
-		bx, -- 1051
-		by, -- 1051
-		boxW, -- 1051
-		boxH, -- 1051
-		Color( -- 1051
-			12, -- 1051
-			19, -- 1051
-			30, -- 1051
-			math.floor(248 * fade + 0.5) -- 1051
-		), -- 1051
-		Color( -- 1051
-			24, -- 1051
-			38, -- 1051
-			54, -- 1051
-			math.floor(248 * fade + 0.5) -- 1051
-		) -- 1051
-	) -- 1051
-	uiArt:tryPlacePath( -- 1052
-		"assets/art/tex_diorama_ming.clip|ming_water", -- 1052
-		"p05_moat_water", -- 1052
-		w * 0.65, -- 1052
-		by + boxH * 0.26, -- 1052
-		w * 0.75, -- 1052
-		boxH * 0.52, -- 1052
-		{ -- 1052
-			color = Color(124, 152, 178, 255), -- 1053
-			opacity = 0.42 * fade, -- 1054
-			smooth = true, -- 1055
-			layer = 0 -- 1056
-		} -- 1056
-	) -- 1056
-	fillRadialGlow( -- 1058
-		uiGlow, -- 1058
-		bx + boxW * 0.66, -- 1058
-		by + boxH * 0.34, -- 1058
-		280, -- 1058
-		96, -- 1058
-		Color( -- 1058
-			152, -- 1058
-			194, -- 1058
-			224, -- 1058
-			math.floor(78 * fade + 0.5) -- 1058
-		), -- 1058
-		Color(40, 70, 108, 0), -- 1058
-		16 -- 1058
-	) -- 1058
-	local releaseT = smoothstep(0.68, 0.94, prog) -- 1060
-	local pinchT = smoothstep(0.24, 0.42, prog) * (1 - releaseT) -- 1061
-	local cuffX = w * 0.4 - releaseT * 310 -- 1064
-	local cuffY = by + boxH * 0.5 -- 1065
-	____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1066
-		wristX = cuffX, -- 1067
-		wristY = cuffY, -- 1068
-		angleRad = -0.05, -- 1069
-		scale = 1.28, -- 1070
-		pose = pinchT > 0.25 and "pinch" or "open", -- 1071
-		opacity = fade * (1 - releaseT * 0.88), -- 1072
-		stitchHighlight = 0.45 + 0.3 * pinchT, -- 1073
-		warmth = 0.12, -- 1074
-		uiArt = uiArt, -- 1075
-		instanceKey = "p05_zhou_cuff", -- 1076
-		layer = 4 -- 1077
-	}) -- 1077
-	local childHandX = w * 0.56 + releaseT * 46 -- 1081
-	local childHandY = by + boxH * 0.46 - releaseT * 14 -- 1082
-	drawChildHand( -- 1083
-		uiDraw, -- 1084
-		childHandX, -- 1085
-		childHandY, -- 1086
-		math.pi + 0.1, -- 1087
-		1.28, -- 1088
-		releaseT > 0.35 and "open_fingers" or "clutch", -- 1089
-		fade, -- 1090
-		true, -- 1091
-		uiArt, -- 1092
-		"p05_child_hand", -- 1093
-		5 -- 1094
-	) -- 1094
-	if releaseT > 0.01 then -- 1098
-		local dropH = boxH * releaseT * 0.92 -- 1099
-		local gateW = w * 0.48 -- 1100
-		uiArt:tryPlacePath( -- 1101
-			"assets/art/tex_diorama_ming.clip|ming_timber", -- 1101
-			"p05_gate_drop", -- 1101
-			gateW * 0.5, -- 1101
-			by + boxH - dropH * 0.5, -- 1101
-			gateW, -- 1101
-			math.max(8, dropH), -- 1101
-			{ -- 1101
-				color = Color(86, 74, 62, 255), -- 1102
-				opacity = 0.96 * fade, -- 1103
-				smooth = true, -- 1104
-				layer = 6 -- 1105
-			} -- 1105
-		) -- 1105
-		uiInkDraw:drawSegment( -- 1107
-			Vec2(0, by + boxH - dropH), -- 1107
-			Vec2(gateW, by + boxH - dropH), -- 1107
-			2.8, -- 1107
-			Color( -- 1107
-				138, -- 1107
-				122, -- 1107
-				102, -- 1107
-				math.floor(220 * fade + 0.5) -- 1107
-			) -- 1107
-		) -- 1107
-	end -- 1107
-	uiInkDraw:drawRect( -- 1111
-		Rect(0, 0, w, barH), -- 1111
-		Color( -- 1111
-			6, -- 1111
-			8, -- 1111
-			12, -- 1111
-			math.floor(245 * fade + 0.5) -- 1111
-		) -- 1111
-	) -- 1111
-	uiInkDraw:drawRect( -- 1112
-		Rect(0, h - barH, w, barH), -- 1112
-		Color( -- 1112
-			6, -- 1112
-			8, -- 1112
-			12, -- 1112
-			math.floor(245 * fade + 0.5) -- 1112
-		) -- 1112
-	) -- 1112
-	uiInkDraw:drawSegment( -- 1113
-		Vec2(0, barH), -- 1113
-		Vec2(w, barH), -- 1113
-		0.9, -- 1113
-		toColor( -- 1113
-			PALETTE.silkDim, -- 1113
-			math.floor(86 * fade + 0.5) -- 1113
-		) -- 1113
-	) -- 1113
-	uiInkDraw:drawSegment( -- 1114
-		Vec2(0, h - barH), -- 1114
-		Vec2(w, h - barH), -- 1114
-		0.9, -- 1114
-		toColor( -- 1114
-			PALETTE.silkDim, -- 1114
-			math.floor(86 * fade + 0.5) -- 1114
-		) -- 1114
-	) -- 1114
-	local lineAlpha = fade * smoothstep(0.12, 0.24, prog) * (1 - smoothstep(0.88, 0.99, prog)) -- 1117
-	if lineAlpha > 0.02 then -- 1118
-		local knockAlpha = smoothstep(0.36, 0.5, prog) -- 1119
-		drawCinematicDialoguePanel( -- 1120
-			uiDraw, -- 1120
-			uiInkDraw, -- 1120
-			uiGlow, -- 1120
-			uiArt, -- 1120
-			ctx.texts, -- 1120
-			{ -- 1120
-				speaker = "zhoushu", -- 1121
-				who = "周戍", -- 1122
-				text = LINE_P05, -- 1123
-				subText = LINE_P05_KNOCK, -- 1124
-				subAlpha = knockAlpha, -- 1125
-				alpha = lineAlpha, -- 1126
-				elapsed = math.max(0, (prog - 0.12) * 3.6), -- 1127
-				cx = w * 0.5, -- 1128
-				cy = 56, -- 1129
-				maxW = w - 64, -- 1130
-				slotPrefix = "p05_dlg", -- 1131
-				pulsePhase = self.animTime -- 1132
-			} -- 1132
-		) -- 1132
-	end -- 1132
+	local isChildRoute = self.rehearsalShot == "" and (ctx.view.storyRoute == "child" or ctx.view.storyRoute ~= "soldier" and ctx.p.maxHp > 0 and ctx.p.hp * 100 < GATE_ROUTE_PERCENT * ctx.p.maxHp) -- 1049
+	uiDraw:drawRect( -- 1055
+		Rect(0, 0, w, h), -- 1055
+		Color( -- 1055
+			7, -- 1055
+			9, -- 1055
+			14, -- 1055
+			math.floor(238 * fade + 0.5) -- 1055
+		) -- 1055
+	) -- 1055
+	fillVGradRect( -- 1057
+		uiDraw, -- 1057
+		bx, -- 1057
+		by, -- 1057
+		boxW, -- 1057
+		boxH, -- 1057
+		Color( -- 1057
+			12, -- 1057
+			19, -- 1057
+			30, -- 1057
+			math.floor(248 * fade + 0.5) -- 1057
+		), -- 1057
+		Color( -- 1057
+			24, -- 1057
+			38, -- 1057
+			54, -- 1057
+			math.floor(248 * fade + 0.5) -- 1057
+		) -- 1057
+	) -- 1057
+	uiArt:tryPlacePath( -- 1058
+		"assets/art/tex_diorama_ming.clip|ming_water", -- 1058
+		"p05_moat_water", -- 1058
+		w * 0.65, -- 1058
+		by + boxH * 0.26, -- 1058
+		w * 0.75, -- 1058
+		boxH * 0.52, -- 1058
+		{ -- 1058
+			color = Color(124, 152, 178, 255), -- 1059
+			opacity = 0.42 * fade, -- 1060
+			smooth = true, -- 1061
+			layer = 0 -- 1062
+		} -- 1062
+	) -- 1062
+	fillRadialGlow( -- 1064
+		uiGlow, -- 1064
+		bx + boxW * 0.66, -- 1064
+		by + boxH * 0.34, -- 1064
+		280, -- 1064
+		96, -- 1064
+		Color( -- 1064
+			152, -- 1064
+			194, -- 1064
+			224, -- 1064
+			math.floor(78 * fade + 0.5) -- 1064
+		), -- 1064
+		Color(40, 70, 108, 0), -- 1064
+		16 -- 1064
+	) -- 1064
+	local releaseT = smoothstep(0.68, 0.94, prog) -- 1066
+	local pinchT = smoothstep(0.24, 0.42, prog) * (1 - releaseT) -- 1067
+	if isChildRoute then -- 1070
+		local fireAlive = clamp01(1 - releaseT * 1.15) -- 1071
+		if fireAlive > 0.01 then -- 1072
+			local fireFlicker = 0.78 + 0.22 * math.sin(self.animTime * 15 + math.sin(self.animTime * 6.3)) -- 1073
+			fillRadialGlow( -- 1074
+				uiGlow, -- 1075
+				bx + boxW * 0.14, -- 1076
+				by + boxH * 0.56, -- 1077
+				boxW * 0.46, -- 1078
+				boxH * 0.64, -- 1079
+				Color( -- 1080
+					214, -- 1080
+					78, -- 1080
+					42, -- 1080
+					math.floor(118 * fireAlive * fireFlicker * fade + 0.5) -- 1080
+				), -- 1080
+				Color(148, 32, 24, 0), -- 1081
+				16 -- 1082
+			) -- 1082
+			local ei = 0 -- 1085
+			do -- 1085
+				ei = 0 -- 1086
+				while ei < 9 do -- 1086
+					local phase = (self.animTime * (0.45 + ei % 3 * 0.18) + ei * 0.17) % 1 -- 1087
+					local ex = bx + boxW * (0.04 + ei * 0.047 % 0.36) + math.sin(self.animTime * 3.4 + ei) * 14 -- 1088
+					local ey = by + boxH * (0.14 + phase * 0.76) -- 1089
+					local ea = math.floor(165 * fireAlive * fade * math.sin(phase * math.pi) + 0.5) -- 1090
+					uiGlow:drawDot( -- 1091
+						Vec2(ex, ey), -- 1091
+						1.8 + ei % 3 * 0.8, -- 1091
+						Color(246, 152, 74, ea) -- 1091
+					) -- 1091
+					ei = ei + 1 -- 1086
+				end -- 1086
+			end -- 1086
+		end -- 1086
+	end -- 1086
+	local tugBack = isChildRoute and math.sin(smoothstep(0.42, 0.68, prog) * math.pi) * (1 - releaseT) or 0 -- 1097
+	local trembleX = isChildRoute and math.sin(self.animTime * 34) * (1.8 + tugBack * 2.2) * (1 - releaseT) or 0 -- 1100
+	local trembleY = isChildRoute and math.cos(self.animTime * 29) * (1.4 + tugBack * 1.6) * (1 - releaseT) or 0 -- 1101
+	local cuffX = w * 0.4 - releaseT * 310 + tugBack * 18 + trembleX -- 1104
+	local cuffY = by + boxH * 0.5 + trembleY -- 1105
+	____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1106
+		wristX = cuffX, -- 1107
+		wristY = cuffY, -- 1108
+		angleRad = -0.05 + tugBack * 0.04, -- 1109
+		scale = 1.28, -- 1110
+		pose = pinchT > 0.25 and "pinch" or "open", -- 1111
+		opacity = fade * (1 - releaseT * 0.88), -- 1112
+		stitchHighlight = 0.45 + 0.3 * pinchT + (isChildRoute and 0.15 or 0), -- 1113
+		warmth = isChildRoute and 0.34 * (1 - releaseT) or 0.12, -- 1114
+		uiArt = uiArt, -- 1115
+		instanceKey = "p05_zhou_cuff", -- 1116
+		layer = 4 -- 1117
+	}) -- 1117
+	if isChildRoute then -- 1120
+		local stainA = math.floor(188 * fade * (1 - releaseT * 0.92) + 0.5) -- 1121
+		if stainA > 4 then -- 1122
+			uiInkDraw:drawEllipse( -- 1123
+				Vec2(cuffX - 24, cuffY - 12), -- 1123
+				18, -- 1123
+				9, -- 1123
+				Color(138, 28, 32, stainA) -- 1123
+			) -- 1123
+			uiInkDraw:drawEllipse( -- 1124
+				Vec2(cuffX - 8, cuffY - 6), -- 1124
+				11, -- 1124
+				5.5, -- 1124
+				Color( -- 1124
+					164, -- 1124
+					38, -- 1124
+					40, -- 1124
+					math.floor(stainA * 0.88 + 0.5) -- 1124
+				) -- 1124
+			) -- 1124
+			uiInkDraw:drawDot( -- 1125
+				Vec2(cuffX + 10, cuffY - 14), -- 1125
+				3.4, -- 1125
+				Color( -- 1125
+					152, -- 1125
+					32, -- 1125
+					34, -- 1125
+					math.floor(stainA * 0.82 + 0.5) -- 1125
+				) -- 1125
+			) -- 1125
+		end -- 1125
+	end -- 1125
+	local childHandX = w * 0.56 + releaseT * 46 - tugBack * 34 - trembleX * 0.7 -- 1130
+	local childHandY = by + boxH * 0.46 - releaseT * 14 + tugBack * 6 + trembleY * 0.6 -- 1131
+	drawChildHand( -- 1132
+		uiDraw, -- 1133
+		childHandX, -- 1134
+		childHandY, -- 1135
+		math.pi + 0.1 - tugBack * 0.05, -- 1136
+		1.28, -- 1137
+		releaseT > 0.35 and "open_fingers" or "clutch", -- 1138
+		fade, -- 1139
+		true, -- 1140
+		uiArt, -- 1141
+		"p05_child_hand", -- 1142
+		5 -- 1143
+	) -- 1143
+	if releaseT > 0.01 then -- 1147
+		local dropH = boxH * releaseT * 0.92 -- 1148
+		local gateW = w * 0.48 -- 1149
+		uiArt:tryPlacePath( -- 1150
+			"assets/art/tex_diorama_ming.clip|ming_timber", -- 1150
+			"p05_gate_drop", -- 1150
+			gateW * 0.5, -- 1150
+			by + boxH - dropH * 0.5, -- 1150
+			gateW, -- 1150
+			math.max(8, dropH), -- 1150
+			{ -- 1150
+				color = Color(86, 74, 62, 255), -- 1151
+				opacity = 0.96 * fade, -- 1152
+				smooth = true, -- 1153
+				layer = 6 -- 1154
+			} -- 1154
+		) -- 1154
+		uiInkDraw:drawSegment( -- 1156
+			Vec2(0, by + boxH - dropH), -- 1156
+			Vec2(gateW, by + boxH - dropH), -- 1156
+			2.8, -- 1156
+			Color( -- 1156
+				138, -- 1156
+				122, -- 1156
+				102, -- 1156
+				math.floor(220 * fade + 0.5) -- 1156
+			) -- 1156
+		) -- 1156
+		if isChildRoute then -- 1157
+			uiInkDraw:drawRect( -- 1159
+				Rect(0, by, w, boxH), -- 1159
+				Color( -- 1159
+					12, -- 1159
+					20, -- 1159
+					34, -- 1159
+					math.floor(64 * releaseT * fade + 0.5) -- 1159
+				) -- 1159
+			) -- 1159
+		end -- 1159
+	end -- 1159
+	uiInkDraw:drawRect( -- 1164
+		Rect(0, 0, w, barH), -- 1164
+		Color( -- 1164
+			6, -- 1164
+			8, -- 1164
+			12, -- 1164
+			math.floor(245 * fade + 0.5) -- 1164
+		) -- 1164
+	) -- 1164
+	uiInkDraw:drawRect( -- 1165
+		Rect(0, h - barH, w, barH), -- 1165
+		Color( -- 1165
+			6, -- 1165
+			8, -- 1165
+			12, -- 1165
+			math.floor(245 * fade + 0.5) -- 1165
+		) -- 1165
+	) -- 1165
+	uiInkDraw:drawSegment( -- 1166
+		Vec2(0, barH), -- 1166
+		Vec2(w, barH), -- 1166
+		0.9, -- 1166
+		toColor( -- 1166
+			PALETTE.silkDim, -- 1166
+			math.floor(86 * fade + 0.5) -- 1166
+		) -- 1166
+	) -- 1166
+	uiInkDraw:drawSegment( -- 1167
+		Vec2(0, h - barH), -- 1167
+		Vec2(w, h - barH), -- 1167
+		0.9, -- 1167
+		toColor( -- 1167
+			PALETTE.silkDim, -- 1167
+			math.floor(86 * fade + 0.5) -- 1167
+		) -- 1167
+	) -- 1167
+	if isChildRoute then -- 1170
+		local pleaAlpha = fade * smoothstep(0.32, 0.42, prog) * (1 - smoothstep(0.76, 0.88, prog)) -- 1171
+		if pleaAlpha > 0.02 then -- 1172
+			local pleaText = "小满：「哥！你别关门……要是数到二十你还没出来呢？！」" -- 1173
+			local pleaCx = w * 0.58 + math.sin(self.animTime * 28) * 1.1 -- 1174
+			local pleaCy = h - barH - 42 -- 1175
+			drawSilkVeil( -- 1176
+				uiDraw, -- 1176
+				uiArt, -- 1176
+				"p05_child_plea_veil", -- 1176
+				pleaCx, -- 1176
+				pleaCy, -- 1176
+				540, -- 1176
+				38, -- 1176
+				PALETTE.inkWarm, -- 1176
+				0.84 * pleaAlpha, -- 1176
+				5 -- 1176
+			) -- 1176
+			drawHairline( -- 1177
+				uiInkDraw, -- 1177
+				uiArt, -- 1177
+				"p05_child_plea_line", -- 1177
+				pleaCx, -- 1177
+				pleaCy - 18, -- 1177
+				420, -- 1177
+				PALETTE.rouge, -- 1177
+				0.68 * pleaAlpha, -- 1177
+				true, -- 1177
+				6 -- 1177
+			) -- 1177
+			ctx.texts:put( -- 1178
+				"sm", -- 1178
+				pleaText, -- 1178
+				pleaCx, -- 1178
+				pleaCy, -- 1178
+				toColor(PALETTE.crimsonCore), -- 1178
+				0.5, -- 1178
+				0.5, -- 1178
+				"Center", -- 1178
+				0.9, -- 1178
+				0.98 * pleaAlpha, -- 1178
+				0.08 -- 1178
+			) -- 1178
+		end -- 1178
+	end -- 1178
+	local lineAlpha = fade * smoothstep(0.12, 0.24, prog) * (1 - smoothstep(0.88, 0.99, prog)) -- 1183
+	if lineAlpha > 0.02 then -- 1184
+		local knockAlpha = smoothstep(0.36, 0.5, prog) -- 1185
+		drawCinematicDialoguePanel( -- 1186
+			uiDraw, -- 1186
+			uiInkDraw, -- 1186
+			uiGlow, -- 1186
+			uiArt, -- 1186
+			ctx.texts, -- 1186
+			{ -- 1186
+				speaker = "zhoushu", -- 1187
+				who = "周戍", -- 1188
+				text = LINE_P05, -- 1189
+				subText = LINE_P05_KNOCK, -- 1190
+				subAlpha = knockAlpha, -- 1191
+				alpha = lineAlpha, -- 1192
+				elapsed = math.max(0, (prog - 0.12) * 3.6), -- 1193
+				cx = w * 0.5, -- 1194
+				cy = 56, -- 1195
+				maxW = w - 64, -- 1196
+				slotPrefix = "p05_dlg", -- 1197
+				pulsePhase = self.animTime -- 1198
+			} -- 1198
+		) -- 1198
+	end -- 1198
 end -- 1032
-function CuffShotsPlugin.prototype.renderP05ExitBridge(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h, t) -- 1138
-	local enter = smoothstep(0, 0.12, t) -- 1148
-	local out = smoothstep(0.66, 1, t) -- 1149
-	local alpha = enter * (1 - out) -- 1150
-	if alpha <= 0.02 then -- 1151
-		return -- 1152
-	end -- 1152
-	local pinchT = smoothstep(0.14, 0.34, t) * (1 - out) -- 1154
-	____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1155
-		wristX = w * 0.27 - out * 260, -- 1156
-		wristY = h * 0.4, -- 1157
-		angleRad = -0.05, -- 1158
-		scale = 1.04, -- 1159
-		pose = pinchT > 0.25 and "pinch" or "open", -- 1160
-		opacity = alpha * 0.95, -- 1161
-		stitchHighlight = 0.45 + 0.28 * pinchT, -- 1162
-		uiArt = uiArt, -- 1163
-		instanceKey = "p05_live_zhou_cuff", -- 1164
-		layer = 4 -- 1165
-	}) -- 1165
-	drawChildHand( -- 1167
-		uiDraw, -- 1168
-		w * 0.39 + out * 30, -- 1169
-		h * 0.37 - out * 10, -- 1170
-		math.pi + 0.1, -- 1171
-		1.02, -- 1172
-		out > 0.32 and "open_fingers" or "clutch", -- 1173
-		alpha * 0.94, -- 1174
-		true, -- 1175
-		uiArt, -- 1176
-		"p05_live_child_hand", -- 1177
-		5 -- 1178
-	) -- 1178
-	local lineAlpha = smoothstep(0.08, 0.22, t) * (1 - smoothstep(0.82, 0.98, t)) -- 1180
-	if lineAlpha > 0.02 then -- 1181
-		local knockAlpha = smoothstep(0.32, 0.48, t) -- 1182
-		drawCinematicDialoguePanel( -- 1183
-			uiDraw, -- 1183
-			uiInkDraw, -- 1183
-			uiGlow, -- 1183
-			uiArt, -- 1183
-			ctx.texts, -- 1183
-			{ -- 1183
-				speaker = "zhoushu", -- 1184
-				who = "周戍", -- 1185
-				text = LINE_P05, -- 1186
-				subText = LINE_P05_KNOCK, -- 1187
-				subAlpha = knockAlpha, -- 1188
-				alpha = lineAlpha, -- 1189
-				elapsed = math.max(0, t * 3.6), -- 1190
-				cx = w * 0.5, -- 1191
-				cy = 96, -- 1192
-				maxW = w - 64, -- 1193
-				slotPrefix = "p05_live_dlg", -- 1194
-				pulsePhase = self.animTime -- 1195
-			} -- 1195
-		) -- 1195
-	end -- 1195
-end -- 1138
-function CuffShotsPlugin.prototype.renderG05LiveShot(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h) -- 1205
-	local view = ctx.view -- 1214
-	local gr = view.gateReunion -- 1215
-	local completed = ctx.p.phase == "gate-hand" or gr.completed -- 1216
-	local ext = clamp01(self.g05SleeveExtend) -- 1217
-	if not completed then -- 1219
-		if ext > 0.008 then -- 1220
-			local veilA = math.floor(138 * clamp01(ext * 1.15) + 0.5) -- 1221
-			fillVGradRect( -- 1222
-				uiDraw, -- 1222
-				0, -- 1222
-				h * 0.26, -- 1222
-				w, -- 1222
-				h * 0.18, -- 1222
-				Color(8, 11, 18, 0), -- 1222
-				Color(8, 11, 18, veilA) -- 1222
-			) -- 1222
-			fillVGradRect( -- 1223
-				uiDraw, -- 1223
-				0, -- 1223
-				h * 0.44, -- 1223
-				w, -- 1223
-				h * 0.18, -- 1223
-				Color(8, 11, 18, veilA), -- 1223
-				Color(8, 11, 18, 0) -- 1223
-			) -- 1223
-			local cuffX = -56 + ext * (w * 0.42 + 56) -- 1225
-			local cuffY = h * 0.44 + math.sin(self.animTime * 2.2) * 2 -- 1226
-			____exports.drawPatchedCuff( -- 1227
-				uiDraw, -- 1227
-				uiGlow, -- 1227
-				{ -- 1227
-					wristX = cuffX, -- 1228
-					wristY = cuffY, -- 1229
-					angleRad = -0.05, -- 1230
-					scale = 1.22, -- 1231
-					pose = ext > 0.82 and "clasp" or "reach", -- 1232
-					opacity = clamp01(0.32 + ext * 0.68), -- 1233
-					stitchHighlight = 0.35 + 0.6 * ext, -- 1234
-					uiArt = uiArt, -- 1235
-					instanceKey = "g05_live_zhou_cuff", -- 1236
-					layer = 4 -- 1237
-				} -- 1237
-			) -- 1237
-			local childX = w * 0.66 - ext * (w * 0.13) -- 1240
-			local childY = h * 0.41 + ext * 14 -- 1241
-			drawChildHand( -- 1242
-				uiDraw, -- 1243
-				childX, -- 1244
-				childY, -- 1245
-				math.pi + 0.08, -- 1246
-				1.2, -- 1247
-				ext > 0.88 and "clasp" or "reach_up", -- 1248
-				clamp01(0.25 + ext * 0.75), -- 1249
-				true, -- 1250
-				uiArt, -- 1251
-				"g05_live_child_hand", -- 1252
-				5 -- 1253
-			) -- 1253
-			local barW = 240 -- 1257
-			local bx0 = w * 0.5 - barW * 0.5 -- 1258
-			local by0 = 18 -- 1259
-			uiInkDraw:drawSegment( -- 1260
-				Vec2(bx0, by0), -- 1260
-				Vec2(bx0 + barW, by0), -- 1260
-				1.2, -- 1260
-				toColor(PALETTE.silkDim, 110) -- 1260
-			) -- 1260
-			uiInkDraw:drawSegment( -- 1261
-				Vec2(bx0, by0), -- 1261
-				Vec2(bx0 + barW * ext, by0), -- 1261
-				2.4, -- 1261
-				toColor(PALETTE.amberCore, 230) -- 1261
-			) -- 1261
-		else -- 1261
-			local peekPulse = 0.5 + 0.5 * math.sin(self.animTime * 2.4) -- 1263
-			____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1264
-				wristX = -120 + peekPulse * 18, -- 1265
-				wristY = h * 0.44, -- 1266
-				angleRad = -0.04, -- 1267
-				scale = 1.16, -- 1268
-				pose = "open", -- 1269
-				opacity = 0.42 + 0.24 * peekPulse, -- 1270
-				stitchHighlight = 0.35 * peekPulse, -- 1271
-				uiArt = uiArt, -- 1272
-				instanceKey = "g05_live_zhou_cuff", -- 1273
-				layer = 4 -- 1274
-			}) -- 1274
-		end -- 1274
-		if view.assistHintsEnabled then -- 1278
-			drawSilkVeil( -- 1279
-				uiDraw, -- 1279
-				uiArt, -- 1279
-				"g05_assist_veil", -- 1279
-				w * 0.5, -- 1279
-				h - 26, -- 1279
-				280, -- 1279
-				28, -- 1279
-				PALETTE.inkWash, -- 1279
-				0.72, -- 1279
-				7 -- 1279
-			) -- 1279
-			ctx.texts:put( -- 1280
-				"xs", -- 1281
-				getActiveTarget():adaptHintSentence("按住 E 牵住伸来的袖口", ctx.input.inputMode, ctx.input.gamepadLayout), -- 1282
-				w * 0.5, -- 1283
-				h - 26, -- 1284
-				toColor(PALETTE.amberCore), -- 1285
-				0.5, -- 1286
-				0.5, -- 1287
-				"Center", -- 1288
-				1.2, -- 1289
-				0.9, -- 1290
-				0.08 -- 1291
-			) -- 1291
-		end -- 1291
-		return -- 1294
-	end -- 1294
-	local t = self.g05ReunionElapsed -- 1298
-	local claspPull = smoothstep(0, 0.35, t) -- 1299
-	local tilt = smoothstep(G05_PIXEL_RETURN_START, G05_PIXEL_RETURN_END, t) -- 1300
-	local armDropY = tilt * (h * 0.3) -- 1301
-	local portraitAlpha = smoothstep(0.28, 0.85, t) -- 1304
-	if portraitAlpha > 0.02 then -- 1305
-		drawZhouShuReunionPortrait( -- 1306
-			uiDraw, -- 1306
-			uiInkDraw, -- 1306
-			uiArt, -- 1306
-			uiGlow, -- 1306
-			w, -- 1306
-			h, -- 1306
-			(1 - portraitAlpha) * 28, -- 1306
-			portraitAlpha -- 1306
-		) -- 1306
-	end -- 1306
-	local claspFade = 1 - smoothstep(0.55, 1.08, t) -- 1310
-	if claspFade > 0.02 then -- 1311
-		____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1312
-			wristX = w * 0.44, -- 1313
-			wristY = h * 0.42 - armDropY, -- 1314
-			angleRad = -0.05 + tilt * 0.22, -- 1315
-			scale = 1.22, -- 1316
-			pose = "clasp", -- 1317
-			opacity = claspFade, -- 1318
-			stitchHighlight = 0.72 * (1 - tilt * 0.5), -- 1319
-			cuffPullBack = claspPull * 0.85, -- 1320
-			warmth = tilt * 0.32, -- 1321
-			uiArt = uiArt, -- 1322
-			instanceKey = "g05_live_zhou_cuff", -- 1323
-			layer = 4 -- 1324
-		}) -- 1324
-		drawChildHand( -- 1326
-			uiDraw, -- 1327
-			w * 0.56, -- 1328
-			h * 0.4 - armDropY, -- 1329
-			math.pi + 0.05 - tilt * 0.14, -- 1330
-			1.2, -- 1331
-			"clasp", -- 1332
-			claspFade, -- 1333
-			true, -- 1334
-			uiArt, -- 1335
-			"g05_live_child_hand", -- 1336
-			5 -- 1337
-		) -- 1337
-	end -- 1337
-	local barH = math.floor(h * 0.068 + 0.5) -- 1341
-	if portraitAlpha > 0.05 then -- 1342
-		uiInkDraw:drawRect( -- 1343
-			Rect(0, 0, w, barH), -- 1343
-			Color( -- 1343
-				6, -- 1343
-				8, -- 1343
-				12, -- 1343
-				math.floor(244 * portraitAlpha + 0.5) -- 1343
-			) -- 1343
-		) -- 1343
-		uiInkDraw:drawRect( -- 1344
-			Rect(0, h - barH, w, barH), -- 1344
-			Color( -- 1344
-				6, -- 1344
-				8, -- 1344
-				12, -- 1344
-				math.floor(244 * portraitAlpha + 0.5) -- 1344
-			) -- 1344
-		) -- 1344
-	end -- 1344
-	local lineAlpha = smoothstep(0.75, 0.98, t) -- 1348
-	if lineAlpha > 0.02 then -- 1349
-		drawCinematicDialoguePanel( -- 1350
-			uiDraw, -- 1350
-			uiInkDraw, -- 1350
-			uiGlow, -- 1350
-			uiArt, -- 1350
-			ctx.texts, -- 1350
-			{ -- 1350
-				speaker = "zhoushu", -- 1351
-				who = "周戍", -- 1352
-				text = LINE_G05, -- 1353
-				alpha = lineAlpha, -- 1354
-				elapsed = math.max(0, t - 0.75), -- 1355
-				cx = w * 0.5, -- 1356
-				cy = 54, -- 1357
-				maxW = w - 64, -- 1358
-				slotPrefix = "g05_dlg", -- 1359
-				pulsePhase = self.animTime -- 1360
-			} -- 1360
-		) -- 1360
+function CuffShotsPlugin.prototype.renderP05ExitBridge(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h, t) -- 1204
+	local enter = smoothstep(0, 0.12, t) -- 1214
+	local out = smoothstep(0.66, 1, t) -- 1215
+	local alpha = enter * (1 - out) -- 1216
+	if alpha <= 0.02 then -- 1217
+		return -- 1218
+	end -- 1218
+	local pinchT = smoothstep(0.14, 0.34, t) * (1 - out) -- 1220
+	____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1221
+		wristX = w * 0.27 - out * 260, -- 1222
+		wristY = h * 0.4, -- 1223
+		angleRad = -0.05, -- 1224
+		scale = 1.04, -- 1225
+		pose = pinchT > 0.25 and "pinch" or "open", -- 1226
+		opacity = alpha * 0.95, -- 1227
+		stitchHighlight = 0.45 + 0.28 * pinchT, -- 1228
+		uiArt = uiArt, -- 1229
+		instanceKey = "p05_live_zhou_cuff", -- 1230
+		layer = 4 -- 1231
+	}) -- 1231
+	drawChildHand( -- 1233
+		uiDraw, -- 1234
+		w * 0.39 + out * 30, -- 1235
+		h * 0.37 - out * 10, -- 1236
+		math.pi + 0.1, -- 1237
+		1.02, -- 1238
+		out > 0.32 and "open_fingers" or "clutch", -- 1239
+		alpha * 0.94, -- 1240
+		true, -- 1241
+		uiArt, -- 1242
+		"p05_live_child_hand", -- 1243
+		5 -- 1244
+	) -- 1244
+	local lineAlpha = smoothstep(0.08, 0.22, t) * (1 - smoothstep(0.82, 0.98, t)) -- 1246
+	if lineAlpha > 0.02 then -- 1247
+		local knockAlpha = smoothstep(0.32, 0.48, t) -- 1248
+		drawCinematicDialoguePanel( -- 1249
+			uiDraw, -- 1249
+			uiInkDraw, -- 1249
+			uiGlow, -- 1249
+			uiArt, -- 1249
+			ctx.texts, -- 1249
+			{ -- 1249
+				speaker = "zhoushu", -- 1250
+				who = "周戍", -- 1251
+				text = LINE_P05, -- 1252
+				subText = LINE_P05_KNOCK, -- 1253
+				subAlpha = knockAlpha, -- 1254
+				alpha = lineAlpha, -- 1255
+				elapsed = math.max(0, t * 3.6), -- 1256
+				cx = w * 0.5, -- 1257
+				cy = 96, -- 1258
+				maxW = w - 64, -- 1259
+				slotPrefix = "p05_live_dlg", -- 1260
+				pulsePhase = self.animTime -- 1261
+			} -- 1261
+		) -- 1261
+	end -- 1261
+end -- 1204
+function CuffShotsPlugin.prototype.renderG05LiveShot(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h) -- 1271
+	local view = ctx.view -- 1280
+	local gr = view.gateReunion -- 1281
+	local completed = ctx.p.phase == "gate-hand" or gr.completed -- 1282
+	local ext = clamp01(self.g05SleeveExtend) -- 1283
+	if not completed then -- 1285
+		if ext > 0.008 then -- 1286
+			local veilA = math.floor(138 * clamp01(ext * 1.15) + 0.5) -- 1287
+			fillVGradRect( -- 1288
+				uiDraw, -- 1288
+				0, -- 1288
+				h * 0.26, -- 1288
+				w, -- 1288
+				h * 0.18, -- 1288
+				Color(8, 11, 18, 0), -- 1288
+				Color(8, 11, 18, veilA) -- 1288
+			) -- 1288
+			fillVGradRect( -- 1289
+				uiDraw, -- 1289
+				0, -- 1289
+				h * 0.44, -- 1289
+				w, -- 1289
+				h * 0.18, -- 1289
+				Color(8, 11, 18, veilA), -- 1289
+				Color(8, 11, 18, 0) -- 1289
+			) -- 1289
+			local cuffX = -56 + ext * (w * 0.42 + 56) -- 1291
+			local cuffY = h * 0.44 + math.sin(self.animTime * 2.2) * 2 -- 1292
+			____exports.drawPatchedCuff( -- 1293
+				uiDraw, -- 1293
+				uiGlow, -- 1293
+				{ -- 1293
+					wristX = cuffX, -- 1294
+					wristY = cuffY, -- 1295
+					angleRad = -0.05, -- 1296
+					scale = 1.22, -- 1297
+					pose = ext > 0.82 and "clasp" or "reach", -- 1298
+					opacity = clamp01(0.32 + ext * 0.68), -- 1299
+					stitchHighlight = 0.35 + 0.6 * ext, -- 1300
+					uiArt = uiArt, -- 1301
+					instanceKey = "g05_live_zhou_cuff", -- 1302
+					layer = 4 -- 1303
+				} -- 1303
+			) -- 1303
+			local childX = w * 0.66 - ext * (w * 0.13) -- 1306
+			local childY = h * 0.41 + ext * 14 -- 1307
+			drawChildHand( -- 1308
+				uiDraw, -- 1309
+				childX, -- 1310
+				childY, -- 1311
+				math.pi + 0.08, -- 1312
+				1.2, -- 1313
+				ext > 0.88 and "clasp" or "reach_up", -- 1314
+				clamp01(0.25 + ext * 0.75), -- 1315
+				true, -- 1316
+				uiArt, -- 1317
+				"g05_live_child_hand", -- 1318
+				5 -- 1319
+			) -- 1319
+			local barW = 240 -- 1323
+			local bx0 = w * 0.5 - barW * 0.5 -- 1324
+			local by0 = 18 -- 1325
+			uiInkDraw:drawSegment( -- 1326
+				Vec2(bx0, by0), -- 1326
+				Vec2(bx0 + barW, by0), -- 1326
+				1.2, -- 1326
+				toColor(PALETTE.silkDim, 110) -- 1326
+			) -- 1326
+			uiInkDraw:drawSegment( -- 1327
+				Vec2(bx0, by0), -- 1327
+				Vec2(bx0 + barW * ext, by0), -- 1327
+				2.4, -- 1327
+				toColor(PALETTE.amberCore, 230) -- 1327
+			) -- 1327
+		else -- 1327
+			local peekPulse = 0.5 + 0.5 * math.sin(self.animTime * 2.4) -- 1329
+			____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1330
+				wristX = -120 + peekPulse * 18, -- 1331
+				wristY = h * 0.44, -- 1332
+				angleRad = -0.04, -- 1333
+				scale = 1.16, -- 1334
+				pose = "open", -- 1335
+				opacity = 0.42 + 0.24 * peekPulse, -- 1336
+				stitchHighlight = 0.35 * peekPulse, -- 1337
+				uiArt = uiArt, -- 1338
+				instanceKey = "g05_live_zhou_cuff", -- 1339
+				layer = 4 -- 1340
+			}) -- 1340
+		end -- 1340
+		if view.assistHintsEnabled then -- 1344
+			drawSilkVeil( -- 1345
+				uiDraw, -- 1345
+				uiArt, -- 1345
+				"g05_assist_veil", -- 1345
+				w * 0.5, -- 1345
+				h - 26, -- 1345
+				280, -- 1345
+				28, -- 1345
+				PALETTE.inkWash, -- 1345
+				0.72, -- 1345
+				7 -- 1345
+			) -- 1345
+			ctx.texts:put( -- 1346
+				"xs", -- 1347
+				getActiveTarget():adaptHintSentence("按住 E 牵住伸来的袖口", ctx.input.inputMode, ctx.input.gamepadLayout), -- 1348
+				w * 0.5, -- 1349
+				h - 26, -- 1350
+				toColor(PALETTE.amberCore), -- 1351
+				0.5, -- 1352
+				0.5, -- 1353
+				"Center", -- 1354
+				1.2, -- 1355
+				0.9, -- 1356
+				0.08 -- 1357
+			) -- 1357
+		end -- 1357
+		return -- 1360
 	end -- 1360
-end -- 1205
-function CuffShotsPlugin.prototype.renderG05RehearsalShot(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h, t) -- 1366
-	local holdExt = smoothstep(0.55, 1.45, t) -- 1376
-	local tilt = smoothstep(1.55, 2.55, t) -- 1377
-	local claspPull = smoothstep(1.4, 1.75, t) -- 1378
-	local armDropY = tilt * (h * 0.28) -- 1379
-	local barH = math.floor(h * 0.072 + 0.5) -- 1380
-	uiDraw:drawRect( -- 1382
-		Rect(0, 0, w, h), -- 1382
-		Color(7, 9, 14, 248) -- 1382
-	) -- 1382
-	local bgTop = lerpRGBA( -- 1383
-		rgba(16, 24, 36, 250), -- 1383
-		rgba(20, 26, 36, 250), -- 1383
-		tilt -- 1383
-	) -- 1383
-	local bgBot = lerpRGBA( -- 1384
-		rgba(10, 15, 24, 250), -- 1384
-		rgba(14, 18, 26, 250), -- 1384
-		tilt -- 1384
-	) -- 1384
-	fillVGradRect( -- 1385
-		uiDraw, -- 1385
-		0, -- 1385
-		barH, -- 1385
-		w, -- 1385
-		h - barH * 2, -- 1385
-		toColor(bgBot), -- 1385
-		toColor(bgTop) -- 1385
-	) -- 1385
-	if tilt > 0.04 then -- 1387
-		drawZhouShuReunionPortrait( -- 1388
-			uiDraw, -- 1388
-			uiInkDraw, -- 1388
-			uiArt, -- 1388
-			uiGlow, -- 1388
-			w, -- 1388
-			h, -- 1388
-			(1 - tilt) * 28, -- 1388
-			tilt -- 1388
-		) -- 1388
-	end -- 1388
-	local handFade = 1 - smoothstep(1.75, 2.38, t) -- 1391
-	if handFade > 0.02 then -- 1392
-		____exports.drawPatchedCuff( -- 1393
+	local t = self.g05ReunionElapsed -- 1364
+	local claspPull = smoothstep(0, 0.35, t) -- 1365
+	local tilt = smoothstep(G05_PIXEL_RETURN_START, G05_PIXEL_RETURN_END, t) -- 1366
+	local armDropY = tilt * (h * 0.3) -- 1367
+	local portraitAlpha = smoothstep(0.28, 0.85, t) -- 1370
+	if portraitAlpha > 0.02 then -- 1371
+		drawZhouShuReunionPortrait( -- 1372
+			uiDraw, -- 1372
+			uiInkDraw, -- 1372
+			uiArt, -- 1372
+			uiGlow, -- 1372
+			w, -- 1372
+			h, -- 1372
+			(1 - portraitAlpha) * 28, -- 1372
+			portraitAlpha -- 1372
+		) -- 1372
+	end -- 1372
+	local claspFade = 1 - smoothstep(0.55, 1.08, t) -- 1376
+	if claspFade > 0.02 then -- 1377
+		____exports.drawPatchedCuff(uiDraw, uiGlow, { -- 1378
+			wristX = w * 0.44, -- 1379
+			wristY = h * 0.42 - armDropY, -- 1380
+			angleRad = -0.05 + tilt * 0.22, -- 1381
+			scale = 1.22, -- 1382
+			pose = "clasp", -- 1383
+			opacity = claspFade, -- 1384
+			stitchHighlight = 0.72 * (1 - tilt * 0.5), -- 1385
+			cuffPullBack = claspPull * 0.85, -- 1386
+			warmth = tilt * 0.32, -- 1387
+			uiArt = uiArt, -- 1388
+			instanceKey = "g05_live_zhou_cuff", -- 1389
+			layer = 4 -- 1390
+		}) -- 1390
+		drawChildHand( -- 1392
 			uiDraw, -- 1393
-			uiGlow, -- 1393
-			{ -- 1393
-				wristX = w * 0.06 + holdExt * (w * 0.38), -- 1394
-				wristY = h * 0.48 - armDropY, -- 1395
-				angleRad = -0.05 + tilt * 0.2, -- 1396
-				scale = 1.24, -- 1397
-				pose = t >= 1.4 and "clasp" or "reach", -- 1398
-				opacity = clamp01(0.28 + holdExt * 0.72) * handFade, -- 1399
-				stitchHighlight = 0.45 + 0.45 * holdExt * (1 - tilt * 0.4), -- 1400
-				cuffPullBack = claspPull * 0.85, -- 1401
-				warmth = tilt * 0.32, -- 1402
-				uiArt = uiArt, -- 1403
-				instanceKey = "g05_reh_zhou_cuff", -- 1404
-				layer = 4 -- 1405
-			} -- 1405
-		) -- 1405
-		drawChildHand( -- 1407
-			uiDraw, -- 1408
-			w * 0.68 - holdExt * (w * 0.12), -- 1409
-			h * 0.44 - armDropY, -- 1410
-			math.pi + 0.06, -- 1411
-			1.22, -- 1412
-			t >= 1.4 and "clasp" or "reach_up", -- 1413
-			clamp01(0.35 + holdExt * 0.65) * handFade, -- 1414
-			true, -- 1415
+			w * 0.56, -- 1394
+			h * 0.4 - armDropY, -- 1395
+			math.pi + 0.05 - tilt * 0.14, -- 1396
+			1.2, -- 1397
+			"clasp", -- 1398
+			claspFade, -- 1399
+			true, -- 1400
+			uiArt, -- 1401
+			"g05_live_child_hand", -- 1402
+			5 -- 1403
+		) -- 1403
+	end -- 1403
+	local barH = math.floor(h * 0.068 + 0.5) -- 1407
+	if portraitAlpha > 0.05 then -- 1408
+		uiInkDraw:drawRect( -- 1409
+			Rect(0, 0, w, barH), -- 1409
+			Color( -- 1409
+				6, -- 1409
+				8, -- 1409
+				12, -- 1409
+				math.floor(244 * portraitAlpha + 0.5) -- 1409
+			) -- 1409
+		) -- 1409
+		uiInkDraw:drawRect( -- 1410
+			Rect(0, h - barH, w, barH), -- 1410
+			Color( -- 1410
+				6, -- 1410
+				8, -- 1410
+				12, -- 1410
+				math.floor(244 * portraitAlpha + 0.5) -- 1410
+			) -- 1410
+		) -- 1410
+	end -- 1410
+	local lineAlpha = smoothstep(0.75, 0.98, t) -- 1414
+	if lineAlpha > 0.02 then -- 1415
+		drawCinematicDialoguePanel( -- 1416
+			uiDraw, -- 1416
+			uiInkDraw, -- 1416
+			uiGlow, -- 1416
 			uiArt, -- 1416
-			"g05_reh_child_hand", -- 1417
-			5 -- 1418
-		) -- 1418
-	end -- 1418
-	uiInkDraw:drawRect( -- 1422
-		Rect(0, 0, w, barH), -- 1422
-		Color(6, 8, 12, 246) -- 1422
-	) -- 1422
-	uiInkDraw:drawRect( -- 1423
-		Rect(0, h - barH, w, barH), -- 1423
-		Color(6, 8, 12, 246) -- 1423
-	) -- 1423
-	uiInkDraw:drawSegment( -- 1424
-		Vec2(0, barH), -- 1424
-		Vec2(w, barH), -- 1424
-		0.9, -- 1424
-		toColor(PALETTE.silkDim, 86) -- 1424
-	) -- 1424
-	uiInkDraw:drawSegment( -- 1425
-		Vec2(0, h - barH), -- 1425
-		Vec2(w, h - barH), -- 1425
-		0.9, -- 1425
-		toColor(PALETTE.silkDim, 86) -- 1425
-	) -- 1425
-	local lineAlpha = smoothstep(2.35, 2.65, t) -- 1427
-	if lineAlpha > 0.02 then -- 1428
-		drawCinematicDialoguePanel( -- 1429
-			uiDraw, -- 1429
-			uiInkDraw, -- 1429
-			uiGlow, -- 1429
-			uiArt, -- 1429
-			ctx.texts, -- 1429
-			{ -- 1429
-				speaker = "zhoushu", -- 1430
-				who = "周戍", -- 1431
-				text = LINE_G05, -- 1432
-				alpha = lineAlpha, -- 1433
-				elapsed = math.max(0, t - 2.35), -- 1434
-				cx = w * 0.5, -- 1435
-				cy = 54, -- 1436
-				maxW = w - 64, -- 1437
-				slotPrefix = "g05_reh_dlg", -- 1438
-				pulsePhase = self.animTime -- 1439
-			} -- 1439
-		) -- 1439
-	end -- 1439
-end -- 1366
-function ____exports.createCuffShotsPlugin() -- 1445
-	return __TS__New(____exports.CuffShotsPlugin) -- 1446
-end -- 1445
+			ctx.texts, -- 1416
+			{ -- 1416
+				speaker = "zhoushu", -- 1417
+				who = "周戍", -- 1418
+				text = LINE_G05, -- 1419
+				alpha = lineAlpha, -- 1420
+				elapsed = math.max(0, t - 0.75), -- 1421
+				cx = w * 0.5, -- 1422
+				cy = 54, -- 1423
+				maxW = w - 64, -- 1424
+				slotPrefix = "g05_dlg", -- 1425
+				pulsePhase = self.animTime -- 1426
+			} -- 1426
+		) -- 1426
+	end -- 1426
+end -- 1271
+function CuffShotsPlugin.prototype.renderG05RehearsalShot(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, w, h, t) -- 1432
+	local holdExt = smoothstep(0.55, 1.45, t) -- 1442
+	local tilt = smoothstep(1.55, 2.55, t) -- 1443
+	local claspPull = smoothstep(1.4, 1.75, t) -- 1444
+	local armDropY = tilt * (h * 0.28) -- 1445
+	local barH = math.floor(h * 0.072 + 0.5) -- 1446
+	uiDraw:drawRect( -- 1448
+		Rect(0, 0, w, h), -- 1448
+		Color(7, 9, 14, 248) -- 1448
+	) -- 1448
+	local bgTop = lerpRGBA( -- 1449
+		rgba(16, 24, 36, 250), -- 1449
+		rgba(20, 26, 36, 250), -- 1449
+		tilt -- 1449
+	) -- 1449
+	local bgBot = lerpRGBA( -- 1450
+		rgba(10, 15, 24, 250), -- 1450
+		rgba(14, 18, 26, 250), -- 1450
+		tilt -- 1450
+	) -- 1450
+	fillVGradRect( -- 1451
+		uiDraw, -- 1451
+		0, -- 1451
+		barH, -- 1451
+		w, -- 1451
+		h - barH * 2, -- 1451
+		toColor(bgBot), -- 1451
+		toColor(bgTop) -- 1451
+	) -- 1451
+	if tilt > 0.04 then -- 1453
+		drawZhouShuReunionPortrait( -- 1454
+			uiDraw, -- 1454
+			uiInkDraw, -- 1454
+			uiArt, -- 1454
+			uiGlow, -- 1454
+			w, -- 1454
+			h, -- 1454
+			(1 - tilt) * 28, -- 1454
+			tilt -- 1454
+		) -- 1454
+	end -- 1454
+	local handFade = 1 - smoothstep(1.75, 2.38, t) -- 1457
+	if handFade > 0.02 then -- 1458
+		____exports.drawPatchedCuff( -- 1459
+			uiDraw, -- 1459
+			uiGlow, -- 1459
+			{ -- 1459
+				wristX = w * 0.06 + holdExt * (w * 0.38), -- 1460
+				wristY = h * 0.48 - armDropY, -- 1461
+				angleRad = -0.05 + tilt * 0.2, -- 1462
+				scale = 1.24, -- 1463
+				pose = t >= 1.4 and "clasp" or "reach", -- 1464
+				opacity = clamp01(0.28 + holdExt * 0.72) * handFade, -- 1465
+				stitchHighlight = 0.45 + 0.45 * holdExt * (1 - tilt * 0.4), -- 1466
+				cuffPullBack = claspPull * 0.85, -- 1467
+				warmth = tilt * 0.32, -- 1468
+				uiArt = uiArt, -- 1469
+				instanceKey = "g05_reh_zhou_cuff", -- 1470
+				layer = 4 -- 1471
+			} -- 1471
+		) -- 1471
+		drawChildHand( -- 1473
+			uiDraw, -- 1474
+			w * 0.68 - holdExt * (w * 0.12), -- 1475
+			h * 0.44 - armDropY, -- 1476
+			math.pi + 0.06, -- 1477
+			1.22, -- 1478
+			t >= 1.4 and "clasp" or "reach_up", -- 1479
+			clamp01(0.35 + holdExt * 0.65) * handFade, -- 1480
+			true, -- 1481
+			uiArt, -- 1482
+			"g05_reh_child_hand", -- 1483
+			5 -- 1484
+		) -- 1484
+	end -- 1484
+	uiInkDraw:drawRect( -- 1488
+		Rect(0, 0, w, barH), -- 1488
+		Color(6, 8, 12, 246) -- 1488
+	) -- 1488
+	uiInkDraw:drawRect( -- 1489
+		Rect(0, h - barH, w, barH), -- 1489
+		Color(6, 8, 12, 246) -- 1489
+	) -- 1489
+	uiInkDraw:drawSegment( -- 1490
+		Vec2(0, barH), -- 1490
+		Vec2(w, barH), -- 1490
+		0.9, -- 1490
+		toColor(PALETTE.silkDim, 86) -- 1490
+	) -- 1490
+	uiInkDraw:drawSegment( -- 1491
+		Vec2(0, h - barH), -- 1491
+		Vec2(w, h - barH), -- 1491
+		0.9, -- 1491
+		toColor(PALETTE.silkDim, 86) -- 1491
+	) -- 1491
+	local lineAlpha = smoothstep(2.35, 2.65, t) -- 1493
+	if lineAlpha > 0.02 then -- 1494
+		drawCinematicDialoguePanel( -- 1495
+			uiDraw, -- 1495
+			uiInkDraw, -- 1495
+			uiGlow, -- 1495
+			uiArt, -- 1495
+			ctx.texts, -- 1495
+			{ -- 1495
+				speaker = "zhoushu", -- 1496
+				who = "周戍", -- 1497
+				text = LINE_G05, -- 1498
+				alpha = lineAlpha, -- 1499
+				elapsed = math.max(0, t - 2.35), -- 1500
+				cx = w * 0.5, -- 1501
+				cy = 54, -- 1502
+				maxW = w - 64, -- 1503
+				slotPrefix = "g05_reh_dlg", -- 1504
+				pulsePhase = self.animTime -- 1505
+			} -- 1505
+		) -- 1505
+	end -- 1505
+end -- 1432
+function ____exports.createCuffShotsPlugin() -- 1511
+	return __TS__New(____exports.CuffShotsPlugin) -- 1512
+end -- 1511
 --- 供 M1 合流接线与本地验收脚本使用的一键注册辅助：
 -- M1 在 frontend.ts 仅需调用 registerFe01Plugins(this)（不修改热点文件大块代码）。
-function ____exports.registerFe01Plugins(fe) -- 1453
-	local gateTransition = createGateTransitionPlugin() -- 1457
-	local cuffShots = ____exports.createCuffShotsPlugin() -- 1458
-	fe:registerPlugin(gateTransition) -- 1459
-	fe:registerPlugin(cuffShots) -- 1460
-	return {gateTransition = gateTransition, cuffShots = cuffShots} -- 1461
-end -- 1453
-return ____exports -- 1453
+function ____exports.registerFe01Plugins(fe) -- 1519
+	local gateTransition = createGateTransitionPlugin() -- 1523
+	local cuffShots = ____exports.createCuffShotsPlugin() -- 1524
+	fe:registerPlugin(gateTransition) -- 1525
+	fe:registerPlugin(cuffShots) -- 1526
+	return {gateTransition = gateTransition, cuffShots = cuffShots} -- 1527
+end -- 1519
+return ____exports -- 1519

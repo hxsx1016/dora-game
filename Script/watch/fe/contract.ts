@@ -1262,7 +1262,7 @@ export class DualRouteContract {
         const livePhase = p.phase as string;
         if (p.room.key === "museum") {
             if (livePhase === "museum-cabinet") {
-                museumPhase = museumPhase === "well_reflect" ? "well_reflect" : "hall_walk";
+                museumPhase = p.run.source !== "chapter" && museumPhase === "well_reflect" ? "well_reflect" : "hall_walk";
             } else if (livePhase === "museum-hall" || livePhase === "museum-lamp") {
                 museumPhase = "hall_walk";
             } else if (livePhase === "museum-return") {

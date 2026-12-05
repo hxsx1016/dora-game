@@ -15,6 +15,7 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
+import { FOREST_BUSH_ZONES } from "Script/watch/rooms";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 import { Tower3DDebugState, Xiaoman3DTowerController } from "Script/watch/fe/scenes/xiaoman3d_tower";
@@ -45,19 +46,50 @@ interface ForestGrassClump {
     readonly yaw: number;
     readonly scaleX: number;
     readonly scaleY: number;
+    /** 所属隐蔽高草丛区索引（>=0 与 FOREST_BUSH_ZONES 绑定，-1 为纯路边矮装饰草）。 */
+    readonly zoneIdx: number;
 }
 
-/** 森林沿路边与溪岸自然野草丛（严格落在干岸草坪，避开旧渠 700..790 与溪湾 1150..1260 水面，且近侧压低零遮挡） */
-const FOREST_GRASS_CLUMPS: readonly ForestGrassClump[] = [
-    { x: 170,  z:  0.54, yaw:  18, scaleX: 0.95, scaleY: 0.82 },
-    { x: 258,  z: -0.58, yaw:  12, scaleX: 1.08, scaleY: 1.02 },
-    { x: 422,  z:  0.52, yaw: -16, scaleX: 0.96, scaleY: 0.84 },
-    { x: 676,  z: -0.56, yaw: 155, scaleX: 1.12, scaleY: 1.05 },
-    { x: 816,  z:  0.48, yaw:  24, scaleX: 0.98, scaleY: 0.86 },
-    { x: 1126, z: -0.62, yaw: 168, scaleX: 1.14, scaleY: 1.08 },
-    { x: 1284, z:  0.46, yaw: -22, scaleX: 0.96, scaleY: 0.85 },
-    { x: 1492, z: -0.72, yaw: 140, scaleX: 1.10, scaleY: 1.00 },
-];
+/** 根据 FOREST_BUSH_ZONES 单一真源生成分层立体隐蔽高草丛（后排 0.52–0.56m 高密包覆、前缘 0.26–0.30m 压低不挡头肩）+ 少量路边矮装饰草。 */
+function buildForestGrassClumps(): ForestGrassClump[] {
+    const out: ForestGrassClump[] = [];
+    let zi = 0;
+    for (zi = 0; zi < FOREST_BUSH_ZONES.length; zi++) {
+        const z = FOREST_BUSH_ZONES[zi];
+        const w = z.x1 - z.x0;
+        const cx = (z.x0 + z.x1) * 0.5;
+        const zBack = -(z.depth.max / 100) + 0.16;   // ≈ -0.52 (靠北高草背墙)
+        const zMid = -0.15;                           // 贴近小满身侧与身后
+        const zFront = -(z.depth.min / 100) - 0.10;   // ≈ +0.22 (近相机前缘矮叶，清晰圈界零遮挡)
+        const wide = w >= 75;
+        const dx = wide ? w * 0.25 : w * 0.22;
+        const sxBack = wide ? 0.94 : 0.78;
+        const sxCore = wide ? 1.02 : 0.82;
+        const sxFront = wide ? 0.84 : 0.80;
+
+        // 后排高草（0.52..0.56m）
+        out.push({ x: cx - dx, z: zBack, yaw: 14 + zi * 19, scaleX: sxBack, scaleY: 1.16, zoneIdx: zi });
+        out.push({ x: cx + dx, z: zBack + 0.03, yaw: 162 - zi * 17, scaleX: sxBack, scaleY: 1.12, zoneIdx: zi });
+        // 中核厚草（0.45m，自然遮护蹲伏小满躯干）
+        out.push({ x: cx, z: zMid, yaw: -12 + zi * 23, scaleX: sxCore, scaleY: 0.96, zoneIdx: zi });
+        // 前缘低拱叶簇（0.26..0.29m，明确界定隐蔽草丛范围而不挡脸）
+        if (wide) {
+            out.push({ x: cx - dx * 0.92, z: zFront, yaw: -20 + zi * 15, scaleX: sxFront, scaleY: 0.58, zoneIdx: zi });
+            out.push({ x: cx + dx * 0.92, z: zFront + 0.02, yaw: 24 - zi * 13, scaleX: sxFront, scaleY: 0.56, zoneIdx: zi });
+        } else {
+            out.push({ x: cx, z: zFront, yaw: 18, scaleX: sxFront, scaleY: 0.60, zoneIdx: zi });
+        }
+    }
+    // 非隐蔽区路边零星低矮野草（压低至 ~0.20m，与高大成片的隐蔽草丛形成鲜明层级区分）
+    out.push({ x: 170,  z:  0.64, yaw:  18, scaleX: 0.74, scaleY: 0.44, zoneIdx: -1 });
+    out.push({ x: 258,  z: -0.68, yaw:  12, scaleX: 0.82, scaleY: 0.50, zoneIdx: -1 });
+    out.push({ x: 672,  z: -0.66, yaw: 155, scaleX: 0.80, scaleY: 0.48, zoneIdx: -1 });
+    out.push({ x: 1295, z:  0.58, yaw: -22, scaleX: 0.76, scaleY: 0.44, zoneIdx: -1 });
+    out.push({ x: 1492, z: -0.74, yaw: 140, scaleX: 0.84, scaleY: 0.50, zoneIdx: -1 });
+    return out;
+}
+
+const FOREST_GRASS_CLUMPS: readonly ForestGrassClump[] = buildForestGrassClumps();
 
 export interface Xiaoman3DEntitiesDebug {
     room: string;
@@ -132,6 +164,7 @@ export class Xiaoman3DEntities {
     private gateClothPlaying = false;
     private gateDoorCloseFrac = 0;
     private gateBreathTimer = 0;
+    private prevBehindGateImpulse = 0;
 
     // Outside 城外
     private cart: Model3D.Type | undefined;
@@ -171,6 +204,8 @@ export class Xiaoman3DEntities {
     private boughR: Model3D.Type | undefined;
     private creekReveal = 0;
     private lastSnappedTwig = -1;
+    private prevBushZone = -1;
+    private bushLeafTimer = 0;
 
     // Tower 北塔全 3D 演出子控制器
     private towerCtrl: Xiaoman3DTowerController;
@@ -314,6 +349,7 @@ export class Xiaoman3DEntities {
             this.latchLiftFrac = p.cartLatchBounds() === undefined ? 1 : 0;
             this.gateDoorCloseFrac = p.countTick >= 360 ? 1 : 0;
             this.gateBreathTimer = 0;
+            this.prevBehindGateImpulse = 0;
             this.clothWispTimer = 0;
             this.culvertMistTimer = 0;
             if (p.room.key === "tower") {
@@ -348,7 +384,7 @@ export class Xiaoman3DEntities {
         }
 
         if (p.room.key === "gate") {
-            this.updateGate(p, safeDt, vfx, cue);
+            this.updateGate(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "outside") {
             this.updateOutside(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "village") {
@@ -372,25 +408,41 @@ export class Xiaoman3DEntities {
 
     // ---------------------------------------------------------------- Gate 城门风台 24 秒真 3D 转景
 
-    private updateGate(p: Play, dt: number, vfx: Xiaoman3DVfx, cue: CinematicCamContext): void {
+    private updateGate(
+        p: Play,
+        dt: number,
+        vfx: Xiaoman3DVfx,
+        cue: CinematicCamContext,
+        onShake: (trauma: number) => void,
+    ): void {
         const ox = p.ox / 100;
         const doorX = (p.room.story?.gate?.doorX ?? p.ox + 860) / 100;
         const m = clamp01(cue.gate.effectiveMorph);
         const tick = cue.gate.countTick;
+        const imp = clamp01(cue.gate.behindGateImpulse ?? 0);
+        const silent = cue.gate.behindGateSilent === true;
 
-        // 从城内火光微暖过渡到城外寒夜冷月护城河
+        // 门内断后搏杀脉冲上升沿：触发城门轻微镜头震动与门缝灰尘簌落
+        if (dt > 0 && imp > this.prevBehindGateImpulse + 0.15) {
+            onShake(Math.min(0.32, 0.10 + imp * 0.22));
+            vfx.spawnWoodSplinters(doorX * 100 + 8, 92, 0);
+        }
+        this.prevBehindGateImpulse = imp;
+
+        // 从城内火光微暖过渡到城外极寒铅青冷月（12 声死寂后进一步压冷）
+        const coldShift = silent ? Math.min(1, m + 0.18) : m;
         this.moonLight.color = Color3(
-            Math.round(lerp(160, 128, m)),
-            Math.round(lerp(172, 166, m)),
-            Math.round(lerp(196, 222, m)),
+            Math.round(lerp(158, 108, coldShift)),
+            Math.round(lerp(170, 148, coldShift)),
+            Math.round(lerp(194, 212, coldShift)),
         );
-        this.moonLight.intensity = lerp(1.38, 1.72, m);
+        this.moonLight.intensity = lerp(1.36, 1.56, m);
         this.moonLight.angles = Vec3(-42, lerp(-18, -32, m), 0);
 
-        this.fillLight.color = Color3(64, 88, 122);
-        this.fillLight.intensity = 0.58;
+        this.fillLight.color = Color3(54, 76, 110);
+        this.fillLight.intensity = lerp(0.54, 0.38, coldShift);
 
-        // 1. 重型铁钉城门扇（0..6s 沉稳闭合，将城内暖光收束成一道渐暗门缝）
+        // 1. 重型铁钉城门扇（0..6s 沉稳闭合，门后撞击脉冲时门板微颤）
         if (this.gateDoor === undefined) {
             this.gateDoor = mountModel(this.container, PATH_GATE_DOOR);
         }
@@ -399,20 +451,31 @@ export class Xiaoman3DEntities {
             : 1.0;
         this.gateDoorCloseFrac = targetClose;
         this.gateDoor.visible = true;
-        this.gateDoor.position = Vec3(doorX + 0.04, 0.0, -0.50);
+        const rattle = imp > 0.05 ? Math.sin(this.time * 58) * 0.012 * imp : 0;
+        this.gateDoor.position = Vec3(doorX + 0.04 + rattle, 0.0, -0.50);
         // 门扇从城内微开 (-54°) 沉稳合拢至 0° 封闭门洞
-        this.gateDoor.angles = Vec3(0, -(1 - this.gateDoorCloseFrac) * 54, 0);
+        this.gateDoor.angles = Vec3(0, -(1 - this.gateDoorCloseFrac) * 54 + rattle * 45, 0);
 
-        // 城门内缝隙暖光（随门合拢渐弱，男主线待握重逢时再亮起一丝回叩微温）
-        const innerWarm = (1 - this.gateDoorCloseFrac * 0.86) + (p.phase === "gate-wait" ? 0.25 : 0);
-        this.roomLightA.color = Color3(248, 178, 92);
-        this.roomLightA.intensity = Math.max(0.25, 2.35 * innerWarm) * (0.94 + Math.sin(this.time * 3.1) * 0.06);
+        // 城门内缝隙暖光：1..12 声随门内搏斗火光急促闪烁；12 声撞门死寂后彻底熄灭（男主线待握重逢时回暖）
+        const fireFlick = 0.84 + Math.sin(this.time * 13.5) * 0.16;
+        let innerWarm = (1 - this.gateDoorCloseFrac * 0.86) + imp * 0.95;
+        if (silent && p.phase !== "gate-wait") {
+            innerWarm = Math.max(0.02, imp * 0.55);
+        } else if (p.phase === "gate-wait") {
+            innerWarm += 0.28;
+        }
+        this.roomLightA.color = Color3(
+            Math.round(lerp(248, 224, imp)),
+            Math.round(lerp(176, 98, imp)),
+            Math.round(lerp(92, 48, imp)),
+        );
+        this.roomLightA.intensity = Math.max(0.04, 2.35 * innerWarm) * (imp > 0.1 ? fireFlick : (0.94 + Math.sin(this.time * 3.1) * 0.06));
         this.roomLightA.range = 4.6;
         this.roomLightA.position = Vec3(doorX - 0.35, 0.82, 0.05);
 
         // 外侧栈道冷月聚焦 + 远方红布木桩微光
-        this.roomLightB.color = Color3(156, 192, 232);
-        this.roomLightB.intensity = lerp(0.70, 1.55, m);
+        this.roomLightB.color = Color3(144, 182, 226);
+        this.roomLightB.intensity = lerp(0.68, 1.38, m);
         this.roomLightB.range = 5.0;
         this.roomLightB.position = Vec3(ox + 10.65, 1.32, 0.42);
 
@@ -453,11 +516,21 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(148, 182, 228);
-        this.moonLight.intensity = 1.78;
+        // 孤寒铅青主月光 + 压低平光以拉大寒夜影调对比（红布回忆瞬间柔和回暖）
+        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
+        this.moonLight.color = Color3(
+            Math.round(lerp(126, 174, memW)),
+            Math.round(lerp(164, 182, memW)),
+            Math.round(lerp(218, 206, memW)),
+        );
+        this.moonLight.intensity = lerp(1.56, 1.70, memW);
         this.moonLight.angles = Vec3(-44, -26, 0);
-        this.fillLight.color = Color3(74, 98, 134);
-        this.fillLight.intensity = 0.62;
+        this.fillLight.color = Color3(
+            Math.round(lerp(56, 92, memW)),
+            Math.round(lerp(78, 92, memW)),
+            Math.round(lerp(116, 102, memW)),
+        );
+        this.fillLight.intensity = lerp(0.44, 0.56, memW);
 
         // 远端北塔微灯点光源（1120 处）
         const pulse = 0.92 + Math.sin(this.time * 2.4) * 0.08;
@@ -467,7 +540,6 @@ export class Xiaoman3DEntities {
         this.roomLightA.position = Vec3(ox + 11.20, 1.55, -0.75);
 
         // 首次握柄 3D 红布记忆暖光（用实体 3D 暖光 + 金尘替代平面 2D 缝布贴图弹窗！）
-        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
         this.roomLightB.color = Color3(
             Math.round(lerp(166, 255, memW)),
             Math.round(lerp(192, 192, memW)),
@@ -569,11 +641,12 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(138, 172, 220);
-        this.moonLight.intensity = 1.62;
+        // 空村幽闭墨青布光：压低环境补光拉大阴影反差，强化桌底孤身躲避压迫感
+        this.moonLight.color = Color3(118, 152, 204);
+        this.moonLight.intensity = 1.46;
         this.moonLight.angles = Vec3(-52, -32, 0);
-        this.fillLight.color = Color3(68, 88, 118);
-        this.fillLight.intensity = 0.58;
+        this.fillLight.color = Color3(48, 66, 96);
+        this.fillLight.intensity = 0.36;
 
         // 院门斜射月光聚焦在铁盆(548)、硬砖(608)与暗渠口(600)
         const culvertPulse = p.passed ? (0.85 + 0.15 * Math.sin(this.time * 2.2)) : 1.0;
@@ -736,11 +809,21 @@ export class Xiaoman3DEntities {
     ): void {
         const ox = p.ox / 100;
 
-        this.moonLight.color = Color3(138, 178, 212);
-        this.moonLight.intensity = 1.76;
+        // 密林前半段深寒雾青 -> 走近溪湾水灯与林缘 (1140..1450) 平滑渗入拂晓前微暖靛紫
+        const creekDawn = smoothstep(p.ox + 1140, p.ox + 1450, p.player.x);
+        this.moonLight.color = Color3(
+            Math.round(lerp(120, 166, creekDawn)),
+            Math.round(lerp(164, 178, creekDawn)),
+            Math.round(lerp(198, 212, creekDawn)),
+        );
+        this.moonLight.intensity = lerp(1.52, 1.74, creekDawn);
         this.moonLight.angles = Vec3(-46, -24, 0);
-        this.fillLight.color = Color3(68, 96, 114);
-        this.fillLight.intensity = 0.68;
+        this.fillLight.color = Color3(
+            Math.round(lerp(52, 82, creekDawn)),
+            Math.round(lerp(76, 94, creekDawn)),
+            Math.round(lerp(96, 116, creekDawn)),
+        );
+        this.fillLight.intensity = lerp(0.46, 0.64, creekDawn);
 
         // 溪湾水灯暖光（1224 处）
         const flick = 0.90 + Math.sin(this.time * 3.6) * 0.06 + Math.cos(this.time * 6.1) * 0.04;
@@ -798,17 +881,66 @@ export class Xiaoman3DEntities {
             this.dog.play(nextDogAnim, true);
         }
 
-        // 2. 林径与水岸自然野草丛（全部落在干岸草坪，彻底告别水中直立绿牙签）
+        // 2. 林径与岸畔隐蔽高草丛集群（与 FOREST_BUSH_ZONES 单一真源 100% 绑定，带地面苔叶底影、钻草拨动与飘叶反馈）
         if (this.grasses.length === 0) {
             let gIdx = 0;
             for (gIdx = 0; gIdx < FOREST_GRASS_CLUMPS.length; gIdx++) {
                 this.grasses.push(mountModel(this.container, PATH_GRASS));
             }
         }
+        const playerLx = p.player.x - p.ox;
+        let activeBushZone = -1;
+        let zi = 0;
+        for (zi = 0; zi < FOREST_BUSH_ZONES.length; zi++) {
+            const bz = FOREST_BUSH_ZONES[zi];
+            const insideZone = playerLx >= bz.x0 && playerLx <= bz.x1
+                && p.player.depth >= bz.depth.min && p.player.depth <= bz.depth.max && p.player.y <= 14;
+            if (insideZone) {
+                activeBushZone = zi;
+            }
+            const cx = p.ox + (bz.x0 + bz.x1) * 0.5;
+            const cy = -(bz.depth.min + bz.depth.max) * 0.5;
+            const rx = (bz.x1 - bz.x0) * 0.54;
+            const ry = (bz.depth.max - bz.depth.min) * 0.48;
+            const shelteredHere = insideZone && p.inBrushCover;
+            groundFx.drawEllipse(
+                Vec2(cx, cy),
+                rx + (shelteredHere ? 4 : 2),
+                ry + (shelteredHere ? 4 : 2),
+                shelteredHere ? Color(124, 198, 160, 120) : Color(76, 132, 104, 58),
+            );
+            groundFx.drawEllipse(
+                Vec2(cx, cy),
+                rx,
+                ry,
+                shelteredHere ? Color(48, 96, 74, 132) : Color(30, 62, 48, 98),
+            );
+        }
+        const movingInBush = activeBushZone >= 0 && (Math.abs(p.player.vx) > 8 || Math.abs(p.player.depthSpeed) > 8);
+        if (dt > 0) {
+            if (activeBushZone >= 0 && activeBushZone !== this.prevBushZone) {
+                vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                this.bushLeafTimer = 0;
+            } else if (movingInBush) {
+                this.bushLeafTimer += dt;
+                if (this.bushLeafTimer >= 0.42) {
+                    this.bushLeafTimer = 0;
+                    vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                }
+            } else {
+                this.bushLeafTimer = 0;
+            }
+        }
+        this.prevBushZone = activeBushZone;
+
         let gi = 0;
         for (gi = 0; gi < FOREST_GRASS_CLUMPS.length; gi++) {
             const c = FOREST_GRASS_CLUMPS[gi];
-            const sway = Math.sin(this.time * 1.8 + gi * 1.1) * 2.2;
+            const distToPlayer = Math.abs(playerLx - c.x) + Math.abs(-p.player.depth / 100 - c.z) * 100;
+            const rustle = (c.zoneIdx >= 0 && c.zoneIdx === activeBushZone && distToPlayer < 85)
+                ? Math.sin(this.time * 11.5 + gi * 1.7) * (movingInBush ? 6.8 : 3.2)
+                : 0;
+            const sway = Math.sin(this.time * 1.8 + gi * 1.1) * 2.4 + rustle;
             const clump = this.grasses[gi];
             clump.visible = true;
             clump.position = Vec3(ox + c.x / 100, 0.0, c.z);

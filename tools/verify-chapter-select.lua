@@ -3,7 +3,7 @@
 -- 2. 三轨几何拓扑（共通 > 双人 2D > 小满 3D，终章右端对齐，博物馆右侧汇流）；
 -- 3. 方向键二维导航（共通 / 双人 / 小满 / 博物馆往返与分叉枢纽联动）；
 -- 4. 城门「四十五秒」起手血量试玩切换（满血 3/3 vs 负伤 2/3）及失败重试保持负伤；
--- 5. 博物馆番外未解锁拦截与解锁后从 museum-cabinet 完整重温（不污染正式档案）。
+-- 5. 博物馆隐藏关卡：未看过前弹二次确认（取消留页 / 确认可直达且不污染正式档案）、正式局旧井仍保持双通关条件、看过后直接重温。
 
 local Dora = require("Dora")
 local Content = Dora.Content
@@ -169,27 +169,207 @@ check("4.2 城门负伤试玩起手 2/3（<80% 门槛）", pGateInj.hp == 2 and 
 pGateInj:gateFailed()
 check("4.3 城门负伤试玩被击倒重试后仍保持 2/3 血量", pGateInj.hp == 2 and pGateInj.maxHp == 3, string.format("hp=%d/%d", pGateInj.hp, pGateInj.maxHp))
 
--- 5. 博物馆番外：未解锁拦截 & 解锁后可直达重温且不污染正式档案
+-- 5. 博物馆隐藏关卡：未看过前弹二次确认可提前进入（不污染正式档案），看过后直接重温，正式局旧井仍严格要求双通关
+fe.menus:setArchiveState({ childCleared = false, soldierCleared = false, museumSeen = false })
 fe.menus:openChapters(rooms.roomIndexByKey("tower"), "soldier")
 check("5.1 openChapters(tower, soldier) 定位北塔·团圆", fe.menus.chapterSelected == 13, "sel=" .. tostring(fe.menus.chapterSelected))
 fe.menus:onKeyEvent("Right")
 fe:renderMenu(DT, input, 1280, 720)
-check("5.2 终章按右进入博物馆番外节点", fe.menus.chapterSelected == 18, "sel=" .. tostring(fe.menus.chapterSelected))
+check("5.2 终章按右进入博物馆隐藏关节点", fe.menus.chapterSelected == 18, "sel=" .. tostring(fe.menus.chapterSelected))
+
+-- 5.3 未正式看过前按确认：先弹出「进入隐藏关卡」确认框，不直接跳转
 fe.menus:onKeyEvent("Return")
-local lockedMusAct = fe:renderMenu(DT, input, 1280, 720)
-check("5.3 未达成博物馆时确认不跳转（返回 none）", lockedMusAct.type == "none", "type=" .. tostring(lockedMusAct.type))
+local openDlgAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.3 未看过博物馆时先弹隐藏关卡确认框",
+	openDlgAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == true,
+	string.format("type=%s dlg=%s", tostring(openDlgAct.type), tostring(fe.menus:isShowingChapterMuseumConfirm())))
+
+-- 5.4 弹窗激活时按 Esc 仅关闭弹窗并停留在选章页博物馆节点，不退出选章页
+fe.menus:onKeyEvent("Escape")
+local escDlgAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.4 确认框按 Esc 取消留在选章页原节点",
+	escDlgAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == false and fe.menus.chapterSelected == 18,
+	string.format("type=%s dlg=%s sel=%s", tostring(escDlgAct.type), tostring(fe.menus:isShowingChapterMuseumConfirm()), tostring(fe.menus.chapterSelected)))
+
+-- 5.5 再次打开确认框，默认焦点落在「暂不进入」防误触：直接按回车安全取消
+fe.menus:onKeyEvent("Return")
+fe:renderMenu(DT, input, 1280, 720)
+fe.menus:onKeyEvent("Return")
+local defaultCancelAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.5 确认框默认选中暂不进入防误触",
+	defaultCancelAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == false,
+	string.format("type=%s dlg=%s", tostring(defaultCancelAct.type), tostring(fe.menus:isShowingChapterMuseumConfirm())))
+
+-- 5.6 再次打开确认框，按左选「进入隐藏关」再按回车 -> 直接跳转 museum
+fe.menus:onKeyEvent("Return")
+fe:renderMenu(DT, input, 1280, 720)
 fe.menus:onKeyEvent("Left")
 fe:renderMenu(DT, input, 1280, 720)
-check("5.4 从博物馆按左回到原来源终章（北塔·团圆）", fe.menus.chapterSelected == 13, "sel=" .. tostring(fe.menus.chapterSelected))
+fe.menus:onKeyEvent("Return")
+local confirmMusAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.6 隐藏关卡确认框选进入后跳转 museum",
+	confirmMusAct.type == "jump"
+		and rooms.ROOMS[confirmMusAct.roomIndex + 1].key == "museum"
+		and fe.menus:isShowingChapterMuseumConfirm() == false,
+	string.format("type=%s key=%s dlg=%s", tostring(confirmMusAct.type),
+		confirmMusAct.roomIndex and rooms.ROOMS[confirmMusAct.roomIndex + 1].key or "nil",
+		tostring(fe.menus:isShowingChapterMuseumConfirm())))
 
+-- 5.6b 触控模式：首次点博物馆驿站仅预览，再次点驿站弹确认框，点击左侧「进入隐藏关」直达 museum
+do
+	fe.menus:setArchiveState({ childCleared = false, soldierCleared = false, museumSeen = false })
+	fe.menus:openChapters()
+	local prevMode = input.inputMode
+	input.inputMode = "touch"
+	local function touchTap(tx, ty)
+		input.uiInside = true
+		input.uiX, input.uiY = tx, ty
+		input.uiPressed = true
+		input.uiHeld = true
+		input.uiReleased = false
+		fe:renderMenu(DT, input, 1280, 720)
+		input.uiPressed = false
+		input.uiHeld = false
+		input.uiReleased = true
+		local act = fe:renderMenu(DT, input, 1280, 720)
+		input.uiReleased = false
+		input.uiInside = false
+		return act
+	end
+	local tap1 = touchTap(xMus, yMus)
+	check("5.6b 触屏首次轻触博物馆驿站仅选中预览不弹窗",
+		tap1.type == "none" and fe.menus.chapterSelected == 18 and fe.menus:isShowingChapterMuseumConfirm() == false,
+		string.format("type=%s sel=%s dlg=%s", tostring(tap1.type), tostring(fe.menus.chapterSelected), tostring(fe.menus:isShowingChapterMuseumConfirm())))
+
+	local tap2 = touchTap(xMus, yMus)
+	check("5.6c 触屏再次轻触博物馆驿站弹出隐藏关卡确认框",
+		tap2.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == true,
+		string.format("type=%s dlg=%s", tostring(tap2.type), tostring(fe.menus:isShowingChapterMuseumConfirm())))
+
+	-- 对话框左侧「进入隐藏关」按钮中心（dlgH=248 -> dlgY=236 -> btnY=264..304, btn0X=460..626）
+	local tap3 = touchTap(543, 284)
+	input.inputMode = prevMode
+	check("5.6d 触屏点击确认框「进入隐藏关」直达 museum",
+		tap3.type == "jump"
+			and rooms.ROOMS[tap3.roomIndex + 1].key == "museum"
+			and fe.menus:isShowingChapterMuseumConfirm() == false,
+		string.format("type=%s key=%s dlg=%s", tostring(tap3.type),
+			tap3.roomIndex and rooms.ROOMS[tap3.roomIndex + 1].key or "nil",
+			tostring(fe.menus:isShowingChapterMuseumConfirm())))
+	-- 恢复来源终章状态供后续 5.7 导航检验
+	fe.menus:openChapters(rooms.roomIndexByKey("tower"), "soldier")
+	fe.menus:onKeyEvent("Right")
+	fe:renderMenu(DT, input, 1280, 720)
+end
+
+-- 5.7 从博物馆按左回到原来源终章（北塔·团圆）
+fe.menus:onKeyEvent("Left")
+fe:renderMenu(DT, input, 1280, 720)
+check("5.7 从博物馆按左回到原来源终章（北塔·团圆）", fe.menus.chapterSelected == 13, "sel=" .. tostring(fe.menus.chapterSelected))
+
+-- 5.8 双通关但未看过博物馆（旧井可启态）仍走确认弹窗且可提前进入
+fe.menus:setArchiveState({ childCleared = true, soldierCleared = true, museumSeen = false })
+fe.menus:onKeyEvent("Right")
+fe:renderMenu(DT, input, 1280, 720)
+fe.menus:onKeyEvent("Return")
+local bothUnseenAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.8 双通关未看过前同样先弹隐藏关卡确认框",
+	bothUnseenAct.type == "none" and fe.menus:isShowingChapterMuseumConfirm() == true,
+	string.format("type=%s dlg=%s", tostring(bothUnseenAct.type), tostring(fe.menus:isShowingChapterMuseumConfirm())))
+fe.menus:onKeyEvent("Left")
+fe:renderMenu(DT, input, 1280, 720)
+fe.menus:onKeyEvent("Return")
+local bothConfirmAct = fe:renderMenu(DT, input, 1280, 720)
+check("5.9 双通关未看过态确认后同样可直达 museum",
+	bothConfirmAct.type == "jump" and rooms.ROOMS[bothConfirmAct.roomIndex + 1].key == "museum",
+	string.format("type=%s", tostring(bothConfirmAct.type)))
+
+-- 5.10 未解锁空档案经选章进入博物馆：完整起播且绝不污染正式档案，同时正式序章旧井仍保持双通关门控
+local lockedArchive = runmod.createArchive()
+local rLockedMus = runmod.createRun(20261205, "chapter", lockedArchive)
+local pLockedMus = new(playmod.Play, rooms.MUSEUM_ROOM, nil, rLockedMus)
+fe.screen = "play"
+fe:bindPlay(pLockedMus, 1280, 720)
+local lockedSnap = fe.contract:peekSnapshot(pLockedMus)
+check("5.10 空档案选章进博物馆 visualMode=museum 且从柜前起播",
+	pLockedMus.phase == "museum-cabinet"
+		and lockedSnap.visualMode == "museum"
+		and lockedSnap.archive.museumPhase == "hall_walk"
+		and lockedArchive.museumPhase == "locked"
+		and lockedArchive.museumSeen == false,
+	string.format("phase=%s mode=%s snapPhase=%s archPhase=%s",
+		tostring(pLockedMus.phase), tostring(lockedSnap.visualMode),
+		tostring(lockedSnap.archive.museumPhase), tostring(lockedArchive.museumPhase)))
+
+-- 5.10b 空档案经选章完整走完博物馆 4 步，不改写正式档案
+local function tapInteract(pObj)
+	local inp2 = new(Input)
+	inp2.interact.pressed = true
+	pObj:update(playmod.STEP, inp2)
+	inp2.interact.pressed = false
+	pObj:update(playmod.STEP, inp2)
+end
+pLockedMus.player.x = pLockedMus.ox + 200
+tapInteract(pLockedMus)
+pLockedMus.player.x = pLockedMus.ox + 900
+tapInteract(pLockedMus)
+pLockedMus.player.x = pLockedMus.ox + 1250
+tapInteract(pLockedMus)
+pLockedMus.player.x = pLockedMus.ox + 200
+tapInteract(pLockedMus)
+do
+	local inpIdle = new(Input)
+	for _ = 1, 40 do
+		pLockedMus:update(playmod.STEP, inpIdle)
+	end
+end
+check("5.10b 空档案选章完整走完博物馆四步且零污染正式档案",
+	pLockedMus.phase == "museum-done"
+		and lockedArchive.childCleared == false
+		and lockedArchive.soldierCleared == false
+		and lockedArchive.artifactOwned == false
+		and lockedArchive.museumSeen == false
+		and lockedArchive.museumPhase == "locked",
+	string.format("phase=%s seen=%s archPhase=%s",
+		tostring(pLockedMus.phase), tostring(lockedArchive.museumSeen), tostring(lockedArchive.museumPhase)))
+
+local rFormalLocked = runmod.createRun(20261205, "official", lockedArchive)
+local pFormalLocked = new(playmod.Play, rooms.PROLOGUE_ROOM, nil, rFormalLocked)
+check("5.11 正式局序章旧井仍严格保持双通关解锁条件",
+	pFormalLocked:wellWindow() == false,
+	"wellWindow=" .. tostring(pFormalLocked:wellWindow()))
+
+-- 5.12 正式档停在 well_reflect 时，选章试玩博物馆不泄漏 well_reflect
+local midArchive = runmod.createArchive()
+midArchive.childCleared = true
+midArchive.soldierCleared = true
+midArchive.artifactOwned = true
+midArchive.museumPhase = "well_reflect"
+local rMidChap = runmod.createRun(20261205, "chapter", midArchive)
+local pMidChap = new(playmod.Play, rooms.MUSEUM_ROOM, nil, rMidChap)
+fe:bindPlay(pMidChap, 1280, 720)
+local midSnap = fe.contract:peekSnapshot(pMidChap)
+check("5.12 正式档在 well_reflect 时选章试玩仍从 hall_walk 起播",
+	pMidChap.phase == "museum-cabinet"
+		and midSnap.archive.museumPhase == "hall_walk"
+		and midArchive.museumPhase == "well_reflect",
+	string.format("snapPhase=%s archPhase=%s", tostring(midSnap.archive.museumPhase), tostring(midArchive.museumPhase)))
+
+-- 5.13 已正式看过博物馆后，选章页直接跳转重温（不再弹窗）且保留档案 done
+fe.screen = "chapters"
 fe.menus:setArchiveState({ childCleared = true, soldierCleared = true, museumSeen = true })
+fe.menus:openChapters(rooms.roomIndexByKey("tower"), "soldier")
 fe.menus:onKeyEvent("Right")
 fe:renderMenu(DT, input, 1280, 720)
 fe.menus:onKeyEvent("Return")
 local unlockedMusAct = fe:renderMenu(DT, input, 1280, 720)
-check("5.5 博物馆已开启后确认直接跳转 museum",
-	unlockedMusAct.type == "jump" and rooms.ROOMS[unlockedMusAct.roomIndex + 1].key == "museum",
-	string.format("type=%s key=%s", tostring(unlockedMusAct.type), unlockedMusAct.roomIndex and rooms.ROOMS[unlockedMusAct.roomIndex + 1].key or "nil"))
+check("5.13 博物馆已看过后确认直接跳转重温（不弹窗）",
+	unlockedMusAct.type == "jump"
+		and rooms.ROOMS[unlockedMusAct.roomIndex + 1].key == "museum"
+		and fe.menus:isShowingChapterMuseumConfirm() == false,
+	string.format("type=%s key=%s dlg=%s", tostring(unlockedMusAct.type),
+		unlockedMusAct.roomIndex and rooms.ROOMS[unlockedMusAct.roomIndex + 1].key or "nil",
+		tostring(fe.menus:isShowingChapterMuseumConfirm())))
 
 local doneArchive = runmod.createArchive()
 doneArchive.childCleared = true
@@ -199,7 +379,7 @@ doneArchive.museumSeen = true
 doneArchive.museumPhase = "done"
 local rMus = runmod.createRun(20261204, "chapter", doneArchive)
 local pMus = new(playmod.Play, rooms.MUSEUM_ROOM, nil, rMus)
-check("5.6 章节重温博物馆从 museum-cabinet 起播且保留档案 done",
+check("5.14 章节重温博物馆从 museum-cabinet 起播且保留档案 done",
 	pMus.phase == "museum-cabinet" and doneArchive.museumPhase == "done",
 	string.format("phase=%s archivePhase=%s", tostring(pMus.phase), tostring(doneArchive.museumPhase)))
 
