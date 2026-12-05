@@ -27,7 +27,7 @@ local WINDOWS_SETTINGS_ROWS = { -- 38
 	{id = "voiceVol", title = "人声音量"}, -- 42
 	{id = "fullscreen", title = "显示模式"}, -- 43
 	{id = "aspectMode", title = "画面比例"}, -- 44
-	{id = "assistHints", title = "按键辅助"}, -- 45
+	{id = "assistHints", title = "游戏辅助"}, -- 45
 	{id = "crouchToggle", title = "蹲伏方式"}, -- 46
 	{id = "back", title = "返回"} -- 47
 } -- 47
@@ -367,7 +367,7 @@ ____exports.TARGET = { -- 289
 		return "游戏设置" -- 396
 	end, -- 395
 	settingsHeaderSummary = function(self, _activeMode, _settings) -- 399
-		return "键鼠模式 · 音量、显示、按键辅助与蹲伏方式自动保存" -- 400
+		return "键鼠模式 · 音量、显示、游戏辅助与蹲伏方式自动保存" -- 400
 	end, -- 399
 	settingsValueText = function(self, rowId, settings, _activeMode) -- 403
 		if rowId == "fullscreen" then -- 403

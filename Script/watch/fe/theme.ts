@@ -384,6 +384,7 @@ const ROOM_VARIANTS: Record<string, [string, string, string, string, string, str
     escort4: ["forest", "山道 · 第四段脱身", "山道脱身", "窄道追兵紧逼，在慢时连线与伏身翻滚间夺出一条生路。", "柒", "第柒章"],
     escort5: ["tower", "塔前山道 · 第五段", "塔前山道", "北塔孤灯已在前方。带着改制火铳护她走完最后一段山路。", "柒", "第柒章"],
     museum: ["prologue", "博物馆 · 西厅", "西厅", "玻璃柜静立晨光之中，那枚青布针套仍在等待回响。", "番", "番外"],
+    tutorial: ["checkpoint", "北城习场 · 初演指引", "北城习场", "先在这里练熟走位、掩体、机关与潜行，再踏上赴塔长路。", "习", "初习"],
 };
 
 const VARIANT_BACKDROPS: Record<string, string> = {
@@ -399,6 +400,7 @@ const VARIANT_BACKDROPS: Record<string, string> = {
     escort4: "escort_ridge",
     escort5: "tower",
     museum: "museum",
+    tutorial: "archway_yard",
 };
 
 for (const key in ROOM_VARIANTS) {

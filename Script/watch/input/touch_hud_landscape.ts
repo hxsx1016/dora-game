@@ -371,14 +371,15 @@ export class TouchControls {
         const isPlayMode = params.mode === 1 && params.screen === "play" && p !== undefined;
         const gameplayActive = isPlayMode;
         const modal = !isPlayMode || p === undefined || p.paused || p.reloadOpen || p.craftBench.active
-            || p.escortFailed || p.talentModalActive || params.ledgerOpen === true;
+            || p.escortFailed || p.talentModalActive || params.ledgerOpen === true
+            || p.tutorialGuide?.completed === true;
         const cutsceneBlocking = isPlayMode && p !== undefined && isCutsceneBlockingPlay(p);
 
         const allowDepth = p !== undefined && p.room.depth !== undefined;
         const cart = p !== undefined ? p.room.cart : undefined;
         const cartNearby = p !== undefined && cart !== undefined && !p.cartDocked && cart.bodyW > 0
             && (p.gripping || p.cartHandleInReach());
-        const canBottleAim = isPlayMode && p !== undefined && p.childMode && p.room.key === "village" && p.hasBottle && !p.passed;
+        const canBottleAim = isPlayMode && p !== undefined && p.childMode && (p.room.key === "village" || p.room.key === "tutorial") && p.hasBottle && !p.passed;
         const peacefulRoom = p !== undefined && (p.room.key === "museum" || p.room.key === "tower");
         const gateWait = isPlayMode && p !== undefined && p.phase === "gate-wait";
         const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !gateWait && !p.gripping

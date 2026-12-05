@@ -45,7 +45,7 @@ export class PropsRenderer {
             assets.tryPlace("prop_compass", "handover", cam.sx(x), cam.sy(y, depth), cam.len(12), cam.len(12),
                 { layer: p.room.depth === undefined ? 6 : depthOrder(depth, 6) });
         }
-        if (p.room.key === "village") {
+        if (p.room.key === "village" || p.room.key === "tutorial") {
             this.drawVillageProps(fgDraw, fgGlow, assets, p, cam, time);
         }
     }

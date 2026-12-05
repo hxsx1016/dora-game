@@ -395,7 +395,7 @@ function ActorsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, 
 			i = i + 1 -- 476
 		end -- 476
 	end -- 476
-	if p.room.key == "village" and p.room.scavenger ~= nil then -- 476
+	if (p.room.key == "village" or p.room.key == "tutorial") and p.room.scavenger ~= nil then -- 476
 		self:drawScavenger( -- 481
 			fgDraw, -- 481
 			fgGlow, -- 481

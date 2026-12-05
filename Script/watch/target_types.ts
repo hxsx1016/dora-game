@@ -112,6 +112,8 @@ export interface ControlSettings {
     muted: boolean;
     assistHints: boolean;
     aspectMode: StageAspectMode;
+    /** 首次点击「开始游戏」的新手轻引导弹窗是否已提示过（提示一次后不再打断）。 */
+    tutorialPrompted: boolean;
 }
 
 export type KeyActionId =

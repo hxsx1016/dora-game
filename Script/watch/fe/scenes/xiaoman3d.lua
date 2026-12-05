@@ -69,58 +69,58 @@ function Xiaoman3DScene.prototype.____constructor(self, host) -- 94
 	self.surfacesReady = false -- 88
 	self.shadows = {} -- 89
 	self.time = 0 -- 92
-	self.villageBottlePoint = function(____, sx, sy) -- 364
-		local p = self.p -- 365
-		local mid = self:screenToWorld(sx, sy, 0) -- 366
-		local far = self:screenToWorld(sx, sy, 100) -- 367
-		local dx = (far.x - mid.x) / 100 -- 368
-		local dy = (far.y - mid.y) / 100 -- 369
-		local depth = dy < -0.000001 and math.max( -- 370
-			-200, -- 370
-			math.min(200, -mid.y / dy) -- 370
-		) or 200 -- 370
-		local height = 0 -- 371
-		local hitBasin = false -- 372
-		local brickX = p.room.brickX -- 373
-		if brickX ~= nil then -- 373
-			local xs = rayInterval(mid.x, dx, brickX, p.room.maxX) -- 375
-			local ys = rayInterval(mid.y, dy, 0, 2) -- 376
-			local near = math.max(-90, xs.min, ys.min) -- 377
-			if near <= math.min(90, xs.max, ys.max, depth) + 0.000001 then -- 377
-				depth = near -- 379
-				height = math.max( -- 380
-					0, -- 380
-					math.min(2, mid.y + dy * depth) -- 380
-				) -- 380
-			end -- 380
-		end -- 380
-		local bx = p.room.basinX -- 383
-		if bx ~= nil then -- 383
-			local ox = mid.x - bx -- 385
-			local a = dx * dx + 1 -- 386
-			local b = ox * dx - BASIN_DEPTH -- 387
-			local function intersectBasin(radius, bottom, top) -- 388
-				local disc = b * b - a * (ox * ox + BASIN_DEPTH * BASIN_DEPTH - radius * radius) -- 389
-				if disc < 0 then -- 389
-					return -- 390
-				end -- 390
-				local span = math.sqrt(disc) -- 391
-				local ys = rayInterval(mid.y, dy, bottom, top) -- 392
-				local near = math.max((-b - span) / a, ys.min) -- 393
-				if near <= math.min((-b + span) / a, ys.max, depth) + 0.000001 then -- 393
-					depth = near -- 395
-					height = math.max( -- 396
-						bottom, -- 396
-						math.min(top, mid.y + dy * depth) -- 396
-					) -- 396
-					hitBasin = true -- 397
-				end -- 397
-			end -- 388
-			intersectBasin(19, 0, 10) -- 400
-			intersectBasin(16.8, BASIN_BASE_HEIGHT, BASIN_BASE_HEIGHT + 11.2) -- 401
-		end -- 401
-		return {x = mid.x + dx * depth, y = height, depth = depth, hitBasin = hitBasin} -- 403
-	end -- 364
+	self.villageBottlePoint = function(____, sx, sy) -- 368
+		local p = self.p -- 369
+		local mid = self:screenToWorld(sx, sy, 0) -- 370
+		local far = self:screenToWorld(sx, sy, 100) -- 371
+		local dx = (far.x - mid.x) / 100 -- 372
+		local dy = (far.y - mid.y) / 100 -- 373
+		local depth = dy < -0.000001 and math.max( -- 374
+			-200, -- 374
+			math.min(200, -mid.y / dy) -- 374
+		) or 200 -- 374
+		local height = 0 -- 375
+		local hitBasin = false -- 376
+		local brickX = p.room.brickX -- 377
+		if brickX ~= nil then -- 377
+			local xs = rayInterval(mid.x, dx, brickX, p.room.maxX) -- 379
+			local ys = rayInterval(mid.y, dy, 0, 2) -- 380
+			local near = math.max(-90, xs.min, ys.min) -- 381
+			if near <= math.min(90, xs.max, ys.max, depth) + 0.000001 then -- 381
+				depth = near -- 383
+				height = math.max( -- 384
+					0, -- 384
+					math.min(2, mid.y + dy * depth) -- 384
+				) -- 384
+			end -- 384
+		end -- 384
+		local bx = p.room.basinX -- 387
+		if bx ~= nil then -- 387
+			local ox = mid.x - bx -- 389
+			local a = dx * dx + 1 -- 390
+			local b = ox * dx - BASIN_DEPTH -- 391
+			local function intersectBasin(radius, bottom, top) -- 392
+				local disc = b * b - a * (ox * ox + BASIN_DEPTH * BASIN_DEPTH - radius * radius) -- 393
+				if disc < 0 then -- 393
+					return -- 394
+				end -- 394
+				local span = math.sqrt(disc) -- 395
+				local ys = rayInterval(mid.y, dy, bottom, top) -- 396
+				local near = math.max((-b - span) / a, ys.min) -- 397
+				if near <= math.min((-b + span) / a, ys.max, depth) + 0.000001 then -- 397
+					depth = near -- 399
+					height = math.max( -- 400
+						bottom, -- 400
+						math.min(top, mid.y + dy * depth) -- 400
+					) -- 400
+					hitBasin = true -- 401
+				end -- 401
+			end -- 392
+			intersectBasin(19, 0, 10) -- 404
+			intersectBasin(16.8, BASIN_BASE_HEIGHT, BASIN_BASE_HEIGHT + 11.2) -- 405
+		end -- 405
+		return {x = mid.x + dx * depth, y = height, depth = depth, hitBasin = hitBasin} -- 407
+	end -- 368
 	self.camera = self.cam3d.camera -- 95
 	Director.entry:addChild(self.root) -- 96
 	self.root.visible = false -- 97
@@ -427,26 +427,32 @@ function Xiaoman3DScene.prototype.worldToScreen(self, x, y, depth) -- 355
 	end -- 355
 	return self.cam3d:worldToScreen(x, y, depth) -- 356
 end -- 355
-function Xiaoman3DScene.prototype.screenToWorld(self, x, y, depth) -- 359
+function Xiaoman3DScene.prototype.worldToScreenEx(self, x, y, depth) -- 359
 	if depth == nil then -- 359
-		local ____opt_0 = self.p -- 359
-		depth = ____opt_0 and ____opt_0.player.depth or 0 -- 359
+		depth = 0 -- 359
 	end -- 359
-	return self.cam3d:screenToWorld(x, y, depth) -- 360
+	return self.cam3d:worldToScreenEx(x, y, depth) -- 360
 end -- 359
-function Xiaoman3DScene.prototype.getDebugState(self) -- 406
-	local v3 = getView3D() -- 407
-	local stats = v3.stats -- 408
-	return { -- 409
-		active = self.active, -- 410
-		room = self.room, -- 411
-		cameraShot = self.cam3d:getShotName(), -- 412
-		actor = self.actor:getDebugState(self.p), -- 413
-		entities = self.entities:getDebugState(), -- 414
-		cameraPos = self.cam3d:getEye(), -- 415
-		cameraTarget = self.cam3d:getTarget(), -- 416
-		drawCalls = stats ~= nil and stats.drawCalls or 0, -- 417
-		visibleModels = stats ~= nil and stats.visibleModels or 0 -- 418
-	} -- 418
-end -- 406
-return ____exports -- 406
+function Xiaoman3DScene.prototype.screenToWorld(self, x, y, depth) -- 363
+	if depth == nil then -- 363
+		local ____opt_0 = self.p -- 363
+		depth = ____opt_0 and ____opt_0.player.depth or 0 -- 363
+	end -- 363
+	return self.cam3d:screenToWorld(x, y, depth) -- 364
+end -- 363
+function Xiaoman3DScene.prototype.getDebugState(self) -- 410
+	local v3 = getView3D() -- 411
+	local stats = v3.stats -- 412
+	return { -- 413
+		active = self.active, -- 414
+		room = self.room, -- 415
+		cameraShot = self.cam3d:getShotName(), -- 416
+		actor = self.actor:getDebugState(self.p), -- 417
+		entities = self.entities:getDebugState(), -- 418
+		cameraPos = self.cam3d:getEye(), -- 419
+		cameraTarget = self.cam3d:getTarget(), -- 420
+		drawCalls = stats ~= nil and stats.drawCalls or 0, -- 421
+		visibleModels = stats ~= nil and stats.visibleModels or 0 -- 422
+	} -- 422
+end -- 410
+return ____exports -- 410

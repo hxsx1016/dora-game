@@ -18,7 +18,8 @@ import {
     isReleaseMode,
 } from "Script/watch/platform";
 import { WatchFrontend } from "Script/watch/fe/frontend";
-import { createRun, createStoryTalents, normalizeLegacyTalent, RunSource, RunState, Talent } from "Script/watch/run";
+import { createArchive, createRun, createStoryTalents, normalizeLegacyTalent, RunSource, RunState, Talent } from "Script/watch/run";
+import { TUTORIAL_ROOM } from "Script/watch/tutorial_stage";
 import {
     emptySave, loadSave, saveSave, SaveState, setSaveFile, getSaveFile,
     markProfilePending, flushProfile as flushSaveProfile, clearProfilePending, profilePending,
@@ -308,10 +309,10 @@ function canSaveSession(): boolean {
     if (fe.screen !== "play" && !pausedChapters) {
         return false;
     }
-    if (storyRun.source !== "official" || play.run.finished) {
+    if (storyRun.source !== "official" || play.run.source !== "official" || play.run.finished) {
         return false;
     }
-    if (play.room.key === "museum" || (play.room.key === "tower" && play.phase === "tower-end")) {
+    if (play.room.key === "tutorial" || play.room.key === "museum" || (play.room.key === "tower" && play.phase === "tower-end")) {
         return false;
     }
     return true;
@@ -850,6 +851,8 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 typeof routeOrSeed === "string" ? routeOrSeed : undefined, gatePreset);
             return play;
         },
+        // 独立新手演练关入口（tutorial 来源，绝不写入任何正式档或跨局档案）。
+        startTutorial: () => startTutorialStage(),
         getStoryRun: () => storyRun,
         getProfilePending: () => profilePending(),
         flushProfileNow: () => flushProfile(),
@@ -1070,6 +1073,23 @@ function enterPlayRoom(
         firstPlay.phase = "prologue-wake";
     }
     flushProfile();
+}
+
+/** 启动独立新手演练关（RunSource="tutorial" + 临时空档案，零污染正式自动档、手动槽位与跨局档案）。 */
+function startTutorialStage(): Play | undefined {
+    clock.reset();
+    if (fe !== undefined) {
+        fe.screen = "play";
+    }
+    const tutRun = createRun(20261204, "tutorial", createArchive());
+    play = new Play(TUTORIAL_ROOM, undefined, tutRun);
+    const reg = (globalThis as unknown as { package: { loaded: Record<string, unknown> } }).package.loaded;
+    reg["watch.play"] = play;
+    reg["watch.room"] = TUTORIAL_ROOM.key;
+    if (fe !== undefined) {
+        fe.bindPlay(play, stageVp.stageW, stageVp.stageH);
+    }
+    return play;
 }
 
 function applySize(): void {
@@ -1336,6 +1356,8 @@ function tickFrontend(frameDt: number): void {
             }
         } else if (act.type === "start" || act.type === "replayStory") {
             if (clearSessionForRestart()) enterPlayRoom(officialStartIndex(), "official", true);
+        } else if (act.type === "startTutorial") {
+            startTutorialStage();
         } else if (act.type === "jump" && act.roomIndex !== undefined) {
             if (play?.sessionDirty && !act.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
                 fe.menus.confirmUnsavedExit(act);
@@ -1553,6 +1575,14 @@ function tickFrontend(frameDt: number): void {
         input.consumeEdges();
         if (pauseAct.type === "resume") {
             p.paused = false;
+        } else if (pauseAct.type === "tutorialResetStep") {
+            p.paused = false;
+            p.tutorialDirector?.resetStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+        } else if (pauseAct.type === "tutorialSkipStep") {
+            p.paused = false;
+            p.tutorialDirector?.skipStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
         } else if (pauseAct.type === "retry") {
             if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
                 p.restartEscortRun();
@@ -1602,7 +1632,10 @@ function tickFrontend(frameDt: number): void {
         || (p.room.key === "gate" && p.phase === "gate-wait");
     if (input.retry.pressed && !inTowerEnding && !inCutscene && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive) {
         input.consumeEdges();
-        if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
+        if (p.room.key === "tutorial") {
+            p.tutorialDirector?.resetStep(p);
+            fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+        } else if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
             // 正式男主线肉鸽关闭单段 S/L：重开推进轮次派生新种子回第一段
             p.restartEscortRun();
             applyRoomTransition(p);
@@ -1631,7 +1664,8 @@ function tickFrontend(frameDt: number): void {
         input.fire.held = false;
     }
 
-    const steps = clock.advance(frameDt);
+    const tutorialDoneModal = p.room.key === "tutorial" && p.tutorialGuide?.completed === true;
+    const steps = tutorialDoneModal ? 0 : clock.advance(frameDt);
     let i = 0;
     for (i = 0; i < steps; i++) {
         input.beginStep(i === 0);
@@ -1668,5 +1702,22 @@ function tickFrontend(frameDt: number): void {
             saveCurrentSession();
         }
     }
-    fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
+    const playAct = fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
+    if (playAct.type === "tutorialResetStep") {
+        p.tutorialDirector?.resetStep(p);
+        fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+    } else if (playAct.type === "tutorialSkipStep") {
+        p.tutorialDirector?.skipStep(p);
+        fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
+    } else if (playAct.type === "start") {
+        input.clearTransient(true);
+        if (clearSessionForRestart()) enterPlayRoom(officialStartIndex(), "official", true);
+    } else if (playAct.type === "toTitle") {
+        fe.menus.refreshSaveSlots();
+        fe.audio.stopRoomTransient();
+        trimUnusedCache();
+        fe.menus.resetInput();
+        fe.screen = "title";
+        input.clearTransient(true);
+    }
 }

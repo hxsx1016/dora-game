@@ -31,6 +31,8 @@ import {
     ARTIFACT_WEAPON_ID, CRAFT_RECIPES, RecipeSpec, findRecipe, missingMaterials, payMaterials, weaponEffectOf, weaponNameOf,
 } from "Script/watch/craft";
 import { SessionSave } from "Script/watch/save";
+import type { TutorialGuideSnapshot } from "Script/watch/fe/objective_guide";
+import { TutorialDirector } from "Script/watch/tutorial_stage";
 
 /** 60 拍 = 1 秒；固定步长见 clock.ts。 */
 export { STEP };
@@ -692,6 +694,9 @@ export class Play {
     viewH = 0;
     /** 可选的高清前端屏幕→世界反算钩子；未挂接时回退到 320×180 像素画布反算，不破坏既有验收脚本。 */
     worldMapper: ((sx: number, sy: number) => { x: number; y: number }) | undefined;
+    /** 独立演练关（tutorial）实时目标与信标快照（仅在 room.key === "tutorial" 时存在）。 */
+    tutorialGuide: TutorialGuideSnapshot | undefined;
+    tutorialDirector: TutorialDirector | undefined;
 
     constructor(room: RoomSpec, resume?: { checkpoint: number }, run?: RunState) {
         // 段内坐标 → 世界坐标。房间数据里的锚点保持不变，Play 内部一律读世界坐标。
@@ -773,6 +778,72 @@ export class Play {
             }
         }
         this.restoreStory();
+        if (wr.key === "tutorial") {
+            this.tutorialDirector = new TutorialDirector();
+            this.tutorialDirector.init(this);
+        }
+    }
+
+    /** 演练关辅助接口：切回周戍控制并定位。 */
+    enterTutorialSoldierStep(x: number, partnerX: number): void {
+        if (this.childMode) {
+            this.swapToSoldier(x, partnerX);
+            return;
+        }
+        this.player.alive = true;
+        this.player.x = this.ox + x;
+        this.player.y = 0;
+        this.player.depth = 0;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.onGround = true;
+        this.player.crouch = false;
+        this.player.h = SOLDIER_H;
+        this.player.facing = 1;
+        this.partner.alive = true;
+        this.partner.x = this.ox + partnerX;
+        this.partner.y = 0;
+        this.partner.depth = 0;
+        this.partner.vx = 0;
+        this.partner.vy = 0;
+        this.partner.crouch = false;
+        this.partner.h = CHILD_H;
+        this.cam.x = this.player.x;
+    }
+
+    /** 演练关辅助接口：切至小满控制并定位。 */
+    enterTutorialChildStep(x: number): void {
+        if (!this.childMode) {
+            this.swapToChild(x);
+            return;
+        }
+        this.player.alive = true;
+        this.player.x = this.ox + x;
+        this.player.y = 0;
+        this.player.depth = 0;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.onGround = true;
+        this.player.crouch = false;
+        this.player.h = CHILD_H;
+        this.player.facing = 1;
+        this.cam.x = this.player.x;
+    }
+
+    /** 演练关辅助接口：生成靶标或演练火器手。 */
+    spawnTutorialEnemy(x: number, depth: number, kind: "gunner" | "target"): void {
+        this.enemies.push({
+            x: this.ox + x,
+            y: 0,
+            depth,
+            w: 26,
+            h: 84,
+            alive: true,
+            hitT: 0,
+            warnT: 0,
+            fireCd: kind === "gunner" ? 45 : 999999,
+            kind,
+        });
     }
 
     /**
@@ -2198,6 +2269,9 @@ export class Play {
             this.stepInteract(dt, input);
         }
         this.updateGate();
+        if (this.tutorialDirector !== undefined) {
+            this.tutorialDirector.update(this, dt);
+        }
         this.updateCamera(dt);
         // 本拍结束把血量与演出拍写回跨房快照：切房、R 重试、菜单续读都读它。
         this.syncStory();
@@ -2768,6 +2842,9 @@ export class Play {
 
     /** 这些房间的小满由护送逻辑驱动；序章要等递完东西才开始跟。 */
     private escortOn(): boolean {
+        if (this.room.key === "tutorial") {
+            return !this.childMode;
+        }
         if (this.room.key === "checkpoint") {
             return true;
         }
@@ -3760,7 +3837,7 @@ export class Play {
             }
             return;
         }
-        if (this.room.key === "village") {
+        if (this.room.key === "village" || (this.room.key === "tutorial" && this.childMode)) {
             this.stepScavChase(dt);
         } else if (this.room.key === "forest") {
             this.stepForestRoute();
@@ -4107,8 +4184,8 @@ export class Play {
     /** 被抓复位：回本房间起点，敌人回位，已拿的瓶子保留。 */
     private recoverFromCaught(): void {
         const p = this.player;
-        // x=150 避开空村瓶架（96..128 + 14=142），防止复位即嵌入架边。
-        p.x = this.ox + 150;
+        // 非演练关落于 x=150 避开空村瓶架（96..128 + 14=142），防止复位即嵌入架边。
+        p.x = this.ox + (this.room.key === "tutorial" ? 1310 : 150);
         p.y = 0;
         p.depth = 0;
         p.depthSpeed = 0;
@@ -4120,7 +4197,7 @@ export class Play {
         this.bottleTargetX = -1;
         this.bottleTargetY = 0;
         this.bottleSurfaceY = -1;
-        if (this.room.key === "village" && this.room.scavenger !== undefined) {
+        if ((this.room.key === "village" || this.room.key === "tutorial") && this.room.scavenger !== undefined) {
             this.scavX = this.room.scavenger.x0;
             this.scavDepth = SCAVENGER_DEPTH;
             this.scavTargetDepth = SCAVENGER_DEPTH;
@@ -5356,13 +5433,14 @@ export class Play {
             this.stepCampaignEnemies(dt, input);
             return;
         }
-        // 只有城门守点期间敌兵会打人；街道与检查站仍是纯靶子。
-        if (this.room.key !== "gate" || this.phase !== "gate-hold") {
+        // 只有城门守点期间与演练关第 2 节的演练火器手会开火；街道、检查站与木靶保持纯靶子。
+        const tutorialGunnerActive = this.room.key === "tutorial" && !this.childMode && this.player.x >= 350 && this.player.x <= 780;
+        if ((this.room.key !== "gate" || this.phase !== "gate-hold") && !tutorialGunnerActive) {
             return;
         }
         for (i = 0; i < this.enemies.length; i++) {
             const e = this.enemies[i];
-            if (!e.alive) {
+            if (!e.alive || (tutorialGunnerActive && e.kind !== "gunner")) {
                 continue;
             }
             if (e.warnT > 0) {
@@ -5423,7 +5501,12 @@ export class Play {
         this.flashSet("中弹 " + Math.max(0, this.hp) + "/" + this.maxHp, 0.7);
         e.fireCd = FIRE_COOLDOWN;
         if (this.hp <= 0) {
-            this.gateFailed();
+            if (this.room.key === "tutorial") {
+                this.hp = 1;
+                this.flashSet("演练保底未倒地 —— 贴石垒左侧按住 [SHIFT] 即可挡弹", 1.5);
+            } else {
+                this.gateFailed();
+            }
         }
     }
 
@@ -5502,6 +5585,7 @@ export class Play {
         if (calmUsed) {
             this.flashSet("安抚 · 敲两下", 0.8);
         } else if (!calming && input.interact.pressed && !this.gripping
+            && !(this.room.key === "tutorial" && this.childMode)
             && this.room.key !== "village" && this.room.key !== "tower" && this.room.key !== "prologue" && this.room.key !== "gate" && this.room.key !== "museum") {
             if (this.knockT > 0) {
                 this.knocks += 1;
@@ -5588,7 +5672,7 @@ export class Play {
 
     /** 村口：拾瓶、蓄力、投掷、拾荒者与通行线。 */
     private stepVillage(dt: number, input: Input): void {
-        if (this.room.key !== "village") {
+        if (this.room.key !== "village" && !(this.room.key === "tutorial" && this.childMode)) {
             return;
         }
         const p = this.player;
@@ -6512,7 +6596,7 @@ export class Play {
         }
     }
 
-    private flashSet(text: string, t: number): void {
+    flashSet(text: string, t: number): void {
         this.flash = text;
         this.flashT = t;
     }

@@ -62,7 +62,7 @@ function PropsRenderer.prototype.drawAll(self, fgDraw, fgGlow, assets, p, cam, t
 			{layer = p.room.depth == nil and 6 or depthOrder(depth, 6)} -- 46
 		) -- 46
 	end -- 46
-	if p.room.key == "village" then -- 46
+	if p.room.key == "village" or p.room.key == "tutorial" then -- 46
 		self:drawVillageProps( -- 49
 			fgDraw, -- 49
 			fgGlow, -- 49

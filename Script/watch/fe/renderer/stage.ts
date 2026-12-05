@@ -564,7 +564,7 @@ export class StageRenderer {
                 continue;
             }
             // 3) 村口瓶架由 PropRenderer / VillageUndertablePlugin 专属镂空木架绘制，不叠画拉伸砖块
-            if (p.room.key === "village" && s.label.indexOf("瓶架") >= 0) {
+            if ((p.room.key === "village" || p.room.key === "tutorial") && s.label.indexOf("瓶架") >= 0) {
                 continue;
             }
             const x0 = cam.sx(s.x);

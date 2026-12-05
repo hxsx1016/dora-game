@@ -104,6 +104,7 @@ export function defaultControlSettings(): ControlSettings {
         muted: false,
         assistHints: true,
         aspectMode: "standard16x9",
+        tutorialPrompted: false,
     };
 }
 
@@ -174,6 +175,8 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             out.assistHints = readBool(v, out.assistHints);
         } else if (k === "aspectMode") {
             if (v === "standard16x9" || v === "fill") out.aspectMode = v;
+        } else if (k === "tutorialPrompted") {
+            out.tutorialPrompted = readBool(v, out.tutorialPrompted);
         }
     }
 }
@@ -238,7 +241,8 @@ export function saveControlSettings(s: ControlSettings): void {
             + "winHeight=" + Math.round(s.winHeight) + "\n"
             + "muted=" + (s.muted ? "1" : "0") + "\n"
             + "assistHints=" + (s.assistHints ? "1" : "0") + "\n"
-            + "aspectMode=" + s.aspectMode + "\n";
+            + "aspectMode=" + s.aspectMode + "\n"
+            + "tutorialPrompted=" + (s.tutorialPrompted ? "1" : "0") + "\n";
         const tmp = target + ".tmp";
         if (Content.isdir(tmp) || Content.isdir(target)) return;
         // 若临时件是仅有的配置，先恢复旧内容，再复用该路径。
