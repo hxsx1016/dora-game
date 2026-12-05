@@ -34,9 +34,9 @@ ____exports.PANEL_MIN_WIDTH = 540 -- 33
 --- 行宽右侧额外安全余量，防止字宽表/字体回退带来的 1~3px 误差。
 ____exports.PANEL_LINE_SLACK = 6 -- 35
 --- 中文排版避头标点：不能出现在行首。
-____exports.NO_LINE_START = "。，、；：？！）】》」』〉”’…—·%" -- 38
---- 中文排版避尾标点：不能出现在行尾。
-____exports.NO_LINE_END = "（【《「『〈“‘" -- 40
+____exports.NO_LINE_START = "。，、；：？！）】》」』”’…—·%" -- 38
+--- 中文排版避尾标点：不能出现在行尾。（字库缺少对应尖括号字形，不纳入；见 tools/audit-assets.py）
+____exports.NO_LINE_END = "（【《「『“‘" -- 40
 --- LXGW Neo ZhiSong ASCII advance（0x20..0x7E，单位 em，来自 TTF hmtx，upem=2048）。
 local ASCII_ADVANCE = { -- 43
 	0.29, -- 44
