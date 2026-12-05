@@ -873,6 +873,7 @@ export class SceneFxSystem {
         const weather = weatherOfRoom(key);
         const wind = this.windAt(this.time, key);
         const camParallaxBase = cam.x * 0.00045;
+        const fxScale = Math.max(0.45, Math.min(2.5, Math.min(w / 1280, h / 720)));
 
         for (let i = 0; i < this.particles.length; i++) {
             const pt = this.particles[i];
@@ -887,43 +888,43 @@ export class SceneFxSystem {
             const layerAlpha = pt.layer === 0 ? 0.45 : (pt.layer === 1 ? 0.78 : 1.0);
 
             if (weather === "rain") {
-                const len = (11 + pt.layer * 8) * pt.speedMul * 0.75;
-                const tilt = (3.5 + wind * 5.2) * (0.7 + pt.layer * 0.25);
+                const len = (11 + pt.layer * 8) * pt.speedMul * 0.75 * fxScale;
+                const tilt = (3.5 + wind * 5.2) * (0.7 + pt.layer * 0.25) * fxScale;
                 const alpha = Math.round((46 + pt.layer * 24) * tw * layerAlpha);
                 fgGlow.drawSegment(
                     Vec2(x, y),
                     Vec2(x + tilt, y + len),
-                    pt.layer === 2 ? 1.15 : 0.8,
+                    (pt.layer === 2 ? 1.15 : 0.8) * fxScale,
                     Color(168, 194, 216, alpha),
                 );
             } else if (weather === "siege" || weather === "embers") {
                 if (pt.bright) {
                     const col = weather === "siege" ? Color(255, 134, 62, Math.round(168 * tw * layerAlpha))
                         : Color(242, 160, 82, Math.round(132 * tw * layerAlpha));
-                    const tailX = x + (2.5 + wind * 4.2) * (0.5 + pt.layer * 0.30);
-                    const tailY = y - 2.8 * (0.6 + pt.layer * 0.25);
-                    fgGlow.drawSegment(Vec2(tailX, tailY), Vec2(x, y), pt.size * 0.38, col);
-                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.54, Color(255, 214, 138, Math.round(145 * tw * layerAlpha)));
+                    const tailX = x + (2.5 + wind * 4.2) * (0.5 + pt.layer * 0.30) * fxScale;
+                    const tailY = y - 2.8 * (0.6 + pt.layer * 0.25) * fxScale;
+                    fgGlow.drawSegment(Vec2(tailX, tailY), Vec2(x, y), pt.size * 0.38 * fxScale, col);
+                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.54 * fxScale, Color(255, 214, 138, Math.round(145 * tw * layerAlpha)));
                 } else {
                     // 漂浮暗灰烬絮
-                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.68, Color(142, 148, 162, Math.round(52 * tw * layerAlpha)));
+                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.68 * fxScale, Color(142, 148, 162, Math.round(52 * tw * layerAlpha)));
                 }
             } else if (weather === "forest") {
                 if (pt.bright && pt.layer >= 1) {
                     // 密林冷翠/微金萤火
                     const col = (i % 3 === 0) ? PALETTE.amberCore : PALETTE.emerald;
-                    const r = pt.size * (0.85 + 0.35 * tw);
+                    const r = pt.size * (0.85 + 0.35 * tw) * fxScale;
                     fgGlow.drawDot(Vec2(x, y), r, toColor(col, 155 * tw * layerAlpha));
                     fgGlow.drawDot(Vec2(x, y), r * 2.8, toColor(col, 32 * tw * layerAlpha));
                 } else {
-                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.72, Color(128, 164, 152, Math.round(62 * tw * layerAlpha)));
+                    fgGlow.drawDot(Vec2(x, y), pt.size * 0.72 * fxScale, Color(128, 164, 152, Math.round(62 * tw * layerAlpha)));
                 }
             } else {
                 // sanctuary：北塔暖尘与破晓微曦金粒
                 const col = pt.bright ? PALETTE.amberCore : PALETTE.amber;
-                fgGlow.drawDot(Vec2(x, y), pt.size * 0.85, toColor(col, 128 * tw * layerAlpha));
+                fgGlow.drawDot(Vec2(x, y), pt.size * 0.85 * fxScale, toColor(col, 128 * tw * layerAlpha));
                 if (pt.layer === 2 && pt.bright) {
-                    fgGlow.drawDot(Vec2(x, y), pt.size * 2.4, toColor(PALETTE.amber, 26 * tw));
+                    fgGlow.drawDot(Vec2(x, y), pt.size * 2.4 * fxScale, toColor(PALETTE.amber, 26 * tw));
                 }
             }
         }

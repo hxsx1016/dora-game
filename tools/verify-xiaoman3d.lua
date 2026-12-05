@@ -61,7 +61,7 @@ end
 
 print("==== XIAOMAN 3D 自动化验收开始 ====")
 
--- ---------------------------------------------------------------- 1. 全量 28 份 GLB 资产加载检查
+-- ---------------------------------------------------------------- 1. 全量 29 份 GLB 资产加载检查
 do
 	local glbs = {
 		"gate.glb", "outside.glb", "village.glb", "forest.glb", "tower.glb",
@@ -69,7 +69,7 @@ do
 		"cart.glb", "bottle.glb", "basin.glb", "door.glb",
 		"lantern.glb", "ledger.glb", "pouch.glb", "brush.glb", "bowl.glb",
 		"gate_door.glb", "gate_cloth.glb", "latch.glb",
-		"grass.glb", "twig.glb", "bough.glb", "sky_backdrop.glb",
+		"grass.glb", "twig.glb", "bough.glb", "sky_backdrop.glb", "distant_tower.glb",
 		"vfx_orb.glb", "vfx_ring.glb", "vfx_shard.glb",
 	}
 	local missing, failed = 0, 0
@@ -88,7 +88,7 @@ do
 			end
 		end
 	end
-	check("1.1 全部 28 份 3D GLB 离线可读并可加载", missing == 0 and failed == 0,
+	check("1.1 全部 29 份 3D GLB 离线可读并可加载", missing == 0 and failed == 0,
 		string.format("total=%d missing=%d failed=%d", #glbs, missing, failed))
 end
 

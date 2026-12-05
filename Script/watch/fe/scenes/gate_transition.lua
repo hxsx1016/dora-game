@@ -428,7 +428,7 @@ function GateTransitionPlugin.prototype.drawBackdrop(self, bgDraw, bgGlow, backd
 		toColor(skyBot), -- 461
 		toColor(skyTop) -- 461
 	) -- 461
-	local artW = math.max(w, h * 16 / 9) -- 466
+	local artW = math.max(w * 1.08, h * 16 / 9 * 1.1) -- 466
 	local artH = artW * 9 / 16 -- 467
 	local artX = w * 0.5 -- 468
 	local artY = (h - artH) * 0.5 -- 469

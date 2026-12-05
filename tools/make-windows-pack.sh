@@ -383,6 +383,7 @@ for required in \
     "runtime/assets/xiaoman3d/twig.glb" \
     "runtime/assets/xiaoman3d/bough.glb" \
     "runtime/assets/xiaoman3d/sky_backdrop.glb" \
+    "runtime/assets/xiaoman3d/distant_tower.glb" \
     "runtime/assets/xiaoman3d/vfx_orb.glb" \
     "runtime/assets/xiaoman3d/vfx_ring.glb" \
     "runtime/assets/xiaoman3d/vfx_shard.glb" \
