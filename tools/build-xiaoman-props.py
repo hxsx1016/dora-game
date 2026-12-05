@@ -768,22 +768,41 @@ def build_simple_props():
         "ink":   {"name": "M_ledger_ink", "roughness": 0.16, "metallic": 0.10},
     })
 
-    # ---- pouch.glb (Needle cloth pouch + brass compass + folded Xuan paper note placed on desk)
+    # ---- pouch.glb (Mother's stitched red cloth pouch + Ming Ningcunsuo bronze waist token + folded Xuan paper letter)
     vs = 0.015
-    g = VoxelGrid(vs, (-6.0 * vs, 0.0, -4.0 * vs))
-    POUCH    = hex_rgb("#C94B3A")
-    POUCH_ST = hex_rgb("#E8D4AE")
-    GOLD     = hex_rgb("#F6C958")
-    DIAL     = hex_rgb("#E6DFC8")
-    NOTE     = hex_rgb("#F5EFE0")
+    g = VoxelGrid(vs, (-6.0 * vs, 0.0, -4.5 * vs))
+    POUCH    = hex_rgb("#9E342D")
+    POUCH_DK = hex_rgb("#74231E")
+    POUCH_ST = hex_rgb("#E8D8B8")
+    CORD     = hex_rgb("#C94B3A")
+    BRONZE   = hex_rgb("#C89B54")
+    BRONZE_H = hex_rgb("#E8C478")
+    ENGRAVE  = hex_rgb("#3C3022")
+    NOTE     = hex_rgb("#F4EDE0")
+    INK      = hex_rgb("#262220")
+    # 1) Mother's worn crimson stitched cloth pouch (left side, flat on desk)
     g.fill(0, 4, 0, 1, 1, 5, POUCH)
+    g.paint_box(0, 4, 0, 0, 1, 5, POUCH_DK)
+    g.set(1, 1, 2, POUCH_ST)
     g.set(2, 1, 3, POUCH_ST)
-    g.fill(6, 9, 0, 1, 1, 4, GOLD, "brass")
-    g.fill(7, 8, 1, 1, 2, 3, DIAL)
-    g.fill(5, 11, 0, 0, 5, 8, NOTE)
+    g.set(3, 1, 4, POUCH_ST)
+    g.fill(1, 3, 1, 1, 0, 0, CORD)
+    # 2) Elongated arched Ming bronze military waist-token plaque (「宁村所·周」腰牌, center-right)
+    g.fill(6, 8, 0, 1, 1, 6, BRONZE, "brass")
+    g.set(7, 0, 0, BRONZE, "brass")
+    g.set(7, 1, 0, BRONZE_H, "brass")
+    g.paint_box(6, 8, 1, 1, 1, 1, BRONZE_H, "brass")
+    g.paint_box(6, 8, 1, 1, 6, 6, BRONZE_H, "brass")
+    # Engraved vertical seal line on bronze face + red lanyard cord loop
+    g.fill(7, 7, 1, 1, 2, 5, ENGRAVE, "brass")
+    g.set(7, 0, -1, CORD)
+    g.set(6, 0, -1, CORD)
+    # 3) Folded Xuan paper letter tucked beside token
+    g.fill(4, 10, 0, 0, 7, 9, NOTE)
+    g.fill(5, 9, 0, 0, 8, 8, INK)
     export_voxel_rig("pouch.glb", {"pouch": g}, [("root", "pouch", (0, 0, 0), None)], None, {
-        "main":  {"name": "M_pouch_cloth", "roughness": 0.80, "emissive": (0.18, 0.12, 0.10)},
-        "brass": {"name": "M_pouch_compass", "roughness": 0.32, "metallic": 0.55, "emissive": (0.42, 0.32, 0.12)},
+        "main":  {"name": "M_pouch_cloth", "roughness": 0.80, "emissive": (0.18, 0.10, 0.09)},
+        "brass": {"name": "M_pouch_token", "roughness": 0.34, "metallic": 0.62, "emissive": (0.38, 0.28, 0.12)},
     })
 
     # ---- brush.glb (Ming bamboo calligraphy brush; local origin (0,0,0) = exact ink tip!)

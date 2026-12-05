@@ -64,7 +64,7 @@ function ____exports.deriveInteractActionMeta(p, prompt, cartNearby, cartLatched
 		local kt = prompt.keyTag -- 45
 		if (string.find(kt, "E", nil, true) or 0) - 1 >= 0 then -- 46
 			local short = "交互" -- 47
-			if (string.find(prompt.label, "指南针", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "针套", nil, true) or 0) - 1 >= 0 then -- 48
+			if (string.find(prompt.label, "指南针", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "针套", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "腰牌", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "布袋", nil, true) or 0) - 1 >= 0 then -- 48
 				short = "递物" -- 48
 			elseif (string.find(prompt.label, "安抚", nil, true) or 0) - 1 >= 0 then -- 49
 				short = "安抚" -- 49

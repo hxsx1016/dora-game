@@ -33,6 +33,7 @@ import {
 import { SessionSave } from "Script/watch/save";
 import type { TutorialGuideSnapshot } from "Script/watch/fe/objective_guide";
 import { TutorialDirector } from "Script/watch/tutorial_stage";
+import { INTERACTIVE_STORY_SEQUENCES } from "Script/watch/dialogues";
 
 /** 60 拍 = 1 秒；固定步长见 clock.ts。 */
 export { STEP };
@@ -551,6 +552,61 @@ export class Play {
     deskHold = 0;
     /** 片尾 8 秒定格前若持续按着交互/重开键，须先松开再新按。 */
     private towerEndMustRelease = false;
+    /** 交互式关键剧情对话（按 E / 空格 / 点击 逐句推进；debug 模式自动跳过，seamless 地图默认开启）。 */
+    storyDialogEnabled = false;
+    storyDialogKey = "";
+    storyDialogIds: string[] = [];
+    storyDialogIdx = 0;
+    storyDialogElapsed = 0;
+    private storyDialogJustClosedT = 0;
+    private storyDialogCompleted: Record<string, boolean> = {};
+
+    isStoryDialogActive(): boolean {
+        return this.storyDialogIds.length > 0 && this.storyDialogIdx < this.storyDialogIds.length;
+    }
+
+    getCurrentStoryDialogId(): string {
+        return this.isStoryDialogActive() ? this.storyDialogIds[this.storyDialogIdx] : "";
+    }
+
+    startStoryDialog(seqKey: string, ids: readonly string[]): boolean {
+        if (this.storyDialogCompleted[seqKey] === true || ids.length === 0) {
+            return false;
+        }
+        if (!this.storyDialogEnabled || this.run.source === "debug") {
+            this.storyDialogCompleted[seqKey] = true;
+            return false;
+        }
+        this.storyDialogKey = seqKey;
+        this.storyDialogIds = ids.slice();
+        this.storyDialogIdx = 0;
+        this.storyDialogElapsed = 0;
+        this.emit("storyBeat", { beat: "story_dialog_start", key: seqKey, count: ids.length });
+        return true;
+    }
+
+    advanceStoryDialog(): boolean {
+        if (!this.isStoryDialogActive()) {
+            return false;
+        }
+        if (this.storyDialogElapsed < 0.30) {
+            return false;
+        }
+        this.storyDialogIdx += 1;
+        this.storyDialogElapsed = 0;
+        if (this.storyDialogIdx >= this.storyDialogIds.length) {
+            const doneKey = this.storyDialogKey;
+            this.storyDialogCompleted[doneKey] = true;
+            this.storyDialogKey = "";
+            this.storyDialogIds = [];
+            this.storyDialogIdx = 0;
+            this.storyDialogJustClosedT = 0.22;
+            this.emit("storyBeat", { beat: "story_dialog_end", key: doneKey });
+            return true;
+        }
+        this.emit("storyBeat", { beat: "story_dialog_next", key: this.storyDialogKey, idx: this.storyDialogIdx });
+        return true;
+    }
 
     /** 片尾登记簿是否已定格满 8 秒且允许新按确认收页。 */
     towerEndReady(): boolean {
@@ -2216,6 +2272,18 @@ export class Play {
             this.updateCamera(dt);
             return;
         }
+        if (this.storyDialogJustClosedT > 0) {
+            this.storyDialogJustClosedT = Math.max(0, this.storyDialogJustClosedT - dt);
+        }
+        // 关键因果节点交互式对白（冻结世界与敌兵，由玩家按 E / 空格 / 左键逐句阅读推进）
+        if (this.isStoryDialogActive()) {
+            this.storyDialogElapsed += dt;
+            if (input.interact.pressed || input.jump.pressed || input.fire.pressed) {
+                this.advanceStoryDialog();
+            }
+            this.updateCamera(dt);
+            return;
+        }
 
         // 慢时换弹：盘开着时世界 1/4 速。作答拍照走，只有每 4 拍推进 1 个世界拍；
         // 超时只关闭盘子并回到普通装填，不额外扣血或重开房间。
@@ -2536,7 +2604,7 @@ export class Play {
         if (isChild || peacefulRoom || gripIntent || this.gripping || this.reloadOpen) a.rollT = 0;
         if (a.rollT > 0) {
             if (a.rollT <= 0.075) {
-                if (input.fire.pressed && (!this.isCampaign || this.reloadT <= 0)) {
+                if (input.fire.pressed && this.storyDialogJustClosedT <= 0 && (!this.isCampaign || this.reloadT <= 0)) {
                     a.rollT = 0;
                     this.jumpBufT = 0;
                     this.shoot(a);
@@ -2661,7 +2729,7 @@ export class Play {
         this.fallY(a, dt, true);
 
         // 点射：周戍按住左键，朝准星打一条线；两手握车或在博物馆/北塔静默室内不能开枪。
-        if (!isChild && !peacefulRoom && !this.gripping && !gripIntent && !this.reloadOpen && input.fire.pressed) {
+        if (!isChild && !peacefulRoom && !this.gripping && !gripIntent && !this.reloadOpen && this.storyDialogJustClosedT <= 0 && input.fire.pressed) {
             this.shoot(a);
         }
         // 手动起盘换弹（Q 键 / 键鼠右键）：在支持慢时连线换弹的护送段允许随时主动调出 3×3 盘面。
@@ -3082,7 +3150,7 @@ export class Play {
                 this.phaseTick = 0;
                 this.introTick = 0;
                 this.swapToSoldier(260, 300);
-                this.flashSet("周戍蹲到柜边 · 点 E 递针套", 1.6);
+                this.flashSet("周戍蹲到柜边 · 点 E 递出红布袋与铜腰牌", 1.6);
                 this.emit("prologueBeat", { beat: "wait", ticks: PROLOGUE_HIDE_TICKS });
             }
             return;
@@ -3110,7 +3178,7 @@ export class Play {
             if (near && input.interact.pressed) {
                 this.phase = "prologue-give";
                 this.phaseTick = 0;
-                this.flashSet("递出针套", 1.0);
+                this.flashSet("递出红布袋与铜腰牌", 1.0);
             }
             return;
         }
@@ -3138,15 +3206,16 @@ export class Play {
         if (this.phase === "prologue-give") {
             this.phaseTick += 1;
             if (this.phaseTick === 36) {
-                this.flashSet("针套递过去", 0.9);
+                this.flashSet("红布袋与铜腰牌递过去", 0.9);
             } else if (this.phaseTick === 108) {
-                this.flashSet("纸条塞进针套", 1.0);
+                this.flashSet("托孤字条折进红布袋", 1.0);
             } else if (this.phaseTick >= PROLOGUE_GIVE_TICKS) {
                 this.phase = "prologue-follow";
                 this.phaseTick = 0;
                 child.crouch = false;
                 child.h = CHILD_H;
                 this.flashSet("她跟上了", 1.2);
+                this.startStoryDialog("prologue_brief", INTERACTIVE_STORY_SEQUENCES.prologue_brief);
             }
             return;
         }
@@ -3274,6 +3343,7 @@ export class Play {
                 this.gateTick = 0;
                 this.gateSpawned = 0;
                 this.flashSet("两人就位 · 守点开始", 1.4);
+                this.startStoryDialog("gate_pre_hold", INTERACTIVE_STORY_SEQUENCES.gate_pre_hold);
             }
             return;
         }
@@ -3737,9 +3807,9 @@ export class Play {
             }
             this.deskHold += 1;
             if (this.deskHold === 12) {
-                this.flashSet("针套 · 放在桌上", 1.0);
+                this.flashSet("红布袋 · 放在桌上", 1.0);
             } else if (this.deskHold === 24) {
-                this.flashSet("指南针 · 压住纸条", 1.0);
+                this.flashSet("铜腰牌 · 压住纸条", 1.0);
             } else if (this.deskHold >= TOWER_HANDOVER_TICKS) {
                 this.towerHanded = true;
                 this.deskHold = 0;
@@ -3749,7 +3819,7 @@ export class Play {
                 this.emit("storyBeat", {
                     beat: "tower_handover",
                     x: this.player.x,
-                    item: "针套、指南针、纸条",
+                    item: "红布袋、铜腰牌、纸条",
                 });
                 this.flashSet("三样都放在桌上 · 看登记簿", 1.6);
             }
@@ -6867,7 +6937,7 @@ export class Play {
             }
             if (this.phase === "prologue-wait") {
                 const near = Math.abs(this.player.x - this.partner.x) <= 46;
-                return near ? "点 E 递出针套 · 纸条一起塞进去" : "走到倒柜后的小满身边（x≈214）再点 E";
+                return near ? "点 E 递出红布袋与铜腰牌 · 纸条折在里头" : "走到倒柜后的小满身边（x≈214）再点 E";
             }
             if (this.phase === "prologue-give") {
                 return "递物 " + this.phaseTick + " / " + PROLOGUE_GIVE_TICKS + " 拍 · 站着别动";
@@ -6934,7 +7004,7 @@ export class Play {
                 return "敲两下 · 等门开";
             }
             if (this.phase === "tower-given") {
-                return "递交针套和纸条 · 看登记簿最后一行";
+                return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行";
             }
             return "片尾 · 点 E 再玩一次，回到序章";
         }

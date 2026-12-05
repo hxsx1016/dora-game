@@ -259,7 +259,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         if (p.childMode && key === "tower") {
             if (p.phase === "tower-wait") return { actorRole: role, cue: "", headline: "木门里透出灯光，照旧轻敲两下。", urgent: false, waypoints: [] };
             if (p.phase === "tower-enter") return { actorRole: role, cue: "", headline: "跨过门槛，走向值夜桌。", urgent: false, waypoints: [] };
-            if (p.phase === "tower-desk") return { actorRole: role, cue: "", headline: "将针套、指南针与纸条轻放案前。", urgent: false, waypoints: [] };
+            if (p.phase === "tower-desk") return { actorRole: role, cue: "", headline: "将红布袋、铜腰牌与纸条轻放案前。", urgent: false, waypoints: [] };
         }
         return emptyGuide(p);
     }
@@ -331,7 +331,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             return {
                 actorRole: "zhoushu",
                 cue: "行",
-                headline: "按 [W/S] 绕过倒柜走近小满，按 [E] 递出指南针",
+                headline: "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌",
                 urgent: false,
                 stepProgress: { current: 2, total: 3 },
                 waypoints: wps,
@@ -1696,7 +1696,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             return {
                 actorRole: "xiaoman",
                 cue: "交",
-                headline: "站在值夜桌前长按 [E]，交出针套、指南针与纸条",
+                headline: "站在值夜桌前长按 [E]，交出红布袋、铜腰牌与纸条",
                 urgent: false,
                 stepProgress: { current: 3, total: 3 },
                 waypoints: [{
@@ -1730,7 +1730,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 stepProgress: { current: 1, total: 4 },
                 waypoints: [{
                     id: "mus_cab",
-                    label: "青布针套展柜",
+                    label: "铜腰牌展柜",
                     category: "interact",
                     worldX: cabX,
                     worldY: 78,

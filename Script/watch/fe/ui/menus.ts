@@ -257,7 +257,7 @@ const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
         shortNameOverride: "博物馆",
         lineTagOverride: "双通关番外",
         volumeTagOverride: "双结局汇流 · 番外",
-        whisperOverride: "玻璃柜静立晨光之中，那枚青布针套仍在等待回响。",
+        whisperOverride: "玻璃柜静立晨光之中，那枚宁村所铜腰牌仍在等待回响。",
         previewSlotOverride: "bgFar_museum",
     },
 ];

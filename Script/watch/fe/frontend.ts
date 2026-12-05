@@ -1034,6 +1034,12 @@ export class WatchFrontend {
             }
 
             const roguelikeModal = !cutsceneHandled && this.roguelikeUi.isModalOverlayActive();
+            const storyDlgActive = !cutsceneHandled && p.isStoryDialogActive();
+            if (storyDlgActive && input.uiPressed) {
+                p.advanceStoryDialog();
+                input.uiPressed = false;
+                input.fire.pressed = false;
+            }
             const guideState = resolveObjectiveGuide(p, view.assistHintsEnabled);
             const touchOverlayVisible = input.shouldShowTouchControls() && !this.stageVp.isPortrait;
             if (!cutsceneHandled && !roguelikeModal) {
@@ -1041,29 +1047,32 @@ export class WatchFrontend {
                 const useHudPtr = input.uiInside || input.uiPressed || input.uiHeld;
                 const hudPtrInside = useHudPtr ? input.uiInside : input.inside;
                 const hudPtr = Vec2((useHudPtr ? input.uiX : input.mx) / uiScale, (useHudPtr ? input.uiY : input.my) / uiScale);
-                this.hud.draw(
-                    this.uiDraw,
-                    this.uiInkDraw,
-                    this.uiArt,
-                    this.uiGlow,
-                    this.texts,
-                    p,
-                    this.cam,
-                    this.vfx,
-                    this.narrative.letterbox,
-                    uiScale,
-                    view.assistHintsEnabled,
-                    true,
-                    input.inputMode,
-                    input.gamepadLayout,
-                    this.stageVp.safeUi,
-                    input.retryHoldProgress,
-                    touchOverlayVisible,
-                    hudPtr,
-                    hudPtrInside,
-                    touchPauseAvoidUi,
-                );
-                if (view.assistHintsEnabled
+                if (!storyDlgActive) {
+                    this.hud.draw(
+                        this.uiDraw,
+                        this.uiInkDraw,
+                        this.uiArt,
+                        this.uiGlow,
+                        this.texts,
+                        p,
+                        this.cam,
+                        this.vfx,
+                        this.narrative.letterbox,
+                        uiScale,
+                        view.assistHintsEnabled,
+                        true,
+                        input.inputMode,
+                        input.gamepadLayout,
+                        this.stageVp.safeUi,
+                        input.retryHoldProgress,
+                        touchOverlayVisible,
+                        hudPtr,
+                        hudPtrInside,
+                        touchPauseAvoidUi,
+                    );
+                }
+                if (!storyDlgActive
+                    && view.assistHintsEnabled
                     && !view.reloadSession.active
                     && !view.craftBench.active
                     && this.narrative.letterbox < 0.45

@@ -573,7 +573,7 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     if (room.key === "prologue" && p.phase === "prologue-wait") {
         const reach = room.story?.prologue?.giveReach ?? 46;
         if (Math.abs(player.x - p.partner.x) <= reach && inReachDepth(player.depth, p.partner.depth)) {
-            return { x: p.partner.x, y: p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, keyTag: "E", label: "递出指南针", urgent: false };
+            return { x: p.partner.x, y: p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, keyTag: "E", label: "递出红布袋与铜腰牌", urgent: false };
         }
         return undefined;
     }
@@ -767,7 +767,7 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
     if (p.phase === "tower-desk") {
         return {
-            x: 605, y: 64, keyTag: "按住 E", label: "交出针套、指南针和纸条",
+            x: 605, y: 64, keyTag: "按住 E", label: "交出红布袋、铜腰牌与纸条",
             progress: p.deskHold / 36, urgent: true,
         };
     }

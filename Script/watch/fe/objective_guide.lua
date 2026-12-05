@@ -262,7 +262,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				return { -- 262
 					actorRole = role, -- 262
 					cue = "", -- 262
-					headline = "将针套、指南针与纸条轻放案前。", -- 262
+					headline = "将红布袋、铜腰牌与纸条轻放案前。", -- 262
 					urgent = false, -- 262
 					waypoints = {} -- 262
 				} -- 262
@@ -334,7 +334,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			return { -- 331
 				actorRole = "zhoushu", -- 332
 				cue = "行", -- 333
-				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出指南针", -- 334
+				headline = "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌", -- 334
 				urgent = false, -- 335
 				stepProgress = {current = 2, total = 3}, -- 336
 				waypoints = wps -- 337
@@ -1648,7 +1648,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 			return { -- 1696
 				actorRole = "xiaoman", -- 1697
 				cue = "交", -- 1698
-				headline = "站在值夜桌前长按 [E]，交出针套、指南针与纸条", -- 1699
+				headline = "站在值夜桌前长按 [E]，交出红布袋、铜腰牌与纸条", -- 1699
 				urgent = false, -- 1700
 				stepProgress = {current = 3, total = 3}, -- 1701
 				waypoints = {{ -- 1702
@@ -1681,7 +1681,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 211
 				stepProgress = {current = 1, total = 4}, -- 1730
 				waypoints = {{ -- 1731
 					id = "mus_cab", -- 1732
-					label = "青布针套展柜", -- 1733
+					label = "铜腰牌展柜", -- 1733
 					category = "interact", -- 1734
 					worldX = cabX, -- 1735
 					worldY = 78, -- 1736

@@ -478,7 +478,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 				x = p.partner.x, -- 576
 				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 576
 				keyTag = "E", -- 576
-				label = "递出指南针", -- 576
+				label = "递出红布袋与铜腰牌", -- 576
 				urgent = false -- 576
 			} -- 576
 		end -- 576
@@ -825,7 +825,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			x = 605, -- 770
 			y = 64, -- 770
 			keyTag = "按住 E", -- 770
-			label = "交出针套、指南针和纸条", -- 770
+			label = "交出红布袋、铜腰牌与纸条", -- 770
 			progress = p.deskHold / 36, -- 771
 			urgent = true -- 771
 		} -- 771

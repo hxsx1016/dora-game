@@ -90,7 +90,7 @@ export interface CuffShotDebugState {
 
 const GATE_AUDIO_ROOT = "assets/audio/gate/";
 const LINE_P05 = "小满，慢慢数到二十。哥要是还没出来，你就往北塔走。";
-const LINE_P05_KNOCK = "到了北塔敲两下门，把针套里的字递进去。";
+const LINE_P05_KNOCK = "到了北塔敲两下门，把布袋里的铜腰牌和字条递进去。";
 const LINE_G05 = "我们走吧。";
 
 /** 统一明初守卒补线青布袖口色板（与《明朝全局美术设定》完全一致，灰度亮度差 > 60%） */
@@ -990,7 +990,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
 
             // 右侧：焦墨清晰托孤原词
             const tx = lx + 86;
-            ctx.texts.put("xs", "青布针套 · 内藏指南针与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
+            ctx.texts.put("xs", "红布袋 · 宁村所铜腰牌与手书", tx, cardCy + 34, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.0, 0.92 * noteAlpha, 0);
             uiInkDraw.drawSegment(Vec2(tx, cardCy + 20), Vec2(lx + cardW - 18, cardCy + 20), 0.75, toColor(PALETTE.rouge, Math.round(92 * noteAlpha)));
             ctx.texts.put("sm", NEEDLE_NOTE_LINES[0], tx, cardCy - 2, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.8, 0.98 * noteAlpha, 0);
             ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], lx + cardW - 20, cardCy - 32, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 1.4, 0.90 * noteAlpha, 0);
@@ -1007,7 +1007,7 @@ export class CuffShotsPlugin implements FeRenderPlugin {
         if (this.rehearsalShot === "P03") {
             const subText = prog < 0.68
                 ? "青布袖口掠过柜沿，轻轻拂开了碎瓷。"
-                : "是我，别怕。这针套里是指南针和写给北塔的字条，替我揣怀里。";
+                : "别怕，哥来了。这是娘缝的红布袋，里头是爹的宁村所铜腰牌和写给北塔的字条，替我贴身揣紧。";
             drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, uiArt, ctx.texts, {
                 speaker: prog < 0.68 ? "narrator" : "zhoushu",
                 who: prog < 0.68 ? "" : "周戍",
