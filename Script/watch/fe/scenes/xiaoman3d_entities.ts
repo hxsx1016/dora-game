@@ -15,6 +15,7 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
+import { FOREST_BUSH_ZONES } from "Script/watch/rooms";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 import { Tower3DDebugState, Xiaoman3DTowerController } from "Script/watch/fe/scenes/xiaoman3d_tower";
@@ -45,19 +46,50 @@ interface ForestGrassClump {
     readonly yaw: number;
     readonly scaleX: number;
     readonly scaleY: number;
+    /** 所属隐蔽高草丛区索引（>=0 与 FOREST_BUSH_ZONES 绑定，-1 为纯路边矮装饰草）。 */
+    readonly zoneIdx: number;
 }
 
-/** 森林沿路边与溪岸自然野草丛（严格落在干岸草坪，避开旧渠 700..790 与溪湾 1150..1260 水面，且近侧压低零遮挡） */
-const FOREST_GRASS_CLUMPS: readonly ForestGrassClump[] = [
-    { x: 170,  z:  0.54, yaw:  18, scaleX: 0.95, scaleY: 0.82 },
-    { x: 258,  z: -0.58, yaw:  12, scaleX: 1.08, scaleY: 1.02 },
-    { x: 422,  z:  0.52, yaw: -16, scaleX: 0.96, scaleY: 0.84 },
-    { x: 676,  z: -0.56, yaw: 155, scaleX: 1.12, scaleY: 1.05 },
-    { x: 816,  z:  0.48, yaw:  24, scaleX: 0.98, scaleY: 0.86 },
-    { x: 1126, z: -0.62, yaw: 168, scaleX: 1.14, scaleY: 1.08 },
-    { x: 1284, z:  0.46, yaw: -22, scaleX: 0.96, scaleY: 0.85 },
-    { x: 1492, z: -0.72, yaw: 140, scaleX: 1.10, scaleY: 1.00 },
-];
+/** 根据 FOREST_BUSH_ZONES 单一真源生成分层立体隐蔽高草丛（后排 0.52–0.56m 高密包覆、前缘 0.26–0.30m 压低不挡头肩）+ 少量路边矮装饰草。 */
+function buildForestGrassClumps(): ForestGrassClump[] {
+    const out: ForestGrassClump[] = [];
+    let zi = 0;
+    for (zi = 0; zi < FOREST_BUSH_ZONES.length; zi++) {
+        const z = FOREST_BUSH_ZONES[zi];
+        const w = z.x1 - z.x0;
+        const cx = (z.x0 + z.x1) * 0.5;
+        const zBack = -(z.depth.max / 100) + 0.16;   // ≈ -0.52 (靠北高草背墙)
+        const zMid = -0.15;                           // 贴近小满身侧与身后
+        const zFront = -(z.depth.min / 100) - 0.10;   // ≈ +0.22 (近相机前缘矮叶，清晰圈界零遮挡)
+        const wide = w >= 75;
+        const dx = wide ? w * 0.25 : w * 0.22;
+        const sxBack = wide ? 0.94 : 0.78;
+        const sxCore = wide ? 1.02 : 0.82;
+        const sxFront = wide ? 0.84 : 0.80;
+
+        // 后排高草（0.52..0.56m）
+        out.push({ x: cx - dx, z: zBack, yaw: 14 + zi * 19, scaleX: sxBack, scaleY: 1.16, zoneIdx: zi });
+        out.push({ x: cx + dx, z: zBack + 0.03, yaw: 162 - zi * 17, scaleX: sxBack, scaleY: 1.12, zoneIdx: zi });
+        // 中核厚草（0.45m，自然遮护蹲伏小满躯干）
+        out.push({ x: cx, z: zMid, yaw: -12 + zi * 23, scaleX: sxCore, scaleY: 0.96, zoneIdx: zi });
+        // 前缘低拱叶簇（0.26..0.29m，明确界定隐蔽草丛范围而不挡脸）
+        if (wide) {
+            out.push({ x: cx - dx * 0.92, z: zFront, yaw: -20 + zi * 15, scaleX: sxFront, scaleY: 0.58, zoneIdx: zi });
+            out.push({ x: cx + dx * 0.92, z: zFront + 0.02, yaw: 24 - zi * 13, scaleX: sxFront, scaleY: 0.56, zoneIdx: zi });
+        } else {
+            out.push({ x: cx, z: zFront, yaw: 18, scaleX: sxFront, scaleY: 0.60, zoneIdx: zi });
+        }
+    }
+    // 非隐蔽区路边零星低矮野草（压低至 ~0.20m，与高大成片的隐蔽草丛形成鲜明层级区分）
+    out.push({ x: 170,  z:  0.64, yaw:  18, scaleX: 0.74, scaleY: 0.44, zoneIdx: -1 });
+    out.push({ x: 258,  z: -0.68, yaw:  12, scaleX: 0.82, scaleY: 0.50, zoneIdx: -1 });
+    out.push({ x: 672,  z: -0.66, yaw: 155, scaleX: 0.80, scaleY: 0.48, zoneIdx: -1 });
+    out.push({ x: 1295, z:  0.58, yaw: -22, scaleX: 0.76, scaleY: 0.44, zoneIdx: -1 });
+    out.push({ x: 1492, z: -0.74, yaw: 140, scaleX: 0.84, scaleY: 0.50, zoneIdx: -1 });
+    return out;
+}
+
+const FOREST_GRASS_CLUMPS: readonly ForestGrassClump[] = buildForestGrassClumps();
 
 export interface Xiaoman3DEntitiesDebug {
     room: string;
@@ -172,6 +204,8 @@ export class Xiaoman3DEntities {
     private boughR: Model3D.Type | undefined;
     private creekReveal = 0;
     private lastSnappedTwig = -1;
+    private prevBushZone = -1;
+    private bushLeafTimer = 0;
 
     // Tower 北塔全 3D 演出子控制器
     private towerCtrl: Xiaoman3DTowerController;
@@ -847,17 +881,66 @@ export class Xiaoman3DEntities {
             this.dog.play(nextDogAnim, true);
         }
 
-        // 2. 林径与水岸自然野草丛（全部落在干岸草坪，彻底告别水中直立绿牙签）
+        // 2. 林径与岸畔隐蔽高草丛集群（与 FOREST_BUSH_ZONES 单一真源 100% 绑定，带地面苔叶底影、钻草拨动与飘叶反馈）
         if (this.grasses.length === 0) {
             let gIdx = 0;
             for (gIdx = 0; gIdx < FOREST_GRASS_CLUMPS.length; gIdx++) {
                 this.grasses.push(mountModel(this.container, PATH_GRASS));
             }
         }
+        const playerLx = p.player.x - p.ox;
+        let activeBushZone = -1;
+        let zi = 0;
+        for (zi = 0; zi < FOREST_BUSH_ZONES.length; zi++) {
+            const bz = FOREST_BUSH_ZONES[zi];
+            const insideZone = playerLx >= bz.x0 && playerLx <= bz.x1
+                && p.player.depth >= bz.depth.min && p.player.depth <= bz.depth.max && p.player.y <= 14;
+            if (insideZone) {
+                activeBushZone = zi;
+            }
+            const cx = p.ox + (bz.x0 + bz.x1) * 0.5;
+            const cy = -(bz.depth.min + bz.depth.max) * 0.5;
+            const rx = (bz.x1 - bz.x0) * 0.54;
+            const ry = (bz.depth.max - bz.depth.min) * 0.48;
+            const shelteredHere = insideZone && p.inBrushCover;
+            groundFx.drawEllipse(
+                Vec2(cx, cy),
+                rx + (shelteredHere ? 4 : 2),
+                ry + (shelteredHere ? 4 : 2),
+                shelteredHere ? Color(124, 198, 160, 120) : Color(76, 132, 104, 58),
+            );
+            groundFx.drawEllipse(
+                Vec2(cx, cy),
+                rx,
+                ry,
+                shelteredHere ? Color(48, 96, 74, 132) : Color(30, 62, 48, 98),
+            );
+        }
+        const movingInBush = activeBushZone >= 0 && (Math.abs(p.player.vx) > 8 || Math.abs(p.player.depthSpeed) > 8);
+        if (dt > 0) {
+            if (activeBushZone >= 0 && activeBushZone !== this.prevBushZone) {
+                vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                this.bushLeafTimer = 0;
+            } else if (movingInBush) {
+                this.bushLeafTimer += dt;
+                if (this.bushLeafTimer >= 0.42) {
+                    this.bushLeafTimer = 0;
+                    vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                }
+            } else {
+                this.bushLeafTimer = 0;
+            }
+        }
+        this.prevBushZone = activeBushZone;
+
         let gi = 0;
         for (gi = 0; gi < FOREST_GRASS_CLUMPS.length; gi++) {
             const c = FOREST_GRASS_CLUMPS[gi];
-            const sway = Math.sin(this.time * 1.8 + gi * 1.1) * 2.2;
+            const distToPlayer = Math.abs(playerLx - c.x) + Math.abs(-p.player.depth / 100 - c.z) * 100;
+            const rustle = (c.zoneIdx >= 0 && c.zoneIdx === activeBushZone && distToPlayer < 85)
+                ? Math.sin(this.time * 11.5 + gi * 1.7) * (movingInBush ? 6.8 : 3.2)
+                : 0;
+            const sway = Math.sin(this.time * 1.8 + gi * 1.1) * 2.4 + rustle;
             const clump = this.grasses[gi];
             clump.visible = true;
             clump.position = Vec3(ox + c.x / 100, 0.0, c.z);

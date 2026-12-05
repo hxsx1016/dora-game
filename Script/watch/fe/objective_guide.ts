@@ -8,7 +8,7 @@
  */
 
 import { INTERACT_DEPTH_REACH, inReachDepth, LANE_DEPTH } from "Script/watch/depth";
-import { CULVERT, FOREST_BURROW } from "Script/watch/rooms";
+import { CULVERT, FOREST_BURROW, FOREST_BUSH_ZONES } from "Script/watch/rooms";
 import type { Play } from "Script/watch/play";
 
 export type WaypointCategory = "move" | "interact" | "defend" | "combat" | "throw" | "companion";
@@ -256,10 +256,19 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 return { actorRole: role, cue: "", headline, urgent: false, waypoints: [] };
             }
         }
-        if (p.childMode && key === "tower") {
+        if (key === "tower") {
             if (p.phase === "tower-wait") return { actorRole: role, cue: "", headline: "木门里透出灯光，照旧轻敲两下。", urgent: false, waypoints: [] };
             if (p.phase === "tower-enter") return { actorRole: role, cue: "", headline: "跨过门槛，走向值夜桌。", urgent: false, waypoints: [] };
-            if (p.phase === "tower-desk") return { actorRole: role, cue: "", headline: "将红布袋、铜腰牌与纸条轻放案前。", urgent: false, waypoints: [] };
+            if (p.phase === "tower-desk") {
+                const nearDesk = p.isNearTowerDesk();
+                return {
+                    actorRole: role,
+                    cue: "",
+                    headline: nearDesk ? "在值夜桌前长按交互键，交出红布袋、铜腰牌与纸条。" : "走近值夜桌，长按交互键交出红布袋、铜腰牌与纸条。",
+                    urgent: nearDesk,
+                    waypoints: [],
+                };
+            }
         }
         return emptyGuide(p);
     }
@@ -1496,7 +1505,17 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         const creekCx = p.ox + 1220;
         const exitX = p.ox + 1500;
         if (p.dogState === "chase") {
-            const shelters = [
+            const shelters: {
+                x: number;
+                depth: number;
+                tol: number;
+                minX: number;
+                maxX: number;
+                minD: number;
+                maxD: number;
+                ringR: number;
+                label: string;
+            }[] = [
                 {
                     x: burrowCx,
                     depth: burrowDepth,
@@ -1505,29 +1524,29 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     maxX: burrowX1,
                     minD: FOREST_BURROW.depth.min,
                     maxD: FOREST_BURROW.depth.max,
+                    ringR: 34,
                     label: "树根窄洞",
                 },
-                {
-                    x: p.ox + 745,
-                    depth: 5,
-                    tol: 50,
-                    minX: p.ox + 700,
-                    maxX: p.ox + 790,
-                    minD: -56,
-                    maxD: 66,
-                    label: "草丛隐蔽",
-                },
-                {
-                    x: p.ox + 1195,
-                    depth: 5,
-                    tol: 50,
-                    minX: p.ox + 1150,
-                    maxX: p.ox + 1240,
-                    minD: -56,
-                    maxD: 66,
-                    label: "草丛隐蔽",
-                },
             ];
+            let bi = 0;
+            for (bi = 0; bi < FOREST_BUSH_ZONES.length; bi++) {
+                const bz = FOREST_BUSH_ZONES[bi];
+                const bx0 = p.ox + bz.x0;
+                const bx1 = p.ox + bz.x1;
+                const bdMid = (bz.depth.min + bz.depth.max) * 0.5;
+                const bdHalf = (bz.depth.max - bz.depth.min) * 0.5;
+                shelters.push({
+                    x: (bx0 + bx1) * 0.5,
+                    depth: bdMid,
+                    tol: Math.max(36, Math.round(bdHalf)),
+                    minX: bx0,
+                    maxX: bx1,
+                    minD: bz.depth.min,
+                    maxD: bz.depth.max,
+                    ringR: Math.min(34, Math.max(24, Math.round((bx1 - bx0) * 0.42))),
+                    label: bz.label,
+                });
+            }
             let best = shelters[0];
             let bestDist = Math.abs(p.player.x - best.x);
             let si = 1;
@@ -1557,7 +1576,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     depth: best.depth,
                     primary: true,
                     urgent: true,
-                    groundRingRadius: 34,
+                    groundRingRadius: best.ringR,
                     groundY: 0,
                     depthAlignTolerance: best.tol,
                 }],
@@ -1613,8 +1632,8 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 actorRole: "xiaoman",
                 cue: "潜",
                 headline: p.player.x < burrowX1
-                    ? "保持 [CTRL] 穿出树根窄洞，随后避开巡逻猎犬前往溪湾"
-                    : "按住 [SHIFT] 轻步或 [CTRL] 伏低避开巡逻猎犬，前往溪湾",
+                    ? "保持 [CTRL] 穿出树根窄洞，随后借高草丛避开巡逻猎犬前往溪湾"
+                    : "按住 [CTRL] 躲进高草丛隐蔽或 [SHIFT] 轻步避开猎犬，前往溪湾",
                 urgent: false,
                 stepProgress: { current: 2, total: 3 },
                 waypoints: [{
@@ -1688,27 +1707,33 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     depth: 0,
                     primary: true,
                     depthAlignTolerance: 0,
-                    promptYieldRadius: 64,
+                    promptYieldRadius: 240,
                 }],
             };
         }
         if (p.phase === "tower-desk") {
+            const nearDesk = p.isNearTowerDesk();
             return {
-                actorRole: "xiaoman",
+                actorRole: p.childMode ? "xiaoman" : "zhoushu",
                 cue: "交",
-                headline: "站在值夜桌前长按 [E]，交出红布袋、铜腰牌与纸条",
-                urgent: false,
+                headline: nearDesk
+                    ? "站在值夜桌前长按 [E]，交出红布袋、铜腰牌与纸条"
+                    : "走近值夜桌前，再长按 [E] 交出红布袋、铜腰牌与纸条",
+                urgent: nearDesk,
                 stepProgress: { current: 3, total: 3 },
                 waypoints: [{
                     id: "tow_desk_give",
-                    label: "长按交物",
-                    category: "interact",
+                    label: nearDesk ? "长按交物" : "走近值夜桌",
+                    category: nearDesk ? "interact" : "move",
                     worldX: deskX,
                     worldY: 54,
                     depth: 0,
                     primary: true,
-                    depthAlignTolerance: 0,
-                    promptYieldRadius: 72,
+                    urgent: nearDesk,
+                    groundRingRadius: nearDesk ? 0 : 48,
+                    groundY: 0,
+                    depthAlignTolerance: nearDesk ? 0 : 72,
+                    promptYieldRadius: 112,
                 }],
             };
         }

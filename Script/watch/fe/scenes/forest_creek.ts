@@ -17,6 +17,7 @@
 
 import { Color, Content, DrawNode, Rect, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
+import { FOREST_BUSH_ZONES } from "Script/watch/rooms";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { CameraDirector } from "Script/watch/fe/camera";
 import { FePluginContext } from "Script/watch/fe/plugins";
@@ -688,12 +689,14 @@ export class ForestCreekScene {
             { bucket: LP_BUCKET.MIDGROUND, sortBias: 0.22, edgeWidth: 1.0 },
         );
 
-        // 5. 三处可穿透草丛的后排草叶（严格对应 rooms.ts solids 300..380 / 700..790 / 1150..1240, h=24）
+        // 5. 三处隐蔽高草丛的后排草叶（严格对应 rooms.ts FOREST_BUSH_ZONES 单一真源）
+        for (i = 0; i < FOREST_BUSH_ZONES.length; i++) {
+            const bz = FOREST_BUSH_ZONES[i];
+            this.buildGrassCluster(scene, ox + bz.x0, ox + bz.x1, 0, 36, 8);
+        }
         for (i = 0; i < p.room.solids.length; i++) {
             const s = p.room.solids[i];
-            if (s.passable === true) {
-                this.buildGrassCluster(scene, s.x, s.x + s.w, s.y, s.h, 8);
-            } else if (s.x >= ox + 1500) {
+            if (s.x >= ox + 1500) {
                 // 林缘界石（1560..1600）塑为溪岸山岩
                 scene.addBox({
                     x0: s.x,
@@ -920,25 +923,23 @@ export class ForestCreekScene {
         const ox = p.ox;
         const inv = 1 / Math.max(0.25, ctx.uiScale);
 
-        // 1. 三处草丛前景自然倾倒草叶（z = -18，高度压在 y <= 18，保证上方犬耳与小满肩线清晰分离）
+        // 1. 三处隐蔽高草丛前景自然倾倒草叶（严格对齐 FOREST_BUSH_ZONES，高度压在 y <= 22 保留小满肩线清晰分离）
         let i = 0;
-        for (i = 0; i < p.room.solids.length; i++) {
-            const s = p.room.solids[i];
-            if (s.passable !== true) {
-                continue;
-            }
-            const blades = Math.max(7, Math.floor(s.w / 10));
-            const span = s.w / blades;
+        for (i = 0; i < FOREST_BUSH_ZONES.length; i++) {
+            const bz = FOREST_BUSH_ZONES[i];
+            const bw = bz.x1 - bz.x0;
+            const blades = Math.max(7, Math.floor(bw / 10));
+            const span = bw / blades;
             let k = 0;
             for (k = 0; k < blades; k++) {
-                const bx = s.x + (k + 0.5) * span;
+                const bx = ox + bz.x0 + (k + 0.5) * span;
                 const lean = (((k * 23) % 9) - 4) * 1.6;
                 const sway = Math.sin(this.animTime * 2.1 + bx * 0.06) * 2.6 + lean;
-                const tipH = Math.min(18.0, s.h * (0.48 + ((k * 19) % 7) * 0.048));
-                const pL = projectWorld3D(bx - span * 0.36, s.y - 2, -18, cam, this.proj);
-                const pR = projectWorld3D(bx + span * 0.36, s.y - 2, -18, cam, this.proj);
-                const pT = projectWorld3D(bx + sway, s.y + tipH, -20, cam, this.proj);
-                drawUiTri(uiDraw, pL, pR, pT, Color(11, 18, 17, 232), Color(14, 22, 20, 232), Color(32, 50, 44, 218), inv);
+                const tipH = Math.min(22.0, 28 * (0.48 + ((k * 19) % 7) * 0.048));
+                const pL = projectWorld3D(bx - span * 0.36, -2, -18, cam, this.proj);
+                const pR = projectWorld3D(bx + span * 0.36, -2, -18, cam, this.proj);
+                const pT = projectWorld3D(bx + sway, tipH, -20, cam, this.proj);
+                drawUiTri(uiDraw, pL, pR, pT, Color(14, 26, 22, 232), Color(20, 36, 30, 232), Color(46, 78, 64, 224), inv);
             }
         }
 

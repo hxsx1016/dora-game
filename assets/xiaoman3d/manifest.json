@@ -10804,8 +10804,8 @@
     },
     {
       "room": "tower",
-      "triangles": 1104,
-      "bytes": 434668,
+      "triangles": 1124,
+      "bytes": 437672,
       "items": [
         {
           "layer": "gameplay",
@@ -11160,7 +11160,24 @@
             [
               4.68,
               0.025,
-              0.46
+              1.16
+            ]
+          ]
+        },
+        {
+          "layer": "gameplay",
+          "shape": "bevel_box",
+          "material": "M_xm3d_stone_dark",
+          "bounds": [
+            [
+              4.32,
+              0.0,
+              1.14
+            ],
+            [
+              4.68,
+              0.14,
+              1.24
             ]
           ]
         },

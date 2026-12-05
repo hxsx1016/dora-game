@@ -371,6 +371,7 @@ for required in \
     "runtime/assets/xiaoman3d/bottle.glb" \
     "runtime/assets/xiaoman3d/basin.glb" \
     "runtime/assets/xiaoman3d/door.glb" \
+    "runtime/assets/xiaoman3d/door_ext.glb" \
     "runtime/assets/xiaoman3d/lantern.glb" \
     "runtime/assets/xiaoman3d/ledger.glb" \
     "runtime/assets/xiaoman3d/pouch.glb" \

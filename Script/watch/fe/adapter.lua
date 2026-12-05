@@ -803,7 +803,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 	local ____opt_18 = room.story -- 761
 	local tower = ____opt_18 and ____opt_18.tower -- 761
 	if p.phase == "tower-wait" and tower ~= nil then -- 762
-		local near = math.abs(player.x - tower.doorX) <= 50 -- 763
+		local near = p:isNearTowerDoor() -- 763
 		return { -- 764
 			x = tower.doorX, -- 764
 			y = 127, -- 764
@@ -814,7 +814,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 	end -- 764
 	if p.phase == "tower-enter" then -- 766
 		return { -- 767
-			x = 605, -- 767
+			x = p.ox + 605, -- 767
 			y = 64, -- 767
 			keyTag = "→", -- 767
 			label = "跨过门槛 · 走到值夜桌前", -- 767
@@ -822,33 +822,42 @@ function ____exports.deriveWorldPrompt(p) -- 566
 		} -- 767
 	end -- 767
 	if p.phase == "tower-desk" then -- 769
-		return { -- 770
-			x = 605, -- 771
-			y = 64, -- 771
-			keyTag = "按住 E", -- 771
-			label = "交出红布袋、铜腰牌与纸条", -- 771
-			progress = p.deskHold / 36, -- 772
-			urgent = true -- 772
-		} -- 772
-	end -- 772
-	if p.phase == "tower-given" then -- 775
-		return { -- 776
-			x = 605, -- 776
-			y = 64, -- 776
-			keyTag = "", -- 776
-			label = "看登记簿 · 西窗的灯", -- 776
-			urgent = false -- 776
-		} -- 776
-	end -- 776
-	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 779
-		return { -- 781
-			x = player.x, -- 782
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 782
-			keyTag = "按住 Shift", -- 783
-			label = "贴靠掩体", -- 783
-			urgent = gate ~= nil -- 783
-		} -- 783
-	end -- 783
-	return nil -- 786
+		if not p:isNearTowerDesk() then -- 770
+			return { -- 771
+				x = p.ox + 605, -- 771
+				y = 64, -- 771
+				keyTag = "→", -- 771
+				label = "走近值夜桌交物", -- 771
+				urgent = false -- 771
+			} -- 771
+		end -- 771
+		return { -- 773
+			x = p.ox + 605, -- 774
+			y = 64, -- 774
+			keyTag = "按住 E", -- 774
+			label = "交出红布袋、铜腰牌与纸条", -- 774
+			progress = p.deskHold / 36, -- 775
+			urgent = true -- 775
+		} -- 775
+	end -- 775
+	if p.phase == "tower-given" then -- 778
+		return { -- 779
+			x = p.ox + 605, -- 779
+			y = 64, -- 779
+			keyTag = "", -- 779
+			label = "看登记簿 · 西窗的灯", -- 779
+			urgent = false -- 779
+		} -- 779
+	end -- 779
+	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 782
+		return { -- 784
+			x = player.x, -- 785
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 785
+			keyTag = "按住 Shift", -- 786
+			label = "贴靠掩体", -- 786
+			urgent = gate ~= nil -- 786
+		} -- 786
+	end -- 786
+	return nil -- 789
 end -- 566
 return ____exports -- 566

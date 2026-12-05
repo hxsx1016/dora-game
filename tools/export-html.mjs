@@ -417,6 +417,7 @@ function collectGameFiles() {
         "assets/xiaoman3d/bottle.glb",
         "assets/xiaoman3d/basin.glb",
         "assets/xiaoman3d/door.glb",
+        "assets/xiaoman3d/door_ext.glb",
         "assets/xiaoman3d/lantern.glb",
         "assets/xiaoman3d/ledger.glb",
         "assets/xiaoman3d/pouch.glb",

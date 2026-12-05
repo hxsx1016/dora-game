@@ -341,6 +341,8 @@ export class NarrativeRenderer {
     /** 轻量右上角区域水印（无黑屏无缝跨区时可动态刷新） */
     private customWatermarkTitle = "";
     private customWatermarkSub = "";
+    /** 北塔值夜室对白播完标记：用于对白刚收尾时脉冲高亮「长按 E 交物」目标引导。 */
+    private towerDeskTalkFinished = false;
 
     showZoneWatermark(titleZh: string, subZh: string = ""): void {
         if (titleZh === "" || titleZh === this.customWatermarkTitle) {
@@ -413,6 +415,7 @@ export class NarrativeRenderer {
         this.customWatermarkSub = "";
         this.bannerMax = 2.4;
         this.bannerT = 2.4;
+        this.towerDeskTalkFinished = false;
     }
 
     private setActiveLine(line: ScriptDialogueLine | undefined): void {
@@ -1038,6 +1041,7 @@ export class NarrativeRenderer {
         this.lastStoryDialogCueKey = "";
         this.storyDialogLine = undefined;
 
+        const hadActiveLine = this.activeLine !== undefined;
         if (this.activeLine !== undefined) {
             const holdBark = dialogueTierOf(this.activeLine) === "bark"
                 && this.activeLine.urgent !== true
@@ -1053,6 +1057,17 @@ export class NarrativeRenderer {
         }
         this.stepScriptedBeats(p, events, interactPressed);
 
+        // 北塔值夜室 6 句对白刚收尾且尚未交物时，触发顶部引导卡脉冲聚焦，无缝提示玩家在桌前长按 E
+        if (p.room.key === "tower" && p.phase === "tower-desk" && !p.towerHanded) {
+            const deskTalkStarted = this.triggeredBeats["t3_child_talk"] === true || this.triggeredBeats["t3_soldier_talk"] === true;
+            if (deskTalkStarted && hadActiveLine && this.activeLine === undefined && this.queuedLines.length === 0 && !this.towerDeskTalkFinished) {
+                this.towerDeskTalkFinished = true;
+                this.guideChangeT = 0.45;
+            }
+        } else {
+            this.towerDeskTalkFinished = false;
+        }
+
         // 无专属配音的新台词出现时播放轻柔宋明开口提示音（Voice Blip），彻底解决「静默换字注意不到」
         if (audio !== undefined && this.activeLine !== undefined && this.activeLineSeq !== this.lastCuedSeq) {
             this.lastCuedSeq = this.activeLineSeq;
@@ -1065,11 +1080,13 @@ export class NarrativeRenderer {
             }
         }
 
+        // 北塔仅在非交互演出段（叩门/写录/片尾）展开电影遮幅；tower-enter 与 tower-desk 属可操作阶段，严禁遮幅吞没目标卡/世界胶囊/光环
         const wantCinema =
             ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give")
             || ((p.room.key === "gate" || p.room.key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || p.reloadOpen
-            || ((p.room.key === "tower" || p.room.key === "museum") && p.phase !== "tower-wait");
+            || (p.room.key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"))
+            || p.room.key === "museum";
         const target = wantCinema ? 1 : 0;
         this.letterbox += (target - this.letterbox) * Math.min(1, dt * 4.5);
 
@@ -1401,7 +1418,10 @@ export class NarrativeRenderer {
         if (p.craftBench.active || (p.reloadOpen && p.room.key !== "tutorial")) {
             return;
         }
-        const guide = this.resolveGuideWithFlash(p, assistHintsEnabled, precomputedGuide);
+        const rawGuide = this.resolveGuideWithFlash(p, assistHintsEnabled, precomputedGuide);
+        const guide = (p.room.key === "tower" && p.phase === "tower-desk" && this.towerDeskTalkFinished)
+            ? { ...rawGuide, urgent: true }
+            : rawGuide;
         if (guide.headline === "") {
             return;
         }
