@@ -114,6 +114,13 @@ function buildLandscapeViewport(
         uiH: stageH / uiScale,
         safe,
         safeUi,
+        portraitUi: false,
+        uiFullScale: uiScale,
+        uiFullW: stageW / uiScale,
+        uiFullH: stageH / uiScale,
+        infoBandY0: 0,
+        infoBandY1: 0,
+        controlDeckTop: 0,
     };
 }
 
@@ -175,6 +182,71 @@ export function computeAdaptiveViewport(
     }
 
     const portraitScale = computePortraitScale(w);
+    const uiFullScale = Math.max(0.5, portraitScale / 1.5);
+    const uiFullW = w / uiFullScale;
+    const uiFullH = h / uiFullScale;
+    // 竖屏全屏 UI 生效门槛：足够高、够大的画布才启用；分屏 / 近方形折叠屏退回紧凑舞台布局。
+    const portraitUi = (h / w) >= 1.35 && uiFullH >= 800 && uiFullW >= 480;
+    if (!portraitUi) {
+        return buildPortraitCompactViewport(w, h, safe, portraitScale);
+    }
+
+    const safeTop = Math.max(0, safe.top);
+    const safeBottom = Math.max(0, safe.bottom);
+    // 舞台：16:9 满宽、顶贴状态栏（顶部状态条并入舞台图层，不再单独占高）。
+    const stageW = w;
+    const stageH = Math.min(Math.round(w * 9 / 16), Math.max(120, h - safeTop - 40));
+    const stageY = Math.max(0, h - safeTop - stageH);
+    // 舞台下方「信息带 + 掌机操控台」：操控台固定 280~380dp 拇指预算，信息带吃剩余高度。
+    const dpH = h / portraitScale;
+    const availDp = Math.max(0, dpH - safeTop / portraitScale - stageH / portraitScale);
+    let controlDp = Math.min(380, Math.max(160, Math.round(availDp * 0.62)));
+    if (controlDp > availDp) {
+        controlDp = availDp;
+    }
+    const infoDp = Math.max(0, availDp - controlDp);
+    const controlDeckTop = Math.max(safeBottom, stageY - Math.round(infoDp * portraitScale));
+    const uiScale = Math.max(0.25, Math.min(stageW / 1280, stageH / 720));
+    const safeUi: SafeInsets = {
+        left: Math.min(140, Math.max(0, safe.left) / uiScale),
+        right: Math.min(140, Math.max(0, safe.right) / uiScale),
+        top: 0,
+        bottom: 0,
+    };
+
+    return {
+        fullW: w,
+        fullH: h,
+        stageX: 0,
+        stageY,
+        stageW,
+        stageH,
+        deckH: stageY,
+        topBarH: 0,
+        isPortrait: true,
+        portraitScale,
+        uiScale,
+        uiW: stageW / uiScale,
+        uiH: stageH / uiScale,
+        safe,
+        safeUi,
+        portraitUi: true,
+        uiFullScale,
+        uiFullW,
+        uiFullH,
+        infoBandY0: controlDeckTop,
+        infoBandY1: stageY,
+        controlDeckTop,
+    };
+}
+
+/** 分屏 / 近方形竖屏的紧凑布局（沿用旧版掌机台公式，不做全屏 UI 重排）。 */
+function buildPortraitCompactViewport(
+    w: number,
+    h: number,
+    safe: SafeInsets,
+    portraitScale: number,
+): StageViewport {
     const availAfterSafe = Math.max(120, h - safe.top - safe.bottom);
     const topBarContentDp = Math.max(40, Math.min(52, Math.round((h / portraitScale) * 0.055)));
     const topBarContentH = Math.min(
@@ -199,7 +271,6 @@ export function computeAdaptiveViewport(
         top: 0,
         bottom: 0,
     };
-
     return {
         fullW: w,
         fullH: h,
@@ -216,6 +287,48 @@ export function computeAdaptiveViewport(
         uiH: stageH / uiScale,
         safe,
         safeUi,
+        portraitUi: false,
+        uiFullScale: uiScale,
+        uiFullW: stageW / uiScale,
+        uiFullH: stageH / uiScale,
+        infoBandY0: 0,
+        infoBandY1: 0,
+        controlDeckTop: 0,
+    };
+}
+
+/** 把竖屏舞台视口换算为「全屏菜单/暂停」UI 视口（stage 覆盖整个 View，deck 归零）。 */
+export function computeMenuViewport(vp: StageViewport): StageViewport {
+    const scale = Math.max(0.25, vp.uiFullScale);
+    const safe = vp.safe;
+    return {
+        fullW: vp.fullW,
+        fullH: vp.fullH,
+        stageX: 0,
+        stageY: 0,
+        stageW: vp.fullW,
+        stageH: vp.fullH,
+        deckH: 0,
+        topBarH: 0,
+        isPortrait: vp.isPortrait,
+        portraitScale: vp.portraitScale,
+        uiScale: scale,
+        uiW: vp.uiFullW,
+        uiH: vp.uiFullH,
+        safe,
+        safeUi: {
+            left: Math.min(160, Math.max(0, safe.left) / scale),
+            right: Math.min(160, Math.max(0, safe.right) / scale),
+            top: Math.min(160, Math.max(0, safe.top) / scale),
+            bottom: Math.min(160, Math.max(0, safe.bottom) / scale),
+        },
+        portraitUi: false,
+        uiFullScale: scale,
+        uiFullW: vp.uiFullW,
+        uiFullH: vp.uiFullH,
+        infoBandY0: 0,
+        infoBandY1: 0,
+        controlDeckTop: 0,
     };
 }
 

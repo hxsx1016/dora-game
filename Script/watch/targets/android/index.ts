@@ -75,6 +75,8 @@ export const TARGET: TargetRuntime = {
             needsAudioUnlock: false,
             isRelease: cfg !== undefined && cfg.isRelease === true,
             defaultInputMode: "touch",
+            // 安卓手机/平板：默认铺满全屏（20:9 横屏不再两侧留黑边）；仍可在设置里切回标准 16:9。
+            defaultAspectMode: "fill",
         };
     },
 

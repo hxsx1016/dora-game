@@ -203,11 +203,13 @@ do
 		t:settingsHeaderSummary("touch", inp.settings):find("已锁定", 1, true) ~= nil
 		and t:settingsPauseLabel(inp.settings) == "操控设置 · 锁定触屏")
 	inp:setModePref("auto")
-	check("android: settings aspectMode toggles standard16x9 <-> fill",
-		t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
-		and inp.settings.aspectMode == "fill"
+	check("android: default fill toggles to standard16x9 and back",
+		inp.settings.aspectMode == "fill"
 		and t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
-		and inp.settings.aspectMode == "standard16x9")
+		and inp.settings.aspectMode == "standard16x9"
+		and inp.settings.aspectModeExplicit == true
+		and t:applySettingsDelta("aspectMode", 1, inp.settings, inp) == "viewport"
+		and inp.settings.aspectMode == "fill")
 	check("android: settings assistHints toggles cleanly",
 		t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist"
 		and t:applySettingsDelta("assistHints", 1, inp.settings, inp) == "assist")

@@ -1,34 +1,34 @@
 -- [ts]: target_types.ts
-local ____exports = {}
-____exports.ZERO_SAFE_INSETS = {left = 0, right = 0, top = 0, bottom = 0}
-____exports.TOUCH_OPACITY_STEPS = {0.52, 0.78, 0.96}
-____exports.TOUCH_SCALE_STEPS = {0.88, 1, 1.14}
-____exports.VOLUME_STEPS = {
-	0,
-	0.1,
-	0.2,
-	0.3,
-	0.4,
-	0.5,
-	0.6,
-	0.7,
-	0.8,
-	0.9,
-	1
-}
-function ____exports.getReleaseConfig()
-	local ____opt_0 = _G.package
-	local reg = ____opt_0 and ____opt_0.loaded
-	local ____temp_2
-	if reg ~= nil then
-		____temp_2 = reg["watch.release"]
-	else
-		____temp_2 = nil
-	end
-	local cfg = ____temp_2
-	if cfg ~= nil and type(cfg) == "table" then
-		return cfg
-	end
-	return nil
-end
-return ____exports
+local ____exports = {} -- 1
+____exports.ZERO_SAFE_INSETS = {left = 0, right = 0, top = 0, bottom = 0} -- 33
+____exports.TOUCH_OPACITY_STEPS = {0.52, 0.78, 0.96} -- 35
+____exports.TOUCH_SCALE_STEPS = {0.88, 1, 1.14} -- 36
+____exports.VOLUME_STEPS = { -- 37
+	0, -- 37
+	0.1, -- 37
+	0.2, -- 37
+	0.3, -- 37
+	0.4, -- 37
+	0.5, -- 37
+	0.6, -- 37
+	0.7, -- 37
+	0.8, -- 37
+	0.9, -- 37
+	1 -- 37
+} -- 37
+function ____exports.getReleaseConfig() -- 281
+	local ____opt_0 = _G.package -- 281
+	local reg = ____opt_0 and ____opt_0.loaded -- 282
+	local ____temp_2 -- 283
+	if reg ~= nil then -- 283
+		____temp_2 = reg["watch.release"] -- 283
+	else -- 283
+		____temp_2 = nil -- 283
+	end -- 283
+	local cfg = ____temp_2 -- 283
+	if cfg ~= nil and type(cfg) == "table" then -- 283
+		return cfg -- 285
+	end -- 285
+	return nil -- 287
+end -- 281
+return ____exports -- 281

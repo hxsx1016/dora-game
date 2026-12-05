@@ -428,6 +428,7 @@ export function triApplySettingsDelta(
     }
     if (rowId === "aspectMode") {
         settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+        settings.aspectModeExplicit = true;
         saveControlSettings(settings);
         return "viewport";
     }
@@ -661,6 +662,9 @@ export class TriModeInputDriver implements TargetInputDriver {
         const gp = this.gamepadRouter.consumeSnapshot();
         const kbm = this.kbm.sample(input.getStageViewport(), safeDt);
 
+        if (kbm.anyKb || kbm.anyRealMouseEvent || touch.hadRealTouch) {
+            input.kbmActivitySeq += 1;
+        }
         if (kbm.anyKb || kbm.anyRealMouseEvent || gp.hadGamepadInput || touch.hadRealTouch) {
             input.userInteracted = true;
         }

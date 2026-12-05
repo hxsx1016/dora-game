@@ -15,6 +15,15 @@ function clamp(v: number, lo: number, hi: number): number {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+/** 竖屏操控台可见高度（dp）：新全屏布局用「操控台顶边−底安全区」，紧凑旧布局沿用 deckH。 */
+function controlDeckDp(vp: StageViewport): number {
+    const ps = Math.max(0.25, vp.portraitScale);
+    if (vp.portraitUi && vp.controlDeckTop > vp.safe.bottom) {
+        return Math.max(120, (vp.controlDeckTop - vp.safe.bottom) / ps);
+    }
+    return Math.max(120, vp.deckH / ps);
+}
+
 export interface PortraitStickGeom {
     unitPortrait: number;
     stickMaxR: number;
@@ -75,14 +84,14 @@ export interface PortraitTouchDelegate {
 export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
     computeStickGeom(vp, ovW, safeL, safeB, sc) {
         const ps = Math.max(0.25, vp.portraitScale);
-        const deckH = vp.deckH / ps;
+        const deckH = controlDeckDp(vp);
         const unitPortrait = clamp(Math.min(ovW / 400, Math.max(180, deckH) / 340), 0.78, 1.25);
         const stickMaxR = Math.round(52 * unitPortrait * sc);
         return {
             unitPortrait,
             stickMaxR,
             stickDefaultX: safeL + Math.max(stickMaxR + 26, Math.round(ovW * 0.24)),
-            stickDefaultY: Math.max(safeB + stickMaxR + 24, deckH * 0.44),
+            stickDefaultY: Math.max(safeB + stickMaxR + 24, deckH * 0.52),
             stickZoneMaxX: ovW * 0.50,
             stickZoneMaxY: Math.max(40, deckH - 8),
         };
@@ -90,11 +99,25 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
 
     pushTopButtons(buttons, vp, ovW, ovH, safeR, gameplayActive, p, isMuted, isFullscreen, allowFullscreen) {
         const ps = Math.max(0.25, vp.portraitScale);
+        const bandLayout = vp.isPortrait && vp.topBarH <= 0;
+        if (bandLayout && (!gameplayActive || (p !== undefined && p.paused))) {
+            // 全屏菜单态：菜单页眉由 menus 自己负责，触控层不再叠胶囊钮。
+            return;
+        }
         const topBarH = vp.topBarH / ps;
         const safeT = vp.safe.top / ps;
         const barContentH = Math.max(32, topBarH - safeT);
-        const topY = ovH - safeT - barContentH * 0.5;
-        const pillH = Math.min(30, Math.max(26, Math.round(barContentH * 0.68)));
+        // 新布局没有独立顶栏：暂歇/有声胶囊落在信息带内容区右上角（与体力/章节徽章同一行），
+        // 信息带内容有 236 设计单位上限并垂直居中，这里按同一公式取内容区顶边。
+        let bandPillY = ovH - safeT - barContentH * 0.5;
+        if (bandLayout && vp.infoBandY1 > vp.infoBandY0) {
+            const bandDesignH = Math.min((vp.infoBandY1 - vp.infoBandY0) / Math.max(0.25, vp.uiFullScale), 286);
+            const bandPx = bandDesignH * Math.max(0.25, vp.uiFullScale);
+            const contentTop = vp.infoBandY1 - Math.max(0, (vp.infoBandY1 - vp.infoBandY0 - bandPx) * 0.5);
+            bandPillY = contentTop / ps - 26;
+        }
+        const topY = bandLayout ? bandPillY : ovH - safeT - barContentH * 0.5;
+        const pillH = bandLayout ? 28 : Math.min(30, Math.max(26, Math.round(barContentH * 0.68)));
         let rx = ovW - safeR - 10;
 
         if (gameplayActive && p !== undefined && !p.paused) {
@@ -157,7 +180,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
 
     pushMenuNavButtons(buttons, vp, ovW, safeL, safeR, safeB) {
         const ps = Math.max(0.25, vp.portraitScale);
-        const deckH = vp.deckH / ps;
+        const deckH = controlDeckDp(vp);
         const cy = Math.max(safeB + 84, deckH * 0.50);
         const leftX = safeL + Math.max(82, ovW * 0.25);
         const step = Math.min(56, Math.max(44, ovW * 0.13));
@@ -200,10 +223,10 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
 
     pushActionButtons(buttons, vp, ovW, safeR, safeB, geom, sc, p, isPlayMode, canBottleAim, nearLedge, interactMeta, router) {
         const ps = Math.max(0.25, vp.portraitScale);
-        const deckH = vp.deckH / ps;
+        const deckH = controlDeckDp(vp);
         const u = geom.unitPortrait * sc;
         const rightX = ovW - safeR - Math.round(64 * u);
-        const bottomY = Math.max(safeB + Math.round(68 * u), deckH * 0.36);
+        const bottomY = Math.max(safeB + Math.round(68 * u), deckH * 0.44);
         // 取消圈固定在下屏顶部中偏左，彻底避开投瓶钮向右上拖拽的自然路径
         const bottleCancelCenter = {
             x: Math.round(ovW * 0.44),
@@ -221,7 +244,7 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
             buttons.push({
                 id: "interact",
                 x: ovW * 0.5,
-                y: Math.max(safeB + Math.round(78 * u), deckH * 0.48),
+                y: Math.max(safeB + Math.round(78 * u), deckH * 0.58),
                 r: Math.round(48 * u),
                 label: interactMeta.label,
                 subLabel: interactMeta.subLabel !== "" ? interactMeta.subLabel : "按住不放",
@@ -414,7 +437,9 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         const stageY = vp.stageY / sc;
         const stageW = vp.stageW / sc;
         const stageH = vp.stageH / sc;
-        const deckH = vp.deckH / sc;
+        const deckH = vp.portraitUi && vp.controlDeckTop > vp.safe.bottom
+            ? Math.max(120, (vp.controlDeckTop - vp.safe.bottom) / sc)
+            : vp.deckH / sc;
         const safeL = vp.safe.left / sc;
         const safeT = vp.safe.top / sc;
         const safeB = vp.safe.bottom / sc;

@@ -715,7 +715,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 			) -- 897
 			return -- 898
 		end -- 898
-		if self.enablePortrait and vp.isPortrait and self.ctx.gameplayActive and not self.ctx.modal and not self.ctx.cutsceneBlocking and viewY < vp.deckH and ov.x <= self.ctx.stickZoneMaxX and self.stickFingerId < 0 then -- 898
+		if self.enablePortrait and vp.isPortrait and self.ctx.gameplayActive and not self.ctx.modal and not self.ctx.cutsceneBlocking and viewY < self:portraitStickRegionTop(vp) and ov.x <= self.ctx.stickZoneMaxX and self.stickFingerId < 0 then -- 898
 			self.qMouseConsumed = true -- 902
 			self:startStick( -- 903
 				id, -- 903
@@ -869,7 +869,7 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 	self.qHadGameplayTouch = true -- 1048
 	local ____portrait_28 -- 1050
 	if portrait then -- 1050
-		____portrait_28 = viewY < vp.deckH and ov.x <= self.ctx.stickZoneMaxX -- 1051
+		____portrait_28 = viewY < self:portraitStickRegionTop(vp) and ov.x <= self.ctx.stickZoneMaxX -- 1051
 	else -- 1051
 		____portrait_28 = ov.x <= self.ctx.stickZoneMaxX and ov.y <= self.ctx.stickZoneMaxY -- 1052
 	end -- 1052
@@ -953,455 +953,461 @@ function TouchRouter.prototype.handleTouchBegan(self, id, viewX, viewY, fromMous
 		} -- 1118
 	end -- 1118
 end -- 872
-function TouchRouter.prototype.startStick(self, id, viewX, viewY, ovX, ovY, fromMouse) -- 1123
-	local vp = self.ctx.viewport -- 1131
-	local r = self.ctx.stickMaxR -- 1132
-	local safeL = vp.safe.left / math.max(0.25, self.ctx.overlayScale) -- 1133
-	local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1134
-	local ox = self.ctx.stickDefaultX -- 1135
-	local oy = self.ctx.stickDefaultY -- 1136
-	if not self.ctx.stickFixedOrigin then -- 1136
-		ox = clamp( -- 1138
-			ovX, -- 1138
-			safeL + r + 14, -- 1138
-			math.max(safeL + r + 14, self.ctx.stickZoneMaxX - 18) -- 1138
-		) -- 1138
-		oy = clamp( -- 1139
-			ovY, -- 1139
-			safeB + r + 14, -- 1139
-			math.max(safeB + r + 14, self.ctx.stickZoneMaxY - r * 0.6) -- 1139
-		) -- 1139
-	else -- 1139
-		local softSpan = math.min(26, r * 0.45) -- 1142
-		ox = clamp( -- 1143
-			ovX, -- 1143
-			math.max(safeL + r * 0.72, self.ctx.stickDefaultX - softSpan), -- 1143
-			math.min(self.ctx.stickZoneMaxX - r * 0.6, self.ctx.stickDefaultX + softSpan) -- 1143
-		) -- 1143
-		oy = clamp( -- 1144
-			ovY, -- 1144
-			math.max(safeB + r * 0.72, self.ctx.stickDefaultY - softSpan), -- 1144
-			math.min(self.ctx.stickZoneMaxY - r * 0.5, self.ctx.stickDefaultY + softSpan) -- 1144
-		) -- 1144
-	end -- 1144
-	self.stickFingerId = id -- 1146
-	self.stickOriginX = ox -- 1147
-	self.stickOriginY = oy -- 1148
-	self.stickKnobX = ovX -- 1149
-	self.stickKnobY = ovY -- 1150
-	self.fingers[id] = { -- 1151
-		id = id, -- 1152
-		fromMouse = fromMouse, -- 1153
-		kind = "stick", -- 1154
-		startViewX = viewX, -- 1155
-		startViewY = viewY, -- 1156
-		curViewX = viewX, -- 1157
-		curViewY = viewY, -- 1158
-		startOvX = ovX, -- 1159
-		startOvY = ovY, -- 1160
-		curOvX = ovX, -- 1161
-		curOvY = ovY, -- 1162
-		movedDistOv = 0 -- 1163
-	} -- 1163
-	self:updateStickFromOverlay(ovX, ovY) -- 1165
-end -- 1123
-function TouchRouter.prototype.triggerInteractAction(self, id) -- 1168
-	if self.ctx.cartNearby then -- 1168
-		if self.cartGripLatched or self.ctx.cartGripping then -- 1168
-			self.cartGripLatched = false -- 1171
-			self.cartGripSeenActive = false -- 1172
-			if self.ctx.cartUsesToggle then -- 1172
-				self.qInteractPressed = true -- 1174
-			end -- 1174
-		else -- 1174
-			self.cartGripLatched = true -- 1177
-			self.cartGripSeenActive = false -- 1178
-			self.qInteractPressed = true -- 1179
-		end -- 1179
-		self:vibrate(0.018) -- 1181
-		return -- 1182
-	end -- 1182
-	self.interactFingerId = id -- 1184
-	self.qInteractPressed = true -- 1185
-	self:vibrate(0.015) -- 1186
-end -- 1168
-function TouchRouter.prototype.onButtonPressed(self, btn, id, ovX, ovY, fromMouse) -- 1189
-	local vp = self.ctx.viewport -- 1196
-	if btn.id == "interact" then -- 1196
-		self:triggerInteractAction(id) -- 1198
-	elseif btn.id == "jump" then -- 1198
-		if self.ctx.childMode and self.ctx.inLowArch then -- 1198
-			return -- 1202
-		end -- 1202
-		if self.ctx.childMode and self.crouchToggled then -- 1202
-			self.crouchToggled = false -- 1205
-		end -- 1205
-		self.jumpFingerId = id -- 1207
-		self.qJumpPressed = true -- 1208
-		if not fromMouse then -- 1208
-			self:vibrate(0.014) -- 1209
-		end -- 1209
-	elseif btn.id == "cover" then -- 1209
-		if self.ctx.childMode then -- 1209
-			self.slowToggled = not self.slowToggled -- 1212
-		else -- 1212
-			self.coverToggled = not self.coverToggled -- 1214
-			self.coverNearSeen = self.ctx.coverNear -- 1215
-		end -- 1215
-		if not fromMouse then -- 1215
-			self:vibrate(0.012) -- 1217
+function TouchRouter.prototype.portraitStickRegionTop(self, vp) -- 1124
+	if vp.portraitUi and vp.controlDeckTop > 0 then -- 1124
+		return vp.controlDeckTop -- 1126
+	end -- 1126
+	return vp.deckH -- 1128
+end -- 1124
+function TouchRouter.prototype.startStick(self, id, viewX, viewY, ovX, ovY, fromMouse) -- 1131
+	local vp = self.ctx.viewport -- 1139
+	local r = self.ctx.stickMaxR -- 1140
+	local safeL = vp.safe.left / math.max(0.25, self.ctx.overlayScale) -- 1141
+	local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1142
+	local ox = self.ctx.stickDefaultX -- 1143
+	local oy = self.ctx.stickDefaultY -- 1144
+	if not self.ctx.stickFixedOrigin then -- 1144
+		ox = clamp( -- 1146
+			ovX, -- 1146
+			safeL + r + 14, -- 1146
+			math.max(safeL + r + 14, self.ctx.stickZoneMaxX - 18) -- 1146
+		) -- 1146
+		oy = clamp( -- 1147
+			ovY, -- 1147
+			safeB + r + 14, -- 1147
+			math.max(safeB + r + 14, self.ctx.stickZoneMaxY - r * 0.6) -- 1147
+		) -- 1147
+	else -- 1147
+		local softSpan = math.min(26, r * 0.45) -- 1150
+		ox = clamp( -- 1151
+			ovX, -- 1151
+			math.max(safeL + r * 0.72, self.ctx.stickDefaultX - softSpan), -- 1151
+			math.min(self.ctx.stickZoneMaxX - r * 0.6, self.ctx.stickDefaultX + softSpan) -- 1151
+		) -- 1151
+		oy = clamp( -- 1152
+			ovY, -- 1152
+			math.max(safeB + r * 0.72, self.ctx.stickDefaultY - softSpan), -- 1152
+			math.min(self.ctx.stickZoneMaxY - r * 0.5, self.ctx.stickDefaultY + softSpan) -- 1152
+		) -- 1152
+	end -- 1152
+	self.stickFingerId = id -- 1154
+	self.stickOriginX = ox -- 1155
+	self.stickOriginY = oy -- 1156
+	self.stickKnobX = ovX -- 1157
+	self.stickKnobY = ovY -- 1158
+	self.fingers[id] = { -- 1159
+		id = id, -- 1160
+		fromMouse = fromMouse, -- 1161
+		kind = "stick", -- 1162
+		startViewX = viewX, -- 1163
+		startViewY = viewY, -- 1164
+		curViewX = viewX, -- 1165
+		curViewY = viewY, -- 1166
+		startOvX = ovX, -- 1167
+		startOvY = ovY, -- 1168
+		curOvX = ovX, -- 1169
+		curOvY = ovY, -- 1170
+		movedDistOv = 0 -- 1171
+	} -- 1171
+	self:updateStickFromOverlay(ovX, ovY) -- 1173
+end -- 1131
+function TouchRouter.prototype.triggerInteractAction(self, id) -- 1176
+	if self.ctx.cartNearby then -- 1176
+		if self.cartGripLatched or self.ctx.cartGripping then -- 1176
+			self.cartGripLatched = false -- 1179
+			self.cartGripSeenActive = false -- 1180
+			if self.ctx.cartUsesToggle then -- 1180
+				self.qInteractPressed = true -- 1182
+			end -- 1182
+		else -- 1182
+			self.cartGripLatched = true -- 1185
+			self.cartGripSeenActive = false -- 1186
+			self.qInteractPressed = true -- 1187
+		end -- 1187
+		self:vibrate(0.018) -- 1189
+		return -- 1190
+	end -- 1190
+	self.interactFingerId = id -- 1192
+	self.qInteractPressed = true -- 1193
+	self:vibrate(0.015) -- 1194
+end -- 1176
+function TouchRouter.prototype.onButtonPressed(self, btn, id, ovX, ovY, fromMouse) -- 1197
+	local vp = self.ctx.viewport -- 1204
+	if btn.id == "interact" then -- 1204
+		self:triggerInteractAction(id) -- 1206
+	elseif btn.id == "jump" then -- 1206
+		if self.ctx.childMode and self.ctx.inLowArch then -- 1206
+			return -- 1210
+		end -- 1210
+		if self.ctx.childMode and self.crouchToggled then -- 1210
+			self.crouchToggled = false -- 1213
+		end -- 1213
+		self.jumpFingerId = id -- 1215
+		self.qJumpPressed = true -- 1216
+		if not fromMouse then -- 1216
+			self:vibrate(0.014) -- 1217
 		end -- 1217
-	elseif btn.id == "crouch" then -- 1217
-		self.crouchToggled = not self.crouchToggled -- 1219
-		if not fromMouse then -- 1219
-			self:vibrate(0.012) -- 1220
-		end -- 1220
-	elseif btn.id == "artifact" then -- 1220
-		self.qArtifactPressed = true -- 1222
-		if not fromMouse then -- 1222
-			self:vibrate(0.02) -- 1223
+	elseif btn.id == "cover" then -- 1217
+		if self.ctx.childMode then -- 1217
+			self.slowToggled = not self.slowToggled -- 1220
+		else -- 1220
+			self.coverToggled = not self.coverToggled -- 1222
+			self.coverNearSeen = self.ctx.coverNear -- 1223
 		end -- 1223
-	elseif btn.id == "flare" then -- 1223
-		self.qFlarePressed = true -- 1225
-		if not fromMouse then -- 1225
-			self:vibrate(0.018) -- 1226
-		end -- 1226
-	elseif btn.id == "pause" then -- 1226
-		self.qPausePressed = true -- 1228
-		if not fromMouse then -- 1228
-			self:vibrate(0.014) -- 1229
-		end -- 1229
-	elseif btn.id == "retry" then -- 1229
-		self.qRetryPressed = true -- 1231
-		if not fromMouse then -- 1231
-			self:vibrate(0.016) -- 1232
-		end -- 1232
-	elseif btn.id == "mute" then -- 1232
-		self.qMutePressed = true -- 1234
-	elseif btn.id == "fullscreen" then -- 1234
-		self.qFullscreenPressed = true -- 1236
-	elseif btn.id == "nav_up" then -- 1236
-		self.qNavUp = true -- 1238
-	elseif btn.id == "nav_down" then -- 1238
-		self.qNavDown = true -- 1240
-	elseif btn.id == "nav_left" then -- 1240
-		self.qNavLeft = true -- 1242
-	elseif btn.id == "nav_right" then -- 1242
-		self.qNavRight = true -- 1244
-	elseif btn.id == "nav_confirm" then -- 1244
-		self.qNavConfirm = true -- 1246
-	elseif btn.id == "nav_back" then -- 1246
-		self.qNavBack = true -- 1248
-	elseif btn.id == "fire" then -- 1248
-		self.fireFingerId = id -- 1250
-		self.fireStickDragging = false -- 1251
-		self.fireOriginX = btn.x -- 1252
-		self.fireOriginY = btn.y -- 1253
-		self.fireKnobX = btn.x -- 1254
-		self.fireKnobY = btn.y -- 1255
-		local smart = pickSmartFireTarget( -- 1256
-			self.ctx.playerScreenX, -- 1257
-			self.ctx.playerScreenY, -- 1258
-			self.stickMoveX < 0 and -1 or (self.stickMoveX > 0 and 1 or self.ctx.playerFacing), -- 1259
-			vp.stageW, -- 1260
-			vp.stageH, -- 1261
-			vp.uiScale, -- 1262
-			self.ctx.enemyTargets, -- 1263
-			self.settings.aimAssist, -- 1264
-			self.hasAim and ({x = self.aimX, y = self.aimY}) or nil -- 1265
-		) -- 1265
-		self.aimX = smart.x -- 1267
-		self.aimY = smart.y -- 1268
-		self.hasAim = true -- 1269
-		if not fromMouse then -- 1269
-			self:vibrate(0.012) -- 1270
-		end -- 1270
-	elseif btn.id == "bottle" then -- 1270
-		self.bottleFingerId = id -- 1272
-		self.bottleFromDeckButton = self.enablePortrait and vp.isPortrait -- 1273
-		self.bottleOriginOvX = btn.x -- 1274
-		self.bottleOriginOvY = btn.y -- 1275
-		self.bottleCancelHover = false -- 1276
-		self.bottleFingerOvX = ovX -- 1277
-		self.bottleFingerOvY = ovY -- 1278
-		local dir = self.ctx.playerFacing < 0 and -1 or 1 -- 1279
-		self.aimX = clamp( -- 1280
-			self.ctx.playerScreenX + dir * 180 * vp.uiScale, -- 1280
-			24, -- 1280
-			math.max(48, vp.stageW - 24) -- 1280
-		) -- 1280
-		self.aimY = clamp( -- 1281
-			self.ctx.playerScreenY - 18 * vp.uiScale, -- 1281
-			20, -- 1281
-			math.max(40, vp.stageH - 48) -- 1281
-		) -- 1281
-		self.hasAim = true -- 1282
-		if not fromMouse then -- 1282
-			self:vibrate(0.015) -- 1283
-		end -- 1283
-	end -- 1283
-end -- 1189
-function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1287
-	local maxR = math.max(24, self.ctx.stickMaxR) -- 1288
-	local dead = maxR * STICK_DEAD_RATIO -- 1289
-	local dx = ovX - self.stickOriginX -- 1290
-	local dy = ovY - self.stickOriginY -- 1291
-	local dist = hypot(dx, dy) -- 1292
-	if not self.ctx.stickFixedOrigin and dist > maxR * 1.12 then -- 1292
-		local vp = self.ctx.viewport -- 1296
-		local safeL = vp.safe.left / math.max(0.25, self.ctx.overlayScale) -- 1297
-		local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1298
-		local pull = dist - maxR * 1.12 -- 1299
-		local nxDir = dx / dist -- 1300
-		local nyDir = dy / dist -- 1301
-		self.stickOriginX = clamp( -- 1302
-			self.stickOriginX + nxDir * pull, -- 1303
-			safeL + maxR * 0.72, -- 1304
-			math.max(safeL + maxR * 0.72, self.ctx.stickZoneMaxX - 18) -- 1305
-		) -- 1305
-		self.stickOriginY = clamp( -- 1307
-			self.stickOriginY + nyDir * pull, -- 1308
-			safeB + maxR * 0.72, -- 1309
-			math.max(safeB + maxR * 0.72, self.ctx.stickZoneMaxY - maxR * 0.5) -- 1310
-		) -- 1310
-		dx = ovX - self.stickOriginX -- 1312
-		dy = ovY - self.stickOriginY -- 1313
-		dist = hypot(dx, dy) -- 1314
-	end -- 1314
-	if dist <= 0.001 then -- 1314
-		self.stickKnobX = self.stickOriginX -- 1318
-		self.stickKnobY = self.stickOriginY -- 1319
-		self.stickMoveX = 0 -- 1320
-		self.stickMoveY = 0 -- 1321
-		self.stickSlow = false -- 1322
-		return -- 1323
-	end -- 1323
-	local clamped = math.min(dist, maxR) -- 1325
-	self.stickKnobX = self.stickOriginX + dx / dist * clamped -- 1326
-	self.stickKnobY = self.stickOriginY + dy / dist * clamped -- 1327
-	if dist < dead then -- 1327
-		self.stickMoveX = 0 -- 1330
-		self.stickMoveY = 0 -- 1331
-		self.stickSlow = false -- 1332
-		return -- 1333
-	end -- 1333
-	local nx = dx / dist * (clamped / maxR) -- 1335
-	local ny = dy / dist * (clamped / maxR) -- 1336
-	local absNx = math.abs(nx) -- 1337
-	local absNy = math.abs(ny) -- 1338
-	self.stickMoveX = absNx >= 0.22 and (nx > 0 and 1 or -1) or 0 -- 1340
-	if self.ctx.allowDepth then -- 1340
-		if absNx < 0.22 then -- 1340
-			self.stickMoveY = absNy >= 0.3 and (ny > 0 and -1 or 1) or 0 -- 1344
-		else -- 1344
-			local ratio = absNy / absNx -- 1346
-			if self.stickMoveY ~= 0 then -- 1346
-				self.stickMoveY = absNy >= 0.34 and ratio >= 0.48 and (ny > 0 and -1 or 1) or 0 -- 1348
-			else -- 1348
-				self.stickMoveY = absNy >= 0.44 and ratio >= 0.62 and (ny > 0 and -1 or 1) or 0 -- 1350
-			end -- 1350
-		end -- 1350
-	else -- 1350
-		self.stickMoveY = 0 -- 1354
-	end -- 1354
-	local movingAny = self.stickMoveX ~= 0 or self.stickMoveY ~= 0 -- 1357
-	self.stickSlow = self.ctx.childMode and movingAny and clamped < maxR * 0.64 -- 1358
-end -- 1287
-function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMouse) -- 1361
-	local f = self.fingers[id] -- 1362
-	if f == nil then -- 1362
-		return -- 1364
-	end -- 1364
-	if self.enableMouseCompat then -- 1364
-		if not fromMouse then -- 1364
-			self.lastRealTouchClock = self.clockSec -- 1368
-		else -- 1368
-			self.qMouseConsumed = true -- 1370
-		end -- 1370
-	end -- 1370
-	local vp = self.ctx.viewport -- 1373
-	local portrait = self.enablePortrait and vp.isPortrait -- 1374
-	local ov = self:toOverlay(viewX, viewY) -- 1375
-	f.movedDistOv = f.movedDistOv + hypot(ov.x - f.curOvX, ov.y - f.curOvY) -- 1376
-	f.curViewX = viewX -- 1377
-	f.curViewY = viewY -- 1378
-	f.curOvX = ov.x -- 1379
-	f.curOvY = ov.y -- 1380
-	if f.kind == "modal" and self.modalFingerId == id then -- 1380
-		if f.mappedReloadPad == true then -- 1380
-			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1384
-			self.uiX = mapped.x -- 1385
-			self.uiY = mapped.y -- 1386
-		else -- 1386
-			local stage = viewToStage(viewX, viewY, vp) -- 1388
-			self.uiX = stage.x -- 1389
-			self.uiY = stage.y -- 1390
-		end -- 1390
-		return -- 1392
-	end -- 1392
-	if f.kind == "stick" and self.stickFingerId == id then -- 1392
-		self:updateStickFromOverlay(ov.x, ov.y) -- 1396
-		return -- 1397
-	end -- 1397
-	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1397
-		local stage = viewToStage(viewX, viewY, vp) -- 1401
-		local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1402
-		local inCancelRing = f.movedDistOv >= 10 and hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1403
-		self.aimCanvasCancelHover = inCancelRing or portrait and not stage.inside -- 1404
-		if not self.aimCanvasCancelHover then -- 1404
-			local assisted = snapPointAim( -- 1406
-				clamp( -- 1407
-					stage.x, -- 1407
-					8, -- 1407
-					math.max(16, vp.stageW - 8) -- 1407
-				), -- 1407
-				clamp( -- 1408
-					stage.y, -- 1408
-					8, -- 1408
-					math.max(16, vp.stageH - 8) -- 1408
-				), -- 1408
-				self.ctx.enemyTargets, -- 1409
-				38 * vp.uiScale, -- 1410
-				self.settings.aimAssist -- 1411
-			) -- 1411
-			self.aimX = assisted.x -- 1413
-			self.aimY = assisted.y -- 1414
-			self.hasAim = true -- 1415
-		end -- 1415
-		return -- 1417
-	end -- 1417
-	if f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1417
-		local maxR = FIRE_STICK_MAX_R_OV * self.settings.touchScale -- 1421
-		local dx = ov.x - self.fireOriginX -- 1422
-		local dy = ov.y - self.fireOriginY -- 1423
-		local dist = hypot(dx, dy) -- 1424
-		local clamped = math.min(dist, maxR) -- 1425
-		self.fireKnobX = dist > 0.001 and self.fireOriginX + dx / dist * clamped or self.fireOriginX -- 1426
-		self.fireKnobY = dist > 0.001 and self.fireOriginY + dy / dist * clamped or self.fireOriginY -- 1427
-		if dist >= FIRE_STICK_DRAG_THRESHOLD_OV * self.settings.touchScale then -- 1427
-			self.fireStickDragging = true -- 1429
-			f.firedOnDrag = true -- 1430
-			local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1431
-			self.fireCancelHover = hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1432
-			if not self.fireCancelHover then -- 1432
-				local pt = snapConeAim( -- 1434
-					self.ctx.playerScreenX, -- 1435
-					self.ctx.playerScreenY, -- 1436
-					dx / dist, -- 1437
-					dy / dist, -- 1438
-					260 * vp.uiScale, -- 1439
-					vp.stageW, -- 1440
-					vp.stageH, -- 1441
-					self.ctx.enemyTargets, -- 1442
-					self.settings.aimAssist -- 1443
-				) -- 1443
-				self.aimX = pt.x -- 1445
-				self.aimY = pt.y -- 1446
-				self.hasAim = true -- 1447
-			end -- 1447
-		else -- 1447
-			self.fireCancelHover = false -- 1450
-		end -- 1450
-		return -- 1452
-	end -- 1452
-	if f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1452
-		self.bottleFingerOvX = ov.x -- 1456
-		self.bottleFingerOvY = ov.y -- 1457
-		local cancel = self.ctx.bottleCancelCenter -- 1458
-		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1459
-		self.bottleCancelHover = dCancel <= cancel.r -- 1460
-		if not self.bottleCancelHover then -- 1460
-			local stage = viewToStage(viewX, viewY, vp) -- 1462
-			if portrait and self.bottleFromDeckButton then -- 1462
-				local dx = ov.x - self.bottleOriginOvX -- 1466
-				local dy = ov.y - self.bottleOriginOvY -- 1467
-				local dir = self.ctx.playerFacing < 0 and -1 or 1 -- 1468
-				local baseForward = dir * math.min(180 * vp.uiScale, vp.stageW * 0.28) -- 1469
-				self.aimX = clamp( -- 1470
-					self.ctx.playerScreenX + baseForward + dx * 2.2, -- 1470
-					16, -- 1470
-					math.max(32, vp.stageW - 16) -- 1470
-				) -- 1470
-				self.aimY = clamp( -- 1471
-					self.ctx.playerScreenY + dy * 1.4, -- 1471
-					16, -- 1471
-					math.max(32, vp.stageH - 16) -- 1471
-				) -- 1471
-			else -- 1471
-				self.aimX = clamp( -- 1473
-					stage.x, -- 1473
-					16, -- 1473
-					math.max(32, vp.stageW - 16) -- 1473
-				) -- 1473
-				self.aimY = clamp( -- 1474
-					stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, -- 1474
-					16, -- 1474
-					math.max(32, vp.stageH - 20) -- 1474
-				) -- 1474
-			end -- 1474
-			self.hasAim = true -- 1476
-		end -- 1476
-	end -- 1476
-end -- 1361
-function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMouse) -- 1481
-	local f = self.fingers[id] -- 1482
-	if f == nil then -- 1482
-		return -- 1484
+		if not fromMouse then -- 1223
+			self:vibrate(0.012) -- 1225
+		end -- 1225
+	elseif btn.id == "crouch" then -- 1225
+		self.crouchToggled = not self.crouchToggled -- 1227
+		if not fromMouse then -- 1227
+			self:vibrate(0.012) -- 1228
+		end -- 1228
+	elseif btn.id == "artifact" then -- 1228
+		self.qArtifactPressed = true -- 1230
+		if not fromMouse then -- 1230
+			self:vibrate(0.02) -- 1231
+		end -- 1231
+	elseif btn.id == "flare" then -- 1231
+		self.qFlarePressed = true -- 1233
+		if not fromMouse then -- 1233
+			self:vibrate(0.018) -- 1234
+		end -- 1234
+	elseif btn.id == "pause" then -- 1234
+		self.qPausePressed = true -- 1236
+		if not fromMouse then -- 1236
+			self:vibrate(0.014) -- 1237
+		end -- 1237
+	elseif btn.id == "retry" then -- 1237
+		self.qRetryPressed = true -- 1239
+		if not fromMouse then -- 1239
+			self:vibrate(0.016) -- 1240
+		end -- 1240
+	elseif btn.id == "mute" then -- 1240
+		self.qMutePressed = true -- 1242
+	elseif btn.id == "fullscreen" then -- 1242
+		self.qFullscreenPressed = true -- 1244
+	elseif btn.id == "nav_up" then -- 1244
+		self.qNavUp = true -- 1246
+	elseif btn.id == "nav_down" then -- 1246
+		self.qNavDown = true -- 1248
+	elseif btn.id == "nav_left" then -- 1248
+		self.qNavLeft = true -- 1250
+	elseif btn.id == "nav_right" then -- 1250
+		self.qNavRight = true -- 1252
+	elseif btn.id == "nav_confirm" then -- 1252
+		self.qNavConfirm = true -- 1254
+	elseif btn.id == "nav_back" then -- 1254
+		self.qNavBack = true -- 1256
+	elseif btn.id == "fire" then -- 1256
+		self.fireFingerId = id -- 1258
+		self.fireStickDragging = false -- 1259
+		self.fireOriginX = btn.x -- 1260
+		self.fireOriginY = btn.y -- 1261
+		self.fireKnobX = btn.x -- 1262
+		self.fireKnobY = btn.y -- 1263
+		local smart = pickSmartFireTarget( -- 1264
+			self.ctx.playerScreenX, -- 1265
+			self.ctx.playerScreenY, -- 1266
+			self.stickMoveX < 0 and -1 or (self.stickMoveX > 0 and 1 or self.ctx.playerFacing), -- 1267
+			vp.stageW, -- 1268
+			vp.stageH, -- 1269
+			vp.uiScale, -- 1270
+			self.ctx.enemyTargets, -- 1271
+			self.settings.aimAssist, -- 1272
+			self.hasAim and ({x = self.aimX, y = self.aimY}) or nil -- 1273
+		) -- 1273
+		self.aimX = smart.x -- 1275
+		self.aimY = smart.y -- 1276
+		self.hasAim = true -- 1277
+		if not fromMouse then -- 1277
+			self:vibrate(0.012) -- 1278
+		end -- 1278
+	elseif btn.id == "bottle" then -- 1278
+		self.bottleFingerId = id -- 1280
+		self.bottleFromDeckButton = self.enablePortrait and vp.isPortrait -- 1281
+		self.bottleOriginOvX = btn.x -- 1282
+		self.bottleOriginOvY = btn.y -- 1283
+		self.bottleCancelHover = false -- 1284
+		self.bottleFingerOvX = ovX -- 1285
+		self.bottleFingerOvY = ovY -- 1286
+		local dir = self.ctx.playerFacing < 0 and -1 or 1 -- 1287
+		self.aimX = clamp( -- 1288
+			self.ctx.playerScreenX + dir * 180 * vp.uiScale, -- 1288
+			24, -- 1288
+			math.max(48, vp.stageW - 24) -- 1288
+		) -- 1288
+		self.aimY = clamp( -- 1289
+			self.ctx.playerScreenY - 18 * vp.uiScale, -- 1289
+			20, -- 1289
+			math.max(40, vp.stageH - 48) -- 1289
+		) -- 1289
+		self.hasAim = true -- 1290
+		if not fromMouse then -- 1290
+			self:vibrate(0.015) -- 1291
+		end -- 1291
+	end -- 1291
+end -- 1197
+function TouchRouter.prototype.updateStickFromOverlay(self, ovX, ovY) -- 1295
+	local maxR = math.max(24, self.ctx.stickMaxR) -- 1296
+	local dead = maxR * STICK_DEAD_RATIO -- 1297
+	local dx = ovX - self.stickOriginX -- 1298
+	local dy = ovY - self.stickOriginY -- 1299
+	local dist = hypot(dx, dy) -- 1300
+	if not self.ctx.stickFixedOrigin and dist > maxR * 1.12 then -- 1300
+		local vp = self.ctx.viewport -- 1304
+		local safeL = vp.safe.left / math.max(0.25, self.ctx.overlayScale) -- 1305
+		local safeB = vp.safe.bottom / math.max(0.25, self.ctx.overlayScale) -- 1306
+		local pull = dist - maxR * 1.12 -- 1307
+		local nxDir = dx / dist -- 1308
+		local nyDir = dy / dist -- 1309
+		self.stickOriginX = clamp( -- 1310
+			self.stickOriginX + nxDir * pull, -- 1311
+			safeL + maxR * 0.72, -- 1312
+			math.max(safeL + maxR * 0.72, self.ctx.stickZoneMaxX - 18) -- 1313
+		) -- 1313
+		self.stickOriginY = clamp( -- 1315
+			self.stickOriginY + nyDir * pull, -- 1316
+			safeB + maxR * 0.72, -- 1317
+			math.max(safeB + maxR * 0.72, self.ctx.stickZoneMaxY - maxR * 0.5) -- 1318
+		) -- 1318
+		dx = ovX - self.stickOriginX -- 1320
+		dy = ovY - self.stickOriginY -- 1321
+		dist = hypot(dx, dy) -- 1322
+	end -- 1322
+	if dist <= 0.001 then -- 1322
+		self.stickKnobX = self.stickOriginX -- 1326
+		self.stickKnobY = self.stickOriginY -- 1327
+		self.stickMoveX = 0 -- 1328
+		self.stickMoveY = 0 -- 1329
+		self.stickSlow = false -- 1330
+		return -- 1331
+	end -- 1331
+	local clamped = math.min(dist, maxR) -- 1333
+	self.stickKnobX = self.stickOriginX + dx / dist * clamped -- 1334
+	self.stickKnobY = self.stickOriginY + dy / dist * clamped -- 1335
+	if dist < dead then -- 1335
+		self.stickMoveX = 0 -- 1338
+		self.stickMoveY = 0 -- 1339
+		self.stickSlow = false -- 1340
+		return -- 1341
+	end -- 1341
+	local nx = dx / dist * (clamped / maxR) -- 1343
+	local ny = dy / dist * (clamped / maxR) -- 1344
+	local absNx = math.abs(nx) -- 1345
+	local absNy = math.abs(ny) -- 1346
+	self.stickMoveX = absNx >= 0.22 and (nx > 0 and 1 or -1) or 0 -- 1348
+	if self.ctx.allowDepth then -- 1348
+		if absNx < 0.22 then -- 1348
+			self.stickMoveY = absNy >= 0.3 and (ny > 0 and -1 or 1) or 0 -- 1352
+		else -- 1352
+			local ratio = absNy / absNx -- 1354
+			if self.stickMoveY ~= 0 then -- 1354
+				self.stickMoveY = absNy >= 0.34 and ratio >= 0.48 and (ny > 0 and -1 or 1) or 0 -- 1356
+			else -- 1356
+				self.stickMoveY = absNy >= 0.44 and ratio >= 0.62 and (ny > 0 and -1 or 1) or 0 -- 1358
+			end -- 1358
+		end -- 1358
+	else -- 1358
+		self.stickMoveY = 0 -- 1362
+	end -- 1362
+	local movingAny = self.stickMoveX ~= 0 or self.stickMoveY ~= 0 -- 1365
+	self.stickSlow = self.ctx.childMode and movingAny and clamped < maxR * 0.64 -- 1366
+end -- 1295
+function TouchRouter.prototype.handleTouchMoved(self, id, viewX, viewY, fromMouse) -- 1369
+	local f = self.fingers[id] -- 1370
+	if f == nil then -- 1370
+		return -- 1372
+	end -- 1372
+	if self.enableMouseCompat then -- 1372
+		if not fromMouse then -- 1372
+			self.lastRealTouchClock = self.clockSec -- 1376
+		else -- 1376
+			self.qMouseConsumed = true -- 1378
+		end -- 1378
+	end -- 1378
+	local vp = self.ctx.viewport -- 1381
+	local portrait = self.enablePortrait and vp.isPortrait -- 1382
+	local ov = self:toOverlay(viewX, viewY) -- 1383
+	f.movedDistOv = f.movedDistOv + hypot(ov.x - f.curOvX, ov.y - f.curOvY) -- 1384
+	f.curViewX = viewX -- 1385
+	f.curViewY = viewY -- 1386
+	f.curOvX = ov.x -- 1387
+	f.curOvY = ov.y -- 1388
+	if f.kind == "modal" and self.modalFingerId == id then -- 1388
+		if f.mappedReloadPad == true then -- 1388
+			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1392
+			self.uiX = mapped.x -- 1393
+			self.uiY = mapped.y -- 1394
+		else -- 1394
+			local stage = viewToStage(viewX, viewY, vp) -- 1396
+			self.uiX = stage.x -- 1397
+			self.uiY = stage.y -- 1398
+		end -- 1398
+		return -- 1400
+	end -- 1400
+	if f.kind == "stick" and self.stickFingerId == id then -- 1400
+		self:updateStickFromOverlay(ov.x, ov.y) -- 1404
+		return -- 1405
+	end -- 1405
+	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1405
+		local stage = viewToStage(viewX, viewY, vp) -- 1409
+		local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1410
+		local inCancelRing = f.movedDistOv >= 10 and hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1411
+		self.aimCanvasCancelHover = inCancelRing or portrait and not stage.inside -- 1412
+		if not self.aimCanvasCancelHover then -- 1412
+			local assisted = snapPointAim( -- 1414
+				clamp( -- 1415
+					stage.x, -- 1415
+					8, -- 1415
+					math.max(16, vp.stageW - 8) -- 1415
+				), -- 1415
+				clamp( -- 1416
+					stage.y, -- 1416
+					8, -- 1416
+					math.max(16, vp.stageH - 8) -- 1416
+				), -- 1416
+				self.ctx.enemyTargets, -- 1417
+				38 * vp.uiScale, -- 1418
+				self.settings.aimAssist -- 1419
+			) -- 1419
+			self.aimX = assisted.x -- 1421
+			self.aimY = assisted.y -- 1422
+			self.hasAim = true -- 1423
+		end -- 1423
+		return -- 1425
+	end -- 1425
+	if f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1425
+		local maxR = FIRE_STICK_MAX_R_OV * self.settings.touchScale -- 1429
+		local dx = ov.x - self.fireOriginX -- 1430
+		local dy = ov.y - self.fireOriginY -- 1431
+		local dist = hypot(dx, dy) -- 1432
+		local clamped = math.min(dist, maxR) -- 1433
+		self.fireKnobX = dist > 0.001 and self.fireOriginX + dx / dist * clamped or self.fireOriginX -- 1434
+		self.fireKnobY = dist > 0.001 and self.fireOriginY + dy / dist * clamped or self.fireOriginY -- 1435
+		if dist >= FIRE_STICK_DRAG_THRESHOLD_OV * self.settings.touchScale then -- 1435
+			self.fireStickDragging = true -- 1437
+			f.firedOnDrag = true -- 1438
+			local cancel = self.ctx.fireCancelCenter or self.ctx.bottleCancelCenter -- 1439
+			self.fireCancelHover = hypot(ov.x - cancel.x, ov.y - cancel.y) <= cancel.r -- 1440
+			if not self.fireCancelHover then -- 1440
+				local pt = snapConeAim( -- 1442
+					self.ctx.playerScreenX, -- 1443
+					self.ctx.playerScreenY, -- 1444
+					dx / dist, -- 1445
+					dy / dist, -- 1446
+					260 * vp.uiScale, -- 1447
+					vp.stageW, -- 1448
+					vp.stageH, -- 1449
+					self.ctx.enemyTargets, -- 1450
+					self.settings.aimAssist -- 1451
+				) -- 1451
+				self.aimX = pt.x -- 1453
+				self.aimY = pt.y -- 1454
+				self.hasAim = true -- 1455
+			end -- 1455
+		else -- 1455
+			self.fireCancelHover = false -- 1458
+		end -- 1458
+		return -- 1460
+	end -- 1460
+	if f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1460
+		self.bottleFingerOvX = ov.x -- 1464
+		self.bottleFingerOvY = ov.y -- 1465
+		local cancel = self.ctx.bottleCancelCenter -- 1466
+		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1467
+		self.bottleCancelHover = dCancel <= cancel.r -- 1468
+		if not self.bottleCancelHover then -- 1468
+			local stage = viewToStage(viewX, viewY, vp) -- 1470
+			if portrait and self.bottleFromDeckButton then -- 1470
+				local dx = ov.x - self.bottleOriginOvX -- 1474
+				local dy = ov.y - self.bottleOriginOvY -- 1475
+				local dir = self.ctx.playerFacing < 0 and -1 or 1 -- 1476
+				local baseForward = dir * math.min(180 * vp.uiScale, vp.stageW * 0.28) -- 1477
+				self.aimX = clamp( -- 1478
+					self.ctx.playerScreenX + baseForward + dx * 2.2, -- 1478
+					16, -- 1478
+					math.max(32, vp.stageW - 16) -- 1478
+				) -- 1478
+				self.aimY = clamp( -- 1479
+					self.ctx.playerScreenY + dy * 1.4, -- 1479
+					16, -- 1479
+					math.max(32, vp.stageH - 16) -- 1479
+				) -- 1479
+			else -- 1479
+				self.aimX = clamp( -- 1481
+					stage.x, -- 1481
+					16, -- 1481
+					math.max(32, vp.stageW - 16) -- 1481
+				) -- 1481
+				self.aimY = clamp( -- 1482
+					stage.y + BOTTLE_AIM_Y_OFFSET_UI * vp.uiScale, -- 1482
+					16, -- 1482
+					math.max(32, vp.stageH - 20) -- 1482
+				) -- 1482
+			end -- 1482
+			self.hasAim = true -- 1484
+		end -- 1484
 	end -- 1484
-	if self.enableMouseCompat then -- 1484
-		if not fromMouse then -- 1484
-			self.lastRealTouchClock = self.clockSec -- 1488
-		else -- 1488
-			self.qMouseConsumed = true -- 1490
-		end -- 1490
-	end -- 1490
-	local vp = self.ctx.viewport -- 1493
-	local portrait = self.enablePortrait and vp.isPortrait -- 1494
-	local ov = self:toOverlay(viewX, viewY) -- 1495
-	if f.kind == "modal" and self.modalFingerId == id then -- 1495
-		if f.mappedReloadPad == true then -- 1495
-			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1498
-			self.uiX = mapped.x -- 1499
-			self.uiY = mapped.y -- 1500
-		else -- 1500
-			local stage = viewToStage(viewX, viewY, vp) -- 1502
-			self.uiX = stage.x -- 1503
-			self.uiY = stage.y -- 1504
-		end -- 1504
-		self.uiHeld = false -- 1506
-		self.uiReleasedQueue = true -- 1507
-		self.modalFingerId = -1 -- 1508
-		__TS__Delete(self.fingers, id) -- 1509
-		return -- 1510
-	end -- 1510
-	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1510
-		if self.ctx.canShoot and not self.aimCanvasCancelHover then -- 1510
-			self.qFirePressed = true -- 1515
-			if not fromMouse then -- 1515
-				self:vibrate(0.016) -- 1516
-			end -- 1516
-		elseif self.aimCanvasCancelHover and not fromMouse then -- 1516
-			self:vibrate(0.01) -- 1518
-		end -- 1518
-	elseif f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1518
-		if self.ctx.canShoot and not self.fireCancelHover then -- 1518
-			self.qFirePressed = true -- 1522
-			if not fromMouse then -- 1522
-				self:vibrate(0.016) -- 1523
-			end -- 1523
-		elseif self.fireCancelHover and not fromMouse then -- 1523
-			self:vibrate(0.01) -- 1525
-		end -- 1525
-	elseif f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1525
-		local cancel = self.ctx.bottleCancelCenter -- 1528
-		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1529
-		if dCancel <= cancel.r then -- 1529
-			self.qBottleCanceled = true -- 1531
-			if not fromMouse then -- 1531
-				self:vibrate(0.012) -- 1532
-			end -- 1532
-		end -- 1532
-	end -- 1532
-	self:releaseFingerById(id) -- 1536
-end -- 1481
-return ____exports -- 1481
+end -- 1369
+function TouchRouter.prototype.handleTouchEnded(self, id, viewX, viewY, fromMouse) -- 1489
+	local f = self.fingers[id] -- 1490
+	if f == nil then -- 1490
+		return -- 1492
+	end -- 1492
+	if self.enableMouseCompat then -- 1492
+		if not fromMouse then -- 1492
+			self.lastRealTouchClock = self.clockSec -- 1496
+		else -- 1496
+			self.qMouseConsumed = true -- 1498
+		end -- 1498
+	end -- 1498
+	local vp = self.ctx.viewport -- 1501
+	local portrait = self.enablePortrait and vp.isPortrait -- 1502
+	local ov = self:toOverlay(viewX, viewY) -- 1503
+	if f.kind == "modal" and self.modalFingerId == id then -- 1503
+		if f.mappedReloadPad == true then -- 1503
+			local mapped = self:mapReloadPadToStage(ov.x, ov.y) -- 1506
+			self.uiX = mapped.x -- 1507
+			self.uiY = mapped.y -- 1508
+		else -- 1508
+			local stage = viewToStage(viewX, viewY, vp) -- 1510
+			self.uiX = stage.x -- 1511
+			self.uiY = stage.y -- 1512
+		end -- 1512
+		self.uiHeld = false -- 1514
+		self.uiReleasedQueue = true -- 1515
+		self.modalFingerId = -1 -- 1516
+		__TS__Delete(self.fingers, id) -- 1517
+		return -- 1518
+	end -- 1518
+	if f.kind == "aim_canvas" and self.aimCanvasFingerId == id then -- 1518
+		if self.ctx.canShoot and not self.aimCanvasCancelHover then -- 1518
+			self.qFirePressed = true -- 1523
+			if not fromMouse then -- 1523
+				self:vibrate(0.016) -- 1524
+			end -- 1524
+		elseif self.aimCanvasCancelHover and not fromMouse then -- 1524
+			self:vibrate(0.01) -- 1526
+		end -- 1526
+	elseif f.kind == "btn" and f.btnId == "fire" and self.fireFingerId == id then -- 1526
+		if self.ctx.canShoot and not self.fireCancelHover then -- 1526
+			self.qFirePressed = true -- 1530
+			if not fromMouse then -- 1530
+				self:vibrate(0.016) -- 1531
+			end -- 1531
+		elseif self.fireCancelHover and not fromMouse then -- 1531
+			self:vibrate(0.01) -- 1533
+		end -- 1533
+	elseif f.kind == "btn" and f.btnId == "bottle" and self.bottleFingerId == id then -- 1533
+		local cancel = self.ctx.bottleCancelCenter -- 1536
+		local dCancel = hypot(ov.x - cancel.x, ov.y - cancel.y) -- 1537
+		if dCancel <= cancel.r then -- 1537
+			self.qBottleCanceled = true -- 1539
+			if not fromMouse then -- 1539
+				self:vibrate(0.012) -- 1540
+			end -- 1540
+		end -- 1540
+	end -- 1540
+	self:releaseFingerById(id) -- 1544
+end -- 1489
+return ____exports -- 1489

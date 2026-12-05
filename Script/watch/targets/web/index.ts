@@ -65,6 +65,7 @@ export const TARGET: TargetRuntime = {
             needsAudioUnlock: true,
             isRelease: cfg !== undefined && cfg.isRelease === true,
             defaultInputMode: "kbm",
+            defaultAspectMode: "standard16x9",
         };
     },
 

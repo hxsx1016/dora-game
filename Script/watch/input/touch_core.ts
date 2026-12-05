@@ -898,7 +898,7 @@ export class TouchRouter {
                 return;
             }
             if (this.enablePortrait && vp.isPortrait && this.ctx.gameplayActive && !this.ctx.modal && !this.ctx.cutsceneBlocking
-                && viewY < vp.deckH && ov.x <= this.ctx.stickZoneMaxX && this.stickFingerId < 0) {
+                && viewY < this.portraitStickRegionTop(vp) && ov.x <= this.ctx.stickZoneMaxX && this.stickFingerId < 0) {
                 this.qMouseConsumed = true;
                 this.startStick(id, viewX, viewY, ov.x, ov.y, true);
             }
@@ -1048,7 +1048,7 @@ export class TouchRouter {
         this.qHadGameplayTouch = true;
 
         const inStickZone = portrait
-            ? (viewY < vp.deckH && ov.x <= this.ctx.stickZoneMaxX)
+            ? (viewY < this.portraitStickRegionTop(vp) && ov.x <= this.ctx.stickZoneMaxX)
             : (ov.x <= this.ctx.stickZoneMaxX && ov.y <= this.ctx.stickZoneMaxY);
         if (this.stickFingerId < 0 && inStickZone) {
             this.startStick(id, viewX, viewY, ov.x, ov.y, false);
@@ -1118,6 +1118,14 @@ export class TouchRouter {
                 movedDistOv: 0,
             };
         }
+    }
+
+    /** 竖屏摇杆可落指区的上边界（View 物理像素）：全屏布局只到操控台顶边，避免点信息带误起摇杆。 */
+    private portraitStickRegionTop(vp: StageViewport): number {
+        if (vp.portraitUi && vp.controlDeckTop > 0) {
+            return vp.controlDeckTop;
+        }
+        return vp.deckH;
     }
 
     private startStick(
