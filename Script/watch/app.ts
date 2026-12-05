@@ -74,6 +74,7 @@ function trimUnusedCache(): void {
     } catch {
         // 忽略不支持或无头环境
     }
+    fe?.audio.prewarmUiAudio();
 }
 
 function refreshViewportIfSafeChanged(): void {
@@ -778,7 +779,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 fe.menus.openPause();
             }
             if (fe !== undefined) {
-                fe.audio.setPaused(true);
+                fe.audio.setAppSuspended(true);
             }
             syncPowerMode();
             return;
@@ -786,6 +787,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained") {
             windowFocused = true;
             if (fe !== undefined) {
+                fe.audio.setAppSuspended(false);
                 const paused = play !== undefined && play.paused && fe.screen === "play";
                 fe.audio.setPaused(paused);
             }

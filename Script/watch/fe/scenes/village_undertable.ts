@@ -46,6 +46,11 @@ import {
 const GRAVITY = 1000;
 const BOTTLE_FLY_T = 0.62;
 const CHILD_AUDIO_ROOT = "assets/audio/child/";
+const SCAV_STEPS: readonly string[] = [
+    "assets/audio/foley/step_scavenger_1.wav",
+    "assets/audio/foley/step_scavenger_2.wav",
+];
+const NPC_AUDIO_ROOT = "assets/audio/npc/";
 
 /** 空村铁盆世界坐标（位于拾荒者巡逻右侧、与硬砖 brickX=608 ± 34 清晰分离、完全在听觉半径 480 内） */
 export const VILLAGE_BASIN_OFFSET_X = 548;
@@ -368,15 +373,33 @@ export class VillageUndertableScene {
                 this.basinShakeAngle = 0;
             }
 
-            // 推进拾荒者鞋尖微顿与步态相位
+            // 推进拾荒者鞋尖微顿与步态相位（同步实时沉重脚步音）
             if (this.shoeToePauseTimer > 0) {
                 this.shoeToePauseTimer = Math.max(0, this.shoeToePauseTimer - dt);
             }
             const scavDx = p.scavX - this.prevScavX;
+            const prevStrideBeat = Math.floor(this.scavStridePhase / Math.PI);
+            const scavMoving = Math.abs(scavDx) > 0.02
+                || p.scavState === "patrol"
+                || p.scavState === "walk"
+                || p.scavState === "back"
+                || p.scavState === "chase";
             if (Math.abs(scavDx) > 0.02) {
                 this.scavStridePhase += Math.abs(scavDx) * 0.16;
-            } else if (p.scavState === "patrol" || p.scavState === "walk" || p.scavState === "back" || p.scavState === "chase") {
+            } else if (scavMoving) {
                 this.scavStridePhase += dt * (p.scavState === "chase" ? 11.5 : 6.2);
+            }
+            const currStrideBeat = Math.floor(this.scavStridePhase / Math.PI);
+            if (scavMoving && currStrideBeat > prevStrideBeat && this.shoeToePauseTimer <= 0) {
+                const dist = Math.abs(p.player.x - p.scavX);
+                if (dist < 520) {
+                    const atten = clamp01(1 - dist / 520);
+                    const inDitchMuffle = (p.player.x >= p.ox + 540 && p.player.crouch) ? 0.55 : 1.0;
+                    const chaseBoost = p.scavState === "chase" ? 1.25 : 1.0;
+                    const stepVol = clamp01((0.24 + 0.50 * atten) * inDitchMuffle * chaseBoost);
+                    const stepPath = ctx.audio.pickVariant("village:scav_step", SCAV_STEPS);
+                    ctx.audio.playFoley("village:scav_step", stepPath, stepVol, ctx.audio.panForWorldX(p.scavX), p.scavState === "chase" ? 140 : 220);
+                }
             }
             this.prevScavX = p.scavX;
 
@@ -396,10 +419,18 @@ export class VillageUndertableScene {
                 }
             }
 
-            // 兜底：若拾荒者刚刚由非 turn 态进入 turn 态（例如直接测试回放），按最近落点补对齐反应
-            if (p.scavState === "turn" && this.prevScavState !== "turn") {
-                if (this.lastSurface === "brick" && this.shoeToePauseTimer <= 0) {
-                    this.shoeToePauseTimer = 0.14;
+            // 拾荒者状态机 NPC 声效反应（警觉停步 / 低语翻找 / 追捕喝骂）
+            if (p.scavState !== this.prevScavState) {
+                const scavPan = ctx.audio.panForWorldX(p.scavX);
+                if (p.scavState === "turn") {
+                    if (this.lastSurface === "brick" && this.shoeToePauseTimer <= 0) {
+                        this.shoeToePauseTimer = 0.14;
+                    }
+                    ctx.audio.playNpcCue("village:scav_alert", NPC_AUDIO_ROOT + "scavenger_alert.wav", 0.72, scavPan, 400, "voice");
+                } else if (p.scavState === "stall") {
+                    ctx.audio.playNpcCue("village:scav_search", NPC_AUDIO_ROOT + "scavenger_search.wav", 0.64, scavPan, 600, "voice");
+                } else if (p.scavState === "chase") {
+                    ctx.audio.playNpcCue("village:scav_shout", NPC_AUDIO_ROOT + "scavenger_shout.wav", 0.82, scavPan, 500, "voice");
                 }
             }
             this.prevScavState = p.scavState;

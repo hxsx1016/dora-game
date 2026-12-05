@@ -427,6 +427,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
     private lastSubtitle = "";
     private prevPhase = "";
     private loopsActive = false;
+    private npcCuesPlayed: Record<string, boolean> = {};
     /** 敲门结束进入 tower-enter 时承接 0.90s 非阻塞推门提灯淡出过渡，既完整呈现开门演出又不锁控/不遮挡跨门槛 */
     private doorOpenOverlayElapsed = -1;
 
@@ -469,6 +470,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         this.rehearsalAcknowledged = false;
         this.lastSubtitle = "";
         this.doorOpenOverlayElapsed = -1;
+        this.npcCuesPlayed = {};
     }
 
     // ==================== 排演与自动化验证钩子 ====================
@@ -961,6 +963,10 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             if (t >= TOWER_ENDING_TIMINGS.reply1Sec) {
                 this.playTowerOnce(audio, "reply1", "sfx", TOWER_AUDIO_FILES.reply1, 0.78, "tower:reply:1", tick);
             }
+            if (t >= 0.50 && !this.npcCuesPlayed["guard_step"]) {
+                this.npcCuesPlayed["guard_step"] = true;
+                audio.playNpcCue("tower:guard_step", "assets/audio/npc/guard_step.wav", 0.64, 0.14, 500, "sfx");
+            }
             if (t >= TOWER_ENDING_TIMINGS.reply2Sec) {
                 this.playTowerOnce(audio, "reply2", "sfx", TOWER_AUDIO_FILES.reply2, 0.80, "tower:reply:2", tick);
             }
@@ -975,6 +981,10 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         if (t >= TOWER_ENDING_TIMINGS.row1StartSec) {
             this.playTowerOnce(audio, "brush1", "sfx", TOWER_AUDIO_FILES.brush1, 0.80, "tower:brush:row1", tick);
         }
+        if (t >= 4.05 && !this.npcCuesPlayed["pour_bowl"]) {
+            this.npcCuesPlayed["pour_bowl"] = true;
+            audio.playNpcCue("tower:pour_bowl", "assets/audio/npc/tower_pour_bowl.wav", 0.58, 0.24, 500, "sfx");
+        }
 
         if (route === "child") {
             if (t >= 4.35) {
@@ -982,6 +992,10 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             }
             if (t >= 4.45) {
                 this.playTowerOnce(audio, "f03_bowl", "sfx", TOWER_AUDIO_FILES.bowlSet, 0.80, "tower:bowl_set", tick);
+            }
+            if (t >= 5.05 && !this.npcCuesPlayed["window_open"]) {
+                this.npcCuesPlayed["window_open"] = true;
+                audio.playNpcCue("tower:window_open", "assets/audio/npc/tower_window_open.wav", 0.62, -0.32, 500, "sfx");
             }
             if (t >= 5.20) {
                 this.playTowerOnce(audio, "f03_lamp", "sfx", TOWER_AUDIO_FILES.lampMove, 0.82, "tower:f03:lamp_move", tick);

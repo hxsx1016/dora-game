@@ -167,6 +167,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
 
     private roomSessionId = 0;
     private fireLoopActive = false;
+    private motherBracePlayed = false;
     private lastRoomKey = "";
     private lastAudio: AudioDirector | undefined;
     private boundContract: DualRouteContract | undefined;
@@ -210,6 +211,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
         this.p04PostHintAlpha = 0;
         this.p04TriggeredOnce = false;
         this.fireLoopActive = false;
+        this.motherBracePlayed = false;
         this.attemptSeq += 1;
     }
 
@@ -354,6 +356,7 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
         this.stage = next;
         this.stageElapsed = 0;
         this.stageDuration = duration;
+        this.motherBracePlayed = false;
         if (next !== "p02_escape" && next !== "p02_hidden") {
             this.vignetteAlpha = 0;
             this.heartbeatHz = 0;
@@ -592,6 +595,17 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
                 0.62,
                 "prologue:p02_commotion",
                 tick,
+            );
+        }
+        if (!this.motherBracePlayed && this.stageElapsed >= 0.32) {
+            this.motherBracePlayed = true;
+            ctx.audio.playNpcCue(
+                "fe03:mother_brace",
+                "assets/audio/npc/mother_brace.wav",
+                0.76,
+                0.22,
+                800,
+                "sfx",
             );
         }
         if (this.stageElapsed >= 0.65) {

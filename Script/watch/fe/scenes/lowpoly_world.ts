@@ -215,6 +215,7 @@ export class LowpolyWorldPlugin implements FeRenderPlugin {
         ctx.audio.stopLoop("fe04_village_night", 0.2);
         ctx.audio.stopLoop("fe04_forest_wind", 0.2);
         ctx.audio.stopLoop("fe04_creek_water", 0.2);
+        ctx.audio.stopSceneAmbience("fe04_dog_sniff", 0.2);
     }
 
     update(ctx: FePluginContext): void {

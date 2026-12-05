@@ -1,16 +1,17 @@
 /**
- * 《向西守望》全场景音乐状态机、环境声景与角色物理拟音导演（SoundscapeDirector）。
+ * 《向西守望》全场景交互配乐状态机、环境声景与角色/NPC 物理拟音导演（SoundscapeDirector v2）。
  *
  * 职责划分：
- * 1. 全 15 首原创 BGM（assets/audio/bgm/*.ogg）状态机与平滑交叉淡化，
- *    同卷相邻房间（如 s1→s2→s3、c1→c2、escort1→escort2）无缝续播不断档；
- * 2. 全 8 条新增场景长环境循环（assets/audio/ambience/*.ogg）与城门绞盘、暗渠低拱、序章余烬补齐；
- * 3. 角色移动物理拟音（周戍/小满青石步幅、G06 牵手双步幅、密林苔藓/浅水步声、翻滚、跳落、蹲伏、
- *    拾瓶、敌兵举铳预警、本领卡浮现、城门绞盘启止与破棚布坠落、板车推轮）；
- * 4. 空间滤波联控（暗渠/低拱/入柜自动触发风噪低通）；
- * 5. 护送试炼肉鸽模式（mode 2）完整音频驱动。
+ * 1. 全 20 首原创 BGM + 2 条动态情绪叠加层（assets/audio/bgm/*.ogg）状态机与平滑交叉淡化，
+ *    实现全流程 100% 音乐覆盖（含新手演练、序章夜袭、城门送别、护送折戟、结局幕与史话页）；
+ * 2. 动态自适应叠层：战斗交火/预警自动推入战斗鼓弦叠加层（layer_combat_pulse），
+ *    空村拾荒者与密林猎犬警觉/追逐自动推入潜行追逐弦乐层（layer_stealth_chase）；
+ * 3. 全场景环境循环底噪与空间低通滤波联控（暗渠/低拱/厨柜）；
+ * 4. 角色与 NPC 物理拟音（无连重脚步轮播、全双人房小满同行步幅、掩体贴靠、安抚舒气、
+ *    敌兵脚步与举铳喝喊、残血/城门重伤轻心跳、演练阶段完成清音）。
  */
 
+import { Content } from "Dora";
 import { Play } from "Script/watch/play";
 import { AudioDirector } from "Script/watch/fe/audio";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
@@ -20,7 +21,11 @@ const BGM_ROOT = "assets/audio/bgm/";
 const AMB_ROOT = "assets/audio/ambience/";
 const FOL_ROOT = "assets/audio/foley/";
 const CMB_ROOT = "assets/audio/combat/";
+const NPC_ROOT = "assets/audio/npc/";
 const UI_ROOT = "assets/audio/ui/";
+
+const LAYER_COMBAT_PULSE = BGM_ROOT + "layer_combat_pulse.ogg";
+const LAYER_STEALTH_CHASE = BGM_ROOT + "layer_stealth_chase.ogg";
 
 interface BgmSpec {
     id: string;
@@ -33,40 +38,48 @@ interface BgmSpec {
 
 const BGM_CATALOG: Record<string, BgmSpec> = {
     splash: { id: "splash", path: BGM_ROOT + "splash_brand.ogg", volume: 0.86, looping: false, loopPoint: 0, fadeIn: 0.05 },
-    title: { id: "title", path: BGM_ROOT + "title_westward_watch.ogg", volume: 0.80, looping: true, loopPoint: 8.0, fadeIn: 1.4 },
-    prologue: { id: "prologue", path: BGM_ROOT + "prologue_ember_night.ogg", volume: 0.72, looping: true, loopPoint: 0, fadeIn: 1.8 },
-    street: { id: "street", path: BGM_ROOT + "street_alley_tension.ogg", volume: 0.76, looping: true, loopPoint: 0, fadeIn: 1.5 },
-    checkpoint: { id: "checkpoint", path: BGM_ROOT + "checkpoint_granary.ogg", volume: 0.74, looping: true, loopPoint: 0, fadeIn: 1.6 },
-    gate_siege: { id: "gate_siege", path: BGM_ROOT + "gate_siege_45s.ogg", volume: 0.84, looping: true, loopPoint: 48.0, fadeIn: 0.8 },
-    gate_count: { id: "gate_count", path: BGM_ROOT + "gate_count_drone.ogg", volume: 0.48, looping: true, loopPoint: 0, fadeIn: 1.8 },
-    reunion: { id: "reunion", path: BGM_ROOT + "reunion_hand_in_hand.ogg", volume: 0.78, looping: true, loopPoint: 0, fadeIn: 1.6 },
-    escort_combat: { id: "escort_combat", path: BGM_ROOT + "escort_combat.ogg", volume: 0.80, looping: true, loopPoint: 4.0, fadeIn: 1.2 },
-    escort_bench: { id: "escort_bench", path: BGM_ROOT + "escort_craft_bench.ogg", volume: 0.72, looping: true, loopPoint: 0, fadeIn: 1.8 },
-    child_lone: { id: "child_lone", path: BGM_ROOT + "child_lone_journey.ogg", volume: 0.68, looping: true, loopPoint: 0, fadeIn: 2.0 },
-    forest_stalk: { id: "forest_stalk", path: BGM_ROOT + "forest_stalk_and_creek.ogg", volume: 0.70, looping: true, loopPoint: 0, fadeIn: 1.8 },
-    creek_dawn: { id: "creek_dawn", path: BGM_ROOT + "creek_dawn_reflection.ogg", volume: 0.76, looping: true, loopPoint: 0, fadeIn: 2.2 },
+    title: { id: "title", path: BGM_ROOT + "title_westward_watch.ogg", volume: 0.80, looping: true, loopPoint: 4.0, fadeIn: 0.85 },
+    tutorial: { id: "tutorial", path: BGM_ROOT + "tutorial_drill.ogg", volume: 0.74, looping: true, loopPoint: 0, fadeIn: 1.2 },
+    prologue_alarm: { id: "prologue_alarm", path: BGM_ROOT + "prologue_raid_alarm.ogg", volume: 0.74, looping: true, loopPoint: 0, fadeIn: 0.7 },
+    prologue: { id: "prologue", path: BGM_ROOT + "prologue_ember_night.ogg", volume: 0.74, looping: true, loopPoint: 0, fadeIn: 1.6 },
+    street: { id: "street", path: BGM_ROOT + "street_alley_tension.ogg", volume: 0.78, looping: true, loopPoint: 0, fadeIn: 1.4 },
+    checkpoint: { id: "checkpoint", path: BGM_ROOT + "checkpoint_granary.ogg", volume: 0.76, looping: true, loopPoint: 0, fadeIn: 1.5 },
+    gate_siege: { id: "gate_siege", path: BGM_ROOT + "gate_siege_45s.ogg", volume: 0.84, looping: true, loopPoint: 48.0, fadeIn: 0.6 },
+    gate_farewell: { id: "gate_farewell", path: BGM_ROOT + "gate_farewell_cuff.ogg", volume: 0.70, looping: true, loopPoint: 0, fadeIn: 1.2 },
+    gate_count: { id: "gate_count", path: BGM_ROOT + "gate_count_drone.ogg", volume: 0.50, looping: true, loopPoint: 0, fadeIn: 1.5 },
+    reunion: { id: "reunion", path: BGM_ROOT + "reunion_hand_in_hand.ogg", volume: 0.80, looping: true, loopPoint: 0, fadeIn: 1.2 },
+    escort_combat: { id: "escort_combat", path: BGM_ROOT + "escort_combat.ogg", volume: 0.80, looping: true, loopPoint: 4.0, fadeIn: 1.0 },
+    escort_bench: { id: "escort_bench", path: BGM_ROOT + "escort_craft_bench.ogg", volume: 0.72, looping: true, loopPoint: 0, fadeIn: 1.6 },
+    escort_defeat: { id: "escort_defeat", path: BGM_ROOT + "escort_defeat.ogg", volume: 0.76, looping: true, loopPoint: 0, fadeIn: 0.9 },
+    child_lone: { id: "child_lone", path: BGM_ROOT + "child_lone_journey.ogg", volume: 0.72, looping: true, loopPoint: 0, fadeIn: 1.8 },
+    forest_stalk: { id: "forest_stalk", path: BGM_ROOT + "forest_stalk_and_creek.ogg", volume: 0.72, looping: true, loopPoint: 0, fadeIn: 1.6 },
+    creek_dawn: { id: "creek_dawn", path: BGM_ROOT + "creek_dawn_reflection.ogg", volume: 0.78, looping: true, loopPoint: 0, fadeIn: 2.0 },
     ending_f03: { id: "ending_f03", path: BGM_ROOT + "ending_f03_lamp.ogg", volume: 0.84, looping: true, loopPoint: 32.0, fadeIn: 0.35 },
     ending_m03: { id: "ending_m03", path: BGM_ROOT + "ending_m03_reunion.ogg", volume: 0.84, looping: true, loopPoint: 32.0, fadeIn: 0.35 },
-    museum: { id: "museum", path: BGM_ROOT + "museum_dawn_peace.ogg", volume: 0.80, looping: true, loopPoint: 6.0, fadeIn: 2.0 },
+    museum: { id: "museum", path: BGM_ROOT + "museum_dawn_peace.ogg", volume: 0.80, looping: true, loopPoint: 6.0, fadeIn: 1.8 },
 };
 
-const SOLDIER_STONE_STEPS = [
+const SOLDIER_STONE_STEPS: readonly string[] = [
     FOL_ROOT + "step_soldier_stone_1.wav",
     FOL_ROOT + "step_soldier_stone_2.wav",
     FOL_ROOT + "step_soldier_stone_3.wav",
 ];
-const CHILD_STONE_STEPS = [
+const CHILD_STONE_STEPS: readonly string[] = [
     FOL_ROOT + "step_child_stone_1.wav",
     FOL_ROOT + "step_child_stone_2.wav",
     FOL_ROOT + "step_child_stone_3.wav",
 ];
-const CHILD_MOSS_STEPS = [
+const CHILD_MOSS_STEPS: readonly string[] = [
     FOL_ROOT + "step_child_moss_1.wav",
     FOL_ROOT + "step_child_moss_2.wav",
 ];
-const CHILD_WATER_STEPS = [
+const CHILD_WATER_STEPS: readonly string[] = [
     FOL_ROOT + "step_child_water_1.wav",
     FOL_ROOT + "step_child_water_2.wav",
+];
+const RAIDER_SPOT_CUES: readonly string[] = [
+    NPC_ROOT + "raider_spot_1.wav",
+    NPC_ROOT + "raider_spot_2.wav",
 ];
 
 function clamp01(v: number): number {
@@ -77,18 +90,23 @@ export class SoundscapeDirector {
     private boundRoomKey = "";
     private stepAccum = 0;
     private partnerStepAccum = 0;
-    private stepIdx = 0;
-    private partnerStepIdx = 0;
     private prevOnGround = true;
     private prevVy = 0;
     private prevRollT = 0;
     private prevCrouch = false;
+    private prevCovered = false;
     private prevHasBottle = false;
     private prevCartAxle = 0;
     private prevPhase = "";
     private prevWeapon = "";
     private prevOfferCount = 0;
+    private prevEscortState = "";
+    private prevTutorialStep = 0;
+    private prevTutorialCompleted = false;
+    private lowHpPulseTimer = 0;
     private enemyWarnPrev: Record<number, boolean> = {};
+    private enemyPrevX: Record<number, number> = {};
+    private enemyStepAccum: Record<number, number> = {};
     private gateTarpPlayed = false;
     private lastSplashActive = false;
 
@@ -100,19 +118,44 @@ export class SoundscapeDirector {
         this.prevVy = p.player.vy;
         this.prevRollT = p.player.rollT;
         this.prevCrouch = p.player.crouch;
+        this.prevCovered = p.player.covered;
         this.prevHasBottle = p.hasBottle;
         this.prevCartAxle = p.cartAxle;
         this.prevPhase = p.phase;
         this.prevWeapon = p.equippedWeapon;
         this.prevOfferCount = p.getStoryTalentOffers().length;
+        this.prevEscortState = p.escort.state;
+        this.prevTutorialStep = p.tutorialGuide?.stepCurrent ?? 0;
+        this.prevTutorialCompleted = p.tutorialGuide?.completed === true;
+        this.lowHpPulseTimer = 0;
         this.enemyWarnPrev = {};
+        this.enemyPrevX = {};
+        this.enemyStepAccum = {};
+        let i = 0;
+        for (i = 0; i < p.enemies.length; i++) {
+            this.enemyPrevX[i] = p.enemies[i].x;
+            this.enemyStepAccum[i] = 0;
+        }
         this.gateTarpPlayed = false;
     }
 
-    /** 菜单态（开机序幕 / 标题 / 选章 / 要诀）声景与音乐控制 */
-    updateMenu(screen: ScreenKind, audio: AudioDirector): void {
+    /**
+     * 菜单态（开机序幕 / 标题 / 选章 / 设置 / 档案 / 结局幕 / 史话页）声景与音乐控制：
+     * - 标题与二级菜单共用主旋律不断档，二级菜单自动施加 3600 Hz 柔化纵深感；
+     * - 结局幕（epilogue）保留对应路线终曲（留灯 F03 / 团圆 M03）；
+     * - 史话页（history）切入温暖宁静的博物馆晨光配乐。
+     */
+    updateMenu(
+        screen: ScreenKind,
+        audio: AudioDirector,
+        epilogueEnding: "lamp" | "reunion" = "lamp",
+    ): void {
+        audio.stopBgmLayer(0.4);
+        audio.setBgmManualDuck(1.0);
+
         if (screen === "splash") {
             const spec = BGM_CATALOG.splash;
+            audio.setMenuSubscreenMuffled(false);
             audio.stopMenuAmbience(0.2);
             audio.playBgm(spec.id, spec.path, {
                 volume: spec.volume,
@@ -125,20 +168,52 @@ export class SoundscapeDirector {
             return;
         }
         this.lastSplashActive = false;
+
+        if (screen === "epilogue") {
+            const spec = epilogueEnding === "reunion" ? BGM_CATALOG.ending_m03 : BGM_CATALOG.ending_f03;
+            audio.setMenuSubscreenMuffled(false);
+            audio.stopMenuAmbience(0.35);
+            audio.playBgm(spec.id, spec.path, {
+                volume: spec.volume,
+                looping: spec.looping,
+                loopPoint: spec.loopPoint,
+                fadeIn: 1.2,
+            });
+            return;
+        }
+
+        if (screen === "history") {
+            const spec = BGM_CATALOG.museum;
+            audio.setMenuSubscreenMuffled(false);
+            audio.stopMenuAmbience(0.35);
+            audio.playBgm(spec.id, spec.path, {
+                volume: 0.68,
+                looping: spec.looping,
+                loopPoint: spec.loopPoint,
+                fadeIn: 1.4,
+            });
+            return;
+        }
+
+        const isSubscreen = screen === "chapters"
+            || screen === "controls"
+            || screen === "saves"
+            || screen === "settings";
+        audio.setMenuSubscreenMuffled(isSubscreen);
         const titleSpec = BGM_CATALOG.title;
-        audio.setBgmManualDuck(1.0);
         audio.playBgm(titleSpec.id, titleSpec.path, {
             volume: titleSpec.volume,
             looping: titleSpec.looping,
             loopPoint: titleSpec.loopPoint,
             fadeIn: titleSpec.fadeIn,
         });
-        audio.setMenuAmbience(AMB_ROOT + "title_coastal_night_loop.ogg", 0.34);
+        audio.setMenuAmbience(AMB_ROOT + "title_coastal_night_loop.ogg", isSubscreen ? 0.18 : 0.32);
     }
 
-    /** 正式局内每帧驱动（BGM 状态机 + 房间环境声 + 物理拟音 + 空间滤波） */
+    /** 正式局内每帧驱动（全覆盖 BGM 状态机 + 动态情绪叠层 + 环境声 + 空间滤波 + 角色/NPC 拟音） */
     updatePlay(dt: number, p: Play, view: DualRouteSnapshot, audio: AudioDirector): void {
         audio.stopMenuAmbience(0.4);
+        audio.setMenuSubscreenMuffled(false);
         this.lastSplashActive = false;
 
         if (this.boundRoomKey !== p.room.key) {
@@ -149,13 +224,16 @@ export class SoundscapeDirector {
             return;
         }
 
-        // 1. 选定并平滑切曲 BGM
+        // 1. 选定并平滑切曲主 BGM
         this.syncPlayBgm(p, view, audio);
 
-        // 2. 房间环境循环（补齐 13 个原无底噪房间与暗渠/绞盘）
+        // 2. 驱动动态自适应叠加乐层（战斗鼓弦层 / 潜行追逐层）
+        this.syncAdaptiveLayer(p, view, audio);
+
+        // 3. 房间环境循环底噪
         this.syncPlayAmbience(dt, p, view, audio);
 
-        // 3. 空间低通滤波（暗渠 / 矮拱 / 序章入柜）
+        // 4. 空间低通滤波（暗渠 / 矮拱 / 序章入柜）
         const inArch = p.room.arch.h > 0
             && p.player.x >= p.room.arch.x0 - 8
             && p.player.x <= p.room.arch.x1 + 8
@@ -164,7 +242,7 @@ export class SoundscapeDirector {
         const inDitch = p.room.key === "village" && p.player.crouch && p.player.x >= p.ox + 540;
         audio.setSpaceMuffled(inArch || inCabinet || inDitch);
 
-        // 4. 物理拟音（脚步、牵手双步幅、翻滚、跳落、蹲伏、拾瓶、敌兵举铳预警、本领卡浮现）
+        // 5. 角色与 NPC 物理拟音
         this.syncFoley(dt, p, view, audio);
     }
 
@@ -174,16 +252,22 @@ export class SoundscapeDirector {
         let desired: BgmSpec | undefined;
         let manualDuck = 1.0;
 
-        if (view.visualMode === "museum" || key === "museum") {
+        if (key === "tutorial") {
+            desired = BGM_CATALOG.tutorial;
+        } else if (view.visualMode === "museum" || key === "museum") {
             const mp = view.archive.museumPhase;
             if (mp === "well_reflect" || mp === "return_cabinet") {
-                desired = undefined;
+                desired = BGM_CATALOG.gate_count;
+                manualDuck = 0.45;
             } else {
                 desired = BGM_CATALOG.museum;
             }
         } else if (key === "prologue") {
             if (phase === "prologue-wake" || phase === "prologue-shadow" || phase === "prologue-escape" || phase === "prologue-hide") {
-                desired = undefined;
+                desired = BGM_CATALOG.prologue_alarm;
+                if (phase === "prologue-hide") {
+                    manualDuck = 0.68;
+                }
             } else {
                 desired = BGM_CATALOG.prologue;
             }
@@ -198,13 +282,14 @@ export class SoundscapeDirector {
                 desired = BGM_CATALOG.checkpoint;
                 manualDuck = 0.65;
             } else if (phase === "gate-send" || phase === "gate-farewell") {
-                desired = undefined;
+                desired = BGM_CATALOG.gate_farewell;
+                manualDuck = phase === "gate-farewell" ? 0.86 : 1.0;
             } else if (phase === "gate-count") {
                 desired = BGM_CATALOG.gate_count;
                 if (view.countNumber >= 18) {
                     manualDuck = 0.0;
                 } else if (view.countNumber >= 15) {
-                    manualDuck = 0.35;
+                    manualDuck = 0.32;
                 }
             } else if (phase === "gate-hand" || (view.storyRoute === "soldier" && view.gateReunion.completed)) {
                 desired = BGM_CATALOG.reunion;
@@ -212,14 +297,14 @@ export class SoundscapeDirector {
                 desired = view.storyRoute === "soldier" ? BGM_CATALOG.reunion : BGM_CATALOG.child_lone;
             } else {
                 desired = BGM_CATALOG.gate_count;
-                manualDuck = 0.35;
+                manualDuck = 0.40;
             }
         } else if (key === "gatepath") {
             desired = BGM_CATALOG.reunion;
         } else if (key === "escort3") {
             desired = BGM_CATALOG.escort_bench;
         } else if (key === "escort1" || key === "escort2" || key === "escort4" || key === "escort5") {
-            desired = BGM_CATALOG.escort_combat;
+            desired = p.escortFailed ? BGM_CATALOG.escort_defeat : BGM_CATALOG.escort_combat;
         } else if (key === "outside" || key === "village") {
             desired = BGM_CATALOG.child_lone;
         } else if (key === "forest") {
@@ -254,12 +339,89 @@ export class SoundscapeDirector {
         });
     }
 
+    /** 战斗烈度 / 潜行追逐自适应叠加乐层 */
+    private syncAdaptiveLayer(p: Play, view: DualRouteSnapshot, audio: AudioDirector): void {
+        const key = p.room.key;
+        if (view.visualMode === "museum" || p.escortFailed) {
+            audio.stopBgmLayer(0.5);
+            return;
+        }
+
+        const isCombatRoom = key === "street"
+            || key === "s1-crossroad"
+            || key === "s2-drygoods"
+            || key === "s3-archway"
+            || key === "checkpoint"
+            || key === "c1-yard"
+            || key === "c2-granary"
+            || key === "escort1"
+            || key === "escort2"
+            || key === "escort4"
+            || key === "escort5";
+
+        if (isCombatRoom) {
+            let alive = 0;
+            let anyWarn = false;
+            let minDist = 9999;
+            let i = 0;
+            for (i = 0; i < p.enemies.length; i++) {
+                const en = p.enemies[i];
+                if (en.alive && en.kind !== "target") {
+                    alive += 1;
+                    if (en.warnT > 0) {
+                        anyWarn = true;
+                    }
+                    const d = Math.abs(en.x - p.player.x);
+                    if (d < minDist) {
+                        minDist = d;
+                    }
+                }
+            }
+            let targetMix = 0;
+            if (anyWarn) {
+                targetMix = 0.92;
+            } else if (alive > 0 && minDist < 420) {
+                targetMix = 0.56;
+            } else if (alive > 0 && minDist < 680) {
+                targetMix = 0.28;
+            }
+            audio.setBgmLayer("combat_pulse", LAYER_COMBAT_PULSE, targetMix, 0.62, 2.8);
+            return;
+        }
+
+        if (key === "village") {
+            let targetMix = 0;
+            if (p.scavState === "chase") {
+                targetMix = 0.92;
+            } else if (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall") {
+                targetMix = 0.38;
+            }
+            audio.setBgmLayer("stealth_chase", LAYER_STEALTH_CHASE, targetMix, 0.68, 3.2);
+            return;
+        }
+
+        if (key === "forest" && p.player.x < p.ox + 1140) {
+            let targetMix = 0;
+            if (p.dogState === "chase") {
+                targetMix = 0.95;
+            } else if (p.dogState === "ear" || p.dogState === "sniff") {
+                targetMix = 0.42;
+            }
+            audio.setBgmLayer("stealth_chase", LAYER_STEALTH_CHASE, targetMix, 0.68, 3.2);
+            return;
+        }
+
+        audio.stopBgmLayer(0.6);
+    }
+
     private syncPlayAmbience(dt: number, p: Play, view: DualRouteSnapshot, audio: AudioDirector): void {
         const key = p.room.key;
         const phase = p.phase;
 
         // 1. 主场景底噪（仅补齐原插件未覆盖的房间，避免与 fe-01 / fe-04 / fe-05 / fe-06 既有循环重叠）
-        if (key === "prologue" && phase !== "prologue-wake" && view.visualMode !== "museum") {
+        if (key === "tutorial") {
+            audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "title_coastal_night_loop.ogg", 0.16);
+        } else if (key === "prologue" && phase !== "prologue-wake" && view.visualMode !== "museum") {
             audio.setSceneAmbience("scene_main_amb", "ambience", "assets/audio/prologue/night_distant_fire.ogg", 0.24);
         } else if (key === "street" || key === "s1-crossroad" || key === "s2-drygoods" || key === "s3-archway") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "street_fire_ember_loop.ogg", 0.34);
@@ -304,7 +466,7 @@ export class SoundscapeDirector {
             audio.stopSceneAmbience("scene_culvert_drip", 0.35);
         }
 
-        // 4. 非 outside 房间（checkpoint / c2-granary）板车推轮声
+        // 4. 非 outside 房间（checkpoint / c2-granary / tutorial）板车推轮声
         if (key !== "outside" && p.room.cart.bodyW > 0 && dt > 0.0001) {
             const speed = Math.abs(p.cartAxle - this.prevCartAxle) / dt;
             if (speed > 4) {
@@ -326,6 +488,17 @@ export class SoundscapeDirector {
             || (key === "gate" && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"));
 
+        // 演练关阶段完成与通关清音
+        if (key === "tutorial" && p.tutorialGuide !== undefined) {
+            const curStep = p.tutorialGuide.stepCurrent;
+            const done = p.tutorialGuide.completed;
+            if ((this.prevTutorialStep > 0 && curStep > this.prevTutorialStep) || (done && !this.prevTutorialCompleted)) {
+                audio.playUi("ui:tutorial_clear", UI_ROOT + "segment_clear.wav", 0.72, 0.25);
+            }
+            this.prevTutorialStep = curStep;
+            this.prevTutorialCompleted = done;
+        }
+
         // 本领卡浮现音效
         const offerCount = p.getStoryTalentOffers().length;
         if (offerCount > 0 && this.prevOfferCount === 0) {
@@ -339,11 +512,36 @@ export class SoundscapeDirector {
         }
         this.prevWeapon = p.equippedWeapon;
 
-        // 空村拾瓶音效
-        if (key === "village" && p.hasBottle && !this.prevHasBottle) {
+        // 空村/演练关拾瓶音效
+        if ((key === "village" || key === "tutorial") && p.hasBottle && !this.prevHasBottle) {
             audio.playFoley("village:bottle_pickup", FOL_ROOT + "bottle_pickup.wav", 0.76, audio.panForWorldX(p.player.x), 180);
         }
         this.prevHasBottle = p.hasBottle;
+
+        // 两下轻敲安抚小满完成后：柔和舒气声
+        if (this.prevEscortState === "calming" && p.escort.state === "follow") {
+            const sighPath = NPC_ROOT + "xiaoman_calm_sigh.wav";
+            if (Content.exist(sighPath)) {
+                audio.playNpcCue("npc:xiaoman_calm", sighPath, 0.64, audio.panForWorldX(p.partner.x), 400, "voice");
+            }
+        }
+        this.prevEscortState = p.escort.state;
+
+        // 残血 / 城门血线跌破 80% 警示轻心跳
+        const lowHpWarning = !inCutscene
+            && !p.childMode
+            && !p.escortFailed
+            && key !== "tutorial"
+            && ((p.hp === 1 && p.maxHp >= 2) || (key === "gate" && p.phase === "gate-hold" && p.hp * 100 < 80 * Math.max(1, p.maxHp)));
+        if (lowHpWarning && dt > 0) {
+            this.lowHpPulseTimer += dt;
+            if (this.lowHpPulseTimer >= 1.05) {
+                this.lowHpPulseTimer = 0;
+                audio.playFoley("combat:low_hp_hb", "assets/audio/prologue/heartbeat.wav", 0.30, 0, 900);
+            }
+        } else {
+            this.lowHpPulseTimer = 0.75;
+        }
 
         this.syncLocomotionAndCombatFoley(dt, p, audio, inCutscene);
         this.prevPhase = p.phase;
@@ -369,60 +567,93 @@ export class SoundscapeDirector {
                 audio.playFoley("foley:land", lPath, impactVol, pan, 120);
             }
 
-            // 3. 蹲伏衣料轻响
+            // 3. 蹲伏 / 贴靠掩体衣料轻响
             if (a.crouch && !this.prevCrouch && a.onGround) {
                 audio.playFoley("foley:crouch", FOL_ROOT + "crouch_rustle.wav", 0.34, pan, 180);
+            } else if (a.covered && !this.prevCovered && a.onGround) {
+                audio.playFoley("foley:cover", FOL_ROOT + "crouch_rustle.wav", 0.26, pan, 220);
             }
 
-            // 4. 地面移动脚步（按材质区分：青石 / 森林厚苔 / 暗渠溪水；男主线 gatepath 双步幅！）
+            // 4. 地面移动脚步（按材质区分 + 无连重变体轮播）
             const speedX = Math.abs(a.vx);
             if (a.onGround && a.rollT <= 0 && speedX > 12) {
                 this.stepAccum += speedX * dt;
                 const stride = p.childMode ? (a.crouch ? 26 : 34) : 48;
                 if (this.stepAccum >= stride) {
                     this.stepAccum -= stride;
-                    this.stepIdx += 1;
-                    const stepInfo = this.pickPlayerFootstep(p, this.stepIdx);
+                    const stepInfo = this.pickPlayerFootstep(p, audio);
                     audio.playFoley("foley:step", stepInfo.path, stepInfo.vol, pan, 140);
                 }
             } else if (speedX <= 4) {
                 this.stepAccum = Math.min(this.stepAccum, 16);
             }
 
-            // 5. G06 牵手同行段（gatepath）小满同步轻步幅（「只听两种步幅」）
-            if (p.room.key === "gatepath" && !p.childMode && p.partner.alive && Math.abs(p.partner.vx) > 8) {
+            // 5. 全双人房同行小满轻步幅（含序章/街口/卡口/城门/牵手北行，不限于 gatepath）
+            if (!p.childMode && !p.carryOn && p.partner.alive && Math.abs(p.partner.vx) > 8) {
                 this.partnerStepAccum += Math.abs(p.partner.vx) * dt;
-                if (this.partnerStepAccum >= 32) {
-                    this.partnerStepAccum -= 32;
-                    this.partnerStepIdx += 1;
-                    const cPath = CHILD_STONE_STEPS[this.partnerStepIdx % CHILD_STONE_STEPS.length];
-                    audio.playFoley("foley:partner_step", cPath, 0.44, audio.panForWorldX(p.partner.x), 140);
+                if (this.partnerStepAccum >= 34) {
+                    this.partnerStepAccum -= 34;
+                    const dist = Math.abs(p.partner.x - a.x);
+                    if (dist < 460) {
+                        const atten = clamp01(1 - dist / 460);
+                        const baseVol = p.room.key === "gatepath" ? 0.46 : 0.34;
+                        const cPath = audio.pickVariant("step:partner", CHILD_STONE_STEPS);
+                        audio.playFoley("foley:partner_step", cPath, baseVol * (0.35 + 0.65 * atten), audio.panForWorldX(p.partner.x), 150);
+                    }
                 }
             }
         }
 
-        // 6. 敌兵举铳预警（warnT 由 0 跃升正值瞬间）
+        // 6. 敌兵举铳预警 + 敌兵发现目标喝喊 + 敌兵移动沉重脚步
         let i = 0;
         for (i = 0; i < p.enemies.length; i++) {
             const en = p.enemies[i];
             const warnNow = en.alive && en.warnT > 0;
             const warnWas = this.enemyWarnPrev[i] === true;
             if (warnNow && !warnWas) {
-                audio.playFoley("combat:enemy_warn:" + i, CMB_ROOT + "enemy_warn.wav", 0.68, audio.panForWorldX(en.x), 300);
+                const enPan = audio.panForWorldX(en.x);
+                audio.playFoley("combat:enemy_warn:" + i, CMB_ROOT + "enemy_warn.wav", 0.68, enPan, 300);
+                if (en.kind !== "target") {
+                    const spotPath = audio.pickVariant("npc:raider_spot", RAIDER_SPOT_CUES);
+                    if (Content.exist(spotPath)) {
+                        audio.playNpcCue("npc:raider_spot:" + i, spotPath, 0.56, enPan, 1800, "sfx");
+                    }
+                }
             }
             this.enemyWarnPrev[i] = warnNow;
+
+            if (!suppressLocomotion && en.alive && en.kind !== "target") {
+                const prevX = this.enemyPrevX[i] ?? en.x;
+                const dx = Math.abs(en.x - prevX);
+                if (dx > 0.05) {
+                    const acc = (this.enemyStepAccum[i] ?? 0) + dx;
+                    if (acc >= 46) {
+                        this.enemyStepAccum[i] = acc - 46;
+                        const dist = Math.abs(en.x - a.x);
+                        if (dist < 420) {
+                            const atten = clamp01(1 - dist / 420);
+                            const stepPath = audio.pickVariant("step:enemy", SOLDIER_STONE_STEPS);
+                            audio.playFoley("npc:enemy_step:" + i, stepPath, 0.20 + 0.28 * atten, audio.panForWorldX(en.x), 240);
+                        }
+                    } else {
+                        this.enemyStepAccum[i] = acc;
+                    }
+                }
+                this.enemyPrevX[i] = en.x;
+            }
         }
 
         this.prevOnGround = a.onGround;
         this.prevVy = a.vy;
         this.prevRollT = a.rollT;
         this.prevCrouch = a.crouch;
+        this.prevCovered = a.covered;
     }
 
-    private pickPlayerFootstep(p: Play, idx: number): { path: string; vol: number } {
+    private pickPlayerFootstep(p: Play, audio: AudioDirector): { path: string; vol: number } {
         if (!p.childMode) {
             return {
-                path: SOLDIER_STONE_STEPS[idx % SOLDIER_STONE_STEPS.length],
+                path: audio.pickVariant("step:soldier_stone", SOLDIER_STONE_STEPS),
                 vol: p.player.crouch ? 0.34 : 0.54,
             };
         }
@@ -430,15 +661,15 @@ export class SoundscapeDirector {
         const slowFactor = p.player.crouch ? 0.52 : (Math.abs(p.player.vx) <= 95 ? 0.68 : 1.0);
         if (key === "forest") {
             if (p.player.x >= p.ox + 1310) {
-                return { path: CHILD_WATER_STEPS[idx % CHILD_WATER_STEPS.length], vol: 0.46 * slowFactor };
+                return { path: audio.pickVariant("step:child_water", CHILD_WATER_STEPS), vol: 0.46 * slowFactor };
             }
-            return { path: CHILD_MOSS_STEPS[idx % CHILD_MOSS_STEPS.length], vol: 0.36 * slowFactor };
+            return { path: audio.pickVariant("step:child_moss", CHILD_MOSS_STEPS), vol: 0.36 * slowFactor };
         }
         if (key === "village" && p.player.x >= p.ox + 540) {
-            return { path: CHILD_WATER_STEPS[idx % CHILD_WATER_STEPS.length], vol: 0.42 * slowFactor };
+            return { path: audio.pickVariant("step:child_water", CHILD_WATER_STEPS), vol: 0.42 * slowFactor };
         }
         return {
-            path: CHILD_STONE_STEPS[idx % CHILD_STONE_STEPS.length],
+            path: audio.pickVariant("step:child_stone", CHILD_STONE_STEPS),
             vol: 0.48 * slowFactor,
         };
     }
