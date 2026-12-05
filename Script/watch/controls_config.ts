@@ -341,6 +341,16 @@ export function volumeLabelOf(vol: number): string {
     return pct <= 0 ? "静音" : (pct + "%");
 }
 
+/** 手柄摇杆死区档位（仅左摇杆可调，右摇杆自动取左摇杆 -0.04，用于掌机漂移手柄自救）。 */
+export const DEADZONE_STEPS: number[] = [0.10, 0.14, 0.18, 0.22, 0.28];
+
+export function deadzoneLabelOf(value: number): string {
+    const pct = Math.round(Math.max(0, Math.min(0.45, value)) * 100);
+    if (pct >= 26) return pct + "% · 大";
+    if (pct <= 12) return pct + "% · 小";
+    return pct + "% · 标准";
+}
+
 export function nextClampedStepValue(cur: number, steps: number[], delta: number = 1): number {
     let bestIdx = 0;
     let bestDist = 999;

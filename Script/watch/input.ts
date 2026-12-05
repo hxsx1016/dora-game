@@ -130,6 +130,7 @@ export class Input {
     /** 局内三选一本领卡切选信号 */
     talentDelta = 0;
     talentConfirm = false;
+    talentToggle = false;
 
     /** Back 长按重试进度（0..1） */
     retryHoldProgress = 0;
@@ -380,6 +381,7 @@ export class Input {
 
         this.talentDelta = 0;
         this.talentConfirm = false;
+        this.talentToggle = false;
         this.retryHoldProgress = 0;
     }
 

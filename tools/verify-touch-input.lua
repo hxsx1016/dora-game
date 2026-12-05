@@ -489,6 +489,27 @@ router:injectTouch("ended", 20, retryZ.rect.x + 20, retryZ.rect.y + 20, false)
 input:update()
 check("tapping escort:retry emits zoneTap without firing", input.touchZoneTap == "escort:retry" and not input.fire.pressed)
 
+-- 7b. 演练关快捷钮与随用随教卡关闭钮：rectZones 注册 + 触屏 zoneTap 不误射
+local RectCtor = Dora.Rect
+local ctxQuick = ctrl:syncContext({
+	viewport = vp, mode = 1, screen = "play", play = pEsc, run = escRun, cam = fe.cam,
+	overlayActive = true, allowAutoGameplayTouch = true, allowMouseOnOverlay = false,
+	showWebTopPills = false, canToggleFullscreen = false, router = router,
+	assistHintsEnabled = true, isMuted = false, isFullscreen = false, storyTalentBoxes = {},
+	tutorialQuick = { reset = RectCtor(W - 210, H - 120, 78, 26), skip = RectCtor(W - 120, H - 120, 78, 26) },
+	jitTipClose = RectCtor(W - 110, H - 300, 62, 22),
+	dt = 1 / 60,
+})
+check("tutorial quick buttons register touch zones",
+	findZone(ctxQuick, "tutorial:reset") ~= nil and findZone(ctxQuick, "tutorial:skip") ~= nil)
+check("jit tip close registers touch zone", findZone(ctxQuick, "jit:dismiss") ~= nil)
+local skipZ = findZone(ctxQuick, "tutorial:skip")
+router:injectTouch("began", 33, skipZ.rect.x + 10, skipZ.rect.y + 10, false)
+router:injectTouch("ended", 33, skipZ.rect.x + 10, skipZ.rect.y + 10, false)
+input:update()
+check("tapping tutorial:skip emits zoneTap without firing",
+	input.touchZoneTap == "tutorial:skip" and not input.fire.pressed)
+
 -- 8. 触控配置切换与 BackButton 状态机（依托 app.start 完整钩子）
 local origOpacity = router.settings.touchOpacity
 router:cycleOpacity()
