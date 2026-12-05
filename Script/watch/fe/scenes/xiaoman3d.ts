@@ -356,6 +356,10 @@ export class Xiaoman3DScene implements WorldProjection {
         return this.cam3d.worldToScreen(x, y, depth);
     }
 
+    worldToScreenEx(x: number, y: number, depth: number = 0): { x: number; y: number; inFront: boolean; dirX: number; dirY: number } {
+        return this.cam3d.worldToScreenEx(x, y, depth);
+    }
+
     screenToWorld(x: number, y: number, depth: number = this.p?.player.depth ?? 0): { x: number; y: number } {
         return this.cam3d.screenToWorld(x, y, depth);
     }

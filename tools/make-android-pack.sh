@@ -111,7 +111,11 @@ REQ_LUA=(
     Script/watch/input/touch_core.lua
     Script/watch/input/touch_interact_meta.lua
     Script/watch/input/touch_hud_landscape.lua
+    Script/watch/tutorial_stage.lua
+    Script/watch/fe/objective_guide.lua
     Script/watch/fe/ui/reload_glyph.lua
+    Script/watch/fe/ui/tutorial_book.lua
+    Script/watch/fe/ui/waypoint_overlay.lua
     Script/watch/fe/renderer/anim_controller.lua
     Script/watch/fe/renderer/cloth_ribbon.lua
     Script/watch/fe/renderer/scene_fx.lua

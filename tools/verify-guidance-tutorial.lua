@@ -1,0 +1,418 @@
+-- 《向西守望》「新手教程 + 游戏辅助（视野内外信标 + 全 19 关目标卡 + 4 节演练关）」综合无头验收脚本
+-- 覆盖：
+-- 1. 全 19 个正式关（含序章逃柜、S1..C2、城门 5 阶段、护送 1..5、小满 3D 四房、博物馆 4 步）+ 兼容房目标与信标全覆盖；
+-- 2. 类原神视野外 360° 边缘追踪箭标（「约 N 步」）、纵深错位微标（deeper/nearer）、3D 背面安全投影；
+-- 3. 四端设置与暂停菜单「按键辅助 -> 游戏辅助」统一更名 + `tutorialPrompted` 持久化 + 首次开局三选一轻弹窗；
+-- 4. 5 页三模动态图文指南（键鼠 / 触屏 / 手柄 Xbox & 日系）翻页、切端、右键返回与演练入口；
+-- 5. 精简 4 节实操演练关完整走通（含锁血保底、切小满、真实瓶架投瓶、跳节/重练、0 存档与档案污染）。
+
+local Dora = require("Dora")
+local Content = Dora.Content
+local Path = Dora.Path
+local Vec2 = Dora.Vec2
+do
+	local src = debug.getinfo(1, "S").source or ""
+	src = src:gsub("^@", "")
+	local toolsDir = Path:getPath(src)
+	local repoRoot = Path:getPath(toolsDir)
+	if repoRoot ~= "" and Content:exist(Path(repoRoot, "init.lua")) then
+		Content:insertSearchPath(1, repoRoot)
+		Content:insertSearchPath(2, Path(repoRoot, "Script"))
+		Content:insertSearchPath(3, Path(repoRoot, "Script", "Lib"))
+	end
+end
+
+local testStorage <close> = require("tools.test-storage")("guidance-tutorial")
+local new = require("lualib_bundle").__TS__New
+local rooms = require("Script.watch.rooms")
+local runmod = require("Script.watch.run")
+local playmod = require("Script.watch.play")
+local tutmod = require("Script.watch.tutorial_stage")
+local guideMod = require("Script.watch.fe.objective_guide")
+local controlsCfg = require("Script.watch.controls_config")
+local targetMod = require("Script.watch.target")
+local platform = require("Script.watch.platform")
+local Input = require("Script.watch.input").Input
+local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+
+local pass, fail = 0, 0
+local function check(tag, cond, detail)
+	if cond then
+		pass = pass + 1
+		print(string.format("PASS guide: %-56s %s", tag, detail or ""))
+	else
+		fail = fail + 1
+		print(string.format("FAIL guide: %-56s %s", tag, detail or ""))
+	end
+end
+
+local DT = 1 / 60
+
+-- ============================================================================
+-- 1. 全 19 个正式关 + 兼容房：目标卡与空间信标 100% 覆盖校验
+-- ============================================================================
+print("== 1. 全 19 个正式关 + 兼容房目标与空间信标覆盖 ==")
+do
+	check("1.0 ROOMS 保持 20 房不偏移，TUTORIAL_ROOM 独立导出",
+		#rooms.ROOMS == 20 and tutmod.TUTORIAL_ROOM.key == "tutorial",
+		"ROOMS=" .. tostring(#rooms.ROOMS))
+
+	local cases = {
+		{ key = "prologue", phase = "prologue-escape", role = "xiaoman" },
+		{ key = "prologue", phase = "prologue-wait", role = "zhoushu" },
+		{ key = "prologue", phase = "prologue-follow", role = "zhoushu" },
+		{ key = "s1-crossroad", role = "zhoushu" },
+		{ key = "s2-drygoods", role = "zhoushu" },
+		{ key = "s3-archway", role = "zhoushu" },
+		{ key = "c1-yard", role = "zhoushu" },
+		{ key = "c2-granary", role = "zhoushu" },
+		{ key = "gate", phase = "gate-idle", role = "zhoushu" },
+		{ key = "gate", phase = "gate-hold", role = "zhoushu" },
+		{ key = "gate", phase = "gate-send", role = "zhoushu" },
+		{ key = "gate", phase = "gate-wait", role = "xiaoman", childMode = true },
+		{ key = "gate", phase = "gate-walk", role = "xiaoman", childMode = true },
+		{ key = "gatepath", role = "zhoushu", route = "soldier" },
+		{ key = "escort1", role = "zhoushu", route = "soldier" },
+		{ key = "escort2", role = "zhoushu", route = "soldier" },
+		{ key = "escort3", role = "zhoushu", route = "soldier" },
+		{ key = "escort4", role = "zhoushu", route = "soldier" },
+		{ key = "escort5", role = "zhoushu", route = "soldier" },
+		{ key = "outside", role = "xiaoman", route = "child" },
+		{ key = "village", role = "xiaoman", route = "child" },
+		{ key = "forest", role = "xiaoman", route = "child" },
+		{ key = "tower", phase = "tower-wait", role = "xiaoman", route = "child" },
+		{ key = "tower", phase = "tower-enter", role = "xiaoman", route = "child" },
+		{ key = "tower", phase = "tower-desk", role = "xiaoman", route = "child" },
+		{ key = "museum", phase = "museum-cabinet", role = "zhoushu" },
+		{ key = "museum", phase = "museum-hall", role = "zhoushu" },
+		{ key = "museum", phase = "museum-lamp", role = "zhoushu" },
+		{ key = "museum", phase = "museum-return", role = "zhoushu" },
+		{ key = "street", role = "zhoushu" },
+		{ key = "checkpoint", role = "zhoushu" },
+	}
+
+	local byKey = {}
+	for _, r in ipairs(rooms.ROOMS) do byKey[r.key] = r end
+
+	local covered, missing = 0, {}
+	for _, c in ipairs(cases) do
+		local r = runmod.createRun(20261204, "official")
+		if c.route then
+			r.story.route = c.route
+			r.story.settled = true
+		end
+		local p = new(playmod.Play, byKey[c.key], nil, r)
+		if c.phase then p.phase = c.phase end
+		if c.childMode ~= nil then p.childMode = c.childMode end
+		local gOn = guideMod.resolveObjectiveGuide(p, true)
+		local gOff = guideMod.resolveObjectiveGuide(p, false)
+		local ok = gOn.headline ~= "" and #gOn.waypoints >= 1 and gOn.actorRole == c.role and #gOff.waypoints == 0
+		if ok then
+			covered = covered + 1
+		else
+			missing[#missing + 1] = string.format("%s/%s(role=%s,wps=%d,offWps=%d)",
+				c.key, tostring(c.phase or "-"), tostring(gOn.actorRole), #gOn.waypoints, #gOff.waypoints)
+		end
+	end
+	check("1.1 全 31 个正式与兼容房间阶段均产出目标文、角色印与信标且关辅助清信标",
+		covered == #cases,
+		string.format("%d/%d miss=[%s]", covered, #cases, table.concat(missing, ", ")))
+end
+
+-- ============================================================================
+-- 2. 类原神视野外边缘追踪（「约 N 步」）、纵深错位微标、序章逃柜与 3D 背面安全投影
+-- ============================================================================
+print("== 2. 视野内外空间信标、纵深微标、序章逃柜与 3D 投影 ==")
+do
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	local inp = new(Input)
+	local vp = platform.computeStageViewport(1280, 720)
+	inp:setStageViewport(vp)
+	fe:setStagePlacement(vp)
+	fe.screen = "play"
+	fe.contract:setAssistHintsEnabled(true)
+
+	-- 2a. C1 候检院：起手在最左端，门背横闩在最右端屏幕外 -> 应触发视野外边缘追踪与「约 N 步」
+	local rC1 = runmod.createRun(20261204, "official")
+	local pC1 = new(playmod.Play, rooms.C1_YARD, nil, rC1)
+	fe:bindPlay(pC1, 1280, 720)
+	fe:renderPlay(DT, pC1, inp, 1280, 720)
+	local wpsFar = fe.waypoints:getDebugWaypoints()
+	check("2.1 C1 起手门背横闩触发视野外边缘追踪且显示「约 N 步」",
+		#wpsFar >= 1 and wpsFar[1].offscreen == true
+		and wpsFar[1].screenX >= 52 and wpsFar[1].screenX <= 1228
+		and wpsFar[1].distanceText:match("^约 %d+ 步$") ~= nil,
+		#wpsFar >= 1 and string.format("off=%s x=%.1f dist=%s", tostring(wpsFar[1].offscreen), wpsFar[1].screenX, wpsFar[1].distanceText) or "empty")
+
+	-- 2b. 走到门背横闩同一 X 但处在近道（depth=-32）-> 触发纵深错位微标 deeper
+	pC1.player.x = pC1.ox + 1745
+	pC1.player.depth = -32
+	fe.cam:snap(pC1, 1280, 720)
+	fe:renderPlay(DT, pC1, inp, 1280, 720)
+	local wpsNear = fe.waypoints:getDebugWaypoints()
+	check("2.2 水平接近但纵深错位时在视野内弹出 deeper 纵深微标",
+		#wpsNear >= 1 and wpsNear[1].offscreen == false and wpsNear[1].depthHint == "deeper",
+		#wpsNear >= 1 and string.format("off=%s depthHint=%s", tostring(wpsNear[1].offscreen), tostring(wpsNear[1].depthHint)) or "empty")
+
+	-- 2c. 序章逃柜：开启游戏辅助时在红晕之上透出倒柜空间信标，关闭时隐藏
+	local rPro = runmod.createRun(20261204, "official")
+	local pPro = new(playmod.Play, rooms.PROLOGUE_ROOM, nil, rPro)
+	pPro.phase = "prologue-escape"
+	pPro.childMode = true
+	fe:bindPlay(pPro, 1280, 720)
+	fe.contract:setAssistHintsEnabled(true)
+	fe:renderPlay(DT, pPro, inp, 1280, 720)
+	local proWpsOn = #fe.waypoints:getDebugWaypoints()
+	fe.waypoints:reset()
+	fe.contract:setAssistHintsEnabled(false)
+	fe:renderPlay(DT, pPro, inp, 1280, 720)
+	local proWpsOff = #fe.waypoints:getDebugWaypoints()
+	check("2.3 序章逃柜开「游戏辅助」显示倒柜信标，关闭时零信标",
+		proWpsOn >= 1 and proWpsOff == 0,
+		string.format("on=%d off=%d", proWpsOn, proWpsOff))
+	fe.contract:setAssistHintsEnabled(true)
+
+	-- 2d. 小满真 3D 城外：测试 worldToScreenEx 正前与相机背面安全投影
+	local rOut = runmod.createRun(20261204, "official")
+	rOut.story.route = "child"
+	rOut.story.settled = true
+	local pOut = new(playmod.Play, rooms.OUTSIDE_ROOM, nil, rOut)
+	fe:bindPlay(pOut, 1280, 720)
+	fe:renderPlay(DT, pOut, inp, 1280, 720)
+	local frontProj = fe.cam:worldToScreenEx(pOut.player.x, 40, 0)
+	local backProj = fe.cam:worldToScreenEx(pOut.player.x, 40, -1200) -- 位于 3D 相机背后
+	check("2.4 小满 3D worldToScreenEx 准确区分相机前方与背面且返回安全方向向量",
+		frontProj.inFront == true and backProj.inFront == false
+		and (backProj.dirX ~= 0 or backProj.dirY ~= 0)
+		and backProj.x == backProj.x and backProj.y == backProj.y,
+		string.format("front=%s back=%s dir=(%.2f,%.2f)", tostring(frontProj.inFront), tostring(backProj.inFront), backProj.dirX, backProj.dirY))
+
+	root:cleanup()
+end
+
+-- ============================================================================
+-- 3. 四端「游戏辅助」重命名 + `tutorialPrompted` 持久化 + 首次开局三选一轻弹窗
+-- ============================================================================
+print("== 3. 四端「游戏辅助」重命名与首次开局轻弹窗 ==")
+do
+	local function switchTarget(id)
+		package.loaded["watch.target"] = id
+		targetMod.resetActiveTarget()
+		return targetMod.getActiveTarget()
+	end
+	for _, tid in ipairs({ "windows", "android", "handheld", "web" }) do
+		local t = switchTarget(tid)
+		local foundGameAssist, foundOld = false, false
+		for _, row in ipairs(t:settingsRows()) do
+			if row.id == "assistHints" and row.title == "游戏辅助" then foundGameAssist = true end
+			if row.title == "按键辅助" then foundOld = true end
+		end
+		check("3.1 " .. tid .. " 设置页已更名为「游戏辅助」且无旧名残留", foundGameAssist and not foundOld)
+	end
+	package.loaded["watch.target"] = nil
+	targetMod.resetActiveTarget()
+
+	-- tutorialPrompted 默认 false 且往返落盘准确
+	local tmpCfg = Path(Content.writablePath, "verify-guide-controls.txt")
+	controlsCfg.setControlSettingsFile(tmpCfg)
+	local def = controlsCfg.defaultControlSettings()
+	check("3.2 defaultControlSettings tutorialPrompted=false", def.tutorialPrompted == false)
+	def.tutorialPrompted = true
+	controlsCfg.saveControlSettings(def)
+	local reloaded = controlsCfg.loadControlSettings()
+	check("3.3 tutorialPrompted=true 落盘往返保留", reloaded.tutorialPrompted == true)
+	Content:remove(tmpCfg)
+
+	-- 首次「开始游戏」三选一轻弹窗流程
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	local inp = new(Input)
+	local vp = platform.computeStageViewport(1280, 720)
+	inp:setStageViewport(vp)
+	fe:setStagePlacement(vp)
+	fe.screen = "title"
+	fe.menus:refreshSaveSlots()
+	inp.settings.tutorialPrompted = false
+	fe.menus.selected = 0
+	fe.menus:onKeyEvent("Return")
+	local actPop = fe:renderMenu(DT, inp, 1280, 720)
+	check("3.4 无存档且首次点「开始游戏」弹出三选一轻引导弹窗",
+		actPop.type == "none" and fe.menus:isShowingTitleTutorialPrompt() == true,
+		"type=" .. tostring(actPop.type))
+
+	-- 默认第 0 项「进入新手演练（推荐）」，确认后持久化 tutorialPrompted=true 并派发 startTutorial
+	fe.menus:onKeyEvent("Return")
+	local actStartTut = fe:renderMenu(DT, inp, 1280, 720)
+	check("3.5 轻弹窗确认推荐项进入新手演练且落盘 tutorialPrompted=true",
+		actStartTut.type == "startTutorial" and inp.settings.tutorialPrompted == true
+		and fe.menus:isShowingTitleTutorialPrompt() == false,
+		"type=" .. tostring(actStartTut.type))
+
+	-- 第二次再点「开始游戏」不再弹窗，直接进入正篇
+	fe.menus.selected = 0
+	fe.menus:onKeyEvent("Return")
+	local actDirect = fe:renderMenu(DT, inp, 1280, 720)
+	check("3.6 tutorialPrompted=true 后再点「开始游戏」直入正篇不重复打断",
+		actDirect.type == "start", "type=" .. tostring(actDirect.type))
+
+	controlsCfg.setControlSettingsFile("")
+	root:cleanup()
+end
+
+-- ============================================================================
+-- 4. 5 页三模动态图文指南（全 5 页 × 三操控模式 × 标题/暂停双态渲染）
+-- ============================================================================
+print("== 4. 5 页三模动态图文指南验证 ==")
+do
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	local inp = new(Input)
+	local vp = platform.computeStageViewport(1280, 720)
+	inp:setStageViewport(vp)
+	fe:setStagePlacement(vp)
+	fe.screen = "controls"
+	fe.menus.tutorialBook:reset("kbm")
+
+	-- 依次翻阅全部 5 页（0 -> 4），并验证三种图解模式（kbm / touch / gamepad × xbox/nintendo）渲染零报错
+	local modes = {
+		{ mode = "kbm", layout = "xbox" },
+		{ mode = "touch", layout = "xbox" },
+		{ mode = "gamepad", layout = "xbox" },
+		{ mode = "gamepad", layout = "nintendo" },
+	}
+	local renderedCount = 0
+	for _, m in ipairs(modes) do
+		fe.menus.controlsTab = m.mode
+		fe.menus.tutorialBook.modeTab = m.mode
+		fe.menus.tutorialBook.modeTabManual = true
+		inp.settings.gamepadLayout = m.layout
+		for page = 0, 4 do
+			fe.menus.tutorialBook.page = page
+			local act = fe:renderMenu(DT, inp, 1280, 720)
+			if act.type == "none" then
+				renderedCount = renderedCount + 1
+			end
+		end
+	end
+	check("4.1 5 页图文指南 × 4 种端/布局组合共 20 帧渲染零报错",
+		renderedCount == 20, "rendered=" .. tostring(renderedCount))
+
+	-- 键盘右键翻页 0 -> 1
+	fe.menus.tutorialBook.page = 0
+	fe.menus:onKeyEvent("Right")
+	fe:renderMenu(DT, inp, 1280, 720)
+	check("4.2 右方向键平滑翻页 0 -> 1", fe.menus.tutorialBook.page == 1)
+
+	-- 末页确认启动演练关
+	fe.menus.tutorialBook.page = 4
+	fe.menus:onKeyEvent("Return")
+	local actFromBook = fe:renderMenu(DT, inp, 1280, 720)
+	check("4.3 标题页进入教程末页确认可直接启动演练关", actFromBook.type == "startTutorial", tostring(actFromBook.type))
+
+	-- 右键随时返回标题
+	inp.uiInside = true
+	inp.uiRightPressed = true
+	local actRightBack = fe:renderMenu(DT, inp, 1280, 720)
+	inp.uiRightPressed = false
+	check("4.4 教程页右键直接返回标题（兼容既有桌面 UX 约定）", actRightBack.type == "backTitle", tostring(actRightBack.type))
+
+	root:cleanup()
+end
+
+-- ============================================================================
+-- 5. 精简 4 节实操新手演练关完整走通 + 跳节/重练 + 零存档污染
+-- ============================================================================
+print("== 5. 精简 4 节实操演练关端到端验证 ==")
+do
+	local tutRun = runmod.createRun(20261204, "tutorial")
+	local p = new(playmod.Play, tutmod.TUTORIAL_ROOM, nil, tutRun)
+	local inp = new(Input)
+	local dir = p.tutorialDirector
+
+	check("5.1 演练关起手处于第 1 节周戍控制且为 tutorial 来源",
+		dir ~= nil and dir.step == 1 and not p.childMode and p.run.source == "tutorial"
+		and p.tutorialGuide ~= nil and p.tutorialGuide.stepCurrent == 1 and p.tutorialGuide.stepTotal == 4)
+
+	-- 第 1 节：绕过木栏走到远道标点 (x>=312, depth>=16)
+	p.player.x = 340
+	p.player.depth = 32
+	p:update(DT, inp)
+	check("5.2 绕进远道标点自动推进至第 2 节并生成演练火器手与木靶",
+		dir.step == 2 and #p.enemies == 2 and p.tutorialGuide.stepCurrent == 2,
+		string.format("step=%d enemies=%d", dir.step, #p.enemies))
+
+	-- 第 2 节：验证锁血保底（受致命伤害仍保持 hp=1）+ 清除靶标推进第 3 节
+	p.hp = 0
+	p:update(DT, inp)
+	check("5.3 演练关锁血保底生效（不死不中断）", p.hp >= 1 and p.player.alive)
+
+	for _, e in ipairs(p.enemies) do e.alive = false end
+	p:update(DT, inp)
+	check("5.4 清空靶标自动推进至第 3 节（推车与安抚）",
+		dir.step == 3 and p.tutorialGuide.stepCurrent == 3)
+
+	-- 第 3 节：板车入窝触发小满受惊，安抚后推进第 4 节并切控小满
+	p.cartAxle = p.room.cart.endX
+	p.cartDocked = true
+	p:update(DT, inp)
+	check("5.5 板车落窝后自动触发小满演练受惊状态（frozen）",
+		p.escort.state == "frozen" and p.tutorialGuide.urgent == true)
+
+	p.escort.state = "follow"
+	p.escort.fear = 0
+	p:update(DT, inp)
+	check("5.6 安抚小满后自动推进第 4 节并无缝切换操控权至小满",
+		dir.step == 4 and p.childMode == true and p.tutorialGuide.actorRole == "xiaoman",
+		string.format("step=%d child=%s role=%s", dir.step, tostring(p.childMode), tostring(p.tutorialGuide.actorRole)))
+
+	-- 第 4 节：穿矮拱 -> 瓶架拾瓶 -> 引开守卫 -> 抵终点完成
+	p.player.x = 1345
+	p.player.depth = 0
+	p:update(DT, inp)
+	inp.interact.pressed = true
+	inp.interact.held = true
+	p:update(DT, inp)
+	inp.interact.pressed = false
+	inp.interact.held = false
+	check("5.7 第 4 节小满复用真实瓶架拾瓶物理（hasBottle=true）",
+		p.hasBottle == true and p.tutorialGuide.cue == "诱",
+		string.format("bottle=%s cue=%s", tostring(p.hasBottle), tostring(p.tutorialGuide.cue)))
+
+	-- 模拟砸铁盆引开守卫并抵达终点
+	p.hasBottle = false
+	p.scavState = "walk"
+	p.player.x = 1665
+	p:update(DT, inp)
+	check("5.8 抵达终门柱完成全部 4 节演练（completed=true）",
+		dir.completed == true and p.tutorialGuide.completed == true)
+
+	-- 验证重练本节与跳过本节
+	dir:enterStep(p, 1, true)
+	check("5.9 重置第 1 节恢复周戍操控", dir.step == 1 and not p.childMode and not dir.completed)
+	dir:skipStep(p)
+	dir:skipStep(p)
+	dir:skipStep(p)
+	check("5.10 连续跳过 3 次准确抵达第 4 节小满段", dir.step == 4 and p.childMode == true)
+	dir:skipStep(p)
+	check("5.11 第 4 节跳过直接进入通关结算态", dir.completed == true)
+
+	-- 验证结算卡渲染与点击零报错
+	local root = Dora.Node()
+	local fe = new(Frontend, root)
+	local vp = platform.computeStageViewport(1280, 720)
+	inp:setStageViewport(vp)
+	fe:setStagePlacement(vp)
+	fe.screen = "play"
+	fe:bindPlay(p, 1280, 720)
+	local doneAct = fe:renderPlay(DT, p, inp, 1280, 720)
+	check("5.12 演练通关「初演成器」结算卡渲染无报错", doneAct.type == "none")
+	inp.navConfirm = true
+	local startStoryAct = fe:renderPlay(DT, p, inp, 1280, 720)
+	inp.navConfirm = false
+	check("5.13 通关结算卡默认确认「即刻启程」派发 start", startStoryAct.type == "start", tostring(startStoryAct.type))
+	root:cleanup()
+end
+
+print(string.format("GUIDANCE & TUTORIAL VERIFY PASS %d / FAIL %d", pass, fail))
+assert(fail == 0, "guidance & tutorial verification failed")

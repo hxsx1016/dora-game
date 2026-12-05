@@ -477,7 +477,7 @@ export class ActorsRenderer {
             this.drawEnemy(fgDraw, fgGlow, assets, p.enemies[i], i, p, cam);
         }
 
-        if (p.room.key === "village" && p.room.scavenger !== undefined) {
+        if ((p.room.key === "village" || p.room.key === "tutorial") && p.room.scavenger !== undefined) {
             this.drawScavenger(fgDraw, fgGlow, assets, p, cam);
         }
 

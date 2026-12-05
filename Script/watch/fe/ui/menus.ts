@@ -12,7 +12,8 @@ import { App, Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { ROOMS, roomIndexByKey } from "Script/watch/rooms";
 import type { StoryRoute } from "Script/watch/run";
 import { Input } from "Script/watch/input";
-import { GamepadLayout, InputMode } from "Script/watch/controls_config";
+import { GamepadLayout, InputMode, saveControlSettings } from "Script/watch/controls_config";
+import { TutorialBookRenderer } from "Script/watch/fe/ui/tutorial_book";
 import {
     SaveSlotId,
     SaveSlotSummary,
@@ -64,6 +65,9 @@ export interface MenuAction {
         | "splashDone"
         | "continue"
         | "start"
+        | "startTutorial"
+        | "tutorialSkipStep"
+        | "tutorialResetStep"
         | "replayStory"
         | "jump"
         | "resume"
@@ -92,7 +96,7 @@ export interface MenuAction {
 const TITLE_ITEMS = [
     { id: "start", zh: "开始游戏" },
     { id: "chapters", zh: "选择章节" },
-    { id: "controls", zh: "操作说明" },
+    { id: "controls", zh: "新手教程" },
     { id: "saves", zh: "读取存档" },
     { id: "settings", zh: "游戏设置" },
     { id: "quit", zh: "退出游戏" },
@@ -300,8 +304,8 @@ const MUSEUM_CHAPTER_IDX = CHAPTERS.findIndex(c => c.isMuseum === true);
 const PAUSE_ITEMS = [
     { id: "resume", zh: "继续游戏" },
     { id: "retry", zh: "重试检查点" },
-    { id: "controls", zh: "操作说明" },
-    { id: "assist", zh: "按键辅助：开" },
+    { id: "controls", zh: "新手教程" },
+    { id: "assist", zh: "游戏辅助：开" },
     { id: "fullscreen", zh: "显示：窗口" },
     { id: "chapters", zh: "选择章节" },
     { id: "title", zh: "返回标题" },
@@ -612,7 +616,9 @@ export class MenuRenderer {
         }
         return computeChapterLayout(w, h, safe).stations[index]?.box;
     }
-    /** 操作说明页当前分页（自动随最近输入模式同步，支持左右 / LB / RB / 点击切换） */
+    /** 5 页三模动态图文指南渲染器（标题页含演练入口，暂停菜单只读查阅） */
+    readonly tutorialBook = new TutorialBookRenderer();
+    /** 操作说明/新手教程页当前操控模式分页（与 tutorialBook.modeTab 双向同步，兼容掌机/安卓测试） */
     controlsTab: InputMode = "kbm";
     /** 可选水墨 UI 交互音效回调（由 WatchFrontend 挂载，测试直调零耦合） */
     onUiSound?: (kind: UiSoundKind) => void;
@@ -643,6 +649,8 @@ export class MenuRenderer {
     private unsavedExitSel = 1;
     private titleConfirmNewGame = false;
     private titleConfirmSel = 1;
+    private titleTutorialPrompt = false;
+    private titleTutorialSel = 0;
     private saveConfirmKind: "" | "overwrite" | "delete" = "";
     private saveConfirmSlot: SaveSlotId = 1;
     private saveConfirmSel = 1;
@@ -712,6 +720,10 @@ export class MenuRenderer {
 
     isShowingTitleConfirm(): boolean {
         return this.titleConfirmNewGame;
+    }
+
+    isShowingTitleTutorialPrompt(): boolean {
+        return this.titleTutorialPrompt;
     }
 
     refreshSaveSlots(): void {
@@ -977,7 +989,7 @@ export class MenuRenderer {
             return this.drawSplash(dt, frame, uiDraw, uiArt, texts, w, h);
         }
         if (screen === "title") {
-            return this.drawTitle(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+            return this.drawTitle(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
         if (screen === "chapters") {
             if (this.unsavedExit !== undefined) {
@@ -1000,7 +1012,7 @@ export class MenuRenderer {
         if (screen === "history") {
             return this.drawHistory(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
         }
-        return this.drawControls(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+        return this.drawControls(dt, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回标题", true);
     }
 
     /**
@@ -1079,6 +1091,7 @@ export class MenuRenderer {
 
     private drawTitle(
         frame: MenuFrame,
+        input: Input,
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
@@ -1279,6 +1292,10 @@ export class MenuRenderer {
             return { type: "none" };
         }
 
+        if (this.titleTutorialPrompt) {
+            return this.drawFirstStartTutorialPrompt(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+        }
+
         const hit = frame.click ? hitIndex(boxes, frame.pointer, frame.inside) : -1;
         if (hit >= 0 || frame.keys.confirm) {
             const idx = hit >= 0 ? hit : this.selected;
@@ -1288,6 +1305,13 @@ export class MenuRenderer {
                 if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
                     this.titleConfirmNewGame = true;
                     this.titleConfirmSel = 1;
+                    this.emitSound("confirm");
+                    this.resetInput();
+                    return { type: "none" };
+                }
+                if (this.saveSlots.length > 0 && !input.settings.tutorialPrompted) {
+                    this.titleTutorialPrompt = true;
+                    this.titleTutorialSel = 0;
                     this.emitSound("confirm");
                     this.resetInput();
                     return { type: "none" };
@@ -1307,8 +1331,121 @@ export class MenuRenderer {
                 return { type: "openSettings" };
             }
             if (id === "quit") { this.emitSound("back"); return { type: "quit" }; }
+            this.tutorialBook.reset(frame.mode);
+            this.controlsTab = this.tutorialBook.modeTab;
+            this.controlsTabManual = false;
             this.emitSound("confirm");
             return { type: "openControls" };
+        }
+        return { type: "none" };
+    }
+
+    /** 首次点击「开始游戏」的一次性轻引导弹窗（推荐先试 4 节演练，也支持看图文指南或直接进正篇）。 */
+    private drawFirstStartTutorialPrompt(
+        frame: MenuFrame,
+        input: Input,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        w: number,
+        h: number,
+    ): MenuAction {
+        if (frame.back || frame.rightClick) {
+            this.titleTutorialPrompt = false;
+            this.emitSound("back");
+            this.resetInput();
+            return { type: "none" };
+        }
+        const dlgW = Math.min(620, w - 96);
+        const dlgH = 278;
+        const dlgX = (w - dlgW) * 0.5;
+        const dlgY = (h - dlgH) * 0.5;
+        const btnW = dlgW - 88;
+        const btnH = 40;
+        const btnGap = 10;
+        const btnX = dlgX + 44;
+        const firstBtnY = dlgY + 124;
+        const boxes = [
+            Rect(btnX, firstBtnY, btnW, btnH),
+            Rect(btnX, firstBtnY - (btnH + btnGap), btnW, btnH),
+            Rect(btnX, firstBtnY - (btnH + btnGap) * 2, btnW, btnH),
+        ];
+
+        const hit = hitIndex(boxes, frame.pointer, frame.inside);
+        let cur = this.titleTutorialSel;
+        if (frame.click && hit >= 0) {
+            cur = hit;
+        } else if (frame.keys.up || frame.keys.left || frame.wheelY > 0.25) {
+            cur = (cur + 2) % 3;
+        } else if (frame.keys.down || frame.keys.right || frame.wheelY < -0.25) {
+            cur = (cur + 1) % 3;
+        } else if (frame.pointerMoved && hit >= 0 && !frame.keys.confirm) {
+            cur = hit;
+        }
+        if (cur !== this.titleTutorialSel) {
+            this.titleTutorialSel = cur;
+            this.emitSound("hover");
+        }
+
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(6, 8, 14, 194));
+        uiDraw.drawRect(Rect(dlgX, dlgY, dlgW, dlgH), Color(14, 18, 28, 246));
+        drawFiligreeCorners(uiInkDraw, uiArt, "tut_prompt_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.amberCore, 0.85, 28, true, 5);
+        texts.put("lg", "初次启程 · 先熟悉操控与玩法？", w * 0.5, dlgY + dlgH - 38, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, 0.98, 0.10);
+        drawHairline(uiInkDraw, uiArt, "tut_prompt_div", w * 0.5, dlgY + dlgH - 64, dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
+        texts.put("xs", "演练约需 1 分钟，独立于正篇不留档；后续随时可从标题页「新手教程」再次进入。", w * 0.5, dlgY + dlgH - 86, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
+
+        const options: { label: string; accent: RGBA; primary?: boolean }[] = [
+            { label: "进入新手演练（精简 4 节 · 推荐）", accent: PALETTE.rouge, primary: true },
+            { label: "先看 5 页图文指南", accent: PALETTE.amberCore },
+            { label: "直接进入正篇", accent: PALETTE.silkLine },
+        ];
+        let bi = 0;
+        for (bi = 0; bi < 3; bi++) {
+            const bx = boxes[bi];
+            const opt = options[bi];
+            const isSel = cur === bi;
+            if (isSel && opt.primary) {
+                fillRadialGlow(uiGlow, bx.x + bx.width * 0.5, bx.y + bx.height * 0.5, bx.width * 0.48, 28, toColor(PALETTE.rouge, 52), Color(182, 58, 56, 0), 12);
+            }
+            const fillCol = isSel
+                ? (opt.primary ? toColor(PALETTE.rougeSoft, 210) : Color(28, 36, 52, 224))
+                : Color(18, 22, 32, 175);
+            uiInkDraw.drawRect(bx, fillCol, isSel ? 1.3 : 0.85, toColor(isSel ? opt.accent : PALETTE.silkDim, isSel ? 235 : 140));
+            texts.put(
+                "sm",
+                opt.label,
+                bx.x + bx.width * 0.5,
+                bx.y + bx.height * 0.5,
+                toColor(isSel ? PALETTE.textBright : PALETTE.textMid),
+                0.5,
+                0.5,
+                TextAlign.Center,
+                1.4,
+                isSel ? 1.0 : 0.86,
+                0.08,
+            );
+        }
+
+        if ((frame.click && hit >= 0) || frame.keys.confirm) {
+            this.titleTutorialPrompt = false;
+            input.settings.tutorialPrompted = true;
+            saveControlSettings(input.settings);
+            this.resetInput();
+            if (cur === 0) {
+                this.emitSound("start");
+                return { type: "startTutorial" };
+            }
+            if (cur === 1) {
+                this.tutorialBook.reset(frame.mode);
+                this.controlsTab = this.tutorialBook.modeTab;
+                this.controlsTabManual = false;
+                this.emitSound("confirm");
+                return { type: "openControls" };
+            }
+            this.emitSound("start");
+            return { type: "start" };
         }
         return { type: "none" };
     }
@@ -2361,149 +2498,63 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
-    /** 操作说明 V3：「极简通透双栏素笺」× 按当前端裁剪页签（单端单页无页签，双/三端可切换） */
+    /** 新手教程 V4：5 页三模动态图文指南 + 可选实操演练入口（标题页含演练按钮，暂停菜单只读查阅） */
     private drawControls(
+        dt: number,
         frame: MenuFrame,
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
         uiArt: AssetSlotHost,
-        _uiGlow: DrawNode.Type,
+        uiGlow: DrawNode.Type,
         texts: TextPool,
         w: number,
         h: number,
         backLabel: string = "返回标题",
+        canLaunchStage: boolean = true,
     ): MenuAction {
-        const target = getActiveTarget();
-        const tabs = target.controlsGuideTabs;
-        const hasMultipleTabs = tabs.length > 1;
-        if (!this.controlsTabManual || tabs.findIndex(t => t.mode === this.controlsTab) < 0) {
-            this.controlsTab = tabs.findIndex(t => t.mode === frame.mode) >= 0 ? frame.mode : tabs[0].mode;
-        }
-        const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
-        const tabW = 92;
-        const tabH = 28;
-        const tabGap = 10;
-        const tabBoxes: Rect.Type[] = [];
-        let hitTab = -1;
-        if (hasMultipleTabs) {
-            const tabStartX = w - marginX - (tabW * tabs.length + tabGap * (tabs.length - 1));
-            const tabY = h - 82 - frame.safe.top * 0.35;
-            let k = 0;
-            for (k = 0; k < tabs.length; k++) {
-                tabBoxes.push(Rect(tabStartX + (tabW + tabGap) * k, tabY, tabW, tabH));
-            }
-            hitTab = hitIndex(tabBoxes, frame.pointer, frame.inside);
-            if (frame.click && hitTab >= 0) {
-                if (this.controlsTab !== tabs[hitTab].mode) {
-                    this.emitSound("toggle");
-                }
-                this.controlsTab = tabs[hitTab].mode;
-                this.controlsTabManual = true;
-            } else if (frame.keys.left || frame.prevTab) {
-                const cur = tabs.findIndex(t => t.mode === this.controlsTab);
-                this.controlsTab = tabs[((cur >= 0 ? cur : 0) + tabs.length - 1) % tabs.length].mode;
-                this.controlsTabManual = true;
-                this.emitSound("toggle");
-            } else if (frame.keys.right || frame.nextTab) {
-                const cur = tabs.findIndex(t => t.mode === this.controlsTab);
-                this.controlsTab = tabs[((cur >= 0 ? cur : 0) + 1) % tabs.length].mode;
-                this.controlsTabManual = true;
-                this.emitSound("toggle");
-            }
-        }
-
-        const backX = marginX;
-        const backY = 40 + frame.safe.bottom * 0.45;
-        const backBox = Rect(backX - 6, backY - 6, 250, 46);
-        const backHover = frame.inside && backBox.containsPoint(frame.pointer);
-        if (frame.back || frame.rightClick || (frame.keys.confirm && !(frame.click && hitTab >= 0)) || (frame.click && backHover)) {
-            this.emitSound("back");
+        this.tutorialBook.modeTab = this.controlsTab;
+        this.tutorialBook.modeTabManual = this.controlsTabManual;
+        const res = this.tutorialBook.updateAndDraw(
+            {
+                dt,
+                left: frame.keys.left,
+                right: frame.keys.right,
+                up: frame.keys.up,
+                down: frame.keys.down,
+                confirm: frame.keys.confirm,
+                back: frame.back,
+                prevTab: frame.prevTab,
+                nextTab: frame.nextTab,
+                click: frame.click,
+                rightClick: frame.rightClick,
+                inside: frame.inside,
+                pointer: frame.pointer,
+                wheelY: frame.wheelY,
+                swipeLeft: frame.swipeLeft,
+                swipeRight: frame.swipeRight,
+                mode: frame.mode,
+                layout: frame.layout,
+                safe: frame.safe,
+            },
+            uiDraw,
+            uiInkDraw,
+            uiArt,
+            uiGlow,
+            texts,
+            w,
+            h,
+            canLaunchStage,
+            backLabel,
+            (kind) => this.emitSound(kind),
+        );
+        this.controlsTab = this.tutorialBook.modeTab;
+        this.controlsTabManual = this.tutorialBook.modeTabManual;
+        if (res === "back") {
             return { type: "backTitle" };
         }
-        uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 204));
-
-        const guide = target.controlsGuideRows(this.controlsTab);
-        const topHeadY = h - 66 - frame.safe.top * 0.35;
-        texts.put("banner", "执器要诀", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.5, 0.96, 0.10);
-        texts.put("xs", guide.subtitle, marginX + 196, topHeadY - 4, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.8, 0.85, 0.08);
-        drawHairline(uiInkDraw, uiArt, "ctrl_top_line", w * 0.5, topHeadY - 34, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
-
-        if (hasMultipleTabs) {
-            let ti = 0;
-            for (ti = 0; ti < tabBoxes.length; ti++) {
-                const tb = tabBoxes[ti];
-                const activeTab = this.controlsTab === tabs[ti].mode;
-                const hoverTab = hitTab === ti;
-                uiInkDraw.drawRect(
-                    tb,
-                    activeTab ? toColor(PALETTE.rougeSoft, 150) : Color(14, 17, 25, hoverTab ? 185 : 130),
-                    0.9,
-                    toColor(activeTab ? PALETTE.rouge : (hoverTab ? PALETTE.textBright : PALETTE.silkDim), activeTab ? 225 : 155),
-                );
-                texts.put(
-                    "xs",
-                    tabs[ti].label,
-                    tb.x + tb.width * 0.5,
-                    tb.y + tb.height * 0.5,
-                    toColor(activeTab ? PALETTE.textBright : PALETTE.textMid),
-                    0.5,
-                    0.5,
-                    TextAlign.Center,
-                    0.8,
-                    activeTab ? 0.98 : 0.82,
-                    0.08,
-                );
-            }
+        if (res === "startTutorial") {
+            return { type: "startTutorial" };
         }
-
-        const extraH = Math.max(0, h - 720);
-        const areaY = 114 + frame.safe.bottom * 0.4;
-        const areaH = h - 244 - frame.safe.top * 0.35 - frame.safe.bottom * 0.4;
-        drawFiligreeCorners(uiInkDraw, uiArt, "ctrl_outer", marginX, areaY, w - marginX * 2, areaH, PALETTE.silkDim, 0.52, 34, false, 2);
-
-        const midX = w * 0.5;
-        uiArt.tryPlace("ink_vstream", "ctrl_mid_stream", midX, areaY + areaH * 0.5, 32, areaH - 18, {
-            color: toColor(PALETTE.silkDim), opacity: 0.52, layer: 1,
-        });
-        drawBlossomDot(uiInkDraw, uiArt, "ctrl_mid_dot", midX, areaY + areaH * 0.5, 11, PALETTE.silkLine, 0.62, 3);
-
-        const leftColX = marginX + 34;
-        const colW = midX - leftColX - 42;
-        const headY = areaY + areaH - 34;
-        const rowStep = 52 + extraH * 0.08;
-
-        drawBlossomDot(uiInkDraw, uiArt, "ctrl_l_dot", leftColX + 8, headY, 12, PALETTE.cyan, 0.88, 3);
-        texts.put("md", "周戍 · 护送与交锋", leftColX + 26, headY, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 2.4, 0.98, 0.08);
-        drawHairline(uiInkDraw, uiArt, "ctrl_l_line", leftColX + colW * 0.5, headY - 24, colW, PALETTE.cyanDim, 0.58, false, 2);
-
-        let i = 0;
-        const keycapW = 160;
-        for (i = 0; i < guide.soldierRows.length; i++) {
-            const ry = headY - 66 - i * rowStep;
-            drawSilkKeycap(uiInkDraw, texts, leftColX + 2, ry - 13, keycapW, 26, guide.soldierRows[i][0], PALETTE.cyan, 0.92, false);
-            texts.put("sm", guide.soldierRows[i][1], leftColX + keycapW + 16, ry, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, 0.92, 0.08);
-        }
-
-        const rightColX = midX + 44;
-        drawBlossomDot(uiInkDraw, uiArt, "ctrl_r_dot", rightColX + 8, headY, 12, PALETTE.amber, 0.88, 3);
-        texts.put("md", "小满 · 潜行与寻路", rightColX + 26, headY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 2.4, 0.98, 0.08);
-        drawHairline(uiInkDraw, uiArt, "ctrl_r_line", rightColX + colW * 0.5, headY - 24, colW, PALETTE.amberDim, 0.58, false, 2);
-
-        for (i = 0; i < guide.childRows.length; i++) {
-            const ry = headY - 66 - i * rowStep;
-            drawSilkKeycap(uiInkDraw, texts, rightColX + 2, ry - 13, keycapW, 26, guide.childRows[i][0], PALETTE.amber, 0.92, false);
-            texts.put("sm", guide.childRows[i][1], rightColX + keycapW + 16, ry, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, 0.92, 0.08);
-        }
-
-        const ctrlBackKey = frame.mode === "gamepad"
-            ? (target.keyTagFor("back", "gamepad", frame.layout) + " / " + target.keyTagFor("confirm", "gamepad", frame.layout))
-            : (frame.mode === "touch" ? "返回" : "ESC / ENTER");
-        const ctrlRightHint = target.controlsFooterRightHint(frame.mode);
-        const keyW = frame.mode === "touch" ? 76 : 110;
-        drawSilkKeycap(uiInkDraw, texts, backX, backY + 5, keyW, 24, ctrlBackKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
-        texts.put("sm", backLabel, backX + keyW + 12, backY + 17, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.92, 0.08);
-        texts.put("xs", ctrlRightHint, w - marginX, backY + 17, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.78, 0.08);
-
         return { type: "none" };
     }
 
@@ -2754,6 +2805,7 @@ export class MenuRenderer {
         showLedgerEntry: boolean = false,
         onOpenLedger?: () => void,
         canSaveSlots: boolean = false,
+        isTutorialStage: boolean = false,
     ): MenuAction {
         this.time += dt;
         const frame = this.readFrame(input, uiScale, safeUi);
@@ -2763,7 +2815,7 @@ export class MenuRenderer {
         }
 
         if (this.pauseShowControls) {
-            const ctrlAct = this.drawControls(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停");
+            const ctrlAct = this.drawControls(dt, frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, "返回暂停", false);
             if (ctrlAct.type === "backTitle") {
                 this.pauseShowControls = false;
                 this.resetInput();
@@ -2806,7 +2858,8 @@ export class MenuRenderer {
         const pauseItems = PAUSE_ITEMS.filter(item =>
             (item.id !== "fullscreen" || allowFs)
             && (item.id !== "quit" || allowQuit)
-            && (item.id !== "ledger" || showLedgerEntry),
+            && (item.id !== "ledger" || showLedgerEntry)
+            && (!isTutorialStage || item.id !== "saves"),
         );
         if (this.pauseSelected >= pauseItems.length) {
             this.pauseSelected = 0;
@@ -2851,10 +2904,14 @@ export class MenuRenderer {
             const shiftX = active ? 10 : 0;
             const item = pauseItems[i];
             let label = item.zh;
-            if (item.id === "retry" && isMaleRoguelike) {
+            if (item.id === "retry" && isTutorialStage) {
+                label = "重练当前小节";
+            } else if (item.id === "chapters" && isTutorialStage) {
+                label = "跳过当前小节";
+            } else if (item.id === "retry" && isMaleRoguelike) {
                 label = "重开本轮护送";
             } else if (item.id === "assist") {
-                label = assistHintsEnabled ? "按键辅助：开" : "按键辅助：关";
+                label = assistHintsEnabled ? "游戏辅助：开" : "游戏辅助：关";
             } else if (item.id === "fullscreen") {
                 label = App.fullScreen ? "显示：全屏" : "显示：窗口";
             } else if (item.id === "settings") {
@@ -2894,6 +2951,9 @@ export class MenuRenderer {
             const idx = hit >= 0 ? hit : this.pauseSelected;
             const id = pauseItems[idx].id;
             if (id === "controls") {
+                this.tutorialBook.reset(frame.mode);
+                this.controlsTab = this.tutorialBook.modeTab;
+                this.controlsTabManual = false;
                 this.pauseShowControls = true;
                 this.emitSound("confirm");
                 this.resetInput();
@@ -2934,8 +2994,14 @@ export class MenuRenderer {
             this.pauseShowControls = false;
             this.pauseShowSettings = false;
             if (id === "resume") { this.emitSound("pauseClose"); return { type: "resume" }; }
-            if (id === "retry") { this.emitSound("confirm"); return { type: "retry" }; }
-            if (id === "chapters") { this.emitSound("confirm"); return { type: "openChapters" }; }
+            if (id === "retry") {
+                this.emitSound("confirm");
+                return { type: isTutorialStage ? "tutorialResetStep" : "retry" };
+            }
+            if (id === "chapters") {
+                this.emitSound("confirm");
+                return { type: isTutorialStage ? "tutorialSkipStep" : "openChapters" };
+            }
             if (id === "quit") { this.emitSound("back"); return { type: "quit" }; }
             this.emitSound("back");
             return { type: "toTitle" };

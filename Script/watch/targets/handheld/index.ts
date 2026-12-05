@@ -67,7 +67,7 @@ const HANDHELD_SETTINGS_ROWS: SettingsRowDef[] = [
     { id: "sfxVol", title: "音效与环境" },
     { id: "voiceVol", title: "人声音量" },
     { id: "aspectMode", title: "画面比例" },
-    { id: "assistHints", title: "按键辅助" },
+    { id: "assistHints", title: "游戏辅助" },
     { id: "back", title: "返回暂歇菜单" },
 ];
 
@@ -270,7 +270,8 @@ class HandheldInputDriver implements TargetInputDriver {
         const isPlayMode = ctx.mode === 1 && ctx.screen === "play" && p !== undefined;
         const gameplayActive = isPlayMode;
         const modal = !gameplayActive || p === undefined || p.paused || p.reloadOpen || p.craftBench.active
-            || p.escortFailed || p.talentModalActive || ctx.ledgerOpen === true;
+            || p.escortFailed || p.talentModalActive || ctx.ledgerOpen === true
+            || p.tutorialGuide?.completed === true;
         const reloadActive = isPlayMode && p !== undefined && !p.paused && p.reloadOpen;
         const craftActive = isPlayMode && p !== undefined && !p.paused && p.craftBench.active;
         const talentOfferCount = ctx.storyTalentBoxes.length;
@@ -279,7 +280,7 @@ class HandheldInputDriver implements TargetInputDriver {
         const peacefulRoom = p !== undefined && (p.room.key === "museum" || p.room.key === "tower");
         const canShoot = gameplayActive && p !== undefined && !p.childMode && !peacefulRoom && !p.gripping
             && !modal && !cutsceneBlocking && p.escort.state !== "calming";
-        const canBottleAim = isPlayMode && p !== undefined && p.childMode && p.room.key === "village"
+        const canBottleAim = isPlayMode && p !== undefined && p.childMode && (p.room.key === "village" || p.room.key === "tutorial")
             && p.hasBottle && !p.passed && !modal && !cutsceneBlocking;
         const inLowArch = p !== undefined && p.room.arch.h > 0
             && p.player.x >= p.room.arch.x0 - 10 && p.player.x <= p.room.arch.x1 + 10
