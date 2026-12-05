@@ -93,6 +93,8 @@ export class Input {
     inputMode: InputMode;
     gamepadLayout: GamepadLayout = "xbox";
     userInteracted = false;
+    /** 键盘/鼠标/触屏真实活动计数：只有前台窗口能收到（手柄不算），用于判定窗口是否真的回到前台。 */
+    kbmActivitySeq = 0;
 
     frameInteractPressed = false;
     private suppressPickRoomOnce = false;
@@ -303,6 +305,7 @@ export class Input {
             return;
         }
         this.userInteracted = true;
+        this.kbmActivitySeq += 1;
         if (this.settings.modePref === "auto") {
             this.setInputMode("kbm");
         }

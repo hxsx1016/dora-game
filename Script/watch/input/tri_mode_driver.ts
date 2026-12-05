@@ -623,6 +623,9 @@ export class TriModeInputDriver implements TargetInputDriver {
         const gp = this.gamepadRouter.consumeSnapshot();
         const kbm = this.kbm.sample(input.getStageViewport(), safeDt);
 
+        if (kbm.anyKb || kbm.anyRealMouseEvent || touch.hadRealTouch) {
+            input.kbmActivitySeq += 1;
+        }
         if (kbm.anyKb || kbm.anyRealMouseEvent || gp.hadGamepadInput || touch.hadRealTouch) {
             input.userInteracted = true;
         }

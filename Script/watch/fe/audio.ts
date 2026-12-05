@@ -9,8 +9,10 @@
  *    - 彻底隔离 stopRoomTransient()（点击「开始游戏/选章/回标题」绝不腰斩 game_start / menu_confirm）；
  *    - 彻底隔离 worldPlaySpeed（慢时换弹期间界面按钮音保持 1.0x 原速）；
  *    - 彻底隔离局内暂歇（Esc 暂停期间 UI 音效清脆响亮，绝不被冻结）；
- * 4. 双级暂停分离：
- *    - setAppSuspended(true)（切后台/窗口失焦）冻结全部音频；
+ * 4. 双级暂停分离 + 防爆音挂起：
+ *    - setAppSuspended(true)（切后台/窗口失焦）先把 7 条总线在 140ms 内淡到 0，再真正 freeze SoLoud 声部；
+ *      恢复时先 unfreeze（此时总线增益仍为 0）并先落暂停 duck 目标，再 200ms 淡入 —— 绝不硬切 setPauseAllCurrent
+ *      （硬切会让正在播放的波形瞬断成 0，产生「咚」式爆音，也是全场静音状态的来源）；
  *    - setPaused(true)（局内 Esc 暂歇）保持 BGM 不断流，平滑压低至 0.42x 并施加 1350 Hz 温暖低通，
  *      同时柔化环境底噪、静音世界战斗瞬时音，取消暂歇丝滑回升；
  * 5. 脏检查写入（仅增益变化 > 0.0015 时写底层音量，根治每帧 60 次冗余 syncWorklet/总线写入）与 UI 异步预热；
@@ -80,6 +82,18 @@ interface BgmSlot {
     loopPoint: number;
     source: AudioSource.Type | undefined;
     handler: number | undefined;
+    /** 本次交叉淡化开始时的淡入/淡出起点（0.001..1）；淡出槽以它线性收敛到 0，避免中途切曲音量跳回 1。 */
+    fadeFrom: number;
+    /** 起播失败后的重试时间与已重试次数（防止一次失败留下永久静音的死槽）。 */
+    retryAt: number;
+    retryCount: number;
+}
+
+/** 已交给 SoLoud 自行淡出、等待回收的旧 BGM 声源（避免硬 stop 产生爆音）。 */
+interface RetiringBgm {
+    source: AudioSource.Type | undefined;
+    handler: number | undefined;
+    removeAt: number;
 }
 
 interface BgmLayerSlot {
@@ -98,6 +112,19 @@ const ALL_TRACKS: AudioTrack[] = ["voice", "wind", "water", "ambience", "sfx"];
 const MAX_PLAY_LOG = 256;
 const MAX_BGM_LOG = 64;
 const VOL_EPS = 0.0015;
+/** 切后台/失焦：总线淡出与淡入时长（秒）。硬切 setPauseAllCurrent 会在波形中途瞬断产生爆音。 */
+const SUSPEND_FADE_OUT_SEC = 0.14;
+const SUSPEND_FADE_IN_SEC = 0.20;
+/** 慢时换弹等 worldPlaySpeed 变化的总线淡变时长（秒），避免换弹完成瞬间音高/相位硬跳。 */
+const WORLD_SPEED_FADE_SEC = 0.12;
+/** 单次 BGM 起播失败后的重试间隔（秒）与最大重试次数。 */
+const BGM_RETRY_DELAY_SEC = 0.6;
+const BGM_MAX_RETRY = 3;
+/** 音频健康自检：连续多少帧「BGM 槽该响却不响」后强制恢复并写诊断日志。 */
+const AUDIO_HEALTH_FRAMES = 90;
+/** 运行时诊断日志（写在存档可写目录，Windows 便携包即 saves/ 下）。 */
+const AUDIO_DIAG_FILE = "audio-diag.log";
+const AUDIO_DIAG_MAX_LINES = 120;
 /** 空村铁盆段内 X（与 village_undertable.ts VILLAGE_BASIN_OFFSET_X = 548 保持单一真源对齐） */
 const VILLAGE_BASIN_OFFSET_X = 548;
 const VILLAGE_BASIN_HIT_RADIUS = 24;
@@ -337,6 +364,17 @@ export class AudioDirector {
     private paused = false;
     private appSuspended = false;
     private worldPlaySpeed = 1;
+
+    // 挂起淡出/淡入状态：软挂起先淡掉总线，再 freeze SoLoud，杜绝硬切爆音与「恢复即满音量回冲」
+    private suspendGain = 1;
+    private suspendTarget = 1;
+    private suspendPausePending = false;
+    // 旧 BGM 声源回收队列 + 音频健康自检/诊断日志
+    private retiringBgm: RetiringBgm[] = [];
+    private healthStallFrames = 0;
+    private diagLines: string[] = [];
+    private diagDirty = false;
+    private lastDiagFlushSec = -99;
 
     constructor() {
         this.buses = {
@@ -623,7 +661,8 @@ export class AudioDirector {
 
     /** 调整世界音轨播放速率（换弹慢时同步启用 BGM 低通压暗，保留 voice 与 uiBus 1.0x 清晰） */
     setWorldPlaySpeed(speed: number): void {
-        const next = Math.max(0.25, Math.min(2.0, speed));
+        // NaN/无穷防御：一旦 NaN 写进 SoLoud 声部/总线速度就再也回不来，会永久毁掉该总线的发声
+        const next = speed === speed ? Math.max(0.25, Math.min(2.0, speed)) : 1.0;
         const wantMuffle = next < 0.85;
         if (wantMuffle !== this.bgmMuffled) {
             this.bgmMuffled = wantMuffle;
@@ -633,13 +672,24 @@ export class AudioDirector {
             return;
         }
         this.worldPlaySpeed = next;
-        // 严格只调 4 条世界物理音轨，绝不触碰 uiBus 与 voice
+        // 严格只调 4 条世界物理音轨，绝不触碰 uiBus 与 voice。
+        // 用引擎侧 fadePlaySpeed 淡变而非硬写 playSpeed：慢时换弹收盘的瞬间（0.25x -> 1x）
+        // 硬跳会让循环底噪/脚步的采样相位瞬移，正是「换弹完成一瞬间」的「咚」。
         const worldTracks: AudioTrack[] = ["wind", "water", "ambience", "sfx"];
         let i = 0;
         for (i = 0; i < worldTracks.length; i++) {
             const bus = this.buses[worldTracks[i]];
-            if (bus !== undefined) {
-                bus.playSpeed = next;
+            if (bus === undefined) {
+                continue;
+            }
+            try {
+                if (typeof bus.fadePlaySpeed === "function") {
+                    bus.fadePlaySpeed(WORLD_SPEED_FADE_SEC, next);
+                } else {
+                    bus.playSpeed = next;
+                }
+            } catch {
+                // 精简/模拟环境没有 fader 时静默忽略
             }
         }
     }
@@ -726,14 +776,14 @@ export class AudioDirector {
                 pauseScale = 0.28;
             }
         }
-        return clamp01(this.trackVolumes[track] * this.userMasterVol * userCat * pauseScale);
+        return clamp01(this.trackVolumes[track] * this.userMasterVol * userCat * pauseScale * this.suspendGain);
     }
 
     private effectiveUiGain(): number {
         if (this.isAllMuted() || this.trackMuted.sfx) {
             return 0;
         }
-        return clamp01(this.userMasterVol * this.userSfxVol);
+        return clamp01(this.userMasterVol * this.userSfxVol * this.suspendGain);
     }
 
     private effectiveBgmGain(): number {
@@ -746,7 +796,8 @@ export class AudioDirector {
             * this.bgmPauseGain
             * this.bgmMenuSubGain
             * this.userMasterVol
-            * this.userBgmVol,
+            * this.userBgmVol
+            * this.suspendGain,
         );
     }
 
@@ -944,6 +995,184 @@ export class AudioDirector {
         }
     }
 
+    /**
+     * 让旧 BGM 声源交给 SoLoud 自行淡出，稍后再从场景树回收。
+     * 旧实现用 disposeBgmSlot(..., 0) 在交叉淡化中途硬 stop，波形瞬断即爆音。
+     */
+    private retireBgmSlot(slot: BgmSlot | undefined, fadeSec: number): void {
+        if (slot === undefined) {
+            return;
+        }
+        const fade = Math.max(0.03, fadeSec);
+        if (slot.source !== undefined) {
+            try {
+                slot.source.stop(fade);
+            } catch {
+                // 忽略
+            }
+            this.retiringBgm.push({ source: slot.source, handler: undefined, removeAt: this.clockSec + fade + 0.15 });
+            slot.source = undefined;
+        }
+        if (slot.handler !== undefined) {
+            this.retiringBgm.push({ source: undefined, handler: slot.handler, removeAt: this.clockSec + fade + 0.15 });
+            slot.handler = undefined;
+        }
+    }
+
+    private sweepRetiringBgm(): void {
+        if (this.retiringBgm.length === 0) {
+            return;
+        }
+        let w = 0;
+        for (let i = 0; i < this.retiringBgm.length; i++) {
+            const r = this.retiringBgm[i];
+            if (this.clockSec < r.removeAt) {
+                this.retiringBgm[w] = r;
+                w += 1;
+                continue;
+            }
+            if (r.source !== undefined) {
+                try {
+                    r.source.removeFromParent(true);
+                } catch {
+                    // 忽略
+                }
+            }
+            if (r.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
+                try {
+                    Audio.stop(r.handler);
+                } catch {
+                    // 忽略
+                }
+            }
+        }
+        this.retiringBgm.length = w;
+    }
+
+    /**
+     * BGM 起播失败自愈：一次 load/voice 失败不应让该曲永久静音。
+     * 间隔 BGM_RETRY_DELAY_SEC 重试，最多 BGM_MAX_RETRY 次，并留下诊断日志。
+     */
+    private retryStalledBgm(): void {
+        const slot = this.bgmCurrent;
+        if (slot === undefined || slot.source !== undefined || slot.handler !== undefined) {
+            return;
+        }
+        if (slot.retryAt < 0 || this.clockSec < slot.retryAt) {
+            return;
+        }
+        if (slot.retryCount >= BGM_MAX_RETRY) {
+            slot.retryAt = -1;
+            return;
+        }
+        slot.retryCount += 1;
+        slot.retryAt = this.clockSec + BGM_RETRY_DELAY_SEC;
+        const ok = this.startBgmSlotSource(slot);
+        this.diagLog("warn", "bgm retry " + slot.retryCount + "/" + BGM_MAX_RETRY + " " + slot.id + " ok=" + ok);
+    }
+
+    /**
+     * 每帧音频健康自检（由前端在非暂停/非挂起帧调用）：
+     * 循环 BGM 槽存在、淡入已结束，却既无 source 又在播放 → 连续 AUDIO_HEALTH_FRAMES 帧后强制重启并记日志。
+     */
+    noteFrameHealth(paused: boolean): void {
+        if (paused || this.appSuspended || this.suspendGain <= 0.001) {
+            this.healthStallFrames = 0;
+            return;
+        }
+        const slot = this.bgmCurrent;
+        if (slot === undefined || !slot.looping) {
+            // 非循环曲（片头 splash）自然播完属于正常结束，不做自愈
+            this.healthStallFrames = 0;
+            return;
+        }
+        const dead = slot.source === undefined && slot.handler === undefined;
+        const silent = slot.source !== undefined && !slot.source.playing;
+        const lowFade = this.bgmFadeDuration <= 0.01 && slot.currentFade < 0.05;
+        if (!dead && !silent && !lowFade) {
+            this.healthStallFrames = 0;
+            return;
+        }
+        this.healthStallFrames += 1;
+        if (this.healthStallFrames < AUDIO_HEALTH_FRAMES) {
+            return;
+        }
+        this.healthStallFrames = 0;
+        this.diagLog(
+            "warn",
+            "bgm stalled: id=" + slot.id + " dead=" + dead + " silent=" + silent
+            + " fade=" + slot.currentFade.toFixed(3) + " paused=" + this.paused + " suspended=" + this.appSuspended,
+        );
+        this.recoverBgm();
+    }
+
+    /** 强制重启当前 BGM 声源（健康自检的恢复动作）。 */
+    recoverBgm(): boolean {
+        const slot = this.bgmCurrent;
+        if (slot === undefined) {
+            return false;
+        }
+        if (slot.source !== undefined) {
+            try {
+                slot.source.stop(0.05);
+            } catch {
+                // 忽略
+            }
+            slot.source.removeFromParent(true);
+            slot.source = undefined;
+        }
+        slot.handler = undefined;
+        slot.retryAt = -1;
+        slot.retryCount = 0;
+        if (slot.currentFade < 0.05) {
+            // 自检只在淡化已结束的帧触发，此时正常音量应是 1.0；不能把槽位留在 5% 的死音量上
+            slot.currentFade = 1.0;
+            slot.fadeFrom = 1.0;
+        }
+        const ok = this.startBgmSlotSource(slot);
+        this.applyBgmSlotGain(slot);
+        this.diagLog("warn", "bgm recovered: id=" + slot.id + " ok=" + ok);
+        return ok;
+    }
+
+    /** 追加一行运行时音频诊断日志（限长滚动，写入存档可写目录，异常一律静默）。 */
+    diagLog(tag: string, message: string): void {
+        const line = "[t=" + this.clockSec.toFixed(2) + "][" + tag + "] " + message;
+        this.diagLines.push(line);
+        this.diagDirty = true;
+        if (this.diagLines.length > AUDIO_DIAG_MAX_LINES) {
+            this.diagLines.shift();
+        }
+    }
+
+    /** 记录焦点/挂起/恢复等关键事件（用于复现「进双人线换弹完成后没声音」类问题）。 */
+    diagEvent(message: string): void {
+        this.diagLog("app", message + " paused=" + this.paused + " suspended=" + this.appSuspended
+            + " bgm=" + (this.bgmCurrent !== undefined ? this.bgmCurrent.id : "-")
+            + " fade=" + (this.bgmCurrent !== undefined ? this.bgmCurrent.currentFade.toFixed(3) : "-")
+            + " speed=" + this.worldPlaySpeed.toFixed(2));
+    }
+
+    /** 把诊断日志落盘；失败静默，绝不影响游戏。 */
+    flushDiag(): void {
+        if (this.diagLines.length === 0 || !this.diagDirty) {
+            return;
+        }
+        this.diagDirty = false;
+        this.lastDiagFlushSec = this.clockSec;
+        try {
+            Content.save(AUDIO_DIAG_FILE, this.diagLines.join("\n") + "\n");
+        } catch {
+            // 只读或测试环境忽略
+        }
+    }
+
+    private maybeFlushDiag(): void {
+        if (this.diagDirty && this.clockSec - this.lastDiagFlushSec >= 2.0) {
+            this.flushDiag();
+        }
+    }
+
     private disposeBgmLayer(layer: BgmLayerSlot | undefined): void {
         if (layer === undefined) {
             return;
@@ -980,35 +1209,51 @@ export class AudioDirector {
                 this.bgmCurrent.baseVolume = vol;
                 this.applyBgmSlotGain(this.bgmCurrent);
             }
+            // 同曲请求可让「起播失败待重试」的槽位立刻进入重试队列
+            if (this.bgmCurrent.source === undefined && this.bgmCurrent.handler === undefined
+                && this.bgmCurrent.retryAt < 0 && this.bgmCurrent.retryCount < BGM_MAX_RETRY) {
+                this.bgmCurrent.retryAt = this.clockSec + 0.05;
+            }
             return false;
         }
 
-        // 将前曲转入淡出槽
+        // 上一段正在淡出的旧曲绝不硬 stop：交给 SoLoud 淡出后回收，避免中途切曲爆音
         if (this.bgmFading !== undefined) {
-            this.disposeBgmSlot(this.bgmFading, 0);
+            this.retireBgmSlot(this.bgmFading, 0.25);
             this.bgmFading = undefined;
         }
         if (this.bgmCurrent !== undefined) {
             if (fadeIn > 0.05) {
-                this.bgmFading = this.bgmCurrent;
+                const outgoing = this.bgmCurrent;
+                outgoing.fadeFrom = Math.max(0.001, outgoing.currentFade);
+                this.bgmFading = outgoing;
             } else {
-                this.disposeBgmSlot(this.bgmCurrent, opts?.fadeOut ?? 0);
+                this.retireBgmSlot(this.bgmCurrent, Math.max(0.05, opts?.fadeOut ?? 0.25));
             }
             this.bgmCurrent = undefined;
         }
 
+        const startFade = fadeIn > 0.05 ? 0.001 : 1.0;
         const nextSlot: BgmSlot = {
             id,
             path,
             baseVolume: vol,
-            currentFade: fadeIn > 0.05 ? 0.001 : 1.0,
+            currentFade: startFade,
             lastAppliedVol: -1,
             looping,
             loopPoint,
             source: undefined,
             handler: undefined,
+            fadeFrom: startFade,
+            retryAt: -1,
+            retryCount: 0,
         };
         const playedBackend = this.startBgmSlotSource(nextSlot);
+        if (!playedBackend) {
+            // 一次起播失败不能让该曲永久静音：交给 update -> retryStalledBgm 间隔重试
+            nextSlot.retryAt = this.clockSec + BGM_RETRY_DELAY_SEC;
+            this.diagLog("warn", "bgm start failed, retry queued: " + id);
+        }
         this.bgmCurrent = nextSlot;
         this.bgmFadeDuration = fadeIn;
         this.bgmFadeTimer = 0;
@@ -1023,19 +1268,21 @@ export class AudioDirector {
     stopBgm(fadeSec: number = 1.0): void {
         this.stopBgmLayer(fadeSec);
         if (this.bgmFading !== undefined) {
-            this.disposeBgmSlot(this.bgmFading, 0);
+            this.retireBgmSlot(this.bgmFading, 0.2);
             this.bgmFading = undefined;
         }
         if (this.bgmCurrent === undefined) {
             return;
         }
         if (fadeSec > 0.05) {
-            this.bgmFading = this.bgmCurrent;
+            const outgoing = this.bgmCurrent;
+            outgoing.fadeFrom = Math.max(0.001, outgoing.currentFade);
+            this.bgmFading = outgoing;
             this.bgmCurrent = undefined;
             this.bgmFadeDuration = fadeSec;
             this.bgmFadeTimer = 0;
         } else {
-            this.disposeBgmSlot(this.bgmCurrent, 0);
+            this.retireBgmSlot(this.bgmCurrent, 0.2);
             this.bgmCurrent = undefined;
             this.bgmFadeDuration = 0;
             this.bgmFadeTimer = 0;
@@ -1151,23 +1398,30 @@ export class AudioDirector {
     update(dt: number): void {
         const safeDt = Math.min(0.1, Math.max(0, dt));
         this.clockSec += safeDt;
-        if (this.appSuspended) {
+        // 0. 挂起淡出/淡入必须先推进：完全挂起时其余状态机冻结（省 CPU，也避免后台切曲）
+        if (!this.advanceSuspendFade(safeDt)) {
             return;
         }
+        // 0b. 旧 BGM 声源回收 + 起播失败重试
+        this.sweepRetiringBgm();
+        this.retryStalledBgm();
 
         // 1. 等功率交叉淡化推进（即便在局内暂歇菜单也平滑完成，绝不卡死在半途）
         if (this.bgmFadeDuration > 0.01 && (this.bgmCurrent !== undefined || this.bgmFading !== undefined)) {
             this.bgmFadeTimer = Math.min(this.bgmFadeDuration, this.bgmFadeTimer + safeDt);
             const u = clamp01(this.bgmFadeTimer / this.bgmFadeDuration);
-            const inGain = Math.max(0.001, Math.sin(u * Math.PI * 0.5));
-            const outGain = Math.cos(u * Math.PI * 0.5);
             if (this.bgmCurrent !== undefined) {
-                this.bgmCurrent.currentFade = inGain;
-                this.applyBgmSlotGain(this.bgmCurrent);
+                const incoming = this.bgmCurrent;
+                const from = clamp01(incoming.fadeFrom);
+                incoming.currentFade = Math.max(0.001, from + (1 - from) * Math.sin(u * Math.PI * 0.5));
+                this.applyBgmSlotGain(incoming);
             }
             if (this.bgmFading !== undefined) {
-                this.bgmFading.currentFade = outGain;
-                this.applyBgmSlotGain(this.bgmFading);
+                const outgoing = this.bgmFading;
+                // 从「本次淡化开始时的真实音量」收敛到 0；旧实现用 cos 从 1.0 起跳，
+                // 会在交叉淡化中途切曲时把正在淡入的旧曲瞬间拉回满音量。
+                outgoing.currentFade = Math.max(0, clamp01(outgoing.fadeFrom) * Math.cos(u * Math.PI * 0.5));
+                this.applyBgmSlotGain(outgoing);
                 if (u >= 0.999) {
                     this.disposeBgmSlot(this.bgmFading, 0);
                     this.bgmFading = undefined;
@@ -1224,6 +1478,8 @@ export class AudioDirector {
         if (bgmDirty) {
             this.syncBgmBusGain();
         }
+
+        this.maybeFlushDiag();
     }
 
     /**
@@ -1758,21 +2014,74 @@ export class AudioDirector {
     }
 
     /**
-     * 应用切后台 / 窗口失焦系统级挂起：
-     * - 真正冻结全引擎音频播放与混音位置，切回前台无缝恢复。
+     * 应用切后台 / 窗口失焦系统级软挂起（防爆音版）：
+     * - 挂起：先把 7 条总线在 SUSPEND_FADE_OUT_SEC 内淡到 0，淡完才真正 freeze SoLoud 声部；
+     *   （直接在播放中途 setPauseAllCurrent(true) 会把波形瞬断成 0，正是焦点切换「咚」的来源）
+     * - 恢复：先 unfreeze（此刻总线增益仍为 0，不会爆），先把暂停 duck 目标落定，再淡入；
+     * - 幂等：重复调用不改变状态；任何异常路径都不会把引擎留在「已挂起」状态。
      */
     setAppSuspended(suspended: boolean): void {
         if (this.appSuspended === suspended) {
             return;
         }
         this.appSuspended = suspended;
-        if (typeof Audio !== "undefined" && typeof Audio.setPauseAllCurrent === "function") {
-            try {
-                Audio.setPauseAllCurrent(suspended);
-            } catch {
-                // 无声设备模式下静默忽略
-            }
+        this.suspendTarget = suspended ? 0 : 1;
+        if (suspended) {
+            // 先走淡出；淡到 0 后再 freeze（见 update -> advanceSuspendFade）
+            this.suspendPausePending = true;
+            this.diagEvent("suspend");
+            // 切后台后主循环可能停摆：挂起事件必须立刻落盘，供下一次复现定位
+            this.flushDiag();
+            return;
         }
+        this.suspendPausePending = false;
+        // 1) 解冻声部：此时 suspendGain≈0，总线全静音，解冻不会产生任何台阶
+        this.setSoLoudPaused(false);
+        // 2) 先把暂停态目标音量直接落定（否则恢复瞬间音乐会以 100% 音量冲出再被压暗）
+        this.bgmPauseGain = this.paused ? 0.42 : 1.0;
+        this.syncAllBusGains();
+        this.diagEvent("resume");
+    }
+
+    /** 当前挂起淡出增益（0..1，验收钩子用） */
+    getSuspendGain(): number {
+        return this.suspendGain;
+    }
+
+    private setSoLoudPaused(paused: boolean): void {
+        if (typeof Audio === "undefined" || typeof Audio.setPauseAllCurrent !== "function") {
+            return;
+        }
+        try {
+            Audio.setPauseAllCurrent(paused);
+        } catch {
+            // 无声设备模式下静默忽略
+        }
+    }
+
+    /**
+     * 推进挂起淡出/淡入；即使处于挂起态也必须每帧推进，否则总线永远淡不出去/回不来。
+     * @returns 是否应继续执行其余音频状态机（完全挂起时返回 false）
+     */
+    private advanceSuspendFade(safeDt: number): boolean {
+        if (this.suspendGain !== this.suspendTarget) {
+            const fadingOut = this.suspendTarget < this.suspendGain;
+            const dur = fadingOut ? SUSPEND_FADE_OUT_SEC : SUSPEND_FADE_IN_SEC;
+            const step = safeDt / Math.max(0.02, dur);
+            this.suspendGain = clamp01(this.suspendGain + (fadingOut ? -step : step));
+            if (fadingOut && this.suspendGain <= 0.0001) {
+                this.suspendGain = 0;
+                if (this.suspendPausePending) {
+                    this.suspendPausePending = false;
+                    // 输出此刻已衰减为 0，再冻结声部就不会有可闻台阶
+                    this.setSoLoudPaused(true);
+                }
+            } else if (!fadingOut && this.suspendGain >= 0.9999) {
+                this.suspendGain = 1;
+            }
+            this.syncAllBusGains();
+        }
+        return !(this.appSuspended && this.suspendGain <= 0.0001 && !this.suspendPausePending);
     }
 
     /**
