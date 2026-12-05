@@ -630,16 +630,20 @@ if expectedTarget == "android" then
 		end
 	end
 
-	-- KTR 3:2 (1620x1080) / 4:3 (1280x960)：默认标准 16:9 必须上下留边，触控按钮不得越出屏幕
+	-- KTR 3:2 (1620x1080) / 4:3 (1280x960)：安卓默认铺满全屏，触控按钮不得越出屏幕；
+	-- 玩家在设置里切回「标准 16:9」时必须重新出现上下留边。
 	local platformModKtr = require("Script.watch.platform")
 	mockViewW, mockViewH, mockDpr = 1620, 1080, 2.4
 	mockInsets = { left = 0, right = 0, top = 0, bottom = 0 }
 	stepFrames(3)
 	local vpKtr32 = feHook.getViewport()
 	assert(vpKtr32.isPortrait == false, "FAIL boot smoke: 1620x1080 should be landscape")
-	assert(vpKtr32.stageW == 1620 and vpKtr32.stageH == 911,
-		string.format("FAIL boot smoke: 1620x1080 standard16x9 should letterbox 1620x911, got %dx%d", vpKtr32.stageW, vpKtr32.stageH))
-	assert(vpKtr32.stageY > 0, "FAIL boot smoke: 1620x1080 letterbox top matte missing")
+	assert(vpKtr32.stageW == 1620 and vpKtr32.stageH == 1080 and vpKtr32.stageY == 0,
+		string.format("FAIL boot smoke: 1620x1080 fill should span full screen (got %dx%d@%d)", vpKtr32.stageW, vpKtr32.stageH, vpKtr32.stageY))
+	local vpKtr32Std = platformModKtr.computeStageViewport(1620, 1080, "standard16x9")
+	assert(vpKtr32Std.stageW == 1620 and vpKtr32Std.stageH == 911 and vpKtr32Std.stageY > 0,
+		string.format("FAIL boot smoke: 1620x1080 standard16x9 should letterbox 1620x911 (got %dx%d@%d)",
+			vpKtr32Std.stageW, vpKtr32Std.stageH, vpKtr32Std.stageY))
 	local ctxKtr32 = ctrl.lastContext
 	assert(ctxKtr32 ~= nil, "FAIL boot smoke: missing 3:2 touch context")
 	local ktrOvW = vpKtr32.fullW / ctxKtr32.overlayScale
@@ -652,8 +656,12 @@ if expectedTarget == "android" then
 	mockViewW, mockViewH, mockDpr = 1280, 960, 2.0
 	stepFrames(3)
 	local vpKtr43 = feHook.getViewport()
-	assert(vpKtr43.stageW == 1280 and vpKtr43.stageH == 720 and vpKtr43.stageY == 120,
-		string.format("FAIL boot smoke: 1280x960 standard16x9 should letterbox 1280x720@y120, got %dx%d@%d", vpKtr43.stageW, vpKtr43.stageH, vpKtr43.stageY))
+	assert(vpKtr43.stageW == 1280 and vpKtr43.stageH == 960 and vpKtr43.stageY == 0,
+		string.format("FAIL boot smoke: 1280x960 fill should span full screen (got %dx%d@%d)", vpKtr43.stageW, vpKtr43.stageH, vpKtr43.stageY))
+	local vpKtr43Std = platformModKtr.computeStageViewport(1280, 960, "standard16x9")
+	assert(vpKtr43Std.stageW == 1280 and vpKtr43Std.stageH == 720 and vpKtr43Std.stageY == 120,
+		string.format("FAIL boot smoke: 1280x960 standard16x9 should letterbox 1280x720@y120, got %dx%d@%d",
+			vpKtr43Std.stageW, vpKtr43Std.stageH, vpKtr43Std.stageY))
 	local fill43 = platformModKtr.computeStageViewport(1280, 960, "fill")
 	assert(fill43.stageW == 1280 and fill43.stageH == 960, "FAIL boot smoke: 4:3 fill should span full screen")
 
