@@ -109,21 +109,17 @@ function isReleaseBuild(): boolean {
  */
 function applyWindowFocusState(focused: boolean, eventLabel: string): void {
     windowFocused = focused;
-    if (fe === undefined) {
-        if (!focused) {
-            syncPowerMode();
+    if (fe !== undefined) {
+        if (focused) {
+            // 恢复顺序由 AudioDirector 保证：先 unfreeze（总线仍为 0）→ 落暂停目标 → 淡入
+            fe.audio.setAppSuspended(false);
+            const pausedNow = play !== undefined && play.paused && fe.screen === "play";
+            fe.audio.setPaused(pausedNow);
+            fe.audio.diagEvent("focusGained(" + eventLabel + ")");
+        } else {
+            fe.audio.diagEvent("focusLost(" + eventLabel + ")");
+            fe.audio.setAppSuspended(true);
         }
-        return;
-    }
-    if (focused) {
-        // 恢复顺序由 AudioDirector 保证：先 unfreeze（总线仍为 0）→ 落暂停目标 → 淡入
-        fe.audio.setAppSuspended(false);
-        const pausedNow = play !== undefined && play.paused && fe.screen === "play";
-        fe.audio.setPaused(pausedNow);
-        fe.audio.diagEvent("focusGained(" + eventLabel + ")");
-    } else {
-        fe.audio.diagEvent("focusLost(" + eventLabel + ")");
-        fe.audio.setAppSuspended(true);
     }
     syncPowerMode();
 }
