@@ -9,6 +9,7 @@
 
 用法（在仓库根目录）：
     python3 tools/build-font-subset.py [--dry-run]
+    # 原始字库放在 art-source/font-src/，输出覆盖 assets/font/*.ttf
 
 依赖：fonttools。子集化后的 TTF 直接提交，CI 不依赖该依赖；audit-assets.py 会继续
 校验“所有界面文案字都在字库里”，新增文案忘记重跑本脚本时会直接报缺字。
@@ -24,6 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FONT_DIR = ROOT / "assets" / "font"
+# 上游原始 OFL 字库保存在 art-source/font-src（不随包分发），保证子集化可重复执行；
+# 若原始字库缺失则回退到 assets/font（仅适用于首次子集化）。
+FONT_SOURCE_DIR = ROOT / "art-source" / "font-src"
 FONTS = ["lxgw-neo-zhisong.ttf", "longcang-brush.ttf"]
 STRING_LIT_RE = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"|\'([^\'\\]*(?:\\.[^\'\\]*)*)\'|`([^`\\]*(?:\\.[^`\\]*)*)`')
 
@@ -49,7 +53,7 @@ def collect_charset() -> str:
     return "".join(sorted(chars))
 
 
-def subset_font(source: Path, text: str, dry_run: bool) -> tuple[int, int, int]:
+def subset_font(source: Path, text: str, dry_run: bool, target: Path | None = None) -> tuple[int, int, int]:
     from fontTools import subset
 
     options = subset.Options()
@@ -66,10 +70,10 @@ def subset_font(source: Path, text: str, dry_run: bool) -> tuple[int, int, int]:
     buffer = io.BytesIO()
     font.save(buffer)
     data = buffer.getvalue()
-    old = source.stat().st_size
+    old = target.stat().st_size if target is not None and target.exists() else source.stat().st_size
     glyph_count = len(font.getBestCmap() or {})
-    if not dry_run and len(data) < old:
-        source.write_bytes(data)
+    if not dry_run:
+        (target or source).write_bytes(data)
     return old, len(data), glyph_count
 
 
@@ -82,10 +86,13 @@ def main() -> int:
     cjk = sum(1 for ch in text if 0x4E00 <= ord(ch) <= 0x9FFF)
     print(f"运行期字符集：{len(text)} 个字符（CJK {cjk}）")
     for name in FONTS:
-        source = FONT_DIR / name
+        source = FONT_SOURCE_DIR / name
+        if not source.is_file():
+            source = FONT_DIR / name
+            print(f"  提示：art-source/font-src 缺少 {name}，回退使用 assets/font 现字库")
         if not source.is_file():
             raise SystemExit(f"缺少字体: {source}")
-        old, new, glyphs = subset_font(source, text, args.dry_run)
+        old, new, glyphs = subset_font(source, text, args.dry_run, FONT_DIR / name)
         print(
             f"  {name}: {old / 1024:.0f} KB -> {new / 1024:.0f} KB"
             f"（{glyphs} 字形，-{100 * (1 - new / old):.1f}%）"
