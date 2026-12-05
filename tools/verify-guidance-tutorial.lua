@@ -414,5 +414,226 @@ do
 	root:cleanup()
 end
 
+-- ============================================================================
+-- 6. 目标光环「进圈即刷新」、隐蔽区坐标与纵深容差一致性回归校验
+-- ============================================================================
+print("== 6. 目标光环「进圈即刷新」与纵深容差一致性校验 ==")
+do
+	local inp = new(Input)
+	local depthMod = require("Script.watch.depth")
+	local REACH_DEPTH = depthMod.INTERACT_DEPTH_REACH
+
+	-- 6.1 小满 3D 城外：out_arch 进圈即切 out_exit；out_cart_dock 光环位于拉车落位点 472 且到圈心即落窝刷新
+	local rOut = runmod.createRun(20261204, "official")
+	rOut.story.route = "child"
+	rOut.story.settled = true
+	local pOut = new(playmod.Play, rooms.OUTSIDE_ROOM, nil, rOut)
+	pOut.player.x = pOut.cartAxle + pOut.room.cart.handleOffset
+	pOut.player.y = pOut.room.cart.baseY
+	pOut.gripping = true
+	local gDock = guideMod.resolveObjectiveGuide(pOut, true)
+	local dockWp = gDock.waypoints[1]
+	local expectedStopX = pOut.room.cart.endX + pOut.room.cart.handleOffset
+	-- 模拟持续按住 E+D 拉车至光环中心
+	inp.interact.held = true
+	inp.moveX = 1
+	for _ = 1, 180 do
+		pOut:update(DT, inp)
+		if pOut.cartDocked then break end
+	end
+	inp.interact.held = false
+	inp.moveX = 0
+	local gAfterDock = guideMod.resolveObjectiveGuide(pOut, true)
+	check("6.1 城外 out_cart_dock 光环对齐角色拉车落位点（472）且到圈心即落窝切下楼",
+		dockWp ~= nil and dockWp.id == "out_cart_dock"
+		and math.abs(dockWp.worldX - expectedStopX) < 0.5
+		and pOut.cartDocked == true
+		and math.abs(pOut.player.x - dockWp.worldX) <= (dockWp.groundRingRadius or 20)
+		and gAfterDock.waypoints[1] ~= nil and gAfterDock.waypoints[1].id == "out_stair_down",
+		string.format("wpX=%.1f stopX=%.1f px=%.1f docked=%s next=%s",
+			dockWp and dockWp.worldX or -1, expectedStopX, pOut.player.x,
+			tostring(pOut.cartDocked), gAfterDock.waypoints[1] and gAfterDock.waypoints[1].id or "nil"))
+
+	-- 下楼到末级台阶即刷出 out_arch，蹲伏进圈（未出拱）立即刷出 out_exit
+	pOut.player.x = pOut.ox + 60
+	pOut.player.y = 18
+	local gBottom = guideMod.resolveObjectiveGuide(pOut, true)
+	local archWp = gBottom.waypoints[1]
+	pOut.player.x = archWp.worldX
+	pOut.player.y = 0
+	pOut.player.crouch = true
+	local gInArch = guideMod.resolveObjectiveGuide(pOut, true)
+	check("6.2 城外下阶到底刷出 out_arch，蹲进光环中心即刻刷新为 out_exit（无需走出圈外）",
+		archWp ~= nil and archWp.id == "out_arch"
+		and gInArch.waypoints[1] ~= nil and gInArch.waypoints[1].id == "out_exit",
+		string.format("before=%s inRing=%s",
+			archWp and archWp.id or "nil", gInArch.waypoints[1] and gInArch.waypoints[1].id or "nil"))
+
+	-- 6.3 北塔森林：for_burrow 蹲进光环即切 for_creek；for_hide 指向真实草丛且蹲伏可脱战
+	local rFor = runmod.createRun(20261204, "official")
+	rFor.story.route = "child"
+	rFor.story.settled = true
+	local pFor = new(playmod.Play, rooms.FOREST_ROOM, nil, rFor)
+	local gBeforeBurrow = guideMod.resolveObjectiveGuide(pFor, true)
+	local burrowWp = gBeforeBurrow.waypoints[1]
+	pFor.player.x = burrowWp.worldX
+	pFor.player.y = 0
+	pFor.player.depth = burrowWp.depth
+	pFor.player.crouch = true
+	local gInBurrow = guideMod.resolveObjectiveGuide(pFor, true)
+	check("6.3 北塔森林 for_burrow 蹲进光环中心立即刷新为 for_creek（无需走出 x=380）",
+		burrowWp ~= nil and burrowWp.id == "for_burrow"
+		and gInBurrow.waypoints[1] ~= nil and gInBurrow.waypoints[1].id == "for_creek",
+		string.format("before=%s inRing=%s",
+			burrowWp and burrowWp.id or "nil", gInBurrow.waypoints[1] and gInBurrow.waypoints[1].id or "nil"))
+
+	-- 追逐态下验证中段与后段 for_hide 均落在真实草丛隐蔽区并可甩开猎犬
+	pFor.player.x = pFor.ox + 720
+	pFor.player.depth = 0
+	pFor.dogState = "chase"
+	local gHideMid = guideMod.resolveObjectiveGuide(pFor, true)
+	local hideMid = gHideMid.waypoints[1]
+	pFor.player.x = pFor.ox + 1180
+	local gHideFar = guideMod.resolveObjectiveGuide(pFor, true)
+	local hideFar = gHideFar.waypoints[1]
+	-- 蹲在中段隐蔽圈圆心，连续更新 90 拍应成功脱战（不再 chase）
+	pFor.player.x = hideMid.worldX
+	pFor.player.y = 0
+	pFor.player.depth = hideMid.depth
+	pFor.dogX = hideMid.worldX - 160
+	pFor.dogState = "chase"
+	pFor.dogT = 0
+	inp.crouch.held = true
+	for _ = 1, 90 do
+		pFor:update(DT, inp)
+	end
+	inp.crouch.held = false
+	check("6.4 北塔森林 for_hide 指向真实草丛（745/1195）且圈内蹲伏可真实脱战",
+		hideMid ~= nil and hideMid.id == "for_hide" and hideMid.worldX >= 700 and hideMid.worldX <= 790
+		and hideFar ~= nil and hideFar.id == "for_hide" and hideFar.worldX >= 1150 and hideFar.worldX <= 1240
+		and pFor.dogState ~= "chase" and pFor.caughtT == 0,
+		string.format("midX=%.1f farX=%.1f dogState=%s",
+			hideMid and hideMid.worldX or -1, hideFar and hideFar.worldX or -1, tostring(pFor.dogState)))
+
+	-- 6.5 双人线城外巷路：gp_carry 光环左沿对齐 carryX 且 groundY=48，踩进光环即背起小满切 gp_exit
+	local rGp = runmod.createRun(20261204, "official")
+	rGp.story.route = "soldier"
+	rGp.story.settled = true
+	local pGp = new(playmod.Play, rooms.GATE_PATH_ROOM, nil, rGp)
+	local gGpBefore = guideMod.resolveObjectiveGuide(pGp, true)
+	local gpWp = gGpBefore.waypoints[1]
+	pGp.player.x = gpWp.worldX - gpWp.groundRingRadius + 1
+	pGp.player.y = gpWp.groundY
+	pGp.player.onGround = true
+	pGp:update(DT, inp)
+	local gGpAfter = guideMod.resolveObjectiveGuide(pGp, true)
+	check("6.5 城外巷路 gp_carry 光环贴齐石阶平台且踩进左沿即背起小满并切 gp_exit",
+		gpWp ~= nil and gpWp.id == "gp_carry" and gpWp.groundY == 48
+		and pGp.carryOn == true
+		and gGpAfter.waypoints[1] ~= nil and gGpAfter.waypoints[1].id == "gp_exit",
+		string.format("wpX=%.1f r=%s gy=%s carry=%s next=%s",
+			gpWp and gpWp.worldX or -1, tostring(gpWp and gpWp.groundRingRadius),
+			tostring(gpWp and gpWp.groundY), tostring(pGp.carryOn),
+			gGpAfter.waypoints[1] and gGpAfter.waypoints[1].id or "nil"))
+
+	-- 6.6 序章逃柜：光环圆心落在可达触发点 132 且到达圆心即刻入柜；旧井锚点对齐 430
+	local rPro = runmod.createRun(20261204, "official")
+	rPro.archive.childCleared = true
+	rPro.archive.soldierCleared = true
+	local pPro = new(playmod.Play, rooms.PROLOGUE_ROOM, nil, rPro)
+	pPro.phase = "prologue-escape"
+	pPro.childMode = true
+	local gCab = guideMod.resolveObjectiveGuide(pPro, true)
+	local cabWp = gCab.waypoints[1]
+	pPro.player.x = cabWp.worldX
+	pPro:update(DT, inp)
+	local phaseAfterCab = pPro.phase
+	pPro.phase = "prologue-wait"
+	pPro.childMode = false
+	local gWait = guideMod.resolveObjectiveGuide(pPro, true)
+	local wellWp = nil
+	for _, w in ipairs(gWait.waypoints) do
+		if w.id == "prologue_well" then wellWp = w end
+	end
+	check("6.6 序章倒柜光环圆心对齐 132 且进圆心即入柜；旧井对齐 430 且纵深容差<=18",
+		cabWp ~= nil and cabWp.worldX == pPro.ox + playmod.PROLOGUE_CABINET_X
+		and phaseAfterCab == "prologue-hide"
+		and wellWp ~= nil and wellWp.worldX == pPro.ox + 430
+		and (wellWp.depthAlignTolerance or 99) <= REACH_DEPTH,
+		string.format("cabX=%.1f phase=%s wellX=%s wellTol=%s",
+			cabWp and cabWp.worldX or -1, tostring(phaseAfterCab),
+			tostring(wellWp and wellWp.worldX), tostring(wellWp and wellWp.depthAlignTolerance)))
+
+	-- 6.7 演练关各目标光环「进圈即刷新」+ 掩体零纵深死区
+	local tutRun2 = runmod.createRun(20261204, "tutorial")
+	local pTut = new(playmod.Play, tutmod.TUTORIAL_ROOM, nil, tutRun2)
+	local tDir = pTut.tutorialDirector
+	local s1Wp = pTut.tutorialGuide.waypoints[1]
+	-- 第 1 节：踩进光环左沿内侧 + 纵深刚好 32-18=14 即推进
+	pTut.player.x = s1Wp.worldX - s1Wp.groundRingRadius + 1
+	pTut.player.depth = s1Wp.depth - s1Wp.depthAlignTolerance
+	pTut:update(DT, inp)
+	local s1Ok = tDir.step == 2
+
+	-- 第 2 节：踩进石垒光环左沿内侧 + 纵深容差边界（18）按住 Shift 可成功贴靠掩体
+	local s2Wp = pTut.tutorialGuide.waypoints[1]
+	pTut.player.x = s2Wp.worldX - s2Wp.groundRingRadius + 1
+	pTut.player.depth = s2Wp.depthAlignTolerance
+	inp.cover.held = true
+	pTut:update(DT, inp)
+	local s2CoverOk = pTut.coverHug == true
+	inp.cover.held = false
+
+	-- 第 4 节：蹲进矮拱光环中心即刻刷新到瓶架拾瓶（无需走出 x=1286），踩进终点光环左沿即完成
+	tDir:enterStep(pTut, 4, true)
+	local s4ArchWp = pTut.tutorialGuide.waypoints[1]
+	pTut.player.x = s4ArchWp.worldX
+	pTut.player.y = 0
+	pTut.player.depth = 0
+	inp.crouch.held = true
+	pTut:update(DT, inp)
+	inp.crouch.held = false
+	local s4ArchOk = pTut.tutorialGuide.waypoints[1] ~= nil and pTut.tutorialGuide.waypoints[1].id == "tut_s4_bottle"
+
+	pTut.scavState = "walk"
+	pTut:update(DT, inp)
+	local s4ExitWp = pTut.tutorialGuide.waypoints[1]
+	pTut.player.x = s4ExitWp.worldX - s4ExitWp.groundRingRadius + 1
+	pTut:update(DT, inp)
+	local s4ExitOk = tDir.completed == true
+
+	check("6.7 演练关第1/2/4节目标光环全部进圈即触发且零掩体纵深死区",
+		s1Ok and s2CoverOk and s4ArchOk and s4ExitOk,
+		string.format("s1=%s s2Cover=%s s4Arch=%s s4Exit=%s",
+			tostring(s1Ok), tostring(s2CoverOk), tostring(s4ArchOk), tostring(s4ExitOk)))
+
+	-- 6.8 城门 / C1 / C2 纵深容差统一 <= INTERACT_DEPTH_REACH（18），且博物馆走廊到位明确提示 [E]
+	local rGate = runmod.createRun(20261204, "official")
+	local pGate = new(playmod.Play, rooms.GATE_ROOM, nil, rGate)
+	pGate.phase = "gate-idle"
+	local gwTol = guideMod.resolveObjectiveGuide(pGate, true).waypoints[1].depthAlignTolerance or 99
+	pGate.phase = "gate-hold"
+	local gbWp = nil
+	for _, w in ipairs(guideMod.resolveObjectiveGuide(pGate, true).waypoints) do
+		if w.id == "gate_barricade" then gbWp = w end
+	end
+	pGate.phase = "gate-send"
+	local gdTol = guideMod.resolveObjectiveGuide(pGate, true).waypoints[1].depthAlignTolerance or 99
+
+	local rMus = runmod.createRun(20261204, "official")
+	local pMus = new(playmod.Play, rooms.MUSEUM_ROOM, nil, rMus)
+	pMus.phase = "museum-hall"
+	pMus.player.x = pMus.ox + rooms.MUSEUM_ROOM.story.museum.hallX
+	local gMus = guideMod.resolveObjectiveGuide(pMus, true)
+	check("6.8 城门三态纵深容差均<=18 且博物馆走廊到点明确切为 [E] 交互引导",
+		gwTol <= REACH_DEPTH and gdTol <= REACH_DEPTH
+		and gbWp ~= nil and (gbWp.depthAlignTolerance or 0) > 0 and gbWp.depthAlignTolerance <= REACH_DEPTH
+		and gMus.waypoints[1] ~= nil and gMus.waypoints[1].category == "interact"
+		and gMus.headline:find("%[E%]") ~= nil,
+		string.format("gw=%s gb=%s gd=%s musCat=%s",
+			tostring(gwTol), tostring(gbWp and gbWp.depthAlignTolerance), tostring(gdTol),
+			tostring(gMus.waypoints[1] and gMus.waypoints[1].category)))
+end
+
 print(string.format("GUIDANCE & TUTORIAL VERIFY PASS %d / FAIL %d", pass, fail))
 assert(fail == 0, "guidance & tutorial verification failed")

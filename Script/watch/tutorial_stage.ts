@@ -13,12 +13,21 @@
  *   第 4 节（切换小满）：体验角色印章切换、蹲伏穿矮拱、拾瓶砸铁盆引开守卫并抵达终点。
  */
 
-import { LANE_DEPTH, LANE_ROAD } from "Script/watch/depth";
+import { INTERACT_DEPTH_REACH, LANE_DEPTH, LANE_ROAD } from "Script/watch/depth";
 import type { RoomSpec } from "Script/watch/rooms";
 import type { ObjectiveWaypoint, TutorialGuideSnapshot } from "Script/watch/fe/objective_guide";
 import type { Play } from "Script/watch/play";
 
 export const TUTORIAL_TOTAL_STEPS = 4;
+
+/** 演练关各目标光环与推进判定共享的单一坐标真源，确保角色进圈即触发刷新。 */
+const TUT_S1_GOAL_X = 340;
+const TUT_S1_GOAL_R = 34;
+const TUT_S2_COVER_X = 452;
+const TUT_S2_COVER_R = 20;
+const TUT_S4_ARCH_R = 32;
+const TUT_S4_EXIT_X = 1680;
+const TUT_S4_EXIT_R = 36;
 
 /** 精简 4 节演练关房间定义（不并入 ROOMS，避免影响 20 房索引与 17 章选章计数）。 */
 export const TUTORIAL_ROOM: RoomSpec = {
@@ -218,8 +227,9 @@ export class TutorialDirector {
         }
 
         if (this.step === 1) {
-            // 到达木栏后方远道目标圈（x >= 312 且 depth >= 16）即完成第 1 节
-            if (p.player.x >= 312 && p.player.depth >= 16) {
+            // 到达木栏后方远道目标圈内且纵深对齐即完成第 1 节（与光环左沿、depthAlignTolerance 同源）
+            if (p.player.x >= TUT_S1_GOAL_X - TUT_S1_GOAL_R
+                && Math.abs(p.player.depth - LANE_DEPTH.upper) <= INTERACT_DEPTH_REACH) {
                 this.enterStep(p, 2, false);
                 return;
             }
@@ -264,16 +274,18 @@ export class TutorialDirector {
                 return;
             }
         } else if (this.step === 4) {
-            if (!this.archPassed && p.player.x >= p.room.arch.x1 - 4) {
+            const archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5;
+            if (!this.archPassed
+                && (p.player.x >= p.room.arch.x1 - 4 || (p.player.crouch && p.player.x >= archCx - TUT_S4_ARCH_R))) {
                 this.archPassed = true;
-                p.flashSet("钻过矮拱！去瓶架按 [E] 拾瓶", 1.6);
+                p.flashSet("钻进矮拱！去瓶架按 [E] 拾瓶", 1.6);
             }
             if (!this.bottleDistracted
                 && (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall" || (p.bottleLandT > 0 && p.bottleLandSurface !== "soft"))) {
                 this.bottleDistracted = true;
                 p.flashSet("守卫已被声响引开！快穿过右侧终点门柱", 1.8);
             }
-            if (p.player.x >= 1656) {
+            if (p.player.x >= TUT_S4_EXIT_X - TUT_S4_EXIT_R) {
                 this.completed = true;
                 p.flashSet("初演成器！已掌握全部核心玩法", 2.4);
             }
@@ -313,13 +325,13 @@ export class TutorialDirector {
                 id: "tut_s1_goal",
                 label: "远道标点",
                 category: "move",
-                worldX: 340,
+                worldX: TUT_S1_GOAL_X,
                 worldY: 42,
                 depth: LANE_DEPTH.upper,
                 primary: true,
-                groundRingRadius: 34,
+                groundRingRadius: TUT_S1_GOAL_R,
                 groundY: 0,
-                depthAlignTolerance: 18,
+                depthAlignTolerance: INTERACT_DEPTH_REACH,
                 promptYieldRadius: 0,
             });
         } else if (this.step === 2) {
@@ -335,14 +347,14 @@ export class TutorialDirector {
                     id: "tut_s2_cover",
                     label: "石垒掩体",
                     category: "defend",
-                    worldX: 454,
+                    worldX: TUT_S2_COVER_X,
                     worldY: 50,
                     depth: 0,
                     primary: true,
                     urgent,
-                    groundRingRadius: 30,
+                    groundRingRadius: TUT_S2_COVER_R,
                     groundY: 0,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 60,
                 });
                 if (focus !== undefined) {
@@ -403,7 +415,7 @@ export class TutorialDirector {
                         worldY: 54,
                         depth: 0,
                         primary: true,
-                        depthAlignTolerance: 22,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH,
                         promptYieldRadius: 68,
                     });
                 }
@@ -422,7 +434,7 @@ export class TutorialDirector {
                     urgent: true,
                     groundRingRadius: 28,
                     groundY: 0,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 68,
                 });
             }
@@ -439,7 +451,7 @@ export class TutorialDirector {
                     worldY: 32,
                     depth: 0,
                     primary: true,
-                    groundRingRadius: 32,
+                    groundRingRadius: TUT_S4_ARCH_R,
                     groundY: 0,
                     depthAlignTolerance: 0,
                     promptYieldRadius: 64,
@@ -482,11 +494,11 @@ export class TutorialDirector {
                     id: "tut_s4_exit",
                     label: "演练终点",
                     category: "move",
-                    worldX: 1680,
+                    worldX: TUT_S4_EXIT_X,
                     worldY: 84,
                     depth: 0,
                     primary: true,
-                    groundRingRadius: 36,
+                    groundRingRadius: TUT_S4_EXIT_R,
                     groundY: 0,
                     depthAlignTolerance: 0,
                 });

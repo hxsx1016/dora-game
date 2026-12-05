@@ -7,8 +7,8 @@
  *   以及视野内/视野外空间追踪信标列表（支持 2D / 2.5D / 小满真 3D 纵深对齐提示与「约 N 步」距离估算）。
  */
 
-import { inReachDepth, LANE_DEPTH } from "Script/watch/depth";
-import { CULVERT } from "Script/watch/rooms";
+import { INTERACT_DEPTH_REACH, inReachDepth, LANE_DEPTH } from "Script/watch/depth";
+import { CULVERT, FOREST_BURROW } from "Script/watch/rooms";
 import type { Play } from "Script/watch/play";
 
 export type WaypointCategory = "move" | "interact" | "defend" | "combat" | "throw" | "companion";
@@ -142,7 +142,7 @@ function makeFrozenCompanionWaypoint(p: Play): ObjectiveWaypoint {
         urgent: true,
         groundRingRadius: 28,
         groundY: p.partner.y,
-        depthAlignTolerance: 24,
+        depthAlignTolerance: INTERACT_DEPTH_REACH,
         promptYieldRadius: 68,
     };
 }
@@ -248,10 +248,13 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             return { actorRole: role, cue: "", headline: resolveGranaryHeadline(p, false), urgent: false, waypoints: [] };
         }
         if (p.childMode && key === "outside" && p.checkpoint < p.room.arch.x1) {
-            const headline = !p.cartDocked
-                ? "红布车右边伸着车柄，前面是个空车窝。"
-                : (p.player.y > p.room.arch.y + 1 ? "车轮落进窝里，左边的石阶通向拱下。" : "拱下的铁栓收起来了，伏低身子就能过去。");
-            return { actorRole: role, cue: "", headline, urgent: false, waypoints: [] };
+            const inArch = p.cartDocked && p.player.y <= p.room.arch.y + 22 && p.player.x >= p.room.arch.x0 + 8;
+            if (!inArch) {
+                const headline = !p.cartDocked
+                    ? "红布车右边伸着车柄，前面是个空车窝。"
+                    : (p.player.y > p.room.arch.y + 22 ? "车轮落进窝里，左边的石阶通向拱下。" : "拱下的铁栓收起来了，伏低身子就能过去。");
+                return { actorRole: role, cue: "", headline, urgent: false, waypoints: [] };
+            }
         }
         if (p.childMode && key === "tower") {
             if (p.phase === "tower-wait") return { actorRole: role, cue: "", headline: "木门里透出灯光，照旧轻敲两下。", urgent: false, waypoints: [] };
@@ -286,12 +289,12 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     id: "prologue_cabinet",
                     label: "倒柜躲避",
                     category: "defend",
-                    worldX: cabX + 16,
+                    worldX: cabX,
                     worldY: 42,
                     depth: 0,
                     primary: true,
                     urgent: true,
-                    groundRingRadius: 34,
+                    groundRingRadius: 18,
                     groundY: 0,
                     depthAlignTolerance: 0,
                     promptYieldRadius: 40,
@@ -308,7 +311,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 worldY: p.partner.y + p.partner.h + 24,
                 depth: p.partner.depth,
                 primary: true,
-                depthAlignTolerance: 24,
+                depthAlignTolerance: INTERACT_DEPTH_REACH,
                 promptYieldRadius: 56,
             }];
             if (wellUnlocked) {
@@ -316,11 +319,12 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     id: "prologue_well",
                     label: "后院旧井",
                     category: "interact",
-                    worldX: p.ox + 413,
+                    worldX: p.ox + 430,
                     worldY: 36,
                     depth: 0,
                     primary: false,
                     groundRingRadius: 28,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 62,
                 });
             }
@@ -349,11 +353,12 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 id: "prologue_well",
                 label: "后院旧井",
                 category: "interact",
-                worldX: p.ox + 413,
+                worldX: p.ox + 430,
                 worldY: 36,
                 depth: 0,
                 primary: false,
                 groundRingRadius: 28,
+                depthAlignTolerance: INTERACT_DEPTH_REACH,
                 promptYieldRadius: 62,
             });
         }
@@ -455,7 +460,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: p.room.cart.baseY + p.room.cart.bodyH + 26,
                     depth: trackDepth,
                     primary: true,
-                    depthAlignTolerance: 24,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 68,
                 }],
             };
@@ -553,7 +558,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: boardBox.y1 + 16,
                     depth: boardBox.depth,
                     primary: true,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 58,
                 }],
             };
@@ -582,7 +587,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: boardBox.y1 + 16,
                     depth: boardBox.depth,
                     primary: false,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 58,
                 });
             }
@@ -686,7 +691,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 worldY: ly,
                 depth: lDepth,
                 primary: true,
-                depthAlignTolerance: 22,
+                depthAlignTolerance: INTERACT_DEPTH_REACH,
                 promptYieldRadius: 64,
             }];
             if (enemy !== undefined && Math.abs(enemy.x - p.player.x) < 340) {
@@ -770,7 +775,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: p.room.cart.baseY + p.room.cart.bodyH + 28,
                     depth: trackDepth,
                     primary: true,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 68,
                 });
                 const curtainDone = p.run.props["c2_curtain"]?.revealed === true;
@@ -784,7 +789,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                         worldY: 84,
                         depth: postBox.depth,
                         primary: false,
-                        depthAlignTolerance: 22,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH,
                         promptYieldRadius: 58,
                     });
                 }
@@ -814,7 +819,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: (latchBox?.y1 ?? 64) + 18,
                     depth: latchBox?.depth ?? 0,
                     primary: true,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 58,
                 }],
             };
@@ -875,7 +880,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     urgent,
                     groundRingRadius: 34,
                     groundY: 0,
-                    depthAlignTolerance: 24,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 56,
                 }],
             };
@@ -905,14 +910,14 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     id: "gate_barricade",
                     label: "街垒左侧掩体",
                     category: "defend",
-                    worldX: p.ox + 504,
+                    worldX: p.ox + 502,
                     worldY: 52,
                     depth: 0,
                     primary: enemy === undefined,
                     urgent: wrongSide,
-                    groundRingRadius: 30,
+                    groundRingRadius: 20,
                     groundY: 0,
-                    depthAlignTolerance: 0,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 68,
                 });
             }
@@ -948,7 +953,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     urgent: true,
                     groundRingRadius: 36,
                     groundY: 0,
-                    depthAlignTolerance: 24,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 64,
                 }],
             };
@@ -997,21 +1002,25 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         const carryX = gp?.carryX ?? (p.ox + 840);
         const exitX = gp?.exitX ?? (p.ox + 980);
         if (!p.carryOn) {
+            const carryRingR = 22;
+            const stair = p.room.stairs[0];
+            const platformY = stair !== undefined ? stair.y1 : 48;
             return {
                 actorRole: "zhoushu",
                 cue: "行",
-                headline: "牵起小满沿巷路向右，走到高石阶前背起她",
+                headline: "牵起小满沿巷路向右，踏上高石阶背起她",
                 urgent: false,
                 stepProgress: { current: 1, total: 2 },
                 waypoints: [{
                     id: "gp_carry",
                     label: "高石阶前",
                     category: "move",
-                    worldX: carryX,
-                    worldY: 56,
+                    worldX: carryX + carryRingR,
+                    worldY: platformY + 48,
                     depth: 0,
                     primary: true,
-                    groundRingRadius: 32,
+                    groundRingRadius: carryRingR,
+                    groundY: platformY,
                     depthAlignTolerance: 0,
                 }],
             };
@@ -1130,7 +1139,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: bestPk.y + 34,
                     depth: bestPk.depth ?? 0,
                     primary: false,
-                    depthAlignTolerance: 22,
+                    depthAlignTolerance: INTERACT_DEPTH_REACH,
                     promptYieldRadius: 48,
                 });
             }
@@ -1213,7 +1222,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             const onUpper = p.player.y >= p.room.cart.baseY - 25;
             if (!onUpper) {
                 const stair = p.room.stairs[0];
-                const sx = stair !== undefined ? (stair.x0 + stair.x1) * 0.5 : (p.ox + 92);
+                const sx = stair !== undefined ? stair.x1 : (p.ox + 128);
                 return {
                     actorRole: "xiaoman",
                     cue: "行",
@@ -1225,7 +1234,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                         label: "左侧石阶",
                         category: "move",
                         worldX: sx,
-                        worldY: 54,
+                        worldY: p.room.cart.baseY + 24,
                         depth: 0,
                         primary: true,
                         depthAlignTolerance: 0,
@@ -1233,21 +1242,22 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 };
             }
             if (p.gripping) {
+                const stopX = p.room.cart.endX + p.room.cart.handleOffset;
                 return {
                     actorRole: "xiaoman",
                     cue: "机",
-                    headline: "持续按住 [E]+[D] 把红布车向右拉进空车窝",
+                    headline: "持续按住 [E]+[D] 拉着红布车走到右侧光环处落窝",
                     urgent: false,
                     stepProgress: { current: 1, total: 3 },
                     waypoints: [{
                         id: "out_cart_dock",
-                        label: "空车窝",
+                        label: "拉至此处",
                         category: "interact",
-                        worldX: p.room.cart.endX,
+                        worldX: stopX,
                         worldY: p.room.cart.baseY + 26,
-                        depth: 0,
+                        depth: p.room.cart.depth ?? 0,
                         primary: true,
-                        groundRingRadius: 34,
+                        groundRingRadius: 20,
                         groundY: p.room.cart.baseY,
                         depthAlignTolerance: 0,
                         promptYieldRadius: 0,
@@ -1275,10 +1285,14 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 }],
             };
         }
-        if (p.checkpoint < p.room.arch.x1) {
-            if (p.player.y > p.room.arch.y + 1) {
+        const archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5;
+        const archRingR = 32;
+        const inOrPastArch = p.checkpoint >= p.room.arch.x1
+            || (p.player.y <= p.room.arch.y + 22 && p.player.x >= archCx - archRingR);
+        if (!inOrPastArch) {
+            if (p.player.y > p.room.arch.y + 22) {
                 const stair = p.room.stairs[0];
-                const sx = stair !== undefined ? stair.x0 + 20 : (p.ox + 76);
+                const sx = stair !== undefined ? stair.x0 - 4 : (p.ox + 52);
                 return {
                     actorRole: "xiaoman",
                     cue: "行",
@@ -1290,7 +1304,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                         label: "下楼石阶",
                         category: "move",
                         worldX: sx,
-                        worldY: 72,
+                        worldY: 42,
                         depth: 0,
                         primary: true,
                         depthAlignTolerance: 0,
@@ -1298,7 +1312,6 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     }],
                 };
             }
-            const archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5;
             return {
                 actorRole: "xiaoman",
                 cue: "潜",
@@ -1313,7 +1326,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     worldY: 32,
                     depth: 0,
                     primary: true,
-                    groundRingRadius: 32,
+                    groundRingRadius: archRingR,
                     groundY: 0,
                     depthAlignTolerance: 36,
                     promptYieldRadius: 66,
@@ -1323,7 +1336,9 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         return {
             actorRole: "xiaoman",
             cue: "行",
-            headline: "沿墙根小路向右，朝远方北塔灯火前行",
+            headline: p.player.x < p.room.arch.x1
+                ? "保持 [CTRL] 蹲伏穿出矮拱，沿墙根小路向右前往北塔"
+                : "沿墙根小路向右，朝远方北塔灯火前行",
             urgent: false,
             stepProgress: { current: 3, total: 3 },
             waypoints: [{
@@ -1472,27 +1487,79 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
 
     // ── 13. 小满真 3D · 北塔森林（forest） ──
     if (key === "forest") {
-        const burrowCx = p.ox + 340;
+        const burrowX0 = p.ox + FOREST_BURROW.x;
+        const burrowX1 = burrowX0 + FOREST_BURROW.w;
+        const burrowCx = (burrowX0 + burrowX1) * 0.5;
+        const burrowRingR = 32;
+        const burrowDepth = (FOREST_BURROW.depth.min + FOREST_BURROW.depth.max) * 0.5;
+        const burrowDepthTol = 50;
         const creekCx = p.ox + 1220;
         const exitX = p.ox + 1500;
         if (p.dogState === "chase") {
-            const hideX = p.player.x < p.ox + 500 ? burrowCx : (p.player.x < p.ox + 860 ? p.ox + 580 : p.ox + 1040);
+            const shelters = [
+                {
+                    x: burrowCx,
+                    depth: burrowDepth,
+                    tol: burrowDepthTol,
+                    minX: burrowX0,
+                    maxX: burrowX1,
+                    minD: FOREST_BURROW.depth.min,
+                    maxD: FOREST_BURROW.depth.max,
+                    label: "树根窄洞",
+                },
+                {
+                    x: p.ox + 745,
+                    depth: 5,
+                    tol: 50,
+                    minX: p.ox + 700,
+                    maxX: p.ox + 790,
+                    minD: -56,
+                    maxD: 66,
+                    label: "草丛隐蔽",
+                },
+                {
+                    x: p.ox + 1195,
+                    depth: 5,
+                    tol: 50,
+                    minX: p.ox + 1150,
+                    maxX: p.ox + 1240,
+                    minD: -56,
+                    maxD: 66,
+                    label: "草丛隐蔽",
+                },
+            ];
+            let best = shelters[0];
+            let bestDist = Math.abs(p.player.x - best.x);
+            let si = 1;
+            for (si = 1; si < shelters.length; si++) {
+                const d = Math.abs(p.player.x - shelters[si].x);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = shelters[si];
+                }
+            }
+            const inShelter = p.player.crouch
+                && p.player.x >= best.minX && p.player.x <= best.maxX
+                && p.player.depth >= best.minD && p.player.depth <= best.maxD;
             return {
                 actorRole: "xiaoman",
                 cue: "危",
-                headline: "猎犬追来 —— 速按 [CTRL] 伏低躲进草丛或树根窄洞！",
+                headline: inShelter
+                    ? "已入隐蔽区 —— 保持 [CTRL] 伏低不动，等猎犬退回！"
+                    : "猎犬追来 —— 速按 [CTRL] 伏低躲进光环内的草丛或树根窄洞！",
                 urgent: true,
                 waypoints: [{
                     id: "for_hide",
-                    label: "伏低隐蔽",
+                    label: best.label,
                     category: "defend",
-                    worldX: hideX,
+                    worldX: best.x,
                     worldY: 30,
-                    depth: 10,
+                    depth: best.depth,
                     primary: true,
                     urgent: true,
                     groundRingRadius: 34,
-                    depthAlignTolerance: 0,
+                    groundY: 0,
+                    depthAlignTolerance: best.tol,
                 }],
             };
         }
@@ -1515,7 +1582,12 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 }],
             };
         }
-        if (p.player.x < p.ox + 380) {
+        const inBurrowRing = p.player.crouch
+            && p.player.x >= burrowCx - burrowRingR
+            && p.player.depth >= FOREST_BURROW.depth.min
+            && p.player.depth <= FOREST_BURROW.depth.max;
+        const passedBurrow = p.player.x >= burrowX1 || inBurrowRing;
+        if (!passedBurrow) {
             return {
                 actorRole: "xiaoman",
                 cue: "潜",
@@ -1528,10 +1600,11 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                     category: "move",
                     worldX: burrowCx,
                     worldY: 28,
-                    depth: 20,
+                    depth: burrowDepth,
                     primary: true,
-                    groundRingRadius: 32,
-                    depthAlignTolerance: 36,
+                    groundRingRadius: burrowRingR,
+                    groundY: 0,
+                    depthAlignTolerance: burrowDepthTol,
                 }],
             };
         }
@@ -1539,7 +1612,9 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             return {
                 actorRole: "xiaoman",
                 cue: "潜",
-                headline: "按住 [SHIFT] 轻步或 [CTRL] 伏低避开巡逻猎犬，前往溪湾",
+                headline: p.player.x < burrowX1
+                    ? "保持 [CTRL] 穿出树根窄洞，随后避开巡逻猎犬前往溪湾"
+                    : "按住 [SHIFT] 轻步或 [CTRL] 伏低避开巡逻猎犬，前往溪湾",
                 urgent: false,
                 stepProgress: { current: 2, total: 3 },
                 waypoints: [{
@@ -1667,16 +1742,19 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             };
         }
         if (p.phase === "museum-hall") {
+            const atHall = p.player.x >= hallX;
             return {
                 actorRole: "zhoushu",
-                cue: "行",
-                headline: "沿西厅长廊向右前行，循着远处的孩子脚步声",
+                cue: atHall ? "听" : "行",
+                headline: atHall
+                    ? "已到西厅走廊 —— 按 [E] 倾听远处孩子的脚步声"
+                    : "沿西厅长廊向右前行至走廊处，按 [E] 倾听孩子的脚步声",
                 urgent: false,
                 stepProgress: { current: 2, total: 4 },
                 waypoints: [{
                     id: "mus_hall",
                     label: "西厅走廊",
-                    category: "move",
+                    category: atHall ? "interact" : "move",
                     worldX: hallX,
                     worldY: 84,
                     depth: 0,
