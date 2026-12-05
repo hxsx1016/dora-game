@@ -535,6 +535,10 @@ def should_skip_template_entry(name: str, keep_abis: set[str], strip_controller_
         or name.startswith("assets/Script/Test/")
         or name.startswith("assets/Script/Tools/")
         or name.startswith("assets/dora-wa/")
+        or name.startswith("assets/Script/Lib/Agent/")
+        or (name.startswith("assets/Script/Lib/") and name.endswith(".ts"))
+        or name.startswith("assets/dexopt/")
+        or name == "assets/Font/sarasa-mono-sc-regular.ttf"
         or name.startswith("assets/Doc/")
         or name.startswith("assets/www/")
         or name.startswith("assets/GodotRuntimeNotices/")

@@ -1,1200 +1,1363 @@
 -- [ts]: index.ts
-local ____lualib = require("lualib_bundle") -- 1
-local __TS__StringSplit = ____lualib.__TS__StringSplit -- 1
-local __TS__Class = ____lualib.__TS__Class -- 1
-local __TS__New = ____lualib.__TS__New -- 1
-local ____exports = {} -- 1
-local ____Dora = require("Dora") -- 12
-local App = ____Dora.App -- 12
-local ____aim_assist = require("Script.watch.input.aim_assist") -- 13
-local collectAimTargets = ____aim_assist.collectAimTargets -- 13
-local projectMuzzle = ____aim_assist.projectMuzzle -- 13
-local ____gamepad_core = require("Script.watch.input.gamepad_core") -- 14
-local GamepadRouter = ____gamepad_core.GamepadRouter -- 14
-local ____touch_core = require("Script.watch.input.touch_core") -- 15
-local TouchRouter = ____touch_core.TouchRouter -- 15
-local ____touch_hud_landscape = require("Script.watch.input.touch_hud_landscape") -- 16
-local TouchControls = ____touch_hud_landscape.TouchControls -- 16
-local ____play_prompts = require("Script.watch.fe.ui.play_prompts") -- 17
-local isCutsceneBlockingPlay = ____play_prompts.isCutsceneBlockingPlay -- 17
-local ____platform_mobile = require("Script.watch.platform_mobile") -- 18
-local computeLandscapeSafeViewport = ____platform_mobile.computeLandscapeSafeViewport -- 18
-local triggerMobileHaptics = ____platform_mobile.triggerMobileHaptics -- 18
-local ____controls_config = require("Script.watch.controls_config") -- 19
-local TOUCH_OPACITY_STEPS = ____controls_config.TOUCH_OPACITY_STEPS -- 20
-local TOUCH_SCALE_STEPS = ____controls_config.TOUCH_SCALE_STEPS -- 21
-local applyVolumeSetting = ____controls_config.applyVolumeSetting -- 22
-local aspectModeLabelOf = ____controls_config.aspectModeLabelOf -- 23
-local inputModeLabelOf = ____controls_config.inputModeLabelOf -- 24
-local layoutLabelOf = ____controls_config.layoutLabelOf -- 25
-local modeLockLabelOf = ____controls_config.modeLockLabelOf -- 26
-local modePauseBadgeOf = ____controls_config.modePauseBadgeOf -- 27
-local modePrefLabelOf = ____controls_config.modePrefLabelOf -- 28
-local nextStepValue = ____controls_config.nextStepValue -- 29
-local opacityLabelOf = ____controls_config.opacityLabelOf -- 30
-local saveControlSettings = ____controls_config.saveControlSettings -- 31
-local scaleLabelOf = ____controls_config.scaleLabelOf -- 32
-local volumeSettingText = ____controls_config.volumeSettingText -- 33
-local ____target_types = require("Script.watch.target_types") -- 36
-local getReleaseConfig = ____target_types.getReleaseConfig -- 51
-local HANDHELD_MODE_PREFS = {"auto", "gamepad", "touch"} -- 54
-local HANDHELD_SETTINGS_ROWS = { -- 56
-	{id = "modeLock", title = "锁定操作模式"}, -- 57
-	{id = "modeSelect", title = "操作模式"}, -- 58
-	{id = "aimAssist", title = "瞄准磁吸"}, -- 59
-	{id = "gpLayout", title = "手柄确认键"}, -- 60
-	{id = "crouchMode", title = "手柄蹲伏方式"}, -- 61
-	{id = "touchOpacity", title = "触控按键透度"}, -- 62
-	{id = "touchScale", title = "触控按键大小"}, -- 63
-	{id = "haptics", title = "触觉震动反馈"}, -- 64
-	{id = "masterVol", title = "主音量"}, -- 65
-	{id = "bgmVol", title = "音乐音量"}, -- 66
-	{id = "sfxVol", title = "音效与环境"}, -- 67
-	{id = "voiceVol", title = "人声音量"}, -- 68
-	{id = "aspectMode", title = "画面比例"}, -- 69
-	{id = "assistHints", title = "游戏辅助"}, -- 70
-	{id = "back", title = "返回暂歇菜单"} -- 71
-} -- 71
-local GUIDE_GAMEPAD = {subtitle = "手柄操作说明 · 掌机横屏", soldierRows = { -- 74
-	{"左摇杆 / 十字键", "左右、前后纵深移动"}, -- 77
-	{"右摇杆 + RT / X", "360° 瞄准与发射火铳（含轻磁吸）"}, -- 78
-	{"按住 LT / LB", "贴靠柜台 / 街垒挡下铅丸"}, -- 79
-	{"A 键", "平地翻滚 / 靠近矮柜翻越"}, -- 80
-	{"Y / RB 键", "递物 / 轻敲安抚 / 按住推车"}, -- 81
-	{"B / R3 · 摇杆连线", "开 3×3 慢时换弹盘 · 盘内 B 清空重画"} -- 82
-}, childRows = { -- 82
-	{"左摇杆轻推", "内圈轻步慢走（LT/LB 亦可）"}, -- 85
-	{"B 键", "蹲伏隐蔽 · 穿低拱与桌底"}, -- 86
-	{"A 键", "跳跃攀上石阶与矮台"}, -- 87
-	{"Y / RB 键", "拾瓶 / 敲塔门 / 握柄拉车"}, -- 88
-	{"RT/X 按住→松开", "右摇杆调落点投瓶 · B 取消"}, -- 89
-	{"START / BACK", "暂歇 / 长按重试 · L3 切神器"} -- 90
-}} -- 90
-local GUIDE_TOUCH = {subtitle = "触屏操作说明 · 掌机横屏", soldierRows = { -- 94
-	{"左水墨摇杆", "全向走位与里外道切线"}, -- 97
-	{"点屏 / 开火钮", "拖屏或开火钮瞄准松手射，拖取消圈放弃"}, -- 98
-	{"掩体开关", "轻点贴靠掩体，再点或翻滚离掩"}, -- 99
-	{"翻滚 / 翻越", "平地翻滚，贴近矮柜自动翻越"}, -- 100
-	{"交互 / 战备", "推车锁定、长按牵手，战备道具独立直点"}, -- 101
-	{"换弹 / 九宫格", "单指一笔划连，盘底可收起或用备用弹包"} -- 102
-}, childRows = { -- 102
-	{"摇杆内圈 / 轻步", "轻推内圈或点轻步压低脚步声"}, -- 105
-	{"蹲伏开关", "点按蹲下钻桌穿拱，矮顶外点跳顺滑起身"}, -- 106
-	{"跳跃钮", "攀上石阶、红布车与矮台"}, -- 107
-	{"投瓶拖瞄", "直接拖屏或按住投瓶瞄准，拖取消圈放弃"}, -- 108
-	{"交互 / 拉车", "拾瓶、敲塔门、点拉车锁定握柄"}, -- 109
-	{"右上暂歇", "顶栏随时暂歇，手柄与触屏可混用"} -- 110
-}} -- 110
-local function isStandaloneApk() -- 114
-	local cfg = getReleaseConfig() -- 115
-	return cfg ~= nil and cfg.platform == "Android" -- 116
-end -- 114
-local function keyTagHandheld(action, mode, layout) -- 119
-	if mode == "touch" then -- 119
-		if action == "interact" then -- 119
-			return "点按" -- 121
-		end -- 121
-		if action == "jump" then -- 121
-			return "跳/滚" -- 122
-		end -- 122
-		if action == "crouch" then -- 122
-			return "蹲伏" -- 123
-		end -- 123
-		if action == "cover" then -- 123
-			return "掩体" -- 124
-		end -- 124
-		if action == "fire" then -- 124
-			return "开火" -- 125
-		end -- 125
-		if action == "aim" then -- 125
-			return "拖投瓶" -- 126
-		end -- 126
-		if action == "pause" then -- 126
-			return "暂歇" -- 127
-		end -- 127
-		if action == "retry" then -- 127
-			return "重试" -- 128
-		end -- 128
-		if action == "confirm" then -- 128
-			return "点选" -- 129
-		end -- 129
-		if action == "back" then -- 129
-			return "返回" -- 130
-		end -- 130
-		return "穿梭" -- 131
-	end -- 131
-	local confirmBtn = layout == "nintendo" and "B" or "A" -- 133
-	local backBtn = layout == "nintendo" and "A" or "B" -- 134
-	if action == "interact" then -- 134
-		return "Y / RB" -- 135
-	end -- 135
-	if action == "jump" then -- 135
-		return "A" -- 136
-	end -- 136
-	if action == "crouch" then -- 136
-		return "B" -- 137
-	end -- 137
-	if action == "cover" then -- 137
-		return "LT / LB" -- 138
-	end -- 138
-	if action == "fire" then -- 138
-		return "RT / X" -- 139
-	end -- 139
-	if action == "aim" then -- 139
-		return "RT / X" -- 140
-	end -- 140
-	if action == "pause" then -- 140
-		return "START" -- 141
-	end -- 141
-	if action == "retry" then -- 141
-		return "长按 BACK" -- 142
-	end -- 142
-	if action == "confirm" then -- 142
-		return confirmBtn -- 143
-	end -- 143
-	if action == "back" then -- 143
-		return backBtn -- 144
-	end -- 144
-	return "L3" -- 145
-end -- 119
-local function adaptWorldKeyTagHandheld(rawKeyTag, mode) -- 148
-	if mode == "touch" then -- 148
-		if rawKeyTag == "E" then -- 148
-			return "轻触" -- 150
-		end -- 150
-		if rawKeyTag == "按住 E" then -- 150
-			return "长按交互" -- 151
-		end -- 151
-		if rawKeyTag == "松开再按住 E" then -- 151
-			return "松开再长按" -- 152
-		end -- 152
-		if rawKeyTag == "按住 E + D" or rawKeyTag == "E 握柄 + D" then -- 152
-			return "点推车+摇杆" -- 153
-		end -- 153
-		if rawKeyTag == "F" or rawKeyTag == "左键" then -- 153
-			return "开火" -- 154
-		end -- 154
-		if rawKeyTag == "按住 F" then -- 154
-			return "拖投瓶" -- 155
-		end -- 155
-		if rawKeyTag == "松开 F" then -- 155
-			return "松手投" -- 156
-		end -- 156
-		if rawKeyTag == "按住 Ctrl" then -- 156
-			return "点蹲伏" -- 157
-		end -- 157
-		if rawKeyTag == "按住 Shift" then -- 157
-			return "点掩体" -- 158
-		end -- 158
-		if rawKeyTag == "连线" then -- 158
-			return "一笔划连" -- 159
-		end -- 159
-		return rawKeyTag -- 160
-	end -- 160
-	if rawKeyTag == "E" then -- 160
-		return "Y" -- 162
-	end -- 162
-	if rawKeyTag == "按住 E" then -- 162
-		return "按住 Y" -- 163
-	end -- 163
-	if rawKeyTag == "松开再按住 E" then -- 163
-		return "松开再按 Y" -- 164
-	end -- 164
-	if rawKeyTag == "按住 E + D" then -- 164
-		return "按住 Y + 右" -- 165
-	end -- 165
-	if rawKeyTag == "E 握柄 + D" then -- 165
-		return "Y 握柄 + 右" -- 166
-	end -- 166
-	if rawKeyTag == "F" or rawKeyTag == "左键" then -- 166
-		return "RT / X" -- 167
-	end -- 167
-	if rawKeyTag == "按住 F" then -- 167
-		return "按住 RT" -- 168
-	end -- 168
-	if rawKeyTag == "松开 F" then -- 168
-		return "松开 RT" -- 169
-	end -- 169
-	if rawKeyTag == "按住 Ctrl" then -- 169
-		return "按住 B" -- 170
-	end -- 170
-	if rawKeyTag == "按住 Shift" then -- 170
-		return "按住 LT" -- 171
-	end -- 171
-	if rawKeyTag == "连线" then -- 171
-		return "摇杆/触屏连线" -- 172
-	end -- 172
-	if rawKeyTag == "→" then -- 172
-		return "右推摇杆" -- 173
-	end -- 173
-	return rawKeyTag -- 174
-end -- 148
-local function adaptHintSentenceHandheld(text, mode, layout) -- 177
-	if text == "" then -- 177
-		return text -- 178
-	end -- 178
-	if mode == "touch" then -- 178
-		return table.concat( -- 180
-			__TS__StringSplit( -- 180
-				table.concat( -- 180
-					__TS__StringSplit( -- 180
-						table.concat( -- 180
-							__TS__StringSplit( -- 180
-								table.concat( -- 180
-									__TS__StringSplit( -- 180
-										table.concat( -- 180
-											__TS__StringSplit( -- 180
-												table.concat( -- 180
-													__TS__StringSplit( -- 180
-														table.concat( -- 180
-															__TS__StringSplit( -- 180
-																table.concat( -- 180
-																	__TS__StringSplit( -- 180
-																		table.concat( -- 180
-																			__TS__StringSplit( -- 180
-																				table.concat( -- 180
-																					__TS__StringSplit( -- 180
-																						table.concat( -- 180
-																							__TS__StringSplit( -- 180
-																								table.concat( -- 180
-																									__TS__StringSplit( -- 180
-																										table.concat( -- 180
-																											__TS__StringSplit( -- 180
-																												table.concat( -- 180
-																													__TS__StringSplit( -- 180
-																														table.concat( -- 180
-																															__TS__StringSplit( -- 180
-																																table.concat( -- 180
-																																	__TS__StringSplit( -- 180
-																																		table.concat( -- 180
-																																			__TS__StringSplit( -- 180
-																																				table.concat( -- 180
-																																					__TS__StringSplit( -- 180
-																																						table.concat( -- 180
-																																							__TS__StringSplit( -- 180
-																																								table.concat( -- 180
-																																									__TS__StringSplit( -- 180
-																																										table.concat( -- 180
-																																											__TS__StringSplit( -- 180
-																																												table.concat( -- 180
-																																													__TS__StringSplit( -- 180
-																																														table.concat( -- 180
-																																															__TS__StringSplit( -- 180
-																																																table.concat( -- 180
-																																																	__TS__StringSplit( -- 180
-																																																		table.concat( -- 180
-																																																			__TS__StringSplit( -- 180
-																																																				table.concat( -- 180
-																																																					__TS__StringSplit( -- 180
-																																																						table.concat( -- 180
-																																																							__TS__StringSplit( -- 180
-																																																								table.concat( -- 180
-																																																									__TS__StringSplit( -- 180
-																																																										table.concat( -- 180
-																																																											__TS__StringSplit( -- 180
-																																																												table.concat( -- 180
-																																																													__TS__StringSplit( -- 180
-																																																														table.concat( -- 180
-																																																															__TS__StringSplit(text, "按住 [E]+[D]"), -- 180
-																																																															"点按推/拉车并推摇杆" -- 181
-																																																														), -- 181
-																																																														"[E]+[D]" -- 182
-																																																													), -- 182
-																																																													"推/拉车并推摇杆" -- 182
-																																																												), -- 182
-																																																												"速按 [CTRL]" -- 183
-																																																											), -- 183
-																																																											"点按「蹲伏」" -- 183
-																																																										), -- 183
-																																																										"按住 [CTRL]" -- 184
-																																																									), -- 184
-																																																									"点按「蹲伏」" -- 184
-																																																								), -- 184
-																																																								"按 [CTRL]" -- 185
-																																																							), -- 185
-																																																							"点按「蹲伏」" -- 185
-																																																						), -- 185
-																																																						"[CTRL]" -- 186
-																																																					), -- 186
-																																																					"「蹲伏」" -- 186
-																																																				), -- 186
-																																																				"按住 [SHIFT]" -- 187
-																																																			), -- 187
-																																																			"点按「轻步/掩体」" -- 187
-																																																		), -- 187
-																																																		"[SHIFT]" -- 188
-																																																	), -- 188
-																																																	"「轻步/掩体」" -- 188
-																																																), -- 188
-																																																"按住 [F]" -- 189
-																																															), -- 189
-																																															"按住「投瓶」拖拽" -- 189
-																																														), -- 189
-																																														"[F]" -- 190
-																																													), -- 190
-																																													"「投瓶」" -- 190
-																																												), -- 190
-																																												"按住 E" -- 191
-																																											), -- 191
-																																											"长按「交互」" -- 191
-																																										), -- 191
-																																										"按 [E]" -- 192
-																																									), -- 192
-																																									"点按「交互」" -- 192
-																																								), -- 192
-																																								"[E]" -- 193
-																																							), -- 193
-																																							"「交互」" -- 193
-																																						), -- 193
-																																						"方向键" -- 194
-																																					), -- 194
-																																					"左下摇杆" -- 194
-																																				), -- 194
-																																				"按 [ESC]" -- 195
-																																			), -- 195
-																																			"轻触右上「暂歇」" -- 195
-																																		), -- 195
-																																		"[ESC]" -- 196
-																																	), -- 196
-																																	"右上「暂歇」" -- 196
-																																), -- 196
-																																"按 [SPACE]" -- 197
-																															), -- 197
-																															"点按「翻滚/跳跃」" -- 197
-																														), -- 197
-																														"[SPACE]" -- 198
-																													), -- 198
-																													"「翻滚/跳跃」" -- 198
-																												), -- 198
-																												"按 [R]" -- 199
-																											), -- 199
-																											"在暂歇菜单重试" -- 199
-																										), -- 199
-																										"[A/D]" -- 200
-																									), -- 200
-																									"左下摇杆" -- 200
-																								), -- 200
-																								"[W/S]" -- 201
-																							), -- 201
-																							"摇杆上下" -- 201
-																						), -- 201
-																						"[W]" -- 202
-																					), -- 202
-																					"摇杆向上" -- 202
-																				), -- 202
-																				"[S]" -- 203
-																			), -- 203
-																			"摇杆向下" -- 203
-																		), -- 203
-																		"鼠标瞄准，左键发射火铳" -- 204
-																	), -- 204
-																	"点屏或拖「开火」发射火铳" -- 204
-																), -- 204
-																"左键先手击倒" -- 205
-															), -- 205
-															"点屏或「开火」先手击倒" -- 205
-														), -- 205
-														"左键发射火铳" -- 206
-													), -- 206
-													"点屏或「开火」发射火铳" -- 206
-												), -- 206
-												"左键发铳" -- 207
-											), -- 207
-											"点屏或「开火」发铳" -- 207
-										), -- 207
-										"左键" -- 208
-									), -- 208
-									"点屏或「开火」" -- 208
-								), -- 208
-								"鼠标" -- 209
-							), -- 209
-							"触屏" -- 209
-						), -- 209
-						"按 E 再次启程" -- 210
-					), -- 210
-					"轻触屏幕再次启程" -- 210
-				), -- 210
-				"Esc 暂歇" -- 211
-			), -- 211
-			"轻触右上暂歇" -- 211
-		) -- 211
-	end -- 211
-	local backBtn = layout == "nintendo" and "A" or "B" -- 213
-	return table.concat( -- 214
-		__TS__StringSplit( -- 214
-			table.concat( -- 214
-				__TS__StringSplit( -- 214
-					table.concat( -- 214
-						__TS__StringSplit( -- 214
-							table.concat( -- 214
-								__TS__StringSplit( -- 214
-									table.concat( -- 214
-										__TS__StringSplit( -- 214
-											table.concat( -- 214
-												__TS__StringSplit( -- 214
-													table.concat( -- 214
-														__TS__StringSplit( -- 214
-															table.concat( -- 214
-																__TS__StringSplit( -- 214
-																	table.concat( -- 214
-																		__TS__StringSplit( -- 214
-																			table.concat( -- 214
-																				__TS__StringSplit( -- 214
-																					table.concat( -- 214
-																						__TS__StringSplit( -- 214
-																							table.concat( -- 214
-																								__TS__StringSplit( -- 214
-																									table.concat( -- 214
-																										__TS__StringSplit( -- 214
-																											table.concat( -- 214
-																												__TS__StringSplit( -- 214
-																													table.concat( -- 214
-																														__TS__StringSplit( -- 214
-																															table.concat( -- 214
-																																__TS__StringSplit( -- 214
-																																	table.concat( -- 214
-																																		__TS__StringSplit( -- 214
-																																			table.concat( -- 214
-																																				__TS__StringSplit( -- 214
-																																					table.concat( -- 214
-																																						__TS__StringSplit( -- 214
-																																							table.concat( -- 214
-																																								__TS__StringSplit( -- 214
-																																									table.concat( -- 214
-																																										__TS__StringSplit(text, "[SHIFT]"), -- 214
-																																										"[LT/LB]" -- 215
-																																									), -- 215
-																																									"[CTRL]" -- 216
-																																								), -- 216
-																																								"[B]" -- 216
-																																							), -- 216
-																																							"[E]+[D]" -- 217
-																																						), -- 217
-																																						"[Y]+右推" -- 217
-																																					), -- 217
-																																					"[E]" -- 218
-																																				), -- 218
-																																				"[Y]" -- 218
-																																			), -- 218
-																																			"[F]" -- 219
-																																		), -- 219
-																																		"[RT/X]" -- 219
-																																	), -- 219
-																																	"[SPACE]" -- 220
-																																), -- 220
-																																"[A]" -- 220
-																															), -- 220
-																															"[W/S]" -- 221
-																														), -- 221
-																														"左摇杆上下" -- 221
-																													), -- 221
-																													"[A/D]" -- 222
-																												), -- 222
-																												"左摇杆左右" -- 222
-																											), -- 222
-																											"[W]" -- 223
-																										), -- 223
-																										"左摇杆向上" -- 223
-																									), -- 223
-																									"[S]" -- 224
-																								), -- 224
-																								"左摇杆向下" -- 224
-																							), -- 224
-																							"[ESC]" -- 225
-																						), -- 225
-																						"[START]" -- 225
-																					), -- 225
-																					"[R]" -- 226
-																				), -- 226
-																				"长按 [BACK]" -- 226
-																			), -- 226
-																			"鼠标瞄准，左键发射火铳" -- 227
-																		), -- 227
-																		"右摇杆瞄准，按 [RT/X] 发射火铳" -- 227
-																	), -- 227
-																	"左键先手击倒" -- 228
-																), -- 228
-																"按 [RT/X] 先手击倒" -- 228
-															), -- 228
-															"左键发射火铳" -- 229
-														), -- 229
-														"按 [RT/X] 发射火铳" -- 229
-													), -- 229
-													"左键发铳" -- 230
-												), -- 230
-												"按 [RT/X] 发铳" -- 230
-											), -- 230
-											"按 E 再次启程" -- 231
-										), -- 231
-										"按 Y 再次启程" -- 231
-									), -- 231
-									"按住 E" -- 232
-								), -- 232
-								"按住 Y" -- 232
-							), -- 232
-							"方向键" -- 233
-						), -- 233
-						"左摇杆" -- 233
-					), -- 233
-					"Esc 暂歇" -- 234
-				), -- 234
-				"START 暂歇" -- 234
-			), -- 234
-			"返回" -- 235
-		), -- 235
-		("按 " .. backBtn) .. " 返回" or "," -- 235
-	) -- 235
-end -- 177
-local HandheldInputDriver = __TS__Class() -- 238
-HandheldInputDriver.name = "HandheldInputDriver" -- 238
-function HandheldInputDriver.prototype.____constructor(self, settings) -- 247
-	self.defaultMode = "gamepad" -- 239
-	self.lastEnemyTargets = {} -- 245
-	self.settings = settings -- 248
-	if settings.modePref == "kbm" then -- 248
-		settings.modePref = "auto" -- 250
-	end -- 250
-	self.touchRouter = __TS__New(TouchRouter, settings, {enableMouseCompat = false, enablePortrait = false}) -- 252
-	self.gamepadRouter = __TS__New(GamepadRouter, settings) -- 256
-end -- 247
-function HandheldInputDriver.prototype.attach(self, parent, _hooks) -- 259
-	self.touchRouter:attach(parent) -- 260
-	self.gamepadRouter:attach(parent) -- 261
-	if self.touchControls == nil then -- 261
-		self.touchControls = __TS__New(TouchControls, parent) -- 263
-	end -- 263
-end -- 259
-function HandheldInputDriver.prototype.syncFrame(self, ctx) -- 267
-	local vp = ctx.viewport -- 268
-	local p = ctx.play -- 269
-	local isPlayMode = ctx.mode == 1 and ctx.screen == "play" and p ~= nil -- 270
-	local gameplayActive = isPlayMode -- 271
-	local ____temp_2 = not gameplayActive or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or ctx.ledgerOpen == true -- 272
-	if not ____temp_2 then -- 272
-		local ____opt_0 = p.tutorialGuide -- 272
-		____temp_2 = (____opt_0 and ____opt_0.completed) == true -- 272
-	end -- 272
-	local modal = ____temp_2 -- 272
-	local reloadActive = isPlayMode and p ~= nil and not p.paused and p.reloadOpen -- 275
-	local craftActive = isPlayMode and p ~= nil and not p.paused and p.craftBench.active -- 276
-	local talentOfferCount = #ctx.storyTalentBoxes -- 277
-	local ____temp_3 -- 278
-	if isPlayMode and p ~= nil then -- 278
-		____temp_3 = isCutsceneBlockingPlay(p) -- 278
-	else -- 278
-		____temp_3 = false -- 278
-	end -- 278
-	local cutsceneBlocking = ____temp_3 -- 278
-	local allowDepth = p ~= nil and p.room.depth ~= nil -- 279
-	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower") -- 280
-	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not p.gripping and not modal and not cutsceneBlocking and p.escort.state ~= "calming" -- 281
-	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed and not modal and not cutsceneBlocking -- 283
-	local inLowArch = p ~= nil and p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h -- 285
-	local inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end" -- 288
-	local enemyTargets = canShoot and self.settings.aimAssist and p ~= nil and collectAimTargets(p, ctx.cam, vp.stageW, vp.stageH) or ({}) -- 291
-	self.lastSyncCtx = ctx -- 295
-	self.lastEnemyTargets = enemyTargets -- 296
-	self:syncTouchOverlay(ctx) -- 297
-	local muzzle = p ~= nil and projectMuzzle(p, ctx.cam) or nil -- 299
-	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5 -- 300
-	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38 -- 301
-	local gpCtx = { -- 303
-		stageW = vp.stageW, -- 304
-		stageH = vp.stageH, -- 305
-		uiScale = vp.uiScale, -- 306
-		modal = modal, -- 307
-		gameplayActive = gameplayActive, -- 308
-		reloadActive = reloadActive, -- 309
-		craftActive = craftActive, -- 310
-		talentOfferCount = talentOfferCount, -- 311
-		childMode = p ~= nil and p.childMode, -- 312
-		allowDepth = allowDepth, -- 313
-		canShoot = canShoot, -- 314
-		canBottleAim = canBottleAim, -- 315
-		playerRolling = p ~= nil and p.player.rollT > 0, -- 316
-		inLowArch = inLowArch, -- 317
-		inTowerEnd = inTowerEnd, -- 318
-		playerFacing = p ~= nil and p.player.facing or 1, -- 319
-		playerScreenX = playerScreenX, -- 320
-		playerScreenY = playerScreenY, -- 321
-		enemyTargets = enemyTargets -- 322
-	} -- 322
-	self.gamepadRouter:setFrameContext(gpCtx, ctx.dt) -- 324
-end -- 267
-function HandheldInputDriver.prototype.renderOverlay(self) -- 327
-	local ____opt_8 = self.touchControls -- 327
-	if ____opt_8 ~= nil then -- 327
-		____opt_8:render(self.touchRouter) -- 328
-	end -- 328
-end -- 327
-function HandheldInputDriver.prototype.clearTransient(self, keepTouchToggles) -- 331
-	self.touchRouter:releaseAll(keepTouchToggles) -- 332
-	self.gamepadRouter:clearTransient() -- 333
-end -- 331
-function HandheldInputDriver.prototype.vibrate(self, seconds) -- 336
-	self.touchRouter:vibrate(seconds) -- 337
-end -- 336
-function HandheldInputDriver.prototype.syncTouchOverlay(self, ctx, modeOverride, dtOverride) -- 340
-	if self.touchControls == nil then -- 340
-		return -- 342
-	end -- 342
-	local pref = self.settings.modePref -- 344
-	local activeMode = modeOverride or ctx.input.inputMode -- 345
-	local modeLocked = pref ~= "auto" -- 346
-	local inMenuScreen = ctx.screen ~= "play" or ctx.play == nil or ctx.play.paused -- 347
-	local ____temp_11 -- 348
-	if pref == "touch" then -- 348
-		____temp_11 = true -- 349
-	else -- 349
-		local ____temp_10 -- 350
-		if pref == "gamepad" then -- 350
-			____temp_10 = false -- 350
-		else -- 350
-			____temp_10 = activeMode == "touch" -- 350
-		end -- 350
-		____temp_11 = ____temp_10 -- 350
-	end -- 350
-	local overlayActive = ____temp_11 -- 348
-	self.touchControls:syncContext({ -- 351
-		viewport = ctx.viewport, -- 352
-		mode = ctx.mode, -- 353
-		screen = ctx.screen, -- 354
-		play = ctx.play, -- 355
-		run = ctx.run, -- 356
-		cam = ctx.cam, -- 357
-		router = self.touchRouter, -- 358
-		overlayActive = overlayActive, -- 359
-		activeInputMode = activeMode, -- 360
-		modeLocked = modeLocked, -- 361
-		inMenuScreen = inMenuScreen, -- 362
-		allowAutoGameplayTouch = pref == "auto" or pref == "touch", -- 363
-		allowMouseOnOverlay = false, -- 364
-		showWebTopPills = false, -- 365
-		canToggleFullscreen = false, -- 366
-		assistHintsEnabled = ctx.assistHintsEnabled, -- 367
-		isMuted = ctx.isMuted, -- 368
-		isFullscreen = false, -- 369
-		storyTalentBoxes = ctx.storyTalentBoxes, -- 370
-		escortDeathBoxes = ctx.escortDeathBoxes, -- 371
-		ledgerOpen = ctx.ledgerOpen, -- 372
-		ledgerBox = ctx.ledgerBox, -- 373
-		talentToggleBox = ctx.talentToggleBox, -- 374
-		hudPauseBox = ctx.hudPauseBox, -- 375
-		reloadWheelLayout = ctx.reloadWheelLayout, -- 376
-		craftSelectedIdx = ctx.craftSelectedIdx, -- 377
-		enemyTargets = self.lastEnemyTargets, -- 378
-		dt = dtOverride ~= nil and dtOverride or ctx.dt -- 379
-	}) -- 379
-end -- 340
-function HandheldInputDriver.prototype.onInputModeChanged(self, mode) -- 383
-	if mode ~= "touch" then -- 383
-		self.touchRouter:releaseAll(false) -- 385
-	end -- 385
-	if mode ~= "gamepad" then -- 385
-		self.gamepadRouter:clearTransient() -- 388
-	end -- 388
-	if self.lastSyncCtx ~= nil then -- 388
-		self:syncTouchOverlay(self.lastSyncCtx, mode, 0) -- 391
-	end -- 391
-end -- 383
-function HandheldInputDriver.prototype.shouldShowTouchControls(self, input, _vp) -- 395
-	if self.settings.modePref == "touch" then -- 395
-		return true -- 396
-	end -- 396
-	if self.settings.modePref == "gamepad" then -- 396
-		return false -- 397
-	end -- 397
-	return input.inputMode == "touch" -- 398
-end -- 395
-function HandheldInputDriver.prototype.getTouchRouter(self) -- 401
-	return self.touchRouter -- 402
-end -- 401
-function HandheldInputDriver.prototype.getGamepadRouter(self) -- 405
-	return self.gamepadRouter -- 406
-end -- 405
-function HandheldInputDriver.prototype.getTouchControls(self) -- 409
-	return self.touchControls -- 410
-end -- 409
-function HandheldInputDriver.prototype.injectTouch(self, phase, id, x, y, fromMouse) -- 413
-	self.touchRouter:injectTouch( -- 414
-		phase, -- 414
-		id, -- 414
-		x, -- 414
-		y, -- 414
-		fromMouse == true -- 414
-	) -- 414
-end -- 413
-function HandheldInputDriver.prototype.setGamepadSim(self, state) -- 417
-	self.gamepadRouter:setSimulatedState(state) -- 418
-end -- 417
-function HandheldInputDriver.prototype.pollInto(self, input) -- 421
-	input.gamepadLayout = self.settings.gamepadLayout -- 422
-	local touch = self.touchRouter:consumeSnapshot() -- 423
-	local gp = self.gamepadRouter:consumeSnapshot() -- 424
-	if gp.hadGamepadInput or touch.hadRealTouch then -- 424
-		input.userInteracted = true -- 427
-	end -- 427
-	local pref = self.settings.modePref -- 431
-	if pref == "gamepad" or pref == "touch" then -- 431
-		input:setInputMode(pref) -- 433
-	elseif gp.hadGamepadInput then -- 433
-		input:setInputMode("gamepad") -- 435
-	elseif touch.hadGameplayTouch then -- 435
-		input:setInputMode("touch") -- 437
-	elseif input.inputMode == "kbm" then -- 437
-		input:setInputMode("gamepad") -- 439
-	end -- 439
-	local activeMode = input.inputMode -- 442
-	local modeLocked = pref ~= "auto" -- 443
-	local syncCtx = self.lastSyncCtx -- 444
-	local inMenuScreen = syncCtx == nil or syncCtx.screen ~= "play" or syncCtx.play == nil or syncCtx.play.paused -- 445
-	local inSettingsScreen = syncCtx ~= nil and syncCtx.settingsOpen == true -- 446
-	local inActivePlay = syncCtx ~= nil and syncCtx.screen == "play" and syncCtx.play ~= nil and not syncCtx.play.paused -- 447
-	local acceptGp = not modeLocked or activeMode == "gamepad" -- 450
-	local acceptTouch = not modeLocked or activeMode == "touch" -- 451
-	input.moveX = acceptGp and gp.moveX ~= 0 and gp.moveX or (acceptTouch and touch.moveX or 0) -- 453
-	input.moveY = acceptGp and gp.moveY ~= 0 and gp.moveY or (acceptTouch and touch.moveY or 0) -- 454
-	input:applyKeyHeld( -- 455
-		acceptGp and gp.jumpHeld or acceptTouch and touch.jumpHeld, -- 456
-		acceptGp and gp.crouchHeld or acceptTouch and touch.crouchHeld, -- 457
-		acceptGp and gp.coverHeld or acceptTouch and touch.coverHeld, -- 458
-		acceptGp and gp.interactHeld or acceptTouch and touch.interactHeld, -- 459
-		acceptGp and gp.aimHeld or acceptTouch and touch.aimHeld, -- 460
-		acceptGp and gp.fireHeld or acceptTouch and touch.fireHeld, -- 461
-		acceptGp and gp.flareHeld, -- 462
-		false, -- 463
-		false, -- 464
-		false, -- 465
-		false -- 466
-	) -- 466
-	input:resetFrameSignals() -- 469
-	if acceptGp then -- 469
-		if gp.jumpPressed then -- 469
-			input.jump.pressed = true -- 472
-		end -- 472
-		if gp.crouchPressed then -- 472
-			input.crouch.pressed = true -- 473
-		end -- 473
-		if gp.interactPressed then -- 473
-			input.interact.pressed = true -- 474
-		end -- 474
-		if gp.aimPressed then -- 474
-			input.aim.pressed = true -- 475
-		end -- 475
-		if gp.firePressed then -- 475
-			input.fire.pressed = true -- 476
-		end -- 476
-		if gp.flarePressed then -- 476
-			input.flare.pressed = true -- 477
-		end -- 477
-		if gp.pausePressed then -- 477
-			input.pause.pressed = true -- 478
-		end -- 478
-		if gp.retryPressed then -- 478
-			input.retry.pressed = true -- 479
-		end -- 479
-		if gp.artifactPressed then -- 479
-			input.artifactTogglePressed = true -- 480
-		end -- 480
-		if gp.anyButtonPressed then -- 480
-			input.splashSkipPressed = true -- 481
-		end -- 481
-		if gp.bottleCanceled then -- 481
-			input.bottleCanceled = true -- 483
-			input.aim.held = false -- 484
-			input.aim.pressed = false -- 485
-			input.aim.released = false -- 486
-		end -- 486
-		input.navUp = gp.navUp -- 488
-		input.navDown = gp.navDown -- 489
-		input.navLeft = gp.navLeft -- 490
-		input.navRight = gp.navRight -- 491
-		input.navConfirm = gp.navConfirm -- 492
-		input.navBack = gp.navBack -- 493
-		input.navPrevTab = gp.navPrevTab -- 494
-		input.navNextTab = gp.navNextTab -- 495
-		input.reloadDirCol = gp.reloadDirCol -- 496
-		input.reloadDirRow = gp.reloadDirRow -- 497
-		input.reloadStepEdge = gp.reloadStepEdge -- 498
-		input.reloadAutoStep = gp.reloadAutoStep -- 499
-		input.reloadConfirm = gp.reloadConfirm -- 500
-		input.reloadReset = gp.reloadReset -- 501
-		input.talentDelta = gp.talentDelta -- 502
-		input.talentConfirm = gp.talentConfirm -- 503
-		input.retryHoldProgress = gp.retryHoldProgress -- 504
-	end -- 504
-	if acceptTouch then -- 504
-		if touch.jumpPressed then -- 504
-			input.jump.pressed = true -- 508
-		end -- 508
-		if touch.interactPressed then -- 508
-			input.interact.pressed = true -- 509
-		end -- 509
-		if touch.firePressed then -- 509
-			input.fire.pressed = true -- 510
-		end -- 510
-		if touch.flarePressed then -- 510
-			input.flare.pressed = true -- 511
-		end -- 511
-		if touch.pausePressed then -- 511
-			input.pause.pressed = true -- 512
-		end -- 512
-		if touch.retryPressed then -- 512
-			input.retry.pressed = true -- 513
-		end -- 513
-		if touch.artifactPressed then -- 513
-			input.artifactTogglePressed = true -- 514
-		end -- 514
-		if touch.mutePressed then -- 514
-			input.muteTogglePressed = true -- 515
-		end -- 515
-		if touch.anyTapBegan then -- 515
-			input.splashSkipPressed = true -- 516
-		end -- 516
-		if touch.zoneTap ~= "" then -- 516
-			input.touchZoneTap = touch.zoneTap -- 517
-		end -- 517
-		if touch.navUp then -- 517
-			input.navUp = true -- 518
-		end -- 518
-		if touch.navDown then -- 518
-			input.navDown = true -- 519
-		end -- 519
-		if touch.navLeft then -- 519
-			input.navLeft = true -- 520
-		end -- 520
-		if touch.navRight then -- 520
-			input.navRight = true -- 521
-		end -- 521
-		if touch.navConfirm then -- 521
-			input.navConfirm = true -- 522
-		end -- 522
-		if touch.navBack then -- 522
-			input.navBack = true -- 523
-		end -- 523
-		if touch.bottleCanceled then -- 523
-			input.bottleCanceled = true -- 525
-			input.aim.held = false -- 526
-			input.aim.pressed = false -- 527
-			input.aim.released = false -- 528
-		end -- 528
-	end -- 528
-	if modeLocked and inActivePlay and activeMode == "gamepad" and touch.emergencyPausePressed then -- 528
-		input.pause.pressed = true -- 534
-	end -- 534
-	if modeLocked and inSettingsScreen and activeMode ~= "gamepad" then -- 534
-		if gp.dpadUp then -- 534
-			input.navUp = true -- 537
-		end -- 537
-		if gp.dpadDown then -- 537
-			input.navDown = true -- 538
-		end -- 538
-		if gp.dpadLeft then -- 538
-			input.navLeft = true -- 539
-		end -- 539
-		if gp.dpadRight then -- 539
-			input.navRight = true -- 540
-		end -- 540
-		if gp.navConfirm then -- 540
-			input.navConfirm = true -- 541
-		end -- 541
-		if gp.navBack then -- 541
-			input.navBack = true -- 542
-		end -- 542
-	end -- 542
-	input.craftConfirm = input.navConfirm -- 545
-	input.craftCancel = input.navBack -- 546
-	input.frameInteractPressed = input.interact.pressed -- 547
-	local allowTouchUiPtr = acceptTouch or modeLocked and inMenuScreen -- 549
-	if allowTouchUiPtr and (touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside) then -- 549
-		input.uiX = touch.uiX -- 551
-		input.uiY = touch.uiY -- 552
-		input.uiDx = touch.uiDx -- 553
-		input.uiDy = touch.uiDy -- 554
-		input.uiInside = touch.uiInside -- 555
-		input.uiHeld = touch.uiHeld -- 556
-		input.uiPressed = touch.uiPressed -- 557
-		input.uiReleased = touch.uiReleased -- 558
-		input.uiRightPressed = false -- 559
-		if touch.uiHeld or touch.uiPressed then -- 559
-			input.mdx = touch.uiDx -- 561
-			input.mdy = touch.uiDy -- 562
-			input.mx = touch.uiX -- 563
-			input.my = touch.uiY -- 564
-			input.inside = true -- 565
-		elseif touch.hasAim then -- 565
-			input.mdx = touch.aimX - input.mx -- 567
-			input.mdy = touch.aimY - input.my -- 568
-			input.mx = touch.aimX -- 569
-			input.my = touch.aimY -- 570
-			input.inside = true -- 571
-		else -- 571
-			input.mdx = 0 -- 573
-			input.mdy = 0 -- 574
-			input.inside = touch.uiInside -- 575
-		end -- 575
-		return -- 577
-	end -- 577
-	if input.inputMode == "gamepad" then -- 577
-		if gp.hasAim then -- 577
-			input.mdx = gp.aimX - input.mx -- 582
-			input.mdy = gp.aimY - input.my -- 583
-			input.mx = gp.aimX -- 584
-			input.my = gp.aimY -- 585
-			input.inside = true -- 586
-		else -- 586
-			input.mdx = 0 -- 588
-			input.mdy = 0 -- 589
-			input.inside = false -- 590
-		end -- 590
-		input.uiX = input.mx -- 592
-		input.uiY = input.my -- 593
-		input.uiDx = 0 -- 594
-		input.uiDy = 0 -- 595
-		input.uiInside = false -- 596
-		input.uiHeld = false -- 597
-		input.uiPressed = false -- 598
-		input.uiReleased = false -- 599
-		input.uiRightPressed = false -- 600
-		return -- 601
-	end -- 601
-	if touch.hasAim then -- 601
-		input.mdx = touch.aimX - input.mx -- 605
-		input.mdy = touch.aimY - input.my -- 606
-		input.mx = touch.aimX -- 607
-		input.my = touch.aimY -- 608
-		input.inside = true -- 609
-	else -- 609
-		input.mdx = 0 -- 611
-		input.mdy = 0 -- 612
-		input.inside = false -- 613
-	end -- 613
-	input.uiDx = 0 -- 615
-	input.uiDy = 0 -- 616
-	input.uiInside = false -- 617
-	input.uiHeld = false -- 618
-	input.uiPressed = false -- 619
-	input.uiReleased = false -- 620
-	input.uiRightPressed = false -- 621
-end -- 421
-____exports.TARGET = { -- 625
-	id = "handheld", -- 626
-	supportsKbm = false, -- 627
-	supportsTouch = true, -- 628
-	supportsGamepad = true, -- 629
-	supportsPortrait = false, -- 630
-	defaultInputMode = "gamepad", -- 631
-	supportedModes = {"gamepad", "touch"}, -- 632
-	modePrefOrder = HANDHELD_MODE_PREFS, -- 633
-	controlsGuideTabs = {{mode = "gamepad", label = "手柄"}, {mode = "touch", label = "触屏"}}, -- 634
-	getPlatformCaps = function(self) -- 639
-		local standaloneApk = isStandaloneApk() -- 640
-		local cfg = getReleaseConfig() -- 641
-		return { -- 642
-			kind = "android", -- 643
-			target = "handheld", -- 644
-			isDesktop = false, -- 645
-			isMobile = true, -- 646
-			isWeb = false, -- 647
-			isStandaloneAndroidApk = standaloneApk, -- 648
-			canToggleFullscreen = false, -- 649
-			canQuit = standaloneApk, -- 650
-			hasBackButton = true, -- 651
-			supportsHaptics = type(App.vibrate) == "function", -- 652
-			needsAudioUnlock = false, -- 653
-			isRelease = cfg ~= nil and cfg.isRelease == true, -- 654
-			defaultInputMode = "gamepad" -- 655
-		} -- 655
-	end, -- 639
-	canToggleFullscreen = function(self) -- 659
-		return false -- 660
-	end, -- 659
-	canQuitApp = function(self) -- 663
-		return isStandaloneApk() -- 664
-	end, -- 663
-	isReleaseMode = function(self) -- 667
-		local cfg = getReleaseConfig() -- 668
-		return cfg ~= nil and cfg.isRelease == true -- 669
-	end, -- 667
-	computeStageViewport = function(self, fullW, fullH, aspectMode) -- 672
-		return computeLandscapeSafeViewport(fullW, fullH, aspectMode) -- 673
-	end, -- 672
-	triggerHaptics = function(self, seconds, enabled) -- 676
-		triggerMobileHaptics(seconds, enabled) -- 677
-	end, -- 676
-	keyTagFor = function(self, action, mode, layout) -- 680
-		return keyTagHandheld(action, mode, layout) -- 681
-	end, -- 680
-	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout) -- 684
-		return adaptWorldKeyTagHandheld(rawKeyTag, mode) -- 685
-	end, -- 684
-	adaptHintSentence = function(self, text, mode, layout) -- 688
-		return adaptHintSentenceHandheld(text, mode, layout) -- 689
-	end, -- 688
-	controlsGuideRows = function(self, tab) -- 692
-		return tab == "touch" and GUIDE_TOUCH or GUIDE_GAMEPAD -- 693
-	end, -- 692
-	splashSkipHint = function(self, mode, layout) -- 696
-		if mode == "touch" then -- 696
-			return "轻触跳过" -- 697
-		end -- 697
-		return keyTagHandheld("confirm", "gamepad", layout) .. " / START  跳过" -- 698
-	end, -- 696
-	titleFooterHint = function(self, mode, layout) -- 701
-		if mode == "touch" then -- 701
-			return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持手柄与触屏" -- 703
-		end -- 703
-		return ("左摇杆 / 十字键择项   ·   " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 或点选启程" -- 707
-	end, -- 701
-	chapterFooterHint = function(self, mode, confirmTag) -- 710
-		if mode == "touch" then -- 710
-			return "轻触驿站预览   ·   再点或轻触入此卷章" -- 711
-		end -- 711
-		return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入" -- 712
-	end, -- 710
-	pauseFooterHint = function(self, mode, layout) -- 715
-		if mode == "touch" then -- 715
-			return "轻触确认   ·   点「继续游戏」续行" -- 716
-		end -- 716
-		return ((keyTagHandheld("back", "gamepad", layout) .. " / START 续行   ·   ") .. keyTagHandheld("confirm", "gamepad", layout)) .. " 确认" -- 717
-	end, -- 715
-	settingsFooterHint = function(self, mode, layout) -- 720
-		if mode == "touch" then -- 720
-			return "轻触任意条目切换   ·   设置自动保存" -- 721
-		end -- 721
-		return ((("左右或 " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 切换   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回暂停" -- 722
-	end, -- 720
-	controlsFooterRightHint = function(self, mode) -- 725
-		if mode == "touch" then -- 725
-			return "轻触右上页签切图 · 暂歇菜单可调操控设置" -- 726
-		end -- 726
-		return "LB / RB 或左右切换键位图" -- 727
-	end, -- 725
-	epilogueFooterHint = function(self, mode, layout) -- 730
-		if mode == "touch" then -- 730
-			return "轻触任一入口继续" -- 731
-		end -- 731
-		return ((keyTagHandheld("confirm", "gamepad", layout) .. " 确认   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回标题" -- 732
-	end, -- 730
-	settingsRows = function(self) -- 735
-		return HANDHELD_SETTINGS_ROWS -- 736
-	end, -- 735
-	settingsPauseLabel = function(self, settings) -- 739
-		return "操控设置 · " .. modePauseBadgeOf(settings.modePref) -- 740
-	end, -- 739
-	settingsHeaderTitle = function(self) -- 743
-		return "操控与声音" -- 744
-	end, -- 743
-	settingsHeaderSummary = function(self, activeMode, settings) -- 747
-		local stateText = settings ~= nil and settings.modePref ~= "auto" and "已锁定" or "自动切换" -- 748
-		return ((("当前模式：" .. inputModeLabelOf(activeMode)) .. "（") .. stateText) .. "） · 操控与音量实时生效" -- 749
-	end, -- 747
-	settingsValueText = function(self, rowId, settings, activeMode) -- 752
-		if rowId == "modeLock" then -- 752
-			return modeLockLabelOf(settings.modePref) -- 754
-		end -- 754
-		if rowId == "modeSelect" then -- 754
-			return settings.modePref == "auto" and "自动 · " .. inputModeLabelOf(activeMode) or modePrefLabelOf(settings.modePref) -- 757
-		end -- 757
-		if rowId == "modePref" then -- 757
-			local pref = settings.modePref -- 762
-			return pref == "auto" and ("自动切换（" .. inputModeLabelOf(activeMode)) .. "）" or "锁定 · " .. modePrefLabelOf(pref) -- 763
-		end -- 763
-		if rowId == "aimAssist" then -- 763
-			return settings.aimAssist and "开（触屏与手柄共用）" or "关" -- 767
-		end -- 767
-		if rowId == "gpLayout" then -- 767
-			return layoutLabelOf(settings.gamepadLayout) -- 768
-		end -- 768
-		if rowId == "crouchMode" then -- 768
-			return settings.crouchToggle and "点按切换" or "持续按住" -- 769
-		end -- 769
-		if rowId == "touchOpacity" then -- 769
-			return opacityLabelOf(settings.touchOpacity) -- 770
-		end -- 770
-		if rowId == "touchScale" then -- 770
-			return scaleLabelOf(settings.touchScale) -- 771
-		end -- 771
-		if rowId == "haptics" then -- 771
-			return settings.haptics and "开" or "关" -- 772
-		end -- 772
-		if rowId == "aspectMode" then -- 772
-			return aspectModeLabelOf(settings.aspectMode) -- 773
-		end -- 773
-		if rowId == "assistHints" then -- 773
-			return settings.assistHints and "开" or "关" -- 774
-		end -- 774
-		return volumeSettingText(rowId, settings) -- 775
-	end, -- 752
-	applySettingsDelta = function(self, rowId, delta, settings, input) -- 778
-		if rowId == "back" then -- 778
-			return "back" -- 784
-		end -- 784
-		local step = delta >= 2 and 1 or (delta <= -2 and -1 or delta) -- 785
-		local wrap = math.abs(delta) >= 2 -- 786
-		if rowId == "modeLock" then -- 786
-			input:toggleModeLock() -- 788
-			return "control" -- 789
-		end -- 789
-		if rowId == "modeSelect" then -- 789
-			input:cycleLockedMode(step) -- 792
-			return "control" -- 793
-		end -- 793
-		if rowId == "modePref" then -- 793
-			input:cycleModePref(step) -- 796
-			return "control" -- 797
-		end -- 797
-		if rowId == "aimAssist" then -- 797
-			settings.aimAssist = not settings.aimAssist -- 800
-			saveControlSettings(settings) -- 801
-			return "control" -- 802
-		end -- 802
-		if rowId == "gpLayout" then -- 802
-			settings.gamepadLayout = settings.gamepadLayout == "xbox" and "nintendo" or "xbox" -- 805
-			input.gamepadLayout = settings.gamepadLayout -- 806
-			saveControlSettings(settings) -- 807
-			return "control" -- 808
-		end -- 808
-		if rowId == "crouchMode" then -- 808
-			settings.crouchToggle = not settings.crouchToggle -- 811
-			saveControlSettings(settings) -- 812
-			return "control" -- 813
-		end -- 813
-		if rowId == "touchOpacity" then -- 813
-			settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, step) -- 816
-			saveControlSettings(settings) -- 817
-			return "control" -- 818
-		end -- 818
-		if rowId == "touchScale" then -- 818
-			settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, step) -- 821
-			saveControlSettings(settings) -- 822
-			return "control" -- 823
-		end -- 823
-		if rowId == "haptics" then -- 823
-			settings.haptics = not settings.haptics -- 826
-			saveControlSettings(settings) -- 827
-			if settings.haptics then -- 827
-				input:vibrate(0.018) -- 829
-			end -- 829
-			return "control" -- 831
-		end -- 831
-		if rowId == "aspectMode" then -- 831
-			settings.aspectMode = settings.aspectMode == "fill" and "standard16x9" or "fill" -- 834
-			saveControlSettings(settings) -- 835
-			return "viewport" -- 836
-		end -- 836
-		if rowId == "assistHints" then -- 836
-			settings.assistHints = not settings.assistHints -- 839
-			saveControlSettings(settings) -- 840
-			return "assist" -- 841
-		end -- 841
-		if applyVolumeSetting(rowId, step, settings, wrap) then -- 841
-			return "audio" -- 843
-		end -- 843
-		return "none" -- 844
-	end, -- 778
-	createDriver = function(self, settings) -- 847
-		return __TS__New(HandheldInputDriver, settings) -- 848
-	end -- 847
-} -- 847
-return ____exports -- 847
+local ____lualib = require("lualib_bundle")
+local __TS__StringSplit = ____lualib.__TS__StringSplit
+local __TS__Class = ____lualib.__TS__Class
+local __TS__New = ____lualib.__TS__New
+local ____exports = {}
+local ____Dora = require("Dora")
+local App = ____Dora.App
+local ____aim_assist = require("Script.watch.input.aim_assist")
+local collectAimTargets = ____aim_assist.collectAimTargets
+local projectMuzzle = ____aim_assist.projectMuzzle
+local ____gamepad_core = require("Script.watch.input.gamepad_core")
+local GamepadRouter = ____gamepad_core.GamepadRouter
+local ____touch_core = require("Script.watch.input.touch_core")
+local TouchRouter = ____touch_core.TouchRouter
+local ____touch_hud_landscape = require("Script.watch.input.touch_hud_landscape")
+local TouchControls = ____touch_hud_landscape.TouchControls
+local ____play_prompts = require("Script.watch.fe.ui.play_prompts")
+local isCutsceneBlockingPlay = ____play_prompts.isCutsceneBlockingPlay
+local ____platform_mobile = require("Script.watch.platform_mobile")
+local computeLandscapeSafeViewport = ____platform_mobile.computeLandscapeSafeViewport
+local triggerMobileHaptics = ____platform_mobile.triggerMobileHaptics
+local ____controls_config = require("Script.watch.controls_config")
+local DEADZONE_STEPS = ____controls_config.DEADZONE_STEPS
+local TOUCH_OPACITY_STEPS = ____controls_config.TOUCH_OPACITY_STEPS
+local TOUCH_SCALE_STEPS = ____controls_config.TOUCH_SCALE_STEPS
+local applyVolumeSetting = ____controls_config.applyVolumeSetting
+local aspectModeLabelOf = ____controls_config.aspectModeLabelOf
+local deadzoneLabelOf = ____controls_config.deadzoneLabelOf
+local inputModeLabelOf = ____controls_config.inputModeLabelOf
+local layoutLabelOf = ____controls_config.layoutLabelOf
+local modeLockLabelOf = ____controls_config.modeLockLabelOf
+local modePauseBadgeOf = ____controls_config.modePauseBadgeOf
+local modePrefLabelOf = ____controls_config.modePrefLabelOf
+local nextStepValue = ____controls_config.nextStepValue
+local opacityLabelOf = ____controls_config.opacityLabelOf
+local saveControlSettings = ____controls_config.saveControlSettings
+local scaleLabelOf = ____controls_config.scaleLabelOf
+local volumeSettingText = ____controls_config.volumeSettingText
+local ____target_types = require("Script.watch.target_types")
+local getReleaseConfig = ____target_types.getReleaseConfig
+local HANDHELD_MODE_PREFS = {"auto", "gamepad", "touch"}
+local HANDHELD_SETTINGS_ROWS = {
+	{id = "modeLock", title = "锁定操作模式"},
+	{id = "modeSelect", title = "操作模式"},
+	{id = "aimAssist", title = "瞄准磁吸"},
+	{id = "gpLayout", title = "手柄确认键"},
+	{id = "crouchMode", title = "手柄蹲伏方式"},
+	{id = "deadzone", title = "摇杆死区"},
+	{id = "touchOpacity", title = "触控按键透度"},
+	{id = "touchScale", title = "触控按键大小"},
+	{id = "haptics", title = "触觉震动反馈"},
+	{id = "masterVol", title = "主音量"},
+	{id = "bgmVol", title = "音乐音量"},
+	{id = "sfxVol", title = "音效与环境"},
+	{id = "voiceVol", title = "人声音量"},
+	{id = "aspectMode", title = "画面比例"},
+	{id = "assistHints", title = "游戏辅助"},
+	{id = "back", title = "返回暂歇菜单"}
+}
+local GUIDE_GAMEPAD = {subtitle = "手柄操作说明 · 掌机横屏", soldierRows = {
+	{"左摇杆 / 十字键", "左右、前后纵深移动"},
+	{"右摇杆 + RT / X", "360° 瞄准与发射火铳（含轻磁吸）"},
+	{"按住 LT / LB", "贴靠柜台 / 街垒挡下铅丸"},
+	{"A 键", "平地翻滚 / 靠近矮柜翻越"},
+	{"Y / RB 键", "递物 / 轻敲安抚 / 按住推车"},
+	{"B / R3 · 摇杆连线", "开 3×3 慢时换弹盘 · 盘内 B 清空重画"},
+	{"START / BACK / L3", "暂歇 / 长按重试 / 取得神器后切换"}
+}, childRows = {
+	{"左摇杆轻推", "内圈轻步慢走（LT/LB 亦可）"},
+	{"B 键", "蹲伏隐蔽 · 穿低拱与桌底"},
+	{"A 键", "跳跃攀上石阶与矮台"},
+	{"Y / RB 键", "拾瓶 / 敲塔门 / 握柄拉车"},
+	{"RT/X 按住→松开", "右摇杆调落点投瓶 · B 取消"},
+	{"START / BACK", "暂歇 / 长按重试检查点"}
+}}
+local GUIDE_TOUCH = {subtitle = "触屏操作说明 · 掌机横屏", soldierRows = {
+	{"左水墨摇杆", "全向走位与里外道切线"},
+	{"点屏 / 开火钮", "拖屏或开火钮瞄准松手射，拖取消圈放弃"},
+	{"掩体开关", "轻点贴靠掩体，再点或翻滚离掩"},
+	{"翻滚 / 翻越", "平地翻滚，贴近矮柜自动翻越"},
+	{"交互 / 战备", "推车锁定、长按牵手，战备道具独立直点"},
+	{"换弹 / 九宫格", "单指一笔划连，盘底可收起或用备用弹包"}
+}, childRows = {
+	{"摇杆内圈 / 轻步", "轻推内圈或点轻步压低脚步声"},
+	{"蹲伏开关", "点按蹲下钻桌穿拱，矮顶外点跳顺滑起身"},
+	{"跳跃钮", "攀上石阶、红布车与矮台"},
+	{"投瓶拖瞄", "直接拖屏或按住投瓶瞄准，拖取消圈放弃"},
+	{"交互 / 拉车", "拾瓶、敲塔门、点拉车锁定握柄"},
+	{"右上暂歇", "顶栏随时暂歇，手柄与触屏可混用"}
+}}
+local function isStandaloneApk()
+	local cfg = getReleaseConfig()
+	return cfg ~= nil and cfg.platform == "Android"
+end
+local function keyTagHandheld(action, mode, layout)
+	if mode == "touch" then
+		if action == "interact" then
+			return "点按"
+		end
+		if action == "jump" then
+			return "跳/滚"
+		end
+		if action == "crouch" then
+			return "蹲伏"
+		end
+		if action == "cover" then
+			return "掩体"
+		end
+		if action == "fire" then
+			return "开火"
+		end
+		if action == "aim" then
+			return "拖投瓶"
+		end
+		if action == "pause" then
+			return "暂歇"
+		end
+		if action == "retry" then
+			return "重试"
+		end
+		if action == "confirm" then
+			return "点选"
+		end
+		if action == "back" then
+			return "返回"
+		end
+		return "穿梭"
+	end
+	local confirmBtn = layout == "nintendo" and "B" or "A"
+	local backBtn = layout == "nintendo" and "A" or "B"
+	if action == "interact" then
+		return "Y / RB"
+	end
+	if action == "jump" then
+		return "A"
+	end
+	if action == "crouch" then
+		return "B"
+	end
+	if action == "cover" then
+		return "LT / LB"
+	end
+	if action == "fire" then
+		return "RT / X"
+	end
+	if action == "aim" then
+		return "RT / X"
+	end
+	if action == "pause" then
+		return "START"
+	end
+	if action == "retry" then
+		return "长按 BACK"
+	end
+	if action == "confirm" then
+		return confirmBtn
+	end
+	if action == "back" then
+		return backBtn
+	end
+	return "L3"
+end
+local function adaptWorldKeyTagHandheld(rawKeyTag, mode)
+	if mode == "touch" then
+		if rawKeyTag == "E" then
+			return "轻触"
+		end
+		if rawKeyTag == "按住 E" then
+			return "长按交互"
+		end
+		if rawKeyTag == "松开再按住 E" then
+			return "松开再长按"
+		end
+		if rawKeyTag == "按住 E + D" or rawKeyTag == "E 握柄 + D" then
+			return "点推车+摇杆"
+		end
+		if rawKeyTag == "F" or rawKeyTag == "左键" then
+			return "开火"
+		end
+		if rawKeyTag == "按住 F" then
+			return "拖投瓶"
+		end
+		if rawKeyTag == "松开 F" then
+			return "松手投"
+		end
+		if rawKeyTag == "按住 Ctrl" then
+			return "点蹲伏"
+		end
+		if rawKeyTag == "按住 Shift" then
+			return "点掩体"
+		end
+		if rawKeyTag == "连线" then
+			return "一笔划连"
+		end
+		return rawKeyTag
+	end
+	if rawKeyTag == "E" then
+		return "Y"
+	end
+	if rawKeyTag == "按住 E" then
+		return "按住 Y"
+	end
+	if rawKeyTag == "松开再按住 E" then
+		return "松开再按 Y"
+	end
+	if rawKeyTag == "按住 E + D" then
+		return "按住 Y + 右"
+	end
+	if rawKeyTag == "E 握柄 + D" then
+		return "Y 握柄 + 右"
+	end
+	if rawKeyTag == "F" or rawKeyTag == "左键" then
+		return "RT / X"
+	end
+	if rawKeyTag == "按住 F" then
+		return "按住 RT"
+	end
+	if rawKeyTag == "松开 F" then
+		return "松开 RT"
+	end
+	if rawKeyTag == "按住 Ctrl" then
+		return "按住 B"
+	end
+	if rawKeyTag == "按住 Shift" then
+		return "按住 LT"
+	end
+	if rawKeyTag == "连线" then
+		return "摇杆/触屏连线"
+	end
+	if rawKeyTag == "→" then
+		return "右推摇杆"
+	end
+	return rawKeyTag
+end
+local function adaptHintSentenceHandheld(text, mode, layout)
+	if text == "" then
+		return text
+	end
+	if mode == "touch" then
+		return table.concat(
+			__TS__StringSplit(
+				table.concat(
+					__TS__StringSplit(
+						table.concat(
+							__TS__StringSplit(
+								table.concat(
+									__TS__StringSplit(
+										table.concat(
+											__TS__StringSplit(
+												table.concat(
+													__TS__StringSplit(
+														table.concat(
+															__TS__StringSplit(
+																table.concat(
+																	__TS__StringSplit(
+																		table.concat(
+																			__TS__StringSplit(
+																				table.concat(
+																					__TS__StringSplit(
+																						table.concat(
+																							__TS__StringSplit(
+																								table.concat(
+																									__TS__StringSplit(
+																										table.concat(
+																											__TS__StringSplit(
+																												table.concat(
+																													__TS__StringSplit(
+																														table.concat(
+																															__TS__StringSplit(
+																																table.concat(
+																																	__TS__StringSplit(
+																																		table.concat(
+																																			__TS__StringSplit(
+																																				table.concat(
+																																					__TS__StringSplit(
+																																						table.concat(
+																																							__TS__StringSplit(
+																																								table.concat(
+																																									__TS__StringSplit(
+																																										table.concat(
+																																											__TS__StringSplit(
+																																												table.concat(
+																																													__TS__StringSplit(
+																																														table.concat(
+																																															__TS__StringSplit(
+																																																table.concat(
+																																																	__TS__StringSplit(
+																																																		table.concat(
+																																																			__TS__StringSplit(
+																																																				table.concat(
+																																																					__TS__StringSplit(
+																																																						table.concat(
+																																																							__TS__StringSplit(
+																																																								table.concat(
+																																																									__TS__StringSplit(
+																																																										table.concat(
+																																																											__TS__StringSplit(
+																																																												table.concat(
+																																																													__TS__StringSplit(
+																																																														table.concat(
+																																																															__TS__StringSplit(
+																																																																table.concat(
+																																																																	__TS__StringSplit(
+																																																																		table.concat(
+																																																																			__TS__StringSplit(
+																																																																				table.concat(
+																																																																					__TS__StringSplit(
+																																																																						table.concat(
+																																																																							__TS__StringSplit(
+																																																																								table.concat(
+																																																																									__TS__StringSplit(
+																																																																										table.concat(
+																																																																											__TS__StringSplit(
+																																																																												table.concat(
+																																																																													__TS__StringSplit(
+																																																																														table.concat(
+																																																																															__TS__StringSplit(
+																																																																																table.concat(
+																																																																																	__TS__StringSplit(
+																																																																																		table.concat(
+																																																																																			__TS__StringSplit(text, "按住 [E]+[D]"),
+																																																																																			"点按推/拉车并推摇杆"
+																																																																																		),
+																																																																																		"[E]+[D]"
+																																																																																	),
+																																																																																	"推/拉车并推摇杆"
+																																																																																),
+																																																																																"速按 [CTRL]"
+																																																																															),
+																																																																															"点按「蹲伏」"
+																																																																														),
+																																																																														"按住 [CTRL]"
+																																																																													),
+																																																																													"点按「蹲伏」"
+																																																																												),
+																																																																												"按 [CTRL]"
+																																																																											),
+																																																																											"点按「蹲伏」"
+																																																																										),
+																																																																										"[CTRL]"
+																																																																									),
+																																																																									"「蹲伏」"
+																																																																								),
+																																																																								"按住 [SHIFT]"
+																																																																							),
+																																																																							"点按「轻步/掩体」"
+																																																																						),
+																																																																						"[SHIFT]"
+																																																																					),
+																																																																					"「轻步/掩体」"
+																																																																				),
+																																																																				"按住 [F]"
+																																																																			),
+																																																																			"按住「投瓶」拖拽"
+																																																																		),
+																																																																		"[F]"
+																																																																	),
+																																																																	"「投瓶」"
+																																																																),
+																																																																"按住 E"
+																																																															),
+																																																															"长按「交互」"
+																																																														),
+																																																														"按 [E]"
+																																																													),
+																																																													"点按「交互」"
+																																																												),
+																																																												"[E]"
+																																																											),
+																																																											"「交互」"
+																																																										),
+																																																										"方向键"
+																																																									),
+																																																									"左下摇杆"
+																																																								),
+																																																								"按 [ESC]"
+																																																							),
+																																																							"轻触右上「暂歇」"
+																																																						),
+																																																						"[ESC]"
+																																																					),
+																																																					"右上「暂歇」"
+																																																				),
+																																																				"按 [SPACE]"
+																																																			),
+																																																			"点按「翻滚/跳跃」"
+																																																		),
+																																																		"[SPACE]"
+																																																	),
+																																																	"「翻滚/跳跃」"
+																																																),
+																																																"按 [R]"
+																																															),
+																																															"在暂歇菜单重试"
+																																														),
+																																														"[A/D]"
+																																													),
+																																													"左下摇杆"
+																																												),
+																																												"[W/S]"
+																																											),
+																																											"摇杆上下"
+																																										),
+																																										"[W]"
+																																									),
+																																									"摇杆向上"
+																																								),
+																																								"[S]"
+																																							),
+																																							"摇杆向下"
+																																						),
+																																						"鼠标瞄准，左键发射火铳"
+																																					),
+																																					"点屏或拖「开火」发射火铳"
+																																				),
+																																				"左键先手击倒"
+																																			),
+																																			"点屏或「开火」先手击倒"
+																																		),
+																																		"左键发射火铳"
+																																	),
+																																	"点屏或「开火」发射火铳"
+																																),
+																																"左键发铳"
+																															),
+																															"点屏或「开火」发铳"
+																														),
+																														"左键"
+																													),
+																													"点屏或「开火」"
+																												),
+																												"鼠标"
+																											),
+																											"触屏"
+																										),
+																										"按 E 再次启程"
+																									),
+																									"轻触屏幕再次启程"
+																								),
+																								"点按 E"
+																							),
+																							"点按「交互」"
+																						),
+																						"点 E"
+																					),
+																					"点按「交互」"
+																				),
+																				"按 E"
+																			),
+																			"点按「交互」"
+																		),
+																		"按住 F"
+																	),
+																	"按住「投瓶」"
+																),
+																"按 F"
+															),
+															"「开火」"
+														),
+														"点 F"
+													),
+													"「开火」"
+												),
+												"按空格"
+											),
+											"「跳跃」"
+										),
+										"空格"
+									),
+									"「跳跃」"
+								),
+								"按 Q"
+							),
+							"「换弹」"
+						),
+						"按 T"
+					),
+					"「穿梭」"
+				),
+				"Esc 暂歇"
+			),
+			"轻触右上暂歇"
+		)
+	end
+	local backBtn = layout == "nintendo" and "A" or "B"
+	return table.concat(
+		__TS__StringSplit(
+			table.concat(
+				__TS__StringSplit(
+					table.concat(
+						__TS__StringSplit(
+							table.concat(
+								__TS__StringSplit(
+									table.concat(
+										__TS__StringSplit(
+											table.concat(
+												__TS__StringSplit(
+													table.concat(
+														__TS__StringSplit(
+															table.concat(
+																__TS__StringSplit(
+																	table.concat(
+																		__TS__StringSplit(
+																			table.concat(
+																				__TS__StringSplit(
+																					table.concat(
+																						__TS__StringSplit(
+																							table.concat(
+																								__TS__StringSplit(
+																									table.concat(
+																										__TS__StringSplit(
+																											table.concat(
+																												__TS__StringSplit(
+																													table.concat(
+																														__TS__StringSplit(
+																															table.concat(
+																																__TS__StringSplit(
+																																	table.concat(
+																																		__TS__StringSplit(
+																																			table.concat(
+																																				__TS__StringSplit(
+																																					table.concat(
+																																						__TS__StringSplit(
+																																							table.concat(
+																																								__TS__StringSplit(
+																																									table.concat(
+																																										__TS__StringSplit(
+																																											table.concat(
+																																												__TS__StringSplit(
+																																													table.concat(
+																																														__TS__StringSplit(
+																																															table.concat(
+																																																__TS__StringSplit(
+																																																	table.concat(
+																																																		__TS__StringSplit(
+																																																			table.concat(
+																																																				__TS__StringSplit(
+																																																					table.concat(
+																																																						__TS__StringSplit(
+																																																							table.concat(
+																																																								__TS__StringSplit(
+																																																									table.concat(
+																																																										__TS__StringSplit(
+																																																											table.concat(
+																																																												__TS__StringSplit(
+																																																													table.concat(
+																																																														__TS__StringSplit(
+																																																															table.concat(
+																																																																__TS__StringSplit(
+																																																																	table.concat(
+																																																																		__TS__StringSplit(
+																																																																			table.concat(
+																																																																				__TS__StringSplit(
+																																																																					table.concat(
+																																																																						__TS__StringSplit(text, "[SHIFT]"),
+																																																																						"[LT/LB]"
+																																																																					),
+																																																																					"[CTRL]"
+																																																																				),
+																																																																				"[B]"
+																																																																			),
+																																																																			"[E]+[D]"
+																																																																		),
+																																																																		"[Y]+右推"
+																																																																	),
+																																																																	"[E]"
+																																																																),
+																																																																"[Y]"
+																																																															),
+																																																															"[F]"
+																																																														),
+																																																														"[RT/X]"
+																																																													),
+																																																													"[SPACE]"
+																																																												),
+																																																												"[A]"
+																																																											),
+																																																											"[W/S]"
+																																																										),
+																																																										"左摇杆上下"
+																																																									),
+																																																									"[A/D]"
+																																																								),
+																																																								"左摇杆左右"
+																																																							),
+																																																							"[W]"
+																																																						),
+																																																						"左摇杆向上"
+																																																					),
+																																																					"[S]"
+																																																				),
+																																																				"左摇杆向下"
+																																																			),
+																																																			"[ESC]"
+																																																		),
+																																																		"[START]"
+																																																	),
+																																																	"[R]"
+																																																),
+																																																"长按 [BACK]"
+																																															),
+																																															"鼠标瞄准，左键发射火铳"
+																																														),
+																																														"右摇杆瞄准，按 [RT/X] 发射火铳"
+																																													),
+																																													"左键先手击倒"
+																																												),
+																																												"按 [RT/X] 先手击倒"
+																																											),
+																																											"左键发射火铳"
+																																										),
+																																										"按 [RT/X] 发射火铳"
+																																									),
+																																									"左键发铳"
+																																								),
+																																								"按 [RT/X] 发铳"
+																																							),
+																																							"按 E 再次启程"
+																																						),
+																																						"按 Y 再次启程"
+																																					),
+																																					"按住 E"
+																																				),
+																																				"按住 Y"
+																																			),
+																																			"点按 E"
+																																		),
+																																		"按 Y"
+																																	),
+																																	"点 E"
+																																),
+																																"按 Y"
+																															),
+																															"按 E"
+																														),
+																														"按 Y"
+																													),
+																													"按住 F"
+																												),
+																												"按住 RT"
+																											),
+																											"按 F"
+																										),
+																										"按 RT/X"
+																									),
+																									"点 F"
+																								),
+																								"按 RT/X"
+																							),
+																							"按空格"
+																						),
+																						"按 A"
+																					),
+																					"空格"
+																				),
+																				"A"
+																			),
+																			"按左键"
+																		),
+																		"按 RT/X"
+																	),
+																	"点左键"
+																),
+																"按 RT/X"
+															),
+															"左键"
+														),
+														"RT/X"
+													),
+													"按 Q"
+												),
+												"按 B / R3"
+											),
+											"点 Q"
+										),
+										"按 B / R3"
+									),
+									"按 T"
+								),
+								"按 L3"
+							),
+							"方向键"
+						),
+						"左摇杆"
+					),
+					"Esc 暂歇"
+				),
+				"START 暂歇"
+			),
+			"返回"
+		),
+		("按 " .. backBtn) .. " 返回" or ","
+	)
+end
+local HandheldInputDriver = __TS__Class()
+HandheldInputDriver.name = "HandheldInputDriver"
+function HandheldInputDriver.prototype.____constructor(self, settings)
+	self.defaultMode = "gamepad"
+	self.lastEnemyTargets = {}
+	self.settings = settings
+	if settings.modePref == "kbm" then
+		settings.modePref = "auto"
+	end
+	self.touchRouter = __TS__New(TouchRouter, settings, {enableMouseCompat = false, enablePortrait = false})
+	self.gamepadRouter = __TS__New(GamepadRouter, settings)
+end
+function HandheldInputDriver.prototype.attach(self, parent, _hooks)
+	self.touchRouter:attach(parent)
+	self.gamepadRouter:attach(parent)
+	if self.touchControls == nil then
+		self.touchControls = __TS__New(TouchControls, parent)
+	end
+end
+function HandheldInputDriver.prototype.syncFrame(self, ctx)
+	local vp = ctx.viewport
+	local p = ctx.play
+	local isPlayMode = ctx.mode == 1 and ctx.screen == "play" and p ~= nil
+	local gameplayActive = isPlayMode
+	local ____temp_2 = not gameplayActive or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or ctx.ledgerOpen == true
+	if not ____temp_2 then
+		local ____opt_0 = p.tutorialGuide
+		____temp_2 = (____opt_0 and ____opt_0.completed) == true
+	end
+	local modal = ____temp_2
+	local reloadActive = isPlayMode and p ~= nil and not p.paused and p.reloadOpen
+	local craftActive = isPlayMode and p ~= nil and not p.paused and p.craftBench.active
+	local talentOfferCount = #ctx.storyTalentBoxes
+	local ____temp_3
+	if isPlayMode and p ~= nil then
+		____temp_3 = isCutsceneBlockingPlay(p)
+	else
+		____temp_3 = false
+	end
+	local cutsceneBlocking = ____temp_3
+	local allowDepth = p ~= nil and p.room.depth ~= nil
+	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower")
+	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not p.gripping and not modal and not cutsceneBlocking and p.escort.state ~= "calming"
+	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed and not modal and not cutsceneBlocking
+	local inLowArch = p ~= nil and p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h
+	local inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end"
+	local enemyTargets = canShoot and self.settings.aimAssist and p ~= nil and collectAimTargets(p, ctx.cam, vp.stageW, vp.stageH) or ({})
+	self.lastSyncCtx = ctx
+	self.lastEnemyTargets = enemyTargets
+	self:syncTouchOverlay(ctx)
+	local muzzle = p ~= nil and projectMuzzle(p, ctx.cam) or nil
+	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5
+	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38
+	local gpCtx = {
+		stageW = vp.stageW,
+		stageH = vp.stageH,
+		uiScale = vp.uiScale,
+		modal = modal,
+		gameplayActive = gameplayActive,
+		reloadActive = reloadActive,
+		craftActive = craftActive,
+		talentOfferCount = talentOfferCount,
+		childMode = p ~= nil and p.childMode,
+		allowDepth = allowDepth,
+		canShoot = canShoot,
+		canBottleAim = canBottleAim,
+		playerRolling = p ~= nil and p.player.rollT > 0,
+		inLowArch = inLowArch,
+		inTowerEnd = inTowerEnd,
+		playerFacing = p ~= nil and p.player.facing or 1,
+		playerScreenX = playerScreenX,
+		playerScreenY = playerScreenY,
+		enemyTargets = enemyTargets
+	}
+	self.gamepadRouter:setFrameContext(gpCtx, ctx.dt)
+end
+function HandheldInputDriver.prototype.renderOverlay(self)
+	local ____opt_8 = self.touchControls
+	if ____opt_8 ~= nil then
+		____opt_8:render(self.touchRouter)
+	end
+end
+function HandheldInputDriver.prototype.clearTransient(self, keepTouchToggles)
+	self.touchRouter:releaseAll(keepTouchToggles)
+	self.gamepadRouter:clearTransient()
+end
+function HandheldInputDriver.prototype.vibrate(self, seconds)
+	self.touchRouter:vibrate(seconds)
+end
+function HandheldInputDriver.prototype.syncTouchOverlay(self, ctx, modeOverride, dtOverride)
+	if self.touchControls == nil then
+		return
+	end
+	local pref = self.settings.modePref
+	local activeMode = modeOverride or ctx.input.inputMode
+	local modeLocked = pref ~= "auto"
+	local inMenuScreen = ctx.screen ~= "play" or ctx.play == nil or ctx.play.paused
+	local ____temp_11
+	if pref == "touch" then
+		____temp_11 = true
+	else
+		local ____temp_10
+		if pref == "gamepad" then
+			____temp_10 = false
+		else
+			____temp_10 = activeMode == "touch"
+		end
+		____temp_11 = ____temp_10
+	end
+	local overlayActive = ____temp_11
+	self.touchControls:syncContext({
+		viewport = ctx.viewport,
+		mode = ctx.mode,
+		screen = ctx.screen,
+		play = ctx.play,
+		run = ctx.run,
+		cam = ctx.cam,
+		router = self.touchRouter,
+		overlayActive = overlayActive,
+		activeInputMode = activeMode,
+		modeLocked = modeLocked,
+		inMenuScreen = inMenuScreen,
+		allowAutoGameplayTouch = pref == "auto" or pref == "touch",
+		allowMouseOnOverlay = false,
+		showWebTopPills = false,
+		canToggleFullscreen = false,
+		assistHintsEnabled = ctx.assistHintsEnabled,
+		isMuted = ctx.isMuted,
+		isFullscreen = false,
+		storyTalentBoxes = ctx.storyTalentBoxes,
+		escortDeathBoxes = ctx.escortDeathBoxes,
+		ledgerOpen = ctx.ledgerOpen,
+		ledgerBox = ctx.ledgerBox,
+		talentToggleBox = ctx.talentToggleBox,
+		hudPauseBox = ctx.hudPauseBox,
+		tutorialQuick = ctx.tutorialQuick,
+		jitTipClose = ctx.jitTipClose,
+		reloadWheelLayout = ctx.reloadWheelLayout,
+		craftSelectedIdx = ctx.craftSelectedIdx,
+		enemyTargets = self.lastEnemyTargets,
+		dt = dtOverride ~= nil and dtOverride or ctx.dt
+	})
+end
+function HandheldInputDriver.prototype.onInputModeChanged(self, mode)
+	if mode ~= "touch" then
+		self.touchRouter:releaseAll(false)
+	end
+	if mode ~= "gamepad" then
+		self.gamepadRouter:clearTransient()
+	end
+	if self.lastSyncCtx ~= nil then
+		self:syncTouchOverlay(self.lastSyncCtx, mode, 0)
+	end
+end
+function HandheldInputDriver.prototype.shouldShowTouchControls(self, input, _vp)
+	if self.settings.modePref == "touch" then
+		return true
+	end
+	if self.settings.modePref == "gamepad" then
+		return false
+	end
+	return input.inputMode == "touch"
+end
+function HandheldInputDriver.prototype.getTouchRouter(self)
+	return self.touchRouter
+end
+function HandheldInputDriver.prototype.getGamepadRouter(self)
+	return self.gamepadRouter
+end
+function HandheldInputDriver.prototype.getTouchControls(self)
+	return self.touchControls
+end
+function HandheldInputDriver.prototype.injectTouch(self, phase, id, x, y, fromMouse)
+	self.touchRouter:injectTouch(
+		phase,
+		id,
+		x,
+		y,
+		fromMouse == true
+	)
+end
+function HandheldInputDriver.prototype.setGamepadSim(self, state)
+	self.gamepadRouter:setSimulatedState(state)
+end
+function HandheldInputDriver.prototype.pollInto(self, input)
+	input.gamepadLayout = self.settings.gamepadLayout
+	local touch = self.touchRouter:consumeSnapshot()
+	local gp = self.gamepadRouter:consumeSnapshot()
+	if gp.hadGamepadInput or touch.hadRealTouch then
+		input.userInteracted = true
+	end
+	local pref = self.settings.modePref
+	if pref == "gamepad" or pref == "touch" then
+		input:setInputMode(pref)
+	elseif gp.hadGamepadInput then
+		input:setInputMode("gamepad")
+	elseif touch.hadGameplayTouch then
+		input:setInputMode("touch")
+	elseif input.inputMode == "kbm" then
+		input:setInputMode("gamepad")
+	end
+	local activeMode = input.inputMode
+	local modeLocked = pref ~= "auto"
+	local syncCtx = self.lastSyncCtx
+	local inMenuScreen = syncCtx == nil or syncCtx.screen ~= "play" or syncCtx.play == nil or syncCtx.play.paused
+	local inSettingsScreen = syncCtx ~= nil and syncCtx.settingsOpen == true
+	local inActivePlay = syncCtx ~= nil and syncCtx.screen == "play" and syncCtx.play ~= nil and not syncCtx.play.paused
+	local acceptGp = not modeLocked or activeMode == "gamepad"
+	local acceptTouch = not modeLocked or activeMode == "touch"
+	input.moveX = acceptGp and gp.moveX ~= 0 and gp.moveX or (acceptTouch and touch.moveX or 0)
+	input.moveY = acceptGp and gp.moveY ~= 0 and gp.moveY or (acceptTouch and touch.moveY or 0)
+	input:applyKeyHeld(
+		acceptGp and gp.jumpHeld or acceptTouch and touch.jumpHeld,
+		acceptGp and gp.crouchHeld or acceptTouch and touch.crouchHeld,
+		acceptGp and gp.coverHeld or acceptTouch and touch.coverHeld,
+		acceptGp and gp.interactHeld or acceptTouch and touch.interactHeld,
+		acceptGp and gp.aimHeld or acceptTouch and touch.aimHeld,
+		acceptGp and gp.fireHeld or acceptTouch and touch.fireHeld,
+		acceptGp and gp.flareHeld,
+		false,
+		false,
+		false,
+		false
+	)
+	input:resetFrameSignals()
+	if acceptGp then
+		if gp.jumpPressed then
+			input.jump.pressed = true
+		end
+		if gp.crouchPressed then
+			input.crouch.pressed = true
+		end
+		if gp.interactPressed then
+			input.interact.pressed = true
+		end
+		if gp.aimPressed then
+			input.aim.pressed = true
+		end
+		if gp.firePressed then
+			input.fire.pressed = true
+		end
+		if gp.flarePressed then
+			input.flare.pressed = true
+		end
+		if gp.pausePressed then
+			input.pause.pressed = true
+		end
+		if gp.retryPressed then
+			input.retry.pressed = true
+		end
+		if gp.artifactPressed then
+			input.artifactTogglePressed = true
+		end
+		if gp.anyActionEdge then
+			input.splashSkipPressed = true
+		end
+		if gp.bottleCanceled then
+			input.bottleCanceled = true
+			input.aim.held = false
+			input.aim.pressed = false
+			input.aim.released = false
+		end
+		input.navUp = gp.navUp
+		input.navDown = gp.navDown
+		input.navLeft = gp.navLeft
+		input.navRight = gp.navRight
+		input.navConfirm = gp.navConfirm
+		input.navBack = gp.navBack
+		input.navPrevTab = gp.navPrevTab
+		input.navNextTab = gp.navNextTab
+		input.reloadDirCol = gp.reloadDirCol
+		input.reloadDirRow = gp.reloadDirRow
+		input.reloadStepEdge = gp.reloadStepEdge
+		input.reloadAutoStep = gp.reloadAutoStep
+		input.reloadConfirm = gp.reloadConfirm
+		input.reloadReset = gp.reloadReset
+		input.talentDelta = gp.talentDelta
+		input.talentConfirm = gp.talentConfirm
+		input.talentToggle = gp.talentToggle
+		input.retryHoldProgress = gp.retryHoldProgress
+	end
+	if acceptTouch then
+		if touch.jumpPressed then
+			input.jump.pressed = true
+		end
+		if touch.interactPressed then
+			input.interact.pressed = true
+		end
+		if touch.firePressed then
+			input.fire.pressed = true
+		end
+		if touch.flarePressed then
+			input.flare.pressed = true
+		end
+		if touch.pausePressed then
+			input.pause.pressed = true
+		end
+		if touch.retryPressed then
+			input.retry.pressed = true
+		end
+		if touch.artifactPressed then
+			input.artifactTogglePressed = true
+		end
+		if touch.mutePressed then
+			input.muteTogglePressed = true
+		end
+		if touch.anyTapBegan then
+			input.splashSkipPressed = true
+		end
+		if touch.zoneTap ~= "" then
+			input.touchZoneTap = touch.zoneTap
+		end
+		if touch.navUp then
+			input.navUp = true
+		end
+		if touch.navDown then
+			input.navDown = true
+		end
+		if touch.navLeft then
+			input.navLeft = true
+		end
+		if touch.navRight then
+			input.navRight = true
+		end
+		if touch.navConfirm then
+			input.navConfirm = true
+		end
+		if touch.navBack then
+			input.navBack = true
+		end
+		if touch.bottleCanceled then
+			input.bottleCanceled = true
+			input.aim.held = false
+			input.aim.pressed = false
+			input.aim.released = false
+		end
+	end
+	if modeLocked and inActivePlay and activeMode == "gamepad" and touch.emergencyPausePressed then
+		input.pause.pressed = true
+	end
+	if modeLocked and inSettingsScreen and activeMode ~= "gamepad" then
+		if gp.dpadUp then
+			input.navUp = true
+		end
+		if gp.dpadDown then
+			input.navDown = true
+		end
+		if gp.dpadLeft then
+			input.navLeft = true
+		end
+		if gp.dpadRight then
+			input.navRight = true
+		end
+		if gp.navConfirm then
+			input.navConfirm = true
+		end
+		if gp.navBack then
+			input.navBack = true
+		end
+	end
+	input.craftConfirm = input.navConfirm
+	input.craftCancel = input.navBack
+	input.frameInteractPressed = input.interact.pressed
+	local allowTouchUiPtr = acceptTouch or modeLocked and inMenuScreen
+	if allowTouchUiPtr and (touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside) then
+		input.uiX = touch.uiX
+		input.uiY = touch.uiY
+		input.uiDx = touch.uiDx
+		input.uiDy = touch.uiDy
+		input.uiInside = touch.uiInside
+		input.uiHeld = touch.uiHeld
+		input.uiPressed = touch.uiPressed
+		input.uiReleased = touch.uiReleased
+		input.uiRightPressed = false
+		if touch.uiHeld or touch.uiPressed then
+			input.mdx = touch.uiDx
+			input.mdy = touch.uiDy
+			input.mx = touch.uiX
+			input.my = touch.uiY
+			input.inside = true
+		elseif touch.hasAim then
+			input.mdx = touch.aimX - input.mx
+			input.mdy = touch.aimY - input.my
+			input.mx = touch.aimX
+			input.my = touch.aimY
+			input.inside = true
+		else
+			input.mdx = 0
+			input.mdy = 0
+			input.inside = touch.uiInside
+		end
+		return
+	end
+	if input.inputMode == "gamepad" then
+		if gp.hasAim then
+			input.mdx = gp.aimX - input.mx
+			input.mdy = gp.aimY - input.my
+			input.mx = gp.aimX
+			input.my = gp.aimY
+			input.inside = true
+		else
+			input.mdx = 0
+			input.mdy = 0
+			input.inside = false
+		end
+		input.uiX = input.mx
+		input.uiY = input.my
+		input.uiDx = 0
+		input.uiDy = 0
+		input.uiInside = false
+		input.uiHeld = false
+		input.uiPressed = false
+		input.uiReleased = false
+		input.uiRightPressed = false
+		return
+	end
+	if touch.hasAim then
+		input.mdx = touch.aimX - input.mx
+		input.mdy = touch.aimY - input.my
+		input.mx = touch.aimX
+		input.my = touch.aimY
+		input.inside = true
+	else
+		input.mdx = 0
+		input.mdy = 0
+		input.inside = false
+	end
+	input.uiDx = 0
+	input.uiDy = 0
+	input.uiInside = false
+	input.uiHeld = false
+	input.uiPressed = false
+	input.uiReleased = false
+	input.uiRightPressed = false
+end
+____exports.TARGET = {
+	id = "handheld",
+	supportsKbm = false,
+	supportsTouch = true,
+	supportsGamepad = true,
+	supportsPortrait = false,
+	defaultInputMode = "gamepad",
+	supportedModes = {"gamepad", "touch"},
+	modePrefOrder = HANDHELD_MODE_PREFS,
+	controlsGuideTabs = {{mode = "gamepad", label = "手柄"}, {mode = "touch", label = "触屏"}},
+	getPlatformCaps = function(self)
+		local standaloneApk = isStandaloneApk()
+		local cfg = getReleaseConfig()
+		return {
+			kind = "android",
+			target = "handheld",
+			isDesktop = false,
+			isMobile = true,
+			isWeb = false,
+			isStandaloneAndroidApk = standaloneApk,
+			canToggleFullscreen = false,
+			canQuit = standaloneApk,
+			hasBackButton = true,
+			supportsHaptics = type(App.vibrate) == "function",
+			needsAudioUnlock = false,
+			isRelease = cfg ~= nil and cfg.isRelease == true,
+			defaultInputMode = "gamepad"
+		}
+	end,
+	canToggleFullscreen = function(self)
+		return false
+	end,
+	canQuitApp = function(self)
+		return isStandaloneApk()
+	end,
+	isReleaseMode = function(self)
+		local cfg = getReleaseConfig()
+		return cfg ~= nil and cfg.isRelease == true
+	end,
+	computeStageViewport = function(self, fullW, fullH, aspectMode)
+		return computeLandscapeSafeViewport(fullW, fullH, aspectMode)
+	end,
+	triggerHaptics = function(self, seconds, enabled)
+		triggerMobileHaptics(seconds, enabled)
+	end,
+	keyTagFor = function(self, action, mode, layout)
+		return keyTagHandheld(action, mode, layout)
+	end,
+	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout)
+		return adaptWorldKeyTagHandheld(rawKeyTag, mode)
+	end,
+	adaptHintSentence = function(self, text, mode, layout)
+		return adaptHintSentenceHandheld(text, mode, layout)
+	end,
+	controlsGuideRows = function(self, tab)
+		return tab == "touch" and GUIDE_TOUCH or GUIDE_GAMEPAD
+	end,
+	splashSkipHint = function(self, mode, layout)
+		if mode == "touch" then
+			return "轻触跳过"
+		end
+		return keyTagHandheld("confirm", "gamepad", layout) .. " / START  跳过"
+	end,
+	titleFooterHint = function(self, mode, layout)
+		if mode == "touch" then
+			return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持手柄与触屏"
+		end
+		return ("左摇杆 / 十字键择项   ·   " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 或点选启程"
+	end,
+	chapterFooterHint = function(self, mode, confirmTag)
+		if mode == "touch" then
+			return "轻触驿站预览   ·   再点或轻触入此卷章"
+		end
+		return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入"
+	end,
+	pauseFooterHint = function(self, mode, layout)
+		if mode == "touch" then
+			return "轻触确认   ·   点「继续游戏」续行"
+		end
+		return ((keyTagHandheld("back", "gamepad", layout) .. " / START 续行   ·   ") .. keyTagHandheld("confirm", "gamepad", layout)) .. " 确认"
+	end,
+	settingsFooterHint = function(self, mode, layout)
+		if mode == "touch" then
+			return "轻触任意条目切换   ·   设置自动保存"
+		end
+		return ((("左右或 " .. keyTagHandheld("confirm", "gamepad", layout)) .. " 切换   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回暂停"
+	end,
+	controlsFooterRightHint = function(self, mode)
+		if mode == "touch" then
+			return "轻触右上页签切图 · 暂歇菜单可调操控设置"
+		end
+		return "LB / RB 或左右切换键位图"
+	end,
+	epilogueFooterHint = function(self, mode, layout)
+		if mode == "touch" then
+			return "轻触任一入口继续"
+		end
+		return ((keyTagHandheld("confirm", "gamepad", layout) .. " 确认   ·   ") .. keyTagHandheld("back", "gamepad", layout)) .. " 返回标题"
+	end,
+	settingsRows = function(self)
+		return HANDHELD_SETTINGS_ROWS
+	end,
+	settingsPauseLabel = function(self, settings)
+		return "操控设置 · " .. modePauseBadgeOf(settings.modePref)
+	end,
+	settingsHeaderTitle = function(self)
+		return "操控与声音"
+	end,
+	settingsHeaderSummary = function(self, activeMode, settings)
+		local stateText = settings ~= nil and settings.modePref ~= "auto" and "已锁定" or "自动切换"
+		return ((("当前模式：" .. inputModeLabelOf(activeMode)) .. "（") .. stateText) .. "） · 操控与音量实时生效"
+	end,
+	settingsValueText = function(self, rowId, settings, activeMode)
+		if rowId == "modeLock" then
+			return modeLockLabelOf(settings.modePref)
+		end
+		if rowId == "modeSelect" then
+			return settings.modePref == "auto" and "自动 · " .. inputModeLabelOf(activeMode) or modePrefLabelOf(settings.modePref)
+		end
+		if rowId == "modePref" then
+			local pref = settings.modePref
+			return pref == "auto" and ("自动切换（" .. inputModeLabelOf(activeMode)) .. "）" or "锁定 · " .. modePrefLabelOf(pref)
+		end
+		if rowId == "aimAssist" then
+			return settings.aimAssist and "开（触屏与手柄共用）" or "关"
+		end
+		if rowId == "gpLayout" then
+			return layoutLabelOf(settings.gamepadLayout)
+		end
+		if rowId == "crouchMode" then
+			return settings.crouchToggle and "点按切换" or "持续按住"
+		end
+		if rowId == "deadzone" then
+			return deadzoneLabelOf(settings.deadzoneLeft)
+		end
+		if rowId == "touchOpacity" then
+			return opacityLabelOf(settings.touchOpacity)
+		end
+		if rowId == "touchScale" then
+			return scaleLabelOf(settings.touchScale)
+		end
+		if rowId == "haptics" then
+			return settings.haptics and "开" or "关"
+		end
+		if rowId == "aspectMode" then
+			return aspectModeLabelOf(settings.aspectMode)
+		end
+		if rowId == "assistHints" then
+			return settings.assistHints and "开" or "关"
+		end
+		return volumeSettingText(rowId, settings)
+	end,
+	applySettingsDelta = function(self, rowId, delta, settings, input)
+		if rowId == "back" then
+			return "back"
+		end
+		local step = delta >= 2 and 1 or (delta <= -2 and -1 or delta)
+		local wrap = math.abs(delta) >= 2
+		if rowId == "modeLock" then
+			input:toggleModeLock()
+			return "control"
+		end
+		if rowId == "modeSelect" then
+			input:cycleLockedMode(step)
+			return "control"
+		end
+		if rowId == "modePref" then
+			input:cycleModePref(step)
+			return "control"
+		end
+		if rowId == "aimAssist" then
+			settings.aimAssist = not settings.aimAssist
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "gpLayout" then
+			settings.gamepadLayout = settings.gamepadLayout == "xbox" and "nintendo" or "xbox"
+			input.gamepadLayout = settings.gamepadLayout
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "crouchMode" then
+			settings.crouchToggle = not settings.crouchToggle
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "deadzone" then
+			settings.deadzoneLeft = nextStepValue(settings.deadzoneLeft, DEADZONE_STEPS, step)
+			settings.deadzoneRight = math.max(
+				0.08,
+				math.floor((settings.deadzoneLeft - 0.04) * 100 + 0.5) / 100
+			)
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "touchOpacity" then
+			settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, step)
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "touchScale" then
+			settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, step)
+			saveControlSettings(settings)
+			return "control"
+		end
+		if rowId == "haptics" then
+			settings.haptics = not settings.haptics
+			saveControlSettings(settings)
+			if settings.haptics then
+				input:vibrate(0.018)
+			end
+			return "control"
+		end
+		if rowId == "aspectMode" then
+			settings.aspectMode = settings.aspectMode == "fill" and "standard16x9" or "fill"
+			saveControlSettings(settings)
+			return "viewport"
+		end
+		if rowId == "assistHints" then
+			settings.assistHints = not settings.assistHints
+			saveControlSettings(settings)
+			return "assist"
+		end
+		if applyVolumeSetting(rowId, step, settings, wrap) then
+			return "audio"
+		end
+		return "none"
+	end,
+	createDriver = function(self, settings)
+		return __TS__New(HandheldInputDriver, settings)
+	end
+}
+return ____exports

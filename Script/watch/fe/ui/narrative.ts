@@ -1829,10 +1829,22 @@ export class NarrativeRenderer {
         const stepNum = p.storyDialogIdx + 1;
         const totalNum = p.storyDialogIds.length;
         const ready = p.storyDialogElapsed >= 0.30;
-        const rawPrompt = inputMode === "touch"
-            ? ("轻触继续  (" + stepNum + "/" + totalNum + ")")
-            : ("按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")");
-        const promptText = getActiveTarget().adaptHintSentence(rawPrompt, inputMode, gamepadLayout);
+        // 逐句推进提示必须按当前输入模式给出真实可用键位：手柄若仍显示 E/空格/左键，掌机会误以为对白卡死。
+        const storyTarget = getActiveTarget();
+        let promptText: string;
+        if (inputMode === "touch") {
+            promptText = "轻触继续  (" + stepNum + "/" + totalNum + ")";
+        } else if (inputMode === "gamepad") {
+            const interactTag = storyTarget.keyTagFor("interact", "gamepad", gamepadLayout);
+            const jumpTag = storyTarget.keyTagFor("jump", "gamepad", gamepadLayout);
+            promptText = "按 " + interactTag + " / " + jumpTag + " 继续  (" + stepNum + "/" + totalNum + ")";
+        } else {
+            promptText = storyTarget.adaptHintSentence(
+                "按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")",
+                inputMode,
+                gamepadLayout,
+            );
+        }
         const subPulse = ready ? (0.70 + 0.30 * Math.sin(this.time * 4.2)) : 0.35;
 
         drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {

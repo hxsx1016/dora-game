@@ -84,10 +84,10 @@ cat > "$STAGE/Dora平台运行说明.md" <<MD
 - 入口文件：\`init.lua\`（源码 \`init.ts\`，已附完整预编译 Lua，无需二次编译即可直接运行）
 - 输入与分端目标架构：源码包完整保留 4 端目标实现（\`Script/watch/targets/{windows,android,handheld,web}/\`），发行构建按端物理裁剪：
   - \`windows\`：纯键鼠（零触控节点、零手柄轮询、零 \`gamecontrollerdb.txt\`）；
-  - \`android\`：纯触屏（横屏全屏 + 竖屏 16:9 宋明水墨掌机台，零键鼠/手柄开销）；
+  - \`android\`：安卓通用（触屏 + 键鼠 + 手柄三模热切，横屏浮钮 + 竖屏 16:9 宋明水墨掌机台，默认触屏、按下手柄即切换）；
   - \`handheld\`：安卓掌机 KT-R1/KT-R2（触屏 + 手柄、锁定横屏、3:2/4:3 视野补偿与 Dora Go 热键避让）；
   - \`web\`：浏览器全包含（键鼠 / 触屏 / 手柄三模热切 + 横竖屏自适应）。
-- 源码直跑自动映射：在 Dora SSR 客户端 / Dora Go 中直接运行 \`init.lua\` 时，Web 映射为 \`web\`，横屏 Android / KTR 掌机自动映射为 \`handheld\`（触屏与手柄同时可用），竖屏手机映射为 \`android\`，桌面映射为 \`windows\`；亦可于启动前设置 \`package.loaded["watch.target"] = "handheld"\`（可选 \`windows\` / \`android\` / \`handheld\` / \`web\`）显式指定任意目标。
+- 源码直跑自动映射：在 Dora SSR 客户端 / Dora Go 中直接运行 \`init.lua\` 时，Web 映射为 \`web\`，Android / iOS（横竖屏统一）映射为三模 \`android\` 通用目标（默认触屏，按下手柄任意键自动切手柄），桌面映射为 \`windows\`；如需「锁定横屏 + 默认手柄态」的掌机验收，可于启动前显式设置 \`package.loaded["watch.target"] = "handheld"\`（可选 \`windows\` / \`android\` / \`handheld\` / \`web\`）。
 - 运行方式：
   1. 在 Dora SSR 客户端 / Web IDE（含 KTR 掌机端 Dora SSR Android 客户端）中导入本目录，直接运行 \`init.lua\`；
   2. 或命令行执行：\`Dora cli run -p . --entry init.lua\`。
