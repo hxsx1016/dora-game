@@ -226,6 +226,8 @@ export interface TowerRehearsalOptions {
     tag?: string;
 }
 
+const F03_ASK_BROTHER = "「字条上写着周戍——送你出城那人呢？」";
+const F03_ANSWER_BROTHER = "「哥腿伤了，还在城门那头落闩……我数得很慢了，数到二十，门里头就没声了……他会不会回不来了？」";
 const F03_DIALOGUE = "「朝西那盏灯，能留着吗？」";
 const M03_DIALOGUE = "「周戍。」";
 
@@ -1021,10 +1023,13 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                 : "两人站在值夜室内，守卒摊开收籍末页。";
         }
         if (t < TOWER_ENDING_TIMINGS.pivotStartSec) {
+            if (route === "child") {
+                return t < 2.55 ? F03_ASK_BROTHER : F03_ANSWER_BROTHER;
+            }
             return "守卒蘸墨提笔，在第一行写下「小满」。";
         }
         if (t < TOWER_ENDING_TIMINGS.pivotEndSec) {
-            return "笔尖停在第二行上方。";
+            return route === "child" ? F03_ANSWER_BROTHER : "笔尖停在第二行上方。";
         }
         if (route === "child") {
             if (t < 6.70) {
@@ -2144,10 +2149,15 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         const line = this.lastSubtitle;
         if (line !== "") {
             const cy = barH + 42 * s;
-            const isSpoken = line === F03_DIALOGUE || line === M03_DIALOGUE;
+            const isSpoken = line === F03_DIALOGUE || line === M03_DIALOGUE
+                || line === F03_ASK_BROTHER || line === F03_ANSWER_BROTHER;
             if (isSpoken) {
-                const sp = line === F03_DIALOGUE ? "xiaoman" : "zhoushu";
-                const who = line === F03_DIALOGUE ? "小满" : "周戍";
+                const sp = line === M03_DIALOGUE
+                    ? "zhoushu"
+                    : (line === F03_ASK_BROTHER ? "guard" : "xiaoman");
+                const who = line === M03_DIALOGUE
+                    ? "周戍"
+                    : (line === F03_ASK_BROTHER ? "守卒" : "小满");
                 drawCinematicDialoguePanel(uiDraw, uiInkDraw, undefined, uiArt, ctx.texts, {
                     speaker: sp,
                     who,
@@ -2156,7 +2166,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
                     elapsed: 0.4,
                     cx: ctx.uiW * 0.5,
                     cy,
-                    maxW: Math.min(ctx.uiW - 80 * s, 720 * s),
+                    maxW: Math.min(ctx.uiW - 80 * s, 780 * s),
                     slotPrefix: "fe05_spoken",
                     pulsePhase: this.animTime,
                 });

@@ -607,18 +607,23 @@ export class NarrativeRenderer {
                 // 精炼为 2 句（约 4.8s），自然落稳「汤公筑城/修绞盘」伏笔且适配小满就位时间
                 this.triggerOnce("g1_winch", ["D59", "D60"]);
             } else if (p.phase === "gate-hold") {
-                // 仅在开战当拍清一次战前闲聊；若血量跌破 80% 双线分岔门槛，弹出自然受创预警
+                // 仅在开战当拍清一次战前闲聊；若血量跌破 80% 双线分岔门槛，弹出受创预警与小满门洞急喊
                 if (!this.gateHoldCleared) {
                     this.gateHoldCleared = true;
                     this.setActiveLine(undefined);
                     this.queuedLines = [];
                 }
                 if (p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp) {
-                    this.triggerOnce("g2_wound", ["GATE_WOUND"], true);
+                    this.triggerOnce("g2_wound", ["GATE_WOUND", "GATE_WOUND_XM", "GATE_WOUND_ZS"], true);
                 }
             } else if (p.phase === "gate-send") {
-                // 修正因果倒挂：仅在按 E 前催促到门边（绝不提前问「数岔了怎么办」），数到二十与敲两下门交由 P05 送别完整交代
-                this.triggerOnce("g3_farewell", ["D10", "D45"], true);
+                // 残血断后线点破伤势拉扯，满血线保留常规呼唤（首句始终为 D10，绝不提前倒挂 D25）
+                const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
+                this.triggerOnce(
+                    "g3_farewell",
+                    gateWounded ? ["D10", "GATE_SEND_CHILD_XM", "GATE_SEND_CHILD_ZS"] : ["D10", "D45"],
+                    true,
+                );
             } else if (p.phase === "gate-farewell" || p.phase === "gate-count") {
                 // P05 嘱咐与 G01 数到二十由对应演出插件独占字幕，避免双字幕叠加
                 if (this.activeLine !== undefined) {
@@ -687,7 +692,14 @@ export class NarrativeRenderer {
         }
 
         if (key === "outside") {
-            // O3 盐埂风中核对指南针 + 可选发现 03（盐棚檐角贝壳风铃 x=840..940）
+            // O1 初出城门回望无声 → O2 红布车刺痛回忆 → O3 盐埂寒风里第一次焦灼发问 → 可选发现 03
+            if (!p.cartDocked && px >= ox + 170 && px <= ox + 280) {
+                this.triggerOnce("o1_gate_silent", ["O1_GATE_SILENT"]);
+            }
+            const redClothBeat = events !== undefined && events.storyBeats.some((b) => b.beat === "red_cart_memory");
+            if (redClothBeat) {
+                this.triggerOnce("o2_red_cloth", ["O2_RED_CLOTH"], true);
+            }
             if (px >= ox + 760 && px <= ox + 1020) {
                 this.triggerOnce("o3_salt_wind", ["O3_WIND"]);
             }
@@ -702,17 +714,25 @@ export class NarrativeRenderer {
             if (!p.passed && px >= ox + 170 && px <= ox + 420) {
                 this.triggerOnce("v1_scav_motives", ["V1_SCAV"]);
             }
-            // V3 排水暗渠石栅安全凹位（ox+550..690）：拾荒者隔栅喝问 D27，按 E 可选回应 D28–D29
-            if (p.passed && px >= ox + 550 && px <= ox + 690) {
-                this.triggerOnce("v3_grate_ask", ["D27"]);
-                if (interactPressed && this.triggeredBeats["v3_grate_ask"]) {
-                    this.triggerOnce("v3_grate_reply", ["D28", "D29"], true);
+            // V2 首次钻入木桌下躲避：自己学哥哥敲两下壮胆，忍不住害怕唤哥
+            if (!p.passed && p.player.crouch && px >= ox + 296 && px <= ox + 420) {
+                if (!this.triggeredBeats["v2_undertable_fear"]) {
+                    this.showMuteCaption("knockTwo", 1.8);
                 }
+                this.triggerOnce("v2_undertable_fear", ["V2_UNDERTABLE"]);
+            }
+            // V3 排水暗渠石栅安全凹位（ox+550..690）：自动触发完整问哥对话与幼童情绪激动反驳（不再锁死在可选 E 里被跳过）
+            if (p.passed && px >= ox + 550 && px <= ox + 690) {
+                this.triggerOnce("v3_grate_ask", ["D27", "D28", "D29", "V3_DENIAL"], true);
             }
             return;
         }
 
         if (key === "forest") {
+            // F2 林径深处：孤独与不安堆至顶点，情绪失控喊出一声
+            if (px >= ox + 680 && px <= ox + 1080) {
+                this.triggerOnce("f2_forest_lonely", ["F2_LONELY"]);
+            }
             // F4 溪湾水中见灯（绑定后端 water_lantern 节拍或进入溪湾 x>=1180）+ 可选发现 05（树根洞口拨叶）
             const waterBeat = events !== undefined && events.storyBeats.some((b) => b.beat === "water_lantern");
             if (waterBeat || px >= ox + 1190) {
@@ -735,7 +755,8 @@ export class NarrativeRenderer {
                 if (p.storyRoute === "soldier") {
                     this.triggerOnce("t3_soldier_talk", ["D53", "D54", "D16", "D17", "D63", "D64"]);
                 } else {
-                    this.triggerOnce("t3_child_talk", ["D16", "D17", "D63", "D64", "D18", "D19"]);
+                    // 单人线 D18/D19 移交 tower-given 桌面写簿过场呈现，确保绝不被交物按 E 吞字
+                    this.triggerOnce("t3_child_talk", ["D16", "D17", "D63", "D64"]);
                 }
             } else if (p.phase === "tower-end" && p.storyRoute === "soldier" && p.phaseTick >= 200) {
                 // 等 M03 前段 6.85s 叙事收净后再接团圆尾声对白 D55–D56–D65，零叠字

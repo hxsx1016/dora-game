@@ -86,6 +86,10 @@ export interface GateTransitionDebugState {
     rehearsalKnockStage: number;
     subtitleCountShown: number;
     gestureChangeCount: number;
+    /** 门后断后闷声脉冲强度（0..1，供 3D 城门震动、火光闪灭与小满惊颤同步消费） */
+    behindGateImpulse: number;
+    /** 门后是否在第 12 声撞门后陷入彻底死寂 */
+    behindGateSilent: boolean;
 }
 
 function pad2(n: number): string {
@@ -134,6 +138,10 @@ export class GateTransitionPlugin implements FeRenderPlugin {
     private subtitleCountShown = 0;
     private gestureChangeCount = 0;
     private lastGestureStage = 0;
+    private behindGateImpulse = 0;
+    private behindGateSilent = false;
+    private behindGateCaption = "";
+    private behindGateCaptionAge = 99;
     private activeProjection: LowpolyProjection = {
         morph: 0,
         focal: GATE_FOCAL,
@@ -168,6 +176,10 @@ export class GateTransitionPlugin implements FeRenderPlugin {
         this.subtitleCountShown = 0;
         this.gestureChangeCount = 0;
         this.lastGestureStage = 0;
+        this.behindGateImpulse = 0;
+        this.behindGateSilent = false;
+        this.behindGateCaption = "";
+        this.behindGateCaptionAge = 99;
     }
 
     getProjection(): LowpolyProjection {
@@ -195,6 +207,8 @@ export class GateTransitionPlugin implements FeRenderPlugin {
             rehearsalKnockStage: this.rehearsalKnockStage,
             subtitleCountShown: this.subtitleCountShown,
             gestureChangeCount: this.gestureChangeCount,
+            behindGateImpulse: this.behindGateImpulse,
+            behindGateSilent: this.behindGateSilent,
         };
     }
 
@@ -265,6 +279,12 @@ export class GateTransitionPlugin implements FeRenderPlugin {
             if (this.g04LineAge >= 0 && this.g04LineAge < 20) {
                 this.g04LineAge += ctx.worldDt;
             }
+            if (this.behindGateImpulse > 0) {
+                this.behindGateImpulse = Math.max(0, this.behindGateImpulse - ctx.worldDt * 1.45);
+            }
+            if (this.behindGateCaptionAge < 20) {
+                this.behindGateCaptionAge += ctx.worldDt;
+            }
         }
 
         // 计算基础转景形变因子 morph ∈ [0, 1]
@@ -325,6 +345,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
         const jumped = this.lastCountTick >= 0 && (tick < this.lastCountTick || (tick - this.lastCountTick) > 36);
         const stage = this.gestureStageForTick(tick, view);
 
+        this.behindGateSilent = view.storyRoute !== "soldier" && tick >= 652;
         if (justEntered && tick > 12) {
             // 读档或直接定格到中段拍：同步当前数与姿态，不补播先前数字
             this.lastTriggeredCount = countNum;
@@ -363,6 +384,36 @@ export class GateTransitionPlugin implements FeRenderPlugin {
                     "gate:count:" + countNum,
                     tick,
                 );
+                // 女主断后线门后隔板声景：2 落闩 → 5 闷铳 → 8 兵刃碰撞 → 10 急铳 → 12 沉重撞门，13 声后骤寂
+                if (view.storyRoute !== "soldier" && !view.isRehearsal && p.phase === "gate-count") {
+                    const sid = ctx.events.roomSessionId;
+                    if (countNum === 2) {
+                        this.behindGateImpulse = 0.42;
+                        this.behindGateCaption = "[门内落闩沉响]";
+                        this.behindGateCaptionAge = 0;
+                        ctx.audio.playOnce("gate:behind:lock:" + sid, "sfx", "assets/audio/combat/gate_winch_lock.wav", 0.46, "gate:behind:lock", tick);
+                    } else if (countNum === 5) {
+                        this.behindGateImpulse = 0.65;
+                        this.behindGateCaption = "[门内闷沉铳声]";
+                        this.behindGateCaptionAge = 0;
+                        ctx.audio.playOnce("gate:behind:shot1:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.wav", 0.54, "gate:behind:shot1", tick);
+                    } else if (countNum === 8) {
+                        this.behindGateImpulse = 0.72;
+                        this.behindGateCaption = "[门内兵刃骚动]";
+                        this.behindGateCaptionAge = 0;
+                        ctx.audio.playOnce("gate:behind:clash:" + sid, "sfx", "assets/audio/prologue/door_commotion.wav", 0.52, "gate:behind:clash", tick);
+                    } else if (countNum === 10) {
+                        this.behindGateImpulse = 0.82;
+                        this.behindGateCaption = "[门内急促铳声]";
+                        this.behindGateCaptionAge = 0;
+                        ctx.audio.playOnce("gate:behind:shot2:" + sid, "sfx", "assets/audio/prologue/distant_gunflash.wav", 0.62, "gate:behind:shot2", tick);
+                    } else if (countNum === 12) {
+                        this.behindGateImpulse = 1.0;
+                        this.behindGateCaption = "[门板重撞后骤寂]";
+                        this.behindGateCaptionAge = 0;
+                        ctx.audio.playOnce("gate:behind:thud:" + sid, "sfx", "assets/audio/prologue/shadow_strike.wav", 0.68, "gate:behind:thud", tick);
+                    }
+                }
             }
             if (stage !== this.lastGestureStage) {
                 this.lastGestureStage = stage;
@@ -1057,36 +1108,58 @@ export class GateTransitionPlugin implements FeRenderPlugin {
                 numAlpha,
                 0.10,
             );
-            // 底部轻量听觉字幕（18 贴耳、19 放轻留呼吸）
-            const whisperText = view.countNumber === 18
-                ? "「十八……」"
-                : (view.countNumber === 19 ? "「……十九……」" : ("「" + this.activeCountZh + "……」"));
-            drawSilkVeil(uiDraw, uiArt, "gate_count_sub_veil", w * 0.5, 26, 320, 36, PALETTE.inkWash, 0.72 * numAlpha, -1);
-            ctx.texts.put("sm", whisperText, w * 0.5, 26, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.4, numAlpha, 0.08);
+            // 底部轻量听觉字幕（女主断后线：12 惊颤、18 隔门轻唤、19 屏息担忧）
+            const isChildCount = view.storyRoute !== "soldier";
+            let whisperText = "「" + this.activeCountZh + "……」";
+            if (view.countNumber === 18) {
+                whisperText = isChildCount ? "「十八……哥？」" : "「十八……」";
+            } else if (view.countNumber === 19) {
+                whisperText = isChildCount ? "「……十、九……哥你在里头吗……」" : "「……十九……」";
+            } else if (isChildCount && view.countNumber === 12) {
+                whisperText = "「十二……！」";
+            } else if (isChildCount && view.countNumber === 14) {
+                whisperText = "「十四……里头怎么没声了……」";
+            }
+            const subW = Math.max(320, whisperText.length * 18 + 64);
+            drawSilkVeil(uiDraw, uiArt, "gate_count_sub_veil", w * 0.5, 26, subW, 36, PALETTE.inkWash, 0.76 * numAlpha, -1);
+            ctx.texts.put("sm", whisperText, w * 0.5, 26, toColor(view.countNumber >= 14 && isChildCount ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.2, numAlpha, 0.08);
+            // 门后断后闷声方向字幕（配合低通闷响，静音玩家亦可感知门内搏杀至死寂）
+            if (isChildCount && this.behindGateCaption !== "" && this.behindGateCaptionAge < 1.9) {
+                const capA = smoothstep(0, 0.14, this.behindGateCaptionAge) * (1 - smoothstep(1.25, 1.9, this.behindGateCaptionAge));
+                if (capA > 0.02) {
+                    drawSilkVeil(uiDraw, uiArt, "gate_behind_sfx_veil", w * 0.24, h - barH - 28, 224, 28, PALETTE.inkWarm, 0.74 * capA, 0);
+                    ctx.texts.put("xs", this.behindGateCaption, w * 0.24, h - barH - 28, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.2, 0.94 * capA, 0.08);
+                }
+            }
             return true;
         }
 
-        // 3. G04 女主线数满二十：单次轻台词「……二十了。我往北去了。」（不弹按键提示；仅在开启按键辅助时极淡提示）
+        // 3. G04 女主线数满二十：由急切追问滑向幼童自我安慰（「……二十了。哥？你怎么还不出来……」「……哥只是腿疼走得慢。我先去北塔等你。」）
         const isChildDone = p.phase === "gate-count"
             && view.countElapsedTicks >= view.countDurationTicks
             && view.storyRoute !== "soldier";
         if (isChildDone) {
-            const lineAlpha = this.g04LineAge >= 0
-                ? smoothstep(0, 0.25, this.g04LineAge) * (1 - smoothstep(3.8, 5.2, this.g04LineAge))
-                : 0.9;
+            const age = this.g04LineAge >= 0 ? this.g04LineAge : 0.6;
+            const secondBeat = age >= 2.55;
+            const lineText = secondBeat
+                ? "「……哥只是腿疼走得慢。我先去北塔等你。」"
+                : "「……二十了。哥？你怎么还不出来……」";
+            const lineAlpha = secondBeat
+                ? smoothstep(2.55, 2.85, age) * (1 - smoothstep(5.8, 7.2, age))
+                : smoothstep(0, 0.25, age) * (1 - smoothstep(2.25, 2.55, age));
             if (lineAlpha > 0.02) {
-                drawSilkVeil(uiDraw, uiArt, "gate_g04_veil", w * 0.5, 26, 460, 38, PALETTE.inkWash, 0.78 * lineAlpha, -1);
-                drawHairline(uiInkDraw, uiArt, "gate_g04_line", w * 0.5, 44, 300, PALETTE.silkDim, 0.45 * lineAlpha, true, 2);
+                drawSilkVeil(uiDraw, uiArt, "gate_g04_veil", w * 0.5, 26, 560, 38, PALETTE.inkWash, 0.80 * lineAlpha, -1);
+                drawHairline(uiInkDraw, uiArt, "gate_g04_line", w * 0.5, 44, 380, secondBeat ? PALETTE.silkDim : PALETTE.rougeSoft, 0.52 * lineAlpha, true, 2);
                 ctx.texts.put(
                     "sm",
-                    "「……二十了。我往北去了。」",
+                    lineText,
                     w * 0.5,
                     26,
                     toColor(PALETTE.textBright),
                     0.5,
                     0.5,
                     TextAlign.Center,
-                    1.2,
+                    1.1,
                     lineAlpha,
                     0.08,
                 );
