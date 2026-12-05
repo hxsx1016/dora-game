@@ -33,6 +33,7 @@
 ### 1. 第三方开源字体（保留原许可证文件随包分发）
 
 > 运行时字库已按实际用字子集化（`tools/build-font-subset.py`，仅裁剪 cmap/glyf，字形轮廓未修改）；两字体均未声明 OFL Reserved Font Name，允许子集化修改。
+
 | 文件路径 | 字体名称 | 许可证 | 许可证文件 |
 | --- | --- | --- | --- |
 | `assets/font/lxgw-neo-zhisong.ttf` | 霞鹜新致宋（LXGW Neo ZhiSong） | SIL OFL 1.1 | [OFL-LXGW-NeoZhiSong.txt](../assets/font/OFL-LXGW-NeoZhiSong.txt) |
