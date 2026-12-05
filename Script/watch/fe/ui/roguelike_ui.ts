@@ -672,6 +672,8 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 this.staggerTime += udt;
                 if (movingOrActing) {
                     this.drawerState = "compact";
+                    // 收束必须同步解冻世界：否则会留下「筹签已合上但人物动不了」的假死态。
+                    ctx.p.talentModalActive = false;
                     this.idleSinceMove = 0;
                 }
             } else if (this.drawerState === "compact") {
@@ -681,6 +683,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                     this.idleSinceMove += udt;
                     if (this.idleSinceMove >= AUTO_REEXPAND_IDLE_SEC) {
                         this.drawerState = "expanded";
+                        ctx.p.talentModalActive = true;
                         this.expandAnimT = 0;
                         this.staggerTime = 0;
                         this.idleSinceMove = 0;
@@ -757,6 +760,16 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         if (ctx.input.touchZoneTap === "ledger:toggle" && rg.active && !modalBlocking) {
             ctx.input.touchZoneTap = "";
             this.toggleLedgerWithSound(ctx);
+            return;
+        }
+
+        // 手柄 R3（右摇杆按下）收束/展开筹签：与触屏徽章同语义，方便掌机先看地形再选卡
+        if (ctx.input.talentToggle && rg.offers.length > 0 && !modalBlocking) {
+            ctx.input.talentToggle = false;
+            const nextCompact = this.drawerState === "expanded";
+            this.setCompact(nextCompact);
+            ctx.p.talentModalActive = !nextCompact;
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
             return;
         }
 

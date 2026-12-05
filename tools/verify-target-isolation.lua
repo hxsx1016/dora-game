@@ -192,8 +192,8 @@ do
 	inp:setInputMode("kbm")
 	check("android: portrait hides virtual touch controls in kbm mode", not inp:shouldShowTouchControls())
 
-	check("android: settings has 15 rows (modeLock + modeSelect + touch + 4 volumes + aspectMode + assist + back)",
-		#t:settingsRows() == 15 and t:settingsHeaderTitle() == "操控与声音"
+	check("android: settings has 16 rows (modeLock + modeSelect + touch + deadzone + 4 volumes + aspectMode + assist + back)",
+		#t:settingsRows() == 16 and t:settingsHeaderTitle() == "操控与声音"
 		and t:settingsRows()[1].id == "modeLock" and t:settingsRows()[2].id == "modeSelect")
 	check("android: settings header & pause label distinguish auto vs locked",
 		t:settingsHeaderSummary("touch", inp.settings):find("自动切换", 1, true) ~= nil
@@ -263,8 +263,8 @@ do
 	check("handheld: ignores kbm mode switch", inp:isGamepadMode())
 	check("handheld: modePrefOrder excludes kbm", #t.modePrefOrder == 3 and t.modePrefOrder[1] == "auto" and t.modePrefOrder[2] == "gamepad" and t.modePrefOrder[3] == "touch")
 	check("handheld: controls guide has 2 tabs (gamepad, touch)", #t.controlsGuideTabs == 2 and t.controlsGuideTabs[1].mode == "gamepad" and t.controlsGuideTabs[2].mode == "touch")
-	check("handheld: settings has 15 rows (modeLock + modeSelect)",
-		#t:settingsRows() == 15 and t:settingsRows()[1].id == "modeLock" and t:settingsRows()[2].id == "modeSelect")
+	check("handheld: settings has 16 rows (modeLock + modeSelect)",
+		#t:settingsRows() == 16 and t:settingsRows()[1].id == "modeLock" and t:settingsRows()[2].id == "modeSelect")
 
 	local vpNarrow = platform.computeStageViewport(390, 844)
 	check("handheld: portrait deck physically disabled (locked landscape)",
@@ -311,8 +311,8 @@ do
 	check("web: caps disallow quit, allow fullscreen, need audio unlock",
 		caps.isWeb and not caps.canQuit and caps.canToggleFullscreen and caps.needsAudioUnlock)
 	check("web: 36-Label TouchControls pool", inp:getTouchControls():getAllocatedLabelCount() == 36)
-	check("web: 3 controls guide tabs and 16 settings rows",
-		#t.controlsGuideTabs == 3 and #t:settingsRows() == 16
+	check("web: 3 controls guide tabs and 17 settings rows",
+		#t.controlsGuideTabs == 3 and #t:settingsRows() == 17
 		and t:settingsRows()[1].id == "modeLock" and t:settingsRows()[2].id == "modeSelect")
 	check("web: portrait deck active on 390x844", platform.computeStageViewport(390, 844).isPortrait)
 

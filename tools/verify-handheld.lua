@@ -90,7 +90,7 @@ check("handheld modePref cycles auto -> gamepad -> touch -> auto (no kbm)",
 	and input:cycleModePref(1) == "touch"
 	and input:cycleModePref(1) == "auto")
 
--- 1. Back + Start 组合键隔离 & Back 长按 0.55s 重试 & Start 暂停
+-- 1. Back + Start 组合键隔离 & Back 长按 1.2s 重试（移动取消）& Start 暂停
 gp:setFrameContext(makeCtx({}), 1 / 60)
 gp:setSimulatedState({ back = true, start = true })
 input:update()
@@ -119,17 +119,28 @@ for _ = 1, 12 do
 	if input.retry.pressed then shortRetry = true end
 	input:consumeEdges()
 end
-check("short Back press (<0.55s) does not trigger retry", not shortRetry and input.retryHoldProgress > 0.25)
+check("short Back press (<1.2s) does not trigger retry", not shortRetry and input.retryHoldProgress > 0.08)
 
 local longRetryCount = 0
-for _ = 1, 35 do
+for i = 1, 80 do
+	gp:setFrameContext(makeCtx({}), 1 / 60)
+	-- 第 70 帧起推左摇杆：长按期间移动必须取消重试，避免掌机误触重开整轮护送
+	gp:setSimulatedState({ back = true, leftX = i >= 70 and 0.6 or 0 })
+	input:update()
+	if input.retry.pressed then longRetryCount = longRetryCount + 1 end
+	input.consumeEdges()
+end
+check("holding Back 1.2s while moving does not trigger retry", longRetryCount == 0)
+
+longRetryCount = 0
+for _ = 1, 80 do
 	gp:setFrameContext(makeCtx({}), 1 / 60)
 	gp:setSimulatedState({ back = true })
 	input:update()
 	if input.retry.pressed then longRetryCount = longRetryCount + 1 end
-	input:consumeEdges()
+	input.consumeEdges()
 end
-check("holding Back >= 0.55s fires retry exactly once", longRetryCount == 1)
+check("holding Back >= 1.2s stationary fires retry exactly once", longRetryCount == 1)
 
 gp:setSimulatedState({})
 input:update()
