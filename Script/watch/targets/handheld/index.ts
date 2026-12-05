@@ -653,6 +653,7 @@ export const TARGET: TargetRuntime = {
             needsAudioUnlock: false,
             isRelease: cfg !== undefined && cfg.isRelease === true,
             defaultInputMode: "gamepad",
+            defaultAspectMode: "standard16x9",
         };
     },
 
@@ -832,6 +833,7 @@ export const TARGET: TargetRuntime = {
         }
         if (rowId === "aspectMode") {
             settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+            settings.aspectModeExplicit = true;
             saveControlSettings(settings);
             return "viewport";
         }

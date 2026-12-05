@@ -1131,6 +1131,55 @@ export class NarrativeRenderer {
         }
     }
 
+    /**
+     * 竖屏信息带对白：把交互式关键对白 / 行进对白面板画在全屏信息带画布上（字号按全屏设计画布 ≈ 12~14dp）。
+     * 信息带坐标以左下为原点、w×h 为设计画布；面板贴带底绘制，避免遮挡上方舞台。
+     */
+    drawPortraitBandDialogue(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        w: number,
+        h: number,
+        inputMode: InputMode,
+        gamepadLayout: GamepadLayout,
+        safe: SafeInsets,
+    ): void {
+        if (p.paused) {
+            return;
+        }
+        if (p.isStoryDialogActive()) {
+            this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+            return;
+        }
+        if (this.activeLine === undefined) {
+            return;
+        }
+        const sp = speakerIdOf(this.activeLine);
+        const tier = dialogueTierOf(this.activeLine);
+        if (tier === "bark" && this.activeLine.urgent !== true && this.isCombatHot(p)) {
+            return;
+        }
+        const touchLift = inputMode === "touch" ? 20 : 0;
+        const cx = w * 0.5;
+        const cy = Math.max(46, safe.bottom * 0.5 + 40 + touchLift);
+        drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
+            speaker: sp,
+            who: this.activeLine.who,
+            text: this.activeLine.text,
+            alpha: 0.98,
+            elapsed: this.activeLineElapsed,
+            cx,
+            cy,
+            maxW: w - 56 - safe.left - safe.right,
+            slotPrefix: "band_dlg",
+            pulsePhase: this.time,
+        });
+    }
+
     draw(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
@@ -1150,6 +1199,8 @@ export class NarrativeRenderer {
         in3D: boolean = false,
         hasRouteTrackTop: boolean = false,
         precomputedGuide?: ObjectiveGuideState,
+        /** 竖屏信息带接管对白：舞台层跳过对白面板（世界锚点提示仍保留） */
+        skipDialogForBand: boolean = false,
     ): void {
         // 1. 电影遮幅（极轻霜丝边）
         if (this.letterbox > 0.01) {
@@ -1174,13 +1225,17 @@ export class NarrativeRenderer {
         // 4. 分道渲染（P0/P1）：可选发现微光 + 增强型顶部任务目标卡 + 专属双模态剧情对白（交互式因果对白 / 头顶跟随气泡 / A 级肖像演出框）+ 手书余留卡
         if (!p.paused && !showRegistry) {
             if (p.isStoryDialogActive()) {
-                this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+                if (!skipDialogForBand) {
+                    this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+                }
             } else {
                 if (cam !== undefined && this.letterbox < 0.35) {
                     this.drawDiscoveryMarkers(uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe);
                 }
                 this.drawGuidanceStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide);
-                this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
+                if (!skipDialogForBand) {
+                    this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
+                }
                 if (this.notePeekT > 0 && (p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-follow") {
                     this.drawNeedleNotePeek(uiDraw, uiInkDraw, art, texts, w, h, safe);
                 }

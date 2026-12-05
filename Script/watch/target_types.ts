@@ -62,6 +62,18 @@ export interface StageViewport {
     safe: SafeInsets;
     /** 换算至主舞台内 UI 逻辑空间的安全区内缩 */
     safeUi: SafeInsets;
+    /** 竖屏全屏 UI 通道是否启用（分屏/近方形退回紧凑舞台布局时为 false） */
+    portraitUi: boolean;
+    /** 竖屏全屏设计画布缩放：物理像素 / 设计单位（= portraitScale / 1.5，设计单位 = 2/3 dp） */
+    uiFullScale: number;
+    /** 竖屏全屏设计画布逻辑宽高（= fullW / uiFullScale 等） */
+    uiFullW: number;
+    uiFullH: number;
+    /** 竖屏信息带上/下边界（View 物理像素，左下原点；非竖屏为 0） */
+    infoBandY0: number;
+    infoBandY1: number;
+    /** 竖屏掌机操控台顶边（View 物理像素，左下原点；非竖屏为 0） */
+    controlDeckTop: number;
 }
 
 export interface ReleaseConfig {
@@ -90,6 +102,8 @@ export interface PlatformCaps {
     needsAudioUnlock: boolean;
     isRelease: boolean;
     defaultInputMode: InputMode;
+    /** 本端首次启动（或旧存档未显式改过画幅时）采用的默认画幅策略。 */
+    defaultAspectMode: StageAspectMode;
 }
 
 export interface ControlSettings {
@@ -112,6 +126,8 @@ export interface ControlSettings {
     muted: boolean;
     assistHints: boolean;
     aspectMode: StageAspectMode;
+    /** 玩家是否在设置里显式切换过画幅（旧存档无此字段时按本端默认策略迁移一次）。 */
+    aspectModeExplicit: boolean;
     /** 首次点击「开始游戏」的新手轻引导弹窗是否已提示过（提示一次后不再打断）。 */
     tutorialPrompted: boolean;
     /** 局内首次遇到护送段 3×3 换弹盘轻示范卡是否已看过。 */

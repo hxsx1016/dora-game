@@ -136,285 +136,294 @@ local function computeWindowsViewport(fullW, fullH, aspectMode) -- 91
 		uiW = stageW / uiScale, -- 127
 		uiH = stageH / uiScale, -- 128
 		safe = ZERO_SAFE_INSETS, -- 129
-		safeUi = ZERO_SAFE_INSETS -- 130
-	} -- 130
+		safeUi = ZERO_SAFE_INSETS, -- 130
+		portraitUi = false, -- 131
+		uiFullScale = uiScale, -- 132
+		uiFullW = stageW / uiScale, -- 133
+		uiFullH = stageH / uiScale, -- 134
+		infoBandY0 = 0, -- 135
+		infoBandY1 = 0, -- 136
+		controlDeckTop = 0 -- 137
+	} -- 137
 end -- 91
-local WindowsInputDriver = __TS__Class() -- 134
-WindowsInputDriver.name = "WindowsInputDriver" -- 134
-function WindowsInputDriver.prototype.____constructor(self, settings) -- 142
-	self.defaultMode = "kbm" -- 135
-	self.kbm = __TS__New(KbmPoller) -- 136
-	self.crouchLatched = false -- 138
-	self.retryHoldSec = 0 -- 139
-	self.retryFired = false -- 140
-	self.settings = settings -- 143
-end -- 142
-function WindowsInputDriver.prototype.attach(self, parent, hooks) -- 146
-	self.kbm:attach(parent, hooks, {latchTouchEvents = true, disableIme = true}) -- 147
-end -- 146
-function WindowsInputDriver.prototype.syncFrame(self, _ctx) -- 153
+local WindowsInputDriver = __TS__Class() -- 141
+WindowsInputDriver.name = "WindowsInputDriver" -- 141
+function WindowsInputDriver.prototype.____constructor(self, settings) -- 149
+	self.defaultMode = "kbm" -- 142
+	self.kbm = __TS__New(KbmPoller) -- 143
+	self.crouchLatched = false -- 145
+	self.retryHoldSec = 0 -- 146
+	self.retryFired = false -- 147
+	self.settings = settings -- 150
+end -- 149
+function WindowsInputDriver.prototype.attach(self, parent, hooks) -- 153
+	self.kbm:attach(parent, hooks, {latchTouchEvents = true, disableIme = true}) -- 154
 end -- 153
-function WindowsInputDriver.prototype.renderOverlay(self) -- 157
-end -- 157
-function WindowsInputDriver.prototype.clearTransient(self, keepTouchToggles) -- 161
-	self.kbm:clearTransient() -- 162
-	self.retryHoldSec = 0 -- 163
-	self.retryFired = false -- 164
-	if not keepTouchToggles then -- 164
-		self.crouchLatched = false -- 166
-	end -- 166
-end -- 161
-function WindowsInputDriver.prototype.vibrate(self, _seconds) -- 170
-end -- 170
-function WindowsInputDriver.prototype.shouldShowTouchControls(self, _input, _vp) -- 174
-	return false -- 175
-end -- 174
-function WindowsInputDriver.prototype.pollInto(self, input, dt) -- 178
-	if dt == nil then -- 178
-		dt = 1 / 60 -- 178
-	end -- 178
-	local safeDt = math.min( -- 179
-		0.05, -- 179
-		math.max(0.001, dt) -- 179
-	) -- 179
-	input.inputMode = "kbm" -- 180
-	local s = self.kbm:sample( -- 181
-		input:getStageViewport(), -- 181
-		safeDt -- 181
-	) -- 181
-	if s.anyKb or s.mouseMoved or s.mouseClicked and s.mouseInsideStage then -- 181
-		input.userInteracted = true -- 184
-	end -- 184
-	local crouchHeld = s.crouch -- 188
-	if self.settings.crouchToggle then -- 188
-		if s.crouchPressed then -- 188
-			self.crouchLatched = not self.crouchLatched -- 191
-		end -- 191
-		if s.jump then -- 191
-			self.crouchLatched = false -- 194
-		end -- 194
-		crouchHeld = self.crouchLatched -- 196
-	else -- 196
-		self.crouchLatched = false -- 198
-	end -- 198
-	local retryTriggered = false -- 202
-	if s.retry then -- 202
-		self.retryHoldSec = self.retryHoldSec + safeDt -- 204
-		if self.retryHoldSec >= RETRY_HOLD_DURATION and not self.retryFired then -- 204
-			self.retryFired = true -- 206
-			retryTriggered = true -- 207
-		end -- 207
-	else -- 207
-		self.retryHoldSec = 0 -- 210
-		self.retryFired = false -- 211
-	end -- 211
-	input.moveX = s.moveX -- 214
-	input.moveY = s.moveY -- 215
-	input:applyKeyHeld( -- 216
-		s.jump, -- 217
-		crouchHeld, -- 218
-		s.cover, -- 219
-		s.interact, -- 220
-		s.aim, -- 221
-		s.mouseInsideStage and s.mouseLeft, -- 222
-		s.flare, -- 223
-		s.pause, -- 224
-		false, -- 225
-		s.toggleView, -- 226
-		s.tab -- 227
-	) -- 227
-	if s.pausePressed then -- 227
-		input.pause.pressed = true -- 230
-	end -- 230
-	if retryTriggered then -- 230
-		input.retry.pressed = true -- 233
-	end -- 233
-	input:resetFrameSignals() -- 236
-	input.retryTapPressed = s.retryTapPressed -- 237
-	input.retryHoldProgress = not self.retryFired and self.retryHoldSec > RETRY_HOLD_DEADZONE and math.min(1, (self.retryHoldSec - RETRY_HOLD_DEADZONE) / (RETRY_HOLD_DURATION - RETRY_HOLD_DEADZONE)) or 0 -- 238
-	input.ledgerTogglePressed = s.ledgerTogglePressed -- 241
-	input.uiWheelY = s.mouseWheelY -- 242
-	if (input.aim.held or input.fire.held) and s.mouseRightPressed then -- 242
-		input.bottleCanceled = true -- 245
-	end -- 245
-	input.navUp = s.navUp -- 248
-	input.navDown = s.navDown -- 249
-	input.navLeft = s.navLeft -- 250
-	input.navRight = s.navRight -- 251
-	input.navConfirm = s.navConfirm -- 252
-	input.navBack = false -- 253
-	input.craftConfirm = s.uiConfirmWithE -- 254
-	input.craftCancel = s.uiBackSpace -- 255
-	local rCol = (s.navRight and 1 or 0) - (s.navLeft and 1 or 0) -- 257
-	local rRow = (s.navUp and 1 or 0) - (s.navDown and 1 or 0) -- 258
-	if rCol ~= 0 or rRow ~= 0 then -- 258
-		input.reloadDirCol = rCol -- 260
-		input.reloadDirRow = rRow -- 261
-		input.reloadStepEdge = true -- 262
-		input.reloadAutoStep = false -- 263
-	end -- 263
-	input.reloadConfirm = s.uiConfirmWithE -- 265
-	input.reloadReset = s.uiBackSpace -- 266
-	input:applyPickRoom(s.pick) -- 268
-	input.frameInteractPressed = input.interact.pressed -- 269
-	input.mdx = s.mouseStageX - input.mx -- 271
-	input.mdy = s.mouseStageY - input.my -- 272
-	input.mx = s.mouseStageX -- 273
-	input.my = s.mouseStageY -- 274
-	input.inside = s.mouseInsideStage -- 275
-	input.uiX = s.mouseStageX -- 277
-	input.uiY = s.mouseStageY -- 278
-	input.uiDx = input.mdx -- 279
-	input.uiDy = input.mdy -- 280
-	input.uiInside = s.mouseInsideStage -- 281
-	input.uiHeld = s.mouseLeft and s.mouseInsideStage -- 282
-	input.uiPressed = s.mouseLeftPressed and s.mouseInsideStage -- 283
-	input.uiReleased = s.mouseLeftReleased -- 284
-	input.uiRightPressed = s.mouseRightPressed and s.mouseInsideStage -- 285
-end -- 178
-____exports.TARGET = { -- 289
-	id = "windows", -- 290
-	supportsKbm = true, -- 291
-	supportsTouch = false, -- 292
-	supportsGamepad = false, -- 293
-	supportsPortrait = false, -- 294
-	defaultInputMode = "kbm", -- 295
-	supportedModes = {"kbm"}, -- 296
-	modePrefOrder = {"kbm"}, -- 297
-	controlsGuideTabs = {{mode = "kbm", label = "键鼠"}}, -- 298
-	getPlatformCaps = function(self) -- 300
-		local cfg = getReleaseConfig() -- 301
-		return { -- 302
-			kind = desktopKind(), -- 303
-			target = "windows", -- 304
-			isDesktop = true, -- 305
-			isMobile = false, -- 306
-			isWeb = false, -- 307
-			isStandaloneAndroidApk = false, -- 308
-			canToggleFullscreen = true, -- 309
-			canQuit = true, -- 310
-			hasBackButton = false, -- 311
-			supportsHaptics = false, -- 312
-			needsAudioUnlock = false, -- 313
-			isRelease = cfg ~= nil and cfg.isRelease == true, -- 314
-			defaultInputMode = "kbm" -- 315
-		} -- 315
-	end, -- 300
-	canToggleFullscreen = function(self) -- 319
-		return true -- 320
-	end, -- 319
-	canQuitApp = function(self) -- 323
-		return true -- 324
-	end, -- 323
-	isReleaseMode = function(self) -- 327
-		local cfg = getReleaseConfig() -- 328
-		return cfg ~= nil and cfg.isRelease == true -- 329
+function WindowsInputDriver.prototype.syncFrame(self, _ctx) -- 160
+end -- 160
+function WindowsInputDriver.prototype.renderOverlay(self) -- 164
+end -- 164
+function WindowsInputDriver.prototype.clearTransient(self, keepTouchToggles) -- 168
+	self.kbm:clearTransient() -- 169
+	self.retryHoldSec = 0 -- 170
+	self.retryFired = false -- 171
+	if not keepTouchToggles then -- 171
+		self.crouchLatched = false -- 173
+	end -- 173
+end -- 168
+function WindowsInputDriver.prototype.vibrate(self, _seconds) -- 177
+end -- 177
+function WindowsInputDriver.prototype.shouldShowTouchControls(self, _input, _vp) -- 181
+	return false -- 182
+end -- 181
+function WindowsInputDriver.prototype.pollInto(self, input, dt) -- 185
+	if dt == nil then -- 185
+		dt = 1 / 60 -- 185
+	end -- 185
+	local safeDt = math.min( -- 186
+		0.05, -- 186
+		math.max(0.001, dt) -- 186
+	) -- 186
+	input.inputMode = "kbm" -- 187
+	local s = self.kbm:sample( -- 188
+		input:getStageViewport(), -- 188
+		safeDt -- 188
+	) -- 188
+	if s.anyKb or s.mouseMoved or s.mouseClicked and s.mouseInsideStage then -- 188
+		input.userInteracted = true -- 191
+	end -- 191
+	local crouchHeld = s.crouch -- 195
+	if self.settings.crouchToggle then -- 195
+		if s.crouchPressed then -- 195
+			self.crouchLatched = not self.crouchLatched -- 198
+		end -- 198
+		if s.jump then -- 198
+			self.crouchLatched = false -- 201
+		end -- 201
+		crouchHeld = self.crouchLatched -- 203
+	else -- 203
+		self.crouchLatched = false -- 205
+	end -- 205
+	local retryTriggered = false -- 209
+	if s.retry then -- 209
+		self.retryHoldSec = self.retryHoldSec + safeDt -- 211
+		if self.retryHoldSec >= RETRY_HOLD_DURATION and not self.retryFired then -- 211
+			self.retryFired = true -- 213
+			retryTriggered = true -- 214
+		end -- 214
+	else -- 214
+		self.retryHoldSec = 0 -- 217
+		self.retryFired = false -- 218
+	end -- 218
+	input.moveX = s.moveX -- 221
+	input.moveY = s.moveY -- 222
+	input:applyKeyHeld( -- 223
+		s.jump, -- 224
+		crouchHeld, -- 225
+		s.cover, -- 226
+		s.interact, -- 227
+		s.aim, -- 228
+		s.mouseInsideStage and s.mouseLeft, -- 229
+		s.flare, -- 230
+		s.pause, -- 231
+		false, -- 232
+		s.toggleView, -- 233
+		s.tab -- 234
+	) -- 234
+	if s.pausePressed then -- 234
+		input.pause.pressed = true -- 237
+	end -- 237
+	if retryTriggered then -- 237
+		input.retry.pressed = true -- 240
+	end -- 240
+	input:resetFrameSignals() -- 243
+	input.retryTapPressed = s.retryTapPressed -- 244
+	input.retryHoldProgress = not self.retryFired and self.retryHoldSec > RETRY_HOLD_DEADZONE and math.min(1, (self.retryHoldSec - RETRY_HOLD_DEADZONE) / (RETRY_HOLD_DURATION - RETRY_HOLD_DEADZONE)) or 0 -- 245
+	input.ledgerTogglePressed = s.ledgerTogglePressed -- 248
+	input.uiWheelY = s.mouseWheelY -- 249
+	if (input.aim.held or input.fire.held) and s.mouseRightPressed then -- 249
+		input.bottleCanceled = true -- 252
+	end -- 252
+	input.navUp = s.navUp -- 255
+	input.navDown = s.navDown -- 256
+	input.navLeft = s.navLeft -- 257
+	input.navRight = s.navRight -- 258
+	input.navConfirm = s.navConfirm -- 259
+	input.navBack = false -- 260
+	input.craftConfirm = s.uiConfirmWithE -- 261
+	input.craftCancel = s.uiBackSpace -- 262
+	local rCol = (s.navRight and 1 or 0) - (s.navLeft and 1 or 0) -- 264
+	local rRow = (s.navUp and 1 or 0) - (s.navDown and 1 or 0) -- 265
+	if rCol ~= 0 or rRow ~= 0 then -- 265
+		input.reloadDirCol = rCol -- 267
+		input.reloadDirRow = rRow -- 268
+		input.reloadStepEdge = true -- 269
+		input.reloadAutoStep = false -- 270
+	end -- 270
+	input.reloadConfirm = s.uiConfirmWithE -- 272
+	input.reloadReset = s.uiBackSpace -- 273
+	input:applyPickRoom(s.pick) -- 275
+	input.frameInteractPressed = input.interact.pressed -- 276
+	input.mdx = s.mouseStageX - input.mx -- 278
+	input.mdy = s.mouseStageY - input.my -- 279
+	input.mx = s.mouseStageX -- 280
+	input.my = s.mouseStageY -- 281
+	input.inside = s.mouseInsideStage -- 282
+	input.uiX = s.mouseStageX -- 284
+	input.uiY = s.mouseStageY -- 285
+	input.uiDx = input.mdx -- 286
+	input.uiDy = input.mdy -- 287
+	input.uiInside = s.mouseInsideStage -- 288
+	input.uiHeld = s.mouseLeft and s.mouseInsideStage -- 289
+	input.uiPressed = s.mouseLeftPressed and s.mouseInsideStage -- 290
+	input.uiReleased = s.mouseLeftReleased -- 291
+	input.uiRightPressed = s.mouseRightPressed and s.mouseInsideStage -- 292
+end -- 185
+____exports.TARGET = { -- 296
+	id = "windows", -- 297
+	supportsKbm = true, -- 298
+	supportsTouch = false, -- 299
+	supportsGamepad = false, -- 300
+	supportsPortrait = false, -- 301
+	defaultInputMode = "kbm", -- 302
+	supportedModes = {"kbm"}, -- 303
+	modePrefOrder = {"kbm"}, -- 304
+	controlsGuideTabs = {{mode = "kbm", label = "键鼠"}}, -- 305
+	getPlatformCaps = function(self) -- 307
+		local cfg = getReleaseConfig() -- 308
+		return { -- 309
+			kind = desktopKind(), -- 310
+			target = "windows", -- 311
+			isDesktop = true, -- 312
+			isMobile = false, -- 313
+			isWeb = false, -- 314
+			isStandaloneAndroidApk = false, -- 315
+			canToggleFullscreen = true, -- 316
+			canQuit = true, -- 317
+			hasBackButton = false, -- 318
+			supportsHaptics = false, -- 319
+			needsAudioUnlock = false, -- 320
+			isRelease = cfg ~= nil and cfg.isRelease == true, -- 321
+			defaultInputMode = "kbm", -- 322
+			defaultAspectMode = "standard16x9" -- 323
+		} -- 323
+	end, -- 307
+	canToggleFullscreen = function(self) -- 327
+		return true -- 328
 	end, -- 327
-	computeStageViewport = function(self, fullW, fullH, aspectMode) -- 332
-		return computeWindowsViewport(fullW, fullH, aspectMode) -- 333
-	end, -- 332
-	triggerHaptics = function(self, _seconds, _enabled) -- 336
-	end, -- 336
-	keyTagFor = function(self, action, _mode, _layout) -- 340
-		return keyTagKbm(action) -- 341
+	canQuitApp = function(self) -- 331
+		return true -- 332
+	end, -- 331
+	isReleaseMode = function(self) -- 335
+		local cfg = getReleaseConfig() -- 336
+		return cfg ~= nil and cfg.isRelease == true -- 337
+	end, -- 335
+	computeStageViewport = function(self, fullW, fullH, aspectMode) -- 340
+		return computeWindowsViewport(fullW, fullH, aspectMode) -- 341
 	end, -- 340
-	adaptWorldKeyTag = function(self, rawKeyTag, _mode, _layout) -- 344
-		if rawKeyTag == "按住 F" then -- 344
-			return "按住 F / 左键" -- 345
-		end -- 345
-		if rawKeyTag == "松开 F" then -- 345
-			return "松开 F / 左键" -- 346
-		end -- 346
-		if rawKeyTag == "按住 Ctrl" then -- 346
-			return "C / CTRL" -- 347
-		end -- 347
-		return rawKeyTag -- 348
+	triggerHaptics = function(self, _seconds, _enabled) -- 344
 	end, -- 344
-	adaptHintSentence = function(self, text, _mode, _layout) -- 351
-		return text -- 352
-	end, -- 351
-	controlsGuideRows = function(self, _tab) -- 355
-		return WINDOWS_GUIDE -- 356
-	end, -- 355
-	splashSkipHint = function(self, _mode, _layout) -- 359
-		return "点击 / ESC / SPACE  跳过" -- 360
+	keyTagFor = function(self, action, _mode, _layout) -- 348
+		return keyTagKbm(action) -- 349
+	end, -- 348
+	adaptWorldKeyTag = function(self, rawKeyTag, _mode, _layout) -- 352
+		if rawKeyTag == "按住 F" then -- 352
+			return "按住 F / 左键" -- 353
+		end -- 353
+		if rawKeyTag == "松开 F" then -- 353
+			return "松开 F / 左键" -- 354
+		end -- 354
+		if rawKeyTag == "按住 Ctrl" then -- 354
+			return "C / CTRL" -- 355
+		end -- 355
+		return rawKeyTag -- 356
+	end, -- 352
+	adaptHintSentence = function(self, text, _mode, _layout) -- 359
+		return text -- 360
 	end, -- 359
-	titleFooterHint = function(self, _mode, _layout) -- 363
-		return "上下/滚轮择项   ·   回车或左键启程" -- 364
+	controlsGuideRows = function(self, _tab) -- 363
+		return WINDOWS_GUIDE -- 364
 	end, -- 363
-	chapterFooterHint = function(self, _mode, _confirmTag) -- 367
-		return "方向键/滚轮选择   ·   回车或左键进入   ·   Esc/右键返回" -- 368
+	splashSkipHint = function(self, _mode, _layout) -- 367
+		return "点击 / ESC / SPACE  跳过" -- 368
 	end, -- 367
-	pauseFooterHint = function(self, _mode, _layout) -- 371
-		return "Esc 续行   ·   滚轮/上下择项   ·   Enter 或左键确认" -- 372
+	titleFooterHint = function(self, _mode, _layout) -- 371
+		return "上下/滚轮择项   ·   回车或左键启程" -- 372
 	end, -- 371
-	settingsFooterHint = function(self, _mode, _layout) -- 375
-		return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存" -- 376
+	chapterFooterHint = function(self, _mode, _confirmTag) -- 375
+		return "方向键/滚轮选择   ·   回车或左键进入   ·   Esc/右键返回" -- 376
 	end, -- 375
-	controlsFooterRightHint = function(self, _mode) -- 379
-		return "F11 / Alt+Enter 全屏 · 鼠标右键返回 · 标题与暂歇菜单可调游戏设置" -- 380
+	pauseFooterHint = function(self, _mode, _layout) -- 379
+		return "Esc 续行   ·   滚轮/上下择项   ·   Enter 或左键确认" -- 380
 	end, -- 379
-	epilogueFooterHint = function(self, _mode, _layout) -- 383
-		return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题" -- 384
+	settingsFooterHint = function(self, _mode, _layout) -- 383
+		return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存" -- 384
 	end, -- 383
-	settingsRows = function(self) -- 387
-		return WINDOWS_SETTINGS_ROWS -- 388
+	controlsFooterRightHint = function(self, _mode) -- 387
+		return "F11 / Alt+Enter 全屏 · 鼠标右键返回 · 标题与暂歇菜单可调游戏设置" -- 388
 	end, -- 387
-	settingsPauseLabel = function(self, _settings) -- 391
-		return "游戏设置" -- 392
+	epilogueFooterHint = function(self, _mode, _layout) -- 391
+		return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题" -- 392
 	end, -- 391
-	settingsHeaderTitle = function(self) -- 395
-		return "游戏设置" -- 396
+	settingsRows = function(self) -- 395
+		return WINDOWS_SETTINGS_ROWS -- 396
 	end, -- 395
-	settingsHeaderSummary = function(self, _activeMode, _settings) -- 399
-		return "键鼠模式 · 音量、显示、游戏辅助与蹲伏方式自动保存" -- 400
+	settingsPauseLabel = function(self, _settings) -- 399
+		return "游戏设置" -- 400
 	end, -- 399
-	settingsValueText = function(self, rowId, settings, _activeMode) -- 403
-		if rowId == "fullscreen" then -- 403
-			return App.fullScreen and "全屏" or "窗口" -- 405
-		end -- 405
-		if rowId == "aspectMode" then -- 405
-			return aspectModeLabelOf(settings.aspectMode) -- 408
-		end -- 408
-		if rowId == "assistHints" then -- 408
-			return settings.assistHints and "开" or "关" -- 411
-		end -- 411
-		if rowId == "crouchToggle" then -- 411
-			return settings.crouchToggle and "点按切换" or "按住蹲伏" -- 414
-		end -- 414
-		return volumeSettingText(rowId, settings) -- 416
+	settingsHeaderTitle = function(self) -- 403
+		return "游戏设置" -- 404
 	end, -- 403
-	applySettingsDelta = function(self, rowId, delta, settings, _input) -- 419
-		if rowId == "back" then -- 419
-			return "back" -- 425
-		end -- 425
-		if rowId == "fullscreen" then -- 425
-			return "display" -- 426
-		end -- 426
-		if rowId == "aspectMode" then -- 426
-			settings.aspectMode = settings.aspectMode == "fill" and "standard16x9" or "fill" -- 428
-			saveControlSettings(settings) -- 429
-			return "viewport" -- 430
-		end -- 430
-		if rowId == "assistHints" then -- 430
-			settings.assistHints = not settings.assistHints -- 433
-			saveControlSettings(settings) -- 434
-			return "assist" -- 435
-		end -- 435
-		if rowId == "crouchToggle" then -- 435
-			settings.crouchToggle = not settings.crouchToggle -- 438
-			saveControlSettings(settings) -- 439
-			return "control" -- 440
-		end -- 440
-		local step = delta >= 2 and 1 or (delta <= -2 and -1 or delta) -- 442
-		local wrap = math.abs(delta) >= 2 -- 443
-		if applyVolumeSetting(rowId, step, settings, wrap) then -- 443
-			return "audio" -- 444
+	settingsHeaderSummary = function(self, _activeMode, _settings) -- 407
+		return "键鼠模式 · 音量、显示、游戏辅助与蹲伏方式自动保存" -- 408
+	end, -- 407
+	settingsValueText = function(self, rowId, settings, _activeMode) -- 411
+		if rowId == "fullscreen" then -- 411
+			return App.fullScreen and "全屏" or "窗口" -- 413
+		end -- 413
+		if rowId == "aspectMode" then -- 413
+			return aspectModeLabelOf(settings.aspectMode) -- 416
+		end -- 416
+		if rowId == "assistHints" then -- 416
+			return settings.assistHints and "开" or "关" -- 419
+		end -- 419
+		if rowId == "crouchToggle" then -- 419
+			return settings.crouchToggle and "点按切换" or "按住蹲伏" -- 422
+		end -- 422
+		return volumeSettingText(rowId, settings) -- 424
+	end, -- 411
+	applySettingsDelta = function(self, rowId, delta, settings, _input) -- 427
+		if rowId == "back" then -- 427
+			return "back" -- 433
+		end -- 433
+		if rowId == "fullscreen" then -- 433
+			return "display" -- 434
+		end -- 434
+		if rowId == "aspectMode" then -- 434
+			settings.aspectMode = settings.aspectMode == "fill" and "standard16x9" or "fill" -- 436
+			settings.aspectModeExplicit = true -- 437
+			saveControlSettings(settings) -- 438
+			return "viewport" -- 439
+		end -- 439
+		if rowId == "assistHints" then -- 439
+			settings.assistHints = not settings.assistHints -- 442
+			saveControlSettings(settings) -- 443
+			return "assist" -- 444
 		end -- 444
-		return "none" -- 445
-	end, -- 419
-	createDriver = function(self, settings) -- 448
-		return __TS__New(WindowsInputDriver, settings) -- 449
-	end -- 448
-} -- 448
-return ____exports -- 448
+		if rowId == "crouchToggle" then -- 444
+			settings.crouchToggle = not settings.crouchToggle -- 447
+			saveControlSettings(settings) -- 448
+			return "control" -- 449
+		end -- 449
+		local step = delta >= 2 and 1 or (delta <= -2 and -1 or delta) -- 451
+		local wrap = math.abs(delta) >= 2 -- 452
+		if applyVolumeSetting(rowId, step, settings, wrap) then -- 452
+			return "audio" -- 453
+		end -- 453
+		return "none" -- 454
+	end, -- 427
+	createDriver = function(self, settings) -- 457
+		return __TS__New(WindowsInputDriver, settings) -- 458
+	end -- 457
+} -- 457
+return ____exports -- 457

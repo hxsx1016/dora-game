@@ -52,126 +52,127 @@ ____exports.TARGET = { -- 46
 			supportsHaptics = type(App.vibrate) == "function", -- 74
 			needsAudioUnlock = false, -- 75
 			isRelease = cfg ~= nil and cfg.isRelease == true, -- 76
-			defaultInputMode = "touch" -- 77
-		} -- 77
+			defaultInputMode = "touch", -- 77
+			defaultAspectMode = "fill" -- 79
+		} -- 79
 	end, -- 61
-	canToggleFullscreen = function(self) -- 81
-		return false -- 82
-	end, -- 81
-	canQuitApp = function(self) -- 85
-		return isStandaloneApk() -- 86
-	end, -- 85
-	isReleaseMode = function(self) -- 89
-		local cfg = getReleaseConfig() -- 90
-		return cfg ~= nil and cfg.isRelease == true -- 91
-	end, -- 89
-	computeStageViewport = function(self, fullW, fullH, aspectMode) -- 94
-		return computeAdaptiveViewport(fullW, fullH, aspectMode) -- 95
-	end, -- 94
-	triggerHaptics = function(self, seconds, enabled) -- 98
-		triggerMobileHaptics(seconds, enabled) -- 99
-	end, -- 98
-	keyTagFor = function(self, action, mode, layout) -- 102
-		return triKeyTagFor(action, mode, layout) -- 103
-	end, -- 102
-	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout) -- 106
-		return triAdaptWorldKeyTag(rawKeyTag, mode) -- 107
-	end, -- 106
-	adaptHintSentence = function(self, text, mode, layout) -- 110
-		return triAdaptHintSentence(text, mode, layout) -- 111
-	end, -- 110
-	controlsGuideRows = function(self, tab) -- 114
-		return triControlsGuideRows(tab) -- 115
-	end, -- 114
-	splashSkipHint = function(self, mode, layout) -- 118
-		if mode == "gamepad" then -- 118
-			return triKeyTagFor("confirm", "gamepad", layout) .. " / START  跳过" -- 120
-		end -- 120
-		if mode == "kbm" then -- 120
-			return "点击 / ESC / SPACE  跳过" -- 123
-		end -- 123
-		return "轻触跳过" -- 125
-	end, -- 118
-	titleFooterHint = function(self, mode, layout) -- 128
-		if mode == "gamepad" then -- 128
-			return ("左摇杆 / 十字键择项   ·   " .. triKeyTagFor("confirm", "gamepad", layout)) .. " 或点选启程" -- 130
-		end -- 130
-		if mode == "kbm" then -- 130
-			return "上下/滚轮择项   ·   回车或左键启程" -- 133
-		end -- 133
-		return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持触屏、键鼠与手柄" -- 135
-	end, -- 128
-	chapterFooterHint = function(self, mode, confirmTag) -- 140
-		if mode == "gamepad" then -- 140
-			return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入" -- 142
-		end -- 142
-		if mode == "kbm" then -- 142
-			return "方向键/滚轮选择   ·   回车或左键进入   ·   Esc/右键返回" -- 145
-		end -- 145
-		return "轻触驿站预览   ·   再点或轻触入此卷章" -- 147
-	end, -- 140
-	pauseFooterHint = function(self, mode, layout) -- 150
-		if mode == "gamepad" then -- 150
-			return ((triKeyTagFor("back", "gamepad", layout) .. " / START 续行   ·   ") .. triKeyTagFor("confirm", "gamepad", layout)) .. " 确认" -- 152
-		end -- 152
-		if mode == "kbm" then -- 152
-			return "Esc 续行   ·   滚轮/上下择项   ·   Enter 或左键确认" -- 155
-		end -- 155
-		return "轻触确认   ·   点「继续游戏」续行" -- 157
-	end, -- 150
-	settingsFooterHint = function(self, mode, layout) -- 160
-		if mode == "gamepad" then -- 160
-			return ((("左右或 " .. triKeyTagFor("confirm", "gamepad", layout)) .. " 切换   ·   ") .. triKeyTagFor("back", "gamepad", layout)) .. " 返回暂停" -- 162
-		end -- 162
-		if mode == "kbm" then -- 162
-			return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存" -- 165
-		end -- 165
-		return "轻触任意条目切换   ·   设置自动保存" -- 167
-	end, -- 160
-	controlsFooterRightHint = function(self, mode) -- 170
-		if mode == "gamepad" then -- 170
-			return "LB / RB 或左右切换键位图" -- 171
-		end -- 171
-		if mode == "kbm" then -- 171
-			return "←/→ 切页   ·   外接键鼠实时热切 · 鼠标右键返回" -- 172
-		end -- 172
-		return "轻触右上页签切图 · 暂歇菜单可调操控设置" -- 173
-	end, -- 170
-	epilogueFooterHint = function(self, mode, layout) -- 176
-		if mode == "gamepad" then -- 176
-			return ((triKeyTagFor("confirm", "gamepad", layout) .. " 确认   ·   ") .. triKeyTagFor("back", "gamepad", layout)) .. " 返回标题" -- 178
-		end -- 178
-		if mode == "kbm" then -- 178
-			return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题" -- 181
-		end -- 181
-		return "轻触任一入口继续" -- 183
-	end, -- 176
-	settingsRows = function(self) -- 186
-		return TRI_MODE_SETTINGS_ROWS_ANDROID -- 187
-	end, -- 186
-	settingsPauseLabel = function(self, settings) -- 190
-		return "操控设置 · " .. modePauseBadgeOf(settings.modePref) -- 191
-	end, -- 190
-	settingsHeaderTitle = function(self) -- 194
-		return "操控与声音" -- 195
-	end, -- 194
-	settingsHeaderSummary = function(self, activeMode, settings) -- 198
-		return triSettingsHeaderSummary(activeMode, settings) -- 199
-	end, -- 198
-	settingsValueText = function(self, rowId, settings, activeMode) -- 202
-		return triSettingsValueText(rowId, settings, activeMode, "开") -- 203
-	end, -- 202
-	applySettingsDelta = function(self, rowId, delta, settings, input) -- 206
-		return triApplySettingsDelta( -- 212
-			rowId, -- 212
-			delta, -- 212
-			settings, -- 212
-			input, -- 212
-			true -- 212
-		) -- 212
-	end, -- 206
-	createDriver = function(self, settings) -- 215
-		return __TS__New(TriModeInputDriver, settings, {defaultMode = "touch", showWebTopPills = false, canToggleFullscreen = false}) -- 216
-	end -- 215
-} -- 215
-return ____exports -- 215
+	canToggleFullscreen = function(self) -- 83
+		return false -- 84
+	end, -- 83
+	canQuitApp = function(self) -- 87
+		return isStandaloneApk() -- 88
+	end, -- 87
+	isReleaseMode = function(self) -- 91
+		local cfg = getReleaseConfig() -- 92
+		return cfg ~= nil and cfg.isRelease == true -- 93
+	end, -- 91
+	computeStageViewport = function(self, fullW, fullH, aspectMode) -- 96
+		return computeAdaptiveViewport(fullW, fullH, aspectMode) -- 97
+	end, -- 96
+	triggerHaptics = function(self, seconds, enabled) -- 100
+		triggerMobileHaptics(seconds, enabled) -- 101
+	end, -- 100
+	keyTagFor = function(self, action, mode, layout) -- 104
+		return triKeyTagFor(action, mode, layout) -- 105
+	end, -- 104
+	adaptWorldKeyTag = function(self, rawKeyTag, mode, _layout) -- 108
+		return triAdaptWorldKeyTag(rawKeyTag, mode) -- 109
+	end, -- 108
+	adaptHintSentence = function(self, text, mode, layout) -- 112
+		return triAdaptHintSentence(text, mode, layout) -- 113
+	end, -- 112
+	controlsGuideRows = function(self, tab) -- 116
+		return triControlsGuideRows(tab) -- 117
+	end, -- 116
+	splashSkipHint = function(self, mode, layout) -- 120
+		if mode == "gamepad" then -- 120
+			return triKeyTagFor("confirm", "gamepad", layout) .. " / START  跳过" -- 122
+		end -- 122
+		if mode == "kbm" then -- 122
+			return "点击 / ESC / SPACE  跳过" -- 125
+		end -- 125
+		return "轻触跳过" -- 127
+	end, -- 120
+	titleFooterHint = function(self, mode, layout) -- 130
+		if mode == "gamepad" then -- 130
+			return ("左摇杆 / 十字键择项   ·   " .. triKeyTagFor("confirm", "gamepad", layout)) .. " 或点选启程" -- 132
+		end -- 132
+		if mode == "kbm" then -- 132
+			return "上下/滚轮择项   ·   回车或左键启程" -- 135
+		end -- 135
+		return isStandaloneApk() and "轻触择项启程   ·   双击返回键退出" or "轻触择项启程   ·   支持触屏、键鼠与手柄" -- 137
+	end, -- 130
+	chapterFooterHint = function(self, mode, confirmTag) -- 142
+		if mode == "gamepad" then -- 142
+			return ("摇杆/十字键选择   ·   " .. confirmTag) .. " 或点选进入" -- 144
+		end -- 144
+		if mode == "kbm" then -- 144
+			return "方向键/滚轮选择   ·   回车或左键进入   ·   Esc/右键返回" -- 147
+		end -- 147
+		return "轻触驿站预览   ·   再点或轻触入此卷章" -- 149
+	end, -- 142
+	pauseFooterHint = function(self, mode, layout) -- 152
+		if mode == "gamepad" then -- 152
+			return ((triKeyTagFor("back", "gamepad", layout) .. " / START 续行   ·   ") .. triKeyTagFor("confirm", "gamepad", layout)) .. " 确认" -- 154
+		end -- 154
+		if mode == "kbm" then -- 154
+			return "Esc 续行   ·   滚轮/上下择项   ·   Enter 或左键确认" -- 157
+		end -- 157
+		return "轻触确认   ·   点「继续游戏」续行" -- 159
+	end, -- 152
+	settingsFooterHint = function(self, mode, layout) -- 162
+		if mode == "gamepad" then -- 162
+			return ((("左右或 " .. triKeyTagFor("confirm", "gamepad", layout)) .. " 切换   ·   ") .. triKeyTagFor("back", "gamepad", layout)) .. " 返回暂停" -- 164
+		end -- 164
+		if mode == "kbm" then -- 164
+			return "←/→ · 滚轮 · 点击 ‹/› 调节   ·   Esc / 右键返回   ·   自动保存" -- 167
+		end -- 167
+		return "轻触任意条目切换   ·   设置自动保存" -- 169
+	end, -- 162
+	controlsFooterRightHint = function(self, mode) -- 172
+		if mode == "gamepad" then -- 172
+			return "LB / RB 或左右切换键位图" -- 173
+		end -- 173
+		if mode == "kbm" then -- 173
+			return "←/→ 切页   ·   外接键鼠实时热切 · 鼠标右键返回" -- 174
+		end -- 174
+		return "轻触右上页签切图 · 暂歇菜单可调操控设置" -- 175
+	end, -- 172
+	epilogueFooterHint = function(self, mode, layout) -- 178
+		if mode == "gamepad" then -- 178
+			return ((triKeyTagFor("confirm", "gamepad", layout) .. " 确认   ·   ") .. triKeyTagFor("back", "gamepad", layout)) .. " 返回标题" -- 180
+		end -- 180
+		if mode == "kbm" then -- 180
+			return "↑/↓ 或滚轮选择   ·   Enter / 左键确认   ·   Esc / 右键返回标题" -- 183
+		end -- 183
+		return "轻触任一入口继续" -- 185
+	end, -- 178
+	settingsRows = function(self) -- 188
+		return TRI_MODE_SETTINGS_ROWS_ANDROID -- 189
+	end, -- 188
+	settingsPauseLabel = function(self, settings) -- 192
+		return "操控设置 · " .. modePauseBadgeOf(settings.modePref) -- 193
+	end, -- 192
+	settingsHeaderTitle = function(self) -- 196
+		return "操控与声音" -- 197
+	end, -- 196
+	settingsHeaderSummary = function(self, activeMode, settings) -- 200
+		return triSettingsHeaderSummary(activeMode, settings) -- 201
+	end, -- 200
+	settingsValueText = function(self, rowId, settings, activeMode) -- 204
+		return triSettingsValueText(rowId, settings, activeMode, "开") -- 205
+	end, -- 204
+	applySettingsDelta = function(self, rowId, delta, settings, input) -- 208
+		return triApplySettingsDelta( -- 214
+			rowId, -- 214
+			delta, -- 214
+			settings, -- 214
+			input, -- 214
+			true -- 214
+		) -- 214
+	end, -- 208
+	createDriver = function(self, settings) -- 217
+		return __TS__New(TriModeInputDriver, settings, {defaultMode = "touch", showWebTopPills = false, canToggleFullscreen = false}) -- 218
+	end -- 217
+} -- 217
+return ____exports -- 217

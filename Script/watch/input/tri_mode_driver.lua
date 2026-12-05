@@ -730,650 +730,651 @@ function ____exports.triApplySettingsDelta(rowId, delta, settings, input, vibrat
 	end -- 391
 	if rowId == "aspectMode" then -- 391
 		settings.aspectMode = settings.aspectMode == "fill" and "standard16x9" or "fill" -- 394
-		saveControlSettings(settings) -- 395
-		return "viewport" -- 396
-	end -- 396
-	if rowId == "assistHints" then -- 396
-		settings.assistHints = not settings.assistHints -- 399
-		saveControlSettings(settings) -- 400
-		return "assist" -- 401
-	end -- 401
-	if applyVolumeSetting(rowId, step, settings, wrap) then -- 401
-		return "audio" -- 403
-	end -- 403
-	return "none" -- 404
+		settings.aspectModeExplicit = true -- 395
+		saveControlSettings(settings) -- 396
+		return "viewport" -- 397
+	end -- 397
+	if rowId == "assistHints" then -- 397
+		settings.assistHints = not settings.assistHints -- 400
+		saveControlSettings(settings) -- 401
+		return "assist" -- 402
+	end -- 402
+	if applyVolumeSetting(rowId, step, settings, wrap) then -- 402
+		return "audio" -- 404
+	end -- 404
+	return "none" -- 405
 end -- 336
-____exports.TriModeInputDriver = __TS__Class() -- 407
-local TriModeInputDriver = ____exports.TriModeInputDriver -- 407
-TriModeInputDriver.name = "TriModeInputDriver" -- 407
-function TriModeInputDriver.prototype.____constructor(self, settings, config) -- 420
-	self.kbm = __TS__New(KbmPoller) -- 410
-	self.kbmAssist = __TS__New(KbmAssistState) -- 413
-	self.lastEnemyTargets = {} -- 418
-	self.settings = settings -- 421
-	self.config = config -- 422
-	self.defaultMode = config.defaultMode -- 423
-	self.touchRouter = __TS__New(TouchRouter, settings, {enableMouseCompat = true, enablePortrait = true}) -- 424
-	self.gamepadRouter = __TS__New(GamepadRouter, settings) -- 428
-end -- 420
-function TriModeInputDriver.prototype.attach(self, parent, hooks) -- 431
-	self.kbm:attach(parent, hooks, {latchTouchEvents = false, disableIme = false}) -- 432
-	self.touchRouter:attach(parent) -- 436
-	self.gamepadRouter:attach(parent) -- 437
-	if self.touchControls == nil then -- 437
-		self.touchControls = __TS__New(TouchControls, parent, PORTRAIT_TOUCH_DELEGATE) -- 439
-	end -- 439
-end -- 431
-function TriModeInputDriver.prototype.shouldShowTouchControlsForMode(self, mode) -- 443
-	if self.settings.modePref == "touch" then -- 443
-		return true -- 444
-	end -- 444
-	if self.settings.modePref == "kbm" or self.settings.modePref == "gamepad" then -- 444
-		return false -- 445
+____exports.TriModeInputDriver = __TS__Class() -- 408
+local TriModeInputDriver = ____exports.TriModeInputDriver -- 408
+TriModeInputDriver.name = "TriModeInputDriver" -- 408
+function TriModeInputDriver.prototype.____constructor(self, settings, config) -- 421
+	self.kbm = __TS__New(KbmPoller) -- 411
+	self.kbmAssist = __TS__New(KbmAssistState) -- 414
+	self.lastEnemyTargets = {} -- 419
+	self.settings = settings -- 422
+	self.config = config -- 423
+	self.defaultMode = config.defaultMode -- 424
+	self.touchRouter = __TS__New(TouchRouter, settings, {enableMouseCompat = true, enablePortrait = true}) -- 425
+	self.gamepadRouter = __TS__New(GamepadRouter, settings) -- 429
+end -- 421
+function TriModeInputDriver.prototype.attach(self, parent, hooks) -- 432
+	self.kbm:attach(parent, hooks, {latchTouchEvents = false, disableIme = false}) -- 433
+	self.touchRouter:attach(parent) -- 437
+	self.gamepadRouter:attach(parent) -- 438
+	if self.touchControls == nil then -- 438
+		self.touchControls = __TS__New(TouchControls, parent, PORTRAIT_TOUCH_DELEGATE) -- 440
+	end -- 440
+end -- 432
+function TriModeInputDriver.prototype.shouldShowTouchControlsForMode(self, mode) -- 444
+	if self.settings.modePref == "touch" then -- 444
+		return true -- 445
 	end -- 445
-	return mode == "touch" -- 446
-end -- 443
-function TriModeInputDriver.prototype.syncTouchOverlay(self, ctx, modeOverride, dtOverride) -- 449
-	if self.touchControls == nil then -- 449
-		return -- 451
-	end -- 451
-	local activeMode = modeOverride or ctx.input.inputMode -- 453
-	local pref = self.settings.modePref -- 454
-	local modeLocked = pref ~= "auto" -- 455
-	local inMenuScreen = ctx.screen ~= "play" or ctx.play == nil or ctx.play.paused -- 456
-	self.touchControls:syncContext({ -- 457
-		viewport = ctx.viewport, -- 458
-		mode = ctx.mode, -- 459
-		screen = ctx.screen, -- 460
-		play = ctx.play, -- 461
-		run = ctx.run, -- 462
-		cam = ctx.cam, -- 463
-		router = self.touchRouter, -- 464
-		overlayActive = self:shouldShowTouchControlsForMode(activeMode), -- 465
-		activeInputMode = activeMode, -- 466
-		modeLocked = modeLocked, -- 467
-		inMenuScreen = inMenuScreen, -- 468
-		allowAutoGameplayTouch = pref == "auto" or pref == "touch", -- 469
-		allowMouseOnOverlay = false, -- 471
-		showWebTopPills = self.config.showWebTopPills, -- 472
-		canToggleFullscreen = self.config.canToggleFullscreen, -- 473
-		assistHintsEnabled = ctx.assistHintsEnabled, -- 474
-		isMuted = ctx.isMuted, -- 475
-		isFullscreen = ctx.isFullscreen, -- 476
-		storyTalentBoxes = ctx.storyTalentBoxes, -- 477
-		escortDeathBoxes = ctx.escortDeathBoxes, -- 478
-		ledgerOpen = ctx.ledgerOpen, -- 479
-		ledgerBox = ctx.ledgerBox, -- 480
-		talentToggleBox = ctx.talentToggleBox, -- 481
-		hudPauseBox = ctx.hudPauseBox, -- 482
-		reloadWheelLayout = ctx.reloadWheelLayout, -- 483
-		craftSelectedIdx = ctx.craftSelectedIdx, -- 484
-		enemyTargets = self.lastEnemyTargets, -- 485
-		dt = dtOverride ~= nil and dtOverride or ctx.dt -- 486
-	}) -- 486
-end -- 449
-function TriModeInputDriver.prototype.syncFrame(self, ctx) -- 490
-	local vp = ctx.viewport -- 491
-	local p = ctx.play -- 492
-	local isPlayMode = ctx.mode == 1 and ctx.screen == "play" and p ~= nil -- 493
-	local gameplayActive = isPlayMode -- 494
-	local ____temp_2 = not gameplayActive or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or ctx.ledgerOpen == true -- 495
-	if not ____temp_2 then -- 495
-		local ____opt_0 = p.tutorialGuide -- 495
-		____temp_2 = (____opt_0 and ____opt_0.completed) == true -- 495
-	end -- 495
-	local modal = ____temp_2 -- 495
-	local reloadActive = isPlayMode and p ~= nil and not p.paused and p.reloadOpen -- 498
-	local craftActive = isPlayMode and p ~= nil and not p.paused and p.craftBench.active -- 499
-	local talentOfferCount = #ctx.storyTalentBoxes -- 500
-	local ____temp_3 -- 501
-	if isPlayMode and p ~= nil then -- 501
-		____temp_3 = isCutsceneBlockingPlay(p) -- 501
-	else -- 501
-		____temp_3 = false -- 501
-	end -- 501
-	local cutsceneBlocking = ____temp_3 -- 501
-	local allowDepth = p ~= nil and p.room.depth ~= nil -- 502
-	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower") -- 503
-	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not p.gripping and not modal and not cutsceneBlocking and p.escort.state ~= "calming" -- 504
-	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed and not modal and not cutsceneBlocking -- 506
-	local inLowArch = p ~= nil and (p:isUnderLowCeiling() or p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h) -- 508
-	local inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end" -- 514
-	local enemyTargets = canShoot and self.settings.aimAssist and p ~= nil and collectAimTargets(p, ctx.cam, vp.stageW, vp.stageH) or ({}) -- 517
-	self.lastSyncCtx = ctx -- 521
-	self.lastEnemyTargets = enemyTargets -- 522
-	self:syncTouchOverlay(ctx) -- 523
-	local muzzle = p ~= nil and projectMuzzle(p, ctx.cam) or nil -- 525
-	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5 -- 526
-	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38 -- 527
-	local gpCtx = { -- 529
-		stageW = vp.stageW, -- 530
-		stageH = vp.stageH, -- 531
-		uiScale = vp.uiScale, -- 532
-		modal = modal, -- 533
-		gameplayActive = gameplayActive, -- 534
-		reloadActive = reloadActive, -- 535
-		craftActive = craftActive, -- 536
-		talentOfferCount = talentOfferCount, -- 537
-		childMode = p ~= nil and p.childMode, -- 538
-		allowDepth = allowDepth, -- 539
-		canShoot = canShoot, -- 540
-		canBottleAim = canBottleAim, -- 541
-		playerRolling = p ~= nil and p.player.rollT > 0, -- 542
-		inLowArch = inLowArch, -- 543
-		inTowerEnd = inTowerEnd, -- 544
-		playerFacing = p ~= nil and p.player.facing or 1, -- 545
-		playerScreenX = playerScreenX, -- 546
-		playerScreenY = playerScreenY, -- 547
-		enemyTargets = enemyTargets -- 548
-	} -- 548
-	self.gamepadRouter:setFrameContext(gpCtx, ctx.dt) -- 550
-end -- 490
-function TriModeInputDriver.prototype.renderOverlay(self) -- 553
-	local ____opt_8 = self.touchControls -- 553
-	if ____opt_8 ~= nil then -- 553
-		____opt_8:render(self.touchRouter) -- 554
-	end -- 554
-end -- 553
-function TriModeInputDriver.prototype.clearTransient(self, keepTouchToggles) -- 557
-	self.kbm:clearTransient() -- 558
-	self.kbmAssist:reset(keepTouchToggles) -- 559
-	self.touchRouter:releaseAll(keepTouchToggles) -- 560
-	self.gamepadRouter:clearTransient() -- 561
-end -- 557
-function TriModeInputDriver.prototype.vibrate(self, seconds) -- 564
-	self.touchRouter:vibrate(seconds) -- 565
-end -- 564
-function TriModeInputDriver.prototype.onInputModeChanged(self, mode) -- 568
-	if mode ~= "touch" then -- 568
-		self.touchRouter:releaseAll(false) -- 571
-	end -- 571
-	if mode ~= "gamepad" then -- 571
-		self.gamepadRouter:clearTransient() -- 574
-	end -- 574
-	if mode ~= "kbm" then -- 574
-		self.kbm:clearTransient() -- 577
-		self.kbmAssist:reset(false) -- 578
-	end -- 578
-	if self.lastSyncCtx ~= nil then -- 578
-		self:syncTouchOverlay(self.lastSyncCtx, mode, 0) -- 582
-	end -- 582
-end -- 568
-function TriModeInputDriver.prototype.shouldShowTouchControls(self, input, _vp) -- 586
-	return self:shouldShowTouchControlsForMode(input.inputMode) -- 587
-end -- 586
-function TriModeInputDriver.prototype.getKbmPoller(self) -- 590
-	return self.kbm -- 591
-end -- 590
-function TriModeInputDriver.prototype.getTouchRouter(self) -- 594
-	return self.touchRouter -- 595
-end -- 594
-function TriModeInputDriver.prototype.getGamepadRouter(self) -- 598
-	return self.gamepadRouter -- 599
-end -- 598
-function TriModeInputDriver.prototype.getTouchControls(self) -- 602
-	return self.touchControls -- 603
-end -- 602
-function TriModeInputDriver.prototype.injectTouch(self, phase, id, x, y, fromMouse) -- 606
-	self.touchRouter:injectTouch( -- 607
-		phase, -- 607
-		id, -- 607
-		x, -- 607
-		y, -- 607
-		fromMouse == true -- 607
-	) -- 607
-end -- 606
-function TriModeInputDriver.prototype.injectMouseEvent(self, phase, x, y, button) -- 610
-	if button == nil then -- 610
-		button = 1 -- 610
-	end -- 610
-	self.kbm:injectMouseEvent(phase, x, y, button) -- 611
-end -- 610
-function TriModeInputDriver.prototype.setGamepadSim(self, state) -- 614
-	self.gamepadRouter:setSimulatedState(state) -- 615
-end -- 614
-function TriModeInputDriver.prototype.pollInto(self, input, dt) -- 618
-	if dt == nil then -- 618
-		dt = 1 / 60 -- 618
-	end -- 618
-	local safeDt = math.min( -- 619
-		0.05, -- 619
-		math.max(0.001, dt) -- 619
-	) -- 619
-	input.gamepadLayout = self.settings.gamepadLayout -- 620
-	local touch = self.touchRouter:consumeSnapshot() -- 622
-	local gp = self.gamepadRouter:consumeSnapshot() -- 623
-	local kbm = self.kbm:sample( -- 624
-		input:getStageViewport(), -- 624
-		safeDt -- 624
-	) -- 624
-	if kbm.anyKb or kbm.anyRealMouseEvent or gp.hadGamepadInput or touch.hadRealTouch then -- 624
-		input.userInteracted = true -- 627
-	end -- 627
-	local arb = arbitrateInputMode({ -- 631
-		modePref = self.settings.modePref, -- 632
-		currentMode = input.inputMode, -- 633
-		supportedModes = TRI_SUPPORTED_MODES, -- 634
-		kbmActionSeq = kbm.kbmActionSeq, -- 635
-		kbmMotionSeq = kbm.kbmMotionSeq, -- 636
-		touchActionSeq = touch.touchActionSeq, -- 637
-		gamepadActionSeq = gp.gamepadActionSeq, -- 638
-		gamepadMotionSeq = gp.gamepadMotionSeq -- 639
-	}) -- 639
-	if arb.switched then -- 639
-		input:setInputMode(arb.nextMode) -- 642
-	end -- 642
-	local activeMode = input.inputMode -- 645
-	local ____temp_10 -- 646
-	if activeMode == "kbm" then -- 646
-		____temp_10 = self.kbmAssist:stepCrouch(kbm.crouch, kbm.crouchPressed, kbm.jump, self.settings.crouchToggle) -- 647
-	else -- 647
-		____temp_10 = false -- 648
-	end -- 648
-	local kbmCrouchHeld = ____temp_10 -- 646
-	local kbmRetry = activeMode == "kbm" and self.kbmAssist:stepRetryHold(kbm.retry, safeDt) or ({triggered = false, progress = 0}) -- 649
-	if activeMode == "kbm" then -- 649
-		input.moveX = kbm.moveX -- 654
-		input.moveY = kbm.moveY -- 655
-	elseif activeMode == "gamepad" then -- 655
-		input.moveX = gp.moveX -- 657
-		input.moveY = gp.moveY -- 658
-	else -- 658
-		input.moveX = touch.moveX -- 660
-		input.moveY = touch.moveY -- 661
-	end -- 661
-	local allowMouseFire = activeMode == "kbm" and kbm.mouseInsideStage -- 664
-	local rawFireHeld = allowMouseFire and kbm.mouseLeft or activeMode == "gamepad" and gp.fireHeld or activeMode == "touch" and touch.fireHeld -- 665
-	input:applyKeyHeld( -- 669
-		activeMode == "kbm" and kbm.jump or activeMode == "gamepad" and gp.jumpHeld or activeMode == "touch" and touch.jumpHeld, -- 670
-		kbmCrouchHeld or activeMode == "gamepad" and gp.crouchHeld or activeMode == "touch" and touch.crouchHeld, -- 671
-		activeMode == "kbm" and kbm.cover or activeMode == "gamepad" and gp.coverHeld or activeMode == "touch" and touch.coverHeld, -- 672
-		activeMode == "kbm" and kbm.interact or activeMode == "gamepad" and gp.interactHeld or activeMode == "touch" and touch.interactHeld, -- 673
-		activeMode == "kbm" and kbm.aim or activeMode == "gamepad" and gp.aimHeld or activeMode == "touch" and touch.aimHeld, -- 674
-		rawFireHeld, -- 675
-		activeMode == "kbm" and kbm.flare or activeMode == "gamepad" and gp.flareHeld, -- 676
-		activeMode == "kbm" and kbm.pause, -- 677
-		false, -- 678
-		activeMode == "kbm" and kbm.toggleView, -- 679
-		activeMode == "kbm" and kbm.tab -- 680
-	) -- 680
-	input:resetFrameSignals() -- 683
-	if activeMode == "kbm" then -- 683
-		input.uiWheelY = kbm.mouseWheelY -- 687
-		input.ledgerTogglePressed = kbm.ledgerTogglePressed -- 688
-		input.retryTapPressed = kbm.retryTapPressed -- 689
-		if kbm.pausePressed then -- 689
-			input.pause.pressed = true -- 690
-		end -- 690
-		if kbmRetry.triggered then -- 690
-			input.retry.pressed = true -- 691
+	if self.settings.modePref == "kbm" or self.settings.modePref == "gamepad" then -- 445
+		return false -- 446
+	end -- 446
+	return mode == "touch" -- 447
+end -- 444
+function TriModeInputDriver.prototype.syncTouchOverlay(self, ctx, modeOverride, dtOverride) -- 450
+	if self.touchControls == nil then -- 450
+		return -- 452
+	end -- 452
+	local activeMode = modeOverride or ctx.input.inputMode -- 454
+	local pref = self.settings.modePref -- 455
+	local modeLocked = pref ~= "auto" -- 456
+	local inMenuScreen = ctx.screen ~= "play" or ctx.play == nil or ctx.play.paused -- 457
+	self.touchControls:syncContext({ -- 458
+		viewport = ctx.viewport, -- 459
+		mode = ctx.mode, -- 460
+		screen = ctx.screen, -- 461
+		play = ctx.play, -- 462
+		run = ctx.run, -- 463
+		cam = ctx.cam, -- 464
+		router = self.touchRouter, -- 465
+		overlayActive = self:shouldShowTouchControlsForMode(activeMode), -- 466
+		activeInputMode = activeMode, -- 467
+		modeLocked = modeLocked, -- 468
+		inMenuScreen = inMenuScreen, -- 469
+		allowAutoGameplayTouch = pref == "auto" or pref == "touch", -- 470
+		allowMouseOnOverlay = false, -- 472
+		showWebTopPills = self.config.showWebTopPills, -- 473
+		canToggleFullscreen = self.config.canToggleFullscreen, -- 474
+		assistHintsEnabled = ctx.assistHintsEnabled, -- 475
+		isMuted = ctx.isMuted, -- 476
+		isFullscreen = ctx.isFullscreen, -- 477
+		storyTalentBoxes = ctx.storyTalentBoxes, -- 478
+		escortDeathBoxes = ctx.escortDeathBoxes, -- 479
+		ledgerOpen = ctx.ledgerOpen, -- 480
+		ledgerBox = ctx.ledgerBox, -- 481
+		talentToggleBox = ctx.talentToggleBox, -- 482
+		hudPauseBox = ctx.hudPauseBox, -- 483
+		reloadWheelLayout = ctx.reloadWheelLayout, -- 484
+		craftSelectedIdx = ctx.craftSelectedIdx, -- 485
+		enemyTargets = self.lastEnemyTargets, -- 486
+		dt = dtOverride ~= nil and dtOverride or ctx.dt -- 487
+	}) -- 487
+end -- 450
+function TriModeInputDriver.prototype.syncFrame(self, ctx) -- 491
+	local vp = ctx.viewport -- 492
+	local p = ctx.play -- 493
+	local isPlayMode = ctx.mode == 1 and ctx.screen == "play" and p ~= nil -- 494
+	local gameplayActive = isPlayMode -- 495
+	local ____temp_2 = not gameplayActive or p == nil or p.paused or p.reloadOpen or p.craftBench.active or p.escortFailed or p.talentModalActive or ctx.ledgerOpen == true -- 496
+	if not ____temp_2 then -- 496
+		local ____opt_0 = p.tutorialGuide -- 496
+		____temp_2 = (____opt_0 and ____opt_0.completed) == true -- 496
+	end -- 496
+	local modal = ____temp_2 -- 496
+	local reloadActive = isPlayMode and p ~= nil and not p.paused and p.reloadOpen -- 499
+	local craftActive = isPlayMode and p ~= nil and not p.paused and p.craftBench.active -- 500
+	local talentOfferCount = #ctx.storyTalentBoxes -- 501
+	local ____temp_3 -- 502
+	if isPlayMode and p ~= nil then -- 502
+		____temp_3 = isCutsceneBlockingPlay(p) -- 502
+	else -- 502
+		____temp_3 = false -- 502
+	end -- 502
+	local cutsceneBlocking = ____temp_3 -- 502
+	local allowDepth = p ~= nil and p.room.depth ~= nil -- 503
+	local peacefulRoom = p ~= nil and (p.room.key == "museum" or p.room.key == "tower") -- 504
+	local canShoot = gameplayActive and p ~= nil and not p.childMode and not peacefulRoom and not p.gripping and not modal and not cutsceneBlocking and p.escort.state ~= "calming" -- 505
+	local canBottleAim = isPlayMode and p ~= nil and p.childMode and (p.room.key == "village" or p.room.key == "tutorial") and p.hasBottle and not p.passed and not modal and not cutsceneBlocking -- 507
+	local inLowArch = p ~= nil and (p:isUnderLowCeiling() or p.room.arch.h > 0 and p.player.x >= p.room.arch.x0 - 10 and p.player.x <= p.room.arch.x1 + 10 and p.player.y <= p.room.arch.y + p.room.arch.h) -- 509
+	local inTowerEnd = isPlayMode and p ~= nil and p.room.key == "tower" and p.phase == "tower-end" -- 515
+	local enemyTargets = canShoot and self.settings.aimAssist and p ~= nil and collectAimTargets(p, ctx.cam, vp.stageW, vp.stageH) or ({}) -- 518
+	self.lastSyncCtx = ctx -- 522
+	self.lastEnemyTargets = enemyTargets -- 523
+	self:syncTouchOverlay(ctx) -- 524
+	local muzzle = p ~= nil and projectMuzzle(p, ctx.cam) or nil -- 526
+	local playerScreenX = muzzle and muzzle.x or vp.stageW * 0.5 -- 527
+	local playerScreenY = muzzle and muzzle.y or vp.stageH * 0.38 -- 528
+	local gpCtx = { -- 530
+		stageW = vp.stageW, -- 531
+		stageH = vp.stageH, -- 532
+		uiScale = vp.uiScale, -- 533
+		modal = modal, -- 534
+		gameplayActive = gameplayActive, -- 535
+		reloadActive = reloadActive, -- 536
+		craftActive = craftActive, -- 537
+		talentOfferCount = talentOfferCount, -- 538
+		childMode = p ~= nil and p.childMode, -- 539
+		allowDepth = allowDepth, -- 540
+		canShoot = canShoot, -- 541
+		canBottleAim = canBottleAim, -- 542
+		playerRolling = p ~= nil and p.player.rollT > 0, -- 543
+		inLowArch = inLowArch, -- 544
+		inTowerEnd = inTowerEnd, -- 545
+		playerFacing = p ~= nil and p.player.facing or 1, -- 546
+		playerScreenX = playerScreenX, -- 547
+		playerScreenY = playerScreenY, -- 548
+		enemyTargets = enemyTargets -- 549
+	} -- 549
+	self.gamepadRouter:setFrameContext(gpCtx, ctx.dt) -- 551
+end -- 491
+function TriModeInputDriver.prototype.renderOverlay(self) -- 554
+	local ____opt_8 = self.touchControls -- 554
+	if ____opt_8 ~= nil then -- 554
+		____opt_8:render(self.touchRouter) -- 555
+	end -- 555
+end -- 554
+function TriModeInputDriver.prototype.clearTransient(self, keepTouchToggles) -- 558
+	self.kbm:clearTransient() -- 559
+	self.kbmAssist:reset(keepTouchToggles) -- 560
+	self.touchRouter:releaseAll(keepTouchToggles) -- 561
+	self.gamepadRouter:clearTransient() -- 562
+end -- 558
+function TriModeInputDriver.prototype.vibrate(self, seconds) -- 565
+	self.touchRouter:vibrate(seconds) -- 566
+end -- 565
+function TriModeInputDriver.prototype.onInputModeChanged(self, mode) -- 569
+	if mode ~= "touch" then -- 569
+		self.touchRouter:releaseAll(false) -- 572
+	end -- 572
+	if mode ~= "gamepad" then -- 572
+		self.gamepadRouter:clearTransient() -- 575
+	end -- 575
+	if mode ~= "kbm" then -- 575
+		self.kbm:clearTransient() -- 578
+		self.kbmAssist:reset(false) -- 579
+	end -- 579
+	if self.lastSyncCtx ~= nil then -- 579
+		self:syncTouchOverlay(self.lastSyncCtx, mode, 0) -- 583
+	end -- 583
+end -- 569
+function TriModeInputDriver.prototype.shouldShowTouchControls(self, input, _vp) -- 587
+	return self:shouldShowTouchControlsForMode(input.inputMode) -- 588
+end -- 587
+function TriModeInputDriver.prototype.getKbmPoller(self) -- 591
+	return self.kbm -- 592
+end -- 591
+function TriModeInputDriver.prototype.getTouchRouter(self) -- 595
+	return self.touchRouter -- 596
+end -- 595
+function TriModeInputDriver.prototype.getGamepadRouter(self) -- 599
+	return self.gamepadRouter -- 600
+end -- 599
+function TriModeInputDriver.prototype.getTouchControls(self) -- 603
+	return self.touchControls -- 604
+end -- 603
+function TriModeInputDriver.prototype.injectTouch(self, phase, id, x, y, fromMouse) -- 607
+	self.touchRouter:injectTouch( -- 608
+		phase, -- 608
+		id, -- 608
+		x, -- 608
+		y, -- 608
+		fromMouse == true -- 608
+	) -- 608
+end -- 607
+function TriModeInputDriver.prototype.injectMouseEvent(self, phase, x, y, button) -- 611
+	if button == nil then -- 611
+		button = 1 -- 611
+	end -- 611
+	self.kbm:injectMouseEvent(phase, x, y, button) -- 612
+end -- 611
+function TriModeInputDriver.prototype.setGamepadSim(self, state) -- 615
+	self.gamepadRouter:setSimulatedState(state) -- 616
+end -- 615
+function TriModeInputDriver.prototype.pollInto(self, input, dt) -- 619
+	if dt == nil then -- 619
+		dt = 1 / 60 -- 619
+	end -- 619
+	local safeDt = math.min( -- 620
+		0.05, -- 620
+		math.max(0.001, dt) -- 620
+	) -- 620
+	input.gamepadLayout = self.settings.gamepadLayout -- 621
+	local touch = self.touchRouter:consumeSnapshot() -- 623
+	local gp = self.gamepadRouter:consumeSnapshot() -- 624
+	local kbm = self.kbm:sample( -- 625
+		input:getStageViewport(), -- 625
+		safeDt -- 625
+	) -- 625
+	if kbm.anyKb or kbm.anyRealMouseEvent or gp.hadGamepadInput or touch.hadRealTouch then -- 625
+		input.userInteracted = true -- 628
+	end -- 628
+	local arb = arbitrateInputMode({ -- 632
+		modePref = self.settings.modePref, -- 633
+		currentMode = input.inputMode, -- 634
+		supportedModes = TRI_SUPPORTED_MODES, -- 635
+		kbmActionSeq = kbm.kbmActionSeq, -- 636
+		kbmMotionSeq = kbm.kbmMotionSeq, -- 637
+		touchActionSeq = touch.touchActionSeq, -- 638
+		gamepadActionSeq = gp.gamepadActionSeq, -- 639
+		gamepadMotionSeq = gp.gamepadMotionSeq -- 640
+	}) -- 640
+	if arb.switched then -- 640
+		input:setInputMode(arb.nextMode) -- 643
+	end -- 643
+	local activeMode = input.inputMode -- 646
+	local ____temp_10 -- 647
+	if activeMode == "kbm" then -- 647
+		____temp_10 = self.kbmAssist:stepCrouch(kbm.crouch, kbm.crouchPressed, kbm.jump, self.settings.crouchToggle) -- 648
+	else -- 648
+		____temp_10 = false -- 649
+	end -- 649
+	local kbmCrouchHeld = ____temp_10 -- 647
+	local kbmRetry = activeMode == "kbm" and self.kbmAssist:stepRetryHold(kbm.retry, safeDt) or ({triggered = false, progress = 0}) -- 650
+	if activeMode == "kbm" then -- 650
+		input.moveX = kbm.moveX -- 655
+		input.moveY = kbm.moveY -- 656
+	elseif activeMode == "gamepad" then -- 656
+		input.moveX = gp.moveX -- 658
+		input.moveY = gp.moveY -- 659
+	else -- 659
+		input.moveX = touch.moveX -- 661
+		input.moveY = touch.moveY -- 662
+	end -- 662
+	local allowMouseFire = activeMode == "kbm" and kbm.mouseInsideStage -- 665
+	local rawFireHeld = allowMouseFire and kbm.mouseLeft or activeMode == "gamepad" and gp.fireHeld or activeMode == "touch" and touch.fireHeld -- 666
+	input:applyKeyHeld( -- 670
+		activeMode == "kbm" and kbm.jump or activeMode == "gamepad" and gp.jumpHeld or activeMode == "touch" and touch.jumpHeld, -- 671
+		kbmCrouchHeld or activeMode == "gamepad" and gp.crouchHeld or activeMode == "touch" and touch.crouchHeld, -- 672
+		activeMode == "kbm" and kbm.cover or activeMode == "gamepad" and gp.coverHeld or activeMode == "touch" and touch.coverHeld, -- 673
+		activeMode == "kbm" and kbm.interact or activeMode == "gamepad" and gp.interactHeld or activeMode == "touch" and touch.interactHeld, -- 674
+		activeMode == "kbm" and kbm.aim or activeMode == "gamepad" and gp.aimHeld or activeMode == "touch" and touch.aimHeld, -- 675
+		rawFireHeld, -- 676
+		activeMode == "kbm" and kbm.flare or activeMode == "gamepad" and gp.flareHeld, -- 677
+		activeMode == "kbm" and kbm.pause, -- 678
+		false, -- 679
+		activeMode == "kbm" and kbm.toggleView, -- 680
+		activeMode == "kbm" and kbm.tab -- 681
+	) -- 681
+	input:resetFrameSignals() -- 684
+	if activeMode == "kbm" then -- 684
+		input.uiWheelY = kbm.mouseWheelY -- 688
+		input.ledgerTogglePressed = kbm.ledgerTogglePressed -- 689
+		input.retryTapPressed = kbm.retryTapPressed -- 690
+		if kbm.pausePressed then -- 690
+			input.pause.pressed = true -- 691
 		end -- 691
-		if kbm.mouseClicked then -- 691
-			input.splashSkipPressed = true -- 692
+		if kbmRetry.triggered then -- 691
+			input.retry.pressed = true -- 692
 		end -- 692
-		input.navUp = kbm.navUp -- 694
-		input.navDown = kbm.navDown -- 695
-		input.navLeft = kbm.navLeft -- 696
-		input.navRight = kbm.navRight -- 697
-		input.navConfirm = kbm.navConfirm -- 698
-		input.craftConfirm = kbm.uiConfirmWithE -- 699
-		input.craftCancel = kbm.uiBackSpace -- 700
-		local kCol = (kbm.navRight and 1 or 0) - (kbm.navLeft and 1 or 0) -- 701
-		local kRow = (kbm.navUp and 1 or 0) - (kbm.navDown and 1 or 0) -- 702
-		if kCol ~= 0 or kRow ~= 0 then -- 702
-			input.reloadDirCol = kCol -- 704
-			input.reloadDirRow = kRow -- 705
-			input.reloadStepEdge = true -- 706
-			input.reloadAutoStep = false -- 707
-		end -- 707
-		input.reloadConfirm = kbm.uiConfirmWithE -- 709
-		input.reloadReset = kbm.uiBackSpace -- 710
-		if (input.aim.held or input.fire.held) and kbm.mouseRightPressed then -- 710
-			input.bottleCanceled = true -- 712
-		end -- 712
-		input:applyPickRoom(kbm.pick) -- 714
-	else -- 714
-		input:applyPickRoom(0) -- 716
-	end -- 716
-	if activeMode == "gamepad" then -- 716
-		if gp.jumpPressed then -- 716
-			input.jump.pressed = true -- 721
-		end -- 721
-		if gp.crouchPressed then -- 721
-			input.crouch.pressed = true -- 722
+		if kbm.mouseClicked then -- 692
+			input.splashSkipPressed = true -- 693
+		end -- 693
+		input.navUp = kbm.navUp -- 695
+		input.navDown = kbm.navDown -- 696
+		input.navLeft = kbm.navLeft -- 697
+		input.navRight = kbm.navRight -- 698
+		input.navConfirm = kbm.navConfirm -- 699
+		input.craftConfirm = kbm.uiConfirmWithE -- 700
+		input.craftCancel = kbm.uiBackSpace -- 701
+		local kCol = (kbm.navRight and 1 or 0) - (kbm.navLeft and 1 or 0) -- 702
+		local kRow = (kbm.navUp and 1 or 0) - (kbm.navDown and 1 or 0) -- 703
+		if kCol ~= 0 or kRow ~= 0 then -- 703
+			input.reloadDirCol = kCol -- 705
+			input.reloadDirRow = kRow -- 706
+			input.reloadStepEdge = true -- 707
+			input.reloadAutoStep = false -- 708
+		end -- 708
+		input.reloadConfirm = kbm.uiConfirmWithE -- 710
+		input.reloadReset = kbm.uiBackSpace -- 711
+		if (input.aim.held or input.fire.held) and kbm.mouseRightPressed then -- 711
+			input.bottleCanceled = true -- 713
+		end -- 713
+		input:applyPickRoom(kbm.pick) -- 715
+	else -- 715
+		input:applyPickRoom(0) -- 717
+	end -- 717
+	if activeMode == "gamepad" then -- 717
+		if gp.jumpPressed then -- 717
+			input.jump.pressed = true -- 722
 		end -- 722
-		if gp.interactPressed then -- 722
-			input.interact.pressed = true -- 723
+		if gp.crouchPressed then -- 722
+			input.crouch.pressed = true -- 723
 		end -- 723
-		if gp.aimPressed then -- 723
-			input.aim.pressed = true -- 724
+		if gp.interactPressed then -- 723
+			input.interact.pressed = true -- 724
 		end -- 724
-		if gp.firePressed then -- 724
-			input.fire.pressed = true -- 725
+		if gp.aimPressed then -- 724
+			input.aim.pressed = true -- 725
 		end -- 725
-		if gp.flarePressed then -- 725
-			input.flare.pressed = true -- 726
+		if gp.firePressed then -- 725
+			input.fire.pressed = true -- 726
 		end -- 726
-		if gp.pausePressed then -- 726
-			input.pause.pressed = true -- 727
+		if gp.flarePressed then -- 726
+			input.flare.pressed = true -- 727
 		end -- 727
-		if gp.retryPressed then -- 727
-			input.retry.pressed = true -- 728
+		if gp.pausePressed then -- 727
+			input.pause.pressed = true -- 728
 		end -- 728
-		if gp.artifactPressed then -- 728
-			input.artifactTogglePressed = true -- 729
+		if gp.retryPressed then -- 728
+			input.retry.pressed = true -- 729
 		end -- 729
-		if gp.anyButtonPressed then -- 729
-			input.splashSkipPressed = true -- 730
+		if gp.artifactPressed then -- 729
+			input.artifactTogglePressed = true -- 730
 		end -- 730
-		if gp.bottleCanceled then -- 730
-			input.bottleCanceled = true -- 732
-			input.aim.held = false -- 733
-			input.aim.pressed = false -- 734
-			input.aim.released = false -- 735
-		end -- 735
-		if gp.navUp then -- 735
-			input.navUp = true -- 737
-		end -- 737
-		if gp.navDown then -- 737
-			input.navDown = true -- 738
+		if gp.anyButtonPressed then -- 730
+			input.splashSkipPressed = true -- 731
+		end -- 731
+		if gp.bottleCanceled then -- 731
+			input.bottleCanceled = true -- 733
+			input.aim.held = false -- 734
+			input.aim.pressed = false -- 735
+			input.aim.released = false -- 736
+		end -- 736
+		if gp.navUp then -- 736
+			input.navUp = true -- 738
 		end -- 738
-		if gp.navLeft then -- 738
-			input.navLeft = true -- 739
+		if gp.navDown then -- 738
+			input.navDown = true -- 739
 		end -- 739
-		if gp.navRight then -- 739
-			input.navRight = true -- 740
+		if gp.navLeft then -- 739
+			input.navLeft = true -- 740
 		end -- 740
-		if gp.navConfirm then -- 740
-			input.navConfirm = true -- 742
-			input.craftConfirm = true -- 743
-		end -- 743
-		if gp.navBack then -- 743
-			input.navBack = true -- 746
-			input.craftCancel = true -- 747
-		end -- 747
-		input.navPrevTab = gp.navPrevTab -- 749
-		input.navNextTab = gp.navNextTab -- 750
-		if gp.reloadStepEdge then -- 750
-			input.reloadDirCol = gp.reloadDirCol -- 752
-			input.reloadDirRow = gp.reloadDirRow -- 753
-			input.reloadStepEdge = true -- 754
-			input.reloadAutoStep = gp.reloadAutoStep -- 755
-		end -- 755
-		if gp.reloadConfirm then -- 755
-			input.reloadConfirm = true -- 757
-		end -- 757
-		if gp.reloadReset then -- 757
-			input.reloadReset = true -- 758
+		if gp.navRight then -- 740
+			input.navRight = true -- 741
+		end -- 741
+		if gp.navConfirm then -- 741
+			input.navConfirm = true -- 743
+			input.craftConfirm = true -- 744
+		end -- 744
+		if gp.navBack then -- 744
+			input.navBack = true -- 747
+			input.craftCancel = true -- 748
+		end -- 748
+		input.navPrevTab = gp.navPrevTab -- 750
+		input.navNextTab = gp.navNextTab -- 751
+		if gp.reloadStepEdge then -- 751
+			input.reloadDirCol = gp.reloadDirCol -- 753
+			input.reloadDirRow = gp.reloadDirRow -- 754
+			input.reloadStepEdge = true -- 755
+			input.reloadAutoStep = gp.reloadAutoStep -- 756
+		end -- 756
+		if gp.reloadConfirm then -- 756
+			input.reloadConfirm = true -- 758
 		end -- 758
-		input.talentDelta = gp.talentDelta -- 759
-		input.talentConfirm = gp.talentConfirm -- 760
-	end -- 760
-	input.retryHoldProgress = math.max(activeMode == "gamepad" and gp.retryHoldProgress or 0, kbmRetry.progress) -- 763
-	if activeMode == "touch" then -- 763
-		if touch.jumpPressed then -- 763
-			input.jump.pressed = true -- 770
-		end -- 770
-		if touch.interactPressed then -- 770
-			input.interact.pressed = true -- 771
+		if gp.reloadReset then -- 758
+			input.reloadReset = true -- 759
+		end -- 759
+		input.talentDelta = gp.talentDelta -- 760
+		input.talentConfirm = gp.talentConfirm -- 761
+	end -- 761
+	input.retryHoldProgress = math.max(activeMode == "gamepad" and gp.retryHoldProgress or 0, kbmRetry.progress) -- 764
+	if activeMode == "touch" then -- 764
+		if touch.jumpPressed then -- 764
+			input.jump.pressed = true -- 771
 		end -- 771
-		if touch.firePressed then -- 771
-			input.fire.pressed = true -- 772
+		if touch.interactPressed then -- 771
+			input.interact.pressed = true -- 772
 		end -- 772
-		if touch.flarePressed then -- 772
-			input.flare.pressed = true -- 773
+		if touch.firePressed then -- 772
+			input.fire.pressed = true -- 773
 		end -- 773
-		if touch.pausePressed then -- 773
-			input.pause.pressed = true -- 774
+		if touch.flarePressed then -- 773
+			input.flare.pressed = true -- 774
 		end -- 774
-		if touch.retryPressed then -- 774
-			input.retry.pressed = true -- 775
+		if touch.pausePressed then -- 774
+			input.pause.pressed = true -- 775
 		end -- 775
-		if touch.artifactPressed then -- 775
-			input.artifactTogglePressed = true -- 776
+		if touch.retryPressed then -- 775
+			input.retry.pressed = true -- 776
 		end -- 776
-		if touch.mutePressed then -- 776
-			input.muteTogglePressed = true -- 777
+		if touch.artifactPressed then -- 776
+			input.artifactTogglePressed = true -- 777
 		end -- 777
-		if touch.fullscreenPressed then -- 777
-			input.fullscreenTogglePressed = true -- 778
+		if touch.mutePressed then -- 777
+			input.muteTogglePressed = true -- 778
 		end -- 778
-		if touch.anyTapBegan then -- 778
-			input.splashSkipPressed = true -- 779
+		if touch.fullscreenPressed then -- 778
+			input.fullscreenTogglePressed = true -- 779
 		end -- 779
-		if touch.zoneTap ~= "" then -- 779
-			input.touchZoneTap = touch.zoneTap -- 780
+		if touch.anyTapBegan then -- 779
+			input.splashSkipPressed = true -- 780
 		end -- 780
-		if touch.navUp then -- 780
-			input.navUp = true -- 781
+		if touch.zoneTap ~= "" then -- 780
+			input.touchZoneTap = touch.zoneTap -- 781
 		end -- 781
-		if touch.navDown then -- 781
-			input.navDown = true -- 782
+		if touch.navUp then -- 781
+			input.navUp = true -- 782
 		end -- 782
-		if touch.navLeft then -- 782
-			input.navLeft = true -- 783
+		if touch.navDown then -- 782
+			input.navDown = true -- 783
 		end -- 783
-		if touch.navRight then -- 783
-			input.navRight = true -- 784
+		if touch.navLeft then -- 783
+			input.navLeft = true -- 784
 		end -- 784
-		if touch.navConfirm then -- 784
-			input.navConfirm = true -- 786
-			input.craftConfirm = true -- 787
-		end -- 787
-		if touch.navBack then -- 787
-			input.navBack = true -- 790
-			input.craftCancel = true -- 791
-		end -- 791
-		if touch.bottleCanceled then -- 791
-			input.bottleCanceled = true -- 794
-			input.aim.held = false -- 795
-			input.aim.pressed = false -- 796
-			input.aim.released = false -- 797
-		end -- 797
-	end -- 797
-	input.frameInteractPressed = input.interact.pressed -- 801
-	local modeLocked = self.settings.modePref ~= "auto" -- 803
-	local syncCtx = self.lastSyncCtx -- 804
-	local inMenuScreen = syncCtx == nil or syncCtx.screen ~= "play" or syncCtx.play == nil or syncCtx.play.paused -- 805
-	local inSettingsScreen = syncCtx ~= nil and syncCtx.settingsOpen == true -- 806
-	local inActivePlay = syncCtx ~= nil and syncCtx.screen == "play" and syncCtx.play ~= nil and not syncCtx.play.paused -- 807
-	if modeLocked and inActivePlay then -- 807
-		if activeMode ~= "touch" and touch.emergencyPausePressed then -- 807
-			input.pause.pressed = true -- 812
-		end -- 812
-		local uiScale = math.max( -- 814
-			0.25, -- 814
-			input:getStageViewport().uiScale -- 814
-		) -- 814
-		local ____temp_11 -- 815
-		if syncCtx ~= nil then -- 815
-			____temp_11 = syncCtx.hudPauseBox -- 815
-		else -- 815
-			____temp_11 = nil -- 815
-		end -- 815
-		local pauseBox = ____temp_11 -- 815
-		local mouseHitHudPause = kbm.mouseLeftPressed and kbm.mouseInsideStage and pauseBox ~= nil and pauseBox.width > 0 and pauseBox:containsPoint(Vec2(kbm.mouseStageX / uiScale, kbm.mouseStageY / uiScale)) -- 816
-		if activeMode == "gamepad" and mouseHitHudPause then -- 816
-			input.pause.pressed = true -- 820
-		elseif activeMode == "touch" and kbm.mouseLeftPressed and (self.touchRouter:hitsPauseButton(kbm.mouseViewX, kbm.mouseViewY) or mouseHitHudPause) then -- 820
-			input.pause.pressed = true -- 823
-		end -- 823
-	end -- 823
-	if modeLocked and inSettingsScreen then -- 823
-		if activeMode ~= "kbm" then -- 823
-			if kbm.navUp then -- 823
-				input.navUp = true -- 830
-			end -- 830
-			if kbm.navDown then -- 830
-				input.navDown = true -- 831
+		if touch.navRight then -- 784
+			input.navRight = true -- 785
+		end -- 785
+		if touch.navConfirm then -- 785
+			input.navConfirm = true -- 787
+			input.craftConfirm = true -- 788
+		end -- 788
+		if touch.navBack then -- 788
+			input.navBack = true -- 791
+			input.craftCancel = true -- 792
+		end -- 792
+		if touch.bottleCanceled then -- 792
+			input.bottleCanceled = true -- 795
+			input.aim.held = false -- 796
+			input.aim.pressed = false -- 797
+			input.aim.released = false -- 798
+		end -- 798
+	end -- 798
+	input.frameInteractPressed = input.interact.pressed -- 802
+	local modeLocked = self.settings.modePref ~= "auto" -- 804
+	local syncCtx = self.lastSyncCtx -- 805
+	local inMenuScreen = syncCtx == nil or syncCtx.screen ~= "play" or syncCtx.play == nil or syncCtx.play.paused -- 806
+	local inSettingsScreen = syncCtx ~= nil and syncCtx.settingsOpen == true -- 807
+	local inActivePlay = syncCtx ~= nil and syncCtx.screen == "play" and syncCtx.play ~= nil and not syncCtx.play.paused -- 808
+	if modeLocked and inActivePlay then -- 808
+		if activeMode ~= "touch" and touch.emergencyPausePressed then -- 808
+			input.pause.pressed = true -- 813
+		end -- 813
+		local uiScale = math.max( -- 815
+			0.25, -- 815
+			input:getStageViewport().uiScale -- 815
+		) -- 815
+		local ____temp_11 -- 816
+		if syncCtx ~= nil then -- 816
+			____temp_11 = syncCtx.hudPauseBox -- 816
+		else -- 816
+			____temp_11 = nil -- 816
+		end -- 816
+		local pauseBox = ____temp_11 -- 816
+		local mouseHitHudPause = kbm.mouseLeftPressed and kbm.mouseInsideStage and pauseBox ~= nil and pauseBox.width > 0 and pauseBox:containsPoint(Vec2(kbm.mouseStageX / uiScale, kbm.mouseStageY / uiScale)) -- 817
+		if activeMode == "gamepad" and mouseHitHudPause then -- 817
+			input.pause.pressed = true -- 821
+		elseif activeMode == "touch" and kbm.mouseLeftPressed and (self.touchRouter:hitsPauseButton(kbm.mouseViewX, kbm.mouseViewY) or mouseHitHudPause) then -- 821
+			input.pause.pressed = true -- 824
+		end -- 824
+	end -- 824
+	if modeLocked and inSettingsScreen then -- 824
+		if activeMode ~= "kbm" then -- 824
+			if kbm.navUp then -- 824
+				input.navUp = true -- 831
 			end -- 831
-			if kbm.navLeft then -- 831
-				input.navLeft = true -- 832
+			if kbm.navDown then -- 831
+				input.navDown = true -- 832
 			end -- 832
-			if kbm.navRight then -- 832
-				input.navRight = true -- 833
+			if kbm.navLeft then -- 832
+				input.navLeft = true -- 833
 			end -- 833
-			if kbm.navConfirm then -- 833
-				input.navConfirm = true -- 834
+			if kbm.navRight then -- 833
+				input.navRight = true -- 834
 			end -- 834
-			if kbm.pausePressed then -- 834
-				input.navBack = true -- 835
+			if kbm.navConfirm then -- 834
+				input.navConfirm = true -- 835
 			end -- 835
-		end -- 835
-		if activeMode ~= "gamepad" then -- 835
-			if gp.dpadUp then -- 835
-				input.navUp = true -- 838
-			end -- 838
-			if gp.dpadDown then -- 838
-				input.navDown = true -- 839
+			if kbm.pausePressed then -- 835
+				input.navBack = true -- 836
+			end -- 836
+		end -- 836
+		if activeMode ~= "gamepad" then -- 836
+			if gp.dpadUp then -- 836
+				input.navUp = true -- 839
 			end -- 839
-			if gp.dpadLeft then -- 839
-				input.navLeft = true -- 840
+			if gp.dpadDown then -- 839
+				input.navDown = true -- 840
 			end -- 840
-			if gp.dpadRight then -- 840
-				input.navRight = true -- 841
+			if gp.dpadLeft then -- 840
+				input.navLeft = true -- 841
 			end -- 841
-			if gp.navConfirm then -- 841
-				input.navConfirm = true -- 842
+			if gp.dpadRight then -- 841
+				input.navRight = true -- 842
 			end -- 842
-			if gp.navBack then -- 842
-				input.navBack = true -- 843
+			if gp.navConfirm then -- 842
+				input.navConfirm = true -- 843
 			end -- 843
-		end -- 843
-	end -- 843
-	local allowMenuPointerEscape = modeLocked and inMenuScreen -- 848
-	if activeMode == "touch" then -- 848
-		if touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside then -- 848
-			input.uiX = touch.uiX -- 852
-			input.uiY = touch.uiY -- 853
-			input.uiDx = touch.uiDx -- 854
-			input.uiDy = touch.uiDy -- 855
-			input.uiInside = touch.uiInside -- 856
-			input.uiHeld = touch.uiHeld -- 857
-			input.uiPressed = touch.uiPressed -- 858
-			input.uiReleased = touch.uiReleased -- 859
-			input.uiRightPressed = false -- 860
-			if touch.uiHeld or touch.uiPressed then -- 860
-				input.mdx = touch.uiDx -- 862
-				input.mdy = touch.uiDy -- 863
-				input.mx = touch.uiX -- 864
-				input.my = touch.uiY -- 865
-				input.inside = true -- 866
-			elseif touch.hasAim then -- 866
-				input.mdx = touch.aimX - input.mx -- 868
-				input.mdy = touch.aimY - input.my -- 869
-				input.mx = touch.aimX -- 870
-				input.my = touch.aimY -- 871
-				input.inside = true -- 872
-			else -- 872
-				input.mdx = 0 -- 874
-				input.mdy = 0 -- 875
-				input.inside = touch.uiInside -- 876
-			end -- 876
-			return -- 878
-		end -- 878
-		if touch.hasAim then -- 878
-			input.mdx = touch.aimX - input.mx -- 881
-			input.mdy = touch.aimY - input.my -- 882
-			input.mx = touch.aimX -- 883
-			input.my = touch.aimY -- 884
-			input.inside = true -- 885
-		else -- 885
-			input.mdx = 0 -- 887
-			input.mdy = 0 -- 888
-			input.inside = false -- 889
-		end -- 889
-		if allowMenuPointerEscape and kbm.mouseInsideStage and (kbm.mouseLeft or kbm.mouseLeftPressed or kbm.mouseLeftReleased) then -- 889
-			input.uiDx = kbm.mouseStageX - input.uiX -- 893
-			input.uiDy = kbm.mouseStageY - input.uiY -- 894
-			input.uiX = kbm.mouseStageX -- 895
-			input.uiY = kbm.mouseStageY -- 896
-			input.uiInside = true -- 897
-			input.uiHeld = kbm.mouseLeft -- 898
-			input.uiPressed = kbm.mouseLeftPressed -- 899
-			input.uiReleased = kbm.mouseLeftReleased -- 900
-			input.uiRightPressed = kbm.mouseRightPressed -- 901
-		else -- 901
-			input.uiDx = 0 -- 903
-			input.uiDy = 0 -- 904
-			input.uiInside = false -- 905
-			input.uiHeld = false -- 906
-			input.uiPressed = false -- 907
-			input.uiReleased = false -- 908
-			input.uiRightPressed = false -- 909
-		end -- 909
-		return -- 911
-	end -- 911
-	if activeMode == "gamepad" then -- 911
-		if gp.hasAim then -- 911
-			input.mdx = gp.aimX - input.mx -- 916
-			input.mdy = gp.aimY - input.my -- 917
-			input.mx = gp.aimX -- 918
-			input.my = gp.aimY -- 919
-			input.inside = true -- 920
-		else -- 920
-			input.mdx = 0 -- 922
-			input.mdy = 0 -- 923
-			input.inside = false -- 924
-		end -- 924
-		if allowMenuPointerEscape and (touch.uiHeld or touch.uiPressed or touch.uiReleased) then -- 924
-			input.uiX = touch.uiX -- 927
-			input.uiY = touch.uiY -- 928
-			input.uiDx = touch.uiDx -- 929
-			input.uiDy = touch.uiDy -- 930
-			input.uiInside = touch.uiInside -- 931
-			input.uiHeld = touch.uiHeld -- 932
-			input.uiPressed = touch.uiPressed -- 933
-			input.uiReleased = touch.uiReleased -- 934
-			input.uiRightPressed = false -- 935
-		elseif allowMenuPointerEscape and kbm.mouseInsideStage and (kbm.mouseLeft or kbm.mouseLeftPressed or kbm.mouseLeftReleased) then -- 935
-			input.uiDx = kbm.mouseStageX - input.uiX -- 938
-			input.uiDy = kbm.mouseStageY - input.uiY -- 939
-			input.uiX = kbm.mouseStageX -- 940
-			input.uiY = kbm.mouseStageY -- 941
-			input.uiInside = true -- 942
-			input.uiHeld = kbm.mouseLeft -- 943
-			input.uiPressed = kbm.mouseLeftPressed -- 944
-			input.uiReleased = kbm.mouseLeftReleased -- 945
-			input.uiRightPressed = kbm.mouseRightPressed -- 946
-		else -- 946
-			input.uiX = input.mx -- 948
-			input.uiY = input.my -- 949
-			input.uiDx = 0 -- 950
-			input.uiDy = 0 -- 951
-			input.uiInside = false -- 952
-			input.uiHeld = false -- 953
-			input.uiPressed = false -- 954
-			input.uiReleased = false -- 955
-			input.uiRightPressed = false -- 956
-		end -- 956
-		return -- 958
-	end -- 958
-	input.mdx = kbm.mouseStageX - input.mx -- 962
-	input.mdy = kbm.mouseStageY - input.my -- 963
-	input.mx = kbm.mouseStageX -- 964
-	input.my = kbm.mouseStageY -- 965
-	input.inside = kbm.mouseInsideStage -- 966
-	if allowMenuPointerEscape and (touch.uiHeld or touch.uiPressed or touch.uiReleased) then -- 966
-		input.uiX = touch.uiX -- 969
-		input.uiY = touch.uiY -- 970
-		input.uiDx = touch.uiDx -- 971
-		input.uiDy = touch.uiDy -- 972
-		input.uiInside = touch.uiInside -- 973
-		input.uiHeld = touch.uiHeld -- 974
-		input.uiPressed = touch.uiPressed -- 975
-		input.uiReleased = touch.uiReleased -- 976
-		input.uiRightPressed = false -- 977
-		return -- 978
-	end -- 978
-	input.uiX = kbm.mouseStageX -- 981
-	input.uiY = kbm.mouseStageY -- 982
-	input.uiDx = input.mdx -- 983
-	input.uiDy = input.mdy -- 984
-	input.uiInside = kbm.mouseInsideStage -- 985
-	input.uiHeld = kbm.mouseLeft and kbm.mouseInsideStage -- 986
-	input.uiPressed = kbm.mouseLeftPressed and kbm.mouseInsideStage -- 987
-	input.uiReleased = kbm.mouseLeftReleased -- 988
-	input.uiRightPressed = kbm.mouseRightPressed and kbm.mouseInsideStage -- 989
-end -- 618
-return ____exports -- 618
+			if gp.navBack then -- 843
+				input.navBack = true -- 844
+			end -- 844
+		end -- 844
+	end -- 844
+	local allowMenuPointerEscape = modeLocked and inMenuScreen -- 849
+	if activeMode == "touch" then -- 849
+		if touch.uiHeld or touch.uiPressed or touch.uiReleased or touch.uiInside then -- 849
+			input.uiX = touch.uiX -- 853
+			input.uiY = touch.uiY -- 854
+			input.uiDx = touch.uiDx -- 855
+			input.uiDy = touch.uiDy -- 856
+			input.uiInside = touch.uiInside -- 857
+			input.uiHeld = touch.uiHeld -- 858
+			input.uiPressed = touch.uiPressed -- 859
+			input.uiReleased = touch.uiReleased -- 860
+			input.uiRightPressed = false -- 861
+			if touch.uiHeld or touch.uiPressed then -- 861
+				input.mdx = touch.uiDx -- 863
+				input.mdy = touch.uiDy -- 864
+				input.mx = touch.uiX -- 865
+				input.my = touch.uiY -- 866
+				input.inside = true -- 867
+			elseif touch.hasAim then -- 867
+				input.mdx = touch.aimX - input.mx -- 869
+				input.mdy = touch.aimY - input.my -- 870
+				input.mx = touch.aimX -- 871
+				input.my = touch.aimY -- 872
+				input.inside = true -- 873
+			else -- 873
+				input.mdx = 0 -- 875
+				input.mdy = 0 -- 876
+				input.inside = touch.uiInside -- 877
+			end -- 877
+			return -- 879
+		end -- 879
+		if touch.hasAim then -- 879
+			input.mdx = touch.aimX - input.mx -- 882
+			input.mdy = touch.aimY - input.my -- 883
+			input.mx = touch.aimX -- 884
+			input.my = touch.aimY -- 885
+			input.inside = true -- 886
+		else -- 886
+			input.mdx = 0 -- 888
+			input.mdy = 0 -- 889
+			input.inside = false -- 890
+		end -- 890
+		if allowMenuPointerEscape and kbm.mouseInsideStage and (kbm.mouseLeft or kbm.mouseLeftPressed or kbm.mouseLeftReleased) then -- 890
+			input.uiDx = kbm.mouseStageX - input.uiX -- 894
+			input.uiDy = kbm.mouseStageY - input.uiY -- 895
+			input.uiX = kbm.mouseStageX -- 896
+			input.uiY = kbm.mouseStageY -- 897
+			input.uiInside = true -- 898
+			input.uiHeld = kbm.mouseLeft -- 899
+			input.uiPressed = kbm.mouseLeftPressed -- 900
+			input.uiReleased = kbm.mouseLeftReleased -- 901
+			input.uiRightPressed = kbm.mouseRightPressed -- 902
+		else -- 902
+			input.uiDx = 0 -- 904
+			input.uiDy = 0 -- 905
+			input.uiInside = false -- 906
+			input.uiHeld = false -- 907
+			input.uiPressed = false -- 908
+			input.uiReleased = false -- 909
+			input.uiRightPressed = false -- 910
+		end -- 910
+		return -- 912
+	end -- 912
+	if activeMode == "gamepad" then -- 912
+		if gp.hasAim then -- 912
+			input.mdx = gp.aimX - input.mx -- 917
+			input.mdy = gp.aimY - input.my -- 918
+			input.mx = gp.aimX -- 919
+			input.my = gp.aimY -- 920
+			input.inside = true -- 921
+		else -- 921
+			input.mdx = 0 -- 923
+			input.mdy = 0 -- 924
+			input.inside = false -- 925
+		end -- 925
+		if allowMenuPointerEscape and (touch.uiHeld or touch.uiPressed or touch.uiReleased) then -- 925
+			input.uiX = touch.uiX -- 928
+			input.uiY = touch.uiY -- 929
+			input.uiDx = touch.uiDx -- 930
+			input.uiDy = touch.uiDy -- 931
+			input.uiInside = touch.uiInside -- 932
+			input.uiHeld = touch.uiHeld -- 933
+			input.uiPressed = touch.uiPressed -- 934
+			input.uiReleased = touch.uiReleased -- 935
+			input.uiRightPressed = false -- 936
+		elseif allowMenuPointerEscape and kbm.mouseInsideStage and (kbm.mouseLeft or kbm.mouseLeftPressed or kbm.mouseLeftReleased) then -- 936
+			input.uiDx = kbm.mouseStageX - input.uiX -- 939
+			input.uiDy = kbm.mouseStageY - input.uiY -- 940
+			input.uiX = kbm.mouseStageX -- 941
+			input.uiY = kbm.mouseStageY -- 942
+			input.uiInside = true -- 943
+			input.uiHeld = kbm.mouseLeft -- 944
+			input.uiPressed = kbm.mouseLeftPressed -- 945
+			input.uiReleased = kbm.mouseLeftReleased -- 946
+			input.uiRightPressed = kbm.mouseRightPressed -- 947
+		else -- 947
+			input.uiX = input.mx -- 949
+			input.uiY = input.my -- 950
+			input.uiDx = 0 -- 951
+			input.uiDy = 0 -- 952
+			input.uiInside = false -- 953
+			input.uiHeld = false -- 954
+			input.uiPressed = false -- 955
+			input.uiReleased = false -- 956
+			input.uiRightPressed = false -- 957
+		end -- 957
+		return -- 959
+	end -- 959
+	input.mdx = kbm.mouseStageX - input.mx -- 963
+	input.mdy = kbm.mouseStageY - input.my -- 964
+	input.mx = kbm.mouseStageX -- 965
+	input.my = kbm.mouseStageY -- 966
+	input.inside = kbm.mouseInsideStage -- 967
+	if allowMenuPointerEscape and (touch.uiHeld or touch.uiPressed or touch.uiReleased) then -- 967
+		input.uiX = touch.uiX -- 970
+		input.uiY = touch.uiY -- 971
+		input.uiDx = touch.uiDx -- 972
+		input.uiDy = touch.uiDy -- 973
+		input.uiInside = touch.uiInside -- 974
+		input.uiHeld = touch.uiHeld -- 975
+		input.uiPressed = touch.uiPressed -- 976
+		input.uiReleased = touch.uiReleased -- 977
+		input.uiRightPressed = false -- 978
+		return -- 979
+	end -- 979
+	input.uiX = kbm.mouseStageX -- 982
+	input.uiY = kbm.mouseStageY -- 983
+	input.uiDx = input.mdx -- 984
+	input.uiDy = input.mdy -- 985
+	input.uiInside = kbm.mouseInsideStage -- 986
+	input.uiHeld = kbm.mouseLeft and kbm.mouseInsideStage -- 987
+	input.uiPressed = kbm.mouseLeftPressed and kbm.mouseInsideStage -- 988
+	input.uiReleased = kbm.mouseLeftReleased -- 989
+	input.uiRightPressed = kbm.mouseRightPressed and kbm.mouseInsideStage -- 990
+end -- 619
+return ____exports -- 619

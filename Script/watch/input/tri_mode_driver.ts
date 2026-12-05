@@ -392,6 +392,7 @@ export function triApplySettingsDelta(
     }
     if (rowId === "aspectMode") {
         settings.aspectMode = settings.aspectMode === "fill" ? "standard16x9" : "fill";
+        settings.aspectModeExplicit = true;
         saveControlSettings(settings);
         return "viewport";
     }
