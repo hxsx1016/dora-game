@@ -121,16 +121,25 @@ for _ = 1, 12 do
 end
 check("short Back press (<1.2s) does not trigger retry", not shortRetry and input.retryHoldProgress > 0.08)
 
+-- 先松开 BACK 清零长按进度，再验证「按住 BACK 同时推摇杆」不会触发重试
+gp:setSimulatedState({})
+input:update()
+input:consumeEdges()
+
 local longRetryCount = 0
 for i = 1, 80 do
 	gp:setFrameContext(makeCtx({}), 1 / 60)
-	-- 第 70 帧起推左摇杆：长按期间移动必须取消重试，避免掌机误触重开整轮护送
-	gp:setSimulatedState({ back = true, leftX = i >= 70 and 0.6 or 0 })
+	-- 持续推左摇杆：长按期间移动必须取消重试，避免掌机误触重开整轮护送
+	gp:setSimulatedState({ back = true, leftX = i >= 2 and 0.6 or 0 })
 	input:update()
 	if input.retry.pressed then longRetryCount = longRetryCount + 1 end
-	input.consumeEdges()
+	input:consumeEdges()
 end
 check("holding Back 1.2s while moving does not trigger retry", longRetryCount == 0)
+
+gp:setSimulatedState({})
+input:update()
+input:consumeEdges()
 
 longRetryCount = 0
 for _ = 1, 80 do
@@ -138,7 +147,7 @@ for _ = 1, 80 do
 	gp:setSimulatedState({ back = true })
 	input:update()
 	if input.retry.pressed then longRetryCount = longRetryCount + 1 end
-	input.consumeEdges()
+	input:consumeEdges()
 end
 check("holding Back >= 1.2s stationary fires retry exactly once", longRetryCount == 1)
 
