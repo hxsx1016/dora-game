@@ -55,14 +55,14 @@ local i = newInput()
 
 -- 第一局：文本入口
 local p1 = wf.startStory()
-check("第一局入口在序章", p1.room.key == "prologue", "room=" .. p1.room.key .. " source=" .. p1.run.source)
+check("第一局入口在序章/无缝夜城", p1.room.key == "city_night" or p1.room.key == "prologue", "room=" .. p1.room.key .. " source=" .. p1.run.source)
 local e1 = escort2(p1.run)
 e1.run.joined = true
 gather(e1, i, "1")
 
 -- 第二局：同进程再次从标题开局
 local p2 = wf.startStory()
-check("第二局入口在序章", p2.room.key == "prologue", "room=" .. p2.room.key .. " source=" .. p2.run.source)
+check("第二局入口在序章/无缝夜城", p2.room.key == "city_night" or p2.room.key == "prologue", "room=" .. p2.room.key .. " source=" .. p2.run.source)
 check("新局 taken 为空", (function() for _ in pairs(p2.run.taken) do return false end; return true end)())
 local e2 = escort2(p2.run)
 e2.run.joined = true

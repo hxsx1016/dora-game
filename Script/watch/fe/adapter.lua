@@ -137,12 +137,12 @@ function PlayAdapter.prototype.reset(self, p) -- 236
 	self.prevCaughtT = 0 -- 249
 	self.prevGateSpawned = p ~= nil and p.gateSpawned or 0 -- 250
 	self.prevAliveMask = {} -- 251
-	if p ~= nil then -- 251
+	if p ~= nil then -- 252
 		local i = 0 -- 253
 		do -- 253
 			i = 0 -- 254
 			while i < #p.enemies do -- 254
-				local ____self_prevAliveMask_1 = self.prevAliveMask -- 254
+				local ____self_prevAliveMask_1 = self.prevAliveMask -- 255
 				____self_prevAliveMask_1[#____self_prevAliveMask_1 + 1] = p.enemies[i + 1].alive -- 255
 				i = i + 1 -- 254
 			end -- 254
@@ -151,11 +151,11 @@ function PlayAdapter.prototype.reset(self, p) -- 236
 end -- 236
 function PlayAdapter.prototype.sample(self, p) -- 261
 	local roomChanged = self.prevRoomKey ~= "" and self.prevRoomKey ~= p.room.key -- 262
-	if roomChanged then -- 262
+	if roomChanged then -- 263
 		self:reset(p) -- 264
 	end -- 264
 	local rawEvents = p:drainEvents() -- 267
-	if #rawEvents > 1 then -- 267
+	if #rawEvents > 1 then -- 269
 		__TS__ArraySort( -- 270
 			rawEvents, -- 270
 			function(____, a, b) return a.seq ~= b.seq and a.seq - b.seq or a.tick - b.tick end -- 270
@@ -177,7 +177,7 @@ function PlayAdapter.prototype.sample(self, p) -- 261
 				____temp_2 = true -- 279
 			end -- 279
 			local wasAlive = ____temp_2 -- 279
-			if wasAlive and not p.enemies[i + 1].alive then -- 279
+			if wasAlive and not p.enemies[i + 1].alive then -- 280
 				enemyKilledX = p.enemies[i + 1].x -- 281
 				enemyKilledY = p.enemies[i + 1].y + (p.enemies[i + 1].depth or 0) * DEPTH_Y_SCALE + p.enemies[i + 1].h * 0.55 -- 282
 			end -- 282
@@ -249,78 +249,78 @@ function PlayAdapter.prototype.sample(self, p) -- 261
 	for ____, event in ipairs(rawEvents) do -- 352
 		self.eventSeq = self.eventSeq + 1 -- 353
 		eventSummary[#eventSummary + 1] = (((tostring(event.seq) .. "@") .. tostring(event.tick)) .. ":") .. event.name -- 354
-		if event.name == "knock" then -- 354
+		if event.name == "knock" then -- 356
 			knockPulse = true -- 357
 			local x = event.data.x -- 358
 			knockX = type(x) == "number" and x or p.player.x -- 359
 			knockY = p.escort.state == "calming" and p.partner.y + p.partner.depth * DEPTH_Y_SCALE + 28 or p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55 -- 360
-		elseif event.name == "actorHit" or event.name == "gateFailed" then -- 360
+		elseif event.name == "actorHit" or event.name == "gateFailed" then -- 363
 			playerHit = true -- 364
-		elseif event.name == "coverBlocked" then -- 364
+		elseif event.name == "coverBlocked" then -- 365
 			coverDeflect = true -- 366
-		elseif event.name == "bottleLanded" then -- 366
+		elseif event.name == "bottleLanded" then -- 367
 			bottleLanded = true -- 368
-			if type(event.data.x) == "number" then -- 368
+			if type(event.data.x) == "number" then -- 369
 				bottleLandX = event.data.x -- 370
 			end -- 370
-			if type(event.data.y) == "number" then -- 370
+			if type(event.data.y) == "number" then -- 372
 				bottleLandY = event.data.y -- 373
 			end -- 373
-		elseif event.name == "cartDocked" then -- 373
+		elseif event.name == "cartDocked" then -- 375
 			cartJustDocked = true -- 376
-		elseif event.name == "roomChange" then -- 376
+		elseif event.name == "roomChange" then -- 377
 			migratedRoomChange = true -- 378
-		elseif event.name == "storyRouteLocked" then -- 378
+		elseif event.name == "storyRouteLocked" then -- 379
 			storyRouteLocked = true -- 380
-		elseif event.name == "gateCountDone" and p.storyRoute == "soldier" then -- 380
+		elseif event.name == "gateCountDone" and p.storyRoute == "soldier" then -- 381
 			gateRested = true -- 382
-		elseif event.name == "handHeld" then -- 382
+		elseif event.name == "handHeld" then -- 383
 			handJustTied = true -- 384
-		elseif event.name == "handRelease" then -- 384
+		elseif event.name == "handRelease" then -- 385
 			handReleased = true -- 386
-		elseif event.name == "storyLine" then -- 386
+		elseif event.name == "storyLine" then -- 387
 			storyLine = true -- 388
 			storyLineText = type(event.data.text) == "string" and event.data.text or "" -- 389
-		elseif event.name == "storyExit" then -- 389
+		elseif event.name == "storyExit" then -- 390
 			storyExit = true -- 391
 			storyExitRoute = type(event.data.route) == "string" and event.data.route or "" -- 392
-		elseif event.name == "carryStart" then -- 392
+		elseif event.name == "carryStart" then -- 393
 			carryStarted = true -- 394
-		elseif event.name == "reloadOpen" then -- 394
+		elseif event.name == "reloadOpen" then -- 395
 			reloadOpened = true -- 396
-		elseif event.name == "reloadSolved" then -- 396
+		elseif event.name == "reloadSolved" then -- 397
 			reloadSolved = true -- 398
 			reloadEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 399
-		elseif event.name == "reloadApplied" then -- 399
+		elseif event.name == "reloadApplied" then -- 400
 			reloadApplied = true -- 401
 			reloadAppliedEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 402
-		elseif event.name == "reloadTimeout" then -- 402
+		elseif event.name == "reloadTimeout" then -- 403
 			reloadTimeout = true -- 404
-		elseif event.name == "reloadInvalid" then -- 404
+		elseif event.name == "reloadInvalid" then -- 405
 			reloadInvalid = true -- 406
-		elseif event.name == "segmentDone" then -- 406
+		elseif event.name == "segmentDone" then -- 407
 			segmentDone = true -- 408
 			segmentKey = type(event.data.room) == "string" and event.data.room or "" -- 409
 			segmentNext = type(event.data.next) == "string" and event.data.next or "" -- 410
-		elseif event.name == "benchOpen" then -- 410
+		elseif event.name == "benchOpen" then -- 411
 			benchOpened = true -- 412
-		elseif event.name == "benchCraft" then -- 412
+		elseif event.name == "benchCraft" then -- 413
 			benchCrafted = true -- 414
 			benchCraftedWeapon = type(event.data.weapon) == "string" and event.data.weapon or "" -- 415
-		elseif event.name == "benchEquip" then -- 415
+		elseif event.name == "benchEquip" then -- 416
 			benchEquipped = true -- 417
-		elseif event.name == "benchClose" then -- 417
+		elseif event.name == "benchClose" then -- 418
 			benchClosed = true -- 419
-		elseif event.name == "benchRejected" then -- 419
+		elseif event.name == "benchRejected" then -- 420
 			benchRejected = true -- 421
 			benchRejectReason = type(event.data.reason) == "string" and event.data.reason or "" -- 422
-		elseif event.name == "museumStep" then -- 422
+		elseif event.name == "museumStep" then -- 423
 			museumStep = true -- 424
 			museumStepName = type(event.data.step) == "string" and event.data.step or "" -- 425
-		elseif event.name == "museumDone" then -- 425
+		elseif event.name == "museumDone" then -- 426
 			museumDone = true -- 427
-		elseif event.name == "storyBeat" then -- 427
-			if event.data.beat == "talent_picked" then -- 427
+		elseif event.name == "storyBeat" then -- 428
+			if event.data.beat == "talent_picked" then -- 429
 				talentPicked = true -- 430
 				talentPickedId = type(event.data.talent) == "string" and event.data.talent or "" -- 431
 				talentPickedRank = type(event.data.rank) == "number" and event.data.rank or 1 -- 432
@@ -331,28 +331,28 @@ function PlayAdapter.prototype.sample(self, p) -- 261
 				room = type(event.data.room) == "string" and event.data.room or p.room.key, -- 437
 				item = type(event.data.item) == "string" and event.data.item or "" -- 438
 			} -- 438
-		elseif event.name == "endingReached" then -- 438
+		elseif event.name == "endingReached" then -- 440
 			endingReached = true -- 441
 			ending = type(event.data.ending) == "string" and event.data.ending or "" -- 442
 			endingOfficial = event.data.official == true -- 443
 			endingLines = __TS__ArrayIsArray(event.data.lines) and __TS__ArrayMap( -- 444
 				event.data.lines, -- 445
 				function(____, v) return type(v) == "string" and v or "" end -- 445
-			) or ({}) -- 445
-		elseif event.name == "campaignFailed" and event.data.reset == true then -- 445
+			) or ({}) -- 446
+		elseif event.name == "campaignFailed" and event.data.reset == true then -- 447
 			campaignFailedReset = true -- 448
 			fallenBuild = event.data.fallenBuild -- 449
 			campaignFailedRoom = type(event.data.room) == "string" and event.data.room or "" -- 450
-		elseif event.name == "pickup" then -- 450
+		elseif event.name == "pickup" then -- 451
 			pickupTaken = true -- 452
 			pickupKind = type(event.data.kind) == "string" and event.data.kind or "" -- 453
 			pickupLabel = type(event.data.label) == "string" and event.data.label or "" -- 454
-		elseif event.name == "pickupRejected" then -- 454
+		elseif event.name == "pickupRejected" then -- 455
 			pickupRejected = true -- 456
 			pickupRejectedKind = type(event.data.kind) == "string" and event.data.kind or "" -- 457
-		elseif event.name == "craftStart" then -- 457
+		elseif event.name == "craftStart" then -- 458
 			craftStarted = true -- 459
-		elseif event.name == "craftDone" then -- 459
+		elseif event.name == "craftDone" then -- 460
 			craftDone = true -- 461
 		end -- 461
 	end -- 461
@@ -373,7 +373,7 @@ function PlayAdapter.prototype.sample(self, p) -- 261
 	do -- 479
 		i = 0 -- 480
 		while i < #p.enemies do -- 480
-			local ____self_prevAliveMask_3 = self.prevAliveMask -- 480
+			local ____self_prevAliveMask_3 = self.prevAliveMask -- 481
 			____self_prevAliveMask_3[#____self_prevAliveMask_3 + 1] = p.enemies[i + 1].alive -- 481
 			i = i + 1 -- 480
 		end -- 480
@@ -466,26 +466,26 @@ end -- 261
 function ____exports.deriveWorldPrompt(p) -- 566
 	local room = p.room -- 567
 	local player = p.player -- 568
-	if p.paused or not player.alive then -- 568
+	if p.paused or not player.alive then -- 569
 		return nil -- 570
 	end -- 570
-	if room.key == "prologue" and p.phase == "prologue-wait" then -- 570
-		local ____opt_9 = room.story -- 570
-		local ____opt_7 = ____opt_9 and ____opt_9.prologue -- 570
+	if (room.key == "prologue" or room.key == "city_night") and p.phase == "prologue-wait" then -- 573
+		local ____opt_9 = room.story -- 574
+		local ____opt_7 = ____opt_9 and ____opt_9.prologue -- 574
 		local reach = ____opt_7 and ____opt_7.giveReach or 46 -- 574
-		if math.abs(player.x - p.partner.x) <= reach and inReachDepth(player.depth, p.partner.depth) then -- 574
+		if math.abs(player.x - p.partner.x) <= reach and inReachDepth(player.depth, p.partner.depth) then -- 575
 			return { -- 576
 				x = p.partner.x, -- 576
 				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 576
 				keyTag = "E", -- 576
-				label = "递出指南针", -- 576
+				label = "递出红布袋与铜腰牌", -- 576
 				urgent = false -- 576
 			} -- 576
 		end -- 576
 		return nil -- 578
 	end -- 578
-	if not p.childMode and p.escort.state == "frozen" then -- 578
-		if math.abs(player.x - p.partner.x) <= CALM_REACH and inReachDepth(player.depth, p.partner.depth) then -- 578
+	if not p.childMode and p.escort.state == "frozen" then -- 581
+		if math.abs(player.x - p.partner.x) <= CALM_REACH and inReachDepth(player.depth, p.partner.depth) then -- 582
 			return { -- 583
 				x = p.partner.x, -- 583
 				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 583
@@ -496,15 +496,15 @@ function ____exports.deriveWorldPrompt(p) -- 566
 		end -- 583
 		return nil -- 585
 	end -- 585
-	local ____opt_11 = room.story -- 585
+	local ____opt_11 = room.story -- 588
 	local gate = ____opt_11 and ____opt_11.gate -- 588
-	if gate ~= nil then -- 588
-		if p.phase == "gate-idle" then -- 588
+	if gate ~= nil then -- 589
+		if p.phase == "gate-idle" then -- 590
 			local atWait = p:isGatePartnerReady() -- 591
 			local nearWinch = p:isNearGateWinchZone() -- 592
 			local atWinch = p:isAtGateWinch() -- 593
-			if p.gateNeedConfirm then -- 593
-				if nearWinch and atWait then -- 593
+			if p.gateNeedConfirm then -- 594
+				if nearWinch and atWait then -- 595
 					return { -- 596
 						x = gate.winchX, -- 596
 						y = 84, -- 596
@@ -513,7 +513,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 						urgent = true -- 596
 					} -- 596
 				end -- 596
-				if atWait then -- 596
+				if atWait then -- 598
 					return { -- 599
 						x = player.x, -- 599
 						y = player.y + player.h + 24, -- 599
@@ -522,8 +522,8 @@ function ____exports.deriveWorldPrompt(p) -- 566
 						urgent = true -- 599
 					} -- 599
 				end -- 599
-			elseif atWait then -- 599
-				if nearWinch and not atWinch then -- 599
+			elseif atWait then -- 601
+				if nearWinch and not atWinch then -- 602
 					return { -- 603
 						x = gate.winchX, -- 603
 						y = 84, -- 603
@@ -532,7 +532,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 						urgent = true -- 603
 					} -- 603
 				end -- 603
-				if not nearWinch then -- 603
+				if not nearWinch then -- 605
 					return { -- 606
 						x = player.x, -- 606
 						y = player.y + player.h + 24, -- 606
@@ -543,7 +543,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 				end -- 606
 			end -- 606
 		end -- 606
-		if p.phase == "gate-send" and math.abs(player.x - gate.doorX) <= 60 and inReachDepth(player.depth) then -- 606
+		if p.phase == "gate-send" and math.abs(player.x - gate.doorX) <= 60 and inReachDepth(player.depth) then -- 610
 			return { -- 611
 				x = gate.doorX, -- 611
 				y = 98, -- 611
@@ -552,7 +552,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 				urgent = true -- 611
 			} -- 611
 		end -- 611
-		if p.phase == "gate-wait" then -- 611
+		if p.phase == "gate-wait" then -- 613
 			local ratio = math.max( -- 615
 				0, -- 615
 				math.min(1, p.handTicks / p.handNeedTicks) -- 615
@@ -566,7 +566,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 				progress = ratio -- 620
 			} -- 620
 		end -- 620
-		if p.phase == "gate-hand" then -- 620
+		if p.phase == "gate-hand" then -- 623
 			return { -- 624
 				x = gate.doorX + 30, -- 624
 				y = 96, -- 624
@@ -575,7 +575,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 				urgent = false -- 624
 			} -- 624
 		end -- 624
-		if p.phase == "gate-walk" then -- 624
+		if p.phase == "gate-walk" then -- 626
 			return { -- 627
 				x = player.x, -- 627
 				y = player.y + player.h + 22, -- 627
@@ -585,7 +585,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			} -- 627
 		end -- 627
 	end -- 627
-	if p.reloadOpen then -- 627
+	if p.reloadOpen then -- 632
 		local need = math.max( -- 633
 			1, -- 633
 			p:reloadNeedTicks() -- 633
@@ -603,7 +603,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			progress = ratio -- 637
 		} -- 637
 	end -- 637
-	if p.reloadPendingEffect ~= "" then -- 637
+	if p.reloadPendingEffect ~= "" then -- 640
 		return { -- 641
 			x = player.x, -- 642
 			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 34, -- 642
@@ -612,7 +612,7 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			urgent = false -- 643
 		} -- 643
 	end -- 643
-	if room.key == "gatepath" and not p.carryOn then -- 643
+	if room.key == "gatepath" and not p.carryOn then -- 646
 		return { -- 647
 			x = player.x, -- 647
 			y = player.y + player.h + 24, -- 647
@@ -621,242 +621,243 @@ function ____exports.deriveWorldPrompt(p) -- 566
 			urgent = false -- 647
 		} -- 647
 	end -- 647
-	if p:inCraftBenchReach() then -- 647
-		return { -- 650
-			x = room.minX + 620, -- 650
-			y = 92, -- 650
-			keyTag = "E", -- 650
-			label = "在工台制作", -- 650
-			urgent = false -- 650
-		} -- 650
-	end -- 650
-	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 650
-		local hasAliveEnemy = false -- 653
-		local ei = 0 -- 654
-		do -- 654
-			ei = 0 -- 655
-			while ei < #p.enemies do -- 655
-				if p.enemies[ei + 1].alive then -- 655
-					hasAliveEnemy = true -- 657
-					break -- 658
-				end -- 658
-				ei = ei + 1 -- 655
-			end -- 655
-		end -- 655
-		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 661
-		if not hasAliveEnemy or nearExit then -- 661
-			return { -- 663
-				x = player.x, -- 663
-				y = player.y + player.h + 24, -- 663
-				keyTag = "→", -- 663
-				label = "带她走到出口", -- 663
-				urgent = false -- 663
-			} -- 663
-		end -- 663
-	end -- 663
-	local cart = room.cart -- 667
-	if (room.key == "checkpoint" or room.key == "outside" or room.key == "c2-granary" or room.key == "tutorial" and not p.childMode) and not p.cartDocked and cart.bodyW > 0 then -- 667
-		local handleX = p.cartAxle + cart.handleOffset -- 669
-		if p.gripping or p:cartHandleInReach() then -- 669
-			return { -- 671
-				x = handleX, -- 672
-				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 673
-				keyTag = room.key == "c2-granary" and "E 握柄 + D" or "按住 E + D", -- 674
-				label = room.key == "outside" and "向前拉车" or "向前推车", -- 675
-				urgent = false -- 676
-			} -- 676
-		end -- 676
-		if room.key == "outside" then -- 676
-			return { -- 680
-				x = handleX, -- 681
-				y = cart.baseY + cart.bodyH + 36, -- 681
-				keyTag = player.x > handleX and "←" or "→", -- 682
-				label = "红布车右柄", -- 682
-				urgent = false -- 682
-			} -- 682
-		end -- 682
-	end -- 682
-	if room.key == "outside" and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 22 then -- 682
-		local stairs = room.stairs[1] -- 687
-		if stairs ~= nil then -- 687
-			return { -- 689
-				x = stairs.x0, -- 689
-				y = stairs.y0 + 30, -- 689
-				keyTag = "←", -- 689
-				label = "从石阶下到地面", -- 689
-				urgent = false -- 689
-			} -- 689
-		end -- 689
-	end -- 689
-	local mechanism = p:nearbyCampaignMechanism() -- 693
-	if (mechanism and mechanism.interact) ~= nil then -- 693
-		local kind = mechanism.interact.kind -- 695
-		local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 696
-		return { -- 697
-			x = (mechanism.x0 + mechanism.x1) / 2, -- 697
-			y = mechanism.y1 + 24, -- 697
-			keyTag = "E", -- 697
-			label = label, -- 697
-			urgent = true -- 697
-		} -- 697
-	end -- 697
-	local isBottleRoom = room.key == "village" or room.key == "tutorial" and p.childMode -- 700
-	if isBottleRoom and p.scavChase then -- 700
-		local ____player_crouch_15 -- 702
-		if player.crouch then -- 702
-			____player_crouch_15 = nil -- 702
-		else -- 702
-			____player_crouch_15 = { -- 702
-				x = player.x, -- 703
-				y = player.y + player.h + 22, -- 703
-				keyTag = "按住 Ctrl", -- 703
-				label = "蹲下躲避", -- 703
-				urgent = true -- 703
-			} -- 703
-		end -- 703
-		return ____player_crouch_15 -- 702
-	end -- 702
-	if isBottleRoom and not p.passed then -- 702
-		local bottle = room.bottle -- 708
-		if p.hasBottle then -- 708
-			return { -- 710
-				x = player.x, -- 711
-				y = player.y + player.h + 26, -- 711
-				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 712
-				label = p.aimHold >= 0.12 and "投瓶" or "瞄准铁盆", -- 713
-				urgent = false -- 713
-			} -- 713
-		end -- 713
-		if bottle ~= nil and p:canPickUpBottle() then -- 713
-			return { -- 717
-				x = bottle.x, -- 717
-				y = bottle.y + 36, -- 717
-				keyTag = "E", -- 717
-				label = "拾起瓶子", -- 717
-				urgent = false -- 717
-			} -- 717
-		end -- 717
-	end -- 717
-	local arch = room.arch -- 721
-	local archDepthOk = arch.depth == nil or player.depth >= arch.depth.min - 12 and player.depth <= arch.depth.max + 12 -- 722
-	if (isBottleRoom or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 and archDepthOk then -- 722
-		return { -- 727
-			x = (arch.x0 + arch.x1) * 0.5, -- 728
-			y = arch.y + arch.h + 44, -- 728
-			keyTag = "按住 Ctrl", -- 729
-			label = room.key == "village" and "蹲着钻过桌下" or "蹲着穿过拱洞", -- 729
-			urgent = false -- 729
-		} -- 729
-	end -- 729
-	local ____opt_16 = room.story -- 729
-	local museum = ____opt_16 and ____opt_16.museum -- 733
-	if room.key == "museum" and museum ~= nil then -- 733
-		if p.phase == "museum-cabinet" then -- 733
-			return { -- 736
-				x = museum.cabinetX, -- 736
-				y = 64 + 44, -- 736
-				keyTag = "E", -- 736
-				label = "玻璃柜前 · 收枪入袖", -- 736
-				urgent = true -- 736
-			} -- 736
-		end -- 736
-		if p.phase == "museum-hall" then -- 736
-			local reachedHall = player.x >= p.ox + museum.hallX -- 739
-			return { -- 740
-				x = museum.hallX, -- 741
-				y = 120, -- 742
-				keyTag = reachedHall and "E" or "走到", -- 743
-				label = reachedHall and "西厅那头 · 倾听脚步" or "西厅那头 · 孩子的脚步", -- 744
-				urgent = reachedHall -- 745
-			} -- 745
-		end -- 745
-		if p.phase == "museum-lamp" then -- 745
-			return { -- 749
-				x = museum.lampX, -- 749
-				y = 120, -- 749
-				keyTag = "E", -- 749
-				label = "末厅 · 把灯转向西窗", -- 749
-				urgent = true -- 749
-			} -- 749
-		end -- 749
-		if p.phase == "museum-return" then -- 749
-			return { -- 752
-				x = museum.cabinetX, -- 752
-				y = 64 + 44, -- 752
-				keyTag = "E", -- 752
-				label = "回柜边 · 轻敲两下", -- 752
-				urgent = true -- 752
-			} -- 752
-		end -- 752
-		if p.phase == "museum-done" then -- 752
-			return { -- 755
-				x = museum.cabinetX, -- 755
-				y = 64 + 44, -- 755
-				keyTag = "E", -- 755
-				label = "回柜边 · 灯还亮着", -- 755
-				urgent = false -- 755
-			} -- 755
-		end -- 755
-		return nil -- 757
-	end -- 757
-	local ____opt_18 = room.story -- 757
-	local tower = ____opt_18 and ____opt_18.tower -- 760
-	if p.phase == "tower-wait" and tower ~= nil then -- 760
-		local near = p:isNearTowerDoor() -- 762
-		return { -- 763
-			x = tower.doorX, -- 763
-			y = 127, -- 763
-			keyTag = near and "E" or "→", -- 763
-			label = near and "敲木门" or "走到木门前", -- 763
-			urgent = false -- 763
-		} -- 763
-	end -- 763
-	if p.phase == "tower-enter" then -- 763
-		return { -- 766
-			x = p.ox + 605, -- 766
-			y = 64, -- 766
-			keyTag = "→", -- 766
-			label = "跨过门槛 · 走到值夜桌前", -- 766
-			urgent = false -- 766
-		} -- 766
-	end -- 766
-	if p.phase == "tower-desk" then -- 766
-		if not p:isNearTowerDesk() then -- 766
-			return { -- 770
-				x = p.ox + 605, -- 770
-				y = 64, -- 770
-				keyTag = "→", -- 770
-				label = "走近值夜桌交物", -- 770
-				urgent = false -- 770
-			} -- 770
-		end -- 770
-		return { -- 772
-			x = p.ox + 605, -- 773
-			y = 64, -- 773
-			keyTag = "按住 E", -- 773
-			label = "交出针套、指南针和纸条", -- 773
-			progress = p.deskHold / 36, -- 774
-			urgent = true -- 774
-		} -- 774
-	end -- 774
-	if p.phase == "tower-given" then -- 774
-		return { -- 778
-			x = p.ox + 605, -- 778
-			y = 64, -- 778
-			keyTag = "", -- 778
-			label = "看登记簿 · 西窗的灯", -- 778
-			urgent = false -- 778
-		} -- 778
-	end -- 778
-	if room.key ~= "prologue" and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold") then -- 778
-		return { -- 783
-			x = player.x, -- 784
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 784
-			keyTag = "按住 Shift", -- 785
-			label = "贴靠掩体", -- 785
-			urgent = gate ~= nil -- 785
-		} -- 785
-	end -- 785
-	return nil -- 788
+	if p:inCraftBenchReach() then -- 649
+		local bx = room.key == "north_road" and room.minX + 2620 or room.minX + 620 -- 650
+		return { -- 651
+			x = bx, -- 651
+			y = 92, -- 651
+			keyTag = "E", -- 651
+			label = "在工台改制火铳", -- 651
+			urgent = false -- 651
+		} -- 651
+	end -- 651
+	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 653
+		local hasAliveEnemy = false -- 654
+		local ei = 0 -- 655
+		do -- 655
+			ei = 0 -- 656
+			while ei < #p.enemies do -- 656
+				if p.enemies[ei + 1].alive then -- 657
+					hasAliveEnemy = true -- 658
+					break -- 659
+				end -- 659
+				ei = ei + 1 -- 656
+			end -- 656
+		end -- 656
+		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 662
+		if not hasAliveEnemy or nearExit then -- 663
+			return { -- 664
+				x = player.x, -- 664
+				y = player.y + player.h + 24, -- 664
+				keyTag = "→", -- 664
+				label = "带她走到出口", -- 664
+				urgent = false -- 664
+			} -- 664
+		end -- 664
+	end -- 664
+	local cart = room.cart -- 668
+	if (room.key == "checkpoint" or room.key == "outside" or room.key == "c2-granary" or room.key == "city_night" or room.key == "tutorial" and not p.childMode) and not p.cartDocked and cart.bodyW > 0 then -- 669
+		local handleX = p.cartAxle + cart.handleOffset -- 670
+		if p.gripping or p:cartHandleInReach() then -- 671
+			return { -- 672
+				x = handleX, -- 673
+				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 674
+				keyTag = (room.key == "c2-granary" or room.key == "city_night") and "E 握柄 + D" or "按住 E + D", -- 675
+				label = room.key == "outside" and "向前拉车" or "向前推车", -- 676
+				urgent = false -- 677
+			} -- 677
+		end -- 677
+		if room.key == "outside" then -- 680
+			return { -- 681
+				x = handleX, -- 682
+				y = cart.baseY + cart.bodyH + 36, -- 682
+				keyTag = player.x > handleX and "←" or "→", -- 683
+				label = "红布车右柄", -- 683
+				urgent = false -- 683
+			} -- 683
+		end -- 683
+	end -- 683
+	if room.key == "outside" and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 22 then -- 687
+		local stairs = room.stairs[1] -- 688
+		if stairs ~= nil then -- 689
+			return { -- 690
+				x = stairs.x0, -- 690
+				y = stairs.y0 + 30, -- 690
+				keyTag = "←", -- 690
+				label = "从石阶下到地面", -- 690
+				urgent = false -- 690
+			} -- 690
+		end -- 690
+	end -- 690
+	local mechanism = p:nearbyCampaignMechanism() -- 694
+	if (mechanism and mechanism.interact) ~= nil then -- 695
+		local kind = mechanism.interact.kind -- 696
+		local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 697
+		return { -- 698
+			x = (mechanism.x0 + mechanism.x1) / 2, -- 698
+			y = mechanism.y1 + 24, -- 698
+			keyTag = "E", -- 698
+			label = label, -- 698
+			urgent = true -- 698
+		} -- 698
+	end -- 698
+	local isBottleRoom = room.key == "village" or room.key == "tutorial" and p.childMode -- 701
+	if isBottleRoom and p.scavChase then -- 702
+		local ____player_crouch_15 -- 703
+		if player.crouch then -- 703
+			____player_crouch_15 = nil -- 703
+		else -- 703
+			____player_crouch_15 = { -- 703
+				x = player.x, -- 704
+				y = player.y + player.h + 22, -- 704
+				keyTag = "按住 Ctrl", -- 704
+				label = "蹲下躲避", -- 704
+				urgent = true -- 704
+			} -- 704
+		end -- 704
+		return ____player_crouch_15 -- 703
+	end -- 703
+	if isBottleRoom and not p.passed then -- 708
+		local bottle = room.bottle -- 709
+		if p.hasBottle then -- 710
+			return { -- 711
+				x = player.x, -- 712
+				y = player.y + player.h + 26, -- 712
+				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 713
+				label = p.aimHold >= 0.12 and "投瓶" or "瞄准铁盆", -- 714
+				urgent = false -- 714
+			} -- 714
+		end -- 714
+		if bottle ~= nil and p:canPickUpBottle() then -- 717
+			return { -- 718
+				x = bottle.x, -- 718
+				y = bottle.y + 36, -- 718
+				keyTag = "E", -- 718
+				label = "拾起瓶子", -- 718
+				urgent = false -- 718
+			} -- 718
+		end -- 718
+	end -- 718
+	local arch = room.arch -- 722
+	local archDepthOk = arch.depth == nil or player.depth >= arch.depth.min - 12 and player.depth <= arch.depth.max + 12 -- 723
+	if (isBottleRoom or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 and archDepthOk then -- 725
+		return { -- 728
+			x = (arch.x0 + arch.x1) * 0.5, -- 729
+			y = arch.y + arch.h + 44, -- 729
+			keyTag = "按住 Ctrl", -- 730
+			label = room.key == "village" and "蹲着钻过桌下" or "蹲着穿过拱洞", -- 730
+			urgent = false -- 730
+		} -- 730
+	end -- 730
+	local ____opt_16 = room.story -- 734
+	local museum = ____opt_16 and ____opt_16.museum -- 734
+	if room.key == "museum" and museum ~= nil then -- 735
+		if p.phase == "museum-cabinet" then -- 736
+			return { -- 737
+				x = museum.cabinetX, -- 737
+				y = 64 + 44, -- 737
+				keyTag = "E", -- 737
+				label = "玻璃柜前 · 收枪入袖", -- 737
+				urgent = true -- 737
+			} -- 737
+		end -- 737
+		if p.phase == "museum-hall" then -- 739
+			local reachedHall = player.x >= p.ox + museum.hallX -- 740
+			return { -- 741
+				x = museum.hallX, -- 742
+				y = 120, -- 743
+				keyTag = reachedHall and "E" or "走到", -- 744
+				label = reachedHall and "西厅那头 · 倾听脚步" or "西厅那头 · 孩子的脚步", -- 745
+				urgent = reachedHall -- 746
+			} -- 746
+		end -- 746
+		if p.phase == "museum-lamp" then -- 749
+			return { -- 750
+				x = museum.lampX, -- 750
+				y = 120, -- 750
+				keyTag = "E", -- 750
+				label = "末厅 · 把灯转向西窗", -- 750
+				urgent = true -- 750
+			} -- 750
+		end -- 750
+		if p.phase == "museum-return" then -- 752
+			return { -- 753
+				x = museum.cabinetX, -- 753
+				y = 64 + 44, -- 753
+				keyTag = "E", -- 753
+				label = "回柜边 · 轻敲两下", -- 753
+				urgent = true -- 753
+			} -- 753
+		end -- 753
+		if p.phase == "museum-done" then -- 755
+			return { -- 756
+				x = museum.cabinetX, -- 756
+				y = 64 + 44, -- 756
+				keyTag = "E", -- 756
+				label = "回柜边 · 灯还亮着", -- 756
+				urgent = false -- 756
+			} -- 756
+		end -- 756
+		return nil -- 758
+	end -- 758
+	local ____opt_18 = room.story -- 761
+	local tower = ____opt_18 and ____opt_18.tower -- 761
+	if p.phase == "tower-wait" and tower ~= nil then -- 762
+		local near = p:isNearTowerDoor() -- 763
+		return { -- 764
+			x = tower.doorX, -- 764
+			y = 127, -- 764
+			keyTag = near and "E" or "→", -- 764
+			label = near and "敲木门" or "走到木门前", -- 764
+			urgent = false -- 764
+		} -- 764
+	end -- 764
+	if p.phase == "tower-enter" then -- 766
+		return { -- 767
+			x = p.ox + 605, -- 767
+			y = 64, -- 767
+			keyTag = "→", -- 767
+			label = "跨过门槛 · 走到值夜桌前", -- 767
+			urgent = false -- 767
+		} -- 767
+	end -- 767
+	if p.phase == "tower-desk" then -- 769
+		if not p:isNearTowerDesk() then -- 770
+			return { -- 771
+				x = p.ox + 605, -- 771
+				y = 64, -- 771
+				keyTag = "→", -- 771
+				label = "走近值夜桌交物", -- 771
+				urgent = false -- 771
+			} -- 771
+		end -- 771
+		return { -- 773
+			x = p.ox + 605, -- 774
+			y = 64, -- 774
+			keyTag = "按住 E", -- 774
+			label = "交出红布袋、铜腰牌与纸条", -- 774
+			progress = p.deskHold / 36, -- 775
+			urgent = true -- 775
+		} -- 775
+	end -- 775
+	if p.phase == "tower-given" then -- 778
+		return { -- 779
+			x = p.ox + 605, -- 779
+			y = 64, -- 779
+			keyTag = "", -- 779
+			label = "看登记簿 · 西窗的灯", -- 779
+			urgent = false -- 779
+		} -- 779
+	end -- 779
+	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 782
+		return { -- 784
+			x = player.x, -- 785
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 785
+			keyTag = "按住 Shift", -- 786
+			label = "贴靠掩体", -- 786
+			urgent = gate ~= nil -- 786
+		} -- 786
+	end -- 786
+	return nil -- 789
 end -- 566
 return ____exports -- 566

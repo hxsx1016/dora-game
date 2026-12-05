@@ -1028,12 +1028,12 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
         if (t < TOWER_ENDING_TIMINGS.indoorCutSec) {
             return route === "child"
-                ? "守卒推门提灯，暖光先照见她腕上的针套。"
+                ? "守卒推门提灯，暖光先照见她怀里的红布袋与铜腰牌。"
                 : "守卒推门提灯，周戍牵小满一同跨过门槛。";
         }
         if (t < TOWER_ENDING_TIMINGS.row1StartSec) {
             return route === "child"
-                ? "她把针套与纸条摊在案前，守卒展开收籍末页。"
+                ? "她把红布袋、铜腰牌与纸条摊在案前，守卒展开收籍末页。"
                 : "两人站在值夜室内，守卒摊开收籍末页。";
         }
         if (t < TOWER_ENDING_TIMINGS.pivotStartSec) {
@@ -1055,7 +1055,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             return M03_DIALOGUE;
         }
         if (t < 6.85) {
-            return "守卒写满第二行。小满解下针套轻放案上，两只手端起热碗。";
+            return "守卒写满第二行。小满取下红布袋轻放案上，两只手端起热碗。";
         }
         return "";
     }
@@ -1772,7 +1772,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         if (r1Prog > 0.65) {
             const subA = smoothstep(0.65, 1.0, r1Prog) * reveal;
             const subText = route === "child"
-                ? "怀黄铜指南针、手书一纸；守城戍卒周戍所托。"
+                ? "怀宁村所铜腰牌、手书一纸；守城戍卒周戍所托。"
                 : "与守城戍卒同行抵塔，安然入室。";
             ctx.texts.put("xs", subText, inX + 96 * s, row1SubY, toColor(PALETTE.xuanInkSub), 0, 0.5, TextAlign.Left, 0.6, 0.88 * subA, 0);
         }

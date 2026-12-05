@@ -39,6 +39,7 @@ function clamp01(v: number): number {
 
 export function isEscortWorldRoom(key: string): boolean {
     return key === "gatepath"
+        || key === "north_road"
         || key === "escort1"
         || key === "escort2"
         || key === "escort3"
@@ -94,7 +95,7 @@ export class EscortWorldRenderer {
         } else if (this.carryBloomT > 0) {
             this.carryBloomT = Math.max(0, this.carryBloomT - dt);
         }
-        if (p.room.key === "escort3") {
+        if (p.room.key === "escort3" || p.room.key === "north_road") {
             for (let i = 0; i < p.enemies.length; i++) {
                 const en = p.enemies[i];
                 const prevHit = this.lastEnemyHitT[i] ?? 0;
@@ -121,7 +122,7 @@ export class EscortWorldRenderer {
         towerDraw: DrawNode.Type = bgDraw,
     ): void {
         const key = p.room.key;
-        if (!isEscortWorldRoom(key)) {
+        if (!isEscortWorldRoom(key) || key === "north_road") {
             return;
         }
         const w = cam.viewW;
@@ -239,6 +240,10 @@ export class EscortWorldRenderer {
             this.drawEscort2Setpieces(fgDraw, fgGlow, worldArt, p, cam, time, ox);
             return;
         }
+        if (key === "north_road") {
+            this.drawEscort3WorkbenchSanctuary(fgDraw, fgGlow, worldArt, p, view, cam, time, ox + 2000);
+            return;
+        }
         if (key === "escort3") {
             this.drawEscort3WorkbenchSanctuary(fgDraw, fgGlow, worldArt, p, view, cam, time, ox);
             return;
@@ -281,7 +286,7 @@ export class EscortWorldRenderer {
                     layer: 5200, color: Color(96, 86, 80, 255), opacity: 0.92,
                 });
             }
-        } else if (key === "escort3" || key === "escort4" || key === "escort5") {
+        } else if (key === "escort3" || key === "escort4" || key === "escort5" || key === "north_road") {
             // 山路前景两侧落地暗黑松冠立牌（锚在底部边缘外侧，形成自然画幅压边）
             worldArt.tryPlace("grass_low", "escort_fg_bush_l", 78 * px + sway * 0.4, -4 * px, 190 * px, 48 * px, {
                 color: Color(24, 34, 42, 255), opacity: 0.82, layer: 5200,

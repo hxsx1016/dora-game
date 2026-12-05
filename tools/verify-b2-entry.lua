@@ -32,7 +32,7 @@ app.start(root, 1, "title")
 local fe = package.loaded["watch.fe"]
 check("验收钩子存在", fe ~= nil and fe.startStory ~= nil, "fe=" .. tostring(fe))
 local p = fe.startStory()
-check("标题开局创建剧情 Play", p ~= nil and p.room.key == "prologue", "room=" .. tostring(p and p.room.key))
+check("标题开局创建剧情 Play", p ~= nil and (p.room.key == "city_night" or p.room.key == "prologue"), "room=" .. tostring(p and p.room.key))
 check("标题开局来源 official", p.run.source == "official", "source=" .. tostring(p.run.source))
 check("标题开局是新 storyRun", p.run.story.route == "" and p.run.story.settled == false,
 	"route=" .. tostring(p.run.story.route) .. " settled=" .. tostring(p.run.story.settled))
@@ -51,7 +51,7 @@ local function tap(k) local ks = i[k]; ks.held = true; ks.pressed = true end
 local function rel(k) local ks = i[k]; ks.held = false; ks.pressed = false; ks.released = false end
 tp.player.x = tp.ox + 445
 tap("interact"); tp:update(play.STEP, i); i.interact.pressed = false; i.interact.held = false
-for _ = 1, 40 do tp:update(play.STEP, i) end
+for _ = 1, 96 do tp:update(play.STEP, i) end
 tp.player.x = tp.ox + 605; tp.player.y = 0
 i.interact.held = true
 for _ = 1, 40 do tp:update(play.STEP, i); i.interact.pressed = false end

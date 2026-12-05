@@ -77,7 +77,7 @@ local function buildForestGrassClumps() -- 54
 				scaleY = 0.96, -- 74
 				zoneIdx = zi -- 74
 			} -- 74
-			if wide then -- 74
+			if wide then -- 76
 				out[#out + 1] = { -- 77
 					x = cx - dx * 0.92, -- 77
 					z = zFront, -- 77
@@ -152,7 +152,7 @@ end -- 54
 local FOREST_GRASS_CLUMPS = buildForestGrassClumps() -- 92
 local function mountModel(parent, path) -- 109
 	local m = Model3D(path) -- 110
-	if m.parent ~= nil then -- 110
+	if m.parent ~= nil then -- 111
 		m:removeFromParent(false) -- 112
 	end -- 112
 	parent:addChild(m) -- 114
@@ -160,10 +160,10 @@ local function mountModel(parent, path) -- 109
 	return m -- 116
 end -- 109
 local function clamp01(v) -- 119
-	if v <= 0 then -- 119
+	if v <= 0 then -- 120
 		return 0 -- 120
 	end -- 120
-	if v >= 1 then -- 120
+	if v >= 1 then -- 121
 		return 1 -- 121
 	end -- 121
 	return v -- 122
@@ -174,9 +174,9 @@ local function smoothstep(e0, e1, x) -- 125
 end -- 125
 local function wrapYawDeg(deg) -- 130
 	local a = deg % 360 -- 131
-	if a > 180 then -- 131
+	if a > 180 then -- 132
 		a = a - 360 -- 133
-	elseif a < -180 then -- 133
+	elseif a < -180 then -- 134
 		a = a + 360 -- 135
 	end -- 135
 	return a -- 137
@@ -262,45 +262,45 @@ function Xiaoman3DEntities.prototype.____constructor(self, root) -- 229
 	self.container:addChild(self.roomLightB) -- 259
 end -- 229
 function Xiaoman3DEntities.prototype.registerAnimated(self, m) -- 262
-	local ____self_animatedModels_0 = self.animatedModels -- 262
+	local ____self_animatedModels_0 = self.animatedModels -- 263
 	____self_animatedModels_0[#____self_animatedModels_0 + 1] = m -- 263
 	return m -- 264
 end -- 262
 function Xiaoman3DEntities.prototype.hideAllEntities(self) -- 267
-	if self.distantTower ~= nil then -- 267
+	if self.distantTower ~= nil then -- 268
 		self.distantTower.visible = false -- 268
 	end -- 268
-	if self.gateDoor ~= nil then -- 268
+	if self.gateDoor ~= nil then -- 269
 		self.gateDoor.visible = false -- 269
 	end -- 269
-	if self.gateCloth ~= nil then -- 269
+	if self.gateCloth ~= nil then -- 270
 		self.gateCloth.visible = false -- 270
 	end -- 270
-	if self.cart ~= nil then -- 270
+	if self.cart ~= nil then -- 272
 		self.cart.visible = false -- 272
 	end -- 272
-	if self.latch ~= nil then -- 272
+	if self.latch ~= nil then -- 273
 		self.latch.visible = false -- 273
 	end -- 273
-	if self.outsideLantern ~= nil then -- 273
+	if self.outsideLantern ~= nil then -- 274
 		self.outsideLantern.visible = false -- 274
 	end -- 274
-	if self.scav ~= nil then -- 274
+	if self.scav ~= nil then -- 276
 		self.scav.visible = false -- 276
 	end -- 276
-	if self.shelfBottle ~= nil then -- 276
+	if self.shelfBottle ~= nil then -- 277
 		self.shelfBottle.visible = false -- 277
 	end -- 277
-	if self.airBottle ~= nil then -- 277
+	if self.airBottle ~= nil then -- 278
 		self.airBottle.visible = false -- 278
 	end -- 278
-	if self.basin ~= nil then -- 278
+	if self.basin ~= nil then -- 279
 		self.basin.visible = false -- 279
 	end -- 279
-	if self.dog ~= nil then -- 279
+	if self.dog ~= nil then -- 281
 		self.dog.visible = false -- 281
 	end -- 281
-	if self.creekLantern ~= nil then -- 281
+	if self.creekLantern ~= nil then -- 282
 		self.creekLantern.visible = false -- 282
 	end -- 282
 	local i = 0 -- 283
@@ -318,10 +318,10 @@ function Xiaoman3DEntities.prototype.hideAllEntities(self) -- 267
 			i = i + 1 -- 285
 		end -- 285
 	end -- 285
-	if self.boughL ~= nil then -- 285
+	if self.boughL ~= nil then -- 286
 		self.boughL.visible = false -- 286
 	end -- 286
-	if self.boughR ~= nil then -- 286
+	if self.boughR ~= nil then -- 287
 		self.boughR.visible = false -- 287
 	end -- 287
 	self.towerCtrl:hide() -- 289
@@ -335,11 +335,11 @@ function Xiaoman3DEntities.prototype.setPaused(self, paused) -- 296
 		i = 0 -- 298
 		while i < #self.animatedModels do -- 298
 			local m = self.animatedModels[i + 1] -- 299
-			if paused then -- 299
-				if not m.paused then -- 299
+			if paused then -- 300
+				if not m.paused then -- 301
 					m:pause() -- 301
 				end -- 301
-			elseif m.paused then -- 301
+			elseif m.paused then -- 302
 				m:resume() -- 303
 			end -- 303
 			i = i + 1 -- 298
@@ -358,10 +358,10 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 	local paused = p.paused or dt <= 0 -- 329
 	local safeDt = paused and 0 or math.min(0.05, dt) -- 330
 	self:setPaused(paused) -- 331
-	if not paused then -- 331
+	if not paused then -- 332
 		self.time = self.time + safeDt -- 333
 	end -- 333
-	if self.lastRoom ~= p.room.key then -- 333
+	if self.lastRoom ~= p.room.key then -- 336
 		self.lastRoom = p.room.key -- 337
 		self:hideAllEntities() -- 338
 		vfx:clear() -- 339
@@ -380,11 +380,11 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 		self.prevBehindGateImpulse = 0 -- 352
 		self.clothWispTimer = 0 -- 353
 		self.culvertMistTimer = 0 -- 354
-		if p.room.key == "tower" then -- 354
+		if p.room.key == "tower" then -- 355
 			self.towerCtrl:resetRoom(p) -- 356
 		end -- 356
 	end -- 356
-	if self.sky == nil then -- 356
+	if self.sky == nil then -- 361
 		self.sky = mountModel(self.container, PATH_SKY) -- 362
 	end -- 362
 	self.sky.visible = true -- 364
@@ -394,12 +394,12 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 		math.min(0, camEyeZ * 0.15) -- 365
 	) -- 365
 	self.sky.scale = Vec3(1, 1, 1) -- 366
-	if self.distantTower == nil then -- 366
+	if self.distantTower == nil then -- 369
 		self.distantTower = mountModel(self.container, PATH_DISTANT_TOWER) -- 370
 	end -- 370
-	if p.room.key == "tower" then -- 370
+	if p.room.key == "tower" then -- 372
 		self.distantTower.visible = false -- 373
-	elseif p.room.key == "forest" then -- 373
+	elseif p.room.key == "forest" then -- 374
 		self.distantTower.visible = true -- 375
 		self.distantTower.position = Vec3(p.ox / 100 + 16.15, -0.15, -12.2) -- 376
 		self.distantTower.angles = Vec3(0, -14, 0) -- 377
@@ -414,7 +414,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 		self.distantTower.angles = Vec3(0, -22, 0) -- 382
 		self.distantTower.scale = Vec3(1, 1, 1) -- 383
 	end -- 383
-	if p.room.key == "gate" then -- 383
+	if p.room.key == "gate" or p.room.key == "city_night" then -- 386
 		self:updateGate( -- 387
 			p, -- 387
 			safeDt, -- 387
@@ -422,7 +422,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 			cue, -- 387
 			onShake -- 387
 		) -- 387
-	elseif p.room.key == "outside" then -- 387
+	elseif p.room.key == "outside" then -- 388
 		self:updateOutside( -- 389
 			p, -- 389
 			safeDt, -- 389
@@ -430,7 +430,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 			cue, -- 389
 			onShake -- 389
 		) -- 389
-	elseif p.room.key == "village" then -- 389
+	elseif p.room.key == "village" then -- 390
 		self:updateVillage( -- 391
 			p, -- 391
 			safeDt, -- 391
@@ -438,7 +438,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 			vfx, -- 391
 			onShake -- 391
 		) -- 391
-	elseif p.room.key == "forest" then -- 391
+	elseif p.room.key == "forest" then -- 392
 		self:updateForest( -- 393
 			p, -- 393
 			safeDt, -- 393
@@ -446,7 +446,7 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 			groundFx, -- 393
 			vfx -- 393
 		) -- 393
-	elseif p.room.key == "tower" then -- 393
+	elseif p.room.key == "tower" then -- 394
 		self.lastTowerState = self.towerCtrl:update( -- 395
 			p, -- 396
 			safeDt, -- 397
@@ -462,14 +462,14 @@ function Xiaoman3DEntities.prototype.update(self, p, dt, camEyeX, camEyeZ, glow,
 end -- 317
 function Xiaoman3DEntities.prototype.updateGate(self, p, dt, vfx, cue, onShake) -- 411
 	local ox = p.ox / 100 -- 418
-	local ____opt_3 = p.room.story -- 418
-	local ____opt_1 = ____opt_3 and ____opt_3.gate -- 418
+	local ____opt_3 = p.room.story -- 419
+	local ____opt_1 = ____opt_3 and ____opt_3.gate -- 419
 	local doorX = (____opt_1 and ____opt_1.doorX or p.ox + 860) / 100 -- 419
 	local m = clamp01(cue.gate.effectiveMorph) -- 420
 	local tick = cue.gate.countTick -- 421
 	local imp = clamp01(cue.gate.behindGateImpulse or 0) -- 422
 	local silent = cue.gate.behindGateSilent == true -- 423
-	if dt > 0 and imp > self.prevBehindGateImpulse + 0.15 then -- 423
+	if dt > 0 and imp > self.prevBehindGateImpulse + 0.15 then -- 426
 		onShake(math.min(0.32, 0.1 + imp * 0.22)) -- 427
 		vfx:spawnWoodSplinters(doorX * 100 + 8, 92, 0) -- 428
 	end -- 428
@@ -488,7 +488,7 @@ function Xiaoman3DEntities.prototype.updateGate(self, p, dt, vfx, cue, onShake) 
 	) -- 440
 	self.fillLight.color = Color3(54, 76, 110) -- 442
 	self.fillLight.intensity = lerp(0.54, 0.38, coldShift) -- 443
-	if self.gateDoor == nil then -- 443
+	if self.gateDoor == nil then -- 446
 		self.gateDoor = mountModel(self.container, PATH_GATE_DOOR) -- 447
 	end -- 447
 	local targetClose = p.phase == "gate-count" and smoothstep(0, 340, tick) or 1 -- 449
@@ -499,9 +499,9 @@ function Xiaoman3DEntities.prototype.updateGate(self, p, dt, vfx, cue, onShake) 
 	self.gateDoor.angles = Vec3(0, -(1 - self.gateDoorCloseFrac) * 54 + rattle * 45, 0) -- 457
 	local fireFlick = 0.84 + math.sin(self.time * 13.5) * 0.16 -- 460
 	local innerWarm = 1 - self.gateDoorCloseFrac * 0.86 + imp * 0.95 -- 461
-	if silent and p.phase ~= "gate-wait" then -- 461
+	if silent and p.phase ~= "gate-wait" then -- 462
 		innerWarm = math.max(0.02, imp * 0.55) -- 463
-	elseif p.phase == "gate-wait" then -- 463
+	elseif p.phase == "gate-wait" then -- 464
 		innerWarm = innerWarm + 0.28 -- 465
 	end -- 465
 	self.roomLightA.color = Color3( -- 467
@@ -516,20 +516,20 @@ function Xiaoman3DEntities.prototype.updateGate(self, p, dt, vfx, cue, onShake) 
 	self.roomLightB.intensity = lerp(0.68, 1.38, m) -- 478
 	self.roomLightB.range = 5 -- 479
 	self.roomLightB.position = Vec3(ox + 10.65, 1.32, 0.42) -- 480
-	if self.gateCloth == nil then -- 480
+	if self.gateCloth == nil then -- 483
 		self.gateCloth = self:registerAnimated(mountModel(self.container, PATH_GATE_CLOTH)) -- 484
 	end -- 484
 	self.gateCloth.visible = true -- 486
 	self.gateCloth.position = Vec3(ox + 10.4, 0.64, -0.34) -- 487
 	self.gateCloth.angles = Vec3(0, 12, 0) -- 488
-	if not self.gateClothPlaying then -- 488
+	if not self.gateClothPlaying then -- 489
 		self.gateClothPlaying = true -- 490
 		self.gateCloth:play("flutter", true) -- 491
 	end -- 491
 	self.gateCloth.speed = 0.85 + m * 0.45 -- 493
-	if dt > 0 and p.phase == "gate-count" and tick >= 1255 and tick < 1438 then -- 493
+	if dt > 0 and p.phase == "gate-count" and tick >= 1255 and tick < 1438 then -- 496
 		self.gateBreathTimer = self.gateBreathTimer + dt -- 497
-		if self.gateBreathTimer >= 0.48 then -- 497
+		if self.gateBreathTimer >= 0.48 then -- 498
 			self.gateBreathTimer = 0 -- 499
 			local px = p.player.x / 100 -- 500
 			local py = p.player.y / 100 + 0.5 -- 501
@@ -583,9 +583,9 @@ function Xiaoman3DEntities.prototype.updateOutside(self, p, dt, vfx, cue, onShak
 		lerp(1.65, 1.38, memW), -- 550
 		0.72 -- 550
 	) -- 550
-	if dt > 0 and memW > 0.25 then -- 550
+	if dt > 0 and memW > 0.25 then -- 552
 		self.clothWispTimer = self.clothWispTimer + dt -- 553
-		if self.clothWispTimer >= 0.14 then -- 553
+		if self.clothWispTimer >= 0.14 then -- 554
 			self.clothWispTimer = 0 -- 555
 			local cx = p.cartAxle / 100 - 0.26 -- 556
 			local cy = (p.room.cart.baseY + 26) / 100 -- 557
@@ -605,8 +605,8 @@ function Xiaoman3DEntities.prototype.updateOutside(self, p, dt, vfx, cue, onShak
 		end -- 569
 	end -- 569
 	local c = p.room.cart -- 575
-	if c.bodyW > 0 then -- 575
-		if self.cart == nil then -- 575
+	if c.bodyW > 0 then -- 576
+		if self.cart == nil then -- 577
 			self.cart = self:registerAnimated(mountModel(self.container, PATH_CART)) -- 578
 		end -- 578
 		self.cart.visible = true -- 580
@@ -615,17 +615,17 @@ function Xiaoman3DEntities.prototype.updateOutside(self, p, dt, vfx, cue, onShak
 		local rolling = math.abs(p.cartAxle - self.prevCartAxle) > 0.04 -- 584
 		self.prevCartAxle = p.cartAxle -- 585
 		local nextAnim = rolling and "roll" or "idle" -- 586
-		if self.cartAnim ~= nextAnim then -- 586
+		if self.cartAnim ~= nextAnim then -- 587
 			self.cartAnim = nextAnim -- 588
 			self.cart:play(nextAnim, true) -- 589
 		end -- 589
 		self.cart.speed = rolling and 1.15 or 0.75 -- 591
 	end -- 591
 	local latchBounds = p:cartLatchBounds() -- 595
-	if self.latch == nil then -- 595
+	if self.latch == nil then -- 596
 		self.latch = mountModel(self.container, PATH_LATCH) -- 597
 	end -- 597
-	if latchBounds ~= nil then -- 597
+	if latchBounds ~= nil then -- 599
 		self.latchLastX = latchBounds.x + latchBounds.width * 0.5 -- 600
 		self.latchLastY = latchBounds.y -- 601
 		self.latchLastW = latchBounds.width -- 602
@@ -637,13 +637,13 @@ function Xiaoman3DEntities.prototype.updateOutside(self, p, dt, vfx, cue, onShak
 			1, -- 606
 			1.35 -- 606
 		) -- 606
-	elseif self.latchLiftFrac < 1 then -- 606
+	elseif self.latchLiftFrac < 1 then -- 607
 		local justDocked = self.latchLiftFrac == 0 -- 608
-		if justDocked then -- 608
+		if justDocked then -- 609
 			onShake(0.28) -- 610
 			vfx:spawnWoodSplinters(self.latchLastX, self.latchLastY + 34, 0) -- 611
 		end -- 611
-		if dt > 0 then -- 611
+		if dt > 0 then -- 613
 			self.latchLiftFrac = math.min(1, self.latchLiftFrac + dt * 1.65) -- 614
 		end -- 614
 		local eased = smoothstep(0, 1, self.latchLiftFrac) -- 616
@@ -657,7 +657,7 @@ function Xiaoman3DEntities.prototype.updateOutside(self, p, dt, vfx, cue, onShak
 	else -- 619
 		self.latch.visible = false -- 621
 	end -- 621
-	if self.outsideLantern == nil then -- 621
+	if self.outsideLantern == nil then -- 625
 		self.outsideLantern = mountModel(self.container, PATH_LANTERN) -- 626
 	end -- 626
 	self.outsideLantern.visible = true -- 628
@@ -684,18 +684,18 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx, vfx, o
 	self.roomLightB.intensity = 1.05 -- 660
 	self.roomLightB.range = 2.5 -- 661
 	self.roomLightB.position = Vec3(ox + 1.12, 0.85, 0.36) -- 662
-	if self.shelfBottle == nil then -- 662
+	if self.shelfBottle == nil then -- 665
 		self.shelfBottle = mountModel(self.container, PATH_BOTTLE) -- 666
 	end -- 666
 	local showShelfBottle = p:bottleOnShelf() -- 668
 	self.shelfBottle.visible = showShelfBottle -- 669
-	if showShelfBottle and p.room.bottle ~= nil then -- 669
+	if showShelfBottle and p.room.bottle ~= nil then -- 670
 		self.shelfBottle.position = Vec3(p.room.bottle.x / 100, p.room.bottle.y / 100, 0) -- 671
 	end -- 671
-	if self.airBottle == nil then -- 671
+	if self.airBottle == nil then -- 675
 		self.airBottle = mountModel(self.container, PATH_BOTTLE) -- 676
 	end -- 676
-	if p.bottleFly ~= nil then -- 676
+	if p.bottleFly ~= nil then -- 678
 		self.airBottle.visible = true -- 679
 		local prog = clamp01(p.bottleFly.t / BOTTLE_FLY_TIME) -- 680
 		local z = -(p.bottleFly.startDepth + (p.bottleFly.target.depth - p.bottleFly.startDepth) * prog) / 100 -- 681
@@ -704,25 +704,25 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx, vfx, o
 	else -- 683
 		self.airBottle.visible = false -- 685
 	end -- 685
-	if p.bottleLandT > self.prevBottleLandT + 0.1 and p.bottleLandX >= 0 then -- 685
+	if p.bottleLandT > self.prevBottleLandT + 0.1 and p.bottleLandX >= 0 then -- 689
 		local lx = p.bottleLandX -- 690
 		local kind = p.bottleLandSurface -- 691
 		vfx:spawnBottleImpact(lx, p.bottleLandY, p.bottleLandDepth, kind) -- 692
-		if kind == "iron" then -- 692
+		if kind == "iron" then -- 693
 			self.basinShakeTimer = 1.15 -- 694
 			onShake(0.36) -- 695
-		elseif kind == "brick" then -- 695
+		elseif kind == "brick" then -- 696
 			onShake(0.18) -- 697
 		end -- 697
 	end -- 697
 	self.prevBottleLandT = p.bottleLandT -- 700
-	if self.basin == nil then -- 700
+	if self.basin == nil then -- 703
 		self.basin = mountModel(self.container, PATH_BASIN) -- 704
 	end -- 704
 	local basinX = (p.room.basinX ~= nil and p.room.basinX or p.ox + 548) / 100 -- 706
 	self.basin.visible = true -- 707
 	self.basin.position = Vec3(basinX, ____exports.BASIN_BASE_HEIGHT / 100, -____exports.BASIN_DEPTH / 100) -- 708
-	if self.basinShakeTimer > 0 then -- 708
+	if self.basinShakeTimer > 0 then -- 709
 		self.basinShakeTimer = math.max(0, self.basinShakeTimer - dt) -- 710
 		local amp = self.basinShakeTimer / 1.15 -- 711
 		local wobble = amp * amp -- 712
@@ -734,8 +734,8 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx, vfx, o
 	else -- 716
 		self.basin.angles = Vec3(0, 0, 0) -- 719
 	end -- 719
-	if p.room.scavenger ~= nil then -- 719
-		if self.scav == nil then -- 719
+	if p.room.scavenger ~= nil then -- 723
+		if self.scav == nil then -- 724
 			self.scav = self:registerAnimated(mountModel(self.container, PATH_SCAV)) -- 725
 		end -- 725
 		self.scav.visible = true -- 727
@@ -746,34 +746,34 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx, vfx, o
 		self.prevScavDepth = p.scavDepth -- 733
 		local stepMove = math.sqrt(dx * dx + dDepth * dDepth) -- 734
 		local targetYaw = p.scavDir >= 0 and 80 or -80 -- 736
-		if p.scavState == "chase" then -- 736
+		if p.scavState == "chase" then -- 737
 			local vx = p.player.x - p.scavX -- 738
 			local vz = -(p.player.depth - p.scavDepth) -- 739
-			if vx * vx + vz * vz > 1 then -- 739
+			if vx * vx + vz * vz > 1 then -- 740
 				targetYaw = wrapYawDeg(math.atan(vx, vz) * (180 / math.pi)) -- 741
 			end -- 741
-		elseif p.scavState == "turn" or p.scavState == "walk" then -- 741
+		elseif p.scavState == "turn" or p.scavState == "walk" then -- 743
 			local vx = p.scavTargetX - p.scavX -- 744
 			local vz = -(p.scavTargetDepth - p.scavDepth) -- 745
-			if vx * vx + vz * vz > 1 then -- 745
+			if vx * vx + vz * vz > 1 then -- 746
 				targetYaw = wrapYawDeg(math.atan(vx, vz) * (180 / math.pi)) -- 747
 			end -- 747
-		elseif stepMove > 0.02 then -- 747
+		elseif stepMove > 0.02 then -- 749
 			targetYaw = wrapYawDeg(math.atan(dx, -dDepth) * (180 / math.pi)) -- 750
 		end -- 750
 		self.scavYaw = wrapYawDeg(self.scavYaw + shortestYawDelta(self.scavYaw, targetYaw) * math.min(1, dt * 10)) -- 752
 		self.scav.angles = Vec3(0, self.scavYaw, 0) -- 753
 		local nextAnim = "idle" -- 755
-		if p.scavState == "chase" then -- 755
+		if p.scavState == "chase" then -- 756
 			nextAnim = "chase" -- 757
-		elseif p.scavState == "turn" then -- 757
+		elseif p.scavState == "turn" then -- 758
 			nextAnim = "turn" -- 759
-		elseif p.scavState == "walk" or p.scavState == "back" or p.scavState == "patrol" and stepMove > 0.01 then -- 759
+		elseif p.scavState == "walk" or p.scavState == "back" or p.scavState == "patrol" and stepMove > 0.01 then -- 760
 			nextAnim = "walk" -- 761
 		else -- 761
 			nextAnim = "idle" -- 763
 		end -- 763
-		if self.scavAnim ~= nextAnim then -- 763
+		if self.scavAnim ~= nextAnim then -- 765
 			self.scavAnim = nextAnim -- 766
 			self.scav:play(nextAnim, true) -- 767
 		end -- 767
@@ -800,9 +800,9 @@ function Xiaoman3DEntities.prototype.updateVillage(self, p, dt, groundFx, vfx, o
 			edgeCol -- 787
 		) -- 787
 	end -- 787
-	if dt > 0 and p.passed then -- 787
+	if dt > 0 and p.passed then -- 791
 		self.culvertMistTimer = self.culvertMistTimer + dt -- 792
-		if self.culvertMistTimer >= 0.36 then -- 792
+		if self.culvertMistTimer >= 0.36 then -- 793
 			self.culvertMistTimer = 0 -- 794
 			local mx = ox + 5.75 + self.time * 0.37 % 0.5 -- 795
 			vfx:spawnWisp( -- 796
@@ -846,7 +846,7 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 	self.roomLightB.intensity = 1.35 -- 837
 	self.roomLightB.range = 6.2 -- 838
 	self.roomLightB.position = Vec3(ox + 7.45, 1.85, 0.65) -- 839
-	if self.dog == nil then -- 839
+	if self.dog == nil then -- 842
 		self.dog = self:registerAnimated(mountModel(self.container, PATH_DOG)) -- 843
 	end -- 843
 	self.dog.visible = true -- 845
@@ -857,39 +857,39 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 	self.prevDogDepth = p.dogDepth -- 851
 	local dogMove = math.sqrt(ddx * ddx + ddDepth * ddDepth) -- 852
 	local targetDogYaw = self.dogYaw >= 0 and 84 or -84 -- 854
-	if p.dogState == "chase" or p.dogState == "ear" then -- 854
+	if p.dogState == "chase" or p.dogState == "ear" then -- 855
 		local vx = p.player.x - p.dogX -- 856
 		local vz = -(p.player.depth - p.dogDepth) -- 857
-		if vx * vx + vz * vz > 1 then -- 857
+		if vx * vx + vz * vz > 1 then -- 858
 			targetDogYaw = wrapYawDeg(math.atan(vx, vz) * (180 / math.pi)) -- 859
 		end -- 859
-	elseif dogMove > 0.02 then -- 859
+	elseif dogMove > 0.02 then -- 861
 		targetDogYaw = wrapYawDeg(math.atan(ddx, -ddDepth) * (180 / math.pi)) -- 862
 	end -- 862
 	self.dogYaw = wrapYawDeg(self.dogYaw + shortestYawDelta(self.dogYaw, targetDogYaw) * math.min(1, dt * 12)) -- 864
 	self.dog.angles = Vec3(0, self.dogYaw, 0) -- 865
 	local nextDogAnim = "walk" -- 867
-	if p.dogState == "ear" then -- 867
+	if p.dogState == "ear" then -- 868
 		nextDogAnim = "ear" -- 869
-	elseif p.dogState == "chase" then -- 869
+	elseif p.dogState == "chase" then -- 870
 		nextDogAnim = "chase" -- 871
-	elseif p.dogState == "sniff" then -- 871
+	elseif p.dogState == "sniff" then -- 872
 		nextDogAnim = "sniff" -- 873
-	elseif dogMove > 0.01 then -- 873
+	elseif dogMove > 0.01 then -- 874
 		nextDogAnim = "walk" -- 875
 	else -- 875
 		nextDogAnim = "idle" -- 877
 	end -- 877
-	if self.dogAnim ~= nextDogAnim then -- 877
+	if self.dogAnim ~= nextDogAnim then -- 879
 		self.dogAnim = nextDogAnim -- 880
 		self.dog:play(nextDogAnim, true) -- 881
 	end -- 881
-	if #self.grasses == 0 then -- 881
+	if #self.grasses == 0 then -- 885
 		local gIdx = 0 -- 886
 		do -- 886
 			gIdx = 0 -- 887
 			while gIdx < #FOREST_GRASS_CLUMPS do -- 887
-				local ____self_grasses_5 = self.grasses -- 887
+				local ____self_grasses_5 = self.grasses -- 888
 				____self_grasses_5[#____self_grasses_5 + 1] = mountModel(self.container, PATH_GRASS) -- 888
 				gIdx = gIdx + 1 -- 887
 			end -- 887
@@ -903,7 +903,7 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 		while zi < #FOREST_BUSH_ZONES do -- 894
 			local bz = FOREST_BUSH_ZONES[zi + 1] -- 895
 			local insideZone = playerLx >= bz.x0 and playerLx <= bz.x1 and p.player.depth >= bz.depth.min and p.player.depth <= bz.depth.max and p.player.y <= 14 -- 896
-			if insideZone then -- 896
+			if insideZone then -- 898
 				activeBushZone = zi -- 899
 			end -- 899
 			local cx = p.ox + (bz.x0 + bz.x1) * 0.5 -- 901
@@ -927,13 +927,13 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 		end -- 894
 	end -- 894
 	local movingInBush = activeBushZone >= 0 and (math.abs(p.player.vx) > 8 or math.abs(p.player.depthSpeed) > 8) -- 919
-	if dt > 0 then -- 919
-		if activeBushZone >= 0 and activeBushZone ~= self.prevBushZone then -- 919
+	if dt > 0 then -- 920
+		if activeBushZone >= 0 and activeBushZone ~= self.prevBushZone then -- 921
 			vfx:spawnBushLeaves(p.player.x, p.player.y, p.player.depth) -- 922
 			self.bushLeafTimer = 0 -- 923
-		elseif movingInBush then -- 923
+		elseif movingInBush then -- 924
 			self.bushLeafTimer = self.bushLeafTimer + dt -- 925
-			if self.bushLeafTimer >= 0.42 then -- 925
+			if self.bushLeafTimer >= 0.42 then -- 926
 				self.bushLeafTimer = 0 -- 927
 				vfx:spawnBushLeaves(p.player.x, p.player.y, p.player.depth) -- 928
 			end -- 928
@@ -958,12 +958,12 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 			gi = gi + 1 -- 937
 		end -- 937
 	end -- 937
-	if #self.twigs == 0 then -- 937
+	if #self.twigs == 0 then -- 952
 		local ti = 0 -- 953
 		do -- 953
 			ti = 0 -- 954
 			while ti < #TWIG_OFFSETS do -- 954
-				local ____self_twigs_6 = self.twigs -- 954
+				local ____self_twigs_6 = self.twigs -- 955
 				____self_twigs_6[#____self_twigs_6 + 1] = mountModel(self.container, PATH_TWIG) -- 955
 				ti = ti + 1 -- 954
 			end -- 954
@@ -979,18 +979,18 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 			m.visible = true -- 963
 			m.position = Vec3(tx / 100, 0.005, 0.06) -- 964
 			m.angles = Vec3(0, ti * 35, 0) -- 965
-			if not p.player.crouch and p.player.y <= 8 and math.abs(p.player.x - tx) <= 18 and math.abs(p.player.depth + 6) <= 24 and (math.abs(p.player.vx) > 10 or math.abs(p.player.depthSpeed) > 10) then -- 965
+			if not p.player.crouch and p.player.y <= 8 and math.abs(p.player.x - tx) <= 18 and math.abs(p.player.depth + 6) <= 24 and (math.abs(p.player.vx) > 10 or math.abs(p.player.depthSpeed) > 10) then -- 966
 				curTwig = ti -- 969
 			end -- 969
 			ti = ti + 1 -- 960
 		end -- 960
 	end -- 960
-	if curTwig >= 0 and curTwig ~= self.lastSnappedTwig then -- 960
+	if curTwig >= 0 and curTwig ~= self.lastSnappedTwig then -- 972
 		local tx = p.ox + TWIG_OFFSETS[curTwig + 1] -- 973
 		vfx:spawnWoodSplinters(tx, 4, p.player.depth) -- 974
 	end -- 974
 	self.lastSnappedTwig = curTwig -- 976
-	if self.creekLantern == nil then -- 976
+	if self.creekLantern == nil then -- 979
 		self.creekLantern = mountModel(self.container, PATH_LANTERN) -- 980
 	end -- 980
 	self.creekLantern.visible = true -- 982
@@ -1027,7 +1027,7 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 		2.6, -- 995
 		Color(242, 214, 148, 128) -- 995
 	) -- 995
-	if self.boughL == nil then -- 995
+	if self.boughL == nil then -- 998
 		self.boughL = mountModel(self.container, PATH_BOUGH) -- 999
 		self.boughR = mountModel(self.container, PATH_BOUGH) -- 1000
 	end -- 1000
@@ -1038,7 +1038,7 @@ function Xiaoman3DEntities.prototype.updateForest(self, p, dt, glow, groundFx, v
 	self.boughL.position = Vec3(ox + 12.7, 1.62 + self.creekReveal * 0.14, -1.32) -- 1006
 	self.boughL.angles = Vec3(0, 8 + self.creekReveal * 58, -4 + self.creekReveal * 26 + swayB) -- 1007
 	self.boughL.scale = Vec3(1.18, 1, 1) -- 1008
-	if self.boughR ~= nil then -- 1008
+	if self.boughR ~= nil then -- 1010
 		self.boughR.visible = true -- 1011
 		self.boughR.position = Vec3(ox + 15.7, 1.58 + self.creekReveal * 0.14, -1.32) -- 1012
 		self.boughR.angles = Vec3(0, 172 - self.creekReveal * 58, 4 - self.creekReveal * 26 - swayB) -- 1013

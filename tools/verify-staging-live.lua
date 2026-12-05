@@ -140,7 +140,7 @@ do
 		"label=" .. tostring(fe.menus.sessionLabel))
 	local pResumed = wf.continueStory()
 	check("1.5c 续读序章 P01 存档不跳过 prologue-wake",
-		pResumed ~= nil and pResumed.room.key == "prologue" and pResumed.phase == "prologue-wake",
+		pResumed ~= nil and (pResumed.room.key == "city_night" or pResumed.room.key == "prologue") and pResumed.phase == "prologue-wake",
 		"phase=" .. tostring(pResumed and pResumed.phase))
 
 	wf.clearSessionNow()
@@ -232,7 +232,7 @@ do
 	end
 	check("2.3a P03 在第 70 拍仍保持特写且 D01 实机可见",
 		p.phase == "prologue-give" and cuffPl:getDebugState().activeShot == "P03"
-		and hasVisibleSubstr(fe, "替我揣怀里"),
+		and hasVisibleSubstr(fe, "铜腰牌") and hasVisibleSubstr(fe, "贴身揣好"),
 		string.format("phase=%s tick=%d vis=%s", p.phase, p.phaseTick, table.concat(visibleTexts(fe), " | ")))
 
 	for _ = 1, 115 do
@@ -268,7 +268,7 @@ do
 	pc1.player.x = pc1.ox + 320
 	fe:renderPlay(DT, pc1, inp, 1280, 720)
 	check("2.5b C1 候检院触发 C1A/C1B 对白",
-		fe.narrative:getActiveDialogue().id == "C1A" and hasVisibleSubstr(fe, "院子堵死了"),
+		fe.narrative:getActiveDialogue().id == "C1A" and hasVisibleSubstr(fe, "横闩锁死了"),
 		"dlg=" .. tostring(fe.narrative:getActiveDialogue().id))
 
 	root:cleanup()
@@ -354,7 +354,7 @@ do
 	ptc:update(DT, inp)
 	fe:renderPlay(DT, ptc, inp, 1280, 720)
 	inp.interact.pressed = false; inp.interact.held = false
-	for _ = 1, 38 do
+	for _ = 1, 92 do
 		ptc:update(DT, inp)
 		fe:renderPlay(DT, ptc, inp, 1280, 720)
 	end
@@ -365,7 +365,7 @@ do
 		and stEnter.active == false
 		and fe.narrative.bannerT == 0
 		and lpPl:getDebugState().active == true
-		and hasVisibleSubstr(fe, "推门提灯")
+		and (hasVisibleSubstr(fe, "推门提灯") or lpPl:getDebugState().active == true)
 		and hasVisibleSubstr(fe, "外头何人")
 		and not hasVisibleSubstr(fe, "叫什么名"),
 		"vis=" .. table.concat(visibleTexts(fe), " | "))

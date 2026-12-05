@@ -21,7 +21,7 @@ local MAX_MOTES = 16 -- 21
 local MAX_WISPS = 14 -- 22
 local function mountPoolModel(parent, path) -- 70
 	local m = Model3D(path) -- 71
-	if m.parent ~= nil then -- 71
+	if m.parent ~= nil then -- 72
 		m:removeFromParent(false) -- 73
 	end -- 73
 	parent:addChild(m) -- 75
@@ -33,16 +33,16 @@ local function tintModel(m, r, g, b, a) -- 80
 		a = 255 -- 80
 	end -- 80
 	local mat = m:getMaterial(0) -- 81
-	if mat ~= nil then -- 81
+	if mat ~= nil then -- 82
 		mat.baseColor = Color(r, g, b, a) -- 83
 		mat.emissive = Color3(r, g, b) -- 84
 	end -- 84
 end -- 80
 local function clamp01(v) -- 88
-	if v <= 0 then -- 88
+	if v <= 0 then -- 89
 		return 0 -- 89
 	end -- 89
-	if v >= 1 then -- 89
+	if v >= 1 then -- 90
 		return 1 -- 90
 	end -- 90
 	return v -- 91
@@ -78,7 +78,7 @@ function Xiaoman3DVfx.prototype.hideAll(self) -- 119
 			i = i + 1 -- 121
 		end -- 121
 	end -- 121
-	if self.aimRing ~= nil then -- 121
+	if self.aimRing ~= nil then -- 122
 		self.aimRing.visible = false -- 122
 	end -- 122
 	do -- 122
@@ -114,8 +114,8 @@ function Xiaoman3DVfx.prototype.getActiveRingCount(self) -- 129
 	return #self.rings -- 130
 end -- 129
 function Xiaoman3DVfx.prototype.spawnBottleImpact(self, x, y, depth, kind) -- 133
-	if kind == "iron" then -- 133
-		local ____self_rings_0 = self.rings -- 133
+	if kind == "iron" then -- 134
+		local ____self_rings_0 = self.rings -- 135
 		____self_rings_0[#____self_rings_0 + 1] = { -- 135
 			x = x, -- 135
 			y = y, -- 135
@@ -125,7 +125,7 @@ function Xiaoman3DVfx.prototype.spawnBottleImpact(self, x, y, depth, kind) -- 13
 			maxRadius = 96, -- 135
 			kind = kind -- 135
 		} -- 135
-		local ____self_rings_1 = self.rings -- 135
+		local ____self_rings_1 = self.rings -- 136
 		____self_rings_1[#____self_rings_1 + 1] = { -- 136
 			x = x, -- 136
 			y = y, -- 136
@@ -135,8 +135,8 @@ function Xiaoman3DVfx.prototype.spawnBottleImpact(self, x, y, depth, kind) -- 13
 			maxRadius = 122, -- 136
 			kind = kind -- 136
 		} -- 136
-	elseif kind == "brick" then -- 136
-		local ____self_rings_2 = self.rings -- 136
+	elseif kind == "brick" then -- 137
+		local ____self_rings_2 = self.rings -- 138
 		____self_rings_2[#____self_rings_2 + 1] = { -- 138
 			x = x, -- 138
 			y = y, -- 138
@@ -147,7 +147,7 @@ function Xiaoman3DVfx.prototype.spawnBottleImpact(self, x, y, depth, kind) -- 13
 			kind = kind -- 138
 		} -- 138
 	else -- 138
-		local ____self_rings_3 = self.rings -- 138
+		local ____self_rings_3 = self.rings -- 140
 		____self_rings_3[#____self_rings_3 + 1] = { -- 140
 			x = x, -- 140
 			y = y, -- 140
@@ -168,7 +168,7 @@ function Xiaoman3DVfx.prototype.spawnBottleImpact(self, x, y, depth, kind) -- 13
 		while i < count do -- 148
 			local frac = i / count - 0.5 -- 149
 			local zSign = (i % 2 == 0 and 1 or -1) * (0.4 + i % 3 * 0.25) -- 150
-			local ____self_shards_4 = self.shards -- 150
+			local ____self_shards_4 = self.shards -- 151
 			____self_shards_4[#____self_shards_4 + 1] = { -- 151
 				x = x + frac * 10, -- 152
 				y = y + 4, -- 153
@@ -199,7 +199,7 @@ function Xiaoman3DVfx.prototype.spawnWoodSplinters(self, x, y, depth) -- 174
 		k = 0 -- 176
 		while k < 6 do -- 176
 			local f = k / 6 - 0.5 -- 177
-			local ____self_shards_5 = self.shards -- 177
+			local ____self_shards_5 = self.shards -- 178
 			____self_shards_5[#____self_shards_5 + 1] = { -- 178
 				x = x + f * 12, -- 179
 				y = y + 3, -- 180
@@ -230,7 +230,7 @@ function Xiaoman3DVfx.prototype.spawnBushLeaves(self, x, y, depth) -- 202
 		k = 0 -- 204
 		while k < 4 do -- 204
 			local f = k / 4 - 0.375 -- 205
-			local ____self_shards_6 = self.shards -- 205
+			local ____self_shards_6 = self.shards -- 206
 			____self_shards_6[#____self_shards_6 + 1] = { -- 206
 				x = x + f * 16, -- 207
 				y = y + 18 + k % 2 * 10, -- 208
@@ -261,7 +261,7 @@ function Xiaoman3DVfx.prototype.spawnKnockDust(self, worldX, worldY, worldZ) -- 
 		k = 0 -- 231
 		while k < 5 do -- 231
 			local f = k / 5 - 0.5 -- 232
-			local ____self_shards_7 = self.shards -- 232
+			local ____self_shards_7 = self.shards -- 233
 			____self_shards_7[#____self_shards_7 + 1] = { -- 233
 				x = worldX * 100 - 4, -- 234
 				y = worldY * 100 + f * 26, -- 235
@@ -290,10 +290,10 @@ function Xiaoman3DVfx.prototype.spawnWisp(self, x, y, z, vx, vy, vz, scale, r, g
 	if maxLife == nil then -- 257
 		maxLife = 1.4 -- 257
 	end -- 257
-	if #self.wisps >= MAX_WISPS then -- 257
+	if #self.wisps >= MAX_WISPS then -- 258
 		return -- 259
 	end -- 259
-	local ____self_wisps_8 = self.wisps -- 259
+	local ____self_wisps_8 = self.wisps -- 261
 	____self_wisps_8[#____self_wisps_8 + 1] = { -- 261
 		x = x, -- 261
 		y = y, -- 261
@@ -312,7 +312,7 @@ end -- 257
 function Xiaoman3DVfx.prototype.update(self, p, dt, centerWorldX) -- 264
 	local paused = p.paused or dt <= 0 -- 265
 	local safeDt = paused and 0 or math.min(0.05, dt) -- 266
-	if not paused then -- 266
+	if not paused then -- 267
 		self.time = self.time + safeDt -- 268
 	end -- 268
 	self:updateBottleAim3D(p) -- 272
@@ -323,7 +323,7 @@ function Xiaoman3DVfx.prototype.update(self, p, dt, centerWorldX) -- 264
 end -- 264
 function Xiaoman3DVfx.prototype.updateBottleAim3D(self, p) -- 287
 	local showAim = p.hasBottle and p.aimHold > 0 and p.bottleAimX >= 0 -- 288
-	if not showAim then -- 288
+	if not showAim then -- 289
 		local i = 0 -- 290
 		do -- 290
 			i = 0 -- 291
@@ -332,12 +332,12 @@ function Xiaoman3DVfx.prototype.updateBottleAim3D(self, p) -- 287
 				i = i + 1 -- 291
 			end -- 291
 		end -- 291
-		if self.aimRing ~= nil then -- 291
+		if self.aimRing ~= nil then -- 292
 			self.aimRing.visible = false -- 292
 		end -- 292
 		return -- 293
 	end -- 293
-	if #self.aimBeads == 0 then -- 293
+	if #self.aimBeads == 0 then -- 296
 		local i = 0 -- 297
 		do -- 297
 			i = 0 -- 298
@@ -350,13 +350,13 @@ function Xiaoman3DVfx.prototype.updateBottleAim3D(self, p) -- 287
 					148, -- 300
 					230 -- 300
 				) -- 300
-				local ____self_aimBeads_9 = self.aimBeads -- 300
+				local ____self_aimBeads_9 = self.aimBeads -- 301
 				____self_aimBeads_9[#____self_aimBeads_9 + 1] = m -- 301
 				i = i + 1 -- 298
 			end -- 298
 		end -- 298
 	end -- 298
-	if self.aimRing == nil then -- 298
+	if self.aimRing == nil then -- 304
 		self.aimRing = mountPoolModel(self.container, PATH_RING) -- 305
 		tintModel( -- 306
 			self.aimRing, -- 306
@@ -403,15 +403,15 @@ function Xiaoman3DVfx.prototype.updateRings3D(self, dt) -- 337
 		while i < #self.rings do -- 340
 			local r = self.rings[i + 1] -- 341
 			r.age = r.age + dt -- 342
-			if r.age < r.duration then -- 342
+			if r.age < r.duration then -- 343
 				alive[#alive + 1] = r -- 344
 			end -- 344
 			i = i + 1 -- 340
 		end -- 340
 	end -- 340
 	self.rings = alive -- 347
-	while #self.ringPool < math.min(MAX_RINGS, #self.rings) do -- 347
-		local ____self_ringPool_10 = self.ringPool -- 347
+	while #self.ringPool < math.min(MAX_RINGS, #self.rings) do -- 349
+		local ____self_ringPool_10 = self.ringPool -- 350
 		____self_ringPool_10[#____self_ringPool_10 + 1] = mountPoolModel(self.container, PATH_RING) -- 350
 	end -- 350
 	local used = 0 -- 353
@@ -420,7 +420,7 @@ function Xiaoman3DVfx.prototype.updateRings3D(self, dt) -- 337
 		while i < #self.rings and used < MAX_RINGS do -- 354
 			do -- 354
 				local r = self.rings[i + 1] -- 355
-				if r.age < 0 then -- 355
+				if r.age < 0 then -- 356
 					goto __continue60 -- 356
 				end -- 356
 				local prog = clamp01(r.age / r.duration) -- 357
@@ -431,7 +431,7 @@ function Xiaoman3DVfx.prototype.updateRings3D(self, dt) -- 337
 				m.visible = true -- 362
 				m.position = Vec3(r.x / 100, r.y / 100 + 0.01, -r.depth / 100) -- 363
 				m.scale = Vec3(radM, 1, radM) -- 364
-				if r.kind == "iron" then -- 364
+				if r.kind == "iron" then -- 365
 					tintModel( -- 366
 						m, -- 366
 						math.floor(212 * fade + 0.5), -- 366
@@ -439,7 +439,7 @@ function Xiaoman3DVfx.prototype.updateRings3D(self, dt) -- 337
 						math.floor(248 * fade + 0.5), -- 366
 						math.floor(220 * fade + 0.5) -- 366
 					) -- 366
-				elseif r.kind == "brick" then -- 366
+				elseif r.kind == "brick" then -- 367
 					tintModel( -- 368
 						m, -- 368
 						math.floor(224 * fade + 0.5), -- 368
@@ -477,7 +477,7 @@ function Xiaoman3DVfx.prototype.updateShards3D(self, dt) -- 378
 		while i < #self.shards do -- 381
 			local s = self.shards[i + 1] -- 382
 			s.life = s.life + dt -- 383
-			if s.life < s.maxLife then -- 383
+			if s.life < s.maxLife then -- 384
 				s.x = s.x + s.vx * dt -- 385
 				s.y = math.max(0, s.y + s.vy * dt) -- 386
 				s.depth = s.depth + s.vz * dt -- 387
@@ -491,8 +491,8 @@ function Xiaoman3DVfx.prototype.updateShards3D(self, dt) -- 378
 		end -- 381
 	end -- 381
 	self.shards = alive -- 395
-	while #self.shardPool < math.min(MAX_SHARDS, #self.shards) do -- 395
-		local ____self_shardPool_11 = self.shardPool -- 395
+	while #self.shardPool < math.min(MAX_SHARDS, #self.shards) do -- 397
+		local ____self_shardPool_11 = self.shardPool -- 398
 		____self_shardPool_11[#____self_shardPool_11 + 1] = mountPoolModel(self.container, PATH_SHARD) -- 398
 	end -- 398
 	local used = 0 -- 401
@@ -534,7 +534,7 @@ function Xiaoman3DVfx.prototype.updateWisps3D(self, dt) -- 419
 		while i < #self.wisps do -- 422
 			local w = self.wisps[i + 1] -- 423
 			w.life = w.life + dt -- 424
-			if w.life < w.maxLife then -- 424
+			if w.life < w.maxLife then -- 425
 				w.x = w.x + (w.vx * dt + math.sin(self.time * 3.1 + i * 1.7) * 0.015 * dt) -- 426
 				w.y = w.y + w.vy * dt -- 427
 				w.z = w.z + w.vz * dt -- 428
@@ -544,8 +544,8 @@ function Xiaoman3DVfx.prototype.updateWisps3D(self, dt) -- 419
 		end -- 422
 	end -- 422
 	self.wisps = alive -- 432
-	while #self.wispPool < math.min(MAX_WISPS, #self.wisps) do -- 432
-		local ____self_wispPool_12 = self.wispPool -- 432
+	while #self.wispPool < math.min(MAX_WISPS, #self.wisps) do -- 434
+		local ____self_wispPool_12 = self.wispPool -- 435
 		____self_wispPool_12[#____self_wispPool_12 + 1] = mountPoolModel(self.container, PATH_ORB) -- 435
 	end -- 435
 	local used = 0 -- 438
@@ -580,12 +580,12 @@ function Xiaoman3DVfx.prototype.updateWisps3D(self, dt) -- 419
 	end -- 457
 end -- 419
 function Xiaoman3DVfx.prototype.updateAmbientMotes3D(self, p, centerWorldX) -- 462
-	if #self.motePool == 0 then -- 462
+	if #self.motePool == 0 then -- 463
 		local i = 0 -- 464
 		do -- 464
 			i = 0 -- 465
 			while i < MAX_MOTES do -- 465
-				local ____self_motePool_13 = self.motePool -- 465
+				local ____self_motePool_13 = self.motePool -- 466
 				____self_motePool_13[#____self_motePool_13 + 1] = mountPoolModel(self.container, PATH_ORB) -- 466
 				i = i + 1 -- 465
 			end -- 465
@@ -594,7 +594,7 @@ function Xiaoman3DVfx.prototype.updateAmbientMotes3D(self, p, centerWorldX) -- 4
 	local room = p.room.key -- 470
 	local warm = room == "tower" -- 471
 	local forest = room == "forest" -- 472
-	local gate = room == "gate" -- 473
+	local gate = room == "gate" or room == "city_night" -- 473
 	local i = 0 -- 475
 	do -- 475
 		i = 0 -- 476
@@ -610,7 +610,7 @@ function Xiaoman3DVfx.prototype.updateAmbientMotes3D(self, p, centerWorldX) -- 4
 			m.visible = true -- 486
 			m.position = Vec3(centerWorldX + localX, baseY, baseZ) -- 487
 			m.scale = Vec3(sc, sc, sc) -- 488
-			if warm then -- 488
+			if warm then -- 489
 				tintModel( -- 490
 					m, -- 490
 					math.floor(235 * twinkle + 0.5), -- 490
@@ -618,7 +618,7 @@ function Xiaoman3DVfx.prototype.updateAmbientMotes3D(self, p, centerWorldX) -- 4
 					math.floor(108 * twinkle + 0.5), -- 490
 					165 -- 490
 				) -- 490
-			elseif forest then -- 490
+			elseif forest then -- 491
 				tintModel( -- 492
 					m, -- 492
 					math.floor(148 * twinkle + 0.5), -- 492

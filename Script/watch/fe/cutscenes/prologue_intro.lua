@@ -372,7 +372,7 @@ end -- 433
 function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 471
 	local p = ctx.p -- 472
 	local pRec = asRecord(p) -- 473
-	if p.room.key == "prologue" then -- 476
+	if p.room.key == "prologue" or p.room.key == "city_night" then -- 476
 		local phase = p.phase -- 477
 		if phase == "prologue-wake" and self.stage ~= "p01_wake" then -- 478
 			self:enterStage("p01_wake", ____exports.PROLOGUE_TIMINGS.p01Duration) -- 479
@@ -384,7 +384,7 @@ function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 471
 			self:enterEscapeFromDoorway(false) -- 485
 		elseif phase == "prologue-hide" and self.stage ~= "p02_hidden" then -- 486
 			self:enterHiddenCabinet() -- 487
-		elseif (phase == "prologue-wait" or phase == "prologue-give" or phase == "prologue-follow") and (self.stage == "p01_wake" or self.stage == "p02_shadow" or self.stage == "p02_escape" or self.stage == "p02_hidden") then -- 489
+		elseif (phase == "prologue-wait" or phase == "prologue-give" or phase == "prologue-follow" or phase == "city-explore") and (self.stage == "p01_wake" or self.stage == "p02_shadow" or self.stage == "p02_escape" or self.stage == "p02_hidden") then -- 489
 			self.stage = "idle" -- 495
 			self.vignetteAlpha = 0 -- 496
 			self.heartbeatHz = 0 -- 497
@@ -409,7 +409,7 @@ function PrologueIntroPlugin.prototype.syncLiveBackendTriggers(self, ctx) -- 471
 		end -- 504
 	end -- 504
 	if not self.p04TriggeredOnce and p.run.story.segments.p04_wall_flash ~= true and not p.childMode and p.player.alive and p.partner.alive then -- 518
-		local inPrologueCourtyard = p.room.key == "prologue" and p.phase == "prologue-follow" and p.player.x >= p.ox + 470 and p.player.x <= p.ox + 635 -- 519
+		local inPrologueCourtyard = (p.room.key == "prologue" or p.room.key == "city_night") and (p.phase == "prologue-follow" or p.phase == "city-explore") and p.player.x >= p.ox + 470 and p.player.x <= p.ox + 720 -- 519
 		local inStreetWallRoot = p.room.key == "street" and p.player.x >= p.ox + 115 and p.player.x <= p.ox + 265 and self:hasAliveEnemy(p) -- 522
 		local inS1WellRoot = p.room.key == "s1-crossroad" and p.player.x >= p.ox + 185 and p.player.x <= p.ox + 320 -- 525
 		if inPrologueCourtyard or inStreetWallRoot or inS1WellRoot then -- 527
@@ -638,7 +638,7 @@ function PrologueIntroPlugin.prototype.stepP04(self, ctx, dt) -- 754
 	end -- 772
 end -- 754
 function PrologueIntroPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, worldArt, ctx) -- 777
-	if self.stage == "p02_escape" and not self.rehearsalActive and ctx.p.room.key == "prologue" then -- 783
+	if self.stage == "p02_escape" and not self.rehearsalActive and (ctx.p.room.key == "prologue" or ctx.p.room.key == "city_night") then -- 783
 		local cam = ctx.cam -- 784
 		local cabX = cam:sx(ctx.p.ox + PROLOGUE_CABINET_X + 18) -- 785
 		local cabY = cam:sy(0, 0) -- 786

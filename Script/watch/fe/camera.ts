@@ -122,11 +122,41 @@ export class CameraDirector {
         const theme = themeOf(p.room.key);
         let desiredZoom = theme.defaultZoom;
 
-        // 剧情与互动动态推拉镜（艾希式演出镜头感）
-        if (p.room.key === "prologue" && p.phase === "prologue-give") {
+        // 剧情与互动动态推拉镜（含无缝夜城与北山道室内外自然缩放）
+        if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give") {
             desiredZoom = 1.24;
         } else if (!p.childMode && p.escort.state === "calming") {
             desiredZoom = 1.20;
+        } else if (p.room.key === "city_night") {
+            if (p.phase === "gate-hold") {
+                desiredZoom = 0.88;
+            } else if (p.phase === "gate-count") {
+                desiredZoom = 1.15;
+            } else if (p.phase === "gate-wait") {
+                desiredZoom = 1.12;
+            } else if (p.phase === "gate-hand") {
+                desiredZoom = 1.22;
+            } else if (p.phase === "gate-send" || p.phase === "gate-farewell") {
+                desiredZoom = 1.06;
+            } else if (p.player.x < 650) {
+                desiredZoom = 1.12; // 周家后屋室内近景
+            } else if (p.player.x < 2740) {
+                desiredZoom = 0.96; // 院外与城西集市布行
+            } else if (p.player.x < 3880) {
+                desiredZoom = 0.94; // 石牌楼与候检院
+            } else if (p.player.x < 5340) {
+                desiredZoom = 1.02; // 军粮棚室内剖面
+            } else {
+                desiredZoom = 0.88; // 北城门宏阔广场
+            }
+        } else if (p.room.key === "north_road") {
+            if (p.player.x >= 2420 && p.player.x <= 3080) {
+                desiredZoom = 1.08; // 山腰避风棚暖灯工台
+            } else if (p.player.x >= 3600) {
+                desiredZoom = 0.90; // 危崖破晓与远山北塔
+            } else {
+                desiredZoom = 0.94; // 城外残坊
+            }
         } else if (p.room.key === "gate") {
             if (p.phase === "gate-hold") {
                 desiredZoom = 0.88;
@@ -170,10 +200,10 @@ export class CameraDirector {
             // 城外剖面重点居中，让上层板车与下层拱同时构图完整
             lookAhead = p.player.x < 280 ? 96 : 18;
         }
-        if (p.room.key === "gate" && p.phase === "gate-hold") {
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-hold") {
             lookAhead = 120;
         }
-        if (p.room.key === "prologue" && p.phase === "prologue-give") {
+        if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give") {
             lookAhead = (p.partner.x - p.player.x) * 0.5;
         }
 

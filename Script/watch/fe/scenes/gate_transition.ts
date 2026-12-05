@@ -213,7 +213,7 @@ export class GateTransitionPlugin implements FeRenderPlugin {
     }
 
     private shouldActivate(p: Play, view: DualRouteSnapshot): boolean {
-        if (p.room.key !== "gate") {
+        if (p.room.key !== "gate" && p.room.key !== "city_night") {
             return false;
         }
         if (p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand") {

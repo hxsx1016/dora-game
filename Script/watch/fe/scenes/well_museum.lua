@@ -75,17 +75,17 @@ local function clamp01(v) -- 162
 	return clamp(v, 0, 1) -- 163
 end -- 162
 local function smoothstep(edge0, edge1, x) -- 166
-	if edge1 <= edge0 then -- 166
+	if edge1 <= edge0 then -- 167
 		return x >= edge1 and 1 or 0 -- 168
 	end -- 168
 	local t = clamp01((x - edge0) / (edge1 - edge0)) -- 170
 	return t * t * (3 - 2 * t) -- 171
 end -- 166
 local function drawEllipseRing(draw, cx, cy, rx, ry, fillCol, borderWidth, borderCol, segments) -- 174
-	if segments == nil then -- 174
+	if segments == nil then -- 183
 		segments = 28 -- 183
 	end -- 183
-	if rx <= 0.5 or ry <= 0.5 then -- 183
+	if rx <= 0.5 or ry <= 0.5 then -- 185
 		return -- 186
 	end -- 186
 	local pts = {} -- 188
@@ -105,7 +105,7 @@ local function drawEllipseRing(draw, cx, cy, rx, ry, fillCol, borderWidth, borde
 	draw:drawPolygon(pts, fillCol, borderWidth, borderCol) -- 195
 end -- 174
 local function drawCircleRing(draw, cx, cy, r, fillCol, borderWidth, borderCol, segments) -- 198
-	if segments == nil then -- 198
+	if segments == nil then -- 206
 		segments = 28 -- 206
 	end -- 206
 	drawEllipseRing( -- 208
@@ -121,20 +121,20 @@ local function drawCircleRing(draw, cx, cy, r, fillCol, borderWidth, borderCol, 
 	) -- 208
 end -- 198
 local function asRecord(v) -- 211
-	if v ~= nil and type(v) == "table" then -- 211
+	if v ~= nil and type(v) == "table" then -- 212
 		return v -- 213
 	end -- 213
 	return nil -- 215
 end -- 211
 local function readNum(rec, key) -- 218
-	if rec == nil then -- 218
+	if rec == nil then -- 219
 		return nil -- 220
 	end -- 220
 	local val = rec[key] -- 222
 	return type(val) == "number" and val or nil -- 223
 end -- 218
 local function readBool(rec, key) -- 226
-	if rec == nil then -- 226
+	if rec == nil then -- 227
 		return nil -- 228
 	end -- 228
 	local val = rec[key] -- 230
@@ -147,7 +147,7 @@ local function readBool(rec, key) -- 226
 	return ____temp_0 -- 231
 end -- 226
 local function resolveRuntimeContract(injected) -- 234
-	if injected ~= nil then -- 234
+	if injected ~= nil then -- 235
 		return injected -- 236
 	end -- 236
 	local g = _G -- 238
@@ -158,13 +158,13 @@ local function resolveRuntimeContract(injected) -- 234
 		____temp_1 = nil -- 239
 	end -- 239
 	local loaded = ____temp_1 -- 239
-	if loaded == nil then -- 239
+	if loaded == nil then -- 240
 		return nil -- 241
 	end -- 241
 	local rawFe = loaded["watch.fe"] -- 243
-	if rawFe ~= nil and type(rawFe) == "table" then -- 243
+	if rawFe ~= nil and type(rawFe) == "table" then -- 244
 		local c = rawFe.contract -- 245
-		if c ~= nil and type(c) == "table" then -- 245
+		if c ~= nil and type(c) == "table" then -- 246
 			return c -- 247
 		end -- 247
 	end -- 247
@@ -179,23 +179,23 @@ local function isPrologueIntroBlocking() -- 253
 		____temp_2 = nil -- 255
 	end -- 255
 	local loaded = ____temp_2 -- 255
-	if loaded == nil then -- 255
+	if loaded == nil then -- 256
 		return false -- 257
 	end -- 257
 	local rawFe = loaded["watch.fe"] -- 259
-	if rawFe == nil or type(rawFe) ~= "table" then -- 259
+	if rawFe == nil or type(rawFe) ~= "table" then -- 260
 		return false -- 261
 	end -- 261
 	local prologue = rawFe.prologue -- 263
-	if prologue == nil or type(prologue) ~= "table" then -- 263
+	if prologue == nil or type(prologue) ~= "table" then -- 264
 		return false -- 265
 	end -- 265
 	local fn = prologue.getSnapshot -- 267
-	if type(fn) ~= "function" then -- 267
+	if type(fn) ~= "function" then -- 268
 		return false -- 269
 	end -- 269
 	local snap = asRecord(fn(prologue)) -- 271
-	if readBool(snap, "blocksPlayerControl") == true then -- 271
+	if readBool(snap, "blocksPlayerControl") == true then -- 272
 		return true -- 273
 	end -- 273
 	local stage = snap ~= nil and type(snap.stage) == "string" and snap.stage or "idle" -- 276
@@ -268,13 +268,13 @@ function WellMuseumPlugin.prototype.syncRuntimeHook(self) -- 357
 		____temp_3 = nil -- 359
 	end -- 359
 	local loaded = ____temp_3 -- 359
-	if loaded == nil then -- 359
+	if loaded == nil then -- 360
 		return -- 361
 	end -- 361
 	local rawFe = loaded["watch.fe"] -- 363
-	if rawFe ~= nil and type(rawFe) == "table" then -- 363
+	if rawFe ~= nil and type(rawFe) == "table" then -- 364
 		local watchFe = rawFe -- 365
-		if watchFe.wellMuseum ~= self then -- 365
+		if watchFe.wellMuseum ~= self then -- 366
 			watchFe.wellMuseum = self -- 367
 		end -- 367
 	end -- 367
@@ -297,38 +297,38 @@ function WellMuseumPlugin.prototype.exportResumeState(self) -- 381
 	} -- 392
 end -- 381
 function WellMuseumPlugin.prototype.restoreResumeState(self, snap) -- 397
-	if snap.phase ~= nil then -- 397
+	if snap.phase ~= nil then -- 398
 		self.prevPhase = snap.phase -- 399
 		self.lastResumePhase = snap.phase -- 400
 	end -- 400
-	if snap.hallWalkX ~= nil then -- 400
+	if snap.hallWalkX ~= nil then -- 402
 		self.hallWalkX = clamp(snap.hallWalkX, 90, ____exports.MUSEUM_HALL_WIDTH - 90) -- 403
 		self.lastResumeWalkX = self.hallWalkX -- 404
 	end -- 404
-	if snap.hallCamX ~= nil then -- 404
+	if snap.hallCamX ~= nil then -- 406
 		self.hallCamX = snap.hallCamX -- 407
 	else -- 407
 		self.hallCamX = self.hallWalkX -- 409
 	end -- 409
-	if snap.hallFacing ~= nil then -- 409
+	if snap.hallFacing ~= nil then -- 411
 		self.hallFacing = snap.hallFacing >= 0 and 1 or -1 -- 412
 	end -- 412
-	if snap.holstered ~= nil then -- 412
+	if snap.holstered ~= nil then -- 414
 		self.holstered = snap.holstered -- 415
 	end -- 415
-	if snap.childEchoPlayed ~= nil then -- 415
+	if snap.childEchoPlayed ~= nil then -- 417
 		self.childEchoPlayed = snap.childEchoPlayed -- 418
 	end -- 418
-	if snap.reflectElapsed ~= nil then -- 418
+	if snap.reflectElapsed ~= nil then -- 420
 		self.reflectElapsed = math.max(0, snap.reflectElapsed) -- 421
 	end -- 421
-	if snap.lampElapsed ~= nil then -- 421
+	if snap.lampElapsed ~= nil then -- 423
 		self.lampElapsed = math.max(0, snap.lampElapsed) -- 424
 	end -- 424
-	if snap.returnElapsed ~= nil then -- 424
+	if snap.returnElapsed ~= nil then -- 426
 		self.returnElapsed = math.max(0, snap.returnElapsed) -- 427
 	end -- 427
-	if snap.artifactGrantCount ~= nil then -- 427
+	if snap.artifactGrantCount ~= nil then -- 429
 		self.artifactGrantCount = math.max(0, snap.artifactGrantCount) -- 430
 	end -- 430
 	self.savedResume = self:exportResumeState() -- 432
@@ -346,21 +346,21 @@ end -- 437
 function WellMuseumPlugin.prototype.setHallWalkPosition(self, x, holstered) -- 448
 	self.hallWalkX = clamp(x, 90, ____exports.MUSEUM_HALL_WIDTH - 90) -- 449
 	self.hallCamX = self.hallWalkX -- 450
-	if holstered ~= nil then -- 450
+	if holstered ~= nil then -- 451
 		self.holstered = holstered -- 452
-	elseif self.hallWalkX >= self.caseX - 85 then -- 452
+	elseif self.hallWalkX >= self.caseX - 85 then -- 453
 		self.holstered = true -- 454
 	end -- 454
 	self.savedResume = self:exportResumeState() -- 456
 end -- 448
 function WellMuseumPlugin.prototype.seekStageTime(self, stage, seconds) -- 460
 	local s = math.max(0, seconds) -- 461
-	if stage == "well_reflect" then -- 461
+	if stage == "well_reflect" then -- 462
 		self.reflectElapsed = math.min(____exports.MUSEUM_TIMINGS.wellReflectDuration, s) -- 463
-	elseif stage == "lamp_turn" then -- 463
+	elseif stage == "lamp_turn" then -- 464
 		self.lampElapsed = math.min(____exports.MUSEUM_TIMINGS.lampTurnDuration, s) -- 465
 		self.lineDawnShown = self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampLineAt -- 466
-	elseif stage == "return_cabinet" then -- 466
+	elseif stage == "return_cabinet" then -- 467
 		self.returnElapsed = math.min(____exports.MUSEUM_TIMINGS.returnCabinetDuration, s) -- 468
 	end -- 468
 end -- 460
@@ -413,7 +413,7 @@ function WellMuseumPlugin.prototype.getDebugState(self) -- 472
 end -- 472
 function WellMuseumPlugin.prototype.onBindPlay(self, p, view) -- 524
 	self:syncRuntimeHook() -- 525
-	if view.isRehearsal ~= self.rehearsal then -- 525
+	if view.isRehearsal ~= self.rehearsal then -- 526
 		self.savedResume = nil -- 527
 	end -- 527
 	self.rehearsal = view.isRehearsal -- 529
@@ -446,14 +446,14 @@ function WellMuseumPlugin.prototype.onBindPlay(self, p, view) -- 524
 	local backendWellX = readNum(pRec, "wellX") -- 553
 	self.wellWorldX = backendWellX ~= nil and p.ox + backendWellX or p.ox + ____exports.WELL_WORLD_X -- 554
 	self.hallMoving = false -- 555
-	if view.archive.childCleared and view.archive.soldierCleared and view.archive.artifactOwned then -- 555
-		if self.artifactGrantCount < 1 then -- 555
+	if view.archive.childCleared and view.archive.soldierCleared and view.archive.artifactOwned then -- 558
+		if self.artifactGrantCount < 1 then -- 559
 			self.artifactGrantCount = 1 -- 560
 		end -- 560
-	elseif not view.archive.artifactOwned then -- 560
+	elseif not view.archive.artifactOwned then -- 562
 		self.artifactGrantCount = 0 -- 563
 	end -- 563
-	if isActiveMuseumPhase(phase) then -- 563
+	if isActiveMuseumPhase(phase) then -- 567
 		local ____view_isRehearsal_7 -- 568
 		if view.isRehearsal then -- 568
 			____view_isRehearsal_7 = nil -- 568
@@ -491,7 +491,7 @@ function WellMuseumPlugin.prototype.onBindPlay(self, p, view) -- 524
 			____readBool_result_14 = readBool(pRec, "museumChildEchoPlayed") -- 573
 		end -- 573
 		local backendChildEcho = ____readBool_result_14 -- 573
-		if self.savedResume ~= nil and self.savedResume.phase == phase then -- 573
+		if self.savedResume ~= nil and self.savedResume.phase == phase then -- 575
 			self.hallWalkX = backendWalkX ~= nil and clamp(backendWalkX, 90, ____exports.MUSEUM_HALL_WIDTH - 90) or self.savedResume.hallWalkX -- 576
 			self.hallCamX = self.hallWalkX -- 577
 			self.hallFacing = self.savedResume.hallFacing -- 578
@@ -528,18 +528,18 @@ function WellMuseumPlugin.prototype.onBindPlay(self, p, view) -- 524
 		self.lineDawnShown = false -- 602
 		self.knock1Played = false -- 603
 		self.knock2Played = false -- 604
-		if phase == "locked" or phase == "well_open" then -- 604
+		if phase == "locked" or phase == "well_open" then -- 605
 			self.savedResume = nil -- 606
 		end -- 606
 	end -- 606
 end -- 524
 function WellMuseumPlugin.prototype.resetPhaseTimersForEntry(self, phase, backendWalkX, backendHolstered, backendChildEcho) -- 611
-	if phase == "well_reflect" then -- 611
+	if phase == "well_reflect" then -- 617
 		self.reflectElapsed = 0 -- 618
 		self.enterHallSubmitted = false -- 619
 		return -- 620
 	end -- 620
-	if phase == "hall_walk" then -- 620
+	if phase == "hall_walk" then -- 622
 		self.hallWalkX = backendWalkX ~= nil and clamp(backendWalkX, 90, ____exports.MUSEUM_HALL_WIDTH - 90) or ____exports.MUSEUM_ENTRY_X -- 623
 		self.hallCamX = self.hallWalkX -- 624
 		self.hallFacing = 1 -- 625
@@ -557,7 +557,7 @@ function WellMuseumPlugin.prototype.resetPhaseTimersForEntry(self, phase, backen
 		self.childEchoCountdown = -1 -- 629
 		return -- 630
 	end -- 630
-	if phase == "lamp_turn" then -- 630
+	if phase == "lamp_turn" then -- 632
 		self.hallWalkX = backendWalkX ~= nil and clamp(backendWalkX, 90, ____exports.MUSEUM_HALL_WIDTH - 90) or self.lampX - 36 -- 633
 		self.hallCamX = self.hallWalkX -- 634
 		self.hallFacing = 1 -- 635
@@ -569,43 +569,43 @@ function WellMuseumPlugin.prototype.resetPhaseTimersForEntry(self, phase, backen
 		self.beginReturnSubmitted = false -- 641
 		return -- 642
 	end -- 642
-	if phase == "return_cabinet" then -- 642
+	if phase == "return_cabinet" then -- 644
 		self.returnElapsed = 0 -- 645
 		self.knock2Played = false -- 646
 		self.returnCompleteSubmitted = false -- 647
 	end -- 647
 end -- 611
 function WellMuseumPlugin.prototype.evaluateGate(self, p, view) -- 651
-	if p.run.source == "chapter" then -- 651
+	if p.run.source == "chapter" then -- 652
 		return {open = false, reason = "chapter_preview"} -- 653
 	end -- 653
-	if p.room.key ~= "prologue" then -- 653
+	if p.room.key ~= "prologue" and p.room.key ~= "city_night" then -- 655
 		return {open = false, reason = "not_prologue"} -- 656
 	end -- 656
-	if p.phase ~= "prologue-wait" and p.phase ~= "prologue-well" then -- 656
+	if p.phase ~= "prologue-wait" and p.phase ~= "prologue-well" then -- 658
 		return {open = false, reason = "after_cabinet_window"} -- 659
 	end -- 659
-	if isPrologueIntroBlocking() then -- 659
+	if isPrologueIntroBlocking() then -- 661
 		return {open = false, reason = "prologue_intro_active"} -- 662
 	end -- 662
-	if not view.archive.childCleared or not view.archive.soldierCleared then -- 662
+	if not view.archive.childCleared or not view.archive.soldierCleared then -- 665
 		return {open = false, reason = "requires_both_clear"} -- 666
 	end -- 666
-	if view.archive.museumPhase == "locked" then -- 666
+	if view.archive.museumPhase == "locked" then -- 668
 		return {open = false, reason = "phase_locked"} -- 669
 	end -- 669
 	return {open = true, reason = "ok"} -- 671
 end -- 651
 function WellMuseumPlugin.prototype.submitMuseumIntent(self, p, target) -- 674
 	local contract = resolveRuntimeContract(self.injectedContract) -- 675
-	if contract == nil then -- 675
+	if contract == nil then -- 676
 		return false -- 677
 	end -- 677
 	local intent = {kind = "museumInteract", target = target} -- 679
 	return contract:submitIntent(p, intent) -- 680
 end -- 674
 function WellMuseumPlugin.prototype.syncLoops(self, ctx, wantWellDrip, dripVolume, wantHallAmbience) -- 683
-	if wantWellDrip then -- 683
+	if wantWellDrip then -- 684
 		ctx.audio:playLoop( -- 685
 			LOOP_WELL_DRIP, -- 685
 			"water", -- 685
@@ -614,11 +614,11 @@ function WellMuseumPlugin.prototype.syncLoops(self, ctx, wantWellDrip, dripVolum
 			ctx.p.ticks -- 685
 		) -- 685
 		self.wellDripPlaying = true -- 686
-	elseif self.wellDripPlaying then -- 686
+	elseif self.wellDripPlaying then -- 687
 		ctx.audio:stopLoop(LOOP_WELL_DRIP) -- 688
 		self.wellDripPlaying = false -- 689
 	end -- 689
-	if wantHallAmbience then -- 689
+	if wantHallAmbience then -- 692
 		ctx.audio:playLoop( -- 693
 			LOOP_HALL_AMBIENCE, -- 693
 			"ambience", -- 693
@@ -627,7 +627,7 @@ function WellMuseumPlugin.prototype.syncLoops(self, ctx, wantWellDrip, dripVolum
 			ctx.p.ticks -- 693
 		) -- 693
 		self.hallAmbiencePlaying = true -- 694
-	elseif self.hallAmbiencePlaying then -- 694
+	elseif self.hallAmbiencePlaying then -- 695
 		ctx.audio:stopLoop(LOOP_HALL_AMBIENCE) -- 696
 		self.hallAmbiencePlaying = false -- 697
 	end -- 697
@@ -637,7 +637,7 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 	local p = ctx.p -- 703
 	local view = ctx.view -- 704
 	local phase = view.archive.museumPhase -- 705
-	if view.isRehearsal ~= self.rehearsal then -- 705
+	if view.isRehearsal ~= self.rehearsal then -- 706
 		self:syncLoops(ctx, false, 0, false) -- 707
 		self:onBindPlay(p, view) -- 708
 	end -- 708
@@ -652,18 +652,18 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 	self.simInput = nil -- 722
 	local interactPressed = ctx.input.interact.pressed or ctx.input.frameInteractPressed or sim ~= nil and sim.interact == true -- 723
 	local moveX = sim ~= nil and sim.moveX ~= nil and sim.moveX or ctx.input.moveX -- 726
-	if phase ~= self.prevPhase then -- 726
+	if phase ~= self.prevPhase then -- 729
 		local wasActive = isActiveMuseumPhase(self.prevPhase) -- 730
 		self.prevPhase = phase -- 731
-		if isActiveMuseumPhase(phase) then -- 731
-			if phase == "well_reflect" then -- 731
+		if isActiveMuseumPhase(phase) then -- 732
+			if phase == "well_reflect" then -- 733
 				self:resetPhaseTimersForEntry("well_reflect") -- 734
-				if view.archive.artifactOwned and self.artifactGrantCount < 1 then -- 734
+				if view.archive.artifactOwned and self.artifactGrantCount < 1 then -- 735
 					self.artifactGrantCount = 1 -- 736
 				end -- 736
-			elseif phase == "hall_walk" and not wasActive then -- 736
+			elseif phase == "hall_walk" and not wasActive then -- 738
 				self:resetPhaseTimersForEntry("hall_walk") -- 739
-			elseif phase == "hall_walk" and wasActive then -- 739
+			elseif phase == "hall_walk" and wasActive then -- 740
 				self.hallWalkX = ____exports.MUSEUM_ENTRY_X -- 741
 				self.hallCamX = ____exports.MUSEUM_ENTRY_X -- 742
 				self.hallFacing = 1 -- 743
@@ -671,12 +671,12 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 				self.holstered = false -- 745
 				self.childEchoPlayed = false -- 746
 				self.childEchoCountdown = -1 -- 747
-			elseif phase == "lamp_turn" then -- 747
+			elseif phase == "lamp_turn" then -- 748
 				self:resetPhaseTimersForEntry("lamp_turn", self.hallWalkX, true, self.childEchoPlayed) -- 749
-			elseif phase == "return_cabinet" then -- 749
+			elseif phase == "return_cabinet" then -- 750
 				self:resetPhaseTimersForEntry("return_cabinet") -- 751
 			end -- 751
-		elseif phase == "done" then -- 751
+		elseif phase == "done" then -- 753
 			self.savedResume = nil -- 754
 		end -- 754
 	end -- 754
@@ -684,33 +684,33 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 	self.gateOpen = gate.open -- 759
 	self.gateBlockedReason = gate.reason -- 760
 	self.nearWell = gate.open and math.abs(p.player.x - self.wellWorldX) <= ____exports.WELL_INTERACT_REACH -- 761
-	if ctx.paused then -- 761
+	if ctx.paused then -- 764
 		return -- 765
 	end -- 765
 	local wdt = math.max(0, ctx.worldDt) -- 768
 	local udt = math.max(0, ctx.uiDt) -- 769
 	self.animTime = self.animTime + wdt -- 770
-	if self.revisitCalmTimer > 0 then -- 770
+	if self.revisitCalmTimer > 0 then -- 772
 		self.revisitCalmTimer = math.max(0, self.revisitCalmTimer - wdt) -- 773
 	end -- 773
-	if self.childEchoVisualT > 0 then -- 773
+	if self.childEchoVisualT > 0 then -- 775
 		self.childEchoVisualT = math.max(0, self.childEchoVisualT - udt) -- 776
 	end -- 776
-	if self.knock1VisualT > 0 then -- 776
+	if self.knock1VisualT > 0 then -- 778
 		self.knock1VisualT = math.max(0, self.knock1VisualT - wdt) -- 779
 	end -- 779
-	if self.knock2VisualT > 0 then -- 779
+	if self.knock2VisualT > 0 then -- 781
 		self.knock2VisualT = math.max(0, self.knock2VisualT - wdt) -- 782
 	end -- 782
-	if view.visualMode ~= "museum" then -- 782
+	if view.visualMode ~= "museum" then -- 786
 		local wantDrip = gate.open and phase == "well_open" and not view.archive.museumSeen -- 787
 		local dist = math.abs(p.player.x - self.wellWorldX) -- 788
 		local dripVol = clamp(0.46 - dist * 0.0014, 0.08, 0.46) -- 789
 		self:syncLoops(ctx, wantDrip, dripVol, false) -- 790
-		if gate.open and self.nearWell and interactPressed then -- 790
-			local liveNeedsSecondEnter = not view.isRehearsal and p.room.key == "prologue" and view.archive.artifactOwned and not view.archive.museumSeen -- 793
+		if gate.open and self.nearWell and interactPressed then -- 792
+			local liveNeedsSecondEnter = not view.isRehearsal and (p.room.key == "prologue" or p.room.key == "city_night") and view.archive.artifactOwned and not view.archive.museumSeen -- 793
 			local alreadyAwarded = not liveNeedsSecondEnter and (view.archive.museumSeen or phase == "done" or view.archive.artifactOwned and self.artifactGrantCount >= 1) -- 797
-			if (phase == "well_open" or liveNeedsSecondEnter) and not alreadyAwarded then -- 797
+			if (phase == "well_open" or liveNeedsSecondEnter) and not alreadyAwarded then -- 801
 				self:submitMuseumIntent(p, "well_pickup") -- 802
 			else -- 802
 				self.revisitCalmTimer = 1.4 -- 805
@@ -720,18 +720,18 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 		return -- 809
 	end -- 809
 	local effectivePhase = p.room.key == "museum" and phase == "well_reflect" and self.liveReflectDoneInMuseumRoom and "hall_walk" or phase -- 813
-	if effectivePhase == "well_reflect" then -- 813
+	if effectivePhase == "well_reflect" then -- 817
 		local dripVol = clamp( -- 818
 			0.44 * (1 - smoothstep(____exports.MUSEUM_TIMINGS.wellMatchCutStart, ____exports.MUSEUM_TIMINGS.wellReflectDuration, self.reflectElapsed)), -- 818
 			0, -- 818
 			0.44 -- 818
 		) -- 818
 		self:syncLoops(ctx, dripVol > 0.03, dripVol, false) -- 819
-		if wdt > 0 then -- 819
+		if wdt > 0 then -- 821
 			self.reflectElapsed = self.reflectElapsed + wdt -- 822
 		end -- 822
-		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellPickupAt then -- 822
-			if self.artifactGrantCount < 1 then -- 822
+		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellPickupAt then -- 824
+			if self.artifactGrantCount < 1 then -- 825
 				self.artifactGrantCount = 1 -- 826
 			end -- 826
 			ctx.audio:playOnce( -- 828
@@ -743,7 +743,7 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 				p.ticks -- 834
 			) -- 834
 		end -- 834
-		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellMatchCutStart then -- 834
+		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellMatchCutStart then -- 837
 			ctx.audio:playOnce( -- 838
 				"fe06:e01:matchcut:" .. tostring(self.roomSessionId), -- 839
 				"ambience", -- 840
@@ -754,20 +754,20 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 			) -- 844
 		end -- 844
 		self.savedResume = self:exportResumeState() -- 847
-		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellReflectDuration and not self.enterHallSubmitted then -- 847
+		if self.reflectElapsed >= ____exports.MUSEUM_TIMINGS.wellReflectDuration and not self.enterHallSubmitted then -- 848
 			self.enterHallSubmitted = true -- 849
-			if p.room.key == "museum" then -- 849
+			if p.room.key == "museum" then -- 850
 				self.liveReflectDoneInMuseumRoom = true -- 851
 			end -- 851
 			self:submitMuseumIntent(p, "enter_hall") -- 853
 			local contract = resolveRuntimeContract(self.injectedContract) -- 854
-			if contract ~= nil and contract:isRehearsal() then -- 854
+			if contract ~= nil and contract:isRehearsal() then -- 855
 				contract:enterMockMuseum("hall_walk") -- 856
 			end -- 856
 		end -- 856
 		return -- 859
 	end -- 859
-	if effectivePhase == "hall_walk" then -- 859
+	if effectivePhase == "hall_walk" then -- 863
 		self:syncLoops(ctx, false, 0, true) -- 864
 		self.hallIntroElapsed = self.hallIntroElapsed + udt -- 865
 		local ____view_isRehearsal_19 -- 869
@@ -780,18 +780,18 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 		local backendWalkX = readNum(pRec, "museumWalkX") or (not view.isRehearsal and p.room.key == "museum" and p.player.x - p.ox or nil) -- 870
 		self.hallMoving = false -- 872
 		local previousX = self.hallWalkX -- 873
-		if backendWalkX ~= nil then -- 873
+		if backendWalkX ~= nil then -- 874
 			self.hallWalkX = clamp(backendWalkX, 90, ____exports.MUSEUM_HALL_WIDTH - 90) -- 875
-		elseif udt > 0 and math.abs(moveX) > 0.05 then -- 875
+		elseif udt > 0 and math.abs(moveX) > 0.05 then -- 876
 			self.hallWalkX = clamp(self.hallWalkX + moveX * ____exports.MUSEUM_WALK_SPEED * udt, 90, ____exports.MUSEUM_HALL_WIDTH - 90) -- 877
 		end -- 877
 		local delta = self.hallWalkX - previousX -- 879
-		if math.abs(delta) > 0.01 then -- 879
+		if math.abs(delta) > 0.01 then -- 880
 			self.hallFacing = delta >= 0 and 1 or -1 -- 881
 			self.hallWalkAnim = self.hallWalkAnim + udt * 8.5 -- 882
 			self.hallMoving = true -- 883
 			self.hallFootstepTimer = self.hallFootstepTimer + udt -- 884
-			if self.hallFootstepTimer >= 0.46 then -- 884
+			if self.hallFootstepTimer >= 0.46 then -- 885
 				self.hallFootstepTimer = 0 -- 886
 				ctx.audio:playOnce( -- 887
 					(("fe06:e02:step:" .. tostring(self.roomSessionId)) .. ":") .. tostring(math.floor(self.hallWalkAnim * 2)), -- 888
@@ -808,7 +808,7 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 		local camFollow = math.min(1, udt * 5.2) -- 901
 		self.hallCamX = self.hallCamX + (self.hallWalkX - self.hallCamX) * camFollow -- 902
 		local holsterThreshold = p.room.key == "museum" and self.caseX + 12 or self.caseX - 85 -- 905
-		if not self.holstered and self.hallWalkX >= holsterThreshold then -- 905
+		if not self.holstered and self.hallWalkX >= holsterThreshold then -- 906
 			self.holstered = true -- 907
 			ctx.audio:playOnce( -- 908
 				"fe06:e02:holster:" .. tostring(self.roomSessionId), -- 909
@@ -818,13 +818,13 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 				"museum:e02:weapon_holster", -- 913
 				p.ticks -- 914
 			) -- 914
-			if not self.childEchoPlayed then -- 914
+			if not self.childEchoPlayed then -- 916
 				self.childEchoCountdown = ____exports.MUSEUM_TIMINGS.childEchoDelay -- 917
 			end -- 917
 		end -- 917
-		if self.childEchoCountdown >= 0 and not self.childEchoPlayed then -- 917
+		if self.childEchoCountdown >= 0 and not self.childEchoPlayed then -- 921
 			self.childEchoCountdown = self.childEchoCountdown - udt -- 922
-			if self.childEchoCountdown <= 0 then -- 922
+			if self.childEchoCountdown <= 0 then -- 923
 				self.childEchoCountdown = -1 -- 924
 				self.childEchoPlayed = true -- 925
 				self.childEchoVisualT = 2.1 -- 926
@@ -846,21 +846,21 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 		end -- 940
 		self.nearLamp = ____view_isRehearsal_20 -- 938
 		self.savedResume = self:exportResumeState() -- 942
-		if self.nearLamp and interactPressed then -- 942
+		if self.nearLamp and interactPressed then -- 944
 			self:submitMuseumIntent(p, "lamp_turn") -- 945
 		end -- 945
 		return -- 947
 	end -- 947
-	if effectivePhase == "lamp_turn" then -- 947
+	if effectivePhase == "lamp_turn" then -- 951
 		self:syncLoops(ctx, false, 0, true) -- 952
-		if wdt > 0 then -- 952
+		if wdt > 0 then -- 953
 			self.lampElapsed = self.lampElapsed + wdt -- 954
 		end -- 954
-		if p.room.key == "museum" then -- 954
+		if p.room.key == "museum" then -- 957
 			local targetX = clamp(p.player.x - p.ox, 90, ____exports.MUSEUM_HALL_WIDTH - 90) -- 958
 			local delta = targetX - self.hallWalkX -- 959
 			self.hallMoving = math.abs(delta) > 0.25 -- 960
-			if self.hallMoving then -- 960
+			if self.hallMoving then -- 961
 				self.hallFacing = delta >= 0 and 1 or -1 -- 962
 				self.hallWalkAnim = self.hallWalkAnim + udt * 8.5 -- 963
 			end -- 963
@@ -875,7 +875,7 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 			"museum:e02:lamp_turn", -- 973
 			p.ticks -- 974
 		) -- 974
-		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampLineAt then -- 974
+		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampLineAt then -- 976
 			self.lineDawnShown = true -- 977
 			ctx.audio:playOnce( -- 978
 				"fe06:e02:line_dawn:" .. tostring(self.roomSessionId), -- 979
@@ -886,7 +886,7 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 				p.ticks -- 984
 			) -- 984
 		end -- 984
-		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampKnock1At and not self.knock1Played then -- 984
+		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampKnock1At and not self.knock1Played then -- 987
 			self.knock1Played = true -- 988
 			self.knock1VisualT = 0.85 -- 989
 			ctx.audio:playOnce( -- 990
@@ -899,22 +899,22 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 			) -- 996
 		end -- 996
 		self.savedResume = self:exportResumeState() -- 999
-		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampTurnDuration and not self.beginReturnSubmitted then -- 999
+		if self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampTurnDuration and not self.beginReturnSubmitted then -- 1001
 			self.beginReturnSubmitted = true -- 1002
 			self:submitMuseumIntent(p, "begin_return_cabinet") -- 1003
 			local contract = resolveRuntimeContract(self.injectedContract) -- 1004
-			if contract ~= nil and contract:isRehearsal() then -- 1004
+			if contract ~= nil and contract:isRehearsal() then -- 1005
 				contract:enterMockMuseum("return_cabinet") -- 1006
 			end -- 1006
 		end -- 1006
 		return -- 1009
 	end -- 1009
-	if phase == "return_cabinet" then -- 1009
+	if phase == "return_cabinet" then -- 1013
 		self:syncLoops(ctx, false, 0, false) -- 1014
-		if wdt > 0 then -- 1014
+		if wdt > 0 then -- 1015
 			self.returnElapsed = self.returnElapsed + wdt -- 1016
 		end -- 1016
-		if self.returnElapsed >= ____exports.MUSEUM_TIMINGS.returnKnock2At and not self.knock2Played then -- 1016
+		if self.returnElapsed >= ____exports.MUSEUM_TIMINGS.returnKnock2At and not self.knock2Played then -- 1018
 			self.knock2Played = true -- 1019
 			self.knock2VisualT = 0.9 -- 1020
 			ctx.audio:playOnce( -- 1021
@@ -927,14 +927,14 @@ function WellMuseumPlugin.prototype.update(self, ctx) -- 701
 			) -- 1027
 		end -- 1027
 		self.savedResume = self:exportResumeState() -- 1030
-		if self.returnElapsed >= ____exports.MUSEUM_TIMINGS.returnCabinetDuration and not self.returnCompleteSubmitted then -- 1030
+		if self.returnElapsed >= ____exports.MUSEUM_TIMINGS.returnCabinetDuration and not self.returnCompleteSubmitted then -- 1032
 			self.returnCompleteSubmitted = true -- 1033
 			self:submitMuseumIntent(p, "return_cabinet") -- 1034
 		end -- 1034
 	end -- 1034
 end -- 701
 function WellMuseumPlugin.prototype.drawBackdrop(self, bgDraw, _bgGlow, _backdropArt, ctx) -- 1039
-	if ctx.view.visualMode ~= "museum" then -- 1039
+	if ctx.view.visualMode ~= "museum" then -- 1045
 		return false -- 1046
 	end -- 1046
 	bgDraw:drawRect( -- 1049
@@ -950,7 +950,7 @@ function WellMuseumPlugin.prototype.drawPropsOverlay(self, _fgDraw, _fgGlow, _wo
 	return ctx.view.visualMode == "museum" -- 1068
 end -- 1062
 function WellMuseumPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _worldArt, ctx) -- 1074
-	if not self.gateOpen or ctx.view.visualMode == "museum" then -- 1074
+	if not self.gateOpen or ctx.view.visualMode == "museum" then -- 1080
 		return -- 1081
 	end -- 1081
 	local cam = ctx.cam -- 1083
@@ -1006,7 +1006,7 @@ function WellMuseumPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _wor
 	local dripCycle = self.animTime * 0.58 % 1 -- 1122
 	local rippleR = cam:len(3 + dripCycle * 11) -- 1123
 	local rippleAlpha = math.floor((1 - dripCycle) * (activeLure and 155 or 42) + 0.5) -- 1124
-	if activeLure then -- 1124
+	if activeLure then -- 1125
 		local shimmer = 0.65 + 0.35 * math.sin(self.animTime * 2.9) -- 1126
 		fgDraw:drawCircle( -- 1128
 			Vec2(wellCx, groundY + rimH), -- 1128
@@ -1044,7 +1044,7 @@ function WellMuseumPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _wor
 			Color(148, 178, 212, 0), -- 1137
 			16 -- 1138
 		) -- 1138
-		if dripCycle < 0.24 then -- 1138
+		if dripCycle < 0.24 then -- 1141
 			local dropK = dripCycle / 0.24 -- 1142
 			local dropY = groundY + archH * 0.72 - dropK * (archH * 0.72 - rimH) -- 1143
 			fgDraw:drawSegment( -- 1144
@@ -1057,7 +1057,7 @@ function WellMuseumPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _wor
 				Color(214, 228, 244, 185) -- 1148
 			) -- 1148
 		end -- 1148
-	elseif self.revisitCalmTimer > 0 then -- 1148
+	elseif self.revisitCalmTimer > 0 then -- 1151
 		local calmK = 1 - clamp01(self.revisitCalmTimer / 1.4) -- 1153
 		local calmR = cam:len(3 + calmK * 10) -- 1154
 		drawEllipseRing( -- 1155
@@ -1081,8 +1081,8 @@ end -- 1074
 function WellMuseumPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1174
 	local view = ctx.view -- 1181
 	local phase = view.archive.museumPhase -- 1182
-	if view.visualMode ~= "museum" then -- 1182
-		if self.gateOpen and self.nearWell and view.assistHintsEnabled and phase == "well_open" and not view.archive.museumSeen then -- 1182
+	if view.visualMode ~= "museum" then -- 1184
+		if self.gateOpen and self.nearWell and view.assistHintsEnabled and phase == "well_open" and not view.archive.museumSeen then -- 1186
 			local sx = ctx.cam:sx(self.wellWorldX) / ctx.uiScale -- 1187
 			local sy = (ctx.cam:sy(0, 0) + ctx.cam:len(54)) / ctx.uiScale -- 1188
 			drawSilkVeil( -- 1189
@@ -1115,7 +1115,7 @@ function WellMuseumPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw,
 	local w = ctx.uiW -- 1206
 	local h = ctx.uiH -- 1207
 	local effectivePhase = ctx.p.room.key == "museum" and phase == "well_reflect" and self.liveReflectDoneInMuseumRoom and "hall_walk" or phase -- 1209
-	if effectivePhase == "well_reflect" then -- 1209
+	if effectivePhase == "well_reflect" then -- 1213
 		self:renderE01WellReflectMatchCut( -- 1214
 			uiDraw, -- 1214
 			uiInkDraw, -- 1214
@@ -1127,7 +1127,7 @@ function WellMuseumPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw,
 		) -- 1214
 		return true -- 1215
 	end -- 1215
-	if effectivePhase == "hall_walk" then -- 1215
+	if effectivePhase == "hall_walk" then -- 1217
 		self:renderE02MuseumHall( -- 1218
 			uiDraw, -- 1218
 			uiInkDraw, -- 1218
@@ -1141,7 +1141,7 @@ function WellMuseumPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw,
 		) -- 1218
 		return true -- 1219
 	end -- 1219
-	if effectivePhase == "lamp_turn" then -- 1219
+	if effectivePhase == "lamp_turn" then -- 1221
 		local turnProg = smoothstep(0, 1.15, self.lampElapsed) -- 1222
 		self:renderE02MuseumHall( -- 1223
 			uiDraw, -- 1223
@@ -1156,7 +1156,7 @@ function WellMuseumPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw,
 		) -- 1223
 		return true -- 1224
 	end -- 1224
-	if effectivePhase == "return_cabinet" then -- 1224
+	if effectivePhase == "return_cabinet" then -- 1226
 		self:renderE02ReturnCabinet( -- 1227
 			uiDraw, -- 1227
 			uiInkDraw, -- 1227
@@ -1195,7 +1195,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 			255 -- 1268
 		) -- 1268
 	) -- 1268
-	if wellAlpha > 0.01 then -- 1268
+	if wellAlpha > 0.01 then -- 1273
 		local wellR = math.min(w, h) * (0.31 + matchK * 0.24) -- 1274
 		uiDraw:drawCircle( -- 1275
 			Vec2(ax, ay), -- 1275
@@ -1222,7 +1222,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 			} -- 1287
 		) -- 1287
 		local rimSize = wellR * 2.86 -- 1290
-		if not uiArt:tryPlacePath( -- 1290
+		if not uiArt:tryPlacePath( -- 1291
 			"assets/art/cutscene_well_museum.clip|well_topdown_rim", -- 1292
 			"fe06_well_topdown_rim", -- 1293
 			ax, -- 1294
@@ -1344,7 +1344,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 				math.floor(185 * wellAlpha + 0.5) -- 1355
 			) -- 1355
 		) -- 1355
-		if t >= ____exports.MUSEUM_TIMINGS.wellPickupAt then -- 1355
+		if t >= ____exports.MUSEUM_TIMINGS.wellPickupAt then -- 1358
 			local pickK = smoothstep(____exports.MUSEUM_TIMINGS.wellPickupAt, ____exports.MUSEUM_TIMINGS.wellMatchCutStart, t) -- 1359
 			local liftY = ay + pickK * 14 -- 1360
 			drawCircleRing( -- 1361
@@ -1363,7 +1363,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 				28 -- 1369
 			) -- 1369
 			local capA = smoothstep(____exports.MUSEUM_TIMINGS.wellPickupAt, ____exports.MUSEUM_TIMINGS.wellPickupAt + 0.35, t) * (1 - matchK) -- 1371
-			if capA > 0.03 then -- 1371
+			if capA > 0.03 then -- 1372
 				drawSilkVeil( -- 1373
 					uiDraw, -- 1373
 					uiArt, -- 1373
@@ -1391,7 +1391,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 			end -- 1384
 		end -- 1384
 	end -- 1384
-	if matchK > 0.01 then -- 1384
+	if matchK > 0.01 then -- 1391
 		local cover = math.max(w / 960, h / 540) -- 1392
 		uiArt:tryPlacePath( -- 1393
 			"assets/art/bg_museum_hall.png", -- 1394
@@ -1474,7 +1474,7 @@ function WellMuseumPlugin.prototype.renderE01WellReflectMatchCut(self, uiDraw, u
 		Color(174, 204, 238, 0), -- 1436
 		20 -- 1437
 	) -- 1437
-	if flashPeak > 0.05 then -- 1437
+	if flashPeak > 0.05 then -- 1440
 		local rayW = 70 + flashPeak * 260 -- 1441
 		fillHGradRect( -- 1442
 			uiGlow, -- 1442
@@ -1559,7 +1559,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			layer = -6 -- 1489
 		} -- 1489
 	) -- 1489
-	if not paintedHall then -- 1489
+	if not paintedHall then -- 1492
 		uiDraw:drawRect( -- 1493
 			Rect(0, wallTopY, w, h - wallTopY), -- 1493
 			Color(11, 14, 19, 255) -- 1493
@@ -1573,7 +1573,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 	end -- 1494
 	local plaqueWorldX = self.caseX <= 260 and 108 or 180 -- 1498
 	local plaqueX = toScreenX(plaqueWorldX) -- 1499
-	if plaqueX > -240 and plaqueX < w + 240 then -- 1499
+	if plaqueX > -240 and plaqueX < w + 240 then -- 1500
 		local pw = 286 -- 1501
 		local ph = 112 -- 1502
 		local py = floorY + 146 -- 1503
@@ -1625,11 +1625,11 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 		) -- 1528
 	end -- 1528
 	local caseSx = toScreenX(self.caseX) -- 1533
-	if caseSx > -260 and caseSx < w + 260 then -- 1533
+	if caseSx > -260 and caseSx < w + 260 then -- 1534
 		local pedW = 148 -- 1535
 		local pedH = 92 -- 1536
 		local glassH = 128 -- 1537
-		if not paintedHall then -- 1537
+		if not paintedHall then -- 1538
 			uiDraw:drawRect( -- 1539
 				Rect(caseSx - pedW * 0.5, floorY, pedW, pedH), -- 1539
 				Color(22, 26, 33, 252), -- 1539
@@ -1697,12 +1697,12 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 	local lampSx = toScreenX(self.lampX) -- 1566
 	local winSx = toScreenX(self.lampX + 108) -- 1567
 	local reflectK = inLampTurn and smoothstep(____exports.MUSEUM_TIMINGS.lampReflectStart, 2.35, self.lampElapsed) or 0 -- 1568
-	if winSx > -260 and winSx < w + 260 then -- 1568
+	if winSx > -260 and winSx < w + 260 then -- 1572
 		local winW = 204 -- 1573
 		local winH = 312 -- 1574
 		local winX = winSx - winW * 0.5 -- 1575
 		local winY = floorY + 38 -- 1576
-		if not paintedHall then -- 1576
+		if not paintedHall then -- 1577
 			fillVGradRect( -- 1578
 				uiDraw, -- 1578
 				winX, -- 1578
@@ -1719,7 +1719,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 				Color(68, 76, 88, 245) -- 1579
 			) -- 1579
 		end -- 1579
-		if reflectK > 0.02 then -- 1579
+		if reflectK > 0.02 then -- 1583
 			uiArt:tryPlace( -- 1584
 				"bgFar_prologue", -- 1584
 				"fe06_window_courtyard", -- 1584
@@ -1754,7 +1754,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 		local lampW = lampH * (236 / 360) -- 1595
 		local headX = lampSx + 18 + math.sin(aimDir) * 20 -- 1596
 		local headY = floorY + lampH - 34 + math.cos(aimDir) * 10 -- 1597
-		if not uiArt:tryPlacePath( -- 1597
+		if not uiArt:tryPlacePath( -- 1598
 			"assets/art/cutscene_well_museum.clip|museum_brass_lamp", -- 1599
 			"fe06_museum_brass_lamp", -- 1600
 			lampSx, -- 1601
@@ -1848,7 +1848,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 		self.hallWalkAnim / 4, -- 1649
 		pose -- 1649
 	) -- 1649
-	if not running and not uiArt:tryPlace( -- 1649
+	if not running and not uiArt:tryPlace( -- 1650
 		slot, -- 1650
 		"fe06_museum_zhoushu", -- 1650
 		playerSx, -- 1650
@@ -1867,7 +1867,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			Color(66, 73, 76, 255) -- 1653
 		) -- 1653
 	end -- 1653
-	if self.holstered and not inLampTurn and math.abs(self.hallWalkX - self.caseX) <= 130 then -- 1653
+	if self.holstered and not inLampTurn and math.abs(self.hallWalkX - self.caseX) <= 130 then -- 1657
 		local subA = clamp01(1 - math.abs(self.hallWalkX - self.caseX) / 145) * 0.86 -- 1658
 		ctx.texts:put( -- 1659
 			"xs", -- 1660
@@ -1882,7 +1882,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			subA -- 1669
 		) -- 1669
 	end -- 1669
-	if self.childEchoVisualT > 0 then -- 1669
+	if self.childEchoVisualT > 0 then -- 1674
 		local echoK = 1 - clamp01(self.childEchoVisualT / 2.1) -- 1675
 		local ex = math.min( -- 1676
 			w - 110, -- 1676
@@ -1928,11 +1928,11 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			math.sin(echoK * math.pi) * 0.85 -- 1691
 		) -- 1691
 	end -- 1691
-	if not inLampTurn then -- 1691
+	if not inLampTurn then -- 1696
 		local fadeIn = smoothstep(0, ____exports.MUSEUM_TIMINGS.hallIntroFadeIn, self.hallIntroElapsed) -- 1697
 		local fadeOut = 1 - smoothstep(____exports.MUSEUM_TIMINGS.hallIntroFadeIn + ____exports.MUSEUM_TIMINGS.hallIntroHold, ____exports.MUSEUM_TIMINGS.hallIntroFadeIn + ____exports.MUSEUM_TIMINGS.hallIntroHold + ____exports.MUSEUM_TIMINGS.hallIntroFadeOut, self.hallIntroElapsed) -- 1698
 		local introA = fadeIn * fadeOut -- 1703
-		if introA > 0.02 then -- 1703
+		if introA > 0.02 then -- 1704
 			drawSilkVeil( -- 1705
 				uiDraw, -- 1705
 				uiArt, -- 1705
@@ -1982,7 +1982,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 				introA * 0.88 -- 1708
 			) -- 1708
 		end -- 1708
-		if self.nearLamp and ctx.view.assistHintsEnabled then -- 1708
+		if self.nearLamp and ctx.view.assistHintsEnabled then -- 1712
 			drawSilkVeil( -- 1713
 				uiDraw, -- 1713
 				uiArt, -- 1713
@@ -2009,9 +2009,9 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			) -- 1724
 		end -- 1724
 	end -- 1724
-	if inLampTurn and self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampLineAt then -- 1724
+	if inLampTurn and self.lampElapsed >= ____exports.MUSEUM_TIMINGS.lampLineAt then -- 1730
 		local lineA = smoothstep(____exports.MUSEUM_TIMINGS.lampLineAt, ____exports.MUSEUM_TIMINGS.lampLineAt + 0.45, self.lampElapsed) * (1 - smoothstep(____exports.MUSEUM_TIMINGS.lampTurnDuration - 0.35, ____exports.MUSEUM_TIMINGS.lampTurnDuration, self.lampElapsed)) -- 1731
-		if lineA > 0.02 then -- 1731
+		if lineA > 0.02 then -- 1733
 			drawSilkVeil( -- 1734
 				uiDraw, -- 1734
 				uiArt, -- 1734
@@ -2038,7 +2038,7 @@ function WellMuseumPlugin.prototype.renderE02MuseumHall(self, uiDraw, uiInkDraw,
 			) -- 1745
 		end -- 1745
 	end -- 1745
-	if self.knock1VisualT > 0 then -- 1745
+	if self.knock1VisualT > 0 then -- 1750
 		local k1 = 1 - clamp01(self.knock1VisualT / 0.85) -- 1751
 		local k1A = math.floor((1 - k1) * 205 + 0.5) -- 1752
 		drawCircleRing( -- 1753
@@ -2087,7 +2087,7 @@ function WellMuseumPlugin.prototype.renderE02ReturnCabinet(self, uiDraw, uiInkDr
 			math.floor(252 * fadeOut + 0.5) -- 1776
 		) -- 1776
 	) -- 1776
-	if t < ____exports.MUSEUM_TIMINGS.returnKnock2At then -- 1776
+	if t < ____exports.MUSEUM_TIMINGS.returnKnock2At then -- 1778
 		self:drawLetterbox( -- 1779
 			uiInkDraw, -- 1779
 			w, -- 1779
@@ -2176,7 +2176,7 @@ function WellMuseumPlugin.prototype.renderE02ReturnCabinet(self, uiDraw, uiInkDr
 			math.floor(48 * revealK + 0.5) -- 1837
 		) -- 1837
 	) -- 1837
-	if self.knock2VisualT > 0 then -- 1837
+	if self.knock2VisualT > 0 then -- 1841
 		local k2 = 1 - clamp01(self.knock2VisualT / 0.9) -- 1842
 		local k2A = math.floor((1 - k2) * 185 * fadeOut + 0.5) -- 1843
 		fillRadialGlow( -- 1844
@@ -2223,7 +2223,7 @@ function WellMuseumPlugin.prototype.renderE02ReturnCabinet(self, uiDraw, uiInkDr
 		layer = 4 -- 1864
 	}) -- 1864
 	local tipA = smoothstep(____exports.MUSEUM_TIMINGS.returnKnock2At + 0.45, ____exports.MUSEUM_TIMINGS.returnKnock2At + 0.95, t) * fadeOut -- 1867
-	if tipA > 0.03 then -- 1867
+	if tipA > 0.03 then -- 1868
 		drawSilkVeil( -- 1869
 			uiDraw, -- 1869
 			uiArt, -- 1869
@@ -2259,7 +2259,7 @@ function WellMuseumPlugin.prototype.renderE02ReturnCabinet(self, uiDraw, uiInkDr
 end -- 1763
 function WellMuseumPlugin.prototype.drawLetterbox(self, draw, w, h, barH, opacity) -- 1887
 	local a = math.floor(244 * clamp01(opacity) + 0.5) -- 1888
-	if a <= 2 then -- 1888
+	if a <= 2 then -- 1889
 		return -- 1890
 	end -- 1890
 	draw:drawRect( -- 1892

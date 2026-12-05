@@ -383,7 +383,7 @@ export class Xiaoman3DEntities {
             this.distantTower.scale = Vec3(1.0, 1.0, 1.0);
         }
 
-        if (p.room.key === "gate") {
+        if (p.room.key === "gate" || p.room.key === "city_night") {
             this.updateGate(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "outside") {
             this.updateOutside(p, safeDt, vfx, cue, onShake);

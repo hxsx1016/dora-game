@@ -413,13 +413,17 @@ function deleteSaveSlotById(slot: SaveSlotId): boolean {
 }
 
 function isScriptedPhaseLocked(roomKey: string, phase: string): boolean {
-    if (roomKey === "prologue") {
-        return phase === "prologue-wake" || phase === "prologue-shadow"
-            || phase === "prologue-escape" || phase === "prologue-hide" || phase === "prologue-give";
+    if (roomKey === "prologue" || roomKey === "city_night") {
+        if (phase === "prologue-wake" || phase === "prologue-shadow"
+            || phase === "prologue-escape" || phase === "prologue-hide" || phase === "prologue-give") {
+            return true;
+        }
     }
-    if (roomKey === "gate") {
-        return phase === "gate-farewell" || phase === "gate-count"
-            || phase === "gate-wait" || phase === "gate-hand";
+    if (roomKey === "gate" || roomKey === "city_night") {
+        if (phase === "gate-farewell" || phase === "gate-count"
+            || phase === "gate-wait" || phase === "gate-hand") {
+            return true;
+        }
     }
     if (roomKey === "tower") {
         return phase === "tower-given";
@@ -428,7 +432,8 @@ function isScriptedPhaseLocked(roomKey: string, phase: string): boolean {
 }
 
 function resetGateHpBeforeRetry(p: Play): void {
-    if (p.room.key === "gate" && !p.storySettled && p.phase !== "gate-send" && storyRun !== undefined) {
+    if ((p.room.key === "gate" || (p.room.key === "city_night" && p.phase.indexOf("gate-") === 0))
+        && !p.storySettled && p.phase !== "gate-send" && storyRun !== undefined) {
         const previewHp = p.getGatePreviewHp();
         storyRun.story.hp = previewHp > 0 ? previewHp : p.maxHp;
     }
@@ -571,8 +576,8 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
             cur.cartAxle = s.cartAxle;
             cur.cartDocked = s.cartDocked;
         }
-        // 序章 P01/P02 期间自动落盘时按设计重播 P01 叫醒，避免静默跳到 prologue-wait。
-        if (cur.room.key === "prologue"
+        // 序章 / 无缝夜城 P01/P02 期间自动落盘时按设计重播 P01 叫醒，避免静默跳到 prologue-wait。
+        if ((cur.room.key === "prologue" || cur.room.key === "city_night")
             && (s.phase === ""
                 || s.phase === "prologue-wake"
                 || s.phase === "prologue-shadow"
@@ -580,8 +585,12 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
                 || s.phase === "prologue-hide")) {
             cur.phase = "prologue-wake";
         }
-        if (cur.room.key === "gate") {
+        if (cur.room.key === "gate" || (cur.room.key === "city_night" && s.phase.indexOf("gate-") === 0)) {
             cur.restoreGateSession(s);
+        }
+        if (cur.room.key === "north_road" && s.playerX !== undefined) {
+            if (s.playerX >= 760) cur.northCarryDone = true;
+            if (s.playerX >= 2460) cur.northBenchRestDone = true;
         }
         if (cur.room.key === "village") {
             if (s.hasBottle === true) cur.hasBottle = true;
@@ -598,7 +607,7 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
         }
         if (!scriptedLocked && s.partnerX !== undefined && s.partnerX >= 0
             && cur.partner.alive && !cur.carryOn
-            && !(cur.room.key === "gate" && (cur.phase === "gate-hold" || cur.phase === "gate-idle"))) {
+            && !((cur.room.key === "gate" || cur.room.key === "city_night") && (cur.phase === "gate-hold" || cur.phase === "gate-idle"))) {
             cur.placeActorSafely(cur.partner, s.partnerX, s.partnerY ?? 0, s.partnerDepth ?? cur.partner.depth);
         }
         if (s.bracedShieldHp !== undefined && s.bracedShieldHp > 0) {
@@ -982,11 +991,15 @@ function clearFinishedAutosave(p: Play): void {
     finishedAutosaveRetryAt = undefined;
 }
 
-/** 正式开局的落点：馆内中途退出过就从同一步续读，否则照常从序章起。 */
+/** 正式开局的落点：馆内中途退出过就从同一步续读，否则进入无缝第一幕「宁村夜城」（city_night）。 */
 function officialStartIndex(): number {
     const mp = profile.museumPhase;
     const inMuseum = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
-    return inMuseum ? Math.max(0, roomIndexByKey("museum")) : 0;
+    if (inMuseum) {
+        return Math.max(0, roomIndexByKey("museum"));
+    }
+    const cn = roomIndexByKey("city_night");
+    return cn >= 0 ? cn : 0;
 }
 
 export function applyChapterPreviewRoute(
@@ -997,7 +1010,7 @@ export function applyChapterPreviewRoute(
 ): void {
     // 章节直达按对应路线预置独立预览上下文（绝不污染正式档或通关档案），
     // 防止 storyRoute 落回 undecided 导致小满四房低模、周戍护送背负、工台试握与北塔双结局失活。
-    if (roomKey === "gate") {
+    if (roomKey === "gate" || roomKey === "city_night") {
         if (gatePreset === "injured") {
             targetRun.story.hp = Math.max(1, targetRun.story.maxHp - 1);
         }
@@ -1012,7 +1025,7 @@ export function applyChapterPreviewRoute(
         targetRun.story.route = "child";
         targetRun.story.settled = true;
         targetRun.story.countTick = 1440;
-    } else if (roomKey === "gatepath" || roomKey.indexOf("escort") === 0
+    } else if (roomKey === "gatepath" || roomKey === "north_road" || roomKey.indexOf("escort") === 0
         || (roomKey === "tower" && routeOverride === "soldier")) {
         targetRun.story.route = "soldier";
         targetRun.story.settled = true;
@@ -1027,7 +1040,7 @@ export function applyChapterPreviewRoute(
             targetRun.inventory.wood = 2;
             targetRun.inventory.bell = 1;
         }
-        if (roomKey === "escort3") {
+        if (roomKey === "escort3" || roomKey === "north_road") {
             targetRun.inventory.wood = Math.max(targetRun.inventory.wood, 2);
             targetRun.inventory.scrap = Math.max(targetRun.inventory.scrap, 2);
             targetRun.inventory.bell = Math.max(targetRun.inventory.bell, 1);
@@ -1043,6 +1056,7 @@ function enterPlayRoom(
     seedOverride?: number,
     chapterRoute?: "child" | "soldier",
     gatePreset?: GatePreviewPreset,
+    zoneIdx?: number,
 ): void {
     current = idx;
     clock.reset();
@@ -1050,7 +1064,7 @@ function enterPlayRoom(
         fe.screen = "play";
     }
     play = undefined;
-    // 标题「新的旅程」进序章视为正式开新局；章节直达始终起干净独立预览局，不泄漏或污染正式局状态。
+    // 标题「开始游戏」进无缝夜城视为正式开新局；章节直达始终起干净独立预览局，不泄漏或污染正式局状态。
     if (fresh || source === "chapter" || storyRun === undefined) {
         storyRun = createRun(seedOverride ?? (source === "debug" ? 20261124 : randomRunSeed()), source, profile);
         if (fresh || source === "official") {
@@ -1068,11 +1082,20 @@ function enterPlayRoom(
         storyRun.source = source;
     }
     ensurePlay();
-    // 标题「开始游戏」与「选择章节 → 序章」均从 P01「叫醒」完整起播；debug 夹具保持 prologue-wait 兼容。
+    // 标题「开始游戏」与「选择章节 → 周家后屋/序章」均从 P01「叫醒」完整起播；选章支持跳至无缝地图指定区域。
     const firstPlay = play as Play | undefined;
-    if (firstPlay !== undefined && ROOMS[current].key === "prologue"
-        && ((fresh && source === "official") || source === "chapter")) {
-        firstPlay.phase = "prologue-wake";
+    if (firstPlay !== undefined) {
+        const key = ROOMS[current].key;
+        if (key === "city_night" && zoneIdx !== undefined && zoneIdx > 0) {
+            firstPlay.applyCityNightZone(zoneIdx);
+            fe?.cam.snap(firstPlay, stageVp.stageW, stageVp.stageH);
+        } else if (key === "north_road" && zoneIdx !== undefined) {
+            firstPlay.applyNorthRoadZone(zoneIdx);
+            fe?.cam.snap(firstPlay, stageVp.stageW, stageVp.stageH);
+        } else if ((key === "prologue" || key === "city_night")
+            && ((fresh && source === "official") || source === "chapter")) {
+            firstPlay.phase = "prologue-wake";
+        }
     }
     flushProfile();
 }
@@ -1323,7 +1346,7 @@ function applyRoomTransition(p: Play): boolean {
     ensurePlay();
     const fresh = play;
     if (fresh !== undefined) {
-        if (p.restartStory && ROOMS[current].key === "prologue" && storyRun?.source === "official") {
+        if (p.restartStory && (ROOMS[current].key === "prologue" || ROOMS[current].key === "city_night") && storyRun?.source === "official") {
             fresh.phase = "prologue-wake";
         }
         fresh.adoptEvents(leaving);
@@ -1364,7 +1387,7 @@ function tickFrontend(frameDt: number): void {
             if (play?.sessionDirty && !act.discardUnsaved && canSaveSession() && !saveCurrentSession()) {
                 fe.menus.confirmUnsavedExit(act);
             } else {
-                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route, act.gatePreset);
+                enterPlayRoom(act.roomIndex, "chapter", false, undefined, act.route, act.gatePreset, act.zoneIdx);
             }
         } else if (act.type === "openChapters") {
             fe.menus.setArchiveState(profile);
@@ -1598,7 +1621,12 @@ function tickFrontend(frameDt: number): void {
             fe.audio.setPaused(false);
             fe.menus.setArchiveState(profile);
             fe.menus.refreshSaveSlots();
-            fe.menus.openChapters(current, p.storyRoute);
+            const activeZone = p.room.key === "city_night"
+                ? p.cityZone
+                : (p.room.key === "north_road"
+                    ? ((p.player.x - p.ox) < 1900 ? 0 : ((p.player.x - p.ox) < 3600 ? 1 : 2))
+                    : undefined);
+            fe.menus.openChapters(current, p.storyRoute, activeZone);
             fe.screen = "chapters";
         } else if (pauseAct.type === "toggleFullscreen") {
             toggleFullscreen();
@@ -1630,14 +1658,14 @@ function tickFrontend(frameDt: number): void {
 
     const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
     const inCutscene = isCutsceneBlockingPlay(p)
-        || (p.room.key === "prologue" && p.phase === "prologue-escape")
-        || (p.room.key === "gate" && p.phase === "gate-wait");
-    if (input.retry.pressed && !inTowerEnding && !inCutscene && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive) {
+        || ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-escape")
+        || ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-wait");
+    if (input.retry.pressed && !inTowerEnding && !inCutscene && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive && !p.isStoryDialogActive()) {
         input.consumeEdges();
         if (p.room.key === "tutorial") {
             p.tutorialDirector?.resetStep(p);
             fe.cam.snap(p, stageVp.stageW, stageVp.stageH);
-        } else if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom()) {
+        } else if (p.run.source === "official" && p.storyRoute === "soldier" && p.isEscortRoom() && p.room.key !== "north_road") {
             // 正式男主线肉鸽关闭单段 S/L：重开推进轮次派生新种子回第一段
             p.restartEscortRun();
             applyRoomTransition(p);
