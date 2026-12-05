@@ -1,6 +1,6 @@
-# `assets/audio/combat/` 战斗、换弹、奇器与守门音效清册（`feature/audio-overhaul`）
+# `assets/audio/combat/` 战斗、换弹、奇器与守门音效清册（`audio-pro-overhaul`）
 
-本目录全部 **40 份**（原 14 份 48 kHz 立体声重制 + 新增 26 份）WAV 音效均为离线物理建模/程序化合成的 **48 kHz / Stereo / 16-bit PCM** 原创素材，无第三方版权限制。
+本目录全部 **42 份**（原 14 份 48 kHz 立体声重制 + 26 份扩展 + 新增 2 份弹道破空音，并重塑 `actor_hit` / `enemy_down` 物理钝击质感）WAV 音效均为离线物理建模/程序化合成的 **48 kHz / Stereo / 16-bit PCM** 原创素材，无第三方版权限制。
 
 ## 1. 既有核心战斗与换弹音轨（14 份 · 48 kHz 立体声重制）
 
@@ -46,3 +46,4 @@
 | `campaign_failed.wav` | 1.25s | 战役重伤/倒下沉重远鼓一记与余息（`campaignFailed`） |
 | `weapon_switch_artifact.wav` | 0.46s | 切换奇器时的布帛与黄铜构件轻鸣 |
 | `afterimage_whoosh.wav` | 0.34s | 时间穿梭器/奇器冷白残影掠过风声（`afterimage_artifact.ts`） |
+| `bullet_whiz_1.wav` – `_2.wav` | 0.42–0.46s | 敌铳铅丸擦耳掠过多普勒扫频破空声（`coverBlocked` / 近失反馈） |

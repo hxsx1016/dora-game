@@ -1,6 +1,6 @@
 # `assets/audio/child/` 小满单人线分轨音频资产清册（`fe-04` · `audio-overhaul` 48 kHz 立体声重制）
 
-本目录存放小满单人线低模四房（`outside` / `village` / `forest`）的全部分轨音频。全部 14 份资产已于 `feature/audio-overhaul` 升级为 **48 kHz / Stereo / 16-bit PCM WAV**，并将 5 条环境/木轮循环加长至 **8–24s 真正零接缝**（彻底消除旧版 16 kHz 闷糊与 `cart_wheel_loop`/`forest_wind_loop` 接缝咔嗒声），100% 保持原路径兼容。
+本目录存放小满单人线低模四房（`outside` / `village` / `forest`）的全部分轨音频。全部 **15 份** 资产均为 **48 kHz / Stereo / 16-bit PCM WAV**（含新增 `dog_sniff_loop.wav` 零接缝林犬嗅探循环，并重塑 `dog_alert.wav` 为真实宽带喉腔低吼），100% 保持原路径兼容。
 
 ## 1. 城外栈台 `outside`（`F01` 上半）
 
@@ -28,5 +28,6 @@
 | `forest_wind_loop.wav` | `wind` | 24.00s（零接缝） | `loop:fe04_forest_wind` | 深夜松涛枝叶 3–9 kHz 细腻松针拂风无缝循环 |
 | `twig_snap.wav` | `sfx` | 0.34s | `fe04:forest:twig:...` | 未蹲伏踩断林径枯枝的清脆木纤维断裂声 |
 | `dog_step.wav` | `sfx` | 0.18s | `fe04:forest:dog_step:...` | 林犬巡逻/追逐爪垫踩踏落叶声（带距离衰减与 2D 声像） |
-| `dog_alert.wav` | `sfx` | 0.62s | `fe04:forest:dog_alert:...` | 林犬竖耳嗅声与喉间低吼警觉（追击态另播 `foley/dog_chase_bark.wav`） |
+| `dog_alert.wav` | `sfx` | 0.76s | `fe04:forest:dog_alert:...` | 林犬骤然鼻喷与真实宽带喉腔威胁低吼（追击态另播 `foley/dog_chase_bark.wav`） |
+| `dog_sniff_loop.wav` | `ambience` | 6.40s（零接缝） | `fe04_dog_sniff` | 林犬在树根洞口急促鼻息嗅探、压抑低喘与爪扒苔藓无缝循环 |
 | `creek_loop.wav` | `water` | 22.00s（零接缝） | `loop:fe04_creek_water` | 将晓溪湾清冽水流与物理气泡水花无缝循环 |

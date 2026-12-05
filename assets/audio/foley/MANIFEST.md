@@ -17,6 +17,6 @@
 | `crouch_rustle.wav` | `sfx` | 0.24s | 蹲伏/贴地时布衣轻擦声 |
 | `bottle_pickup.wav` | `sfx` | 0.22s | 小满拾起空陶瓶的粗陶微碰声 |
 | `bottle_throw.wav` | `sfx` | 0.28s | 掷出陶瓶破空呼啸（`bottleThrown` 事件） |
-| `dog_chase_bark.wav` | `sfx` | 0.78s | 密林恶犬进入追击态的低沉狂吠嘶吼（区别于 `dog_alert` 警觉低嗅） |
-| `fear_gasp.wav` | `sfx` | 0.36s | 小满恐惧格上升时的轻促抽气（`fearChanged`） |
+| `dog_chase_bark.wav` | `sfx` | 0.96s | 密林恶犬进入追击态的厚实胸腔双吠与蹬叶声（重塑为宽带有机声学模型） |
+| `fear_gasp.wav` | `sfx` | 0.48s | 小满恐惧格上升时的真实声道共振轻促倒吸气（`fearChanged`） |
 | `fear_freeze.wav` | `sfx` | 0.68s | 小满恐惧满格冻结时的低沉心跳与提示泛音（`fearChanged`） |
