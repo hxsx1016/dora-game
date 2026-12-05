@@ -82,3 +82,18 @@ grabber->setPos(1, 1, {w, bottomY});
 修改后必须重新构建 Android 模板 APK 缓存，并用
 `tools/verify-postfx-orientation.lua`（把平台策略临时切回 `builtin`）在真机双比例实拍验证，
 再放开 `GL_VIEW_POST_FX_MODE`。
+
+## 7. 与竖屏全屏版式（#77）的联合验收
+
+主线 #77「安卓默认铺满 + 竖屏全屏版式（菜单/信息带/操控台）」合入后，竖屏不再是
+「上方 16:9 舞台 + 下方大片空黑操控台」的旧紧凑布局，而是「顶部 16:9 舞台 + 中部信息带 +
+下部操控台」的全屏版式。本修复在该版式上做了联合实拍验收（Linux GL 引擎，同一份 Lua）：
+
+- 竖屏 1080×2400：视口 `stage=(0,1792 1080x608)`，3D 场景完整落在顶部 16:9 舞台内，
+  角色与场景正立，HUD/信息带/操控台均正常；相机目标点上方 3D 标记渲染在下方标记之上。
+- 横屏 1920×1080：世界正立，16:9 全屏无裁切。
+- `tools/verify-postfx-orientation.lua`：12/12 PASS（两种比例、策略表、实拍像素断言）。
+- `tools/verify-android-boot.lua`（lua5.4 APK 冒烟）：PASS。
+- `tools/verify-touch-input.lua`：45 项 PASS；仅「museum 和平房隐藏战斗钮」一项在
+  未合入本修复的基线 main 上同样失败，属既有问题，与本修复无关。
+- `python3 tools/audit-assets.py`：通过（296 处资产、339 帧图集、1247 字形 0 缺字）。
