@@ -667,6 +667,7 @@ export class WatchFrontend {
             this.boundPlay = undefined;
         }
         this.audio.update(safeDt);
+        this.audio.noteFrameHealth(false);
         this.xiaoman3d.hide();
         this.atmosphereGrade.clearPostEffect();
         this.cam.projection = undefined;
@@ -748,6 +749,7 @@ export class WatchFrontend {
         this.audio.setPaused(p.paused);
         this.audio.setCameraRef(this.cam.x, w / Math.max(0.25, this.cam.ppu));
         this.audio.update(safeDt);
+        this.audio.noteFrameHealth(p.paused);
 
         let ev: FrameEvents;
         let worldDt = 0;

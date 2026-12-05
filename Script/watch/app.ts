@@ -57,6 +57,7 @@ let profileRetryAt = 0;
 let finishedAutosaveRetryAt: number | undefined = 0;
 let lastAutosaveSig = "";
 let windowFocused = true;
+let lastKbmActivitySeq = 0;
 let lastAppliedIdle: boolean | undefined;
 let pendingWinSizeSaveTimer = -1;
 let startupNoticeShown = false;
@@ -100,6 +101,27 @@ function randomRunSeed(): number {
 
 function isReleaseBuild(): boolean {
     return isReleaseMode();
+}
+
+/**
+ * 统一应用「窗口/应用前台焦点」状态：真实 AppEvent 路径与验收模拟共用同一入口，
+ * 保证音频挂起/恢复、电源空闲与前台判定只有一份实现。
+ */
+function applyWindowFocusState(focused: boolean, eventLabel: string): void {
+    windowFocused = focused;
+    if (fe !== undefined) {
+        if (focused) {
+            // 恢复顺序由 AudioDirector 保证：先 unfreeze（总线仍为 0）→ 落暂停目标 → 淡入
+            fe.audio.setAppSuspended(false);
+            const pausedNow = play !== undefined && play.paused && fe.screen === "play";
+            fe.audio.setPaused(pausedNow);
+            fe.audio.diagEvent("focusGained(" + eventLabel + ")");
+        } else {
+            fe.audio.diagEvent("focusLost(" + eventLabel + ")");
+            fe.audio.setAppSuspended(true);
+        }
+    }
+    syncPowerMode();
 }
 
 function syncPowerMode(): void {
@@ -772,6 +794,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             flushProfile();
             saveCurrentSession();
             input?.clearTransient(false);
+            fe?.audio.flushDiag();
             return;
         }
         if (eventType === "WillEnterBackground" || eventType === "DidEnterBackground" || eventType === "WindowFocusLost") {
@@ -787,20 +810,11 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 play.cancelBottleAim(input);
                 fe.menus.openPause();
             }
-            if (fe !== undefined) {
-                fe.audio.setAppSuspended(true);
-            }
-            syncPowerMode();
+            applyWindowFocusState(false, eventType);
             return;
         }
-        if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained") {
-            windowFocused = true;
-            if (fe !== undefined) {
-                fe.audio.setAppSuspended(false);
-                const paused = play !== undefined && play.paused && fe.screen === "play";
-                fe.audio.setPaused(paused);
-            }
-            syncPowerMode();
+        if (eventType === "DidEnterForeground" || eventType === "WindowFocusGained" || eventType === "WindowShown") {
+            applyWindowFocusState(true, eventType);
             if (isMobilePlatform()) {
                 safeProbeTimer = 0;
                 refreshViewportIfSafeChanged();
@@ -818,6 +832,10 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     reg["watch.touch"] = input.getTouchRouter();
     reg["watch.gamepad"] = input.getGamepadRouter();
     reg["watch.fe"] = {
+        /** 验收专用：模拟窗口失焦/回焦，走与真实 AppEvent 完全相同的应用入口。 */
+        setWindowFocused: (focused: boolean) => {
+            applyWindowFocusState(focused, "debug-sim");
+        },
         setScreen: (sc: ScreenKind) => {
             if (fe === undefined) {
                 return;
@@ -1060,6 +1078,11 @@ function enterPlayRoom(
 ): void {
     current = idx;
     clock.reset();
+    // 任何场景入口都不允许带着音频挂起态进入：无论焦点事件是否成对到达，这里强制恢复一次
+    if (fe !== undefined && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        fe.audio.diagEvent("enter-room-resume:" + (ROOMS[idx] !== undefined ? ROOMS[idx].key : idx));
+    }
     if (fe !== undefined) {
         fe.screen = "play";
     }
@@ -1103,6 +1126,10 @@ function enterPlayRoom(
 /** 启动独立新手演练关（RunSource="tutorial" + 临时空档案，零污染正式自动档、手动槽位与跨局档案）。 */
 function startTutorialStage(): Play | undefined {
     clock.reset();
+    if (fe !== undefined && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        fe.audio.diagEvent("enter-tutorial-resume");
+    }
     if (fe !== undefined) {
         fe.screen = "play";
     }
@@ -1232,6 +1259,23 @@ function tick(frameDt: number): void {
 
     if (input.userInteracted) {
         onFirstUserGesture();
+    }
+    // 焦点恢复事件可能被最小化/还原/全屏切换吞掉：键盘/鼠标真实活动只有前台窗口能收到，
+    // 作为第二路恢复信号（手柄与触屏在后台也可能有输入，故不参与判定）。
+    if (input.kbmActivitySeq !== lastKbmActivitySeq) {
+        lastKbmActivitySeq = input.kbmActivitySeq;
+        if (!windowFocused) {
+            windowFocused = true;
+            syncPowerMode();
+        }
+    }
+    // 音频挂起看门狗：窗口已在前台却仍处于挂起态（漏了 WindowFocusGained 等事件）→ 强制恢复，
+    // 杜绝「进双人线后声音没了」这类挂起态粘连造成的永久静音。
+    if (fe !== undefined && windowFocused && fe.audio.isAppSuspended()) {
+        fe.audio.setAppSuspended(false);
+        const pausedNow = play !== undefined && play.paused && fe.screen === "play";
+        fe.audio.setPaused(pausedNow);
+        fe.audio.diagEvent("watchdog-resume");
     }
     if (pendingWinSizeSaveTimer > 0) {
         pendingWinSizeSaveTimer -= frameDt;
