@@ -158,6 +158,9 @@ export class Xiaoman3DCamera implements WorldProjection {
         const aspectComp = stageAspect < (16 / 9)
             ? clamp(stageAspect / (16 / 9), 0.82, 1.0)
             : 1.0;
+        // 风台转景的远距机位按标准 16:9 编排：铺满 4:3 / 近方形折叠屏时最多再拉远 6%，
+        // 避免 1/aspectComp 把相机推到风台模型边界外露出清屏底色（fill 审计 FAIL-2）。
+        const gateDistComp = Math.max(1.0, aspectComp);
         const viewScale = this.fullH / Math.max(1, h);
 
         // 1. 计算房间默认跟随基线 (desEye, desTarget)（统一在标准 16:9 距离空间编排，随后沿视线向量等比缩放）
@@ -378,7 +381,7 @@ export class Xiaoman3DCamera implements WorldProjection {
                 desTz = pz * 0.35;
                 desEx = desTx - 0.25;
                 desEy = 1.56;
-                desEz = 4.05 / aspectComp;
+                desEz = 4.05 / gateDistComp;
                 smoothRate = 3.4;
                 this.activeShotName = "gate-walk";
             } else {
@@ -389,8 +392,8 @@ export class Xiaoman3DCamera implements WorldProjection {
                 const reunionLift = clamp01(cue.gate.reunionPixelReturn);
 
                 // 0s 扁平远距机位 -> 24s 立体斜向 3D 风台机位
-                const flatDist = 6.80 / aspectComp;
-                const deepDist = 3.85 / aspectComp;
+                const flatDist = 6.80 / gateDistComp;
+                const deepDist = 3.85 / gateDistComp;
 
                 desTx = lerp(doorX + 0.52, doorX + 1.08, reveal) - earPush * 0.42 - reunionLift * 0.35;
                 desTy = lerp(0.76, 0.72, reveal) - earPush * 0.14 + reunionLift * 0.22;

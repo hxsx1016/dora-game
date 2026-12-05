@@ -1289,1830 +1289,1867 @@ function NarrativeRenderer.prototype.update(self, dt, p, events, interactPressed
 		self.roleSwitchT = math.max(0, self.roleSwitchT - dt) -- 1130
 	end -- 1130
 end -- 1018
-function NarrativeRenderer.prototype.drawPortraitBandDialogue(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe) -- 1138
-	if p.paused then -- 1138
-		return -- 1152
-	end -- 1152
-	if p:isStoryDialogActive() then -- 1152
-		self:drawInteractiveStoryDialog( -- 1155
-			uiDraw, -- 1155
-			uiInkDraw, -- 1155
-			uiGlow, -- 1155
-			art, -- 1155
-			texts, -- 1155
-			p, -- 1155
-			w, -- 1155
-			h, -- 1155
-			inputMode, -- 1155
-			gamepadLayout, -- 1155
-			safe -- 1155
-		) -- 1155
-		return -- 1156
-	end -- 1156
-	if self.activeLine == nil then -- 1156
-		return -- 1159
-	end -- 1159
-	local sp = speakerIdOf(self.activeLine) -- 1161
-	local tier = dialogueTierOf(self.activeLine) -- 1162
-	if tier == "bark" and self.activeLine.urgent ~= true and self:isCombatHot(p) then -- 1162
-		return -- 1164
-	end -- 1164
-	local touchLift = inputMode == "touch" and 20 or 0 -- 1166
-	local cx = w * 0.5 -- 1167
-	local cy = math.max(46, safe.bottom * 0.5 + 40 + touchLift) -- 1168
-	____exports.drawCinematicDialoguePanel( -- 1169
-		uiDraw, -- 1169
-		uiInkDraw, -- 1169
-		uiGlow, -- 1169
-		art, -- 1169
-		texts, -- 1169
-		{ -- 1169
-			speaker = sp, -- 1170
-			who = self.activeLine.who, -- 1171
-			text = self.activeLine.text, -- 1172
-			alpha = 0.98, -- 1173
-			elapsed = self.activeLineElapsed, -- 1174
-			cx = cx, -- 1175
-			cy = cy, -- 1176
-			maxW = w - 56 - safe.left - safe.right, -- 1177
-			slotPrefix = "band_dlg", -- 1178
-			pulsePhase = self.time -- 1179
-		} -- 1179
-	) -- 1179
+function NarrativeRenderer.prototype.drawPortraitBandGuidance(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide) -- 1138
+	if hasRouteTrackTop == nil then -- 1138
+		hasRouteTrackTop = false -- 1151
+	end -- 1151
+	if p.paused or p.craftBench.active or p.reloadOpen and p.room.key ~= "tutorial" then -- 1151
+		return -- 1155
+	end -- 1155
+	local bandCy = math.max(112, h * 0.44) -- 1158
+	self:drawGuidanceStrip( -- 1159
+		uiDraw, -- 1160
+		uiInkDraw, -- 1161
+		uiGlow, -- 1162
+		art, -- 1163
+		texts, -- 1164
+		p, -- 1165
+		w, -- 1166
+		h, -- 1167
+		assistHintsEnabled, -- 1168
+		inputMode, -- 1169
+		gamepadLayout, -- 1170
+		safe, -- 1171
+		hasRouteTrackTop, -- 1172
+		precomputedGuide, -- 1173
+		true, -- 1174
+		bandCy, -- 1175
+		w - 64 - safe.left - safe.right -- 1176
+	) -- 1176
 end -- 1138
-function NarrativeRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, cam, uiScale, worldPromptActive, in3D, hasRouteTrackTop, precomputedGuide, skipDialogForBand) -- 1183
-	if assistHintsEnabled == nil then -- 1183
-		assistHintsEnabled = true -- 1192
-	end -- 1192
-	if inputMode == nil then -- 1192
-		inputMode = "kbm" -- 1193
-	end -- 1193
-	if gamepadLayout == nil then -- 1193
-		gamepadLayout = "xbox" -- 1194
-	end -- 1194
-	if safe == nil then -- 1194
-		safe = ZERO_SAFE_INSETS -- 1195
-	end -- 1195
-	if uiScale == nil then -- 1195
-		uiScale = 1 -- 1197
-	end -- 1197
-	if worldPromptActive == nil then -- 1197
-		worldPromptActive = false -- 1198
+function NarrativeRenderer.prototype.drawPortraitBandDialogue(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe) -- 1184
+	if p.paused then -- 1184
+		return -- 1198
 	end -- 1198
-	if in3D == nil then -- 1198
-		in3D = false -- 1199
-	end -- 1199
-	if hasRouteTrackTop == nil then -- 1199
-		hasRouteTrackTop = false -- 1200
-	end -- 1200
-	if skipDialogForBand == nil then -- 1200
-		skipDialogForBand = false -- 1203
-	end -- 1203
-	if self.letterbox > 0.01 then -- 1203
-		local barH = math.floor(70 * self.letterbox + 0.5) -- 1207
-		uiDraw:drawRect( -- 1208
-			Rect(0, h - barH, w, barH), -- 1208
-			Color(8, 10, 16, 242) -- 1208
-		) -- 1208
-		uiDraw:drawRect( -- 1209
-			Rect(0, 0, w, barH), -- 1209
-			Color(8, 10, 16, 242) -- 1209
-		) -- 1209
-		uiInkDraw:drawSegment( -- 1210
-			Vec2(0, h - barH), -- 1210
-			Vec2(w, h - barH), -- 1210
-			0.7, -- 1210
-			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 1210
-		) -- 1210
-		uiInkDraw:drawSegment( -- 1211
-			Vec2(0, barH), -- 1211
-			Vec2(w, barH), -- 1211
-			0.7, -- 1211
-			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 1211
-		) -- 1211
-	end -- 1211
-	if not in3D and (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-count" then -- 1211
-		self:drawGateCountOverlay( -- 1216
-			uiDraw, -- 1216
-			uiInkDraw, -- 1216
-			art, -- 1216
-			texts, -- 1216
-			p, -- 1216
-			w, -- 1216
-			h -- 1216
-		) -- 1216
-	end -- 1216
-	local showRegistry = not in3D and p.room.key == "tower" and (p.phase == "tower-end" or p.phase == "tower-given" and p.phaseTick >= 120) -- 1220
-	if showRegistry then -- 1220
-		self:drawTowerRegistryCard( -- 1222
-			uiDraw, -- 1222
-			uiInkDraw, -- 1222
-			uiGlow, -- 1222
-			art, -- 1222
-			texts, -- 1222
-			p, -- 1222
-			w, -- 1222
-			h, -- 1222
-			assistHintsEnabled, -- 1222
-			inputMode, -- 1222
-			gamepadLayout -- 1222
-		) -- 1222
-	end -- 1222
-	if not p.paused and not showRegistry then -- 1222
-		if p:isStoryDialogActive() then -- 1222
-			if not skipDialogForBand then -- 1222
-				self:drawInteractiveStoryDialog( -- 1229
-					uiDraw, -- 1229
-					uiInkDraw, -- 1229
-					uiGlow, -- 1229
-					art, -- 1229
-					texts, -- 1229
-					p, -- 1229
-					w, -- 1229
-					h, -- 1229
-					inputMode, -- 1229
-					gamepadLayout, -- 1229
-					safe -- 1229
-				) -- 1229
-			end -- 1229
-		else -- 1229
-			if cam ~= nil and self.letterbox < 0.35 then -- 1229
-				self:drawDiscoveryMarkers( -- 1233
-					uiDraw, -- 1233
-					uiInkDraw, -- 1233
-					uiGlow, -- 1233
-					art, -- 1233
-					texts, -- 1233
-					p, -- 1233
-					cam, -- 1233
-					uiScale, -- 1233
-					assistHintsEnabled, -- 1233
-					inputMode, -- 1233
-					gamepadLayout, -- 1233
-					w, -- 1233
-					h, -- 1233
-					safe -- 1233
-				) -- 1233
-			end -- 1233
-			self:drawGuidanceStrip( -- 1235
-				uiDraw, -- 1235
-				uiInkDraw, -- 1235
-				uiGlow, -- 1235
-				art, -- 1235
-				texts, -- 1235
-				p, -- 1235
-				w, -- 1235
-				h, -- 1235
-				assistHintsEnabled, -- 1235
-				inputMode, -- 1235
-				gamepadLayout, -- 1235
-				safe, -- 1235
-				hasRouteTrackTop, -- 1235
-				precomputedGuide -- 1235
-			) -- 1235
-			if not skipDialogForBand then -- 1235
-				self:drawDialogueStrip( -- 1237
-					uiDraw, -- 1237
-					uiInkDraw, -- 1237
-					uiGlow, -- 1237
-					art, -- 1237
-					texts, -- 1237
-					p, -- 1237
-					w, -- 1237
-					h, -- 1237
-					inputMode, -- 1237
-					safe, -- 1237
-					cam, -- 1237
-					uiScale, -- 1237
-					worldPromptActive -- 1237
-				) -- 1237
-			end -- 1237
-			if self.notePeekT > 0 and (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-follow" then -- 1237
-				self:drawNeedleNotePeek( -- 1240
-					uiDraw, -- 1240
-					uiInkDraw, -- 1240
-					art, -- 1240
-					texts, -- 1240
-					w, -- 1240
-					h, -- 1240
-					safe -- 1240
-				) -- 1240
-			end -- 1240
-		end -- 1240
+	if p:isStoryDialogActive() then -- 1198
+		self:drawInteractiveStoryDialog( -- 1201
+			uiDraw, -- 1201
+			uiInkDraw, -- 1201
+			uiGlow, -- 1201
+			art, -- 1201
+			texts, -- 1201
+			p, -- 1201
+			w, -- 1201
+			h, -- 1201
+			inputMode, -- 1201
+			gamepadLayout, -- 1201
+			safe, -- 1201
+			math.max(50, h * 0.18) -- 1201
+		) -- 1201
+		return -- 1202
+	end -- 1202
+	if self.activeLine == nil then -- 1202
+		return -- 1205
+	end -- 1205
+	local sp = speakerIdOf(self.activeLine) -- 1207
+	local tier = dialogueTierOf(self.activeLine) -- 1208
+	if tier == "bark" and self.activeLine.urgent ~= true and self:isCombatHot(p) then -- 1208
+		return -- 1210
+	end -- 1210
+	local cx = w * 0.5 -- 1212
+	local cy = math.max( -- 1213
+		44, -- 1213
+		math.min(70, h * 0.16) -- 1213
+	) -- 1213
+	____exports.drawCinematicDialoguePanel( -- 1214
+		uiDraw, -- 1214
+		uiInkDraw, -- 1214
+		uiGlow, -- 1214
+		art, -- 1214
+		texts, -- 1214
+		{ -- 1214
+			speaker = sp, -- 1215
+			who = self.activeLine.who, -- 1216
+			text = self.activeLine.text, -- 1217
+			alpha = 0.98, -- 1218
+			elapsed = self.activeLineElapsed, -- 1219
+			cx = cx, -- 1220
+			cy = cy, -- 1221
+			maxW = w - 56 - safe.left - safe.right, -- 1222
+			slotPrefix = "band_dlg", -- 1223
+			pulsePhase = self.time -- 1224
+		} -- 1224
+	) -- 1224
+end -- 1184
+function NarrativeRenderer.prototype.draw(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, cam, uiScale, worldPromptActive, in3D, hasRouteTrackTop, precomputedGuide, skipDialogForBand) -- 1228
+	if assistHintsEnabled == nil then -- 1228
+		assistHintsEnabled = true -- 1237
+	end -- 1237
+	if inputMode == nil then -- 1237
+		inputMode = "kbm" -- 1238
+	end -- 1238
+	if gamepadLayout == nil then -- 1238
+		gamepadLayout = "xbox" -- 1239
+	end -- 1239
+	if safe == nil then -- 1239
+		safe = ZERO_SAFE_INSETS -- 1240
 	end -- 1240
-	if self.bannerT > 0 and not p.paused and not p:isStoryDialogActive() then -- 1240
-		self:drawAreaBanner( -- 1247
-			uiDraw, -- 1247
-			uiInkDraw, -- 1247
-			art, -- 1247
-			texts, -- 1247
-			p.room.key, -- 1247
-			w, -- 1247
-			h, -- 1247
-			safe -- 1247
-		) -- 1247
-	end -- 1247
-	if self.wipeT > 0.01 then -- 1247
-		local k = math.min(1, self.wipeT * (in3D and 0.95 or 1.15)) -- 1252
-		local a = math.floor((in3D and 196 or 255) * k * k + 0.5) -- 1253
+	if uiScale == nil then -- 1240
+		uiScale = 1 -- 1242
+	end -- 1242
+	if worldPromptActive == nil then -- 1242
+		worldPromptActive = false -- 1243
+	end -- 1243
+	if in3D == nil then -- 1243
+		in3D = false -- 1244
+	end -- 1244
+	if hasRouteTrackTop == nil then -- 1244
+		hasRouteTrackTop = false -- 1245
+	end -- 1245
+	if skipDialogForBand == nil then -- 1245
+		skipDialogForBand = false -- 1248
+	end -- 1248
+	if self.letterbox > 0.01 then -- 1248
+		local barH = math.floor(70 * self.letterbox + 0.5) -- 1252
+		uiDraw:drawRect( -- 1253
+			Rect(0, h - barH, w, barH), -- 1253
+			Color(8, 10, 16, 242) -- 1253
+		) -- 1253
 		uiDraw:drawRect( -- 1254
-			Rect(0, 0, w, h), -- 1254
-			Color(9, 11, 17, a) -- 1254
+			Rect(0, 0, w, barH), -- 1254
+			Color(8, 10, 16, 242) -- 1254
 		) -- 1254
-		if not in3D then -- 1254
-			art:tryPlace( -- 1256
-				"ink_petal_mist", -- 1256
-				"wipe_mist", -- 1256
-				w * 0.5, -- 1256
-				h * 0.5, -- 1256
-				w * 0.65, -- 1256
-				h * 0.65, -- 1256
-				{ -- 1256
-					color = toColor(PALETTE.inkMist), -- 1257
-					opacity = 0.2 * self.wipeT, -- 1257
-					layer = 5 -- 1257
-				} -- 1257
-			) -- 1257
-		end -- 1257
-	end -- 1257
-end -- 1183
-function NarrativeRenderer.prototype.drawCutsceneDialogue(self, uiDraw, uiInkDraw, art, texts, p, w, h, safe, uiGlow) -- 1268
-	if safe == nil then -- 1268
-		safe = ZERO_SAFE_INSETS -- 1276
-	end -- 1276
-	if p.paused then -- 1276
-		return -- 1280
-	end -- 1280
-	local key = p.room.key -- 1282
-	local allowDialogue = (key == "prologue" or key == "city_night") and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide" and self.activeLine ~= nil and self.activeLine.id == "D34" or p.phase == "prologue-give") or (key == "gate" or key == "city_night") and p.phase == "gate-wait" or key == "tower" and p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 -- 1283
-	local cx = w * 0.5 -- 1293
-	local cy = ((key == "gate" or key == "city_night") and p.phase == "gate-wait" and 78 or 54) + safe.bottom * 0.5 -- 1294
-	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 1294
-		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 1297
-		local capY = cy + 52 -- 1298
-		drawSilkVeil( -- 1299
-			uiDraw, -- 1299
-			art, -- 1299
-			"cut_mute_veil", -- 1299
-			cx, -- 1299
-			capY, -- 1299
-			172, -- 1299
-			26, -- 1299
-			PALETTE.inkWarm, -- 1299
-			0.76 * capAlpha, -- 1299
-			0 -- 1299
+		uiInkDraw:drawSegment( -- 1255
+			Vec2(0, h - barH), -- 1255
+			Vec2(w, h - barH), -- 1255
+			0.7, -- 1255
+			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 1255
+		) -- 1255
+		uiInkDraw:drawSegment( -- 1256
+			Vec2(0, barH), -- 1256
+			Vec2(w, barH), -- 1256
+			0.7, -- 1256
+			toColor(PALETTE.silkDim, 70 * self.letterbox) -- 1256
+		) -- 1256
+	end -- 1256
+	if not in3D and (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-count" then -- 1256
+		self:drawGateCountOverlay( -- 1261
+			uiDraw, -- 1261
+			uiInkDraw, -- 1261
+			art, -- 1261
+			texts, -- 1261
+			p, -- 1261
+			w, -- 1261
+			h -- 1261
+		) -- 1261
+	end -- 1261
+	local showRegistry = not in3D and p.room.key == "tower" and (p.phase == "tower-end" or p.phase == "tower-given" and p.phaseTick >= 120) -- 1265
+	if showRegistry then -- 1265
+		self:drawTowerRegistryCard( -- 1267
+			uiDraw, -- 1267
+			uiInkDraw, -- 1267
+			uiGlow, -- 1267
+			art, -- 1267
+			texts, -- 1267
+			p, -- 1267
+			w, -- 1267
+			h, -- 1267
+			assistHintsEnabled, -- 1267
+			inputMode, -- 1267
+			gamepadLayout -- 1267
+		) -- 1267
+	end -- 1267
+	if not p.paused and not showRegistry then -- 1267
+		if p:isStoryDialogActive() then -- 1267
+			if not skipDialogForBand then -- 1267
+				self:drawInteractiveStoryDialog( -- 1274
+					uiDraw, -- 1274
+					uiInkDraw, -- 1274
+					uiGlow, -- 1274
+					art, -- 1274
+					texts, -- 1274
+					p, -- 1274
+					w, -- 1274
+					h, -- 1274
+					inputMode, -- 1274
+					gamepadLayout, -- 1274
+					safe -- 1274
+				) -- 1274
+			end -- 1274
+		else -- 1274
+			if cam ~= nil and self.letterbox < 0.35 then -- 1274
+				self:drawDiscoveryMarkers( -- 1278
+					uiDraw, -- 1278
+					uiInkDraw, -- 1278
+					uiGlow, -- 1278
+					art, -- 1278
+					texts, -- 1278
+					p, -- 1278
+					cam, -- 1278
+					uiScale, -- 1278
+					assistHintsEnabled, -- 1278
+					inputMode, -- 1278
+					gamepadLayout, -- 1278
+					w, -- 1278
+					h, -- 1278
+					safe -- 1278
+				) -- 1278
+			end -- 1278
+			if not skipDialogForBand then -- 1278
+				self:drawGuidanceStrip( -- 1281
+					uiDraw, -- 1281
+					uiInkDraw, -- 1281
+					uiGlow, -- 1281
+					art, -- 1281
+					texts, -- 1281
+					p, -- 1281
+					w, -- 1281
+					h, -- 1281
+					assistHintsEnabled, -- 1281
+					inputMode, -- 1281
+					gamepadLayout, -- 1281
+					safe, -- 1281
+					hasRouteTrackTop, -- 1281
+					precomputedGuide -- 1281
+				) -- 1281
+				self:drawDialogueStrip( -- 1282
+					uiDraw, -- 1282
+					uiInkDraw, -- 1282
+					uiGlow, -- 1282
+					art, -- 1282
+					texts, -- 1282
+					p, -- 1282
+					w, -- 1282
+					h, -- 1282
+					inputMode, -- 1282
+					safe, -- 1282
+					cam, -- 1282
+					uiScale, -- 1282
+					worldPromptActive -- 1282
+				) -- 1282
+			end -- 1282
+			if self.notePeekT > 0 and (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-follow" then -- 1282
+				self:drawNeedleNotePeek( -- 1285
+					uiDraw, -- 1285
+					uiInkDraw, -- 1285
+					art, -- 1285
+					texts, -- 1285
+					w, -- 1285
+					h, -- 1285
+					safe -- 1285
+				) -- 1285
+			end -- 1285
+		end -- 1285
+	end -- 1285
+	if self.bannerT > 0 and not p.paused and not p:isStoryDialogActive() then -- 1285
+		self:drawAreaBanner( -- 1292
+			uiDraw, -- 1292
+			uiInkDraw, -- 1292
+			art, -- 1292
+			texts, -- 1292
+			p.room.key, -- 1292
+			w, -- 1292
+			h, -- 1292
+			safe -- 1292
+		) -- 1292
+	end -- 1292
+	if self.wipeT > 0.01 then -- 1292
+		local k = math.min(1, self.wipeT * (in3D and 0.95 or 1.15)) -- 1297
+		local a = math.floor((in3D and 196 or 255) * k * k + 0.5) -- 1298
+		uiDraw:drawRect( -- 1299
+			Rect(0, 0, w, h), -- 1299
+			Color(9, 11, 17, a) -- 1299
 		) -- 1299
-		texts:put( -- 1300
-			"xs", -- 1300
-			self.muteCaption, -- 1300
-			cx, -- 1300
-			capY, -- 1300
-			toColor(PALETTE.amberCore), -- 1300
-			0.5, -- 1300
-			0.5, -- 1300
-			"Center", -- 1300
-			1.4, -- 1300
-			0.94 * capAlpha, -- 1300
-			0.08 -- 1300
-		) -- 1300
-	end -- 1300
-	if not allowDialogue or self.activeLine == nil then -- 1300
-		return -- 1304
-	end -- 1304
-	self.lastRenderMode = "cinematic" -- 1306
-	local sp = speakerIdOf(self.activeLine) -- 1307
-	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 1308
-	____exports.drawCinematicDialoguePanel( -- 1309
-		uiDraw, -- 1309
-		uiInkDraw, -- 1309
-		uiGlow, -- 1309
-		art, -- 1309
-		texts, -- 1309
-		{ -- 1309
-			speaker = sp, -- 1310
-			who = self.activeLine.who, -- 1311
-			text = self.activeLine.text, -- 1312
-			urgent = self.activeLine.urgent == true, -- 1313
-			alpha = fadeOut, -- 1314
-			elapsed = self.activeLineElapsed, -- 1315
-			cx = cx, -- 1316
-			cy = cy, -- 1317
-			maxW = w - 56 - safe.left - safe.right, -- 1318
-			slotPrefix = "cut_dlg", -- 1319
-			pulsePhase = self.time -- 1320
-		} -- 1320
-	) -- 1320
-end -- 1268
-function NarrativeRenderer.prototype.isCombatNoiseFlash(self, fl) -- 1325
-	return fl == "命中" or fl == "打空" or fl == "翻滚" or fl == "翻滚结束" or (string.find(fl, "敌兵出现", nil, true) or 0) - 1 == 0 or (string.find(fl, "盾面挡下", nil, true) or 0) - 1 == 0 -- 1326
-end -- 1325
-function NarrativeRenderer.prototype.isKeyHintSegment(self, seg) -- 1334
-	return (string.find(seg, "按 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "点 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Shift", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Ctrl", nil, true) or 0) - 1 >= 0 or (string.find(seg, "A/D", nil, true) or 0) - 1 >= 0 or (string.find(seg, "限时", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 再玩", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拉开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 敲", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 递", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 送", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 交", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拿", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 选", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 1", nil, true) or 0) - 1 >= 0 -- 1335
-end -- 1334
-function NarrativeRenderer.prototype.stripKeyHintClause(self, fl) -- 1357
-	if not self:isKeyHintSegment(fl) then -- 1357
-		return fl -- 1359
-	end -- 1359
-	local parts = __TS__StringSplit(fl, " · ") -- 1361
-	if #parts <= 1 then -- 1361
-		return "" -- 1363
-	end -- 1363
-	local kept = {} -- 1365
-	local i = 0 -- 1366
-	do -- 1366
-		i = 0 -- 1367
-		while i < #parts do -- 1367
-			local seg = __TS__StringTrim(parts[i + 1]) -- 1368
-			if seg ~= "" and not self:isKeyHintSegment(seg) then -- 1368
-				kept[#kept + 1] = seg -- 1370
-			end -- 1370
-			i = i + 1 -- 1367
-		end -- 1367
-	end -- 1367
-	return table.concat(kept, " · ") -- 1373
-end -- 1357
-function NarrativeRenderer.prototype.splitInlineKeySegments(self, text) -- 1376
-	local out = {} -- 1377
-	local cursor = 0 -- 1378
-	while cursor < #text do -- 1378
-		local lb = (string.find( -- 1380
-			text, -- 1380
-			"[", -- 1380
-			math.max(cursor + 1, 1), -- 1380
-			true -- 1380
-		) or 0) - 1 -- 1380
-		if lb < 0 then -- 1380
-			out[#out + 1] = { -- 1382
-				isKey = false, -- 1382
-				value = __TS__StringSlice(text, cursor) -- 1382
-			} -- 1382
-			break -- 1383
-		end -- 1383
-		local rb = (string.find( -- 1385
-			text, -- 1385
-			"]", -- 1385
-			math.max(lb + 1 + 1, 1), -- 1385
-			true -- 1385
-		) or 0) - 1 -- 1385
-		if rb < 0 or rb - lb - 1 <= 0 or rb - lb - 1 > 16 then -- 1385
-			out[#out + 1] = { -- 1387
-				isKey = false, -- 1387
-				value = __TS__StringSlice(text, cursor) -- 1387
-			} -- 1387
-			break -- 1388
-		end -- 1388
-		if lb > cursor then -- 1388
-			out[#out + 1] = { -- 1391
-				isKey = false, -- 1391
-				value = __TS__StringSlice(text, cursor, lb) -- 1391
-			} -- 1391
-		end -- 1391
-		out[#out + 1] = { -- 1393
-			isKey = true, -- 1393
-			value = __TS__StringSlice(text, lb + 1, rb) -- 1393
-		} -- 1393
-		cursor = rb + 1 -- 1394
-	end -- 1394
-	return out -- 1396
-end -- 1376
-function NarrativeRenderer.prototype.measureInlineSegments(self, segs, fontSize) -- 1399
-	local total = 0 -- 1400
-	local i = 0 -- 1401
-	do -- 1401
-		i = 0 -- 1402
-		while i < #segs do -- 1402
-			local seg = segs[i + 1] -- 1403
-			if seg.isKey then -- 1403
-				total = total + (math.max( -- 1405
-					24, -- 1405
-					visualTextWidth(seg.value, 14) + 14 -- 1405
-				) + 6) -- 1405
-			else -- 1405
-				total = total + visualTextWidth(seg.value, fontSize) -- 1407
-			end -- 1407
-			i = i + 1 -- 1402
-		end -- 1402
-	end -- 1402
-	return total -- 1410
-end -- 1399
-function NarrativeRenderer.prototype.drawInlineSegments(self, uiInkDraw, texts, segs, startX, cy, bucket, fontSize, accent, textCol, alpha, urgent) -- 1413
-	local x = startX -- 1426
-	local i = 0 -- 1427
-	do -- 1427
-		i = 0 -- 1428
-		while i < #segs do -- 1428
-			local seg = segs[i + 1] -- 1429
-			if seg.isKey then -- 1429
-				local kw = math.max( -- 1431
-					24, -- 1431
-					visualTextWidth(seg.value, 14) + 14 -- 1431
-				) -- 1431
-				drawSilkKeycap( -- 1432
-					uiInkDraw, -- 1432
-					texts, -- 1432
-					x + 3, -- 1432
-					cy - 10, -- 1432
-					kw, -- 1432
-					20, -- 1432
-					seg.value, -- 1432
-					accent, -- 1432
-					alpha, -- 1432
-					urgent -- 1432
-				) -- 1432
-				x = x + (kw + 6) -- 1433
-			elseif seg.value ~= "" then -- 1433
-				texts:put( -- 1435
-					bucket, -- 1435
-					seg.value, -- 1435
-					x, -- 1435
-					cy, -- 1435
-					toColor(textCol), -- 1435
-					0, -- 1435
-					0.5, -- 1435
-					"Left", -- 1435
-					0.4, -- 1435
-					0.98 * alpha, -- 1435
-					0.12 -- 1435
-				) -- 1435
-				x = x + visualTextWidth(seg.value, fontSize) -- 1436
-			end -- 1436
-			i = i + 1 -- 1428
+		if not in3D then -- 1299
+			art:tryPlace( -- 1301
+				"ink_petal_mist", -- 1301
+				"wipe_mist", -- 1301
+				w * 0.5, -- 1301
+				h * 0.5, -- 1301
+				w * 0.65, -- 1301
+				h * 0.65, -- 1301
+				{ -- 1301
+					color = toColor(PALETTE.inkMist), -- 1302
+					opacity = 0.2 * self.wipeT, -- 1302
+					layer = 5 -- 1302
+				} -- 1302
+			) -- 1302
+		end -- 1302
+	end -- 1302
+end -- 1228
+function NarrativeRenderer.prototype.drawCutsceneDialogue(self, uiDraw, uiInkDraw, art, texts, p, w, h, safe, uiGlow) -- 1313
+	if safe == nil then -- 1313
+		safe = ZERO_SAFE_INSETS -- 1321
+	end -- 1321
+	if p.paused then -- 1321
+		return -- 1325
+	end -- 1325
+	local key = p.room.key -- 1327
+	local allowDialogue = (key == "prologue" or key == "city_night") and (p.phase == "prologue-wake" or p.phase == "prologue-shadow" or p.phase == "prologue-escape" or p.phase == "prologue-hide" and self.activeLine ~= nil and self.activeLine.id == "D34" or p.phase == "prologue-give") or (key == "gate" or key == "city_night") and p.phase == "gate-wait" or key == "tower" and p.phase == "tower-end" and p.storyRoute == "soldier" and p.phaseTick >= 200 -- 1328
+	local cx = w * 0.5 -- 1338
+	local cy = ((key == "gate" or key == "city_night") and p.phase == "gate-wait" and 78 or 54) + safe.bottom * 0.5 -- 1339
+	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 1339
+		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 1342
+		local capY = cy + 52 -- 1343
+		drawSilkVeil( -- 1344
+			uiDraw, -- 1344
+			art, -- 1344
+			"cut_mute_veil", -- 1344
+			cx, -- 1344
+			capY, -- 1344
+			172, -- 1344
+			26, -- 1344
+			PALETTE.inkWarm, -- 1344
+			0.76 * capAlpha, -- 1344
+			0 -- 1344
+		) -- 1344
+		texts:put( -- 1345
+			"xs", -- 1345
+			self.muteCaption, -- 1345
+			cx, -- 1345
+			capY, -- 1345
+			toColor(PALETTE.amberCore), -- 1345
+			0.5, -- 1345
+			0.5, -- 1345
+			"Center", -- 1345
+			1.4, -- 1345
+			0.94 * capAlpha, -- 1345
+			0.08 -- 1345
+		) -- 1345
+	end -- 1345
+	if not allowDialogue or self.activeLine == nil then -- 1345
+		return -- 1349
+	end -- 1349
+	self.lastRenderMode = "cinematic" -- 1351
+	local sp = speakerIdOf(self.activeLine) -- 1352
+	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 1353
+	____exports.drawCinematicDialoguePanel( -- 1354
+		uiDraw, -- 1354
+		uiInkDraw, -- 1354
+		uiGlow, -- 1354
+		art, -- 1354
+		texts, -- 1354
+		{ -- 1354
+			speaker = sp, -- 1355
+			who = self.activeLine.who, -- 1356
+			text = self.activeLine.text, -- 1357
+			urgent = self.activeLine.urgent == true, -- 1358
+			alpha = fadeOut, -- 1359
+			elapsed = self.activeLineElapsed, -- 1360
+			cx = cx, -- 1361
+			cy = cy, -- 1362
+			maxW = w - 56 - safe.left - safe.right, -- 1363
+			slotPrefix = "cut_dlg", -- 1364
+			pulsePhase = self.time -- 1365
+		} -- 1365
+	) -- 1365
+end -- 1313
+function NarrativeRenderer.prototype.isCombatNoiseFlash(self, fl) -- 1370
+	return fl == "命中" or fl == "打空" or fl == "翻滚" or fl == "翻滚结束" or (string.find(fl, "敌兵出现", nil, true) or 0) - 1 == 0 or (string.find(fl, "盾面挡下", nil, true) or 0) - 1 == 0 -- 1371
+end -- 1370
+function NarrativeRenderer.prototype.isKeyHintSegment(self, seg) -- 1379
+	return (string.find(seg, "按 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "点 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 E", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按住 F", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Shift", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 Ctrl", nil, true) or 0) - 1 >= 0 or (string.find(seg, "A/D", nil, true) or 0) - 1 >= 0 or (string.find(seg, "限时", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 再玩", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拉开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 敲", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 递", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 送", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 交", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 拿", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 开", nil, true) or 0) - 1 >= 0 or (string.find(seg, "E 选", nil, true) or 0) - 1 >= 0 or (string.find(seg, "按 1", nil, true) or 0) - 1 >= 0 -- 1380
+end -- 1379
+function NarrativeRenderer.prototype.stripKeyHintClause(self, fl) -- 1402
+	if not self:isKeyHintSegment(fl) then -- 1402
+		return fl -- 1404
+	end -- 1404
+	local parts = __TS__StringSplit(fl, " · ") -- 1406
+	if #parts <= 1 then -- 1406
+		return "" -- 1408
+	end -- 1408
+	local kept = {} -- 1410
+	local i = 0 -- 1411
+	do -- 1411
+		i = 0 -- 1412
+		while i < #parts do -- 1412
+			local seg = __TS__StringTrim(parts[i + 1]) -- 1413
+			if seg ~= "" and not self:isKeyHintSegment(seg) then -- 1413
+				kept[#kept + 1] = seg -- 1415
+			end -- 1415
+			i = i + 1 -- 1412
+		end -- 1412
+	end -- 1412
+	return table.concat(kept, " · ") -- 1418
+end -- 1402
+function NarrativeRenderer.prototype.splitInlineKeySegments(self, text) -- 1421
+	local out = {} -- 1422
+	local cursor = 0 -- 1423
+	while cursor < #text do -- 1423
+		local lb = (string.find( -- 1425
+			text, -- 1425
+			"[", -- 1425
+			math.max(cursor + 1, 1), -- 1425
+			true -- 1425
+		) or 0) - 1 -- 1425
+		if lb < 0 then -- 1425
+			out[#out + 1] = { -- 1427
+				isKey = false, -- 1427
+				value = __TS__StringSlice(text, cursor) -- 1427
+			} -- 1427
+			break -- 1428
 		end -- 1428
-	end -- 1428
-end -- 1413
-function NarrativeRenderer.prototype.drawPrologueEscapeGuide(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe, guide) -- 1442
-	self:drawGuidanceStrip( -- 1456
-		uiDraw, -- 1456
-		uiInkDraw, -- 1456
-		uiGlow, -- 1456
-		art, -- 1456
-		texts, -- 1456
-		p, -- 1456
-		w, -- 1456
-		h, -- 1456
-		true, -- 1456
-		inputMode, -- 1456
-		gamepadLayout, -- 1456
-		safe, -- 1456
-		false, -- 1456
-		guide, -- 1456
-		true -- 1456
-	) -- 1456
-end -- 1442
-function NarrativeRenderer.prototype.drawGuidanceStrip(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide, ignoreLetterbox) -- 1466
-	if hasRouteTrackTop == nil then -- 1466
-		hasRouteTrackTop = false -- 1479
-	end -- 1479
-	if ignoreLetterbox == nil then -- 1479
-		ignoreLetterbox = false -- 1481
-	end -- 1481
-	if not ignoreLetterbox and self.letterbox > 0.45 then -- 1481
-		return -- 1484
-	end -- 1484
-	if p.craftBench.active or p.reloadOpen and p.room.key ~= "tutorial" then -- 1484
-		return -- 1487
-	end -- 1487
-	local rawGuide = self:resolveGuideWithFlash(p, assistHintsEnabled, precomputedGuide) -- 1489
-	local guide = p.room.key == "tower" and p.phase == "tower-desk" and self.towerDeskTalkFinished and __TS__ObjectAssign({}, rawGuide, {urgent = true}) or rawGuide -- 1490
-	if guide.headline == "" then -- 1490
-		return -- 1494
-	end -- 1494
-	local text = assistHintsEnabled and getActiveTarget():adaptHintSentence(guide.headline, inputMode, gamepadLayout) or guide.headline -- 1496
-	local hasGateTopHud = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-idle" or p.phase == "gate-hold" or p.phase == "gate-wait" or p.phase == "gate-hand") -- 1500
-	local hasTalentTopHud = #p:getStoryTalentOffers() > 0 and not p.craftBench.active and not p.reloadOpen -- 1502
-	if hasTalentTopHud and not guide.urgent then -- 1502
-		return -- 1504
-	end -- 1504
-	local cx = w * 0.5 -- 1507
-	local topOffset = hasGateTopHud and 114 or (hasRouteTrackTop and 74 or 46) -- 1508
-	local alpha = self.bannerT > 1.8 and not guide.urgent and 0.58 or 0.96 -- 1509
-	if not assistHintsEnabled then -- 1509
-		local cy = h - topOffset - safe.top -- 1513
-		local hasCue = guide.cue ~= "" -- 1514
-		local textW = visualTextWidth(text, 15) -- 1515
-		local contentW = textW + (hasCue and 36 or 0) -- 1516
-		local stripW = math.min( -- 1517
-			w - 360 - safe.left - safe.right, -- 1517
-			math.max(240, contentW + 76) -- 1517
-		) -- 1517
-		drawSilkVeil( -- 1518
-			uiDraw, -- 1518
-			art, -- 1518
-			"guide_top_veil", -- 1518
-			cx, -- 1518
-			cy, -- 1518
-			stripW, -- 1518
-			30, -- 1518
-			guide.urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 1518
-			0.68 * alpha, -- 1518
-			-1 -- 1518
-		) -- 1518
-		drawHairline( -- 1519
-			uiInkDraw, -- 1519
-			art, -- 1519
-			"guide_top_line", -- 1519
-			cx, -- 1519
-			cy + 13, -- 1519
-			stripW * 0.56, -- 1519
-			guide.urgent and PALETTE.rouge or PALETTE.silkDim, -- 1519
-			(guide.urgent and 0.64 or 0.34) * alpha, -- 1519
-			false, -- 1519
-			2 -- 1519
-		) -- 1519
-		if hasCue then -- 1519
-			local startX = cx - contentW * 0.5 -- 1521
-			local cueCol = guide.urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 1522
-			drawBlossomDot( -- 1523
-				uiInkDraw, -- 1523
-				art, -- 1523
-				"guide_cue_dot", -- 1523
-				startX + 4, -- 1523
-				cy, -- 1523
-				8, -- 1523
-				cueCol, -- 1523
-				0.88 * alpha, -- 1523
-				4 -- 1523
-			) -- 1523
-			texts:put( -- 1524
-				"xs", -- 1524
-				guide.cue, -- 1524
-				startX + 18, -- 1524
-				cy, -- 1524
-				toColor(guide.urgent and PALETTE.crimsonCore or cueCol), -- 1524
-				0.5, -- 1524
-				0.5, -- 1524
-				"Center", -- 1524
-				0, -- 1524
-				0.94 * alpha, -- 1524
-				0.08 -- 1524
-			) -- 1524
-			uiInkDraw:drawSegment( -- 1525
-				Vec2(startX + 29, cy - 6), -- 1525
-				Vec2(startX + 29, cy + 6), -- 1525
-				0.65, -- 1525
-				toColor(PALETTE.silkDim, 95 * alpha) -- 1525
-			) -- 1525
-			texts:put( -- 1526
-				"xs", -- 1526
-				text, -- 1526
-				startX + 36, -- 1526
-				cy, -- 1526
-				toColor(guide.urgent and PALETTE.crimsonCore or PALETTE.textMid), -- 1526
-				0, -- 1526
-				0.5, -- 1526
-				"Left", -- 1526
-				0.6, -- 1526
-				0.94 * alpha, -- 1526
-				0.08 -- 1526
-			) -- 1526
-		else -- 1526
-			texts:put( -- 1528
-				"xs", -- 1528
-				text, -- 1528
-				cx, -- 1528
-				cy, -- 1528
-				toColor(guide.urgent and PALETTE.crimsonCore or PALETTE.textMid), -- 1528
-				0.5, -- 1528
-				0.5, -- 1528
-				"Center", -- 1528
-				0.6, -- 1528
-				0.92 * alpha, -- 1528
-				0.08 -- 1528
-			) -- 1528
-		end -- 1528
-		return -- 1530
-	end -- 1530
-	if text ~= self.lastGuideText then -- 1530
-		if self.lastGuideText ~= "" then -- 1530
-			self.guideChangeT = 0.45 -- 1536
-		end -- 1536
-		self.lastGuideText = text -- 1538
-	end -- 1538
-	if self.lastActorRole ~= "" and self.lastActorRole ~= guide.actorRole then -- 1538
-		self.roleSwitchT = 1.4 -- 1541
+		local rb = (string.find( -- 1430
+			text, -- 1430
+			"]", -- 1430
+			math.max(lb + 1 + 1, 1), -- 1430
+			true -- 1430
+		) or 0) - 1 -- 1430
+		if rb < 0 or rb - lb - 1 <= 0 or rb - lb - 1 > 16 then -- 1430
+			out[#out + 1] = { -- 1432
+				isKey = false, -- 1432
+				value = __TS__StringSlice(text, cursor) -- 1432
+			} -- 1432
+			break -- 1433
+		end -- 1433
+		if lb > cursor then -- 1433
+			out[#out + 1] = { -- 1436
+				isKey = false, -- 1436
+				value = __TS__StringSlice(text, cursor, lb) -- 1436
+			} -- 1436
+		end -- 1436
+		out[#out + 1] = { -- 1438
+			isKey = true, -- 1438
+			value = __TS__StringSlice(text, lb + 1, rb) -- 1438
+		} -- 1438
+		cursor = rb + 1 -- 1439
+	end -- 1439
+	return out -- 1441
+end -- 1421
+function NarrativeRenderer.prototype.measureInlineSegments(self, segs, fontSize) -- 1444
+	local total = 0 -- 1445
+	local i = 0 -- 1446
+	do -- 1446
+		i = 0 -- 1447
+		while i < #segs do -- 1447
+			local seg = segs[i + 1] -- 1448
+			if seg.isKey then -- 1448
+				total = total + (math.max( -- 1450
+					24, -- 1450
+					visualTextWidth(seg.value, 14) + 14 -- 1450
+				) + 6) -- 1450
+			else -- 1450
+				total = total + visualTextWidth(seg.value, fontSize) -- 1452
+			end -- 1452
+			i = i + 1 -- 1447
+		end -- 1447
+	end -- 1447
+	return total -- 1455
+end -- 1444
+function NarrativeRenderer.prototype.drawInlineSegments(self, uiInkDraw, texts, segs, startX, cy, bucket, fontSize, accent, textCol, alpha, urgent) -- 1458
+	local x = startX -- 1471
+	local i = 0 -- 1472
+	do -- 1472
+		i = 0 -- 1473
+		while i < #segs do -- 1473
+			local seg = segs[i + 1] -- 1474
+			if seg.isKey then -- 1474
+				local kw = math.max( -- 1476
+					24, -- 1476
+					visualTextWidth(seg.value, 14) + 14 -- 1476
+				) -- 1476
+				drawSilkKeycap( -- 1477
+					uiInkDraw, -- 1477
+					texts, -- 1477
+					x + 3, -- 1477
+					cy - 10, -- 1477
+					kw, -- 1477
+					20, -- 1477
+					seg.value, -- 1477
+					accent, -- 1477
+					alpha, -- 1477
+					urgent -- 1477
+				) -- 1477
+				x = x + (kw + 6) -- 1478
+			elseif seg.value ~= "" then -- 1478
+				texts:put( -- 1480
+					bucket, -- 1480
+					seg.value, -- 1480
+					x, -- 1480
+					cy, -- 1480
+					toColor(textCol), -- 1480
+					0, -- 1480
+					0.5, -- 1480
+					"Left", -- 1480
+					0.4, -- 1480
+					0.98 * alpha, -- 1480
+					0.12 -- 1480
+				) -- 1480
+				x = x + visualTextWidth(seg.value, fontSize) -- 1481
+			end -- 1481
+			i = i + 1 -- 1473
+		end -- 1473
+	end -- 1473
+end -- 1458
+function NarrativeRenderer.prototype.drawPrologueEscapeGuide(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe, guide) -- 1487
+	self:drawGuidanceStrip( -- 1501
+		uiDraw, -- 1501
+		uiInkDraw, -- 1501
+		uiGlow, -- 1501
+		art, -- 1501
+		texts, -- 1501
+		p, -- 1501
+		w, -- 1501
+		h, -- 1501
+		true, -- 1501
+		inputMode, -- 1501
+		gamepadLayout, -- 1501
+		safe, -- 1501
+		false, -- 1501
+		guide, -- 1501
+		true -- 1501
+	) -- 1501
+end -- 1487
+function NarrativeRenderer.prototype.drawGuidanceStrip(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide, ignoreLetterbox, bandCyOverride, cardMaxWOverride) -- 1511
+	if hasRouteTrackTop == nil then -- 1511
+		hasRouteTrackTop = false -- 1524
+	end -- 1524
+	if ignoreLetterbox == nil then -- 1524
+		ignoreLetterbox = false -- 1526
+	end -- 1526
+	if not ignoreLetterbox and self.letterbox > 0.45 then -- 1526
+		return -- 1531
+	end -- 1531
+	if p.craftBench.active or p.reloadOpen and p.room.key ~= "tutorial" then -- 1531
+		return -- 1534
+	end -- 1534
+	local rawGuide = self:resolveGuideWithFlash(p, assistHintsEnabled, precomputedGuide) -- 1536
+	local guide = p.room.key == "tower" and p.phase == "tower-desk" and self.towerDeskTalkFinished and __TS__ObjectAssign({}, rawGuide, {urgent = true}) or rawGuide -- 1537
+	if guide.headline == "" then -- 1537
+		return -- 1541
 	end -- 1541
-	self.lastActorRole = guide.actorRole -- 1543
-	local changePop = self.guideChangeT > 0 and math.sin(self.guideChangeT / 0.45 * math.pi) or 0 -- 1545
-	local cy = h - topOffset - safe.top - changePop * 3.5 -- 1546
-	local isChild = guide.actorRole == "xiaoman" -- 1548
-	local roleLabel = isChild and "满 · 小满" or "戍 · 周戍" -- 1549
-	local roleAccent = isChild and PALETTE.amber or PALETTE.cyan -- 1550
-	local cardAccent = guide.urgent and PALETTE.rouge or roleAccent -- 1551
-	local roleW = 84 -- 1552
-	local cueW = guide.cue ~= "" and 30 or 0 -- 1553
-	local hasSteps = guide.stepProgress ~= nil and guide.stepProgress.total > 1 -- 1554
-	local stepCount = hasSteps and math.min(6, guide.stepProgress.total) or 0 -- 1555
-	local stepW = hasSteps and stepCount * 12 + 38 or 0 -- 1556
-	local maxCardW = math.max(360, w - 410 - safe.left - safe.right) -- 1558
-	local segs = self:splitInlineKeySegments(text) -- 1559
-	local bucket = "sm" -- 1560
-	local fontSize = 18 -- 1561
-	local textW = self:measureInlineSegments(segs, fontSize) -- 1562
-	local chromeW = 16 + roleW + 10 + cueW + (hasSteps and stepW + 14 or 0) + 18 -- 1563
-	if chromeW + textW > maxCardW then -- 1563
-		bucket = "xs" -- 1565
-		fontSize = 15 -- 1566
-		textW = self:measureInlineSegments(segs, fontSize) -- 1567
-	end -- 1567
-	local cardW = math.min( -- 1569
-		maxCardW, -- 1569
-		math.max(310, chromeW + textW) -- 1569
-	) -- 1569
-	local cardH = 40 -- 1570
-	local leftX = cx - cardW * 0.5 -- 1571
-	local botY = cy - cardH * 0.5 -- 1572
-	local fillCol = guide.urgent and Color( -- 1575
-		36, -- 1576
-		16, -- 1576
-		20, -- 1576
-		math.floor(234 * alpha + 0.5) -- 1576
-	) or Color( -- 1576
-		12, -- 1577
-		16, -- 1577
-		24, -- 1577
-		math.floor(226 * alpha + 0.5) -- 1577
-	) -- 1577
-	local borderCol = toColor(cardAccent, (guide.urgent and 215 or 155) * alpha) -- 1578
-	uiDraw:drawRect( -- 1579
-		Rect(leftX, botY, cardW, cardH), -- 1579
-		fillCol, -- 1579
-		1, -- 1579
-		borderCol -- 1579
-	) -- 1579
-	uiInkDraw:drawSegment( -- 1580
-		Vec2(leftX + 6, botY + cardH - 1), -- 1580
-		Vec2(leftX + cardW - 6, botY + cardH - 1), -- 1580
-		0.9, -- 1580
-		toColor(PALETTE.moonPale, 70 * alpha) -- 1580
-	) -- 1580
-	uiDraw:drawRect( -- 1583
-		Rect(leftX, botY, 3.5, cardH), -- 1583
-		toColor(cardAccent, 242 * alpha) -- 1583
-	) -- 1583
-	if changePop > 0.02 then -- 1583
-		fillRadialGlow( -- 1585
-			uiGlow, -- 1585
-			leftX + 24, -- 1585
-			cy, -- 1585
-			56, -- 1585
-			24, -- 1585
-			toColor(cardAccent, 115 * changePop * alpha), -- 1585
-			Color(cardAccent.r, cardAccent.g, cardAccent.b, 0), -- 1585
-			12 -- 1585
-		) -- 1585
+	local text = assistHintsEnabled and getActiveTarget():adaptHintSentence(guide.headline, inputMode, gamepadLayout) or guide.headline -- 1543
+	local hasGateTopHud = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-idle" or p.phase == "gate-hold" or p.phase == "gate-wait" or p.phase == "gate-hand") -- 1547
+	local hasTalentTopHud = #p:getStoryTalentOffers() > 0 and not p.craftBench.active and not p.reloadOpen -- 1549
+	if hasTalentTopHud and not guide.urgent then -- 1549
+		return -- 1551
+	end -- 1551
+	local cx = w * 0.5 -- 1554
+	local topOffset = hasGateTopHud and 114 or (hasRouteTrackTop and 74 or 46) -- 1555
+	local alpha = self.bannerT > 1.8 and not guide.urgent and 0.58 or 0.96 -- 1556
+	if not assistHintsEnabled then -- 1556
+		local cy = h - topOffset - safe.top -- 1560
+		local hasCue = guide.cue ~= "" -- 1561
+		local textW = visualTextWidth(text, 15) -- 1562
+		local contentW = textW + (hasCue and 36 or 0) -- 1563
+		local stripW = math.min( -- 1564
+			w - 360 - safe.left - safe.right, -- 1564
+			math.max(240, contentW + 76) -- 1564
+		) -- 1564
+		drawSilkVeil( -- 1565
+			uiDraw, -- 1565
+			art, -- 1565
+			"guide_top_veil", -- 1565
+			cx, -- 1565
+			cy, -- 1565
+			stripW, -- 1565
+			30, -- 1565
+			guide.urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 1565
+			0.68 * alpha, -- 1565
+			-1 -- 1565
+		) -- 1565
+		drawHairline( -- 1566
+			uiInkDraw, -- 1566
+			art, -- 1566
+			"guide_top_line", -- 1566
+			cx, -- 1566
+			cy + 13, -- 1566
+			stripW * 0.56, -- 1566
+			guide.urgent and PALETTE.rouge or PALETTE.silkDim, -- 1566
+			(guide.urgent and 0.64 or 0.34) * alpha, -- 1566
+			false, -- 1566
+			2 -- 1566
+		) -- 1566
+		if hasCue then -- 1566
+			local startX = cx - contentW * 0.5 -- 1568
+			local cueCol = guide.urgent and PALETTE.rouge or (p.childMode and PALETTE.amber or PALETTE.cyan) -- 1569
+			drawBlossomDot( -- 1570
+				uiInkDraw, -- 1570
+				art, -- 1570
+				"guide_cue_dot", -- 1570
+				startX + 4, -- 1570
+				cy, -- 1570
+				8, -- 1570
+				cueCol, -- 1570
+				0.88 * alpha, -- 1570
+				4 -- 1570
+			) -- 1570
+			texts:put( -- 1571
+				"xs", -- 1571
+				guide.cue, -- 1571
+				startX + 18, -- 1571
+				cy, -- 1571
+				toColor(guide.urgent and PALETTE.crimsonCore or cueCol), -- 1571
+				0.5, -- 1571
+				0.5, -- 1571
+				"Center", -- 1571
+				0, -- 1571
+				0.94 * alpha, -- 1571
+				0.08 -- 1571
+			) -- 1571
+			uiInkDraw:drawSegment( -- 1572
+				Vec2(startX + 29, cy - 6), -- 1572
+				Vec2(startX + 29, cy + 6), -- 1572
+				0.65, -- 1572
+				toColor(PALETTE.silkDim, 95 * alpha) -- 1572
+			) -- 1572
+			texts:put( -- 1573
+				"xs", -- 1573
+				text, -- 1573
+				startX + 36, -- 1573
+				cy, -- 1573
+				toColor(guide.urgent and PALETTE.crimsonCore or PALETTE.textMid), -- 1573
+				0, -- 1573
+				0.5, -- 1573
+				"Left", -- 1573
+				0.6, -- 1573
+				0.94 * alpha, -- 1573
+				0.08 -- 1573
+			) -- 1573
+		else -- 1573
+			texts:put( -- 1575
+				"xs", -- 1575
+				text, -- 1575
+				cx, -- 1575
+				cy, -- 1575
+				toColor(guide.urgent and PALETTE.crimsonCore or PALETTE.textMid), -- 1575
+				0.5, -- 1575
+				0.5, -- 1575
+				"Center", -- 1575
+				0.6, -- 1575
+				0.92 * alpha, -- 1575
+				0.08 -- 1575
+			) -- 1575
+		end -- 1575
+		return -- 1577
+	end -- 1577
+	if text ~= self.lastGuideText then -- 1577
+		if self.lastGuideText ~= "" then -- 1577
+			self.guideChangeT = 0.45 -- 1583
+		end -- 1583
+		self.lastGuideText = text -- 1585
 	end -- 1585
-	local cursorX = leftX + 12 -- 1589
-	local switchPulse = self.roleSwitchT > 0 and 0.5 + 0.5 * math.sin(self.time * 10.5) or 0 -- 1590
-	local roleBoxH = 24 -- 1591
-	local roleBoxY = cy - roleBoxH * 0.5 -- 1592
-	local roleBg = self.roleSwitchT > 0 and toColor(roleAccent, (92 + 68 * switchPulse) * alpha) or Color( -- 1593
-		20, -- 1595
-		26, -- 1595
-		36, -- 1595
-		math.floor(218 * alpha + 0.5) -- 1595
-	) -- 1595
-	uiDraw:drawRect( -- 1596
-		Rect(cursorX, roleBoxY, roleW, roleBoxH), -- 1596
-		roleBg, -- 1596
-		self.roleSwitchT > 0 and 1.5 or 0.9, -- 1596
-		toColor(roleAccent, (self.roleSwitchT > 0 and 250 or 195) * alpha) -- 1596
-	) -- 1596
-	if self.roleSwitchT > 0 then -- 1596
-		fillRadialGlow( -- 1598
-			uiGlow, -- 1598
-			cursorX + roleW * 0.5, -- 1598
-			cy, -- 1598
-			52, -- 1598
-			22, -- 1598
-			toColor(roleAccent, 95 * switchPulse * alpha), -- 1598
-			Color(roleAccent.r, roleAccent.g, roleAccent.b, 0), -- 1598
-			12 -- 1598
-		) -- 1598
-	end -- 1598
-	texts:put( -- 1600
-		"xs", -- 1600
-		roleLabel, -- 1600
-		cursorX + roleW * 0.5, -- 1600
-		cy, -- 1600
-		toColor(isChild and PALETTE.amberCore or PALETTE.cyanCore), -- 1600
-		0.5, -- 1600
-		0.5, -- 1600
-		"Center", -- 1600
-		0.6, -- 1600
-		0.98 * alpha, -- 1600
-		0.08 -- 1600
-	) -- 1600
-	cursorX = cursorX + (roleW + 10) -- 1601
-	if guide.cue ~= "" then -- 1601
-		drawDiamond( -- 1605
-			uiInkDraw, -- 1605
-			cursorX + 9, -- 1605
-			cy, -- 1605
-			9.5, -- 1605
-			9.5, -- 1605
-			Color( -- 1605
-				16, -- 1605
-				20, -- 1605
-				30, -- 1605
-				math.floor(215 * alpha + 0.5) -- 1605
-			), -- 1605
-			1, -- 1605
-			toColor(cardAccent, 210 * alpha) -- 1605
-		) -- 1605
-		texts:put( -- 1606
-			"xs", -- 1606
-			guide.cue, -- 1606
-			cursorX + 9, -- 1606
-			cy, -- 1606
-			toColor(guide.urgent and PALETTE.crimsonCore or cardAccent), -- 1606
-			0.5, -- 1606
-			0.5, -- 1606
-			"Center", -- 1606
-			0, -- 1606
-			0.98 * alpha, -- 1606
-			0.08 -- 1606
-		) -- 1606
-		cursorX = cursorX + cueW -- 1607
-	end -- 1607
-	local textCol = guide.urgent and PALETTE.crimsonCore or PALETTE.textBright -- 1611
-	self:drawInlineSegments( -- 1612
-		uiInkDraw, -- 1612
-		texts, -- 1612
-		segs, -- 1612
-		cursorX, -- 1612
-		cy, -- 1612
-		bucket, -- 1612
-		fontSize, -- 1612
-		cardAccent, -- 1612
-		textCol, -- 1612
-		alpha, -- 1612
-		guide.urgent -- 1612
-	) -- 1612
-	if hasSteps and guide.stepProgress ~= nil then -- 1612
-		local sp = guide.stepProgress -- 1616
-		local rightEnd = leftX + cardW - 12 -- 1617
-		local stepStr = (tostring(sp.current) .. "/") .. tostring(sp.total) -- 1618
-		texts:put( -- 1619
-			"xs", -- 1619
-			stepStr, -- 1619
-			rightEnd, -- 1619
-			cy, -- 1619
-			toColor(cardAccent), -- 1619
-			1, -- 1619
-			0.5, -- 1619
-			"Right", -- 1619
-			0.4, -- 1619
-			0.92 * alpha, -- 1619
-			0.08 -- 1619
-		) -- 1619
-		local dotsRight = rightEnd - 28 -- 1620
-		local k = 0 -- 1621
-		do -- 1621
-			k = 0 -- 1622
-			while k < stepCount do -- 1622
-				local dx = dotsRight - (stepCount - 1 - k) * 12 -- 1623
-				local filled = k < sp.current -- 1624
-				local current = k == sp.current - 1 -- 1625
-				if filled then -- 1625
-					drawDiamond( -- 1627
-						uiInkDraw, -- 1627
-						dx, -- 1627
-						cy, -- 1627
-						current and 4.2 or 3.4, -- 1627
-						current and 4.2 or 3.4, -- 1627
-						toColor(cardAccent, 240 * alpha) -- 1627
-					) -- 1627
-				else -- 1627
-					drawDiamond( -- 1629
-						uiInkDraw, -- 1629
-						dx, -- 1629
-						cy, -- 1629
-						3.2, -- 1629
-						3.2, -- 1629
-						Color(0, 0, 0, 0), -- 1629
-						0.9, -- 1629
-						toColor(PALETTE.silkDim, 145 * alpha) -- 1629
-					) -- 1629
-				end -- 1629
-				k = k + 1 -- 1622
-			end -- 1622
-		end -- 1622
-	end -- 1622
-end -- 1466
-function NarrativeRenderer.prototype.resolveSpeakerAnchor(self, p, sp) -- 1636
-	if sp == "zhoushu" then -- 1636
-		if not p.childMode then -- 1636
-			return {x = p.player.x, y = p.player.y + p.player.h + 24, depth = p.player.depth} -- 1639
-		end -- 1639
-		if p.partner.alive then -- 1639
-			return {x = p.partner.x, y = p.partner.y + p.partner.h + 24, depth = p.partner.depth} -- 1642
-		end -- 1642
-		return nil -- 1644
-	end -- 1644
-	if sp == "xiaoman" then -- 1644
-		if p.childMode then -- 1644
-			return {x = p.player.x, y = p.player.y + p.player.h + 22, depth = p.player.depth} -- 1648
-		end -- 1648
-		if p.carryOn then -- 1648
-			return {x = p.player.x - p.player.facing * 10, y = p.player.y + p.player.h + 30, depth = p.player.depth} -- 1651
-		end -- 1651
-		if p.partner.alive then -- 1651
-			return {x = p.partner.x, y = p.partner.y + p.partner.h + 22, depth = p.partner.depth} -- 1658
-		end -- 1658
-		return {x = p.player.x, y = p.player.y + p.player.h + 24, depth = p.player.depth} -- 1660
-	end -- 1660
-	if sp == "raider" then -- 1660
-		local best -- 1663
-		local bestDist = 1000000000 -- 1664
-		local i = 0 -- 1665
-		do -- 1665
-			i = 0 -- 1666
-			while i < #p.enemies do -- 1666
-				local e = p.enemies[i + 1] -- 1667
-				if e.alive then -- 1667
-					local d = math.abs(e.x - p.player.x) -- 1669
-					if d < bestDist then -- 1669
-						bestDist = d -- 1671
-						best = {x = e.x, y = e.y + e.h + 22, depth = e.depth or 0} -- 1672
-					end -- 1672
-				end -- 1672
-				i = i + 1 -- 1666
-			end -- 1666
-		end -- 1666
-		return best -- 1676
-	end -- 1676
-	if sp == "scavenger" then -- 1676
-		local sx = p.scavX > 0 and p.scavX or p.ox + 520 -- 1679
-		return {x = sx, y = 84, depth = 0} -- 1680
-	end -- 1680
-	if sp == "guard" and p.room.key == "tower" then -- 1680
-		local gx = p.phase == "tower-enter" and p.ox + 490 or p.ox + 605 -- 1683
-		return {x = gx, y = 112, depth = 0} -- 1684
-	end -- 1684
-	return nil -- 1686
-end -- 1636
-function NarrativeRenderer.prototype.drawBarkBubble(self, uiDraw, uiInkDraw, uiGlow, art, texts, line, anchor, cam, uiScale, w, h, safe, worldPromptActive) -- 1694
-	local sp = speakerIdOf(line) -- 1709
-	local urgent = line.urgent == true -- 1710
-	local accent = ____exports.speakerAccentOf(sp, urgent) -- 1711
-	local enterK = math.max( -- 1712
-		0, -- 1712
-		math.min(1, self.activeLineElapsed / 0.14) -- 1712
-	) -- 1712
-	local ease = 1 - (1 - enterK) * (1 - enterK) -- 1713
-	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 1714
-	local alpha = (0.28 + 0.72 * ease) * fadeOut -- 1715
-	local pt = cam:worldToScreen(anchor.x, anchor.y, anchor.depth) -- 1717
-	local scale = math.max(0.25, uiScale) -- 1718
-	local rawX = pt.x / scale -- 1719
-	local rawY = pt.y / scale + (worldPromptActive and 42 or 0) + (1 - ease) * -6 -- 1720
-	local nameLabel = line.who ~= "" and line.who or ____exports.speakerSealOf(sp) -- 1722
-	local nameW = visualTextWidth(nameLabel, 15) -- 1723
-	local maxBubW = math.min(w - 64 - safe.left - safe.right, 520) -- 1724
-	local bodySmW = visualTextWidth(line.text, 18) -- 1725
-	local useXs = nameW + bodySmW + 46 > maxBubW -- 1726
-	local bodyW = useXs and visualTextWidth(line.text, 15) or bodySmW -- 1727
-	local bubW = math.min( -- 1728
-		maxBubW, -- 1728
-		math.max(180, nameW + bodyW + 48) -- 1728
-	) -- 1728
-	local bubH = 42 -- 1729
-	local minX = bubW * 0.5 + 22 + safe.left -- 1731
-	local maxX = w - bubW * 0.5 - 22 - safe.right -- 1732
-	local bx = math.max( -- 1733
-		minX, -- 1733
-		math.min(maxX, rawX) -- 1733
-	) -- 1733
-	local minY = 98 + safe.bottom -- 1734
-	local maxY = h - 118 - safe.top -- 1735
-	local by = math.max( -- 1736
-		minY, -- 1736
-		math.min(maxY, rawY + bubH * 0.5 + 12) -- 1736
-	) -- 1736
-	self.lastRenderMode = "bark" -- 1738
-	self.lastBubbleX = bx -- 1739
-	self.lastBubbleY = by -- 1740
-	local leftX = bx - bubW * 0.5 -- 1742
-	local botY = by - bubH * 0.5 -- 1743
-	local topY = by + bubH * 0.5 -- 1744
-	fillRadialGlow( -- 1747
-		uiGlow, -- 1748
-		bx, -- 1749
-		by, -- 1750
-		bubW * 0.52, -- 1751
-		bubH * 0.95, -- 1752
-		toColor( -- 1753
-			accent, -- 1753
-			math.floor(32 * alpha + 0.5) -- 1753
-		), -- 1753
-		toColor(accent, 0), -- 1754
-		10 -- 1755
-	) -- 1755
-	uiDraw:drawRect( -- 1757
-		Rect(leftX, botY, bubW, bubH), -- 1758
-		Color( -- 1759
-			10, -- 1759
-			14, -- 1759
-			22, -- 1759
-			math.floor(234 * alpha + 0.5) -- 1759
-		), -- 1759
-		1.15, -- 1760
-		toColor( -- 1761
-			accent, -- 1761
-			math.floor((urgent and 220 or 175) * alpha + 0.5) -- 1761
-		) -- 1761
-	) -- 1761
-	drawHairline( -- 1763
-		uiInkDraw, -- 1763
-		art, -- 1763
-		"bark_top_line", -- 1763
-		bx, -- 1763
-		topY, -- 1763
-		bubW * 0.72, -- 1763
-		accent, -- 1763
-		0.72 * alpha, -- 1763
-		false, -- 1763
-		3 -- 1763
-	) -- 1763
-	local tipX = math.max( -- 1766
-		leftX + 18, -- 1766
-		math.min(leftX + bubW - 18, rawX) -- 1766
-	) -- 1766
-	uiDraw:drawPolygon( -- 1767
-		{ -- 1768
-			Vec2(tipX - 7, botY + 0.5), -- 1768
-			Vec2(tipX + 7, botY + 0.5), -- 1768
-			Vec2(tipX, botY - 8) -- 1768
-		}, -- 1768
-		Color( -- 1769
-			10, -- 1769
-			14, -- 1769
-			22, -- 1769
-			math.floor(234 * alpha + 0.5) -- 1769
-		), -- 1769
-		0.9, -- 1770
-		toColor( -- 1771
-			accent, -- 1771
-			math.floor(175 * alpha + 0.5) -- 1771
-		) -- 1771
-	) -- 1771
-	local padX = 14 -- 1775
-	local nameX = leftX + padX -- 1776
-	local divX = nameX + nameW + 9 -- 1777
-	local textX = divX + 10 -- 1778
-	texts:put( -- 1779
-		"xs", -- 1779
-		nameLabel, -- 1779
-		nameX, -- 1779
-		by, -- 1779
-		toColor(urgent and PALETTE.crimsonCore or accent), -- 1779
-		0, -- 1779
-		0.5, -- 1779
-		"Left", -- 1779
-		0.8, -- 1779
-		0.96 * alpha, -- 1779
-		0.08 -- 1779
-	) -- 1779
-	uiInkDraw:drawSegment( -- 1780
-		Vec2(divX, by - 9), -- 1780
-		Vec2(divX, by + 9), -- 1780
-		0.8, -- 1780
-		toColor( -- 1780
-			accent, -- 1780
-			math.floor(115 * alpha + 0.5) -- 1780
-		) -- 1780
-	) -- 1780
-	texts:put( -- 1781
-		useXs and "xs" or "sm", -- 1782
-		line.text, -- 1783
-		textX, -- 1784
-		by, -- 1785
-		toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 1786
-		0, -- 1787
-		0.5, -- 1788
-		"Left", -- 1789
-		useXs and 0.5 or 0.7, -- 1790
-		0.99 * alpha, -- 1791
-		0.08 -- 1792
-	) -- 1792
-end -- 1694
-function NarrativeRenderer.prototype.drawNeedleNotePeek(self, uiDraw, uiInkDraw, art, texts, w, h, safe) -- 1799
-	local fadeIn = math.min(1, (2.8 - self.notePeekT) / 0.28) -- 1808
-	local fadeOut = math.min(1, self.notePeekT / 0.55) -- 1809
-	local alpha = math.max( -- 1810
-		0, -- 1810
-		math.min(1, fadeIn * fadeOut) -- 1810
+	if self.lastActorRole ~= "" and self.lastActorRole ~= guide.actorRole then -- 1585
+		self.roleSwitchT = 1.4 -- 1588
+	end -- 1588
+	self.lastActorRole = guide.actorRole -- 1590
+	local changePop = self.guideChangeT > 0 and math.sin(self.guideChangeT / 0.45 * math.pi) or 0 -- 1592
+	local cy = bandCyOverride ~= nil and bandCyOverride - changePop * 3.5 or h - topOffset - safe.top - changePop * 3.5 -- 1593
+	local isChild = guide.actorRole == "xiaoman" -- 1597
+	local roleLabel = isChild and "满 · 小满" or "戍 · 周戍" -- 1598
+	local roleAccent = isChild and PALETTE.amber or PALETTE.cyan -- 1599
+	local cardAccent = guide.urgent and PALETTE.rouge or roleAccent -- 1600
+	local roleW = 84 -- 1601
+	local cueW = guide.cue ~= "" and 30 or 0 -- 1602
+	local hasSteps = guide.stepProgress ~= nil and guide.stepProgress.total > 1 -- 1603
+	local stepCount = hasSteps and math.min(6, guide.stepProgress.total) or 0 -- 1604
+	local stepW = hasSteps and stepCount * 12 + 38 or 0 -- 1605
+	local maxCardW = cardMaxWOverride ~= nil and math.max(320, cardMaxWOverride) or math.max(360, w - 410 - safe.left - safe.right) -- 1607
+	local segs = self:splitInlineKeySegments(text) -- 1610
+	local bucket = "sm" -- 1611
+	local fontSize = 18 -- 1612
+	local textW = self:measureInlineSegments(segs, fontSize) -- 1613
+	local chromeW = 16 + roleW + 10 + cueW + (hasSteps and stepW + 14 or 0) + 18 -- 1614
+	if chromeW + textW > maxCardW then -- 1614
+		bucket = "xs" -- 1616
+		fontSize = 15 -- 1617
+		textW = self:measureInlineSegments(segs, fontSize) -- 1618
+	end -- 1618
+	local cardW = math.min( -- 1620
+		maxCardW, -- 1620
+		math.max(310, chromeW + textW) -- 1620
+	) -- 1620
+	local cardH = 40 -- 1621
+	local badgeReserve = 300 + math.max(0, safe.right) -- 1623
+	local edgeMargin = 24 + math.max(0, safe.left) -- 1624
+	local leftBound = math.max(edgeMargin, w - badgeReserve - cardW) -- 1625
+	local leftX = math.max( -- 1626
+		edgeMargin, -- 1626
+		math.min(cx - cardW * 0.5, leftBound) -- 1626
+	) -- 1626
+	local botY = cy - cardH * 0.5 -- 1627
+	local fillCol = guide.urgent and Color( -- 1630
+		36, -- 1631
+		16, -- 1631
+		20, -- 1631
+		math.floor(234 * alpha + 0.5) -- 1631
+	) or Color( -- 1631
+		12, -- 1632
+		16, -- 1632
+		24, -- 1632
+		math.floor(226 * alpha + 0.5) -- 1632
+	) -- 1632
+	local borderCol = toColor(cardAccent, (guide.urgent and 215 or 155) * alpha) -- 1633
+	uiDraw:drawRect( -- 1634
+		Rect(leftX, botY, cardW, cardH), -- 1634
+		fillCol, -- 1634
+		1, -- 1634
+		borderCol -- 1634
+	) -- 1634
+	uiInkDraw:drawSegment( -- 1635
+		Vec2(leftX + 6, botY + cardH - 1), -- 1635
+		Vec2(leftX + cardW - 6, botY + cardH - 1), -- 1635
+		0.9, -- 1635
+		toColor(PALETTE.moonPale, 70 * alpha) -- 1635
+	) -- 1635
+	uiDraw:drawRect( -- 1638
+		Rect(leftX, botY, 3.5, cardH), -- 1638
+		toColor(cardAccent, 242 * alpha) -- 1638
+	) -- 1638
+	if changePop > 0.02 then -- 1638
+		fillRadialGlow( -- 1640
+			uiGlow, -- 1640
+			leftX + 24, -- 1640
+			cy, -- 1640
+			56, -- 1640
+			24, -- 1640
+			toColor(cardAccent, 115 * changePop * alpha), -- 1640
+			Color(cardAccent.r, cardAccent.g, cardAccent.b, 0), -- 1640
+			12 -- 1640
+		) -- 1640
+	end -- 1640
+	local cursorX = leftX + 12 -- 1644
+	local switchPulse = self.roleSwitchT > 0 and 0.5 + 0.5 * math.sin(self.time * 10.5) or 0 -- 1645
+	local roleBoxH = 24 -- 1646
+	local roleBoxY = cy - roleBoxH * 0.5 -- 1647
+	local roleBg = self.roleSwitchT > 0 and toColor(roleAccent, (92 + 68 * switchPulse) * alpha) or Color( -- 1648
+		20, -- 1650
+		26, -- 1650
+		36, -- 1650
+		math.floor(218 * alpha + 0.5) -- 1650
+	) -- 1650
+	uiDraw:drawRect( -- 1651
+		Rect(cursorX, roleBoxY, roleW, roleBoxH), -- 1651
+		roleBg, -- 1651
+		self.roleSwitchT > 0 and 1.5 or 0.9, -- 1651
+		toColor(roleAccent, (self.roleSwitchT > 0 and 250 or 195) * alpha) -- 1651
+	) -- 1651
+	if self.roleSwitchT > 0 then -- 1651
+		fillRadialGlow( -- 1653
+			uiGlow, -- 1653
+			cursorX + roleW * 0.5, -- 1653
+			cy, -- 1653
+			52, -- 1653
+			22, -- 1653
+			toColor(roleAccent, 95 * switchPulse * alpha), -- 1653
+			Color(roleAccent.r, roleAccent.g, roleAccent.b, 0), -- 1653
+			12 -- 1653
+		) -- 1653
+	end -- 1653
+	texts:put( -- 1655
+		"xs", -- 1655
+		roleLabel, -- 1655
+		cursorX + roleW * 0.5, -- 1655
+		cy, -- 1655
+		toColor(isChild and PALETTE.amberCore or PALETTE.cyanCore), -- 1655
+		0.5, -- 1655
+		0.5, -- 1655
+		"Center", -- 1655
+		0.6, -- 1655
+		0.98 * alpha, -- 1655
+		0.08 -- 1655
+	) -- 1655
+	cursorX = cursorX + (roleW + 10) -- 1656
+	if guide.cue ~= "" then -- 1656
+		drawDiamond( -- 1660
+			uiInkDraw, -- 1660
+			cursorX + 9, -- 1660
+			cy, -- 1660
+			9.5, -- 1660
+			9.5, -- 1660
+			Color( -- 1660
+				16, -- 1660
+				20, -- 1660
+				30, -- 1660
+				math.floor(215 * alpha + 0.5) -- 1660
+			), -- 1660
+			1, -- 1660
+			toColor(cardAccent, 210 * alpha) -- 1660
+		) -- 1660
+		texts:put( -- 1661
+			"xs", -- 1661
+			guide.cue, -- 1661
+			cursorX + 9, -- 1661
+			cy, -- 1661
+			toColor(guide.urgent and PALETTE.crimsonCore or cardAccent), -- 1661
+			0.5, -- 1661
+			0.5, -- 1661
+			"Center", -- 1661
+			0, -- 1661
+			0.98 * alpha, -- 1661
+			0.08 -- 1661
+		) -- 1661
+		cursorX = cursorX + cueW -- 1662
+	end -- 1662
+	local textCol = guide.urgent and PALETTE.crimsonCore or PALETTE.textBright -- 1666
+	self:drawInlineSegments( -- 1667
+		uiInkDraw, -- 1667
+		texts, -- 1667
+		segs, -- 1667
+		cursorX, -- 1667
+		cy, -- 1667
+		bucket, -- 1667
+		fontSize, -- 1667
+		cardAccent, -- 1667
+		textCol, -- 1667
+		alpha, -- 1667
+		guide.urgent -- 1667
+	) -- 1667
+	if hasSteps and guide.stepProgress ~= nil then -- 1667
+		local sp = guide.stepProgress -- 1671
+		local rightEnd = leftX + cardW - 12 -- 1672
+		local stepStr = (tostring(sp.current) .. "/") .. tostring(sp.total) -- 1673
+		texts:put( -- 1674
+			"xs", -- 1674
+			stepStr, -- 1674
+			rightEnd, -- 1674
+			cy, -- 1674
+			toColor(cardAccent), -- 1674
+			1, -- 1674
+			0.5, -- 1674
+			"Right", -- 1674
+			0.4, -- 1674
+			0.92 * alpha, -- 1674
+			0.08 -- 1674
+		) -- 1674
+		local dotsRight = rightEnd - 28 -- 1675
+		local k = 0 -- 1676
+		do -- 1676
+			k = 0 -- 1677
+			while k < stepCount do -- 1677
+				local dx = dotsRight - (stepCount - 1 - k) * 12 -- 1678
+				local filled = k < sp.current -- 1679
+				local current = k == sp.current - 1 -- 1680
+				if filled then -- 1680
+					drawDiamond( -- 1682
+						uiInkDraw, -- 1682
+						dx, -- 1682
+						cy, -- 1682
+						current and 4.2 or 3.4, -- 1682
+						current and 4.2 or 3.4, -- 1682
+						toColor(cardAccent, 240 * alpha) -- 1682
+					) -- 1682
+				else -- 1682
+					drawDiamond( -- 1684
+						uiInkDraw, -- 1684
+						dx, -- 1684
+						cy, -- 1684
+						3.2, -- 1684
+						3.2, -- 1684
+						Color(0, 0, 0, 0), -- 1684
+						0.9, -- 1684
+						toColor(PALETTE.silkDim, 145 * alpha) -- 1684
+					) -- 1684
+				end -- 1684
+				k = k + 1 -- 1677
+			end -- 1677
+		end -- 1677
+	end -- 1677
+end -- 1511
+function NarrativeRenderer.prototype.resolveSpeakerAnchor(self, p, sp) -- 1691
+	if sp == "zhoushu" then -- 1691
+		if not p.childMode then -- 1691
+			return {x = p.player.x, y = p.player.y + p.player.h + 24, depth = p.player.depth} -- 1694
+		end -- 1694
+		if p.partner.alive then -- 1694
+			return {x = p.partner.x, y = p.partner.y + p.partner.h + 24, depth = p.partner.depth} -- 1697
+		end -- 1697
+		return nil -- 1699
+	end -- 1699
+	if sp == "xiaoman" then -- 1699
+		if p.childMode then -- 1699
+			return {x = p.player.x, y = p.player.y + p.player.h + 22, depth = p.player.depth} -- 1703
+		end -- 1703
+		if p.carryOn then -- 1703
+			return {x = p.player.x - p.player.facing * 10, y = p.player.y + p.player.h + 30, depth = p.player.depth} -- 1706
+		end -- 1706
+		if p.partner.alive then -- 1706
+			return {x = p.partner.x, y = p.partner.y + p.partner.h + 22, depth = p.partner.depth} -- 1713
+		end -- 1713
+		return {x = p.player.x, y = p.player.y + p.player.h + 24, depth = p.player.depth} -- 1715
+	end -- 1715
+	if sp == "raider" then -- 1715
+		local best -- 1718
+		local bestDist = 1000000000 -- 1719
+		local i = 0 -- 1720
+		do -- 1720
+			i = 0 -- 1721
+			while i < #p.enemies do -- 1721
+				local e = p.enemies[i + 1] -- 1722
+				if e.alive then -- 1722
+					local d = math.abs(e.x - p.player.x) -- 1724
+					if d < bestDist then -- 1724
+						bestDist = d -- 1726
+						best = {x = e.x, y = e.y + e.h + 22, depth = e.depth or 0} -- 1727
+					end -- 1727
+				end -- 1727
+				i = i + 1 -- 1721
+			end -- 1721
+		end -- 1721
+		return best -- 1731
+	end -- 1731
+	if sp == "scavenger" then -- 1731
+		local sx = p.scavX > 0 and p.scavX or p.ox + 520 -- 1734
+		return {x = sx, y = 84, depth = 0} -- 1735
+	end -- 1735
+	if sp == "guard" and p.room.key == "tower" then -- 1735
+		local gx = p.phase == "tower-enter" and p.ox + 490 or p.ox + 605 -- 1738
+		return {x = gx, y = 112, depth = 0} -- 1739
+	end -- 1739
+	return nil -- 1741
+end -- 1691
+function NarrativeRenderer.prototype.drawBarkBubble(self, uiDraw, uiInkDraw, uiGlow, art, texts, line, anchor, cam, uiScale, w, h, safe, worldPromptActive) -- 1749
+	local sp = speakerIdOf(line) -- 1764
+	local urgent = line.urgent == true -- 1765
+	local accent = ____exports.speakerAccentOf(sp, urgent) -- 1766
+	local enterK = math.max( -- 1767
+		0, -- 1767
+		math.min(1, self.activeLineElapsed / 0.14) -- 1767
+	) -- 1767
+	local ease = 1 - (1 - enterK) * (1 - enterK) -- 1768
+	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 1769
+	local alpha = (0.28 + 0.72 * ease) * fadeOut -- 1770
+	local pt = cam:worldToScreen(anchor.x, anchor.y, anchor.depth) -- 1772
+	local scale = math.max(0.25, uiScale) -- 1773
+	local rawX = pt.x / scale -- 1774
+	local rawY = pt.y / scale + (worldPromptActive and 42 or 0) + (1 - ease) * -6 -- 1775
+	local nameLabel = line.who ~= "" and line.who or ____exports.speakerSealOf(sp) -- 1777
+	local nameW = visualTextWidth(nameLabel, 15) -- 1778
+	local maxBubW = math.min(w - 64 - safe.left - safe.right, 520) -- 1779
+	local bodySmW = visualTextWidth(line.text, 18) -- 1780
+	local useXs = nameW + bodySmW + 46 > maxBubW -- 1781
+	local bodyW = useXs and visualTextWidth(line.text, 15) or bodySmW -- 1782
+	local bubW = math.min( -- 1783
+		maxBubW, -- 1783
+		math.max(180, nameW + bodyW + 48) -- 1783
+	) -- 1783
+	local bubH = 42 -- 1784
+	local minX = bubW * 0.5 + 22 + safe.left -- 1786
+	local maxX = w - bubW * 0.5 - 22 - safe.right -- 1787
+	local bx = math.max( -- 1788
+		minX, -- 1788
+		math.min(maxX, rawX) -- 1788
+	) -- 1788
+	local minY = 98 + safe.bottom -- 1789
+	local maxY = h - 118 - safe.top -- 1790
+	local by = math.max( -- 1791
+		minY, -- 1791
+		math.min(maxY, rawY + bubH * 0.5 + 12) -- 1791
+	) -- 1791
+	self.lastRenderMode = "bark" -- 1793
+	self.lastBubbleX = bx -- 1794
+	self.lastBubbleY = by -- 1795
+	local leftX = bx - bubW * 0.5 -- 1797
+	local botY = by - bubH * 0.5 -- 1798
+	local topY = by + bubH * 0.5 -- 1799
+	fillRadialGlow( -- 1802
+		uiGlow, -- 1803
+		bx, -- 1804
+		by, -- 1805
+		bubW * 0.52, -- 1806
+		bubH * 0.95, -- 1807
+		toColor( -- 1808
+			accent, -- 1808
+			math.floor(32 * alpha + 0.5) -- 1808
+		), -- 1808
+		toColor(accent, 0), -- 1809
+		10 -- 1810
 	) -- 1810
-	if alpha <= 0.02 then -- 1810
-		return -- 1812
-	end -- 1812
-	local cardW = 276 -- 1814
-	local cardH = 86 -- 1815
-	local cx = w - cardW * 0.5 - 28 - safe.right -- 1816
-	local cy = h - 134 - safe.top -- 1817
-	local lx = cx - cardW * 0.5 -- 1818
-	local by = cy - cardH * 0.5 -- 1819
-	if not art:tryPlace( -- 1819
-		"ink_song_paper", -- 1821
-		"note_peek_paper", -- 1821
-		cx, -- 1821
-		cy, -- 1821
-		cardW, -- 1821
-		cardH, -- 1821
-		{opacity = 0.94 * alpha, layer = 1} -- 1821
-	) then -- 1821
-		uiDraw:drawRect( -- 1822
-			Rect(lx, by, cardW, cardH), -- 1822
-			toColor( -- 1822
-				PALETTE.xuanPaper, -- 1822
-				math.floor(240 * alpha + 0.5) -- 1822
-			), -- 1822
-			1, -- 1822
-			toColor( -- 1822
-				PALETTE.rouge, -- 1822
-				math.floor(145 * alpha + 0.5) -- 1822
-			) -- 1822
-		) -- 1822
-	end -- 1822
-	uiInkDraw:drawRect( -- 1824
-		Rect(lx + 6, by + 6, cardW - 12, cardH - 12), -- 1824
-		Color(0, 0, 0, 0), -- 1824
-		0.8, -- 1824
-		toColor( -- 1824
-			PALETTE.rouge, -- 1824
-			math.floor(118 * alpha + 0.5) -- 1824
-		) -- 1824
-	) -- 1824
-	art:tryPlacePath( -- 1825
-		"assets/art/sprites_fe.clip|tower_pouch_note", -- 1825
-		"note_peek_pouch", -- 1825
-		lx + 34, -- 1825
-		cy, -- 1825
-		42, -- 1825
-		34, -- 1825
-		{ -- 1825
-			anchorX = 0.5, -- 1826
-			anchorY = 0.5, -- 1826
-			preserveAspect = true, -- 1826
-			smooth = false, -- 1826
-			opacity = 0.95 * alpha, -- 1826
-			layer = 3 -- 1826
-		} -- 1826
+	uiDraw:drawRect( -- 1812
+		Rect(leftX, botY, bubW, bubH), -- 1813
+		Color( -- 1814
+			10, -- 1814
+			14, -- 1814
+			22, -- 1814
+			math.floor(234 * alpha + 0.5) -- 1814
+		), -- 1814
+		1.15, -- 1815
+		toColor( -- 1816
+			accent, -- 1816
+			math.floor((urgent and 220 or 175) * alpha + 0.5) -- 1816
+		) -- 1816
+	) -- 1816
+	drawHairline( -- 1818
+		uiInkDraw, -- 1818
+		art, -- 1818
+		"bark_top_line", -- 1818
+		bx, -- 1818
+		topY, -- 1818
+		bubW * 0.72, -- 1818
+		accent, -- 1818
+		0.72 * alpha, -- 1818
+		false, -- 1818
+		3 -- 1818
+	) -- 1818
+	local tipX = math.max( -- 1821
+		leftX + 18, -- 1821
+		math.min(leftX + bubW - 18, rawX) -- 1821
+	) -- 1821
+	uiDraw:drawPolygon( -- 1822
+		{ -- 1823
+			Vec2(tipX - 7, botY + 0.5), -- 1823
+			Vec2(tipX + 7, botY + 0.5), -- 1823
+			Vec2(tipX, botY - 8) -- 1823
+		}, -- 1823
+		Color( -- 1824
+			10, -- 1824
+			14, -- 1824
+			22, -- 1824
+			math.floor(234 * alpha + 0.5) -- 1824
+		), -- 1824
+		0.9, -- 1825
+		toColor( -- 1826
+			accent, -- 1826
+			math.floor(175 * alpha + 0.5) -- 1826
+		) -- 1826
 	) -- 1826
-	local tx = lx + 64 -- 1828
-	texts:put( -- 1829
-		"xs", -- 1829
-		"红布袋 · 托孤手书", -- 1829
-		tx, -- 1829
-		cy + 22, -- 1829
-		toColor(PALETTE.rouge), -- 1829
-		0, -- 1829
-		0.5, -- 1829
-		"Left", -- 1829
-		1.2, -- 1829
-		0.9 * alpha, -- 1829
-		0 -- 1829
-	) -- 1829
-	texts:put( -- 1830
-		"sm", -- 1830
-		NEEDLE_NOTE_LINES[1], -- 1830
-		tx, -- 1830
-		cy - 2, -- 1830
-		toColor(PALETTE.xuanInk), -- 1830
-		0, -- 1830
-		0.5, -- 1830
-		"Left", -- 1830
-		0.6, -- 1830
-		0.96 * alpha, -- 1830
-		0 -- 1830
-	) -- 1830
-	texts:put( -- 1831
-		"xs", -- 1831
-		"—— " .. NEEDLE_NOTE_LINES[2], -- 1831
-		lx + cardW - 16, -- 1831
-		cy - 24, -- 1831
-		toColor(PALETTE.xuanInkSub), -- 1831
-		1, -- 1831
-		0.5, -- 1831
-		"Right", -- 1831
-		1, -- 1831
-		0.88 * alpha, -- 1831
-		0 -- 1831
-	) -- 1831
-end -- 1799
-function NarrativeRenderer.prototype.drawInteractiveStoryDialog(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe) -- 1837
-	local curId = p:getCurrentStoryDialogId() -- 1850
-	local line = dialogueById(curId) -- 1851
-	if line == nil then -- 1851
-		return -- 1853
-	end -- 1853
-	self.lastRenderMode = "cinematic" -- 1855
-	local cx = w * 0.5 -- 1856
-	local touchLift = inputMode == "touch" and 28 or 0 -- 1857
-	local cy = 62 + touchLift + safe.bottom * 0.5 -- 1858
-	local stepNum = p.storyDialogIdx + 1 -- 1859
-	local totalNum = #p.storyDialogIds -- 1860
-	local ready = p.storyDialogElapsed >= 0.3 -- 1861
-	local rawPrompt = inputMode == "touch" and ((("轻触继续  (" .. tostring(stepNum)) .. "/") .. tostring(totalNum)) .. ")" or ((("按 E / 空格 / 左键 继续  (" .. tostring(stepNum)) .. "/") .. tostring(totalNum)) .. ")" -- 1862
-	local promptText = getActiveTarget():adaptHintSentence(rawPrompt, inputMode, gamepadLayout) -- 1865
-	local subPulse = ready and 0.7 + 0.3 * math.sin(self.time * 4.2) or 0.35 -- 1866
-	____exports.drawCinematicDialoguePanel( -- 1868
-		uiDraw, -- 1868
-		uiInkDraw, -- 1868
-		uiGlow, -- 1868
-		art, -- 1868
-		texts, -- 1868
-		{ -- 1868
-			speaker = speakerIdOf(line), -- 1869
-			who = line.who, -- 1870
-			text = line.text, -- 1871
-			subText = promptText, -- 1872
-			subAlpha = subPulse, -- 1873
-			urgent = line.urgent == true, -- 1874
-			alpha = 0.99, -- 1875
-			elapsed = p.storyDialogElapsed, -- 1876
-			cx = cx, -- 1877
-			cy = cy, -- 1878
-			maxW = w - 56 - safe.left - safe.right, -- 1879
-			slotPrefix = "story_dlg", -- 1880
-			pulsePhase = self.time -- 1881
+	local padX = 14 -- 1830
+	local nameX = leftX + padX -- 1831
+	local divX = nameX + nameW + 9 -- 1832
+	local textX = divX + 10 -- 1833
+	texts:put( -- 1834
+		"xs", -- 1834
+		nameLabel, -- 1834
+		nameX, -- 1834
+		by, -- 1834
+		toColor(urgent and PALETTE.crimsonCore or accent), -- 1834
+		0, -- 1834
+		0.5, -- 1834
+		"Left", -- 1834
+		0.8, -- 1834
+		0.96 * alpha, -- 1834
+		0.08 -- 1834
+	) -- 1834
+	uiInkDraw:drawSegment( -- 1835
+		Vec2(divX, by - 9), -- 1835
+		Vec2(divX, by + 9), -- 1835
+		0.8, -- 1835
+		toColor( -- 1835
+			accent, -- 1835
+			math.floor(115 * alpha + 0.5) -- 1835
+		) -- 1835
+	) -- 1835
+	texts:put( -- 1836
+		useXs and "xs" or "sm", -- 1837
+		line.text, -- 1838
+		textX, -- 1839
+		by, -- 1840
+		toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 1841
+		0, -- 1842
+		0.5, -- 1843
+		"Left", -- 1844
+		useXs and 0.5 or 0.7, -- 1845
+		0.99 * alpha, -- 1846
+		0.08 -- 1847
+	) -- 1847
+end -- 1749
+function NarrativeRenderer.prototype.drawNeedleNotePeek(self, uiDraw, uiInkDraw, art, texts, w, h, safe) -- 1854
+	local fadeIn = math.min(1, (2.8 - self.notePeekT) / 0.28) -- 1863
+	local fadeOut = math.min(1, self.notePeekT / 0.55) -- 1864
+	local alpha = math.max( -- 1865
+		0, -- 1865
+		math.min(1, fadeIn * fadeOut) -- 1865
+	) -- 1865
+	if alpha <= 0.02 then -- 1865
+		return -- 1867
+	end -- 1867
+	local cardW = 276 -- 1869
+	local cardH = 86 -- 1870
+	local cx = w - cardW * 0.5 - 28 - safe.right -- 1871
+	local cy = h - 134 - safe.top -- 1872
+	local lx = cx - cardW * 0.5 -- 1873
+	local by = cy - cardH * 0.5 -- 1874
+	if not art:tryPlace( -- 1874
+		"ink_song_paper", -- 1876
+		"note_peek_paper", -- 1876
+		cx, -- 1876
+		cy, -- 1876
+		cardW, -- 1876
+		cardH, -- 1876
+		{opacity = 0.94 * alpha, layer = 1} -- 1876
+	) then -- 1876
+		uiDraw:drawRect( -- 1877
+			Rect(lx, by, cardW, cardH), -- 1877
+			toColor( -- 1877
+				PALETTE.xuanPaper, -- 1877
+				math.floor(240 * alpha + 0.5) -- 1877
+			), -- 1877
+			1, -- 1877
+			toColor( -- 1877
+				PALETTE.rouge, -- 1877
+				math.floor(145 * alpha + 0.5) -- 1877
+			) -- 1877
+		) -- 1877
+	end -- 1877
+	uiInkDraw:drawRect( -- 1879
+		Rect(lx + 6, by + 6, cardW - 12, cardH - 12), -- 1879
+		Color(0, 0, 0, 0), -- 1879
+		0.8, -- 1879
+		toColor( -- 1879
+			PALETTE.rouge, -- 1879
+			math.floor(118 * alpha + 0.5) -- 1879
+		) -- 1879
+	) -- 1879
+	art:tryPlacePath( -- 1880
+		"assets/art/sprites_fe.clip|tower_pouch_note", -- 1880
+		"note_peek_pouch", -- 1880
+		lx + 34, -- 1880
+		cy, -- 1880
+		42, -- 1880
+		34, -- 1880
+		{ -- 1880
+			anchorX = 0.5, -- 1881
+			anchorY = 0.5, -- 1881
+			preserveAspect = true, -- 1881
+			smooth = false, -- 1881
+			opacity = 0.95 * alpha, -- 1881
+			layer = 3 -- 1881
 		} -- 1881
 	) -- 1881
-end -- 1837
-function NarrativeRenderer.prototype.drawDiscoveryMarkers(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe) -- 1888
-	local key = p.room.key -- 1904
-	local ox = p.ox -- 1905
-	local px = p.player.x -- 1906
-	local target -- 1907
-	if key == "prologue" and p.phase == "prologue-follow" then -- 1907
-		if not self.triggeredBeats.opt_pinwheel and math.abs(px - (ox + 125)) <= 165 then -- 1907
-			target = {beat = "opt_pinwheel", wx = ox + 125, wy = 76, label = "纸风车"} -- 1911
-		elseif not self.triggeredBeats.p3_well and math.abs(px - (ox + 485)) <= 150 then -- 1911
-			target = {beat = "p3_well", wx = ox + 485, wy = 68, label = "红绳木桶"} -- 1913
-		end -- 1913
-	elseif key == "s2-drygoods" then -- 1913
-		if self.lastS2BoardOpen and not self.triggeredBeats.opt_shadowdisc and math.abs(px - (ox + 555)) <= 155 then -- 1913
-			target = {beat = "opt_shadowdisc", wx = ox + 555, wy = 74, label = "影戏盘"} -- 1917
-		elseif not self.triggeredBeats.opt_needlebox and math.abs(px - (ox + 1360)) <= 165 then -- 1917
-			target = {beat = "opt_needlebox", wx = ox + 1360, wy = 72, label = "旧针线匣"} -- 1919
-		end -- 1919
-	elseif key == "outside" and not self.triggeredBeats.opt_shell and math.abs(px - (ox + 890)) <= 160 then -- 1919
-		target = {beat = "opt_shell", wx = ox + 890, wy = 78, label = "贝壳风铃"} -- 1922
-	elseif key == "forest" and not self.triggeredBeats.opt_hollow and math.abs(px - (ox + 350)) <= 145 then -- 1922
-		target = {beat = "opt_hollow", wx = ox + 350, wy = 56, label = "老松树洞"} -- 1924
-	elseif key == "tower" and p.phase == "tower-wait" and not self.triggeredBeats.opt_lantern and math.abs(px - (ox + 345)) <= 135 then -- 1924
-		target = {beat = "opt_lantern", wx = ox + 345, wy = 74, label = "晓风旧灯"} -- 1926
-	end -- 1926
-	if target == nil then -- 1926
-		return -- 1930
-	end -- 1930
-	local scale = math.max(0.25, uiScale) -- 1932
-	local pt = cam:worldToScreen(target.wx, target.wy, 0) -- 1933
-	local sx = math.max( -- 1934
-		72 + safe.left, -- 1934
-		math.min(w - 72 - safe.right, pt.x / scale) -- 1934
-	) -- 1934
-	local sy = math.max( -- 1935
-		96 + safe.bottom, -- 1935
-		math.min( -- 1935
-			h - 110 - safe.top, -- 1935
-			pt.y / scale + math.sin(self.time * 3) * 3 -- 1935
-		) -- 1935
-	) -- 1935
-	local pulse = 0.65 + 0.35 * math.sin(self.time * 4) -- 1936
-	fillRadialGlow( -- 1938
-		uiGlow, -- 1938
-		sx, -- 1938
-		sy, -- 1938
-		26, -- 1938
-		26, -- 1938
-		Color( -- 1938
-			246, -- 1938
-			208, -- 1938
-			134, -- 1938
-			math.floor(74 * pulse + 0.5) -- 1938
-		), -- 1938
-		Color(246, 208, 134, 0), -- 1938
-		10 -- 1938
-	) -- 1938
-	drawBlossomDot( -- 1939
-		uiInkDraw, -- 1939
-		art, -- 1939
-		"disc_glint", -- 1939
-		sx, -- 1939
-		sy, -- 1939
-		10, -- 1939
-		PALETTE.amberCore, -- 1939
-		0.92 * pulse, -- 1939
-		4 -- 1939
-	) -- 1939
-	local nearEnough = math.abs(px - target.wx) <= 95 -- 1941
-	if nearEnough then -- 1941
-		local rawTag = assistHintsEnabled and (getActiveTarget():adaptWorldKeyTag("E", inputMode, gamepadLayout) .. " 细看 · ") .. target.label or "细看 · " .. target.label -- 1943
-		local tw = visualTextWidth(rawTag, 15) + 28 -- 1946
-		drawSilkVeil( -- 1947
-			uiDraw, -- 1947
-			art, -- 1947
-			"disc_tag_veil", -- 1947
-			sx, -- 1947
-			sy + 24, -- 1947
-			tw, -- 1947
-			24, -- 1947
-			PALETTE.inkWash, -- 1947
-			0.78, -- 1947
-			1 -- 1947
-		) -- 1947
-		texts:put( -- 1948
-			"xs", -- 1948
-			rawTag, -- 1948
-			sx, -- 1948
-			sy + 24, -- 1948
-			toColor(PALETTE.amberCore), -- 1948
-			0.5, -- 1948
-			0.5, -- 1948
-			"Center", -- 1948
-			0.6, -- 1948
-			0.94, -- 1948
-			0.08 -- 1948
-		) -- 1948
-	end -- 1948
-end -- 1888
-function NarrativeRenderer.prototype.drawDialogueStrip(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive) -- 1958
-	if uiScale == nil then -- 1958
-		uiScale = 1 -- 1970
-	end -- 1970
-	if worldPromptActive == nil then -- 1970
-		worldPromptActive = false -- 1971
-	end -- 1971
-	self.lastRenderMode = "none" -- 1973
-	local cx = w * 0.5 -- 1974
-	local touchLift = inputMode == "touch" and self.letterbox <= 0.4 and 22 or 0 -- 1975
-	local cy = (self.letterbox > 0.4 and 46 or 54) + touchLift + safe.bottom * 0.5 -- 1976
-	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 1976
-		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 1980
-		local capY = cy + 52 -- 1981
-		drawSilkVeil( -- 1982
-			uiDraw, -- 1982
-			art, -- 1982
-			"mute_sfx_veil", -- 1982
-			cx, -- 1982
-			capY, -- 1982
-			172, -- 1982
-			26, -- 1982
-			PALETTE.inkWarm, -- 1982
-			0.76 * capAlpha, -- 1982
-			0 -- 1982
-		) -- 1982
-		texts:put( -- 1983
-			"xs", -- 1983
-			self.muteCaption, -- 1983
-			cx, -- 1983
-			capY, -- 1983
-			toColor(PALETTE.amberCore), -- 1983
-			0.5, -- 1983
-			0.5, -- 1983
-			"Center", -- 1983
-			1.4, -- 1983
-			0.94 * capAlpha, -- 1983
-			0.08 -- 1983
-		) -- 1983
-	end -- 1983
-	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-count" then -- 1983
-		local done = p.countTick >= GATE_COUNT_END -- 1987
-		self.lastRenderMode = "cinematic" -- 1988
-		____exports.drawCinematicDialoguePanel( -- 1989
-			uiDraw, -- 1989
-			uiInkDraw, -- 1989
-			uiGlow, -- 1989
-			art, -- 1989
-			texts, -- 1989
-			{ -- 1989
-				speaker = done and "xiaoman" or "narrator", -- 1990
-				who = done and "小满" or "", -- 1991
-				text = done and "……二十了。我往北去了。" or "铁门合拢了。她在门外安静地数着数，等里面的人出来……", -- 1992
-				alpha = 0.98, -- 1993
-				elapsed = 0.5, -- 1994
-				cx = cx, -- 1995
-				cy = cy, -- 1996
-				maxW = w - 56 - safe.left - safe.right, -- 1997
-				slotPrefix = "gate_cnt_dlg", -- 1998
-				pulsePhase = self.time -- 1999
-			} -- 1999
-		) -- 1999
-		return -- 2001
-	end -- 2001
-	if self.activeLine == nil then -- 2001
-		return -- 2005
-	end -- 2005
-	local sp = speakerIdOf(self.activeLine) -- 2008
-	local tier = dialogueTierOf(self.activeLine) -- 2009
-	if tier == "bark" and self.activeLine.urgent ~= true and self:isCombatHot(p) then -- 2009
-		return -- 2013
-	end -- 2013
-	if tier == "bark" and cam ~= nil then -- 2013
-		local anchor = self:resolveSpeakerAnchor(p, sp) -- 2018
-		if anchor ~= nil then -- 2018
-			self:drawBarkBubble( -- 2020
-				uiDraw, -- 2021
-				uiInkDraw, -- 2022
-				uiGlow, -- 2023
-				art, -- 2024
-				texts, -- 2025
-				self.activeLine, -- 2026
-				anchor, -- 2027
-				cam, -- 2028
-				uiScale, -- 2029
-				w, -- 2030
-				h, -- 2031
-				safe, -- 2032
-				worldPromptActive -- 2033
-			) -- 2033
-			return -- 2035
-		end -- 2035
-	end -- 2035
-	self.lastRenderMode = "cinematic" -- 2040
-	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 2041
-	____exports.drawCinematicDialoguePanel( -- 2042
-		uiDraw, -- 2042
-		uiInkDraw, -- 2042
-		uiGlow, -- 2042
-		art, -- 2042
-		texts, -- 2042
-		{ -- 2042
-			speaker = sp, -- 2043
-			who = self.activeLine.who, -- 2044
-			text = self.activeLine.text, -- 2045
-			urgent = self.activeLine.urgent == true, -- 2046
-			alpha = fadeOut, -- 2047
-			elapsed = self.activeLineElapsed, -- 2048
-			cx = cx, -- 2049
-			cy = cy, -- 2050
-			maxW = w - 56 - safe.left - safe.right, -- 2051
-			slotPrefix = "main_dlg", -- 2052
-			pulsePhase = self.time -- 2053
-		} -- 2053
-	) -- 2053
-end -- 1958
-function NarrativeRenderer.prototype.resolveGuideWithFlash(self, p, assistHintsEnabled, precomputed) -- 2058
-	local base = precomputed or resolveObjectiveGuide(p, assistHintsEnabled) -- 2063
-	if p.room.key == "tutorial" then -- 2063
-		return base -- 2065
-	end -- 2065
-	if p.flash ~= "" and p.flashT > 0 and not self:isCombatNoiseFlash(p.flash) then -- 2065
-		if not assistHintsEnabled then -- 2065
-			local cleanFlash = self:stripKeyHintClause(p.flash) -- 2069
-			if cleanFlash ~= "" then -- 2069
-				local isDanger = (string.find(cleanFlash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "追", nil, true) or 0) - 1 >= 0 -- 2071
-				local cue = isDanger and "危" or ((p.room.key == "tower" or p.room.key == "prologue") and "" or (p.childMode and "潜" or "")) -- 2072
-				return __TS__ObjectAssign({}, base, {cue = cue, headline = cleanFlash, urgent = isDanger}) -- 2073
-			end -- 2073
-		elseif not base.urgent then -- 2073
-			local isDanger = (string.find(p.flash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "追", nil, true) or 0) - 1 >= 0 -- 2076
-			if isDanger or (string.find(p.flash, "受惊", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "缺料", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "改制", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "退回", nil, true) or 0) - 1 >= 0 then -- 2076
-				return __TS__ObjectAssign({}, base, {cue = isDanger and "危" or base.cue, headline = p.flash, urgent = isDanger}) -- 2078
-			end -- 2078
-		end -- 2078
-	end -- 2078
-	return base -- 2082
-end -- 2058
-function NarrativeRenderer.prototype.composeGuidanceLine(self, p, assistHintsEnabled) -- 2086
-	local g = self:resolveGuideWithFlash(p, assistHintsEnabled) -- 2087
-	return {cue = g.cue, text = g.headline, urgent = g.urgent} -- 2088
-end -- 2086
-function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 2092
-	if self.activeLine ~= nil then -- 2092
-		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 2094
-		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 2097
-		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 2099
-	end -- 2099
-	return self:composeGuidanceLine(p, assistHintsEnabled) -- 2101
-end -- 2092
-function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 2104
-	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 2113
-	local countNum = gateCountAtTick(p.countTick) -- 2114
-	uiDraw:drawRect( -- 2115
-		Rect(0, 0, w, h), -- 2115
-		Color( -- 2115
-			7, -- 2115
-			9, -- 2115
-			15, -- 2115
-			math.floor(78 + frac * 116 + 0.5) -- 2115
-		) -- 2115
-	) -- 2115
-	local cy = h * 0.56 -- 2117
-	art:tryPlace( -- 2118
-		"ink_petal_mist", -- 2118
-		"gate_count_mist", -- 2118
-		w * 0.5, -- 2118
-		cy, -- 2118
-		290, -- 2118
-		220, -- 2118
-		{ -- 2118
-			color = toColor(PALETTE.inkMist), -- 2119
-			opacity = 0.34 + frac * 0.2, -- 2119
-			layer = 0 -- 2119
-		} -- 2119
-	) -- 2119
-	drawMistCurve( -- 2121
-		art, -- 2121
-		"gate_count_wisp", -- 2121
-		w * 0.5, -- 2121
-		cy - 8, -- 2121
-		420, -- 2121
-		76, -- 2121
-		PALETTE.jadeMist, -- 2121
-		0.22, -- 2121
-		0 -- 2121
-	) -- 2121
-	local numZh = toChineseUpper(countNum) -- 2123
-	texts:put( -- 2124
-		"title", -- 2124
-		numZh, -- 2124
-		w * 0.5, -- 2124
-		cy + 8, -- 2124
-		toColor(PALETTE.textBright), -- 2124
-		0.5, -- 2124
-		0.5, -- 2124
-		"Center", -- 2124
-		12, -- 2124
-		0.42 + frac * 0.56, -- 2124
-		0.1 -- 2124
-	) -- 2124
-	drawHairline( -- 2125
-		uiInkDraw, -- 2125
-		art, -- 2125
-		"gate_count_div", -- 2125
-		w * 0.5, -- 2125
-		cy - 34, -- 2125
-		240, -- 2125
-		PALETTE.silkDim, -- 2125
-		0.62, -- 2125
-		true, -- 2125
-		2 -- 2125
-	) -- 2125
-	texts:put( -- 2126
-		"sm", -- 2126
-		"城外静候 · 默数至二十", -- 2126
-		w * 0.5, -- 2126
-		cy - 58, -- 2126
-		toColor(PALETTE.textMid), -- 2126
-		0.5, -- 2126
-		0.5, -- 2126
-		"Center", -- 2126
-		3.4, -- 2126
-		0.84, -- 2126
-		0.08 -- 2126
-	) -- 2126
-end -- 2104
-function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 2136
-	local cardW = 588 -- 2149
-	local cardH = 382 -- 2150
-	local cx = (w - cardW) * 0.5 -- 2151
-	local cy = (h - cardH) * 0.5 + 10 -- 2152
-	local midX = w * 0.5 -- 2153
-	local midY = cy + cardH * 0.5 -- 2154
-	uiDraw:drawRect( -- 2157
-		Rect(0, 0, w, h), -- 2157
-		Color(7, 9, 15, 174) -- 2157
-	) -- 2157
-	art:tryPlace( -- 2158
-		"ink_frame_mask", -- 2158
-		"reg_shadow", -- 2158
-		midX, -- 2158
-		midY - 6, -- 2158
-		cardW + 58, -- 2158
-		cardH + 50, -- 2158
-		{ -- 2158
-			color = toColor(PALETTE.voidDark), -- 2159
-			opacity = 0.82, -- 2159
-			layer = -1 -- 2159
-		} -- 2159
-	) -- 2159
-	if not art:tryPlace( -- 2159
-		"ink_song_paper", -- 2163
-		"registry_song_paper", -- 2163
-		midX, -- 2163
-		midY, -- 2163
-		cardW, -- 2163
-		cardH, -- 2163
-		{opacity = 0.98, layer = 1} -- 2163
-	) then -- 2163
-		uiDraw:drawRect( -- 2164
-			Rect(cx, cy, cardW, cardH), -- 2164
-			toColor(PALETTE.xuanPaper, 246), -- 2164
-			1, -- 2164
-			toColor(PALETTE.silkDim, 180) -- 2164
-		) -- 2164
-	end -- 2164
-	fillRadialGlow( -- 2166
-		uiGlow, -- 2166
-		midX, -- 2166
-		midY + 46, -- 2166
-		240, -- 2166
-		130, -- 2166
-		Color(235, 224, 202, 14), -- 2166
-		Color(235, 224, 202, 0), -- 2166
-		14 -- 2166
-	) -- 2166
-	local padX = 46 -- 2169
-	local padY = 36 -- 2170
-	local inX = cx + padX -- 2171
-	local inY = cy + padY -- 2172
-	local inW = cardW - padX * 2 -- 2173
-	local inH = cardH - padY * 2 -- 2174
-	local redSilk = toColor(PALETTE.rouge, 118) -- 2175
-	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 2176
-	uiInkDraw:drawRect( -- 2178
-		Rect(inX, inY, inW, inH), -- 2178
-		Color(0, 0, 0, 0), -- 2178
-		0.9, -- 2178
-		redSilk -- 2178
-	) -- 2178
-	uiInkDraw:drawRect( -- 2179
-		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 2179
-		Color(0, 0, 0, 0), -- 2179
-		0.55, -- 2179
-		redSilkFaint -- 2179
-	) -- 2179
-	local headY = inY + inH - 28 -- 2182
-	texts:put( -- 2183
-		"md", -- 2183
-		"北塔入塔登记簿 · 末页", -- 2183
-		inX + 20, -- 2183
-		headY, -- 2183
-		toColor(PALETTE.xuanInk), -- 2183
-		0, -- 2183
-		0.5, -- 2183
-		"Left", -- 2183
-		2.4, -- 2183
-		0.94, -- 2183
-		0 -- 2183
-	) -- 2183
-	texts:put( -- 2184
-		"xs", -- 2184
-		"守望行记", -- 2184
-		inX + inW - 20, -- 2184
-		headY, -- 2184
-		toColor(PALETTE.xuanInkSub), -- 2184
-		1, -- 2184
-		0.5, -- 2184
-		"Right", -- 2184
-		2, -- 2184
-		0.78, -- 2184
-		0 -- 2184
-	) -- 2184
-	uiInkDraw:drawSegment( -- 2185
-		Vec2(inX + 14, headY - 22), -- 2185
-		Vec2(inX + inW - 14, headY - 22), -- 2185
-		0.85, -- 2185
-		redSilk -- 2185
-	) -- 2185
-	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 2188
-	local row1Y = headY - 56 -- 2189
-	texts:put( -- 2190
-		"sm", -- 2190
-		"肆拾壹   小满 · 持宁村所铜腰牌与手书 · 已入塔", -- 2190
-		inX + 20, -- 2190
-		row1Y, -- 2190
-		toColor(PALETTE.xuanInk), -- 2190
-		0, -- 2190
-		0.5, -- 2190
-		"Left", -- 2190
-		0.8, -- 2190
-		0.94, -- 2190
-		0 -- 2190
-	) -- 2190
-	texts:put( -- 2191
-		"xs", -- 2192
-		reunion and "附注：兄妹并肩抵塔；怀铜腰牌、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 2193
-		inX + 20, -- 2194
-		row1Y - 28, -- 2195
-		toColor(PALETTE.xuanInkSub), -- 2196
-		0, -- 2197
-		0.5, -- 2198
-		"Left", -- 2199
-		0.6, -- 2200
-		0.88, -- 2201
-		0 -- 2202
-	) -- 2202
-	uiInkDraw:drawSegment( -- 2204
-		Vec2(inX + 16, row1Y - 48), -- 2204
-		Vec2(inX + inW - 16, row1Y - 48), -- 2204
-		0.65, -- 2204
-		redSilkFaint -- 2204
-	) -- 2204
-	local blankY = row1Y - 80 -- 2207
-	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 2208
-	if reunion then -- 2208
-		texts:put( -- 2210
-			"sm", -- 2210
-			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 2210
-			inX + 20, -- 2210
-			blankY, -- 2210
-			toColor(PALETTE.xuanInk), -- 2210
-			0, -- 2210
-			0.5, -- 2210
-			"Left", -- 2210
-			0.8, -- 2210
-			0.94, -- 2210
-			0 -- 2210
-		) -- 2210
-		texts:put( -- 2211
-			"xs", -- 2211
-			"附注：门内断后脱身，同抵北塔值夜室。", -- 2211
-			inX + 20, -- 2211
-			blankY - 26, -- 2211
-			toColor(PALETTE.xuanInkSub), -- 2211
-			0, -- 2211
-			0.5, -- 2211
-			"Left", -- 2211
-			0.6, -- 2211
-			0.86, -- 2211
-			0 -- 2211
-		) -- 2211
-	else -- 2211
-		texts:put( -- 2213
-			"sm", -- 2213
-			"肆拾贰", -- 2213
-			inX + 20, -- 2213
-			blankY, -- 2213
-			toColor(PALETTE.rouge), -- 2213
-			0, -- 2213
-			0.5, -- 2213
-			"Left", -- 2213
-			1, -- 2213
-			0.92, -- 2213
-			0 -- 2213
-		) -- 2213
-		uiInkDraw:drawSegment( -- 2214
-			Vec2(inX + 94, blankY - 7), -- 2214
-			Vec2(inX + inW - 116, blankY - 7), -- 2214
-			0.95, -- 2214
-			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 2214
-		) -- 2214
-		texts:put( -- 2215
-			"xs", -- 2215
-			"（空行留待）", -- 2215
-			inX + inW - 104, -- 2215
-			blankY, -- 2215
-			toColor(PALETTE.xuanInkSub), -- 2215
-			0, -- 2215
-			0.5, -- 2215
-			"Left", -- 2215
-			1, -- 2215
-			0.82 * pulse, -- 2215
-			0 -- 2215
-		) -- 2215
-	end -- 2215
-	if p.phase == "tower-end" then -- 2215
-		local signY = inY + 46 -- 2220
-		texts:put( -- 2221
-			"banner", -- 2221
-			"向西守望", -- 2221
-			midX - 18, -- 2221
-			signY, -- 2221
-			toColor(PALETTE.xuanInk), -- 2221
-			0.5, -- 2221
-			0.5, -- 2221
-			"Center", -- 2221
-			6.5, -- 2221
-			0.92, -- 2221
-			0 -- 2221
-		) -- 2221
-		drawLoneSeal( -- 2222
-			uiInkDraw, -- 2222
-			art, -- 2222
-			texts, -- 2222
-			"reg_lone_seal", -- 2222
-			midX + 86, -- 2222
-			signY, -- 2222
-			22, -- 2222
-			42, -- 2222
-			"守", -- 2222
-			"望", -- 2222
-			PALETTE.sealRed, -- 2222
-			PALETTE.sealText, -- 2222
-			0.92, -- 2222
-			4 -- 2222
-		) -- 2222
-		drawSilkVeil( -- 2224
-			uiDraw, -- 2224
-			art, -- 2224
-			"reg_hint_veil", -- 2224
-			midX, -- 2224
-			cy - 28, -- 2224
-			390, -- 2224
-			32, -- 2224
-			PALETTE.inkWash, -- 2224
-			0.72, -- 2224
-			0 -- 2224
-		) -- 2224
-		local rawEndHint = assistHintsEnabled and (inputMode == "kbm" and "按 E / 左键继续     ·     Esc 暂歇" or "按 E 再次启程     ·     Esc 暂歇") or "Esc 暂歇" -- 2225
-		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 2228
-		texts:put( -- 2229
-			"xs", -- 2229
-			endHint, -- 2229
-			midX, -- 2229
-			cy - 28, -- 2229
-			toColor(PALETTE.textMid), -- 2229
-			0.5, -- 2229
-			0.5, -- 2229
-			"Center", -- 2229
-			1.6, -- 2229
-			0.92, -- 2229
-			0.08 -- 2229
-		) -- 2229
-	end -- 2229
-end -- 2136
-function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h, safe) -- 2233
-	if safe == nil then -- 2233
-		safe = ZERO_SAFE_INSETS -- 2241
-	end -- 2241
-	local theme = themeOf(roomKey) -- 2243
-	local t = self.bannerT / math.max(0.1, self.bannerMax) -- 2244
-	local alpha = 1 -- 2245
-	if t > 0.82 then -- 2245
-		alpha = (1 - t) / 0.18 -- 2247
-	elseif t < 0.3 then -- 2247
-		alpha = t / 0.3 -- 2249
-	end -- 2249
-	alpha = math.max( -- 2251
-		0, -- 2251
-		math.min(1, alpha) -- 2251
-	) -- 2251
-	if alpha <= 0.02 then -- 2251
-		return -- 2253
-	end -- 2253
-	local titleStr = self.customWatermarkTitle ~= "" and self.customWatermarkTitle or theme.titleZh -- 2256
-	local subStr = self.customWatermarkSub ~= "" and self.customWatermarkSub or (theme.actCode .. " · ") .. theme.volumeTagZh -- 2257
-	local rx = w - 26 - safe.right -- 2258
-	local ty = h - 114 - safe.top -- 2259
-	local tw = math.max( -- 2260
-		visualTextWidth(titleStr, 20), -- 2260
-		visualTextWidth(subStr, 14) -- 2260
-	) + 34 -- 2260
-	local cx = rx - tw * 0.5 + 8 -- 2261
-	drawSilkVeil( -- 2263
-		uiDraw, -- 2263
-		art, -- 2263
-		"banner_veil", -- 2263
-		cx, -- 2263
-		ty - 8, -- 2263
-		tw + 16, -- 2263
-		48, -- 2263
-		PALETTE.inkWash, -- 2263
-		0.62 * alpha, -- 2263
-		-1 -- 2263
-	) -- 2263
-	drawHairline( -- 2264
-		uiInkDraw, -- 2264
-		art, -- 2264
-		"banner_line", -- 2264
-		cx, -- 2264
-		ty - 10, -- 2264
-		tw - 12, -- 2264
-		PALETTE.silkDim, -- 2264
-		0.52 * alpha, -- 2264
-		false, -- 2264
-		2 -- 2264
-	) -- 2264
-	local dotCol = (roomKey == "gate" or (string.find(titleStr, "北城门", nil, true) or 0) - 1 >= 0) and PALETTE.rouge or PALETTE.silkLine -- 2265
-	drawBlossomDot( -- 2266
-		uiInkDraw, -- 2266
-		art, -- 2266
-		"banner_mid_dot", -- 2266
-		rx - tw + 22, -- 2266
-		ty + 2, -- 2266
-		7, -- 2266
-		dotCol, -- 2266
-		0.84 * alpha, -- 2266
-		4 -- 2266
-	) -- 2266
-	texts:put( -- 2267
-		"sm", -- 2267
-		titleStr, -- 2267
-		rx, -- 2267
-		ty + 2, -- 2267
-		toColor(PALETTE.textBright), -- 2267
-		1, -- 2267
-		0.5, -- 2267
-		"Right", -- 2267
-		1.4, -- 2267
-		0.92 * alpha, -- 2267
-		0.08 -- 2267
-	) -- 2267
-	texts:put( -- 2268
-		"xs", -- 2268
-		subStr, -- 2268
-		rx, -- 2268
-		ty - 20, -- 2268
-		toColor(PALETTE.textMid), -- 2268
-		1, -- 2268
-		0.5, -- 2268
-		"Right", -- 2268
-		1.2, -- 2268
-		0.78 * alpha, -- 2268
-		0.06 -- 2268
-	) -- 2268
-end -- 2233
-return ____exports -- 2233
+	local tx = lx + 64 -- 1883
+	texts:put( -- 1884
+		"xs", -- 1884
+		"红布袋 · 托孤手书", -- 1884
+		tx, -- 1884
+		cy + 22, -- 1884
+		toColor(PALETTE.rouge), -- 1884
+		0, -- 1884
+		0.5, -- 1884
+		"Left", -- 1884
+		1.2, -- 1884
+		0.9 * alpha, -- 1884
+		0 -- 1884
+	) -- 1884
+	texts:put( -- 1885
+		"sm", -- 1885
+		NEEDLE_NOTE_LINES[1], -- 1885
+		tx, -- 1885
+		cy - 2, -- 1885
+		toColor(PALETTE.xuanInk), -- 1885
+		0, -- 1885
+		0.5, -- 1885
+		"Left", -- 1885
+		0.6, -- 1885
+		0.96 * alpha, -- 1885
+		0 -- 1885
+	) -- 1885
+	texts:put( -- 1886
+		"xs", -- 1886
+		"—— " .. NEEDLE_NOTE_LINES[2], -- 1886
+		lx + cardW - 16, -- 1886
+		cy - 24, -- 1886
+		toColor(PALETTE.xuanInkSub), -- 1886
+		1, -- 1886
+		0.5, -- 1886
+		"Right", -- 1886
+		1, -- 1886
+		0.88 * alpha, -- 1886
+		0 -- 1886
+	) -- 1886
+end -- 1854
+function NarrativeRenderer.prototype.drawInteractiveStoryDialog(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe, bandCy) -- 1892
+	local curId = p:getCurrentStoryDialogId() -- 1906
+	local line = dialogueById(curId) -- 1907
+	if line == nil then -- 1907
+		return -- 1909
+	end -- 1909
+	self.lastRenderMode = "cinematic" -- 1911
+	local cx = w * 0.5 -- 1912
+	local touchLift = bandCy ~= nil and 0 or (inputMode == "touch" and 28 or 0) -- 1913
+	local cy = bandCy ~= nil and bandCy or 62 + touchLift + safe.bottom * 0.5 -- 1914
+	local stepNum = p.storyDialogIdx + 1 -- 1915
+	local totalNum = #p.storyDialogIds -- 1916
+	local ready = p.storyDialogElapsed >= 0.3 -- 1917
+	local rawPrompt = inputMode == "touch" and ((("轻触继续  (" .. tostring(stepNum)) .. "/") .. tostring(totalNum)) .. ")" or ((("按 E / 空格 / 左键 继续  (" .. tostring(stepNum)) .. "/") .. tostring(totalNum)) .. ")" -- 1918
+	local promptText = getActiveTarget():adaptHintSentence(rawPrompt, inputMode, gamepadLayout) -- 1921
+	local subPulse = ready and 0.7 + 0.3 * math.sin(self.time * 4.2) or 0.35 -- 1922
+	____exports.drawCinematicDialoguePanel( -- 1924
+		uiDraw, -- 1924
+		uiInkDraw, -- 1924
+		uiGlow, -- 1924
+		art, -- 1924
+		texts, -- 1924
+		{ -- 1924
+			speaker = speakerIdOf(line), -- 1925
+			who = line.who, -- 1926
+			text = line.text, -- 1927
+			subText = promptText, -- 1928
+			subAlpha = subPulse, -- 1929
+			urgent = line.urgent == true, -- 1930
+			alpha = 0.99, -- 1931
+			elapsed = p.storyDialogElapsed, -- 1932
+			cx = cx, -- 1933
+			cy = cy, -- 1934
+			maxW = w - 56 - safe.left - safe.right, -- 1935
+			slotPrefix = "story_dlg", -- 1936
+			pulsePhase = self.time -- 1937
+		} -- 1937
+	) -- 1937
+end -- 1892
+function NarrativeRenderer.prototype.drawDiscoveryMarkers(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe) -- 1944
+	local key = p.room.key -- 1960
+	local ox = p.ox -- 1961
+	local px = p.player.x -- 1962
+	local target -- 1963
+	if key == "prologue" and p.phase == "prologue-follow" then -- 1963
+		if not self.triggeredBeats.opt_pinwheel and math.abs(px - (ox + 125)) <= 165 then -- 1963
+			target = {beat = "opt_pinwheel", wx = ox + 125, wy = 76, label = "纸风车"} -- 1967
+		elseif not self.triggeredBeats.p3_well and math.abs(px - (ox + 485)) <= 150 then -- 1967
+			target = {beat = "p3_well", wx = ox + 485, wy = 68, label = "红绳木桶"} -- 1969
+		end -- 1969
+	elseif key == "s2-drygoods" then -- 1969
+		if self.lastS2BoardOpen and not self.triggeredBeats.opt_shadowdisc and math.abs(px - (ox + 555)) <= 155 then -- 1969
+			target = {beat = "opt_shadowdisc", wx = ox + 555, wy = 74, label = "影戏盘"} -- 1973
+		elseif not self.triggeredBeats.opt_needlebox and math.abs(px - (ox + 1360)) <= 165 then -- 1973
+			target = {beat = "opt_needlebox", wx = ox + 1360, wy = 72, label = "旧针线匣"} -- 1975
+		end -- 1975
+	elseif key == "outside" and not self.triggeredBeats.opt_shell and math.abs(px - (ox + 890)) <= 160 then -- 1975
+		target = {beat = "opt_shell", wx = ox + 890, wy = 78, label = "贝壳风铃"} -- 1978
+	elseif key == "forest" and not self.triggeredBeats.opt_hollow and math.abs(px - (ox + 350)) <= 145 then -- 1978
+		target = {beat = "opt_hollow", wx = ox + 350, wy = 56, label = "老松树洞"} -- 1980
+	elseif key == "tower" and p.phase == "tower-wait" and not self.triggeredBeats.opt_lantern and math.abs(px - (ox + 345)) <= 135 then -- 1980
+		target = {beat = "opt_lantern", wx = ox + 345, wy = 74, label = "晓风旧灯"} -- 1982
+	end -- 1982
+	if target == nil then -- 1982
+		return -- 1986
+	end -- 1986
+	local scale = math.max(0.25, uiScale) -- 1988
+	local pt = cam:worldToScreen(target.wx, target.wy, 0) -- 1989
+	local sx = math.max( -- 1990
+		72 + safe.left, -- 1990
+		math.min(w - 72 - safe.right, pt.x / scale) -- 1990
+	) -- 1990
+	local sy = math.max( -- 1991
+		96 + safe.bottom, -- 1991
+		math.min( -- 1991
+			h - 110 - safe.top, -- 1991
+			pt.y / scale + math.sin(self.time * 3) * 3 -- 1991
+		) -- 1991
+	) -- 1991
+	local pulse = 0.65 + 0.35 * math.sin(self.time * 4) -- 1992
+	fillRadialGlow( -- 1994
+		uiGlow, -- 1994
+		sx, -- 1994
+		sy, -- 1994
+		26, -- 1994
+		26, -- 1994
+		Color( -- 1994
+			246, -- 1994
+			208, -- 1994
+			134, -- 1994
+			math.floor(74 * pulse + 0.5) -- 1994
+		), -- 1994
+		Color(246, 208, 134, 0), -- 1994
+		10 -- 1994
+	) -- 1994
+	drawBlossomDot( -- 1995
+		uiInkDraw, -- 1995
+		art, -- 1995
+		"disc_glint", -- 1995
+		sx, -- 1995
+		sy, -- 1995
+		10, -- 1995
+		PALETTE.amberCore, -- 1995
+		0.92 * pulse, -- 1995
+		4 -- 1995
+	) -- 1995
+	local nearEnough = math.abs(px - target.wx) <= 95 -- 1997
+	if nearEnough then -- 1997
+		local rawTag = assistHintsEnabled and (getActiveTarget():adaptWorldKeyTag("E", inputMode, gamepadLayout) .. " 细看 · ") .. target.label or "细看 · " .. target.label -- 1999
+		local tw = visualTextWidth(rawTag, 15) + 28 -- 2002
+		drawSilkVeil( -- 2003
+			uiDraw, -- 2003
+			art, -- 2003
+			"disc_tag_veil", -- 2003
+			sx, -- 2003
+			sy + 24, -- 2003
+			tw, -- 2003
+			24, -- 2003
+			PALETTE.inkWash, -- 2003
+			0.78, -- 2003
+			1 -- 2003
+		) -- 2003
+		texts:put( -- 2004
+			"xs", -- 2004
+			rawTag, -- 2004
+			sx, -- 2004
+			sy + 24, -- 2004
+			toColor(PALETTE.amberCore), -- 2004
+			0.5, -- 2004
+			0.5, -- 2004
+			"Center", -- 2004
+			0.6, -- 2004
+			0.94, -- 2004
+			0.08 -- 2004
+		) -- 2004
+	end -- 2004
+end -- 1944
+function NarrativeRenderer.prototype.drawDialogueStrip(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive) -- 2014
+	if uiScale == nil then -- 2014
+		uiScale = 1 -- 2026
+	end -- 2026
+	if worldPromptActive == nil then -- 2026
+		worldPromptActive = false -- 2027
+	end -- 2027
+	self.lastRenderMode = "none" -- 2029
+	local cx = w * 0.5 -- 2030
+	local touchLift = inputMode == "touch" and self.letterbox <= 0.4 and 22 or 0 -- 2031
+	local cy = (self.letterbox > 0.4 and 46 or 54) + touchLift + safe.bottom * 0.5 -- 2032
+	if self.muteCaptionT > 0 and self.muteCaption ~= "" then -- 2032
+		local capAlpha = math.min(1, self.muteCaptionT * 2.5) -- 2036
+		local capY = cy + 52 -- 2037
+		drawSilkVeil( -- 2038
+			uiDraw, -- 2038
+			art, -- 2038
+			"mute_sfx_veil", -- 2038
+			cx, -- 2038
+			capY, -- 2038
+			172, -- 2038
+			26, -- 2038
+			PALETTE.inkWarm, -- 2038
+			0.76 * capAlpha, -- 2038
+			0 -- 2038
+		) -- 2038
+		texts:put( -- 2039
+			"xs", -- 2039
+			self.muteCaption, -- 2039
+			cx, -- 2039
+			capY, -- 2039
+			toColor(PALETTE.amberCore), -- 2039
+			0.5, -- 2039
+			0.5, -- 2039
+			"Center", -- 2039
+			1.4, -- 2039
+			0.94 * capAlpha, -- 2039
+			0.08 -- 2039
+		) -- 2039
+	end -- 2039
+	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-count" then -- 2039
+		local done = p.countTick >= GATE_COUNT_END -- 2043
+		self.lastRenderMode = "cinematic" -- 2044
+		____exports.drawCinematicDialoguePanel( -- 2045
+			uiDraw, -- 2045
+			uiInkDraw, -- 2045
+			uiGlow, -- 2045
+			art, -- 2045
+			texts, -- 2045
+			{ -- 2045
+				speaker = done and "xiaoman" or "narrator", -- 2046
+				who = done and "小满" or "", -- 2047
+				text = done and "……二十了。我往北去了。" or "铁门合拢了。她在门外安静地数着数，等里面的人出来……", -- 2048
+				alpha = 0.98, -- 2049
+				elapsed = 0.5, -- 2050
+				cx = cx, -- 2051
+				cy = cy, -- 2052
+				maxW = w - 56 - safe.left - safe.right, -- 2053
+				slotPrefix = "gate_cnt_dlg", -- 2054
+				pulsePhase = self.time -- 2055
+			} -- 2055
+		) -- 2055
+		return -- 2057
+	end -- 2057
+	if self.activeLine == nil then -- 2057
+		return -- 2061
+	end -- 2061
+	local sp = speakerIdOf(self.activeLine) -- 2064
+	local tier = dialogueTierOf(self.activeLine) -- 2065
+	if tier == "bark" and self.activeLine.urgent ~= true and self:isCombatHot(p) then -- 2065
+		return -- 2069
+	end -- 2069
+	if tier == "bark" and cam ~= nil then -- 2069
+		local anchor = self:resolveSpeakerAnchor(p, sp) -- 2074
+		if anchor ~= nil then -- 2074
+			self:drawBarkBubble( -- 2076
+				uiDraw, -- 2077
+				uiInkDraw, -- 2078
+				uiGlow, -- 2079
+				art, -- 2080
+				texts, -- 2081
+				self.activeLine, -- 2082
+				anchor, -- 2083
+				cam, -- 2084
+				uiScale, -- 2085
+				w, -- 2086
+				h, -- 2087
+				safe, -- 2088
+				worldPromptActive -- 2089
+			) -- 2089
+			return -- 2091
+		end -- 2091
+	end -- 2091
+	self.lastRenderMode = "cinematic" -- 2096
+	local fadeOut = self.activeLineT < 0.18 and math.max(0.25, self.activeLineT / 0.18) or 1 -- 2097
+	____exports.drawCinematicDialoguePanel( -- 2098
+		uiDraw, -- 2098
+		uiInkDraw, -- 2098
+		uiGlow, -- 2098
+		art, -- 2098
+		texts, -- 2098
+		{ -- 2098
+			speaker = sp, -- 2099
+			who = self.activeLine.who, -- 2100
+			text = self.activeLine.text, -- 2101
+			urgent = self.activeLine.urgent == true, -- 2102
+			alpha = fadeOut, -- 2103
+			elapsed = self.activeLineElapsed, -- 2104
+			cx = cx, -- 2105
+			cy = cy, -- 2106
+			maxW = w - 56 - safe.left - safe.right, -- 2107
+			slotPrefix = "main_dlg", -- 2108
+			pulsePhase = self.time -- 2109
+		} -- 2109
+	) -- 2109
+end -- 2014
+function NarrativeRenderer.prototype.resolveGuideWithFlash(self, p, assistHintsEnabled, precomputed) -- 2114
+	local base = precomputed or resolveObjectiveGuide(p, assistHintsEnabled) -- 2119
+	if p.room.key == "tutorial" then -- 2119
+		return base -- 2121
+	end -- 2121
+	if p.flash ~= "" and p.flashT > 0 and not self:isCombatNoiseFlash(p.flash) then -- 2121
+		if not assistHintsEnabled then -- 2121
+			local cleanFlash = self:stripKeyHintClause(p.flash) -- 2125
+			if cleanFlash ~= "" then -- 2125
+				local isDanger = (string.find(cleanFlash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(cleanFlash, "追", nil, true) or 0) - 1 >= 0 -- 2127
+				local cue = isDanger and "危" or ((p.room.key == "tower" or p.room.key == "prologue") and "" or (p.childMode and "潜" or "")) -- 2128
+				return __TS__ObjectAssign({}, base, {cue = cue, headline = cleanFlash, urgent = isDanger}) -- 2129
+			end -- 2129
+		elseif not base.urgent then -- 2129
+			local isDanger = (string.find(p.flash, "中弹", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "被抓", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "击倒", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "看见", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "追", nil, true) or 0) - 1 >= 0 -- 2132
+			if isDanger or (string.find(p.flash, "受惊", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "缺料", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "改制", nil, true) or 0) - 1 >= 0 or (string.find(p.flash, "退回", nil, true) or 0) - 1 >= 0 then -- 2132
+				return __TS__ObjectAssign({}, base, {cue = isDanger and "危" or base.cue, headline = p.flash, urgent = isDanger}) -- 2134
+			end -- 2134
+		end -- 2134
+	end -- 2134
+	return base -- 2138
+end -- 2114
+function NarrativeRenderer.prototype.composeGuidanceLine(self, p, assistHintsEnabled) -- 2142
+	local g = self:resolveGuideWithFlash(p, assistHintsEnabled) -- 2143
+	return {cue = g.cue, text = g.headline, urgent = g.urgent} -- 2144
+end -- 2142
+function NarrativeRenderer.prototype.composeNarrativeLine(self, p, assistHintsEnabled) -- 2148
+	if self.activeLine ~= nil then -- 2148
+		local spoken = self.activeLine.who ~= "" and ((self.activeLine.who .. "：「") .. self.activeLine.text) .. "」" or self.activeLine.text -- 2150
+		local cue = self.activeLine.who == "周戍" and "兄" or (self.activeLine.who == "小满" and "妹" or "") -- 2153
+		return {cue = cue, text = spoken, urgent = self.activeLine.urgent == true} -- 2155
+	end -- 2155
+	return self:composeGuidanceLine(p, assistHintsEnabled) -- 2157
+end -- 2148
+function NarrativeRenderer.prototype.drawGateCountOverlay(self, uiDraw, uiInkDraw, art, texts, p, w, h) -- 2160
+	local frac = math.min(1, p.countTick / GATE_COUNT_END) -- 2169
+	local countNum = gateCountAtTick(p.countTick) -- 2170
+	uiDraw:drawRect( -- 2171
+		Rect(0, 0, w, h), -- 2171
+		Color( -- 2171
+			7, -- 2171
+			9, -- 2171
+			15, -- 2171
+			math.floor(78 + frac * 116 + 0.5) -- 2171
+		) -- 2171
+	) -- 2171
+	local cy = h * 0.56 -- 2173
+	art:tryPlace( -- 2174
+		"ink_petal_mist", -- 2174
+		"gate_count_mist", -- 2174
+		w * 0.5, -- 2174
+		cy, -- 2174
+		290, -- 2174
+		220, -- 2174
+		{ -- 2174
+			color = toColor(PALETTE.inkMist), -- 2175
+			opacity = 0.34 + frac * 0.2, -- 2175
+			layer = 0 -- 2175
+		} -- 2175
+	) -- 2175
+	drawMistCurve( -- 2177
+		art, -- 2177
+		"gate_count_wisp", -- 2177
+		w * 0.5, -- 2177
+		cy - 8, -- 2177
+		420, -- 2177
+		76, -- 2177
+		PALETTE.jadeMist, -- 2177
+		0.22, -- 2177
+		0 -- 2177
+	) -- 2177
+	local numZh = toChineseUpper(countNum) -- 2179
+	texts:put( -- 2180
+		"title", -- 2180
+		numZh, -- 2180
+		w * 0.5, -- 2180
+		cy + 8, -- 2180
+		toColor(PALETTE.textBright), -- 2180
+		0.5, -- 2180
+		0.5, -- 2180
+		"Center", -- 2180
+		12, -- 2180
+		0.42 + frac * 0.56, -- 2180
+		0.1 -- 2180
+	) -- 2180
+	drawHairline( -- 2181
+		uiInkDraw, -- 2181
+		art, -- 2181
+		"gate_count_div", -- 2181
+		w * 0.5, -- 2181
+		cy - 34, -- 2181
+		240, -- 2181
+		PALETTE.silkDim, -- 2181
+		0.62, -- 2181
+		true, -- 2181
+		2 -- 2181
+	) -- 2181
+	texts:put( -- 2182
+		"sm", -- 2182
+		"城外静候 · 默数至二十", -- 2182
+		w * 0.5, -- 2182
+		cy - 58, -- 2182
+		toColor(PALETTE.textMid), -- 2182
+		0.5, -- 2182
+		0.5, -- 2182
+		"Center", -- 2182
+		3.4, -- 2182
+		0.84, -- 2182
+		0.08 -- 2182
+	) -- 2182
+end -- 2160
+function NarrativeRenderer.prototype.drawTowerRegistryCard(self, uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout) -- 2192
+	local cardW = 588 -- 2205
+	local cardH = 382 -- 2206
+	local cx = (w - cardW) * 0.5 -- 2207
+	local cy = (h - cardH) * 0.5 + 10 -- 2208
+	local midX = w * 0.5 -- 2209
+	local midY = cy + cardH * 0.5 -- 2210
+	uiDraw:drawRect( -- 2213
+		Rect(0, 0, w, h), -- 2213
+		Color(7, 9, 15, 174) -- 2213
+	) -- 2213
+	art:tryPlace( -- 2214
+		"ink_frame_mask", -- 2214
+		"reg_shadow", -- 2214
+		midX, -- 2214
+		midY - 6, -- 2214
+		cardW + 58, -- 2214
+		cardH + 50, -- 2214
+		{ -- 2214
+			color = toColor(PALETTE.voidDark), -- 2215
+			opacity = 0.82, -- 2215
+			layer = -1 -- 2215
+		} -- 2215
+	) -- 2215
+	if not art:tryPlace( -- 2215
+		"ink_song_paper", -- 2219
+		"registry_song_paper", -- 2219
+		midX, -- 2219
+		midY, -- 2219
+		cardW, -- 2219
+		cardH, -- 2219
+		{opacity = 0.98, layer = 1} -- 2219
+	) then -- 2219
+		uiDraw:drawRect( -- 2220
+			Rect(cx, cy, cardW, cardH), -- 2220
+			toColor(PALETTE.xuanPaper, 246), -- 2220
+			1, -- 2220
+			toColor(PALETTE.silkDim, 180) -- 2220
+		) -- 2220
+	end -- 2220
+	fillRadialGlow( -- 2222
+		uiGlow, -- 2222
+		midX, -- 2222
+		midY + 46, -- 2222
+		240, -- 2222
+		130, -- 2222
+		Color(235, 224, 202, 14), -- 2222
+		Color(235, 224, 202, 0), -- 2222
+		14 -- 2222
+	) -- 2222
+	local padX = 46 -- 2225
+	local padY = 36 -- 2226
+	local inX = cx + padX -- 2227
+	local inY = cy + padY -- 2228
+	local inW = cardW - padX * 2 -- 2229
+	local inH = cardH - padY * 2 -- 2230
+	local redSilk = toColor(PALETTE.rouge, 118) -- 2231
+	local redSilkFaint = toColor(PALETTE.rouge, 64) -- 2232
+	uiInkDraw:drawRect( -- 2234
+		Rect(inX, inY, inW, inH), -- 2234
+		Color(0, 0, 0, 0), -- 2234
+		0.9, -- 2234
+		redSilk -- 2234
+	) -- 2234
+	uiInkDraw:drawRect( -- 2235
+		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 2235
+		Color(0, 0, 0, 0), -- 2235
+		0.55, -- 2235
+		redSilkFaint -- 2235
+	) -- 2235
+	local headY = inY + inH - 28 -- 2238
+	texts:put( -- 2239
+		"md", -- 2239
+		"北塔入塔登记簿 · 末页", -- 2239
+		inX + 20, -- 2239
+		headY, -- 2239
+		toColor(PALETTE.xuanInk), -- 2239
+		0, -- 2239
+		0.5, -- 2239
+		"Left", -- 2239
+		2.4, -- 2239
+		0.94, -- 2239
+		0 -- 2239
+	) -- 2239
+	texts:put( -- 2240
+		"xs", -- 2240
+		"守望行记", -- 2240
+		inX + inW - 20, -- 2240
+		headY, -- 2240
+		toColor(PALETTE.xuanInkSub), -- 2240
+		1, -- 2240
+		0.5, -- 2240
+		"Right", -- 2240
+		2, -- 2240
+		0.78, -- 2240
+		0 -- 2240
+	) -- 2240
+	uiInkDraw:drawSegment( -- 2241
+		Vec2(inX + 14, headY - 22), -- 2241
+		Vec2(inX + inW - 14, headY - 22), -- 2241
+		0.85, -- 2241
+		redSilk -- 2241
+	) -- 2241
+	local reunion = #p.endingLines >= 2 and p.endingLines[2] ~= "" or p.storyRoute == "soldier" -- 2244
+	local row1Y = headY - 56 -- 2245
+	texts:put( -- 2246
+		"sm", -- 2246
+		"肆拾壹   小满 · 持宁村所铜腰牌与手书 · 已入塔", -- 2246
+		inX + 20, -- 2246
+		row1Y, -- 2246
+		toColor(PALETTE.xuanInk), -- 2246
+		0, -- 2246
+		0.5, -- 2246
+		"Left", -- 2246
+		0.8, -- 2246
+		0.94, -- 2246
+		0 -- 2246
+	) -- 2246
+	texts:put( -- 2247
+		"xs", -- 2248
+		reunion and "附注：兄妹并肩抵塔；怀铜腰牌、手书一纸。" or (("附注：" .. NEEDLE_NOTE_LINES[1]) .. " —— ") .. NEEDLE_NOTE_LINES[2], -- 2249
+		inX + 20, -- 2250
+		row1Y - 28, -- 2251
+		toColor(PALETTE.xuanInkSub), -- 2252
+		0, -- 2253
+		0.5, -- 2254
+		"Left", -- 2255
+		0.6, -- 2256
+		0.88, -- 2257
+		0 -- 2258
+	) -- 2258
+	uiInkDraw:drawSegment( -- 2260
+		Vec2(inX + 16, row1Y - 48), -- 2260
+		Vec2(inX + inW - 16, row1Y - 48), -- 2260
+		0.65, -- 2260
+		redSilkFaint -- 2260
+	) -- 2260
+	local blankY = row1Y - 80 -- 2263
+	local pulse = 0.66 + 0.34 * math.sin(self.time * 2.2) -- 2264
+	if reunion then -- 2264
+		texts:put( -- 2266
+			"sm", -- 2266
+			"肆拾贰   周戍 · 兄妹同行 · 已入塔", -- 2266
+			inX + 20, -- 2266
+			blankY, -- 2266
+			toColor(PALETTE.xuanInk), -- 2266
+			0, -- 2266
+			0.5, -- 2266
+			"Left", -- 2266
+			0.8, -- 2266
+			0.94, -- 2266
+			0 -- 2266
+		) -- 2266
+		texts:put( -- 2267
+			"xs", -- 2267
+			"附注：门内断后脱身，同抵北塔值夜室。", -- 2267
+			inX + 20, -- 2267
+			blankY - 26, -- 2267
+			toColor(PALETTE.xuanInkSub), -- 2267
+			0, -- 2267
+			0.5, -- 2267
+			"Left", -- 2267
+			0.6, -- 2267
+			0.86, -- 2267
+			0 -- 2267
+		) -- 2267
+	else -- 2267
+		texts:put( -- 2269
+			"sm", -- 2269
+			"肆拾贰", -- 2269
+			inX + 20, -- 2269
+			blankY, -- 2269
+			toColor(PALETTE.rouge), -- 2269
+			0, -- 2269
+			0.5, -- 2269
+			"Left", -- 2269
+			1, -- 2269
+			0.92, -- 2269
+			0 -- 2269
+		) -- 2269
+		uiInkDraw:drawSegment( -- 2270
+			Vec2(inX + 94, blankY - 7), -- 2270
+			Vec2(inX + inW - 116, blankY - 7), -- 2270
+			0.95, -- 2270
+			toColor(PALETTE.xuanInkSub, 155 * pulse) -- 2270
+		) -- 2270
+		texts:put( -- 2271
+			"xs", -- 2271
+			"（空行留待）", -- 2271
+			inX + inW - 104, -- 2271
+			blankY, -- 2271
+			toColor(PALETTE.xuanInkSub), -- 2271
+			0, -- 2271
+			0.5, -- 2271
+			"Left", -- 2271
+			1, -- 2271
+			0.82 * pulse, -- 2271
+			0 -- 2271
+		) -- 2271
+	end -- 2271
+	if p.phase == "tower-end" then -- 2271
+		local signY = inY + 46 -- 2276
+		texts:put( -- 2277
+			"banner", -- 2277
+			"向西守望", -- 2277
+			midX - 18, -- 2277
+			signY, -- 2277
+			toColor(PALETTE.xuanInk), -- 2277
+			0.5, -- 2277
+			0.5, -- 2277
+			"Center", -- 2277
+			6.5, -- 2277
+			0.92, -- 2277
+			0 -- 2277
+		) -- 2277
+		drawLoneSeal( -- 2278
+			uiInkDraw, -- 2278
+			art, -- 2278
+			texts, -- 2278
+			"reg_lone_seal", -- 2278
+			midX + 86, -- 2278
+			signY, -- 2278
+			22, -- 2278
+			42, -- 2278
+			"守", -- 2278
+			"望", -- 2278
+			PALETTE.sealRed, -- 2278
+			PALETTE.sealText, -- 2278
+			0.92, -- 2278
+			4 -- 2278
+		) -- 2278
+		drawSilkVeil( -- 2280
+			uiDraw, -- 2280
+			art, -- 2280
+			"reg_hint_veil", -- 2280
+			midX, -- 2280
+			cy - 28, -- 2280
+			390, -- 2280
+			32, -- 2280
+			PALETTE.inkWash, -- 2280
+			0.72, -- 2280
+			0 -- 2280
+		) -- 2280
+		local rawEndHint = assistHintsEnabled and (inputMode == "kbm" and "按 E / 左键继续     ·     Esc 暂歇" or "按 E 再次启程     ·     Esc 暂歇") or "Esc 暂歇" -- 2281
+		local endHint = getActiveTarget():adaptHintSentence(rawEndHint, inputMode, gamepadLayout) -- 2284
+		texts:put( -- 2285
+			"xs", -- 2285
+			endHint, -- 2285
+			midX, -- 2285
+			cy - 28, -- 2285
+			toColor(PALETTE.textMid), -- 2285
+			0.5, -- 2285
+			0.5, -- 2285
+			"Center", -- 2285
+			1.6, -- 2285
+			0.92, -- 2285
+			0.08 -- 2285
+		) -- 2285
+	end -- 2285
+end -- 2192
+function NarrativeRenderer.prototype.drawAreaBanner(self, uiDraw, uiInkDraw, art, texts, roomKey, w, h, safe) -- 2289
+	if safe == nil then -- 2289
+		safe = ZERO_SAFE_INSETS -- 2297
+	end -- 2297
+	local theme = themeOf(roomKey) -- 2299
+	local t = self.bannerT / math.max(0.1, self.bannerMax) -- 2300
+	local alpha = 1 -- 2301
+	if t > 0.82 then -- 2301
+		alpha = (1 - t) / 0.18 -- 2303
+	elseif t < 0.3 then -- 2303
+		alpha = t / 0.3 -- 2305
+	end -- 2305
+	alpha = math.max( -- 2307
+		0, -- 2307
+		math.min(1, alpha) -- 2307
+	) -- 2307
+	if alpha <= 0.02 then -- 2307
+		return -- 2309
+	end -- 2309
+	local titleStr = self.customWatermarkTitle ~= "" and self.customWatermarkTitle or theme.titleZh -- 2312
+	local subStr = self.customWatermarkSub ~= "" and self.customWatermarkSub or (theme.actCode .. " · ") .. theme.volumeTagZh -- 2313
+	local rx = w - 26 - safe.right -- 2314
+	local ty = h - 114 - safe.top -- 2315
+	local tw = math.max( -- 2316
+		visualTextWidth(titleStr, 20), -- 2316
+		visualTextWidth(subStr, 14) -- 2316
+	) + 34 -- 2316
+	local cx = rx - tw * 0.5 + 8 -- 2317
+	drawSilkVeil( -- 2319
+		uiDraw, -- 2319
+		art, -- 2319
+		"banner_veil", -- 2319
+		cx, -- 2319
+		ty - 8, -- 2319
+		tw + 16, -- 2319
+		48, -- 2319
+		PALETTE.inkWash, -- 2319
+		0.62 * alpha, -- 2319
+		-1 -- 2319
+	) -- 2319
+	drawHairline( -- 2320
+		uiInkDraw, -- 2320
+		art, -- 2320
+		"banner_line", -- 2320
+		cx, -- 2320
+		ty - 10, -- 2320
+		tw - 12, -- 2320
+		PALETTE.silkDim, -- 2320
+		0.52 * alpha, -- 2320
+		false, -- 2320
+		2 -- 2320
+	) -- 2320
+	local dotCol = (roomKey == "gate" or (string.find(titleStr, "北城门", nil, true) or 0) - 1 >= 0) and PALETTE.rouge or PALETTE.silkLine -- 2321
+	drawBlossomDot( -- 2322
+		uiInkDraw, -- 2322
+		art, -- 2322
+		"banner_mid_dot", -- 2322
+		rx - tw + 22, -- 2322
+		ty + 2, -- 2322
+		7, -- 2322
+		dotCol, -- 2322
+		0.84 * alpha, -- 2322
+		4 -- 2322
+	) -- 2322
+	texts:put( -- 2323
+		"sm", -- 2323
+		titleStr, -- 2323
+		rx, -- 2323
+		ty + 2, -- 2323
+		toColor(PALETTE.textBright), -- 2323
+		1, -- 2323
+		0.5, -- 2323
+		"Right", -- 2323
+		1.4, -- 2323
+		0.92 * alpha, -- 2323
+		0.08 -- 2323
+	) -- 2323
+	texts:put( -- 2324
+		"xs", -- 2324
+		subStr, -- 2324
+		rx, -- 2324
+		ty - 20, -- 2324
+		toColor(PALETTE.textMid), -- 2324
+		1, -- 2324
+		0.5, -- 2324
+		"Right", -- 2324
+		1.2, -- 2324
+		0.78 * alpha, -- 2324
+		0.06 -- 2324
+	) -- 2324
+end -- 2289
+return ____exports -- 2289

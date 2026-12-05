@@ -99,18 +99,24 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
 
     pushTopButtons(buttons, vp, ovW, ovH, safeR, gameplayActive, p, isMuted, isFullscreen, allowFullscreen) {
         const ps = Math.max(0.25, vp.portraitScale);
-        const bandLayout = vp.portraitUi && vp.topBarH <= 0;
-        if (bandLayout && !gameplayActive) {
+        const bandLayout = vp.isPortrait && vp.topBarH <= 0;
+        if (bandLayout && (!gameplayActive || (p !== undefined && p.paused))) {
             // 全屏菜单态：菜单页眉由 menus 自己负责，触控层不再叠胶囊钮。
             return;
         }
         const topBarH = vp.topBarH / ps;
         const safeT = vp.safe.top / ps;
         const barContentH = Math.max(32, topBarH - safeT);
-        // 新布局没有独立顶栏：暂歇/有声胶囊贴着舞台下缘、落在信息带右上角。
-        const topY = bandLayout
-            ? Math.max(vp.infoBandY0 / ps + 24, vp.infoBandY1 / ps - 26)
-            : ovH - safeT - barContentH * 0.5;
+        // 新布局没有独立顶栏：暂歇/有声胶囊落在信息带内容区右上角（与体力/章节徽章同一行），
+        // 信息带内容有 236 设计单位上限并垂直居中，这里按同一公式取内容区顶边。
+        let bandPillY = ovH - safeT - barContentH * 0.5;
+        if (bandLayout && vp.infoBandY1 > vp.infoBandY0) {
+            const bandDesignH = Math.min((vp.infoBandY1 - vp.infoBandY0) / Math.max(0.25, vp.uiFullScale), 286);
+            const bandPx = bandDesignH * Math.max(0.25, vp.uiFullScale);
+            const contentTop = vp.infoBandY1 - Math.max(0, (vp.infoBandY1 - vp.infoBandY0 - bandPx) * 0.5);
+            bandPillY = contentTop / ps - 26;
+        }
+        const topY = bandLayout ? bandPillY : ovH - safeT - barContentH * 0.5;
         const pillH = bandLayout ? 28 : Math.min(30, Math.max(26, Math.round(barContentH * 0.68)));
         let rx = ovW - safeR - 10;
 

@@ -56,6 +56,9 @@ import { ReloadWheelPlugin } from "Script/watch/fe/ui/reload_wheel";
 import { CraftBenchPlugin } from "Script/watch/fe/ui/craft_bench";
 import { computeEscortDeathButtons, RoguelikeUiPlugin } from "Script/watch/fe/ui/roguelike_ui";
 
+/** 竖屏信息带内容设计高度上限（状态行 72 + 目标卡 40 + 对白面板 88 + 行距）；触控层胶囊定位依赖同一数值。 */
+const PORTRAIT_BAND_DESIGN_H = 286;
+
 export class WatchFrontend {
     private occlusion = new DepthOcclusion();
     private worldFacade = new WorldFacadeRenderer();
@@ -644,7 +647,7 @@ export class WatchFrontend {
         const bandW = vp.fullW / scale;
         const bandDesignH = Math.max(24, (vp.infoBandY1 - vp.infoBandY0) / scale);
         // 信息带内容有上限高度：内容（顶栏状态 + 底缘对白）在带内垂直居中，避免高屏留出大片空黑。
-        const bandH = Math.min(bandDesignH, 236);
+        const bandH = Math.min(bandDesignH, PORTRAIT_BAND_DESIGN_H);
         const bandPx = bandH * scale;
         const bandY0 = vp.infoBandY0 + Math.max(0, Math.round(((vp.infoBandY1 - vp.infoBandY0) - bandPx) * 0.5));
         this.bandRoot.visible = true;
@@ -687,6 +690,20 @@ export class WatchFrontend {
             true,
             bandW,
             bandH,
+        );
+        this.narrative.drawPortraitBandGuidance(
+            this.bandDraw,
+            this.bandInk,
+            this.bandGlow,
+            this.bandArt,
+            this.bandTexts,
+            p,
+            bandW,
+            bandH,
+            assistHintsEnabled,
+            input.inputMode,
+            input.gamepadLayout,
+            safe,
         );
         this.narrative.drawPortraitBandDialogue(
             this.bandDraw,

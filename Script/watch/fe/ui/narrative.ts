@@ -1132,6 +1132,52 @@ export class NarrativeRenderer {
     }
 
     /**
+     * 竖屏信息带任务目标：把增强型目标卡画在信息带中部（状态行与对白面板之间），
+     * 舞台层不再重复绘制，保证竖屏下目标文案也是 12~14dp 可读字号。
+     */
+    drawPortraitBandGuidance(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        w: number,
+        h: number,
+        assistHintsEnabled: boolean,
+        inputMode: InputMode,
+        gamepadLayout: GamepadLayout,
+        safe: SafeInsets,
+        hasRouteTrackTop: boolean = false,
+        precomputedGuide?: ObjectiveGuideState,
+    ): void {
+        if (p.paused || p.craftBench.active || (p.reloadOpen && p.room.key !== "tutorial")) {
+            return;
+        }
+        // 信息带只有约 200~260 设计单位高：目标卡固定在带内中上部（状态行之下、对白面板之上）。
+        const bandCy = Math.max(112, h * 0.44);
+        this.drawGuidanceStrip(
+            uiDraw,
+            uiInkDraw,
+            uiGlow,
+            art,
+            texts,
+            p,
+            w,
+            h,
+            assistHintsEnabled,
+            inputMode,
+            gamepadLayout,
+            safe,
+            hasRouteTrackTop,
+            precomputedGuide,
+            true,
+            bandCy,
+            w - 64 - safe.left - safe.right,
+        );
+    }
+
+    /**
      * 竖屏信息带对白：把交互式关键对白 / 行进对白面板画在全屏信息带画布上（字号按全屏设计画布 ≈ 12~14dp）。
      * 信息带坐标以左下为原点、w×h 为设计画布；面板贴带底绘制，避免遮挡上方舞台。
      */
@@ -1152,7 +1198,7 @@ export class NarrativeRenderer {
             return;
         }
         if (p.isStoryDialogActive()) {
-            this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+            this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe, Math.max(50, h * 0.18));
             return;
         }
         if (this.activeLine === undefined) {
@@ -1163,9 +1209,8 @@ export class NarrativeRenderer {
         if (tier === "bark" && this.activeLine.urgent !== true && this.isCombatHot(p)) {
             return;
         }
-        const touchLift = inputMode === "touch" ? 20 : 0;
         const cx = w * 0.5;
-        const cy = Math.max(46, safe.bottom * 0.5 + 40 + touchLift);
+        const cy = Math.max(44, Math.min(70, h * 0.16));
         drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
             speaker: sp,
             who: this.activeLine.who,
@@ -1232,8 +1277,8 @@ export class NarrativeRenderer {
                 if (cam !== undefined && this.letterbox < 0.35) {
                     this.drawDiscoveryMarkers(uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe);
                 }
-                this.drawGuidanceStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide);
                 if (!skipDialogForBand) {
+                    this.drawGuidanceStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide);
                     this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
                 }
                 if (this.notePeekT > 0 && (p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-follow") {
@@ -1479,6 +1524,8 @@ export class NarrativeRenderer {
         hasRouteTrackTop: boolean = false,
         precomputedGuide?: ObjectiveGuideState,
         ignoreLetterbox: boolean = false,
+        bandCyOverride?: number,
+        cardMaxWOverride?: number,
     ): void {
         if (!ignoreLetterbox && this.letterbox > 0.45) {
             return;
@@ -1543,7 +1590,9 @@ export class NarrativeRenderer {
         this.lastActorRole = guide.actorRole;
 
         const changePop = this.guideChangeT > 0 ? Math.sin((this.guideChangeT / 0.45) * Math.PI) : 0;
-        const cy = h - topOffset - safe.top - changePop * 3.5;
+        const cy = bandCyOverride !== undefined
+            ? bandCyOverride - changePop * 3.5
+            : (h - topOffset - safe.top - changePop * 3.5);
 
         const isChild = guide.actorRole === "xiaoman";
         const roleLabel = isChild ? "满 · 小满" : "戍 · 周戍";
@@ -1555,7 +1604,9 @@ export class NarrativeRenderer {
         const stepCount = hasSteps ? Math.min(6, guide.stepProgress!.total) : 0;
         const stepW = hasSteps ? (stepCount * 12 + 38) : 0;
 
-        const maxCardW = Math.max(360, w - 410 - safe.left - safe.right);
+        const maxCardW = cardMaxWOverride !== undefined
+            ? Math.max(320, cardMaxWOverride)
+            : Math.max(360, w - 410 - safe.left - safe.right);
         const segs = this.splitInlineKeySegments(text);
         let bucket: "sm" | "xs" = "sm";
         let fontSize = 18;
@@ -1568,7 +1619,11 @@ export class NarrativeRenderer {
         }
         const cardW = Math.min(maxCardW, Math.max(310, chromeW + textW));
         const cardH = 40;
-        const leftX = cx - cardW * 0.5;
+        // 右侧为章节徽章（含触控暂歇钮避让）预留净空，避免居中的目标卡在 uiW=1280 档与徽章叠印。
+        const badgeReserve = 300 + Math.max(0, safe.right);
+        const edgeMargin = 24 + Math.max(0, safe.left);
+        const leftBound = Math.max(edgeMargin, w - badgeReserve - cardW);
+        const leftX = Math.max(edgeMargin, Math.min(cx - cardW * 0.5, leftBound));
         const botY = cy - cardH * 0.5;
 
         // 实感深墨底卡 + 细丝双边框 + 顶缘微光丝
@@ -1846,6 +1901,7 @@ export class NarrativeRenderer {
         inputMode: InputMode,
         gamepadLayout: GamepadLayout,
         safe: SafeInsets,
+        bandCy?: number,
     ): void {
         const curId = p.getCurrentStoryDialogId();
         const line = dialogueById(curId);
@@ -1854,8 +1910,8 @@ export class NarrativeRenderer {
         }
         this.lastRenderMode = "cinematic";
         const cx = w * 0.5;
-        const touchLift = inputMode === "touch" ? 28 : 0;
-        const cy = 62 + touchLift + safe.bottom * 0.5;
+        const touchLift = bandCy !== undefined ? 0 : (inputMode === "touch" ? 28 : 0);
+        const cy = bandCy !== undefined ? bandCy : (62 + touchLift + safe.bottom * 0.5);
         const stepNum = p.storyDialogIdx + 1;
         const totalNum = p.storyDialogIds.length;
         const ready = p.storyDialogElapsed >= 0.30;
