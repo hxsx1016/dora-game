@@ -663,10 +663,16 @@ export class AudioDirector {
     setWorldPlaySpeed(speed: number): void {
         // NaN/无穷防御：一旦 NaN 写进 SoLoud 声部/总线速度就再也回不来，会永久毁掉该总线的发声
         const next = speed === speed ? Math.max(0.25, Math.min(2.0, speed)) : 1.0;
+        const wasMuffled = this.bgmMuffled;
         const wantMuffle = next < 0.85;
         if (wantMuffle !== this.bgmMuffled) {
             this.bgmMuffled = wantMuffle;
             this.refreshBgmFilter();
+            if (wasMuffled && !wantMuffle) {
+                // 慢时换弹收盘（"换弹完成一瞬间"）：把完整音频现场写进诊断日志，
+                // 玩家再复现「换弹完成后没声音」时可直接定位是挂起粘连、源失效还是设备静音。
+                this.diagEvent("slowmo-exit");
+            }
         }
         if (Math.abs(next - this.worldPlaySpeed) < 0.001) {
             return;

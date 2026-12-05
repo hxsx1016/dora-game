@@ -545,2404 +545,2408 @@ function AudioDirector.prototype.setWorldPlaySpeed(self, speed) -- 663
 		0.25, -- 665
 		math.min(2, speed) -- 665
 	) or 1 -- 665
-	local wantMuffle = next < 0.85 -- 666
-	if wantMuffle ~= self.bgmMuffled then -- 667
-		self.bgmMuffled = wantMuffle -- 668
-		self:refreshBgmFilter() -- 669
-	end -- 669
-	if math.abs(next - self.worldPlaySpeed) < 0.001 then -- 671
-		return -- 672
-	end -- 672
-	self.worldPlaySpeed = next -- 674
-	local worldTracks = {"wind", "water", "ambience", "sfx"} -- 678
-	local i = 0 -- 679
-	do -- 679
-		i = 0 -- 680
-		while i < #worldTracks do -- 680
-			do -- 680
-				local bus = self.buses[worldTracks[i + 1]] -- 681
-				if bus == nil then -- 682
-					goto __continue99 -- 683
-				end -- 683
-				do -- 683
-					pcall(function() -- 683
-						if type(bus.fadePlaySpeed) == "function" then -- 686
-							bus:fadePlaySpeed(WORLD_SPEED_FADE_SEC, next) -- 687
-						else -- 687
-							bus.playSpeed = next -- 689
-						end -- 689
-					end) -- 689
+	local wasMuffled = self.bgmMuffled -- 666
+	local wantMuffle = next < 0.85 -- 667
+	if wantMuffle ~= self.bgmMuffled then -- 668
+		self.bgmMuffled = wantMuffle -- 669
+		self:refreshBgmFilter() -- 670
+		if wasMuffled and not wantMuffle then -- 671
+			self:diagEvent("slowmo-exit") -- 674
+		end -- 674
+	end -- 674
+	if math.abs(next - self.worldPlaySpeed) < 0.001 then -- 677
+		return -- 678
+	end -- 678
+	self.worldPlaySpeed = next -- 680
+	local worldTracks = {"wind", "water", "ambience", "sfx"} -- 684
+	local i = 0 -- 685
+	do -- 685
+		i = 0 -- 686
+		while i < #worldTracks do -- 686
+			do -- 686
+				local bus = self.buses[worldTracks[i + 1]] -- 687
+				if bus == nil then -- 688
+					goto __continue100 -- 689
 				end -- 689
-			end -- 689
-			::__continue99:: -- 689
-			i = i + 1 -- 680
-		end -- 680
-	end -- 680
+				do -- 689
+					pcall(function() -- 689
+						if type(bus.fadePlaySpeed) == "function" then -- 692
+							bus:fadePlaySpeed(WORLD_SPEED_FADE_SEC, next) -- 693
+						else -- 693
+							bus.playSpeed = next -- 695
+						end -- 695
+					end) -- 695
+				end -- 695
+			end -- 695
+			::__continue100:: -- 695
+			i = i + 1 -- 686
+		end -- 686
+	end -- 686
 end -- 663
-function AudioDirector.prototype.setSpaceMuffled(self, muffled) -- 698
-	if self.spaceMuffled == muffled then -- 699
-		return -- 700
-	end -- 700
-	self.spaceMuffled = muffled -- 702
-	self:refreshEnvFilter() -- 703
-end -- 698
-function AudioDirector.prototype.setMenuSubscreenMuffled(self, muffled) -- 707
-	if self.menuSubMuffled == muffled then -- 708
-		return -- 709
-	end -- 709
-	self.menuSubMuffled = muffled -- 711
-	self:refreshBgmFilter() -- 712
-end -- 707
-function AudioDirector.prototype.refreshBgmFilter(self) -- 715
-	local nextMode = "none" -- 716
-	if self.bgmMuffled then -- 717
-		nextMode = "slowmo" -- 718
-	elseif self.paused then -- 719
-		nextMode = "pause" -- 720
-	elseif self.menuSubMuffled then -- 721
-		nextMode = "menusub" -- 722
-	end -- 722
-	if nextMode == self.bgmFilterMode then -- 724
-		return -- 725
-	end -- 725
-	self.bgmFilterMode = nextMode -- 727
-	if nextMode == "slowmo" then -- 728
-		self.bgmFilterAttached = safeSetLowpass( -- 729
-			self.bgmBus, -- 729
-			true, -- 729
-			950, -- 729
-			0.18, -- 729
-			self.bgmFilterAttached -- 729
-		) -- 729
-	elseif nextMode == "pause" then -- 730
-		self.bgmFilterAttached = safeSetLowpass( -- 731
-			self.bgmBus, -- 731
-			true, -- 731
-			1350, -- 731
-			0.22, -- 731
-			self.bgmFilterAttached -- 731
-		) -- 731
-	elseif nextMode == "menusub" then -- 732
-		self.bgmFilterAttached = safeSetLowpass( -- 733
-			self.bgmBus, -- 733
-			true, -- 733
-			3600, -- 733
-			0.25, -- 733
-			self.bgmFilterAttached -- 733
-		) -- 733
-	else -- 733
+function AudioDirector.prototype.setSpaceMuffled(self, muffled) -- 704
+	if self.spaceMuffled == muffled then -- 705
+		return -- 706
+	end -- 706
+	self.spaceMuffled = muffled -- 708
+	self:refreshEnvFilter() -- 709
+end -- 704
+function AudioDirector.prototype.setMenuSubscreenMuffled(self, muffled) -- 713
+	if self.menuSubMuffled == muffled then -- 714
+		return -- 715
+	end -- 715
+	self.menuSubMuffled = muffled -- 717
+	self:refreshBgmFilter() -- 718
+end -- 713
+function AudioDirector.prototype.refreshBgmFilter(self) -- 721
+	local nextMode = "none" -- 722
+	if self.bgmMuffled then -- 723
+		nextMode = "slowmo" -- 724
+	elseif self.paused then -- 725
+		nextMode = "pause" -- 726
+	elseif self.menuSubMuffled then -- 727
+		nextMode = "menusub" -- 728
+	end -- 728
+	if nextMode == self.bgmFilterMode then -- 730
+		return -- 731
+	end -- 731
+	self.bgmFilterMode = nextMode -- 733
+	if nextMode == "slowmo" then -- 734
 		self.bgmFilterAttached = safeSetLowpass( -- 735
 			self.bgmBus, -- 735
-			false, -- 735
-			7900, -- 735
-			0.25, -- 735
+			true, -- 735
+			950, -- 735
+			0.18, -- 735
 			self.bgmFilterAttached -- 735
 		) -- 735
-	end -- 735
-end -- 715
-function AudioDirector.prototype.refreshEnvFilter(self) -- 739
-	local nextMode = "none" -- 740
-	if self.paused then -- 741
-		nextMode = "pause" -- 742
-	elseif self.spaceMuffled then -- 743
-		nextMode = "space" -- 744
-	end -- 744
-	if nextMode == self.envFilterMode then -- 746
-		return -- 747
-	end -- 747
-	self.envFilterMode = nextMode -- 749
-	if nextMode == "pause" then -- 750
-		self.windFilterAttached = safeSetLowpass( -- 751
-			self.buses.wind, -- 751
-			true, -- 751
-			900, -- 751
-			0.22, -- 751
-			self.windFilterAttached -- 751
-		) -- 751
-		self.ambFilterAttached = safeSetLowpass( -- 752
-			self.buses.ambience, -- 752
-			true, -- 752
-			1100, -- 752
-			0.22, -- 752
-			self.ambFilterAttached -- 752
-		) -- 752
-		self.waterFilterAttached = safeSetLowpass( -- 753
-			self.buses.water, -- 753
-			true, -- 753
-			1000, -- 753
-			0.22, -- 753
-			self.waterFilterAttached -- 753
-		) -- 753
-	elseif nextMode == "space" then -- 754
-		self.windFilterAttached = safeSetLowpass( -- 755
-			self.buses.wind, -- 755
-			true, -- 755
-			1100, -- 755
-			0.25, -- 755
-			self.windFilterAttached -- 755
-		) -- 755
-		self.ambFilterAttached = safeSetLowpass( -- 756
-			self.buses.ambience, -- 756
-			true, -- 756
-			1450, -- 756
-			0.25, -- 756
-			self.ambFilterAttached -- 756
-		) -- 756
-		self.waterFilterAttached = safeSetLowpass( -- 757
-			self.buses.water, -- 757
-			false, -- 757
-			7900, -- 757
-			0.25, -- 757
-			self.waterFilterAttached -- 757
+	elseif nextMode == "pause" then -- 736
+		self.bgmFilterAttached = safeSetLowpass( -- 737
+			self.bgmBus, -- 737
+			true, -- 737
+			1350, -- 737
+			0.22, -- 737
+			self.bgmFilterAttached -- 737
+		) -- 737
+	elseif nextMode == "menusub" then -- 738
+		self.bgmFilterAttached = safeSetLowpass( -- 739
+			self.bgmBus, -- 739
+			true, -- 739
+			3600, -- 739
+			0.25, -- 739
+			self.bgmFilterAttached -- 739
+		) -- 739
+	else -- 739
+		self.bgmFilterAttached = safeSetLowpass( -- 741
+			self.bgmBus, -- 741
+			false, -- 741
+			7900, -- 741
+			0.25, -- 741
+			self.bgmFilterAttached -- 741
+		) -- 741
+	end -- 741
+end -- 721
+function AudioDirector.prototype.refreshEnvFilter(self) -- 745
+	local nextMode = "none" -- 746
+	if self.paused then -- 747
+		nextMode = "pause" -- 748
+	elseif self.spaceMuffled then -- 749
+		nextMode = "space" -- 750
+	end -- 750
+	if nextMode == self.envFilterMode then -- 752
+		return -- 753
+	end -- 753
+	self.envFilterMode = nextMode -- 755
+	if nextMode == "pause" then -- 756
+		self.windFilterAttached = safeSetLowpass( -- 757
+			self.buses.wind, -- 757
+			true, -- 757
+			900, -- 757
+			0.22, -- 757
+			self.windFilterAttached -- 757
 		) -- 757
-	else -- 757
-		self.windFilterAttached = safeSetLowpass( -- 759
-			self.buses.wind, -- 759
-			false, -- 759
-			7900, -- 759
-			0.25, -- 759
-			self.windFilterAttached -- 759
+		self.ambFilterAttached = safeSetLowpass( -- 758
+			self.buses.ambience, -- 758
+			true, -- 758
+			1100, -- 758
+			0.22, -- 758
+			self.ambFilterAttached -- 758
+		) -- 758
+		self.waterFilterAttached = safeSetLowpass( -- 759
+			self.buses.water, -- 759
+			true, -- 759
+			1000, -- 759
+			0.22, -- 759
+			self.waterFilterAttached -- 759
 		) -- 759
-		self.ambFilterAttached = safeSetLowpass( -- 760
-			self.buses.ambience, -- 760
-			false, -- 760
-			7900, -- 760
-			0.25, -- 760
-			self.ambFilterAttached -- 760
-		) -- 760
-		self.waterFilterAttached = safeSetLowpass( -- 761
-			self.buses.water, -- 761
-			false, -- 761
-			7900, -- 761
+	elseif nextMode == "space" then -- 760
+		self.windFilterAttached = safeSetLowpass( -- 761
+			self.buses.wind, -- 761
+			true, -- 761
+			1100, -- 761
 			0.25, -- 761
-			self.waterFilterAttached -- 761
+			self.windFilterAttached -- 761
 		) -- 761
-	end -- 761
-end -- 739
-function AudioDirector.prototype.effectiveTrackGain(self, track) -- 765
-	if self.trackMuted[track] then -- 766
-		return 0 -- 767
+		self.ambFilterAttached = safeSetLowpass( -- 762
+			self.buses.ambience, -- 762
+			true, -- 762
+			1450, -- 762
+			0.25, -- 762
+			self.ambFilterAttached -- 762
+		) -- 762
+		self.waterFilterAttached = safeSetLowpass( -- 763
+			self.buses.water, -- 763
+			false, -- 763
+			7900, -- 763
+			0.25, -- 763
+			self.waterFilterAttached -- 763
+		) -- 763
+	else -- 763
+		self.windFilterAttached = safeSetLowpass( -- 765
+			self.buses.wind, -- 765
+			false, -- 765
+			7900, -- 765
+			0.25, -- 765
+			self.windFilterAttached -- 765
+		) -- 765
+		self.ambFilterAttached = safeSetLowpass( -- 766
+			self.buses.ambience, -- 766
+			false, -- 766
+			7900, -- 766
+			0.25, -- 766
+			self.ambFilterAttached -- 766
+		) -- 766
+		self.waterFilterAttached = safeSetLowpass( -- 767
+			self.buses.water, -- 767
+			false, -- 767
+			7900, -- 767
+			0.25, -- 767
+			self.waterFilterAttached -- 767
+		) -- 767
 	end -- 767
-	local userCat = track == "voice" and self.userVoiceVol or self.userSfxVol -- 769
-	local pauseScale = 1 -- 770
-	if self.paused then -- 771
-		if track == "sfx" or track == "voice" then -- 772
-			pauseScale = 0 -- 773
-		else -- 773
-			pauseScale = 0.28 -- 776
-		end -- 776
-	end -- 776
-	return clamp01(self.trackVolumes[track] * self.userMasterVol * userCat * pauseScale * self.suspendGain) -- 779
-end -- 765
-function AudioDirector.prototype.effectiveUiGain(self) -- 782
-	if self:isAllMuted() or self.trackMuted.sfx then -- 783
-		return 0 -- 784
-	end -- 784
-	return clamp01(self.userMasterVol * self.userSfxVol * self.suspendGain) -- 786
-end -- 782
-function AudioDirector.prototype.effectiveBgmGain(self) -- 789
-	if self.bgmMuted then -- 790
-		return 0 -- 791
-	end -- 791
-	return clamp01(self.bgmVolume * self.bgmDuckGain * self.bgmPauseGain * self.bgmMenuSubGain * self.userMasterVol * self.userBgmVol * self.suspendGain) -- 793
-end -- 789
-function AudioDirector.prototype.syncBusGain(self, track) -- 804
-	local bus = self.buses[track] -- 805
-	local gain = self:effectiveTrackGain(track) -- 806
-	if bus ~= nil then -- 807
-		if math.abs(self.lastAppliedTrackGain[track] - gain) >= VOL_EPS then -- 808
-			bus.volume = gain -- 809
-			self.lastAppliedTrackGain[track] = gain -- 810
-		end -- 810
-		return -- 812
-	end -- 812
-	self.lastAppliedTrackGain[track] = gain -- 814
-	for id in pairs(self.activeLoops) do -- 816
-		local e = self.activeLoops[id] -- 817
-		if e.track == track and e.source ~= nil then -- 818
-			local v = e.volume * gain -- 819
-			if math.abs(e.lastAppliedVol - v) >= VOL_EPS then -- 820
-				e.source.volume = v -- 821
-				e.lastAppliedVol = v -- 822
-			end -- 822
-		end -- 822
-	end -- 822
-	for id in pairs(self.sceneAmbSlots) do -- 826
-		local e = self.sceneAmbSlots[id] -- 827
-		if e.track == track and e.source ~= nil then -- 828
-			local v = e.volume * gain -- 829
-			if math.abs(e.lastAppliedVol - v) >= VOL_EPS then -- 830
-				e.source.volume = v -- 831
-				e.lastAppliedVol = v -- 832
-			end -- 832
-		end -- 832
-	end -- 832
-	if self.menuAmbSlot ~= nil and self.menuAmbSlot.track == track and self.menuAmbSlot.source ~= nil then -- 836
-		local v = self.menuAmbSlot.volume * gain -- 837
-		if math.abs(self.menuAmbSlot.lastAppliedVol - v) >= VOL_EPS then -- 838
-			self.menuAmbSlot.source.volume = v -- 839
-			self.menuAmbSlot.lastAppliedVol = v -- 840
-		end -- 840
-	end -- 840
-end -- 804
-function AudioDirector.prototype.syncUiBusGain(self) -- 845
-	local gain = self:effectiveUiGain() -- 846
-	if self.uiBus ~= nil and math.abs(self.lastAppliedUiBusGain - gain) >= VOL_EPS then -- 847
-		self.uiBus.volume = gain -- 848
-		self.lastAppliedUiBusGain = gain -- 849
-	end -- 849
-end -- 845
-function AudioDirector.prototype.syncBgmBusGain(self) -- 853
-	local gain = self:effectiveBgmGain() -- 854
-	if self.bgmBus ~= nil then -- 855
-		if math.abs(self.lastAppliedBgmBusGain - gain) >= VOL_EPS then -- 856
-			self.bgmBus.volume = gain -- 857
-			self.lastAppliedBgmBusGain = gain -- 858
-		end -- 858
-	else -- 858
-		self.lastAppliedBgmBusGain = gain -- 861
-		if self.bgmCurrent ~= nil then -- 862
-			self:applyBgmSlotGain(self.bgmCurrent) -- 863
-		end -- 863
-		if self.bgmFading ~= nil then -- 865
-			self:applyBgmSlotGain(self.bgmFading) -- 866
-		end -- 866
-		if self.bgmLayer ~= nil then -- 868
-			self:applyBgmLayerGain(self.bgmLayer) -- 869
+end -- 745
+function AudioDirector.prototype.effectiveTrackGain(self, track) -- 771
+	if self.trackMuted[track] then -- 772
+		return 0 -- 773
+	end -- 773
+	local userCat = track == "voice" and self.userVoiceVol or self.userSfxVol -- 775
+	local pauseScale = 1 -- 776
+	if self.paused then -- 777
+		if track == "sfx" or track == "voice" then -- 778
+			pauseScale = 0 -- 779
+		else -- 779
+			pauseScale = 0.28 -- 782
+		end -- 782
+	end -- 782
+	return clamp01(self.trackVolumes[track] * self.userMasterVol * userCat * pauseScale * self.suspendGain) -- 785
+end -- 771
+function AudioDirector.prototype.effectiveUiGain(self) -- 788
+	if self:isAllMuted() or self.trackMuted.sfx then -- 789
+		return 0 -- 790
+	end -- 790
+	return clamp01(self.userMasterVol * self.userSfxVol * self.suspendGain) -- 792
+end -- 788
+function AudioDirector.prototype.effectiveBgmGain(self) -- 795
+	if self.bgmMuted then -- 796
+		return 0 -- 797
+	end -- 797
+	return clamp01(self.bgmVolume * self.bgmDuckGain * self.bgmPauseGain * self.bgmMenuSubGain * self.userMasterVol * self.userBgmVol * self.suspendGain) -- 799
+end -- 795
+function AudioDirector.prototype.syncBusGain(self, track) -- 810
+	local bus = self.buses[track] -- 811
+	local gain = self:effectiveTrackGain(track) -- 812
+	if bus ~= nil then -- 813
+		if math.abs(self.lastAppliedTrackGain[track] - gain) >= VOL_EPS then -- 814
+			bus.volume = gain -- 815
+			self.lastAppliedTrackGain[track] = gain -- 816
+		end -- 816
+		return -- 818
+	end -- 818
+	self.lastAppliedTrackGain[track] = gain -- 820
+	for id in pairs(self.activeLoops) do -- 822
+		local e = self.activeLoops[id] -- 823
+		if e.track == track and e.source ~= nil then -- 824
+			local v = e.volume * gain -- 825
+			if math.abs(e.lastAppliedVol - v) >= VOL_EPS then -- 826
+				e.source.volume = v -- 827
+				e.lastAppliedVol = v -- 828
+			end -- 828
+		end -- 828
+	end -- 828
+	for id in pairs(self.sceneAmbSlots) do -- 832
+		local e = self.sceneAmbSlots[id] -- 833
+		if e.track == track and e.source ~= nil then -- 834
+			local v = e.volume * gain -- 835
+			if math.abs(e.lastAppliedVol - v) >= VOL_EPS then -- 836
+				e.source.volume = v -- 837
+				e.lastAppliedVol = v -- 838
+			end -- 838
+		end -- 838
+	end -- 838
+	if self.menuAmbSlot ~= nil and self.menuAmbSlot.track == track and self.menuAmbSlot.source ~= nil then -- 842
+		local v = self.menuAmbSlot.volume * gain -- 843
+		if math.abs(self.menuAmbSlot.lastAppliedVol - v) >= VOL_EPS then -- 844
+			self.menuAmbSlot.source.volume = v -- 845
+			self.menuAmbSlot.lastAppliedVol = v -- 846
+		end -- 846
+	end -- 846
+end -- 810
+function AudioDirector.prototype.syncUiBusGain(self) -- 851
+	local gain = self:effectiveUiGain() -- 852
+	if self.uiBus ~= nil and math.abs(self.lastAppliedUiBusGain - gain) >= VOL_EPS then -- 853
+		self.uiBus.volume = gain -- 854
+		self.lastAppliedUiBusGain = gain -- 855
+	end -- 855
+end -- 851
+function AudioDirector.prototype.syncBgmBusGain(self) -- 859
+	local gain = self:effectiveBgmGain() -- 860
+	if self.bgmBus ~= nil then -- 861
+		if math.abs(self.lastAppliedBgmBusGain - gain) >= VOL_EPS then -- 862
+			self.bgmBus.volume = gain -- 863
+			self.lastAppliedBgmBusGain = gain -- 864
+		end -- 864
+	else -- 864
+		self.lastAppliedBgmBusGain = gain -- 867
+		if self.bgmCurrent ~= nil then -- 868
+			self:applyBgmSlotGain(self.bgmCurrent) -- 869
 		end -- 869
-	end -- 869
-end -- 853
-function AudioDirector.prototype.syncAllBusGains(self) -- 874
-	local i = 0 -- 875
-	do -- 875
-		i = 0 -- 876
-		while i < #ALL_TRACKS do -- 876
-			self:syncBusGain(ALL_TRACKS[i + 1]) -- 877
-			i = i + 1 -- 876
-		end -- 876
-	end -- 876
-	self:syncBgmBusGain() -- 879
-	self:syncUiBusGain() -- 880
-end -- 874
-function AudioDirector.prototype.applyBgmSlotGain(self, slot) -- 883
-	if slot.source == nil then -- 884
-		return -- 885
-	end -- 885
-	local cueVol = clamp01(slot.baseVolume * slot.currentFade) -- 887
-	local target = self.bgmBus ~= nil and cueVol or cueVol * self:effectiveBgmGain() -- 888
-	if math.abs(slot.lastAppliedVol - target) >= VOL_EPS then -- 889
-		slot.source.volume = target -- 890
-		slot.lastAppliedVol = target -- 891
+		if self.bgmFading ~= nil then -- 871
+			self:applyBgmSlotGain(self.bgmFading) -- 872
+		end -- 872
+		if self.bgmLayer ~= nil then -- 874
+			self:applyBgmLayerGain(self.bgmLayer) -- 875
+		end -- 875
+	end -- 875
+end -- 859
+function AudioDirector.prototype.syncAllBusGains(self) -- 880
+	local i = 0 -- 881
+	do -- 881
+		i = 0 -- 882
+		while i < #ALL_TRACKS do -- 882
+			self:syncBusGain(ALL_TRACKS[i + 1]) -- 883
+			i = i + 1 -- 882
+		end -- 882
+	end -- 882
+	self:syncBgmBusGain() -- 885
+	self:syncUiBusGain() -- 886
+end -- 880
+function AudioDirector.prototype.applyBgmSlotGain(self, slot) -- 889
+	if slot.source == nil then -- 890
+		return -- 891
 	end -- 891
-end -- 883
-function AudioDirector.prototype.applyBgmLayerGain(self, layer) -- 895
-	if layer.source == nil then -- 896
-		return -- 897
+	local cueVol = clamp01(slot.baseVolume * slot.currentFade) -- 893
+	local target = self.bgmBus ~= nil and cueVol or cueVol * self:effectiveBgmGain() -- 894
+	if math.abs(slot.lastAppliedVol - target) >= VOL_EPS then -- 895
+		slot.source.volume = target -- 896
+		slot.lastAppliedVol = target -- 897
 	end -- 897
-	local cueVol = clamp01(layer.baseVolume * layer.currentMix) -- 899
-	local target = self.bgmBus ~= nil and cueVol or cueVol * self:effectiveBgmGain() -- 900
-	if math.abs(layer.lastAppliedVol - target) >= VOL_EPS then -- 901
-		layer.source.volume = target -- 902
-		layer.lastAppliedVol = target -- 903
+end -- 889
+function AudioDirector.prototype.applyBgmLayerGain(self, layer) -- 901
+	if layer.source == nil then -- 902
+		return -- 903
 	end -- 903
-end -- 895
-function AudioDirector.prototype.startBgmSlotSource(self, slot) -- 907
-	if slot.path == "" or not Content:exist(slot.path) then -- 908
-		return false -- 909
+	local cueVol = clamp01(layer.baseVolume * layer.currentMix) -- 905
+	local target = self.bgmBus ~= nil and cueVol or cueVol * self:effectiveBgmGain() -- 906
+	if math.abs(layer.lastAppliedVol - target) >= VOL_EPS then -- 907
+		layer.source.volume = target -- 908
+		layer.lastAppliedVol = target -- 909
 	end -- 909
-	local src = safeCreateSource(slot.path, false, self.bgmBus) -- 911
-	if src ~= nil then -- 912
-		src.looping = slot.looping -- 913
-		if slot.looping and slot.loopPoint > 0.01 then -- 914
-			do -- 914
-				pcall(function() -- 914
-					src:setLoopPoint(slot.loopPoint) -- 916
-				end) -- 916
-			end -- 916
-		end -- 916
-		do -- 916
-			pcall(function() -- 916
-				src:setProtected(true) -- 922
-			end) -- 922
+end -- 901
+function AudioDirector.prototype.startBgmSlotSource(self, slot) -- 913
+	if slot.path == "" or not Content:exist(slot.path) then -- 914
+		return false -- 915
+	end -- 915
+	local src = safeCreateSource(slot.path, false, self.bgmBus) -- 917
+	if src ~= nil then -- 918
+		src.looping = slot.looping -- 919
+		if slot.looping and slot.loopPoint > 0.01 then -- 920
+			do -- 920
+				pcall(function() -- 920
+					src:setLoopPoint(slot.loopPoint) -- 922
+				end) -- 922
+			end -- 922
 		end -- 922
-		slot.source = src -- 926
-		local initFade = math.max(0.001, slot.currentFade) -- 928
-		local initCue = clamp01(slot.baseVolume * initFade) -- 929
-		local initVol = self.bgmBus ~= nil and initCue or initCue * self:effectiveBgmGain() -- 930
-		src.volume = math.max(0.001, initVol) -- 931
-		slot.lastAppliedVol = src.volume -- 932
-		if self.hostNode ~= nil then -- 933
-			src:addTo(self.hostNode) -- 934
-		end -- 934
-		local ok = safePlayBackground(src) -- 936
-		if ok then -- 937
-			return true -- 938
-		end -- 938
-		src:removeFromParent(true) -- 940
-		slot.source = nil -- 941
-	end -- 941
-	local h = safeAudioPlay(slot.path, slot.looping) -- 943
-	if h > 0 then -- 944
-		slot.handler = h -- 945
-		return true -- 946
-	end -- 946
-	return false -- 948
-end -- 907
-function AudioDirector.prototype.startBgmLayerSource(self, layer) -- 951
-	if layer.path == "" or not Content:exist(layer.path) then -- 952
-		return false -- 953
-	end -- 953
-	local src = safeCreateSource(layer.path, false, self.bgmBus) -- 955
-	if src ~= nil then -- 956
-		src.looping = true -- 957
-		do -- 957
-			pcall(function() -- 957
-				src:setProtected(true) -- 959
-			end) -- 959
-		end -- 959
-		layer.source = src -- 963
-		src.volume = 0.001 -- 964
-		layer.lastAppliedVol = 0.001 -- 965
-		if self.hostNode ~= nil then -- 966
-			src:addTo(self.hostNode) -- 967
-		end -- 967
-		local ok = safePlayBackground(src) -- 969
-		if ok then -- 970
-			return true -- 971
-		end -- 971
-		src:removeFromParent(true) -- 973
-		layer.source = nil -- 974
-	end -- 974
-	return false -- 976
-end -- 951
-function AudioDirector.prototype.disposeBgmSlot(self, slot, fadeSec) -- 979
-	if fadeSec == nil then -- 979
-		fadeSec = 0 -- 979
-	end -- 979
-	if slot == nil then -- 980
-		return -- 981
-	end -- 981
-	if slot.source ~= nil then -- 983
-		do -- 983
-			pcall(function() -- 983
-				slot.source:stop(fadeSec) -- 985
-			end) -- 985
-		end -- 985
-		slot.source:removeFromParent(true) -- 989
-		slot.source = nil -- 990
-	end -- 990
-	if slot.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 992
-		Audio:stop(slot.handler) -- 993
-		slot.handler = nil -- 994
-	end -- 994
-end -- 979
-function AudioDirector.prototype.retireBgmSlot(self, slot, fadeSec) -- 1002
-	if slot == nil then -- 1003
-		return -- 1004
-	end -- 1004
-	local fade = math.max(0.03, fadeSec) -- 1006
-	if slot.source ~= nil then -- 1007
-		do -- 1007
-			pcall(function() -- 1007
-				slot.source:stop(fade) -- 1009
-			end) -- 1009
-		end -- 1009
-		local ____self_retiringBgm_0 = self.retiringBgm -- 1013
-		____self_retiringBgm_0[#____self_retiringBgm_0 + 1] = {source = slot.source, handler = nil, removeAt = self.clockSec + fade + 0.15} -- 1013
-		slot.source = nil -- 1014
-	end -- 1014
-	if slot.handler ~= nil then -- 1016
-		local ____self_retiringBgm_1 = self.retiringBgm -- 1017
-		____self_retiringBgm_1[#____self_retiringBgm_1 + 1] = {source = nil, handler = slot.handler, removeAt = self.clockSec + fade + 0.15} -- 1017
-		slot.handler = nil -- 1018
-	end -- 1018
-end -- 1002
-function AudioDirector.prototype.sweepRetiringBgm(self) -- 1022
-	if #self.retiringBgm == 0 then -- 1023
-		return -- 1024
+		do -- 922
+			pcall(function() -- 922
+				src:setProtected(true) -- 928
+			end) -- 928
+		end -- 928
+		slot.source = src -- 932
+		local initFade = math.max(0.001, slot.currentFade) -- 934
+		local initCue = clamp01(slot.baseVolume * initFade) -- 935
+		local initVol = self.bgmBus ~= nil and initCue or initCue * self:effectiveBgmGain() -- 936
+		src.volume = math.max(0.001, initVol) -- 937
+		slot.lastAppliedVol = src.volume -- 938
+		if self.hostNode ~= nil then -- 939
+			src:addTo(self.hostNode) -- 940
+		end -- 940
+		local ok = safePlayBackground(src) -- 942
+		if ok then -- 943
+			return true -- 944
+		end -- 944
+		src:removeFromParent(true) -- 946
+		slot.source = nil -- 947
+	end -- 947
+	local h = safeAudioPlay(slot.path, slot.looping) -- 949
+	if h > 0 then -- 950
+		slot.handler = h -- 951
+		return true -- 952
+	end -- 952
+	return false -- 954
+end -- 913
+function AudioDirector.prototype.startBgmLayerSource(self, layer) -- 957
+	if layer.path == "" or not Content:exist(layer.path) then -- 958
+		return false -- 959
+	end -- 959
+	local src = safeCreateSource(layer.path, false, self.bgmBus) -- 961
+	if src ~= nil then -- 962
+		src.looping = true -- 963
+		do -- 963
+			pcall(function() -- 963
+				src:setProtected(true) -- 965
+			end) -- 965
+		end -- 965
+		layer.source = src -- 969
+		src.volume = 0.001 -- 970
+		layer.lastAppliedVol = 0.001 -- 971
+		if self.hostNode ~= nil then -- 972
+			src:addTo(self.hostNode) -- 973
+		end -- 973
+		local ok = safePlayBackground(src) -- 975
+		if ok then -- 976
+			return true -- 977
+		end -- 977
+		src:removeFromParent(true) -- 979
+		layer.source = nil -- 980
+	end -- 980
+	return false -- 982
+end -- 957
+function AudioDirector.prototype.disposeBgmSlot(self, slot, fadeSec) -- 985
+	if fadeSec == nil then -- 985
+		fadeSec = 0 -- 985
+	end -- 985
+	if slot == nil then -- 986
+		return -- 987
+	end -- 987
+	if slot.source ~= nil then -- 989
+		do -- 989
+			pcall(function() -- 989
+				slot.source:stop(fadeSec) -- 991
+			end) -- 991
+		end -- 991
+		slot.source:removeFromParent(true) -- 995
+		slot.source = nil -- 996
+	end -- 996
+	if slot.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 998
+		Audio:stop(slot.handler) -- 999
+		slot.handler = nil -- 1000
+	end -- 1000
+end -- 985
+function AudioDirector.prototype.retireBgmSlot(self, slot, fadeSec) -- 1008
+	if slot == nil then -- 1009
+		return -- 1010
+	end -- 1010
+	local fade = math.max(0.03, fadeSec) -- 1012
+	if slot.source ~= nil then -- 1013
+		do -- 1013
+			pcall(function() -- 1013
+				slot.source:stop(fade) -- 1015
+			end) -- 1015
+		end -- 1015
+		local ____self_retiringBgm_0 = self.retiringBgm -- 1019
+		____self_retiringBgm_0[#____self_retiringBgm_0 + 1] = {source = slot.source, handler = nil, removeAt = self.clockSec + fade + 0.15} -- 1019
+		slot.source = nil -- 1020
+	end -- 1020
+	if slot.handler ~= nil then -- 1022
+		local ____self_retiringBgm_1 = self.retiringBgm -- 1023
+		____self_retiringBgm_1[#____self_retiringBgm_1 + 1] = {source = nil, handler = slot.handler, removeAt = self.clockSec + fade + 0.15} -- 1023
+		slot.handler = nil -- 1024
 	end -- 1024
-	local w = 0 -- 1026
-	do -- 1026
-		local i = 0 -- 1027
-		while i < #self.retiringBgm do -- 1027
-			do -- 1027
-				local r = self.retiringBgm[i + 1] -- 1028
-				if self.clockSec < r.removeAt then -- 1029
-					self.retiringBgm[w + 1] = r -- 1030
-					w = w + 1 -- 1031
-					goto __continue192 -- 1032
-				end -- 1032
-				if r.source ~= nil then -- 1034
-					do -- 1034
-						pcall(function() -- 1034
-							r.source:removeFromParent(true) -- 1036
-						end) -- 1036
-					end -- 1036
-				end -- 1036
-				if r.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1041
-					do -- 1041
-						pcall(function() -- 1041
-							Audio:stop(r.handler) -- 1043
-						end) -- 1043
-					end -- 1043
-				end -- 1043
-			end -- 1043
-			::__continue192:: -- 1043
-			i = i + 1 -- 1027
-		end -- 1027
-	end -- 1027
-	__TS__ArraySetLength(self.retiringBgm, w) -- 1049
-end -- 1022
-function AudioDirector.prototype.retryStalledBgm(self) -- 1056
-	local slot = self.bgmCurrent -- 1057
-	if slot == nil or slot.source ~= nil or slot.handler ~= nil then -- 1058
-		return -- 1059
-	end -- 1059
-	if slot.retryAt < 0 or self.clockSec < slot.retryAt then -- 1061
-		return -- 1062
-	end -- 1062
-	if slot.retryCount >= BGM_MAX_RETRY then -- 1064
-		slot.retryAt = -1 -- 1065
-		return -- 1066
-	end -- 1066
-	slot.retryCount = slot.retryCount + 1 -- 1068
-	slot.retryAt = self.clockSec + BGM_RETRY_DELAY_SEC -- 1069
-	local ok = self:startBgmSlotSource(slot) -- 1070
-	self:diagLog( -- 1071
-		"warn", -- 1071
-		(((((("bgm retry " .. tostring(slot.retryCount)) .. "/") .. tostring(BGM_MAX_RETRY)) .. " ") .. slot.id) .. " ok=") .. tostring(ok) -- 1071
-	) -- 1071
-end -- 1056
-function AudioDirector.prototype.noteFrameHealth(self, paused) -- 1078
-	if paused or self.appSuspended or self.suspendGain <= 0.001 then -- 1079
-		self.healthStallFrames = 0 -- 1080
-		return -- 1081
-	end -- 1081
-	local slot = self.bgmCurrent -- 1083
-	if slot == nil or not slot.looping then -- 1084
+end -- 1008
+function AudioDirector.prototype.sweepRetiringBgm(self) -- 1028
+	if #self.retiringBgm == 0 then -- 1029
+		return -- 1030
+	end -- 1030
+	local w = 0 -- 1032
+	do -- 1032
+		local i = 0 -- 1033
+		while i < #self.retiringBgm do -- 1033
+			do -- 1033
+				local r = self.retiringBgm[i + 1] -- 1034
+				if self.clockSec < r.removeAt then -- 1035
+					self.retiringBgm[w + 1] = r -- 1036
+					w = w + 1 -- 1037
+					goto __continue193 -- 1038
+				end -- 1038
+				if r.source ~= nil then -- 1040
+					do -- 1040
+						pcall(function() -- 1040
+							r.source:removeFromParent(true) -- 1042
+						end) -- 1042
+					end -- 1042
+				end -- 1042
+				if r.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1047
+					do -- 1047
+						pcall(function() -- 1047
+							Audio:stop(r.handler) -- 1049
+						end) -- 1049
+					end -- 1049
+				end -- 1049
+			end -- 1049
+			::__continue193:: -- 1049
+			i = i + 1 -- 1033
+		end -- 1033
+	end -- 1033
+	__TS__ArraySetLength(self.retiringBgm, w) -- 1055
+end -- 1028
+function AudioDirector.prototype.retryStalledBgm(self) -- 1062
+	local slot = self.bgmCurrent -- 1063
+	if slot == nil or slot.source ~= nil or slot.handler ~= nil then -- 1064
+		return -- 1065
+	end -- 1065
+	if slot.retryAt < 0 or self.clockSec < slot.retryAt then -- 1067
+		return -- 1068
+	end -- 1068
+	if slot.retryCount >= BGM_MAX_RETRY then -- 1070
+		slot.retryAt = -1 -- 1071
+		return -- 1072
+	end -- 1072
+	slot.retryCount = slot.retryCount + 1 -- 1074
+	slot.retryAt = self.clockSec + BGM_RETRY_DELAY_SEC -- 1075
+	local ok = self:startBgmSlotSource(slot) -- 1076
+	self:diagLog( -- 1077
+		"warn", -- 1077
+		(((((("bgm retry " .. tostring(slot.retryCount)) .. "/") .. tostring(BGM_MAX_RETRY)) .. " ") .. slot.id) .. " ok=") .. tostring(ok) -- 1077
+	) -- 1077
+end -- 1062
+function AudioDirector.prototype.noteFrameHealth(self, paused) -- 1084
+	if paused or self.appSuspended or self.suspendGain <= 0.001 then -- 1085
 		self.healthStallFrames = 0 -- 1086
 		return -- 1087
 	end -- 1087
-	local dead = slot.source == nil and slot.handler == nil -- 1089
-	local silent = slot.source ~= nil and not slot.source.playing -- 1090
-	local lowFade = self.bgmFadeDuration <= 0.01 and slot.currentFade < 0.05 -- 1091
-	if not dead and not silent and not lowFade then -- 1092
-		self.healthStallFrames = 0 -- 1093
-		return -- 1094
-	end -- 1094
-	self.healthStallFrames = self.healthStallFrames + 1 -- 1096
-	if self.healthStallFrames < AUDIO_HEALTH_FRAMES then -- 1097
-		return -- 1098
-	end -- 1098
-	self.healthStallFrames = 0 -- 1100
-	self:diagLog( -- 1101
-		"warn", -- 1102
-		(((((((((("bgm stalled: id=" .. slot.id) .. " dead=") .. tostring(dead)) .. " silent=") .. tostring(silent)) .. " fade=") .. __TS__NumberToFixed(slot.currentFade, 3)) .. " paused=") .. tostring(self.paused)) .. " suspended=") .. tostring(self.appSuspended) -- 1103
-	) -- 1103
-	self:recoverBgm() -- 1106
-end -- 1078
-function AudioDirector.prototype.recoverBgm(self) -- 1110
-	local slot = self.bgmCurrent -- 1111
-	if slot == nil then -- 1112
-		return false -- 1113
-	end -- 1113
-	if slot.source ~= nil then -- 1115
-		do -- 1115
-			pcall(function() -- 1115
-				slot.source:stop(0.05) -- 1117
-			end) -- 1117
-		end -- 1117
-		slot.source:removeFromParent(true) -- 1121
-		slot.source = nil -- 1122
-	end -- 1122
-	slot.handler = nil -- 1124
-	slot.retryAt = -1 -- 1125
-	slot.retryCount = 0 -- 1126
-	if slot.currentFade < 0.05 then -- 1127
-		slot.currentFade = 1 -- 1129
-		slot.fadeFrom = 1 -- 1130
-	end -- 1130
-	local ok = self:startBgmSlotSource(slot) -- 1132
-	self:applyBgmSlotGain(slot) -- 1133
-	self:diagLog( -- 1134
-		"warn", -- 1134
-		(("bgm recovered: id=" .. slot.id) .. " ok=") .. tostring(ok) -- 1134
-	) -- 1134
-	return ok -- 1135
-end -- 1110
-function AudioDirector.prototype.diagLog(self, tag, message) -- 1139
-	local line = (((("[t=" .. __TS__NumberToFixed(self.clockSec, 2)) .. "][") .. tag) .. "] ") .. message -- 1140
-	local ____self_diagLines_2 = self.diagLines -- 1141
-	____self_diagLines_2[#____self_diagLines_2 + 1] = line -- 1141
-	self.diagDirty = true -- 1142
-	if #self.diagLines > AUDIO_DIAG_MAX_LINES then -- 1143
-		table.remove(self.diagLines, 1) -- 1144
-	end -- 1144
-end -- 1139
-function AudioDirector.prototype.diagEvent(self, message) -- 1149
-	self:diagLog( -- 1150
-		"app", -- 1150
-		(((((((((message .. " paused=") .. tostring(self.paused)) .. " suspended=") .. tostring(self.appSuspended)) .. " bgm=") .. (self.bgmCurrent ~= nil and self.bgmCurrent.id or "-")) .. " fade=") .. (self.bgmCurrent ~= nil and __TS__NumberToFixed(self.bgmCurrent.currentFade, 3) or "-")) .. " speed=") .. __TS__NumberToFixed(self.worldPlaySpeed, 2) -- 1150
-	) -- 1150
-end -- 1149
-function AudioDirector.prototype.flushDiag(self) -- 1157
-	if #self.diagLines == 0 or not self.diagDirty then -- 1158
-		return -- 1159
-	end -- 1159
-	self.diagDirty = false -- 1161
-	self.lastDiagFlushSec = self.clockSec -- 1162
-	do -- 1162
-		pcall(function() -- 1162
-			Content:save( -- 1164
-				AUDIO_DIAG_FILE, -- 1164
-				table.concat(self.diagLines, "\n") .. "\n" -- 1164
-			) -- 1164
-		end) -- 1164
-	end -- 1164
-end -- 1157
-function AudioDirector.prototype.maybeFlushDiag(self) -- 1170
-	if self.diagDirty and self.clockSec - self.lastDiagFlushSec >= 2 then -- 1171
-		self:flushDiag() -- 1172
-	end -- 1172
-end -- 1170
-function AudioDirector.prototype.disposeBgmLayer(self, layer) -- 1176
-	if layer == nil then -- 1177
-		return -- 1178
+	local slot = self.bgmCurrent -- 1089
+	if slot == nil or not slot.looping then -- 1090
+		self.healthStallFrames = 0 -- 1092
+		return -- 1093
+	end -- 1093
+	local dead = slot.source == nil and slot.handler == nil -- 1095
+	local silent = slot.source ~= nil and not slot.source.playing -- 1096
+	local lowFade = self.bgmFadeDuration <= 0.01 and slot.currentFade < 0.05 -- 1097
+	if not dead and not silent and not lowFade then -- 1098
+		self.healthStallFrames = 0 -- 1099
+		return -- 1100
+	end -- 1100
+	self.healthStallFrames = self.healthStallFrames + 1 -- 1102
+	if self.healthStallFrames < AUDIO_HEALTH_FRAMES then -- 1103
+		return -- 1104
+	end -- 1104
+	self.healthStallFrames = 0 -- 1106
+	self:diagLog( -- 1107
+		"warn", -- 1108
+		(((((((((("bgm stalled: id=" .. slot.id) .. " dead=") .. tostring(dead)) .. " silent=") .. tostring(silent)) .. " fade=") .. __TS__NumberToFixed(slot.currentFade, 3)) .. " paused=") .. tostring(self.paused)) .. " suspended=") .. tostring(self.appSuspended) -- 1109
+	) -- 1109
+	self:recoverBgm() -- 1112
+end -- 1084
+function AudioDirector.prototype.recoverBgm(self) -- 1116
+	local slot = self.bgmCurrent -- 1117
+	if slot == nil then -- 1118
+		return false -- 1119
+	end -- 1119
+	if slot.source ~= nil then -- 1121
+		do -- 1121
+			pcall(function() -- 1121
+				slot.source:stop(0.05) -- 1123
+			end) -- 1123
+		end -- 1123
+		slot.source:removeFromParent(true) -- 1127
+		slot.source = nil -- 1128
+	end -- 1128
+	slot.handler = nil -- 1130
+	slot.retryAt = -1 -- 1131
+	slot.retryCount = 0 -- 1132
+	if slot.currentFade < 0.05 then -- 1133
+		slot.currentFade = 1 -- 1135
+		slot.fadeFrom = 1 -- 1136
+	end -- 1136
+	local ok = self:startBgmSlotSource(slot) -- 1138
+	self:applyBgmSlotGain(slot) -- 1139
+	self:diagLog( -- 1140
+		"warn", -- 1140
+		(("bgm recovered: id=" .. slot.id) .. " ok=") .. tostring(ok) -- 1140
+	) -- 1140
+	return ok -- 1141
+end -- 1116
+function AudioDirector.prototype.diagLog(self, tag, message) -- 1145
+	local line = (((("[t=" .. __TS__NumberToFixed(self.clockSec, 2)) .. "][") .. tag) .. "] ") .. message -- 1146
+	local ____self_diagLines_2 = self.diagLines -- 1147
+	____self_diagLines_2[#____self_diagLines_2 + 1] = line -- 1147
+	self.diagDirty = true -- 1148
+	if #self.diagLines > AUDIO_DIAG_MAX_LINES then -- 1149
+		table.remove(self.diagLines, 1) -- 1150
+	end -- 1150
+end -- 1145
+function AudioDirector.prototype.diagEvent(self, message) -- 1155
+	self:diagLog( -- 1156
+		"app", -- 1156
+		(((((((((message .. " paused=") .. tostring(self.paused)) .. " suspended=") .. tostring(self.appSuspended)) .. " bgm=") .. (self.bgmCurrent ~= nil and self.bgmCurrent.id or "-")) .. " fade=") .. (self.bgmCurrent ~= nil and __TS__NumberToFixed(self.bgmCurrent.currentFade, 3) or "-")) .. " speed=") .. __TS__NumberToFixed(self.worldPlaySpeed, 2) -- 1156
+	) -- 1156
+end -- 1155
+function AudioDirector.prototype.flushDiag(self) -- 1163
+	if #self.diagLines == 0 or not self.diagDirty then -- 1164
+		return -- 1165
+	end -- 1165
+	self.diagDirty = false -- 1167
+	self.lastDiagFlushSec = self.clockSec -- 1168
+	do -- 1168
+		pcall(function() -- 1168
+			Content:save( -- 1170
+				AUDIO_DIAG_FILE, -- 1170
+				table.concat(self.diagLines, "\n") .. "\n" -- 1170
+			) -- 1170
+		end) -- 1170
+	end -- 1170
+end -- 1163
+function AudioDirector.prototype.maybeFlushDiag(self) -- 1176
+	if self.diagDirty and self.clockSec - self.lastDiagFlushSec >= 2 then -- 1177
+		self:flushDiag() -- 1178
 	end -- 1178
-	if layer.source ~= nil then -- 1180
-		do -- 1180
-			pcall(function() -- 1180
-				layer.source:stop(0) -- 1182
-			end) -- 1182
-		end -- 1182
-		layer.source:removeFromParent(true) -- 1186
-		layer.source = nil -- 1187
-	end -- 1187
-	if layer.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1189
-		Audio:stop(layer.handler) -- 1190
-		layer.handler = nil -- 1191
-	end -- 1191
 end -- 1176
-function AudioDirector.prototype.playBgm(self, id, path, opts) -- 1200
-	local vol = clamp01(opts and opts.volume or 0.85) -- 1201
-	local fadeIn = math.max(0, opts and opts.fadeIn or 1.4) -- 1202
-	local ____temp_9 = opts and opts.looping -- 1203
-	if ____temp_9 == nil then -- 1203
-		____temp_9 = true -- 1203
-	end -- 1203
-	local looping = ____temp_9 -- 1203
-	local loopPoint = math.max(0, opts and opts.loopPoint or 0) -- 1204
-	local restart = (opts and opts.restart) == true -- 1205
-	if not restart and self.bgmCurrent ~= nil and self.bgmCurrent.id == id and self.bgmCurrent.path == path then -- 1207
-		if math.abs(self.bgmCurrent.baseVolume - vol) >= VOL_EPS then -- 1208
-			self.bgmCurrent.baseVolume = vol -- 1209
-			self:applyBgmSlotGain(self.bgmCurrent) -- 1210
-		end -- 1210
-		if self.bgmCurrent.source == nil and self.bgmCurrent.handler == nil and self.bgmCurrent.retryAt < 0 and self.bgmCurrent.retryCount < BGM_MAX_RETRY then -- 1213
-			self.bgmCurrent.retryAt = self.clockSec + 0.05 -- 1215
-		end -- 1215
-		return false -- 1217
-	end -- 1217
-	if self.bgmFading ~= nil then -- 1221
-		self:retireBgmSlot(self.bgmFading, 0.25) -- 1222
-		self.bgmFading = nil -- 1223
+function AudioDirector.prototype.disposeBgmLayer(self, layer) -- 1182
+	if layer == nil then -- 1183
+		return -- 1184
+	end -- 1184
+	if layer.source ~= nil then -- 1186
+		do -- 1186
+			pcall(function() -- 1186
+				layer.source:stop(0) -- 1188
+			end) -- 1188
+		end -- 1188
+		layer.source:removeFromParent(true) -- 1192
+		layer.source = nil -- 1193
+	end -- 1193
+	if layer.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1195
+		Audio:stop(layer.handler) -- 1196
+		layer.handler = nil -- 1197
+	end -- 1197
+end -- 1182
+function AudioDirector.prototype.playBgm(self, id, path, opts) -- 1206
+	local vol = clamp01(opts and opts.volume or 0.85) -- 1207
+	local fadeIn = math.max(0, opts and opts.fadeIn or 1.4) -- 1208
+	local ____temp_9 = opts and opts.looping -- 1209
+	if ____temp_9 == nil then -- 1209
+		____temp_9 = true -- 1209
+	end -- 1209
+	local looping = ____temp_9 -- 1209
+	local loopPoint = math.max(0, opts and opts.loopPoint or 0) -- 1210
+	local restart = (opts and opts.restart) == true -- 1211
+	if not restart and self.bgmCurrent ~= nil and self.bgmCurrent.id == id and self.bgmCurrent.path == path then -- 1213
+		if math.abs(self.bgmCurrent.baseVolume - vol) >= VOL_EPS then -- 1214
+			self.bgmCurrent.baseVolume = vol -- 1215
+			self:applyBgmSlotGain(self.bgmCurrent) -- 1216
+		end -- 1216
+		if self.bgmCurrent.source == nil and self.bgmCurrent.handler == nil and self.bgmCurrent.retryAt < 0 and self.bgmCurrent.retryCount < BGM_MAX_RETRY then -- 1219
+			self.bgmCurrent.retryAt = self.clockSec + 0.05 -- 1221
+		end -- 1221
+		return false -- 1223
 	end -- 1223
-	if self.bgmCurrent ~= nil then -- 1225
-		if fadeIn > 0.05 then -- 1226
-			local outgoing = self.bgmCurrent -- 1227
-			outgoing.fadeFrom = math.max(0.001, outgoing.currentFade) -- 1228
-			self.bgmFading = outgoing -- 1229
-		else -- 1229
-			self:retireBgmSlot( -- 1231
-				self.bgmCurrent, -- 1231
-				math.max(0.05, opts and opts.fadeOut or 0.25) -- 1231
-			) -- 1231
-		end -- 1231
-		self.bgmCurrent = nil -- 1233
-	end -- 1233
-	local startFade = fadeIn > 0.05 and 0.001 or 1 -- 1236
-	local nextSlot = { -- 1237
-		id = id, -- 1238
-		path = path, -- 1239
-		baseVolume = vol, -- 1240
-		currentFade = startFade, -- 1241
-		lastAppliedVol = -1, -- 1242
-		looping = looping, -- 1243
-		loopPoint = loopPoint, -- 1244
-		source = nil, -- 1245
-		handler = nil, -- 1246
-		fadeFrom = startFade, -- 1247
-		retryAt = -1, -- 1248
-		retryCount = 0 -- 1249
-	} -- 1249
-	local playedBackend = self:startBgmSlotSource(nextSlot) -- 1251
-	if not playedBackend then -- 1252
-		nextSlot.retryAt = self.clockSec + BGM_RETRY_DELAY_SEC -- 1254
-		self:diagLog("warn", "bgm start failed, retry queued: " .. id) -- 1255
-	end -- 1255
-	self.bgmCurrent = nextSlot -- 1257
-	self.bgmFadeDuration = fadeIn -- 1258
-	self.bgmFadeTimer = 0 -- 1259
-	local ____self_bgmLog_16 = self.bgmLog -- 1261
-	____self_bgmLog_16[#____self_bgmLog_16 + 1] = { -- 1261
-		id = id, -- 1261
-		path = path, -- 1261
-		looping = looping, -- 1261
-		loopPoint = loopPoint, -- 1261
-		playedBackend = playedBackend -- 1261
-	} -- 1261
-	if #self.bgmLog > MAX_BGM_LOG then -- 1262
-		table.remove(self.bgmLog, 1) -- 1263
-	end -- 1263
-	return true -- 1265
-end -- 1200
-function AudioDirector.prototype.stopBgm(self, fadeSec) -- 1268
-	if fadeSec == nil then -- 1268
-		fadeSec = 1 -- 1268
-	end -- 1268
-	self:stopBgmLayer(fadeSec) -- 1269
-	if self.bgmFading ~= nil then -- 1270
-		self:retireBgmSlot(self.bgmFading, 0.2) -- 1271
-		self.bgmFading = nil -- 1272
-	end -- 1272
-	if self.bgmCurrent == nil then -- 1274
-		return -- 1275
-	end -- 1275
-	if fadeSec > 0.05 then -- 1277
-		local outgoing = self.bgmCurrent -- 1278
-		outgoing.fadeFrom = math.max(0.001, outgoing.currentFade) -- 1279
-		self.bgmFading = outgoing -- 1280
-		self.bgmCurrent = nil -- 1281
-		self.bgmFadeDuration = fadeSec -- 1282
-		self.bgmFadeTimer = 0 -- 1283
-	else -- 1283
-		self:retireBgmSlot(self.bgmCurrent, 0.2) -- 1285
-		self.bgmCurrent = nil -- 1286
-		self.bgmFadeDuration = 0 -- 1287
-		self.bgmFadeTimer = 0 -- 1288
-	end -- 1288
-end -- 1268
-function AudioDirector.prototype.setBgmLayer(self, id, path, targetMix, baseVolume, fadeSpeed) -- 1297
-	if baseVolume == nil then -- 1297
-		baseVolume = 0.68 -- 1297
-	end -- 1297
-	if fadeSpeed == nil then -- 1297
-		fadeSpeed = 2.6 -- 1297
-	end -- 1297
-	local clampedMix = clamp01(targetMix) -- 1298
-	local clampedBase = clamp01(baseVolume) -- 1299
-	if self.bgmLayer ~= nil and self.bgmLayer.id == id and self.bgmLayer.path == path then -- 1300
-		self.bgmLayer.targetMix = clampedMix -- 1301
-		self.bgmLayer.baseVolume = clampedBase -- 1302
-		self.bgmLayer.fadeSpeed = math.max(0.5, fadeSpeed) -- 1303
-		if clampedMix > 0.01 and self.bgmLayer.source == nil and self.bgmLayer.handler == nil then -- 1304
-			self:startBgmLayerSource(self.bgmLayer) -- 1305
-		end -- 1305
-		return -- 1307
-	end -- 1307
-	if clampedMix <= 0.01 then -- 1309
-		if self.bgmLayer ~= nil then -- 1310
-			self.bgmLayer.targetMix = 0 -- 1311
-			self.bgmLayer.fadeSpeed = math.max(1.2, fadeSpeed) -- 1312
-		end -- 1312
-		return -- 1314
-	end -- 1314
-	if self.bgmLayer ~= nil then -- 1316
-		self:disposeBgmLayer(self.bgmLayer) -- 1317
-		self.bgmLayer = nil -- 1318
-	end -- 1318
-	if path == "" or not Content:exist(path) then -- 1320
-		return -- 1321
-	end -- 1321
-	local layer = { -- 1323
-		id = id, -- 1324
-		path = path, -- 1325
-		baseVolume = clampedBase, -- 1326
-		currentMix = 0.001, -- 1327
-		targetMix = clampedMix, -- 1328
-		fadeSpeed = math.max(0.5, fadeSpeed), -- 1329
-		lastAppliedVol = -1, -- 1330
-		source = nil, -- 1331
-		handler = nil -- 1332
-	} -- 1332
-	if self:startBgmLayerSource(layer) then -- 1334
-		self.bgmLayer = layer -- 1335
-	end -- 1335
-end -- 1297
-function AudioDirector.prototype.stopBgmLayer(self, fadeSec) -- 1339
-	if fadeSec == nil then -- 1339
-		fadeSec = 0.6 -- 1339
-	end -- 1339
-	if self.bgmLayer == nil then -- 1340
-		return -- 1341
+	if self.bgmFading ~= nil then -- 1227
+		self:retireBgmSlot(self.bgmFading, 0.25) -- 1228
+		self.bgmFading = nil -- 1229
+	end -- 1229
+	if self.bgmCurrent ~= nil then -- 1231
+		if fadeIn > 0.05 then -- 1232
+			local outgoing = self.bgmCurrent -- 1233
+			outgoing.fadeFrom = math.max(0.001, outgoing.currentFade) -- 1234
+			self.bgmFading = outgoing -- 1235
+		else -- 1235
+			self:retireBgmSlot( -- 1237
+				self.bgmCurrent, -- 1237
+				math.max(0.05, opts and opts.fadeOut or 0.25) -- 1237
+			) -- 1237
+		end -- 1237
+		self.bgmCurrent = nil -- 1239
+	end -- 1239
+	local startFade = fadeIn > 0.05 and 0.001 or 1 -- 1242
+	local nextSlot = { -- 1243
+		id = id, -- 1244
+		path = path, -- 1245
+		baseVolume = vol, -- 1246
+		currentFade = startFade, -- 1247
+		lastAppliedVol = -1, -- 1248
+		looping = looping, -- 1249
+		loopPoint = loopPoint, -- 1250
+		source = nil, -- 1251
+		handler = nil, -- 1252
+		fadeFrom = startFade, -- 1253
+		retryAt = -1, -- 1254
+		retryCount = 0 -- 1255
+	} -- 1255
+	local playedBackend = self:startBgmSlotSource(nextSlot) -- 1257
+	if not playedBackend then -- 1258
+		nextSlot.retryAt = self.clockSec + BGM_RETRY_DELAY_SEC -- 1260
+		self:diagLog("warn", "bgm start failed, retry queued: " .. id) -- 1261
+	end -- 1261
+	self.bgmCurrent = nextSlot -- 1263
+	self.bgmFadeDuration = fadeIn -- 1264
+	self.bgmFadeTimer = 0 -- 1265
+	local ____self_bgmLog_16 = self.bgmLog -- 1267
+	____self_bgmLog_16[#____self_bgmLog_16 + 1] = { -- 1267
+		id = id, -- 1267
+		path = path, -- 1267
+		looping = looping, -- 1267
+		loopPoint = loopPoint, -- 1267
+		playedBackend = playedBackend -- 1267
+	} -- 1267
+	if #self.bgmLog > MAX_BGM_LOG then -- 1268
+		table.remove(self.bgmLog, 1) -- 1269
+	end -- 1269
+	return true -- 1271
+end -- 1206
+function AudioDirector.prototype.stopBgm(self, fadeSec) -- 1274
+	if fadeSec == nil then -- 1274
+		fadeSec = 1 -- 1274
+	end -- 1274
+	self:stopBgmLayer(fadeSec) -- 1275
+	if self.bgmFading ~= nil then -- 1276
+		self:retireBgmSlot(self.bgmFading, 0.2) -- 1277
+		self.bgmFading = nil -- 1278
+	end -- 1278
+	if self.bgmCurrent == nil then -- 1280
+		return -- 1281
+	end -- 1281
+	if fadeSec > 0.05 then -- 1283
+		local outgoing = self.bgmCurrent -- 1284
+		outgoing.fadeFrom = math.max(0.001, outgoing.currentFade) -- 1285
+		self.bgmFading = outgoing -- 1286
+		self.bgmCurrent = nil -- 1287
+		self.bgmFadeDuration = fadeSec -- 1288
+		self.bgmFadeTimer = 0 -- 1289
+	else -- 1289
+		self:retireBgmSlot(self.bgmCurrent, 0.2) -- 1291
+		self.bgmCurrent = nil -- 1292
+		self.bgmFadeDuration = 0 -- 1293
+		self.bgmFadeTimer = 0 -- 1294
+	end -- 1294
+end -- 1274
+function AudioDirector.prototype.setBgmLayer(self, id, path, targetMix, baseVolume, fadeSpeed) -- 1303
+	if baseVolume == nil then -- 1303
+		baseVolume = 0.68 -- 1303
+	end -- 1303
+	if fadeSpeed == nil then -- 1303
+		fadeSpeed = 2.6 -- 1303
+	end -- 1303
+	local clampedMix = clamp01(targetMix) -- 1304
+	local clampedBase = clamp01(baseVolume) -- 1305
+	if self.bgmLayer ~= nil and self.bgmLayer.id == id and self.bgmLayer.path == path then -- 1306
+		self.bgmLayer.targetMix = clampedMix -- 1307
+		self.bgmLayer.baseVolume = clampedBase -- 1308
+		self.bgmLayer.fadeSpeed = math.max(0.5, fadeSpeed) -- 1309
+		if clampedMix > 0.01 and self.bgmLayer.source == nil and self.bgmLayer.handler == nil then -- 1310
+			self:startBgmLayerSource(self.bgmLayer) -- 1311
+		end -- 1311
+		return -- 1313
+	end -- 1313
+	if clampedMix <= 0.01 then -- 1315
+		if self.bgmLayer ~= nil then -- 1316
+			self.bgmLayer.targetMix = 0 -- 1317
+			self.bgmLayer.fadeSpeed = math.max(1.2, fadeSpeed) -- 1318
+		end -- 1318
+		return -- 1320
+	end -- 1320
+	if self.bgmLayer ~= nil then -- 1322
+		self:disposeBgmLayer(self.bgmLayer) -- 1323
+		self.bgmLayer = nil -- 1324
+	end -- 1324
+	if path == "" or not Content:exist(path) then -- 1326
+		return -- 1327
+	end -- 1327
+	local layer = { -- 1329
+		id = id, -- 1330
+		path = path, -- 1331
+		baseVolume = clampedBase, -- 1332
+		currentMix = 0.001, -- 1333
+		targetMix = clampedMix, -- 1334
+		fadeSpeed = math.max(0.5, fadeSpeed), -- 1335
+		lastAppliedVol = -1, -- 1336
+		source = nil, -- 1337
+		handler = nil -- 1338
+	} -- 1338
+	if self:startBgmLayerSource(layer) then -- 1340
+		self.bgmLayer = layer -- 1341
 	end -- 1341
-	if fadeSec <= 0.05 then -- 1343
-		self:disposeBgmLayer(self.bgmLayer) -- 1344
-		self.bgmLayer = nil -- 1345
-	else -- 1345
-		self.bgmLayer.targetMix = 0 -- 1347
-		self.bgmLayer.fadeSpeed = math.max(1.2, 2.2 / fadeSec) -- 1348
-	end -- 1348
-end -- 1339
-function AudioDirector.prototype.getActiveBgmLayerId(self) -- 1352
-	return self.bgmLayer ~= nil and self.bgmLayer.targetMix > 0.01 and self.bgmLayer.id or "" -- 1353
-end -- 1352
-function AudioDirector.prototype.setBgmManualDuck(self, gain) -- 1357
-	local clamped = clamp01(gain) -- 1358
-	if math.abs(self.bgmManualDuck - clamped) < VOL_EPS then -- 1359
-		return -- 1360
-	end -- 1360
-	self.bgmManualDuck = clamped -- 1362
-end -- 1357
-function AudioDirector.prototype.triggerVoiceDuck(self, holdSec, duckFloor) -- 1366
-	if holdSec == nil then -- 1366
-		holdSec = 1.6 -- 1366
+end -- 1303
+function AudioDirector.prototype.stopBgmLayer(self, fadeSec) -- 1345
+	if fadeSec == nil then -- 1345
+		fadeSec = 0.6 -- 1345
+	end -- 1345
+	if self.bgmLayer == nil then -- 1346
+		return -- 1347
+	end -- 1347
+	if fadeSec <= 0.05 then -- 1349
+		self:disposeBgmLayer(self.bgmLayer) -- 1350
+		self.bgmLayer = nil -- 1351
+	else -- 1351
+		self.bgmLayer.targetMix = 0 -- 1353
+		self.bgmLayer.fadeSpeed = math.max(1.2, 2.2 / fadeSec) -- 1354
+	end -- 1354
+end -- 1345
+function AudioDirector.prototype.getActiveBgmLayerId(self) -- 1358
+	return self.bgmLayer ~= nil and self.bgmLayer.targetMix > 0.01 and self.bgmLayer.id or "" -- 1359
+end -- 1358
+function AudioDirector.prototype.setBgmManualDuck(self, gain) -- 1363
+	local clamped = clamp01(gain) -- 1364
+	if math.abs(self.bgmManualDuck - clamped) < VOL_EPS then -- 1365
+		return -- 1366
 	end -- 1366
-	if duckFloor == nil then -- 1366
-		duckFloor = 0.48 -- 1366
-	end -- 1366
-	local clampedFloor = clamp01(duckFloor) -- 1367
-	if self.bgmVoiceDuckHold <= 0 or clampedFloor < self.bgmVoiceDuckFloor then -- 1368
-		self.bgmVoiceDuckFloor = clampedFloor -- 1369
-	end -- 1369
-	if holdSec > self.bgmVoiceDuckHold then -- 1371
-		self.bgmVoiceDuckHold = holdSec -- 1372
+	self.bgmManualDuck = clamped -- 1368
+end -- 1363
+function AudioDirector.prototype.triggerVoiceDuck(self, holdSec, duckFloor) -- 1372
+	if holdSec == nil then -- 1372
+		holdSec = 1.6 -- 1372
 	end -- 1372
-end -- 1366
-function AudioDirector.prototype.getCurrentBgmId(self) -- 1376
-	return self.bgmCurrent ~= nil and self.bgmCurrent.id or "" -- 1377
-end -- 1376
-function AudioDirector.prototype.isBgmPlaying(self) -- 1380
-	if self.bgmCurrent == nil then -- 1381
-		return false -- 1382
-	end -- 1382
-	return self.bgmCurrent.source ~= nil and self.bgmCurrent.source.playing or self.bgmCurrent.handler ~= nil -- 1384
-end -- 1380
-function AudioDirector.prototype.getBgmLog(self) -- 1388
-	return self.bgmLog -- 1389
-end -- 1388
-function AudioDirector.prototype.getActiveUiSourceCount(self) -- 1392
-	self:pruneStoppedUiSources() -- 1393
-	return #self.uiSources + #self.uiHandlers -- 1394
-end -- 1392
-function AudioDirector.prototype.update(self, dt) -- 1398
-	local safeDt = math.min( -- 1399
-		0.1, -- 1399
-		math.max(0, dt) -- 1399
-	) -- 1399
-	self.clockSec = self.clockSec + safeDt -- 1400
-	if not self:advanceSuspendFade(safeDt) then -- 1402
-		return -- 1403
-	end -- 1403
-	self:sweepRetiringBgm() -- 1406
-	self:retryStalledBgm() -- 1407
-	if self.bgmFadeDuration > 0.01 and (self.bgmCurrent ~= nil or self.bgmFading ~= nil) then -- 1410
-		self.bgmFadeTimer = math.min(self.bgmFadeDuration, self.bgmFadeTimer + safeDt) -- 1411
-		local u = clamp01(self.bgmFadeTimer / self.bgmFadeDuration) -- 1412
-		if self.bgmCurrent ~= nil then -- 1413
-			local incoming = self.bgmCurrent -- 1414
-			local from = clamp01(incoming.fadeFrom) -- 1415
-			incoming.currentFade = math.max( -- 1416
-				0.001, -- 1416
-				from + (1 - from) * math.sin(u * math.pi * 0.5) -- 1416
-			) -- 1416
-			self:applyBgmSlotGain(incoming) -- 1417
-		end -- 1417
-		if self.bgmFading ~= nil then -- 1419
-			local outgoing = self.bgmFading -- 1420
-			outgoing.currentFade = math.max( -- 1423
-				0, -- 1423
-				clamp01(outgoing.fadeFrom) * math.cos(u * math.pi * 0.5) -- 1423
-			) -- 1423
-			self:applyBgmSlotGain(outgoing) -- 1424
-			if u >= 0.999 then -- 1425
-				self:disposeBgmSlot(self.bgmFading, 0) -- 1426
-				self.bgmFading = nil -- 1427
-			end -- 1427
-		end -- 1427
-		if u >= 0.999 then -- 1430
-			self.bgmFadeDuration = 0 -- 1431
-		end -- 1431
-	end -- 1431
-	if self.bgmLayer ~= nil then -- 1436
-		local layer = self.bgmLayer -- 1437
-		local target = self.paused and 0 or layer.targetMix -- 1438
-		if math.abs(target - layer.currentMix) > 0.002 then -- 1439
-			local step = math.min(1, safeDt * layer.fadeSpeed) -- 1440
-			layer.currentMix = layer.currentMix + (target - layer.currentMix) * step -- 1441
-			self:applyBgmLayerGain(layer) -- 1442
-		end -- 1442
-		if layer.targetMix <= 0.002 and layer.currentMix <= 0.006 then -- 1444
-			self:disposeBgmLayer(layer) -- 1445
-			self.bgmLayer = nil -- 1446
-		end -- 1446
-	end -- 1446
-	local bgmDirty = false -- 1451
-	if not self.paused and self.bgmVoiceDuckHold > 0 then -- 1452
-		self.bgmVoiceDuckHold = math.max(0, self.bgmVoiceDuckHold - safeDt) -- 1453
-		if self.bgmVoiceDuckHold <= 0 then -- 1454
-			self.bgmVoiceDuckFloor = 0.48 -- 1455
-		end -- 1455
-	end -- 1455
-	local voiceDuck = self.bgmVoiceDuckHold > 0 and self.bgmVoiceDuckFloor or 1 -- 1458
-	self.bgmTargetDuck = math.min(voiceDuck, self.bgmManualDuck) -- 1459
-	if math.abs(self.bgmTargetDuck - self.bgmDuckGain) > 0.002 then -- 1460
-		local speed = self.bgmTargetDuck < self.bgmDuckGain and 7.5 or 2.2 -- 1461
-		self.bgmDuckGain = self.bgmDuckGain + (self.bgmTargetDuck - self.bgmDuckGain) * math.min(1, safeDt * speed) -- 1462
-		bgmDirty = true -- 1463
-	end -- 1463
-	local wantPauseGain = self.paused and 0.42 or 1 -- 1466
-	if math.abs(wantPauseGain - self.bgmPauseGain) > 0.002 then -- 1467
-		self.bgmPauseGain = self.bgmPauseGain + (wantPauseGain - self.bgmPauseGain) * math.min(1, safeDt * 7) -- 1468
+	if duckFloor == nil then -- 1372
+		duckFloor = 0.48 -- 1372
+	end -- 1372
+	local clampedFloor = clamp01(duckFloor) -- 1373
+	if self.bgmVoiceDuckHold <= 0 or clampedFloor < self.bgmVoiceDuckFloor then -- 1374
+		self.bgmVoiceDuckFloor = clampedFloor -- 1375
+	end -- 1375
+	if holdSec > self.bgmVoiceDuckHold then -- 1377
+		self.bgmVoiceDuckHold = holdSec -- 1378
+	end -- 1378
+end -- 1372
+function AudioDirector.prototype.getCurrentBgmId(self) -- 1382
+	return self.bgmCurrent ~= nil and self.bgmCurrent.id or "" -- 1383
+end -- 1382
+function AudioDirector.prototype.isBgmPlaying(self) -- 1386
+	if self.bgmCurrent == nil then -- 1387
+		return false -- 1388
+	end -- 1388
+	return self.bgmCurrent.source ~= nil and self.bgmCurrent.source.playing or self.bgmCurrent.handler ~= nil -- 1390
+end -- 1386
+function AudioDirector.prototype.getBgmLog(self) -- 1394
+	return self.bgmLog -- 1395
+end -- 1394
+function AudioDirector.prototype.getActiveUiSourceCount(self) -- 1398
+	self:pruneStoppedUiSources() -- 1399
+	return #self.uiSources + #self.uiHandlers -- 1400
+end -- 1398
+function AudioDirector.prototype.update(self, dt) -- 1404
+	local safeDt = math.min( -- 1405
+		0.1, -- 1405
+		math.max(0, dt) -- 1405
+	) -- 1405
+	self.clockSec = self.clockSec + safeDt -- 1406
+	if not self:advanceSuspendFade(safeDt) then -- 1408
+		return -- 1409
+	end -- 1409
+	self:sweepRetiringBgm() -- 1412
+	self:retryStalledBgm() -- 1413
+	if self.bgmFadeDuration > 0.01 and (self.bgmCurrent ~= nil or self.bgmFading ~= nil) then -- 1416
+		self.bgmFadeTimer = math.min(self.bgmFadeDuration, self.bgmFadeTimer + safeDt) -- 1417
+		local u = clamp01(self.bgmFadeTimer / self.bgmFadeDuration) -- 1418
+		if self.bgmCurrent ~= nil then -- 1419
+			local incoming = self.bgmCurrent -- 1420
+			local from = clamp01(incoming.fadeFrom) -- 1421
+			incoming.currentFade = math.max( -- 1422
+				0.001, -- 1422
+				from + (1 - from) * math.sin(u * math.pi * 0.5) -- 1422
+			) -- 1422
+			self:applyBgmSlotGain(incoming) -- 1423
+		end -- 1423
+		if self.bgmFading ~= nil then -- 1425
+			local outgoing = self.bgmFading -- 1426
+			outgoing.currentFade = math.max( -- 1429
+				0, -- 1429
+				clamp01(outgoing.fadeFrom) * math.cos(u * math.pi * 0.5) -- 1429
+			) -- 1429
+			self:applyBgmSlotGain(outgoing) -- 1430
+			if u >= 0.999 then -- 1431
+				self:disposeBgmSlot(self.bgmFading, 0) -- 1432
+				self.bgmFading = nil -- 1433
+			end -- 1433
+		end -- 1433
+		if u >= 0.999 then -- 1436
+			self.bgmFadeDuration = 0 -- 1437
+		end -- 1437
+	end -- 1437
+	if self.bgmLayer ~= nil then -- 1442
+		local layer = self.bgmLayer -- 1443
+		local target = self.paused and 0 or layer.targetMix -- 1444
+		if math.abs(target - layer.currentMix) > 0.002 then -- 1445
+			local step = math.min(1, safeDt * layer.fadeSpeed) -- 1446
+			layer.currentMix = layer.currentMix + (target - layer.currentMix) * step -- 1447
+			self:applyBgmLayerGain(layer) -- 1448
+		end -- 1448
+		if layer.targetMix <= 0.002 and layer.currentMix <= 0.006 then -- 1450
+			self:disposeBgmLayer(layer) -- 1451
+			self.bgmLayer = nil -- 1452
+		end -- 1452
+	end -- 1452
+	local bgmDirty = false -- 1457
+	if not self.paused and self.bgmVoiceDuckHold > 0 then -- 1458
+		self.bgmVoiceDuckHold = math.max(0, self.bgmVoiceDuckHold - safeDt) -- 1459
+		if self.bgmVoiceDuckHold <= 0 then -- 1460
+			self.bgmVoiceDuckFloor = 0.48 -- 1461
+		end -- 1461
+	end -- 1461
+	local voiceDuck = self.bgmVoiceDuckHold > 0 and self.bgmVoiceDuckFloor or 1 -- 1464
+	self.bgmTargetDuck = math.min(voiceDuck, self.bgmManualDuck) -- 1465
+	if math.abs(self.bgmTargetDuck - self.bgmDuckGain) > 0.002 then -- 1466
+		local speed = self.bgmTargetDuck < self.bgmDuckGain and 7.5 or 2.2 -- 1467
+		self.bgmDuckGain = self.bgmDuckGain + (self.bgmTargetDuck - self.bgmDuckGain) * math.min(1, safeDt * speed) -- 1468
 		bgmDirty = true -- 1469
 	end -- 1469
-	local wantMenuSubGain = self.menuSubMuffled and 0.8 or 1 -- 1472
-	if math.abs(wantMenuSubGain - self.bgmMenuSubGain) > 0.002 then -- 1473
-		self.bgmMenuSubGain = self.bgmMenuSubGain + (wantMenuSubGain - self.bgmMenuSubGain) * math.min(1, safeDt * 5) -- 1474
+	local wantPauseGain = self.paused and 0.42 or 1 -- 1472
+	if math.abs(wantPauseGain - self.bgmPauseGain) > 0.002 then -- 1473
+		self.bgmPauseGain = self.bgmPauseGain + (wantPauseGain - self.bgmPauseGain) * math.min(1, safeDt * 7) -- 1474
 		bgmDirty = true -- 1475
 	end -- 1475
-	if bgmDirty then -- 1478
-		self:syncBgmBusGain() -- 1479
-	end -- 1479
-	self:maybeFlushDiag() -- 1482
-end -- 1398
-function AudioDirector.prototype.playUi(self, cueId, path, volume, cooldownSec) -- 1490
-	if volume == nil then -- 1490
-		volume = 0.72 -- 1490
-	end -- 1490
-	if cooldownSec == nil then -- 1490
-		cooldownSec = 0.045 -- 1490
-	end -- 1490
-	if self.appSuspended then -- 1491
-		return false -- 1492
-	end -- 1492
-	local prevAt = self.uiCooldowns[cueId] or -99 -- 1494
-	if self.clockSec - prevAt < cooldownSec then -- 1495
-		return false -- 1496
+	local wantMenuSubGain = self.menuSubMuffled and 0.8 or 1 -- 1478
+	if math.abs(wantMenuSubGain - self.bgmMenuSubGain) > 0.002 then -- 1479
+		self.bgmMenuSubGain = self.bgmMenuSubGain + (wantMenuSubGain - self.bgmMenuSubGain) * math.min(1, safeDt * 5) -- 1480
+		bgmDirty = true -- 1481
+	end -- 1481
+	if bgmDirty then -- 1484
+		self:syncBgmBusGain() -- 1485
+	end -- 1485
+	self:maybeFlushDiag() -- 1488
+end -- 1404
+function AudioDirector.prototype.playUi(self, cueId, path, volume, cooldownSec) -- 1496
+	if volume == nil then -- 1496
+		volume = 0.72 -- 1496
 	end -- 1496
-	self.uiCooldowns[cueId] = self.clockSec -- 1498
-	return self:playUiFireAndForget(path, volume) -- 1499
-end -- 1490
-function AudioDirector.prototype.playUiFireAndForget(self, path, volume) -- 1502
-	if path == "" or not Content:exist(path) then -- 1503
-		return false -- 1504
-	end -- 1504
-	self:pruneStoppedUiSources() -- 1506
-	while #self.uiSources >= 8 do -- 1508
-		local oldest = table.remove(self.uiSources, 1) -- 1509
-		if oldest ~= nil then -- 1510
-			if oldest.playing then -- 1511
-				oldest:stop(0.02) -- 1512
-			end -- 1512
-			oldest:removeFromParent(true) -- 1514
-		end -- 1514
-	end -- 1514
-	local cueVol = clamp01(volume) -- 1517
-	local bus = self.uiBus or self.buses.sfx -- 1518
-	local src = safeCreateSource(path, false, bus) -- 1519
-	if src ~= nil then -- 1520
-		src.volume = bus ~= nil and cueVol or cueVol * self:effectiveUiGain() -- 1521
-		src.looping = false -- 1522
-		do -- 1522
-			pcall(function() -- 1522
-				src:setProtected(true) -- 1524
-			end) -- 1524
-		end -- 1524
-		if self.hostNode ~= nil then -- 1528
-			src:addTo(self.hostNode) -- 1529
-		end -- 1529
-		if src:play() then -- 1531
-			local ____self_uiSources_17 = self.uiSources -- 1532
-			____self_uiSources_17[#____self_uiSources_17 + 1] = src -- 1532
-			return true -- 1533
-		end -- 1533
-		src:removeFromParent(true) -- 1535
-		return false -- 1536
-	end -- 1536
-	local h = safeAudioPlay(path, false) -- 1538
-	if h > 0 then -- 1539
-		local ____self_uiHandlers_18 = self.uiHandlers -- 1540
-		____self_uiHandlers_18[#____self_uiHandlers_18 + 1] = h -- 1540
-		return true -- 1541
-	end -- 1541
-	return false -- 1543
-end -- 1502
-function AudioDirector.prototype.playFoley(self, cueId, path, volume, pan, cooldownMs) -- 1549
-	if volume == nil then -- 1552
-		volume = 0.65 -- 1552
-	end -- 1552
-	if pan == nil then -- 1553
-		pan = 0 -- 1553
-	end -- 1553
-	if cooldownMs == nil then -- 1554
-		cooldownMs = 60 -- 1554
-	end -- 1554
-	if self.paused or self.appSuspended then -- 1556
-		return false -- 1557
-	end -- 1557
-	local prevAt = self.foleyCooldowns[cueId] or -99 -- 1559
-	if (self.clockSec - prevAt) * 1000 < cooldownMs then -- 1560
-		return false -- 1561
-	end -- 1561
-	self.foleyCooldowns[cueId] = self.clockSec -- 1563
-	self.jitterSeq = (self.jitterSeq + 1) % 7 -- 1564
-	local jitter = 0.94 + self.jitterSeq * 0.02 -- 1565
-	return self:playFireAndForget( -- 1566
-		"sfx", -- 1566
-		path, -- 1566
-		clamp01(volume * jitter), -- 1566
-		pan, -- 1566
-		false -- 1566
-	) -- 1566
-end -- 1549
-function AudioDirector.prototype.playNpcCue(self, cueId, path, volume, pan, cooldownMs, track) -- 1570
-	if volume == nil then -- 1573
-		volume = 0.68 -- 1573
-	end -- 1573
-	if pan == nil then -- 1574
-		pan = 0 -- 1574
-	end -- 1574
-	if cooldownMs == nil then -- 1575
-		cooldownMs = 180 -- 1575
-	end -- 1575
-	if track == nil then -- 1576
-		track = "sfx" -- 1576
-	end -- 1576
-	if self.paused or self.appSuspended then -- 1578
-		return false -- 1579
+	if cooldownSec == nil then -- 1496
+		cooldownSec = 0.045 -- 1496
+	end -- 1496
+	if self.appSuspended then -- 1497
+		return false -- 1498
+	end -- 1498
+	local prevAt = self.uiCooldowns[cueId] or -99 -- 1500
+	if self.clockSec - prevAt < cooldownSec then -- 1501
+		return false -- 1502
+	end -- 1502
+	self.uiCooldowns[cueId] = self.clockSec -- 1504
+	return self:playUiFireAndForget(path, volume) -- 1505
+end -- 1496
+function AudioDirector.prototype.playUiFireAndForget(self, path, volume) -- 1508
+	if path == "" or not Content:exist(path) then -- 1509
+		return false -- 1510
+	end -- 1510
+	self:pruneStoppedUiSources() -- 1512
+	while #self.uiSources >= 8 do -- 1514
+		local oldest = table.remove(self.uiSources, 1) -- 1515
+		if oldest ~= nil then -- 1516
+			if oldest.playing then -- 1517
+				oldest:stop(0.02) -- 1518
+			end -- 1518
+			oldest:removeFromParent(true) -- 1520
+		end -- 1520
+	end -- 1520
+	local cueVol = clamp01(volume) -- 1523
+	local bus = self.uiBus or self.buses.sfx -- 1524
+	local src = safeCreateSource(path, false, bus) -- 1525
+	if src ~= nil then -- 1526
+		src.volume = bus ~= nil and cueVol or cueVol * self:effectiveUiGain() -- 1527
+		src.looping = false -- 1528
+		do -- 1528
+			pcall(function() -- 1528
+				src:setProtected(true) -- 1530
+			end) -- 1530
+		end -- 1530
+		if self.hostNode ~= nil then -- 1534
+			src:addTo(self.hostNode) -- 1535
+		end -- 1535
+		if src:play() then -- 1537
+			local ____self_uiSources_17 = self.uiSources -- 1538
+			____self_uiSources_17[#____self_uiSources_17 + 1] = src -- 1538
+			return true -- 1539
+		end -- 1539
+		src:removeFromParent(true) -- 1541
+		return false -- 1542
+	end -- 1542
+	local h = safeAudioPlay(path, false) -- 1544
+	if h > 0 then -- 1545
+		local ____self_uiHandlers_18 = self.uiHandlers -- 1546
+		____self_uiHandlers_18[#____self_uiHandlers_18 + 1] = h -- 1546
+		return true -- 1547
+	end -- 1547
+	return false -- 1549
+end -- 1508
+function AudioDirector.prototype.playFoley(self, cueId, path, volume, pan, cooldownMs) -- 1555
+	if volume == nil then -- 1558
+		volume = 0.65 -- 1558
+	end -- 1558
+	if pan == nil then -- 1559
+		pan = 0 -- 1559
+	end -- 1559
+	if cooldownMs == nil then -- 1560
+		cooldownMs = 60 -- 1560
+	end -- 1560
+	if self.paused or self.appSuspended then -- 1562
+		return false -- 1563
+	end -- 1563
+	local prevAt = self.foleyCooldowns[cueId] or -99 -- 1565
+	if (self.clockSec - prevAt) * 1000 < cooldownMs then -- 1566
+		return false -- 1567
+	end -- 1567
+	self.foleyCooldowns[cueId] = self.clockSec -- 1569
+	self.jitterSeq = (self.jitterSeq + 1) % 7 -- 1570
+	local jitter = 0.94 + self.jitterSeq * 0.02 -- 1571
+	return self:playFireAndForget( -- 1572
+		"sfx", -- 1572
+		path, -- 1572
+		clamp01(volume * jitter), -- 1572
+		pan, -- 1572
+		false -- 1572
+	) -- 1572
+end -- 1555
+function AudioDirector.prototype.playNpcCue(self, cueId, path, volume, pan, cooldownMs, track) -- 1576
+	if volume == nil then -- 1579
+		volume = 0.68 -- 1579
 	end -- 1579
-	local prevAt = self.foleyCooldowns[cueId] or -99 -- 1581
-	if (self.clockSec - prevAt) * 1000 < cooldownMs then -- 1582
-		return false -- 1583
-	end -- 1583
-	self.foleyCooldowns[cueId] = self.clockSec -- 1585
-	self.jitterSeq = (self.jitterSeq + 1) % 7 -- 1586
-	local jitter = 0.93 + self.jitterSeq * 0.022 -- 1587
-	if track == "voice" then -- 1588
-		self:triggerVoiceDuck(0.65, 0.78) -- 1589
+	if pan == nil then -- 1580
+		pan = 0 -- 1580
+	end -- 1580
+	if cooldownMs == nil then -- 1581
+		cooldownMs = 180 -- 1581
+	end -- 1581
+	if track == nil then -- 1582
+		track = "sfx" -- 1582
+	end -- 1582
+	if self.paused or self.appSuspended then -- 1584
+		return false -- 1585
+	end -- 1585
+	local prevAt = self.foleyCooldowns[cueId] or -99 -- 1587
+	if (self.clockSec - prevAt) * 1000 < cooldownMs then -- 1588
+		return false -- 1589
 	end -- 1589
-	return self:playFireAndForget( -- 1591
-		track, -- 1591
-		path, -- 1591
-		clamp01(volume * jitter), -- 1591
-		pan, -- 1591
-		track == "voice" -- 1591
-	) -- 1591
-end -- 1570
-function AudioDirector.prototype.playDiscoveryCue(self, discoveryId, path, volume, pan) -- 1595
-	if volume == nil then -- 1595
-		volume = 0.84 -- 1595
+	self.foleyCooldowns[cueId] = self.clockSec -- 1591
+	self.jitterSeq = (self.jitterSeq + 1) % 7 -- 1592
+	local jitter = 0.93 + self.jitterSeq * 0.022 -- 1593
+	if track == "voice" then -- 1594
+		self:triggerVoiceDuck(0.65, 0.78) -- 1595
 	end -- 1595
-	if pan == nil then -- 1595
-		pan = 0 -- 1595
-	end -- 1595
-	if self.paused or self.appSuspended then -- 1596
-		return false -- 1597
-	end -- 1597
-	local key = "disc:" .. discoveryId -- 1599
-	local prevAt = self.foleyCooldowns[key] or -99 -- 1600
-	if self.clockSec - prevAt < 0.8 then -- 1601
-		return false -- 1602
-	end -- 1602
-	self.foleyCooldowns[key] = self.clockSec -- 1604
-	self:triggerVoiceDuck(1.4, 0.74) -- 1605
-	return self:playFireAndForget( -- 1606
-		"sfx", -- 1606
-		path, -- 1606
-		volume, -- 1606
-		pan, -- 1606
-		true -- 1606
-	) -- 1606
-end -- 1595
-function AudioDirector.prototype.playDialogueCue(self, speaker, worldX, urgent) -- 1614
-	if urgent == nil then -- 1614
-		urgent = false -- 1614
-	end -- 1614
-	if self.paused or self.appSuspended then -- 1615
-		return false -- 1616
-	end -- 1616
-	local spKey = speaker ~= "" and speaker or "narrator" -- 1618
-	local cueKey = "dlg:" .. spKey -- 1619
-	local prevAt = self.foleyCooldowns[cueKey] or -99 -- 1620
-	if (self.clockSec - prevAt) * 1000 < 140 then -- 1621
+	return self:playFireAndForget( -- 1597
+		track, -- 1597
+		path, -- 1597
+		clamp01(volume * jitter), -- 1597
+		pan, -- 1597
+		track == "voice" -- 1597
+	) -- 1597
+end -- 1576
+function AudioDirector.prototype.playDiscoveryCue(self, discoveryId, path, volume, pan) -- 1601
+	if volume == nil then -- 1601
+		volume = 0.84 -- 1601
+	end -- 1601
+	if pan == nil then -- 1601
+		pan = 0 -- 1601
+	end -- 1601
+	if self.paused or self.appSuspended then -- 1602
+		return false -- 1603
+	end -- 1603
+	local key = "disc:" .. discoveryId -- 1605
+	local prevAt = self.foleyCooldowns[key] or -99 -- 1606
+	if self.clockSec - prevAt < 0.8 then -- 1607
+		return false -- 1608
+	end -- 1608
+	self.foleyCooldowns[key] = self.clockSec -- 1610
+	self:triggerVoiceDuck(1.4, 0.74) -- 1611
+	return self:playFireAndForget( -- 1612
+		"sfx", -- 1612
+		path, -- 1612
+		volume, -- 1612
+		pan, -- 1612
+		true -- 1612
+	) -- 1612
+end -- 1601
+function AudioDirector.prototype.playDialogueCue(self, speaker, worldX, urgent) -- 1620
+	if urgent == nil then -- 1620
+		urgent = false -- 1620
+	end -- 1620
+	if self.paused or self.appSuspended then -- 1621
 		return false -- 1622
 	end -- 1622
-	self.foleyCooldowns[cueKey] = self.clockSec -- 1624
-	local poolName = spKey -- 1626
-	if spKey == "xiaoman" and urgent then -- 1627
-		poolName = "xiaoman_urgent" -- 1628
+	local spKey = speaker ~= "" and speaker or "narrator" -- 1624
+	local cueKey = "dlg:" .. spKey -- 1625
+	local prevAt = self.foleyCooldowns[cueKey] or -99 -- 1626
+	if (self.clockSec - prevAt) * 1000 < 140 then -- 1627
+		return false -- 1628
 	end -- 1628
-	local pool = SPEAKER_VOICE_CUES[poolName] or SPEAKER_VOICE_CUES.narrator -- 1630
-	local picked = self:pickVariant("vc:" .. poolName, pool) -- 1631
-	local path = resolveExisting(picked, "assets/audio/ui/menu_hover.ogg") -- 1633
-	local vol = 0.62 -- 1635
-	if spKey == "zhoushu" then -- 1636
-		vol = urgent and 0.7 or 0.58 -- 1637
-	elseif spKey == "xiaoman" then -- 1638
-		vol = urgent and 0.74 or 0.64 -- 1639
-	elseif spKey == "raider" then -- 1640
-		vol = 0.72 -- 1641
-	elseif spKey == "scavenger" then -- 1642
-		vol = 0.68 -- 1643
-	elseif spKey == "guard" or spKey == "father" then -- 1644
-		vol = 0.64 -- 1645
-	elseif spKey == "mother" then -- 1646
-		vol = urgent and 0.72 or 0.62 -- 1647
-	else -- 1647
-		vol = 0.48 -- 1649
-	end -- 1649
-	local pan = worldX ~= nil and worldX >= 0 and self:panForWorldX(worldX) * 0.65 or 0 -- 1652
-	self:triggerVoiceDuck(0.55, 0.82) -- 1653
-	self.dialogueCueCount = self.dialogueCueCount + 1 -- 1654
-	self.lastDialogueCueSpeaker = speaker -- 1655
-	return self:playFireAndForget( -- 1656
-		"voice", -- 1656
-		path, -- 1656
-		vol, -- 1656
-		pan, -- 1656
-		true -- 1656
-	) -- 1656
-end -- 1614
-function AudioDirector.prototype.getDialogueCueStats(self) -- 1659
-	return {count = self.dialogueCueCount, lastSpeaker = self.lastDialogueCueSpeaker} -- 1660
-end -- 1659
-function AudioDirector.prototype.playFireAndForget(self, track, path, volume, pan, isProtected) -- 1663
-	if path == "" or not Content:exist(path) then -- 1670
-		return false -- 1671
-	end -- 1671
-	self:pruneStoppedSources(11) -- 1674
-	local cueVol = clamp01(volume) -- 1675
-	local bus = self.buses[track] -- 1676
-	local src = safeCreateSource(path, false, bus) -- 1677
-	if src ~= nil then -- 1678
-		src.volume = bus ~= nil and cueVol or cueVol * self:effectiveTrackGain(track) -- 1679
-		src.looping = false -- 1680
-		if math.abs(pan) > 0.01 then -- 1681
-			src.pan = clampPan(pan) -- 1682
-		end -- 1682
-		if isProtected then -- 1684
-			do -- 1684
-				pcall(function() -- 1684
-					src:setProtected(true) -- 1686
-				end) -- 1686
-			end -- 1686
-		end -- 1686
-		if self.hostNode ~= nil then -- 1691
-			src:addTo(self.hostNode) -- 1692
+	self.foleyCooldowns[cueKey] = self.clockSec -- 1630
+	local poolName = spKey -- 1632
+	if spKey == "xiaoman" and urgent then -- 1633
+		poolName = "xiaoman_urgent" -- 1634
+	end -- 1634
+	local pool = SPEAKER_VOICE_CUES[poolName] or SPEAKER_VOICE_CUES.narrator -- 1636
+	local picked = self:pickVariant("vc:" .. poolName, pool) -- 1637
+	local path = resolveExisting(picked, "assets/audio/ui/menu_hover.ogg") -- 1639
+	local vol = 0.62 -- 1641
+	if spKey == "zhoushu" then -- 1642
+		vol = urgent and 0.7 or 0.58 -- 1643
+	elseif spKey == "xiaoman" then -- 1644
+		vol = urgent and 0.74 or 0.64 -- 1645
+	elseif spKey == "raider" then -- 1646
+		vol = 0.72 -- 1647
+	elseif spKey == "scavenger" then -- 1648
+		vol = 0.68 -- 1649
+	elseif spKey == "guard" or spKey == "father" then -- 1650
+		vol = 0.64 -- 1651
+	elseif spKey == "mother" then -- 1652
+		vol = urgent and 0.72 or 0.62 -- 1653
+	else -- 1653
+		vol = 0.48 -- 1655
+	end -- 1655
+	local pan = worldX ~= nil and worldX >= 0 and self:panForWorldX(worldX) * 0.65 or 0 -- 1658
+	self:triggerVoiceDuck(0.55, 0.82) -- 1659
+	self.dialogueCueCount = self.dialogueCueCount + 1 -- 1660
+	self.lastDialogueCueSpeaker = speaker -- 1661
+	return self:playFireAndForget( -- 1662
+		"voice", -- 1662
+		path, -- 1662
+		vol, -- 1662
+		pan, -- 1662
+		true -- 1662
+	) -- 1662
+end -- 1620
+function AudioDirector.prototype.getDialogueCueStats(self) -- 1665
+	return {count = self.dialogueCueCount, lastSpeaker = self.lastDialogueCueSpeaker} -- 1666
+end -- 1665
+function AudioDirector.prototype.playFireAndForget(self, track, path, volume, pan, isProtected) -- 1669
+	if path == "" or not Content:exist(path) then -- 1676
+		return false -- 1677
+	end -- 1677
+	self:pruneStoppedSources(11) -- 1680
+	local cueVol = clamp01(volume) -- 1681
+	local bus = self.buses[track] -- 1682
+	local src = safeCreateSource(path, false, bus) -- 1683
+	if src ~= nil then -- 1684
+		src.volume = bus ~= nil and cueVol or cueVol * self:effectiveTrackGain(track) -- 1685
+		src.looping = false -- 1686
+		if math.abs(pan) > 0.01 then -- 1687
+			src.pan = clampPan(pan) -- 1688
+		end -- 1688
+		if isProtected then -- 1690
+			do -- 1690
+				pcall(function() -- 1690
+					src:setProtected(true) -- 1692
+				end) -- 1692
+			end -- 1692
 		end -- 1692
-		if src:play() then -- 1694
-			local ____self_activeSources_19 = self.activeSources -- 1695
-			____self_activeSources_19[#____self_activeSources_19 + 1] = src -- 1695
-			return true -- 1696
-		end -- 1696
-		src:removeFromParent(true) -- 1698
-		return false -- 1699
-	end -- 1699
-	local h = safeAudioPlay(path, false) -- 1701
-	if h > 0 then -- 1702
-		local ____self_activeHandlers_20 = self.activeHandlers -- 1703
-		____self_activeHandlers_20[#____self_activeHandlers_20 + 1] = h -- 1703
-		return true -- 1704
-	end -- 1704
-	return false -- 1706
-end -- 1663
-function AudioDirector.prototype.setSceneAmbience(self, slotId, track, path, volume) -- 1712
-	local prev = self.sceneAmbSlots[slotId] -- 1713
-	local clampedVol = clamp01(volume) -- 1714
-	local bus = self.buses[track] -- 1715
-	local trackGain = self:effectiveTrackGain(track) -- 1716
-	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1717
-	if prev ~= nil and prev.path == path and prev.track == track then -- 1718
-		prev.volume = clampedVol -- 1719
-		if prev.source ~= nil and math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS then -- 1720
-			prev.source.volume = targetVol -- 1721
-			prev.lastAppliedVol = targetVol -- 1722
-		end -- 1722
-		return -- 1724
-	end -- 1724
-	if prev ~= nil then -- 1726
-		self:stopSceneAmbience(slotId, 0.25) -- 1727
-	end -- 1727
-	local source -- 1729
-	local handler -- 1730
-	local lastAppliedVol = -1 -- 1731
-	if path ~= "" and Content:exist(path) then -- 1732
-		local created = safeCreateSource(path, false, bus) -- 1733
-		if created ~= nil then -- 1734
-			created.looping = true -- 1735
-			created.volume = targetVol -- 1736
-			if self.hostNode ~= nil then -- 1737
-				created:addTo(self.hostNode) -- 1738
-			end -- 1738
-			if created:play() then -- 1740
-				source = created -- 1741
-				lastAppliedVol = targetVol -- 1742
-			else -- 1742
-				created:removeFromParent(true) -- 1744
+		if self.hostNode ~= nil then -- 1697
+			src:addTo(self.hostNode) -- 1698
+		end -- 1698
+		if src:play() then -- 1700
+			local ____self_activeSources_19 = self.activeSources -- 1701
+			____self_activeSources_19[#____self_activeSources_19 + 1] = src -- 1701
+			return true -- 1702
+		end -- 1702
+		src:removeFromParent(true) -- 1704
+		return false -- 1705
+	end -- 1705
+	local h = safeAudioPlay(path, false) -- 1707
+	if h > 0 then -- 1708
+		local ____self_activeHandlers_20 = self.activeHandlers -- 1709
+		____self_activeHandlers_20[#____self_activeHandlers_20 + 1] = h -- 1709
+		return true -- 1710
+	end -- 1710
+	return false -- 1712
+end -- 1669
+function AudioDirector.prototype.setSceneAmbience(self, slotId, track, path, volume) -- 1718
+	local prev = self.sceneAmbSlots[slotId] -- 1719
+	local clampedVol = clamp01(volume) -- 1720
+	local bus = self.buses[track] -- 1721
+	local trackGain = self:effectiveTrackGain(track) -- 1722
+	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1723
+	if prev ~= nil and prev.path == path and prev.track == track then -- 1724
+		prev.volume = clampedVol -- 1725
+		if prev.source ~= nil and math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS then -- 1726
+			prev.source.volume = targetVol -- 1727
+			prev.lastAppliedVol = targetVol -- 1728
+		end -- 1728
+		return -- 1730
+	end -- 1730
+	if prev ~= nil then -- 1732
+		self:stopSceneAmbience(slotId, 0.25) -- 1733
+	end -- 1733
+	local source -- 1735
+	local handler -- 1736
+	local lastAppliedVol = -1 -- 1737
+	if path ~= "" and Content:exist(path) then -- 1738
+		local created = safeCreateSource(path, false, bus) -- 1739
+		if created ~= nil then -- 1740
+			created.looping = true -- 1741
+			created.volume = targetVol -- 1742
+			if self.hostNode ~= nil then -- 1743
+				created:addTo(self.hostNode) -- 1744
 			end -- 1744
-		else -- 1744
-			local h = safeAudioPlay(path, true) -- 1747
-			if h > 0 then -- 1748
-				handler = h -- 1749
-			end -- 1749
-		end -- 1749
-	end -- 1749
-	self.sceneAmbSlots[slotId] = { -- 1753
-		track = track, -- 1753
-		path = path, -- 1753
-		volume = clampedVol, -- 1753
-		lastAppliedVol = lastAppliedVol, -- 1753
-		source = source, -- 1753
-		handler = handler -- 1753
-	} -- 1753
-end -- 1712
-function AudioDirector.prototype.stopSceneAmbience(self, slotId, fadeTime) -- 1756
-	if fadeTime == nil then -- 1756
-		fadeTime = 0.2 -- 1756
-	end -- 1756
-	local entry = self.sceneAmbSlots[slotId] -- 1757
-	if entry == nil then -- 1758
-		return -- 1759
-	end -- 1759
-	if entry.source ~= nil then -- 1761
-		entry.source:stop(fadeTime) -- 1762
-		entry.source:removeFromParent(true) -- 1763
-	end -- 1763
-	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1765
-		Audio:stop(entry.handler) -- 1766
-	end -- 1766
-	__TS__Delete(self.sceneAmbSlots, slotId) -- 1768
-end -- 1756
-function AudioDirector.prototype.setMenuAmbience(self, path, volume) -- 1772
-	local clampedVol = clamp01(volume) -- 1773
-	local bus = self.buses.ambience -- 1774
-	local trackGain = self:effectiveTrackGain("ambience") -- 1775
-	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1776
-	if self.menuAmbSlot ~= nil and self.menuAmbSlot.path == path then -- 1777
-		self.menuAmbSlot.volume = clampedVol -- 1778
-		if self.menuAmbSlot.source ~= nil and math.abs(self.menuAmbSlot.lastAppliedVol - targetVol) >= VOL_EPS then -- 1779
-			self.menuAmbSlot.source.volume = targetVol -- 1780
-			self.menuAmbSlot.lastAppliedVol = targetVol -- 1781
-		end -- 1781
-		return -- 1783
-	end -- 1783
-	self:stopMenuAmbience(0.2) -- 1785
-	local source -- 1786
-	local handler -- 1787
-	local lastAppliedVol = -1 -- 1788
-	if path ~= "" and Content:exist(path) then -- 1789
-		local created = safeCreateSource(path, false, bus) -- 1790
-		if created ~= nil then -- 1791
-			created.looping = true -- 1792
-			created.volume = targetVol -- 1793
-			if self.hostNode ~= nil then -- 1794
-				created:addTo(self.hostNode) -- 1795
-			end -- 1795
-			if created:play() then -- 1797
-				source = created -- 1798
-				lastAppliedVol = targetVol -- 1799
-			else -- 1799
-				created:removeFromParent(true) -- 1801
+			if created:play() then -- 1746
+				source = created -- 1747
+				lastAppliedVol = targetVol -- 1748
+			else -- 1748
+				created:removeFromParent(true) -- 1750
+			end -- 1750
+		else -- 1750
+			local h = safeAudioPlay(path, true) -- 1753
+			if h > 0 then -- 1754
+				handler = h -- 1755
+			end -- 1755
+		end -- 1755
+	end -- 1755
+	self.sceneAmbSlots[slotId] = { -- 1759
+		track = track, -- 1759
+		path = path, -- 1759
+		volume = clampedVol, -- 1759
+		lastAppliedVol = lastAppliedVol, -- 1759
+		source = source, -- 1759
+		handler = handler -- 1759
+	} -- 1759
+end -- 1718
+function AudioDirector.prototype.stopSceneAmbience(self, slotId, fadeTime) -- 1762
+	if fadeTime == nil then -- 1762
+		fadeTime = 0.2 -- 1762
+	end -- 1762
+	local entry = self.sceneAmbSlots[slotId] -- 1763
+	if entry == nil then -- 1764
+		return -- 1765
+	end -- 1765
+	if entry.source ~= nil then -- 1767
+		entry.source:stop(fadeTime) -- 1768
+		entry.source:removeFromParent(true) -- 1769
+	end -- 1769
+	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1771
+		Audio:stop(entry.handler) -- 1772
+	end -- 1772
+	__TS__Delete(self.sceneAmbSlots, slotId) -- 1774
+end -- 1762
+function AudioDirector.prototype.setMenuAmbience(self, path, volume) -- 1778
+	local clampedVol = clamp01(volume) -- 1779
+	local bus = self.buses.ambience -- 1780
+	local trackGain = self:effectiveTrackGain("ambience") -- 1781
+	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1782
+	if self.menuAmbSlot ~= nil and self.menuAmbSlot.path == path then -- 1783
+		self.menuAmbSlot.volume = clampedVol -- 1784
+		if self.menuAmbSlot.source ~= nil and math.abs(self.menuAmbSlot.lastAppliedVol - targetVol) >= VOL_EPS then -- 1785
+			self.menuAmbSlot.source.volume = targetVol -- 1786
+			self.menuAmbSlot.lastAppliedVol = targetVol -- 1787
+		end -- 1787
+		return -- 1789
+	end -- 1789
+	self:stopMenuAmbience(0.2) -- 1791
+	local source -- 1792
+	local handler -- 1793
+	local lastAppliedVol = -1 -- 1794
+	if path ~= "" and Content:exist(path) then -- 1795
+		local created = safeCreateSource(path, false, bus) -- 1796
+		if created ~= nil then -- 1797
+			created.looping = true -- 1798
+			created.volume = targetVol -- 1799
+			if self.hostNode ~= nil then -- 1800
+				created:addTo(self.hostNode) -- 1801
 			end -- 1801
-		else -- 1801
-			local h = safeAudioPlay(path, true) -- 1804
-			if h > 0 then -- 1805
-				handler = h -- 1806
-			end -- 1806
-		end -- 1806
-	end -- 1806
-	self.menuAmbSlot = { -- 1810
-		track = "ambience", -- 1810
-		path = path, -- 1810
-		volume = clampedVol, -- 1810
-		lastAppliedVol = lastAppliedVol, -- 1810
-		source = source, -- 1810
-		handler = handler -- 1810
-	} -- 1810
-end -- 1772
-function AudioDirector.prototype.stopMenuAmbience(self, fadeTime) -- 1813
-	if fadeTime == nil then -- 1813
-		fadeTime = 0.25 -- 1813
-	end -- 1813
-	local entry = self.menuAmbSlot -- 1814
-	if entry == nil then -- 1815
-		return -- 1816
-	end -- 1816
-	if entry.source ~= nil then -- 1818
-		entry.source:stop(fadeTime) -- 1819
-		entry.source:removeFromParent(true) -- 1820
-	end -- 1820
-	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1822
-		Audio:stop(entry.handler) -- 1823
-	end -- 1823
-	self.menuAmbSlot = nil -- 1825
-end -- 1813
-function AudioDirector.prototype.playOnce(self, dedupeKey, track, path, volume, cueId, tick, seq, opts) -- 1834
-	if volume == nil then -- 1838
-		volume = 1 -- 1838
-	end -- 1838
-	if cueId == nil then -- 1839
-		cueId = "" -- 1839
-	end -- 1839
-	if tick == nil then -- 1840
-		tick = 0 -- 1840
-	end -- 1840
-	if seq == nil then -- 1841
-		seq = -1 -- 1841
-	end -- 1841
-	if dedupeKey ~= "" and self.dedupeSet[dedupeKey] == true then -- 1844
-		return false -- 1845
+			if created:play() then -- 1803
+				source = created -- 1804
+				lastAppliedVol = targetVol -- 1805
+			else -- 1805
+				created:removeFromParent(true) -- 1807
+			end -- 1807
+		else -- 1807
+			local h = safeAudioPlay(path, true) -- 1810
+			if h > 0 then -- 1811
+				handler = h -- 1812
+			end -- 1812
+		end -- 1812
+	end -- 1812
+	self.menuAmbSlot = { -- 1816
+		track = "ambience", -- 1816
+		path = path, -- 1816
+		volume = clampedVol, -- 1816
+		lastAppliedVol = lastAppliedVol, -- 1816
+		source = source, -- 1816
+		handler = handler -- 1816
+	} -- 1816
+end -- 1778
+function AudioDirector.prototype.stopMenuAmbience(self, fadeTime) -- 1819
+	if fadeTime == nil then -- 1819
+		fadeTime = 0.25 -- 1819
+	end -- 1819
+	local entry = self.menuAmbSlot -- 1820
+	if entry == nil then -- 1821
+		return -- 1822
+	end -- 1822
+	if entry.source ~= nil then -- 1824
+		entry.source:stop(fadeTime) -- 1825
+		entry.source:removeFromParent(true) -- 1826
+	end -- 1826
+	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1828
+		Audio:stop(entry.handler) -- 1829
+	end -- 1829
+	self.menuAmbSlot = nil -- 1831
+end -- 1819
+function AudioDirector.prototype.playOnce(self, dedupeKey, track, path, volume, cueId, tick, seq, opts) -- 1840
+	if volume == nil then -- 1844
+		volume = 1 -- 1844
+	end -- 1844
+	if cueId == nil then -- 1845
+		cueId = "" -- 1845
 	end -- 1845
-	if dedupeKey ~= "" then -- 1847
-		self.dedupeSet[dedupeKey] = true -- 1848
-	end -- 1848
-	local cueVol = clamp01(volume) -- 1851
-	local trackGain = self:effectiveTrackGain(track) -- 1852
-	local effectiveVol = cueVol * trackGain -- 1853
-	local playedBackend = false -- 1854
-	if track == "voice" then -- 1856
-		self:triggerVoiceDuck(1.8, 0.46) -- 1857
-	end -- 1857
-	if path ~= "" and Content:exist(path) then -- 1860
-		self:pruneStoppedSources(11) -- 1861
-		local bus = self.buses[track] -- 1862
-		local src = safeCreateSource(path, false, bus) -- 1863
-		if src ~= nil then -- 1864
-			src.volume = bus ~= nil and cueVol or effectiveVol -- 1865
-			src.looping = false -- 1866
-			if (opts and opts.pan) ~= nil and math.abs(opts.pan) > 0.01 then -- 1867
-				src.pan = clampPan(opts.pan) -- 1868
-			end -- 1868
-			if track == "voice" or (opts and opts.protected) == true then -- 1870
-				do -- 1870
-					pcall(function() -- 1870
-						src:setProtected(true) -- 1872
-					end) -- 1872
-				end -- 1872
-			end -- 1872
-			if self.hostNode ~= nil then -- 1877
-				src:addTo(self.hostNode) -- 1878
+	if tick == nil then -- 1846
+		tick = 0 -- 1846
+	end -- 1846
+	if seq == nil then -- 1847
+		seq = -1 -- 1847
+	end -- 1847
+	if dedupeKey ~= "" and self.dedupeSet[dedupeKey] == true then -- 1850
+		return false -- 1851
+	end -- 1851
+	if dedupeKey ~= "" then -- 1853
+		self.dedupeSet[dedupeKey] = true -- 1854
+	end -- 1854
+	local cueVol = clamp01(volume) -- 1857
+	local trackGain = self:effectiveTrackGain(track) -- 1858
+	local effectiveVol = cueVol * trackGain -- 1859
+	local playedBackend = false -- 1860
+	if track == "voice" then -- 1862
+		self:triggerVoiceDuck(1.8, 0.46) -- 1863
+	end -- 1863
+	if path ~= "" and Content:exist(path) then -- 1866
+		self:pruneStoppedSources(11) -- 1867
+		local bus = self.buses[track] -- 1868
+		local src = safeCreateSource(path, false, bus) -- 1869
+		if src ~= nil then -- 1870
+			src.volume = bus ~= nil and cueVol or effectiveVol -- 1871
+			src.looping = false -- 1872
+			if (opts and opts.pan) ~= nil and math.abs(opts.pan) > 0.01 then -- 1873
+				src.pan = clampPan(opts.pan) -- 1874
+			end -- 1874
+			if track == "voice" or (opts and opts.protected) == true then -- 1876
+				do -- 1876
+					pcall(function() -- 1876
+						src:setProtected(true) -- 1878
+					end) -- 1878
+				end -- 1878
 			end -- 1878
-			playedBackend = src:play() -- 1880
-			if playedBackend then -- 1881
-				local ____self_activeSources_25 = self.activeSources -- 1882
-				____self_activeSources_25[#____self_activeSources_25 + 1] = src -- 1882
-			else -- 1882
-				src:removeFromParent(true) -- 1884
+			if self.hostNode ~= nil then -- 1883
+				src:addTo(self.hostNode) -- 1884
 			end -- 1884
-		else -- 1884
-			local handler = safeAudioPlay(path, false) -- 1887
-			if handler > 0 then -- 1888
-				local ____self_activeHandlers_26 = self.activeHandlers -- 1889
-				____self_activeHandlers_26[#____self_activeHandlers_26 + 1] = handler -- 1889
-				playedBackend = true -- 1890
+			playedBackend = src:play() -- 1886
+			if playedBackend then -- 1887
+				local ____self_activeSources_25 = self.activeSources -- 1888
+				____self_activeSources_25[#____self_activeSources_25 + 1] = src -- 1888
+			else -- 1888
+				src:removeFromParent(true) -- 1890
 			end -- 1890
-		end -- 1890
-	end -- 1890
-	self:recordLog({ -- 1895
-		tick = tick, -- 1896
-		seq = seq, -- 1897
-		track = track, -- 1898
-		cueId = cueId ~= "" and cueId or (dedupeKey ~= "" and dedupeKey or path), -- 1899
-		dedupeKey = dedupeKey, -- 1900
-		path = path, -- 1901
-		volume = clamp01(volume), -- 1902
-		looped = false, -- 1903
-		playedBackend = playedBackend -- 1904
-	}) -- 1904
-	return true -- 1906
-end -- 1834
-function AudioDirector.prototype.playLoop(self, loopId, track, path, volume, tick) -- 1910
-	if volume == nil then -- 1914
-		volume = 1 -- 1914
-	end -- 1914
-	if tick == nil then -- 1915
-		tick = 0 -- 1915
-	end -- 1915
-	local prev = self.activeLoops[loopId] -- 1917
-	local clampedVol = clamp01(volume) -- 1918
-	local bus = self.buses[track] -- 1919
-	local trackGain = self:effectiveTrackGain(track) -- 1920
-	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1921
-	if prev ~= nil and prev.path == path and prev.track == track then -- 1922
-		prev.volume = clampedVol -- 1923
-		if prev.source ~= nil and math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS then -- 1924
-			prev.source.volume = targetVol -- 1925
-			prev.lastAppliedVol = targetVol -- 1926
-		end -- 1926
-		return false -- 1928
-	end -- 1928
-	if prev ~= nil then -- 1930
-		self:stopLoop(loopId, 0) -- 1931
-	end -- 1931
-	local source -- 1934
-	local handler -- 1935
-	local playedBackend = false -- 1936
-	local lastAppliedVol = -1 -- 1937
-	if path ~= "" and Content:exist(path) then -- 1938
-		local created = safeCreateSource(path, false, bus) -- 1939
-		if created ~= nil then -- 1940
-			created.looping = true -- 1941
-			created.volume = targetVol -- 1942
-			if self.hostNode ~= nil then -- 1943
-				created:addTo(self.hostNode) -- 1944
-			end -- 1944
-			playedBackend = created:play() -- 1946
-			if playedBackend then -- 1947
-				source = created -- 1948
-				lastAppliedVol = targetVol -- 1949
-			else -- 1949
-				created:removeFromParent(true) -- 1951
-			end -- 1951
-		end -- 1951
-		if not playedBackend then -- 1954
-			local h = safeAudioPlay(path, true) -- 1955
-			if h > 0 then -- 1956
-				handler = h -- 1957
-				playedBackend = true -- 1958
-			end -- 1958
-		end -- 1958
-	end -- 1958
-	self.activeLoops[loopId] = { -- 1963
-		track = track, -- 1964
-		path = path, -- 1965
-		volume = clampedVol, -- 1966
-		lastAppliedVol = lastAppliedVol, -- 1967
-		source = source, -- 1968
-		handler = handler -- 1969
-	} -- 1969
-	self:recordLog({ -- 1971
-		tick = tick, -- 1972
-		seq = -1, -- 1973
-		track = track, -- 1974
-		cueId = "loop:" .. loopId, -- 1975
-		dedupeKey = "loop:" .. loopId, -- 1976
-		path = path, -- 1977
-		volume = clampedVol, -- 1978
-		looped = true, -- 1979
-		playedBackend = playedBackend -- 1980
-	}) -- 1980
-	return true -- 1982
-end -- 1910
-function AudioDirector.prototype.stopLoop(self, loopId, fadeTime) -- 1985
-	if fadeTime == nil then -- 1985
-		fadeTime = 0 -- 1985
-	end -- 1985
-	local entry = self.activeLoops[loopId] -- 1986
-	if entry == nil then -- 1987
-		return -- 1988
-	end -- 1988
-	if entry.source ~= nil then -- 1990
-		entry.source:stop(fadeTime) -- 1991
-		entry.source:removeFromParent(true) -- 1992
-	end -- 1992
-	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 1994
-		Audio:stop(entry.handler) -- 1995
-	end -- 1995
-	__TS__Delete(self.activeLoops, loopId) -- 1997
-end -- 1985
-function AudioDirector.prototype.setPaused(self, paused) -- 2006
-	if self.paused == paused then -- 2007
-		return -- 2008
-	end -- 2008
-	self.paused = paused -- 2010
-	self:refreshBgmFilter() -- 2011
-	self:refreshEnvFilter() -- 2012
-	self:syncAllBusGains() -- 2013
-end -- 2006
-function AudioDirector.prototype.setAppSuspended(self, suspended) -- 2023
-	if self.appSuspended == suspended then -- 2024
-		return -- 2025
-	end -- 2025
-	self.appSuspended = suspended -- 2027
-	self.suspendTarget = suspended and 0 or 1 -- 2028
-	if suspended then -- 2029
-		self.suspendPausePending = true -- 2031
-		self:diagEvent("suspend") -- 2032
-		self:flushDiag() -- 2034
-		return -- 2035
-	end -- 2035
-	self.suspendPausePending = false -- 2037
-	self:setSoLoudPaused(false) -- 2039
-	self.bgmPauseGain = self.paused and 0.42 or 1 -- 2041
-	self:syncAllBusGains() -- 2042
-	self:diagEvent("resume") -- 2043
-end -- 2023
-function AudioDirector.prototype.getSuspendGain(self) -- 2047
-	return self.suspendGain -- 2048
-end -- 2047
-function AudioDirector.prototype.setSoLoudPaused(self, paused) -- 2051
-	if type(Audio) == "nil" or type(Audio.setPauseAllCurrent) ~= "function" then -- 2052
-		return -- 2053
-	end -- 2053
-	do -- 2053
-		pcall(function() -- 2053
-			Audio:setPauseAllCurrent(paused) -- 2056
-		end) -- 2056
-	end -- 2056
-end -- 2051
-function AudioDirector.prototype.advanceSuspendFade(self, safeDt) -- 2066
-	if self.suspendGain ~= self.suspendTarget then -- 2067
-		local fadingOut = self.suspendTarget < self.suspendGain -- 2068
-		local dur = fadingOut and SUSPEND_FADE_OUT_SEC or SUSPEND_FADE_IN_SEC -- 2069
-		local step = safeDt / math.max(0.02, dur) -- 2070
-		self.suspendGain = clamp01(self.suspendGain + (fadingOut and -step or step)) -- 2071
-		if fadingOut and self.suspendGain <= 0.0001 then -- 2072
-			self.suspendGain = 0 -- 2073
-			if self.suspendPausePending then -- 2074
-				self.suspendPausePending = false -- 2075
-				self:setSoLoudPaused(true) -- 2077
-			end -- 2077
-		elseif not fadingOut and self.suspendGain >= 0.9999 then -- 2079
-			self.suspendGain = 1 -- 2080
-		end -- 2080
-		self:syncAllBusGains() -- 2082
-	end -- 2082
-	return not (self.appSuspended and self.suspendGain <= 0.0001 and not self.suspendPausePending) -- 2084
-end -- 2066
-function AudioDirector.prototype.stopRoomTransient(self) -- 2092
-	local i = 0 -- 2093
-	do -- 2093
-		i = 0 -- 2094
-		while i < #self.activeSources do -- 2094
-			local src = self.activeSources[i + 1] -- 2095
-			if src.playing then -- 2096
-				src:stop(0) -- 2097
-			end -- 2097
-			src:removeFromParent(true) -- 2099
-			i = i + 1 -- 2094
-		end -- 2094
-	end -- 2094
-	self.activeSources = {} -- 2101
-	if type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 2103
-		do -- 2103
-			i = 0 -- 2104
-			while i < #self.activeHandlers do -- 2104
-				Audio:stop(self.activeHandlers[i + 1]) -- 2105
-				i = i + 1 -- 2104
-			end -- 2104
-		end -- 2104
-	end -- 2104
-	self.activeHandlers = {} -- 2108
-	local loopIds = {} -- 2110
-	for id in pairs(self.activeLoops) do -- 2111
-		loopIds[#loopIds + 1] = id -- 2112
-	end -- 2112
-	do -- 2112
-		i = 0 -- 2114
-		while i < #loopIds do -- 2114
-			self:stopLoop(loopIds[i + 1], 0) -- 2115
-			i = i + 1 -- 2114
-		end -- 2114
-	end -- 2114
-	local ambIds = {} -- 2118
-	for id in pairs(self.sceneAmbSlots) do -- 2119
-		ambIds[#ambIds + 1] = id -- 2120
+		else -- 1890
+			local handler = safeAudioPlay(path, false) -- 1893
+			if handler > 0 then -- 1894
+				local ____self_activeHandlers_26 = self.activeHandlers -- 1895
+				____self_activeHandlers_26[#____self_activeHandlers_26 + 1] = handler -- 1895
+				playedBackend = true -- 1896
+			end -- 1896
+		end -- 1896
+	end -- 1896
+	self:recordLog({ -- 1901
+		tick = tick, -- 1902
+		seq = seq, -- 1903
+		track = track, -- 1904
+		cueId = cueId ~= "" and cueId or (dedupeKey ~= "" and dedupeKey or path), -- 1905
+		dedupeKey = dedupeKey, -- 1906
+		path = path, -- 1907
+		volume = clamp01(volume), -- 1908
+		looped = false, -- 1909
+		playedBackend = playedBackend -- 1910
+	}) -- 1910
+	return true -- 1912
+end -- 1840
+function AudioDirector.prototype.playLoop(self, loopId, track, path, volume, tick) -- 1916
+	if volume == nil then -- 1920
+		volume = 1 -- 1920
+	end -- 1920
+	if tick == nil then -- 1921
+		tick = 0 -- 1921
+	end -- 1921
+	local prev = self.activeLoops[loopId] -- 1923
+	local clampedVol = clamp01(volume) -- 1924
+	local bus = self.buses[track] -- 1925
+	local trackGain = self:effectiveTrackGain(track) -- 1926
+	local targetVol = bus ~= nil and clampedVol or clampedVol * trackGain -- 1927
+	if prev ~= nil and prev.path == path and prev.track == track then -- 1928
+		prev.volume = clampedVol -- 1929
+		if prev.source ~= nil and math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS then -- 1930
+			prev.source.volume = targetVol -- 1931
+			prev.lastAppliedVol = targetVol -- 1932
+		end -- 1932
+		return false -- 1934
+	end -- 1934
+	if prev ~= nil then -- 1936
+		self:stopLoop(loopId, 0) -- 1937
+	end -- 1937
+	local source -- 1940
+	local handler -- 1941
+	local playedBackend = false -- 1942
+	local lastAppliedVol = -1 -- 1943
+	if path ~= "" and Content:exist(path) then -- 1944
+		local created = safeCreateSource(path, false, bus) -- 1945
+		if created ~= nil then -- 1946
+			created.looping = true -- 1947
+			created.volume = targetVol -- 1948
+			if self.hostNode ~= nil then -- 1949
+				created:addTo(self.hostNode) -- 1950
+			end -- 1950
+			playedBackend = created:play() -- 1952
+			if playedBackend then -- 1953
+				source = created -- 1954
+				lastAppliedVol = targetVol -- 1955
+			else -- 1955
+				created:removeFromParent(true) -- 1957
+			end -- 1957
+		end -- 1957
+		if not playedBackend then -- 1960
+			local h = safeAudioPlay(path, true) -- 1961
+			if h > 0 then -- 1962
+				handler = h -- 1963
+				playedBackend = true -- 1964
+			end -- 1964
+		end -- 1964
+	end -- 1964
+	self.activeLoops[loopId] = { -- 1969
+		track = track, -- 1970
+		path = path, -- 1971
+		volume = clampedVol, -- 1972
+		lastAppliedVol = lastAppliedVol, -- 1973
+		source = source, -- 1974
+		handler = handler -- 1975
+	} -- 1975
+	self:recordLog({ -- 1977
+		tick = tick, -- 1978
+		seq = -1, -- 1979
+		track = track, -- 1980
+		cueId = "loop:" .. loopId, -- 1981
+		dedupeKey = "loop:" .. loopId, -- 1982
+		path = path, -- 1983
+		volume = clampedVol, -- 1984
+		looped = true, -- 1985
+		playedBackend = playedBackend -- 1986
+	}) -- 1986
+	return true -- 1988
+end -- 1916
+function AudioDirector.prototype.stopLoop(self, loopId, fadeTime) -- 1991
+	if fadeTime == nil then -- 1991
+		fadeTime = 0 -- 1991
+	end -- 1991
+	local entry = self.activeLoops[loopId] -- 1992
+	if entry == nil then -- 1993
+		return -- 1994
+	end -- 1994
+	if entry.source ~= nil then -- 1996
+		entry.source:stop(fadeTime) -- 1997
+		entry.source:removeFromParent(true) -- 1998
+	end -- 1998
+	if entry.handler ~= nil and type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 2000
+		Audio:stop(entry.handler) -- 2001
+	end -- 2001
+	__TS__Delete(self.activeLoops, loopId) -- 2003
+end -- 1991
+function AudioDirector.prototype.setPaused(self, paused) -- 2012
+	if self.paused == paused then -- 2013
+		return -- 2014
+	end -- 2014
+	self.paused = paused -- 2016
+	self:refreshBgmFilter() -- 2017
+	self:refreshEnvFilter() -- 2018
+	self:syncAllBusGains() -- 2019
+end -- 2012
+function AudioDirector.prototype.setAppSuspended(self, suspended) -- 2029
+	if self.appSuspended == suspended then -- 2030
+		return -- 2031
+	end -- 2031
+	self.appSuspended = suspended -- 2033
+	self.suspendTarget = suspended and 0 or 1 -- 2034
+	if suspended then -- 2035
+		self.suspendPausePending = true -- 2037
+		self:diagEvent("suspend") -- 2038
+		self:flushDiag() -- 2040
+		return -- 2041
+	end -- 2041
+	self.suspendPausePending = false -- 2043
+	self:setSoLoudPaused(false) -- 2045
+	self.bgmPauseGain = self.paused and 0.42 or 1 -- 2047
+	self:syncAllBusGains() -- 2048
+	self:diagEvent("resume") -- 2049
+end -- 2029
+function AudioDirector.prototype.getSuspendGain(self) -- 2053
+	return self.suspendGain -- 2054
+end -- 2053
+function AudioDirector.prototype.setSoLoudPaused(self, paused) -- 2057
+	if type(Audio) == "nil" or type(Audio.setPauseAllCurrent) ~= "function" then -- 2058
+		return -- 2059
+	end -- 2059
+	do -- 2059
+		pcall(function() -- 2059
+			Audio:setPauseAllCurrent(paused) -- 2062
+		end) -- 2062
+	end -- 2062
+end -- 2057
+function AudioDirector.prototype.advanceSuspendFade(self, safeDt) -- 2072
+	if self.suspendGain ~= self.suspendTarget then -- 2073
+		local fadingOut = self.suspendTarget < self.suspendGain -- 2074
+		local dur = fadingOut and SUSPEND_FADE_OUT_SEC or SUSPEND_FADE_IN_SEC -- 2075
+		local step = safeDt / math.max(0.02, dur) -- 2076
+		self.suspendGain = clamp01(self.suspendGain + (fadingOut and -step or step)) -- 2077
+		if fadingOut and self.suspendGain <= 0.0001 then -- 2078
+			self.suspendGain = 0 -- 2079
+			if self.suspendPausePending then -- 2080
+				self.suspendPausePending = false -- 2081
+				self:setSoLoudPaused(true) -- 2083
+			end -- 2083
+		elseif not fadingOut and self.suspendGain >= 0.9999 then -- 2085
+			self.suspendGain = 1 -- 2086
+		end -- 2086
+		self:syncAllBusGains() -- 2088
+	end -- 2088
+	return not (self.appSuspended and self.suspendGain <= 0.0001 and not self.suspendPausePending) -- 2090
+end -- 2072
+function AudioDirector.prototype.stopRoomTransient(self) -- 2098
+	local i = 0 -- 2099
+	do -- 2099
+		i = 0 -- 2100
+		while i < #self.activeSources do -- 2100
+			local src = self.activeSources[i + 1] -- 2101
+			if src.playing then -- 2102
+				src:stop(0) -- 2103
+			end -- 2103
+			src:removeFromParent(true) -- 2105
+			i = i + 1 -- 2100
+		end -- 2100
+	end -- 2100
+	self.activeSources = {} -- 2107
+	if type(Audio) ~= "nil" and type(Audio.stop) == "function" then -- 2109
+		do -- 2109
+			i = 0 -- 2110
+			while i < #self.activeHandlers do -- 2110
+				Audio:stop(self.activeHandlers[i + 1]) -- 2111
+				i = i + 1 -- 2110
+			end -- 2110
+		end -- 2110
+	end -- 2110
+	self.activeHandlers = {} -- 2114
+	local loopIds = {} -- 2116
+	for id in pairs(self.activeLoops) do -- 2117
+		loopIds[#loopIds + 1] = id -- 2118
+	end -- 2118
+	do -- 2118
+		i = 0 -- 2120
+		while i < #loopIds do -- 2120
+			self:stopLoop(loopIds[i + 1], 0) -- 2121
+			i = i + 1 -- 2120
+		end -- 2120
 	end -- 2120
-	do -- 2120
-		i = 0 -- 2122
-		while i < #ambIds do -- 2122
-			self:stopSceneAmbience(ambIds[i + 1], 0) -- 2123
-			i = i + 1 -- 2122
-		end -- 2122
-	end -- 2122
-	self.dedupeSet = {} -- 2126
-	if self.paused then -- 2127
-		self:setPaused(false) -- 2128
+	local ambIds = {} -- 2124
+	for id in pairs(self.sceneAmbSlots) do -- 2125
+		ambIds[#ambIds + 1] = id -- 2126
+	end -- 2126
+	do -- 2126
+		i = 0 -- 2128
+		while i < #ambIds do -- 2128
+			self:stopSceneAmbience(ambIds[i + 1], 0) -- 2129
+			i = i + 1 -- 2128
+		end -- 2128
 	end -- 2128
-	self:setWorldPlaySpeed(1) -- 2130
-	self:setSpaceMuffled(false) -- 2131
-	self.bgmManualDuck = 1 -- 2132
-	self.bgmVoiceDuckHold = 0 -- 2133
-	self.bgmVoiceDuckFloor = 0.48 -- 2134
-end -- 2092
-function AudioDirector.prototype.ingestEvents(self, ev, p) -- 2142
-	if self.paused or self.appSuspended or #ev.rawEvents == 0 then -- 2143
-		return -- 2144
-	end -- 2144
-	local i = 0 -- 2146
-	do -- 2146
-		i = 0 -- 2147
-		while i < #ev.rawEvents do -- 2147
-			self:dispatchSingleEvent(ev.rawEvents[i + 1], ev.roomSessionId, ev.checkpoint, p) -- 2148
-			i = i + 1 -- 2147
-		end -- 2147
-	end -- 2147
-end -- 2142
-function AudioDirector.prototype.panFromData(self, e, fallbackX) -- 2152
-	local x = type(e.data.x) == "number" and e.data.x or (type(e.data.enemyX) == "number" and e.data.enemyX or (type(e.data.impactX) == "number" and e.data.impactX or fallbackX)) -- 2153
-	return x ~= nil and x >= 0 and self:panForWorldX(x) or 0 -- 2158
-end -- 2152
-function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, checkpoint, p) -- 2161
-	local key = (((((((("r" .. tostring(roomSessionId)) .. ":cp") .. tostring(checkpoint)) .. ":t") .. tostring(e.tick)) .. ":s") .. tostring(e.seq)) .. ":") .. e.name -- 2167
-	local name = e.name -- 2168
-	if name == "knock" then -- 2170
-		local roomTag = type(e.data.room) == "string" and e.data.room or p.room.key -- 2171
-		local countNum = type(e.data.count) == "number" and e.data.count or 1 -- 2172
-		local vol = countNum >= 2 and 0.94 or 0.86 -- 2173
-		self:playOnce( -- 2174
-			key, -- 2175
-			"sfx", -- 2176
-			"assets/audio/sfx/knock.ogg", -- 2177
-			vol, -- 2178
-			(("knock:" .. roomTag) .. ":") .. tostring(countNum), -- 2179
-			e.tick, -- 2180
-			e.seq, -- 2181
-			{pan = self:panFromData(e, p.player.x)} -- 2182
-		) -- 2182
-		return -- 2184
-	end -- 2184
-	if name == "shotResolved" then -- 2186
-		local hit = e.data.hit == true -- 2187
-		local weapon = p.equippedWeapon -- 2188
-		local shotPath = "assets/audio/combat/shot.ogg" -- 2189
-		if weapon == "guide_lantern_gun" then -- 2190
-			shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.ogg", shotPath) -- 2191
-		elseif weapon == "echo_gun" then -- 2192
-			shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.ogg", shotPath) -- 2193
-		elseif isArtifactWeaponId(weapon) then -- 2194
-			shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.ogg", shotPath) -- 2195
-		end -- 2195
-		self:playOnce( -- 2197
-			key, -- 2198
-			"sfx", -- 2199
-			shotPath, -- 2200
-			0.86, -- 2201
-			hit and "shot:hit" or "shot:fire", -- 2202
-			e.tick, -- 2203
-			e.seq, -- 2204
-			{pan = self:panForWorldX(p.player.x) * 0.4} -- 2205
-		) -- 2205
-		if hit then -- 2207
-			local enemyPan = self:panFromData(e) -- 2208
-			if e.data.shield == true then -- 2209
-				local shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", "assets/audio/combat/cover_block.ogg") -- 2210
-				self:playOnce( -- 2211
-					key .. ":shield", -- 2211
-					"sfx", -- 2211
-					shieldPath, -- 2211
-					0.84, -- 2211
-					"cover:shield", -- 2211
-					e.tick, -- 2211
-					e.seq, -- 2211
-					{pan = enemyPan} -- 2211
-				) -- 2211
-			else -- 2211
-				local downPath = "assets/audio/combat/enemy_down.ogg" -- 2213
-				if Content:exist(downPath) then -- 2214
-					self:playOnce( -- 2215
-						key .. ":down", -- 2215
-						"sfx", -- 2215
-						downPath, -- 2215
-						0.78, -- 2215
-						"combat:enemy_down", -- 2215
-						e.tick, -- 2215
-						e.seq, -- 2215
-						{pan = enemyPan} -- 2215
-					) -- 2215
-				end -- 2215
-				local downVocal = self:pickVariant("npc:raider_down", {"assets/audio/npc/raider_down_1.ogg", "assets/audio/npc/raider_down_2.ogg"}) -- 2218
-				if Content:exist(downVocal) then -- 2222
-					self:playNpcCue( -- 2223
-						"npc:raider_down", -- 2223
-						downVocal, -- 2223
-						0.62, -- 2223
-						enemyPan, -- 2223
-						120, -- 2223
-						"sfx" -- 2223
-					) -- 2223
-				end -- 2223
-			end -- 2223
-		end -- 2223
-		return -- 2227
-	end -- 2227
-	if name == "trialShot" then -- 2229
-		self:playOnce( -- 2230
-			key, -- 2230
-			"sfx", -- 2230
-			"assets/audio/combat/shot.ogg", -- 2230
-			0.85, -- 2230
-			"trial:shot", -- 2230
-			e.tick, -- 2230
-			e.seq -- 2230
-		) -- 2230
-		return -- 2231
-	end -- 2231
-	if name == "coverBlocked" then -- 2233
-		local ent = type(e.data.entity) == "string" and e.data.entity or "" -- 2234
-		local blockPath = "assets/audio/combat/cover_block.ogg" -- 2235
-		if (string.find(ent, "盾", nil, true) or 0) - 1 >= 0 then -- 2236
-			blockPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", blockPath) -- 2237
-		elseif (string.find(ent, "木", nil, true) or 0) - 1 >= 0 or (string.find(ent, "柜", nil, true) or 0) - 1 >= 0 or (string.find(ent, "帘", nil, true) or 0) - 1 >= 0 or (string.find(ent, "板", nil, true) or 0) - 1 >= 0 then -- 2238
-			blockPath = resolveExisting("assets/audio/combat/cover_block_wood.ogg", blockPath) -- 2239
-		elseif ent ~= "" then -- 2240
-			blockPath = resolveExisting("assets/audio/combat/cover_block_stone.ogg", blockPath) -- 2241
-		end -- 2241
-		local pan = self:panFromData(e) -- 2243
-		self:playOnce( -- 2244
-			key, -- 2244
-			"sfx", -- 2244
-			blockPath, -- 2244
-			0.85, -- 2244
-			"cover:blocked", -- 2244
-			e.tick, -- 2244
-			e.seq, -- 2244
-			{pan = pan} -- 2244
-		) -- 2244
-		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 2245
-			self:playOnce( -- 2246
-				key .. ":eshot", -- 2246
-				"sfx", -- 2246
-				"assets/audio/combat/shot_enemy.ogg", -- 2246
-				0.56, -- 2246
-				"combat:shot_enemy", -- 2246
-				e.tick, -- 2246
-				e.seq, -- 2246
-				{pan = pan} -- 2246
-			) -- 2246
-			local whiz = self:pickVariant("combat:whiz", {"assets/audio/combat/bullet_whiz_1.ogg", "assets/audio/combat/bullet_whiz_2.ogg"}) -- 2248
-			if Content:exist(whiz) then -- 2252
-				self:playFoley( -- 2253
-					"combat:whiz", -- 2253
-					whiz, -- 2253
-					0.44, -- 2253
-					pan * 0.5, -- 2253
-					160 -- 2253
-				) -- 2253
-			end -- 2253
-		end -- 2253
-		return -- 2256
-	end -- 2256
-	if name == "actorHit" then -- 2258
-		local pan = self:panFromData(e) -- 2259
-		self:playOnce( -- 2260
-			key, -- 2260
-			"sfx", -- 2260
-			"assets/audio/combat/actor_hit.ogg", -- 2260
-			0.9, -- 2260
-			"actor:hit", -- 2260
-			e.tick, -- 2260
-			e.seq, -- 2260
-			{pan = pan * 0.4} -- 2260
-		) -- 2260
-		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 2261
-			self:playOnce( -- 2262
-				key .. ":eshot", -- 2262
-				"sfx", -- 2262
-				"assets/audio/combat/shot_enemy.ogg", -- 2262
-				0.62, -- 2262
-				"combat:shot_enemy", -- 2262
-				e.tick, -- 2262
-				e.seq, -- 2262
-				{pan = pan} -- 2262
-			) -- 2262
-		end -- 2262
-		if not p.childMode and Content:exist("assets/audio/npc/zhoushu_hurt.ogg") then -- 2264
-			self:playNpcCue( -- 2265
-				"npc:zhoushu_hurt", -- 2265
-				"assets/audio/npc/zhoushu_hurt.ogg", -- 2265
-				0.66, -- 2265
-				0, -- 2265
-				220, -- 2265
-				"voice" -- 2265
-			) -- 2265
-		end -- 2265
-		return -- 2267
-	end -- 2267
-	if name == "gateFailed" then -- 2269
-		if Content:exist("assets/audio/combat/campaign_failed.ogg") then -- 2270
-			self:playOnce( -- 2271
-				key .. ":fail", -- 2271
-				"sfx", -- 2271
-				"assets/audio/combat/campaign_failed.ogg", -- 2271
-				0.86, -- 2271
-				"combat:gate_failed", -- 2271
-				e.tick, -- 2271
-				e.seq -- 2271
+	self.dedupeSet = {} -- 2132
+	if self.paused then -- 2133
+		self:setPaused(false) -- 2134
+	end -- 2134
+	self:setWorldPlaySpeed(1) -- 2136
+	self:setSpaceMuffled(false) -- 2137
+	self.bgmManualDuck = 1 -- 2138
+	self.bgmVoiceDuckHold = 0 -- 2139
+	self.bgmVoiceDuckFloor = 0.48 -- 2140
+end -- 2098
+function AudioDirector.prototype.ingestEvents(self, ev, p) -- 2148
+	if self.paused or self.appSuspended or #ev.rawEvents == 0 then -- 2149
+		return -- 2150
+	end -- 2150
+	local i = 0 -- 2152
+	do -- 2152
+		i = 0 -- 2153
+		while i < #ev.rawEvents do -- 2153
+			self:dispatchSingleEvent(ev.rawEvents[i + 1], ev.roomSessionId, ev.checkpoint, p) -- 2154
+			i = i + 1 -- 2153
+		end -- 2153
+	end -- 2153
+end -- 2148
+function AudioDirector.prototype.panFromData(self, e, fallbackX) -- 2158
+	local x = type(e.data.x) == "number" and e.data.x or (type(e.data.enemyX) == "number" and e.data.enemyX or (type(e.data.impactX) == "number" and e.data.impactX or fallbackX)) -- 2159
+	return x ~= nil and x >= 0 and self:panForWorldX(x) or 0 -- 2164
+end -- 2158
+function AudioDirector.prototype.dispatchSingleEvent(self, e, roomSessionId, checkpoint, p) -- 2167
+	local key = (((((((("r" .. tostring(roomSessionId)) .. ":cp") .. tostring(checkpoint)) .. ":t") .. tostring(e.tick)) .. ":s") .. tostring(e.seq)) .. ":") .. e.name -- 2173
+	local name = e.name -- 2174
+	if name == "knock" then -- 2176
+		local roomTag = type(e.data.room) == "string" and e.data.room or p.room.key -- 2177
+		local countNum = type(e.data.count) == "number" and e.data.count or 1 -- 2178
+		local vol = countNum >= 2 and 0.94 or 0.86 -- 2179
+		self:playOnce( -- 2180
+			key, -- 2181
+			"sfx", -- 2182
+			"assets/audio/sfx/knock.ogg", -- 2183
+			vol, -- 2184
+			(("knock:" .. roomTag) .. ":") .. tostring(countNum), -- 2185
+			e.tick, -- 2186
+			e.seq, -- 2187
+			{pan = self:panFromData(e, p.player.x)} -- 2188
+		) -- 2188
+		return -- 2190
+	end -- 2190
+	if name == "shotResolved" then -- 2192
+		local hit = e.data.hit == true -- 2193
+		local weapon = p.equippedWeapon -- 2194
+		local shotPath = "assets/audio/combat/shot.ogg" -- 2195
+		if weapon == "guide_lantern_gun" then -- 2196
+			shotPath = resolveExisting("assets/audio/combat/shot_lantern_gun.ogg", shotPath) -- 2197
+		elseif weapon == "echo_gun" then -- 2198
+			shotPath = resolveExisting("assets/audio/combat/shot_echo_gun.ogg", shotPath) -- 2199
+		elseif isArtifactWeaponId(weapon) then -- 2200
+			shotPath = resolveExisting("assets/audio/combat/shot_time_shuttler.ogg", shotPath) -- 2201
+		end -- 2201
+		self:playOnce( -- 2203
+			key, -- 2204
+			"sfx", -- 2205
+			shotPath, -- 2206
+			0.86, -- 2207
+			hit and "shot:hit" or "shot:fire", -- 2208
+			e.tick, -- 2209
+			e.seq, -- 2210
+			{pan = self:panForWorldX(p.player.x) * 0.4} -- 2211
+		) -- 2211
+		if hit then -- 2213
+			local enemyPan = self:panFromData(e) -- 2214
+			if e.data.shield == true then -- 2215
+				local shieldPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", "assets/audio/combat/cover_block.ogg") -- 2216
+				self:playOnce( -- 2217
+					key .. ":shield", -- 2217
+					"sfx", -- 2217
+					shieldPath, -- 2217
+					0.84, -- 2217
+					"cover:shield", -- 2217
+					e.tick, -- 2217
+					e.seq, -- 2217
+					{pan = enemyPan} -- 2217
+				) -- 2217
+			else -- 2217
+				local downPath = "assets/audio/combat/enemy_down.ogg" -- 2219
+				if Content:exist(downPath) then -- 2220
+					self:playOnce( -- 2221
+						key .. ":down", -- 2221
+						"sfx", -- 2221
+						downPath, -- 2221
+						0.78, -- 2221
+						"combat:enemy_down", -- 2221
+						e.tick, -- 2221
+						e.seq, -- 2221
+						{pan = enemyPan} -- 2221
+					) -- 2221
+				end -- 2221
+				local downVocal = self:pickVariant("npc:raider_down", {"assets/audio/npc/raider_down_1.ogg", "assets/audio/npc/raider_down_2.ogg"}) -- 2224
+				if Content:exist(downVocal) then -- 2228
+					self:playNpcCue( -- 2229
+						"npc:raider_down", -- 2229
+						downVocal, -- 2229
+						0.62, -- 2229
+						enemyPan, -- 2229
+						120, -- 2229
+						"sfx" -- 2229
+					) -- 2229
+				end -- 2229
+			end -- 2229
+		end -- 2229
+		return -- 2233
+	end -- 2233
+	if name == "trialShot" then -- 2235
+		self:playOnce( -- 2236
+			key, -- 2236
+			"sfx", -- 2236
+			"assets/audio/combat/shot.ogg", -- 2236
+			0.85, -- 2236
+			"trial:shot", -- 2236
+			e.tick, -- 2236
+			e.seq -- 2236
+		) -- 2236
+		return -- 2237
+	end -- 2237
+	if name == "coverBlocked" then -- 2239
+		local ent = type(e.data.entity) == "string" and e.data.entity or "" -- 2240
+		local blockPath = "assets/audio/combat/cover_block.ogg" -- 2241
+		if (string.find(ent, "盾", nil, true) or 0) - 1 >= 0 then -- 2242
+			blockPath = resolveExisting("assets/audio/combat/cover_block_shield.ogg", blockPath) -- 2243
+		elseif (string.find(ent, "木", nil, true) or 0) - 1 >= 0 or (string.find(ent, "柜", nil, true) or 0) - 1 >= 0 or (string.find(ent, "帘", nil, true) or 0) - 1 >= 0 or (string.find(ent, "板", nil, true) or 0) - 1 >= 0 then -- 2244
+			blockPath = resolveExisting("assets/audio/combat/cover_block_wood.ogg", blockPath) -- 2245
+		elseif ent ~= "" then -- 2246
+			blockPath = resolveExisting("assets/audio/combat/cover_block_stone.ogg", blockPath) -- 2247
+		end -- 2247
+		local pan = self:panFromData(e) -- 2249
+		self:playOnce( -- 2250
+			key, -- 2250
+			"sfx", -- 2250
+			blockPath, -- 2250
+			0.85, -- 2250
+			"cover:blocked", -- 2250
+			e.tick, -- 2250
+			e.seq, -- 2250
+			{pan = pan} -- 2250
+		) -- 2250
+		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 2251
+			self:playOnce( -- 2252
+				key .. ":eshot", -- 2252
+				"sfx", -- 2252
+				"assets/audio/combat/shot_enemy.ogg", -- 2252
+				0.56, -- 2252
+				"combat:shot_enemy", -- 2252
+				e.tick, -- 2252
+				e.seq, -- 2252
+				{pan = pan} -- 2252
+			) -- 2252
+			local whiz = self:pickVariant("combat:whiz", {"assets/audio/combat/bullet_whiz_1.ogg", "assets/audio/combat/bullet_whiz_2.ogg"}) -- 2254
+			if Content:exist(whiz) then -- 2258
+				self:playFoley( -- 2259
+					"combat:whiz", -- 2259
+					whiz, -- 2259
+					0.44, -- 2259
+					pan * 0.5, -- 2259
+					160 -- 2259
+				) -- 2259
+			end -- 2259
+		end -- 2259
+		return -- 2262
+	end -- 2262
+	if name == "actorHit" then -- 2264
+		local pan = self:panFromData(e) -- 2265
+		self:playOnce( -- 2266
+			key, -- 2266
+			"sfx", -- 2266
+			"assets/audio/combat/actor_hit.ogg", -- 2266
+			0.9, -- 2266
+			"actor:hit", -- 2266
+			e.tick, -- 2266
+			e.seq, -- 2266
+			{pan = pan * 0.4} -- 2266
+		) -- 2266
+		if type(e.data.enemyX) == "number" and Content:exist("assets/audio/combat/shot_enemy.ogg") then -- 2267
+			self:playOnce( -- 2268
+				key .. ":eshot", -- 2268
+				"sfx", -- 2268
+				"assets/audio/combat/shot_enemy.ogg", -- 2268
+				0.62, -- 2268
+				"combat:shot_enemy", -- 2268
+				e.tick, -- 2268
+				e.seq, -- 2268
+				{pan = pan} -- 2268
+			) -- 2268
+		end -- 2268
+		if not p.childMode and Content:exist("assets/audio/npc/zhoushu_hurt.ogg") then -- 2270
+			self:playNpcCue( -- 2271
+				"npc:zhoushu_hurt", -- 2271
+				"assets/audio/npc/zhoushu_hurt.ogg", -- 2271
+				0.66, -- 2271
+				0, -- 2271
+				220, -- 2271
+				"voice" -- 2271
 			) -- 2271
 		end -- 2271
 		return -- 2273
 	end -- 2273
-	if name == "campaignFailed" then -- 2275
-		self:playOnce( -- 2276
-			key, -- 2276
-			"sfx", -- 2276
-			resolveExisting("assets/audio/combat/campaign_failed.ogg", "assets/audio/combat/actor_hit.ogg"), -- 2276
-			0.88, -- 2276
-			"combat:campaign_failed", -- 2276
-			e.tick, -- 2276
-			e.seq -- 2276
-		) -- 2276
-		return -- 2277
-	end -- 2277
-	if name == "gateRestart" then -- 2279
-		self:playOnce( -- 2280
-			key, -- 2280
-			"sfx", -- 2280
-			"assets/audio/combat/gate_winch_start.ogg", -- 2280
-			0.82, -- 2280
-			"gate:winch_restart", -- 2280
-			e.tick, -- 2280
-			e.seq -- 2280
-		) -- 2280
-		return -- 2281
-	end -- 2281
-	if name == "bottleThrown" then -- 2283
-		self:playOnce( -- 2284
-			key, -- 2284
-			"sfx", -- 2284
-			"assets/audio/foley/bottle_throw.ogg", -- 2284
-			0.78, -- 2284
-			"bottle:thrown", -- 2284
-			e.tick, -- 2284
-			e.seq, -- 2284
-			{pan = self:panForWorldX(p.player.x)} -- 2284
-		) -- 2284
-		return -- 2285
-	end -- 2285
-	if name == "bottleLanded" then -- 2287
-		local surface = "brick" -- 2288
-		local landX = type(e.data.x) == "number" and e.data.x or p.bottleLandX -- 2289
-		if type(e.data.surface) == "string" then -- 2290
-			surface = e.data.surface -- 2291
-		elseif p.room.key == "village" then -- 2292
-			if math.abs(landX - (p.ox + VILLAGE_BASIN_OFFSET_X)) <= VILLAGE_BASIN_HIT_RADIUS then -- 2293
-				surface = "iron" -- 2294
-			elseif p.room.softX ~= nil and math.abs(landX - p.room.softX) <= VILLAGE_SOFT_HIT_RADIUS then -- 2295
-				surface = "soft" -- 2296
-			end -- 2296
-		end -- 2296
-		local path = surface == "iron" and "assets/audio/child/bottle_iron.ogg" or (surface == "soft" and "assets/audio/child/bottle_soft.ogg" or "assets/audio/child/bottle_brick.ogg") -- 2299
-		self:playOnce( -- 2302
-			key, -- 2302
-			"sfx", -- 2302
-			path, -- 2302
-			0.9, -- 2302
-			"bottle:" .. surface, -- 2302
-			e.tick, -- 2302
-			e.seq, -- 2302
-			{pan = self:panForWorldX(landX)} -- 2302
-		) -- 2302
-		return -- 2303
-	end -- 2303
-	if name == "cartDocked" then -- 2305
-		self:playOnce( -- 2306
-			key, -- 2306
-			"sfx", -- 2306
-			"assets/audio/child/cart_dock.ogg", -- 2306
-			0.88, -- 2306
-			"cart:docked", -- 2306
-			e.tick, -- 2306
-			e.seq, -- 2306
-			{pan = self:panFromData(e, p.cartAxle)} -- 2306
-		) -- 2306
-		return -- 2307
-	end -- 2307
-	if name == "fearChanged" then -- 2309
-		local fear = type(e.data.fear) == "number" and e.data.fear or 0 -- 2310
-		if fear >= 3 then -- 2311
-			self:playOnce( -- 2312
-				key, -- 2312
-				"sfx", -- 2312
-				"assets/audio/foley/fear_freeze.ogg", -- 2312
-				0.84, -- 2312
-				"escort:fear_freeze", -- 2312
-				e.tick, -- 2312
-				e.seq -- 2312
-			) -- 2312
-		elseif e.data.exposed == true then -- 2313
-			self:playOnce( -- 2314
-				key, -- 2314
-				"sfx", -- 2314
-				"assets/audio/foley/fear_gasp.ogg", -- 2314
-				0.78, -- 2314
-				"escort:fear_gasp", -- 2314
-				e.tick, -- 2314
-				e.seq -- 2314
-			) -- 2314
-		end -- 2314
-		return -- 2316
-	end -- 2316
-	if name == "pickup" then -- 2318
-		local kind = type(e.data.kind) == "string" and e.data.kind or "gear" -- 2319
-		local pickPath = "assets/audio/interact/pickup_gear.ogg" -- 2320
-		if kind == "bell" then -- 2321
-			pickPath = "assets/audio/interact/pickup_bell.ogg" -- 2322
-		elseif kind == "wood" or kind == "scrap" or kind == "wedge" then -- 2323
-			pickPath = "assets/audio/interact/pickup_wood.ogg" -- 2324
-		end -- 2324
-		self:playOnce( -- 2326
-			key, -- 2326
-			"sfx", -- 2326
-			pickPath, -- 2326
-			0.8, -- 2326
-			"interact:pickup:" .. kind, -- 2326
-			e.tick, -- 2326
-			e.seq, -- 2326
-			{pan = self:panFromData(e)} -- 2326
-		) -- 2326
-		return -- 2327
-	end -- 2327
-	if name == "pickupRejected" then -- 2329
-		self:playOnce( -- 2330
-			key, -- 2330
-			"sfx", -- 2330
-			"assets/audio/interact/pickup_rejected.ogg", -- 2330
-			0.68, -- 2330
-			"interact:pickup_rejected", -- 2330
-			e.tick, -- 2330
-			e.seq -- 2330
-		) -- 2330
-		return -- 2331
-	end -- 2331
-	if name == "craftStart" then -- 2333
-		self:playOnce( -- 2334
-			key, -- 2334
-			"sfx", -- 2334
-			"assets/audio/interact/wedge_craft_loop.ogg", -- 2334
-			0.72, -- 2334
-			"craft:start", -- 2334
-			e.tick, -- 2334
-			e.seq -- 2334
-		) -- 2334
-		return -- 2335
-	end -- 2335
-	if name == "craftDone" or name == "benchCraft" then -- 2337
-		local recipeTag = type(e.data.recipeId) == "string" and ":" .. e.data.recipeId or (type(e.data.weapon) == "string" and ":" .. e.data.weapon or "") -- 2338
-		self:playOnce( -- 2341
-			key, -- 2341
-			"sfx", -- 2341
-			"assets/audio/combat/craft_done.ogg", -- 2341
-			0.88, -- 2341
-			"craft:done" .. recipeTag, -- 2341
-			e.tick, -- 2341
-			e.seq -- 2341
-		) -- 2341
-		return -- 2342
-	end -- 2342
-	if name == "benchOpen" then -- 2344
-		self:playOnce( -- 2345
-			key, -- 2345
-			"sfx", -- 2345
-			"assets/audio/interact/bench_open.ogg", -- 2345
-			0.76, -- 2345
-			"bench:open", -- 2345
-			e.tick, -- 2345
-			e.seq -- 2345
-		) -- 2345
-		return -- 2346
-	end -- 2346
-	if name == "benchClose" then -- 2348
-		self:playOnce( -- 2349
-			key, -- 2349
-			"sfx", -- 2349
-			"assets/audio/interact/bench_close.ogg", -- 2349
-			0.7, -- 2349
-			"bench:close", -- 2349
-			e.tick, -- 2349
-			e.seq -- 2349
-		) -- 2349
-		return -- 2350
-	end -- 2350
-	if name == "benchEquip" then -- 2352
-		self:playOnce( -- 2353
-			key, -- 2353
-			"sfx", -- 2353
-			"assets/audio/interact/bench_equip.ogg", -- 2353
-			0.8, -- 2353
-			"bench:equip", -- 2353
-			e.tick, -- 2353
-			e.seq -- 2353
-		) -- 2353
-		return -- 2354
-	end -- 2354
-	if name == "benchRejected" then -- 2356
-		local recipeTag = type(e.data.recipeId) == "string" and ":" .. e.data.recipeId or "" -- 2357
-		self:playOnce( -- 2358
-			key, -- 2358
-			"sfx", -- 2358
-			"assets/audio/combat/craft_insufficient.ogg", -- 2358
-			0.76, -- 2358
-			"craft:insufficient" .. recipeTag, -- 2358
-			e.tick, -- 2358
-			e.seq -- 2358
-		) -- 2358
-		return -- 2359
-	end -- 2359
-	if name == "propBroken" then -- 2361
-		local phase = type(e.data.phase) == "string" and e.data.phase or "broken" -- 2362
-		local propPath = phase == "crack" and "assets/audio/combat/prop_crack.ogg" or "assets/audio/combat/prop_break.ogg" -- 2363
+	if name == "gateFailed" then -- 2275
+		if Content:exist("assets/audio/combat/campaign_failed.ogg") then -- 2276
+			self:playOnce( -- 2277
+				key .. ":fail", -- 2277
+				"sfx", -- 2277
+				"assets/audio/combat/campaign_failed.ogg", -- 2277
+				0.86, -- 2277
+				"combat:gate_failed", -- 2277
+				e.tick, -- 2277
+				e.seq -- 2277
+			) -- 2277
+		end -- 2277
+		return -- 2279
+	end -- 2279
+	if name == "campaignFailed" then -- 2281
+		self:playOnce( -- 2282
+			key, -- 2282
+			"sfx", -- 2282
+			resolveExisting("assets/audio/combat/campaign_failed.ogg", "assets/audio/combat/actor_hit.ogg"), -- 2282
+			0.88, -- 2282
+			"combat:campaign_failed", -- 2282
+			e.tick, -- 2282
+			e.seq -- 2282
+		) -- 2282
+		return -- 2283
+	end -- 2283
+	if name == "gateRestart" then -- 2285
+		self:playOnce( -- 2286
+			key, -- 2286
+			"sfx", -- 2286
+			"assets/audio/combat/gate_winch_start.ogg", -- 2286
+			0.82, -- 2286
+			"gate:winch_restart", -- 2286
+			e.tick, -- 2286
+			e.seq -- 2286
+		) -- 2286
+		return -- 2287
+	end -- 2287
+	if name == "bottleThrown" then -- 2289
+		self:playOnce( -- 2290
+			key, -- 2290
+			"sfx", -- 2290
+			"assets/audio/foley/bottle_throw.ogg", -- 2290
+			0.78, -- 2290
+			"bottle:thrown", -- 2290
+			e.tick, -- 2290
+			e.seq, -- 2290
+			{pan = self:panForWorldX(p.player.x)} -- 2290
+		) -- 2290
+		return -- 2291
+	end -- 2291
+	if name == "bottleLanded" then -- 2293
+		local surface = "brick" -- 2294
+		local landX = type(e.data.x) == "number" and e.data.x or p.bottleLandX -- 2295
+		if type(e.data.surface) == "string" then -- 2296
+			surface = e.data.surface -- 2297
+		elseif p.room.key == "village" then -- 2298
+			if math.abs(landX - (p.ox + VILLAGE_BASIN_OFFSET_X)) <= VILLAGE_BASIN_HIT_RADIUS then -- 2299
+				surface = "iron" -- 2300
+			elseif p.room.softX ~= nil and math.abs(landX - p.room.softX) <= VILLAGE_SOFT_HIT_RADIUS then -- 2301
+				surface = "soft" -- 2302
+			end -- 2302
+		end -- 2302
+		local path = surface == "iron" and "assets/audio/child/bottle_iron.ogg" or (surface == "soft" and "assets/audio/child/bottle_soft.ogg" or "assets/audio/child/bottle_brick.ogg") -- 2305
+		self:playOnce( -- 2308
+			key, -- 2308
+			"sfx", -- 2308
+			path, -- 2308
+			0.9, -- 2308
+			"bottle:" .. surface, -- 2308
+			e.tick, -- 2308
+			e.seq, -- 2308
+			{pan = self:panForWorldX(landX)} -- 2308
+		) -- 2308
+		return -- 2309
+	end -- 2309
+	if name == "cartDocked" then -- 2311
+		self:playOnce( -- 2312
+			key, -- 2312
+			"sfx", -- 2312
+			"assets/audio/child/cart_dock.ogg", -- 2312
+			0.88, -- 2312
+			"cart:docked", -- 2312
+			e.tick, -- 2312
+			e.seq, -- 2312
+			{pan = self:panFromData(e, p.cartAxle)} -- 2312
+		) -- 2312
+		return -- 2313
+	end -- 2313
+	if name == "fearChanged" then -- 2315
+		local fear = type(e.data.fear) == "number" and e.data.fear or 0 -- 2316
+		if fear >= 3 then -- 2317
+			self:playOnce( -- 2318
+				key, -- 2318
+				"sfx", -- 2318
+				"assets/audio/foley/fear_freeze.ogg", -- 2318
+				0.84, -- 2318
+				"escort:fear_freeze", -- 2318
+				e.tick, -- 2318
+				e.seq -- 2318
+			) -- 2318
+		elseif e.data.exposed == true then -- 2319
+			self:playOnce( -- 2320
+				key, -- 2320
+				"sfx", -- 2320
+				"assets/audio/foley/fear_gasp.ogg", -- 2320
+				0.78, -- 2320
+				"escort:fear_gasp", -- 2320
+				e.tick, -- 2320
+				e.seq -- 2320
+			) -- 2320
+		end -- 2320
+		return -- 2322
+	end -- 2322
+	if name == "pickup" then -- 2324
+		local kind = type(e.data.kind) == "string" and e.data.kind or "gear" -- 2325
+		local pickPath = "assets/audio/interact/pickup_gear.ogg" -- 2326
+		if kind == "bell" then -- 2327
+			pickPath = "assets/audio/interact/pickup_bell.ogg" -- 2328
+		elseif kind == "wood" or kind == "scrap" or kind == "wedge" then -- 2329
+			pickPath = "assets/audio/interact/pickup_wood.ogg" -- 2330
+		end -- 2330
+		self:playOnce( -- 2332
+			key, -- 2332
+			"sfx", -- 2332
+			pickPath, -- 2332
+			0.8, -- 2332
+			"interact:pickup:" .. kind, -- 2332
+			e.tick, -- 2332
+			e.seq, -- 2332
+			{pan = self:panFromData(e)} -- 2332
+		) -- 2332
+		return -- 2333
+	end -- 2333
+	if name == "pickupRejected" then -- 2335
+		self:playOnce( -- 2336
+			key, -- 2336
+			"sfx", -- 2336
+			"assets/audio/interact/pickup_rejected.ogg", -- 2336
+			0.68, -- 2336
+			"interact:pickup_rejected", -- 2336
+			e.tick, -- 2336
+			e.seq -- 2336
+		) -- 2336
+		return -- 2337
+	end -- 2337
+	if name == "craftStart" then -- 2339
+		self:playOnce( -- 2340
+			key, -- 2340
+			"sfx", -- 2340
+			"assets/audio/interact/wedge_craft_loop.ogg", -- 2340
+			0.72, -- 2340
+			"craft:start", -- 2340
+			e.tick, -- 2340
+			e.seq -- 2340
+		) -- 2340
+		return -- 2341
+	end -- 2341
+	if name == "craftDone" or name == "benchCraft" then -- 2343
+		local recipeTag = type(e.data.recipeId) == "string" and ":" .. e.data.recipeId or (type(e.data.weapon) == "string" and ":" .. e.data.weapon or "") -- 2344
+		self:playOnce( -- 2347
+			key, -- 2347
+			"sfx", -- 2347
+			"assets/audio/combat/craft_done.ogg", -- 2347
+			0.88, -- 2347
+			"craft:done" .. recipeTag, -- 2347
+			e.tick, -- 2347
+			e.seq -- 2347
+		) -- 2347
+		return -- 2348
+	end -- 2348
+	if name == "benchOpen" then -- 2350
+		self:playOnce( -- 2351
+			key, -- 2351
+			"sfx", -- 2351
+			"assets/audio/interact/bench_open.ogg", -- 2351
+			0.76, -- 2351
+			"bench:open", -- 2351
+			e.tick, -- 2351
+			e.seq -- 2351
+		) -- 2351
+		return -- 2352
+	end -- 2352
+	if name == "benchClose" then -- 2354
+		self:playOnce( -- 2355
+			key, -- 2355
+			"sfx", -- 2355
+			"assets/audio/interact/bench_close.ogg", -- 2355
+			0.7, -- 2355
+			"bench:close", -- 2355
+			e.tick, -- 2355
+			e.seq -- 2355
+		) -- 2355
+		return -- 2356
+	end -- 2356
+	if name == "benchEquip" then -- 2358
+		self:playOnce( -- 2359
+			key, -- 2359
+			"sfx", -- 2359
+			"assets/audio/interact/bench_equip.ogg", -- 2359
+			0.8, -- 2359
+			"bench:equip", -- 2359
+			e.tick, -- 2359
+			e.seq -- 2359
+		) -- 2359
+		return -- 2360
+	end -- 2360
+	if name == "benchRejected" then -- 2362
+		local recipeTag = type(e.data.recipeId) == "string" and ":" .. e.data.recipeId or "" -- 2363
 		self:playOnce( -- 2364
 			key, -- 2364
 			"sfx", -- 2364
-			propPath, -- 2364
-			0.84, -- 2364
-			"combat:prop_" .. phase, -- 2364
+			"assets/audio/combat/craft_insufficient.ogg", -- 2364
+			0.76, -- 2364
+			"craft:insufficient" .. recipeTag, -- 2364
 			e.tick, -- 2364
-			e.seq, -- 2364
-			{pan = self:panFromData(e)} -- 2364
+			e.seq -- 2364
 		) -- 2364
 		return -- 2365
 	end -- 2365
-	if name == "interactUsed" then -- 2367
-		local kind = type(e.data.kind) == "string" and e.data.kind or "" -- 2368
-		local path = "" -- 2369
-		if kind == "wedge" then -- 2370
-			path = "assets/audio/interact/wedge_place.ogg" -- 2370
-		elseif kind == "ammo" then -- 2371
-			path = "assets/audio/interact/ammo_quickload.ogg" -- 2371
-		elseif kind == "shield" then -- 2372
-			path = "assets/audio/interact/shield_deploy.ogg" -- 2372
-		elseif kind == "pass" then -- 2373
-			path = "assets/audio/interact/pass_signal.ogg" -- 2373
-		elseif kind == "open_board" then -- 2374
-			path = "assets/audio/interact/window_board_drop.ogg" -- 2374
-		elseif kind == "lower_curtain" then -- 2375
-			path = "assets/audio/interact/curtain_lower.ogg" -- 2375
-		elseif kind == "raise_latch" then -- 2376
-			path = "assets/audio/interact/latch_raise.ogg" -- 2376
-		elseif kind == "bridge" or kind == "drop_bridge" then -- 2377
-			path = resolveExisting("assets/audio/interact/window_board_drop.ogg", "assets/audio/interact/latch_raise.ogg") -- 2377
-		end -- 2377
-		if path ~= "" then -- 2378
-			self:playOnce( -- 2379
-				key, -- 2379
-				"sfx", -- 2379
-				path, -- 2379
-				0.86, -- 2379
-				"interact:" .. kind, -- 2379
-				e.tick, -- 2379
-				e.seq, -- 2379
-				{pan = self:panFromData(e)} -- 2379
-			) -- 2379
-		end -- 2379
-		return -- 2381
-	end -- 2381
-	if name == "roomChange" then -- 2383
-		self:playOnce( -- 2384
-			key, -- 2384
-			"sfx", -- 2384
-			"assets/audio/ui/chapter_banner.ogg", -- 2384
-			0.62, -- 2384
-			"ui:room_change", -- 2384
-			e.tick, -- 2384
-			e.seq -- 2384
-		) -- 2384
-		return -- 2385
-	end -- 2385
-	if name == "objectiveDone" or name == "segmentDone" then -- 2387
-		self:playOnce( -- 2388
-			key, -- 2388
-			"sfx", -- 2388
-			"assets/audio/ui/segment_clear.ogg", -- 2388
-			0.74, -- 2388
-			"ui:" .. name, -- 2388
-			e.tick, -- 2388
-			e.seq -- 2388
-		) -- 2388
-		return -- 2389
-	end -- 2389
-	if name == "handHeld" then -- 2391
-		self:playOnce( -- 2392
-			key, -- 2392
-			"sfx", -- 2392
-			"assets/audio/gate/reunion_hold.ogg", -- 2392
-			0.9, -- 2392
-			"gate:hand_held", -- 2392
-			e.tick, -- 2392
-			e.seq -- 2392
-		) -- 2392
-		return -- 2393
-	end -- 2393
-	if name == "handRelease" then -- 2395
-		self:playOnce( -- 2396
-			key, -- 2396
-			"sfx", -- 2396
-			"assets/audio/gate/reunion_release.ogg", -- 2396
-			0.7, -- 2396
-			"gate:hand_release", -- 2396
-			e.tick, -- 2396
-			e.seq -- 2396
-		) -- 2396
-		return -- 2397
-	end -- 2397
-	if name == "carryStart" then -- 2399
-		self:playOnce( -- 2400
-			key, -- 2400
-			"sfx", -- 2400
-			"assets/audio/combat/carry_start.ogg", -- 2400
-			0.82, -- 2400
-			"combat:carry_start", -- 2400
-			e.tick, -- 2400
-			e.seq -- 2400
-		) -- 2400
-		return -- 2401
-	end -- 2401
-	if name == "reloadOpen" then -- 2403
-		self:playOnce( -- 2404
-			key, -- 2404
-			"sfx", -- 2404
-			"assets/audio/combat/reload_open.ogg", -- 2404
-			0.8, -- 2404
-			"reload:open", -- 2404
-			e.tick, -- 2404
-			e.seq -- 2404
-		) -- 2404
-		return -- 2405
-	end -- 2405
-	if name == "reloadNode" then -- 2407
-		local nodeTag = type(e.data.node) == "number" and "" .. tostring(e.data.node) or "0" -- 2408
-		local plen = type(e.data.pathLength) == "number" and math.max( -- 2409
-			1, -- 2409
-			math.min( -- 2409
-				6, -- 2409
-				math.floor(e.data.pathLength) -- 2409
-			) -- 2409
-		) or 1 -- 2409
-		local nodePath = resolveExisting( -- 2410
-			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".ogg", -- 2410
-			"assets/audio/combat/reload_node.ogg" -- 2410
+	if name == "propBroken" then -- 2367
+		local phase = type(e.data.phase) == "string" and e.data.phase or "broken" -- 2368
+		local propPath = phase == "crack" and "assets/audio/combat/prop_crack.ogg" or "assets/audio/combat/prop_break.ogg" -- 2369
+		self:playOnce( -- 2370
+			key, -- 2370
+			"sfx", -- 2370
+			propPath, -- 2370
+			0.84, -- 2370
+			"combat:prop_" .. phase, -- 2370
+			e.tick, -- 2370
+			e.seq, -- 2370
+			{pan = self:panFromData(e)} -- 2370
+		) -- 2370
+		return -- 2371
+	end -- 2371
+	if name == "interactUsed" then -- 2373
+		local kind = type(e.data.kind) == "string" and e.data.kind or "" -- 2374
+		local path = "" -- 2375
+		if kind == "wedge" then -- 2376
+			path = "assets/audio/interact/wedge_place.ogg" -- 2376
+		elseif kind == "ammo" then -- 2377
+			path = "assets/audio/interact/ammo_quickload.ogg" -- 2377
+		elseif kind == "shield" then -- 2378
+			path = "assets/audio/interact/shield_deploy.ogg" -- 2378
+		elseif kind == "pass" then -- 2379
+			path = "assets/audio/interact/pass_signal.ogg" -- 2379
+		elseif kind == "open_board" then -- 2380
+			path = "assets/audio/interact/window_board_drop.ogg" -- 2380
+		elseif kind == "lower_curtain" then -- 2381
+			path = "assets/audio/interact/curtain_lower.ogg" -- 2381
+		elseif kind == "raise_latch" then -- 2382
+			path = "assets/audio/interact/latch_raise.ogg" -- 2382
+		elseif kind == "bridge" or kind == "drop_bridge" then -- 2383
+			path = resolveExisting("assets/audio/interact/window_board_drop.ogg", "assets/audio/interact/latch_raise.ogg") -- 2383
+		end -- 2383
+		if path ~= "" then -- 2384
+			self:playOnce( -- 2385
+				key, -- 2385
+				"sfx", -- 2385
+				path, -- 2385
+				0.86, -- 2385
+				"interact:" .. kind, -- 2385
+				e.tick, -- 2385
+				e.seq, -- 2385
+				{pan = self:panFromData(e)} -- 2385
+			) -- 2385
+		end -- 2385
+		return -- 2387
+	end -- 2387
+	if name == "roomChange" then -- 2389
+		self:playOnce( -- 2390
+			key, -- 2390
+			"sfx", -- 2390
+			"assets/audio/ui/chapter_banner.ogg", -- 2390
+			0.62, -- 2390
+			"ui:room_change", -- 2390
+			e.tick, -- 2390
+			e.seq -- 2390
+		) -- 2390
+		return -- 2391
+	end -- 2391
+	if name == "objectiveDone" or name == "segmentDone" then -- 2393
+		self:playOnce( -- 2394
+			key, -- 2394
+			"sfx", -- 2394
+			"assets/audio/ui/segment_clear.ogg", -- 2394
+			0.74, -- 2394
+			"ui:" .. name, -- 2394
+			e.tick, -- 2394
+			e.seq -- 2394
+		) -- 2394
+		return -- 2395
+	end -- 2395
+	if name == "handHeld" then -- 2397
+		self:playOnce( -- 2398
+			key, -- 2398
+			"sfx", -- 2398
+			"assets/audio/gate/reunion_hold.ogg", -- 2398
+			0.9, -- 2398
+			"gate:hand_held", -- 2398
+			e.tick, -- 2398
+			e.seq -- 2398
+		) -- 2398
+		return -- 2399
+	end -- 2399
+	if name == "handRelease" then -- 2401
+		self:playOnce( -- 2402
+			key, -- 2402
+			"sfx", -- 2402
+			"assets/audio/gate/reunion_release.ogg", -- 2402
+			0.7, -- 2402
+			"gate:hand_release", -- 2402
+			e.tick, -- 2402
+			e.seq -- 2402
+		) -- 2402
+		return -- 2403
+	end -- 2403
+	if name == "carryStart" then -- 2405
+		self:playOnce( -- 2406
+			key, -- 2406
+			"sfx", -- 2406
+			"assets/audio/combat/carry_start.ogg", -- 2406
+			0.82, -- 2406
+			"combat:carry_start", -- 2406
+			e.tick, -- 2406
+			e.seq -- 2406
+		) -- 2406
+		return -- 2407
+	end -- 2407
+	if name == "reloadOpen" then -- 2409
+		self:playOnce( -- 2410
+			key, -- 2410
+			"sfx", -- 2410
+			"assets/audio/combat/reload_open.ogg", -- 2410
+			0.8, -- 2410
+			"reload:open", -- 2410
+			e.tick, -- 2410
+			e.seq -- 2410
 		) -- 2410
-		self:playOnce( -- 2411
-			key, -- 2411
-			"sfx", -- 2411
-			nodePath, -- 2411
-			0.78, -- 2411
-			"reload:node:" .. nodeTag, -- 2411
-			e.tick, -- 2411
-			e.seq -- 2411
-		) -- 2411
-		return -- 2412
-	end -- 2412
-	if name == "reloadInvalid" then -- 2414
-		self:playOnce( -- 2415
-			key, -- 2415
-			"sfx", -- 2415
-			"assets/audio/combat/reload_invalid.ogg", -- 2415
-			0.72, -- 2415
-			"reload:invalid", -- 2415
-			e.tick, -- 2415
-			e.seq -- 2415
-		) -- 2415
-		return -- 2416
-	end -- 2416
-	if name == "reloadSolved" then -- 2418
-		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 2419
-		self:playOnce( -- 2420
-			key, -- 2420
-			"sfx", -- 2420
-			"assets/audio/combat/reload_solved.ogg", -- 2420
-			0.9, -- 2420
-			"reload:solved:" .. eff, -- 2420
-			e.tick, -- 2420
-			e.seq -- 2420
-		) -- 2420
-		return -- 2421
-	end -- 2421
-	if name == "reloadTimeout" then -- 2423
-		self:playOnce( -- 2424
-			key, -- 2424
-			"sfx", -- 2424
-			"assets/audio/combat/reload_timeout.ogg", -- 2424
-			0.78, -- 2424
-			"reload:timeout", -- 2424
-			e.tick, -- 2424
-			e.seq -- 2424
-		) -- 2424
-		return -- 2425
-	end -- 2425
-	if name == "reloadApplied" then -- 2427
-		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 2428
-		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.ogg" or (eff == "light" and "assets/audio/combat/reload_fx_light.ogg" or "assets/audio/combat/reload_fx_push.ogg") -- 2429
-		self:playOnce( -- 2432
-			key, -- 2432
-			"sfx", -- 2432
-			fxPath, -- 2432
-			0.84, -- 2432
-			"reload:applied:" .. eff, -- 2432
-			e.tick, -- 2432
-			e.seq, -- 2432
-			{pan = self:panFromData(e)} -- 2432
-		) -- 2432
-		return -- 2433
-	end -- 2433
-	if name == "artifactFound" then -- 2435
-		self:playOnce( -- 2436
-			key, -- 2436
-			"sfx", -- 2436
-			"assets/audio/museum/artifact_pickup.ogg", -- 2436
-			0.88, -- 2436
-			"museum:artifact_found", -- 2436
-			e.tick, -- 2436
-			e.seq -- 2436
-		) -- 2436
-		return -- 2437
-	end -- 2437
-	if name == "museumStep" then -- 2439
-		local step = type(e.data.step) == "string" and e.data.step or "" -- 2440
-		local cnt = type(e.data.count) == "number" and e.data.count or 1 -- 2441
-		if step == "cabinet" then -- 2442
-			self:playOnce( -- 2443
-				key, -- 2443
-				"sfx", -- 2443
-				"assets/audio/museum/weapon_holster.ogg", -- 2443
-				0.78, -- 2443
-				"museum:step:cabinet", -- 2443
-				e.tick, -- 2443
-				e.seq -- 2443
-			) -- 2443
-		elseif step == "hall" then -- 2444
-			self:playOnce( -- 2445
-				key, -- 2445
-				"sfx", -- 2445
-				"assets/audio/museum/child_steps_echo.ogg", -- 2445
-				0.76, -- 2445
-				"museum:step:hall", -- 2445
-				e.tick, -- 2445
-				e.seq -- 2445
-			) -- 2445
-		elseif step == "lamp" then -- 2446
-			self:playOnce( -- 2447
-				key, -- 2447
-				"sfx", -- 2447
-				"assets/audio/museum/lamp_turn.ogg", -- 2447
-				0.82, -- 2447
-				"museum:step:lamp", -- 2447
-				e.tick, -- 2447
-				e.seq -- 2447
-			) -- 2447
-		elseif step == "knock" then -- 2448
-			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.ogg" or "assets/audio/museum/knock_hall_first.ogg" -- 2449
-			self:playOnce( -- 2452
-				key, -- 2452
-				"sfx", -- 2452
-				knockPath, -- 2452
-				0.9, -- 2452
-				"museum:step:knock:" .. tostring(cnt), -- 2452
-				e.tick, -- 2452
-				e.seq -- 2452
-			) -- 2452
-		end -- 2452
-		return -- 2454
-	end -- 2454
-	if name == "museumDone" then -- 2456
-		self:playOnce( -- 2457
-			key, -- 2457
-			"voice", -- 2457
-			"assets/audio/museum/line_dawn.ogg", -- 2457
-			0.88, -- 2457
-			"museum:done", -- 2457
-			e.tick, -- 2457
-			e.seq -- 2457
-		) -- 2457
-		return -- 2458
-	end -- 2458
-	if name == "storyBeat" then -- 2460
-		local beat = type(e.data.beat) == "string" and e.data.beat or "" -- 2461
-		local pan = self:panFromData(e) -- 2462
-		if beat == "red_cart" then -- 2463
-			self:playOnce( -- 2464
-				key, -- 2464
-				"sfx", -- 2464
-				"assets/audio/child/cart_dock.ogg", -- 2464
-				0.84, -- 2464
-				"story:red_cart", -- 2464
-				e.tick, -- 2464
-				e.seq, -- 2464
-				{pan = pan} -- 2464
-			) -- 2464
-		elseif beat == "red_cart_memory" then -- 2465
-			self:playOnce( -- 2466
-				key, -- 2466
-				"sfx", -- 2466
-				"assets/audio/child/sewing_memory.ogg", -- 2466
-				0.86, -- 2466
-				"story:red_cart_memory", -- 2466
-				e.tick, -- 2466
-				e.seq -- 2466
-			) -- 2466
-		elseif beat == "footstep_near" then -- 2467
-			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2468
-			self:playOnce( -- 2469
-				key, -- 2469
-				"sfx", -- 2469
-				pNear, -- 2469
-				0.76, -- 2469
-				"story:footstep_near", -- 2469
-				e.tick, -- 2469
-				e.seq, -- 2469
-				{pan = pan} -- 2469
-			) -- 2469
-		elseif beat == "footstep_far" then -- 2470
-			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2471
+		return -- 2411
+	end -- 2411
+	if name == "reloadNode" then -- 2413
+		local nodeTag = type(e.data.node) == "number" and "" .. tostring(e.data.node) or "0" -- 2414
+		local plen = type(e.data.pathLength) == "number" and math.max( -- 2415
+			1, -- 2415
+			math.min( -- 2415
+				6, -- 2415
+				math.floor(e.data.pathLength) -- 2415
+			) -- 2415
+		) or 1 -- 2415
+		local nodePath = resolveExisting( -- 2416
+			("assets/audio/combat/reload_node_" .. tostring(plen)) .. ".ogg", -- 2416
+			"assets/audio/combat/reload_node.ogg" -- 2416
+		) -- 2416
+		self:playOnce( -- 2417
+			key, -- 2417
+			"sfx", -- 2417
+			nodePath, -- 2417
+			0.78, -- 2417
+			"reload:node:" .. nodeTag, -- 2417
+			e.tick, -- 2417
+			e.seq -- 2417
+		) -- 2417
+		return -- 2418
+	end -- 2418
+	if name == "reloadInvalid" then -- 2420
+		self:playOnce( -- 2421
+			key, -- 2421
+			"sfx", -- 2421
+			"assets/audio/combat/reload_invalid.ogg", -- 2421
+			0.72, -- 2421
+			"reload:invalid", -- 2421
+			e.tick, -- 2421
+			e.seq -- 2421
+		) -- 2421
+		return -- 2422
+	end -- 2422
+	if name == "reloadSolved" then -- 2424
+		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 2425
+		self:playOnce( -- 2426
+			key, -- 2426
+			"sfx", -- 2426
+			"assets/audio/combat/reload_solved.ogg", -- 2426
+			0.9, -- 2426
+			"reload:solved:" .. eff, -- 2426
+			e.tick, -- 2426
+			e.seq -- 2426
+		) -- 2426
+		return -- 2427
+	end -- 2427
+	if name == "reloadTimeout" then -- 2429
+		self:playOnce( -- 2430
+			key, -- 2430
+			"sfx", -- 2430
+			"assets/audio/combat/reload_timeout.ogg", -- 2430
+			0.78, -- 2430
+			"reload:timeout", -- 2430
+			e.tick, -- 2430
+			e.seq -- 2430
+		) -- 2430
+		return -- 2431
+	end -- 2431
+	if name == "reloadApplied" then -- 2433
+		local eff = type(e.data.effect) == "string" and e.data.effect or "push" -- 2434
+		local fxPath = eff == "echo" and "assets/audio/combat/reload_fx_echo.ogg" or (eff == "light" and "assets/audio/combat/reload_fx_light.ogg" or "assets/audio/combat/reload_fx_push.ogg") -- 2435
+		self:playOnce( -- 2438
+			key, -- 2438
+			"sfx", -- 2438
+			fxPath, -- 2438
+			0.84, -- 2438
+			"reload:applied:" .. eff, -- 2438
+			e.tick, -- 2438
+			e.seq, -- 2438
+			{pan = self:panFromData(e)} -- 2438
+		) -- 2438
+		return -- 2439
+	end -- 2439
+	if name == "artifactFound" then -- 2441
+		self:playOnce( -- 2442
+			key, -- 2442
+			"sfx", -- 2442
+			"assets/audio/museum/artifact_pickup.ogg", -- 2442
+			0.88, -- 2442
+			"museum:artifact_found", -- 2442
+			e.tick, -- 2442
+			e.seq -- 2442
+		) -- 2442
+		return -- 2443
+	end -- 2443
+	if name == "museumStep" then -- 2445
+		local step = type(e.data.step) == "string" and e.data.step or "" -- 2446
+		local cnt = type(e.data.count) == "number" and e.data.count or 1 -- 2447
+		if step == "cabinet" then -- 2448
+			self:playOnce( -- 2449
+				key, -- 2449
+				"sfx", -- 2449
+				"assets/audio/museum/weapon_holster.ogg", -- 2449
+				0.78, -- 2449
+				"museum:step:cabinet", -- 2449
+				e.tick, -- 2449
+				e.seq -- 2449
+			) -- 2449
+		elseif step == "hall" then -- 2450
+			self:playOnce( -- 2451
+				key, -- 2451
+				"sfx", -- 2451
+				"assets/audio/museum/child_steps_echo.ogg", -- 2451
+				0.76, -- 2451
+				"museum:step:hall", -- 2451
+				e.tick, -- 2451
+				e.seq -- 2451
+			) -- 2451
+		elseif step == "lamp" then -- 2452
+			self:playOnce( -- 2453
+				key, -- 2453
+				"sfx", -- 2453
+				"assets/audio/museum/lamp_turn.ogg", -- 2453
+				0.82, -- 2453
+				"museum:step:lamp", -- 2453
+				e.tick, -- 2453
+				e.seq -- 2453
+			) -- 2453
+		elseif step == "knock" then -- 2454
+			local knockPath = cnt >= 2 and "assets/audio/museum/knock_cabinet_second.ogg" or "assets/audio/museum/knock_hall_first.ogg" -- 2455
+			self:playOnce( -- 2458
+				key, -- 2458
+				"sfx", -- 2458
+				knockPath, -- 2458
+				0.9, -- 2458
+				"museum:step:knock:" .. tostring(cnt), -- 2458
+				e.tick, -- 2458
+				e.seq -- 2458
+			) -- 2458
+		end -- 2458
+		return -- 2460
+	end -- 2460
+	if name == "museumDone" then -- 2462
+		self:playOnce( -- 2463
+			key, -- 2463
+			"voice", -- 2463
+			"assets/audio/museum/line_dawn.ogg", -- 2463
+			0.88, -- 2463
+			"museum:done", -- 2463
+			e.tick, -- 2463
+			e.seq -- 2463
+		) -- 2463
+		return -- 2464
+	end -- 2464
+	if name == "storyBeat" then -- 2466
+		local beat = type(e.data.beat) == "string" and e.data.beat or "" -- 2467
+		local pan = self:panFromData(e) -- 2468
+		if beat == "red_cart" then -- 2469
+			self:playOnce( -- 2470
+				key, -- 2470
+				"sfx", -- 2470
+				"assets/audio/child/cart_dock.ogg", -- 2470
+				0.84, -- 2470
+				"story:red_cart", -- 2470
+				e.tick, -- 2470
+				e.seq, -- 2470
+				{pan = pan} -- 2470
+			) -- 2470
+		elseif beat == "red_cart_memory" then -- 2471
 			self:playOnce( -- 2472
 				key, -- 2472
 				"sfx", -- 2472
-				pFar, -- 2472
-				0.36, -- 2472
-				"story:footstep_far", -- 2472
+				"assets/audio/child/sewing_memory.ogg", -- 2472
+				0.86, -- 2472
+				"story:red_cart_memory", -- 2472
 				e.tick, -- 2472
-				e.seq, -- 2472
-				{pan = pan} -- 2472
+				e.seq -- 2472
 			) -- 2472
-		elseif beat == "ditch" or beat == "path_burrow" then -- 2473
-			self:playOnce( -- 2474
-				key, -- 2474
-				"sfx", -- 2474
-				"assets/audio/child/twig_snap.ogg", -- 2474
-				0.76, -- 2474
-				"story:" .. beat, -- 2474
-				e.tick, -- 2474
-				e.seq, -- 2474
-				{pan = pan} -- 2474
-			) -- 2474
-		elseif beat == "path_ditch" then -- 2475
-			self:playOnce( -- 2476
-				key, -- 2476
-				"sfx", -- 2476
-				"assets/audio/child/dog_step.ogg", -- 2476
-				0.78, -- 2476
-				"story:path_ditch", -- 2476
-				e.tick, -- 2476
-				e.seq, -- 2476
-				{pan = pan} -- 2476
-			) -- 2476
-		elseif beat == "water_lantern" then -- 2477
+		elseif beat == "footstep_near" then -- 2473
+			local pNear = resolveExisting("assets/audio/foley/step_scavenger_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2474
+			self:playOnce( -- 2475
+				key, -- 2475
+				"sfx", -- 2475
+				pNear, -- 2475
+				0.76, -- 2475
+				"story:footstep_near", -- 2475
+				e.tick, -- 2475
+				e.seq, -- 2475
+				{pan = pan} -- 2475
+			) -- 2475
+		elseif beat == "footstep_far" then -- 2476
+			local pFar = resolveExisting("assets/audio/foley/step_scavenger_2.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2477
 			self:playOnce( -- 2478
 				key, -- 2478
 				"sfx", -- 2478
-				"assets/audio/tower/lamp_move.ogg", -- 2478
-				0.74, -- 2478
-				"story:water_lantern", -- 2478
+				pFar, -- 2478
+				0.36, -- 2478
+				"story:footstep_far", -- 2478
 				e.tick, -- 2478
-				e.seq -- 2478
+				e.seq, -- 2478
+				{pan = pan} -- 2478
 			) -- 2478
-		elseif beat == "tower_door" then -- 2479
+		elseif beat == "ditch" or beat == "path_burrow" then -- 2479
 			self:playOnce( -- 2480
 				key, -- 2480
 				"sfx", -- 2480
-				"assets/audio/tower/door_open.ogg", -- 2480
-				0.78, -- 2480
-				"story:tower_door", -- 2480
+				"assets/audio/child/twig_snap.ogg", -- 2480
+				0.76, -- 2480
+				"story:" .. beat, -- 2480
 				e.tick, -- 2480
-				e.seq -- 2480
+				e.seq, -- 2480
+				{pan = pan} -- 2480
 			) -- 2480
-		elseif beat == "tower_threshold" then -- 2481
-			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2482
-			self:playOnce( -- 2483
-				key, -- 2483
-				"sfx", -- 2483
-				pStep, -- 2483
-				0.68, -- 2483
-				"story:tower_threshold", -- 2483
-				e.tick, -- 2483
-				e.seq -- 2483
-			) -- 2483
-		elseif beat == "tower_handover" then -- 2484
-			self:playOnce( -- 2485
-				key, -- 2485
-				"sfx", -- 2485
-				"assets/audio/tower/needle_case_place.ogg", -- 2485
-				0.86, -- 2485
-				"story:tower_handover", -- 2485
-				e.tick, -- 2485
-				e.seq -- 2485
-			) -- 2485
-		elseif beat == "talent_picked" then -- 2486
-			local pTal = resolveExisting("assets/audio/ui/talent_pick.ogg", "assets/audio/combat/reload_solved.ogg") -- 2487
-			self:playOnce( -- 2488
-				key, -- 2488
-				"sfx", -- 2488
-				pTal, -- 2488
-				0.82, -- 2488
-				"story:talent_picked", -- 2488
-				e.tick, -- 2488
-				e.seq -- 2488
-			) -- 2488
-		end -- 2488
-	end -- 2488
-end -- 2161
-function AudioDirector.prototype.hasPlayed(self, dedupeKey) -- 2493
-	return self.dedupeSet[dedupeKey] == true -- 2494
-end -- 2493
-function AudioDirector.prototype.getPlayLog(self) -- 2497
-	return self.playLog -- 2498
-end -- 2497
-function AudioDirector.prototype.getLastEntry(self) -- 2501
-	if #self.playLog == 0 then -- 2502
-		return nil -- 2503
-	end -- 2503
-	return self.playLog[#self.playLog] -- 2505
-end -- 2501
-function AudioDirector.prototype.clearPlayLog(self) -- 2508
-	self.playLog = {} -- 2509
-end -- 2508
-function AudioDirector.prototype.getTrackList(self) -- 2512
-	return ALL_TRACKS -- 2513
-end -- 2512
-function AudioDirector.prototype.pruneStoppedSources(self, maxKeep) -- 2516
-	local w = 0 -- 2517
-	local i = 0 -- 2518
-	do -- 2518
-		i = 0 -- 2519
-		while i < #self.activeSources do -- 2519
-			local src = self.activeSources[i + 1] -- 2520
-			if src.playing then -- 2521
-				self.activeSources[w + 1] = src -- 2522
-				w = w + 1 -- 2523
-			else -- 2523
-				src:removeFromParent(true) -- 2525
-			end -- 2525
-			i = i + 1 -- 2519
-		end -- 2519
-	end -- 2519
-	__TS__ArraySetLength(self.activeSources, w) -- 2528
-	if maxKeep ~= nil and #self.activeSources > maxKeep then -- 2529
-		local drop = #self.activeSources - maxKeep -- 2530
-		local d = 0 -- 2531
-		do -- 2531
-			d = 0 -- 2532
-			while d < drop do -- 2532
-				local old = self.activeSources[d + 1] -- 2533
-				old:stop(0) -- 2534
-				old:removeFromParent(true) -- 2535
-				d = d + 1 -- 2532
-			end -- 2532
-		end -- 2532
-		local k = 0 -- 2537
+		elseif beat == "path_ditch" then -- 2481
+			self:playOnce( -- 2482
+				key, -- 2482
+				"sfx", -- 2482
+				"assets/audio/child/dog_step.ogg", -- 2482
+				0.78, -- 2482
+				"story:path_ditch", -- 2482
+				e.tick, -- 2482
+				e.seq, -- 2482
+				{pan = pan} -- 2482
+			) -- 2482
+		elseif beat == "water_lantern" then -- 2483
+			self:playOnce( -- 2484
+				key, -- 2484
+				"sfx", -- 2484
+				"assets/audio/tower/lamp_move.ogg", -- 2484
+				0.74, -- 2484
+				"story:water_lantern", -- 2484
+				e.tick, -- 2484
+				e.seq -- 2484
+			) -- 2484
+		elseif beat == "tower_door" then -- 2485
+			self:playOnce( -- 2486
+				key, -- 2486
+				"sfx", -- 2486
+				"assets/audio/tower/door_open.ogg", -- 2486
+				0.78, -- 2486
+				"story:tower_door", -- 2486
+				e.tick, -- 2486
+				e.seq -- 2486
+			) -- 2486
+		elseif beat == "tower_threshold" then -- 2487
+			local pStep = resolveExisting("assets/audio/foley/step_child_stone_1.ogg", "assets/audio/museum/hall_footstep.ogg") -- 2488
+			self:playOnce( -- 2489
+				key, -- 2489
+				"sfx", -- 2489
+				pStep, -- 2489
+				0.68, -- 2489
+				"story:tower_threshold", -- 2489
+				e.tick, -- 2489
+				e.seq -- 2489
+			) -- 2489
+		elseif beat == "tower_handover" then -- 2490
+			self:playOnce( -- 2491
+				key, -- 2491
+				"sfx", -- 2491
+				"assets/audio/tower/needle_case_place.ogg", -- 2491
+				0.86, -- 2491
+				"story:tower_handover", -- 2491
+				e.tick, -- 2491
+				e.seq -- 2491
+			) -- 2491
+		elseif beat == "talent_picked" then -- 2492
+			local pTal = resolveExisting("assets/audio/ui/talent_pick.ogg", "assets/audio/combat/reload_solved.ogg") -- 2493
+			self:playOnce( -- 2494
+				key, -- 2494
+				"sfx", -- 2494
+				pTal, -- 2494
+				0.82, -- 2494
+				"story:talent_picked", -- 2494
+				e.tick, -- 2494
+				e.seq -- 2494
+			) -- 2494
+		end -- 2494
+	end -- 2494
+end -- 2167
+function AudioDirector.prototype.hasPlayed(self, dedupeKey) -- 2499
+	return self.dedupeSet[dedupeKey] == true -- 2500
+end -- 2499
+function AudioDirector.prototype.getPlayLog(self) -- 2503
+	return self.playLog -- 2504
+end -- 2503
+function AudioDirector.prototype.getLastEntry(self) -- 2507
+	if #self.playLog == 0 then -- 2508
+		return nil -- 2509
+	end -- 2509
+	return self.playLog[#self.playLog] -- 2511
+end -- 2507
+function AudioDirector.prototype.clearPlayLog(self) -- 2514
+	self.playLog = {} -- 2515
+end -- 2514
+function AudioDirector.prototype.getTrackList(self) -- 2518
+	return ALL_TRACKS -- 2519
+end -- 2518
+function AudioDirector.prototype.pruneStoppedSources(self, maxKeep) -- 2522
+	local w = 0 -- 2523
+	local i = 0 -- 2524
+	do -- 2524
+		i = 0 -- 2525
+		while i < #self.activeSources do -- 2525
+			local src = self.activeSources[i + 1] -- 2526
+			if src.playing then -- 2527
+				self.activeSources[w + 1] = src -- 2528
+				w = w + 1 -- 2529
+			else -- 2529
+				src:removeFromParent(true) -- 2531
+			end -- 2531
+			i = i + 1 -- 2525
+		end -- 2525
+	end -- 2525
+	__TS__ArraySetLength(self.activeSources, w) -- 2534
+	if maxKeep ~= nil and #self.activeSources > maxKeep then -- 2535
+		local drop = #self.activeSources - maxKeep -- 2536
+		local d = 0 -- 2537
 		do -- 2537
-			k = 0 -- 2538
-			while k < maxKeep do -- 2538
-				self.activeSources[k + 1] = self.activeSources[k + drop + 1] -- 2539
-				k = k + 1 -- 2538
+			d = 0 -- 2538
+			while d < drop do -- 2538
+				local old = self.activeSources[d + 1] -- 2539
+				old:stop(0) -- 2540
+				old:removeFromParent(true) -- 2541
+				d = d + 1 -- 2538
 			end -- 2538
 		end -- 2538
-		__TS__ArraySetLength(self.activeSources, maxKeep) -- 2541
-	end -- 2541
-end -- 2516
-function AudioDirector.prototype.pruneStoppedUiSources(self) -- 2545
-	local w = 0 -- 2546
-	local i = 0 -- 2547
-	do -- 2547
-		i = 0 -- 2548
-		while i < #self.uiSources do -- 2548
-			local src = self.uiSources[i + 1] -- 2549
-			if src.playing then -- 2550
-				self.uiSources[w + 1] = src -- 2551
-				w = w + 1 -- 2552
-			else -- 2552
-				src:removeFromParent(true) -- 2554
-			end -- 2554
-			i = i + 1 -- 2548
-		end -- 2548
-	end -- 2548
-	__TS__ArraySetLength(self.uiSources, w) -- 2557
-end -- 2545
-function AudioDirector.prototype.recordLog(self, entry) -- 2560
-	local ____self_playLog_27 = self.playLog -- 2561
-	____self_playLog_27[#____self_playLog_27 + 1] = entry -- 2561
-	if #self.playLog > MAX_PLAY_LOG then -- 2562
-		table.remove(self.playLog, 1) -- 2563
-	end -- 2563
-end -- 2560
-return ____exports -- 2560
+		local k = 0 -- 2543
+		do -- 2543
+			k = 0 -- 2544
+			while k < maxKeep do -- 2544
+				self.activeSources[k + 1] = self.activeSources[k + drop + 1] -- 2545
+				k = k + 1 -- 2544
+			end -- 2544
+		end -- 2544
+		__TS__ArraySetLength(self.activeSources, maxKeep) -- 2547
+	end -- 2547
+end -- 2522
+function AudioDirector.prototype.pruneStoppedUiSources(self) -- 2551
+	local w = 0 -- 2552
+	local i = 0 -- 2553
+	do -- 2553
+		i = 0 -- 2554
+		while i < #self.uiSources do -- 2554
+			local src = self.uiSources[i + 1] -- 2555
+			if src.playing then -- 2556
+				self.uiSources[w + 1] = src -- 2557
+				w = w + 1 -- 2558
+			else -- 2558
+				src:removeFromParent(true) -- 2560
+			end -- 2560
+			i = i + 1 -- 2554
+		end -- 2554
+	end -- 2554
+	__TS__ArraySetLength(self.uiSources, w) -- 2563
+end -- 2551
+function AudioDirector.prototype.recordLog(self, entry) -- 2566
+	local ____self_playLog_27 = self.playLog -- 2567
+	____self_playLog_27[#____self_playLog_27 + 1] = entry -- 2567
+	if #self.playLog > MAX_PLAY_LOG then -- 2568
+		table.remove(self.playLog, 1) -- 2569
+	end -- 2569
+end -- 2566
+return ____exports -- 2566
