@@ -769,7 +769,7 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             const nextCompact = this.drawerState === "expanded";
             this.setCompact(nextCompact);
             ctx.p.talentModalActive = !nextCompact;
-            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045);
+            ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045);
             return;
         }
 

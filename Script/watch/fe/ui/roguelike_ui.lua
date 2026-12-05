@@ -664,7 +664,7 @@ function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, m
 		local nextCompact = self.drawerState == "expanded"
 		self:setCompact(nextCompact)
 		ctx.p.talentModalActive = not nextCompact
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.wav", 0.45, 0.045)
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045)
 		return
 	end
 	if ctx.input.touchZoneTap == "talent:toggle" and #rg.offers > 0 and not modalBlocking then
