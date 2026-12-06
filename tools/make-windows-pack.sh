@@ -343,6 +343,7 @@ for required in \
     "runtime/Script/main.lua" \
     "runtime/Script/Lib/lualib_bundle.lua" \
     "runtime/Script/watch/app.lua" \
+    "runtime/Script/watch/npc_nav.lua" \
     "runtime/Script/watch/save.lua" \
     "runtime/Script/watch/controls_config.lua" \
     "runtime/Script/watch/target.lua" \

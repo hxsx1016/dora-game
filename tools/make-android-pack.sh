@@ -103,6 +103,7 @@ REQ_LUA=(
     Script/watch/target_types.lua
     Script/watch/platform.lua
     Script/watch/platform_mobile.lua
+    Script/watch/npc_nav.lua
     Script/watch/controls_config.lua
     Script/watch/input.lua
     Script/watch/input/input_seq.lua

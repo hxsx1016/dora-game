@@ -414,7 +414,7 @@ export class ActorsRenderer {
             p.partner.covered,
             this.anim.footstepCues,
         );
-        this.anim.updateEnemiesAndNpcs(dt, p);
+        this.anim.updateEnemiesAndNpcs(dt, steps, p);
     }
 
     private slidePhase(a: Actor): number {
@@ -1133,6 +1133,28 @@ export class ActorsRenderer {
         }
     }
 
+    private drawMeleeWindupGlint(
+        fgGlow: DrawNode.Type,
+        e: Enemy,
+        cx: number,
+        by: number,
+        H: number,
+        f: number,
+        dScale: number,
+    ): void {
+        if (e.warnT <= 0 || e.warnT > 10) {
+            return;
+        }
+        const pulse = 1 - e.warnT / 10;
+        const gx = cx + f * H * 0.28;
+        const gy = by + H * (e.kind === "breaker" ? 0.84 : 0.56);
+        const sz = (5 + pulse * 8.5) * dScale;
+        const col = Color(255, 224, 148, Math.round(230 * (0.35 + 0.65 * pulse)));
+        fgGlow.drawSegment(Vec2(gx - sz, gy), Vec2(gx + sz, gy), 1.6, col);
+        fgGlow.drawSegment(Vec2(gx, gy - sz * 0.85), Vec2(gx, gy + sz * 0.85), 1.6, col);
+        fillRadialGlow(fgGlow, gx, gy, sz * 1.05, sz * 1.05, Color(255, 176, 88, 120), Color(220, 68, 48, 0), 10);
+    }
+
     /** 倭寇四兵种（4 帧交替行军 + 三段攻防前摇/弯月刀光 + 4 帧受击后仰倒地击退物理）。 */
     private drawEnemy(
         fgDraw: DrawNode.Type,
@@ -1153,10 +1175,10 @@ export class ActorsRenderer {
         const by = cam.sy(e.y, depth);
         const H = cam.len(e.h) * dScale;
         const W = cam.len(e.w) * dScale;
-        // 存活期间朝向玩家；死亡后锁定死亡瞬间朝向，避免玩家跨过尸体时尸体左右翻身
-        const f = e.alive
-            ? (p.player.x >= e.x ? 1 : -1)
-            : (es !== undefined ? es.facing : (p.player.x >= e.x ? 1 : -1));
+        // 存活期间按受控移动/目标朝向与死区更新；死亡后锁定死亡瞬间朝向，避免玩家跨过尸体时尸体左右翻身
+        const f = es !== undefined
+            ? es.facing
+            : (e.facing !== undefined && e.facing !== 0 ? (e.facing >= 0 ? 1 : -1) : (p.player.x >= e.x ? 1 : -1));
 
         if (e.kind === "target") {
             const targetLayer = depthEnabled ? depthOrder(depth, 3) : 3;
@@ -1185,7 +1207,7 @@ export class ActorsRenderer {
             });
         }
 
-        const moving = (es?.speed ?? 0) > 5;
+        const moving = es !== undefined ? es.moving : false;
         const walkStep4 = Math.floor((es?.walkCycle ?? 0) * 4) % 4;
         const hitFlash = es !== undefined ? es.hitFlash : 0;
         const dtDeath = es?.deathTime ?? 1;
@@ -1219,21 +1241,26 @@ export class ActorsRenderer {
             return EN_GUN_DOWN_CLIP;
         };
 
-        if (e.kind === "shield" && ((e.shieldHp ?? 0) > 0 || !e.alive || e.hitT > 0)) {
+        if (e.kind === "shield") {
             enemyRefH = ENEMY_SHD_REF_H;
             if (!e.alive) {
                 enemyClip = pickDeathClip(EN_SHD_HIT_CLIP, EN_SHD_FALL_CLIPS);
             } else if (e.hitT > 0) {
                 enemyClip = EN_SHD_HIT_CLIP;
             } else if (e.warnT > 0) {
-                enemyClip = e.warnT > 14 ? EN_SHD_BASH_ANTIC_CLIP : EN_SHD_BASH_CLIP;
+                enemyClip = EN_SHD_BASH_ANTIC_CLIP;
+            } else if ((e.swingT ?? 0) > 0 && (es?.swingTime ?? 1) < 0.22) {
+                enemyClip = EN_SHD_BASH_CLIP;
             } else if (moving) {
                 enemyClip = EN_SHD_WALK_CLIPS[walkStep4];
             } else {
                 enemyClip = EN_SHD_IDLE_CLIP;
             }
             if (e.alive && (e.shieldHp ?? 2) <= 1 && hitFlash <= 0.12) {
-                enemyTint = Color(Math.round(238 * shadeMul), Math.round(198 * shadeMul), Math.round(174 * shadeMul), 255);
+                const broken = (e.shieldHp ?? 0) <= 0;
+                enemyTint = broken
+                    ? Color(Math.round(230 * shadeMul), Math.round(180 * shadeMul), Math.round(154 * shadeMul), 255)
+                    : Color(Math.round(238 * shadeMul), Math.round(198 * shadeMul), Math.round(174 * shadeMul), 255);
             }
         } else if (e.kind === "breaker") {
             drawHeight = H * 1.03;
@@ -1242,21 +1269,17 @@ export class ActorsRenderer {
                 enemyClip = pickDeathClip(EN_BRK_HIT_CLIP, EN_BRK_FALL_CLIPS);
             } else if (e.hitT > 0) {
                 enemyClip = EN_BRK_HIT_CLIP;
+            } else if (e.warnT > 0) {
+                enemyClip = e.warnT <= 7 ? EN_BRK_WINDUP_PEAK_CLIP : EN_BRK_WINDUP_CLIP;
             } else if ((e.swingT ?? 0) > 0) {
                 const st = es?.swingTime ?? 0;
-                if (st < 0.09) {
-                    enemyClip = EN_BRK_WINDUP_CLIP;
-                } else if (st < 0.17) {
-                    enemyClip = EN_BRK_WINDUP_PEAK_CLIP;
-                } else if (st < 0.28) {
+                if (st < 0.14) {
                     cleaving = true;
-                    cleaveFrac = Math.min(1, (st - 0.17) / 0.11);
+                    cleaveFrac = Math.min(1, st / 0.14);
                     enemyClip = EN_BRK_CLEAVE_CLIP;
                 } else {
                     enemyClip = EN_BRK_RECOVER_CLIP;
                 }
-            } else if (e.warnT > 0) {
-                enemyClip = e.warnT <= 12 ? EN_BRK_WINDUP_PEAK_CLIP : EN_BRK_WINDUP_CLIP;
             } else if (moving) {
                 enemyClip = EN_BRK_WALK_CLIPS[walkStep4];
             } else {
@@ -1334,7 +1357,11 @@ export class ActorsRenderer {
                 fgGlow.drawArc(Vec2(arcX, arcY), rInner, f > 0 ? -46 : 134, f > 0 ? 54 : 234, 2.0 * smFade, toColor(PALETTE.amberCore, 210 * smFade));
             }
             if (e.alive && e.warnT > 0) {
-                this.drawEnemyWarning(fgGlow, e, p, cam, f);
+                if (e.kind === "shield" || e.kind === "breaker") {
+                    this.drawMeleeWindupGlint(fgGlow, e, cx + knockX, by, H, f, dScale);
+                } else {
+                    this.drawEnemyWarning(fgGlow, e, p, cam, f);
+                }
             }
             return;
         }
@@ -1349,7 +1376,13 @@ export class ActorsRenderer {
         })) {
             if (e.alive) {
                 this.drawEnemyArchetypeGear(fgDraw, fgGlow, assets, e, index, cx, by, H, f, cam, enemyLayer + 1);
-                if (e.warnT > 0) this.drawEnemyWarning(fgGlow, e, p, cam, f);
+                if (e.warnT > 0) {
+                    if (e.kind === "shield" || e.kind === "breaker") {
+                        this.drawMeleeWindupGlint(fgGlow, e, cx, by, H, f, dScale);
+                    } else {
+                        this.drawEnemyWarning(fgGlow, e, p, cam, f);
+                    }
+                }
             }
             return;
         }
@@ -1408,7 +1441,7 @@ export class ActorsRenderer {
         }
     }
 
-    /** 村口拾荒者（4 帧佝偻巡逻 + 4 帧疾追奔跑 + 视线预警锥）。 */
+    /** 村口拾荒者（4 帧佝偻巡逻 + 4 帧疾追奔跑 + 视线预警锥，带 2.5D 纵深投影与真实移动门控）。 */
     private drawScavenger(
         fgDraw: DrawNode.Type,
         fgGlow: DrawNode.Type,
@@ -1418,22 +1451,29 @@ export class ActorsRenderer {
     ): void {
         const s = p.room.scavenger;
         if (s === undefined) return;
+        const depth = p.scavDepth;
+        const depthEnabled = p.room.depth !== undefined;
+        const dScale = cam.depthScale(depth, depthEnabled);
+        const layer = depthEnabled ? depthOrder(depth, 3) : 3;
         const cx = cam.sx(p.scavX);
-        const by = cam.sy(s.y);
-        const H = cam.len(s.h);
-        const W = cam.len(26);
-        const f = p.scavState === "chase" ? (p.player.x >= p.scavX ? 1 : -1) : p.scavDir;
+        const by = cam.sy(s.y, depth);
+        const H = cam.len(s.h) * dScale;
+        const W = cam.len(26) * dScale;
+        const f = p.scavState === "chase"
+            ? (Math.abs(p.player.x - p.scavX) > 8 ? (p.player.x >= p.scavX ? 1 : -1) : p.scavDir)
+            : p.scavDir;
 
         const alert = p.scavChase || p.scavSee > 0;
         const coneCol = alert ? PALETTE.crimson : PALETTE.amber;
         const eyeY = by + H * 0.80;
-        const coneLen = cam.len(alert ? 155 : 115);
+        const coneLen = cam.len(alert ? 155 : 115) * dScale;
         fgGlow.drawVertices([
-            [Vec2(cx + f * 6, eyeY), toColor(coneCol, alert ? 78 : 34)],
+            [Vec2(cx + f * 6 * dScale, eyeY), toColor(coneCol, alert ? 78 : 34)],
             [Vec2(cx + f * coneLen, by + H * 1.05), Color(coneCol.r, coneCol.g, coneCol.b, 0)],
             [Vec2(cx + f * coneLen, by + 4), Color(coneCol.r, coneCol.g, coneCol.b, 0)],
         ]);
 
+        const scavMoving = this.anim.scavMoving;
         let scavClip = SCAV_WALK_CLIPS[0];
         let frame = 0;
         const beat4 = Math.floor(this.anim.scavCycle * 4) % 4;
@@ -1441,16 +1481,21 @@ export class ActorsRenderer {
             scavClip = SCAV_TURN_CLIP;
             frame = 2;
         } else if (p.scavState === "chase") {
-            scavClip = SCAV_RUN_CLIPS[beat4];
-            frame = 3;
-        } else if (p.scavState === "patrol" || p.scavState === "walk" || p.scavState === "back") {
+            if (scavMoving) {
+                scavClip = SCAV_RUN_CLIPS[beat4];
+                frame = 3;
+            } else {
+                scavClip = SCAV_TURN_CLIP;
+                frame = 2;
+            }
+        } else if ((p.scavState === "patrol" || p.scavState === "walk" || p.scavState === "back") && scavMoving) {
             scavClip = SCAV_WALK_CLIPS[beat4];
             frame = beat4 % 2;
         }
-        const scavBreath = (p.scavState === "stall" || p.scavState === "turn")
+        const scavBreath = (!scavMoving || p.scavState === "stall" || p.scavState === "turn")
             ? (1 + Math.sin(this.animTime * 2.5) * 0.012)
             : 1;
-        this.drawGroundedShadow(fgDraw, assets, "shadow_scav", cx, by, by, W * 0.96, 0, 3, 1, false);
+        this.drawGroundedShadow(fgDraw, assets, "shadow_scav", cx, by, by, W * 0.96, 0, layer, dScale, false);
         if (assets.tryPlacePath(scavClip, "actor_scav", cx, by, H, H, {
             anchorX: 0.5,
             anchorY: 0,
@@ -1458,8 +1503,8 @@ export class ActorsRenderer {
             refHeight: SCAV_REF_H,
             facing: f,
             scaleYMul: scavBreath,
-            layer: 3,
-        }) || assets.tryPlace("scavenger", "actor_scav", cx, by, W, H, { facing: f, frame, layer: 3 })) {
+            layer,
+        }) || assets.tryPlace("scavenger", "actor_scav", cx, by, W, H, { facing: f, frame, layer })) {
             const px = Math.max(0.5, cam.viewH / 720);
             const indY = by + H + 16 * px;
             if (p.scavChase) {
@@ -1476,7 +1521,7 @@ export class ActorsRenderer {
         fgDraw.drawRect(Rect(cx - W * 0.4, by, W * 0.8, H), Color(56, 52, 46, 220));
     }
 
-    /** 森林猎犬（4 帧巡逻漫步 + 6 帧四足旋转飞奔 + 转耳听觉声波）。 */
+    /** 森林猎犬（4 帧巡逻漫步 + 6 帧四足旋转飞奔 + 转耳听觉声波，带 2.5D 纵深投影与真实移动门控）。 */
     private drawDog(
         fgDraw: DrawNode.Type,
         fgGlow: DrawNode.Type,
@@ -1484,11 +1529,18 @@ export class ActorsRenderer {
         p: Play,
         cam: CameraDirector,
     ): void {
+        const depth = p.dogDepth;
+        const depthEnabled = p.room.depth !== undefined;
+        const dScale = cam.depthScale(depth, depthEnabled);
+        const layer = depthEnabled ? depthOrder(depth, 3) : 3;
         const cx = cam.sx(p.dogX);
-        const by = cam.sy(0);
-        const f = p.dogState === "chase" ? (p.player.x >= p.dogX ? 1 : -1) : p.dogDir;
-        const W = cam.len(34);
-        const H = cam.len(28);
+        const by = cam.sy(0, depth);
+        const f = p.dogState === "chase"
+            ? (Math.abs(p.player.x - p.dogX) > 8 ? (p.player.x >= p.dogX ? 1 : -1) : p.dogDir)
+            : p.dogDir;
+        const W = cam.len(34) * dScale;
+        const H = cam.len(28) * dScale;
+        const dogMoving = this.anim.dogMoving;
 
         let dogClip = DOG_WALK_CLIPS[0];
         let frame = 0;
@@ -1499,23 +1551,28 @@ export class ActorsRenderer {
             dogClip = DOG_WALK_CLIPS[0];
             frame = 3;
         } else if (p.dogState === "chase") {
-            const beat6 = Math.floor(this.anim.dogCycle * 6) % 6;
-            dogClip = DOG_RUN_CLIPS[beat6];
-            frame = beat6 % 2 === 0 ? 0 : 2;
-        } else if (p.dogState === "patrol" || p.dogState === "back") {
+            if (dogMoving) {
+                const beat6 = Math.floor(this.anim.dogCycle * 6) % 6;
+                dogClip = DOG_RUN_CLIPS[beat6];
+                frame = beat6 % 2 === 0 ? 0 : 2;
+            } else {
+                dogClip = DOG_ALERT_CLIP;
+                frame = 1;
+            }
+        } else if ((p.dogState === "patrol" || p.dogState === "back") && dogMoving) {
             const beat4 = Math.floor(this.anim.dogCycle * 4) % 4;
             dogClip = DOG_WALK_CLIPS[beat4];
             frame = beat4 % 2 === 0 ? 0 : 2;
         }
-        this.drawGroundedShadow(fgDraw, assets, "shadow_dog", cx, by, by, W * 0.92, 0, 3, 1, false);
+        this.drawGroundedShadow(fgDraw, assets, "shadow_dog", cx, by, by, W * 0.92, 0, layer, dScale, false);
         if (assets.tryPlacePath(dogClip, "actor_dog", cx, by, H, H, {
             anchorX: 0.5,
             anchorY: 0,
             preserveAspect: true,
             refHeight: DOG_REF_H,
             facing: f,
-            layer: 3,
-        }) || assets.tryPlace("dog", "actor_dog", cx, by, W, H, { facing: f, frame, layer: 3 })) {
+            layer,
+        }) || assets.tryPlace("dog", "actor_dog", cx, by, W, H, { facing: f, frame, layer })) {
             const alert = p.dogState === "ear" || p.dogState === "chase";
             if (alert) {
                 const px = Math.max(0.5, cam.viewH / 720);
