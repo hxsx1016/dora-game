@@ -628,7 +628,8 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
 
         const route = this.resolveRoute(p, view);
-        const isTower = p.room.key === "tower";
+        const isTower = p.room.key === "tower"
+            || (p.room.key === "xiaoman_journey" && (p.phase.indexOf("tower-") === 0 || p.player.x >= 5100));
         const alreadyCutscenePhase = isTower && (p.phase === "tower-given" || p.phase === "tower-end");
         const alreadyIndoorPhase = isTower && (
             p.phase === "tower-enter"
@@ -636,7 +637,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             || alreadyCutscenePhase
         );
         const sameRunIndoorRetry = isTower
-            && this.lastRoomKey === "tower"
+            && (this.lastRoomKey === "tower" || this.lastRoomKey === "xiaoman_journey")
             && this.doorOpened
             && p.run === this.lastRunRef
             && route === this.activeRoute
@@ -686,7 +687,9 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         this.lastUiH = ctx.uiH;
         const p = ctx.p;
 
-        if (!this.rehearsalActive && p.room.key !== "tower") {
+        const isTowerLive = p.room.key === "tower"
+            || (p.room.key === "xiaoman_journey" && (p.phase.indexOf("tower-") === 0 || p.player.x >= 5100));
+        if (!this.rehearsalActive && !isTowerLive) {
             if (this.loopsActive) {
                 ctx.audio.stopLoop("tower_wind_cold", 0.15);
                 ctx.audio.stopLoop("tower_room_warm", 0.15);
@@ -706,7 +709,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
         }
 
         if (!this.active) {
-            const inInteractiveHall = !this.rehearsalActive && p.room.key === "tower"
+            const inInteractiveHall = !this.rehearsalActive && isTowerLive
                 && (p.phase === "tower-enter" || p.phase === "tower-desk");
             if (this.loopsActive && !inInteractiveHall) {
                 ctx.audio.stopLoop("tower_wind_cold", 0.15);
@@ -1072,7 +1075,7 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
     ): boolean {
         const live3D = !this.rehearsalActive && ctx.cam.projection !== undefined && this.activeRoute === "child";
         if (!this.active) {
-            if (!live3D && !this.rehearsalActive && ctx.p.room.key === "tower" && ctx.p.phase === "tower-enter" && this.doorOpenOverlayElapsed >= 0) {
+            if (!live3D && !this.rehearsalActive && (ctx.p.room.key === "tower" || ctx.p.room.key === "xiaoman_journey") && ctx.p.phase === "tower-enter" && this.doorOpenOverlayElapsed >= 0) {
                 // 非阻塞推门提灯衔接：仅在非 3D 像素/低模降级态使用 0.90s 暖灯淡出（真 3D 由门扇平开与守卒实景提灯直出）
                 const u = clamp01(this.doorOpenOverlayElapsed / 0.90);
                 const fade = 1 - smoothstep(0.28, 1.0, u);

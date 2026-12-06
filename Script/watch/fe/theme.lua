@@ -8,22 +8,22 @@ local ____Dora = require("Dora") -- 8
 local Color = ____Dora.Color -- 8
 local Rect = ____Dora.Rect -- 8
 local Vec2 = ____Dora.Vec2 -- 8
-function ____exports.drawDiamond(draw, cx, cy, rx, ry, fill, borderW, borderCol) -- 738
-	if borderW == nil then -- 741
-		borderW = 0 -- 741
-	end -- 741
-	local pts = { -- 743
-		Vec2(cx, cy + ry), -- 744
-		Vec2(cx + rx, cy), -- 745
-		Vec2(cx, cy - ry), -- 746
-		Vec2(cx - rx, cy) -- 747
-	} -- 747
+function ____exports.drawDiamond(draw, cx, cy, rx, ry, fill, borderW, borderCol) -- 740
+	if borderW == nil then -- 740
+		borderW = 0 -- 743
+	end -- 743
+	local pts = { -- 745
+		Vec2(cx, cy + ry), -- 746
+		Vec2(cx + rx, cy), -- 747
+		Vec2(cx, cy - ry), -- 748
+		Vec2(cx - rx, cy) -- 749
+	} -- 749
 	if borderW > 0 and borderCol ~= nil then -- 749
-		draw:drawPolygon(pts, fill, borderW, borderCol) -- 750
-	else -- 750
-		draw:drawPolygon(pts, fill) -- 752
-	end -- 752
-end -- 738
+		draw:drawPolygon(pts, fill, borderW, borderCol) -- 752
+	else -- 752
+		draw:drawPolygon(pts, fill) -- 754
+	end -- 754
+end -- 740
 function ____exports.rgba(r, g, b, a) -- 19
 	if a == nil then -- 19
 		a = 255 -- 19
@@ -355,737 +355,746 @@ local ROOM_VARIANTS = { -- 374
 		"贰", -- 376
 		"第贰幕" -- 376
 	}, -- 376
-	["s1-crossroad"] = { -- 377
-		"street", -- 377
-		"街道 · 十字街", -- 377
-		"十字街", -- 377
-		"井背可退，转角火器压近。从街口选外街或布行继续北上。", -- 377
+	xiaoman_journey = { -- 377
+		"outside", -- 377
+		"独赴北塔 · 向西守望", -- 377
+		"独赴北塔", -- 377
+		"城门已合。沿着悬挑栈台、荒村暗渠与夜松密林一路向北，去点亮北塔西窗的灯。", -- 377
 		"贰", -- 377
-		"第贰章" -- 377
+		"第贰幕" -- 377
 	}, -- 377
-	["s2-drygoods"] = { -- 378
+	["s1-crossroad"] = { -- 378
 		"street", -- 378
-		"街道 · 布行", -- 378
-		"布行", -- 378
-		"外街短跨或入布行放窗板，两路穿过敌阵同通牌楼。", -- 378
+		"街道 · 十字街", -- 378
+		"十字街", -- 378
+		"井背可退，转角火器压近。从街口选外街或布行继续北上。", -- 378
 		"贰", -- 378
 		"第贰章" -- 378
 	}, -- 378
-	["s3-archway"] = { -- 379
+	["s2-drygoods"] = { -- 379
 		"street", -- 379
-		"街道 · 牌楼后巷", -- 379
-		"牌楼后巷", -- 379
-		"登装卸坡探清火线，或沿墙脚绕行，候检门前再汇合。", -- 379
+		"街道 · 布行", -- 379
+		"布行", -- 379
+		"外街短跨或入布行放窗板，两路穿过敌阵同通牌楼。", -- 379
 		"贰", -- 379
 		"第贰章" -- 379
 	}, -- 379
-	["c1-yard"] = { -- 380
-		"checkpoint", -- 380
-		"检查站 · 候检院", -- 380
-		"候检院", -- 380
-		"队栏与查验台层层挡路，转到门背抬起横锁方能带她过院。", -- 380
-		"叁", -- 380
-		"第叁章" -- 380
+	["s3-archway"] = { -- 380
+		"street", -- 380
+		"街道 · 牌楼后巷", -- 380
+		"牌楼后巷", -- 380
+		"登装卸坡探清火线，或沿墙脚绕行，候检门前再汇合。", -- 380
+		"贰", -- 380
+		"第贰章" -- 380
 	}, -- 380
-	["c2-granary"] = { -- 381
+	["c1-yard"] = { -- 381
 		"checkpoint", -- 381
-		"检查站 · 军粮棚", -- 381
-		"军粮棚", -- 381
-		"先落木帘或架残盾，将红布车推入轮窝并抬起连杆锁。", -- 381
+		"检查站 · 候检院", -- 381
+		"候检院", -- 381
+		"队栏与查验台层层挡路，转到门背抬起横锁方能带她过院。", -- 381
 		"叁", -- 381
 		"第叁章" -- 381
 	}, -- 381
-	gatepath = { -- 382
-		"outside", -- 382
-		"城外 · 兄妹同行", -- 382
-		"兄妹同行", -- 382
-		"城门未隔断二人。牵起她的手，沿平路往高石阶走去。", -- 382
-		"伍", -- 382
-		"第伍章" -- 382
+	["c2-granary"] = { -- 382
+		"checkpoint", -- 382
+		"检查站 · 军粮棚", -- 382
+		"军粮棚", -- 382
+		"先落木帘或架残盾，将红布车推入轮窝并抬起连杆锁。", -- 382
+		"叁", -- 382
+		"第叁章" -- 382
 	}, -- 382
-	escort1 = { -- 383
+	gatepath = { -- 383
 		"outside", -- 383
-		"城外巷路 · 第一段护送", -- 383
-		"护送巷路", -- 383
-		"背起跑乏的小满穿过巷口火线，借慢时换弹突出重围。", -- 383
+		"城外 · 兄妹同行", -- 383
+		"兄妹同行", -- 383
+		"城门未隔断二人。牵起她的手，沿平路往高石阶走去。", -- 383
 		"伍", -- 383
 		"第伍章" -- 383
 	}, -- 383
-	escort2 = { -- 384
-		"checkpoint", -- 384
-		"粮棚 · 第二段取材", -- 384
-		"粮棚取材", -- 384
-		"高低两路暗藏木纹筹与铃纹筹，沿途收齐好在工台改制。", -- 384
-		"陆", -- 384
-		"第陆章" -- 384
+	escort1 = { -- 384
+		"outside", -- 384
+		"城外巷路 · 第一段护送", -- 384
+		"护送巷路", -- 384
+		"背起跑乏的小满穿过巷口火线，借慢时换弹突出重围。", -- 384
+		"伍", -- 384
+		"第伍章" -- 384
 	}, -- 384
-	escort3 = { -- 385
-		"forest", -- 385
-		"山腰工台 · 第三段改制", -- 385
-		"山腰工台", -- 385
-		"暂放小满，择引路灯铳或回声铳改制试射，再背起前行。", -- 385
+	escort2 = { -- 385
+		"checkpoint", -- 385
+		"粮棚 · 第二段取材", -- 385
+		"粮棚取材", -- 385
+		"高低两路暗藏木纹筹与铃纹筹，沿途收齐好在工台改制。", -- 385
 		"陆", -- 385
 		"第陆章" -- 385
 	}, -- 385
-	escort4 = { -- 386
+	escort3 = { -- 386
 		"forest", -- 386
-		"山道 · 第四段脱身", -- 386
-		"山道脱身", -- 386
-		"窄道追兵紧逼，在慢时连线与伏身翻滚间夺出一条生路。", -- 386
-		"柒", -- 386
-		"第柒章" -- 386
+		"山腰工台 · 第三段改制", -- 386
+		"山腰工台", -- 386
+		"暂放小满，择引路灯铳或回声铳改制试射，再背起前行。", -- 386
+		"陆", -- 386
+		"第陆章" -- 386
 	}, -- 386
-	escort5 = { -- 387
-		"tower", -- 387
-		"塔前山道 · 第五段", -- 387
-		"塔前山道", -- 387
-		"北塔孤灯已在前方。带着改制火铳护她走完最后一段山路。", -- 387
+	escort4 = { -- 387
+		"forest", -- 387
+		"山道 · 第四段脱身", -- 387
+		"山道脱身", -- 387
+		"窄道追兵紧逼，在慢时连线与伏身翻滚间夺出一条生路。", -- 387
 		"柒", -- 387
 		"第柒章" -- 387
 	}, -- 387
-	museum = { -- 388
-		"prologue", -- 388
-		"博物馆 · 西厅", -- 388
-		"西厅", -- 388
-		"玻璃柜静立晨光之中，那枚宁村所铜腰牌仍在等待回响。", -- 388
-		"番", -- 388
-		"番外" -- 388
+	escort5 = { -- 388
+		"tower", -- 388
+		"塔前山道 · 第五段", -- 388
+		"塔前山道", -- 388
+		"北塔孤灯已在前方。带着改制火铳护她走完最后一段山路。", -- 388
+		"柒", -- 388
+		"第柒章" -- 388
 	}, -- 388
-	tutorial = { -- 389
-		"checkpoint", -- 389
-		"北城习场 · 初演指引", -- 389
-		"北城习场", -- 389
-		"先在这里练熟走位、掩体、机关与潜行，再踏上赴塔长路。", -- 389
-		"习", -- 389
-		"初习" -- 389
-	} -- 389
-} -- 389
-local VARIANT_BACKDROPS = { -- 392
-	city_night = "prologue", -- 393
-	north_road = "escort_ridge", -- 394
-	["s1-crossroad"] = "crossroad_drygoods", -- 395
-	["s2-drygoods"] = "crossroad_drygoods", -- 396
-	["s3-archway"] = "archway_yard", -- 397
-	["c1-yard"] = "archway_yard", -- 398
-	["c2-granary"] = "granary", -- 399
-	gatepath = "escort_ridge", -- 400
-	escort1 = "escort_ridge", -- 401
-	escort2 = "granary", -- 402
-	escort3 = "forest", -- 403
-	escort4 = "escort_ridge", -- 404
-	escort5 = "tower", -- 405
-	museum = "museum", -- 406
-	tutorial = "archway_yard" -- 407
-} -- 407
-for key in pairs(ROOM_VARIANTS) do -- 410
-	local baseKey, titleZh, shortNameZh, introWhisper, numZh, actZh = table.unpack(ROOM_VARIANTS[key], 1, 6) -- 411
-	local base = ____exports.ROOM_THEMES[baseKey] -- 412
-	local backdropKey = VARIANT_BACKDROPS[key] or baseKey -- 413
-	local soldierPath = key == "gatepath" or key == "north_road" or __TS__StringStartsWith(key, "escort") -- 414
-	____exports.ROOM_THEMES[key] = __TS__ObjectAssign({}, base, { -- 415
-		key = key, -- 416
-		backdropKey = backdropKey, -- 416
-		titleZh = titleZh, -- 416
-		shortNameZh = shortNameZh, -- 416
-		introWhisper = introWhisper, -- 416
-		numeralZh = numZh or (soldierPath and ____exports.ROOM_THEMES.outside.numeralZh or base.numeralZh), -- 417
-		actCode = actZh or (soldierPath and ____exports.ROOM_THEMES.outside.actCode or base.actCode), -- 418
-		lineTag = soldierPath and "周戍" or base.lineTag, -- 419
-		volumeTagZh = soldierPath and "周戍线 · 护送" or base.volumeTagZh -- 420
-	}) -- 420
-end -- 420
-function ____exports.themeOf(key) -- 424
-	local t = ____exports.ROOM_THEMES[key] -- 425
-	return t ~= nil and t or ____exports.ROOM_THEMES.prologue -- 426
-end -- 424
-local UPPER_DIGITS = { -- 429
-	"零", -- 429
-	"壹", -- 429
-	"贰", -- 429
-	"叁", -- 429
-	"肆", -- 429
-	"伍", -- 429
-	"陆", -- 429
-	"柒", -- 429
-	"捌", -- 429
-	"玖" -- 429
-} -- 429
+	museum = { -- 389
+		"prologue", -- 389
+		"博物馆 · 西厅", -- 389
+		"西厅", -- 389
+		"玻璃柜静立晨光之中，那枚宁村所铜腰牌仍在等待回响。", -- 389
+		"番", -- 389
+		"番外" -- 389
+	}, -- 389
+	tutorial = { -- 390
+		"checkpoint", -- 390
+		"北城习场 · 初演指引", -- 390
+		"北城习场", -- 390
+		"先在这里练熟走位、掩体、机关与潜行，再踏上赴塔长路。", -- 390
+		"习", -- 390
+		"初习" -- 390
+	} -- 390
+} -- 390
+local VARIANT_BACKDROPS = { -- 393
+	city_night = "prologue", -- 394
+	north_road = "escort_ridge", -- 395
+	xiaoman_journey = "outside", -- 396
+	["s1-crossroad"] = "crossroad_drygoods", -- 397
+	["s2-drygoods"] = "crossroad_drygoods", -- 398
+	["s3-archway"] = "archway_yard", -- 399
+	["c1-yard"] = "archway_yard", -- 400
+	["c2-granary"] = "granary", -- 401
+	gatepath = "escort_ridge", -- 402
+	escort1 = "escort_ridge", -- 403
+	escort2 = "granary", -- 404
+	escort3 = "forest", -- 405
+	escort4 = "escort_ridge", -- 406
+	escort5 = "tower", -- 407
+	museum = "museum", -- 408
+	tutorial = "archway_yard" -- 409
+} -- 409
+for key in pairs(ROOM_VARIANTS) do -- 412
+	local baseKey, titleZh, shortNameZh, introWhisper, numZh, actZh = table.unpack(ROOM_VARIANTS[key], 1, 6) -- 413
+	local base = ____exports.ROOM_THEMES[baseKey] -- 414
+	local backdropKey = VARIANT_BACKDROPS[key] or baseKey -- 415
+	local soldierPath = key == "gatepath" or key == "north_road" or __TS__StringStartsWith(key, "escort") -- 416
+	____exports.ROOM_THEMES[key] = __TS__ObjectAssign({}, base, { -- 417
+		key = key, -- 418
+		backdropKey = backdropKey, -- 418
+		titleZh = titleZh, -- 418
+		shortNameZh = shortNameZh, -- 418
+		introWhisper = introWhisper, -- 418
+		numeralZh = numZh or (soldierPath and ____exports.ROOM_THEMES.outside.numeralZh or base.numeralZh), -- 419
+		actCode = actZh or (soldierPath and ____exports.ROOM_THEMES.outside.actCode or base.actCode), -- 420
+		lineTag = soldierPath and "周戍" or base.lineTag, -- 421
+		volumeTagZh = soldierPath and "周戍线 · 护送" or base.volumeTagZh -- 422
+	}) -- 422
+end -- 422
+function ____exports.themeOf(key) -- 426
+	local t = ____exports.ROOM_THEMES[key] -- 427
+	return t ~= nil and t or ____exports.ROOM_THEMES.prologue -- 428
+end -- 426
+local UPPER_DIGITS = { -- 431
+	"零", -- 431
+	"壹", -- 431
+	"贰", -- 431
+	"叁", -- 431
+	"肆", -- 431
+	"伍", -- 431
+	"陆", -- 431
+	"柒", -- 431
+	"捌", -- 431
+	"玖" -- 431
+} -- 431
 --- 将 0..100 整数转为传统中文大写数字（零、壹..拾、拾壹..玖拾玖、壹佰）
-function ____exports.toChineseUpper(n) -- 432
-	local v = math.max( -- 433
-		0, -- 433
-		math.min( -- 433
-			100, -- 433
-			math.floor(n) -- 433
-		) -- 433
-	) -- 433
-	if v == 100 then -- 434
-		return "壹佰" -- 435
-	end -- 435
+function ____exports.toChineseUpper(n) -- 434
+	local v = math.max( -- 435
+		0, -- 435
+		math.min( -- 435
+			100, -- 435
+			math.floor(n) -- 435
+		) -- 435
+	) -- 435
+	if v == 100 then -- 435
+		return "壹佰" -- 437
+	end -- 437
 	if v < 10 then -- 437
-		return UPPER_DIGITS[v + 1] -- 438
-	end -- 438
-	local tens = math.floor(v / 10) -- 440
-	local ones = v % 10 -- 441
-	local prefix = tens == 1 and "拾" or UPPER_DIGITS[tens + 1] .. "拾" -- 442
-	return ones == 0 and prefix or prefix .. UPPER_DIGITS[ones + 1] -- 443
-end -- 432
+		return UPPER_DIGITS[v + 1] -- 440
+	end -- 440
+	local tens = math.floor(v / 10) -- 442
+	local ones = v % 10 -- 443
+	local prefix = tens == 1 and "拾" or UPPER_DIGITS[tens + 1] .. "拾" -- 444
+	return ones == 0 and prefix or prefix .. UPPER_DIGITS[ones + 1] -- 445
+end -- 434
 --- 顶点渐变四边形
-function ____exports.fillGradQuad(draw, x0, y0, c00, x1, y1, c10, x2, y2, c11, x3, y3, c01) -- 447
-	local p0 = Vec2(x0, y0) -- 454
-	local p1 = Vec2(x1, y1) -- 455
-	local p2 = Vec2(x2, y2) -- 456
-	local p3 = Vec2(x3, y3) -- 457
-	draw:drawVertices({ -- 458
-		{p0, c00}, -- 459
-		{p1, c10}, -- 459
-		{p2, c11}, -- 459
-		{p0, c00}, -- 460
-		{p2, c11}, -- 460
-		{p3, c01} -- 460
-	}) -- 460
-end -- 447
+function ____exports.fillGradQuad(draw, x0, y0, c00, x1, y1, c10, x2, y2, c11, x3, y3, c01) -- 449
+	local p0 = Vec2(x0, y0) -- 456
+	local p1 = Vec2(x1, y1) -- 457
+	local p2 = Vec2(x2, y2) -- 458
+	local p3 = Vec2(x3, y3) -- 459
+	draw:drawVertices({ -- 460
+		{p0, c00}, -- 461
+		{p1, c10}, -- 461
+		{p2, c11}, -- 461
+		{p0, c00}, -- 462
+		{p2, c11}, -- 462
+		{p3, c01} -- 462
+	}) -- 462
+end -- 449
 --- 竖直方向线性渐变矩形
-function ____exports.fillVGradRect(draw, x, y, w, h, bottomCol, topCol) -- 465
-	____exports.fillGradQuad( -- 470
-		draw, -- 471
-		x, -- 472
-		y, -- 472
-		bottomCol, -- 472
-		x + w, -- 473
-		y, -- 473
-		bottomCol, -- 473
-		x + w, -- 474
-		y + h, -- 474
-		topCol, -- 474
-		x, -- 475
-		y + h, -- 475
-		topCol -- 475
-	) -- 475
-end -- 465
+function ____exports.fillVGradRect(draw, x, y, w, h, bottomCol, topCol) -- 467
+	____exports.fillGradQuad( -- 472
+		draw, -- 473
+		x, -- 474
+		y, -- 474
+		bottomCol, -- 474
+		x + w, -- 475
+		y, -- 475
+		bottomCol, -- 475
+		x + w, -- 476
+		y + h, -- 476
+		topCol, -- 476
+		x, -- 477
+		y + h, -- 477
+		topCol -- 477
+	) -- 477
+end -- 467
 --- 水平方向线性渐变矩形
-function ____exports.fillHGradRect(draw, x, y, w, h, leftCol, rightCol) -- 480
-	____exports.fillGradQuad( -- 485
-		draw, -- 486
-		x, -- 487
-		y, -- 487
-		leftCol, -- 487
-		x + w, -- 488
-		y, -- 488
-		rightCol, -- 488
-		x + w, -- 489
-		y + h, -- 489
-		rightCol, -- 489
-		x, -- 490
-		y + h, -- 490
-		leftCol -- 490
-	) -- 490
-end -- 480
+function ____exports.fillHGradRect(draw, x, y, w, h, leftCol, rightCol) -- 482
+	____exports.fillGradQuad( -- 487
+		draw, -- 488
+		x, -- 489
+		y, -- 489
+		leftCol, -- 489
+		x + w, -- 490
+		y, -- 490
+		rightCol, -- 490
+		x + w, -- 491
+		y + h, -- 491
+		rightCol, -- 491
+		x, -- 492
+		y + h, -- 492
+		leftCol -- 492
+	) -- 492
+end -- 482
 --- 径向柔和光晕
-function ____exports.fillRadialGlow(draw, cx, cy, rx, ry, innerCol, outerCol, segments) -- 495
-	if segments == nil then -- 499
-		segments = 18 -- 499
-	end -- 499
+function ____exports.fillRadialGlow(draw, cx, cy, rx, ry, innerCol, outerCol, segments) -- 497
+	if segments == nil then -- 497
+		segments = 18 -- 501
+	end -- 501
 	if rx <= 0.5 or ry <= 0.5 then -- 501
-		return -- 502
-	end -- 502
-	local center = Vec2(cx, cy) -- 504
-	local verts = {} -- 505
-	local step = math.pi * 2 / segments -- 506
-	local i = 0 -- 507
-	do -- 507
-		i = 0 -- 508
-		while i < segments do -- 508
-			local a0 = i * step -- 509
-			local a1 = (i + 1) * step -- 510
-			verts[#verts + 1] = {center, innerCol} -- 511
-			verts[#verts + 1] = { -- 512
-				Vec2( -- 512
-					cx + math.cos(a0) * rx, -- 512
-					cy + math.sin(a0) * ry -- 512
-				), -- 512
-				outerCol -- 512
-			} -- 512
-			verts[#verts + 1] = { -- 513
-				Vec2( -- 513
-					cx + math.cos(a1) * rx, -- 513
-					cy + math.sin(a1) * ry -- 513
-				), -- 513
-				outerCol -- 513
-			} -- 513
-			i = i + 1 -- 508
-		end -- 508
-	end -- 508
-	draw:drawVertices(verts) -- 515
-end -- 495
+		return -- 504
+	end -- 504
+	local center = Vec2(cx, cy) -- 506
+	local verts = {} -- 507
+	local step = math.pi * 2 / segments -- 508
+	local i = 0 -- 509
+	do -- 509
+		i = 0 -- 510
+		while i < segments do -- 510
+			local a0 = i * step -- 511
+			local a1 = (i + 1) * step -- 512
+			verts[#verts + 1] = {center, innerCol} -- 513
+			verts[#verts + 1] = { -- 514
+				Vec2( -- 514
+					cx + math.cos(a0) * rx, -- 514
+					cy + math.sin(a0) * ry -- 514
+				), -- 514
+				outerCol -- 514
+			} -- 514
+			verts[#verts + 1] = { -- 515
+				Vec2( -- 515
+					cx + math.cos(a1) * rx, -- 515
+					cy + math.sin(a1) * ry -- 515
+				), -- 515
+				outerCol -- 515
+			} -- 515
+			i = i + 1 -- 510
+		end -- 510
+	end -- 510
+	draw:drawVertices(verts) -- 517
+end -- 497
 --- 烟黛渐变轻幕（《饿殍》柔边字幕幕 / 顶部轻带，四周自然消融无硬框）
-function ____exports.drawSilkVeil(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 521
-	if opacity == nil then -- 526
-		opacity = 0.84 -- 526
-	end -- 526
-	if layer == nil then -- 527
-		layer = -1 -- 527
-	end -- 527
+function ____exports.drawSilkVeil(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 523
+	if opacity == nil then -- 523
+		opacity = 0.84 -- 528
+	end -- 528
+	if layer == nil then -- 528
+		layer = -1 -- 529
+	end -- 529
 	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 529
-		return -- 530
-	end -- 530
+		return -- 532
+	end -- 532
 	if art:tryPlace( -- 532
-		"ink_veil_strip", -- 532
-		id, -- 532
-		cx, -- 532
-		cy, -- 532
-		w, -- 532
-		h, -- 532
-		{ -- 532
-			color = ____exports.toColor(tint, 255), -- 532
-			opacity = opacity, -- 532
-			layer = layer -- 532
-		} -- 532
-	) then -- 532
-		return -- 533
-	end -- 533
-	local x = cx - w * 0.5 -- 535
-	local y = cy - h * 0.5 -- 536
-	local fadeW = w * 0.22 -- 537
-	local midCol = ____exports.toColor( -- 538
-		tint, -- 538
-		math.floor(225 * opacity + 0.5) -- 538
-	) -- 538
-	local zeroCol = Color(tint.r, tint.g, tint.b, 0) -- 539
-	____exports.fillHGradRect( -- 540
-		fallbackDraw, -- 540
-		x, -- 540
-		y, -- 540
-		fadeW, -- 540
-		h, -- 540
-		zeroCol, -- 540
-		midCol -- 540
+		"ink_veil_strip", -- 534
+		id, -- 534
+		cx, -- 534
+		cy, -- 534
+		w, -- 534
+		h, -- 534
+		{ -- 534
+			color = ____exports.toColor(tint, 255), -- 534
+			opacity = opacity, -- 534
+			layer = layer -- 534
+		} -- 534
+	) then -- 534
+		return -- 535
+	end -- 535
+	local x = cx - w * 0.5 -- 537
+	local y = cy - h * 0.5 -- 538
+	local fadeW = w * 0.22 -- 539
+	local midCol = ____exports.toColor( -- 540
+		tint, -- 540
+		math.floor(225 * opacity + 0.5) -- 540
 	) -- 540
-	fallbackDraw:drawRect( -- 541
-		Rect( -- 541
-			x + fadeW, -- 541
-			y, -- 541
-			math.max(0, w - fadeW * 2), -- 541
-			h -- 541
-		), -- 541
-		midCol -- 541
-	) -- 541
+	local zeroCol = Color(tint.r, tint.g, tint.b, 0) -- 541
 	____exports.fillHGradRect( -- 542
 		fallbackDraw, -- 542
-		x + w - fadeW, -- 542
+		x, -- 542
 		y, -- 542
 		fadeW, -- 542
 		h, -- 542
-		midCol, -- 542
-		zeroCol -- 542
+		zeroCol, -- 542
+		midCol -- 542
 	) -- 542
-end -- 521
+	fallbackDraw:drawRect( -- 543
+		Rect( -- 543
+			x + fadeW, -- 543
+			y, -- 543
+			math.max(0, w - fadeW * 2), -- 543
+			h -- 543
+		), -- 543
+		midCol -- 543
+	) -- 543
+	____exports.fillHGradRect( -- 544
+		fallbackDraw, -- 544
+		x + w - fadeW, -- 544
+		y, -- 544
+		fadeW, -- 544
+		h, -- 544
+		midCol, -- 544
+		zeroCol -- 544
+	) -- 544
+end -- 523
 --- 水袖游丝飞白飘带（用于菜单选中态轻拂高光，柔美弧线非粗重墨块）
-function ____exports.drawSilkRibbon(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 548
-	if opacity == nil then -- 553
-		opacity = 0.65 -- 553
-	end -- 553
-	if layer == nil then -- 554
-		layer = 0 -- 554
-	end -- 554
+function ____exports.drawSilkRibbon(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 550
+	if opacity == nil then -- 550
+		opacity = 0.65 -- 555
+	end -- 555
+	if layer == nil then -- 555
+		layer = 0 -- 556
+	end -- 556
 	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 556
-		return -- 557
-	end -- 557
+		return -- 559
+	end -- 559
 	if art:tryPlace( -- 559
-		"ink_ribbon_sweep", -- 559
-		id, -- 559
-		cx, -- 559
-		cy, -- 559
-		w, -- 559
-		h, -- 559
-		{ -- 559
-			color = ____exports.toColor(tint, 255), -- 559
-			opacity = opacity, -- 559
-			layer = layer -- 559
-		} -- 559
-	) then -- 559
-		return -- 560
-	end -- 560
-	local x = cx - w * 0.5 -- 562
-	local y = cy - h * 0.5 -- 563
-	____exports.fillHGradRect( -- 564
-		fallbackDraw, -- 564
-		x, -- 564
-		y, -- 564
-		w * 0.65, -- 564
-		h, -- 564
-		____exports.toColor( -- 564
-			tint, -- 564
-			math.floor(160 * opacity + 0.5) -- 564
-		), -- 564
-		Color(tint.r, tint.g, tint.b, 0) -- 564
-	) -- 564
-end -- 548
+		"ink_ribbon_sweep", -- 561
+		id, -- 561
+		cx, -- 561
+		cy, -- 561
+		w, -- 561
+		h, -- 561
+		{ -- 561
+			color = ____exports.toColor(tint, 255), -- 561
+			opacity = opacity, -- 561
+			layer = layer -- 561
+		} -- 561
+	) then -- 561
+		return -- 562
+	end -- 562
+	local x = cx - w * 0.5 -- 564
+	local y = cy - h * 0.5 -- 565
+	____exports.fillHGradRect( -- 566
+		fallbackDraw, -- 566
+		x, -- 566
+		y, -- 566
+		w * 0.65, -- 566
+		h, -- 566
+		____exports.toColor( -- 566
+			tint, -- 566
+			math.floor(160 * opacity + 0.5) -- 566
+		), -- 566
+		Color(tint.r, tint.g, tint.b, 0) -- 566
+	) -- 566
+end -- 550
 --- 婉转烟岚流云曲线（赋予标题、驿道长卷、章名以轻盈流动感）
-function ____exports.drawMistCurve(art, id, cx, cy, w, h, tint, opacity, layer, facing) -- 570
-	if opacity == nil then -- 574
-		opacity = 0.36 -- 574
-	end -- 574
-	if layer == nil then -- 575
-		layer = -1 -- 575
-	end -- 575
-	if facing == nil then -- 576
-		facing = 1 -- 576
+function ____exports.drawMistCurve(art, id, cx, cy, w, h, tint, opacity, layer, facing) -- 572
+	if opacity == nil then -- 572
+		opacity = 0.36 -- 576
 	end -- 576
+	if layer == nil then -- 576
+		layer = -1 -- 577
+	end -- 577
+	if facing == nil then -- 577
+		facing = 1 -- 578
+	end -- 578
 	if w <= 4 or h <= 4 or opacity <= 0.01 then -- 578
-		return -- 579
-	end -- 579
-	art:tryPlace( -- 581
-		"ink_mist_curve", -- 581
-		id, -- 581
-		cx, -- 581
-		cy, -- 581
-		w, -- 581
-		h, -- 581
-		{ -- 581
-			color = ____exports.toColor(tint, 255), -- 581
-			opacity = opacity, -- 581
-			layer = layer, -- 581
-			facing = facing -- 581
-		} -- 581
-	) -- 581
-end -- 570
+		return -- 581
+	end -- 581
+	art:tryPlace( -- 583
+		"ink_mist_curve", -- 583
+		id, -- 583
+		cx, -- 583
+		cy, -- 583
+		w, -- 583
+		h, -- 583
+		{ -- 583
+			color = ____exports.toColor(tint, 255), -- 583
+			opacity = opacity, -- 583
+			layer = layer, -- 583
+			facing = facing -- 583
+		} -- 583
+	) -- 583
+end -- 572
 --- 霜月游丝细线（可选在中点缀一枚极精巧的宋明海棠菱花微结）
-function ____exports.drawHairline(overlayDraw, art, id, cx, cy, w, col, alpha, withKnot, layer) -- 587
-	if alpha == nil then -- 592
-		alpha = 0.72 -- 592
-	end -- 592
-	if withKnot == nil then -- 593
-		withKnot = false -- 593
-	end -- 593
-	if layer == nil then -- 594
-		layer = 2 -- 594
+function ____exports.drawHairline(overlayDraw, art, id, cx, cy, w, col, alpha, withKnot, layer) -- 589
+	if alpha == nil then -- 589
+		alpha = 0.72 -- 594
 	end -- 594
+	if withKnot == nil then -- 594
+		withKnot = false -- 595
+	end -- 595
+	if layer == nil then -- 595
+		layer = 2 -- 596
+	end -- 596
 	if w <= 4 or alpha <= 0.01 then -- 596
-		return -- 597
-	end -- 597
+		return -- 599
+	end -- 599
 	if not art:tryPlace( -- 599
-		"ink_hairline", -- 599
-		id, -- 599
-		cx, -- 599
-		cy, -- 599
-		w, -- 599
-		10, -- 599
-		{ -- 599
-			color = ____exports.toColor(col, 255), -- 599
-			opacity = alpha, -- 599
-			layer = layer -- 599
-		} -- 599
-	) then -- 599
-		local half = w * 0.5 -- 600
-		____exports.fillHGradRect( -- 601
-			overlayDraw, -- 601
-			cx - half, -- 601
-			cy - 0.5, -- 601
-			half, -- 601
-			1, -- 601
-			Color(col.r, col.g, col.b, 0), -- 601
-			____exports.toColor(col, 190 * alpha) -- 601
-		) -- 601
-		____exports.fillHGradRect( -- 602
-			overlayDraw, -- 602
-			cx, -- 602
-			cy - 0.5, -- 602
-			half, -- 602
-			1, -- 602
-			____exports.toColor(col, 190 * alpha), -- 602
-			Color(col.r, col.g, col.b, 0) -- 602
-		) -- 602
-	end -- 602
+		"ink_hairline", -- 601
+		id, -- 601
+		cx, -- 601
+		cy, -- 601
+		w, -- 601
+		10, -- 601
+		{ -- 601
+			color = ____exports.toColor(col, 255), -- 601
+			opacity = alpha, -- 601
+			layer = layer -- 601
+		} -- 601
+	) then -- 601
+		local half = w * 0.5 -- 602
+		____exports.fillHGradRect( -- 603
+			overlayDraw, -- 603
+			cx - half, -- 603
+			cy - 0.5, -- 603
+			half, -- 603
+			1, -- 603
+			Color(col.r, col.g, col.b, 0), -- 603
+			____exports.toColor(col, 190 * alpha) -- 603
+		) -- 603
+		____exports.fillHGradRect( -- 604
+			overlayDraw, -- 604
+			cx, -- 604
+			cy - 0.5, -- 604
+			half, -- 604
+			1, -- 604
+			____exports.toColor(col, 190 * alpha), -- 604
+			Color(col.r, col.g, col.b, 0) -- 604
+		) -- 604
+	end -- 604
 	if withKnot then -- 604
-		art:tryPlace( -- 605
-			"ink_knot_ornament", -- 605
-			id .. "_knot", -- 605
-			cx, -- 605
-			cy, -- 605
-			88, -- 605
-			24, -- 605
-			{ -- 605
-				color = ____exports.toColor(col, 255), -- 605
-				opacity = math.min(1, alpha * 1.15), -- 605
-				layer = layer + 1 -- 605
-			} -- 605
-		) -- 605
-	end -- 605
-end -- 587
+		art:tryPlace( -- 607
+			"ink_knot_ornament", -- 607
+			id .. "_knot", -- 607
+			cx, -- 607
+			cy, -- 607
+			88, -- 607
+			24, -- 607
+			{ -- 607
+				color = ____exports.toColor(col, 255), -- 607
+				opacity = math.min(1, alpha * 1.15), -- 607
+				layer = layer + 1 -- 607
+			} -- 607
+		) -- 607
+	end -- 607
+end -- 589
 --- 宋明纤细海棠折角（取代笨重双线铁框与像素铜角，带留白呼吸感）
-function ____exports.drawFiligreeCorners(overlayDraw, art, id, x, y, w, h, col, alpha, cornerSize, withHairBorder, layer) -- 612
-	if alpha == nil then -- 617
-		alpha = 0.78 -- 617
-	end -- 617
-	if cornerSize == nil then -- 618
-		cornerSize = 34 -- 618
-	end -- 618
-	if withHairBorder == nil then -- 619
-		withHairBorder = true -- 619
+function ____exports.drawFiligreeCorners(overlayDraw, art, id, x, y, w, h, col, alpha, cornerSize, withHairBorder, layer) -- 614
+	if alpha == nil then -- 614
+		alpha = 0.78 -- 619
 	end -- 619
-	if layer == nil then -- 620
-		layer = 2 -- 620
+	if cornerSize == nil then -- 619
+		cornerSize = 34 -- 620
 	end -- 620
+	if withHairBorder == nil then -- 620
+		withHairBorder = true -- 621
+	end -- 621
+	if layer == nil then -- 621
+		layer = 2 -- 622
+	end -- 622
 	if alpha <= 0.01 then -- 622
-		return -- 623
-	end -- 623
+		return -- 625
+	end -- 625
 	if withHairBorder then -- 625
-		overlayDraw:drawRect( -- 626
-			Rect(x, y, w, h), -- 626
-			Color(0, 0, 0, 0), -- 626
-			0.75, -- 626
-			____exports.toColor(col, 78 * alpha) -- 626
-		) -- 626
-	end -- 626
-	local half = cornerSize * 0.5 -- 628
-	local c = ____exports.toColor(col, 255) -- 629
-	local op = alpha -- 630
-	art:tryPlace( -- 631
-		"ink_corner_fine", -- 631
-		id .. "_tl", -- 631
-		x + half - 2, -- 631
-		y + h - half + 2, -- 631
-		cornerSize, -- 631
-		cornerSize, -- 631
-		{color = c, opacity = op, layer = layer} -- 631
-	) -- 631
-	art:tryPlace( -- 632
-		"ink_corner_fine", -- 632
-		id .. "_tr", -- 632
-		x + w - half + 2, -- 632
-		y + h - half + 2, -- 632
-		cornerSize, -- 632
-		cornerSize, -- 632
-		{facing = -1, color = c, opacity = op, layer = layer} -- 632
-	) -- 632
+		overlayDraw:drawRect( -- 628
+			Rect(x, y, w, h), -- 628
+			Color(0, 0, 0, 0), -- 628
+			0.75, -- 628
+			____exports.toColor(col, 78 * alpha) -- 628
+		) -- 628
+	end -- 628
+	local half = cornerSize * 0.5 -- 630
+	local c = ____exports.toColor(col, 255) -- 631
+	local op = alpha -- 632
 	art:tryPlace( -- 633
 		"ink_corner_fine", -- 633
-		id .. "_bl", -- 633
+		id .. "_tl", -- 633
 		x + half - 2, -- 633
-		y + half - 2, -- 633
+		y + h - half + 2, -- 633
 		cornerSize, -- 633
 		cornerSize, -- 633
-		{flipY = true, color = c, opacity = op, layer = layer} -- 633
+		{color = c, opacity = op, layer = layer} -- 633
 	) -- 633
 	art:tryPlace( -- 634
 		"ink_corner_fine", -- 634
-		id .. "_br", -- 634
+		id .. "_tr", -- 634
 		x + w - half + 2, -- 634
-		y + half - 2, -- 634
+		y + h - half + 2, -- 634
 		cornerSize, -- 634
 		cornerSize, -- 634
-		{ -- 634
-			facing = -1, -- 634
-			flipY = true, -- 634
-			color = c, -- 634
-			opacity = op, -- 634
-			layer = layer -- 634
-		} -- 634
+		{facing = -1, color = c, opacity = op, layer = layer} -- 634
 	) -- 634
-end -- 612
+	art:tryPlace( -- 635
+		"ink_corner_fine", -- 635
+		id .. "_bl", -- 635
+		x + half - 2, -- 635
+		y + half - 2, -- 635
+		cornerSize, -- 635
+		cornerSize, -- 635
+		{flipY = true, color = c, opacity = op, layer = layer} -- 635
+	) -- 635
+	art:tryPlace( -- 636
+		"ink_corner_fine", -- 636
+		id .. "_br", -- 636
+		x + w - half + 2, -- 636
+		y + half - 2, -- 636
+		cornerSize, -- 636
+		cornerSize, -- 636
+		{ -- 636
+			facing = -1, -- 636
+			flipY = true, -- 636
+			color = c, -- 636
+			opacity = op, -- 636
+			layer = layer -- 636
+		} -- 636
+	) -- 636
+end -- 614
 --- 文人孤印（全屏仅用于主标题落款与北塔登记簿落款，清瘦精致不泛滥）
-function ____exports.drawLoneSeal(overlayDraw, art, texts, id, cx, cy, w, h, topChar, botChar, stampCol, textCol, alpha, layer) -- 640
-	if alpha == nil then -- 648
-		alpha = 0.94 -- 648
-	end -- 648
-	if layer == nil then -- 649
-		layer = 4 -- 649
-	end -- 649
+function ____exports.drawLoneSeal(overlayDraw, art, texts, id, cx, cy, w, h, topChar, botChar, stampCol, textCol, alpha, layer) -- 642
+	if alpha == nil then -- 642
+		alpha = 0.94 -- 650
+	end -- 650
+	if layer == nil then -- 650
+		layer = 4 -- 651
+	end -- 651
 	if alpha <= 0.01 then -- 651
-		return -- 652
-	end -- 652
+		return -- 654
+	end -- 654
 	if not art:tryPlace( -- 654
-		"ink_seal_slender", -- 654
-		id, -- 654
-		cx, -- 654
-		cy, -- 654
-		w, -- 654
-		h, -- 654
-		{ -- 654
-			color = ____exports.toColor(stampCol, 255), -- 654
-			opacity = alpha, -- 654
-			layer = layer -- 654
-		} -- 654
-	) then -- 654
-		overlayDraw:drawRect( -- 655
-			Rect(cx - w * 0.42, cy - h * 0.44, w * 0.84, h * 0.88), -- 655
-			____exports.toColor(stampCol, 225 * alpha) -- 655
-		) -- 655
-	end -- 655
-	texts:put( -- 657
-		"seal", -- 657
-		topChar, -- 657
-		cx, -- 657
-		cy + h * 0.17, -- 657
-		____exports.toColor(textCol), -- 657
-		0.5, -- 657
-		0.5, -- 657
-		"Center", -- 657
-		0, -- 657
-		alpha, -- 657
-		0 -- 657
-	) -- 657
-	texts:put( -- 658
-		"seal", -- 658
-		botChar, -- 658
-		cx, -- 658
-		cy - h * 0.18, -- 658
-		____exports.toColor(textCol), -- 658
-		0.5, -- 658
-		0.5, -- 658
-		"Center", -- 658
-		0, -- 658
-		alpha, -- 658
-		0 -- 658
-	) -- 658
-end -- 640
+		"ink_seal_slender", -- 656
+		id, -- 656
+		cx, -- 656
+		cy, -- 656
+		w, -- 656
+		h, -- 656
+		{ -- 656
+			color = ____exports.toColor(stampCol, 255), -- 656
+			opacity = alpha, -- 656
+			layer = layer -- 656
+		} -- 656
+	) then -- 656
+		overlayDraw:drawRect( -- 657
+			Rect(cx - w * 0.42, cy - h * 0.44, w * 0.84, h * 0.88), -- 657
+			____exports.toColor(stampCol, 225 * alpha) -- 657
+		) -- 657
+	end -- 657
+	texts:put( -- 659
+		"seal", -- 659
+		topChar, -- 659
+		cx, -- 659
+		cy + h * 0.17, -- 659
+		____exports.toColor(textCol), -- 659
+		0.5, -- 659
+		0.5, -- 659
+		"Center", -- 659
+		0, -- 659
+		alpha, -- 659
+		0 -- 659
+	) -- 659
+	texts:put( -- 660
+		"seal", -- 660
+		botChar, -- 660
+		cx, -- 660
+		cy - h * 0.18, -- 660
+		____exports.toColor(textCol), -- 660
+		0.5, -- 660
+		0.5, -- 660
+		"Center", -- 660
+		0, -- 660
+		alpha, -- 660
+		0 -- 660
+	) -- 660
+end -- 642
 --- 纤巧菱花花蕊点（替换笨重圆点与方印焦点）
-function ____exports.drawBlossomDot(overlayDraw, art, id, cx, cy, size, col, alpha, layer) -- 662
-	if alpha == nil then -- 667
-		alpha = 0.92 -- 667
-	end -- 667
-	if layer == nil then -- 668
-		layer = 4 -- 668
-	end -- 668
+function ____exports.drawBlossomDot(overlayDraw, art, id, cx, cy, size, col, alpha, layer) -- 664
+	if alpha == nil then -- 664
+		alpha = 0.92 -- 669
+	end -- 669
+	if layer == nil then -- 669
+		layer = 4 -- 670
+	end -- 670
 	if alpha <= 0.01 then -- 670
-		return -- 671
-	end -- 671
+		return -- 673
+	end -- 673
 	if not art:tryPlace( -- 673
-		"ink_blossom_dot", -- 673
-		id, -- 673
-		cx, -- 673
-		cy, -- 673
-		size, -- 673
-		size, -- 673
-		{ -- 673
-			color = ____exports.toColor(col, 255), -- 673
-			opacity = alpha, -- 673
-			layer = layer -- 673
-		} -- 673
-	) then -- 673
-		____exports.drawDiamond( -- 674
-			overlayDraw, -- 674
-			cx, -- 674
-			cy, -- 674
-			size * 0.35, -- 674
-			size * 0.35, -- 674
-			____exports.toColor(col, 230 * alpha) -- 674
-		) -- 674
-	end -- 674
-end -- 662
+		"ink_blossom_dot", -- 675
+		id, -- 675
+		cx, -- 675
+		cy, -- 675
+		size, -- 675
+		size, -- 675
+		{ -- 675
+			color = ____exports.toColor(col, 255), -- 675
+			opacity = alpha, -- 675
+			layer = layer -- 675
+		} -- 675
+	) then -- 675
+		____exports.drawDiamond( -- 676
+			overlayDraw, -- 676
+			cx, -- 676
+			cy, -- 676
+			size * 0.35, -- 676
+			size * 0.35, -- 676
+			____exports.toColor(col, 230 * alpha) -- 676
+		) -- 676
+	end -- 676
+end -- 664
 --- 清雅霜银发丝微框键位（去土黄、去厚底）
-function ____exports.drawSilkKeycap(overlayDraw, texts, x, y, w, h, keyText, accent, alpha, urgent) -- 679
-	if alpha == nil then -- 685
-		alpha = 1 -- 685
-	end -- 685
-	if urgent == nil then -- 686
-		urgent = false -- 686
-	end -- 686
-	local bg = urgent and ____exports.toColor(____exports.PALETTE.rougeSoft, 200 * alpha) or Color( -- 688
-		14, -- 688
-		17, -- 688
-		25, -- 688
-		math.floor(186 * alpha + 0.5) -- 688
-	) -- 688
-	local bd = ____exports.toColor(urgent and ____exports.PALETTE.crimsonCore or accent, (urgent and 225 or 165) * alpha) -- 689
-	overlayDraw:drawRect( -- 690
-		Rect(x, y, w, h), -- 690
-		bg, -- 690
-		0.85, -- 690
-		bd -- 690
+function ____exports.drawSilkKeycap(overlayDraw, texts, x, y, w, h, keyText, accent, alpha, urgent) -- 681
+	if alpha == nil then -- 681
+		alpha = 1 -- 687
+	end -- 687
+	if urgent == nil then -- 687
+		urgent = false -- 688
+	end -- 688
+	local bg = urgent and ____exports.toColor(____exports.PALETTE.rougeSoft, 200 * alpha) or Color( -- 690
+		14, -- 690
+		17, -- 690
+		25, -- 690
+		math.floor(186 * alpha + 0.5) -- 690
 	) -- 690
-	local tc = urgent and ____exports.toColor(____exports.PALETTE.sealText) or ____exports.toColor(____exports.PALETTE.textBright) -- 691
-	texts:put( -- 692
-		"xs", -- 692
-		keyText, -- 692
-		x + w * 0.5, -- 692
-		y + h * 0.5, -- 692
-		tc, -- 692
-		0.5, -- 692
-		0.5, -- 692
-		"Center", -- 692
-		0.5, -- 692
-		alpha, -- 692
-		urgent and 0 or 0.08 -- 692
+	local bd = ____exports.toColor(urgent and ____exports.PALETTE.crimsonCore or accent, (urgent and 225 or 165) * alpha) -- 691
+	overlayDraw:drawRect( -- 692
+		Rect(x, y, w, h), -- 692
+		bg, -- 692
+		0.85, -- 692
+		bd -- 692
 	) -- 692
-end -- 679
+	local tc = urgent and ____exports.toColor(____exports.PALETTE.sealText) or ____exports.toColor(____exports.PALETTE.textBright) -- 693
+	texts:put( -- 694
+		"xs", -- 694
+		keyText, -- 694
+		x + w * 0.5, -- 694
+		y + h * 0.5, -- 694
+		tc, -- 694
+		0.5, -- 694
+		0.5, -- 694
+		"Center", -- 694
+		0.5, -- 694
+		alpha, -- 694
+		urgent and 0 or 0.08 -- 694
+	) -- 694
+end -- 681
 --- 以下四项仅为 stage/props/actors 既有调用保留兼容，新 UI 一律使用上述清雅水墨原语
-function ____exports.fillSkewRect(draw, x, y, w, h, skew, fill, borderW, borderCol) -- 696
-	if borderW == nil then -- 699
-		borderW = 0 -- 699
-	end -- 699
+function ____exports.fillSkewRect(draw, x, y, w, h, skew, fill, borderW, borderCol) -- 698
+	if borderW == nil then -- 698
+		borderW = 0 -- 701
+	end -- 701
 	if w <= 0 or h <= 0 then -- 701
-		return -- 702
-	end -- 702
-	local pts = { -- 704
-		Vec2(x, y), -- 705
-		Vec2(x + w, y), -- 706
-		Vec2(x + w + skew, y + h), -- 707
-		Vec2(x + skew, y + h) -- 708
-	} -- 708
+		return -- 704
+	end -- 704
+	local pts = { -- 706
+		Vec2(x, y), -- 707
+		Vec2(x + w, y), -- 708
+		Vec2(x + w + skew, y + h), -- 709
+		Vec2(x + skew, y + h) -- 710
+	} -- 710
 	if borderW > 0 and borderCol ~= nil then -- 710
-		draw:drawPolygon(pts, fill, borderW, borderCol) -- 711
-	else -- 711
-		draw:drawPolygon(pts, fill) -- 713
-	end -- 713
-end -- 696
-function ____exports.fillChamferBox(draw, x, y, w, h, cut, fill, borderW, borderCol) -- 717
-	if borderW == nil then -- 720
-		borderW = 0 -- 720
-	end -- 720
-	local c = math.min(cut, w * 0.3, h * 0.3) -- 722
-	local pts = { -- 723
-		Vec2(x, y), -- 724
-		Vec2(x + w - c, y), -- 725
-		Vec2(x + w, y + c), -- 726
-		Vec2(x + w, y + h), -- 727
-		Vec2(x + c, y + h), -- 728
-		Vec2(x, y + h - c) -- 729
-	} -- 729
+		draw:drawPolygon(pts, fill, borderW, borderCol) -- 713
+	else -- 713
+		draw:drawPolygon(pts, fill) -- 715
+	end -- 715
+end -- 698
+function ____exports.fillChamferBox(draw, x, y, w, h, cut, fill, borderW, borderCol) -- 719
+	if borderW == nil then -- 719
+		borderW = 0 -- 722
+	end -- 722
+	local c = math.min(cut, w * 0.3, h * 0.3) -- 724
+	local pts = { -- 725
+		Vec2(x, y), -- 726
+		Vec2(x + w - c, y), -- 727
+		Vec2(x + w, y + c), -- 728
+		Vec2(x + w, y + h), -- 729
+		Vec2(x + c, y + h), -- 730
+		Vec2(x, y + h - c) -- 731
+	} -- 731
 	if borderW > 0 and borderCol ~= nil then -- 731
-		draw:drawPolygon(pts, fill, borderW, borderCol) -- 732
-	else -- 732
-		draw:drawPolygon(pts, fill) -- 734
-	end -- 734
-end -- 717
-function ____exports.visualTextWidth(text, fontSize) -- 756
-	local units = 0 -- 757
-	local i = 0 -- 758
-	do -- 758
-		i = 0 -- 759
-		while i < #text do -- 759
-			local b = __TS__StringCharCodeAt(text, i) -- 760
-			if b < 128 then -- 761
-				units = units + 0.56 -- 762
-			elseif b >= 192 then -- 763
-				units = units + 1.02 -- 764
-			end -- 764
-			i = i + 1 -- 759
-		end -- 759
-	end -- 759
-	return units * fontSize -- 767
-end -- 756
-function ____exports.drawHazardStripes(draw, x, y, w, h, pitch, col) -- 770
-	local sw = pitch * 0.45 -- 775
-	local cur = x - h -- 776
-	while cur < x + w do -- 777
-		local x0 = math.max(x, cur) -- 778
-		local x1 = math.min(x + w, cur + sw) -- 779
-		local tx0 = math.max(x, cur + h) -- 780
-		local tx1 = math.min(x + w, cur + h + sw) -- 781
-		if x1 > x0 and tx1 > tx0 then -- 782
-			draw:drawPolygon( -- 783
-				{ -- 783
-					Vec2(x0, y), -- 784
-					Vec2(x1, y), -- 785
-					Vec2(tx1, y + h), -- 786
-					Vec2(tx0, y + h) -- 787
-				}, -- 787
-				col -- 788
-			) -- 788
-		end -- 788
-		cur = cur + pitch -- 790
-	end -- 790
-end -- 770
-return ____exports -- 770
+		draw:drawPolygon(pts, fill, borderW, borderCol) -- 734
+	else -- 734
+		draw:drawPolygon(pts, fill) -- 736
+	end -- 736
+end -- 719
+function ____exports.visualTextWidth(text, fontSize) -- 758
+	local units = 0 -- 759
+	local i = 0 -- 760
+	do -- 760
+		i = 0 -- 761
+		while i < #text do -- 761
+			local b = __TS__StringCharCodeAt(text, i) -- 762
+			if b < 128 then -- 762
+				units = units + 0.56 -- 764
+			elseif b >= 192 then -- 764
+				units = units + 1.02 -- 766
+			end -- 766
+			i = i + 1 -- 761
+		end -- 761
+	end -- 761
+	return units * fontSize -- 769
+end -- 758
+function ____exports.drawHazardStripes(draw, x, y, w, h, pitch, col) -- 772
+	local sw = pitch * 0.45 -- 777
+	local cur = x - h -- 778
+	while cur < x + w do -- 778
+		local x0 = math.max(x, cur) -- 780
+		local x1 = math.min(x + w, cur + sw) -- 781
+		local tx0 = math.max(x, cur + h) -- 782
+		local tx1 = math.min(x + w, cur + h + sw) -- 783
+		if x1 > x0 and tx1 > tx0 then -- 783
+			draw:drawPolygon( -- 785
+				{ -- 785
+					Vec2(x0, y), -- 786
+					Vec2(x1, y), -- 787
+					Vec2(tx1, y + h), -- 788
+					Vec2(tx0, y + h) -- 789
+				}, -- 789
+				col -- 790
+			) -- 790
+		end -- 790
+		cur = cur + pitch -- 792
+	end -- 792
+end -- 772
+return ____exports -- 772

@@ -21,6 +21,14 @@ export interface DepthRange {
     max: number;
 }
 
+/** 分段纵深包络（供无缝大世界按世界 X 平滑收放可走纵深，杜绝跨段穿墙或踩空）。 */
+export interface DepthZoneSpec {
+    x0: number;
+    x1: number;
+    min: number;
+    max: number;
+}
+
 /** 新版关卡的可破坏与可交互件种类。 */
 export type PropKind =
     | "thin_wood" | "basket_wall" | "curtain" | "window_board" | "latch" | "grain_sack" | "well";
@@ -197,6 +205,11 @@ export interface ScavSpec {
     stallTicks: number;
     /** 听觉半径。 */
     range: number;
+    /** 精确初始岗哨 X（越界脱离后走回该位置，缺省取 x0）。 */
+    homeX?: number;
+    /** 无缝大地图中的领地硬边界（越界后停步张望并走回初始位置）。 */
+    territoryMinX?: number;
+    territoryMaxX?: number;
 }
 
 /** 城门守点：绞盘、门洞等待点、门边送别位与离场线。 */
@@ -230,7 +243,7 @@ export interface StorySpec {
     /** 城门外的兄妹同行段：背起点与交接。 */
     gatepath?: GatePathSpec;
     /** 森林里的狗：巡逻段、速度与听觉半径。 */
-    dog?: { x0: number; x1: number; speed: number; range: number };
+    dog?: { x0: number; x1: number; speed: number; range: number; homeX?: number; territoryMinX?: number; territoryMaxX?: number };
     /** 塔门：门前交互点与敲两下用的拍数。 */
     tower?: { doorX: number; knockTicks: number };
     /** 博物馆：玻璃柜、走廊、末厅与出口的位置。 */
@@ -251,10 +264,14 @@ export interface RoomSpec {
     maxX: number;
     height: number;
     depth?: DepthRange;
+    /** 可选：无缝大世界按 X 区间变化的平滑纵深包络。 */
+    depthZones?: readonly DepthZoneSpec[];
     floors: FloorSpec[];
     solids: SolidSpec[];
     zones: ZoneSpec[];
     arch: ArchSpec;
+    /** 可选：额外低矮拱顶/桌板（无缝合体大世界同时存在城外低拱、空村木桌等多处矮顶）。 */
+    arches?: ArchSpec[];
     stairs: StairSpec[];
     cart: CartSpec;
     spawns: SpawnSpec[];
@@ -266,6 +283,10 @@ export interface RoomSpec {
     bottle?: { x: number; y: number };
     /** 村口：砖地落点。 */
     brickX?: number;
+    /** 可选：砖地有效水平区间（防止无缝大世界中把森林/北塔误判为砖地）。 */
+    brickRange?: { x0: number; x1: number };
+    /** 可选：投瓶落点允许的水平钳位区间（防止把瓶子扔进其他区域）。 */
+    bottleBounds?: { minX: number; maxX: number };
     /** 村口：铁盆落点。 */
     basinX?: number;
     /** 村口：软土落点。 */
@@ -339,9 +360,112 @@ export const VILLAGE_TABLE_DEPTH: DepthRange = { min: -42, max: 42 };
 export const FOREST_DEPTH: DepthRange = { min: -140, max: 100 };
 export const TOWER_DEPTH: DepthRange = { min: -108, max: 110 };
 
-export function isChild3DRoom(key: string): boolean {
-    return key === "outside" || key === "village" || key === "forest" || key === "tower";
+export function isXiaomanJourney(key: string): boolean {
+    return key === "xiaoman_journey";
 }
+
+export function isChild3DRoom(key: string): boolean {
+    return key === "xiaoman_journey" || key === "outside" || key === "village" || key === "forest" || key === "tower";
+}
+
+/** 查询房间在指定世界 X 处的合法纵深边界（无缝大地图段间 70 单位平滑过渡，避免瞬弹或穿墙）。 */
+export function depthBoundsForRoomAt(room: RoomSpec, x: number): DepthRange | undefined {
+    const zones = room.depthZones;
+    if (zones === undefined || zones.length === 0) {
+        return room.depth;
+    }
+    const blend = 70;
+    let i = 0;
+    for (i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (x < z.x0) {
+            return { min: z.min, max: z.max };
+        }
+        if (x <= z.x1) {
+            if (i + 1 < zones.length && x > z.x1 - blend) {
+                const next = zones[i + 1];
+                const t = Math.max(0, Math.min(1, (x - (z.x1 - blend)) / blend));
+                return {
+                    min: z.min + (next.min - z.min) * t,
+                    max: z.max + (next.max - z.max) * t,
+                };
+            }
+            return { min: z.min, max: z.max };
+        }
+    }
+    const last = zones[zones.length - 1];
+    return { min: last.min, max: last.max };
+}
+
+/**
+ * 小满单人线无缝合体 3D 大世界（xiaoman_journey，0..5680 = 56.80m）单一坐标真源。
+ * 全程零切房、零传送：北城门外风台 → 城外栈台低拱与双阶 → 荒道残门 → 废弃空村 →
+ * 右院墙底砖拱暗渠涵洞 → 北塔密林与溪湾 → 上山青石道 → 北塔门廊、值夜室与西窗。
+ */
+export const XIAOMAN_WORLD = {
+    key: "xiaoman_journey",
+    minX: 0,
+    maxX: 5680,
+    gateOffset: -820,
+    outsideOffset: 420,
+    villageOffset: 2000,
+    forestOffset: 3080,
+    towerOffset: 4960,
+    gateEndX: 460,
+    outsideStartX: 460,
+    outsideEndX: 1660,
+    villageStartX: 2020,
+    villageEndX: 2720,
+    culvertX0: 2720,
+    culvertX1: 2900,
+    culvertDepth: { min: -36, max: 90 } as DepthRange,
+    culvertClearance: 44,
+    forestStartX: 3160,
+    forestEndX: 4640,
+    towerStartX: 5200,
+    towerApproachX: 5100,
+    gateDoorX: 40,
+    gateClothX: 220,
+    outsideArchX0: 700,
+    outsideArchX1: 780,
+    outsideCheckpointX: 800,
+    outsideLanternX: 1540,
+    villageTableX0: 2304,
+    villageTableX1: 2416,
+    villagePassLineX: 2440,
+    villageBasinX: 2548,
+    villageBrickX0: 2608,
+    villageBrickX1: 2720,
+    villageSoftX: 2272,
+    scavHomeX: 2488,
+    scavTerritoryMinX: 2040,
+    scavTerritoryMaxX: 2700,
+    forestBurrowX0: 3380,
+    forestBurrowX1: 3460,
+    forestDitchX0: 3780,
+    forestDitchX1: 3870,
+    dogHomeX: 3700,
+    dogTerritoryMinX: 3080,
+    dogTerritoryMaxX: 4400,
+    forestCreekX0: 4230,
+    forestCreekX1: 4340,
+    forestLanternX: 4304,
+    forestBoughLX: 4354,
+    forestBoughRX: 4646,
+    towerDoorX: 5405,
+    towerThresholdX: 5480,
+    towerDeskX0: 5520,
+    towerDeskX1: 5610,
+    towerWindowX: 5640,
+    cpGate: 70,
+    cpOutsideArch: 800,
+    cpVillage: 2080,
+    cpForest: 3060,
+    cpCreekBank: 4680,
+    cpTowerPorch: 5320,
+} as const;
+
+export const XIAOMAN_WORLD_TWIG_XS: readonly number[] = [3315, 3535, 3945, 4195];
 
 // 小满线交互模型的默认纵深坐标，单位与角色位置相同。
 export const SCAVENGER_DEPTH = -2;
@@ -504,7 +628,15 @@ function shiftStory(story: StorySpec | undefined, ox: number): StorySpec | undef
         };
     }
     if (story.dog !== undefined) {
-        out.dog = { x0: story.dog.x0 + ox, x1: story.dog.x1 + ox, speed: story.dog.speed, range: story.dog.range };
+        out.dog = {
+            x0: story.dog.x0 + ox,
+            x1: story.dog.x1 + ox,
+            speed: story.dog.speed,
+            range: story.dog.range,
+            homeX: story.dog.homeX === undefined ? undefined : story.dog.homeX + ox,
+            territoryMinX: story.dog.territoryMinX === undefined ? undefined : story.dog.territoryMinX + ox,
+            territoryMaxX: story.dog.territoryMaxX === undefined ? undefined : story.dog.territoryMaxX + ox,
+        };
     }
     if (story.museum !== undefined) {
         out.museum = {
@@ -1613,6 +1745,171 @@ export const NORTH_ROAD_ROOM: RoomSpec = {
     story: { gatepath: { carryX: 760, exitX: 5440, next: "tower" } },
 };
 
+export const XIAOMAN_WORLD_BUSH_ZONES: readonly ForestBushZone[] = FOREST_BUSH_ZONES.map((z) => ({
+    x0: z.x0 + XIAOMAN_WORLD.forestOffset,
+    x1: z.x1 + XIAOMAN_WORLD.forestOffset,
+    depth: z.depth,
+    label: z.label,
+}));
+
+/**
+ * 第二幕女主独行线无缝合体 3D 大世界（xiaoman_journey，0..5680 = 56.80m）：
+ * - Zone 0 (0..460)：北城门外悬挑木栈道、红布木桩与跨河青石桥（y=0 平接城外，零瞬移）；
+ * - Zone 1 (460..1660)：城外栈台拉红布车抬栓、下阶蹲过低拱、墙根上下石阶与远望塔灯；
+ * - Bridge 1->2 (1660..2020)：城郊荒道与倾塌粉墙残门；
+ * - Zone 2 (2020..2720)：废弃空村瓶架、软土、木桌、铁盆、硬砖与领地巡逻拾荒者；
+ * - Bridge 2->3 (2720..3160)：右院墙底 1.80m 砖拱排水暗渠涵洞（净高 44 物理挡住拾荒者）与林缘出水沟；
+ * - Zone 3 (3160..4640)：北塔密林树根窄洞、三处高草丛、旧渠、领地猎犬与溪湾拨枝松窗；
+ * - Bridge 3->4 (4640..5200)：青石上山道、路旁石灯与塔院前坪；
+ * - Zone 4 (5200..5680)：北塔门廊叩门、守卒迎门、值夜室宣纸写录与西窗留灯终镜。
+ */
+export const XIAOMAN_JOURNEY_ROOM: RoomSpec = {
+    key: XIAOMAN_WORLD.key,
+    originX: 0,
+    name: "第二幕 · 独赴北塔",
+    caption: "从北城门外独行穿过城外栈台、荒村暗渠与夜松密林，直抵北塔留一盏向西的灯（真 3D 一镜到底）",
+    minX: XIAOMAN_WORLD.minX,
+    maxX: XIAOMAN_WORLD.maxX,
+    height: 240,
+    depth: OUTSIDE_DEPTH,
+    depthZones: [
+        { x0: 0,    x1: 410,  min: -66,  max: 44  },
+        { x0: 410,  x1: 1660, min: -140, max: 115 },
+        { x0: 1660, x1: 2880, min: -130, max: 95  },
+        { x0: 2880, x1: 4640, min: -140, max: 100 },
+        { x0: 4640, x1: 5680, min: -108, max: 110 },
+    ],
+    floors: [
+        { y: 0,  x0: 0,    x1: 5680 },
+        { y: 96, x0: 548,  x1: 932,  depth: { min: -60,  max: 115 } },
+        { y: 64, x0: 1240, x1: 1360, depth: { min: -130, max: 115 } },
+    ],
+    solids: [
+        // ── Zone 0: 闭合北城门左封墙 ──
+        { x: 0, w: 46, h: 220, y: 0, depth: OUTSIDE_DEPTH, label: "闭合北城门" },
+
+        // ── Zone 1: 城外栈台与低拱（+420）──
+        { x: 932, w: 88, h: 134, y: 96, depth: OUTSIDE_DEPTH, label: "台面右端城墙 · 下层可通" },
+        { x: 548, w: 384, h: 56, y: 96, depth: { min: -66, max: -58 }, label: "台面护栏" },
+        { x: 696, w: 88, h: 84, y: 0, depth: { min: -140, max: -58 }, label: "水门水道槽 · 不可涉水" },
+        { x: 700, w: 12, h: 84, y: 0, depth: { min: 55, max: 115 }, label: "低拱左后柱" },
+        { x: 768, w: 12, h: 84, y: 0, depth: { min: 55, max: 115 }, label: "低拱右后柱" },
+
+        // ── Zone 2: 废弃空村（+2000）──
+        { x: 2096, w: 32, h: 52, y: 0, depth: { min: -44, max: 44 }, label: "瓶架", art: "cover_wood" },
+
+        // ── Bridge 2->3: 右院墙底砖拱排水暗渠涵洞（2720..2900，净高 44，仅蹲姿通过、物理挡死拾荒者）──
+        { x: 2720, w: 180, h: 90,  y: 0,  depth: { min: -140, max: -36 }, label: "暗渠前排水沟 · 不可涉水" },
+        { x: 2720, w: 180, h: 220, y: 0,  depth: { min: 90,   max: 115 }, label: "暗渠后石壁" },
+        { x: 2720, w: 180, h: 176, y: 44, depth: { min: -36,  max: 90  }, id: "village_culvert", label: "右院墙暗渠涵洞 · 净高 44" },
+
+        // ── Zone 3: 北塔密林（+3080）──
+        { x: 3380, w: 80, h: 10, y: 44, depth: { min: -30, max: 72 }, label: "树根窄洞顶" },
+        { x: 3366, w: 32, h: 44, y: 0,  depth: { min: 52, max: 84 }, label: "树根窄洞左柱" },
+        { x: 3442, w: 32, h: 44, y: 0,  depth: { min: 52, max: 84 }, label: "树根窄洞右柱" },
+        { x: 4295, w: 18, h: 48, y: 0,  depth: { min: 58, max: 92 }, label: "溪湾石灯座" },
+
+        // ── Zone 4: 北塔门廊与值夜室（+4960，左塔墙仅占后景 d=22..110，前坪畅通入廊）──
+        { x: 5140, w: 220, h: 200, y: 0,   depth: { min: 22, max: 110 }, label: "塔身左后墙 5140–5360" },
+        { x: 5400, w: 30,  h: 120, y: 0,   depth: TOWER_DEPTH, id: "tower_door", label: "塔门 5400–5430 · E 叩两下" },
+        { x: 5400, w: 6,   h: 120, y: 0,   depth: { min: 55, max: 95 }, label: "门框左柱" },
+        { x: 5424, w: 6,   h: 120, y: 0,   depth: { min: 55, max: 95 }, label: "门框右柱" },
+        { x: 5660, w: 20,  h: 220, y: 0,   depth: TOWER_DEPTH, label: "塔身右墙 5660–5680" },
+        { x: 5360, w: 90,  h: 30,  y: 110, depth: TOWER_DEPTH, label: "门楣 5360–5450" },
+        { x: 5520, w: 90,  h: 32,  y: 0,   depth: { min: -42, max: 42 }, id: "tower_desk", art: "cover_wood", label: "值夜桌 5520–5610 · 长按 E 交物" },
+        { x: 5620, w: 40,  h: 8,   y: 120, decorative: true, label: "西窗 5620–5660" },
+    ],
+    zones: [
+        { x0: 2256, x1: 2288, y: 0, h: 6,   tint: 2, label: "软土 2272" },
+        { x0: 2440, x1: 2448, y: 0, h: 120, tint: 4, label: "通行线 2440" },
+        { x0: 2532, x1: 2564, y: 0, h: 6,   tint: 4, label: "铁盆 2548" },
+        { x0: 2592, x1: 2624, y: 0, h: 6,   tint: 3, label: "砖地 2608" },
+        { x0: 2720, x1: 2900, y: 0, h: 6,   tint: 1, label: "砖拱暗渠 2720–2900 · 蹲下钻" },
+        { x0: 3380, x1: 3460, y: 0, h: 6,   tint: 2, label: "树根窄洞 3380–3460 · 蹲行" },
+        { x0: 3780, x1: 3870, y: 0, h: 6,   tint: 3, label: "旧渠 3780–3870 · 可跑" },
+        { x0: 4260, x1: 4340, y: 0, h: 6,   tint: 1, label: "溪湾 4260–4340 · 水里灯" },
+        { x0: 5360, x1: 5450, y: 0, h: 8,   tint: 4, label: "门廊 5360–5450" },
+        { x0: 5450, x1: 5660, y: 0, h: 8,   tint: 3, label: "值夜室 5450–5660" },
+    ],
+    arch: { x0: 700, x1: 780, y: 0, h: 44, thickness: 12, depth: { min: -58, max: 115 }, label: "拱 700–780 · 净高 44" },
+    arches: [
+        { x0: 2304, x1: 2416, y: 0, h: 44, thickness: 6, depth: VILLAGE_TABLE_DEPTH, label: "桌下 2304–2416 · 净高 44" },
+    ],
+    stairs: [
+        { x0: 476,  x1: 548,  y0: 0,  y1: 96, steps: 5, depth: { min: -75, max: 75 }, label: "石阶 0–96" },
+        { x0: 1120, x1: 1240, y0: 0,  y1: 64, steps: 3, depth: { min: -75, max: 75 }, label: "墙根上石阶 0–64" },
+        { x0: 1360, x1: 1450, y0: 64, y1: 0,  steps: 3, depth: { min: -75, max: 75 }, label: "墙根下石阶 64–0" },
+        { x0: 3600, x1: 3720, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: { min: -90, max: 90 }, label: "矮台一 3600–3720" },
+        { x0: 4060, x1: 4180, y0: 22, y1: 22, steps: 1, crouchStep: true, depth: { min: -90, max: 90 }, label: "矮台二 4060–4180" },
+    ],
+    cart: {
+        startX: 724,
+        endX: 852,
+        baseY: 96,
+        bodyW: 48,
+        bodyH: 26,
+        wheelR: 12,
+        handleOffset: 40,
+        clothSide: -1,
+    },
+    spawns: [{ x: 70, y: 0, h: 56, label: "小满 70 · 北城门外风台" }],
+    marks: [
+        { x: 852,  y: 96, kind: 1, label: "空窝 852" },
+        { x: 800,  y: 0,  kind: 0, label: "洞后检查点 800" },
+        { x: 1540, y: 0,  kind: 6, label: "城外塔灯 1540" },
+        { x: 2080, y: 0,  kind: 0, label: "空村入口安全点 2080" },
+        { x: 2548, y: 0,  kind: 5, label: "铁盆落点 2548" },
+        { x: 2608, y: 0,  kind: 5, label: "砖地落点 2608" },
+        { x: 2810, y: 0,  kind: 1, label: "右墙暗渠 2810" },
+        { x: 3060, y: 0,  kind: 0, label: "密林入口安全点 3060" },
+        { x: 4300, y: 0,  kind: 6, label: "溪湾水灯 4300" },
+        { x: 4680, y: 0,  kind: 0, label: "溪岸安全点 4680" },
+        { x: 5405, y: 0,  kind: 1, label: "北塔门前 5405" },
+        { x: 5565, y: 0,  kind: 3, label: "值夜桌 5565" },
+    ],
+    dims: [
+        { x0: 0,    x1: 460,  text: "北城门外风台" },
+        { x0: 460,  x1: 1660, text: "城外栈台与墙根" },
+        { x0: 2020, x1: 2720, text: "废弃空村" },
+        { x0: 2720, x1: 2900, text: "砖拱暗渠" },
+        { x0: 3160, x1: 4640, text: "北塔密林" },
+        { x0: 5200, x1: 5680, text: "北塔值夜室" },
+    ],
+    scavenger: {
+        x0: 2464,
+        x1: 2512,
+        y: 0,
+        h: 82,
+        patrolSpeed: 40,
+        approachSpeed: 64,
+        hearTicks: 18,
+        stallTicks: 120,
+        range: 480,
+        homeX: XIAOMAN_WORLD.scavHomeX,
+        territoryMinX: XIAOMAN_WORLD.scavTerritoryMinX,
+        territoryMaxX: XIAOMAN_WORLD.scavTerritoryMaxX,
+    },
+    bottle: { x: 2112, y: 52 },
+    brickX: XIAOMAN_WORLD.villageBrickX0,
+    brickRange: { x0: XIAOMAN_WORLD.villageBrickX0, x1: XIAOMAN_WORLD.villageBrickX1 },
+    bottleBounds: { minX: 2032, maxX: 2708 },
+    basinX: XIAOMAN_WORLD.villageBasinX,
+    softX: XIAOMAN_WORLD.villageSoftX,
+    passLine: XIAOMAN_WORLD.villagePassLineX,
+    story: {
+        dog: {
+            x0: 3700,
+            x1: 3860,
+            speed: 56,
+            range: 300,
+            homeX: XIAOMAN_WORLD.dogHomeX,
+            territoryMinX: XIAOMAN_WORLD.dogTerritoryMinX,
+            territoryMaxX: XIAOMAN_WORLD.dogTerritoryMaxX,
+        },
+        tower: { doorX: XIAOMAN_WORLD.towerDoorX, knockTicks: 90 },
+    },
+};
+
 export const ROOMS: RoomSpec[] = [
     PROLOGUE_ROOM,
     STREET_ROOM,
@@ -1636,6 +1933,7 @@ export const ROOMS: RoomSpec[] = [
     MUSEUM_ROOM,
     CITY_NIGHT_ROOM,
     NORTH_ROAD_ROOM,
+    XIAOMAN_JOURNEY_ROOM,
 ];
 
 export function roomIndexByKey(key: string): number {
@@ -1692,10 +1990,14 @@ export function withOrigin(room: RoomSpec): RoomSpec {
         maxX: shift(room.maxX),
         height: room.height,
         depth: room.depth,
+        depthZones: room.depthZones === undefined ? undefined : room.depthZones.map((dz) => ({
+            x0: shift(dz.x0), x1: shift(dz.x1), min: dz.min, max: dz.max,
+        })),
         floors: room.floors.map((f) => ({ y: f.y, x0: shift(f.x0), x1: shift(f.x1), depth: f.depth })),
         solids: placeSolids(room),
         zones: room.zones.map((z) => ({ x0: shift(z.x0), x1: shift(z.x1), y: z.y, h: z.h, tint: z.tint, label: z.label })),
         arch: { ...room.arch, x0: shift(room.arch.x0), x1: shift(room.arch.x1) },
+        arches: room.arches === undefined ? undefined : room.arches.map((a) => ({ ...a, x0: shift(a.x0), x1: shift(a.x1) })),
         stairs: placeStairs(room),
         cart: {
             ...room.cart,
@@ -1709,9 +2011,14 @@ export function withOrigin(room: RoomSpec): RoomSpec {
             x0: shift(room.scavenger.x0), x1: shift(room.scavenger.x1), y: room.scavenger.y, h: room.scavenger.h,
             patrolSpeed: room.scavenger.patrolSpeed, approachSpeed: room.scavenger.approachSpeed,
             hearTicks: room.scavenger.hearTicks, stallTicks: room.scavenger.stallTicks, range: room.scavenger.range,
+            homeX: room.scavenger.homeX === undefined ? undefined : shift(room.scavenger.homeX),
+            territoryMinX: room.scavenger.territoryMinX === undefined ? undefined : shift(room.scavenger.territoryMinX),
+            territoryMaxX: room.scavenger.territoryMaxX === undefined ? undefined : shift(room.scavenger.territoryMaxX),
         },
         bottle: room.bottle === undefined ? undefined : { x: shift(room.bottle.x), y: room.bottle.y },
         brickX: room.brickX === undefined ? undefined : shift(room.brickX),
+        brickRange: room.brickRange === undefined ? undefined : { x0: shift(room.brickRange.x0), x1: shift(room.brickRange.x1) },
+        bottleBounds: room.bottleBounds === undefined ? undefined : { minX: shift(room.bottleBounds.minX), maxX: shift(room.bottleBounds.maxX) },
         basinX: room.basinX === undefined ? undefined : shift(room.basinX),
         softX: room.softX === undefined ? undefined : shift(room.softX),
         passLine: room.passLine === undefined ? undefined : shift(room.passLine),

@@ -365,6 +365,11 @@ for required in \
     "runtime/assets/xiaoman3d/village.glb" \
     "runtime/assets/xiaoman3d/forest.glb" \
     "runtime/assets/xiaoman3d/tower.glb" \
+    "runtime/assets/xiaoman3d/xm_world_0.glb" \
+    "runtime/assets/xiaoman3d/xm_world_1.glb" \
+    "runtime/assets/xiaoman3d/xm_world_2.glb" \
+    "runtime/assets/xiaoman3d/xm_world_3.glb" \
+    "runtime/assets/xiaoman3d/xm_world_4.glb" \
     "runtime/assets/xiaoman3d/xiaoman.glb" \
     "runtime/assets/xiaoman3d/scavenger.glb" \
     "runtime/assets/xiaoman3d/dog.glb" \

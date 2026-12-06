@@ -25,6 +25,7 @@
 
 import { App, Color, DrawNode, Rect, SpriteEffect, Vec2, View } from "Dora";
 import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 import { fillGradQuad, fillHGradRect, fillRadialGlow, fillVGradRect } from "Script/watch/fe/theme";
@@ -251,6 +252,29 @@ export class AtmosphereGradeSystem {
             this.modeTag = silent ? "gate-3d-silent" : "gate-3d-count";
             return lerp(0.86, silent ? 0.62 : 0.70, m);
         }
+        if (key === "xiaoman_journey") {
+            const px = p.player.x;
+            if (px >= XIAOMAN_WORLD.towerApproachX || p.phase.indexOf("tower-") === 0) {
+                const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+                const warmT = indoors ? smoothstep(XIAOMAN_WORLD.towerOffset + 455, XIAOMAN_WORLD.towerOffset + 560, px) : 0;
+                const endWarm = (p.phase === "tower-given" || p.phase === "tower-end") ? 1.0 : warmT;
+                this.modeTag = endWarm > 0.35 ? "tower-3d-warm" : "tower-3d-porch";
+                return lerp(0.80, 1.0, endWarm);
+            }
+            if (px >= XIAOMAN_WORLD.culvertX1) {
+                const creekDawn = smoothstep(XIAOMAN_WORLD.forestOffset + 1140, XIAOMAN_WORLD.forestOffset + 1450, px);
+                this.modeTag = creekDawn > 0.15 ? "forest-3d-dawn" : "forest-3d-cold";
+                return lerp(0.62, 0.86, creekDawn);
+            }
+            if (px >= XIAOMAN_WORLD.outsideEndX) {
+                const underTable = p.player.crouch && px >= XIAOMAN_WORLD.villageTableX0 - 18 && px <= XIAOMAN_WORLD.villageTableX1 + 16;
+                this.modeTag = underTable ? "village-3d-undertable" : "village-3d-cold";
+                return underTable ? 0.52 : 0.58;
+            }
+            const memW = Math.sin(clamp01(cue?.outside.clothMemoryT ?? 0) * Math.PI);
+            this.modeTag = memW > 0.08 ? "outside-3d-memory" : "outside-3d-cold";
+            return lerp(0.66, 0.94, memW);
+        }
         if (key === "outside") {
             const memW = Math.sin(clamp01(cue?.outside.clothMemoryT ?? 0) * Math.PI);
             this.modeTag = memW > 0.08 ? "outside-3d-memory" : "outside-3d-cold";
@@ -292,7 +316,8 @@ export class AtmosphereGradeSystem {
         this.applyPostSaturation(this.currentSat, true);
 
         // 推进 3D 屏幕冷雨对象池（暂停绝对冻结）
-        if (use3D && (p.room.key === "outside" || p.room.key === "gate" || p.room.key === "city_night")) {
+        if (use3D && (p.room.key === "outside" || p.room.key === "gate" || p.room.key === "city_night"
+            || (p.room.key === "xiaoman_journey" && p.player.x < XIAOMAN_WORLD.villageStartX))) {
             let i = 0;
             for (i = 0; i < this.rainPool.length; i++) {
                 const r = this.rainPool[i];
@@ -428,6 +453,78 @@ export class AtmosphereGradeSystem {
                     Color(124, 34, 24, 0),
                     14,
                 );
+            }
+        } else if (key === "xiaoman_journey") {
+            const px = p.player.x;
+            if (px >= XIAOMAN_WORLD.towerApproachX || p.phase.indexOf("tower-") === 0) {
+                const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+                const warmT = indoors
+                    ? ((p.phase === "tower-given" || p.phase === "tower-end") ? 1.0 : smoothstep(XIAOMAN_WORLD.towerOffset + 455, XIAOMAN_WORLD.towerOffset + 560, px))
+                    : 0;
+                washR = Math.round(lerp(16, 196, warmT));
+                washG = Math.round(lerp(24, 144, warmT));
+                washB = Math.round(lerp(38, 76, warmT));
+                washA = Math.round(lerp(18, 16, warmT));
+                vigR = Math.round(lerp(8, 22, warmT));
+                vigG = Math.round(lerp(12, 14, warmT));
+                vigB = Math.round(lerp(22, 10, warmT));
+                vigA = Math.round(lerp(116, 86, warmT));
+                if (warmT > 0.1) {
+                    const flick = 0.93 + 0.07 * Math.sin(this.time * 3.2);
+                    fillRadialGlow(glowDraw, w * 0.68, h * 0.56, w * 0.48, h * 0.46, Color(248, 196, 114, Math.round(36 * warmT * flick)), Color(218, 142, 64, 0), 16);
+                }
+            } else if (px >= XIAOMAN_WORLD.culvertX1) {
+                const creekDawn = smoothstep(XIAOMAN_WORLD.forestOffset + 1140, XIAOMAN_WORLD.forestOffset + 1450, px);
+                washR = Math.round(lerp(10, 42, creekDawn));
+                washG = Math.round(lerp(24, 34, creekDawn));
+                washB = Math.round(lerp(28, 48, creekDawn));
+                washA = Math.round(lerp(26, 14, creekDawn));
+                vigR = Math.round(lerp(7, 14, creekDawn));
+                vigG = Math.round(lerp(14, 15, creekDawn));
+                vigB = Math.round(lerp(18, 22, creekDawn));
+                vigA = Math.round(lerp(140, 102, creekDawn));
+                const shaftVis = (1 - creekDawn * 0.85) * smoothstep(2920, 3160, px);
+                if (shaftVis > 0.04) {
+                    const sway = Math.sin(this.time * 0.45) * 18 * fxScale;
+                    const aTop = Math.round(24 * shaftVis);
+                    const cTop = Color(148, 192, 214, aTop);
+                    const cBot = Color(120, 168, 194, 0);
+                    fillGradQuad(glowDraw, w * 0.24 + sway, h, cTop, w * 0.34 + sway, h, cTop, w * 0.20 + sway, h * 0.12, cBot, w * 0.06 + sway, h * 0.12, cBot);
+                    fillGradQuad(glowDraw, w * 0.66 - sway * 0.7, h, cTop, w * 0.75 - sway * 0.7, h, cTop, w * 0.60 - sway * 0.7, h * 0.14, cBot, w * 0.47 - sway * 0.7, h * 0.14, cBot);
+                }
+                if (creekDawn > 0.04) {
+                    fillRadialGlow(glowDraw, w * 0.76, h * 0.72, w * 0.48, h * 0.34, Color(238, 198, 146, Math.round(54 * creekDawn)), Color(148, 162, 198, 0), 16);
+                }
+            } else if (px >= XIAOMAN_WORLD.outsideEndX) {
+                const underTable = p.player.crouch && px >= XIAOMAN_WORLD.villageTableX0 - 18 && px <= XIAOMAN_WORLD.villageTableX1 + 16;
+                const scavDist = Math.abs(p.scavX - px);
+                const scavNear = p.room.scavenger !== undefined
+                    ? clamp01(1 - scavDist / 260) * ((p.scavState === "chase" || p.scavState === "turn") ? 1.0 : 0.65)
+                    : 0;
+                const pulse = underTable && scavNear > 0.1
+                    ? (0.5 + 0.5 * Math.sin(this.time * (5.2 + scavNear * 3.8))) * scavNear
+                    : 0;
+                washR = 10; washG = 18; washB = 30;
+                washA = Math.round(30 + (underTable ? 12 : 0));
+                vigR = Math.round(6 + pulse * 20); vigG = 10; vigB = Math.round(18 - pulse * 4);
+                vigA = Math.round(142 + (underTable ? 34 : 0) + pulse * 26);
+                vigSpanX = 0.20 + (underTable ? 0.06 : 0) + pulse * 0.03;
+                vigSpanY = 0.18 + (underTable ? 0.06 : 0) + pulse * 0.025;
+            } else {
+                const memW = Math.sin(clamp01(cue?.outside.clothMemoryT ?? 0) * Math.PI);
+                const rainFade = 1 - smoothstep(1480, 1720, px);
+                washR = Math.round(lerp(14, 168, memW));
+                washG = Math.round(lerp(24, 118, memW));
+                washB = Math.round(lerp(42, 62, memW));
+                washA = Math.round(lerp(28, 32, memW));
+                vigR = Math.round(lerp(8, 28, memW));
+                vigG = Math.round(lerp(13, 20, memW));
+                vigB = Math.round(lerp(24, 14, memW));
+                vigA = Math.round(lerp(134, 96, memW));
+                rainAlpha = (1 - memW * 0.72) * 0.85 * rainFade;
+                if (memW > 0.04) {
+                    fillRadialGlow(glowDraw, w * 0.5, h * 0.52, w * 0.55, h * 0.52, Color(246, 194, 118, Math.round(52 * memW)), Color(212, 144, 68, 0), 16);
+                }
             }
         } else if (key === "outside") {
             const memW = Math.sin(clamp01(cue?.outside.clothMemoryT ?? 0) * Math.PI);

@@ -498,2491 +498,2492 @@ function TowerEndingsPlugin.prototype.onBindPlay(self, p, view) -- 620
 		return -- 627
 	end -- 627
 	local route = self:resolveRoute(p, view) -- 630
-	local isTower = p.room.key == "tower" -- 631
-	local alreadyCutscenePhase = isTower and (p.phase == "tower-given" or p.phase == "tower-end") -- 632
-	local alreadyIndoorPhase = isTower and (p.phase == "tower-enter" or p.phase == "tower-desk" or alreadyCutscenePhase) -- 633
-	local sameRunIndoorRetry = isTower and self.lastRoomKey == "tower" and self.doorOpened and p.run == self.lastRunRef and route == self.activeRoute and (p.checkpoint > 0 or alreadyIndoorPhase) -- 638
-	self.activeRoute = route -- 645
-	self.lastRoomKey = p.room.key -- 646
-	self.lastRunRef = p.run -- 647
-	if not isTower then -- 647
-		self:clearSequenceState(false) -- 650
-		self.indoorRetryCount = 0 -- 651
-		self.doorClosedAfterRetry = false -- 652
-		return -- 653
-	end -- 653
-	if sameRunIndoorRetry or alreadyCutscenePhase then -- 653
-		self.indoorRetryCount = self.indoorRetryCount + 1 -- 658
-		self.doorClosedAfterRetry = false -- 659
-		self:clearSequenceState(true) -- 660
-		if p.phase == "tower-end" then -- 660
-			self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.divergeEndSec -- 662
-			self:syncDerivedMilestones(self.seqElapsed, route) -- 663
-		end -- 663
-		return -- 665
-	end -- 665
-	if p.phase == "tower-enter" or p.phase == "tower-desk" then -- 665
-		self:clearSequenceState(false) -- 670
-		self.doorOpened = true -- 671
-		self.replyKnockCount = 2 -- 672
-		self.active = false -- 673
-		return -- 674
-	end -- 674
-	self:clearSequenceState(false) -- 678
-	self.indoorRetryCount = 0 -- 679
-	self.doorClosedAfterRetry = false -- 680
+	local isTower = p.room.key == "tower" or p.room.key == "xiaoman_journey" and ((string.find(p.phase, "tower-", nil, true) or 0) - 1 == 0 or p.player.x >= 5100) -- 631
+	local alreadyCutscenePhase = isTower and (p.phase == "tower-given" or p.phase == "tower-end") -- 633
+	local alreadyIndoorPhase = isTower and (p.phase == "tower-enter" or p.phase == "tower-desk" or alreadyCutscenePhase) -- 634
+	local sameRunIndoorRetry = isTower and (self.lastRoomKey == "tower" or self.lastRoomKey == "xiaoman_journey") and self.doorOpened and p.run == self.lastRunRef and route == self.activeRoute and (p.checkpoint > 0 or alreadyIndoorPhase) -- 639
+	self.activeRoute = route -- 646
+	self.lastRoomKey = p.room.key -- 647
+	self.lastRunRef = p.run -- 648
+	if not isTower then -- 648
+		self:clearSequenceState(false) -- 651
+		self.indoorRetryCount = 0 -- 652
+		self.doorClosedAfterRetry = false -- 653
+		return -- 654
+	end -- 654
+	if sameRunIndoorRetry or alreadyCutscenePhase then -- 654
+		self.indoorRetryCount = self.indoorRetryCount + 1 -- 659
+		self.doorClosedAfterRetry = false -- 660
+		self:clearSequenceState(true) -- 661
+		if p.phase == "tower-end" then -- 661
+			self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.divergeEndSec -- 663
+			self:syncDerivedMilestones(self.seqElapsed, route) -- 664
+		end -- 664
+		return -- 666
+	end -- 666
+	if p.phase == "tower-enter" or p.phase == "tower-desk" then -- 666
+		self:clearSequenceState(false) -- 671
+		self.doorOpened = true -- 672
+		self.replyKnockCount = 2 -- 673
+		self.active = false -- 674
+		return -- 675
+	end -- 675
+	self:clearSequenceState(false) -- 679
+	self.indoorRetryCount = 0 -- 680
+	self.doorClosedAfterRetry = false -- 681
 end -- 620
-function TowerEndingsPlugin.prototype.update(self, ctx) -- 683
-	self:syncRuntimeHook() -- 684
-	self.lastUiW = ctx.uiW -- 685
-	self.lastUiH = ctx.uiH -- 686
-	local p = ctx.p -- 687
-	if not self.rehearsalActive and p.room.key ~= "tower" then -- 687
-		if self.loopsActive then -- 687
-			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 691
-			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 692
-			self.loopsActive = false -- 693
-		end -- 693
-		self.active = false -- 695
-		return -- 696
-	end -- 696
-	local route = self:resolveRoute(p, ctx.view) -- 699
-	self.activeRoute = route -- 700
-	if not self.rehearsalActive then -- 700
-		self:stepLiveSync(ctx, route) -- 703
-	else -- 703
-		self:stepRehearsal(ctx, route) -- 705
-	end -- 705
-	if not self.active then -- 705
-		local inInteractiveHall = not self.rehearsalActive and p.room.key == "tower" and (p.phase == "tower-enter" or p.phase == "tower-desk") -- 709
-		if self.loopsActive and not inInteractiveHall then -- 709
-			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 712
-			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 713
-			self.loopsActive = false -- 714
-		end -- 714
-		return -- 716
-	end -- 716
-	if not ctx.paused and ctx.worldDt > 0 then -- 716
-		self.animTime = self.animTime + ctx.worldDt -- 721
-		self:syncDerivedMilestones(self.seqElapsed, route) -- 722
-		self:syncAudioCues(ctx.audio, ctx, route) -- 723
-		self:stepInputGuard(ctx.input) -- 724
-	elseif not ctx.paused then -- 724
-		self:syncDerivedMilestones(self.seqElapsed, route) -- 727
-		self:stepInputGuard(ctx.input) -- 728
-	end -- 728
-	self.lastSubtitle = self:composeSubtitle(route) -- 731
-end -- 683
-function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 734
-	local p = ctx.p -- 735
-	local phase = p.phase -- 736
-	local cameFromKnock = self.prevPhase == "tower-knock" -- 737
-	local justEnteredKnock = self.prevPhase ~= "tower-knock" and phase == "tower-knock" -- 738
-	local justEnteredEnter = self.prevPhase ~= "tower-enter" and phase == "tower-enter" -- 739
-	local justEnteredGiven = self.prevPhase ~= "tower-given" and phase == "tower-given" -- 740
-	local justEnteredEnd = self.prevPhase ~= "tower-end" and phase == "tower-end" -- 741
-	self.prevPhase = phase -- 742
-	if phase == "tower-wait" then -- 742
-		self.doorOpenOverlayElapsed = -1 -- 746
-		self.active = false -- 747
-		return -- 748
-	end -- 748
-	if phase == "tower-enter" then -- 748
-		self.doorOpened = true -- 753
-		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 754
-		if justEnteredEnter and self.indoorRetryCount == 0 and not ctx.paused then -- 754
-			local tick = p.ticks -- 756
-			self:playTowerOnce( -- 757
-				ctx.audio, -- 757
-				"reply1", -- 757
-				"sfx", -- 757
-				____exports.TOWER_AUDIO_FILES.reply1, -- 757
-				0.78, -- 757
-				"tower:reply:1", -- 757
-				tick -- 757
-			) -- 757
-			self:playTowerOnce( -- 758
-				ctx.audio, -- 758
-				"reply2", -- 758
-				"sfx", -- 758
-				____exports.TOWER_AUDIO_FILES.reply2, -- 758
-				0.8, -- 758
-				"tower:reply:2", -- 758
-				tick -- 758
-			) -- 758
-			self:playTowerOnce( -- 759
-				ctx.audio, -- 759
-				"door_open", -- 759
-				"sfx", -- 759
-				____exports.TOWER_AUDIO_FILES.doorOpen, -- 759
-				0.84, -- 759
-				"tower:door_open", -- 759
-				tick -- 759
-			) -- 759
-			ctx.audio:playLoop( -- 760
-				"tower_room_warm", -- 760
-				"ambience", -- 760
-				____exports.TOWER_AUDIO_FILES.roomWarm, -- 760
-				0.28, -- 760
+function TowerEndingsPlugin.prototype.update(self, ctx) -- 684
+	self:syncRuntimeHook() -- 685
+	self.lastUiW = ctx.uiW -- 686
+	self.lastUiH = ctx.uiH -- 687
+	local p = ctx.p -- 688
+	local isTowerLive = p.room.key == "tower" or p.room.key == "xiaoman_journey" and ((string.find(p.phase, "tower-", nil, true) or 0) - 1 == 0 or p.player.x >= 5100) -- 690
+	if not self.rehearsalActive and not isTowerLive then -- 690
+		if self.loopsActive then -- 690
+			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 694
+			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 695
+			self.loopsActive = false -- 696
+		end -- 696
+		self.active = false -- 698
+		return -- 699
+	end -- 699
+	local route = self:resolveRoute(p, ctx.view) -- 702
+	self.activeRoute = route -- 703
+	if not self.rehearsalActive then -- 703
+		self:stepLiveSync(ctx, route) -- 706
+	else -- 706
+		self:stepRehearsal(ctx, route) -- 708
+	end -- 708
+	if not self.active then -- 708
+		local inInteractiveHall = not self.rehearsalActive and isTowerLive and (p.phase == "tower-enter" or p.phase == "tower-desk") -- 712
+		if self.loopsActive and not inInteractiveHall then -- 712
+			ctx.audio:stopLoop("tower_wind_cold", 0.15) -- 715
+			ctx.audio:stopLoop("tower_room_warm", 0.15) -- 716
+			self.loopsActive = false -- 717
+		end -- 717
+		return -- 719
+	end -- 719
+	if not ctx.paused and ctx.worldDt > 0 then -- 719
+		self.animTime = self.animTime + ctx.worldDt -- 724
+		self:syncDerivedMilestones(self.seqElapsed, route) -- 725
+		self:syncAudioCues(ctx.audio, ctx, route) -- 726
+		self:stepInputGuard(ctx.input) -- 727
+	elseif not ctx.paused then -- 727
+		self:syncDerivedMilestones(self.seqElapsed, route) -- 730
+		self:stepInputGuard(ctx.input) -- 731
+	end -- 731
+	self.lastSubtitle = self:composeSubtitle(route) -- 734
+end -- 684
+function TowerEndingsPlugin.prototype.stepLiveSync(self, ctx, route) -- 737
+	local p = ctx.p -- 738
+	local phase = p.phase -- 739
+	local cameFromKnock = self.prevPhase == "tower-knock" -- 740
+	local justEnteredKnock = self.prevPhase ~= "tower-knock" and phase == "tower-knock" -- 741
+	local justEnteredEnter = self.prevPhase ~= "tower-enter" and phase == "tower-enter" -- 742
+	local justEnteredGiven = self.prevPhase ~= "tower-given" and phase == "tower-given" -- 743
+	local justEnteredEnd = self.prevPhase ~= "tower-end" and phase == "tower-end" -- 744
+	self.prevPhase = phase -- 745
+	if phase == "tower-wait" then -- 745
+		self.doorOpenOverlayElapsed = -1 -- 749
+		self.active = false -- 750
+		return -- 751
+	end -- 751
+	if phase == "tower-enter" then -- 751
+		self.doorOpened = true -- 756
+		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 757
+		if justEnteredEnter and self.indoorRetryCount == 0 and not ctx.paused then -- 757
+			local tick = p.ticks -- 759
+			self:playTowerOnce( -- 760
+				ctx.audio, -- 760
+				"reply1", -- 760
+				"sfx", -- 760
+				____exports.TOWER_AUDIO_FILES.reply1, -- 760
+				0.78, -- 760
+				"tower:reply:1", -- 760
 				tick -- 760
 			) -- 760
-			self.loopsActive = true -- 761
-			if cameFromKnock and (ctx.cam.projection == nil or route ~= "child") then -- 761
-				self.doorOpenOverlayElapsed = 0 -- 763
-			end -- 763
-		end -- 763
-		if self.doorOpenOverlayElapsed >= 0 then -- 763
-			if p.player.x >= p.ox + 520 then -- 763
-				self.doorOpenOverlayElapsed = -1 -- 768
-			elseif not ctx.paused and ctx.worldDt > 0 then -- 768
-				self.doorOpenOverlayElapsed = self.doorOpenOverlayElapsed + ctx.worldDt -- 770
-				if self.doorOpenOverlayElapsed >= 0.9 then -- 770
-					self.doorOpenOverlayElapsed = -1 -- 772
-				end -- 772
-			end -- 772
-		end -- 772
-		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.doorOpenSec) -- 776
-		self.active = false -- 777
-		self:syncDerivedMilestones(self.seqElapsed, route) -- 778
-		return -- 779
-	end -- 779
-	if phase == "tower-desk" then -- 779
-		self.doorOpenOverlayElapsed = -1 -- 784
-		self.doorOpened = true -- 785
-		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 786
-		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec) -- 787
-		self.active = false -- 788
-		self:syncDerivedMilestones(self.seqElapsed, route) -- 789
-		return -- 790
-	end -- 790
-	if not self.active then -- 790
-		self.active = true -- 794
-		self.staleInputMustRelease = ctx.input.interact.held or ctx.input.retry.held or ctx.input.interact.pressed -- 795
-		self.confirmReady = false -- 796
-	end -- 796
-	if justEnteredKnock then -- 796
-		self.seqElapsed = p.phaseTick / 60 -- 800
-		self.holdElapsed = 0 -- 801
-		self.staleInputMustRelease = true -- 802
-		self.confirmReady = false -- 803
-	elseif justEnteredGiven then -- 803
-		self.doorOpened = true -- 805
-		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec) -- 806
-	elseif justEnteredEnd then -- 806
+			self:playTowerOnce( -- 761
+				ctx.audio, -- 761
+				"reply2", -- 761
+				"sfx", -- 761
+				____exports.TOWER_AUDIO_FILES.reply2, -- 761
+				0.8, -- 761
+				"tower:reply:2", -- 761
+				tick -- 761
+			) -- 761
+			self:playTowerOnce( -- 762
+				ctx.audio, -- 762
+				"door_open", -- 762
+				"sfx", -- 762
+				____exports.TOWER_AUDIO_FILES.doorOpen, -- 762
+				0.84, -- 762
+				"tower:door_open", -- 762
+				tick -- 762
+			) -- 762
+			ctx.audio:playLoop( -- 763
+				"tower_room_warm", -- 763
+				"ambience", -- 763
+				____exports.TOWER_AUDIO_FILES.roomWarm, -- 763
+				0.28, -- 763
+				tick -- 763
+			) -- 763
+			self.loopsActive = true -- 764
+			if cameFromKnock and (ctx.cam.projection == nil or route ~= "child") then -- 764
+				self.doorOpenOverlayElapsed = 0 -- 766
+			end -- 766
+		end -- 766
+		if self.doorOpenOverlayElapsed >= 0 then -- 766
+			if p.player.x >= p.ox + 520 then -- 766
+				self.doorOpenOverlayElapsed = -1 -- 771
+			elseif not ctx.paused and ctx.worldDt > 0 then -- 771
+				self.doorOpenOverlayElapsed = self.doorOpenOverlayElapsed + ctx.worldDt -- 773
+				if self.doorOpenOverlayElapsed >= 0.9 then -- 773
+					self.doorOpenOverlayElapsed = -1 -- 775
+				end -- 775
+			end -- 775
+		end -- 775
+		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.doorOpenSec) -- 779
+		self.active = false -- 780
+		self:syncDerivedMilestones(self.seqElapsed, route) -- 781
+		return -- 782
+	end -- 782
+	if phase == "tower-desk" then -- 782
+		self.doorOpenOverlayElapsed = -1 -- 787
+		self.doorOpened = true -- 788
+		self.replyKnockCount = math.max(2, self.replyKnockCount) -- 789
+		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec) -- 790
+		self.active = false -- 791
+		self:syncDerivedMilestones(self.seqElapsed, route) -- 792
+		return -- 793
+	end -- 793
+	if not self.active then -- 793
+		self.active = true -- 797
+		self.staleInputMustRelease = ctx.input.interact.held or ctx.input.retry.held or ctx.input.interact.pressed -- 798
+		self.confirmReady = false -- 799
+	end -- 799
+	if justEnteredKnock then -- 799
+		self.seqElapsed = p.phaseTick / 60 -- 803
+		self.holdElapsed = 0 -- 804
+		self.staleInputMustRelease = true -- 805
+		self.confirmReady = false -- 806
+	elseif justEnteredGiven then -- 806
 		self.doorOpened = true -- 808
-		self.seqElapsed = math.max(self.seqElapsed, 3.6 + p.phaseTick / 60) -- 810
-	end -- 810
-	if not ctx.paused and #ctx.events.rawEvents > 0 then -- 810
-		local i = 0 -- 815
-		do -- 815
-			i = 0 -- 816
-			while i < #ctx.events.rawEvents do -- 816
-				local ev = ctx.events.rawEvents[i + 1] -- 817
-				if ev.name == "knock" then -- 817
-					local cnt = type(ev.data.count) == "number" and ev.data.count or self.knockCount + 1 -- 819
-					if cnt >= 1 and self.knockCount < 1 then -- 819
-						self.knockCount = 1 -- 821
-						self:playTowerOnce( -- 822
-							ctx.audio, -- 822
-							"knock1", -- 822
-							"sfx", -- 822
-							____exports.TOWER_AUDIO_FILES.knock1, -- 822
-							0.88, -- 822
-							"tower:knock:1", -- 822
-							ev.tick, -- 822
-							ev.seq -- 822
-						) -- 822
-					end -- 822
-					if cnt >= 2 and self.knockCount < 2 then -- 822
-						self.knockCount = 2 -- 825
-						self:playTowerOnce( -- 826
-							ctx.audio, -- 826
-							"knock2", -- 826
-							"sfx", -- 826
-							____exports.TOWER_AUDIO_FILES.knock2, -- 826
-							0.9, -- 826
-							"tower:knock:2", -- 826
-							ev.tick, -- 826
-							ev.seq -- 826
-						) -- 826
-					end -- 826
-				end -- 826
-				i = i + 1 -- 816
-			end -- 816
-		end -- 816
-	end -- 816
-	if not ctx.paused and ctx.worldDt > 0 then -- 816
-		if phase == "tower-knock" then -- 816
-			local ____opt_11 = p.room.story -- 816
-			local ____opt_9 = ____opt_11 and ____opt_11.tower -- 816
-			local knockTicks = math.max(1, ____opt_9 and ____opt_9.knockTicks or 90) -- 835
-			local frac = clamp01(p.phaseTick / knockTicks) -- 836
-			local backendSec = math.min(____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001, frac * ____exports.TOWER_ENDING_TIMINGS.doorOpenSec) -- 837
-			self.seqElapsed = math.max(self.seqElapsed, backendSec) -- 838
-			if self.seqElapsed > ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 then -- 838
-				self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 -- 840
-			end -- 840
-		else -- 840
-			self.seqElapsed = self.seqElapsed + ctx.worldDt -- 843
-			if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 843
-				self.holdElapsed = self.holdElapsed + ctx.worldDt -- 845
-			end -- 845
-		end -- 845
-	end -- 845
-	if self.indoorRetryCount > 0 and not self.doorOpened then -- 845
-		self.doorClosedAfterRetry = true -- 851
-	end -- 851
-	self:syncDerivedMilestones(self.seqElapsed, route) -- 853
-end -- 734
-function TowerEndingsPlugin.prototype.stepRehearsal(self, ctx, route) -- 856
-	self.active = true -- 857
-	if not ctx.paused and ctx.worldDt > 0 then -- 857
-		self.seqElapsed = self.seqElapsed + ctx.worldDt -- 859
-		if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 859
-			self.holdElapsed = self.holdElapsed + ctx.worldDt -- 861
-		end -- 861
-	end -- 861
-	if self.indoorRetryCount > 0 and not self.doorOpened then -- 861
-		self.doorClosedAfterRetry = true -- 865
-	end -- 865
-	self:syncDerivedMilestones(self.seqElapsed, route) -- 867
-end -- 856
-function TowerEndingsPlugin.prototype.syncDerivedMilestones(self, t, route) -- 870
-	if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec and self.knockCount < 1 then -- 870
-		self.knockCount = 1 -- 872
-	end -- 872
-	if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec and self.knockCount < 2 then -- 872
-		self.knockCount = 2 -- 875
+		self.seqElapsed = math.max(self.seqElapsed, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec) -- 809
+	elseif justEnteredEnd then -- 809
+		self.doorOpened = true -- 811
+		self.seqElapsed = math.max(self.seqElapsed, 3.6 + p.phaseTick / 60) -- 813
+	end -- 813
+	if not ctx.paused and #ctx.events.rawEvents > 0 then -- 813
+		local i = 0 -- 818
+		do -- 818
+			i = 0 -- 819
+			while i < #ctx.events.rawEvents do -- 819
+				local ev = ctx.events.rawEvents[i + 1] -- 820
+				if ev.name == "knock" then -- 820
+					local cnt = type(ev.data.count) == "number" and ev.data.count or self.knockCount + 1 -- 822
+					if cnt >= 1 and self.knockCount < 1 then -- 822
+						self.knockCount = 1 -- 824
+						self:playTowerOnce( -- 825
+							ctx.audio, -- 825
+							"knock1", -- 825
+							"sfx", -- 825
+							____exports.TOWER_AUDIO_FILES.knock1, -- 825
+							0.88, -- 825
+							"tower:knock:1", -- 825
+							ev.tick, -- 825
+							ev.seq -- 825
+						) -- 825
+					end -- 825
+					if cnt >= 2 and self.knockCount < 2 then -- 825
+						self.knockCount = 2 -- 828
+						self:playTowerOnce( -- 829
+							ctx.audio, -- 829
+							"knock2", -- 829
+							"sfx", -- 829
+							____exports.TOWER_AUDIO_FILES.knock2, -- 829
+							0.9, -- 829
+							"tower:knock:2", -- 829
+							ev.tick, -- 829
+							ev.seq -- 829
+						) -- 829
+					end -- 829
+				end -- 829
+				i = i + 1 -- 819
+			end -- 819
+		end -- 819
+	end -- 819
+	if not ctx.paused and ctx.worldDt > 0 then -- 819
+		if phase == "tower-knock" then -- 819
+			local ____opt_11 = p.room.story -- 819
+			local ____opt_9 = ____opt_11 and ____opt_11.tower -- 819
+			local knockTicks = math.max(1, ____opt_9 and ____opt_9.knockTicks or 90) -- 838
+			local frac = clamp01(p.phaseTick / knockTicks) -- 839
+			local backendSec = math.min(____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001, frac * ____exports.TOWER_ENDING_TIMINGS.doorOpenSec) -- 840
+			self.seqElapsed = math.max(self.seqElapsed, backendSec) -- 841
+			if self.seqElapsed > ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 then -- 841
+				self.seqElapsed = ____exports.TOWER_ENDING_TIMINGS.doorOpenSec - 0.001 -- 843
+			end -- 843
+		else -- 843
+			self.seqElapsed = self.seqElapsed + ctx.worldDt -- 846
+			if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 846
+				self.holdElapsed = self.holdElapsed + ctx.worldDt -- 848
+			end -- 848
+		end -- 848
+	end -- 848
+	if self.indoorRetryCount > 0 and not self.doorOpened then -- 848
+		self.doorClosedAfterRetry = true -- 854
+	end -- 854
+	self:syncDerivedMilestones(self.seqElapsed, route) -- 856
+end -- 737
+function TowerEndingsPlugin.prototype.stepRehearsal(self, ctx, route) -- 859
+	self.active = true -- 860
+	if not ctx.paused and ctx.worldDt > 0 then -- 860
+		self.seqElapsed = self.seqElapsed + ctx.worldDt -- 862
+		if self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.divergeEndSec then -- 862
+			self.holdElapsed = self.holdElapsed + ctx.worldDt -- 864
+		end -- 864
+	end -- 864
+	if self.indoorRetryCount > 0 and not self.doorOpened then -- 864
+		self.doorClosedAfterRetry = true -- 868
+	end -- 868
+	self:syncDerivedMilestones(self.seqElapsed, route) -- 870
+end -- 859
+function TowerEndingsPlugin.prototype.syncDerivedMilestones(self, t, route) -- 873
+	if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec and self.knockCount < 1 then -- 873
+		self.knockCount = 1 -- 875
 	end -- 875
-	if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec and self.replyKnockCount < 1 then -- 875
-		self.replyKnockCount = 1 -- 878
+	if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec and self.knockCount < 2 then -- 875
+		self.knockCount = 2 -- 878
 	end -- 878
-	if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec and self.replyKnockCount < 2 then -- 878
-		self.replyKnockCount = 2 -- 881
+	if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec and self.replyKnockCount < 1 then -- 878
+		self.replyKnockCount = 1 -- 881
 	end -- 881
-	if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 881
-		self.doorOpened = true -- 884
+	if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec and self.replyKnockCount < 2 then -- 881
+		self.replyKnockCount = 2 -- 884
 	end -- 884
-	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec and not self.row1Written then -- 884
-		self.row1Written = true -- 888
-		self.registryAppendCount = self.registryAppendCount + 1 -- 889
-	end -- 889
-	if route == "soldier" and t >= 4.6 and not self.row2Written then -- 889
-		self.row2Written = true -- 892
-		self.registryAppendCount = self.registryAppendCount + 1 -- 893
-	end -- 893
-	if route == "child" and self.row2Written then -- 893
-		self.row2Written = false -- 897
-		self.registryAppendCount = self.row1Written and 1 or 0 -- 898
-	end -- 898
-end -- 870
-function TowerEndingsPlugin.prototype.stepInputGuard(self, input) -- 902
-	local keyHeld = input.interact.held or input.retry.held -- 903
-	local keyPressed = input.interact.pressed or input.retry.pressed -- 904
-	local readyTime = self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.holdReadySec -- 905
-	if self.staleInputMustRelease then -- 905
-		if not keyHeld then -- 905
-			self.staleInputMustRelease = false -- 909
-		elseif keyPressed then -- 909
-			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 911
-		end -- 911
-		self.confirmReady = false -- 913
-		return -- 914
-	end -- 914
-	if not readyTime then -- 914
-		if keyPressed then -- 914
-			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 919
-			self.staleInputMustRelease = keyHeld -- 920
-		end -- 920
-		self.confirmReady = false -- 922
-		return -- 923
-	end -- 923
-	self.confirmReady = true -- 926
-	if self.rehearsalActive and keyPressed then -- 926
-		self.rehearsalAcknowledged = true -- 928
-	end -- 928
-end -- 902
-function TowerEndingsPlugin.prototype.playTowerOnce(self, audio, tag, track, path, volume, cueId, tick, seq) -- 932
-	if seq == nil then -- 932
-		seq = -1 -- 940
-	end -- 940
-	local dedupeKey = (("tower:s" .. tostring(self.sessionId)) .. ":") .. tag -- 942
-	audio:playOnce( -- 943
-		dedupeKey, -- 943
-		track, -- 943
-		path, -- 943
-		volume, -- 943
-		cueId, -- 943
-		tick, -- 943
-		seq -- 943
-	) -- 943
-end -- 932
-function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 946
-	local t = self.seqElapsed -- 947
-	local tick = ctx.p.ticks -- 948
-	local indoorK = smoothstep(____exports.TOWER_ENDING_TIMINGS.doorOpenSec, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec + 0.5, t) -- 949
-	self.loopsActive = true -- 952
-	audio:playLoop( -- 953
-		"tower_wind_cold", -- 953
-		"wind", -- 953
-		____exports.TOWER_AUDIO_FILES.windCold, -- 953
-		lerp(0.36, 0.14, indoorK), -- 953
-		tick -- 953
-	) -- 953
-	if indoorK > 0.05 then -- 953
-		audio:playLoop( -- 955
-			"tower_room_warm", -- 955
-			"ambience", -- 955
-			____exports.TOWER_AUDIO_FILES.roomWarm, -- 955
-			lerp(0.06, 0.34, indoorK), -- 955
-			tick -- 955
-		) -- 955
-	end -- 955
-	if self.indoorRetryCount == 0 then -- 955
-		if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec then -- 955
-			self:playTowerOnce( -- 961
-				audio, -- 961
-				"knock1", -- 961
-				"sfx", -- 961
-				____exports.TOWER_AUDIO_FILES.knock1, -- 961
-				0.88, -- 961
-				"tower:knock:1", -- 961
-				tick -- 961
-			) -- 961
-		end -- 961
-		if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec then -- 961
+	if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 884
+		self.doorOpened = true -- 887
+	end -- 887
+	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec and not self.row1Written then -- 887
+		self.row1Written = true -- 891
+		self.registryAppendCount = self.registryAppendCount + 1 -- 892
+	end -- 892
+	if route == "soldier" and t >= 4.6 and not self.row2Written then -- 892
+		self.row2Written = true -- 895
+		self.registryAppendCount = self.registryAppendCount + 1 -- 896
+	end -- 896
+	if route == "child" and self.row2Written then -- 896
+		self.row2Written = false -- 900
+		self.registryAppendCount = self.row1Written and 1 or 0 -- 901
+	end -- 901
+end -- 873
+function TowerEndingsPlugin.prototype.stepInputGuard(self, input) -- 905
+	local keyHeld = input.interact.held or input.retry.held -- 906
+	local keyPressed = input.interact.pressed or input.retry.pressed -- 907
+	local readyTime = self.seqElapsed >= ____exports.TOWER_ENDING_TIMINGS.holdReadySec -- 908
+	if self.staleInputMustRelease then -- 908
+		if not keyHeld then -- 908
+			self.staleInputMustRelease = false -- 912
+		elseif keyPressed then -- 912
+			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 914
+		end -- 914
+		self.confirmReady = false -- 916
+		return -- 917
+	end -- 917
+	if not readyTime then -- 917
+		if keyPressed then -- 917
+			self.earlyInputBlockedCount = self.earlyInputBlockedCount + 1 -- 922
+			self.staleInputMustRelease = keyHeld -- 923
+		end -- 923
+		self.confirmReady = false -- 925
+		return -- 926
+	end -- 926
+	self.confirmReady = true -- 929
+	if self.rehearsalActive and keyPressed then -- 929
+		self.rehearsalAcknowledged = true -- 931
+	end -- 931
+end -- 905
+function TowerEndingsPlugin.prototype.playTowerOnce(self, audio, tag, track, path, volume, cueId, tick, seq) -- 935
+	if seq == nil then -- 935
+		seq = -1 -- 943
+	end -- 943
+	local dedupeKey = (("tower:s" .. tostring(self.sessionId)) .. ":") .. tag -- 945
+	audio:playOnce( -- 946
+		dedupeKey, -- 946
+		track, -- 946
+		path, -- 946
+		volume, -- 946
+		cueId, -- 946
+		tick, -- 946
+		seq -- 946
+	) -- 946
+end -- 935
+function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 949
+	local t = self.seqElapsed -- 950
+	local tick = ctx.p.ticks -- 951
+	local indoorK = smoothstep(____exports.TOWER_ENDING_TIMINGS.doorOpenSec, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec + 0.5, t) -- 952
+	self.loopsActive = true -- 955
+	audio:playLoop( -- 956
+		"tower_wind_cold", -- 956
+		"wind", -- 956
+		____exports.TOWER_AUDIO_FILES.windCold, -- 956
+		lerp(0.36, 0.14, indoorK), -- 956
+		tick -- 956
+	) -- 956
+	if indoorK > 0.05 then -- 956
+		audio:playLoop( -- 958
+			"tower_room_warm", -- 958
+			"ambience", -- 958
+			____exports.TOWER_AUDIO_FILES.roomWarm, -- 958
+			lerp(0.06, 0.34, indoorK), -- 958
+			tick -- 958
+		) -- 958
+	end -- 958
+	if self.indoorRetryCount == 0 then -- 958
+		if t >= ____exports.TOWER_ENDING_TIMINGS.knock1Sec then -- 958
 			self:playTowerOnce( -- 964
 				audio, -- 964
-				"knock2", -- 964
+				"knock1", -- 964
 				"sfx", -- 964
-				____exports.TOWER_AUDIO_FILES.knock2, -- 964
-				0.9, -- 964
-				"tower:knock:2", -- 964
+				____exports.TOWER_AUDIO_FILES.knock1, -- 964
+				0.88, -- 964
+				"tower:knock:1", -- 964
 				tick -- 964
 			) -- 964
 		end -- 964
-		if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 964
+		if t >= ____exports.TOWER_ENDING_TIMINGS.knock2Sec then -- 964
 			self:playTowerOnce( -- 967
 				audio, -- 967
-				"reply1", -- 967
+				"knock2", -- 967
 				"sfx", -- 967
-				____exports.TOWER_AUDIO_FILES.reply1, -- 967
-				0.78, -- 967
-				"tower:reply:1", -- 967
+				____exports.TOWER_AUDIO_FILES.knock2, -- 967
+				0.9, -- 967
+				"tower:knock:2", -- 967
 				tick -- 967
 			) -- 967
 		end -- 967
-		if t >= 0.5 and not self.npcCuesPlayed.guard_step then -- 967
-			self.npcCuesPlayed.guard_step = true -- 970
-			audio:playNpcCue( -- 971
-				"tower:guard_step", -- 971
-				"assets/audio/npc/guard_step.ogg", -- 971
-				0.64, -- 971
-				0.14, -- 971
-				500, -- 971
-				"sfx" -- 971
-			) -- 971
-		end -- 971
-		if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec then -- 971
-			self:playTowerOnce( -- 974
-				audio, -- 974
-				"reply2", -- 974
-				"sfx", -- 974
-				____exports.TOWER_AUDIO_FILES.reply2, -- 974
-				0.8, -- 974
-				"tower:reply:2", -- 974
-				tick -- 974
+		if t >= ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 967
+			self:playTowerOnce( -- 970
+				audio, -- 970
+				"reply1", -- 970
+				"sfx", -- 970
+				____exports.TOWER_AUDIO_FILES.reply1, -- 970
+				0.78, -- 970
+				"tower:reply:1", -- 970
+				tick -- 970
+			) -- 970
+		end -- 970
+		if t >= 0.5 and not self.npcCuesPlayed.guard_step then -- 970
+			self.npcCuesPlayed.guard_step = true -- 973
+			audio:playNpcCue( -- 974
+				"tower:guard_step", -- 974
+				"assets/audio/npc/guard_step.ogg", -- 974
+				0.64, -- 974
+				0.14, -- 974
+				500, -- 974
+				"sfx" -- 974
 			) -- 974
 		end -- 974
-		if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 974
+		if t >= ____exports.TOWER_ENDING_TIMINGS.reply2Sec then -- 974
 			self:playTowerOnce( -- 977
 				audio, -- 977
-				"door_open", -- 977
+				"reply2", -- 977
 				"sfx", -- 977
-				____exports.TOWER_AUDIO_FILES.doorOpen, -- 977
-				0.84, -- 977
-				"tower:door_open", -- 977
+				____exports.TOWER_AUDIO_FILES.reply2, -- 977
+				0.8, -- 977
+				"tower:reply:2", -- 977
 				tick -- 977
 			) -- 977
 		end -- 977
-	end -- 977
-	if t >= 1.5 then -- 977
-		self:playTowerOnce( -- 982
-			audio, -- 982
-			"book_open", -- 982
-			"sfx", -- 982
-			____exports.TOWER_AUDIO_FILES.bookOpen, -- 982
-			0.82, -- 982
-			"tower:book_open", -- 982
-			tick -- 982
-		) -- 982
-	end -- 982
-	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 982
+		if t >= ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 977
+			self:playTowerOnce( -- 980
+				audio, -- 980
+				"door_open", -- 980
+				"sfx", -- 980
+				____exports.TOWER_AUDIO_FILES.doorOpen, -- 980
+				0.84, -- 980
+				"tower:door_open", -- 980
+				tick -- 980
+			) -- 980
+		end -- 980
+	end -- 980
+	if t >= 1.5 then -- 980
 		self:playTowerOnce( -- 985
 			audio, -- 985
-			"brush1", -- 985
+			"book_open", -- 985
 			"sfx", -- 985
-			____exports.TOWER_AUDIO_FILES.brush1, -- 985
-			0.8, -- 985
-			"tower:brush:row1", -- 985
+			____exports.TOWER_AUDIO_FILES.bookOpen, -- 985
+			0.82, -- 985
+			"tower:book_open", -- 985
 			tick -- 985
 		) -- 985
 	end -- 985
-	if t >= 4.05 and not self.npcCuesPlayed.pour_bowl then -- 985
-		self.npcCuesPlayed.pour_bowl = true -- 988
-		audio:playNpcCue( -- 989
-			"tower:pour_bowl", -- 989
-			"assets/audio/npc/tower_pour_bowl.ogg", -- 989
-			0.58, -- 989
-			0.24, -- 989
-			500, -- 989
-			"sfx" -- 989
-		) -- 989
-	end -- 989
-	if route == "child" then -- 989
-		if t >= 4.35 then -- 989
-			self:playTowerOnce( -- 994
-				audio, -- 994
-				"f03_line", -- 994
-				"voice", -- 994
-				____exports.TOWER_AUDIO_FILES.lineXiaomanLamp, -- 994
-				0.86, -- 994
-				"tower:f03:line_lamp", -- 994
-				tick -- 994
-			) -- 994
-		end -- 994
-		if t >= 4.45 then -- 994
+	if t >= ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 985
+		self:playTowerOnce( -- 988
+			audio, -- 988
+			"brush1", -- 988
+			"sfx", -- 988
+			____exports.TOWER_AUDIO_FILES.brush1, -- 988
+			0.8, -- 988
+			"tower:brush:row1", -- 988
+			tick -- 988
+		) -- 988
+	end -- 988
+	if t >= 4.05 and not self.npcCuesPlayed.pour_bowl then -- 988
+		self.npcCuesPlayed.pour_bowl = true -- 991
+		audio:playNpcCue( -- 992
+			"tower:pour_bowl", -- 992
+			"assets/audio/npc/tower_pour_bowl.ogg", -- 992
+			0.58, -- 992
+			0.24, -- 992
+			500, -- 992
+			"sfx" -- 992
+		) -- 992
+	end -- 992
+	if route == "child" then -- 992
+		if t >= 4.35 then -- 992
 			self:playTowerOnce( -- 997
 				audio, -- 997
-				"f03_bowl", -- 997
-				"sfx", -- 997
-				____exports.TOWER_AUDIO_FILES.bowlSet, -- 997
-				0.8, -- 997
-				"tower:bowl_set", -- 997
+				"f03_line", -- 997
+				"voice", -- 997
+				____exports.TOWER_AUDIO_FILES.lineXiaomanLamp, -- 997
+				0.86, -- 997
+				"tower:f03:line_lamp", -- 997
 				tick -- 997
 			) -- 997
 		end -- 997
-		if t >= 5.05 and not self.npcCuesPlayed.window_open then -- 997
-			self.npcCuesPlayed.window_open = true -- 1000
-			audio:playNpcCue( -- 1001
-				"tower:window_open", -- 1001
-				"assets/audio/npc/tower_window_open.ogg", -- 1001
-				0.62, -- 1001
-				-0.32, -- 1001
-				500, -- 1001
-				"sfx" -- 1001
-			) -- 1001
-		end -- 1001
-		if t >= 5.2 then -- 1001
-			self:playTowerOnce( -- 1004
-				audio, -- 1004
-				"f03_lamp", -- 1004
-				"sfx", -- 1004
-				____exports.TOWER_AUDIO_FILES.lampMove, -- 1004
-				0.82, -- 1004
-				"tower:f03:lamp_move", -- 1004
-				tick -- 1004
+		if t >= 4.45 then -- 997
+			self:playTowerOnce( -- 1000
+				audio, -- 1000
+				"f03_bowl", -- 1000
+				"sfx", -- 1000
+				____exports.TOWER_AUDIO_FILES.bowlSet, -- 1000
+				0.8, -- 1000
+				"tower:bowl_set", -- 1000
+				tick -- 1000
+			) -- 1000
+		end -- 1000
+		if t >= 5.05 and not self.npcCuesPlayed.window_open then -- 1000
+			self.npcCuesPlayed.window_open = true -- 1003
+			audio:playNpcCue( -- 1004
+				"tower:window_open", -- 1004
+				"assets/audio/npc/tower_window_open.ogg", -- 1004
+				0.62, -- 1004
+				-0.32, -- 1004
+				500, -- 1004
+				"sfx" -- 1004
 			) -- 1004
 		end -- 1004
-	else -- 1004
-		if t >= 4.28 then -- 1004
-			self:playTowerOnce( -- 1008
-				audio, -- 1008
-				"m03_line", -- 1008
-				"voice", -- 1008
-				____exports.TOWER_AUDIO_FILES.lineZhoushuName, -- 1008
-				0.9, -- 1008
-				"tower:m03:line_name", -- 1008
-				tick -- 1008
-			) -- 1008
-		end -- 1008
-		if t >= 4.62 then -- 1008
+		if t >= 5.2 then -- 1004
+			self:playTowerOnce( -- 1007
+				audio, -- 1007
+				"f03_lamp", -- 1007
+				"sfx", -- 1007
+				____exports.TOWER_AUDIO_FILES.lampMove, -- 1007
+				0.82, -- 1007
+				"tower:f03:lamp_move", -- 1007
+				tick -- 1007
+			) -- 1007
+		end -- 1007
+	else -- 1007
+		if t >= 4.28 then -- 1007
 			self:playTowerOnce( -- 1011
 				audio, -- 1011
-				"brush2", -- 1011
-				"sfx", -- 1011
-				____exports.TOWER_AUDIO_FILES.brush2, -- 1011
-				0.82, -- 1011
-				"tower:brush:row2", -- 1011
+				"m03_line", -- 1011
+				"voice", -- 1011
+				____exports.TOWER_AUDIO_FILES.lineZhoushuName, -- 1011
+				0.9, -- 1011
+				"tower:m03:line_name", -- 1011
 				tick -- 1011
 			) -- 1011
 		end -- 1011
-		if t >= 5.55 then -- 1011
+		if t >= 4.62 then -- 1011
 			self:playTowerOnce( -- 1014
 				audio, -- 1014
-				"m03_needle", -- 1014
+				"brush2", -- 1014
 				"sfx", -- 1014
-				____exports.TOWER_AUDIO_FILES.needlePlace, -- 1014
-				0.8, -- 1014
-				"tower:m03:needle_place", -- 1014
+				____exports.TOWER_AUDIO_FILES.brush2, -- 1014
+				0.82, -- 1014
+				"tower:brush:row2", -- 1014
 				tick -- 1014
 			) -- 1014
 		end -- 1014
-		if t >= 6.02 then -- 1014
+		if t >= 5.55 then -- 1014
 			self:playTowerOnce( -- 1017
 				audio, -- 1017
-				"m03_bowl", -- 1017
+				"m03_needle", -- 1017
 				"sfx", -- 1017
-				____exports.TOWER_AUDIO_FILES.bowlSet, -- 1017
-				0.82, -- 1017
-				"tower:bowl_set", -- 1017
+				____exports.TOWER_AUDIO_FILES.needlePlace, -- 1017
+				0.8, -- 1017
+				"tower:m03:needle_place", -- 1017
 				tick -- 1017
 			) -- 1017
 		end -- 1017
-	end -- 1017
-end -- 946
-function TowerEndingsPlugin.prototype.composeSubtitle(self, route) -- 1022
-	local t = self.seqElapsed -- 1023
-	if t < ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 1023
-		return "[两下轻敲]  门外厚木上传来两声轻敲。" -- 1025
-	end -- 1025
-	if t < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 1025
-		return "[门内回敲]  静默一息，门后轻轻回敲两声。" -- 1028
+		if t >= 6.02 then -- 1017
+			self:playTowerOnce( -- 1020
+				audio, -- 1020
+				"m03_bowl", -- 1020
+				"sfx", -- 1020
+				____exports.TOWER_AUDIO_FILES.bowlSet, -- 1020
+				0.82, -- 1020
+				"tower:bowl_set", -- 1020
+				tick -- 1020
+			) -- 1020
+		end -- 1020
+	end -- 1020
+end -- 949
+function TowerEndingsPlugin.prototype.composeSubtitle(self, route) -- 1025
+	local t = self.seqElapsed -- 1026
+	if t < ____exports.TOWER_ENDING_TIMINGS.reply1Sec then -- 1026
+		return "[两下轻敲]  门外厚木上传来两声轻敲。" -- 1028
 	end -- 1028
-	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1028
-		return route == "child" and "守卒推门提灯，暖光先照见她怀里的红布袋与铜腰牌。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1031
+	if t < ____exports.TOWER_ENDING_TIMINGS.doorOpenSec then -- 1028
+		return "[门内回敲]  静默一息，门后轻轻回敲两声。" -- 1031
 	end -- 1031
-	if t < ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 1031
-		return route == "child" and "她把红布袋、铜腰牌与纸条摊在案前，守卒展开收籍末页。" or "两人站在值夜室内，守卒摊开收籍末页。" -- 1036
-	end -- 1036
-	if t < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 1036
-		if route == "child" then -- 1036
-			return t < 2.55 and F03_ASK_BROTHER or F03_ANSWER_BROTHER -- 1042
-		end -- 1042
-		return "守卒蘸墨提笔，在第一行写下「小满」。" -- 1044
-	end -- 1044
-	if t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1044
-		return route == "child" and F03_ANSWER_BROTHER or "笔尖停在第二行上方。" -- 1047
+	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1031
+		return route == "child" and "守卒推门提灯，暖光先照见她怀里的红布袋与铜腰牌。" or "守卒推门提灯，周戍牵小满一同跨过门槛。" -- 1034
+	end -- 1034
+	if t < ____exports.TOWER_ENDING_TIMINGS.row1StartSec then -- 1034
+		return route == "child" and "她把红布袋、铜腰牌与纸条摊在案前，守卒展开收籍末页。" or "两人站在值夜室内，守卒摊开收籍末页。" -- 1039
+	end -- 1039
+	if t < ____exports.TOWER_ENDING_TIMINGS.pivotStartSec then -- 1039
+		if route == "child" then -- 1039
+			return t < 2.55 and F03_ASK_BROTHER or F03_ANSWER_BROTHER -- 1045
+		end -- 1045
+		return "守卒蘸墨提笔，在第一行写下「小满」。" -- 1047
 	end -- 1047
-	if route == "child" then -- 1047
-		if t < 6.7 then -- 1047
-			return F03_DIALOGUE -- 1051
-		end -- 1051
-		return "" -- 1053
-	end -- 1053
-	if t < 5.45 then -- 1053
-		return M03_DIALOGUE -- 1056
+	if t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1047
+		return route == "child" and F03_ANSWER_BROTHER or "笔尖停在第二行上方。" -- 1050
+	end -- 1050
+	if route == "child" then -- 1050
+		if t < 6.7 then -- 1050
+			return F03_DIALOGUE -- 1054
+		end -- 1054
+		return "" -- 1056
 	end -- 1056
-	if t < 6.85 then -- 1056
-		return "守卒写满第二行。小满取下红布袋轻放案上，两只手端起热碗。" -- 1059
+	if t < 5.45 then -- 1056
+		return M03_DIALOGUE -- 1059
 	end -- 1059
-	return "" -- 1061
-end -- 1022
-function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1066
-	local live3D = not self.rehearsalActive and ctx.cam.projection ~= nil and self.activeRoute == "child" -- 1073
-	if not self.active then -- 1073
-		if not live3D and not self.rehearsalActive and ctx.p.room.key == "tower" and ctx.p.phase == "tower-enter" and self.doorOpenOverlayElapsed >= 0 then -- 1073
-			local u = clamp01(self.doorOpenOverlayElapsed / 0.9) -- 1077
-			local fade = 1 - smoothstep(0.28, 1, u) -- 1078
-			if fade > 0.02 then -- 1078
-				local route = self.activeRoute -- 1080
-				local openK = smoothstep(0, 0.55, u) -- 1081
-				local cx = ctx.uiW * 0.5 -- 1082
-				local cy = ctx.uiH * 0.46 -- 1083
-				uiDraw:drawRect( -- 1084
-					Rect(0, 0, ctx.uiW, ctx.uiH), -- 1084
-					Color( -- 1084
-						8, -- 1084
-						10, -- 1084
-						16, -- 1084
-						math.floor(145 * fade + 0.5) -- 1084
-					) -- 1084
-				) -- 1084
-				fillRadialGlow( -- 1085
-					uiGlow, -- 1086
-					cx + 42 * (1 - openK), -- 1087
-					cy + 16, -- 1088
-					ctx.uiW * (0.26 + 0.18 * openK), -- 1089
-					ctx.uiH * (0.34 + 0.16 * openK), -- 1090
-					Color( -- 1091
-						248, -- 1091
-						212, -- 1091
-						144, -- 1091
-						math.floor(128 * fade + 0.5) -- 1091
-					), -- 1091
-					Color(220, 154, 72, 0), -- 1092
-					18 -- 1093
-				) -- 1093
-				self:drawMingLantern( -- 1095
-					uiInkDraw, -- 1095
-					uiGlow, -- 1095
-					cx + 66 - openK * 24, -- 1095
-					cy + 28, -- 1095
-					1.05, -- 1095
-					fade * (0.45 + 0.55 * openK), -- 1095
-					1 -- 1095
-				) -- 1095
-				local cap = route == "child" and "守卒推门提灯，探身望向门外。" or "守卒推门提灯，暖光洒向门槛前的兄妹。" -- 1096
-				drawSilkVeil( -- 1099
-					uiDraw, -- 1099
-					uiArt, -- 1099
-					"tower_door_open_veil", -- 1099
-					cx, -- 1099
-					ctx.uiH - 86, -- 1099
-					560, -- 1099
-					38, -- 1099
-					PALETTE.inkWarm, -- 1099
-					0.78 * fade, -- 1099
-					2 -- 1099
-				) -- 1099
-				ctx.texts:put( -- 1100
-					"sm", -- 1100
-					cap, -- 1100
-					cx, -- 1100
-					ctx.uiH - 86, -- 1100
-					toColor(PALETTE.amberCore), -- 1100
-					0.5, -- 1100
-					0.5, -- 1100
-					"Center", -- 1100
-					1, -- 1100
-					fade, -- 1100
-					0.08 -- 1100
-				) -- 1100
-			end -- 1100
-		end -- 1100
-		return false -- 1103
-	end -- 1103
-	local route = self.activeRoute -- 1106
-	local t = self.seqElapsed -- 1107
-	local lampProg = route == "child" and smoothstep(5.2, 6.75, t) or 0 -- 1108
-	local scaled = computeScaledAnchors(ctx.uiW, ctx.uiH, lampProg) -- 1109
-	local s = scaled.s -- 1110
-	local ox = scaled.ox -- 1111
-	local oy = scaled.oy -- 1112
-	if live3D then -- 1112
-		local barH = math.floor(52 * s + 0.5) -- 1116
-		uiInkDraw:drawRect( -- 1117
-			Rect(0, ctx.uiH - barH, ctx.uiW, barH), -- 1117
-			Color(7, 9, 14, 232) -- 1117
-		) -- 1117
-		uiInkDraw:drawRect( -- 1118
-			Rect(0, 0, ctx.uiW, barH), -- 1118
-			Color(7, 9, 14, 232) -- 1118
-		) -- 1118
-		uiInkDraw:drawSegment( -- 1119
-			Vec2(0, ctx.uiH - barH), -- 1119
-			Vec2(ctx.uiW, ctx.uiH - barH), -- 1119
-			0.8, -- 1119
-			toColor(PALETTE.silkDim, 74) -- 1119
-		) -- 1119
-		uiInkDraw:drawSegment( -- 1120
-			Vec2(0, barH), -- 1120
-			Vec2(ctx.uiW, barH), -- 1120
-			0.8, -- 1120
-			toColor(PALETTE.silkDim, 74) -- 1120
+	if t < 6.85 then -- 1059
+		return "守卒写满第二行。小满取下红布袋轻放案上，两只手端起热碗。" -- 1062
+	end -- 1062
+	return "" -- 1064
+end -- 1025
+function TowerEndingsPlugin.prototype.drawCutsceneOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1069
+	local live3D = not self.rehearsalActive and ctx.cam.projection ~= nil and self.activeRoute == "child" -- 1076
+	if not self.active then -- 1076
+		if not live3D and not self.rehearsalActive and (ctx.p.room.key == "tower" or ctx.p.room.key == "xiaoman_journey") and ctx.p.phase == "tower-enter" and self.doorOpenOverlayElapsed >= 0 then -- 1076
+			local u = clamp01(self.doorOpenOverlayElapsed / 0.9) -- 1080
+			local fade = 1 - smoothstep(0.28, 1, u) -- 1081
+			if fade > 0.02 then -- 1081
+				local route = self.activeRoute -- 1083
+				local openK = smoothstep(0, 0.55, u) -- 1084
+				local cx = ctx.uiW * 0.5 -- 1085
+				local cy = ctx.uiH * 0.46 -- 1086
+				uiDraw:drawRect( -- 1087
+					Rect(0, 0, ctx.uiW, ctx.uiH), -- 1087
+					Color( -- 1087
+						8, -- 1087
+						10, -- 1087
+						16, -- 1087
+						math.floor(145 * fade + 0.5) -- 1087
+					) -- 1087
+				) -- 1087
+				fillRadialGlow( -- 1088
+					uiGlow, -- 1089
+					cx + 42 * (1 - openK), -- 1090
+					cy + 16, -- 1091
+					ctx.uiW * (0.26 + 0.18 * openK), -- 1092
+					ctx.uiH * (0.34 + 0.16 * openK), -- 1093
+					Color( -- 1094
+						248, -- 1094
+						212, -- 1094
+						144, -- 1094
+						math.floor(128 * fade + 0.5) -- 1094
+					), -- 1094
+					Color(220, 154, 72, 0), -- 1095
+					18 -- 1096
+				) -- 1096
+				self:drawMingLantern( -- 1098
+					uiInkDraw, -- 1098
+					uiGlow, -- 1098
+					cx + 66 - openK * 24, -- 1098
+					cy + 28, -- 1098
+					1.05, -- 1098
+					fade * (0.45 + 0.55 * openK), -- 1098
+					1 -- 1098
+				) -- 1098
+				local cap = route == "child" and "守卒推门提灯，探身望向门外。" or "守卒推门提灯，暖光洒向门槛前的兄妹。" -- 1099
+				drawSilkVeil( -- 1102
+					uiDraw, -- 1102
+					uiArt, -- 1102
+					"tower_door_open_veil", -- 1102
+					cx, -- 1102
+					ctx.uiH - 86, -- 1102
+					560, -- 1102
+					38, -- 1102
+					PALETTE.inkWarm, -- 1102
+					0.78 * fade, -- 1102
+					2 -- 1102
+				) -- 1102
+				ctx.texts:put( -- 1103
+					"sm", -- 1103
+					cap, -- 1103
+					cx, -- 1103
+					ctx.uiH - 86, -- 1103
+					toColor(PALETTE.amberCore), -- 1103
+					0.5, -- 1103
+					0.5, -- 1103
+					"Center", -- 1103
+					1, -- 1103
+					fade, -- 1103
+					0.08 -- 1103
+				) -- 1103
+			end -- 1103
+		end -- 1103
+		return false -- 1106
+	end -- 1106
+	local route = self.activeRoute -- 1109
+	local t = self.seqElapsed -- 1110
+	local lampProg = route == "child" and smoothstep(5.2, 6.75, t) or 0 -- 1111
+	local scaled = computeScaledAnchors(ctx.uiW, ctx.uiH, lampProg) -- 1112
+	local s = scaled.s -- 1113
+	local ox = scaled.ox -- 1114
+	local oy = scaled.oy -- 1115
+	if live3D then -- 1115
+		local barH = math.floor(52 * s + 0.5) -- 1119
+		uiInkDraw:drawRect( -- 1120
+			Rect(0, ctx.uiH - barH, ctx.uiW, barH), -- 1120
+			Color(7, 9, 14, 232) -- 1120
 		) -- 1120
-		self:drawDialogueSubtitle( -- 1121
-			uiDraw, -- 1121
-			uiInkDraw, -- 1121
-			uiArt, -- 1121
-			ctx, -- 1121
-			route, -- 1121
-			s, -- 1121
-			barH -- 1121
+		uiInkDraw:drawRect( -- 1121
+			Rect(0, 0, ctx.uiW, barH), -- 1121
+			Color(7, 9, 14, 232) -- 1121
 		) -- 1121
-		return true -- 1122
-	end -- 1122
-	uiDraw:drawRect( -- 1126
-		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1126
-		Color(8, 10, 16, 255) -- 1126
-	) -- 1126
-	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1126
-		self:drawAct1PorchAndDoor( -- 1130
-			uiDraw, -- 1130
-			uiInkDraw, -- 1130
-			uiArt, -- 1130
-			uiGlow, -- 1130
-			ctx, -- 1130
-			route, -- 1130
-			s, -- 1130
-			ox, -- 1130
-			oy -- 1130
-		) -- 1130
-		local fadeOut = smoothstep(1.22, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec, t) -- 1132
-		if fadeOut > 0.01 then -- 1132
-			uiInkDraw:drawRect( -- 1134
-				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1134
-				Color( -- 1134
-					8, -- 1134
-					10, -- 1134
-					16, -- 1134
-					math.floor(230 * fadeOut + 0.5) -- 1134
-				) -- 1134
-			) -- 1134
-		end -- 1134
-	else -- 1134
-		self:drawAct2And3Guardroom( -- 1138
-			uiDraw, -- 1138
-			uiInkDraw, -- 1138
-			uiArt, -- 1138
-			uiGlow, -- 1138
-			ctx, -- 1138
-			route, -- 1138
-			lampProg, -- 1138
-			s, -- 1138
-			ox, -- 1138
-			oy -- 1138
-		) -- 1138
-		local fadeIn = 1 - smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec + 0.24, t) -- 1139
-		if fadeIn > 0.01 then -- 1139
-			uiInkDraw:drawRect( -- 1141
-				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1141
-				Color( -- 1141
-					8, -- 1141
-					10, -- 1141
-					16, -- 1141
-					math.floor(220 * fadeIn + 0.5) -- 1141
-				) -- 1141
-			) -- 1141
-		end -- 1141
-	end -- 1141
-	local barH = math.floor(____exports.TOWER_SHOT_LAYOUT.letterboxH * s + 0.5) -- 1146
-	uiInkDraw:drawRect( -- 1147
-		Rect(0, ctx.uiH - barH, ctx.uiW, barH), -- 1147
-		Color(7, 9, 14, 248) -- 1147
-	) -- 1147
-	uiInkDraw:drawRect( -- 1148
-		Rect(0, 0, ctx.uiW, barH), -- 1148
-		Color(7, 9, 14, 248) -- 1148
-	) -- 1148
-	uiInkDraw:drawSegment( -- 1149
-		Vec2(0, ctx.uiH - barH), -- 1149
-		Vec2(ctx.uiW, ctx.uiH - barH), -- 1149
-		0.9, -- 1149
-		toColor(PALETTE.silkDim, 82) -- 1149
-	) -- 1149
-	uiInkDraw:drawSegment( -- 1150
-		Vec2(0, barH), -- 1150
-		Vec2(ctx.uiW, barH), -- 1150
-		0.9, -- 1150
-		toColor(PALETTE.silkDim, 82) -- 1150
+		uiInkDraw:drawSegment( -- 1122
+			Vec2(0, ctx.uiH - barH), -- 1122
+			Vec2(ctx.uiW, ctx.uiH - barH), -- 1122
+			0.8, -- 1122
+			toColor(PALETTE.silkDim, 74) -- 1122
+		) -- 1122
+		uiInkDraw:drawSegment( -- 1123
+			Vec2(0, barH), -- 1123
+			Vec2(ctx.uiW, barH), -- 1123
+			0.8, -- 1123
+			toColor(PALETTE.silkDim, 74) -- 1123
+		) -- 1123
+		self:drawDialogueSubtitle( -- 1124
+			uiDraw, -- 1124
+			uiInkDraw, -- 1124
+			uiArt, -- 1124
+			ctx, -- 1124
+			route, -- 1124
+			s, -- 1124
+			barH -- 1124
+		) -- 1124
+		return true -- 1125
+	end -- 1125
+	uiDraw:drawRect( -- 1129
+		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1129
+		Color(8, 10, 16, 255) -- 1129
+	) -- 1129
+	if t < ____exports.TOWER_ENDING_TIMINGS.indoorCutSec then -- 1129
+		self:drawAct1PorchAndDoor( -- 1133
+			uiDraw, -- 1133
+			uiInkDraw, -- 1133
+			uiArt, -- 1133
+			uiGlow, -- 1133
+			ctx, -- 1133
+			route, -- 1133
+			s, -- 1133
+			ox, -- 1133
+			oy -- 1133
+		) -- 1133
+		local fadeOut = smoothstep(1.22, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec, t) -- 1135
+		if fadeOut > 0.01 then -- 1135
+			uiInkDraw:drawRect( -- 1137
+				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1137
+				Color( -- 1137
+					8, -- 1137
+					10, -- 1137
+					16, -- 1137
+					math.floor(230 * fadeOut + 0.5) -- 1137
+				) -- 1137
+			) -- 1137
+		end -- 1137
+	else -- 1137
+		self:drawAct2And3Guardroom( -- 1141
+			uiDraw, -- 1141
+			uiInkDraw, -- 1141
+			uiArt, -- 1141
+			uiGlow, -- 1141
+			ctx, -- 1141
+			route, -- 1141
+			lampProg, -- 1141
+			s, -- 1141
+			ox, -- 1141
+			oy -- 1141
+		) -- 1141
+		local fadeIn = 1 - smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, ____exports.TOWER_ENDING_TIMINGS.indoorCutSec + 0.24, t) -- 1142
+		if fadeIn > 0.01 then -- 1142
+			uiInkDraw:drawRect( -- 1144
+				Rect(0, 0, ctx.uiW, ctx.uiH), -- 1144
+				Color( -- 1144
+					8, -- 1144
+					10, -- 1144
+					16, -- 1144
+					math.floor(220 * fadeIn + 0.5) -- 1144
+				) -- 1144
+			) -- 1144
+		end -- 1144
+	end -- 1144
+	local barH = math.floor(____exports.TOWER_SHOT_LAYOUT.letterboxH * s + 0.5) -- 1149
+	uiInkDraw:drawRect( -- 1150
+		Rect(0, ctx.uiH - barH, ctx.uiW, barH), -- 1150
+		Color(7, 9, 14, 248) -- 1150
 	) -- 1150
-	self:drawDialogueSubtitle( -- 1153
-		uiDraw, -- 1153
-		uiInkDraw, -- 1153
-		uiArt, -- 1153
-		ctx, -- 1153
-		route, -- 1153
-		s, -- 1153
-		barH -- 1153
+	uiInkDraw:drawRect( -- 1151
+		Rect(0, 0, ctx.uiW, barH), -- 1151
+		Color(7, 9, 14, 248) -- 1151
+	) -- 1151
+	uiInkDraw:drawSegment( -- 1152
+		Vec2(0, ctx.uiH - barH), -- 1152
+		Vec2(ctx.uiW, ctx.uiH - barH), -- 1152
+		0.9, -- 1152
+		toColor(PALETTE.silkDim, 82) -- 1152
+	) -- 1152
+	uiInkDraw:drawSegment( -- 1153
+		Vec2(0, barH), -- 1153
+		Vec2(ctx.uiW, barH), -- 1153
+		0.9, -- 1153
+		toColor(PALETTE.silkDim, 82) -- 1153
 	) -- 1153
-	return true -- 1155
-end -- 1066
-function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, s, ox, oy) -- 1160
-	local t = self.seqElapsed -- 1171
-	local isLowpoly = route == "child" -- 1172
-	local openK = smoothstep(____exports.TOWER_ENDING_TIMINGS.doorOpenSec, 1.24, t) -- 1173
-	local doorCx = ox + ____exports.TOWER_SHOT_LAYOUT.doorCenterX * s -- 1174
-	local threshY = oy + ____exports.TOWER_SHOT_LAYOUT.thresholdY * s -- 1175
-	local doorW = ____exports.TOWER_SHOT_LAYOUT.doorW * s -- 1176
-	local doorH = ____exports.TOWER_SHOT_LAYOUT.doorH * s -- 1177
-	local doorL = doorCx - doorW * 0.5 -- 1178
-	local doorR = doorCx + doorW * 0.5 -- 1179
-	local k1Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.knock1Sec) / 0.055) ^ 2) -- 1182
-	local k2Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.knock2Sec) / 0.055) ^ 2) -- 1183
-	local r1Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply1Sec) / 0.06) ^ 2) -- 1184
-	local r2Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply2Sec) / 0.06) ^ 2) -- 1185
-	local doorShakeX = (k1Pulse + k2Pulse) * 2.4 * s * math.sin(t * 95) + (r1Pulse + r2Pulse) * 1.4 * s * math.sin(t * 80) -- 1186
-	if isLowpoly then -- 1186
-		local light = lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, openK * 0.62) -- 1191
-		fillVGradRect( -- 1192
-			uiDraw, -- 1193
-			0, -- 1193
-			0, -- 1193
-			ctx.uiW, -- 1193
-			ctx.uiH, -- 1193
-			Color(12, 16, 26, 255), -- 1194
-			Color(20, 28, 44, 255) -- 1195
-		) -- 1195
-		local wallCol = shadeSurface( -- 1198
-			MING_MATERIALS.mingBrickDark.base, -- 1198
-			vec3(0, 0, -1), -- 1198
-			24, -- 1198
-			1, -- 1198
-			light, -- 1198
-			MING_MATERIALS.mingBrickDark -- 1198
+	self:drawDialogueSubtitle( -- 1156
+		uiDraw, -- 1156
+		uiInkDraw, -- 1156
+		uiArt, -- 1156
+		ctx, -- 1156
+		route, -- 1156
+		s, -- 1156
+		barH -- 1156
+	) -- 1156
+	return true -- 1158
+end -- 1069
+function TowerEndingsPlugin.prototype.drawAct1PorchAndDoor(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, s, ox, oy) -- 1163
+	local t = self.seqElapsed -- 1174
+	local isLowpoly = route == "child" -- 1175
+	local openK = smoothstep(____exports.TOWER_ENDING_TIMINGS.doorOpenSec, 1.24, t) -- 1176
+	local doorCx = ox + ____exports.TOWER_SHOT_LAYOUT.doorCenterX * s -- 1177
+	local threshY = oy + ____exports.TOWER_SHOT_LAYOUT.thresholdY * s -- 1178
+	local doorW = ____exports.TOWER_SHOT_LAYOUT.doorW * s -- 1179
+	local doorH = ____exports.TOWER_SHOT_LAYOUT.doorH * s -- 1180
+	local doorL = doorCx - doorW * 0.5 -- 1181
+	local doorR = doorCx + doorW * 0.5 -- 1182
+	local k1Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.knock1Sec) / 0.055) ^ 2) -- 1185
+	local k2Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.knock2Sec) / 0.055) ^ 2) -- 1186
+	local r1Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply1Sec) / 0.06) ^ 2) -- 1187
+	local r2Pulse = math.exp(-((t - ____exports.TOWER_ENDING_TIMINGS.reply2Sec) / 0.06) ^ 2) -- 1188
+	local doorShakeX = (k1Pulse + k2Pulse) * 2.4 * s * math.sin(t * 95) + (r1Pulse + r2Pulse) * 1.4 * s * math.sin(t * 80) -- 1189
+	if isLowpoly then -- 1189
+		local light = lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, openK * 0.62) -- 1194
+		fillVGradRect( -- 1195
+			uiDraw, -- 1196
+			0, -- 1196
+			0, -- 1196
+			ctx.uiW, -- 1196
+			ctx.uiH, -- 1196
+			Color(12, 16, 26, 255), -- 1197
+			Color(20, 28, 44, 255) -- 1198
 		) -- 1198
-		local jambCol = shadeSurface( -- 1199
-			MING_MATERIALS.mingBrick.base, -- 1199
-			vec3(0.75, 0.15, -0.64), -- 1199
-			10, -- 1199
-			1, -- 1199
-			light, -- 1199
-			MING_MATERIALS.mingBrick -- 1199
-		) -- 1199
-		local jambRCol = shadeSurface( -- 1200
-			MING_MATERIALS.mingBrick.base, -- 1200
-			vec3(-0.75, 0.15, -0.64), -- 1200
-			10, -- 1200
-			1, -- 1200
-			light, -- 1200
-			MING_MATERIALS.mingBrick -- 1200
-		) -- 1200
-		local lintelCol = shadeSurface( -- 1201
-			MING_MATERIALS.mingStoneStep.base, -- 1201
-			vec3(0, -0.55, -0.83), -- 1201
-			6, -- 1201
+		local wallCol = shadeSurface( -- 1201
+			MING_MATERIALS.mingBrickDark.base, -- 1201
+			vec3(0, 0, -1), -- 1201
+			24, -- 1201
 			1, -- 1201
 			light, -- 1201
-			MING_MATERIALS.mingStoneStep -- 1201
+			MING_MATERIALS.mingBrickDark -- 1201
 		) -- 1201
-		local stepCol = shadeSurface( -- 1202
-			MING_MATERIALS.mingStoneStep.base, -- 1202
-			vec3(0, 0.92, -0.39), -- 1202
-			0, -- 1202
+		local jambCol = shadeSurface( -- 1202
+			MING_MATERIALS.mingBrick.base, -- 1202
+			vec3(0.75, 0.15, -0.64), -- 1202
+			10, -- 1202
 			1, -- 1202
 			light, -- 1202
-			MING_MATERIALS.mingStoneStep -- 1202
+			MING_MATERIALS.mingBrick -- 1202
 		) -- 1202
-		uiDraw:drawRect( -- 1204
-			Rect(0, threshY, doorL - 26 * s, ctx.uiH - threshY), -- 1204
-			toColor(wallCol) -- 1204
+		local jambRCol = shadeSurface( -- 1203
+			MING_MATERIALS.mingBrick.base, -- 1203
+			vec3(-0.75, 0.15, -0.64), -- 1203
+			10, -- 1203
+			1, -- 1203
+			light, -- 1203
+			MING_MATERIALS.mingBrick -- 1203
+		) -- 1203
+		local lintelCol = shadeSurface( -- 1204
+			MING_MATERIALS.mingStoneStep.base, -- 1204
+			vec3(0, -0.55, -0.83), -- 1204
+			6, -- 1204
+			1, -- 1204
+			light, -- 1204
+			MING_MATERIALS.mingStoneStep -- 1204
 		) -- 1204
-		uiDraw:drawRect( -- 1205
-			Rect(doorR + 26 * s, threshY, ctx.uiW - (doorR + 26 * s), ctx.uiH - threshY), -- 1205
-			toColor(wallCol) -- 1205
+		local stepCol = shadeSurface( -- 1205
+			MING_MATERIALS.mingStoneStep.base, -- 1205
+			vec3(0, 0.92, -0.39), -- 1205
+			0, -- 1205
+			1, -- 1205
+			light, -- 1205
+			MING_MATERIALS.mingStoneStep -- 1205
 		) -- 1205
-		uiDraw:drawPolygon( -- 1207
-			{ -- 1207
-				Vec2(doorL - 26 * s, threshY), -- 1208
-				Vec2(doorL, threshY + 12 * s), -- 1209
-				Vec2(doorL, threshY + doorH - 8 * s), -- 1210
-				Vec2(doorL - 26 * s, threshY + doorH + 18 * s) -- 1211
-			}, -- 1211
-			toColor(jambCol), -- 1212
-			1, -- 1212
-			toColor(PALETTE.silkDim, 68) -- 1212
-		) -- 1212
-		uiDraw:drawPolygon( -- 1213
-			{ -- 1213
-				Vec2(doorR + 26 * s, threshY), -- 1214
-				Vec2(doorR, threshY + 12 * s), -- 1215
-				Vec2(doorR, threshY + doorH - 8 * s), -- 1216
-				Vec2(doorR + 26 * s, threshY + doorH + 18 * s) -- 1217
-			}, -- 1217
-			toColor(jambRCol), -- 1218
-			1, -- 1218
-			toColor(PALETTE.silkDim, 68) -- 1218
-		) -- 1218
-		uiDraw:drawPolygon( -- 1220
-			{ -- 1220
-				Vec2(doorL - 44 * s, threshY + doorH + 18 * s), -- 1221
-				Vec2(doorR + 44 * s, threshY + doorH + 18 * s), -- 1222
-				Vec2(doorR + 58 * s, threshY + doorH + 92 * s), -- 1223
-				Vec2(doorL - 58 * s, threshY + doorH + 92 * s) -- 1224
-			}, -- 1224
-			toColor(lintelCol), -- 1225
-			1.1, -- 1225
-			toColor(STONE_EDGE_FALLBACK, 130) -- 1225
-		) -- 1225
-		uiDraw:drawRect( -- 1227
-			Rect(0, 0, ctx.uiW, threshY), -- 1227
-			Color(16, 20, 30, 255) -- 1227
-		) -- 1227
-		uiDraw:drawPolygon( -- 1228
-			{ -- 1228
-				Vec2(doorL - 58 * s, threshY - 20 * s), -- 1229
-				Vec2(doorR + 58 * s, threshY - 20 * s), -- 1230
-				Vec2(doorR + 28 * s, threshY + 12 * s), -- 1231
-				Vec2(doorL - 28 * s, threshY + 12 * s) -- 1232
-			}, -- 1232
-			toColor(stepCol), -- 1233
-			1, -- 1233
-			toColor(STONE_EDGE_FALLBACK, 150) -- 1233
-		) -- 1233
-		uiDraw:drawPolygon( -- 1235
-			{ -- 1235
-				Vec2(0, 0), -- 1236
-				Vec2(142 * s, 0), -- 1237
-				Vec2(114 * s, ctx.uiH), -- 1238
-				Vec2(0, ctx.uiH) -- 1239
-			}, -- 1239
-			Color(10, 14, 22, 220) -- 1240
-		) -- 1240
-		uiDraw:drawPolygon( -- 1241
-			{ -- 1241
-				Vec2(ctx.uiW - 142 * s, 0), -- 1242
-				Vec2(ctx.uiW, 0), -- 1243
-				Vec2(ctx.uiW, ctx.uiH), -- 1244
-				Vec2(ctx.uiW - 114 * s, ctx.uiH) -- 1245
-			}, -- 1245
-			Color(10, 14, 22, 220) -- 1246
-		) -- 1246
-	else -- 1246
-		fillVGradRect( -- 1249
-			uiDraw, -- 1250
-			0, -- 1250
-			0, -- 1250
-			ctx.uiW, -- 1250
-			ctx.uiH, -- 1250
-			Color(18, 22, 32, 255), -- 1251
-			Color(32, 38, 52, 255) -- 1252
-		) -- 1252
-		uiDraw:drawPolygon( -- 1255
-			{ -- 1255
-				Vec2(0, threshY), -- 1256
-				Vec2(doorL, threshY), -- 1257
-				Vec2(doorL, threshY + 188 * s), -- 1258
-				Vec2(doorL * 0.55, threshY + 230 * s), -- 1259
-				Vec2(doorL * 0.22, threshY + 172 * s), -- 1260
-				Vec2(0, threshY + 196 * s) -- 1261
-			}, -- 1261
-			Color(26, 30, 40, 235) -- 1262
-		) -- 1262
-		uiDraw:drawPolygon( -- 1263
-			{ -- 1263
-				Vec2(doorR, threshY), -- 1264
-				Vec2(ctx.uiW, threshY), -- 1265
-				Vec2(ctx.uiW, threshY + 218 * s), -- 1266
-				Vec2(doorR + (ctx.uiW - doorR) * 0.56, threshY + 248 * s), -- 1267
-				Vec2(doorR, threshY + 178 * s) -- 1268
-			}, -- 1268
-			Color(26, 30, 40, 235) -- 1269
-		) -- 1269
-		uiDraw:drawRect( -- 1271
-			Rect(0, threshY, doorL, ctx.uiH - threshY), -- 1271
-			Color(54, 56, 62, 255), -- 1271
-			1, -- 1271
-			Color(88, 90, 96, 155) -- 1271
-		) -- 1271
-		uiDraw:drawRect( -- 1272
-			Rect(doorR, threshY, ctx.uiW - doorR, ctx.uiH - threshY), -- 1272
-			Color(54, 56, 62, 255), -- 1272
-			1, -- 1272
-			Color(88, 90, 96, 155) -- 1272
+		uiDraw:drawRect( -- 1207
+			Rect(0, threshY, doorL - 26 * s, ctx.uiH - threshY), -- 1207
+			toColor(wallCol) -- 1207
+		) -- 1207
+		uiDraw:drawRect( -- 1208
+			Rect(doorR + 26 * s, threshY, ctx.uiW - (doorR + 26 * s), ctx.uiH - threshY), -- 1208
+			toColor(wallCol) -- 1208
+		) -- 1208
+		uiDraw:drawPolygon( -- 1210
+			{ -- 1210
+				Vec2(doorL - 26 * s, threshY), -- 1211
+				Vec2(doorL, threshY + 12 * s), -- 1212
+				Vec2(doorL, threshY + doorH - 8 * s), -- 1213
+				Vec2(doorL - 26 * s, threshY + doorH + 18 * s) -- 1214
+			}, -- 1214
+			toColor(jambCol), -- 1215
+			1, -- 1215
+			toColor(PALETTE.silkDim, 68) -- 1215
+		) -- 1215
+		uiDraw:drawPolygon( -- 1216
+			{ -- 1216
+				Vec2(doorR + 26 * s, threshY), -- 1217
+				Vec2(doorR, threshY + 12 * s), -- 1218
+				Vec2(doorR, threshY + doorH - 8 * s), -- 1219
+				Vec2(doorR + 26 * s, threshY + doorH + 18 * s) -- 1220
+			}, -- 1220
+			toColor(jambRCol), -- 1221
+			1, -- 1221
+			toColor(PALETTE.silkDim, 68) -- 1221
+		) -- 1221
+		uiDraw:drawPolygon( -- 1223
+			{ -- 1223
+				Vec2(doorL - 44 * s, threshY + doorH + 18 * s), -- 1224
+				Vec2(doorR + 44 * s, threshY + doorH + 18 * s), -- 1225
+				Vec2(doorR + 58 * s, threshY + doorH + 92 * s), -- 1226
+				Vec2(doorL - 58 * s, threshY + doorH + 92 * s) -- 1227
+			}, -- 1227
+			toColor(lintelCol), -- 1228
+			1.1, -- 1228
+			toColor(STONE_EDGE_FALLBACK, 130) -- 1228
+		) -- 1228
+		uiDraw:drawRect( -- 1230
+			Rect(0, 0, ctx.uiW, threshY), -- 1230
+			Color(16, 20, 30, 255) -- 1230
+		) -- 1230
+		uiDraw:drawPolygon( -- 1231
+			{ -- 1231
+				Vec2(doorL - 58 * s, threshY - 20 * s), -- 1232
+				Vec2(doorR + 58 * s, threshY - 20 * s), -- 1233
+				Vec2(doorR + 28 * s, threshY + 12 * s), -- 1234
+				Vec2(doorL - 28 * s, threshY + 12 * s) -- 1235
+			}, -- 1235
+			toColor(stepCol), -- 1236
+			1, -- 1236
+			toColor(STONE_EDGE_FALLBACK, 150) -- 1236
+		) -- 1236
+		uiDraw:drawPolygon( -- 1238
+			{ -- 1238
+				Vec2(0, 0), -- 1239
+				Vec2(142 * s, 0), -- 1240
+				Vec2(114 * s, ctx.uiH), -- 1241
+				Vec2(0, ctx.uiH) -- 1242
+			}, -- 1242
+			Color(10, 14, 22, 220) -- 1243
+		) -- 1243
+		uiDraw:drawPolygon( -- 1244
+			{ -- 1244
+				Vec2(ctx.uiW - 142 * s, 0), -- 1245
+				Vec2(ctx.uiW, 0), -- 1246
+				Vec2(ctx.uiW, ctx.uiH), -- 1247
+				Vec2(ctx.uiW - 114 * s, ctx.uiH) -- 1248
+			}, -- 1248
+			Color(10, 14, 22, 220) -- 1249
+		) -- 1249
+	else -- 1249
+		fillVGradRect( -- 1252
+			uiDraw, -- 1253
+			0, -- 1253
+			0, -- 1253
+			ctx.uiW, -- 1253
+			ctx.uiH, -- 1253
+			Color(18, 22, 32, 255), -- 1254
+			Color(32, 38, 52, 255) -- 1255
+		) -- 1255
+		uiDraw:drawPolygon( -- 1258
+			{ -- 1258
+				Vec2(0, threshY), -- 1259
+				Vec2(doorL, threshY), -- 1260
+				Vec2(doorL, threshY + 188 * s), -- 1261
+				Vec2(doorL * 0.55, threshY + 230 * s), -- 1262
+				Vec2(doorL * 0.22, threshY + 172 * s), -- 1263
+				Vec2(0, threshY + 196 * s) -- 1264
+			}, -- 1264
+			Color(26, 30, 40, 235) -- 1265
+		) -- 1265
+		uiDraw:drawPolygon( -- 1266
+			{ -- 1266
+				Vec2(doorR, threshY), -- 1267
+				Vec2(ctx.uiW, threshY), -- 1268
+				Vec2(ctx.uiW, threshY + 218 * s), -- 1269
+				Vec2(doorR + (ctx.uiW - doorR) * 0.56, threshY + 248 * s), -- 1270
+				Vec2(doorR, threshY + 178 * s) -- 1271
+			}, -- 1271
+			Color(26, 30, 40, 235) -- 1272
 		) -- 1272
-		uiDraw:drawRect( -- 1273
-			Rect(doorL - 28 * s, threshY + doorH, doorW + 56 * s, 68 * s), -- 1273
-			Color(72, 68, 62, 255), -- 1273
-			1, -- 1273
-			Color(124, 114, 100, 175) -- 1273
-		) -- 1273
-		local row = 0 -- 1274
-		do -- 1274
-			row = 0 -- 1275
-			while row < 10 do -- 1275
-				local by = threshY + row * 46 * s -- 1276
-				uiDraw:drawSegment( -- 1277
-					Vec2(0, by), -- 1277
-					Vec2(doorL, by), -- 1277
-					1, -- 1277
-					Color(34, 36, 42, 175) -- 1277
-				) -- 1277
-				uiDraw:drawSegment( -- 1278
-					Vec2(doorR, by), -- 1278
-					Vec2(ctx.uiW, by), -- 1278
-					1, -- 1278
-					Color(34, 36, 42, 175) -- 1278
-				) -- 1278
-				local stag = row % 2 * 34 * s -- 1279
-				local col = 0 -- 1280
-				do -- 1280
-					col = 0 -- 1281
-					while col < 7 do -- 1281
-						local lx = stag + col * 68 * s -- 1282
-						if lx > 4 * s and lx < doorL - 4 * s then -- 1282
-							uiDraw:drawSegment( -- 1284
-								Vec2(lx, by), -- 1284
-								Vec2(lx, by + 46 * s), -- 1284
-								0.9, -- 1284
-								Color(36, 38, 44, 130) -- 1284
-							) -- 1284
-						end -- 1284
-						local rx = doorR + stag + col * 68 * s -- 1286
-						if rx > doorR + 4 * s and rx < ctx.uiW - 4 * s then -- 1286
-							uiDraw:drawSegment( -- 1288
-								Vec2(rx, by), -- 1288
-								Vec2(rx, by + 46 * s), -- 1288
-								0.9, -- 1288
-								Color(36, 38, 44, 130) -- 1288
-							) -- 1288
-						end -- 1288
-						col = col + 1 -- 1281
-					end -- 1281
-				end -- 1281
-				row = row + 1 -- 1275
-			end -- 1275
-		end -- 1275
-		uiDraw:drawRect( -- 1293
-			Rect(0, 0, ctx.uiW, threshY), -- 1293
-			Color(28, 26, 28, 255) -- 1293
-		) -- 1293
-		uiDraw:drawRect( -- 1294
-			Rect(doorL - 36 * s, threshY - 12 * s, doorW + 72 * s, 22 * s), -- 1294
-			Color(96, 94, 92, 255), -- 1294
-			1, -- 1294
-			Color(156, 152, 144, 175) -- 1294
-		) -- 1294
-	end -- 1294
-	uiArt:tryPlacePath( -- 1298
-		"assets/art/tex_diorama_ming.clip|ming_brick", -- 1298
-		"fe05_porch_wall_l", -- 1298
-		doorL * 0.5, -- 1298
-		threshY + (ctx.uiH - threshY) * 0.5, -- 1298
-		math.max(12, doorL), -- 1298
-		math.max(12, ctx.uiH - threshY), -- 1298
-		{ -- 1298
-			color = isLowpoly and Color(86, 98, 114, 255) or Color(118, 114, 110, 255), -- 1299
-			opacity = 0.42, -- 1300
-			smooth = true, -- 1301
-			layer = 0 -- 1302
-		} -- 1302
-	) -- 1302
-	uiArt:tryPlacePath( -- 1304
-		"assets/art/tex_diorama_ming.clip|ming_brick", -- 1304
-		"fe05_porch_wall_r", -- 1304
-		doorR + (ctx.uiW - doorR) * 0.5, -- 1304
-		threshY + (ctx.uiH - threshY) * 0.5, -- 1304
-		math.max(12, ctx.uiW - doorR), -- 1304
-		math.max(12, ctx.uiH - threshY), -- 1304
-		{ -- 1304
-			color = isLowpoly and Color(86, 98, 114, 255) or Color(118, 114, 110, 255), -- 1305
-			opacity = 0.42, -- 1306
-			smooth = true, -- 1307
-			layer = 0 -- 1308
-		} -- 1308
-	) -- 1308
-	local innerWarm = 0.22 + openK * 0.78 + (r1Pulse + r2Pulse) * 0.14 -- 1312
-	fillVGradRect( -- 1313
-		uiDraw, -- 1314
-		doorL, -- 1314
-		threshY + 8 * s, -- 1314
-		doorW, -- 1314
-		doorH - 8 * s, -- 1314
-		Color( -- 1315
-			46, -- 1315
-			32, -- 1315
-			20, -- 1315
-			math.floor(255 * math.min(1, innerWarm + 0.15) + 0.5) -- 1315
-		), -- 1315
-		Color( -- 1316
-			118, -- 1316
-			82, -- 1316
-			42, -- 1316
-			math.floor(255 * math.min(1, innerWarm) + 0.5) -- 1316
-		) -- 1316
-	) -- 1316
-	local leafW = math.max(26 * s, doorW * (1 - openK * 0.76)) -- 1320
-	local leafX = doorL + doorShakeX * (1 - openK) -- 1321
-	if not uiArt:tryPlacePath( -- 1321
-		"assets/art/cutscene_story_parts.clip|tower_porch_door", -- 1323
-		"fe05_porch_door_leaf", -- 1324
-		leafX + leafW * 0.5, -- 1325
-		threshY + 10 * s, -- 1326
-		leafW, -- 1327
-		doorH - 12 * s, -- 1328
-		{ -- 1329
-			anchorX = 0.5, -- 1330
-			anchorY = 0, -- 1331
-			color = isLowpoly and Color(204, 212, 224, 255) or Color(238, 228, 214, 255), -- 1332
-			opacity = 0.98, -- 1333
-			smooth = true, -- 1334
-			layer = 1 -- 1335
-		} -- 1335
-	) then -- 1335
-		local woodCol = isLowpoly and toColor(shadeSurface( -- 1338
-			MING_MATERIALS.mingTimberDark.base, -- 1339
-			vec3(-0.2, 0.25, -0.95), -- 1339
-			4, -- 1339
-			1, -- 1339
-			TOWER_WEST_LAMP_LIGHT, -- 1339
-			MING_MATERIALS.mingTimberDark -- 1339
-		)) or Color(76, 54, 38, 255) -- 1339
-		uiDraw:drawRect( -- 1341
-			Rect(leafX, threshY + 12 * s, leafW, doorH - 14 * s), -- 1342
-			woodCol, -- 1343
-			1.4, -- 1344
-			Color(138, 106, 74, 185) -- 1345
-		) -- 1345
-	end -- 1345
-	local seamGlowA = math.floor(92 + openK * 145 + (r1Pulse + r2Pulse) * 48 + 0.5) -- 1350
-	fillRadialGlow( -- 1351
-		uiGlow, -- 1352
-		doorCx + openK * 24 * s, -- 1352
-		threshY + 14 * s, -- 1352
-		(92 + openK * 120) * s, -- 1353
-		(26 + openK * 58) * s, -- 1353
-		Color( -- 1354
-			246, -- 1354
-			204, -- 1354
-			134, -- 1354
-			math.min(220, seamGlowA) -- 1354
-		), -- 1354
-		Color(220, 156, 72, 0), -- 1355
-		18 -- 1356
-	) -- 1356
-	local kx = ox + ____exports.TOWER_SHOT_LAYOUT.knockHandX * s -- 1360
-	local ky = oy + ____exports.TOWER_SHOT_LAYOUT.knockHandY * s -- 1361
-	if k1Pulse > 0.08 or k2Pulse > 0.08 then -- 1361
-		local amp = math.max(k1Pulse, k2Pulse) -- 1363
-		local r = (18 + (1 - amp) * 34) * s -- 1364
-		strokeEllipse( -- 1365
-			uiInkDraw, -- 1365
-			kx + 24 * s, -- 1365
-			ky, -- 1365
-			r, -- 1365
-			r * 0.85, -- 1365
-			1.8 * s, -- 1365
-			toColor( -- 1365
-				PALETTE.amberCore, -- 1365
-				math.floor(210 * amp + 0.5) -- 1365
-			), -- 1365
-			24 -- 1365
-		) -- 1365
-	end -- 1365
-	if r1Pulse > 0.08 or r2Pulse > 0.08 then -- 1365
-		local amp = math.max(r1Pulse, r2Pulse) -- 1368
-		local r = (24 + (1 - amp) * 42) * s -- 1369
-		strokeEllipse( -- 1370
-			uiInkDraw, -- 1370
-			doorCx + 30 * s, -- 1370
-			ky + 16 * s, -- 1370
-			r, -- 1370
-			r * 0.9, -- 1370
-			1.6 * s, -- 1370
-			toColor( -- 1370
-				PALETTE.amber, -- 1370
-				math.floor(185 * amp + 0.5) -- 1370
-			), -- 1370
-			24 -- 1370
-		) -- 1370
-	end -- 1370
-	if openK > 0.05 then -- 1370
-		local lanX = ox + ____exports.TOWER_SHOT_LAYOUT.doorLanternX * s + (1 - openK) * 42 * s -- 1375
-		local lanY = oy + ____exports.TOWER_SHOT_LAYOUT.doorLanternY * s -- 1376
-		uiInkDraw:drawPolygon( -- 1378
-			{ -- 1378
-				Vec2(lanX + 76 * s, lanY + 42 * s), -- 1379
-				Vec2(lanX + 12 * s, lanY + 34 * s), -- 1380
-				Vec2(lanX + 8 * s, lanY + 12 * s), -- 1381
-				Vec2(lanX + 78 * s, lanY + 12 * s) -- 1382
-			}, -- 1382
-			Color( -- 1383
-				54, -- 1383
-				48, -- 1383
-				44, -- 1383
-				math.floor(240 * openK + 0.5) -- 1383
-			), -- 1383
-			1, -- 1383
-			Color( -- 1383
-				98, -- 1383
-				86, -- 1383
-				74, -- 1383
-				math.floor(180 * openK + 0.5) -- 1383
-			) -- 1383
-		) -- 1383
-		self:drawMingLantern( -- 1384
-			uiInkDraw, -- 1384
-			uiGlow, -- 1384
-			lanX, -- 1384
-			lanY - 14 * s, -- 1384
-			1.08 * s, -- 1384
-			openK, -- 1384
-			1 -- 1384
-		) -- 1384
-		fillRadialGlow( -- 1386
+		uiDraw:drawRect( -- 1274
+			Rect(0, threshY, doorL, ctx.uiH - threshY), -- 1274
+			Color(54, 56, 62, 255), -- 1274
+			1, -- 1274
+			Color(88, 90, 96, 155) -- 1274
+		) -- 1274
+		uiDraw:drawRect( -- 1275
+			Rect(doorR, threshY, ctx.uiW - doorR, ctx.uiH - threshY), -- 1275
+			Color(54, 56, 62, 255), -- 1275
+			1, -- 1275
+			Color(88, 90, 96, 155) -- 1275
+		) -- 1275
+		uiDraw:drawRect( -- 1276
+			Rect(doorL - 28 * s, threshY + doorH, doorW + 56 * s, 68 * s), -- 1276
+			Color(72, 68, 62, 255), -- 1276
+			1, -- 1276
+			Color(124, 114, 100, 175) -- 1276
+		) -- 1276
+		local row = 0 -- 1277
+		do -- 1277
+			row = 0 -- 1278
+			while row < 10 do -- 1278
+				local by = threshY + row * 46 * s -- 1279
+				uiDraw:drawSegment( -- 1280
+					Vec2(0, by), -- 1280
+					Vec2(doorL, by), -- 1280
+					1, -- 1280
+					Color(34, 36, 42, 175) -- 1280
+				) -- 1280
+				uiDraw:drawSegment( -- 1281
+					Vec2(doorR, by), -- 1281
+					Vec2(ctx.uiW, by), -- 1281
+					1, -- 1281
+					Color(34, 36, 42, 175) -- 1281
+				) -- 1281
+				local stag = row % 2 * 34 * s -- 1282
+				local col = 0 -- 1283
+				do -- 1283
+					col = 0 -- 1284
+					while col < 7 do -- 1284
+						local lx = stag + col * 68 * s -- 1285
+						if lx > 4 * s and lx < doorL - 4 * s then -- 1285
+							uiDraw:drawSegment( -- 1287
+								Vec2(lx, by), -- 1287
+								Vec2(lx, by + 46 * s), -- 1287
+								0.9, -- 1287
+								Color(36, 38, 44, 130) -- 1287
+							) -- 1287
+						end -- 1287
+						local rx = doorR + stag + col * 68 * s -- 1289
+						if rx > doorR + 4 * s and rx < ctx.uiW - 4 * s then -- 1289
+							uiDraw:drawSegment( -- 1291
+								Vec2(rx, by), -- 1291
+								Vec2(rx, by + 46 * s), -- 1291
+								0.9, -- 1291
+								Color(36, 38, 44, 130) -- 1291
+							) -- 1291
+						end -- 1291
+						col = col + 1 -- 1284
+					end -- 1284
+				end -- 1284
+				row = row + 1 -- 1278
+			end -- 1278
+		end -- 1278
+		uiDraw:drawRect( -- 1296
+			Rect(0, 0, ctx.uiW, threshY), -- 1296
+			Color(28, 26, 28, 255) -- 1296
+		) -- 1296
+		uiDraw:drawRect( -- 1297
+			Rect(doorL - 36 * s, threshY - 12 * s, doorW + 72 * s, 22 * s), -- 1297
+			Color(96, 94, 92, 255), -- 1297
+			1, -- 1297
+			Color(156, 152, 144, 175) -- 1297
+		) -- 1297
+	end -- 1297
+	uiArt:tryPlacePath( -- 1301
+		"assets/art/tex_diorama_ming.clip|ming_brick", -- 1301
+		"fe05_porch_wall_l", -- 1301
+		doorL * 0.5, -- 1301
+		threshY + (ctx.uiH - threshY) * 0.5, -- 1301
+		math.max(12, doorL), -- 1301
+		math.max(12, ctx.uiH - threshY), -- 1301
+		{ -- 1301
+			color = isLowpoly and Color(86, 98, 114, 255) or Color(118, 114, 110, 255), -- 1302
+			opacity = 0.42, -- 1303
+			smooth = true, -- 1304
+			layer = 0 -- 1305
+		} -- 1305
+	) -- 1305
+	uiArt:tryPlacePath( -- 1307
+		"assets/art/tex_diorama_ming.clip|ming_brick", -- 1307
+		"fe05_porch_wall_r", -- 1307
+		doorR + (ctx.uiW - doorR) * 0.5, -- 1307
+		threshY + (ctx.uiH - threshY) * 0.5, -- 1307
+		math.max(12, ctx.uiW - doorR), -- 1307
+		math.max(12, ctx.uiH - threshY), -- 1307
+		{ -- 1307
+			color = isLowpoly and Color(86, 98, 114, 255) or Color(118, 114, 110, 255), -- 1308
+			opacity = 0.42, -- 1309
+			smooth = true, -- 1310
+			layer = 0 -- 1311
+		} -- 1311
+	) -- 1311
+	local innerWarm = 0.22 + openK * 0.78 + (r1Pulse + r2Pulse) * 0.14 -- 1315
+	fillVGradRect( -- 1316
+		uiDraw, -- 1317
+		doorL, -- 1317
+		threshY + 8 * s, -- 1317
+		doorW, -- 1317
+		doorH - 8 * s, -- 1317
+		Color( -- 1318
+			46, -- 1318
+			32, -- 1318
+			20, -- 1318
+			math.floor(255 * math.min(1, innerWarm + 0.15) + 0.5) -- 1318
+		), -- 1318
+		Color( -- 1319
+			118, -- 1319
+			82, -- 1319
+			42, -- 1319
+			math.floor(255 * math.min(1, innerWarm) + 0.5) -- 1319
+		) -- 1319
+	) -- 1319
+	local leafW = math.max(26 * s, doorW * (1 - openK * 0.76)) -- 1323
+	local leafX = doorL + doorShakeX * (1 - openK) -- 1324
+	if not uiArt:tryPlacePath( -- 1324
+		"assets/art/cutscene_story_parts.clip|tower_porch_door", -- 1326
+		"fe05_porch_door_leaf", -- 1327
+		leafX + leafW * 0.5, -- 1328
+		threshY + 10 * s, -- 1329
+		leafW, -- 1330
+		doorH - 12 * s, -- 1331
+		{ -- 1332
+			anchorX = 0.5, -- 1333
+			anchorY = 0, -- 1334
+			color = isLowpoly and Color(204, 212, 224, 255) or Color(238, 228, 214, 255), -- 1335
+			opacity = 0.98, -- 1336
+			smooth = true, -- 1337
+			layer = 1 -- 1338
+		} -- 1338
+	) then -- 1338
+		local woodCol = isLowpoly and toColor(shadeSurface( -- 1341
+			MING_MATERIALS.mingTimberDark.base, -- 1342
+			vec3(-0.2, 0.25, -0.95), -- 1342
+			4, -- 1342
+			1, -- 1342
+			TOWER_WEST_LAMP_LIGHT, -- 1342
+			MING_MATERIALS.mingTimberDark -- 1342
+		)) or Color(76, 54, 38, 255) -- 1342
+		uiDraw:drawRect( -- 1344
+			Rect(leafX, threshY + 12 * s, leafW, doorH - 14 * s), -- 1345
+			woodCol, -- 1346
+			1.4, -- 1347
+			Color(138, 106, 74, 185) -- 1348
+		) -- 1348
+	end -- 1348
+	local seamGlowA = math.floor(92 + openK * 145 + (r1Pulse + r2Pulse) * 48 + 0.5) -- 1353
+	fillRadialGlow( -- 1354
+		uiGlow, -- 1355
+		doorCx + openK * 24 * s, -- 1355
+		threshY + 14 * s, -- 1355
+		(92 + openK * 120) * s, -- 1356
+		(26 + openK * 58) * s, -- 1356
+		Color( -- 1357
+			246, -- 1357
+			204, -- 1357
+			134, -- 1357
+			math.min(220, seamGlowA) -- 1357
+		), -- 1357
+		Color(220, 156, 72, 0), -- 1358
+		18 -- 1359
+	) -- 1359
+	local kx = ox + ____exports.TOWER_SHOT_LAYOUT.knockHandX * s -- 1363
+	local ky = oy + ____exports.TOWER_SHOT_LAYOUT.knockHandY * s -- 1364
+	if k1Pulse > 0.08 or k2Pulse > 0.08 then -- 1364
+		local amp = math.max(k1Pulse, k2Pulse) -- 1366
+		local r = (18 + (1 - amp) * 34) * s -- 1367
+		strokeEllipse( -- 1368
+			uiInkDraw, -- 1368
+			kx + 24 * s, -- 1368
+			ky, -- 1368
+			r, -- 1368
+			r * 0.85, -- 1368
+			1.8 * s, -- 1368
+			toColor( -- 1368
+				PALETTE.amberCore, -- 1368
+				math.floor(210 * amp + 0.5) -- 1368
+			), -- 1368
+			24 -- 1368
+		) -- 1368
+	end -- 1368
+	if r1Pulse > 0.08 or r2Pulse > 0.08 then -- 1368
+		local amp = math.max(r1Pulse, r2Pulse) -- 1371
+		local r = (24 + (1 - amp) * 42) * s -- 1372
+		strokeEllipse( -- 1373
+			uiInkDraw, -- 1373
+			doorCx + 30 * s, -- 1373
+			ky + 16 * s, -- 1373
+			r, -- 1373
+			r * 0.9, -- 1373
+			1.6 * s, -- 1373
+			toColor( -- 1373
+				PALETTE.amber, -- 1373
+				math.floor(185 * amp + 0.5) -- 1373
+			), -- 1373
+			24 -- 1373
+		) -- 1373
+	end -- 1373
+	if openK > 0.05 then -- 1373
+		local lanX = ox + ____exports.TOWER_SHOT_LAYOUT.doorLanternX * s + (1 - openK) * 42 * s -- 1378
+		local lanY = oy + ____exports.TOWER_SHOT_LAYOUT.doorLanternY * s -- 1379
+		uiInkDraw:drawPolygon( -- 1381
+			{ -- 1381
+				Vec2(lanX + 76 * s, lanY + 42 * s), -- 1382
+				Vec2(lanX + 12 * s, lanY + 34 * s), -- 1383
+				Vec2(lanX + 8 * s, lanY + 12 * s), -- 1384
+				Vec2(lanX + 78 * s, lanY + 12 * s) -- 1385
+			}, -- 1385
+			Color( -- 1386
+				54, -- 1386
+				48, -- 1386
+				44, -- 1386
+				math.floor(240 * openK + 0.5) -- 1386
+			), -- 1386
+			1, -- 1386
+			Color( -- 1386
+				98, -- 1386
+				86, -- 1386
+				74, -- 1386
+				math.floor(180 * openK + 0.5) -- 1386
+			) -- 1386
+		) -- 1386
+		self:drawMingLantern( -- 1387
+			uiInkDraw, -- 1387
 			uiGlow, -- 1387
-			kx + 12 * s, -- 1387
-			ky - 14 * s, -- 1387
-			148 * s, -- 1388
-			128 * s, -- 1388
-			Color( -- 1389
-				246, -- 1389
-				208, -- 1389
-				142, -- 1389
-				math.floor(98 * openK + 0.5) -- 1389
-			), -- 1389
-			Color(232, 174, 92, 0), -- 1390
-			18 -- 1391
-		) -- 1391
-	end -- 1391
-	local stepInX = openK * 44 * s -- 1396
-	local xiaomanX = doorCx - 66 * s + stepInX -- 1397
-	local xiaomanY = threshY - 2 * s -- 1398
-	uiDraw:drawEllipse( -- 1400
-		Vec2(xiaomanX, xiaomanY + 2 * s), -- 1400
-		34 * s, -- 1400
-		8 * s, -- 1400
-		Color(4, 6, 12, 190) -- 1400
-	) -- 1400
-	local childSlot = (k1Pulse > 0.25 or k2Pulse > 0.25) and "child_knock" or (openK > 0.45 and "child_offer" or "child_idle") -- 1401
-	uiArt:tryPlace( -- 1402
-		childSlot, -- 1402
-		"fe05_porch_child", -- 1402
-		xiaomanX, -- 1402
-		xiaomanY, -- 1402
-		96 * s, -- 1402
-		131 * s, -- 1402
-		{facing = 1, opacity = 0.98, layer = 2} -- 1402
-	) -- 1402
-	if openK > 0.15 then -- 1402
-		local wristX = xiaomanX + 22 * s -- 1407
-		local wristY = xiaomanY + 76 * s -- 1408
-		uiInkDraw:drawRect( -- 1409
-			Rect(wristX - 7 * s, wristY - 5 * s, 14 * s, 11 * s), -- 1410
-			Color( -- 1411
-				142, -- 1411
-				118, -- 1411
-				84, -- 1411
-				math.floor(245 * openK + 0.5) -- 1411
-			), -- 1411
-			1, -- 1412
-			Color( -- 1413
-				222, -- 1413
-				192, -- 1413
-				128, -- 1413
-				math.floor(235 * openK + 0.5) -- 1413
-			) -- 1413
-		) -- 1413
-		uiInkDraw:drawSegment( -- 1415
-			Vec2(wristX - 8 * s, wristY), -- 1416
-			Vec2(wristX + 8 * s, wristY + 2 * s), -- 1417
-			2 * s, -- 1418
-			toColor( -- 1419
-				CUFF_PALETTE.childCord, -- 1419
-				math.floor(240 * openK + 0.5) -- 1419
-			) -- 1419
-		) -- 1419
-	end -- 1419
-	if route == "soldier" then -- 1419
-		local zhouX = xiaomanX - 72 * s -- 1425
-		local zhouY = threshY - 2 * s -- 1426
-		uiDraw:drawEllipse( -- 1427
-			Vec2(zhouX, zhouY + 2 * s), -- 1427
-			42 * s, -- 1427
-			9 * s, -- 1427
-			Color(4, 6, 12, 190) -- 1427
-		) -- 1427
-		uiArt:tryPlace( -- 1428
-			"soldier_idle", -- 1428
-			"fe05_porch_soldier", -- 1428
-			zhouX, -- 1428
-			zhouY, -- 1428
-			146 * s, -- 1428
-			206 * s, -- 1428
-			{facing = 1, opacity = 0.98, layer = 2} -- 1428
-		) -- 1428
-		local handMidX = (zhouX + xiaomanX) * 0.5 + 4 * s -- 1432
-		local handMidY = threshY + 66 * s -- 1433
-		uiInkDraw:drawSegment( -- 1434
-			Vec2(zhouX + 20 * s, threshY + 106 * s), -- 1435
-			Vec2(handMidX - 2 * s, handMidY), -- 1436
-			6.2 * s, -- 1437
-			toColor(CUFF_PALETTE.indigoBase, 245) -- 1438
-		) -- 1438
-		uiInkDraw:drawSegment( -- 1440
-			Vec2(handMidX - 9 * s, handMidY + 9 * s), -- 1441
-			Vec2(handMidX - 3 * s, handMidY + 13 * s), -- 1442
-			1.9 * s, -- 1443
-			toColor(CUFF_PALETTE.stitchThread, 240) -- 1444
-		) -- 1444
-		uiInkDraw:drawSegment( -- 1446
-			Vec2(xiaomanX - 14 * s, threshY + 78 * s), -- 1447
-			Vec2(handMidX + 2 * s, handMidY), -- 1448
-			4.8 * s, -- 1449
-			toColor(CUFF_PALETTE.childSleeve, 245) -- 1450
-		) -- 1450
-		uiInkDraw:drawDot( -- 1452
-			Vec2(handMidX, handMidY), -- 1452
+			lanX, -- 1387
+			lanY - 14 * s, -- 1387
+			1.08 * s, -- 1387
+			openK, -- 1387
+			1 -- 1387
+		) -- 1387
+		fillRadialGlow( -- 1389
+			uiGlow, -- 1390
+			kx + 12 * s, -- 1390
+			ky - 14 * s, -- 1390
+			148 * s, -- 1391
+			128 * s, -- 1391
+			Color( -- 1392
+				246, -- 1392
+				208, -- 1392
+				142, -- 1392
+				math.floor(98 * openK + 0.5) -- 1392
+			), -- 1392
+			Color(232, 174, 92, 0), -- 1393
+			18 -- 1394
+		) -- 1394
+	end -- 1394
+	local stepInX = openK * 44 * s -- 1399
+	local xiaomanX = doorCx - 66 * s + stepInX -- 1400
+	local xiaomanY = threshY - 2 * s -- 1401
+	uiDraw:drawEllipse( -- 1403
+		Vec2(xiaomanX, xiaomanY + 2 * s), -- 1403
+		34 * s, -- 1403
+		8 * s, -- 1403
+		Color(4, 6, 12, 190) -- 1403
+	) -- 1403
+	local childSlot = (k1Pulse > 0.25 or k2Pulse > 0.25) and "child_knock" or (openK > 0.45 and "child_offer" or "child_idle") -- 1404
+	uiArt:tryPlace( -- 1405
+		childSlot, -- 1405
+		"fe05_porch_child", -- 1405
+		xiaomanX, -- 1405
+		xiaomanY, -- 1405
+		96 * s, -- 1405
+		131 * s, -- 1405
+		{facing = 1, opacity = 0.98, layer = 2} -- 1405
+	) -- 1405
+	if openK > 0.15 then -- 1405
+		local wristX = xiaomanX + 22 * s -- 1410
+		local wristY = xiaomanY + 76 * s -- 1411
+		uiInkDraw:drawRect( -- 1412
+			Rect(wristX - 7 * s, wristY - 5 * s, 14 * s, 11 * s), -- 1413
+			Color( -- 1414
+				142, -- 1414
+				118, -- 1414
+				84, -- 1414
+				math.floor(245 * openK + 0.5) -- 1414
+			), -- 1414
+			1, -- 1415
+			Color( -- 1416
+				222, -- 1416
+				192, -- 1416
+				128, -- 1416
+				math.floor(235 * openK + 0.5) -- 1416
+			) -- 1416
+		) -- 1416
+		uiInkDraw:drawSegment( -- 1418
+			Vec2(wristX - 8 * s, wristY), -- 1419
+			Vec2(wristX + 8 * s, wristY + 2 * s), -- 1420
+			2 * s, -- 1421
+			toColor( -- 1422
+				CUFF_PALETTE.childCord, -- 1422
+				math.floor(240 * openK + 0.5) -- 1422
+			) -- 1422
+		) -- 1422
+	end -- 1422
+	if route == "soldier" then -- 1422
+		local zhouX = xiaomanX - 72 * s -- 1428
+		local zhouY = threshY - 2 * s -- 1429
+		uiDraw:drawEllipse( -- 1430
+			Vec2(zhouX, zhouY + 2 * s), -- 1430
+			42 * s, -- 1430
+			9 * s, -- 1430
+			Color(4, 6, 12, 190) -- 1430
+		) -- 1430
+		uiArt:tryPlace( -- 1431
+			"soldier_idle", -- 1431
+			"fe05_porch_soldier", -- 1431
+			zhouX, -- 1431
+			zhouY, -- 1431
+			146 * s, -- 1431
+			206 * s, -- 1431
+			{facing = 1, opacity = 0.98, layer = 2} -- 1431
+		) -- 1431
+		local handMidX = (zhouX + xiaomanX) * 0.5 + 4 * s -- 1435
+		local handMidY = threshY + 66 * s -- 1436
+		uiInkDraw:drawSegment( -- 1437
+			Vec2(zhouX + 20 * s, threshY + 106 * s), -- 1438
+			Vec2(handMidX - 2 * s, handMidY), -- 1439
+			6.2 * s, -- 1440
+			toColor(CUFF_PALETTE.indigoBase, 245) -- 1441
+		) -- 1441
+		uiInkDraw:drawSegment( -- 1443
+			Vec2(handMidX - 9 * s, handMidY + 9 * s), -- 1444
+			Vec2(handMidX - 3 * s, handMidY + 13 * s), -- 1445
+			1.9 * s, -- 1446
+			toColor(CUFF_PALETTE.stitchThread, 240) -- 1447
+		) -- 1447
+		uiInkDraw:drawSegment( -- 1449
+			Vec2(xiaomanX - 14 * s, threshY + 78 * s), -- 1450
+			Vec2(handMidX + 2 * s, handMidY), -- 1451
 			4.8 * s, -- 1452
-			toColor(CUFF_PALETTE.skinLight, 245) -- 1452
-		) -- 1452
-	end -- 1452
-end -- 1160
-function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, lampProg, s, ox, oy) -- 1458
-	local t = self.seqElapsed -- 1470
-	local isLowpoly = route == "child" -- 1471
-	local deskY = oy + ____exports.TOWER_SHOT_LAYOUT.deskTopY * s -- 1472
-	local ____isLowpoly_13 -- 1475
-	if isLowpoly then -- 1475
-		____isLowpoly_13 = self:drawF03LowpolyRoomAndWindow( -- 1476
-			uiDraw, -- 1476
-			uiArt, -- 1476
-			uiGlow, -- 1476
-			ctx, -- 1476
-			lampProg, -- 1476
-			s, -- 1476
-			ox, -- 1476
-			oy -- 1476
-		) -- 1476
-	else -- 1476
-		____isLowpoly_13 = self:drawM03PixelRoomAndWindow( -- 1477
-			uiDraw, -- 1477
-			uiArt, -- 1477
-			uiGlow, -- 1477
-			ctx, -- 1477
-			s, -- 1477
-			ox, -- 1477
-			oy -- 1477
-		) -- 1477
-	end -- 1477
-	local paintedRoomOk = ____isLowpoly_13 -- 1475
-	if not paintedRoomOk then -- 1475
-		local deskTopCol = isLowpoly and toColor(shadeSurface( -- 1481
-			MING_MATERIALS.mingTimber.base, -- 1483
-			vec3(-0.25, 0.9, -0.35), -- 1484
-			0, -- 1485
-			1, -- 1486
-			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1487
-			MING_MATERIALS.mingTimber -- 1488
-		)) or Color(86, 60, 42, 255) -- 1488
-		local deskFrontCol = isLowpoly and toColor(shadeSurface( -- 1491
-			MING_MATERIALS.mingTimberDark.base, -- 1493
-			vec3(0, 0.1, -0.99), -- 1494
-			-4, -- 1494
-			1, -- 1496
-			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1497
-			MING_MATERIALS.mingTimberDark -- 1498
-		)) or Color(52, 36, 26, 255) -- 1498
-		uiDraw:drawPolygon( -- 1501
-			{ -- 1501
-				Vec2(0, deskY - 120 * s), -- 1502
-				Vec2(ctx.uiW, deskY - 120 * s), -- 1503
-				Vec2(ctx.uiW, deskY + 42 * s), -- 1504
-				Vec2(0, deskY + 42 * s) -- 1505
-			}, -- 1505
-			deskTopCol -- 1506
-		) -- 1506
-		uiDraw:drawRect( -- 1507
-			Rect(0, 0, ctx.uiW, deskY - 118 * s), -- 1507
-			deskFrontCol -- 1507
-		) -- 1507
-		local inkX = ox + ____exports.TOWER_SHOT_LAYOUT.inkstoneX * s -- 1508
-		local inkY = oy + ____exports.TOWER_SHOT_LAYOUT.inkstoneY * s -- 1509
-		uiDraw:drawPolygon( -- 1510
-			{ -- 1510
-				Vec2(inkX - 38 * s, inkY - 18 * s), -- 1511
-				Vec2(inkX + 38 * s, inkY - 18 * s), -- 1512
-				Vec2(inkX + 32 * s, inkY + 18 * s), -- 1513
-				Vec2(inkX - 32 * s, inkY + 18 * s) -- 1514
-			}, -- 1514
-			Color(38, 44, 52, 255), -- 1515
-			1.2, -- 1515
-			Color(96, 106, 118, 185) -- 1515
-		) -- 1515
-	end -- 1515
-	local lx = isLowpoly and ox + lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskX, ____exports.TOWER_SHOT_LAYOUT.lampWindowX, lampProg) * s or ox + ____exports.TOWER_SHOT_LAYOUT.lampDeskX * s -- 1519
-	local ly = isLowpoly and oy + (lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskY, ____exports.TOWER_SHOT_LAYOUT.lampWindowY, lampProg) + math.sin(math.pi * lampProg) * 34) * s or oy + ____exports.TOWER_SHOT_LAYOUT.lampDeskY * s -- 1522
-	local lampWarmth = isLowpoly and 0.45 + 0.55 * lampProg or 0.92 -- 1525
-	if not paintedRoomOk then -- 1525
-		self:drawMingLantern( -- 1527
-			uiInkDraw, -- 1527
-			uiGlow, -- 1527
-			lx, -- 1527
-			ly, -- 1527
-			1.02 * s, -- 1527
-			1, -- 1527
-			lampWarmth -- 1527
-		) -- 1527
-	elseif isLowpoly then -- 1527
-		local moveVis = lampProg < 0.92 and 1 - smoothstep(0.75, 0.96, lampProg) or 0 -- 1530
-		if moveVis > 0.03 then -- 1530
-			self:drawMingLantern( -- 1532
-				uiInkDraw, -- 1532
-				uiGlow, -- 1532
-				lx, -- 1532
-				ly, -- 1532
-				0.92 * s, -- 1532
-				moveVis * 0.92, -- 1532
-				lampWarmth -- 1532
-			) -- 1532
-		end -- 1532
-		local flicker = 0.92 + 0.08 * math.sin(self.animTime * 7.2) -- 1534
-		fillRadialGlow( -- 1535
-			uiGlow, -- 1536
-			lx, -- 1537
-			ly + 4 * s, -- 1538
-			118 * s * flicker * (0.65 + 0.45 * lampProg), -- 1539
-			118 * s * flicker * (0.65 + 0.45 * lampProg), -- 1540
-			Color( -- 1541
-				250, -- 1541
-				208, -- 1541
-				132, -- 1541
-				math.floor((78 + 56 * lampProg) * flicker + 0.5) -- 1541
-			), -- 1541
-			Color(228, 162, 74, 0), -- 1542
-			16 -- 1543
-		) -- 1543
-	else -- 1543
-		local flicker = 0.92 + 0.08 * math.sin(self.animTime * 6.8) -- 1547
-		fillRadialGlow( -- 1548
-			uiGlow, -- 1549
-			ox + 266 * s, -- 1550
-			oy + 272 * s, -- 1551
-			148 * s * flicker, -- 1552
-			138 * s * flicker, -- 1553
-			Color( -- 1554
-				252, -- 1554
-				212, -- 1554
-				138, -- 1554
-				math.floor(88 * flicker + 0.5) -- 1554
-			), -- 1554
-			Color(232, 168, 76, 0), -- 1555
-			16 -- 1556
-		) -- 1556
-	end -- 1556
-	if isLowpoly and lampProg > 0.04 then -- 1556
-		local beamA = math.floor(62 * lampProg + 0.5) -- 1562
-		fillGradQuad( -- 1563
-			uiGlow, -- 1564
-			lx + 10 * s, -- 1565
-			ly + 30 * s, -- 1565
-			Color(248, 206, 134, beamA), -- 1565
-			lx + 10 * s, -- 1566
-			ly - 32 * s, -- 1566
-			Color( -- 1566
-				248, -- 1566
-				206, -- 1566
-				134, -- 1566
-				math.floor(beamA * 0.72 + 0.5) -- 1566
-			), -- 1566
-			ox + (____exports.TOWER_SHOT_LAYOUT.bookX + ____exports.TOWER_SHOT_LAYOUT.bookW * 0.92) * s, -- 1567
-			oy + (____exports.TOWER_SHOT_LAYOUT.row2Y - 58) * s, -- 1567
-			Color(242, 198, 124, 0), -- 1567
-			ox + (____exports.TOWER_SHOT_LAYOUT.bookX + ____exports.TOWER_SHOT_LAYOUT.bookW * 0.85) * s, -- 1568
-			oy + (____exports.TOWER_SHOT_LAYOUT.row1Y + 48) * s, -- 1568
-			Color(242, 198, 124, 0) -- 1568
-		) -- 1568
-	end -- 1568
-	local bookReveal = smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, 1.85, t) -- 1573
-	if bookReveal > 0.02 then -- 1573
-		self:drawRegisterBook( -- 1575
-			uiDraw, -- 1575
-			uiInkDraw, -- 1575
-			uiArt, -- 1575
-			uiGlow, -- 1575
-			ctx, -- 1575
-			route, -- 1575
-			bookReveal, -- 1575
-			lampProg, -- 1575
-			s, -- 1575
-			ox, -- 1575
-			oy -- 1575
-		) -- 1575
-	end -- 1575
-	self:drawDeskPropsAndBowl( -- 1579
-		uiDraw, -- 1579
-		uiInkDraw, -- 1579
-		uiArt, -- 1579
-		uiGlow, -- 1579
-		ctx, -- 1579
-		route, -- 1579
-		s, -- 1579
-		ox, -- 1579
-		oy -- 1579
-	) -- 1579
-end -- 1458
-function TowerEndingsPlugin.prototype.drawF03LowpolyRoomAndWindow(self, uiDraw, uiArt, uiGlow, ctx, lampProg, s, ox, oy) -- 1582
-	local scaleCover = math.max(ctx.uiW / 960, ctx.uiH / 540) -- 1592
-	local imgW = 960 * scaleCover -- 1593
-	local imgH = 540 * scaleCover -- 1594
-	local placedCold = uiArt:tryPlacePath( -- 1595
-		"assets/art/cg_tower_desk_cold.png", -- 1596
-		"fe05_f03_bg_cold", -- 1597
-		ctx.uiW * 0.5, -- 1598
-		ctx.uiH * 0.5, -- 1599
-		imgW, -- 1600
-		imgH, -- 1601
-		{ -- 1602
-			anchorX = 0.5, -- 1603
-			anchorY = 0.5, -- 1604
-			color = Color( -- 1605
-				math.floor(212 + 43 * lampProg + 0.5), -- 1606
-				math.floor(220 + 22 * lampProg + 0.5), -- 1607
-				math.floor(238 - 36 * lampProg + 0.5), -- 1608
-				255 -- 1609
-			), -- 1609
-			opacity = 1, -- 1611
-			smooth = true, -- 1612
-			layer = -8 -- 1613
-		} -- 1613
-	) -- 1613
-	if placedCold then -- 1613
-		if lampProg > 0.02 then -- 1613
-			local wx = ox + ____exports.TOWER_SHOT_LAYOUT.westWindowX * s -- 1619
-			local wy = oy + ____exports.TOWER_SHOT_LAYOUT.westWindowY * s -- 1620
-			local ww = ____exports.TOWER_SHOT_LAYOUT.westWindowW * s -- 1621
-			fillRadialGlow( -- 1622
-				uiGlow, -- 1623
-				wx + ww * 0.58, -- 1623
-				wy + 22 * s, -- 1623
-				580 * s, -- 1624
-				420 * s, -- 1624
-				Color( -- 1625
-					248, -- 1625
-					198, -- 1625
-					122, -- 1625
-					math.floor(92 * lampProg + 0.5) -- 1625
-				), -- 1625
-				Color(216, 152, 68, 0), -- 1626
-				20 -- 1627
-			) -- 1627
-		end -- 1627
-		return true -- 1630
-	end -- 1630
-	local light = lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg) -- 1634
-	local wallTop = lerpRGBA( -- 1635
-		rgba(18, 24, 38, 255), -- 1635
-		rgba(46, 36, 28, 255), -- 1635
-		lampProg -- 1635
-	) -- 1635
-	local wallBot = lerpRGBA( -- 1636
-		rgba(12, 16, 26, 255), -- 1636
-		rgba(28, 22, 20, 255), -- 1636
-		lampProg -- 1636
-	) -- 1636
-	fillVGradRect( -- 1637
-		uiDraw, -- 1637
-		0, -- 1637
-		0, -- 1637
-		ctx.uiW, -- 1637
-		ctx.uiH, -- 1637
-		toColor(wallBot), -- 1637
-		toColor(wallTop) -- 1637
-	) -- 1637
-	local wx = ox + ____exports.TOWER_SHOT_LAYOUT.westWindowX * s -- 1638
-	local wy = oy + ____exports.TOWER_SHOT_LAYOUT.westWindowY * s -- 1639
-	local ww = ____exports.TOWER_SHOT_LAYOUT.westWindowW * s -- 1640
-	local wh = ____exports.TOWER_SHOT_LAYOUT.westWindowH * s -- 1641
-	fillVGradRect( -- 1642
-		uiDraw, -- 1642
-		wx, -- 1642
-		wy, -- 1642
-		ww, -- 1642
-		wh, -- 1642
-		Color(34, 44, 62, 255), -- 1642
-		Color(16, 24, 40, 255) -- 1642
-	) -- 1642
-	local sillCol = shadeSurface( -- 1643
-		MING_MATERIALS.mingStoneStep.base, -- 1643
-		vec3(0, 0.94, -0.34), -- 1643
-		6, -- 1643
-		1, -- 1643
-		light, -- 1643
-		MING_MATERIALS.mingStoneStep -- 1643
-	) -- 1643
-	uiDraw:drawRect( -- 1644
-		Rect(wx - 12 * s, wy - 14 * s, ww + 24 * s, 18 * s), -- 1644
-		toColor(sillCol) -- 1644
-	) -- 1644
-	return false -- 1645
-end -- 1582
-function TowerEndingsPlugin.prototype.drawM03PixelRoomAndWindow(self, uiDraw, uiArt, uiGlow, ctx, s, ox, oy) -- 1648
-	local scaleCover = math.max(ctx.uiW / 960, ctx.uiH / 540) -- 1657
-	local imgW = 960 * scaleCover -- 1658
-	local imgH = 540 * scaleCover -- 1659
-	local placedWarm = uiArt:tryPlacePath( -- 1660
-		"assets/art/cg_tower_desk_warm.png", -- 1661
-		"fe05_m03_bg_warm", -- 1662
-		ctx.uiW * 0.5, -- 1663
-		ctx.uiH * 0.5, -- 1664
-		imgW, -- 1665
-		imgH, -- 1666
-		{ -- 1667
-			anchorX = 0.5, -- 1668
-			anchorY = 0.5, -- 1669
-			opacity = 1, -- 1670
-			smooth = true, -- 1671
-			layer = -8 -- 1672
-		} -- 1672
-	) -- 1672
-	if placedWarm then -- 1672
-		fillRadialGlow( -- 1676
-			uiGlow, -- 1677
-			ox + 260 * s, -- 1677
-			oy + 416 * s, -- 1677
-			520 * s, -- 1678
-			360 * s, -- 1678
-			Color(246, 202, 134, 62), -- 1679
-			Color(220, 158, 76, 0), -- 1680
-			20 -- 1681
-		) -- 1681
-		return true -- 1683
-	end -- 1683
-	fillVGradRect( -- 1686
-		uiDraw, -- 1687
-		0, -- 1687
-		0, -- 1687
-		ctx.uiW, -- 1687
-		ctx.uiH, -- 1687
-		Color(26, 21, 20, 255), -- 1688
-		Color(46, 36, 30, 255) -- 1689
-	) -- 1689
-	local groupX = ox + 210 * s -- 1691
-	local groupY = oy + 300 * s -- 1692
-	uiArt:tryPlace( -- 1693
-		"soldier_idle", -- 1693
-		"fe05_m03_room_soldier", -- 1693
-		groupX - 38 * s, -- 1693
-		groupY, -- 1693
-		118 * s, -- 1693
-		166 * s, -- 1693
-		{facing = 1, opacity = 0.9, layer = 1} -- 1693
-	) -- 1693
+			toColor(CUFF_PALETTE.childSleeve, 245) -- 1453
+		) -- 1453
+		uiInkDraw:drawDot( -- 1455
+			Vec2(handMidX, handMidY), -- 1455
+			4.8 * s, -- 1455
+			toColor(CUFF_PALETTE.skinLight, 245) -- 1455
+		) -- 1455
+	end -- 1455
+end -- 1163
+function TowerEndingsPlugin.prototype.drawAct2And3Guardroom(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, lampProg, s, ox, oy) -- 1461
+	local t = self.seqElapsed -- 1473
+	local isLowpoly = route == "child" -- 1474
+	local deskY = oy + ____exports.TOWER_SHOT_LAYOUT.deskTopY * s -- 1475
+	local ____isLowpoly_13 -- 1478
+	if isLowpoly then -- 1478
+		____isLowpoly_13 = self:drawF03LowpolyRoomAndWindow( -- 1479
+			uiDraw, -- 1479
+			uiArt, -- 1479
+			uiGlow, -- 1479
+			ctx, -- 1479
+			lampProg, -- 1479
+			s, -- 1479
+			ox, -- 1479
+			oy -- 1479
+		) -- 1479
+	else -- 1479
+		____isLowpoly_13 = self:drawM03PixelRoomAndWindow( -- 1480
+			uiDraw, -- 1480
+			uiArt, -- 1480
+			uiGlow, -- 1480
+			ctx, -- 1480
+			s, -- 1480
+			ox, -- 1480
+			oy -- 1480
+		) -- 1480
+	end -- 1480
+	local paintedRoomOk = ____isLowpoly_13 -- 1478
+	if not paintedRoomOk then -- 1478
+		local deskTopCol = isLowpoly and toColor(shadeSurface( -- 1484
+			MING_MATERIALS.mingTimber.base, -- 1486
+			vec3(-0.25, 0.9, -0.35), -- 1487
+			0, -- 1488
+			1, -- 1489
+			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1490
+			MING_MATERIALS.mingTimber -- 1491
+		)) or Color(86, 60, 42, 255) -- 1491
+		local deskFrontCol = isLowpoly and toColor(shadeSurface( -- 1494
+			MING_MATERIALS.mingTimberDark.base, -- 1496
+			vec3(0, 0.1, -0.99), -- 1497
+			-4, -- 1497
+			1, -- 1499
+			lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg), -- 1500
+			MING_MATERIALS.mingTimberDark -- 1501
+		)) or Color(52, 36, 26, 255) -- 1501
+		uiDraw:drawPolygon( -- 1504
+			{ -- 1504
+				Vec2(0, deskY - 120 * s), -- 1505
+				Vec2(ctx.uiW, deskY - 120 * s), -- 1506
+				Vec2(ctx.uiW, deskY + 42 * s), -- 1507
+				Vec2(0, deskY + 42 * s) -- 1508
+			}, -- 1508
+			deskTopCol -- 1509
+		) -- 1509
+		uiDraw:drawRect( -- 1510
+			Rect(0, 0, ctx.uiW, deskY - 118 * s), -- 1510
+			deskFrontCol -- 1510
+		) -- 1510
+		local inkX = ox + ____exports.TOWER_SHOT_LAYOUT.inkstoneX * s -- 1511
+		local inkY = oy + ____exports.TOWER_SHOT_LAYOUT.inkstoneY * s -- 1512
+		uiDraw:drawPolygon( -- 1513
+			{ -- 1513
+				Vec2(inkX - 38 * s, inkY - 18 * s), -- 1514
+				Vec2(inkX + 38 * s, inkY - 18 * s), -- 1515
+				Vec2(inkX + 32 * s, inkY + 18 * s), -- 1516
+				Vec2(inkX - 32 * s, inkY + 18 * s) -- 1517
+			}, -- 1517
+			Color(38, 44, 52, 255), -- 1518
+			1.2, -- 1518
+			Color(96, 106, 118, 185) -- 1518
+		) -- 1518
+	end -- 1518
+	local lx = isLowpoly and ox + lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskX, ____exports.TOWER_SHOT_LAYOUT.lampWindowX, lampProg) * s or ox + ____exports.TOWER_SHOT_LAYOUT.lampDeskX * s -- 1522
+	local ly = isLowpoly and oy + (lerp(____exports.TOWER_SHOT_LAYOUT.lampDeskY, ____exports.TOWER_SHOT_LAYOUT.lampWindowY, lampProg) + math.sin(math.pi * lampProg) * 34) * s or oy + ____exports.TOWER_SHOT_LAYOUT.lampDeskY * s -- 1525
+	local lampWarmth = isLowpoly and 0.45 + 0.55 * lampProg or 0.92 -- 1528
+	if not paintedRoomOk then -- 1528
+		self:drawMingLantern( -- 1530
+			uiInkDraw, -- 1530
+			uiGlow, -- 1530
+			lx, -- 1530
+			ly, -- 1530
+			1.02 * s, -- 1530
+			1, -- 1530
+			lampWarmth -- 1530
+		) -- 1530
+	elseif isLowpoly then -- 1530
+		local moveVis = lampProg < 0.92 and 1 - smoothstep(0.75, 0.96, lampProg) or 0 -- 1533
+		if moveVis > 0.03 then -- 1533
+			self:drawMingLantern( -- 1535
+				uiInkDraw, -- 1535
+				uiGlow, -- 1535
+				lx, -- 1535
+				ly, -- 1535
+				0.92 * s, -- 1535
+				moveVis * 0.92, -- 1535
+				lampWarmth -- 1535
+			) -- 1535
+		end -- 1535
+		local flicker = 0.92 + 0.08 * math.sin(self.animTime * 7.2) -- 1537
+		fillRadialGlow( -- 1538
+			uiGlow, -- 1539
+			lx, -- 1540
+			ly + 4 * s, -- 1541
+			118 * s * flicker * (0.65 + 0.45 * lampProg), -- 1542
+			118 * s * flicker * (0.65 + 0.45 * lampProg), -- 1543
+			Color( -- 1544
+				250, -- 1544
+				208, -- 1544
+				132, -- 1544
+				math.floor((78 + 56 * lampProg) * flicker + 0.5) -- 1544
+			), -- 1544
+			Color(228, 162, 74, 0), -- 1545
+			16 -- 1546
+		) -- 1546
+	else -- 1546
+		local flicker = 0.92 + 0.08 * math.sin(self.animTime * 6.8) -- 1550
+		fillRadialGlow( -- 1551
+			uiGlow, -- 1552
+			ox + 266 * s, -- 1553
+			oy + 272 * s, -- 1554
+			148 * s * flicker, -- 1555
+			138 * s * flicker, -- 1556
+			Color( -- 1557
+				252, -- 1557
+				212, -- 1557
+				138, -- 1557
+				math.floor(88 * flicker + 0.5) -- 1557
+			), -- 1557
+			Color(232, 168, 76, 0), -- 1558
+			16 -- 1559
+		) -- 1559
+	end -- 1559
+	if isLowpoly and lampProg > 0.04 then -- 1559
+		local beamA = math.floor(62 * lampProg + 0.5) -- 1565
+		fillGradQuad( -- 1566
+			uiGlow, -- 1567
+			lx + 10 * s, -- 1568
+			ly + 30 * s, -- 1568
+			Color(248, 206, 134, beamA), -- 1568
+			lx + 10 * s, -- 1569
+			ly - 32 * s, -- 1569
+			Color( -- 1569
+				248, -- 1569
+				206, -- 1569
+				134, -- 1569
+				math.floor(beamA * 0.72 + 0.5) -- 1569
+			), -- 1569
+			ox + (____exports.TOWER_SHOT_LAYOUT.bookX + ____exports.TOWER_SHOT_LAYOUT.bookW * 0.92) * s, -- 1570
+			oy + (____exports.TOWER_SHOT_LAYOUT.row2Y - 58) * s, -- 1570
+			Color(242, 198, 124, 0), -- 1570
+			ox + (____exports.TOWER_SHOT_LAYOUT.bookX + ____exports.TOWER_SHOT_LAYOUT.bookW * 0.85) * s, -- 1571
+			oy + (____exports.TOWER_SHOT_LAYOUT.row1Y + 48) * s, -- 1571
+			Color(242, 198, 124, 0) -- 1571
+		) -- 1571
+	end -- 1571
+	local bookReveal = smoothstep(____exports.TOWER_ENDING_TIMINGS.indoorCutSec, 1.85, t) -- 1576
+	if bookReveal > 0.02 then -- 1576
+		self:drawRegisterBook( -- 1578
+			uiDraw, -- 1578
+			uiInkDraw, -- 1578
+			uiArt, -- 1578
+			uiGlow, -- 1578
+			ctx, -- 1578
+			route, -- 1578
+			bookReveal, -- 1578
+			lampProg, -- 1578
+			s, -- 1578
+			ox, -- 1578
+			oy -- 1578
+		) -- 1578
+	end -- 1578
+	self:drawDeskPropsAndBowl( -- 1582
+		uiDraw, -- 1582
+		uiInkDraw, -- 1582
+		uiArt, -- 1582
+		uiGlow, -- 1582
+		ctx, -- 1582
+		route, -- 1582
+		s, -- 1582
+		ox, -- 1582
+		oy -- 1582
+	) -- 1582
+end -- 1461
+function TowerEndingsPlugin.prototype.drawF03LowpolyRoomAndWindow(self, uiDraw, uiArt, uiGlow, ctx, lampProg, s, ox, oy) -- 1585
+	local scaleCover = math.max(ctx.uiW / 960, ctx.uiH / 540) -- 1595
+	local imgW = 960 * scaleCover -- 1596
+	local imgH = 540 * scaleCover -- 1597
+	local placedCold = uiArt:tryPlacePath( -- 1598
+		"assets/art/cg_tower_desk_cold.png", -- 1599
+		"fe05_f03_bg_cold", -- 1600
+		ctx.uiW * 0.5, -- 1601
+		ctx.uiH * 0.5, -- 1602
+		imgW, -- 1603
+		imgH, -- 1604
+		{ -- 1605
+			anchorX = 0.5, -- 1606
+			anchorY = 0.5, -- 1607
+			color = Color( -- 1608
+				math.floor(212 + 43 * lampProg + 0.5), -- 1609
+				math.floor(220 + 22 * lampProg + 0.5), -- 1610
+				math.floor(238 - 36 * lampProg + 0.5), -- 1611
+				255 -- 1612
+			), -- 1612
+			opacity = 1, -- 1614
+			smooth = true, -- 1615
+			layer = -8 -- 1616
+		} -- 1616
+	) -- 1616
+	if placedCold then -- 1616
+		if lampProg > 0.02 then -- 1616
+			local wx = ox + ____exports.TOWER_SHOT_LAYOUT.westWindowX * s -- 1622
+			local wy = oy + ____exports.TOWER_SHOT_LAYOUT.westWindowY * s -- 1623
+			local ww = ____exports.TOWER_SHOT_LAYOUT.westWindowW * s -- 1624
+			fillRadialGlow( -- 1625
+				uiGlow, -- 1626
+				wx + ww * 0.58, -- 1626
+				wy + 22 * s, -- 1626
+				580 * s, -- 1627
+				420 * s, -- 1627
+				Color( -- 1628
+					248, -- 1628
+					198, -- 1628
+					122, -- 1628
+					math.floor(92 * lampProg + 0.5) -- 1628
+				), -- 1628
+				Color(216, 152, 68, 0), -- 1629
+				20 -- 1630
+			) -- 1630
+		end -- 1630
+		return true -- 1633
+	end -- 1633
+	local light = lerpLightRig(TOWER_COLD_DAWN_LIGHT, TOWER_WEST_LAMP_LIGHT, lampProg) -- 1637
+	local wallTop = lerpRGBA( -- 1638
+		rgba(18, 24, 38, 255), -- 1638
+		rgba(46, 36, 28, 255), -- 1638
+		lampProg -- 1638
+	) -- 1638
+	local wallBot = lerpRGBA( -- 1639
+		rgba(12, 16, 26, 255), -- 1639
+		rgba(28, 22, 20, 255), -- 1639
+		lampProg -- 1639
+	) -- 1639
+	fillVGradRect( -- 1640
+		uiDraw, -- 1640
+		0, -- 1640
+		0, -- 1640
+		ctx.uiW, -- 1640
+		ctx.uiH, -- 1640
+		toColor(wallBot), -- 1640
+		toColor(wallTop) -- 1640
+	) -- 1640
+	local wx = ox + ____exports.TOWER_SHOT_LAYOUT.westWindowX * s -- 1641
+	local wy = oy + ____exports.TOWER_SHOT_LAYOUT.westWindowY * s -- 1642
+	local ww = ____exports.TOWER_SHOT_LAYOUT.westWindowW * s -- 1643
+	local wh = ____exports.TOWER_SHOT_LAYOUT.westWindowH * s -- 1644
+	fillVGradRect( -- 1645
+		uiDraw, -- 1645
+		wx, -- 1645
+		wy, -- 1645
+		ww, -- 1645
+		wh, -- 1645
+		Color(34, 44, 62, 255), -- 1645
+		Color(16, 24, 40, 255) -- 1645
+	) -- 1645
+	local sillCol = shadeSurface( -- 1646
+		MING_MATERIALS.mingStoneStep.base, -- 1646
+		vec3(0, 0.94, -0.34), -- 1646
+		6, -- 1646
+		1, -- 1646
+		light, -- 1646
+		MING_MATERIALS.mingStoneStep -- 1646
+	) -- 1646
+	uiDraw:drawRect( -- 1647
+		Rect(wx - 12 * s, wy - 14 * s, ww + 24 * s, 18 * s), -- 1647
+		toColor(sillCol) -- 1647
+	) -- 1647
+	return false -- 1648
+end -- 1585
+function TowerEndingsPlugin.prototype.drawM03PixelRoomAndWindow(self, uiDraw, uiArt, uiGlow, ctx, s, ox, oy) -- 1651
+	local scaleCover = math.max(ctx.uiW / 960, ctx.uiH / 540) -- 1660
+	local imgW = 960 * scaleCover -- 1661
+	local imgH = 540 * scaleCover -- 1662
+	local placedWarm = uiArt:tryPlacePath( -- 1663
+		"assets/art/cg_tower_desk_warm.png", -- 1664
+		"fe05_m03_bg_warm", -- 1665
+		ctx.uiW * 0.5, -- 1666
+		ctx.uiH * 0.5, -- 1667
+		imgW, -- 1668
+		imgH, -- 1669
+		{ -- 1670
+			anchorX = 0.5, -- 1671
+			anchorY = 0.5, -- 1672
+			opacity = 1, -- 1673
+			smooth = true, -- 1674
+			layer = -8 -- 1675
+		} -- 1675
+	) -- 1675
+	if placedWarm then -- 1675
+		fillRadialGlow( -- 1679
+			uiGlow, -- 1680
+			ox + 260 * s, -- 1680
+			oy + 416 * s, -- 1680
+			520 * s, -- 1681
+			360 * s, -- 1681
+			Color(246, 202, 134, 62), -- 1682
+			Color(220, 158, 76, 0), -- 1683
+			20 -- 1684
+		) -- 1684
+		return true -- 1686
+	end -- 1686
+	fillVGradRect( -- 1689
+		uiDraw, -- 1690
+		0, -- 1690
+		0, -- 1690
+		ctx.uiW, -- 1690
+		ctx.uiH, -- 1690
+		Color(26, 21, 20, 255), -- 1691
+		Color(46, 36, 30, 255) -- 1692
+	) -- 1692
+	local groupX = ox + 210 * s -- 1694
+	local groupY = oy + 300 * s -- 1695
 	uiArt:tryPlace( -- 1696
-		"child_idle", -- 1696
-		"fe05_m03_room_child", -- 1696
-		groupX + 42 * s, -- 1696
+		"soldier_idle", -- 1696
+		"fe05_m03_room_soldier", -- 1696
+		groupX - 38 * s, -- 1696
 		groupY, -- 1696
-		78 * s, -- 1696
-		106 * s, -- 1696
-		{facing = 1, opacity = 0.92, layer = 1} -- 1696
+		118 * s, -- 1696
+		166 * s, -- 1696
+		{facing = 1, opacity = 0.9, layer = 1} -- 1696
 	) -- 1696
-	return false -- 1699
-end -- 1648
-function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, reveal, lampProg, s, ox, oy) -- 1702
-	local t = self.seqElapsed -- 1715
-	local bx = ox + ____exports.TOWER_SHOT_LAYOUT.bookX * s -- 1716
-	local by = oy + ____exports.TOWER_SHOT_LAYOUT.bookY * s -- 1717
-	local bw = ____exports.TOWER_SHOT_LAYOUT.bookW * s -- 1718
-	local bh = ____exports.TOWER_SHOT_LAYOUT.bookH * s -- 1719
-	local midX = bx + bw * 0.5 -- 1720
-	local midY = by + bh * 0.5 -- 1721
-	uiDraw:drawRect( -- 1724
-		Rect(bx - 6 * s, by - 8 * s, bw + 14 * s, bh + 10 * s), -- 1724
-		Color( -- 1724
-			10, -- 1724
-			11, -- 1724
-			16, -- 1724
-			math.floor(108 * reveal + 0.5) -- 1724
-		) -- 1724
-	) -- 1724
-	uiDraw:drawRect( -- 1725
-		Rect(bx - 12 * s, by + 12 * s, 15 * s, bh - 24 * s), -- 1725
-		Color( -- 1725
-			32, -- 1725
-			46, -- 1725
-			62, -- 1725
-			math.floor(235 * reveal + 0.5) -- 1725
-		), -- 1725
-		1, -- 1725
-		Color( -- 1725
-			86, -- 1725
-			104, -- 1725
-			124, -- 1725
-			math.floor(165 * reveal + 0.5) -- 1725
-		) -- 1725
-	) -- 1725
-	if not uiArt:tryPlace( -- 1725
-		"ink_song_paper", -- 1728
-		"fe05_registry_paper", -- 1728
-		midX, -- 1728
-		midY, -- 1728
-		bw, -- 1728
-		bh, -- 1728
-		{opacity = 0.98 * reveal, layer = 1} -- 1728
-	) then -- 1728
-		uiDraw:drawRect( -- 1729
-			Rect(bx, by, bw, bh), -- 1730
-			toColor( -- 1731
-				PALETTE.xuanPaper, -- 1731
-				math.floor(248 * reveal + 0.5) -- 1731
-			), -- 1731
-			1, -- 1732
-			toColor( -- 1733
-				PALETTE.silkDim, -- 1733
-				math.floor(180 * reveal + 0.5) -- 1733
-			) -- 1733
-		) -- 1733
-	end -- 1733
-	local paperWarm = route == "child" and 0.18 + 0.82 * lampProg or 0.72 -- 1738
-	fillRadialGlow( -- 1739
-		uiGlow, -- 1740
-		bx + bw * 0.34, -- 1740
-		by + bh * 0.48, -- 1740
-		bw * 0.58, -- 1741
-		bh * 0.52, -- 1741
-		Color( -- 1742
-			246, -- 1742
-			214, -- 1742
-			156, -- 1742
-			math.floor(44 * paperWarm * reveal + 0.5) -- 1742
-		), -- 1742
-		Color(238, 198, 128, 0), -- 1743
-		16 -- 1744
-	) -- 1744
-	local padX = 44 * s -- 1748
-	local padY = 32 * s -- 1749
-	local inX = bx + padX -- 1750
-	local inY = by + padY -- 1751
-	local inW = bw - padX * 2 -- 1752
-	local inH = bh - padY * 2 -- 1753
-	local redSilk = toColor( -- 1754
-		PALETTE.rouge, -- 1754
-		math.floor(132 * reveal + 0.5) -- 1754
-	) -- 1754
-	local redFaint = toColor( -- 1755
-		PALETTE.rouge, -- 1755
-		math.floor(70 * reveal + 0.5) -- 1755
-	) -- 1755
-	uiInkDraw:drawRect( -- 1756
-		Rect(inX, inY, inW, inH), -- 1756
-		Color(0, 0, 0, 0), -- 1756
-		1, -- 1756
-		redSilk -- 1756
-	) -- 1756
-	uiInkDraw:drawRect( -- 1757
-		Rect(inX + 4 * s, inY + 4 * s, inW - 8 * s, inH - 8 * s), -- 1757
-		Color(0, 0, 0, 0), -- 1757
-		0.6, -- 1757
-		redFaint -- 1757
+	uiArt:tryPlace( -- 1699
+		"child_idle", -- 1699
+		"fe05_m03_room_child", -- 1699
+		groupX + 42 * s, -- 1699
+		groupY, -- 1699
+		78 * s, -- 1699
+		106 * s, -- 1699
+		{facing = 1, opacity = 0.92, layer = 1} -- 1699
+	) -- 1699
+	return false -- 1702
+end -- 1651
+function TowerEndingsPlugin.prototype.drawRegisterBook(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, reveal, lampProg, s, ox, oy) -- 1705
+	local t = self.seqElapsed -- 1718
+	local bx = ox + ____exports.TOWER_SHOT_LAYOUT.bookX * s -- 1719
+	local by = oy + ____exports.TOWER_SHOT_LAYOUT.bookY * s -- 1720
+	local bw = ____exports.TOWER_SHOT_LAYOUT.bookW * s -- 1721
+	local bh = ____exports.TOWER_SHOT_LAYOUT.bookH * s -- 1722
+	local midX = bx + bw * 0.5 -- 1723
+	local midY = by + bh * 0.5 -- 1724
+	uiDraw:drawRect( -- 1727
+		Rect(bx - 6 * s, by - 8 * s, bw + 14 * s, bh + 10 * s), -- 1727
+		Color( -- 1727
+			10, -- 1727
+			11, -- 1727
+			16, -- 1727
+			math.floor(108 * reveal + 0.5) -- 1727
+		) -- 1727
+	) -- 1727
+	uiDraw:drawRect( -- 1728
+		Rect(bx - 12 * s, by + 12 * s, 15 * s, bh - 24 * s), -- 1728
+		Color( -- 1728
+			32, -- 1728
+			46, -- 1728
+			62, -- 1728
+			math.floor(235 * reveal + 0.5) -- 1728
+		), -- 1728
+		1, -- 1728
+		Color( -- 1728
+			86, -- 1728
+			104, -- 1728
+			124, -- 1728
+			math.floor(165 * reveal + 0.5) -- 1728
+		) -- 1728
+	) -- 1728
+	if not uiArt:tryPlace( -- 1728
+		"ink_song_paper", -- 1731
+		"fe05_registry_paper", -- 1731
+		midX, -- 1731
+		midY, -- 1731
+		bw, -- 1731
+		bh, -- 1731
+		{opacity = 0.98 * reveal, layer = 1} -- 1731
+	) then -- 1731
+		uiDraw:drawRect( -- 1732
+			Rect(bx, by, bw, bh), -- 1733
+			toColor( -- 1734
+				PALETTE.xuanPaper, -- 1734
+				math.floor(248 * reveal + 0.5) -- 1734
+			), -- 1734
+			1, -- 1735
+			toColor( -- 1736
+				PALETTE.silkDim, -- 1736
+				math.floor(180 * reveal + 0.5) -- 1736
+			) -- 1736
+		) -- 1736
+	end -- 1736
+	local paperWarm = route == "child" and 0.18 + 0.82 * lampProg or 0.72 -- 1741
+	fillRadialGlow( -- 1742
+		uiGlow, -- 1743
+		bx + bw * 0.34, -- 1743
+		by + bh * 0.48, -- 1743
+		bw * 0.58, -- 1744
+		bh * 0.52, -- 1744
+		Color( -- 1745
+			246, -- 1745
+			214, -- 1745
+			156, -- 1745
+			math.floor(44 * paperWarm * reveal + 0.5) -- 1745
+		), -- 1745
+		Color(238, 198, 128, 0), -- 1746
+		16 -- 1747
+	) -- 1747
+	local padX = 44 * s -- 1751
+	local padY = 32 * s -- 1752
+	local inX = bx + padX -- 1753
+	local inY = by + padY -- 1754
+	local inW = bw - padX * 2 -- 1755
+	local inH = bh - padY * 2 -- 1756
+	local redSilk = toColor( -- 1757
+		PALETTE.rouge, -- 1757
+		math.floor(132 * reveal + 0.5) -- 1757
 	) -- 1757
-	local headY = inY + inH - 28 * s -- 1760
-	ctx.texts:put( -- 1761
-		"md", -- 1761
-		"北塔值夜收籍 · 末页", -- 1761
-		inX + 18 * s, -- 1761
-		headY, -- 1761
-		toColor(PALETTE.xuanInk), -- 1761
-		0, -- 1761
-		0.5, -- 1761
-		"Left", -- 1761
-		2.2, -- 1761
-		0.96 * reveal, -- 1761
-		0 -- 1761
-	) -- 1761
-	ctx.texts:put( -- 1762
-		"xs", -- 1762
-		"宁村北塔", -- 1762
-		inX + inW - 18 * s, -- 1762
-		headY, -- 1762
-		toColor(PALETTE.xuanInkSub), -- 1762
-		1, -- 1762
-		0.5, -- 1762
-		"Right", -- 1762
-		1.8, -- 1762
-		0.8 * reveal, -- 1762
-		0 -- 1762
-	) -- 1762
-	uiInkDraw:drawSegment( -- 1763
-		Vec2(inX + 14 * s, headY - 22 * s), -- 1763
-		Vec2(inX + inW - 14 * s, headY - 22 * s), -- 1763
-		0.9, -- 1763
-		redSilk -- 1763
-	) -- 1763
-	local row1Y = oy + ____exports.TOWER_SHOT_LAYOUT.row1Y * s -- 1766
-	local row1SubY = oy + ____exports.TOWER_SHOT_LAYOUT.row1SubY * s -- 1767
-	local r1Prog = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1StartSec, ____exports.TOWER_ENDING_TIMINGS.row1EndSec, t) -- 1768
-	ctx.texts:put( -- 1769
-		"sm", -- 1769
-		"肆拾壹", -- 1769
-		inX + 18 * s, -- 1769
-		row1Y, -- 1769
-		toColor(PALETTE.rouge), -- 1769
-		0, -- 1769
-		0.5, -- 1769
-		"Left", -- 1769
-		1, -- 1769
-		0.94 * reveal, -- 1769
-		0 -- 1769
-	) -- 1769
-	if r1Prog > 0.02 then -- 1769
-		ctx.texts:put( -- 1771
-			"md", -- 1771
-			joinPrefixTokens(ROW1_TOKENS, r1Prog), -- 1771
-			inX + 96 * s, -- 1771
-			row1Y, -- 1771
-			toColor(PALETTE.xuanInk), -- 1771
-			0, -- 1771
-			0.5, -- 1771
-			"Left", -- 1771
-			1.6, -- 1771
-			0.96 * math.min(1, r1Prog * 1.4), -- 1771
-			0 -- 1771
-		) -- 1771
-	end -- 1771
-	if r1Prog > 0.65 then -- 1771
-		local subA = smoothstep(0.65, 1, r1Prog) * reveal -- 1774
-		local subText = route == "child" and "怀宁村所铜腰牌、手书一纸；守城戍卒周戍所托。" or "与守城戍卒同行抵塔，安然入室。" -- 1775
-		ctx.texts:put( -- 1778
-			"xs", -- 1778
-			subText, -- 1778
-			inX + 96 * s, -- 1778
-			row1SubY, -- 1778
-			toColor(PALETTE.xuanInkSub), -- 1778
-			0, -- 1778
-			0.5, -- 1778
-			"Left", -- 1778
-			0.6, -- 1778
-			0.88 * subA, -- 1778
-			0 -- 1778
-		) -- 1778
-	end -- 1778
-	uiInkDraw:drawSegment( -- 1780
-		Vec2(inX + 16 * s, row1SubY - 24 * s), -- 1780
-		Vec2(inX + inW - 16 * s, row1SubY - 24 * s), -- 1780
-		0.7, -- 1780
-		redFaint -- 1780
-	) -- 1780
-	local row2Y = oy + ____exports.TOWER_SHOT_LAYOUT.row2Y * s -- 1783
-	local row2SubY = oy + ____exports.TOWER_SHOT_LAYOUT.row2SubY * s -- 1784
-	ctx.texts:put( -- 1785
-		"sm", -- 1785
-		"肆拾贰", -- 1785
-		inX + 18 * s, -- 1785
-		row2Y, -- 1785
-		toColor(PALETTE.rouge), -- 1785
-		0, -- 1785
-		0.5, -- 1785
-		"Left", -- 1785
-		1, -- 1785
-		0.94 * reveal, -- 1785
-		0 -- 1785
-	) -- 1785
-	if route == "child" then -- 1785
-		local lineA = math.floor((105 + 55 * lampProg) * reveal + 0.5) -- 1789
-		uiInkDraw:drawSegment( -- 1790
-			Vec2(inX + 96 * s, row2Y - 9 * s), -- 1791
-			Vec2(inX + inW - 26 * s, row2Y - 9 * s), -- 1792
-			1, -- 1793
-			toColor(PALETTE.xuanInkSub, lineA) -- 1794
-		) -- 1794
-	else -- 1794
-		local r2Prog = smoothstep(4.6, 5.55, t) -- 1798
-		if r2Prog <= 0.02 then -- 1798
-			uiInkDraw:drawSegment( -- 1800
-				Vec2(inX + 96 * s, row2Y - 9 * s), -- 1801
-				Vec2(inX + inW - 26 * s, row2Y - 9 * s), -- 1802
-				0.9, -- 1803
-				toColor( -- 1804
-					PALETTE.xuanInkSub, -- 1804
-					math.floor(105 * reveal + 0.5) -- 1804
-				) -- 1804
-			) -- 1804
-		else -- 1804
-			ctx.texts:put( -- 1807
-				"md", -- 1807
-				joinPrefixTokens(ROW2_SOLDIER_TOKENS, r2Prog), -- 1807
-				inX + 96 * s, -- 1807
-				row2Y, -- 1807
-				toColor(PALETTE.xuanInk), -- 1807
-				0, -- 1807
-				0.5, -- 1807
-				"Left", -- 1807
-				1.6, -- 1807
-				0.96 * math.min(1, r2Prog * 1.4), -- 1807
-				0 -- 1807
+	local redFaint = toColor( -- 1758
+		PALETTE.rouge, -- 1758
+		math.floor(70 * reveal + 0.5) -- 1758
+	) -- 1758
+	uiInkDraw:drawRect( -- 1759
+		Rect(inX, inY, inW, inH), -- 1759
+		Color(0, 0, 0, 0), -- 1759
+		1, -- 1759
+		redSilk -- 1759
+	) -- 1759
+	uiInkDraw:drawRect( -- 1760
+		Rect(inX + 4 * s, inY + 4 * s, inW - 8 * s, inH - 8 * s), -- 1760
+		Color(0, 0, 0, 0), -- 1760
+		0.6, -- 1760
+		redFaint -- 1760
+	) -- 1760
+	local headY = inY + inH - 28 * s -- 1763
+	ctx.texts:put( -- 1764
+		"md", -- 1764
+		"北塔值夜收籍 · 末页", -- 1764
+		inX + 18 * s, -- 1764
+		headY, -- 1764
+		toColor(PALETTE.xuanInk), -- 1764
+		0, -- 1764
+		0.5, -- 1764
+		"Left", -- 1764
+		2.2, -- 1764
+		0.96 * reveal, -- 1764
+		0 -- 1764
+	) -- 1764
+	ctx.texts:put( -- 1765
+		"xs", -- 1765
+		"宁村北塔", -- 1765
+		inX + inW - 18 * s, -- 1765
+		headY, -- 1765
+		toColor(PALETTE.xuanInkSub), -- 1765
+		1, -- 1765
+		0.5, -- 1765
+		"Right", -- 1765
+		1.8, -- 1765
+		0.8 * reveal, -- 1765
+		0 -- 1765
+	) -- 1765
+	uiInkDraw:drawSegment( -- 1766
+		Vec2(inX + 14 * s, headY - 22 * s), -- 1766
+		Vec2(inX + inW - 14 * s, headY - 22 * s), -- 1766
+		0.9, -- 1766
+		redSilk -- 1766
+	) -- 1766
+	local row1Y = oy + ____exports.TOWER_SHOT_LAYOUT.row1Y * s -- 1769
+	local row1SubY = oy + ____exports.TOWER_SHOT_LAYOUT.row1SubY * s -- 1770
+	local r1Prog = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1StartSec, ____exports.TOWER_ENDING_TIMINGS.row1EndSec, t) -- 1771
+	ctx.texts:put( -- 1772
+		"sm", -- 1772
+		"肆拾壹", -- 1772
+		inX + 18 * s, -- 1772
+		row1Y, -- 1772
+		toColor(PALETTE.rouge), -- 1772
+		0, -- 1772
+		0.5, -- 1772
+		"Left", -- 1772
+		1, -- 1772
+		0.94 * reveal, -- 1772
+		0 -- 1772
+	) -- 1772
+	if r1Prog > 0.02 then -- 1772
+		ctx.texts:put( -- 1774
+			"md", -- 1774
+			joinPrefixTokens(ROW1_TOKENS, r1Prog), -- 1774
+			inX + 96 * s, -- 1774
+			row1Y, -- 1774
+			toColor(PALETTE.xuanInk), -- 1774
+			0, -- 1774
+			0.5, -- 1774
+			"Left", -- 1774
+			1.6, -- 1774
+			0.96 * math.min(1, r1Prog * 1.4), -- 1774
+			0 -- 1774
+		) -- 1774
+	end -- 1774
+	if r1Prog > 0.65 then -- 1774
+		local subA = smoothstep(0.65, 1, r1Prog) * reveal -- 1777
+		local subText = route == "child" and "怀宁村所铜腰牌、手书一纸；守城戍卒周戍所托。" or "与守城戍卒同行抵塔，安然入室。" -- 1778
+		ctx.texts:put( -- 1781
+			"xs", -- 1781
+			subText, -- 1781
+			inX + 96 * s, -- 1781
+			row1SubY, -- 1781
+			toColor(PALETTE.xuanInkSub), -- 1781
+			0, -- 1781
+			0.5, -- 1781
+			"Left", -- 1781
+			0.6, -- 1781
+			0.88 * subA, -- 1781
+			0 -- 1781
+		) -- 1781
+	end -- 1781
+	uiInkDraw:drawSegment( -- 1783
+		Vec2(inX + 16 * s, row1SubY - 24 * s), -- 1783
+		Vec2(inX + inW - 16 * s, row1SubY - 24 * s), -- 1783
+		0.7, -- 1783
+		redFaint -- 1783
+	) -- 1783
+	local row2Y = oy + ____exports.TOWER_SHOT_LAYOUT.row2Y * s -- 1786
+	local row2SubY = oy + ____exports.TOWER_SHOT_LAYOUT.row2SubY * s -- 1787
+	ctx.texts:put( -- 1788
+		"sm", -- 1788
+		"肆拾贰", -- 1788
+		inX + 18 * s, -- 1788
+		row2Y, -- 1788
+		toColor(PALETTE.rouge), -- 1788
+		0, -- 1788
+		0.5, -- 1788
+		"Left", -- 1788
+		1, -- 1788
+		0.94 * reveal, -- 1788
+		0 -- 1788
+	) -- 1788
+	if route == "child" then -- 1788
+		local lineA = math.floor((105 + 55 * lampProg) * reveal + 0.5) -- 1792
+		uiInkDraw:drawSegment( -- 1793
+			Vec2(inX + 96 * s, row2Y - 9 * s), -- 1794
+			Vec2(inX + inW - 26 * s, row2Y - 9 * s), -- 1795
+			1, -- 1796
+			toColor(PALETTE.xuanInkSub, lineA) -- 1797
+		) -- 1797
+	else -- 1797
+		local r2Prog = smoothstep(4.6, 5.55, t) -- 1801
+		if r2Prog <= 0.02 then -- 1801
+			uiInkDraw:drawSegment( -- 1803
+				Vec2(inX + 96 * s, row2Y - 9 * s), -- 1804
+				Vec2(inX + inW - 26 * s, row2Y - 9 * s), -- 1805
+				0.9, -- 1806
+				toColor( -- 1807
+					PALETTE.xuanInkSub, -- 1807
+					math.floor(105 * reveal + 0.5) -- 1807
+				) -- 1807
 			) -- 1807
-			if r2Prog > 0.65 then -- 1807
-				local subA = smoothstep(0.65, 1, r2Prog) * reveal -- 1809
-				ctx.texts:put( -- 1810
-					"xs", -- 1810
-					"守城戍卒亲口报出姓名，两人俱安。", -- 1810
-					inX + 96 * s, -- 1810
-					row2SubY, -- 1810
-					toColor(PALETTE.xuanInkSub), -- 1810
-					0, -- 1810
-					0.5, -- 1810
-					"Left", -- 1810
-					0.6, -- 1810
-					0.88 * subA, -- 1810
-					0 -- 1810
-				) -- 1810
-			end -- 1810
-		end -- 1810
-	end -- 1810
-	uiInkDraw:drawSegment( -- 1814
-		Vec2(inX + 16 * s, row2SubY - 24 * s), -- 1814
-		Vec2(inX + inW - 16 * s, row2SubY - 24 * s), -- 1814
-		0.7, -- 1814
-		redFaint -- 1814
-	) -- 1814
-	local colophonA = smoothstep(6.7, 7.6, t) * reveal -- 1817
-	if colophonA > 0.02 then -- 1817
-		local signY = inY + 34 * s -- 1819
-		ctx.texts:put( -- 1820
-			"banner", -- 1820
-			"向西守望", -- 1820
-			midX - 24 * s, -- 1820
-			signY, -- 1820
-			toColor(PALETTE.xuanInk), -- 1820
-			0.5, -- 1820
-			0.5, -- 1820
-			"Center", -- 1820
-			6, -- 1820
-			0.88 * colophonA, -- 1820
-			0 -- 1820
-		) -- 1820
-	end -- 1820
-	self:drawGuardBrushHand( -- 1824
-		uiInkDraw, -- 1824
-		uiArt, -- 1824
-		route, -- 1824
-		s, -- 1824
-		ox, -- 1824
-		oy -- 1824
-	) -- 1824
-end -- 1702
-function TowerEndingsPlugin.prototype.drawGuardBrushHand(self, uiInkDraw, uiArt, route, s, ox, oy) -- 1827
-	local t = self.seqElapsed -- 1835
-	local hoverX = ox + ____exports.TOWER_SHOT_LAYOUT.brushHoverTipX * s -- 1836
-	local hoverY = oy + ____exports.TOWER_SHOT_LAYOUT.brushHoverTipY * s -- 1837
-	local row1X0 = hoverX -- 1838
-	local row1X1 = hoverX + 142 * s -- 1839
-	local row1Y = oy + ____exports.TOWER_SHOT_LAYOUT.row1Y * s -- 1840
-	local tipX = hoverX -- 1842
-	local tipY = hoverY -- 1843
-	local alpha = 0 -- 1844
-	local lifted = 0 -- 1845
-	if t >= 2 and t < ____exports.TOWER_ENDING_TIMINGS.row1EndSec then -- 1845
-		local k = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1StartSec, ____exports.TOWER_ENDING_TIMINGS.row1EndSec, t) -- 1849
-		tipX = lerp(row1X0, row1X1, k) -- 1850
-		tipY = row1Y + math.sin(k * math.pi * 6) * 3.5 * s -- 1851
-		alpha = smoothstep(2, 2.2, t) -- 1852
-		lifted = (1 - smoothstep(2.12, 2.22, t)) * 12 * s -- 1853
-	elseif t >= ____exports.TOWER_ENDING_TIMINGS.row1EndSec and t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1853
-		local moveK = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1EndSec, 3.6, t) -- 1856
-		tipX = lerp(row1X1, hoverX, moveK) -- 1857
-		tipY = lerp(row1Y, hoverY, moveK) -- 1858
-		alpha = 1 -- 1859
-		lifted = 9 * s + math.sin(self.animTime * 2.4) * 1.2 * s -- 1860
-	elseif route == "child" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 4.95 then -- 1860
-		local outK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.95, t) -- 1863
-		tipX = hoverX + outK * 140 * s -- 1864
-		tipY = hoverY + outK * 46 * s -- 1865
-		lifted = (9 + outK * 28) * s -- 1866
-		alpha = 1 - outK -- 1867
-	elseif route == "soldier" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 6.05 then -- 1867
-		if t < 4.6 then -- 1867
-			local dipK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.6, t) -- 1871
-			tipX = hoverX -- 1872
-			tipY = hoverY -- 1873
-			lifted = lerp(9 * s, 0, dipK) -- 1874
-			alpha = 1 -- 1875
-		elseif t < 5.55 then -- 1875
-			local wK = smoothstep(4.6, 5.55, t) -- 1877
-			tipX = lerp(hoverX, hoverX + 216 * s, wK) -- 1878
-			tipY = hoverY - 2 * s + math.sin(wK * math.pi * 8) * 3.2 * s -- 1879
-			lifted = 0 -- 1880
-			alpha = 1 -- 1881
-		else -- 1881
-			local outK = smoothstep(5.55, 6.05, t) -- 1883
-			tipX = hoverX + 216 * s + outK * 115 * s -- 1884
-			tipY = hoverY + outK * 52 * s -- 1885
-			lifted = outK * 24 * s -- 1886
-			alpha = 1 - outK -- 1887
-		end -- 1887
-	end -- 1887
-	if alpha <= 0.02 then -- 1887
-		return -- 1892
-	end -- 1892
-	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 1895
-	local bx = tipX -- 1896
-	local by = tipY + lifted -- 1897
-	uiInkDraw:drawEllipse( -- 1899
-		Vec2(tipX + 4 * s, tipY - 3 * s), -- 1899
-		(5 + lifted * 0.22) * s, -- 1899
-		2.8 * s, -- 1899
-		Color( -- 1899
-			20, -- 1899
-			18, -- 1899
-			16, -- 1899
-			math.floor(78 * alpha + 0.5) -- 1899
-		) -- 1899
-	) -- 1899
-	if uiArt:tryPlacePath( -- 1899
-		"assets/art/cutscene_story_parts.clip|guard_brush_hand", -- 1902
-		"fe05_guard_brush_hand", -- 1903
-		bx, -- 1904
-		by, -- 1905
-		344 * s, -- 1906
-		268 * s, -- 1907
-		{ -- 1908
-			anchorX = 0.03, -- 1909
-			anchorY = 0.03, -- 1910
-			opacity = clamp01(alpha), -- 1911
-			smooth = true, -- 1912
-			layer = 6 -- 1913
-		} -- 1913
-	) then -- 1913
-		return -- 1916
-	end -- 1916
-	uiInkDraw:drawPolygon( -- 1919
-		{ -- 1919
-			Vec2(bx, by), -- 1920
-			Vec2(bx + 15 * s, by - 4 * s), -- 1921
-			Vec2(bx + 10 * s, by + 8 * s) -- 1922
-		}, -- 1922
-		Color(22, 22, 26, a) -- 1923
-	) -- 1923
-	uiInkDraw:drawSegment( -- 1924
-		Vec2(bx + 12 * s, by + 2 * s), -- 1924
-		Vec2(bx + 122 * s, by + 34 * s), -- 1924
-		6.8 * s, -- 1924
-		Color(142, 110, 74, a) -- 1924
-	) -- 1924
-end -- 1827
-function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, s, ox, oy) -- 1927
-	local t = self.seqElapsed -- 1938
-	local ncX = ox + ____exports.TOWER_SHOT_LAYOUT.needleCaseDeskX * s -- 1939
-	local ncY = oy + ____exports.TOWER_SHOT_LAYOUT.needleCaseDeskY * s -- 1940
-	local bowlX = ox + ____exports.TOWER_SHOT_LAYOUT.bowlRimX * s -- 1941
-	local bowlY = oy + ____exports.TOWER_SHOT_LAYOUT.bowlRimY * s -- 1942
-	if route == "child" then -- 1942
-		local propA = smoothstep(1.55, 2.05, t) -- 1945
-		if propA > 0.02 then -- 1945
-			self:drawNeedleCaseOnDesk( -- 1947
-				uiDraw, -- 1947
-				uiInkDraw, -- 1947
-				uiArt, -- 1947
-				ncX + 42 * s, -- 1947
-				ncY - 22 * s, -- 1947
-				s, -- 1947
-				propA, -- 1947
-				true -- 1947
-			) -- 1947
-		end -- 1947
-		local noteReadA = smoothstep(1.65, 2.1, t) * (1 - smoothstep(3.65, 4.15, t)) -- 1949
-		if noteReadA > 0.02 then -- 1949
-			local cardX = ncX + 52 * s -- 1951
-			local cardY = ncY + 72 * s -- 1952
-			local cardW = math.max(210, 236 * s) -- 1953
-			local note = wrapBlock(NEEDLE_NOTE_LINES[1], cardW - 24, 15, 0.6) -- 1954
-			local lineStep = math.max(16, 16 * s) -- 1955
-			local cardH = math.max(60 * s, 32 + #note.lines * lineStep) -- 1956
-			uiInkDraw:drawRect( -- 1957
-				Rect(cardX - cardW * 0.5, cardY - cardH * 0.5, cardW, cardH), -- 1958
-				toColor( -- 1959
-					PALETTE.xuanPaper, -- 1959
-					math.floor(238 * noteReadA + 0.5) -- 1959
-				), -- 1959
-				1, -- 1960
-				toColor( -- 1961
-					PALETTE.rouge, -- 1961
-					math.floor(110 * noteReadA + 0.5) -- 1961
-				) -- 1961
-			) -- 1961
-			local firstLineY = cardY + cardH * 0.5 - 15 -- 1963
-			local ni = 0 -- 1964
-			do -- 1964
-				ni = 0 -- 1965
-				while ni < #note.lines do -- 1965
-					ctx.texts:put( -- 1966
-						"xs", -- 1966
-						note.lines[ni + 1], -- 1966
-						cardX, -- 1966
-						firstLineY - ni * lineStep, -- 1966
-						toColor(PALETTE.xuanInk), -- 1966
-						0.5, -- 1966
-						0.5, -- 1966
-						"Center", -- 1966
-						0.6, -- 1966
-						0.94 * noteReadA, -- 1966
-						0 -- 1966
-					) -- 1966
-					ni = ni + 1 -- 1965
-				end -- 1965
-			end -- 1965
-			local signY = cardY - cardH * 0.5 + 11 -- 1968
-			ctx.texts:put( -- 1969
-				"xs", -- 1969
-				"—— " .. NEEDLE_NOTE_LINES[2], -- 1969
-				cardX + cardW * 0.5 - 14, -- 1969
-				signY, -- 1969
-				toColor(PALETTE.xuanInkSub), -- 1969
-				1, -- 1969
-				0.5, -- 1969
-				"Right", -- 1969
-				0.8, -- 1969
-				0.88 * noteReadA, -- 1969
-				0 -- 1969
-			) -- 1969
-		end -- 1969
-		local bowlK = smoothstep(4.35, 5.15, t) -- 1971
-		if bowlK > 0.02 then -- 1971
-			local bx = lerp(bowlX + 135 * s, bowlX, bowlK) -- 1973
-			self:drawWarmPorcelainBowl( -- 1974
-				uiDraw, -- 1974
-				uiInkDraw, -- 1974
-				uiArt, -- 1974
-				uiGlow, -- 1974
-				bx, -- 1974
-				bowlY, -- 1974
-				s, -- 1974
-				bowlK, -- 1974
-				false, -- 1974
-				0 -- 1974
-			) -- 1974
-		end -- 1974
-	else -- 1974
-		local needleK = smoothstep(5.45, 6.15, t) -- 1977
-		if needleK > 0.02 then -- 1977
-			local ny = lerp(ncY + 26 * s, ncY - 22 * s, needleK) -- 1979
-			self:drawNeedleCaseOnDesk( -- 1980
-				uiDraw, -- 1980
-				uiInkDraw, -- 1980
-				uiArt, -- 1980
-				ncX + 64 * s, -- 1980
-				ny, -- 1980
-				s, -- 1980
-				needleK, -- 1980
-				false -- 1980
-			) -- 1980
-		end -- 1980
-		local bowlK = smoothstep(5.8, 6.65, t) -- 1982
-		if bowlK > 0.02 then -- 1982
-			local by = lerp(bowlY - 54 * s, bowlY, bowlK) -- 1984
-			local handsK = smoothstep(5.95, 6.75, t) -- 1985
-			self:drawWarmPorcelainBowl( -- 1986
-				uiDraw, -- 1986
-				uiInkDraw, -- 1986
-				uiArt, -- 1986
-				uiGlow, -- 1986
-				bowlX, -- 1986
-				by, -- 1986
-				s, -- 1986
-				bowlK, -- 1986
-				true, -- 1986
-				handsK -- 1986
-			) -- 1986
-		end -- 1986
-		local cuffK = smoothstep(4.25, 4.85, t) -- 1989
-		if cuffK > 0.02 then -- 1989
-			drawPatchedCuff(uiInkDraw, uiGlow, { -- 1991
-				wristX = ox + 116 * s, -- 1992
-				wristY = oy + 168 * s, -- 1993
-				angleRad = 0.06, -- 1994
-				scale = 0.74 * s, -- 1995
-				pose = "open", -- 1996
-				opacity = 0.94 * cuffK, -- 1997
-				stitchHighlight = 0.34, -- 1998
-				warmth = 0.72, -- 1999
-				uiArt = uiArt, -- 2000
-				instanceKey = "fe05_m03_desk_cuff", -- 2001
-				layer = 5 -- 2002
-			}) -- 2002
-		end -- 2002
-	end -- 2002
-end -- 1927
-function TowerEndingsPlugin.prototype.drawNeedleCaseOnDesk(self, bgDraw, inkDraw, uiArt, cx, cy, s, alpha, withNote) -- 2009
-	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 2019
-	bgDraw:drawEllipse( -- 2020
-		Vec2(cx + 4 * s, cy - 32 * s), -- 2020
-		44 * s, -- 2020
-		12 * s, -- 2020
-		Color( -- 2020
-			10, -- 2020
-			10, -- 2020
-			14, -- 2020
-			math.floor(130 * alpha + 0.5) -- 2020
-		) -- 2020
-	) -- 2020
-	if not uiArt:tryPlacePath( -- 2020
-		"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 2022
-		"fe05_desk_needle_pouch", -- 2023
-		cx, -- 2024
-		cy + 4 * s, -- 2025
-		100 * s, -- 2026
-		102 * s, -- 2027
-		{ -- 2028
-			anchorX = 0.5, -- 2029
-			anchorY = 0.5, -- 2030
-			angle = -10, -- 2031
-			opacity = clamp01(alpha), -- 2032
-			smooth = true, -- 2033
-			layer = 5 -- 2034
-		} -- 2034
-	) then -- 2034
-		inkDraw:drawPolygon( -- 2037
-			{ -- 2037
-				Vec2(cx - 32 * s, cy - 12 * s), -- 2038
-				Vec2(cx + 26 * s, cy - 15 * s), -- 2039
-				Vec2(cx + 30 * s, cy + 16 * s), -- 2040
-				Vec2(cx - 28 * s, cy + 18 * s) -- 2041
-			}, -- 2041
-			Color(148, 124, 92, a), -- 2042
-			1.3, -- 2042
-			Color(88, 70, 50, a) -- 2042
-		) -- 2042
-	end -- 2042
-	if withNote then -- 2042
-		inkDraw:drawPolygon( -- 2046
-			{ -- 2046
-				Vec2(cx + 42 * s, cy - 18 * s), -- 2047
-				Vec2(cx + 100 * s, cy - 12 * s), -- 2048
-				Vec2(cx + 94 * s, cy + 24 * s), -- 2049
-				Vec2(cx + 38 * s, cy + 18 * s) -- 2050
-			}, -- 2050
-			toColor(PALETTE.xuanPaper, a), -- 2051
-			1, -- 2051
-			toColor( -- 2051
-				PALETTE.xuanInkSub, -- 2051
-				math.floor(160 * alpha + 0.5) -- 2051
-			) -- 2051
-		) -- 2051
-		inkDraw:drawSegment( -- 2052
-			Vec2(cx + 50 * s, cy + 8 * s), -- 2052
-			Vec2(cx + 84 * s, cy + 11 * s), -- 2052
-			1.2 * s, -- 2052
-			toColor( -- 2052
-				PALETTE.xuanInk, -- 2052
-				math.floor(170 * alpha + 0.5) -- 2052
-			) -- 2052
-		) -- 2052
-		inkDraw:drawSegment( -- 2053
-			Vec2(cx + 50 * s, cy - 2 * s), -- 2053
-			Vec2(cx + 80 * s, cy + 1 * s), -- 2053
-			1.2 * s, -- 2053
-			toColor( -- 2053
-				PALETTE.xuanInk, -- 2053
-				math.floor(160 * alpha + 0.5) -- 2053
-			) -- 2053
-		) -- 2053
-	end -- 2053
-end -- 2009
-function TowerEndingsPlugin.prototype.drawWarmPorcelainBowl(self, bgDraw, inkDraw, uiArt, glow, cx, cy, s, alpha, heldByTwoHands, handsK) -- 2058
-	local op = clamp01(alpha) -- 2070
-	bgDraw:drawEllipse( -- 2071
-		Vec2(cx, cy - 46 * s), -- 2071
-		64 * s, -- 2071
-		14 * s, -- 2071
-		Color( -- 2071
-			8, -- 2071
-			9, -- 2071
-			14, -- 2071
-			math.floor(138 * op + 0.5) -- 2071
-		) -- 2071
-	) -- 2071
-	if not uiArt:tryPlacePath( -- 2071
-		"assets/art/cutscene_story_parts.clip|porridge_bowl", -- 2073
-		"fe05_desk_porridge_bowl", -- 2074
-		cx, -- 2075
-		cy - 4 * s, -- 2076
-		162 * s, -- 2077
-		124 * s, -- 2078
-		{ -- 2079
-			anchorX = 0.5, -- 2080
-			anchorY = 0.5, -- 2081
-			opacity = op, -- 2082
-			smooth = true, -- 2083
-			layer = 5 -- 2084
-		} -- 2084
-	) then -- 2084
-		local a = math.floor(255 * op + 0.5) -- 2087
-		inkDraw:drawEllipse( -- 2088
-			Vec2(cx, cy + 8 * s), -- 2088
-			64 * s, -- 2088
-			21 * s, -- 2088
-			Color(224, 218, 206, a) -- 2088
-		) -- 2088
-	end -- 2088
-	local wi = 0 -- 2092
-	do -- 2092
-		wi = 0 -- 2093
-		while wi < 4 do -- 2093
-			local cyc = (self.animTime * 0.36 + wi * 0.25) % 1 -- 2094
-			local sx = cx + (wi - 1.5) * 20 * s + math.sin(self.animTime * 1.4 + wi * 2.1) * (8 + cyc * 10) * s -- 2095
-			local sy = cy + (24 + cyc * 58) * s -- 2096
-			local sr = (18 + cyc * 24) * s -- 2097
-			local wa = math.floor(math.sin(cyc * math.pi) * 34 * op + 0.5) -- 2098
-			if wa > 2 then -- 2098
-				fillRadialGlow( -- 2100
-					glow, -- 2100
-					sx, -- 2100
-					sy, -- 2100
-					sr, -- 2100
-					sr * 1.35, -- 2100
-					Color(246, 238, 224, wa), -- 2100
-					Color(246, 238, 224, 0), -- 2100
-					12 -- 2100
-				) -- 2100
-			end -- 2100
-			wi = wi + 1 -- 2093
-		end -- 2093
-	end -- 2093
-	if heldByTwoHands and handsK > 0.02 then -- 2093
-		local liftY = (1 - handsK) * 36 * s -- 2106
-		local handOp = clamp01(handsK * op) -- 2107
-		uiArt:tryPlacePath( -- 2108
-			"assets/art/cutscene_story_parts.clip|xiaoman_cup_hands", -- 2109
-			"fe05_m03_xiaoman_cup_hands", -- 2110
-			cx, -- 2111
-			cy - 34 * s - liftY, -- 2112
-			258 * s, -- 2113
-			186 * s, -- 2114
-			{ -- 2115
-				anchorX = 0.5, -- 2116
-				anchorY = 0.5, -- 2117
-				opacity = handOp, -- 2118
-				smooth = true, -- 2119
-				layer = 6 -- 2120
-			} -- 2120
-		) -- 2120
-	end -- 2120
-end -- 2058
-function TowerEndingsPlugin.prototype.drawMingLantern(self, draw, glow, cx, cy, scale, alpha, warmth) -- 2127
-	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 2136
-	local flicker = 0.92 + 0.08 * math.sin(self.animTime * 7.2) -- 2137
-	draw:drawSegment( -- 2139
-		Vec2(cx - 10 * scale, cy + 28 * scale), -- 2139
-		Vec2(cx, cy + 40 * scale), -- 2139
-		1.8 * scale, -- 2139
-		Color(88, 86, 82, a) -- 2139
-	) -- 2139
-	draw:drawSegment( -- 2140
-		Vec2(cx + 10 * scale, cy + 28 * scale), -- 2140
-		Vec2(cx, cy + 40 * scale), -- 2140
-		1.8 * scale, -- 2140
-		Color(88, 86, 82, a) -- 2140
-	) -- 2140
-	draw:drawRect( -- 2142
-		Rect(cx - 17 * scale, cy + 22 * scale, 34 * scale, 7 * scale), -- 2142
-		Color(62, 46, 34, a), -- 2142
-		1, -- 2142
-		Color(118, 92, 66, a) -- 2142
+		else -- 1807
+			ctx.texts:put( -- 1810
+				"md", -- 1810
+				joinPrefixTokens(ROW2_SOLDIER_TOKENS, r2Prog), -- 1810
+				inX + 96 * s, -- 1810
+				row2Y, -- 1810
+				toColor(PALETTE.xuanInk), -- 1810
+				0, -- 1810
+				0.5, -- 1810
+				"Left", -- 1810
+				1.6, -- 1810
+				0.96 * math.min(1, r2Prog * 1.4), -- 1810
+				0 -- 1810
+			) -- 1810
+			if r2Prog > 0.65 then -- 1810
+				local subA = smoothstep(0.65, 1, r2Prog) * reveal -- 1812
+				ctx.texts:put( -- 1813
+					"xs", -- 1813
+					"守城戍卒亲口报出姓名，两人俱安。", -- 1813
+					inX + 96 * s, -- 1813
+					row2SubY, -- 1813
+					toColor(PALETTE.xuanInkSub), -- 1813
+					0, -- 1813
+					0.5, -- 1813
+					"Left", -- 1813
+					0.6, -- 1813
+					0.88 * subA, -- 1813
+					0 -- 1813
+				) -- 1813
+			end -- 1813
+		end -- 1813
+	end -- 1813
+	uiInkDraw:drawSegment( -- 1817
+		Vec2(inX + 16 * s, row2SubY - 24 * s), -- 1817
+		Vec2(inX + inW - 16 * s, row2SubY - 24 * s), -- 1817
+		0.7, -- 1817
+		redFaint -- 1817
+	) -- 1817
+	local colophonA = smoothstep(6.7, 7.6, t) * reveal -- 1820
+	if colophonA > 0.02 then -- 1820
+		local signY = inY + 34 * s -- 1822
+		ctx.texts:put( -- 1823
+			"banner", -- 1823
+			"向西守望", -- 1823
+			midX - 24 * s, -- 1823
+			signY, -- 1823
+			toColor(PALETTE.xuanInk), -- 1823
+			0.5, -- 1823
+			0.5, -- 1823
+			"Center", -- 1823
+			6, -- 1823
+			0.88 * colophonA, -- 1823
+			0 -- 1823
+		) -- 1823
+	end -- 1823
+	self:drawGuardBrushHand( -- 1827
+		uiInkDraw, -- 1827
+		uiArt, -- 1827
+		route, -- 1827
+		s, -- 1827
+		ox, -- 1827
+		oy -- 1827
+	) -- 1827
+end -- 1705
+function TowerEndingsPlugin.prototype.drawGuardBrushHand(self, uiInkDraw, uiArt, route, s, ox, oy) -- 1830
+	local t = self.seqElapsed -- 1838
+	local hoverX = ox + ____exports.TOWER_SHOT_LAYOUT.brushHoverTipX * s -- 1839
+	local hoverY = oy + ____exports.TOWER_SHOT_LAYOUT.brushHoverTipY * s -- 1840
+	local row1X0 = hoverX -- 1841
+	local row1X1 = hoverX + 142 * s -- 1842
+	local row1Y = oy + ____exports.TOWER_SHOT_LAYOUT.row1Y * s -- 1843
+	local tipX = hoverX -- 1845
+	local tipY = hoverY -- 1846
+	local alpha = 0 -- 1847
+	local lifted = 0 -- 1848
+	if t >= 2 and t < ____exports.TOWER_ENDING_TIMINGS.row1EndSec then -- 1848
+		local k = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1StartSec, ____exports.TOWER_ENDING_TIMINGS.row1EndSec, t) -- 1852
+		tipX = lerp(row1X0, row1X1, k) -- 1853
+		tipY = row1Y + math.sin(k * math.pi * 6) * 3.5 * s -- 1854
+		alpha = smoothstep(2, 2.2, t) -- 1855
+		lifted = (1 - smoothstep(2.12, 2.22, t)) * 12 * s -- 1856
+	elseif t >= ____exports.TOWER_ENDING_TIMINGS.row1EndSec and t < ____exports.TOWER_ENDING_TIMINGS.pivotEndSec then -- 1856
+		local moveK = smoothstep(____exports.TOWER_ENDING_TIMINGS.row1EndSec, 3.6, t) -- 1859
+		tipX = lerp(row1X1, hoverX, moveK) -- 1860
+		tipY = lerp(row1Y, hoverY, moveK) -- 1861
+		alpha = 1 -- 1862
+		lifted = 9 * s + math.sin(self.animTime * 2.4) * 1.2 * s -- 1863
+	elseif route == "child" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 4.95 then -- 1863
+		local outK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.95, t) -- 1866
+		tipX = hoverX + outK * 140 * s -- 1867
+		tipY = hoverY + outK * 46 * s -- 1868
+		lifted = (9 + outK * 28) * s -- 1869
+		alpha = 1 - outK -- 1870
+	elseif route == "soldier" and t >= ____exports.TOWER_ENDING_TIMINGS.pivotEndSec and t < 6.05 then -- 1870
+		if t < 4.6 then -- 1870
+			local dipK = smoothstep(____exports.TOWER_ENDING_TIMINGS.pivotEndSec, 4.6, t) -- 1874
+			tipX = hoverX -- 1875
+			tipY = hoverY -- 1876
+			lifted = lerp(9 * s, 0, dipK) -- 1877
+			alpha = 1 -- 1878
+		elseif t < 5.55 then -- 1878
+			local wK = smoothstep(4.6, 5.55, t) -- 1880
+			tipX = lerp(hoverX, hoverX + 216 * s, wK) -- 1881
+			tipY = hoverY - 2 * s + math.sin(wK * math.pi * 8) * 3.2 * s -- 1882
+			lifted = 0 -- 1883
+			alpha = 1 -- 1884
+		else -- 1884
+			local outK = smoothstep(5.55, 6.05, t) -- 1886
+			tipX = hoverX + 216 * s + outK * 115 * s -- 1887
+			tipY = hoverY + outK * 52 * s -- 1888
+			lifted = outK * 24 * s -- 1889
+			alpha = 1 - outK -- 1890
+		end -- 1890
+	end -- 1890
+	if alpha <= 0.02 then -- 1890
+		return -- 1895
+	end -- 1895
+	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 1898
+	local bx = tipX -- 1899
+	local by = tipY + lifted -- 1900
+	uiInkDraw:drawEllipse( -- 1902
+		Vec2(tipX + 4 * s, tipY - 3 * s), -- 1902
+		(5 + lifted * 0.22) * s, -- 1902
+		2.8 * s, -- 1902
+		Color( -- 1902
+			20, -- 1902
+			18, -- 1902
+			16, -- 1902
+			math.floor(78 * alpha + 0.5) -- 1902
+		) -- 1902
+	) -- 1902
+	if uiArt:tryPlacePath( -- 1902
+		"assets/art/cutscene_story_parts.clip|guard_brush_hand", -- 1905
+		"fe05_guard_brush_hand", -- 1906
+		bx, -- 1907
+		by, -- 1908
+		344 * s, -- 1909
+		268 * s, -- 1910
+		{ -- 1911
+			anchorX = 0.03, -- 1912
+			anchorY = 0.03, -- 1913
+			opacity = clamp01(alpha), -- 1914
+			smooth = true, -- 1915
+			layer = 6 -- 1916
+		} -- 1916
+	) then -- 1916
+		return -- 1919
+	end -- 1919
+	uiInkDraw:drawPolygon( -- 1922
+		{ -- 1922
+			Vec2(bx, by), -- 1923
+			Vec2(bx + 15 * s, by - 4 * s), -- 1924
+			Vec2(bx + 10 * s, by + 8 * s) -- 1925
+		}, -- 1925
+		Color(22, 22, 26, a) -- 1926
+	) -- 1926
+	uiInkDraw:drawSegment( -- 1927
+		Vec2(bx + 12 * s, by + 2 * s), -- 1927
+		Vec2(bx + 122 * s, by + 34 * s), -- 1927
+		6.8 * s, -- 1927
+		Color(142, 110, 74, a) -- 1927
+	) -- 1927
+end -- 1830
+function TowerEndingsPlugin.prototype.drawDeskPropsAndBowl(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, route, s, ox, oy) -- 1930
+	local t = self.seqElapsed -- 1941
+	local ncX = ox + ____exports.TOWER_SHOT_LAYOUT.needleCaseDeskX * s -- 1942
+	local ncY = oy + ____exports.TOWER_SHOT_LAYOUT.needleCaseDeskY * s -- 1943
+	local bowlX = ox + ____exports.TOWER_SHOT_LAYOUT.bowlRimX * s -- 1944
+	local bowlY = oy + ____exports.TOWER_SHOT_LAYOUT.bowlRimY * s -- 1945
+	if route == "child" then -- 1945
+		local propA = smoothstep(1.55, 2.05, t) -- 1948
+		if propA > 0.02 then -- 1948
+			self:drawNeedleCaseOnDesk( -- 1950
+				uiDraw, -- 1950
+				uiInkDraw, -- 1950
+				uiArt, -- 1950
+				ncX + 42 * s, -- 1950
+				ncY - 22 * s, -- 1950
+				s, -- 1950
+				propA, -- 1950
+				true -- 1950
+			) -- 1950
+		end -- 1950
+		local noteReadA = smoothstep(1.65, 2.1, t) * (1 - smoothstep(3.65, 4.15, t)) -- 1952
+		if noteReadA > 0.02 then -- 1952
+			local cardX = ncX + 52 * s -- 1954
+			local cardY = ncY + 72 * s -- 1955
+			local cardW = math.max(210, 236 * s) -- 1956
+			local note = wrapBlock(NEEDLE_NOTE_LINES[1], cardW - 24, 15, 0.6) -- 1957
+			local lineStep = math.max(16, 16 * s) -- 1958
+			local cardH = math.max(60 * s, 32 + #note.lines * lineStep) -- 1959
+			uiInkDraw:drawRect( -- 1960
+				Rect(cardX - cardW * 0.5, cardY - cardH * 0.5, cardW, cardH), -- 1961
+				toColor( -- 1962
+					PALETTE.xuanPaper, -- 1962
+					math.floor(238 * noteReadA + 0.5) -- 1962
+				), -- 1962
+				1, -- 1963
+				toColor( -- 1964
+					PALETTE.rouge, -- 1964
+					math.floor(110 * noteReadA + 0.5) -- 1964
+				) -- 1964
+			) -- 1964
+			local firstLineY = cardY + cardH * 0.5 - 15 -- 1966
+			local ni = 0 -- 1967
+			do -- 1967
+				ni = 0 -- 1968
+				while ni < #note.lines do -- 1968
+					ctx.texts:put( -- 1969
+						"xs", -- 1969
+						note.lines[ni + 1], -- 1969
+						cardX, -- 1969
+						firstLineY - ni * lineStep, -- 1969
+						toColor(PALETTE.xuanInk), -- 1969
+						0.5, -- 1969
+						0.5, -- 1969
+						"Center", -- 1969
+						0.6, -- 1969
+						0.94 * noteReadA, -- 1969
+						0 -- 1969
+					) -- 1969
+					ni = ni + 1 -- 1968
+				end -- 1968
+			end -- 1968
+			local signY = cardY - cardH * 0.5 + 11 -- 1971
+			ctx.texts:put( -- 1972
+				"xs", -- 1972
+				"—— " .. NEEDLE_NOTE_LINES[2], -- 1972
+				cardX + cardW * 0.5 - 14, -- 1972
+				signY, -- 1972
+				toColor(PALETTE.xuanInkSub), -- 1972
+				1, -- 1972
+				0.5, -- 1972
+				"Right", -- 1972
+				0.8, -- 1972
+				0.88 * noteReadA, -- 1972
+				0 -- 1972
+			) -- 1972
+		end -- 1972
+		local bowlK = smoothstep(4.35, 5.15, t) -- 1974
+		if bowlK > 0.02 then -- 1974
+			local bx = lerp(bowlX + 135 * s, bowlX, bowlK) -- 1976
+			self:drawWarmPorcelainBowl( -- 1977
+				uiDraw, -- 1977
+				uiInkDraw, -- 1977
+				uiArt, -- 1977
+				uiGlow, -- 1977
+				bx, -- 1977
+				bowlY, -- 1977
+				s, -- 1977
+				bowlK, -- 1977
+				false, -- 1977
+				0 -- 1977
+			) -- 1977
+		end -- 1977
+	else -- 1977
+		local needleK = smoothstep(5.45, 6.15, t) -- 1980
+		if needleK > 0.02 then -- 1980
+			local ny = lerp(ncY + 26 * s, ncY - 22 * s, needleK) -- 1982
+			self:drawNeedleCaseOnDesk( -- 1983
+				uiDraw, -- 1983
+				uiInkDraw, -- 1983
+				uiArt, -- 1983
+				ncX + 64 * s, -- 1983
+				ny, -- 1983
+				s, -- 1983
+				needleK, -- 1983
+				false -- 1983
+			) -- 1983
+		end -- 1983
+		local bowlK = smoothstep(5.8, 6.65, t) -- 1985
+		if bowlK > 0.02 then -- 1985
+			local by = lerp(bowlY - 54 * s, bowlY, bowlK) -- 1987
+			local handsK = smoothstep(5.95, 6.75, t) -- 1988
+			self:drawWarmPorcelainBowl( -- 1989
+				uiDraw, -- 1989
+				uiInkDraw, -- 1989
+				uiArt, -- 1989
+				uiGlow, -- 1989
+				bowlX, -- 1989
+				by, -- 1989
+				s, -- 1989
+				bowlK, -- 1989
+				true, -- 1989
+				handsK -- 1989
+			) -- 1989
+		end -- 1989
+		local cuffK = smoothstep(4.25, 4.85, t) -- 1992
+		if cuffK > 0.02 then -- 1992
+			drawPatchedCuff(uiInkDraw, uiGlow, { -- 1994
+				wristX = ox + 116 * s, -- 1995
+				wristY = oy + 168 * s, -- 1996
+				angleRad = 0.06, -- 1997
+				scale = 0.74 * s, -- 1998
+				pose = "open", -- 1999
+				opacity = 0.94 * cuffK, -- 2000
+				stitchHighlight = 0.34, -- 2001
+				warmth = 0.72, -- 2002
+				uiArt = uiArt, -- 2003
+				instanceKey = "fe05_m03_desk_cuff", -- 2004
+				layer = 5 -- 2005
+			}) -- 2005
+		end -- 2005
+	end -- 2005
+end -- 1930
+function TowerEndingsPlugin.prototype.drawNeedleCaseOnDesk(self, bgDraw, inkDraw, uiArt, cx, cy, s, alpha, withNote) -- 2012
+	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 2022
+	bgDraw:drawEllipse( -- 2023
+		Vec2(cx + 4 * s, cy - 32 * s), -- 2023
+		44 * s, -- 2023
+		12 * s, -- 2023
+		Color( -- 2023
+			10, -- 2023
+			10, -- 2023
+			14, -- 2023
+			math.floor(130 * alpha + 0.5) -- 2023
+		) -- 2023
+	) -- 2023
+	if not uiArt:tryPlacePath( -- 2023
+		"assets/art/cutscene_cuff_rig.clip|needle_pouch_compass", -- 2025
+		"fe05_desk_needle_pouch", -- 2026
+		cx, -- 2027
+		cy + 4 * s, -- 2028
+		100 * s, -- 2029
+		102 * s, -- 2030
+		{ -- 2031
+			anchorX = 0.5, -- 2032
+			anchorY = 0.5, -- 2033
+			angle = -10, -- 2034
+			opacity = clamp01(alpha), -- 2035
+			smooth = true, -- 2036
+			layer = 5 -- 2037
+		} -- 2037
+	) then -- 2037
+		inkDraw:drawPolygon( -- 2040
+			{ -- 2040
+				Vec2(cx - 32 * s, cy - 12 * s), -- 2041
+				Vec2(cx + 26 * s, cy - 15 * s), -- 2042
+				Vec2(cx + 30 * s, cy + 16 * s), -- 2043
+				Vec2(cx - 28 * s, cy + 18 * s) -- 2044
+			}, -- 2044
+			Color(148, 124, 92, a), -- 2045
+			1.3, -- 2045
+			Color(88, 70, 50, a) -- 2045
+		) -- 2045
+	end -- 2045
+	if withNote then -- 2045
+		inkDraw:drawPolygon( -- 2049
+			{ -- 2049
+				Vec2(cx + 42 * s, cy - 18 * s), -- 2050
+				Vec2(cx + 100 * s, cy - 12 * s), -- 2051
+				Vec2(cx + 94 * s, cy + 24 * s), -- 2052
+				Vec2(cx + 38 * s, cy + 18 * s) -- 2053
+			}, -- 2053
+			toColor(PALETTE.xuanPaper, a), -- 2054
+			1, -- 2054
+			toColor( -- 2054
+				PALETTE.xuanInkSub, -- 2054
+				math.floor(160 * alpha + 0.5) -- 2054
+			) -- 2054
+		) -- 2054
+		inkDraw:drawSegment( -- 2055
+			Vec2(cx + 50 * s, cy + 8 * s), -- 2055
+			Vec2(cx + 84 * s, cy + 11 * s), -- 2055
+			1.2 * s, -- 2055
+			toColor( -- 2055
+				PALETTE.xuanInk, -- 2055
+				math.floor(170 * alpha + 0.5) -- 2055
+			) -- 2055
+		) -- 2055
+		inkDraw:drawSegment( -- 2056
+			Vec2(cx + 50 * s, cy - 2 * s), -- 2056
+			Vec2(cx + 80 * s, cy + 1 * s), -- 2056
+			1.2 * s, -- 2056
+			toColor( -- 2056
+				PALETTE.xuanInk, -- 2056
+				math.floor(160 * alpha + 0.5) -- 2056
+			) -- 2056
+		) -- 2056
+	end -- 2056
+end -- 2012
+function TowerEndingsPlugin.prototype.drawWarmPorcelainBowl(self, bgDraw, inkDraw, uiArt, glow, cx, cy, s, alpha, heldByTwoHands, handsK) -- 2061
+	local op = clamp01(alpha) -- 2073
+	bgDraw:drawEllipse( -- 2074
+		Vec2(cx, cy - 46 * s), -- 2074
+		64 * s, -- 2074
+		14 * s, -- 2074
+		Color( -- 2074
+			8, -- 2074
+			9, -- 2074
+			14, -- 2074
+			math.floor(138 * op + 0.5) -- 2074
+		) -- 2074
+	) -- 2074
+	if not uiArt:tryPlacePath( -- 2074
+		"assets/art/cutscene_story_parts.clip|porridge_bowl", -- 2076
+		"fe05_desk_porridge_bowl", -- 2077
+		cx, -- 2078
+		cy - 4 * s, -- 2079
+		162 * s, -- 2080
+		124 * s, -- 2081
+		{ -- 2082
+			anchorX = 0.5, -- 2083
+			anchorY = 0.5, -- 2084
+			opacity = op, -- 2085
+			smooth = true, -- 2086
+			layer = 5 -- 2087
+		} -- 2087
+	) then -- 2087
+		local a = math.floor(255 * op + 0.5) -- 2090
+		inkDraw:drawEllipse( -- 2091
+			Vec2(cx, cy + 8 * s), -- 2091
+			64 * s, -- 2091
+			21 * s, -- 2091
+			Color(224, 218, 206, a) -- 2091
+		) -- 2091
+	end -- 2091
+	local wi = 0 -- 2095
+	do -- 2095
+		wi = 0 -- 2096
+		while wi < 4 do -- 2096
+			local cyc = (self.animTime * 0.36 + wi * 0.25) % 1 -- 2097
+			local sx = cx + (wi - 1.5) * 20 * s + math.sin(self.animTime * 1.4 + wi * 2.1) * (8 + cyc * 10) * s -- 2098
+			local sy = cy + (24 + cyc * 58) * s -- 2099
+			local sr = (18 + cyc * 24) * s -- 2100
+			local wa = math.floor(math.sin(cyc * math.pi) * 34 * op + 0.5) -- 2101
+			if wa > 2 then -- 2101
+				fillRadialGlow( -- 2103
+					glow, -- 2103
+					sx, -- 2103
+					sy, -- 2103
+					sr, -- 2103
+					sr * 1.35, -- 2103
+					Color(246, 238, 224, wa), -- 2103
+					Color(246, 238, 224, 0), -- 2103
+					12 -- 2103
+				) -- 2103
+			end -- 2103
+			wi = wi + 1 -- 2096
+		end -- 2096
+	end -- 2096
+	if heldByTwoHands and handsK > 0.02 then -- 2096
+		local liftY = (1 - handsK) * 36 * s -- 2109
+		local handOp = clamp01(handsK * op) -- 2110
+		uiArt:tryPlacePath( -- 2111
+			"assets/art/cutscene_story_parts.clip|xiaoman_cup_hands", -- 2112
+			"fe05_m03_xiaoman_cup_hands", -- 2113
+			cx, -- 2114
+			cy - 34 * s - liftY, -- 2115
+			258 * s, -- 2116
+			186 * s, -- 2117
+			{ -- 2118
+				anchorX = 0.5, -- 2119
+				anchorY = 0.5, -- 2120
+				opacity = handOp, -- 2121
+				smooth = true, -- 2122
+				layer = 6 -- 2123
+			} -- 2123
+		) -- 2123
+	end -- 2123
+end -- 2061
+function TowerEndingsPlugin.prototype.drawMingLantern(self, draw, glow, cx, cy, scale, alpha, warmth) -- 2130
+	local a = math.floor(255 * clamp01(alpha) + 0.5) -- 2139
+	local flicker = 0.92 + 0.08 * math.sin(self.animTime * 7.2) -- 2140
+	draw:drawSegment( -- 2142
+		Vec2(cx - 10 * scale, cy + 28 * scale), -- 2142
+		Vec2(cx, cy + 40 * scale), -- 2142
+		1.8 * scale, -- 2142
+		Color(88, 86, 82, a) -- 2142
 	) -- 2142
-	draw:drawRect( -- 2143
-		Rect(cx - 18 * scale, cy - 26 * scale, 36 * scale, 8 * scale), -- 2143
-		Color(62, 46, 34, a), -- 2143
-		1, -- 2143
-		Color(118, 92, 66, a) -- 2143
+	draw:drawSegment( -- 2143
+		Vec2(cx + 10 * scale, cy + 28 * scale), -- 2143
+		Vec2(cx, cy + 40 * scale), -- 2143
+		1.8 * scale, -- 2143
+		Color(88, 86, 82, a) -- 2143
 	) -- 2143
 	draw:drawRect( -- 2145
-		Rect(cx - 14 * scale, cy - 18 * scale, 28 * scale, 40 * scale), -- 2146
-		Color( -- 2147
-			238, -- 2147
-			198, -- 2147
-			132, -- 2147
-			math.floor(230 * alpha * (0.75 + 0.25 * warmth) + 0.5) -- 2147
-		), -- 2147
-		1.4 * scale, -- 2148
-		Color(94, 70, 48, a) -- 2149
-	) -- 2149
-	draw:drawSegment( -- 2151
-		Vec2(cx, cy - 18 * scale), -- 2151
-		Vec2(cx, cy + 22 * scale), -- 2151
-		1.1 * scale, -- 2151
-		Color( -- 2151
-			94, -- 2151
-			70, -- 2151
-			48, -- 2151
-			math.floor(150 * alpha + 0.5) -- 2151
-		) -- 2151
-	) -- 2151
-	draw:drawEllipse( -- 2152
-		Vec2(cx, cy + 2 * scale), -- 2152
-		4.6 * scale * flicker, -- 2152
-		8.5 * scale * flicker, -- 2152
-		Color(255, 244, 212, a) -- 2152
+		Rect(cx - 17 * scale, cy + 22 * scale, 34 * scale, 7 * scale), -- 2145
+		Color(62, 46, 34, a), -- 2145
+		1, -- 2145
+		Color(118, 92, 66, a) -- 2145
+	) -- 2145
+	draw:drawRect( -- 2146
+		Rect(cx - 18 * scale, cy - 26 * scale, 36 * scale, 8 * scale), -- 2146
+		Color(62, 46, 34, a), -- 2146
+		1, -- 2146
+		Color(118, 92, 66, a) -- 2146
+	) -- 2146
+	draw:drawRect( -- 2148
+		Rect(cx - 14 * scale, cy - 18 * scale, 28 * scale, 40 * scale), -- 2149
+		Color( -- 2150
+			238, -- 2150
+			198, -- 2150
+			132, -- 2150
+			math.floor(230 * alpha * (0.75 + 0.25 * warmth) + 0.5) -- 2150
+		), -- 2150
+		1.4 * scale, -- 2151
+		Color(94, 70, 48, a) -- 2152
 	) -- 2152
-	fillRadialGlow( -- 2154
-		glow, -- 2155
-		cx, -- 2155
-		cy + 2 * scale, -- 2155
-		94 * scale * flicker * (0.75 + 0.35 * warmth), -- 2156
-		94 * scale * flicker * (0.75 + 0.35 * warmth), -- 2157
-		Color( -- 2158
-			250, -- 2158
-			208, -- 2158
-			132, -- 2158
-			math.floor(128 * alpha * warmth + 0.5) -- 2158
-		), -- 2158
-		Color(228, 162, 74, 0), -- 2159
-		16 -- 2160
-	) -- 2160
-end -- 2127
-function TowerEndingsPlugin.prototype.drawDialogueSubtitle(self, uiDraw, uiInkDraw, uiArt, ctx, route, s, barH) -- 2164
-	local line = self.lastSubtitle -- 2173
-	if line ~= "" then -- 2173
-		local cy = barH + 42 * s -- 2175
-		local isSpoken = line == F03_DIALOGUE or line == M03_DIALOGUE or line == F03_ASK_BROTHER or line == F03_ANSWER_BROTHER -- 2176
-		if isSpoken then -- 2176
-			local sp = line == M03_DIALOGUE and "zhoushu" or (line == F03_ASK_BROTHER and "guard" or "xiaoman") -- 2179
-			local who = line == M03_DIALOGUE and "周戍" or (line == F03_ASK_BROTHER and "守卒" or "小满") -- 2182
-			drawCinematicDialoguePanel( -- 2185
-				uiDraw, -- 2185
-				uiInkDraw, -- 2185
-				nil, -- 2185
-				uiArt, -- 2185
-				ctx.texts, -- 2185
-				{ -- 2185
-					speaker = sp, -- 2186
-					who = who, -- 2187
-					text = line, -- 2188
-					alpha = 0.98, -- 2189
-					elapsed = 0.4, -- 2190
-					cx = ctx.uiW * 0.5, -- 2191
-					cy = cy, -- 2192
-					maxW = math.min(ctx.uiW - 80 * s, 780 * s), -- 2193
-					slotPrefix = "fe05_spoken", -- 2194
-					pulsePhase = self.animTime -- 2195
-				} -- 2195
-			) -- 2195
-		else -- 2195
-			local stripW = math.min(ctx.uiW - 120 * s, 720 * s) -- 2198
-			local sub = wrapBlock(line, stripW - 28, 18, 1) -- 2199
-			local stripH = 44 * s + (#sub.lines - 1) * 22 -- 2200
-			drawSilkVeil( -- 2201
-				uiDraw, -- 2201
-				uiArt, -- 2201
-				"fe05_sub_veil", -- 2201
-				ctx.uiW * 0.5, -- 2201
-				cy, -- 2201
-				stripW, -- 2201
-				stripH, -- 2201
-				PALETTE.inkWash, -- 2201
-				0.8, -- 2201
-				3 -- 2201
-			) -- 2201
-			drawHairline( -- 2202
-				uiInkDraw, -- 2202
-				uiArt, -- 2202
-				"fe05_sub_hair", -- 2202
-				ctx.uiW * 0.5, -- 2202
-				cy + stripH * 0.5 - 3 * s, -- 2202
-				stripW * 0.68, -- 2202
-				PALETTE.silkDim, -- 2202
-				0.5, -- 2202
-				true, -- 2202
-				4 -- 2202
-			) -- 2202
-			local si = 0 -- 2203
-			do -- 2203
-				si = 0 -- 2204
-				while si < #sub.lines do -- 2204
-					ctx.texts:put( -- 2205
-						"sm", -- 2206
-						sub.lines[si + 1], -- 2207
-						ctx.uiW * 0.5, -- 2208
-						cy - 1 * s + (#sub.lines - 1) * 11 - si * 22, -- 2209
-						toColor(PALETTE.textBright), -- 2210
-						0.5, -- 2211
-						0.5, -- 2212
-						"Center", -- 2213
-						1, -- 2214
-						0.96, -- 2215
-						0.08 -- 2216
-					) -- 2216
-					si = si + 1 -- 2204
-				end -- 2204
-			end -- 2204
-		end -- 2204
-	end -- 2204
-	if ctx.view.assistHintsEnabled and self.confirmReady then -- 2204
-		local rawHint = route == "child" and "按 E 收页 · 尾声与史话   ·   Esc 暂歇" or "团圆尾声   ·   按 E 收页与史话   ·   Esc 暂歇" -- 2224
-		local hint = getActiveTarget():adaptHintSentence(rawHint, ctx.input.inputMode, ctx.input.gamepadLayout) -- 2227
-		ctx.texts:put( -- 2228
-			"xs", -- 2228
-			hint, -- 2228
-			ctx.uiW * 0.5, -- 2228
-			barH * 0.5, -- 2228
-			toColor(PALETTE.textMid), -- 2228
-			0.5, -- 2228
-			0.5, -- 2228
-			"Center", -- 2228
-			1.4, -- 2228
-			0.88, -- 2228
-			0.08 -- 2228
-		) -- 2228
-	end -- 2228
-end -- 2164
-function ____exports.createTowerEndingsPlugin() -- 2233
-	return __TS__New(____exports.TowerEndingsPlugin) -- 2234
-end -- 2233
+	draw:drawSegment( -- 2154
+		Vec2(cx, cy - 18 * scale), -- 2154
+		Vec2(cx, cy + 22 * scale), -- 2154
+		1.1 * scale, -- 2154
+		Color( -- 2154
+			94, -- 2154
+			70, -- 2154
+			48, -- 2154
+			math.floor(150 * alpha + 0.5) -- 2154
+		) -- 2154
+	) -- 2154
+	draw:drawEllipse( -- 2155
+		Vec2(cx, cy + 2 * scale), -- 2155
+		4.6 * scale * flicker, -- 2155
+		8.5 * scale * flicker, -- 2155
+		Color(255, 244, 212, a) -- 2155
+	) -- 2155
+	fillRadialGlow( -- 2157
+		glow, -- 2158
+		cx, -- 2158
+		cy + 2 * scale, -- 2158
+		94 * scale * flicker * (0.75 + 0.35 * warmth), -- 2159
+		94 * scale * flicker * (0.75 + 0.35 * warmth), -- 2160
+		Color( -- 2161
+			250, -- 2161
+			208, -- 2161
+			132, -- 2161
+			math.floor(128 * alpha * warmth + 0.5) -- 2161
+		), -- 2161
+		Color(228, 162, 74, 0), -- 2162
+		16 -- 2163
+	) -- 2163
+end -- 2130
+function TowerEndingsPlugin.prototype.drawDialogueSubtitle(self, uiDraw, uiInkDraw, uiArt, ctx, route, s, barH) -- 2167
+	local line = self.lastSubtitle -- 2176
+	if line ~= "" then -- 2176
+		local cy = barH + 42 * s -- 2178
+		local isSpoken = line == F03_DIALOGUE or line == M03_DIALOGUE or line == F03_ASK_BROTHER or line == F03_ANSWER_BROTHER -- 2179
+		if isSpoken then -- 2179
+			local sp = line == M03_DIALOGUE and "zhoushu" or (line == F03_ASK_BROTHER and "guard" or "xiaoman") -- 2182
+			local who = line == M03_DIALOGUE and "周戍" or (line == F03_ASK_BROTHER and "守卒" or "小满") -- 2185
+			drawCinematicDialoguePanel( -- 2188
+				uiDraw, -- 2188
+				uiInkDraw, -- 2188
+				nil, -- 2188
+				uiArt, -- 2188
+				ctx.texts, -- 2188
+				{ -- 2188
+					speaker = sp, -- 2189
+					who = who, -- 2190
+					text = line, -- 2191
+					alpha = 0.98, -- 2192
+					elapsed = 0.4, -- 2193
+					cx = ctx.uiW * 0.5, -- 2194
+					cy = cy, -- 2195
+					maxW = math.min(ctx.uiW - 80 * s, 780 * s), -- 2196
+					slotPrefix = "fe05_spoken", -- 2197
+					pulsePhase = self.animTime -- 2198
+				} -- 2198
+			) -- 2198
+		else -- 2198
+			local stripW = math.min(ctx.uiW - 120 * s, 720 * s) -- 2201
+			local sub = wrapBlock(line, stripW - 28, 18, 1) -- 2202
+			local stripH = 44 * s + (#sub.lines - 1) * 22 -- 2203
+			drawSilkVeil( -- 2204
+				uiDraw, -- 2204
+				uiArt, -- 2204
+				"fe05_sub_veil", -- 2204
+				ctx.uiW * 0.5, -- 2204
+				cy, -- 2204
+				stripW, -- 2204
+				stripH, -- 2204
+				PALETTE.inkWash, -- 2204
+				0.8, -- 2204
+				3 -- 2204
+			) -- 2204
+			drawHairline( -- 2205
+				uiInkDraw, -- 2205
+				uiArt, -- 2205
+				"fe05_sub_hair", -- 2205
+				ctx.uiW * 0.5, -- 2205
+				cy + stripH * 0.5 - 3 * s, -- 2205
+				stripW * 0.68, -- 2205
+				PALETTE.silkDim, -- 2205
+				0.5, -- 2205
+				true, -- 2205
+				4 -- 2205
+			) -- 2205
+			local si = 0 -- 2206
+			do -- 2206
+				si = 0 -- 2207
+				while si < #sub.lines do -- 2207
+					ctx.texts:put( -- 2208
+						"sm", -- 2209
+						sub.lines[si + 1], -- 2210
+						ctx.uiW * 0.5, -- 2211
+						cy - 1 * s + (#sub.lines - 1) * 11 - si * 22, -- 2212
+						toColor(PALETTE.textBright), -- 2213
+						0.5, -- 2214
+						0.5, -- 2215
+						"Center", -- 2216
+						1, -- 2217
+						0.96, -- 2218
+						0.08 -- 2219
+					) -- 2219
+					si = si + 1 -- 2207
+				end -- 2207
+			end -- 2207
+		end -- 2207
+	end -- 2207
+	if ctx.view.assistHintsEnabled and self.confirmReady then -- 2207
+		local rawHint = route == "child" and "按 E 收页 · 尾声与史话   ·   Esc 暂歇" or "团圆尾声   ·   按 E 收页与史话   ·   Esc 暂歇" -- 2227
+		local hint = getActiveTarget():adaptHintSentence(rawHint, ctx.input.inputMode, ctx.input.gamepadLayout) -- 2230
+		ctx.texts:put( -- 2231
+			"xs", -- 2231
+			hint, -- 2231
+			ctx.uiW * 0.5, -- 2231
+			barH * 0.5, -- 2231
+			toColor(PALETTE.textMid), -- 2231
+			0.5, -- 2231
+			0.5, -- 2231
+			"Center", -- 2231
+			1.4, -- 2231
+			0.88, -- 2231
+			0.08 -- 2231
+		) -- 2231
+	end -- 2231
+end -- 2167
+function ____exports.createTowerEndingsPlugin() -- 2236
+	return __TS__New(____exports.TowerEndingsPlugin) -- 2237
+end -- 2236
 --- 供 M2 接线或独立验收脚本一键挂载（按 id 幂等覆盖）
-function ____exports.attachTowerEndingsPlugin(fe) -- 2238
-	local plugin = __TS__New(____exports.TowerEndingsPlugin) -- 2239
-	fe:registerPlugin(plugin) -- 2240
-	return plugin -- 2241
-end -- 2238
-return ____exports -- 2238
+function ____exports.attachTowerEndingsPlugin(fe) -- 2241
+	local plugin = __TS__New(____exports.TowerEndingsPlugin) -- 2242
+	fe:registerPlugin(plugin) -- 2243
+	return plugin -- 2244
+end -- 2241
+return ____exports -- 2241

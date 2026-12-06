@@ -25,6 +25,7 @@ from glb_voxel_lib import GlbBuilder, clamp_u8, encode_png_rgba
 
 ASSET_DIR = os.path.join(ROOT, "assets", "xiaoman3d")
 ROOMS = ("outside", "village", "forest", "tower", "gate")
+WORLD_CHUNKS = ("xm_world_0", "xm_world_1", "xm_world_2", "xm_world_3", "xm_world_4")
 
 
 # ---------------------------------------------------------------- Deterministic Noise
@@ -74,13 +75,16 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
     mr = bytearray(size * size * 4)  # glTF: G=roughness, B=metallic
     height = [0.0] * (size * size)
 
+    is_world_chunk = room.startswith("xm_world_")
     room_tint = {
         "outside": (0.95, 0.99, 1.06),
         "village": (0.98, 0.99, 1.03),
         "forest":  (0.92, 1.02, 0.96),
         "tower":   (0.99, 0.98, 1.01),
         "gate":    (0.93, 0.97, 1.06),
-    }.get(room, (0.96, 0.98, 1.02))
+    }.get(room, (0.96, 0.99, 1.02))
+    if is_world_chunk:
+        room_tint = (0.96, 0.99, 1.02)
 
     for py in range(size):
         v = py / size
@@ -103,7 +107,7 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
                 if dark:
                     br, bg, bb = 72, 78, 90
                 else:
-                    br, bg, bb = (118, 126, 138) if room == "village" else (102, 110, 122)
+                    br, bg, bb = (118, 126, 138) if room == "village" else ((108, 115, 127) if is_world_chunk else (102, 110, 122))
 
                 if mortar:
                     r, g, b = br * 0.42, bg * 0.44, bb * 0.48
@@ -267,6 +271,13 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
                 rough = 0.36 + (1.0 - n) * 0.22
                 metal = 0.55
 
+            elif mat_name == "M_xm3d_beacon_warm":
+                n = _fbm(u, v, 6, 733)
+                r, g, b = 248 + n * 7, 198 + n * 24, 114 + n * 26
+                h = 0.50 + n * 0.08
+                rough = 0.72
+                metal = 0.0
+
             else:  # M_xm3d_void
                 n = _fbm(u, v, 6, 701)
                 r, g, b = 12 + n * 6, 13 + n * 6, 16 + n * 8
@@ -372,6 +383,8 @@ def process_room(room: str):
     old_mats = gltf.get("materials", [])
     old_meshes = gltf.get("meshes", [])
     old_nodes = gltf.get("nodes", [])
+    is_world_chunk = room.startswith("xm_world_")
+    tex_size = 96 if is_world_chunk else 128
 
     glb = GlbBuilder(generator="tools/texture-xiaoman-maps.py")
     sampler_repeat = glb.add_sampler(mag=9729, min_f=9729, wrap_s=10497, wrap_t=10497)
@@ -379,7 +392,7 @@ def process_room(room: str):
     new_mat_map = {}
     for m_idx, m in enumerate(old_mats):
         mname = m.get("name", "M_xm3d_stone")
-        alb_png, nrm_png, mr_png = make_pbr_maps(mname, room, size=128)
+        alb_png, nrm_png, mr_png = make_pbr_maps(mname, room, size=tex_size)
         t_alb = glb.add_png_texture(alb_png, sampler_repeat, name=f"{room}_{mname}_alb")
         t_nrm = glb.add_png_texture(nrm_png, sampler_repeat, name=f"{room}_{mname}_nrm")
         t_mr  = glb.add_png_texture(mr_png, sampler_repeat, name=f"{room}_{mname}_mr")
@@ -390,6 +403,8 @@ def process_room(room: str):
             emissive = (0.03, 0.06, 0.05)
         elif mname == "M_xm3d_trail_dirt":
             emissive = (0.03, 0.025, 0.02)
+        elif mname == "M_xm3d_beacon_warm":
+            emissive = (0.92, 0.68, 0.30)
         new_mat_map[m_idx] = glb.add_material(
             mname,
             base_color=(1.0, 1.0, 1.0, 1.0),
@@ -427,6 +442,7 @@ def process_room(room: str):
                 tscale = 0.85
 
             out_pos, out_nrm, out_uv, out_tng, out_idx = [], [], [], [], []
+            vert_cache = {} if is_world_chunk else None
             for t in range(0, len(indices), 3):
                 i0, i1, i2 = indices[t], indices[t + 1], indices[t + 2]
                 p0, p1, p2 = positions[i0], positions[i1], positions[i2]
@@ -439,15 +455,36 @@ def process_room(room: str):
                 if flen < 1e-10:
                     continue
                 fn = (fnx / flen, fny / flen, fnz / flen)
-                base = len(out_pos) // 3
+                tri_indices = []
                 for vi, vp in ((i0, p0), (i1, p1), (i2, p2)):
                     vn = normals[vi] if normals is not None else fn
                     uv, tang = box_uv_and_tangent(vp, fn, tscale)
-                    out_pos.extend(vp)
-                    out_nrm.extend(vn)
-                    out_uv.extend(uv)
-                    out_tng.extend(tang)
-                out_idx.extend((base, base + 1, base + 2))
+                    if vert_cache is not None:
+                        key = (
+                            round(vp[0], 4), round(vp[1], 4), round(vp[2], 4),
+                            round(vn[0], 3), round(vn[1], 3), round(vn[2], 3),
+                            round(uv[0], 4), round(uv[1], 4),
+                            int(tang[0]), int(tang[2]),
+                        )
+                        cached = vert_cache.get(key)
+                        if cached is not None:
+                            tri_indices.append(cached)
+                            continue
+                        new_i = len(out_pos) // 3
+                        vert_cache[key] = new_i
+                        out_pos.extend(vp)
+                        out_nrm.extend(vn)
+                        out_uv.extend(uv)
+                        out_tng.extend(tang)
+                        tri_indices.append(new_i)
+                    else:
+                        new_i = len(out_pos) // 3
+                        out_pos.extend(vp)
+                        out_nrm.extend(vn)
+                        out_uv.extend(uv)
+                        out_tng.extend(tang)
+                        tri_indices.append(new_i)
+                out_idx.extend(tri_indices)
                 total_tris += 1
 
             prims_out.append((
@@ -466,12 +503,15 @@ def process_room(room: str):
         )
 
     nbytes = glb.save(path)
-    print(f"[map-pbr] {room:<8s} {nbytes:7d}B  {total_tris:4d} tris  mats={len(new_mat_map)} (128px calibrated PBR + UV + TBN)")
+    print(f"[map-pbr] {room:<12s} {nbytes:7d}B  {total_tris:4d} tris  mats={len(new_mat_map)} ({tex_size}px calibrated PBR + UV + TBN)")
 
 
 def main():
     for room in ROOMS:
         process_room(room)
+    for chunk in WORLD_CHUNKS:
+        if os.path.exists(os.path.join(ASSET_DIR, f"{chunk}.glb")):
+            process_room(chunk)
 
 
 if __name__ == "__main__":

@@ -468,15 +468,16 @@ export class Xiaoman3DVfx {
         }
 
         const room = p.room.key;
-        const warm = room === "tower";
-        const forest = room === "forest";
-        const gate = room === "gate" || room === "city_night";
+        const isWorld = room === "xiaoman_journey";
+        const warm = room === "tower" || (isWorld && (centerWorldX >= 49.5 || p.phase.indexOf("tower-") === 0));
+        const forest = room === "forest" || (isWorld && centerWorldX >= 29.0 && centerWorldX < 49.5);
+        const gate = room === "gate" || room === "city_night" || (isWorld && centerWorldX < 5.0);
 
         let i = 0;
         for (i = 0; i < MAX_MOTES; i++) {
             const m = this.motePool[i];
             const seed = i * 2.39996;
-            const spanX = room === "tower" ? 3.2 : 5.6;
+            const spanX = warm ? 3.2 : 5.6;
             const localX = (((i * 0.713 + this.time * (gate ? 0.14 : 0.045) * (0.5 + (i % 3) * 0.25)) % 1.0) - 0.5) * spanX;
             const baseY = 0.28 + ((i * 0.37) % 1.35) + Math.sin(this.time * 0.85 + seed) * 0.14;
             const baseZ = -0.85 + ((i * 0.43) % 1.85);

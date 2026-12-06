@@ -17,7 +17,7 @@ function ____exports.isCutsceneBlockingPlay(p) -- 8
 			return true -- 18
 		end -- 18
 	end -- 18
-	if rk == "tower" and (ph == "tower-knock" or ph == "tower-given" or ph == "tower-end") then -- 18
+	if (rk == "tower" or rk == "xiaoman_journey") and (ph == "tower-knock" or ph == "tower-given" or ph == "tower-end") then -- 18
 		return true -- 21
 	end -- 21
 	if rk == "museum" and ph == "museum-knock" then -- 21

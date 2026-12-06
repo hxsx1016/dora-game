@@ -5,852 +5,890 @@ local __TS__ArraySort = ____lualib.__TS__ArraySort -- 1
 local __TS__ArrayIsArray = ____lualib.__TS__ArrayIsArray -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local ____exports = {} -- 1
-local ____escort = require("Script.watch.escort") -- 9
-local CALM_REACH = ____escort.CALM_REACH -- 9
-local ____depth = require("Script.watch.depth") -- 10
-local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 10
-local inReachDepth = ____depth.inReachDepth -- 10
-function ____exports.createEmptyFrameEvents(roomSessionId, eventSeq, checkpoint) -- 110
-	return { -- 115
-		shotFired = false, -- 116
-		shotHit = false, -- 117
-		shotTrace = nil, -- 118
-		enemyKilledX = -9999, -- 119
-		enemyKilledY = 0, -- 120
-		playerHit = false, -- 121
-		coverDeflect = false, -- 122
-		rollStarted = false, -- 123
-		knockPulse = false, -- 124
-		knockX = 0, -- 125
-		knockY = 0, -- 126
-		bottleLanded = false, -- 127
-		bottleLandX = -1, -- 128
-		bottleLandY = 0, -- 129
-		cartJustDocked = false, -- 130
-		checkpointJustHit = false, -- 131
-		caughtTriggered = false, -- 132
-		phaseChanged = false, -- 133
-		roomChanged = false, -- 134
-		gateWaveSpawned = false, -- 135
-		storyRouteLocked = false, -- 136
-		storyRoute = "", -- 137
-		gateRested = false, -- 138
-		handJustTied = false, -- 139
-		handReleased = false, -- 140
-		storyLine = false, -- 141
-		storyLineText = "", -- 142
-		storyExit = false, -- 143
-		storyExitRoute = "", -- 144
-		carryStarted = false, -- 145
-		reloadOpened = false, -- 146
-		reloadSolved = false, -- 147
-		reloadEffect = "", -- 148
-		reloadApplied = false, -- 149
-		reloadAppliedEffect = "", -- 150
-		reloadTimeout = false, -- 151
-		reloadInvalid = false, -- 152
-		segmentDone = false, -- 153
-		segmentKey = "", -- 154
-		segmentNext = "", -- 155
-		benchOpened = false, -- 156
-		benchCrafted = false, -- 157
-		benchCraftedWeapon = "", -- 158
-		benchEquipped = false, -- 159
-		benchClosed = false, -- 160
-		benchRejected = false, -- 161
-		benchRejectReason = "", -- 162
-		endingReached = false, -- 163
-		ending = "", -- 164
-		endingOfficial = false, -- 165
-		endingLines = {}, -- 166
-		museumStep = false, -- 167
-		museumStepName = "", -- 168
-		museumDone = false, -- 169
-		storyBeats = {}, -- 170
-		talentPicked = false, -- 171
-		talentPickedId = "", -- 172
-		talentPickedRank = 0, -- 173
-		campaignFailedReset = false, -- 174
-		campaignFailedRoom = "", -- 175
-		pickupTaken = false, -- 176
-		pickupKind = "", -- 177
-		pickupLabel = "", -- 178
-		pickupRejected = false, -- 179
-		pickupRejectedKind = "", -- 180
-		craftStarted = false, -- 181
-		craftDone = false, -- 182
-		rawEvents = {}, -- 183
-		eventSeq = eventSeq, -- 184
-		roomSessionId = roomSessionId, -- 185
-		checkpoint = checkpoint, -- 186
-		eventSummary = {} -- 187
-	} -- 187
-end -- 110
-____exports.PlayAdapter = __TS__Class() -- 202
-local PlayAdapter = ____exports.PlayAdapter -- 202
-PlayAdapter.name = "PlayAdapter" -- 202
-function PlayAdapter.prototype.____constructor(self) -- 202
-	self.prevRoomKey = "" -- 203
-	self.prevPhase = "" -- 204
-	self.prevHp = 3 -- 205
-	self.prevCoveredFlash = 0 -- 207
-	self.prevRollT = 0 -- 208
-	self.prevCalmTick = 0 -- 209
-	self.prevKnocks = 0 -- 210
-	self.prevBottleLandT = 0 -- 211
-	self.prevCartDocked = false -- 212
-	self.prevCheckpoint = -1 -- 213
-	self.prevCaughtT = 0 -- 214
-	self.prevGateSpawned = 0 -- 215
-	self.prevAliveMask = {} -- 216
-	self.roomSessionId = 0 -- 217
-	self.eventSeq = 0 -- 218
-end -- 202
-function PlayAdapter.prototype.getRoomSessionId(self) -- 220
-	return self.roomSessionId -- 221
-end -- 220
-function PlayAdapter.prototype.getEventSeq(self) -- 224
-	return self.eventSeq -- 225
-end -- 224
-function PlayAdapter.prototype.emptyFrame(self, p) -- 228
-	return ____exports.createEmptyFrameEvents(self.roomSessionId, self.eventSeq, p ~= nil and p.checkpoint or -1) -- 229
-end -- 228
-function PlayAdapter.prototype.reset(self, p) -- 236
-	self.roomSessionId = self.roomSessionId + 1 -- 237
-	self.prevRoomKey = p ~= nil and p.room.key or "" -- 238
-	self.prevPhase = p ~= nil and p.phase or "" -- 239
-	self.prevHp = p ~= nil and p.hp or 3 -- 240
-	self.prevTrace = nil -- 241
-	self.prevCoveredFlash = 0 -- 242
-	self.prevRollT = 0 -- 243
-	self.prevCalmTick = 0 -- 244
-	self.prevKnocks = 0 -- 245
-	self.prevBottleLandT = 0 -- 246
-	local ____temp_0 -- 247
-	if p ~= nil then -- 247
-		____temp_0 = p.cartDocked -- 247
-	else -- 247
-		____temp_0 = false -- 247
-	end -- 247
-	self.prevCartDocked = ____temp_0 -- 247
-	self.prevCheckpoint = p ~= nil and p.checkpoint or -1 -- 248
-	self.prevCaughtT = 0 -- 249
-	self.prevGateSpawned = p ~= nil and p.gateSpawned or 0 -- 250
-	self.prevAliveMask = {} -- 251
-	if p ~= nil then -- 251
-		local i = 0 -- 253
-		do -- 253
-			i = 0 -- 254
-			while i < #p.enemies do -- 254
-				local ____self_prevAliveMask_1 = self.prevAliveMask -- 254
-				____self_prevAliveMask_1[#____self_prevAliveMask_1 + 1] = p.enemies[i + 1].alive -- 255
-				i = i + 1 -- 254
-			end -- 254
-		end -- 254
-	end -- 254
-end -- 236
-function PlayAdapter.prototype.sample(self, p) -- 261
-	local roomChanged = self.prevRoomKey ~= "" and self.prevRoomKey ~= p.room.key -- 262
-	if roomChanged then -- 262
-		self:reset(p) -- 264
-	end -- 264
-	local rawEvents = p:drainEvents() -- 267
-	if #rawEvents > 1 then -- 267
-		__TS__ArraySort( -- 270
-			rawEvents, -- 270
-			function(____, a, b) return a.seq ~= b.seq and a.seq - b.seq or a.tick - b.tick end -- 270
-		) -- 270
-	end -- 270
-	local eventSummary = {} -- 272
-	local shotFired = p.trace ~= nil and p.trace ~= self.prevTrace -- 273
-	local shotHit = shotFired and p.trace ~= nil and p.trace.hit -- 274
-	local enemyKilledX = -9999 -- 275
-	local enemyKilledY = 0 -- 276
-	local i = 0 -- 277
-	do -- 277
-		i = 0 -- 278
-		while i < #p.enemies do -- 278
-			local ____temp_2 -- 279
-			if i < #self.prevAliveMask then -- 279
-				____temp_2 = self.prevAliveMask[i + 1] -- 279
-			else -- 279
-				____temp_2 = true -- 279
-			end -- 279
-			local wasAlive = ____temp_2 -- 279
-			if wasAlive and not p.enemies[i + 1].alive then -- 279
-				enemyKilledX = p.enemies[i + 1].x -- 281
-				enemyKilledY = p.enemies[i + 1].y + (p.enemies[i + 1].depth or 0) * DEPTH_Y_SCALE + p.enemies[i + 1].h * 0.55 -- 282
-			end -- 282
-			i = i + 1 -- 278
-		end -- 278
-	end -- 278
-	local playerHit = p.hp < self.prevHp or self.prevPhase == "gate-hold" and p.phase == "gate-idle" and p.gateNeedConfirm -- 286
-	local coverDeflect = p.coveredFlash > self.prevCoveredFlash + 0.05 -- 287
-	local rollStarted = p.player.rollT > 0 and self.prevRollT <= 0 -- 288
-	local knockPulse = false -- 291
-	local knockX = p.player.x -- 292
-	local knockY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.5 -- 293
-	local bottleLanded = p.bottleLandT > self.prevBottleLandT + 0.1 and p.bottleLandX >= 0 -- 295
-	local bottleLandX = p.bottleLandX -- 296
-	local bottleLandY = p.bottleLandY -- 297
-	local cartJustDocked = p.cartDocked and not self.prevCartDocked -- 298
-	local checkpointJustHit = p.checkpoint >= 0 and p.checkpoint ~= self.prevCheckpoint -- 299
-	local caughtTriggered = p.caughtT > 0 and self.prevCaughtT <= 0 -- 300
-	local phaseChanged = self.prevPhase ~= "" and self.prevPhase ~= p.phase -- 301
-	local gateWaveSpawned = p.gateSpawned > self.prevGateSpawned -- 302
-	local migratedRoomChange = false -- 303
-	local storyRouteLocked = false -- 305
-	local gateRested = false -- 306
-	local handJustTied = false -- 307
-	local handReleased = false -- 308
-	local storyLine = false -- 309
-	local storyLineText = "" -- 310
-	local storyExit = false -- 311
-	local storyExitRoute = "" -- 312
-	local carryStarted = false -- 313
-	local reloadOpened = false -- 314
-	local reloadSolved = false -- 315
-	local reloadEffect = "" -- 316
-	local reloadApplied = false -- 317
-	local reloadAppliedEffect = "" -- 318
-	local reloadTimeout = false -- 319
-	local reloadInvalid = false -- 320
-	local segmentDone = false -- 321
-	local segmentKey = "" -- 322
-	local segmentNext = "" -- 323
-	local benchOpened = false -- 324
-	local benchCrafted = false -- 325
-	local benchCraftedWeapon = "" -- 326
-	local benchEquipped = false -- 327
-	local benchClosed = false -- 328
-	local benchRejected = false -- 329
-	local benchRejectReason = "" -- 330
-	local endingReached = false -- 331
-	local museumStep = false -- 332
-	local museumStepName = "" -- 333
-	local museumDone = false -- 334
-	local ending = "" -- 335
-	local endingOfficial = false -- 336
-	local endingLines = {} -- 337
-	local storyBeats = {} -- 338
-	local talentPicked = false -- 339
-	local talentPickedId = "" -- 340
-	local talentPickedRank = 0 -- 341
-	local campaignFailedReset = false -- 342
-	local campaignFailedRoom = "" -- 343
-	local fallenBuild -- 344
-	local pickupTaken = false -- 345
-	local pickupKind = "" -- 346
-	local pickupLabel = "" -- 347
-	local pickupRejected = false -- 348
-	local pickupRejectedKind = "" -- 349
-	local craftStarted = false -- 350
-	local craftDone = false -- 351
-	for ____, event in ipairs(rawEvents) do -- 352
-		self.eventSeq = self.eventSeq + 1 -- 353
-		eventSummary[#eventSummary + 1] = (((tostring(event.seq) .. "@") .. tostring(event.tick)) .. ":") .. event.name -- 354
-		if event.name == "knock" then -- 354
-			knockPulse = true -- 357
-			local x = event.data.x -- 358
-			knockX = type(x) == "number" and x or p.player.x -- 359
-			knockY = p.escort.state == "calming" and p.partner.y + p.partner.depth * DEPTH_Y_SCALE + 28 or p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55 -- 360
-		elseif event.name == "actorHit" or event.name == "gateFailed" then -- 360
-			playerHit = true -- 364
-		elseif event.name == "coverBlocked" then -- 364
-			coverDeflect = true -- 366
-		elseif event.name == "bottleLanded" then -- 366
-			bottleLanded = true -- 368
-			if type(event.data.x) == "number" then -- 368
-				bottleLandX = event.data.x -- 370
-			end -- 370
-			if type(event.data.y) == "number" then -- 370
-				bottleLandY = event.data.y -- 373
-			end -- 373
-		elseif event.name == "cartDocked" then -- 373
-			cartJustDocked = true -- 376
-		elseif event.name == "roomChange" then -- 376
-			migratedRoomChange = true -- 378
-		elseif event.name == "storyRouteLocked" then -- 378
-			storyRouteLocked = true -- 380
-		elseif event.name == "gateCountDone" and p.storyRoute == "soldier" then -- 380
-			gateRested = true -- 382
-		elseif event.name == "handHeld" then -- 382
-			handJustTied = true -- 384
-		elseif event.name == "handRelease" then -- 384
-			handReleased = true -- 386
-		elseif event.name == "storyLine" then -- 386
-			storyLine = true -- 388
-			storyLineText = type(event.data.text) == "string" and event.data.text or "" -- 389
-		elseif event.name == "storyExit" then -- 389
-			storyExit = true -- 391
-			storyExitRoute = type(event.data.route) == "string" and event.data.route or "" -- 392
-		elseif event.name == "carryStart" then -- 392
-			carryStarted = true -- 394
-		elseif event.name == "reloadOpen" then -- 394
-			reloadOpened = true -- 396
-		elseif event.name == "reloadSolved" then -- 396
-			reloadSolved = true -- 398
-			reloadEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 399
-		elseif event.name == "reloadApplied" then -- 399
-			reloadApplied = true -- 401
-			reloadAppliedEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 402
-		elseif event.name == "reloadTimeout" then -- 402
-			reloadTimeout = true -- 404
-		elseif event.name == "reloadInvalid" then -- 404
-			reloadInvalid = true -- 406
-		elseif event.name == "segmentDone" then -- 406
-			segmentDone = true -- 408
-			segmentKey = type(event.data.room) == "string" and event.data.room or "" -- 409
-			segmentNext = type(event.data.next) == "string" and event.data.next or "" -- 410
-		elseif event.name == "benchOpen" then -- 410
-			benchOpened = true -- 412
-		elseif event.name == "benchCraft" then -- 412
-			benchCrafted = true -- 414
-			benchCraftedWeapon = type(event.data.weapon) == "string" and event.data.weapon or "" -- 415
-		elseif event.name == "benchEquip" then -- 415
-			benchEquipped = true -- 417
-		elseif event.name == "benchClose" then -- 417
-			benchClosed = true -- 419
-		elseif event.name == "benchRejected" then -- 419
-			benchRejected = true -- 421
-			benchRejectReason = type(event.data.reason) == "string" and event.data.reason or "" -- 422
-		elseif event.name == "museumStep" then -- 422
-			museumStep = true -- 424
-			museumStepName = type(event.data.step) == "string" and event.data.step or "" -- 425
-		elseif event.name == "museumDone" then -- 425
-			museumDone = true -- 427
-		elseif event.name == "storyBeat" then -- 427
-			if event.data.beat == "talent_picked" then -- 427
-				talentPicked = true -- 430
-				talentPickedId = type(event.data.talent) == "string" and event.data.talent or "" -- 431
-				talentPickedRank = type(event.data.rank) == "number" and event.data.rank or 1 -- 432
-			end -- 432
-			storyBeats[#storyBeats + 1] = { -- 434
-				beat = type(event.data.beat) == "string" and event.data.beat or "", -- 435
-				x = type(event.data.x) == "number" and event.data.x or p.player.x, -- 436
-				room = type(event.data.room) == "string" and event.data.room or p.room.key, -- 437
-				item = type(event.data.item) == "string" and event.data.item or "" -- 438
-			} -- 438
-		elseif event.name == "endingReached" then -- 438
-			endingReached = true -- 441
-			ending = type(event.data.ending) == "string" and event.data.ending or "" -- 442
-			endingOfficial = event.data.official == true -- 443
-			endingLines = __TS__ArrayIsArray(event.data.lines) and __TS__ArrayMap( -- 444
-				event.data.lines, -- 445
-				function(____, v) return type(v) == "string" and v or "" end -- 445
-			) or ({}) -- 445
-		elseif event.name == "campaignFailed" and event.data.reset == true then -- 445
-			campaignFailedReset = true -- 448
-			fallenBuild = event.data.fallenBuild -- 449
-			campaignFailedRoom = type(event.data.room) == "string" and event.data.room or "" -- 450
-		elseif event.name == "pickup" then -- 450
-			pickupTaken = true -- 452
-			pickupKind = type(event.data.kind) == "string" and event.data.kind or "" -- 453
-			pickupLabel = type(event.data.label) == "string" and event.data.label or "" -- 454
-		elseif event.name == "pickupRejected" then -- 454
-			pickupRejected = true -- 456
-			pickupRejectedKind = type(event.data.kind) == "string" and event.data.kind or "" -- 457
-		elseif event.name == "craftStart" then -- 457
-			craftStarted = true -- 459
-		elseif event.name == "craftDone" then -- 459
-			craftDone = true -- 461
-		end -- 461
-	end -- 461
-	self.prevRoomKey = p.room.key -- 466
-	self.prevPhase = p.phase -- 467
-	self.prevHp = p.hp -- 468
-	self.prevTrace = p.trace -- 469
-	self.prevCoveredFlash = p.coveredFlash -- 470
-	self.prevRollT = p.player.rollT -- 471
-	self.prevCalmTick = p.escort.calmTick -- 472
-	self.prevKnocks = p.knocks -- 473
-	self.prevBottleLandT = p.bottleLandT -- 474
-	self.prevCartDocked = p.cartDocked -- 475
-	self.prevCheckpoint = p.checkpoint -- 476
-	self.prevCaughtT = p.caughtT -- 477
-	self.prevGateSpawned = p.gateSpawned -- 478
-	self.prevAliveMask = {} -- 479
-	do -- 479
-		i = 0 -- 480
-		while i < #p.enemies do -- 480
-			local ____self_prevAliveMask_3 = self.prevAliveMask -- 480
-			____self_prevAliveMask_3[#____self_prevAliveMask_3 + 1] = p.enemies[i + 1].alive -- 481
-			i = i + 1 -- 480
-		end -- 480
-	end -- 480
-	local ____shotFired_5 = shotFired -- 485
-	local ____shotHit_6 = shotHit -- 486
-	local ____shotFired_4 -- 487
-	if shotFired then -- 487
-		____shotFired_4 = p.trace -- 487
-	else -- 487
-		____shotFired_4 = nil -- 487
-	end -- 487
-	return { -- 484
-		shotFired = ____shotFired_5, -- 485
-		shotHit = ____shotHit_6, -- 486
-		shotTrace = ____shotFired_4, -- 487
-		enemyKilledX = enemyKilledX, -- 488
-		enemyKilledY = enemyKilledY, -- 489
-		playerHit = playerHit, -- 490
-		coverDeflect = coverDeflect, -- 491
-		rollStarted = rollStarted, -- 492
-		knockPulse = knockPulse, -- 493
-		knockX = knockX, -- 494
-		knockY = knockY, -- 495
-		bottleLanded = bottleLanded, -- 496
-		bottleLandX = bottleLandX, -- 497
-		bottleLandY = bottleLandY, -- 498
-		cartJustDocked = cartJustDocked, -- 499
-		checkpointJustHit = checkpointJustHit, -- 500
-		caughtTriggered = caughtTriggered, -- 501
-		phaseChanged = phaseChanged, -- 502
-		roomChanged = roomChanged or migratedRoomChange, -- 503
-		gateWaveSpawned = gateWaveSpawned, -- 504
-		storyRouteLocked = storyRouteLocked, -- 506
-		storyRoute = p.storyRoute, -- 507
-		gateRested = gateRested, -- 508
-		handJustTied = handJustTied, -- 509
-		handReleased = handReleased, -- 510
-		storyLine = storyLine, -- 511
-		storyLineText = storyLineText, -- 512
-		storyExit = storyExit, -- 513
-		storyExitRoute = storyExitRoute, -- 514
-		carryStarted = carryStarted, -- 515
-		reloadOpened = reloadOpened, -- 516
-		reloadSolved = reloadSolved, -- 517
-		reloadEffect = reloadEffect, -- 518
-		reloadApplied = reloadApplied, -- 519
-		reloadAppliedEffect = reloadAppliedEffect, -- 520
-		reloadTimeout = reloadTimeout, -- 521
-		reloadInvalid = reloadInvalid, -- 522
-		segmentDone = segmentDone, -- 523
-		segmentKey = segmentKey, -- 524
-		segmentNext = segmentNext, -- 525
-		benchOpened = benchOpened, -- 526
-		benchCrafted = benchCrafted, -- 527
-		benchCraftedWeapon = benchCraftedWeapon, -- 528
-		benchEquipped = benchEquipped, -- 529
-		benchClosed = benchClosed, -- 530
-		benchRejected = benchRejected, -- 531
-		benchRejectReason = benchRejectReason, -- 532
-		endingReached = endingReached, -- 533
-		ending = ending, -- 534
-		endingOfficial = endingOfficial, -- 535
-		endingLines = endingLines, -- 536
-		museumStep = museumStep, -- 537
-		museumStepName = museumStepName, -- 538
-		museumDone = museumDone, -- 539
-		storyBeats = storyBeats, -- 540
-		talentPicked = talentPicked, -- 541
-		talentPickedId = talentPickedId, -- 542
-		talentPickedRank = talentPickedRank, -- 543
-		campaignFailedReset = campaignFailedReset, -- 544
-		campaignFailedRoom = campaignFailedRoom, -- 545
-		fallenBuild = fallenBuild, -- 546
-		pickupTaken = pickupTaken, -- 547
-		pickupKind = pickupKind, -- 548
-		pickupLabel = pickupLabel, -- 549
-		pickupRejected = pickupRejected, -- 550
-		pickupRejectedKind = pickupRejectedKind, -- 551
-		craftStarted = craftStarted, -- 552
-		craftDone = craftDone, -- 553
-		rawEvents = rawEvents, -- 555
-		eventSeq = self.eventSeq, -- 556
-		roomSessionId = self.roomSessionId, -- 557
-		checkpoint = p.checkpoint, -- 558
-		eventSummary = eventSummary -- 559
-	} -- 559
-end -- 261
+local ____rooms = require("Script.watch.rooms") -- 9
+local XIAOMAN_WORLD = ____rooms.XIAOMAN_WORLD -- 9
+local ____escort = require("Script.watch.escort") -- 10
+local CALM_REACH = ____escort.CALM_REACH -- 10
+local ____depth = require("Script.watch.depth") -- 11
+local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 11
+local inReachDepth = ____depth.inReachDepth -- 11
+function ____exports.createEmptyFrameEvents(roomSessionId, eventSeq, checkpoint) -- 111
+	return { -- 116
+		shotFired = false, -- 117
+		shotHit = false, -- 118
+		shotTrace = nil, -- 119
+		enemyKilledX = -9999, -- 120
+		enemyKilledY = 0, -- 121
+		playerHit = false, -- 122
+		coverDeflect = false, -- 123
+		rollStarted = false, -- 124
+		knockPulse = false, -- 125
+		knockX = 0, -- 126
+		knockY = 0, -- 127
+		bottleLanded = false, -- 128
+		bottleLandX = -1, -- 129
+		bottleLandY = 0, -- 130
+		cartJustDocked = false, -- 131
+		checkpointJustHit = false, -- 132
+		caughtTriggered = false, -- 133
+		phaseChanged = false, -- 134
+		roomChanged = false, -- 135
+		gateWaveSpawned = false, -- 136
+		storyRouteLocked = false, -- 137
+		storyRoute = "", -- 138
+		gateRested = false, -- 139
+		handJustTied = false, -- 140
+		handReleased = false, -- 141
+		storyLine = false, -- 142
+		storyLineText = "", -- 143
+		storyExit = false, -- 144
+		storyExitRoute = "", -- 145
+		carryStarted = false, -- 146
+		reloadOpened = false, -- 147
+		reloadSolved = false, -- 148
+		reloadEffect = "", -- 149
+		reloadApplied = false, -- 150
+		reloadAppliedEffect = "", -- 151
+		reloadTimeout = false, -- 152
+		reloadInvalid = false, -- 153
+		segmentDone = false, -- 154
+		segmentKey = "", -- 155
+		segmentNext = "", -- 156
+		benchOpened = false, -- 157
+		benchCrafted = false, -- 158
+		benchCraftedWeapon = "", -- 159
+		benchEquipped = false, -- 160
+		benchClosed = false, -- 161
+		benchRejected = false, -- 162
+		benchRejectReason = "", -- 163
+		endingReached = false, -- 164
+		ending = "", -- 165
+		endingOfficial = false, -- 166
+		endingLines = {}, -- 167
+		museumStep = false, -- 168
+		museumStepName = "", -- 169
+		museumDone = false, -- 170
+		storyBeats = {}, -- 171
+		talentPicked = false, -- 172
+		talentPickedId = "", -- 173
+		talentPickedRank = 0, -- 174
+		campaignFailedReset = false, -- 175
+		campaignFailedRoom = "", -- 176
+		pickupTaken = false, -- 177
+		pickupKind = "", -- 178
+		pickupLabel = "", -- 179
+		pickupRejected = false, -- 180
+		pickupRejectedKind = "", -- 181
+		craftStarted = false, -- 182
+		craftDone = false, -- 183
+		rawEvents = {}, -- 184
+		eventSeq = eventSeq, -- 185
+		roomSessionId = roomSessionId, -- 186
+		checkpoint = checkpoint, -- 187
+		eventSummary = {} -- 188
+	} -- 188
+end -- 111
+____exports.PlayAdapter = __TS__Class() -- 203
+local PlayAdapter = ____exports.PlayAdapter -- 203
+PlayAdapter.name = "PlayAdapter" -- 203
+function PlayAdapter.prototype.____constructor(self) -- 203
+	self.prevRoomKey = "" -- 204
+	self.prevPhase = "" -- 205
+	self.prevHp = 3 -- 206
+	self.prevCoveredFlash = 0 -- 208
+	self.prevRollT = 0 -- 209
+	self.prevCalmTick = 0 -- 210
+	self.prevKnocks = 0 -- 211
+	self.prevBottleLandT = 0 -- 212
+	self.prevCartDocked = false -- 213
+	self.prevCheckpoint = -1 -- 214
+	self.prevCaughtT = 0 -- 215
+	self.prevGateSpawned = 0 -- 216
+	self.prevAliveMask = {} -- 217
+	self.roomSessionId = 0 -- 218
+	self.eventSeq = 0 -- 219
+end -- 203
+function PlayAdapter.prototype.getRoomSessionId(self) -- 221
+	return self.roomSessionId -- 222
+end -- 221
+function PlayAdapter.prototype.getEventSeq(self) -- 225
+	return self.eventSeq -- 226
+end -- 225
+function PlayAdapter.prototype.emptyFrame(self, p) -- 229
+	return ____exports.createEmptyFrameEvents(self.roomSessionId, self.eventSeq, p ~= nil and p.checkpoint or -1) -- 230
+end -- 229
+function PlayAdapter.prototype.reset(self, p) -- 237
+	self.roomSessionId = self.roomSessionId + 1 -- 238
+	self.prevRoomKey = p ~= nil and p.room.key or "" -- 239
+	self.prevPhase = p ~= nil and p.phase or "" -- 240
+	self.prevHp = p ~= nil and p.hp or 3 -- 241
+	self.prevTrace = nil -- 242
+	self.prevCoveredFlash = 0 -- 243
+	self.prevRollT = 0 -- 244
+	self.prevCalmTick = 0 -- 245
+	self.prevKnocks = 0 -- 246
+	self.prevBottleLandT = 0 -- 247
+	local ____temp_0 -- 248
+	if p ~= nil then -- 248
+		____temp_0 = p.cartDocked -- 248
+	else -- 248
+		____temp_0 = false -- 248
+	end -- 248
+	self.prevCartDocked = ____temp_0 -- 248
+	self.prevCheckpoint = p ~= nil and p.checkpoint or -1 -- 249
+	self.prevCaughtT = 0 -- 250
+	self.prevGateSpawned = p ~= nil and p.gateSpawned or 0 -- 251
+	self.prevAliveMask = {} -- 252
+	if p ~= nil then -- 252
+		local i = 0 -- 254
+		do -- 254
+			i = 0 -- 255
+			while i < #p.enemies do -- 255
+				local ____self_prevAliveMask_1 = self.prevAliveMask -- 255
+				____self_prevAliveMask_1[#____self_prevAliveMask_1 + 1] = p.enemies[i + 1].alive -- 256
+				i = i + 1 -- 255
+			end -- 255
+		end -- 255
+	end -- 255
+end -- 237
+function PlayAdapter.prototype.sample(self, p) -- 262
+	local roomChanged = self.prevRoomKey ~= "" and self.prevRoomKey ~= p.room.key -- 263
+	if roomChanged then -- 263
+		self:reset(p) -- 265
+	end -- 265
+	local rawEvents = p:drainEvents() -- 268
+	if #rawEvents > 1 then -- 268
+		__TS__ArraySort( -- 271
+			rawEvents, -- 271
+			function(____, a, b) return a.seq ~= b.seq and a.seq - b.seq or a.tick - b.tick end -- 271
+		) -- 271
+	end -- 271
+	local eventSummary = {} -- 273
+	local shotFired = p.trace ~= nil and p.trace ~= self.prevTrace -- 274
+	local shotHit = shotFired and p.trace ~= nil and p.trace.hit -- 275
+	local enemyKilledX = -9999 -- 276
+	local enemyKilledY = 0 -- 277
+	local i = 0 -- 278
+	do -- 278
+		i = 0 -- 279
+		while i < #p.enemies do -- 279
+			local ____temp_2 -- 280
+			if i < #self.prevAliveMask then -- 280
+				____temp_2 = self.prevAliveMask[i + 1] -- 280
+			else -- 280
+				____temp_2 = true -- 280
+			end -- 280
+			local wasAlive = ____temp_2 -- 280
+			if wasAlive and not p.enemies[i + 1].alive then -- 280
+				enemyKilledX = p.enemies[i + 1].x -- 282
+				enemyKilledY = p.enemies[i + 1].y + (p.enemies[i + 1].depth or 0) * DEPTH_Y_SCALE + p.enemies[i + 1].h * 0.55 -- 283
+			end -- 283
+			i = i + 1 -- 279
+		end -- 279
+	end -- 279
+	local playerHit = p.hp < self.prevHp or self.prevPhase == "gate-hold" and p.phase == "gate-idle" and p.gateNeedConfirm -- 287
+	local coverDeflect = p.coveredFlash > self.prevCoveredFlash + 0.05 -- 288
+	local rollStarted = p.player.rollT > 0 and self.prevRollT <= 0 -- 289
+	local knockPulse = false -- 292
+	local knockX = p.player.x -- 293
+	local knockY = p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.5 -- 294
+	local bottleLanded = p.bottleLandT > self.prevBottleLandT + 0.1 and p.bottleLandX >= 0 -- 296
+	local bottleLandX = p.bottleLandX -- 297
+	local bottleLandY = p.bottleLandY -- 298
+	local cartJustDocked = p.cartDocked and not self.prevCartDocked -- 299
+	local checkpointJustHit = p.checkpoint >= 0 and p.checkpoint ~= self.prevCheckpoint -- 300
+	local caughtTriggered = p.caughtT > 0 and self.prevCaughtT <= 0 -- 301
+	local phaseChanged = self.prevPhase ~= "" and self.prevPhase ~= p.phase -- 302
+	local gateWaveSpawned = p.gateSpawned > self.prevGateSpawned -- 303
+	local migratedRoomChange = false -- 304
+	local storyRouteLocked = false -- 306
+	local gateRested = false -- 307
+	local handJustTied = false -- 308
+	local handReleased = false -- 309
+	local storyLine = false -- 310
+	local storyLineText = "" -- 311
+	local storyExit = false -- 312
+	local storyExitRoute = "" -- 313
+	local carryStarted = false -- 314
+	local reloadOpened = false -- 315
+	local reloadSolved = false -- 316
+	local reloadEffect = "" -- 317
+	local reloadApplied = false -- 318
+	local reloadAppliedEffect = "" -- 319
+	local reloadTimeout = false -- 320
+	local reloadInvalid = false -- 321
+	local segmentDone = false -- 322
+	local segmentKey = "" -- 323
+	local segmentNext = "" -- 324
+	local benchOpened = false -- 325
+	local benchCrafted = false -- 326
+	local benchCraftedWeapon = "" -- 327
+	local benchEquipped = false -- 328
+	local benchClosed = false -- 329
+	local benchRejected = false -- 330
+	local benchRejectReason = "" -- 331
+	local endingReached = false -- 332
+	local museumStep = false -- 333
+	local museumStepName = "" -- 334
+	local museumDone = false -- 335
+	local ending = "" -- 336
+	local endingOfficial = false -- 337
+	local endingLines = {} -- 338
+	local storyBeats = {} -- 339
+	local talentPicked = false -- 340
+	local talentPickedId = "" -- 341
+	local talentPickedRank = 0 -- 342
+	local campaignFailedReset = false -- 343
+	local campaignFailedRoom = "" -- 344
+	local fallenBuild -- 345
+	local pickupTaken = false -- 346
+	local pickupKind = "" -- 347
+	local pickupLabel = "" -- 348
+	local pickupRejected = false -- 349
+	local pickupRejectedKind = "" -- 350
+	local craftStarted = false -- 351
+	local craftDone = false -- 352
+	for ____, event in ipairs(rawEvents) do -- 353
+		self.eventSeq = self.eventSeq + 1 -- 354
+		eventSummary[#eventSummary + 1] = (((tostring(event.seq) .. "@") .. tostring(event.tick)) .. ":") .. event.name -- 355
+		if event.name == "knock" then -- 355
+			knockPulse = true -- 358
+			local x = event.data.x -- 359
+			knockX = type(x) == "number" and x or p.player.x -- 360
+			knockY = p.escort.state == "calming" and p.partner.y + p.partner.depth * DEPTH_Y_SCALE + 28 or p.player.y + p.player.depth * DEPTH_Y_SCALE + p.player.h * 0.55 -- 361
+		elseif event.name == "actorHit" or event.name == "gateFailed" then -- 361
+			playerHit = true -- 365
+		elseif event.name == "coverBlocked" then -- 365
+			coverDeflect = true -- 367
+		elseif event.name == "bottleLanded" then -- 367
+			bottleLanded = true -- 369
+			if type(event.data.x) == "number" then -- 369
+				bottleLandX = event.data.x -- 371
+			end -- 371
+			if type(event.data.y) == "number" then -- 371
+				bottleLandY = event.data.y -- 374
+			end -- 374
+		elseif event.name == "cartDocked" then -- 374
+			cartJustDocked = true -- 377
+		elseif event.name == "roomChange" then -- 377
+			migratedRoomChange = true -- 379
+		elseif event.name == "storyRouteLocked" then -- 379
+			storyRouteLocked = true -- 381
+		elseif event.name == "gateCountDone" and p.storyRoute == "soldier" then -- 381
+			gateRested = true -- 383
+		elseif event.name == "handHeld" then -- 383
+			handJustTied = true -- 385
+		elseif event.name == "handRelease" then -- 385
+			handReleased = true -- 387
+		elseif event.name == "storyLine" then -- 387
+			storyLine = true -- 389
+			storyLineText = type(event.data.text) == "string" and event.data.text or "" -- 390
+		elseif event.name == "storyExit" then -- 390
+			storyExit = true -- 392
+			storyExitRoute = type(event.data.route) == "string" and event.data.route or "" -- 393
+		elseif event.name == "carryStart" then -- 393
+			carryStarted = true -- 395
+		elseif event.name == "reloadOpen" then -- 395
+			reloadOpened = true -- 397
+		elseif event.name == "reloadSolved" then -- 397
+			reloadSolved = true -- 399
+			reloadEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 400
+		elseif event.name == "reloadApplied" then -- 400
+			reloadApplied = true -- 402
+			reloadAppliedEffect = type(event.data.effect) == "string" and event.data.effect or "" -- 403
+		elseif event.name == "reloadTimeout" then -- 403
+			reloadTimeout = true -- 405
+		elseif event.name == "reloadInvalid" then -- 405
+			reloadInvalid = true -- 407
+		elseif event.name == "segmentDone" then -- 407
+			segmentDone = true -- 409
+			segmentKey = type(event.data.room) == "string" and event.data.room or "" -- 410
+			segmentNext = type(event.data.next) == "string" and event.data.next or "" -- 411
+		elseif event.name == "benchOpen" then -- 411
+			benchOpened = true -- 413
+		elseif event.name == "benchCraft" then -- 413
+			benchCrafted = true -- 415
+			benchCraftedWeapon = type(event.data.weapon) == "string" and event.data.weapon or "" -- 416
+		elseif event.name == "benchEquip" then -- 416
+			benchEquipped = true -- 418
+		elseif event.name == "benchClose" then -- 418
+			benchClosed = true -- 420
+		elseif event.name == "benchRejected" then -- 420
+			benchRejected = true -- 422
+			benchRejectReason = type(event.data.reason) == "string" and event.data.reason or "" -- 423
+		elseif event.name == "museumStep" then -- 423
+			museumStep = true -- 425
+			museumStepName = type(event.data.step) == "string" and event.data.step or "" -- 426
+		elseif event.name == "museumDone" then -- 426
+			museumDone = true -- 428
+		elseif event.name == "storyBeat" then -- 428
+			if event.data.beat == "talent_picked" then -- 428
+				talentPicked = true -- 431
+				talentPickedId = type(event.data.talent) == "string" and event.data.talent or "" -- 432
+				talentPickedRank = type(event.data.rank) == "number" and event.data.rank or 1 -- 433
+			end -- 433
+			storyBeats[#storyBeats + 1] = { -- 435
+				beat = type(event.data.beat) == "string" and event.data.beat or "", -- 436
+				x = type(event.data.x) == "number" and event.data.x or p.player.x, -- 437
+				room = type(event.data.room) == "string" and event.data.room or p.room.key, -- 438
+				item = type(event.data.item) == "string" and event.data.item or "" -- 439
+			} -- 439
+		elseif event.name == "endingReached" then -- 439
+			endingReached = true -- 442
+			ending = type(event.data.ending) == "string" and event.data.ending or "" -- 443
+			endingOfficial = event.data.official == true -- 444
+			endingLines = __TS__ArrayIsArray(event.data.lines) and __TS__ArrayMap( -- 445
+				event.data.lines, -- 446
+				function(____, v) return type(v) == "string" and v or "" end -- 446
+			) or ({}) -- 446
+		elseif event.name == "campaignFailed" and event.data.reset == true then -- 446
+			campaignFailedReset = true -- 449
+			fallenBuild = event.data.fallenBuild -- 450
+			campaignFailedRoom = type(event.data.room) == "string" and event.data.room or "" -- 451
+		elseif event.name == "pickup" then -- 451
+			pickupTaken = true -- 453
+			pickupKind = type(event.data.kind) == "string" and event.data.kind or "" -- 454
+			pickupLabel = type(event.data.label) == "string" and event.data.label or "" -- 455
+		elseif event.name == "pickupRejected" then -- 455
+			pickupRejected = true -- 457
+			pickupRejectedKind = type(event.data.kind) == "string" and event.data.kind or "" -- 458
+		elseif event.name == "craftStart" then -- 458
+			craftStarted = true -- 460
+		elseif event.name == "craftDone" then -- 460
+			craftDone = true -- 462
+		end -- 462
+	end -- 462
+	self.prevRoomKey = p.room.key -- 467
+	self.prevPhase = p.phase -- 468
+	self.prevHp = p.hp -- 469
+	self.prevTrace = p.trace -- 470
+	self.prevCoveredFlash = p.coveredFlash -- 471
+	self.prevRollT = p.player.rollT -- 472
+	self.prevCalmTick = p.escort.calmTick -- 473
+	self.prevKnocks = p.knocks -- 474
+	self.prevBottleLandT = p.bottleLandT -- 475
+	self.prevCartDocked = p.cartDocked -- 476
+	self.prevCheckpoint = p.checkpoint -- 477
+	self.prevCaughtT = p.caughtT -- 478
+	self.prevGateSpawned = p.gateSpawned -- 479
+	self.prevAliveMask = {} -- 480
+	do -- 480
+		i = 0 -- 481
+		while i < #p.enemies do -- 481
+			local ____self_prevAliveMask_3 = self.prevAliveMask -- 481
+			____self_prevAliveMask_3[#____self_prevAliveMask_3 + 1] = p.enemies[i + 1].alive -- 482
+			i = i + 1 -- 481
+		end -- 481
+	end -- 481
+	local ____shotFired_5 = shotFired -- 486
+	local ____shotHit_6 = shotHit -- 487
+	local ____shotFired_4 -- 488
+	if shotFired then -- 488
+		____shotFired_4 = p.trace -- 488
+	else -- 488
+		____shotFired_4 = nil -- 488
+	end -- 488
+	return { -- 485
+		shotFired = ____shotFired_5, -- 486
+		shotHit = ____shotHit_6, -- 487
+		shotTrace = ____shotFired_4, -- 488
+		enemyKilledX = enemyKilledX, -- 489
+		enemyKilledY = enemyKilledY, -- 490
+		playerHit = playerHit, -- 491
+		coverDeflect = coverDeflect, -- 492
+		rollStarted = rollStarted, -- 493
+		knockPulse = knockPulse, -- 494
+		knockX = knockX, -- 495
+		knockY = knockY, -- 496
+		bottleLanded = bottleLanded, -- 497
+		bottleLandX = bottleLandX, -- 498
+		bottleLandY = bottleLandY, -- 499
+		cartJustDocked = cartJustDocked, -- 500
+		checkpointJustHit = checkpointJustHit, -- 501
+		caughtTriggered = caughtTriggered, -- 502
+		phaseChanged = phaseChanged, -- 503
+		roomChanged = roomChanged or migratedRoomChange, -- 504
+		gateWaveSpawned = gateWaveSpawned, -- 505
+		storyRouteLocked = storyRouteLocked, -- 507
+		storyRoute = p.storyRoute, -- 508
+		gateRested = gateRested, -- 509
+		handJustTied = handJustTied, -- 510
+		handReleased = handReleased, -- 511
+		storyLine = storyLine, -- 512
+		storyLineText = storyLineText, -- 513
+		storyExit = storyExit, -- 514
+		storyExitRoute = storyExitRoute, -- 515
+		carryStarted = carryStarted, -- 516
+		reloadOpened = reloadOpened, -- 517
+		reloadSolved = reloadSolved, -- 518
+		reloadEffect = reloadEffect, -- 519
+		reloadApplied = reloadApplied, -- 520
+		reloadAppliedEffect = reloadAppliedEffect, -- 521
+		reloadTimeout = reloadTimeout, -- 522
+		reloadInvalid = reloadInvalid, -- 523
+		segmentDone = segmentDone, -- 524
+		segmentKey = segmentKey, -- 525
+		segmentNext = segmentNext, -- 526
+		benchOpened = benchOpened, -- 527
+		benchCrafted = benchCrafted, -- 528
+		benchCraftedWeapon = benchCraftedWeapon, -- 529
+		benchEquipped = benchEquipped, -- 530
+		benchClosed = benchClosed, -- 531
+		benchRejected = benchRejected, -- 532
+		benchRejectReason = benchRejectReason, -- 533
+		endingReached = endingReached, -- 534
+		ending = ending, -- 535
+		endingOfficial = endingOfficial, -- 536
+		endingLines = endingLines, -- 537
+		museumStep = museumStep, -- 538
+		museumStepName = museumStepName, -- 539
+		museumDone = museumDone, -- 540
+		storyBeats = storyBeats, -- 541
+		talentPicked = talentPicked, -- 542
+		talentPickedId = talentPickedId, -- 543
+		talentPickedRank = talentPickedRank, -- 544
+		campaignFailedReset = campaignFailedReset, -- 545
+		campaignFailedRoom = campaignFailedRoom, -- 546
+		fallenBuild = fallenBuild, -- 547
+		pickupTaken = pickupTaken, -- 548
+		pickupKind = pickupKind, -- 549
+		pickupLabel = pickupLabel, -- 550
+		pickupRejected = pickupRejected, -- 551
+		pickupRejectedKind = pickupRejectedKind, -- 552
+		craftStarted = craftStarted, -- 553
+		craftDone = craftDone, -- 554
+		rawEvents = rawEvents, -- 556
+		eventSeq = self.eventSeq, -- 557
+		roomSessionId = self.roomSessionId, -- 558
+		checkpoint = p.checkpoint, -- 559
+		eventSummary = eventSummary -- 560
+	} -- 560
+end -- 262
 --- 每次只展示最相关的就近操作。走到可触发的位置才显示按键。
-function ____exports.deriveWorldPrompt(p) -- 566
-	local room = p.room -- 567
-	local player = p.player -- 568
-	if p.paused or not player.alive then -- 568
-		return nil -- 570
-	end -- 570
-	if (room.key == "prologue" or room.key == "city_night") and p.phase == "prologue-wait" then -- 570
-		local ____opt_9 = room.story -- 570
-		local ____opt_7 = ____opt_9 and ____opt_9.prologue -- 570
-		local reach = ____opt_7 and ____opt_7.giveReach or 46 -- 574
-		if math.abs(player.x - p.partner.x) <= reach and inReachDepth(player.depth, p.partner.depth) then -- 574
-			return { -- 576
-				x = p.partner.x, -- 576
-				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 576
-				keyTag = "E", -- 576
-				label = "递出红布袋与铜腰牌", -- 576
-				urgent = false -- 576
-			} -- 576
-		end -- 576
-		return nil -- 578
-	end -- 578
-	if not p.childMode and p.escort.state == "frozen" then -- 578
-		if math.abs(player.x - p.partner.x) <= CALM_REACH and inReachDepth(player.depth, p.partner.depth) then -- 578
-			return { -- 583
-				x = p.partner.x, -- 583
-				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 583
-				keyTag = "E", -- 583
-				label = "安抚小满", -- 583
-				urgent = true -- 583
-			} -- 583
-		end -- 583
-		return nil -- 585
-	end -- 585
-	local ____opt_11 = room.story -- 585
-	local gate = ____opt_11 and ____opt_11.gate -- 588
-	if gate ~= nil then -- 588
-		if p.phase == "gate-idle" then -- 588
-			local atWait = p:isGatePartnerReady() -- 591
-			local nearWinch = p:isNearGateWinchZone() -- 592
-			local atWinch = p:isAtGateWinch() -- 593
-			local winchOnRight = player.x < gate.winchX -- 594
-			local dirTag = winchOnRight and "→" or "←" -- 595
-			if p.gateNeedConfirm then -- 595
-				if nearWinch and atWait then -- 595
-					return { -- 598
-						x = gate.winchX, -- 598
-						y = 84, -- 598
-						keyTag = "E", -- 598
-						label = "重新守门", -- 598
-						urgent = true -- 598
-					} -- 598
-				end -- 598
-				if atWait then -- 598
-					return { -- 601
-						x = player.x, -- 602
-						y = player.y + player.h + 24, -- 603
-						keyTag = dirTag, -- 604
-						label = winchOnRight and "前往右侧绞盘重新守门" or "回左侧绞盘重新守门", -- 605
-						urgent = true -- 606
-					} -- 606
-				end -- 606
-			elseif atWait then -- 606
-				if nearWinch and not atWinch then -- 606
-					return { -- 611
-						x = gate.winchX, -- 611
-						y = 84, -- 611
-						keyTag = "E", -- 611
-						label = "启动绞盘守门", -- 611
-						urgent = true -- 611
-					} -- 611
-				end -- 611
-				if not nearWinch then -- 611
-					return { -- 614
-						x = player.x, -- 615
-						y = player.y + player.h + 24, -- 616
-						keyTag = dirTag, -- 617
-						label = winchOnRight and "小满已就位 · 前往右侧绞盘" or "小满已就位 · 回左侧绞盘", -- 618
-						urgent = true -- 619
-					} -- 619
-				end -- 619
-			end -- 619
-		end -- 619
-		if p.phase == "gate-send" and math.abs(player.x - gate.doorX) <= 60 and inReachDepth(player.depth) then -- 619
-			return { -- 625
-				x = gate.doorX, -- 625
-				y = 98, -- 625
-				keyTag = "E", -- 625
-				label = "送小满出城", -- 625
-				urgent = true -- 625
-			} -- 625
-		end -- 625
-		if p.phase == "gate-wait" then -- 625
-			local ratio = math.max( -- 629
-				0, -- 629
-				math.min(1, p.handTicks / p.handNeedTicks) -- 629
-			) -- 629
-			return { -- 630
-				x = gate.doorX + 30, -- 631
-				y = 96, -- 631
-				keyTag = p.handArmed and "按住 E" or "松开再按住 E", -- 632
-				label = p.handTicks > 0 and "牵起小满" or "把手伸给她", -- 633
-				urgent = p.handArmed, -- 634
-				progress = ratio -- 634
-			} -- 634
-		end -- 634
-		if p.phase == "gate-hand" then -- 634
-			return { -- 638
-				x = gate.doorX + 30, -- 638
-				y = 96, -- 638
-				keyTag = "E", -- 638
-				label = "我们走吧。", -- 638
-				urgent = false -- 638
-			} -- 638
-		end -- 638
-		if p.phase == "gate-walk" then -- 638
-			return { -- 641
-				x = player.x, -- 641
-				y = player.y + player.h + 22, -- 641
-				keyTag = "→", -- 641
-				label = "走向城外", -- 641
-				urgent = false -- 641
-			} -- 641
-		end -- 641
-	end -- 641
-	if p.reloadOpen then -- 641
-		local need = math.max( -- 647
-			1, -- 647
-			p:reloadNeedTicks() -- 647
-		) -- 647
-		local ratio = math.max( -- 648
-			0, -- 648
-			math.min(1, p.reloadAnswerTicks / need) -- 648
+function ____exports.deriveWorldPrompt(p) -- 567
+	local room = p.room -- 568
+	local player = p.player -- 569
+	if p.paused or not player.alive then -- 569
+		return nil -- 571
+	end -- 571
+	if (room.key == "prologue" or room.key == "city_night") and p.phase == "prologue-wait" then -- 571
+		local ____opt_9 = room.story -- 571
+		local ____opt_7 = ____opt_9 and ____opt_9.prologue -- 571
+		local reach = ____opt_7 and ____opt_7.giveReach or 46 -- 575
+		if math.abs(player.x - p.partner.x) <= reach and inReachDepth(player.depth, p.partner.depth) then -- 575
+			return { -- 577
+				x = p.partner.x, -- 577
+				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 577
+				keyTag = "E", -- 577
+				label = "递出红布袋与铜腰牌", -- 577
+				urgent = false -- 577
+			} -- 577
+		end -- 577
+		return nil -- 579
+	end -- 579
+	if not p.childMode and p.escort.state == "frozen" then -- 579
+		if math.abs(player.x - p.partner.x) <= CALM_REACH and inReachDepth(player.depth, p.partner.depth) then -- 579
+			return { -- 584
+				x = p.partner.x, -- 584
+				y = p.partner.y + p.partner.depth * DEPTH_Y_SCALE + p.partner.h + 22, -- 584
+				keyTag = "E", -- 584
+				label = "安抚小满", -- 584
+				urgent = true -- 584
+			} -- 584
+		end -- 584
+		return nil -- 586
+	end -- 586
+	local ____opt_11 = room.story -- 586
+	local gate = ____opt_11 and ____opt_11.gate -- 589
+	if gate ~= nil then -- 589
+		if p.phase == "gate-idle" then -- 589
+			local atWait = p:isGatePartnerReady() -- 592
+			local nearWinch = p:isNearGateWinchZone() -- 593
+			local atWinch = p:isAtGateWinch() -- 594
+			local winchOnRight = player.x < gate.winchX -- 595
+			local dirTag = winchOnRight and "→" or "←" -- 596
+			if p.gateNeedConfirm then -- 596
+				if nearWinch and atWait then -- 596
+					return { -- 599
+						x = gate.winchX, -- 599
+						y = 84, -- 599
+						keyTag = "E", -- 599
+						label = "重新守门", -- 599
+						urgent = true -- 599
+					} -- 599
+				end -- 599
+				if atWait then -- 599
+					return { -- 602
+						x = player.x, -- 603
+						y = player.y + player.h + 24, -- 604
+						keyTag = dirTag, -- 605
+						label = winchOnRight and "前往右侧绞盘重新守门" or "回左侧绞盘重新守门", -- 606
+						urgent = true -- 607
+					} -- 607
+				end -- 607
+			elseif atWait then -- 607
+				if nearWinch and not atWinch then -- 607
+					return { -- 612
+						x = gate.winchX, -- 612
+						y = 84, -- 612
+						keyTag = "E", -- 612
+						label = "启动绞盘守门", -- 612
+						urgent = true -- 612
+					} -- 612
+				end -- 612
+				if not nearWinch then -- 612
+					return { -- 615
+						x = player.x, -- 616
+						y = player.y + player.h + 24, -- 617
+						keyTag = dirTag, -- 618
+						label = winchOnRight and "小满已就位 · 前往右侧绞盘" or "小满已就位 · 回左侧绞盘", -- 619
+						urgent = true -- 620
+					} -- 620
+				end -- 620
+			end -- 620
+		end -- 620
+		if p.phase == "gate-send" and math.abs(player.x - gate.doorX) <= 60 and inReachDepth(player.depth) then -- 620
+			return { -- 626
+				x = gate.doorX, -- 626
+				y = 98, -- 626
+				keyTag = "E", -- 626
+				label = "送小满出城", -- 626
+				urgent = true -- 626
+			} -- 626
+		end -- 626
+		if p.phase == "gate-wait" then -- 626
+			local ratio = math.max( -- 630
+				0, -- 630
+				math.min(1, p.handTicks / p.handNeedTicks) -- 630
+			) -- 630
+			return { -- 631
+				x = gate.doorX + 30, -- 632
+				y = 96, -- 632
+				keyTag = p.handArmed and "按住 E" or "松开再按住 E", -- 633
+				label = p.handTicks > 0 and "牵起小满" or "把手伸给她", -- 634
+				urgent = p.handArmed, -- 635
+				progress = ratio -- 635
+			} -- 635
+		end -- 635
+		if p.phase == "gate-hand" then -- 635
+			return { -- 639
+				x = gate.doorX + 30, -- 639
+				y = 96, -- 639
+				keyTag = "E", -- 639
+				label = "我们走吧。", -- 639
+				urgent = false -- 639
+			} -- 639
+		end -- 639
+		if p.phase == "gate-walk" then -- 639
+			return { -- 642
+				x = player.x, -- 642
+				y = player.y + player.h + 22, -- 642
+				keyTag = "→", -- 642
+				label = "走向城外", -- 642
+				urgent = false -- 642
+			} -- 642
+		end -- 642
+	end -- 642
+	if p.reloadOpen then -- 642
+		local need = math.max( -- 648
+			1, -- 648
+			p:reloadNeedTicks() -- 648
 		) -- 648
-		return { -- 649
-			x = player.x, -- 650
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 34, -- 650
-			keyTag = "连线", -- 651
-			label = "画到枪机复位", -- 651
-			urgent = p.reloadAnswerTicks > need * 0.7, -- 651
-			progress = ratio -- 651
-		} -- 651
-	end -- 651
-	if p.reloadPendingEffect ~= "" then -- 651
-		return { -- 655
-			x = player.x, -- 656
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 34, -- 656
-			keyTag = "左键", -- 657
-			label = "枪机已上势 · 打下一枪", -- 657
-			urgent = false -- 657
-		} -- 657
-	end -- 657
-	if room.key == "gatepath" and not p.carryOn then -- 657
-		return { -- 661
-			x = player.x, -- 661
-			y = player.y + player.h + 24, -- 661
-			keyTag = "→", -- 661
-			label = "走到高石阶", -- 661
-			urgent = false -- 661
-		} -- 661
-	end -- 661
-	if p:inCraftBenchReach() then -- 661
-		local bx = room.key == "north_road" and room.minX + 2620 or room.minX + 620 -- 664
-		return { -- 665
-			x = bx, -- 665
-			y = 92, -- 665
-			keyTag = "E", -- 665
-			label = "在工台改制火铳", -- 665
-			urgent = false -- 665
-		} -- 665
-	end -- 665
-	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 665
-		local hasAliveEnemy = false -- 668
-		local ei = 0 -- 669
-		do -- 669
-			ei = 0 -- 670
-			while ei < #p.enemies do -- 670
-				if p.enemies[ei + 1].alive then -- 670
-					hasAliveEnemy = true -- 672
-					break -- 673
-				end -- 673
-				ei = ei + 1 -- 670
-			end -- 670
-		end -- 670
-		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 676
-		if not hasAliveEnemy or nearExit then -- 676
-			return { -- 678
-				x = player.x, -- 678
-				y = player.y + player.h + 24, -- 678
-				keyTag = "→", -- 678
-				label = "带她走到出口", -- 678
-				urgent = false -- 678
-			} -- 678
-		end -- 678
-	end -- 678
-	local cart = room.cart -- 682
-	if (room.key == "checkpoint" or room.key == "outside" or room.key == "c2-granary" or room.key == "city_night" or room.key == "tutorial" and not p.childMode) and not p.cartDocked and cart.bodyW > 0 then -- 682
-		local handleX = p.cartAxle + cart.handleOffset -- 684
-		if p.gripping or p:cartHandleInReach() then -- 684
-			return { -- 686
-				x = handleX, -- 687
-				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 688
-				keyTag = (room.key == "c2-granary" or room.key == "city_night") and "E 握柄 + D" or "按住 E + D", -- 689
-				label = room.key == "outside" and "向前拉车" or "向前推车", -- 690
-				urgent = false -- 691
-			} -- 691
-		end -- 691
-	end -- 691
-	if room.key == "outside" and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 22 then -- 691
-		local stairs = room.stairs[1] -- 696
-		if stairs ~= nil then -- 696
-			return { -- 698
-				x = stairs.x0, -- 698
-				y = stairs.y0 + 30, -- 698
-				keyTag = "←", -- 698
-				label = "从石阶下到地面", -- 698
-				urgent = false -- 698
-			} -- 698
-		end -- 698
-	end -- 698
-	local mechanism = p:nearbyCampaignMechanism() -- 702
-	if (mechanism and mechanism.interact) ~= nil then -- 702
-		local kind = mechanism.interact.kind -- 704
-		local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 705
-		return { -- 706
-			x = (mechanism.x0 + mechanism.x1) / 2, -- 706
-			y = mechanism.y1 + 24, -- 706
-			keyTag = "E", -- 706
-			label = label, -- 706
-			urgent = true -- 706
-		} -- 706
-	end -- 706
-	local isBottleRoom = room.key == "village" or room.key == "tutorial" and p.childMode -- 709
-	if isBottleRoom and p.scavChase then -- 709
-		local ____player_crouch_15 -- 711
-		if player.crouch then -- 711
-			____player_crouch_15 = nil -- 711
-		else -- 711
-			____player_crouch_15 = { -- 711
-				x = player.x, -- 712
-				y = player.y + player.h + 22, -- 712
-				keyTag = "按住 Ctrl", -- 712
-				label = "蹲下躲避", -- 712
-				urgent = true -- 712
-			} -- 712
-		end -- 712
-		return ____player_crouch_15 -- 711
-	end -- 711
-	if isBottleRoom and not p.passed then -- 711
-		local bottle = room.bottle -- 717
-		if p.hasBottle then -- 717
-			return { -- 719
-				x = player.x, -- 720
-				y = player.y + player.h + 26, -- 720
-				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 721
-				label = p.aimHold >= 0.12 and "投瓶" or "瞄准铁盆", -- 722
-				urgent = false -- 722
-			} -- 722
-		end -- 722
-		if bottle ~= nil and p:canPickUpBottle() then -- 722
-			return { -- 726
-				x = bottle.x, -- 726
-				y = bottle.y + 36, -- 726
-				keyTag = "E", -- 726
-				label = "拾起瓶子", -- 726
-				urgent = false -- 726
-			} -- 726
-		end -- 726
-	end -- 726
-	local arch = room.arch -- 730
-	local archDepthOk = arch.depth == nil or player.depth >= arch.depth.min - 12 and player.depth <= arch.depth.max + 12 -- 731
-	if (isBottleRoom or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 and archDepthOk then -- 731
-		return { -- 736
-			x = (arch.x0 + arch.x1) * 0.5, -- 737
-			y = arch.y + arch.h + 44, -- 737
-			keyTag = "按住 Ctrl", -- 738
-			label = room.key == "village" and "蹲着钻过桌下" or "蹲着穿过拱洞", -- 738
-			urgent = false -- 738
-		} -- 738
-	end -- 738
-	local ____opt_16 = room.story -- 738
-	local museum = ____opt_16 and ____opt_16.museum -- 742
-	if room.key == "museum" and museum ~= nil then -- 742
-		if p.phase == "museum-cabinet" then -- 742
-			return { -- 745
-				x = museum.cabinetX, -- 745
-				y = 64 + 44, -- 745
-				keyTag = "E", -- 745
-				label = "玻璃柜前 · 收枪入袖", -- 745
-				urgent = true -- 745
-			} -- 745
-		end -- 745
-		if p.phase == "museum-hall" then -- 745
-			local reachedHall = player.x >= p.ox + museum.hallX -- 748
-			return { -- 749
-				x = museum.hallX, -- 750
-				y = 120, -- 751
-				keyTag = reachedHall and "E" or "走到", -- 752
-				label = reachedHall and "西厅那头 · 倾听脚步" or "西厅那头 · 孩子的脚步", -- 753
-				urgent = reachedHall -- 754
-			} -- 754
-		end -- 754
-		if p.phase == "museum-lamp" then -- 754
-			return { -- 758
-				x = museum.lampX, -- 758
-				y = 120, -- 758
-				keyTag = "E", -- 758
-				label = "末厅 · 把灯转向西窗", -- 758
-				urgent = true -- 758
-			} -- 758
-		end -- 758
-		if p.phase == "museum-return" then -- 758
-			return { -- 761
-				x = museum.cabinetX, -- 761
-				y = 64 + 44, -- 761
-				keyTag = "E", -- 761
-				label = "回柜边 · 轻敲两下", -- 761
-				urgent = true -- 761
-			} -- 761
-		end -- 761
-		if p.phase == "museum-done" then -- 761
-			return { -- 764
-				x = museum.cabinetX, -- 764
-				y = 64 + 44, -- 764
-				keyTag = "E", -- 764
-				label = "回柜边 · 灯还亮着", -- 764
-				urgent = false -- 764
-			} -- 764
-		end -- 764
-		return nil -- 766
-	end -- 766
-	local ____opt_18 = room.story -- 766
-	local tower = ____opt_18 and ____opt_18.tower -- 769
-	if p.phase == "tower-wait" and tower ~= nil then -- 769
-		local near = p:isNearTowerDoor() -- 771
-		return { -- 772
-			x = tower.doorX, -- 772
-			y = 127, -- 772
-			keyTag = near and "E" or "→", -- 772
-			label = near and "敲木门" or "走到木门前", -- 772
-			urgent = false -- 772
-		} -- 772
-	end -- 772
-	if p.phase == "tower-enter" then -- 772
-		return { -- 775
-			x = p.ox + 605, -- 775
-			y = 64, -- 775
-			keyTag = "→", -- 775
-			label = "跨过门槛 · 走到值夜桌前", -- 775
-			urgent = false -- 775
-		} -- 775
-	end -- 775
-	if p.phase == "tower-desk" then -- 775
-		if not p:isNearTowerDesk() then -- 775
-			return { -- 779
-				x = p.ox + 605, -- 779
-				y = 64, -- 779
-				keyTag = "→", -- 779
-				label = "走近值夜桌交物", -- 779
-				urgent = false -- 779
-			} -- 779
-		end -- 779
-		return { -- 781
-			x = p.ox + 605, -- 782
-			y = 64, -- 782
-			keyTag = "按住 E", -- 782
-			label = "交出红布袋、铜腰牌与纸条", -- 782
-			progress = p.deskHold / 36, -- 783
-			urgent = true -- 783
-		} -- 783
-	end -- 783
-	if p.phase == "tower-given" then -- 783
-		return { -- 787
-			x = p.ox + 605, -- 787
-			y = 64, -- 787
-			keyTag = "", -- 787
-			label = "看登记簿 · 西窗的灯", -- 787
-			urgent = false -- 787
-		} -- 787
-	end -- 787
-	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 787
-		return { -- 792
-			x = player.x, -- 793
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 793
-			keyTag = "按住 Shift", -- 794
-			label = "贴靠掩体", -- 794
-			urgent = gate ~= nil -- 794
-		} -- 794
-	end -- 794
-	return nil -- 797
-end -- 566
-return ____exports -- 566
+		local ratio = math.max( -- 649
+			0, -- 649
+			math.min(1, p.reloadAnswerTicks / need) -- 649
+		) -- 649
+		return { -- 650
+			x = player.x, -- 651
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 34, -- 651
+			keyTag = "连线", -- 652
+			label = "画到枪机复位", -- 652
+			urgent = p.reloadAnswerTicks > need * 0.7, -- 652
+			progress = ratio -- 652
+		} -- 652
+	end -- 652
+	if p.reloadPendingEffect ~= "" then -- 652
+		return { -- 656
+			x = player.x, -- 657
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 34, -- 657
+			keyTag = "左键", -- 658
+			label = "枪机已上势 · 打下一枪", -- 658
+			urgent = false -- 658
+		} -- 658
+	end -- 658
+	if room.key == "gatepath" and not p.carryOn then -- 658
+		return { -- 662
+			x = player.x, -- 662
+			y = player.y + player.h + 24, -- 662
+			keyTag = "→", -- 662
+			label = "走到高石阶", -- 662
+			urgent = false -- 662
+		} -- 662
+	end -- 662
+	if p:inCraftBenchReach() then -- 662
+		local bx = room.key == "north_road" and room.minX + 2620 or room.minX + 620 -- 665
+		return { -- 666
+			x = bx, -- 666
+			y = 92, -- 666
+			keyTag = "E", -- 666
+			label = "在工台改制火铳", -- 666
+			urgent = false -- 666
+		} -- 666
+	end -- 666
+	if (room.key == "escort2" or room.key == "escort3" or room.key == "escort4" or room.key == "escort5") and p.carryOn then -- 666
+		local hasAliveEnemy = false -- 669
+		local ei = 0 -- 670
+		do -- 670
+			ei = 0 -- 671
+			while ei < #p.enemies do -- 671
+				if p.enemies[ei + 1].alive then -- 671
+					hasAliveEnemy = true -- 673
+					break -- 674
+				end -- 674
+				ei = ei + 1 -- 671
+			end -- 671
+		end -- 671
+		local nearExit = room.campaign ~= nil and room.campaign.exitX - player.x <= 280 -- 677
+		if not hasAliveEnemy or nearExit then -- 677
+			return { -- 679
+				x = player.x, -- 679
+				y = player.y + player.h + 24, -- 679
+				keyTag = "→", -- 679
+				label = "带她走到出口", -- 679
+				urgent = false -- 679
+			} -- 679
+		end -- 679
+	end -- 679
+	local cart = room.cart -- 683
+	if (room.key == "checkpoint" or room.key == "outside" or room.key == "xiaoman_journey" or room.key == "c2-granary" or room.key == "city_night" or room.key == "tutorial" and not p.childMode) and not p.cartDocked and cart.bodyW > 0 then -- 683
+		local handleX = p.cartAxle + cart.handleOffset -- 685
+		if p.gripping or p:cartHandleInReach() then -- 685
+			return { -- 687
+				x = handleX, -- 688
+				y = cart.baseY + (cart.depth or 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46, -- 689
+				keyTag = (room.key == "c2-granary" or room.key == "city_night") and "E 握柄 + D" or "按住 E + D", -- 690
+				label = (room.key == "outside" or room.key == "xiaoman_journey") and "向前拉车" or "向前推车", -- 691
+				urgent = false -- 692
+			} -- 692
+		end -- 692
+	end -- 692
+	if (room.key == "outside" or room.key == "xiaoman_journey") and p.cartDocked and p.checkpoint < room.arch.x1 and player.y > room.arch.y + 22 and player.x < room.arch.x1 + 240 then -- 692
+		local stairs = room.stairs[1] -- 697
+		if stairs ~= nil then -- 697
+			return { -- 699
+				x = stairs.x0, -- 699
+				y = stairs.y0 + 30, -- 699
+				keyTag = "←", -- 699
+				label = "从石阶下到地面", -- 699
+				urgent = false -- 699
+			} -- 699
+		end -- 699
+	end -- 699
+	local mechanism = p:nearbyCampaignMechanism() -- 703
+	if (mechanism and mechanism.interact) ~= nil then -- 703
+		local kind = mechanism.interact.kind -- 705
+		local label = kind == "open_board" and "放下窗板" or (kind == "lower_curtain" and "放下木帘" or "抬起门锁") -- 706
+		return { -- 707
+			x = (mechanism.x0 + mechanism.x1) / 2, -- 707
+			y = mechanism.y1 + 24, -- 707
+			keyTag = "E", -- 707
+			label = label, -- 707
+			urgent = true -- 707
+		} -- 707
+	end -- 707
+	local isBottleRoom = room.key == "village" or room.key == "xiaoman_journey" and player.x >= XIAOMAN_WORLD.outsideEndX and player.x <= XIAOMAN_WORLD.culvertX1 + 20 or room.key == "tutorial" and p.childMode -- 710
+	if isBottleRoom and p.scavChase then -- 710
+		local ____player_crouch_15 -- 714
+		if player.crouch then -- 714
+			____player_crouch_15 = nil -- 714
+		else -- 714
+			____player_crouch_15 = { -- 714
+				x = player.x, -- 715
+				y = player.y + player.h + 22, -- 715
+				keyTag = "按住 Ctrl", -- 715
+				label = "蹲下躲避", -- 715
+				urgent = true -- 715
+			} -- 715
+		end -- 715
+		return ____player_crouch_15 -- 714
+	end -- 714
+	if isBottleRoom and not p.passed then -- 714
+		local bottle = room.bottle -- 720
+		if p.hasBottle then -- 720
+			return { -- 722
+				x = player.x, -- 723
+				y = player.y + player.h + 26, -- 723
+				keyTag = p.aimHold >= 0.12 and "松开 F" or "按住 F", -- 724
+				label = p.aimHold >= 0.12 and "投瓶" or "瞄准铁盆", -- 725
+				urgent = false -- 725
+			} -- 725
+		end -- 725
+		if bottle ~= nil and p:canPickUpBottle() then -- 725
+			return { -- 729
+				x = bottle.x, -- 729
+				y = bottle.y + 36, -- 729
+				keyTag = "E", -- 729
+				label = "拾起瓶子", -- 729
+				urgent = false -- 729
+			} -- 729
+		end -- 729
+	end -- 729
+	if room.key == "xiaoman_journey" and not player.crouch then -- 729
+		local arch = room.arch -- 735
+		local archDepthOk = arch.depth == nil or player.depth >= arch.depth.min - 12 and player.depth <= arch.depth.max + 12 -- 736
+		if p.cartDocked and arch.h > 0 and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 and archDepthOk then -- 736
+			return { -- 738
+				x = (arch.x0 + arch.x1) * 0.5, -- 738
+				y = arch.y + arch.h + 44, -- 738
+				keyTag = "按住 Ctrl", -- 738
+				label = "蹲着穿过拱洞", -- 738
+				urgent = false -- 738
+			} -- 738
+		end -- 738
+		local ____table = room.arches ~= nil and #room.arches > 0 and room.arches[1] or nil -- 740
+		if ____table ~= nil and ____table.h > 0 and player.y <= ____table.y + 28 and player.x >= ____table.x0 - 56 and player.x < ____table.x1 then -- 740
+			local tDepthOk = ____table.depth == nil or player.depth >= ____table.depth.min - 12 and player.depth <= ____table.depth.max + 12 -- 742
+			if tDepthOk then -- 742
+				return { -- 744
+					x = (____table.x0 + ____table.x1) * 0.5, -- 744
+					y = ____table.y + ____table.h + 44, -- 744
+					keyTag = "按住 Ctrl", -- 744
+					label = "蹲着钻过桌下", -- 744
+					urgent = false -- 744
+				} -- 744
+			end -- 744
+		end -- 744
+		if player.x >= XIAOMAN_WORLD.culvertX0 - 70 and player.x <= XIAOMAN_WORLD.culvertX1 - 20 and player.y <= 24 then -- 744
+			return { -- 748
+				x = XIAOMAN_WORLD.culvertX0 + 30, -- 748
+				y = 74, -- 748
+				keyTag = "按住 Ctrl + D", -- 748
+				label = "蹲着钻过右墙暗渠", -- 748
+				urgent = false -- 748
+			} -- 748
+		end -- 748
+	end -- 748
+	local arch = room.arch -- 752
+	local archDepthOk = arch.depth == nil or player.depth >= arch.depth.min - 12 and player.depth <= arch.depth.max + 12 -- 753
+	if room.key ~= "xiaoman_journey" and (isBottleRoom or room.key == "outside" and p.cartDocked) and arch.h > 0 and not player.crouch and player.y <= arch.y + 28 and player.x >= arch.x0 - 56 and player.x < arch.x1 and archDepthOk then -- 753
+		return { -- 758
+			x = (arch.x0 + arch.x1) * 0.5, -- 759
+			y = arch.y + arch.h + 44, -- 759
+			keyTag = "按住 Ctrl", -- 760
+			label = room.key == "village" and "蹲着钻过桌下" or "蹲着穿过拱洞", -- 760
+			urgent = false -- 760
+		} -- 760
+	end -- 760
+	local ____opt_16 = room.story -- 760
+	local museum = ____opt_16 and ____opt_16.museum -- 764
+	if room.key == "museum" and museum ~= nil then -- 764
+		if p.phase == "museum-cabinet" then -- 764
+			return { -- 767
+				x = museum.cabinetX, -- 767
+				y = 64 + 44, -- 767
+				keyTag = "E", -- 767
+				label = "玻璃柜前 · 收枪入袖", -- 767
+				urgent = true -- 767
+			} -- 767
+		end -- 767
+		if p.phase == "museum-hall" then -- 767
+			local reachedHall = player.x >= p.ox + museum.hallX -- 770
+			return { -- 771
+				x = museum.hallX, -- 772
+				y = 120, -- 773
+				keyTag = reachedHall and "E" or "走到", -- 774
+				label = reachedHall and "西厅那头 · 倾听脚步" or "西厅那头 · 孩子的脚步", -- 775
+				urgent = reachedHall -- 776
+			} -- 776
+		end -- 776
+		if p.phase == "museum-lamp" then -- 776
+			return { -- 780
+				x = museum.lampX, -- 780
+				y = 120, -- 780
+				keyTag = "E", -- 780
+				label = "末厅 · 把灯转向西窗", -- 780
+				urgent = true -- 780
+			} -- 780
+		end -- 780
+		if p.phase == "museum-return" then -- 780
+			return { -- 783
+				x = museum.cabinetX, -- 783
+				y = 64 + 44, -- 783
+				keyTag = "E", -- 783
+				label = "回柜边 · 轻敲两下", -- 783
+				urgent = true -- 783
+			} -- 783
+		end -- 783
+		if p.phase == "museum-done" then -- 783
+			return { -- 786
+				x = museum.cabinetX, -- 786
+				y = 64 + 44, -- 786
+				keyTag = "E", -- 786
+				label = "回柜边 · 灯还亮着", -- 786
+				urgent = false -- 786
+			} -- 786
+		end -- 786
+		return nil -- 788
+	end -- 788
+	local ____opt_18 = room.story -- 788
+	local tower = ____opt_18 and ____opt_18.tower -- 791
+	local towerOx = room.key == "xiaoman_journey" and XIAOMAN_WORLD.towerOffset or p.ox -- 792
+	if p.phase == "tower-wait" and tower ~= nil then -- 792
+		local near = p:isNearTowerDoor() -- 794
+		return { -- 795
+			x = tower.doorX, -- 795
+			y = 127, -- 795
+			keyTag = near and "E" or "→", -- 795
+			label = near and "敲木门" or "走到木门前", -- 795
+			urgent = false -- 795
+		} -- 795
+	end -- 795
+	if p.phase == "tower-enter" then -- 795
+		return { -- 798
+			x = towerOx + 605, -- 798
+			y = 64, -- 798
+			keyTag = "→", -- 798
+			label = "跨过门槛 · 走到值夜桌前", -- 798
+			urgent = false -- 798
+		} -- 798
+	end -- 798
+	if p.phase == "tower-desk" then -- 798
+		if not p:isNearTowerDesk() then -- 798
+			return { -- 802
+				x = towerOx + 605, -- 802
+				y = 64, -- 802
+				keyTag = "→", -- 802
+				label = "走近值夜桌交物", -- 802
+				urgent = false -- 802
+			} -- 802
+		end -- 802
+		return { -- 804
+			x = towerOx + 605, -- 805
+			y = 64, -- 805
+			keyTag = "按住 E", -- 805
+			label = "交出红布袋、铜腰牌与纸条", -- 805
+			progress = p.deskHold / 36, -- 806
+			urgent = true -- 806
+		} -- 806
+	end -- 806
+	if p.phase == "tower-given" then -- 806
+		return { -- 810
+			x = towerOx + 605, -- 810
+			y = 64, -- 810
+			keyTag = "", -- 810
+			label = "看登记簿 · 西窗的灯", -- 810
+			urgent = false -- 810
+		} -- 810
+	end -- 810
+	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 810
+		return { -- 815
+			x = player.x, -- 816
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 816
+			keyTag = "按住 Shift", -- 817
+			label = "贴靠掩体", -- 817
+			urgent = gate ~= nil -- 817
+		} -- 817
+	end -- 817
+	return nil -- 820
+end -- 567
+return ____exports -- 567

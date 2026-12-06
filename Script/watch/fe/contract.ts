@@ -620,6 +620,9 @@ function deriveVisualMode(
         || roomKey === "escort4" || roomKey === "escort5") {
         return "pixel";
     }
+    if (roomKey === "xiaoman_journey") {
+        return "lowpoly";
+    }
     if (roomKey === "outside" || roomKey === "village" || roomKey === "forest" || roomKey === "tower") {
         if (storyRoute === "child") {
             return "lowpoly";

@@ -11,9 +11,10 @@
 
 import { Rect } from "Dora";
 import {
-    BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
+    ArchSpec, BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
     withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, CULVERT_WALLS, FOREST_BURROW, FOREST_BUSH_ZONES, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
-    OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom,
+    OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom, isXiaomanJourney, depthBoundsForRoomAt,
+    XIAOMAN_WORLD, XIAOMAN_WORLD_BUSH_ZONES, XIAOMAN_WORLD_TWIG_XS,
 } from "Script/watch/rooms";
 import {
     ALL_TALENTS, ArchiveState, CheckpointSnap, createRun, createStoryTalents, draftTalentOffers,
@@ -366,6 +367,9 @@ function phaseOf(key: string): string {
     if (key === "forest") {
         return "forest-run";
     }
+    if (key === "xiaoman_journey") {
+        return "journey";
+    }
     if (key === "tower") {
         return "tower-wait";
     }
@@ -458,10 +462,12 @@ export class Play {
     scavVx = 0;
     scavDepthSpeed = 0;
     scavDir = 1;
-    scavState: "patrol" | "turn" | "walk" | "stall" | "back" | "chase" = "patrol";
+    scavState: "patrol" | "turn" | "walk" | "stall" | "disengage" | "back" | "chase" = "patrol";
     scavT = 0;
     scavTargetX = 0;
     scavTargetDepth = SCAVENGER_DEPTH;
+    private scavReturnFlankSide = -1;
+    private dogReturnFlankSide = -1;
     /** 统一 2.5D NPC 绕障状态机。 */
     private partnerNav: NavState = createNavState();
     private scavNav: NavState = createNavState();
@@ -657,10 +663,21 @@ export class Play {
         return true;
     }
 
+    /** 当前是否处于小满无缝 3D 大世界（xiaoman_journey）。 */
+    isXiaomanWorld(): boolean {
+        return isXiaomanJourney(this.room.key);
+    }
+
+    /** 当前是否处于北塔房或其无缝大世界北塔段。 */
+    isTowerLike(): boolean {
+        return this.room.key === "tower"
+            || (this.room.key === "xiaoman_journey" && (this.player.x >= XIAOMAN_WORLD.towerApproachX || this.phase.indexOf("tower-") === 0));
+    }
+
     /** 判定玩家是否处于北塔双折门可叩门热区（覆盖全门面纵深 d=-108..+68，避免长门前半段按 E 无响应）。 */
     isNearTowerDoor(): boolean {
         const t = this.room.story?.tower;
-        if (this.room.key !== "tower" || t === undefined) {
+        if (!this.isTowerLike() || t === undefined) {
             return false;
         }
         return Math.abs(this.player.x - t.doorX) <= 50
@@ -670,10 +687,12 @@ export class Play {
 
     /** 判定玩家是否处于北塔值夜桌前可长按交物热区（覆盖跨门槛触发对白后的全部室内站位，并与世界提示/触控大钮共用）。 */
     isNearTowerDesk(): boolean {
-        if (this.room.key !== "tower") {
+        if (!this.isTowerLike()) {
             return false;
         }
-        const deskX = this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
+        const deskX = this.room.key === "xiaoman_journey"
+            ? (XIAOMAN_WORLD.towerDeskX0 + XIAOMAN_WORLD.towerDeskX1) * 0.5
+            : this.ox + TOWER_DESK.x + TOWER_DESK.w / 2;
         return Math.abs(this.player.x - deskX) <= 105
             && Math.abs(this.player.depth) <= 92
             && this.player.y < 36;
@@ -682,7 +701,7 @@ export class Play {
     /** 片尾登记簿是否已定格满 8 秒且允许新按确认收页。 */
     towerEndReady(): boolean {
         const waitTicks = Math.max(0, TOWER_CONFIRM_TICKS - TOWER_REGISTER_TICKS);
-        return this.room.key === "tower"
+        return (this.room.key === "tower" || this.room.key === "xiaoman_journey")
             && this.phase === "tower-end"
             && this.phaseTick >= waitTicks
             && !this.towerEndMustRelease;
@@ -852,7 +871,7 @@ export class Play {
         // 男主线背着妹妹进城外与北塔时仍控周戍；北塔团圆线小满作为 partner 站立身侧。
         const soldierRoom = (wr.key === "outside" || wr.key === "tower") && lockedRoute === "soldier";
         this.childMode = !soldierRoom
-            && (wr.key === "outside" || wr.key === "village" || wr.key === "forest" || wr.key === "tower");
+            && (wr.key === "xiaoman_journey" || wr.key === "outside" || wr.key === "village" || wr.key === "forest" || wr.key === "tower");
         const soloRoom = wr.key === "museum";
         if (wr.key === "city_night") {
             this.player = {
@@ -884,7 +903,7 @@ export class Play {
             }
         }
         if (wr.story !== undefined) {
-            this.dogX = wr.story.dog === undefined ? 0 : wr.story.dog.x0;
+            this.dogX = wr.story.dog === undefined ? 0 : (wr.story.dog.homeX ?? wr.story.dog.x0);
         }
         this.dogDepth = DOG_DEPTH;
         this.dogTargetDepth = DOG_DEPTH;
@@ -892,7 +911,7 @@ export class Play {
         this.cam.y = this.player.y + CAM_LOOK_UP;
         this.cartAxle = wr.cart.startX;
         this.escort = new Escort(safeAnchorX(wr.marks));
-        this.scavX = wr.scavenger !== undefined ? wr.scavenger.x0 : 0;
+        this.scavX = wr.scavenger !== undefined ? (wr.scavenger.homeX ?? wr.scavenger.x0) : 0;
         this.scavDepth = SCAVENGER_DEPTH;
         this.scavTargetDepth = SCAVENGER_DEPTH;
         if (this.isCampaign) {
@@ -903,18 +922,30 @@ export class Play {
                 this.setupCityNightProps();
             }
         }
-        // 重试/复演：洞后检查点已提交则车已在 432 落窝，小满回到洞后。
+        // 重试/复演：洞后检查点已提交则车已在落窝，小满回到最近检查点。
         if (resume !== undefined && resume.checkpoint > 0) {
             this.checkpoint = resume.checkpoint;
             if (this.room.key === "outside" && resume.checkpoint >= 380) {
                 this.cartAxle = this.room.cart.endX;
                 this.cartDocked = true;
-                // 恢复到下层洞后安全点：脚踩地面 y=0、站 380（还没到 388 的切线）。
-                // 车轴同步到 432，松键空转也不会自己进村，得自己走过 388。
                 this.player.x = this.ox + 380;
                 this.player.y = 0;
                 this.player.vy = 0;
                 this.player.onGround = true;
+                this.cam.x = this.player.x;
+                this.cam.y = this.player.y + CAM_LOOK_UP;
+            } else if (this.room.key === "xiaoman_journey") {
+                if (resume.checkpoint >= XIAOMAN_WORLD.cpOutsideArch) {
+                    this.cartAxle = this.room.cart.endX;
+                    this.cartDocked = true;
+                }
+                if (resume.checkpoint >= XIAOMAN_WORLD.cpForest) {
+                    this.passed = true;
+                }
+                if (resume.checkpoint >= XIAOMAN_WORLD.cpTowerPorch) {
+                    this.phase = "tower-wait";
+                }
+                this.placeActorSafely(this.player, resume.checkpoint, 0, 0);
                 this.cam.x = this.player.x;
                 this.cam.y = this.player.y + CAM_LOOK_UP;
             }
@@ -1339,9 +1370,9 @@ export class Play {
     /** 将角色放到目标坐标并确保不嵌入任何活跃碰撞盒（供读档、重试与卡位兜底复用）。 */
     placeActorSafely(a: Actor, x: number, y: number, depth: number): void {
         const half = a.w / 2;
-        const road = this.room.depth;
         a.x = Math.max(this.room.minX + half, Math.min(this.room.maxX - half, x));
         a.y = Math.max(0, y);
+        const road = depthBoundsForRoomAt(this.room, a.x);
         a.depth = road === undefined ? 0 : Math.max(road.min, Math.min(road.max, depth));
         a.vx = 0;
         a.vy = 0;
@@ -1356,10 +1387,10 @@ export class Play {
             }
         }
         // 北塔值夜桌：保留读档契约，落入桌内时统一退回桌前可交物边缘。
-        if (this.room.key === "tower" && a.y < TOWER_DESK.y + TOWER_DESK.h
+        if ((this.room.key === "tower" || this.room.key === "xiaoman_journey") && a.y < TOWER_DESK.y + TOWER_DESK.h
             && overlapsDepth(a.depth, TOWER_DESK.depth, ACTOR_DEPTH_HALF)) {
-            const deskL = this.ox + TOWER_DESK.x;
-            const deskR = deskL + TOWER_DESK.w;
+            const deskL = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerDeskX0 : this.ox + TOWER_DESK.x;
+            const deskR = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerDeskX1 : deskL + TOWER_DESK.w;
             if (a.x + half > deskL && a.x - half < deskR) {
                 a.x = Math.max(this.room.minX + half, deskL - half);
             }
@@ -1482,7 +1513,7 @@ export class Play {
 
     /** 读档落点离巡逻追逐 NPC 过近时把 NPC 推到巡逻远端，避免切入首帧秒抓。 */
     protectResumeNpcOverlap(): void {
-        if (this.room.key === "village" && this.room.scavenger !== undefined) {
+        if ((this.room.key === "village" || this.room.key === "xiaoman_journey") && this.room.scavenger !== undefined) {
             const s = this.room.scavenger;
             if (Math.abs(this.player.x - this.scavX) < 110) {
                 const dist0 = Math.abs(this.player.x - s.x0);
@@ -1500,7 +1531,7 @@ export class Play {
                 resetNavState(this.scavNav);
             }
         }
-        if (this.room.key === "forest" && this.room.story?.dog !== undefined) {
+        if ((this.room.key === "forest" || this.room.key === "xiaoman_journey") && this.room.story?.dog !== undefined) {
             const dog = this.room.story.dog;
             if (Math.abs(this.player.x - this.dogX) < 140) {
                 const dist0 = Math.abs(this.player.x - dog.x0);
@@ -1736,9 +1767,12 @@ export class Play {
         story.museumReturn = false;
         this.escortDone = story.escortDone;
         this.syncCraftBench();
-        if (this.room.key === "outside" && story.segments["outside_cart"] === true) {
+        if ((this.room.key === "outside" || this.room.key === "xiaoman_journey") && story.segments["outside_cart"] === true) {
             this.cartAxle = this.room.cart.endX;
             this.cartDocked = true;
+        }
+        if (this.room.key === "xiaoman_journey" && story.segments["village_passed"] === true) {
+            this.passed = true;
         }
         this.forestPath = story.segments["forest_burrow"] === true ? "burrow"
             : story.segments["forest_ditch"] === true ? "ditch" : "";
@@ -1777,8 +1811,8 @@ export class Play {
                 alive: true,
             };
         }
-        // 北塔门廊/值夜室：门开、交物与中途阶段可续读。
-        if (this.room.key === "tower") {
+        // 北塔门廊/值夜室：门开、交物与中途阶段可续读（同时兼容独立 tower 与无缝 xiaoman_journey）。
+        if (this.room.key === "tower" || this.room.key === "xiaoman_journey") {
             if (story.segments["tower_door"] === true) {
                 this.openTowerDoor();
             }
@@ -1793,7 +1827,8 @@ export class Play {
                     this.writeTowerNames();
                 }
                 if (story.phase === "tower-desk" || story.phase === "tower-given") {
-                    this.player.x = this.ox + TOWER_DESK.x - this.player.w / 2;
+                    const deskL = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerDeskX0 : this.ox + TOWER_DESK.x;
+                    this.player.x = deskL - this.player.w / 2;
                     this.player.y = 0;
                     if (story.route === "soldier" && this.partner.alive) {
                         this.partner.x = this.player.x - 28;
@@ -1935,6 +1970,19 @@ export class Play {
                 depth: room.depth === undefined ? undefined : (arch.depth ?? room.depth),
                 label: arch.label,
             });
+        }
+        if (room.arches !== undefined) {
+            for (i = 0; i < room.arches.length; i++) {
+                const extra = room.arches[i];
+                if (extra.h > 0) {
+                    const bottom = extra.y + extra.h;
+                    this.boxes.push({
+                        x0: extra.x0, x1: extra.x1, y0: bottom, y1: bottom + (extra.thickness ?? 1),
+                        depth: room.depth === undefined ? undefined : (extra.depth ?? room.depth),
+                        label: extra.label,
+                    });
+                }
+            }
         }
         for (i = 0; i < room.stairs.length; i++) {
             const st = room.stairs[i];
@@ -2224,6 +2272,74 @@ export class Play {
             }
         }
         resetNavState(this.partnerNav);
+        this.cam.x = this.player.x;
+        this.cam.y = this.player.y + CAM_LOOK_UP;
+    }
+
+    /** 章节选关直达小满 3D 无缝合体大世界指定段（0=城门外与城外栈台, 1=废弃空村, 2=北塔密林, 3=北塔留灯）。 */
+    applyXiaomanJourneyZone(zoneIdx: number): void {
+        if (this.room.key !== "xiaoman_journey") {
+            return;
+        }
+        const z = Math.max(0, Math.min(3, zoneIdx));
+        this.childMode = true;
+        this.storyRoute = "child";
+        this.storySettled = true;
+        this.run.story.route = "child";
+        this.run.story.settled = true;
+        this.run.story.countTick = GATE_COUNT_END;
+        this.countTick = GATE_COUNT_END;
+        this.scavX = XIAOMAN_WORLD.scavHomeX;
+        this.scavDepth = SCAVENGER_DEPTH;
+        this.scavTargetDepth = SCAVENGER_DEPTH;
+        this.scavState = "patrol";
+        this.scavChase = false;
+        this.scavSee = 0;
+        this.scavT = 0;
+        resetNavState(this.scavNav);
+        this.dogX = XIAOMAN_WORLD.dogHomeX;
+        this.dogDepth = DOG_DEPTH;
+        this.dogTargetDepth = DOG_DEPTH;
+        this.dogState = "patrol";
+        this.dogT = 0;
+        resetNavState(this.dogNav);
+
+        if (z === 0) {
+            this.phase = "journey";
+            this.cartDocked = false;
+            this.cartAxle = this.room.cart.startX;
+            this.passed = false;
+            this.checkpoint = XIAOMAN_WORLD.cpGate;
+            this.placeActorSafely(this.player, 100, 0, 0);
+        } else if (z === 1) {
+            this.phase = "journey";
+            this.cartDocked = true;
+            this.cartAxle = this.room.cart.endX;
+            this.run.story.segments["outside_cart"] = true;
+            this.passed = false;
+            this.checkpoint = XIAOMAN_WORLD.cpVillage;
+            this.placeActorSafely(this.player, XIAOMAN_WORLD.cpVillage, 0, 0);
+        } else if (z === 2) {
+            this.phase = "journey";
+            this.cartDocked = true;
+            this.cartAxle = this.room.cart.endX;
+            this.run.story.segments["outside_cart"] = true;
+            this.passed = true;
+            this.run.story.segments["village_passed"] = true;
+            this.checkpoint = XIAOMAN_WORLD.cpForest;
+            this.placeActorSafely(this.player, XIAOMAN_WORLD.cpForest, 0, 0);
+        } else {
+            this.phase = "tower-wait";
+            this.cartDocked = true;
+            this.cartAxle = this.room.cart.endX;
+            this.run.story.segments["outside_cart"] = true;
+            this.passed = true;
+            this.run.story.segments["village_passed"] = true;
+            this.waterSeen = true;
+            this.run.story.segments["water_lantern"] = true;
+            this.checkpoint = XIAOMAN_WORLD.cpTowerPorch;
+            this.placeActorSafely(this.player, XIAOMAN_WORLD.cpTowerPorch, 0, 0);
+        }
         this.cam.x = this.player.x;
         this.cam.y = this.player.y + CAM_LOOK_UP;
     }
@@ -2859,7 +2975,8 @@ export class Play {
         a.covered = nearCover && input.cover.held;
         // 同一拍先按 E 且车把在范围里：这只 E 归握车，不能先射击/起跳/翻滚。
         const gripIntent = !this.gripping && input.interact.pressed && this.cartHandleInReach(a);
-        const peacefulRoom = this.room.key === "museum" || this.room.key === "tower";
+        const peacefulRoom = this.room.key === "museum" || this.room.key === "tower"
+            || (this.room.key === "xiaoman_journey" && this.phase.indexOf("tower-") === 0);
 
         // 土狼时间（90ms）与跳跃/滑铲输入缓冲（100ms）：严守握车/静默房/换弹盘边界，绝不泄漏到交互拍
         if (a.onGround) {
@@ -2951,10 +3068,12 @@ export class Play {
             }
             if (a.crouch) {
                 speed = CHILD_SLOW;
-            } else if (this.room.key === "forest" && this.forestPath === "ditch"
-                && a.x >= this.ox + 700 && a.x <= this.ox + 1140) {
-                // 旧渠路线差异化：顺着干渠底站跑提速 22%，换取更高警戒风险
-                speed = CHILD_SPEED * 1.22;
+            } else if ((this.room.key === "forest" || this.room.key === "xiaoman_journey") && this.forestPath === "ditch") {
+                const fOx = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.forestOffset : this.ox;
+                if (a.x >= fOx + 700 && a.x <= fOx + 1140) {
+                    // 旧渠路线差异化：顺着干渠底站跑提速 22%，换取更高警戒风险
+                    speed = CHILD_SPEED * 1.22;
+                }
             }
         } else {
             if (this.isEscortRoom()) {
@@ -3049,8 +3168,8 @@ export class Play {
         }
     }
 
-    /** 构造供统一 2.5D 导航器消费的场景世界视图（可选包含活跃的红布板车动态包围盒）。 */
-    private npcNavWorld(includeCart: boolean = true): NavWorld {
+    /** 构造供统一 2.5D 导航器消费的场景世界视图（可选包含活跃的红布板车动态包围盒与分段纵深）。 */
+    private npcNavWorld(includeCart: boolean = true, atX?: number): NavWorld {
         const c = this.room.cart;
         let extraBoxes: NavBox[] | undefined;
         if (includeCart && c.bodyW > 0) {
@@ -3066,7 +3185,7 @@ export class Play {
         return {
             minX: this.room.minX,
             maxX: this.room.maxX,
-            depth: this.room.depth,
+            depth: atX !== undefined ? depthBoundsForRoomAt(this.room, atX) : this.room.depth,
             boxes: this.boxes,
             extraBoxes,
         };
@@ -3290,7 +3409,8 @@ export class Play {
         if (this.isGateLike() && (this.phase === "gate-farewell" || this.phase === "gate-count" || this.phase === "gate-wait" || this.phase === "gate-hand")) {
             return true;
         }
-        if (this.room.key === "tower" && (this.phase === "tower-knock" || this.phase === "tower-given")) {
+        if ((this.room.key === "tower" || this.room.key === "xiaoman_journey")
+            && (this.phase === "tower-knock" || this.phase === "tower-given")) {
             return true;
         }
         if (this.room.key === "museum" && this.phase === "museum-knock") {
@@ -3384,6 +3504,18 @@ export class Play {
             this.stepGatePath();
         } else if (this.room.key === "tower") {
             this.stepTower(dt, input);
+        } else if (this.room.key === "xiaoman_journey") {
+            // 无缝大世界抵达北塔前坪自动激活北塔门廊状态；叩门前允许回头重返森林。
+            if (this.phase === "journey" && this.player.x >= XIAOMAN_WORLD.towerApproachX) {
+                this.phase = "tower-wait";
+                this.phaseTick = 0;
+            } else if (this.phase === "tower-wait" && !this.towerDoorOpen && this.player.x < XIAOMAN_WORLD.towerApproachX - 80) {
+                this.phase = "journey";
+                this.phaseTick = 0;
+            }
+            if (this.phase.indexOf("tower-") === 0) {
+                this.stepTower(dt, input);
+            }
         } else if (this.room.key === "museum") {
             this.stepMuseum(dt, input);
         }
@@ -4004,10 +4136,11 @@ export class Play {
             }
             return;
         }
-        // gate-walk：她自己走，玩家可以控。
+        // gate-walk：她自己走，玩家可以控。无缝夜城直通小满 3D 合体大世界，旧独立城门保留 outside。
         if (this.phase === "gate-walk") {
             if (this.player.x >= g.exitX) {
-                this.requestRoom("outside", "走出城门");
+                const nextChild = this.room.key === "city_night" ? "xiaoman_journey" : "outside";
+                this.requestRoom(nextChild, "走出城门");
                 this.flashSet("出城门 · 城外", 1.4);
             }
         }
@@ -4084,7 +4217,7 @@ export class Play {
                 s.phaseTick = this.phaseTick;
             }
         }
-        if (this.room.key === "tower") {
+        if (this.room.key === "tower" || this.room.key === "xiaoman_journey") {
             // 北塔：门廊/值夜室的中途阶段可续读；片尾不写，避免重进直接跳结局。
             if (this.phase === "tower-knock" || this.phase === "tower-enter" || this.phase === "tower-desk" || this.phase === "tower-given") {
                 s.phase = this.phase;
@@ -4308,7 +4441,8 @@ export class Play {
             return;
         }
         if (this.phase === "tower-enter") {
-            if (this.player.x >= this.ox + TOWER_THRESHOLD_X) {
+            const threshX = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerThresholdX : (this.ox + TOWER_THRESHOLD_X);
+            if (this.player.x >= threshX) {
                 this.phase = "tower-desk";
                 this.phaseTick = 0;
                 this.emit("storyBeat", { beat: "tower_threshold", x: this.player.x, item: "" });
@@ -4414,13 +4548,19 @@ export class Play {
         }
     }
 
-    /** 追逐与被抓：村口拾荒者、森林的狗。 */
+    /** 追逐与被抓：村口拾荒者、森林的狗，以及无缝大世界（xiaoman_journey）双区领地守护 NPC。 */
     private stepChase(dt: number, input: Input): void {
         if (this.caughtT > 0) {
             this.caughtT -= dt;
             if (this.caughtT <= 0) {
                 this.recoverFromCaught();
             }
+            return;
+        }
+        if (this.room.key === "xiaoman_journey") {
+            this.stepScavChase(dt);
+            this.stepForestRoute();
+            this.stepDog(dt);
             return;
         }
         if (this.room.key === "village" || (this.room.key === "tutorial" && this.childMode)) {
@@ -4436,13 +4576,27 @@ export class Play {
         }
     }
 
+    /** 返回当前房间的空村木桌拱顶（legacy village 为 room.arch；xiaoman_journey 为 room.arches[0]）。 */
+    private villageTableArch(): ArchSpec | undefined {
+        if (this.room.key === "village") {
+            return this.room.arch.h > 0 ? this.room.arch : undefined;
+        }
+        if (this.room.key === "xiaoman_journey") {
+            const extra = this.room.arches;
+            if (extra !== undefined && extra.length > 0 && extra[0].h > 0) {
+                return extra[0];
+            }
+        }
+        return undefined;
+    }
+
     /** 玩家是否正真实藏身在空村木桌之下（需同时位于桌板 x 与 depth 投影内，绕桌前暴露不算躲藏）。 */
     private isUnderVillageTable(p: Actor = this.player): boolean {
-        const arch = this.room.arch;
-        if (this.room.key !== "village" || arch.h <= 0) {
+        const arch = this.villageTableArch();
+        if (arch === undefined) {
             return false;
         }
-        const archDepth = arch.depth ?? this.room.depth;
+        const archDepth = arch.depth ?? depthBoundsForRoomAt(this.room, p.x);
         return p.x > arch.x0 && p.x < arch.x1
             && overlapsDepth(p.depth, archDepth, ACTOR_DEPTH_HALF)
             && p.y + p.h <= arch.y + arch.h;
@@ -4461,7 +4615,7 @@ export class Play {
         height: number,
         nav: NavState,
     ): { x: number; depth: number; vx: number; depthSpeed: number; movedDirX: number; arrived: boolean; blockedHold: boolean } {
-        const world = this.npcNavWorld(false);
+        const world = this.npcNavWorld(false, x);
         const res = stepNpcNav25D(world, {
             x,
             y: 0,
@@ -4493,15 +4647,41 @@ export class Play {
         };
     }
 
-    /** 村口：暴露的小满被看见 24 拍后，拾荒者跨 (x, depth) 平面追逐；钻桌底可隐蔽，绕桌前无遮蔽会触发追捕。 */
+    /** 村口：暴露的小满被看见 24 拍后，拾荒者跨 (x, depth) 平面追逐；钻桌底可隐蔽，离境后在领地边界张望再自然走回初始岗位。 */
     private stepScavChase(dt: number): void {
         const s = this.room.scavenger;
         if (s === undefined) {
             return;
         }
         const p = this.player;
-        // 过了第一院通行线 440 就算进了院子，他不再追——这是「过桌成功」的落点。
-        if (this.passed && p.x > this.ox + 440) {
+        const isWorld = this.room.key === "xiaoman_journey";
+        const villageOx = isWorld ? XIAOMAN_WORLD.villageOffset : this.ox;
+        const tMin = s.territoryMinX;
+        const tMax = s.territoryMaxX;
+        const outsideTerritory = (tMin !== undefined && p.x < tMin - 10)
+            || (tMax !== undefined && p.x > tMax + 10);
+
+        // 离开空村领地（退回城郊残门西侧或蹲钻进入右院墙暗渠涵洞）：拾荒者止步于边界张望 33 拍，再步行回初始巡逻点。
+        if (outsideTerritory) {
+            this.scavSee = 0;
+            if (this.scavChase) {
+                this.scavChase = false;
+                this.scavState = "disengage";
+                this.scavT = 33;
+                this.scavVx = 0;
+                this.scavDepthSpeed = 0;
+                this.scavReturnFlankSide = 0;
+                this.scavDir = p.x >= this.scavX ? 1 : -1;
+                resetNavState(this.scavNav);
+                if (Math.abs(p.x - this.scavX) < 520) {
+                    this.flashSet("拾荒者止步院界 · 转身回岗", 1.1);
+                }
+            }
+            return;
+        }
+
+        // 独立旧村口：过了第一院通行线 440 即安全；无缝大世界由空村领地边界 [2040, 2700] 管辖，未钻入右墙暗渠前拾荒者始终保持警戒。
+        if (!isWorld && this.passed && p.x > villageOx + 440) {
             if (this.scavChase) {
                 this.scavChase = false;
                 this.scavState = "back";
@@ -4509,16 +4689,17 @@ export class Play {
             }
             return;
         }
+
         const dx = p.x - this.scavX;
         const dz = p.depth - this.scavDepth;
         const dist2D = Math.sqrt(dx * dx + dz * dz);
-        const arch = this.room.arch;
-        const archDepth = arch.depth ?? this.room.depth;
+        const arch = this.villageTableArch();
+        const archDepth = arch !== undefined ? (arch.depth ?? depthBoundsForRoomAt(this.room, p.x)) : depthBoundsForRoomAt(this.room, p.x);
         const underTable = this.isUnderVillageTable(p);
         // 蹲在桌左后方或瓶架后方时借障碍物遮挡视线；在桌前空地（depth 超出桌板）无遮蔽。
         const behindTableOrShelf = p.crouch && p.y <= 4 && (
-            (p.x <= this.ox + 150)
-            || (arch.h > 0 && p.x <= arch.x0 + 8 && overlapsDepth(p.depth, archDepth, 10))
+            (p.x >= villageOx && p.x <= villageOx + 150)
+            || (arch !== undefined && p.x <= arch.x0 + 8 && overlapsDepth(p.depth, archDepth, 10))
         );
         // 拾荒者被陶瓶引开转向/走向/驻留观察落点时，背对小满不具备身后视野（贴身碰撞除外）。
         const distracted = this.scavState === "turn" || this.scavState === "walk" || this.scavState === "stall";
@@ -4533,6 +4714,8 @@ export class Play {
                 if (this.scavSee >= 24) {
                     this.scavChase = true;
                     this.scavState = "chase";
+                    this.scavT = 0;
+                    this.scavReturnFlankSide = 0;
                     this.scavTargetX = p.x;
                     this.scavTargetDepth = p.depth;
                     this.flashSet("他看见你了", 1.2);
@@ -4553,15 +4736,22 @@ export class Play {
             if (this.scavT <= 0) {
                 this.scavChase = false;
                 this.scavState = "back";
+                this.scavReturnFlankSide = 0;
                 this.flashSet("他失去了目标", 1.0);
             }
             return;
         }
-        // 追逐：以 96 单位/秒沿 3D 地面 (x, depth) 绕过木桌靠近，接触即被抓；遇不可绕行的全宽矮拱超时放弃。
-        this.scavTargetX = p.x;
+        // 追逐：以 96 单位/秒沿 3D 地面 (x, depth) 绕过木桌靠近，接触即被抓；始终钳在空村领地内，绝不越界出院。
+        let goalX = p.x;
+        if (tMin !== undefined && goalX < tMin) goalX = tMin;
+        if (tMax !== undefined && goalX > tMax) goalX = tMax;
+        this.scavTargetX = goalX;
         this.scavTargetDepth = p.depth;
-        const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, p.x, p.depth, 96, dt, 14, 9, s.h, this.scavNav);
-        this.scavX = moved.x;
+        const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, goalX, p.depth, 96, dt, 14, 9, s.h, this.scavNav);
+        let nx = moved.x;
+        if (tMin !== undefined && nx < tMin) nx = tMin;
+        if (tMax !== undefined && nx > tMax) nx = tMax;
+        this.scavX = nx;
         this.scavDepth = moved.depth;
         this.scavVx = moved.vx;
         this.scavDepthSpeed = moved.depthSpeed;
@@ -4575,12 +4765,16 @@ export class Play {
             this.caught();
             return;
         }
-        if (moved.blockedHold) {
+        const hitBoundary = (tMin !== undefined && p.x < tMin && this.scavX <= tMin + 6)
+            || (tMax !== undefined && p.x > tMax && this.scavX >= tMax - 6);
+        if (moved.blockedHold || hitBoundary) {
             this.scavT = this.scavT > 0 ? this.scavT : 45;
             this.scavT -= 1;
             if (this.scavT <= 0) {
                 this.scavChase = false;
-                this.scavState = "back";
+                this.scavState = isWorld ? "disengage" : "back";
+                this.scavT = isWorld ? 30 : 0;
+                this.scavReturnFlankSide = 0;
                 this.scavVx = 0;
                 this.scavDepthSpeed = 0;
                 resetNavState(this.scavNav);
@@ -4593,25 +4787,27 @@ export class Play {
     private insideBurrow(): boolean {
         const p = this.player;
         const roof = FOREST_BURROW;
-        const x = p.x - this.ox;
+        const forestOx = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.forestOffset : this.ox;
+        const x = p.x - forestOx;
         return p.crouch && p.onGround && p.y + p.h <= roof.y
             && x >= roof.x && x <= roof.x + roof.w
             && p.depth >= roof.depth.min && p.depth <= roof.depth.max;
     }
 
-    /** 判定小满是否正蹲伏在森林高草丛隐蔽区内（与 FOREST_BUSH_ZONES 渲染真源严格对齐）。 */
+    /** 判定小满是否正蹲伏在森林高草丛隐蔽区内（与 FOREST_BUSH_ZONES / XIAOMAN_WORLD_BUSH_ZONES 渲染真源严格对齐）。 */
     isInBrushCover(): boolean {
-        if (this.room.key !== "forest") {
+        if (this.room.key !== "forest" && this.room.key !== "xiaoman_journey") {
             return false;
         }
         const p = this.player;
         if (!p.crouch || p.y > 12) {
             return false;
         }
-        const lx = p.x - this.ox;
+        const zones = this.room.key === "xiaoman_journey" ? XIAOMAN_WORLD_BUSH_ZONES : FOREST_BUSH_ZONES;
+        const lx = this.room.key === "xiaoman_journey" ? p.x : (p.x - this.ox);
         let i = 0;
-        for (i = 0; i < FOREST_BUSH_ZONES.length; i++) {
-            const z = FOREST_BUSH_ZONES[i];
+        for (i = 0; i < zones.length; i++) {
+            const z = zones[i];
             if (lx >= z.x0 && lx <= z.x1 && p.depth >= z.depth.min && p.depth <= z.depth.max) {
                 return true;
             }
@@ -4619,7 +4815,7 @@ export class Play {
         return false;
     }
 
-    /** 森林的狗：先转耳朵，再跨 (x, depth) 追逐；树根窄洞与高草丛蹲伏提供隐蔽庇护，旧渠奔跑提速但警戒更快。 */
+    /** 森林的狗：先转耳朵，再跨 (x, depth) 追逐；离境（过溪上山道或退回暗渠外）后在边界嗅探停步，再小跑回初始林间巡逻点。 */
     private stepDog(dt: number): void {
         const dog = this.room.story === undefined ? undefined : this.room.story.dog;
         if (dog === undefined) {
@@ -4627,7 +4823,13 @@ export class Play {
             return;
         }
         const p = this.player;
-        const ox = this.ox;
+        const isWorld = this.room.key === "xiaoman_journey";
+        const forestOx = isWorld ? XIAOMAN_WORLD.forestOffset : this.ox;
+        const tMin = dog.territoryMinX;
+        const tMax = dog.territoryMaxX;
+        const outsideTerritory = (tMin !== undefined && p.x < tMin - 10)
+            || (tMax !== undefined && p.x > tMax + 10);
+        const homeX = dog.homeX ?? dog.x0;
         const ddx = p.x - this.dogX;
         const ddz = p.depth - this.dogDepth;
         const dist = Math.sqrt(ddx * ddx + ddz * ddz);
@@ -4635,11 +4837,11 @@ export class Play {
         const inBrushCover = this.isInBrushCover();
         this.inBrushCover = inBrushCover;
         const sheltered = inBurrowCover || inBrushCover;
-        const inDitchSprint = !p.crouch && this.forestPath === "ditch" && p.x >= ox + 700 && p.x <= ox + 1140;
+        const inDitchSprint = !p.crouch && this.forestPath === "ditch" && p.x >= forestOx + 700 && p.x <= forestOx + 1140;
         const effectiveRange = inDitchSprint ? dog.range * 1.25 : dog.range;
         const earNeedTicks = inDitchSprint ? 12 : 18;
         if (this.dogState === "patrol") {
-            const world = this.npcNavWorld(false);
+            const world = this.npcNavWorld(false, this.dogX);
             const prevX = this.dogX;
             const prevD = this.dogDepth;
             const stepX = this.dogDir * dog.speed * dt;
@@ -4660,14 +4862,26 @@ export class Play {
             }
             this.dogVx = dt > 0 ? (this.dogX - prevX) / dt : 0;
             this.dogDepthSpeed = dt > 0 ? (this.dogDepth - prevD) / dt : 0;
+            if (outsideTerritory) {
+                return;
+            }
             const moving = Math.abs(p.vx) > 1 || Math.abs(p.depthSpeed) > 1 || !p.onGround;
-            const twigOffsets = [235, 455, 865, 1115];
             let nearTwig = false;
             let ti = 0;
-            for (ti = 0; ti < twigOffsets.length; ti++) {
-                if (Math.abs(p.x - (ox + twigOffsets[ti])) <= 18 && Math.abs(p.depth + 6) <= 24 && p.y <= 8) {
-                    nearTwig = true;
-                    break;
+            if (isWorld) {
+                for (ti = 0; ti < XIAOMAN_WORLD_TWIG_XS.length; ti++) {
+                    if (Math.abs(p.x - XIAOMAN_WORLD_TWIG_XS[ti]) <= 18 && Math.abs(p.depth + 6) <= 24 && p.y <= 8) {
+                        nearTwig = true;
+                        break;
+                    }
+                }
+            } else {
+                const twigOffsets = [235, 455, 865, 1115];
+                for (ti = 0; ti < twigOffsets.length; ti++) {
+                    if (Math.abs(p.x - (forestOx + twigOffsets[ti])) <= 18 && Math.abs(p.depth + 6) <= 24 && p.y <= 8) {
+                        nearTwig = true;
+                        break;
+                    }
                 }
             }
             const twigRange = nearTwig ? Math.max(effectiveRange, 400) : effectiveRange;
@@ -4678,6 +4892,7 @@ export class Play {
                 this.dogTargetDepth = p.depth;
                 this.dogVx = 0;
                 this.dogDepthSpeed = 0;
+                this.dogDir = p.x >= this.dogX ? 1 : -1;
                 resetNavState(this.dogNav);
                 this.flashSet(inDitchSprint ? "旧渠枯枝响 · 狗立刻转耳" : (nearTwig ? "踩断枯枝 · 狗立刻转耳" : "狗转耳朵"), 0.8);
             }
@@ -4686,10 +4901,13 @@ export class Play {
         if (this.dogState === "ear") {
             this.dogVx = 0;
             this.dogDepthSpeed = 0;
-            if (sheltered) {
+            if (sheltered || outsideTerritory) {
                 this.dogState = "sniff";
                 this.dogT = 45;
-                this.flashSet(inBrushCover ? "藏进草丛 · 狗顿住了" : "钻进遮蔽 · 狗顿住了", 0.9);
+                this.dogReturnFlankSide = 0;
+                if (!outsideTerritory) {
+                    this.flashSet(inBrushCover ? "藏进草丛 · 狗顿住了" : "钻进遮蔽 · 狗顿住了", 0.9);
+                }
                 return;
             }
             this.dogT -= 1;
@@ -4703,16 +4921,37 @@ export class Play {
             return;
         }
         if (this.dogState === "chase") {
-            this.dogTargetX = p.x;
+            if (outsideTerritory) {
+                this.dogState = "sniff";
+                this.dogT = 45;
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
+                this.dogReturnFlankSide = 0;
+                this.dogDir = p.x >= this.dogX ? 1 : -1;
+                resetNavState(this.dogNav);
+                if (Math.abs(p.x - this.dogX) < 520) {
+                    this.flashSet("猎犬止步林界 · 嗅地后折返", 1.1);
+                }
+                return;
+            }
+            let goalX = p.x;
+            if (tMin !== undefined && goalX < tMin) goalX = tMin;
+            if (tMax !== undefined && goalX > tMax) goalX = tMax;
+            this.dogTargetX = goalX;
             this.dogTargetDepth = p.depth;
-            const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, p.x, p.depth, dog.speed * 1.4, dt, 16, 9, 38, this.dogNav);
-            this.dogX = moved.x;
+            const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, goalX, p.depth, dog.speed * 1.4, dt, 16, 9, 38, this.dogNav);
+            let nx = moved.x;
+            if (tMin !== undefined && nx < tMin) nx = tMin;
+            if (tMax !== undefined && nx > tMax) nx = tMax;
+            this.dogX = nx;
             this.dogDepth = moved.depth;
             this.dogVx = moved.vx;
             this.dogDepthSpeed = moved.depthSpeed;
             if (moved.movedDirX !== 0) {
                 this.dogDir = moved.movedDirX;
             }
+            const atTerritoryEdge = (tMin !== undefined && p.x < tMin && this.dogX <= tMin + 12)
+                || (tMax !== undefined && p.x > tMax && this.dogX >= tMax - 12);
             if (!sheltered && Math.abs(p.x - this.dogX) < 18 && inReachDepth(p.depth, this.dogDepth) && Math.abs(p.y) < 40) {
                 this.caught();
                 this.dogState = "sniff";
@@ -4720,13 +4959,19 @@ export class Play {
                 this.dogVx = 0;
                 this.dogDepthSpeed = 0;
                 resetNavState(this.dogNav);
-            } else if (dist > effectiveRange * 1.5 || sheltered || (moved.blockedHold && this.dogNav.stuckTicks >= 45)) {
+            } else if (dist > effectiveRange * 1.5 || sheltered || atTerritoryEdge || (moved.blockedHold && this.dogNav.stuckTicks >= 45)) {
                 this.dogState = "sniff";
-                this.dogT = 60;
+                this.dogT = atTerritoryEdge ? 45 : 60;
                 this.dogVx = 0;
                 this.dogDepthSpeed = 0;
+                this.dogReturnFlankSide = 0;
                 resetNavState(this.dogNav);
-                this.flashSet(inBurrowCover ? "树根窄洞遮住身形 · 狗停下了" : (inBrushCover ? "高草丛遮住身形 · 狗停下了" : "狗停下了"), 0.9);
+                this.flashSet(
+                    atTerritoryEdge ? "猎犬止步林界 · 嗅地后折返"
+                        : (inBurrowCover ? "树根窄洞遮住身形 · 狗停下了"
+                            : (inBrushCover ? "高草丛遮住身形 · 狗停下了" : "狗停下了")),
+                    0.9,
+                );
             }
             return;
         }
@@ -4736,12 +4981,23 @@ export class Play {
             this.dogT -= 1;
             if (this.dogT <= 0) {
                 this.dogState = "back";
+                this.dogReturnFlankSide = 0;
                 resetNavState(this.dogNav);
             }
             return;
         }
-        // back：沿平面走回巡逻起点（若受阻超时平稳恢复巡逻）。
-        const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, dog.x0, DOG_DEPTH, dog.speed, dt, 16, 9, 38, this.dogNav);
+        // back：远离原位时轻快小跑返程，临近原位渐缓成漫步，回到初始位置 (homeX, DOG_DEPTH) 后恢复巡逻。
+        const distHome = Math.sqrt((this.dogX - homeX) * (this.dogX - homeX) + (this.dogDepth - DOG_DEPTH) * (this.dogDepth - DOG_DEPTH));
+        let backSpeed = dog.speed;
+        if (dog.homeX !== undefined) {
+            backSpeed = distHome > 220 ? dog.speed * 1.25 : (distHome > 90 ? dog.speed * 1.05 : dog.speed * 0.88);
+        }
+        let waypointX = homeX;
+        let waypointD = DOG_DEPTH;
+        if (this.dogReturnFlankSide !== 0 && Math.abs(this.dogX - homeX) > 36) {
+            waypointD = this.dogReturnFlankSide < 0 ? -48 : 36;
+        }
+        const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, waypointX, waypointD, backSpeed, dt, 16, 9, 38, this.dogNav);
         this.dogX = moved.x;
         this.dogDepth = moved.depth;
         this.dogVx = moved.vx;
@@ -4749,38 +5005,53 @@ export class Play {
         if (moved.movedDirX !== 0) {
             this.dogDir = moved.movedDirX;
         }
-        if (moved.arrived || moved.blockedHold) {
-            if (moved.arrived) {
-                this.dogX = dog.x0;
+        const nearHome = Math.abs(this.dogX - homeX) <= 8 && Math.abs(this.dogDepth - DOG_DEPTH) <= 8;
+        if (nearHome || (!isWorld && (moved.arrived || moved.blockedHold))) {
+            if (nearHome || moved.arrived) {
+                this.dogX = homeX;
                 this.dogDepth = DOG_DEPTH;
             }
+            this.dogReturnFlankSide = 0;
             this.dogState = "patrol";
             resetNavState(this.dogNav);
+        } else if (moved.blockedHold) {
+            if (this.dogReturnFlankSide === 0) {
+                this.dogReturnFlankSide = -1;
+                resetNavState(this.dogNav);
+            } else if (this.dogReturnFlankSide === -1) {
+                this.dogReturnFlankSide = 1;
+                resetNavState(this.dogNav);
+            } else {
+                this.dogReturnFlankSide = 0;
+                this.dogState = "patrol";
+                resetNavState(this.dogNav);
+            }
         }
     }
 
     /** 入林两路：蹲着进树根窄洞，站着跑旧渠；第一次进入记一条路，之后沿林路走到溪湾。 */
     private stepForestRoute(): void {
         const p = this.player;
-        const ox = this.ox;
+        const isWorld = this.room.key === "xiaoman_journey";
+        const ox = isWorld ? XIAOMAN_WORLD.forestOffset : this.ox;
         if (this.forestPath === "") {
             if (this.insideBurrow()) {
                 this.forestPath = "burrow";
                 this.run.story.segments["forest_burrow"] = true;
                 this.flashSet("树根窄洞 · 蹲着钻过去", 1.5);
-                this.emit("storyBeat", { beat: "path_burrow", x: p.x, room: "forest" });
+                this.emit("storyBeat", { beat: "path_burrow", x: p.x, room: this.room.key });
             } else if (!p.crouch && p.x >= ox + 700 && p.x <= ox + 790) {
                 this.forestPath = "ditch";
                 this.run.story.segments["forest_ditch"] = true;
                 this.flashSet("旧渠 · 顺着渠底跑", 1.5);
-                this.emit("storyBeat", { beat: "path_ditch", x: p.x, room: "forest" });
+                this.emit("storyBeat", { beat: "path_ditch", x: p.x, room: this.room.key });
             }
         }
         if (!this.waterSeen && p.x >= ox + 1180 && p.x <= ox + 1260) {
             this.waterSeen = true;
             this.run.story.segments["water_lantern"] = true;
             this.flashSet("溪湾 · 水里那盏灯，和塔上一个方向", 1.8);
-            this.emit("storyBeat", { beat: "water_lantern", x: p.x, room: "forest" });
+            this.emit("storyBeat", { beat: "water_lantern", x: p.x, room: this.room.key });
         }
     }
 
@@ -4789,9 +5060,48 @@ export class Play {
         this.flashSet("被抓 · 回到安全点", 1.6);
     }
 
-    /** 被抓复位：回本房间起点，敌人回位，已拿的瓶子保留。 */
+    /** 被抓复位：回本区域最近安全点，对应区域 NPC 回初始岗位，已拿的瓶子与车轮落窝状态保留。 */
     private recoverFromCaught(): void {
         const p = this.player;
+        this.bottleFly = undefined;
+        this.bottleLandT = 0;
+        this.bottleTargetX = -1;
+        this.bottleTargetY = 0;
+        this.bottleSurfaceY = -1;
+        if (this.room.key === "xiaoman_journey") {
+            const caughtInForest = p.x >= XIAOMAN_WORLD.culvertX1;
+            const respawnX = caughtInForest ? XIAOMAN_WORLD.cpForest : 2060;
+            this.placeActorSafely(p, respawnX, 0, 0);
+            if (!caughtInForest && this.room.scavenger !== undefined) {
+                this.scavX = this.room.scavenger.homeX ?? this.room.scavenger.x0;
+                this.scavDepth = SCAVENGER_DEPTH;
+                this.scavTargetDepth = SCAVENGER_DEPTH;
+                this.scavVx = 0;
+                this.scavDepthSpeed = 0;
+                this.scavState = "patrol";
+                this.scavSee = 0;
+                this.scavChase = false;
+                this.scavT = 0;
+                this.scavReturnFlankSide = 0;
+                resetNavState(this.scavNav);
+            }
+            if (caughtInForest && this.room.story?.dog !== undefined) {
+                this.dogX = this.room.story.dog.homeX ?? this.room.story.dog.x0;
+                this.dogDepth = DOG_DEPTH;
+                this.dogTargetDepth = DOG_DEPTH;
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
+                this.dogState = "patrol";
+                this.dogT = 0;
+                this.dogReturnFlankSide = 0;
+                this.inBrushCover = false;
+                resetNavState(this.dogNav);
+            }
+            this.cam.x = p.x;
+            this.cam.y = p.y + CAM_LOOK_UP;
+            this.flashSet(caughtInForest ? "回到密林入口安全点" : "回到空村入口安全点", 1.2);
+            return;
+        }
         // 非演练关落于 x=150 避开空村瓶架（96..128 + 14=142），防止复位即嵌入架边。
         p.x = this.ox + (this.room.key === "tutorial" ? 1310 : 150);
         p.y = 0;
@@ -4800,11 +5110,6 @@ export class Play {
         p.vy = 0;
         p.vx = 0;
         p.onGround = true;
-        this.bottleFly = undefined;
-        this.bottleLandT = 0;
-        this.bottleTargetX = -1;
-        this.bottleTargetY = 0;
-        this.bottleSurfaceY = -1;
         if ((this.room.key === "village" || this.room.key === "tutorial") && this.room.scavenger !== undefined) {
             this.scavX = this.room.scavenger.x0;
             this.scavDepth = SCAVENGER_DEPTH;
@@ -6577,7 +6882,7 @@ export class Play {
         // 安抚从进入到第 59 拍占用动作：期间 E/D 不抓车、不推车、不转通用敲击。
         const calming = this.escort.state === "calming";
         this.focusCart = false;
-        if (this.room.key === "outside") {
+        if (this.room.key === "outside" || this.room.key === "xiaoman_journey") {
             this.focusCart = !calmUsed && !calming && this.cartHandleInReach(p);
         }
         // 安抚优先消费当拍 E：同一只 E 不再抓车把。
@@ -6590,7 +6895,7 @@ export class Play {
             this.flashSet("安抚 · 敲两下", 0.8);
         } else if (!calming && input.interact.pressed && !this.gripping
             && !(this.room.key === "tutorial" && this.childMode)
-            && this.room.key !== "village" && this.room.key !== "tower" && this.room.key !== "prologue" && this.room.key !== "gate" && this.room.key !== "museum") {
+            && this.room.key !== "xiaoman_journey" && this.room.key !== "village" && this.room.key !== "tower" && this.room.key !== "prologue" && this.room.key !== "gate" && this.room.key !== "museum") {
             if (this.knockT > 0) {
                 this.knocks += 1;
             } else {
@@ -6676,11 +6981,12 @@ export class Play {
 
     /** 村口：拾瓶、蓄力、投掷、拾荒者与通行线。 */
     private stepVillage(dt: number, input: Input): void {
-        if (this.room.key !== "village" && !(this.room.key === "tutorial" && this.childMode)) {
+        if (this.room.key !== "village" && this.room.key !== "xiaoman_journey" && !(this.room.key === "tutorial" && this.childMode)) {
             return;
         }
         const p = this.player;
         const scav = this.room.scavenger;
+        const isWorld = this.room.key === "xiaoman_journey";
 
         // 点 E 拾瓶
         if (input.interact.pressed && this.canPickUpBottle()) {
@@ -6764,7 +7070,11 @@ export class Play {
         const line = this.room.passLine;
         if (line !== undefined && !this.passed && p.x >= line) {
             this.passed = true;
-            this.flashSet("过了第一院 · 通行线 440", 1.4);
+            if (isWorld && this.run.story !== undefined) {
+                this.run.story.segments["village_passed"] = true;
+                this.sessionDirty = true;
+            }
+            this.flashSet(isWorld ? "过了院中木桌 · 右墙砖拱暗渠在前方" : "过了第一院 · 通行线 440", 1.4);
         }
         // 桌下听脚步：蹲在桌板投影下时，拾荒者的脚步会随距离变近或变远。
         const underTable = p.crouch && this.isUnderVillageTable(p);
@@ -6778,12 +7088,28 @@ export class Play {
                 const walkingAway = this.scavState === "walk" && Math.abs(this.scavTargetX - p.x) >= 120;
                 const heard = this.scavState === "chase" || (near && !walkingAway);
                 this.flashSet(heard ? "桌下 · 脚步近了，别出声" : "桌下 · 脚步远了，趁现在钻", 1.2);
-                this.emit("storyBeat", { beat: heard ? "footstep_near" : "footstep_far", x: p.x, room: "village" });
+                this.emit("storyBeat", { beat: heard ? "footstep_near" : "footstep_far", x: p.x, room: this.room.key });
             }
         } else {
             this.footHintT = 0;
         }
-        // 暗渠口：过了第一院、走到 560 就先给蹲下的提示，再钻出到林边。
+        if (isWorld) {
+            // 无缝大世界：右院墙底 1.80m 砖拱排水暗渠涵洞（2720..2900，净高 44），物理蹲爬直通北塔密林，零瞬移。
+            if (!this.ditchHinted && p.x >= XIAOMAN_WORLD.villageOffset + 560 && p.x <= XIAOMAN_WORLD.culvertX1) {
+                this.ditchHinted = true;
+                this.flashSet("右墙砖拱暗渠 · 蹲下贴右钻过", 1.5);
+                this.emit("storyBeat", { beat: "ditch", x: p.x, room: "xiaoman_journey" });
+            }
+            if (!this.passed && p.x >= XIAOMAN_WORLD.culvertX1) {
+                this.passed = true;
+                if (this.run.story !== undefined) {
+                    this.run.story.segments["village_passed"] = true;
+                }
+                this.sessionDirty = true;
+            }
+            return;
+        }
+        // 独立旧村口暗渠口：过了第一院、走到 560 就先给蹲下的提示，再钻出到林边。
         if (this.passed && !this.ditchHinted && p.x >= this.ox + 560) {
             this.ditchHinted = true;
             this.flashSet("暗渠口 · 面向后墙，蹲下向里走", 1.4);
@@ -6798,17 +7124,19 @@ export class Play {
         }
     }
 
-    /** 准星点的世界坐标换算成「实际落点」：横向钳位在房间内（防投出屏外负坐标），纵向取该处地面。 */
+    /** 准星点的世界坐标换算成「实际落点」：横向钳位在房间或空村院坪内，纵向取该处地面。 */
     private bottleEnd(): BottlePoint {
+        const bMin = this.room.bottleBounds !== undefined ? this.room.bottleBounds.minX : (this.room.minX + 12);
+        const bMax = this.room.bottleBounds !== undefined ? this.room.bottleBounds.maxX : (this.room.maxX - 12);
         if (this.bottleMapper !== undefined) {
             const hit = this.bottleMapper(this.aimX, this.aimY);
-            hit.x = Math.max(this.room.minX + 12, Math.min(this.room.maxX - 12, hit.x));
+            hit.x = Math.max(bMin, Math.min(bMax, hit.x));
             return hit;
         }
         const aim = this.worldMapper !== undefined
             ? this.worldMapper(this.aimX, this.aimY)
             : screenToWorld(this.aimX, this.aimY, this.cam, this.view);
-        const clampedX = Math.max(this.room.minX + 12, Math.min(this.room.maxX - 12, aim.x));
+        const clampedX = Math.max(bMin, Math.min(bMax, aim.x));
         const g = this.groundAt(clampedX, aim.y + 240, 3);
         return { x: clampedX, y: g, depth: 0 };
     }
@@ -6905,13 +7233,21 @@ export class Play {
         this.scavT = s.hearTicks;
         resetNavState(this.scavNav);
         this.scavTargetX = surface === "iron" && this.room.basinX !== undefined ? this.room.basinX : x;
+        if (s.territoryMinX !== undefined && this.scavTargetX < s.territoryMinX) {
+            this.scavTargetX = s.territoryMinX;
+        }
+        if (s.territoryMaxX !== undefined && this.scavTargetX > s.territoryMaxX) {
+            this.scavTargetX = s.territoryMaxX;
+        }
         if (Math.abs(this.scavTargetX - this.scavX) > 2) {
             this.scavDir = this.scavTargetX >= this.scavX ? 1 : -1;
         }
-        // 避免把声源目标纵深定进后墙暗渠内（depth >= 30），铁盆取盆沿近侧，砖地钳在可走院坪内。
-        const road = this.room.depth;
+        // 避免把声源目标纵深定进后墙暗渠内（独立旧村口 depth >= 30）；无缝大世界暗渠在右墙，钳在空村可走院坪内即可。
+        const road = depthBoundsForRoomAt(this.room, this.scavTargetX);
         const minD = road !== undefined ? road.min + 12 : -40;
-        const maxD = Math.min(road !== undefined ? road.max - 12 : 40, CULVERT.front - 12);
+        const maxD = this.room.key === "xiaoman_journey"
+            ? (road !== undefined ? road.max - 14 : 60)
+            : Math.min(road !== undefined ? road.max - 12 : 40, CULVERT.front - 12);
         this.scavTargetDepth = surface === "iron"
             ? Math.max(minD, Math.min(maxD, 14))
             : Math.max(minD, Math.min(maxD, landDepth));
@@ -6919,14 +7255,24 @@ export class Play {
         this.flashSet(surface === "iron" ? "铁盆余振两响 · 他停下来细听" : "砖地一响 · 他转头", 1.1);
     }
 
-    /** 拾荒者：巡逻 → 转头 18 拍 → 沿 3D 地面赶到落点 → 停 120 拍（铁盆 210 拍） → 走回巡逻段。 */
+    /** 拾荒者：巡逻 → 转头 18 拍 → 沿 3D 地面赶到落点 → 停 120 拍（铁盆 210 拍） → 走回初始岗位；追逐脱战先张望再快步回岗。 */
     private stepScav(dt: number, s: ScavSpec): void {
-        // 追逐由 stepScavChase 单独推进；这里只管巡查与「听见后过去看看」。
+        // 追逐由 stepScavChase 单独推进；这里只管巡查、脱战张望、听声查看与自然走回初始位。
         if (this.scavState === "chase") {
             return;
         }
+        const isWorld = this.room.key === "xiaoman_journey";
         this.scavVx = 0;
         this.scavDepthSpeed = 0;
+        if (this.scavState === "disengage") {
+            this.scavT -= 1;
+            if (this.scavT <= 0) {
+                this.scavState = "back";
+                this.scavReturnFlankSide = 0;
+                resetNavState(this.scavNav);
+            }
+            return;
+        }
         if (this.scavState === "turn") {
             this.scavT -= 1;
             if (this.scavT <= 0) {
@@ -6937,7 +7283,10 @@ export class Play {
         }
         if (this.scavState === "walk") {
             const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, this.scavTargetX, this.scavTargetDepth, s.approachSpeed, dt, 14, 9, s.h, this.scavNav);
-            this.scavX = moved.x;
+            let nx = moved.x;
+            if (s.territoryMinX !== undefined && nx < s.territoryMinX) nx = s.territoryMinX;
+            if (s.territoryMaxX !== undefined && nx > s.territoryMaxX) nx = s.territoryMaxX;
+            this.scavX = nx;
             this.scavDepth = moved.depth;
             this.scavVx = moved.vx;
             this.scavDepthSpeed = moved.depthSpeed;
@@ -6959,31 +7308,68 @@ export class Play {
             this.scavT -= 1;
             if (this.scavT <= 0) {
                 this.scavState = "back";
+                this.scavReturnFlankSide = 0;
                 resetNavState(this.scavNav);
             }
             return;
         }
         if (this.scavState === "back") {
-            const homeX = Math.max(s.x0, Math.min(s.x1, this.scavX));
-            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, homeX, SCAVENGER_DEPTH, s.approachSpeed, dt, 14, 9, s.h, this.scavNav);
-            this.scavX = moved.x;
+            const homeX = s.homeX !== undefined ? s.homeX : Math.max(s.x0, Math.min(s.x1, this.scavX));
+            const distHome = Math.sqrt((this.scavX - homeX) * (this.scavX - homeX) + (this.scavDepth - SCAVENGER_DEPTH) * (this.scavDepth - SCAVENGER_DEPTH));
+            const backSpeed = s.homeX !== undefined
+                ? (distHome > 180 ? 78 : (distHome > 100 ? 68 : s.approachSpeed))
+                : s.approachSpeed;
+            let waypointX = homeX;
+            let waypointD = SCAVENGER_DEPTH;
+            const table = this.villageTableArch();
+            if (isWorld && table !== undefined) {
+                const needCrossTable = (this.scavX < table.x0 + 10 && homeX > table.x1 - 10)
+                    || (this.scavX > table.x1 - 10 && homeX < table.x0 + 10);
+                if (needCrossTable) {
+                    if (this.scavReturnFlankSide === 0) {
+                        this.scavReturnFlankSide = this.scavDepth > 36 ? 1 : -1;
+                    }
+                    waypointD = this.scavReturnFlankSide < 0 ? -62 : 64;
+                }
+            }
+            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, waypointX, waypointD, backSpeed, dt, 14, 9, s.h, this.scavNav);
+            let nx = moved.x;
+            if (s.territoryMinX !== undefined && nx < s.territoryMinX) nx = s.territoryMinX;
+            if (s.territoryMaxX !== undefined && nx > s.territoryMaxX) nx = s.territoryMaxX;
+            this.scavX = nx;
             this.scavDepth = moved.depth;
             this.scavVx = moved.vx;
             this.scavDepthSpeed = moved.depthSpeed;
             if (moved.movedDirX !== 0) {
                 this.scavDir = moved.movedDirX;
             }
-            if (moved.arrived || moved.blockedHold) {
-                if (moved.arrived) {
+            const nearHome = Math.abs(this.scavX - homeX) <= 8 && Math.abs(this.scavDepth - SCAVENGER_DEPTH) <= 8;
+            if (nearHome || (!isWorld && (moved.arrived || moved.blockedHold))) {
+                if (nearHome || moved.arrived) {
+                    this.scavX = homeX;
                     this.scavDepth = SCAVENGER_DEPTH;
                 }
+                this.scavReturnFlankSide = 0;
                 this.scavState = "patrol";
                 resetNavState(this.scavNav);
                 return;
             }
+            if (moved.blockedHold) {
+                if (this.scavReturnFlankSide === 0) {
+                    this.scavReturnFlankSide = -1;
+                    resetNavState(this.scavNav);
+                } else if (this.scavReturnFlankSide === -1) {
+                    this.scavReturnFlankSide = 1;
+                    resetNavState(this.scavNav);
+                } else {
+                    this.scavReturnFlankSide = 0;
+                    this.scavState = "patrol";
+                    resetNavState(this.scavNav);
+                }
+            }
             return;
         }
-        const world = this.npcNavWorld(false);
+        const world = this.npcNavWorld(false, this.scavX);
         const prevX = this.scavX;
         const prevD = this.scavDepth;
         const resX = moveNpcX(world, this.scavX, 0, this.scavDepth, 28, s.h, 9, this.scavDir * s.patrolSpeed * dt);
@@ -7071,7 +7457,7 @@ export class Play {
             this.gripping = false;
             this.emit("cartDocked", { axle: this.cartAxle, playerX: p.x, room: this.room.key });
             this.flashSet("车轮落窝", 1.2);
-            if (this.room.key === "outside") {
+            if (this.room.key === "outside" || this.room.key === "xiaoman_journey") {
                 this.finishOutsideCart();
             }
         } else if (Math.abs(this.cartAxle - c.startX) < 0.01) {
@@ -7104,6 +7490,28 @@ export class Play {
                 this.carryCartDocked = this.cartDocked;
                 this.requestRoom("gate", "检查站出口");
                 this.flashSet("出检查站 · 城门", 1.2);
+            }
+            return;
+        }
+        if (this.room.key === "xiaoman_journey") {
+            const px = this.player.x;
+            if (this.cartDocked && this.checkpoint < XIAOMAN_WORLD.cpOutsideArch && px >= XIAOMAN_WORLD.cpOutsideArch && this.player.y <= 56) {
+                this.checkpoint = XIAOMAN_WORLD.cpOutsideArch;
+                this.checkpointCartAxle = this.cartAxle;
+                this.sessionDirty = true;
+                this.flashSet("检查点 · 车已落窝", 1.0);
+            } else if (this.checkpoint < XIAOMAN_WORLD.cpVillage && px >= XIAOMAN_WORLD.cpVillage) {
+                this.checkpoint = XIAOMAN_WORLD.cpVillage;
+                this.sessionDirty = true;
+            } else if (this.checkpoint < XIAOMAN_WORLD.cpForest && px >= XIAOMAN_WORLD.culvertX1 + 20) {
+                this.checkpoint = XIAOMAN_WORLD.cpForest;
+                this.sessionDirty = true;
+            } else if (this.checkpoint < XIAOMAN_WORLD.cpCreekBank && px >= XIAOMAN_WORLD.cpCreekBank) {
+                this.checkpoint = XIAOMAN_WORLD.cpCreekBank;
+                this.sessionDirty = true;
+            } else if (this.checkpoint < XIAOMAN_WORLD.cpTowerPorch && px >= XIAOMAN_WORLD.cpTowerPorch) {
+                this.checkpoint = XIAOMAN_WORLD.cpTowerPorch;
+                this.sessionDirty = true;
             }
             return;
         }
@@ -7435,7 +7843,7 @@ export class Play {
     }
 
     private limitDepth(a: Actor, target: number): number {
-        const road = this.room.depth;
+        const road = depthBoundsForRoomAt(this.room, a.x);
         if (road === undefined || target === a.depth) {
             return a.depth;
         }
@@ -7462,7 +7870,7 @@ export class Play {
 
     /** 城外低拱中仍被车底挡栓占据的世界矩形。车轮落窝后挡栓收起。 */
     cartLatchBounds(): Rect.Type | undefined {
-        if (this.room.key !== "outside" || this.cartDocked) return undefined;
+        if ((this.room.key !== "outside" && this.room.key !== "xiaoman_journey") || this.cartDocked) return undefined;
         const arch = this.room.arch;
         const halfWidth = this.room.cart.bodyW / 2;
         const left = Math.max(arch.x0, this.room.cart.startX - halfWidth);
@@ -7523,6 +7931,13 @@ export class Play {
             }
         }
         a.x = nx;
+        if (this.room.depthZones !== undefined) {
+            const road = depthBoundsForRoomAt(this.room, a.x);
+            if (road !== undefined) {
+                if (a.depth < road.min) a.depth = road.min;
+                if (a.depth > road.max) a.depth = road.max;
+            }
+        }
     }
 
     /** 垂直位移：重力、落地、撞头（玩家启用 B 档变高短跳 / 顶点微滞空 / 利落下落加速）。 */
@@ -7699,6 +8114,36 @@ export class Play {
             }
             return parts.join(" · ");
         }
+        if (this.room.key === "xiaoman_journey") {
+            parts.push(p.crouch ? "蹲" : "站");
+            if (p.x >= XIAOMAN_WORLD.towerApproachX || this.phase.indexOf("tower-") === 0) {
+                if (this.phase === "tower-wait") {
+                    parts.push("门前 " + Math.round(Math.abs(p.x - this.doorXOf())));
+                } else if (this.phase === "tower-knock") {
+                    parts.push("敲 " + this.phaseTick + " 拍");
+                } else if (this.phase === "tower-enter") {
+                    parts.push("跨门槛 " + Math.round(p.x - XIAOMAN_WORLD.towerThresholdX));
+                } else if (this.phase === "tower-desk") {
+                    parts.push("交物 " + this.deskHold + "/" + TOWER_HANDOVER_TICKS);
+                } else if (this.phase === "tower-given") {
+                    parts.push("递交 " + this.phaseTick);
+                } else {
+                    parts.push("片尾");
+                }
+            } else if (p.x >= XIAOMAN_WORLD.culvertX1) {
+                parts.push("狗 " + this.dogLabel() + " @" + Math.round(this.dogX));
+                parts.push("距 " + Math.round(Math.abs(p.x - this.dogX)));
+            } else if (p.x >= XIAOMAN_WORLD.outsideEndX) {
+                parts.push(this.hasBottle ? "有瓶" : (this.bottleFly !== undefined ? "瓶在飞" : "空手"));
+                parts.push("拾荒者 " + this.scavLabel() + " @" + Math.round(this.scavX));
+                if (this.passed) parts.push("已过桌");
+            } else {
+                parts.push("高 " + Math.round(p.h));
+                parts.push("车轴 " + Math.round(this.cartAxle));
+            }
+            if (this.paused) parts.push("已暂停");
+            return parts.join(" · ");
+        }
         if (this.room.key === "forest") {
             parts.push(p.crouch ? "蹲" : "站");
             parts.push("狗 " + this.dogLabel() + " @" + Math.round(this.dogX));
@@ -7854,6 +8299,9 @@ export class Play {
         if (this.scavState === "chase") {
             return "追";
         }
+        if (this.scavState === "disengage") {
+            return "张望";
+        }
         if (this.scavState === "turn") {
             return "转头";
         }
@@ -7955,6 +8403,32 @@ export class Play {
                 }
                 return "她自己走 · 向右走出城门";
             }
+        }
+        if (this.room.key === "xiaoman_journey") {
+            const px = this.player.x;
+            if (px >= XIAOMAN_WORLD.towerApproachX || this.phase.indexOf("tower-") === 0) {
+                if (this.phase === "tower-wait") return "走到北塔门前点一次 E 敲两下";
+                if (this.phase === "tower-knock") return "敲两下 · 等守卒开门";
+                if (this.phase === "tower-enter") return "跨过门槛走进值夜室";
+                if (this.phase === "tower-desk") return "走到值夜桌前长按 E 交出红布袋、铜腰牌与纸条";
+                if (this.phase === "tower-given") return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行";
+                return "片尾 · 点 E 再玩一次，回到序章";
+            }
+            if (px >= XIAOMAN_WORLD.culvertX1) {
+                if (this.dogState === "chase") return "狗在追 · 蹲进树根窄洞或高草丛，或过溪上山道甩开";
+                if (this.dogState === "ear") return "狗转耳朵了 · 停下或蹲下别出声";
+                if (px >= XIAOMAN_WORLD.forestCreekX0) return "沿青石山道一直往右走，北塔亮着暖灯";
+                return "草后等、Shift 慢走、Ctrl 蹲 · 穿过夜林到溪湾";
+            }
+            if (px >= XIAOMAN_WORLD.outsideEndX) {
+                if (this.bottleFly !== undefined) return "等瓶子落地 · 触地才发声";
+                if (this.hasBottle) return "按住 F 瞄，准星圈就是落点，松手投往右侧铁盆或砖地";
+                if (this.passed) return "右院墙底砖拱暗渠 · 蹲下贴右钻进北塔密林";
+                return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过木桌";
+            }
+            if (this.focusCart) return "按住 E 抓住车把 · A / D 推拉 · 松手就停";
+            if (!this.cartDocked) return "上石阶拉动红布车入窝，再下阶蹲过低拱";
+            return "车已入窝 · 蹲过低拱，翻过墙根双阶进荒村";
         }
         if (this.room.key === "forest") {
             if (this.dogState === "chase") {

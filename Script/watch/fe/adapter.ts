@@ -6,6 +6,7 @@
  */
 
 import { Play, PlayEvent, Trace } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { CALM_REACH } from "Script/watch/escort";
 import { DEPTH_Y_SCALE, inReachDepth } from "Script/watch/depth";
 
@@ -680,19 +681,19 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     const cart = room.cart;
-    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "c2-granary" || room.key === "city_night" || (room.key === "tutorial" && !p.childMode)) && !p.cartDocked && cart.bodyW > 0) {
+    if ((room.key === "checkpoint" || room.key === "outside" || room.key === "xiaoman_journey" || room.key === "c2-granary" || room.key === "city_night" || (room.key === "tutorial" && !p.childMode)) && !p.cartDocked && cart.bodyW > 0) {
         const handleX = p.cartAxle + cart.handleOffset;
         if (p.gripping || p.cartHandleInReach()) {
             return {
                 x: handleX,
                 y: cart.baseY + (cart.depth ?? 0) * DEPTH_Y_SCALE + cart.wheelR + cart.bodyH + 46,
                 keyTag: (room.key === "c2-granary" || room.key === "city_night") ? "E 握柄 + D" : "按住 E + D",
-                label: room.key === "outside" ? "向前拉车" : "向前推车",
+                label: (room.key === "outside" || room.key === "xiaoman_journey") ? "向前拉车" : "向前推车",
                 urgent: false,
             };
         }
     }
-    if (room.key === "outside" && p.cartDocked && p.checkpoint < room.arch.x1 && player.y > room.arch.y + 22) {
+    if ((room.key === "outside" || room.key === "xiaoman_journey") && p.cartDocked && p.checkpoint < room.arch.x1 && player.y > room.arch.y + 22 && player.x < room.arch.x1 + 240) {
         const stairs = room.stairs[0];
         if (stairs !== undefined) {
             return { x: stairs.x0, y: stairs.y0 + 30, keyTag: "←", label: "从石阶下到地面", urgent: false };
@@ -706,7 +707,9 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         return { x: (mechanism.x0 + mechanism.x1) / 2, y: mechanism.y1 + 24, keyTag: "E", label, urgent: true };
     }
 
-    const isBottleRoom = room.key === "village" || (room.key === "tutorial" && p.childMode);
+    const isBottleRoom = room.key === "village"
+        || (room.key === "xiaoman_journey" && player.x >= XIAOMAN_WORLD.outsideEndX && player.x <= XIAOMAN_WORLD.culvertX1 + 20)
+        || (room.key === "tutorial" && p.childMode);
     if (isBottleRoom && p.scavChase) {
         return player.crouch ? undefined : {
             x: player.x, y: player.y + player.h + 22, keyTag: "按住 Ctrl", label: "蹲下躲避", urgent: true,
@@ -727,10 +730,29 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
         }
     }
 
+    // 无缝大世界：城外低拱、空村木桌、右墙砖拱暗渠三处低顶蹲行提示
+    if (room.key === "xiaoman_journey" && !player.crouch) {
+        const arch = room.arch;
+        const archDepthOk = arch.depth === undefined || (player.depth >= arch.depth.min - 12 && player.depth <= arch.depth.max + 12);
+        if (p.cartDocked && arch.h > 0 && player.y <= arch.y + 28 && player.x >= arch.x0 - 56 && player.x < arch.x1 && archDepthOk) {
+            return { x: (arch.x0 + arch.x1) * 0.5, y: arch.y + arch.h + 44, keyTag: "按住 Ctrl", label: "蹲着穿过拱洞", urgent: false };
+        }
+        const table = room.arches !== undefined && room.arches.length > 0 ? room.arches[0] : undefined;
+        if (table !== undefined && table.h > 0 && player.y <= table.y + 28 && player.x >= table.x0 - 56 && player.x < table.x1) {
+            const tDepthOk = table.depth === undefined || (player.depth >= table.depth.min - 12 && player.depth <= table.depth.max + 12);
+            if (tDepthOk) {
+                return { x: (table.x0 + table.x1) * 0.5, y: table.y + table.h + 44, keyTag: "按住 Ctrl", label: "蹲着钻过桌下", urgent: false };
+            }
+        }
+        if (player.x >= XIAOMAN_WORLD.culvertX0 - 70 && player.x <= XIAOMAN_WORLD.culvertX1 - 20 && player.y <= 24) {
+            return { x: XIAOMAN_WORLD.culvertX0 + 30, y: 74, keyTag: "按住 Ctrl + D", label: "蹲着钻过右墙暗渠", urgent: false };
+        }
+    }
+
     const arch = room.arch;
     const archDepthOk = arch.depth === undefined
         || (player.depth >= arch.depth.min - 12 && player.depth <= arch.depth.max + 12);
-    if ((isBottleRoom || (room.key === "outside" && p.cartDocked)) &&
+    if (room.key !== "xiaoman_journey" && (isBottleRoom || (room.key === "outside" && p.cartDocked)) &&
         arch.h > 0 && !player.crouch && player.y <= arch.y + 28 &&
         player.x >= arch.x0 - 56 && player.x < arch.x1 && archDepthOk) {
         return {
@@ -767,24 +789,25 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
     }
 
     const tower = room.story?.tower;
+    const towerOx = room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerOffset : p.ox;
     if (p.phase === "tower-wait" && tower !== undefined) {
         const near = p.isNearTowerDoor();
         return { x: tower.doorX, y: 127, keyTag: near ? "E" : "→", label: near ? "敲木门" : "走到木门前", urgent: false };
     }
     if (p.phase === "tower-enter") {
-        return { x: p.ox + 605, y: 64, keyTag: "→", label: "跨过门槛 · 走到值夜桌前", urgent: false };
+        return { x: towerOx + 605, y: 64, keyTag: "→", label: "跨过门槛 · 走到值夜桌前", urgent: false };
     }
     if (p.phase === "tower-desk") {
         if (!p.isNearTowerDesk()) {
-            return { x: p.ox + 605, y: 64, keyTag: "→", label: "走近值夜桌交物", urgent: false };
+            return { x: towerOx + 605, y: 64, keyTag: "→", label: "走近值夜桌交物", urgent: false };
         }
         return {
-            x: p.ox + 605, y: 64, keyTag: "按住 E", label: "交出红布袋、铜腰牌与纸条",
+            x: towerOx + 605, y: 64, keyTag: "按住 E", label: "交出红布袋、铜腰牌与纸条",
             progress: p.deskHold / 36, urgent: true,
         };
     }
     if (p.phase === "tower-given") {
-        return { x: p.ox + 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };
+        return { x: towerOx + 605, y: 64, keyTag: "", label: "看登记簿 · 西窗的灯", urgent: false };
     }
 
     if (room.key !== "prologue" && !p.isPrologueLike() && !p.childMode && p.coverNear && !p.coverHug && !p.gripping &&

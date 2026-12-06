@@ -173,6 +173,19 @@ export class CameraDirector {
         } else if (p.room.key === "museum") {
             // 馆内单人、长走廊：略收近，柜前与末厅都看得清。
             desiredZoom = p.phase === "museum-cabinet" ? 1.14 : 1.06;
+        } else if (p.room.key === "xiaoman_journey") {
+            const px = p.player.x;
+            if (p.phase.indexOf("tower-") === 0 && p.phase !== "tower-wait") {
+                desiredZoom = 1.22;
+            } else if (px < 980) {
+                desiredZoom = 0.94;
+            } else if (px < 1850) {
+                desiredZoom = 1.02;
+            } else if (px >= 4240 && px <= 4430) {
+                desiredZoom = px < 4360 ? 1.12 : 0.98;
+            } else {
+                desiredZoom = 1.00;
+            }
         } else if (p.room.key === "outside") {
             // 上层拉车或钻拱附近保持能同时看见上层板车与下层拱洞
             desiredZoom = p.player.x < 560 ? 0.94 : 1.02;
@@ -199,6 +212,8 @@ export class CameraDirector {
         if (p.room.key === "outside" && p.player.x < 520) {
             // 城外剖面重点居中，让上层板车与下层拱同时构图完整
             lookAhead = p.player.x < 280 ? 96 : 18;
+        } else if (p.room.key === "xiaoman_journey" && p.player.x >= 420 && p.player.x < 940) {
+            lookAhead = p.player.x < 700 ? 72 : 18;
         }
         if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-hold") {
             lookAhead = 120;
@@ -235,7 +250,7 @@ export class CameraDirector {
     }
 
     private targetCamY(p: Play): number {
-        if (p.room.key === "outside" && p.player.y >= 60) {
+        if ((p.room.key === "outside" || p.room.key === "xiaoman_journey") && p.player.y >= 60) {
             return 102;
         }
         return 82 + Math.max(0, p.player.y - 36) * 0.35;

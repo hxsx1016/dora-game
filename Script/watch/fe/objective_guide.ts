@@ -8,7 +8,7 @@
  */
 
 import { INTERACT_DEPTH_REACH, inReachDepth, LANE_DEPTH } from "Script/watch/depth";
-import { CULVERT, FOREST_BURROW, FOREST_BUSH_ZONES } from "Script/watch/rooms";
+import { CULVERT, FOREST_BURROW, FOREST_BUSH_ZONES, XIAOMAN_WORLD, XIAOMAN_WORLD_BUSH_ZONES } from "Script/watch/rooms";
 import type { Play } from "Script/watch/play";
 
 export type WaypointCategory = "move" | "interact" | "defend" | "combat" | "throw" | "companion";
@@ -322,7 +322,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
     if ((key === "gate" || key === "city_night") && (p.phase === "gate-count" || p.phase === "gate-farewell" || p.phase === "gate-hand")) {
         return emptyGuide(p);
     }
-    if (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end")) {
+    if ((key === "tower" || key === "xiaoman_journey") && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end")) {
         return emptyGuide(p);
     }
     if (key === "museum" && p.phase === "museum-knock") {
@@ -334,7 +334,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         if (key === "c2-granary" || (key === "city_night" && p.phase === "city-explore" && p.player.x >= 3880 && p.player.x < 5340)) {
             return { actorRole: role, cue: "", headline: resolveGranaryHeadline(p, false), urgent: false, waypoints: [] };
         }
-        if (p.childMode && key === "outside" && p.checkpoint < p.room.arch.x1) {
+        if (p.childMode && (key === "outside" || key === "xiaoman_journey") && p.checkpoint < p.room.arch.x1 && p.player.x < XIAOMAN_WORLD.outsideEndX) {
             const inArch = p.cartDocked && p.player.y <= p.room.arch.y + 22 && p.player.x >= p.room.arch.x0 + 8;
             if (!inArch) {
                 const headline = !p.cartDocked
@@ -343,7 +343,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 return { actorRole: role, cue: "", headline, urgent: false, waypoints: [] };
             }
         }
-        if (key === "tower") {
+        if (key === "tower" || (key === "xiaoman_journey" && p.phase.indexOf("tower-") === 0)) {
             if (p.phase === "tower-wait") return { actorRole: role, cue: "", headline: "木门里透出灯光，照旧轻敲两下。", urgent: false, waypoints: [] };
             if (p.phase === "tower-enter") return { actorRole: role, cue: "", headline: "跨过门槛，走向值夜桌。", urgent: false, waypoints: [] };
             if (p.phase === "tower-desk") {
@@ -2506,6 +2506,244 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             urgent: false,
             stepProgress: { current: hasSegCEnemy ? 4 : 5, total: 5 },
             waypoints: [exitWp],
+        };
+    }
+
+    // ── 18. 第二幕小满线无缝合体 3D 大世界（xiaoman_journey）：城门风台 → 城外栈台低拱 → 空村暗渠 → 密林溪湾 → 北塔值夜室 ──
+    if (key === "xiaoman_journey") {
+        const px = p.player.x;
+        // 1) 北塔门廊与值夜室段（x >= 5100 或已进入 tower-* 阶段）
+        if (px >= XIAOMAN_WORLD.towerApproachX || p.phase.indexOf("tower-") === 0) {
+            const doorX = XIAOMAN_WORLD.towerDoorX;
+            const deskX = (XIAOMAN_WORLD.towerDeskX0 + XIAOMAN_WORLD.towerDeskX1) * 0.5;
+            if (p.phase === "tower-wait") {
+                const nearDoor = p.isNearTowerDoor();
+                return {
+                    actorRole: "xiaoman",
+                    cue: nearDoor ? "叩" : "行",
+                    headline: nearDoor ? "按 [E] 轻敲木门两下" : "走到北塔木门前，按 [E] 轻敲两下",
+                    urgent: nearDoor,
+                    stepProgress: { current: 1, total: 3 },
+                    waypoints: [{
+                        id: "xj_tower_door", label: "北塔木门", category: "interact",
+                        worldX: doorX, worldY: 96, depth: 0, primary: true,
+                        groundRingRadius: 34, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 68,
+                    }],
+                };
+            }
+            if (p.phase === "tower-enter") {
+                return {
+                    actorRole: "xiaoman",
+                    cue: "行",
+                    headline: "塔门已开 —— 跨过门槛，走向值夜桌",
+                    urgent: false,
+                    stepProgress: { current: 2, total: 3 },
+                    waypoints: [{
+                        id: "xj_tower_desk", label: "值夜桌", category: "move",
+                        worldX: deskX, worldY: 56, depth: 0, primary: true,
+                        groundRingRadius: 34, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 64,
+                    }],
+                };
+            }
+            if (p.phase === "tower-desk") {
+                const nearDesk = p.isNearTowerDesk();
+                return {
+                    actorRole: "xiaoman",
+                    cue: "交",
+                    headline: nearDesk ? "长按 [E] 交出红布袋、铜腰牌与纸条" : "走到值夜桌前，长按 [E] 交出红布袋、铜腰牌与纸条",
+                    urgent: nearDesk,
+                    stepProgress: { current: 3, total: 3 },
+                    waypoints: [{
+                        id: "xj_tower_handover", label: "交物登籍", category: "interact",
+                        worldX: deskX, worldY: 58, depth: 0, primary: true,
+                        groundRingRadius: 36, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 72,
+                    }],
+                };
+            }
+            return emptyGuide(p);
+        }
+
+        // 2) 北塔密林与溪湾上山道段（x >= 2900）
+        if (px >= XIAOMAN_WORLD.culvertX1) {
+            if (p.dogState === "chase") {
+                let nearBush = XIAOMAN_WORLD_BUSH_ZONES[0];
+                let bestD = 1e9;
+                let bi = 0;
+                for (bi = 0; bi < XIAOMAN_WORLD_BUSH_ZONES.length; bi++) {
+                    const bz = XIAOMAN_WORLD_BUSH_ZONES[bi];
+                    const d = Math.abs((bz.x0 + bz.x1) * 0.5 - px);
+                    if (d < bestD) { bestD = d; nearBush = bz; }
+                }
+                return {
+                    actorRole: "xiaoman",
+                    cue: "危",
+                    headline: "猎犬追来了 —— 钻进草丛或树根窄洞蹲下，或过溪上山道甩开",
+                    urgent: true,
+                    stepProgress: { current: 3, total: 4 },
+                    waypoints: [{
+                        id: "xj_dog_cover", label: nearBush.label, category: "defend",
+                        worldX: (nearBush.x0 + nearBush.x1) * 0.5, worldY: 42, depth: (nearBush.depth.min + nearBush.depth.max) * 0.5,
+                        primary: true, urgent: true, groundRingRadius: 34, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 56,
+                    }],
+                };
+            }
+            if (p.dogState === "ear") {
+                return {
+                    actorRole: "xiaoman",
+                    cue: "警",
+                    headline: "猎犬竖耳了 —— 立刻停步并按住 [Ctrl] 蹲下别出声",
+                    urgent: true,
+                    stepProgress: { current: 3, total: 4 },
+                    waypoints: [],
+                };
+            }
+            if (px >= XIAOMAN_WORLD.forestCreekX0) {
+                return {
+                    actorRole: "xiaoman",
+                    cue: "行",
+                    headline: "北塔暖灯就在前方 —— 沿青石山道一路向东走到塔门",
+                    urgent: false,
+                    stepProgress: { current: 4, total: 4 },
+                    waypoints: [{
+                        id: "xj_road_tower", label: "北塔门廊", category: "move",
+                        worldX: XIAOMAN_WORLD.towerDoorX, worldY: 96, depth: 0, primary: true,
+                        groundRingRadius: 36, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 72,
+                    }],
+                };
+            }
+            return {
+                actorRole: "xiaoman",
+                cue: "潜",
+                headline: "借草丛与树根窄洞避开猎犬，沿夜松林向东走到溪湾灯下",
+                urgent: false,
+                stepProgress: { current: 3, total: 4 },
+                waypoints: [{
+                    id: "xj_forest_creek", label: "溪湾水灯", category: "move",
+                    worldX: XIAOMAN_WORLD.forestLanternX, worldY: 64, depth: 0, primary: true,
+                    groundRingRadius: 32, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 68,
+                }],
+            };
+        }
+
+        // 3) 废弃空村与右墙砖拱暗渠段（x >= 1660）
+        if (px >= XIAOMAN_WORLD.outsideEndX) {
+            if (p.scavChase) {
+                return {
+                    actorRole: "xiaoman",
+                    cue: "危",
+                    headline: "拾荒者追来了 —— 蹲进木桌下躲避，或钻进右墙砖拱暗渠甩开",
+                    urgent: true,
+                    stepProgress: { current: 2, total: 4 },
+                    waypoints: [{
+                        id: "xj_scav_hide", label: p.passed ? "右墙暗渠" : "木桌下", category: "defend",
+                        worldX: p.passed ? XIAOMAN_WORLD.culvertX0 + 40 : (XIAOMAN_WORLD.villageTableX0 + XIAOMAN_WORLD.villageTableX1) * 0.5,
+                        worldY: 42, depth: 0, primary: true, urgent: true,
+                        groundRingRadius: 30, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 56,
+                    }],
+                };
+            }
+            if (!p.passed) {
+                if (p.hasBottle) {
+                    return {
+                        actorRole: "xiaoman",
+                        cue: "诱",
+                        headline: "按住 [F] 瞄准右侧铁盆或砖地松手投瓶，趁他走开钻过木桌",
+                        urgent: false,
+                        stepProgress: { current: 2, total: 4 },
+                        waypoints: [{
+                            id: "xj_vil_basin", label: "右侧铁盆", category: "throw",
+                            worldX: XIAOMAN_WORLD.villageBasinX, worldY: 36, depth: 18, primary: true,
+                            groundRingRadius: 28, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 56,
+                        }],
+                    };
+                }
+                if (p.bottleOnShelf() && px < XIAOMAN_WORLD.villageTableX0) {
+                    return {
+                        actorRole: "xiaoman",
+                        cue: "潜",
+                        headline: "先到瓶架前按 [E] 拾起陶瓶，或趁隙按住 [Ctrl] 蹲钻木桌",
+                        urgent: false,
+                        stepProgress: { current: 2, total: 4 },
+                        waypoints: [{
+                            id: "xj_vil_bottle", label: "陶瓶架", category: "interact",
+                            worldX: p.room.bottle?.x ?? 2112, worldY: 64, depth: 0, primary: true,
+                            groundRingRadius: 28, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 56,
+                        }],
+                    };
+                }
+                return {
+                    actorRole: "xiaoman",
+                    cue: "潜",
+                    headline: "趁拾荒者背身时，按住 [Ctrl] 蹲下钻过院中木桌",
+                    urgent: false,
+                    stepProgress: { current: 2, total: 4 },
+                    waypoints: [{
+                        id: "xj_vil_table", label: "木桌下", category: "move",
+                        worldX: (XIAOMAN_WORLD.villageTableX0 + XIAOMAN_WORLD.villageTableX1) * 0.5, worldY: 42, depth: 0, primary: true,
+                        groundRingRadius: 32, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 56,
+                    }],
+                };
+            }
+            return {
+                actorRole: "xiaoman",
+                cue: "潜",
+                headline: "走到右院墙底砖拱暗渠，按住 [Ctrl] 蹲下向东钻入北塔密林",
+                urgent: false,
+                stepProgress: { current: 2, total: 4 },
+                waypoints: [{
+                    id: "xj_vil_culvert", label: "右墙砖拱暗渠", category: "move",
+                    worldX: XIAOMAN_WORLD.culvertX0 + 40, worldY: 36, depth: 0, primary: true,
+                    groundRingRadius: 32, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 64,
+                }],
+            };
+        }
+
+        // 4) 北城门外风台与城外栈台低拱段（0..1660）
+        if (!p.cartDocked) {
+            const onDeck = p.player.y >= 72;
+            const handleX = p.cartAxle + p.room.cart.handleOffset;
+            return {
+                actorRole: "xiaoman",
+                cue: "机",
+                headline: onDeck
+                    ? "到红布车右柄旁按住 [E] + [D] 将车拉入车窝，抬起拱下铁栓"
+                    : "穿过木栈道走上石阶，去把上层红布车拉入车窝",
+                urgent: false,
+                stepProgress: { current: 1, total: 4 },
+                waypoints: [{
+                    id: "xj_out_cart", label: onDeck ? "红布车柄" : "上层石阶", category: onDeck ? "interact" : "move",
+                    worldX: onDeck ? handleX : 510, worldY: onDeck ? 128 : 48, depth: 0, primary: true,
+                    groundRingRadius: 30, groundY: onDeck ? 96 : 0, depthAlignTolerance: 24, promptYieldRadius: 60,
+                }],
+            };
+        }
+        if (px < XIAOMAN_WORLD.outsideArchX1) {
+            const onDeck = p.player.y > p.room.arch.y + 22;
+            return {
+                actorRole: "xiaoman",
+                cue: "行",
+                headline: onDeck ? "车轮已落窝 —— 走回左侧石阶下地，穿过低拱" : "拱下铁栓已抬起 —— 按住 [Ctrl] 蹲下穿过低拱",
+                urgent: false,
+                stepProgress: { current: 1, total: 4 },
+                waypoints: [{
+                    id: "xj_out_arch", label: onDeck ? "下层石阶" : "城外低拱", category: "move",
+                    worldX: onDeck ? 500 : (XIAOMAN_WORLD.outsideArchX0 + XIAOMAN_WORLD.outsideArchX1) * 0.5,
+                    worldY: onDeck ? 36 : 34, depth: 0, primary: true,
+                    groundRingRadius: 30, groundY: 0, depthAlignTolerance: 24, promptYieldRadius: 56,
+                }],
+            };
+        }
+        return {
+            actorRole: "xiaoman",
+            cue: "行",
+            headline: "沿墙根双阶与城郊荒道向东走，穿过残门进废弃空村",
+            urgent: false,
+            stepProgress: { current: 1, total: 4 },
+            waypoints: [{
+                id: "xj_out_village", label: "荒村残门", category: "move",
+                worldX: XIAOMAN_WORLD.villageStartX, worldY: 64, depth: 0, primary: true,
+                groundRingRadius: 34, groundY: 0, depthAlignTolerance: 0, promptYieldRadius: 68,
+            }],
         };
     }
 

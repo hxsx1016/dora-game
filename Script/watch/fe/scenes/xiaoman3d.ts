@@ -10,6 +10,7 @@
 
 import { Camera3D, Color, Director, DrawNode, Model3D, Node, Node3D, Size, Surface3D, Vec2, Vec3 } from "Dora";
 import { BottlePoint, Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { StageViewport, isMobilePlatform } from "Script/watch/platform";
 import { CameraDirector, WorldProjection } from "Script/watch/fe/camera";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
@@ -27,6 +28,14 @@ const ROOM_MODELS: Record<string, string> = {
     forest: "assets/xiaoman3d/forest.glb",
     tower: "assets/xiaoman3d/tower.glb",
 };
+
+const WORLD_CHUNKS: readonly { path: string; minX: number; maxX: number }[] = [
+    { path: "assets/xiaoman3d/xm_world_0.glb", minX: -3.0, maxX: 18.5 },
+    { path: "assets/xiaoman3d/xm_world_1.glb", minX: 18.5, maxX: 29.6 },
+    { path: "assets/xiaoman3d/xm_world_2.glb", minX: 29.6, maxX: 39.0 },
+    { path: "assets/xiaoman3d/xm_world_3.glb", minX: 39.0, maxX: 49.2 },
+    { path: "assets/xiaoman3d/xm_world_4.glb", minX: 49.2, maxX: 56.8 },
+];
 
 interface View3DLike {
     setEnvironmentMap?: (path: string) => boolean;
@@ -75,6 +84,7 @@ export class Xiaoman3DScene implements WorldProjection {
     /** 保留公开 camera 引用，兼容 verify-fe04.lua 等外部引擎回归断言 */
     readonly camera: Camera3D.Type;
     private model: Model3D.Type | undefined;
+    private worldChunks: Record<number, Model3D.Type | undefined> = {};
     private room = "";
     private active = false;
     private envConfigured = false;
@@ -211,7 +221,42 @@ export class Xiaoman3DScene implements WorldProjection {
             }
             return false;
         }
-        return visualMode === "lowpoly" && ROOM_MODELS[p.room.key] !== undefined;
+        return visualMode === "lowpoly" && (p.room.key === "xiaoman_journey" || ROOM_MODELS[p.room.key] !== undefined);
+    }
+
+    private unmountWorldChunks(): void {
+        let i = 0;
+        for (i = 0; i < WORLD_CHUNKS.length; i++) {
+            const c = this.worldChunks[i];
+            if (c !== undefined) {
+                this.root.removeChild(c);
+                delete this.worldChunks[i];
+            }
+        }
+    }
+
+    /** 无缝大世界 5 分块惰性加载与视距裁剪（xm_world_4 在 camX >= 39.5m 即保持可见，供溪湾松窗直望真实双层北塔）。 */
+    private syncWorldChunks(camX: number): void {
+        let i = 0;
+        for (i = 0; i < WORLD_CHUNKS.length; i++) {
+            const spec = WORLD_CHUNKS[i];
+            const forceTowerView = i === 4 && camX >= 39.5;
+            const shouldLoad = forceTowerView || (camX >= spec.minX - 24 && camX <= spec.maxX + 24);
+            const shouldShow = forceTowerView || (camX >= spec.minX - 18 && camX <= spec.maxX + 18);
+            let m = this.worldChunks[i];
+            if (m === undefined && shouldLoad) {
+                m = Model3D(spec.path);
+                if (m.parent !== undefined) {
+                    m.removeFromParent(false);
+                }
+                m.position = Vec3(0, 0, 0);
+                this.root.addChild(m);
+                this.worldChunks[i] = m;
+            }
+            if (m !== undefined) {
+                m.visible = shouldShow;
+            }
+        }
     }
 
     private configureEnvironment(): void {
@@ -240,7 +285,33 @@ export class Xiaoman3DScene implements WorldProjection {
         let spec = 0.24;
         let exp = 0.96;
 
-        if (key === "gate" || key === "city_night") {
+        if (key === "xiaoman_journey") {
+            const px = p.player.x;
+            const memW = Math.sin(Math.max(0, Math.min(1, cue.outside.clothMemoryT)) * Math.PI);
+            if (px >= XIAOMAN_WORLD.towerApproachX || p.phase.indexOf("tower-") === 0) {
+                const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+                const warm = indoors
+                    ? ((p.phase === "tower-given" || p.phase === "tower-end") ? 1.0 : Math.max(0, Math.min(1, (px - (XIAOMAN_WORLD.towerOffset + 455)) / 105)))
+                    : 0;
+                diff = 0.33 + warm * 0.07;
+                spec = 0.24 + warm * 0.05;
+                exp = 0.94 + warm * 0.14;
+            } else if (px >= XIAOMAN_WORLD.culvertX1) {
+                const dawn = Math.max(0, Math.min(1, (px - (XIAOMAN_WORLD.forestOffset + 1140)) / 310));
+                diff = 0.29 + dawn * 0.07;
+                spec = 0.21 + dawn * 0.05;
+                exp = 0.89 + dawn * 0.10;
+            } else if (px >= XIAOMAN_WORLD.outsideEndX) {
+                const underTable = p.player.crouch && px >= XIAOMAN_WORLD.villageTableX0 - 18 && px <= XIAOMAN_WORLD.villageTableX1 + 16;
+                diff = underTable ? 0.24 : 0.28;
+                spec = 0.20;
+                exp = underTable ? 0.82 : 0.86;
+            } else {
+                diff = 0.30 + memW * 0.08;
+                spec = 0.22 + memW * 0.05;
+                exp = 0.92 + memW * 0.12;
+            }
+        } else if (key === "gate" || key === "city_night") {
             const m = Math.max(0, Math.min(1, cue.gate.effectiveMorph));
             const silent = cue.gate.behindGateSilent === true;
             const imp = Math.max(0, Math.min(1, cue.gate.behindGateImpulse ?? 0));
@@ -314,38 +385,26 @@ export class Xiaoman3DScene implements WorldProjection {
         const safeDt = p.paused ? 0 : dt;
         this.time += safeDt;
 
+        const isWorld = p.room.key === "xiaoman_journey";
         if (this.room !== p.room.key) {
             if (this.model !== undefined) {
                 this.root.removeChild(this.model);
                 this.model = undefined;
             }
-            const loaded = Model3D(ROOM_MODELS[p.room.key]);
-            if (loaded.parent !== undefined) {
-                loaded.removeFromParent(false);
+            if (!isWorld) {
+                this.unmountWorldChunks();
+                const loaded = Model3D(ROOM_MODELS[p.room.key]);
+                if (loaded.parent !== undefined) {
+                    loaded.removeFromParent(false);
+                }
+                this.model = loaded;
+                this.root.addChild(loaded);
             }
-            this.model = loaded;
-            this.root.addChild(loaded);
             this.room = p.room.key;
         }
 
-        this.ensureSurfaces();
-        const glow = this.ensureFallbackDraw(this.glow);
-        this.glow = glow;
-        const groundFx = this.ensureFallbackDraw(this.groundFx);
-        this.groundFx = groundFx;
-
         const isCityGate = p.room.key === "city_night" && p.room.story?.gate !== undefined;
         const gateDoorOffset = isCityGate ? (p.room.story!.gate!.doorX - 860) : 0;
-        const centerX = isCityGate ? (gateDoorOffset + 600) : ((p.room.minX + p.room.maxX) / 2);
-        glow.x = -centerX;
-        if (this.effects !== undefined) {
-            this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
-        }
-        groundFx.x = -centerX;
-        groundFx.y = 0;
-        if (this.groundSurface !== undefined) {
-            this.groundSurface.position = Vec3(centerX / 100, 0.015, 0);
-        }
 
         if (this.model !== undefined) {
             this.model.position = Vec3((p.ox + gateDoorOffset) / 100, 0, 0);
@@ -375,7 +434,32 @@ export class Xiaoman3DScene implements WorldProjection {
 
         this.cam3d.update(p, cam, safeDt, w, h, vp, richCue);
         cam.projection = this;
-        if (p.room.key === "village") p.bottleMapper = this.villageBottlePoint;
+        if (p.room.key === "village" || isWorld) p.bottleMapper = this.villageBottlePoint;
+
+        const eye = this.cam3d.getEye();
+        if (isWorld) {
+            this.syncWorldChunks(eye.x);
+        }
+
+        this.ensureSurfaces();
+        const glow = this.ensureFallbackDraw(this.glow);
+        this.glow = glow;
+        const groundFx = this.ensureFallbackDraw(this.groundFx);
+        this.groundFx = groundFx;
+
+        // 无缝大世界让 20m 贴地 Surface3D 随相机水平坐标滑动，避免超出 ±10m 裁切声波/草影/倒影
+        const centerX = isWorld
+            ? Math.round(eye.x) * 100
+            : (isCityGate ? (gateDoorOffset + 600) : ((p.room.minX + p.room.maxX) / 2));
+        glow.x = -centerX;
+        if (this.effects !== undefined) {
+            this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
+        }
+        groundFx.x = -centerX;
+        groundFx.y = 0;
+        if (this.groundSurface !== undefined) {
+            this.groundSurface.position = Vec3(centerX / 100, 0.015, 0);
+        }
 
         glow.clear();
         groundFx.clear();
@@ -390,15 +474,26 @@ export class Xiaoman3DScene implements WorldProjection {
             this.placeShadow("child", a.x, ground, a.depth, a.w * 0.56, 10,
                 Math.max(0.24, 0.92 - (a.y - ground) / 170));
         }
-        if (p.room.scavenger !== undefined) {
+        if (p.room.scavenger !== undefined && (!isWorld || Math.abs(p.scavX / 100 - eye.x) < 22.0)) {
             this.placeShadow("scavenger", p.scavX, p.room.scavenger.y, p.scavDepth, 17, 10, 0.85);
         }
-        if (p.room.key === "forest") {
-            this.placeShadow("dog", p.dogX, 0, p.dogDepth, 20, 9, 0.82);
+        if ((p.room.key === "forest" || isWorld) && p.room.story?.dog !== undefined && (!isWorld || Math.abs(p.dogX / 100 - eye.x) < 22.0)) {
+            let dogGround = 0;
+            for (const st of p.room.stairs) {
+                if (st.y0 === st.y1 && st.y0 > 0 && st.y0 <= 32) {
+                    const dOk = st.depth === undefined || (p.dogDepth >= st.depth.min - 18 && p.dogDepth <= st.depth.max + 18);
+                    if (dOk && p.dogX >= st.x0 - 24 && p.dogX <= st.x1 + 24) {
+                        const rampL = p.dogX < st.x0 ? Math.max(0, (p.dogX - (st.x0 - 24)) / 24) : 1;
+                        const rampR = p.dogX > st.x1 ? Math.max(0, ((st.x1 + 24) - p.dogX) / 24) : 1;
+                        const gy = st.y0 * Math.min(rampL, rampR);
+                        if (gy > dogGround) dogGround = gy;
+                    }
+                }
+            }
+            this.placeShadow("dog", p.dogX, dogGround, p.dogDepth, 20, 9, 0.82);
         }
 
         this.updateDynamicEnvironment(p, richCue);
-        const eye = this.cam3d.getEye();
         this.actor.update(p, safeDt, richCue);
         this.entities.update(
             p,
@@ -467,7 +562,9 @@ export class Xiaoman3DScene implements WorldProjection {
         let hitBasin = false;
         const brickX = p.room.brickX;
         if (brickX !== undefined) {
-            const xs = rayInterval(mid.x, dx, brickX, p.room.maxX);
+            const brickX0 = p.room.brickRange !== undefined ? p.room.brickRange.x0 : brickX;
+            const brickX1 = p.room.brickRange !== undefined ? p.room.brickRange.x1 : p.room.maxX;
+            const xs = rayInterval(mid.x, dx, brickX0, brickX1);
             const ys = rayInterval(mid.y, dy, 0, 2);
             const near = Math.max(-90, xs.min, ys.min);
             if (near <= Math.min(90, xs.max, ys.max, depth) + 0.000001) {

@@ -11,6 +11,7 @@
 
 import { Color3, Model3D, Node3D, PointLight3D, Vec3 } from "Dora";
 import { Play } from "Script/watch/play";
+import { XIAOMAN_WORLD, XIAOMAN_WORLD_TWIG_XS } from "Script/watch/rooms";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 
 const XIAOMAN_MODEL_PATH = "assets/xiaoman3d/xiaoman.glb";
@@ -203,17 +204,27 @@ export class Xiaoman3DActor {
         }
 
         const horizSpeed = Math.sqrt(a.vx * a.vx + a.depthSpeed * a.depthSpeed);
-        if (p.room.key === "forest") {
+        const isWorld = p.room.key === "xiaoman_journey";
+        if (p.room.key === "forest" || isWorld) {
             if (p.dogState === "ear" && this.prevDogState !== "ear") {
                 this.listenTimer = 0.72;
             }
             let curTwig = -1;
             if (!a.crouch && a.y <= 8 && horizSpeed > 12) {
                 let i = 0;
-                for (i = 0; i < TWIG_OFFSETS.length; i++) {
-                    if (Math.abs(a.x - (p.ox + TWIG_OFFSETS[i])) <= 18) {
-                        curTwig = i;
-                        break;
+                if (isWorld) {
+                    for (i = 0; i < XIAOMAN_WORLD_TWIG_XS.length; i++) {
+                        if (Math.abs(a.x - XIAOMAN_WORLD_TWIG_XS[i]) <= 18) {
+                            curTwig = i;
+                            break;
+                        }
+                    }
+                } else {
+                    for (i = 0; i < TWIG_OFFSETS.length; i++) {
+                        if (Math.abs(a.x - (p.ox + TWIG_OFFSETS[i])) <= 18) {
+                            curTwig = i;
+                            break;
+                        }
                     }
                 }
             }
@@ -226,8 +237,9 @@ export class Xiaoman3DActor {
 
         // 1. 计算目标 3D 朝向 + 弯道侧倾（Turn Banking）+ 孤寂低头/惊颤微倾 + 起跳落地守恒弹性
         const movingNow = horizSpeed > 2.5 || !a.onGround || p.gripping || p.aimHold > 0 || a.crouch;
+        const inTowerPhase = p.room.key === "tower" || (isWorld && p.phase.indexOf("tower-") === 0);
         if (!paused) {
-            if (movingNow || p.room.key === "gate" || p.room.key === "tower") {
+            if (movingNow || p.room.key === "gate" || inTowerPhase) {
                 this.idleStillTimer = 0;
             } else {
                 this.idleStillTimer += safeDt;
@@ -235,16 +247,24 @@ export class Xiaoman3DActor {
         }
         const behindImpulse = cue?.gate.behindGateImpulse ?? 0;
         const clothMem = cue?.outside.clothMemoryT ?? 0;
-        const underTableFear = p.room.key === "village"
-            && a.crouch
-            && a.x >= p.ox + 286
-            && a.x <= p.ox + 432
-            && (p.scavState === "chase" || p.scavState === "turn" || Math.abs(p.scavX - a.x) <= 220);
+        const underTableFear = (
+            (p.room.key === "village" && a.x >= p.ox + 286 && a.x <= p.ox + 432)
+            || (isWorld && a.x >= XIAOMAN_WORLD.villageTableX0 - 18 && a.x <= XIAOMAN_WORLD.villageTableX1 + 16)
+        ) && a.crouch && (p.scavState === "chase" || p.scavState === "turn" || Math.abs(p.scavX - a.x) <= 220);
 
         // 随路程推进的孤寂微低头前倾（城外 -> 空村 -> 密林加深，溪湾见水灯与北塔入室后舒展抬头）
         let emotionPitch = 0;
         if (a.onGround && !p.gripping && !a.crouch) {
-            if (p.room.key === "outside") {
+            if (isWorld) {
+                if (a.x < XIAOMAN_WORLD.outsideEndX) {
+                    emotionPitch = 4.2 * (1 - Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI) * 0.8);
+                } else if (a.x < XIAOMAN_WORLD.culvertX1) {
+                    emotionPitch = 5.8;
+                } else if (a.x < XIAOMAN_WORLD.towerApproachX) {
+                    const creekFade = Math.max(0, Math.min(1, (a.x - (XIAOMAN_WORLD.forestOffset + 1140)) / 260));
+                    emotionPitch = 6.6 * (1 - creekFade);
+                }
+            } else if (p.room.key === "outside") {
                 emotionPitch = 4.2 * (1 - Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI) * 0.8);
             } else if (p.room.key === "village") {
                 emotionPitch = 5.8;
@@ -307,12 +327,13 @@ export class Xiaoman3DActor {
         let visX = a.x / 100;
         let visY = a.y / 100;
         let visZ = -a.depth / 100;
-        if (p.room.key === "tower" && (p.phase === "tower-given" || p.phase === "tower-end")) {
-            visX = p.ox / 100 + 5.36;
+        const towerOx = isWorld ? XIAOMAN_WORLD.towerOffset / 100 : p.ox / 100;
+        if (inTowerPhase && (p.phase === "tower-given" || p.phase === "tower-end")) {
+            visX = towerOx + 5.36;
             visY = 0;
             visZ = 0.26;
-        } else if (p.room.key === "tower" && p.phase === "tower-desk" && p.deskHold > 0 && visX > p.ox / 100 + 5.42 && Math.abs(visZ) < 0.46) {
-            visX = p.ox / 100 + 5.42;
+        } else if (inTowerPhase && p.phase === "tower-desk" && p.deskHold > 0 && visX > towerOx + 5.42 && Math.abs(visZ) < 0.46) {
+            visX = towerOx + 5.42;
             visZ = 0.24;
         }
         this.pivot.position = Vec3(visX, visY, visZ);
@@ -325,7 +346,13 @@ export class Xiaoman3DActor {
         // 3. 情绪联动近身补光：野外收敛为偏冷孤影（保留剪影可读），红布回忆与北塔入室平滑回暖
         const inShadowCover = a.crouch
             || (p.room.key === "village" && a.x >= p.ox + 290 && a.x <= p.ox + 430)
-            || (p.room.key === "outside" && a.y < 60 && a.x >= p.ox + 250 && a.x <= p.ox + 400);
+            || (p.room.key === "outside" && a.y < 60 && a.x >= p.ox + 250 && a.x <= p.ox + 400)
+            || (isWorld && (
+                (a.y < 60 && a.x >= XIAOMAN_WORLD.outsideArchX0 - 30 && a.x <= XIAOMAN_WORLD.outsideArchX1 + 40)
+                || (a.x >= XIAOMAN_WORLD.villageTableX0 - 14 && a.x <= XIAOMAN_WORLD.villageTableX1 + 14)
+                || (a.x >= XIAOMAN_WORLD.culvertX0 - 10 && a.x <= XIAOMAN_WORLD.culvertX1 + 10)
+                || (a.x >= XIAOMAN_WORLD.forestBurrowX0 - 10 && a.x <= XIAOMAN_WORLD.forestBurrowX1 + 10)
+            ));
         let lightR = 204;
         let lightG = 216;
         let lightB = 234;
@@ -336,6 +363,31 @@ export class Xiaoman3DActor {
             lightG = Math.round(218 + (212 - 218) * m);
             lightB = Math.round(188 + (236 - 188) * m);
             lightInt = 0.76 - 0.20 * m + behindImpulse * 0.14;
+        } else if (isWorld) {
+            if (inTowerPhase) {
+                const indoors = p.towerDoorOpen || p.phase === "tower-desk" || p.phase === "tower-given" || p.phase === "tower-end";
+                lightR = indoors ? 255 : 212;
+                lightG = indoors ? 224 : 218;
+                lightB = indoors ? 176 : 230;
+                lightInt = indoors ? 0.96 : 0.70;
+            } else if (a.x >= XIAOMAN_WORLD.culvertX1) {
+                const creekWarm = Math.max(0, Math.min(1, (a.x - (XIAOMAN_WORLD.forestOffset + 1140)) / 280));
+                lightR = Math.round(188 + (242 - 188) * creekWarm);
+                lightG = Math.round(212 + (214 - 212) * creekWarm);
+                lightB = Math.round(218 + (174 - 218) * creekWarm);
+                lightInt = (inShadowCover ? 0.80 : 0.58) + creekWarm * 0.20;
+            } else if (a.x >= XIAOMAN_WORLD.outsideEndX) {
+                lightR = 186;
+                lightG = 204;
+                lightB = 228;
+                lightInt = inShadowCover ? 0.82 : 0.56;
+            } else {
+                const memW = Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI);
+                lightR = Math.round(198 + (255 - 198) * memW);
+                lightG = Math.round(214 + (216 - 214) * memW);
+                lightB = Math.round(236 + (152 - 236) * memW);
+                lightInt = (inShadowCover ? 0.84 : 0.62) + memW * 0.34;
+            }
         } else if (p.room.key === "outside") {
             const memW = Math.sin(Math.max(0, Math.min(1, clothMem)) * Math.PI);
             lightR = Math.round(198 + (255 - 198) * memW);
@@ -366,7 +418,7 @@ export class Xiaoman3DActor {
 
         // 4. 更新右手持瓶挂点可见性
         if (this.heldBottle !== undefined) {
-            this.heldBottle.visible = p.room.key === "village" && p.hasBottle && !flying;
+            this.heldBottle.visible = (p.room.key === "village" || isWorld) && p.hasBottle && !flying;
         }
 
         // 5. 驱动 13 套体素骨骼动画
@@ -397,7 +449,7 @@ export class Xiaoman3DActor {
                 return -78; // 听见门后两下轻叩，面向城门抬手待握
             }
         }
-        if (p.room.key === "tower") {
+        if (p.room.key === "tower" || (p.room.key === "xiaoman_journey" && p.phase.indexOf("tower-") === 0)) {
             if (p.phase === "tower-knock" || p.phase === "tower-open") {
                 return 104; // 面向右侧厚木门 (+X) 与铜环抬手叩门，配合 3/4 过肩运镜
             }
@@ -431,7 +483,10 @@ export class Xiaoman3DActor {
         }
 
         // 野外久站（>=2.6s）忍不住微侧头朝西（城门方向）张望
-        if (this.idleStillTimer >= 2.6 && (p.room.key === "outside" || p.room.key === "village" || p.room.key === "forest")) {
+        if (this.idleStillTimer >= 2.6 && (
+            p.room.key === "outside" || p.room.key === "village" || p.room.key === "forest"
+            || (p.room.key === "xiaoman_journey" && p.phase === "journey")
+        )) {
             return -64;
         }
 
@@ -452,11 +507,11 @@ export class Xiaoman3DActor {
             next = "listen";
             loop = true;
             speed = 0.78;
-        } else if (p.room.key === "tower" && p.phase === "tower-knock") {
+        } else if ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase === "tower-knock") {
             next = "knock";
             loop = true;
             speed = 1.05;
-        } else if (p.room.key === "tower" && (p.deskHold > 0 || p.phase === "tower-given")) {
+        } else if ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && (p.deskHold > 0 || p.phase === "tower-given")) {
             next = "offer";
             loop = true;
             speed = 0.95;

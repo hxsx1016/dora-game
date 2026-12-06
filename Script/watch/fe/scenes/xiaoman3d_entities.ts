@@ -15,7 +15,7 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Model3D, Node3D, PointLight3D, Vec2, Vec3 } from "Dora";
 import { BOTTLE_FLY_TIME, Play } from "Script/watch/play";
-import { FOREST_BUSH_ZONES } from "Script/watch/rooms";
+import { FOREST_BUSH_ZONES, XIAOMAN_WORLD, XIAOMAN_WORLD_BUSH_ZONES, XIAOMAN_WORLD_TWIG_XS } from "Script/watch/rooms";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 import { Tower3DDebugState, Xiaoman3DTowerController } from "Script/watch/fe/scenes/xiaoman3d_tower";
@@ -362,7 +362,7 @@ export class Xiaoman3DEntities {
             this.prevBehindGateImpulse = 0;
             this.clothWispTimer = 0;
             this.culvertMistTimer = 0;
-            if (p.room.key === "tower") {
+            if (p.room.key === "tower" || p.room.key === "xiaoman_journey") {
                 this.towerCtrl.resetRoom(p);
             }
         }
@@ -375,12 +375,22 @@ export class Xiaoman3DEntities {
         this.sky.position = Vec3(camEyeX, -0.35, Math.min(0, camEyeZ * 0.15));
         this.sky.scale = Vec3(1.0, 1.0, 1.0);
 
-        // 独立远方 3D 北塔地标：北塔室内 (tower) 严格隐藏；森林在溪岸松林景窗正中固定远山坐标供仰拍凝望；其余三房随远山北东方向遥望
+        // 独立远方 3D 北塔地标：北塔室内 (tower) 严格隐藏；无缝大世界在 camEyeX >= 40.5m 时交棒给 xm_world_4.glb 真实双层北塔，杜绝重影！
         if (this.distantTower === undefined) {
             this.distantTower = mountModel(this.container, PATH_DISTANT_TOWER);
         }
         if (p.room.key === "tower") {
             this.distantTower.visible = false;
+        } else if (p.room.key === "xiaoman_journey") {
+            if (camEyeX >= 40.5) {
+                this.distantTower.visible = false;
+            } else {
+                const fadeScale = 1 - smoothstep(35.5, 40.5, camEyeX);
+                this.distantTower.visible = fadeScale > 0.04;
+                this.distantTower.position = Vec3(camEyeX + 8.85, 0.52, Math.min(0, camEyeZ * 0.15) - 13.4);
+                this.distantTower.angles = Vec3(0, -20, 0);
+                this.distantTower.scale = Vec3(fadeScale, fadeScale, fadeScale);
+            }
         } else if (p.room.key === "forest") {
             this.distantTower.visible = true;
             this.distantTower.position = Vec3(p.ox / 100 + 16.15, -0.15, -12.2);
@@ -396,7 +406,9 @@ export class Xiaoman3DEntities {
         const simSteps = this.lastSimTick < 0 ? 0 : Math.max(0, p.ticks - this.lastSimTick);
         this.lastSimTick = p.ticks;
 
-        if (p.room.key === "gate" || p.room.key === "city_night") {
+        if (p.room.key === "xiaoman_journey") {
+            this.updateXiaomanJourney(p, safeDt, simSteps, camEyeX, glow, groundFx, vfx, cue, onShake);
+        } else if (p.room.key === "gate" || p.room.key === "city_night") {
             this.updateGate(p, safeDt, vfx, cue, onShake);
         } else if (p.room.key === "outside") {
             this.updateOutside(p, safeDt, vfx, cue, onShake);
@@ -416,6 +428,571 @@ export class Xiaoman3DEntities {
                 vfx,
                 onShake,
             );
+        }
+    }
+
+    // ---------------------------------------------------------------- Xiaoman Journey 无缝合体 3D 大世界
+
+    private updateXiaomanJourney(
+        p: Play,
+        dt: number,
+        simSteps: number,
+        camEyeX: number,
+        glow: DrawNode.Type,
+        groundFx: DrawNode.Type,
+        vfx: Xiaoman3DVfx,
+        cue: CinematicCamContext,
+        onShake: (trauma: number) => void,
+    ): void {
+        const memW = Math.sin(clamp01(cue.outside.clothMemoryT) * Math.PI);
+        const pulse = 0.92 + Math.sin(this.time * 2.4) * 0.08;
+        const flick = 0.90 + Math.sin(this.time * 3.6) * 0.06 + Math.cos(this.time * 6.1) * 0.04;
+
+        // 1. Zone 0：北城门闭合门扇与栈道飘动红布 (0..18m 可见)
+        const showGate = camEyeX < 18.0;
+        if (showGate) {
+            if (this.gateDoor === undefined) this.gateDoor = mountModel(this.container, PATH_GATE_DOOR);
+            this.gateDoor.visible = true;
+            this.gateDoor.position = Vec3(XIAOMAN_WORLD.gateDoorX / 100 + 0.04, 0.0, -0.50);
+            this.gateDoor.angles = Vec3(0, 0, 0);
+            this.gateDoorCloseFrac = 1.0;
+
+            if (this.gateCloth === undefined) {
+                this.gateCloth = this.registerAnimated(mountModel(this.container, PATH_GATE_CLOTH));
+            }
+            this.gateCloth.visible = true;
+            this.gateCloth.position = Vec3(XIAOMAN_WORLD.gateClothX / 100, 0.64, -0.34);
+            this.gateCloth.angles = Vec3(0, 12, 0);
+            if (!this.gateClothPlaying) {
+                this.gateClothPlaying = true;
+                this.gateCloth.play("flutter", true);
+            }
+            this.gateCloth.speed = 1.15;
+        } else {
+            if (this.gateDoor !== undefined) this.gateDoor.visible = false;
+            if (this.gateCloth !== undefined) this.gateCloth.visible = false;
+        }
+
+        // 2. Zone 1：城外红布车、联动铁栓与远望塔灯 (0..26m 可见)
+        const showOutside = camEyeX < 26.0;
+        if (showOutside) {
+            if (dt > 0 && memW > 0.25) {
+                this.clothWispTimer += dt;
+                if (this.clothWispTimer >= 0.14) {
+                    this.clothWispTimer = 0;
+                    const cx = p.cartAxle / 100 - 0.26;
+                    const cy = (p.room.cart.baseY + 26) / 100;
+                    vfx.spawnWisp(cx + Math.sin(this.time * 7) * 0.08, cy, 0.06, 0.02, 0.16, 0.02, 0.44, 255, 206, 124, 0.85);
+                }
+            }
+            const c = p.room.cart;
+            if (c.bodyW > 0) {
+                if (this.cart === undefined) this.cart = this.registerAnimated(mountModel(this.container, PATH_CART));
+                this.cart.visible = true;
+                this.cart.position = Vec3(p.cartAxle / 100, c.baseY / 100, -(c.depth ?? 0) / 100);
+                this.cart.angles = Vec3(0, 0, 0);
+                const rolling = Math.abs(p.cartAxle - this.prevCartAxle) > 0.04;
+                this.prevCartAxle = p.cartAxle;
+                const nextAnim = rolling ? "roll" : "idle";
+                if (this.cartAnim !== nextAnim) {
+                    this.cartAnim = nextAnim;
+                    this.cart.play(nextAnim, true);
+                }
+                this.cart.speed = rolling ? 1.15 : 0.75;
+            }
+            const latchBounds = p.cartLatchBounds();
+            if (this.latch === undefined) this.latch = mountModel(this.container, PATH_LATCH);
+            if (latchBounds !== undefined) {
+                this.latchLastX = latchBounds.x + latchBounds.width * 0.5;
+                this.latchLastY = latchBounds.y;
+                this.latchLastW = latchBounds.width;
+                this.latchLiftFrac = 0;
+                this.latch.visible = true;
+                this.latch.position = Vec3(this.latchLastX / 100, this.latchLastY / 100, 0.18);
+                this.latch.scale = Vec3(Math.max(0.7, this.latchLastW / 48), 1.0, 1.35);
+            } else if (this.latchLiftFrac < 1.0) {
+                const justDocked = this.latchLiftFrac === 0;
+                if (justDocked) {
+                    onShake(0.28);
+                    vfx.spawnWoodSplinters(this.latchLastX, this.latchLastY + 34, 0);
+                }
+                if (dt > 0) this.latchLiftFrac = Math.min(1.0, this.latchLiftFrac + dt * 1.65);
+                const eased = smoothstep(0, 1, this.latchLiftFrac);
+                this.latch.visible = this.latchLiftFrac < 0.98;
+                this.latch.position = Vec3(this.latchLastX / 100, this.latchLastY / 100 + eased * 0.46, 0.18);
+                this.latch.scale = Vec3(Math.max(0.7, this.latchLastW / 48), Math.max(0.05, 1.0 - eased * 0.65), 1.35);
+            } else {
+                this.latch.visible = false;
+            }
+            if (this.outsideLantern === undefined) this.outsideLantern = mountModel(this.container, PATH_LANTERN);
+            this.outsideLantern.visible = true;
+            this.outsideLantern.position = Vec3(XIAOMAN_WORLD.outsideLanternX / 100, 1.48, -0.95);
+            this.outsideLantern.angles = Vec3(0, 0, Math.sin(this.time * 1.9) * 3.5);
+        } else {
+            if (this.cart !== undefined) this.cart.visible = false;
+            if (this.latch !== undefined) this.latch.visible = false;
+            if (this.outsideLantern !== undefined) this.outsideLantern.visible = false;
+        }
+
+        // 3. Zone 2：废弃空村陶瓶、铁盆、拾荒者（含脱战张望与步速同步回岗）与右墙砖拱暗渠微雾 (10..39m 可见)
+        const showVillage = camEyeX >= 10.0 && camEyeX <= 39.0;
+        if (showVillage) {
+            if (this.shelfBottle === undefined) this.shelfBottle = mountModel(this.container, PATH_BOTTLE);
+            const showShelf = p.bottleOnShelf();
+            this.shelfBottle.visible = showShelf;
+            if (showShelf && p.room.bottle !== undefined) {
+                this.shelfBottle.position = Vec3(p.room.bottle.x / 100, p.room.bottle.y / 100, 0);
+            }
+            if (this.airBottle === undefined) this.airBottle = mountModel(this.container, PATH_BOTTLE);
+            if (p.bottleFly !== undefined) {
+                this.airBottle.visible = true;
+                const prog = clamp01(p.bottleFly.t / BOTTLE_FLY_TIME);
+                const z = -(p.bottleFly.startDepth + (p.bottleFly.target.depth - p.bottleFly.startDepth) * prog) / 100;
+                this.airBottle.position = Vec3(p.bottleFly.x / 100, p.bottleFly.y / 100, z);
+                this.airBottle.angles = Vec3(this.time * 240, 0, -this.time * 540);
+            } else {
+                this.airBottle.visible = false;
+            }
+            if (p.bottleLandT > this.prevBottleLandT + 0.1 && p.bottleLandX >= 0) {
+                const kind = p.bottleLandSurface;
+                vfx.spawnBottleImpact(p.bottleLandX, p.bottleLandY, p.bottleLandDepth, kind);
+                if (kind === "iron") {
+                    this.basinShakeTimer = 1.15;
+                    onShake(0.36);
+                } else if (kind === "brick") {
+                    onShake(0.18);
+                }
+            }
+            this.prevBottleLandT = p.bottleLandT;
+
+            if (this.basin === undefined) this.basin = mountModel(this.container, PATH_BASIN);
+            this.basin.visible = true;
+            this.basin.position = Vec3(XIAOMAN_WORLD.villageBasinX / 100, BASIN_BASE_HEIGHT / 100, -BASIN_DEPTH / 100);
+            if (this.basinShakeTimer > 0) {
+                this.basinShakeTimer = Math.max(0, this.basinShakeTimer - dt);
+                const amp = this.basinShakeTimer / 1.15;
+                const wobble = amp * amp;
+                this.basin.angles = Vec3(Math.sin(this.time * 48) * 14 * wobble, Math.sin(this.time * 24) * 6 * wobble, Math.cos(this.time * 42) * 16 * wobble);
+            } else {
+                this.basin.angles = Vec3(0, 0, 0);
+            }
+
+            if (p.room.scavenger !== undefined) {
+                if (this.scav === undefined) this.scav = this.registerAnimated(mountModel(this.container, PATH_SCAV));
+                this.scav.visible = true;
+                this.scav.position = Vec3(p.scavX / 100, p.room.scavenger.y / 100, -p.scavDepth / 100);
+                if (simSteps > 0) {
+                    const dx = p.scavX - this.prevScavX;
+                    const dDepth = p.scavDepth - this.prevScavDepth;
+                    this.prevScavX = p.scavX;
+                    this.prevScavDepth = p.scavDepth;
+                    const simDt = simSteps * (1 / 60);
+                    const measured = Math.sqrt(dx * dx + dDepth * dDepth) / Math.max(1 / 60, simDt);
+                    const backend = Math.sqrt(p.scavVx * p.scavVx + p.scavDepthSpeed * p.scavDepthSpeed);
+                    if (measured > 280) {
+                        this.scavSpeed = 0;
+                        this.scavMoving = false;
+                    } else {
+                        const raw = Math.min(backend, measured * 1.25 + 6);
+                        this.scavSpeed = this.scavSpeed + (raw - this.scavSpeed) * Math.min(1, simDt * 18);
+                        if (this.scavSpeed > 8) this.scavMoving = true;
+                        else if (this.scavSpeed < 3) this.scavMoving = false;
+                    }
+                }
+                let targetYaw = p.scavDir >= 0 ? 80 : -80;
+                if (p.scavState === "chase" || p.scavState === "disengage") {
+                    const vx = p.player.x - p.scavX;
+                    const vz = -(p.player.depth - p.scavDepth);
+                    if (vx * vx + vz * vz > 1) targetYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+                } else if (p.scavState === "turn" || p.scavState === "walk") {
+                    const vx = p.scavTargetX - p.scavX;
+                    const vz = -(p.scavTargetDepth - p.scavDepth);
+                    if (vx * vx + vz * vz > 1) targetYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+                } else if (this.scavMoving && (p.scavVx * p.scavVx + p.scavDepthSpeed * p.scavDepthSpeed) > 4) {
+                    targetYaw = wrapYawDeg(Math.atan2(p.scavVx, -p.scavDepthSpeed) * (180 / Math.PI));
+                }
+                this.scavYaw = wrapYawDeg(this.scavYaw + shortestYawDelta(this.scavYaw, targetYaw) * Math.min(1, dt * 10));
+                this.scav.angles = Vec3(0, this.scavYaw, 0);
+
+                let nextAnim = "idle";
+                let animSpeed = 1.0;
+                if (p.scavState === "chase") {
+                    nextAnim = this.scavMoving ? "chase" : "turn";
+                    animSpeed = 1.05;
+                } else if (p.scavState === "turn" || p.scavState === "disengage") {
+                    nextAnim = "turn";
+                    animSpeed = p.scavState === "disengage" ? 0.85 : 1.0;
+                } else if (this.scavMoving && (p.scavState === "walk" || p.scavState === "back" || p.scavState === "patrol")) {
+                    nextAnim = "walk";
+                    animSpeed = Math.max(0.82, Math.min(1.55, this.scavSpeed / 48));
+                }
+                if (this.scavAnim !== nextAnim) {
+                    this.scavAnim = nextAnim;
+                    this.scav.play(nextAnim, true);
+                }
+                this.scav.speed = animSpeed;
+
+                if (Math.abs(p.scavX / 100 - camEyeX) < 9.5) {
+                    const alert = p.scavState === "chase" || p.scavState === "turn" || p.scavState === "disengage";
+                    const coneCol = alert ? Color(188, 72, 54, 48) : Color(128, 152, 184, 26);
+                    const edgeCol = alert ? Color(214, 96, 68, 86) : Color(156, 182, 212, 48);
+                    const sx = p.scavX;
+                    const sy = -p.scavDepth;
+                    const rad = this.scavYaw * (Math.PI / 180);
+                    const fx = Math.sin(rad);
+                    const fy = Math.cos(rad);
+                    const pxv = -fy;
+                    const pyv = fx;
+                    const coneLen = alert ? 115 : 88;
+                    const halfSpread = 34;
+                    groundFx.drawPolygon([
+                        Vec2(sx, sy),
+                        Vec2(sx + fx * coneLen + pxv * halfSpread, sy + fy * coneLen + pyv * halfSpread),
+                        Vec2(sx + fx * coneLen - pxv * halfSpread, sy + fy * coneLen - pyv * halfSpread),
+                    ], coneCol, 0.8, edgeCol);
+                }
+            }
+
+            // 右院墙底砖拱排水暗渠口 (27.20..29.00m) 自然冷月水雾升腾，柔和引导穿过右墙暗渠
+            if (dt > 0 && Math.abs(28.0 - camEyeX) < 10.0) {
+                this.culvertMistTimer += dt;
+                if (this.culvertMistTimer >= 0.34) {
+                    this.culvertMistTimer = 0;
+                    const mx = 27.25 + ((this.time * 0.48) % 1.65);
+                    vfx.spawnWisp(mx, 0.08, -0.05 + Math.sin(this.time * 1.7) * 0.14, 0.04, 0.13, 0.02, 0.70, 148, 198, 224, 1.35);
+                }
+            }
+        } else {
+            if (this.shelfBottle !== undefined) this.shelfBottle.visible = false;
+            if (this.airBottle !== undefined) this.airBottle.visible = false;
+            if (this.basin !== undefined) this.basin.visible = false;
+            if (this.scav !== undefined) this.scav.visible = false;
+        }
+
+        // 4. Zone 3：北塔密林猎犬（含远距小跑返程与近距缓步归岗）、高草丛、枯枝、溪湾水灯与拨枝苍松 (22..54m 可见)
+        const showForest = camEyeX >= 22.0 && camEyeX <= 54.0;
+        const forOx = XIAOMAN_WORLD.forestOffset / 100;
+        if (showForest) {
+            if (this.dog === undefined) this.dog = this.registerAnimated(mountModel(this.container, PATH_DOG));
+            this.dog.visible = true;
+            let dogGround = 0;
+            for (const st of p.room.stairs) {
+                if (st.y0 === st.y1 && st.y0 > 0 && st.y0 <= 32) {
+                    const dOk = st.depth === undefined || (p.dogDepth >= st.depth.min - 18 && p.dogDepth <= st.depth.max + 18);
+                    if (dOk && p.dogX >= st.x0 - 24 && p.dogX <= st.x1 + 24) {
+                        const rampL = p.dogX < st.x0 ? Math.max(0, (p.dogX - (st.x0 - 24)) / 24) : 1;
+                        const rampR = p.dogX > st.x1 ? Math.max(0, ((st.x1 + 24) - p.dogX) / 24) : 1;
+                        const gy = st.y0 * Math.min(rampL, rampR);
+                        if (gy > dogGround) dogGround = gy;
+                    }
+                }
+            }
+            this.dog.position = Vec3(p.dogX / 100, dogGround / 100, -p.dogDepth / 100);
+            if (simSteps > 0) {
+                const ddx = p.dogX - this.prevDogX;
+                const ddDepth = p.dogDepth - this.prevDogDepth;
+                this.prevDogX = p.dogX;
+                this.prevDogDepth = p.dogDepth;
+                const simDt = simSteps * (1 / 60);
+                const measured = Math.sqrt(ddx * ddx + ddDepth * ddDepth) / Math.max(1 / 60, simDt);
+                const backend = Math.sqrt(p.dogVx * p.dogVx + p.dogDepthSpeed * p.dogDepthSpeed);
+                if (measured > 340) {
+                    this.dogSpeed = 0;
+                    this.dogMoving = false;
+                } else {
+                    const raw = Math.min(backend, measured * 1.25 + 6);
+                    this.dogSpeed = this.dogSpeed + (raw - this.dogSpeed) * Math.min(1, simDt * 18);
+                    if (this.dogSpeed > 8) this.dogMoving = true;
+                    else if (this.dogSpeed < 3) this.dogMoving = false;
+                }
+            }
+            let targetDogYaw = this.dogYaw >= 0 ? 84 : -84;
+            if (p.dogState === "chase" || p.dogState === "ear") {
+                const vx = p.player.x - p.dogX;
+                const vz = -(p.player.depth - p.dogDepth);
+                if (vx * vx + vz * vz > 1) targetDogYaw = wrapYawDeg(Math.atan2(vx, vz) * (180 / Math.PI));
+            } else if (this.dogMoving && (p.dogVx * p.dogVx + p.dogDepthSpeed * p.dogDepthSpeed) > 4) {
+                targetDogYaw = wrapYawDeg(Math.atan2(p.dogVx, -p.dogDepthSpeed) * (180 / Math.PI));
+            }
+            this.dogYaw = wrapYawDeg(this.dogYaw + shortestYawDelta(this.dogYaw, targetDogYaw) * Math.min(1, dt * 12));
+            this.dog.angles = Vec3(0, this.dogYaw, 0);
+
+            let nextDogAnim = "walk";
+            let dogAnimSpeed = 1.0;
+            if (p.dogState === "ear") {
+                nextDogAnim = "ear";
+            } else if (p.dogState === "chase") {
+                nextDogAnim = this.dogMoving ? "chase" : "ear";
+                dogAnimSpeed = 1.15;
+            } else if (p.dogState === "sniff") {
+                nextDogAnim = "sniff";
+            } else if (p.dogState === "back" && this.dogMoving) {
+                // 返程远距用轻快小跑（chase 动画降速），靠近初始岗位渐缓切回 walk 漫步
+                if (this.dogSpeed > 62) {
+                    nextDogAnim = "chase";
+                    dogAnimSpeed = Math.max(0.75, Math.min(1.12, this.dogSpeed / 76));
+                } else {
+                    nextDogAnim = "walk";
+                    dogAnimSpeed = Math.max(0.82, Math.min(1.25, this.dogSpeed / 54));
+                }
+            } else if (this.dogMoving) {
+                nextDogAnim = "walk";
+                dogAnimSpeed = Math.max(0.80, Math.min(1.15, this.dogSpeed / 56));
+            } else {
+                nextDogAnim = "idle";
+            }
+            if (this.dogAnim !== nextDogAnim) {
+                this.dogAnim = nextDogAnim;
+                this.dog.play(nextDogAnim, true);
+            }
+            this.dog.speed = dogAnimSpeed;
+
+            if (this.grasses.length === 0) {
+                let gIdx = 0;
+                for (gIdx = 0; gIdx < FOREST_GRASS_CLUMPS.length; gIdx++) {
+                    this.grasses.push(mountModel(this.container, PATH_GRASS));
+                }
+            }
+            const playerLx = p.player.x - XIAOMAN_WORLD.forestOffset;
+            let activeBushZone = -1;
+            let zi = 0;
+            for (zi = 0; zi < XIAOMAN_WORLD_BUSH_ZONES.length; zi++) {
+                const bz = XIAOMAN_WORLD_BUSH_ZONES[zi];
+                const insideZone = p.player.x >= bz.x0 && p.player.x <= bz.x1
+                    && p.player.depth >= bz.depth.min && p.player.depth <= bz.depth.max && p.player.y <= 14;
+                if (insideZone) activeBushZone = zi;
+                const cx = (bz.x0 + bz.x1) * 0.5;
+                if (Math.abs(cx / 100 - camEyeX) < 9.5) {
+                    const cy = -(bz.depth.min + bz.depth.max) * 0.5;
+                    const rx = (bz.x1 - bz.x0) * 0.54;
+                    const ry = (bz.depth.max - bz.depth.min) * 0.48;
+                    const shelteredHere = insideZone && p.inBrushCover;
+                    groundFx.drawEllipse(Vec2(cx, cy), rx + (shelteredHere ? 4 : 2), ry + (shelteredHere ? 4 : 2), shelteredHere ? Color(124, 198, 160, 120) : Color(76, 132, 104, 58));
+                    groundFx.drawEllipse(Vec2(cx, cy), rx, ry, shelteredHere ? Color(48, 96, 74, 132) : Color(30, 62, 48, 98));
+                }
+            }
+            const movingInBush = activeBushZone >= 0 && (Math.abs(p.player.vx) > 8 || Math.abs(p.player.depthSpeed) > 8);
+            if (dt > 0) {
+                if (activeBushZone >= 0 && activeBushZone !== this.prevBushZone) {
+                    vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                    this.bushLeafTimer = 0;
+                } else if (movingInBush) {
+                    this.bushLeafTimer += dt;
+                    if (this.bushLeafTimer >= 0.42) {
+                        this.bushLeafTimer = 0;
+                        vfx.spawnBushLeaves(p.player.x, p.player.y, p.player.depth);
+                    }
+                } else {
+                    this.bushLeafTimer = 0;
+                }
+            }
+            this.prevBushZone = activeBushZone;
+
+            let gi = 0;
+            for (gi = 0; gi < FOREST_GRASS_CLUMPS.length; gi++) {
+                const c = FOREST_GRASS_CLUMPS[gi];
+                const worldX = forOx + c.x / 100;
+                const clump = this.grasses[gi];
+                if (Math.abs(worldX - camEyeX) > 15.0) {
+                    clump.visible = false;
+                    continue;
+                }
+                const distToPlayer = Math.abs(playerLx - c.x) + Math.abs(-p.player.depth / 100 - c.z) * 100;
+                const rustle = (c.zoneIdx >= 0 && c.zoneIdx === activeBushZone && distToPlayer < 85)
+                    ? Math.sin(this.time * 11.5 + gi * 1.7) * (movingInBush ? 6.8 : 3.2)
+                    : 0;
+                const sway = Math.sin(this.time * 1.8 + gi * 1.1) * 2.4 + rustle;
+                clump.visible = true;
+                clump.position = Vec3(worldX, 0.0, c.z);
+                clump.angles = Vec3(0, c.yaw, sway);
+                clump.scale = Vec3(c.scaleX, c.scaleY, 1.0);
+            }
+
+            if (this.twigs.length === 0) {
+                let ti = 0;
+                for (ti = 0; ti < XIAOMAN_WORLD_TWIG_XS.length; ti++) {
+                    this.twigs.push(mountModel(this.container, PATH_TWIG));
+                }
+            }
+            let curTwig = -1;
+            let ti = 0;
+            for (ti = 0; ti < XIAOMAN_WORLD_TWIG_XS.length; ti++) {
+                const tx = XIAOMAN_WORLD_TWIG_XS[ti];
+                const m = this.twigs[ti];
+                m.visible = Math.abs(tx / 100 - camEyeX) < 14.0;
+                m.position = Vec3(tx / 100, 0.005, 0.06);
+                m.angles = Vec3(0, ti * 35, 0);
+                if (!p.player.crouch && p.player.y <= 8 && Math.abs(p.player.x - tx) <= 18
+                    && Math.abs(p.player.depth + 6) <= 24
+                    && (Math.abs(p.player.vx) > 10 || Math.abs(p.player.depthSpeed) > 10)) {
+                    curTwig = ti;
+                }
+            }
+            if (curTwig >= 0 && curTwig !== this.lastSnappedTwig) {
+                vfx.spawnWoodSplinters(XIAOMAN_WORLD_TWIG_XS[curTwig], 4, p.player.depth);
+            }
+            this.lastSnappedTwig = curTwig;
+
+            if (this.creekLantern === undefined) this.creekLantern = mountModel(this.container, PATH_LANTERN);
+            this.creekLantern.visible = true;
+            this.creekLantern.position = Vec3(XIAOMAN_WORLD.forestLanternX / 100, 0.48, -0.74);
+            this.creekLantern.angles = Vec3(0, 0, Math.sin(this.time * 1.6) * 2.8);
+
+            const lampX = XIAOMAN_WORLD.forestLanternX;
+            if (Math.abs(lampX / 100 - camEyeX) < 9.5) {
+                let ri = 0;
+                for (ri = 0; ri < 4; ri++) {
+                    const phase = this.time * 2.1 + ri * 1.3;
+                    const sx = Math.sin(phase) * (4 + ri * 2.5);
+                    const w = 22 - ri * 3.5;
+                    const a = Math.round(135 - ri * 26);
+                    groundFx.drawEllipse(Vec2(lampX + sx, -26 + ri * 14), w, 2.2, Color(246, 214, 146, a));
+                }
+                glow.drawEllipse(Vec2(lampX + Math.sin(this.time * 1.7) * 3, 2), 20, 2.6, Color(242, 214, 148, 128));
+            }
+
+            if (this.boughL === undefined) {
+                this.boughL = mountModel(this.container, PATH_BOUGH);
+                this.boughR = mountModel(this.container, PATH_BOUGH);
+            }
+            const targetReveal = smoothstep(XIAOMAN_WORLD.forestOffset + 1310, XIAOMAN_WORLD.forestOffset + 1435, p.player.x);
+            this.creekReveal += (targetReveal - this.creekReveal) * Math.min(1, dt * 4.5);
+            const swayB = Math.sin(this.time * 1.4) * 1.8;
+            this.boughL.visible = true;
+            this.boughL.position = Vec3(forOx + 12.70, 1.62 + this.creekReveal * 0.14, -1.32);
+            this.boughL.angles = Vec3(0, 8 + this.creekReveal * 58, -4 + this.creekReveal * 26 + swayB);
+            this.boughL.scale = Vec3(1.18, 1.0, 1.0);
+            if (this.boughR !== undefined) {
+                this.boughR.visible = true;
+                this.boughR.position = Vec3(forOx + 15.70, 1.58 + this.creekReveal * 0.14, -1.32);
+                this.boughR.angles = Vec3(0, 172 - this.creekReveal * 58, 4 - this.creekReveal * 26 - swayB);
+                this.boughR.scale = Vec3(1.18, 1.0, 1.0);
+            }
+        } else {
+            if (this.dog !== undefined) this.dog.visible = false;
+            let i = 0;
+            for (i = 0; i < this.grasses.length; i++) this.grasses[i].visible = false;
+            for (i = 0; i < this.twigs.length; i++) this.twigs[i].visible = false;
+            if (this.creekLantern !== undefined) this.creekLantern.visible = false;
+            if (this.boughL !== undefined) this.boughL.visible = false;
+            if (this.boughR !== undefined) this.boughR.visible = false;
+        }
+
+        // 5. Zone 4：北塔实体门、守卒、桌面宣纸与暖灯（camEyeX >= 41m 或进入 tower 阶段即激活；接近塔院后无缝接管全局灯光）
+        const towerOwnsLights = p.player.x >= XIAOMAN_WORLD.towerApproachX || p.phase.indexOf("tower-") === 0;
+        if (camEyeX >= 41.0 || towerOwnsLights) {
+            this.lastTowerState = this.towerCtrl.update(
+                p,
+                dt,
+                cue.tower.seqElapsed,
+                this.moonLight,
+                this.fillLight,
+                this.roomLightA,
+                this.roomLightB,
+                vfx,
+                onShake,
+                towerOwnsLights,
+            );
+        } else {
+            this.towerCtrl.hide();
+        }
+
+        // 6. 全程平滑连续布光 + 动态 2 槽位局部点光源池（总灯光严格 ≤5 盏，段间零色温跳变）
+        if (!towerOwnsLights) {
+            const x = camEyeX;
+            const wVil = smoothstep(16.5, 20.5, x) * (1 - smoothstep(27.5, 31.0, x));
+            const wFor = smoothstep(27.5, 31.0, x);
+            const wDawn = smoothstep(42.2, 45.8, x);
+            const wTow = smoothstep(47.8, 51.0, x);
+
+            let mR = lerp(126, 174, memW);
+            let mG = lerp(164, 182, memW);
+            let mB = lerp(218, 206, memW);
+            let mInt = lerp(1.56, 1.70, memW);
+            let mPitch = -44;
+            let mYaw = -26;
+
+            let fR = lerp(56, 92, memW);
+            let fG = lerp(78, 92, memW);
+            let fB = lerp(116, 102, memW);
+            let fInt = lerp(0.44, 0.56, memW);
+
+            // 混入空村墨青冷压迫
+            mR = lerp(mR, 118, wVil); mG = lerp(mG, 152, wVil); mB = lerp(mB, 204, wVil); mInt = lerp(mInt, 1.46, wVil);
+            mPitch = lerp(mPitch, -52, wVil); mYaw = lerp(mYaw, -32, wVil);
+            fR = lerp(fR, 48, wVil); fG = lerp(fG, 66, wVil); fB = lerp(fB, 96, wVil); fInt = lerp(fInt, 0.36, wVil);
+
+            // 混入密林深雾青 -> 溪湾拂晓微暖 -> 北塔门廊基线 (126,158,208) int 1.32，与 towerCtrl 零跳变衔接！
+            const forMR = lerp(120, 166, wDawn), forMG = lerp(164, 178, wDawn), forMB = lerp(198, 212, wDawn), forMI = lerp(1.52, 1.74, wDawn);
+            const forFR = lerp(52, 82, wDawn), forFG = lerp(76, 94, wDawn), forFB = lerp(96, 116, wDawn), forFI = lerp(0.46, 0.64, wDawn);
+            mR = lerp(mR, forMR, wFor); mG = lerp(mG, forMG, wFor); mB = lerp(mB, forMB, wFor); mInt = lerp(mInt, forMI, wFor);
+            mPitch = lerp(mPitch, -46, wFor); mYaw = lerp(mYaw, -24, wFor);
+            fR = lerp(fR, forFR, wFor); fG = lerp(fG, forFG, wFor); fB = lerp(fB, forFB, wFor); fInt = lerp(fInt, forFI, wFor);
+
+            mR = lerp(mR, 126, wTow); mG = lerp(mG, 158, wTow); mB = lerp(mB, 208, wTow); mInt = lerp(mInt, 1.32, wTow);
+            mPitch = lerp(mPitch, -42, wTow); mYaw = lerp(mYaw, -34, wTow);
+            fR = lerp(fR, 62, wTow); fG = lerp(fG, 80, wTow); fB = lerp(fB, 108, wTow); fInt = lerp(fInt, 0.48, wTow);
+
+            this.moonLight.color = Color3(Math.round(mR), Math.round(mG), Math.round(mB));
+            this.moonLight.intensity = mInt;
+            this.moonLight.angles = Vec3(mPitch, mYaw, 0);
+            this.fillLight.color = Color3(Math.round(fR), Math.round(fG), Math.round(fB));
+            this.fillLight.intensity = fInt;
+
+            // 动态 2 槽位局部叙事点光源池（平滑按距离权重淡入淡出，彻底避免切换闪跳）
+            const candidates: { x: number; y: number; z: number; r: number; g: number; b: number; intensity: number; range: number }[] = [
+                { x: 2.45, y: 1.32, z: 0.42, r: 144, g: 182, b: 226, intensity: 1.25, range: 5.0 },
+                {
+                    x: p.cartAxle / 100 - 0.25 * memW,
+                    y: lerp(1.65, 1.38, memW),
+                    z: 0.72,
+                    r: Math.round(lerp(166, 255, memW)),
+                    g: Math.round(lerp(192, 192, memW)),
+                    b: Math.round(lerp(224, 108, memW)),
+                    intensity: lerp(1.05, 2.55, memW),
+                    range: lerp(3.4, 4.2, memW),
+                },
+                { x: 15.40, y: 1.55, z: -0.75, r: 255, g: 196, b: 108, intensity: 2.6 * pulse, range: 5.2 },
+                { x: 21.12, y: 0.85, z: 0.36, r: 212, g: 178, b: 134, intensity: 1.05, range: 2.8 },
+                { x: p.passed ? 27.60 : 25.75, y: 1.32, z: 0.20, r: 162, g: 198, b: 236, intensity: p.passed ? 2.25 : 1.95, range: 4.8 },
+                { x: 38.25, y: 1.85, z: 0.65, r: 154, g: 194, b: 224, intensity: 1.35, range: 6.2 },
+                { x: 43.04, y: 0.72, z: -0.62, r: 255, g: 198, b: 112, intensity: 3.0 * flick, range: 5.8 },
+                { x: 47.55, y: 1.10, z: -0.72, r: 255, g: 196, b: 118, intensity: 2.3 * pulse, range: 5.2 },
+                { x: 53.97, y: 0.72, z: 0.25, r: 255, g: 204, b: 122, intensity: 1.55 * pulse, range: 4.2 },
+            ];
+            let bestA = -1, scoreA = 0, wA = 0;
+            let bestB = -1, scoreB = 0, wB = 0;
+            let ci = 0;
+            for (ci = 0; ci < candidates.length; ci++) {
+                const c = candidates[ci];
+                const d = Math.abs(c.x - x);
+                const w = smoothstep(c.range + 7.5, c.range + 0.8, d);
+                const sc = w * c.intensity;
+                if (sc > scoreA) {
+                    bestB = bestA; scoreB = scoreA; wB = wA;
+                    bestA = ci; scoreA = sc; wA = w;
+                } else if (sc > scoreB) {
+                    bestB = ci; scoreB = sc; wB = w;
+                }
+            }
+            if (bestA >= 0) {
+                const a = candidates[bestA];
+                this.roomLightA.color = Color3(a.r, a.g, a.b);
+                this.roomLightA.intensity = a.intensity * wA;
+                this.roomLightA.range = a.range;
+                this.roomLightA.position = Vec3(a.x, a.y, a.z);
+            } else {
+                this.roomLightA.intensity = 0;
+            }
+            if (bestB >= 0) {
+                const b = candidates[bestB];
+                this.roomLightB.color = Color3(b.r, b.g, b.b);
+                this.roomLightB.intensity = b.intensity * wB;
+                this.roomLightB.range = b.range;
+                this.roomLightB.position = Vec3(b.x, b.y, b.z);
+            } else {
+                this.roomLightB.intensity = 0;
+            }
         }
     }
 
@@ -875,7 +1452,19 @@ export class Xiaoman3DEntities {
             this.dog = this.registerAnimated(mountModel(this.container, PATH_DOG));
         }
         this.dog.visible = true;
-        this.dog.position = Vec3(p.dogX / 100, 0.0, -p.dogDepth / 100);
+        let dogGround = 0;
+        for (const st of p.room.stairs) {
+            if (st.y0 === st.y1 && st.y0 > 0 && st.y0 <= 32) {
+                const dOk = st.depth === undefined || (p.dogDepth >= st.depth.min - 18 && p.dogDepth <= st.depth.max + 18);
+                if (dOk && p.dogX >= st.x0 - 24 && p.dogX <= st.x1 + 24) {
+                    const rampL = p.dogX < st.x0 ? Math.max(0, (p.dogX - (st.x0 - 24)) / 24) : 1;
+                    const rampR = p.dogX > st.x1 ? Math.max(0, ((st.x1 + 24) - p.dogX) / 24) : 1;
+                    const gy = st.y0 * Math.min(rampL, rampR);
+                    if (gy > dogGround) dogGround = gy;
+                }
+            }
+        }
+        this.dog.position = Vec3(p.dogX / 100, dogGround / 100, -p.dogDepth / 100);
 
         if (simSteps > 0) {
             const ddx = p.dogX - this.prevDogX;

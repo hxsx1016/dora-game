@@ -171,7 +171,8 @@ export class HudRenderer {
         }
 
         // 长按 R（键鼠）或长按 BACK（手柄）重试检查点 / 重开护送进度条（防止误触瞬退）
-        const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
+        const inTowerEnding = (p.room.key === "tower" || p.room.key === "xiaoman_journey")
+            && p.phase.indexOf("tower-") === 0 && p.phase !== "tower-wait";
         const inPrologueIntro = (p.room.key === "prologue" || p.room.key === "city_night")
             && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
         const canRetryNow = !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive && !p.isStoryDialogActive();
@@ -719,7 +720,7 @@ export class HudRenderer {
         }
 
         if (p.childMode) {
-            const aiming = p.room.key === "village" && p.hasBottle;
+            const aiming = (p.room.key === "village" || p.room.key === "xiaoman_journey") && p.hasBottle;
             if (touchMode && (!aiming || p.aimHold <= 0)) {
                 return;
             }
