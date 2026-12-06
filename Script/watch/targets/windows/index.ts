@@ -187,6 +187,9 @@ class WindowsInputDriver implements TargetInputDriver {
         input.inputMode = "kbm";
         const s = this.kbm.sample(input.getStageViewport(), safeDt);
 
+        if (s.kbPressed || (s.mouseClicked && s.mouseInsideStage)) {
+            input.kbmActivitySeq += 1;
+        }
         if (s.anyKb || s.mouseMoved || (s.mouseClicked && s.mouseInsideStage)) {
             input.userInteracted = true;
         }

@@ -192,14 +192,17 @@ function applyWindowFocusState(focused: boolean, eventLabel: string): void {
     windowFocused = focused;
     if (fe !== undefined) {
         if (focused) {
-            // 恢复顺序由 AudioDirector 保证：先 unfreeze（总线仍为 0）→ 落暂停目标 → 淡入
-            fe.audio.setAppSuspended(false);
+            // 恢复顺序：先同步暂停状态再解除挂起（保证 setAppSuspended(false) 读到准确的 paused 标志与 0.42x 目标）
             const pausedNow = play !== undefined && play.paused && fe.screen === "play";
             fe.audio.setPaused(pausedNow);
+            fe.audio.setAppSuspended(false);
             fe.audio.diagEvent("focusGained(" + eventLabel + ")");
         } else {
+            // 移动端 DidEnterBackground / 非桌面后台冻结时主循环立即停摆，必须同步静音并 freeze，不能等 9 帧淡出
+            const immediateFreeze = eventLabel === "DidEnterBackground"
+                || (!isDesktopNative() && eventLabel === "WillEnterBackground");
             fe.audio.diagEvent("focusLost(" + eventLabel + ")");
-            fe.audio.setAppSuspended(true);
+            fe.audio.setAppSuspended(true, immediateFreeze);
         }
     }
     syncPowerMode();
@@ -209,8 +212,10 @@ function syncPowerMode(): void {
     if (!isDesktopNative()) {
         return;
     }
-    // 仅在窗口失焦/切后台时启用 idled 省电，避免片头/标题/暂歇菜单因 SDL_WaitEvent 冻结动效或切页后需晃鼠标才刷新。
-    const wantIdle = !windowFocused;
+    // 仅在窗口失焦且音频挂起软淡出 + 静音等待全部完成后才启用 idled 省电，
+    // 避免刚失焦就进入 SDL_WaitEvent 阻塞主循环把音频淡出卡死在半途。
+    const audioFadingOut = fe !== undefined && fe.audio.isSuspendFadingOut();
+    const wantIdle = !windowFocused && !audioFadingOut;
     if (lastAppliedIdle === wantIdle) {
         return;
     }
@@ -892,6 +897,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 play.paused = true;
                 play.cancelBottleAim(input);
                 fe.menus.openPause();
+                fe.audio.setPaused(true);
             }
             applyWindowFocusState(false, eventType);
             return;
@@ -1359,11 +1365,11 @@ function tick(frameDt: number): void {
         }
     }
     // 音频挂起看门狗：窗口已在前台却仍处于挂起态（漏了 WindowFocusGained 等事件）→ 强制恢复，
-    // 杜绝「进双人线后声音没了」这类挂起态粘连造成的永久静音。
+    // 杜绝挂起态粘连造成的永久静音；恢复前先同步暂停态，防止暂停回焦 BGM 满音量爆冲。
     if (fe !== undefined && windowFocused && fe.audio.isAppSuspended()) {
-        fe.audio.setAppSuspended(false);
         const pausedNow = play !== undefined && play.paused && fe.screen === "play";
         fe.audio.setPaused(pausedNow);
+        fe.audio.setAppSuspended(false);
         fe.audio.diagEvent("watchdog-resume");
     }
     if (pendingWinSizeSaveTimer > 0) {

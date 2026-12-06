@@ -497,6 +497,12 @@ export class PrologueIntroPlugin implements FeRenderPlugin {
                 this.heartbeatHz = 0;
                 this.heartbeatPulse = 0;
             }
+            // live 模式下离开 prologue-wake 后由 SoundscapeDirector.scene_main_amb 统一接管环境底噪，
+            // 及时淡出 fe03_night_fire，避免在 prologue-shadow..give 双播叠加以及泄漏贯穿整个第一幕。
+            if (this.fireLoopActive && phase !== "prologue-wake") {
+                this.fireLoopActive = false;
+                ctx.audio.stopLoop("fe03_night_fire", 0.35);
+            }
         }
 
         // 监听未来后端一次性事件（若有）

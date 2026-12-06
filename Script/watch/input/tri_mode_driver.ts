@@ -662,7 +662,8 @@ export class TriModeInputDriver implements TargetInputDriver {
         const gp = this.gamepadRouter.consumeSnapshot();
         const kbm = this.kbm.sample(input.getStageViewport(), safeDt);
 
-        if (kbm.anyKb || kbm.anyRealMouseEvent || touch.hadRealTouch) {
+        // 仅由确定需要前台焦点的键鼠离散动作（按键/点击）递增，避免后台鼠标划过/滚轮/触屏误触发焦点恢复
+        if (kbm.kbPressed || kbm.mouseClicked) {
             input.kbmActivitySeq += 1;
         }
         if (kbm.anyKb || kbm.anyRealMouseEvent || gp.hadGamepadInput || touch.hadRealTouch) {

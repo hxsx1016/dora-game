@@ -16,6 +16,9 @@ local Dora = require("Dora")
 local new = require("lualib_bundle").__TS__New
 local Input = require("Script.watch.input").Input
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+local rooms = require("Script.watch.rooms")
+local play = require("Script.watch.play")
+local runmod = require("Script.watch.run")
 
 local pass = 0
 local fail = 0
@@ -213,35 +216,138 @@ do
 		"id=" .. a:getCurrentBgmId())
 end
 
--- ---------------------------------------------------------------- 9. 慢时换弹 worldPlaySpeed 淡变
+-- ---------------------------------------------------------------- 9. 慢时换弹：不改总线 playSpeed、滤波按期卸载、暂停优先级与无 60Hz 互掐
 do
+	a:setSpaceMuffled(true)
+	step(4)
+	a:setSpaceMuffled(false)
+	step(25)
+	check("9.0 空闲环境低通滤波器淡出后真正卸载",
+		a.windFilterAttached == false and a.ambFilterAttached == false and a.waterFilterAttached == false,
+		string.format("wind=%s amb=%s water=%s", tostring(a.windFilterAttached), tostring(a.ambFilterAttached), tostring(a.waterFilterAttached)))
+
 	a:setWorldPlaySpeed(0.25)
-	check("9.1 慢时速度与 BGM 闷音生效",
-		math.abs(a.worldPlaySpeed - 0.25) < 0.001 and a.bgmMuffled == true,
-		"speed=" .. string.format("%.2f", a.worldPlaySpeed))
+	check("9.1 慢时速度与 BGM 闷音生效且总线 playSpeed 恒为 1.0",
+		math.abs(a.worldPlaySpeed - 0.25) < 0.001
+		and a.bgmMuffled == true
+		and a.envFilterMode == "slowmo"
+		and math.abs(a.buses.ambience.playSpeed - 1.0) < 0.001
+		and math.abs(a.buses.wind.playSpeed - 1.0) < 0.001,
+		string.format("speed=%.2f ambPS=%.2f envMode=%s", a.worldPlaySpeed, a.buses.ambience.playSpeed, tostring(a.envFilterMode)))
+
+	-- 暂停优先级高于慢时（换弹中按 Esc 暂停切到 pause 1350Hz，恢复后回到 slowmo 950Hz）
+	a:setPaused(true)
+	check("9.2 暂停优先级高于慢时滤波", a.bgmFilterMode == "pause" and a.envFilterMode == "pause",
+		"bgm=" .. tostring(a.bgmFilterMode) .. " env=" .. tostring(a.envFilterMode))
+	a:setPaused(false)
+	check("9.3 取消暂停回到慢时滤波", a.bgmFilterMode == "slowmo" and a.envFilterMode == "slowmo",
+		"bgm=" .. tostring(a.bgmFilterMode) .. " env=" .. tostring(a.envFilterMode))
+
 	a:setWorldPlaySpeed(1.0)
-	check("9.2 恢复常速且解除闷音",
+	check("9.4 恢复常速且解除闷音",
 		math.abs(a.worldPlaySpeed - 1.0) < 0.001 and a.bgmMuffled == false,
 		"speed=" .. string.format("%.2f", a.worldPlaySpeed))
+	step(25)
+	check("9.5 BGM/环境低通回到 none 并卸载滤波器",
+		a.bgmFilterMode == "none" and a.envFilterMode == "none"
+		and a.bgmFilterAttached == false and a.ambFilterAttached == false,
+		string.format("mode=%s/%s att=%s/%s", tostring(a.bgmFilterMode), tostring(a.envFilterMode), tostring(a.bgmFilterAttached), tostring(a.ambFilterAttached)))
+
+	-- 肉鸽展卷抽屉与换弹共存：renderPlay 连续 30 帧不得 60Hz 互掐或刷屏 slowmo-exit
+	local rEsc = runmod.createRun(20261124, "official")
+	rEsc.story.route = "soldier"
+	rEsc.story.settled = true
+	local pEsc = new(play.Play, rooms.ESCORT1_ROOM, nil, rEsc)
+	fe.screen = "play"
+	fe:bindPlay(pEsc, 1280, 720)
+	local diagBefore = #a.diagLines
+	for _ = 1, 30 do
+		fe:renderPlay(DT, pEsc, inp, 1280, 720)
+	end
+	local slowmoExits = 0
+	for idx = diagBefore + 1, #a.diagLines do
+		if string.find(a.diagLines[idx], "slowmo-exit", 1, true) ~= nil then
+			slowmoExits = slowmoExits + 1
+		end
+	end
+	check("9.6 肉鸽选卡与换弹插件单点仲裁无 60Hz 乒乓",
+		slowmoExits == 0 and a.worldPlaySpeed < 0.5 and a.bgmMuffled == true,
+		string.format("exits=%d speed=%.2f muffled=%s", slowmoExits, a.worldPlaySpeed, tostring(a.bgmMuffled)))
+	a:stopRoomTransient()
+	fe.screen = "title"
+	fe:renderMenu(DT, inp, 1280, 720)
 	step(20)
-	check("9.3 BGM 低通回到 none", a.bgmFilterMode == "none", "mode=" .. tostring(a.bgmFilterMode))
 end
 
--- ---------------------------------------------------------------- 10. 幂等与诊断日志
+-- ---------------------------------------------------------------- 10. 幂等、立刻冻结、静音、序章不泄漏、自愈上限与诊断日志
 do
+	-- 10.1/10.2 幂等与即时冻结（移动端/Web 后台冻结不依赖 9 帧淡出）
 	a:setAppSuspended(true)
-	step(12)
+	step(15)
+	check("10.0 桌面软淡出+静音保持结束后 isSuspendFadingOut 为 false",
+		a:isSuspendFadingOut() == false and a:getSuspendGain() == 0)
 	a:setAppSuspended(true)
 	check("10.1 重复挂起幂等", a:isAppSuspended() == true and a:getSuspendGain() == 0)
 	a:setAppSuspended(false)
 	a:setAppSuspended(false)
 	check("10.2 重复恢复幂等", a:isAppSuspended() == false)
 	step(20)
+
+	-- 即时冻结模式 + 挂起态起播延迟到恢复后启动
+	a:setAppSuspended(true, true)
+	check("10.3 即时挂起首帧总线立刻归零且无 pending",
+		a:isAppSuspended() == true and a:getSuspendGain() == 0 and a.bgmBus.volume == 0 and a:isSuspendFadingOut() == false,
+		string.format("gain=%.3f bus=%.3f", a:getSuspendGain(), a.bgmBus.volume))
+	a:playBgm("deferred_test", "assets/audio/bgm/reunion_hand_in_hand.ogg", { volume = 0.8, fadeIn = 0.3, looping = true })
+	check("10.4 挂起期间切曲不提前启动未冻结声部",
+		a:getCurrentBgmId() == "deferred_test" and a.bgmCurrent.source == nil,
+		"src=" .. tostring(a.bgmCurrent and a.bgmCurrent.source))
+	a:setAppSuspended(false)
+	step(20)
+	check("10.5 恢复后延迟曲目自动补起播放",
+		a:getCurrentBgmId() == "deferred_test" and a.bgmCurrent.source ~= nil and a.bgmCurrent.source.playing,
+		"playing=" .. tostring(a.bgmCurrent and a.bgmCurrent.source and a.bgmCurrent.source.playing))
+
+	-- 静音一致性与调大音量自动解静音
+	a:setAllMuted(true)
+	check("10.6 isAllMuted 同时检查 bgmMuted", a:isAllMuted() == true)
+	a.bgmMuted = false
+	check("10.7 仅 BGM 未静音时 isAllMuted 返回 false", a:isAllMuted() == false)
+	a:setAllMuted(true)
+	a:applyUserVolumes({ masterVol = 0.2, bgmVol = 0.8, sfxVol = 0.9, voiceVol = 1.0 })
+	a:applyUserVolumes({ masterVol = 0.8, bgmVol = 0.8, sfxVol = 0.9, voiceVol = 1.0 })
+	check("10.8 调高总音量滑块自动解除静音", a:isAllMuted() == false, "muted=" .. tostring(a:isAllMuted()))
+	a:applyUserVolumes({ masterVol = 1.0, bgmVol = 0.8, sfxVol = 0.9, voiceVol = 1.0 })
+
+	-- 序章 fe03_night_fire 离开 prologue-wake 后立刻停播不泄漏
+	local pCity = new(play.Play, rooms.PROLOGUE_ROOM)
+	pCity.phase = "prologue-wake"
+	fe.screen = "play"
+	fe:bindPlay(pCity, 1280, 720)
+	fe:renderPlay(DT, pCity, inp, 1280, 720)
+	local hasFireInWake = a.activeLoops["fe03_night_fire"] ~= nil
+	pCity.phase = "prologue-shadow"
+	fe:renderPlay(DT, pCity, inp, 1280, 720)
+	local hasFireInShadow = a.activeLoops["fe03_night_fire"] ~= nil
+	check("10.9 序章离开 prologue-wake 后停掉 fe03_night_fire 不与 scene_main_amb 双播泄漏",
+		hasFireInWake == true and hasFireInShadow == false,
+		string.format("wake=%s shadow=%s", tostring(hasFireInWake), tostring(hasFireInShadow)))
+	a:stopRoomTransient()
+
+	-- 健康自检遵守最大重试上限（缺失文件不再无限 recoverBgm）
+	a:playBgm("broken_cap", "assets/audio/bgm/__missing_cap__.ogg", { volume = 0.8, fadeIn = 0.1, looping = true })
+	healthStep(380) -- > 4 轮 90 帧
+	check("10.10 健康自检遵守单曲最大恢复上限（不无限刷盘）",
+		a.bgmRecoverAttempts <= 3,
+		"attempts=" .. tostring(a.bgmRecoverAttempts))
+	a:playBgm("title", "assets/audio/bgm/title_westward_watch.ogg", { volume = 0.8, fadeIn = 0.2, looping = true })
+	step(20)
+
 	a:diagEvent("verify-probe")
 	a:flushDiag()
 	local diagPath = Dora.Path(Dora.Content.writablePath, "audio-diag.log")
 	local diagText = Dora.Content:exist(diagPath) and Dora.Content:load(diagPath) or ""
-	check("10.3 诊断日志可落盘", type(diagText) == "string" and string.find(diagText, "verify-probe", 1, true) ~= nil,
+	check("10.11 诊断日志可落盘", type(diagText) == "string" and string.find(diagText, "verify-probe", 1, true) ~= nil,
 		"path=" .. tostring(diagPath) .. " len=" .. tostring(type(diagText) == "string" and #diagText or -1))
 end
 

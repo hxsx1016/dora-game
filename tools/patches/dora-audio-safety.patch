@@ -1,0 +1,85 @@
+diff --git a/Source/3rdParty/soloud/core/soloud.cpp b/Source/3rdParty/soloud/core/soloud.cpp
+index 89c93b7..f3cf4b9 100644
+--- a/Source/3rdParty/soloud/core/soloud.cpp
++++ b/Source/3rdParty/soloud/core/soloud.cpp
+@@ -809,6 +809,7 @@ namespace SoLoud
+ 					__m128 f = _mm_load_ps(&aBuffer.mData[c]);
+ 					c += 4;
+ 					f = _mm_mul_ps(f, vol);
++					f = _mm_and_ps(f, _mm_cmpeq_ps(f, f));
+ 					vol = _mm_add_ps(vol, vdelta);
+ 
+ 					//float u1 = (f1 > -1.65f);
+@@ -864,6 +865,7 @@ namespace SoLoud
+ 					__m128 f = _mm_load_ps(&aBuffer.mData[c]);
+ 					c += 4;
+ 					f = _mm_mul_ps(f, vol);
++					f = _mm_and_ps(f, _mm_cmpeq_ps(f, f));
+ 					vol = _mm_add_ps(vol, vdelta);
+ 
+ 					//f1 = (f1 <= -1) ? -1 : (f1 >= 1) ? 1 : f1;
+diff --git a/Source/3rdParty/soloud/filter/soloud_biquadresonantfilter.cpp b/Source/3rdParty/soloud/filter/soloud_biquadresonantfilter.cpp
+index d49eedb..a1cd258 100644
+--- a/Source/3rdParty/soloud/filter/soloud_biquadresonantfilter.cpp
++++ b/Source/3rdParty/soloud/filter/soloud_biquadresonantfilter.cpp
+@@ -27,6 +27,7 @@ Based on "Using the Biquad Resonant Filter",
+ Phil Burk, Game Programming Gems 3, p. 606
+ */
+ 
++#include <cmath>
+ #include <math.h>
+ #include <string.h>
+ #include "soloud.h"
+@@ -38,10 +39,18 @@ namespace SoLoud
+ 	{
+ 		mDirty = 0;
+ 
+-		float omega = (float)((2.0f * M_PI * mParam[FREQUENCY]) / mSamplerate);
++		float sr = (std::isfinite(mSamplerate) && mSamplerate > 1.0f) ? mSamplerate : 44100.0f;
++		float maxFreq = sr * 0.45f;
++		float freq = mParam[FREQUENCY];
++		if (!std::isfinite(freq) || freq < 10.0f) freq = 10.0f;
++		if (freq > maxFreq) freq = maxFreq;
++		float res = mParam[RESONANCE];
++		if (!std::isfinite(res) || res < 0.1f) res = 0.1f;
++
++		float omega = (float)((2.0f * M_PI * freq) / sr);
+ 		float sin_omega = (float)sin(omega);
+ 		float cos_omega = (float)cos(omega);
+-		float alpha = sin_omega / (2.0f * mParam[RESONANCE]);
++		float alpha = sin_omega / (2.0f * res);
+ 		float scalar = 1.0f / (1.0f + alpha);
+ 
+ 		switch ((int)(mParam[TYPE]))
+@@ -115,6 +124,17 @@ namespace SoLoud
+ 		int c = 0;
+ 
+ 		BQRStateData &s = mState[aChannel];
++		if (!std::isfinite(s.mY1) || !std::isfinite(s.mY2) || !std::isfinite(s.mX1) || !std::isfinite(s.mX2))
++		{
++			s.mX1 = 0;
++			s.mX2 = 0;
++			s.mY1 = 0;
++			s.mY2 = 0;
++		}
++		if (!std::isfinite(mParam[WET]) || mParam[WET] <= 1e-6f)
++		{
++			return;
++		}
+ 
+ 		// make sure we access pairs of samples (one sample may be skipped)
+ 		aSamples = aSamples & ~1; 
+@@ -138,6 +158,13 @@ namespace SoLoud
+ 			s.mX1 = s.mX2;
+ 			s.mX2 = x;
+ 		}
++		if (!std::isfinite(s.mY1) || !std::isfinite(s.mY2))
++		{
++			s.mX1 = 0;
++			s.mX2 = 0;
++			s.mY1 = 0;
++			s.mY2 = 0;
++		}
+ 		// If we skipped a sample earlier, patch it by just copying the previous.
+ 		if (osamples != aSamples)
+ 			aBuffer[c] = aBuffer[c - 1];

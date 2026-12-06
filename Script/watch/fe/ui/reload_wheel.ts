@@ -409,9 +409,6 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
         // 无论是否暂停都先刷新面板布局，保证暂停帧屏幕坐标稳定
         this.computePanelPlacement(ctx);
 
-        // 慢时音速同步：开盘按 timeScale 降速，收盘/切房立即恢复 1x
-        ctx.audio.setWorldPlaySpeed(rs.active ? Math.max(0.25, Math.min(1, ctx.view.timeScale)) : 1);
-
         // 暂停态严格冻结全部倒计时、收尾动画、VFX 与输入状态，不丢路径
         if (ctx.paused) {
             this.resetInputEdges(ctx.input.isTouchMode());
@@ -751,19 +748,21 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
             this.dragging = false;
             return;
         }
-        // 仅在实际连入节点时亮起并按步数发声（排演或非 live 补播）
-        this.nodePulseSeq += 1;
-        const stepIdx = Math.max(1, Math.min(6, this.lastKnownPath.length));
-        const pitched = "assets/audio/combat/reload_node_" + stepIdx + ".ogg";
-        const nodePath = Content.exist(pitched) ? pitched : "assets/audio/combat/reload_node.ogg";
-        ctx.audio.playOnce(
-            "fe02:reload_node:r" + ctx.events.roomSessionId + ":n" + this.nodePulseSeq + ":" + node,
-            "sfx",
-            nodePath,
-            0.78,
-            "reload:node:" + node,
-            ctx.p.ticks,
-        );
+        // 仅在排演模式本地补播（live 模式由后端 reloadNode 事件经 audio.ingestEvents 统一发声，避免双播回声）
+        if (ctx.view.isRehearsal) {
+            this.nodePulseSeq += 1;
+            const stepIdx = Math.max(1, Math.min(6, this.lastKnownPath.length));
+            const pitched = "assets/audio/combat/reload_node_" + stepIdx + ".ogg";
+            const nodePath = Content.exist(pitched) ? pitched : "assets/audio/combat/reload_node.ogg";
+            ctx.audio.playOnce(
+                "fe02:reload_node:r" + ctx.events.roomSessionId + ":n" + this.nodePulseSeq + ":" + node,
+                "sfx",
+                nodePath,
+                0.78,
+                "reload:node:" + node,
+                ctx.p.ticks,
+            );
+        }
     }
 
     private triggerInvalidReset(ctx: FePluginContext, activePath: number[], flashError: boolean): void {
@@ -773,10 +772,12 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
         this.kbCursor = RELOAD_START_NODE;
         this.lastKnownPath = [RELOAD_START_NODE];
         // Live 与 Rehearsal 均将重复起点 0 视作清回 [0] 且不重计 4 秒倒计时
-        if (activePath.length > 1) {
+        const submittedReset = activePath.length > 1;
+        if (submittedReset) {
             this.submitIntent(ctx.p, { kind: "reloadTapNode", node: RELOAD_START_NODE });
         }
-        if (flashError) {
+        // live 模式下 submittedReset 会触发后端 reloadInvalid 事件发声；仅排演或起点原地误触时本地补播
+        if (flashError && (ctx.view.isRehearsal || !submittedReset)) {
             this.nodePulseSeq += 1;
             ctx.audio.playOnce(
                 "fe02:reload_invalid:r" + ctx.events.roomSessionId + ":e" + this.nodePulseSeq,

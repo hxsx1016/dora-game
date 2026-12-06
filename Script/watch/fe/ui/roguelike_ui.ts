@@ -302,6 +302,11 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         return this.ledgerOpen;
     }
 
+    /** 当前展卷/札记聚焦缩放系数（供 Frontend 单点汇总慢时音频，避免与 ReloadWheelPlugin 互掐） */
+    getFocusScale(): number {
+        return this.focusScale;
+    }
+
     /** 是否处于宣纸札记或折筹重整全屏柔幕态（此时压隐底层 HUD 与入房章名，防 TextPool 透穿） */
     isModalOverlayActive(): boolean {
         return this.ledgerOpen || this.deathRecapT > 0.05;
@@ -717,9 +722,6 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         }
         if (this.contract !== undefined) {
             this.contract.setFocusTimeScale(this.focusScale);
-        }
-        if (!ctx.view.reloadSession.active) {
-            ctx.audio.setWorldPlaySpeed(Math.max(0.25, Math.min(1, this.focusScale)));
         }
 
         if (this.ledgerOpen) {
