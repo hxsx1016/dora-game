@@ -540,6 +540,135 @@ do
 	fe.contract:exitRehearsal()
 end
 
+----------------------------------------------------------------------
+-- 8. 实机博物馆展厅陈列（5 展位 + 馆藏细看卡 + 坐标对齐 + 西窗零软锁闭环）
+----------------------------------------------------------------------
+do
+	local runmod = require("Script.watch.run")
+	local touchMeta = require("Script.watch.input.touch_interact_meta")
+	local chapArchive = runmod.createArchive()
+	local rChap = runmod.createRun(20261206, "chapter", chapArchive)
+	local pM = new(play.Play, rooms.MUSEUM_ROOM, nil, rChap)
+	local inp = newInput()
+	fe.contract:exitRehearsal()
+	fe:bindPlay(pM, 1280, 720)
+	fe:renderPlay(DT, pM, inp, 1280, 720)
+
+	local stInit = wellPl:getDebugState()
+	check("8.1 实机直入博物馆锁定 5 展位与背景对齐坐标",
+		stInit.exhibitCount == 5
+		and math.abs(stInit.caseX - 638) < 0.01
+		and math.abs(stInit.lampX - 1140) < 0.01
+		and stInit.museumPhase == "hall_walk"
+		and fe.narrative.letterbox < 0.01,
+		string.format("ex=%d caseX=%.1f lampX=%.1f phase=%s lb=%.3f",
+			stInit.exhibitCount, stInit.caseX, stInit.lampX, tostring(stInit.museumPhase), fe.narrative.letterbox))
+
+	-- 逐一走过 5 个展位并核对近距检测
+	local expectedIds = {
+		{ x = 113, id = "coastal_map" },
+		{ x = 283, id = "garrison_relics" },
+		{ x = 456, id = "ming_fort_print" },
+		{ x = 638, id = "waist_token_case" },
+		{ x = 810, id = "tower_ledger" },
+	}
+	local allMatched = true
+	local mismatchInfo = ""
+	for _, spec in ipairs(expectedIds) do
+		pM.player.x = pM.ox + spec.x
+		fe:renderPlay(DT, pM, inp, 1280, 720)
+		local st = wellPl:getDebugState()
+		if st.nearExhibitId ~= spec.id then
+			allMatched = false
+			mismatchInfo = string.format("at x=%d got=%s want=%s", spec.x, tostring(st.nearExhibitId), spec.id)
+			break
+		end
+	end
+	check("8.2 实机五处展位坐标与近距观展检测全命中", allMatched, mismatchInfo)
+
+	-- 8.3 打开馆藏细看卡、左右切件遍览 5 件并关闭
+	pM.player.x = pM.ox + 113
+	fe:renderPlay(DT, pM, inp, 1280, 720)
+	inp.interact.pressed = true
+	fe:renderPlay(DT, pM, inp, 1280, 720)
+	inp.interact.pressed = false
+	local stOpen1 = wellPl:getDebugState()
+	local openedFirst = fe:isMuseumExhibitOpen() == true and stOpen1.activeExhibitId == "coastal_map" and stOpen1.inspectedCount == 1
+	local visitedOrder = { stOpen1.activeExhibitId }
+	for _ = 1, 4 do
+		inp.moveX = 1
+		fe:renderPlay(DT, pM, inp, 1280, 720)
+		inp.moveX = 0
+		fe:renderPlay(DT, pM, inp, 1280, 720)
+		visitedOrder[#visitedOrder + 1] = wellPl:getDebugState().activeExhibitId
+	end
+	local stAll5 = wellPl:getDebugState()
+	fe:closeMuseumExhibit()
+	fe:renderPlay(DT, pM, inp, 1280, 720)
+	local stClosed = wellPl:getDebugState()
+	check("8.3 馆藏细看卡按 E 打开、方向键遍览 5 件并干净收起",
+		openedFirst
+		and stAll5.inspectedCount == 5
+		and visitedOrder[2] == "garrison_relics"
+		and visitedOrder[3] == "ming_fort_print"
+		and visitedOrder[4] == "waist_token_case"
+		and visitedOrder[5] == "tower_ledger"
+		and fe:isMuseumExhibitOpen() == false
+		and stClosed.activeExhibitId == "",
+		string.format("count=%d closed=%s order=%s", stAll5.inspectedCount, tostring(fe:isMuseumExhibitOpen()), table.concat(visitedOrder, ",")))
+
+	-- 8.4 触屏交互动态标签：展位显示「观展」，西窗显示「转灯」
+	pM.player.x = pM.ox + 638
+	local metaEx = touchMeta.deriveInteractActionMeta(pM, "", false, false)
+	pM.player.x = pM.ox + 1140
+	local metaLamp = touchMeta.deriveInteractActionMeta(pM, "", false, false)
+	check("8.4 触屏交互键在展位显示观展、在西窗显示转灯",
+		metaEx.label == "观展" and metaEx.available == true
+		and metaLamp.label == "转灯" and metaLamp.available == true,
+		string.format("ex=%s/%s lamp=%s/%s", tostring(metaEx.label), tostring(metaEx.subLabel), tostring(metaLamp.label), tostring(metaLamp.subLabel)))
+
+	-- 8.5 实机全链路零软锁：从入口 x=80 一路走到西窗 x=1140（跳过旧 x=200）→ 自动收械推进 → 按 E 转灯并离馆
+	local pFlow = new(play.Play, rooms.MUSEUM_ROOM, nil, runmod.createRun(20261206, "chapter", chapArchive))
+	fe:bindPlay(pFlow, 1280, 720)
+	local function stepFrame(pressE)
+		inp.interact.pressed = pressE == true
+		pFlow:update(play.STEP, inp)
+		fe:renderPlay(DT, pFlow, inp, 1280, 720)
+		inp.interact.pressed = false
+	end
+	pFlow.player.x = pFlow.ox + 80
+	stepFrame(false)
+	local startPhase = pFlow.phase
+	pFlow.player.x = pFlow.ox + 638
+	stepFrame(false)
+	stepFrame(false)
+	local midPhase = pFlow.phase
+	pFlow.player.x = pFlow.ox + 1140
+	stepFrame(false)
+	local nearLampOk = wellPl:getDebugState().nearLamp == true
+	stepFrame(true)
+	stepFrame(false)
+	local lampTurnStarted = wellPl:getDebugState().museumPhase == "lamp_turn" and pFlow.phase == "museum-return"
+	for _ = 1, 650 do
+		stepFrame(false)
+		if pFlow.wantRoom ~= "" then
+			break
+		end
+	end
+	check("8.5 实机一路右行自动收械、西窗转灯零软锁且不污染档案",
+		startPhase == "museum-cabinet"
+		and midPhase == "museum-hall"
+		and nearLampOk
+		and lampTurnStarted
+		and pFlow.wantRoom == "prologue"
+		and chapArchive.museumSeen == false
+		and chapArchive.museumPhase == "locked",
+		string.format("start=%s mid=%s nearLamp=%s turn=%s mPhase=%s pPhase=%s want=%s archSeen=%s",
+			tostring(startPhase), tostring(midPhase), tostring(nearLampOk), tostring(lampTurnStarted),
+			tostring(wellPl:getDebugState().museumPhase), tostring(pFlow.phase),
+			tostring(pFlow.wantRoom), tostring(chapArchive.museumSeen)))
+end
+
 package.loaded["watch.fe"] = prevWatchFe
 root:cleanup()
 

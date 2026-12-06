@@ -1375,7 +1375,7 @@ function syncFrameAdapters(frameDt: number): void {
     const touchOverlayVisible = input.shouldShowTouchControls() && !stageVp.isPortrait && !fullscreenUi;
     const hudPauseBox = !fullscreenUi && isPlayMode && fe !== undefined && p !== undefined
         && !p.paused && !p.escortFailed && !p.craftBench.active && !p.reloadOpen
-        && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
+        && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen() && !fe.isMuseumExhibitOpen()
         ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
         : undefined;
     // 演练关快捷钮与随用随教卡关闭钮：仅非全屏菜单态注册，传入舞台像素宽高并在 frontend 内按 uiScale 换算 UI 坐标
@@ -1570,7 +1570,29 @@ function applyRoomTransition(p: Play): boolean {
     }
     const key = p.wantRoom;
     p.wantRoom = "";
-    const idx = roomIndexByKey(key);
+    // 章节直达试玩博物馆结束时优雅返回选章页，不把玩家丢进旧独立序章；
+    // 正式局离馆回柜边则优先接回无缝第一幕 city_night（保留 museumReturn 站回柜边等待递腰牌）。
+    if (p.room.key === "museum" && key === "prologue" && !p.restartStory) {
+        if (storyRun?.source === "chapter") {
+            flushProfile();
+            if (fe !== undefined) {
+                fe.audio.stopRoomTransient();
+                fe.menus.setArchiveState(profile);
+                fe.menus.refreshSaveSlots();
+                fe.menus.openChapters(roomIndexByKey("museum"));
+                fe.screen = "chapters";
+                fe.showToast("番外 · 博物馆西厅观展结束", 2.2);
+            }
+            input?.clearTransient(true);
+            clock.reset();
+            return true;
+        }
+    }
+    const resolvedKey = (p.room.key === "museum" && key === "prologue" && !p.restartStory
+        && storyRun?.source === "official" && roomIndexByKey("city_night") >= 0)
+        ? "city_night"
+        : key;
+    const idx = roomIndexByKey(resolvedKey);
     if (idx < 0) {
         return false;
     }
@@ -1795,6 +1817,18 @@ function tickFrontend(frameDt: number): void {
         input.pause.pressed = false;
         input.retry.pressed = false;
         input.fire.pressed = false;
+    }
+
+    if (!p.paused && fe.isMuseumExhibitOpen()) {
+        if (input.pause.pressed) {
+            fe.closeMuseumExhibit();
+            input.consumeEdges();
+            return;
+        }
+        clock.reset();
+        fe.renderPlay(frameDt, p, input, stageVp.stageW, stageVp.stageH);
+        input.consumeEdges();
+        return;
     }
 
     if (!p.paused && fe.roguelikeUi.isLedgerOpen()) {

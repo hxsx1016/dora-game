@@ -88,81 +88,81 @@ local moveNpcX = ____npc_nav.moveNpcX -- 40
 local projectSafeTarget = ____npc_nav.projectSafeTarget -- 40
 local resetNavState = ____npc_nav.resetNavState -- 40
 local stepNpcNav25D = ____npc_nav.stepNpcNav25D -- 40
-function makeActor(room, index) -- 8485
-	local sp = room.spawns -- 8486
-	if index < 0 or index >= #sp then -- 8486
-		return { -- 8488
-			x = 0, -- 8488
-			y = 0, -- 8488
-			depth = 0, -- 8488
-			depthSpeed = 0, -- 8488
-			vx = 0, -- 8488
-			vy = 0, -- 8488
-			w = CHILD_W, -- 8488
-			h = CHILD_H, -- 8488
-			onGround = true, -- 8488
-			facing = 1, -- 8488
-			crouch = false, -- 8488
-			rollT = 0, -- 8488
-			covered = false, -- 8488
-			alive = false -- 8488
-		} -- 8488
-	end -- 8488
-	local s = sp[index + 1] -- 8490
-	local child = s.h < SOLDIER_H -- 8491
-	local ground = room.depth -- 8492
-	local depth = ground == nil and 0 or math.max( -- 8493
-		ground.min, -- 8493
-		math.min(ground.max, s.depth or 0) -- 8493
-	) -- 8493
-	return { -- 8494
-		x = s.x, -- 8495
-		y = s.y, -- 8495
-		depth = depth, -- 8495
-		depthSpeed = 0, -- 8495
-		vx = 0, -- 8495
-		vy = 0, -- 8495
-		w = child and CHILD_W or SOLDIER_W, -- 8496
-		h = child and CHILD_H or SOLDIER_H, -- 8497
-		onGround = true, -- 8498
-		facing = 1, -- 8498
-		crouch = false, -- 8498
-		rollT = 0, -- 8498
-		covered = false, -- 8498
-		alive = true -- 8498
-	} -- 8498
-end -- 8498
+function makeActor(room, index) -- 8506
+	local sp = room.spawns -- 8507
+	if index < 0 or index >= #sp then -- 8507
+		return { -- 8509
+			x = 0, -- 8509
+			y = 0, -- 8509
+			depth = 0, -- 8509
+			depthSpeed = 0, -- 8509
+			vx = 0, -- 8509
+			vy = 0, -- 8509
+			w = CHILD_W, -- 8509
+			h = CHILD_H, -- 8509
+			onGround = true, -- 8509
+			facing = 1, -- 8509
+			crouch = false, -- 8509
+			rollT = 0, -- 8509
+			covered = false, -- 8509
+			alive = false -- 8509
+		} -- 8509
+	end -- 8509
+	local s = sp[index + 1] -- 8511
+	local child = s.h < SOLDIER_H -- 8512
+	local ground = room.depth -- 8513
+	local depth = ground == nil and 0 or math.max( -- 8514
+		ground.min, -- 8514
+		math.min(ground.max, s.depth or 0) -- 8514
+	) -- 8514
+	return { -- 8515
+		x = s.x, -- 8516
+		y = s.y, -- 8516
+		depth = depth, -- 8516
+		depthSpeed = 0, -- 8516
+		vx = 0, -- 8516
+		vy = 0, -- 8516
+		w = child and CHILD_W or SOLDIER_W, -- 8517
+		h = child and CHILD_H or SOLDIER_H, -- 8518
+		onGround = true, -- 8519
+		facing = 1, -- 8519
+		crouch = false, -- 8519
+		rollT = 0, -- 8519
+		covered = false, -- 8519
+		alive = true -- 8519
+	} -- 8519
+end -- 8519
 --- 窗口坐标（局部、左下原点）→ 世界。用实际画面原点、显示倍数与相机反算。
-function ____exports.screenToWorld(sx, sy, cam, view) -- 8503
-	return {x = cam.x + ((sx - view.ox) / view.zoom - ____exports.LOGIC_W / 2) * ____exports.UNITS_PER_PX, y = cam.y + ((sy - view.oy) / view.zoom - ____exports.LOGIC_H / 2) * ____exports.UNITS_PER_PX} -- 8504
-end -- 8503
+function ____exports.screenToWorld(sx, sy, cam, view) -- 8524
+	return {x = cam.x + ((sx - view.ox) / view.zoom - ____exports.LOGIC_W / 2) * ____exports.UNITS_PER_PX, y = cam.y + ((sy - view.oy) / view.zoom - ____exports.LOGIC_H / 2) * ____exports.UNITS_PER_PX} -- 8525
+end -- 8524
 --- screenToWorld 的反函数：给回放和调试把世界坐标换成准星屏幕坐标。
-function ____exports.worldToScreen(wx, wy, cam, view) -- 8511
-	return {x = ((wx - cam.x) / ____exports.UNITS_PER_PX + ____exports.LOGIC_W / 2) * view.zoom + view.ox, y = ((wy - cam.y) / ____exports.UNITS_PER_PX + ____exports.LOGIC_H / 2) * view.zoom + view.oy} -- 8512
-end -- 8511
-function rayInterval(origin, direction, min, max) -- 8519
-	if direction == 0 then -- 8519
-		return (origin < min or origin > max) and ({min = 1, max = 0}) or ({min = -math.huge, max = math.huge}) -- 8521
-	end -- 8521
-	local a = (min - origin) / direction -- 8523
-	local b = (max - origin) / direction -- 8524
-	return { -- 8525
-		min = math.min(a, b), -- 8525
-		max = math.max(a, b) -- 8525
-	} -- 8525
-end -- 8525
-function hitBox(ray, box) -- 8529
-	local x = rayInterval(ray.x, ray.dx, box.x0, box.x1) -- 8530
-	local y = rayInterval(ray.y, ray.dy, box.y0, box.y1) -- 8531
-	local enter = math.max(0, x.min, y.min) -- 8532
-	local leave = math.min(99999, x.max, y.max) -- 8533
-	if box.depth ~= nil then -- 8533
-		local depth = rayInterval(ray.depth or 0, ray.dDepth or 0, box.depth.min, box.depth.max) -- 8535
-		enter = math.max(enter, depth.min) -- 8536
-		leave = math.min(leave, depth.max) -- 8537
-	end -- 8537
-	return leave >= enter and enter or -1 -- 8539
-end -- 8539
+function ____exports.worldToScreen(wx, wy, cam, view) -- 8532
+	return {x = ((wx - cam.x) / ____exports.UNITS_PER_PX + ____exports.LOGIC_W / 2) * view.zoom + view.ox, y = ((wy - cam.y) / ____exports.UNITS_PER_PX + ____exports.LOGIC_H / 2) * view.zoom + view.oy} -- 8533
+end -- 8532
+function rayInterval(origin, direction, min, max) -- 8540
+	if direction == 0 then -- 8540
+		return (origin < min or origin > max) and ({min = 1, max = 0}) or ({min = -math.huge, max = math.huge}) -- 8542
+	end -- 8542
+	local a = (min - origin) / direction -- 8544
+	local b = (max - origin) / direction -- 8545
+	return { -- 8546
+		min = math.min(a, b), -- 8546
+		max = math.max(a, b) -- 8546
+	} -- 8546
+end -- 8546
+function hitBox(ray, box) -- 8550
+	local x = rayInterval(ray.x, ray.dx, box.x0, box.x1) -- 8551
+	local y = rayInterval(ray.y, ray.dy, box.y0, box.y1) -- 8552
+	local enter = math.max(0, x.min, y.min) -- 8553
+	local leave = math.min(99999, x.max, y.max) -- 8554
+	if box.depth ~= nil then -- 8554
+		local depth = rayInterval(ray.depth or 0, ray.dDepth or 0, box.depth.min, box.depth.max) -- 8556
+		enter = math.max(enter, depth.min) -- 8557
+		leave = math.min(leave, depth.max) -- 8558
+	end -- 8558
+	return leave >= enter and enter or -1 -- 8560
+end -- 8560
 ____exports.STEP = STEP -- 44
 ____exports.GRAVITY = 1000 -- 45
 ____exports.GATE_COUNT_END = 1440 -- 46
@@ -1521,941 +1521,909 @@ function Play.prototype.submitFeIntent(self, intent) -- 1556
 end -- 1556
 function Play.prototype.triggerMuseumIntent(self, target) -- 1658
 	local mu = (self.room.story == nil or self.room.story.museum == nil) and ({cabinetX = 200, hallX = 900, lampX = 1250, exitX = 1360}) or self.room.story.museum -- 1659
-	local atCase = self.player.x <= self.ox + mu.cabinetX + 60 -- 1662
-	local nearLamp = self.player.x >= self.ox + mu.lampX - 72 -- 1663
-	if self.phase == "museum-cabinet" then -- 1663
-		if target == "enter_hall" or (target == "" or target == "cabinet" or target == "weapon_case") and atCase then -- 1663
-			self.pendingMuseumIntentTarget = "cabinet" -- 1666
-			return true -- 1667
-		end -- 1667
-	end -- 1667
-	if self.phase == "museum-hall" then -- 1667
-		if (target == "lamp_turn" or target == "lamp" or target == "west_lamp") and nearLamp then -- 1667
-			self.pendingMuseumIntentTarget = "lamp_direct" -- 1672
-			return true -- 1673
-		end -- 1673
-		if (target == "" or target == "hall" or target == "corridor") and self.player.x >= self.ox + mu.hallX then -- 1673
-			self.pendingMuseumIntentTarget = "hall" -- 1676
-			return true -- 1677
-		end -- 1677
-	end -- 1677
-	if self.phase == "museum-lamp" and (target == "" or target == "lamp" or target == "west_lamp" or target == "lamp_turn") and nearLamp then -- 1677
-		self.pendingMuseumIntentTarget = "lamp" -- 1683
-		return true -- 1684
+	local atCase = self.player.x <= self.ox + mu.cabinetX + 60 or math.abs(self.player.x - (self.ox + 638)) <= 104 -- 1662
+	local nearLamp = self.player.x >= self.ox + 1058 and self.player.x <= self.ox + 1360 -- 1664
+	if self.phase == "museum-cabinet" then -- 1664
+		if (target == "lamp_turn" or target == "lamp" or target == "west_lamp") and nearLamp then -- 1664
+			self.pendingMuseumIntentTarget = "lamp_direct" -- 1667
+			return true -- 1668
+		end -- 1668
+		if target == "enter_hall" or target == "cabinet_auto" or (target == "" or target == "cabinet" or target == "weapon_case") and atCase then -- 1668
+			self.pendingMuseumIntentTarget = "cabinet" -- 1673
+			return true -- 1674
+		end -- 1674
+	end -- 1674
+	if self.phase == "museum-hall" then -- 1674
+		if (target == "lamp_turn" or target == "lamp" or target == "west_lamp") and nearLamp then -- 1674
+			self.pendingMuseumIntentTarget = "lamp_direct" -- 1679
+			return true -- 1680
+		end -- 1680
+		if (target == "" or target == "hall" or target == "corridor") and self.player.x >= self.ox + mu.hallX then -- 1680
+			self.pendingMuseumIntentTarget = "hall" -- 1683
+			return true -- 1684
+		end -- 1684
 	end -- 1684
-	if self.phase == "museum-return" then -- 1684
-		if target == "begin_return_cabinet" or (target == "" or target == "return_cabinet" or target == "cabinet" or target == "return") and atCase then -- 1684
-			self.pendingMuseumIntentTarget = "return_cabinet" -- 1689
-			return true -- 1690
-		end -- 1690
-	end -- 1690
-	if self.phase == "museum-done" and (target == "" or target == "return_cabinet" or target == "return") then -- 1690
-		self.pendingMuseumIntentTarget = "done" -- 1694
-		return true -- 1695
-	end -- 1695
-	return false -- 1697
+	if self.phase == "museum-lamp" and (target == "" or target == "lamp" or target == "west_lamp" or target == "lamp_turn") and nearLamp then -- 1684
+		self.pendingMuseumIntentTarget = "lamp" -- 1690
+		return true -- 1691
+	end -- 1691
+	if self.phase == "museum-return" then -- 1691
+		if target == "begin_return_cabinet" or (target == "" or target == "return_cabinet" or target == "cabinet" or target == "return") and atCase then -- 1691
+			self.pendingMuseumIntentTarget = "return_cabinet" -- 1696
+			return true -- 1697
+		end -- 1697
+	end -- 1697
+	if self.phase == "museum-done" and (target == "" or target == "return_cabinet" or target == "return") then -- 1697
+		self.pendingMuseumIntentTarget = "done" -- 1701
+		return true -- 1702
+	end -- 1702
+	return false -- 1704
 end -- 1658
-function Play.prototype.captureCheckpoint(self, id) -- 1701
-	local inv = self.run.inventory -- 1702
-	self.checkpointSnap = { -- 1703
-		id = id, -- 1704
-		wood = inv.wood, -- 1705
-		bell = inv.bell, -- 1706
-		scrap = inv.scrap, -- 1707
-		wedge = inv.wedge, -- 1708
-		ammo = inv.ammo, -- 1709
-		shield = inv.shield, -- 1710
-		pass = inv.pass, -- 1711
-		quickbelt = inv.quickbelt, -- 1712
-		crafted = self.run.story.craftedWeapon, -- 1713
-		equipped = self.equippedWeapon, -- 1714
-		carry = self.carryOn -- 1715
-	} -- 1715
-	self.run.story.cp = self.checkpointSnap -- 1717
-end -- 1701
-function Play.prototype.applyCheckpointSnap(self, id) -- 1721
-	local snap = self.run.story.cp -- 1722
-	if snap == nil or snap.id ~= id then -- 1722
-		return false -- 1724
-	end -- 1724
-	self.checkpointSnap = snap -- 1726
-	local inv = self.run.inventory -- 1727
-	inv.wood = snap.wood -- 1728
-	inv.bell = snap.bell -- 1729
-	inv.scrap = snap.scrap -- 1730
-	inv.wedge = snap.wedge -- 1731
-	inv.ammo = snap.ammo -- 1732
-	inv.shield = snap.shield -- 1733
-	inv.pass = snap.pass -- 1734
-	inv.quickbelt = snap.quickbelt -- 1735
-	self.run.story.craftedWeapon = snap.crafted -- 1736
-	self.equippedWeapon = snap.equipped -- 1737
-	self.run.story.equippedWeapon = snap.equipped -- 1738
-	self.carryOn = snap.carry -- 1739
-	self.run.story.carry = snap.carry -- 1740
-	self.craftBench.active = false -- 1741
-	self:syncCraftBench() -- 1742
-	return true -- 1743
-end -- 1721
-function Play.prototype.restoreStory(self) -- 1746
-	local story = self.run.story -- 1747
-	if story == nil then -- 1747
-		return -- 1749
-	end -- 1749
-	if story.maxHp > 0 then -- 1749
-		self.maxHp = story.maxHp -- 1752
-		self.hp = math.max( -- 1753
-			1, -- 1753
-			math.min(story.hp, story.maxHp) -- 1753
-		) -- 1753
-	end -- 1753
-	if self.run.source == "chapter" and (self.room.key == "gate" or self.room.key == "city_night") and story.hp > 0 and story.hp < story.maxHp then -- 1753
-		self.gatePreviewHp = math.min(story.hp, self.maxHp) -- 1756
+function Play.prototype.captureCheckpoint(self, id) -- 1708
+	local inv = self.run.inventory -- 1709
+	self.checkpointSnap = { -- 1710
+		id = id, -- 1711
+		wood = inv.wood, -- 1712
+		bell = inv.bell, -- 1713
+		scrap = inv.scrap, -- 1714
+		wedge = inv.wedge, -- 1715
+		ammo = inv.ammo, -- 1716
+		shield = inv.shield, -- 1717
+		pass = inv.pass, -- 1718
+		quickbelt = inv.quickbelt, -- 1719
+		crafted = self.run.story.craftedWeapon, -- 1720
+		equipped = self.equippedWeapon, -- 1721
+		carry = self.carryOn -- 1722
+	} -- 1722
+	self.run.story.cp = self.checkpointSnap -- 1724
+end -- 1708
+function Play.prototype.applyCheckpointSnap(self, id) -- 1728
+	local snap = self.run.story.cp -- 1729
+	if snap == nil or snap.id ~= id then -- 1729
+		return false -- 1731
+	end -- 1731
+	self.checkpointSnap = snap -- 1733
+	local inv = self.run.inventory -- 1734
+	inv.wood = snap.wood -- 1735
+	inv.bell = snap.bell -- 1736
+	inv.scrap = snap.scrap -- 1737
+	inv.wedge = snap.wedge -- 1738
+	inv.ammo = snap.ammo -- 1739
+	inv.shield = snap.shield -- 1740
+	inv.pass = snap.pass -- 1741
+	inv.quickbelt = snap.quickbelt -- 1742
+	self.run.story.craftedWeapon = snap.crafted -- 1743
+	self.equippedWeapon = snap.equipped -- 1744
+	self.run.story.equippedWeapon = snap.equipped -- 1745
+	self.carryOn = snap.carry -- 1746
+	self.run.story.carry = snap.carry -- 1747
+	self.craftBench.active = false -- 1748
+	self:syncCraftBench() -- 1749
+	return true -- 1750
+end -- 1728
+function Play.prototype.restoreStory(self) -- 1753
+	local story = self.run.story -- 1754
+	if story == nil then -- 1754
+		return -- 1756
 	end -- 1756
-	self.storyRoute = story.route -- 1758
-	self.storySettled = story.settled -- 1759
-	self.hpAtGate = story.hpAtGate -- 1760
-	self.maxHpAtGate = story.maxHpAtGate -- 1761
-	self.handDone = story.handDone -- 1762
-	self.lineSaid = story.lineSaid -- 1763
-	self.tied = story.handDone -- 1764
-	self.carryOn = story.carry or story.route == "soldier" and (string.find(self.room.key, "escort", nil, true) or 0) - 1 == 0 -- 1765
-	self.museumReturn = story.museumReturn -- 1766
-	story.museumReturn = false -- 1767
-	self.escortDone = story.escortDone -- 1768
-	self:syncCraftBench() -- 1769
-	if (self.room.key == "outside" or self.room.key == "xiaoman_journey") and story.segments.outside_cart == true then -- 1769
-		self.cartAxle = self.room.cart.endX -- 1771
-		self.cartDocked = true -- 1772
-	end -- 1772
-	if self.room.key == "xiaoman_journey" and story.segments.village_passed == true then -- 1772
-		self.passed = true -- 1775
-	end -- 1775
-	self.forestPath = story.segments.forest_burrow == true and "burrow" or (story.segments.forest_ditch == true and "ditch" or "") -- 1777
-	self.waterSeen = story.segments.water_lantern == true -- 1779
-	if self.checkpoint > 0 and story.cp ~= nil and story.cp.id == self.checkpoint then -- 1779
-		self:applyCheckpointSnap(self.checkpoint) -- 1782
+	if story.maxHp > 0 then -- 1756
+		self.maxHp = story.maxHp -- 1759
+		self.hp = math.max( -- 1760
+			1, -- 1760
+			math.min(story.hp, story.maxHp) -- 1760
+		) -- 1760
+	end -- 1760
+	if self.run.source == "chapter" and (self.room.key == "gate" or self.room.key == "city_night") and story.hp > 0 and story.hp < story.maxHp then -- 1760
+		self.gatePreviewHp = math.min(story.hp, self.maxHp) -- 1763
+	end -- 1763
+	self.storyRoute = story.route -- 1765
+	self.storySettled = story.settled -- 1766
+	self.hpAtGate = story.hpAtGate -- 1767
+	self.maxHpAtGate = story.maxHpAtGate -- 1768
+	self.handDone = story.handDone -- 1769
+	self.lineSaid = story.lineSaid -- 1770
+	self.tied = story.handDone -- 1771
+	self.carryOn = story.carry or story.route == "soldier" and (string.find(self.room.key, "escort", nil, true) or 0) - 1 == 0 -- 1772
+	self.museumReturn = story.museumReturn -- 1773
+	story.museumReturn = false -- 1774
+	self.escortDone = story.escortDone -- 1775
+	self:syncCraftBench() -- 1776
+	if (self.room.key == "outside" or self.room.key == "xiaoman_journey") and story.segments.outside_cart == true then -- 1776
+		self.cartAxle = self.room.cart.endX -- 1778
+		self.cartDocked = true -- 1779
+	end -- 1779
+	if self.room.key == "xiaoman_journey" and story.segments.village_passed == true then -- 1779
+		self.passed = true -- 1782
 	end -- 1782
-	if self.room.key == "gatepath" and self.carryOn then -- 1782
-		self.phase = "gatepath-carry" -- 1786
-		self.pathDone = true -- 1787
-		self.phaseTick = story.phase == self.phase and story.phaseTick or 0 -- 1788
-	end -- 1788
-	if self.room.key == "tower" and story.route == "soldier" then -- 1788
-		self.carryOn = false -- 1792
-		self.run.story.carry = false -- 1793
-		self.player.w = SOLDIER_W -- 1794
-		self.player.h = SOLDIER_H -- 1795
-		self.player.x = math.max(self.ox + 422, self.player.x) -- 1796
-		self.partner = { -- 1797
-			x = math.max(self.ox + 408, self.player.x - 24), -- 1798
-			y = 0, -- 1799
-			depth = 0, -- 1800
-			depthSpeed = 0, -- 1801
-			vx = 0, -- 1802
-			vy = 0, -- 1803
-			w = CHILD_W, -- 1804
-			h = CHILD_H, -- 1805
-			onGround = true, -- 1806
-			facing = 1, -- 1807
-			crouch = false, -- 1808
-			rollT = 0, -- 1809
-			covered = false, -- 1810
-			alive = true -- 1811
-		} -- 1811
-	end -- 1811
-	if self.room.key == "tower" or self.room.key == "xiaoman_journey" then -- 1811
-		if story.segments.tower_door == true then -- 1811
-			self:openTowerDoor() -- 1817
-		end -- 1817
-		self.towerHanded = story.segments.tower_handover == true -- 1819
-		self.deskHold = 0 -- 1820
-		if story.phase == "tower-knock" or story.phase == "tower-enter" or story.phase == "tower-desk" or story.phase == "tower-given" then -- 1820
-			self.phase = story.phase -- 1822
-			self.phaseTick = story.phaseTick -- 1823
-			if story.phase == "tower-knock" then -- 1823
-				self.knocks = self.phaseTick >= TOWER_REPLY_TICK and 2 or 1 -- 1825
-			elseif story.phase == "tower-given" and self.phaseTick >= TOWER_NAME_TICK then -- 1825
-				self:writeTowerNames() -- 1827
-			end -- 1827
-			if story.phase == "tower-desk" or story.phase == "tower-given" then -- 1827
-				local deskL = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.towerDeskX0 or self.ox + TOWER_DESK.x -- 1830
-				self.player.x = deskL - self.player.w / 2 -- 1831
-				self.player.y = 0 -- 1832
-				if story.route == "soldier" and self.partner.alive then -- 1832
-					self.partner.x = self.player.x - 28 -- 1834
-					self.partner.y = 0 -- 1835
-					self.partner.facing = 1 -- 1836
-				end -- 1836
-			end -- 1836
-		end -- 1836
-	end -- 1836
-	if self.room.key == "prologue" or self.room.key == "city_night" then -- 1836
-		local ph = story.phase -- 1843
-		if self.room.key == "city_night" and ph == "city-explore" then -- 1843
-			self.phase = "city-explore" -- 1845
-			self.run.joined = true -- 1846
-			self.partner.crouch = false -- 1847
-			self.partner.h = CHILD_H -- 1848
-			self.partner.alive = true -- 1849
-			return -- 1850
-		end -- 1850
-		if ph == "prologue-wait" or ph == "prologue-give" or ph == "prologue-follow" then -- 1850
-			self.phase = ph -- 1853
-			self.phaseTick = story.phaseTick -- 1854
-			self.player.x = self.ox + (ph == "prologue-follow" and 620 or 260) -- 1855
-			self.player.y = 0 -- 1856
-			self.player.depth = 0 -- 1857
-			self.player.vx = 0 -- 1858
-			self.partner.x = self.ox + (ph == "prologue-follow" and 580 or 300) -- 1860
-			self.partner.y = 0 -- 1861
-			self.partner.depth = 0 -- 1862
-			self.partner.vx = 0 -- 1863
-			self.partner.alive = true -- 1864
-			if ph == "prologue-follow" then -- 1864
-				self.partner.crouch = false -- 1866
-				self.partner.h = CHILD_H -- 1867
-			else -- 1867
-				self.partner.crouch = true -- 1869
-				self.partner.h = CHILD_CROUCH_H -- 1870
-			end -- 1870
-			self.cam.x = self.player.x -- 1872
-			return -- 1873
-		end -- 1873
-		if self.room.key == "prologue" or (string.find(ph, "gate-", nil, true) or 0) - 1 ~= 0 then -- 1873
-			return -- 1876
-		end -- 1876
-	end -- 1876
-	if self.room.key ~= "gate" and self.room.key ~= "city_night" then -- 1876
-		return -- 1880
-	end -- 1880
-	local ____temp_65 -- 1882
-	if self.room.story == nil then -- 1882
-		____temp_65 = nil -- 1882
-	else -- 1882
-		____temp_65 = self.room.story.gate -- 1882
-	end -- 1882
-	local g = ____temp_65 -- 1882
-	if g == nil then -- 1882
-		return -- 1884
-	end -- 1884
-	if story.phase == "gate-send" then -- 1884
-		self.phase = "gate-send" -- 1888
-		self.gateTick = g.holdTicks -- 1889
-		self.gateSpawned = #GATE_WAVE_MARKS -- 1890
-		self.enemies = {} -- 1891
-		self.player.x = self.ox + g.doorX - 40 -- 1892
-		self.player.y = 0 -- 1893
-		self.player.depth = 0 -- 1894
-		self.player.vx = 0 -- 1895
-		self.player.vy = 0 -- 1896
-		self.player.onGround = true -- 1897
-		self.partner.x = self.ox + g.waitX -- 1898
-		self.partner.y = 0 -- 1899
-		self.partner.depth = 0 -- 1900
-		self.partner.alive = true -- 1901
-		self.cam.x = self.player.x -- 1902
-		self.handTicks = 0 -- 1903
-		self.handArmed = false -- 1904
-		self:flashSet("守满了 · 到门边按 E 送她", 2) -- 1905
-		return -- 1906
-	end -- 1906
-	if not story.settled then -- 1906
-		return -- 1909
-	end -- 1909
-	self.gateTick = g.holdTicks -- 1912
-	self.gateSpawned = #GATE_WAVE_MARKS -- 1913
-	self.enemies = {} -- 1914
-	if story.phase == "gate-farewell" or story.phase == "gate-count" or story.phase == "gate-walk" then -- 1914
-		self.phase = story.phase == "gate-farewell" and "gate-count" or story.phase -- 1916
-		self.countTick = story.phase == "gate-farewell" and 0 or math.max(story.countTick, 0) -- 1917
-		self.gateCountDoneEmitted = self.phase == "gate-walk" or self.phase == "gate-count" and self.storyRoute == "child" and self.countTick >= ____exports.GATE_COUNT_END -- 1918
-		self:swapToChild(g.doorX + 30) -- 1919
-		self.countPrevMove = 0 -- 1920
-		self.countArmed = false -- 1921
-		return -- 1922
-	end -- 1922
-	if story.phase == "gate-wait" or story.phase == "gate-hand" then -- 1922
-		self.phase = story.phase -- 1925
-		self.countTick = ____exports.GATE_COUNT_END -- 1926
-		self.gateCountDoneEmitted = true -- 1927
-		self.phaseTick = story.phaseTick -- 1928
-		self:swapToChild(g.doorX + 30) -- 1929
-		self.handTicks = story.handDone and ____exports.GATE_HAND_TICKS or math.max( -- 1930
-			0, -- 1930
-			math.min(____exports.GATE_HAND_TICKS, story.handTicks) -- 1930
-		) -- 1930
-		self.handArmed = false -- 1931
-	end -- 1931
-end -- 1746
-function Play.prototype.buildWorld(self) -- 1936
-	local room = self.room -- 1937
-	self.boxes = {} -- 1938
-	self.floors = {} -- 1939
-	local i = 0 -- 1940
-	do -- 1940
-		i = 0 -- 1941
-		while i < #room.floors do -- 1941
-			local f = room.floors[i + 1] -- 1942
-			local ____self_floors_71 = self.floors -- 1943
-			local ____f_x0_67 = f.x0 -- 1944
-			local ____f_x1_68 = f.x1 -- 1944
-			local ____f_y_69 = f.y -- 1944
-			local ____f_y_70 = f.y -- 1944
-			local ____temp_66 -- 1945
-			if room.depth == nil then -- 1945
-				____temp_66 = nil -- 1945
-			else -- 1945
-				____temp_66 = f.depth -- 1945
-			end -- 1945
-			____self_floors_71[#____self_floors_71 + 1] = { -- 1943
-				x0 = ____f_x0_67, -- 1944
-				x1 = ____f_x1_68, -- 1944
-				y0 = ____f_y_69, -- 1944
-				y1 = ____f_y_70, -- 1944
-				depth = ____temp_66 -- 1945
-			} -- 1945
-			i = i + 1 -- 1941
-		end -- 1941
-	end -- 1941
-	do -- 1941
+	self.forestPath = story.segments.forest_burrow == true and "burrow" or (story.segments.forest_ditch == true and "ditch" or "") -- 1784
+	self.waterSeen = story.segments.water_lantern == true -- 1786
+	if self.checkpoint > 0 and story.cp ~= nil and story.cp.id == self.checkpoint then -- 1786
+		self:applyCheckpointSnap(self.checkpoint) -- 1789
+	end -- 1789
+	if self.room.key == "gatepath" and self.carryOn then -- 1789
+		self.phase = "gatepath-carry" -- 1793
+		self.pathDone = true -- 1794
+		self.phaseTick = story.phase == self.phase and story.phaseTick or 0 -- 1795
+	end -- 1795
+	if self.room.key == "tower" and story.route == "soldier" then -- 1795
+		self.carryOn = false -- 1799
+		self.run.story.carry = false -- 1800
+		self.player.w = SOLDIER_W -- 1801
+		self.player.h = SOLDIER_H -- 1802
+		self.player.x = math.max(self.ox + 422, self.player.x) -- 1803
+		self.partner = { -- 1804
+			x = math.max(self.ox + 408, self.player.x - 24), -- 1805
+			y = 0, -- 1806
+			depth = 0, -- 1807
+			depthSpeed = 0, -- 1808
+			vx = 0, -- 1809
+			vy = 0, -- 1810
+			w = CHILD_W, -- 1811
+			h = CHILD_H, -- 1812
+			onGround = true, -- 1813
+			facing = 1, -- 1814
+			crouch = false, -- 1815
+			rollT = 0, -- 1816
+			covered = false, -- 1817
+			alive = true -- 1818
+		} -- 1818
+	end -- 1818
+	if self.room.key == "tower" or self.room.key == "xiaoman_journey" then -- 1818
+		if story.segments.tower_door == true then -- 1818
+			self:openTowerDoor() -- 1824
+		end -- 1824
+		self.towerHanded = story.segments.tower_handover == true -- 1826
+		self.deskHold = 0 -- 1827
+		if story.phase == "tower-knock" or story.phase == "tower-enter" or story.phase == "tower-desk" or story.phase == "tower-given" then -- 1827
+			self.phase = story.phase -- 1829
+			self.phaseTick = story.phaseTick -- 1830
+			if story.phase == "tower-knock" then -- 1830
+				self.knocks = self.phaseTick >= TOWER_REPLY_TICK and 2 or 1 -- 1832
+			elseif story.phase == "tower-given" and self.phaseTick >= TOWER_NAME_TICK then -- 1832
+				self:writeTowerNames() -- 1834
+			end -- 1834
+			if story.phase == "tower-desk" or story.phase == "tower-given" then -- 1834
+				local deskL = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.towerDeskX0 or self.ox + TOWER_DESK.x -- 1837
+				self.player.x = deskL - self.player.w / 2 -- 1838
+				self.player.y = 0 -- 1839
+				if story.route == "soldier" and self.partner.alive then -- 1839
+					self.partner.x = self.player.x - 28 -- 1841
+					self.partner.y = 0 -- 1842
+					self.partner.facing = 1 -- 1843
+				end -- 1843
+			end -- 1843
+		end -- 1843
+	end -- 1843
+	if self.room.key == "prologue" or self.room.key == "city_night" then -- 1843
+		local ph = story.phase -- 1850
+		if self.room.key == "city_night" and ph == "city-explore" then -- 1850
+			self.phase = "city-explore" -- 1852
+			self.run.joined = true -- 1853
+			self.partner.crouch = false -- 1854
+			self.partner.h = CHILD_H -- 1855
+			self.partner.alive = true -- 1856
+			return -- 1857
+		end -- 1857
+		if ph == "prologue-wait" or ph == "prologue-give" or ph == "prologue-follow" then -- 1857
+			self.phase = ph -- 1860
+			self.phaseTick = story.phaseTick -- 1861
+			self.player.x = self.ox + (ph == "prologue-follow" and 620 or 260) -- 1862
+			self.player.y = 0 -- 1863
+			self.player.depth = 0 -- 1864
+			self.player.vx = 0 -- 1865
+			self.partner.x = self.ox + (ph == "prologue-follow" and 580 or 300) -- 1867
+			self.partner.y = 0 -- 1868
+			self.partner.depth = 0 -- 1869
+			self.partner.vx = 0 -- 1870
+			self.partner.alive = true -- 1871
+			if ph == "prologue-follow" then -- 1871
+				self.partner.crouch = false -- 1873
+				self.partner.h = CHILD_H -- 1874
+			else -- 1874
+				self.partner.crouch = true -- 1876
+				self.partner.h = CHILD_CROUCH_H -- 1877
+			end -- 1877
+			self.cam.x = self.player.x -- 1879
+			return -- 1880
+		end -- 1880
+		if self.room.key == "prologue" or (string.find(ph, "gate-", nil, true) or 0) - 1 ~= 0 then -- 1880
+			return -- 1883
+		end -- 1883
+	end -- 1883
+	if self.room.key ~= "gate" and self.room.key ~= "city_night" then -- 1883
+		return -- 1887
+	end -- 1887
+	local ____temp_65 -- 1889
+	if self.room.story == nil then -- 1889
+		____temp_65 = nil -- 1889
+	else -- 1889
+		____temp_65 = self.room.story.gate -- 1889
+	end -- 1889
+	local g = ____temp_65 -- 1889
+	if g == nil then -- 1889
+		return -- 1891
+	end -- 1891
+	if story.phase == "gate-send" then -- 1891
+		self.phase = "gate-send" -- 1895
+		self.gateTick = g.holdTicks -- 1896
+		self.gateSpawned = #GATE_WAVE_MARKS -- 1897
+		self.enemies = {} -- 1898
+		self.player.x = self.ox + g.doorX - 40 -- 1899
+		self.player.y = 0 -- 1900
+		self.player.depth = 0 -- 1901
+		self.player.vx = 0 -- 1902
+		self.player.vy = 0 -- 1903
+		self.player.onGround = true -- 1904
+		self.partner.x = self.ox + g.waitX -- 1905
+		self.partner.y = 0 -- 1906
+		self.partner.depth = 0 -- 1907
+		self.partner.alive = true -- 1908
+		self.cam.x = self.player.x -- 1909
+		self.handTicks = 0 -- 1910
+		self.handArmed = false -- 1911
+		self:flashSet("守满了 · 到门边按 E 送她", 2) -- 1912
+		return -- 1913
+	end -- 1913
+	if not story.settled then -- 1913
+		return -- 1916
+	end -- 1916
+	self.gateTick = g.holdTicks -- 1919
+	self.gateSpawned = #GATE_WAVE_MARKS -- 1920
+	self.enemies = {} -- 1921
+	if story.phase == "gate-farewell" or story.phase == "gate-count" or story.phase == "gate-walk" then -- 1921
+		self.phase = story.phase == "gate-farewell" and "gate-count" or story.phase -- 1923
+		self.countTick = story.phase == "gate-farewell" and 0 or math.max(story.countTick, 0) -- 1924
+		self.gateCountDoneEmitted = self.phase == "gate-walk" or self.phase == "gate-count" and self.storyRoute == "child" and self.countTick >= ____exports.GATE_COUNT_END -- 1925
+		self:swapToChild(g.doorX + 30) -- 1926
+		self.countPrevMove = 0 -- 1927
+		self.countArmed = false -- 1928
+		return -- 1929
+	end -- 1929
+	if story.phase == "gate-wait" or story.phase == "gate-hand" then -- 1929
+		self.phase = story.phase -- 1932
+		self.countTick = ____exports.GATE_COUNT_END -- 1933
+		self.gateCountDoneEmitted = true -- 1934
+		self.phaseTick = story.phaseTick -- 1935
+		self:swapToChild(g.doorX + 30) -- 1936
+		self.handTicks = story.handDone and ____exports.GATE_HAND_TICKS or math.max( -- 1937
+			0, -- 1937
+			math.min(____exports.GATE_HAND_TICKS, story.handTicks) -- 1937
+		) -- 1937
+		self.handArmed = false -- 1938
+	end -- 1938
+end -- 1753
+function Play.prototype.buildWorld(self) -- 1943
+	local room = self.room -- 1944
+	self.boxes = {} -- 1945
+	self.floors = {} -- 1946
+	local i = 0 -- 1947
+	do -- 1947
 		i = 0 -- 1948
-		while i < #room.solids do -- 1948
-			local s = room.solids[i + 1] -- 1949
-			if not s.decorative then -- 1949
-				local ____self_boxes_83 = self.boxes -- 1955
-				local ____s_x_74 = s.x -- 1956
-				local ____temp_75 = s.x + s.w -- 1956
-				local ____s_y_76 = s.y -- 1956
-				local ____temp_77 = s.y + s.h -- 1956
-				local ____temp_72 -- 1957
-				if room.depth == nil then -- 1957
-					____temp_72 = nil -- 1957
-				else -- 1957
-					____temp_72 = s.depth -- 1957
-				end -- 1957
-				local ____temp_78 = s.passable == true -- 1958
-				local ____s_label_79 = s.label -- 1958
-				local ____s_id_80 = s.id -- 1959
-				local ____temp_81 = s.soft == true -- 1959
-				local ____temp_82 = s.hidden == true -- 1959
-				local ____temp_73 -- 1960
-				if s.breakable == nil then -- 1960
-					____temp_73 = nil -- 1960
-				else -- 1960
-					____temp_73 = __TS__ObjectAssign({}, s.breakable) -- 1960
-				end -- 1960
-				____self_boxes_83[#____self_boxes_83 + 1] = { -- 1955
-					x0 = ____s_x_74, -- 1956
-					x1 = ____temp_75, -- 1956
-					y0 = ____s_y_76, -- 1956
-					y1 = ____temp_77, -- 1956
-					depth = ____temp_72, -- 1957
-					passable = ____temp_78, -- 1958
-					label = ____s_label_79, -- 1958
-					id = ____s_id_80, -- 1959
-					soft = ____temp_81, -- 1959
-					hidden = ____temp_82, -- 1959
-					breakable = ____temp_73, -- 1960
-					interact = s.interact -- 1961
-				} -- 1961
-			end -- 1961
+		while i < #room.floors do -- 1948
+			local f = room.floors[i + 1] -- 1949
+			local ____self_floors_71 = self.floors -- 1950
+			local ____f_x0_67 = f.x0 -- 1951
+			local ____f_x1_68 = f.x1 -- 1951
+			local ____f_y_69 = f.y -- 1951
+			local ____f_y_70 = f.y -- 1951
+			local ____temp_66 -- 1952
+			if room.depth == nil then -- 1952
+				____temp_66 = nil -- 1952
+			else -- 1952
+				____temp_66 = f.depth -- 1952
+			end -- 1952
+			____self_floors_71[#____self_floors_71 + 1] = { -- 1950
+				x0 = ____f_x0_67, -- 1951
+				x1 = ____f_x1_68, -- 1951
+				y0 = ____f_y_69, -- 1951
+				y1 = ____f_y_70, -- 1951
+				depth = ____temp_66 -- 1952
+			} -- 1952
 			i = i + 1 -- 1948
 		end -- 1948
 	end -- 1948
-	local arch = room.arch -- 1965
-	if arch.h > 0 then -- 1965
-		local bottom = arch.y + arch.h -- 1967
-		local ____self_boxes_88 = self.boxes -- 1968
-		local ____arch_x0_85 = arch.x0 -- 1969
-		local ____arch_x1_86 = arch.x1 -- 1969
-		local ____temp_87 = bottom + (arch.thickness or 1) -- 1969
-		local ____temp_84 -- 1970
-		if room.depth == nil then -- 1970
-			____temp_84 = nil -- 1970
-		else -- 1970
-			____temp_84 = arch.depth or room.depth -- 1970
-		end -- 1970
-		____self_boxes_88[#____self_boxes_88 + 1] = { -- 1968
-			x0 = ____arch_x0_85, -- 1969
-			x1 = ____arch_x1_86, -- 1969
-			y0 = bottom, -- 1969
-			y1 = ____temp_87, -- 1969
-			depth = ____temp_84, -- 1970
-			label = arch.label -- 1971
-		} -- 1971
-	end -- 1971
-	if room.arches ~= nil then -- 1971
-		do -- 1971
-			i = 0 -- 1975
-			while i < #room.arches do -- 1975
-				local extra = room.arches[i + 1] -- 1976
-				if extra.h > 0 then -- 1976
-					local bottom = extra.y + extra.h -- 1978
-					local ____self_boxes_93 = self.boxes -- 1979
-					local ____extra_x0_90 = extra.x0 -- 1980
-					local ____extra_x1_91 = extra.x1 -- 1980
-					local ____temp_92 = bottom + (extra.thickness or 1) -- 1980
-					local ____temp_89 -- 1981
-					if room.depth == nil then -- 1981
-						____temp_89 = nil -- 1981
-					else -- 1981
-						____temp_89 = extra.depth or room.depth -- 1981
-					end -- 1981
-					____self_boxes_93[#____self_boxes_93 + 1] = { -- 1979
-						x0 = ____extra_x0_90, -- 1980
-						x1 = ____extra_x1_91, -- 1980
-						y0 = bottom, -- 1980
-						y1 = ____temp_92, -- 1980
-						depth = ____temp_89, -- 1981
-						label = extra.label -- 1982
-					} -- 1982
-				end -- 1982
-				i = i + 1 -- 1975
-			end -- 1975
-		end -- 1975
-	end -- 1975
-	do -- 1975
-		i = 0 -- 1987
-		while i < #room.stairs do -- 1987
-			local st = room.stairs[i + 1] -- 1988
-			local n = st.steps + 1 -- 1989
-			local stepW = (st.x1 - st.x0) / n -- 1990
-			local k = 0 -- 1991
-			do -- 1991
-				k = 0 -- 1992
-				while k < n do -- 1992
-					local y = st.y0 + (st.y1 - st.y0) * k / (n - 1) -- 1993
-					local x0 = st.x0 + stepW * k -- 1994
-					local ____self_boxes_97 = self.boxes -- 1997
-					local ____temp_95 = x0 + stepW -- 1998
-					local ____temp_96 = -8 -- 1998
-					local ____temp_94 -- 1999
-					if room.depth == nil then -- 1999
-						____temp_94 = nil -- 1999
-					else -- 1999
-						____temp_94 = st.depth -- 1999
-					end -- 1999
-					____self_boxes_97[#____self_boxes_97 + 1] = { -- 1997
-						x0 = x0, -- 1998
-						x1 = ____temp_95, -- 1998
-						y0 = ____temp_96, -- 1998
-						y1 = y, -- 1998
-						depth = ____temp_94, -- 1999
-						passable = true, -- 2000
-						crouchStep = st.crouchStep -- 2000
-					} -- 2000
-					k = k + 1 -- 1992
-				end -- 1992
-			end -- 1992
-			i = i + 1 -- 1987
-		end -- 1987
-	end -- 1987
-end -- 1936
-function Play.prototype.setupCampaign(self) -- 2010
-	local wr = self.room -- 2011
-	local c = wr.campaign -- 2012
-	if c == nil then -- 2012
-		return -- 2014
-	end -- 2014
-	self.roomStartTick = self.run.ticks -- 2016
-	self.objectiveDone = c.goal == "raise_latch" and self.run.c1Latch -- 2017
-	if wr.key == "s1-crossroad" or wr.key == "s3-archway" or wr.key == "north_road" or wr.key == "escort1" or wr.key == "escort2" or wr.key == "escort3" or wr.key == "escort4" or wr.key == "escort5" then -- 2017
-		self.run.joined = true -- 2022
-	elseif wr.companion ~= nil and wr.companion.followAfter ~= nil then -- 2022
-		local ____self_run_102 = self.run -- 2025
-		local ____temp_101 -- 2025
-		if wr.key == "s2-drygoods" then -- 2025
-			local ____temp_100 = self.run.route ~= "drygoods" -- 2026
-			if not ____temp_100 then -- 2026
-				local ____opt_98 = self.run.props.s2_board -- 2026
-				____temp_100 = (____opt_98 and ____opt_98.broken) == true -- 2026
-			end -- 2026
-			____temp_101 = ____temp_100 -- 2026
-		else -- 2026
-			____temp_101 = wr.key == "c1-yard" and self.run.c1Latch -- 2027
-		end -- 2027
-		____self_run_102.joined = ____temp_101 -- 2025
-	end -- 2025
-	local x = wr.minX + 60 -- 2029
-	local y = 0 -- 2030
-	local depth = 0 -- 2031
-	if wr.key == "s2-drygoods" and self.run.route == "drygoods" then -- 2031
-		x = wr.minX + 210 -- 2033
-		depth = -32 -- 2034
-	elseif wr.key == "s3-archway" and self.run.route == "drygoods" then -- 2034
-		x = wr.minX + 40 -- 2036
-		y = 32 -- 2037
-		depth = 32 -- 2038
-	end -- 2038
-	self.player = { -- 2040
-		x = x, -- 2041
-		y = y, -- 2041
-		depth = depth, -- 2041
-		depthSpeed = 0, -- 2041
-		vx = 0, -- 2041
-		vy = 0, -- 2041
-		w = SOLDIER_W, -- 2042
-		h = SOLDIER_H, -- 2042
-		onGround = y <= 0, -- 2042
-		facing = 1, -- 2042
-		crouch = false, -- 2042
-		rollT = 0, -- 2042
-		covered = false, -- 2042
-		alive = true -- 2042
-	} -- 2042
-	resetNavState(self.partnerNav) -- 2044
-	self.coyoteT = 0 -- 2045
-	self.jumpBufT = 0 -- 2046
-	self.playerJumped = false -- 2047
-	self.jumpCutActive = false -- 2048
-	self.partner = { -- 2049
-		x = x + 60, -- 2050
-		y = y, -- 2050
-		depth = depth, -- 2050
-		depthSpeed = 0, -- 2050
-		vx = 0, -- 2050
-		vy = 0, -- 2050
-		w = CHILD_W, -- 2051
-		h = CHILD_H, -- 2051
-		onGround = y <= 0, -- 2051
-		facing = 1, -- 2051
-		crouch = false, -- 2051
-		rollT = 0, -- 2051
-		covered = false, -- 2051
-		alive = true -- 2051
-	} -- 2051
-	self.cam.x = x -- 2053
-	self.cam.y = y + CAM_LOOK_UP -- 2054
-	self.phase = "run" -- 2055
-	self.hp = self.maxHp -- 2056
-	if self:isEscortRoom() and self.run.story.route == "soldier" then -- 2056
-		if self.run.story.talents == nil then -- 2056
-			self.run.story.talents = createStoryTalents(self.run.seed, 1) -- 2059
-		end -- 2059
-		local st = self.run.story.talents -- 2061
-		local variants = ESCORT_VARIANTS[wr.key] -- 2062
-		if self.run.source ~= "debug" and variants ~= nil and #variants > 0 then -- 2062
-			st.variant = pickEscortVariant(self.run.seed, st.attempt, wr.key, #variants) -- 2064
-		else -- 2064
-			st.variant = 0 -- 2066
+	do -- 1948
+		i = 0 -- 1955
+		while i < #room.solids do -- 1955
+			local s = room.solids[i + 1] -- 1956
+			if not s.decorative then -- 1956
+				local ____self_boxes_83 = self.boxes -- 1962
+				local ____s_x_74 = s.x -- 1963
+				local ____temp_75 = s.x + s.w -- 1963
+				local ____s_y_76 = s.y -- 1963
+				local ____temp_77 = s.y + s.h -- 1963
+				local ____temp_72 -- 1964
+				if room.depth == nil then -- 1964
+					____temp_72 = nil -- 1964
+				else -- 1964
+					____temp_72 = s.depth -- 1964
+				end -- 1964
+				local ____temp_78 = s.passable == true -- 1965
+				local ____s_label_79 = s.label -- 1965
+				local ____s_id_80 = s.id -- 1966
+				local ____temp_81 = s.soft == true -- 1966
+				local ____temp_82 = s.hidden == true -- 1966
+				local ____temp_73 -- 1967
+				if s.breakable == nil then -- 1967
+					____temp_73 = nil -- 1967
+				else -- 1967
+					____temp_73 = __TS__ObjectAssign({}, s.breakable) -- 1967
+				end -- 1967
+				____self_boxes_83[#____self_boxes_83 + 1] = { -- 1962
+					x0 = ____s_x_74, -- 1963
+					x1 = ____temp_75, -- 1963
+					y0 = ____s_y_76, -- 1963
+					y1 = ____temp_77, -- 1963
+					depth = ____temp_72, -- 1964
+					passable = ____temp_78, -- 1965
+					label = ____s_label_79, -- 1965
+					id = ____s_id_80, -- 1966
+					soft = ____temp_81, -- 1966
+					hidden = ____temp_82, -- 1966
+					breakable = ____temp_73, -- 1967
+					interact = s.interact -- 1968
+				} -- 1968
+			end -- 1968
+			i = i + 1 -- 1955
+		end -- 1955
+	end -- 1955
+	local arch = room.arch -- 1972
+	if arch.h > 0 then -- 1972
+		local bottom = arch.y + arch.h -- 1974
+		local ____self_boxes_88 = self.boxes -- 1975
+		local ____arch_x0_85 = arch.x0 -- 1976
+		local ____arch_x1_86 = arch.x1 -- 1976
+		local ____temp_87 = bottom + (arch.thickness or 1) -- 1976
+		local ____temp_84 -- 1977
+		if room.depth == nil then -- 1977
+			____temp_84 = nil -- 1977
+		else -- 1977
+			____temp_84 = arch.depth or room.depth -- 1977
+		end -- 1977
+		____self_boxes_88[#____self_boxes_88 + 1] = { -- 1975
+			x0 = ____arch_x0_85, -- 1976
+			x1 = ____arch_x1_86, -- 1976
+			y0 = bottom, -- 1976
+			y1 = ____temp_87, -- 1976
+			depth = ____temp_84, -- 1977
+			label = arch.label -- 1978
+		} -- 1978
+	end -- 1978
+	if room.arches ~= nil then -- 1978
+		do -- 1978
+			i = 0 -- 1982
+			while i < #room.arches do -- 1982
+				local extra = room.arches[i + 1] -- 1983
+				if extra.h > 0 then -- 1983
+					local bottom = extra.y + extra.h -- 1985
+					local ____self_boxes_93 = self.boxes -- 1986
+					local ____extra_x0_90 = extra.x0 -- 1987
+					local ____extra_x1_91 = extra.x1 -- 1987
+					local ____temp_92 = bottom + (extra.thickness or 1) -- 1987
+					local ____temp_89 -- 1988
+					if room.depth == nil then -- 1988
+						____temp_89 = nil -- 1988
+					else -- 1988
+						____temp_89 = extra.depth or room.depth -- 1988
+					end -- 1988
+					____self_boxes_93[#____self_boxes_93 + 1] = { -- 1986
+						x0 = ____extra_x0_90, -- 1987
+						x1 = ____extra_x1_91, -- 1987
+						y0 = bottom, -- 1987
+						y1 = ____temp_92, -- 1987
+						depth = ____temp_89, -- 1988
+						label = extra.label -- 1989
+					} -- 1989
+				end -- 1989
+				i = i + 1 -- 1982
+			end -- 1982
+		end -- 1982
+	end -- 1982
+	do -- 1982
+		i = 0 -- 1994
+		while i < #room.stairs do -- 1994
+			local st = room.stairs[i + 1] -- 1995
+			local n = st.steps + 1 -- 1996
+			local stepW = (st.x1 - st.x0) / n -- 1997
+			local k = 0 -- 1998
+			do -- 1998
+				k = 0 -- 1999
+				while k < n do -- 1999
+					local y = st.y0 + (st.y1 - st.y0) * k / (n - 1) -- 2000
+					local x0 = st.x0 + stepW * k -- 2001
+					local ____self_boxes_97 = self.boxes -- 2004
+					local ____temp_95 = x0 + stepW -- 2005
+					local ____temp_96 = -8 -- 2005
+					local ____temp_94 -- 2006
+					if room.depth == nil then -- 2006
+						____temp_94 = nil -- 2006
+					else -- 2006
+						____temp_94 = st.depth -- 2006
+					end -- 2006
+					____self_boxes_97[#____self_boxes_97 + 1] = { -- 2004
+						x0 = x0, -- 2005
+						x1 = ____temp_95, -- 2005
+						y0 = ____temp_96, -- 2005
+						y1 = y, -- 2005
+						depth = ____temp_94, -- 2006
+						passable = true, -- 2007
+						crouchStep = st.crouchStep -- 2007
+					} -- 2007
+					k = k + 1 -- 1999
+				end -- 1999
+			end -- 1999
+			i = i + 1 -- 1994
+		end -- 1994
+	end -- 1994
+end -- 1943
+function Play.prototype.setupCampaign(self) -- 2017
+	local wr = self.room -- 2018
+	local c = wr.campaign -- 2019
+	if c == nil then -- 2019
+		return -- 2021
+	end -- 2021
+	self.roomStartTick = self.run.ticks -- 2023
+	self.objectiveDone = c.goal == "raise_latch" and self.run.c1Latch -- 2024
+	if wr.key == "s1-crossroad" or wr.key == "s3-archway" or wr.key == "north_road" or wr.key == "escort1" or wr.key == "escort2" or wr.key == "escort3" or wr.key == "escort4" or wr.key == "escort5" then -- 2024
+		self.run.joined = true -- 2029
+	elseif wr.companion ~= nil and wr.companion.followAfter ~= nil then -- 2029
+		local ____self_run_102 = self.run -- 2032
+		local ____temp_101 -- 2032
+		if wr.key == "s2-drygoods" then -- 2032
+			local ____temp_100 = self.run.route ~= "drygoods" -- 2033
+			if not ____temp_100 then -- 2033
+				local ____opt_98 = self.run.props.s2_board -- 2033
+				____temp_100 = (____opt_98 and ____opt_98.broken) == true -- 2033
+			end -- 2033
+			____temp_101 = ____temp_100 -- 2033
+		else -- 2033
+			____temp_101 = wr.key == "c1-yard" and self.run.c1Latch -- 2034
+		end -- 2034
+		____self_run_102.joined = ____temp_101 -- 2032
+	end -- 2032
+	local x = wr.minX + 60 -- 2036
+	local y = 0 -- 2037
+	local depth = 0 -- 2038
+	if wr.key == "s2-drygoods" and self.run.route == "drygoods" then -- 2038
+		x = wr.minX + 210 -- 2040
+		depth = -32 -- 2041
+	elseif wr.key == "s3-archway" and self.run.route == "drygoods" then -- 2041
+		x = wr.minX + 40 -- 2043
+		y = 32 -- 2044
+		depth = 32 -- 2045
+	end -- 2045
+	self.player = { -- 2047
+		x = x, -- 2048
+		y = y, -- 2048
+		depth = depth, -- 2048
+		depthSpeed = 0, -- 2048
+		vx = 0, -- 2048
+		vy = 0, -- 2048
+		w = SOLDIER_W, -- 2049
+		h = SOLDIER_H, -- 2049
+		onGround = y <= 0, -- 2049
+		facing = 1, -- 2049
+		crouch = false, -- 2049
+		rollT = 0, -- 2049
+		covered = false, -- 2049
+		alive = true -- 2049
+	} -- 2049
+	resetNavState(self.partnerNav) -- 2051
+	self.coyoteT = 0 -- 2052
+	self.jumpBufT = 0 -- 2053
+	self.playerJumped = false -- 2054
+	self.jumpCutActive = false -- 2055
+	self.partner = { -- 2056
+		x = x + 60, -- 2057
+		y = y, -- 2057
+		depth = depth, -- 2057
+		depthSpeed = 0, -- 2057
+		vx = 0, -- 2057
+		vy = 0, -- 2057
+		w = CHILD_W, -- 2058
+		h = CHILD_H, -- 2058
+		onGround = y <= 0, -- 2058
+		facing = 1, -- 2058
+		crouch = false, -- 2058
+		rollT = 0, -- 2058
+		covered = false, -- 2058
+		alive = true -- 2058
+	} -- 2058
+	self.cam.x = x -- 2060
+	self.cam.y = y + CAM_LOOK_UP -- 2061
+	self.phase = "run" -- 2062
+	self.hp = self.maxHp -- 2063
+	if self:isEscortRoom() and self.run.story.route == "soldier" then -- 2063
+		if self.run.story.talents == nil then -- 2063
+			self.run.story.talents = createStoryTalents(self.run.seed, 1) -- 2066
 		end -- 2066
-		if wr.key == "escort3" or wr.key == "north_road" then -- 2066
-			if st.room ~= wr.key then -- 2066
-				st.room = wr.key -- 2072
-				st.deferred = true -- 2073
-				st.offers = {} -- 2074
-			end -- 2074
-		else -- 2074
-			draftTalentOffers(st, wr.key, self.equippedWeapon) -- 2077
-		end -- 2077
-	end -- 2077
-	self:buildEnemies() -- 2080
-	self.pickups = wr.pickups == nil and ({}) or __TS__ArraySlice(wr.pickups) -- 2081
-	local i = 0 -- 2082
-	do -- 2082
-		i = 0 -- 2083
-		while i < #self.boxes do -- 2083
-			do -- 2083
-				local b = self.boxes[i + 1] -- 2084
-				if b.id == nil then -- 2084
-					goto __continue261 -- 2086
-				end -- 2086
-				if self.run.c1Latch and (b.id == "c1_door" or b.id == "c1_latch") then -- 2086
-					b.broken = true -- 2090
-					goto __continue261 -- 2091
-				end -- 2091
-				local st = self.run.props[b.id] -- 2093
-				if st ~= nil then -- 2093
-					b.broken = st.broken -- 2095
-					local ____temp_103 -- 2096
-					if b.breakable == nil then -- 2096
-						____temp_103 = nil -- 2096
-					else -- 2096
-						____temp_103 = __TS__ObjectAssign({}, b.breakable, {hp = st.hp}) -- 2096
-					end -- 2096
-					b.breakable = ____temp_103 -- 2096
-					b.hidden = b.hidden == true and st.revealed ~= true -- 2097
-					if b.hidden then -- 2097
-						b.broken = true -- 2099
-					end -- 2099
-				elseif b.hidden == true then -- 2099
-					b.broken = true -- 2103
-				end -- 2103
-			end -- 2103
-			::__continue261:: -- 2103
-			i = i + 1 -- 2083
-		end -- 2083
-	end -- 2083
-	if wr.cart.bodyW > 0 then -- 2083
-		self.cartAxle = wr.cart.startX -- 2107
-		if self.run.props.c2_cart ~= nil and self.run.props.c2_cart.broken then -- 2107
-			self.cartAxle = wr.cart.endX -- 2109
-			self.cartDocked = true -- 2110
-		end -- 2110
-	end -- 2110
-	self:log((("进入 " .. wr.name) .. " · ") .. self.run.route) -- 2113
-end -- 2010
-function Play.prototype.log(self, line) -- 2116
-	local ____self_run_log_104 = self.run.log -- 2116
-	____self_run_log_104[#____self_run_log_104 + 1] = (("[" .. tostring(self.run.ticks)) .. "] ") .. line -- 2117
-	if #self.run.log > 120 then -- 2117
-		table.remove(self.run.log, 1) -- 2119
-	end -- 2119
-end -- 2116
-function Play.prototype.setupCityNightProps(self) -- 2124
-	local wr = self.room -- 2125
-	self.pickups = wr.pickups == nil and ({}) or __TS__ArraySlice(wr.pickups) -- 2126
-	local i = 0 -- 2127
-	do -- 2127
-		i = 0 -- 2128
-		while i < #self.boxes do -- 2128
-			do -- 2128
-				local b = self.boxes[i + 1] -- 2129
-				if b.id == nil then -- 2129
-					goto __continue273 -- 2131
-				end -- 2131
-				if self.run.c1Latch and (b.id == "c1_door" or b.id == "c1_latch") then -- 2131
-					b.broken = true -- 2134
-					goto __continue273 -- 2135
-				end -- 2135
-				if self.run.c2Latch and (b.id == "c2_gate_door" or b.id == "c2_latch") then -- 2135
-					b.broken = true -- 2138
-					goto __continue273 -- 2139
-				end -- 2139
-				local st = self.run.props[b.id] -- 2141
-				if st ~= nil then -- 2141
-					b.broken = st.broken -- 2143
-					local ____temp_105 -- 2144
-					if b.breakable == nil then -- 2144
-						____temp_105 = nil -- 2144
-					else -- 2144
-						____temp_105 = __TS__ObjectAssign({}, b.breakable, {hp = st.hp}) -- 2144
-					end -- 2144
-					b.breakable = ____temp_105 -- 2144
-					b.hidden = b.hidden == true and st.revealed ~= true -- 2145
-					if b.hidden then -- 2145
-						b.broken = true -- 2147
-					end -- 2147
-				elseif b.hidden == true then -- 2147
-					b.broken = true -- 2150
-				end -- 2150
-			end -- 2150
-			::__continue273:: -- 2150
-			i = i + 1 -- 2128
-		end -- 2128
-	end -- 2128
-	if wr.cart.bodyW > 0 then -- 2128
-		self.cartAxle = wr.cart.startX -- 2154
-		if self.run.props.c2_cart ~= nil and self.run.props.c2_cart.broken then -- 2154
-			self.cartAxle = wr.cart.endX -- 2156
-			self.cartDocked = true -- 2157
-		end -- 2157
-	end -- 2157
-end -- 2124
-function Play.prototype.applyCityNightZone(self, zoneIdx) -- 2163
-	if self.room.key ~= "city_night" then -- 2163
-		return -- 2165
-	end -- 2165
-	self.cityZone = math.max( -- 2167
-		0, -- 2167
-		math.min(3, zoneIdx) -- 2167
-	) -- 2167
-	self.childMode = false -- 2168
-	self.player.w = SOLDIER_W -- 2169
-	self.player.h = SOLDIER_H -- 2170
-	self.partner.alive = true -- 2171
-	self.partner.crouch = false -- 2172
-	self.partner.h = CHILD_H -- 2173
-	if self.cityZone == 0 then -- 2173
-		self.phase = "prologue-wait" -- 2175
-		self:placeActorSafely(self.player, 260, 0, 0) -- 2176
-		self:placeActorSafely(self.partner, 300, 0, 0) -- 2177
-		self.partner.crouch = true -- 2178
-		self.partner.h = CHILD_CROUCH_H -- 2179
-	elseif self.cityZone == 1 then -- 2179
-		self.phase = "city-explore" -- 2181
-		self.run.joined = true -- 2182
-		self.checkpoint = 980 -- 2183
-		self:placeActorSafely(self.player, 990, 0, 0) -- 2184
-		self:placeActorSafely(self.partner, 945, 0, 0) -- 2185
-	elseif self.cityZone == 2 then -- 2185
-		self.phase = "city-explore" -- 2187
-		self.run.joined = true -- 2188
-		self.checkpoint = 2780 -- 2189
-		self:placeActorSafely(self.player, 2790, 0, 0) -- 2190
-		self:placeActorSafely(self.partner, 2745, 0, 0) -- 2191
-		local i = 0 -- 2193
-		do -- 2193
-			i = 0 -- 2194
-			while i < #self.enemies do -- 2194
-				if self.enemies[i + 1].x < 2600 then -- 2194
-					self.enemies[i + 1].alive = false -- 2196
-				end -- 2196
-				i = i + 1 -- 2194
-			end -- 2194
-		end -- 2194
-	else -- 2194
-		self.phase = "gate-idle" -- 2200
-		self.run.joined = true -- 2201
-		self.run.c1Latch = true -- 2202
-		self.run.c2Latch = true -- 2203
-		self.cartDocked = true -- 2204
-		if self.room.cart ~= nil then -- 2204
-			self.cartAxle = self.room.cart.endX -- 2206
-		end -- 2206
-		self.checkpoint = 5560 -- 2208
-		self.enemies = {} -- 2209
-		local bi = 0 -- 2210
-		do -- 2210
-			bi = 0 -- 2211
-			while bi < #self.boxes do -- 2211
-				local bid = self.boxes[bi + 1].id -- 2212
-				if bid == "c1_door" or bid == "c1_latch" or bid == "c2_gate_door" or bid == "c2_latch" then -- 2212
-					self.boxes[bi + 1].broken = true -- 2214
-				end -- 2214
-				bi = bi + 1 -- 2211
-			end -- 2211
-		end -- 2211
-		self:placeActorSafely(self.player, 5580, 0, 0) -- 2217
-		self:placeActorSafely(self.partner, 5660, 0, 0) -- 2218
-	end -- 2218
-	resetNavState(self.partnerNav) -- 2220
-	self.cam.x = self.player.x -- 2221
-	self.cam.y = self.player.y + CAM_LOOK_UP -- 2222
-end -- 2163
-function Play.prototype.applyNorthRoadZone(self, zoneIdx) -- 2226
-	if self.room.key ~= "north_road" then -- 2226
-		return -- 2228
-	end -- 2228
-	local z = math.max( -- 2230
-		0, -- 2230
-		math.min(2, zoneIdx) -- 2230
-	) -- 2230
-	self.run.joined = true -- 2231
-	self.run.story.route = "soldier" -- 2232
-	self.storyRoute = "soldier" -- 2233
-	self.storySettled = true -- 2234
-	if z == 0 then -- 2234
-		self.northCarryDone = false -- 2236
-		self.northBenchRestDone = false -- 2237
-		self.carryOn = false -- 2238
-		self.run.story.carry = false -- 2239
-		self:placeActorSafely(self.player, 80, 0, 0) -- 2240
-		self:placeActorSafely(self.partner, 130, 0, 0) -- 2241
-	elseif z == 1 then -- 2241
-		self.northCarryDone = true -- 2243
-		self.northBenchRestDone = true -- 2244
+		local st = self.run.story.talents -- 2068
+		local variants = ESCORT_VARIANTS[wr.key] -- 2069
+		if self.run.source ~= "debug" and variants ~= nil and #variants > 0 then -- 2069
+			st.variant = pickEscortVariant(self.run.seed, st.attempt, wr.key, #variants) -- 2071
+		else -- 2071
+			st.variant = 0 -- 2073
+		end -- 2073
+		if wr.key == "escort3" or wr.key == "north_road" then -- 2073
+			if st.room ~= wr.key then -- 2073
+				st.room = wr.key -- 2079
+				st.deferred = true -- 2080
+				st.offers = {} -- 2081
+			end -- 2081
+		else -- 2081
+			draftTalentOffers(st, wr.key, self.equippedWeapon) -- 2084
+		end -- 2084
+	end -- 2084
+	self:buildEnemies() -- 2087
+	self.pickups = wr.pickups == nil and ({}) or __TS__ArraySlice(wr.pickups) -- 2088
+	local i = 0 -- 2089
+	do -- 2089
+		i = 0 -- 2090
+		while i < #self.boxes do -- 2090
+			do -- 2090
+				local b = self.boxes[i + 1] -- 2091
+				if b.id == nil then -- 2091
+					goto __continue262 -- 2093
+				end -- 2093
+				if self.run.c1Latch and (b.id == "c1_door" or b.id == "c1_latch") then -- 2093
+					b.broken = true -- 2097
+					goto __continue262 -- 2098
+				end -- 2098
+				local st = self.run.props[b.id] -- 2100
+				if st ~= nil then -- 2100
+					b.broken = st.broken -- 2102
+					local ____temp_103 -- 2103
+					if b.breakable == nil then -- 2103
+						____temp_103 = nil -- 2103
+					else -- 2103
+						____temp_103 = __TS__ObjectAssign({}, b.breakable, {hp = st.hp}) -- 2103
+					end -- 2103
+					b.breakable = ____temp_103 -- 2103
+					b.hidden = b.hidden == true and st.revealed ~= true -- 2104
+					if b.hidden then -- 2104
+						b.broken = true -- 2106
+					end -- 2106
+				elseif b.hidden == true then -- 2106
+					b.broken = true -- 2110
+				end -- 2110
+			end -- 2110
+			::__continue262:: -- 2110
+			i = i + 1 -- 2090
+		end -- 2090
+	end -- 2090
+	if wr.cart.bodyW > 0 then -- 2090
+		self.cartAxle = wr.cart.startX -- 2114
+		if self.run.props.c2_cart ~= nil and self.run.props.c2_cart.broken then -- 2114
+			self.cartAxle = wr.cart.endX -- 2116
+			self.cartDocked = true -- 2117
+		end -- 2117
+	end -- 2117
+	self:log((("进入 " .. wr.name) .. " · ") .. self.run.route) -- 2120
+end -- 2017
+function Play.prototype.log(self, line) -- 2123
+	local ____self_run_log_104 = self.run.log -- 2123
+	____self_run_log_104[#____self_run_log_104 + 1] = (("[" .. tostring(self.run.ticks)) .. "] ") .. line -- 2124
+	if #self.run.log > 120 then -- 2124
+		table.remove(self.run.log, 1) -- 2126
+	end -- 2126
+end -- 2123
+function Play.prototype.setupCityNightProps(self) -- 2131
+	local wr = self.room -- 2132
+	self.pickups = wr.pickups == nil and ({}) or __TS__ArraySlice(wr.pickups) -- 2133
+	local i = 0 -- 2134
+	do -- 2134
+		i = 0 -- 2135
+		while i < #self.boxes do -- 2135
+			do -- 2135
+				local b = self.boxes[i + 1] -- 2136
+				if b.id == nil then -- 2136
+					goto __continue274 -- 2138
+				end -- 2138
+				if self.run.c1Latch and (b.id == "c1_door" or b.id == "c1_latch") then -- 2138
+					b.broken = true -- 2141
+					goto __continue274 -- 2142
+				end -- 2142
+				if self.run.c2Latch and (b.id == "c2_gate_door" or b.id == "c2_latch") then -- 2142
+					b.broken = true -- 2145
+					goto __continue274 -- 2146
+				end -- 2146
+				local st = self.run.props[b.id] -- 2148
+				if st ~= nil then -- 2148
+					b.broken = st.broken -- 2150
+					local ____temp_105 -- 2151
+					if b.breakable == nil then -- 2151
+						____temp_105 = nil -- 2151
+					else -- 2151
+						____temp_105 = __TS__ObjectAssign({}, b.breakable, {hp = st.hp}) -- 2151
+					end -- 2151
+					b.breakable = ____temp_105 -- 2151
+					b.hidden = b.hidden == true and st.revealed ~= true -- 2152
+					if b.hidden then -- 2152
+						b.broken = true -- 2154
+					end -- 2154
+				elseif b.hidden == true then -- 2154
+					b.broken = true -- 2157
+				end -- 2157
+			end -- 2157
+			::__continue274:: -- 2157
+			i = i + 1 -- 2135
+		end -- 2135
+	end -- 2135
+	if wr.cart.bodyW > 0 then -- 2135
+		self.cartAxle = wr.cart.startX -- 2161
+		if self.run.props.c2_cart ~= nil and self.run.props.c2_cart.broken then -- 2161
+			self.cartAxle = wr.cart.endX -- 2163
+			self.cartDocked = true -- 2164
+		end -- 2164
+	end -- 2164
+end -- 2131
+function Play.prototype.applyCityNightZone(self, zoneIdx) -- 2170
+	if self.room.key ~= "city_night" then -- 2170
+		return -- 2172
+	end -- 2172
+	self.cityZone = math.max( -- 2174
+		0, -- 2174
+		math.min(3, zoneIdx) -- 2174
+	) -- 2174
+	self.childMode = false -- 2175
+	self.player.w = SOLDIER_W -- 2176
+	self.player.h = SOLDIER_H -- 2177
+	self.partner.alive = true -- 2178
+	self.partner.crouch = false -- 2179
+	self.partner.h = CHILD_H -- 2180
+	if self.cityZone == 0 then -- 2180
+		self.phase = "prologue-wait" -- 2182
+		self:placeActorSafely(self.player, 260, 0, 0) -- 2183
+		self:placeActorSafely(self.partner, 300, 0, 0) -- 2184
+		self.partner.crouch = true -- 2185
+		self.partner.h = CHILD_CROUCH_H -- 2186
+	elseif self.cityZone == 1 then -- 2186
+		self.phase = "city-explore" -- 2188
+		self.run.joined = true -- 2189
+		self.checkpoint = 980 -- 2190
+		self:placeActorSafely(self.player, 990, 0, 0) -- 2191
+		self:placeActorSafely(self.partner, 945, 0, 0) -- 2192
+	elseif self.cityZone == 2 then -- 2192
+		self.phase = "city-explore" -- 2194
+		self.run.joined = true -- 2195
+		self.checkpoint = 2780 -- 2196
+		self:placeActorSafely(self.player, 2790, 0, 0) -- 2197
+		self:placeActorSafely(self.partner, 2745, 0, 0) -- 2198
+		local i = 0 -- 2200
+		do -- 2200
+			i = 0 -- 2201
+			while i < #self.enemies do -- 2201
+				if self.enemies[i + 1].x < 2600 then -- 2201
+					self.enemies[i + 1].alive = false -- 2203
+				end -- 2203
+				i = i + 1 -- 2201
+			end -- 2201
+		end -- 2201
+	else -- 2201
+		self.phase = "gate-idle" -- 2207
+		self.run.joined = true -- 2208
+		self.run.c1Latch = true -- 2209
+		self.run.c2Latch = true -- 2210
+		self.cartDocked = true -- 2211
+		if self.room.cart ~= nil then -- 2211
+			self.cartAxle = self.room.cart.endX -- 2213
+		end -- 2213
+		self.checkpoint = 5560 -- 2215
+		self.enemies = {} -- 2216
+		local bi = 0 -- 2217
+		do -- 2217
+			bi = 0 -- 2218
+			while bi < #self.boxes do -- 2218
+				local bid = self.boxes[bi + 1].id -- 2219
+				if bid == "c1_door" or bid == "c1_latch" or bid == "c2_gate_door" or bid == "c2_latch" then -- 2219
+					self.boxes[bi + 1].broken = true -- 2221
+				end -- 2221
+				bi = bi + 1 -- 2218
+			end -- 2218
+		end -- 2218
+		self:placeActorSafely(self.player, 5580, 0, 0) -- 2224
+		self:placeActorSafely(self.partner, 5660, 0, 0) -- 2225
+	end -- 2225
+	resetNavState(self.partnerNav) -- 2227
+	self.cam.x = self.player.x -- 2228
+	self.cam.y = self.player.y + CAM_LOOK_UP -- 2229
+end -- 2170
+function Play.prototype.applyNorthRoadZone(self, zoneIdx) -- 2233
+	if self.room.key ~= "north_road" then -- 2233
+		return -- 2235
+	end -- 2235
+	local z = math.max( -- 2237
+		0, -- 2237
+		math.min(2, zoneIdx) -- 2237
+	) -- 2237
+	self.run.joined = true -- 2238
+	self.run.story.route = "soldier" -- 2239
+	self.storyRoute = "soldier" -- 2240
+	self.storySettled = true -- 2241
+	if z == 0 then -- 2241
+		self.northCarryDone = false -- 2243
+		self.northBenchRestDone = false -- 2244
 		self.carryOn = false -- 2245
 		self.run.story.carry = false -- 2246
-		self.checkpoint = 2480 -- 2247
-		if self.run.inventory.wood < 2 then -- 2247
-			self.run.inventory.wood = 2 -- 2249
-		end -- 2249
-		if self.run.inventory.bell < 2 then -- 2249
-			self.run.inventory.bell = 2 -- 2250
-		end -- 2250
-		self:placeActorSafely(self.player, 2480, 0, 0) -- 2251
-		self:placeActorSafely(self.partner, 2515, 0, 14) -- 2252
-		local i = 0 -- 2253
-		do -- 2253
-			i = 0 -- 2254
-			while i < #self.enemies do -- 2254
-				if self.enemies[i + 1].x < 2200 then -- 2254
-					self.enemies[i + 1].alive = false -- 2256
-				end -- 2256
-				i = i + 1 -- 2254
-			end -- 2254
-		end -- 2254
-	else -- 2254
-		self.northCarryDone = true -- 2260
-		self.northBenchRestDone = true -- 2261
-		self.carryOn = true -- 2262
-		self.run.story.carry = true -- 2263
-		self.checkpoint = 3420 -- 2264
-		self:placeActorSafely(self.player, 3440, 0, 0) -- 2265
-		self:carryPose() -- 2266
-		local i = 0 -- 2267
-		do -- 2267
-			i = 0 -- 2268
-			while i < #self.enemies do -- 2268
-				if self.enemies[i + 1].x < 3400 and self.enemies[i + 1].kind ~= "target" then -- 2268
-					self.enemies[i + 1].alive = false -- 2270
-				end -- 2270
-				i = i + 1 -- 2268
-			end -- 2268
-		end -- 2268
-	end -- 2268
-	resetNavState(self.partnerNav) -- 2274
-	self.cam.x = self.player.x -- 2275
-	self.cam.y = self.player.y + CAM_LOOK_UP -- 2276
-end -- 2226
-function Play.prototype.applyXiaomanJourneyZone(self, zoneIdx) -- 2280
-	if self.room.key ~= "xiaoman_journey" then -- 2280
-		return -- 2282
-	end -- 2282
-	local z = math.max( -- 2284
-		0, -- 2284
-		math.min(3, zoneIdx) -- 2284
-	) -- 2284
-	self.childMode = true -- 2285
-	self.storyRoute = "child" -- 2286
-	self.storySettled = true -- 2287
-	self.run.story.route = "child" -- 2288
-	self.run.story.settled = true -- 2289
-	self.run.story.countTick = ____exports.GATE_COUNT_END -- 2290
-	self.countTick = ____exports.GATE_COUNT_END -- 2291
-	self.scavX = XIAOMAN_WORLD.scavHomeX -- 2292
-	self.scavDepth = SCAVENGER_DEPTH -- 2293
-	self.scavTargetDepth = SCAVENGER_DEPTH -- 2294
-	self.scavState = "patrol" -- 2295
-	self.scavChase = false -- 2296
-	self.scavSee = 0 -- 2297
-	self.scavT = 0 -- 2298
-	resetNavState(self.scavNav) -- 2299
-	self.dogX = XIAOMAN_WORLD.dogHomeX -- 2300
-	self.dogDepth = DOG_DEPTH -- 2301
-	self.dogTargetDepth = DOG_DEPTH -- 2302
-	self.dogState = "patrol" -- 2303
-	self.dogT = 0 -- 2304
-	resetNavState(self.dogNav) -- 2305
-	if z == 0 then -- 2305
-		self.phase = "journey" -- 2308
-		self.cartDocked = false -- 2309
-		self.cartAxle = self.room.cart.startX -- 2310
-		self.passed = false -- 2311
-		self.checkpoint = XIAOMAN_WORLD.cpGate -- 2312
-		self:placeActorSafely(self.player, 100, 0, 0) -- 2313
-	elseif z == 1 then -- 2313
+		self:placeActorSafely(self.player, 80, 0, 0) -- 2247
+		self:placeActorSafely(self.partner, 130, 0, 0) -- 2248
+	elseif z == 1 then -- 2248
+		self.northCarryDone = true -- 2250
+		self.northBenchRestDone = true -- 2251
+		self.carryOn = false -- 2252
+		self.run.story.carry = false -- 2253
+		self.checkpoint = 2480 -- 2254
+		if self.run.inventory.wood < 2 then -- 2254
+			self.run.inventory.wood = 2 -- 2256
+		end -- 2256
+		if self.run.inventory.bell < 2 then -- 2256
+			self.run.inventory.bell = 2 -- 2257
+		end -- 2257
+		self:placeActorSafely(self.player, 2480, 0, 0) -- 2258
+		self:placeActorSafely(self.partner, 2515, 0, 14) -- 2259
+		local i = 0 -- 2260
+		do -- 2260
+			i = 0 -- 2261
+			while i < #self.enemies do -- 2261
+				if self.enemies[i + 1].x < 2200 then -- 2261
+					self.enemies[i + 1].alive = false -- 2263
+				end -- 2263
+				i = i + 1 -- 2261
+			end -- 2261
+		end -- 2261
+	else -- 2261
+		self.northCarryDone = true -- 2267
+		self.northBenchRestDone = true -- 2268
+		self.carryOn = true -- 2269
+		self.run.story.carry = true -- 2270
+		self.checkpoint = 3420 -- 2271
+		self:placeActorSafely(self.player, 3440, 0, 0) -- 2272
+		self:carryPose() -- 2273
+		local i = 0 -- 2274
+		do -- 2274
+			i = 0 -- 2275
+			while i < #self.enemies do -- 2275
+				if self.enemies[i + 1].x < 3400 and self.enemies[i + 1].kind ~= "target" then -- 2275
+					self.enemies[i + 1].alive = false -- 2277
+				end -- 2277
+				i = i + 1 -- 2275
+			end -- 2275
+		end -- 2275
+	end -- 2275
+	resetNavState(self.partnerNav) -- 2281
+	self.cam.x = self.player.x -- 2282
+	self.cam.y = self.player.y + CAM_LOOK_UP -- 2283
+end -- 2233
+function Play.prototype.applyXiaomanJourneyZone(self, zoneIdx) -- 2287
+	if self.room.key ~= "xiaoman_journey" then -- 2287
+		return -- 2289
+	end -- 2289
+	local z = math.max( -- 2291
+		0, -- 2291
+		math.min(3, zoneIdx) -- 2291
+	) -- 2291
+	self.childMode = true -- 2292
+	self.storyRoute = "child" -- 2293
+	self.storySettled = true -- 2294
+	self.run.story.route = "child" -- 2295
+	self.run.story.settled = true -- 2296
+	self.run.story.countTick = ____exports.GATE_COUNT_END -- 2297
+	self.countTick = ____exports.GATE_COUNT_END -- 2298
+	self.scavX = XIAOMAN_WORLD.scavHomeX -- 2299
+	self.scavDepth = SCAVENGER_DEPTH -- 2300
+	self.scavTargetDepth = SCAVENGER_DEPTH -- 2301
+	self.scavState = "patrol" -- 2302
+	self.scavChase = false -- 2303
+	self.scavSee = 0 -- 2304
+	self.scavT = 0 -- 2305
+	resetNavState(self.scavNav) -- 2306
+	self.dogX = XIAOMAN_WORLD.dogHomeX -- 2307
+	self.dogDepth = DOG_DEPTH -- 2308
+	self.dogTargetDepth = DOG_DEPTH -- 2309
+	self.dogState = "patrol" -- 2310
+	self.dogT = 0 -- 2311
+	resetNavState(self.dogNav) -- 2312
+	if z == 0 then -- 2312
 		self.phase = "journey" -- 2315
-		self.cartDocked = true -- 2316
-		self.cartAxle = self.room.cart.endX -- 2317
-		self.run.story.segments.outside_cart = true -- 2318
-		self.passed = false -- 2319
-		self.checkpoint = XIAOMAN_WORLD.cpVillage -- 2320
-		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpVillage, 0, 0) -- 2321
-	elseif z == 2 then -- 2321
-		self.phase = "journey" -- 2323
-		self.cartDocked = true -- 2324
-		self.cartAxle = self.room.cart.endX -- 2325
-		self.run.story.segments.outside_cart = true -- 2326
-		self.passed = true -- 2327
-		self.run.story.segments.village_passed = true -- 2328
-		self.checkpoint = XIAOMAN_WORLD.cpForest -- 2329
-		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpForest, 0, 0) -- 2330
-	else -- 2330
-		self.phase = "tower-wait" -- 2332
-		self.cartDocked = true -- 2333
-		self.cartAxle = self.room.cart.endX -- 2334
-		self.run.story.segments.outside_cart = true -- 2335
-		self.passed = true -- 2336
-		self.run.story.segments.village_passed = true -- 2337
-		self.waterSeen = true -- 2338
-		self.run.story.segments.water_lantern = true -- 2339
-		self.checkpoint = XIAOMAN_WORLD.cpTowerPorch -- 2340
-		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpTowerPorch, 0, 0) -- 2341
-	end -- 2341
-	self.cam.x = self.player.x -- 2343
-	self.cam.y = self.player.y + CAM_LOOK_UP -- 2344
-end -- 2280
-function Play.prototype.buildEnemies(self) -- 2347
-	self.enemies = {} -- 2348
-	if self.isCampaign or self.room.key == "city_night" then -- 2348
-		local variants = ESCORT_VARIANTS[self.room.key] -- 2350
-		local useVariant = self:isEscortRoom() and self.room.key ~= "north_road" and self.run.story.route == "soldier" and self.run.source ~= "debug" and variants ~= nil and #variants > 0 -- 2351
-		local ____useVariant_109 -- 2357
-		if useVariant then -- 2357
-			local ____temp_108 = #variants - 1 -- 2358
-			local ____opt_106 = self.run.story.talents -- 2358
-			____useVariant_109 = math.max( -- 2358
-				0, -- 2358
-				math.min(____temp_108, ____opt_106 and ____opt_106.variant or 0) -- 2358
-			) -- 2358
-		else -- 2358
-			____useVariant_109 = 0 -- 2359
-		end -- 2359
-		local vIdx = ____useVariant_109 -- 2357
-		local spawnList = useVariant and variants[vIdx + 1] or self.room.spawns -- 2360
-		local i = 0 -- 2361
-		do -- 2361
-			i = 0 -- 2362
-			while i < #spawnList do -- 2362
-				local sp = spawnList[i + 1] -- 2363
-				local kind = sp.kind or "gunner" -- 2364
-				local hp = sp.shieldHp or (kind == "shield" and 2 or 0) -- 2365
-				local sx = useVariant and self.ox + sp.x or sp.x -- 2366
-				local ____self_enemies_110 = self.enemies -- 2366
-				____self_enemies_110[#____self_enemies_110 + 1] = { -- 2367
-					x = sx, -- 2368
-					y = sp.y, -- 2368
-					depth = sp.depth, -- 2368
-					w = 26, -- 2368
-					h = sp.h, -- 2368
-					alive = true, -- 2368
-					hitT = 0, -- 2368
-					warnT = 0, -- 2368
-					fireCd = 40, -- 2368
-					kind = kind, -- 2369
-					shieldHp = hp, -- 2369
-					shieldHpMax = hp, -- 2369
-					drop = sp.drop or "none", -- 2369
-					homeX = sx, -- 2370
-					homeDepth = sp.depth or 0, -- 2370
-					facing = -1, -- 2370
-					vx = 0, -- 2370
-					depthSpeed = 0, -- 2370
-					knockVx = 0, -- 2370
-					attackPhase = "none", -- 2371
-					swingT = 0, -- 2371
-					awake = false, -- 2371
-					squad = i, -- 2371
-					nav = createNavState() -- 2371
-				} -- 2371
-				i = i + 1 -- 2362
-			end -- 2362
-		end -- 2362
-		return -- 2374
-	end -- 2374
-	if self.room.key == "checkpoint" then -- 2374
-		local ____self_enemies_111 = self.enemies -- 2374
-		____self_enemies_111[#____self_enemies_111 + 1] = { -- 2377
-			x = self.ox + 430, -- 2377
-			y = 0, -- 2377
-			w = 26, -- 2377
-			h = 84, -- 2377
-			alive = true, -- 2377
-			hitT = 0, -- 2377
-			warnT = 0, -- 2377
-			fireCd = 0 -- 2377
-		} -- 2377
-		local ____self_enemies_112 = self.enemies -- 2377
-		____self_enemies_112[#____self_enemies_112 + 1] = { -- 2378
-			x = self.ox + 505, -- 2378
-			y = 0, -- 2378
-			w = 26, -- 2378
-			h = 84, -- 2378
-			alive = true, -- 2378
-			hitT = 0, -- 2378
-			warnT = 0, -- 2378
-			fireCd = 0 -- 2378
-		} -- 2378
-		return -- 2379
-	end -- 2379
-	if self.room.key == "street" then -- 2379
-		local ____self_enemies_113 = self.enemies -- 2379
-		____self_enemies_113[#____self_enemies_113 + 1] = { -- 2383
-			x = self.ox + 340, -- 2383
-			y = 0, -- 2383
-			w = 26, -- 2383
-			h = 84, -- 2383
-			alive = true, -- 2383
-			hitT = 0, -- 2383
-			warnT = 0, -- 2383
-			fireCd = 0 -- 2383
-		} -- 2383
-		local ____self_enemies_114 = self.enemies -- 2383
-		____self_enemies_114[#____self_enemies_114 + 1] = { -- 2384
-			x = self.ox + 560, -- 2384
+		self.cartDocked = false -- 2316
+		self.cartAxle = self.room.cart.startX -- 2317
+		self.passed = false -- 2318
+		self.checkpoint = XIAOMAN_WORLD.cpGate -- 2319
+		self:placeActorSafely(self.player, 100, 0, 0) -- 2320
+	elseif z == 1 then -- 2320
+		self.phase = "journey" -- 2322
+		self.cartDocked = true -- 2323
+		self.cartAxle = self.room.cart.endX -- 2324
+		self.run.story.segments.outside_cart = true -- 2325
+		self.passed = false -- 2326
+		self.checkpoint = XIAOMAN_WORLD.cpVillage -- 2327
+		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpVillage, 0, 0) -- 2328
+	elseif z == 2 then -- 2328
+		self.phase = "journey" -- 2330
+		self.cartDocked = true -- 2331
+		self.cartAxle = self.room.cart.endX -- 2332
+		self.run.story.segments.outside_cart = true -- 2333
+		self.passed = true -- 2334
+		self.run.story.segments.village_passed = true -- 2335
+		self.checkpoint = XIAOMAN_WORLD.cpForest -- 2336
+		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpForest, 0, 0) -- 2337
+	else -- 2337
+		self.phase = "tower-wait" -- 2339
+		self.cartDocked = true -- 2340
+		self.cartAxle = self.room.cart.endX -- 2341
+		self.run.story.segments.outside_cart = true -- 2342
+		self.passed = true -- 2343
+		self.run.story.segments.village_passed = true -- 2344
+		self.waterSeen = true -- 2345
+		self.run.story.segments.water_lantern = true -- 2346
+		self.checkpoint = XIAOMAN_WORLD.cpTowerPorch -- 2347
+		self:placeActorSafely(self.player, XIAOMAN_WORLD.cpTowerPorch, 0, 0) -- 2348
+	end -- 2348
+	self.cam.x = self.player.x -- 2350
+	self.cam.y = self.player.y + CAM_LOOK_UP -- 2351
+end -- 2287
+function Play.prototype.buildEnemies(self) -- 2354
+	self.enemies = {} -- 2355
+	if self.isCampaign or self.room.key == "city_night" then -- 2355
+		local variants = ESCORT_VARIANTS[self.room.key] -- 2357
+		local useVariant = self:isEscortRoom() and self.room.key ~= "north_road" and self.run.story.route == "soldier" and self.run.source ~= "debug" and variants ~= nil and #variants > 0 -- 2358
+		local ____useVariant_109 -- 2364
+		if useVariant then -- 2364
+			local ____temp_108 = #variants - 1 -- 2365
+			local ____opt_106 = self.run.story.talents -- 2365
+			____useVariant_109 = math.max( -- 2365
+				0, -- 2365
+				math.min(____temp_108, ____opt_106 and ____opt_106.variant or 0) -- 2365
+			) -- 2365
+		else -- 2365
+			____useVariant_109 = 0 -- 2366
+		end -- 2366
+		local vIdx = ____useVariant_109 -- 2364
+		local spawnList = useVariant and variants[vIdx + 1] or self.room.spawns -- 2367
+		local i = 0 -- 2368
+		do -- 2368
+			i = 0 -- 2369
+			while i < #spawnList do -- 2369
+				local sp = spawnList[i + 1] -- 2370
+				local kind = sp.kind or "gunner" -- 2371
+				local hp = sp.shieldHp or (kind == "shield" and 2 or 0) -- 2372
+				local sx = useVariant and self.ox + sp.x or sp.x -- 2373
+				local ____self_enemies_110 = self.enemies -- 2373
+				____self_enemies_110[#____self_enemies_110 + 1] = { -- 2374
+					x = sx, -- 2375
+					y = sp.y, -- 2375
+					depth = sp.depth, -- 2375
+					w = 26, -- 2375
+					h = sp.h, -- 2375
+					alive = true, -- 2375
+					hitT = 0, -- 2375
+					warnT = 0, -- 2375
+					fireCd = 40, -- 2375
+					kind = kind, -- 2376
+					shieldHp = hp, -- 2376
+					shieldHpMax = hp, -- 2376
+					drop = sp.drop or "none", -- 2376
+					homeX = sx, -- 2377
+					homeDepth = sp.depth or 0, -- 2377
+					facing = -1, -- 2377
+					vx = 0, -- 2377
+					depthSpeed = 0, -- 2377
+					knockVx = 0, -- 2377
+					attackPhase = "none", -- 2378
+					swingT = 0, -- 2378
+					awake = false, -- 2378
+					squad = i, -- 2378
+					nav = createNavState() -- 2378
+				} -- 2378
+				i = i + 1 -- 2369
+			end -- 2369
+		end -- 2369
+		return -- 2381
+	end -- 2381
+	if self.room.key == "checkpoint" then -- 2381
+		local ____self_enemies_111 = self.enemies -- 2381
+		____self_enemies_111[#____self_enemies_111 + 1] = { -- 2384
+			x = self.ox + 430, -- 2384
 			y = 0, -- 2384
 			w = 26, -- 2384
 			h = 84, -- 2384
@@ -2464,6515 +2432,6585 @@ function Play.prototype.buildEnemies(self) -- 2347
 			warnT = 0, -- 2384
 			fireCd = 0 -- 2384
 		} -- 2384
-	end -- 2384
-end -- 2347
-function Play.prototype.emit(self, name, data) -- 2390
-	local ____self_events_115 = self.events -- 2390
-	____self_events_115[#____self_events_115 + 1] = {seq = self.eventSeq, tick = self.ticks, name = name, data = data} -- 2391
-	self.eventSeq = self.eventSeq + 1 -- 2392
-	if #self.events > 256 then -- 2392
-		table.remove(self.events, 1) -- 2394
-	end -- 2394
-end -- 2390
-function Play.prototype.drainEvents(self) -- 2402
-	local out = self.events -- 2403
-	self.events = {} -- 2404
-	return out -- 2405
-end -- 2402
-function Play.prototype.adoptEvents(self, events) -- 2414
-	if #events == 0 then -- 2414
-		return -- 2416
-	end -- 2416
-	local keep = {} -- 2418
-	local i = 0 -- 2419
-	do -- 2419
-		i = 0 -- 2420
-		while i < #events do -- 2420
-			do -- 2420
-				local e = events[i + 1] -- 2421
-				if e.name == "knock" and e.data.room ~= self.room.key then -- 2421
-					goto __continue326 -- 2423
-				end -- 2423
-				keep[#keep + 1] = e -- 2425
-			end -- 2425
-			::__continue326:: -- 2425
-			i = i + 1 -- 2420
-		end -- 2420
-	end -- 2420
-	if #keep == 0 then -- 2420
-		return -- 2428
-	end -- 2428
-	self.events = __TS__ArrayConcat(keep, self.events) -- 2430
-	do -- 2430
-		i = 0 -- 2431
-		while i < #self.events do -- 2431
-			self.events[i + 1].seq = i -- 2432
-			i = i + 1 -- 2431
-		end -- 2431
-	end -- 2431
-	self.eventSeq = #self.events -- 2434
-end -- 2414
-function Play.prototype.talentRank(self, talent) -- 2437
-	if self.storyRoute == "soldier" and self:isEscortRoom() and self.run.story.talents ~= nil then -- 2437
-		return self.run.story.talents.ranks[talent] or 0 -- 2439
-	end -- 2439
-	return 0 -- 2441
-end -- 2437
-function Play.prototype.reloadNeedTicks(self) -- 2445
-	return RELOAD_ANSWER_TICKS + 60 * self:talentRank("focus") -- 2446
-end -- 2445
-function Play.prototype.getStoryTalentOffers(self) -- 2450
-	if self.storyRoute ~= "soldier" or not self:isEscortRoom() or self.run.finished then -- 2450
-		return {} -- 2452
-	end -- 2452
-	local st = self.run.story.talents -- 2454
-	return st ~= nil and st.room == self.room.key and st.offers or ({}) -- 2455
-end -- 2450
-function Play.prototype.getStoryTalentRanks(self) -- 2459
-	if self.storyRoute ~= "soldier" or not self:isEscortRoom() then -- 2459
-		return nil -- 2461
-	end -- 2461
-	return self.run.story.talents ~= nil and self.run.story.talents.ranks or nil -- 2463
-end -- 2459
-function Play.prototype.getEscortAttempt(self) -- 2467
-	return self.run.story.talents ~= nil and math.max(1, self.run.story.talents.attempt) or 1 -- 2468
-end -- 2467
-function Play.prototype.chooseTalent(self, slot) -- 2471
-	if self.storyRoute ~= "soldier" or not self:isEscortRoom() or self.run.finished then -- 2471
-		return false -- 2473
-	end -- 2473
-	local st = self.run.story.talents -- 2475
-	local talent = st ~= nil and st.offers[slot + 1] or nil -- 2476
-	if st == nil or talent == nil then -- 2476
-		return false -- 2478
-	end -- 2478
-	st.ranks[talent] = (st.ranks[talent] or 0) + 1 -- 2480
-	st.offers = {} -- 2481
-	self.talentModalActive = false -- 2482
-	local extraMsg = "" -- 2483
-	if talent == "vitality" then -- 2483
-		self.maxHp = self.maxHp + 1 -- 2485
-		self.hp = self.hp + 1 -- 2486
-		self.run.story.maxHp = self.maxHp -- 2487
-		self.run.story.hp = self.hp -- 2488
-	elseif talent == "salvage" then -- 2488
-		local inv = self.run.inventory -- 2490
-		if inv.wood < 2 and inv.wood <= inv.bell or inv.bell >= 1 and st.ranks.salvage % 2 == 1 then -- 2490
-			inv.wood = inv.wood + 1 -- 2492
-			extraMsg = " · 得木纹筹×1" -- 2493
-		else -- 2493
-			inv.bell = inv.bell + 1 -- 2495
-			extraMsg = " · 得铃纹筹×1" -- 2496
-		end -- 2496
-		self:syncCraftBench() -- 2498
-	end -- 2498
-	self.sessionDirty = true -- 2500
-	self:flashSet(("本领 · " .. talentNames[talent]) .. extraMsg, 1.5) -- 2501
-	self:emit("storyBeat", {beat = "talent_picked", talent = talent, rank = st.ranks[talent], room = self.room.key}) -- 2502
-	return true -- 2503
-end -- 2471
-function Play.prototype.beginReload(self) -- 2510
-	self.reloadT = self:reloadTicks() -- 2511
-	local camp = self.room.campaign -- 2512
-	if camp ~= nil and camp.reloadPuzzle == true then -- 2512
-		self:openReloadPuzzle() -- 2514
-	end -- 2514
-end -- 2510
-function Play.prototype.openReloadPuzzle(self) -- 2519
-	self.jumpBufT = 0 -- 2520
-	self.reloadOpen = true -- 2521
-	self.reloadAnswerTicks = 0 -- 2522
-	self.reloadWorldTicks = 0 -- 2523
-	self.reloadPath = {RELOAD_START} -- 2524
-	self.reloadPendingEffect = "" -- 2525
-	self.reloadTryCount = self.reloadTryCount + 1 -- 2526
-	self:emit( -- 2527
-		"reloadOpen", -- 2527
-		{ -- 2527
-			tryCount = self.reloadTryCount, -- 2527
-			needTicks = self:reloadNeedTicks() -- 2527
-		} -- 2527
-	) -- 2527
-end -- 2519
-function Play.prototype.closeReloadPuzzle(self) -- 2531
-	self.reloadOpen = false -- 2532
-	self.reloadAnswerTicks = 0 -- 2533
-	self.reloadWorldTicks = 0 -- 2534
-	self.reloadPath = {RELOAD_START} -- 2535
-	self.reloadPendingEffect = "" -- 2536
-end -- 2531
-function Play.prototype.reloadTapNode(self, node) -- 2543
-	if not self.reloadOpen then -- 2543
-		return -- 2545
-	end -- 2545
-	local path = self.reloadPath -- 2547
-	local last = path[#path] -- 2548
-	if __TS__ArrayIndexOf(path, node) >= 0 or not reloadAdjacent(last, node) then -- 2548
-		self.reloadPath = {RELOAD_START} -- 2550
-		self:emit("reloadInvalid", {node = node, at = last}) -- 2551
+		local ____self_enemies_112 = self.enemies -- 2384
+		____self_enemies_112[#____self_enemies_112 + 1] = { -- 2385
+			x = self.ox + 505, -- 2385
+			y = 0, -- 2385
+			w = 26, -- 2385
+			h = 84, -- 2385
+			alive = true, -- 2385
+			hitT = 0, -- 2385
+			warnT = 0, -- 2385
+			fireCd = 0 -- 2385
+		} -- 2385
+		return -- 2386
+	end -- 2386
+	if self.room.key == "street" then -- 2386
+		local ____self_enemies_113 = self.enemies -- 2386
+		____self_enemies_113[#____self_enemies_113 + 1] = { -- 2390
+			x = self.ox + 340, -- 2390
+			y = 0, -- 2390
+			w = 26, -- 2390
+			h = 84, -- 2390
+			alive = true, -- 2390
+			hitT = 0, -- 2390
+			warnT = 0, -- 2390
+			fireCd = 0 -- 2390
+		} -- 2390
+		local ____self_enemies_114 = self.enemies -- 2390
+		____self_enemies_114[#____self_enemies_114 + 1] = { -- 2391
+			x = self.ox + 560, -- 2391
+			y = 0, -- 2391
+			w = 26, -- 2391
+			h = 84, -- 2391
+			alive = true, -- 2391
+			hitT = 0, -- 2391
+			warnT = 0, -- 2391
+			fireCd = 0 -- 2391
+		} -- 2391
+	end -- 2391
+end -- 2354
+function Play.prototype.emit(self, name, data) -- 2397
+	local ____self_events_115 = self.events -- 2397
+	____self_events_115[#____self_events_115 + 1] = {seq = self.eventSeq, tick = self.ticks, name = name, data = data} -- 2398
+	self.eventSeq = self.eventSeq + 1 -- 2399
+	if #self.events > 256 then -- 2399
+		table.remove(self.events, 1) -- 2401
+	end -- 2401
+end -- 2397
+function Play.prototype.drainEvents(self) -- 2409
+	local out = self.events -- 2410
+	self.events = {} -- 2411
+	return out -- 2412
+end -- 2409
+function Play.prototype.adoptEvents(self, events) -- 2421
+	if #events == 0 then -- 2421
+		return -- 2423
+	end -- 2423
+	local keep = {} -- 2425
+	local i = 0 -- 2426
+	do -- 2426
+		i = 0 -- 2427
+		while i < #events do -- 2427
+			do -- 2427
+				local e = events[i + 1] -- 2428
+				if e.name == "knock" and e.data.room ~= self.room.key then -- 2428
+					goto __continue327 -- 2430
+				end -- 2430
+				keep[#keep + 1] = e -- 2432
+			end -- 2432
+			::__continue327:: -- 2432
+			i = i + 1 -- 2427
+		end -- 2427
+	end -- 2427
+	if #keep == 0 then -- 2427
+		return -- 2435
+	end -- 2435
+	self.events = __TS__ArrayConcat(keep, self.events) -- 2437
+	do -- 2437
+		i = 0 -- 2438
+		while i < #self.events do -- 2438
+			self.events[i + 1].seq = i -- 2439
+			i = i + 1 -- 2438
+		end -- 2438
+	end -- 2438
+	self.eventSeq = #self.events -- 2441
+end -- 2421
+function Play.prototype.talentRank(self, talent) -- 2444
+	if self.storyRoute == "soldier" and self:isEscortRoom() and self.run.story.talents ~= nil then -- 2444
+		return self.run.story.talents.ranks[talent] or 0 -- 2446
+	end -- 2446
+	return 0 -- 2448
+end -- 2444
+function Play.prototype.reloadNeedTicks(self) -- 2452
+	return RELOAD_ANSWER_TICKS + 60 * self:talentRank("focus") -- 2453
+end -- 2452
+function Play.prototype.getStoryTalentOffers(self) -- 2457
+	if self.storyRoute ~= "soldier" or not self:isEscortRoom() or self.run.finished then -- 2457
+		return {} -- 2459
+	end -- 2459
+	local st = self.run.story.talents -- 2461
+	return st ~= nil and st.room == self.room.key and st.offers or ({}) -- 2462
+end -- 2457
+function Play.prototype.getStoryTalentRanks(self) -- 2466
+	if self.storyRoute ~= "soldier" or not self:isEscortRoom() then -- 2466
+		return nil -- 2468
+	end -- 2468
+	return self.run.story.talents ~= nil and self.run.story.talents.ranks or nil -- 2470
+end -- 2466
+function Play.prototype.getEscortAttempt(self) -- 2474
+	return self.run.story.talents ~= nil and math.max(1, self.run.story.talents.attempt) or 1 -- 2475
+end -- 2474
+function Play.prototype.chooseTalent(self, slot) -- 2478
+	if self.storyRoute ~= "soldier" or not self:isEscortRoom() or self.run.finished then -- 2478
+		return false -- 2480
+	end -- 2480
+	local st = self.run.story.talents -- 2482
+	local talent = st ~= nil and st.offers[slot + 1] or nil -- 2483
+	if st == nil or talent == nil then -- 2483
+		return false -- 2485
+	end -- 2485
+	st.ranks[talent] = (st.ranks[talent] or 0) + 1 -- 2487
+	st.offers = {} -- 2488
+	self.talentModalActive = false -- 2489
+	local extraMsg = "" -- 2490
+	if talent == "vitality" then -- 2490
+		self.maxHp = self.maxHp + 1 -- 2492
+		self.hp = self.hp + 1 -- 2493
+		self.run.story.maxHp = self.maxHp -- 2494
+		self.run.story.hp = self.hp -- 2495
+	elseif talent == "salvage" then -- 2495
+		local inv = self.run.inventory -- 2497
+		if inv.wood < 2 and inv.wood <= inv.bell or inv.bell >= 1 and st.ranks.salvage % 2 == 1 then -- 2497
+			inv.wood = inv.wood + 1 -- 2499
+			extraMsg = " · 得木纹筹×1" -- 2500
+		else -- 2500
+			inv.bell = inv.bell + 1 -- 2502
+			extraMsg = " · 得铃纹筹×1" -- 2503
+		end -- 2503
+		self:syncCraftBench() -- 2505
+	end -- 2505
+	self.sessionDirty = true -- 2507
+	self:flashSet(("本领 · " .. talentNames[talent]) .. extraMsg, 1.5) -- 2508
+	self:emit("storyBeat", {beat = "talent_picked", talent = talent, rank = st.ranks[talent], room = self.room.key}) -- 2509
+	return true -- 2510
+end -- 2478
+function Play.prototype.beginReload(self) -- 2517
+	self.reloadT = self:reloadTicks() -- 2518
+	local camp = self.room.campaign -- 2519
+	if camp ~= nil and camp.reloadPuzzle == true then -- 2519
+		self:openReloadPuzzle() -- 2521
+	end -- 2521
+end -- 2517
+function Play.prototype.openReloadPuzzle(self) -- 2526
+	self.jumpBufT = 0 -- 2527
+	self.reloadOpen = true -- 2528
+	self.reloadAnswerTicks = 0 -- 2529
+	self.reloadWorldTicks = 0 -- 2530
+	self.reloadPath = {RELOAD_START} -- 2531
+	self.reloadPendingEffect = "" -- 2532
+	self.reloadTryCount = self.reloadTryCount + 1 -- 2533
+	self:emit( -- 2534
+		"reloadOpen", -- 2534
+		{ -- 2534
+			tryCount = self.reloadTryCount, -- 2534
+			needTicks = self:reloadNeedTicks() -- 2534
+		} -- 2534
+	) -- 2534
+end -- 2526
+function Play.prototype.closeReloadPuzzle(self) -- 2538
+	self.reloadOpen = false -- 2539
+	self.reloadAnswerTicks = 0 -- 2540
+	self.reloadWorldTicks = 0 -- 2541
+	self.reloadPath = {RELOAD_START} -- 2542
+	self.reloadPendingEffect = "" -- 2543
+end -- 2538
+function Play.prototype.reloadTapNode(self, node) -- 2550
+	if not self.reloadOpen then -- 2550
 		return -- 2552
 	end -- 2552
-	path[#path + 1] = node -- 2554
-	if node ~= RELOAD_TARGET then -- 2554
-		self:emit("reloadNode", {node = node, pathLength = #path}) -- 2556
-		return -- 2557
-	end -- 2557
-	if not reloadPathValid(path) then -- 2557
-		self.reloadPath = {RELOAD_START} -- 2560
-		self:emit("reloadInvalid", {node = node, at = last}) -- 2561
-		return -- 2562
-	end -- 2562
-	self.reloadPendingEffect = reloadEffectOf(path) -- 2564
-	self.reloadOpen = false -- 2565
-	self.reloadT = 0 -- 2566
-	self:emit("reloadSolved", {effect = self.reloadPendingEffect, answerTicks = self.reloadAnswerTicks, pathLength = #path}) -- 2567
-	self:flashSet( -- 2570
-		"枪机复位 · " .. reloadEffectName(self.reloadPendingEffect), -- 2570
-		1.4 -- 2570
-	) -- 2570
-end -- 2543
-function Play.prototype.consumeReloadEffect(self) -- 2574
-	local e = self.reloadPendingEffect -- 2575
-	if e ~= "" then -- 2575
-		self.reloadPendingEffect = "" -- 2577
-	end -- 2577
-	return e -- 2579
-end -- 2574
-function Play.prototype.echoToSource(self, from, count, delayTicks) -- 2586
-	if count == nil then -- 2586
-		count = 1 -- 2586
-	end -- 2586
-	if delayTicks == nil then -- 2586
-		delayTicks = 60 -- 2586
-	end -- 2586
-	local best = -1 -- 2587
-	local bestD = 1000000000 -- 2588
-	local i = 0 -- 2589
-	local woken = {} -- 2590
-	local n = 0 -- 2591
-	while n < count do -- 2591
-		best = -1 -- 2593
-		bestD = 1000000000 -- 2594
-		do -- 2594
-			i = 0 -- 2595
-			while i < #self.enemies do -- 2595
-				do -- 2595
-					if woken[i] == true then -- 2595
-						goto __continue360 -- 2597
-					end -- 2597
-					local e = self.enemies[i + 1] -- 2599
-					if not e.alive then -- 2599
-						goto __continue360 -- 2601
-					end -- 2601
-					local d = math.abs(e.x - from.x) -- 2603
-					if d < bestD then -- 2603
-						bestD = d -- 2605
-						best = i -- 2606
-					end -- 2606
-				end -- 2606
-				::__continue360:: -- 2606
-				i = i + 1 -- 2595
-			end -- 2595
-		end -- 2595
-		if best < 0 then -- 2595
-			break -- 2610
-		end -- 2610
-		woken[best] = true -- 2612
-		local e = self.enemies[best + 1] -- 2613
-		e.awake = true -- 2614
-		e.warnT = 0 -- 2615
-		e.fireCd = math.max(e.fireCd or 0, delayTicks) -- 2616
-		n = n + 1 -- 2617
-	end -- 2617
-	if n == 0 then -- 2617
-		return -- 2620
-	end -- 2620
-	self:flashSet(n > 1 and "回声引到多处声源 · 敌群同时抬枪" or "回声引到声源 · 他先抬枪", 1) -- 2622
-end -- 2586
-function Play.prototype.reloadTicks(self) -- 2625
-	return math.max(6, self.run.inventory.quickbelt > 0 and 36 or 54) -- 2626
-end -- 2625
-function Play.prototype.update(self, dt, input) -- 2629
-	self:syncCraftBench() -- 2630
-	if not self.paused and self.craftBench.active and input.pause.pressed then -- 2630
-		self:closeCraftBench() -- 2632
-		return -- 2633
-	end -- 2633
-	if input.pause.pressed then -- 2633
-		self.paused = not self.paused -- 2636
-	end -- 2636
-	if self.flashT > 0 then -- 2636
-		self.flashT = self.flashT - dt -- 2639
-		if self.flashT <= 0 then -- 2639
-			self.flash = "" -- 2641
-		end -- 2641
-	end -- 2641
-	if self.traceT > 0 then -- 2641
-		self.traceT = self.traceT - dt -- 2645
-		if self.traceT <= 0 then -- 2645
-			self.trace = nil -- 2647
-		end -- 2647
-	end -- 2647
-	if self.paused then -- 2647
-		self:updateCamera(dt) -- 2651
-		return -- 2652
-	end -- 2652
-	if self.escortFailed then -- 2652
-		self.escortFailedTicks = self.escortFailedTicks + 1 -- 2656
-		self:updateCamera(dt) -- 2657
-		return -- 2658
-	end -- 2658
-	if self.craftBench.active then -- 2658
-		self:updateCamera(dt) -- 2663
-		return -- 2664
-	end -- 2664
-	if self.talentModalActive and #self:getStoryTalentOffers() > 0 and not self.reloadOpen then -- 2664
-		self:updateCamera(dt) -- 2668
-		return -- 2669
-	end -- 2669
-	if self.storyDialogJustClosedT > 0 then -- 2669
-		self.storyDialogJustClosedT = math.max(0, self.storyDialogJustClosedT - dt) -- 2672
-	end -- 2672
-	if self:isStoryDialogActive() then -- 2672
-		self.storyDialogElapsed = self.storyDialogElapsed + dt -- 2676
-		if input.interact.pressed or input.jump.pressed or input.fire.pressed or input.uiPressed or input.navConfirm then -- 2676
-			self:advanceStoryDialog() -- 2678
-		end -- 2678
-		self:updateCamera(dt) -- 2680
-		return -- 2681
-	end -- 2681
-	if self.reloadOpen then -- 2681
-		local needTicks = self:reloadNeedTicks() -- 2687
-		self.reloadAnswerTicks = self.reloadAnswerTicks + 1 -- 2688
-		if self.reloadAnswerTicks > needTicks then -- 2688
-			self.reloadOpen = false -- 2690
-			self.reloadPendingEffect = "" -- 2691
-			self:emit("reloadTimeout", {answerTicks = self.reloadAnswerTicks, needTicks = needTicks}) -- 2692
-			self:flashSet("换弹超时 · 普通装填", 1.2) -- 2693
-		elseif self.reloadAnswerTicks % RELOAD_ANSWER_PER_WORLD ~= 0 then -- 2693
-			self:updateCamera(dt) -- 2695
-			return -- 2696
-		else -- 2696
-			self.reloadWorldTicks = self.reloadWorldTicks + 1 -- 2698
-		end -- 2698
-	end -- 2698
-	self.ticks = self.ticks + 1 -- 2702
-	if self.invulnT > 0 then -- 2702
-		self.invulnT = self.invulnT - 1 -- 2706
-	end -- 2706
-	if self.isCampaign then -- 2706
-		local ____self_run_116, ____ticks_117 = self.run, "ticks" -- 2706
-		____self_run_116[____ticks_117] = ____self_run_116[____ticks_117] + 1 -- 2709
-		self.run.roomTicks[self.room.key] = (self.run.roomTicks[self.room.key] or 0) + 1 -- 2710
-	end -- 2710
-	local p = self.player -- 2712
-	self:stepPlayer(p, dt, input) -- 2713
-	self:refreshCover(p, input) -- 2715
-	if self.carryOn then -- 2715
-		self:carryPose() -- 2717
+	local path = self.reloadPath -- 2554
+	local last = path[#path] -- 2555
+	if __TS__ArrayIndexOf(path, node) >= 0 or not reloadAdjacent(last, node) then -- 2555
+		self.reloadPath = {RELOAD_START} -- 2557
+		self:emit("reloadInvalid", {node = node, at = last}) -- 2558
+		return -- 2559
+	end -- 2559
+	path[#path + 1] = node -- 2561
+	if node ~= RELOAD_TARGET then -- 2561
+		self:emit("reloadNode", {node = node, pathLength = #path}) -- 2563
+		return -- 2564
+	end -- 2564
+	if not reloadPathValid(path) then -- 2564
+		self.reloadPath = {RELOAD_START} -- 2567
+		self:emit("reloadInvalid", {node = node, at = last}) -- 2568
+		return -- 2569
+	end -- 2569
+	self.reloadPendingEffect = reloadEffectOf(path) -- 2571
+	self.reloadOpen = false -- 2572
+	self.reloadT = 0 -- 2573
+	self:emit("reloadSolved", {effect = self.reloadPendingEffect, answerTicks = self.reloadAnswerTicks, pathLength = #path}) -- 2574
+	self:flashSet( -- 2577
+		"枪机复位 · " .. reloadEffectName(self.reloadPendingEffect), -- 2577
+		1.4 -- 2577
+	) -- 2577
+end -- 2550
+function Play.prototype.consumeReloadEffect(self) -- 2581
+	local e = self.reloadPendingEffect -- 2582
+	if e ~= "" then -- 2582
+		self.reloadPendingEffect = "" -- 2584
+	end -- 2584
+	return e -- 2586
+end -- 2581
+function Play.prototype.echoToSource(self, from, count, delayTicks) -- 2593
+	if count == nil then -- 2593
+		count = 1 -- 2593
+	end -- 2593
+	if delayTicks == nil then -- 2593
+		delayTicks = 60 -- 2593
+	end -- 2593
+	local best = -1 -- 2594
+	local bestD = 1000000000 -- 2595
+	local i = 0 -- 2596
+	local woken = {} -- 2597
+	local n = 0 -- 2598
+	while n < count do -- 2598
+		best = -1 -- 2600
+		bestD = 1000000000 -- 2601
+		do -- 2601
+			i = 0 -- 2602
+			while i < #self.enemies do -- 2602
+				do -- 2602
+					if woken[i] == true then -- 2602
+						goto __continue361 -- 2604
+					end -- 2604
+					local e = self.enemies[i + 1] -- 2606
+					if not e.alive then -- 2606
+						goto __continue361 -- 2608
+					end -- 2608
+					local d = math.abs(e.x - from.x) -- 2610
+					if d < bestD then -- 2610
+						bestD = d -- 2612
+						best = i -- 2613
+					end -- 2613
+				end -- 2613
+				::__continue361:: -- 2613
+				i = i + 1 -- 2602
+			end -- 2602
+		end -- 2602
+		if best < 0 then -- 2602
+			break -- 2617
+		end -- 2617
+		woken[best] = true -- 2619
+		local e = self.enemies[best + 1] -- 2620
+		e.awake = true -- 2621
+		e.warnT = 0 -- 2622
+		e.fireCd = math.max(e.fireCd or 0, delayTicks) -- 2623
+		n = n + 1 -- 2624
+	end -- 2624
+	if n == 0 then -- 2624
+		return -- 2627
+	end -- 2627
+	self:flashSet(n > 1 and "回声引到多处声源 · 敌群同时抬枪" or "回声引到声源 · 他先抬枪", 1) -- 2629
+end -- 2593
+function Play.prototype.reloadTicks(self) -- 2632
+	return math.max(6, self.run.inventory.quickbelt > 0 and 36 or 54) -- 2633
+end -- 2632
+function Play.prototype.update(self, dt, input) -- 2636
+	self:syncCraftBench() -- 2637
+	if not self.paused and self.craftBench.active and input.pause.pressed then -- 2637
+		self:closeCraftBench() -- 2639
+		return -- 2640
+	end -- 2640
+	if input.pause.pressed then -- 2640
+		self.paused = not self.paused -- 2643
+	end -- 2643
+	if self.flashT > 0 then -- 2643
+		self.flashT = self.flashT - dt -- 2646
+		if self.flashT <= 0 then -- 2646
+			self.flash = "" -- 2648
+		end -- 2648
+	end -- 2648
+	if self.traceT > 0 then -- 2648
+		self.traceT = self.traceT - dt -- 2652
+		if self.traceT <= 0 then -- 2652
+			self.trace = nil -- 2654
+		end -- 2654
+	end -- 2654
+	if self.paused then -- 2654
+		self:updateCamera(dt) -- 2658
+		return -- 2659
+	end -- 2659
+	if self.escortFailed then -- 2659
+		self.escortFailedTicks = self.escortFailedTicks + 1 -- 2663
+		self:updateCamera(dt) -- 2664
+		return -- 2665
+	end -- 2665
+	if self.craftBench.active then -- 2665
+		self:updateCamera(dt) -- 2670
+		return -- 2671
+	end -- 2671
+	if self.talentModalActive and #self:getStoryTalentOffers() > 0 and not self.reloadOpen then -- 2671
+		self:updateCamera(dt) -- 2675
+		return -- 2676
+	end -- 2676
+	if self.storyDialogJustClosedT > 0 then -- 2676
+		self.storyDialogJustClosedT = math.max(0, self.storyDialogJustClosedT - dt) -- 2679
+	end -- 2679
+	if self:isStoryDialogActive() then -- 2679
+		self.storyDialogElapsed = self.storyDialogElapsed + dt -- 2683
+		if input.interact.pressed or input.jump.pressed or input.fire.pressed or input.uiPressed or input.navConfirm then -- 2683
+			self:advanceStoryDialog() -- 2685
+		end -- 2685
+		self:updateCamera(dt) -- 2687
+		return -- 2688
+	end -- 2688
+	if self.reloadOpen then -- 2688
+		local needTicks = self:reloadNeedTicks() -- 2694
+		self.reloadAnswerTicks = self.reloadAnswerTicks + 1 -- 2695
+		if self.reloadAnswerTicks > needTicks then -- 2695
+			self.reloadOpen = false -- 2697
+			self.reloadPendingEffect = "" -- 2698
+			self:emit("reloadTimeout", {answerTicks = self.reloadAnswerTicks, needTicks = needTicks}) -- 2699
+			self:flashSet("换弹超时 · 普通装填", 1.2) -- 2700
+		elseif self.reloadAnswerTicks % RELOAD_ANSWER_PER_WORLD ~= 0 then -- 2700
+			self:updateCamera(dt) -- 2702
+			return -- 2703
+		else -- 2703
+			self.reloadWorldTicks = self.reloadWorldTicks + 1 -- 2705
+		end -- 2705
+	end -- 2705
+	self.ticks = self.ticks + 1 -- 2709
+	if self.invulnT > 0 then -- 2709
+		self.invulnT = self.invulnT - 1 -- 2713
+	end -- 2713
+	if self.isCampaign then -- 2713
+		local ____self_run_116, ____ticks_117 = self.run, "ticks" -- 2713
+		____self_run_116[____ticks_117] = ____self_run_116[____ticks_117] + 1 -- 2716
+		self.run.roomTicks[self.room.key] = (self.run.roomTicks[self.room.key] or 0) + 1 -- 2717
 	end -- 2717
-	if self.isCampaign then -- 2717
-		self:stepCampaign(dt, input) -- 2720
-		if not self.carryOn then -- 2720
-			self:stepCampaignPartner(dt) -- 2722
-		end -- 2722
-	elseif self:isCityExplore() then -- 2722
-		self:stepCityNight(dt, input) -- 2725
-		self:stepCampaignPartner(dt) -- 2726
-	end -- 2726
-	self:stepEnemies(dt, input) -- 2730
-	if not self.isCampaign and not self:isCityExplore() then -- 2730
-		self:stepStory(dt, input) -- 2732
-		self:stepEscort(dt, input) -- 2733
-		self:stepVillage(dt, input) -- 2734
-		self:stepChase(dt, input) -- 2735
-		self:stepInteract(dt, input) -- 2736
-	end -- 2736
-	self:updateGate() -- 2738
-	if self.tutorialDirector ~= nil then -- 2738
-		self.tutorialDirector:update(self, dt) -- 2740
-	end -- 2740
-	self:updateCamera(dt) -- 2742
-	self:syncStory() -- 2744
-end -- 2629
-function Play.prototype.isEnemyLineClear(self, index) -- 2748
-	local e = self.enemies[index + 1] -- 2749
-	if e == nil or not e.alive then -- 2749
-		return false -- 2751
-	end -- 2751
-	if self.reloadPendingEffect == "light" then -- 2751
-		return true -- 2754
-	end -- 2754
-	local a = self.player -- 2756
-	local ox = a.x + (e.x >= a.x and 8 or -8) -- 2757
-	local muzzleY = a.y + a.h * 0.72 -- 2758
-	local oy = muzzleY + a.depth * DEPTH_Y_SCALE -- 2759
-	local isShield = e.kind == "shield" and (e.shieldHp or 0) > 0 -- 2760
-	local tx = e.x -- 2761
-	local tyWorld = e.y + e.h * (isShield and 0.88 or 0.6) -- 2762
-	local targetDepth = e.depth or 0 -- 2763
-	local ty = tyWorld + targetDepth * DEPTH_Y_SCALE -- 2764
-	local dx = tx - ox -- 2765
-	local dy = ty - oy -- 2766
-	local dist = math.sqrt(dx * dx + dy * dy) -- 2767
-	if dist < 1 then -- 2767
-		return true -- 2769
-	end -- 2769
-	local ndx = dx / dist -- 2771
-	local ndy = dy / dist -- 2772
-	local dDepth = (targetDepth - a.depth) / dist -- 2773
-	local solid = self:raycastSolid({ -- 2774
-		x = ox, -- 2775
-		y = muzzleY, -- 2776
-		dx = ndx, -- 2777
-		dy = ndy - dDepth * DEPTH_Y_SCALE, -- 2778
-		depth = a.depth, -- 2779
-		dDepth = dDepth -- 2780
-	}) -- 2780
-	return solid.t < 0 or solid.t >= dist - 8 -- 2782
-end -- 2748
-function Play.prototype.isUnderLowCeiling(self) -- 2786
-	return self.childMode and self:needsCrouch(self.player) -- 2787
-end -- 2786
-function Play.prototype.canUseAmmoPack(self) -- 2791
-	return self.isCampaign and not self.childMode and self.player.alive and self.run.inventory.ammo > 0 and (self.reloadT > 0 or self.reloadOpen) -- 2792
-end -- 2791
-function Play.prototype.useAmmoPack(self) -- 2797
-	if not self:canUseAmmoPack() then -- 2797
-		return false -- 2799
-	end -- 2799
-	local inv = self.run.inventory -- 2801
-	self.reloadT = 0 -- 2802
-	self:closeReloadPuzzle() -- 2803
-	inv.ammo = inv.ammo - 1 -- 2804
-	self:flashSet("备用弹包 · 膛内补满", 1) -- 2805
-	self:log("用备用弹包") -- 2806
-	self:emit("interactUsed", {kind = "ammo", x = self.player.x}) -- 2807
-	return true -- 2808
-end -- 2797
-function Play.prototype.needsCrouch(self, a) -- 2812
-	for ____, box in ipairs(self.boxes) do -- 2813
-		if not box.broken and not box.hidden and not box.soft and not box.passable and a.x + a.w / 2 > box.x0 and a.x - a.w / 2 < box.x1 and overlapsDepth(a.depth, box.depth, ACTOR_DEPTH_HALF) and a.y + CHILD_CROUCH_H <= box.y0 and a.y + CHILD_H > box.y0 then -- 2813
-			return true -- 2818
-		end -- 2818
-	end -- 2818
-	return false -- 2821
-end -- 2812
-function Play.prototype.coverAt(self, a) -- 2828
-	local best = nil -- 2829
-	local bestGap = 24 -- 2830
-	local half = a.w / 2 -- 2831
-	local i = 0 -- 2832
-	do -- 2832
-		i = 0 -- 2833
-		while i < #self.boxes do -- 2833
-			do -- 2833
-				local b = self.boxes[i + 1] -- 2834
-				if b.passable == true or b.y1 - b.y0 < 44 or not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 2834
-					goto __continue407 -- 2836
-				end -- 2836
-				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 2836
-					goto __continue407 -- 2839
-				end -- 2839
-				local gap = math.max(b.x0 - (a.x + half), a.x - half - b.x1, 0) -- 2841
-				if gap < bestGap then -- 2841
-					bestGap = gap -- 2843
-					best = b -- 2844
-				end -- 2844
-			end -- 2844
-			::__continue407:: -- 2844
-			i = i + 1 -- 2833
-		end -- 2833
-	end -- 2833
-	return best -- 2847
-end -- 2828
-function Play.prototype.nearCover(self, a) -- 2850
-	return self:coverAt(a) ~= nil -- 2851
-end -- 2850
-function Play.prototype.coverGuardsFrom(self, b, a, enemy) -- 2855
-	if enemy == nil then -- 2855
-		return false -- 2857
-	end -- 2857
-	local fromRight = enemy.x >= a.x -- 2859
-	local edge = fromRight and b.x0 or b.x1 -- 2860
-	local ____fromRight_118 -- 2861
-	if fromRight then -- 2861
-		____fromRight_118 = edge >= a.x - 0.001 and edge <= enemy.x -- 2861
-	else -- 2861
-		____fromRight_118 = edge <= a.x + 0.001 and edge >= enemy.x -- 2862
-	end -- 2862
-	local between = ____fromRight_118 -- 2861
-	local separation = enemy.x - a.x -- 2863
-	local fraction = separation == 0 and 0 or (edge - a.x) / separation -- 2864
-	local depthAtEdge = a.depth + ((enemy.depth or 0) - a.depth) * fraction -- 2865
-	return between and overlapsDepth(depthAtEdge, b.depth, 0) -- 2866
-end -- 2855
-function Play.prototype.nearestEnemy(self, a) -- 2869
-	local best -- 2870
-	local bestD = 1000000000 -- 2871
-	local i = 0 -- 2872
-	do -- 2872
-		i = 0 -- 2873
-		while i < #self.enemies do -- 2873
-			do -- 2873
-				local e = self.enemies[i + 1] -- 2874
-				if not e.alive then -- 2874
-					goto __continue416 -- 2876
-				end -- 2876
-				local d = math.abs(e.x - a.x) -- 2878
-				if d < bestD then -- 2878
-					bestD = d -- 2880
-					best = e -- 2881
-				end -- 2881
-			end -- 2881
-			::__continue416:: -- 2881
-			i = i + 1 -- 2873
-		end -- 2873
-	end -- 2873
-	return best -- 2884
-end -- 2869
-function Play.prototype.refreshCover(self, a, input) -- 2888
-	if self.childMode then -- 2888
-		self.coverNear = false -- 2890
-		self.coverHug = false -- 2891
-		self.coverEntity = "" -- 2892
-		self.coverBlocking = false -- 2893
-		a.covered = false -- 2894
-		return -- 2895
-	end -- 2895
-	local b = self:coverAt(a) -- 2897
-	self.coverNear = b ~= nil -- 2898
-	a.covered = self.coverNear and input.cover.held -- 2899
-	self.coverHug = a.covered -- 2900
-	self.coverEntity = b == nil and "" or (b.label == nil and "一人高实体" or b.label) -- 2901
-	self.coverBlocking = b ~= nil and self:coverGuardsFrom( -- 2902
-		b, -- 2902
-		a, -- 2902
-		self:nearestEnemy(a) -- 2902
-	) -- 2902
-end -- 2888
-function Play.prototype.cartHandleInReach(self, a) -- 2906
-	if a == nil then -- 2906
-		a = self.player -- 2906
-	end -- 2906
-	local c = self.room.cart -- 2907
-	if self.cartDocked or c.bodyW <= 0 or c.endX == c.startX then -- 2907
-		return false -- 2909
-	end -- 2909
-	local handleX = self.cartAxle + c.handleOffset -- 2911
-	local ____table_childMode_119 -- 2912
-	if self.childMode then -- 2912
-		____table_childMode_119 = math.abs(a.depth - (c.depth or 0)) <= 48 -- 2913
-	else -- 2913
-		____table_childMode_119 = inReachDepth(a.depth, c.depth or 0) -- 2914
-	end -- 2914
-	local depthOk = ____table_childMode_119 -- 2912
-	return math.abs(a.x - handleX) <= ____exports.CART_REACH and math.abs(a.y - c.baseY) <= 40 and depthOk -- 2915
-end -- 2906
-function Play.prototype.nearLowLedge(self, a, facing) -- 2920
-	if facing == nil then -- 2920
-		facing = a.facing -- 2920
-	end -- 2920
-	local reach = 26 -- 2921
-	local x0 = facing > 0 and a.x + a.w / 2 or a.x - a.w / 2 - reach -- 2922
-	local x1 = x0 + reach -- 2923
-	local i = 0 -- 2924
-	do -- 2924
-		i = 0 -- 2925
-		while i < #self.boxes do -- 2925
-			do -- 2925
-				local b = self.boxes[i + 1] -- 2926
-				if b.passable or b.broken or b.hidden or b.soft then -- 2926
-					goto __continue425 -- 2927
-				end -- 2927
-				if b.x1 <= x0 or b.x0 >= x1 or not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 2927
-					goto __continue425 -- 2929
-				end -- 2929
-				local rise = b.y1 - a.y -- 2931
-				if rise > 0 and rise <= LEDGE_RISE then -- 2931
-					return true -- 2933
-				end -- 2933
-			end -- 2933
-			::__continue425:: -- 2933
-			i = i + 1 -- 2925
-		end -- 2925
-	end -- 2925
-	return false -- 2936
-end -- 2920
-function Play.prototype.stepPlayer(self, a, dt, input) -- 2939
-	a.depthSpeed = 0 -- 2940
-	if not a.alive then -- 2940
-		return -- 2942
-	end -- 2942
-	local isChild = self.childMode -- 2944
-	local lowArch = isChild and self:needsCrouch(a) -- 2946
-	if self:storyLocked() then -- 2946
-		a.vx = 0 -- 2949
-		a.crouch = isChild and lowArch -- 2950
-		a.h = a.crouch and CHILD_CROUCH_H or (isChild and CHILD_H or SOLDIER_H) -- 2951
-		self.coyoteT = 0 -- 2952
-		self.jumpBufT = 0 -- 2953
-		self.playerJumped = false -- 2954
-		self.jumpCutActive = false -- 2955
-		self:fallY(a, dt) -- 2956
-		return -- 2957
-	end -- 2957
-	if not isChild and self.escort.state == "calming" then -- 2957
-		a.crouch = false -- 2961
-		a.h = SOLDIER_H -- 2962
-		a.vx = 0 -- 2963
-		self.coyoteT = 0 -- 2964
-		self.jumpBufT = 0 -- 2965
-		self.playerJumped = false -- 2966
-		self.jumpCutActive = false -- 2967
-		self:fallY(a, dt) -- 2968
-		return -- 2969
-	end -- 2969
-	local downCrouch = self.room.depth == nil and input.moveY > 0 -- 2971
-	a.crouch = isChild and (input.crouch.held or downCrouch or lowArch) and a.onGround -- 2972
-	a.h = a.crouch and CHILD_CROUCH_H or (isChild and CHILD_H or SOLDIER_H) -- 2973
-	local nearCover = not isChild and self:nearCover(a) -- 2974
-	a.covered = nearCover and input.cover.held -- 2975
-	local gripIntent = not self.gripping and input.interact.pressed and self:cartHandleInReach(a) -- 2977
-	local peacefulRoom = self.room.key == "museum" or self.room.key == "tower" or self.room.key == "xiaoman_journey" and (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 -- 2978
-	if a.onGround then -- 2978
-		self.coyoteT = 0.09 -- 2983
-		self.playerJumped = false -- 2984
-		self.jumpCutActive = false -- 2985
-	else -- 2985
-		self.coyoteT = math.max(0, self.coyoteT - dt) -- 2987
-		if self.playerJumped and input.jump.released and a.vy > 90 then -- 2987
-			self.jumpCutActive = true -- 2989
-		end -- 2989
-	end -- 2989
-	if self.gripping or gripIntent or self.reloadOpen or a.crouch or not isChild and peacefulRoom then -- 2989
-		self.jumpBufT = 0 -- 2993
-	elseif input.jump.pressed then -- 2993
-		self.jumpBufT = 0.1 -- 2995
-		self.bufferedJumpReleased = input.jump.released -- 2996
-	else -- 2996
-		self.jumpBufT = math.max(0, self.jumpBufT - dt) -- 2998
-		if self.jumpBufT > 0 and input.jump.released then -- 2998
-			self.bufferedJumpReleased = true -- 2999
-		end -- 2999
-	end -- 2999
-	if isChild or peacefulRoom or gripIntent or self.gripping or self.reloadOpen then -- 2999
-		a.rollT = 0 -- 3004
-	end -- 3004
-	if a.rollT > 0 then -- 3004
-		if a.rollT <= 0.075 then -- 3004
-			if input.fire.pressed and self.storyDialogJustClosedT <= 0 and (not self.isCampaign or self.reloadT <= 0) then -- 3004
-				a.rollT = 0 -- 3008
-				self.jumpBufT = 0 -- 3009
-				self:shoot(a) -- 3010
-				return -- 3011
-			end -- 3011
-			if a.onGround and self.jumpBufT > 0 and self:nearLowLedge(a) then -- 3011
-				a.rollT = 0 -- 3014
-				a.vy = SOLDIER_JUMP -- 3015
-				a.onGround = false -- 3016
-				self.coyoteT = 0 -- 3017
-				self.jumpBufT = 0 -- 3018
-				self.playerJumped = true -- 3019
-				self.jumpCutActive = self.bufferedJumpReleased -- 3020
-				self:flashSet("翻上去", 0.3) -- 3021
-				return -- 3022
-			end -- 3022
-		end -- 3022
-		local rollStep = math.min(dt, a.rollT) -- 3025
-		local progress = 1 - (a.rollT - rollStep / 2) / ROLL_TIME -- 3026
-		local curveMul = 1.28 - 0.56 * progress -- 3027
-		a.rollT = a.rollT <= dt + 1e-9 and 0 or a.rollT - dt -- 3028
-		local rollSpd = self:isEscortRoom() and ROLL_SPEED * (1 + 0.08 * self:talentRank("stride")) or ROLL_SPEED -- 3029
-		a.vx = a.facing * rollSpd * curveMul -- 3030
-		self:slideX(a, a.vx * rollStep) -- 3031
-		self:clampGateIdleBarrier(a) -- 3032
-		self:fallY(a, dt, true) -- 3033
-		if a.rollT <= 0 then -- 3033
-			self:flashSet("翻滚结束", 0.5) -- 3035
-		end -- 3035
-		return -- 3037
-	end -- 3037
-	if not isChild and self.jumpBufT > 0 then -- 3037
-		local facing = input.moveX == 0 and a.facing or (input.moveX > 0 and 1 or -1) -- 3041
-		local vault = self:nearLowLedge(a, facing) -- 3042
-		local canVault = vault and (a.onGround or self.coyoteT > 0 and not self.playerJumped and a.vy <= 0) -- 3043
-		if canVault then -- 3043
-			a.facing = facing -- 3045
-			self.jumpBufT = 0 -- 3046
-			a.vy = SOLDIER_JUMP -- 3047
-			a.onGround = false -- 3048
-			self.coyoteT = 0 -- 3049
-			self.playerJumped = true -- 3050
-			self.jumpCutActive = self.bufferedJumpReleased -- 3051
-			self:flashSet("翻上去", 0.3) -- 3052
-			return -- 3053
-		end -- 3053
-		if a.onGround then -- 3053
-			a.facing = facing -- 3056
-			self.jumpBufT = 0 -- 3057
-			a.rollT = ROLL_TIME -- 3058
-			self:flashSet("翻滚", 0.3) -- 3059
+	local p = self.player -- 2719
+	self:stepPlayer(p, dt, input) -- 2720
+	self:refreshCover(p, input) -- 2722
+	if self.carryOn then -- 2722
+		self:carryPose() -- 2724
+	end -- 2724
+	if self.isCampaign then -- 2724
+		self:stepCampaign(dt, input) -- 2727
+		if not self.carryOn then -- 2727
+			self:stepCampaignPartner(dt) -- 2729
+		end -- 2729
+	elseif self:isCityExplore() then -- 2729
+		self:stepCityNight(dt, input) -- 2732
+		self:stepCampaignPartner(dt) -- 2733
+	end -- 2733
+	self:stepEnemies(dt, input) -- 2737
+	if not self.isCampaign and not self:isCityExplore() then -- 2737
+		self:stepStory(dt, input) -- 2739
+		self:stepEscort(dt, input) -- 2740
+		self:stepVillage(dt, input) -- 2741
+		self:stepChase(dt, input) -- 2742
+		self:stepInteract(dt, input) -- 2743
+	end -- 2743
+	self:updateGate() -- 2745
+	if self.tutorialDirector ~= nil then -- 2745
+		self.tutorialDirector:update(self, dt) -- 2747
+	end -- 2747
+	self:updateCamera(dt) -- 2749
+	self:syncStory() -- 2751
+end -- 2636
+function Play.prototype.isEnemyLineClear(self, index) -- 2755
+	local e = self.enemies[index + 1] -- 2756
+	if e == nil or not e.alive then -- 2756
+		return false -- 2758
+	end -- 2758
+	if self.reloadPendingEffect == "light" then -- 2758
+		return true -- 2761
+	end -- 2761
+	local a = self.player -- 2763
+	local ox = a.x + (e.x >= a.x and 8 or -8) -- 2764
+	local muzzleY = a.y + a.h * 0.72 -- 2765
+	local oy = muzzleY + a.depth * DEPTH_Y_SCALE -- 2766
+	local isShield = e.kind == "shield" and (e.shieldHp or 0) > 0 -- 2767
+	local tx = e.x -- 2768
+	local tyWorld = e.y + e.h * (isShield and 0.88 or 0.6) -- 2769
+	local targetDepth = e.depth or 0 -- 2770
+	local ty = tyWorld + targetDepth * DEPTH_Y_SCALE -- 2771
+	local dx = tx - ox -- 2772
+	local dy = ty - oy -- 2773
+	local dist = math.sqrt(dx * dx + dy * dy) -- 2774
+	if dist < 1 then -- 2774
+		return true -- 2776
+	end -- 2776
+	local ndx = dx / dist -- 2778
+	local ndy = dy / dist -- 2779
+	local dDepth = (targetDepth - a.depth) / dist -- 2780
+	local solid = self:raycastSolid({ -- 2781
+		x = ox, -- 2782
+		y = muzzleY, -- 2783
+		dx = ndx, -- 2784
+		dy = ndy - dDepth * DEPTH_Y_SCALE, -- 2785
+		depth = a.depth, -- 2786
+		dDepth = dDepth -- 2787
+	}) -- 2787
+	return solid.t < 0 or solid.t >= dist - 8 -- 2789
+end -- 2755
+function Play.prototype.isUnderLowCeiling(self) -- 2793
+	return self.childMode and self:needsCrouch(self.player) -- 2794
+end -- 2793
+function Play.prototype.canUseAmmoPack(self) -- 2798
+	return self.isCampaign and not self.childMode and self.player.alive and self.run.inventory.ammo > 0 and (self.reloadT > 0 or self.reloadOpen) -- 2799
+end -- 2798
+function Play.prototype.useAmmoPack(self) -- 2804
+	if not self:canUseAmmoPack() then -- 2804
+		return false -- 2806
+	end -- 2806
+	local inv = self.run.inventory -- 2808
+	self.reloadT = 0 -- 2809
+	self:closeReloadPuzzle() -- 2810
+	inv.ammo = inv.ammo - 1 -- 2811
+	self:flashSet("备用弹包 · 膛内补满", 1) -- 2812
+	self:log("用备用弹包") -- 2813
+	self:emit("interactUsed", {kind = "ammo", x = self.player.x}) -- 2814
+	return true -- 2815
+end -- 2804
+function Play.prototype.needsCrouch(self, a) -- 2819
+	for ____, box in ipairs(self.boxes) do -- 2820
+		if not box.broken and not box.hidden and not box.soft and not box.passable and a.x + a.w / 2 > box.x0 and a.x - a.w / 2 < box.x1 and overlapsDepth(a.depth, box.depth, ACTOR_DEPTH_HALF) and a.y + CHILD_CROUCH_H <= box.y0 and a.y + CHILD_H > box.y0 then -- 2820
+			return true -- 2825
+		end -- 2825
+	end -- 2825
+	return false -- 2828
+end -- 2819
+function Play.prototype.coverAt(self, a) -- 2835
+	local best = nil -- 2836
+	local bestGap = 24 -- 2837
+	local half = a.w / 2 -- 2838
+	local i = 0 -- 2839
+	do -- 2839
+		i = 0 -- 2840
+		while i < #self.boxes do -- 2840
+			do -- 2840
+				local b = self.boxes[i + 1] -- 2841
+				if b.passable == true or b.y1 - b.y0 < 44 or not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 2841
+					goto __continue408 -- 2843
+				end -- 2843
+				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 2843
+					goto __continue408 -- 2846
+				end -- 2846
+				local gap = math.max(b.x0 - (a.x + half), a.x - half - b.x1, 0) -- 2848
+				if gap < bestGap then -- 2848
+					bestGap = gap -- 2850
+					best = b -- 2851
+				end -- 2851
+			end -- 2851
+			::__continue408:: -- 2851
+			i = i + 1 -- 2840
+		end -- 2840
+	end -- 2840
+	return best -- 2854
+end -- 2835
+function Play.prototype.nearCover(self, a) -- 2857
+	return self:coverAt(a) ~= nil -- 2858
+end -- 2857
+function Play.prototype.coverGuardsFrom(self, b, a, enemy) -- 2862
+	if enemy == nil then -- 2862
+		return false -- 2864
+	end -- 2864
+	local fromRight = enemy.x >= a.x -- 2866
+	local edge = fromRight and b.x0 or b.x1 -- 2867
+	local ____fromRight_118 -- 2868
+	if fromRight then -- 2868
+		____fromRight_118 = edge >= a.x - 0.001 and edge <= enemy.x -- 2868
+	else -- 2868
+		____fromRight_118 = edge <= a.x + 0.001 and edge >= enemy.x -- 2869
+	end -- 2869
+	local between = ____fromRight_118 -- 2868
+	local separation = enemy.x - a.x -- 2870
+	local fraction = separation == 0 and 0 or (edge - a.x) / separation -- 2871
+	local depthAtEdge = a.depth + ((enemy.depth or 0) - a.depth) * fraction -- 2872
+	return between and overlapsDepth(depthAtEdge, b.depth, 0) -- 2873
+end -- 2862
+function Play.prototype.nearestEnemy(self, a) -- 2876
+	local best -- 2877
+	local bestD = 1000000000 -- 2878
+	local i = 0 -- 2879
+	do -- 2879
+		i = 0 -- 2880
+		while i < #self.enemies do -- 2880
+			do -- 2880
+				local e = self.enemies[i + 1] -- 2881
+				if not e.alive then -- 2881
+					goto __continue417 -- 2883
+				end -- 2883
+				local d = math.abs(e.x - a.x) -- 2885
+				if d < bestD then -- 2885
+					bestD = d -- 2887
+					best = e -- 2888
+				end -- 2888
+			end -- 2888
+			::__continue417:: -- 2888
+			i = i + 1 -- 2880
+		end -- 2880
+	end -- 2880
+	return best -- 2891
+end -- 2876
+function Play.prototype.refreshCover(self, a, input) -- 2895
+	if self.childMode then -- 2895
+		self.coverNear = false -- 2897
+		self.coverHug = false -- 2898
+		self.coverEntity = "" -- 2899
+		self.coverBlocking = false -- 2900
+		a.covered = false -- 2901
+		return -- 2902
+	end -- 2902
+	local b = self:coverAt(a) -- 2904
+	self.coverNear = b ~= nil -- 2905
+	a.covered = self.coverNear and input.cover.held -- 2906
+	self.coverHug = a.covered -- 2907
+	self.coverEntity = b == nil and "" or (b.label == nil and "一人高实体" or b.label) -- 2908
+	self.coverBlocking = b ~= nil and self:coverGuardsFrom( -- 2909
+		b, -- 2909
+		a, -- 2909
+		self:nearestEnemy(a) -- 2909
+	) -- 2909
+end -- 2895
+function Play.prototype.cartHandleInReach(self, a) -- 2913
+	if a == nil then -- 2913
+		a = self.player -- 2913
+	end -- 2913
+	local c = self.room.cart -- 2914
+	if self.cartDocked or c.bodyW <= 0 or c.endX == c.startX then -- 2914
+		return false -- 2916
+	end -- 2916
+	local handleX = self.cartAxle + c.handleOffset -- 2918
+	local ____table_childMode_119 -- 2919
+	if self.childMode then -- 2919
+		____table_childMode_119 = math.abs(a.depth - (c.depth or 0)) <= 48 -- 2920
+	else -- 2920
+		____table_childMode_119 = inReachDepth(a.depth, c.depth or 0) -- 2921
+	end -- 2921
+	local depthOk = ____table_childMode_119 -- 2919
+	return math.abs(a.x - handleX) <= ____exports.CART_REACH and math.abs(a.y - c.baseY) <= 40 and depthOk -- 2922
+end -- 2913
+function Play.prototype.nearLowLedge(self, a, facing) -- 2927
+	if facing == nil then -- 2927
+		facing = a.facing -- 2927
+	end -- 2927
+	local reach = 26 -- 2928
+	local x0 = facing > 0 and a.x + a.w / 2 or a.x - a.w / 2 - reach -- 2929
+	local x1 = x0 + reach -- 2930
+	local i = 0 -- 2931
+	do -- 2931
+		i = 0 -- 2932
+		while i < #self.boxes do -- 2932
+			do -- 2932
+				local b = self.boxes[i + 1] -- 2933
+				if b.passable or b.broken or b.hidden or b.soft then -- 2933
+					goto __continue426 -- 2934
+				end -- 2934
+				if b.x1 <= x0 or b.x0 >= x1 or not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 2934
+					goto __continue426 -- 2936
+				end -- 2936
+				local rise = b.y1 - a.y -- 2938
+				if rise > 0 and rise <= LEDGE_RISE then -- 2938
+					return true -- 2940
+				end -- 2940
+			end -- 2940
+			::__continue426:: -- 2940
+			i = i + 1 -- 2932
+		end -- 2932
+	end -- 2932
+	return false -- 2943
+end -- 2927
+function Play.prototype.stepPlayer(self, a, dt, input) -- 2946
+	a.depthSpeed = 0 -- 2947
+	if not a.alive then -- 2947
+		return -- 2949
+	end -- 2949
+	local isChild = self.childMode -- 2951
+	local lowArch = isChild and self:needsCrouch(a) -- 2953
+	if self:storyLocked() then -- 2953
+		a.vx = 0 -- 2956
+		a.crouch = isChild and lowArch -- 2957
+		a.h = a.crouch and CHILD_CROUCH_H or (isChild and CHILD_H or SOLDIER_H) -- 2958
+		self.coyoteT = 0 -- 2959
+		self.jumpBufT = 0 -- 2960
+		self.playerJumped = false -- 2961
+		self.jumpCutActive = false -- 2962
+		self:fallY(a, dt) -- 2963
+		return -- 2964
+	end -- 2964
+	if not isChild and self.escort.state == "calming" then -- 2964
+		a.crouch = false -- 2968
+		a.h = SOLDIER_H -- 2969
+		a.vx = 0 -- 2970
+		self.coyoteT = 0 -- 2971
+		self.jumpBufT = 0 -- 2972
+		self.playerJumped = false -- 2973
+		self.jumpCutActive = false -- 2974
+		self:fallY(a, dt) -- 2975
+		return -- 2976
+	end -- 2976
+	local downCrouch = self.room.depth == nil and input.moveY > 0 -- 2978
+	a.crouch = isChild and (input.crouch.held or downCrouch or lowArch) and a.onGround -- 2979
+	a.h = a.crouch and CHILD_CROUCH_H or (isChild and CHILD_H or SOLDIER_H) -- 2980
+	local nearCover = not isChild and self:nearCover(a) -- 2981
+	a.covered = nearCover and input.cover.held -- 2982
+	local gripIntent = not self.gripping and input.interact.pressed and self:cartHandleInReach(a) -- 2984
+	local peacefulRoom = self.room.key == "museum" or self.room.key == "tower" or self.room.key == "xiaoman_journey" and (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 -- 2985
+	if a.onGround then -- 2985
+		self.coyoteT = 0.09 -- 2990
+		self.playerJumped = false -- 2991
+		self.jumpCutActive = false -- 2992
+	else -- 2992
+		self.coyoteT = math.max(0, self.coyoteT - dt) -- 2994
+		if self.playerJumped and input.jump.released and a.vy > 90 then -- 2994
+			self.jumpCutActive = true -- 2996
+		end -- 2996
+	end -- 2996
+	if self.gripping or gripIntent or self.reloadOpen or a.crouch or not isChild and peacefulRoom then -- 2996
+		self.jumpBufT = 0 -- 3000
+	elseif input.jump.pressed then -- 3000
+		self.jumpBufT = 0.1 -- 3002
+		self.bufferedJumpReleased = input.jump.released -- 3003
+	else -- 3003
+		self.jumpBufT = math.max(0, self.jumpBufT - dt) -- 3005
+		if self.jumpBufT > 0 and input.jump.released then -- 3005
+			self.bufferedJumpReleased = true -- 3006
+		end -- 3006
+	end -- 3006
+	if isChild or peacefulRoom or gripIntent or self.gripping or self.reloadOpen then -- 3006
+		a.rollT = 0 -- 3011
+	end -- 3011
+	if a.rollT > 0 then -- 3011
+		if a.rollT <= 0.075 then -- 3011
+			if input.fire.pressed and self.storyDialogJustClosedT <= 0 and (not self.isCampaign or self.reloadT <= 0) then -- 3011
+				a.rollT = 0 -- 3015
+				self.jumpBufT = 0 -- 3016
+				self:shoot(a) -- 3017
+				return -- 3018
+			end -- 3018
+			if a.onGround and self.jumpBufT > 0 and self:nearLowLedge(a) then -- 3018
+				a.rollT = 0 -- 3021
+				a.vy = SOLDIER_JUMP -- 3022
+				a.onGround = false -- 3023
+				self.coyoteT = 0 -- 3024
+				self.jumpBufT = 0 -- 3025
+				self.playerJumped = true -- 3026
+				self.jumpCutActive = self.bufferedJumpReleased -- 3027
+				self:flashSet("翻上去", 0.3) -- 3028
+				return -- 3029
+			end -- 3029
+		end -- 3029
+		local rollStep = math.min(dt, a.rollT) -- 3032
+		local progress = 1 - (a.rollT - rollStep / 2) / ROLL_TIME -- 3033
+		local curveMul = 1.28 - 0.56 * progress -- 3034
+		a.rollT = a.rollT <= dt + 1e-9 and 0 or a.rollT - dt -- 3035
+		local rollSpd = self:isEscortRoom() and ROLL_SPEED * (1 + 0.08 * self:talentRank("stride")) or ROLL_SPEED -- 3036
+		a.vx = a.facing * rollSpd * curveMul -- 3037
+		self:slideX(a, a.vx * rollStep) -- 3038
+		self:clampGateIdleBarrier(a) -- 3039
+		self:fallY(a, dt, true) -- 3040
+		if a.rollT <= 0 then -- 3040
+			self:flashSet("翻滚结束", 0.5) -- 3042
+		end -- 3042
+		return -- 3044
+	end -- 3044
+	if not isChild and self.jumpBufT > 0 then -- 3044
+		local facing = input.moveX == 0 and a.facing or (input.moveX > 0 and 1 or -1) -- 3048
+		local vault = self:nearLowLedge(a, facing) -- 3049
+		local canVault = vault and (a.onGround or self.coyoteT > 0 and not self.playerJumped and a.vy <= 0) -- 3050
+		if canVault then -- 3050
+			a.facing = facing -- 3052
+			self.jumpBufT = 0 -- 3053
+			a.vy = SOLDIER_JUMP -- 3054
+			a.onGround = false -- 3055
+			self.coyoteT = 0 -- 3056
+			self.playerJumped = true -- 3057
+			self.jumpCutActive = self.bufferedJumpReleased -- 3058
+			self:flashSet("翻上去", 0.3) -- 3059
 			return -- 3060
 		end -- 3060
-	end -- 3060
-	local speed = isChild and CHILD_SPEED or SOLDIER_SPEED -- 3064
-	if isChild then -- 3064
-		if input.cover.held then -- 3064
-			speed = CHILD_SLOW -- 3067
+		if a.onGround then -- 3060
+			a.facing = facing -- 3063
+			self.jumpBufT = 0 -- 3064
+			a.rollT = ROLL_TIME -- 3065
+			self:flashSet("翻滚", 0.3) -- 3066
+			return -- 3067
 		end -- 3067
-		if a.crouch then -- 3067
-			speed = CHILD_SLOW -- 3070
-		elseif (self.room.key == "forest" or self.room.key == "xiaoman_journey") and self.forestPath == "ditch" then -- 3070
-			local fOx = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.forestOffset or self.ox -- 3072
-			if a.x >= fOx + 700 and a.x <= fOx + 1140 then -- 3072
-				speed = CHILD_SPEED * 1.22 -- 3075
-			end -- 3075
-		end -- 3075
-	else -- 3075
-		if self:isEscortRoom() then -- 3075
-			speed = speed * (1 + 0.1 * self:talentRank("stride")) -- 3080
-		end -- 3080
-		if a.covered then -- 3080
-			speed = speed * 0.45 -- 3083
-		end -- 3083
-	end -- 3083
-	local handsBusy = self.gripping or gripIntent or self.reloadOpen -- 3088
-	local dir = (self.gripping or self.reloadOpen) and 0 or input.moveX -- 3089
-	local depthDir = self.room.depth ~= nil and not handsBusy and -input.moveY or 0 -- 3091
-	local diagonal = dir ~= 0 and depthDir ~= 0 and DIAGONAL_SCALE or 1 -- 3092
-	if dir ~= 0 then -- 3092
-		a.facing = dir > 0 and 1 or -1 -- 3094
-	end -- 3094
-	local targetVx = dir * speed * diagonal -- 3097
-	if handsBusy then -- 3097
-		a.vx = 0 -- 3099
-	elseif dir ~= 0 then -- 3099
-		local reversing = a.vx * targetVx < -1 -- 3101
-		local rampTime = a.onGround and (reversing and 0.015 or 0.025) or 0.048 -- 3102
-		local maxStep = speed / rampTime * dt -- 3103
-		local diffVx = targetVx - a.vx -- 3104
-		a.vx = math.abs(diffVx) <= maxStep and targetVx or a.vx + (diffVx > 0 and maxStep or -maxStep) -- 3105
-	else -- 3105
-		local stopTime = a.onGround and 0.04 or 0.08 -- 3107
-		local maxDecel = speed / stopTime * dt -- 3108
-		a.vx = math.abs(a.vx) <= maxDecel and 0 or a.vx - (a.vx > 0 and maxDecel or -maxDecel) -- 3109
-	end -- 3109
-	local canChildJump = a.onGround or self.coyoteT > 0 and not self.playerJumped and a.vy <= 0 -- 3113
-	if isChild and not self.gripping and not gripIntent and self.jumpBufT > 0 and canChildJump and not a.crouch then -- 3113
-		a.vy = CHILD_JUMP -- 3115
-		a.onGround = false -- 3116
-		self.coyoteT = 0 -- 3117
-		self.jumpBufT = 0 -- 3118
-		self.playerJumped = true -- 3119
-		self.jumpCutActive = self.bufferedJumpReleased -- 3120
-		self:flashSet("跳", 0.25) -- 3121
-	end -- 3121
-	local previousDepth = a.depth -- 3125
-	local depthRatio = isChild3DRoom(self.room.key) and CHILD_3D_DEPTH_SPEED_RATIO or DEPTH_SPEED_RATIO -- 3126
-	self:slideDepth(a, depthDir * speed * depthRatio * diagonal * dt) -- 3127
-	a.depthSpeed = dt > 0 and (a.depth - previousDepth) / dt or 0 -- 3128
-	self:slideX(a, a.vx * dt) -- 3129
-	self:clampGateIdleBarrier(a) -- 3130
-	self:fallY(a, dt, true) -- 3131
-	if not isChild and not peacefulRoom and not self.gripping and not gripIntent and not self.reloadOpen and self.storyDialogJustClosedT <= 0 and input.fire.pressed then -- 3131
-		self:shoot(a) -- 3135
-	end -- 3135
-	local wantManualReload = input.flare.pressed or input:isKbmMode() and input.uiRightPressed -- 3138
-	local ____temp_122 = not isChild and not peacefulRoom and not self.gripping and not self.reloadOpen and self.reloadPendingEffect == "" -- 3139
-	if ____temp_122 then -- 3139
-		local ____opt_120 = self.room.campaign -- 3139
-		____temp_122 = (____opt_120 and ____opt_120.reloadPuzzle) == true -- 3139
-	end -- 3139
-	if ____temp_122 and wantManualReload then -- 3139
-		input.uiRightPressed = false -- 3141
-		self:beginReload() -- 3142
+	end -- 3067
+	local speed = isChild and CHILD_SPEED or SOLDIER_SPEED -- 3071
+	if isChild then -- 3071
+		if input.cover.held then -- 3071
+			speed = CHILD_SLOW -- 3074
+		end -- 3074
+		if a.crouch then -- 3074
+			speed = CHILD_SLOW -- 3077
+		elseif (self.room.key == "forest" or self.room.key == "xiaoman_journey") and self.forestPath == "ditch" then -- 3077
+			local fOx = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.forestOffset or self.ox -- 3079
+			if a.x >= fOx + 700 and a.x <= fOx + 1140 then -- 3079
+				speed = CHILD_SPEED * 1.22 -- 3082
+			end -- 3082
+		end -- 3082
+	else -- 3082
+		if self:isEscortRoom() then -- 3082
+			speed = speed * (1 + 0.1 * self:talentRank("stride")) -- 3087
+		end -- 3087
+		if a.covered then -- 3087
+			speed = speed * 0.45 -- 3090
+		end -- 3090
+	end -- 3090
+	local handsBusy = self.gripping or gripIntent or self.reloadOpen -- 3095
+	local dir = (self.gripping or self.reloadOpen) and 0 or input.moveX -- 3096
+	local depthDir = self.room.depth ~= nil and not handsBusy and -input.moveY or 0 -- 3098
+	local diagonal = dir ~= 0 and depthDir ~= 0 and DIAGONAL_SCALE or 1 -- 3099
+	if dir ~= 0 then -- 3099
+		a.facing = dir > 0 and 1 or -1 -- 3101
+	end -- 3101
+	local targetVx = dir * speed * diagonal -- 3104
+	if handsBusy then -- 3104
+		a.vx = 0 -- 3106
+	elseif dir ~= 0 then -- 3106
+		local reversing = a.vx * targetVx < -1 -- 3108
+		local rampTime = a.onGround and (reversing and 0.015 or 0.025) or 0.048 -- 3109
+		local maxStep = speed / rampTime * dt -- 3110
+		local diffVx = targetVx - a.vx -- 3111
+		a.vx = math.abs(diffVx) <= maxStep and targetVx or a.vx + (diffVx > 0 and maxStep or -maxStep) -- 3112
+	else -- 3112
+		local stopTime = a.onGround and 0.04 or 0.08 -- 3114
+		local maxDecel = speed / stopTime * dt -- 3115
+		a.vx = math.abs(a.vx) <= maxDecel and 0 or a.vx - (a.vx > 0 and maxDecel or -maxDecel) -- 3116
+	end -- 3116
+	local canChildJump = a.onGround or self.coyoteT > 0 and not self.playerJumped and a.vy <= 0 -- 3120
+	if isChild and not self.gripping and not gripIntent and self.jumpBufT > 0 and canChildJump and not a.crouch then -- 3120
+		a.vy = CHILD_JUMP -- 3122
+		a.onGround = false -- 3123
+		self.coyoteT = 0 -- 3124
+		self.jumpBufT = 0 -- 3125
+		self.playerJumped = true -- 3126
+		self.jumpCutActive = self.bufferedJumpReleased -- 3127
+		self:flashSet("跳", 0.25) -- 3128
+	end -- 3128
+	local previousDepth = a.depth -- 3132
+	local depthRatio = isChild3DRoom(self.room.key) and CHILD_3D_DEPTH_SPEED_RATIO or DEPTH_SPEED_RATIO -- 3133
+	self:slideDepth(a, depthDir * speed * depthRatio * diagonal * dt) -- 3134
+	a.depthSpeed = dt > 0 and (a.depth - previousDepth) / dt or 0 -- 3135
+	self:slideX(a, a.vx * dt) -- 3136
+	self:clampGateIdleBarrier(a) -- 3137
+	self:fallY(a, dt, true) -- 3138
+	if not isChild and not peacefulRoom and not self.gripping and not gripIntent and not self.reloadOpen and self.storyDialogJustClosedT <= 0 and input.fire.pressed then -- 3138
+		self:shoot(a) -- 3142
 	end -- 3142
-end -- 2939
-function Play.prototype.clampGateIdleBarrier(self, a) -- 3147
-	if self.room.key == "city_night" and (string.find(self.phase, "prologue-", nil, true) or 0) - 1 == 0 and self.phase ~= "prologue-follow" then -- 3147
-		local houseLimit = self.ox + 615 -- 3149
-		if a.x > houseLimit then -- 3149
-			a.x = houseLimit -- 3151
-			a.vx = math.min(0, a.vx) -- 3152
-		end -- 3152
-		return -- 3154
-	end -- 3154
-	local ____opt_123 = self.room.story -- 3154
-	local g = ____opt_123 and ____opt_123.gate -- 3156
-	if g == nil or self.phase ~= "gate-idle" then -- 3156
-		return -- 3158
-	end -- 3158
-	local limitX = g.doorX - 40 -- 3160
-	if a.x > limitX then -- 3160
-		a.x = limitX -- 3162
-		a.vx = math.min(0, a.vx) -- 3163
-		if self.gateBarrierFlashCd <= 0 then -- 3163
-			self.gateBarrierFlashCd = 150 -- 3165
-			self:flashSet("小满会去门洞躲好 · 回左侧绞盘开启守城门", 1.8) -- 3166
-		end -- 3166
-	end -- 3166
-end -- 3147
-function Play.prototype.npcNavWorld(self, includeCart, atX) -- 3172
-	if includeCart == nil then -- 3172
-		includeCart = true -- 3172
-	end -- 3172
-	local c = self.room.cart -- 3173
-	local extraBoxes -- 3174
-	if includeCart and c.bodyW > 0 then -- 3174
-		local cd = c.depth or 0 -- 3176
-		extraBoxes = {{ -- 3177
-			x0 = self.cartAxle - c.bodyW * 0.5, -- 3178
-			x1 = self.cartAxle + c.bodyW * 0.5, -- 3179
-			y0 = c.baseY, -- 3180
-			y1 = c.baseY + c.wheelR + c.bodyH, -- 3181
-			depth = {min = cd - 12, max = cd + 12} -- 3182
-		}} -- 3182
-	end -- 3182
-	local ____self_room_minX_126 = self.room.minX -- 3186
-	local ____self_room_maxX_127 = self.room.maxX -- 3187
-	local ____temp_125 -- 3188
-	if atX ~= nil then -- 3188
-		____temp_125 = depthBoundsForRoomAt(self.room, atX) -- 3188
-	else -- 3188
-		____temp_125 = self.room.depth -- 3188
-	end -- 3188
-	return { -- 3185
-		minX = ____self_room_minX_126, -- 3186
-		maxX = ____self_room_maxX_127, -- 3187
-		depth = ____temp_125, -- 3188
-		boxes = self.boxes, -- 3189
-		extraBoxes = extraBoxes -- 3190
-	} -- 3190
-end -- 3172
-function Play.prototype.updatePartnerFollowFacing(self, dt) -- 3195
-	local p = self.player -- 3196
-	local pf = p.facing >= 0 and 1 or -1 -- 3197
-	if math.abs(p.vx) > 20 then -- 3197
-		self.partnerFollowFacing = pf -- 3199
-		self.partnerFacingHold = 0 -- 3200
-	elseif pf ~= self.partnerFollowFacing then -- 3200
-		self.partnerFacingHold = self.partnerFacingHold + dt -- 3202
-		if self.partnerFacingHold >= 0.25 then -- 3202
-			self.partnerFollowFacing = pf -- 3204
-			self.partnerFacingHold = 0 -- 3205
-		end -- 3205
-	else -- 3205
-		self.partnerFacingHold = 0 -- 3208
-	end -- 3208
-	return self.partnerFollowFacing -- 3210
-end -- 3195
-function Play.prototype.findBlockingHighBox(self, a, dir, probeDepth) -- 3214
-	if probeDepth == nil then -- 3214
-		probeDepth = a.depth -- 3214
-	end -- 3214
-	if dir == 0 or self.room.depth == nil then -- 3214
-		return nil -- 3216
-	end -- 3216
-	local half = a.w / 2 -- 3218
-	local probeMinX = dir > 0 and a.x - half or a.x - half - 28 -- 3219
-	local probeMaxX = dir > 0 and a.x + half + 28 or a.x + half -- 3220
-	do -- 3220
-		local i = 0 -- 3221
-		while i < #self.boxes do -- 3221
-			do -- 3221
-				local b = self.boxes[i + 1] -- 3222
-				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true or b.depth == nil then -- 3222
-					goto __continue480 -- 3224
-				end -- 3224
-				if b.y1 - a.y <= 44 then -- 3224
-					goto __continue480 -- 3227
-				end -- 3227
-				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 3227
-					goto __continue480 -- 3230
-				end -- 3230
-				if probeMaxX <= b.x0 or probeMinX >= b.x1 then -- 3230
-					goto __continue480 -- 3233
-				end -- 3233
-				if not overlapsDepth(probeDepth, b.depth, ACTOR_DEPTH_HALF) then -- 3233
-					goto __continue480 -- 3236
-				end -- 3236
-				return b -- 3238
-			end -- 3238
-			::__continue480:: -- 3238
-			i = i + 1 -- 3221
-		end -- 3221
+	local wantManualReload = input.flare.pressed or input:isKbmMode() and input.uiRightPressed -- 3145
+	local ____temp_122 = not isChild and not peacefulRoom and not self.gripping and not self.reloadOpen and self.reloadPendingEffect == "" -- 3146
+	if ____temp_122 then -- 3146
+		local ____opt_120 = self.room.campaign -- 3146
+		____temp_122 = (____opt_120 and ____opt_120.reloadPuzzle) == true -- 3146
+	end -- 3146
+	if ____temp_122 and wantManualReload then -- 3146
+		input.uiRightPressed = false -- 3148
+		self:beginReload() -- 3149
+	end -- 3149
+end -- 2946
+function Play.prototype.clampGateIdleBarrier(self, a) -- 3154
+	if self.room.key == "city_night" and (string.find(self.phase, "prologue-", nil, true) or 0) - 1 == 0 and self.phase ~= "prologue-follow" then -- 3154
+		local houseLimit = self.ox + 615 -- 3156
+		if a.x > houseLimit then -- 3156
+			a.x = houseLimit -- 3158
+			a.vx = math.min(0, a.vx) -- 3159
+		end -- 3159
+		return -- 3161
+	end -- 3161
+	local ____opt_123 = self.room.story -- 3161
+	local g = ____opt_123 and ____opt_123.gate -- 3163
+	if g == nil or self.phase ~= "gate-idle" then -- 3163
+		return -- 3165
+	end -- 3165
+	local limitX = g.doorX - 40 -- 3167
+	if a.x > limitX then -- 3167
+		a.x = limitX -- 3169
+		a.vx = math.min(0, a.vx) -- 3170
+		if self.gateBarrierFlashCd <= 0 then -- 3170
+			self.gateBarrierFlashCd = 150 -- 3172
+			self:flashSet("小满会去门洞躲好 · 回左侧绞盘开启守城门", 1.8) -- 3173
+		end -- 3173
+	end -- 3173
+end -- 3154
+function Play.prototype.npcNavWorld(self, includeCart, atX) -- 3179
+	if includeCart == nil then -- 3179
+		includeCart = true -- 3179
+	end -- 3179
+	local c = self.room.cart -- 3180
+	local extraBoxes -- 3181
+	if includeCart and c.bodyW > 0 then -- 3181
+		local cd = c.depth or 0 -- 3183
+		extraBoxes = {{ -- 3184
+			x0 = self.cartAxle - c.bodyW * 0.5, -- 3185
+			x1 = self.cartAxle + c.bodyW * 0.5, -- 3186
+			y0 = c.baseY, -- 3187
+			y1 = c.baseY + c.wheelR + c.bodyH, -- 3188
+			depth = {min = cd - 12, max = cd + 12} -- 3189
+		}} -- 3189
+	end -- 3189
+	local ____self_room_minX_126 = self.room.minX -- 3193
+	local ____self_room_maxX_127 = self.room.maxX -- 3194
+	local ____temp_125 -- 3195
+	if atX ~= nil then -- 3195
+		____temp_125 = depthBoundsForRoomAt(self.room, atX) -- 3195
+	else -- 3195
+		____temp_125 = self.room.depth -- 3195
+	end -- 3195
+	return { -- 3192
+		minX = ____self_room_minX_126, -- 3193
+		maxX = ____self_room_maxX_127, -- 3194
+		depth = ____temp_125, -- 3195
+		boxes = self.boxes, -- 3196
+		extraBoxes = extraBoxes -- 3197
+	} -- 3197
+end -- 3179
+function Play.prototype.updatePartnerFollowFacing(self, dt) -- 3202
+	local p = self.player -- 3203
+	local pf = p.facing >= 0 and 1 or -1 -- 3204
+	if math.abs(p.vx) > 20 then -- 3204
+		self.partnerFollowFacing = pf -- 3206
+		self.partnerFacingHold = 0 -- 3207
+	elseif pf ~= self.partnerFollowFacing then -- 3207
+		self.partnerFacingHold = self.partnerFacingHold + dt -- 3209
+		if self.partnerFacingHold >= 0.25 then -- 3209
+			self.partnerFollowFacing = pf -- 3211
+			self.partnerFacingHold = 0 -- 3212
+		end -- 3212
+	else -- 3212
+		self.partnerFacingHold = 0 -- 3215
+	end -- 3215
+	return self.partnerFollowFacing -- 3217
+end -- 3202
+function Play.prototype.findBlockingHighBox(self, a, dir, probeDepth) -- 3221
+	if probeDepth == nil then -- 3221
+		probeDepth = a.depth -- 3221
 	end -- 3221
-	return nil -- 3240
-end -- 3214
-function Play.prototype.chooseBypassDepth(self, a, blocker, preferredDepth) -- 3244
-	local road = self.room.depth -- 3245
-	if road == nil or blocker.depth == nil then -- 3245
-		return nil -- 3247
-	end -- 3247
-	local frontLane = blocker.depth.min - ACTOR_DEPTH_HALF - 4 -- 3249
-	local backLane = blocker.depth.max + ACTOR_DEPTH_HALF + 4 -- 3250
-	local canFront = frontLane >= road.min -- 3251
-	local canBack = backLane <= road.max -- 3252
-	if not canFront and not canBack then -- 3252
+	if dir == 0 or self.room.depth == nil then -- 3221
+		return nil -- 3223
+	end -- 3223
+	local half = a.w / 2 -- 3225
+	local probeMinX = dir > 0 and a.x - half or a.x - half - 28 -- 3226
+	local probeMaxX = dir > 0 and a.x + half + 28 or a.x + half -- 3227
+	do -- 3227
+		local i = 0 -- 3228
+		while i < #self.boxes do -- 3228
+			do -- 3228
+				local b = self.boxes[i + 1] -- 3229
+				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true or b.depth == nil then -- 3229
+					goto __continue481 -- 3231
+				end -- 3231
+				if b.y1 - a.y <= 44 then -- 3231
+					goto __continue481 -- 3234
+				end -- 3234
+				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 3234
+					goto __continue481 -- 3237
+				end -- 3237
+				if probeMaxX <= b.x0 or probeMinX >= b.x1 then -- 3237
+					goto __continue481 -- 3240
+				end -- 3240
+				if not overlapsDepth(probeDepth, b.depth, ACTOR_DEPTH_HALF) then -- 3240
+					goto __continue481 -- 3243
+				end -- 3243
+				return b -- 3245
+			end -- 3245
+			::__continue481:: -- 3245
+			i = i + 1 -- 3228
+		end -- 3228
+	end -- 3228
+	return nil -- 3247
+end -- 3221
+function Play.prototype.chooseBypassDepth(self, a, blocker, preferredDepth) -- 3251
+	local road = self.room.depth -- 3252
+	if road == nil or blocker.depth == nil then -- 3252
 		return nil -- 3254
 	end -- 3254
-	if canFront and canBack then -- 3254
-		local frontCost = math.abs(frontLane - a.depth) + math.abs(preferredDepth - frontLane) * 0.4 -- 3257
-		local backCost = math.abs(backLane - a.depth) + math.abs(preferredDepth - backLane) * 0.4 -- 3258
-		return frontCost <= backCost and frontLane or backLane -- 3259
-	end -- 3259
-	return canFront and frontLane or backLane -- 3261
-end -- 3244
-function Play.prototype.stepPartner(self, p, dt) -- 3265
-	local a = self.partner -- 3266
-	if not a.alive then -- 3266
-		return -- 3268
-	end -- 3268
-	a.crouch = false -- 3270
-	a.h = a.w == CHILD_W and CHILD_H or SOLDIER_H -- 3271
-	a.vx = 0 -- 3272
-	a.depthSpeed = 0 -- 3273
-	self:fallY(a, dt) -- 3274
-end -- 3265
-function Play.prototype.stepEscort(self, dt, input) -- 3281
-	local a = self.partner -- 3282
-	a.depthSpeed = 0 -- 3283
-	if not a.alive then -- 3283
-		return -- 3285
-	end -- 3285
-	if self.room.key == "gatepath" then -- 3285
-		if self.carryOn then -- 3285
-			return -- 3290
-		end -- 3290
-		local p = self.player -- 3293
-		a.depth = p.depth -- 3294
-		a.facing = p.facing -- 3295
-		a.crouch = false -- 3296
-		a.h = CHILD_H -- 3297
-		a.x = p.x - p.facing * (CHILD_W / 2 + 8) -- 3298
-		a.y = p.y -- 3299
-		a.vy = 0 -- 3300
-		a.vx = p.vx -- 3301
-		a.onGround = p.onGround -- 3302
-		return -- 3303
-	end -- 3303
-	if not self:escortOn() then -- 3303
-		a.vx = 0 -- 3306
-		self:fallY(a, dt) -- 3307
-		return -- 3308
-	end -- 3308
-	local p = self.player -- 3310
-	local dist = inReachDepth(p.depth, a.depth) and math.abs(p.x - a.x) or 1000000000 -- 3311
-	local hadKnock1 = self.escort.knock1 -- 3312
-	local hadKnock2 = self.escort.knock2 -- 3313
-	self.calmConsumed = self.escort:update( -- 3314
-		input, -- 3314
-		p.x, -- 3314
-		p.facing, -- 3314
-		a.x, -- 3314
-		dist -- 3314
-	) -- 3314
-	if not hadKnock1 and self.escort.knock1 then -- 3314
-		self:emit("knock", {count = 1, x = a.x, room = self.room.key}) -- 3317
-	end -- 3317
-	if not hadKnock2 and self.escort.knock2 then -- 3317
-		self:emit("knock", {count = 2, x = a.x, room = self.room.key}) -- 3320
-	end -- 3320
-	a.crouch = self.escort.crouchPose -- 3322
-	a.h = a.crouch and CHILD_CROUCH_H or CHILD_H -- 3323
-	if self.escort.stopped then -- 3323
-		a.vx = 0 -- 3325
-		a.depthSpeed = 0 -- 3326
-		resetNavState(self.partnerNav) -- 3327
-		self:fallY(a, dt) -- 3328
-		return -- 3329
-	end -- 3329
-	local world = self:npcNavWorld(false) -- 3331
-	local followFace = self:updatePartnerFollowFacing(dt) -- 3332
-	local desiredX = self.escort.targetX -- 3333
-	local desiredDepth = self.escort.state == "follow" and p.depth or 0 -- 3334
-	if self.escort.state == "follow" then -- 3334
-		local rawX = p.x - followFace * 30 -- 3336
-		local safe = projectSafeTarget( -- 3337
-			world, -- 3337
-			rawX, -- 3337
-			p.depth, -- 3337
-			p.x, -- 3337
-			p.depth, -- 3337
-			a.y, -- 3337
-			a.w, -- 3337
-			a.h, -- 3337
-			ACTOR_DEPTH_HALF -- 3337
-		) -- 3337
-		desiredX = safe.x -- 3338
-		desiredDepth = safe.depth -- 3339
-	end -- 3339
-	local res = stepNpcNav25D(world, { -- 3341
-		x = a.x, -- 3342
-		y = a.y, -- 3343
-		depth = a.depth, -- 3344
-		w = a.w, -- 3345
-		h = a.h, -- 3346
-		halfD = ACTOR_DEPTH_HALF, -- 3347
-		targetX = desiredX, -- 3348
-		targetDepth = desiredDepth, -- 3349
-		moveSpeed = CHILD_SPEED, -- 3350
-		depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 3351
-		dt = dt, -- 3352
-		arriveX = 6, -- 3353
-		arriveDepth = 0.25, -- 3354
-		jumpableMaxH = 44, -- 3355
-		allowJumpBlocked = true, -- 3356
-		probeDist = 28, -- 3357
-		stuckThreshold = 18 -- 3358
-	}, self.partnerNav) -- 3358
-	a.x = res.x -- 3360
-	a.depth = res.depth -- 3361
-	a.vx = res.vx -- 3362
-	a.depthSpeed = res.depthSpeed -- 3363
-	if res.movedDirX ~= 0 then -- 3363
-		a.facing = res.movedDirX -- 3365
-	end -- 3365
-	local canJumpDepthLow = res.blockedDepth and res.blockerDepth ~= nil and res.blockerDepth.y1 - a.y <= 44 and self.partnerNav.bypassDepth == nil -- 3368
-	if a.onGround and not a.crouch and (res.canJumpBlocker or canJumpDepthLow) then -- 3368
-		a.vy = CHILD_JUMP -- 3373
-		a.onGround = false -- 3374
-	end -- 3374
-	self:fallY(a, dt) -- 3376
-end -- 3281
-function Play.prototype.escortOn(self) -- 3380
-	if self.room.key == "tutorial" then -- 3380
-		return not self.childMode -- 3382
-	end -- 3382
-	if self.room.key == "checkpoint" then -- 3382
-		return true -- 3385
-	end -- 3385
-	if self.room.key == "gatepath" then -- 3385
-		return true -- 3388
-	end -- 3388
-	if self.room.key == "prologue" or self.room.key == "city_night" then -- 3388
-		return self.phase == "prologue-follow" or self.phase == "city-explore" -- 3391
-	end -- 3391
-	if self.room.key == "escort1" or self.room.key == "escort2" or self.room.key == "escort3" or self.room.key == "escort4" or self.room.key == "escort5" or self.room.key == "north_road" then -- 3391
+	local frontLane = blocker.depth.min - ACTOR_DEPTH_HALF - 4 -- 3256
+	local backLane = blocker.depth.max + ACTOR_DEPTH_HALF + 4 -- 3257
+	local canFront = frontLane >= road.min -- 3258
+	local canBack = backLane <= road.max -- 3259
+	if not canFront and not canBack then -- 3259
+		return nil -- 3261
+	end -- 3261
+	if canFront and canBack then -- 3261
+		local frontCost = math.abs(frontLane - a.depth) + math.abs(preferredDepth - frontLane) * 0.4 -- 3264
+		local backCost = math.abs(backLane - a.depth) + math.abs(preferredDepth - backLane) * 0.4 -- 3265
+		return frontCost <= backCost and frontLane or backLane -- 3266
+	end -- 3266
+	return canFront and frontLane or backLane -- 3268
+end -- 3251
+function Play.prototype.stepPartner(self, p, dt) -- 3272
+	local a = self.partner -- 3273
+	if not a.alive then -- 3273
+		return -- 3275
+	end -- 3275
+	a.crouch = false -- 3277
+	a.h = a.w == CHILD_W and CHILD_H or SOLDIER_H -- 3278
+	a.vx = 0 -- 3279
+	a.depthSpeed = 0 -- 3280
+	self:fallY(a, dt) -- 3281
+end -- 3272
+function Play.prototype.stepEscort(self, dt, input) -- 3288
+	local a = self.partner -- 3289
+	a.depthSpeed = 0 -- 3290
+	if not a.alive then -- 3290
+		return -- 3292
+	end -- 3292
+	if self.room.key == "gatepath" then -- 3292
+		if self.carryOn then -- 3292
+			return -- 3297
+		end -- 3297
+		local p = self.player -- 3300
+		a.depth = p.depth -- 3301
+		a.facing = p.facing -- 3302
+		a.crouch = false -- 3303
+		a.h = CHILD_H -- 3304
+		a.x = p.x - p.facing * (CHILD_W / 2 + 8) -- 3305
+		a.y = p.y -- 3306
+		a.vy = 0 -- 3307
+		a.vx = p.vx -- 3308
+		a.onGround = p.onGround -- 3309
+		return -- 3310
+	end -- 3310
+	if not self:escortOn() then -- 3310
+		a.vx = 0 -- 3313
+		self:fallY(a, dt) -- 3314
+		return -- 3315
+	end -- 3315
+	local p = self.player -- 3317
+	local dist = inReachDepth(p.depth, a.depth) and math.abs(p.x - a.x) or 1000000000 -- 3318
+	local hadKnock1 = self.escort.knock1 -- 3319
+	local hadKnock2 = self.escort.knock2 -- 3320
+	self.calmConsumed = self.escort:update( -- 3321
+		input, -- 3321
+		p.x, -- 3321
+		p.facing, -- 3321
+		a.x, -- 3321
+		dist -- 3321
+	) -- 3321
+	if not hadKnock1 and self.escort.knock1 then -- 3321
+		self:emit("knock", {count = 1, x = a.x, room = self.room.key}) -- 3324
+	end -- 3324
+	if not hadKnock2 and self.escort.knock2 then -- 3324
+		self:emit("knock", {count = 2, x = a.x, room = self.room.key}) -- 3327
+	end -- 3327
+	a.crouch = self.escort.crouchPose -- 3329
+	a.h = a.crouch and CHILD_CROUCH_H or CHILD_H -- 3330
+	if self.escort.stopped then -- 3330
+		a.vx = 0 -- 3332
+		a.depthSpeed = 0 -- 3333
+		resetNavState(self.partnerNav) -- 3334
+		self:fallY(a, dt) -- 3335
+		return -- 3336
+	end -- 3336
+	local world = self:npcNavWorld(false) -- 3338
+	local followFace = self:updatePartnerFollowFacing(dt) -- 3339
+	local desiredX = self.escort.targetX -- 3340
+	local desiredDepth = self.escort.state == "follow" and p.depth or 0 -- 3341
+	if self.escort.state == "follow" then -- 3341
+		local rawX = p.x - followFace * 30 -- 3343
+		local safe = projectSafeTarget( -- 3344
+			world, -- 3344
+			rawX, -- 3344
+			p.depth, -- 3344
+			p.x, -- 3344
+			p.depth, -- 3344
+			a.y, -- 3344
+			a.w, -- 3344
+			a.h, -- 3344
+			ACTOR_DEPTH_HALF -- 3344
+		) -- 3344
+		desiredX = safe.x -- 3345
+		desiredDepth = safe.depth -- 3346
+	end -- 3346
+	local res = stepNpcNav25D(world, { -- 3348
+		x = a.x, -- 3349
+		y = a.y, -- 3350
+		depth = a.depth, -- 3351
+		w = a.w, -- 3352
+		h = a.h, -- 3353
+		halfD = ACTOR_DEPTH_HALF, -- 3354
+		targetX = desiredX, -- 3355
+		targetDepth = desiredDepth, -- 3356
+		moveSpeed = CHILD_SPEED, -- 3357
+		depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 3358
+		dt = dt, -- 3359
+		arriveX = 6, -- 3360
+		arriveDepth = 0.25, -- 3361
+		jumpableMaxH = 44, -- 3362
+		allowJumpBlocked = true, -- 3363
+		probeDist = 28, -- 3364
+		stuckThreshold = 18 -- 3365
+	}, self.partnerNav) -- 3365
+	a.x = res.x -- 3367
+	a.depth = res.depth -- 3368
+	a.vx = res.vx -- 3369
+	a.depthSpeed = res.depthSpeed -- 3370
+	if res.movedDirX ~= 0 then -- 3370
+		a.facing = res.movedDirX -- 3372
+	end -- 3372
+	local canJumpDepthLow = res.blockedDepth and res.blockerDepth ~= nil and res.blockerDepth.y1 - a.y <= 44 and self.partnerNav.bypassDepth == nil -- 3375
+	if a.onGround and not a.crouch and (res.canJumpBlocker or canJumpDepthLow) then -- 3375
+		a.vy = CHILD_JUMP -- 3380
+		a.onGround = false -- 3381
+	end -- 3381
+	self:fallY(a, dt) -- 3383
+end -- 3288
+function Play.prototype.escortOn(self) -- 3387
+	if self.room.key == "tutorial" then -- 3387
+		return not self.childMode -- 3389
+	end -- 3389
+	if self.room.key == "checkpoint" then -- 3389
+		return true -- 3392
+	end -- 3392
+	if self.room.key == "gatepath" then -- 3392
 		return true -- 3395
 	end -- 3395
-	return self.room.key == "street" -- 3397
-end -- 3380
-function Play.prototype.storyLocked(self) -- 3401
-	if self.caughtT > 0 then -- 3401
-		return true -- 3403
-	end -- 3403
-	if self:isPrologueLike() and (self.phase == "prologue-wake" or self.phase == "prologue-shadow" or self.phase == "prologue-hide" or self.phase == "prologue-give") then -- 3403
-		return true -- 3407
-	end -- 3407
-	if self:isGateLike() and (self.phase == "gate-farewell" or self.phase == "gate-count" or self.phase == "gate-wait" or self.phase == "gate-hand") then -- 3407
+	if self.room.key == "prologue" or self.room.key == "city_night" then -- 3395
+		return self.phase == "prologue-follow" or self.phase == "city-explore" -- 3398
+	end -- 3398
+	if self.room.key == "escort1" or self.room.key == "escort2" or self.room.key == "escort3" or self.room.key == "escort4" or self.room.key == "escort5" or self.room.key == "north_road" then -- 3398
+		return true -- 3402
+	end -- 3402
+	return self.room.key == "street" -- 3404
+end -- 3387
+function Play.prototype.storyLocked(self) -- 3408
+	if self.caughtT > 0 then -- 3408
 		return true -- 3410
 	end -- 3410
-	if (self.room.key == "tower" or self.room.key == "xiaoman_journey") and (self.phase == "tower-knock" or self.phase == "tower-given") then -- 3410
+	if self:isPrologueLike() and (self.phase == "prologue-wake" or self.phase == "prologue-shadow" or self.phase == "prologue-hide" or self.phase == "prologue-give") then -- 3410
 		return true -- 3414
 	end -- 3414
-	if self.room.key == "museum" and self.phase == "museum-knock" then -- 3414
+	if self:isGateLike() and (self.phase == "gate-farewell" or self.phase == "gate-count" or self.phase == "gate-wait" or self.phase == "gate-hand") then -- 3414
 		return true -- 3417
 	end -- 3417
-	if self.craftBench.active then -- 3417
+	if (self.room.key == "tower" or self.room.key == "xiaoman_journey") and (self.phase == "tower-knock" or self.phase == "tower-given") then -- 3417
 		return true -- 3421
 	end -- 3421
-	return false -- 3423
-end -- 3401
-function Play.prototype.swapToChild(self, x) -- 3427
-	local tmp = self.player -- 3428
-	self.player = self.partner -- 3429
-	self.partner = tmp -- 3430
-	self.childMode = true -- 3431
-	self.player.alive = true -- 3432
-	self.player.x = self.ox + x -- 3433
-	self.player.y = 0 -- 3434
-	self.player.depth = 0 -- 3435
-	self.player.depthSpeed = 0 -- 3436
-	self.player.vy = 0 -- 3437
-	self.player.vx = 0 -- 3438
-	self.player.onGround = true -- 3439
-	self.player.crouch = false -- 3440
-	self.player.h = CHILD_H -- 3441
-	self.player.facing = 1 -- 3442
-	self.player.rollT = 0 -- 3443
-	self.coyoteT = 0 -- 3444
-	self.jumpBufT = 0 -- 3445
-	self.playerJumped = false -- 3446
-	self.jumpCutActive = false -- 3447
-	self.partner.alive = true -- 3448
-	self.cam.x = self.player.x -- 3449
-end -- 3427
-function Play.prototype.swapToSoldier(self, x, childX) -- 3453
-	local tmp = self.player -- 3454
-	self.player = self.partner -- 3455
-	self.partner = tmp -- 3456
-	self.childMode = false -- 3457
-	self.player.alive = true -- 3458
-	self.player.x = self.ox + x -- 3459
-	self.player.y = 0 -- 3460
-	self.player.depth = 0 -- 3461
-	self.player.depthSpeed = 0 -- 3462
-	self.player.vy = 0 -- 3463
-	self.player.vx = 0 -- 3464
-	self.player.onGround = true -- 3465
-	self.player.crouch = false -- 3466
-	self.player.h = SOLDIER_H -- 3467
-	self.player.facing = 1 -- 3468
-	self.player.rollT = 0 -- 3469
-	self.coyoteT = 0 -- 3470
-	self.jumpBufT = 0 -- 3471
-	self.playerJumped = false -- 3472
-	self.jumpCutActive = false -- 3473
-	self.partner.alive = true -- 3474
-	self.partner.x = self.ox + childX -- 3475
-	self.partner.y = 0 -- 3476
-	self.partner.depth = 0 -- 3477
-	self.partner.depthSpeed = 0 -- 3478
-	self.partner.vx = 0 -- 3479
-	self.partner.vy = 0 -- 3480
-	self.partner.onGround = true -- 3481
-	self.partner.crouch = true -- 3482
-	self.partner.h = CHILD_CROUCH_H -- 3483
-	self.cam.x = self.player.x -- 3484
-end -- 3453
-function Play.prototype.stepStory(self, dt, input) -- 3488
-	if self.room.key == "city_night" then -- 3488
-		if (string.find(self.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 3488
-			self:stepGate(dt, input) -- 3491
-		else -- 3491
-			self:stepPrologue(dt, input) -- 3493
-		end -- 3493
-		return -- 3495
-	end -- 3495
-	if self.room.key == "prologue" then -- 3495
-		self:stepPrologue(dt, input) -- 3498
-	elseif self.room.key == "street" then -- 3498
-		self:stepStreet(dt, input) -- 3500
-	elseif self.room.key == "gate" then -- 3500
-		self:stepGate(dt, input) -- 3502
-	elseif self.room.key == "gatepath" then -- 3502
-		self:stepGatePath() -- 3504
-	elseif self.room.key == "tower" then -- 3504
-		self:stepTower(dt, input) -- 3506
-	elseif self.room.key == "xiaoman_journey" then -- 3506
-		if self.phase == "journey" and self.player.x >= XIAOMAN_WORLD.towerApproachX then -- 3506
-			self.phase = "tower-wait" -- 3510
-			self.phaseTick = 0 -- 3511
-		elseif self.phase == "tower-wait" and not self.towerDoorOpen and self.player.x < XIAOMAN_WORLD.towerApproachX - 80 then -- 3511
-			self.phase = "journey" -- 3513
-			self.phaseTick = 0 -- 3514
-		end -- 3514
-		if (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 3514
-			self:stepTower(dt, input) -- 3517
-		end -- 3517
-	elseif self.room.key == "museum" then -- 3517
-		self:stepMuseum(dt, input) -- 3520
-	end -- 3520
-end -- 3488
-function Play.prototype.canPersistProgress(self) -- 3526
-	return not self.isCampaign and self.run.source == "official" -- 3527
-end -- 3526
-function Play.prototype.wellWindow(self) -- 3531
-	return self:canPersistProgress() and not self.archive.artifactOwned and self.archive.childCleared and self.archive.soldierCleared -- 3532
-end -- 3531
-function Play.prototype.nearWell(self) -- 3537
-	return math.abs(self.player.x - (self.ox + self.wellX)) <= 44 and self.player.y < 20 and inReachDepth(self.player.depth, 0) -- 3538
-end -- 3537
-function Play.prototype.pickWell(self) -- 3546
-	if not self:wellWindow() or self.wellTaken or self.phase ~= "prologue-wait" or not self:nearWell() then -- 3546
-		return false -- 3548
-	end -- 3548
-	self.phase = "prologue-well" -- 3550
-	self.phaseTick = 0 -- 3551
-	self.wellOpen = false -- 3552
-	self:flashSet("井沿 · 伸手下去", 1.4) -- 3553
-	self:log("旧井拾取") -- 3554
-	return true -- 3555
-end -- 3546
-function Play.prototype.stepPrologue(self, dt, input) -- 3558
-	local child = self.partner -- 3559
-	if self.museumReturn then -- 3559
-		self.museumReturn = false -- 3562
-		self.phase = "prologue-wait" -- 3563
-		self.phaseTick = 0 -- 3564
-		self.player.x = self.ox + 260 -- 3565
-		self.player.y = 0 -- 3566
-		self.player.depth = 0 -- 3567
-		self:flashSet("回到柜边 · 小满还在柜后", 1.6) -- 3568
-	end -- 3568
-	if self.phase == "prologue-wake" then -- 3568
-		self.introTick = self.introTick + 1 -- 3572
-		if self.introTick == 60 then -- 3572
-			self:flashSet("门外有人唤 · 小满", 1.2) -- 3574
-		end -- 3574
-		if self.introTick >= ____exports.PROLOGUE_WAKE_TICKS then -- 3574
-			self.phase = "prologue-shadow" -- 3577
-			self.introTick = 0 -- 3578
-			self:flashSet("门缝里两道影子", 1.2) -- 3579
-			self:emit("prologueBeat", {beat = "wake", ticks = ____exports.PROLOGUE_WAKE_TICKS}) -- 3580
-		end -- 3580
-		return -- 3582
-	end -- 3582
-	if self.phase == "prologue-shadow" then -- 3582
-		self.introTick = self.introTick + 1 -- 3585
-		if self.introTick >= ____exports.PROLOGUE_SHADOW_TICKS then -- 3585
-			self.phase = "prologue-escape" -- 3588
-			self.introTick = 0 -- 3589
-			self.escapeRemaining = self.escapeDuration -- 3590
-			self.escapeRetryCount = 0 -- 3591
-			self:swapToChild(100) -- 3592
-			self:flashSet( -- 3593
-				("逃进倒柜 · 限时 " .. __TS__NumberToFixed(self.escapeDuration, 1)) .. " 秒", -- 3593
-				1.6 -- 3593
-			) -- 3593
-			self:emit("prologueBeat", {beat = "escape", ticks = ____exports.PROLOGUE_SHADOW_TICKS, duration = self.escapeDuration}) -- 3594
-		end -- 3594
-		return -- 3598
-	end -- 3598
-	if self.phase == "prologue-escape" then -- 3598
-		self.escapeRemaining = math.max(0, self.escapeRemaining - STEP) -- 3601
-		if self.player.x >= self.ox + ____exports.PROLOGUE_CABINET_X then -- 3601
-			self.phase = "prologue-hide" -- 3604
-			self.introTick = 0 -- 3605
-			self.player.vx = 0 -- 3606
-			self.player.crouch = true -- 3607
-			self.player.h = CHILD_CROUCH_H -- 3608
-			self:flashSet("柜门合上 · 屏住呼吸", 1.4) -- 3609
-			self:emit("prologueBeat", {beat = "hide", x = self.player.x, delay = self.escapeDuration - self.escapeRemaining}) -- 3610
-			return -- 3614
-		end -- 3614
-		if self.escapeRemaining <= 0 then -- 3614
-			self.escapeRetryCount = self.escapeRetryCount + 1 -- 3618
-			self.player.x = self.ox + 100 -- 3619
-			self.player.y = 0 -- 3620
-			self.player.depth = 0 -- 3621
-			self.player.vx = 0 -- 3622
-			self.player.vy = 0 -- 3623
-			self.escapeRemaining = self.escapeDuration -- 3624
-			self:flashSet("再快一点 · 退回门口", 1.4) -- 3625
-			self:emit("prologueBeat", {beat = "escapeRetry", attempt = self.escapeRetryCount}) -- 3626
-			return -- 3627
-		end -- 3627
-		return -- 3629
-	end -- 3629
-	if self.phase == "prologue-hide" then -- 3629
-		self.introTick = self.introTick + 1 -- 3632
-		if self.introTick >= ____exports.PROLOGUE_HIDE_TICKS then -- 3632
-			self.phase = "prologue-wait" -- 3635
-			self.phaseTick = 0 -- 3636
-			self.introTick = 0 -- 3637
-			self:swapToSoldier(260, 300) -- 3638
-			self:flashSet("周戍蹲到柜边 · 点 E 递出红布袋与铜腰牌", 1.6) -- 3639
-			self:emit("prologueBeat", {beat = "wait", ticks = ____exports.PROLOGUE_HIDE_TICKS}) -- 3640
-		end -- 3640
-		return -- 3642
-	end -- 3642
-	self.wellOpen = self.phase == "prologue-wait" and self:wellWindow() and not self.wellTaken -- 3645
-	if self.phase == "prologue-wait" then -- 3645
-		child.crouch = true -- 3647
-		child.h = CHILD_CROUCH_H -- 3648
-		if self.wellOpen and input.interact.pressed and self:nearWell() then -- 3648
-			self:pickWell() -- 3650
-			return -- 3651
-		end -- 3651
-		if not self.wellOpen and self:canPersistProgress() and self.archive.artifactOwned and not self.archive.museumSeen and self:nearWell() and input.interact.pressed then -- 3651
-			self.archive.museumPhase = "well_reflect" -- 3656
-			self.archiveDirty = true -- 3657
-			self:requestRoom("museum", "初次使用 · 时间穿梭器") -- 3658
-			return -- 3659
-		end -- 3659
-		local reach = (self.room.story == nil or self.room.story.prologue == nil) and 46 or self.room.story.prologue.giveReach -- 3661
-		local near = math.abs(self.player.x - child.x) <= reach and inReachDepth(self.player.depth, child.depth) -- 3663
-		if near and input.interact.pressed then -- 3663
-			self.phase = "prologue-give" -- 3665
-			self.phaseTick = 0 -- 3666
-			self:flashSet("递出红布袋与铜腰牌", 1) -- 3667
-		end -- 3667
-		return -- 3669
-	end -- 3669
-	if self.phase == "prologue-well" then -- 3669
-		self.phaseTick = self.phaseTick + 1 -- 3673
-		if self.phaseTick == 12 then -- 3673
-			self:flashSet("井底有光 · 一截铁柄", 1.2) -- 3675
-		elseif self.phaseTick >= 30 then -- 3675
-			self.phase = "prologue-wait" -- 3677
-			self.phaseTick = 0 -- 3678
-			self.wellTaken = true -- 3679
-			self.wellOpen = false -- 3680
-			self.run.archive.artifactOwned = true -- 3681
-			self.archiveDirty = true -- 3682
-			self:emit("artifactFound", { -- 3683
-				x = self.ox + self.wellX, -- 3684
-				y = 0, -- 3684
-				room = "prologue", -- 3684
-				once = true, -- 3684
-				source = self.run.source -- 3685
-			}) -- 3685
-			self:flashSet("时间穿梭器 · 收进袖口", 2) -- 3687
-			self:log("井底取到时间穿梭器") -- 3688
-		end -- 3688
-		return -- 3690
-	end -- 3690
-	if self.phase == "prologue-give" then -- 3690
-		self.phaseTick = self.phaseTick + 1 -- 3693
-		if self.phaseTick == 36 then -- 3693
-			self:flashSet("红布袋与铜腰牌递过去", 0.9) -- 3695
-		elseif self.phaseTick == 108 then -- 3695
-			self:flashSet("托孤字条折进红布袋", 1) -- 3697
-		elseif self.phaseTick >= ____exports.PROLOGUE_GIVE_TICKS then -- 3697
-			self.phase = "prologue-follow" -- 3699
-			self.phaseTick = 0 -- 3700
-			child.crouch = false -- 3701
-			child.h = CHILD_H -- 3702
-			self:flashSet("她跟上了", 1.2) -- 3703
-			self:startStoryDialog("prologue_brief", INTERACTIVE_STORY_SEQUENCES.prologue_brief) -- 3704
-		end -- 3704
-		return -- 3706
-	end -- 3706
-	if self.room.key == "city_night" then -- 3706
-		if self.player.x >= self.ox + 660 then -- 3706
-			self.phase = "city-explore" -- 3711
-			self.phaseTick = 0 -- 3712
-			self.run.joined = true -- 3713
-			self.hp = self.maxHp -- 3714
-			self.checkpoint = 660 -- 3715
-			self.sessionDirty = true -- 3716
-			self:emit("storyBeat", {beat = "city_out", x = self.player.x, room = "city_night"}) -- 3717
-		end -- 3717
-		return -- 3719
-	end -- 3719
-	if self.player.x >= self.ox + 660 and child.x >= self.ox + 620 then -- 3719
-		local next = self.run.source == "debug" and "street" or "s1-crossroad" -- 3722
-		self:requestRoom(next, "序章跟到门口") -- 3723
-		self:flashSet(next == "s1-crossroad" and "进十字街" or "进街道", 1.2) -- 3724
-	end -- 3724
-end -- 3558
-function Play.prototype.stepCityNight(self, dt, input) -- 3729
-	local p = self.player -- 3730
-	if self.reloadT > 0 then -- 3730
-		self.reloadT = self.reloadT - 1 -- 3732
-	end -- 3732
-	if self.bracedShield ~= nil then -- 3732
-		self.bracedShield.x = p.x + p.facing * 26 -- 3735
-		self.bracedShield.y = p.y -- 3736
-		local shBox = __TS__ArrayFind( -- 3737
-			self.boxes, -- 3737
-			function(____, b) return b.id == "braced_shield" end -- 3737
-		) -- 3737
-		if shBox ~= nil then -- 3737
-			shBox.x0 = self.bracedShield.x - 15 -- 3739
-			shBox.x1 = self.bracedShield.x + 15 -- 3740
-			shBox.y0 = self.bracedShield.y -- 3741
-			shBox.y1 = self.bracedShield.y + self.bracedShield.h -- 3742
-		end -- 3742
-	end -- 3742
-	local i = 0 -- 3746
-	do -- 3746
-		i = 0 -- 3747
-		while i < #self.pickups do -- 3747
-			do -- 3747
-				local pk = self.pickups[i + 1] -- 3748
-				if self.run.taken[pk.id] == true then -- 3748
-					goto __continue569 -- 3750
-				end -- 3750
-				local sameDepth = overlapsDepth(p.depth, {min = (pk.depth or 0) - 10, max = (pk.depth or 0) + 10}, 10) -- 3752
-				local dy = math.abs(pk.y + (pk.depth or 0) - (p.y + p.depth)) -- 3753
-				if math.abs(pk.x - p.x) >= 44 or dy >= 60 or not sameDepth then -- 3753
-					goto __continue569 -- 3755
-				end -- 3755
-				if self:addItem(pk.kind) then -- 3755
-					self.run.taken[pk.id] = true -- 3758
-					self:flashSet("拾取 " .. pk.label, 1) -- 3759
-					self:emit("pickup", {kind = pk.kind, x = pk.x, y = pk.y, label = pk.label}) -- 3760
-				end -- 3760
-			end -- 3760
-			::__continue569:: -- 3760
-			i = i + 1 -- 3747
-		end -- 3747
-	end -- 3747
-	self.calmConsumed = false -- 3764
-	if self.partner.alive and self.run.joined and (self.escort.fear > 0 or self.escort.state == "frozen" or self.escort.state == "calming") then -- 3764
-		local dist = inReachDepth(p.depth, self.partner.depth) and math.abs(p.x - self.partner.x) or 1000000000 -- 3767
-		local hadK1 = self.escort.knock1 -- 3768
-		local hadK2 = self.escort.knock2 -- 3769
-		self.calmConsumed = self.escort:update( -- 3770
-			input, -- 3770
-			p.x, -- 3770
-			p.facing, -- 3770
-			self.partner.x, -- 3770
-			dist -- 3770
-		) -- 3770
-		if not hadK1 and self.escort.knock1 then -- 3770
-			self:emit("knock", {count = 1, x = self.partner.x, room = self.room.key}) -- 3772
-		end -- 3772
-		if not hadK2 and self.escort.knock2 then -- 3772
-			self:emit("knock", {count = 2, x = self.partner.x, room = self.room.key}) -- 3775
-		end -- 3775
-		self.partner.crouch = self.escort.crouchPose -- 3777
-		self.partner.h = self.partner.crouch and CHILD_CROUCH_H or CHILD_H -- 3778
-	end -- 3778
-	local cartOwnsInteract = self.room.cart.bodyW > 0 and not self.cartDocked and (self.gripping or self:cartHandleInReach()) -- 3781
-	if not self.calmConsumed and not self:stepCraft(input) and input.interact.pressed and not cartOwnsInteract then -- 3781
-		local b = self:nearbyCampaignMechanism() -- 3783
-		if b ~= nil then -- 3783
-			self:useInteract(b) -- 3785
-		else -- 3785
-			self:useTacticalItem() -- 3787
-		end -- 3787
-	end -- 3787
-	self:stepCampaignCart(dt, input) -- 3790
-	local prevZone = self.cityZone -- 3793
-	if p.x >= 5340 then -- 3793
-		self.cityZone = 3 -- 3795
-	elseif p.x >= 2740 then -- 3795
-		self.cityZone = 2 -- 3797
-	elseif p.x >= 940 then -- 3797
-		self.cityZone = 1 -- 3799
-	else -- 3799
-		self.cityZone = 0 -- 3801
-	end -- 3801
-	if self.cityZone ~= prevZone then -- 3801
-		if self.cityZone == 1 and self.checkpoint < 980 then -- 3801
-			self.checkpoint = 980 -- 3805
-			self.sessionDirty = true -- 3806
-		elseif self.cityZone == 2 and self.checkpoint < 2780 then -- 3806
-			self.checkpoint = 2780 -- 3808
-			self.sessionDirty = true -- 3809
-		elseif self.cityZone == 3 and self.checkpoint < 5520 then -- 3809
-			self.checkpoint = 5520 -- 3811
-			self.sessionDirty = true -- 3812
-		end -- 3812
-	end -- 3812
-	if p.x >= 3940 and self.checkpoint < 3940 then -- 3812
-		self.checkpoint = 3940 -- 3816
-		self.sessionDirty = true -- 3817
-	end -- 3817
-	if p.x >= 5540 then -- 3817
-		self.phase = "gate-idle" -- 3822
-		self.phaseTick = 0 -- 3823
-		self.gateTick = 0 -- 3824
-		self.gateSpawned = 0 -- 3825
-		self.enemies = {} -- 3826
-		self.hp = self.maxHp -- 3827
-		self.checkpoint = 5540 -- 3828
-		self.sessionDirty = true -- 3829
-		self.escort.fear = 0 -- 3830
-		self.escort.state = "follow" -- 3831
-		self.partner.crouch = false -- 3832
-		self.partner.h = CHILD_H -- 3833
-		if self.partner.x < 5460 then -- 3833
-			self:placeActorSafely(self.partner, 5490, 0, 0) -- 3835
-		end -- 3835
-		resetNavState(self.partnerNav) -- 3837
-		self:emit("storyBeat", {beat = "enter_gate_square", x = p.x, room = "city_night"}) -- 3838
-	end -- 3838
-end -- 3729
-function Play.prototype.stepStreet(self, dt, input) -- 3843
-	local p = self.player -- 3844
-	local c = self.partner -- 3845
-	if p.x >= self.ox + 900 and c.x >= self.ox + 860 then -- 3845
-		local next = self.run.source == "debug" and "checkpoint" or "s1-crossroad" -- 3847
-		self:requestRoom(next, "两人都到街尾") -- 3848
-		self:flashSet(next == "s1-crossroad" and "进十字街" or "到检查站", 1.2) -- 3849
-	end -- 3849
-end -- 3843
-function Play.prototype.spawnGateWave(self) -- 3853
-	local ____self_128, ____gateSpawned_129 = self, "gateSpawned" -- 3853
-	local ____self_gateSpawned_130 = ____self_128[____gateSpawned_129] -- 3853
-	____self_128[____gateSpawned_129] = ____self_gateSpawned_130 + 1 -- 3854
-	local idx = ____self_gateSpawned_130 -- 3854
-	local ____opt_131 = self.room.story -- 3854
-	local g = ____opt_131 and ____opt_131.gate -- 3855
-	local baseSpawnX = g ~= nil and g.doorX - 240 or self.ox + 620 -- 3856
-	local enemy = { -- 3857
-		x = baseSpawnX + idx * 62, -- 3858
-		y = 0, -- 3858
-		w = 26, -- 3858
-		h = 84, -- 3858
-		alive = true, -- 3859
-		hitT = 0, -- 3859
-		warnT = 0, -- 3859
-		fireCd = 90 + idx * 45 -- 3859
-	} -- 3859
-	local ____self_enemies_133 = self.enemies -- 3859
-	____self_enemies_133[#____self_enemies_133 + 1] = enemy -- 3861
-	return enemy -- 3862
-end -- 3853
-function Play.prototype.restoreGateSession(self, s) -- 3866
-	local ____opt_134 = self.room.story -- 3866
-	local g = ____opt_134 and ____opt_134.gate -- 3867
-	if g == nil then -- 3867
-		return -- 3868
-	end -- 3868
-	self.gateFailCount = s.gateFailCount or 0 -- 3869
-	if s.settled or s.phase ~= "gate-hold" and s.phase ~= "gate-idle" then -- 3869
-		return -- 3870
-	end -- 3870
-	self.invulnT = math.min(INVULN_HIT_TICKS, s.gateInvuln or 0) -- 3871
-	self.gateNeedConfirm = s.phase == "gate-idle" and s.gateNeedConfirm == true -- 3872
-	self.gateRestartArmed = not self.gateNeedConfirm -- 3873
-	if s.phase == "gate-idle" and not self.gateNeedConfirm then -- 3873
-		if s.partnerX ~= nil and s.partnerX >= 0 then -- 3873
-			local px = math.max( -- 3876
-				self.room.minX + self.partner.w / 2, -- 3876
-				math.min(g.waitX, s.partnerX) -- 3876
-			) -- 3876
-			self:placeActorSafely(self.partner, px, s.partnerY or 0, s.partnerDepth or 0) -- 3877
-		end -- 3877
-		return -- 3879
-	end -- 3879
-	self.partner.x = g.waitX -- 3881
-	if s.phase ~= "gate-hold" then -- 3881
-		return -- 3882
-	end -- 3882
-	self.phase = "gate-hold" -- 3883
-	self.gateTick = math.min(s.gateTick or 0, g.holdTicks - 1) -- 3884
-	while self.gateSpawned < #GATE_WAVE_MARKS and self.gateTick > GATE_WAVE_MARKS[self.gateSpawned + 1] do -- 3884
-		local ____opt_136 = s.gateEnemies -- 3884
-		local saved = ____opt_136 and ____opt_136[self.gateSpawned + 1] -- 3886
-		local enemy = self:spawnGateWave() -- 3887
-		if saved ~= nil then -- 3887
-			enemy.x = math.max( -- 3890
-				self.room.minX, -- 3890
-				math.min(self.room.maxX, saved.x) -- 3890
-			) -- 3890
-			enemy.alive = saved.alive -- 3891
-			enemy.warnT = math.min(WARN_TICKS, saved.warnT) -- 3892
-			enemy.fireCd = saved.fireCd -- 3893
-		end -- 3893
-	end -- 3893
-end -- 3866
-function Play.prototype.stepGate(self, dt, input) -- 3899
-	local ____temp_138 -- 3900
-	if self.room.story == nil then -- 3900
-		____temp_138 = nil -- 3900
-	else -- 3900
-		____temp_138 = self.room.story.gate -- 3900
+	if self.room.key == "museum" and self.phase == "museum-knock" then -- 3421
+		return true -- 3424
+	end -- 3424
+	if self.craftBench.active then -- 3424
+		return true -- 3428
+	end -- 3428
+	return false -- 3430
+end -- 3408
+function Play.prototype.swapToChild(self, x) -- 3434
+	local tmp = self.player -- 3435
+	self.player = self.partner -- 3436
+	self.partner = tmp -- 3437
+	self.childMode = true -- 3438
+	self.player.alive = true -- 3439
+	self.player.x = self.ox + x -- 3440
+	self.player.y = 0 -- 3441
+	self.player.depth = 0 -- 3442
+	self.player.depthSpeed = 0 -- 3443
+	self.player.vy = 0 -- 3444
+	self.player.vx = 0 -- 3445
+	self.player.onGround = true -- 3446
+	self.player.crouch = false -- 3447
+	self.player.h = CHILD_H -- 3448
+	self.player.facing = 1 -- 3449
+	self.player.rollT = 0 -- 3450
+	self.coyoteT = 0 -- 3451
+	self.jumpBufT = 0 -- 3452
+	self.playerJumped = false -- 3453
+	self.jumpCutActive = false -- 3454
+	self.partner.alive = true -- 3455
+	self.cam.x = self.player.x -- 3456
+end -- 3434
+function Play.prototype.swapToSoldier(self, x, childX) -- 3460
+	local tmp = self.player -- 3461
+	self.player = self.partner -- 3462
+	self.partner = tmp -- 3463
+	self.childMode = false -- 3464
+	self.player.alive = true -- 3465
+	self.player.x = self.ox + x -- 3466
+	self.player.y = 0 -- 3467
+	self.player.depth = 0 -- 3468
+	self.player.depthSpeed = 0 -- 3469
+	self.player.vy = 0 -- 3470
+	self.player.vx = 0 -- 3471
+	self.player.onGround = true -- 3472
+	self.player.crouch = false -- 3473
+	self.player.h = SOLDIER_H -- 3474
+	self.player.facing = 1 -- 3475
+	self.player.rollT = 0 -- 3476
+	self.coyoteT = 0 -- 3477
+	self.jumpBufT = 0 -- 3478
+	self.playerJumped = false -- 3479
+	self.jumpCutActive = false -- 3480
+	self.partner.alive = true -- 3481
+	self.partner.x = self.ox + childX -- 3482
+	self.partner.y = 0 -- 3483
+	self.partner.depth = 0 -- 3484
+	self.partner.depthSpeed = 0 -- 3485
+	self.partner.vx = 0 -- 3486
+	self.partner.vy = 0 -- 3487
+	self.partner.onGround = true -- 3488
+	self.partner.crouch = true -- 3489
+	self.partner.h = CHILD_CROUCH_H -- 3490
+	self.cam.x = self.player.x -- 3491
+end -- 3460
+function Play.prototype.stepStory(self, dt, input) -- 3495
+	if self.room.key == "city_night" then -- 3495
+		if (string.find(self.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 3495
+			self:stepGate(dt, input) -- 3498
+		else -- 3498
+			self:stepPrologue(dt, input) -- 3500
+		end -- 3500
+		return -- 3502
+	end -- 3502
+	if self.room.key == "prologue" then -- 3502
+		self:stepPrologue(dt, input) -- 3505
+	elseif self.room.key == "street" then -- 3505
+		self:stepStreet(dt, input) -- 3507
+	elseif self.room.key == "gate" then -- 3507
+		self:stepGate(dt, input) -- 3509
+	elseif self.room.key == "gatepath" then -- 3509
+		self:stepGatePath() -- 3511
+	elseif self.room.key == "tower" then -- 3511
+		self:stepTower(dt, input) -- 3513
+	elseif self.room.key == "xiaoman_journey" then -- 3513
+		if self.phase == "journey" and self.player.x >= XIAOMAN_WORLD.towerApproachX then -- 3513
+			self.phase = "tower-wait" -- 3517
+			self.phaseTick = 0 -- 3518
+		elseif self.phase == "tower-wait" and not self.towerDoorOpen and self.player.x < XIAOMAN_WORLD.towerApproachX - 80 then -- 3518
+			self.phase = "journey" -- 3520
+			self.phaseTick = 0 -- 3521
+		end -- 3521
+		if (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 3521
+			self:stepTower(dt, input) -- 3524
+		end -- 3524
+	elseif self.room.key == "museum" then -- 3524
+		self:stepMuseum(dt, input) -- 3527
+	end -- 3527
+end -- 3495
+function Play.prototype.canPersistProgress(self) -- 3533
+	return not self.isCampaign and self.run.source == "official" -- 3534
+end -- 3533
+function Play.prototype.wellWindow(self) -- 3538
+	return self:canPersistProgress() and not self.archive.artifactOwned and self.archive.childCleared and self.archive.soldierCleared -- 3539
+end -- 3538
+function Play.prototype.nearWell(self) -- 3544
+	return math.abs(self.player.x - (self.ox + self.wellX)) <= 44 and self.player.y < 20 and inReachDepth(self.player.depth, 0) -- 3545
+end -- 3544
+function Play.prototype.pickWell(self) -- 3553
+	if not self:wellWindow() or self.wellTaken or self.phase ~= "prologue-wait" or not self:nearWell() then -- 3553
+		return false -- 3555
+	end -- 3555
+	self.phase = "prologue-well" -- 3557
+	self.phaseTick = 0 -- 3558
+	self.wellOpen = false -- 3559
+	self:flashSet("井沿 · 伸手下去", 1.4) -- 3560
+	self:log("旧井拾取") -- 3561
+	return true -- 3562
+end -- 3553
+function Play.prototype.stepPrologue(self, dt, input) -- 3565
+	local child = self.partner -- 3566
+	if self.museumReturn then -- 3566
+		self.museumReturn = false -- 3569
+		self.phase = "prologue-wait" -- 3570
+		self.phaseTick = 0 -- 3571
+		self.player.x = self.ox + 260 -- 3572
+		self.player.y = 0 -- 3573
+		self.player.depth = 0 -- 3574
+		self:flashSet("回到柜边 · 小满还在柜后", 1.6) -- 3575
+	end -- 3575
+	if self.phase == "prologue-wake" then -- 3575
+		self.introTick = self.introTick + 1 -- 3579
+		if self.introTick == 60 then -- 3579
+			self:flashSet("门外有人唤 · 小满", 1.2) -- 3581
+		end -- 3581
+		if self.introTick >= ____exports.PROLOGUE_WAKE_TICKS then -- 3581
+			self.phase = "prologue-shadow" -- 3584
+			self.introTick = 0 -- 3585
+			self:flashSet("门缝里两道影子", 1.2) -- 3586
+			self:emit("prologueBeat", {beat = "wake", ticks = ____exports.PROLOGUE_WAKE_TICKS}) -- 3587
+		end -- 3587
+		return -- 3589
+	end -- 3589
+	if self.phase == "prologue-shadow" then -- 3589
+		self.introTick = self.introTick + 1 -- 3592
+		if self.introTick >= ____exports.PROLOGUE_SHADOW_TICKS then -- 3592
+			self.phase = "prologue-escape" -- 3595
+			self.introTick = 0 -- 3596
+			self.escapeRemaining = self.escapeDuration -- 3597
+			self.escapeRetryCount = 0 -- 3598
+			self:swapToChild(100) -- 3599
+			self:flashSet( -- 3600
+				("逃进倒柜 · 限时 " .. __TS__NumberToFixed(self.escapeDuration, 1)) .. " 秒", -- 3600
+				1.6 -- 3600
+			) -- 3600
+			self:emit("prologueBeat", {beat = "escape", ticks = ____exports.PROLOGUE_SHADOW_TICKS, duration = self.escapeDuration}) -- 3601
+		end -- 3601
+		return -- 3605
+	end -- 3605
+	if self.phase == "prologue-escape" then -- 3605
+		self.escapeRemaining = math.max(0, self.escapeRemaining - STEP) -- 3608
+		if self.player.x >= self.ox + ____exports.PROLOGUE_CABINET_X then -- 3608
+			self.phase = "prologue-hide" -- 3611
+			self.introTick = 0 -- 3612
+			self.player.vx = 0 -- 3613
+			self.player.crouch = true -- 3614
+			self.player.h = CHILD_CROUCH_H -- 3615
+			self:flashSet("柜门合上 · 屏住呼吸", 1.4) -- 3616
+			self:emit("prologueBeat", {beat = "hide", x = self.player.x, delay = self.escapeDuration - self.escapeRemaining}) -- 3617
+			return -- 3621
+		end -- 3621
+		if self.escapeRemaining <= 0 then -- 3621
+			self.escapeRetryCount = self.escapeRetryCount + 1 -- 3625
+			self.player.x = self.ox + 100 -- 3626
+			self.player.y = 0 -- 3627
+			self.player.depth = 0 -- 3628
+			self.player.vx = 0 -- 3629
+			self.player.vy = 0 -- 3630
+			self.escapeRemaining = self.escapeDuration -- 3631
+			self:flashSet("再快一点 · 退回门口", 1.4) -- 3632
+			self:emit("prologueBeat", {beat = "escapeRetry", attempt = self.escapeRetryCount}) -- 3633
+			return -- 3634
+		end -- 3634
+		return -- 3636
+	end -- 3636
+	if self.phase == "prologue-hide" then -- 3636
+		self.introTick = self.introTick + 1 -- 3639
+		if self.introTick >= ____exports.PROLOGUE_HIDE_TICKS then -- 3639
+			self.phase = "prologue-wait" -- 3642
+			self.phaseTick = 0 -- 3643
+			self.introTick = 0 -- 3644
+			self:swapToSoldier(260, 300) -- 3645
+			self:flashSet("周戍蹲到柜边 · 点 E 递出红布袋与铜腰牌", 1.6) -- 3646
+			self:emit("prologueBeat", {beat = "wait", ticks = ____exports.PROLOGUE_HIDE_TICKS}) -- 3647
+		end -- 3647
+		return -- 3649
+	end -- 3649
+	self.wellOpen = self.phase == "prologue-wait" and self:wellWindow() and not self.wellTaken -- 3652
+	if self.phase == "prologue-wait" then -- 3652
+		child.crouch = true -- 3654
+		child.h = CHILD_CROUCH_H -- 3655
+		if self.wellOpen and input.interact.pressed and self:nearWell() then -- 3655
+			self:pickWell() -- 3657
+			return -- 3658
+		end -- 3658
+		if not self.wellOpen and self:canPersistProgress() and self.archive.artifactOwned and not self.archive.museumSeen and self:nearWell() and input.interact.pressed then -- 3658
+			self.archive.museumPhase = "well_reflect" -- 3663
+			self.archiveDirty = true -- 3664
+			self:requestRoom("museum", "初次使用 · 时间穿梭器") -- 3665
+			return -- 3666
+		end -- 3666
+		local reach = (self.room.story == nil or self.room.story.prologue == nil) and 46 or self.room.story.prologue.giveReach -- 3668
+		local near = math.abs(self.player.x - child.x) <= reach and inReachDepth(self.player.depth, child.depth) -- 3670
+		if near and input.interact.pressed then -- 3670
+			self.phase = "prologue-give" -- 3672
+			self.phaseTick = 0 -- 3673
+			self:flashSet("递出红布袋与铜腰牌", 1) -- 3674
+		end -- 3674
+		return -- 3676
+	end -- 3676
+	if self.phase == "prologue-well" then -- 3676
+		self.phaseTick = self.phaseTick + 1 -- 3680
+		if self.phaseTick == 12 then -- 3680
+			self:flashSet("井底有光 · 一截铁柄", 1.2) -- 3682
+		elseif self.phaseTick >= 30 then -- 3682
+			self.phase = "prologue-wait" -- 3684
+			self.phaseTick = 0 -- 3685
+			self.wellTaken = true -- 3686
+			self.wellOpen = false -- 3687
+			self.run.archive.artifactOwned = true -- 3688
+			self.archiveDirty = true -- 3689
+			self:emit("artifactFound", { -- 3690
+				x = self.ox + self.wellX, -- 3691
+				y = 0, -- 3691
+				room = "prologue", -- 3691
+				once = true, -- 3691
+				source = self.run.source -- 3692
+			}) -- 3692
+			self:flashSet("时间穿梭器 · 收进袖口", 2) -- 3694
+			self:log("井底取到时间穿梭器") -- 3695
+		end -- 3695
+		return -- 3697
+	end -- 3697
+	if self.phase == "prologue-give" then -- 3697
+		self.phaseTick = self.phaseTick + 1 -- 3700
+		if self.phaseTick == 36 then -- 3700
+			self:flashSet("红布袋与铜腰牌递过去", 0.9) -- 3702
+		elseif self.phaseTick == 108 then -- 3702
+			self:flashSet("托孤字条折进红布袋", 1) -- 3704
+		elseif self.phaseTick >= ____exports.PROLOGUE_GIVE_TICKS then -- 3704
+			self.phase = "prologue-follow" -- 3706
+			self.phaseTick = 0 -- 3707
+			child.crouch = false -- 3708
+			child.h = CHILD_H -- 3709
+			self:flashSet("她跟上了", 1.2) -- 3710
+			self:startStoryDialog("prologue_brief", INTERACTIVE_STORY_SEQUENCES.prologue_brief) -- 3711
+		end -- 3711
+		return -- 3713
+	end -- 3713
+	if self.room.key == "city_night" then -- 3713
+		if self.player.x >= self.ox + 660 then -- 3713
+			self.phase = "city-explore" -- 3718
+			self.phaseTick = 0 -- 3719
+			self.run.joined = true -- 3720
+			self.hp = self.maxHp -- 3721
+			self.checkpoint = 660 -- 3722
+			self.sessionDirty = true -- 3723
+			self:emit("storyBeat", {beat = "city_out", x = self.player.x, room = "city_night"}) -- 3724
+		end -- 3724
+		return -- 3726
+	end -- 3726
+	if self.player.x >= self.ox + 660 and child.x >= self.ox + 620 then -- 3726
+		local next = self.run.source == "debug" and "street" or "s1-crossroad" -- 3729
+		self:requestRoom(next, "序章跟到门口") -- 3730
+		self:flashSet(next == "s1-crossroad" and "进十字街" or "进街道", 1.2) -- 3731
+	end -- 3731
+end -- 3565
+function Play.prototype.stepCityNight(self, dt, input) -- 3736
+	local p = self.player -- 3737
+	if self.reloadT > 0 then -- 3737
+		self.reloadT = self.reloadT - 1 -- 3739
+	end -- 3739
+	if self.bracedShield ~= nil then -- 3739
+		self.bracedShield.x = p.x + p.facing * 26 -- 3742
+		self.bracedShield.y = p.y -- 3743
+		local shBox = __TS__ArrayFind( -- 3744
+			self.boxes, -- 3744
+			function(____, b) return b.id == "braced_shield" end -- 3744
+		) -- 3744
+		if shBox ~= nil then -- 3744
+			shBox.x0 = self.bracedShield.x - 15 -- 3746
+			shBox.x1 = self.bracedShield.x + 15 -- 3747
+			shBox.y0 = self.bracedShield.y -- 3748
+			shBox.y1 = self.bracedShield.y + self.bracedShield.h -- 3749
+		end -- 3749
+	end -- 3749
+	local i = 0 -- 3753
+	do -- 3753
+		i = 0 -- 3754
+		while i < #self.pickups do -- 3754
+			do -- 3754
+				local pk = self.pickups[i + 1] -- 3755
+				if self.run.taken[pk.id] == true then -- 3755
+					goto __continue570 -- 3757
+				end -- 3757
+				local sameDepth = overlapsDepth(p.depth, {min = (pk.depth or 0) - 10, max = (pk.depth or 0) + 10}, 10) -- 3759
+				local dy = math.abs(pk.y + (pk.depth or 0) - (p.y + p.depth)) -- 3760
+				if math.abs(pk.x - p.x) >= 44 or dy >= 60 or not sameDepth then -- 3760
+					goto __continue570 -- 3762
+				end -- 3762
+				if self:addItem(pk.kind) then -- 3762
+					self.run.taken[pk.id] = true -- 3765
+					self:flashSet("拾取 " .. pk.label, 1) -- 3766
+					self:emit("pickup", {kind = pk.kind, x = pk.x, y = pk.y, label = pk.label}) -- 3767
+				end -- 3767
+			end -- 3767
+			::__continue570:: -- 3767
+			i = i + 1 -- 3754
+		end -- 3754
+	end -- 3754
+	self.calmConsumed = false -- 3771
+	if self.partner.alive and self.run.joined and (self.escort.fear > 0 or self.escort.state == "frozen" or self.escort.state == "calming") then -- 3771
+		local dist = inReachDepth(p.depth, self.partner.depth) and math.abs(p.x - self.partner.x) or 1000000000 -- 3774
+		local hadK1 = self.escort.knock1 -- 3775
+		local hadK2 = self.escort.knock2 -- 3776
+		self.calmConsumed = self.escort:update( -- 3777
+			input, -- 3777
+			p.x, -- 3777
+			p.facing, -- 3777
+			self.partner.x, -- 3777
+			dist -- 3777
+		) -- 3777
+		if not hadK1 and self.escort.knock1 then -- 3777
+			self:emit("knock", {count = 1, x = self.partner.x, room = self.room.key}) -- 3779
+		end -- 3779
+		if not hadK2 and self.escort.knock2 then -- 3779
+			self:emit("knock", {count = 2, x = self.partner.x, room = self.room.key}) -- 3782
+		end -- 3782
+		self.partner.crouch = self.escort.crouchPose -- 3784
+		self.partner.h = self.partner.crouch and CHILD_CROUCH_H or CHILD_H -- 3785
+	end -- 3785
+	local cartOwnsInteract = self.room.cart.bodyW > 0 and not self.cartDocked and (self.gripping or self:cartHandleInReach()) -- 3788
+	if not self.calmConsumed and not self:stepCraft(input) and input.interact.pressed and not cartOwnsInteract then -- 3788
+		local b = self:nearbyCampaignMechanism() -- 3790
+		if b ~= nil then -- 3790
+			self:useInteract(b) -- 3792
+		else -- 3792
+			self:useTacticalItem() -- 3794
+		end -- 3794
+	end -- 3794
+	self:stepCampaignCart(dt, input) -- 3797
+	local prevZone = self.cityZone -- 3800
+	if p.x >= 5340 then -- 3800
+		self.cityZone = 3 -- 3802
+	elseif p.x >= 2740 then -- 3802
+		self.cityZone = 2 -- 3804
+	elseif p.x >= 940 then -- 3804
+		self.cityZone = 1 -- 3806
+	else -- 3806
+		self.cityZone = 0 -- 3808
+	end -- 3808
+	if self.cityZone ~= prevZone then -- 3808
+		if self.cityZone == 1 and self.checkpoint < 980 then -- 3808
+			self.checkpoint = 980 -- 3812
+			self.sessionDirty = true -- 3813
+		elseif self.cityZone == 2 and self.checkpoint < 2780 then -- 3813
+			self.checkpoint = 2780 -- 3815
+			self.sessionDirty = true -- 3816
+		elseif self.cityZone == 3 and self.checkpoint < 5520 then -- 3816
+			self.checkpoint = 5520 -- 3818
+			self.sessionDirty = true -- 3819
+		end -- 3819
+	end -- 3819
+	if p.x >= 3940 and self.checkpoint < 3940 then -- 3819
+		self.checkpoint = 3940 -- 3823
+		self.sessionDirty = true -- 3824
+	end -- 3824
+	if p.x >= 5540 then -- 3824
+		self.phase = "gate-idle" -- 3829
+		self.phaseTick = 0 -- 3830
+		self.gateTick = 0 -- 3831
+		self.gateSpawned = 0 -- 3832
+		self.enemies = {} -- 3833
+		self.hp = self.maxHp -- 3834
+		self.checkpoint = 5540 -- 3835
+		self.sessionDirty = true -- 3836
+		self.escort.fear = 0 -- 3837
+		self.escort.state = "follow" -- 3838
+		self.partner.crouch = false -- 3839
+		self.partner.h = CHILD_H -- 3840
+		if self.partner.x < 5460 then -- 3840
+			self:placeActorSafely(self.partner, 5490, 0, 0) -- 3842
+		end -- 3842
+		resetNavState(self.partnerNav) -- 3844
+		self:emit("storyBeat", {beat = "enter_gate_square", x = p.x, room = "city_night"}) -- 3845
+	end -- 3845
+end -- 3736
+function Play.prototype.stepStreet(self, dt, input) -- 3850
+	local p = self.player -- 3851
+	local c = self.partner -- 3852
+	if p.x >= self.ox + 900 and c.x >= self.ox + 860 then -- 3852
+		local next = self.run.source == "debug" and "checkpoint" or "s1-crossroad" -- 3854
+		self:requestRoom(next, "两人都到街尾") -- 3855
+		self:flashSet(next == "s1-crossroad" and "进十字街" or "到检查站", 1.2) -- 3856
+	end -- 3856
+end -- 3850
+function Play.prototype.spawnGateWave(self) -- 3860
+	local ____self_128, ____gateSpawned_129 = self, "gateSpawned" -- 3860
+	local ____self_gateSpawned_130 = ____self_128[____gateSpawned_129] -- 3860
+	____self_128[____gateSpawned_129] = ____self_gateSpawned_130 + 1 -- 3861
+	local idx = ____self_gateSpawned_130 -- 3861
+	local ____opt_131 = self.room.story -- 3861
+	local g = ____opt_131 and ____opt_131.gate -- 3862
+	local baseSpawnX = g ~= nil and g.doorX - 240 or self.ox + 620 -- 3863
+	local enemy = { -- 3864
+		x = baseSpawnX + idx * 62, -- 3865
+		y = 0, -- 3865
+		w = 26, -- 3865
+		h = 84, -- 3865
+		alive = true, -- 3866
+		hitT = 0, -- 3866
+		warnT = 0, -- 3866
+		fireCd = 90 + idx * 45 -- 3866
+	} -- 3866
+	local ____self_enemies_133 = self.enemies -- 3866
+	____self_enemies_133[#____self_enemies_133 + 1] = enemy -- 3868
+	return enemy -- 3869
+end -- 3860
+function Play.prototype.restoreGateSession(self, s) -- 3873
+	local ____opt_134 = self.room.story -- 3873
+	local g = ____opt_134 and ____opt_134.gate -- 3874
+	if g == nil then -- 3874
+		return -- 3875
+	end -- 3875
+	self.gateFailCount = s.gateFailCount or 0 -- 3876
+	if s.settled or s.phase ~= "gate-hold" and s.phase ~= "gate-idle" then -- 3876
+		return -- 3877
+	end -- 3877
+	self.invulnT = math.min(INVULN_HIT_TICKS, s.gateInvuln or 0) -- 3878
+	self.gateNeedConfirm = s.phase == "gate-idle" and s.gateNeedConfirm == true -- 3879
+	self.gateRestartArmed = not self.gateNeedConfirm -- 3880
+	if s.phase == "gate-idle" and not self.gateNeedConfirm then -- 3880
+		if s.partnerX ~= nil and s.partnerX >= 0 then -- 3880
+			local px = math.max( -- 3883
+				self.room.minX + self.partner.w / 2, -- 3883
+				math.min(g.waitX, s.partnerX) -- 3883
+			) -- 3883
+			self:placeActorSafely(self.partner, px, s.partnerY or 0, s.partnerDepth or 0) -- 3884
+		end -- 3884
+		return -- 3886
+	end -- 3886
+	self.partner.x = g.waitX -- 3888
+	if s.phase ~= "gate-hold" then -- 3888
+		return -- 3889
+	end -- 3889
+	self.phase = "gate-hold" -- 3890
+	self.gateTick = math.min(s.gateTick or 0, g.holdTicks - 1) -- 3891
+	while self.gateSpawned < #GATE_WAVE_MARKS and self.gateTick > GATE_WAVE_MARKS[self.gateSpawned + 1] do -- 3891
+		local ____opt_136 = s.gateEnemies -- 3891
+		local saved = ____opt_136 and ____opt_136[self.gateSpawned + 1] -- 3893
+		local enemy = self:spawnGateWave() -- 3894
+		if saved ~= nil then -- 3894
+			enemy.x = math.max( -- 3897
+				self.room.minX, -- 3897
+				math.min(self.room.maxX, saved.x) -- 3897
+			) -- 3897
+			enemy.alive = saved.alive -- 3898
+			enemy.warnT = math.min(WARN_TICKS, saved.warnT) -- 3899
+			enemy.fireCd = saved.fireCd -- 3900
+		end -- 3900
 	end -- 3900
-	local g = ____temp_138 -- 3900
-	if g == nil then -- 3900
-		return -- 3902
-	end -- 3902
-	local p = self.player -- 3904
-	if self.gateBarrierFlashCd > 0 then -- 3904
-		self.gateBarrierFlashCd = self.gateBarrierFlashCd - 1 -- 3906
-	end -- 3906
-	if self.phase == "gate-idle" then -- 3906
-		local a = self.partner -- 3912
-		local gap = g.waitX - a.x -- 3913
-		if math.abs(gap) > 3 then -- 3913
-			local world = self:npcNavWorld(false) -- 3915
-			local res = stepNpcNav25D(world, { -- 3916
-				x = a.x, -- 3917
-				y = a.y, -- 3918
-				depth = a.depth, -- 3919
-				w = a.w, -- 3920
-				h = CHILD_H, -- 3921
-				halfD = ACTOR_DEPTH_HALF, -- 3922
-				targetX = g.waitX, -- 3923
-				targetDepth = 0, -- 3924
-				moveSpeed = CHILD_SPEED, -- 3925
-				depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 3926
-				dt = dt, -- 3927
-				arriveX = 3, -- 3928
-				arriveDepth = 0.5, -- 3929
-				jumpableMaxH = 44, -- 3930
-				allowJumpBlocked = true, -- 3931
-				probeDist = 28, -- 3932
-				stuckThreshold = 18 -- 3933
-			}, self.partnerNav) -- 3933
-			a.x = res.x -- 3935
-			a.depth = res.depth -- 3936
-			a.vx = res.vx -- 3937
-			a.depthSpeed = res.depthSpeed -- 3938
-			a.facing = res.movedDirX ~= 0 and res.movedDirX or (gap > 0 and 1 or -1) -- 3939
-			if res.canJumpBlocker and a.onGround then -- 3939
-				a.vy = CHILD_JUMP -- 3941
-				a.onGround = false -- 3942
-			end -- 3942
-			self:fallY(a, dt) -- 3944
-		else -- 3944
-			a.vx = 0 -- 3946
-			a.x = g.waitX -- 3947
-			resetNavState(self.partnerNav) -- 3948
-			local previousDepth = a.depth -- 3950
-			local travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt -- 3951
-			self:slideDepth( -- 3952
-				a, -- 3952
-				math.max( -- 3952
-					-travel, -- 3952
-					math.min(travel, 0 - previousDepth) -- 3952
-				) -- 3952
-			) -- 3952
-			a.depthSpeed = dt > 0 and (a.depth - previousDepth) / dt or 0 -- 3953
-			self:fallY(a, dt) -- 3954
-		end -- 3954
-		local nearWinch = self:isNearGateWinchZone(p) -- 3957
-		local atWinch = self:isAtGateWinch(p) -- 3958
-		local atWait = self:isGatePartnerReady() -- 3959
-		local function snapWinchIfNeeded() -- 3960
-			if not inReachDepth(p.depth) or p.y >= 20 then -- 3960
-				local winchLeft = g.winchX - 78 -- 3962
-				local winchRight = g.winchX - 18 -- 3963
-				local snapX = p.x + p.w / 2 > winchLeft and p.x - p.w / 2 < winchRight and g.winchX or p.x -- 3964
-				self:placeActorSafely(p, snapX, 0, 0) -- 3965
-			end -- 3965
-		end -- 3960
-		if self.gateNeedConfirm then -- 3960
-			if not input.interact.held then -- 3960
-				self.gateRestartArmed = true -- 3972
+end -- 3873
+function Play.prototype.stepGate(self, dt, input) -- 3906
+	local ____temp_138 -- 3907
+	if self.room.story == nil then -- 3907
+		____temp_138 = nil -- 3907
+	else -- 3907
+		____temp_138 = self.room.story.gate -- 3907
+	end -- 3907
+	local g = ____temp_138 -- 3907
+	if g == nil then -- 3907
+		return -- 3909
+	end -- 3909
+	local p = self.player -- 3911
+	if self.gateBarrierFlashCd > 0 then -- 3911
+		self.gateBarrierFlashCd = self.gateBarrierFlashCd - 1 -- 3913
+	end -- 3913
+	if self.phase == "gate-idle" then -- 3913
+		local a = self.partner -- 3919
+		local gap = g.waitX - a.x -- 3920
+		if math.abs(gap) > 3 then -- 3920
+			local world = self:npcNavWorld(false) -- 3922
+			local res = stepNpcNav25D(world, { -- 3923
+				x = a.x, -- 3924
+				y = a.y, -- 3925
+				depth = a.depth, -- 3926
+				w = a.w, -- 3927
+				h = CHILD_H, -- 3928
+				halfD = ACTOR_DEPTH_HALF, -- 3929
+				targetX = g.waitX, -- 3930
+				targetDepth = 0, -- 3931
+				moveSpeed = CHILD_SPEED, -- 3932
+				depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 3933
+				dt = dt, -- 3934
+				arriveX = 3, -- 3935
+				arriveDepth = 0.5, -- 3936
+				jumpableMaxH = 44, -- 3937
+				allowJumpBlocked = true, -- 3938
+				probeDist = 28, -- 3939
+				stuckThreshold = 18 -- 3940
+			}, self.partnerNav) -- 3940
+			a.x = res.x -- 3942
+			a.depth = res.depth -- 3943
+			a.vx = res.vx -- 3944
+			a.depthSpeed = res.depthSpeed -- 3945
+			a.facing = res.movedDirX ~= 0 and res.movedDirX or (gap > 0 and 1 or -1) -- 3946
+			if res.canJumpBlocker and a.onGround then -- 3946
+				a.vy = CHILD_JUMP -- 3948
+				a.onGround = false -- 3949
+			end -- 3949
+			self:fallY(a, dt) -- 3951
+		else -- 3951
+			a.vx = 0 -- 3953
+			a.x = g.waitX -- 3954
+			resetNavState(self.partnerNav) -- 3955
+			local previousDepth = a.depth -- 3957
+			local travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt -- 3958
+			self:slideDepth( -- 3959
+				a, -- 3959
+				math.max( -- 3959
+					-travel, -- 3959
+					math.min(travel, 0 - previousDepth) -- 3959
+				) -- 3959
+			) -- 3959
+			a.depthSpeed = dt > 0 and (a.depth - previousDepth) / dt or 0 -- 3960
+			self:fallY(a, dt) -- 3961
+		end -- 3961
+		local nearWinch = self:isNearGateWinchZone(p) -- 3964
+		local atWinch = self:isAtGateWinch(p) -- 3965
+		local atWait = self:isGatePartnerReady() -- 3966
+		local function snapWinchIfNeeded() -- 3967
+			if not inReachDepth(p.depth) or p.y >= 20 then -- 3967
+				local winchLeft = g.winchX - 78 -- 3969
+				local winchRight = g.winchX - 18 -- 3970
+				local snapX = p.x + p.w / 2 > winchLeft and p.x - p.w / 2 < winchRight and g.winchX or p.x -- 3971
+				self:placeActorSafely(p, snapX, 0, 0) -- 3972
 			end -- 3972
-			if self.gateRestartArmed and nearWinch and atWait and input.interact.pressed then -- 3972
-				snapWinchIfNeeded() -- 3975
-				self.gateNeedConfirm = false -- 3976
-				self.gateRestartArmed = true -- 3977
-				self.phase = "gate-hold" -- 3978
-				self.gateTick = 0 -- 3979
-				self.gateSpawned = 0 -- 3980
-				self:flashSet("重新就位 · 守点开始", 1.4) -- 3981
-				self:emit("gateRestart", {failCount = self.gateFailCount}) -- 3982
-			end -- 3982
-			return -- 3984
-		end -- 3984
-		if atWinch and atWait or nearWinch and atWait and input.interact.pressed then -- 3984
-			snapWinchIfNeeded() -- 3987
-			self.phase = "gate-hold" -- 3988
-			self.gateTick = 0 -- 3989
-			self.gateSpawned = 0 -- 3990
-			self:flashSet("两人就位 · 守点开始", 1.4) -- 3991
-			self:startStoryDialog("gate_pre_hold", INTERACTIVE_STORY_SEQUENCES.gate_pre_hold) -- 3992
-		end -- 3992
-		return -- 3994
-	end -- 3994
-	if self.phase == "gate-hold" then -- 3994
-		self.gateTick = self.gateTick + 1 -- 3997
-		while self.gateSpawned < #GATE_WAVE_MARKS and self.gateTick > GATE_WAVE_MARKS[self.gateSpawned + 1] do -- 3997
-			local idx = self.gateSpawned -- 4000
-			self:spawnGateWave() -- 4001
-			self:flashSet( -- 4002
-				("敌兵出现 · 第 " .. tostring(idx + 1)) .. " 批", -- 4002
-				0.9 -- 4002
-			) -- 4002
-		end -- 4002
-		if self.gateTick == 900 then -- 4002
-			self:flashSet("棚布落下", 1) -- 4005
-		elseif self.gateTick == 2100 then -- 4005
-			self:flashSet("门底透进冷光了", 1) -- 4007
-		end -- 4007
-		if self.gateTick >= g.holdTicks then -- 4007
-			self:captureGateBlood() -- 4012
-			self.phase = "gate-send" -- 4013
-			self.phaseTick = 0 -- 4014
-			self.enemies = {} -- 4016
-			self:flashSet("守满了 · 到门边按 E 送她", 2) -- 4017
-		end -- 4017
-		return -- 4019
-	end -- 4019
-	if self.phase == "gate-send" then -- 4019
-		local near = math.abs(p.x - g.doorX) <= 60 and inReachDepth(p.depth) -- 4022
-		if near and input.interact.pressed then -- 4022
-			self:commitRoute() -- 4026
-			self:swapToChild(g.doorX + 30) -- 4027
-			self.phase = self.run.source == "debug" and "gate-count" or "gate-farewell" -- 4028
-			self.phaseTick = 0 -- 4029
-			self.countTick = 0 -- 4030
-			self.gateCountDoneEmitted = false -- 4031
-			self.countArmed = false -- 4033
-			self.countPrevMove = input.moveX -- 4034
-			self:flashSet("门开了 · 送她出去", 1.8) -- 4035
-		end -- 4035
-		return -- 4037
-	end -- 4037
-	if self.phase == "gate-farewell" then -- 4037
-		self.phaseTick = self.phaseTick + 1 -- 4040
-		self.countPrevMove = input.moveX -- 4041
-		if self.phaseTick >= ____exports.GATE_FAREWELL_TICKS then -- 4041
-			self.phase = "gate-count" -- 4043
-			self.phaseTick = 0 -- 4044
-			self.countTick = 0 -- 4045
-			self.gateCountDoneEmitted = false -- 4046
-			self.countArmed = false -- 4047
-		end -- 4047
-		return -- 4049
-	end -- 4049
-	if self.phase == "gate-count" then -- 4049
-		self.countTick = self.countTick + 1 -- 4052
-		if self.countTick == 360 then -- 4052
-			self:flashSet("门关上", 0.9) -- 4054
+		end -- 3967
+		if self.gateNeedConfirm then -- 3967
+			if not input.interact.held then -- 3967
+				self.gateRestartArmed = true -- 3979
+			end -- 3979
+			if self.gateRestartArmed and nearWinch and atWait and input.interact.pressed then -- 3979
+				snapWinchIfNeeded() -- 3982
+				self.gateNeedConfirm = false -- 3983
+				self.gateRestartArmed = true -- 3984
+				self.phase = "gate-hold" -- 3985
+				self.gateTick = 0 -- 3986
+				self.gateSpawned = 0 -- 3987
+				self:flashSet("重新就位 · 守点开始", 1.4) -- 3988
+				self:emit("gateRestart", {failCount = self.gateFailCount}) -- 3989
+			end -- 3989
+			return -- 3991
+		end -- 3991
+		if atWinch and atWait or nearWinch and atWait and input.interact.pressed then -- 3991
+			snapWinchIfNeeded() -- 3994
+			self.phase = "gate-hold" -- 3995
+			self.gateTick = 0 -- 3996
+			self.gateSpawned = 0 -- 3997
+			self:flashSet("两人就位 · 守点开始", 1.4) -- 3998
+			self:startStoryDialog("gate_pre_hold", INTERACTIVE_STORY_SEQUENCES.gate_pre_hold) -- 3999
+		end -- 3999
+		return -- 4001
+	end -- 4001
+	if self.phase == "gate-hold" then -- 4001
+		self.gateTick = self.gateTick + 1 -- 4004
+		while self.gateSpawned < #GATE_WAVE_MARKS and self.gateTick > GATE_WAVE_MARKS[self.gateSpawned + 1] do -- 4004
+			local idx = self.gateSpawned -- 4007
+			self:spawnGateWave() -- 4008
+			self:flashSet( -- 4009
+				("敌兵出现 · 第 " .. tostring(idx + 1)) .. " 批", -- 4009
+				0.9 -- 4009
+			) -- 4009
+		end -- 4009
+		if self.gateTick == 900 then -- 4009
+			self:flashSet("棚布落下", 1) -- 4012
+		elseif self.gateTick == 2100 then -- 4012
+			self:flashSet("门底透进冷光了", 1) -- 4014
+		end -- 4014
+		if self.gateTick >= g.holdTicks then -- 4014
+			self:captureGateBlood() -- 4019
+			self.phase = "gate-send" -- 4020
+			self.phaseTick = 0 -- 4021
+			self.enemies = {} -- 4023
+			self:flashSet("守满了 · 到门边按 E 送她", 2) -- 4024
+		end -- 4024
+		return -- 4026
+	end -- 4026
+	if self.phase == "gate-send" then -- 4026
+		local near = math.abs(p.x - g.doorX) <= 60 and inReachDepth(p.depth) -- 4029
+		if near and input.interact.pressed then -- 4029
+			self:commitRoute() -- 4033
+			self:swapToChild(g.doorX + 30) -- 4034
+			self.phase = self.run.source == "debug" and "gate-count" or "gate-farewell" -- 4035
+			self.phaseTick = 0 -- 4036
+			self.countTick = 0 -- 4037
+			self.gateCountDoneEmitted = false -- 4038
+			self.countArmed = false -- 4040
+			self.countPrevMove = input.moveX -- 4041
+			self:flashSet("门开了 · 送她出去", 1.8) -- 4042
+		end -- 4042
+		return -- 4044
+	end -- 4044
+	if self.phase == "gate-farewell" then -- 4044
+		self.phaseTick = self.phaseTick + 1 -- 4047
+		self.countPrevMove = input.moveX -- 4048
+		if self.phaseTick >= ____exports.GATE_FAREWELL_TICKS then -- 4048
+			self.phase = "gate-count" -- 4050
+			self.phaseTick = 0 -- 4051
+			self.countTick = 0 -- 4052
+			self.gateCountDoneEmitted = false -- 4053
+			self.countArmed = false -- 4054
 		end -- 4054
-		if self.countTick >= ____exports.GATE_COUNT_END and not self.gateCountDoneEmitted then -- 4054
-			self.gateCountDoneEmitted = true -- 4057
-			self:emit("gateCountDone", {route = self.storyRoute, countTick = self.countTick, hpAtGate = self.hpAtGate, maxHpAtGate = self.maxHpAtGate}) -- 4058
-			if self.storyRoute == "soldier" then -- 4058
-				self.phase = "gate-wait" -- 4064
-				self.phaseTick = 0 -- 4065
-				self.knocks = 1 -- 4066
-				self:emit("knock", {count = 1, x = self.ox + g.doorX + 70, room = "gate"}) -- 4067
-				self.handArmed = not input.interact.held and not self.intentGateReunionHold -- 4069
-				self:flashSet("两下轻叩 · 按住 E 牵起她", 2.4) -- 4070
-			else -- 4070
-				self:flashSet("数到二十", 2.2) -- 4072
-			end -- 4072
-		end -- 4072
-		local prevMove = self.countPrevMove -- 4077
-		self.countPrevMove = input.moveX -- 4078
-		if self.countTick >= ____exports.GATE_COUNT_END and self.storyRoute ~= "soldier" then -- 4078
-			if prevMove <= 0 and input.moveX > 0 then -- 4078
-				self.countArmed = true -- 4081
-			end -- 4081
-			if self.countArmed and input.moveX > 0 then -- 4081
-				self.phase = "gate-walk" -- 4084
-				self.phaseTick = 0 -- 4085
-				self:flashSet("她迈出第一步", 1.4) -- 4086
-				self:emit("storyExit", { -- 4087
-					route = "child", -- 4087
-					via = "walk", -- 4087
-					countTick = self.countTick, -- 4087
-					hp = self.hp, -- 4087
-					maxHp = self.maxHp -- 4087
-				}) -- 4087
-			end -- 4087
-		end -- 4087
-		return -- 4090
-	end -- 4090
-	if self.phase == "gate-wait" then -- 4090
-		self.phaseTick = self.phaseTick + 1 -- 4094
-		if self.phaseTick == 12 then -- 4094
-			self.knocks = 2 -- 4096
-			self:emit("knock", {count = 2, x = self.ox + g.doorX + 70, room = "gate"}) -- 4097
-			self:flashSet("第二下 · 她抬手了", 1.6) -- 4098
-		end -- 4098
-		local held = input.interact.held or self.intentGateReunionHold -- 4100
-		if not held then -- 4100
-			if self.handTicks > 0 then -- 4100
-				self:emit("handRelease", {handTicks = self.handTicks, handNeedTicks = ____exports.GATE_HAND_TICKS}) -- 4103
-			end -- 4103
-			self.handTicks = 0 -- 4105
-			self.handArmed = true -- 4106
-			return -- 4107
-		end -- 4107
-		if self.handArmed then -- 4107
-			self.handTicks = self.handTicks + 1 -- 4110
-			if self.handTicks >= ____exports.GATE_HAND_TICKS then -- 4110
-				self.intentGateReunionHold = false -- 4112
-				self.phase = "gate-hand" -- 4113
-				self.phaseTick = 0 -- 4114
-				self.handDone = true -- 4115
-				self.tied = true -- 4116
-				self:emit("handHeld", {handTicks = self.handTicks, handNeedTicks = ____exports.GATE_HAND_TICKS}) -- 4117
-				if not self.lineSaid then -- 4117
-					self.lineSaid = true -- 4119
-					self:emit("storyLine", {who = "周戍", text = "我们走吧。"}) -- 4120
-				end -- 4120
-				self:flashSet("我们走吧。", 3) -- 4122
-			end -- 4122
-		end -- 4122
-		return -- 4125
-	end -- 4125
-	if self.phase == "gate-hand" then -- 4125
-		self.phaseTick = self.phaseTick + 1 -- 4129
-		if self.phaseTick == 30 then -- 4129
-			self:flashSet("袖口先入画 · 她抓住了", 1.8) -- 4131
-		elseif self.phaseTick >= 90 and self.wantRoom == "" then -- 4131
-			self:emit("storyExit", { -- 4133
-				route = "soldier", -- 4133
-				via = "hand", -- 4133
-				handTicks = self.handTicks, -- 4133
-				hp = self.hp, -- 4133
-				maxHp = self.maxHp -- 4133
-			}) -- 4133
-			local nextMale = self.room.key == "city_night" and "north_road" or "gatepath" -- 4134
-			self:requestRoom(nextMale, "牵手同行") -- 4135
-		end -- 4135
-		return -- 4137
-	end -- 4137
-	if self.phase == "gate-walk" then -- 4137
-		if self.player.x >= g.exitX then -- 4137
-			local nextChild = self.room.key == "city_night" and "xiaoman_journey" or "outside" -- 4142
-			self:requestRoom(nextChild, "走出城门") -- 4143
-			self:flashSet("出城门 · 城外", 1.4) -- 4144
-		end -- 4144
+		return -- 4056
+	end -- 4056
+	if self.phase == "gate-count" then -- 4056
+		self.countTick = self.countTick + 1 -- 4059
+		if self.countTick == 360 then -- 4059
+			self:flashSet("门关上", 0.9) -- 4061
+		end -- 4061
+		if self.countTick >= ____exports.GATE_COUNT_END and not self.gateCountDoneEmitted then -- 4061
+			self.gateCountDoneEmitted = true -- 4064
+			self:emit("gateCountDone", {route = self.storyRoute, countTick = self.countTick, hpAtGate = self.hpAtGate, maxHpAtGate = self.maxHpAtGate}) -- 4065
+			if self.storyRoute == "soldier" then -- 4065
+				self.phase = "gate-wait" -- 4071
+				self.phaseTick = 0 -- 4072
+				self.knocks = 1 -- 4073
+				self:emit("knock", {count = 1, x = self.ox + g.doorX + 70, room = "gate"}) -- 4074
+				self.handArmed = not input.interact.held and not self.intentGateReunionHold -- 4076
+				self:flashSet("两下轻叩 · 按住 E 牵起她", 2.4) -- 4077
+			else -- 4077
+				self:flashSet("数到二十", 2.2) -- 4079
+			end -- 4079
+		end -- 4079
+		local prevMove = self.countPrevMove -- 4084
+		self.countPrevMove = input.moveX -- 4085
+		if self.countTick >= ____exports.GATE_COUNT_END and self.storyRoute ~= "soldier" then -- 4085
+			if prevMove <= 0 and input.moveX > 0 then -- 4085
+				self.countArmed = true -- 4088
+			end -- 4088
+			if self.countArmed and input.moveX > 0 then -- 4088
+				self.phase = "gate-walk" -- 4091
+				self.phaseTick = 0 -- 4092
+				self:flashSet("她迈出第一步", 1.4) -- 4093
+				self:emit("storyExit", { -- 4094
+					route = "child", -- 4094
+					via = "walk", -- 4094
+					countTick = self.countTick, -- 4094
+					hp = self.hp, -- 4094
+					maxHp = self.maxHp -- 4094
+				}) -- 4094
+			end -- 4094
+		end -- 4094
+		return -- 4097
+	end -- 4097
+	if self.phase == "gate-wait" then -- 4097
+		self.phaseTick = self.phaseTick + 1 -- 4101
+		if self.phaseTick == 12 then -- 4101
+			self.knocks = 2 -- 4103
+			self:emit("knock", {count = 2, x = self.ox + g.doorX + 70, room = "gate"}) -- 4104
+			self:flashSet("第二下 · 她抬手了", 1.6) -- 4105
+		end -- 4105
+		local held = input.interact.held or self.intentGateReunionHold -- 4107
+		if not held then -- 4107
+			if self.handTicks > 0 then -- 4107
+				self:emit("handRelease", {handTicks = self.handTicks, handNeedTicks = ____exports.GATE_HAND_TICKS}) -- 4110
+			end -- 4110
+			self.handTicks = 0 -- 4112
+			self.handArmed = true -- 4113
+			return -- 4114
+		end -- 4114
+		if self.handArmed then -- 4114
+			self.handTicks = self.handTicks + 1 -- 4117
+			if self.handTicks >= ____exports.GATE_HAND_TICKS then -- 4117
+				self.intentGateReunionHold = false -- 4119
+				self.phase = "gate-hand" -- 4120
+				self.phaseTick = 0 -- 4121
+				self.handDone = true -- 4122
+				self.tied = true -- 4123
+				self:emit("handHeld", {handTicks = self.handTicks, handNeedTicks = ____exports.GATE_HAND_TICKS}) -- 4124
+				if not self.lineSaid then -- 4124
+					self.lineSaid = true -- 4126
+					self:emit("storyLine", {who = "周戍", text = "我们走吧。"}) -- 4127
+				end -- 4127
+				self:flashSet("我们走吧。", 3) -- 4129
+			end -- 4129
+		end -- 4129
+		return -- 4132
+	end -- 4132
+	if self.phase == "gate-hand" then -- 4132
+		self.phaseTick = self.phaseTick + 1 -- 4136
+		if self.phaseTick == 30 then -- 4136
+			self:flashSet("袖口先入画 · 她抓住了", 1.8) -- 4138
+		elseif self.phaseTick >= 90 and self.wantRoom == "" then -- 4138
+			self:emit("storyExit", { -- 4140
+				route = "soldier", -- 4140
+				via = "hand", -- 4140
+				handTicks = self.handTicks, -- 4140
+				hp = self.hp, -- 4140
+				maxHp = self.maxHp -- 4140
+			}) -- 4140
+			local nextMale = self.room.key == "city_night" and "north_road" or "gatepath" -- 4141
+			self:requestRoom(nextMale, "牵手同行") -- 4142
+		end -- 4142
+		return -- 4144
 	end -- 4144
-end -- 3899
-function Play.prototype.captureGateBlood(self) -- 4153
-	self.hpAtGate = self.hp -- 4154
-	self.maxHpAtGate = self.maxHp -- 4155
-end -- 4153
-function Play.prototype.commitRoute(self) -- 4162
-	if self.storySettled then -- 4162
-		return -- 4164
-	end -- 4164
-	local maxHp = self.maxHpAtGate > 0 and self.maxHpAtGate or (self.maxHp > 0 and self.maxHp or 1) -- 4166
-	local hp = self.hpAtGate >= 0 and self.hpAtGate or self.hp -- 4167
-	self.hpAtGate = hp -- 4168
-	self.maxHpAtGate = self.maxHpAtGate > 0 and self.maxHpAtGate or self.maxHp -- 4169
-	self.storyRoute = 100 * hp >= ____exports.GATE_ROUTE_PERCENT * maxHp and "soldier" or "child" -- 4170
-	self.storySettled = true -- 4171
-	self.sessionDirty = true -- 4172
-	self:emit("storyRouteLocked", { -- 4173
-		route = self.storyRoute, -- 4174
-		hp = self.hp, -- 4174
-		maxHp = self.maxHp, -- 4174
-		hpAtGate = self.hpAtGate, -- 4175
-		maxHpAtGate = self.maxHpAtGate -- 4175
-	}) -- 4175
-	self:flashSet(self.storyRoute == "soldier" and "她还够得着你 · 牵手" or "她替你数完 · 出门", 2.4) -- 4177
-end -- 4162
-function Play.prototype.syncStory(self) -- 4181
-	local s = self.run.story -- 4182
-	if s == nil then -- 4182
-		return -- 4184
-	end -- 4184
-	s.hp = self.hp -- 4186
-	s.maxHp = self.maxHp -- 4187
-	s.route = self.storyRoute -- 4188
-	s.settled = self.storySettled -- 4189
-	s.hpAtGate = self.hpAtGate -- 4190
-	s.maxHpAtGate = self.maxHpAtGate -- 4191
-	s.handDone = self.handDone -- 4192
-	s.lineSaid = self.lineSaid -- 4193
-	s.tied = self.tied -- 4194
-	s.carry = self.carryOn -- 4195
-	s.museumReturn = self.museumReturn -- 4196
-	s.escortDone = self.escortDone -- 4197
-	s.craftedWeapon = self.run.story.craftedWeapon -- 4198
-	s.equippedWeapon = self.equippedWeapon -- 4199
-	s.ending = self.run.story.ending -- 4200
-	if self.room.key == "gate" or self.room.key == "gatepath" or self.room.key == "city_night" then -- 4200
-		if self.room.key ~= "city_night" or self.phase == "prologue-wait" or self.phase == "prologue-give" or self.phase == "prologue-follow" or self.phase == "city-explore" or (string.find(self.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 4200
-			s.phase = self.phase -- 4205
-			s.phaseTick = self.phaseTick -- 4206
-		end -- 4206
-	end -- 4206
-	if self:isGateLike() then -- 4206
-		s.countTick = self.countTick -- 4210
-		s.handTicks = self.handTicks -- 4211
-	end -- 4211
-	if self.room.key == "prologue" then -- 4211
-		if self.phase == "prologue-wait" or self.phase == "prologue-give" or self.phase == "prologue-follow" then -- 4211
-			s.phase = self.phase -- 4216
-			s.phaseTick = self.phaseTick -- 4217
-		end -- 4217
-	end -- 4217
-	if self.room.key == "tower" or self.room.key == "xiaoman_journey" then -- 4217
-		if self.phase == "tower-knock" or self.phase == "tower-enter" or self.phase == "tower-desk" or self.phase == "tower-given" then -- 4217
+	if self.phase == "gate-walk" then -- 4144
+		if self.player.x >= g.exitX then -- 4144
+			local nextChild = self.room.key == "city_night" and "xiaoman_journey" or "outside" -- 4149
+			self:requestRoom(nextChild, "走出城门") -- 4150
+			self:flashSet("出城门 · 城外", 1.4) -- 4151
+		end -- 4151
+	end -- 4151
+end -- 3906
+function Play.prototype.captureGateBlood(self) -- 4160
+	self.hpAtGate = self.hp -- 4161
+	self.maxHpAtGate = self.maxHp -- 4162
+end -- 4160
+function Play.prototype.commitRoute(self) -- 4169
+	if self.storySettled then -- 4169
+		return -- 4171
+	end -- 4171
+	local maxHp = self.maxHpAtGate > 0 and self.maxHpAtGate or (self.maxHp > 0 and self.maxHp or 1) -- 4173
+	local hp = self.hpAtGate >= 0 and self.hpAtGate or self.hp -- 4174
+	self.hpAtGate = hp -- 4175
+	self.maxHpAtGate = self.maxHpAtGate > 0 and self.maxHpAtGate or self.maxHp -- 4176
+	self.storyRoute = 100 * hp >= ____exports.GATE_ROUTE_PERCENT * maxHp and "soldier" or "child" -- 4177
+	self.storySettled = true -- 4178
+	self.sessionDirty = true -- 4179
+	self:emit("storyRouteLocked", { -- 4180
+		route = self.storyRoute, -- 4181
+		hp = self.hp, -- 4181
+		maxHp = self.maxHp, -- 4181
+		hpAtGate = self.hpAtGate, -- 4182
+		maxHpAtGate = self.maxHpAtGate -- 4182
+	}) -- 4182
+	self:flashSet(self.storyRoute == "soldier" and "她还够得着你 · 牵手" or "她替你数完 · 出门", 2.4) -- 4184
+end -- 4169
+function Play.prototype.syncStory(self) -- 4188
+	local s = self.run.story -- 4189
+	if s == nil then -- 4189
+		return -- 4191
+	end -- 4191
+	s.hp = self.hp -- 4193
+	s.maxHp = self.maxHp -- 4194
+	s.route = self.storyRoute -- 4195
+	s.settled = self.storySettled -- 4196
+	s.hpAtGate = self.hpAtGate -- 4197
+	s.maxHpAtGate = self.maxHpAtGate -- 4198
+	s.handDone = self.handDone -- 4199
+	s.lineSaid = self.lineSaid -- 4200
+	s.tied = self.tied -- 4201
+	s.carry = self.carryOn -- 4202
+	s.museumReturn = self.museumReturn -- 4203
+	s.escortDone = self.escortDone -- 4204
+	s.craftedWeapon = self.run.story.craftedWeapon -- 4205
+	s.equippedWeapon = self.equippedWeapon -- 4206
+	s.ending = self.run.story.ending -- 4207
+	if self.room.key == "gate" or self.room.key == "gatepath" or self.room.key == "city_night" then -- 4207
+		if self.room.key ~= "city_night" or self.phase == "prologue-wait" or self.phase == "prologue-give" or self.phase == "prologue-follow" or self.phase == "city-explore" or (string.find(self.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 4207
+			s.phase = self.phase -- 4212
+			s.phaseTick = self.phaseTick -- 4213
+		end -- 4213
+	end -- 4213
+	if self:isGateLike() then -- 4213
+		s.countTick = self.countTick -- 4217
+		s.handTicks = self.handTicks -- 4218
+	end -- 4218
+	if self.room.key == "prologue" then -- 4218
+		if self.phase == "prologue-wait" or self.phase == "prologue-give" or self.phase == "prologue-follow" then -- 4218
 			s.phase = self.phase -- 4223
 			s.phaseTick = self.phaseTick -- 4224
 		end -- 4224
 	end -- 4224
-end -- 4181
-function Play.prototype.stepGatePath(self) -- 4230
-	local ____temp_139 -- 4231
-	if self.room.story == nil then -- 4231
-		____temp_139 = nil -- 4231
-	else -- 4231
-		____temp_139 = self.room.story.gatepath -- 4231
+	if self.room.key == "tower" or self.room.key == "xiaoman_journey" then -- 4224
+		if self.phase == "tower-knock" or self.phase == "tower-enter" or self.phase == "tower-desk" or self.phase == "tower-given" then -- 4224
+			s.phase = self.phase -- 4230
+			s.phaseTick = self.phaseTick -- 4231
+		end -- 4231
 	end -- 4231
-	local gp = ____temp_139 -- 4231
-	if self.phase == "gatepath-start" then -- 4231
-		if gp ~= nil and self.player.onGround and self.player.x >= gp.carryX and not self.carryOn then -- 4231
-			self.carryOn = true -- 4234
-			self.phase = "gatepath-carry" -- 4235
-			self.phaseTick = 0 -- 4236
-			self.pathDone = true -- 4237
-			self.escortDone = false -- 4238
-			self:emit("gatePathEnd", {x = self.player.x, tied = self.tied, ticks = self.ticks}) -- 4239
-			self:emit("carryStart", {x = self.player.x, tied = self.tied, route = self.storyRoute, ticks = self.ticks}) -- 4240
-			self:flashSet("蹲下 · 背起小满", 2.6) -- 4241
-		end -- 4241
-		return -- 4243
-	end -- 4243
-	if self.phase == "gatepath-carry" then -- 4243
-		self.phaseTick = self.phaseTick + 1 -- 4246
-		if self.phaseTick == 20 then -- 4246
-			self:flashSet("她已经趴稳 · 走慢一点", 2) -- 4248
+end -- 4188
+function Play.prototype.stepGatePath(self) -- 4237
+	local ____temp_139 -- 4238
+	if self.room.story == nil then -- 4238
+		____temp_139 = nil -- 4238
+	else -- 4238
+		____temp_139 = self.room.story.gatepath -- 4238
+	end -- 4238
+	local gp = ____temp_139 -- 4238
+	if self.phase == "gatepath-start" then -- 4238
+		if gp ~= nil and self.player.onGround and self.player.x >= gp.carryX and not self.carryOn then -- 4238
+			self.carryOn = true -- 4241
+			self.phase = "gatepath-carry" -- 4242
+			self.phaseTick = 0 -- 4243
+			self.pathDone = true -- 4244
+			self.escortDone = false -- 4245
+			self:emit("gatePathEnd", {x = self.player.x, tied = self.tied, ticks = self.ticks}) -- 4246
+			self:emit("carryStart", {x = self.player.x, tied = self.tied, route = self.storyRoute, ticks = self.ticks}) -- 4247
+			self:flashSet("蹲下 · 背起小满", 2.6) -- 4248
 		end -- 4248
-		if gp ~= nil and self.player.x >= gp.exitX and self.player.onGround then -- 4248
-			self:requestRoom(gp.next, "背负进首战") -- 4251
-			self:flashSet("背上她 · 巷口有脚步", 2) -- 4252
-		end -- 4252
-	end -- 4252
-end -- 4230
-function Play.prototype.carryPose(self) -- 4261
-	local p = self.player -- 4262
-	local a = self.partner -- 4263
-	a.alive = true -- 4264
-	a.x = p.x - p.facing * 12 -- 4265
-	a.y = p.y + 26 -- 4266
-	a.depth = p.depth -- 4267
-	a.vx = p.vx -- 4268
-	a.vy = 0 -- 4269
-	a.onGround = true -- 4270
-	a.crouch = false -- 4271
-	a.h = CHILD_CROUCH_H -- 4272
-	a.facing = p.facing -- 4273
-end -- 4261
-function Play.prototype.stepMuseum(self, dt, input) -- 4281
-	self.partner.alive = false -- 4282
-	local mu = (self.room.story == nil or self.room.story.museum == nil) and ({cabinetX = 200, hallX = 900, lampX = 1250, exitX = 1360}) or self.room.story.museum -- 4283
-	local atCase = self.player.x <= self.ox + mu.cabinetX + 60 -- 4286
-	local nearLamp = self.player.x >= self.ox + mu.lampX - 72 -- 4287
-	local intentTarget = self.pendingMuseumIntentTarget -- 4288
-	self.pendingMuseumIntentTarget = "" -- 4289
-	local interactHit = input.interact.pressed or intentTarget ~= "" -- 4290
-	if self.phase == "museum-cabinet" then -- 4290
-		if atCase and interactHit or intentTarget == "cabinet" then -- 4290
-			self.phase = "museum-hall" -- 4293
-			self.phaseTick = 0 -- 4294
-			if self:canPersistProgress() then -- 4294
-				self.archive.museumPhase = "hall_walk" -- 4296
-				self.archiveDirty = true -- 4297
-			end -- 4297
-			self:emit( -- 4299
-				"museumStep", -- 4299
-				{ -- 4299
-					step = "cabinet", -- 4299
-					x = self.ox + mu.cabinetX, -- 4299
-					persisted = self:canPersistProgress() -- 4299
-				} -- 4299
-			) -- 4299
-			self:flashSet("玻璃柜前 · 收枪入袖", 1.8) -- 4300
-		end -- 4300
-		return -- 4302
-	end -- 4302
-	if self.phase == "museum-hall" then -- 4302
-		if intentTarget == "lamp_direct" and nearLamp then -- 4302
-			self:emit( -- 4306
-				"museumStep", -- 4306
-				{ -- 4306
-					step = "hall", -- 4306
-					x = self.ox + mu.hallX, -- 4306
-					persisted = self:canPersistProgress() -- 4306
-				} -- 4306
-			) -- 4306
-			self.phase = "museum-return" -- 4307
-			self.phaseTick = 0 -- 4308
-			if self:canPersistProgress() then -- 4308
-				self.archive.museumPhase = "return_cabinet" -- 4310
-				self.archiveDirty = true -- 4311
-			end -- 4311
-			self:emit( -- 4313
-				"museumStep", -- 4313
-				{ -- 4313
-					step = "lamp", -- 4313
-					x = self.ox + mu.lampX, -- 4313
-					persisted = self:canPersistProgress() -- 4313
-				} -- 4313
-			) -- 4313
-			self:flashSet("灯 · 转向西窗", 1.8) -- 4314
-			return -- 4315
-		end -- 4315
-		if self.player.x >= self.ox + mu.hallX and interactHit then -- 4315
-			self.phase = "museum-lamp" -- 4318
-			self.phaseTick = 0 -- 4319
-			if self:canPersistProgress() then -- 4319
-				self.archive.museumPhase = "lamp_turn" -- 4321
-				self.archiveDirty = true -- 4322
-			end -- 4322
-			self:emit( -- 4324
-				"museumStep", -- 4324
-				{ -- 4324
-					step = "hall", -- 4324
-					x = self.ox + mu.hallX, -- 4324
-					persisted = self:canPersistProgress() -- 4324
-				} -- 4324
-			) -- 4324
-			self:flashSet("孩子的脚步 · 从西窗那头", 1.8) -- 4325
-		end -- 4325
-		return -- 4327
-	end -- 4327
-	if self.phase == "museum-lamp" then -- 4327
-		if nearLamp and interactHit then -- 4327
-			self.phase = "museum-return" -- 4331
-			self.phaseTick = 0 -- 4332
-			if self:canPersistProgress() then -- 4332
-				self.archive.museumPhase = "return_cabinet" -- 4334
-				self.archiveDirty = true -- 4335
-			end -- 4335
-			self:emit( -- 4337
-				"museumStep", -- 4337
-				{ -- 4337
-					step = "lamp", -- 4337
-					x = self.ox + mu.lampX, -- 4337
-					persisted = self:canPersistProgress() -- 4337
-				} -- 4337
-			) -- 4337
-			self:flashSet("灯 · 转向西窗", 1.8) -- 4338
-		end -- 4338
-		return -- 4340
-	end -- 4340
-	if self.phase == "museum-return" then -- 4340
-		if atCase and interactHit or intentTarget == "return_cabinet" then -- 4340
-			self.phase = "museum-knock" -- 4344
-			self.phaseTick = 0 -- 4345
-			self:emit( -- 4346
-				"museumStep", -- 4346
-				{ -- 4346
-					step = "knock", -- 4346
-					count = 1, -- 4346
-					x = self.ox + mu.cabinetX, -- 4346
-					persisted = self:canPersistProgress() -- 4346
-				} -- 4346
-			) -- 4346
-			self:flashSet("回柜边 · 第一下", 0.8) -- 4347
-		end -- 4347
-		return -- 4349
-	end -- 4349
-	if self.phase == "museum-knock" then -- 4349
-		self.phaseTick = self.phaseTick + 1 -- 4352
-		if self.phaseTick == 8 then -- 4352
-			self:emit( -- 4354
-				"museumStep", -- 4354
-				{ -- 4354
-					step = "knock", -- 4354
-					count = 2, -- 4354
-					x = self.ox + mu.cabinetX, -- 4354
-					persisted = self:canPersistProgress() -- 4354
-				} -- 4354
-			) -- 4354
-			self:flashSet("回柜边 · 第二下", 0.8) -- 4355
-		elseif self.phaseTick >= 36 then -- 4355
-			self.phase = "museum-done" -- 4357
-			self.phaseTick = 0 -- 4358
-			if self:canPersistProgress() then -- 4358
-				self.archive.museumSeen = true -- 4360
-				self.archive.museumPhase = "done" -- 4361
-				self.archiveDirty = true -- 4362
-			end -- 4362
-			self:emit( -- 4364
-				"museumDone", -- 4364
-				{ -- 4364
-					steps = 4, -- 4364
-					museumSeen = self.archive.museumSeen, -- 4364
-					persisted = self:canPersistProgress() -- 4364
-				} -- 4364
-			) -- 4364
-			self:flashSet("回柜边 · 灯还亮着", 2) -- 4365
-			self:log("博物馆 · 回柜边") -- 4366
-		end -- 4366
-		return -- 4368
-	end -- 4368
-	if interactHit then -- 4368
-		self.museumReturn = true -- 4371
-		self:requestRoom("prologue", "回柜边") -- 4372
-	end -- 4372
-end -- 4281
-function Play.prototype.openTowerDoor(self) -- 4376
-	self.towerDoorOpen = true -- 4377
-	do -- 4377
-		local i = 0 -- 4378
-		while i < #self.boxes do -- 4378
-			if self.boxes[i + 1].id == "tower_door" then -- 4378
-				self.boxes[i + 1].hidden = true -- 4380
-			end -- 4380
-			i = i + 1 -- 4378
-		end -- 4378
-	end -- 4378
-	self.run.story.segments.tower_door = true -- 4383
-end -- 4376
-function Play.prototype.writeTowerNames(self) -- 4386
-	self.endingLines = self.storyRoute == "soldier" and ({"小满", "周戍"}) or ({"小满", ""}) -- 4387
-end -- 4386
-function Play.prototype.stepTower(self, dt, input) -- 4390
-	local ____temp_140 -- 4391
-	if self.room.story == nil then -- 4391
-		____temp_140 = nil -- 4391
-	else -- 4391
-		____temp_140 = self.room.story.tower -- 4391
-	end -- 4391
-	local t = ____temp_140 -- 4391
-	if t == nil then -- 4391
-		return -- 4393
+		return -- 4250
+	end -- 4250
+	if self.phase == "gatepath-carry" then -- 4250
+		self.phaseTick = self.phaseTick + 1 -- 4253
+		if self.phaseTick == 20 then -- 4253
+			self:flashSet("她已经趴稳 · 走慢一点", 2) -- 4255
+		end -- 4255
+		if gp ~= nil and self.player.x >= gp.exitX and self.player.onGround then -- 4255
+			self:requestRoom(gp.next, "背负进首战") -- 4258
+			self:flashSet("背上她 · 巷口有脚步", 2) -- 4259
+		end -- 4259
+	end -- 4259
+end -- 4237
+function Play.prototype.carryPose(self) -- 4268
+	local p = self.player -- 4269
+	local a = self.partner -- 4270
+	a.alive = true -- 4271
+	a.x = p.x - p.facing * 12 -- 4272
+	a.y = p.y + 26 -- 4273
+	a.depth = p.depth -- 4274
+	a.vx = p.vx -- 4275
+	a.vy = 0 -- 4276
+	a.onGround = true -- 4277
+	a.crouch = false -- 4278
+	a.h = CHILD_CROUCH_H -- 4279
+	a.facing = p.facing -- 4280
+end -- 4268
+function Play.prototype.stepMuseum(self, dt, input) -- 4288
+	self.partner.alive = false -- 4289
+	local mu = (self.room.story == nil or self.room.story.museum == nil) and ({cabinetX = 200, hallX = 900, lampX = 1250, exitX = 1360}) or self.room.story.museum -- 4290
+	local atCase = self.player.x <= self.ox + mu.cabinetX + 60 or math.abs(self.player.x - (self.ox + 638)) <= 104 -- 4293
+	local nearLamp = self.player.x >= self.ox + 1058 and self.player.x <= self.ox + 1360 -- 4295
+	local intentTarget = self.pendingMuseumIntentTarget -- 4296
+	self.pendingMuseumIntentTarget = "" -- 4297
+	local interactHit = input.interact.pressed or intentTarget ~= "" -- 4298
+	if self.phase == "museum-cabinet" then -- 4298
+		if intentTarget == "lamp_direct" and nearLamp then -- 4298
+			self:emit( -- 4301
+				"museumStep", -- 4301
+				{ -- 4301
+					step = "cabinet", -- 4301
+					x = self.ox + 638, -- 4301
+					persisted = self:canPersistProgress() -- 4301
+				} -- 4301
+			) -- 4301
+			self:emit( -- 4302
+				"museumStep", -- 4302
+				{ -- 4302
+					step = "hall", -- 4302
+					x = self.ox + mu.hallX, -- 4302
+					persisted = self:canPersistProgress() -- 4302
+				} -- 4302
+			) -- 4302
+			self.phase = "museum-return" -- 4303
+			self.phaseTick = 0 -- 4304
+			if self:canPersistProgress() then -- 4304
+				self.archive.museumPhase = "return_cabinet" -- 4306
+				self.archiveDirty = true -- 4307
+			end -- 4307
+			self:emit( -- 4309
+				"museumStep", -- 4309
+				{ -- 4309
+					step = "lamp", -- 4309
+					x = self.ox + 1140, -- 4309
+					persisted = self:canPersistProgress() -- 4309
+				} -- 4309
+			) -- 4309
+			self:flashSet("灯 · 转向西窗", 1.8) -- 4310
+			return -- 4311
+		end -- 4311
+		if atCase and interactHit or intentTarget == "cabinet" then -- 4311
+			self.phase = "museum-hall" -- 4314
+			self.phaseTick = 0 -- 4315
+			if self:canPersistProgress() then -- 4315
+				self.archive.museumPhase = "hall_walk" -- 4317
+				self.archiveDirty = true -- 4318
+			end -- 4318
+			self:emit( -- 4320
+				"museumStep", -- 4320
+				{ -- 4320
+					step = "cabinet", -- 4320
+					x = self.ox + mu.cabinetX, -- 4320
+					persisted = self:canPersistProgress() -- 4320
+				} -- 4320
+			) -- 4320
+			self:flashSet("玻璃柜前 · 收枪入袖", 1.8) -- 4321
+		end -- 4321
+		return -- 4323
+	end -- 4323
+	if self.phase == "museum-hall" then -- 4323
+		if intentTarget == "lamp_direct" and nearLamp then -- 4323
+			self:emit( -- 4327
+				"museumStep", -- 4327
+				{ -- 4327
+					step = "hall", -- 4327
+					x = self.ox + mu.hallX, -- 4327
+					persisted = self:canPersistProgress() -- 4327
+				} -- 4327
+			) -- 4327
+			self.phase = "museum-return" -- 4328
+			self.phaseTick = 0 -- 4329
+			if self:canPersistProgress() then -- 4329
+				self.archive.museumPhase = "return_cabinet" -- 4331
+				self.archiveDirty = true -- 4332
+			end -- 4332
+			self:emit( -- 4334
+				"museumStep", -- 4334
+				{ -- 4334
+					step = "lamp", -- 4334
+					x = self.ox + mu.lampX, -- 4334
+					persisted = self:canPersistProgress() -- 4334
+				} -- 4334
+			) -- 4334
+			self:flashSet("灯 · 转向西窗", 1.8) -- 4335
+			return -- 4336
+		end -- 4336
+		if self.player.x >= self.ox + mu.hallX and interactHit then -- 4336
+			self.phase = "museum-lamp" -- 4339
+			self.phaseTick = 0 -- 4340
+			if self:canPersistProgress() then -- 4340
+				self.archive.museumPhase = "lamp_turn" -- 4342
+				self.archiveDirty = true -- 4343
+			end -- 4343
+			self:emit( -- 4345
+				"museumStep", -- 4345
+				{ -- 4345
+					step = "hall", -- 4345
+					x = self.ox + mu.hallX, -- 4345
+					persisted = self:canPersistProgress() -- 4345
+				} -- 4345
+			) -- 4345
+			self:flashSet("孩子的脚步 · 从西窗那头", 1.8) -- 4346
+		end -- 4346
+		return -- 4348
+	end -- 4348
+	if self.phase == "museum-lamp" then -- 4348
+		if nearLamp and interactHit then -- 4348
+			self.phase = "museum-return" -- 4352
+			self.phaseTick = 0 -- 4353
+			if self:canPersistProgress() then -- 4353
+				self.archive.museumPhase = "return_cabinet" -- 4355
+				self.archiveDirty = true -- 4356
+			end -- 4356
+			self:emit( -- 4358
+				"museumStep", -- 4358
+				{ -- 4358
+					step = "lamp", -- 4358
+					x = self.ox + mu.lampX, -- 4358
+					persisted = self:canPersistProgress() -- 4358
+				} -- 4358
+			) -- 4358
+			self:flashSet("灯 · 转向西窗", 1.8) -- 4359
+		end -- 4359
+		return -- 4361
+	end -- 4361
+	if self.phase == "museum-return" then -- 4361
+		if atCase and interactHit or intentTarget == "return_cabinet" then -- 4361
+			self.phase = "museum-knock" -- 4365
+			self.phaseTick = 0 -- 4366
+			self:emit( -- 4367
+				"museumStep", -- 4367
+				{ -- 4367
+					step = "knock", -- 4367
+					count = 1, -- 4367
+					x = self.ox + mu.cabinetX, -- 4367
+					persisted = self:canPersistProgress() -- 4367
+				} -- 4367
+			) -- 4367
+			self:flashSet("回柜边 · 第一下", 0.8) -- 4368
+		end -- 4368
+		return -- 4370
+	end -- 4370
+	if self.phase == "museum-knock" then -- 4370
+		self.phaseTick = self.phaseTick + 1 -- 4373
+		if self.phaseTick == 8 then -- 4373
+			self:emit( -- 4375
+				"museumStep", -- 4375
+				{ -- 4375
+					step = "knock", -- 4375
+					count = 2, -- 4375
+					x = self.ox + mu.cabinetX, -- 4375
+					persisted = self:canPersistProgress() -- 4375
+				} -- 4375
+			) -- 4375
+			self:flashSet("回柜边 · 第二下", 0.8) -- 4376
+		elseif self.phaseTick >= 36 then -- 4376
+			self.phase = "museum-done" -- 4378
+			self.phaseTick = 0 -- 4379
+			if self:canPersistProgress() then -- 4379
+				self.archive.museumSeen = true -- 4381
+				self.archive.museumPhase = "done" -- 4382
+				self.archiveDirty = true -- 4383
+			end -- 4383
+			self:emit( -- 4385
+				"museumDone", -- 4385
+				{ -- 4385
+					steps = 4, -- 4385
+					museumSeen = self.archive.museumSeen, -- 4385
+					persisted = self:canPersistProgress() -- 4385
+				} -- 4385
+			) -- 4385
+			self:flashSet("回柜边 · 灯还亮着", 2) -- 4386
+			self:log("博物馆 · 回柜边") -- 4387
+		end -- 4387
+		return -- 4389
+	end -- 4389
+	if interactHit then -- 4389
+		self.museumReturn = true -- 4392
+		self:requestRoom("prologue", "回柜边") -- 4393
 	end -- 4393
-	if self.storyRoute == "soldier" and self.partner.alive then -- 4393
-		local targetX = math.max(self.ox + 408, self.player.x - 28) -- 4397
-		local gap = targetX - self.partner.x -- 4398
-		if math.abs(gap) > 2 then -- 4398
-			local dir = gap > 0 and 1 or -1 -- 4400
-			local stepDist = math.min( -- 4401
-				math.abs(gap), -- 4401
-				SOLDIER_SPEED * dt -- 4401
-			) -- 4401
-			self.partner.facing = dir -- 4402
-			self.partner.vx = dir * SOLDIER_SPEED -- 4403
-			local ____self_partner_141, ____x_142 = self.partner, "x" -- 4403
-			____self_partner_141[____x_142] = ____self_partner_141[____x_142] + dir * stepDist -- 4404
-		else -- 4404
-			self.partner.vx = 0 -- 4406
-			self.partner.facing = 1 -- 4407
-		end -- 4407
-		local depthGap = self.player.depth - self.partner.depth -- 4409
-		if math.abs(depthGap) > 2 then -- 4409
-			local maxD = SOLDIER_SPEED * CHILD_3D_DEPTH_SPEED_RATIO * dt -- 4411
-			self:slideDepth( -- 4412
-				self.partner, -- 4412
-				math.max( -- 4412
-					-maxD, -- 4412
-					math.min(maxD, depthGap) -- 4412
-				) -- 4412
-			) -- 4412
-		end -- 4412
+end -- 4288
+function Play.prototype.openTowerDoor(self) -- 4397
+	self.towerDoorOpen = true -- 4398
+	do -- 4398
+		local i = 0 -- 4399
+		while i < #self.boxes do -- 4399
+			if self.boxes[i + 1].id == "tower_door" then -- 4399
+				self.boxes[i + 1].hidden = true -- 4401
+			end -- 4401
+			i = i + 1 -- 4399
+		end -- 4399
+	end -- 4399
+	self.run.story.segments.tower_door = true -- 4404
+end -- 4397
+function Play.prototype.writeTowerNames(self) -- 4407
+	self.endingLines = self.storyRoute == "soldier" and ({"小满", "周戍"}) or ({"小满", ""}) -- 4408
+end -- 4407
+function Play.prototype.stepTower(self, dt, input) -- 4411
+	local ____temp_140 -- 4412
+	if self.room.story == nil then -- 4412
+		____temp_140 = nil -- 4412
+	else -- 4412
+		____temp_140 = self.room.story.tower -- 4412
 	end -- 4412
-	if self.phase == "tower-wait" then -- 4412
-		if self:isNearTowerDoor() and input.interact.pressed then -- 4412
-			self.phase = "tower-knock" -- 4417
-			self.phaseTick = 0 -- 4418
-			self.knocks = 1 -- 4419
-			self:emit("knock", {count = 1, x = self.player.x, room = "tower"}) -- 4420
-			self:flashSet("叩两下 · 第一声", 0.6) -- 4421
-		end -- 4421
-		return -- 4423
-	end -- 4423
-	if self.phase == "tower-knock" then -- 4423
-		self.phaseTick = self.phaseTick + 1 -- 4426
-		local replyFlashTick = math.max( -- 4427
-			TOWER_REPLY_TICK + 16, -- 4427
-			math.floor(t.knockTicks * 0.48 + 0.5) -- 4427
-		) -- 4427
-		if self.phaseTick == TOWER_REPLY_TICK then -- 4427
-			self.knocks = 2 -- 4429
-			self:emit("knock", {count = 2, x = self.player.x, room = "tower"}) -- 4430
-			self:flashSet("叩两下 · 第二声", 0.6) -- 4431
-		elseif self.phaseTick == replyFlashTick then -- 4431
-			self:flashSet("门里回叩两下 · 守卒应门", 1.1) -- 4433
-		elseif self.phaseTick >= t.knockTicks then -- 4433
-			self:openTowerDoor() -- 4435
-			self.phase = "tower-enter" -- 4436
-			self.phaseTick = 0 -- 4437
-			self:emit("storyBeat", {beat = "tower_door", x = self.player.x, item = ""}) -- 4438
-			self:flashSet("门开了 · 跨过门槛", 1.4) -- 4439
-		end -- 4439
-		return -- 4441
-	end -- 4441
-	if self.phase == "tower-enter" then -- 4441
-		local threshX = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.towerThresholdX or self.ox + TOWER_THRESHOLD_X -- 4444
-		if self.player.x >= threshX then -- 4444
-			self.phase = "tower-desk" -- 4446
-			self.phaseTick = 0 -- 4447
-			self:emit("storyBeat", {beat = "tower_threshold", x = self.player.x, item = ""}) -- 4448
-			self:flashSet("跨过门槛 · 值夜室", 1.2) -- 4449
-		end -- 4449
-		return -- 4451
-	end -- 4451
-	if self.phase == "tower-desk" then -- 4451
-		if not self:isNearTowerDesk() or not input.interact.held then -- 4451
-			self.deskHold = 0 -- 4455
-			return -- 4456
-		end -- 4456
-		self.deskHold = self.deskHold + 1 -- 4458
-		if self.deskHold == 12 then -- 4458
-			self:flashSet("红布袋 · 放在桌上", 1) -- 4460
-		elseif self.deskHold == 24 then -- 4460
-			self:flashSet("铜腰牌 · 压住纸条", 1) -- 4462
-		elseif self.deskHold >= TOWER_HANDOVER_TICKS then -- 4462
-			self.towerHanded = true -- 4464
-			self.deskHold = 0 -- 4465
-			self.run.story.segments.tower_handover = true -- 4466
-			self.phase = "tower-given" -- 4467
+	local t = ____temp_140 -- 4412
+	if t == nil then -- 4412
+		return -- 4414
+	end -- 4414
+	if self.storyRoute == "soldier" and self.partner.alive then -- 4414
+		local targetX = math.max(self.ox + 408, self.player.x - 28) -- 4418
+		local gap = targetX - self.partner.x -- 4419
+		if math.abs(gap) > 2 then -- 4419
+			local dir = gap > 0 and 1 or -1 -- 4421
+			local stepDist = math.min( -- 4422
+				math.abs(gap), -- 4422
+				SOLDIER_SPEED * dt -- 4422
+			) -- 4422
+			self.partner.facing = dir -- 4423
+			self.partner.vx = dir * SOLDIER_SPEED -- 4424
+			local ____self_partner_141, ____x_142 = self.partner, "x" -- 4424
+			____self_partner_141[____x_142] = ____self_partner_141[____x_142] + dir * stepDist -- 4425
+		else -- 4425
+			self.partner.vx = 0 -- 4427
+			self.partner.facing = 1 -- 4428
+		end -- 4428
+		local depthGap = self.player.depth - self.partner.depth -- 4430
+		if math.abs(depthGap) > 2 then -- 4430
+			local maxD = SOLDIER_SPEED * CHILD_3D_DEPTH_SPEED_RATIO * dt -- 4432
+			self:slideDepth( -- 4433
+				self.partner, -- 4433
+				math.max( -- 4433
+					-maxD, -- 4433
+					math.min(maxD, depthGap) -- 4433
+				) -- 4433
+			) -- 4433
+		end -- 4433
+	end -- 4433
+	if self.phase == "tower-wait" then -- 4433
+		if self:isNearTowerDoor() and input.interact.pressed then -- 4433
+			self.phase = "tower-knock" -- 4438
+			self.phaseTick = 0 -- 4439
+			self.knocks = 1 -- 4440
+			self:emit("knock", {count = 1, x = self.player.x, room = "tower"}) -- 4441
+			self:flashSet("叩两下 · 第一声", 0.6) -- 4442
+		end -- 4442
+		return -- 4444
+	end -- 4444
+	if self.phase == "tower-knock" then -- 4444
+		self.phaseTick = self.phaseTick + 1 -- 4447
+		local replyFlashTick = math.max( -- 4448
+			TOWER_REPLY_TICK + 16, -- 4448
+			math.floor(t.knockTicks * 0.48 + 0.5) -- 4448
+		) -- 4448
+		if self.phaseTick == TOWER_REPLY_TICK then -- 4448
+			self.knocks = 2 -- 4450
+			self:emit("knock", {count = 2, x = self.player.x, room = "tower"}) -- 4451
+			self:flashSet("叩两下 · 第二声", 0.6) -- 4452
+		elseif self.phaseTick == replyFlashTick then -- 4452
+			self:flashSet("门里回叩两下 · 守卒应门", 1.1) -- 4454
+		elseif self.phaseTick >= t.knockTicks then -- 4454
+			self:openTowerDoor() -- 4456
+			self.phase = "tower-enter" -- 4457
+			self.phaseTick = 0 -- 4458
+			self:emit("storyBeat", {beat = "tower_door", x = self.player.x, item = ""}) -- 4459
+			self:flashSet("门开了 · 跨过门槛", 1.4) -- 4460
+		end -- 4460
+		return -- 4462
+	end -- 4462
+	if self.phase == "tower-enter" then -- 4462
+		local threshX = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.towerThresholdX or self.ox + TOWER_THRESHOLD_X -- 4465
+		if self.player.x >= threshX then -- 4465
+			self.phase = "tower-desk" -- 4467
 			self.phaseTick = 0 -- 4468
-			self:emit("storyBeat", {beat = "tower_handover", x = self.player.x, item = "红布袋、铜腰牌、纸条"}) -- 4469
-			self:flashSet("三样都放在桌上 · 看登记簿", 1.6) -- 4474
-		end -- 4474
-		return -- 4476
-	end -- 4476
-	if self.phase == "tower-given" then -- 4476
-		local soldier = self.storyRoute == "soldier" -- 4481
-		self.phaseTick = self.phaseTick + 1 -- 4482
-		if self.phaseTick == TOWER_NAME_TICK then -- 4482
-			self:writeTowerNames() -- 4484
-			self:flashSet("登记簿 · 第一行 小满", 1.6) -- 4485
-		elseif self.phaseTick == 120 then -- 4485
-			self:flashSet(soldier and "第二行 · 周戍 · 兄妹同行" or "第二行留白 · 西窗一盏灯", 2.4) -- 4487
-		elseif self.phaseTick >= TOWER_REGISTER_TICKS then -- 4487
-			self.phase = "tower-end" -- 4489
-			self.phaseTick = 0 -- 4490
-			self.towerEndMustRelease = input.interact.held or input.retry.held -- 4491
-			if not self.run.finished then -- 4491
-				self.run.finished = true -- 4493
-				local ending = soldier and "reunion" or "lamp" -- 4494
-				self.run.story.ending = ending -- 4495
-				local ____soldier_143 -- 4498
-				if soldier then -- 4498
-					____soldier_143 = self.run.story.segments.escort5 == true -- 4499
-				else -- 4499
-					____soldier_143 = self.countTick >= ____exports.GATE_COUNT_END or self.run.story.countTick >= ____exports.GATE_COUNT_END -- 4500
-				end -- 4500
-				local played = ____soldier_143 -- 4498
-				local official = self.run.source == "official" and self.run.story.settled and self.storyRoute ~= "" and played -- 4501
-				if official then -- 4501
-					if soldier then -- 4501
-						self.run.archive.soldierCleared = true -- 4505
-					else -- 4505
-						self.run.archive.childCleared = true -- 4507
-					end -- 4507
-					self.archiveDirty = true -- 4509
-				end -- 4509
-				self:log(("结局 " .. ending) .. (official and " · 正式" or " · 预览")) -- 4511
-				self:emit("endingReached", { -- 4512
-					route = soldier and "soldier" or "child", -- 4513
-					ending = ending, -- 4514
-					official = official, -- 4515
-					source = self.run.source, -- 4516
-					lines = {self.endingLines[1], self.endingLines[2]}, -- 4517
-					childCleared = self.run.archive.childCleared, -- 4518
-					soldierCleared = self.run.archive.soldierCleared, -- 4519
-					artifactOwned = self.run.archive.artifactOwned, -- 4520
-					equipped = self.equippedWeapon -- 4521
-				}) -- 4521
-				self:flashSet(soldier and "北塔团圆 · 片尾" or "小满留灯 · 片尾", 3) -- 4523
-			end -- 4523
-		end -- 4523
-		return -- 4526
-	end -- 4526
-	self.phaseTick = self.phaseTick + 1 -- 4528
-	local held = input.interact.held or input.retry.held -- 4529
-	if self.towerEndMustRelease then -- 4529
-		if not held then -- 4529
-			self.towerEndMustRelease = false -- 4532
-		end -- 4532
-		return -- 4534
-	end -- 4534
-	local waitTicks = math.max(0, ____exports.TOWER_CONFIRM_TICKS - TOWER_REGISTER_TICKS) -- 4536
-	if self.phaseTick < waitTicks then -- 4536
-		if input.interact.pressed or input.retry.pressed then -- 4536
-			self.towerEndMustRelease = held -- 4539
-		end -- 4539
-		return -- 4541
-	end -- 4541
-	if input.interact.pressed or input.retry.pressed then -- 4541
-		self.restartStory = true -- 4545
-		self:requestRoom("prologue", "片尾再玩") -- 4546
-		self:flashSet("回到序章", 1.4) -- 4547
+			self:emit("storyBeat", {beat = "tower_threshold", x = self.player.x, item = ""}) -- 4469
+			self:flashSet("跨过门槛 · 值夜室", 1.2) -- 4470
+		end -- 4470
+		return -- 4472
+	end -- 4472
+	if self.phase == "tower-desk" then -- 4472
+		if not self:isNearTowerDesk() or not input.interact.held then -- 4472
+			self.deskHold = 0 -- 4476
+			return -- 4477
+		end -- 4477
+		self.deskHold = self.deskHold + 1 -- 4479
+		if self.deskHold == 12 then -- 4479
+			self:flashSet("红布袋 · 放在桌上", 1) -- 4481
+		elseif self.deskHold == 24 then -- 4481
+			self:flashSet("铜腰牌 · 压住纸条", 1) -- 4483
+		elseif self.deskHold >= TOWER_HANDOVER_TICKS then -- 4483
+			self.towerHanded = true -- 4485
+			self.deskHold = 0 -- 4486
+			self.run.story.segments.tower_handover = true -- 4487
+			self.phase = "tower-given" -- 4488
+			self.phaseTick = 0 -- 4489
+			self:emit("storyBeat", {beat = "tower_handover", x = self.player.x, item = "红布袋、铜腰牌、纸条"}) -- 4490
+			self:flashSet("三样都放在桌上 · 看登记簿", 1.6) -- 4495
+		end -- 4495
+		return -- 4497
+	end -- 4497
+	if self.phase == "tower-given" then -- 4497
+		local soldier = self.storyRoute == "soldier" -- 4502
+		self.phaseTick = self.phaseTick + 1 -- 4503
+		if self.phaseTick == TOWER_NAME_TICK then -- 4503
+			self:writeTowerNames() -- 4505
+			self:flashSet("登记簿 · 第一行 小满", 1.6) -- 4506
+		elseif self.phaseTick == 120 then -- 4506
+			self:flashSet(soldier and "第二行 · 周戍 · 兄妹同行" or "第二行留白 · 西窗一盏灯", 2.4) -- 4508
+		elseif self.phaseTick >= TOWER_REGISTER_TICKS then -- 4508
+			self.phase = "tower-end" -- 4510
+			self.phaseTick = 0 -- 4511
+			self.towerEndMustRelease = input.interact.held or input.retry.held -- 4512
+			if not self.run.finished then -- 4512
+				self.run.finished = true -- 4514
+				local ending = soldier and "reunion" or "lamp" -- 4515
+				self.run.story.ending = ending -- 4516
+				local ____soldier_143 -- 4519
+				if soldier then -- 4519
+					____soldier_143 = self.run.story.segments.escort5 == true -- 4520
+				else -- 4520
+					____soldier_143 = self.countTick >= ____exports.GATE_COUNT_END or self.run.story.countTick >= ____exports.GATE_COUNT_END -- 4521
+				end -- 4521
+				local played = ____soldier_143 -- 4519
+				local official = self.run.source == "official" and self.run.story.settled and self.storyRoute ~= "" and played -- 4522
+				if official then -- 4522
+					if soldier then -- 4522
+						self.run.archive.soldierCleared = true -- 4526
+					else -- 4526
+						self.run.archive.childCleared = true -- 4528
+					end -- 4528
+					self.archiveDirty = true -- 4530
+				end -- 4530
+				self:log(("结局 " .. ending) .. (official and " · 正式" or " · 预览")) -- 4532
+				self:emit("endingReached", { -- 4533
+					route = soldier and "soldier" or "child", -- 4534
+					ending = ending, -- 4535
+					official = official, -- 4536
+					source = self.run.source, -- 4537
+					lines = {self.endingLines[1], self.endingLines[2]}, -- 4538
+					childCleared = self.run.archive.childCleared, -- 4539
+					soldierCleared = self.run.archive.soldierCleared, -- 4540
+					artifactOwned = self.run.archive.artifactOwned, -- 4541
+					equipped = self.equippedWeapon -- 4542
+				}) -- 4542
+				self:flashSet(soldier and "北塔团圆 · 片尾" or "小满留灯 · 片尾", 3) -- 4544
+			end -- 4544
+		end -- 4544
+		return -- 4547
 	end -- 4547
-end -- 4390
-function Play.prototype.stepChase(self, dt, input) -- 4552
-	if self.caughtT > 0 then -- 4552
-		self.caughtT = self.caughtT - dt -- 4554
-		if self.caughtT <= 0 then -- 4554
-			self:recoverFromCaught() -- 4556
-		end -- 4556
-		return -- 4558
-	end -- 4558
-	if self.room.key == "xiaoman_journey" then -- 4558
-		self:stepScavChase(dt) -- 4561
-		self:stepForestRoute() -- 4562
-		self:stepDog(dt) -- 4563
-		return -- 4564
-	end -- 4564
-	if self.room.key == "village" or self.room.key == "tutorial" and self.childMode then -- 4564
-		self:stepScavChase(dt) -- 4567
-	elseif self.room.key == "forest" then -- 4567
-		self:stepForestRoute() -- 4569
-		self:stepDog(dt) -- 4570
-		if self.player.x >= self.ox + 1450 then -- 4570
-			self:requestRoom("tower", "到林缘北塔") -- 4573
-			self:flashSet("林缘 · 北塔", 1.4) -- 4574
-		end -- 4574
-	end -- 4574
-end -- 4552
-function Play.prototype.villageTableArch(self) -- 4580
-	if self.room.key == "village" then -- 4580
-		return self.room.arch.h > 0 and self.room.arch or nil -- 4582
-	end -- 4582
-	if self.room.key == "xiaoman_journey" then -- 4582
-		local extra = self.room.arches -- 4585
-		if extra ~= nil and #extra > 0 and extra[1].h > 0 then -- 4585
-			return extra[1] -- 4587
-		end -- 4587
-	end -- 4587
-	return nil -- 4590
-end -- 4580
-function Play.prototype.isUnderVillageTable(self, p) -- 4594
-	if p == nil then -- 4594
-		p = self.player -- 4594
-	end -- 4594
-	local arch = self:villageTableArch() -- 4595
-	if arch == nil then -- 4595
-		return false -- 4597
-	end -- 4597
-	local archDepth = arch.depth or depthBoundsForRoomAt(self.room, p.x) -- 4599
-	return p.x > arch.x0 and p.x < arch.x1 and overlapsDepth(p.depth, archDepth, ACTOR_DEPTH_HALF) and p.y + p.h <= arch.y + arch.h -- 4600
-end -- 4594
-function Play.prototype.moveNpcOnPlane(self, x, depth, targetX, targetDepth, speed, dt, halfW, halfD, height, nav) -- 4606
-	local world = self:npcNavWorld(false, x) -- 4618
-	local res = stepNpcNav25D(world, { -- 4619
-		x = x, -- 4620
-		y = 0, -- 4621
-		depth = depth, -- 4622
-		w = halfW * 2, -- 4623
-		h = height, -- 4624
-		halfD = halfD, -- 4625
-		targetX = targetX, -- 4626
-		targetDepth = targetDepth, -- 4627
-		moveSpeed = speed, -- 4628
-		depthSpeed = speed, -- 4629
-		dt = dt, -- 4630
-		arriveX = 3.5, -- 4631
-		arriveDepth = 3.5, -- 4632
-		roadInset = halfD, -- 4633
-		jumpableMaxH = 0, -- 4634
-		probeDist = 24, -- 4635
-		stuckThreshold = 24, -- 4636
-		normalizeDiagonal = true -- 4637
-	}, nav) -- 4637
-	return { -- 4639
-		x = res.x, -- 4640
-		depth = res.depth, -- 4641
-		vx = res.vx, -- 4642
-		depthSpeed = res.depthSpeed, -- 4643
-		movedDirX = res.movedDirX, -- 4644
-		arrived = res.arrived, -- 4645
-		blockedHold = res.blockedHold -- 4646
-	} -- 4646
-end -- 4606
-function Play.prototype.stepScavChase(self, dt) -- 4651
-	local s = self.room.scavenger -- 4652
-	if s == nil then -- 4652
-		return -- 4654
-	end -- 4654
-	local p = self.player -- 4656
-	local isWorld = self.room.key == "xiaoman_journey" -- 4657
-	local villageOx = isWorld and XIAOMAN_WORLD.villageOffset or self.ox -- 4658
-	local tMin = s.territoryMinX -- 4659
-	local tMax = s.territoryMaxX -- 4660
-	local outsideTerritory = tMin ~= nil and p.x < tMin - 10 or tMax ~= nil and p.x > tMax + 10 -- 4661
-	if outsideTerritory then -- 4661
-		self.scavSee = 0 -- 4666
-		if self.scavChase then -- 4666
-			self.scavChase = false -- 4668
-			self.scavState = "disengage" -- 4669
-			self.scavT = 33 -- 4670
-			self.scavVx = 0 -- 4671
-			self.scavDepthSpeed = 0 -- 4672
-			self.scavReturnFlankSide = 0 -- 4673
-			self.scavDir = p.x >= self.scavX and 1 or -1 -- 4674
-			resetNavState(self.scavNav) -- 4675
-			if math.abs(p.x - self.scavX) < 520 then -- 4675
-				self:flashSet("拾荒者止步院界 · 转身回岗", 1.1) -- 4677
-			end -- 4677
-		end -- 4677
-		return -- 4680
-	end -- 4680
-	if not isWorld and self.passed and p.x > villageOx + 440 then -- 4680
-		if self.scavChase then -- 4680
-			self.scavChase = false -- 4686
-			self.scavState = "back" -- 4687
-			self.scavT = 0 -- 4688
-		end -- 4688
-		return -- 4690
-	end -- 4690
-	local dx = p.x - self.scavX -- 4693
-	local dz = p.depth - self.scavDepth -- 4694
-	local dist2D = math.sqrt(dx * dx + dz * dz) -- 4695
-	local arch = self:villageTableArch() -- 4696
-	local ____temp_144 -- 4697
-	if arch ~= nil then -- 4697
-		____temp_144 = arch.depth or depthBoundsForRoomAt(self.room, p.x) -- 4697
-	else -- 4697
-		____temp_144 = depthBoundsForRoomAt(self.room, p.x) -- 4697
-	end -- 4697
-	local archDepth = ____temp_144 -- 4697
-	local underTable = self:isUnderVillageTable(p) -- 4698
-	local behindTableOrShelf = p.crouch and p.y <= 4 and (p.x >= villageOx and p.x <= villageOx + 150 or arch ~= nil and p.x <= arch.x0 + 8 and overlapsDepth(p.depth, archDepth, 10)) -- 4700
-	local distracted = self.scavState == "turn" or self.scavState == "walk" or self.scavState == "stall" -- 4705
-	local lookDir = distracted and (self.scavTargetX >= self.scavX and 1 or -1) or self.scavDir -- 4706
-	local ____distracted_146 = distracted -- 4707
-	if ____distracted_146 then -- 4707
-		local ____temp_145 -- 4707
-		if lookDir > 0 then -- 4707
-			____temp_145 = p.x < self.scavX - 8 -- 4707
-		else -- 4707
-			____temp_145 = p.x > self.scavX + 8 -- 4707
-		end -- 4707
-		____distracted_146 = ____temp_145 -- 4707
-	end -- 4707
-	local behindBack = ____distracted_146 and dist2D > 28 -- 4707
-	local hidden = underTable or behindTableOrShelf or behindBack -- 4708
-	local sightRange = p.crouch and 175 or 260 -- 4709
-	local visible = not hidden and dist2D < sightRange and math.abs(p.y - s.y) < 65 -- 4710
-	if not self.scavChase then -- 4710
-		if visible then -- 4710
-			self.scavSee = self.scavSee + 1 -- 4713
-			if self.scavSee >= 24 then -- 4713
-				self.scavChase = true -- 4715
-				self.scavState = "chase" -- 4716
-				self.scavT = 0 -- 4717
-				self.scavReturnFlankSide = 0 -- 4718
-				self.scavTargetX = p.x -- 4719
-				self.scavTargetDepth = p.depth -- 4720
-				self:flashSet("他看见你了", 1.2) -- 4721
-			end -- 4721
-		else -- 4721
-			self.scavSee = 0 -- 4724
-		end -- 4724
-		return -- 4726
-	end -- 4726
-	if underTable or behindTableOrShelf then -- 4726
-		self.scavSee = 0 -- 4730
-		self.scavVx = 0 -- 4731
-		self.scavDepthSpeed = 0 -- 4732
-		resetNavState(self.scavNav) -- 4733
-		self.scavT = self.scavT > 0 and self.scavT or 60 -- 4734
-		self.scavT = self.scavT - 1 -- 4735
-		if self.scavT <= 0 then -- 4735
-			self.scavChase = false -- 4737
-			self.scavState = "back" -- 4738
-			self.scavReturnFlankSide = 0 -- 4739
-			self:flashSet("他失去了目标", 1) -- 4740
-		end -- 4740
-		return -- 4742
-	end -- 4742
-	local goalX = p.x -- 4745
-	if tMin ~= nil and goalX < tMin then -- 4745
-		goalX = tMin -- 4746
-	end -- 4746
-	if tMax ~= nil and goalX > tMax then -- 4746
-		goalX = tMax -- 4747
+	self.phaseTick = self.phaseTick + 1 -- 4549
+	local held = input.interact.held or input.retry.held -- 4550
+	if self.towerEndMustRelease then -- 4550
+		if not held then -- 4550
+			self.towerEndMustRelease = false -- 4553
+		end -- 4553
+		return -- 4555
+	end -- 4555
+	local waitTicks = math.max(0, ____exports.TOWER_CONFIRM_TICKS - TOWER_REGISTER_TICKS) -- 4557
+	if self.phaseTick < waitTicks then -- 4557
+		if input.interact.pressed or input.retry.pressed then -- 4557
+			self.towerEndMustRelease = held -- 4560
+		end -- 4560
+		return -- 4562
+	end -- 4562
+	if input.interact.pressed or input.retry.pressed then -- 4562
+		self.restartStory = true -- 4566
+		self:requestRoom("prologue", "片尾再玩") -- 4567
+		self:flashSet("回到序章", 1.4) -- 4568
+	end -- 4568
+end -- 4411
+function Play.prototype.stepChase(self, dt, input) -- 4573
+	if self.caughtT > 0 then -- 4573
+		self.caughtT = self.caughtT - dt -- 4575
+		if self.caughtT <= 0 then -- 4575
+			self:recoverFromCaught() -- 4577
+		end -- 4577
+		return -- 4579
+	end -- 4579
+	if self.room.key == "xiaoman_journey" then -- 4579
+		self:stepScavChase(dt) -- 4582
+		self:stepForestRoute() -- 4583
+		self:stepDog(dt) -- 4584
+		return -- 4585
+	end -- 4585
+	if self.room.key == "village" or self.room.key == "tutorial" and self.childMode then -- 4585
+		self:stepScavChase(dt) -- 4588
+	elseif self.room.key == "forest" then -- 4588
+		self:stepForestRoute() -- 4590
+		self:stepDog(dt) -- 4591
+		if self.player.x >= self.ox + 1450 then -- 4591
+			self:requestRoom("tower", "到林缘北塔") -- 4594
+			self:flashSet("林缘 · 北塔", 1.4) -- 4595
+		end -- 4595
+	end -- 4595
+end -- 4573
+function Play.prototype.villageTableArch(self) -- 4601
+	if self.room.key == "village" then -- 4601
+		return self.room.arch.h > 0 and self.room.arch or nil -- 4603
+	end -- 4603
+	if self.room.key == "xiaoman_journey" then -- 4603
+		local extra = self.room.arches -- 4606
+		if extra ~= nil and #extra > 0 and extra[1].h > 0 then -- 4606
+			return extra[1] -- 4608
+		end -- 4608
+	end -- 4608
+	return nil -- 4611
+end -- 4601
+function Play.prototype.isUnderVillageTable(self, p) -- 4615
+	if p == nil then -- 4615
+		p = self.player -- 4615
+	end -- 4615
+	local arch = self:villageTableArch() -- 4616
+	if arch == nil then -- 4616
+		return false -- 4618
+	end -- 4618
+	local archDepth = arch.depth or depthBoundsForRoomAt(self.room, p.x) -- 4620
+	return p.x > arch.x0 and p.x < arch.x1 and overlapsDepth(p.depth, archDepth, ACTOR_DEPTH_HALF) and p.y + p.h <= arch.y + arch.h -- 4621
+end -- 4615
+function Play.prototype.moveNpcOnPlane(self, x, depth, targetX, targetDepth, speed, dt, halfW, halfD, height, nav) -- 4627
+	local world = self:npcNavWorld(false, x) -- 4639
+	local res = stepNpcNav25D(world, { -- 4640
+		x = x, -- 4641
+		y = 0, -- 4642
+		depth = depth, -- 4643
+		w = halfW * 2, -- 4644
+		h = height, -- 4645
+		halfD = halfD, -- 4646
+		targetX = targetX, -- 4647
+		targetDepth = targetDepth, -- 4648
+		moveSpeed = speed, -- 4649
+		depthSpeed = speed, -- 4650
+		dt = dt, -- 4651
+		arriveX = 3.5, -- 4652
+		arriveDepth = 3.5, -- 4653
+		roadInset = halfD, -- 4654
+		jumpableMaxH = 0, -- 4655
+		probeDist = 24, -- 4656
+		stuckThreshold = 24, -- 4657
+		normalizeDiagonal = true -- 4658
+	}, nav) -- 4658
+	return { -- 4660
+		x = res.x, -- 4661
+		depth = res.depth, -- 4662
+		vx = res.vx, -- 4663
+		depthSpeed = res.depthSpeed, -- 4664
+		movedDirX = res.movedDirX, -- 4665
+		arrived = res.arrived, -- 4666
+		blockedHold = res.blockedHold -- 4667
+	} -- 4667
+end -- 4627
+function Play.prototype.stepScavChase(self, dt) -- 4672
+	local s = self.room.scavenger -- 4673
+	if s == nil then -- 4673
+		return -- 4675
+	end -- 4675
+	local p = self.player -- 4677
+	local isWorld = self.room.key == "xiaoman_journey" -- 4678
+	local villageOx = isWorld and XIAOMAN_WORLD.villageOffset or self.ox -- 4679
+	local tMin = s.territoryMinX -- 4680
+	local tMax = s.territoryMaxX -- 4681
+	local outsideTerritory = tMin ~= nil and p.x < tMin - 10 or tMax ~= nil and p.x > tMax + 10 -- 4682
+	if outsideTerritory then -- 4682
+		self.scavSee = 0 -- 4687
+		if self.scavChase then -- 4687
+			self.scavChase = false -- 4689
+			self.scavState = "disengage" -- 4690
+			self.scavT = 33 -- 4691
+			self.scavVx = 0 -- 4692
+			self.scavDepthSpeed = 0 -- 4693
+			self.scavReturnFlankSide = 0 -- 4694
+			self.scavDir = p.x >= self.scavX and 1 or -1 -- 4695
+			resetNavState(self.scavNav) -- 4696
+			if math.abs(p.x - self.scavX) < 520 then -- 4696
+				self:flashSet("拾荒者止步院界 · 转身回岗", 1.1) -- 4698
+			end -- 4698
+		end -- 4698
+		return -- 4701
+	end -- 4701
+	if not isWorld and self.passed and p.x > villageOx + 440 then -- 4701
+		if self.scavChase then -- 4701
+			self.scavChase = false -- 4707
+			self.scavState = "back" -- 4708
+			self.scavT = 0 -- 4709
+		end -- 4709
+		return -- 4711
+	end -- 4711
+	local dx = p.x - self.scavX -- 4714
+	local dz = p.depth - self.scavDepth -- 4715
+	local dist2D = math.sqrt(dx * dx + dz * dz) -- 4716
+	local arch = self:villageTableArch() -- 4717
+	local ____temp_144 -- 4718
+	if arch ~= nil then -- 4718
+		____temp_144 = arch.depth or depthBoundsForRoomAt(self.room, p.x) -- 4718
+	else -- 4718
+		____temp_144 = depthBoundsForRoomAt(self.room, p.x) -- 4718
+	end -- 4718
+	local archDepth = ____temp_144 -- 4718
+	local underTable = self:isUnderVillageTable(p) -- 4719
+	local behindTableOrShelf = p.crouch and p.y <= 4 and (p.x >= villageOx and p.x <= villageOx + 150 or arch ~= nil and p.x <= arch.x0 + 8 and overlapsDepth(p.depth, archDepth, 10)) -- 4721
+	local distracted = self.scavState == "turn" or self.scavState == "walk" or self.scavState == "stall" -- 4726
+	local lookDir = distracted and (self.scavTargetX >= self.scavX and 1 or -1) or self.scavDir -- 4727
+	local ____distracted_146 = distracted -- 4728
+	if ____distracted_146 then -- 4728
+		local ____temp_145 -- 4728
+		if lookDir > 0 then -- 4728
+			____temp_145 = p.x < self.scavX - 8 -- 4728
+		else -- 4728
+			____temp_145 = p.x > self.scavX + 8 -- 4728
+		end -- 4728
+		____distracted_146 = ____temp_145 -- 4728
+	end -- 4728
+	local behindBack = ____distracted_146 and dist2D > 28 -- 4728
+	local hidden = underTable or behindTableOrShelf or behindBack -- 4729
+	local sightRange = p.crouch and 175 or 260 -- 4730
+	local visible = not hidden and dist2D < sightRange and math.abs(p.y - s.y) < 65 -- 4731
+	if not self.scavChase then -- 4731
+		if visible then -- 4731
+			self.scavSee = self.scavSee + 1 -- 4734
+			if self.scavSee >= 24 then -- 4734
+				self.scavChase = true -- 4736
+				self.scavState = "chase" -- 4737
+				self.scavT = 0 -- 4738
+				self.scavReturnFlankSide = 0 -- 4739
+				self.scavTargetX = p.x -- 4740
+				self.scavTargetDepth = p.depth -- 4741
+				self:flashSet("他看见你了", 1.2) -- 4742
+			end -- 4742
+		else -- 4742
+			self.scavSee = 0 -- 4745
+		end -- 4745
+		return -- 4747
 	end -- 4747
-	self.scavTargetX = goalX -- 4748
-	self.scavTargetDepth = p.depth -- 4749
-	local moved = self:moveNpcOnPlane( -- 4750
-		self.scavX, -- 4750
-		self.scavDepth, -- 4750
-		goalX, -- 4750
-		p.depth, -- 4750
-		96, -- 4750
-		dt, -- 4750
-		14, -- 4750
-		9, -- 4750
-		s.h, -- 4750
-		self.scavNav -- 4750
-	) -- 4750
-	local nx = moved.x -- 4751
-	if tMin ~= nil and nx < tMin then -- 4751
-		nx = tMin -- 4752
-	end -- 4752
-	if tMax ~= nil and nx > tMax then -- 4752
-		nx = tMax -- 4753
-	end -- 4753
-	self.scavX = nx -- 4754
-	self.scavDepth = moved.depth -- 4755
-	self.scavVx = moved.vx -- 4756
-	self.scavDepthSpeed = moved.depthSpeed -- 4757
-	if moved.movedDirX ~= 0 then -- 4757
-		self.scavDir = moved.movedDirX -- 4759
-	end -- 4759
-	if math.abs(p.x - self.scavX) < 18 and inReachDepth(p.depth, self.scavDepth) and math.abs(p.y - s.y) < 40 then -- 4759
-		self.scavVx = 0 -- 4762
-		self.scavDepthSpeed = 0 -- 4763
-		resetNavState(self.scavNav) -- 4764
-		self:caught() -- 4765
-		return -- 4766
-	end -- 4766
-	local hitBoundary = tMin ~= nil and p.x < tMin and self.scavX <= tMin + 6 or tMax ~= nil and p.x > tMax and self.scavX >= tMax - 6 -- 4768
-	if moved.blockedHold or hitBoundary then -- 4768
-		self.scavT = self.scavT > 0 and self.scavT or 45 -- 4771
-		self.scavT = self.scavT - 1 -- 4772
-		if self.scavT <= 0 then -- 4772
-			self.scavChase = false -- 4774
-			self.scavState = isWorld and "disengage" or "back" -- 4775
-			self.scavT = isWorld and 30 or 0 -- 4776
-			self.scavReturnFlankSide = 0 -- 4777
-			self.scavVx = 0 -- 4778
-			self.scavDepthSpeed = 0 -- 4779
-			resetNavState(self.scavNav) -- 4780
-		end -- 4780
-	else -- 4780
-		self.scavT = 0 -- 4783
-	end -- 4783
-end -- 4651
-function Play.prototype.insideBurrow(self) -- 4787
-	local p = self.player -- 4788
-	local roof = FOREST_BURROW -- 4789
-	local forestOx = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.forestOffset or self.ox -- 4790
-	local x = p.x - forestOx -- 4791
-	return p.crouch and p.onGround and p.y + p.h <= roof.y and x >= roof.x and x <= roof.x + roof.w and p.depth >= roof.depth.min and p.depth <= roof.depth.max -- 4792
-end -- 4787
-function Play.prototype.isInBrushCover(self) -- 4798
-	if self.room.key ~= "forest" and self.room.key ~= "xiaoman_journey" then -- 4798
-		return false -- 4800
-	end -- 4800
-	local p = self.player -- 4802
-	if not p.crouch or p.y > 12 then -- 4802
-		return false -- 4804
+	if underTable or behindTableOrShelf then -- 4747
+		self.scavSee = 0 -- 4751
+		self.scavVx = 0 -- 4752
+		self.scavDepthSpeed = 0 -- 4753
+		resetNavState(self.scavNav) -- 4754
+		self.scavT = self.scavT > 0 and self.scavT or 60 -- 4755
+		self.scavT = self.scavT - 1 -- 4756
+		if self.scavT <= 0 then -- 4756
+			self.scavChase = false -- 4758
+			self.scavState = "back" -- 4759
+			self.scavReturnFlankSide = 0 -- 4760
+			self:flashSet("他失去了目标", 1) -- 4761
+		end -- 4761
+		return -- 4763
+	end -- 4763
+	local goalX = p.x -- 4766
+	if tMin ~= nil and goalX < tMin then -- 4766
+		goalX = tMin -- 4767
+	end -- 4767
+	if tMax ~= nil and goalX > tMax then -- 4767
+		goalX = tMax -- 4768
+	end -- 4768
+	self.scavTargetX = goalX -- 4769
+	self.scavTargetDepth = p.depth -- 4770
+	local moved = self:moveNpcOnPlane( -- 4771
+		self.scavX, -- 4771
+		self.scavDepth, -- 4771
+		goalX, -- 4771
+		p.depth, -- 4771
+		96, -- 4771
+		dt, -- 4771
+		14, -- 4771
+		9, -- 4771
+		s.h, -- 4771
+		self.scavNav -- 4771
+	) -- 4771
+	local nx = moved.x -- 4772
+	if tMin ~= nil and nx < tMin then -- 4772
+		nx = tMin -- 4773
+	end -- 4773
+	if tMax ~= nil and nx > tMax then -- 4773
+		nx = tMax -- 4774
+	end -- 4774
+	self.scavX = nx -- 4775
+	self.scavDepth = moved.depth -- 4776
+	self.scavVx = moved.vx -- 4777
+	self.scavDepthSpeed = moved.depthSpeed -- 4778
+	if moved.movedDirX ~= 0 then -- 4778
+		self.scavDir = moved.movedDirX -- 4780
+	end -- 4780
+	if math.abs(p.x - self.scavX) < 18 and inReachDepth(p.depth, self.scavDepth) and math.abs(p.y - s.y) < 40 then -- 4780
+		self.scavVx = 0 -- 4783
+		self.scavDepthSpeed = 0 -- 4784
+		resetNavState(self.scavNav) -- 4785
+		self:caught() -- 4786
+		return -- 4787
+	end -- 4787
+	local hitBoundary = tMin ~= nil and p.x < tMin and self.scavX <= tMin + 6 or tMax ~= nil and p.x > tMax and self.scavX >= tMax - 6 -- 4789
+	if moved.blockedHold or hitBoundary then -- 4789
+		self.scavT = self.scavT > 0 and self.scavT or 45 -- 4792
+		self.scavT = self.scavT - 1 -- 4793
+		if self.scavT <= 0 then -- 4793
+			self.scavChase = false -- 4795
+			self.scavState = isWorld and "disengage" or "back" -- 4796
+			self.scavT = isWorld and 30 or 0 -- 4797
+			self.scavReturnFlankSide = 0 -- 4798
+			self.scavVx = 0 -- 4799
+			self.scavDepthSpeed = 0 -- 4800
+			resetNavState(self.scavNav) -- 4801
+		end -- 4801
+	else -- 4801
+		self.scavT = 0 -- 4804
 	end -- 4804
-	local zones = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD_BUSH_ZONES or FOREST_BUSH_ZONES -- 4806
-	local lx = self.room.key == "xiaoman_journey" and p.x or p.x - self.ox -- 4807
-	local i = 0 -- 4808
-	do -- 4808
-		i = 0 -- 4809
-		while i < #zones do -- 4809
-			local z = zones[i + 1] -- 4810
-			if lx >= z.x0 and lx <= z.x1 and p.depth >= z.depth.min and p.depth <= z.depth.max then -- 4810
-				return true -- 4812
-			end -- 4812
-			i = i + 1 -- 4809
-		end -- 4809
-	end -- 4809
-	return false -- 4815
-end -- 4798
-function Play.prototype.stepDog(self, dt) -- 4819
-	local ____temp_147 -- 4820
-	if self.room.story == nil then -- 4820
-		____temp_147 = nil -- 4820
-	else -- 4820
-		____temp_147 = self.room.story.dog -- 4820
-	end -- 4820
-	local dog = ____temp_147 -- 4820
-	if dog == nil then -- 4820
-		self.inBrushCover = false -- 4822
-		return -- 4823
-	end -- 4823
-	local p = self.player -- 4825
-	local isWorld = self.room.key == "xiaoman_journey" -- 4826
-	local forestOx = isWorld and XIAOMAN_WORLD.forestOffset or self.ox -- 4827
-	local tMin = dog.territoryMinX -- 4828
-	local tMax = dog.territoryMaxX -- 4829
-	local outsideTerritory = tMin ~= nil and p.x < tMin - 10 or tMax ~= nil and p.x > tMax + 10 -- 4830
-	local homeX = dog.homeX or dog.x0 -- 4832
-	local ddx = p.x - self.dogX -- 4833
-	local ddz = p.depth - self.dogDepth -- 4834
-	local dist = math.sqrt(ddx * ddx + ddz * ddz) -- 4835
-	local inBurrowCover = self:insideBurrow() -- 4836
-	local inBrushCover = self:isInBrushCover() -- 4837
-	self.inBrushCover = inBrushCover -- 4838
-	local sheltered = inBurrowCover or inBrushCover -- 4839
-	local inDitchSprint = not p.crouch and self.forestPath == "ditch" and p.x >= forestOx + 700 and p.x <= forestOx + 1140 -- 4840
-	local effectiveRange = inDitchSprint and dog.range * 1.25 or dog.range -- 4841
-	local earNeedTicks = inDitchSprint and 12 or 18 -- 4842
-	if self.dogState == "patrol" then -- 4842
-		local world = self:npcNavWorld(false, self.dogX) -- 4844
-		local prevX = self.dogX -- 4845
-		local prevD = self.dogDepth -- 4846
-		local stepX = self.dogDir * dog.speed * dt -- 4847
-		local resX = moveNpcX( -- 4848
-			world, -- 4848
-			self.dogX, -- 4848
-			0, -- 4848
-			self.dogDepth, -- 4848
-			32, -- 4848
-			38, -- 4848
-			9, -- 4848
-			stepX -- 4848
-		) -- 4848
-		self.dogX = resX.x -- 4849
-		if resX.blocked or self.dogX <= dog.x0 then -- 4849
-			if self.dogX < dog.x0 then -- 4849
-				self.dogX = dog.x0 -- 4851
-			end -- 4851
-			self.dogDir = 1 -- 4852
-		elseif self.dogX >= dog.x1 then -- 4852
-			self.dogX = dog.x1 -- 4854
-			self.dogDir = -1 -- 4855
-		end -- 4855
-		local depthReturn = DOG_DEPTH - self.dogDepth -- 4857
-		if math.abs(depthReturn) > 0.5 then -- 4857
-			local maxD = dog.speed * 0.6 * dt -- 4859
-			local resD = moveNpcDepth( -- 4860
-				world, -- 4860
-				self.dogX, -- 4860
-				0, -- 4860
-				self.dogDepth, -- 4860
-				32, -- 4860
-				38, -- 4860
-				9, -- 4860
-				math.max( -- 4860
-					-maxD, -- 4860
-					math.min(maxD, depthReturn) -- 4860
-				), -- 4860
-				9 -- 4860
-			) -- 4860
-			self.dogDepth = resD.depth -- 4861
-		end -- 4861
-		self.dogVx = dt > 0 and (self.dogX - prevX) / dt or 0 -- 4863
-		self.dogDepthSpeed = dt > 0 and (self.dogDepth - prevD) / dt or 0 -- 4864
-		if outsideTerritory then -- 4864
-			return -- 4866
-		end -- 4866
-		local moving = math.abs(p.vx) > 1 or math.abs(p.depthSpeed) > 1 or not p.onGround -- 4868
-		local nearTwig = false -- 4869
-		local ti = 0 -- 4870
-		if isWorld then -- 4870
-			do -- 4870
-				ti = 0 -- 4872
-				while ti < #XIAOMAN_WORLD_TWIG_XS do -- 4872
-					if math.abs(p.x - XIAOMAN_WORLD_TWIG_XS[ti + 1]) <= 18 and math.abs(p.depth + 6) <= 24 and p.y <= 8 then -- 4872
-						nearTwig = true -- 4874
-						break -- 4875
-					end -- 4875
-					ti = ti + 1 -- 4872
-				end -- 4872
-			end -- 4872
-		else -- 4872
-			local twigOffsets = {235, 455, 865, 1115} -- 4879
-			do -- 4879
-				ti = 0 -- 4880
-				while ti < #twigOffsets do -- 4880
-					if math.abs(p.x - (forestOx + twigOffsets[ti + 1])) <= 18 and math.abs(p.depth + 6) <= 24 and p.y <= 8 then -- 4880
-						nearTwig = true -- 4882
-						break -- 4883
-					end -- 4883
-					ti = ti + 1 -- 4880
-				end -- 4880
-			end -- 4880
-		end -- 4880
-		local twigRange = nearTwig and math.max(effectiveRange, 400) or effectiveRange -- 4887
-		if not sheltered and not p.crouch and moving and dist < twigRange then -- 4887
-			self.dogState = "ear" -- 4889
-			self.dogT = nearTwig and math.min(earNeedTicks, 12) or earNeedTicks -- 4890
-			self.dogTargetX = p.x -- 4891
-			self.dogTargetDepth = p.depth -- 4892
-			self.dogVx = 0 -- 4893
-			self.dogDepthSpeed = 0 -- 4894
-			self.dogDir = p.x >= self.dogX and 1 or -1 -- 4895
-			resetNavState(self.dogNav) -- 4896
-			self:flashSet(inDitchSprint and "旧渠枯枝响 · 狗立刻转耳" or (nearTwig and "踩断枯枝 · 狗立刻转耳" or "狗转耳朵"), 0.8) -- 4897
-		end -- 4897
-		return -- 4899
-	end -- 4899
-	if self.dogState == "ear" then -- 4899
-		self.dogVx = 0 -- 4902
-		self.dogDepthSpeed = 0 -- 4903
-		if sheltered or outsideTerritory then -- 4903
-			self.dogState = "sniff" -- 4905
-			self.dogT = 45 -- 4906
-			self.dogReturnFlankSide = 0 -- 4907
-			if not outsideTerritory then -- 4907
-				self:flashSet(inBrushCover and "藏进草丛 · 狗顿住了" or "钻进遮蔽 · 狗顿住了", 0.9) -- 4909
-			end -- 4909
-			return -- 4911
-		end -- 4911
-		self.dogT = self.dogT - 1 -- 4913
-		if self.dogT <= 0 then -- 4913
-			self.dogState = "chase" -- 4915
-			self.dogTargetX = p.x -- 4916
-			self.dogTargetDepth = p.depth -- 4917
-			resetNavState(self.dogNav) -- 4918
-			self:flashSet("狗追来了", 1.4) -- 4919
-		end -- 4919
-		return -- 4921
-	end -- 4921
-	if self.dogState == "chase" then -- 4921
-		if outsideTerritory then -- 4921
-			self.dogState = "sniff" -- 4925
-			self.dogT = 45 -- 4926
-			self.dogVx = 0 -- 4927
-			self.dogDepthSpeed = 0 -- 4928
-			self.dogReturnFlankSide = 0 -- 4929
-			self.dogDir = p.x >= self.dogX and 1 or -1 -- 4930
-			resetNavState(self.dogNav) -- 4931
-			if math.abs(p.x - self.dogX) < 520 then -- 4931
-				self:flashSet("猎犬止步林界 · 嗅地后折返", 1.1) -- 4933
-			end -- 4933
-			return -- 4935
-		end -- 4935
-		local goalX = p.x -- 4937
-		if tMin ~= nil and goalX < tMin then -- 4937
-			goalX = tMin -- 4938
-		end -- 4938
-		if tMax ~= nil and goalX > tMax then -- 4938
-			goalX = tMax -- 4939
-		end -- 4939
-		self.dogTargetX = goalX -- 4940
-		self.dogTargetDepth = p.depth -- 4941
-		local moved = self:moveNpcOnPlane( -- 4942
-			self.dogX, -- 4942
-			self.dogDepth, -- 4942
-			goalX, -- 4942
-			p.depth, -- 4942
-			dog.speed * 1.4, -- 4942
-			dt, -- 4942
-			16, -- 4942
-			9, -- 4942
-			38, -- 4942
-			self.dogNav -- 4942
-		) -- 4942
-		local nx = moved.x -- 4943
-		if tMin ~= nil and nx < tMin then -- 4943
-			nx = tMin -- 4944
-		end -- 4944
-		if tMax ~= nil and nx > tMax then -- 4944
-			nx = tMax -- 4945
-		end -- 4945
-		self.dogX = nx -- 4946
-		self.dogDepth = moved.depth -- 4947
-		self.dogVx = moved.vx -- 4948
-		self.dogDepthSpeed = moved.depthSpeed -- 4949
-		if moved.movedDirX ~= 0 then -- 4949
-			self.dogDir = moved.movedDirX -- 4951
-		end -- 4951
-		local atTerritoryEdge = tMin ~= nil and p.x < tMin and self.dogX <= tMin + 12 or tMax ~= nil and p.x > tMax and self.dogX >= tMax - 12 -- 4953
-		if not sheltered and math.abs(p.x - self.dogX) < 18 and inReachDepth(p.depth, self.dogDepth) and math.abs(p.y) < 40 then -- 4953
-			self:caught() -- 4956
-			self.dogState = "sniff" -- 4957
-			self.dogT = 60 -- 4958
-			self.dogVx = 0 -- 4959
-			self.dogDepthSpeed = 0 -- 4960
-			resetNavState(self.dogNav) -- 4961
-		elseif dist > effectiveRange * 1.5 or sheltered or atTerritoryEdge or moved.blockedHold and self.dogNav.stuckTicks >= 45 then -- 4961
-			self.dogState = "sniff" -- 4963
-			self.dogT = atTerritoryEdge and 45 or 60 -- 4964
-			self.dogVx = 0 -- 4965
-			self.dogDepthSpeed = 0 -- 4966
-			self.dogReturnFlankSide = 0 -- 4967
-			resetNavState(self.dogNav) -- 4968
-			self:flashSet(atTerritoryEdge and "猎犬止步林界 · 嗅地后折返" or (inBurrowCover and "树根窄洞遮住身形 · 狗停下了" or (inBrushCover and "高草丛遮住身形 · 狗停下了" or "狗停下了")), 0.9) -- 4969
-		end -- 4969
-		return -- 4976
-	end -- 4976
-	if self.dogState == "sniff" then -- 4976
-		self.dogVx = 0 -- 4979
-		self.dogDepthSpeed = 0 -- 4980
-		self.dogT = self.dogT - 1 -- 4981
-		if self.dogT <= 0 then -- 4981
-			self.dogState = "back" -- 4983
-			self.dogReturnFlankSide = 0 -- 4984
-			resetNavState(self.dogNav) -- 4985
-		end -- 4985
-		return -- 4987
-	end -- 4987
-	local distHome = math.sqrt((self.dogX - homeX) * (self.dogX - homeX) + (self.dogDepth - DOG_DEPTH) * (self.dogDepth - DOG_DEPTH)) -- 4990
-	local backSpeed = dog.speed -- 4991
-	if dog.homeX ~= nil then -- 4991
-		backSpeed = distHome > 220 and dog.speed * 1.25 or (distHome > 90 and dog.speed * 1.05 or dog.speed * 0.88) -- 4993
-	end -- 4993
-	local waypointX = homeX -- 4995
-	local waypointD = DOG_DEPTH -- 4996
-	if self.dogReturnFlankSide ~= 0 and math.abs(self.dogX - homeX) > 36 then -- 4996
-		waypointD = self.dogReturnFlankSide < 0 and -48 or 36 -- 4998
-	end -- 4998
-	local moved = self:moveNpcOnPlane( -- 5000
-		self.dogX, -- 5000
-		self.dogDepth, -- 5000
-		waypointX, -- 5000
-		waypointD, -- 5000
-		backSpeed, -- 5000
-		dt, -- 5000
-		16, -- 5000
-		9, -- 5000
-		38, -- 5000
-		self.dogNav -- 5000
-	) -- 5000
-	self.dogX = moved.x -- 5001
-	self.dogDepth = moved.depth -- 5002
-	self.dogVx = moved.vx -- 5003
-	self.dogDepthSpeed = moved.depthSpeed -- 5004
-	if moved.movedDirX ~= 0 then -- 5004
-		self.dogDir = moved.movedDirX -- 5006
-	end -- 5006
-	local nearHome = math.abs(self.dogX - homeX) <= 8 and math.abs(self.dogDepth - DOG_DEPTH) <= 8 -- 5008
-	if nearHome or not isWorld and (moved.arrived or moved.blockedHold) then -- 5008
-		if nearHome or moved.arrived then -- 5008
-			self.dogX = homeX -- 5011
-			self.dogDepth = DOG_DEPTH -- 5012
-		end -- 5012
-		self.dogReturnFlankSide = 0 -- 5014
-		self.dogState = "patrol" -- 5015
-		resetNavState(self.dogNav) -- 5016
-	elseif moved.blockedHold then -- 5016
-		if self.dogReturnFlankSide == 0 then -- 5016
-			self.dogReturnFlankSide = -1 -- 5019
-			resetNavState(self.dogNav) -- 5020
-		elseif self.dogReturnFlankSide == -1 then -- 5020
-			self.dogReturnFlankSide = 1 -- 5022
-			resetNavState(self.dogNav) -- 5023
-		else -- 5023
-			self.dogReturnFlankSide = 0 -- 5025
-			self.dogState = "patrol" -- 5026
-			resetNavState(self.dogNav) -- 5027
-		end -- 5027
-	end -- 5027
+end -- 4672
+function Play.prototype.insideBurrow(self) -- 4808
+	local p = self.player -- 4809
+	local roof = FOREST_BURROW -- 4810
+	local forestOx = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD.forestOffset or self.ox -- 4811
+	local x = p.x - forestOx -- 4812
+	return p.crouch and p.onGround and p.y + p.h <= roof.y and x >= roof.x and x <= roof.x + roof.w and p.depth >= roof.depth.min and p.depth <= roof.depth.max -- 4813
+end -- 4808
+function Play.prototype.isInBrushCover(self) -- 4819
+	if self.room.key ~= "forest" and self.room.key ~= "xiaoman_journey" then -- 4819
+		return false -- 4821
+	end -- 4821
+	local p = self.player -- 4823
+	if not p.crouch or p.y > 12 then -- 4823
+		return false -- 4825
+	end -- 4825
+	local zones = self.room.key == "xiaoman_journey" and XIAOMAN_WORLD_BUSH_ZONES or FOREST_BUSH_ZONES -- 4827
+	local lx = self.room.key == "xiaoman_journey" and p.x or p.x - self.ox -- 4828
+	local i = 0 -- 4829
+	do -- 4829
+		i = 0 -- 4830
+		while i < #zones do -- 4830
+			local z = zones[i + 1] -- 4831
+			if lx >= z.x0 and lx <= z.x1 and p.depth >= z.depth.min and p.depth <= z.depth.max then -- 4831
+				return true -- 4833
+			end -- 4833
+			i = i + 1 -- 4830
+		end -- 4830
+	end -- 4830
+	return false -- 4836
 end -- 4819
-function Play.prototype.stepForestRoute(self) -- 5033
-	local p = self.player -- 5034
-	local isWorld = self.room.key == "xiaoman_journey" -- 5035
-	local ox = isWorld and XIAOMAN_WORLD.forestOffset or self.ox -- 5036
-	if self.forestPath == "" then -- 5036
-		if self:insideBurrow() then -- 5036
-			self.forestPath = "burrow" -- 5039
-			self.run.story.segments.forest_burrow = true -- 5040
-			self:flashSet("树根窄洞 · 蹲着钻过去", 1.5) -- 5041
-			self:emit("storyBeat", {beat = "path_burrow", x = p.x, room = self.room.key}) -- 5042
-		elseif not p.crouch and p.x >= ox + 700 and p.x <= ox + 790 then -- 5042
-			self.forestPath = "ditch" -- 5044
-			self.run.story.segments.forest_ditch = true -- 5045
-			self:flashSet("旧渠 · 顺着渠底跑", 1.5) -- 5046
-			self:emit("storyBeat", {beat = "path_ditch", x = p.x, room = self.room.key}) -- 5047
-		end -- 5047
-	end -- 5047
-	if not self.waterSeen and p.x >= ox + 1180 and p.x <= ox + 1260 then -- 5047
-		self.waterSeen = true -- 5051
-		self.run.story.segments.water_lantern = true -- 5052
-		self:flashSet("溪湾 · 水里那盏灯，和塔上一个方向", 1.8) -- 5053
-		self:emit("storyBeat", {beat = "water_lantern", x = p.x, room = self.room.key}) -- 5054
-	end -- 5054
-end -- 5033
-function Play.prototype.caught(self) -- 5058
-	self.caughtT = 1 -- 5059
-	self:flashSet("被抓 · 回到安全点", 1.6) -- 5060
-end -- 5058
-function Play.prototype.recoverFromCaught(self) -- 5064
-	local p = self.player -- 5065
-	self.bottleFly = nil -- 5066
-	self.bottleLandT = 0 -- 5067
-	self.bottleTargetX = -1 -- 5068
-	self.bottleTargetY = 0 -- 5069
-	self.bottleSurfaceY = -1 -- 5070
-	if self.room.key == "xiaoman_journey" then -- 5070
-		local caughtInForest = p.x >= XIAOMAN_WORLD.culvertX1 -- 5072
-		local respawnX = caughtInForest and XIAOMAN_WORLD.cpForest or 2060 -- 5073
-		self:placeActorSafely(p, respawnX, 0, 0) -- 5074
-		if not caughtInForest and self.room.scavenger ~= nil then -- 5074
-			self.scavX = self.room.scavenger.homeX or self.room.scavenger.x0 -- 5076
-			self.scavDepth = SCAVENGER_DEPTH -- 5077
-			self.scavTargetDepth = SCAVENGER_DEPTH -- 5078
-			self.scavVx = 0 -- 5079
-			self.scavDepthSpeed = 0 -- 5080
-			self.scavState = "patrol" -- 5081
-			self.scavSee = 0 -- 5082
-			self.scavChase = false -- 5083
-			self.scavT = 0 -- 5084
-			self.scavReturnFlankSide = 0 -- 5085
-			resetNavState(self.scavNav) -- 5086
-		end -- 5086
-		local ____caughtInForest_150 = caughtInForest -- 5088
-		if ____caughtInForest_150 then -- 5088
-			local ____opt_148 = self.room.story -- 5088
-			____caughtInForest_150 = (____opt_148 and ____opt_148.dog) ~= nil -- 5088
-		end -- 5088
-		if ____caughtInForest_150 then -- 5088
-			self.dogX = self.room.story.dog.homeX or self.room.story.dog.x0 -- 5089
-			self.dogDepth = DOG_DEPTH -- 5090
-			self.dogTargetDepth = DOG_DEPTH -- 5091
-			self.dogVx = 0 -- 5092
-			self.dogDepthSpeed = 0 -- 5093
-			self.dogState = "patrol" -- 5094
-			self.dogT = 0 -- 5095
-			self.dogReturnFlankSide = 0 -- 5096
-			self.inBrushCover = false -- 5097
-			resetNavState(self.dogNav) -- 5098
-		end -- 5098
-		self.cam.x = p.x -- 5100
-		self.cam.y = p.y + CAM_LOOK_UP -- 5101
-		self:flashSet(caughtInForest and "回到密林入口安全点" or "回到空村入口安全点", 1.2) -- 5102
-		return -- 5103
-	end -- 5103
-	p.x = self.ox + (self.room.key == "tutorial" and 1310 or 150) -- 5106
-	p.y = 0 -- 5107
-	p.depth = 0 -- 5108
-	p.depthSpeed = 0 -- 5109
-	p.vy = 0 -- 5110
-	p.vx = 0 -- 5111
-	p.onGround = true -- 5112
-	if (self.room.key == "village" or self.room.key == "tutorial") and self.room.scavenger ~= nil then -- 5112
-		self.scavX = self.room.scavenger.x0 -- 5114
-		self.scavDepth = SCAVENGER_DEPTH -- 5115
-		self.scavTargetDepth = SCAVENGER_DEPTH -- 5116
-		self.scavVx = 0 -- 5117
-		self.scavDepthSpeed = 0 -- 5118
-		self.scavState = "patrol" -- 5119
-		self.scavSee = 0 -- 5120
-		self.scavChase = false -- 5121
-		self.scavT = 0 -- 5122
-		resetNavState(self.scavNav) -- 5123
-	end -- 5123
-	if self.room.key == "forest" and self.room.story ~= nil and self.room.story.dog ~= nil then -- 5123
-		self.dogX = self.room.story.dog.x0 -- 5126
-		self.dogDepth = DOG_DEPTH -- 5127
-		self.dogTargetDepth = DOG_DEPTH -- 5128
-		self.dogVx = 0 -- 5129
-		self.dogDepthSpeed = 0 -- 5130
-		self.dogState = "patrol" -- 5131
-		self.dogT = 0 -- 5132
-		self.inBrushCover = false -- 5133
-		resetNavState(self.dogNav) -- 5134
-	end -- 5134
-	self.cam.x = p.x -- 5136
-	self.cam.y = p.y + CAM_LOOK_UP -- 5137
-	self:flashSet("回到安全点", 1.2) -- 5138
-end -- 5064
-function Play.prototype.updateGate(self) -- 5142
-	if self.room.key ~= "checkpoint" then -- 5142
-		self.gateOpen = false -- 5144
-		return -- 5145
-	end -- 5145
-	local function inZone(x) -- 5147
-		return x >= self.ox + 792 -- 5147
-	end -- 5147
-	self.gateOpen = self.cartDocked and inZone(self.player.x) and inZone(self.partner.x) -- 5148
-end -- 5142
-function Play.prototype.addItem(self, kind) -- 5154
-	local inv = self.run.inventory -- 5155
-	if kind == "shield" then -- 5155
-		if inv.shield >= TOOL_CAP then -- 5155
-			return false -- 5158
-		end -- 5158
-		inv.shield = inv.shield + 1 -- 5160
-		return true -- 5161
-	end -- 5161
-	if kind == "wedge" then -- 5161
-		if inv.wedge >= CONSUMABLE_CAP then -- 5161
-			return false -- 5165
-		end -- 5165
-		inv.wedge = inv.wedge + 1 -- 5167
-		return true -- 5168
+function Play.prototype.stepDog(self, dt) -- 4840
+	local ____temp_147 -- 4841
+	if self.room.story == nil then -- 4841
+		____temp_147 = nil -- 4841
+	else -- 4841
+		____temp_147 = self.room.story.dog -- 4841
+	end -- 4841
+	local dog = ____temp_147 -- 4841
+	if dog == nil then -- 4841
+		self.inBrushCover = false -- 4843
+		return -- 4844
+	end -- 4844
+	local p = self.player -- 4846
+	local isWorld = self.room.key == "xiaoman_journey" -- 4847
+	local forestOx = isWorld and XIAOMAN_WORLD.forestOffset or self.ox -- 4848
+	local tMin = dog.territoryMinX -- 4849
+	local tMax = dog.territoryMaxX -- 4850
+	local outsideTerritory = tMin ~= nil and p.x < tMin - 10 or tMax ~= nil and p.x > tMax + 10 -- 4851
+	local homeX = dog.homeX or dog.x0 -- 4853
+	local ddx = p.x - self.dogX -- 4854
+	local ddz = p.depth - self.dogDepth -- 4855
+	local dist = math.sqrt(ddx * ddx + ddz * ddz) -- 4856
+	local inBurrowCover = self:insideBurrow() -- 4857
+	local inBrushCover = self:isInBrushCover() -- 4858
+	self.inBrushCover = inBrushCover -- 4859
+	local sheltered = inBurrowCover or inBrushCover -- 4860
+	local inDitchSprint = not p.crouch and self.forestPath == "ditch" and p.x >= forestOx + 700 and p.x <= forestOx + 1140 -- 4861
+	local effectiveRange = inDitchSprint and dog.range * 1.25 or dog.range -- 4862
+	local earNeedTicks = inDitchSprint and 12 or 18 -- 4863
+	if self.dogState == "patrol" then -- 4863
+		local world = self:npcNavWorld(false, self.dogX) -- 4865
+		local prevX = self.dogX -- 4866
+		local prevD = self.dogDepth -- 4867
+		local stepX = self.dogDir * dog.speed * dt -- 4868
+		local resX = moveNpcX( -- 4869
+			world, -- 4869
+			self.dogX, -- 4869
+			0, -- 4869
+			self.dogDepth, -- 4869
+			32, -- 4869
+			38, -- 4869
+			9, -- 4869
+			stepX -- 4869
+		) -- 4869
+		self.dogX = resX.x -- 4870
+		if resX.blocked or self.dogX <= dog.x0 then -- 4870
+			if self.dogX < dog.x0 then -- 4870
+				self.dogX = dog.x0 -- 4872
+			end -- 4872
+			self.dogDir = 1 -- 4873
+		elseif self.dogX >= dog.x1 then -- 4873
+			self.dogX = dog.x1 -- 4875
+			self.dogDir = -1 -- 4876
+		end -- 4876
+		local depthReturn = DOG_DEPTH - self.dogDepth -- 4878
+		if math.abs(depthReturn) > 0.5 then -- 4878
+			local maxD = dog.speed * 0.6 * dt -- 4880
+			local resD = moveNpcDepth( -- 4881
+				world, -- 4881
+				self.dogX, -- 4881
+				0, -- 4881
+				self.dogDepth, -- 4881
+				32, -- 4881
+				38, -- 4881
+				9, -- 4881
+				math.max( -- 4881
+					-maxD, -- 4881
+					math.min(maxD, depthReturn) -- 4881
+				), -- 4881
+				9 -- 4881
+			) -- 4881
+			self.dogDepth = resD.depth -- 4882
+		end -- 4882
+		self.dogVx = dt > 0 and (self.dogX - prevX) / dt or 0 -- 4884
+		self.dogDepthSpeed = dt > 0 and (self.dogDepth - prevD) / dt or 0 -- 4885
+		if outsideTerritory then -- 4885
+			return -- 4887
+		end -- 4887
+		local moving = math.abs(p.vx) > 1 or math.abs(p.depthSpeed) > 1 or not p.onGround -- 4889
+		local nearTwig = false -- 4890
+		local ti = 0 -- 4891
+		if isWorld then -- 4891
+			do -- 4891
+				ti = 0 -- 4893
+				while ti < #XIAOMAN_WORLD_TWIG_XS do -- 4893
+					if math.abs(p.x - XIAOMAN_WORLD_TWIG_XS[ti + 1]) <= 18 and math.abs(p.depth + 6) <= 24 and p.y <= 8 then -- 4893
+						nearTwig = true -- 4895
+						break -- 4896
+					end -- 4896
+					ti = ti + 1 -- 4893
+				end -- 4893
+			end -- 4893
+		else -- 4893
+			local twigOffsets = {235, 455, 865, 1115} -- 4900
+			do -- 4900
+				ti = 0 -- 4901
+				while ti < #twigOffsets do -- 4901
+					if math.abs(p.x - (forestOx + twigOffsets[ti + 1])) <= 18 and math.abs(p.depth + 6) <= 24 and p.y <= 8 then -- 4901
+						nearTwig = true -- 4903
+						break -- 4904
+					end -- 4904
+					ti = ti + 1 -- 4901
+				end -- 4901
+			end -- 4901
+		end -- 4901
+		local twigRange = nearTwig and math.max(effectiveRange, 400) or effectiveRange -- 4908
+		if not sheltered and not p.crouch and moving and dist < twigRange then -- 4908
+			self.dogState = "ear" -- 4910
+			self.dogT = nearTwig and math.min(earNeedTicks, 12) or earNeedTicks -- 4911
+			self.dogTargetX = p.x -- 4912
+			self.dogTargetDepth = p.depth -- 4913
+			self.dogVx = 0 -- 4914
+			self.dogDepthSpeed = 0 -- 4915
+			self.dogDir = p.x >= self.dogX and 1 or -1 -- 4916
+			resetNavState(self.dogNav) -- 4917
+			self:flashSet(inDitchSprint and "旧渠枯枝响 · 狗立刻转耳" or (nearTwig and "踩断枯枝 · 狗立刻转耳" or "狗转耳朵"), 0.8) -- 4918
+		end -- 4918
+		return -- 4920
+	end -- 4920
+	if self.dogState == "ear" then -- 4920
+		self.dogVx = 0 -- 4923
+		self.dogDepthSpeed = 0 -- 4924
+		if sheltered or outsideTerritory then -- 4924
+			self.dogState = "sniff" -- 4926
+			self.dogT = 45 -- 4927
+			self.dogReturnFlankSide = 0 -- 4928
+			if not outsideTerritory then -- 4928
+				self:flashSet(inBrushCover and "藏进草丛 · 狗顿住了" or "钻进遮蔽 · 狗顿住了", 0.9) -- 4930
+			end -- 4930
+			return -- 4932
+		end -- 4932
+		self.dogT = self.dogT - 1 -- 4934
+		if self.dogT <= 0 then -- 4934
+			self.dogState = "chase" -- 4936
+			self.dogTargetX = p.x -- 4937
+			self.dogTargetDepth = p.depth -- 4938
+			resetNavState(self.dogNav) -- 4939
+			self:flashSet("狗追来了", 1.4) -- 4940
+		end -- 4940
+		return -- 4942
+	end -- 4942
+	if self.dogState == "chase" then -- 4942
+		if outsideTerritory then -- 4942
+			self.dogState = "sniff" -- 4946
+			self.dogT = 45 -- 4947
+			self.dogVx = 0 -- 4948
+			self.dogDepthSpeed = 0 -- 4949
+			self.dogReturnFlankSide = 0 -- 4950
+			self.dogDir = p.x >= self.dogX and 1 or -1 -- 4951
+			resetNavState(self.dogNav) -- 4952
+			if math.abs(p.x - self.dogX) < 520 then -- 4952
+				self:flashSet("猎犬止步林界 · 嗅地后折返", 1.1) -- 4954
+			end -- 4954
+			return -- 4956
+		end -- 4956
+		local goalX = p.x -- 4958
+		if tMin ~= nil and goalX < tMin then -- 4958
+			goalX = tMin -- 4959
+		end -- 4959
+		if tMax ~= nil and goalX > tMax then -- 4959
+			goalX = tMax -- 4960
+		end -- 4960
+		self.dogTargetX = goalX -- 4961
+		self.dogTargetDepth = p.depth -- 4962
+		local moved = self:moveNpcOnPlane( -- 4963
+			self.dogX, -- 4963
+			self.dogDepth, -- 4963
+			goalX, -- 4963
+			p.depth, -- 4963
+			dog.speed * 1.4, -- 4963
+			dt, -- 4963
+			16, -- 4963
+			9, -- 4963
+			38, -- 4963
+			self.dogNav -- 4963
+		) -- 4963
+		local nx = moved.x -- 4964
+		if tMin ~= nil and nx < tMin then -- 4964
+			nx = tMin -- 4965
+		end -- 4965
+		if tMax ~= nil and nx > tMax then -- 4965
+			nx = tMax -- 4966
+		end -- 4966
+		self.dogX = nx -- 4967
+		self.dogDepth = moved.depth -- 4968
+		self.dogVx = moved.vx -- 4969
+		self.dogDepthSpeed = moved.depthSpeed -- 4970
+		if moved.movedDirX ~= 0 then -- 4970
+			self.dogDir = moved.movedDirX -- 4972
+		end -- 4972
+		local atTerritoryEdge = tMin ~= nil and p.x < tMin and self.dogX <= tMin + 12 or tMax ~= nil and p.x > tMax and self.dogX >= tMax - 12 -- 4974
+		if not sheltered and math.abs(p.x - self.dogX) < 18 and inReachDepth(p.depth, self.dogDepth) and math.abs(p.y) < 40 then -- 4974
+			self:caught() -- 4977
+			self.dogState = "sniff" -- 4978
+			self.dogT = 60 -- 4979
+			self.dogVx = 0 -- 4980
+			self.dogDepthSpeed = 0 -- 4981
+			resetNavState(self.dogNav) -- 4982
+		elseif dist > effectiveRange * 1.5 or sheltered or atTerritoryEdge or moved.blockedHold and self.dogNav.stuckTicks >= 45 then -- 4982
+			self.dogState = "sniff" -- 4984
+			self.dogT = atTerritoryEdge and 45 or 60 -- 4985
+			self.dogVx = 0 -- 4986
+			self.dogDepthSpeed = 0 -- 4987
+			self.dogReturnFlankSide = 0 -- 4988
+			resetNavState(self.dogNav) -- 4989
+			self:flashSet(atTerritoryEdge and "猎犬止步林界 · 嗅地后折返" or (inBurrowCover and "树根窄洞遮住身形 · 狗停下了" or (inBrushCover and "高草丛遮住身形 · 狗停下了" or "狗停下了")), 0.9) -- 4990
+		end -- 4990
+		return -- 4997
+	end -- 4997
+	if self.dogState == "sniff" then -- 4997
+		self.dogVx = 0 -- 5000
+		self.dogDepthSpeed = 0 -- 5001
+		self.dogT = self.dogT - 1 -- 5002
+		if self.dogT <= 0 then -- 5002
+			self.dogState = "back" -- 5004
+			self.dogReturnFlankSide = 0 -- 5005
+			resetNavState(self.dogNav) -- 5006
+		end -- 5006
+		return -- 5008
+	end -- 5008
+	local distHome = math.sqrt((self.dogX - homeX) * (self.dogX - homeX) + (self.dogDepth - DOG_DEPTH) * (self.dogDepth - DOG_DEPTH)) -- 5011
+	local backSpeed = dog.speed -- 5012
+	if dog.homeX ~= nil then -- 5012
+		backSpeed = distHome > 220 and dog.speed * 1.25 or (distHome > 90 and dog.speed * 1.05 or dog.speed * 0.88) -- 5014
+	end -- 5014
+	local waypointX = homeX -- 5016
+	local waypointD = DOG_DEPTH -- 5017
+	if self.dogReturnFlankSide ~= 0 and math.abs(self.dogX - homeX) > 36 then -- 5017
+		waypointD = self.dogReturnFlankSide < 0 and -48 or 36 -- 5019
+	end -- 5019
+	local moved = self:moveNpcOnPlane( -- 5021
+		self.dogX, -- 5021
+		self.dogDepth, -- 5021
+		waypointX, -- 5021
+		waypointD, -- 5021
+		backSpeed, -- 5021
+		dt, -- 5021
+		16, -- 5021
+		9, -- 5021
+		38, -- 5021
+		self.dogNav -- 5021
+	) -- 5021
+	self.dogX = moved.x -- 5022
+	self.dogDepth = moved.depth -- 5023
+	self.dogVx = moved.vx -- 5024
+	self.dogDepthSpeed = moved.depthSpeed -- 5025
+	if moved.movedDirX ~= 0 then -- 5025
+		self.dogDir = moved.movedDirX -- 5027
+	end -- 5027
+	local nearHome = math.abs(self.dogX - homeX) <= 8 and math.abs(self.dogDepth - DOG_DEPTH) <= 8 -- 5029
+	if nearHome or not isWorld and (moved.arrived or moved.blockedHold) then -- 5029
+		if nearHome or moved.arrived then -- 5029
+			self.dogX = homeX -- 5032
+			self.dogDepth = DOG_DEPTH -- 5033
+		end -- 5033
+		self.dogReturnFlankSide = 0 -- 5035
+		self.dogState = "patrol" -- 5036
+		resetNavState(self.dogNav) -- 5037
+	elseif moved.blockedHold then -- 5037
+		if self.dogReturnFlankSide == 0 then -- 5037
+			self.dogReturnFlankSide = -1 -- 5040
+			resetNavState(self.dogNav) -- 5041
+		elseif self.dogReturnFlankSide == -1 then -- 5041
+			self.dogReturnFlankSide = 1 -- 5043
+			resetNavState(self.dogNav) -- 5044
+		else -- 5044
+			self.dogReturnFlankSide = 0 -- 5046
+			self.dogState = "patrol" -- 5047
+			resetNavState(self.dogNav) -- 5048
+		end -- 5048
+	end -- 5048
+end -- 4840
+function Play.prototype.stepForestRoute(self) -- 5054
+	local p = self.player -- 5055
+	local isWorld = self.room.key == "xiaoman_journey" -- 5056
+	local ox = isWorld and XIAOMAN_WORLD.forestOffset or self.ox -- 5057
+	if self.forestPath == "" then -- 5057
+		if self:insideBurrow() then -- 5057
+			self.forestPath = "burrow" -- 5060
+			self.run.story.segments.forest_burrow = true -- 5061
+			self:flashSet("树根窄洞 · 蹲着钻过去", 1.5) -- 5062
+			self:emit("storyBeat", {beat = "path_burrow", x = p.x, room = self.room.key}) -- 5063
+		elseif not p.crouch and p.x >= ox + 700 and p.x <= ox + 790 then -- 5063
+			self.forestPath = "ditch" -- 5065
+			self.run.story.segments.forest_ditch = true -- 5066
+			self:flashSet("旧渠 · 顺着渠底跑", 1.5) -- 5067
+			self:emit("storyBeat", {beat = "path_ditch", x = p.x, room = self.room.key}) -- 5068
+		end -- 5068
+	end -- 5068
+	if not self.waterSeen and p.x >= ox + 1180 and p.x <= ox + 1260 then -- 5068
+		self.waterSeen = true -- 5072
+		self.run.story.segments.water_lantern = true -- 5073
+		self:flashSet("溪湾 · 水里那盏灯，和塔上一个方向", 1.8) -- 5074
+		self:emit("storyBeat", {beat = "water_lantern", x = p.x, room = self.room.key}) -- 5075
+	end -- 5075
+end -- 5054
+function Play.prototype.caught(self) -- 5079
+	self.caughtT = 1 -- 5080
+	self:flashSet("被抓 · 回到安全点", 1.6) -- 5081
+end -- 5079
+function Play.prototype.recoverFromCaught(self) -- 5085
+	local p = self.player -- 5086
+	self.bottleFly = nil -- 5087
+	self.bottleLandT = 0 -- 5088
+	self.bottleTargetX = -1 -- 5089
+	self.bottleTargetY = 0 -- 5090
+	self.bottleSurfaceY = -1 -- 5091
+	if self.room.key == "xiaoman_journey" then -- 5091
+		local caughtInForest = p.x >= XIAOMAN_WORLD.culvertX1 -- 5093
+		local respawnX = caughtInForest and XIAOMAN_WORLD.cpForest or 2060 -- 5094
+		self:placeActorSafely(p, respawnX, 0, 0) -- 5095
+		if not caughtInForest and self.room.scavenger ~= nil then -- 5095
+			self.scavX = self.room.scavenger.homeX or self.room.scavenger.x0 -- 5097
+			self.scavDepth = SCAVENGER_DEPTH -- 5098
+			self.scavTargetDepth = SCAVENGER_DEPTH -- 5099
+			self.scavVx = 0 -- 5100
+			self.scavDepthSpeed = 0 -- 5101
+			self.scavState = "patrol" -- 5102
+			self.scavSee = 0 -- 5103
+			self.scavChase = false -- 5104
+			self.scavT = 0 -- 5105
+			self.scavReturnFlankSide = 0 -- 5106
+			resetNavState(self.scavNav) -- 5107
+		end -- 5107
+		local ____caughtInForest_150 = caughtInForest -- 5109
+		if ____caughtInForest_150 then -- 5109
+			local ____opt_148 = self.room.story -- 5109
+			____caughtInForest_150 = (____opt_148 and ____opt_148.dog) ~= nil -- 5109
+		end -- 5109
+		if ____caughtInForest_150 then -- 5109
+			self.dogX = self.room.story.dog.homeX or self.room.story.dog.x0 -- 5110
+			self.dogDepth = DOG_DEPTH -- 5111
+			self.dogTargetDepth = DOG_DEPTH -- 5112
+			self.dogVx = 0 -- 5113
+			self.dogDepthSpeed = 0 -- 5114
+			self.dogState = "patrol" -- 5115
+			self.dogT = 0 -- 5116
+			self.dogReturnFlankSide = 0 -- 5117
+			self.inBrushCover = false -- 5118
+			resetNavState(self.dogNav) -- 5119
+		end -- 5119
+		self.cam.x = p.x -- 5121
+		self.cam.y = p.y + CAM_LOOK_UP -- 5122
+		self:flashSet(caughtInForest and "回到密林入口安全点" or "回到空村入口安全点", 1.2) -- 5123
+		return -- 5124
+	end -- 5124
+	p.x = self.ox + (self.room.key == "tutorial" and 1310 or 150) -- 5127
+	p.y = 0 -- 5128
+	p.depth = 0 -- 5129
+	p.depthSpeed = 0 -- 5130
+	p.vy = 0 -- 5131
+	p.vx = 0 -- 5132
+	p.onGround = true -- 5133
+	if (self.room.key == "village" or self.room.key == "tutorial") and self.room.scavenger ~= nil then -- 5133
+		self.scavX = self.room.scavenger.x0 -- 5135
+		self.scavDepth = SCAVENGER_DEPTH -- 5136
+		self.scavTargetDepth = SCAVENGER_DEPTH -- 5137
+		self.scavVx = 0 -- 5138
+		self.scavDepthSpeed = 0 -- 5139
+		self.scavState = "patrol" -- 5140
+		self.scavSee = 0 -- 5141
+		self.scavChase = false -- 5142
+		self.scavT = 0 -- 5143
+		resetNavState(self.scavNav) -- 5144
+	end -- 5144
+	if self.room.key == "forest" and self.room.story ~= nil and self.room.story.dog ~= nil then -- 5144
+		self.dogX = self.room.story.dog.x0 -- 5147
+		self.dogDepth = DOG_DEPTH -- 5148
+		self.dogTargetDepth = DOG_DEPTH -- 5149
+		self.dogVx = 0 -- 5150
+		self.dogDepthSpeed = 0 -- 5151
+		self.dogState = "patrol" -- 5152
+		self.dogT = 0 -- 5153
+		self.inBrushCover = false -- 5154
+		resetNavState(self.dogNav) -- 5155
+	end -- 5155
+	self.cam.x = p.x -- 5157
+	self.cam.y = p.y + CAM_LOOK_UP -- 5158
+	self:flashSet("回到安全点", 1.2) -- 5159
+end -- 5085
+function Play.prototype.updateGate(self) -- 5163
+	if self.room.key ~= "checkpoint" then -- 5163
+		self.gateOpen = false -- 5165
+		return -- 5166
+	end -- 5166
+	local function inZone(x) -- 5168
+		return x >= self.ox + 792 -- 5168
 	end -- 5168
-	if kind == "ammo" then -- 5168
-		if inv.ammo >= CONSUMABLE_CAP then -- 5168
-			return false -- 5172
-		end -- 5172
-		inv.ammo = inv.ammo + 1 -- 5174
-		return true -- 5175
-	end -- 5175
-	if kind == "scrap" then -- 5175
-		inv.scrap = inv.scrap + 1 -- 5179
-		return true -- 5180
-	end -- 5180
-	if kind == "wood" then -- 5180
-		inv.wood = inv.wood + 1 -- 5183
-		return true -- 5184
-	end -- 5184
-	if kind == "bell" then -- 5184
-		inv.bell = inv.bell + 1 -- 5187
-		return true -- 5188
-	end -- 5188
-	if kind == "pass" then -- 5188
-		inv.pass = inv.pass + 1 -- 5191
-		return true -- 5192
-	end -- 5192
-	if kind == "quickbelt" then -- 5192
-		inv.quickbelt = inv.quickbelt + 1 -- 5195
+	self.gateOpen = self.cartDocked and inZone(self.player.x) and inZone(self.partner.x) -- 5169
+end -- 5163
+function Play.prototype.addItem(self, kind) -- 5175
+	local inv = self.run.inventory -- 5176
+	if kind == "shield" then -- 5176
+		if inv.shield >= TOOL_CAP then -- 5176
+			return false -- 5179
+		end -- 5179
+		inv.shield = inv.shield + 1 -- 5181
+		return true -- 5182
+	end -- 5182
+	if kind == "wedge" then -- 5182
+		if inv.wedge >= CONSUMABLE_CAP then -- 5182
+			return false -- 5186
+		end -- 5186
+		inv.wedge = inv.wedge + 1 -- 5188
+		return true -- 5189
+	end -- 5189
+	if kind == "ammo" then -- 5189
+		if inv.ammo >= CONSUMABLE_CAP then -- 5189
+			return false -- 5193
+		end -- 5193
+		inv.ammo = inv.ammo + 1 -- 5195
 		return true -- 5196
 	end -- 5196
-	return false -- 5198
-end -- 5154
-function Play.prototype.findBox(self, id) -- 5201
-	local i = 0 -- 5202
-	do -- 5202
-		i = 0 -- 5203
-		while i < #self.boxes do -- 5203
-			if self.boxes[i + 1].id == id then -- 5203
-				return self.boxes[i + 1] -- 5205
-			end -- 5205
-			i = i + 1 -- 5203
-		end -- 5203
-	end -- 5203
-	return nil -- 5208
-end -- 5201
-function Play.prototype.getScrapCraftRequiredTicks(self) -- 5212
-	return math.max( -- 5213
-		6, -- 5213
-		CRAFT_TICKS - 6 * self:talentRank("salvage") -- 5213
-	) -- 5213
-end -- 5212
-function Play.prototype.canCraftWedgeFromScrap(self) -- 5217
-	local inv = self.run.inventory -- 5218
-	return not self.childMode and (self.isCampaign or self:isCityExplore()) and self.player.alive and inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP and not self.gripping and self:nearbyCampaignMechanism() == nil -- 5219
-end -- 5217
-function Play.prototype.getTacticalItemAction(self) -- 5225
-	if not self.isCampaign and not self:isCityExplore() or self.childMode or not self.player.alive or self.paused or self.craftBench.active then -- 5225
-		return nil -- 5231
-	end -- 5231
-	local inv = self.run.inventory -- 5233
-	if inv.ammo > 0 and (self.reloadT > 0 or self.reloadOpen) then -- 5233
-		return {kind = "ammo", label = "弹包", count = inv.ammo} -- 5235
-	end -- 5235
-	if self.reloadOpen then -- 5235
-		return nil -- 5238
-	end -- 5238
-	if inv.wedge > 0 then -- 5238
-		if self:findWedgeTarget() ~= nil then -- 5238
-			return {kind = "wedge_reinforce", label = "钉楔", count = inv.wedge} -- 5242
-		end -- 5242
-		if self:isEscortRoom() then -- 5242
-			return {kind = "wedge_place", label = "立楔", count = inv.wedge} -- 5245
-		end -- 5245
-	end -- 5245
-	local canBraceHere = self.room.key == "c2-granary" and self.player.x >= self.room.minX + 960 and self.player.x <= self.room.minX + 1320 or self:isCityExplore() and self.player.x >= 4400 and self.player.x <= 5040 or self:isEscortRoom() -- 5248
-	if inv.shield > 0 and self.bracedShield == nil and canBraceHere then -- 5248
-		return {kind = "shield", label = "架盾", count = inv.shield} -- 5253
-	end -- 5253
-	if inv.pass > 0 and self.run.joined == false then -- 5253
-		return {kind = "pass", label = "号牌", count = inv.pass} -- 5256
+	if kind == "scrap" then -- 5196
+		inv.scrap = inv.scrap + 1 -- 5200
+		return true -- 5201
+	end -- 5201
+	if kind == "wood" then -- 5201
+		inv.wood = inv.wood + 1 -- 5204
+		return true -- 5205
+	end -- 5205
+	if kind == "bell" then -- 5205
+		inv.bell = inv.bell + 1 -- 5208
+		return true -- 5209
+	end -- 5209
+	if kind == "pass" then -- 5209
+		inv.pass = inv.pass + 1 -- 5212
+		return true -- 5213
+	end -- 5213
+	if kind == "quickbelt" then -- 5213
+		inv.quickbelt = inv.quickbelt + 1 -- 5216
+		return true -- 5217
+	end -- 5217
+	return false -- 5219
+end -- 5175
+function Play.prototype.findBox(self, id) -- 5222
+	local i = 0 -- 5223
+	do -- 5223
+		i = 0 -- 5224
+		while i < #self.boxes do -- 5224
+			if self.boxes[i + 1].id == id then -- 5224
+				return self.boxes[i + 1] -- 5226
+			end -- 5226
+			i = i + 1 -- 5224
+		end -- 5224
+	end -- 5224
+	return nil -- 5229
+end -- 5222
+function Play.prototype.getScrapCraftRequiredTicks(self) -- 5233
+	return math.max( -- 5234
+		6, -- 5234
+		CRAFT_TICKS - 6 * self:talentRank("salvage") -- 5234
+	) -- 5234
+end -- 5233
+function Play.prototype.canCraftWedgeFromScrap(self) -- 5238
+	local inv = self.run.inventory -- 5239
+	return not self.childMode and (self.isCampaign or self:isCityExplore()) and self.player.alive and inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP and not self.gripping and self:nearbyCampaignMechanism() == nil -- 5240
+end -- 5238
+function Play.prototype.getTacticalItemAction(self) -- 5246
+	if not self.isCampaign and not self:isCityExplore() or self.childMode or not self.player.alive or self.paused or self.craftBench.active then -- 5246
+		return nil -- 5252
+	end -- 5252
+	local inv = self.run.inventory -- 5254
+	if inv.ammo > 0 and (self.reloadT > 0 or self.reloadOpen) then -- 5254
+		return {kind = "ammo", label = "弹包", count = inv.ammo} -- 5256
 	end -- 5256
-	return nil -- 5258
-end -- 5225
-function Play.prototype.useTacticalItem(self) -- 5262
-	local action = self:getTacticalItemAction() -- 5263
-	if action == nil then -- 5263
-		return false -- 5265
-	end -- 5265
-	local inv = self.run.inventory -- 5267
-	if action.kind == "ammo" then -- 5267
-		return self:useAmmoPack() -- 5269
-	end -- 5269
-	if action.kind == "wedge_reinforce" then -- 5269
-		local w = self:findWedgeTarget() -- 5272
-		if w == nil then -- 5272
-			return false -- 5273
-		end -- 5273
-		local ____opt_151 = w.breakable -- 5273
-		local extraHp = (____opt_151 and ____opt_151.wedgeHp or 1) + self:talentRank("salvage") -- 5274
-		if w.breakable ~= nil then -- 5274
-			local ____w_breakable_153, ____hp_154 = w.breakable, "hp" -- 5274
-			____w_breakable_153[____hp_154] = ____w_breakable_153[____hp_154] + extraHp -- 5276
-		end -- 5276
-		inv.wedge = inv.wedge - 1 -- 5278
-		self.run.props[w.id == nil and "wedge" or w.id] = {broken = w.broken == true, hp = w.breakable == nil and 0 or w.breakable.hp, wedge = true} -- 5279
-		self:flashSet( -- 5281
-			extraHp > 1 and ("钉木楔 · 多承" .. tostring(extraHp)) .. "次" or "钉木楔 · 多承一次", -- 5281
-			1.2 -- 5281
-		) -- 5281
-		self:log("加固 " .. (w.label == nil and "木件" or w.label)) -- 5282
-		self:emit("interactUsed", {kind = "wedge", x = w.x0}) -- 5283
-		return true -- 5284
-	end -- 5284
-	if action.kind == "wedge_place" then -- 5284
-		local p = self.player -- 5287
-		local wx = math.max( -- 5288
-			self.room.minX + 64, -- 5288
-			math.min(self.room.maxX - 64, p.x + p.facing * 32) -- 5288
-		) -- 5288
-		local hp = 1 + self:talentRank("salvage") -- 5289
-		self.fieldWedgeSeq = self.fieldWedgeSeq + 1 -- 5290
-		local wid = "field_wedge_" .. tostring(self.fieldWedgeSeq) -- 5291
-		local ____self_boxes_155 = self.boxes -- 5291
-		____self_boxes_155[#____self_boxes_155 + 1] = { -- 5292
-			x0 = wx - 12, -- 5293
-			x1 = wx + 12, -- 5294
-			y0 = p.y, -- 5295
-			y1 = p.y + 48, -- 5296
-			depth = {min = p.depth - 20, max = p.depth + 20}, -- 5297
-			label = "立起的木楔掩体", -- 5298
-			id = wid, -- 5299
-			breakable = {hp = hp, kind = "thin_wood", wedgeable = true} -- 5300
-		} -- 5300
-		inv.wedge = inv.wedge - 1 -- 5302
-		self:flashSet( -- 5303
-			"立木楔 · 临时挡弹" .. (hp > 1 and ("(" .. tostring(hp)) .. "击)" or ""), -- 5303
-			1.2 -- 5303
-		) -- 5303
-		self:log("立木楔掩体") -- 5304
-		self:emit("interactUsed", {kind = "wedge", x = wx}) -- 5305
-		return true -- 5306
-	end -- 5306
-	if action.kind == "shield" then -- 5306
-		local p = self.player -- 5309
-		local shHp = 1 + self:talentRank("salvage") -- 5310
-		self.bracedShield = { -- 5311
-			x = p.x + p.facing * 26, -- 5311
-			y = p.y, -- 5311
-			w = 30, -- 5311
-			h = 64, -- 5311
-			hp = shHp -- 5311
-		} -- 5311
-		local ____self_boxes_156 = self.boxes -- 5311
-		____self_boxes_156[#____self_boxes_156 + 1] = { -- 5312
-			x0 = self.bracedShield.x - 15, -- 5313
-			x1 = self.bracedShield.x + 15, -- 5313
-			y0 = p.y, -- 5314
-			y1 = p.y + 64, -- 5314
-			depth = {min = -46, max = 46}, -- 5314
-			label = "架起的残盾", -- 5314
-			id = "braced_shield", -- 5314
-			soft = true -- 5315
-		} -- 5315
-		inv.shield = inv.shield - 1 -- 5317
-		self:flashSet( -- 5318
-			shHp > 1 and ("架残盾 · 可挡" .. tostring(shHp)) .. "发" or "架残盾 · 挡一发", -- 5318
-			1.2 -- 5318
-		) -- 5318
-		self:log("架残盾") -- 5319
-		self:emit("interactUsed", {kind = "shield", x = p.x}) -- 5320
-		return true -- 5321
-	end -- 5321
-	if action.kind == "pass" then -- 5321
-		inv.pass = inv.pass - 1 -- 5324
-		self.run.joined = true -- 5325
-		self:flashSet("护送号牌 · 小满跟上", 1.2) -- 5326
-		self:emit("interactUsed", {kind = "pass", x = self.player.x}) -- 5327
-		return true -- 5328
-	end -- 5328
-	return false -- 5330
-end -- 5262
-function Play.prototype.findWedgeTarget(self) -- 5334
-	local best = nil -- 5335
-	local bestD = 0 -- 5336
-	local i = 0 -- 5337
-	do -- 5337
-		i = 0 -- 5338
-		while i < #self.boxes do -- 5338
-			do -- 5338
-				local b = self.boxes[i + 1] -- 5339
-				if b.breakable == nil or b.broken == true or b.breakable.wedgeable == false then -- 5339
-					goto __continue856 -- 5341
-				end -- 5341
-				local ____temp_159 = b.id ~= nil -- 5343
-				if ____temp_159 then -- 5343
-					local ____opt_157 = self.run.props[b.id] -- 5343
-					____temp_159 = (____opt_157 and ____opt_157.wedge) == true -- 5343
-				end -- 5343
-				if ____temp_159 then -- 5343
-					goto __continue856 -- 5344
-				end -- 5344
-				if not self:nearBox(b, 26) then -- 5344
-					goto __continue856 -- 5347
-				end -- 5347
-				local d = math.abs(b.x0 - self.player.x) + math.abs(b.x1 - self.player.x) -- 5349
-				if best == nil or d < bestD then -- 5349
-					best = b -- 5351
-					bestD = d -- 5352
-				end -- 5352
-			end -- 5352
-			::__continue856:: -- 5352
-			i = i + 1 -- 5338
-		end -- 5338
-	end -- 5338
-	return best -- 5355
-end -- 5334
-function Play.prototype.stepCraft(self, input) -- 5363
-	local inv = self.run.inventory -- 5364
-	local required = math.max( -- 5365
-		6, -- 5365
-		CRAFT_TICKS - 6 * self:talentRank("salvage") -- 5365
-	) -- 5365
-	if self.craftT > 0 then -- 5365
-		if not input.interact.held or self.gripping or self.player.rollT > 0 or self.escort.state == "calming" or self.paused then -- 5365
-			self.craftT = 0 -- 5369
-			self:flashSet("制作中断", 0.8) -- 5370
-			return true -- 5371
-		end -- 5371
-		self.craftT = self.craftT + 1 -- 5373
-		if self.craftT >= required then -- 5373
-			if inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP then -- 5373
-				inv.scrap = inv.scrap - 1 -- 5376
-				inv.wedge = inv.wedge + 1 -- 5377
-				self:flashSet("制得木楔", 1.2) -- 5378
-				self:log("制木楔") -- 5379
-				self:emit("craftDone", {item = "wedge", ticks = required}) -- 5380
-			end -- 5380
-			self.craftT = 0 -- 5382
-		end -- 5382
-		return true -- 5384
-	end -- 5384
-	if input.interact.pressed and inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP and self:nearbyCampaignMechanism() == nil then -- 5384
-		self.craftT = 1 -- 5387
-		self:flashSet("握住废木料 · 按住 E 削木楔", 1) -- 5388
-		self:emit("craftStart", {item = "wedge", ticks = required}) -- 5389
-		return true -- 5390
-	end -- 5390
-	return false -- 5392
-end -- 5363
-function Play.prototype.nearBox(self, b, reach) -- 5395
-	local p = self.player -- 5396
-	return p.x + p.w / 2 >= b.x0 - reach and p.x - p.w / 2 <= b.x1 + reach and p.y <= b.y1 + 12 and p.y + p.h >= b.y0 - 12 and overlapsDepth(p.depth, b.depth, INTERACT_DEPTH_REACH) -- 5397
-end -- 5395
-function Play.prototype.nearbyCampaignMechanism(self) -- 5403
-	if not self.isCampaign and not self:isCityExplore() or self.paused or not self.player.alive or self.reloadOpen or self.craftBench.active then -- 5403
-		return nil -- 5404
-	end -- 5404
-	local p = self.player -- 5405
-	local best = nil -- 5406
-	local bestD = 1000000000 -- 5407
-	local i = 0 -- 5408
-	do -- 5408
-		i = 0 -- 5409
-		while i < #self.boxes do -- 5409
-			do -- 5409
-				local b = self.boxes[i + 1] -- 5410
-				if b.interact == nil or b.broken == true or b.hidden == true then -- 5410
-					goto __continue871 -- 5412
-				end -- 5412
-				if not self:nearBox(b, b.interact.reach or 27) then -- 5412
-					goto __continue871 -- 5415
-				end -- 5415
-				local d = math.abs(p.x - (b.x0 + b.x1) / 2) -- 5417
-				if d < bestD then -- 5417
-					bestD = d -- 5419
-					best = b -- 5420
-				end -- 5420
-			end -- 5420
-			::__continue871:: -- 5420
-			i = i + 1 -- 5409
-		end -- 5409
-	end -- 5409
-	return best -- 5423
-end -- 5403
-function Play.prototype.stepCampaign(self, dt, input) -- 5427
-	local wr = self.room -- 5428
-	local p = self.player -- 5429
-	if self.reloadT > 0 then -- 5429
-		self.reloadT = self.reloadT - 1 -- 5431
-	end -- 5431
-	if self.bracedShield ~= nil then -- 5431
-		self.bracedShield.x = p.x + p.facing * 26 -- 5435
-		self.bracedShield.y = p.y -- 5436
-		local shBox = __TS__ArrayFind( -- 5437
-			self.boxes, -- 5437
-			function(____, b) return b.id == "braced_shield" end -- 5437
-		) -- 5437
-		if shBox ~= nil then -- 5437
-			shBox.x0 = self.bracedShield.x - 15 -- 5439
-			shBox.x1 = self.bracedShield.x + 15 -- 5440
-			shBox.y0 = self.bracedShield.y -- 5441
-			shBox.y1 = self.bracedShield.y + self.bracedShield.h -- 5442
-		end -- 5442
-	end -- 5442
-	if wr.key == "s2-drygoods" and self.run.route ~= "drygoods" and p.x >= wr.minX + 160 and p.x < wr.minX + 330 and p.depth <= -24 then -- 5442
-		self.run.route = "drygoods" -- 5448
-		local ____self_run_162 = self.run -- 5449
-		local ____opt_160 = self.run.props.s2_board -- 5449
-		____self_run_162.joined = (____opt_160 and ____opt_160.broken) == true -- 5449
-		self:flashSet(self.run.joined and "转布行线 · 小满同行" or "转布行线 · 放下窗板让小满汇合", 1.5) -- 5450
-		self:log("转布行线") -- 5451
-	end -- 5451
-	if wr.key == "north_road" then -- 5451
-		if not self.northCarryDone and not self.carryOn and p.x >= wr.minX + 760 then -- 5451
-			self.northCarryDone = true -- 5456
-			self.carryOn = true -- 5457
-			self.run.story.carry = true -- 5458
-			self:carryPose() -- 5459
-			self.checkpoint = 760 -- 5460
-			self:captureCheckpoint(760) -- 5461
-			self:flashSet("背起小满 · 沿北山道突围", 1.8) -- 5462
-			self:emit("carryStart", {x = p.x, tied = self.tied, route = self.storyRoute, ticks = self.ticks}) -- 5463
+	if self.reloadOpen then -- 5256
+		return nil -- 5259
+	end -- 5259
+	if inv.wedge > 0 then -- 5259
+		if self:findWedgeTarget() ~= nil then -- 5259
+			return {kind = "wedge_reinforce", label = "钉楔", count = inv.wedge} -- 5263
+		end -- 5263
+		if self:isEscortRoom() then -- 5263
+			return {kind = "wedge_place", label = "立楔", count = inv.wedge} -- 5266
+		end -- 5266
+	end -- 5266
+	local canBraceHere = self.room.key == "c2-granary" and self.player.x >= self.room.minX + 960 and self.player.x <= self.room.minX + 1320 or self:isCityExplore() and self.player.x >= 4400 and self.player.x <= 5040 or self:isEscortRoom() -- 5269
+	if inv.shield > 0 and self.bracedShield == nil and canBraceHere then -- 5269
+		return {kind = "shield", label = "架盾", count = inv.shield} -- 5274
+	end -- 5274
+	if inv.pass > 0 and self.run.joined == false then -- 5274
+		return {kind = "pass", label = "号牌", count = inv.pass} -- 5277
+	end -- 5277
+	return nil -- 5279
+end -- 5246
+function Play.prototype.useTacticalItem(self) -- 5283
+	local action = self:getTacticalItemAction() -- 5284
+	if action == nil then -- 5284
+		return false -- 5286
+	end -- 5286
+	local inv = self.run.inventory -- 5288
+	if action.kind == "ammo" then -- 5288
+		return self:useAmmoPack() -- 5290
+	end -- 5290
+	if action.kind == "wedge_reinforce" then -- 5290
+		local w = self:findWedgeTarget() -- 5293
+		if w == nil then -- 5293
+			return false -- 5294
+		end -- 5294
+		local ____opt_151 = w.breakable -- 5294
+		local extraHp = (____opt_151 and ____opt_151.wedgeHp or 1) + self:talentRank("salvage") -- 5295
+		if w.breakable ~= nil then -- 5295
+			local ____w_breakable_153, ____hp_154 = w.breakable, "hp" -- 5295
+			____w_breakable_153[____hp_154] = ____w_breakable_153[____hp_154] + extraHp -- 5297
+		end -- 5297
+		inv.wedge = inv.wedge - 1 -- 5299
+		self.run.props[w.id == nil and "wedge" or w.id] = {broken = w.broken == true, hp = w.breakable == nil and 0 or w.breakable.hp, wedge = true} -- 5300
+		self:flashSet( -- 5302
+			extraHp > 1 and ("钉木楔 · 多承" .. tostring(extraHp)) .. "次" or "钉木楔 · 多承一次", -- 5302
+			1.2 -- 5302
+		) -- 5302
+		self:log("加固 " .. (w.label == nil and "木件" or w.label)) -- 5303
+		self:emit("interactUsed", {kind = "wedge", x = w.x0}) -- 5304
+		return true -- 5305
+	end -- 5305
+	if action.kind == "wedge_place" then -- 5305
+		local p = self.player -- 5308
+		local wx = math.max( -- 5309
+			self.room.minX + 64, -- 5309
+			math.min(self.room.maxX - 64, p.x + p.facing * 32) -- 5309
+		) -- 5309
+		local hp = 1 + self:talentRank("salvage") -- 5310
+		self.fieldWedgeSeq = self.fieldWedgeSeq + 1 -- 5311
+		local wid = "field_wedge_" .. tostring(self.fieldWedgeSeq) -- 5312
+		local ____self_boxes_155 = self.boxes -- 5312
+		____self_boxes_155[#____self_boxes_155 + 1] = { -- 5313
+			x0 = wx - 12, -- 5314
+			x1 = wx + 12, -- 5315
+			y0 = p.y, -- 5316
+			y1 = p.y + 48, -- 5317
+			depth = {min = p.depth - 20, max = p.depth + 20}, -- 5318
+			label = "立起的木楔掩体", -- 5319
+			id = wid, -- 5320
+			breakable = {hp = hp, kind = "thin_wood", wedgeable = true} -- 5321
+		} -- 5321
+		inv.wedge = inv.wedge - 1 -- 5323
+		self:flashSet( -- 5324
+			"立木楔 · 临时挡弹" .. (hp > 1 and ("(" .. tostring(hp)) .. "击)" or ""), -- 5324
+			1.2 -- 5324
+		) -- 5324
+		self:log("立木楔掩体") -- 5325
+		self:emit("interactUsed", {kind = "wedge", x = wx}) -- 5326
+		return true -- 5327
+	end -- 5327
+	if action.kind == "shield" then -- 5327
+		local p = self.player -- 5330
+		local shHp = 1 + self:talentRank("salvage") -- 5331
+		self.bracedShield = { -- 5332
+			x = p.x + p.facing * 26, -- 5332
+			y = p.y, -- 5332
+			w = 30, -- 5332
+			h = 64, -- 5332
+			hp = shHp -- 5332
+		} -- 5332
+		local ____self_boxes_156 = self.boxes -- 5332
+		____self_boxes_156[#____self_boxes_156 + 1] = { -- 5333
+			x0 = self.bracedShield.x - 15, -- 5334
+			x1 = self.bracedShield.x + 15, -- 5334
+			y0 = p.y, -- 5335
+			y1 = p.y + 64, -- 5335
+			depth = {min = -46, max = 46}, -- 5335
+			label = "架起的残盾", -- 5335
+			id = "braced_shield", -- 5335
+			soft = true -- 5336
+		} -- 5336
+		inv.shield = inv.shield - 1 -- 5338
+		self:flashSet( -- 5339
+			shHp > 1 and ("架残盾 · 可挡" .. tostring(shHp)) .. "发" or "架残盾 · 挡一发", -- 5339
+			1.2 -- 5339
+		) -- 5339
+		self:log("架残盾") -- 5340
+		self:emit("interactUsed", {kind = "shield", x = p.x}) -- 5341
+		return true -- 5342
+	end -- 5342
+	if action.kind == "pass" then -- 5342
+		inv.pass = inv.pass - 1 -- 5345
+		self.run.joined = true -- 5346
+		self:flashSet("护送号牌 · 小满跟上", 1.2) -- 5347
+		self:emit("interactUsed", {kind = "pass", x = self.player.x}) -- 5348
+		return true -- 5349
+	end -- 5349
+	return false -- 5351
+end -- 5283
+function Play.prototype.findWedgeTarget(self) -- 5355
+	local best = nil -- 5356
+	local bestD = 0 -- 5357
+	local i = 0 -- 5358
+	do -- 5358
+		i = 0 -- 5359
+		while i < #self.boxes do -- 5359
+			do -- 5359
+				local b = self.boxes[i + 1] -- 5360
+				if b.breakable == nil or b.broken == true or b.breakable.wedgeable == false then -- 5360
+					goto __continue859 -- 5362
+				end -- 5362
+				local ____temp_159 = b.id ~= nil -- 5364
+				if ____temp_159 then -- 5364
+					local ____opt_157 = self.run.props[b.id] -- 5364
+					____temp_159 = (____opt_157 and ____opt_157.wedge) == true -- 5364
+				end -- 5364
+				if ____temp_159 then -- 5364
+					goto __continue859 -- 5365
+				end -- 5365
+				if not self:nearBox(b, 26) then -- 5365
+					goto __continue859 -- 5368
+				end -- 5368
+				local d = math.abs(b.x0 - self.player.x) + math.abs(b.x1 - self.player.x) -- 5370
+				if best == nil or d < bestD then -- 5370
+					best = b -- 5372
+					bestD = d -- 5373
+				end -- 5373
+			end -- 5373
+			::__continue859:: -- 5373
+			i = i + 1 -- 5359
+		end -- 5359
+	end -- 5359
+	return best -- 5376
+end -- 5355
+function Play.prototype.stepCraft(self, input) -- 5384
+	local inv = self.run.inventory -- 5385
+	local required = math.max( -- 5386
+		6, -- 5386
+		CRAFT_TICKS - 6 * self:talentRank("salvage") -- 5386
+	) -- 5386
+	if self.craftT > 0 then -- 5386
+		if not input.interact.held or self.gripping or self.player.rollT > 0 or self.escort.state == "calming" or self.paused then -- 5386
+			self.craftT = 0 -- 5390
+			self:flashSet("制作中断", 0.8) -- 5391
+			return true -- 5392
+		end -- 5392
+		self.craftT = self.craftT + 1 -- 5394
+		if self.craftT >= required then -- 5394
+			if inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP then -- 5394
+				inv.scrap = inv.scrap - 1 -- 5397
+				inv.wedge = inv.wedge + 1 -- 5398
+				self:flashSet("制得木楔", 1.2) -- 5399
+				self:log("制木楔") -- 5400
+				self:emit("craftDone", {item = "wedge", ticks = required}) -- 5401
+			end -- 5401
+			self.craftT = 0 -- 5403
+		end -- 5403
+		return true -- 5405
+	end -- 5405
+	if input.interact.pressed and inv.scrap > 0 and inv.wedge < CONSUMABLE_CAP and self:nearbyCampaignMechanism() == nil then -- 5405
+		self.craftT = 1 -- 5408
+		self:flashSet("握住废木料 · 按住 E 削木楔", 1) -- 5409
+		self:emit("craftStart", {item = "wedge", ticks = required}) -- 5410
+		return true -- 5411
+	end -- 5411
+	return false -- 5413
+end -- 5384
+function Play.prototype.nearBox(self, b, reach) -- 5416
+	local p = self.player -- 5417
+	return p.x + p.w / 2 >= b.x0 - reach and p.x - p.w / 2 <= b.x1 + reach and p.y <= b.y1 + 12 and p.y + p.h >= b.y0 - 12 and overlapsDepth(p.depth, b.depth, INTERACT_DEPTH_REACH) -- 5418
+end -- 5416
+function Play.prototype.nearbyCampaignMechanism(self) -- 5424
+	if not self.isCampaign and not self:isCityExplore() or self.paused or not self.player.alive or self.reloadOpen or self.craftBench.active then -- 5424
+		return nil -- 5425
+	end -- 5425
+	local p = self.player -- 5426
+	local best = nil -- 5427
+	local bestD = 1000000000 -- 5428
+	local i = 0 -- 5429
+	do -- 5429
+		i = 0 -- 5430
+		while i < #self.boxes do -- 5430
+			do -- 5430
+				local b = self.boxes[i + 1] -- 5431
+				if b.interact == nil or b.broken == true or b.hidden == true then -- 5431
+					goto __continue874 -- 5433
+				end -- 5433
+				if not self:nearBox(b, b.interact.reach or 27) then -- 5433
+					goto __continue874 -- 5436
+				end -- 5436
+				local d = math.abs(p.x - (b.x0 + b.x1) / 2) -- 5438
+				if d < bestD then -- 5438
+					bestD = d -- 5440
+					best = b -- 5441
+				end -- 5441
+			end -- 5441
+			::__continue874:: -- 5441
+			i = i + 1 -- 5430
+		end -- 5430
+	end -- 5430
+	return best -- 5444
+end -- 5424
+function Play.prototype.stepCampaign(self, dt, input) -- 5448
+	local wr = self.room -- 5449
+	local p = self.player -- 5450
+	if self.reloadT > 0 then -- 5450
+		self.reloadT = self.reloadT - 1 -- 5452
+	end -- 5452
+	if self.bracedShield ~= nil then -- 5452
+		self.bracedShield.x = p.x + p.facing * 26 -- 5456
+		self.bracedShield.y = p.y -- 5457
+		local shBox = __TS__ArrayFind( -- 5458
+			self.boxes, -- 5458
+			function(____, b) return b.id == "braced_shield" end -- 5458
+		) -- 5458
+		if shBox ~= nil then -- 5458
+			shBox.x0 = self.bracedShield.x - 15 -- 5460
+			shBox.x1 = self.bracedShield.x + 15 -- 5461
+			shBox.y0 = self.bracedShield.y -- 5462
+			shBox.y1 = self.bracedShield.y + self.bracedShield.h -- 5463
 		end -- 5463
-		if not self.northBenchRestDone and p.x >= wr.minX + 2460 then -- 5463
-			self.northBenchRestDone = true -- 5466
-			self.carryOn = false -- 5467
-			self.run.story.carry = false -- 5468
-			self:placeActorSafely(self.partner, 2508, 0, 14) -- 5469
-			self.checkpoint = 2480 -- 5470
-			self:captureCheckpoint(2480) -- 5471
-			self:flashSet("山腰避风棚 · 放下小满歇口气", 1.8) -- 5472
-			self:startStoryDialog("north_bench_rest", INTERACTIVE_STORY_SEQUENCES.north_bench_rest) -- 5473
-		end -- 5473
-		if input.interact.pressed and self:inCraftBenchReach() then -- 5473
-			self:openCraftBench() -- 5476
-			return -- 5477
-		end -- 5477
-		if self.northBenchRestDone and not self.carryOn and p.x >= wr.minX + 3080 then -- 5477
-			self.carryOn = true -- 5480
-			self.run.story.carry = true -- 5481
-			self:carryPose() -- 5482
-			self.checkpoint = 3140 -- 5483
-			self:captureCheckpoint(3140) -- 5484
-			self:flashSet("重新背起小满 · 破晓赴北塔", 1.6) -- 5485
-			local ____temp_165 = self.storyRoute == "soldier" -- 5486
-			if ____temp_165 then -- 5486
-				local ____opt_163 = self.run.story.talents -- 5486
-				____temp_165 = (____opt_163 and ____opt_163.deferred) == true -- 5486
-			end -- 5486
-			if ____temp_165 then -- 5486
-				self:triggerDeferredEscort3Draft() -- 5487
-			end -- 5487
-		end -- 5487
-	end -- 5487
-	if wr.key == "escort3" then -- 5487
-		if input.interact.pressed and self:inCraftBenchReach() then -- 5487
-			self:openCraftBench() -- 5493
-			return -- 5494
+	end -- 5463
+	if wr.key == "s2-drygoods" and self.run.route ~= "drygoods" and p.x >= wr.minX + 160 and p.x < wr.minX + 330 and p.depth <= -24 then -- 5463
+		self.run.route = "drygoods" -- 5469
+		local ____self_run_162 = self.run -- 5470
+		local ____opt_160 = self.run.props.s2_board -- 5470
+		____self_run_162.joined = (____opt_160 and ____opt_160.broken) == true -- 5470
+		self:flashSet(self.run.joined and "转布行线 · 小满同行" or "转布行线 · 放下窗板让小满汇合", 1.5) -- 5471
+		self:log("转布行线") -- 5472
+	end -- 5472
+	if wr.key == "north_road" then -- 5472
+		if not self.northCarryDone and not self.carryOn and p.x >= wr.minX + 760 then -- 5472
+			self.northCarryDone = true -- 5477
+			self.carryOn = true -- 5478
+			self.run.story.carry = true -- 5479
+			self:carryPose() -- 5480
+			self.checkpoint = 760 -- 5481
+			self:captureCheckpoint(760) -- 5482
+			self:flashSet("背起小满 · 沿北山道突围", 1.8) -- 5483
+			self:emit("carryStart", {x = p.x, tied = self.tied, route = self.storyRoute, ticks = self.ticks}) -- 5484
+		end -- 5484
+		if not self.northBenchRestDone and p.x >= wr.minX + 2460 then -- 5484
+			self.northBenchRestDone = true -- 5487
+			self.carryOn = false -- 5488
+			self.run.story.carry = false -- 5489
+			self:placeActorSafely(self.partner, 2508, 0, 14) -- 5490
+			self.checkpoint = 2480 -- 5491
+			self:captureCheckpoint(2480) -- 5492
+			self:flashSet("山腰避风棚 · 放下小满歇口气", 1.8) -- 5493
+			self:startStoryDialog("north_bench_rest", INTERACTIVE_STORY_SEQUENCES.north_bench_rest) -- 5494
 		end -- 5494
-		local ____temp_168 = self.storyRoute == "soldier" -- 5496
-		if ____temp_168 then -- 5496
-			local ____opt_166 = self.run.story.talents -- 5496
-			____temp_168 = (____opt_166 and ____opt_166.deferred) == true -- 5496
-		end -- 5496
-		if ____temp_168 and p.x >= wr.minX + 940 then -- 5496
-			self:triggerDeferredEscort3Draft() -- 5497
-		end -- 5497
-	end -- 5497
-	local i = 0 -- 5501
-	do -- 5501
-		i = 0 -- 5502
-		while i < #self.pickups do -- 5502
-			do -- 5502
-				local pk = self.pickups[i + 1] -- 5503
-				if self.run.taken[pk.id] == true then -- 5503
-					goto __continue891 -- 5505
-				end -- 5505
-				local sameDepth = overlapsDepth(p.depth, {min = (pk.depth or 0) - 10, max = (pk.depth or 0) + 10}, 10) -- 5507
-				local dy = math.abs(pk.y + (pk.depth or 0) - (p.y + p.depth)) -- 5508
-				if math.abs(pk.x - p.x) >= 44 or dy >= 60 or not sameDepth then -- 5508
-					__TS__Delete(self.rejectedPickupsInReach, pk.id) -- 5510
-					goto __continue891 -- 5511
-				end -- 5511
-				if not self:addItem(pk.kind) then -- 5511
-					if not self.rejectedPickupsInReach[pk.id] then -- 5511
-						self.rejectedPickupsInReach[pk.id] = true -- 5516
-						self:flashSet(("背包满了 · " .. pk.label) .. " 留在原地", 1) -- 5517
-						self:log("满包拒绝 " .. pk.kind) -- 5518
-						self:emit("pickupRejected", {kind = pk.kind, x = pk.x, y = pk.y}) -- 5519
-					end -- 5519
-					goto __continue891 -- 5521
-				end -- 5521
-				__TS__Delete(self.rejectedPickupsInReach, pk.id) -- 5523
-				self.run.taken[pk.id] = true -- 5524
-				self:flashSet("拾取 " .. pk.label, 1) -- 5525
-				self:log((("拾取 " .. pk.kind) .. " ") .. pk.label) -- 5526
-				self:emit("pickup", {kind = pk.kind, x = pk.x, y = pk.y, label = pk.label}) -- 5527
-			end -- 5527
-			::__continue891:: -- 5527
-			i = i + 1 -- 5502
-		end -- 5502
-	end -- 5502
-	self.calmConsumed = false -- 5530
-	local ____temp_174 = self.partner.alive and self.run.joined -- 5531
-	if ____temp_174 then -- 5531
-		local ____opt_169 = self.room.campaign -- 5531
-		local ____temp_173 = (____opt_169 and ____opt_169.chapter) == "S" -- 5532
-		if not ____temp_173 then -- 5532
-			local ____opt_171 = self.room.campaign -- 5532
-			____temp_173 = (____opt_171 and ____opt_171.chapter) == "C" -- 5532
-		end -- 5532
-		____temp_174 = ____temp_173 -- 5531
-	end -- 5531
-	if ____temp_174 and (self.escort.fear > 0 or self.escort.state == "frozen" or self.escort.state == "calming") then -- 5531
-		local dist = inReachDepth(p.depth, self.partner.depth) and math.abs(p.x - self.partner.x) or 1000000000 -- 5534
-		local hadK1 = self.escort.knock1 -- 5535
-		local hadK2 = self.escort.knock2 -- 5536
-		self.calmConsumed = self.escort:update( -- 5537
-			input, -- 5537
-			p.x, -- 5537
-			p.facing, -- 5537
-			self.partner.x, -- 5537
-			dist -- 5537
-		) -- 5537
-		if not hadK1 and self.escort.knock1 then -- 5537
-			self:emit("knock", {count = 1, x = self.partner.x, room = self.room.key}) -- 5539
-		end -- 5539
-		if not hadK2 and self.escort.knock2 then -- 5539
-			self:emit("knock", {count = 2, x = self.partner.x, room = self.room.key}) -- 5542
-		end -- 5542
-		self.partner.crouch = self.escort.crouchPose -- 5544
-		self.partner.h = self.partner.crouch and CHILD_CROUCH_H or CHILD_H -- 5545
-	end -- 5545
-	local cartOwnsInteract = self.room.cart.bodyW > 0 and not self.cartDocked and (self.gripping or self:cartHandleInReach()) -- 5547
-	if not self.calmConsumed and not self:stepCraft(input) and input.interact.pressed and not cartOwnsInteract then -- 5547
-		self:campaignInteract() -- 5549
-	end -- 5549
-	self:stepCampaignCart(dt, input) -- 5551
-	self:stepCampaignGoal() -- 5552
-	self:campaignCheckpoint() -- 5553
-end -- 5427
-function Play.prototype.campaignCheckpoint(self) -- 5557
-	local i = 0 -- 5558
-	do -- 5558
-		i = 0 -- 5559
-		while i < #self.room.marks do -- 5559
-			do -- 5559
-				local m = self.room.marks[i + 1] -- 5560
-				if m.kind ~= 0 then -- 5560
-					goto __continue902 -- 5562
-				end -- 5562
-				local dx = self.player.x - m.x -- 5564
-				local dy = self.player.y - m.y -- 5565
-				if dx * dx + dy * dy < 26 * 26 and self.checkpoint ~= m.x then -- 5565
-					self.checkpoint = m.x -- 5567
-					self:captureCheckpoint(m.x) -- 5568
-					self:flashSet("检查点", 1) -- 5569
-				end -- 5569
-			end -- 5569
-			::__continue902:: -- 5569
-			i = i + 1 -- 5559
-		end -- 5559
-	end -- 5559
-end -- 5557
-function Play.prototype.campaignInteract(self) -- 5575
-	local b = self:nearbyCampaignMechanism() -- 5576
-	if b ~= nil then -- 5576
-		self:useInteract(b) -- 5578
-		return -- 5579
-	end -- 5579
-	if self:useTacticalItem() then -- 5579
-		return -- 5582
-	end -- 5582
-	self:flashSet(self.hint == "" and "这里没有可用的机关" or self.hint, 0.8) -- 5584
-end -- 5575
-function Play.prototype.useInteract(self, b) -- 5587
-	local kind = b.interact == nil and "" or b.interact.kind -- 5588
-	local wr = self.room -- 5589
-	if kind == "open_board" then -- 5589
-		b.broken = true -- 5591
-		self.run.props.s2_board = {broken = true, hp = 0, wedge = false} -- 5592
-		for ____, cover in ipairs(self.boxes) do -- 5593
-			if cover.id == "s2_board_cover" then -- 5593
-				cover.broken = false -- 5595
-				cover.hidden = false -- 5596
-			end -- 5596
-		end -- 5596
-		self.run.props.s2_board_cover = {broken = false, hp = 0, wedge = false, revealed = true} -- 5599
-		self.run.joined = true -- 5600
-		self:flashSet("放下窗板 · 小满跟上", 1.4) -- 5601
-		self:log("放下窗板") -- 5602
-		self:emit("interactUsed", {kind = "open_board", x = b.x0}) -- 5603
-		return -- 5604
-	end -- 5604
-	if kind == "lower_curtain" then -- 5604
-		for ____, curtain in ipairs(self.boxes) do -- 5607
-			if curtain.id == "c2_curtain" then -- 5607
-				curtain.broken = false -- 5609
-				curtain.hidden = false -- 5610
-			end -- 5610
-		end -- 5610
-		self.run.props.c2_curtain = {broken = false, hp = 0, wedge = false, revealed = true} -- 5613
-		self:flashSet("放下木帘 · 暴露轨段有遮挡", 1.4) -- 5614
-		self:log("放下木帘") -- 5615
-		self:emit("interactUsed", {kind = "lower_curtain", x = b.x0}) -- 5616
-		return -- 5617
-	end -- 5617
-	if kind == "raise_latch" then -- 5617
-		local isGranaryLatch = wr.key == "c2-granary" or wr.key == "city_night" and b.id == "c2_latch" -- 5620
-		if isGranaryLatch and not self.cartDocked then -- 5620
-			self:flashSet("车轮还没入窝 · 先把红布板车推到底", 1.2) -- 5622
-			return -- 5623
-		end -- 5623
-		b.broken = true -- 5625
-		self.objectiveDone = true -- 5626
-		if wr.key == "c1-yard" or wr.key == "city_night" and b.id == "c1_latch" then -- 5626
-			self.run.c1Latch = true -- 5629
-			self.run.joined = true -- 5630
-			for ____, door in ipairs(self.boxes) do -- 5631
-				if door.id == "c1_door" then -- 5631
-					door.broken = true -- 5633
-				end -- 5633
-			end -- 5633
-			self.run.props.c1_door = {broken = true, hp = 0, wedge = false} -- 5636
-		else -- 5636
-			self.run.c2Latch = true -- 5638
-			self.run.joined = true -- 5639
-			for ____, door in ipairs(self.boxes) do -- 5640
-				if door.id == "c2_gate_door" then -- 5640
-					door.broken = true -- 5642
-				end -- 5642
-			end -- 5642
-			self.run.props.c2_gate_door = {broken = true, hp = 0, wedge = false} -- 5645
-		end -- 5645
-		self.run.props[b.id or "latch"] = {broken = true, hp = 0, wedge = false} -- 5647
-		self:emit("objectiveDone", {goal = "raise_latch", room = wr.key}) -- 5648
-		self:log("抬闩") -- 5649
-		self:flashSet("抬闩 · 通路打开", 1.4) -- 5650
-		self:emit("interactUsed", {kind = "raise_latch", x = b.x0}) -- 5651
-	end -- 5651
-end -- 5587
-function Play.prototype.stepCampaignCart(self, dt, input) -- 5656
-	local wr = self.room -- 5657
-	local c = wr.cart -- 5658
-	if c.bodyW <= 0 then -- 5658
-		return -- 5660
-	end -- 5660
-	local p = self.player -- 5662
-	local handleX = self.cartAxle + c.handleOffset -- 5663
-	if not self.gripping then -- 5663
-		local ____temp_175 -- 5665
-		if wr.key == "city_night" then -- 5665
-			____temp_175 = self.run.c2Latch == true -- 5665
-		else -- 5665
-			____temp_175 = self.objectiveDone -- 5665
-		end -- 5665
-		local cartBlocked = ____temp_175 -- 5665
-		if input.interact.pressed and not self.cartDocked and math.abs(p.x - handleX) <= ____exports.CART_REACH and math.abs(p.y - c.baseY) <= 40 and inReachDepth(p.depth, c.depth or 0) and not cartBlocked then -- 5665
-			self.gripping = true -- 5668
-			self:flashSet("握住车柄 · 往右推车", 1) -- 5669
-		end -- 5669
-		return -- 5671
-	end -- 5671
-	if input.interact.pressed then -- 5671
-		self.gripping = false -- 5674
-		self:flashSet("松手", 0.5) -- 5675
-		return -- 5676
-	end -- 5676
-	if not self.cartDocked then -- 5676
-		if input.moveX ~= 0 and not self:stuckCart() then -- 5676
-			self.cartAxle = math.max( -- 5680
-				c.startX, -- 5680
-				math.min(c.endX, self.cartAxle + input.moveX * CART_SPEED * dt) -- 5680
-			) -- 5680
-		end -- 5680
-		if not self.cartExposed and self.cartAxle >= wr.minX + 1240 and self.cartAxle <= wr.minX + 1360 then -- 5680
-			self.cartExposed = true -- 5685
-			local gun = nil -- 5686
-			local gi = 0 -- 5687
-			do -- 5687
-				gi = 0 -- 5688
-				while gi < #self.enemies do -- 5688
-					local e = self.enemies[gi + 1] -- 5689
-					if e.alive and e.kind == "gunner" and math.abs((e.depth or 0) - p.depth) <= 44 then -- 5689
-						gun = e -- 5691
-						break -- 5692
-					end -- 5692
-					gi = gi + 1 -- 5688
-				end -- 5688
-			end -- 5688
-			if gun ~= nil then -- 5688
-				self:campaignEnemyFire(gun) -- 5696
-			end -- 5696
-		end -- 5696
-		p.x = self.cartAxle + c.handleOffset -- 5699
-		p.y = c.baseY -- 5700
-		p.depth = c.depth or 0 -- 5701
-		p.vx = 0 -- 5702
-		if math.abs(self.cartAxle - c.endX) < 0.5 then -- 5702
-			self.cartAxle = c.endX -- 5704
-			self.cartDocked = true -- 5705
-			self.gripping = false -- 5706
-			self.run.props.c2_cart = {broken = true, hp = 0, wedge = false} -- 5707
-			self:emit("cartDocked", {axle = self.cartAxle, playerX = p.x, room = wr.key}) -- 5708
-			self:flashSet("车轮入窝", 1.2) -- 5709
-			self:log("车轮入窝") -- 5710
-		end -- 5710
-	end -- 5710
-end -- 5656
-function Play.prototype.stuckCart(self) -- 5716
-	local i = 0 -- 5717
-	do -- 5717
-		i = 0 -- 5718
-		while i < #self.boxes do -- 5718
-			do -- 5718
-				local b = self.boxes[i + 1] -- 5719
-				if b.broken == true or b.breakable == nil or b.soft == true then -- 5719
-					goto __continue942 -- 5721
-				end -- 5721
-				local front = self.cartAxle + self.room.cart.bodyW / 2 -- 5723
-				if b.y0 < 40 and b.x0 < front + 10 and b.x1 > front - 10 then -- 5723
-					return true -- 5725
-				end -- 5725
-			end -- 5725
-			::__continue942:: -- 5725
-			i = i + 1 -- 5718
-		end -- 5718
-	end -- 5718
-	return false -- 5728
-end -- 5716
-function Play.prototype.stepCampaignGoal(self) -- 5732
-	local wr = self.room -- 5733
-	local c = wr.campaign -- 5734
-	if c == nil then -- 5734
-		return -- 5736
-	end -- 5736
-	if wr.key == "c2-granary" and self.cartDocked and self.run.c2Latch == true then -- 5736
-		self.objectiveDone = true -- 5739
+		if input.interact.pressed and self:inCraftBenchReach() then -- 5494
+			self:openCraftBench() -- 5497
+			return -- 5498
+		end -- 5498
+		if self.northBenchRestDone and not self.carryOn and p.x >= wr.minX + 3080 then -- 5498
+			self.carryOn = true -- 5501
+			self.run.story.carry = true -- 5502
+			self:carryPose() -- 5503
+			self.checkpoint = 3140 -- 5504
+			self:captureCheckpoint(3140) -- 5505
+			self:flashSet("重新背起小满 · 破晓赴北塔", 1.6) -- 5506
+			local ____temp_165 = self.storyRoute == "soldier" -- 5507
+			if ____temp_165 then -- 5507
+				local ____opt_163 = self.run.story.talents -- 5507
+				____temp_165 = (____opt_163 and ____opt_163.deferred) == true -- 5507
+			end -- 5507
+			if ____temp_165 then -- 5507
+				self:triggerDeferredEscort3Draft() -- 5508
+			end -- 5508
+		end -- 5508
+	end -- 5508
+	if wr.key == "escort3" then -- 5508
+		if input.interact.pressed and self:inCraftBenchReach() then -- 5508
+			self:openCraftBench() -- 5514
+			return -- 5515
+		end -- 5515
+		local ____temp_168 = self.storyRoute == "soldier" -- 5517
+		if ____temp_168 then -- 5517
+			local ____opt_166 = self.run.story.talents -- 5517
+			____temp_168 = (____opt_166 and ____opt_166.deferred) == true -- 5517
+		end -- 5517
+		if ____temp_168 and p.x >= wr.minX + 940 then -- 5517
+			self:triggerDeferredEscort3Draft() -- 5518
+		end -- 5518
+	end -- 5518
+	local i = 0 -- 5522
+	do -- 5522
+		i = 0 -- 5523
+		while i < #self.pickups do -- 5523
+			do -- 5523
+				local pk = self.pickups[i + 1] -- 5524
+				if self.run.taken[pk.id] == true then -- 5524
+					goto __continue894 -- 5526
+				end -- 5526
+				local sameDepth = overlapsDepth(p.depth, {min = (pk.depth or 0) - 10, max = (pk.depth or 0) + 10}, 10) -- 5528
+				local dy = math.abs(pk.y + (pk.depth or 0) - (p.y + p.depth)) -- 5529
+				if math.abs(pk.x - p.x) >= 44 or dy >= 60 or not sameDepth then -- 5529
+					__TS__Delete(self.rejectedPickupsInReach, pk.id) -- 5531
+					goto __continue894 -- 5532
+				end -- 5532
+				if not self:addItem(pk.kind) then -- 5532
+					if not self.rejectedPickupsInReach[pk.id] then -- 5532
+						self.rejectedPickupsInReach[pk.id] = true -- 5537
+						self:flashSet(("背包满了 · " .. pk.label) .. " 留在原地", 1) -- 5538
+						self:log("满包拒绝 " .. pk.kind) -- 5539
+						self:emit("pickupRejected", {kind = pk.kind, x = pk.x, y = pk.y}) -- 5540
+					end -- 5540
+					goto __continue894 -- 5542
+				end -- 5542
+				__TS__Delete(self.rejectedPickupsInReach, pk.id) -- 5544
+				self.run.taken[pk.id] = true -- 5545
+				self:flashSet("拾取 " .. pk.label, 1) -- 5546
+				self:log((("拾取 " .. pk.kind) .. " ") .. pk.label) -- 5547
+				self:emit("pickup", {kind = pk.kind, x = pk.x, y = pk.y, label = pk.label}) -- 5548
+			end -- 5548
+			::__continue894:: -- 5548
+			i = i + 1 -- 5523
+		end -- 5523
+	end -- 5523
+	self.calmConsumed = false -- 5551
+	local ____temp_174 = self.partner.alive and self.run.joined -- 5552
+	if ____temp_174 then -- 5552
+		local ____opt_169 = self.room.campaign -- 5552
+		local ____temp_173 = (____opt_169 and ____opt_169.chapter) == "S" -- 5553
+		if not ____temp_173 then -- 5553
+			local ____opt_171 = self.room.campaign -- 5553
+			____temp_173 = (____opt_171 and ____opt_171.chapter) == "C" -- 5553
+		end -- 5553
+		____temp_174 = ____temp_173 -- 5552
+	end -- 5552
+	if ____temp_174 and (self.escort.fear > 0 or self.escort.state == "frozen" or self.escort.state == "calming") then -- 5552
+		local dist = inReachDepth(p.depth, self.partner.depth) and math.abs(p.x - self.partner.x) or 1000000000 -- 5555
+		local hadK1 = self.escort.knock1 -- 5556
+		local hadK2 = self.escort.knock2 -- 5557
+		self.calmConsumed = self.escort:update( -- 5558
+			input, -- 5558
+			p.x, -- 5558
+			p.facing, -- 5558
+			self.partner.x, -- 5558
+			dist -- 5558
+		) -- 5558
+		if not hadK1 and self.escort.knock1 then -- 5558
+			self:emit("knock", {count = 1, x = self.partner.x, room = self.room.key}) -- 5560
+		end -- 5560
+		if not hadK2 and self.escort.knock2 then -- 5560
+			self:emit("knock", {count = 2, x = self.partner.x, room = self.room.key}) -- 5563
+		end -- 5563
+		self.partner.crouch = self.escort.crouchPose -- 5565
+		self.partner.h = self.partner.crouch and CHILD_CROUCH_H or CHILD_H -- 5566
+	end -- 5566
+	local cartOwnsInteract = self.room.cart.bodyW > 0 and not self.cartDocked and (self.gripping or self:cartHandleInReach()) -- 5568
+	if not self.calmConsumed and not self:stepCraft(input) and input.interact.pressed and not cartOwnsInteract then -- 5568
+		self:campaignInteract() -- 5570
+	end -- 5570
+	self:stepCampaignCart(dt, input) -- 5572
+	self:stepCampaignGoal() -- 5573
+	self:campaignCheckpoint() -- 5574
+end -- 5448
+function Play.prototype.campaignCheckpoint(self) -- 5578
+	local i = 0 -- 5579
+	do -- 5579
+		i = 0 -- 5580
+		while i < #self.room.marks do -- 5580
+			do -- 5580
+				local m = self.room.marks[i + 1] -- 5581
+				if m.kind ~= 0 then -- 5581
+					goto __continue905 -- 5583
+				end -- 5583
+				local dx = self.player.x - m.x -- 5585
+				local dy = self.player.y - m.y -- 5586
+				if dx * dx + dy * dy < 26 * 26 and self.checkpoint ~= m.x then -- 5586
+					self.checkpoint = m.x -- 5588
+					self:captureCheckpoint(m.x) -- 5589
+					self:flashSet("检查点", 1) -- 5590
+				end -- 5590
+			end -- 5590
+			::__continue905:: -- 5590
+			i = i + 1 -- 5580
+		end -- 5580
+	end -- 5580
+end -- 5578
+function Play.prototype.campaignInteract(self) -- 5596
+	local b = self:nearbyCampaignMechanism() -- 5597
+	if b ~= nil then -- 5597
+		self:useInteract(b) -- 5599
+		return -- 5600
+	end -- 5600
+	if self:useTacticalItem() then -- 5600
+		return -- 5603
+	end -- 5603
+	self:flashSet(self.hint == "" and "这里没有可用的机关" or self.hint, 0.8) -- 5605
+end -- 5596
+function Play.prototype.useInteract(self, b) -- 5608
+	local kind = b.interact == nil and "" or b.interact.kind -- 5609
+	local wr = self.room -- 5610
+	if kind == "open_board" then -- 5610
+		b.broken = true -- 5612
+		self.run.props.s2_board = {broken = true, hp = 0, wedge = false} -- 5613
+		for ____, cover in ipairs(self.boxes) do -- 5614
+			if cover.id == "s2_board_cover" then -- 5614
+				cover.broken = false -- 5616
+				cover.hidden = false -- 5617
+			end -- 5617
+		end -- 5617
+		self.run.props.s2_board_cover = {broken = false, hp = 0, wedge = false, revealed = true} -- 5620
+		self.run.joined = true -- 5621
+		self:flashSet("放下窗板 · 小满跟上", 1.4) -- 5622
+		self:log("放下窗板") -- 5623
+		self:emit("interactUsed", {kind = "open_board", x = b.x0}) -- 5624
+		return -- 5625
+	end -- 5625
+	if kind == "lower_curtain" then -- 5625
+		for ____, curtain in ipairs(self.boxes) do -- 5628
+			if curtain.id == "c2_curtain" then -- 5628
+				curtain.broken = false -- 5630
+				curtain.hidden = false -- 5631
+			end -- 5631
+		end -- 5631
+		self.run.props.c2_curtain = {broken = false, hp = 0, wedge = false, revealed = true} -- 5634
+		self:flashSet("放下木帘 · 暴露轨段有遮挡", 1.4) -- 5635
+		self:log("放下木帘") -- 5636
+		self:emit("interactUsed", {kind = "lower_curtain", x = b.x0}) -- 5637
+		return -- 5638
+	end -- 5638
+	if kind == "raise_latch" then -- 5638
+		local isGranaryLatch = wr.key == "c2-granary" or wr.key == "city_night" and b.id == "c2_latch" -- 5641
+		if isGranaryLatch and not self.cartDocked then -- 5641
+			self:flashSet("车轮还没入窝 · 先把红布板车推到底", 1.2) -- 5643
+			return -- 5644
+		end -- 5644
+		b.broken = true -- 5646
+		self.objectiveDone = true -- 5647
+		if wr.key == "c1-yard" or wr.key == "city_night" and b.id == "c1_latch" then -- 5647
+			self.run.c1Latch = true -- 5650
+			self.run.joined = true -- 5651
+			for ____, door in ipairs(self.boxes) do -- 5652
+				if door.id == "c1_door" then -- 5652
+					door.broken = true -- 5654
+				end -- 5654
+			end -- 5654
+			self.run.props.c1_door = {broken = true, hp = 0, wedge = false} -- 5657
+		else -- 5657
+			self.run.c2Latch = true -- 5659
+			self.run.joined = true -- 5660
+			for ____, door in ipairs(self.boxes) do -- 5661
+				if door.id == "c2_gate_door" then -- 5661
+					door.broken = true -- 5663
+				end -- 5663
+			end -- 5663
+			self.run.props.c2_gate_door = {broken = true, hp = 0, wedge = false} -- 5666
+		end -- 5666
+		self.run.props[b.id or "latch"] = {broken = true, hp = 0, wedge = false} -- 5668
+		self:emit("objectiveDone", {goal = "raise_latch", room = wr.key}) -- 5669
+		self:log("抬闩") -- 5670
+		self:flashSet("抬闩 · 通路打开", 1.4) -- 5671
+		self:emit("interactUsed", {kind = "raise_latch", x = b.x0}) -- 5672
+	end -- 5672
+end -- 5608
+function Play.prototype.stepCampaignCart(self, dt, input) -- 5677
+	local wr = self.room -- 5678
+	local c = wr.cart -- 5679
+	if c.bodyW <= 0 then -- 5679
+		return -- 5681
+	end -- 5681
+	local p = self.player -- 5683
+	local handleX = self.cartAxle + c.handleOffset -- 5684
+	if not self.gripping then -- 5684
+		local ____temp_175 -- 5686
+		if wr.key == "city_night" then -- 5686
+			____temp_175 = self.run.c2Latch == true -- 5686
+		else -- 5686
+			____temp_175 = self.objectiveDone -- 5686
+		end -- 5686
+		local cartBlocked = ____temp_175 -- 5686
+		if input.interact.pressed and not self.cartDocked and math.abs(p.x - handleX) <= ____exports.CART_REACH and math.abs(p.y - c.baseY) <= 40 and inReachDepth(p.depth, c.depth or 0) and not cartBlocked then -- 5686
+			self.gripping = true -- 5689
+			self:flashSet("握住车柄 · 往右推车", 1) -- 5690
+		end -- 5690
+		return -- 5692
+	end -- 5692
+	if input.interact.pressed then -- 5692
+		self.gripping = false -- 5695
+		self:flashSet("松手", 0.5) -- 5696
+		return -- 5697
+	end -- 5697
+	if not self.cartDocked then -- 5697
+		if input.moveX ~= 0 and not self:stuckCart() then -- 5697
+			self.cartAxle = math.max( -- 5701
+				c.startX, -- 5701
+				math.min(c.endX, self.cartAxle + input.moveX * CART_SPEED * dt) -- 5701
+			) -- 5701
+		end -- 5701
+		if not self.cartExposed and self.cartAxle >= wr.minX + 1240 and self.cartAxle <= wr.minX + 1360 then -- 5701
+			self.cartExposed = true -- 5706
+			local gun = nil -- 5707
+			local gi = 0 -- 5708
+			do -- 5708
+				gi = 0 -- 5709
+				while gi < #self.enemies do -- 5709
+					local e = self.enemies[gi + 1] -- 5710
+					if e.alive and e.kind == "gunner" and math.abs((e.depth or 0) - p.depth) <= 44 then -- 5710
+						gun = e -- 5712
+						break -- 5713
+					end -- 5713
+					gi = gi + 1 -- 5709
+				end -- 5709
+			end -- 5709
+			if gun ~= nil then -- 5709
+				self:campaignEnemyFire(gun) -- 5717
+			end -- 5717
+		end -- 5717
+		p.x = self.cartAxle + c.handleOffset -- 5720
+		p.y = c.baseY -- 5721
+		p.depth = c.depth or 0 -- 5722
+		p.vx = 0 -- 5723
+		if math.abs(self.cartAxle - c.endX) < 0.5 then -- 5723
+			self.cartAxle = c.endX -- 5725
+			self.cartDocked = true -- 5726
+			self.gripping = false -- 5727
+			self.run.props.c2_cart = {broken = true, hp = 0, wedge = false} -- 5728
+			self:emit("cartDocked", {axle = self.cartAxle, playerX = p.x, room = wr.key}) -- 5729
+			self:flashSet("车轮入窝", 1.2) -- 5730
+			self:log("车轮入窝") -- 5731
+		end -- 5731
+	end -- 5731
+end -- 5677
+function Play.prototype.stuckCart(self) -- 5737
+	local i = 0 -- 5738
+	do -- 5738
+		i = 0 -- 5739
+		while i < #self.boxes do -- 5739
+			do -- 5739
+				local b = self.boxes[i + 1] -- 5740
+				if b.broken == true or b.breakable == nil or b.soft == true then -- 5740
+					goto __continue945 -- 5742
+				end -- 5742
+				local front = self.cartAxle + self.room.cart.bodyW / 2 -- 5744
+				if b.y0 < 40 and b.x0 < front + 10 and b.x1 > front - 10 then -- 5744
+					return true -- 5746
+				end -- 5746
+			end -- 5746
+			::__continue945:: -- 5746
+			i = i + 1 -- 5739
+		end -- 5739
 	end -- 5739
-	if c.goal == "reach_exit" then -- 5739
-		self.objectiveDone = true -- 5742
-	end -- 5742
-	if not self.objectiveDone then -- 5742
-		return -- 5745
-	end -- 5745
-	local p = self.player -- 5747
-	local partnerOk = self.run.joined and self.partner.x >= c.exitX - 220 -- 5748
-	if p.x < c.exitX then -- 5748
-		return -- 5750
-	end -- 5750
-	if not partnerOk then -- 5750
-		if self.flash == "" then -- 5750
-			self:flashSet(not self.run.joined and "先完成机关让小满汇合" or "等小满跟上一起出关", 1.2) -- 5754
-		end -- 5754
-		return -- 5756
-	end -- 5756
-	if self.run.story.segments[wr.key] ~= true then -- 5756
-		self.run.story.segments[wr.key] = true -- 5760
-		self:emit("segmentDone", {room = wr.key, act = c.act, next = c.next or "", ticks = self.ticks}) -- 5761
-	end -- 5761
-	if wr.key == "escort5" or wr.key == "north_road" then -- 5761
-		self.run.story.segments.escort5 = true -- 5765
-		self.escortDone = true -- 5766
-		self.run.story.escortDone = true -- 5767
-	end -- 5767
-	if c.next ~= nil and c.next ~= "" then -- 5767
-		self:requestRoom(c.next, "段出口 " .. wr.key) -- 5770
-		self:flashSet("过关 · " .. c.next, 1.2) -- 5771
-	elseif wr.key == "c2-granary" and (self.run.source == "official" or self.run.source == "chapter") then -- 5771
-		self:requestRoom("gate", "军粮棚出口") -- 5774
-		self:flashSet("出军粮棚 · 城门", 1.4) -- 5775
-	elseif not self.run.finished then -- 5775
-		self.run.finished = true -- 5777
-		self:flashSet( -- 5778
-			"军粮棚清完 · 回城门 · " .. mmss(self.run.roomTicks[wr.key] or 0), -- 5778
-			2 -- 5778
-		) -- 5778
-		self:log("军粮棚清完 · 回城门") -- 5779
-		self:emit("objectiveDone", {goal = "dock_cart", room = wr.key}) -- 5780
-	end -- 5780
-end -- 5732
-function Play.prototype.stepCampaignPartner(self, dt) -- 5785
-	local a = self.partner -- 5786
-	local wr = self.room -- 5787
-	local cp = wr.companion -- 5788
-	if not a.alive then -- 5788
-		return -- 5790
-	end -- 5790
-	local p = self.player -- 5792
-	if self.craftBench.active then -- 5792
-		a.vx = 0 -- 5795
-		a.depthSpeed = 0 -- 5796
-		return -- 5797
-	end -- 5797
-	if self.escort.stopped then -- 5797
-		a.vx = 0 -- 5801
-		a.depthSpeed = 0 -- 5802
-		a.crouch = true -- 5803
-		a.h = CHILD_CROUCH_H -- 5804
-		resetNavState(self.partnerNav) -- 5805
-		self:fallY(a, dt) -- 5806
-		return -- 5807
-	end -- 5807
-	local wait = false -- 5809
-	local followFace = self:updatePartnerFollowFacing(dt) -- 5810
-	local targetX = cp == nil and p.x - 70 or p.x - followFace * 70 -- 5811
-	local targetDepth = p.depth -- 5812
-	if self.run.joined == false then -- 5812
-		wait = true -- 5814
-		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5815
-		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5816
-	elseif wr.key == "c1-yard" and not self.run.c1Latch then -- 5816
-		wait = true -- 5818
-		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5819
-		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5820
-	elseif wr.key == "c2-granary" and not self.cartDocked then -- 5820
-		wait = true -- 5822
-		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5823
-		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5824
-	end -- 5824
-	local bypass = cp and cp.groundBypass -- 5826
-	if bypass ~= nil then -- 5826
-		if wait and not self.cartDocked and a.x < targetX - 18 then -- 5826
-			targetX = math.min( -- 5830
-				targetX, -- 5830
-				math.max(a.x, p.x - 52) -- 5830
-			) -- 5830
-		end -- 5830
-		local approachesBypass = a.x >= bypass.x0 - 80 and a.x <= bypass.x1 + 80 and math.max(a.x, targetX) >= bypass.x0 - a.w * 0.5 and math.min(a.x, targetX) <= bypass.x1 + a.w * 0.5 -- 5832
-		local walkDepth = approachesBypass and (cp and cp.waitDepth or LANE_DEPTH.upper) or 0 -- 5835
-		local depthStep = CHILD_SPEED * DEPTH_SPEED_RATIO * dt -- 5836
-		local lastDepth = a.depth -- 5837
-		local lastX = a.x -- 5838
-		a.h = CHILD_H -- 5839
-		a.crouch = false -- 5840
-		self:slideDepth( -- 5841
-			a, -- 5841
-			math.max( -- 5841
-				-depthStep, -- 5841
-				math.min(depthStep, walkDepth - lastDepth) -- 5841
-			) -- 5841
-		) -- 5841
-		local dx = targetX - a.x -- 5842
-		if math.abs(dx) > (wait and 18 or 74) then -- 5842
-			local speed = not wait and math.abs(dx) > 260 and CHILD_SPEED * 1.4 or CHILD_SPEED -- 5844
-			a.facing = dx > 0 and 1 or -1 -- 5845
-			self:slideX( -- 5846
-				a, -- 5846
-				a.facing * math.min( -- 5846
-					math.abs(dx), -- 5846
-					speed * dt -- 5846
-				) -- 5846
-			) -- 5846
-		end -- 5846
-		a.depthSpeed = dt > 0 and (a.depth - lastDepth) / dt or 0 -- 5848
-		a.vx = dt > 0 and (a.x - lastX) / dt or 0 -- 5849
-		self:fallY(a, dt) -- 5850
-		return -- 5851
-	end -- 5851
-	local world = self:npcNavWorld(false) -- 5853
-	local stopTol = wait and 18 or 74 -- 5854
-	local goalX = targetX -- 5855
-	local goalDepth = targetDepth -- 5856
-	if not wait then -- 5856
-		local safe = projectSafeTarget( -- 5858
-			world, -- 5858
-			targetX, -- 5858
-			targetDepth, -- 5858
-			p.x, -- 5858
-			p.depth, -- 5858
-			a.y, -- 5858
-			a.w, -- 5858
-			CHILD_H, -- 5858
-			ACTOR_DEPTH_HALF -- 5858
-		) -- 5858
-		goalX = safe.x -- 5859
-		goalDepth = safe.depth -- 5860
-	end -- 5860
-	local dx = goalX - a.x -- 5862
-	local speed = math.abs(dx) > 260 and CHILD_SPEED * 1.4 or CHILD_SPEED -- 5863
-	local res = stepNpcNav25D(world, { -- 5864
-		x = a.x, -- 5865
-		y = a.y, -- 5866
-		depth = a.depth, -- 5867
-		w = a.w, -- 5868
-		h = CHILD_H, -- 5869
-		halfD = ACTOR_DEPTH_HALF, -- 5870
-		targetX = goalX, -- 5871
-		targetDepth = goalDepth, -- 5872
-		moveSpeed = speed, -- 5873
-		depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 5874
-		dt = dt, -- 5875
-		arriveX = stopTol, -- 5876
-		arriveDepth = 2, -- 5877
-		jumpableMaxH = 44, -- 5878
-		allowJumpBlocked = true, -- 5879
-		probeDist = 28, -- 5880
-		stuckThreshold = 18 -- 5881
-	}, self.partnerNav) -- 5881
-	a.x = res.x -- 5883
-	a.depth = res.depth -- 5884
-	a.vx = res.vx -- 5885
-	a.depthSpeed = res.depthSpeed -- 5886
-	if res.movedDirX ~= 0 then -- 5886
-		a.facing = res.movedDirX -- 5888
-	end -- 5888
-	if res.canJumpBlocker and a.onGround then -- 5888
-		a.vy = CHILD_JUMP -- 5891
-		a.onGround = false -- 5892
-	end -- 5892
-	self.partnerStuck = self.partnerNav.stuckTicks * dt -- 5894
-	self.partnerLaneHold = 0 -- 5895
-	a.h = CHILD_H -- 5896
-	a.crouch = false -- 5897
-	self:fallY(a, dt) -- 5898
-end -- 5785
-function Play.prototype.stepCampaignEnemies(self, dt, input) -- 5902
-	local p = self.player -- 5903
-	local i = 0 -- 5904
-	do -- 5904
-		i = 0 -- 5905
-		while i < #self.enemies and not self.escortFailed do -- 5905
-			do -- 5905
-				local e = self.enemies[i + 1] -- 5906
-				if e.kind == "target" then -- 5906
-					if not e.alive then -- 5906
-						if e.hitT > 0 then -- 5906
-							e.hitT = e.hitT - dt -- 5911
-						end -- 5911
-						if e.hitT <= 0 then -- 5911
-							e.alive = true -- 5914
-							e.hitT = 0 -- 5915
-						end -- 5915
-					end -- 5915
-					goto __continue973 -- 5918
-				end -- 5918
-				if not e.alive then -- 5918
-					e.vx = 0 -- 5921
-					e.depthSpeed = 0 -- 5922
-					e.knockVx = 0 -- 5923
-					goto __continue973 -- 5924
-				end -- 5924
-				if e.knockVx ~= nil and math.abs(e.knockVx) > 2 then -- 5924
-					local kw = self:npcNavWorld(true) -- 5928
-					local resK = moveNpcX( -- 5929
-						kw, -- 5929
-						e.x, -- 5929
-						e.y, -- 5929
-						e.depth or 0, -- 5929
-						e.w, -- 5929
-						e.h, -- 5929
-						ACTOR_DEPTH_HALF, -- 5929
-						e.knockVx * dt -- 5929
-					) -- 5929
-					e.x = resK.x -- 5930
-					e.knockVx = resK.blocked and 0 or e.knockVx * math.max(0, 1 - dt * 11) -- 5931
-					if math.abs(e.knockVx) <= 4 then -- 5931
-						e.knockVx = 0 -- 5933
-					end -- 5933
-				end -- 5933
-				if e.kind == "breaker" then -- 5933
-					self:stepBreaker(e, dt) -- 5937
-					goto __continue973 -- 5938
-				end -- 5938
-				if e.kind == "shield" then -- 5938
-					self:stepShield(e, dt, input) -- 5941
-					goto __continue973 -- 5942
-				end -- 5942
-				e.vx = 0 -- 5944
-				e.depthSpeed = 0 -- 5945
-				local dx = e.x - p.x -- 5947
-				if not e.awake then -- 5947
-					if math.abs(dx) > 520 then -- 5947
-						goto __continue973 -- 5950
-					end -- 5950
-					e.awake = true -- 5952
-					e.fireCd = 48 -- 5953
-					goto __continue973 -- 5954
+	return false -- 5749
+end -- 5737
+function Play.prototype.stepCampaignGoal(self) -- 5753
+	local wr = self.room -- 5754
+	local c = wr.campaign -- 5755
+	if c == nil then -- 5755
+		return -- 5757
+	end -- 5757
+	if wr.key == "c2-granary" and self.cartDocked and self.run.c2Latch == true then -- 5757
+		self.objectiveDone = true -- 5760
+	end -- 5760
+	if c.goal == "reach_exit" then -- 5760
+		self.objectiveDone = true -- 5763
+	end -- 5763
+	if not self.objectiveDone then -- 5763
+		return -- 5766
+	end -- 5766
+	local p = self.player -- 5768
+	local partnerOk = self.run.joined and self.partner.x >= c.exitX - 220 -- 5769
+	if p.x < c.exitX then -- 5769
+		return -- 5771
+	end -- 5771
+	if not partnerOk then -- 5771
+		if self.flash == "" then -- 5771
+			self:flashSet(not self.run.joined and "先完成机关让小满汇合" or "等小满跟上一起出关", 1.2) -- 5775
+		end -- 5775
+		return -- 5777
+	end -- 5777
+	if self.run.story.segments[wr.key] ~= true then -- 5777
+		self.run.story.segments[wr.key] = true -- 5781
+		self:emit("segmentDone", {room = wr.key, act = c.act, next = c.next or "", ticks = self.ticks}) -- 5782
+	end -- 5782
+	if wr.key == "escort5" or wr.key == "north_road" then -- 5782
+		self.run.story.segments.escort5 = true -- 5786
+		self.escortDone = true -- 5787
+		self.run.story.escortDone = true -- 5788
+	end -- 5788
+	if c.next ~= nil and c.next ~= "" then -- 5788
+		self:requestRoom(c.next, "段出口 " .. wr.key) -- 5791
+		self:flashSet("过关 · " .. c.next, 1.2) -- 5792
+	elseif wr.key == "c2-granary" and (self.run.source == "official" or self.run.source == "chapter") then -- 5792
+		self:requestRoom("gate", "军粮棚出口") -- 5795
+		self:flashSet("出军粮棚 · 城门", 1.4) -- 5796
+	elseif not self.run.finished then -- 5796
+		self.run.finished = true -- 5798
+		self:flashSet( -- 5799
+			"军粮棚清完 · 回城门 · " .. mmss(self.run.roomTicks[wr.key] or 0), -- 5799
+			2 -- 5799
+		) -- 5799
+		self:log("军粮棚清完 · 回城门") -- 5800
+		self:emit("objectiveDone", {goal = "dock_cart", room = wr.key}) -- 5801
+	end -- 5801
+end -- 5753
+function Play.prototype.stepCampaignPartner(self, dt) -- 5806
+	local a = self.partner -- 5807
+	local wr = self.room -- 5808
+	local cp = wr.companion -- 5809
+	if not a.alive then -- 5809
+		return -- 5811
+	end -- 5811
+	local p = self.player -- 5813
+	if self.craftBench.active then -- 5813
+		a.vx = 0 -- 5816
+		a.depthSpeed = 0 -- 5817
+		return -- 5818
+	end -- 5818
+	if self.escort.stopped then -- 5818
+		a.vx = 0 -- 5822
+		a.depthSpeed = 0 -- 5823
+		a.crouch = true -- 5824
+		a.h = CHILD_CROUCH_H -- 5825
+		resetNavState(self.partnerNav) -- 5826
+		self:fallY(a, dt) -- 5827
+		return -- 5828
+	end -- 5828
+	local wait = false -- 5830
+	local followFace = self:updatePartnerFollowFacing(dt) -- 5831
+	local targetX = cp == nil and p.x - 70 or p.x - followFace * 70 -- 5832
+	local targetDepth = p.depth -- 5833
+	if self.run.joined == false then -- 5833
+		wait = true -- 5835
+		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5836
+		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5837
+	elseif wr.key == "c1-yard" and not self.run.c1Latch then -- 5837
+		wait = true -- 5839
+		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5840
+		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5841
+	elseif wr.key == "c2-granary" and not self.cartDocked then -- 5841
+		wait = true -- 5843
+		targetX = cp == nil and a.x or (cp.waitX or a.x) -- 5844
+		targetDepth = cp == nil and a.depth or (cp.waitDepth or 0) -- 5845
+	end -- 5845
+	local bypass = cp and cp.groundBypass -- 5847
+	if bypass ~= nil then -- 5847
+		if wait and not self.cartDocked and a.x < targetX - 18 then -- 5847
+			targetX = math.min( -- 5851
+				targetX, -- 5851
+				math.max(a.x, p.x - 52) -- 5851
+			) -- 5851
+		end -- 5851
+		local approachesBypass = a.x >= bypass.x0 - 80 and a.x <= bypass.x1 + 80 and math.max(a.x, targetX) >= bypass.x0 - a.w * 0.5 and math.min(a.x, targetX) <= bypass.x1 + a.w * 0.5 -- 5853
+		local walkDepth = approachesBypass and (cp and cp.waitDepth or LANE_DEPTH.upper) or 0 -- 5856
+		local depthStep = CHILD_SPEED * DEPTH_SPEED_RATIO * dt -- 5857
+		local lastDepth = a.depth -- 5858
+		local lastX = a.x -- 5859
+		a.h = CHILD_H -- 5860
+		a.crouch = false -- 5861
+		self:slideDepth( -- 5862
+			a, -- 5862
+			math.max( -- 5862
+				-depthStep, -- 5862
+				math.min(depthStep, walkDepth - lastDepth) -- 5862
+			) -- 5862
+		) -- 5862
+		local dx = targetX - a.x -- 5863
+		if math.abs(dx) > (wait and 18 or 74) then -- 5863
+			local speed = not wait and math.abs(dx) > 260 and CHILD_SPEED * 1.4 or CHILD_SPEED -- 5865
+			a.facing = dx > 0 and 1 or -1 -- 5866
+			self:slideX( -- 5867
+				a, -- 5867
+				a.facing * math.min( -- 5867
+					math.abs(dx), -- 5867
+					speed * dt -- 5867
+				) -- 5867
+			) -- 5867
+		end -- 5867
+		a.depthSpeed = dt > 0 and (a.depth - lastDepth) / dt or 0 -- 5869
+		a.vx = dt > 0 and (a.x - lastX) / dt or 0 -- 5870
+		self:fallY(a, dt) -- 5871
+		return -- 5872
+	end -- 5872
+	local world = self:npcNavWorld(false) -- 5874
+	local stopTol = wait and 18 or 74 -- 5875
+	local goalX = targetX -- 5876
+	local goalDepth = targetDepth -- 5877
+	if not wait then -- 5877
+		local safe = projectSafeTarget( -- 5879
+			world, -- 5879
+			targetX, -- 5879
+			targetDepth, -- 5879
+			p.x, -- 5879
+			p.depth, -- 5879
+			a.y, -- 5879
+			a.w, -- 5879
+			CHILD_H, -- 5879
+			ACTOR_DEPTH_HALF -- 5879
+		) -- 5879
+		goalX = safe.x -- 5880
+		goalDepth = safe.depth -- 5881
+	end -- 5881
+	local dx = goalX - a.x -- 5883
+	local speed = math.abs(dx) > 260 and CHILD_SPEED * 1.4 or CHILD_SPEED -- 5884
+	local res = stepNpcNav25D(world, { -- 5885
+		x = a.x, -- 5886
+		y = a.y, -- 5887
+		depth = a.depth, -- 5888
+		w = a.w, -- 5889
+		h = CHILD_H, -- 5890
+		halfD = ACTOR_DEPTH_HALF, -- 5891
+		targetX = goalX, -- 5892
+		targetDepth = goalDepth, -- 5893
+		moveSpeed = speed, -- 5894
+		depthSpeed = CHILD_SPEED * DEPTH_SPEED_RATIO, -- 5895
+		dt = dt, -- 5896
+		arriveX = stopTol, -- 5897
+		arriveDepth = 2, -- 5898
+		jumpableMaxH = 44, -- 5899
+		allowJumpBlocked = true, -- 5900
+		probeDist = 28, -- 5901
+		stuckThreshold = 18 -- 5902
+	}, self.partnerNav) -- 5902
+	a.x = res.x -- 5904
+	a.depth = res.depth -- 5905
+	a.vx = res.vx -- 5906
+	a.depthSpeed = res.depthSpeed -- 5907
+	if res.movedDirX ~= 0 then -- 5907
+		a.facing = res.movedDirX -- 5909
+	end -- 5909
+	if res.canJumpBlocker and a.onGround then -- 5909
+		a.vy = CHILD_JUMP -- 5912
+		a.onGround = false -- 5913
+	end -- 5913
+	self.partnerStuck = self.partnerNav.stuckTicks * dt -- 5915
+	self.partnerLaneHold = 0 -- 5916
+	a.h = CHILD_H -- 5917
+	a.crouch = false -- 5918
+	self:fallY(a, dt) -- 5919
+end -- 5806
+function Play.prototype.stepCampaignEnemies(self, dt, input) -- 5923
+	local p = self.player -- 5924
+	local i = 0 -- 5925
+	do -- 5925
+		i = 0 -- 5926
+		while i < #self.enemies and not self.escortFailed do -- 5926
+			do -- 5926
+				local e = self.enemies[i + 1] -- 5927
+				if e.kind == "target" then -- 5927
+					if not e.alive then -- 5927
+						if e.hitT > 0 then -- 5927
+							e.hitT = e.hitT - dt -- 5932
+						end -- 5932
+						if e.hitT <= 0 then -- 5932
+							e.alive = true -- 5935
+							e.hitT = 0 -- 5936
+						end -- 5936
+					end -- 5936
+					goto __continue976 -- 5939
+				end -- 5939
+				if not e.alive then -- 5939
+					e.vx = 0 -- 5942
+					e.depthSpeed = 0 -- 5943
+					e.knockVx = 0 -- 5944
+					goto __continue976 -- 5945
+				end -- 5945
+				if e.knockVx ~= nil and math.abs(e.knockVx) > 2 then -- 5945
+					local kw = self:npcNavWorld(true) -- 5949
+					local resK = moveNpcX( -- 5950
+						kw, -- 5950
+						e.x, -- 5950
+						e.y, -- 5950
+						e.depth or 0, -- 5950
+						e.w, -- 5950
+						e.h, -- 5950
+						ACTOR_DEPTH_HALF, -- 5950
+						e.knockVx * dt -- 5950
+					) -- 5950
+					e.x = resK.x -- 5951
+					e.knockVx = resK.blocked and 0 or e.knockVx * math.max(0, 1 - dt * 11) -- 5952
+					if math.abs(e.knockVx) <= 4 then -- 5952
+						e.knockVx = 0 -- 5954
+					end -- 5954
 				end -- 5954
-				if math.abs(dx) > 10 then -- 5954
-					e.facing = p.x >= e.x and 1 or -1 -- 5957
-				end -- 5957
-				if math.abs(dx) > ENEMY_RANGE then -- 5957
-					goto __continue973 -- 5960
-				end -- 5960
-				if self.room.key == "c2-granary" and p.x > self.room.minX + 1450 then -- 5960
-					goto __continue973 -- 5965
-				end -- 5965
-				if math.abs((e.depth or 0) - p.depth) > 44 then -- 5965
-					goto __continue973 -- 5968
-				end -- 5968
-				if self:blockedShot(e, p) then -- 5968
-					if e.warnT > 0 then -- 5968
-						e.warnT = 0 -- 5974
-						e.fireCd = CAMPAIGN_FIRE_COOLDOWN -- 5975
-					end -- 5975
-					goto __continue973 -- 5977
-				end -- 5977
-				if e.warnT > 0 then -- 5977
-					e.warnT = e.warnT - 1 -- 5980
-					if e.warnT <= 0 then -- 5980
-						self:campaignEnemyFire(e) -- 5982
-					end -- 5982
-				elseif e.fireCd > 0 then -- 5982
-					e.fireCd = e.fireCd - 1 -- 5985
-					if e.fireCd <= 0 then -- 5985
-						e.warnT = WARN_TICKS -- 5987
-					end -- 5987
-				else -- 5987
-					e.fireCd = 40 -- 5990
-				end -- 5990
-			end -- 5990
-			::__continue973:: -- 5990
-			i = i + 1 -- 5905
-		end -- 5905
-	end -- 5905
-	if not self.escortFailed then -- 5905
-		self:applyMeleeEnemySeparation(dt) -- 5994
-	end -- 5994
-end -- 5902
-function Play.prototype.blockedShot(self, e, p) -- 5999
-	local eDepth = e.depth or 0 -- 6000
-	local ex = e.x -- 6001
-	local ey = e.y + e.h * 0.62 -- 6003
-	local px = p.x -- 6004
-	local py = p.y + p.h * 0.55 -- 6005
-	local dx = px - ex -- 6006
-	local dyScreen = py + p.depth * DEPTH_Y_SCALE - (ey + eDepth * DEPTH_Y_SCALE) -- 6007
-	local len = math.sqrt(dx * dx + dyScreen * dyScreen) -- 6008
-	if len < 0.01 then -- 6008
-		return false -- 6010
-	end -- 6010
-	local ray = { -- 6014
-		x = ex, -- 6015
-		y = ey, -- 6015
-		dx = dx / len, -- 6016
-		dy = (py - ey) / len, -- 6016
-		depth = eDepth, -- 6017
-		dDepth = (p.depth - eDepth) / len -- 6017
-	} -- 6017
-	local best = -1 -- 6019
-	local j = 0 -- 6020
-	do -- 6020
-		j = 0 -- 6021
-		while j < #self.boxes do -- 6021
-			do -- 6021
-				local b = self.boxes[j + 1] -- 6022
-				if b.broken == true or b.passable == true or b.hidden == true then -- 6022
-					goto __continue1000 -- 6024
-				end -- 6024
-				if b.id == "braced_shield" then -- 6024
-					goto __continue1000 -- 6029
-				end -- 6029
-				local t = hitBox(ray, b) -- 6031
-				if t > 2 and t < len - 2 and (best < 0 or t < best) then -- 6031
-					best = t -- 6035
-				end -- 6035
-			end -- 6035
-			::__continue1000:: -- 6035
-			j = j + 1 -- 6021
-		end -- 6021
-	end -- 6021
-	return best >= 0 -- 6038
-end -- 5999
-function Play.prototype.campaignEnemyFire(self, e) -- 6041
-	local p = self.player -- 6042
-	e.fireCd = CAMPAIGN_FIRE_COOLDOWN -- 6043
-	if self.bracedShield ~= nil and math.abs(self.bracedShield.x - p.x) < 50 then -- 6043
-		local ____self_bracedShield_180, ____hp_181 = self.bracedShield, "hp" -- 6043
-		____self_bracedShield_180[____hp_181] = ____self_bracedShield_180[____hp_181] - 1 -- 6045
-		if self.bracedShield.hp <= 0 then -- 6045
-			self.boxes = __TS__ArrayFilter( -- 6047
-				self.boxes, -- 6047
-				function(____, b) return b.id ~= "braced_shield" end -- 6047
-			) -- 6047
-			self.bracedShield = nil -- 6048
-			self:flashSet("残盾碎 · 挡下一发", 1) -- 6049
-		else -- 6049
-			self:flashSet( -- 6051
-				"残盾挡下一发 · 余" .. tostring(self.bracedShield.hp), -- 6051
-				1 -- 6051
-			) -- 6051
-		end -- 6051
-		self:emit("coverBlocked", {entity = "残盾", enemyX = e.x, hp = self.hp}) -- 6053
-		return -- 6054
-	end -- 6054
-	if self:blockedShot(e, p) then -- 6054
-		self:emit("coverBlocked", {entity = "实体遮挡", enemyX = e.x, hp = self.hp}) -- 6057
-		return -- 6058
-	end -- 6058
-	local cover = self:blockedByCover(e, p) -- 6060
-	if cover ~= nil and self.coverHug then -- 6060
-		self.coveredFlash = 0.5 -- 6062
-		self:flashSet("掩体挡下", 0.6) -- 6063
-		self:emit("coverBlocked", {entity = cover.label == nil and "一人高实体" or cover.label, enemyX = e.x, hp = self.hp}) -- 6064
-		return -- 6069
-	end -- 6069
-	if self.invulnT > 0 then -- 6069
-		return -- 6072
-	end -- 6072
-	self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6074
-	self.craftT = 0 -- 6075
-	self.hp = self.hp - 1 -- 6076
-	self:emit("actorHit", { -- 6077
-		target = "player", -- 6077
-		amount = 1, -- 6077
-		hp = self.hp, -- 6077
-		maxHp = self.maxHp, -- 6077
-		enemyX = e.x -- 6077
-	}) -- 6077
-	self:flashSet( -- 6078
-		(("中弹 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6078
-		0.8 -- 6078
-	) -- 6078
-	if self.hp <= 0 then -- 6078
-		self:campaignFailed() -- 6080
-	end -- 6080
-end -- 6041
-function Play.prototype.stepShield(self, e, dt, input) -- 6085
-	local p = self.player -- 6086
-	local dx = p.x - e.x -- 6087
-	local adx = math.abs(dx) -- 6088
-	local world = self:npcNavWorld(true) -- 6089
-	if e.nav == nil then -- 6089
-		e.nav = createNavState() -- 6091
-	end -- 6091
-	local guardLane = self.room.key == "c2-granary" and (e.depth or 0) >= 20 -- 6095
-	if e.awake ~= true then -- 6095
-		if adx < 540 and not hasFullWidthBarrierBetween( -- 6095
-			world, -- 6099
-			e.x, -- 6099
-			p.x, -- 6099
-			e.y, -- 6099
-			e.h, -- 6099
-			ACTOR_DEPTH_HALF -- 6099
-		) then -- 6099
-			e.awake = true -- 6100
-		else -- 6100
-			e.vx = 0 -- 6102
-			e.depthSpeed = 0 -- 6103
-			if adx > 10 then -- 6103
-				e.facing = dx > 0 and 1 or -1 -- 6105
-			end -- 6105
-			return -- 6107
-		end -- 6107
-	end -- 6107
-	if e.knockVx ~= nil and math.abs(e.knockVx) > 20 then -- 6107
-		e.vx = 0 -- 6113
-		e.depthSpeed = 0 -- 6114
-		return -- 6115
-	end -- 6115
-	local phase = e.attackPhase or "none" -- 6118
-	local sameLane = math.abs((e.depth or 0) - p.depth) <= 20 -- 6119
-	local sameHeight = math.abs(p.y - e.y) <= 44 -- 6120
-	if phase == "windup" then -- 6120
-		e.vx = 0 -- 6124
-		e.depthSpeed = 0 -- 6125
-		if adx > 8 then -- 6125
-			e.facing = dx > 0 and 1 or -1 -- 6127
-		end -- 6127
-		e.warnT = math.max(0, e.warnT - 1) -- 6129
-		if e.warnT <= 0 then -- 6129
-			local inHit = math.abs(p.x - e.x) <= 56 and math.abs((e.depth or 0) - p.depth) <= 24 and math.abs(p.y - e.y) <= 44 -- 6131
-			if inHit then -- 6131
-				local fromFront = (e.x - p.x) * p.facing > 0 -- 6136
-				local rollDodges = p.rollT > 0 and (fromFront or self:talentRank("guard") > 0) -- 6137
-				if not rollDodges and self.invulnT <= 0 then -- 6137
-					self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6139
-					self.craftT = 0 -- 6140
-					self.hp = self.hp - 1 -- 6141
-					self:emit("actorHit", { -- 6142
-						target = "player", -- 6142
-						amount = 1, -- 6142
-						hp = self.hp, -- 6142
-						maxHp = self.maxHp, -- 6142
-						enemyX = e.x -- 6142
-					}) -- 6142
-					self:flashSet( -- 6143
-						(("盾手近身 · " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6143
-						0.8 -- 6143
-					) -- 6143
-					if self.hp <= 0 then -- 6143
-						self:campaignFailed() -- 6145
-						return -- 6146
-					end -- 6146
-				end -- 6146
-			end -- 6146
-			e.attackPhase = "recover" -- 6150
-			e.swingT = 54 -- 6151
-		end -- 6151
-		return -- 6153
-	end -- 6153
-	if phase == "recover" then -- 6153
-		e.swingT = math.max(0, (e.swingT or 0) - 1) -- 6157
-		if e.swingT <= 0 then -- 6157
-			e.attackPhase = "none" -- 6159
-		end -- 6159
-		if (e.swingT or 0) > 40 then -- 6159
-			e.vx = 0 -- 6163
-			e.depthSpeed = 0 -- 6164
-			return -- 6165
-		end -- 6165
-	elseif (e.swingT or 0) > 0 then -- 6165
-		e.swingT = (e.swingT or 0) - 1 -- 6168
-	end -- 6168
-	if adx <= 46 and sameLane and sameHeight and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6168
-		e.attackPhase = "windup" -- 6173
-		e.warnT = 16 -- 6174
-		e.swingT = 0 -- 6175
-		e.vx = 0 -- 6176
-		e.depthSpeed = 0 -- 6177
-		if adx > 4 then -- 6177
-			e.facing = dx > 0 and 1 or -1 -- 6179
-		end -- 6179
-		resetNavState(e.nav) -- 6181
-		return -- 6182
-	end -- 6182
-	local standSide = dx >= 0 and -1 or 1 -- 6186
-	local goalX = p.x + standSide * 38 -- 6187
-	local goalDepth = guardLane and (e.depth or 0) or p.depth -- 6188
-	local moveMul = e.attackPhase == "recover" and 0.45 or 1 -- 6189
-	local res = stepNpcNav25D(world, { -- 6190
-		x = e.x, -- 6191
-		y = e.y, -- 6192
-		depth = e.depth or 0, -- 6193
-		w = e.w, -- 6194
-		h = e.h, -- 6195
-		halfD = ACTOR_DEPTH_HALF, -- 6196
-		targetX = goalX, -- 6197
-		targetDepth = goalDepth, -- 6198
-		moveSpeed = 60 * moveMul, -- 6199
-		depthSpeed = 48 * moveMul, -- 6200
-		dt = dt, -- 6201
-		arriveX = 6, -- 6202
-		arriveDepth = 10, -- 6203
-		lockDepth = guardLane, -- 6204
-		jumpableMaxH = 0, -- 6205
-		probeDist = 26, -- 6206
-		stuckThreshold = 18, -- 6207
-		normalizeDiagonal = true -- 6208
-	}, e.nav) -- 6208
-	e.x = res.x -- 6211
-	e.depth = res.depth -- 6212
-	e.vx = res.vx -- 6213
-	e.depthSpeed = res.depthSpeed -- 6214
-	if res.movedDirX ~= 0 then -- 6214
-		e.facing = res.movedDirX -- 6216
-	elseif adx > 10 then -- 6216
-		e.facing = dx > 0 and 1 or -1 -- 6218
-	end -- 6218
-end -- 6085
-function Play.prototype.stepBreaker(self, e, dt) -- 6223
-	local p = self.player -- 6224
-	local world = self:npcNavWorld(true) -- 6225
-	if e.nav == nil then -- 6225
-		e.nav = createNavState() -- 6227
-	end -- 6227
-	if e.awake ~= true then -- 6227
-		if math.abs(p.x - e.x) < 560 and not hasFullWidthBarrierBetween( -- 6227
-			world, -- 6230
-			e.x, -- 6230
-			p.x, -- 6230
-			e.y, -- 6230
-			e.h, -- 6230
-			ACTOR_DEPTH_HALF -- 6230
-		) then -- 6230
-			e.awake = true -- 6231
-		else -- 6231
-			e.vx = 0 -- 6233
-			e.depthSpeed = 0 -- 6234
-			if math.abs(p.x - e.x) > 10 then -- 6234
-				e.facing = p.x >= e.x and 1 or -1 -- 6236
-			end -- 6236
-			return -- 6238
-		end -- 6238
-	end -- 6238
-	if e.knockVx ~= nil and math.abs(e.knockVx) > 20 then -- 6238
-		e.vx = 0 -- 6243
-		e.depthSpeed = 0 -- 6244
-		return -- 6245
-	end -- 6245
-	local target = nil -- 6249
-	local bestD = 1000000000 -- 6250
-	local i = 0 -- 6251
-	do -- 6251
-		i = 0 -- 6252
-		while i < #self.boxes do -- 6252
-			do -- 6252
-				local b = self.boxes[i + 1] -- 6253
-				if b.breakable == nil or b.broken == true or b.hidden == true then -- 6253
-					goto __continue1042 -- 6255
-				end -- 6255
-				local cx = (b.x0 + b.x1) * 0.5 -- 6257
-				local d = math.abs(cx - e.x) -- 6258
-				if d > 680 or math.abs(cx - p.x) > 720 then -- 6258
-					goto __continue1042 -- 6260
-				end -- 6260
-				if hasFullWidthBarrierBetween( -- 6260
-					world, -- 6262
-					e.x, -- 6262
-					cx, -- 6262
-					e.y, -- 6262
-					e.h, -- 6262
-					ACTOR_DEPTH_HALF, -- 6262
-					0, -- 6262
-					b -- 6262
-				) then -- 6262
-					goto __continue1042 -- 6263
-				end -- 6263
-				if d < bestD then -- 6263
-					bestD = d -- 6266
-					target = b -- 6267
-				end -- 6267
-			end -- 6267
-			::__continue1042:: -- 6267
-			i = i + 1 -- 6252
-		end -- 6252
-	end -- 6252
-	local phase = e.attackPhase or "none" -- 6271
-	if phase == "windup" then -- 6271
-		e.vx = 0 -- 6274
-		e.depthSpeed = 0 -- 6275
-		e.warnT = math.max(0, e.warnT - 1) -- 6276
-		if e.warnT <= 0 then -- 6276
-			local targetCx = target ~= nil and (target.x0 + target.x1) * 0.5 or p.x -- 6278
-			local targetDepth = target ~= nil and (target.depth ~= nil and (target.depth.min + target.depth.max) * 0.5 or (e.depth or 0)) or p.depth -- 6279
-			local targetReachX = target ~= nil and (target.x1 - target.x0) * 0.5 + 42 or 60 -- 6282
-			if target ~= nil and math.abs(targetCx - e.x) <= targetReachX and math.abs((e.depth or 0) - targetDepth) <= 26 then -- 6282
-				self:damageProp(target, 2) -- 6284
-			elseif math.abs(p.x - e.x) <= 60 and math.abs((e.depth or 0) - p.depth) <= 26 and math.abs(p.y - e.y) <= 44 and not (p.rollT > 0 and self:talentRank("guard") > 0) and self.invulnT <= 0 then -- 6284
-				self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6290
-				self.craftT = 0 -- 6291
-				self.hp = self.hp - 1 -- 6292
-				self:emit("actorHit", { -- 6293
-					target = "player", -- 6293
-					amount = 1, -- 6293
-					hp = self.hp, -- 6293
-					maxHp = self.maxHp, -- 6293
-					enemyX = e.x -- 6293
-				}) -- 6293
-				self:flashSet("破障手近身", 0.8) -- 6294
-				if self.hp <= 0 then -- 6294
-					self:campaignFailed() -- 6296
-					return -- 6297
-				end -- 6297
-			end -- 6297
-			e.attackPhase = "recover" -- 6300
-			e.swingT = 46 -- 6301
-		end -- 6301
-		return -- 6303
-	end -- 6303
-	if phase == "recover" then -- 6303
-		e.swingT = math.max(0, (e.swingT or 0) - 1) -- 6307
-		if e.swingT <= 0 then -- 6307
-			e.attackPhase = "none" -- 6309
-		end -- 6309
-		if (e.swingT or 0) > 24 then -- 6309
-			e.vx = 0 -- 6313
-			e.depthSpeed = 0 -- 6314
-			return -- 6315
-		end -- 6315
-	elseif (e.swingT or 0) > 0 then -- 6315
-		e.swingT = (e.swingT or 0) - 1 -- 6318
-	end -- 6318
-	local targetCx = target ~= nil and (target.x0 + target.x1) * 0.5 or p.x -- 6321
-	local targetDepth = target ~= nil and (target.depth ~= nil and (target.depth.min + target.depth.max) * 0.5 or (e.depth or 0)) or p.depth -- 6322
-	local side = e.x >= targetCx and 1 or -1 -- 6325
-	local goalX = target ~= nil and (side > 0 and target.x1 + e.w * 0.5 + 4 or target.x0 - e.w * 0.5 - 4) or p.x + side * 38 -- 6326
-	local attackReachX = target ~= nil and (target.x1 - target.x0) * 0.5 + 36 or 50 -- 6329
-	local inAttackX = math.abs(targetCx - e.x) <= attackReachX -- 6330
-	local inAttackDepth = math.abs((e.depth or 0) - targetDepth) <= (target ~= nil and 22 or 24) -- 6331
-	local inAttackHeight = target ~= nil or math.abs(p.y - e.y) <= 44 -- 6332
-	if inAttackX and inAttackDepth and inAttackHeight and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6332
-		e.attackPhase = "windup" -- 6335
-		e.warnT = 18 -- 6336
-		e.swingT = 0 -- 6337
-		e.vx = 0 -- 6338
-		e.depthSpeed = 0 -- 6339
-		if math.abs(targetCx - e.x) > 4 then -- 6339
-			e.facing = targetCx >= e.x and 1 or -1 -- 6341
-		end -- 6341
-		resetNavState(e.nav) -- 6343
-		return -- 6344
-	end -- 6344
-	local moveMul = e.attackPhase == "recover" and 0.45 or 1 -- 6347
-	local res = stepNpcNav25D(world, { -- 6348
-		x = e.x, -- 6349
-		y = e.y, -- 6350
-		depth = e.depth or 0, -- 6351
-		w = e.w, -- 6352
-		h = e.h, -- 6353
-		halfD = ACTOR_DEPTH_HALF, -- 6354
-		targetX = goalX, -- 6355
-		targetDepth = targetDepth, -- 6356
-		moveSpeed = 48 * moveMul, -- 6357
-		depthSpeed = 44 * moveMul, -- 6358
-		dt = dt, -- 6359
-		arriveX = 8, -- 6360
-		arriveDepth = 12, -- 6361
-		jumpableMaxH = 0, -- 6362
-		probeDist = 26, -- 6363
-		stuckThreshold = 18, -- 6364
-		ignoreBox = target, -- 6365
-		normalizeDiagonal = true -- 6366
-	}, e.nav) -- 6366
-	e.x = res.x -- 6369
-	e.depth = res.depth -- 6370
-	e.vx = res.vx -- 6371
-	e.depthSpeed = res.depthSpeed -- 6372
-	if res.movedDirX ~= 0 then -- 6372
-		e.facing = res.movedDirX -- 6374
-	elseif math.abs(targetCx - e.x) > 10 then -- 6374
-		e.facing = targetCx >= e.x and 1 or -1 -- 6376
-	end -- 6376
-	if res.blockedX and res.blockerX ~= nil and res.blockerX.breakable ~= nil and res.blockerX.broken ~= true and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6376
-		e.attackPhase = "windup" -- 6382
-		e.warnT = 18 -- 6383
-		e.vx = 0 -- 6384
-		e.depthSpeed = 0 -- 6385
-		local bcx = (res.blockerX.x0 + res.blockerX.x1) * 0.5 -- 6386
-		e.facing = bcx >= e.x and 1 or -1 -- 6387
-	end -- 6387
-end -- 6223
-function Play.prototype.applyMeleeEnemySeparation(self, dt) -- 6392
-	if dt <= 0 or #self.enemies < 2 then -- 6392
-		return -- 6394
-	end -- 6394
-	local world = self:npcNavWorld(true) -- 6396
-	local step = 24 * dt -- 6397
-	local i = 0 -- 6398
-	local j = 0 -- 6399
-	do -- 6399
-		i = 0 -- 6400
-		while i < #self.enemies do -- 6400
-			do -- 6400
-				local a = self.enemies[i + 1] -- 6401
-				if not a.alive or a.awake ~= true or a.kind ~= "shield" and a.kind ~= "breaker" then -- 6401
-					goto __continue1064 -- 6403
-				end -- 6403
-				if (a.attackPhase or "none") == "windup" then -- 6403
-					goto __continue1064 -- 6406
-				end -- 6406
-				do -- 6406
-					j = i + 1 -- 6408
-					while j < #self.enemies do -- 6408
-						do -- 6408
-							local b = self.enemies[j + 1] -- 6409
-							if not b.alive or b.awake ~= true or b.kind ~= "shield" and b.kind ~= "breaker" then -- 6409
-								goto __continue1068 -- 6411
-							end -- 6411
-							local dx = b.x - a.x -- 6413
-							local dd = (b.depth or 0) - (a.depth or 0) -- 6414
-							if math.abs(dx) >= 28 or math.abs(dd) >= 14 then -- 6414
-								goto __continue1068 -- 6416
-							end -- 6416
-							local pushDir = dx >= 0 and 1 or -1 -- 6418
-							local aGuard = self.room.key == "c2-granary" and a.kind == "shield" and (a.depth or 0) >= 20 -- 6419
-							local bGuard = self.room.key == "c2-granary" and b.kind == "shield" and (b.depth or 0) >= 20 -- 6420
-							if not aGuard then -- 6420
-								local ra = moveNpcX( -- 6422
-									world, -- 6422
-									a.x, -- 6422
-									a.y, -- 6422
-									a.depth or 0, -- 6422
-									a.w, -- 6422
-									a.h, -- 6422
-									ACTOR_DEPTH_HALF, -- 6422
-									-pushDir * step -- 6422
-								) -- 6422
-								a.x = ra.x -- 6423
-							end -- 6423
-							if not bGuard and (b.attackPhase or "none") ~= "windup" then -- 6423
-								local rb = moveNpcX( -- 6426
-									world, -- 6426
-									b.x, -- 6426
-									b.y, -- 6426
-									b.depth or 0, -- 6426
-									b.w, -- 6426
-									b.h, -- 6426
-									ACTOR_DEPTH_HALF, -- 6426
-									pushDir * step -- 6426
-								) -- 6426
-								b.x = rb.x -- 6427
-							end -- 6427
-						end -- 6427
-						::__continue1068:: -- 6427
-						j = j + 1 -- 6408
-					end -- 6408
-				end -- 6408
-			end -- 6408
-			::__continue1064:: -- 6408
-			i = i + 1 -- 6400
-		end -- 6400
-	end -- 6400
-end -- 6392
-function Play.prototype.applyEnemyKnockback(self, e, deltaX, immediateOnly) -- 6434
-	if immediateOnly == nil then -- 6434
-		immediateOnly = false -- 6434
-	end -- 6434
-	if math.abs(deltaX) <= 0.1 then -- 6434
-		return -- 6436
-	end -- 6436
-	local world = self:npcNavWorld(true) -- 6438
-	if immediateOnly or not e.alive then -- 6438
-		local res = moveNpcX( -- 6440
-			world, -- 6440
-			e.x, -- 6440
-			e.y, -- 6440
-			e.depth or 0, -- 6440
-			e.w, -- 6440
-			e.h, -- 6440
-			ACTOR_DEPTH_HALF, -- 6440
-			deltaX -- 6440
-		) -- 6440
-		e.x = res.x -- 6441
-		return -- 6442
-	end -- 6442
-	local sign = deltaX >= 0 and 1 or -1 -- 6444
-	local instant = sign * math.min( -- 6445
-		12, -- 6445
-		math.abs(deltaX) -- 6445
-	) -- 6445
-	local res = moveNpcX( -- 6446
-		world, -- 6446
-		e.x, -- 6446
-		e.y, -- 6446
-		e.depth or 0, -- 6446
-		e.w, -- 6446
-		e.h, -- 6446
-		ACTOR_DEPTH_HALF, -- 6446
-		instant -- 6446
-	) -- 6446
-	e.x = res.x -- 6447
-	local remain = deltaX - instant -- 6448
-	if not res.blocked and math.abs(remain) > 1 then -- 6448
-		e.knockVx = (e.knockVx or 0) + remain * 11 -- 6450
-	end -- 6450
-	if e.attackPhase == "windup" then -- 6450
-		e.attackPhase = "none" -- 6454
-		e.warnT = 0 -- 6455
+				if e.kind == "breaker" then -- 5954
+					self:stepBreaker(e, dt) -- 5958
+					goto __continue976 -- 5959
+				end -- 5959
+				if e.kind == "shield" then -- 5959
+					self:stepShield(e, dt, input) -- 5962
+					goto __continue976 -- 5963
+				end -- 5963
+				e.vx = 0 -- 5965
+				e.depthSpeed = 0 -- 5966
+				local dx = e.x - p.x -- 5968
+				if not e.awake then -- 5968
+					if math.abs(dx) > 520 then -- 5968
+						goto __continue976 -- 5971
+					end -- 5971
+					e.awake = true -- 5973
+					e.fireCd = 48 -- 5974
+					goto __continue976 -- 5975
+				end -- 5975
+				if math.abs(dx) > 10 then -- 5975
+					e.facing = p.x >= e.x and 1 or -1 -- 5978
+				end -- 5978
+				if math.abs(dx) > ENEMY_RANGE then -- 5978
+					goto __continue976 -- 5981
+				end -- 5981
+				if self.room.key == "c2-granary" and p.x > self.room.minX + 1450 then -- 5981
+					goto __continue976 -- 5986
+				end -- 5986
+				if math.abs((e.depth or 0) - p.depth) > 44 then -- 5986
+					goto __continue976 -- 5989
+				end -- 5989
+				if self:blockedShot(e, p) then -- 5989
+					if e.warnT > 0 then -- 5989
+						e.warnT = 0 -- 5995
+						e.fireCd = CAMPAIGN_FIRE_COOLDOWN -- 5996
+					end -- 5996
+					goto __continue976 -- 5998
+				end -- 5998
+				if e.warnT > 0 then -- 5998
+					e.warnT = e.warnT - 1 -- 6001
+					if e.warnT <= 0 then -- 6001
+						self:campaignEnemyFire(e) -- 6003
+					end -- 6003
+				elseif e.fireCd > 0 then -- 6003
+					e.fireCd = e.fireCd - 1 -- 6006
+					if e.fireCd <= 0 then -- 6006
+						e.warnT = WARN_TICKS -- 6008
+					end -- 6008
+				else -- 6008
+					e.fireCd = 40 -- 6011
+				end -- 6011
+			end -- 6011
+			::__continue976:: -- 6011
+			i = i + 1 -- 5926
+		end -- 5926
+	end -- 5926
+	if not self.escortFailed then -- 5926
+		self:applyMeleeEnemySeparation(dt) -- 6015
+	end -- 6015
+end -- 5923
+function Play.prototype.blockedShot(self, e, p) -- 6020
+	local eDepth = e.depth or 0 -- 6021
+	local ex = e.x -- 6022
+	local ey = e.y + e.h * 0.62 -- 6024
+	local px = p.x -- 6025
+	local py = p.y + p.h * 0.55 -- 6026
+	local dx = px - ex -- 6027
+	local dyScreen = py + p.depth * DEPTH_Y_SCALE - (ey + eDepth * DEPTH_Y_SCALE) -- 6028
+	local len = math.sqrt(dx * dx + dyScreen * dyScreen) -- 6029
+	if len < 0.01 then -- 6029
+		return false -- 6031
+	end -- 6031
+	local ray = { -- 6035
+		x = ex, -- 6036
+		y = ey, -- 6036
+		dx = dx / len, -- 6037
+		dy = (py - ey) / len, -- 6037
+		depth = eDepth, -- 6038
+		dDepth = (p.depth - eDepth) / len -- 6038
+	} -- 6038
+	local best = -1 -- 6040
+	local j = 0 -- 6041
+	do -- 6041
+		j = 0 -- 6042
+		while j < #self.boxes do -- 6042
+			do -- 6042
+				local b = self.boxes[j + 1] -- 6043
+				if b.broken == true or b.passable == true or b.hidden == true then -- 6043
+					goto __continue1003 -- 6045
+				end -- 6045
+				if b.id == "braced_shield" then -- 6045
+					goto __continue1003 -- 6050
+				end -- 6050
+				local t = hitBox(ray, b) -- 6052
+				if t > 2 and t < len - 2 and (best < 0 or t < best) then -- 6052
+					best = t -- 6056
+				end -- 6056
+			end -- 6056
+			::__continue1003:: -- 6056
+			j = j + 1 -- 6042
+		end -- 6042
+	end -- 6042
+	return best >= 0 -- 6059
+end -- 6020
+function Play.prototype.campaignEnemyFire(self, e) -- 6062
+	local p = self.player -- 6063
+	e.fireCd = CAMPAIGN_FIRE_COOLDOWN -- 6064
+	if self.bracedShield ~= nil and math.abs(self.bracedShield.x - p.x) < 50 then -- 6064
+		local ____self_bracedShield_180, ____hp_181 = self.bracedShield, "hp" -- 6064
+		____self_bracedShield_180[____hp_181] = ____self_bracedShield_180[____hp_181] - 1 -- 6066
+		if self.bracedShield.hp <= 0 then -- 6066
+			self.boxes = __TS__ArrayFilter( -- 6068
+				self.boxes, -- 6068
+				function(____, b) return b.id ~= "braced_shield" end -- 6068
+			) -- 6068
+			self.bracedShield = nil -- 6069
+			self:flashSet("残盾碎 · 挡下一发", 1) -- 6070
+		else -- 6070
+			self:flashSet( -- 6072
+				"残盾挡下一发 · 余" .. tostring(self.bracedShield.hp), -- 6072
+				1 -- 6072
+			) -- 6072
+		end -- 6072
+		self:emit("coverBlocked", {entity = "残盾", enemyX = e.x, hp = self.hp}) -- 6074
+		return -- 6075
+	end -- 6075
+	if self:blockedShot(e, p) then -- 6075
+		self:emit("coverBlocked", {entity = "实体遮挡", enemyX = e.x, hp = self.hp}) -- 6078
+		return -- 6079
+	end -- 6079
+	local cover = self:blockedByCover(e, p) -- 6081
+	if cover ~= nil and self.coverHug then -- 6081
+		self.coveredFlash = 0.5 -- 6083
+		self:flashSet("掩体挡下", 0.6) -- 6084
+		self:emit("coverBlocked", {entity = cover.label == nil and "一人高实体" or cover.label, enemyX = e.x, hp = self.hp}) -- 6085
+		return -- 6090
+	end -- 6090
+	if self.invulnT > 0 then -- 6090
+		return -- 6093
+	end -- 6093
+	self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6095
+	self.craftT = 0 -- 6096
+	self.hp = self.hp - 1 -- 6097
+	self:emit("actorHit", { -- 6098
+		target = "player", -- 6098
+		amount = 1, -- 6098
+		hp = self.hp, -- 6098
+		maxHp = self.maxHp, -- 6098
+		enemyX = e.x -- 6098
+	}) -- 6098
+	self:flashSet( -- 6099
+		(("中弹 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6099
+		0.8 -- 6099
+	) -- 6099
+	if self.hp <= 0 then -- 6099
+		self:campaignFailed() -- 6101
+	end -- 6101
+end -- 6062
+function Play.prototype.stepShield(self, e, dt, input) -- 6106
+	local p = self.player -- 6107
+	local dx = p.x - e.x -- 6108
+	local adx = math.abs(dx) -- 6109
+	local world = self:npcNavWorld(true) -- 6110
+	if e.nav == nil then -- 6110
+		e.nav = createNavState() -- 6112
+	end -- 6112
+	local guardLane = self.room.key == "c2-granary" and (e.depth or 0) >= 20 -- 6116
+	if e.awake ~= true then -- 6116
+		if adx < 540 and not hasFullWidthBarrierBetween( -- 6116
+			world, -- 6120
+			e.x, -- 6120
+			p.x, -- 6120
+			e.y, -- 6120
+			e.h, -- 6120
+			ACTOR_DEPTH_HALF -- 6120
+		) then -- 6120
+			e.awake = true -- 6121
+		else -- 6121
+			e.vx = 0 -- 6123
+			e.depthSpeed = 0 -- 6124
+			if adx > 10 then -- 6124
+				e.facing = dx > 0 and 1 or -1 -- 6126
+			end -- 6126
+			return -- 6128
+		end -- 6128
+	end -- 6128
+	if e.knockVx ~= nil and math.abs(e.knockVx) > 20 then -- 6128
+		e.vx = 0 -- 6134
+		e.depthSpeed = 0 -- 6135
+		return -- 6136
+	end -- 6136
+	local phase = e.attackPhase or "none" -- 6139
+	local sameLane = math.abs((e.depth or 0) - p.depth) <= 20 -- 6140
+	local sameHeight = math.abs(p.y - e.y) <= 44 -- 6141
+	if phase == "windup" then -- 6141
+		e.vx = 0 -- 6145
+		e.depthSpeed = 0 -- 6146
+		if adx > 8 then -- 6146
+			e.facing = dx > 0 and 1 or -1 -- 6148
+		end -- 6148
+		e.warnT = math.max(0, e.warnT - 1) -- 6150
+		if e.warnT <= 0 then -- 6150
+			local inHit = math.abs(p.x - e.x) <= 56 and math.abs((e.depth or 0) - p.depth) <= 24 and math.abs(p.y - e.y) <= 44 -- 6152
+			if inHit then -- 6152
+				local fromFront = (e.x - p.x) * p.facing > 0 -- 6157
+				local rollDodges = p.rollT > 0 and (fromFront or self:talentRank("guard") > 0) -- 6158
+				if not rollDodges and self.invulnT <= 0 then -- 6158
+					self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6160
+					self.craftT = 0 -- 6161
+					self.hp = self.hp - 1 -- 6162
+					self:emit("actorHit", { -- 6163
+						target = "player", -- 6163
+						amount = 1, -- 6163
+						hp = self.hp, -- 6163
+						maxHp = self.maxHp, -- 6163
+						enemyX = e.x -- 6163
+					}) -- 6163
+					self:flashSet( -- 6164
+						(("盾手近身 · " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6164
+						0.8 -- 6164
+					) -- 6164
+					if self.hp <= 0 then -- 6164
+						self:campaignFailed() -- 6166
+						return -- 6167
+					end -- 6167
+				end -- 6167
+			end -- 6167
+			e.attackPhase = "recover" -- 6171
+			e.swingT = 54 -- 6172
+		end -- 6172
+		return -- 6174
+	end -- 6174
+	if phase == "recover" then -- 6174
+		e.swingT = math.max(0, (e.swingT or 0) - 1) -- 6178
+		if e.swingT <= 0 then -- 6178
+			e.attackPhase = "none" -- 6180
+		end -- 6180
+		if (e.swingT or 0) > 40 then -- 6180
+			e.vx = 0 -- 6184
+			e.depthSpeed = 0 -- 6185
+			return -- 6186
+		end -- 6186
+	elseif (e.swingT or 0) > 0 then -- 6186
+		e.swingT = (e.swingT or 0) - 1 -- 6189
+	end -- 6189
+	if adx <= 46 and sameLane and sameHeight and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6189
+		e.attackPhase = "windup" -- 6194
+		e.warnT = 16 -- 6195
+		e.swingT = 0 -- 6196
+		e.vx = 0 -- 6197
+		e.depthSpeed = 0 -- 6198
+		if adx > 4 then -- 6198
+			e.facing = dx > 0 and 1 or -1 -- 6200
+		end -- 6200
+		resetNavState(e.nav) -- 6202
+		return -- 6203
+	end -- 6203
+	local standSide = dx >= 0 and -1 or 1 -- 6207
+	local goalX = p.x + standSide * 38 -- 6208
+	local goalDepth = guardLane and (e.depth or 0) or p.depth -- 6209
+	local moveMul = e.attackPhase == "recover" and 0.45 or 1 -- 6210
+	local res = stepNpcNav25D(world, { -- 6211
+		x = e.x, -- 6212
+		y = e.y, -- 6213
+		depth = e.depth or 0, -- 6214
+		w = e.w, -- 6215
+		h = e.h, -- 6216
+		halfD = ACTOR_DEPTH_HALF, -- 6217
+		targetX = goalX, -- 6218
+		targetDepth = goalDepth, -- 6219
+		moveSpeed = 60 * moveMul, -- 6220
+		depthSpeed = 48 * moveMul, -- 6221
+		dt = dt, -- 6222
+		arriveX = 6, -- 6223
+		arriveDepth = 10, -- 6224
+		lockDepth = guardLane, -- 6225
+		jumpableMaxH = 0, -- 6226
+		probeDist = 26, -- 6227
+		stuckThreshold = 18, -- 6228
+		normalizeDiagonal = true -- 6229
+	}, e.nav) -- 6229
+	e.x = res.x -- 6232
+	e.depth = res.depth -- 6233
+	e.vx = res.vx -- 6234
+	e.depthSpeed = res.depthSpeed -- 6235
+	if res.movedDirX ~= 0 then -- 6235
+		e.facing = res.movedDirX -- 6237
+	elseif adx > 10 then -- 6237
+		e.facing = dx > 0 and 1 or -1 -- 6239
+	end -- 6239
+end -- 6106
+function Play.prototype.stepBreaker(self, e, dt) -- 6244
+	local p = self.player -- 6245
+	local world = self:npcNavWorld(true) -- 6246
+	if e.nav == nil then -- 6246
+		e.nav = createNavState() -- 6248
+	end -- 6248
+	if e.awake ~= true then -- 6248
+		if math.abs(p.x - e.x) < 560 and not hasFullWidthBarrierBetween( -- 6248
+			world, -- 6251
+			e.x, -- 6251
+			p.x, -- 6251
+			e.y, -- 6251
+			e.h, -- 6251
+			ACTOR_DEPTH_HALF -- 6251
+		) then -- 6251
+			e.awake = true -- 6252
+		else -- 6252
+			e.vx = 0 -- 6254
+			e.depthSpeed = 0 -- 6255
+			if math.abs(p.x - e.x) > 10 then -- 6255
+				e.facing = p.x >= e.x and 1 or -1 -- 6257
+			end -- 6257
+			return -- 6259
+		end -- 6259
+	end -- 6259
+	if e.knockVx ~= nil and math.abs(e.knockVx) > 20 then -- 6259
+		e.vx = 0 -- 6264
+		e.depthSpeed = 0 -- 6265
+		return -- 6266
+	end -- 6266
+	local target = nil -- 6270
+	local bestD = 1000000000 -- 6271
+	local i = 0 -- 6272
+	do -- 6272
+		i = 0 -- 6273
+		while i < #self.boxes do -- 6273
+			do -- 6273
+				local b = self.boxes[i + 1] -- 6274
+				if b.breakable == nil or b.broken == true or b.hidden == true then -- 6274
+					goto __continue1045 -- 6276
+				end -- 6276
+				local cx = (b.x0 + b.x1) * 0.5 -- 6278
+				local d = math.abs(cx - e.x) -- 6279
+				if d > 680 or math.abs(cx - p.x) > 720 then -- 6279
+					goto __continue1045 -- 6281
+				end -- 6281
+				if hasFullWidthBarrierBetween( -- 6281
+					world, -- 6283
+					e.x, -- 6283
+					cx, -- 6283
+					e.y, -- 6283
+					e.h, -- 6283
+					ACTOR_DEPTH_HALF, -- 6283
+					0, -- 6283
+					b -- 6283
+				) then -- 6283
+					goto __continue1045 -- 6284
+				end -- 6284
+				if d < bestD then -- 6284
+					bestD = d -- 6287
+					target = b -- 6288
+				end -- 6288
+			end -- 6288
+			::__continue1045:: -- 6288
+			i = i + 1 -- 6273
+		end -- 6273
+	end -- 6273
+	local phase = e.attackPhase or "none" -- 6292
+	if phase == "windup" then -- 6292
+		e.vx = 0 -- 6295
+		e.depthSpeed = 0 -- 6296
+		e.warnT = math.max(0, e.warnT - 1) -- 6297
+		if e.warnT <= 0 then -- 6297
+			local targetCx = target ~= nil and (target.x0 + target.x1) * 0.5 or p.x -- 6299
+			local targetDepth = target ~= nil and (target.depth ~= nil and (target.depth.min + target.depth.max) * 0.5 or (e.depth or 0)) or p.depth -- 6300
+			local targetReachX = target ~= nil and (target.x1 - target.x0) * 0.5 + 42 or 60 -- 6303
+			if target ~= nil and math.abs(targetCx - e.x) <= targetReachX and math.abs((e.depth or 0) - targetDepth) <= 26 then -- 6303
+				self:damageProp(target, 2) -- 6305
+			elseif math.abs(p.x - e.x) <= 60 and math.abs((e.depth or 0) - p.depth) <= 26 and math.abs(p.y - e.y) <= 44 and not (p.rollT > 0 and self:talentRank("guard") > 0) and self.invulnT <= 0 then -- 6305
+				self.invulnT = INVULN_HIT_TICKS + 15 * self:talentRank("guard") -- 6311
+				self.craftT = 0 -- 6312
+				self.hp = self.hp - 1 -- 6313
+				self:emit("actorHit", { -- 6314
+					target = "player", -- 6314
+					amount = 1, -- 6314
+					hp = self.hp, -- 6314
+					maxHp = self.maxHp, -- 6314
+					enemyX = e.x -- 6314
+				}) -- 6314
+				self:flashSet("破障手近身", 0.8) -- 6315
+				if self.hp <= 0 then -- 6315
+					self:campaignFailed() -- 6317
+					return -- 6318
+				end -- 6318
+			end -- 6318
+			e.attackPhase = "recover" -- 6321
+			e.swingT = 46 -- 6322
+		end -- 6322
+		return -- 6324
+	end -- 6324
+	if phase == "recover" then -- 6324
+		e.swingT = math.max(0, (e.swingT or 0) - 1) -- 6328
+		if e.swingT <= 0 then -- 6328
+			e.attackPhase = "none" -- 6330
+		end -- 6330
+		if (e.swingT or 0) > 24 then -- 6330
+			e.vx = 0 -- 6334
+			e.depthSpeed = 0 -- 6335
+			return -- 6336
+		end -- 6336
+	elseif (e.swingT or 0) > 0 then -- 6336
+		e.swingT = (e.swingT or 0) - 1 -- 6339
+	end -- 6339
+	local targetCx = target ~= nil and (target.x0 + target.x1) * 0.5 or p.x -- 6342
+	local targetDepth = target ~= nil and (target.depth ~= nil and (target.depth.min + target.depth.max) * 0.5 or (e.depth or 0)) or p.depth -- 6343
+	local side = e.x >= targetCx and 1 or -1 -- 6346
+	local goalX = target ~= nil and (side > 0 and target.x1 + e.w * 0.5 + 4 or target.x0 - e.w * 0.5 - 4) or p.x + side * 38 -- 6347
+	local attackReachX = target ~= nil and (target.x1 - target.x0) * 0.5 + 36 or 50 -- 6350
+	local inAttackX = math.abs(targetCx - e.x) <= attackReachX -- 6351
+	local inAttackDepth = math.abs((e.depth or 0) - targetDepth) <= (target ~= nil and 22 or 24) -- 6352
+	local inAttackHeight = target ~= nil or math.abs(p.y - e.y) <= 44 -- 6353
+	if inAttackX and inAttackDepth and inAttackHeight and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6353
+		e.attackPhase = "windup" -- 6356
+		e.warnT = 18 -- 6357
+		e.swingT = 0 -- 6358
+		e.vx = 0 -- 6359
+		e.depthSpeed = 0 -- 6360
+		if math.abs(targetCx - e.x) > 4 then -- 6360
+			e.facing = targetCx >= e.x and 1 or -1 -- 6362
+		end -- 6362
+		resetNavState(e.nav) -- 6364
+		return -- 6365
+	end -- 6365
+	local moveMul = e.attackPhase == "recover" and 0.45 or 1 -- 6368
+	local res = stepNpcNav25D(world, { -- 6369
+		x = e.x, -- 6370
+		y = e.y, -- 6371
+		depth = e.depth or 0, -- 6372
+		w = e.w, -- 6373
+		h = e.h, -- 6374
+		halfD = ACTOR_DEPTH_HALF, -- 6375
+		targetX = goalX, -- 6376
+		targetDepth = targetDepth, -- 6377
+		moveSpeed = 48 * moveMul, -- 6378
+		depthSpeed = 44 * moveMul, -- 6379
+		dt = dt, -- 6380
+		arriveX = 8, -- 6381
+		arriveDepth = 12, -- 6382
+		jumpableMaxH = 0, -- 6383
+		probeDist = 26, -- 6384
+		stuckThreshold = 18, -- 6385
+		ignoreBox = target, -- 6386
+		normalizeDiagonal = true -- 6387
+	}, e.nav) -- 6387
+	e.x = res.x -- 6390
+	e.depth = res.depth -- 6391
+	e.vx = res.vx -- 6392
+	e.depthSpeed = res.depthSpeed -- 6393
+	if res.movedDirX ~= 0 then -- 6393
+		e.facing = res.movedDirX -- 6395
+	elseif math.abs(targetCx - e.x) > 10 then -- 6395
+		e.facing = targetCx >= e.x and 1 or -1 -- 6397
+	end -- 6397
+	if res.blockedX and res.blockerX ~= nil and res.blockerX.breakable ~= nil and res.blockerX.broken ~= true and (e.swingT or 0) <= 0 and (e.attackPhase or "none") == "none" then -- 6397
+		e.attackPhase = "windup" -- 6403
+		e.warnT = 18 -- 6404
+		e.vx = 0 -- 6405
+		e.depthSpeed = 0 -- 6406
+		local bcx = (res.blockerX.x0 + res.blockerX.x1) * 0.5 -- 6407
+		e.facing = bcx >= e.x and 1 or -1 -- 6408
+	end -- 6408
+end -- 6244
+function Play.prototype.applyMeleeEnemySeparation(self, dt) -- 6413
+	if dt <= 0 or #self.enemies < 2 then -- 6413
+		return -- 6415
+	end -- 6415
+	local world = self:npcNavWorld(true) -- 6417
+	local step = 24 * dt -- 6418
+	local i = 0 -- 6419
+	local j = 0 -- 6420
+	do -- 6420
+		i = 0 -- 6421
+		while i < #self.enemies do -- 6421
+			do -- 6421
+				local a = self.enemies[i + 1] -- 6422
+				if not a.alive or a.awake ~= true or a.kind ~= "shield" and a.kind ~= "breaker" then -- 6422
+					goto __continue1067 -- 6424
+				end -- 6424
+				if (a.attackPhase or "none") == "windup" then -- 6424
+					goto __continue1067 -- 6427
+				end -- 6427
+				do -- 6427
+					j = i + 1 -- 6429
+					while j < #self.enemies do -- 6429
+						do -- 6429
+							local b = self.enemies[j + 1] -- 6430
+							if not b.alive or b.awake ~= true or b.kind ~= "shield" and b.kind ~= "breaker" then -- 6430
+								goto __continue1071 -- 6432
+							end -- 6432
+							local dx = b.x - a.x -- 6434
+							local dd = (b.depth or 0) - (a.depth or 0) -- 6435
+							if math.abs(dx) >= 28 or math.abs(dd) >= 14 then -- 6435
+								goto __continue1071 -- 6437
+							end -- 6437
+							local pushDir = dx >= 0 and 1 or -1 -- 6439
+							local aGuard = self.room.key == "c2-granary" and a.kind == "shield" and (a.depth or 0) >= 20 -- 6440
+							local bGuard = self.room.key == "c2-granary" and b.kind == "shield" and (b.depth or 0) >= 20 -- 6441
+							if not aGuard then -- 6441
+								local ra = moveNpcX( -- 6443
+									world, -- 6443
+									a.x, -- 6443
+									a.y, -- 6443
+									a.depth or 0, -- 6443
+									a.w, -- 6443
+									a.h, -- 6443
+									ACTOR_DEPTH_HALF, -- 6443
+									-pushDir * step -- 6443
+								) -- 6443
+								a.x = ra.x -- 6444
+							end -- 6444
+							if not bGuard and (b.attackPhase or "none") ~= "windup" then -- 6444
+								local rb = moveNpcX( -- 6447
+									world, -- 6447
+									b.x, -- 6447
+									b.y, -- 6447
+									b.depth or 0, -- 6447
+									b.w, -- 6447
+									b.h, -- 6447
+									ACTOR_DEPTH_HALF, -- 6447
+									pushDir * step -- 6447
+								) -- 6447
+								b.x = rb.x -- 6448
+							end -- 6448
+						end -- 6448
+						::__continue1071:: -- 6448
+						j = j + 1 -- 6429
+					end -- 6429
+				end -- 6429
+			end -- 6429
+			::__continue1067:: -- 6429
+			i = i + 1 -- 6421
+		end -- 6421
+	end -- 6421
+end -- 6413
+function Play.prototype.applyEnemyKnockback(self, e, deltaX, immediateOnly) -- 6455
+	if immediateOnly == nil then -- 6455
+		immediateOnly = false -- 6455
 	end -- 6455
-	resetNavState(e.nav) -- 6457
-end -- 6434
-function Play.prototype.enemyBlockedAtX(self, e, nextX) -- 6461
-	local world = self:npcNavWorld(true) -- 6462
-	local res = moveNpcX( -- 6463
-		world, -- 6463
-		e.x, -- 6463
-		e.y, -- 6463
-		e.depth or 0, -- 6463
-		e.w, -- 6463
-		e.h, -- 6463
-		ACTOR_DEPTH_HALF, -- 6463
-		nextX - e.x -- 6463
-	) -- 6463
-	return res.blocked -- 6464
-end -- 6461
-function Play.prototype.campaignFailed(self) -- 6467
-	if self.room.key == "city_night" or self.room.key == "north_road" then -- 6467
-		local p = self.player -- 6470
-		local respawnX = self.room.key == "city_night" and (self.checkpoint >= 3900 and 3940 or (self.checkpoint >= 2760 and 2780 or 980)) or (self.checkpoint >= 3080 and 3140 or (self.checkpoint >= 2460 and 2480 or 90)) -- 6471
-		self.hp = self.maxHp -- 6474
-		self.invulnT = INVULN_RESPAWN_TICKS -- 6475
-		self.reloadT = 0 -- 6476
-		self:closeReloadPuzzle() -- 6477
-		self.gripping = false -- 6478
-		self:flashSet("重整旗鼓 · 回到本区起势点", 1.8) -- 6479
-		self:placeActorSafely(p, respawnX, 0, 0) -- 6480
-		if not self.carryOn and self.partner.alive then -- 6480
-			self:placeActorSafely( -- 6482
-				self.partner, -- 6482
-				math.max(self.room.minX + 30, respawnX - 46), -- 6482
-				0, -- 6482
-				0 -- 6482
-			) -- 6482
-		elseif self.carryOn then -- 6482
-			self:carryPose() -- 6484
-		end -- 6484
-		self.cam.x = p.x -- 6486
-		local ei = 0 -- 6487
-		do -- 6487
-			ei = 0 -- 6488
-			while ei < #self.enemies do -- 6488
-				do -- 6488
-					local e = self.enemies[ei + 1] -- 6489
-					if not e.alive or e.x < respawnX - 120 then -- 6489
-						goto __continue1084 -- 6491
-					end -- 6491
-					e.x = e.homeX == nil and e.x or e.homeX -- 6493
-					if e.homeDepth ~= nil then -- 6493
-						e.depth = e.homeDepth -- 6495
-					end -- 6495
-					e.vx = 0 -- 6497
-					e.depthSpeed = 0 -- 6498
-					e.knockVx = 0 -- 6499
-					e.attackPhase = "none" -- 6500
-					e.warnT = 0 -- 6501
-					e.fireCd = 45 -- 6502
-					e.swingT = 0 -- 6503
-					e.awake = false -- 6504
-					resetNavState(e.nav) -- 6505
-				end -- 6505
-				::__continue1084:: -- 6505
-				ei = ei + 1 -- 6488
-			end -- 6488
-		end -- 6488
-		resetNavState(self.partnerNav) -- 6507
-		self:emit("campaignFailed", {room = self.room.key, hp = 0, maxHp = self.maxHp}) -- 6508
-		return -- 6509
-	end -- 6509
-	if self.isCampaign and self.storyRoute == "soldier" and self:isEscortRoom() then -- 6509
-		if self.escortFailed then -- 6509
-			return -- 6515
-		end -- 6515
-		if self.useEscortDeathSummary then -- 6515
-			local story = self.run.story -- 6517
-			local st = story.talents -- 6518
-			local ranksCopy = { -- 6519
-				vitality = st and st.ranks.vitality or 0, -- 6520
-				guard = st and st.ranks.guard or 0, -- 6521
-				stride = st and st.ranks.stride or 0, -- 6522
-				focus = st and st.ranks.focus or 0, -- 6523
-				push_force = st and st.ranks.push_force or 0, -- 6524
-				echo_wide = st and st.ranks.echo_wide or 0, -- 6525
-				lantern_pierce = st and st.ranks.lantern_pierce or 0, -- 6526
-				salvage = st and st.ranks.salvage or 0 -- 6527
-			} -- 6527
-			local cleared = 0 -- 6529
-			local segKeys = { -- 6530
-				"escort1", -- 6530
-				"escort2", -- 6530
-				"escort3", -- 6530
-				"escort4", -- 6530
-				"escort5" -- 6530
-			} -- 6530
-			local si = 0 -- 6531
-			do -- 6531
-				si = 0 -- 6532
-				while si < #segKeys do -- 6532
-					if story.segments[segKeys[si + 1]] == true then -- 6532
-						cleared = cleared + 1 -- 6534
-					end -- 6534
-					si = si + 1 -- 6532
-				end -- 6532
-			end -- 6532
-			self.escortFailed = true -- 6537
-			self.escortFailedTicks = 0 -- 6538
-			self.talentModalActive = false -- 6539
-			self.craftBench.active = false -- 6540
-			self.reloadT = 0 -- 6541
-			self:closeReloadPuzzle() -- 6542
-			self.gripping = false -- 6543
-			self.escortSummary = { -- 6544
-				roomKey = self.room.key, -- 6545
-				attempt = st ~= nil and math.max(1, st.attempt) or 1, -- 6546
-				seed = st ~= nil and st.randomState or self.run.seed, -- 6547
-				equippedWeapon = self.equippedWeapon, -- 6548
-				segmentsCleared = cleared, -- 6549
-				ranks = ranksCopy -- 6550
-			} -- 6550
-			self:resetEscortAttempt() -- 6552
-			self:flashSet("折返山道 · 重整再赴", 2) -- 6553
-			self:log("男主线折返 · 展示小结") -- 6554
-			self:emit("campaignFailed", { -- 6555
-				room = self.room.key, -- 6556
-				hp = 0, -- 6556
-				maxHp = self.maxHp, -- 6556
-				reset = true, -- 6557
-				to = "escort1", -- 6557
-				route = self.storyRoute, -- 6557
-				summary = true -- 6557
-			}) -- 6557
-			return -- 6559
-		end -- 6559
-		self:restartEscortRun() -- 6561
-		return -- 6562
-	end -- 6562
-	local p = self.player -- 6564
-	self.hp = self.maxHp -- 6565
-	self.invulnT = INVULN_RESPAWN_TICKS -- 6566
-	self.reloadT = 0 -- 6567
-	self:closeReloadPuzzle() -- 6568
-	self.gripping = false -- 6569
-	self:flashSet("被击倒 · 回到本段起点，破坏与拾取保留", 2) -- 6570
-	self:log("被击倒") -- 6571
-	p.x = self.room.minX + 90 -- 6572
-	p.y = 0 -- 6573
-	p.depth = 0 -- 6574
-	p.vx = 0 -- 6575
-	p.vy = 0 -- 6576
-	p.onGround = true -- 6577
-	p.rollT = 0 -- 6578
-	self.partner.x = p.x - 50 -- 6579
-	self.partner.y = 0 -- 6580
-	self.partner.depth = 0 -- 6581
-	self.cam.x = p.x -- 6582
-	local i = 0 -- 6583
-	do -- 6583
-		i = 0 -- 6584
-		while i < #self.enemies do -- 6584
-			do -- 6584
-				local e = self.enemies[i + 1] -- 6585
-				if not e.alive then -- 6585
-					goto __continue1094 -- 6587
-				end -- 6587
-				e.x = e.homeX == nil and e.x or e.homeX -- 6589
-				if e.homeDepth ~= nil then -- 6589
-					e.depth = e.homeDepth -- 6591
-				end -- 6591
-				e.vx = 0 -- 6593
-				e.depthSpeed = 0 -- 6594
-				e.knockVx = 0 -- 6595
-				e.attackPhase = "none" -- 6596
-				e.warnT = 0 -- 6597
-				e.fireCd = 40 -- 6598
-				e.swingT = 0 -- 6599
-				e.awake = false -- 6600
-				resetNavState(e.nav) -- 6601
-			end -- 6601
-			::__continue1094:: -- 6601
-			i = i + 1 -- 6584
-		end -- 6584
-	end -- 6584
-	resetNavState(self.partnerNav) -- 6603
-	self:emit("campaignFailed", {room = self.room.key, hp = 0, maxHp = self.maxHp}) -- 6604
-end -- 6467
-function Play.prototype.isEscortRoom(self) -- 6608
-	return self.room.key == "north_road" or (string.find(self.room.key, "escort", nil, true) or 0) - 1 == 0 -- 6609
-end -- 6608
-function Play.prototype.confirmEscortRestart(self) -- 6613
-	if not self.escortFailed then -- 6613
-		return false -- 6615
-	end -- 6615
-	self:requestRoom("escort1", "男主线失败重开") -- 6617
-	return true -- 6618
-end -- 6613
-function Play.prototype.restartEscortRun(self) -- 6622
-	self:resetEscortAttempt() -- 6623
-	self:requestRoom("escort1", "男主线失败重开") -- 6624
-end -- 6622
-function Play.prototype.resetEscortAttempt(self) -- 6632
-	local story = self.run.story -- 6633
-	local inv = self.run.inventory -- 6634
-	local prevAttempt = story.talents ~= nil and math.max(1, story.talents.attempt) or 1 -- 6635
-	local nextAttempt = prevAttempt + 1 -- 6636
-	local vitBonus = story.talents ~= nil and (story.talents.ranks.vitality or 0) or 0 -- 6637
-	if vitBonus > 0 then -- 6637
-		self.maxHp = math.max(3, self.maxHp - vitBonus) -- 6639
-		story.maxHp = self.maxHp -- 6640
-	end -- 6640
-	story.talents = createStoryTalents(self.run.seed, nextAttempt) -- 6642
-	self.hp = self.maxHp -- 6643
-	story.hp = self.maxHp -- 6644
-	story.cp = nil -- 6645
-	self.checkpointSnap = nil -- 6646
-	story.carry = false -- 6647
-	self.carryOn = false -- 6648
-	story.craftedWeapon = "" -- 6649
-	self.equippedWeapon = "standard_gun" -- 6650
-	story.equippedWeapon = "standard_gun" -- 6651
-	story.escortDone = false -- 6652
-	self.escortDone = false -- 6653
-	story.segments = {} -- 6654
-	inv.wood = 0 -- 6655
-	inv.bell = 0 -- 6656
-	inv.scrap = 0 -- 6657
-	inv.wedge = 0 -- 6658
-	inv.ammo = 0 -- 6659
-	inv.quickbelt = 0 -- 6660
-	inv.shield = 0 -- 6661
-	inv.pass = 0 -- 6662
-	local taken = self.run.taken -- 6663
-	local keys = __TS__ObjectKeys(taken) -- 6664
-	local i = 0 -- 6665
-	do -- 6665
-		i = 0 -- 6666
-		while i < #keys do -- 6666
-			local k = keys[i + 1] -- 6667
-			if (string.find(k, "e2_", nil, true) or 0) - 1 == 0 or (string.find(k, "e3_", nil, true) or 0) - 1 == 0 or (string.find(k, "escort", nil, true) or 0) - 1 == 0 then -- 6667
-				__TS__Delete(taken, k) -- 6669
-			end -- 6669
-			i = i + 1 -- 6666
-		end -- 6666
-	end -- 6666
-	local propKeys = __TS__ObjectKeys(self.run.props) -- 6672
-	do -- 6672
-		i = 0 -- 6673
-		while i < #propKeys do -- 6673
-			local pk = propKeys[i + 1] -- 6674
-			if (string.find(pk, "e1_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e2_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e3_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e4_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e5_", nil, true) or 0) - 1 == 0 or (string.find(pk, "field_wedge_", nil, true) or 0) - 1 == 0 then -- 6674
-				__TS__Delete(self.run.props, pk) -- 6677
-			end -- 6677
-			i = i + 1 -- 6673
-		end -- 6673
-	end -- 6673
-	self.bracedShield = nil -- 6680
-	self.talentModalActive = false -- 6681
-	self.run.joined = true -- 6682
-	self.reloadT = 0 -- 6683
-	self:closeReloadPuzzle() -- 6684
-	self.gripping = false -- 6685
-	self.sessionDirty = true -- 6686
-	self:flashSet( -- 6687
-		("重整启程 · 第" .. tostring(nextAttempt)) .. "轮护送", -- 6687
-		2 -- 6687
-	) -- 6687
-	self:log(("男主线重开 · 第" .. tostring(nextAttempt)) .. "轮回 escort1") -- 6688
-	if not self.useEscortDeathSummary then -- 6688
-		self:emit("campaignFailed", { -- 6690
-			room = self.room.key, -- 6691
-			hp = 0, -- 6691
-			maxHp = self.maxHp, -- 6691
-			reset = true, -- 6692
-			to = "escort1", -- 6692
-			route = self.storyRoute, -- 6692
-			attempt = nextAttempt -- 6692
-		}) -- 6692
-	end -- 6692
-end -- 6632
-function Play.prototype.blindNearby(self, center, radius, skipIndex) -- 6698
-	local i = 0 -- 6699
-	do -- 6699
-		i = 0 -- 6700
-		while i < #self.enemies do -- 6700
-			do -- 6700
-				if i == skipIndex then -- 6700
-					goto __continue1112 -- 6702
-				end -- 6702
-				local e = self.enemies[i + 1] -- 6704
-				if not e.alive or math.abs(e.x - center.x) > radius then -- 6704
-					goto __continue1112 -- 6706
-				end -- 6706
-				e.awake = true -- 6708
-				e.fireCd = math.max(e.fireCd or 0, 150) -- 6709
-				e.warnT = 0 -- 6710
-			end -- 6710
-			::__continue1112:: -- 6710
-			i = i + 1 -- 6700
-		end -- 6700
-	end -- 6700
-end -- 6698
-function Play.prototype.stepEnemies(self, dt, input) -- 6714
-	local i = 0 -- 6715
-	do -- 6715
-		i = 0 -- 6716
-		while i < #self.enemies do -- 6716
-			local e = self.enemies[i + 1] -- 6717
-			if e.hitT > 0 then -- 6717
-				e.hitT = e.hitT - dt -- 6719
-			end -- 6719
-			i = i + 1 -- 6716
-		end -- 6716
-	end -- 6716
-	if self.coveredFlash > 0 then -- 6716
-		self.coveredFlash = self.coveredFlash - dt -- 6723
-	end -- 6723
-	if self.isCampaign or self:isCityExplore() then -- 6723
-		self:stepCampaignEnemies(dt, input) -- 6726
-		return -- 6727
-	end -- 6727
-	local nonCampWorld = self:npcNavWorld(true) -- 6729
-	do -- 6729
-		i = 0 -- 6730
-		while i < #self.enemies do -- 6730
-			local e = self.enemies[i + 1] -- 6731
-			e.vx = 0 -- 6732
-			e.depthSpeed = 0 -- 6733
-			if e.alive and e.knockVx ~= nil and math.abs(e.knockVx) > 2 then -- 6733
-				local resK = moveNpcX( -- 6735
-					nonCampWorld, -- 6735
-					e.x, -- 6735
-					e.y, -- 6735
-					e.depth or 0, -- 6735
-					e.w, -- 6735
-					e.h, -- 6735
-					ACTOR_DEPTH_HALF, -- 6735
-					e.knockVx * dt -- 6735
-				) -- 6735
-				e.x = resK.x -- 6736
-				e.knockVx = resK.blocked and 0 or e.knockVx * math.max(0, 1 - dt * 11) -- 6737
-				if math.abs(e.knockVx) <= 4 then -- 6737
-					e.knockVx = 0 -- 6739
-				end -- 6739
-			elseif not e.alive then -- 6739
-				e.knockVx = 0 -- 6742
-			end -- 6742
-			i = i + 1 -- 6730
-		end -- 6730
-	end -- 6730
-	local tutorialGunnerActive = self.room.key == "tutorial" and not self.childMode and self.player.x >= 350 and self.player.x <= 780 -- 6746
-	if (not self:isGateLike() or self.phase ~= "gate-hold") and not tutorialGunnerActive then -- 6746
+	if math.abs(deltaX) <= 0.1 then -- 6455
+		return -- 6457
+	end -- 6457
+	local world = self:npcNavWorld(true) -- 6459
+	if immediateOnly or not e.alive then -- 6459
+		local res = moveNpcX( -- 6461
+			world, -- 6461
+			e.x, -- 6461
+			e.y, -- 6461
+			e.depth or 0, -- 6461
+			e.w, -- 6461
+			e.h, -- 6461
+			ACTOR_DEPTH_HALF, -- 6461
+			deltaX -- 6461
+		) -- 6461
+		e.x = res.x -- 6462
+		return -- 6463
+	end -- 6463
+	local sign = deltaX >= 0 and 1 or -1 -- 6465
+	local instant = sign * math.min( -- 6466
+		12, -- 6466
+		math.abs(deltaX) -- 6466
+	) -- 6466
+	local res = moveNpcX( -- 6467
+		world, -- 6467
+		e.x, -- 6467
+		e.y, -- 6467
+		e.depth or 0, -- 6467
+		e.w, -- 6467
+		e.h, -- 6467
+		ACTOR_DEPTH_HALF, -- 6467
+		instant -- 6467
+	) -- 6467
+	e.x = res.x -- 6468
+	local remain = deltaX - instant -- 6469
+	if not res.blocked and math.abs(remain) > 1 then -- 6469
+		e.knockVx = (e.knockVx or 0) + remain * 11 -- 6471
+	end -- 6471
+	if e.attackPhase == "windup" then -- 6471
+		e.attackPhase = "none" -- 6475
+		e.warnT = 0 -- 6476
+	end -- 6476
+	resetNavState(e.nav) -- 6478
+end -- 6455
+function Play.prototype.enemyBlockedAtX(self, e, nextX) -- 6482
+	local world = self:npcNavWorld(true) -- 6483
+	local res = moveNpcX( -- 6484
+		world, -- 6484
+		e.x, -- 6484
+		e.y, -- 6484
+		e.depth or 0, -- 6484
+		e.w, -- 6484
+		e.h, -- 6484
+		ACTOR_DEPTH_HALF, -- 6484
+		nextX - e.x -- 6484
+	) -- 6484
+	return res.blocked -- 6485
+end -- 6482
+function Play.prototype.campaignFailed(self) -- 6488
+	if self.room.key == "city_night" or self.room.key == "north_road" then -- 6488
+		local p = self.player -- 6491
+		local respawnX = self.room.key == "city_night" and (self.checkpoint >= 3900 and 3940 or (self.checkpoint >= 2760 and 2780 or 980)) or (self.checkpoint >= 3080 and 3140 or (self.checkpoint >= 2460 and 2480 or 90)) -- 6492
+		self.hp = self.maxHp -- 6495
+		self.invulnT = INVULN_RESPAWN_TICKS -- 6496
+		self.reloadT = 0 -- 6497
+		self:closeReloadPuzzle() -- 6498
+		self.gripping = false -- 6499
+		self:flashSet("重整旗鼓 · 回到本区起势点", 1.8) -- 6500
+		self:placeActorSafely(p, respawnX, 0, 0) -- 6501
+		if not self.carryOn and self.partner.alive then -- 6501
+			self:placeActorSafely( -- 6503
+				self.partner, -- 6503
+				math.max(self.room.minX + 30, respawnX - 46), -- 6503
+				0, -- 6503
+				0 -- 6503
+			) -- 6503
+		elseif self.carryOn then -- 6503
+			self:carryPose() -- 6505
+		end -- 6505
+		self.cam.x = p.x -- 6507
+		local ei = 0 -- 6508
+		do -- 6508
+			ei = 0 -- 6509
+			while ei < #self.enemies do -- 6509
+				do -- 6509
+					local e = self.enemies[ei + 1] -- 6510
+					if not e.alive or e.x < respawnX - 120 then -- 6510
+						goto __continue1087 -- 6512
+					end -- 6512
+					e.x = e.homeX == nil and e.x or e.homeX -- 6514
+					if e.homeDepth ~= nil then -- 6514
+						e.depth = e.homeDepth -- 6516
+					end -- 6516
+					e.vx = 0 -- 6518
+					e.depthSpeed = 0 -- 6519
+					e.knockVx = 0 -- 6520
+					e.attackPhase = "none" -- 6521
+					e.warnT = 0 -- 6522
+					e.fireCd = 45 -- 6523
+					e.swingT = 0 -- 6524
+					e.awake = false -- 6525
+					resetNavState(e.nav) -- 6526
+				end -- 6526
+				::__continue1087:: -- 6526
+				ei = ei + 1 -- 6509
+			end -- 6509
+		end -- 6509
+		resetNavState(self.partnerNav) -- 6528
+		self:emit("campaignFailed", {room = self.room.key, hp = 0, maxHp = self.maxHp}) -- 6529
+		return -- 6530
+	end -- 6530
+	if self.isCampaign and self.storyRoute == "soldier" and self:isEscortRoom() then -- 6530
+		if self.escortFailed then -- 6530
+			return -- 6536
+		end -- 6536
+		if self.useEscortDeathSummary then -- 6536
+			local story = self.run.story -- 6538
+			local st = story.talents -- 6539
+			local ranksCopy = { -- 6540
+				vitality = st and st.ranks.vitality or 0, -- 6541
+				guard = st and st.ranks.guard or 0, -- 6542
+				stride = st and st.ranks.stride or 0, -- 6543
+				focus = st and st.ranks.focus or 0, -- 6544
+				push_force = st and st.ranks.push_force or 0, -- 6545
+				echo_wide = st and st.ranks.echo_wide or 0, -- 6546
+				lantern_pierce = st and st.ranks.lantern_pierce or 0, -- 6547
+				salvage = st and st.ranks.salvage or 0 -- 6548
+			} -- 6548
+			local cleared = 0 -- 6550
+			local segKeys = { -- 6551
+				"escort1", -- 6551
+				"escort2", -- 6551
+				"escort3", -- 6551
+				"escort4", -- 6551
+				"escort5" -- 6551
+			} -- 6551
+			local si = 0 -- 6552
+			do -- 6552
+				si = 0 -- 6553
+				while si < #segKeys do -- 6553
+					if story.segments[segKeys[si + 1]] == true then -- 6553
+						cleared = cleared + 1 -- 6555
+					end -- 6555
+					si = si + 1 -- 6553
+				end -- 6553
+			end -- 6553
+			self.escortFailed = true -- 6558
+			self.escortFailedTicks = 0 -- 6559
+			self.talentModalActive = false -- 6560
+			self.craftBench.active = false -- 6561
+			self.reloadT = 0 -- 6562
+			self:closeReloadPuzzle() -- 6563
+			self.gripping = false -- 6564
+			self.escortSummary = { -- 6565
+				roomKey = self.room.key, -- 6566
+				attempt = st ~= nil and math.max(1, st.attempt) or 1, -- 6567
+				seed = st ~= nil and st.randomState or self.run.seed, -- 6568
+				equippedWeapon = self.equippedWeapon, -- 6569
+				segmentsCleared = cleared, -- 6570
+				ranks = ranksCopy -- 6571
+			} -- 6571
+			self:resetEscortAttempt() -- 6573
+			self:flashSet("折返山道 · 重整再赴", 2) -- 6574
+			self:log("男主线折返 · 展示小结") -- 6575
+			self:emit("campaignFailed", { -- 6576
+				room = self.room.key, -- 6577
+				hp = 0, -- 6577
+				maxHp = self.maxHp, -- 6577
+				reset = true, -- 6578
+				to = "escort1", -- 6578
+				route = self.storyRoute, -- 6578
+				summary = true -- 6578
+			}) -- 6578
+			return -- 6580
+		end -- 6580
+		self:restartEscortRun() -- 6582
+		return -- 6583
+	end -- 6583
+	local p = self.player -- 6585
+	self.hp = self.maxHp -- 6586
+	self.invulnT = INVULN_RESPAWN_TICKS -- 6587
+	self.reloadT = 0 -- 6588
+	self:closeReloadPuzzle() -- 6589
+	self.gripping = false -- 6590
+	self:flashSet("被击倒 · 回到本段起点，破坏与拾取保留", 2) -- 6591
+	self:log("被击倒") -- 6592
+	p.x = self.room.minX + 90 -- 6593
+	p.y = 0 -- 6594
+	p.depth = 0 -- 6595
+	p.vx = 0 -- 6596
+	p.vy = 0 -- 6597
+	p.onGround = true -- 6598
+	p.rollT = 0 -- 6599
+	self.partner.x = p.x - 50 -- 6600
+	self.partner.y = 0 -- 6601
+	self.partner.depth = 0 -- 6602
+	self.cam.x = p.x -- 6603
+	local i = 0 -- 6604
+	do -- 6604
+		i = 0 -- 6605
+		while i < #self.enemies do -- 6605
+			do -- 6605
+				local e = self.enemies[i + 1] -- 6606
+				if not e.alive then -- 6606
+					goto __continue1097 -- 6608
+				end -- 6608
+				e.x = e.homeX == nil and e.x or e.homeX -- 6610
+				if e.homeDepth ~= nil then -- 6610
+					e.depth = e.homeDepth -- 6612
+				end -- 6612
+				e.vx = 0 -- 6614
+				e.depthSpeed = 0 -- 6615
+				e.knockVx = 0 -- 6616
+				e.attackPhase = "none" -- 6617
+				e.warnT = 0 -- 6618
+				e.fireCd = 40 -- 6619
+				e.swingT = 0 -- 6620
+				e.awake = false -- 6621
+				resetNavState(e.nav) -- 6622
+			end -- 6622
+			::__continue1097:: -- 6622
+			i = i + 1 -- 6605
+		end -- 6605
+	end -- 6605
+	resetNavState(self.partnerNav) -- 6624
+	self:emit("campaignFailed", {room = self.room.key, hp = 0, maxHp = self.maxHp}) -- 6625
+end -- 6488
+function Play.prototype.isEscortRoom(self) -- 6629
+	return self.room.key == "north_road" or (string.find(self.room.key, "escort", nil, true) or 0) - 1 == 0 -- 6630
+end -- 6629
+function Play.prototype.confirmEscortRestart(self) -- 6634
+	if not self.escortFailed then -- 6634
+		return false -- 6636
+	end -- 6636
+	self:requestRoom("escort1", "男主线失败重开") -- 6638
+	return true -- 6639
+end -- 6634
+function Play.prototype.restartEscortRun(self) -- 6643
+	self:resetEscortAttempt() -- 6644
+	self:requestRoom("escort1", "男主线失败重开") -- 6645
+end -- 6643
+function Play.prototype.resetEscortAttempt(self) -- 6653
+	local story = self.run.story -- 6654
+	local inv = self.run.inventory -- 6655
+	local prevAttempt = story.talents ~= nil and math.max(1, story.talents.attempt) or 1 -- 6656
+	local nextAttempt = prevAttempt + 1 -- 6657
+	local vitBonus = story.talents ~= nil and (story.talents.ranks.vitality or 0) or 0 -- 6658
+	if vitBonus > 0 then -- 6658
+		self.maxHp = math.max(3, self.maxHp - vitBonus) -- 6660
+		story.maxHp = self.maxHp -- 6661
+	end -- 6661
+	story.talents = createStoryTalents(self.run.seed, nextAttempt) -- 6663
+	self.hp = self.maxHp -- 6664
+	story.hp = self.maxHp -- 6665
+	story.cp = nil -- 6666
+	self.checkpointSnap = nil -- 6667
+	story.carry = false -- 6668
+	self.carryOn = false -- 6669
+	story.craftedWeapon = "" -- 6670
+	self.equippedWeapon = "standard_gun" -- 6671
+	story.equippedWeapon = "standard_gun" -- 6672
+	story.escortDone = false -- 6673
+	self.escortDone = false -- 6674
+	story.segments = {} -- 6675
+	inv.wood = 0 -- 6676
+	inv.bell = 0 -- 6677
+	inv.scrap = 0 -- 6678
+	inv.wedge = 0 -- 6679
+	inv.ammo = 0 -- 6680
+	inv.quickbelt = 0 -- 6681
+	inv.shield = 0 -- 6682
+	inv.pass = 0 -- 6683
+	local taken = self.run.taken -- 6684
+	local keys = __TS__ObjectKeys(taken) -- 6685
+	local i = 0 -- 6686
+	do -- 6686
+		i = 0 -- 6687
+		while i < #keys do -- 6687
+			local k = keys[i + 1] -- 6688
+			if (string.find(k, "e2_", nil, true) or 0) - 1 == 0 or (string.find(k, "e3_", nil, true) or 0) - 1 == 0 or (string.find(k, "escort", nil, true) or 0) - 1 == 0 then -- 6688
+				__TS__Delete(taken, k) -- 6690
+			end -- 6690
+			i = i + 1 -- 6687
+		end -- 6687
+	end -- 6687
+	local propKeys = __TS__ObjectKeys(self.run.props) -- 6693
+	do -- 6693
+		i = 0 -- 6694
+		while i < #propKeys do -- 6694
+			local pk = propKeys[i + 1] -- 6695
+			if (string.find(pk, "e1_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e2_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e3_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e4_", nil, true) or 0) - 1 == 0 or (string.find(pk, "e5_", nil, true) or 0) - 1 == 0 or (string.find(pk, "field_wedge_", nil, true) or 0) - 1 == 0 then -- 6695
+				__TS__Delete(self.run.props, pk) -- 6698
+			end -- 6698
+			i = i + 1 -- 6694
+		end -- 6694
+	end -- 6694
+	self.bracedShield = nil -- 6701
+	self.talentModalActive = false -- 6702
+	self.run.joined = true -- 6703
+	self.reloadT = 0 -- 6704
+	self:closeReloadPuzzle() -- 6705
+	self.gripping = false -- 6706
+	self.sessionDirty = true -- 6707
+	self:flashSet( -- 6708
+		("重整启程 · 第" .. tostring(nextAttempt)) .. "轮护送", -- 6708
+		2 -- 6708
+	) -- 6708
+	self:log(("男主线重开 · 第" .. tostring(nextAttempt)) .. "轮回 escort1") -- 6709
+	if not self.useEscortDeathSummary then -- 6709
+		self:emit("campaignFailed", { -- 6711
+			room = self.room.key, -- 6712
+			hp = 0, -- 6712
+			maxHp = self.maxHp, -- 6712
+			reset = true, -- 6713
+			to = "escort1", -- 6713
+			route = self.storyRoute, -- 6713
+			attempt = nextAttempt -- 6713
+		}) -- 6713
+	end -- 6713
+end -- 6653
+function Play.prototype.blindNearby(self, center, radius, skipIndex) -- 6719
+	local i = 0 -- 6720
+	do -- 6720
+		i = 0 -- 6721
+		while i < #self.enemies do -- 6721
+			do -- 6721
+				if i == skipIndex then -- 6721
+					goto __continue1115 -- 6723
+				end -- 6723
+				local e = self.enemies[i + 1] -- 6725
+				if not e.alive or math.abs(e.x - center.x) > radius then -- 6725
+					goto __continue1115 -- 6727
+				end -- 6727
+				e.awake = true -- 6729
+				e.fireCd = math.max(e.fireCd or 0, 150) -- 6730
+				e.warnT = 0 -- 6731
+			end -- 6731
+			::__continue1115:: -- 6731
+			i = i + 1 -- 6721
+		end -- 6721
+	end -- 6721
+end -- 6719
+function Play.prototype.stepEnemies(self, dt, input) -- 6735
+	local i = 0 -- 6736
+	do -- 6736
+		i = 0 -- 6737
+		while i < #self.enemies do -- 6737
+			local e = self.enemies[i + 1] -- 6738
+			if e.hitT > 0 then -- 6738
+				e.hitT = e.hitT - dt -- 6740
+			end -- 6740
+			i = i + 1 -- 6737
+		end -- 6737
+	end -- 6737
+	if self.coveredFlash > 0 then -- 6737
+		self.coveredFlash = self.coveredFlash - dt -- 6744
+	end -- 6744
+	if self.isCampaign or self:isCityExplore() then -- 6744
+		self:stepCampaignEnemies(dt, input) -- 6747
 		return -- 6748
 	end -- 6748
-	do -- 6748
-		i = 0 -- 6750
-		while i < #self.enemies do -- 6750
-			do -- 6750
-				local e = self.enemies[i + 1] -- 6751
-				if not e.alive or tutorialGunnerActive and e.kind ~= "gunner" then -- 6751
-					goto __continue1128 -- 6753
-				end -- 6753
-				if e.warnT > 0 then -- 6753
-					e.warnT = e.warnT - 1 -- 6756
-					if e.warnT <= 0 then -- 6756
-						self:enemyFire(e, input) -- 6758
-					end -- 6758
-					goto __continue1128 -- 6760
+	local nonCampWorld = self:npcNavWorld(true) -- 6750
+	do -- 6750
+		i = 0 -- 6751
+		while i < #self.enemies do -- 6751
+			local e = self.enemies[i + 1] -- 6752
+			e.vx = 0 -- 6753
+			e.depthSpeed = 0 -- 6754
+			if e.alive and e.knockVx ~= nil and math.abs(e.knockVx) > 2 then -- 6754
+				local resK = moveNpcX( -- 6756
+					nonCampWorld, -- 6756
+					e.x, -- 6756
+					e.y, -- 6756
+					e.depth or 0, -- 6756
+					e.w, -- 6756
+					e.h, -- 6756
+					ACTOR_DEPTH_HALF, -- 6756
+					e.knockVx * dt -- 6756
+				) -- 6756
+				e.x = resK.x -- 6757
+				e.knockVx = resK.blocked and 0 or e.knockVx * math.max(0, 1 - dt * 11) -- 6758
+				if math.abs(e.knockVx) <= 4 then -- 6758
+					e.knockVx = 0 -- 6760
 				end -- 6760
-				if e.fireCd > 0 then -- 6760
-					e.fireCd = e.fireCd - 1 -- 6763
-					if e.fireCd <= 0 then -- 6763
-						e.warnT = WARN_TICKS -- 6765
-					end -- 6765
-				else -- 6765
-					e.warnT = WARN_TICKS -- 6769
-				end -- 6769
-			end -- 6769
-			::__continue1128:: -- 6769
-			i = i + 1 -- 6750
-		end -- 6750
-	end -- 6750
-end -- 6714
-function Play.prototype.enemyFire(self, e, input) -- 6775
-	local p = self.player -- 6776
-	if math.abs(e.x - p.x) > ENEMY_RANGE then -- 6776
-		self:flashSet("枪声响在远处", 0.4) -- 6778
-		e.fireCd = FIRE_COOLDOWN -- 6779
-		return -- 6780
-	end -- 6780
-	if self:blockedShot(e, p) then -- 6780
-		self:emit("coverBlocked", {entity = "实体遮挡", enemyX = e.x, hp = self.hp}) -- 6783
-		e.fireCd = FIRE_COOLDOWN -- 6784
-		return -- 6785
-	end -- 6785
-	local cover = self:blockedByCover(e, p) -- 6788
-	local hugging = cover ~= nil -- 6789
-	self.coverBlocking = hugging -- 6790
-	local covered = hugging and input.cover.held -- 6791
-	if covered then -- 6791
-		self.coveredFlash = 0.5 -- 6793
-		self:flashSet("掩体挡下", 0.5) -- 6794
-		self:emit("coverBlocked", {entity = cover.label == nil and "一人高实体" or cover.label, enemyX = e.x, hp = self.hp}) -- 6795
+			elseif not e.alive then -- 6760
+				e.knockVx = 0 -- 6763
+			end -- 6763
+			i = i + 1 -- 6751
+		end -- 6751
+	end -- 6751
+	local tutorialGunnerActive = self.room.key == "tutorial" and not self.childMode and self.player.x >= 350 and self.player.x <= 780 -- 6767
+	if (not self:isGateLike() or self.phase ~= "gate-hold") and not tutorialGunnerActive then -- 6767
+		return -- 6769
+	end -- 6769
+	do -- 6769
+		i = 0 -- 6771
+		while i < #self.enemies do -- 6771
+			do -- 6771
+				local e = self.enemies[i + 1] -- 6772
+				if not e.alive or tutorialGunnerActive and e.kind ~= "gunner" then -- 6772
+					goto __continue1131 -- 6774
+				end -- 6774
+				if e.warnT > 0 then -- 6774
+					e.warnT = e.warnT - 1 -- 6777
+					if e.warnT <= 0 then -- 6777
+						self:enemyFire(e, input) -- 6779
+					end -- 6779
+					goto __continue1131 -- 6781
+				end -- 6781
+				if e.fireCd > 0 then -- 6781
+					e.fireCd = e.fireCd - 1 -- 6784
+					if e.fireCd <= 0 then -- 6784
+						e.warnT = WARN_TICKS -- 6786
+					end -- 6786
+				else -- 6786
+					e.warnT = WARN_TICKS -- 6790
+				end -- 6790
+			end -- 6790
+			::__continue1131:: -- 6790
+			i = i + 1 -- 6771
+		end -- 6771
+	end -- 6771
+end -- 6735
+function Play.prototype.enemyFire(self, e, input) -- 6796
+	local p = self.player -- 6797
+	if math.abs(e.x - p.x) > ENEMY_RANGE then -- 6797
+		self:flashSet("枪声响在远处", 0.4) -- 6799
 		e.fireCd = FIRE_COOLDOWN -- 6800
 		return -- 6801
 	end -- 6801
-	if self.invulnT > 0 then -- 6801
-		e.fireCd = FIRE_COOLDOWN -- 6804
-		return -- 6805
-	end -- 6805
-	self.invulnT = INVULN_HIT_TICKS -- 6807
-	self.hp = self.hp - 1 -- 6808
-	self:emit("actorHit", { -- 6809
-		target = "player", -- 6809
-		amount = 1, -- 6809
-		hp = self.hp, -- 6809
-		maxHp = self.maxHp, -- 6809
-		enemyX = e.x -- 6809
-	}) -- 6809
-	self:flashSet( -- 6810
-		(("中弹 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6810
-		0.7 -- 6810
-	) -- 6810
-	e.fireCd = FIRE_COOLDOWN -- 6811
-	if self.hp <= 0 then -- 6811
-		if self.room.key == "tutorial" then -- 6811
-			self.hp = 1 -- 6814
-			self:flashSet("演练保底未倒地 —— 贴石垒左侧按住 [SHIFT] 即可挡弹", 1.5) -- 6815
-		else -- 6815
-			self:gateFailed() -- 6817
-		end -- 6817
-	end -- 6817
-end -- 6775
-function Play.prototype.blockedByCover(self, enemy, p) -- 6823
-	local b = self:coverAt(p) -- 6824
-	if b == nil then -- 6824
-		return nil -- 6826
+	if self:blockedShot(e, p) then -- 6801
+		self:emit("coverBlocked", {entity = "实体遮挡", enemyX = e.x, hp = self.hp}) -- 6804
+		e.fireCd = FIRE_COOLDOWN -- 6805
+		return -- 6806
+	end -- 6806
+	local cover = self:blockedByCover(e, p) -- 6809
+	local hugging = cover ~= nil -- 6810
+	self.coverBlocking = hugging -- 6811
+	local covered = hugging and input.cover.held -- 6812
+	if covered then -- 6812
+		self.coveredFlash = 0.5 -- 6814
+		self:flashSet("掩体挡下", 0.5) -- 6815
+		self:emit("coverBlocked", {entity = cover.label == nil and "一人高实体" or cover.label, enemyX = e.x, hp = self.hp}) -- 6816
+		e.fireCd = FIRE_COOLDOWN -- 6821
+		return -- 6822
+	end -- 6822
+	if self.invulnT > 0 then -- 6822
+		e.fireCd = FIRE_COOLDOWN -- 6825
+		return -- 6826
 	end -- 6826
-	return self:coverGuardsFrom(b, p, enemy) and b or nil -- 6828
-end -- 6823
-function Play.prototype.gateFailed(self) -- 6832
-	local ____temp_198 -- 6833
-	if self.room.story == nil then -- 6833
-		____temp_198 = nil -- 6833
-	else -- 6833
-		____temp_198 = self.room.story.gate -- 6833
-	end -- 6833
-	local g = ____temp_198 -- 6833
-	self:flashSet("被击倒 · 回绞盘 118，重新就位再守", 2) -- 6834
-	self.hp = self.gatePreviewHp > 0 and self.gatePreviewHp or self.maxHp -- 6835
-	self.gateTick = 0 -- 6836
-	self.gateSpawned = 0 -- 6837
-	self.enemies = {} -- 6838
-	self.gateFailCount = self.gateFailCount + 1 -- 6839
-	self.player.x = self.ox + (g == nil and 118 or g.winchX) -- 6841
-	self.player.y = 0 -- 6842
-	self.player.vy = 0 -- 6843
-	self.player.depth = 0 -- 6844
-	self.player.depthSpeed = 0 -- 6845
-	self.player.onGround = true -- 6846
-	self.player.crouch = false -- 6847
-	self.player.h = SOLDIER_H -- 6848
-	self.partner.x = self.ox + (g == nil and 900 or g.waitX) -- 6849
-	self.partner.y = 0 -- 6850
-	self.partner.vy = 0 -- 6851
-	self.partner.depth = 0 -- 6852
-	self.partner.depthSpeed = 0 -- 6853
-	self.partner.onGround = true -- 6854
-	self.cam.x = self.player.x -- 6855
-	self.phase = "gate-idle" -- 6856
-	self.phaseTick = 0 -- 6857
-	self.coverHug = false -- 6858
-	self.coverBlocking = false -- 6859
-	self.coverEntity = "" -- 6860
-	self.gateNeedConfirm = true -- 6861
-	self.gateRestartArmed = false -- 6862
-	self:emit("gateFailed", {failCount = self.gateFailCount, hp = 0, maxHp = self.maxHp}) -- 6863
-end -- 6832
-function Play.prototype.finishOutsideCart(self) -- 6867
-	self.redCartMemoryT = 30 -- 6868
-	if self.run.story ~= nil then -- 6868
-		self.run.story.segments.outside_cart = true -- 6870
-		self.run.story.segments.outside_memory = true -- 6871
-	end -- 6871
-	self.sessionDirty = true -- 6873
-	self:emit("storyBeat", {beat = "red_cart_memory", x = self.player.x, room = "outside", durationTicks = 30}) -- 6874
-end -- 6867
-function Play.prototype.stepInteract(self, dt, input) -- 6877
-	local p = self.player -- 6878
-	self.redCartMemoryT = math.max(0, self.redCartMemoryT - 1) -- 6879
-	local calmUsed = self.calmConsumed -- 6880
-	self.calmConsumed = false -- 6881
-	local calming = self.escort.state == "calming" -- 6883
-	self.focusCart = false -- 6884
-	if self.room.key == "outside" or self.room.key == "xiaoman_journey" then -- 6884
-		self.focusCart = not calmUsed and not calming and self:cartHandleInReach(p) -- 6886
-	end -- 6886
-	if not calmUsed and not calming then -- 6886
-		self:stepCart(dt, input) -- 6890
-	end -- 6890
-	if calmUsed then -- 6890
-		self:flashSet("安抚 · 敲两下", 0.8) -- 6895
-	elseif not calming and input.interact.pressed and not self.gripping and not (self.room.key == "tutorial" and self.childMode) and self.room.key ~= "xiaoman_journey" and self.room.key ~= "village" and self.room.key ~= "tower" and self.room.key ~= "prologue" and self.room.key ~= "gate" and self.room.key ~= "museum" then -- 6895
-		if self.knockT > 0 then -- 6895
-			self.knocks = self.knocks + 1 -- 6900
-		else -- 6900
-			self.knocks = 1 -- 6902
-		end -- 6902
-		self:emit("knock", {count = self.knocks, x = p.x, room = self.room.key}) -- 6904
-		self.knockT = 1.2 -- 6905
-		if self.knocks >= 2 then -- 6905
-			self:flashSet("敲两下", 0.8) -- 6907
-			self.knocks = 0 -- 6908
-		else -- 6908
-			self:flashSet("敲一下", 0.5) -- 6910
-		end -- 6910
-	elseif self.knockT > 0 then -- 6910
-		self.knockT = self.knockT - dt -- 6913
-		if self.knockT <= 0 then -- 6913
-			self.knocks = 0 -- 6915
-		end -- 6915
-	end -- 6915
-	local i = 0 -- 6920
-	do -- 6920
-		i = 0 -- 6921
-		while i < #self.room.marks do -- 6921
-			do -- 6921
-				local m = self.room.marks[i + 1] -- 6922
-				if m.kind ~= 0 then -- 6922
-					goto __continue1160 -- 6924
-				end -- 6924
-				local subjects = {self.partner, self.player} -- 6926
-				local k = 0 -- 6927
-				do -- 6927
-					k = 0 -- 6928
-					while k < #subjects do -- 6928
-						do -- 6928
-							local s = subjects[k + 1] -- 6929
-							if not s.alive then -- 6929
-								goto __continue1163 -- 6931
-							end -- 6931
-							local dx = s.x - m.x -- 6933
-							local dy = s.y - m.y -- 6934
-							if dx * dx + dy * dy < 26 * 26 and self.checkpoint ~= m.x then -- 6934
-								self.checkpoint = m.x -- 6936
-								self.checkpointCartAxle = self.cartAxle -- 6937
-								if self.isCampaign then -- 6937
-									self:captureCheckpoint(m.x) -- 6940
-								end -- 6940
-								if self.room.cart.bodyW > 0 then -- 6940
-									if self.cartDocked then -- 6940
-										self:flashSet("检查点 · 车已落窝", 1) -- 6944
-									else -- 6944
-										self:flashSet("检查点 · 车还没到位", 1) -- 6946
-									end -- 6946
-								else -- 6946
-									self:flashSet("检查点", 1) -- 6949
-								end -- 6949
-							end -- 6949
-						end -- 6949
-						::__continue1163:: -- 6949
-						k = k + 1 -- 6928
-					end -- 6928
-				end -- 6928
-			end -- 6928
-			::__continue1160:: -- 6928
-			i = i + 1 -- 6921
-		end -- 6921
-	end -- 6921
-	self:checkCarryGate() -- 6955
-end -- 6877
-function Play.prototype.bottleAimHeld(self, input) -- 6958
-	return input.aim.held or input:isKbmMode() and input.inside and input.fire.held -- 6959
-end -- 6958
-function Play.prototype.cancelBottleAim(self, input) -- 6963
-	self.aimHold = 0 -- 6964
-	self.bottleAimX = -1 -- 6965
-	self.bottleAimCancelLatch = self.hasBottle and input ~= nil and self:bottleAimHeld(input) -- 6966
-end -- 6963
-function Play.prototype.bottleOnShelf(self) -- 6969
-	return self.room.bottle ~= nil and not self.hasBottle and self.bottleFly == nil and self.bottleLandT <= 0 -- 6970
-end -- 6969
-function Play.prototype.canPickUpBottle(self) -- 6973
-	local bottle = self.room.bottle -- 6974
-	if bottle == nil or not self:bottleOnShelf() then -- 6974
-		return false -- 6975
-	end -- 6975
-	local dx = self.player.x - bottle.x -- 6976
-	local dy = self.player.y + self.player.h * 0.5 - bottle.y -- 6977
-	local dz = self.player.depth -- 6978
-	return dx * dx + dz * dz <= 53 * 53 and dx * dx + dy * dy < 56 * 56 -- 6979
-end -- 6973
-function Play.prototype.stepVillage(self, dt, input) -- 6983
-	if self.room.key ~= "village" and self.room.key ~= "xiaoman_journey" and not (self.room.key == "tutorial" and self.childMode) then -- 6983
-		return -- 6985
-	end -- 6985
-	local p = self.player -- 6987
-	local scav = self.room.scavenger -- 6988
-	local isWorld = self.room.key == "xiaoman_journey" -- 6989
-	if input.interact.pressed and self:canPickUpBottle() then -- 6989
-		self.hasBottle = true -- 6993
-		self:flashSet("拾起瓶子", 0.8) -- 6994
-	end -- 6994
-	if self.hasBottle then -- 6994
-		local kbmMouseAim = input:isKbmMode() and input.inside -- 6999
-		local rawAimHeld = self:bottleAimHeld(input) -- 7000
-		local rawAimReleased = input.aim.released or kbmMouseAim and input.fire.released -- 7001
-		if input.bottleCanceled then -- 7001
-			self:cancelBottleAim(input) -- 7003
-		elseif self.bottleAimCancelLatch then -- 7003
-			self.bottleAimCancelLatch = rawAimHeld -- 7005
-		elseif rawAimHeld then -- 7005
-			self.aimHold = self.aimHold + dt -- 7007
-			if self.aimHold > 1.2 then -- 7007
-				self.aimHold = 1.2 -- 7009
-			end -- 7009
-			local cached = self:bottleEnd() -- 7013
-			if input:isTouchMode() and input.settings.aimAssist and not cached.hitBasin and self.room.basinX ~= nil then -- 7013
-				local bx = self.room.basinX -- 7016
-				local dBasin = math.sqrt((cached.x - bx) * (cached.x - bx) + (cached.depth - 18) * (cached.depth - 18)) -- 7017
-				if dBasin <= 38 then -- 7017
-					cached = {x = bx, y = 15, depth = 18, hitBasin = true} -- 7019
-				end -- 7019
-			end -- 7019
-			self.bottleAimX = cached.x -- 7022
-			self.bottleAimY = cached.y -- 7023
-			self.bottleAimDepth = cached.depth -- 7024
-			self.bottleAimHitBasin = cached.hitBasin -- 7025
-		else -- 7025
-			if rawAimReleased then -- 7025
-				if self.aimHold < 0.12 then -- 7025
-					self:flashSet( -- 7029
-						input:isTouchMode() and "按住画面或「投瓶」拖瞄再松手" or (input:isKbmMode() and "按住 F 或左键瞄一下再松手" or "按住 F 瞄一下再松手"), -- 7030
-						0.9 -- 7033
-					) -- 7033
-				else -- 7033
-					local ____end = self.bottleAimX >= 0 and ({x = self.bottleAimX, y = self.bottleAimY, depth = self.bottleAimDepth, hitBasin = self.bottleAimHitBasin}) or self:bottleEnd() -- 7036
-					self:throwBottle(____end) -- 7039
-				end -- 7039
-			end -- 7039
-			self:cancelBottleAim() -- 7042
-		end -- 7042
-	else -- 7042
-		self.aimHold = 0 -- 7045
-		self.bottleAimX = -1 -- 7046
-		self.bottleAimCancelLatch = false -- 7047
-	end -- 7047
-	local fly = self.bottleFly -- 7052
-	if fly ~= nil then -- 7052
-		fly.t = fly.t + dt -- 7054
-		fly.x = fly.x0 + fly.vx * fly.t -- 7055
-		fly.y = fly.y0 + fly.vy * fly.t - 0.5 * ____exports.GRAVITY * fly.t * fly.t -- 7056
-		local falling = fly.vy - ____exports.GRAVITY * fly.t <= 0 -- 7057
-		if fly.t >= ____exports.BOTTLE_FLY_TIME and falling then -- 7057
-			self:landBottle(fly) -- 7059
-		end -- 7059
-	end -- 7059
-	if self.bottleLandT > 0 then -- 7059
-		self.bottleLandT = self.bottleLandT - dt -- 7063
-	end -- 7063
-	if scav ~= nil then -- 7063
-		self:stepScav(dt, scav) -- 7067
-	end -- 7067
-	local line = self.room.passLine -- 7070
-	if line ~= nil and not self.passed and p.x >= line then -- 7070
-		self.passed = true -- 7072
-		if isWorld and self.run.story ~= nil then -- 7072
-			self.run.story.segments.village_passed = true -- 7074
-			self.sessionDirty = true -- 7075
-		end -- 7075
-		self:flashSet(isWorld and "过了院中木桌 · 右墙砖拱暗渠在前方" or "过了第一院 · 通行线 440", 1.4) -- 7077
-	end -- 7077
-	local underTable = p.crouch and self:isUnderVillageTable(p) -- 7080
-	if underTable then -- 7080
-		self.footHintT = self.footHintT - 1 -- 7082
-		if self.footHintT <= 0 then -- 7082
-			self.footHintT = 90 -- 7084
-			local sdx = self.scavX - p.x -- 7085
-			local sdz = self.scavDepth - p.depth -- 7086
-			local near = math.sqrt(sdx * sdx + sdz * sdz) < 120 -- 7087
-			local walkingAway = self.scavState == "walk" and math.abs(self.scavTargetX - p.x) >= 120 -- 7088
-			local heard = self.scavState == "chase" or near and not walkingAway -- 7089
-			self:flashSet(heard and "桌下 · 脚步近了，别出声" or "桌下 · 脚步远了，趁现在钻", 1.2) -- 7090
-			self:emit("storyBeat", {beat = heard and "footstep_near" or "footstep_far", x = p.x, room = self.room.key}) -- 7091
-		end -- 7091
-	else -- 7091
-		self.footHintT = 0 -- 7094
-	end -- 7094
-	if isWorld then -- 7094
-		if not self.ditchHinted and p.x >= XIAOMAN_WORLD.villageOffset + 560 and p.x <= XIAOMAN_WORLD.culvertX1 then -- 7094
-			self.ditchHinted = true -- 7099
-			self:flashSet("右墙砖拱暗渠 · 蹲下贴右钻过", 1.5) -- 7100
-			self:emit("storyBeat", {beat = "ditch", x = p.x, room = "xiaoman_journey"}) -- 7101
-		end -- 7101
-		if not self.passed and p.x >= XIAOMAN_WORLD.culvertX1 then -- 7101
-			self.passed = true -- 7104
-			if self.run.story ~= nil then -- 7104
-				self.run.story.segments.village_passed = true -- 7106
-			end -- 7106
-			self.sessionDirty = true -- 7108
-		end -- 7108
-		return -- 7110
-	end -- 7110
-	if self.passed and not self.ditchHinted and p.x >= self.ox + 560 then -- 7110
-		self.ditchHinted = true -- 7114
-		self:flashSet("暗渠口 · 面向后墙，蹲下向里走", 1.4) -- 7115
-		self:emit("storyBeat", {beat = "ditch", x = p.x, room = "village"}) -- 7116
-	end -- 7116
-	local inCulvert = p.x - p.w / 2 >= self.ox + CULVERT.left and p.x + p.w / 2 <= self.ox + CULVERT.right and p.depth >= CULVERT.front and p.onGround and p.y + p.h <= CULVERT.clearance -- 7119
-	if self.passed and inCulvert and p.crouch and self.wantRoom == "" then -- 7119
-		self:requestRoom("forest", "蹲下钻过暗渠") -- 7122
-		self:flashSet("钻进暗渠 · 北塔森林", 1.4) -- 7123
-	end -- 7123
-end -- 6983
-function Play.prototype.bottleEnd(self) -- 7128
-	local bMin = self.room.bottleBounds ~= nil and self.room.bottleBounds.minX or self.room.minX + 12 -- 7129
-	local bMax = self.room.bottleBounds ~= nil and self.room.bottleBounds.maxX or self.room.maxX - 12 -- 7130
-	if self.bottleMapper ~= nil then -- 7130
-		local hit = self:bottleMapper(self.aimX, self.aimY) -- 7132
-		hit.x = math.max( -- 7133
-			bMin, -- 7133
-			math.min(bMax, hit.x) -- 7133
-		) -- 7133
-		return hit -- 7134
-	end -- 7134
-	local aim = self.worldMapper ~= nil and self.worldMapper(self.aimX, self.aimY) or ____exports.screenToWorld(self.aimX, self.aimY, self.cam, self.view) -- 7136
-	local clampedX = math.max( -- 7139
-		bMin, -- 7139
-		math.min(bMax, aim.x) -- 7139
-	) -- 7139
-	local g = self:groundAt(clampedX, aim.y + 240, 3) -- 7140
-	return {x = clampedX, y = g, depth = 0} -- 7141
-end -- 7128
-function Play.prototype.throwBottle(self, ____end) -- 7145
-	local tx = ____end.x -- 7146
-	local ty = ____end.y -- 7147
-	local p = self.player -- 7148
-	local dir = tx >= p.x and 1 or -1 -- 7150
-	p.facing = dir -- 7151
-	local x0 = p.x + dir * 10 -- 7152
-	local y0 = p.y + p.h * 0.7 -- 7153
-	self.bottleTargetX = tx -- 7154
-	self.bottleTargetY = ty -- 7155
-	self.bottleSurfaceY = ty -- 7156
-	local vx = (tx - x0) / ____exports.BOTTLE_FLY_TIME -- 7157
-	local vy = (ty - y0 + 0.5 * ____exports.GRAVITY * ____exports.BOTTLE_FLY_TIME * ____exports.BOTTLE_FLY_TIME) / ____exports.BOTTLE_FLY_TIME -- 7158
-	self.bottleFly = { -- 7159
-		x = x0, -- 7159
-		y = y0, -- 7159
-		x0 = x0, -- 7159
-		y0 = y0, -- 7159
-		vx = vx, -- 7159
-		vy = vy, -- 7159
-		t = 0, -- 7159
-		startDepth = p.depth, -- 7159
-		target = ____end -- 7159
-	} -- 7159
-	self.hasBottle = false -- 7160
-	self:flashSet("投出", 0.4) -- 7161
-	self:emit( -- 7162
-		"bottleThrown", -- 7162
-		{ -- 7162
-			fromX = x0, -- 7163
-			fromY = y0, -- 7164
-			targetX = tx, -- 7165
-			targetY = ty, -- 7166
-			flightTicks = math.floor(____exports.BOTTLE_FLY_TIME * 60 + 0.5) -- 7167
-		} -- 7167
-	) -- 7167
-end -- 7145
-function Play.prototype.bottleSurfaceAt(self, x, hitBasin) -- 7172
-	if self.room.softX ~= nil and math.abs(x - self.room.softX) <= 34 then -- 7172
-		return "soft" -- 7174
-	end -- 7174
-	local ____hitBasin_199 = hitBasin -- 7176
-	if ____hitBasin_199 == nil then -- 7176
-		____hitBasin_199 = self.room.basinX ~= nil and math.abs(x - self.room.basinX) <= 24 -- 7176
-	end -- 7176
-	if ____hitBasin_199 then -- 7176
-		return "iron" -- 7177
-	end -- 7177
-	return "brick" -- 7179
-end -- 7172
-function Play.prototype.landBottle(self, fly) -- 7183
-	local x = self.bottleTargetX >= 0 and self.bottleTargetX or fly.x -- 7184
-	local y = self.bottleSurfaceY >= 0 and self.bottleSurfaceY or fly.y -- 7185
-	local s = self.room.scavenger -- 7186
-	local surface = self:bottleSurfaceAt(x, fly.target.hitBasin) -- 7187
-	local effRange = s == nil and 0 or (surface == "iron" and s.range * 1.25 or s.range) -- 7188
-	local heard = surface ~= "soft" and s ~= nil and math.abs(x - self.scavX) <= effRange -- 7189
-	local stallTicks = s == nil and 0 or (surface == "iron" and s.stallTicks + 90 or s.stallTicks) -- 7190
-	self.bottleFly = nil -- 7191
-	self.bottleTargetX = -1 -- 7192
-	self.bottleTargetY = 0 -- 7193
-	self.bottleSurfaceY = -1 -- 7194
-	self.bottleLandX = x -- 7195
-	self.bottleLandY = y -- 7196
-	self.bottleLandDepth = fly.target.depth -- 7197
-	self.bottleLandSurface = surface -- 7198
-	self.bottleLandT = 0.9 -- 7199
-	self:emit("bottleLanded", { -- 7200
-		x = x, -- 7201
-		y = y, -- 7202
-		surface = surface, -- 7203
-		heard = heard, -- 7204
-		resonance = surface == "iron", -- 7205
-		stallTicks = heard and stallTicks or 0, -- 7206
-		scavState = self.scavState -- 7207
-	}) -- 7207
-	self:hearBottle(x, surface, fly.target.depth) -- 7209
-end -- 7183
-function Play.prototype.hearBottle(self, x, surface, landDepth) -- 7213
-	if surface == nil then -- 7213
-		surface = "brick" -- 7213
-	end -- 7213
-	if landDepth == nil then -- 7213
-		landDepth = SCAVENGER_DEPTH -- 7213
-	end -- 7213
-	local s = self.room.scavenger -- 7214
-	if s == nil then -- 7214
-		return -- 7216
-	end -- 7216
-	if surface == "soft" then -- 7216
-		self:flashSet("落在软土 · 没出声", 0.8) -- 7219
-		return -- 7220
-	end -- 7220
-	local effRange = surface == "iron" and s.range * 1.25 or s.range -- 7222
-	if math.abs(x - self.scavX) > effRange then -- 7222
-		self:flashSet("落地 · 他没听见", 0.6) -- 7224
-		return -- 7225
-	end -- 7225
-	self.scavChase = false -- 7228
-	self.scavSee = 0 -- 7229
-	self.scavVx = 0 -- 7230
-	self.scavDepthSpeed = 0 -- 7231
-	self.scavState = "turn" -- 7232
-	self.scavT = s.hearTicks -- 7233
-	resetNavState(self.scavNav) -- 7234
-	self.scavTargetX = surface == "iron" and self.room.basinX ~= nil and self.room.basinX or x -- 7235
-	if s.territoryMinX ~= nil and self.scavTargetX < s.territoryMinX then -- 7235
-		self.scavTargetX = s.territoryMinX -- 7237
+	self.invulnT = INVULN_HIT_TICKS -- 6828
+	self.hp = self.hp - 1 -- 6829
+	self:emit("actorHit", { -- 6830
+		target = "player", -- 6830
+		amount = 1, -- 6830
+		hp = self.hp, -- 6830
+		maxHp = self.maxHp, -- 6830
+		enemyX = e.x -- 6830
+	}) -- 6830
+	self:flashSet( -- 6831
+		(("中弹 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp), -- 6831
+		0.7 -- 6831
+	) -- 6831
+	e.fireCd = FIRE_COOLDOWN -- 6832
+	if self.hp <= 0 then -- 6832
+		if self.room.key == "tutorial" then -- 6832
+			self.hp = 1 -- 6835
+			self:flashSet("演练保底未倒地 —— 贴石垒左侧按住 [SHIFT] 即可挡弹", 1.5) -- 6836
+		else -- 6836
+			self:gateFailed() -- 6838
+		end -- 6838
+	end -- 6838
+end -- 6796
+function Play.prototype.blockedByCover(self, enemy, p) -- 6844
+	local b = self:coverAt(p) -- 6845
+	if b == nil then -- 6845
+		return nil -- 6847
+	end -- 6847
+	return self:coverGuardsFrom(b, p, enemy) and b or nil -- 6849
+end -- 6844
+function Play.prototype.gateFailed(self) -- 6853
+	local ____temp_198 -- 6854
+	if self.room.story == nil then -- 6854
+		____temp_198 = nil -- 6854
+	else -- 6854
+		____temp_198 = self.room.story.gate -- 6854
+	end -- 6854
+	local g = ____temp_198 -- 6854
+	self:flashSet("被击倒 · 回绞盘 118，重新就位再守", 2) -- 6855
+	self.hp = self.gatePreviewHp > 0 and self.gatePreviewHp or self.maxHp -- 6856
+	self.gateTick = 0 -- 6857
+	self.gateSpawned = 0 -- 6858
+	self.enemies = {} -- 6859
+	self.gateFailCount = self.gateFailCount + 1 -- 6860
+	self.player.x = self.ox + (g == nil and 118 or g.winchX) -- 6862
+	self.player.y = 0 -- 6863
+	self.player.vy = 0 -- 6864
+	self.player.depth = 0 -- 6865
+	self.player.depthSpeed = 0 -- 6866
+	self.player.onGround = true -- 6867
+	self.player.crouch = false -- 6868
+	self.player.h = SOLDIER_H -- 6869
+	self.partner.x = self.ox + (g == nil and 900 or g.waitX) -- 6870
+	self.partner.y = 0 -- 6871
+	self.partner.vy = 0 -- 6872
+	self.partner.depth = 0 -- 6873
+	self.partner.depthSpeed = 0 -- 6874
+	self.partner.onGround = true -- 6875
+	self.cam.x = self.player.x -- 6876
+	self.phase = "gate-idle" -- 6877
+	self.phaseTick = 0 -- 6878
+	self.coverHug = false -- 6879
+	self.coverBlocking = false -- 6880
+	self.coverEntity = "" -- 6881
+	self.gateNeedConfirm = true -- 6882
+	self.gateRestartArmed = false -- 6883
+	self:emit("gateFailed", {failCount = self.gateFailCount, hp = 0, maxHp = self.maxHp}) -- 6884
+end -- 6853
+function Play.prototype.finishOutsideCart(self) -- 6888
+	self.redCartMemoryT = 30 -- 6889
+	if self.run.story ~= nil then -- 6889
+		self.run.story.segments.outside_cart = true -- 6891
+		self.run.story.segments.outside_memory = true -- 6892
+	end -- 6892
+	self.sessionDirty = true -- 6894
+	self:emit("storyBeat", {beat = "red_cart_memory", x = self.player.x, room = "outside", durationTicks = 30}) -- 6895
+end -- 6888
+function Play.prototype.stepInteract(self, dt, input) -- 6898
+	local p = self.player -- 6899
+	self.redCartMemoryT = math.max(0, self.redCartMemoryT - 1) -- 6900
+	local calmUsed = self.calmConsumed -- 6901
+	self.calmConsumed = false -- 6902
+	local calming = self.escort.state == "calming" -- 6904
+	self.focusCart = false -- 6905
+	if self.room.key == "outside" or self.room.key == "xiaoman_journey" then -- 6905
+		self.focusCart = not calmUsed and not calming and self:cartHandleInReach(p) -- 6907
+	end -- 6907
+	if not calmUsed and not calming then -- 6907
+		self:stepCart(dt, input) -- 6911
+	end -- 6911
+	if calmUsed then -- 6911
+		self:flashSet("安抚 · 敲两下", 0.8) -- 6916
+	elseif not calming and input.interact.pressed and not self.gripping and not (self.room.key == "tutorial" and self.childMode) and self.room.key ~= "xiaoman_journey" and self.room.key ~= "village" and self.room.key ~= "tower" and self.room.key ~= "prologue" and self.room.key ~= "gate" and self.room.key ~= "museum" then -- 6916
+		if self.knockT > 0 then -- 6916
+			self.knocks = self.knocks + 1 -- 6921
+		else -- 6921
+			self.knocks = 1 -- 6923
+		end -- 6923
+		self:emit("knock", {count = self.knocks, x = p.x, room = self.room.key}) -- 6925
+		self.knockT = 1.2 -- 6926
+		if self.knocks >= 2 then -- 6926
+			self:flashSet("敲两下", 0.8) -- 6928
+			self.knocks = 0 -- 6929
+		else -- 6929
+			self:flashSet("敲一下", 0.5) -- 6931
+		end -- 6931
+	elseif self.knockT > 0 then -- 6931
+		self.knockT = self.knockT - dt -- 6934
+		if self.knockT <= 0 then -- 6934
+			self.knocks = 0 -- 6936
+		end -- 6936
+	end -- 6936
+	local i = 0 -- 6941
+	do -- 6941
+		i = 0 -- 6942
+		while i < #self.room.marks do -- 6942
+			do -- 6942
+				local m = self.room.marks[i + 1] -- 6943
+				if m.kind ~= 0 then -- 6943
+					goto __continue1163 -- 6945
+				end -- 6945
+				local subjects = {self.partner, self.player} -- 6947
+				local k = 0 -- 6948
+				do -- 6948
+					k = 0 -- 6949
+					while k < #subjects do -- 6949
+						do -- 6949
+							local s = subjects[k + 1] -- 6950
+							if not s.alive then -- 6950
+								goto __continue1166 -- 6952
+							end -- 6952
+							local dx = s.x - m.x -- 6954
+							local dy = s.y - m.y -- 6955
+							if dx * dx + dy * dy < 26 * 26 and self.checkpoint ~= m.x then -- 6955
+								self.checkpoint = m.x -- 6957
+								self.checkpointCartAxle = self.cartAxle -- 6958
+								if self.isCampaign then -- 6958
+									self:captureCheckpoint(m.x) -- 6961
+								end -- 6961
+								if self.room.cart.bodyW > 0 then -- 6961
+									if self.cartDocked then -- 6961
+										self:flashSet("检查点 · 车已落窝", 1) -- 6965
+									else -- 6965
+										self:flashSet("检查点 · 车还没到位", 1) -- 6967
+									end -- 6967
+								else -- 6967
+									self:flashSet("检查点", 1) -- 6970
+								end -- 6970
+							end -- 6970
+						end -- 6970
+						::__continue1166:: -- 6970
+						k = k + 1 -- 6949
+					end -- 6949
+				end -- 6949
+			end -- 6949
+			::__continue1163:: -- 6949
+			i = i + 1 -- 6942
+		end -- 6942
+	end -- 6942
+	self:checkCarryGate() -- 6976
+end -- 6898
+function Play.prototype.bottleAimHeld(self, input) -- 6979
+	return input.aim.held or input:isKbmMode() and input.inside and input.fire.held -- 6980
+end -- 6979
+function Play.prototype.cancelBottleAim(self, input) -- 6984
+	self.aimHold = 0 -- 6985
+	self.bottleAimX = -1 -- 6986
+	self.bottleAimCancelLatch = self.hasBottle and input ~= nil and self:bottleAimHeld(input) -- 6987
+end -- 6984
+function Play.prototype.bottleOnShelf(self) -- 6990
+	return self.room.bottle ~= nil and not self.hasBottle and self.bottleFly == nil and self.bottleLandT <= 0 -- 6991
+end -- 6990
+function Play.prototype.canPickUpBottle(self) -- 6994
+	local bottle = self.room.bottle -- 6995
+	if bottle == nil or not self:bottleOnShelf() then -- 6995
+		return false -- 6996
+	end -- 6996
+	local dx = self.player.x - bottle.x -- 6997
+	local dy = self.player.y + self.player.h * 0.5 - bottle.y -- 6998
+	local dz = self.player.depth -- 6999
+	return dx * dx + dz * dz <= 53 * 53 and dx * dx + dy * dy < 56 * 56 -- 7000
+end -- 6994
+function Play.prototype.stepVillage(self, dt, input) -- 7004
+	if self.room.key ~= "village" and self.room.key ~= "xiaoman_journey" and not (self.room.key == "tutorial" and self.childMode) then -- 7004
+		return -- 7006
+	end -- 7006
+	local p = self.player -- 7008
+	local scav = self.room.scavenger -- 7009
+	local isWorld = self.room.key == "xiaoman_journey" -- 7010
+	if input.interact.pressed and self:canPickUpBottle() then -- 7010
+		self.hasBottle = true -- 7014
+		self:flashSet("拾起瓶子", 0.8) -- 7015
+	end -- 7015
+	if self.hasBottle then -- 7015
+		local kbmMouseAim = input:isKbmMode() and input.inside -- 7020
+		local rawAimHeld = self:bottleAimHeld(input) -- 7021
+		local rawAimReleased = input.aim.released or kbmMouseAim and input.fire.released -- 7022
+		if input.bottleCanceled then -- 7022
+			self:cancelBottleAim(input) -- 7024
+		elseif self.bottleAimCancelLatch then -- 7024
+			self.bottleAimCancelLatch = rawAimHeld -- 7026
+		elseif rawAimHeld then -- 7026
+			self.aimHold = self.aimHold + dt -- 7028
+			if self.aimHold > 1.2 then -- 7028
+				self.aimHold = 1.2 -- 7030
+			end -- 7030
+			local cached = self:bottleEnd() -- 7034
+			if input:isTouchMode() and input.settings.aimAssist and not cached.hitBasin and self.room.basinX ~= nil then -- 7034
+				local bx = self.room.basinX -- 7037
+				local dBasin = math.sqrt((cached.x - bx) * (cached.x - bx) + (cached.depth - 18) * (cached.depth - 18)) -- 7038
+				if dBasin <= 38 then -- 7038
+					cached = {x = bx, y = 15, depth = 18, hitBasin = true} -- 7040
+				end -- 7040
+			end -- 7040
+			self.bottleAimX = cached.x -- 7043
+			self.bottleAimY = cached.y -- 7044
+			self.bottleAimDepth = cached.depth -- 7045
+			self.bottleAimHitBasin = cached.hitBasin -- 7046
+		else -- 7046
+			if rawAimReleased then -- 7046
+				if self.aimHold < 0.12 then -- 7046
+					self:flashSet( -- 7050
+						input:isTouchMode() and "按住画面或「投瓶」拖瞄再松手" or (input:isKbmMode() and "按住 F 或左键瞄一下再松手" or "按住 F 瞄一下再松手"), -- 7051
+						0.9 -- 7054
+					) -- 7054
+				else -- 7054
+					local ____end = self.bottleAimX >= 0 and ({x = self.bottleAimX, y = self.bottleAimY, depth = self.bottleAimDepth, hitBasin = self.bottleAimHitBasin}) or self:bottleEnd() -- 7057
+					self:throwBottle(____end) -- 7060
+				end -- 7060
+			end -- 7060
+			self:cancelBottleAim() -- 7063
+		end -- 7063
+	else -- 7063
+		self.aimHold = 0 -- 7066
+		self.bottleAimX = -1 -- 7067
+		self.bottleAimCancelLatch = false -- 7068
+	end -- 7068
+	local fly = self.bottleFly -- 7073
+	if fly ~= nil then -- 7073
+		fly.t = fly.t + dt -- 7075
+		fly.x = fly.x0 + fly.vx * fly.t -- 7076
+		fly.y = fly.y0 + fly.vy * fly.t - 0.5 * ____exports.GRAVITY * fly.t * fly.t -- 7077
+		local falling = fly.vy - ____exports.GRAVITY * fly.t <= 0 -- 7078
+		if fly.t >= ____exports.BOTTLE_FLY_TIME and falling then -- 7078
+			self:landBottle(fly) -- 7080
+		end -- 7080
+	end -- 7080
+	if self.bottleLandT > 0 then -- 7080
+		self.bottleLandT = self.bottleLandT - dt -- 7084
+	end -- 7084
+	if scav ~= nil then -- 7084
+		self:stepScav(dt, scav) -- 7088
+	end -- 7088
+	local line = self.room.passLine -- 7091
+	if line ~= nil and not self.passed and p.x >= line then -- 7091
+		self.passed = true -- 7093
+		if isWorld and self.run.story ~= nil then -- 7093
+			self.run.story.segments.village_passed = true -- 7095
+			self.sessionDirty = true -- 7096
+		end -- 7096
+		self:flashSet(isWorld and "过了院中木桌 · 右墙砖拱暗渠在前方" or "过了第一院 · 通行线 440", 1.4) -- 7098
+	end -- 7098
+	local underTable = p.crouch and self:isUnderVillageTable(p) -- 7101
+	if underTable then -- 7101
+		self.footHintT = self.footHintT - 1 -- 7103
+		if self.footHintT <= 0 then -- 7103
+			self.footHintT = 90 -- 7105
+			local sdx = self.scavX - p.x -- 7106
+			local sdz = self.scavDepth - p.depth -- 7107
+			local near = math.sqrt(sdx * sdx + sdz * sdz) < 120 -- 7108
+			local walkingAway = self.scavState == "walk" and math.abs(self.scavTargetX - p.x) >= 120 -- 7109
+			local heard = self.scavState == "chase" or near and not walkingAway -- 7110
+			self:flashSet(heard and "桌下 · 脚步近了，别出声" or "桌下 · 脚步远了，趁现在钻", 1.2) -- 7111
+			self:emit("storyBeat", {beat = heard and "footstep_near" or "footstep_far", x = p.x, room = self.room.key}) -- 7112
+		end -- 7112
+	else -- 7112
+		self.footHintT = 0 -- 7115
+	end -- 7115
+	if isWorld then -- 7115
+		if not self.ditchHinted and p.x >= XIAOMAN_WORLD.villageOffset + 560 and p.x <= XIAOMAN_WORLD.culvertX1 then -- 7115
+			self.ditchHinted = true -- 7120
+			self:flashSet("右墙砖拱暗渠 · 蹲下贴右钻过", 1.5) -- 7121
+			self:emit("storyBeat", {beat = "ditch", x = p.x, room = "xiaoman_journey"}) -- 7122
+		end -- 7122
+		if not self.passed and p.x >= XIAOMAN_WORLD.culvertX1 then -- 7122
+			self.passed = true -- 7125
+			if self.run.story ~= nil then -- 7125
+				self.run.story.segments.village_passed = true -- 7127
+			end -- 7127
+			self.sessionDirty = true -- 7129
+		end -- 7129
+		return -- 7131
+	end -- 7131
+	if self.passed and not self.ditchHinted and p.x >= self.ox + 560 then -- 7131
+		self.ditchHinted = true -- 7135
+		self:flashSet("暗渠口 · 面向后墙，蹲下向里走", 1.4) -- 7136
+		self:emit("storyBeat", {beat = "ditch", x = p.x, room = "village"}) -- 7137
+	end -- 7137
+	local inCulvert = p.x - p.w / 2 >= self.ox + CULVERT.left and p.x + p.w / 2 <= self.ox + CULVERT.right and p.depth >= CULVERT.front and p.onGround and p.y + p.h <= CULVERT.clearance -- 7140
+	if self.passed and inCulvert and p.crouch and self.wantRoom == "" then -- 7140
+		self:requestRoom("forest", "蹲下钻过暗渠") -- 7143
+		self:flashSet("钻进暗渠 · 北塔森林", 1.4) -- 7144
+	end -- 7144
+end -- 7004
+function Play.prototype.bottleEnd(self) -- 7149
+	local bMin = self.room.bottleBounds ~= nil and self.room.bottleBounds.minX or self.room.minX + 12 -- 7150
+	local bMax = self.room.bottleBounds ~= nil and self.room.bottleBounds.maxX or self.room.maxX - 12 -- 7151
+	if self.bottleMapper ~= nil then -- 7151
+		local hit = self:bottleMapper(self.aimX, self.aimY) -- 7153
+		hit.x = math.max( -- 7154
+			bMin, -- 7154
+			math.min(bMax, hit.x) -- 7154
+		) -- 7154
+		return hit -- 7155
+	end -- 7155
+	local aim = self.worldMapper ~= nil and self.worldMapper(self.aimX, self.aimY) or ____exports.screenToWorld(self.aimX, self.aimY, self.cam, self.view) -- 7157
+	local clampedX = math.max( -- 7160
+		bMin, -- 7160
+		math.min(bMax, aim.x) -- 7160
+	) -- 7160
+	local g = self:groundAt(clampedX, aim.y + 240, 3) -- 7161
+	return {x = clampedX, y = g, depth = 0} -- 7162
+end -- 7149
+function Play.prototype.throwBottle(self, ____end) -- 7166
+	local tx = ____end.x -- 7167
+	local ty = ____end.y -- 7168
+	local p = self.player -- 7169
+	local dir = tx >= p.x and 1 or -1 -- 7171
+	p.facing = dir -- 7172
+	local x0 = p.x + dir * 10 -- 7173
+	local y0 = p.y + p.h * 0.7 -- 7174
+	self.bottleTargetX = tx -- 7175
+	self.bottleTargetY = ty -- 7176
+	self.bottleSurfaceY = ty -- 7177
+	local vx = (tx - x0) / ____exports.BOTTLE_FLY_TIME -- 7178
+	local vy = (ty - y0 + 0.5 * ____exports.GRAVITY * ____exports.BOTTLE_FLY_TIME * ____exports.BOTTLE_FLY_TIME) / ____exports.BOTTLE_FLY_TIME -- 7179
+	self.bottleFly = { -- 7180
+		x = x0, -- 7180
+		y = y0, -- 7180
+		x0 = x0, -- 7180
+		y0 = y0, -- 7180
+		vx = vx, -- 7180
+		vy = vy, -- 7180
+		t = 0, -- 7180
+		startDepth = p.depth, -- 7180
+		target = ____end -- 7180
+	} -- 7180
+	self.hasBottle = false -- 7181
+	self:flashSet("投出", 0.4) -- 7182
+	self:emit( -- 7183
+		"bottleThrown", -- 7183
+		{ -- 7183
+			fromX = x0, -- 7184
+			fromY = y0, -- 7185
+			targetX = tx, -- 7186
+			targetY = ty, -- 7187
+			flightTicks = math.floor(____exports.BOTTLE_FLY_TIME * 60 + 0.5) -- 7188
+		} -- 7188
+	) -- 7188
+end -- 7166
+function Play.prototype.bottleSurfaceAt(self, x, hitBasin) -- 7193
+	if self.room.softX ~= nil and math.abs(x - self.room.softX) <= 34 then -- 7193
+		return "soft" -- 7195
+	end -- 7195
+	local ____hitBasin_199 = hitBasin -- 7197
+	if ____hitBasin_199 == nil then -- 7197
+		____hitBasin_199 = self.room.basinX ~= nil and math.abs(x - self.room.basinX) <= 24 -- 7197
+	end -- 7197
+	if ____hitBasin_199 then -- 7197
+		return "iron" -- 7198
+	end -- 7198
+	return "brick" -- 7200
+end -- 7193
+function Play.prototype.landBottle(self, fly) -- 7204
+	local x = self.bottleTargetX >= 0 and self.bottleTargetX or fly.x -- 7205
+	local y = self.bottleSurfaceY >= 0 and self.bottleSurfaceY or fly.y -- 7206
+	local s = self.room.scavenger -- 7207
+	local surface = self:bottleSurfaceAt(x, fly.target.hitBasin) -- 7208
+	local effRange = s == nil and 0 or (surface == "iron" and s.range * 1.25 or s.range) -- 7209
+	local heard = surface ~= "soft" and s ~= nil and math.abs(x - self.scavX) <= effRange -- 7210
+	local stallTicks = s == nil and 0 or (surface == "iron" and s.stallTicks + 90 or s.stallTicks) -- 7211
+	self.bottleFly = nil -- 7212
+	self.bottleTargetX = -1 -- 7213
+	self.bottleTargetY = 0 -- 7214
+	self.bottleSurfaceY = -1 -- 7215
+	self.bottleLandX = x -- 7216
+	self.bottleLandY = y -- 7217
+	self.bottleLandDepth = fly.target.depth -- 7218
+	self.bottleLandSurface = surface -- 7219
+	self.bottleLandT = 0.9 -- 7220
+	self:emit("bottleLanded", { -- 7221
+		x = x, -- 7222
+		y = y, -- 7223
+		surface = surface, -- 7224
+		heard = heard, -- 7225
+		resonance = surface == "iron", -- 7226
+		stallTicks = heard and stallTicks or 0, -- 7227
+		scavState = self.scavState -- 7228
+	}) -- 7228
+	self:hearBottle(x, surface, fly.target.depth) -- 7230
+end -- 7204
+function Play.prototype.hearBottle(self, x, surface, landDepth) -- 7234
+	if surface == nil then -- 7234
+		surface = "brick" -- 7234
+	end -- 7234
+	if landDepth == nil then -- 7234
+		landDepth = SCAVENGER_DEPTH -- 7234
+	end -- 7234
+	local s = self.room.scavenger -- 7235
+	if s == nil then -- 7235
+		return -- 7237
 	end -- 7237
-	if s.territoryMaxX ~= nil and self.scavTargetX > s.territoryMaxX then -- 7237
-		self.scavTargetX = s.territoryMaxX -- 7240
-	end -- 7240
-	if math.abs(self.scavTargetX - self.scavX) > 2 then -- 7240
-		self.scavDir = self.scavTargetX >= self.scavX and 1 or -1 -- 7243
-	end -- 7243
-	local road = depthBoundsForRoomAt(self.room, self.scavTargetX) -- 7246
-	local minD = road ~= nil and road.min + 12 or -40 -- 7247
-	local maxD = self.room.key == "xiaoman_journey" and (road ~= nil and road.max - 14 or 60) or math.min(road ~= nil and road.max - 12 or 40, CULVERT.front - 12) -- 7248
-	self.scavTargetDepth = surface == "iron" and math.max( -- 7251
-		minD, -- 7252
-		math.min(maxD, 14) -- 7252
-	) or math.max( -- 7252
-		minD, -- 7253
-		math.min(maxD, landDepth) -- 7253
-	) -- 7253
-	self.scavStallBonus = surface == "iron" and 90 or 0 -- 7254
-	self:flashSet(surface == "iron" and "铁盆余振两响 · 他停下来细听" or "砖地一响 · 他转头", 1.1) -- 7255
-end -- 7213
-function Play.prototype.stepScav(self, dt, s) -- 7259
-	if self.scavState == "chase" then -- 7259
-		return -- 7262
-	end -- 7262
-	local isWorld = self.room.key == "xiaoman_journey" -- 7264
-	self.scavVx = 0 -- 7265
-	self.scavDepthSpeed = 0 -- 7266
-	if self.scavState == "disengage" then -- 7266
-		self.scavT = self.scavT - 1 -- 7268
-		if self.scavT <= 0 then -- 7268
-			self.scavState = "back" -- 7270
-			self.scavReturnFlankSide = 0 -- 7271
-			resetNavState(self.scavNav) -- 7272
-		end -- 7272
-		return -- 7274
-	end -- 7274
-	if self.scavState == "turn" then -- 7274
-		self.scavT = self.scavT - 1 -- 7277
-		if self.scavT <= 0 then -- 7277
-			self.scavState = "walk" -- 7279
-			resetNavState(self.scavNav) -- 7280
-		end -- 7280
-		return -- 7282
-	end -- 7282
-	if self.scavState == "walk" then -- 7282
-		local moved = self:moveNpcOnPlane( -- 7285
-			self.scavX, -- 7285
-			self.scavDepth, -- 7285
-			self.scavTargetX, -- 7285
-			self.scavTargetDepth, -- 7285
-			s.approachSpeed, -- 7285
-			dt, -- 7285
-			14, -- 7285
-			9, -- 7285
-			s.h, -- 7285
-			self.scavNav -- 7285
-		) -- 7285
-		local nx = moved.x -- 7286
-		if s.territoryMinX ~= nil and nx < s.territoryMinX then -- 7286
-			nx = s.territoryMinX -- 7287
-		end -- 7287
-		if s.territoryMaxX ~= nil and nx > s.territoryMaxX then -- 7287
-			nx = s.territoryMaxX -- 7288
-		end -- 7288
-		self.scavX = nx -- 7289
-		self.scavDepth = moved.depth -- 7290
-		self.scavVx = moved.vx -- 7291
-		self.scavDepthSpeed = moved.depthSpeed -- 7292
-		if moved.movedDirX ~= 0 then -- 7292
-			self.scavDir = moved.movedDirX -- 7294
-		end -- 7294
-		if moved.arrived or moved.blockedHold then -- 7294
-			self.scavState = "stall" -- 7297
-			self.scavT = s.stallTicks + self.scavStallBonus -- 7298
-			self.scavStallBonus = 0 -- 7299
-			self.scavVx = 0 -- 7300
-			self.scavDepthSpeed = 0 -- 7301
-			resetNavState(self.scavNav) -- 7302
-			return -- 7303
-		end -- 7303
-		return -- 7305
-	end -- 7305
-	if self.scavState == "stall" then -- 7305
-		self.scavT = self.scavT - 1 -- 7308
-		if self.scavT <= 0 then -- 7308
-			self.scavState = "back" -- 7310
-			self.scavReturnFlankSide = 0 -- 7311
-			resetNavState(self.scavNav) -- 7312
-		end -- 7312
-		return -- 7314
-	end -- 7314
-	if self.scavState == "back" then -- 7314
-		local homeX = s.homeX ~= nil and s.homeX or math.max( -- 7317
-			s.x0, -- 7317
-			math.min(s.x1, self.scavX) -- 7317
-		) -- 7317
-		local distHome = math.sqrt((self.scavX - homeX) * (self.scavX - homeX) + (self.scavDepth - SCAVENGER_DEPTH) * (self.scavDepth - SCAVENGER_DEPTH)) -- 7318
-		local backSpeed = s.homeX ~= nil and (distHome > 180 and 78 or (distHome > 100 and 68 or s.approachSpeed)) or s.approachSpeed -- 7319
-		local waypointX = homeX -- 7322
-		local waypointD = SCAVENGER_DEPTH -- 7323
-		local ____table = self:villageTableArch() -- 7324
-		if isWorld and ____table ~= nil then -- 7324
-			local needCrossTable = self.scavX < ____table.x0 + 10 and homeX > ____table.x1 - 10 or self.scavX > ____table.x1 - 10 and homeX < ____table.x0 + 10 -- 7326
-			if needCrossTable then -- 7326
-				if self.scavReturnFlankSide == 0 then -- 7326
-					self.scavReturnFlankSide = self.scavDepth > 36 and 1 or -1 -- 7330
-				end -- 7330
-				waypointD = self.scavReturnFlankSide < 0 and -62 or 64 -- 7332
-			end -- 7332
-		end -- 7332
-		local moved = self:moveNpcOnPlane( -- 7335
-			self.scavX, -- 7335
-			self.scavDepth, -- 7335
-			waypointX, -- 7335
-			waypointD, -- 7335
-			backSpeed, -- 7335
-			dt, -- 7335
-			14, -- 7335
-			9, -- 7335
-			s.h, -- 7335
-			self.scavNav -- 7335
-		) -- 7335
-		local nx = moved.x -- 7336
-		if s.territoryMinX ~= nil and nx < s.territoryMinX then -- 7336
-			nx = s.territoryMinX -- 7337
-		end -- 7337
-		if s.territoryMaxX ~= nil and nx > s.territoryMaxX then -- 7337
-			nx = s.territoryMaxX -- 7338
-		end -- 7338
-		self.scavX = nx -- 7339
-		self.scavDepth = moved.depth -- 7340
-		self.scavVx = moved.vx -- 7341
-		self.scavDepthSpeed = moved.depthSpeed -- 7342
-		if moved.movedDirX ~= 0 then -- 7342
-			self.scavDir = moved.movedDirX -- 7344
-		end -- 7344
-		local nearHome = math.abs(self.scavX - homeX) <= 8 and math.abs(self.scavDepth - SCAVENGER_DEPTH) <= 8 -- 7346
-		if nearHome or not isWorld and (moved.arrived or moved.blockedHold) then -- 7346
-			if nearHome or moved.arrived then -- 7346
-				self.scavX = homeX -- 7349
-				self.scavDepth = SCAVENGER_DEPTH -- 7350
-			end -- 7350
-			self.scavReturnFlankSide = 0 -- 7352
-			self.scavState = "patrol" -- 7353
-			resetNavState(self.scavNav) -- 7354
-			return -- 7355
-		end -- 7355
-		if moved.blockedHold then -- 7355
-			if self.scavReturnFlankSide == 0 then -- 7355
-				self.scavReturnFlankSide = -1 -- 7359
-				resetNavState(self.scavNav) -- 7360
-			elseif self.scavReturnFlankSide == -1 then -- 7360
-				self.scavReturnFlankSide = 1 -- 7362
-				resetNavState(self.scavNav) -- 7363
-			else -- 7363
-				self.scavReturnFlankSide = 0 -- 7365
-				self.scavState = "patrol" -- 7366
-				resetNavState(self.scavNav) -- 7367
-			end -- 7367
-		end -- 7367
-		return -- 7370
-	end -- 7370
-	local world = self:npcNavWorld(false, self.scavX) -- 7372
-	local prevX = self.scavX -- 7373
-	local prevD = self.scavDepth -- 7374
-	local resX = moveNpcX( -- 7375
-		world, -- 7375
-		self.scavX, -- 7375
-		0, -- 7375
-		self.scavDepth, -- 7375
-		28, -- 7375
-		s.h, -- 7375
-		9, -- 7375
-		self.scavDir * s.patrolSpeed * dt -- 7375
-	) -- 7375
-	self.scavX = resX.x -- 7376
-	if resX.blocked or self.scavX >= s.x1 then -- 7376
-		if self.scavX > s.x1 then -- 7376
-			self.scavX = s.x1 -- 7378
-		end -- 7378
-		self.scavDir = -1 -- 7379
-	elseif self.scavX <= s.x0 then -- 7379
-		self.scavX = s.x0 -- 7381
-		self.scavDir = 1 -- 7382
-	end -- 7382
-	local depthBack = SCAVENGER_DEPTH - self.scavDepth -- 7384
-	if math.abs(depthBack) > 0.5 then -- 7384
-		local maxD = s.patrolSpeed * 0.6 * dt -- 7386
-		local resD = moveNpcDepth( -- 7387
-			world, -- 7387
-			self.scavX, -- 7387
-			0, -- 7387
-			self.scavDepth, -- 7387
-			28, -- 7387
-			s.h, -- 7387
-			9, -- 7387
-			math.max( -- 7387
-				-maxD, -- 7387
-				math.min(maxD, depthBack) -- 7387
-			), -- 7387
-			9 -- 7387
-		) -- 7387
-		self.scavDepth = resD.depth -- 7388
-	end -- 7388
-	self.scavVx = dt > 0 and (self.scavX - prevX) / dt or 0 -- 7390
-	self.scavDepthSpeed = dt > 0 and (self.scavDepth - prevD) / dt or 0 -- 7391
-end -- 7259
-function Play.prototype.stepCart(self, dt, input) -- 7398
-	local p = self.player -- 7399
-	local c = self.room.cart -- 7400
-	if self.gripping then -- 7400
-		if not input.interact.held then -- 7400
-			self.gripping = false -- 7404
-			self:flashSet("松开车把", 0.4) -- 7405
-			return -- 7406
-		end -- 7406
-	else -- 7406
-		if not input.interact.pressed then -- 7406
-			return -- 7410
-		end -- 7410
-		if not self:cartHandleInReach(p) then -- 7410
-			return -- 7413
-		end -- 7413
-		local track = c.depth or 0 -- 7415
-		if self:limitDepth(p, track) ~= track then -- 7415
-			return -- 7417
-		end -- 7417
-		p.depth = track -- 7419
-		p.depthSpeed = 0 -- 7420
-		self.gripping = true -- 7421
-		self:flashSet("握住车把", 0.4) -- 7422
-		return -- 7423
-	end -- 7423
-	if self.cartDocked then -- 7423
-		return -- 7427
-	end -- 7427
-	local dir = input.moveX -- 7429
-	if dir == 0 then -- 7429
-		return -- 7431
-	end -- 7431
-	local lo = math.min(c.startX, c.endX) -- 7433
-	local hi = math.max(c.startX, c.endX) -- 7434
-	local next = self.cartAxle + dir * CART_SPEED * dt -- 7435
-	if next < lo then -- 7435
-		next = lo -- 7437
-	end -- 7437
-	if next > hi then -- 7437
-		next = hi -- 7440
-	end -- 7440
-	local delta = next - self.cartAxle -- 7442
-	if delta == 0 then -- 7442
+	if surface == "soft" then -- 7237
+		self:flashSet("落在软土 · 没出声", 0.8) -- 7240
+		return -- 7241
+	end -- 7241
+	local effRange = surface == "iron" and s.range * 1.25 or s.range -- 7243
+	if math.abs(x - self.scavX) > effRange then -- 7243
+		self:flashSet("落地 · 他没听见", 0.6) -- 7245
+		return -- 7246
+	end -- 7246
+	self.scavChase = false -- 7249
+	self.scavSee = 0 -- 7250
+	self.scavVx = 0 -- 7251
+	self.scavDepthSpeed = 0 -- 7252
+	self.scavState = "turn" -- 7253
+	self.scavT = s.hearTicks -- 7254
+	resetNavState(self.scavNav) -- 7255
+	self.scavTargetX = surface == "iron" and self.room.basinX ~= nil and self.room.basinX or x -- 7256
+	if s.territoryMinX ~= nil and self.scavTargetX < s.territoryMinX then -- 7256
+		self.scavTargetX = s.territoryMinX -- 7258
+	end -- 7258
+	if s.territoryMaxX ~= nil and self.scavTargetX > s.territoryMaxX then -- 7258
+		self.scavTargetX = s.territoryMaxX -- 7261
+	end -- 7261
+	if math.abs(self.scavTargetX - self.scavX) > 2 then -- 7261
+		self.scavDir = self.scavTargetX >= self.scavX and 1 or -1 -- 7264
+	end -- 7264
+	local road = depthBoundsForRoomAt(self.room, self.scavTargetX) -- 7267
+	local minD = road ~= nil and road.min + 12 or -40 -- 7268
+	local maxD = self.room.key == "xiaoman_journey" and (road ~= nil and road.max - 14 or 60) or math.min(road ~= nil and road.max - 12 or 40, CULVERT.front - 12) -- 7269
+	self.scavTargetDepth = surface == "iron" and math.max( -- 7272
+		minD, -- 7273
+		math.min(maxD, 14) -- 7273
+	) or math.max( -- 7273
+		minD, -- 7274
+		math.min(maxD, landDepth) -- 7274
+	) -- 7274
+	self.scavStallBonus = surface == "iron" and 90 or 0 -- 7275
+	self:flashSet(surface == "iron" and "铁盆余振两响 · 他停下来细听" or "砖地一响 · 他转头", 1.1) -- 7276
+end -- 7234
+function Play.prototype.stepScav(self, dt, s) -- 7280
+	if self.scavState == "chase" then -- 7280
+		return -- 7283
+	end -- 7283
+	local isWorld = self.room.key == "xiaoman_journey" -- 7285
+	self.scavVx = 0 -- 7286
+	self.scavDepthSpeed = 0 -- 7287
+	if self.scavState == "disengage" then -- 7287
+		self.scavT = self.scavT - 1 -- 7289
+		if self.scavT <= 0 then -- 7289
+			self.scavState = "back" -- 7291
+			self.scavReturnFlankSide = 0 -- 7292
+			resetNavState(self.scavNav) -- 7293
+		end -- 7293
+		return -- 7295
+	end -- 7295
+	if self.scavState == "turn" then -- 7295
+		self.scavT = self.scavT - 1 -- 7298
+		if self.scavT <= 0 then -- 7298
+			self.scavState = "walk" -- 7300
+			resetNavState(self.scavNav) -- 7301
+		end -- 7301
+		return -- 7303
+	end -- 7303
+	if self.scavState == "walk" then -- 7303
+		local moved = self:moveNpcOnPlane( -- 7306
+			self.scavX, -- 7306
+			self.scavDepth, -- 7306
+			self.scavTargetX, -- 7306
+			self.scavTargetDepth, -- 7306
+			s.approachSpeed, -- 7306
+			dt, -- 7306
+			14, -- 7306
+			9, -- 7306
+			s.h, -- 7306
+			self.scavNav -- 7306
+		) -- 7306
+		local nx = moved.x -- 7307
+		if s.territoryMinX ~= nil and nx < s.territoryMinX then -- 7307
+			nx = s.territoryMinX -- 7308
+		end -- 7308
+		if s.territoryMaxX ~= nil and nx > s.territoryMaxX then -- 7308
+			nx = s.territoryMaxX -- 7309
+		end -- 7309
+		self.scavX = nx -- 7310
+		self.scavDepth = moved.depth -- 7311
+		self.scavVx = moved.vx -- 7312
+		self.scavDepthSpeed = moved.depthSpeed -- 7313
+		if moved.movedDirX ~= 0 then -- 7313
+			self.scavDir = moved.movedDirX -- 7315
+		end -- 7315
+		if moved.arrived or moved.blockedHold then -- 7315
+			self.scavState = "stall" -- 7318
+			self.scavT = s.stallTicks + self.scavStallBonus -- 7319
+			self.scavStallBonus = 0 -- 7320
+			self.scavVx = 0 -- 7321
+			self.scavDepthSpeed = 0 -- 7322
+			resetNavState(self.scavNav) -- 7323
+			return -- 7324
+		end -- 7324
+		return -- 7326
+	end -- 7326
+	if self.scavState == "stall" then -- 7326
+		self.scavT = self.scavT - 1 -- 7329
+		if self.scavT <= 0 then -- 7329
+			self.scavState = "back" -- 7331
+			self.scavReturnFlankSide = 0 -- 7332
+			resetNavState(self.scavNav) -- 7333
+		end -- 7333
+		return -- 7335
+	end -- 7335
+	if self.scavState == "back" then -- 7335
+		local homeX = s.homeX ~= nil and s.homeX or math.max( -- 7338
+			s.x0, -- 7338
+			math.min(s.x1, self.scavX) -- 7338
+		) -- 7338
+		local distHome = math.sqrt((self.scavX - homeX) * (self.scavX - homeX) + (self.scavDepth - SCAVENGER_DEPTH) * (self.scavDepth - SCAVENGER_DEPTH)) -- 7339
+		local backSpeed = s.homeX ~= nil and (distHome > 180 and 78 or (distHome > 100 and 68 or s.approachSpeed)) or s.approachSpeed -- 7340
+		local waypointX = homeX -- 7343
+		local waypointD = SCAVENGER_DEPTH -- 7344
+		local ____table = self:villageTableArch() -- 7345
+		if isWorld and ____table ~= nil then -- 7345
+			local needCrossTable = self.scavX < ____table.x0 + 10 and homeX > ____table.x1 - 10 or self.scavX > ____table.x1 - 10 and homeX < ____table.x0 + 10 -- 7347
+			if needCrossTable then -- 7347
+				if self.scavReturnFlankSide == 0 then -- 7347
+					self.scavReturnFlankSide = self.scavDepth > 36 and 1 or -1 -- 7351
+				end -- 7351
+				waypointD = self.scavReturnFlankSide < 0 and -62 or 64 -- 7353
+			end -- 7353
+		end -- 7353
+		local moved = self:moveNpcOnPlane( -- 7356
+			self.scavX, -- 7356
+			self.scavDepth, -- 7356
+			waypointX, -- 7356
+			waypointD, -- 7356
+			backSpeed, -- 7356
+			dt, -- 7356
+			14, -- 7356
+			9, -- 7356
+			s.h, -- 7356
+			self.scavNav -- 7356
+		) -- 7356
+		local nx = moved.x -- 7357
+		if s.territoryMinX ~= nil and nx < s.territoryMinX then -- 7357
+			nx = s.territoryMinX -- 7358
+		end -- 7358
+		if s.territoryMaxX ~= nil and nx > s.territoryMaxX then -- 7358
+			nx = s.territoryMaxX -- 7359
+		end -- 7359
+		self.scavX = nx -- 7360
+		self.scavDepth = moved.depth -- 7361
+		self.scavVx = moved.vx -- 7362
+		self.scavDepthSpeed = moved.depthSpeed -- 7363
+		if moved.movedDirX ~= 0 then -- 7363
+			self.scavDir = moved.movedDirX -- 7365
+		end -- 7365
+		local nearHome = math.abs(self.scavX - homeX) <= 8 and math.abs(self.scavDepth - SCAVENGER_DEPTH) <= 8 -- 7367
+		if nearHome or not isWorld and (moved.arrived or moved.blockedHold) then -- 7367
+			if nearHome or moved.arrived then -- 7367
+				self.scavX = homeX -- 7370
+				self.scavDepth = SCAVENGER_DEPTH -- 7371
+			end -- 7371
+			self.scavReturnFlankSide = 0 -- 7373
+			self.scavState = "patrol" -- 7374
+			resetNavState(self.scavNav) -- 7375
+			return -- 7376
+		end -- 7376
+		if moved.blockedHold then -- 7376
+			if self.scavReturnFlankSide == 0 then -- 7376
+				self.scavReturnFlankSide = -1 -- 7380
+				resetNavState(self.scavNav) -- 7381
+			elseif self.scavReturnFlankSide == -1 then -- 7381
+				self.scavReturnFlankSide = 1 -- 7383
+				resetNavState(self.scavNav) -- 7384
+			else -- 7384
+				self.scavReturnFlankSide = 0 -- 7386
+				self.scavState = "patrol" -- 7387
+				resetNavState(self.scavNav) -- 7388
+			end -- 7388
+		end -- 7388
+		return -- 7391
+	end -- 7391
+	local world = self:npcNavWorld(false, self.scavX) -- 7393
+	local prevX = self.scavX -- 7394
+	local prevD = self.scavDepth -- 7395
+	local resX = moveNpcX( -- 7396
+		world, -- 7396
+		self.scavX, -- 7396
+		0, -- 7396
+		self.scavDepth, -- 7396
+		28, -- 7396
+		s.h, -- 7396
+		9, -- 7396
+		self.scavDir * s.patrolSpeed * dt -- 7396
+	) -- 7396
+	self.scavX = resX.x -- 7397
+	if resX.blocked or self.scavX >= s.x1 then -- 7397
+		if self.scavX > s.x1 then -- 7397
+			self.scavX = s.x1 -- 7399
+		end -- 7399
+		self.scavDir = -1 -- 7400
+	elseif self.scavX <= s.x0 then -- 7400
+		self.scavX = s.x0 -- 7402
+		self.scavDir = 1 -- 7403
+	end -- 7403
+	local depthBack = SCAVENGER_DEPTH - self.scavDepth -- 7405
+	if math.abs(depthBack) > 0.5 then -- 7405
+		local maxD = s.patrolSpeed * 0.6 * dt -- 7407
+		local resD = moveNpcDepth( -- 7408
+			world, -- 7408
+			self.scavX, -- 7408
+			0, -- 7408
+			self.scavDepth, -- 7408
+			28, -- 7408
+			s.h, -- 7408
+			9, -- 7408
+			math.max( -- 7408
+				-maxD, -- 7408
+				math.min(maxD, depthBack) -- 7408
+			), -- 7408
+			9 -- 7408
+		) -- 7408
+		self.scavDepth = resD.depth -- 7409
+	end -- 7409
+	self.scavVx = dt > 0 and (self.scavX - prevX) / dt or 0 -- 7411
+	self.scavDepthSpeed = dt > 0 and (self.scavDepth - prevD) / dt or 0 -- 7412
+end -- 7280
+function Play.prototype.stepCart(self, dt, input) -- 7419
+	local p = self.player -- 7420
+	local c = self.room.cart -- 7421
+	if self.gripping then -- 7421
+		if not input.interact.held then -- 7421
+			self.gripping = false -- 7425
+			self:flashSet("松开车把", 0.4) -- 7426
+			return -- 7427
+		end -- 7427
+	else -- 7427
+		if not input.interact.pressed then -- 7427
+			return -- 7431
+		end -- 7431
+		if not self:cartHandleInReach(p) then -- 7431
+			return -- 7434
+		end -- 7434
+		local track = c.depth or 0 -- 7436
+		if self:limitDepth(p, track) ~= track then -- 7436
+			return -- 7438
+		end -- 7438
+		p.depth = track -- 7440
+		p.depthSpeed = 0 -- 7441
+		self.gripping = true -- 7442
+		self:flashSet("握住车把", 0.4) -- 7443
 		return -- 7444
 	end -- 7444
-	self.cartAxle = next -- 7446
-	p.x = p.x + delta -- 7447
-	p.facing = dir > 0 and 1 or -1 -- 7448
-	self:slideX(p, 0) -- 7449
-	if math.abs(p.x - (self.cartAxle + c.handleOffset)) > ____exports.CART_REACH then -- 7449
-		self.gripping = false -- 7451
-		self:flashSet("跟不上了，脱手", 0.6) -- 7452
-		return -- 7453
-	end -- 7453
-	if math.abs(self.cartAxle - c.endX) < 0.01 then -- 7453
-		self.cartDocked = true -- 7456
-		self.gripping = false -- 7457
-		self:emit("cartDocked", {axle = self.cartAxle, playerX = p.x, room = self.room.key}) -- 7458
-		self:flashSet("车轮落窝", 1.2) -- 7459
-		if self.room.key == "outside" or self.room.key == "xiaoman_journey" then -- 7459
-			self:finishOutsideCart() -- 7461
-		end -- 7461
-	elseif math.abs(self.cartAxle - c.startX) < 0.01 then -- 7461
-		self:flashSet("车轮回到起点", 0.5) -- 7464
-	end -- 7464
-end -- 7398
-function Play.prototype.requestRoom(self, key, reason) -- 7472
-	if self.wantRoom ~= "" then -- 7472
-		return -- 7476
-	end -- 7476
-	self.wantRoom = key -- 7478
-	self:emit("roomChange", {from = self.room.key, to = key, reason = reason}) -- 7479
-end -- 7472
-function Play.prototype.checkCarryGate(self) -- 7486
-	if self.room.key == "checkpoint" then -- 7486
-		if self.gateOpen and self.player.x >= self.ox + 900 then -- 7486
-			self.carryCartAxle = self.cartAxle -- 7489
-			self.carryCartDocked = self.cartDocked -- 7490
-			self:requestRoom("gate", "检查站出口") -- 7491
-			self:flashSet("出检查站 · 城门", 1.2) -- 7492
-		end -- 7492
-		return -- 7494
-	end -- 7494
-	if self.room.key == "xiaoman_journey" then -- 7494
-		local px = self.player.x -- 7497
-		if self.cartDocked and self.checkpoint < XIAOMAN_WORLD.cpOutsideArch and px >= XIAOMAN_WORLD.cpOutsideArch and self.player.y <= 56 then -- 7497
-			self.checkpoint = XIAOMAN_WORLD.cpOutsideArch -- 7499
-			self.checkpointCartAxle = self.cartAxle -- 7500
-			self.sessionDirty = true -- 7501
-			self:flashSet("检查点 · 车已落窝", 1) -- 7502
-		elseif self.checkpoint < XIAOMAN_WORLD.cpVillage and px >= XIAOMAN_WORLD.cpVillage then -- 7502
-			self.checkpoint = XIAOMAN_WORLD.cpVillage -- 7504
-			self.sessionDirty = true -- 7505
-		elseif self.checkpoint < XIAOMAN_WORLD.cpForest and px >= XIAOMAN_WORLD.culvertX1 + 20 then -- 7505
-			self.checkpoint = XIAOMAN_WORLD.cpForest -- 7507
-			self.sessionDirty = true -- 7508
-		elseif self.checkpoint < XIAOMAN_WORLD.cpCreekBank and px >= XIAOMAN_WORLD.cpCreekBank then -- 7508
-			self.checkpoint = XIAOMAN_WORLD.cpCreekBank -- 7510
-			self.sessionDirty = true -- 7511
-		elseif self.checkpoint < XIAOMAN_WORLD.cpTowerPorch and px >= XIAOMAN_WORLD.cpTowerPorch then -- 7511
-			self.checkpoint = XIAOMAN_WORLD.cpTowerPorch -- 7513
-			self.sessionDirty = true -- 7514
-		end -- 7514
-		return -- 7516
-	end -- 7516
-	if self.room.key == "outside" then -- 7516
-		if self.cartDocked and self.checkpoint < 380 and self.player.x >= self.ox + 380 and self.player.y <= 56 then -- 7516
-			self.checkpoint = 380 -- 7521
-			self.checkpointCartAxle = self.cartAxle -- 7522
+	if self.cartDocked then -- 7444
+		return -- 7448
+	end -- 7448
+	local dir = input.moveX -- 7450
+	if dir == 0 then -- 7450
+		return -- 7452
+	end -- 7452
+	local lo = math.min(c.startX, c.endX) -- 7454
+	local hi = math.max(c.startX, c.endX) -- 7455
+	local next = self.cartAxle + dir * CART_SPEED * dt -- 7456
+	if next < lo then -- 7456
+		next = lo -- 7458
+	end -- 7458
+	if next > hi then -- 7458
+		next = hi -- 7461
+	end -- 7461
+	local delta = next - self.cartAxle -- 7463
+	if delta == 0 then -- 7463
+		return -- 7465
+	end -- 7465
+	self.cartAxle = next -- 7467
+	p.x = p.x + delta -- 7468
+	p.facing = dir > 0 and 1 or -1 -- 7469
+	self:slideX(p, 0) -- 7470
+	if math.abs(p.x - (self.cartAxle + c.handleOffset)) > ____exports.CART_REACH then -- 7470
+		self.gripping = false -- 7472
+		self:flashSet("跟不上了，脱手", 0.6) -- 7473
+		return -- 7474
+	end -- 7474
+	if math.abs(self.cartAxle - c.endX) < 0.01 then -- 7474
+		self.cartDocked = true -- 7477
+		self.gripping = false -- 7478
+		self:emit("cartDocked", {axle = self.cartAxle, playerX = p.x, room = self.room.key}) -- 7479
+		self:flashSet("车轮落窝", 1.2) -- 7480
+		if self.room.key == "outside" or self.room.key == "xiaoman_journey" then -- 7480
+			self:finishOutsideCart() -- 7482
+		end -- 7482
+	elseif math.abs(self.cartAxle - c.startX) < 0.01 then -- 7482
+		self:flashSet("车轮回到起点", 0.5) -- 7485
+	end -- 7485
+end -- 7419
+function Play.prototype.requestRoom(self, key, reason) -- 7493
+	if self.wantRoom ~= "" then -- 7493
+		return -- 7497
+	end -- 7497
+	self.wantRoom = key -- 7499
+	self:emit("roomChange", {from = self.room.key, to = key, reason = reason}) -- 7500
+end -- 7493
+function Play.prototype.checkCarryGate(self) -- 7507
+	if self.room.key == "checkpoint" then -- 7507
+		if self.gateOpen and self.player.x >= self.ox + 900 then -- 7507
+			self.carryCartAxle = self.cartAxle -- 7510
+			self.carryCartDocked = self.cartDocked -- 7511
+			self:requestRoom("gate", "检查站出口") -- 7512
+			self:flashSet("出检查站 · 城门", 1.2) -- 7513
+		end -- 7513
+		return -- 7515
+	end -- 7515
+	if self.room.key == "xiaoman_journey" then -- 7515
+		local px = self.player.x -- 7518
+		if self.cartDocked and self.checkpoint < XIAOMAN_WORLD.cpOutsideArch and px >= XIAOMAN_WORLD.cpOutsideArch and self.player.y <= 56 then -- 7518
+			self.checkpoint = XIAOMAN_WORLD.cpOutsideArch -- 7520
+			self.checkpointCartAxle = self.cartAxle -- 7521
+			self.sessionDirty = true -- 7522
 			self:flashSet("检查点 · 车已落窝", 1) -- 7523
-		end -- 7523
-		if self.checkpoint >= 380 and self.player.x >= WALL_ROAD_END then -- 7523
-			self.carryCartAxle = self.cartAxle -- 7528
-			self.carryCartDocked = self.cartDocked -- 7529
-			self:requestRoom("village", "墙根走完") -- 7530
-			self:flashSet("墙根走完 · 进村口", 1.2) -- 7531
-		end -- 7531
-	end -- 7531
-end -- 7486
-function Play.prototype.aimAt(self, wx, wy) -- 7538
-	local s = ____exports.worldToScreen(wx, wy, self.cam, self.view) -- 7539
-	self.aimX = s.x -- 7540
-	self.aimY = s.y -- 7541
-end -- 7538
-function Play.prototype.shoot(self, a) -- 7544
-	if (self.isCampaign or self:isCityExplore()) and self.reloadT > 0 then -- 7544
-		self:flashSet("装填中 · 等枪机复位", 0.35) -- 7546
-		return -- 7547
-	end -- 7547
-	local ox = a.x + a.facing * 8 -- 7549
-	local muzzleY = a.y + a.h * 0.72 -- 7550
-	local oy = muzzleY + a.depth * DEPTH_Y_SCALE -- 7551
-	local aim = self.worldMapper ~= nil and self.worldMapper(self.aimX, self.aimY) or ____exports.screenToWorld(self.aimX, self.aimY, self.cam, self.view) -- 7553
-	local dx = aim.x - ox -- 7556
-	local dy = aim.y - oy -- 7557
-	local len = math.sqrt(dx * dx + dy * dy) -- 7558
-	if len < 0.001 then -- 7558
-		dx = a.facing -- 7560
-		dy = 0 -- 7561
-	else -- 7561
-		dx = dx / len -- 7563
-		dy = dy / len -- 7564
-	end -- 7564
-	if dx ~= 0 then -- 7564
-		a.facing = dx > 0 and 1 or -1 -- 7567
-	end -- 7567
-	local ray = {x = ox, y = oy, dx = dx, dy = dy} -- 7570
-	local hitEnemy = self:raycastEnemies(ray) -- 7571
-	local tEnemy = hitEnemy.t -- 7572
-	local targetDepth = tEnemy > 0.001 and (self.enemies[hitEnemy.index + 1].depth or 0) or a.depth -- 7573
-	local dDepth = tEnemy > 0.001 and (targetDepth - a.depth) / tEnemy or 0 -- 7574
-	local solid = self:raycastSolid(__TS__ObjectAssign({}, ray, {y = muzzleY, dy = dy - dDepth * DEPTH_Y_SCALE, depth = a.depth, dDepth = dDepth})) -- 7575
-	local tWall = solid.t -- 7576
-	local rawEffect = self:consumeReloadEffect() -- 7578
-	local weaponFx = weaponEffectOf(self.equippedWeapon) -- 7579
-	local reloadEffect = rawEffect -- 7580
-	local hit = tEnemy >= 0 and (tWall < 0 or tEnemy <= tWall or reloadEffect == "light") -- 7582
-	local t = hit and tEnemy or (tWall >= 0 and tWall or 700) -- 7583
-	self.trace = { -- 7585
-		x0 = ox, -- 7585
-		y0 = oy, -- 7585
-		x1 = ox + dx * t, -- 7585
-		y1 = oy + dy * t, -- 7585
-		hit = hit -- 7585
-	} -- 7585
-	self.traceT = 0.12 -- 7586
-	self:applyFireDanger(ox) -- 7587
-	local killed = false -- 7588
-	if hit then -- 7588
-		local i = hitEnemy.index -- 7590
-		local e = self.enemies[i + 1] -- 7591
-		local impactY = oy + dy * tEnemy -- 7592
-		local fromFront = a.x < e.x and dx > 0 or a.x > e.x and dx < 0 -- 7593
-		local shieldTop = e.y + (e.depth or 0) * DEPTH_Y_SCALE + 64 -- 7594
-		if e.kind == "shield" and (e.shieldHp or 0) > 0 and fromFront and impactY <= shieldTop then -- 7594
-			local pushRank = self:talentRank("push_force") -- 7596
-			local dmg = reloadEffect == "push" and 2 + pushRank or 1 -- 7597
-			e.shieldHp = math.max(0, (e.shieldHp or 0) - dmg) -- 7598
-			e.hitT = 0.3 -- 7599
-			if reloadEffect == "push" then -- 7599
-				local kb = 46 + 24 * pushRank -- 7601
-				self:applyEnemyKnockback(e, a.facing * kb, false) -- 7602
-				if pushRank > 0 then -- 7602
-					self:staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i) -- 7604
-				end -- 7604
-				self:emit("reloadApplied", {effect = "push", weapon = self.equippedWeapon, enemyX = e.x}) -- 7606
-				self:flashSet(e.shieldHp <= 0 and "推退破盾！" or "推退震退持盾手", 0.9) -- 7607
-			else -- 7607
-				self:flashSet( -- 7609
-					(("盾面挡下 · 盾 " .. tostring(e.shieldHp)) .. "/") .. tostring(e.shieldHpMax or 2), -- 7609
-					0.8 -- 7609
-				) -- 7609
-			end -- 7609
-			self:emit("shotResolved", { -- 7611
-				hit = true, -- 7612
-				enemyIndex = i, -- 7612
-				enemyX = e.x, -- 7612
-				aimX = aim.x, -- 7612
-				aimY = aim.y, -- 7612
-				impactX = ox + dx * t, -- 7613
-				impactY = oy + dy * t, -- 7613
-				shield = true -- 7613
-			}) -- 7613
-			self:beginReload() -- 7615
-			return -- 7616
-		end -- 7616
-		e.alive = false -- 7618
-		e.hitT = 0.4 -- 7619
-		killed = true -- 7620
-		self:flashSet("命中", 0.6) -- 7621
-		self:dropFor(e) -- 7622
-		local lpRank = self:talentRank("lantern_pierce") -- 7623
-		if reloadEffect == "light" and (weaponFx == "light" or lpRank > 0) then -- 7623
-			local blindRadius = (weaponFx == "light" and 160 or 110) + 50 * lpRank -- 7625
-			self:blindNearby(e, blindRadius, i) -- 7626
-		end -- 7626
-		if reloadEffect == "push" then -- 7626
-			local pushRank = self:talentRank("push_force") -- 7629
-			self:applyEnemyKnockback(e, a.facing * (46 + 24 * pushRank), true) -- 7630
-			if pushRank > 0 then -- 7630
-				self:staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i) -- 7632
-			end -- 7632
-			self:emit("reloadApplied", {effect = "push", weapon = self.equippedWeapon, enemyX = e.x}) -- 7634
-		elseif reloadEffect == "echo" then -- 7634
-			local echoRank = self:talentRank("echo_wide") -- 7636
-			self:echoToSource(a, (weaponFx == "echo" and 2 or 1) + echoRank, 60 + 30 * echoRank) -- 7637
-			self:emit("reloadApplied", {effect = "echo", weapon = self.equippedWeapon, enemyX = e.x}) -- 7638
-		elseif reloadEffect == "light" then -- 7638
-			self:emit("reloadApplied", {effect = "light", weapon = self.equippedWeapon, enemyX = e.x}) -- 7640
-		end -- 7640
-	elseif solid.box ~= nil and solid.box.breakable ~= nil then -- 7640
-		self:damageProp(solid.box, 1) -- 7643
-	else -- 7643
-		self:flashSet("打空", 0.35) -- 7645
-	end -- 7645
-	if self.isCampaign or self:isCityExplore() then -- 7645
-		self:beginReload() -- 7648
-	end -- 7648
-	self:emit("shotResolved", { -- 7650
-		hit = hit, -- 7651
-		enemyIndex = hit and hitEnemy.index or -1, -- 7652
-		enemyX = hit and self.enemies[hitEnemy.index + 1].x or -1, -- 7653
-		aimX = aim.x, -- 7654
-		aimY = aim.y, -- 7655
-		impactX = ox + dx * t, -- 7656
-		impactY = oy + dy * t -- 7657
-	}) -- 7657
-end -- 7544
-function Play.prototype.staggerNearby(self, center, radius, delayTicks, skipIndex) -- 7662
-	local i = 0 -- 7663
-	do -- 7663
-		i = 0 -- 7664
-		while i < #self.enemies do -- 7664
-			do -- 7664
-				if i == skipIndex then -- 7664
-					goto __continue1301 -- 7666
-				end -- 7666
-				local e = self.enemies[i + 1] -- 7668
-				if not e.alive or math.abs(e.x - center.x) > radius then -- 7668
-					goto __continue1301 -- 7670
-				end -- 7670
-				e.warnT = 0 -- 7672
-				e.attackPhase = "none" -- 7673
-				e.fireCd = math.max(e.fireCd or 0, delayTicks) -- 7674
-				local pushDir = e.x >= center.x and 1 or -1 -- 7675
-				self:applyEnemyKnockback(e, pushDir * 22, false) -- 7676
-			end -- 7676
-			::__continue1301:: -- 7676
-			i = i + 1 -- 7664
-		end -- 7664
-	end -- 7664
-end -- 7662
-function Play.prototype.applyFireDanger(self, shotX) -- 7681
-	local ____temp_205 = self.isCampaign and self.run.joined -- 7682
-	if ____temp_205 then -- 7682
-		local ____opt_200 = self.room.campaign -- 7682
-		local ____temp_204 = (____opt_200 and ____opt_200.chapter) == "S" -- 7683
-		if not ____temp_204 then -- 7683
-			local ____opt_202 = self.room.campaign -- 7683
-			____temp_204 = (____opt_202 and ____opt_202.chapter) == "C" -- 7683
-		end -- 7683
-		____temp_205 = ____temp_204 -- 7682
-	end -- 7682
-	local isStorySc = ____temp_205 or self:isCityExplore() and self.run.joined -- 7682
-	if self.room.key ~= "checkpoint" and not isStorySc or not self.partner.alive then -- 7682
-		return -- 7686
-	end -- 7686
-	local dangerX = shotX -- 7688
-	local best = -1 -- 7689
-	local bestD = 1000000000 -- 7690
-	local i = 0 -- 7691
-	do -- 7691
-		i = 0 -- 7692
-		while i < #self.enemies do -- 7692
-			do -- 7692
-				local e = self.enemies[i + 1] -- 7693
-				if not e.alive then -- 7693
-					goto __continue1307 -- 7695
-				end -- 7695
-				local d = math.abs(e.x - self.partner.x) -- 7697
-				if d < bestD then -- 7697
-					bestD = d -- 7699
-					best = i -- 7700
-				end -- 7700
-			end -- 7700
-			::__continue1307:: -- 7700
-			i = i + 1 -- 7692
-		end -- 7692
-	end -- 7692
-	if best >= 0 then -- 7692
-		dangerX = self.enemies[best + 1].x -- 7704
-	end -- 7704
-	if isStorySc and math.abs(dangerX - self.partner.x) > 260 then -- 7704
-		return -- 7708
-	end -- 7708
-	local exposed = self:childExposed(dangerX) -- 7710
-	local before = self.escort.fear -- 7711
-	local dangerId = self.nextDangerId -- 7712
-	local after = self.escort:applyDanger(dangerId, exposed, self.partner.x) -- 7713
-	self.nextDangerId = self.nextDangerId + 1 -- 7714
-	self:emit("fearChanged", {fear = after, max = FEAR_MAX, exposed = exposed, dangerId = dangerId}) -- 7715
-	if after > before then -- 7715
-		self:flashSet( -- 7717
-			(("小满受惊 " .. tostring(after)) .. "/") .. tostring(FEAR_MAX), -- 7717
-			1 -- 7717
-		) -- 7717
-	elseif not exposed then -- 7717
-		self:flashSet("枪声没够到她", 0.5) -- 7719
-	end -- 7719
-end -- 7681
-function Play.prototype.childExposed(self, dangerX) -- 7724
-	local c = self.partner -- 7725
-	if not c.alive then -- 7725
-		return false -- 7727
-	end -- 7727
-	if c.x > self.ox + 240 and c.x < self.ox + 340 and __TS__ArraySome( -- 7727
-		self.boxes, -- 7730
-		function(____, b) return b.x0 == self.ox + 240 and overlapsDepth(c.depth, b.depth, ACTOR_DEPTH_HALF) end -- 7730
-	) then -- 7730
-		return false -- 7731
-	end -- 7731
-	if c.x < self.ox + 380 or c.x > self.ox + 560 then -- 7731
-		return false -- 7734
-	end -- 7734
-	local toDanger = dangerX - c.x -- 7736
-	local toPlayer = self.player.x - c.x -- 7737
-	if toDanger * toPlayer > 0 and math.abs(toPlayer) < math.abs(toDanger) and inReachDepth(self.player.depth, c.depth) then -- 7737
-		return false -- 7740
+		elseif self.checkpoint < XIAOMAN_WORLD.cpVillage and px >= XIAOMAN_WORLD.cpVillage then -- 7523
+			self.checkpoint = XIAOMAN_WORLD.cpVillage -- 7525
+			self.sessionDirty = true -- 7526
+		elseif self.checkpoint < XIAOMAN_WORLD.cpForest and px >= XIAOMAN_WORLD.culvertX1 + 20 then -- 7526
+			self.checkpoint = XIAOMAN_WORLD.cpForest -- 7528
+			self.sessionDirty = true -- 7529
+		elseif self.checkpoint < XIAOMAN_WORLD.cpCreekBank and px >= XIAOMAN_WORLD.cpCreekBank then -- 7529
+			self.checkpoint = XIAOMAN_WORLD.cpCreekBank -- 7531
+			self.sessionDirty = true -- 7532
+		elseif self.checkpoint < XIAOMAN_WORLD.cpTowerPorch and px >= XIAOMAN_WORLD.cpTowerPorch then -- 7532
+			self.checkpoint = XIAOMAN_WORLD.cpTowerPorch -- 7534
+			self.sessionDirty = true -- 7535
+		end -- 7535
+		return -- 7537
+	end -- 7537
+	if self.room.key == "outside" then -- 7537
+		if self.cartDocked and self.checkpoint < 380 and self.player.x >= self.ox + 380 and self.player.y <= 56 then -- 7537
+			self.checkpoint = 380 -- 7542
+			self.checkpointCartAxle = self.cartAxle -- 7543
+			self:flashSet("检查点 · 车已落窝", 1) -- 7544
+		end -- 7544
+		if self.checkpoint >= 380 and self.player.x >= WALL_ROAD_END then -- 7544
+			self.carryCartAxle = self.cartAxle -- 7549
+			self.carryCartDocked = self.cartDocked -- 7550
+			self:requestRoom("village", "墙根走完") -- 7551
+			self:flashSet("墙根走完 · 进村口", 1.2) -- 7552
+		end -- 7552
+	end -- 7552
+end -- 7507
+function Play.prototype.aimAt(self, wx, wy) -- 7559
+	local s = ____exports.worldToScreen(wx, wy, self.cam, self.view) -- 7560
+	self.aimX = s.x -- 7561
+	self.aimY = s.y -- 7562
+end -- 7559
+function Play.prototype.shoot(self, a) -- 7565
+	if (self.isCampaign or self:isCityExplore()) and self.reloadT > 0 then -- 7565
+		self:flashSet("装填中 · 等枪机复位", 0.35) -- 7567
+		return -- 7568
+	end -- 7568
+	local ox = a.x + a.facing * 8 -- 7570
+	local muzzleY = a.y + a.h * 0.72 -- 7571
+	local oy = muzzleY + a.depth * DEPTH_Y_SCALE -- 7572
+	local aim = self.worldMapper ~= nil and self.worldMapper(self.aimX, self.aimY) or ____exports.screenToWorld(self.aimX, self.aimY, self.cam, self.view) -- 7574
+	local dx = aim.x - ox -- 7577
+	local dy = aim.y - oy -- 7578
+	local len = math.sqrt(dx * dx + dy * dy) -- 7579
+	if len < 0.001 then -- 7579
+		dx = a.facing -- 7581
+		dy = 0 -- 7582
+	else -- 7582
+		dx = dx / len -- 7584
+		dy = dy / len -- 7585
+	end -- 7585
+	if dx ~= 0 then -- 7585
+		a.facing = dx > 0 and 1 or -1 -- 7588
+	end -- 7588
+	local ray = {x = ox, y = oy, dx = dx, dy = dy} -- 7591
+	local hitEnemy = self:raycastEnemies(ray) -- 7592
+	local tEnemy = hitEnemy.t -- 7593
+	local targetDepth = tEnemy > 0.001 and (self.enemies[hitEnemy.index + 1].depth or 0) or a.depth -- 7594
+	local dDepth = tEnemy > 0.001 and (targetDepth - a.depth) / tEnemy or 0 -- 7595
+	local solid = self:raycastSolid(__TS__ObjectAssign({}, ray, {y = muzzleY, dy = dy - dDepth * DEPTH_Y_SCALE, depth = a.depth, dDepth = dDepth})) -- 7596
+	local tWall = solid.t -- 7597
+	local rawEffect = self:consumeReloadEffect() -- 7599
+	local weaponFx = weaponEffectOf(self.equippedWeapon) -- 7600
+	local reloadEffect = rawEffect -- 7601
+	local hit = tEnemy >= 0 and (tWall < 0 or tEnemy <= tWall or reloadEffect == "light") -- 7603
+	local t = hit and tEnemy or (tWall >= 0 and tWall or 700) -- 7604
+	self.trace = { -- 7606
+		x0 = ox, -- 7606
+		y0 = oy, -- 7606
+		x1 = ox + dx * t, -- 7606
+		y1 = oy + dy * t, -- 7606
+		hit = hit -- 7606
+	} -- 7606
+	self.traceT = 0.12 -- 7607
+	self:applyFireDanger(ox) -- 7608
+	local killed = false -- 7609
+	if hit then -- 7609
+		local i = hitEnemy.index -- 7611
+		local e = self.enemies[i + 1] -- 7612
+		local impactY = oy + dy * tEnemy -- 7613
+		local fromFront = a.x < e.x and dx > 0 or a.x > e.x and dx < 0 -- 7614
+		local shieldTop = e.y + (e.depth or 0) * DEPTH_Y_SCALE + 64 -- 7615
+		if e.kind == "shield" and (e.shieldHp or 0) > 0 and fromFront and impactY <= shieldTop then -- 7615
+			local pushRank = self:talentRank("push_force") -- 7617
+			local dmg = reloadEffect == "push" and 2 + pushRank or 1 -- 7618
+			e.shieldHp = math.max(0, (e.shieldHp or 0) - dmg) -- 7619
+			e.hitT = 0.3 -- 7620
+			if reloadEffect == "push" then -- 7620
+				local kb = 46 + 24 * pushRank -- 7622
+				self:applyEnemyKnockback(e, a.facing * kb, false) -- 7623
+				if pushRank > 0 then -- 7623
+					self:staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i) -- 7625
+				end -- 7625
+				self:emit("reloadApplied", {effect = "push", weapon = self.equippedWeapon, enemyX = e.x}) -- 7627
+				self:flashSet(e.shieldHp <= 0 and "推退破盾！" or "推退震退持盾手", 0.9) -- 7628
+			else -- 7628
+				self:flashSet( -- 7630
+					(("盾面挡下 · 盾 " .. tostring(e.shieldHp)) .. "/") .. tostring(e.shieldHpMax or 2), -- 7630
+					0.8 -- 7630
+				) -- 7630
+			end -- 7630
+			self:emit("shotResolved", { -- 7632
+				hit = true, -- 7633
+				enemyIndex = i, -- 7633
+				enemyX = e.x, -- 7633
+				aimX = aim.x, -- 7633
+				aimY = aim.y, -- 7633
+				impactX = ox + dx * t, -- 7634
+				impactY = oy + dy * t, -- 7634
+				shield = true -- 7634
+			}) -- 7634
+			self:beginReload() -- 7636
+			return -- 7637
+		end -- 7637
+		e.alive = false -- 7639
+		e.hitT = 0.4 -- 7640
+		killed = true -- 7641
+		self:flashSet("命中", 0.6) -- 7642
+		self:dropFor(e) -- 7643
+		local lpRank = self:talentRank("lantern_pierce") -- 7644
+		if reloadEffect == "light" and (weaponFx == "light" or lpRank > 0) then -- 7644
+			local blindRadius = (weaponFx == "light" and 160 or 110) + 50 * lpRank -- 7646
+			self:blindNearby(e, blindRadius, i) -- 7647
+		end -- 7647
+		if reloadEffect == "push" then -- 7647
+			local pushRank = self:talentRank("push_force") -- 7650
+			self:applyEnemyKnockback(e, a.facing * (46 + 24 * pushRank), true) -- 7651
+			if pushRank > 0 then -- 7651
+				self:staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i) -- 7653
+			end -- 7653
+			self:emit("reloadApplied", {effect = "push", weapon = self.equippedWeapon, enemyX = e.x}) -- 7655
+		elseif reloadEffect == "echo" then -- 7655
+			local echoRank = self:talentRank("echo_wide") -- 7657
+			self:echoToSource(a, (weaponFx == "echo" and 2 or 1) + echoRank, 60 + 30 * echoRank) -- 7658
+			self:emit("reloadApplied", {effect = "echo", weapon = self.equippedWeapon, enemyX = e.x}) -- 7659
+		elseif reloadEffect == "light" then -- 7659
+			self:emit("reloadApplied", {effect = "light", weapon = self.equippedWeapon, enemyX = e.x}) -- 7661
+		end -- 7661
+	elseif solid.box ~= nil and solid.box.breakable ~= nil then -- 7661
+		self:damageProp(solid.box, 1) -- 7664
+	else -- 7664
+		self:flashSet("打空", 0.35) -- 7666
+	end -- 7666
+	if self.isCampaign or self:isCityExplore() then -- 7666
+		self:beginReload() -- 7669
+	end -- 7669
+	self:emit("shotResolved", { -- 7671
+		hit = hit, -- 7672
+		enemyIndex = hit and hitEnemy.index or -1, -- 7673
+		enemyX = hit and self.enemies[hitEnemy.index + 1].x or -1, -- 7674
+		aimX = aim.x, -- 7675
+		aimY = aim.y, -- 7676
+		impactX = ox + dx * t, -- 7677
+		impactY = oy + dy * t -- 7678
+	}) -- 7678
+end -- 7565
+function Play.prototype.staggerNearby(self, center, radius, delayTicks, skipIndex) -- 7683
+	local i = 0 -- 7684
+	do -- 7684
+		i = 0 -- 7685
+		while i < #self.enemies do -- 7685
+			do -- 7685
+				if i == skipIndex then -- 7685
+					goto __continue1304 -- 7687
+				end -- 7687
+				local e = self.enemies[i + 1] -- 7689
+				if not e.alive or math.abs(e.x - center.x) > radius then -- 7689
+					goto __continue1304 -- 7691
+				end -- 7691
+				e.warnT = 0 -- 7693
+				e.attackPhase = "none" -- 7694
+				e.fireCd = math.max(e.fireCd or 0, delayTicks) -- 7695
+				local pushDir = e.x >= center.x and 1 or -1 -- 7696
+				self:applyEnemyKnockback(e, pushDir * 22, false) -- 7697
+			end -- 7697
+			::__continue1304:: -- 7697
+			i = i + 1 -- 7685
+		end -- 7685
+	end -- 7685
+end -- 7683
+function Play.prototype.applyFireDanger(self, shotX) -- 7702
+	local ____temp_205 = self.isCampaign and self.run.joined -- 7703
+	if ____temp_205 then -- 7703
+		local ____opt_200 = self.room.campaign -- 7703
+		local ____temp_204 = (____opt_200 and ____opt_200.chapter) == "S" -- 7704
+		if not ____temp_204 then -- 7704
+			local ____opt_202 = self.room.campaign -- 7704
+			____temp_204 = (____opt_202 and ____opt_202.chapter) == "C" -- 7704
+		end -- 7704
+		____temp_205 = ____temp_204 -- 7703
+	end -- 7703
+	local isStorySc = ____temp_205 or self:isCityExplore() and self.run.joined -- 7703
+	if self.room.key ~= "checkpoint" and not isStorySc or not self.partner.alive then -- 7703
+		return -- 7707
+	end -- 7707
+	local dangerX = shotX -- 7709
+	local best = -1 -- 7710
+	local bestD = 1000000000 -- 7711
+	local i = 0 -- 7712
+	do -- 7712
+		i = 0 -- 7713
+		while i < #self.enemies do -- 7713
+			do -- 7713
+				local e = self.enemies[i + 1] -- 7714
+				if not e.alive then -- 7714
+					goto __continue1310 -- 7716
+				end -- 7716
+				local d = math.abs(e.x - self.partner.x) -- 7718
+				if d < bestD then -- 7718
+					bestD = d -- 7720
+					best = i -- 7721
+				end -- 7721
+			end -- 7721
+			::__continue1310:: -- 7721
+			i = i + 1 -- 7713
+		end -- 7713
+	end -- 7713
+	if best >= 0 then -- 7713
+		dangerX = self.enemies[best + 1].x -- 7725
+	end -- 7725
+	if isStorySc and math.abs(dangerX - self.partner.x) > 260 then -- 7725
+		return -- 7729
+	end -- 7729
+	local exposed = self:childExposed(dangerX) -- 7731
+	local before = self.escort.fear -- 7732
+	local dangerId = self.nextDangerId -- 7733
+	local after = self.escort:applyDanger(dangerId, exposed, self.partner.x) -- 7734
+	self.nextDangerId = self.nextDangerId + 1 -- 7735
+	self:emit("fearChanged", {fear = after, max = FEAR_MAX, exposed = exposed, dangerId = dangerId}) -- 7736
+	if after > before then -- 7736
+		self:flashSet( -- 7738
+			(("小满受惊 " .. tostring(after)) .. "/") .. tostring(FEAR_MAX), -- 7738
+			1 -- 7738
+		) -- 7738
+	elseif not exposed then -- 7738
+		self:flashSet("枪声没够到她", 0.5) -- 7740
 	end -- 7740
-	return true -- 7742
-end -- 7724
-function Play.prototype.raycastEnemies(self, ray) -- 7746
-	local best = -1 -- 7747
-	local bestI = -1 -- 7748
-	do -- 7748
-		local i = 0 -- 7749
-		while i < #self.enemies do -- 7749
-			do -- 7749
-				local e = self.enemies[i + 1] -- 7750
-				if not e.alive then -- 7750
-					goto __continue1322 -- 7752
-				end -- 7752
-				local y = e.y + (e.depth or 0) * DEPTH_Y_SCALE -- 7754
-				local t = hitBox(ray, {x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, y0 = y, y1 = y + e.h}) -- 7755
-				if t >= 0 and (best < 0 or t < best) then -- 7755
-					best = t -- 7757
-					bestI = i -- 7758
-				end -- 7758
-			end -- 7758
-			::__continue1322:: -- 7758
-			i = i + 1 -- 7749
-		end -- 7749
-	end -- 7749
-	return {t = best, index = bestI} -- 7761
-end -- 7746
-function Play.prototype.raycastWorld(self, ray) -- 7764
-	return self:raycastSolid(ray).t -- 7765
-end -- 7764
-function Play.prototype.raycastSolid(self, ray) -- 7769
-	local best = -1 -- 7770
-	local bestBox = nil -- 7771
-	for ____, box in ipairs(self.boxes) do -- 7772
-		do -- 7772
-			if box.broken == true or box.hidden == true then -- 7772
-				goto __continue1327 -- 7774
-			end -- 7774
-			local t = hitBox(ray, box) -- 7779
-			if t > 2 and (best < 0 or t < best) then -- 7779
-				best = t -- 7782
-				bestBox = box -- 7783
-			end -- 7783
-		end -- 7783
-		::__continue1327:: -- 7783
-	end -- 7783
-	if ray.dy < 0 then -- 7783
-		local t = -ray.y / ray.dy -- 7787
-		if t >= 0 and (best < 0 or t < best) then -- 7787
-			best = t -- 7789
-			bestBox = nil -- 7790
-		end -- 7790
-	end -- 7790
-	return {t = best, box = bestBox} -- 7793
-end -- 7769
-function Play.prototype.dropFor(self, e) -- 7797
-	if not self.isCampaign and not self:isCityExplore() or e.drop == nil or e.drop == "none" then -- 7797
-		return -- 7799
-	end -- 7799
-	if e.drop == "shield" and (e.shieldHp or 0) <= 0 then -- 7799
-		return -- 7802
-	end -- 7802
-	local label = e.drop == "shield" and "残盾" or (e.drop == "wedge" and "木楔" or (e.drop == "ammo" and "备用弹包" or e.drop)) -- 7804
-	local ____self_pickups_206 = self.pickups -- 7804
-	____self_pickups_206[#____self_pickups_206 + 1] = { -- 7805
-		id = (self.room.key .. "_drop_") .. tostring(e.squad or 0), -- 7806
-		kind = e.drop, -- 7806
-		x = e.x, -- 7806
-		y = e.y, -- 7806
-		depth = e.depth, -- 7807
-		label = label .. " ×1" -- 7807
-	} -- 7807
-	self:log("掉落 " .. label) -- 7809
-end -- 7797
-function Play.prototype.damageProp(self, b, amount) -- 7813
-	if b.breakable == nil or b.broken == true then -- 7813
-		return -- 7815
-	end -- 7815
-	local ____b_breakable_207, ____hp_208 = b.breakable, "hp" -- 7815
-	____b_breakable_207[____hp_208] = ____b_breakable_207[____hp_208] - amount -- 7817
-	if b.breakable.hp > 0 then -- 7817
-		if b.id ~= nil then -- 7817
-			local state = self.run.props[b.id] or ({broken = false, hp = 0, wedge = false}) -- 7820
-			state.hp = b.breakable.hp -- 7821
-			self.run.props[b.id] = state -- 7822
-		end -- 7822
-		self:flashSet(b.breakable.kind == "thin_wood" and "薄木挡裂开 · 再一下" or "围挡松了 · 再一下", 0.9) -- 7824
-		self:emit("propBroken", {id = b.id or "", phase = "crack", hp = b.breakable.hp, x = b.x0}) -- 7825
-		return -- 7826
-	end -- 7826
-	b.broken = true -- 7828
-	for ____, other in ipairs(self.boxes) do -- 7829
-		if other.id ~= nil and other.id == b.id then -- 7829
-			other.broken = true -- 7831
-		end -- 7831
-	end -- 7831
-	self.run.props[b.id or ""] = {broken = true, hp = 0, wedge = false} -- 7834
-	self:flashSet(b.breakable.kind == "thin_wood" and "薄木挡碎了 · 通路打开" or "空筐散了 · 短口打开", 1.2) -- 7835
-	self:log((("破坏 " .. (b.id or "")) .. " ") .. b.breakable.kind) -- 7836
-	self:emit("propBroken", {id = b.id or "", phase = "broken", hp = 0, x = b.x0}) -- 7837
-end -- 7813
-function Play.prototype.slideDepth(self, a, distance) -- 7841
-	a.depth = self:limitDepth(a, a.depth + distance) -- 7842
-end -- 7841
-function Play.prototype.limitDepth(self, a, target) -- 7845
-	local road = depthBoundsForRoomAt(self.room, a.x) -- 7846
-	if road == nil or target == a.depth then -- 7846
-		return a.depth -- 7848
-	end -- 7848
-	local next = math.max( -- 7850
-		road.min, -- 7850
-		math.min(road.max, target) -- 7850
-	) -- 7850
-	local half = a.w / 2 -- 7851
-	for ____, b in ipairs(self.boxes) do -- 7852
-		do -- 7852
-			local footprint = b.depth -- 7853
-			if footprint == nil or b.passable == true or b.broken == true or b.hidden == true or b.soft == true or a.x + half <= b.x0 or a.x - half >= b.x1 or a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 7853
-				goto __continue1346 -- 7858
-			end -- 7858
-			local front = footprint.min - ACTOR_DEPTH_HALF -- 7860
-			local back = footprint.max + ACTOR_DEPTH_HALF -- 7861
-			if a.depth <= front and next > front then -- 7861
-				next = front -- 7863
-			elseif a.depth >= back and next < back then -- 7863
-				next = back -- 7865
-			end -- 7865
-		end -- 7865
-		::__continue1346:: -- 7865
-	end -- 7865
-	return next -- 7868
-end -- 7845
-function Play.prototype.cartLatchBounds(self) -- 7872
-	if self.room.key ~= "outside" and self.room.key ~= "xiaoman_journey" or self.cartDocked then -- 7872
-		return nil -- 7873
-	end -- 7873
-	local arch = self.room.arch -- 7874
-	local halfWidth = self.room.cart.bodyW / 2 -- 7875
-	local left = math.max(arch.x0, self.room.cart.startX - halfWidth) -- 7876
-	local right = math.min(arch.x1, self.room.cart.startX + halfWidth) -- 7877
-	return right > left and Rect(left, arch.y, right - left, arch.h) or nil -- 7878
-end -- 7872
-function Play.prototype.slideX(self, a, dx) -- 7882
-	local nx = a.x + dx -- 7883
-	local half = a.w / 2 -- 7884
-	local room = self.room -- 7885
-	nx = math.max( -- 7886
-		room.minX + half, -- 7886
-		math.min(room.maxX - half, nx) -- 7886
-	) -- 7886
-	local i = 0 -- 7887
-	do -- 7887
-		i = 0 -- 7888
-		while i < #self.boxes do -- 7888
-			do -- 7888
-				local b = self.boxes[i + 1] -- 7889
-				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 7889
-					goto __continue1355 -- 7891
-				end -- 7891
-				if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 7891
-					goto __continue1355 -- 7894
-				end -- 7894
-				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 7894
-					goto __continue1355 -- 7897
-				end -- 7897
-				if nx + half > b.x0 and nx - half < b.x1 then -- 7897
-					if a.x <= b.x0 then -- 7897
-						nx = b.x0 - half -- 7901
-					elseif a.x >= b.x1 then -- 7901
-						nx = b.x1 + half -- 7903
-					else -- 7903
-						local canEscapeLeft = b.x0 - half >= room.minX -- 7905
-						local canEscapeRight = b.x1 + half <= room.maxX -- 7906
-						local preferLeft = canEscapeLeft and (not canEscapeRight or a.x < (b.x0 + b.x1) * 0.5) -- 7907
-						local movingOut = preferLeft and dx < 0 or not preferLeft and canEscapeRight and dx > 0 -- 7908
-						if not movingOut then -- 7908
-							nx = a.x -- 7910
-						end -- 7910
-					end -- 7910
-				end -- 7910
-			end -- 7910
-			::__continue1355:: -- 7910
-			i = i + 1 -- 7888
-		end -- 7888
-	end -- 7888
-	local latch = self:cartLatchBounds() -- 7915
-	if latch ~= nil and a.y < latch.y + latch.height - 0.001 and overlapsDepth(a.depth, OUTSIDE_ARCH_OPEN_DEPTH, ACTOR_DEPTH_HALF) and nx + half > latch.x and nx - half < latch.x + latch.width then -- 7915
-		if a.x <= latch.x then -- 7915
-			nx = latch.x - half -- 7920
-		elseif a.x >= latch.x + latch.width then -- 7920
-			nx = latch.x + latch.width + half -- 7922
-		else -- 7922
-			local canEscapeLeft = latch.x - half >= room.minX -- 7924
-			local canEscapeRight = latch.x + latch.width + half <= room.maxX -- 7925
-			local preferLeft = canEscapeLeft and (not canEscapeRight or a.x < latch.x + latch.width * 0.5) -- 7926
-			local movingOut = preferLeft and dx < 0 or not preferLeft and canEscapeRight and dx > 0 -- 7927
-			if not movingOut then -- 7927
-				nx = a.x -- 7929
-			end -- 7929
-		end -- 7929
-	end -- 7929
-	a.x = nx -- 7933
-	if self.room.depthZones ~= nil then -- 7933
-		local road = depthBoundsForRoomAt(self.room, a.x) -- 7935
-		if road ~= nil then -- 7935
-			if a.depth < road.min then -- 7935
-				a.depth = road.min -- 7937
-			end -- 7937
-			if a.depth > road.max then -- 7937
-				a.depth = road.max -- 7938
-			end -- 7938
-		end -- 7938
-	end -- 7938
-end -- 7882
-function Play.prototype.fallY(self, a, dt, usePlayerFeel) -- 7944
-	local gMul = 1 -- 7945
-	if usePlayerFeel == true then -- 7945
-		if self.jumpCutActive and a.vy > 80 then -- 7945
-			a.vy = a.vy - ____exports.GRAVITY * 1.45 * dt -- 7949
-		end -- 7949
-		if not a.onGround and self.playerJumped and math.abs(a.vy) < 55 then -- 7949
-			gMul = 0.8 -- 7952
-		elseif not a.onGround and a.vy < -55 then -- 7952
-			gMul = 1.24 -- 7954
-		end -- 7954
-	end -- 7954
-	a.vy = a.vy - ____exports.GRAVITY * gMul * dt -- 7957
-	if a.vy < -900 then -- 7957
-		a.vy = -900 -- 7959
+end -- 7702
+function Play.prototype.childExposed(self, dangerX) -- 7745
+	local c = self.partner -- 7746
+	if not c.alive then -- 7746
+		return false -- 7748
+	end -- 7748
+	if c.x > self.ox + 240 and c.x < self.ox + 340 and __TS__ArraySome( -- 7748
+		self.boxes, -- 7751
+		function(____, b) return b.x0 == self.ox + 240 and overlapsDepth(c.depth, b.depth, ACTOR_DEPTH_HALF) end -- 7751
+	) then -- 7751
+		return false -- 7752
+	end -- 7752
+	if c.x < self.ox + 380 or c.x > self.ox + 560 then -- 7752
+		return false -- 7755
+	end -- 7755
+	local toDanger = dangerX - c.x -- 7757
+	local toPlayer = self.player.x - c.x -- 7758
+	if toDanger * toPlayer > 0 and math.abs(toPlayer) < math.abs(toDanger) and inReachDepth(self.player.depth, c.depth) then -- 7758
+		return false -- 7761
+	end -- 7761
+	return true -- 7763
+end -- 7745
+function Play.prototype.raycastEnemies(self, ray) -- 7767
+	local best = -1 -- 7768
+	local bestI = -1 -- 7769
+	do -- 7769
+		local i = 0 -- 7770
+		while i < #self.enemies do -- 7770
+			do -- 7770
+				local e = self.enemies[i + 1] -- 7771
+				if not e.alive then -- 7771
+					goto __continue1325 -- 7773
+				end -- 7773
+				local y = e.y + (e.depth or 0) * DEPTH_Y_SCALE -- 7775
+				local t = hitBox(ray, {x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, y0 = y, y1 = y + e.h}) -- 7776
+				if t >= 0 and (best < 0 or t < best) then -- 7776
+					best = t -- 7778
+					bestI = i -- 7779
+				end -- 7779
+			end -- 7779
+			::__continue1325:: -- 7779
+			i = i + 1 -- 7770
+		end -- 7770
+	end -- 7770
+	return {t = best, index = bestI} -- 7782
+end -- 7767
+function Play.prototype.raycastWorld(self, ray) -- 7785
+	return self:raycastSolid(ray).t -- 7786
+end -- 7785
+function Play.prototype.raycastSolid(self, ray) -- 7790
+	local best = -1 -- 7791
+	local bestBox = nil -- 7792
+	for ____, box in ipairs(self.boxes) do -- 7793
+		do -- 7793
+			if box.broken == true or box.hidden == true then -- 7793
+				goto __continue1330 -- 7795
+			end -- 7795
+			local t = hitBox(ray, box) -- 7800
+			if t > 2 and (best < 0 or t < best) then -- 7800
+				best = t -- 7803
+				bestBox = box -- 7804
+			end -- 7804
+		end -- 7804
+		::__continue1330:: -- 7804
+	end -- 7804
+	if ray.dy < 0 then -- 7804
+		local t = -ray.y / ray.dy -- 7808
+		if t >= 0 and (best < 0 or t < best) then -- 7808
+			best = t -- 7810
+			bestBox = nil -- 7811
+		end -- 7811
+	end -- 7811
+	return {t = best, box = bestBox} -- 7814
+end -- 7790
+function Play.prototype.dropFor(self, e) -- 7818
+	if not self.isCampaign and not self:isCityExplore() or e.drop == nil or e.drop == "none" then -- 7818
+		return -- 7820
+	end -- 7820
+	if e.drop == "shield" and (e.shieldHp or 0) <= 0 then -- 7820
+		return -- 7823
+	end -- 7823
+	local label = e.drop == "shield" and "残盾" or (e.drop == "wedge" and "木楔" or (e.drop == "ammo" and "备用弹包" or e.drop)) -- 7825
+	local ____self_pickups_206 = self.pickups -- 7825
+	____self_pickups_206[#____self_pickups_206 + 1] = { -- 7826
+		id = (self.room.key .. "_drop_") .. tostring(e.squad or 0), -- 7827
+		kind = e.drop, -- 7827
+		x = e.x, -- 7827
+		y = e.y, -- 7827
+		depth = e.depth, -- 7828
+		label = label .. " ×1" -- 7828
+	} -- 7828
+	self:log("掉落 " .. label) -- 7830
+end -- 7818
+function Play.prototype.damageProp(self, b, amount) -- 7834
+	if b.breakable == nil or b.broken == true then -- 7834
+		return -- 7836
+	end -- 7836
+	local ____b_breakable_207, ____hp_208 = b.breakable, "hp" -- 7836
+	____b_breakable_207[____hp_208] = ____b_breakable_207[____hp_208] - amount -- 7838
+	if b.breakable.hp > 0 then -- 7838
+		if b.id ~= nil then -- 7838
+			local state = self.run.props[b.id] or ({broken = false, hp = 0, wedge = false}) -- 7841
+			state.hp = b.breakable.hp -- 7842
+			self.run.props[b.id] = state -- 7843
+		end -- 7843
+		self:flashSet(b.breakable.kind == "thin_wood" and "薄木挡裂开 · 再一下" or "围挡松了 · 再一下", 0.9) -- 7845
+		self:emit("propBroken", {id = b.id or "", phase = "crack", hp = b.breakable.hp, x = b.x0}) -- 7846
+		return -- 7847
+	end -- 7847
+	b.broken = true -- 7849
+	for ____, other in ipairs(self.boxes) do -- 7850
+		if other.id ~= nil and other.id == b.id then -- 7850
+			other.broken = true -- 7852
+		end -- 7852
+	end -- 7852
+	self.run.props[b.id or ""] = {broken = true, hp = 0, wedge = false} -- 7855
+	self:flashSet(b.breakable.kind == "thin_wood" and "薄木挡碎了 · 通路打开" or "空筐散了 · 短口打开", 1.2) -- 7856
+	self:log((("破坏 " .. (b.id or "")) .. " ") .. b.breakable.kind) -- 7857
+	self:emit("propBroken", {id = b.id or "", phase = "broken", hp = 0, x = b.x0}) -- 7858
+end -- 7834
+function Play.prototype.slideDepth(self, a, distance) -- 7862
+	a.depth = self:limitDepth(a, a.depth + distance) -- 7863
+end -- 7862
+function Play.prototype.limitDepth(self, a, target) -- 7866
+	local road = depthBoundsForRoomAt(self.room, a.x) -- 7867
+	if road == nil or target == a.depth then -- 7867
+		return a.depth -- 7869
+	end -- 7869
+	local next = math.max( -- 7871
+		road.min, -- 7871
+		math.min(road.max, target) -- 7871
+	) -- 7871
+	local half = a.w / 2 -- 7872
+	for ____, b in ipairs(self.boxes) do -- 7873
+		do -- 7873
+			local footprint = b.depth -- 7874
+			if footprint == nil or b.passable == true or b.broken == true or b.hidden == true or b.soft == true or a.x + half <= b.x0 or a.x - half >= b.x1 or a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 7874
+				goto __continue1349 -- 7879
+			end -- 7879
+			local front = footprint.min - ACTOR_DEPTH_HALF -- 7881
+			local back = footprint.max + ACTOR_DEPTH_HALF -- 7882
+			if a.depth <= front and next > front then -- 7882
+				next = front -- 7884
+			elseif a.depth >= back and next < back then -- 7884
+				next = back -- 7886
+			end -- 7886
+		end -- 7886
+		::__continue1349:: -- 7886
+	end -- 7886
+	return next -- 7889
+end -- 7866
+function Play.prototype.cartLatchBounds(self) -- 7893
+	if self.room.key ~= "outside" and self.room.key ~= "xiaoman_journey" or self.cartDocked then -- 7893
+		return nil -- 7894
+	end -- 7894
+	local arch = self.room.arch -- 7895
+	local halfWidth = self.room.cart.bodyW / 2 -- 7896
+	local left = math.max(arch.x0, self.room.cart.startX - halfWidth) -- 7897
+	local right = math.min(arch.x1, self.room.cart.startX + halfWidth) -- 7898
+	return right > left and Rect(left, arch.y, right - left, arch.h) or nil -- 7899
+end -- 7893
+function Play.prototype.slideX(self, a, dx) -- 7903
+	local nx = a.x + dx -- 7904
+	local half = a.w / 2 -- 7905
+	local room = self.room -- 7906
+	nx = math.max( -- 7907
+		room.minX + half, -- 7907
+		math.min(room.maxX - half, nx) -- 7907
+	) -- 7907
+	local i = 0 -- 7908
+	do -- 7908
+		i = 0 -- 7909
+		while i < #self.boxes do -- 7909
+			do -- 7909
+				local b = self.boxes[i + 1] -- 7910
+				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 7910
+					goto __continue1358 -- 7912
+				end -- 7912
+				if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 7912
+					goto __continue1358 -- 7915
+				end -- 7915
+				if a.y + a.h <= b.y0 + 0.001 or a.y >= b.y1 - 0.001 then -- 7915
+					goto __continue1358 -- 7918
+				end -- 7918
+				if nx + half > b.x0 and nx - half < b.x1 then -- 7918
+					if a.x <= b.x0 then -- 7918
+						nx = b.x0 - half -- 7922
+					elseif a.x >= b.x1 then -- 7922
+						nx = b.x1 + half -- 7924
+					else -- 7924
+						local canEscapeLeft = b.x0 - half >= room.minX -- 7926
+						local canEscapeRight = b.x1 + half <= room.maxX -- 7927
+						local preferLeft = canEscapeLeft and (not canEscapeRight or a.x < (b.x0 + b.x1) * 0.5) -- 7928
+						local movingOut = preferLeft and dx < 0 or not preferLeft and canEscapeRight and dx > 0 -- 7929
+						if not movingOut then -- 7929
+							nx = a.x -- 7931
+						end -- 7931
+					end -- 7931
+				end -- 7931
+			end -- 7931
+			::__continue1358:: -- 7931
+			i = i + 1 -- 7909
+		end -- 7909
+	end -- 7909
+	local latch = self:cartLatchBounds() -- 7936
+	if latch ~= nil and a.y < latch.y + latch.height - 0.001 and overlapsDepth(a.depth, OUTSIDE_ARCH_OPEN_DEPTH, ACTOR_DEPTH_HALF) and nx + half > latch.x and nx - half < latch.x + latch.width then -- 7936
+		if a.x <= latch.x then -- 7936
+			nx = latch.x - half -- 7941
+		elseif a.x >= latch.x + latch.width then -- 7941
+			nx = latch.x + latch.width + half -- 7943
+		else -- 7943
+			local canEscapeLeft = latch.x - half >= room.minX -- 7945
+			local canEscapeRight = latch.x + latch.width + half <= room.maxX -- 7946
+			local preferLeft = canEscapeLeft and (not canEscapeRight or a.x < latch.x + latch.width * 0.5) -- 7947
+			local movingOut = preferLeft and dx < 0 or not preferLeft and canEscapeRight and dx > 0 -- 7948
+			if not movingOut then -- 7948
+				nx = a.x -- 7950
+			end -- 7950
+		end -- 7950
+	end -- 7950
+	a.x = nx -- 7954
+	if self.room.depthZones ~= nil then -- 7954
+		local road = depthBoundsForRoomAt(self.room, a.x) -- 7956
+		if road ~= nil then -- 7956
+			if a.depth < road.min then -- 7956
+				a.depth = road.min -- 7958
+			end -- 7958
+			if a.depth > road.max then -- 7958
+				a.depth = road.max -- 7959
+			end -- 7959
+		end -- 7959
 	end -- 7959
-	local ny = a.y + a.vy * dt -- 7961
-	local half = a.w / 2 -- 7962
-	if a.vy <= 0 then -- 7962
-		local reach = a.onGround and not a.crouch and STEP_UP or 0 -- 7965
-		local crouchRise = a.onGround and a.crouch and STEP_UP or 0 -- 7966
-		local ground = self:groundAt( -- 7967
-			a.x, -- 7967
-			a.y + 0.5 + reach, -- 7967
-			half, -- 7967
-			a.depth, -- 7967
-			crouchRise -- 7967
-		) -- 7967
-		if ny <= ground then -- 7967
-			ny = ground -- 7969
-			a.vy = 0 -- 7970
-			a.onGround = true -- 7971
-		else -- 7971
-			a.onGround = false -- 7973
-		end -- 7973
-	else -- 7973
-		a.onGround = false -- 7976
-		local i = 0 -- 7977
-		do -- 7977
-			i = 0 -- 7978
-			while i < #self.boxes do -- 7978
-				do -- 7978
-					local b = self.boxes[i + 1] -- 7979
-					if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 7979
-						goto __continue1384 -- 7981
-					end -- 7981
-					if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 7981
-						goto __continue1384 -- 7984
-					end -- 7984
-					if a.x + half <= b.x0 or a.x - half >= b.x1 then -- 7984
-						goto __continue1384 -- 7987
-					end -- 7987
-					if b.y0 >= a.y + a.h - 0.5 and ny + a.h > b.y0 then -- 7987
-						ny = b.y0 - a.h -- 7990
-						a.vy = 0 -- 7991
-					end -- 7991
-				end -- 7991
-				::__continue1384:: -- 7991
-				i = i + 1 -- 7978
-			end -- 7978
-		end -- 7978
-	end -- 7978
-	a.y = ny -- 7995
-end -- 7944
-function Play.prototype.groundAt(self, x, ceiling, half, depth, crouchRise) -- 7999
-	if depth == nil then -- 7999
-		depth = 0 -- 7999
-	end -- 7999
-	if crouchRise == nil then -- 7999
-		crouchRise = 0 -- 7999
-	end -- 7999
-	local g = -9999 -- 8000
-	local i = 0 -- 8001
-	do -- 8001
-		i = 0 -- 8002
-		while i < #self.floors do -- 8002
-			local f = self.floors[i + 1] -- 8003
-			if x + half > f.x0 and x - half < f.x1 and f.y1 <= ceiling and f.y1 > g and overlapsDepth(depth, f.depth, ACTOR_DEPTH_HALF) then -- 8003
-				g = f.y1 -- 8006
-			end -- 8006
-			i = i + 1 -- 8002
-		end -- 8002
-	end -- 8002
-	do -- 8002
-		i = 0 -- 8009
-		while i < #self.boxes do -- 8009
-			do -- 8009
-				local b = self.boxes[i + 1] -- 8010
-				if b.broken == true or b.hidden == true or b.soft == true then -- 8010
-					goto __continue1394 -- 8012
+end -- 7903
+function Play.prototype.fallY(self, a, dt, usePlayerFeel) -- 7965
+	local gMul = 1 -- 7966
+	if usePlayerFeel == true then -- 7966
+		if self.jumpCutActive and a.vy > 80 then -- 7966
+			a.vy = a.vy - ____exports.GRAVITY * 1.45 * dt -- 7970
+		end -- 7970
+		if not a.onGround and self.playerJumped and math.abs(a.vy) < 55 then -- 7970
+			gMul = 0.8 -- 7973
+		elseif not a.onGround and a.vy < -55 then -- 7973
+			gMul = 1.24 -- 7975
+		end -- 7975
+	end -- 7975
+	a.vy = a.vy - ____exports.GRAVITY * gMul * dt -- 7978
+	if a.vy < -900 then -- 7978
+		a.vy = -900 -- 7980
+	end -- 7980
+	local ny = a.y + a.vy * dt -- 7982
+	local half = a.w / 2 -- 7983
+	if a.vy <= 0 then -- 7983
+		local reach = a.onGround and not a.crouch and STEP_UP or 0 -- 7986
+		local crouchRise = a.onGround and a.crouch and STEP_UP or 0 -- 7987
+		local ground = self:groundAt( -- 7988
+			a.x, -- 7988
+			a.y + 0.5 + reach, -- 7988
+			half, -- 7988
+			a.depth, -- 7988
+			crouchRise -- 7988
+		) -- 7988
+		if ny <= ground then -- 7988
+			ny = ground -- 7990
+			a.vy = 0 -- 7991
+			a.onGround = true -- 7992
+		else -- 7992
+			a.onGround = false -- 7994
+		end -- 7994
+	else -- 7994
+		a.onGround = false -- 7997
+		local i = 0 -- 7998
+		do -- 7998
+			i = 0 -- 7999
+			while i < #self.boxes do -- 7999
+				do -- 7999
+					local b = self.boxes[i + 1] -- 8000
+					if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 8000
+						goto __continue1387 -- 8002
+					end -- 8002
+					if not overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF) then -- 8002
+						goto __continue1387 -- 8005
+					end -- 8005
+					if a.x + half <= b.x0 or a.x - half >= b.x1 then -- 8005
+						goto __continue1387 -- 8008
+					end -- 8008
+					if b.y0 >= a.y + a.h - 0.5 and ny + a.h > b.y0 then -- 8008
+						ny = b.y0 - a.h -- 8011
+						a.vy = 0 -- 8012
+					end -- 8012
 				end -- 8012
-				local maxY = b.crouchStep and ceiling + crouchRise or ceiling -- 8014
-				if x + half > b.x0 and x - half < b.x1 and b.y1 <= maxY and b.y1 > g and overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF) then -- 8014
-					g = b.y1 -- 8017
-				end -- 8017
-			end -- 8017
-			::__continue1394:: -- 8017
-			i = i + 1 -- 8009
-		end -- 8009
-	end -- 8009
-	return g -- 8020
-end -- 7999
-function Play.prototype.updateCamera(self, dt) -- 8023
-	local p = self.player -- 8024
-	local tx = p.x + p.facing * 30 -- 8025
-	local ty = p.y + CAM_LOOK_UP -- 8026
-	local k = math.min(1, CAM_FOLLOW * dt) -- 8027
-	self.cam.x = self.cam.x + (tx - self.cam.x) * k -- 8028
-	self.cam.y = self.cam.y + (ty - self.cam.y) * k -- 8029
-end -- 8023
-function Play.prototype.clampCamera(self, w, h) -- 8033
-	local room = self.room -- 8034
-	local halfW = ____exports.LOGIC_W * ____exports.UNITS_PER_PX / 2 -- 8035
-	local spanX = room.maxX - room.minX -- 8036
-	if spanX <= halfW * 2 then -- 8036
-		self.cam.x = (room.minX + room.maxX) / 2 -- 8038
-	else -- 8038
-		self.cam.x = math.max( -- 8040
-			room.minX + halfW, -- 8040
-			math.min(room.maxX - halfW, self.cam.x) -- 8040
-		) -- 8040
-	end -- 8040
-	local camY = (____exports.LOGIC_H / 2 - GROUND_PX) * ____exports.UNITS_PER_PX -- 8043
-	local spanY = room.height -- 8044
-	local halfH = ____exports.LOGIC_H * ____exports.UNITS_PER_PX / 2 -- 8045
-	if spanY <= halfH * 2 then -- 8045
-		self.cam.y = camY -- 8047
-	else -- 8047
-		self.cam.y = math.max( -- 8049
-			camY, -- 8049
-			math.min(camY + (spanY - halfH * 2), self.cam.y) -- 8049
-		) -- 8049
-	end -- 8049
-end -- 8033
-function Play.prototype.flashSet(self, text, t) -- 8053
-	self.flash = text -- 8054
-	self.flashT = t -- 8055
-end -- 8053
-function Play.prototype.statusText(self) -- 8059
-	local p = self.player -- 8060
-	local parts = {} -- 8061
-	local who = self.childMode and "小满" or "周戍" -- 8062
-	parts[#parts + 1] = (((who .. " x=") .. tostring(math.floor(p.x + 0.5))) .. " y=") .. tostring(math.floor(p.y + 0.5)) -- 8063
-	if self.room.key == "prologue" then -- 8063
-		parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8066
-		if self.phase == "prologue-wake" then -- 8066
-			parts[#parts + 1] = (("叫醒 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_WAKE_TICKS) -- 8068
-		elseif self.phase == "prologue-shadow" then -- 8068
-			parts[#parts + 1] = (("墙影 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_SHADOW_TICKS) -- 8070
-		elseif self.phase == "prologue-escape" then -- 8070
-			parts[#parts + 1] = ("逃柜 剩 " .. __TS__NumberToFixed(self.escapeRemaining, 1)) .. "s" -- 8072
-		elseif self.phase == "prologue-hide" then -- 8072
-			parts[#parts + 1] = (("入柜 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_HIDE_TICKS) -- 8074
-		elseif self.phase == "prologue-wait" then -- 8074
-			parts[#parts + 1] = "待递 " .. tostring(math.floor(math.abs(p.x - self.partner.x) + 0.5)) -- 8076
-		elseif self.phase == "prologue-give" then -- 8076
-			parts[#parts + 1] = (("递物 " .. tostring(self.phaseTick)) .. "/") .. tostring(____exports.PROLOGUE_GIVE_TICKS) -- 8078
-		else -- 8078
-			parts[#parts + 1] = "跟随" -- 8080
-		end -- 8080
-		if self.paused then -- 8080
-			parts[#parts + 1] = "已暂停" -- 8083
-		end -- 8083
-		return table.concat(parts, " · ") -- 8085
-	end -- 8085
-	if self.room.key == "street" then -- 8085
-		parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8088
-		parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8089
-		if self.paused then -- 8089
-			parts[#parts + 1] = "已暂停" -- 8091
-		end -- 8091
-		return table.concat(parts, " · ") -- 8093
-	end -- 8093
-	if self.room.key == "gate" then -- 8093
-		local ____temp_209 -- 8096
-		if self.room.story == nil then -- 8096
-			____temp_209 = nil -- 8096
-		else -- 8096
-			____temp_209 = self.room.story.gate -- 8096
-		end -- 8096
-		local g = ____temp_209 -- 8096
-		if g ~= nil then -- 8096
-			parts[#parts + 1] = self:gateLabel() -- 8098
-			parts[#parts + 1] = ((((("守点 " .. tostring(self.gateTick)) .. "/") .. tostring(g.holdTicks)) .. " · 剩 ") .. tostring(math.max( -- 8099
-				0, -- 8100
-				math.ceil((g.holdTicks - self.gateTick) / 60) -- 8100
-			))) .. " 秒" -- 8100
-			parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8101
-			parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8102
-			parts[#parts + 1] = (("血 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp) -- 8103
-			parts[#parts + 1] = self.coverHug and "掩体 已贴住" or (self.coverNear and "掩体 可贴·按 Shift" or "掩体 无") -- 8104
-			if self.gateFailCount > 0 then -- 8104
-				parts[#parts + 1] = "倒 " .. tostring(self.gateFailCount) -- 8106
-			end -- 8106
-			if self.flash ~= "" then -- 8106
-				parts[#parts + 1] = self.flash -- 8109
-			end -- 8109
-		end -- 8109
-		if self.paused then -- 8109
-			parts[#parts + 1] = "已暂停" -- 8113
-		end -- 8113
-		return table.concat(parts, " · ") -- 8115
-	end -- 8115
-	if self.room.key == "xiaoman_journey" then -- 8115
-		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8118
-		if p.x >= XIAOMAN_WORLD.towerApproachX or (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 8118
-			if self.phase == "tower-wait" then -- 8118
-				parts[#parts + 1] = "门前 " .. tostring(math.floor(math.abs(p.x - self:doorXOf()) + 0.5)) -- 8121
-			elseif self.phase == "tower-knock" then -- 8121
-				parts[#parts + 1] = ("敲 " .. tostring(self.phaseTick)) .. " 拍" -- 8123
-			elseif self.phase == "tower-enter" then -- 8123
-				parts[#parts + 1] = "跨门槛 " .. tostring(math.floor(p.x - XIAOMAN_WORLD.towerThresholdX + 0.5)) -- 8125
-			elseif self.phase == "tower-desk" then -- 8125
-				parts[#parts + 1] = (("交物 " .. tostring(self.deskHold)) .. "/") .. tostring(TOWER_HANDOVER_TICKS) -- 8127
-			elseif self.phase == "tower-given" then -- 8127
-				parts[#parts + 1] = "递交 " .. tostring(self.phaseTick) -- 8129
-			else -- 8129
-				parts[#parts + 1] = "片尾" -- 8131
-			end -- 8131
-		elseif p.x >= XIAOMAN_WORLD.culvertX1 then -- 8131
-			parts[#parts + 1] = (("狗 " .. self:dogLabel()) .. " @") .. tostring(math.floor(self.dogX + 0.5)) -- 8134
-			parts[#parts + 1] = "距 " .. tostring(math.floor(math.abs(p.x - self.dogX) + 0.5)) -- 8135
-		elseif p.x >= XIAOMAN_WORLD.outsideEndX then -- 8135
-			parts[#parts + 1] = self.hasBottle and "有瓶" or (self.bottleFly ~= nil and "瓶在飞" or "空手") -- 8137
-			parts[#parts + 1] = (("拾荒者 " .. self:scavLabel()) .. " @") .. tostring(math.floor(self.scavX + 0.5)) -- 8138
-			if self.passed then -- 8138
-				parts[#parts + 1] = "已过桌" -- 8139
-			end -- 8139
-		else -- 8139
-			parts[#parts + 1] = "高 " .. tostring(math.floor(p.h + 0.5)) -- 8141
-			parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8142
-		end -- 8142
-		if self.paused then -- 8142
-			parts[#parts + 1] = "已暂停" -- 8144
-		end -- 8144
-		return table.concat(parts, " · ") -- 8145
-	end -- 8145
-	if self.room.key == "forest" then -- 8145
-		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8148
-		parts[#parts + 1] = (("狗 " .. self:dogLabel()) .. " @") .. tostring(math.floor(self.dogX + 0.5)) -- 8149
-		parts[#parts + 1] = "距 " .. tostring(math.floor(math.abs(p.x - self.dogX) + 0.5)) -- 8150
-		if self.caughtT > 0 then -- 8150
-			parts[#parts + 1] = "复位中" -- 8152
-		end -- 8152
-		if self.paused then -- 8152
-			parts[#parts + 1] = "已暂停" -- 8155
-		end -- 8155
-		return table.concat(parts, " · ") -- 8157
-	end -- 8157
-	if self.room.key == "tower" then -- 8157
-		if self.phase == "tower-wait" then -- 8157
-			parts[#parts + 1] = "门前 " .. tostring(math.floor(math.abs(p.x - self:doorXOf()) + 0.5)) -- 8161
-		elseif self.phase == "tower-knock" then -- 8161
-			parts[#parts + 1] = ("敲 " .. tostring(self.phaseTick)) .. " 拍" -- 8163
-		elseif self.phase == "tower-enter" then -- 8163
-			parts[#parts + 1] = "跨门槛 " .. tostring(math.floor(p.x - (self.ox + TOWER_THRESHOLD_X) + 0.5)) -- 8165
-		elseif self.phase == "tower-desk" then -- 8165
-			parts[#parts + 1] = (("交物 " .. tostring(self.deskHold)) .. "/") .. tostring(TOWER_HANDOVER_TICKS) -- 8167
-		elseif self.phase == "tower-given" then -- 8167
-			parts[#parts + 1] = "递交 " .. tostring(self.phaseTick) -- 8169
-		else -- 8169
-			parts[#parts + 1] = "片尾" -- 8171
-		end -- 8171
-		if self.paused then -- 8171
-			parts[#parts + 1] = "已暂停" -- 8174
-		end -- 8174
-		return table.concat(parts, " · ") -- 8176
-	end -- 8176
-	if self.room.key == "village" then -- 8176
-		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8179
-		if self.hasBottle then -- 8179
-			parts[#parts + 1] = "有瓶" -- 8181
-		elseif self.bottleFly ~= nil then -- 8181
-			parts[#parts + 1] = "瓶在飞" -- 8183
-		else -- 8183
-			parts[#parts + 1] = "空手" -- 8185
-		end -- 8185
-		parts[#parts + 1] = (("拾荒者 " .. self:scavLabel()) .. " @") .. tostring(math.floor(self.scavX + 0.5)) -- 8187
-		if self.scavChase then -- 8187
-			parts[#parts + 1] = "追 " .. tostring(self.scavSee) -- 8189
-		end -- 8189
-		if self.passed then -- 8189
-			parts[#parts + 1] = "已过通行线" -- 8192
+				::__continue1387:: -- 8012
+				i = i + 1 -- 7999
+			end -- 7999
+		end -- 7999
+	end -- 7999
+	a.y = ny -- 8016
+end -- 7965
+function Play.prototype.groundAt(self, x, ceiling, half, depth, crouchRise) -- 8020
+	if depth == nil then -- 8020
+		depth = 0 -- 8020
+	end -- 8020
+	if crouchRise == nil then -- 8020
+		crouchRise = 0 -- 8020
+	end -- 8020
+	local g = -9999 -- 8021
+	local i = 0 -- 8022
+	do -- 8022
+		i = 0 -- 8023
+		while i < #self.floors do -- 8023
+			local f = self.floors[i + 1] -- 8024
+			if x + half > f.x0 and x - half < f.x1 and f.y1 <= ceiling and f.y1 > g and overlapsDepth(depth, f.depth, ACTOR_DEPTH_HALF) then -- 8024
+				g = f.y1 -- 8027
+			end -- 8027
+			i = i + 1 -- 8023
+		end -- 8023
+	end -- 8023
+	do -- 8023
+		i = 0 -- 8030
+		while i < #self.boxes do -- 8030
+			do -- 8030
+				local b = self.boxes[i + 1] -- 8031
+				if b.broken == true or b.hidden == true or b.soft == true then -- 8031
+					goto __continue1397 -- 8033
+				end -- 8033
+				local maxY = b.crouchStep and ceiling + crouchRise or ceiling -- 8035
+				if x + half > b.x0 and x - half < b.x1 and b.y1 <= maxY and b.y1 > g and overlapsDepth(depth, b.depth, ACTOR_DEPTH_HALF) then -- 8035
+					g = b.y1 -- 8038
+				end -- 8038
+			end -- 8038
+			::__continue1397:: -- 8038
+			i = i + 1 -- 8030
+		end -- 8030
+	end -- 8030
+	return g -- 8041
+end -- 8020
+function Play.prototype.updateCamera(self, dt) -- 8044
+	local p = self.player -- 8045
+	local tx = p.x + p.facing * 30 -- 8046
+	local ty = p.y + CAM_LOOK_UP -- 8047
+	local k = math.min(1, CAM_FOLLOW * dt) -- 8048
+	self.cam.x = self.cam.x + (tx - self.cam.x) * k -- 8049
+	self.cam.y = self.cam.y + (ty - self.cam.y) * k -- 8050
+end -- 8044
+function Play.prototype.clampCamera(self, w, h) -- 8054
+	local room = self.room -- 8055
+	local halfW = ____exports.LOGIC_W * ____exports.UNITS_PER_PX / 2 -- 8056
+	local spanX = room.maxX - room.minX -- 8057
+	if spanX <= halfW * 2 then -- 8057
+		self.cam.x = (room.minX + room.maxX) / 2 -- 8059
+	else -- 8059
+		self.cam.x = math.max( -- 8061
+			room.minX + halfW, -- 8061
+			math.min(room.maxX - halfW, self.cam.x) -- 8061
+		) -- 8061
+	end -- 8061
+	local camY = (____exports.LOGIC_H / 2 - GROUND_PX) * ____exports.UNITS_PER_PX -- 8064
+	local spanY = room.height -- 8065
+	local halfH = ____exports.LOGIC_H * ____exports.UNITS_PER_PX / 2 -- 8066
+	if spanY <= halfH * 2 then -- 8066
+		self.cam.y = camY -- 8068
+	else -- 8068
+		self.cam.y = math.max( -- 8070
+			camY, -- 8070
+			math.min(camY + (spanY - halfH * 2), self.cam.y) -- 8070
+		) -- 8070
+	end -- 8070
+end -- 8054
+function Play.prototype.flashSet(self, text, t) -- 8074
+	self.flash = text -- 8075
+	self.flashT = t -- 8076
+end -- 8074
+function Play.prototype.statusText(self) -- 8080
+	local p = self.player -- 8081
+	local parts = {} -- 8082
+	local who = self.childMode and "小满" or "周戍" -- 8083
+	parts[#parts + 1] = (((who .. " x=") .. tostring(math.floor(p.x + 0.5))) .. " y=") .. tostring(math.floor(p.y + 0.5)) -- 8084
+	if self.room.key == "prologue" then -- 8084
+		parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8087
+		if self.phase == "prologue-wake" then -- 8087
+			parts[#parts + 1] = (("叫醒 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_WAKE_TICKS) -- 8089
+		elseif self.phase == "prologue-shadow" then -- 8089
+			parts[#parts + 1] = (("墙影 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_SHADOW_TICKS) -- 8091
+		elseif self.phase == "prologue-escape" then -- 8091
+			parts[#parts + 1] = ("逃柜 剩 " .. __TS__NumberToFixed(self.escapeRemaining, 1)) .. "s" -- 8093
+		elseif self.phase == "prologue-hide" then -- 8093
+			parts[#parts + 1] = (("入柜 " .. tostring(self.introTick)) .. "/") .. tostring(____exports.PROLOGUE_HIDE_TICKS) -- 8095
+		elseif self.phase == "prologue-wait" then -- 8095
+			parts[#parts + 1] = "待递 " .. tostring(math.floor(math.abs(p.x - self.partner.x) + 0.5)) -- 8097
+		elseif self.phase == "prologue-give" then -- 8097
+			parts[#parts + 1] = (("递物 " .. tostring(self.phaseTick)) .. "/") .. tostring(____exports.PROLOGUE_GIVE_TICKS) -- 8099
+		else -- 8099
+			parts[#parts + 1] = "跟随" -- 8101
+		end -- 8101
+		if self.paused then -- 8101
+			parts[#parts + 1] = "已暂停" -- 8104
+		end -- 8104
+		return table.concat(parts, " · ") -- 8106
+	end -- 8106
+	if self.room.key == "street" then -- 8106
+		parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8109
+		parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8110
+		if self.paused then -- 8110
+			parts[#parts + 1] = "已暂停" -- 8112
+		end -- 8112
+		return table.concat(parts, " · ") -- 8114
+	end -- 8114
+	if self.room.key == "gate" then -- 8114
+		local ____temp_209 -- 8117
+		if self.room.story == nil then -- 8117
+			____temp_209 = nil -- 8117
+		else -- 8117
+			____temp_209 = self.room.story.gate -- 8117
+		end -- 8117
+		local g = ____temp_209 -- 8117
+		if g ~= nil then -- 8117
+			parts[#parts + 1] = self:gateLabel() -- 8119
+			parts[#parts + 1] = ((((("守点 " .. tostring(self.gateTick)) .. "/") .. tostring(g.holdTicks)) .. " · 剩 ") .. tostring(math.max( -- 8120
+				0, -- 8121
+				math.ceil((g.holdTicks - self.gateTick) / 60) -- 8121
+			))) .. " 秒" -- 8121
+			parts[#parts + 1] = "小满 " .. tostring(math.floor(self.partner.x + 0.5)) -- 8122
+			parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8123
+			parts[#parts + 1] = (("血 " .. tostring(math.max(0, self.hp))) .. "/") .. tostring(self.maxHp) -- 8124
+			parts[#parts + 1] = self.coverHug and "掩体 已贴住" or (self.coverNear and "掩体 可贴·按 Shift" or "掩体 无") -- 8125
+			if self.gateFailCount > 0 then -- 8125
+				parts[#parts + 1] = "倒 " .. tostring(self.gateFailCount) -- 8127
+			end -- 8127
+			if self.flash ~= "" then -- 8127
+				parts[#parts + 1] = self.flash -- 8130
+			end -- 8130
+		end -- 8130
+		if self.paused then -- 8130
+			parts[#parts + 1] = "已暂停" -- 8134
+		end -- 8134
+		return table.concat(parts, " · ") -- 8136
+	end -- 8136
+	if self.room.key == "xiaoman_journey" then -- 8136
+		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8139
+		if p.x >= XIAOMAN_WORLD.towerApproachX or (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 8139
+			if self.phase == "tower-wait" then -- 8139
+				parts[#parts + 1] = "门前 " .. tostring(math.floor(math.abs(p.x - self:doorXOf()) + 0.5)) -- 8142
+			elseif self.phase == "tower-knock" then -- 8142
+				parts[#parts + 1] = ("敲 " .. tostring(self.phaseTick)) .. " 拍" -- 8144
+			elseif self.phase == "tower-enter" then -- 8144
+				parts[#parts + 1] = "跨门槛 " .. tostring(math.floor(p.x - XIAOMAN_WORLD.towerThresholdX + 0.5)) -- 8146
+			elseif self.phase == "tower-desk" then -- 8146
+				parts[#parts + 1] = (("交物 " .. tostring(self.deskHold)) .. "/") .. tostring(TOWER_HANDOVER_TICKS) -- 8148
+			elseif self.phase == "tower-given" then -- 8148
+				parts[#parts + 1] = "递交 " .. tostring(self.phaseTick) -- 8150
+			else -- 8150
+				parts[#parts + 1] = "片尾" -- 8152
+			end -- 8152
+		elseif p.x >= XIAOMAN_WORLD.culvertX1 then -- 8152
+			parts[#parts + 1] = (("狗 " .. self:dogLabel()) .. " @") .. tostring(math.floor(self.dogX + 0.5)) -- 8155
+			parts[#parts + 1] = "距 " .. tostring(math.floor(math.abs(p.x - self.dogX) + 0.5)) -- 8156
+		elseif p.x >= XIAOMAN_WORLD.outsideEndX then -- 8156
+			parts[#parts + 1] = self.hasBottle and "有瓶" or (self.bottleFly ~= nil and "瓶在飞" or "空手") -- 8158
+			parts[#parts + 1] = (("拾荒者 " .. self:scavLabel()) .. " @") .. tostring(math.floor(self.scavX + 0.5)) -- 8159
+			if self.passed then -- 8159
+				parts[#parts + 1] = "已过桌" -- 8160
+			end -- 8160
+		else -- 8160
+			parts[#parts + 1] = "高 " .. tostring(math.floor(p.h + 0.5)) -- 8162
+			parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8163
+		end -- 8163
+		if self.paused then -- 8163
+			parts[#parts + 1] = "已暂停" -- 8165
+		end -- 8165
+		return table.concat(parts, " · ") -- 8166
+	end -- 8166
+	if self.room.key == "forest" then -- 8166
+		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8169
+		parts[#parts + 1] = (("狗 " .. self:dogLabel()) .. " @") .. tostring(math.floor(self.dogX + 0.5)) -- 8170
+		parts[#parts + 1] = "距 " .. tostring(math.floor(math.abs(p.x - self.dogX) + 0.5)) -- 8171
+		if self.caughtT > 0 then -- 8171
+			parts[#parts + 1] = "复位中" -- 8173
+		end -- 8173
+		if self.paused then -- 8173
+			parts[#parts + 1] = "已暂停" -- 8176
+		end -- 8176
+		return table.concat(parts, " · ") -- 8178
+	end -- 8178
+	if self.room.key == "tower" then -- 8178
+		if self.phase == "tower-wait" then -- 8178
+			parts[#parts + 1] = "门前 " .. tostring(math.floor(math.abs(p.x - self:doorXOf()) + 0.5)) -- 8182
+		elseif self.phase == "tower-knock" then -- 8182
+			parts[#parts + 1] = ("敲 " .. tostring(self.phaseTick)) .. " 拍" -- 8184
+		elseif self.phase == "tower-enter" then -- 8184
+			parts[#parts + 1] = "跨门槛 " .. tostring(math.floor(p.x - (self.ox + TOWER_THRESHOLD_X) + 0.5)) -- 8186
+		elseif self.phase == "tower-desk" then -- 8186
+			parts[#parts + 1] = (("交物 " .. tostring(self.deskHold)) .. "/") .. tostring(TOWER_HANDOVER_TICKS) -- 8188
+		elseif self.phase == "tower-given" then -- 8188
+			parts[#parts + 1] = "递交 " .. tostring(self.phaseTick) -- 8190
+		else -- 8190
+			parts[#parts + 1] = "片尾" -- 8192
 		end -- 8192
 		if self.paused then -- 8192
 			parts[#parts + 1] = "已暂停" -- 8195
 		end -- 8195
 		return table.concat(parts, " · ") -- 8197
 	end -- 8197
-	local isChild = self.childMode -- 8200
-	if isChild then -- 8200
-		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8202
-		parts[#parts + 1] = "高 " .. tostring(math.floor(p.h + 0.5)) -- 8203
-		parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8204
-	else -- 8204
-		parts[#parts + 1] = p.covered and "贴掩体" or "无掩体" -- 8206
-		if p.rollT > 0 then -- 8206
-			parts[#parts + 1] = "翻滚中" -- 8208
-		end -- 8208
-		parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8210
-		parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8211
-		parts[#parts + 1] = self.gateOpen and "出口开" or "出口关" -- 8212
-		parts[#parts + 1] = (("恐惧 " .. tostring(self.escort.fear)) .. "/") .. tostring(FEAR_MAX) -- 8213
-	end -- 8213
-	if self.checkpoint >= 0 then -- 8213
-		parts[#parts + 1] = "检查点 " .. tostring(math.floor(self.checkpoint + 0.5)) -- 8216
-	end -- 8216
-	if self.paused then -- 8216
-		parts[#parts + 1] = "已暂停" -- 8219
-	end -- 8219
-	return table.concat(parts, " · ") -- 8221
-end -- 8059
-function Play.prototype.aliveEnemies(self) -- 8225
-	local n = 0 -- 8226
-	local i = 0 -- 8227
-	do -- 8227
-		i = 0 -- 8228
-		while i < #self.enemies do -- 8228
-			if self.enemies[i + 1].alive then -- 8228
-				n = n + 1 -- 8230
-			end -- 8230
-			i = i + 1 -- 8228
-		end -- 8228
-	end -- 8228
-	return n -- 8233
-end -- 8225
-function Play.prototype.threatened(self) -- 8238
-	do -- 8238
-		local i = 0 -- 8239
-		while i < #self.enemies do -- 8239
-			local e = self.enemies[i + 1] -- 8240
-			if e.alive and e.warnT > 0 then -- 8240
-				return true -- 8242
-			end -- 8242
-			i = i + 1 -- 8239
-		end -- 8239
-	end -- 8239
-	return false -- 8245
-end -- 8238
-function Play.prototype.gateSecondsLeft(self) -- 8248
-	local ____temp_210 -- 8249
-	if self.room.story == nil then -- 8249
-		____temp_210 = nil -- 8249
-	else -- 8249
-		____temp_210 = self.room.story.gate -- 8249
+	if self.room.key == "village" then -- 8197
+		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8200
+		if self.hasBottle then -- 8200
+			parts[#parts + 1] = "有瓶" -- 8202
+		elseif self.bottleFly ~= nil then -- 8202
+			parts[#parts + 1] = "瓶在飞" -- 8204
+		else -- 8204
+			parts[#parts + 1] = "空手" -- 8206
+		end -- 8206
+		parts[#parts + 1] = (("拾荒者 " .. self:scavLabel()) .. " @") .. tostring(math.floor(self.scavX + 0.5)) -- 8208
+		if self.scavChase then -- 8208
+			parts[#parts + 1] = "追 " .. tostring(self.scavSee) -- 8210
+		end -- 8210
+		if self.passed then -- 8210
+			parts[#parts + 1] = "已过通行线" -- 8213
+		end -- 8213
+		if self.paused then -- 8213
+			parts[#parts + 1] = "已暂停" -- 8216
+		end -- 8216
+		return table.concat(parts, " · ") -- 8218
+	end -- 8218
+	local isChild = self.childMode -- 8221
+	if isChild then -- 8221
+		parts[#parts + 1] = p.crouch and "蹲" or "站" -- 8223
+		parts[#parts + 1] = "高 " .. tostring(math.floor(p.h + 0.5)) -- 8224
+		parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8225
+	else -- 8225
+		parts[#parts + 1] = p.covered and "贴掩体" or "无掩体" -- 8227
+		if p.rollT > 0 then -- 8227
+			parts[#parts + 1] = "翻滚中" -- 8229
+		end -- 8229
+		parts[#parts + 1] = (("敌 " .. tostring(self:aliveEnemies())) .. "/") .. tostring(#self.enemies) -- 8231
+		parts[#parts + 1] = "车轴 " .. tostring(math.floor(self.cartAxle + 0.5)) -- 8232
+		parts[#parts + 1] = self.gateOpen and "出口开" or "出口关" -- 8233
+		parts[#parts + 1] = (("恐惧 " .. tostring(self.escort.fear)) .. "/") .. tostring(FEAR_MAX) -- 8234
+	end -- 8234
+	if self.checkpoint >= 0 then -- 8234
+		parts[#parts + 1] = "检查点 " .. tostring(math.floor(self.checkpoint + 0.5)) -- 8237
+	end -- 8237
+	if self.paused then -- 8237
+		parts[#parts + 1] = "已暂停" -- 8240
+	end -- 8240
+	return table.concat(parts, " · ") -- 8242
+end -- 8080
+function Play.prototype.aliveEnemies(self) -- 8246
+	local n = 0 -- 8247
+	local i = 0 -- 8248
+	do -- 8248
+		i = 0 -- 8249
+		while i < #self.enemies do -- 8249
+			if self.enemies[i + 1].alive then -- 8249
+				n = n + 1 -- 8251
+			end -- 8251
+			i = i + 1 -- 8249
+		end -- 8249
 	end -- 8249
-	local g = ____temp_210 -- 8249
-	if g == nil then -- 8249
-		return 0 -- 8251
-	end -- 8251
-	return math.max( -- 8253
-		0, -- 8253
-		math.ceil((g.holdTicks - self.gateTick) / 60) -- 8253
-	) -- 8253
-end -- 8248
-function Play.prototype.gateLabel(self) -- 8256
-	if self.phase == "gate-idle" then -- 8256
-		return "待就位" -- 8258
-	end -- 8258
-	if self.phase == "gate-hold" then -- 8258
-		return "守点中" -- 8261
-	end -- 8261
-	if self.phase == "gate-send" then -- 8261
-		return "送别" -- 8264
-	end -- 8264
-	if self.phase == "gate-farewell" then -- 8264
-		return "嘱咐 " .. tostring(self.phaseTick) -- 8267
-	end -- 8267
-	if self.phase == "gate-count" then -- 8267
-		return "数数 " .. tostring(self.countTick) -- 8270
+	return n -- 8254
+end -- 8246
+function Play.prototype.threatened(self) -- 8259
+	do -- 8259
+		local i = 0 -- 8260
+		while i < #self.enemies do -- 8260
+			local e = self.enemies[i + 1] -- 8261
+			if e.alive and e.warnT > 0 then -- 8261
+				return true -- 8263
+			end -- 8263
+			i = i + 1 -- 8260
+		end -- 8260
+	end -- 8260
+	return false -- 8266
+end -- 8259
+function Play.prototype.gateSecondsLeft(self) -- 8269
+	local ____temp_210 -- 8270
+	if self.room.story == nil then -- 8270
+		____temp_210 = nil -- 8270
+	else -- 8270
+		____temp_210 = self.room.story.gate -- 8270
 	end -- 8270
-	return "她走" -- 8272
-end -- 8256
-function Play.prototype.dogLabel(self) -- 8276
-	if self.dogState == "ear" then -- 8276
-		return "转耳" -- 8278
-	end -- 8278
-	if self.dogState == "chase" then -- 8278
-		return "追" -- 8281
-	end -- 8281
-	if self.dogState == "sniff" then -- 8281
-		return "停" -- 8284
-	end -- 8284
-	if self.dogState == "back" then -- 8284
-		return "回线" -- 8287
-	end -- 8287
-	return "巡逻" -- 8289
-end -- 8276
-function Play.prototype.doorXOf(self) -- 8292
-	local ____temp_211 -- 8293
-	if self.room.story == nil then -- 8293
-		____temp_211 = nil -- 8293
-	else -- 8293
-		____temp_211 = self.room.story.tower -- 8293
-	end -- 8293
-	local t = ____temp_211 -- 8293
-	return t == nil and 0 or t.doorX -- 8294
-end -- 8292
-function Play.prototype.scavLabel(self) -- 8298
-	if self.scavState == "chase" then -- 8298
-		return "追" -- 8300
-	end -- 8300
-	if self.scavState == "disengage" then -- 8300
-		return "张望" -- 8303
-	end -- 8303
-	if self.scavState == "turn" then -- 8303
-		return "转头" -- 8306
-	end -- 8306
-	if self.scavState == "walk" then -- 8306
-		return "赶来" -- 8309
-	end -- 8309
-	if self.scavState == "stall" then -- 8309
-		return "停住" -- 8312
-	end -- 8312
-	if self.scavState == "back" then -- 8312
-		return "回位" -- 8315
-	end -- 8315
-	return "巡逻" -- 8317
-end -- 8298
-function Play.prototype.hintText(self) -- 8321
-	if self.paused then -- 8321
-		return "Esc 继续 · R 重置" -- 8323
-	end -- 8323
-	if self.room.key == "gate" and self.phase == "gate-hold" and not self.paused then -- 8323
-		if self:threatened() then -- 8323
-			return "敌兵举枪（红线）· 贴住街垒 520 按 Shift，或 F 打掉他" -- 8329
-		end -- 8329
-		if self.coverHug then -- 8329
-			return ("掩体中 · F 射击 · 守点剩 " .. tostring(self:gateSecondsLeft())) .. " 秒" -- 8332
-		end -- 8332
-		if self.coverNear then -- 8332
-			return "贴住了，按住 Shift 才挡枪 · F 射击" -- 8335
-		end -- 8335
-		return "到街垒左侧 505 贴住（空地挡不住）· F 射击 · 守满 45 秒" -- 8337
-	end -- 8337
-	if self.flash ~= "" then -- 8337
-		return self.flash -- 8340
-	end -- 8340
-	if self.room.key == "prologue" then -- 8340
-		if self.phase == "prologue-wake" then -- 8340
-			return "父亲在门外唤 · 小满睁眼" -- 8344
-		end -- 8344
-		if self.phase == "prologue-shadow" then -- 8344
-			return "墙上两道人影 · 碗滚到脚边" -- 8347
-		end -- 8347
-		if self.phase == "prologue-escape" then -- 8347
-			return ("按 ↑ 贴里道、再按 D 跑向倒柜 · 剩 " .. __TS__NumberToFixed(self.escapeRemaining, 1)) .. " 秒" -- 8350
+	local g = ____temp_210 -- 8270
+	if g == nil then -- 8270
+		return 0 -- 8272
+	end -- 8272
+	return math.max( -- 8274
+		0, -- 8274
+		math.ceil((g.holdTicks - self.gateTick) / 60) -- 8274
+	) -- 8274
+end -- 8269
+function Play.prototype.gateLabel(self) -- 8277
+	if self.phase == "gate-idle" then -- 8277
+		return "待就位" -- 8279
+	end -- 8279
+	if self.phase == "gate-hold" then -- 8279
+		return "守点中" -- 8282
+	end -- 8282
+	if self.phase == "gate-send" then -- 8282
+		return "送别" -- 8285
+	end -- 8285
+	if self.phase == "gate-farewell" then -- 8285
+		return "嘱咐 " .. tostring(self.phaseTick) -- 8288
+	end -- 8288
+	if self.phase == "gate-count" then -- 8288
+		return "数数 " .. tostring(self.countTick) -- 8291
+	end -- 8291
+	return "她走" -- 8293
+end -- 8277
+function Play.prototype.dogLabel(self) -- 8297
+	if self.dogState == "ear" then -- 8297
+		return "转耳" -- 8299
+	end -- 8299
+	if self.dogState == "chase" then -- 8299
+		return "追" -- 8302
+	end -- 8302
+	if self.dogState == "sniff" then -- 8302
+		return "停" -- 8305
+	end -- 8305
+	if self.dogState == "back" then -- 8305
+		return "回线" -- 8308
+	end -- 8308
+	return "巡逻" -- 8310
+end -- 8297
+function Play.prototype.doorXOf(self) -- 8313
+	local ____temp_211 -- 8314
+	if self.room.story == nil then -- 8314
+		____temp_211 = nil -- 8314
+	else -- 8314
+		____temp_211 = self.room.story.tower -- 8314
+	end -- 8314
+	local t = ____temp_211 -- 8314
+	return t == nil and 0 or t.doorX -- 8315
+end -- 8313
+function Play.prototype.scavLabel(self) -- 8319
+	if self.scavState == "chase" then -- 8319
+		return "追" -- 8321
+	end -- 8321
+	if self.scavState == "disengage" then -- 8321
+		return "张望" -- 8324
+	end -- 8324
+	if self.scavState == "turn" then -- 8324
+		return "转头" -- 8327
+	end -- 8327
+	if self.scavState == "walk" then -- 8327
+		return "赶来" -- 8330
+	end -- 8330
+	if self.scavState == "stall" then -- 8330
+		return "停住" -- 8333
+	end -- 8333
+	if self.scavState == "back" then -- 8333
+		return "回位" -- 8336
+	end -- 8336
+	return "巡逻" -- 8338
+end -- 8319
+function Play.prototype.hintText(self) -- 8342
+	if self.paused then -- 8342
+		return "Esc 继续 · R 重置" -- 8344
+	end -- 8344
+	if self.room.key == "gate" and self.phase == "gate-hold" and not self.paused then -- 8344
+		if self:threatened() then -- 8344
+			return "敌兵举枪（红线）· 贴住街垒 520 按 Shift，或 F 打掉他" -- 8350
 		end -- 8350
-		if self.phase == "prologue-hide" then -- 8350
-			return "柜门合上 · 屏住呼吸" -- 8353
+		if self.coverHug then -- 8350
+			return ("掩体中 · F 射击 · 守点剩 " .. tostring(self:gateSecondsLeft())) .. " 秒" -- 8353
 		end -- 8353
-		if self.phase == "prologue-wait" then -- 8353
-			local near = math.abs(self.player.x - self.partner.x) <= 46 -- 8356
-			return near and "点 E 递出红布袋与铜腰牌 · 纸条折在里头" or "走到倒柜后的小满身边（x≈214）再点 E" -- 8357
-		end -- 8357
-		if self.phase == "prologue-give" then -- 8357
-			return ((("递物 " .. tostring(self.phaseTick)) .. " / ") .. tostring(____exports.PROLOGUE_GIVE_TICKS)) .. " 拍 · 站着别动" -- 8360
-		end -- 8360
-		return "她跟着你了 · 两人一起走到门口 680" -- 8362
-	end -- 8362
-	if self.room.key == "street" then -- 8362
-		if self:aliveEnemies() > 0 then -- 8362
-			return "左键点射清街心敌兵 · A / D 走，空格贴柜台翻上去" -- 8366
-		end -- 8366
-		return "清完了 · 两人一起走到右边检查站入口 900" -- 8368
-	end -- 8368
-	if self.room.key == "gate" then -- 8368
-		local ____temp_212 -- 8371
-		if self.room.story == nil then -- 8371
-			____temp_212 = nil -- 8371
-		else -- 8371
-			____temp_212 = self.room.story.gate -- 8371
+		if self.coverNear then -- 8353
+			return "贴住了，按住 Shift 才挡枪 · F 射击" -- 8356
+		end -- 8356
+		return "到街垒左侧 505 贴住（空地挡不住）· F 射击 · 守满 45 秒" -- 8358
+	end -- 8358
+	if self.flash ~= "" then -- 8358
+		return self.flash -- 8361
+	end -- 8361
+	if self.room.key == "prologue" then -- 8361
+		if self.phase == "prologue-wake" then -- 8361
+			return "父亲在门外唤 · 小满睁眼" -- 8365
+		end -- 8365
+		if self.phase == "prologue-shadow" then -- 8365
+			return "墙上两道人影 · 碗滚到脚边" -- 8368
+		end -- 8368
+		if self.phase == "prologue-escape" then -- 8368
+			return ("按 ↑ 贴里道、再按 D 跑向倒柜 · 剩 " .. __TS__NumberToFixed(self.escapeRemaining, 1)) .. " 秒" -- 8371
 		end -- 8371
-		local g = ____temp_212 -- 8371
-		if g ~= nil then -- 8371
-			if self.phase == "gate-idle" then -- 8371
-				if self.gateNeedConfirm then -- 8371
-					return self:isNearGateWinchZone() and "按 E 重新就位 · 这一轮从 0 秒重算" or "回到左侧绞盘按 E 重新就位 · 这一轮从 0 秒重算" -- 8375
-				end -- 8375
-				if self:isGatePartnerReady() then -- 8375
-					return self:isNearGateWinchZone() and "小满已就位 · 走入绞盘中道或按 E 开启守点" or "小满已到门洞 · 回左侧绞盘开启守点" -- 8380
-				end -- 8380
-				return "小满正在去门洞 · 守在左侧绞盘，两人就位即开始守点" -- 8384
-			end -- 8384
-			if self.phase == "gate-hold" then -- 8384
-				if self.coveredFlash > 0 then -- 8384
-					return "掩体挡下了这一枪 · 别露头" -- 8388
-				end -- 8388
-				return "红灯是预警 · 贴住街垒/柜台再按 Shift 才挡枪 · F 射击 · 守满去门边 860 按 E" -- 8390
-			end -- 8390
-			if self.phase == "gate-send" then -- 8390
-				return "去门边 860 按 E 送别 · 她已经站在门口" -- 8393
-			end -- 8393
-			if self.phase == "gate-farewell" then -- 8393
-				return "城门送别 · 嘱咐她慢慢数到二十" -- 8396
-			end -- 8396
-			if self.phase == "gate-count" then -- 8396
-				if self.countTick >= ____exports.GATE_COUNT_END then -- 8396
-					return self.countPrevMove > 0 and "先松开方向键，再按 D" or "按 D · 让她迈出第一步" -- 8400
-				end -- 8400
-				return ("数到二十 " .. tostring(self.countTick)) .. " / 1440 拍 · 门正在关" -- 8402
-			end -- 8402
-			return "她自己走 · 向右走出城门" -- 8404
-		end -- 8404
-	end -- 8404
-	if self.room.key == "xiaoman_journey" then -- 8404
-		local px = self.player.x -- 8408
-		if px >= XIAOMAN_WORLD.towerApproachX or (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 8408
-			if self.phase == "tower-wait" then -- 8408
-				return "走到北塔门前点一次 E 敲两下" -- 8410
-			end -- 8410
-			if self.phase == "tower-knock" then -- 8410
-				return "敲两下 · 等守卒开门" -- 8411
+		if self.phase == "prologue-hide" then -- 8371
+			return "柜门合上 · 屏住呼吸" -- 8374
+		end -- 8374
+		if self.phase == "prologue-wait" then -- 8374
+			local near = math.abs(self.player.x - self.partner.x) <= 46 -- 8377
+			return near and "点 E 递出红布袋与铜腰牌 · 纸条折在里头" or "走到倒柜后的小满身边（x≈214）再点 E" -- 8378
+		end -- 8378
+		if self.phase == "prologue-give" then -- 8378
+			return ((("递物 " .. tostring(self.phaseTick)) .. " / ") .. tostring(____exports.PROLOGUE_GIVE_TICKS)) .. " 拍 · 站着别动" -- 8381
+		end -- 8381
+		return "她跟着你了 · 两人一起走到门口 680" -- 8383
+	end -- 8383
+	if self.room.key == "street" then -- 8383
+		if self:aliveEnemies() > 0 then -- 8383
+			return "左键点射清街心敌兵 · A / D 走，空格贴柜台翻上去" -- 8387
+		end -- 8387
+		return "清完了 · 两人一起走到右边检查站入口 900" -- 8389
+	end -- 8389
+	if self.room.key == "gate" then -- 8389
+		local ____temp_212 -- 8392
+		if self.room.story == nil then -- 8392
+			____temp_212 = nil -- 8392
+		else -- 8392
+			____temp_212 = self.room.story.gate -- 8392
+		end -- 8392
+		local g = ____temp_212 -- 8392
+		if g ~= nil then -- 8392
+			if self.phase == "gate-idle" then -- 8392
+				if self.gateNeedConfirm then -- 8392
+					return self:isNearGateWinchZone() and "按 E 重新就位 · 这一轮从 0 秒重算" or "回到左侧绞盘按 E 重新就位 · 这一轮从 0 秒重算" -- 8396
+				end -- 8396
+				if self:isGatePartnerReady() then -- 8396
+					return self:isNearGateWinchZone() and "小满已就位 · 走入绞盘中道或按 E 开启守点" or "小满已到门洞 · 回左侧绞盘开启守点" -- 8401
+				end -- 8401
+				return "小满正在去门洞 · 守在左侧绞盘，两人就位即开始守点" -- 8405
+			end -- 8405
+			if self.phase == "gate-hold" then -- 8405
+				if self.coveredFlash > 0 then -- 8405
+					return "掩体挡下了这一枪 · 别露头" -- 8409
+				end -- 8409
+				return "红灯是预警 · 贴住街垒/柜台再按 Shift 才挡枪 · F 射击 · 守满去门边 860 按 E" -- 8411
 			end -- 8411
-			if self.phase == "tower-enter" then -- 8411
-				return "跨过门槛走进值夜室" -- 8412
-			end -- 8412
-			if self.phase == "tower-desk" then -- 8412
-				return "走到值夜桌前长按 E 交出红布袋、铜腰牌与纸条" -- 8413
-			end -- 8413
-			if self.phase == "tower-given" then -- 8413
-				return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行" -- 8414
+			if self.phase == "gate-send" then -- 8411
+				return "去门边 860 按 E 送别 · 她已经站在门口" -- 8414
 			end -- 8414
-			return "片尾 · 点 E 再玩一次，回到序章" -- 8415
-		end -- 8415
-		if px >= XIAOMAN_WORLD.culvertX1 then -- 8415
-			if self.dogState == "chase" then -- 8415
-				return "狗在追 · 蹲进树根窄洞或高草丛，或过溪上山道甩开" -- 8418
-			end -- 8418
-			if self.dogState == "ear" then -- 8418
-				return "狗转耳朵了 · 停下或蹲下别出声" -- 8419
-			end -- 8419
-			if px >= XIAOMAN_WORLD.forestCreekX0 then -- 8419
-				return "沿青石山道一直往右走，北塔亮着暖灯" -- 8420
-			end -- 8420
-			return "草后等、Shift 慢走、Ctrl 蹲 · 穿过夜林到溪湾" -- 8421
-		end -- 8421
-		if px >= XIAOMAN_WORLD.outsideEndX then -- 8421
-			if self.bottleFly ~= nil then -- 8421
-				return "等瓶子落地 · 触地才发声" -- 8424
-			end -- 8424
-			if self.hasBottle then -- 8424
-				return "按住 F 瞄，准星圈就是落点，松手投往右侧铁盆或砖地" -- 8425
-			end -- 8425
-			if self.passed then -- 8425
-				return "右院墙底砖拱暗渠 · 蹲下贴右钻进北塔密林" -- 8426
-			end -- 8426
-			return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过木桌" -- 8427
-		end -- 8427
-		if self.focusCart then -- 8427
-			return "按住 E 抓住车把 · A / D 推拉 · 松手就停" -- 8429
-		end -- 8429
-		if not self.cartDocked then -- 8429
-			return "上石阶拉动红布车入窝，再下阶蹲过低拱" -- 8430
-		end -- 8430
-		return "车已入窝 · 蹲过低拱，翻过墙根双阶进荒村" -- 8431
-	end -- 8431
-	if self.room.key == "forest" then -- 8431
-		if self.dogState == "chase" then -- 8431
-			return "狗在追 · 蹲下或拉开距离，等它停下" -- 8435
-		end -- 8435
-		if self.dogState == "ear" then -- 8435
-			return "狗转耳朵了 · 停下或蹲下别出声" -- 8438
-		end -- 8438
-		return "草后等、Shift 慢走、Ctrl 蹲 · 林缘 1450 走到灯下" -- 8440
-	end -- 8440
-	if self.room.key == "tower" then -- 8440
-		if self.phase == "tower-wait" then -- 8440
-			return "走到门前 445 点一次 E 敲两下" -- 8444
-		end -- 8444
-		if self.phase == "tower-knock" then -- 8444
-			return "敲两下 · 等门开" -- 8447
-		end -- 8447
-		if self.phase == "tower-given" then -- 8447
-			return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行" -- 8450
+			if self.phase == "gate-farewell" then -- 8414
+				return "城门送别 · 嘱咐她慢慢数到二十" -- 8417
+			end -- 8417
+			if self.phase == "gate-count" then -- 8417
+				if self.countTick >= ____exports.GATE_COUNT_END then -- 8417
+					return self.countPrevMove > 0 and "先松开方向键，再按 D" or "按 D · 让她迈出第一步" -- 8421
+				end -- 8421
+				return ("数到二十 " .. tostring(self.countTick)) .. " / 1440 拍 · 门正在关" -- 8423
+			end -- 8423
+			return "她自己走 · 向右走出城门" -- 8425
+		end -- 8425
+	end -- 8425
+	if self.room.key == "xiaoman_journey" then -- 8425
+		local px = self.player.x -- 8429
+		if px >= XIAOMAN_WORLD.towerApproachX or (string.find(self.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 8429
+			if self.phase == "tower-wait" then -- 8429
+				return "走到北塔门前点一次 E 敲两下" -- 8431
+			end -- 8431
+			if self.phase == "tower-knock" then -- 8431
+				return "敲两下 · 等守卒开门" -- 8432
+			end -- 8432
+			if self.phase == "tower-enter" then -- 8432
+				return "跨过门槛走进值夜室" -- 8433
+			end -- 8433
+			if self.phase == "tower-desk" then -- 8433
+				return "走到值夜桌前长按 E 交出红布袋、铜腰牌与纸条" -- 8434
+			end -- 8434
+			if self.phase == "tower-given" then -- 8434
+				return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行" -- 8435
+			end -- 8435
+			return "片尾 · 点 E 再玩一次，回到序章" -- 8436
+		end -- 8436
+		if px >= XIAOMAN_WORLD.culvertX1 then -- 8436
+			if self.dogState == "chase" then -- 8436
+				return "狗在追 · 蹲进树根窄洞或高草丛，或过溪上山道甩开" -- 8439
+			end -- 8439
+			if self.dogState == "ear" then -- 8439
+				return "狗转耳朵了 · 停下或蹲下别出声" -- 8440
+			end -- 8440
+			if px >= XIAOMAN_WORLD.forestCreekX0 then -- 8440
+				return "沿青石山道一直往右走，北塔亮着暖灯" -- 8441
+			end -- 8441
+			return "草后等、Shift 慢走、Ctrl 蹲 · 穿过夜林到溪湾" -- 8442
+		end -- 8442
+		if px >= XIAOMAN_WORLD.outsideEndX then -- 8442
+			if self.bottleFly ~= nil then -- 8442
+				return "等瓶子落地 · 触地才发声" -- 8445
+			end -- 8445
+			if self.hasBottle then -- 8445
+				return "按住 F 瞄，准星圈就是落点，松手投往右侧铁盆或砖地" -- 8446
+			end -- 8446
+			if self.passed then -- 8446
+				return "右院墙底砖拱暗渠 · 蹲下贴右钻进北塔密林" -- 8447
+			end -- 8447
+			return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过木桌" -- 8448
+		end -- 8448
+		if self.focusCart then -- 8448
+			return "按住 E 抓住车把 · A / D 推拉 · 松手就停" -- 8450
 		end -- 8450
-		return "片尾 · 点 E 再玩一次，回到序章" -- 8452
+		if not self.cartDocked then -- 8450
+			return "上石阶拉动红布车入窝，再下阶蹲过低拱" -- 8451
+		end -- 8451
+		return "车已入窝 · 蹲过低拱，翻过墙根双阶进荒村" -- 8452
 	end -- 8452
-	if self.room.key == "village" then -- 8452
-		if self.bottleFly ~= nil then -- 8452
-			return "等瓶子落地 · 触地才发声" -- 8456
+	if self.room.key == "forest" then -- 8452
+		if self.dogState == "chase" then -- 8452
+			return "狗在追 · 蹲下或拉开距离，等它停下" -- 8456
 		end -- 8456
-		if self.hasBottle then -- 8456
-			return "按住 F 瞄，准星圈就是落点，松手投 · 往右投到砖地 608" -- 8459
+		if self.dogState == "ear" then -- 8456
+			return "狗转耳朵了 · 停下或蹲下别出声" -- 8459
 		end -- 8459
-		if self.passed then -- 8459
-			return "右侧暗渠口 · 蹲下向后墙走" -- 8462
-		end -- 8462
-		return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过桌下 44" -- 8464
-	end -- 8464
-	if self.room.key == "outside" then -- 8464
-		if self.focusCart then -- 8464
-			return "按住 E 抓住车把 · A / D 推拉 · 松手就停" -- 8468
+		return "草后等、Shift 慢走、Ctrl 蹲 · 林缘 1450 走到灯下" -- 8461
+	end -- 8461
+	if self.room.key == "tower" then -- 8461
+		if self.phase == "tower-wait" then -- 8461
+			return "走到门前 445 点一次 E 敲两下" -- 8465
+		end -- 8465
+		if self.phase == "tower-knock" then -- 8465
+			return "敲两下 · 等门开" -- 8468
 		end -- 8468
-		return "A / D 走 · Ctrl 蹲 · 空格跳 · 车要拉到 432 才让开拱洞" -- 8470
-	end -- 8470
-	if self.escort.state == "frozen" then -- 8470
-		if math.abs(self.player.x - self.partner.x) <= CALM_REACH then -- 8470
-			return "点 E 蹲下安抚 · 第 12 / 36 拍各敲一次，60 拍后她起身" -- 8474
-		end -- 8474
-		return "小满吓住了 · 走过去，靠近再点 E" -- 8476
-	end -- 8476
-	if self.escort.state == "calming" then -- 8476
-		return ("安抚中 " .. tostring(self.escort.calmTick)) .. " / 60 拍 · 别动" -- 8479
-	end -- 8479
-	return "A / D 移动 · 左键点射 · Shift 贴掩体 · 空格翻滚 · E 敲两下 · 两人到出口才开门" -- 8481
-end -- 8321
-__TS__SetDescriptor( -- 8321
-	Play.prototype, -- 8321
-	"paused", -- 8321
-	{ -- 8321
-		get = function(self) -- 8321
+		if self.phase == "tower-given" then -- 8468
+			return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行" -- 8471
+		end -- 8471
+		return "片尾 · 点 E 再玩一次，回到序章" -- 8473
+	end -- 8473
+	if self.room.key == "village" then -- 8473
+		if self.bottleFly ~= nil then -- 8473
+			return "等瓶子落地 · 触地才发声" -- 8477
+		end -- 8477
+		if self.hasBottle then -- 8477
+			return "按住 F 瞄，准星圈就是落点，松手投 · 往右投到砖地 608" -- 8480
+		end -- 8480
+		if self.passed then -- 8480
+			return "右侧暗渠口 · 蹲下向后墙走" -- 8483
+		end -- 8483
+		return "走到瓶架旁点 E 拾瓶 · Ctrl 蹲下钻过桌下 44" -- 8485
+	end -- 8485
+	if self.room.key == "outside" then -- 8485
+		if self.focusCart then -- 8485
+			return "按住 E 抓住车把 · A / D 推拉 · 松手就停" -- 8489
+		end -- 8489
+		return "A / D 走 · Ctrl 蹲 · 空格跳 · 车要拉到 432 才让开拱洞" -- 8491
+	end -- 8491
+	if self.escort.state == "frozen" then -- 8491
+		if math.abs(self.player.x - self.partner.x) <= CALM_REACH then -- 8491
+			return "点 E 蹲下安抚 · 第 12 / 36 拍各敲一次，60 拍后她起身" -- 8495
+		end -- 8495
+		return "小满吓住了 · 走过去，靠近再点 E" -- 8497
+	end -- 8497
+	if self.escort.state == "calming" then -- 8497
+		return ("安抚中 " .. tostring(self.escort.calmTick)) .. " / 60 拍 · 别动" -- 8500
+	end -- 8500
+	return "A / D 移动 · 左键点射 · Shift 贴掩体 · 空格翻滚 · E 敲两下 · 两人到出口才开门" -- 8502
+end -- 8342
+__TS__SetDescriptor( -- 8342
+	Play.prototype, -- 8342
+	"paused", -- 8342
+	{ -- 8342
+		get = function(self) -- 8342
 			return self.isPaused -- 824
 		end, -- 824
 		set = function(self, value) -- 824

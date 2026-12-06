@@ -758,10 +758,21 @@ export class WatchFrontend {
         return this.hud.getChapterPauseRect(w / uiScale, h / uiScale, this.stageVp.safeUi, touchOverlayVisible);
     }
 
+    isMuseumExhibitOpen(): boolean {
+        const pl = this.getPlugin("fe-06-well-museum") as { isExhibitOpen?: () => boolean } | undefined;
+        return pl !== undefined && pl.isExhibitOpen !== undefined && pl.isExhibitOpen();
+    }
+
+    closeMuseumExhibit(): void {
+        const pl = this.getPlugin("fe-06-well-museum") as { closeExhibit?: () => void } | undefined;
+        pl?.closeExhibit?.();
+    }
+
     /** 局内键鼠模式：检测左键点击是否命中右上角「Esc 暂歇」章节徽章。 */
     tryClickHudPause(p: Play, input: Input, w: number, h: number): boolean {
         if (!input.isKbmMode() || p.paused || p.escortFailed || p.craftBench.active || p.reloadOpen
-            || p.talentModalActive || this.roguelikeUi.isLedgerOpen() || this.narrative.letterbox >= 0.5) {
+            || p.talentModalActive || this.roguelikeUi.isLedgerOpen() || this.isMuseumExhibitOpen()
+            || this.narrative.letterbox >= 0.5) {
             return false;
         }
         const useUiPtr = input.uiInside || input.uiPressed;

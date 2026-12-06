@@ -1382,7 +1382,7 @@ function NarrativeRenderer.prototype.update(self, dt, p, events, interactPressed
 			) -- 1169
 		end -- 1169
 	end -- 1169
-	local wantCinema = (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" or (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or p.reloadOpen or (p.room.key == "tower" or p.room.key == "xiaoman_journey") and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") or p.room.key == "museum" -- 1175
+	local wantCinema = (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" or (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-farewell" or p.phase == "gate-count" or p.phase == "gate-wait" or p.phase == "gate-hand") or p.reloadOpen or (p.room.key == "tower" or p.room.key == "xiaoman_journey") and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") or p.room.key == "museum" and (p.phase == "museum-return" or p.phase == "museum-knock" or p.phase == "museum-done") -- 1175
 	local target = wantCinema and 1 or 0 -- 1181
 	self.letterbox = self.letterbox + (target - self.letterbox) * math.min(1, dt * 4.5) -- 1182
 	if (p.room.key == "tower" or p.room.key == "xiaoman_journey") and (string.find(p.phase, "tower-", nil, true) or 0) - 1 == 0 and p.phase ~= "tower-wait" then -- 1182

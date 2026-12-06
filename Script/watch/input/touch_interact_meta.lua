@@ -63,149 +63,179 @@ function ____exports.deriveInteractActionMeta(p, prompt, cartNearby, cartLatched
 			available = true -- 44
 		} -- 44
 	end -- 44
-	if p.room.key == "museum" and (p.phase == "museum-hall" or p.phase == "museum-lamp") then -- 44
-		local lampX = p.ox + 1250 -- 49
-		if math.abs(p.player.x - lampX) <= 76 then -- 49
-			return { -- 51
-				label = "转灯", -- 51
-				subLabel = "西窗", -- 51
-				urgent = true, -- 51
-				progress = 0, -- 51
-				available = true -- 51
-			} -- 51
-		end -- 51
-	end -- 51
-	if prompt ~= nil then -- 51
-		local kt = prompt.keyTag -- 56
-		if (string.find(kt, "E", nil, true) or 0) - 1 >= 0 then -- 56
-			local short = "交互" -- 58
-			if (string.find(prompt.label, "指南针", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "针套", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "腰牌", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "布袋", nil, true) or 0) - 1 >= 0 then -- 58
-				short = "递物" -- 59
-			elseif (string.find(prompt.label, "安抚", nil, true) or 0) - 1 >= 0 then -- 59
-				short = "安抚" -- 60
-			elseif (string.find(prompt.label, "守门", nil, true) or 0) - 1 >= 0 then -- 60
-				short = "守门" -- 61
-			elseif (string.find(prompt.label, "送小满", nil, true) or 0) - 1 >= 0 then -- 61
-				short = "送别" -- 62
-			elseif (string.find(prompt.label, "工台", nil, true) or 0) - 1 >= 0 then -- 62
-				short = "工台" -- 63
-			elseif (string.find(prompt.label, "窗板", nil, true) or 0) - 1 >= 0 then -- 63
-				short = "窗板" -- 64
-			elseif (string.find(prompt.label, "木帘", nil, true) or 0) - 1 >= 0 then -- 64
-				short = "木帘" -- 65
-			elseif (string.find(prompt.label, "门锁", nil, true) or 0) - 1 >= 0 then -- 65
-				short = "抬锁" -- 66
-			elseif (string.find(prompt.label, "瓶", nil, true) or 0) - 1 >= 0 then -- 66
-				short = "拾瓶" -- 67
-			elseif (string.find(prompt.label, "收枪", nil, true) or 0) - 1 >= 0 then -- 67
-				short = "收枪" -- 68
-			elseif (string.find(prompt.label, "灯", nil, true) or 0) - 1 >= 0 then -- 68
-				short = "转灯" -- 69
-			elseif (string.find(prompt.label, "敲", nil, true) or 0) - 1 >= 0 then -- 69
-				short = "轻敲" -- 70
-			end -- 70
-			return { -- 71
-				label = short, -- 72
-				subLabel = (string.find(kt, "按住", nil, true) or 0) - 1 >= 0 and "长按" or nil, -- 73
-				urgent = prompt.urgent, -- 74
-				progress = prompt.progress or 0, -- 75
-				available = true -- 76
-			} -- 76
-		end -- 76
-	end -- 76
-	local nearWell = math.abs(p.player.x - (p.ox + p.wellX)) <= 44 and p.player.y < 20 and inReachDepth(p.player.depth, 0) -- 81
-	if p.room.key == "prologue" and p.phase == "prologue-wait" and nearWell and (p.wellOpen or p.archive.artifactOwned and not p.archive.museumSeen) then -- 81
-		return {label = p.wellOpen and "取器" or "入馆", urgent = true, progress = 0, available = true} -- 85
-	end -- 85
-	local px = p.player.x -- 94
-	local ox = p.ox -- 95
-	if p.room.key == "prologue" and p.phase == "prologue-follow" and px <= ox + 175 and math.abs(p.player.y) < 20 then -- 95
-		return { -- 97
-			label = "查看", -- 97
-			subLabel = "风车", -- 97
-			urgent = false, -- 97
-			progress = 0, -- 97
-			available = true -- 97
-		} -- 97
+	if p.room.key == "museum" and (p.phase == "museum-cabinet" or p.phase == "museum-hall" or p.phase == "museum-lamp") then -- 44
+		local localX = p.player.x - p.ox -- 50
+		if localX >= 1058 and localX <= 1340 then -- 50
+			return { -- 52
+				label = "转灯", -- 52
+				subLabel = "西窗", -- 52
+				urgent = true, -- 52
+				progress = 0, -- 52
+				available = true -- 52
+			} -- 52
+		end -- 52
+		local museumSpots = { -- 54
+			{x = 113, reach = 74, sub = "舆图"}, -- 55
+			{x = 283, reach = 74, sub = "器物"}, -- 56
+			{x = 456, reach = 74, sub = "筑城"}, -- 57
+			{x = 638, reach = 78, sub = "腰牌"}, -- 58
+			{x = 810, reach = 78, sub = "北塔"} -- 59
+		} -- 59
+		local bestSub = "" -- 61
+		local bestDist = 9999 -- 62
+		do -- 62
+			local si = 0 -- 63
+			while si < #museumSpots do -- 63
+				local sp = museumSpots[si + 1] -- 64
+				local d = math.abs(localX - sp.x) -- 65
+				if d <= sp.reach and d < bestDist then -- 65
+					bestDist = d -- 67
+					bestSub = sp.sub -- 68
+				end -- 68
+				si = si + 1 -- 63
+			end -- 63
+		end -- 63
+		if bestSub ~= "" then -- 63
+			return { -- 72
+				label = "观展", -- 72
+				subLabel = bestSub, -- 72
+				urgent = false, -- 72
+				progress = 0, -- 72
+				available = true -- 72
+			} -- 72
+		end -- 72
+	end -- 72
+	if prompt ~= nil then -- 72
+		local kt = prompt.keyTag -- 77
+		if (string.find(kt, "E", nil, true) or 0) - 1 >= 0 then -- 77
+			local short = "交互" -- 79
+			if (string.find(prompt.label, "指南针", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "针套", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "腰牌", nil, true) or 0) - 1 >= 0 or (string.find(prompt.label, "布袋", nil, true) or 0) - 1 >= 0 then -- 79
+				short = "递物" -- 80
+			elseif (string.find(prompt.label, "安抚", nil, true) or 0) - 1 >= 0 then -- 80
+				short = "安抚" -- 81
+			elseif (string.find(prompt.label, "守门", nil, true) or 0) - 1 >= 0 then -- 81
+				short = "守门" -- 82
+			elseif (string.find(prompt.label, "送小满", nil, true) or 0) - 1 >= 0 then -- 82
+				short = "送别" -- 83
+			elseif (string.find(prompt.label, "工台", nil, true) or 0) - 1 >= 0 then -- 83
+				short = "工台" -- 84
+			elseif (string.find(prompt.label, "窗板", nil, true) or 0) - 1 >= 0 then -- 84
+				short = "窗板" -- 85
+			elseif (string.find(prompt.label, "木帘", nil, true) or 0) - 1 >= 0 then -- 85
+				short = "木帘" -- 86
+			elseif (string.find(prompt.label, "门锁", nil, true) or 0) - 1 >= 0 then -- 86
+				short = "抬锁" -- 87
+			elseif (string.find(prompt.label, "瓶", nil, true) or 0) - 1 >= 0 then -- 87
+				short = "拾瓶" -- 88
+			elseif (string.find(prompt.label, "收枪", nil, true) or 0) - 1 >= 0 then -- 88
+				short = "收枪" -- 89
+			elseif (string.find(prompt.label, "灯", nil, true) or 0) - 1 >= 0 then -- 89
+				short = "转灯" -- 90
+			elseif (string.find(prompt.label, "敲", nil, true) or 0) - 1 >= 0 then -- 90
+				short = "轻敲" -- 91
+			end -- 91
+			return { -- 92
+				label = short, -- 93
+				subLabel = (string.find(kt, "按住", nil, true) or 0) - 1 >= 0 and "长按" or nil, -- 94
+				urgent = prompt.urgent, -- 95
+				progress = prompt.progress or 0, -- 96
+				available = true -- 97
+			} -- 97
+		end -- 97
 	end -- 97
-	if p.room.key == "s2-drygoods" and px >= ox + 470 and px <= ox + 640 and math.abs(p.player.y) < 20 then -- 97
-		local boardOpen = false -- 100
-		local bi = 0 -- 101
-		do -- 101
-			bi = 0 -- 102
-			while bi < #p.boxes do -- 102
-				if p.boxes[bi + 1].id == "s2_board_cover" and not p.boxes[bi + 1].hidden then -- 102
-					boardOpen = true -- 104
-					break -- 105
-				end -- 105
-				bi = bi + 1 -- 102
-			end -- 102
-		end -- 102
-		if boardOpen then -- 102
-			return { -- 109
-				label = "查看", -- 109
-				subLabel = "影戏盘", -- 109
-				urgent = false, -- 109
-				progress = 0, -- 109
-				available = true -- 109
-			} -- 109
-		end -- 109
-	end -- 109
-	if p.room.key == "outside" and px >= ox + 830 and px <= ox + 950 and math.abs(p.player.y) < 20 then -- 109
-		return { -- 113
-			label = "听铃", -- 113
-			subLabel = "贝壳铃", -- 113
-			urgent = false, -- 113
-			progress = 0, -- 113
-			available = true -- 113
-		} -- 113
-	end -- 113
-	if p.room.key == "village" and p.passed and px >= ox + 550 and px <= ox + 690 then -- 113
-		return { -- 116
-			label = "回应", -- 116
-			subLabel = "暗渠", -- 116
-			urgent = false, -- 116
-			progress = 0, -- 116
-			available = true -- 116
-		} -- 116
-	end -- 116
-	if p.room.key == "forest" and p.player.crouch and px >= ox + 300 and px <= ox + 400 then -- 116
-		return { -- 119
-			label = "拨叶", -- 119
-			subLabel = "树洞", -- 119
-			urgent = false, -- 119
-			progress = 0, -- 119
-			available = true -- 119
-		} -- 119
-	end -- 119
-	if p.room.key == "tower" and p.phase == "tower-wait" and px >= ox + 300 and px <= ox + 385 then -- 119
-		return { -- 122
-			label = "扶灯", -- 122
-			subLabel = "门廊", -- 122
-			urgent = false, -- 122
-			progress = 0, -- 122
-			available = true -- 122
-		} -- 122
-	end -- 122
-	local tactical = p:getTacticalItemAction() -- 126
-	if tactical ~= nil then -- 126
-		return { -- 128
-			label = tactical.label, -- 129
-			subLabel = tactical.count > 1 and "×" .. tostring(tactical.count) or "战备", -- 130
-			urgent = tactical.kind == "ammo" or tactical.kind == "shield", -- 131
-			progress = 0, -- 132
-			available = true -- 133
-		} -- 133
-	end -- 133
-	if p:canCraftWedgeFromScrap() and prompt == nil then -- 133
-		return { -- 138
-			label = "削楔", -- 138
-			subLabel = "长按", -- 138
-			urgent = false, -- 138
-			progress = 0, -- 138
-			available = true -- 138
-		} -- 138
-	end -- 138
-	return {label = "交互", urgent = false, progress = 0, available = false} -- 141
+	local nearWell = math.abs(p.player.x - (p.ox + p.wellX)) <= 44 and p.player.y < 20 and inReachDepth(p.player.depth, 0) -- 102
+	if (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-wait" and nearWell and (p.wellOpen or p.archive.artifactOwned and not p.archive.museumSeen) then -- 102
+		return {label = p.wellOpen and "取器" or "入馆", urgent = true, progress = 0, available = true} -- 106
+	end -- 106
+	local px = p.player.x -- 115
+	local ox = p.ox -- 116
+	if p.room.key == "prologue" and p.phase == "prologue-follow" and px <= ox + 175 and math.abs(p.player.y) < 20 then -- 116
+		return { -- 118
+			label = "查看", -- 118
+			subLabel = "风车", -- 118
+			urgent = false, -- 118
+			progress = 0, -- 118
+			available = true -- 118
+		} -- 118
+	end -- 118
+	if p.room.key == "s2-drygoods" and px >= ox + 470 and px <= ox + 640 and math.abs(p.player.y) < 20 then -- 118
+		local boardOpen = false -- 121
+		local bi = 0 -- 122
+		do -- 122
+			bi = 0 -- 123
+			while bi < #p.boxes do -- 123
+				if p.boxes[bi + 1].id == "s2_board_cover" and not p.boxes[bi + 1].hidden then -- 123
+					boardOpen = true -- 125
+					break -- 126
+				end -- 126
+				bi = bi + 1 -- 123
+			end -- 123
+		end -- 123
+		if boardOpen then -- 123
+			return { -- 130
+				label = "查看", -- 130
+				subLabel = "影戏盘", -- 130
+				urgent = false, -- 130
+				progress = 0, -- 130
+				available = true -- 130
+			} -- 130
+		end -- 130
+	end -- 130
+	if p.room.key == "outside" and px >= ox + 830 and px <= ox + 950 and math.abs(p.player.y) < 20 then -- 130
+		return { -- 134
+			label = "听铃", -- 134
+			subLabel = "贝壳铃", -- 134
+			urgent = false, -- 134
+			progress = 0, -- 134
+			available = true -- 134
+		} -- 134
+	end -- 134
+	if p.room.key == "village" and p.passed and px >= ox + 550 and px <= ox + 690 then -- 134
+		return { -- 137
+			label = "回应", -- 137
+			subLabel = "暗渠", -- 137
+			urgent = false, -- 137
+			progress = 0, -- 137
+			available = true -- 137
+		} -- 137
+	end -- 137
+	if p.room.key == "forest" and p.player.crouch and px >= ox + 300 and px <= ox + 400 then -- 137
+		return { -- 140
+			label = "拨叶", -- 140
+			subLabel = "树洞", -- 140
+			urgent = false, -- 140
+			progress = 0, -- 140
+			available = true -- 140
+		} -- 140
+	end -- 140
+	if p.room.key == "tower" and p.phase == "tower-wait" and px >= ox + 300 and px <= ox + 385 then -- 140
+		return { -- 143
+			label = "扶灯", -- 143
+			subLabel = "门廊", -- 143
+			urgent = false, -- 143
+			progress = 0, -- 143
+			available = true -- 143
+		} -- 143
+	end -- 143
+	local tactical = p:getTacticalItemAction() -- 147
+	if tactical ~= nil then -- 147
+		return { -- 149
+			label = tactical.label, -- 150
+			subLabel = tactical.count > 1 and "×" .. tostring(tactical.count) or "战备", -- 151
+			urgent = tactical.kind == "ammo" or tactical.kind == "shield", -- 152
+			progress = 0, -- 153
+			available = true -- 154
+		} -- 154
+	end -- 154
+	if p:canCraftWedgeFromScrap() and prompt == nil then -- 154
+		return { -- 159
+			label = "削楔", -- 159
+			subLabel = "长按", -- 159
+			urgent = false, -- 159
+			progress = 0, -- 159
+			available = true -- 159
+		} -- 159
+	end -- 159
+	return {label = "交互", urgent = false, progress = 0, available = false} -- 162
 end -- 12
 return ____exports -- 12
