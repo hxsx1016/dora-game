@@ -62,26 +62,18 @@
   `builtin`），`lua5.4` 冒烟即可在 CI 前置捕获误挂后处理。
 - 视觉抽查：横屏世界正立、竖屏 3D 落在上部 16:9 舞台内、HUD/交互提示与画面对齐。
 
-## 6. 后续：引擎侧修复方案（恢复移动端饱和度后处理）
+## 6. 引擎侧根因定位与补丁修复记录
 
-若之后需要恢复 GL 平台的饱和度后处理，建议在 `tools/patches/dora-android-ux.patch` 中
-修改 Dora `Source/Basic/Director.cpp` 的后处理分支：`_root->grab(1, 1)` 之后按渲染后端
-条件翻转抓帧机位的纵向坐标（GL/GLES 需要，D3D12/Metal 不需要），例如：
+经核查 Dora SSR `v1.10.2` 真实 C++ 源码，原生 `View.postEffect` 在 3D 关卡存在两处独立引擎缺陷（原「翻转 `grabber->setPos()`」设想会反将 2D 画面倒置，并非根因）：
 
-```cpp
-const bool flipY = bgfx::getRendererType() == bgfx::RendererType::OpenGL
-    || bgfx::getRendererType() == bgfx::RendererType::OpenGLES;
-const float topY = flipY ? -h : h;
-const float bottomY = flipY ? h : -h;
-grabber->setPos(0, 0, {-w, topY});
-grabber->setPos(1, 0, {w, topY});
-grabber->setPos(0, 1, {-w, bottomY});
-grabber->setPos(1, 1, {w, bottomY});
-```
+1. **视图排序导致 3D / `Surface3D` 覆盖全部 `Director.ui`（全后端）**：
+   `Source/Basic/Director.cpp` 在 `SharedView.isPostProcessNeeded()` 分支中将 `_ui3D` 与 `_ui` 直接画在 `"Main"` 视图内，而 `View3D::render()` 与 `Surface3D` 在 `_root->visit()` 期间通过 `SharedView.pushBack(...)` 排在 `"Main"` 之后直接写主帧缓冲，导致 3D 与 `Surface3D` 盖在全部 UI 之上。
+   - **修复**：与非后处理分支保持一致，将 `_ui3D` 与 `_ui` 移出 `"Main"`，改为在 `"Main"` 之后独立 `SharedView.pushBack("UI3D")` / `SharedView.pushBack("UI")`。
+2. **GL/GLES 后端 3D 场景倒置**：
+   `RenderTarget::submitAfterClear()` 在 `OpenGL`/`OpenGLES` 后端会对 `SharedDirector` 栈顶视图投影乘以 `revertY = scale(1, -1, 1)` 以适配离屏 FBO 坐标，而 `View3D::render()` 随后向主帧缓冲提交 `"View3D"` 视图时直接继承了这份翻转后的 `viewProj`，导致 3D 整层上下翻转与绕序异常。
+   - **修复**：在 `Source/Node/View3D.cpp` 的主帧缓冲 `"View3D"` 分支中，当 `RenderTarget::getCurrent() != nullptr && bgfx::getCaps()->originBottomLeft` 时，经 `SharedDirector.pushViewProjection(unflipped, ...)` 抵消 `revertY`。
 
-修改后必须重新构建 Android 模板 APK 缓存，并用
-`tools/verify-postfx-orientation.lua`（把平台策略临时切回 `builtin`）在真机双比例实拍验证，
-再放开 `GL_VIEW_POST_FX_MODE`。
+上述两项 C++ 修复已同步合入 `tools/patches/dora-windows-ux.patch` 与 `tools/patches/dora-android-ux.patch`（Windows 便携包与 Android 独立 APK 由 CI 源码编译生效）。因 Web（上游预编 WASM）、Linux AppImage 与 Dora Go 仍运行未打补丁的上游 `v1.10.2` 二进制，脚本层 `atmosphere_grade.ts` 继续全平台保持 `VIEW_POST_FX_MODE = "off"` 以确保跨端一致性与零遮挡风险；待上游引擎合入对应修复后再统一评估放开。
 
 ## 7. 与竖屏全屏版式（#77）的联合验收
 

@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/patched-dora-android/dora-ssr-patched-android.apk
-          key: dora-android-patched-${{ env.DORA_VERSION }}-${{ hashFiles('tools/patches/dora-android-ux.patch') }}
+          key: dora-android-patched-${{ env.DORA_VERSION }}-${{ hashFiles('tools/patches/dora-android-ux.patch', 'tools/patches/dora-audio-safety.patch') }}
 
       - name: Set up Python
         if: steps.dora-android-cache.outputs.cache-hit != 'true'
@@ -95,11 +95,12 @@ jobs:
         if: steps.dora-android-cache.outputs.cache-hit != 'true'
         run: sdkmanager --install 'ndk;29.0.14206865' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;34.0.0' 'build-tools;36.1.0'
 
-      - name: Clone Dora SSR, apply Android UX patch, and compile slim template APK
+      - name: Clone Dora SSR, apply Android UX & audio patches, and compile slim template APK
         if: steps.dora-android-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          PATCH_FILE="$(realpath tools/patches/dora-android-ux.patch)"
+          UX_PATCH_FILE="$(realpath tools/patches/dora-android-ux.patch)"
+          AUDIO_PATCH_FILE="$(realpath tools/patches/dora-audio-safety.patch)"
           SRC_DIR="$RUNNER_TEMP/dora-android-src"
           OUT_DIR="$RUNNER_TEMP/patched-dora-android"
           mkdir -p "$OUT_DIR"
@@ -107,8 +108,10 @@ jobs:
           git clone --depth 1 --branch "${DORA_VERSION}" https://github.com/IppClub/Dora-SSR.git "$SRC_DIR"
           (
             cd "$SRC_DIR"
-            git apply --check --verbose "$PATCH_FILE"
-            git apply "$PATCH_FILE"
+            for PF in "$UX_PATCH_FILE" "$AUDIO_PATCH_FILE"; do
+              git apply --check --verbose "$PF"
+              git apply "$PF"
+            done
             git diff --stat
             cd Projects/Android/Dora
             chmod +x gradlew
