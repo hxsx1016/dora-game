@@ -1628,10 +1628,17 @@ export class Play {
         const mu = this.room.story === undefined || this.room.story.museum === undefined
             ? { cabinetX: 200, hallX: 900, lampX: 1250, exitX: 1360 }
             : this.room.story.museum;
-        const atCase = this.player.x <= this.ox + mu.cabinetX + 60;
-        const nearLamp = this.player.x >= this.ox + mu.lampX - 72;
+        const atCase = this.player.x <= this.ox + mu.cabinetX + 60
+            || Math.abs(this.player.x - (this.ox + 638)) <= 104;
+        const nearLamp = this.player.x >= this.ox + 1058 && this.player.x <= this.ox + 1360;
         if (this.phase === "museum-cabinet") {
-            if (target === "enter_hall" || ((target === "" || target === "cabinet" || target === "weapon_case") && atCase)) {
+            if ((target === "lamp_turn" || target === "lamp" || target === "west_lamp") && nearLamp) {
+                this.pendingMuseumIntentTarget = "lamp_direct";
+                return true;
+            }
+            if (target === "enter_hall"
+                || target === "cabinet_auto"
+                || ((target === "" || target === "cabinet" || target === "weapon_case") && atCase)) {
                 this.pendingMuseumIntentTarget = "cabinet";
                 return true;
             }
@@ -4150,12 +4157,26 @@ export class Play {
         const mu = this.room.story === undefined || this.room.story.museum === undefined
             ? { cabinetX: 200, hallX: 900, lampX: 1250, exitX: 1360 }
             : this.room.story.museum;
-        const atCase = this.player.x <= this.ox + mu.cabinetX + 60;
-        const nearLamp = this.player.x >= this.ox + mu.lampX - 72;
+        const atCase = this.player.x <= this.ox + mu.cabinetX + 60
+            || Math.abs(this.player.x - (this.ox + 638)) <= 104;
+        const nearLamp = this.player.x >= this.ox + 1058 && this.player.x <= this.ox + 1360;
         const intentTarget = this.pendingMuseumIntentTarget;
         this.pendingMuseumIntentTarget = "";
         const interactHit = input.interact.pressed || intentTarget !== "";
         if (this.phase === "museum-cabinet") {
+            if (intentTarget === "lamp_direct" && nearLamp) {
+                this.emit("museumStep", { step: "cabinet", x: this.ox + 638, persisted: this.canPersistProgress() });
+                this.emit("museumStep", { step: "hall", x: this.ox + mu.hallX, persisted: this.canPersistProgress() });
+                this.phase = "museum-return";
+                this.phaseTick = 0;
+                if (this.canPersistProgress()) {
+                    this.archive.museumPhase = "return_cabinet";
+                    this.archiveDirty = true;
+                }
+                this.emit("museumStep", { step: "lamp", x: this.ox + 1140, persisted: this.canPersistProgress() });
+                this.flashSet("灯 · 转向西窗", 1.8);
+                return;
+            }
             if ((atCase && interactHit) || intentTarget === "cabinet") {
                 this.phase = "museum-hall";
                 this.phaseTick = 0;

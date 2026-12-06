@@ -1831,14 +1831,14 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
     // ── 15. 番外 · 博物馆西厅（museum） ──
     if (key === "museum") {
         const m = p.room.story?.museum;
-        const cabX = m?.cabinetX ?? (p.ox + 200);
+        const cabX = p.ox + 638;
         const hallX = m?.hallX ?? (p.ox + 900);
-        const lampX = m?.lampX ?? (p.ox + 1250);
+        const lampX = p.ox + 1140;
         if (p.phase === "museum-cabinet") {
             return {
                 actorRole: "zhoushu",
                 cue: "瞻",
-                headline: "走到玻璃展柜前按 [E] 收枪入袖",
+                headline: "沿展厅浏览馆藏展品，行至中央铜腰牌展柜前收枪入袖",
                 urgent: false,
                 stepProgress: { current: 1, total: 4 },
                 waypoints: [{
@@ -1858,17 +1858,17 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             const atHall = p.player.x >= hallX;
             return {
                 actorRole: "zhoushu",
-                cue: atHall ? "听" : "行",
+                cue: atHall ? "灯" : "览",
                 headline: atHall
-                    ? "已到西厅走廊 —— 按 [E] 倾听远处孩子的脚步声"
-                    : "沿西厅长廊向右前行至走廊处，按 [E] 倾听孩子的脚步声",
+                    ? "已近末厅西窗 —— 走到黄铜展灯前按 [E] 转向西窗"
+                    : "可在各展柜前按 [E] 细看文物，行至末厅西窗下转动展灯",
                 urgent: false,
                 stepProgress: { current: 2, total: 4 },
                 waypoints: [{
                     id: "mus_hall",
-                    label: "西厅走廊",
+                    label: "西窗展灯",
                     category: atHall ? "interact" : "move",
-                    worldX: hallX,
+                    worldX: lampX,
                     worldY: 84,
                     depth: 0,
                     primary: true,
@@ -1881,7 +1881,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             return {
                 actorRole: "zhoushu",
                 cue: "灯",
-                headline: "走到末厅西窗下按 [E]，把展灯转向西窗",
+                headline: "走到末厅西窗下按 [E]，把黄铜展灯转向西窗",
                 urgent: false,
                 stepProgress: { current: 3, total: 4 },
                 waypoints: [{

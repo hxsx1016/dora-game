@@ -39,6 +39,13 @@ import {
     CUFF_PALETTE,
     drawPatchedCuff,
 } from "Script/watch/fe/cutscenes/cuff_shots";
+import {
+    MUSEUM_EXHIBITS,
+    MuseumInspectHitRects,
+    findNearestExhibit,
+    renderMuseumExhibitModal,
+    renderMuseumHallExhibits,
+} from "Script/watch/fe/scenes/museum_exhibits";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
 import { getActiveTarget } from "Script/watch/target";
 import {
@@ -59,8 +66,12 @@ export const MATCH_CUT_ANCHOR_NX = 0.50;
 export const MATCH_CUT_ANCHOR_NY = 0.54;
 export const MUSEUM_HALL_WIDTH = 1360;
 export const MUSEUM_ENTRY_X = 180;
-export const MUSEUM_CASE_X = 600;
+export const MUSEUM_CASE_X = 638;
 export const MUSEUM_LAMP_X = 1140;
+export const MUSEUM_WINDOW_CENTER_X = 1150.5;
+export const MUSEUM_WINDOW_W = 356;
+export const MUSEUM_WINDOW_H = 487;
+export const MUSEUM_WINDOW_Y = 148;
 export const MUSEUM_WALK_SPEED = 156;
 export const MUSEUM_LINE_DAWN = "「小满，外头天亮了。」";
 export const MUSEUM_HALL_TITLE = "现代 · 宁村海防抗战纪念展厅";
@@ -148,6 +159,12 @@ export interface WellMuseumDebugState {
     lastResumePhase: MuseumPhase;
     lastResumeWalkX: number;
     pausedFrozen: boolean;
+    caseX: number;
+    lampX: number;
+    nearExhibitId: string;
+    activeExhibitId: string;
+    inspectedCount: number;
+    exhibitCount: number;
 }
 
 interface SimulatedMuseumInput {
@@ -348,7 +365,17 @@ export class WellMuseumPlugin implements FeRenderPlugin {
     private wellDripPlaying = false;
     private hallAmbiencePlaying = false;
     private liveReflectDoneInMuseumRoom = false;
+    private cabinetAutoSynced = false;
     private simInput: SimulatedMuseumInput | undefined;
+
+    // 展品观展与特写卡状态
+    private nearExhibitIdx = -1;
+    private activeExhibitIdx = -1;
+    private inspectedExhibits: Record<string, boolean> = {};
+    private exhibitHitBoxes: { idx: number; rect: Rect.Type }[] = [];
+    private modalHitRects: MuseumInspectHitRects | undefined;
+    private lampHitRect: Rect.Type | undefined;
+    private prevModalMoveDir = 0;
 
     constructor(contract?: DualRouteContract) {
         this.injectedContract = contract;
@@ -433,6 +460,40 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         this.resumeRestoreCount += 1;
     }
 
+    /** 查询观展特写卡是否处于展开态（供 app.ts / frontend.ts 冻结行走与暂歇键分流） */
+    isExhibitOpen(): boolean {
+        return this.activeExhibitIdx >= 0;
+    }
+
+    /** 打开指定序号馆藏展品特写卡（0..4），同步记入已观展计数 */
+    openExhibit(idx: number): boolean {
+        if (idx < 0 || idx >= MUSEUM_EXHIBITS.length) {
+            return false;
+        }
+        this.activeExhibitIdx = idx;
+        this.inspectedExhibits[MUSEUM_EXHIBITS[idx].id] = true;
+        this.prevModalMoveDir = 0;
+        return true;
+    }
+
+    /** 关闭当前展品特写卡 */
+    closeExhibit(): void {
+        this.activeExhibitIdx = -1;
+        this.prevModalMoveDir = 0;
+    }
+
+    /** 已查阅展品件数 */
+    getInspectedCount(): number {
+        let cnt = 0;
+        let i = 0;
+        for (i = 0; i < MUSEUM_EXHIBITS.length; i++) {
+            if (this.inspectedExhibits[MUSEUM_EXHIBITS[i].id]) {
+                cnt += 1;
+            }
+        }
+        return cnt;
+    }
+
     /** 重置本地续读与计数器（供多场景自动化测试隔离） */
     resetSessionCounters(): void {
         this.artifactGrantCount = 0;
@@ -442,6 +503,9 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         this.resumeRestoreCount = 0;
         this.lastResumePhase = "locked";
         this.lastResumeWalkX = MUSEUM_ENTRY_X;
+        this.activeExhibitIdx = -1;
+        this.nearExhibitIdx = -1;
+        this.inspectedExhibits = {};
     }
 
     /** 供排演与截帧直接定位到展厅中任意坐标（不改正式档案） */
@@ -518,6 +582,16 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             lastResumePhase: this.lastResumePhase,
             lastResumeWalkX: this.lastResumeWalkX,
             pausedFrozen: this.lastPaused,
+            caseX: this.caseX,
+            lampX: this.lampX,
+            nearExhibitId: this.nearExhibitIdx >= 0 && MUSEUM_EXHIBITS[this.nearExhibitIdx] !== undefined
+                ? MUSEUM_EXHIBITS[this.nearExhibitIdx].id
+                : "",
+            activeExhibitId: this.activeExhibitIdx >= 0 && MUSEUM_EXHIBITS[this.activeExhibitIdx] !== undefined
+                ? MUSEUM_EXHIBITS[this.activeExhibitIdx].id
+                : "",
+            inspectedCount: this.getInspectedCount(),
+            exhibitCount: MUSEUM_EXHIBITS.length,
         };
     }
 
@@ -527,9 +601,10 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             this.savedResume = undefined;
         }
         this.rehearsal = view.isRehearsal;
-        const museum = view.isRehearsal ? undefined : p.room.story?.museum;
-        this.caseX = museum === undefined ? MUSEUM_CASE_X : museum.cabinetX - p.ox;
-        this.lampX = museum === undefined ? MUSEUM_LAMP_X : museum.lampX - p.ox;
+        // 统一对齐实绘展厅 bg_museum_hall.png 中央主玻璃展柜（x=638）与落地西窗展灯（x=1140），
+        // 根治旧版实机读取 rooms.ts 灰盒 cabinetX=200 / lampX=1250 导致的展品浮空错位与主柜空置。
+        this.caseX = MUSEUM_CASE_X;
+        this.lampX = MUSEUM_LAMP_X;
         this.animTime = 0;
         this.revisitCalmTimer = 0;
         this.childEchoVisualT = 0;
@@ -541,6 +616,13 @@ export class WellMuseumPlugin implements FeRenderPlugin {
         this.beginReturnSubmitted = false;
         this.returnCompleteSubmitted = false;
         this.liveReflectDoneInMuseumRoom = false;
+        this.cabinetAutoSynced = false;
+        this.nearExhibitIdx = -1;
+        this.activeExhibitIdx = -1;
+        this.exhibitHitBoxes = [];
+        this.modalHitRects = undefined;
+        this.lampHitRect = undefined;
+        this.prevModalMoveDir = 0;
         this.simInput = undefined;
 
         const phase = view.archive.museumPhase;
@@ -901,8 +983,8 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             const camFollow = Math.min(1, udt * 5.2);
             this.hallCamX += (this.hallWalkX - this.hallCamX) * camFollow;
 
-            // 走到玻璃展柜前：自动收起武器 + 稍后远方传来孩子轻脚步回响
-            const holsterThreshold = p.room.key === "museum" ? this.caseX + 12 : this.caseX - 85;
+            // 走到中央主玻璃展柜前（x >= 553）：自动收起武器 + 同步推进后端 museum-cabinet -> museum-hall（防止走到西窗灯卡死）
+            const holsterThreshold = this.caseX - 85;
             if (!this.holstered && this.hallWalkX >= holsterThreshold) {
                 this.holstered = true;
                 ctx.audio.playOnce(
@@ -916,6 +998,14 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 if (!this.childEchoPlayed) {
                     this.childEchoCountdown = MUSEUM_TIMINGS.childEchoDelay;
                 }
+            }
+            if (!view.isRehearsal
+                && p.room.key === "museum"
+                && p.phase === "museum-cabinet"
+                && this.holstered
+                && !this.cabinetAutoSynced) {
+                this.cabinetAutoSynced = true;
+                this.submitMuseumIntent(p, "cabinet_auto");
             }
 
             if (this.childEchoCountdown >= 0 && !this.childEchoPlayed) {
@@ -935,20 +1025,91 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 }
             }
 
-            this.nearLamp = view.isRehearsal
-                ? Math.abs(this.hallWalkX - this.lampX) <= 72
-                : ((p.phase === "museum-hall" || p.phase === "museum-lamp")
-                    && Math.abs(p.player.x - (this.lampX + p.ox)) <= 72);
+            this.nearLamp = Math.abs(this.hallWalkX - this.lampX) <= 82;
+            this.nearExhibitIdx = this.nearLamp ? -1 : findNearestExhibit(this.hallWalkX);
             this.savedResume = this.exportResumeState();
 
-            if (this.nearLamp && interactPressed) {
+            // 计算本帧 UI 指针点击（兼容键鼠与触屏，不误吃手柄准星）
+            const inp = ctx.input;
+            const useUiPtr = inp.uiInside || inp.uiPressed || inp.uiHeld;
+            const ptrInside = useUiPtr ? inp.uiInside : inp.inside;
+            const ptrClick = inp.inputMode !== "gamepad"
+                && ptrInside
+                && (inp.uiPressed || inp.fire.pressed);
+            const ptrUi = ptrInside
+                ? Vec2((useUiPtr ? inp.uiX : inp.mx) / ctx.uiScale, (useUiPtr ? inp.uiY : inp.my) / ctx.uiScale)
+                : undefined;
+
+            // A. 观展特写卡展开态：支持左右切换 5 件馆藏、E / Space / Esc / 点按钮或卡外收起
+            if (this.activeExhibitIdx >= 0) {
+                const moveDir = moveX < -0.5 ? -1 : (moveX > 0.5 ? 1 : 0);
+                const moveLeftEdge = moveDir === -1 && this.prevModalMoveDir !== -1;
+                const moveRightEdge = moveDir === 1 && this.prevModalMoveDir !== 1;
+                this.prevModalMoveDir = moveDir;
+
+                const goPrev = inp.navLeft || inp.navPrevTab || moveLeftEdge
+                    || (ptrClick && ptrUi !== undefined && this.modalHitRects !== undefined && this.modalHitRects.prevBtn.containsPoint(ptrUi));
+                const goNext = inp.navRight || inp.navNextTab || moveRightEdge
+                    || (ptrClick && ptrUi !== undefined && this.modalHitRects !== undefined && this.modalHitRects.nextBtn.containsPoint(ptrUi));
+                const hitClose = ptrClick && ptrUi !== undefined && this.modalHitRects !== undefined
+                    && (this.modalHitRects.closeBtn.containsPoint(ptrUi) || !this.modalHitRects.panel.containsPoint(ptrUi));
+
+                if (goPrev) {
+                    const prevIdx = (this.activeExhibitIdx - 1 + MUSEUM_EXHIBITS.length) % MUSEUM_EXHIBITS.length;
+                    this.openExhibit(prevIdx);
+                    ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
+                } else if (goNext) {
+                    const nextIdx = (this.activeExhibitIdx + 1) % MUSEUM_EXHIBITS.length;
+                    this.openExhibit(nextIdx);
+                    ctx.audio.playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.50, 0.045);
+                } else if (interactPressed || inp.jump.pressed || inp.navBack || inp.pause.pressed || hitClose) {
+                    this.closeExhibit();
+                    ctx.audio.playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.64, 0.05);
+                }
+                return;
+            }
+
+            // B. 自由步行态：末厅西窗灯优先，其余 5 处展区按 E 或直接点击展品打开观展特写卡
+            if (this.nearLamp && (interactPressed || (ptrClick && ptrUi !== undefined && this.lampHitRect !== undefined && this.lampHitRect.containsPoint(ptrUi)))) {
+                this.closeExhibit();
                 this.submitMuseumIntent(p, "lamp_turn");
+                return;
+            }
+            if (this.nearExhibitIdx >= 0 && interactPressed) {
+                this.openExhibit(this.nearExhibitIdx);
+                ctx.audio.playUi("ui:confirm", "assets/audio/ui/menu_confirm.ogg", 0.68, 0.05);
+                if (this.nearExhibitIdx === 3 && !this.holstered) {
+                    this.holstered = true;
+                    ctx.audio.playOnce(
+                        "fe06:e02:holster:" + this.roomSessionId,
+                        "sfx",
+                        MUSEUM_AUDIO.weaponHolster,
+                        0.76,
+                        "museum:e02:weapon_holster",
+                        p.ticks,
+                    );
+                    if (!this.childEchoPlayed) {
+                        this.childEchoCountdown = MUSEUM_TIMINGS.childEchoDelay;
+                    }
+                }
+                return;
+            }
+            if (ptrClick && ptrUi !== undefined) {
+                let hi = 0;
+                for (hi = 0; hi < this.exhibitHitBoxes.length; hi++) {
+                    if (this.exhibitHitBoxes[hi].rect.containsPoint(ptrUi)) {
+                        this.openExhibit(this.exhibitHitBoxes[hi].idx);
+                        ctx.audio.playUi("ui:confirm", "assets/audio/ui/menu_confirm.ogg", 0.68, 0.05);
+                        return;
+                    }
+                }
             }
             return;
         }
 
         // 4. E02：亲手转动西窗之灯 → 窗映宁村所井庭 → 「小满，外头天亮了。」→ 展厅第一声轻叩（lamp_turn）
         if (effectivePhase === "lamp_turn") {
+            this.activeExhibitIdx = -1;
             this.syncLoops(ctx, false, 0, true);
             if (wdt > 0) {
                 this.lampElapsed += wdt;
@@ -1317,23 +1478,22 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 drawCircleRing(uiInkDraw, ax, ay, r, Color(0, 0, 0, 0), 1.1, Color(176, 198, 222, ra), 32);
             }
 
-            // 黄铜指南针滑入，与井底白灯倒影精确叠合在同一锚点 (ax, ay)
+            // 母亲红布袋与宁村所铜腰牌滑入，与井底白灯倒影精确叠合在同一锚点 (ax, ay)
             const compassSlide = smoothstep(0.15, 0.95, t);
             const compX = ax + (1 - compassSlide) * 140;
             const compY = ay - (1 - compassSlide) * 90;
-            const compR = 62;
             uiArt.tryPlacePath(
                 "assets/art/cutscene_cuff_rig.clip|needle_pouch_compass",
                 "fe06_well_compass_pouch",
-                compX - 18,
-                compY - 22,
+                compX - 6,
+                compY - 10,
                 168,
                 172,
                 {
                     anchorX: 0.5,
                     anchorY: 0.5,
-                    angle: -18,
-                    opacity: 0.86 * wellAlpha,
+                    angle: -10,
+                    opacity: 0.92 * wellAlpha,
                     smooth: true,
                     layer: 3,
                 },
@@ -1342,17 +1502,12 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 uiInkDraw,
                 compX,
                 compY,
-                compR,
-                Color(16, 24, 36, Math.round(112 * wellAlpha)),
-                1.4,
-                Color(218, 226, 236, Math.round(175 * wellAlpha)),
+                56,
+                Color(0, 0, 0, 0),
+                1.2,
+                Color(224, 206, 166, Math.round(115 * wellAlpha)),
                 32,
             );
-            const needleAng = -0.35 + Math.sin(t * 2.2) * 0.08 * (1 - matchK);
-            const nx = Math.cos(needleAng) * 34;
-            const ny = Math.sin(needleAng) * 34;
-            uiInkDraw.drawSegment(Vec2(compX, compY), Vec2(compX + nx, compY + ny), 2.2, Color(208, 92, 82, Math.round(215 * wellAlpha)));
-            uiInkDraw.drawSegment(Vec2(compX, compY), Vec2(compX - nx * 0.85, compY - ny * 0.85), 1.8, Color(214, 222, 232, Math.round(185 * wellAlpha)));
 
             // 1.1s–1.9s 拾取「时间穿梭器」：冷白与黄铜双环轻合
             if (t >= MUSEUM_TIMINGS.wellPickupAt) {
@@ -1416,10 +1571,21 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 this.glassAnchorX - 18, caseY + 6, Color(224, 236, 248, Math.round(24 * matchK)),
                 this.glassAnchorX - 82, caseY + 6, Color(224, 236, 248, 0),
             );
-            uiArt.tryPlace("prop_compass", "fe06_match_compass", this.glassAnchorX, caseY + 72, 46, 46, {
-                opacity: matchK * 0.90,
-                layer: 4,
-            });
+            uiArt.tryPlacePath(
+                "assets/art/cutscene_cuff_rig.clip|needle_pouch_compass",
+                "fe06_match_pouch_token",
+                this.glassAnchorX,
+                caseY + 86,
+                74,
+                76,
+                {
+                    anchorX: 0.5,
+                    anchorY: 0.5,
+                    opacity: matchK * 0.94,
+                    smooth: true,
+                    layer: 4,
+                },
+            );
         }
 
         // 3. 贯通整段匹配剪辑的「同一点冷白反光」核心锚点（wellAnchor === glassAnchor）
@@ -1494,112 +1660,80 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             uiDraw.drawSegment(Vec2(0, floorY), Vec2(w, floorY), 2.0, Color(76, 86, 98, 220));
         }
 
-        // 2. 入口序厅纪念铭牌（克制半透明磨砂玻璃铭板，不喧宾夺主）
-        const plaqueWorldX = this.caseX <= 260 ? 108 : 180;
-        const plaqueX = toScreenX(plaqueWorldX);
-        if (plaqueX > -240 && plaqueX < w + 240) {
-            const pw = 286;
-            const ph = 112;
-            const py = floorY + 146;
-            drawSilkVeil(uiDraw, uiArt, "fe06_plaque_veil", plaqueX, py + ph * 0.5, pw, ph, PALETTE.inkVoid, 0.62, 0);
-            fillRadialGlow(uiGlow, plaqueX, wallTopY - 8, 150, 120, Color(224, 232, 240, 38), Color(180, 196, 214, 0), 14);
-            ctx.texts.put(
-                "sm",
-                "海防抗战纪念展厅",
-                plaqueX,
-                py + 72,
-                toColor(PALETTE.textBright),
-                0.5,
-                0.5,
-                TextAlign.Center,
-                2.0,
-                0.90,
-            );
-            ctx.texts.put(
-                "xs",
-                "温州宁村 · 守望史迹陈列",
-                plaqueX,
-                py + 38,
-                toColor(PALETTE.textMid),
-                0.5,
-                0.5,
-                TextAlign.Center,
-                1.0,
-                0.80,
-            );
-        }
-
-        // 3. 中厅独立玻璃展柜内陈列品与顶部射灯微晕（x = caseX）
+        // 2 & 3. 五处实体馆藏展陈（序厅题壁、海防舆图、守城器物玻璃柜、筑城版画、中央铜腰牌主柜、北塔夜灯与收籍簿矮柜）
+        const modalOpen = !inLampTurn && this.activeExhibitIdx >= 0;
+        this.exhibitHitBoxes = renderMuseumHallExhibits(
+            uiDraw,
+            uiInkDraw,
+            uiArt,
+            uiGlow,
+            ctx.texts,
+            toScreenX,
+            floorY,
+            w,
+            h,
+            this.nearExhibitIdx,
+            this.inspectedExhibits,
+            inLampTurn,
+            this.animTime,
+            paintedHall,
+            modalOpen,
+        );
         const caseSx = toScreenX(this.caseX);
-        if (caseSx > -260 && caseSx < w + 260) {
-            const pedW = 148;
-            const pedH = 92;
-            const glassH = 128;
-            if (!paintedHall) {
-                uiDraw.drawRect(Rect(caseSx - pedW * 0.5, floorY, pedW, pedH), Color(22, 26, 33, 252), 1.2, Color(96, 106, 118, 185));
-                uiDraw.drawRect(Rect(caseSx - pedW * 0.46, floorY + pedH, pedW * 0.92, glassH), Color(16, 22, 30, 165), 1.4, Color(180, 196, 214, 195));
-            }
-            // 陈列品：黄铜指南针与隐约可见的明代青布旧袖残片（稳放于玻璃展柜底座台面中央）
-            uiArt.tryPlace("prop_compass", "fe06_hall_compass", caseSx - 6, floorY + pedH + 18, 32, 32, {
-                opacity: 0.96,
-                layer: 2,
-            });
-            uiArt.tryPlacePath("assets/art/cutscene_cuff_rig.clip|cuff_zhou_open", "fe06_hall_cuff_relic", caseSx + 14, floorY + pedH + 14, 58, 26, {
-                anchorX: 0.5,
-                anchorY: 0.5,
-                angle: -8,
-                opacity: 0.34,
-                smooth: true,
-                layer: 1,
-            });
-            fillGradQuad(
-                uiInkDraw,
-                caseSx - 28, floorY + pedH + glassH - 4, Color(230, 240, 252, 36),
-                caseSx + 12, floorY + pedH + glassH - 4, Color(242, 248, 255, 62),
-                caseSx - 12, floorY + pedH + 4, Color(230, 240, 252, 14),
-                caseSx - 48, floorY + pedH + 4, Color(230, 240, 252, 0),
-            );
-            fillRadialGlow(uiGlow, caseSx, floorY + pedH + glassH - 12, 86, 128, Color(224, 236, 250, 52), Color(168, 192, 220, 0), 16);
-        }
 
-        // 4. 末厅西窗与手绘黄铜可转动展灯（x = lampX..lampX+108）
-        const lampSx = toScreenX(this.lampX);
-        const winSx = toScreenX(this.lampX + 108);
+        // 4. 末厅落地西窗（bg_museum_hall.png 实测 worldX=973..1328, cx=1150.5）与手绘黄铜可转动展灯
+        // 展灯略向右偏置 40u，令周戍停步于 x=1140 时恰好立于灯旁面向灯罩，不被灯杆遮挡
+        const lampSx = toScreenX(this.lampX + 40);
+        const winSx = toScreenX(MUSEUM_WINDOW_CENTER_X);
         const reflectK = inLampTurn
             ? smoothstep(MUSEUM_TIMINGS.lampReflectStart, 2.35, this.lampElapsed)
             : 0;
 
+        this.lampHitRect = undefined;
         if (winSx > -260 && winSx < w + 260) {
-            const winW = 204;
-            const winH = 312;
+            const winW = MUSEUM_WINDOW_W;
+            const winH = MUSEUM_WINDOW_H;
             const winX = winSx - winW * 0.5;
-            const winY = floorY + 38;
+            const winY = MUSEUM_WINDOW_Y;
             if (!paintedHall) {
                 fillVGradRect(uiDraw, winX, winY, winW, winH, Color(54, 68, 92, 255), Color(30, 44, 70, 255));
                 uiInkDraw.drawRect(Rect(winX, winY, winW, winH), Color(0, 0, 0, 0), 3.0, Color(68, 76, 88, 245));
             }
 
-            // 转灯后：落地西窗玻璃缓缓浮现明初宁村所井庭暖辉映象
+            // 转灯后：落地西窗玻璃整幅浮现明初宁村所井庭晨光映象（slide_e02_window_dawn 自带双竖棂）
             if (reflectK > 0.02) {
-                uiArt.tryPlace("bgFar_prologue", "fe06_window_courtyard", winSx, winY + 26, winW - 8, winH - 52, {
-                    opacity: reflectK * 0.52,
-                    color: Color(242, 222, 188, 255),
-                    layer: 1,
-                });
-                fillRadialGlow(uiGlow, winSx, winY + winH * 0.48, 136, 152, Color(248, 220, 170, Math.round(98 * reflectK)), Color(214, 174, 112, 0), 18);
+                if (!uiArt.tryPlace("slide_e02_window_dawn", "fe06_window_courtyard", winSx, winY + 240, winW - 8, 468, {
+                    opacity: reflectK * 0.86,
+                    color: Color(248, 234, 206, 255),
+                    layer: -5,
+                })) {
+                    uiArt.tryPlace("bgFar_prologue", "fe06_window_courtyard_fb", winSx, winY + 26, winW - 8, winH - 52, {
+                        opacity: reflectK * 0.52,
+                        color: Color(242, 222, 188, 255),
+                        layer: -5,
+                    });
+                }
+                fillRadialGlow(uiGlow, winSx, winY + winH * 0.48, 178, 210, Color(248, 220, 170, Math.round(112 * reflectK)), Color(214, 174, 112, 0), 18);
             }
 
             // 窗前手绘可转动黄铜展灯（底座稳贴地面不倾斜，仅光束随转灯铺亮西窗）
             const aimDir = -0.65 + lampTurnProg * 1.48;
             const lampH = 192;
             const lampW = lampH * (236 / 360);
+            const lampBaseY = floorY - 8;
             const headX = lampSx + 18 + Math.sin(aimDir) * 20;
-            const headY = floorY + lampH - 34 + Math.cos(aimDir) * 10;
+            const headY = lampBaseY + lampH - 34 + Math.cos(aimDir) * 10;
+            // 底座柔影贴合圆座（不再落成生硬黑方垫）
+            uiArt.tryPlace("ink_frame_mask", "fe06_lamp_shadow", lampSx, lampBaseY + 4, 62, 8, {
+                color: Color(6, 8, 12, 255),
+                opacity: 0.40,
+                layer: 3,
+            });
             if (!uiArt.tryPlacePath(
                 "assets/art/cutscene_well_museum.clip|museum_brass_lamp",
                 "fe06_museum_brass_lamp",
                 lampSx,
-                floorY,
+                lampBaseY,
                 lampW,
                 lampH,
                 {
@@ -1611,56 +1745,64 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                     layer: 4,
                 },
             )) {
-                uiDraw.drawRect(Rect(lampSx - 17, floorY, 34, 96), Color(34, 39, 48, 250));
+                uiDraw.drawRect(Rect(lampSx - 17, lampBaseY, 34, 96), Color(34, 39, 48, 250));
             }
+            this.lampHitRect = Rect(lampSx - 68, lampBaseY - 8, 136, lampH + 40);
 
-            // 灯束锥光（转向西窗时铺亮窗面）
-            const beamLen = 138 + lampTurnProg * 86;
-            const bxEnd = headX + Math.sin(aimDir) * beamLen;
-            const byEnd = headY + Math.cos(aimDir) * 28;
-            const perpX = -Math.cos(aimDir) * 18;
-            const perpY = Math.sin(aimDir) * 34;
-            fillGradQuad(
-                uiGlow,
-                headX, headY - 4, Color(246, 224, 178, Math.round(68 + 46 * lampTurnProg)),
-                headX, headY + 4, Color(246, 224, 178, Math.round(68 + 46 * lampTurnProg)),
-                bxEnd + perpX, byEnd + perpY + 34, Color(238, 206, 148, 0),
-                bxEnd - perpX, byEnd - perpY - 22, Color(238, 206, 148, 0),
-            );
-            fillRadialGlow(uiGlow, headX, headY, 38, 38, Color(248, 228, 186, 82), Color(224, 194, 140, 0), 14);
+            if (!modalOpen) {
+                // 灯束锥光（转向西窗时铺亮窗面）
+                const beamLen = 138 + lampTurnProg * 86;
+                const bxEnd = headX + Math.sin(aimDir) * beamLen;
+                const byEnd = headY + Math.cos(aimDir) * 28;
+                const perpX = -Math.cos(aimDir) * 18;
+                const perpY = Math.sin(aimDir) * 34;
+                fillGradQuad(
+                    uiGlow,
+                    headX, headY - 4, Color(246, 224, 178, Math.round(68 + 46 * lampTurnProg)),
+                    headX, headY + 4, Color(246, 224, 178, Math.round(68 + 46 * lampTurnProg)),
+                    bxEnd + perpX, byEnd + perpY + 34, Color(238, 206, 148, 0),
+                    bxEnd - perpX, byEnd - perpY - 22, Color(238, 206, 148, 0),
+                );
+                fillRadialGlow(uiGlow, headX, headY, 38, 38, Color(248, 228, 186, 82), Color(224, 194, 140, 0), 14);
+            }
         }
 
-        // 5. 自由步行的周戍（沿用真实明初像素立绘，与常规世界场景同尺度 ~192px，不再腰斩缩水）
-        const playerSx = toScreenX(this.hallWalkX);
+        // 5. 自由步行的周戍（走在前排磨石过道 feetY = floorY - 30，清晰立于全部展柜底座前方）
+        const aisleFeetY = floorY - 30;
+        const playerWorldX = inLampTurn ? Math.min(this.hallWalkX, this.lampX - 10) : this.hallWalkX;
+        const playerSx = toScreenX(playerWorldX);
         const moving = !inLampTurn && this.hallMoving;
         const slot = moving ? "soldier_run" : "soldier_idle";
         const frame = moving ? Math.floor(this.hallWalkAnim) : 0;
         const charH = Math.round(192 * Math.max(0.75, Math.min(1.25, h / 720)));
         const charW = Math.round(charH * 0.45);
-        // 脚底接地微影与磨石反光影
-        uiDraw.drawEllipse(Vec2(playerSx, floorY + 2), 34, 6.5, Color(6, 8, 12, 178));
-        uiDraw.drawEllipse(Vec2(playerSx, floorY - 14), 24, 4.5, Color(16, 20, 28, 62));
+        // 脚底接地微影（放在 uiArt layer 2，确保浮在磨石地板之上、周戍脚底之下）
+        uiArt.tryPlace("ink_frame_mask", "fe06_zhoushu_shadow", playerSx, aisleFeetY + 2, 66, 10, {
+            color: Color(6, 8, 12, 255),
+            opacity: 0.56,
+            layer: 2,
+        });
         const pose = {
-            facing: this.hallFacing,
+            facing: inLampTurn ? 1 : this.hallFacing,
             frame,
             layer: 3,
         };
-        const running = moving && uiArt.tryPlaceRun("soldier", "fe06_museum_zhoushu", playerSx, floorY + 2,
+        const running = moving && uiArt.tryPlaceRun("soldier", "fe06_museum_zhoushu", playerSx, aisleFeetY + 2,
             charW, charH, this.hallWalkAnim / 4, pose);
-        if (!running && !uiArt.tryPlace(slot, "fe06_museum_zhoushu", playerSx, floorY + 2, charW, charH, pose)) {
+        if (!running && !uiArt.tryPlace(slot, "fe06_museum_zhoushu", playerSx, aisleFeetY + 2, charW, charH, pose)) {
             // 无贴图兜底剪影
-            uiDraw.drawRect(Rect(playerSx - 20, floorY + 2, 40, charH * 0.84), toColor(CUFF_PALETTE.indigoBase));
-            uiDraw.drawCircle(Vec2(playerSx, floorY + charH * 0.92), 16, Color(66, 73, 76, 255));
+            uiDraw.drawRect(Rect(playerSx - 20, aisleFeetY + 2, 40, charH * 0.84), toColor(CUFF_PALETTE.indigoBase));
+            uiDraw.drawCircle(Vec2(playerSx, aisleFeetY + charH * 0.92), 16, Color(66, 73, 76, 255));
         }
 
-        // 玻璃柜前收械后的克制状态轻反馈（无大弹窗，短促微印）
-        if (this.holstered && !inLampTurn && Math.abs(this.hallWalkX - this.caseX) <= 130) {
-            const subA = clamp01(1 - Math.abs(this.hallWalkX - this.caseX) / 145) * 0.86;
+        // 玻璃柜前收械后的克制状态轻反馈（抬高避开 [E] 胶囊，弹窗展开时隐藏避免穿帮）
+        if (!modalOpen && this.holstered && !inLampTurn && Math.abs(this.hallWalkX - this.caseX) <= 130) {
+            const subA = clamp01(1 - Math.abs(this.hallWalkX - this.caseX) / 145) * 0.84;
             ctx.texts.put(
                 "xs",
                 "已收起随身器物",
                 caseSx,
-                floorY + 252,
+                floorY + 282,
                 toColor(PALETTE.textMid),
                 0.5,
                 0.5,
@@ -1670,8 +1812,8 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             );
         }
 
-        // 远方童声脚步回响（静音/灰度可读的细微远景声纹，位于右侧末厅方向）
-        if (this.childEchoVisualT > 0) {
+        // 远方童声脚步回响（弹窗展开时隐藏，避免前景声纹叠穿观展特写卡）
+        if (!modalOpen && this.childEchoVisualT > 0) {
             const echoK = 1 - clamp01(this.childEchoVisualT / 2.1);
             const ex = Math.min(w - 110, toScreenX(this.caseX + 310));
             const ey = floorY + 32;
@@ -1682,7 +1824,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 "xs",
                 "（远方传来轻快的孩童脚步声）",
                 w * 0.5,
-                84,
+                62,
                 toColor(PALETTE.textMid),
                 0.5,
                 0.5,
@@ -1692,7 +1834,7 @@ export class WellMuseumPlugin implements FeRenderPlugin {
             );
         }
 
-        // 6. 入厅现代抗日主题字幕（仅入厅前数秒缓现，不锁移动）
+        // 6. 入厅现代抗日主题字幕、轻量展厅导览条、展品/西窗灯交互提示与观展特写卡
         if (!inLampTurn) {
             const fadeIn = smoothstep(0, MUSEUM_TIMINGS.hallIntroFadeIn, this.hallIntroElapsed);
             const fadeOut = 1 - smoothstep(
@@ -1700,29 +1842,126 @@ export class WellMuseumPlugin implements FeRenderPlugin {
                 MUSEUM_TIMINGS.hallIntroFadeIn + MUSEUM_TIMINGS.hallIntroHold + MUSEUM_TIMINGS.hallIntroFadeOut,
                 this.hallIntroElapsed,
             );
-            const introA = fadeIn * fadeOut;
-            if (introA > 0.02) {
-                drawSilkVeil(uiDraw, uiArt, "fe06_hall_intro_veil", w * 0.5, h - 104, 480, 74, PALETTE.inkVoid, 0.78 * introA, 1);
-                drawHairline(uiInkDraw, uiArt, "fe06_hall_intro_line", w * 0.5, h - 106, 260, PALETTE.silkLine, 0.45 * introA, false, 4);
-                ctx.texts.put("md", MUSEUM_HALL_TITLE, w * 0.5, h - 88, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.8, introA);
-                ctx.texts.put("xs", MUSEUM_HALL_SUBTITLE, w * 0.5, h - 122, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.2, introA * 0.88);
+            const introA = modalOpen ? 0 : (fadeIn * fadeOut);
+            if (introA > 0.08) {
+                const outlineCol = Color(6, 7, 10, Math.round(160 * introA));
+                drawSilkVeil(uiDraw, uiArt, "fe06_hall_intro_veil", w * 0.5, h - 104, 480, 74, PALETTE.inkVoid, 0.78 * introA, 8);
+                drawHairline(uiInkDraw, uiArt, "fe06_hall_intro_line", w * 0.5, h - 106, 260, PALETTE.silkLine, 0.45 * introA, false, 9);
+                ctx.texts.put("md", MUSEUM_HALL_TITLE, w * 0.5, h - 88, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.8, introA, 0.12, outlineCol);
+                ctx.texts.put("xs", MUSEUM_HALL_SUBTITLE, w * 0.5, h - 122, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.2, introA * 0.88, 0.08, outlineCol);
             }
 
-            // 默认零浮签；仅当开启「按键辅助」且走近西窗灯时才出现轻量提示
-            if (this.nearLamp && ctx.view.assistHintsEnabled) {
-                drawSilkVeil(uiDraw, uiArt, "fe06_lamp_hint_veil", lampSx, floorY + 158, 146, 28, PALETTE.panelBg, 0.84, 1);
+            // 克制的展厅顶栏（观展进度 + 右上角暂歇徽章，与 hud.getChapterPauseRect 同位便于键鼠直点）
+            if (!modalOpen && ctx.view.assistHintsEnabled) {
+                const safe = ctx.safeUi;
+                const topY = h - 44 - (safe ? safe.top : 0);
+                const leftX = 28 + (safe ? safe.left : 0);
+                const seen = this.getInspectedCount();
+                const guideW = w >= 1000 ? 336 : 168;
+                const guideStr = w >= 1000
+                    ? ("已观展 " + seen + " / " + MUSEUM_EXHIBITS.length + "  ·  按 [E] 细看馆藏，末厅西窗转灯")
+                    : ("观展 " + seen + " / " + MUSEUM_EXHIBITS.length);
+                drawSilkVeil(uiDraw, uiArt, "fe06_top_guide_veil", leftX + guideW * 0.5, topY, guideW + 18, 30, PALETTE.inkVoid, 0.68, 8);
                 ctx.texts.put(
                     "xs",
-                    getActiveTarget().adaptHintSentence("[E] 转动西窗灯", ctx.input.inputMode, ctx.input.gamepadLayout),
-                    lampSx,
-                    floorY + 158,
-                    toColor(PALETTE.textBright),
+                    getActiveTarget().adaptHintSentence(guideStr, ctx.input.inputMode, ctx.input.gamepadLayout),
+                    leftX + 10,
+                    topY,
+                    toColor(PALETTE.textMid),
+                    0,
                     0.5,
+                    TextAlign.Left,
                     0.5,
-                    TextAlign.Center,
-                    0.6,
-                    0.94,
+                    0.88,
+                    0.08,
                 );
+
+                if (!ctx.input.shouldShowTouchControls()) {
+                    const rx = w - 32 - (safe ? safe.right : 0);
+                    drawSilkVeil(uiDraw, uiArt, "fe06_top_pause_veil", rx - 94, topY, 198, 32, PALETTE.inkVoid, 0.68, 8);
+                    ctx.texts.put(
+                        "xs",
+                        getActiveTarget().adaptHintSentence("博物馆西厅 · [Esc] 暂歇", ctx.input.inputMode, ctx.input.gamepadLayout),
+                        rx - 6,
+                        topY,
+                        toColor(PALETTE.textMid),
+                        1,
+                        0.5,
+                        TextAlign.Right,
+                        0.6,
+                        0.88,
+                        0.08,
+                    );
+                }
+            }
+
+            // 自由步行交互胶囊：靠近末厅西窗灯亮起「转动西窗灯」，靠近任意展品亮起「观展 · <展品名>」
+            if (!modalOpen && ctx.view.assistHintsEnabled) {
+                if (this.nearLamp) {
+                    const pillX = clamp(lampSx, 110, w - 110);
+                    const pillY = floorY + 214;
+                    drawSilkVeil(uiDraw, uiArt, "fe06_lamp_hint_veil", pillX, pillY, 168, 30, PALETTE.panelBg, 0.88, 8);
+                    uiInkDraw.drawRect(Rect(pillX - 82, pillY - 14, 164, 28), Color(0, 0, 0, 0), 1.0, toColor(PALETTE.amber, 195));
+                    ctx.texts.put(
+                        "xs",
+                        getActiveTarget().adaptHintSentence("[E] 转动西窗灯", ctx.input.inputMode, ctx.input.gamepadLayout),
+                        pillX,
+                        pillY,
+                        toColor(PALETTE.amberCore),
+                        0.5,
+                        0.5,
+                        TextAlign.Center,
+                        0.6,
+                        0.96,
+                    );
+                } else if (this.nearExhibitIdx >= 0) {
+                    const nearEx = MUSEUM_EXHIBITS[this.nearExhibitIdx];
+                    const exSx = clamp(toScreenX(nearEx.worldX), 116, w - 116);
+                    const pillY = floorY + 228;
+                    const label = getActiveTarget().adaptHintSentence("[E] 观展 · " + nearEx.shortName, ctx.input.inputMode, ctx.input.gamepadLayout);
+                    drawSilkVeil(uiDraw, uiArt, "fe06_exhibit_hint_veil", exSx, pillY, 198, 30, PALETTE.panelBg, 0.86, 8);
+                    uiInkDraw.drawRect(Rect(exSx - 96, pillY - 14, 192, 28), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.silkLine, 165));
+                    ctx.texts.put(
+                        "xs",
+                        label,
+                        exSx,
+                        pillY,
+                        toColor(PALETTE.textBright),
+                        0.5,
+                        0.5,
+                        TextAlign.Center,
+                        0.6,
+                        0.95,
+                    );
+                }
+            }
+
+            // 观展特写卡（展开时浮于展厅之上，可翻阅全部 5 件馆藏）
+            if (modalOpen) {
+                const inp = ctx.input;
+                const useUiPtr = inp.uiInside || inp.uiPressed || inp.uiHeld;
+                const ptrInside = useUiPtr ? inp.uiInside : inp.inside;
+                const ptrUi = ptrInside
+                    ? Vec2((useUiPtr ? inp.uiX : inp.mx) / ctx.uiScale, (useUiPtr ? inp.uiY : inp.my) / ctx.uiScale)
+                    : undefined;
+                this.modalHitRects = renderMuseumExhibitModal(
+                    uiDraw,
+                    uiInkDraw,
+                    uiArt,
+                    uiGlow,
+                    ctx.texts,
+                    this.activeExhibitIdx,
+                    ctx.view.archive,
+                    this.inspectedExhibits,
+                    w,
+                    h,
+                    ctx.input.inputMode,
+                    ctx.input.gamepadLayout,
+                    ptrUi,
+                    ptrInside,
+                );
+            } else {
+                this.modalHitRects = undefined;
             }
         }
 
