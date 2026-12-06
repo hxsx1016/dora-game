@@ -126,6 +126,8 @@ export class WatchFrontend {
     private stageTransformActive = true;
     private toastText = "";
     private toastTimer = 0;
+    /** 存档只读/写盘失败时的常驻警告（空串=正常）。 */
+    private saveWarningText = "";
     private tutorialDoneSel = 0;
     /** 3D 城外红布回忆的 1.85 秒温润琥珀滤镜与偏镜延展计时（不改动 lowpoly_world 原 0.54s 契约） */
     private outsideMemory3dTimer = -1;
@@ -623,7 +625,28 @@ export class WatchFrontend {
         return this.toastTimer > 0 ? this.toastText : "";
     }
 
+    /** 设置存档健康警告（只读/写盘失败）；空串清除。 */
+    setSaveWarning(text: string): void {
+        this.saveWarningText = text;
+    }
+
+    getSaveWarning(): string {
+        return this.saveWarningText;
+    }
+
+    private drawSaveWarning(uiW: number): void {
+        if (this.saveWarningText === "") {
+            return;
+        }
+        const cx = uiW * 0.5;
+        const cy = 128 + this.uiSafe.bottom * 0.6;
+        const veilW = Math.max(320, Math.min(uiW - 48, visualTextWidth(this.saveWarningText, 16) + 72));
+        drawSilkVeil(this.uiDraw, this.uiArt, "fe_save_warn_veil", cx, cy, veilW, 34, PALETTE.inkWarm, 0.88, 8);
+        this.texts.put("xs", this.saveWarningText, cx, cy, toColor(PALETTE.rouge), 0.5, 0.5, TextAlign.Center, 1.2, 0.96, 0.08);
+    }
+
     private drawToast(uiW: number): void {
+        this.drawSaveWarning(uiW);
         if (this.toastTimer <= 0 || this.toastText === "") {
             return;
         }

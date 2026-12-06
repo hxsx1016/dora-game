@@ -26,6 +26,7 @@ import {
     markProfilePending, flushProfile as flushSaveProfile, clearProfilePending, profilePending,
     SessionSave, SaveSlotId, saveSession, clearSession, hasSessionSave, setSessionFile, getSessionFile,
     listSaveSlots, loadSlot, saveSlot, deleteSlot, nowUnixSeconds,
+    probeSaveStorage, clearAllSaves, ensureSaveLayout, findMostRecentSlot,
 } from "Script/watch/save";
 import { GatePreviewPreset, ScreenKind } from "Script/watch/fe/ui/menus";
 
@@ -72,6 +73,12 @@ let pendingWindowClampToast = "";
 let startupNoticeShown = false;
 let lastSafeSig = "";
 let safeProbeTimer = 0;
+/** 存档写权限探针结果：只读时标题/暂停页常驻提示，避免玩家以为已保存。 */
+let saveStorageReadonly = false;
+/** 运行中至少发生过一次写盘失败（成功后自动清除提示）。 */
+let saveFailedOnce = false;
+/** 跨局档案损坏时的隔离备份路径（用于启动提示）。 */
+let profileBackup = "";
 const WINDOW_CLOSE_FORCE_COUNT = 4;
 
 function safeSigOf(s: SafeInsets): string {
@@ -421,6 +428,45 @@ function clearSessionForRestart(profileSaved: boolean = flushProfile()): boolean
     return true;
 }
 
+/**
+ * 清除全部存档（标题/暂停的存档页入口）：隔离备份后删除跨局档案、自动档与三个手动槽。
+ * 局内调用时同时放弃当前局回到标题，避免内存里的旧进度被下一次自动存档写回来。
+ */
+function clearAllSaveData(): boolean {
+    clearProfilePending();
+    const ok = clearAllSaves();
+    if (!ok) {
+        fe?.showToast("清除存档失败，请检查目录写权限后重试", 2.8);
+        return false;
+    }
+    profile = emptySave();
+    profileStatus = "missing";
+    profileDetail = "";
+    profileBackup = "";
+    saveFailedOnce = false;
+    storyRun = undefined;
+    play = undefined;
+    current = 0;
+    runPlaySeconds = 0;
+    autosaveTimer = 0;
+    autosaveRetryAt = 0;
+    autosaveCooldown = 0;
+    lastAutosaveSig = "";
+    finishedAutosaveRetryAt = 0;
+    if (fe !== undefined) {
+        fe.menus.setArchiveState(profile);
+        fe.menus.refreshSaveSlots();
+        fe.menus.resetInput();
+        fe.screen = "title";
+        fe.audio.stopRoomTransient();
+    }
+    refreshSaveHealth();
+    input?.clearTransient(true);
+    trimUnusedCache();
+    fe?.showToast("已清除全部存档（备份保留在 backups）", 3.2);
+    return true;
+}
+
 function exportSessionWithMeta(): SessionSave | undefined {
     if (play === undefined) {
         return undefined;
@@ -454,6 +500,30 @@ function sessionMilestoneSignature(p: Play): string {
         + "|" + p.equippedWeapon;
 }
 
+/** 把存档健康度同步给前端：只读常驻警告 + 运行中失败常驻提示，恢复后自动消失。 */
+function refreshSaveHealth(): void {
+    if (fe === undefined) {
+        return;
+    }
+    const warning = saveStorageReadonly
+        ? "存档只读：当前无法写入进度，请检查磁盘空间或目录权限"
+        : (saveFailedOnce ? "自动存档失败，正在重试…" : "");
+    fe.setSaveWarning(warning);
+}
+
+/** 记录一次真实写盘尝试的结果（未真正触发的调用不要记，避免误报）。 */
+function noteSaveAttempt(ok: boolean): void {
+    if (ok) {
+        if (saveFailedOnce) {
+            saveFailedOnce = false;
+            fe?.showToast("存档已恢复", 2.2);
+        }
+    } else if (!saveStorageReadonly) {
+        saveFailedOnce = true;
+    }
+    refreshSaveHealth();
+}
+
 function saveCurrentSession(): boolean {
     if (!canSaveSession() || play === undefined) {
         return false;
@@ -463,6 +533,7 @@ function saveCurrentSession(): boolean {
         return false;
     }
     const ok = saveSession(snap);
+    noteSaveAttempt(ok);
     play.sessionDirty = !ok;
     autosaveRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (ok) {
@@ -484,6 +555,7 @@ function saveToManualSlot(slot: SaveSlotId): boolean {
         return false;
     }
     const ok = saveSlot(slot, snap);
+    noteSaveAttempt(ok);
     fe?.menus.refreshSaveSlots();
     if (ok) {
         fe?.showToast("已保存至" + slotDisplayName(slot), 2.0);
@@ -527,8 +599,21 @@ function resetGateHpBeforeRetry(p: Play): void {
     }
 }
 
+function hasMuseumInProgress(): boolean {
+    const mp = profile.museumPhase;
+    return mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
+}
+
 function continueOfficialStory(): Play | undefined {
-    return loadOfficialSlot("auto");
+    const slot = findMostRecentSlot();
+    if (slot !== undefined) {
+        return loadOfficialSlot(slot);
+    }
+    if (hasMuseumInProgress()) {
+        enterPlayRoom(officialStartIndex(true), "official", true);
+        return play;
+    }
+    return undefined;
 }
 
 function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
@@ -713,11 +798,14 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     root = parent;
 
     // 挂载菜单与游戏前端。
-    // 读档：缺文件按新档起局；损坏/版本不支持时保留原文件并报告，仍可继续玩。
+    // 先完成旧布局迁移并探测写权限，再读档：缺文件按新档起局；损坏/版本不支持时保留原文件并报告。
+    ensureSaveLayout();
+    saveStorageReadonly = !probeSaveStorage();
     const loaded = loadSave();
     profile = loaded.state;
     profileStatus = loaded.status;
     profileDetail = loaded.detail;
+    profileBackup = loaded.backup;
     fe = new WatchFrontend(parent);
     fe.screen = startScreen;
     if (startScreen === "splash") {
@@ -725,6 +813,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     }
     fe.menus.setArchiveState(profile);
     fe.menus.refreshSaveSlots();
+    refreshSaveHealth();
     fe.setVisible(true);
 
     input = new Input();
@@ -735,6 +824,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
     }
     fe.menus.onToggleFullscreen = () => {
         toggleFullscreen();
+    };
+    fe.menus.onClearAllSaves = () => {
+        clearAllSaveData();
     };
     fe.menus.onViewportSettingsChanged = () => {
         applySize();
@@ -994,6 +1086,9 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         saveToSlot: (slot: SaveSlotId) => saveToManualSlot(slot),
         loadFromSlot: (slot: SaveSlotId) => loadOfficialSlot(slot),
         deleteSlot: (slot: SaveSlotId) => deleteSaveSlotById(slot),
+        clearAllSavesNow: () => clearAllSaveData(),
+        getSaveStorageWritable: () => !saveStorageReadonly,
+        getSaveFailed: () => saveFailedOnce,
         canSaveSession: () => canSaveSession(),
         saveNow: () => saveSave(profile),
         getSaveFile,
@@ -1055,11 +1150,15 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
  */
 function flushProfile(): boolean {
     const cur = play;
+    const attempted = (cur !== undefined && cur.archiveDirty) || profilePending();
     if (cur !== undefined && cur.archiveDirty) {
         cur.archiveDirty = false;
         markProfilePending(profile);
     }
     const ok = flushSaveProfile();
+    if (attempted) {
+        noteSaveAttempt(ok);
+    }
     profileRetryAt = ok ? 0 : appClock + AUTOSAVE_INTERVAL_AFTER_WRITE;
     if (!ok && cur !== undefined) {
         cur.archiveDirty = true;
@@ -1086,11 +1185,14 @@ function clearFinishedAutosave(p: Play): void {
     finishedAutosaveRetryAt = undefined;
 }
 
-/** 正式开局的落点：馆内中途退出过就从同一步续读，否则进入无缝第一幕「宁村夜城」（city_night）。 */
-function officialStartIndex(): number {
-    const mp = profile.museumPhase;
-    const inMuseum = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
-    if (inMuseum) {
+/**
+ * 正式开局的落点。
+ * - 新游戏 / 重玩（resume=false）一律从无缝第一幕「宁村夜城」起，绝不因为跨局档案里
+ *   还留着博物馆进度而把新周目直接丢进博物馆；
+ * - 续读（resume=true）仅用于明确的继续入口，此时馆内中途退出才从博物馆同一步接续。
+ */
+function officialStartIndex(resume: boolean = false): number {
+    if (resume && hasMuseumInProgress()) {
         return Math.max(0, roomIndexByKey("museum"));
     }
     const cn = roomIndexByKey("city_night");
@@ -1391,12 +1493,18 @@ function tick(frameDt: number): void {
     if (!startupNoticeShown && fe !== undefined && fe.screen === "title") {
         startupNoticeShown = true;
         const rel = getReleaseConfig();
-        if (rel !== undefined && rel.saveFallbackReason === "readonly") {
+        if (saveStorageReadonly) {
+            fe.showToast("本机无法写入存档：进度不会保存，请检查磁盘空间或目录权限", 5.0);
+        } else if (rel !== undefined && rel.saveFallbackReason === "readonly") {
             fe.showToast("游戏目录不可写，存档已自动回退至用户目录", 4.5);
         } else if (rel !== undefined && rel.migratedFrom !== undefined && rel.migratedFrom !== "") {
             fe.showToast("已自动迁移旧存档至 saves 目录", 3.5);
         } else if (profileStatus === "corrupt" || profileStatus === "unsupported") {
-            fe.showToast(profileStatus === "unsupported" ? "主档案版本不兼容" : "主档案损坏", 4.5);
+            fe.showToast(
+                (profileStatus === "unsupported" ? "主档案版本不兼容" : "主档案损坏")
+                    + "（已隔离备份" + (profileBackup !== "" ? "：" + profileBackup : "") + "，可在游戏设置中清除数据重开）",
+                5.0,
+            );
         } else if (pendingWindowClampToast !== "") {
             fe.showToast(pendingWindowClampToast, 3.5);
             pendingWindowClampToast = "";
