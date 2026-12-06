@@ -115,7 +115,7 @@ const WINDOW_FIT_MIN_H = 360;
 const WINDOW_FIT_MAX = 16384;
 
 /** 根据窗口位置推断桌面尺寸，把超出桌面的窗口尺寸钳回可见范围；无需调整时返回 undefined。 */
-export function fitWindowSizeToDesktop(winW: number, winH: number, posX: number, posY: number): Size | undefined {
+export function fitWindowSizeToDesktop(winW: number, winH: number, posX: number, posY: number): Size.Type | undefined {
     if (!(winW > 0) || !(winH > 0)) {
         return undefined;
     }
@@ -173,7 +173,7 @@ function runWindowFitProbe(frameDt: number): void {
             saveControlSettings(input.settings);
         }
         if (fe !== undefined && ws.width > 0 && fitted.width < ws.width * 0.85) {
-            fe.showToast("窗口尺寸超出当前屏幕，已自动适配", 3.5);
+            fe.showToast("窗口超出屏幕，已自动缩小", 3.5);
         }
     } catch {
         // 无头或宿主不支持窗口操作时静默跳过

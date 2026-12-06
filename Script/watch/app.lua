@@ -149,7 +149,7 @@ function runWindowFitProbe(frameDt) -- 150
 				saveControlSettings(input.settings) -- 173
 			end -- 173
 			if fe ~= nil and ws.width > 0 and fitted.width < ws.width * 0.85 then -- 173
-				fe:showToast("窗口尺寸超出当前屏幕，已自动适配", 3.5) -- 176
+				fe:showToast("窗口超出屏幕，已自动缩小", 3.5) -- 176
 			end -- 176
 		end) -- 176
 		if ____try and ____hasReturned then -- 176
