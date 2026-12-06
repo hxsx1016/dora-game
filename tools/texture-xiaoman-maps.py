@@ -11,11 +11,17 @@ Key upgrades:
   within 0.5 seconds while preserving atmospheric nocturnal mood.
 """
 
+import io
 import json
 import math
 import os
 import struct
 import sys
+
+try:
+    from PIL import Image as _PilImage
+except ImportError:
+    _PilImage = None
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPT_DIR)
@@ -69,7 +75,19 @@ def _fbm(u: float, v: float, base_p: int, seed: int) -> float:
 
 # ---------------------------------------------------------------- Calibrated 14-Slot Ming PBR Synthesis
 
-def make_pbr_maps(mat_name: str, room: str, size: int = 128):
+def _encode_opaque_png(size: int, rgba: bytearray, target_size: int = 0) -> bytes:
+    """将不透明贴图编码为最紧 RGB 无损 PNG（无 Pillow 时回退原始 RGBA 编码）。"""
+    if _PilImage is None:
+        return encode_png_rgba(size, size, rgba)
+    im = _PilImage.frombytes("RGBA", (size, size), bytes(rgba)).convert("RGB")
+    if target_size > 0 and target_size != size:
+        im = im.resize((target_size, target_size), _PilImage.Resampling.BILINEAR)
+    buf = io.BytesIO()
+    im.save(buf, format="PNG", optimize=True, compress_level=9)
+    return buf.getvalue()
+
+
+def make_pbr_maps(mat_name: str, room: str, size: int = 128, compact: bool = False):
     """Synthesize (albedo_png, normal_png, mr_png) with physically calibrated dark-Ming reflectance."""
     albedo = bytearray(size * size * 4)
     mr = bytearray(size * size * 4)  # glTF: G=roughness, B=metallic
@@ -315,6 +333,13 @@ def make_pbr_maps(mat_name: str, room: str, size: int = 128):
             normal[o + 2] = clamp_u8((nz * inv * 0.5 + 0.5) * 255.0)
             normal[o + 3] = 255
 
+    if compact:
+        aux_size = max(48, (size * 2) // 3)
+        return (
+            _encode_opaque_png(size, albedo),
+            _encode_opaque_png(size, normal, aux_size),
+            _encode_opaque_png(size, mr, aux_size),
+        )
     return (
         encode_png_rgba(size, size, albedo),
         encode_png_rgba(size, size, normal),
@@ -392,7 +417,7 @@ def process_room(room: str):
     new_mat_map = {}
     for m_idx, m in enumerate(old_mats):
         mname = m.get("name", "M_xm3d_stone")
-        alb_png, nrm_png, mr_png = make_pbr_maps(mname, room, size=tex_size)
+        alb_png, nrm_png, mr_png = make_pbr_maps(mname, room, size=tex_size, compact=is_world_chunk)
         t_alb = glb.add_png_texture(alb_png, sampler_repeat, name=f"{room}_{mname}_alb")
         t_nrm = glb.add_png_texture(nrm_png, sampler_repeat, name=f"{room}_{mname}_nrm")
         t_mr  = glb.add_png_texture(mr_png, sampler_repeat, name=f"{room}_{mname}_mr")

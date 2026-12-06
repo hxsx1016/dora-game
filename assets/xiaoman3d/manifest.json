@@ -13199,7 +13199,7 @@
     {
       "room": "xm_world_0",
       "triangles": 4780,
-      "bytes": 858996,
+      "bytes": 664368,
       "items": [
         {
           "layer": "gameplay",
@@ -17235,7 +17235,7 @@
     {
       "room": "xm_world_1",
       "triangles": 2972,
-      "bytes": 725732,
+      "bytes": 513392,
       "items": [
         {
           "layer": "gameplay",
@@ -19979,7 +19979,7 @@
     {
       "room": "xm_world_2",
       "triangles": 5652,
-      "bytes": 849540,
+      "bytes": 714676,
       "items": [
         {
           "layer": "gameplay",
@@ -23403,7 +23403,7 @@
     {
       "room": "xm_world_3",
       "triangles": 5244,
-      "bytes": 822084,
+      "bytes": 687220,
       "items": [
         {
           "layer": "gameplay",
@@ -26504,7 +26504,7 @@
     {
       "room": "xm_world_4",
       "triangles": 1704,
-      "bytes": 434376,
+      "bytes": 308672,
       "items": [
         {
           "layer": "gameplay",
