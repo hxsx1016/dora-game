@@ -499,12 +499,15 @@ export class WatchFrontend {
         this.syncRuntimeHooks();
         const prevRoomKey = this.boundPlay !== undefined ? this.boundPlay.room.key : "";
         const preserveCarryOver = prevRoomKey !== "" && prevRoomKey !== p.room.key && p.run.source === "official";
+        const seamless3DGateHandoff = prevRoomKey === "city_night" && p.room.key === "xiaoman_journey";
         this.boundPlay = p;
         p.useEscortDeathSummary = true;
         p.openTalentDraft();
         p.worldMapper = (sx: number, sy: number) => this.cam.screenToWorld(sx, sy);
-        this.xiaoman3d.hide();
-        this.cam.projection = undefined;
+        if (!seamless3DGateHandoff) {
+            this.xiaoman3d.hide();
+            this.cam.projection = undefined;
+        }
         this.cam.snap(p, w, h);
         this.adapter.reset(p);
         this.contract.resetForRoom(p);
@@ -520,7 +523,7 @@ export class WatchFrontend {
         this.hud.reset(p);
         this.waypoints.reset();
         this.jitTip.dismiss();
-        this.narrative.onEnterRoom(p.room.key, preserveCarryOver);
+        this.narrative.onEnterRoom(p.room.key, preserveCarryOver, seamless3DGateHandoff);
 
         const initView = this.contract.peekSnapshot(p);
         if (this.plugins.length > 0) {
@@ -1118,7 +1121,7 @@ export class WatchFrontend {
         const towerLive = towerPl !== undefined ? towerPl.getLiveState() : undefined;
 
         const rawClothMem = lpPl !== undefined ? lpPl.getOutsideMemoryProgress() : 0;
-        if (p.room.key === "outside") {
+        if (p.room.key === "outside" || p.room.key === "xiaoman_journey") {
             const beatTriggered = ev.storyBeats.some((b) => b.beat === "red_cart_memory");
             if (!this.outsideMemory3dDone && (rawClothMem > 0.001 || beatTriggered)) {
                 this.outsideMemory3dDone = true;
@@ -1272,7 +1275,7 @@ export class WatchFrontend {
             const canSaveCurrent = p.run.source === "official"
                 && !p.run.finished
                 && p.room.key !== "museum"
-                && !(p.room.key === "tower" && p.phase === "tower-end");
+                && !((p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase === "tower-end");
             if (pauseFullscreen) {
                 this.useFullscreenTransform(false);
             }

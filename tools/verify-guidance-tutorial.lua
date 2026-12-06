@@ -53,9 +53,10 @@ local DT = 1 / 60
 -- ============================================================================
 print("== 1. 全 19 个正式关 + 兼容房目标与空间信标覆盖 ==")
 do
-	check("1.0 ROOMS 前 20 房不偏移并追加 2 张无缝长图，TUTORIAL_ROOM 独立导出",
-		#rooms.ROOMS == 22 and rooms.ROOMS[1].key == "prologue" and rooms.ROOMS[20].key == "museum"
+	check("1.0 ROOMS 前 20 房不偏移并追加 3 张无缝长图，TUTORIAL_ROOM 独立导出",
+		#rooms.ROOMS == 23 and rooms.ROOMS[1].key == "prologue" and rooms.ROOMS[20].key == "museum"
 			and rooms.ROOMS[21].key == "city_night" and rooms.ROOMS[22].key == "north_road"
+			and rooms.ROOMS[23].key == "xiaoman_journey"
 			and tutmod.TUTORIAL_ROOM.key == "tutorial",
 		"ROOMS=" .. tostring(#rooms.ROOMS))
 
@@ -82,6 +83,7 @@ do
 		{ key = "outside", role = "xiaoman", route = "child" },
 		{ key = "village", role = "xiaoman", route = "child" },
 		{ key = "forest", role = "xiaoman", route = "child" },
+		{ key = "xiaoman_journey", role = "xiaoman", route = "child" },
 		{ key = "tower", phase = "tower-wait", role = "xiaoman", route = "child" },
 		{ key = "tower", phase = "tower-enter", role = "xiaoman", route = "child" },
 		{ key = "tower", phase = "tower-desk", role = "xiaoman", route = "child" },

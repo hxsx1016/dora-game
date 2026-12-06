@@ -10,6 +10,8 @@ local ____rooms = require("Script.watch.rooms") -- 11
 local CULVERT = ____rooms.CULVERT -- 11
 local FOREST_BURROW = ____rooms.FOREST_BURROW -- 11
 local FOREST_BUSH_ZONES = ____rooms.FOREST_BUSH_ZONES -- 11
+local XIAOMAN_WORLD = ____rooms.XIAOMAN_WORLD -- 11
+local XIAOMAN_WORLD_BUSH_ZONES = ____rooms.XIAOMAN_WORLD_BUSH_ZONES -- 11
 local CART_REACH_HINT = 56 -- 67
 local PROLOGUE_CABINET_LOCAL_X = 132 -- 68
 local WORLD_UNITS_PER_STEP = 38 -- 69
@@ -305,7 +307,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 	if (key == "gate" or key == "city_night") and (p.phase == "gate-count" or p.phase == "gate-farewell" or p.phase == "gate-hand") then -- 320
 		return emptyGuide(p) -- 323
 	end -- 323
-	if key == "tower" and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 323
+	if (key == "tower" or key == "xiaoman_journey") and (p.phase == "tower-knock" or p.phase == "tower-given" or p.phase == "tower-end") then -- 323
 		return emptyGuide(p) -- 326
 	end -- 326
 	if key == "museum" and p.phase == "museum-knock" then -- 326
@@ -321,7 +323,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 				waypoints = {} -- 335
 			} -- 335
 		end -- 335
-		if p.childMode and key == "outside" and p.checkpoint < p.room.arch.x1 then -- 335
+		if p.childMode and (key == "outside" or key == "xiaoman_journey") and p.checkpoint < p.room.arch.x1 and p.player.x < XIAOMAN_WORLD.outsideEndX then -- 335
 			local inArch = p.cartDocked and p.player.y <= p.room.arch.y + 22 and p.player.x >= p.room.arch.x0 + 8 -- 338
 			if not inArch then -- 338
 				local headline = not p.cartDocked and "红布车右边伸着车柄，前面是个空车窝。" or (p.player.y > p.room.arch.y + 22 and "车轮落进窝里，左边的石阶通向拱下。" or "拱下的铁栓收起来了，伏低身子就能过去。") -- 340
@@ -334,7 +336,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 				} -- 343
 			end -- 343
 		end -- 343
-		if key == "tower" then -- 343
+		if key == "tower" or key == "xiaoman_journey" and (string.find(p.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 343
 			if p.phase == "tower-wait" then -- 343
 				return { -- 347
 					actorRole = role, -- 347
@@ -2644,6 +2646,354 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 			waypoints = {exitWp} -- 2508
 		} -- 2508
 	end -- 2508
-	return emptyGuide(p) -- 2512
+	if key == "xiaoman_journey" then -- 2508
+		local px = p.player.x -- 2514
+		if px >= XIAOMAN_WORLD.towerApproachX or (string.find(p.phase, "tower-", nil, true) or 0) - 1 == 0 then -- 2514
+			local doorX = XIAOMAN_WORLD.towerDoorX -- 2517
+			local deskX = (XIAOMAN_WORLD.towerDeskX0 + XIAOMAN_WORLD.towerDeskX1) * 0.5 -- 2518
+			if p.phase == "tower-wait" then -- 2518
+				local nearDoor = p:isNearTowerDoor() -- 2520
+				return { -- 2521
+					actorRole = "xiaoman", -- 2522
+					cue = nearDoor and "叩" or "行", -- 2523
+					headline = nearDoor and "按 [E] 轻敲木门两下" or "走到北塔木门前，按 [E] 轻敲两下", -- 2524
+					urgent = nearDoor, -- 2525
+					stepProgress = {current = 1, total = 3}, -- 2526
+					waypoints = {{ -- 2527
+						id = "xj_tower_door", -- 2528
+						label = "北塔木门", -- 2528
+						category = "interact", -- 2528
+						worldX = doorX, -- 2529
+						worldY = 96, -- 2529
+						depth = 0, -- 2529
+						primary = true, -- 2529
+						groundRingRadius = 34, -- 2530
+						groundY = 0, -- 2530
+						depthAlignTolerance = 0, -- 2530
+						promptYieldRadius = 68 -- 2530
+					}} -- 2530
+				} -- 2530
+			end -- 2530
+			if p.phase == "tower-enter" then -- 2530
+				return { -- 2535
+					actorRole = "xiaoman", -- 2536
+					cue = "行", -- 2537
+					headline = "塔门已开 —— 跨过门槛，走向值夜桌", -- 2538
+					urgent = false, -- 2539
+					stepProgress = {current = 2, total = 3}, -- 2540
+					waypoints = {{ -- 2541
+						id = "xj_tower_desk", -- 2542
+						label = "值夜桌", -- 2542
+						category = "move", -- 2542
+						worldX = deskX, -- 2543
+						worldY = 56, -- 2543
+						depth = 0, -- 2543
+						primary = true, -- 2543
+						groundRingRadius = 34, -- 2544
+						groundY = 0, -- 2544
+						depthAlignTolerance = 0, -- 2544
+						promptYieldRadius = 64 -- 2544
+					}} -- 2544
+				} -- 2544
+			end -- 2544
+			if p.phase == "tower-desk" then -- 2544
+				local nearDesk = p:isNearTowerDesk() -- 2549
+				return { -- 2550
+					actorRole = "xiaoman", -- 2551
+					cue = "交", -- 2552
+					headline = nearDesk and "长按 [E] 交出红布袋、铜腰牌与纸条" or "走到值夜桌前，长按 [E] 交出红布袋、铜腰牌与纸条", -- 2553
+					urgent = nearDesk, -- 2554
+					stepProgress = {current = 3, total = 3}, -- 2555
+					waypoints = {{ -- 2556
+						id = "xj_tower_handover", -- 2557
+						label = "交物登籍", -- 2557
+						category = "interact", -- 2557
+						worldX = deskX, -- 2558
+						worldY = 58, -- 2558
+						depth = 0, -- 2558
+						primary = true, -- 2558
+						groundRingRadius = 36, -- 2559
+						groundY = 0, -- 2559
+						depthAlignTolerance = 0, -- 2559
+						promptYieldRadius = 72 -- 2559
+					}} -- 2559
+				} -- 2559
+			end -- 2559
+			return emptyGuide(p) -- 2563
+		end -- 2563
+		if px >= XIAOMAN_WORLD.culvertX1 then -- 2563
+			if p.dogState == "chase" then -- 2563
+				local nearBush = XIAOMAN_WORLD_BUSH_ZONES[1] -- 2569
+				local bestD = 1000000000 -- 2570
+				local bi = 0 -- 2571
+				do -- 2571
+					bi = 0 -- 2572
+					while bi < #XIAOMAN_WORLD_BUSH_ZONES do -- 2572
+						local bz = XIAOMAN_WORLD_BUSH_ZONES[bi + 1] -- 2573
+						local d = math.abs((bz.x0 + bz.x1) * 0.5 - px) -- 2574
+						if d < bestD then -- 2574
+							bestD = d -- 2575
+							nearBush = bz -- 2575
+						end -- 2575
+						bi = bi + 1 -- 2572
+					end -- 2572
+				end -- 2572
+				return { -- 2577
+					actorRole = "xiaoman", -- 2578
+					cue = "危", -- 2579
+					headline = "猎犬追来了 —— 钻进草丛或树根窄洞蹲下，或过溪上山道甩开", -- 2580
+					urgent = true, -- 2581
+					stepProgress = {current = 3, total = 4}, -- 2582
+					waypoints = {{ -- 2583
+						id = "xj_dog_cover", -- 2584
+						label = nearBush.label, -- 2584
+						category = "defend", -- 2584
+						worldX = (nearBush.x0 + nearBush.x1) * 0.5, -- 2585
+						worldY = 42, -- 2585
+						depth = (nearBush.depth.min + nearBush.depth.max) * 0.5, -- 2585
+						primary = true, -- 2586
+						urgent = true, -- 2586
+						groundRingRadius = 34, -- 2586
+						groundY = 0, -- 2586
+						depthAlignTolerance = 24, -- 2586
+						promptYieldRadius = 56 -- 2586
+					}} -- 2586
+				} -- 2586
+			end -- 2586
+			if p.dogState == "ear" then -- 2586
+				return { -- 2591
+					actorRole = "xiaoman", -- 2592
+					cue = "警", -- 2593
+					headline = "猎犬竖耳了 —— 立刻停步并按住 [Ctrl] 蹲下别出声", -- 2594
+					urgent = true, -- 2595
+					stepProgress = {current = 3, total = 4}, -- 2596
+					waypoints = {} -- 2597
+				} -- 2597
+			end -- 2597
+			if px >= XIAOMAN_WORLD.forestCreekX0 then -- 2597
+				return { -- 2601
+					actorRole = "xiaoman", -- 2602
+					cue = "行", -- 2603
+					headline = "北塔暖灯就在前方 —— 沿青石山道一路向东走到塔门", -- 2604
+					urgent = false, -- 2605
+					stepProgress = {current = 4, total = 4}, -- 2606
+					waypoints = {{ -- 2607
+						id = "xj_road_tower", -- 2608
+						label = "北塔门廊", -- 2608
+						category = "move", -- 2608
+						worldX = XIAOMAN_WORLD.towerDoorX, -- 2609
+						worldY = 96, -- 2609
+						depth = 0, -- 2609
+						primary = true, -- 2609
+						groundRingRadius = 36, -- 2610
+						groundY = 0, -- 2610
+						depthAlignTolerance = 0, -- 2610
+						promptYieldRadius = 72 -- 2610
+					}} -- 2610
+				} -- 2610
+			end -- 2610
+			return { -- 2614
+				actorRole = "xiaoman", -- 2615
+				cue = "潜", -- 2616
+				headline = "借草丛与树根窄洞避开猎犬，沿夜松林向东走到溪湾灯下", -- 2617
+				urgent = false, -- 2618
+				stepProgress = {current = 3, total = 4}, -- 2619
+				waypoints = {{ -- 2620
+					id = "xj_forest_creek", -- 2621
+					label = "溪湾水灯", -- 2621
+					category = "move", -- 2621
+					worldX = XIAOMAN_WORLD.forestLanternX, -- 2622
+					worldY = 64, -- 2622
+					depth = 0, -- 2622
+					primary = true, -- 2622
+					groundRingRadius = 32, -- 2623
+					groundY = 0, -- 2623
+					depthAlignTolerance = 0, -- 2623
+					promptYieldRadius = 68 -- 2623
+				}} -- 2623
+			} -- 2623
+		end -- 2623
+		if px >= XIAOMAN_WORLD.outsideEndX then -- 2623
+			if p.scavChase then -- 2623
+				return { -- 2631
+					actorRole = "xiaoman", -- 2632
+					cue = "危", -- 2633
+					headline = "拾荒者追来了 —— 蹲进木桌下躲避，或钻进右墙砖拱暗渠甩开", -- 2634
+					urgent = true, -- 2635
+					stepProgress = {current = 2, total = 4}, -- 2636
+					waypoints = {{ -- 2637
+						id = "xj_scav_hide", -- 2638
+						label = p.passed and "右墙暗渠" or "木桌下", -- 2638
+						category = "defend", -- 2638
+						worldX = p.passed and XIAOMAN_WORLD.culvertX0 + 40 or (XIAOMAN_WORLD.villageTableX0 + XIAOMAN_WORLD.villageTableX1) * 0.5, -- 2639
+						worldY = 42, -- 2640
+						depth = 0, -- 2640
+						primary = true, -- 2640
+						urgent = true, -- 2640
+						groundRingRadius = 30, -- 2641
+						groundY = 0, -- 2641
+						depthAlignTolerance = 24, -- 2641
+						promptYieldRadius = 56 -- 2641
+					}} -- 2641
+				} -- 2641
+			end -- 2641
+			if not p.passed then -- 2641
+				if p.hasBottle then -- 2641
+					return { -- 2647
+						actorRole = "xiaoman", -- 2648
+						cue = "诱", -- 2649
+						headline = "按住 [F] 瞄准右侧铁盆或砖地松手投瓶，趁他走开钻过木桌", -- 2650
+						urgent = false, -- 2651
+						stepProgress = {current = 2, total = 4}, -- 2652
+						waypoints = {{ -- 2653
+							id = "xj_vil_basin", -- 2654
+							label = "右侧铁盆", -- 2654
+							category = "throw", -- 2654
+							worldX = XIAOMAN_WORLD.villageBasinX, -- 2655
+							worldY = 36, -- 2655
+							depth = 18, -- 2655
+							primary = true, -- 2655
+							groundRingRadius = 28, -- 2656
+							groundY = 0, -- 2656
+							depthAlignTolerance = 0, -- 2656
+							promptYieldRadius = 56 -- 2656
+						}} -- 2656
+					} -- 2656
+				end -- 2656
+				if p:bottleOnShelf() and px < XIAOMAN_WORLD.villageTableX0 then -- 2656
+					local ____temp_101 = {current = 2, total = 4} -- 2666
+					local ____opt_99 = p.room.bottle -- 2666
+					return { -- 2661
+						actorRole = "xiaoman", -- 2662
+						cue = "潜", -- 2663
+						headline = "先到瓶架前按 [E] 拾起陶瓶，或趁隙按住 [Ctrl] 蹲钻木桌", -- 2664
+						urgent = false, -- 2665
+						stepProgress = ____temp_101, -- 2666
+						waypoints = {{ -- 2667
+							id = "xj_vil_bottle", -- 2668
+							label = "陶瓶架", -- 2668
+							category = "interact", -- 2668
+							worldX = ____opt_99 and ____opt_99.x or 2112, -- 2669
+							worldY = 64, -- 2669
+							depth = 0, -- 2669
+							primary = true, -- 2669
+							groundRingRadius = 28, -- 2670
+							groundY = 0, -- 2670
+							depthAlignTolerance = 24, -- 2670
+							promptYieldRadius = 56 -- 2670
+						}} -- 2670
+					} -- 2670
+				end -- 2670
+				return { -- 2674
+					actorRole = "xiaoman", -- 2675
+					cue = "潜", -- 2676
+					headline = "趁拾荒者背身时，按住 [Ctrl] 蹲下钻过院中木桌", -- 2677
+					urgent = false, -- 2678
+					stepProgress = {current = 2, total = 4}, -- 2679
+					waypoints = {{ -- 2680
+						id = "xj_vil_table", -- 2681
+						label = "木桌下", -- 2681
+						category = "move", -- 2681
+						worldX = (XIAOMAN_WORLD.villageTableX0 + XIAOMAN_WORLD.villageTableX1) * 0.5, -- 2682
+						worldY = 42, -- 2682
+						depth = 0, -- 2682
+						primary = true, -- 2682
+						groundRingRadius = 32, -- 2683
+						groundY = 0, -- 2683
+						depthAlignTolerance = 24, -- 2683
+						promptYieldRadius = 56 -- 2683
+					}} -- 2683
+				} -- 2683
+			end -- 2683
+			return { -- 2687
+				actorRole = "xiaoman", -- 2688
+				cue = "潜", -- 2689
+				headline = "走到右院墙底砖拱暗渠，按住 [Ctrl] 蹲下向东钻入北塔密林", -- 2690
+				urgent = false, -- 2691
+				stepProgress = {current = 2, total = 4}, -- 2692
+				waypoints = {{ -- 2693
+					id = "xj_vil_culvert", -- 2694
+					label = "右墙砖拱暗渠", -- 2694
+					category = "move", -- 2694
+					worldX = XIAOMAN_WORLD.culvertX0 + 40, -- 2695
+					worldY = 36, -- 2695
+					depth = 0, -- 2695
+					primary = true, -- 2695
+					groundRingRadius = 32, -- 2696
+					groundY = 0, -- 2696
+					depthAlignTolerance = 24, -- 2696
+					promptYieldRadius = 64 -- 2696
+				}} -- 2696
+			} -- 2696
+		end -- 2696
+		if not p.cartDocked then -- 2696
+			local onDeck = p.player.y >= 72 -- 2703
+			local handleX = p.cartAxle + p.room.cart.handleOffset -- 2704
+			return { -- 2705
+				actorRole = "xiaoman", -- 2706
+				cue = "机", -- 2707
+				headline = onDeck and "到红布车右柄旁按住 [E] + [D] 将车拉入车窝，抬起拱下铁栓" or "穿过木栈道走上石阶，去把上层红布车拉入车窝", -- 2708
+				urgent = false, -- 2711
+				stepProgress = {current = 1, total = 4}, -- 2712
+				waypoints = {{ -- 2713
+					id = "xj_out_cart", -- 2714
+					label = onDeck and "红布车柄" or "上层石阶", -- 2714
+					category = onDeck and "interact" or "move", -- 2714
+					worldX = onDeck and handleX or 510, -- 2715
+					worldY = onDeck and 128 or 48, -- 2715
+					depth = 0, -- 2715
+					primary = true, -- 2715
+					groundRingRadius = 30, -- 2716
+					groundY = onDeck and 96 or 0, -- 2716
+					depthAlignTolerance = 24, -- 2716
+					promptYieldRadius = 60 -- 2716
+				}} -- 2716
+			} -- 2716
+		end -- 2716
+		if px < XIAOMAN_WORLD.outsideArchX1 then -- 2716
+			local onDeck = p.player.y > p.room.arch.y + 22 -- 2721
+			return { -- 2722
+				actorRole = "xiaoman", -- 2723
+				cue = "行", -- 2724
+				headline = onDeck and "车轮已落窝 —— 走回左侧石阶下地，穿过低拱" or "拱下铁栓已抬起 —— 按住 [Ctrl] 蹲下穿过低拱", -- 2725
+				urgent = false, -- 2726
+				stepProgress = {current = 1, total = 4}, -- 2727
+				waypoints = {{ -- 2728
+					id = "xj_out_arch", -- 2729
+					label = onDeck and "下层石阶" or "城外低拱", -- 2729
+					category = "move", -- 2729
+					worldX = onDeck and 500 or (XIAOMAN_WORLD.outsideArchX0 + XIAOMAN_WORLD.outsideArchX1) * 0.5, -- 2730
+					worldY = onDeck and 36 or 34, -- 2731
+					depth = 0, -- 2731
+					primary = true, -- 2731
+					groundRingRadius = 30, -- 2732
+					groundY = 0, -- 2732
+					depthAlignTolerance = 24, -- 2732
+					promptYieldRadius = 56 -- 2732
+				}} -- 2732
+			} -- 2732
+		end -- 2732
+		return { -- 2736
+			actorRole = "xiaoman", -- 2737
+			cue = "行", -- 2738
+			headline = "沿墙根双阶与城郊荒道向东走，穿过残门进废弃空村", -- 2739
+			urgent = false, -- 2740
+			stepProgress = {current = 1, total = 4}, -- 2741
+			waypoints = {{ -- 2742
+				id = "xj_out_village", -- 2743
+				label = "荒村残门", -- 2743
+				category = "move", -- 2743
+				worldX = XIAOMAN_WORLD.villageStartX, -- 2744
+				worldY = 64, -- 2744
+				depth = 0, -- 2744
+				primary = true, -- 2744
+				groundRingRadius = 34, -- 2745
+				groundY = 0, -- 2745
+				depthAlignTolerance = 0, -- 2745
+				promptYieldRadius = 68 -- 2745
+			}} -- 2745
+		} -- 2745
+	end -- 2745
+	return emptyGuide(p) -- 2750
 end -- 298
 return ____exports -- 298

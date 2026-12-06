@@ -1,6 +1,6 @@
 import { App, Cache, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
-import { ROOMS, roomIndexByKey } from "Script/watch/rooms";
+import { ROOMS, roomIndexByKey, XIAOMAN_WORLD } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
 import { Play } from "Script/watch/play";
 import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
@@ -408,7 +408,7 @@ function canSaveSession(): boolean {
     if (storyRun.source !== "official" || play.run.source !== "official" || play.run.finished) {
         return false;
     }
-    if (play.room.key === "tutorial" || play.room.key === "museum" || (play.room.key === "tower" && play.phase === "tower-end")) {
+    if (play.room.key === "tutorial" || play.room.key === "museum" || ((play.room.key === "tower" || play.room.key === "xiaoman_journey") && play.phase === "tower-end")) {
         return false;
     }
     return true;
@@ -585,7 +585,7 @@ function isScriptedPhaseLocked(roomKey: string, phase: string): boolean {
             return true;
         }
     }
-    if (roomKey === "tower") {
+    if (roomKey === "tower" || roomKey === "xiaoman_journey") {
         return phase === "tower-given";
     }
     return false;
@@ -765,7 +765,7 @@ function loadOfficialSlot(slot: SaveSlotId): Play | undefined {
             if (s.playerX >= 760) cur.northCarryDone = true;
             if (s.playerX >= 2460) cur.northBenchRestDone = true;
         }
-        if (cur.room.key === "village") {
+        if (cur.room.key === "village" || cur.room.key === "xiaoman_journey") {
             if (s.hasBottle === true) cur.hasBottle = true;
             if (s.villagePassed === true) cur.passed = true;
         }
@@ -1217,7 +1217,7 @@ export function applyChapterPreviewRoute(
         targetRun.joined = true;
         return;
     }
-    if (roomKey === "outside" || roomKey === "village" || roomKey === "forest"
+    if (roomKey === "xiaoman_journey" || roomKey === "outside" || roomKey === "village" || roomKey === "forest"
         || (roomKey === "tower" && routeOverride !== "soldier")) {
         targetRun.story.route = "child";
         targetRun.story.settled = true;
@@ -1293,6 +1293,9 @@ function enterPlayRoom(
             fe?.cam.snap(firstPlay, stageVp.stageW, stageVp.stageH);
         } else if (key === "north_road" && zoneIdx !== undefined) {
             firstPlay.applyNorthRoadZone(zoneIdx);
+            fe?.cam.snap(firstPlay, stageVp.stageW, stageVp.stageH);
+        } else if (key === "xiaoman_journey" && zoneIdx !== undefined) {
+            firstPlay.applyXiaomanJourneyZone(zoneIdx);
             fe?.cam.snap(firstPlay, stageVp.stageW, stageVp.stageH);
         } else if ((key === "prologue" || key === "city_night")
             && ((fresh && source === "official") || source === "chapter")) {
@@ -1615,11 +1618,21 @@ function applyRoomTransition(p: Play): boolean {
         // 共通线尾进入城门守点时以满血起手，避免 C2 战损无提示锁死男主线 80% 门槛。
         storyRun.story.hp = storyRun.story.maxHp;
     }
+    const fromCityGateToXiaoman = p.room.key === "city_night" && key === "xiaoman_journey";
+    const handoffDepth = p.player.depth;
     current = idx;
     trimUnusedCache();
     ensurePlay();
     const fresh = play;
     if (fresh !== undefined) {
+        if (fromCityGateToXiaoman) {
+            // 从北城门外 gate-walk (doorX + 130) 无缝踏上 xiaoman_journey 木栈道对应位置，保留纵深与面朝，零视觉跳变。
+            fresh.placeActorSafely(fresh.player, XIAOMAN_WORLD.gateDoorX + 130, 0, handoffDepth);
+            fresh.player.facing = 1;
+            fresh.cam.x = fresh.player.x;
+            fresh.cam.y = fresh.player.y + 46;
+            fe?.cam.snap(fresh, stageVp.stageW, stageVp.stageH);
+        }
         if (p.restartStory && (ROOMS[current].key === "prologue" || ROOMS[current].key === "city_night") && storyRun?.source === "official") {
             fresh.phase = "prologue-wake";
         }
@@ -1857,7 +1870,7 @@ function tickFrontend(frameDt: number): void {
     }
 
     // 北塔尾声满 8 秒读完后，按确认键（E / 左键 / 手柄确认 / 触屏）收页进入片尾落款与史话入口
-    if (!p.paused && p.room.key === "tower" && p.phase === "tower-end") {
+    if (!p.paused && (p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase === "tower-end") {
         if (input.navConfirm) {
             input.interact.pressed = true;
         }
@@ -1930,7 +1943,11 @@ function tickFrontend(frameDt: number): void {
                 ? p.cityZone
                 : (p.room.key === "north_road"
                     ? ((p.player.x - p.ox) < 1900 ? 0 : ((p.player.x - p.ox) < 3600 ? 1 : 2))
-                    : undefined);
+                    : (p.room.key === "xiaoman_journey"
+                        ? (p.player.x < XIAOMAN_WORLD.outsideEndX ? 0
+                            : (p.player.x < XIAOMAN_WORLD.culvertX1 ? 1
+                                : (p.player.x < XIAOMAN_WORLD.towerApproachX && p.phase.indexOf("tower-") !== 0 ? 2 : 3)))
+                        : undefined));
             fe.menus.openChapters(current, p.storyRoute, activeZone);
             fe.screen = "chapters";
         } else if (pauseAct.type === "toggleFullscreen") {
@@ -1961,7 +1978,8 @@ function tickFrontend(frameDt: number): void {
         return;
     }
 
-    const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
+    const inTowerEnding = (p.room.key === "tower" || p.room.key === "xiaoman_journey")
+        && p.phase.indexOf("tower-") === 0 && p.phase !== "tower-wait";
     const inCutscene = isCutsceneBlockingPlay(p)
         || ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-escape")
         || ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-wait");

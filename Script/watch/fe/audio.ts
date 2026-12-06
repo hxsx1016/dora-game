@@ -2620,8 +2620,9 @@ export class AudioDirector {
             const landX = typeof e.data.x === "number" ? e.data.x : p.bottleLandX;
             if (typeof e.data.surface === "string") {
                 surface = e.data.surface;
-            } else if (p.room.key === "village") {
-                if (Math.abs(landX - (p.ox + VILLAGE_BASIN_OFFSET_X)) <= VILLAGE_BASIN_HIT_RADIUS) {
+            } else if (p.room.key === "village" || p.room.key === "xiaoman_journey") {
+                const bx = p.room.basinX !== undefined ? p.room.basinX : (p.ox + VILLAGE_BASIN_OFFSET_X);
+                if (Math.abs(landX - bx) <= VILLAGE_BASIN_HIT_RADIUS) {
                     surface = "iron";
                 } else if (p.room.softX !== undefined && Math.abs(landX - p.room.softX) <= VILLAGE_SOFT_HIT_RADIUS) {
                     surface = "soft";

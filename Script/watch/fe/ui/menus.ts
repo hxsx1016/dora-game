@@ -234,24 +234,40 @@ const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
         ruleHint: "双人线结局（2D 像素）：正式局由此线抵达北塔，即记入「团圆」通关档案。",
         previewSlotOverride: "slide_tower_room_m03_warm",
     },
-    // ── 小满独行线 · 独赴北塔（真 3D 视角，受伤 <80%，索引 8..11） ──
+    // ── 小满独行线 · 独赴北塔（真 3D 视角，无缝合体大世界 xiaoman_journey，受伤 <80%，索引 8..11） ──
     {
-        key: "outside", track: "child", col: 0, visualMode: "3d",
+        key: "xiaoman_journey", zoneIdx: 0, track: "child", col: 0, visualMode: "3d", route: "child",
+        actCodeOverride: "独行·一",
+        titleOverride: "城外 · 栈台与低拱",
+        shortNameOverride: "城外栈台",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门守点结束血量 < 80%（默认掉血即入），视角切换为真 3D。",
+        whisperOverride: "城门已合。跨过木栈道上石阶拉车抬栓，一镜走入荒村与密林。",
+        ruleHint: "分支条件：城门守点结束血量 < 80%（默认掉血即入），视角切换为无缝真 3D 大世界。",
+        previewSlotOverride: "bgFar_outside",
     },
     {
-        key: "village", track: "child", col: 2, visualMode: "3d",
+        key: "xiaoman_journey", zoneIdx: 1, track: "child", col: 2, visualMode: "3d", route: "child",
+        actCodeOverride: "独行·二",
+        titleOverride: "空村 · 桌下与暗渠",
+        shortNameOverride: "废弃空村",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，掷瓶引响潜过夜村。",
+        whisperOverride: "掷瓶引开拾荒者，俯身钻过木桌与右墙砖拱暗渠，直出北塔密林。",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 无缝独行线，掷瓶引响钻过右墙暗渠。",
+        previewSlotOverride: "bgFar_village",
     },
     {
-        key: "forest", track: "child", col: 4, visualMode: "3d",
+        key: "xiaoman_journey", zoneIdx: 2, track: "child", col: 4, visualMode: "3d", route: "child",
+        actCodeOverride: "独行·三",
+        titleOverride: "密林 · 夜松与溪湾",
+        shortNameOverride: "北塔密林",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，伏草听风避犬前行。",
+        whisperOverride: "伏草听风避开林中猎犬，过溪湾松窗遥望北塔暖灯。",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 无缝独行线，伏草听风避犬前行直上塔道。",
+        previewSlotOverride: "bgFar_forest",
     },
     {
-        key: "tower", track: "child", col: 6, visualMode: "3d", route: "child", isEnding: true,
+        key: "xiaoman_journey", zoneIdx: 3, track: "child", col: 6, visualMode: "3d", route: "child", isEnding: true,
+        actCodeOverride: "独行·终",
         titleOverride: "终章 · 北塔留灯",
         shortNameOverride: "北塔·留灯",
         lineTagOverride: "小满终章",
@@ -1008,12 +1024,27 @@ export class MenuRenderer {
         const targetKey = roomIndex !== undefined && ROOMS[roomIndex] !== undefined ? ROOMS[roomIndex].key : "";
         const desiredRoute: StoryRoute = route !== ""
             ? route
-            : (targetKey === "tower" ? "child" : "");
-        let found = CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
-            && (zoneIdx === undefined || chapter.zoneIdx === undefined || chapter.zoneIdx === zoneIdx)
+            : (targetKey === "tower" || targetKey === "xiaoman_journey" ? "child" : "");
+        let lookupRoomIndex = roomIndex;
+        let lookupZoneIdx = zoneIdx;
+        if (targetKey === "outside") {
+            lookupRoomIndex = roomIndexByKey("xiaoman_journey");
+            lookupZoneIdx = 0;
+        } else if (targetKey === "village") {
+            lookupRoomIndex = roomIndexByKey("xiaoman_journey");
+            lookupZoneIdx = 1;
+        } else if (targetKey === "forest") {
+            lookupRoomIndex = roomIndexByKey("xiaoman_journey");
+            lookupZoneIdx = 2;
+        } else if (targetKey === "tower" && desiredRoute === "child") {
+            lookupRoomIndex = roomIndexByKey("xiaoman_journey");
+            lookupZoneIdx = 3;
+        }
+        let found = CHAPTERS.findIndex(chapter => chapter.roomIndex === lookupRoomIndex
+            && (lookupZoneIdx === undefined || chapter.zoneIdx === undefined || chapter.zoneIdx === lookupZoneIdx)
             && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute));
-        if (found < 0 && roomIndex !== undefined) {
-            found = CHAPTERS.findIndex(chapter => chapter.roomIndex === roomIndex
+        if (found < 0 && lookupRoomIndex !== undefined) {
+            found = CHAPTERS.findIndex(chapter => chapter.roomIndex === lookupRoomIndex
                 && (chapter.route === undefined || desiredRoute === "" || chapter.route === desiredRoute));
         }
         this.chapterSelected = Math.max(0, found);

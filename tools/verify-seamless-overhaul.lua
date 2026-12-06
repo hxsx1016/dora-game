@@ -347,8 +347,8 @@ do
 
 	p.player.x = p.room.story.gate.exitX + 15
 	stepPlay(p, fe, inp, 10)
-	check("3.4 小满从无缝城门穿出直通 3D 城外 outside",
-		p.wantRoom == "outside",
+	check("3.4 小满从无缝城门穿出直通 3D 无缝独行大世界 xiaoman_journey",
+		p.wantRoom == "xiaoman_journey",
 		"wantRoom=" .. tostring(p.wantRoom))
 
 	root:cleanup()

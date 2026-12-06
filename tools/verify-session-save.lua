@@ -770,7 +770,9 @@ do
 		scheduler:update(1 / 60)
 		local preview = hook.getPlay()
 		check("北塔暂停选章默认预览原路线 " .. route, restored.storyRoute == route and fe.screen == "play"
-			and preview.run.source == "chapter" and preview.room.key == "tower" and preview.storyRoute == route
+			and preview.run.source == "chapter"
+			and (preview.room.key == "tower" or (route == "child" and preview.room.key == "xiaoman_journey"))
+			and preview.storyRoute == route
 			and savemod.loadSession().state.route == route)
 	end
 	-- 在北塔结算的那一帧模拟全局档案写失败。自动档应留到通关记录确实写成。

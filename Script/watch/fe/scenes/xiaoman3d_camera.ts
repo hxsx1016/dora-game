@@ -11,6 +11,7 @@
 
 import { Camera3D, Vec3, View } from "Dora";
 import { GATE_COUNT_END, Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { StageViewport } from "Script/watch/platform";
 import { CameraDirector, WorldProjection, WorldProjectionResult } from "Script/watch/fe/camera";
 
@@ -173,7 +174,42 @@ export class Xiaoman3DCamera implements WorldProjection {
         let baseDist = roomKey === "village" ? 3.85 : (roomKey === "tower" ? 4.00 : 4.22);
         let riseRatio = roomKey === "village" ? 0.22 : (roomKey === "tower" ? 0.22 : 0.27);
         let baseTargetY = roomKey === "village" ? 0.66 : 0.82;
-        if (roomKey === "outside") {
+        if (roomKey === "xiaoman_journey") {
+            // 无缝大世界全程平滑过渡机位基线（城外 4.22 -> 空村 3.85 -> 密林 4.22 -> 北塔 4.00）
+            const wVillage = smoothstep(17.20, 20.40, px) * (1 - smoothstep(27.80, 30.40, px));
+            const wTower = smoothstep(49.20, 52.00, px);
+            baseDist = lerp(lerp(4.22, 3.85, wVillage), 4.00, wTower);
+            riseRatio = lerp(lerp(0.27, 0.22, wVillage), 0.22, wTower);
+            baseTargetY = lerp(lerp(0.82, 0.66, wVillage), 0.82, wTower);
+
+            // 城外低拱 (6.05..8.75) 下层压低俯角直视铁栓与蹲姿小满
+            const outOx = XIAOMAN_WORLD.outsideOffset / 100;
+            const lowerArchZone = (1 - smoothstep(0.30, 0.72, py))
+                * smoothstep(outOx + 1.85, outOx + 2.45, px)
+                * (1 - smoothstep(outOx + 3.95, outOx + 4.55, px));
+            const onUpper = smoothstep(0.35, 0.80, py) * (1 - smoothstep(10.0, 11.2, px));
+            if (lowerArchZone > 0.001 || onUpper > 0.001) {
+                riseRatio = lerp(lerp(riseRatio, 0.16, lowerArchZone), 0.27, onUpper);
+                baseTargetY = lerp(lerp(baseTargetY, 0.66, lowerArchZone), 0.82, onUpper);
+            }
+            // 右院墙底砖拱暗渠涵洞 (27.20..29.00) 贴低机位直透 1.80m 涵洞，0% 遮挡
+            const culvertZone = smoothstep(26.60, 27.15, px) * (1 - smoothstep(29.05, 29.65, px));
+            if (culvertZone > 0.001) {
+                baseDist = lerp(baseDist, 3.40, culvertZone);
+                riseRatio = lerp(riseRatio, 0.15, culvertZone);
+                baseTargetY = lerp(baseTargetY, 0.54, culvertZone);
+            }
+            // 森林树根窄洞 (33.80..34.60) 蹲行压低俯角
+            if (p.player.crouch) {
+                const forOx = XIAOMAN_WORLD.forestOffset / 100;
+                const burrowZone = smoothstep(forOx + 2.40, forOx + 2.95, px)
+                    * (1 - smoothstep(forOx + 3.85, forOx + 4.40, px));
+                if (burrowZone > 0.001) {
+                    riseRatio = lerp(riseRatio, 0.17, burrowZone);
+                    baseTargetY = lerp(baseTargetY, 0.66, burrowZone);
+                }
+            }
+        } else if (roomKey === "outside") {
             // 上层栈台保持高 3/4 俯角越过 10cm 车档清晰看车与小满；下层临近低拱 (2.8..3.6) 时平滑压低机位直视拱内铁栓与蹲姿小满
             const lowerArchZone = (1 - smoothstep(0.30, 0.72, py))
                 * smoothstep(ox + 1.85, ox + 2.45, px)
@@ -203,7 +239,175 @@ export class Xiaoman3DCamera implements WorldProjection {
         this.activeShotName = "follow";
 
         // 2. 分房 3D 电影运镜编排（纯 16:9 基线坐标，避免单轴乘 viewScale 破坏俯仰与 3/4 过肩角度）
-        if (roomKey === "outside") {
+        if (roomKey === "xiaoman_journey") {
+            const outOx = XIAOMAN_WORLD.outsideOffset / 100;
+            const forOx = XIAOMAN_WORLD.forestOffset / 100;
+            const towOx = XIAOMAN_WORLD.towerOffset / 100;
+            const doorX = XIAOMAN_WORLD.towerDoorX / 100;
+            const phase = p.phase;
+
+            if (px >= XIAOMAN_WORLD.towerApproachX / 100 || phase.indexOf("tower-") === 0) {
+                const openF = clamp01(cue.tower.doorOpenFrac);
+                const seq = cue.tower.seqElapsed;
+                if (phase === "tower-wait" && !p.towerDoorOpen) {
+                    const nearDoor = smoothstep(doorX - 1.40, doorX - 0.15, px);
+                    desTx = lerp(desTx, doorX + 0.08, nearDoor * 0.55);
+                    desTy = lerp(desTy, 0.64, nearDoor);
+                    desTz = lerp(desTz, -0.05, nearDoor);
+                    desEx = desTx;
+                    desEy = lerp(desEy, 1.08, nearDoor);
+                    desEz = lerp(desEz, 3.10, nearDoor);
+                    smoothRate = 4.8;
+                    breathAmp = 0;
+                    this.activeShotName = "tower-porch";
+                } else if (phase === "tower-knock") {
+                    desTx = doorX - 0.02;
+                    desTy = 0.48;
+                    desTz = -0.02;
+                    desEx = doorX - 0.78;
+                    desEy = 0.84;
+                    desEz = 1.68;
+                    smoothRate = 5.4;
+                    breathAmp = 0.004;
+                    this.activeShotName = "tower-knock-ots";
+                } else if (phase === "tower-enter") {
+                    const across = smoothstep(doorX - 0.10, doorX + 1.15, px);
+                    const sweep = Math.max(openF * 0.55, across);
+                    desTx = lerp(doorX + 0.35, towOx + 5.72, sweep);
+                    desTy = lerp(0.58, 0.64, sweep);
+                    desTz = lerp(-0.08, -0.14, sweep);
+                    desEx = lerp(doorX - 0.72, towOx + 5.42, sweep);
+                    desEy = lerp(1.04, 1.32, sweep);
+                    desEz = lerp(2.15, 3.10, sweep);
+                    smoothRate = 3.8;
+                    this.activeShotName = "tower-enter";
+                } else if (phase === "tower-desk") {
+                    const holdF = clamp01(p.deskHold / 36);
+                    desTx = lerp(towOx + 5.95, towOx + 6.02, holdF);
+                    desTy = lerp(0.54, 0.44, holdF);
+                    desTz = lerp(-0.06, -0.02, holdF);
+                    desEx = lerp(towOx + 5.62, towOx + 5.76, holdF);
+                    desEy = lerp(1.06, 0.96, holdF);
+                    desEz = lerp(2.45, 1.78, holdF);
+                    smoothRate = 4.2;
+                    this.activeShotName = "tower-desk";
+                } else if (phase === "tower-given" || phase === "tower-end") {
+                    const diveT = smoothstep(0.6, 2.25, seq);
+                    const bowlPan = smoothstep(4.25, 5.10, seq);
+                    const windowTilt = smoothstep(5.15, 7.25, seq);
+
+                    const ax = towOx + 5.76, ay = 0.96, az = 1.78;
+                    const atx = towOx + 6.02, aty = 0.44, atz = -0.02;
+
+                    const bx = towOx + 6.02 + bowlPan * 0.14;
+                    const by = 0.88;
+                    const bz = 0.46;
+                    const btx = towOx + 6.02 + bowlPan * 0.08;
+                    const bty = 0.34;
+                    const btz = -0.03;
+
+                    const cx = towOx + 5.44;
+                    const cy = 0.78;
+                    const cz = 1.54;
+                    const ctx = towOx + 6.30;
+                    const cty = 0.78;
+                    const ctz = -0.66;
+
+                    const midEx = lerp(ax, bx, diveT);
+                    const midEy = lerp(ay, by, diveT);
+                    const midEz = lerp(az, bz, diveT);
+                    const midTx = lerp(atx, btx, diveT);
+                    const midTy = lerp(aty, bty, diveT);
+                    const midTz = lerp(atz, btz, diveT);
+
+                    desEx = lerp(midEx, cx, windowTilt);
+                    desEy = lerp(midEy, cy, windowTilt);
+                    desEz = lerp(midEz, cz, windowTilt);
+                    desTx = lerp(midTx, ctx, windowTilt);
+                    desTy = lerp(midTy, cty, windowTilt);
+                    desTz = lerp(midTz, ctz, windowTilt);
+
+                    smoothRate = 3.0;
+                    breathAmp = 0.003;
+                    this.activeShotName = windowTilt > 0.25 ? "tower-west-window" : (diveT > 0.25 ? "tower-desk-write" : "tower-handover");
+                }
+            } else if (px < 17.0) {
+                const mem = clamp01(cue.outside.clothMemoryT);
+                if (mem > 0.01) {
+                    const memW = Math.sin(mem * Math.PI);
+                    const clothX = p.cartAxle / 100 - 0.28;
+                    const clothY = (p.room.cart.baseY + 26) / 100;
+                    desTx = lerp(desTx, clothX, memW * 0.42);
+                    desTy = lerp(desTy, clothY + 0.16, memW * 0.38);
+                    desEx = lerp(desEx, clothX - 0.35, memW * 0.35);
+                    desEy = lerp(desEy, clothY + 0.56, memW * 0.35);
+                    desEz = lerp(desEz, 2.85, memW * 0.40);
+                    this.activeShotName = "outside-cloth";
+                } else if (cue.outside.latchOpenT > 0.01 && cue.outside.latchOpenT < 1.0) {
+                    const lw = Math.sin(cue.outside.latchOpenT * Math.PI);
+                    desTx = lerp(desTx, outOx + 3.20, lw * 0.45);
+                    desTy = lerp(desTy, 0.56, lw * 0.35);
+                    desEy = lerp(desEy, 1.28, lw * 0.45);
+                    desEz = lerp(desEz, 3.65, lw * 0.25);
+                    this.activeShotName = "outside-latch";
+                }
+            } else if (px >= 19.0 && px <= 29.45) {
+                breathAmp = 0;
+                const underTable = p.player.crouch
+                    && p.player.x >= XIAOMAN_WORLD.villageTableX0 - 18
+                    && p.player.x <= XIAOMAN_WORLD.villageTableX1 + 16;
+                const inCulvertCam = px >= 26.85 && px <= 29.35 && !(p.hasBottle && p.aimHold > 0);
+                if (underTable) {
+                    const lookAhead = p.scavX > p.player.x ? 0.42 : -0.22;
+                    desTx = px + lookAhead;
+                    desTy = 0.42;
+                    desTz = lerp(pz, -0.06, 0.45);
+                    desEx = desTx;
+                    desEy = 0.62;
+                    desEz = 3.15;
+                    smoothRate = 4.6;
+                    this.activeShotName = "village-undertable";
+                } else if (p.hasBottle && p.aimHold > 0) {
+                    desEx = desTx;
+                    smoothRate = 6.0;
+                    this.activeShotName = "village-aim";
+                } else if (inCulvertCam) {
+                    const cw = smoothstep(26.85, 27.30, px) * (1 - smoothstep(28.85, 29.35, px));
+                    desTx = lerp(desTx, px + p.player.facing * 0.28, cw * 0.72);
+                    desTy = lerp(desTy, 0.46, cw * 0.75);
+                    desTz = lerp(desTz, -0.10, cw * 0.50);
+                    desEx = desTx;
+                    desEy = lerp(desEy, 0.84, cw * 0.75);
+                    desEz = lerp(desEz, 3.18 / aspectComp, cw * 0.65);
+                    smoothRate = 5.2;
+                    this.activeShotName = "journey-culvert";
+                }
+            } else if (px >= 41.80 && px <= 49.00) {
+                const creekSpot = smoothstep(forOx + 11.40, forOx + 12.35, px)
+                    * (1 - smoothstep(forOx + 12.80, forOx + 13.50, px));
+                // 走上溪岸 (43.80..46.00) 拨枝仰拍远方真实 2 层北塔与西窗暖灯，随后在上山青石道 (46.20..48.60) 丝滑回到平跟！
+                const bankReveal = smoothstep(forOx + 13.00, forOx + 14.55, px)
+                    * (1 - smoothstep(46.30, 48.60, px));
+                if (bankReveal > 0.02) {
+                    const revealDist = 4.55 / aspectComp;
+                    desTx = lerp(desTx, px + 2.65, bankReveal * 0.68);
+                    desTy = lerp(desTy, 1.56, bankReveal * 0.80);
+                    desTz = lerp(desTz, -0.75, bankReveal * 0.55);
+                    desEx = lerp(desEx, px - 0.55, bankReveal * 0.65);
+                    desEy = lerp(desEy, 0.86, bankReveal * 0.72);
+                    desEz = lerp(desEz, revealDist, bankReveal * 0.68);
+                    smoothRate = 3.2;
+                    this.activeShotName = "forest-tower-reveal";
+                } else if (creekSpot > 0.02) {
+                    desTx = lerp(desTx, forOx + 12.20, creekSpot * 0.45);
+                    desTy = lerp(desTy, 0.56, creekSpot * 0.45);
+                    desEy = lerp(desEy, 1.62, creekSpot * 0.35);
+                    desEz = lerp(desEz, 3.65, creekSpot * 0.38);
+                    smoothRate = 4.0;
+                    this.activeShotName = "forest-creek";
+                }
+            }
+        } else if (roomKey === "outside") {
             // 城外红布记忆温柔偏镜（非阻塞，玩家仍可自由拉车）+ 落窝铁栓回望
             const mem = clamp01(cue.outside.clothMemoryT);
             if (mem > 0.01) {
@@ -463,14 +667,26 @@ export class Xiaoman3DCamera implements WorldProjection {
             desTz = desEz + cosP * hpz * distLen;
         }
 
-        // 4. 切房或视口几何变化（含舞台尺寸、偏心偏移或全屏尺寸切换）首帧立即吸附，避免滞后或穿墙
+        // 4. 切房或视口几何变化（含舞台尺寸、偏心偏移或全屏尺寸切换）首帧立即吸附，避免滞后或穿墙；
+        //    特例：从 city_night 城门外 gate-walk (x=66.70) 无缝步入 xiaoman_journey 栈道 (x=1.70) 时仅平移 X 坐标 65.00m，实现 0 跳帧一镜衔接！
         const viewChanged = w !== this.lastViewW
             || h !== this.lastViewH
             || vp.stageX !== this.lastStageX
             || vp.stageY !== this.lastStageY
             || this.fullW !== this.lastFullW
             || this.fullH !== this.lastFullH;
-        const roomChanged = !this.initialized || this.lastRoom !== roomKey || viewChanged;
+        const seamlessGateHandoff = this.initialized
+            && !viewChanged
+            && this.lastRoom === "city_night"
+            && roomKey === "xiaoman_journey"
+            && px < 3.60;
+        const roomChanged = !this.initialized || (this.lastRoom !== roomKey && !seamlessGateHandoff) || viewChanged;
+        if (seamlessGateHandoff) {
+            const shiftX = (6540 - XIAOMAN_WORLD.gateDoorX) / 100;
+            this.eyeX -= shiftX;
+            this.targetX -= shiftX;
+            this.lastRoom = roomKey;
+        }
         if (roomChanged) {
             this.eyeX = desEx;
             this.eyeY = desEy;

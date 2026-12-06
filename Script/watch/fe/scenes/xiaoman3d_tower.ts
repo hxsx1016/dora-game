@@ -13,6 +13,7 @@
 
 import { Color, Color3, DirectionalLight3D, DrawNode, Label, Model3D, Node, Node3D, PointLight3D, Rect, Size, Surface3D, TextAlign, Vec2, Vec3 } from "Dora";
 import { Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { isMobilePlatform } from "Script/watch/platform";
 import { Xiaoman3DVfx } from "Script/watch/fe/scenes/xiaoman3d_vfx";
 import { TOWER_ENDING_TIMINGS } from "Script/watch/fe/cutscenes/tower_endings";
@@ -124,8 +125,12 @@ export class Xiaoman3DTowerController {
         this.doorExtPivot.visible = false;
     }
 
+    private towerOriginMeters(p: Play): number {
+        return p.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerOffset / 100 : p.ox / 100;
+    }
+
     resetRoom(p: Play): void {
-        const ox = p.ox / 100;
+        const ox = this.towerOriginMeters(p);
         this.doorOpenFrac = p.towerDoorOpen ? 1 : 0;
         this.guardWalkX = ox + (p.towerDoorOpen ? 6.16 : 4.92);
         this.guardWalkZ = p.towerDoorOpen ? -0.46 : -0.10;
@@ -342,9 +347,10 @@ export class Xiaoman3DTowerController {
         roomLightB: PointLight3D.Type,
         vfx: Xiaoman3DVfx,
         onShake: (trauma: number) => void,
+        applyLights: boolean = true,
     ): Tower3DDebugState {
-        const ox = p.ox / 100;
-        const doorX = (p.room.story?.tower?.doorX ?? p.ox + 445) / 100;
+        const ox = this.towerOriginMeters(p);
+        const doorX = (p.room.story?.tower?.doorX ?? (ox * 100 + 445)) / 100;
         const knockTicks = p.room.story?.tower?.knockTicks ?? 90;
         const paused = p.paused || dt <= 0;
         const safeDt = paused ? 0 : Math.min(0.05, dt);
@@ -643,42 +649,44 @@ export class Xiaoman3DTowerController {
         this.lantern.angles = Vec3(0, 0, lanternSway);
 
         // 8. 实时 3D 冷暖剧场布光（西窗留灯时全室由拂晓微冷转向温润灯火，窗外保持深冷月夜）
-        const warmShift = lampMoveT;
-        const lampPulse = 0.94 + Math.sin(this.time * 2.8) * 0.06;
+        if (applyLights) {
+            const warmShift = lampMoveT;
+            const lampPulse = 0.94 + Math.sin(this.time * 2.8) * 0.06;
 
-        moonLight.color = Color3(
-            Math.round(lerp(126, 134, warmShift)),
-            Math.round(lerp(158, 166, warmShift)),
-            Math.round(lerp(208, 218, warmShift)),
-        );
-        moonLight.intensity = lerp(1.32, 1.05, warmShift);
-        moonLight.angles = Vec3(-42, -34, 0);
+            moonLight.color = Color3(
+                Math.round(lerp(126, 134, warmShift)),
+                Math.round(lerp(158, 166, warmShift)),
+                Math.round(lerp(208, 218, warmShift)),
+            );
+            moonLight.intensity = lerp(1.32, 1.05, warmShift);
+            moonLight.angles = Vec3(-42, -34, 0);
 
-        fillLight.color = Color3(
-            Math.round(lerp(62, 108, warmShift)),
-            Math.round(lerp(80, 92, warmShift)),
-            Math.round(lerp(108, 86, warmShift)),
-        );
-        fillLight.intensity = lerp(0.48, 0.62, warmShift);
+            fillLight.color = Color3(
+                Math.round(lerp(62, 108, warmShift)),
+                Math.round(lerp(80, 92, warmShift)),
+                Math.round(lerp(108, 86, warmShift)),
+            );
+            fillLight.intensity = lerp(0.48, 0.62, warmShift);
 
-        // 主暖点光紧跟 3D 暖灯实时移动，门开瞬间带来温暖入室反差，投射出真实动态光影变化！
-        roomLightA.color = Color3(255, 198, 110);
-        roomLightA.intensity = (1.15 + this.doorOpenFrac * 2.55 + warmShift * 1.25) * lampPulse;
-        roomLightA.range = 6.2;
-        roomLightA.position = Vec3(lx, ly + 0.22, lz + 0.14);
+            // 主暖点光紧跟 3D 暖灯实时移动，门开瞬间带来温暖入室反差，投射出真实动态光影变化！
+            roomLightA.color = Color3(255, 198, 110);
+            roomLightA.intensity = (1.15 + this.doorOpenFrac * 2.55 + warmShift * 1.25) * lampPulse;
+            roomLightA.range = 6.2;
+            roomLightA.position = Vec3(lx, ly + 0.22, lz + 0.14);
 
-        // 辅光：门未开时为门缝漏暖；入室后为桌面阅读温柔顶补光，让宣纸字迹清晰通透
-        if (!p.towerDoorOpen && !handed) {
-            const replyPulse = (inKnock && p.phaseTick >= replyTick) ? 1.45 : 1.0;
-            roomLightB.color = Color3(255, 204, 122);
-            roomLightB.intensity = 1.55 * replyPulse * lampPulse;
-            roomLightB.range = 3.2;
-            roomLightB.position = Vec3(doorX - 0.08, 0.72, 0.25);
-        } else {
-            roomLightB.color = Color3(252, 224, 168);
-            roomLightB.intensity = (1.10 + (handed ? 0.65 : 0.25)) * lampPulse;
-            roomLightB.range = 3.6;
-            roomLightB.position = Vec3(ledgerX - 0.06, 0.92, ledgerZ + 0.22);
+            // 辅光：门未开时为门缝漏暖；入室后为桌面阅读温柔顶补光，让宣纸字迹清晰通透
+            if (!p.towerDoorOpen && !handed) {
+                const replyPulse = (inKnock && p.phaseTick >= replyTick) ? 1.45 : 1.0;
+                roomLightB.color = Color3(255, 204, 122);
+                roomLightB.intensity = 1.55 * replyPulse * lampPulse;
+                roomLightB.range = 3.2;
+                roomLightB.position = Vec3(doorX - 0.08, 0.72, 0.25);
+            } else {
+                roomLightB.color = Color3(252, 224, 168);
+                roomLightB.intensity = (1.10 + (handed ? 0.65 : 0.25)) * lampPulse;
+                roomLightB.range = 3.6;
+                roomLightB.position = Vec3(ledgerX - 0.06, 0.92, ledgerZ + 0.22);
+            }
         }
 
         return {

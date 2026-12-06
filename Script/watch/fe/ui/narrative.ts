@@ -8,6 +8,7 @@
 
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { GATE_COUNT_END, GATE_ROUTE_PERCENT, gateCountAtTick, Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import { SafeInsets, ZERO_SAFE_INSETS } from "Script/watch/platform";
 import {
@@ -377,7 +378,7 @@ export class NarrativeRenderer {
         return false;
     }
 
-    onEnterRoom(roomKey: string, preserveCarryOver: boolean = false): void {
+    onEnterRoom(roomKey: string, preserveCarryOver: boolean = false, skipWipe: boolean = false): void {
         const canCarry = preserveCarryOver
             && this.activeLine !== undefined
             && this.activeLine.id !== "D23"
@@ -389,7 +390,7 @@ export class NarrativeRenderer {
             && roomKey !== "prologue";
         this.lastRoomKey = roomKey;
         this.bannerT = this.bannerMax;
-        this.wipeT = 1.0;
+        this.wipeT = skipWipe ? 0 : 1.0;
         if (canCarry && this.activeLine !== undefined) {
             this.activeLineT = Math.min(this.activeLineT, 2.2);
             this.isCarryOverLine = true;
@@ -523,7 +524,7 @@ export class NarrativeRenderer {
                 this.showMuteCaption("twigSnap", 1.8);
             } else if (p.flash.indexOf("铁盆") >= 0) {
                 this.showMuteCaption("basinRing", 1.8);
-            } else if (p.flash.indexOf("砖") >= 0 && key === "village") {
+            } else if (p.flash.indexOf("砖") >= 0 && (key === "village" || key === "xiaoman_journey")) {
                 this.showMuteCaption("brickClink", 1.8);
             }
         }
@@ -908,6 +909,74 @@ export class NarrativeRenderer {
             return;
         }
 
+        if (key === "xiaoman_journey") {
+            const outOx = XIAOMAN_WORLD.outsideOffset;
+            const vilOx = XIAOMAN_WORLD.villageOffset;
+            const forOx = XIAOMAN_WORLD.forestOffset;
+            const towOx = XIAOMAN_WORLD.towerOffset;
+
+            if (px < XIAOMAN_WORLD.outsideEndX) {
+                this.showZoneWatermark("北城门外 · 城外栈台", "第贰幕 · 独行赴塔");
+                if (!p.cartDocked && px >= outOx + 170 && px <= outOx + 280) {
+                    this.triggerOnce("o1_gate_silent", ["O1_GATE_SILENT"]);
+                }
+                const redClothBeat = events !== undefined && events.storyBeats.some((b) => b.beat === "red_cart_memory");
+                if (redClothBeat) {
+                    this.triggerOnce("o2_red_cloth", ["O2_RED_CLOTH"], true);
+                }
+                if (px >= outOx + 760 && px <= outOx + 1020) {
+                    this.triggerOnce("o3_salt_wind", ["O3_WIND"]);
+                }
+                if (interactPressed && px >= outOx + 830 && px <= outOx + 950 && Math.abs(p.player.y) < 20) {
+                    if (this.triggerOnce("opt_shell", ["OPT_SHELL"], true)) {
+                        audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.ogg", 0.86, audio.panForWorldX(px));
+                    }
+                }
+            } else if (px < XIAOMAN_WORLD.culvertX1) {
+                this.showZoneWatermark("废弃空村 · 砖拱暗渠", "第贰幕 · 桌下避影");
+                if (!p.passed && px >= vilOx + 170 && px <= vilOx + 420) {
+                    this.triggerOnce("v1_scav_motives", ["V1_SCAV"]);
+                }
+                if (!p.passed && p.player.crouch && px >= XIAOMAN_WORLD.villageTableX0 - 8 && px <= XIAOMAN_WORLD.villageTableX1 + 4) {
+                    if (!this.triggeredBeats["v2_undertable_fear"]) {
+                        this.showMuteCaption("knockTwo", 1.8);
+                    }
+                    this.triggerOnce("v2_undertable_fear", ["V2_UNDERTABLE"]);
+                }
+                if (p.passed && px >= vilOx + 550 && px <= XIAOMAN_WORLD.culvertX1) {
+                    this.triggerOnce("v3_grate_ask", ["D27", "D28", "D29", "V3_DENIAL"], true);
+                }
+            } else if (px < XIAOMAN_WORLD.towerApproachX && p.phase.indexOf("tower-") !== 0) {
+                this.showZoneWatermark("北塔密林 · 溪湾望灯", "第贰幕 · 夜松潜行");
+                if (px >= forOx + 680 && px <= forOx + 1080) {
+                    this.triggerOnce("f2_forest_lonely", ["F2_LONELY"]);
+                }
+                const waterBeat = events !== undefined && events.storyBeats.some((b) => b.beat === "water_lantern");
+                if (waterBeat || px >= forOx + 1190) {
+                    this.triggerOnce("f4_creek_lamp", ["F4_CREEK"]);
+                }
+                if (interactPressed && px >= XIAOMAN_WORLD.forestBurrowX0 && px <= XIAOMAN_WORLD.forestBurrowX1 + 20 && p.player.crouch) {
+                    if (this.triggerOnce("opt_hollow", ["OPT_HOLLOW"], true)) {
+                        audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.ogg", 0.82, audio.panForWorldX(px));
+                    }
+                }
+            } else {
+                if (p.phase === "tower-wait") {
+                    this.showZoneWatermark("北塔门廊 · 孤灯犹明", "终章 · 向西守望");
+                    if (interactPressed && px >= towOx + 300 && px <= towOx + 385) {
+                        if (this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true)) {
+                            audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.ogg", 0.84, audio.panForWorldX(px));
+                        }
+                    }
+                } else if (p.phase === "tower-enter") {
+                    this.triggerOnce("t2_knock", ["D14", "D15"], true);
+                } else if (p.phase === "tower-desk") {
+                    this.triggerOnce("t3_child_talk", ["D16", "D17", "D63", "D64"]);
+                }
+            }
+            return;
+        }
+
         if (key === "outside") {
             // O1 初出城门回望无声 → O2 红布车刺痛回忆 → O3 盐埂寒风里第一次焦灼发问 → 可选发现 03
             if (!p.cartDocked && px >= ox + 170 && px <= ox + 280) {
@@ -1080,7 +1149,7 @@ export class NarrativeRenderer {
         this.stepScriptedBeats(p, events, interactPressed, audio);
 
         // 北塔值夜室 6 句对白刚收尾且尚未交物时，触发顶部引导卡脉冲聚焦，无缝提示玩家在桌前长按 E
-        if (p.room.key === "tower" && p.phase === "tower-desk" && !p.towerHanded) {
+        if ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase === "tower-desk" && !p.towerHanded) {
             const deskTalkStarted = this.triggeredBeats["t3_child_talk"] === true || this.triggeredBeats["t3_soldier_talk"] === true;
             if (deskTalkStarted && hadActiveLine && this.activeLine === undefined && this.queuedLines.length === 0 && !this.towerDeskTalkFinished) {
                 this.towerDeskTalkFinished = true;
@@ -1107,13 +1176,13 @@ export class NarrativeRenderer {
             ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give")
             || ((p.room.key === "gate" || p.room.key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || p.reloadOpen
-            || (p.room.key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"))
+            || ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"))
             || (p.room.key === "museum" && (p.phase === "museum-return" || p.phase === "museum-knock" || p.phase === "museum-done"));
         const target = wantCinema ? 1 : 0;
         this.letterbox += (target - this.letterbox) * Math.min(1, dt * 4.5);
 
         // 北塔一旦叩门入场，立刻清掉入房章名横幅，防止 door_open 交回控制权后误重现「终章 · 北塔守望」
-        if (p.room.key === "tower" && p.phase !== "tower-wait") {
+        if ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase.indexOf("tower-") === 0 && p.phase !== "tower-wait") {
             this.bannerT = 0;
         }
         if (p.room.key === "prologue" || p.room.key === "city_night") {
@@ -1559,7 +1628,7 @@ export class NarrativeRenderer {
             return;
         }
         const rawGuide = this.resolveGuideWithFlash(p, assistHintsEnabled, precomputedGuide);
-        const guide = (p.room.key === "tower" && p.phase === "tower-desk" && this.towerDeskTalkFinished)
+        const guide = ((p.room.key === "tower" || p.room.key === "xiaoman_journey") && p.phase === "tower-desk" && this.towerDeskTalkFinished)
             ? { ...rawGuide, urgent: true }
             : rawGuide;
         if (guide.headline === "") {
@@ -1785,8 +1854,9 @@ export class NarrativeRenderer {
             const sx = p.scavX > 0 ? p.scavX : p.ox + 520;
             return { x: sx, y: 84, depth: 0 };
         }
-        if (sp === "guard" && p.room.key === "tower") {
-            const gx = p.phase === "tower-enter" ? p.ox + 490 : p.ox + 605;
+        if (sp === "guard" && (p.room.key === "tower" || p.room.key === "xiaoman_journey")) {
+            const towOx = p.room.key === "xiaoman_journey" ? XIAOMAN_WORLD.towerOffset : p.ox;
+            const gx = p.phase === "tower-enter" ? towOx + 490 : towOx + 605;
             return { x: gx, y: 112, depth: 0 };
         }
         return undefined;
@@ -2060,6 +2130,16 @@ export class NarrativeRenderer {
             } else if (!this.triggeredBeats["opt_needlebox"] && Math.abs(px - (ox + 1360)) <= 165) {
                 target = { beat: "opt_needlebox", wx: ox + 1360, wy: 72, label: "旧针线匣" };
             }
+        } else if (key === "xiaoman_journey") {
+            const outOx = XIAOMAN_WORLD.outsideOffset;
+            const towOx = XIAOMAN_WORLD.towerOffset;
+            if (!this.triggeredBeats["opt_shell"] && Math.abs(px - (outOx + 890)) <= 160) {
+                target = { beat: "opt_shell", wx: outOx + 890, wy: 78, label: "贝壳风铃" };
+            } else if (!this.triggeredBeats["opt_hollow"] && Math.abs(px - (XIAOMAN_WORLD.forestBurrowX0 + 50)) <= 145) {
+                target = { beat: "opt_hollow", wx: XIAOMAN_WORLD.forestBurrowX0 + 50, wy: 56, label: "老松树洞" };
+            } else if (p.phase === "tower-wait" && !this.triggeredBeats["opt_lantern"] && Math.abs(px - (towOx + 345)) <= 135) {
+                target = { beat: "opt_lantern", wx: towOx + 345, wy: 74, label: "晓风旧灯" };
+            }
         } else if (key === "outside" && !this.triggeredBeats["opt_shell"] && Math.abs(px - (ox + 890)) <= 160) {
             target = { beat: "opt_shell", wx: ox + 890, wy: 78, label: "贝壳风铃" };
         } else if (key === "forest" && !this.triggeredBeats["opt_hollow"] && Math.abs(px - (ox + 350)) <= 145) {
@@ -2211,7 +2291,7 @@ export class NarrativeRenderer {
                 const cleanFlash = this.stripKeyHintClause(p.flash);
                 if (cleanFlash !== "") {
                     const isDanger = cleanFlash.indexOf("中弹") >= 0 || cleanFlash.indexOf("被抓") >= 0 || cleanFlash.indexOf("击倒") >= 0 || cleanFlash.indexOf("看见") >= 0 || cleanFlash.indexOf("追") >= 0;
-                    const cue = isDanger ? "危" : (p.room.key === "tower" || p.room.key === "prologue" ? "" : (p.childMode ? "潜" : ""));
+                    const cue = isDanger ? "危" : (p.room.key === "tower" || (p.room.key === "xiaoman_journey" && p.phase.indexOf("tower-") === 0) || p.room.key === "prologue" ? "" : (p.childMode ? "潜" : ""));
                     return { ...base, cue, headline: cleanFlash, urgent: isDanger };
                 }
             } else if (!base.urgent) {

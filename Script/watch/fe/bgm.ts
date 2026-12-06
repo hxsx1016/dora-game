@@ -13,6 +13,7 @@
 
 import { Content } from "Dora";
 import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
+import { XIAOMAN_WORLD } from "Script/watch/rooms";
 import { AudioDirector } from "Script/watch/fe/audio";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { ScreenKind } from "Script/watch/fe/ui/menus";
@@ -247,7 +248,8 @@ export class SoundscapeDirector {
             && p.player.x <= p.room.arch.x1 + 8
             && p.player.y <= p.room.arch.y + p.room.arch.h;
         const inCabinet = (p.room.key === "prologue" || p.room.key === "city_night") && (p.phase === "prologue-wait" || p.phase === "prologue-hide");
-        const inDitch = p.room.key === "village" && p.player.crouch && p.player.x >= p.ox + 540;
+        const inDitch = (p.room.key === "village" && p.player.crouch && p.player.x >= p.ox + 540)
+            || (p.room.key === "xiaoman_journey" && p.player.x >= XIAOMAN_WORLD.culvertX0 - 12 && p.player.x <= XIAOMAN_WORLD.culvertX1 + 12);
         audio.setSpaceMuffled(inArch || inCabinet || inDitch);
 
         // 5. 角色与 NPC 物理拟音
@@ -349,10 +351,33 @@ export class SoundscapeDirector {
             }
         } else if (key === "gatepath") {
             desired = BGM_CATALOG.reunion;
+        } else if (key === "xiaoman_journey") {
+            if (p.player.x < XIAOMAN_WORLD.towerApproachX && phase.indexOf("tower-") !== 0) {
+                const ambPath = p.player.x < XIAOMAN_WORLD.outsideEndX
+                    ? (AMB_ROOT + "title_coastal_night_loop.ogg")
+                    : (AMB_ROOT + "escort_mountain_night_loop.ogg");
+                audio.setSceneAmbience("scene_main_amb", "ambience", ambPath, p.player.x < XIAOMAN_WORLD.outsideEndX ? 0.28 : 0.24);
+            } else {
+                audio.stopSceneAmbience("scene_main_amb", 0.3);
+            }
         } else if (key === "escort3") {
             desired = BGM_CATALOG.escort_bench;
         } else if (key === "escort1" || key === "escort2" || key === "escort4" || key === "escort5") {
             desired = p.escortFailed ? BGM_CATALOG.escort_defeat : BGM_CATALOG.escort_combat;
+        } else if (key === "xiaoman_journey") {
+            const endingActive = phase === "tower-knock" || phase === "tower-given" || phase === "tower-end";
+            if (endingActive) {
+                desired = BGM_CATALOG.ending_f03;
+            } else if (p.player.x >= XIAOMAN_WORLD.towerApproachX || phase.indexOf("tower-") === 0) {
+                desired = BGM_CATALOG.creek_dawn;
+                manualDuck = 0.72;
+            } else if (p.player.x >= XIAOMAN_WORLD.forestOffset + 1140) {
+                desired = BGM_CATALOG.creek_dawn;
+            } else if (p.player.x >= XIAOMAN_WORLD.culvertX1) {
+                desired = BGM_CATALOG.forest_stalk;
+            } else {
+                desired = BGM_CATALOG.child_lone;
+            }
         } else if (key === "outside" || key === "village") {
             desired = BGM_CATALOG.child_lone;
         } else if (key === "forest") {
@@ -439,6 +464,25 @@ export class SoundscapeDirector {
             return;
         }
 
+        if (key === "xiaoman_journey") {
+            if (p.player.x >= XIAOMAN_WORLD.outsideEndX && p.player.x <= XIAOMAN_WORLD.culvertX1 + 40) {
+                let targetMix = 0;
+                if (p.scavState === "chase") targetMix = 0.92;
+                else if (p.scavState === "turn" || p.scavState === "walk" || p.scavState === "stall" || p.scavState === "disengage") targetMix = 0.38;
+                audio.setBgmLayer("stealth_chase", LAYER_STEALTH_CHASE, targetMix, 0.68, 3.2);
+                return;
+            }
+            if (p.player.x > XIAOMAN_WORLD.culvertX1 + 40 && p.player.x < XIAOMAN_WORLD.forestOffset + 1140) {
+                let targetMix = 0;
+                if (p.dogState === "chase") targetMix = 0.95;
+                else if (p.dogState === "ear" || p.dogState === "sniff") targetMix = 0.42;
+                audio.setBgmLayer("stealth_chase", LAYER_STEALTH_CHASE, targetMix, 0.68, 3.2);
+                return;
+            }
+            audio.stopBgmLayer(0.6);
+            return;
+        }
+
         if (key === "village") {
             let targetMix = 0;
             if (p.scavState === "chase") {
@@ -513,6 +557,15 @@ export class SoundscapeDirector {
             audio.setSceneAmbience("scene_main_amb", "ambience", ambPath, ambVol);
         } else if (key === "gatepath" || key === "escort1" || key === "escort2" || key === "escort4" || key === "escort5") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "escort_mountain_night_loop.ogg", 0.34);
+        } else if (key === "xiaoman_journey") {
+            if (p.player.x < XIAOMAN_WORLD.towerApproachX && phase.indexOf("tower-") !== 0) {
+                const ambPath = p.player.x < XIAOMAN_WORLD.outsideEndX
+                    ? (AMB_ROOT + "title_coastal_night_loop.ogg")
+                    : (AMB_ROOT + "escort_mountain_night_loop.ogg");
+                audio.setSceneAmbience("scene_main_amb", "ambience", ambPath, p.player.x < XIAOMAN_WORLD.outsideEndX ? 0.28 : 0.24);
+            } else {
+                audio.stopSceneAmbience("scene_main_amb", 0.3);
+            }
         } else if (key === "escort3") {
             audio.setSceneAmbience("scene_main_amb", "ambience", AMB_ROOT + "escort_bench_lantern_loop.ogg", 0.38);
         } else {
@@ -541,7 +594,11 @@ export class SoundscapeDirector {
         // 3. 涵洞 / 水门低拱 / 暗渠潮湿滴水共鸣
         const nearCulvert = (p.room.arch.h > 0 && p.player.x >= p.room.arch.x0 - 40 && p.player.x <= p.room.arch.x1 + 40)
             || (key === "village" && p.player.x >= p.ox + 520)
-            || (key === "forest" && p.player.x >= p.ox + 830 && p.player.x <= p.ox + 1230);
+            || (key === "forest" && p.player.x >= p.ox + 830 && p.player.x <= p.ox + 1230)
+            || (key === "xiaoman_journey" && (
+                (p.player.x >= XIAOMAN_WORLD.culvertX0 - 80 && p.player.x <= XIAOMAN_WORLD.culvertX1 + 80)
+                || (p.player.x >= XIAOMAN_WORLD.forestOffset + 830 && p.player.x <= XIAOMAN_WORLD.forestOffset + 1230)
+            ));
         if (nearCulvert && view.visualMode !== "museum") {
             audio.setSceneAmbience("scene_culvert_drip", "water", AMB_ROOT + "culvert_drip_echo_loop.ogg", 0.30);
         } else {
@@ -568,7 +625,7 @@ export class SoundscapeDirector {
         const inCutscene = view.visualMode === "museum"
             || ((key === "prologue" || key === "city_night") && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-give"))
             || ((key === "gate" || key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
-            || (key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"));
+            || ((key === "tower" || key === "xiaoman_journey") && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"));
 
         // 演练关阶段完成与通关清音
         if (key === "tutorial" && p.tutorialGuide !== undefined) {
@@ -594,8 +651,8 @@ export class SoundscapeDirector {
         }
         this.prevWeapon = p.equippedWeapon;
 
-        // 空村/演练关拾瓶音效
-        if ((key === "village" || key === "tutorial") && p.hasBottle && !this.prevHasBottle) {
+        // 空村/演练关/无缝大世界拾瓶音效
+        if ((key === "village" || key === "xiaoman_journey" || key === "tutorial") && p.hasBottle && !this.prevHasBottle) {
             audio.playFoley("village:bottle_pickup", FOL_ROOT + "bottle_pickup.ogg", 0.76, audio.panForWorldX(p.player.x), 180);
         }
         this.prevHasBottle = p.hasBottle;
@@ -626,8 +683,10 @@ export class SoundscapeDirector {
         }
 
         // 空村木桌下躲避拾荒者心跳声（拾荒者靠近或警戒时节奏加快，强化孤身害怕感）
-        if (dt > 0 && key === "village" && p.childMode && p.player.crouch && p.room.scavenger !== undefined) {
-            const underTable = p.player.x >= p.ox + 286 && p.player.x <= p.ox + 432;
+        if (dt > 0 && (key === "village" || key === "xiaoman_journey") && p.childMode && p.player.crouch && p.room.scavenger !== undefined) {
+            const underTable = key === "xiaoman_journey"
+                ? (p.player.x >= XIAOMAN_WORLD.villageTableX0 - 18 && p.player.x <= XIAOMAN_WORLD.villageTableX1 + 16)
+                : (p.player.x >= p.ox + 286 && p.player.x <= p.ox + 432);
             const scavDist = Math.abs(p.scavX - p.player.x);
             const scavDanger = p.scavState === "chase" || p.scavState === "turn" || scavDist <= 220;
             if (underTable && scavDanger) {
@@ -651,7 +710,10 @@ export class SoundscapeDirector {
         }
 
         // 小满独行线停步自我安抚：静立片刻后轻拍怀里针套敲出极轻的两下暗号（模仿哥哥哄自己）
-        if (dt > 0 && p.childMode && !inCutscene && (key === "outside" || key === "village" || key === "forest")) {
+        if (dt > 0 && p.childMode && !inCutscene && (
+            key === "outside" || key === "village" || key === "forest"
+            || (key === "xiaoman_journey" && p.phase === "journey")
+        )) {
             const moving = Math.abs(p.player.vx) > 6 || Math.abs(p.player.depthSpeed) > 6 || !p.player.onGround || p.gripping || p.aimHold > 0;
             if (moving) {
                 this.childIdleSec = 0;
@@ -794,6 +856,17 @@ export class SoundscapeDirector {
         }
         const key = p.room.key;
         const slowFactor = p.player.crouch ? 0.52 : (Math.abs(p.player.vx) <= 95 ? 0.68 : 1.0);
+        if (key === "xiaoman_journey") {
+            const px = p.player.x;
+            if ((px >= XIAOMAN_WORLD.culvertX0 - 10 && px <= XIAOMAN_WORLD.culvertX1 + 20)
+                || (px >= XIAOMAN_WORLD.forestCreekX0 && px <= XIAOMAN_WORLD.forestCreekX1 + 40)) {
+                return { path: audio.pickVariant("step:child_water", CHILD_WATER_STEPS), vol: 0.44 * slowFactor };
+            }
+            if (px > XIAOMAN_WORLD.culvertX1 + 20 && px < XIAOMAN_WORLD.forestEndX) {
+                return { path: audio.pickVariant("step:child_moss", CHILD_MOSS_STEPS), vol: 0.36 * slowFactor };
+            }
+            return { path: audio.pickVariant("step:child_stone", CHILD_STONE_STEPS), vol: 0.48 * slowFactor };
+        }
         if (key === "forest") {
             if (p.player.x >= p.ox + 1310) {
                 return { path: audio.pickVariant("step:child_water", CHILD_WATER_STEPS), vol: 0.46 * slowFactor };
