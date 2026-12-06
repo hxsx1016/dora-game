@@ -1102,13 +1102,13 @@ export class NarrativeRenderer {
             }
         }
 
-        // 北塔仅在非交互演出段（叩门/写录/片尾）展开电影遮幅；tower-enter 与 tower-desk 属可操作阶段，严禁遮幅吞没目标卡/世界胶囊/光环
+        // 博物馆仅在转灯/两声轻叩/回柜过场展开电影遮幅；自由步行观展态放行右上角暂歇钮点击
         const wantCinema =
             ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-give")
             || ((p.room.key === "gate" || p.room.key === "city_night") && (p.phase === "gate-farewell" || p.phase === "gate-count" || p.phase === "gate-wait" || p.phase === "gate-hand"))
             || p.reloadOpen
             || (p.room.key === "tower" && (p.phase === "tower-knock" || p.phase === "tower-given" || p.phase === "tower-end"))
-            || p.room.key === "museum";
+            || (p.room.key === "museum" && (p.phase === "museum-return" || p.phase === "museum-knock" || p.phase === "museum-done"));
         const target = wantCinema ? 1 : 0;
         this.letterbox += (target - this.letterbox) * Math.min(1, dt * 4.5);
 

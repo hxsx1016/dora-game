@@ -44,11 +44,32 @@ export function deriveInteractActionMeta(
         return { label: "削楔", subLabel: "长按", urgent: true, progress: Math.min(1, p.craftT / req), available: true };
     }
 
-    // 博物馆西窗展灯优先于通用 E 提示：靠近西窗灯位时直接亮起「转灯」
-    if (p.room.key === "museum" && (p.phase === "museum-hall" || p.phase === "museum-lamp")) {
-        const lampX = p.ox + 1250;
-        if (Math.abs(p.player.x - lampX) <= 76) {
+    // 博物馆西窗展灯与五处馆藏展区优先于通用 E 提示：靠近西窗灯亮起「转灯」，靠近展品亮起「观展」
+    if (p.room.key === "museum"
+        && (p.phase === "museum-cabinet" || p.phase === "museum-hall" || p.phase === "museum-lamp")) {
+        const localX = p.player.x - p.ox;
+        if (localX >= 1058 && localX <= 1340) {
             return { label: "转灯", subLabel: "西窗", urgent: true, progress: 0, available: true };
+        }
+        const museumSpots: { x: number; reach: number; sub: string }[] = [
+            { x: 113, reach: 74, sub: "舆图" },
+            { x: 283, reach: 74, sub: "器物" },
+            { x: 456, reach: 74, sub: "筑城" },
+            { x: 638, reach: 78, sub: "腰牌" },
+            { x: 810, reach: 78, sub: "北塔" },
+        ];
+        let bestSub = "";
+        let bestDist = 9999;
+        for (let si = 0; si < museumSpots.length; si++) {
+            const sp = museumSpots[si];
+            const d = Math.abs(localX - sp.x);
+            if (d <= sp.reach && d < bestDist) {
+                bestDist = d;
+                bestSub = sp.sub;
+            }
+        }
+        if (bestSub !== "") {
+            return { label: "观展", subLabel: bestSub, urgent: false, progress: 0, available: true };
         }
     }
 
@@ -80,7 +101,7 @@ export function deriveInteractActionMeta(
 
     const nearWell = Math.abs(p.player.x - (p.ox + p.wellX)) <= 44
         && p.player.y < 20 && inReachDepth(p.player.depth, 0);
-    if (p.room.key === "prologue" && p.phase === "prologue-wait" && nearWell
+    if ((p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-wait" && nearWell
         && (p.wellOpen || (p.archive.artifactOwned && !p.archive.museumSeen))) {
         return {
             label: p.wellOpen ? "取器" : "入馆",

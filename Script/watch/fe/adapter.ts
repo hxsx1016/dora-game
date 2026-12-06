@@ -741,27 +741,29 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
 
     const museum = room.story?.museum;
     if (room.key === "museum" && museum !== undefined) {
+        const cabX = p.ox + 638;
+        const lampX = p.ox + 1140;
         if (p.phase === "museum-cabinet") {
-            return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "玻璃柜前 · 收枪入袖", urgent: true };
+            return { x: cabX, y: 64 + 44, keyTag: "E", label: "主展柜前 · 收枪观展", urgent: true };
         }
         if (p.phase === "museum-hall") {
-            const reachedHall = player.x >= p.ox + museum.hallX;
+            const nearLamp = player.x >= p.ox + 1058;
             return {
-                x: museum.hallX,
+                x: lampX,
                 y: 120,
-                keyTag: reachedHall ? "E" : "走到",
-                label: reachedHall ? "西厅那头 · 倾听脚步" : "西厅那头 · 孩子的脚步",
-                urgent: reachedHall,
+                keyTag: nearLamp ? "E" : "→",
+                label: nearLamp ? "末厅 · 把灯转向西窗" : "沿展厅观展 · 前往末厅西窗",
+                urgent: nearLamp,
             };
         }
         if (p.phase === "museum-lamp") {
-            return { x: museum.lampX, y: 120, keyTag: "E", label: "末厅 · 把灯转向西窗", urgent: true };
+            return { x: lampX, y: 120, keyTag: "E", label: "末厅 · 把灯转向西窗", urgent: true };
         }
         if (p.phase === "museum-return") {
-            return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "回柜边 · 轻敲两下", urgent: true };
+            return { x: cabX, y: 64 + 44, keyTag: "E", label: "回柜边 · 轻敲两下", urgent: true };
         }
         if (p.phase === "museum-done") {
-            return { x: museum.cabinetX, y: 64 + 44, keyTag: "E", label: "回柜边 · 灯还亮着", urgent: false };
+            return { x: cabX, y: 64 + 44, keyTag: "E", label: "回柜边 · 灯还亮着", urgent: false };
         }
         return undefined;
     }

@@ -1785,14 +1785,14 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 	if key == "museum" then -- 1828
 		local ____opt_67 = p.room.story -- 1828
 		local m = ____opt_67 and ____opt_67.museum -- 1833
-		local cabX = m and m.cabinetX or p.ox + 200 -- 1834
+		local cabX = p.ox + 638 -- 1834
 		local hallX = m and m.hallX or p.ox + 900 -- 1835
-		local lampX = m and m.lampX or p.ox + 1250 -- 1836
+		local lampX = p.ox + 1140 -- 1836
 		if p.phase == "museum-cabinet" then -- 1836
 			return { -- 1838
 				actorRole = "zhoushu", -- 1839
 				cue = "瞻", -- 1840
-				headline = "走到玻璃展柜前按 [E] 收枪入袖", -- 1841
+				headline = "沿展厅浏览馆藏展品，行至中央铜腰牌展柜前收枪入袖", -- 1841
 				urgent = false, -- 1842
 				stepProgress = {current = 1, total = 4}, -- 1843
 				waypoints = {{ -- 1844
@@ -1812,15 +1812,15 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 			local atHall = p.player.x >= hallX -- 1858
 			return { -- 1859
 				actorRole = "zhoushu", -- 1860
-				cue = atHall and "听" or "行", -- 1861
-				headline = atHall and "已到西厅走廊 —— 按 [E] 倾听远处孩子的脚步声" or "沿西厅长廊向右前行至走廊处，按 [E] 倾听孩子的脚步声", -- 1862
+				cue = atHall and "灯" or "览", -- 1861
+				headline = atHall and "已近末厅西窗 —— 走到黄铜展灯前按 [E] 转向西窗" or "可在各展柜前按 [E] 细看文物，行至末厅西窗下转动展灯", -- 1862
 				urgent = false, -- 1865
 				stepProgress = {current = 2, total = 4}, -- 1866
 				waypoints = {{ -- 1867
 					id = "mus_hall", -- 1868
-					label = "西厅走廊", -- 1869
+					label = "西窗展灯", -- 1869
 					category = atHall and "interact" or "move", -- 1870
-					worldX = hallX, -- 1871
+					worldX = lampX, -- 1871
 					worldY = 84, -- 1872
 					depth = 0, -- 1873
 					primary = true, -- 1874
@@ -1833,7 +1833,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 			return { -- 1881
 				actorRole = "zhoushu", -- 1882
 				cue = "灯", -- 1883
-				headline = "走到末厅西窗下按 [E]，把展灯转向西窗", -- 1884
+				headline = "走到末厅西窗下按 [E]，把黄铜展灯转向西窗", -- 1884
 				urgent = false, -- 1885
 				stepProgress = {current = 3, total = 4}, -- 1886
 				waypoints = {{ -- 1887
@@ -2280,8 +2280,8 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 				waypoints = exitWps -- 2220
 			} -- 2220
 		end -- 2220
-		local ____opt_95 = p.room.story -- 2220
-		local g = ____opt_95 and ____opt_95.gate -- 2225
+		local ____opt_91 = p.room.story -- 2220
+		local g = ____opt_91 and ____opt_91.gate -- 2225
 		if g ~= nil then -- 2225
 			if p.phase == "gate-idle" then -- 2225
 				local partnerReady = p:isGatePartnerReady() -- 2228
@@ -2438,11 +2438,11 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 	end -- 2350
 	if key == "north_road" then -- 2350
 		local px = p.player.x -- 2359
-		local ____opt_99 = p.room.story -- 2359
-		local ____opt_97 = ____opt_99 and ____opt_99.gatepath -- 2359
-		local carryX = ____opt_97 and ____opt_97.carryX or 760 -- 2360
-		local ____opt_101 = p.room.campaign -- 2360
-		local exitX = ____opt_101 and ____opt_101.exitX or 5440 -- 2361
+		local ____opt_95 = p.room.story -- 2359
+		local ____opt_93 = ____opt_95 and ____opt_95.gatepath -- 2359
+		local carryX = ____opt_93 and ____opt_93.carryX or 760 -- 2360
+		local ____opt_97 = p.room.campaign -- 2360
+		local exitX = ____opt_97 and ____opt_97.exitX or 5440 -- 2361
 		local lag = makeLaggingCompanionWaypoint(p) -- 2362
 		if not p.northCarryDone then -- 2362
 			local wps = {{ -- 2366

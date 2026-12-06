@@ -745,112 +745,114 @@ function ____exports.deriveWorldPrompt(p) -- 566
 	local ____opt_16 = room.story -- 738
 	local museum = ____opt_16 and ____opt_16.museum -- 742
 	if room.key == "museum" and museum ~= nil then -- 742
-		if p.phase == "museum-cabinet" then -- 742
-			return { -- 745
-				x = museum.cabinetX, -- 745
-				y = 64 + 44, -- 745
-				keyTag = "E", -- 745
-				label = "玻璃柜前 · 收枪入袖", -- 745
-				urgent = true -- 745
-			} -- 745
-		end -- 745
-		if p.phase == "museum-hall" then -- 745
-			local reachedHall = player.x >= p.ox + museum.hallX -- 748
-			return { -- 749
-				x = museum.hallX, -- 750
-				y = 120, -- 751
-				keyTag = reachedHall and "E" or "走到", -- 752
-				label = reachedHall and "西厅那头 · 倾听脚步" or "西厅那头 · 孩子的脚步", -- 753
-				urgent = reachedHall -- 754
-			} -- 754
-		end -- 754
-		if p.phase == "museum-lamp" then -- 754
-			return { -- 758
-				x = museum.lampX, -- 758
-				y = 120, -- 758
-				keyTag = "E", -- 758
-				label = "末厅 · 把灯转向西窗", -- 758
-				urgent = true -- 758
-			} -- 758
-		end -- 758
-		if p.phase == "museum-return" then -- 758
-			return { -- 761
-				x = museum.cabinetX, -- 761
-				y = 64 + 44, -- 761
-				keyTag = "E", -- 761
-				label = "回柜边 · 轻敲两下", -- 761
-				urgent = true -- 761
-			} -- 761
-		end -- 761
-		if p.phase == "museum-done" then -- 761
-			return { -- 764
-				x = museum.cabinetX, -- 764
-				y = 64 + 44, -- 764
-				keyTag = "E", -- 764
-				label = "回柜边 · 灯还亮着", -- 764
-				urgent = false -- 764
-			} -- 764
-		end -- 764
-		return nil -- 766
-	end -- 766
-	local ____opt_18 = room.story -- 766
-	local tower = ____opt_18 and ____opt_18.tower -- 769
-	if p.phase == "tower-wait" and tower ~= nil then -- 769
-		local near = p:isNearTowerDoor() -- 771
-		return { -- 772
-			x = tower.doorX, -- 772
-			y = 127, -- 772
-			keyTag = near and "E" or "→", -- 772
-			label = near and "敲木门" or "走到木门前", -- 772
-			urgent = false -- 772
-		} -- 772
-	end -- 772
-	if p.phase == "tower-enter" then -- 772
-		return { -- 775
-			x = p.ox + 605, -- 775
-			y = 64, -- 775
-			keyTag = "→", -- 775
-			label = "跨过门槛 · 走到值夜桌前", -- 775
-			urgent = false -- 775
-		} -- 775
-	end -- 775
-	if p.phase == "tower-desk" then -- 775
-		if not p:isNearTowerDesk() then -- 775
-			return { -- 779
-				x = p.ox + 605, -- 779
-				y = 64, -- 779
-				keyTag = "→", -- 779
-				label = "走近值夜桌交物", -- 779
-				urgent = false -- 779
-			} -- 779
-		end -- 779
-		return { -- 781
-			x = p.ox + 605, -- 782
-			y = 64, -- 782
-			keyTag = "按住 E", -- 782
-			label = "交出红布袋、铜腰牌与纸条", -- 782
-			progress = p.deskHold / 36, -- 783
-			urgent = true -- 783
-		} -- 783
-	end -- 783
-	if p.phase == "tower-given" then -- 783
-		return { -- 787
-			x = p.ox + 605, -- 787
-			y = 64, -- 787
-			keyTag = "", -- 787
-			label = "看登记簿 · 西窗的灯", -- 787
-			urgent = false -- 787
-		} -- 787
-	end -- 787
-	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 787
-		return { -- 792
-			x = player.x, -- 793
-			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 793
-			keyTag = "按住 Shift", -- 794
-			label = "贴靠掩体", -- 794
-			urgent = gate ~= nil -- 794
-		} -- 794
-	end -- 794
-	return nil -- 797
+		local cabX = p.ox + 638 -- 744
+		local lampX = p.ox + 1140 -- 745
+		if p.phase == "museum-cabinet" then -- 745
+			return { -- 747
+				x = cabX, -- 747
+				y = 64 + 44, -- 747
+				keyTag = "E", -- 747
+				label = "主展柜前 · 收枪观展", -- 747
+				urgent = true -- 747
+			} -- 747
+		end -- 747
+		if p.phase == "museum-hall" then -- 747
+			local nearLamp = player.x >= p.ox + 1058 -- 750
+			return { -- 751
+				x = lampX, -- 752
+				y = 120, -- 753
+				keyTag = nearLamp and "E" or "→", -- 754
+				label = nearLamp and "末厅 · 把灯转向西窗" or "沿展厅观展 · 前往末厅西窗", -- 755
+				urgent = nearLamp -- 756
+			} -- 756
+		end -- 756
+		if p.phase == "museum-lamp" then -- 756
+			return { -- 760
+				x = lampX, -- 760
+				y = 120, -- 760
+				keyTag = "E", -- 760
+				label = "末厅 · 把灯转向西窗", -- 760
+				urgent = true -- 760
+			} -- 760
+		end -- 760
+		if p.phase == "museum-return" then -- 760
+			return { -- 763
+				x = cabX, -- 763
+				y = 64 + 44, -- 763
+				keyTag = "E", -- 763
+				label = "回柜边 · 轻敲两下", -- 763
+				urgent = true -- 763
+			} -- 763
+		end -- 763
+		if p.phase == "museum-done" then -- 763
+			return { -- 766
+				x = cabX, -- 766
+				y = 64 + 44, -- 766
+				keyTag = "E", -- 766
+				label = "回柜边 · 灯还亮着", -- 766
+				urgent = false -- 766
+			} -- 766
+		end -- 766
+		return nil -- 768
+	end -- 768
+	local ____opt_18 = room.story -- 768
+	local tower = ____opt_18 and ____opt_18.tower -- 771
+	if p.phase == "tower-wait" and tower ~= nil then -- 771
+		local near = p:isNearTowerDoor() -- 773
+		return { -- 774
+			x = tower.doorX, -- 774
+			y = 127, -- 774
+			keyTag = near and "E" or "→", -- 774
+			label = near and "敲木门" or "走到木门前", -- 774
+			urgent = false -- 774
+		} -- 774
+	end -- 774
+	if p.phase == "tower-enter" then -- 774
+		return { -- 777
+			x = p.ox + 605, -- 777
+			y = 64, -- 777
+			keyTag = "→", -- 777
+			label = "跨过门槛 · 走到值夜桌前", -- 777
+			urgent = false -- 777
+		} -- 777
+	end -- 777
+	if p.phase == "tower-desk" then -- 777
+		if not p:isNearTowerDesk() then -- 777
+			return { -- 781
+				x = p.ox + 605, -- 781
+				y = 64, -- 781
+				keyTag = "→", -- 781
+				label = "走近值夜桌交物", -- 781
+				urgent = false -- 781
+			} -- 781
+		end -- 781
+		return { -- 783
+			x = p.ox + 605, -- 784
+			y = 64, -- 784
+			keyTag = "按住 E", -- 784
+			label = "交出红布袋、铜腰牌与纸条", -- 784
+			progress = p.deskHold / 36, -- 785
+			urgent = true -- 785
+		} -- 785
+	end -- 785
+	if p.phase == "tower-given" then -- 785
+		return { -- 789
+			x = p.ox + 605, -- 789
+			y = 64, -- 789
+			keyTag = "", -- 789
+			label = "看登记簿 · 西窗的灯", -- 789
+			urgent = false -- 789
+		} -- 789
+	end -- 789
+	if room.key ~= "prologue" and not p:isPrologueLike() and not p.childMode and p.coverNear and not p.coverHug and not p.gripping and p.escort.state ~= "calming" and (gate == nil or p.phase == "gate-hold" or p.phase == "city-explore") then -- 789
+		return { -- 794
+			x = player.x, -- 795
+			y = player.y + player.depth * DEPTH_Y_SCALE + player.h + 25, -- 795
+			keyTag = "按住 Shift", -- 796
+			label = "贴靠掩体", -- 796
+			urgent = gate ~= nil -- 796
+		} -- 796
+	end -- 796
+	return nil -- 799
 end -- 566
 return ____exports -- 566
