@@ -26,12 +26,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 PSNR_MIN = 40.0
+# 3D UV 贴图图集与核心主视觉/结局 CG 禁用 256 色有损抖动，仅做无损 oxipng 压缩。
+NO_QUANT_EXACT = {
+    "assets/art/tex_diorama_ming.png",
+    "assets/art/title.png",
+}
+NO_QUANT_PREFIXES = (
+    "assets/art/cg_",
+)
 
 
-def psnr(a, b) -> float:
+def is_quant_excluded(rel_path: str) -> bool:
+    return rel_path in NO_QUANT_EXACT or any(rel_path.startswith(p) for p in NO_QUANT_PREFIXES)
+
+
+def psnr_rgb(a, b) -> float:
     import numpy as np
 
-    mse = float(np.mean((a.astype(np.float32) - b.astype(np.float32)) ** 2))
+    diff = a[..., :3].astype(np.float32) - b[..., :3].astype(np.float32)
+    mse = float(np.mean(diff * diff))
     if mse <= 0:
         return 99.0
     return 10.0 * float(np.log10(255.0 * 255.0 / mse))
@@ -44,7 +57,8 @@ def optimize_png(path: Path, dry_run: bool) -> dict:
     import imagequant
 
     original = path.read_bytes()
-    record = {"path": str(path.relative_to(ROOT)), "old": len(original)}
+    rel = path.relative_to(ROOT).as_posix()
+    record = {"path": rel, "old": len(original)}
     try:
         lossless = oxipng.optimize_from_memory(original, level=4)
     except Exception:
@@ -52,16 +66,16 @@ def optimize_png(path: Path, dry_run: bool) -> dict:
     best = lossless
     kind = "oxipng"
     image = Image.open(io.BytesIO(original))
-    if image.mode == "RGB":
+    if image.mode == "RGB" and not is_quant_excluded(rel):
         rgba = image.convert("RGBA")
         try:
             quantized = imagequant.quantize_pil_image(rgba, dithering_level=1.0, max_colors=256)
             buffer = io.BytesIO()
             quantized.save(buffer, format="PNG", optimize=True)
             quant_bytes = buffer.getvalue()
-            decoded = np.asarray(quantized.convert("RGBA"))
-            src = np.asarray(rgba)
-            score = psnr(src, decoded)
+            decoded = np.asarray(quantized.convert("RGB"))
+            src = np.asarray(image)
+            score = psnr_rgb(src, decoded)
             record["psnr"] = round(score, 2)
             if score >= PSNR_MIN:
                 try:

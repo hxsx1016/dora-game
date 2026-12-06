@@ -963,20 +963,33 @@ const HTML_LOADER_FN = `async function(config) {
       const cancel = error => { reject(error); finish(); };
       const timer = setTimeout(() => { reject(new Error('Timed out loading ' + record.script)); finish(); }, optionalAudio.has(name) ? 15000 : 120000);
       cancelLoads.add(cancel);
+      const decodeBase64 = encoded => {
+        const raw = atob(encoded);
+        if (raw.length !== record.size) throw new Error('HTML asset size mismatch: ' + name);
+        const out = new Uint8Array(raw.length);
+        for (let index = 0; index < raw.length; index++) out[index] = raw.charCodeAt(index);
+        return out;
+      };
       pending.set(name, encoded => {
         if (delivered) return;
         delivered = true;
+        let bytes = null;
+        try {
+          bytes = decodeBase64(encoded);
+        } catch (err) {
+          reject(err);
+          finish();
+          return;
+        }
+        encoded = null;
         (async () => {
-          const raw = atob(encoded);
-          if (raw.length !== record.size) throw new Error('HTML asset size mismatch: ' + name);
-          let bytes = new Uint8Array(raw.length);
-          for (let index = 0; index < raw.length; index++) bytes[index] = raw.charCodeAt(index);
           if (await checksum(bytes) !== record.sha256) throw new Error('HTML asset checksum mismatch: ' + name);
           if (record.gzip) {
             if (typeof DecompressionStream !== 'function') {
               throw new Error('当前浏览器不支持 DecompressionStream，请升级浏览器后重试');
             }
             const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            bytes = null;
             bytes = new Uint8Array(await new Response(stream).arrayBuffer());
           }
           if (failure) return;

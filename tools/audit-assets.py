@@ -145,13 +145,21 @@ def check_font_coverage() -> tuple[int, list[str]]:
 
     ui_chars: set[str] = set()
     banner_chars: set[str] = set()
-    targets = [ROOT / "init.ts", *(ROOT / "Script" / "watch").rglob("*.ts")]
+    targets = [
+        ROOT / "init.ts",
+        *(ROOT / "Script" / "watch").rglob("*.ts"),
+        *sorted((ROOT / "tools").glob("*-boot.lua")),
+    ]
     for path in targets:
         if not path.is_file():
             continue
+        is_lua = path.suffix == ".lua"
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
-            if stripped.startswith("//") or stripped.startswith("*"):
+            if is_lua:
+                if stripped.startswith("--"):
+                    continue
+            elif stripped.startswith("//") or stripped.startswith("*"):
                 continue
             for m in STRING_LIT_RE.finditer(line):
                 s = next(g for g in m.groups() if g is not None)
@@ -159,7 +167,7 @@ def check_font_coverage() -> tuple[int, list[str]]:
                     cp = ord(ch)
                     if cp >= 0x80:
                         ui_chars.add(ch)
-            if '"banner"' in line or '"title"' in line:
+            if not is_lua and ('"banner"' in line or '"title"' in line):
                 for m in re.finditer(r'"([^"\\]*(?:\\.[^"\\]*)*)"', line):
                     s = m.group(1)
                     if s not in ("banner", "title"):

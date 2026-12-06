@@ -528,21 +528,12 @@ def should_skip_template_entry(name: str, keep_abis: set[str], strip_controller_
     if name.startswith("assets/Script/"):
         return name != "assets/Script/Lib/lualib_bundle.lua"
     if (
-        name == "assets/Script/init.lua"
-        or name == "assets/Script/init.yue"
-        or name.startswith("assets/Game/")
-        or name.startswith("assets/Script/Dev/")
-        or name.startswith("assets/Script/Test/")
-        or name.startswith("assets/Script/Tools/")
+        name.startswith("assets/Game/")
         or name.startswith("assets/dora-wa/")
-        or name.startswith("assets/Script/Lib/Agent/")
-        or (name.startswith("assets/Script/Lib/") and name.endswith(".ts"))
         or name.startswith("assets/dexopt/")
-        or name == "assets/Font/sarasa-mono-sc-regular.ttf"
         or name.startswith("assets/Doc/")
         or name.startswith("assets/www/")
         or name.startswith("assets/GodotRuntimeNotices/")
-        or name == "assets/Image/Mobile/dora-remix-states.png"
         or name == "assets/Audio/GeneralUserGS.sf3"
         or name == "stamp-cert-sha256"
     ):

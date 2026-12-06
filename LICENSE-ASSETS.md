@@ -16,9 +16,9 @@
 | --- | --- | --- | --- |
 | 霞鹜新致宋（LXGW Neo ZhiSong） | `assets/font/lxgw-neo-zhisong.ttf`（<https://github.com/lxgw/LxgwNeoZhiSong>） | lxgw | SIL Open Font License 1.1（[OFL-LXGW-NeoZhiSong.txt](assets/font/OFL-LXGW-NeoZhiSong.txt)） |
 | 龙藏体（Long Cang） | `assets/font/longcang-brush.ttf`（<https://github.com/google/fonts/tree/main/ofl/longcang>） | Google Fonts / Long Cang | SIL Open Font License 1.1（[OFL-LongCang.txt](assets/font/OFL-LongCang.txt)） |
-
-> 上述两款 OFL 字库在发行包内按游戏实际用字做了子集化（仅裁剪未使用字形，未改动字形轮廓；OFL 允许该修改）；原始许可证文件随包保留在 `assets/font/`。
 | Dora SSR 引擎及多端运行时（v1.10.2） | <https://github.com/IppClub/Dora-SSR> | 开放原子开源基金会 / IppClub | MIT License（发行包内附 `LICENSES` / `LICENSE-Dora.txt`） |
 | MuseScore General SoundFont（v0.2） | <https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/> | MuseScore | MIT License（仅开发期离线渲染原创 MIDI 分轨，不随游戏包分发） |
 | FluidSynth（v2.4.8） / vorbis-tools（v1.4.3） | <https://github.com/FluidSynth/fluidsynth> · <https://xiph.org/vorbis/> | FluidSynth / Xiph.org | LGPL-2.1 / BSD & GPL（仅开发期离线渲染与编码，不随游戏包分发） |
 | Kokoro-82M-v1.1-zh / Qwen3-TTS-12Hz-0.6B-CustomVoice | <https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh> · <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice> | hexgrad（LongMaoData 授权中文集）/ Qwen | Apache-2.0（仅开发期离线合成 26 份中文人声轨，模型权重不随游戏包分发） |
+
+> 上述两款 OFL 字库在发行包内采用精简字集（正文霞鹜新致宋保留 GB2312 级 3,815 常用汉字基线，标题龙藏体按游戏用字子集化；仅裁剪未使用字形，未改动字形轮廓，OFL 允许该修改）；原始许可证文件随包保留在 `assets/font/`。

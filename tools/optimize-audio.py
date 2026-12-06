@@ -4,18 +4,18 @@
 背景：v0.2.12 的三平台发行包中，206 个 PCM WAV（48kHz/16bit/立体声）占约 28 MiB，
 是包体内最大的一块可压缩空间。Dora SSR 的音频层（SoLoud + stb_vorbis）完整支持
 OGG Vorbis，且 BGM/环境音本来就全部使用 OGG。本脚本用 Vorbis q6（约 1/8 体积）
-转码全部 WAV，并把代码、工具、CI 中的 `.ogg` 引用统一改成 `.ogg`。
+转码全部 WAV，并把代码、工具、CI 中的 `.wav` 引用统一改成 `.ogg`。
 
 用法（在仓库根目录）：
     python3 tools/optimize-audio.py --ffmpeg /path/to/ffmpeg [--quality 6] [--dry-run]
                                   [--skip-loops] [--no-rewrite]
 
 说明：
-- 默认转换 assets/audio/**/*.ogg 全部文件（含 *_loop.ogg；实测转码后循环接缝 < 0.025，
+- 默认转换 assets/audio/**/*.wav 全部文件（含 *_loop.wav；实测转码后循环接缝 < 0.025，
   可被 tools/audit-audio.py 的 OGG 循环校验覆盖）。如担心循环接缝可用 --skip-loops 保留 WAV。
-- 转码后删除原 WAV，并在以下范围内把 `.ogg` 文本引用替换为 `.ogg`：
-  init.ts、Script/watch/**/*.{ts,lua}、tools/**/*.{lua,sh,py,mjs,cjs}、.github/workflows/*.yml、
-  assets/audio/**/*.md（清单文档）。
+- 转码后删除原 WAV，并在以下范围内把 `.wav` 文本引用替换为 `.ogg`：
+  init.ts、Script/watch/**/*.{ts,lua}、tools/**/*.{lua,sh,py,mjs,cjs}（排除本脚本与 audit-audio.py）、
+  .github/workflows/*.yml、assets/audio/**/*.md（清单文档）。
 - 该脚本只在“重制素材”时需要执行；转换结果与改动后的引用会直接提交，CI 不依赖 ffmpeg。
 """
 
@@ -42,7 +42,11 @@ REF_GLOBS = [
     ".github/workflows/*.yml",
     "assets/audio/**/*.md",
 ]
-WAV_REF_RE = re.compile(r"\.ogg\b")
+REWRITE_EXCLUDE = {
+    Path(__file__).resolve(),
+    (ROOT / "tools" / "audit-audio.py").resolve(),
+}
+WAV_REF_RE = re.compile(r"\.wav\b")
 
 
 def find_ffmpeg(explicit: str | None) -> str:
@@ -58,7 +62,7 @@ def find_ffmpeg(explicit: str | None) -> str:
 
 
 def convert_wavs(ffmpeg: str, quality: int, skip_loops: bool, dry_run: bool) -> list[Path]:
-    wavs = sorted(p for p in AUDIO_ROOT.rglob("*.ogg") if p.is_file())
+    wavs = sorted(p for p in AUDIO_ROOT.rglob("*.wav") if p.is_file())
     converted: list[Path] = []
     for wav in wavs:
         if skip_loops and wav.stem.endswith("_loop"):
@@ -92,14 +96,15 @@ def rewrite_refs(dry_run: bool) -> list[tuple[str, int]]:
         files.extend(sorted(ROOT.glob(pattern)))
     seen: set[Path] = set()
     for path in files:
-        if not path.is_file() or path in seen:
+        resolved = path.resolve()
+        if not path.is_file() or resolved in seen or resolved in REWRITE_EXCLUDE:
             continue
-        seen.add(path)
+        seen.add(resolved)
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        if ".ogg" not in text:
+        if ".wav" not in text:
             continue
         new_text, count = WAV_REF_RE.subn(".ogg", text)
         if count == 0:
@@ -114,7 +119,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="WAV -> OGG Vorbis 批量转码并改写引用")
     parser.add_argument("--ffmpeg", default=None, help="ffmpeg 可执行文件路径（默认从 PATH 查找）")
     parser.add_argument("--quality", type=int, default=6, help="Vorbis 质量 0-10（默认 6）")
-    parser.add_argument("--skip-loops", action="store_true", help="保留 *_loop.ogg（担心循环接缝时使用）")
+    parser.add_argument("--skip-loops", action="store_true", help="保留 *_loop.wav（担心循环接缝时使用）")
     parser.add_argument("--no-rewrite", action="store_true", help="只转码，不改写文本引用")
     parser.add_argument("--dry-run", action="store_true", help="只打印计划，不写文件")
     args = parser.parse_args()

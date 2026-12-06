@@ -236,9 +236,9 @@ if Content:exist(smokeFlag) then
 		assertCheck("brand app icon exists", Content:exist("assets/art/brand/app_icon.png"))
 		assertCheck("sprites clip exists", Content:exist("assets/art/sprites.clip"))
 		assertCheck("font zhisong exists", Content:exist("assets/font/lxgw-neo-zhisong.ttf"))
-		assertCheck("combat shot wav exists", Content:exist("assets/audio/combat/shot.ogg"))
+		assertCheck("combat shot ogg exists", Content:exist("assets/audio/combat/shot.ogg"))
 		assertCheck("prologue ambience ogg exists", Content:exist("assets/audio/prologue/night_distant_fire.ogg"))
-		assertCheck("sfx knock wav exists", Content:exist("assets/audio/sfx/knock.ogg"))
+		assertCheck("sfx knock ogg exists", Content:exist("assets/audio/sfx/knock.ogg"))
 
 		-- 标题页允许仅从备份预览槽位。写盘验收使用同一卷上的独立目录。
 		local slots = saveMod.listSaveSlots()
