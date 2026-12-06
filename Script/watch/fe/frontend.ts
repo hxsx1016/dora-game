@@ -689,7 +689,7 @@ export class WatchFrontend {
             true,
             Vec2(0, 0),
             false,
-            200,
+            0,
             true,
             true,
             bandW,
@@ -1490,8 +1490,8 @@ export class WatchFrontend {
     }
 
     /** 演练关内轻量控制条（重练本节 / 跳过本节）与 4 节全部完成后的「初演成器」结算卡。 */
-    /** 演练关右上「重练本节 / 跳过本节」按钮矩形（UI 坐标）；绘制与触屏直点热区共用同一几何。 */
-    getTutorialQuickBoxes(uiW: number, uiH: number, touchOverlayVisible: boolean): { reset: Rect.Type; skip: Rect.Type } {
+    /** 演练关右上「重练本节 / 跳过本节」按钮矩形（UI 坐标，按 uiW/uiH 排布）。 */
+    private getTutorialQuickBoxesUi(uiW: number, uiH: number, touchOverlayVisible: boolean): { reset: Rect.Type; skip: Rect.Type } {
         const safe = this.stageVp.safeUi;
         const btnW = 78;
         const btnH = 26;
@@ -1504,13 +1504,20 @@ export class WatchFrontend {
         };
     }
 
-    /** 随用随教轻示范卡「知道了」按钮的 UI 坐标热区（仅当前有卡时返回）。 */
-    getJitTipCloseRect(uiW: number, uiH: number): Rect.Type | undefined {
+    /** 演练关右上「重练本节 / 跳过本节」按钮矩形（输入舞台像素宽高，输出 UI 坐标热区，与 getHudPauseRect 同口径）。 */
+    getTutorialQuickBoxes(w: number, h: number, touchOverlayVisible: boolean): { reset: Rect.Type; skip: Rect.Type } {
+        const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
+        return this.getTutorialQuickBoxesUi(w / uiScale, h / uiScale, touchOverlayVisible);
+    }
+
+    /** 随用随教轻示范卡「知道了」按钮的 UI 坐标热区（输入舞台像素宽高，按 uiScale 换算，仅当前有卡时返回）。 */
+    getJitTipCloseRect(w: number, h: number): Rect.Type | undefined {
         const kind = this.jitTip.activeKind;
         if (kind === undefined) {
             return undefined;
         }
-        return computeJitTipCloseRect(uiW, uiH, this.stageVp.safeUi, kind);
+        const uiScale = Math.max(0.25, Math.min(w / 1280, h / 720));
+        return computeJitTipCloseRect(w / uiScale, h / uiScale, this.stageVp.safeUi, kind);
     }
 
     private drawTutorialStageUi(
@@ -1588,7 +1595,7 @@ export class WatchFrontend {
         }
 
         // 2. 演练进行中：右上轻量「重练本节」「跳过本节」按钮（触屏横屏时下移避开顶部虚拟暂停钮）
-        const quickBoxes = this.getTutorialQuickBoxes(uiW, uiH, touchOverlayVisible);
+        const quickBoxes = this.getTutorialQuickBoxesUi(uiW, uiH, touchOverlayVisible);
         const skipBox = quickBoxes.skip;
         const resetBox = quickBoxes.reset;
         const topY = skipBox.y + skipBox.height * 0.5;

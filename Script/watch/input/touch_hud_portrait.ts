@@ -15,11 +15,11 @@ function clamp(v: number, lo: number, hi: number): number {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-/** 竖屏操控台可见高度（dp）：新全屏布局用「操控台顶边−底安全区」，紧凑旧布局沿用 deckH。 */
+/** 竖屏操控台顶边 Y（dp，相对屏幕底边 y=0）：新全屏布局用 controlDeckTop，紧凑旧布局沿用 deckH。 */
 function controlDeckDp(vp: StageViewport): number {
     const ps = Math.max(0.25, vp.portraitScale);
-    if (vp.portraitUi && vp.controlDeckTop > vp.safe.bottom) {
-        return Math.max(120, (vp.controlDeckTop - vp.safe.bottom) / ps);
+    if (vp.portraitUi && vp.controlDeckTop > 0) {
+        return Math.max(120, vp.controlDeckTop / ps);
     }
     return Math.max(120, vp.deckH / ps);
 }
@@ -437,8 +437,8 @@ export const PORTRAIT_TOUCH_DELEGATE: PortraitTouchDelegate = {
         const stageY = vp.stageY / sc;
         const stageW = vp.stageW / sc;
         const stageH = vp.stageH / sc;
-        const deckH = vp.portraitUi && vp.controlDeckTop > vp.safe.bottom
-            ? Math.max(120, (vp.controlDeckTop - vp.safe.bottom) / sc)
+        const deckH = vp.portraitUi && vp.controlDeckTop > 0
+            ? Math.max(120, vp.controlDeckTop / sc)
             : vp.deckH / sc;
         const safeL = vp.safe.left / sc;
         const safeT = vp.safe.top / sc;

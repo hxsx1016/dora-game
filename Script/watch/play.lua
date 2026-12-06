@@ -2603,7 +2603,7 @@ function Play.prototype.update(self, dt, input) -- 2513
 	end -- 2556
 	if self:isStoryDialogActive() then -- 2556
 		self.storyDialogElapsed = self.storyDialogElapsed + dt -- 2560
-		if input.interact.pressed or input.jump.pressed or input.fire.pressed then -- 2560
+		if input.interact.pressed or input.jump.pressed or input.fire.pressed or input.uiPressed or input.navConfirm then -- 2560
 			self:advanceStoryDialog() -- 2562
 		end -- 2562
 		self:updateCamera(dt) -- 2564

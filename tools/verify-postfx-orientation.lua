@@ -214,8 +214,8 @@ local function parseTga(raw)
 	end
 	local idLen = byteAt(raw, 0)
 	local imageType = byteAt(raw, 2)
-	if imageType ~= 2 and imageType ~= 10 then
-		return nil, "unsupported tga imageType=" .. tostring(imageType)
+	if imageType ~= 2 then
+		return nil, "unsupported tga imageType=" .. tostring(imageType) .. " (only uncompressed RGB/RGBA type 2 supported)"
 	end
 	local width = byteAt(raw, 12) + byteAt(raw, 13) * 256
 	local height = byteAt(raw, 14) + byteAt(raw, 15) * 256
@@ -443,6 +443,11 @@ driver:schedule(function(dt)
 			requestShot()
 			pending.state = "wait"
 			pending.reqAt = t
+			pending.retries = 0
+		elseif t - pending.since > 6.0 then
+			check("窗口缩放到位超时：" .. pending.tag, false,
+				string.format("view=%dx%d expect=%dx%d", View.size.width, View.size.height, pending.w, pending.h))
+			pending = nil
 		end
 	elseif pending.state == "wait" then
 		if t - pending.reqAt > 0.7 then
@@ -458,9 +463,15 @@ driver:schedule(function(dt)
 				pending = nil
 				assertShot(shot)
 			elseif t - pending.reqAt > 4.0 then
-				log("重试截图：" .. pending.tag)
-				requestShot()
-				pending.reqAt = t
+				pending.retries = (pending.retries or 0) + 1
+				if pending.retries > 3 then
+					check("实拍截图重试超限：" .. pending.tag, false, tostring(pending.shot.path))
+					pending = nil
+				else
+					log("重试截图：" .. pending.tag .. " (#" .. tostring(pending.retries) .. ")")
+					requestShot()
+					pending.reqAt = t
+				end
 			end
 		end
 	end

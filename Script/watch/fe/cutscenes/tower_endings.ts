@@ -1950,19 +1950,23 @@ export class TowerEndingsPlugin implements FeRenderPlugin {
             if (noteReadA > 0.02) {
                 const cardX = ncX + 52 * s;
                 const cardY = ncY + 72 * s;
+                const cardW = Math.max(210, 236 * s);
+                const note = wrapBlock(NEEDLE_NOTE_LINES[0], cardW - 24, 15, 0.6);
+                const lineStep = Math.max(16, 16 * s);
+                const cardH = Math.max(60 * s, 32 + note.lines.length * lineStep);
                 uiInkDraw.drawRect(
-                    Rect(cardX - 118 * s, cardY - 30 * s, 236 * s, 60 * s),
+                    Rect(cardX - cardW * 0.5, cardY - cardH * 0.5, cardW, cardH),
                     toColor(PALETTE.xuanPaper, Math.round(238 * noteReadA)),
                     1.0,
                     toColor(PALETTE.rouge, Math.round(110 * noteReadA)),
                 );
-                const note = wrapBlock(NEEDLE_NOTE_LINES[0], 236 * s - 24, 15, 0.6);
+                const firstLineY = cardY + cardH * 0.5 - 15;
                 let ni = 0;
                 for (ni = 0; ni < note.lines.length; ni += 1) {
-                    ctx.texts.put("xs", note.lines[ni], cardX, cardY + 10 * s - ni * 16 * s, toColor(PALETTE.xuanInk), 0.5, 0.5, TextAlign.Center, 0.6, 0.94 * noteReadA, 0);
+                    ctx.texts.put("xs", note.lines[ni], cardX, firstLineY - ni * lineStep, toColor(PALETTE.xuanInk), 0.5, 0.5, TextAlign.Center, 0.6, 0.94 * noteReadA, 0);
                 }
-                const signY = cardY - (note.lines.length > 1 ? 22 : 12) * s;
-                ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], cardX + 74 * s, signY, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 0.8, 0.88 * noteReadA, 0);
+                const signY = cardY - cardH * 0.5 + 11;
+                ctx.texts.put("xs", "—— " + NEEDLE_NOTE_LINES[1], cardX + cardW * 0.5 - 14, signY, toColor(PALETTE.xuanInkSub), 1, 0.5, TextAlign.Right, 0.8, 0.88 * noteReadA, 0);
             }
             const bowlK = smoothstep(4.35, 5.15, t);
             if (bowlK > 0.02) {

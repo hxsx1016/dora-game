@@ -119,6 +119,8 @@ function readBool(value: string, fallback: boolean): boolean {
 
 function applyKvLines(raw: string, out: ControlSettings): void {
     const lines = raw.split("\n");
+    let sawAspectMode = false;
+    let sawAspectModeExplicit = false;
     let i = 0;
     for (i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
@@ -177,9 +179,13 @@ function applyKvLines(raw: string, out: ControlSettings): void {
         } else if (k === "assistHints") {
             out.assistHints = readBool(v, out.assistHints);
         } else if (k === "aspectMode") {
-            if (v === "standard16x9" || v === "fill") out.aspectMode = v;
+            if (v === "standard16x9" || v === "fill") {
+                out.aspectMode = v;
+                sawAspectMode = true;
+            }
         } else if (k === "aspectModeExplicit") {
             out.aspectModeExplicit = readBool(v, out.aspectModeExplicit);
+            sawAspectModeExplicit = true;
         } else if (k === "tutorialPrompted") {
             out.tutorialPrompted = readBool(v, out.tutorialPrompted);
         } else if (k === "reloadTipSeen") {
@@ -187,6 +193,11 @@ function applyKvLines(raw: string, out: ControlSettings): void {
         } else if (k === "craftTipSeen") {
             out.craftTipSeen = readBool(v, out.craftTipSeen);
         }
+    }
+    // 兼容旧版未写 aspectModeExplicit 的配置文件：旧版默认是 standard16x9，因此若旧档已含 aspectMode=fill
+    // 说明用户曾手动切到铺满，应保留显式意图，避免被新端默认策略静默覆盖。
+    if (sawAspectMode && !sawAspectModeExplicit && out.aspectMode === "fill") {
+        out.aspectModeExplicit = true;
     }
 }
 

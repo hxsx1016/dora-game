@@ -564,427 +564,416 @@ function RoguelikeUiPlugin.prototype.update(self, ctx) -- 515
 	local modalBlocking = ctx.p.escortFailed or ctx.view.reloadSession.active or ctx.view.craftBench.active -- 666
 	self:processLedgerAndCardInputs(ctx, rg, modalBlocking) -- 667
 	if self.sealAnim == nil and hasOffers then -- 667
-		local movingOrActing = math.abs(ctx.input.moveX) > 0.15 or math.abs(ctx.input.moveY) > 0.15 or ctx.input.jump.pressed or ctx.input.fire.pressed and self.hoverSlot < 0 or modalBlocking -- 670
-		if self.drawerState == "expanded" then -- 670
-			self.expandAnimT = math.min(1, self.expandAnimT + udt / 0.22) -- 676
-			self.staggerTime = self.staggerTime + udt -- 677
-			if movingOrActing then -- 677
-				self.drawerState = "compact" -- 679
-				ctx.p.talentModalActive = false -- 681
-				self.idleSinceMove = 0 -- 682
-			end -- 682
-		elseif self.drawerState == "compact" then -- 682
-			if movingOrActing or ctx.input.fire.held or self.ledgerOpen or self.deathRecapT > 0.05 then -- 682
-				self.idleSinceMove = 0 -- 686
-			elseif not self.manualCompact then -- 686
-				self.idleSinceMove = self.idleSinceMove + udt -- 688
-				if self.idleSinceMove >= AUTO_REEXPAND_IDLE_SEC then -- 688
-					self.drawerState = "expanded" -- 690
-					ctx.p.talentModalActive = true -- 691
-					self.expandAnimT = 0 -- 692
-					self.staggerTime = 0 -- 693
-					self.idleSinceMove = 0 -- 694
-				end -- 694
-			end -- 694
-		end -- 694
-	end -- 694
-	while #self.cardLiftT < #rg.offers do -- 694
-		local ____self_cardLiftT_4 = self.cardLiftT -- 694
-		____self_cardLiftT_4[#____self_cardLiftT_4 + 1] = 0 -- 702
-	end -- 702
-	local li = 0 -- 704
-	do -- 704
-		li = 0 -- 705
-		while li < #rg.offers do -- 705
-			local isHot = ctx.input.inputMode == "gamepad" and li == self.focusedSlot or ctx.input.inputMode ~= "gamepad" and li == self.hoverSlot -- 706
-			local target = isHot and 1 or 0 -- 708
-			local ____self_cardLiftT_5, ____temp_6 = self.cardLiftT, li + 1 -- 708
-			____self_cardLiftT_5[____temp_6] = ____self_cardLiftT_5[____temp_6] + (target - self.cardLiftT[li + 1]) * math.min(1, udt * 14) -- 709
-			li = li + 1 -- 705
-		end -- 705
-	end -- 705
-	local wantSlowFocus = not modalBlocking and self.deathRecapT <= 0.05 and (self.ledgerOpen or self.drawerState == "expanded" and hasOffers) -- 713
-	local targetScale = wantSlowFocus and EXPANDED_FOCUS_SCALE or 1 -- 716
-	local speed = wantSlowFocus and 5.2 or 6 -- 717
-	if self.focusScale < targetScale then -- 717
-		self.focusScale = math.min(targetScale, self.focusScale + udt * speed) -- 719
-	elseif self.focusScale > targetScale then -- 719
-		self.focusScale = math.max(targetScale, self.focusScale - udt * speed) -- 721
-	end -- 721
-	if self.contract ~= nil then -- 721
-		self.contract:setFocusTimeScale(self.focusScale) -- 724
-	end -- 724
-	if self.ledgerOpen then -- 724
-		self.ledgerAnimT = math.min(1, self.ledgerAnimT + udt / 0.2) -- 728
-	end -- 728
-	self.lastOffers = __TS__ArraySlice(rg.offers) -- 732
-	self.lastRanks = {} -- 733
-	for k in pairs(rg.ranks) do -- 734
-		self.lastRanks[k] = rg.ranks[k] -- 735
-	end -- 735
-	if hasOffers then -- 735
-		self.lastCardBoxes = self:getTalentCardRects( -- 738
-			ctx.uiW, -- 738
-			ctx.uiH, -- 738
-			#rg.offers, -- 738
-			touchMode, -- 738
-			safe.top -- 738
-		) -- 738
-	else -- 738
-		self.lastCardBoxes = {} -- 740
-	end -- 740
+		local gpBrowsingModal = ctx.p.talentModalActive and ctx.input.inputMode == "gamepad" -- 671
+		local movingOrActing = not gpBrowsingModal and (math.abs(ctx.input.moveX) > 0.15 or math.abs(ctx.input.moveY) > 0.15) or not gpBrowsingModal and ctx.input.jump.pressed or ctx.input.fire.pressed and self.hoverSlot < 0 or modalBlocking -- 672
+		if self.drawerState == "expanded" then -- 672
+			self.expandAnimT = math.min(1, self.expandAnimT + udt / 0.22) -- 677
+			self.staggerTime = self.staggerTime + udt -- 678
+			if movingOrActing then -- 678
+				self.drawerState = "compact" -- 680
+				ctx.p.talentModalActive = false -- 682
+				self.idleSinceMove = 0 -- 683
+			end -- 683
+		elseif self.drawerState == "compact" then -- 683
+			if movingOrActing or ctx.input.fire.held or self.ledgerOpen or self.deathRecapT > 0.05 then -- 683
+				self.idleSinceMove = 0 -- 687
+			elseif not self.manualCompact then -- 687
+				self.idleSinceMove = self.idleSinceMove + udt -- 689
+				if self.idleSinceMove >= AUTO_REEXPAND_IDLE_SEC then -- 689
+					self.drawerState = "expanded" -- 691
+					ctx.p.talentModalActive = true -- 692
+					self.expandAnimT = 0 -- 693
+					self.staggerTime = 0 -- 694
+					self.idleSinceMove = 0 -- 695
+				end -- 695
+			end -- 695
+		end -- 695
+	end -- 695
+	while #self.cardLiftT < #rg.offers do -- 695
+		local ____self_cardLiftT_4 = self.cardLiftT -- 695
+		____self_cardLiftT_4[#____self_cardLiftT_4 + 1] = 0 -- 703
+	end -- 703
+	local li = 0 -- 705
+	do -- 705
+		li = 0 -- 706
+		while li < #rg.offers do -- 706
+			local isHot = ctx.input.inputMode == "gamepad" and li == self.focusedSlot or ctx.input.inputMode ~= "gamepad" and li == self.hoverSlot -- 707
+			local target = isHot and 1 or 0 -- 709
+			local ____self_cardLiftT_5, ____temp_6 = self.cardLiftT, li + 1 -- 709
+			____self_cardLiftT_5[____temp_6] = ____self_cardLiftT_5[____temp_6] + (target - self.cardLiftT[li + 1]) * math.min(1, udt * 14) -- 710
+			li = li + 1 -- 706
+		end -- 706
+	end -- 706
+	local wantSlowFocus = not modalBlocking and self.deathRecapT <= 0.05 and (self.ledgerOpen or self.drawerState == "expanded" and hasOffers) -- 714
+	local targetScale = wantSlowFocus and EXPANDED_FOCUS_SCALE or 1 -- 717
+	local speed = wantSlowFocus and 5.2 or 6 -- 718
+	if self.focusScale < targetScale then -- 718
+		self.focusScale = math.min(targetScale, self.focusScale + udt * speed) -- 720
+	elseif self.focusScale > targetScale then -- 720
+		self.focusScale = math.max(targetScale, self.focusScale - udt * speed) -- 722
+	end -- 722
+	if self.contract ~= nil then -- 722
+		self.contract:setFocusTimeScale(self.focusScale) -- 725
+	end -- 725
+	if self.ledgerOpen then -- 725
+		self.ledgerAnimT = math.min(1, self.ledgerAnimT + udt / 0.2) -- 729
+	end -- 729
+	self.lastOffers = __TS__ArraySlice(rg.offers) -- 733
+	self.lastRanks = {} -- 734
+	for k in pairs(rg.ranks) do -- 735
+		self.lastRanks[k] = rg.ranks[k] -- 736
+	end -- 736
+	if hasOffers then -- 736
+		self.lastCardBoxes = self:getTalentCardRects( -- 739
+			ctx.uiW, -- 739
+			ctx.uiH, -- 739
+			#rg.offers, -- 739
+			touchMode, -- 739
+			safe.top -- 739
+		) -- 739
+	else -- 739
+		self.lastCardBoxes = {} -- 741
+	end -- 741
 end -- 515
-function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, modalBlocking) -- 744
-	local touchMode = ctx.input:isTouchMode() -- 749
-	local useUiPtr = ctx.input.uiInside or ctx.input.uiPressed or ctx.input.uiHeld -- 750
-	local ptrX = (useUiPtr and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 751
-	local ptrY = (useUiPtr and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 752
-	local ____useUiPtr_7 -- 753
-	if useUiPtr then -- 753
-		____useUiPtr_7 = ctx.input.uiInside -- 753
-	else -- 753
-		____useUiPtr_7 = ctx.input.inside -- 753
-	end -- 753
-	local inside = ____useUiPtr_7 -- 753
-	local ptr = Vec2(ptrX, ptrY) -- 754
-	local leftClick = ctx.input.uiPressed or not touchMode and ctx.input.inputMode == "kbm" and ctx.input.fire.pressed -- 756
-	local vPressed = ctx.input.ledgerTogglePressed -- 757
-	local escPressed = ctx.input.pause.pressed -- 758
-	local backPressed = ctx.input.craftCancel or ctx.input.navBack or not touchMode and ctx.input.uiRightPressed -- 759
-	if ctx.input.touchZoneTap == "ledger:toggle" and rg.active and not modalBlocking then -- 759
-		ctx.input.touchZoneTap = "" -- 763
-		self:toggleLedgerWithSound(ctx) -- 764
-		return -- 765
-	end -- 765
-	if ctx.input.talentToggle and #rg.offers > 0 and not modalBlocking then -- 765
-		ctx.input.talentToggle = false -- 770
-		local nextCompact = self.drawerState == "expanded" -- 771
-		self:setCompact(nextCompact) -- 772
-		ctx.p.talentModalActive = not nextCompact -- 773
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 774
-		return -- 775
-	end -- 775
-	if ctx.input.touchZoneTap == "talent:toggle" and #rg.offers > 0 and not modalBlocking then -- 775
-		ctx.input.touchZoneTap = "" -- 780
-		local nextCompact = self.drawerState == "expanded" -- 781
-		self:setCompact(nextCompact) -- 782
-		ctx.p.talentModalActive = not nextCompact -- 783
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 784
-		return -- 785
-	end -- 785
-	if vPressed and rg.active and not modalBlocking then -- 785
-		self:toggleLedgerWithSound(ctx) -- 790
-		return -- 791
-	end -- 791
-	if self.ledgerOpen then -- 791
-		if modalBlocking or escPressed or backPressed then -- 791
-			self.ledgerOpen = false -- 796
-			ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 797
-			return -- 798
-		end -- 798
-		if leftClick and inside then -- 798
-			if self.ledgerCloseBox:containsPoint(ptr) or not self.ledgerPanelBox:containsPoint(ptr) then -- 798
-				self.ledgerOpen = false -- 802
-				ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 803
-			end -- 803
-		end -- 803
-		return -- 806
-	end -- 806
-	if rg.active and not modalBlocking and leftClick and inside and self.ledgerButtonBox.width > 0 and self.ledgerButtonBox:containsPoint(ptr) then -- 806
-		self:toggleLedgerWithSound(ctx) -- 812
-		return -- 813
-	end -- 813
-	if #rg.offers > 0 and not modalBlocking and leftClick and inside and self.expandToggleBox.width > 0 and self.expandToggleBox:containsPoint(ptr) then -- 813
-		local nextCompact = self.drawerState == "expanded" -- 819
-		self:setCompact(nextCompact) -- 820
-		ctx.p.talentModalActive = not nextCompact -- 821
-		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 822
-		return -- 823
-	end -- 823
-	if #rg.offers > 0 and not modalBlocking and self.sealAnim == nil then -- 823
-		if ctx.input.inputMode == "gamepad" then -- 823
-			local hudSel = self.getHudSelected ~= nil and self.getHudSelected() or self.focusedSlot -- 829
-			local clamped = clamp(hudSel, 0, #rg.offers - 1) -- 830
-			if clamped ~= self.focusedSlot then -- 830
-				self.focusedSlot = clamped -- 832
-				ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 833
-			end -- 833
-			self.hoverSlot = -1 -- 835
-		elseif not touchMode and inside then -- 835
-			local boxes = self:getTalentCardRects( -- 837
-				ctx.uiW, -- 837
-				ctx.uiH, -- 837
-				#rg.offers, -- 837
-				false, -- 837
-				(ctx.safeUi or ZERO_SAFE_INSETS).top -- 837
-			) -- 837
-			local hit = -1 -- 838
-			local i = 0 -- 839
-			do -- 839
-				i = 0 -- 840
-				while i < #boxes do -- 840
-					if boxes[i + 1]:containsPoint(ptr) then -- 840
-						hit = i -- 842
-						break -- 843
-					end -- 843
-					i = i + 1 -- 840
-				end -- 840
-			end -- 840
-			if hit ~= self.hoverSlot then -- 840
-				self.hoverSlot = hit -- 847
-				if hit >= 0 then -- 847
-					self.focusedSlot = hit -- 849
-					if self.setHudSelected ~= nil then -- 849
-						self.setHudSelected(hit) -- 851
-					end -- 851
-					ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 853
-				end -- 853
-			end -- 853
-		else -- 853
-			self.hoverSlot = -1 -- 857
-		end -- 857
-	else -- 857
-		self.hoverSlot = -1 -- 860
-	end -- 860
-end -- 744
-function RoguelikeUiPlugin.prototype.toggleLedgerWithSound(self, ctx) -- 864
-	if self.ledgerOpen then -- 864
-		self.ledgerOpen = false -- 866
-		ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 867
-	else -- 867
-		self.ledgerOpen = true -- 869
-		self.ledgerAnimT = 0 -- 870
-		ctx.audio:playUi("ui:ledger_open", "assets/audio/ui/pause_open.ogg", 0.56, 0.08) -- 871
-	end -- 871
-end -- 864
-function RoguelikeUiPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _worldArt, ctx) -- 877
-	local p = ctx.p -- 883
-	local rg = ctx.view.roguelike -- 884
-	local cam = ctx.cam -- 885
-	self.lastGuardArcActive = false -- 887
-	self.lastReloadArcActive = false -- 888
-	self.lastCraftRingActive = false -- 889
-	if ctx.view.visualMode == "museum" then -- 889
-		return -- 892
-	end -- 892
-	local bi = 0 -- 896
-	do -- 896
-		bi = 0 -- 897
-		while bi < #p.boxes do -- 897
-			do -- 897
-				local b = p.boxes[bi + 1] -- 898
-				if b.broken == true or b.hidden == true or b.id == nil then -- 898
-					goto __continue147 -- 900
-				end -- 900
-				local ps = p.run.props[b.id] -- 902
-				if ps == nil then -- 902
-					goto __continue147 -- 904
-				end -- 904
-				local depth = b.depth ~= nil and (b.depth.min + b.depth.max) * 0.5 or 0 -- 906
-				local x0 = cam:sx(b.x0) -- 907
-				local x1 = cam:sx(b.x1) -- 908
-				local y0 = cam:sy(b.y0, depth) -- 909
-				local y1 = cam:sy(b.y1, depth) -- 910
-				local bw = x1 - x0 -- 911
-				local bh = y1 - y0 -- 912
-				if bw <= 2 or bh <= 2 then -- 912
-					goto __continue147 -- 914
-				end -- 914
-				if ps.wedge == true then -- 914
-					local ww = math.max( -- 918
-						6, -- 918
-						cam:len(6.5) -- 918
-					) -- 918
-					local wh = math.max( -- 919
-						7, -- 919
-						cam:len(8) -- 919
+function RoguelikeUiPlugin.prototype.processLedgerAndCardInputs(self, ctx, rg, modalBlocking) -- 745
+	local touchMode = ctx.input:isTouchMode() -- 750
+	local useUiPtr = ctx.input.uiInside or ctx.input.uiPressed or ctx.input.uiHeld -- 751
+	local ptrX = (useUiPtr and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 752
+	local ptrY = (useUiPtr and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 753
+	local ____useUiPtr_7 -- 754
+	if useUiPtr then -- 754
+		____useUiPtr_7 = ctx.input.uiInside -- 754
+	else -- 754
+		____useUiPtr_7 = ctx.input.inside -- 754
+	end -- 754
+	local inside = ____useUiPtr_7 -- 754
+	local ptr = Vec2(ptrX, ptrY) -- 755
+	local leftClick = ctx.input.uiPressed or not touchMode and ctx.input.inputMode == "kbm" and ctx.input.fire.pressed -- 757
+	local vPressed = ctx.input.ledgerTogglePressed -- 758
+	local escPressed = ctx.input.pause.pressed -- 759
+	local backPressed = ctx.input.craftCancel or ctx.input.navBack or not touchMode and ctx.input.uiRightPressed -- 760
+	if ctx.input.touchZoneTap == "ledger:toggle" and rg.active and not modalBlocking then -- 760
+		ctx.input.touchZoneTap = "" -- 764
+		self:toggleLedgerWithSound(ctx) -- 765
+		return -- 766
+	end -- 766
+	if ctx.input.talentToggle and #rg.offers > 0 and not modalBlocking and not self.ledgerOpen then -- 766
+		ctx.input.talentToggle = false -- 771
+		local nextCompact = self.drawerState == "expanded" -- 772
+		self:setCompact(nextCompact) -- 773
+		ctx.p.talentModalActive = not nextCompact -- 774
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 775
+		return -- 776
+	end -- 776
+	if ctx.input.touchZoneTap == "talent:toggle" and #rg.offers > 0 and not modalBlocking then -- 776
+		ctx.input.touchZoneTap = "" -- 781
+		local nextCompact = self.drawerState == "expanded" -- 782
+		self:setCompact(nextCompact) -- 783
+		ctx.p.talentModalActive = not nextCompact -- 784
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 785
+		return -- 786
+	end -- 786
+	if vPressed and rg.active and not modalBlocking then -- 786
+		self:toggleLedgerWithSound(ctx) -- 791
+		return -- 792
+	end -- 792
+	if self.ledgerOpen then -- 792
+		if modalBlocking or escPressed or backPressed then -- 792
+			self.ledgerOpen = false -- 797
+			ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 798
+			return -- 799
+		end -- 799
+		if leftClick and inside then -- 799
+			if self.ledgerCloseBox:containsPoint(ptr) or not self.ledgerPanelBox:containsPoint(ptr) then -- 799
+				self.ledgerOpen = false -- 803
+				ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 804
+			end -- 804
+		end -- 804
+		return -- 807
+	end -- 807
+	if rg.active and not modalBlocking and leftClick and inside and self.ledgerButtonBox.width > 0 and self.ledgerButtonBox:containsPoint(ptr) then -- 807
+		self:toggleLedgerWithSound(ctx) -- 813
+		return -- 814
+	end -- 814
+	if #rg.offers > 0 and not modalBlocking and leftClick and inside and self.expandToggleBox.width > 0 and self.expandToggleBox:containsPoint(ptr) then -- 814
+		local nextCompact = self.drawerState == "expanded" -- 820
+		self:setCompact(nextCompact) -- 821
+		ctx.p.talentModalActive = not nextCompact -- 822
+		ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 823
+		return -- 824
+	end -- 824
+	if #rg.offers > 0 and not modalBlocking and self.sealAnim == nil then -- 824
+		if ctx.input.inputMode == "gamepad" then -- 824
+			local hudSel = self.getHudSelected ~= nil and self.getHudSelected() or self.focusedSlot -- 830
+			local clamped = clamp(hudSel, 0, #rg.offers - 1) -- 831
+			if clamped ~= self.focusedSlot then -- 831
+				self.focusedSlot = clamped -- 833
+				ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.45, 0.045) -- 834
+			end -- 834
+			self.hoverSlot = -1 -- 836
+		elseif not touchMode and inside then -- 836
+			local boxes = self:getTalentCardRects( -- 838
+				ctx.uiW, -- 838
+				ctx.uiH, -- 838
+				#rg.offers, -- 838
+				false, -- 838
+				(ctx.safeUi or ZERO_SAFE_INSETS).top -- 838
+			) -- 838
+			local hit = -1 -- 839
+			local i = 0 -- 840
+			do -- 840
+				i = 0 -- 841
+				while i < #boxes do -- 841
+					if boxes[i + 1]:containsPoint(ptr) then -- 841
+						hit = i -- 843
+						break -- 844
+					end -- 844
+					i = i + 1 -- 841
+				end -- 841
+			end -- 841
+			if hit ~= self.hoverSlot then -- 841
+				self.hoverSlot = hit -- 848
+				if hit >= 0 then -- 848
+					self.focusedSlot = hit -- 850
+					if self.setHudSelected ~= nil then -- 850
+						self.setHudSelected(hit) -- 852
+					end -- 852
+					ctx.audio:playUi("ui:talent_hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 854
+				end -- 854
+			end -- 854
+		else -- 854
+			self.hoverSlot = -1 -- 858
+		end -- 858
+	else -- 858
+		self.hoverSlot = -1 -- 861
+	end -- 861
+end -- 745
+function RoguelikeUiPlugin.prototype.toggleLedgerWithSound(self, ctx) -- 865
+	if self.ledgerOpen then -- 865
+		self.ledgerOpen = false -- 867
+		ctx.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 868
+	else -- 868
+		self.ledgerOpen = true -- 870
+		self.ledgerAnimT = 0 -- 871
+		ctx.audio:playUi("ui:ledger_open", "assets/audio/ui/pause_open.ogg", 0.56, 0.08) -- 872
+	end -- 872
+end -- 865
+function RoguelikeUiPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _worldArt, ctx) -- 878
+	local p = ctx.p -- 884
+	local rg = ctx.view.roguelike -- 885
+	local cam = ctx.cam -- 886
+	self.lastGuardArcActive = false -- 888
+	self.lastReloadArcActive = false -- 889
+	self.lastCraftRingActive = false -- 890
+	if ctx.view.visualMode == "museum" then -- 890
+		return -- 893
+	end -- 893
+	local bi = 0 -- 897
+	do -- 897
+		bi = 0 -- 898
+		while bi < #p.boxes do -- 898
+			do -- 898
+				local b = p.boxes[bi + 1] -- 899
+				if b.broken == true or b.hidden == true or b.id == nil then -- 899
+					goto __continue147 -- 901
+				end -- 901
+				local ps = p.run.props[b.id] -- 903
+				if ps == nil then -- 903
+					goto __continue147 -- 905
+				end -- 905
+				local depth = b.depth ~= nil and (b.depth.min + b.depth.max) * 0.5 or 0 -- 907
+				local x0 = cam:sx(b.x0) -- 908
+				local x1 = cam:sx(b.x1) -- 909
+				local y0 = cam:sy(b.y0, depth) -- 910
+				local y1 = cam:sy(b.y1, depth) -- 911
+				local bw = x1 - x0 -- 912
+				local bh = y1 - y0 -- 913
+				if bw <= 2 or bh <= 2 then -- 913
+					goto __continue147 -- 915
+				end -- 915
+				if ps.wedge == true then -- 915
+					local ww = math.max( -- 919
+						6, -- 919
+						cam:len(6.5) -- 919
 					) -- 919
-					fgDraw:drawPolygon( -- 920
-						{ -- 920
-							Vec2(x0 - ww * 0.7, y0), -- 921
-							Vec2(x0 + ww * 0.45, y0), -- 922
-							Vec2(x0 + ww * 0.2, y0 + wh), -- 923
-							Vec2(x0 - ww * 0.25, y0 + wh * 0.55) -- 924
-						}, -- 924
-						toColor(PALETTE.emerald, 220), -- 925
-						1.1, -- 925
-						toColor(PALETTE.moonPale, 220) -- 925
-					) -- 925
-					fgDraw:drawPolygon( -- 926
-						{ -- 926
-							Vec2(x1 + ww * 0.7, y0), -- 927
-							Vec2(x1 - ww * 0.45, y0), -- 928
-							Vec2(x1 - ww * 0.2, y0 + wh), -- 929
-							Vec2(x1 + ww * 0.25, y0 + wh * 0.55) -- 930
-						}, -- 930
-						toColor(PALETTE.emerald, 220), -- 931
-						1.1, -- 931
-						toColor(PALETTE.moonPale, 220) -- 931
-					) -- 931
-					fgDraw:drawSegment( -- 932
-						Vec2(x0 + 2, y1 - 1), -- 932
-						Vec2(x1 - 2, y1 - 1), -- 932
-						1.6, -- 932
-						toColor(PALETTE.emerald, 210) -- 932
+					local wh = math.max( -- 920
+						7, -- 920
+						cam:len(8) -- 920
+					) -- 920
+					fgDraw:drawPolygon( -- 921
+						{ -- 921
+							Vec2(x0 - ww * 0.7, y0), -- 922
+							Vec2(x0 + ww * 0.45, y0), -- 923
+							Vec2(x0 + ww * 0.2, y0 + wh), -- 924
+							Vec2(x0 - ww * 0.25, y0 + wh * 0.55) -- 925
+						}, -- 925
+						toColor(PALETTE.emerald, 220), -- 926
+						1.1, -- 926
+						toColor(PALETTE.moonPale, 220) -- 926
+					) -- 926
+					fgDraw:drawPolygon( -- 927
+						{ -- 927
+							Vec2(x1 + ww * 0.7, y0), -- 928
+							Vec2(x1 - ww * 0.45, y0), -- 929
+							Vec2(x1 - ww * 0.2, y0 + wh), -- 930
+							Vec2(x1 + ww * 0.25, y0 + wh * 0.55) -- 931
+						}, -- 931
+						toColor(PALETTE.emerald, 220), -- 932
+						1.1, -- 932
+						toColor(PALETTE.moonPale, 220) -- 932
 					) -- 932
-				end -- 932
-				if ps.hp == 1 and not ps.broken then -- 932
-					local mx = (x0 + x1) * 0.5 -- 936
-					fgDraw:drawSegment( -- 937
-						Vec2(mx - bw * 0.14, y1 - bh * 0.08), -- 937
-						Vec2(mx + bw * 0.06, y0 + bh * 0.52), -- 937
-						1.4, -- 937
-						Color(14, 12, 16, 220) -- 937
-					) -- 937
+					fgDraw:drawSegment( -- 933
+						Vec2(x0 + 2, y1 - 1), -- 933
+						Vec2(x1 - 2, y1 - 1), -- 933
+						1.6, -- 933
+						toColor(PALETTE.emerald, 210) -- 933
+					) -- 933
+				end -- 933
+				if ps.hp == 1 and not ps.broken then -- 933
+					local mx = (x0 + x1) * 0.5 -- 937
 					fgDraw:drawSegment( -- 938
+						Vec2(mx - bw * 0.14, y1 - bh * 0.08), -- 938
 						Vec2(mx + bw * 0.06, y0 + bh * 0.52), -- 938
-						Vec2(mx - bw * 0.08, y0 + bh * 0.14), -- 938
-						1.3, -- 938
+						1.4, -- 938
 						Color(14, 12, 16, 220) -- 938
 					) -- 938
 					fgDraw:drawSegment( -- 939
 						Vec2(mx + bw * 0.06, y0 + bh * 0.52), -- 939
-						Vec2(mx + bw * 0.22, y0 + bh * 0.34), -- 939
-						1, -- 939
-						Color(214, 186, 146, 150) -- 939
+						Vec2(mx - bw * 0.08, y0 + bh * 0.14), -- 939
+						1.3, -- 939
+						Color(14, 12, 16, 220) -- 939
 					) -- 939
-				end -- 939
-			end -- 939
-			::__continue147:: -- 939
-			bi = bi + 1 -- 897
-		end -- 897
-	end -- 897
-	if p.childMode or not p.player.alive then -- 897
-		return -- 944
-	end -- 944
-	local pl = p.player -- 947
-	local px = cam:sx(pl.x) -- 948
-	local pyCenter = cam:sy(pl.y + pl.h * 0.56, pl.depth) -- 949
-	local headY = cam:sy(pl.y + pl.h + 10, pl.depth) -- 950
-	local facing = pl.facing >= 0 and 1 or -1 -- 951
-	local guardRank = rg.ranks.guard or 0 -- 954
-	if rg.activeInvulnTicks > 0 and guardRank > 0 then -- 954
-		self.lastGuardArcActive = true -- 956
-		local frac = clamp( -- 957
-			rg.activeInvulnTicks / math.max(1, rg.invulnTicksNow), -- 957
-			0, -- 957
-			1 -- 957
-		) -- 957
-		local arcR = math.max( -- 958
-			18, -- 958
-			cam:len(20) -- 958
+					fgDraw:drawSegment( -- 940
+						Vec2(mx + bw * 0.06, y0 + bh * 0.52), -- 940
+						Vec2(mx + bw * 0.22, y0 + bh * 0.34), -- 940
+						1, -- 940
+						Color(214, 186, 146, 150) -- 940
+					) -- 940
+				end -- 940
+			end -- 940
+			::__continue147:: -- 940
+			bi = bi + 1 -- 898
+		end -- 898
+	end -- 898
+	if p.childMode or not p.player.alive then -- 898
+		return -- 945
+	end -- 945
+	local pl = p.player -- 948
+	local px = cam:sx(pl.x) -- 949
+	local pyCenter = cam:sy(pl.y + pl.h * 0.56, pl.depth) -- 950
+	local headY = cam:sy(pl.y + pl.h + 10, pl.depth) -- 951
+	local facing = pl.facing >= 0 and 1 or -1 -- 952
+	local guardRank = rg.ranks.guard or 0 -- 955
+	if rg.activeInvulnTicks > 0 and guardRank > 0 then -- 955
+		self.lastGuardArcActive = true -- 957
+		local frac = clamp( -- 958
+			rg.activeInvulnTicks / math.max(1, rg.invulnTicksNow), -- 958
+			0, -- 958
+			1 -- 958
 		) -- 958
-		local halfSpan = (0.35 + 0.85 * frac) * math.pi * 0.55 -- 959
-		local baseAngle = facing > 0 and 0 or math.pi -- 960
-		drawBrushArc( -- 961
-			fgDraw, -- 962
-			px + facing * cam:len(4), -- 963
-			pyCenter, -- 964
-			arcR, -- 965
-			arcR * 1.18, -- 966
-			baseAngle - halfSpan, -- 967
-			baseAngle + halfSpan, -- 968
-			2.4, -- 969
-			toColor( -- 970
-				PALETTE.emerald, -- 970
-				math.floor(140 + 95 * frac + 0.5) -- 970
-			), -- 970
-			14 -- 971
-		) -- 971
-		drawBrushArc( -- 973
-			fgGlow, -- 974
-			px + facing * cam:len(4), -- 975
-			pyCenter, -- 976
-			arcR * 1.12, -- 977
-			arcR * 1.28, -- 978
-			baseAngle - halfSpan * 0.82, -- 979
-			baseAngle + halfSpan * 0.82, -- 980
-			1.3, -- 981
-			toColor( -- 982
-				PALETTE.moonPale, -- 982
-				math.floor(90 * frac + 0.5) -- 982
-			), -- 982
-			12 -- 983
-		) -- 983
-	end -- 983
-	if rg.activeReloadTicks > 0 and not ctx.view.reloadSession.active then -- 983
-		self.lastReloadArcActive = true -- 989
-		local totalRel = math.max(1, rg.reloadTicksNow) -- 990
-		local prog = clamp(1 - rg.activeReloadTicks / totalRel, 0, 1) -- 991
-		local rx = px + facing * cam:len(14) -- 992
-		local ry = headY + cam:len(4) -- 993
-		local rr = math.max( -- 994
-			9, -- 994
-			cam:len(10) -- 994
-		) -- 994
-		local hasReloadRank = (rg.ranks.focus or 0) > 0 -- 995
-		local arcCol = hasReloadRank and PALETTE.amberCore or PALETTE.silkLine -- 996
-		drawBrushArc( -- 997
-			fgDraw, -- 997
-			rx, -- 997
-			ry, -- 997
-			rr, -- 997
-			rr, -- 997
-			math.pi * 0.15, -- 997
-			math.pi * 0.85, -- 997
-			1.4, -- 997
-			toColor(PALETTE.inkWash, 160), -- 997
-			10 -- 997
-		) -- 997
-		local endA = math.pi * 0.85 - math.pi * 0.7 * prog -- 998
-		drawBrushArc( -- 999
-			fgDraw, -- 999
-			rx, -- 999
-			ry, -- 999
-			rr, -- 999
-			rr, -- 999
-			endA, -- 999
-			math.pi * 0.85, -- 999
-			2.1, -- 999
-			toColor(arcCol, 230), -- 999
-			10 -- 999
-		) -- 999
-		if hasReloadRank then -- 999
-			local sparkX = rx + math.cos(endA) * rr -- 1001
-			local sparkY = ry + math.sin(endA) * rr -- 1002
-			fgGlow:drawDot( -- 1003
-				Vec2(sparkX, sparkY), -- 1003
-				2.8, -- 1003
-				toColor(PALETTE.amberCore, 240) -- 1003
-			) -- 1003
-			fillRadialGlow( -- 1004
-				fgGlow, -- 1004
-				sparkX, -- 1004
-				sparkY, -- 1004
-				9, -- 1004
-				9, -- 1004
-				toColor(PALETTE.amber, 70), -- 1004
-				Color(214, 186, 146, 0), -- 1004
-				10 -- 1004
+		local arcR = math.max( -- 959
+			18, -- 959
+			cam:len(20) -- 959
+		) -- 959
+		local halfSpan = (0.35 + 0.85 * frac) * math.pi * 0.55 -- 960
+		local baseAngle = facing > 0 and 0 or math.pi -- 961
+		drawBrushArc( -- 962
+			fgDraw, -- 963
+			px + facing * cam:len(4), -- 964
+			pyCenter, -- 965
+			arcR, -- 966
+			arcR * 1.18, -- 967
+			baseAngle - halfSpan, -- 968
+			baseAngle + halfSpan, -- 969
+			2.4, -- 970
+			toColor( -- 971
+				PALETTE.emerald, -- 971
+				math.floor(140 + 95 * frac + 0.5) -- 971
+			), -- 971
+			14 -- 972
+		) -- 972
+		drawBrushArc( -- 974
+			fgGlow, -- 975
+			px + facing * cam:len(4), -- 976
+			pyCenter, -- 977
+			arcR * 1.12, -- 978
+			arcR * 1.28, -- 979
+			baseAngle - halfSpan * 0.82, -- 980
+			baseAngle + halfSpan * 0.82, -- 981
+			1.3, -- 982
+			toColor( -- 983
+				PALETTE.moonPale, -- 983
+				math.floor(90 * frac + 0.5) -- 983
+			), -- 983
+			12 -- 984
+		) -- 984
+	end -- 984
+	if rg.activeReloadTicks > 0 and not ctx.view.reloadSession.active then -- 984
+		self.lastReloadArcActive = true -- 990
+		local totalRel = math.max(1, rg.reloadTicksNow) -- 991
+		local prog = clamp(1 - rg.activeReloadTicks / totalRel, 0, 1) -- 992
+		local rx = px + facing * cam:len(14) -- 993
+		local ry = headY + cam:len(4) -- 994
+		local rr = math.max( -- 995
+			9, -- 995
+			cam:len(10) -- 995
+		) -- 995
+		local hasReloadRank = (rg.ranks.focus or 0) > 0 -- 996
+		local arcCol = hasReloadRank and PALETTE.amberCore or PALETTE.silkLine -- 997
+		drawBrushArc( -- 998
+			fgDraw, -- 998
+			rx, -- 998
+			ry, -- 998
+			rr, -- 998
+			rr, -- 998
+			math.pi * 0.15, -- 998
+			math.pi * 0.85, -- 998
+			1.4, -- 998
+			toColor(PALETTE.inkWash, 160), -- 998
+			10 -- 998
+		) -- 998
+		local endA = math.pi * 0.85 - math.pi * 0.7 * prog -- 999
+		drawBrushArc( -- 1000
+			fgDraw, -- 1000
+			rx, -- 1000
+			ry, -- 1000
+			rr, -- 1000
+			rr, -- 1000
+			endA, -- 1000
+			math.pi * 0.85, -- 1000
+			2.1, -- 1000
+			toColor(arcCol, 230), -- 1000
+			10 -- 1000
+		) -- 1000
+		if hasReloadRank then -- 1000
+			local sparkX = rx + math.cos(endA) * rr -- 1002
+			local sparkY = ry + math.sin(endA) * rr -- 1003
+			fgGlow:drawDot( -- 1004
+				Vec2(sparkX, sparkY), -- 1004
+				2.8, -- 1004
+				toColor(PALETTE.amberCore, 240) -- 1004
 			) -- 1004
-		end -- 1004
-	end -- 1004
-	if rg.activeCraftTicks > 0 then -- 1004
-		self.lastCraftRingActive = true -- 1010
-		local totalCraft = math.max(1, rg.craftTicksNow) -- 1011
-		local prog = clamp(rg.activeCraftTicks / totalCraft, 0, 1) -- 1012
-		local cx = px + facing * cam:len(12) -- 1013
-		local cy = headY + cam:len(8) -- 1014
-		local cr = math.max( -- 1015
-			11, -- 1015
-			cam:len(12) -- 1015
-		) -- 1015
-		drawBrushArc( -- 1016
-			fgDraw, -- 1016
-			cx, -- 1016
-			cy, -- 1016
-			cr, -- 1016
-			cr, -- 1016
-			0, -- 1016
-			TWO_PI, -- 1016
-			1.5, -- 1016
-			Color(14, 17, 25, 160), -- 1016
-			16 -- 1016
+			fillRadialGlow( -- 1005
+				fgGlow, -- 1005
+				sparkX, -- 1005
+				sparkY, -- 1005
+				9, -- 1005
+				9, -- 1005
+				toColor(PALETTE.amber, 70), -- 1005
+				Color(214, 186, 146, 0), -- 1005
+				10 -- 1005
+			) -- 1005
+		end -- 1005
+	end -- 1005
+	if rg.activeCraftTicks > 0 then -- 1005
+		self.lastCraftRingActive = true -- 1011
+		local totalCraft = math.max(1, rg.craftTicksNow) -- 1012
+		local prog = clamp(rg.activeCraftTicks / totalCraft, 0, 1) -- 1013
+		local cx = px + facing * cam:len(12) -- 1014
+		local cy = headY + cam:len(8) -- 1015
+		local cr = math.max( -- 1016
+			11, -- 1016
+			cam:len(12) -- 1016
 		) -- 1016
 		drawBrushArc( -- 1017
 			fgDraw, -- 1017
@@ -992,2293 +981,2305 @@ function RoguelikeUiPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, _wo
 			cy, -- 1017
 			cr, -- 1017
 			cr, -- 1017
-			math.pi * 0.5, -- 1017
-			math.pi * 0.5 - TWO_PI * prog, -- 1017
-			2.4, -- 1017
-			toColor(PALETTE.amberCore, 240), -- 1017
+			0, -- 1017
+			TWO_PI, -- 1017
+			1.5, -- 1017
+			Color(14, 17, 25, 160), -- 1017
 			16 -- 1017
 		) -- 1017
-		local k = 0 -- 1018
-		do -- 1018
-			k = 0 -- 1019
-			while k < 4 do -- 1019
-				local ph = (self.animTime * 4.6 + k * 0.25) % 1 -- 1020
-				local ang = k * 1.57 + ph * 1.4 -- 1021
-				local sx = cx + math.cos(ang) * (cr + ph * 10) -- 1022
-				local sy = cy + math.sin(ang) * (cr + ph * 8) - ph * 6 -- 1023
-				fgDraw:drawSegment( -- 1024
-					Vec2(sx - 2, sy), -- 1024
-					Vec2(sx + 2, sy + 1.5), -- 1024
-					1.3, -- 1024
-					toColor( -- 1024
-						PALETTE.amber, -- 1024
-						math.floor(215 * (1 - ph) + 0.5) -- 1024
-					) -- 1024
-				) -- 1024
-				k = k + 1 -- 1019
-			end -- 1019
-		end -- 1019
-	end -- 1019
-	if self.xiaomanRippleT > 0.01 and ctx.view.backCarry.active then -- 1019
-		local p01 = 1 - self.xiaomanRippleT / 0.78 -- 1030
-		local bx = px - facing * cam:len(8) -- 1031
-		local by = cam:sy(pl.y + pl.h * 0.68, pl.depth) -- 1032
-		local rr = cam:len(8) + easeOutCubic(p01) * cam:len(22) -- 1033
-		local alpha = (1 - p01) * 0.85 -- 1034
-		drawBrushArc( -- 1035
-			fgGlow, -- 1035
-			bx, -- 1035
-			by, -- 1035
-			rr, -- 1035
-			rr, -- 1035
-			0, -- 1035
-			TWO_PI, -- 1035
-			1.5, -- 1035
-			toColor( -- 1035
-				PALETTE.amberCore, -- 1035
-				math.floor(180 * alpha + 0.5) -- 1035
-			), -- 1035
-			18 -- 1035
-		) -- 1035
-		fillRadialGlow( -- 1036
+		drawBrushArc( -- 1018
+			fgDraw, -- 1018
+			cx, -- 1018
+			cy, -- 1018
+			cr, -- 1018
+			cr, -- 1018
+			math.pi * 0.5, -- 1018
+			math.pi * 0.5 - TWO_PI * prog, -- 1018
+			2.4, -- 1018
+			toColor(PALETTE.amberCore, 240), -- 1018
+			16 -- 1018
+		) -- 1018
+		local k = 0 -- 1019
+		do -- 1019
+			k = 0 -- 1020
+			while k < 4 do -- 1020
+				local ph = (self.animTime * 4.6 + k * 0.25) % 1 -- 1021
+				local ang = k * 1.57 + ph * 1.4 -- 1022
+				local sx = cx + math.cos(ang) * (cr + ph * 10) -- 1023
+				local sy = cy + math.sin(ang) * (cr + ph * 8) - ph * 6 -- 1024
+				fgDraw:drawSegment( -- 1025
+					Vec2(sx - 2, sy), -- 1025
+					Vec2(sx + 2, sy + 1.5), -- 1025
+					1.3, -- 1025
+					toColor( -- 1025
+						PALETTE.amber, -- 1025
+						math.floor(215 * (1 - ph) + 0.5) -- 1025
+					) -- 1025
+				) -- 1025
+				k = k + 1 -- 1020
+			end -- 1020
+		end -- 1020
+	end -- 1020
+	if self.xiaomanRippleT > 0.01 and ctx.view.backCarry.active then -- 1020
+		local p01 = 1 - self.xiaomanRippleT / 0.78 -- 1031
+		local bx = px - facing * cam:len(8) -- 1032
+		local by = cam:sy(pl.y + pl.h * 0.68, pl.depth) -- 1033
+		local rr = cam:len(8) + easeOutCubic(p01) * cam:len(22) -- 1034
+		local alpha = (1 - p01) * 0.85 -- 1035
+		drawBrushArc( -- 1036
 			fgGlow, -- 1036
 			bx, -- 1036
 			by, -- 1036
-			rr * 0.8, -- 1036
-			rr * 0.8, -- 1036
+			rr, -- 1036
+			rr, -- 1036
+			0, -- 1036
+			TWO_PI, -- 1036
+			1.5, -- 1036
 			toColor( -- 1036
-				PALETTE.amber, -- 1036
-				math.floor(48 * alpha + 0.5) -- 1036
+				PALETTE.amberCore, -- 1036
+				math.floor(180 * alpha + 0.5) -- 1036
 			), -- 1036
-			Color(214, 186, 146, 0), -- 1036
-			12 -- 1036
+			18 -- 1036
 		) -- 1036
-	end -- 1036
-end -- 877
-function RoguelikeUiPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1042
-	local rg = ctx.view.roguelike -- 1049
-	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1050
-	local modalBlocking = ctx.p.escortFailed or ctx.view.reloadSession.active or ctx.view.craftBench.active -- 1051
-	if rg.active and not modalBlocking and not self.ledgerOpen and self.deathRecapT <= 0.15 then -- 1051
-		if rg.showRouteTrack and #rg.stages > 0 then -- 1051
-			self:drawNorthwardTrack( -- 1056
-				uiDraw, -- 1056
-				uiInkDraw, -- 1056
-				uiArt, -- 1056
-				uiGlow, -- 1056
-				ctx, -- 1056
-				rg.stages, -- 1056
-				safe -- 1056
-			) -- 1056
-		end -- 1056
-		self:drawCrestAndSatchelHud( -- 1058
-			uiDraw, -- 1058
-			uiInkDraw, -- 1058
-			uiArt, -- 1058
-			uiGlow, -- 1058
-			ctx, -- 1058
-			rg, -- 1058
-			safe -- 1058
-		) -- 1058
-	else -- 1058
-		self.ledgerButtonBox = Rect(0, 0, 0, 0) -- 1060
-	end -- 1060
-	if not modalBlocking and not self.ledgerOpen and self.deathRecapT <= 0.15 then -- 1060
-		if self.sealAnim ~= nil then -- 1060
-			self:drawSealAndAbsorb( -- 1066
-				uiDraw, -- 1066
-				uiInkDraw, -- 1066
-				uiArt, -- 1066
-				uiGlow, -- 1066
-				ctx, -- 1066
-				rg, -- 1066
-				self.sealAnim -- 1066
-			) -- 1066
-		elseif #rg.offers > 0 then -- 1066
-			if self.drawerState == "expanded" then -- 1066
-				self:drawExpandedTalentCards( -- 1069
-					uiDraw, -- 1069
-					uiInkDraw, -- 1069
-					uiArt, -- 1069
-					uiGlow, -- 1069
-					ctx, -- 1069
-					rg, -- 1069
-					safe -- 1069
-				) -- 1069
-			elseif self.drawerState == "compact" then -- 1069
-				self:drawCompactTalentTallies( -- 1071
-					uiDraw, -- 1071
-					uiInkDraw, -- 1071
-					uiArt, -- 1071
-					ctx, -- 1071
-					rg, -- 1071
-					safe -- 1071
-				) -- 1071
-			end -- 1071
-		else -- 1071
-			self.expandToggleBox = Rect(0, 0, 0, 0) -- 1074
-		end -- 1074
-	else -- 1074
-		self.expandToggleBox = Rect(0, 0, 0, 0) -- 1077
-	end -- 1077
-	if self.segmentBannerT > 0.01 then -- 1077
-		self:drawSegmentClearRibbon( -- 1082
-			uiDraw, -- 1082
-			uiInkDraw, -- 1082
-			uiArt, -- 1082
-			uiGlow, -- 1082
-			ctx, -- 1082
-			safe -- 1082
-		) -- 1082
-	end -- 1082
-	if self.deathRecapT > 0.01 and self.deathRecapSnap ~= nil then -- 1082
-		self:drawDeathRecapOverlay( -- 1087
-			uiDraw, -- 1087
-			uiInkDraw, -- 1087
-			uiArt, -- 1087
-			uiGlow, -- 1087
-			ctx, -- 1087
-			self.deathRecapSnap -- 1087
-		) -- 1087
-	end -- 1087
-	if self.ledgerOpen and rg.active and not modalBlocking then -- 1087
-		self:drawBuildLedger( -- 1092
-			uiDraw, -- 1092
-			uiInkDraw, -- 1092
-			uiArt, -- 1092
-			uiGlow, -- 1092
-			ctx, -- 1092
-			rg, -- 1092
-			safe -- 1092
-		) -- 1092
-		return true -- 1093
-	end -- 1093
-	return self.drawerState == "expanded" and self.hoverSlot >= 0 -- 1096
-end -- 1042
-function RoguelikeUiPlugin.prototype.drawNorthwardTrack(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, stages, safe) -- 1101
-	local cx = ctx.uiW * 0.5 -- 1110
-	local y = ctx.uiH - (ctx.view.isRehearsal and 50 or 24) - safe.top -- 1111
-	local spanW = math.min(360, ctx.uiW * 0.34) -- 1112
-	local x0 = cx - spanW * 0.5 -- 1113
-	local step = #stages > 1 and spanW / (#stages - 1) or 0 -- 1114
-	drawSilkVeil( -- 1116
-		uiDraw, -- 1116
-		uiArt, -- 1116
-		"rg_track_veil", -- 1116
-		cx, -- 1116
-		y, -- 1116
-		spanW + 108, -- 1116
-		28, -- 1116
-		PALETTE.inkWash, -- 1116
-		0.56, -- 1116
-		-1 -- 1116
-	) -- 1116
-	uiInkDraw:drawSegment( -- 1117
-		Vec2(x0, y + 3), -- 1117
-		Vec2(x0 + spanW, y + 3), -- 1117
-		0.9, -- 1117
-		toColor(PALETTE.silkDim, 130) -- 1117
+		fillRadialGlow( -- 1037
+			fgGlow, -- 1037
+			bx, -- 1037
+			by, -- 1037
+			rr * 0.8, -- 1037
+			rr * 0.8, -- 1037
+			toColor( -- 1037
+				PALETTE.amber, -- 1037
+				math.floor(48 * alpha + 0.5) -- 1037
+			), -- 1037
+			Color(214, 186, 146, 0), -- 1037
+			12 -- 1037
+		) -- 1037
+	end -- 1037
+end -- 878
+function RoguelikeUiPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 1043
+	local rg = ctx.view.roguelike -- 1050
+	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1051
+	local modalBlocking = ctx.p.escortFailed or ctx.view.reloadSession.active or ctx.view.craftBench.active -- 1052
+	if rg.active and not modalBlocking and not self.ledgerOpen and self.deathRecapT <= 0.15 then -- 1052
+		if rg.showRouteTrack and #rg.stages > 0 then -- 1052
+			self:drawNorthwardTrack( -- 1057
+				uiDraw, -- 1057
+				uiInkDraw, -- 1057
+				uiArt, -- 1057
+				uiGlow, -- 1057
+				ctx, -- 1057
+				rg.stages, -- 1057
+				safe -- 1057
+			) -- 1057
+		end -- 1057
+		self:drawCrestAndSatchelHud( -- 1059
+			uiDraw, -- 1059
+			uiInkDraw, -- 1059
+			uiArt, -- 1059
+			uiGlow, -- 1059
+			ctx, -- 1059
+			rg, -- 1059
+			safe -- 1059
+		) -- 1059
+	else -- 1059
+		self.ledgerButtonBox = Rect(0, 0, 0, 0) -- 1061
+	end -- 1061
+	if not modalBlocking and not self.ledgerOpen and self.deathRecapT <= 0.15 then -- 1061
+		if self.sealAnim ~= nil then -- 1061
+			self:drawSealAndAbsorb( -- 1067
+				uiDraw, -- 1067
+				uiInkDraw, -- 1067
+				uiArt, -- 1067
+				uiGlow, -- 1067
+				ctx, -- 1067
+				rg, -- 1067
+				self.sealAnim -- 1067
+			) -- 1067
+		elseif #rg.offers > 0 then -- 1067
+			if self.drawerState == "expanded" then -- 1067
+				self:drawExpandedTalentCards( -- 1070
+					uiDraw, -- 1070
+					uiInkDraw, -- 1070
+					uiArt, -- 1070
+					uiGlow, -- 1070
+					ctx, -- 1070
+					rg, -- 1070
+					safe -- 1070
+				) -- 1070
+			elseif self.drawerState == "compact" then -- 1070
+				self:drawCompactTalentTallies( -- 1072
+					uiDraw, -- 1072
+					uiInkDraw, -- 1072
+					uiArt, -- 1072
+					ctx, -- 1072
+					rg, -- 1072
+					safe -- 1072
+				) -- 1072
+			end -- 1072
+		else -- 1072
+			self.expandToggleBox = Rect(0, 0, 0, 0) -- 1075
+		end -- 1075
+	else -- 1075
+		self.expandToggleBox = Rect(0, 0, 0, 0) -- 1078
+	end -- 1078
+	if self.segmentBannerT > 0.01 then -- 1078
+		self:drawSegmentClearRibbon( -- 1083
+			uiDraw, -- 1083
+			uiInkDraw, -- 1083
+			uiArt, -- 1083
+			uiGlow, -- 1083
+			ctx, -- 1083
+			safe -- 1083
+		) -- 1083
+	end -- 1083
+	if self.deathRecapT > 0.01 and self.deathRecapSnap ~= nil then -- 1083
+		self:drawDeathRecapOverlay( -- 1088
+			uiDraw, -- 1088
+			uiInkDraw, -- 1088
+			uiArt, -- 1088
+			uiGlow, -- 1088
+			ctx, -- 1088
+			self.deathRecapSnap -- 1088
+		) -- 1088
+	end -- 1088
+	if self.ledgerOpen and rg.active and not modalBlocking then -- 1088
+		self:drawBuildLedger( -- 1093
+			uiDraw, -- 1093
+			uiInkDraw, -- 1093
+			uiArt, -- 1093
+			uiGlow, -- 1093
+			ctx, -- 1093
+			rg, -- 1093
+			safe -- 1093
+		) -- 1093
+		return true -- 1094
+	end -- 1094
+	return self.drawerState == "expanded" and self.hoverSlot >= 0 -- 1097
+end -- 1043
+function RoguelikeUiPlugin.prototype.drawNorthwardTrack(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, stages, safe) -- 1102
+	local cx = ctx.uiW * 0.5 -- 1111
+	local y = ctx.uiH - (ctx.view.isRehearsal and 50 or 24) - safe.top -- 1112
+	local spanW = math.min(360, ctx.uiW * 0.34) -- 1113
+	local x0 = cx - spanW * 0.5 -- 1114
+	local step = #stages > 1 and spanW / (#stages - 1) or 0 -- 1115
+	drawSilkVeil( -- 1117
+		uiDraw, -- 1117
+		uiArt, -- 1117
+		"rg_track_veil", -- 1117
+		cx, -- 1117
+		y, -- 1117
+		spanW + 108, -- 1117
+		28, -- 1117
+		PALETTE.inkWash, -- 1117
+		0.56, -- 1117
+		-1 -- 1117
 	) -- 1117
-	local curIdx = 0 -- 1120
-	local i = 0 -- 1121
-	do -- 1121
-		i = 0 -- 1122
-		while i < #stages do -- 1122
-			if stages[i + 1].current then -- 1122
-				curIdx = i -- 1124
-				break -- 1125
-			end -- 1125
-			i = i + 1 -- 1122
-		end -- 1122
-	end -- 1122
-	if curIdx > 0 then -- 1122
-		uiInkDraw:drawSegment( -- 1129
-			Vec2(x0, y + 3), -- 1129
-			Vec2(x0 + step * curIdx, y + 3), -- 1129
-			1.4, -- 1129
-			toColor(PALETTE.moonPale, 195) -- 1129
-		) -- 1129
-	end -- 1129
-	do -- 1129
-		i = 0 -- 1132
-		while i < #stages do -- 1132
-			local st = stages[i + 1] -- 1133
-			local nx = x0 + step * i -- 1134
-			local ny = y + 3 -- 1135
-			if st.current then -- 1135
-				local breathe = 0.82 + 0.18 * math.sin(self.animTime * 4.2) -- 1137
-				fillRadialGlow( -- 1138
-					uiGlow, -- 1138
-					nx, -- 1138
-					ny, -- 1138
-					14, -- 1138
-					14, -- 1138
-					toColor(PALETTE.rouge, 46 * breathe), -- 1138
-					Color(182, 58, 56, 0), -- 1138
-					10 -- 1138
-				) -- 1138
-				drawBlossomDot( -- 1139
-					uiInkDraw, -- 1139
-					uiArt, -- 1139
-					"rg_st_cur_" .. tostring(i), -- 1139
+	uiInkDraw:drawSegment( -- 1118
+		Vec2(x0, y + 3), -- 1118
+		Vec2(x0 + spanW, y + 3), -- 1118
+		0.9, -- 1118
+		toColor(PALETTE.silkDim, 130) -- 1118
+	) -- 1118
+	local curIdx = 0 -- 1121
+	local i = 0 -- 1122
+	do -- 1122
+		i = 0 -- 1123
+		while i < #stages do -- 1123
+			if stages[i + 1].current then -- 1123
+				curIdx = i -- 1125
+				break -- 1126
+			end -- 1126
+			i = i + 1 -- 1123
+		end -- 1123
+	end -- 1123
+	if curIdx > 0 then -- 1123
+		uiInkDraw:drawSegment( -- 1130
+			Vec2(x0, y + 3), -- 1130
+			Vec2(x0 + step * curIdx, y + 3), -- 1130
+			1.4, -- 1130
+			toColor(PALETTE.moonPale, 195) -- 1130
+		) -- 1130
+	end -- 1130
+	do -- 1130
+		i = 0 -- 1133
+		while i < #stages do -- 1133
+			local st = stages[i + 1] -- 1134
+			local nx = x0 + step * i -- 1135
+			local ny = y + 3 -- 1136
+			if st.current then -- 1136
+				local breathe = 0.82 + 0.18 * math.sin(self.animTime * 4.2) -- 1138
+				fillRadialGlow( -- 1139
+					uiGlow, -- 1139
 					nx, -- 1139
 					ny, -- 1139
-					13, -- 1139
-					PALETTE.rouge, -- 1139
-					0.96, -- 1139
-					4 -- 1139
+					14, -- 1139
+					14, -- 1139
+					toColor(PALETTE.rouge, 46 * breathe), -- 1139
+					Color(182, 58, 56, 0), -- 1139
+					10 -- 1139
 				) -- 1139
-			elseif st.cleared then -- 1139
-				drawDiamond( -- 1141
-					uiInkDraw, -- 1141
-					nx, -- 1141
-					ny, -- 1141
-					4.2, -- 1141
-					4.2, -- 1141
-					toColor(PALETTE.moonPale, 225), -- 1141
-					0.8, -- 1141
-					toColor(PALETTE.cyan, 180) -- 1141
-				) -- 1141
-			elseif st.isBench or st.isFinal then -- 1141
-				fillRadialGlow( -- 1143
-					uiGlow, -- 1143
-					nx, -- 1143
-					ny, -- 1143
-					10, -- 1143
-					10, -- 1143
-					toColor(PALETTE.amber, 26), -- 1143
-					Color(214, 186, 146, 0), -- 1143
-					8 -- 1143
-				) -- 1143
-				drawDiamond( -- 1144
-					uiInkDraw, -- 1144
+				drawBlossomDot( -- 1140
+					uiInkDraw, -- 1140
+					uiArt, -- 1140
+					"rg_st_cur_" .. tostring(i), -- 1140
+					nx, -- 1140
+					ny, -- 1140
+					13, -- 1140
+					PALETTE.rouge, -- 1140
+					0.96, -- 1140
+					4 -- 1140
+				) -- 1140
+			elseif st.cleared then -- 1140
+				drawDiamond( -- 1142
+					uiInkDraw, -- 1142
+					nx, -- 1142
+					ny, -- 1142
+					4.2, -- 1142
+					4.2, -- 1142
+					toColor(PALETTE.moonPale, 225), -- 1142
+					0.8, -- 1142
+					toColor(PALETTE.cyan, 180) -- 1142
+				) -- 1142
+			elseif st.isBench or st.isFinal then -- 1142
+				fillRadialGlow( -- 1144
+					uiGlow, -- 1144
 					nx, -- 1144
 					ny, -- 1144
-					4, -- 1144
-					4, -- 1144
-					Color(20, 22, 30, 210), -- 1144
-					1.1, -- 1144
-					toColor(PALETTE.amberCore, 215) -- 1144
+					10, -- 1144
+					10, -- 1144
+					toColor(PALETTE.amber, 26), -- 1144
+					Color(214, 186, 146, 0), -- 1144
+					8 -- 1144
 				) -- 1144
-			else -- 1144
-				drawDiamond( -- 1146
-					uiInkDraw, -- 1146
-					nx, -- 1146
-					ny, -- 1146
-					3.3, -- 1146
-					3.3, -- 1146
-					Color(16, 19, 27, 210), -- 1146
-					0.9, -- 1146
-					toColor(PALETTE.silkDim, 155) -- 1146
-				) -- 1146
-			end -- 1146
-			local labelCol = st.current and PALETTE.textBright or ((st.isBench or st.isFinal) and PALETTE.amberCore or (st.cleared and PALETTE.textMid or PALETTE.textDim)) -- 1148
-			ctx.texts:put( -- 1151
-				"xs", -- 1152
-				st.label, -- 1153
-				nx, -- 1154
-				ny - 14, -- 1155
-				toColor(labelCol), -- 1156
-				0.5, -- 1157
+				drawDiamond( -- 1145
+					uiInkDraw, -- 1145
+					nx, -- 1145
+					ny, -- 1145
+					4, -- 1145
+					4, -- 1145
+					Color(20, 22, 30, 210), -- 1145
+					1.1, -- 1145
+					toColor(PALETTE.amberCore, 215) -- 1145
+				) -- 1145
+			else -- 1145
+				drawDiamond( -- 1147
+					uiInkDraw, -- 1147
+					nx, -- 1147
+					ny, -- 1147
+					3.3, -- 1147
+					3.3, -- 1147
+					Color(16, 19, 27, 210), -- 1147
+					0.9, -- 1147
+					toColor(PALETTE.silkDim, 155) -- 1147
+				) -- 1147
+			end -- 1147
+			local labelCol = st.current and PALETTE.textBright or ((st.isBench or st.isFinal) and PALETTE.amberCore or (st.cleared and PALETTE.textMid or PALETTE.textDim)) -- 1149
+			ctx.texts:put( -- 1152
+				"xs", -- 1153
+				st.label, -- 1154
+				nx, -- 1155
+				ny - 14, -- 1156
+				toColor(labelCol), -- 1157
 				0.5, -- 1158
-				"Center", -- 1159
-				0.4, -- 1160
-				st.current and 0.96 or 0.72, -- 1161
-				0.08 -- 1162
-			) -- 1162
-			i = i + 1 -- 1132
-		end -- 1132
-	end -- 1132
-end -- 1101
-function RoguelikeUiPlugin.prototype.drawCrestAndSatchelHud(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1169
-	local bx = 28 + safe.left -- 1178
-	local hpBaseY = ctx.uiH - 72 - safe.top -- 1179
-	local p = ctx.p -- 1180
-	if self.hpBarPulseT > 0.01 then -- 1180
-		local pA = clamp(self.hpBarPulseT / 0.7, 0, 1) -- 1184
-		fillRadialGlow( -- 1185
-			uiGlow, -- 1185
-			bx + 130, -- 1185
-			hpBaseY + 16, -- 1185
-			140, -- 1185
-			28, -- 1185
-			toColor(PALETTE.moonPale, 44 * pA), -- 1185
-			Color(232, 236, 234, 0), -- 1185
-			12 -- 1185
-		) -- 1185
-	end -- 1185
-	local ____p_isCampaign_13 = p.isCampaign -- 1189
-	if ____p_isCampaign_13 then -- 1189
-		local ____opt_8 = p.room.campaign -- 1189
-		local ____temp_12 = (____opt_8 and ____opt_8.chapter) == "S" -- 1190
-		if not ____temp_12 then -- 1190
-			local ____opt_10 = p.room.campaign -- 1190
-			____temp_12 = (____opt_10 and ____opt_10.chapter) == "C" -- 1190
-		end -- 1190
-		____p_isCampaign_13 = ____temp_12 -- 1189
-	end -- 1189
-	local fearVisible = ____p_isCampaign_13 and (p.escort.fear > 0 or p.escort.state == "frozen" or p.escort.state == "calming") -- 1189
-	local row1Y = hpBaseY - (fearVisible and 52 or 24) -- 1192
-	local learnedIds = {} -- 1195
-	local baseOrder = { -- 1196
-		"vitality", -- 1196
-		"guard", -- 1196
-		"stride", -- 1196
-		"focus", -- 1196
-		"push_force", -- 1196
-		"echo_wide", -- 1196
-		"lantern_pierce", -- 1196
-		"salvage" -- 1196
-	} -- 1196
-	local i = 0 -- 1197
-	do -- 1197
-		i = 0 -- 1198
-		while i < #baseOrder do -- 1198
-			if (rg.ranks[baseOrder[i + 1]] or 0) > 0 then -- 1198
-				learnedIds[#learnedIds + 1] = baseOrder[i + 1] -- 1200
-			end -- 1200
-			i = i + 1 -- 1198
-		end -- 1198
-	end -- 1198
-	for k in pairs(rg.ranks) do -- 1203
-		if (rg.ranks[k] or 0) > 0 and __TS__ArrayIndexOf(learnedIds, k) < 0 then -- 1203
-			learnedIds[#learnedIds + 1] = k -- 1205
-		end -- 1205
-	end -- 1205
-	local cursorX = bx -- 1210
-	local badgeH = 26 -- 1211
-	local rowCenterY = row1Y + 6 -- 1212
-	do -- 1212
-		i = 0 -- 1213
-		while i < #learnedIds do -- 1213
-			local tid = learnedIds[i + 1] -- 1214
-			local rank = rg.ranks[tid] or 1 -- 1215
-			local meta = resolveTalentVisual(tid, rg) -- 1216
-			local badgeW = 62 -- 1217
-			local pulse = self.crestPulseMap[tid] or 0 -- 1218
-			local activeNow = tid == "guard" and rg.activeInvulnTicks > 0 or tid == "focus" and rg.activeReloadTicks > 0 or tid == "salvage" and rg.activeCraftTicks > 0 -- 1219
-			local glowBoost = math.max( -- 1222
-				pulse, -- 1222
-				activeNow and 0.55 + 0.35 * math.sin(self.animTime * 8) or 0 -- 1222
-			) -- 1222
-			if glowBoost > 0.02 then -- 1222
-				fillRadialGlow( -- 1225
-					uiGlow, -- 1225
-					cursorX + badgeW * 0.5, -- 1225
-					rowCenterY, -- 1225
-					badgeW * 0.72, -- 1225
-					20, -- 1225
-					toColor(meta.accentCore, 46 * glowBoost), -- 1225
-					Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1225
-					10 -- 1225
-				) -- 1225
-			end -- 1225
-			uiDraw:drawRoundedRect( -- 1227
-				Rect(cursorX, rowCenterY - badgeH * 0.5, badgeW, badgeH), -- 1228
-				4, -- 1229
-				toColor(activeNow and PALETTE.inkWarm or PALETTE.inkWash, activeNow and 225 or 196), -- 1230
-				(activeNow or pulse > 0.05) and 1.3 or 0.85, -- 1231
-				toColor((activeNow or pulse > 0.05) and meta.accentCore or meta.accent, activeNow and 235 or 168) -- 1232
-			) -- 1232
-			drawTalentGlyph( -- 1234
-				uiInkDraw, -- 1234
-				cursorX + 15, -- 1234
-				rowCenterY, -- 1234
-				8.2, -- 1234
-				tid, -- 1234
-				meta.accent, -- 1234
-				0.96, -- 1234
-				meta.accentCore -- 1234
-			) -- 1234
-			ctx.texts:put( -- 1235
-				"xs", -- 1236
-				rankChinese(rank), -- 1237
-				cursorX + 41, -- 1238
-				rowCenterY, -- 1239
-				toColor(meta.accentCore), -- 1240
-				0.5, -- 1241
+				0.5, -- 1159
+				"Center", -- 1160
+				0.4, -- 1161
+				st.current and 0.96 or 0.72, -- 1162
+				0.08 -- 1163
+			) -- 1163
+			i = i + 1 -- 1133
+		end -- 1133
+	end -- 1133
+end -- 1102
+function RoguelikeUiPlugin.prototype.drawCrestAndSatchelHud(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1170
+	local bx = 28 + safe.left -- 1179
+	local hpBaseY = ctx.uiH - 72 - safe.top -- 1180
+	local p = ctx.p -- 1181
+	if self.hpBarPulseT > 0.01 then -- 1181
+		local pA = clamp(self.hpBarPulseT / 0.7, 0, 1) -- 1185
+		fillRadialGlow( -- 1186
+			uiGlow, -- 1186
+			bx + 130, -- 1186
+			hpBaseY + 16, -- 1186
+			140, -- 1186
+			28, -- 1186
+			toColor(PALETTE.moonPale, 44 * pA), -- 1186
+			Color(232, 236, 234, 0), -- 1186
+			12 -- 1186
+		) -- 1186
+	end -- 1186
+	local ____p_isCampaign_13 = p.isCampaign -- 1190
+	if ____p_isCampaign_13 then -- 1190
+		local ____opt_8 = p.room.campaign -- 1190
+		local ____temp_12 = (____opt_8 and ____opt_8.chapter) == "S" -- 1191
+		if not ____temp_12 then -- 1191
+			local ____opt_10 = p.room.campaign -- 1191
+			____temp_12 = (____opt_10 and ____opt_10.chapter) == "C" -- 1191
+		end -- 1191
+		____p_isCampaign_13 = ____temp_12 -- 1190
+	end -- 1190
+	local fearVisible = ____p_isCampaign_13 and (p.escort.fear > 0 or p.escort.state == "frozen" or p.escort.state == "calming") -- 1190
+	local row1Y = hpBaseY - (fearVisible and 52 or 24) -- 1193
+	local learnedIds = {} -- 1196
+	local baseOrder = { -- 1197
+		"vitality", -- 1197
+		"guard", -- 1197
+		"stride", -- 1197
+		"focus", -- 1197
+		"push_force", -- 1197
+		"echo_wide", -- 1197
+		"lantern_pierce", -- 1197
+		"salvage" -- 1197
+	} -- 1197
+	local i = 0 -- 1198
+	do -- 1198
+		i = 0 -- 1199
+		while i < #baseOrder do -- 1199
+			if (rg.ranks[baseOrder[i + 1]] or 0) > 0 then -- 1199
+				learnedIds[#learnedIds + 1] = baseOrder[i + 1] -- 1201
+			end -- 1201
+			i = i + 1 -- 1199
+		end -- 1199
+	end -- 1199
+	for k in pairs(rg.ranks) do -- 1204
+		if (rg.ranks[k] or 0) > 0 and __TS__ArrayIndexOf(learnedIds, k) < 0 then -- 1204
+			learnedIds[#learnedIds + 1] = k -- 1206
+		end -- 1206
+	end -- 1206
+	local cursorX = bx -- 1211
+	local badgeH = 26 -- 1212
+	local rowCenterY = row1Y + 6 -- 1213
+	do -- 1213
+		i = 0 -- 1214
+		while i < #learnedIds do -- 1214
+			local tid = learnedIds[i + 1] -- 1215
+			local rank = rg.ranks[tid] or 1 -- 1216
+			local meta = resolveTalentVisual(tid, rg) -- 1217
+			local badgeW = 62 -- 1218
+			local pulse = self.crestPulseMap[tid] or 0 -- 1219
+			local activeNow = tid == "guard" and rg.activeInvulnTicks > 0 or tid == "focus" and rg.activeReloadTicks > 0 or tid == "salvage" and rg.activeCraftTicks > 0 -- 1220
+			local glowBoost = math.max( -- 1223
+				pulse, -- 1223
+				activeNow and 0.55 + 0.35 * math.sin(self.animTime * 8) or 0 -- 1223
+			) -- 1223
+			if glowBoost > 0.02 then -- 1223
+				fillRadialGlow( -- 1226
+					uiGlow, -- 1226
+					cursorX + badgeW * 0.5, -- 1226
+					rowCenterY, -- 1226
+					badgeW * 0.72, -- 1226
+					20, -- 1226
+					toColor(meta.accentCore, 46 * glowBoost), -- 1226
+					Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1226
+					10 -- 1226
+				) -- 1226
+			end -- 1226
+			uiDraw:drawRoundedRect( -- 1228
+				Rect(cursorX, rowCenterY - badgeH * 0.5, badgeW, badgeH), -- 1229
+				4, -- 1230
+				toColor(activeNow and PALETTE.inkWarm or PALETTE.inkWash, activeNow and 225 or 196), -- 1231
+				(activeNow or pulse > 0.05) and 1.3 or 0.85, -- 1232
+				toColor((activeNow or pulse > 0.05) and meta.accentCore or meta.accent, activeNow and 235 or 168) -- 1233
+			) -- 1233
+			drawTalentGlyph( -- 1235
+				uiInkDraw, -- 1235
+				cursorX + 15, -- 1235
+				rowCenterY, -- 1235
+				8.2, -- 1235
+				tid, -- 1235
+				meta.accent, -- 1235
+				0.96, -- 1235
+				meta.accentCore -- 1235
+			) -- 1235
+			ctx.texts:put( -- 1236
+				"xs", -- 1237
+				rankChinese(rank), -- 1238
+				cursorX + 41, -- 1239
+				rowCenterY, -- 1240
+				toColor(meta.accentCore), -- 1241
 				0.5, -- 1242
-				"Center", -- 1243
-				0, -- 1244
-				0.96, -- 1245
-				0.08 -- 1246
-			) -- 1246
-			if tid == "guard" and rg.activeInvulnTicks > 0 then -- 1246
-				local frac = clamp( -- 1250
-					rg.activeInvulnTicks / math.max(1, rg.invulnTicksNow), -- 1250
-					0, -- 1250
-					1 -- 1250
-				) -- 1250
-				uiInkDraw:drawSegment( -- 1251
-					Vec2(cursorX + 4, rowCenterY - badgeH * 0.5 + 2), -- 1252
-					Vec2(cursorX + 4 + (badgeW - 8) * frac, rowCenterY - badgeH * 0.5 + 2), -- 1253
-					2, -- 1254
-					toColor(PALETTE.emerald, 240) -- 1255
-				) -- 1255
-			end -- 1255
-			cursorX = cursorX + (badgeW + 6) -- 1258
-			i = i + 1 -- 1213
-		end -- 1213
-	end -- 1213
-	local ledgerTouch = ctx.input:isTouchMode() -- 1262
-	local ledgerLabel = ctx.input.inputMode == "kbm" and "札记 V" or "札记" -- 1263
-	local ledgerW = ctx.input.inputMode == "kbm" and 64 or (ledgerTouch and 76 or 48) -- 1264
-	local ledgerH = ledgerTouch and math.max(badgeH, 36) or badgeH -- 1265
-	local ledgerRect = Rect(cursorX, rowCenterY - ledgerH * 0.5, ledgerW, ledgerH) -- 1266
-	self.ledgerButtonBox = ledgerRect -- 1267
-	local ptrX = (ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 1268
-	local ptrY = (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 1269
-	local ledgerHover = not ctx.input:isTouchMode() and (ctx.input.uiInside or ctx.input.inside) and ledgerRect:containsPoint(Vec2(ptrX, ptrY)) -- 1270
-	uiDraw:drawRoundedRect( -- 1271
-		ledgerRect, -- 1272
-		4, -- 1273
-		toColor(ledgerHover and PALETTE.rougeSoft or PALETTE.inkWash, ledgerHover and 205 or 176), -- 1274
-		0.9, -- 1275
-		toColor(ledgerHover and PALETTE.amberCore or PALETTE.silkDim, ledgerHover and 225 or 155) -- 1276
-	) -- 1276
-	ctx.texts:put( -- 1278
-		"xs", -- 1279
-		ledgerLabel, -- 1280
-		ledgerRect.x + ledgerRect.width * 0.5, -- 1281
-		rowCenterY, -- 1282
-		toColor(ledgerHover and PALETTE.textBright or PALETTE.amberCore), -- 1283
-		0.5, -- 1284
+				0.5, -- 1243
+				"Center", -- 1244
+				0, -- 1245
+				0.96, -- 1246
+				0.08 -- 1247
+			) -- 1247
+			if tid == "guard" and rg.activeInvulnTicks > 0 then -- 1247
+				local frac = clamp( -- 1251
+					rg.activeInvulnTicks / math.max(1, rg.invulnTicksNow), -- 1251
+					0, -- 1251
+					1 -- 1251
+				) -- 1251
+				uiInkDraw:drawSegment( -- 1252
+					Vec2(cursorX + 4, rowCenterY - badgeH * 0.5 + 2), -- 1253
+					Vec2(cursorX + 4 + (badgeW - 8) * frac, rowCenterY - badgeH * 0.5 + 2), -- 1254
+					2, -- 1255
+					toColor(PALETTE.emerald, 240) -- 1256
+				) -- 1256
+			end -- 1256
+			cursorX = cursorX + (badgeW + 6) -- 1259
+			i = i + 1 -- 1214
+		end -- 1214
+	end -- 1214
+	local ledgerTouch = ctx.input:isTouchMode() -- 1263
+	local ledgerLabel = ctx.input.inputMode == "kbm" and "札记 V" or "札记" -- 1264
+	local ledgerW = ctx.input.inputMode == "kbm" and 64 or (ledgerTouch and 76 or 48) -- 1265
+	local ledgerH = ledgerTouch and math.max(badgeH, 36) or badgeH -- 1266
+	local ledgerRect = Rect(cursorX, rowCenterY - ledgerH * 0.5, ledgerW, ledgerH) -- 1267
+	self.ledgerButtonBox = ledgerRect -- 1268
+	local ptrX = (ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale -- 1269
+	local ptrY = (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale -- 1270
+	local ledgerHover = not ctx.input:isTouchMode() and (ctx.input.uiInside or ctx.input.inside) and ledgerRect:containsPoint(Vec2(ptrX, ptrY)) -- 1271
+	uiDraw:drawRoundedRect( -- 1272
+		ledgerRect, -- 1273
+		4, -- 1274
+		toColor(ledgerHover and PALETTE.rougeSoft or PALETTE.inkWash, ledgerHover and 205 or 176), -- 1275
+		0.9, -- 1276
+		toColor(ledgerHover and PALETTE.amberCore or PALETTE.silkDim, ledgerHover and 225 or 155) -- 1277
+	) -- 1277
+	ctx.texts:put( -- 1279
+		"xs", -- 1280
+		ledgerLabel, -- 1281
+		ledgerRect.x + ledgerRect.width * 0.5, -- 1282
+		rowCenterY, -- 1283
+		toColor(ledgerHover and PALETTE.textBright or PALETTE.amberCore), -- 1284
 		0.5, -- 1285
-		"Center", -- 1286
-		0.6, -- 1287
-		0.92, -- 1288
-		0.08 -- 1289
-	) -- 1289
-	local touchLandscape = ctx.input:shouldShowTouchControls() and ctx.uiW > ctx.uiH -- 1295
-	local row2Y = touchLandscape and rowCenterY - 30 or 28 + safe.bottom -- 1296
-	local wMeta = weaponMetaOf(rg.equippedWeapon) -- 1297
-	local shownItems = {} -- 1298
-	local shownKinds = {} -- 1299
-	do -- 1299
-		i = 0 -- 1300
-		while i < #PICKUP_ORDER do -- 1300
-			local k = PICKUP_ORDER[i + 1] -- 1301
-			local cnt = rg.supplies[k] or 0 -- 1302
-			if cnt > 0 then -- 1302
-				shownItems[#shownItems + 1] = {kind = k, count = cnt} -- 1304
-				shownKinds[#shownKinds + 1] = k -- 1305
-			end -- 1305
-			i = i + 1 -- 1300
-		end -- 1300
-	end -- 1300
-	self.lastSuppliesShown = shownKinds -- 1308
-	if touchLandscape and self.drawerState == "expanded" then -- 1308
-		return -- 1310
-	end -- 1310
-	local woodCnt = rg.supplies.wood or 0 -- 1313
-	local bellCnt = rg.supplies.bell or 0 -- 1314
-	local craftReady = (rg.roomKey == "escort2" or rg.roomKey == "escort3") and (woodCnt >= 2 or woodCnt >= 1 and bellCnt >= 1) and rg.equippedWeapon == "standard_gun" -- 1315
-	local sx = bx -- 1320
-	local weaponW = 86 -- 1321
-	local pillH = 24 -- 1322
-	if not touchLandscape then -- 1322
-		local stripW = weaponW + 6 + #shownItems * 59 + (craftReady and 68 or 0) + 28 -- 1324
-		drawSilkVeil( -- 1325
-			uiDraw, -- 1325
-			uiArt, -- 1325
-			"rg_satchel_veil", -- 1325
-			bx + stripW * 0.45, -- 1325
-			row2Y, -- 1325
-			stripW + 32, -- 1325
-			34, -- 1325
-			PALETTE.inkWash, -- 1325
-			0.56, -- 1325
-			-1 -- 1325
-		) -- 1325
-	end -- 1325
-	uiDraw:drawRoundedRect( -- 1327
-		Rect(sx, row2Y - pillH * 0.5, weaponW, pillH), -- 1328
-		4, -- 1329
-		toColor(PALETTE.inkWash, 185), -- 1330
-		0.85, -- 1331
-		toColor(wMeta.accent, 160) -- 1332
-	) -- 1332
-	drawReloadPatternGlyph( -- 1334
-		uiInkDraw, -- 1334
-		sx + 14, -- 1334
-		row2Y, -- 1334
-		7.2, -- 1334
-		wMeta.effect, -- 1334
-		wMeta.accent, -- 1334
-		0.94 -- 1334
-	) -- 1334
-	ctx.texts:put( -- 1335
-		"xs", -- 1335
-		wMeta.shortName, -- 1335
-		sx + 26, -- 1335
+		0.5, -- 1286
+		"Center", -- 1287
+		0.6, -- 1288
+		0.92, -- 1289
+		0.08 -- 1290
+	) -- 1290
+	local touchLandscape = ctx.input:shouldShowTouchControls() and ctx.uiW > ctx.uiH -- 1296
+	local row2Y = touchLandscape and rowCenterY - 30 or 28 + safe.bottom -- 1297
+	local wMeta = weaponMetaOf(rg.equippedWeapon) -- 1298
+	local shownItems = {} -- 1299
+	local shownKinds = {} -- 1300
+	do -- 1300
+		i = 0 -- 1301
+		while i < #PICKUP_ORDER do -- 1301
+			local k = PICKUP_ORDER[i + 1] -- 1302
+			local cnt = rg.supplies[k] or 0 -- 1303
+			if cnt > 0 then -- 1303
+				shownItems[#shownItems + 1] = {kind = k, count = cnt} -- 1305
+				shownKinds[#shownKinds + 1] = k -- 1306
+			end -- 1306
+			i = i + 1 -- 1301
+		end -- 1301
+	end -- 1301
+	self.lastSuppliesShown = shownKinds -- 1309
+	if touchLandscape and self.drawerState == "expanded" then -- 1309
+		return -- 1311
+	end -- 1311
+	local woodCnt = rg.supplies.wood or 0 -- 1314
+	local bellCnt = rg.supplies.bell or 0 -- 1315
+	local craftReady = (rg.roomKey == "escort2" or rg.roomKey == "escort3") and (woodCnt >= 2 or woodCnt >= 1 and bellCnt >= 1) and rg.equippedWeapon == "standard_gun" -- 1316
+	local sx = bx -- 1321
+	local weaponW = 86 -- 1322
+	local pillH = 24 -- 1323
+	if not touchLandscape then -- 1323
+		local stripW = weaponW + 6 + #shownItems * 59 + (craftReady and 68 or 0) + 28 -- 1325
+		drawSilkVeil( -- 1326
+			uiDraw, -- 1326
+			uiArt, -- 1326
+			"rg_satchel_veil", -- 1326
+			bx + stripW * 0.45, -- 1326
+			row2Y, -- 1326
+			stripW + 32, -- 1326
+			34, -- 1326
+			PALETTE.inkWash, -- 1326
+			0.56, -- 1326
+			-1 -- 1326
+		) -- 1326
+	end -- 1326
+	uiDraw:drawRoundedRect( -- 1328
+		Rect(sx, row2Y - pillH * 0.5, weaponW, pillH), -- 1329
+		4, -- 1330
+		toColor(PALETTE.inkWash, 185), -- 1331
+		0.85, -- 1332
+		toColor(wMeta.accent, 160) -- 1333
+	) -- 1333
+	drawReloadPatternGlyph( -- 1335
+		uiInkDraw, -- 1335
+		sx + 14, -- 1335
 		row2Y, -- 1335
-		toColor(wMeta.accent), -- 1335
-		0, -- 1335
-		0.5, -- 1335
-		"Left", -- 1335
-		0.5, -- 1335
-		0.94, -- 1335
-		0.08 -- 1335
+		7.2, -- 1335
+		wMeta.effect, -- 1335
+		wMeta.accent, -- 1335
+		0.94 -- 1335
 	) -- 1335
-	sx = sx + (weaponW + 6) -- 1336
-	do -- 1336
-		i = 0 -- 1338
-		while i < #shownItems do -- 1338
-			local it = shownItems[i + 1] -- 1339
-			local pm = pickupMetaOf(it.kind) -- 1340
-			local bounce = self.pickupBounceMap[it.kind] or 0 -- 1341
-			local shake = self.pickupShakeMap[it.kind] or 0 -- 1342
-			local shakeX = shake > 0 and math.sin(self.animTime * 56) * 3.2 * (shake / 0.42) or 0 -- 1343
-			local liftY = bounce > 0 and math.sin(bounce / 0.52 * math.pi) * 5 or 0 -- 1344
-			local itemW = 54 -- 1345
-			local rx = sx + shakeX -- 1346
-			local ry = row2Y + liftY -- 1347
-			local isHot = bounce > 0.02 or craftReady and (it.kind == "wood" or it.kind == "bell") -- 1348
-			local bdCol = shake > 0.02 and PALETTE.rouge or (isHot and PALETTE.amberCore or pm.accent) -- 1349
-			if isHot then -- 1349
-				local ga = bounce > 0.02 and 48 * (bounce / 0.52) or 24 + 12 * math.sin(self.animTime * 4.5) -- 1352
-				fillRadialGlow( -- 1353
-					uiGlow, -- 1353
-					rx + itemW * 0.5, -- 1353
-					ry, -- 1353
-					34, -- 1353
-					16, -- 1353
-					toColor(PALETTE.amberCore, ga), -- 1353
-					Color(214, 186, 146, 0), -- 1353
-					10 -- 1353
-				) -- 1353
-			end -- 1353
-			uiDraw:drawRoundedRect( -- 1355
-				Rect(rx, ry - pillH * 0.5, itemW, pillH), -- 1356
-				4, -- 1357
-				toColor(shake > 0.02 and PALETTE.inkWarm or PALETTE.inkWash, 192), -- 1358
-				(isHot or shake > 0.02) and 1.2 or 0.8, -- 1359
-				toColor(bdCol, (isHot or shake > 0.02) and 225 or 148) -- 1360
-			) -- 1360
-			drawPickupGlyph( -- 1362
-				uiInkDraw, -- 1362
-				rx + 14, -- 1362
-				ry, -- 1362
-				7.2, -- 1362
-				it.kind, -- 1362
-				0.96 -- 1362
-			) -- 1362
-			ctx.texts:put( -- 1363
-				"xs", -- 1364
-				"×" .. tostring(it.count), -- 1365
-				rx + 37, -- 1366
-				ry, -- 1367
-				toColor(pm.accentCore), -- 1368
-				0.5, -- 1369
+	ctx.texts:put( -- 1336
+		"xs", -- 1336
+		wMeta.shortName, -- 1336
+		sx + 26, -- 1336
+		row2Y, -- 1336
+		toColor(wMeta.accent), -- 1336
+		0, -- 1336
+		0.5, -- 1336
+		"Left", -- 1336
+		0.5, -- 1336
+		0.94, -- 1336
+		0.08 -- 1336
+	) -- 1336
+	sx = sx + (weaponW + 6) -- 1337
+	do -- 1337
+		i = 0 -- 1339
+		while i < #shownItems do -- 1339
+			local it = shownItems[i + 1] -- 1340
+			local pm = pickupMetaOf(it.kind) -- 1341
+			local bounce = self.pickupBounceMap[it.kind] or 0 -- 1342
+			local shake = self.pickupShakeMap[it.kind] or 0 -- 1343
+			local shakeX = shake > 0 and math.sin(self.animTime * 56) * 3.2 * (shake / 0.42) or 0 -- 1344
+			local liftY = bounce > 0 and math.sin(bounce / 0.52 * math.pi) * 5 or 0 -- 1345
+			local itemW = 54 -- 1346
+			local rx = sx + shakeX -- 1347
+			local ry = row2Y + liftY -- 1348
+			local isHot = bounce > 0.02 or craftReady and (it.kind == "wood" or it.kind == "bell") -- 1349
+			local bdCol = shake > 0.02 and PALETTE.rouge or (isHot and PALETTE.amberCore or pm.accent) -- 1350
+			if isHot then -- 1350
+				local ga = bounce > 0.02 and 48 * (bounce / 0.52) or 24 + 12 * math.sin(self.animTime * 4.5) -- 1353
+				fillRadialGlow( -- 1354
+					uiGlow, -- 1354
+					rx + itemW * 0.5, -- 1354
+					ry, -- 1354
+					34, -- 1354
+					16, -- 1354
+					toColor(PALETTE.amberCore, ga), -- 1354
+					Color(214, 186, 146, 0), -- 1354
+					10 -- 1354
+				) -- 1354
+			end -- 1354
+			uiDraw:drawRoundedRect( -- 1356
+				Rect(rx, ry - pillH * 0.5, itemW, pillH), -- 1357
+				4, -- 1358
+				toColor(shake > 0.02 and PALETTE.inkWarm or PALETTE.inkWash, 192), -- 1359
+				(isHot or shake > 0.02) and 1.2 or 0.8, -- 1360
+				toColor(bdCol, (isHot or shake > 0.02) and 225 or 148) -- 1361
+			) -- 1361
+			drawPickupGlyph( -- 1363
+				uiInkDraw, -- 1363
+				rx + 14, -- 1363
+				ry, -- 1363
+				7.2, -- 1363
+				it.kind, -- 1363
+				0.96 -- 1363
+			) -- 1363
+			ctx.texts:put( -- 1364
+				"xs", -- 1365
+				"×" .. tostring(it.count), -- 1366
+				rx + 37, -- 1367
+				ry, -- 1368
+				toColor(pm.accentCore), -- 1369
 				0.5, -- 1370
-				"Center", -- 1371
-				0, -- 1372
-				0.96, -- 1373
-				0.08 -- 1374
-			) -- 1374
-			local popIdx = 0 -- 1377
-			do -- 1377
-				popIdx = 0 -- 1378
-				while popIdx < #self.pickupPops do -- 1378
-					local pop = self.pickupPops[popIdx + 1] -- 1379
-					if pop.kind == it.kind then -- 1379
-						local prog = 1 - pop.timer / pop.maxTimer -- 1381
-						ctx.texts:put( -- 1382
-							"xs", -- 1383
-							"+1", -- 1384
-							rx + itemW * 0.5, -- 1385
-							ry + 16 + prog * 14, -- 1386
-							toColor(PALETTE.amberCore), -- 1387
-							0.5, -- 1388
+				0.5, -- 1371
+				"Center", -- 1372
+				0, -- 1373
+				0.96, -- 1374
+				0.08 -- 1375
+			) -- 1375
+			local popIdx = 0 -- 1378
+			do -- 1378
+				popIdx = 0 -- 1379
+				while popIdx < #self.pickupPops do -- 1379
+					local pop = self.pickupPops[popIdx + 1] -- 1380
+					if pop.kind == it.kind then -- 1380
+						local prog = 1 - pop.timer / pop.maxTimer -- 1382
+						ctx.texts:put( -- 1383
+							"xs", -- 1384
+							"+1", -- 1385
+							rx + itemW * 0.5, -- 1386
+							ry + 16 + prog * 14, -- 1387
+							toColor(PALETTE.amberCore), -- 1388
 							0.5, -- 1389
-							"Center", -- 1390
-							0, -- 1391
-							1 - prog, -- 1392
-							0.08 -- 1393
-						) -- 1393
-						break -- 1395
-					end -- 1395
-					popIdx = popIdx + 1 -- 1378
-				end -- 1378
-			end -- 1378
-			sx = sx + (itemW + 5) -- 1398
-			i = i + 1 -- 1338
-		end -- 1338
-	end -- 1338
-	if craftReady then -- 1338
-		local breathe = 0.72 + 0.28 * math.sin(self.animTime * 4.2) -- 1402
-		uiDraw:drawRoundedRect( -- 1403
-			Rect(sx, row2Y - pillH * 0.5, 62, pillH), -- 1403
-			4, -- 1403
-			toColor(PALETTE.inkWarm, 185), -- 1403
-			0.95, -- 1403
-			toColor(PALETTE.amberCore, 210 * breathe) -- 1403
-		) -- 1403
-		ctx.texts:put( -- 1404
-			"xs", -- 1404
-			"足改制", -- 1404
-			sx + 31, -- 1404
-			row2Y, -- 1404
-			toColor(PALETTE.amberCore), -- 1404
-			0.5, -- 1404
-			0.5, -- 1404
-			"Center", -- 1404
-			0.6, -- 1404
-			0.94 * breathe, -- 1404
-			0.08 -- 1404
+							0.5, -- 1390
+							"Center", -- 1391
+							0, -- 1392
+							1 - prog, -- 1393
+							0.08 -- 1394
+						) -- 1394
+						break -- 1396
+					end -- 1396
+					popIdx = popIdx + 1 -- 1379
+				end -- 1379
+			end -- 1379
+			sx = sx + (itemW + 5) -- 1399
+			i = i + 1 -- 1339
+		end -- 1339
+	end -- 1339
+	if craftReady then -- 1339
+		local breathe = 0.72 + 0.28 * math.sin(self.animTime * 4.2) -- 1403
+		uiDraw:drawRoundedRect( -- 1404
+			Rect(sx, row2Y - pillH * 0.5, 62, pillH), -- 1404
+			4, -- 1404
+			toColor(PALETTE.inkWarm, 185), -- 1404
+			0.95, -- 1404
+			toColor(PALETTE.amberCore, 210 * breathe) -- 1404
 		) -- 1404
-	end -- 1404
-end -- 1169
-function RoguelikeUiPlugin.prototype.drawExpandedTalentCards(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1410
-	local offers = rg.offers -- 1419
-	local touchMode = ctx.input:isTouchMode() -- 1420
-	local mode = ctx.input.inputMode -- 1421
-	local boxes = ____exports.computeRoguelikeCardRects( -- 1422
-		ctx.uiW, -- 1422
-		ctx.uiH, -- 1422
-		#offers, -- 1422
-		true, -- 1422
-		touchMode, -- 1422
-		safe.top -- 1422
-	) -- 1422
-	self.lastCardBoxes = boxes -- 1423
-	local appear = easeOutCubic(self.expandAnimT) -- 1424
-	local slowFrac = clamp((1 - self.focusScale) / (1 - EXPANDED_FOCUS_SCALE), 0, 1) -- 1425
-	fillVGradRect( -- 1428
-		uiDraw, -- 1429
-		0, -- 1430
-		ctx.uiH * 0.36, -- 1431
-		ctx.uiW, -- 1432
-		ctx.uiH * 0.64, -- 1433
-		Color(9, 12, 19, 0), -- 1434
-		Color( -- 1435
-			9, -- 1435
-			12, -- 1435
-			19, -- 1435
-			math.floor((138 + 42 * slowFrac) * appear + 0.5) -- 1435
-		) -- 1435
-	) -- 1435
-	local firstBox = boxes[1] -- 1439
-	local headY = firstBox.y + firstBox.height + 28 -- 1440
-	local cx = ctx.uiW * 0.5 -- 1441
-	drawSilkVeil( -- 1442
-		uiDraw, -- 1442
-		uiArt, -- 1442
-		"rg_exp_head_veil", -- 1442
-		cx, -- 1442
-		headY, -- 1442
-		440, -- 1442
-		30, -- 1442
-		PALETTE.inkWash, -- 1442
-		0.78 * appear, -- 1442
-		-1 -- 1442
-	) -- 1442
-	drawHairline( -- 1443
-		uiInkDraw, -- 1443
+		ctx.texts:put( -- 1405
+			"xs", -- 1405
+			"足改制", -- 1405
+			sx + 31, -- 1405
+			row2Y, -- 1405
+			toColor(PALETTE.amberCore), -- 1405
+			0.5, -- 1405
+			0.5, -- 1405
+			"Center", -- 1405
+			0.6, -- 1405
+			0.94 * breathe, -- 1405
+			0.08 -- 1405
+		) -- 1405
+	end -- 1405
+end -- 1170
+function RoguelikeUiPlugin.prototype.drawExpandedTalentCards(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1411
+	local offers = rg.offers -- 1420
+	local touchMode = ctx.input:isTouchMode() -- 1421
+	local mode = ctx.input.inputMode -- 1422
+	local boxes = ____exports.computeRoguelikeCardRects( -- 1423
+		ctx.uiW, -- 1423
+		ctx.uiH, -- 1423
+		#offers, -- 1423
+		true, -- 1423
+		touchMode, -- 1423
+		safe.top -- 1423
+	) -- 1423
+	self.lastCardBoxes = boxes -- 1424
+	local appear = easeOutCubic(self.expandAnimT) -- 1425
+	local slowFrac = clamp((1 - self.focusScale) / (1 - EXPANDED_FOCUS_SCALE), 0, 1) -- 1426
+	fillVGradRect( -- 1429
+		uiDraw, -- 1430
+		0, -- 1431
+		ctx.uiH * 0.36, -- 1432
+		ctx.uiW, -- 1433
+		ctx.uiH * 0.64, -- 1434
+		Color(9, 12, 19, 0), -- 1435
+		Color( -- 1436
+			9, -- 1436
+			12, -- 1436
+			19, -- 1436
+			math.floor((138 + 42 * slowFrac) * appear + 0.5) -- 1436
+		) -- 1436
+	) -- 1436
+	local firstBox = boxes[1] -- 1440
+	local headY = firstBox.y + firstBox.height + 28 -- 1441
+	local cx = ctx.uiW * 0.5 -- 1442
+	drawSilkVeil( -- 1443
+		uiDraw, -- 1443
 		uiArt, -- 1443
-		"rg_exp_head_line", -- 1443
+		"rg_exp_head_veil", -- 1443
 		cx, -- 1443
-		headY + 15, -- 1443
-		360, -- 1443
-		PALETTE.amber, -- 1443
-		0.54 * appear, -- 1443
-		true, -- 1443
-		2 -- 1443
+		headY, -- 1443
+		440, -- 1443
+		30, -- 1443
+		PALETTE.inkWash, -- 1443
+		0.78 * appear, -- 1443
+		-1 -- 1443
 	) -- 1443
-	local headText = mode == "gamepad" and ("途中整备 · 择一军筹（LB/RB 择项 · " .. getActiveTarget():keyTagFor("confirm", "gamepad", ctx.input.gamepadLayout)) .. " / L3 落印）" or (touchMode and "途中整备 · 择一军筹 · 轻触卡面直接落印" or "途中整备 · 择一军筹 · 按 1 / 2 / 3 或点击落印") -- 1444
-	ctx.texts:put( -- 1449
-		"xs", -- 1449
-		headText, -- 1449
-		cx, -- 1449
-		headY, -- 1449
-		toColor(PALETTE.amberCore), -- 1449
-		0.5, -- 1449
-		0.5, -- 1449
-		"Center", -- 1449
-		1, -- 1449
-		0.96 * appear, -- 1449
-		0.08 -- 1449
-	) -- 1449
-	local lastBox = boxes[#boxes] -- 1452
-	local togW = touchMode and 76 or 54 -- 1453
-	local togH = touchMode and 34 or 24 -- 1454
-	local togX = math.min(ctx.uiW - togW - 18 - safe.right, lastBox.x + lastBox.width - togW) -- 1455
-	local togRect = Rect(togX, headY - togH * 0.5, togW, togH) -- 1456
-	self.expandToggleBox = togRect -- 1457
-	local expPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1458
-	local expTogHot = not touchMode and (ctx.input.uiInside or ctx.input.inside) and togRect:containsPoint(expPtr) -- 1459
-	uiDraw:drawRoundedRect( -- 1460
-		togRect, -- 1460
-		5, -- 1460
-		toColor(expTogHot and PALETTE.inkWarm or PALETTE.inkWash, (expTogHot and 225 or 185) * appear), -- 1460
-		expTogHot and 1.15 or 0.85, -- 1460
-		toColor(expTogHot and PALETTE.amberCore or PALETTE.silkDim, (expTogHot and 225 or 165) * appear) -- 1460
-	) -- 1460
-	ctx.texts:put( -- 1461
-		"xs", -- 1461
-		"收束", -- 1461
-		togRect.x + togW * 0.5, -- 1461
-		headY, -- 1461
-		toColor(expTogHot and PALETTE.amberCore or PALETTE.textMid), -- 1461
-		0.5, -- 1461
-		0.5, -- 1461
-		"Center", -- 1461
-		0.6, -- 1461
-		(expTogHot and 0.98 or 0.88) * appear, -- 1461
-		0.08 -- 1461
+	drawHairline( -- 1444
+		uiInkDraw, -- 1444
+		uiArt, -- 1444
+		"rg_exp_head_line", -- 1444
+		cx, -- 1444
+		headY + 15, -- 1444
+		360, -- 1444
+		PALETTE.amber, -- 1444
+		0.54 * appear, -- 1444
+		true, -- 1444
+		2 -- 1444
+	) -- 1444
+	local headText = mode == "gamepad" and ("途中整备 · 择一军筹（LB/RB 择项 · " .. getActiveTarget():keyTagFor("confirm", "gamepad", ctx.input.gamepadLayout)) .. " / L3 落印）" or (touchMode and "途中整备 · 择一军筹 · 轻触卡面直接落印" or "途中整备 · 择一军筹 · 按 1 / 2 / 3 或点击落印") -- 1445
+	ctx.texts:put( -- 1450
+		"xs", -- 1450
+		headText, -- 1450
+		cx, -- 1450
+		headY, -- 1450
+		toColor(PALETTE.amberCore), -- 1450
+		0.5, -- 1450
+		0.5, -- 1450
+		"Center", -- 1450
+		1, -- 1450
+		0.96 * appear, -- 1450
+		0.08 -- 1450
+	) -- 1450
+	local lastBox = boxes[#boxes] -- 1453
+	local togW = touchMode and 76 or 54 -- 1454
+	local togH = touchMode and 34 or 24 -- 1455
+	local togX = math.min(ctx.uiW - togW - 18 - safe.right, lastBox.x + lastBox.width - togW) -- 1456
+	local togRect = Rect(togX, headY - togH * 0.5, togW, togH) -- 1457
+	self.expandToggleBox = togRect -- 1458
+	local expPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1459
+	local expTogHot = not touchMode and (ctx.input.uiInside or ctx.input.inside) and togRect:containsPoint(expPtr) -- 1460
+	uiDraw:drawRoundedRect( -- 1461
+		togRect, -- 1461
+		5, -- 1461
+		toColor(expTogHot and PALETTE.inkWarm or PALETTE.inkWash, (expTogHot and 225 or 185) * appear), -- 1461
+		expTogHot and 1.15 or 0.85, -- 1461
+		toColor(expTogHot and PALETTE.amberCore or PALETTE.silkDim, (expTogHot and 225 or 165) * appear) -- 1461
 	) -- 1461
-	local i = 0 -- 1464
-	do -- 1464
-		i = 0 -- 1465
-		while i < #offers do -- 1465
-			do -- 1465
-				local tid = offers[i + 1] -- 1466
-				local baseBox = boxes[i + 1] -- 1467
-				local cardStagger = easeOutCubic(clamp((self.staggerTime - i * 0.055) / 0.24, 0, 1)) -- 1468
-				local alpha = cardStagger * appear -- 1469
-				if alpha <= 0.01 then -- 1469
-					goto __continue212 -- 1471
-				end -- 1471
-				local lift = (self.cardLiftT[i + 1] or 0) * 10 -- 1473
-				local slideY = (1 - cardStagger) * -22 -- 1474
-				local x = baseBox.x -- 1475
-				local y = baseBox.y + slideY + lift -- 1476
-				local w = baseBox.width -- 1477
-				local h = baseBox.height -- 1478
-				local isHot = mode == "gamepad" and i == self.focusedSlot or mode ~= "gamepad" and i == self.hoverSlot -- 1479
-				self:drawSingleTalentCard( -- 1481
-					uiDraw, -- 1481
-					uiInkDraw, -- 1481
-					uiArt, -- 1481
-					uiGlow, -- 1481
-					ctx, -- 1481
-					rg, -- 1481
-					tid, -- 1481
-					i, -- 1481
-					x, -- 1481
-					y, -- 1481
-					w, -- 1481
-					h, -- 1481
-					isHot, -- 1481
-					alpha, -- 1481
-					mode -- 1481
-				) -- 1481
-			end -- 1481
-			::__continue212:: -- 1481
-			i = i + 1 -- 1465
-		end -- 1465
-	end -- 1465
-end -- 1410
-function RoguelikeUiPlugin.prototype.drawSingleTalentCard(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, tid, slotIdx, x, y, w, h, isHot, alpha, mode) -- 1485
-	local meta = resolveTalentVisual(tid, rg) -- 1502
-	local curRank = rg.ranks[tid] or 0 -- 1503
-	local cx = x + w * 0.5 -- 1504
-	local cy = y + h * 0.5 -- 1505
-	local accent = isHot and PALETTE.rouge or meta.accent -- 1506
-	uiArt:tryPlace( -- 1509
-		"ink_frame_mask", -- 1509
-		"rg_card_sh_" .. tostring(slotIdx), -- 1509
-		cx, -- 1509
-		cy - 4, -- 1509
-		w + 26, -- 1509
-		h + 24, -- 1509
-		{ -- 1509
-			color = toColor(PALETTE.voidDark), -- 1510
-			opacity = 0.72 * alpha, -- 1510
-			layer = -1 -- 1510
-		} -- 1510
-	) -- 1510
-	if isHot then -- 1510
-		local breathe = 0.86 + 0.14 * math.sin(self.animTime * 4) -- 1513
-		fillRadialGlow( -- 1514
-			uiGlow, -- 1514
-			cx, -- 1514
-			cy, -- 1514
-			w * 0.74, -- 1514
-			h * 0.64, -- 1514
-			toColor(PALETTE.rouge, 34 * breathe * alpha), -- 1514
-			Color(182, 58, 56, 0), -- 1514
-			14 -- 1514
-		) -- 1514
-	end -- 1514
-	local bgCol = isHot and Color( -- 1518
-		28, -- 1518
-		22, -- 1518
-		27, -- 1518
-		math.floor(244 * alpha + 0.5) -- 1518
-	) or Color( -- 1518
-		15, -- 1518
-		18, -- 1518
-		26, -- 1518
-		math.floor(234 * alpha + 0.5) -- 1518
-	) -- 1518
-	local bdCol = toColor(isHot and PALETTE.rouge or meta.accent, (isHot and 235 or 155) * alpha) -- 1519
-	uiDraw:drawRoundedRect( -- 1520
-		Rect(x, y, w, h), -- 1520
-		5, -- 1520
-		bgCol, -- 1520
-		isHot and 1.55 or 0.95, -- 1520
-		bdCol -- 1520
-	) -- 1520
-	uiDraw:drawRect( -- 1522
-		Rect(x + 5, y + 5, w - 10, h - 10), -- 1522
-		Color(0, 0, 0, 0), -- 1522
-		0.65, -- 1522
-		toColor(isHot and PALETTE.amberCore or PALETTE.silkDim, (isHot and 115 or 68) * alpha) -- 1522
-	) -- 1522
-	drawFiligreeCorners( -- 1524
-		uiInkDraw, -- 1524
-		uiArt, -- 1524
-		"rg_card_cn_" .. tostring(slotIdx), -- 1524
-		x + 2, -- 1524
-		y + 2, -- 1524
-		w - 4, -- 1524
-		h - 4, -- 1524
-		accent, -- 1524
-		(isHot and 0.94 or 0.62) * alpha, -- 1524
-		22, -- 1524
-		false, -- 1524
-		3 -- 1524
-	) -- 1524
-	local topY = y + h - 22 -- 1527
-	ctx.texts:put( -- 1528
-		"xs", -- 1528
-		meta.category, -- 1528
-		x + 16, -- 1528
-		topY, -- 1528
-		toColor(meta.accentCore), -- 1528
-		0, -- 1528
-		0.5, -- 1528
-		"Left", -- 1528
-		1.2, -- 1528
-		0.88 * alpha, -- 1528
-		0.08 -- 1528
-	) -- 1528
-	local maxPips = math.max(curRank + 1, 3) -- 1531
-	local pipStartX = x + w - 16 - (maxPips - 1) * 12 -- 1532
-	local k = 0 -- 1533
-	do -- 1533
-		k = 0 -- 1534
-		while k < maxPips do -- 1534
-			local px = pipStartX + k * 12 -- 1535
-			if k < curRank then -- 1535
-				drawDiamond( -- 1537
-					uiInkDraw, -- 1537
-					px, -- 1537
-					topY, -- 1537
-					4, -- 1537
-					4, -- 1537
-					toColor(meta.accentCore, 230 * alpha) -- 1537
-				) -- 1537
-			elseif k == curRank then -- 1537
-				drawDiamond( -- 1539
-					uiInkDraw, -- 1539
-					px, -- 1539
-					topY, -- 1539
-					4.4, -- 1539
-					4.4, -- 1539
-					toColor(isHot and PALETTE.rouge or PALETTE.amber, 220 * alpha), -- 1539
-					1, -- 1539
-					toColor(PALETTE.textBright, 220 * alpha) -- 1539
-				) -- 1539
-			else -- 1539
-				drawDiamond( -- 1541
-					uiInkDraw, -- 1541
-					px, -- 1541
-					topY, -- 1541
-					3.2, -- 1541
-					3.2, -- 1541
-					Color(0, 0, 0, 0), -- 1541
-					0.85, -- 1541
-					toColor(PALETTE.silkDim, 130 * alpha) -- 1541
-				) -- 1541
-			end -- 1541
-			k = k + 1 -- 1534
-		end -- 1534
-	end -- 1534
-	drawHairline( -- 1545
-		uiInkDraw, -- 1545
-		uiArt, -- 1545
-		"rg_card_hl_" .. tostring(slotIdx), -- 1545
-		cx, -- 1545
-		topY - 14, -- 1545
-		w - 28, -- 1545
-		accent, -- 1545
-		0.45 * alpha, -- 1545
-		false, -- 1545
-		2 -- 1545
-	) -- 1545
-	local iconY = y + h - 76 -- 1548
-	uiArt:tryPlace( -- 1549
-		"ink_enso_fine", -- 1549
-		"rg_card_enso_" .. tostring(slotIdx), -- 1549
-		cx, -- 1549
-		iconY, -- 1549
-		62, -- 1549
-		62, -- 1549
-		{ -- 1549
-			color = toColor(isHot and PALETTE.amberCore or meta.accent), -- 1550
-			opacity = (isHot and 0.64 or 0.36) * alpha, -- 1550
-			angle = self.animTime * (isHot and 16 or 6), -- 1550
-			layer = 2 -- 1550
-		} -- 1550
-	) -- 1550
-	fillRadialGlow( -- 1552
-		uiGlow, -- 1552
-		cx, -- 1552
-		iconY, -- 1552
-		34, -- 1552
-		34, -- 1552
-		toColor(meta.accent, (isHot and 42 or 20) * alpha), -- 1552
-		Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1552
-		12 -- 1552
-	) -- 1552
-	drawTalentGlyph( -- 1553
-		uiInkDraw, -- 1553
+	ctx.texts:put( -- 1462
+		"xs", -- 1462
+		"收束", -- 1462
+		togRect.x + togW * 0.5, -- 1462
+		headY, -- 1462
+		toColor(expTogHot and PALETTE.amberCore or PALETTE.textMid), -- 1462
+		0.5, -- 1462
+		0.5, -- 1462
+		"Center", -- 1462
+		0.6, -- 1462
+		(expTogHot and 0.98 or 0.88) * appear, -- 1462
+		0.08 -- 1462
+	) -- 1462
+	local i = 0 -- 1465
+	do -- 1465
+		i = 0 -- 1466
+		while i < #offers do -- 1466
+			do -- 1466
+				local tid = offers[i + 1] -- 1467
+				local baseBox = boxes[i + 1] -- 1468
+				local cardStagger = easeOutCubic(clamp((self.staggerTime - i * 0.055) / 0.24, 0, 1)) -- 1469
+				local alpha = cardStagger * appear -- 1470
+				if alpha <= 0.01 then -- 1470
+					goto __continue212 -- 1472
+				end -- 1472
+				local lift = (self.cardLiftT[i + 1] or 0) * 10 -- 1474
+				local slideY = (1 - cardStagger) * -22 -- 1475
+				local x = baseBox.x -- 1476
+				local y = baseBox.y + slideY + lift -- 1477
+				local w = baseBox.width -- 1478
+				local h = baseBox.height -- 1479
+				local isHot = mode == "gamepad" and i == self.focusedSlot or mode ~= "gamepad" and i == self.hoverSlot -- 1480
+				self:drawSingleTalentCard( -- 1482
+					uiDraw, -- 1482
+					uiInkDraw, -- 1482
+					uiArt, -- 1482
+					uiGlow, -- 1482
+					ctx, -- 1482
+					rg, -- 1482
+					tid, -- 1482
+					i, -- 1482
+					x, -- 1482
+					y, -- 1482
+					w, -- 1482
+					h, -- 1482
+					isHot, -- 1482
+					alpha, -- 1482
+					mode -- 1482
+				) -- 1482
+			end -- 1482
+			::__continue212:: -- 1482
+			i = i + 1 -- 1466
+		end -- 1466
+	end -- 1466
+end -- 1411
+function RoguelikeUiPlugin.prototype.drawSingleTalentCard(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, tid, slotIdx, x, y, w, h, isHot, alpha, mode) -- 1486
+	local meta = resolveTalentVisual(tid, rg) -- 1503
+	local curRank = rg.ranks[tid] or 0 -- 1504
+	local cx = x + w * 0.5 -- 1505
+	local cy = y + h * 0.5 -- 1506
+	local accent = isHot and PALETTE.rouge or meta.accent -- 1507
+	uiArt:tryPlace( -- 1510
+		"ink_frame_mask", -- 1510
+		"rg_card_sh_" .. tostring(slotIdx), -- 1510
+		cx, -- 1510
+		cy - 4, -- 1510
+		w + 26, -- 1510
+		h + 24, -- 1510
+		{ -- 1510
+			color = toColor(PALETTE.voidDark), -- 1511
+			opacity = 0.72 * alpha, -- 1511
+			layer = -1 -- 1511
+		} -- 1511
+	) -- 1511
+	if isHot then -- 1511
+		local breathe = 0.86 + 0.14 * math.sin(self.animTime * 4) -- 1514
+		fillRadialGlow( -- 1515
+			uiGlow, -- 1515
+			cx, -- 1515
+			cy, -- 1515
+			w * 0.74, -- 1515
+			h * 0.64, -- 1515
+			toColor(PALETTE.rouge, 34 * breathe * alpha), -- 1515
+			Color(182, 58, 56, 0), -- 1515
+			14 -- 1515
+		) -- 1515
+	end -- 1515
+	local bgCol = isHot and Color( -- 1519
+		28, -- 1519
+		22, -- 1519
+		27, -- 1519
+		math.floor(244 * alpha + 0.5) -- 1519
+	) or Color( -- 1519
+		15, -- 1519
+		18, -- 1519
+		26, -- 1519
+		math.floor(234 * alpha + 0.5) -- 1519
+	) -- 1519
+	local bdCol = toColor(isHot and PALETTE.rouge or meta.accent, (isHot and 235 or 155) * alpha) -- 1520
+	uiDraw:drawRoundedRect( -- 1521
+		Rect(x, y, w, h), -- 1521
+		5, -- 1521
+		bgCol, -- 1521
+		isHot and 1.55 or 0.95, -- 1521
+		bdCol -- 1521
+	) -- 1521
+	uiDraw:drawRect( -- 1523
+		Rect(x + 5, y + 5, w - 10, h - 10), -- 1523
+		Color(0, 0, 0, 0), -- 1523
+		0.65, -- 1523
+		toColor(isHot and PALETTE.amberCore or PALETTE.silkDim, (isHot and 115 or 68) * alpha) -- 1523
+	) -- 1523
+	drawFiligreeCorners( -- 1525
+		uiInkDraw, -- 1525
+		uiArt, -- 1525
+		"rg_card_cn_" .. tostring(slotIdx), -- 1525
+		x + 2, -- 1525
+		y + 2, -- 1525
+		w - 4, -- 1525
+		h - 4, -- 1525
+		accent, -- 1525
+		(isHot and 0.94 or 0.62) * alpha, -- 1525
+		22, -- 1525
+		false, -- 1525
+		3 -- 1525
+	) -- 1525
+	local topY = y + h - 22 -- 1528
+	ctx.texts:put( -- 1529
+		"xs", -- 1529
+		meta.category, -- 1529
+		x + 16, -- 1529
+		topY, -- 1529
+		toColor(meta.accentCore), -- 1529
+		0, -- 1529
+		0.5, -- 1529
+		"Left", -- 1529
+		1.2, -- 1529
+		0.88 * alpha, -- 1529
+		0.08 -- 1529
+	) -- 1529
+	local maxPips = math.max(curRank + 1, 3) -- 1532
+	local pipStartX = x + w - 16 - (maxPips - 1) * 12 -- 1533
+	local k = 0 -- 1534
+	do -- 1534
+		k = 0 -- 1535
+		while k < maxPips do -- 1535
+			local px = pipStartX + k * 12 -- 1536
+			if k < curRank then -- 1536
+				drawDiamond( -- 1538
+					uiInkDraw, -- 1538
+					px, -- 1538
+					topY, -- 1538
+					4, -- 1538
+					4, -- 1538
+					toColor(meta.accentCore, 230 * alpha) -- 1538
+				) -- 1538
+			elseif k == curRank then -- 1538
+				drawDiamond( -- 1540
+					uiInkDraw, -- 1540
+					px, -- 1540
+					topY, -- 1540
+					4.4, -- 1540
+					4.4, -- 1540
+					toColor(isHot and PALETTE.rouge or PALETTE.amber, 220 * alpha), -- 1540
+					1, -- 1540
+					toColor(PALETTE.textBright, 220 * alpha) -- 1540
+				) -- 1540
+			else -- 1540
+				drawDiamond( -- 1542
+					uiInkDraw, -- 1542
+					px, -- 1542
+					topY, -- 1542
+					3.2, -- 1542
+					3.2, -- 1542
+					Color(0, 0, 0, 0), -- 1542
+					0.85, -- 1542
+					toColor(PALETTE.silkDim, 130 * alpha) -- 1542
+				) -- 1542
+			end -- 1542
+			k = k + 1 -- 1535
+		end -- 1535
+	end -- 1535
+	drawHairline( -- 1546
+		uiInkDraw, -- 1546
+		uiArt, -- 1546
+		"rg_card_hl_" .. tostring(slotIdx), -- 1546
+		cx, -- 1546
+		topY - 14, -- 1546
+		w - 28, -- 1546
+		accent, -- 1546
+		0.45 * alpha, -- 1546
+		false, -- 1546
+		2 -- 1546
+	) -- 1546
+	local iconY = y + h - 76 -- 1549
+	uiArt:tryPlace( -- 1550
+		"ink_enso_fine", -- 1550
+		"rg_card_enso_" .. tostring(slotIdx), -- 1550
+		cx, -- 1550
+		iconY, -- 1550
+		62, -- 1550
+		62, -- 1550
+		{ -- 1550
+			color = toColor(isHot and PALETTE.amberCore or meta.accent), -- 1551
+			opacity = (isHot and 0.64 or 0.36) * alpha, -- 1551
+			angle = self.animTime * (isHot and 16 or 6), -- 1551
+			layer = 2 -- 1551
+		} -- 1551
+	) -- 1551
+	fillRadialGlow( -- 1553
+		uiGlow, -- 1553
 		cx, -- 1553
 		iconY, -- 1553
-		22, -- 1553
-		tid, -- 1553
-		isHot and meta.accentCore or meta.accent, -- 1553
-		alpha, -- 1553
-		isHot and PALETTE.textBright or meta.accentCore -- 1553
+		34, -- 1553
+		34, -- 1553
+		toColor(meta.accent, (isHot and 42 or 20) * alpha), -- 1553
+		Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1553
+		12 -- 1553
 	) -- 1553
-	local titleY = y + 114 -- 1556
-	ctx.texts:put( -- 1557
-		"md", -- 1558
-		meta.title, -- 1559
-		cx, -- 1560
-		titleY, -- 1561
-		toColor(isHot and PALETTE.textBright or meta.accentCore), -- 1562
-		0.5, -- 1563
+	drawTalentGlyph( -- 1554
+		uiInkDraw, -- 1554
+		cx, -- 1554
+		iconY, -- 1554
+		22, -- 1554
+		tid, -- 1554
+		isHot and meta.accentCore or meta.accent, -- 1554
+		alpha, -- 1554
+		isHot and PALETTE.textBright or meta.accentCore -- 1554
+	) -- 1554
+	local titleY = y + 114 -- 1557
+	ctx.texts:put( -- 1558
+		"md", -- 1559
+		meta.title, -- 1560
+		cx, -- 1561
+		titleY, -- 1562
+		toColor(isHot and PALETTE.textBright or meta.accentCore), -- 1563
 		0.5, -- 1564
-		"Center", -- 1565
-		5, -- 1566
-		0.98 * alpha, -- 1567
-		0.1 -- 1568
-	) -- 1568
-	ctx.texts:put( -- 1572
-		"xs", -- 1573
-		meta:shortEffect(rg, curRank), -- 1574
-		cx, -- 1575
-		titleY - 26, -- 1576
-		toColor(isHot and PALETTE.amberCore or PALETTE.textBright), -- 1577
-		0.5, -- 1578
+		0.5, -- 1565
+		"Center", -- 1566
+		5, -- 1567
+		0.98 * alpha, -- 1568
+		0.1 -- 1569
+	) -- 1569
+	ctx.texts:put( -- 1573
+		"xs", -- 1574
+		meta:shortEffect(rg, curRank), -- 1575
+		cx, -- 1576
+		titleY - 26, -- 1577
+		toColor(isHot and PALETTE.amberCore or PALETTE.textBright), -- 1578
 		0.5, -- 1579
-		"Center", -- 1580
-		0.6, -- 1581
-		0.96 * alpha, -- 1582
-		0.08 -- 1583
-	) -- 1583
-	ctx.texts:put( -- 1585
-		"xs", -- 1586
-		meta:subEffect(rg, curRank), -- 1587
-		cx, -- 1588
-		titleY - 46, -- 1589
-		toColor(PALETTE.textMid), -- 1590
-		0.5, -- 1591
+		0.5, -- 1580
+		"Center", -- 1581
+		0.6, -- 1582
+		0.96 * alpha, -- 1583
+		0.08 -- 1584
+	) -- 1584
+	ctx.texts:put( -- 1586
+		"xs", -- 1587
+		meta:subEffect(rg, curRank), -- 1588
+		cx, -- 1589
+		titleY - 46, -- 1590
+		toColor(PALETTE.textMid), -- 1591
 		0.5, -- 1592
-		"Center", -- 1593
-		0.4, -- 1594
-		0.86 * alpha, -- 1595
-		0.08 -- 1596
-	) -- 1596
-	local whisperAlpha = (isHot and 0.9 or (mode == "touch" and 0.62 or 0.36)) * alpha -- 1600
-	ctx.texts:put( -- 1601
-		"xs", -- 1602
-		meta.whisper, -- 1603
-		cx, -- 1604
-		y + 44, -- 1605
-		toColor(isHot and PALETTE.amberCore or PALETTE.textDim), -- 1606
-		0.5, -- 1607
+		0.5, -- 1593
+		"Center", -- 1594
+		0.4, -- 1595
+		0.86 * alpha, -- 1596
+		0.08 -- 1597
+	) -- 1597
+	local whisperAlpha = (isHot and 0.9 or (mode == "touch" and 0.62 or 0.36)) * alpha -- 1601
+	ctx.texts:put( -- 1602
+		"xs", -- 1603
+		meta.whisper, -- 1604
+		cx, -- 1605
+		y + 44, -- 1606
+		toColor(isHot and PALETTE.amberCore or PALETTE.textDim), -- 1607
 		0.5, -- 1608
-		"Center", -- 1609
-		0.2, -- 1610
-		whisperAlpha, -- 1611
-		0.06 -- 1612
-	) -- 1612
-	local footY = y + 18 -- 1616
-	if isHot then -- 1616
-		drawSilkRibbon( -- 1618
-			uiDraw, -- 1618
-			uiArt, -- 1618
-			"rg_card_rib_" .. tostring(slotIdx), -- 1618
-			cx, -- 1618
-			footY, -- 1618
-			w - 18, -- 1618
-			24, -- 1618
-			PALETTE.rougeSoft, -- 1618
-			0.56 * alpha, -- 1618
-			1 -- 1618
-		) -- 1618
-	end -- 1618
-	if mode == "kbm" then -- 1618
-		drawSilkKeycap( -- 1621
-			uiInkDraw, -- 1621
-			ctx.texts, -- 1621
-			cx - 42, -- 1621
-			footY - 10, -- 1621
-			22, -- 1621
-			20, -- 1621
-			"" .. tostring(slotIdx + 1), -- 1621
-			accent, -- 1621
-			alpha, -- 1621
-			isHot -- 1621
-		) -- 1621
-		ctx.texts:put( -- 1622
-			"xs", -- 1622
-			isHot and "落印习得" or "习得", -- 1622
-			cx - 12, -- 1622
-			footY, -- 1622
-			toColor(isHot and PALETTE.textBright or PALETTE.textMid), -- 1622
-			0, -- 1622
-			0.5, -- 1622
-			"Left", -- 1622
-			1, -- 1622
-			0.94 * alpha, -- 1622
-			0.08 -- 1622
+		0.5, -- 1609
+		"Center", -- 1610
+		0.2, -- 1611
+		whisperAlpha, -- 1612
+		0.06 -- 1613
+	) -- 1613
+	local footY = y + 18 -- 1617
+	if isHot then -- 1617
+		drawSilkRibbon( -- 1619
+			uiDraw, -- 1619
+			uiArt, -- 1619
+			"rg_card_rib_" .. tostring(slotIdx), -- 1619
+			cx, -- 1619
+			footY, -- 1619
+			w - 18, -- 1619
+			24, -- 1619
+			PALETTE.rougeSoft, -- 1619
+			0.56 * alpha, -- 1619
+			1 -- 1619
+		) -- 1619
+	end -- 1619
+	if mode == "kbm" then -- 1619
+		drawSilkKeycap( -- 1622
+			uiInkDraw, -- 1622
+			ctx.texts, -- 1622
+			cx - 42, -- 1622
+			footY - 10, -- 1622
+			22, -- 1622
+			20, -- 1622
+			"" .. tostring(slotIdx + 1), -- 1622
+			accent, -- 1622
+			alpha, -- 1622
+			isHot -- 1622
 		) -- 1622
-	elseif mode == "gamepad" then -- 1622
-		local label = isHot and "◆ L3 落印 ◆" or ("第" .. rankChinese(slotIdx + 1)) .. "筹" -- 1624
-		ctx.texts:put( -- 1625
-			"xs", -- 1625
-			label, -- 1625
-			cx, -- 1625
-			footY, -- 1625
-			toColor(isHot and PALETTE.amberCore or PALETTE.textDim), -- 1625
-			0.5, -- 1625
-			0.5, -- 1625
-			"Center", -- 1625
-			1, -- 1625
-			0.94 * alpha, -- 1625
-			0.08 -- 1625
-		) -- 1625
-	else -- 1625
-		ctx.texts:put( -- 1627
-			"xs", -- 1627
-			"轻触落印", -- 1627
-			cx, -- 1627
-			footY, -- 1627
-			toColor(PALETTE.amberCore), -- 1627
-			0.5, -- 1627
-			0.5, -- 1627
-			"Center", -- 1627
-			1.2, -- 1627
-			0.95 * alpha, -- 1627
-			0.08 -- 1627
-		) -- 1627
-	end -- 1627
-end -- 1485
-function RoguelikeUiPlugin.prototype.drawCompactTalentTallies(self, uiDraw, uiInkDraw, uiArt, ctx, rg, safe) -- 1633
-	local offers = rg.offers -- 1641
-	local touchMode = ctx.input:isTouchMode() -- 1642
-	local mode = ctx.input.inputMode -- 1643
-	local boxes = ____exports.computeRoguelikeCardRects( -- 1644
-		ctx.uiW, -- 1644
-		ctx.uiH, -- 1644
-		#offers, -- 1644
-		false, -- 1644
-		touchMode, -- 1644
-		safe.top -- 1644
-	) -- 1644
-	self.lastCardBoxes = boxes -- 1645
-	local i = 0 -- 1647
-	do -- 1647
-		i = 0 -- 1648
-		while i < #offers do -- 1648
-			local tid = offers[i + 1] -- 1649
-			local box = boxes[i + 1] -- 1650
-			local meta = resolveTalentVisual(tid, rg) -- 1651
-			local isHot = mode == "gamepad" and i == self.focusedSlot or mode ~= "gamepad" and i == self.hoverSlot -- 1652
-			local cy = box.y + box.height * 0.5 -- 1654
-			local bdCol = isHot and PALETTE.rouge or meta.accent -- 1655
-			uiDraw:drawRoundedRect( -- 1657
-				box, -- 1658
-				4, -- 1659
-				toColor(isHot and PALETTE.inkWarm or PALETTE.panelBgDeep, isHot and 236 or 210), -- 1660
-				isHot and 1.4 or 0.9, -- 1661
-				toColor(bdCol, isHot and 235 or 178) -- 1662
-			) -- 1662
-			drawTalentGlyph( -- 1664
-				uiInkDraw, -- 1664
-				box.x + 20, -- 1664
-				cy, -- 1664
-				10.5, -- 1664
-				tid, -- 1664
-				meta.accent, -- 1664
-				0.96, -- 1664
-				meta.accentCore -- 1664
-			) -- 1664
-			if mode == "kbm" then -- 1664
-				drawSilkKeycap( -- 1666
-					uiInkDraw, -- 1666
-					ctx.texts, -- 1666
-					box.x + 36, -- 1666
-					cy - 10, -- 1666
-					20, -- 1666
-					20, -- 1666
-					"" .. tostring(i + 1), -- 1666
-					bdCol, -- 1666
-					0.95, -- 1666
-					isHot -- 1666
-				) -- 1666
-				ctx.texts:put( -- 1667
-					"xs", -- 1667
-					meta.title, -- 1667
-					box.x + 62, -- 1667
-					cy + 7, -- 1667
-					toColor(PALETTE.textBright), -- 1667
-					0, -- 1667
-					0.5, -- 1667
-					"Left", -- 1667
-					0.8, -- 1667
-					0.96, -- 1667
-					0.08 -- 1667
+		ctx.texts:put( -- 1623
+			"xs", -- 1623
+			isHot and "落印习得" or "习得", -- 1623
+			cx - 12, -- 1623
+			footY, -- 1623
+			toColor(isHot and PALETTE.textBright or PALETTE.textMid), -- 1623
+			0, -- 1623
+			0.5, -- 1623
+			"Left", -- 1623
+			1, -- 1623
+			0.94 * alpha, -- 1623
+			0.08 -- 1623
+		) -- 1623
+	elseif mode == "gamepad" then -- 1623
+		local label = isHot and "◆ L3 落印 ◆" or ("第" .. rankChinese(slotIdx + 1)) .. "筹" -- 1625
+		ctx.texts:put( -- 1626
+			"xs", -- 1626
+			label, -- 1626
+			cx, -- 1626
+			footY, -- 1626
+			toColor(isHot and PALETTE.amberCore or PALETTE.textDim), -- 1626
+			0.5, -- 1626
+			0.5, -- 1626
+			"Center", -- 1626
+			1, -- 1626
+			0.94 * alpha, -- 1626
+			0.08 -- 1626
+		) -- 1626
+	else -- 1626
+		ctx.texts:put( -- 1628
+			"xs", -- 1628
+			"轻触落印", -- 1628
+			cx, -- 1628
+			footY, -- 1628
+			toColor(PALETTE.amberCore), -- 1628
+			0.5, -- 1628
+			0.5, -- 1628
+			"Center", -- 1628
+			1.2, -- 1628
+			0.95 * alpha, -- 1628
+			0.08 -- 1628
+		) -- 1628
+	end -- 1628
+end -- 1486
+function RoguelikeUiPlugin.prototype.drawCompactTalentTallies(self, uiDraw, uiInkDraw, uiArt, ctx, rg, safe) -- 1634
+	local offers = rg.offers -- 1642
+	local touchMode = ctx.input:isTouchMode() -- 1643
+	local mode = ctx.input.inputMode -- 1644
+	local boxes = ____exports.computeRoguelikeCardRects( -- 1645
+		ctx.uiW, -- 1645
+		ctx.uiH, -- 1645
+		#offers, -- 1645
+		false, -- 1645
+		touchMode, -- 1645
+		safe.top -- 1645
+	) -- 1645
+	self.lastCardBoxes = boxes -- 1646
+	local i = 0 -- 1648
+	do -- 1648
+		i = 0 -- 1649
+		while i < #offers do -- 1649
+			local tid = offers[i + 1] -- 1650
+			local box = boxes[i + 1] -- 1651
+			local meta = resolveTalentVisual(tid, rg) -- 1652
+			local isHot = mode == "gamepad" and i == self.focusedSlot or mode ~= "gamepad" and i == self.hoverSlot -- 1653
+			local cy = box.y + box.height * 0.5 -- 1655
+			local bdCol = isHot and PALETTE.rouge or meta.accent -- 1656
+			uiDraw:drawRoundedRect( -- 1658
+				box, -- 1659
+				4, -- 1660
+				toColor(isHot and PALETTE.inkWarm or PALETTE.panelBgDeep, isHot and 236 or 210), -- 1661
+				isHot and 1.4 or 0.9, -- 1662
+				toColor(bdCol, isHot and 235 or 178) -- 1663
+			) -- 1663
+			drawTalentGlyph( -- 1665
+				uiInkDraw, -- 1665
+				box.x + 20, -- 1665
+				cy, -- 1665
+				10.5, -- 1665
+				tid, -- 1665
+				meta.accent, -- 1665
+				0.96, -- 1665
+				meta.accentCore -- 1665
+			) -- 1665
+			if mode == "kbm" then -- 1665
+				drawSilkKeycap( -- 1667
+					uiInkDraw, -- 1667
+					ctx.texts, -- 1667
+					box.x + 36, -- 1667
+					cy - 10, -- 1667
+					20, -- 1667
+					20, -- 1667
+					"" .. tostring(i + 1), -- 1667
+					bdCol, -- 1667
+					0.95, -- 1667
+					isHot -- 1667
 				) -- 1667
 				ctx.texts:put( -- 1668
 					"xs", -- 1668
-					meta:shortEffect(rg, rg.ranks[tid] or 0), -- 1668
+					meta.title, -- 1668
 					box.x + 62, -- 1668
-					cy - 8, -- 1668
-					toColor(meta.accentCore), -- 1668
+					cy + 7, -- 1668
+					toColor(PALETTE.textBright), -- 1668
 					0, -- 1668
 					0.5, -- 1668
 					"Left", -- 1668
-					0.2, -- 1668
-					0.82, -- 1668
-					0.06 -- 1668
+					0.8, -- 1668
+					0.96, -- 1668
+					0.08 -- 1668
 				) -- 1668
-			else -- 1668
-				drawBlossomDot( -- 1670
-					uiInkDraw, -- 1670
-					uiArt, -- 1670
-					"rg_cmp_dot_" .. tostring(i), -- 1670
-					box.x + 38, -- 1670
-					cy, -- 1670
-					isHot and 11 or 7, -- 1670
-					bdCol, -- 1670
-					0.95, -- 1670
-					4 -- 1670
-				) -- 1670
-				ctx.texts:put( -- 1671
-					"xs", -- 1671
-					(meta.title .. " · ") .. meta.category, -- 1671
-					box.x + 50, -- 1671
-					cy + 7, -- 1671
-					toColor(PALETTE.textBright), -- 1671
-					0, -- 1671
-					0.5, -- 1671
-					"Left", -- 1671
-					0.6, -- 1671
-					0.96, -- 1671
-					0.08 -- 1671
+				ctx.texts:put( -- 1669
+					"xs", -- 1669
+					meta:shortEffect(rg, rg.ranks[tid] or 0), -- 1669
+					box.x + 62, -- 1669
+					cy - 8, -- 1669
+					toColor(meta.accentCore), -- 1669
+					0, -- 1669
+					0.5, -- 1669
+					"Left", -- 1669
+					0.2, -- 1669
+					0.82, -- 1669
+					0.06 -- 1669
+				) -- 1669
+			else -- 1669
+				drawBlossomDot( -- 1671
+					uiInkDraw, -- 1671
+					uiArt, -- 1671
+					"rg_cmp_dot_" .. tostring(i), -- 1671
+					box.x + 38, -- 1671
+					cy, -- 1671
+					isHot and 11 or 7, -- 1671
+					bdCol, -- 1671
+					0.95, -- 1671
+					4 -- 1671
 				) -- 1671
 				ctx.texts:put( -- 1672
 					"xs", -- 1672
-					meta:shortEffect(rg, rg.ranks[tid] or 0), -- 1672
+					(meta.title .. " · ") .. meta.category, -- 1672
 					box.x + 50, -- 1672
-					cy - 8, -- 1672
-					toColor(meta.accentCore), -- 1672
+					cy + 7, -- 1672
+					toColor(PALETTE.textBright), -- 1672
 					0, -- 1672
 					0.5, -- 1672
 					"Left", -- 1672
-					0.2, -- 1672
-					0.82, -- 1672
-					0.06 -- 1672
+					0.6, -- 1672
+					0.96, -- 1672
+					0.08 -- 1672
 				) -- 1672
-			end -- 1672
-			i = i + 1 -- 1648
-		end -- 1648
-	end -- 1648
-	local last = boxes[#boxes] -- 1677
-	local cTogW = touchMode and 76 or 50 -- 1678
-	local cTogH = touchMode and 36 or 26 -- 1679
-	local togRect = Rect( -- 1680
-		math.min(ctx.uiW - cTogW - 10 - safe.right, last.x + last.width + 8), -- 1680
-		last.y + (last.height - cTogH) * 0.5, -- 1680
-		cTogW, -- 1680
-		cTogH -- 1680
-	) -- 1680
-	self.expandToggleBox = togRect -- 1681
-	local cmpPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1682
-	local cmpTogHot = not touchMode and (ctx.input.uiInside or ctx.input.inside) and togRect:containsPoint(cmpPtr) -- 1683
-	uiDraw:drawRoundedRect( -- 1684
-		togRect, -- 1684
-		5, -- 1684
-		toColor(cmpTogHot and PALETTE.rougeSoft or PALETTE.inkWash, cmpTogHot and 225 or 190), -- 1684
-		cmpTogHot and 1.2 or 0.9, -- 1684
-		toColor(cmpTogHot and PALETTE.amberCore or PALETTE.amber, cmpTogHot and 235 or 175) -- 1684
-	) -- 1684
-	ctx.texts:put( -- 1685
-		"xs", -- 1685
-		"展开", -- 1685
-		togRect.x + cTogW * 0.5, -- 1685
-		togRect.y + cTogH * 0.5, -- 1685
-		toColor(cmpTogHot and PALETTE.textBright or PALETTE.amberCore), -- 1685
-		0.5, -- 1685
-		0.5, -- 1685
-		"Center", -- 1685
-		0.6, -- 1685
-		cmpTogHot and 0.98 or 0.92, -- 1685
-		0.08 -- 1685
+				ctx.texts:put( -- 1673
+					"xs", -- 1673
+					meta:shortEffect(rg, rg.ranks[tid] or 0), -- 1673
+					box.x + 50, -- 1673
+					cy - 8, -- 1673
+					toColor(meta.accentCore), -- 1673
+					0, -- 1673
+					0.5, -- 1673
+					"Left", -- 1673
+					0.2, -- 1673
+					0.82, -- 1673
+					0.06 -- 1673
+				) -- 1673
+			end -- 1673
+			i = i + 1 -- 1649
+		end -- 1649
+	end -- 1649
+	local last = boxes[#boxes] -- 1678
+	local cTogW = touchMode and 76 or 50 -- 1679
+	local cTogH = touchMode and 36 or 26 -- 1680
+	local togRect = Rect( -- 1681
+		math.min(ctx.uiW - cTogW - 10 - safe.right, last.x + last.width + 8), -- 1681
+		last.y + (last.height - cTogH) * 0.5, -- 1681
+		cTogW, -- 1681
+		cTogH -- 1681
+	) -- 1681
+	self.expandToggleBox = togRect -- 1682
+	local cmpPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1683
+	local cmpTogHot = not touchMode and (ctx.input.uiInside or ctx.input.inside) and togRect:containsPoint(cmpPtr) -- 1684
+	uiDraw:drawRoundedRect( -- 1685
+		togRect, -- 1685
+		5, -- 1685
+		toColor(cmpTogHot and PALETTE.rougeSoft or PALETTE.inkWash, cmpTogHot and 225 or 190), -- 1685
+		cmpTogHot and 1.2 or 0.9, -- 1685
+		toColor(cmpTogHot and PALETTE.amberCore or PALETTE.amber, cmpTogHot and 235 or 175) -- 1685
 	) -- 1685
-end -- 1633
-function RoguelikeUiPlugin.prototype.drawSealAndAbsorb(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, anim) -- 1690
-	local meta = resolveTalentVisual(anim.talentId, rg) -- 1699
-	local pb = anim.pickedBox -- 1700
-	local pcx = pb.x + pb.width * 0.5 -- 1701
-	local pcy = pb.y + pb.height * 0.5 -- 1702
-	if anim.elapsed < anim.sealDuration then -- 1702
-		local t = clamp(anim.elapsed / anim.sealDuration, 0, 1) -- 1705
-		local i = 0 -- 1707
-		do -- 1707
-			i = 0 -- 1708
-			while i < #anim.allBoxes do -- 1708
-				do -- 1708
-					if i == anim.pickedSlot then -- 1708
-						goto __continue233 -- 1710
-					end -- 1710
-					local ob = anim.allBoxes[i + 1] -- 1712
-					local dir = i < anim.pickedSlot and -1 or 1 -- 1713
-					local drift = dir * easeOutCubic(t) * 26 -- 1714
-					local oa = (1 - t) * 0.55 -- 1715
-					uiDraw:drawRoundedRect( -- 1716
-						Rect( -- 1716
-							ob.x + drift, -- 1716
-							ob.y - easeOutCubic(t) * 8, -- 1716
-							ob.width, -- 1716
-							ob.height -- 1716
-						), -- 1716
-						5, -- 1716
-						Color( -- 1716
-							15, -- 1716
-							18, -- 1716
-							26, -- 1716
-							math.floor(180 * oa + 0.5) -- 1716
-						), -- 1716
-						0.8, -- 1716
-						toColor(PALETTE.silkDim, 110 * oa) -- 1716
-					) -- 1716
-				end -- 1716
-				::__continue233:: -- 1716
-				i = i + 1 -- 1708
-			end -- 1708
-		end -- 1708
-		local pop = 1 + (1 - easeOutCubic(t)) * 0.04 -- 1720
-		local sw = pb.width * pop -- 1721
-		local sh = pb.height * pop -- 1722
-		local sx = pcx - sw * 0.5 -- 1723
-		local sy = pcy - sh * 0.5 -- 1724
-		fillRadialGlow( -- 1725
-			uiGlow, -- 1725
-			pcx, -- 1725
-			pcy, -- 1725
-			sw * 0.72, -- 1725
-			sh * 0.62, -- 1725
-			toColor(PALETTE.rouge, 56 * (1 - t * 0.4)), -- 1725
-			Color(182, 58, 56, 0), -- 1725
-			14 -- 1725
-		) -- 1725
-		uiDraw:drawRoundedRect( -- 1726
-			Rect(sx, sy, sw, sh), -- 1726
-			5, -- 1726
-			Color(34, 22, 27, 245), -- 1726
-			1.8, -- 1726
-			toColor(PALETTE.rouge, 245) -- 1726
+	ctx.texts:put( -- 1686
+		"xs", -- 1686
+		"展开", -- 1686
+		togRect.x + cTogW * 0.5, -- 1686
+		togRect.y + cTogH * 0.5, -- 1686
+		toColor(cmpTogHot and PALETTE.textBright or PALETTE.amberCore), -- 1686
+		0.5, -- 1686
+		0.5, -- 1686
+		"Center", -- 1686
+		0.6, -- 1686
+		cmpTogHot and 0.98 or 0.92, -- 1686
+		0.08 -- 1686
+	) -- 1686
+end -- 1634
+function RoguelikeUiPlugin.prototype.drawSealAndAbsorb(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, anim) -- 1691
+	local meta = resolveTalentVisual(anim.talentId, rg) -- 1700
+	local pb = anim.pickedBox -- 1701
+	local pcx = pb.x + pb.width * 0.5 -- 1702
+	local pcy = pb.y + pb.height * 0.5 -- 1703
+	if anim.elapsed < anim.sealDuration then -- 1703
+		local t = clamp(anim.elapsed / anim.sealDuration, 0, 1) -- 1706
+		local i = 0 -- 1708
+		do -- 1708
+			i = 0 -- 1709
+			while i < #anim.allBoxes do -- 1709
+				do -- 1709
+					if i == anim.pickedSlot then -- 1709
+						goto __continue233 -- 1711
+					end -- 1711
+					local ob = anim.allBoxes[i + 1] -- 1713
+					local dir = i < anim.pickedSlot and -1 or 1 -- 1714
+					local drift = dir * easeOutCubic(t) * 26 -- 1715
+					local oa = (1 - t) * 0.55 -- 1716
+					uiDraw:drawRoundedRect( -- 1717
+						Rect( -- 1717
+							ob.x + drift, -- 1717
+							ob.y - easeOutCubic(t) * 8, -- 1717
+							ob.width, -- 1717
+							ob.height -- 1717
+						), -- 1717
+						5, -- 1717
+						Color( -- 1717
+							15, -- 1717
+							18, -- 1717
+							26, -- 1717
+							math.floor(180 * oa + 0.5) -- 1717
+						), -- 1717
+						0.8, -- 1717
+						toColor(PALETTE.silkDim, 110 * oa) -- 1717
+					) -- 1717
+				end -- 1717
+				::__continue233:: -- 1717
+				i = i + 1 -- 1709
+			end -- 1709
+		end -- 1709
+		local pop = 1 + (1 - easeOutCubic(t)) * 0.04 -- 1721
+		local sw = pb.width * pop -- 1722
+		local sh = pb.height * pop -- 1723
+		local sx = pcx - sw * 0.5 -- 1724
+		local sy = pcy - sh * 0.5 -- 1725
+		fillRadialGlow( -- 1726
+			uiGlow, -- 1726
+			pcx, -- 1726
+			pcy, -- 1726
+			sw * 0.72, -- 1726
+			sh * 0.62, -- 1726
+			toColor(PALETTE.rouge, 56 * (1 - t * 0.4)), -- 1726
+			Color(182, 58, 56, 0), -- 1726
+			14 -- 1726
 		) -- 1726
-		drawTalentGlyph( -- 1727
-			uiInkDraw, -- 1727
-			pcx, -- 1727
-			pcy + (anim.fromExpanded and 24 or 0), -- 1727
-			anim.fromExpanded and 22 or 12, -- 1727
-			anim.talentId, -- 1727
-			meta.accentCore, -- 1727
-			0.96, -- 1727
-			PALETTE.textBright -- 1727
+		uiDraw:drawRoundedRect( -- 1727
+			Rect(sx, sy, sw, sh), -- 1727
+			5, -- 1727
+			Color(34, 22, 27, 245), -- 1727
+			1.8, -- 1727
+			toColor(PALETTE.rouge, 245) -- 1727
 		) -- 1727
-		ctx.texts:put( -- 1728
-			"md", -- 1728
-			meta.title, -- 1728
+		drawTalentGlyph( -- 1728
+			uiInkDraw, -- 1728
 			pcx, -- 1728
-			pcy - (anim.fromExpanded and 22 or 0), -- 1728
-			toColor(PALETTE.textBright), -- 1728
-			0.5, -- 1728
-			0.5, -- 1728
-			"Center", -- 1728
-			4, -- 1728
-			0.98, -- 1728
-			0.1 -- 1728
+			pcy + (anim.fromExpanded and 24 or 0), -- 1728
+			anim.fromExpanded and 22 or 12, -- 1728
+			anim.talentId, -- 1728
+			meta.accentCore, -- 1728
+			0.96, -- 1728
+			PALETTE.textBright -- 1728
 		) -- 1728
-		local slam = 1 + (1 - t) ^ 2 * 0.55 -- 1731
-		drawLoneSeal( -- 1732
-			uiInkDraw, -- 1733
-			uiArt, -- 1734
-			ctx.texts, -- 1735
-			"rg_pick_seal", -- 1736
-			pcx + (anim.fromExpanded and pb.width * 0.26 or pb.width * 0.34), -- 1737
-			pcy - (anim.fromExpanded and pb.height * 0.22 or 0), -- 1738
-			26 * slam, -- 1739
-			50 * slam, -- 1740
-			"契", -- 1741
-			"印", -- 1742
-			PALETTE.sealRedBright, -- 1743
-			PALETTE.sealText, -- 1744
-			0.96, -- 1745
-			6 -- 1746
-		) -- 1746
-		return -- 1748
-	end -- 1748
-	local t = clamp( -- 1752
-		(anim.elapsed - anim.sealDuration) / math.max(0.01, anim.absorbDuration), -- 1752
-		0, -- 1752
-		1 -- 1752
-	) -- 1752
-	local dest = self:computeAbsorbTargetUi(ctx, rg, anim.targetKind) -- 1753
-	local ctrlX = (pcx + dest.x) * 0.5 -- 1754
-	local ctrlY = math.max(pcy, dest.y) + 76 -- 1755
-	local headT = easeInOutQuad(t) -- 1758
-	local samples = 10 -- 1759
-	local s = 0 -- 1760
-	local prevPt -- 1761
-	do -- 1761
-		s = 0 -- 1762
-		while s <= samples do -- 1762
-			local u = math.max(0, headT - (samples - s) * 0.032) -- 1763
-			local inv = 1 - u -- 1764
-			local bx = inv * inv * pcx + 2 * inv * u * ctrlX + u * u * dest.x -- 1765
-			local by = inv * inv * pcy + 2 * inv * u * ctrlY + u * u * dest.y -- 1766
-			local pt = Vec2(bx, by) -- 1767
-			if prevPt ~= nil then -- 1767
-				local segA = s / samples * (1 - t * 0.35) -- 1769
-				uiGlow:drawSegment( -- 1770
-					prevPt, -- 1770
-					pt, -- 1770
-					1.6 + s / samples * 2.4, -- 1770
-					toColor( -- 1770
-						meta.accentCore, -- 1770
-						math.floor(210 * segA + 0.5) -- 1770
-					) -- 1770
-				) -- 1770
-			end -- 1770
-			if s % 2 == 1 then -- 1770
-				uiGlow:drawDot( -- 1773
-					pt, -- 1773
-					2 + s / samples * 2.2, -- 1773
-					toColor( -- 1773
-						PALETTE.amberCore, -- 1773
-						math.floor(180 * (s / samples) * (1 - t * 0.3) + 0.5) -- 1773
-					) -- 1773
-				) -- 1773
-			end -- 1773
-			prevPt = pt -- 1775
-			s = s + 1 -- 1762
-		end -- 1762
-	end -- 1762
-	local invH = 1 - headT -- 1777
-	local hx = invH * invH * pcx + 2 * invH * headT * ctrlX + headT * headT * dest.x -- 1778
-	local hy = invH * invH * pcy + 2 * invH * headT * ctrlY + headT * headT * dest.y -- 1779
-	fillRadialGlow( -- 1780
-		uiGlow, -- 1780
-		hx, -- 1780
-		hy, -- 1780
-		22, -- 1780
-		22, -- 1780
-		toColor(meta.accentCore, 96 * (1 - t * 0.3)), -- 1780
-		Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1780
-		12 -- 1780
-	) -- 1780
-	drawDiamond( -- 1781
-		uiInkDraw, -- 1781
+		ctx.texts:put( -- 1729
+			"md", -- 1729
+			meta.title, -- 1729
+			pcx, -- 1729
+			pcy - (anim.fromExpanded and 22 or 0), -- 1729
+			toColor(PALETTE.textBright), -- 1729
+			0.5, -- 1729
+			0.5, -- 1729
+			"Center", -- 1729
+			4, -- 1729
+			0.98, -- 1729
+			0.1 -- 1729
+		) -- 1729
+		local slam = 1 + (1 - t) ^ 2 * 0.55 -- 1732
+		drawLoneSeal( -- 1733
+			uiInkDraw, -- 1734
+			uiArt, -- 1735
+			ctx.texts, -- 1736
+			"rg_pick_seal", -- 1737
+			pcx + (anim.fromExpanded and pb.width * 0.26 or pb.width * 0.34), -- 1738
+			pcy - (anim.fromExpanded and pb.height * 0.22 or 0), -- 1739
+			26 * slam, -- 1740
+			50 * slam, -- 1741
+			"契", -- 1742
+			"印", -- 1743
+			PALETTE.sealRedBright, -- 1744
+			PALETTE.sealText, -- 1745
+			0.96, -- 1746
+			6 -- 1747
+		) -- 1747
+		return -- 1749
+	end -- 1749
+	local t = clamp( -- 1753
+		(anim.elapsed - anim.sealDuration) / math.max(0.01, anim.absorbDuration), -- 1753
+		0, -- 1753
+		1 -- 1753
+	) -- 1753
+	local dest = self:computeAbsorbTargetUi(ctx, rg, anim.targetKind) -- 1754
+	local ctrlX = (pcx + dest.x) * 0.5 -- 1755
+	local ctrlY = math.max(pcy, dest.y) + 76 -- 1756
+	local headT = easeInOutQuad(t) -- 1759
+	local samples = 10 -- 1760
+	local s = 0 -- 1761
+	local prevPt -- 1762
+	do -- 1762
+		s = 0 -- 1763
+		while s <= samples do -- 1763
+			local u = math.max(0, headT - (samples - s) * 0.032) -- 1764
+			local inv = 1 - u -- 1765
+			local bx = inv * inv * pcx + 2 * inv * u * ctrlX + u * u * dest.x -- 1766
+			local by = inv * inv * pcy + 2 * inv * u * ctrlY + u * u * dest.y -- 1767
+			local pt = Vec2(bx, by) -- 1768
+			if prevPt ~= nil then -- 1768
+				local segA = s / samples * (1 - t * 0.35) -- 1770
+				uiGlow:drawSegment( -- 1771
+					prevPt, -- 1771
+					pt, -- 1771
+					1.6 + s / samples * 2.4, -- 1771
+					toColor( -- 1771
+						meta.accentCore, -- 1771
+						math.floor(210 * segA + 0.5) -- 1771
+					) -- 1771
+				) -- 1771
+			end -- 1771
+			if s % 2 == 1 then -- 1771
+				uiGlow:drawDot( -- 1774
+					pt, -- 1774
+					2 + s / samples * 2.2, -- 1774
+					toColor( -- 1774
+						PALETTE.amberCore, -- 1774
+						math.floor(180 * (s / samples) * (1 - t * 0.3) + 0.5) -- 1774
+					) -- 1774
+				) -- 1774
+			end -- 1774
+			prevPt = pt -- 1776
+			s = s + 1 -- 1763
+		end -- 1763
+	end -- 1763
+	local invH = 1 - headT -- 1778
+	local hx = invH * invH * pcx + 2 * invH * headT * ctrlX + headT * headT * dest.x -- 1779
+	local hy = invH * invH * pcy + 2 * invH * headT * ctrlY + headT * headT * dest.y -- 1780
+	fillRadialGlow( -- 1781
+		uiGlow, -- 1781
 		hx, -- 1781
 		hy, -- 1781
-		5.5, -- 1781
-		5.5, -- 1781
-		toColor(PALETTE.textBright, 240) -- 1781
+		22, -- 1781
+		22, -- 1781
+		toColor(meta.accentCore, 96 * (1 - t * 0.3)), -- 1781
+		Color(meta.accent.r, meta.accent.g, meta.accent.b, 0), -- 1781
+		12 -- 1781
 	) -- 1781
-end -- 1690
-function RoguelikeUiPlugin.prototype.computeAbsorbTargetUi(self, ctx, rg, target) -- 1784
-	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1785
-	local bx = 28 + safe.left -- 1786
-	local hpY = ctx.uiH - 56 - safe.top -- 1787
-	if target == "hp" then -- 1787
-		return { -- 1789
-			x = bx + 44 + math.min(5, rg.maxHp) * 52, -- 1789
-			y = hpY -- 1789
-		} -- 1789
-	end -- 1789
-	if target == "gun" then -- 1789
-		local p = ctx.p -- 1792
-		return { -- 1793
-			x = clamp( -- 1794
-				ctx.cam:sx(p.player.x + p.player.facing * 14) / ctx.uiScale, -- 1794
-				80, -- 1794
-				ctx.uiW - 80 -- 1794
-			), -- 1794
-			y = clamp( -- 1795
-				ctx.cam:sy(p.player.y + p.player.h * 0.62, p.player.depth) / ctx.uiScale, -- 1795
+	drawDiamond( -- 1782
+		uiInkDraw, -- 1782
+		hx, -- 1782
+		hy, -- 1782
+		5.5, -- 1782
+		5.5, -- 1782
+		toColor(PALETTE.textBright, 240) -- 1782
+	) -- 1782
+end -- 1691
+function RoguelikeUiPlugin.prototype.computeAbsorbTargetUi(self, ctx, rg, target) -- 1785
+	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1786
+	local bx = 28 + safe.left -- 1787
+	local hpY = ctx.uiH - 56 - safe.top -- 1788
+	if target == "hp" then -- 1788
+		return { -- 1790
+			x = bx + 44 + math.min(5, rg.maxHp) * 52, -- 1790
+			y = hpY -- 1790
+		} -- 1790
+	end -- 1790
+	if target == "gun" then -- 1790
+		local p = ctx.p -- 1793
+		return { -- 1794
+			x = clamp( -- 1795
+				ctx.cam:sx(p.player.x + p.player.facing * 14) / ctx.uiScale, -- 1795
 				80, -- 1795
-				ctx.uiH - 80 -- 1795
-			) -- 1795
-		} -- 1795
-	end -- 1795
-	if target == "shoulder" then -- 1795
-		local p = ctx.p -- 1799
-		return { -- 1800
-			x = clamp( -- 1801
-				ctx.cam:sx(p.player.x) / ctx.uiScale, -- 1801
-				80, -- 1801
-				ctx.uiW - 80 -- 1801
-			), -- 1801
-			y = clamp( -- 1802
-				ctx.cam:sy(p.player.y + p.player.h * 0.72, p.player.depth) / ctx.uiScale, -- 1802
+				ctx.uiW - 80 -- 1795
+			), -- 1795
+			y = clamp( -- 1796
+				ctx.cam:sy(p.player.y + p.player.h * 0.62, p.player.depth) / ctx.uiScale, -- 1796
+				80, -- 1796
+				ctx.uiH - 80 -- 1796
+			) -- 1796
+		} -- 1796
+	end -- 1796
+	if target == "shoulder" then -- 1796
+		local p = ctx.p -- 1800
+		return { -- 1801
+			x = clamp( -- 1802
+				ctx.cam:sx(p.player.x) / ctx.uiScale, -- 1802
 				80, -- 1802
-				ctx.uiH - 80 -- 1802
-			) -- 1802
-		} -- 1802
-	end -- 1802
-	if target == "satchel" then -- 1802
-		return {x = bx + 86, y = hpY - 68} -- 1806
-	end -- 1806
-	return {x = bx + 64, y = hpY - 36} -- 1808
-end -- 1784
-function RoguelikeUiPlugin.prototype.drawSegmentClearRibbon(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, safe) -- 1813
-	local elapsed = SEGMENT_BANNER_DURATION - self.segmentBannerT -- 1821
-	local fadeIn = clamp(elapsed / 0.24, 0, 1) -- 1822
-	local fadeOut = clamp(self.segmentBannerT / 0.36, 0, 1) -- 1823
-	local alpha = easeOutCubic(fadeIn) * fadeOut -- 1824
-	if alpha <= 0.01 then -- 1824
-		return -- 1826
-	end -- 1826
-	local cx = ctx.uiW * 0.5 -- 1828
-	local cy = ctx.uiH - 134 - safe.top -- 1829
-	drawSilkVeil( -- 1830
-		uiDraw, -- 1830
-		uiArt, -- 1830
-		"rg_seg_veil", -- 1830
-		cx, -- 1830
-		cy, -- 1830
-		460, -- 1830
-		74, -- 1830
-		PALETTE.inkWash, -- 1830
-		0.78 * alpha, -- 1830
-		2 -- 1830
-	) -- 1830
-	drawMistCurve( -- 1831
+				ctx.uiW - 80 -- 1802
+			), -- 1802
+			y = clamp( -- 1803
+				ctx.cam:sy(p.player.y + p.player.h * 0.72, p.player.depth) / ctx.uiScale, -- 1803
+				80, -- 1803
+				ctx.uiH - 80 -- 1803
+			) -- 1803
+		} -- 1803
+	end -- 1803
+	if target == "satchel" then -- 1803
+		return {x = bx + 86, y = hpY - 68} -- 1807
+	end -- 1807
+	return {x = bx + 64, y = hpY - 36} -- 1809
+end -- 1785
+function RoguelikeUiPlugin.prototype.drawSegmentClearRibbon(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, safe) -- 1814
+	local elapsed = SEGMENT_BANNER_DURATION - self.segmentBannerT -- 1822
+	local fadeIn = clamp(elapsed / 0.24, 0, 1) -- 1823
+	local fadeOut = clamp(self.segmentBannerT / 0.36, 0, 1) -- 1824
+	local alpha = easeOutCubic(fadeIn) * fadeOut -- 1825
+	if alpha <= 0.01 then -- 1825
+		return -- 1827
+	end -- 1827
+	local cx = ctx.uiW * 0.5 -- 1829
+	local cy = ctx.uiH - 134 - safe.top -- 1830
+	drawSilkVeil( -- 1831
+		uiDraw, -- 1831
 		uiArt, -- 1831
-		"rg_seg_mist", -- 1831
+		"rg_seg_veil", -- 1831
 		cx, -- 1831
 		cy, -- 1831
-		420, -- 1831
-		66, -- 1831
-		PALETTE.amber, -- 1831
-		0.24 * alpha, -- 1831
+		460, -- 1831
+		74, -- 1831
+		PALETTE.inkWash, -- 1831
+		0.78 * alpha, -- 1831
 		2 -- 1831
 	) -- 1831
-	drawHairline( -- 1832
-		uiInkDraw, -- 1832
+	drawMistCurve( -- 1832
 		uiArt, -- 1832
-		"rg_seg_top", -- 1832
+		"rg_seg_mist", -- 1832
 		cx, -- 1832
-		cy + 32, -- 1832
-		320, -- 1832
-		PALETTE.amberCore, -- 1832
-		0.58 * alpha, -- 1832
-		true, -- 1832
-		4 -- 1832
+		cy, -- 1832
+		420, -- 1832
+		66, -- 1832
+		PALETTE.amber, -- 1832
+		0.24 * alpha, -- 1832
+		2 -- 1832
 	) -- 1832
 	drawHairline( -- 1833
 		uiInkDraw, -- 1833
 		uiArt, -- 1833
-		"rg_seg_bot", -- 1833
+		"rg_seg_top", -- 1833
 		cx, -- 1833
-		cy - 32, -- 1833
-		280, -- 1833
-		PALETTE.silkDim, -- 1833
-		0.44 * alpha, -- 1833
-		false, -- 1833
+		cy + 32, -- 1833
+		320, -- 1833
+		PALETTE.amberCore, -- 1833
+		0.58 * alpha, -- 1833
+		true, -- 1833
 		4 -- 1833
 	) -- 1833
-	fillRadialGlow( -- 1834
-		uiGlow, -- 1834
+	drawHairline( -- 1834
+		uiInkDraw, -- 1834
+		uiArt, -- 1834
+		"rg_seg_bot", -- 1834
 		cx, -- 1834
-		cy + 6, -- 1834
-		130, -- 1834
-		34, -- 1834
-		toColor(PALETTE.amber, 26 * alpha), -- 1834
-		Color(214, 186, 146, 0), -- 1834
-		12 -- 1834
+		cy - 32, -- 1834
+		280, -- 1834
+		PALETTE.silkDim, -- 1834
+		0.44 * alpha, -- 1834
+		false, -- 1834
+		4 -- 1834
 	) -- 1834
-	ctx.texts:put( -- 1836
-		"banner", -- 1836
-		self.segmentBannerHeadline, -- 1836
-		cx, -- 1836
-		cy + 9, -- 1836
-		toColor(PALETTE.textBright), -- 1836
-		0.5, -- 1836
-		0.5, -- 1836
-		"Center", -- 1836
-		8, -- 1836
-		0.96 * alpha, -- 1836
-		0.12 -- 1836
-	) -- 1836
+	fillRadialGlow( -- 1835
+		uiGlow, -- 1835
+		cx, -- 1835
+		cy + 6, -- 1835
+		130, -- 1835
+		34, -- 1835
+		toColor(PALETTE.amber, 26 * alpha), -- 1835
+		Color(214, 186, 146, 0), -- 1835
+		12 -- 1835
+	) -- 1835
 	ctx.texts:put( -- 1837
-		"xs", -- 1837
-		self.segmentBannerSub, -- 1837
+		"banner", -- 1837
+		self.segmentBannerHeadline, -- 1837
 		cx, -- 1837
-		cy - 18, -- 1837
-		toColor(PALETTE.amberCore), -- 1837
+		cy + 9, -- 1837
+		toColor(PALETTE.textBright), -- 1837
 		0.5, -- 1837
 		0.5, -- 1837
 		"Center", -- 1837
-		1.6, -- 1837
-		0.92 * alpha, -- 1837
-		0.08 -- 1837
+		8, -- 1837
+		0.96 * alpha, -- 1837
+		0.12 -- 1837
 	) -- 1837
-end -- 1813
-function RoguelikeUiPlugin.prototype.drawDeathRecapOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, snap) -- 1842
-	local elapsed = DEATH_RECAP_DURATION - self.deathRecapT -- 1850
-	local fadeIn = clamp(elapsed / 0.26, 0, 1) -- 1851
-	local fadeOut = clamp(self.deathRecapT / 0.44, 0, 1) -- 1852
-	local alpha = easeOutCubic(fadeIn) * fadeOut -- 1853
-	if alpha <= 0.01 then -- 1853
-		return -- 1855
-	end -- 1855
-	local cx = ctx.uiW * 0.5 -- 1857
-	local cy = ctx.uiH * 0.52 -- 1858
-	uiDraw:drawRect( -- 1861
-		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1861
-		Color( -- 1861
-			8, -- 1861
-			10, -- 1861
-			16, -- 1861
-			math.floor(168 * alpha + 0.5) -- 1861
-		) -- 1861
-	) -- 1861
-	drawMistCurve( -- 1862
-		uiArt, -- 1862
-		"rg_recap_mist", -- 1862
-		cx, -- 1862
-		cy, -- 1862
-		640, -- 1862
-		140, -- 1862
-		PALETTE.rougeSoft, -- 1862
-		0.24 * alpha, -- 1862
-		1 -- 1862
+	ctx.texts:put( -- 1838
+		"xs", -- 1838
+		self.segmentBannerSub, -- 1838
+		cx, -- 1838
+		cy - 18, -- 1838
+		toColor(PALETTE.amberCore), -- 1838
+		0.5, -- 1838
+		0.5, -- 1838
+		"Center", -- 1838
+		1.6, -- 1838
+		0.92 * alpha, -- 1838
+		0.08 -- 1838
+	) -- 1838
+end -- 1814
+function RoguelikeUiPlugin.prototype.drawDeathRecapOverlay(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, snap) -- 1843
+	local elapsed = DEATH_RECAP_DURATION - self.deathRecapT -- 1851
+	local fadeIn = clamp(elapsed / 0.26, 0, 1) -- 1852
+	local fadeOut = clamp(self.deathRecapT / 0.44, 0, 1) -- 1853
+	local alpha = easeOutCubic(fadeIn) * fadeOut -- 1854
+	if alpha <= 0.01 then -- 1854
+		return -- 1856
+	end -- 1856
+	local cx = ctx.uiW * 0.5 -- 1858
+	local cy = ctx.uiH * 0.52 -- 1859
+	uiDraw:drawRect( -- 1862
+		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1862
+		Color( -- 1862
+			8, -- 1862
+			10, -- 1862
+			16, -- 1862
+			math.floor(168 * alpha + 0.5) -- 1862
+		) -- 1862
 	) -- 1862
-	fillRadialGlow( -- 1863
-		uiGlow, -- 1863
+	drawMistCurve( -- 1863
+		uiArt, -- 1863
+		"rg_recap_mist", -- 1863
 		cx, -- 1863
-		cy + 20, -- 1863
-		220, -- 1863
-		110, -- 1863
-		toColor(PALETTE.rouge, 26 * alpha), -- 1863
-		Color(182, 58, 56, 0), -- 1863
-		14 -- 1863
+		cy, -- 1863
+		640, -- 1863
+		140, -- 1863
+		PALETTE.rougeSoft, -- 1863
+		0.24 * alpha, -- 1863
+		1 -- 1863
 	) -- 1863
-	ctx.texts:put( -- 1866
-		"banner", -- 1866
-		"折筹重整", -- 1866
-		cx, -- 1866
-		cy + 88, -- 1866
-		toColor(PALETTE.textBright), -- 1866
-		0.5, -- 1866
-		0.5, -- 1866
-		"Center", -- 1866
-		10, -- 1866
-		0.96 * alpha, -- 1866
-		0.12 -- 1866
-	) -- 1866
-	drawHairline( -- 1867
-		uiInkDraw, -- 1867
-		uiArt, -- 1867
-		"rg_recap_line", -- 1867
+	fillRadialGlow( -- 1864
+		uiGlow, -- 1864
+		cx, -- 1864
+		cy + 20, -- 1864
+		220, -- 1864
+		110, -- 1864
+		toColor(PALETTE.rouge, 26 * alpha), -- 1864
+		Color(182, 58, 56, 0), -- 1864
+		14 -- 1864
+	) -- 1864
+	ctx.texts:put( -- 1867
+		"banner", -- 1867
+		"折筹重整", -- 1867
 		cx, -- 1867
-		cy + 48, -- 1867
-		360, -- 1867
-		PALETTE.rouge, -- 1867
-		0.62 * alpha, -- 1867
-		true, -- 1867
-		3 -- 1867
+		cy + 88, -- 1867
+		toColor(PALETTE.textBright), -- 1867
+		0.5, -- 1867
+		0.5, -- 1867
+		"Center", -- 1867
+		10, -- 1867
+		0.96 * alpha, -- 1867
+		0.12 -- 1867
 	) -- 1867
-	local scatterT = clamp((elapsed - 0.22) / 1.15, 0, 1) -- 1870
-	local ids = {} -- 1871
-	for k in pairs(snap.ranks) do -- 1872
-		if snap.ranks[k] > 0 then -- 1872
-			ids[#ids + 1] = k -- 1874
-		end -- 1874
-	end -- 1874
-	if #ids > 0 then -- 1874
-		local step = 76 -- 1878
-		local startX = cx - (#ids - 1) * step * 0.5 -- 1879
-		local i = 0 -- 1880
-		do -- 1880
-			i = 0 -- 1881
-			while i < #ids do -- 1881
-				local tid = ids[i + 1] -- 1882
-				local meta = resolveTalentVisual(tid) -- 1883
-				local dir = #ids == 1 and 0 or i - (#ids - 1) * 0.5 -- 1884
-				local dx = dir * easeOutCubic(scatterT) * 28 -- 1885
-				local dy = easeOutCubic(scatterT) * 24 -- 1886
-				local chipA = alpha * (1 - scatterT * 0.85) -- 1887
-				local ix = startX + i * step + dx -- 1888
-				local iy = cy + 6 + dy -- 1889
-				uiDraw:drawRoundedRect( -- 1890
-					Rect(ix - 24, iy - 18, 48, 36), -- 1890
-					4, -- 1890
-					toColor(PALETTE.inkWash, 180 * chipA), -- 1890
-					0.9, -- 1890
-					toColor(meta.accent, 150 * chipA) -- 1890
-				) -- 1890
-				drawTalentGlyph( -- 1891
-					uiInkDraw, -- 1891
-					ix, -- 1891
-					iy, -- 1891
-					12, -- 1891
-					tid, -- 1891
-					meta.accent, -- 1891
-					chipA, -- 1891
-					meta.accentCore -- 1891
+	drawHairline( -- 1868
+		uiInkDraw, -- 1868
+		uiArt, -- 1868
+		"rg_recap_line", -- 1868
+		cx, -- 1868
+		cy + 48, -- 1868
+		360, -- 1868
+		PALETTE.rouge, -- 1868
+		0.62 * alpha, -- 1868
+		true, -- 1868
+		3 -- 1868
+	) -- 1868
+	local scatterT = clamp((elapsed - 0.22) / 1.15, 0, 1) -- 1871
+	local ids = {} -- 1872
+	for k in pairs(snap.ranks) do -- 1873
+		if snap.ranks[k] > 0 then -- 1873
+			ids[#ids + 1] = k -- 1875
+		end -- 1875
+	end -- 1875
+	if #ids > 0 then -- 1875
+		local step = 76 -- 1879
+		local startX = cx - (#ids - 1) * step * 0.5 -- 1880
+		local i = 0 -- 1881
+		do -- 1881
+			i = 0 -- 1882
+			while i < #ids do -- 1882
+				local tid = ids[i + 1] -- 1883
+				local meta = resolveTalentVisual(tid) -- 1884
+				local dir = #ids == 1 and 0 or i - (#ids - 1) * 0.5 -- 1885
+				local dx = dir * easeOutCubic(scatterT) * 28 -- 1886
+				local dy = easeOutCubic(scatterT) * 24 -- 1887
+				local chipA = alpha * (1 - scatterT * 0.85) -- 1888
+				local ix = startX + i * step + dx -- 1889
+				local iy = cy + 6 + dy -- 1890
+				uiDraw:drawRoundedRect( -- 1891
+					Rect(ix - 24, iy - 18, 48, 36), -- 1891
+					4, -- 1891
+					toColor(PALETTE.inkWash, 180 * chipA), -- 1891
+					0.9, -- 1891
+					toColor(meta.accent, 150 * chipA) -- 1891
 				) -- 1891
-				if scatterT > 0.08 then -- 1891
-					uiGlow:drawDot( -- 1894
-						Vec2(ix + dir * 10, iy + 14 + scatterT * 14), -- 1894
-						2, -- 1894
-						toColor(PALETTE.silkDim, 140 * chipA) -- 1894
-					) -- 1894
+				drawTalentGlyph( -- 1892
+					uiInkDraw, -- 1892
+					ix, -- 1892
+					iy, -- 1892
+					12, -- 1892
+					tid, -- 1892
+					meta.accent, -- 1892
+					chipA, -- 1892
+					meta.accentCore -- 1892
+				) -- 1892
+				if scatterT > 0.08 then -- 1892
 					uiGlow:drawDot( -- 1895
-						Vec2(ix - dir * 8, iy + 8 + scatterT * 20), -- 1895
-						1.6, -- 1895
-						toColor(PALETTE.rouge, 130 * chipA) -- 1895
+						Vec2(ix + dir * 10, iy + 14 + scatterT * 14), -- 1895
+						2, -- 1895
+						toColor(PALETTE.silkDim, 140 * chipA) -- 1895
 					) -- 1895
-				end -- 1895
-				i = i + 1 -- 1881
-			end -- 1881
-		end -- 1881
-	end -- 1881
-	local countText = snap.totalRanks > 0 and ("曾习" .. toChineseUpper(snap.totalRanks)) .. "筹" or "尚未择筹" -- 1900
-	local summary = ((((("止步于「" .. snap.stageName) .. "」 · ") .. countText) .. " · ") .. weaponMetaOf(snap.weaponId).name) .. " · 筹散人安，重整再护" -- 1901
-	ctx.texts:put( -- 1902
-		"sm", -- 1902
-		summary, -- 1902
-		cx, -- 1902
-		cy - 48, -- 1902
-		toColor(PALETTE.amberCore), -- 1902
-		0.5, -- 1902
-		0.5, -- 1902
-		"Center", -- 1902
-		1, -- 1902
-		0.94 * alpha, -- 1902
-		0.08 -- 1902
-	) -- 1902
+					uiGlow:drawDot( -- 1896
+						Vec2(ix - dir * 8, iy + 8 + scatterT * 20), -- 1896
+						1.6, -- 1896
+						toColor(PALETTE.rouge, 130 * chipA) -- 1896
+					) -- 1896
+				end -- 1896
+				i = i + 1 -- 1882
+			end -- 1882
+		end -- 1882
+	end -- 1882
+	local countText = snap.totalRanks > 0 and ("曾习" .. toChineseUpper(snap.totalRanks)) .. "筹" or "尚未择筹" -- 1901
+	local summary = ((((("止步于「" .. snap.stageName) .. "」 · ") .. countText) .. " · ") .. weaponMetaOf(snap.weaponId).name) .. " · 筹散人安，重整再护" -- 1902
 	ctx.texts:put( -- 1903
-		"xs", -- 1903
-		"新一轮护送将自城外巷路再启", -- 1903
+		"sm", -- 1903
+		summary, -- 1903
 		cx, -- 1903
-		cy - 82, -- 1903
-		toColor(PALETTE.textDim), -- 1903
+		cy - 48, -- 1903
+		toColor(PALETTE.amberCore), -- 1903
 		0.5, -- 1903
 		0.5, -- 1903
 		"Center", -- 1903
-		1.2, -- 1903
-		0.78 * alpha, -- 1903
-		0.06 -- 1903
+		1, -- 1903
+		0.94 * alpha, -- 1903
+		0.08 -- 1903
 	) -- 1903
-	if ctx.p.escortFailed then -- 1903
-		local btns = ____exports.computeEscortDeathButtons(ctx.uiW, ctx.uiH) -- 1905
-		local boxes = {btns.retry, btns.title} -- 1906
-		local dPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1907
-		local dInside = not ctx.input:isTouchMode() and ctx.input.inputMode == "kbm" and (ctx.input.uiInside or ctx.input.inside) -- 1908
-		local moved = math.abs(ctx.input.uiDx) + math.abs(ctx.input.uiDy) >= ctx.uiScale -- 1909
-		do -- 1909
-			local i = 0 -- 1910
-			while i < #boxes do -- 1910
-				local box = boxes[i + 1] -- 1911
-				local hovered = dInside and box:containsPoint(dPtr) -- 1912
-				if hovered and moved and self.deathSelected ~= i then -- 1912
-					self.deathSelected = i -- 1914
-					ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 1915
-				end -- 1915
-				local active = i == self.deathSelected or hovered -- 1917
-				local color = active and PALETTE.amberCore or PALETTE.silkLine -- 1918
-				uiDraw:drawRoundedRect( -- 1919
-					box, -- 1919
-					4, -- 1919
-					toColor(active and PALETTE.inkWarm or PALETTE.inkWash, active and 236 or 210), -- 1919
-					active and 1.45 or 1, -- 1919
-					toColor(color) -- 1919
-				) -- 1919
-				ctx.texts:put( -- 1920
-					"sm", -- 1920
-					i == 0 and "重整再赴" or "返回标题", -- 1920
-					box.x + box.width / 2, -- 1920
-					box.y + box.height / 2, -- 1921
-					toColor(active and PALETTE.textBright or color), -- 1921
-					0.5, -- 1921
-					0.5, -- 1921
-					"Center" -- 1921
-				) -- 1921
-				i = i + 1 -- 1910
-			end -- 1910
-		end -- 1910
-	end -- 1910
-end -- 1842
-function RoguelikeUiPlugin.prototype.drawBuildLedger(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1928
-	local appear = easeOutCubic(self.ledgerAnimT) -- 1937
-	local cx = ctx.uiW * 0.5 -- 1938
-	local pageW = math.min(ctx.uiW - 96 - safe.left - safe.right, 880) -- 1939
-	local pageH = math.min(ctx.uiH - 116 - safe.top - safe.bottom, 504) -- 1940
-	local px = cx - pageW * 0.5 -- 1941
-	local py = (ctx.uiH - pageH) * 0.5 + (1 - appear) * -14 -- 1942
-	local midY = py + pageH * 0.5 -- 1943
-	self.ledgerPanelBox = Rect(px, py, pageW, pageH) -- 1944
-	uiDraw:drawRect( -- 1947
-		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1947
-		Color( -- 1947
-			7, -- 1947
-			9, -- 1947
-			15, -- 1947
-			math.floor(188 * appear + 0.5) -- 1947
-		) -- 1947
-	) -- 1947
-	uiArt:tryPlace( -- 1948
-		"ink_frame_mask", -- 1948
-		"rg_led_sh", -- 1948
-		cx, -- 1948
-		midY - 6, -- 1948
-		pageW + 52, -- 1948
-		pageH + 46, -- 1948
-		{ -- 1948
-			color = toColor(PALETTE.voidDark), -- 1949
-			opacity = 0.84 * appear, -- 1949
-			layer = -1 -- 1949
-		} -- 1949
-	) -- 1949
-	if not uiArt:tryPlace( -- 1949
-		"ink_song_paper", -- 1951
-		"rg_led_paper", -- 1951
-		cx, -- 1951
-		midY, -- 1951
-		pageW, -- 1951
-		pageH, -- 1951
-		{opacity = 0.98 * appear, layer = 1} -- 1951
-	) then -- 1951
-		uiDraw:drawRect( -- 1952
-			Rect(px, py, pageW, pageH), -- 1952
-			toColor(PALETTE.xuanPaper, 248 * appear), -- 1952
-			1, -- 1952
-			toColor(PALETTE.silkDim, 180 * appear) -- 1952
-		) -- 1952
-	end -- 1952
-	fillRadialGlow( -- 1954
-		uiGlow, -- 1954
-		cx, -- 1954
-		midY + 36, -- 1954
-		260, -- 1954
-		140, -- 1954
-		Color( -- 1954
-			236, -- 1954
-			224, -- 1954
-			202, -- 1954
-			math.floor(16 * appear + 0.5) -- 1954
-		), -- 1954
-		Color(236, 224, 202, 0), -- 1954
-		14 -- 1954
-	) -- 1954
-	local inX = px + 36 -- 1957
-	local inY = py + 28 -- 1958
-	local inW = pageW - 72 -- 1959
-	local inH = pageH - 56 -- 1960
-	local redSilk = toColor(PALETTE.rouge, 118 * appear) -- 1961
-	local redFaint = toColor(PALETTE.rouge, 56 * appear) -- 1962
-	uiInkDraw:drawRect( -- 1963
-		Rect(inX, inY, inW, inH), -- 1963
-		Color(0, 0, 0, 0), -- 1963
-		0.95, -- 1963
-		redSilk -- 1963
-	) -- 1963
+	ctx.texts:put( -- 1904
+		"xs", -- 1904
+		"新一轮护送将自城外巷路再启", -- 1904
+		cx, -- 1904
+		cy - 82, -- 1904
+		toColor(PALETTE.textDim), -- 1904
+		0.5, -- 1904
+		0.5, -- 1904
+		"Center", -- 1904
+		1.2, -- 1904
+		0.78 * alpha, -- 1904
+		0.06 -- 1904
+	) -- 1904
+	if ctx.p.escortFailed then -- 1904
+		local btns = ____exports.computeEscortDeathButtons(ctx.uiW, ctx.uiH) -- 1906
+		local boxes = {btns.retry, btns.title} -- 1907
+		local dPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1908
+		local dInside = not ctx.input:isTouchMode() and ctx.input.inputMode == "kbm" and (ctx.input.uiInside or ctx.input.inside) -- 1909
+		local moved = math.abs(ctx.input.uiDx) + math.abs(ctx.input.uiDy) >= ctx.uiScale -- 1910
+		do -- 1910
+			local i = 0 -- 1911
+			while i < #boxes do -- 1911
+				local box = boxes[i + 1] -- 1912
+				local hovered = dInside and box:containsPoint(dPtr) -- 1913
+				if hovered and moved and self.deathSelected ~= i then -- 1913
+					self.deathSelected = i -- 1915
+					ctx.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.44, 0.045) -- 1916
+				end -- 1916
+				local active = i == self.deathSelected or hovered -- 1918
+				local color = active and PALETTE.amberCore or PALETTE.silkLine -- 1919
+				uiDraw:drawRoundedRect( -- 1920
+					box, -- 1920
+					4, -- 1920
+					toColor(active and PALETTE.inkWarm or PALETTE.inkWash, active and 236 or 210), -- 1920
+					active and 1.45 or 1, -- 1920
+					toColor(color) -- 1920
+				) -- 1920
+				ctx.texts:put( -- 1921
+					"sm", -- 1921
+					i == 0 and "重整再赴" or "返回标题", -- 1921
+					box.x + box.width / 2, -- 1921
+					box.y + box.height / 2, -- 1922
+					toColor(active and PALETTE.textBright or color), -- 1922
+					0.5, -- 1922
+					0.5, -- 1922
+					"Center" -- 1922
+				) -- 1922
+				i = i + 1 -- 1911
+			end -- 1911
+		end -- 1911
+	end -- 1911
+end -- 1843
+function RoguelikeUiPlugin.prototype.drawBuildLedger(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx, rg, safe) -- 1929
+	local appear = easeOutCubic(self.ledgerAnimT) -- 1938
+	local cx = ctx.uiW * 0.5 -- 1939
+	local pageW = math.min(ctx.uiW - 96 - safe.left - safe.right, 880) -- 1940
+	local pageH = math.min(ctx.uiH - 116 - safe.top - safe.bottom, 504) -- 1941
+	local px = cx - pageW * 0.5 -- 1942
+	local py = (ctx.uiH - pageH) * 0.5 + (1 - appear) * -14 -- 1943
+	local midY = py + pageH * 0.5 -- 1944
+	self.ledgerPanelBox = Rect(px, py, pageW, pageH) -- 1945
+	uiDraw:drawRect( -- 1948
+		Rect(0, 0, ctx.uiW, ctx.uiH), -- 1948
+		Color( -- 1948
+			7, -- 1948
+			9, -- 1948
+			15, -- 1948
+			math.floor(188 * appear + 0.5) -- 1948
+		) -- 1948
+	) -- 1948
+	uiArt:tryPlace( -- 1949
+		"ink_frame_mask", -- 1949
+		"rg_led_sh", -- 1949
+		cx, -- 1949
+		midY - 6, -- 1949
+		pageW + 52, -- 1949
+		pageH + 46, -- 1949
+		{ -- 1949
+			color = toColor(PALETTE.voidDark), -- 1950
+			opacity = 0.84 * appear, -- 1950
+			layer = -1 -- 1950
+		} -- 1950
+	) -- 1950
+	if not uiArt:tryPlace( -- 1950
+		"ink_song_paper", -- 1952
+		"rg_led_paper", -- 1952
+		cx, -- 1952
+		midY, -- 1952
+		pageW, -- 1952
+		pageH, -- 1952
+		{opacity = 0.98 * appear, layer = 1} -- 1952
+	) then -- 1952
+		uiDraw:drawRect( -- 1953
+			Rect(px, py, pageW, pageH), -- 1953
+			toColor(PALETTE.xuanPaper, 248 * appear), -- 1953
+			1, -- 1953
+			toColor(PALETTE.silkDim, 180 * appear) -- 1953
+		) -- 1953
+	end -- 1953
+	fillRadialGlow( -- 1955
+		uiGlow, -- 1955
+		cx, -- 1955
+		midY + 36, -- 1955
+		260, -- 1955
+		140, -- 1955
+		Color( -- 1955
+			236, -- 1955
+			224, -- 1955
+			202, -- 1955
+			math.floor(16 * appear + 0.5) -- 1955
+		), -- 1955
+		Color(236, 224, 202, 0), -- 1955
+		14 -- 1955
+	) -- 1955
+	local inX = px + 36 -- 1958
+	local inY = py + 28 -- 1959
+	local inW = pageW - 72 -- 1960
+	local inH = pageH - 56 -- 1961
+	local redSilk = toColor(PALETTE.rouge, 118 * appear) -- 1962
+	local redFaint = toColor(PALETTE.rouge, 56 * appear) -- 1963
 	uiInkDraw:drawRect( -- 1964
-		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 1964
+		Rect(inX, inY, inW, inH), -- 1964
 		Color(0, 0, 0, 0), -- 1964
-		0.55, -- 1964
-		redFaint -- 1964
+		0.95, -- 1964
+		redSilk -- 1964
 	) -- 1964
-	local headY = inY + inH - 26 -- 1967
-	local routeZh = rg.routeTag == "drygoods" and " · 布行暗渡" or (rg.routeTag == "outer" and " · 外檐强行" or "") -- 1968
-	ctx.texts:put( -- 1969
-		"lg", -- 1969
-		"行军札记", -- 1969
-		inX + 18, -- 1969
-		headY, -- 1969
-		toColor(PALETTE.xuanInk), -- 1969
-		0, -- 1969
-		0.5, -- 1969
-		"Left", -- 1969
-		3, -- 1969
-		0.96 * appear, -- 1969
-		0 -- 1969
-	) -- 1969
-	local metaInfo = ((("筹号 " .. tostring(rg.seed)) .. "  ·  用时 ") .. mmss(rg.ticks)) .. routeZh -- 1970
-	ctx.texts:put( -- 1971
-		"xs", -- 1971
-		metaInfo, -- 1971
-		inX + 158, -- 1971
-		headY - 2, -- 1971
-		toColor(PALETTE.xuanInkSub), -- 1971
-		0, -- 1971
-		0.5, -- 1971
-		"Left", -- 1971
-		1, -- 1971
-		0.88 * appear, -- 1971
-		0 -- 1971
-	) -- 1971
-	local ledgerCloseTouch = ctx.input:isTouchMode() -- 1974
-	local closeW = ledgerCloseTouch and 104 or 76 -- 1975
-	local closeH = ledgerCloseTouch and 38 or 26 -- 1976
-	local closeRect = Rect(inX + inW - closeW - 14, headY - closeH * 0.5, closeW, closeH) -- 1977
-	self.ledgerCloseBox = closeRect -- 1978
-	local ledPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1979
-	local closeHot = not ctx.input:isTouchMode() and (ctx.input.uiInside or ctx.input.inside) and closeRect:containsPoint(ledPtr) -- 1980
-	uiInkDraw:drawRect( -- 1981
-		closeRect, -- 1981
-		Color( -- 1981
-			168, -- 1981
-			46, -- 1981
-			44, -- 1981
-			math.floor((closeHot and 64 or 28) * appear + 0.5) -- 1981
-		), -- 1981
-		closeHot and 1.3 or 0.9, -- 1981
-		toColor(PALETTE.rouge, (closeHot and 235 or 185) * appear) -- 1981
-	) -- 1981
-	ctx.texts:put( -- 1982
-		"xs", -- 1982
-		"合卷", -- 1982
-		closeRect.x + closeW * 0.5, -- 1982
-		headY, -- 1982
-		toColor(PALETTE.rouge), -- 1982
-		0.5, -- 1982
-		0.5, -- 1982
-		"Center", -- 1982
-		1.4, -- 1982
-		(closeHot and 1 or 0.92) * appear, -- 1982
-		0 -- 1982
+	uiInkDraw:drawRect( -- 1965
+		Rect(inX + 4, inY + 4, inW - 8, inH - 8), -- 1965
+		Color(0, 0, 0, 0), -- 1965
+		0.55, -- 1965
+		redFaint -- 1965
+	) -- 1965
+	local headY = inY + inH - 26 -- 1968
+	local routeZh = rg.routeTag == "drygoods" and " · 布行暗渡" or (rg.routeTag == "outer" and " · 外檐强行" or "") -- 1969
+	ctx.texts:put( -- 1970
+		"lg", -- 1970
+		"行军札记", -- 1970
+		inX + 18, -- 1970
+		headY, -- 1970
+		toColor(PALETTE.xuanInk), -- 1970
+		0, -- 1970
+		0.5, -- 1970
+		"Left", -- 1970
+		3, -- 1970
+		0.96 * appear, -- 1970
+		0 -- 1970
+	) -- 1970
+	local metaInfo = ((("筹号 " .. tostring(rg.seed)) .. "  ·  用时 ") .. mmss(rg.ticks)) .. routeZh -- 1971
+	ctx.texts:put( -- 1972
+		"xs", -- 1972
+		metaInfo, -- 1972
+		inX + 158, -- 1972
+		headY - 2, -- 1972
+		toColor(PALETTE.xuanInkSub), -- 1972
+		0, -- 1972
+		0.5, -- 1972
+		"Left", -- 1972
+		1, -- 1972
+		0.88 * appear, -- 1972
+		0 -- 1972
+	) -- 1972
+	local ledgerCloseTouch = ctx.input:isTouchMode() -- 1975
+	local closeW = ledgerCloseTouch and 104 or 76 -- 1976
+	local closeH = ledgerCloseTouch and 38 or 26 -- 1977
+	local closeRect = Rect(inX + inW - closeW - 14, headY - closeH * 0.5, closeW, closeH) -- 1978
+	self.ledgerCloseBox = closeRect -- 1979
+	local ledPtr = Vec2((ctx.input.uiInside and ctx.input.uiX or ctx.input.mx) / ctx.uiScale, (ctx.input.uiInside and ctx.input.uiY or ctx.input.my) / ctx.uiScale) -- 1980
+	local closeHot = not ctx.input:isTouchMode() and (ctx.input.uiInside or ctx.input.inside) and closeRect:containsPoint(ledPtr) -- 1981
+	uiInkDraw:drawRect( -- 1982
+		closeRect, -- 1982
+		Color( -- 1982
+			168, -- 1982
+			46, -- 1982
+			44, -- 1982
+			math.floor((closeHot and 64 or 28) * appear + 0.5) -- 1982
+		), -- 1982
+		closeHot and 1.3 or 0.9, -- 1982
+		toColor(PALETTE.rouge, (closeHot and 235 or 185) * appear) -- 1982
 	) -- 1982
-	uiInkDraw:drawSegment( -- 1983
-		Vec2(inX + 12, headY - 20), -- 1983
-		Vec2(inX + inW - 12, headY - 20), -- 1983
-		0.85, -- 1983
-		redSilk -- 1983
+	ctx.texts:put( -- 1983
+		"xs", -- 1983
+		"合卷", -- 1983
+		closeRect.x + closeW * 0.5, -- 1983
+		headY, -- 1983
+		toColor(PALETTE.rouge), -- 1983
+		0.5, -- 1983
+		0.5, -- 1983
+		"Center", -- 1983
+		1.4, -- 1983
+		(closeHot and 1 or 0.92) * appear, -- 1983
+		0 -- 1983
 	) -- 1983
-	local foldX = inX + inW * 0.48 -- 1986
-	uiInkDraw:drawSegment( -- 1987
-		Vec2(foldX - 3, inY + 12), -- 1987
-		Vec2(foldX - 3, headY - 26), -- 1987
-		0.65, -- 1987
-		redFaint -- 1987
-	) -- 1987
+	uiInkDraw:drawSegment( -- 1984
+		Vec2(inX + 12, headY - 20), -- 1984
+		Vec2(inX + inW - 12, headY - 20), -- 1984
+		0.85, -- 1984
+		redSilk -- 1984
+	) -- 1984
+	local foldX = inX + inW * 0.48 -- 1987
 	uiInkDraw:drawSegment( -- 1988
-		Vec2(foldX + 3, inY + 12), -- 1988
-		Vec2(foldX + 3, headY - 26), -- 1988
+		Vec2(foldX - 3, inY + 12), -- 1988
+		Vec2(foldX - 3, headY - 26), -- 1988
 		0.65, -- 1988
 		redFaint -- 1988
 	) -- 1988
-	local leftX = inX + 18 -- 1991
-	local leftW = foldX - leftX - 18 -- 1992
-	local secTopY = headY - 40 -- 1993
-	ctx.texts:put( -- 1994
-		"sm", -- 1994
-		"此行舆图与兵备", -- 1994
-		leftX, -- 1994
-		secTopY, -- 1994
-		toColor(PALETTE.rouge), -- 1994
-		0, -- 1994
-		0.5, -- 1994
-		"Left", -- 1994
-		1.6, -- 1994
-		0.92 * appear, -- 1994
-		0 -- 1994
-	) -- 1994
-	local stY = secTopY - 34 -- 1997
-	local stages = rg.stages -- 1998
-	if #stages > 0 then -- 1998
-		local sx0 = leftX + 14 -- 2000
-		local sx1 = leftX + leftW - 14 -- 2001
-		local step = #stages > 1 and (sx1 - sx0) / (#stages - 1) or 0 -- 2002
-		uiInkDraw:drawSegment( -- 2003
-			Vec2(sx0, stY), -- 2003
-			Vec2(sx1, stY), -- 2003
-			0.9, -- 2003
-			toColor(PALETTE.xuanInkSub, 130 * appear) -- 2003
-		) -- 2003
-		local si = 0 -- 2004
-		do -- 2004
-			si = 0 -- 2005
-			while si < #stages do -- 2005
-				local st = stages[si + 1] -- 2006
-				local nx = sx0 + si * step -- 2007
-				if st.current then -- 2007
-					drawDiamond( -- 2009
-						uiInkDraw, -- 2009
-						nx, -- 2009
-						stY, -- 2009
-						5.5, -- 2009
-						5.5, -- 2009
-						toColor(PALETTE.rouge, 235 * appear) -- 2009
-					) -- 2009
-				elseif st.cleared then -- 2009
-					drawDiamond( -- 2011
-						uiInkDraw, -- 2011
-						nx, -- 2011
-						stY, -- 2011
-						4.5, -- 2011
-						4.5, -- 2011
-						toColor(PALETTE.xuanInk, 210 * appear) -- 2011
-					) -- 2011
-				else -- 2011
-					drawDiamond( -- 2013
-						uiInkDraw, -- 2013
-						nx, -- 2013
-						stY, -- 2013
-						4, -- 2013
-						4, -- 2013
-						Color(232, 227, 216, 255), -- 2013
-						0.9, -- 2013
-						toColor(PALETTE.xuanInkSub, 150 * appear) -- 2013
-					) -- 2013
-				end -- 2013
-				ctx.texts:put( -- 2015
-					"xs", -- 2015
-					st.label, -- 2015
-					nx, -- 2015
-					stY - 18, -- 2015
-					toColor(st.current and PALETTE.rouge or PALETTE.xuanInk), -- 2015
-					0.5, -- 2015
-					0.5, -- 2015
-					"Center", -- 2015
-					0.2, -- 2015
-					(st.current and 0.98 or 0.78) * appear, -- 2015
-					0 -- 2015
-				) -- 2015
-				si = si + 1 -- 2005
-			end -- 2005
-		end -- 2005
-	end -- 2005
-	local gunBoxY = stY - 142 -- 2020
-	local gunBoxH = 104 -- 2021
-	local wMeta = weaponMetaOf(rg.equippedWeapon) -- 2022
-	uiInkDraw:drawRect( -- 2023
-		Rect(leftX, gunBoxY, leftW, gunBoxH), -- 2023
-		Color( -- 2023
-			32, -- 2023
-			30, -- 2023
-			32, -- 2023
-			math.floor(14 * appear + 0.5) -- 2023
-		), -- 2023
-		0.85, -- 2023
-		redFaint -- 2023
-	) -- 2023
-	ctx.texts:put( -- 2024
-		"sm", -- 2024
-		wMeta.name, -- 2024
-		leftX + 12, -- 2024
-		gunBoxY + gunBoxH - 20, -- 2024
-		toColor(PALETTE.xuanInk), -- 2024
-		0, -- 2024
-		0.5, -- 2024
-		"Left", -- 2024
-		1.2, -- 2024
-		0.96 * appear, -- 2024
-		0 -- 2024
+	uiInkDraw:drawSegment( -- 1989
+		Vec2(foldX + 3, inY + 12), -- 1989
+		Vec2(foldX + 3, headY - 26), -- 1989
+		0.65, -- 1989
+		redFaint -- 1989
+	) -- 1989
+	local leftX = inX + 18 -- 1992
+	local leftW = foldX - leftX - 18 -- 1993
+	local secTopY = headY - 40 -- 1994
+	ctx.texts:put( -- 1995
+		"sm", -- 1995
+		"此行舆图与兵备", -- 1995
+		leftX, -- 1995
+		secTopY, -- 1995
+		toColor(PALETTE.rouge), -- 1995
+		0, -- 1995
+		0.5, -- 1995
+		"Left", -- 1995
+		1.6, -- 1995
+		0.92 * appear, -- 1995
+		0 -- 1995
+	) -- 1995
+	local stY = secTopY - 34 -- 1998
+	local stages = rg.stages -- 1999
+	if #stages > 0 then -- 1999
+		local sx0 = leftX + 14 -- 2001
+		local sx1 = leftX + leftW - 14 -- 2002
+		local step = #stages > 1 and (sx1 - sx0) / (#stages - 1) or 0 -- 2003
+		uiInkDraw:drawSegment( -- 2004
+			Vec2(sx0, stY), -- 2004
+			Vec2(sx1, stY), -- 2004
+			0.9, -- 2004
+			toColor(PALETTE.xuanInkSub, 130 * appear) -- 2004
+		) -- 2004
+		local si = 0 -- 2005
+		do -- 2005
+			si = 0 -- 2006
+			while si < #stages do -- 2006
+				local st = stages[si + 1] -- 2007
+				local nx = sx0 + si * step -- 2008
+				if st.current then -- 2008
+					drawDiamond( -- 2010
+						uiInkDraw, -- 2010
+						nx, -- 2010
+						stY, -- 2010
+						5.5, -- 2010
+						5.5, -- 2010
+						toColor(PALETTE.rouge, 235 * appear) -- 2010
+					) -- 2010
+				elseif st.cleared then -- 2010
+					drawDiamond( -- 2012
+						uiInkDraw, -- 2012
+						nx, -- 2012
+						stY, -- 2012
+						4.5, -- 2012
+						4.5, -- 2012
+						toColor(PALETTE.xuanInk, 210 * appear) -- 2012
+					) -- 2012
+				else -- 2012
+					drawDiamond( -- 2014
+						uiInkDraw, -- 2014
+						nx, -- 2014
+						stY, -- 2014
+						4, -- 2014
+						4, -- 2014
+						Color(232, 227, 216, 255), -- 2014
+						0.9, -- 2014
+						toColor(PALETTE.xuanInkSub, 150 * appear) -- 2014
+					) -- 2014
+				end -- 2014
+				ctx.texts:put( -- 2016
+					"xs", -- 2016
+					st.label, -- 2016
+					nx, -- 2016
+					stY - 18, -- 2016
+					toColor(st.current and PALETTE.rouge or PALETTE.xuanInk), -- 2016
+					0.5, -- 2016
+					0.5, -- 2016
+					"Center", -- 2016
+					0.2, -- 2016
+					(st.current and 0.98 or 0.78) * appear, -- 2016
+					0 -- 2016
+				) -- 2016
+				si = si + 1 -- 2006
+			end -- 2006
+		end -- 2006
+	end -- 2006
+	local gunBoxY = stY - 142 -- 2021
+	local gunBoxH = 104 -- 2022
+	local wMeta = weaponMetaOf(rg.equippedWeapon) -- 2023
+	uiInkDraw:drawRect( -- 2024
+		Rect(leftX, gunBoxY, leftW, gunBoxH), -- 2024
+		Color( -- 2024
+			32, -- 2024
+			30, -- 2024
+			32, -- 2024
+			math.floor(14 * appear + 0.5) -- 2024
+		), -- 2024
+		0.85, -- 2024
+		redFaint -- 2024
 	) -- 2024
 	ctx.texts:put( -- 2025
-		"xs", -- 2025
-		(((("装填 " .. tostring(rg.reloadTicksNow)) .. " 拍  ·  体力 ") .. tostring(rg.hp)) .. "/") .. tostring(rg.maxHp), -- 2025
+		"sm", -- 2025
+		wMeta.name, -- 2025
 		leftX + 12, -- 2025
-		gunBoxY + gunBoxH - 44, -- 2025
-		toColor(PALETTE.xuanInkSub), -- 2025
+		gunBoxY + gunBoxH - 20, -- 2025
+		toColor(PALETTE.xuanInk), -- 2025
 		0, -- 2025
 		0.5, -- 2025
 		"Left", -- 2025
-		0.4, -- 2025
-		0.88 * appear, -- 2025
+		1.2, -- 2025
+		0.96 * appear, -- 2025
 		0 -- 2025
 	) -- 2025
 	ctx.texts:put( -- 2026
 		"xs", -- 2026
-		wMeta.desc, -- 2026
+		(((("装填 " .. tostring(rg.reloadTicksNow)) .. " 拍  ·  体力 ") .. tostring(rg.hp)) .. "/") .. tostring(rg.maxHp), -- 2026
 		leftX + 12, -- 2026
-		gunBoxY + 26, -- 2026
+		gunBoxY + gunBoxH - 44, -- 2026
 		toColor(PALETTE.xuanInkSub), -- 2026
 		0, -- 2026
 		0.5, -- 2026
 		"Left", -- 2026
-		0.2, -- 2026
-		0.82 * appear, -- 2026
+		0.4, -- 2026
+		0.88 * appear, -- 2026
 		0 -- 2026
 	) -- 2026
-	local gridCx = leftX + leftW - 44 -- 2029
-	local gridCy = gunBoxY + gunBoxH * 0.5 -- 2030
-	local gStep = 22 -- 2031
-	local gi = 0 -- 2032
-	do -- 2032
-		gi = 0 -- 2033
-		while gi < #RELOAD_GRID do -- 2033
-			local node = RELOAD_GRID[gi + 1] -- 2034
-			local gx = gridCx + (node.col - 1) * gStep -- 2035
-			local gy = gridCy + (node.row - 1) * gStep -- 2036
-			local isEnhanced = wMeta.effect == "light" and node.kind == "lamp" or wMeta.effect == "echo" and node.kind == "bell" -- 2037
-			if node.kind == "lamp" or node.kind == "bell" then -- 2037
-				drawReloadPatternGlyph( -- 2040
-					uiInkDraw, -- 2041
-					gx, -- 2042
-					gy, -- 2043
-					isEnhanced and 8 or 6.2, -- 2044
-					node.kind == "lamp" and "light" or "echo", -- 2045
-					isEnhanced and PALETTE.rouge or PALETTE.xuanInkSub, -- 2046
-					(isEnhanced and 0.96 or 0.55) * appear -- 2047
-				) -- 2047
-			else -- 2047
-				uiInkDraw:drawDot( -- 2050
-					Vec2(gx, gy), -- 2050
-					(node.kind == "start" or node.kind == "target") and 3 or 2, -- 2050
-					toColor(PALETTE.xuanInkSub, 150 * appear) -- 2050
-				) -- 2050
-			end -- 2050
-			gi = gi + 1 -- 2033
-		end -- 2033
-	end -- 2033
-	local invTitleY = gunBoxY - 22 -- 2055
-	ctx.texts:put( -- 2056
-		"xs", -- 2056
-		"随身战备清点", -- 2056
-		leftX, -- 2056
-		invTitleY, -- 2056
-		toColor(PALETTE.rouge), -- 2056
-		0, -- 2056
-		0.5, -- 2056
-		"Left", -- 2056
-		1.2, -- 2056
-		0.88 * appear, -- 2056
-		0 -- 2056
-	) -- 2056
-	local drawnInv = 0 -- 2057
-	local ii = 0 -- 2058
-	do -- 2058
-		ii = 0 -- 2059
-		while ii < #PICKUP_ORDER do -- 2059
-			do -- 2059
-				local k = PICKUP_ORDER[ii + 1] -- 2060
-				local cnt = rg.supplies[k] or 0 -- 2061
-				if cnt <= 0 then -- 2061
-					goto __continue272 -- 2063
-				end -- 2063
-				local col = drawnInv % 2 -- 2065
-				local row = math.floor(drawnInv / 2) -- 2066
-				if row >= 3 then -- 2066
-					break -- 2068
-				end -- 2068
-				local ix = leftX + col * (leftW * 0.5) -- 2070
-				local iy = invTitleY - 26 - row * 28 -- 2071
-				local pm = pickupMetaOf(k) -- 2072
-				drawPickupGlyph( -- 2073
-					uiInkDraw, -- 2073
-					ix + 10, -- 2073
-					iy, -- 2073
-					7.2, -- 2073
-					k, -- 2073
-					0.92 * appear, -- 2073
-					PALETTE.xuanInk -- 2073
-				) -- 2073
-				ctx.texts:put( -- 2074
-					"xs", -- 2074
-					(pm.name .. " ×") .. tostring(cnt), -- 2074
-					ix + 24, -- 2074
+	ctx.texts:put( -- 2027
+		"xs", -- 2027
+		wMeta.desc, -- 2027
+		leftX + 12, -- 2027
+		gunBoxY + 26, -- 2027
+		toColor(PALETTE.xuanInkSub), -- 2027
+		0, -- 2027
+		0.5, -- 2027
+		"Left", -- 2027
+		0.2, -- 2027
+		0.82 * appear, -- 2027
+		0 -- 2027
+	) -- 2027
+	local gridCx = leftX + leftW - 44 -- 2030
+	local gridCy = gunBoxY + gunBoxH * 0.5 -- 2031
+	local gStep = 22 -- 2032
+	local gi = 0 -- 2033
+	do -- 2033
+		gi = 0 -- 2034
+		while gi < #RELOAD_GRID do -- 2034
+			local node = RELOAD_GRID[gi + 1] -- 2035
+			local gx = gridCx + (node.col - 1) * gStep -- 2036
+			local gy = gridCy + (node.row - 1) * gStep -- 2037
+			local isEnhanced = wMeta.effect == "light" and node.kind == "lamp" or wMeta.effect == "echo" and node.kind == "bell" -- 2038
+			if node.kind == "lamp" or node.kind == "bell" then -- 2038
+				drawReloadPatternGlyph( -- 2041
+					uiInkDraw, -- 2042
+					gx, -- 2043
+					gy, -- 2044
+					isEnhanced and 8 or 6.2, -- 2045
+					node.kind == "lamp" and "light" or "echo", -- 2046
+					isEnhanced and PALETTE.rouge or PALETTE.xuanInkSub, -- 2047
+					(isEnhanced and 0.96 or 0.55) * appear -- 2048
+				) -- 2048
+			else -- 2048
+				uiInkDraw:drawDot( -- 2051
+					Vec2(gx, gy), -- 2051
+					(node.kind == "start" or node.kind == "target") and 3 or 2, -- 2051
+					toColor(PALETTE.xuanInkSub, 150 * appear) -- 2051
+				) -- 2051
+			end -- 2051
+			gi = gi + 1 -- 2034
+		end -- 2034
+	end -- 2034
+	local invTitleY = gunBoxY - 22 -- 2056
+	ctx.texts:put( -- 2057
+		"xs", -- 2057
+		"随身战备清点", -- 2057
+		leftX, -- 2057
+		invTitleY, -- 2057
+		toColor(PALETTE.rouge), -- 2057
+		0, -- 2057
+		0.5, -- 2057
+		"Left", -- 2057
+		1.2, -- 2057
+		0.88 * appear, -- 2057
+		0 -- 2057
+	) -- 2057
+	local drawnInv = 0 -- 2058
+	local ii = 0 -- 2059
+	do -- 2059
+		ii = 0 -- 2060
+		while ii < #PICKUP_ORDER do -- 2060
+			do -- 2060
+				local k = PICKUP_ORDER[ii + 1] -- 2061
+				local cnt = rg.supplies[k] or 0 -- 2062
+				if cnt <= 0 then -- 2062
+					goto __continue272 -- 2064
+				end -- 2064
+				local col = drawnInv % 2 -- 2066
+				local row = math.floor(drawnInv / 2) -- 2067
+				if row >= 3 then -- 2067
+					break -- 2069
+				end -- 2069
+				local ix = leftX + col * (leftW * 0.5) -- 2071
+				local iy = invTitleY - 26 - row * 28 -- 2072
+				local pm = pickupMetaOf(k) -- 2073
+				drawPickupGlyph( -- 2074
+					uiInkDraw, -- 2074
+					ix + 10, -- 2074
 					iy, -- 2074
-					toColor(PALETTE.xuanInk), -- 2074
-					0, -- 2074
-					0.5, -- 2074
-					"Left", -- 2074
-					0.4, -- 2074
-					0.9 * appear, -- 2074
-					0 -- 2074
+					7.2, -- 2074
+					k, -- 2074
+					0.92 * appear, -- 2074
+					PALETTE.xuanInk -- 2074
 				) -- 2074
-				drawnInv = drawnInv + 1 -- 2075
-			end -- 2075
-			::__continue272:: -- 2075
-			ii = ii + 1 -- 2059
-		end -- 2059
-	end -- 2059
-	if drawnInv == 0 then -- 2059
-		ctx.texts:put( -- 2078
-			"xs", -- 2078
-			"行囊尚空，沿途可拾筹材与战备。", -- 2078
-			leftX, -- 2078
-			invTitleY - 28, -- 2078
-			toColor(PALETTE.xuanInkSub), -- 2078
-			0, -- 2078
-			0.5, -- 2078
-			"Left", -- 2078
-			0.6, -- 2078
-			0.78 * appear, -- 2078
-			0 -- 2078
-		) -- 2078
-	end -- 2078
-	local rightX = foldX + 20 -- 2082
-	local rightW = inX + inW - rightX - 18 -- 2083
-	ctx.texts:put( -- 2084
-		"sm", -- 2084
-		"已习本领谱", -- 2084
-		rightX, -- 2084
-		secTopY, -- 2084
-		toColor(PALETTE.rouge), -- 2084
-		0, -- 2084
-		0.5, -- 2084
-		"Left", -- 2084
-		1.6, -- 2084
-		0.92 * appear, -- 2084
-		0 -- 2084
-	) -- 2084
-	local learned = {} -- 2086
-	for k in pairs(rg.ranks) do -- 2087
-		if (rg.ranks[k] or 0) > 0 then -- 2087
-			learned[#learned + 1] = k -- 2089
-		end -- 2089
-	end -- 2089
-	if #learned == 0 then -- 2089
-		ctx.texts:put( -- 2093
-			"sm", -- 2093
-			"尚未择筹 · 途中整备可习军筹", -- 2093
-			rightX, -- 2093
-			secTopY - 56, -- 2093
-			toColor(PALETTE.xuanInkSub), -- 2093
-			0, -- 2093
-			0.5, -- 2093
-			"Left", -- 2093
-			0.8, -- 2093
-			0.82 * appear, -- 2093
-			0 -- 2093
-		) -- 2093
-	else -- 2093
-		local li = 0 -- 2095
-		do -- 2095
-			li = 0 -- 2096
-			while li < #learned and li < 5 do -- 2096
-				local tid = learned[li + 1] -- 2097
-				local rank = rg.ranks[tid] or 1 -- 2098
-				local meta = resolveTalentVisual(tid, rg) -- 2099
-				local rowY = secTopY - 46 - li * 56 -- 2100
-				uiInkDraw:drawRect( -- 2101
-					Rect(rightX, rowY - 22, rightW, 46), -- 2101
-					Color( -- 2101
-						32, -- 2101
-						30, -- 2101
-						32, -- 2101
-						math.floor(12 * appear + 0.5) -- 2101
-					), -- 2101
-					0.75, -- 2101
-					redFaint -- 2101
-				) -- 2101
-				drawTalentGlyph( -- 2102
-					uiInkDraw, -- 2102
-					rightX + 24, -- 2102
-					rowY + 1, -- 2102
-					13, -- 2102
-					tid, -- 2102
-					PALETTE.xuanInk, -- 2102
-					0.92 * appear, -- 2102
-					PALETTE.rouge -- 2102
+				ctx.texts:put( -- 2075
+					"xs", -- 2075
+					(pm.name .. " ×") .. tostring(cnt), -- 2075
+					ix + 24, -- 2075
+					iy, -- 2075
+					toColor(PALETTE.xuanInk), -- 2075
+					0, -- 2075
+					0.5, -- 2075
+					"Left", -- 2075
+					0.4, -- 2075
+					0.9 * appear, -- 2075
+					0 -- 2075
+				) -- 2075
+				drawnInv = drawnInv + 1 -- 2076
+			end -- 2076
+			::__continue272:: -- 2076
+			ii = ii + 1 -- 2060
+		end -- 2060
+	end -- 2060
+	if drawnInv == 0 then -- 2060
+		ctx.texts:put( -- 2079
+			"xs", -- 2079
+			"行囊尚空，沿途可拾筹材与战备。", -- 2079
+			leftX, -- 2079
+			invTitleY - 28, -- 2079
+			toColor(PALETTE.xuanInkSub), -- 2079
+			0, -- 2079
+			0.5, -- 2079
+			"Left", -- 2079
+			0.6, -- 2079
+			0.78 * appear, -- 2079
+			0 -- 2079
+		) -- 2079
+	end -- 2079
+	local rightX = foldX + 20 -- 2083
+	local rightW = inX + inW - rightX - 18 -- 2084
+	ctx.texts:put( -- 2085
+		"sm", -- 2085
+		"已习本领谱", -- 2085
+		rightX, -- 2085
+		secTopY, -- 2085
+		toColor(PALETTE.rouge), -- 2085
+		0, -- 2085
+		0.5, -- 2085
+		"Left", -- 2085
+		1.6, -- 2085
+		0.92 * appear, -- 2085
+		0 -- 2085
+	) -- 2085
+	local learned = {} -- 2087
+	for k in pairs(rg.ranks) do -- 2088
+		if (rg.ranks[k] or 0) > 0 then -- 2088
+			learned[#learned + 1] = k -- 2090
+		end -- 2090
+	end -- 2090
+	if #learned == 0 then -- 2090
+		ctx.texts:put( -- 2094
+			"sm", -- 2094
+			"尚未择筹 · 途中整备可习军筹", -- 2094
+			rightX, -- 2094
+			secTopY - 56, -- 2094
+			toColor(PALETTE.xuanInkSub), -- 2094
+			0, -- 2094
+			0.5, -- 2094
+			"Left", -- 2094
+			0.8, -- 2094
+			0.82 * appear, -- 2094
+			0 -- 2094
+		) -- 2094
+	else -- 2094
+		local li = 0 -- 2096
+		do -- 2096
+			li = 0 -- 2097
+			while li < #learned and li < 5 do -- 2097
+				local tid = learned[li + 1] -- 2098
+				local rank = rg.ranks[tid] or 1 -- 2099
+				local meta = resolveTalentVisual(tid, rg) -- 2100
+				local rowY = secTopY - 46 - li * 56 -- 2101
+				uiInkDraw:drawRect( -- 2102
+					Rect(rightX, rowY - 22, rightW, 46), -- 2102
+					Color( -- 2102
+						32, -- 2102
+						30, -- 2102
+						32, -- 2102
+						math.floor(12 * appear + 0.5) -- 2102
+					), -- 2102
+					0.75, -- 2102
+					redFaint -- 2102
 				) -- 2102
-				ctx.texts:put( -- 2103
-					"sm", -- 2103
-					((meta.title .. " · ") .. rankChinese(rank)) .. "阶", -- 2103
-					rightX + 48, -- 2103
-					rowY + 10, -- 2103
-					toColor(PALETTE.xuanInk), -- 2103
-					0, -- 2103
-					0.5, -- 2103
-					"Left", -- 2103
-					1, -- 2103
-					0.96 * appear, -- 2103
-					0 -- 2103
+				drawTalentGlyph( -- 2103
+					uiInkDraw, -- 2103
+					rightX + 24, -- 2103
+					rowY + 1, -- 2103
+					13, -- 2103
+					tid, -- 2103
+					PALETTE.xuanInk, -- 2103
+					0.92 * appear, -- 2103
+					PALETTE.rouge -- 2103
 				) -- 2103
 				ctx.texts:put( -- 2104
-					"xs", -- 2104
-					meta:ledgerLine(rg, rank), -- 2104
+					"sm", -- 2104
+					((meta.title .. " · ") .. rankChinese(rank)) .. "阶", -- 2104
 					rightX + 48, -- 2104
-					rowY - 10, -- 2104
-					toColor(PALETTE.xuanInkSub), -- 2104
+					rowY + 10, -- 2104
+					toColor(PALETTE.xuanInk), -- 2104
 					0, -- 2104
 					0.5, -- 2104
 					"Left", -- 2104
-					0.4, -- 2104
-					0.88 * appear, -- 2104
+					1, -- 2104
+					0.96 * appear, -- 2104
 					0 -- 2104
 				) -- 2104
-				li = li + 1 -- 2096
-			end -- 2096
-		end -- 2096
-	end -- 2096
-	local march = deriveMarchTitle(rg) -- 2109
-	local footY = inY + 46 -- 2110
-	uiInkDraw:drawSegment( -- 2111
-		Vec2(rightX, footY + 36), -- 2111
-		Vec2(rightX + rightW, footY + 36), -- 2111
-		0.7, -- 2111
-		redFaint -- 2111
-	) -- 2111
-	ctx.texts:put( -- 2112
-		"xs", -- 2112
-		"此行雅号", -- 2112
-		rightX, -- 2112
-		footY + 20, -- 2112
-		toColor(PALETTE.xuanInkSub), -- 2112
-		0, -- 2112
-		0.5, -- 2112
-		"Left", -- 2112
-		1.4, -- 2112
-		0.82 * appear, -- 2112
-		0 -- 2112
+				ctx.texts:put( -- 2105
+					"xs", -- 2105
+					meta:ledgerLine(rg, rank), -- 2105
+					rightX + 48, -- 2105
+					rowY - 10, -- 2105
+					toColor(PALETTE.xuanInkSub), -- 2105
+					0, -- 2105
+					0.5, -- 2105
+					"Left", -- 2105
+					0.4, -- 2105
+					0.88 * appear, -- 2105
+					0 -- 2105
+				) -- 2105
+				li = li + 1 -- 2097
+			end -- 2097
+		end -- 2097
+	end -- 2097
+	local march = deriveMarchTitle(rg) -- 2110
+	local footY = inY + 46 -- 2111
+	uiInkDraw:drawSegment( -- 2112
+		Vec2(rightX, footY + 36), -- 2112
+		Vec2(rightX + rightW, footY + 36), -- 2112
+		0.7, -- 2112
+		redFaint -- 2112
 	) -- 2112
 	ctx.texts:put( -- 2113
-		"md", -- 2113
-		("「" .. march.title) .. "」", -- 2113
-		rightX - 4, -- 2113
-		footY - 2, -- 2113
-		toColor(PALETTE.xuanInk), -- 2113
+		"xs", -- 2113
+		"此行雅号", -- 2113
+		rightX, -- 2113
+		footY + 20, -- 2113
+		toColor(PALETTE.xuanInkSub), -- 2113
 		0, -- 2113
 		0.5, -- 2113
 		"Left", -- 2113
-		2.2, -- 2113
-		0.96 * appear, -- 2113
+		1.4, -- 2113
+		0.82 * appear, -- 2113
 		0 -- 2113
 	) -- 2113
 	ctx.texts:put( -- 2114
-		"xs", -- 2114
-		march.subtitle, -- 2114
-		rightX + 4, -- 2114
-		footY - 24, -- 2114
-		toColor(PALETTE.xuanInkSub), -- 2114
+		"md", -- 2114
+		("「" .. march.title) .. "」", -- 2114
+		rightX - 4, -- 2114
+		footY - 2, -- 2114
+		toColor(PALETTE.xuanInk), -- 2114
 		0, -- 2114
 		0.5, -- 2114
 		"Left", -- 2114
-		0.8, -- 2114
-		0.86 * appear, -- 2114
+		2.2, -- 2114
+		0.96 * appear, -- 2114
 		0 -- 2114
 	) -- 2114
-	drawLoneSeal( -- 2115
-		uiInkDraw, -- 2116
-		uiArt, -- 2117
-		ctx.texts, -- 2118
-		"rg_ledger_seal", -- 2119
-		rightX + rightW - 22, -- 2120
-		footY + 2, -- 2121
-		24, -- 2122
-		46, -- 2123
-		march.sealTop, -- 2124
-		march.sealBot, -- 2125
-		PALETTE.sealRed, -- 2126
-		PALETTE.sealText, -- 2127
-		0.94 * appear, -- 2128
-		5 -- 2129
-	) -- 2129
-end -- 1928
-return ____exports -- 1928
+	ctx.texts:put( -- 2115
+		"xs", -- 2115
+		march.subtitle, -- 2115
+		rightX + 4, -- 2115
+		footY - 24, -- 2115
+		toColor(PALETTE.xuanInkSub), -- 2115
+		0, -- 2115
+		0.5, -- 2115
+		"Left", -- 2115
+		0.8, -- 2115
+		0.86 * appear, -- 2115
+		0 -- 2115
+	) -- 2115
+	drawLoneSeal( -- 2116
+		uiInkDraw, -- 2117
+		uiArt, -- 2118
+		ctx.texts, -- 2119
+		"rg_ledger_seal", -- 2120
+		rightX + rightW - 22, -- 2121
+		footY + 2, -- 2122
+		24, -- 2123
+		46, -- 2124
+		march.sealTop, -- 2125
+		march.sealBot, -- 2126
+		PALETTE.sealRed, -- 2127
+		PALETTE.sealText, -- 2128
+		0.94 * appear, -- 2129
+		5 -- 2130
+	) -- 2130
+end -- 1929
+return ____exports -- 1929

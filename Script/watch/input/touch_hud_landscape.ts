@@ -355,7 +355,8 @@ export class TouchControls {
         const overlayScale = isPortrait ? Math.max(1, vp.portraitScale) : computeLandscapeOverlayScale(vp);
         const ovW = vp.fullW / Math.max(0.25, overlayScale);
         const ovH = vp.fullH / Math.max(0.25, overlayScale);
-        const deckHOv = vp.deckH / Math.max(0.25, overlayScale);
+        const controlDeckTopPx = vp.portraitUi && vp.controlDeckTop > 0 ? vp.controlDeckTop : vp.deckH;
+        const deckHOv = controlDeckTopPx / Math.max(0.25, overlayScale);
         const safeL = vp.safe.left / Math.max(0.25, overlayScale);
         const safeR = vp.safe.right / Math.max(0.25, overlayScale);
         const safeT = vp.safe.top / Math.max(0.25, overlayScale);
@@ -376,7 +377,7 @@ export class TouchControls {
         const gameplayActive = isPlayMode;
         const modal = !isPlayMode || p === undefined || p.paused || p.reloadOpen || p.craftBench.active
             || p.escortFailed || p.talentModalActive || params.ledgerOpen === true
-            || p.tutorialGuide?.completed === true;
+            || p.tutorialGuide?.completed === true || p.isStoryDialogActive();
         const cutsceneBlocking = isPlayMode && p !== undefined && isCutsceneBlockingPlay(p);
 
         const allowDepth = p !== undefined && p.room.depth !== undefined;
@@ -1093,8 +1094,9 @@ export class TouchControls {
         // 仅在竖屏且读满 8 秒后于下屏显示归程提示（横屏由底部「继续 · 归程」胶囊钮承载，避免叠字与过早提示）
         if (portraitVisible && ctx.cutsceneBlocking && ctx.inTowerEnd && !ctx.modal
             && this.lastPlay !== undefined && this.lastPlay.towerEndReady()) {
+            const deckTopPx = vp.portraitUi && vp.controlDeckTop > 0 ? vp.controlDeckTop : vp.deckH;
             const rx = ovW * 0.5;
-            const ry = Math.max(vp.safe.bottom / sc + 54, (vp.deckH / sc) * 0.5);
+            const ry = Math.max(vp.safe.bottom / sc + 54, (deckTopPx / sc) * 0.5);
             drawSilkVeil(this.padDraw, this.padArt, "touch_restart_veil", rx, ry, 230, 36, PALETTE.inkWash, 0.78 * baseAlpha, 1);
             drawHairline(this.padInkDraw, this.padArt, "touch_restart_line", rx, ry + 16, 180, PALETTE.amber, 0.52 * baseAlpha, true, 2);
             this.texts.put("xs", "轻触屏幕再次启程", rx, ry, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 1.6, 0.94, 0.08);

@@ -11,7 +11,7 @@
 
 import { App, Node } from "Dora";
 import { AimTargetCandidate, collectAimTargets, projectMuzzle } from "Script/watch/input/aim_assist";
-import { GamepadFrameContext, GamepadRawState, GamepadRouter } from "Script/watch/input/gamepad_core";
+import { GamepadFrameContext, GamepadRawState, GamepadRouter, adaptHintSentenceCommon } from "Script/watch/input/gamepad_core";
 import { TouchRouter } from "Script/watch/input/touch_core";
 import { TouchControls } from "Script/watch/input/touch_hud_landscape";
 import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
@@ -28,6 +28,7 @@ import {
     modeLockLabelOf,
     modePauseBadgeOf,
     modePrefLabelOf,
+    nextClampedStepValue,
     nextStepValue,
     opacityLabelOf,
     saveControlSettings,
@@ -179,88 +180,7 @@ function adaptWorldKeyTagHandheld(rawKeyTag: string, mode: InputMode): string {
 }
 
 function adaptHintSentenceHandheld(text: string, mode: InputMode, layout: GamepadLayout): string {
-    if (text === "") return text;
-    if (mode === "touch") {
-        return text
-            .split("按住 [E]+[D]").join("点按推/拉车并推摇杆")
-            .split("[E]+[D]").join("推/拉车并推摇杆")
-            .split("速按 [CTRL]").join("点按「蹲伏」")
-            .split("按住 [CTRL]").join("点按「蹲伏」")
-            .split("按 [CTRL]").join("点按「蹲伏」")
-            .split("[CTRL]").join("「蹲伏」")
-            .split("按住 [SHIFT]").join("点按「轻步/掩体」")
-            .split("[SHIFT]").join("「轻步/掩体」")
-            .split("按住 [F]").join("按住「投瓶」拖拽")
-            .split("[F]").join("「投瓶」")
-            .split("按住 E").join("长按「交互」")
-            .split("按 [E]").join("点按「交互」")
-            .split("[E]").join("「交互」")
-            .split("方向键").join("左下摇杆")
-            .split("按 [ESC]").join("轻触右上「暂歇」")
-            .split("[ESC]").join("右上「暂歇」")
-            .split("按 [SPACE]").join("点按「翻滚/跳跃」")
-            .split("[SPACE]").join("「翻滚/跳跃」")
-            .split("按 [R]").join("在暂歇菜单重试")
-            .split("[A/D]").join("左下摇杆")
-            .split("[W/S]").join("摇杆上下")
-            .split("[W]").join("摇杆向上")
-            .split("[S]").join("摇杆向下")
-            .split("鼠标瞄准，左键发射火铳").join("点屏或拖「开火」发射火铳")
-            .split("左键先手击倒").join("点屏或「开火」先手击倒")
-            .split("左键发射火铳").join("点屏或「开火」发射火铳")
-            .split("左键发铳").join("点屏或「开火」发铳")
-            .split("左键").join("点屏或「开火」")
-            .split("鼠标").join("触屏")
-            .split("按 E 再次启程").join("轻触屏幕再次启程")
-            .split("点按 E").join("点按「交互」")
-            .split("点 E").join("点按「交互」")
-            .split("按 E").join("点按「交互」")
-            .split("按住 F").join("按住「投瓶」")
-            .split("按 F").join("「开火」")
-            .split("点 F").join("「开火」")
-            .split("按空格").join("「跳跃」")
-            .split("空格").join("「跳跃」")
-            .split("按 Q").join("「换弹」")
-            .split("按 T").join("「穿梭」")
-            .split("Esc 暂歇").join("轻触右上暂歇");
-    }
-    const backBtn = layout === "nintendo" ? "A" : "B";
-    return text
-        .split("[SHIFT]").join("[LT/LB]")
-        .split("[CTRL]").join("[B]")
-        .split("[E]+[D]").join("[Y]+右推")
-        .split("[E]").join("[Y]")
-        .split("[F]").join("[RT/X]")
-        .split("[SPACE]").join("[A]")
-        .split("[W/S]").join("左摇杆上下")
-        .split("[A/D]").join("左摇杆左右")
-        .split("[W]").join("左摇杆向上")
-        .split("[S]").join("左摇杆向下")
-        .split("[ESC]").join("[START]")
-        .split("[R]").join("长按 [BACK]")
-        .split("鼠标瞄准，左键发射火铳").join("右摇杆瞄准，按 [RT/X] 发射火铳")
-        .split("左键先手击倒").join("按 [RT/X] 先手击倒")
-        .split("左键发射火铳").join("按 [RT/X] 发射火铳")
-        .split("左键发铳").join("按 [RT/X] 发铳")
-        .split("按 E 再次启程").join("按 Y 再次启程")
-        .split("按住 E").join("按住 Y")
-        .split("点按 E").join("按 Y")
-        .split("点 E").join("按 Y")
-        .split("按 E").join("按 Y")
-        .split("按住 F").join("按住 RT")
-        .split("按 F").join("按 RT/X")
-        .split("点 F").join("按 RT/X")
-        .split("按空格").join("按 A")
-        .split("空格").join("A")
-        .split("按左键").join("按 RT/X")
-        .split("点左键").join("按 RT/X")
-        .split("左键").join("RT/X")
-        .split("按 Q").join("按 B / R3")
-        .split("点 Q").join("按 B / R3")
-        .split("按 T").join("按 L3")
-        .split("方向键").join("左摇杆")
-        .split("Esc 暂歇").join("START 暂歇")
-        .split("返回").join("按 " + backBtn + " 返回");
+    return adaptHintSentenceCommon(text, mode === "touch" ? "touch" : "gamepad", layout);
 }
 
 class HandheldInputDriver implements TargetInputDriver {
@@ -299,7 +219,7 @@ class HandheldInputDriver implements TargetInputDriver {
         const gameplayActive = isPlayMode;
         const modal = !gameplayActive || p === undefined || p.paused || p.reloadOpen || p.craftBench.active
             || p.escortFailed || p.talentModalActive || ctx.ledgerOpen === true
-            || p.tutorialGuide?.completed === true;
+            || p.tutorialGuide?.completed === true || p.isStoryDialogActive();
         const reloadActive = isPlayMode && p !== undefined && !p.paused && p.reloadOpen;
         const craftActive = isPlayMode && p !== undefined && !p.paused && p.craftBench.active;
         const talentOfferCount = ctx.storyTalentBoxes.length;
@@ -310,9 +230,12 @@ class HandheldInputDriver implements TargetInputDriver {
             && !modal && !cutsceneBlocking && p.escort.state !== "calming";
         const canBottleAim = isPlayMode && p !== undefined && p.childMode && (p.room.key === "village" || p.room.key === "tutorial")
             && p.hasBottle && !p.passed && !modal && !cutsceneBlocking;
-        const inLowArch = p !== undefined && p.room.arch.h > 0
-            && p.player.x >= p.room.arch.x0 - 10 && p.player.x <= p.room.arch.x1 + 10
-            && p.player.y <= p.room.arch.y + p.room.arch.h;
+        const inLowArch = p !== undefined && (
+            p.isUnderLowCeiling()
+            || (p.room.arch.h > 0
+                && p.player.x >= p.room.arch.x0 - 10 && p.player.x <= p.room.arch.x1 + 10
+                && p.player.y <= p.room.arch.y + p.room.arch.h)
+        );
         const inTowerEnd = isPlayMode && p !== undefined && p.room.key === "tower" && p.phase === "tower-end";
 
         // 单帧仅采集一次敌兵磁吸目标，触屏与手柄共享同一数组
@@ -337,6 +260,7 @@ class HandheldInputDriver implements TargetInputDriver {
             reloadActive,
             craftActive,
             talentOfferCount,
+            talentModalActive: p !== undefined && p.talentModalActive,
             childMode: p !== undefined && p.childMode,
             allowDepth,
             canShoot,
@@ -845,19 +769,20 @@ export const TARGET: TargetRuntime = {
             saveControlSettings(settings);
             return "control";
         }
+        const stepFn = wrap ? nextStepValue : nextClampedStepValue;
         if (rowId === "deadzone") {
-            settings.deadzoneLeft = nextStepValue(settings.deadzoneLeft, DEADZONE_STEPS, step);
+            settings.deadzoneLeft = stepFn(settings.deadzoneLeft, DEADZONE_STEPS, step);
             settings.deadzoneRight = Math.max(0.08, Math.round((settings.deadzoneLeft - 0.04) * 100) / 100);
             saveControlSettings(settings);
             return "control";
         }
         if (rowId === "touchOpacity") {
-            settings.touchOpacity = nextStepValue(settings.touchOpacity, TOUCH_OPACITY_STEPS, step);
+            settings.touchOpacity = stepFn(settings.touchOpacity, TOUCH_OPACITY_STEPS, step);
             saveControlSettings(settings);
             return "control";
         }
         if (rowId === "touchScale") {
-            settings.touchScale = nextStepValue(settings.touchScale, TOUCH_SCALE_STEPS, step);
+            settings.touchScale = stepFn(settings.touchScale, TOUCH_SCALE_STEPS, step);
             saveControlSettings(settings);
             return "control";
         }

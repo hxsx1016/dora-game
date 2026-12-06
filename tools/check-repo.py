@@ -56,6 +56,17 @@ def main():
             path = module.parent / (module.name + suffix)
             if path not in files:
                 errors.append(f"模块缺少 {path.relative_to(ROOT)}")
+    # 拒绝 Lua 5.1 专属 math.atan2（常见于用非 Dora TSTL 配置误编，会在 Dora Lua 5.4 运行时崩溃）
+    for path in sorted(files):
+        if path.suffix != ".lua":
+            continue
+        if path != ROOT / "init.lua" and watch not in path.parents:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "math.atan2(" in text:
+            errors.append(
+                f"{path.relative_to(ROOT)} 含有已移除的 Lua 5.1 math.atan2(，请使用 Dora SSR 重新编译 TS->Lua"
+            )
     targets = files | {parent for path in files for parent in path.parents if parent == ROOT or ROOT in parent.parents}
     documents = sorted(path for path in files if path.suffix == ".md")
     for document in documents:

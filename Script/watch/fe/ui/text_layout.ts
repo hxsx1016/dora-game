@@ -179,7 +179,7 @@ function makeToken(text: string, em: number, chars: number, kind: number): Token
 }
 
 /** 把段落切成排版 token：ASCII 单词整词、`——`/`……` 成对、其余逐字。 */
-function tokenize(text: string, maxWidth: number): Token[] {
+function tokenize(text: string, maxWidth: number, fontSize: number, spacing: number): Token[] {
     const out: Token[] = [];
     let i = 0;
     while (i < text.length) {
@@ -207,7 +207,8 @@ function tokenize(text: string, maxWidth: number): Token[] {
                 count += 1;
                 j += 1;
             }
-            if (count > 12 && em * 21 > maxWidth * 0.95) {
+            const wordW = em * fontSize * WIDTH_SCALE + spacing * Math.max(0, count - 1);
+            if (count > 1 && wordW > maxWidth * 0.95) {
                 let k = i;
                 while (k < j) {
                     const c = readChar(text, k);
@@ -286,10 +287,11 @@ function tokenAddWidth(curChars: number, tk: Token, fontSize: number, spacing: n
     return em + spacing * (tk.chars - 1);
 }
 
-/** 贪心折行（含避头尾）。 */
-function greedyWrap(text: string, maxWidth: number, fontSize: number, spacing: number): Token[][] {
-    const tokens = tokenize(text, maxWidth);
+/** 贪心折行（含连续避头尾）。 */
+function greedyWrap(text: string, maxWidth: number, fontSize: number, spacing: number): { lines: Token[][]; hasExplicitBreak: boolean } {
+    const tokens = tokenize(text, maxWidth, fontSize, spacing);
     const lines: Token[][] = [];
+    let hasExplicitBreak = false;
     let cur: Token[] = [];
     let curWidth = 0;
     let curChars = 0;
@@ -297,6 +299,7 @@ function greedyWrap(text: string, maxWidth: number, fontSize: number, spacing: n
     while (i < tokens.length) {
         const tk = tokens[i];
         if (tk.kind === TOKEN_BREAK) {
+            hasExplicitBreak = true;
             trimTokensEnd(cur);
             lines.push(cur);
             cur = [];
@@ -321,26 +324,32 @@ function greedyWrap(text: string, maxWidth: number, fontSize: number, spacing: n
                 continue;
             }
             const carry: Token[] = [];
-            let last = cur.length > 0 ? cur[cur.length - 1] : undefined;
-            if (last !== undefined && last.kind === TOKEN_SPACE) {
+            while (cur.length > 0 && cur[cur.length - 1].kind === TOKEN_SPACE) {
                 cur.pop();
-                last = cur.length > 0 ? cur[cur.length - 1] : undefined;
             }
-            if (tk.noStart && last !== undefined && last.kind === TOKEN_WORD && cur.length >= 2) {
-                cur.pop();
-                carry.unshift(last);
+            if (tk.noStart && cur.length >= 2) {
+                // 若次行开头为避头标点，连同行尾连续的避头标点与前一个正文 token 一同下移
                 while (cur.length >= 2) {
-                    const prev = cur[cur.length - 1];
-                    if (prev.kind === TOKEN_WORD && prev.noEnd) {
-                        cur.pop();
-                        carry.unshift(prev);
-                    } else {
+                    const tail = cur[cur.length - 1];
+                    if (tail.kind !== TOKEN_WORD) {
+                        break;
+                    }
+                    cur.pop();
+                    carry.unshift(tail);
+                    if (!tail.noStart) {
                         break;
                     }
                 }
-            } else if (last !== undefined && last.kind === TOKEN_WORD && last.noEnd && cur.length >= 2) {
-                cur.pop();
-                carry.push(last);
+            }
+            // 下移任意残留在行尾的连续避尾开标点（如「（“）
+            while (cur.length >= 2) {
+                const prev = cur[cur.length - 1];
+                if (prev.kind === TOKEN_WORD && prev.noEnd) {
+                    cur.pop();
+                    carry.unshift(prev);
+                } else {
+                    break;
+                }
             }
             trimTokensEnd(cur);
             lines.push(cur);
@@ -369,7 +378,7 @@ function greedyWrap(text: string, maxWidth: number, fontSize: number, spacing: n
     if (cur.length > 0 || lines.length === 0) {
         lines.push(cur);
     }
-    return lines;
+    return { lines, hasExplicitBreak };
 }
 
 /** 两行均衡：把首行末尾的「词 + 其后闭标点」逐步挪到次行行首，直到两行尽量等宽。 */
@@ -494,17 +503,34 @@ export function measureTextWidth(text: string, fontSize: number, spacing: number
     return em * fontSize * WIDTH_SCALE + spacing * (chars - 1);
 }
 
-function wrapTextInternal(text: string, maxWidth: number, fontSize: number, spacing: number, balance: boolean): WrappedText {
-    const key = Math.round(maxWidth) + "|" + fontSize + "|" + spacing + "|" + (balance ? "b" : "g") + "|" + text;
+function wrapTextInternal(
+    text: string,
+    maxWidth: number,
+    fontSize: number,
+    spacing: number,
+    mode: "b" | "g" | "p",
+): WrappedText {
+    const key = Math.round(maxWidth) + "|" + fontSize + "|" + spacing + "|" + mode + "|" + text;
     const hit = wrapCache[key];
     if (hit !== undefined) {
         return hit;
     }
-    const lines = greedyWrap(text, maxWidth, fontSize, spacing);
-    if (balance && lines.length === 2) {
+    const res = greedyWrap(text, maxWidth, fontSize, spacing);
+    const lines = res.lines;
+    if (mode === "b" && !res.hasExplicitBreak && lines.length === 2) {
         balanceTwoLines(lines[0], lines[1], fontSize, spacing, maxWidth);
     }
-    const wrapped = buildWrapped(lines, fontSize, spacing);
+    let wrapped = buildWrapped(lines, fontSize, spacing);
+    if (mode === "p" && !res.hasExplicitBreak && wrapped.lines.length === 2) {
+        const preferred = preferPunctuationBreak(wrapped.lines, maxWidth, fontSize, spacing);
+        if (preferred[0] !== wrapped.lines[0] || preferred[1] !== wrapped.lines[1]) {
+            const widths: number[] = [
+                measureTextWidth(preferred[0], fontSize, spacing),
+                measureTextWidth(preferred[1], fontSize, spacing),
+            ];
+            wrapped = { lines: preferred, widths: widths, maxWidth: widths[0] > widths[1] ? widths[0] : widths[1] };
+        }
+    }
     if (wrapCacheCount >= CACHE_LIMIT) {
         wrapCache = {};
         wrapCacheCount = 0;
@@ -516,7 +542,7 @@ function wrapTextInternal(text: string, maxWidth: number, fontSize: number, spac
 
 /** 按 maxWidth 折行（自动避头尾 + 两行均衡；对白正文用，结果缓存）。 */
 export function wrapText(text: string, maxWidth: number, fontSize: number, spacing: number): WrappedText {
-    return wrapTextInternal(text, maxWidth, fontSize, spacing, true);
+    return wrapTextInternal(text, maxWidth, fontSize, spacing, "b");
 }
 
 /** 依次尝试 21/18/15px，取第一个行数不超过上限的字号；全部放不下时返回 15px 的结果。 */
@@ -577,6 +603,7 @@ export interface CinematicDialogueLayout {
     name: string;
     nameWidth: number;
     subText: string;
+    subLines: string[];
     subWidth: number;
     panelW: number;
     panelH: number;
@@ -588,6 +615,7 @@ export interface CinematicDialogueLayout {
     nameY: number;
     bodyY: number[];
     subY: number;
+    subYLines: number[];
     portraitCx: number;
     portraitCy: number;
     dotX: number;
@@ -600,17 +628,25 @@ export interface CinematicDialogueLayout {
  * 单行时（bodyY[0]=cy-11 / cy+1、nameY=cy+17 / cy+25、panelH=74/88）与旧版逐像素一致。
  */
 export function layoutCinematicDialogue(params: CinematicDialogueParams): CinematicDialogueLayout {
-    const maxBodyAvail = Math.max(220, params.maxW - PANEL_RESERVED_LEFT - PANEL_RIGHT_PAD);
-    const bodyMax = Math.max(180, maxBodyAvail - PANEL_LINE_SLACK);
+    const safeMaxW = Math.max(200, params.maxW);
+    const maxBodyAvail = Math.max(60, safeMaxW - PANEL_RESERVED_LEFT - PANEL_RIGHT_PAD);
+    const bodyMax = Math.max(48, maxBodyAvail - PANEL_LINE_SLACK);
     const fitted = wrapDialogueToFit(params.text, bodyMax);
     const font = fitted.font;
     const wrapped = fitted.wrapped;
     const hasSub = params.hasSub;
     const subText = params.subText ?? "";
-    const subWidth = hasSub ? measureTextWidth(subText, 15, 0.9) : 0;
+    const subWrapped = hasSub && subText !== ""
+        ? wrapText(subText, bodyMax, 15, 0.9)
+        : { lines: [] as string[], widths: [] as number[], maxWidth: 0 };
+    const subLines = subWrapped.lines;
+    const subWidth = hasSub ? subWrapped.maxWidth : 0;
+    const subLineStep = 20;
+    const extraSubH = hasSub && subLines.length > 1 ? (subLines.length - 1) * subLineStep : 0;
     const contentW = Math.max(wrapped.maxWidth, subWidth);
-    const panelW = Math.min(params.maxW, Math.max(PANEL_MIN_WIDTH, PANEL_RESERVED_LEFT + contentW + PANEL_RIGHT_PAD));
-    const panelH = (hasSub ? 88 : 74) + (wrapped.lines.length - 1) * font.lineStep;
+    const minPanelW = Math.min(safeMaxW, PANEL_MIN_WIDTH);
+    const panelW = Math.min(safeMaxW, Math.max(minPanelW, PANEL_RESERVED_LEFT + contentW + PANEL_RIGHT_PAD));
+    const panelH = (hasSub ? 88 : 74) + (wrapped.lines.length - 1) * font.lineStep + extraSubH;
     const bottomY = params.cy - (hasSub ? 44 : 37);
     const topY = bottomY + panelH;
     const centerY = bottomY + panelH * 0.5;
@@ -624,6 +660,11 @@ export function layoutCinematicDialogue(params: CinematicDialogueParams): Cinema
     for (i = 0; i < wrapped.lines.length; i += 1) {
         bodyY.push(firstBodyY - i * font.lineStep);
     }
+    const subYLines: number[] = [];
+    const firstSubY = bottomY + 20 + extraSubH;
+    for (i = 0; i < subLines.length; i += 1) {
+        subYLines.push(firstSubY - i * subLineStep);
+    }
     return {
         font: font,
         lines: wrapped.lines,
@@ -631,6 +672,7 @@ export function layoutCinematicDialogue(params: CinematicDialogueParams): Cinema
         name: name,
         nameWidth: nameWidth,
         subText: subText,
+        subLines: subLines,
         subWidth: subWidth,
         panelW: panelW,
         panelH: panelH,
@@ -641,7 +683,8 @@ export function layoutCinematicDialogue(params: CinematicDialogueParams): Cinema
         centerY: centerY,
         nameY: nameY,
         bodyY: bodyY,
-        subY: bottomY + 20,
+        subY: firstSubY,
+        subYLines: subYLines,
         portraitCx: leftX + 24 + 26,
         portraitCy: centerY,
         dotX: leftX + panelW - 16,
@@ -704,10 +747,13 @@ export function layoutBarkDialogue(text: string, name: string, maxBubW: number):
     const lineCount = wrapped.lines.length;
     const height = topPad + nameRowH + nameBodyGap + (lineCount - 1) * font.lineStep + font.fontSize + bottomPad;
     const width = Math.min(maxBubW, Math.max(180, Math.max(nameWidth, wrapped.maxWidth) + 28));
+    // 气泡坐标系原点在左下角、Y 轴向上：名签置顶，正文由上而下排布。
+    const nameY = height - topPad - nameRowH * 0.5;
+    const firstBodyY = height - topPad - nameRowH - nameBodyGap - font.fontSize * 0.5;
     const bodyY: number[] = [];
     let i = 0;
     for (i = 0; i < lineCount; i += 1) {
-        bodyY.push(topPad + nameRowH + nameBodyGap + font.fontSize * 0.5 + i * font.lineStep);
+        bodyY.push(firstBodyY - i * font.lineStep);
     }
     return {
         font: font,
@@ -719,7 +765,7 @@ export function layoutBarkDialogue(text: string, name: string, maxBubW: number):
         name: name,
         nameWidth: nameWidth,
         textX: 14,
-        nameY: topPad + nameRowH * 0.5,
+        nameY: nameY,
         bodyY: bodyY,
     };
 }
@@ -766,16 +812,5 @@ function preferPunctuationBreak(lines: string[], maxWidth: number, fontSize: num
  * 均衡会把「小满」这类姓名拆到两行。
  */
 export function wrapBlock(text: string, maxWidth: number, fontSize: number, spacing: number): WrappedText {
-    const wrapped = wrapTextInternal(text, maxWidth, fontSize, spacing, false);
-    if (wrapped.lines.length === 2) {
-        const preferred = preferPunctuationBreak(wrapped.lines, maxWidth, fontSize, spacing);
-        if (preferred[0] !== wrapped.lines[0] || preferred[1] !== wrapped.lines[1]) {
-            const widths: number[] = [
-                measureTextWidth(preferred[0], fontSize, spacing),
-                measureTextWidth(preferred[1], fontSize, spacing),
-            ];
-            return { lines: preferred, widths: widths, maxWidth: widths[0] > widths[1] ? widths[0] : widths[1] };
-        }
-    }
-    return wrapped;
+    return wrapTextInternal(text, maxWidth, fontSize, spacing, "p");
 }

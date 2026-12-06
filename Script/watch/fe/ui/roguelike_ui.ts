@@ -667,9 +667,10 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         this.processLedgerAndCardInputs(ctx, rg, modalBlocking);
 
         if (this.sealAnim === undefined && hasOffers) {
-            const movingOrActing = Math.abs(ctx.input.moveX) > 0.15
-                || Math.abs(ctx.input.moveY) > 0.15
-                || ctx.input.jump.pressed
+            // 手柄展卷态用左摇杆/十字键切卡、R3 收束，不得把选卡方向输入误判为移动而立刻收束抽屉
+            const gpBrowsingModal = ctx.p.talentModalActive && ctx.input.inputMode === "gamepad";
+            const movingOrActing = (!gpBrowsingModal && (Math.abs(ctx.input.moveX) > 0.15 || Math.abs(ctx.input.moveY) > 0.15))
+                || (!gpBrowsingModal && ctx.input.jump.pressed)
                 || (ctx.input.fire.pressed && this.hoverSlot < 0)
                 || modalBlocking;
             if (this.drawerState === "expanded") {
@@ -765,8 +766,8 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
             return;
         }
 
-        // 手柄 R3（右摇杆按下）收束/展开筹签：与触屏徽章同语义，方便掌机先看地形再选卡
-        if (ctx.input.talentToggle && rg.offers.length > 0 && !modalBlocking) {
+        // 手柄 R3（右摇杆按下）收束/展开筹签：行军札记开启时屏蔽，避免后台误折筹签
+        if (ctx.input.talentToggle && rg.offers.length > 0 && !modalBlocking && !this.ledgerOpen) {
             ctx.input.talentToggle = false;
             const nextCompact = this.drawerState === "expanded";
             this.setCompact(nextCompact);

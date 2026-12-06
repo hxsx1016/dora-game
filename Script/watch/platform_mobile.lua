@@ -369,56 +369,10 @@ function ____exports.computeAdaptiveViewport(fullW, fullH, aspectMode) -- 169
 		controlDeckTop = controlDeckTop -- 239
 	} -- 239
 end -- 169
---- 把竖屏舞台视口换算为「全屏菜单/暂停」UI 视口（stage 覆盖整个 View，deck 归零）。
-function ____exports.computeMenuViewport(vp) -- 301
-	local scale = math.max(0.25, vp.uiFullScale) -- 302
-	local safe = vp.safe -- 303
-	return { -- 304
-		fullW = vp.fullW, -- 305
-		fullH = vp.fullH, -- 306
-		stageX = 0, -- 307
-		stageY = 0, -- 308
-		stageW = vp.fullW, -- 309
-		stageH = vp.fullH, -- 310
-		deckH = 0, -- 311
-		topBarH = 0, -- 312
-		isPortrait = vp.isPortrait, -- 313
-		portraitScale = vp.portraitScale, -- 314
-		uiScale = scale, -- 315
-		uiW = vp.uiFullW, -- 316
-		uiH = vp.uiFullH, -- 317
-		safe = safe, -- 318
-		safeUi = { -- 319
-			left = math.min( -- 320
-				160, -- 320
-				math.max(0, safe.left) / scale -- 320
-			), -- 320
-			right = math.min( -- 321
-				160, -- 321
-				math.max(0, safe.right) / scale -- 321
-			), -- 321
-			top = math.min( -- 322
-				160, -- 322
-				math.max(0, safe.top) / scale -- 322
-			), -- 322
-			bottom = math.min( -- 323
-				160, -- 323
-				math.max(0, safe.bottom) / scale -- 323
-			) -- 323
-		}, -- 323
-		portraitUi = false, -- 325
-		uiFullScale = scale, -- 326
-		uiFullW = vp.uiFullW, -- 327
-		uiFullH = vp.uiFullH, -- 328
-		infoBandY0 = 0, -- 329
-		infoBandY1 = 0, -- 330
-		controlDeckTop = 0 -- 331
-	} -- 331
-end -- 301
 --- 将全屏 View 坐标（左下原点）换算为主舞台局部坐标。
-function ____exports.viewToStage(viewX, viewY, vp) -- 336
-	local x = viewX - vp.stageX -- 341
-	local y = viewY - vp.stageY -- 342
-	return {x = x, y = y, inside = x >= 0 and x <= vp.stageW and y >= 0 and y <= vp.stageH} -- 343
-end -- 336
-return ____exports -- 336
+function ____exports.viewToStage(viewX, viewY, vp) -- 301
+	local x = viewX - vp.stageX -- 306
+	local y = viewY - vp.stageY -- 307
+	return {x = x, y = y, inside = x >= 0 and x <= vp.stageW and y >= 0 and y <= vp.stageH} -- 308
+end -- 301
+return ____exports -- 301
