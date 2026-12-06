@@ -174,8 +174,9 @@ export class Xiaoman3DTowerController {
         const texScale = mobile ? 0.5 : 1.0;
         const pw = 640;
         const ph = 420;
+        let root2d: Node.Type | undefined;
         try {
-            const root2d = Node();
+            root2d = Node();
             root2d.size = Size(pw, ph);
             root2d.scaleX = texScale;
             root2d.scaleY = texScale;
@@ -193,7 +194,7 @@ export class Xiaoman3DTowerController {
                     lb.color = col;
                     lb.anchor = Vec2(align === TextAlign.Center ? 0.5 : 0, 0.5);
                     lb.position = Vec2(x, y);
-                    root2d.addChild(lb);
+                    root2d!.addChild(lb);
                 }
                 return lb!;
             };
@@ -222,9 +223,15 @@ export class Xiaoman3DTowerController {
                 surf.visible = false;
                 this.paperSurface = surf;
                 this.container.addChild(surf);
+            } else {
+                root2d.cleanup();
+                this.paperDraw = undefined;
+                this.paperSurface = undefined;
             }
             this.redrawPaperBase(0, 0);
         } catch {
+            root2d?.cleanup();
+            this.paperDraw = undefined;
             this.paperSurface = undefined;
         }
     }

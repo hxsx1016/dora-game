@@ -6,12 +6,12 @@
  *    - 通过 u_adjustment.x 平滑调节真实画面饱和度（城门残血 0.82 → 24s 转景坠至 0.64 → 城外 0.66 → 空村 0.58/桌下 0.52 →
  *      密林 0.62 过溪湾渐回 0.86 → 北塔入室恢复 1.00；红布回忆瞬时回暖至 0.94）；
  *    - 菜单、暂停、男主正常线或饱和度接近 1.0 时自动卸载 View.postEffect，零开销零干扰；
- *    - 后处理只抓取场景根节点（Director.entry，3D 场景所在层），HUD/字幕在 Director.ui 通道不受影响；
- *      GL 系后端（Android / Web / Linux）的 Dora 抓帧合成通道会把整层 3D 场景上下翻转
- *      （v0.2.12 安卓小满线事故；xmake 版 Dora 1.10.2 上实测自定义 V 翻转片段着色器不生效，
- *      运行时 `.sc` 通道也不会执行到片段着色器），因此 GL 平台一律不挂载原生后处理，
- *      只保留 2D 情绪色罩/暗角/雨丝图层；D3D/Metal（Windows/macOS/iOS）保持内置饱和度着色器。
- *      引擎侧抓帧方向修复见 docs/原生后处理朝向与GL抓帧翻转.md 的后续方案。
+ *    - 在 Dora SSR 1.10.2 中，开启 View.postEffect 会让 Director 将 _ui 合入 Main 视图，
+ *      同时 View3D::render3D() 中的 Surface3D（以及存在任意 2D 子节点时的 View3D）会经 pushBack
+ *      排在 Main 之后直接绘制到主帧缓冲，导致 3D/Surface3D 盖死全部 Director.ui；
+ *      此外 GL 系后端抓帧还会导致 3D 场景整层上下翻转。因此在引擎上游修复前，全平台统一不挂载
+ *      View.postEffect（策略为 `off`），改由跨平台 2D 情绪色罩/暗角/雨丝图层与 3D PBR 灯光协同呈现。
+ *      引擎侧抓帧方向与视图排序问题见 docs/原生后处理朝向与GL抓帧翻转.md。
  *    - 任何异常自动安全降级，不阻断渲染。
  * 2. 2D 城门残血冰火撕裂光场（gate-hold <80% / gate-send）：
  *    - 左侧城内持续晃动的暗橘红战火逆光与残火星；
@@ -23,7 +23,7 @@
  *    - 密林冷月斜光束与溪湾破晓天际微曦、红布回忆琥珀边缘光晕、北塔暖室油灯柔晕。
  */
 
-import { App, Color, DrawNode, PlatformType, Rect, SpriteEffect, Vec2, View } from "Dora";
+import { App, Color, DrawNode, Rect, SpriteEffect, Vec2, View } from "Dora";
 import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
 import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
@@ -51,29 +51,27 @@ export interface AtmosphereGradeDebug {
 
 /**
  * 原生后处理着色器策略：
- * - `builtin`：内置 `builtin:fs_spritesaturation`（D3D12 / Metal 后端，抓帧合成朝向与场景一致）；
- * - `off`：不挂载原生后处理，仅保留 2D 情绪色罩/暗角/雨丝图层。
+ * - `builtin`：保留类型供引擎上游修复后恢复；
+ * - `off`：全平台不挂载 View.postEffect，仅保留跨平台 2D 情绪色罩/暗角/雨丝图层与 3D PBR 灯光。
  *
- * 说明：GL 系后端曾尝试 `vflip`（自定义 V 轴翻转片段着色器）路径，实测 xmake 版 Dora 1.10.2
- * 的 View.postEffect 只激活抓帧合成通道、不会执行自定义片段着色器，反而仍整层翻转；
- * 故 GL 平台永久退回 `off`，具体复现与引擎侧修复方案见 docs/原生后处理朝向与GL抓帧翻转.md。
+ * 说明：Dora SSR 1.10.2 在开启 View.postEffect 时，Director::doRender() 不再为 _ui 建独立 UI 视图，
+ * 而 View3D::render3D() 仍把 Surface3D（及存在任意 2D 子节点时的 View3D）经 pushBack 排在 Main 之后，
+ * 导致 Windows/macOS/iOS 上 3D 场景与 Surface3D 阴影/宣纸页盖在 Director.ui 之上；GL 后端还会整层上下翻转。
+ * 故全平台统一收口为 `off`。
  */
 export type ViewPostFxMode = "builtin" | "off";
 
-/** GL 系后端采用的原生后处理策略：抓帧通道会翻转 3D 场景层，必须关闭。 */
-const GL_VIEW_POST_FX_MODE: ViewPostFxMode = "off";
+/** 全平台当前原生后处理策略：在 Dora 1.10.2 引擎视图排序与 GL 抓帧翻转修复前统一关闭。 */
+const VIEW_POST_FX_MODE: ViewPostFxMode = "off";
 
-/** GL 系后端当前原生后处理策略（验收脚本据此断言平台表；不改热修开关）。 */
+/** GL 系后端当前原生后处理策略（兼容既有验收脚本接口）。 */
 export function glViewPostFxMode(): ViewPostFxMode {
-    return GL_VIEW_POST_FX_MODE;
+    return VIEW_POST_FX_MODE;
 }
 
-/** 按引擎平台决定原生后处理策略（独立可测；GL 系后端共用 GL_VIEW_POST_FX_MODE）。 */
-export function viewPostFxModeForPlatform(platform: string): ViewPostFxMode {
-    if (platform === PlatformType.Windows || platform === PlatformType.macOS || platform === PlatformType.iOS) {
-        return "builtin";
-    }
-    return GL_VIEW_POST_FX_MODE;
+/** 按引擎平台决定原生后处理策略（全平台统一返回 `off`，杜绝 3D/Surface3D 盖死 Director.ui）。 */
+export function viewPostFxModeForPlatform(_platform: string): ViewPostFxMode {
+    return VIEW_POST_FX_MODE;
 }
 
 /** 当前运行平台的原生后处理策略；任何读取异常都退回 off，绝不冒险挂载会翻转画面的着色器。 */
@@ -165,7 +163,7 @@ export class AtmosphereGradeSystem {
         this.shaderInitTried = true;
         this.postFxMode = resolveViewPostFxMode();
         if (this.postFxMode === "off") {
-            // GL 系后端（Dora 抓帧合成会翻转 3D 场景层）不挂载原生后处理。
+            // Dora 1.10.2 的 View.postEffect 存在视图排序盖死 UI 与 GL 抓帧翻转缺陷，全平台不挂载。
             this.satEffect = undefined;
             this.shaderSupported = false;
             return false;

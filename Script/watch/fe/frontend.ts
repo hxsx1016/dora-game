@@ -1349,6 +1349,7 @@ export class WatchFrontend {
                         touchOverlayVisible,
                         this.hud.hasActiveWorldPrompt(),
                         wpAlpha,
+                        this.hud.getActiveWorldPromptUiPos(),
                     );
                 }
                 const suppressBanner = this.roguelikeUi.isSuppressingRoomBanner();

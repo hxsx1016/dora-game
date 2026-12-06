@@ -591,19 +591,33 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
             const atWait = p.isGatePartnerReady();
             const nearWinch = p.isNearGateWinchZone();
             const atWinch = p.isAtGateWinch();
+            const winchOnRight = player.x < gate.winchX;
+            const dirTag = winchOnRight ? "→" : "←";
             if (p.gateNeedConfirm) {
                 if (nearWinch && atWait) {
                     return { x: gate.winchX, y: 84, keyTag: "E", label: "重新守门", urgent: true };
                 }
                 if (atWait) {
-                    return { x: player.x, y: player.y + player.h + 24, keyTag: "←", label: "回左侧绞盘重新守门", urgent: true };
+                    return {
+                        x: player.x,
+                        y: player.y + player.h + 24,
+                        keyTag: dirTag,
+                        label: winchOnRight ? "前往右侧绞盘重新守门" : "回左侧绞盘重新守门",
+                        urgent: true,
+                    };
                 }
             } else if (atWait) {
                 if (nearWinch && !atWinch) {
                     return { x: gate.winchX, y: 84, keyTag: "E", label: "启动绞盘守门", urgent: true };
                 }
                 if (!nearWinch) {
-                    return { x: player.x, y: player.y + player.h + 24, keyTag: "←", label: "小满已就位 · 回左侧绞盘", urgent: true };
+                    return {
+                        x: player.x,
+                        y: player.y + player.h + 24,
+                        keyTag: dirTag,
+                        label: winchOnRight ? "小满已就位 · 前往右侧绞盘" : "小满已就位 · 回左侧绞盘",
+                        urgent: true,
+                    };
                 }
             }
         }
@@ -675,12 +689,6 @@ export function deriveWorldPrompt(p: Play): WorldPrompt | undefined {
                 keyTag: (room.key === "c2-granary" || room.key === "city_night") ? "E 握柄 + D" : "按住 E + D",
                 label: room.key === "outside" ? "向前拉车" : "向前推车",
                 urgent: false,
-            };
-        }
-        if (room.key === "outside") {
-            return {
-                x: handleX, y: cart.baseY + cart.bodyH + 36,
-                keyTag: player.x > handleX ? "←" : "→", label: "红布车右柄", urgent: false,
             };
         }
     }

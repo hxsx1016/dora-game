@@ -45,6 +45,8 @@ export interface Xiaoman3DDebugState {
     cameraTarget: { x: number; y: number; z: number };
     drawCalls: number;
     visibleModels: number;
+    effectsReady: boolean;
+    groundSurfaceReady: boolean;
 }
 
 const EMPTY_CUE: CinematicCamContext = {
@@ -82,9 +84,10 @@ export class Xiaoman3DScene implements WorldProjection {
     readonly entities: Xiaoman3DEntities;
     private vfx3d: Xiaoman3DVfx;
 
-    private glow = DrawNode();
+    private host: Node.Type;
+    private glow: DrawNode.Type | undefined;
     private effects: Surface3D.Type | undefined;
-    private groundFx = DrawNode();
+    private groundFx: DrawNode.Type | undefined;
     private groundSurface: Surface3D.Type | undefined;
     private surfacesReady = false;
     private shadows: Record<string, Surface3D.Type> = {};
@@ -93,6 +96,7 @@ export class Xiaoman3DScene implements WorldProjection {
     private time = 0;
 
     constructor(host: Node.Type) {
+        this.host = host;
         this.camera = this.cam3d.camera;
         Director.entry.addChild(this.root);
         this.root.visible = false;
@@ -107,7 +111,7 @@ export class Xiaoman3DScene implements WorldProjection {
         });
     }
 
-    /** 惰性分配 3D 离屏贴地辅助画布（水面碎灯倒影、拾荒者视线扇形） */
+    /** 惰性分配 3D 离屏贴地辅助画布（水面碎灯倒影、拾荒者视线扇形）；禁止在构造期创建裸 2D 节点以免被 Director.entry 收养 */
     private ensureSurfaces(): void {
         if (this.surfacesReady) {
             return;
@@ -116,11 +120,13 @@ export class Xiaoman3DScene implements WorldProjection {
         const mobile = isMobilePlatform();
         const texScale = mobile ? 0.5 : 1.0;
 
+        let content: Node.Type | undefined;
         try {
-            const content = Node();
+            content = Node();
             content.scaleX = texScale;
             content.scaleY = texScale;
-            content.addChild(this.glow);
+            const glow = DrawNode();
+            content.addChild(glow);
             const effects = Surface3D(
                 content,
                 Size(20, 5),
@@ -128,18 +134,27 @@ export class Xiaoman3DScene implements WorldProjection {
             );
             if (effects !== undefined) {
                 effects.scaleX = -1;
+                this.glow = glow;
                 this.effects = effects;
                 this.root.addChild(effects);
+            } else {
+                content.cleanup();
+                this.glow = undefined;
+                this.effects = undefined;
             }
         } catch {
+            content?.cleanup();
+            this.glow = undefined;
             this.effects = undefined;
         }
 
+        let gContent: Node.Type | undefined;
         try {
-            const gContent = Node();
+            gContent = Node();
             gContent.scaleX = texScale;
             gContent.scaleY = texScale;
-            gContent.addChild(this.groundFx);
+            const groundFx = DrawNode();
+            gContent.addChild(groundFx);
             const gSurf = Surface3D(
                 gContent,
                 Size(20, 4),
@@ -148,12 +163,30 @@ export class Xiaoman3DScene implements WorldProjection {
             if (gSurf !== undefined) {
                 gSurf.angles = Vec3(90, 0, 0);
                 gSurf.scaleX = -1;
+                this.groundFx = groundFx;
                 this.groundSurface = gSurf;
                 this.root.addChild(gSurf);
+            } else {
+                gContent.cleanup();
+                this.groundFx = undefined;
+                this.groundSurface = undefined;
             }
         } catch {
+            gContent?.cleanup();
+            this.groundFx = undefined;
             this.groundSurface = undefined;
         }
+    }
+
+    /** 若运行环境不支持 Surface3D，退回到挂在 host（Director.ui 侧）的隐藏画布，绝不向 Director.entry 泄漏 2D 子节点。 */
+    private ensureFallbackDraw(existing: DrawNode.Type | undefined): DrawNode.Type {
+        if (existing !== undefined) {
+            return existing;
+        }
+        const dummy = DrawNode();
+        dummy.visible = false;
+        this.host.addChild(dummy);
+        return dummy;
     }
 
     /**
@@ -296,16 +329,20 @@ export class Xiaoman3DScene implements WorldProjection {
         }
 
         this.ensureSurfaces();
+        const glow = this.ensureFallbackDraw(this.glow);
+        this.glow = glow;
+        const groundFx = this.ensureFallbackDraw(this.groundFx);
+        this.groundFx = groundFx;
 
         const isCityGate = p.room.key === "city_night" && p.room.story?.gate !== undefined;
         const gateDoorOffset = isCityGate ? (p.room.story!.gate!.doorX - 860) : 0;
         const centerX = isCityGate ? (gateDoorOffset + 600) : ((p.room.minX + p.room.maxX) / 2);
-        this.glow.x = -centerX;
+        glow.x = -centerX;
         if (this.effects !== undefined) {
             this.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02);
         }
-        this.groundFx.x = -centerX;
-        this.groundFx.y = 0;
+        groundFx.x = -centerX;
+        groundFx.y = 0;
         if (this.groundSurface !== undefined) {
             this.groundSurface.position = Vec3(centerX / 100, 0.015, 0);
         }
@@ -340,8 +377,8 @@ export class Xiaoman3DScene implements WorldProjection {
         cam.projection = this;
         if (p.room.key === "village") p.bottleMapper = this.villageBottlePoint;
 
-        this.glow.clear();
-        this.groundFx.clear();
+        glow.clear();
+        groundFx.clear();
 
         // 贴地接触影（配合主方向光实时阴影）
         for (const key in this.shadows) {
@@ -368,8 +405,8 @@ export class Xiaoman3DScene implements WorldProjection {
             safeDt,
             eye.x,
             eye.z,
-            this.glow,
-            this.groundFx,
+            glow,
+            groundFx,
             this.vfx3d,
             richCue,
             (trauma: number) => {
@@ -382,16 +419,21 @@ export class Xiaoman3DScene implements WorldProjection {
     private placeShadow(key: string, x: number, y: number, depth: number, rx: number, rz: number, opacity: number = 1): void {
         let surface = this.shadows[key];
         if (surface === undefined) {
+            let content: DrawNode.Type | undefined;
             try {
-                const content = DrawNode();
+                content = DrawNode();
                 content.drawCircle(Vec2(0, 0), 50, Color(8, 10, 14, 138));
                 const created = Surface3D(content, Size(1, 1), Size(100, 100));
-                if (created === undefined) return;
+                if (created === undefined) {
+                    content.cleanup();
+                    return;
+                }
                 surface = created;
                 surface.angles = Vec3(90, 0, 0);
                 this.root.addChild(surface);
                 this.shadows[key] = surface;
             } catch {
+                content?.cleanup();
                 return;
             }
         }
@@ -469,6 +511,8 @@ export class Xiaoman3DScene implements WorldProjection {
             cameraTarget: this.cam3d.getTarget(),
             drawCalls: stats !== undefined ? stats.drawCalls : 0,
             visibleModels: stats !== undefined ? stats.visibleModels : 0,
+            effectsReady: this.effects !== undefined,
+            groundSurfaceReady: this.groundSurface !== undefined,
         };
     }
 }

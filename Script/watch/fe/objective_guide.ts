@@ -121,6 +121,93 @@ function findNearestAliveEnemy(p: Play, preferWarning: boolean = false): { x: nu
     return bestAny;
 }
 
+interface ZoneEnemyInfo {
+    x: number;
+    y: number;
+    h: number;
+    depth: number;
+    warn: boolean;
+    kind: string;
+}
+
+/**
+ * 在无缝大地图的当前解锁分区 [minX, maxX] 内查找活跃交战敌兵（忽略草靶与身后过远敌兵）：
+ * - 优先返回正在举铳预警（warnT > 0）的最近威胁；
+ * - 否则返回警戒带（身后 180u / 前方 520u，持盾手 620u）内最近敌兵。
+ */
+function findActiveZoneEnemy(p: Play, minX: number, maxX: number): ZoneEnemyInfo | undefined {
+    const px = p.player.x;
+    let bestWarn: ZoneEnemyInfo | undefined;
+    let bestWarnDist = 1e9;
+    let bestNear: ZoneEnemyInfo | undefined;
+    let bestNearDist = 1e9;
+    let i = 0;
+    for (i = 0; i < p.enemies.length; i++) {
+        const e = p.enemies[i];
+        if (!e.alive || e.kind === "target") continue;
+        if (e.x < minX || e.x > maxX) continue;
+        const kind = e.kind ?? "gunner";
+        const warn = e.warnT > 0;
+        const dx = e.x - px;
+        const adx = Math.abs(dx);
+        const aheadCap = kind === "shield" ? 620 : (kind === "breaker" ? 560 : 520);
+        const engaged = warn || (dx >= -180 && dx <= aheadCap);
+        if (!engaged) continue;
+        const info: ZoneEnemyInfo = { x: e.x, y: e.y, h: e.h, depth: e.depth ?? 0, warn, kind };
+        if (warn && adx < bestWarnDist) {
+            bestWarnDist = adx;
+            bestWarn = info;
+        }
+        if (adx < bestNearDist) {
+            bestNearDist = adx;
+            bestNear = info;
+        }
+    }
+    return bestWarn ?? bestNear;
+}
+
+function hasAliveZoneEnemy(p: Play, minX: number, maxX: number): boolean {
+    let i = 0;
+    for (i = 0; i < p.enemies.length; i++) {
+        const e = p.enemies[i];
+        if (e.alive && e.kind !== "target" && e.x >= minX && e.x <= maxX) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function makeZoneEnemyWaypoint(id: string, enemy: ZoneEnemyInfo, primary: boolean): ObjectiveWaypoint {
+    const label = enemy.warn
+        ? "举铳来敌"
+        : (enemy.kind === "shield" ? "持盾敌兵" : (enemy.kind === "breaker" ? "破障敌兵" : "前方敌兵"));
+    return {
+        id,
+        label,
+        category: "combat",
+        worldX: enemy.x,
+        worldY: enemy.y + enemy.h + 22,
+        depth: enemy.depth,
+        primary,
+        urgent: enemy.warn,
+        depthAlignTolerance: 0,
+        promptYieldRadius: 0,
+    };
+}
+
+function combatHeadlineForEnemy(enemy: ZoneEnemyInfo, defaultText: string): string {
+    if (enemy.warn) {
+        return "敌兵已举铳 —— 贴掩体按 [Shift] 避弹，待间隙左键还击！";
+    }
+    if (enemy.kind === "shield") {
+        return "持盾敌兵逼近 —— 翻滚绕侧或集火破盾击倒";
+    }
+    if (enemy.kind === "breaker") {
+        return "破障敌兵压近 —— 趁其近身前左键点射拦截";
+    }
+    return defaultText;
+}
+
 function countAliveEnemies(p: Play): number {
     let n = 0;
     let i = 0;
@@ -244,7 +331,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
 
     // ── 关闭「游戏辅助」时的沉浸低引导兼容模式（不返回任何空间信标） ──
     if (!assistHintsEnabled) {
-        if (key === "c2-granary") {
+        if (key === "c2-granary" || (key === "city_night" && p.phase === "city-explore" && p.player.x >= 3880 && p.player.x < 5340)) {
             return { actorRole: role, cue: "", headline: resolveGranaryHeadline(p, false), urgent: false, waypoints: [] };
         }
         if (p.childMode && key === "outside" && p.checkpoint < p.room.arch.x1) {
@@ -1671,9 +1758,10 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
     if (key === "tower") {
         const doorX = p.room.story?.tower?.doorX ?? (p.ox + 445);
         const deskX = p.ox + 605;
+        const towerRole = actorRoleOf(p);
         if (p.phase === "tower-wait") {
             return {
-                actorRole: "xiaoman",
+                actorRole: towerRole,
                 cue: "行",
                 headline: "走到北塔木门前按 [E] 轻叩两下",
                 urgent: false,
@@ -1693,7 +1781,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
         }
         if (p.phase === "tower-enter") {
             return {
-                actorRole: "xiaoman",
+                actorRole: towerRole,
                 cue: "行",
                 headline: "塔门已开，向右跨过门槛走向值夜桌",
                 urgent: false,
@@ -1842,12 +1930,14 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
     // ── 16. 第一幕无缝夜城（city_night）：周家后屋 → 集市布行 → 牌楼候检院 → 军粮棚 → 北城门 ──
     if (key === "city_night") {
         const px = p.player.x;
+        const lag = makeLaggingCompanionWaypoint(p);
         if (p.phase === "prologue-escape") {
             return {
                 actorRole: "xiaoman",
                 cue: "危",
                 headline: "快向右奔跑躲进倒柜后方！",
                 urgent: true,
+                stepProgress: { current: 1, total: 3 },
                 waypoints: [{
                     id: "cn_cab", label: "倒柜躲避", category: "defend",
                     worldX: p.ox + PROLOGUE_CABINET_LOCAL_X, worldY: 42, depth: 0,
@@ -1862,6 +1952,7 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 cue: "行",
                 headline: "按 [W/S] 绕过倒柜走近小满，按 [E] 递出红布袋与铜腰牌",
                 urgent: false,
+                stepProgress: { current: 2, total: 3 },
                 waypoints: [{
                     id: "cn_give", label: "倒柜后小满", category: "interact",
                     worldX: p.partner.x, worldY: p.partner.y + p.partner.h + 24, depth: p.partner.depth,
@@ -1870,149 +1961,552 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
             };
         }
         if (p.phase === "prologue-follow") {
+            const wps: ObjectiveWaypoint[] = [{
+                id: "cn_house_door", label: "周家屋门", category: "move",
+                worldX: 650, worldY: 74, depth: 0, primary: true,
+                groundRingRadius: 24, groundY: 0,
+                depthAlignTolerance: 0, promptYieldRadius: 68,
+            }];
+            if (lag !== undefined) wps.push(lag);
             return {
                 actorRole: "zhoushu",
                 cue: "行",
                 headline: "带小满走出周家屋门，经后院往城西集市",
                 urgent: false,
-                waypoints: [{
-                    id: "cn_house_door", label: "周家屋门", category: "move",
-                    worldX: 650, worldY: 74, depth: 0, primary: true,
-                    depthAlignTolerance: 0, promptYieldRadius: 68,
-                }],
+                stepProgress: { current: 3, total: 3 },
+                waypoints: wps,
             };
         }
         if (p.phase === "city-explore") {
-            // 找前方最近存活敌兵（同区 460u 内）
-            let nearEnemyX = -1;
-            let nearEnemyD = 1e9;
-            let ei = 0;
-            for (ei = 0; ei < p.enemies.length; ei++) {
-                const e = p.enemies[ei];
-                if (e.alive && e.x >= px - 140 && e.x <= px + 520) {
-                    const d = Math.abs(e.x - px);
-                    if (d < nearEnemyD) { nearEnemyD = d; nearEnemyX = e.x; }
+            // ── 分区 1：后院 (660..940) 与城西集市布行 (940..2740) ──
+            if (px < 2740) {
+                if (px < 940) {
+                    const wps: ObjectiveWaypoint[] = [{
+                        id: "cn_yard_gate", label: "院门入集市", category: "move",
+                        worldX: 930, worldY: 74, depth: 0, primary: true,
+                        groundRingRadius: 24, groundY: 0,
+                        depthAlignTolerance: 0, promptYieldRadius: 64,
+                    }];
+                    if (lag !== undefined) wps.push(lag);
+                    return {
+                        actorRole: "zhoushu",
+                        cue: "行",
+                        headline: "护小满穿过后院，经院门前往城西集市",
+                        urgent: false,
+                        stepProgress: { current: 1, total: 3 },
+                        waypoints: wps,
+                    };
                 }
-            }
-            if (nearEnemyX >= 0) {
+                const z1Enemy = findActiveZoneEnemy(p, 900, 2760);
+                const s2Board = findBoxById(p, "s2_board");
+                const z1HasRemaining = hasAliveZoneEnemy(p, 900, 2760);
+                if (z1Enemy !== undefined) {
+                    const wps: ObjectiveWaypoint[] = [makeZoneEnemyWaypoint("cn_z1_enemy", z1Enemy, true)];
+                    if (s2Board !== undefined && !s2Board.broken && !s2Board.hidden && Math.abs(px - s2Board.cx) <= 280) {
+                        wps.push({
+                            id: "cn_s2_board", label: "布行窗板", category: "interact",
+                            worldX: s2Board.cx, worldY: Math.min(82, s2Board.y1 + 10), depth: s2Board.depth,
+                            primary: false, depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                        });
+                    }
+                    wps.push({
+                        id: "cn_archway", label: "石牌楼", category: "move",
+                        worldX: 2880, worldY: 84, depth: 0, primary: false,
+                        depthAlignTolerance: 0, promptYieldRadius: 64,
+                    });
+                    return {
+                        actorRole: "zhoushu",
+                        cue: z1Enemy.warn ? "危" : "战",
+                        headline: combatHeadlineForEnemy(z1Enemy, "贴掩体按 [Shift] 避弹，左键点射清除前方敌兵"),
+                        urgent: z1Enemy.warn,
+                        stepProgress: { current: 2, total: 3 },
+                        waypoints: wps,
+                    };
+                }
+                const wps: ObjectiveWaypoint[] = [{
+                    id: "cn_archway", label: "石牌楼", category: "move",
+                    worldX: 2880, worldY: 84, depth: 0, primary: true,
+                    groundRingRadius: 28, groundY: 0,
+                    depthAlignTolerance: 0, promptYieldRadius: 64,
+                }];
+                if (s2Board !== undefined && !s2Board.broken && !s2Board.hidden && Math.abs(px - s2Board.cx) <= 240) {
+                    wps.push({
+                        id: "cn_s2_board", label: "布行窗板", category: "interact",
+                        worldX: s2Board.cx, worldY: Math.min(82, s2Board.y1 + 10), depth: s2Board.depth,
+                        primary: false, depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                    });
+                }
+                if (lag !== undefined) wps.push(lag);
                 return {
                     actorRole: "zhoushu",
-                    cue: "战",
-                    headline: "贴掩体按 [Shift] 避弹，左键点射清除前方敌兵",
+                    cue: "行",
+                    headline: z1HasRemaining
+                        ? "护小满穿过城西集市与布行，向东赴石牌楼"
+                        : "集市道路已通，护小满向东赴石牌楼",
                     urgent: false,
-                    waypoints: [],
+                    stepProgress: { current: z1HasRemaining ? 2 : 3, total: 3 },
+                    waypoints: wps,
                 };
             }
-            if (px < 2740) {
-                return { actorRole: "zhoushu", cue: "行", headline: "护小满穿过城西集市与布行，向东赴石牌楼", urgent: false, waypoints: [] };
-            }
-            if (px < 3880 && !p.run.c1Latch) {
-                return {
-                    actorRole: "zhoushu", cue: "锁",
-                    headline: "清完候检院巡卒，走到粮棚侧门前按 [E] 抬起横闩",
-                    urgent: false,
-                    waypoints: [{
+
+            // ── 分区 2A：石牌楼与候检院 (2740..3880) ──
+            if (px < 3880) {
+                if (!p.run.c1Latch) {
+                    const z2aEnemy = findActiveZoneEnemy(p, 2740, 3826);
+                    const latchBox = findBoxById(p, "c1_latch");
+                    const latchX = latchBox?.cx ?? 3746;
+                    const latchY = latchBox !== undefined ? Math.min(72, latchBox.y1 + 4) : 56;
+                    const latchWp: ObjectiveWaypoint = {
                         id: "cn_c1_latch", label: "粮棚侧门横闩", category: "interact",
-                        worldX: 3746, worldY: 56, depth: 0, primary: true,
+                        worldX: latchX, worldY: latchY, depth: latchBox?.depth ?? 0,
+                        primary: z2aEnemy === undefined,
+                        groundRingRadius: z2aEnemy === undefined ? 24 : 0, groundY: 0,
                         depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
-                    }],
+                    };
+                    if (z2aEnemy !== undefined) {
+                        return {
+                            actorRole: "zhoushu",
+                            cue: z2aEnemy.warn ? "危" : "战",
+                            headline: combatHeadlineForEnemy(z2aEnemy, "清除候检院巡卒，再到粮棚侧门前按 [E] 抬起横闩"),
+                            urgent: z2aEnemy.warn,
+                            stepProgress: { current: 1, total: 4 },
+                            waypoints: [makeZoneEnemyWaypoint("cn_z2a_enemy", z2aEnemy, true), latchWp],
+                        };
+                    }
+                    const wps: ObjectiveWaypoint[] = [latchWp];
+                    if (lag !== undefined) wps.push(lag);
+                    return {
+                        actorRole: "zhoushu",
+                        cue: "锁",
+                        headline: "走到粮棚侧门横闩前（中道），按 [E] 抬起横闩开道",
+                        urgent: false,
+                        stepProgress: { current: 1, total: 4 },
+                        waypoints: wps,
+                    };
+                }
+                const wps: ObjectiveWaypoint[] = [{
+                    id: "cn_granary_enter", label: "进军粮棚", category: "move",
+                    worldX: 3920, worldY: 74, depth: 0, primary: true,
+                    groundRingRadius: 26, groundY: 0,
+                    depthAlignTolerance: 0, promptYieldRadius: 64,
+                }];
+                if (lag !== undefined) wps.push(lag);
+                return {
+                    actorRole: "zhoushu",
+                    cue: "行",
+                    headline: "侧门已开，带小满穿过门洞进入军粮棚",
+                    urgent: false,
+                    stepProgress: { current: 2, total: 4 },
+                    waypoints: wps,
                 };
             }
+
+            // ── 分区 2B：军粮棚与红布板车 (3880..5340) ──
             if (px < 5340) {
+                const z2bEnemy = findActiveZoneEnemy(p, 3840, 5264);
+                const cart = p.room.cart;
+                const cartDepth = cart.depth ?? 0;
+                const handleX = p.cartAxle + cart.handleOffset;
                 if (!p.cartDocked) {
+                    if (p.gripping) {
+                        const wps: ObjectiveWaypoint[] = [{
+                            id: "cn_cart_dock", label: "石槽轮窝", category: "move",
+                            worldX: cart.endX, worldY: 38, depth: cartDepth, primary: true,
+                            groundRingRadius: 30, groundY: cart.baseY,
+                            depthAlignTolerance: 0, promptYieldRadius: 56,
+                        }];
+                        if (z2bEnemy !== undefined) {
+                            wps.push(makeZoneEnemyWaypoint("cn_z2b_enemy", z2bEnemy, false));
+                        }
+                        return {
+                            actorRole: "zhoushu",
+                            cue: z2bEnemy?.warn ? "危" : "车",
+                            headline: z2bEnemy?.warn
+                                ? "敌兵举铳 —— 松开避弹或借车体挡弹，把车推入右侧轮窝"
+                                : "按住 [D] 将红布板车推入右侧石槽轮窝",
+                            urgent: z2bEnemy?.warn === true,
+                            stepProgress: { current: 2, total: 4 },
+                            waypoints: wps,
+                        };
+                    }
+                    const handleWp: ObjectiveWaypoint = {
+                        id: "cn_cart", label: "红布车柄", category: "interact",
+                        worldX: handleX, worldY: 42, depth: cartDepth,
+                        primary: true,
+                        groundRingRadius: 24, groundY: cart.baseY,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 64,
+                    };
+                    const blockingEnemy = z2bEnemy !== undefined
+                        && (z2bEnemy.warn || z2bEnemy.x < handleX + 60 || Math.abs(z2bEnemy.x - px) < 260);
+                    if (blockingEnemy && z2bEnemy !== undefined) {
+                        handleWp.primary = false;
+                        handleWp.groundRingRadius = 0;
+                        return {
+                            actorRole: "zhoushu",
+                            cue: z2bEnemy.warn ? "危" : "战",
+                            headline: combatHeadlineForEnemy(z2bEnemy, "清除粮棚敌兵，再握住红布板车车柄推入轮窝"),
+                            urgent: z2bEnemy.warn,
+                            stepProgress: { current: 2, total: 4 },
+                            waypoints: [makeZoneEnemyWaypoint("cn_z2b_enemy", z2bEnemy, true), handleWp],
+                        };
+                    }
+                    const wps: ObjectiveWaypoint[] = [handleWp];
+                    const curtain = findBoxById(p, "c2_curtain");
+                    const post = findBoxById(p, "c2_post");
+                    if (curtain !== undefined && curtain.hidden && post !== undefined && !post.broken && Math.abs(px - post.cx) <= 320) {
+                        wps.push({
+                            id: "cn_c2_post", label: "拉下木帘", category: "interact",
+                            worldX: post.cx, worldY: 76, depth: post.depth,
+                            primary: false, depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                        });
+                    }
+                    wps.push({
+                        id: "cn_cart_dock", label: "石槽轮窝", category: "move",
+                        worldX: cart.endX, worldY: 38, depth: cartDepth, primary: false,
+                        groundRingRadius: 26, groundY: cart.baseY,
+                        depthAlignTolerance: 0, promptYieldRadius: 56,
+                    });
+                    if (z2bEnemy !== undefined) {
+                        wps.push(makeZoneEnemyWaypoint("cn_z2b_enemy", z2bEnemy, false));
+                    }
                     return {
-                        actorRole: "zhoushu", cue: "车",
-                        headline: "握住红布板车车柄 [E]，按 [D] 推入石槽轮窝",
+                        actorRole: "zhoushu",
+                        cue: "车",
+                        headline: resolveGranaryHeadline(p, true),
                         urgent: false,
-                        waypoints: [{
-                            id: "cn_cart", label: "红布板车", category: "interact",
-                            worldX: p.cartAxle + p.room.cart.handleOffset, worldY: 42, depth: 0, primary: true,
-                            depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 64,
-                        }],
+                        stepProgress: { current: 2, total: 4 },
+                        waypoints: wps,
                     };
                 }
                 if (!p.run.c2Latch) {
+                    const latchBox = findBoxById(p, "c2_latch");
+                    const latchWp: ObjectiveWaypoint = {
+                        id: "cn_c2_latch", label: "连杆抬闩", category: "interact",
+                        worldX: latchBox?.cx ?? 5056, worldY: 56, depth: latchBox?.depth ?? 0,
+                        primary: true, groundRingRadius: 24, groundY: 0,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
+                    };
+                    const wps: ObjectiveWaypoint[] = [latchWp];
+                    if (z2bEnemy !== undefined) {
+                        wps.push(makeZoneEnemyWaypoint("cn_z2b_enemy", z2bEnemy, false));
+                    }
                     return {
-                        actorRole: "zhoushu", cue: "锁",
-                        headline: "车轮已入窝 —— 到连杆前按 [E] 抬闩打开北城门通道",
-                        urgent: false,
-                        waypoints: [{
-                            id: "cn_c2_latch", label: "连杆抬闩", category: "interact",
-                            worldX: 5056, worldY: 56, depth: 0, primary: true,
-                            depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 62,
-                        }],
+                        actorRole: "zhoushu",
+                        cue: z2bEnemy?.warn ? "危" : "锁",
+                        headline: z2bEnemy?.warn
+                            ? "注意敌兵举铳 —— 贴掩体还击后到连杆前按 [E] 抬闩"
+                            : "车轮已入窝 —— 到右侧连杆前按 [E] 抬闩打开北城门通道",
+                        urgent: z2bEnemy?.warn === true,
+                        stepProgress: { current: 3, total: 4 },
+                        waypoints: wps,
                     };
                 }
             }
-            return { actorRole: "zhoushu", cue: "行", headline: "直行走出军粮棚，进入北城门广场", urgent: false, waypoints: [] };
+
+            // ── 粮棚通道已开，直赴北城门广场 (x >= 5540 无缝转入 gate-idle) ──
+            const exitWps: ObjectiveWaypoint[] = [{
+                id: "cn_gate_square", label: "北城门广场", category: "move",
+                worldX: 5560, worldY: 74, depth: 0, primary: true,
+                groundRingRadius: 30, groundY: 0,
+                depthAlignTolerance: 0, promptYieldRadius: 64,
+            }];
+            if (lag !== undefined) exitWps.push(lag);
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "直行走出军粮棚，进入北城门广场",
+                urgent: false,
+                stepProgress: { current: 4, total: 4 },
+                waypoints: exitWps,
+            };
         }
-        // 北城门守点段（gate-idle / gate-hold / gate-send / gate-wait / gate-walk）
+
+        // ── 分区 3：北城门守点与分叉（gate-idle / gate-hold / gate-send / gate-wait / gate-walk）──
         const g = p.room.story?.gate;
         if (g !== undefined) {
             if (p.phase === "gate-idle") {
+                const partnerReady = p.isGatePartnerReady();
+                const nearWinch = p.isNearGateWinchZone();
+                const atWinch = p.isAtGateWinch();
+                const winchOnRight = px < g.winchX;
+                const sideZh = winchOnRight ? "右侧" : "左侧";
+                const needReturn = !p.gateNeedConfirm && partnerReady && !atWinch;
+                const urgent = p.gateNeedConfirm || needReturn;
+                const headline = p.gateNeedConfirm
+                    ? (nearWinch ? "按 [E] 确认重新开启 45 秒守门" : ("前往" + sideZh + "绞盘按 [E] 重新开启 45 秒守门"))
+                    : (needReturn
+                        ? ("小满已到门洞 —— 速到" + sideZh + "绞盘中道（或近处按 [E]）开启守点")
+                        : (atWinch
+                            ? "守在绞盘处，待小满至右侧门洞即开启 45 秒守点"
+                            : ("前往" + sideZh + "绞盘就位，待小满至门洞开启 45 秒守点")));
                 return {
-                    actorRole: "zhoushu", cue: "守",
-                    headline: p.isGatePartnerReady() ? "小满已躲进门洞 —— 回到左侧绞盘启动守城门" : "护小满走到右侧城门洞，再回左侧绞盘拉升铁闸",
-                    urgent: true,
+                    actorRole: "zhoushu",
+                    cue: p.gateNeedConfirm ? "警" : "守",
+                    headline,
+                    urgent,
+                    stepProgress: { current: 1, total: 4 },
                     waypoints: [{
-                        id: "cn_winch", label: "城门绞盘", category: "defend",
-                        worldX: g.winchX, worldY: 64, depth: 0, primary: true, urgent: true,
-                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 68,
+                        id: "cn_winch", label: needReturn ? "绞盘就位" : "城门绞盘", category: "defend",
+                        worldX: g.winchX, worldY: 66, depth: 0, primary: true, urgent,
+                        groundRingRadius: 34, groundY: 0,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 56,
                     }],
                 };
             }
             if (p.phase === "gate-hold") {
                 const remain = Math.max(0, Math.ceil((g.holdTicks - p.gateTick) / 60));
+                const enemy = findNearestAliveEnemy(p, true);
+                const hasAlive = enemy !== undefined;
+                const threatened = enemy !== undefined && enemy.warn;
+                const wrongSide = p.coverHug && hasAlive && !p.coverBlocking;
+                const barricadeCoverX = g.doorX - 358; // 6182，紧贴街垒左侧（6200..6280）
+                const wps: ObjectiveWaypoint[] = [];
+                if (enemy !== undefined) {
+                    wps.push({
+                        id: "cn_gate_enemy",
+                        label: threatened ? "举铳来敌" : "来犯敌兵",
+                        category: "combat",
+                        worldX: enemy.x,
+                        worldY: enemy.y + enemy.h + 22,
+                        depth: enemy.depth,
+                        primary: true,
+                        urgent: threatened,
+                        depthAlignTolerance: 0,
+                        promptYieldRadius: 0,
+                    });
+                }
+                if (wrongSide || !p.coverHug || wps.length === 0) {
+                    wps.push({
+                        id: "cn_gate_barricade",
+                        label: enemy === undefined ? "守住街垒" : "街垒左侧掩体",
+                        category: "defend",
+                        worldX: barricadeCoverX,
+                        worldY: 52,
+                        depth: 0,
+                        primary: enemy === undefined,
+                        urgent: wrongSide,
+                        groundRingRadius: 22,
+                        groundY: 0,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH,
+                        promptYieldRadius: 68,
+                    });
+                }
+                const lowHp = p.hp * 100 < 80 * Math.max(1, p.maxHp);
+                const headline = threatened
+                    ? ("敌兵举铳（余 " + remain + " 秒）—— 贴街垒按 [Shift] 挡弹或先手击倒！")
+                    : (wrongSide
+                        ? "背向来敌无法挡弹 —— 换到街垒左侧贴靠挡弹！"
+                        : ("死守北城门（余 " + remain + " 秒）· 贴街垒按 [Shift] 挡弹并瞄射"));
                 return {
-                    actorRole: "zhoushu", cue: "守",
-                    headline: "死守北城门（余 " + remain + " 秒）· 贴街垒按 [Shift] 挡弹，保住体力",
-                    urgent: p.hp * 100 < 80 * Math.max(1, p.maxHp),
-                    waypoints: [],
+                    actorRole: "zhoushu",
+                    cue: (threatened || wrongSide) ? "警" : "守",
+                    headline,
+                    urgent: threatened || wrongSide || lowHp,
+                    stepProgress: { current: 2, total: 4 },
+                    waypoints: wps,
                 };
             }
             if (p.phase === "gate-send") {
                 return {
-                    actorRole: "zhoushu", cue: "送",
+                    actorRole: "zhoushu",
+                    cue: "送",
                     headline: "铁闸已起 —— 速到城门洞边按 [E] 送小满出城",
                     urgent: true,
+                    stepProgress: { current: 3, total: 4 },
                     waypoints: [{
                         id: "cn_gate_send", label: "送小满出城", category: "interact",
                         worldX: g.doorX, worldY: 74, depth: 0, primary: true, urgent: true,
-                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 68,
+                        groundRingRadius: 34, groundY: 0,
+                        depthAlignTolerance: INTERACT_DEPTH_REACH, promptYieldRadius: 64,
                     }],
                 };
             }
             if (p.phase === "gate-wait") {
-                return { actorRole: "xiaoman", cue: "牵", headline: "门内传来两下轻敲 —— 长按 [E] 牵起哥哥的手", urgent: true, waypoints: [] };
+                return {
+                    actorRole: "xiaoman",
+                    cue: "牵",
+                    headline: "门内传来两下轻敲 —— 持续按住 [E] 牵起哥哥的手（勿松手）",
+                    urgent: true,
+                    stepProgress: { current: 4, total: 4 },
+                    waypoints: [{
+                        id: "cn_gate_hand", label: "伸手牵起", category: "interact",
+                        worldX: g.doorX + 30, worldY: 84, depth: 0, primary: true, urgent: true,
+                        groundRingRadius: 24, groundY: 0,
+                        depthAlignTolerance: 0, promptYieldRadius: 80,
+                    }],
+                };
             }
             if (p.phase === "gate-walk") {
-                return { actorRole: "xiaoman", cue: "行", headline: "向北走出城门，顺着远方微灯去北塔", urgent: false, waypoints: [] };
+                return {
+                    actorRole: "xiaoman",
+                    cue: "行",
+                    headline: "向北走出城门，顺着远方微灯去北塔",
+                    urgent: false,
+                    stepProgress: { current: 4, total: 4 },
+                    waypoints: [{
+                        id: "cn_gate_exit", label: "城外北路", category: "move",
+                        worldX: g.exitX, worldY: 74, depth: 0, primary: true,
+                        groundRingRadius: 28, groundY: 0,
+                        depthAlignTolerance: 0, promptYieldRadius: 68,
+                    }],
+                };
             }
         }
     }
 
-    // ── 17. 第二幕男主线连续北山道（north_road）──
+    // ── 17. 第二幕男主线连续北山道（north_road）：城外高石阶 → 突围赴避风棚 → 工台改制 → 危崖赴北塔 ──
     if (key === "north_road") {
         const px = p.player.x;
+        const carryX = p.room.story?.gatepath?.carryX ?? 760;
+        const exitX = p.room.campaign?.exitX ?? 5440;
+        const lag = makeLaggingCompanionWaypoint(p);
+
+        // ── A1 段：牵手走到高石阶自动背起小满 ──
         if (!p.northCarryDone) {
-            return { actorRole: "zhoushu", cue: "行", headline: "牵小满沿城外残坊向东行至高石阶，背起她上山", urgent: false, waypoints: [] };
+            const wps: ObjectiveWaypoint[] = [{
+                id: "nr_stairs", label: "高石阶背起", category: "move",
+                worldX: carryX, worldY: 64, depth: 0, primary: true,
+                groundRingRadius: 32, groundY: 36,
+                depthAlignTolerance: 0, promptYieldRadius: 56,
+            }];
+            if (lag !== undefined) wps.push(lag);
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "牵小满沿城外残坊向东行至高石阶，背起她上山",
+                urgent: false,
+                stepProgress: { current: 1, total: 5 },
+                waypoints: wps,
+            };
         }
-        if (px >= 2420 && px <= 3060) {
-            if (p.run.story.craftedWeapon === "") {
+
+        // ── A2 段：背负小满沿山道突围赴山腰避风棚 (760..2460) ──
+        if (!p.northBenchRestDone) {
+            const segAEnemy = findActiveZoneEnemy(p, carryX - 60, 2460);
+            const shelterWp: ObjectiveWaypoint = {
+                id: "nr_shelter", label: "山腰避风棚", category: "move",
+                worldX: 2460, worldY: 74, depth: 0,
+                primary: segAEnemy === undefined,
+                groundRingRadius: segAEnemy === undefined ? 34 : 0, groundY: 0,
+                depthAlignTolerance: 0, promptYieldRadius: 68,
+            };
+            if (segAEnemy !== undefined) {
                 return {
-                    actorRole: "zhoushu", cue: "工",
-                    headline: "在山腰避风棚工台前按 [E] 改制火铳（也可直接继续东行）",
-                    urgent: false,
-                    waypoints: [{
-                        id: "nr_bench", label: "改制工台", category: "interact",
-                        worldX: 2620, worldY: 54, depth: 0, primary: true,
-                        depthAlignTolerance: 0, promptYieldRadius: 72,
-                    }],
+                    actorRole: "zhoushu",
+                    cue: segAEnemy.warn ? "危" : "战",
+                    headline: combatHeadlineForEnemy(segAEnemy, "背负小满借掩体突围，清除前方山道敌兵"),
+                    urgent: segAEnemy.warn,
+                    stepProgress: { current: 2, total: 5 },
+                    waypoints: [makeZoneEnemyWaypoint("nr_z0_enemy", segAEnemy, true), shelterWp],
                 };
             }
-            return { actorRole: "zhoushu", cue: "行", headline: "可对草靶试射新铳，或向东离棚背起小满冲刺北塔", urgent: false, waypoints: [] };
+            const wps: ObjectiveWaypoint[] = [shelterWp];
+            // 若改制材料不足且近处有未拾取松木/铜铃，提供视野内次级信标
+            const needWood = p.run.inventory.wood < 2;
+            const needBell = p.run.inventory.bell < 2;
+            let pi = 0;
+            for (pi = 0; pi < p.pickups.length; pi++) {
+                const pk = p.pickups[pi];
+                if (p.run.taken[pk.id] === true) continue;
+                const wanted = (pk.kind === "wood" && needWood) || (pk.kind === "bell" && needBell);
+                if (wanted && pk.x <= 2440 && Math.abs(pk.x - px) <= 340) {
+                    wps.push({
+                        id: "nr_pk_" + pk.id, label: pk.label, category: "interact",
+                        worldX: pk.x, worldY: pk.y + 38, depth: pk.depth ?? 0,
+                        primary: false, depthAlignTolerance: 0, promptYieldRadius: 48,
+                    });
+                    break;
+                }
+            }
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "背负小满沿北山道东行，前往山腰避风棚歇脚",
+                urgent: false,
+                stepProgress: { current: 2, total: 5 },
+                waypoints: wps,
+            };
         }
-        return { actorRole: "zhoushu", cue: "行", headline: "背负小满沿北山道突围，直抵远方北塔孤灯", urgent: false, waypoints: [] };
+
+        // ── B 段：山腰避风棚工台改制与试射 (northBenchRestDone && !carryOn) ──
+        if (!p.carryOn && px < 3080) {
+            if (p.run.story.craftedWeapon === "") {
+                return {
+                    actorRole: "zhoushu",
+                    cue: "工",
+                    headline: p.inCraftBenchReach()
+                        ? "按 [E] 打开改制工台强化火铳（也可直接继续东行）"
+                        : "在山腰避风棚工台前按 [E] 改制火铳（也可直接继续东行）",
+                    urgent: false,
+                    stepProgress: { current: 3, total: 5 },
+                    waypoints: [
+                        {
+                            id: "nr_bench", label: "改制工台", category: "interact",
+                            worldX: 2620, worldY: 54, depth: 0, primary: true,
+                            groundRingRadius: 36, groundY: 0,
+                            depthAlignTolerance: 0, promptYieldRadius: 72,
+                        },
+                        {
+                            id: "nr_leave_shelter", label: "东行离棚", category: "move",
+                            worldX: 3080, worldY: 74, depth: 0, primary: false,
+                            depthAlignTolerance: 0, promptYieldRadius: 64,
+                        },
+                    ],
+                };
+            }
+            const wps: ObjectiveWaypoint[] = [{
+                id: "nr_leave_shelter", label: "离棚赴北塔", category: "move",
+                worldX: 3080, worldY: 74, depth: 0, primary: true,
+                groundRingRadius: 30, groundY: 0,
+                depthAlignTolerance: 0, promptYieldRadius: 64,
+            }];
+            if (px < 2860) {
+                wps.push({
+                    id: "nr_target", label: "草靶试射", category: "combat",
+                    worldX: 2860, worldY: 96, depth: 16, primary: false,
+                    depthAlignTolerance: 0, promptYieldRadius: 48,
+                });
+            }
+            return {
+                actorRole: "zhoushu",
+                cue: "行",
+                headline: "可对草靶试射新铳，向东离棚重新背起小满冲刺北塔",
+                urgent: false,
+                stepProgress: { current: 3, total: 5 },
+                waypoints: wps,
+            };
+        }
+
+        // ── C 段：危崖破晓最终突围，直抵北塔山门 (3080..5440) ──
+        const segCEnemy = findActiveZoneEnemy(p, 3080, exitX + 100);
+        const hasSegCEnemy = hasAliveZoneEnemy(p, 3080, exitX + 100);
+        const exitWp: ObjectiveWaypoint = {
+            id: "nr_tower_exit", label: "北塔山门", category: "move",
+            worldX: exitX, worldY: 82, depth: 0,
+            primary: segCEnemy === undefined,
+            groundRingRadius: 36, groundY: 0,
+            depthAlignTolerance: 0, promptYieldRadius: 68,
+        };
+        if (segCEnemy !== undefined) {
+            return {
+                actorRole: "zhoushu",
+                cue: segCEnemy.warn ? "危" : "战",
+                headline: combatHeadlineForEnemy(segCEnemy, "背负小满闯过危崖山道，清除前方阻路敌兵"),
+                urgent: segCEnemy.warn,
+                stepProgress: { current: 4, total: 5 },
+                waypoints: [makeZoneEnemyWaypoint("nr_z2_enemy", segCEnemy, true), exitWp],
+            };
+        }
+        return {
+            actorRole: "zhoushu",
+            cue: "行",
+            headline: hasSegCEnemy
+                ? "背负小满沿危崖山道突围，直抵远方北塔山门"
+                : "前方道路已通，背小满直抵北塔山门",
+            urgent: false,
+            stepProgress: { current: hasSegCEnemy ? 4 : 5, total: 5 },
+            waypoints: [exitWp],
+        };
     }
 
     return emptyGuide(p);

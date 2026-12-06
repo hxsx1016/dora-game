@@ -100,6 +100,7 @@ export class WaypointOverlay {
         touchLandscape: boolean = false,
         worldPromptActive: boolean = false,
         alpha: number = 1,
+        worldPromptUiPos?: { x: number; y: number },
     ): void {
         if (!p.paused && dt > 0) {
             this.time += Math.min(0.05, dt);
@@ -183,7 +184,10 @@ export class WaypointOverlay {
             }
 
             const yieldR = wp.promptYieldRadius ?? 72;
-            const yieldToPrompt = worldPromptActive && yieldR > 0 && Math.abs(dxW) <= yieldR && depthHint === "";
+            const overlapsPrompt = worldPromptUiPos !== undefined
+                ? (Math.abs(sx - worldPromptUiPos.x) <= 96 && Math.abs(sy - worldPromptUiPos.y) <= 58)
+                : (worldPromptActive && Math.abs(dxW) <= yieldR);
+            const yieldToPrompt = worldPromptActive && yieldR > 0 && overlapsPrompt && depthHint === "";
             this.drawInViewBeacon(
                 uiDraw, uiInkDraw, uiArt, uiGlow, texts,
                 wp, sx, sy, uiW, uiH, safe,
