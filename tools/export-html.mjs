@@ -429,6 +429,7 @@ function collectGameFiles() {
     for (const required of [
         "init.lua",
         "Script/watch/app.lua",
+        "Script/watch/npc_nav.lua",
         "Script/watch/target.lua",
         "Script/watch/target_types.lua",
         "Script/watch/platform.lua",

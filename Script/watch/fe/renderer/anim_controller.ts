@@ -11,6 +11,7 @@
  *   敌兵三段式前摇预警与渐进倒地击退物理。
  */
 
+import { STEP } from "Script/watch/clock";
 import { Actor, Enemy, Play } from "Script/watch/play";
 
 export type FootstepKind = "step" | "land" | "brake" | "jump";
@@ -468,6 +469,7 @@ export class EnemyAnimState {
     prevX = 0;
     prevDepth = 0;
     speed = 0;
+    moving = false;
     walkCycle = 0;
     alive = true;
     deathTime = 0;
@@ -489,7 +491,9 @@ export class EnemyAnimState {
         this.prevX = e.x;
         this.prevDepth = e.depth ?? 0;
         this.alive = e.alive;
-        this.facing = playerX !== undefined ? (playerX >= e.x ? 1 : -1) : -1;
+        this.facing = e.facing !== undefined && e.facing !== 0
+            ? (e.facing >= 0 ? 1 : -1)
+            : (playerX !== undefined ? (playerX >= e.x ? 1 : -1) : -1);
         this.idlePhase = (index * 1.37) % 6.283;
         // 若初始化时敌兵已处于死亡态（例如读档续玩城门守点），直接落稳在尸体终态，绝不重播受击倒地动画
         if (!e.alive) {
@@ -498,23 +502,51 @@ export class EnemyAnimState {
         }
     }
 
-    update(dt: number, e: Enemy, playerX: number, outCues: FootstepCue[]): void {
+    update(dt: number, steps: number, e: Enemy, playerX: number, outCues: FootstepCue[]): void {
         if (dt <= 0) {
             return;
         }
         const depth = e.depth ?? 0;
-        const dx = e.x - this.prevX;
-        const dd = depth - this.prevDepth;
-        const dist = Math.sqrt(dx * dx + dd * dd);
-        this.speed = dist / Math.max(0.001, dt);
-        this.prevX = e.x;
-        this.prevDepth = depth;
+        if (steps > 0) {
+            const dx = e.x - this.prevX;
+            const dd = depth - this.prevDepth;
+            const dist = Math.sqrt(dx * dx + dd * dd);
+            const simDt = steps * STEP;
+            const measuredSpeed = dist / Math.max(STEP, simDt);
+            this.prevX = e.x;
+            this.prevDepth = depth;
+            const hasBackendVel = e.vx !== undefined || e.depthSpeed !== undefined;
+            const backendSpeed = hasBackendVel
+                ? Math.sqrt((e.vx ?? 0) * (e.vx ?? 0) + (e.depthSpeed ?? 0) * (e.depthSpeed ?? 0))
+                : measuredSpeed;
+            const knocking = e.knockVx !== undefined && Math.abs(e.knockVx) > 20;
+            // 瞬移 / 重置 / 强击退熔断：避免把位移突刺误算作高速疾跑
+            if (!e.alive || measuredSpeed > 260 || knocking) {
+                this.speed = 0;
+                this.moving = false;
+            } else {
+                const rawSpeed = hasBackendVel ? Math.min(backendSpeed, measuredSpeed * 1.25 + 6) : measuredSpeed;
+                this.speed = this.speed + (rawSpeed - this.speed) * Math.min(1, simDt * 18);
+                if (this.speed > 12) {
+                    this.moving = true;
+                } else if (this.speed < 5) {
+                    this.moving = false;
+                }
+            }
+        }
 
         if (e.alive) {
-            this.facing = playerX >= e.x ? 1 : -1;
-            if (this.speed > 5) {
-                this.walkCycle = (this.walkCycle + dist / Math.max(36, e.h * 0.95)) % 1;
+            if (e.facing !== undefined && e.facing !== 0) {
+                this.facing = e.facing >= 0 ? 1 : -1;
+            } else if (Math.abs(playerX - e.x) > 10) {
+                this.facing = playerX >= e.x ? 1 : -1;
             }
+            if (this.moving && this.speed > 0 && e.warnT <= 0 && (e.swingT ?? 0) <= 0) {
+                this.walkCycle = (this.walkCycle + (this.speed * dt) / Math.max(36, e.h * 0.95)) % 1;
+            }
+        } else {
+            this.speed = 0;
+            this.moving = false;
         }
 
         if (!e.alive) {
@@ -598,8 +630,14 @@ export class ActorAnimController {
     private ghostSpawnCd = 0;
     scavCycle = 0;
     prevScavX = 0;
+    prevScavDepth = 0;
+    scavSpeed = 0;
+    scavMoving = false;
     dogCycle = 0;
     prevDogX = 0;
+    prevDogDepth = 0;
+    dogSpeed = 0;
+    dogMoving = false;
 
     reset(p: Play): void {
         this.player.reset(p.player);
@@ -613,8 +651,14 @@ export class ActorAnimController {
         this.ghostSpawnCd = 0;
         this.scavCycle = 0;
         this.prevScavX = p.scavX;
+        this.prevScavDepth = p.scavDepth;
+        this.scavSpeed = 0;
+        this.scavMoving = false;
         this.dogCycle = 0;
         this.prevDogX = p.dogX;
+        this.prevDogDepth = p.dogDepth;
+        this.dogSpeed = 0;
+        this.dogMoving = false;
     }
 
     drainFootsteps(): FootstepCue[] {
@@ -660,7 +704,7 @@ export class ActorAnimController {
         this.slideGhosts.length = w;
     }
 
-    updateEnemiesAndNpcs(dt: number, p: Play): void {
+    updateEnemiesAndNpcs(dt: number, steps: number, p: Play): void {
         // 按 Enemy 对象引用增量同步动画状态：城门守点追加刷怪时完整保留已有敌兵与尸体的 deathTime/deathSlideX/facing，
         // 避免刷新波次瞬间整表清空重建导致场上尸体起立重播受击倒地动画；同时可自动识别数组重建或撤场。
         let needsSync = this.enemies.length !== p.enemies.length;
@@ -695,21 +739,58 @@ export class ActorAnimController {
             return;
         }
         for (let i = 0; i < p.enemies.length; i++) {
-            this.enemies[i].update(dt, p.enemies[i], p.player.x, this.footstepCues);
+            this.enemies[i].update(dt, steps, p.enemies[i], p.player.x, this.footstepCues);
         }
 
-        const scavDist = Math.abs(p.scavX - this.prevScavX);
-        this.prevScavX = p.scavX;
-        if (scavDist > 0.05) {
+        if (steps > 0) {
+            const simDt = steps * STEP;
+            const sdx = p.scavX - this.prevScavX;
+            const sdd = p.scavDepth - this.prevScavDepth;
+            const scavDist = Math.sqrt(sdx * sdx + sdd * sdd);
+            const scavMeasured = scavDist / Math.max(STEP, simDt);
+            this.prevScavX = p.scavX;
+            this.prevScavDepth = p.scavDepth;
+            const scavBackend = Math.sqrt(p.scavVx * p.scavVx + p.scavDepthSpeed * p.scavDepthSpeed);
+            if (scavMeasured > 280) {
+                this.scavSpeed = 0;
+                this.scavMoving = false;
+            } else {
+                const raw = Math.min(scavBackend, scavMeasured * 1.25 + 6);
+                this.scavSpeed = this.scavSpeed + (raw - this.scavSpeed) * Math.min(1, simDt * 18);
+                if (this.scavSpeed > 10) {
+                    this.scavMoving = true;
+                } else if (this.scavSpeed < 4) {
+                    this.scavMoving = false;
+                }
+            }
+
+            const ddx = p.dogX - this.prevDogX;
+            const ddd = p.dogDepth - this.prevDogDepth;
+            const dogDist = Math.sqrt(ddx * ddx + ddd * ddd);
+            const dogMeasured = dogDist / Math.max(STEP, simDt);
+            this.prevDogX = p.dogX;
+            this.prevDogDepth = p.dogDepth;
+            const dogBackend = Math.sqrt(p.dogVx * p.dogVx + p.dogDepthSpeed * p.dogDepthSpeed);
+            if (dogMeasured > 340) {
+                this.dogSpeed = 0;
+                this.dogMoving = false;
+            } else {
+                const raw = Math.min(dogBackend, dogMeasured * 1.25 + 6);
+                this.dogSpeed = this.dogSpeed + (raw - this.dogSpeed) * Math.min(1, simDt * 18);
+                if (this.dogSpeed > 10) {
+                    this.dogMoving = true;
+                } else if (this.dogSpeed < 4) {
+                    this.dogMoving = false;
+                }
+            }
+        }
+        if (this.scavMoving && this.scavSpeed > 0) {
             const stride = p.scavState === "chase" ? 56 : 44;
-            this.scavCycle = (this.scavCycle + scavDist / stride) % 1;
+            this.scavCycle = (this.scavCycle + (this.scavSpeed * dt) / stride) % 1;
         }
-
-        const dogDist = Math.abs(p.dogX - this.prevDogX);
-        this.prevDogX = p.dogX;
-        if (dogDist > 0.05) {
+        if (this.dogMoving && this.dogSpeed > 0) {
             const stride = p.dogState === "chase" ? 54 : 36;
-            this.dogCycle = (this.dogCycle + dogDist / stride) % 1;
+            this.dogCycle = (this.dogCycle + (this.dogSpeed * dt) / stride) % 1;
         }
     }
 }

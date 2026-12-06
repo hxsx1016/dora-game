@@ -34,6 +34,10 @@ import { SessionSave } from "Script/watch/save";
 import type { TutorialGuideSnapshot } from "Script/watch/fe/objective_guide";
 import { TutorialDirector } from "Script/watch/tutorial_stage";
 import { INTERACTIVE_STORY_SEQUENCES } from "Script/watch/dialogues";
+import {
+    NavBox, NavState, NavWorld, createNavState, hasFullWidthBarrierBetween,
+    moveNpcDepth, moveNpcX, projectSafeTarget, resetNavState, stepNpcNav25D,
+} from "Script/watch/npc_nav";
 
 /** 60 拍 = 1 秒；固定步长见 clock.ts。 */
 export { STEP };
@@ -279,12 +283,25 @@ export interface Enemy {
     drop?: "shield" | "wedge" | "ammo" | "pass" | "quickbelt" | "none";
     /** 出生点，破障手用它在触发前站桩。 */
     homeX?: number;
+    /** 出生纵深，失败重置时同步恢复。 */
+    homeDepth?: number;
+    /** 当前真实朝向（1=右，-1=左）。 */
+    facing?: number;
+    /** 当前模拟拍真实水平/纵深速度（单位/秒），供动画层直接消费。 */
+    vx?: number;
+    depthSpeed?: number;
+    /** 受控碰撞击退速度（单位/秒），衰减回零，不瞬移穿墙。 */
+    knockVx?: number;
+    /** 近战攻击阶段：空 / 前摇蓄力 / 挥击收招。 */
+    attackPhase?: "none" | "windup" | "recover";
     /** 近战/破障的节拍。 */
     swingT?: number;
     /** 警戒是否已触发。 */
     awake?: boolean;
     /** 小队编号，留给侧线带队者。 */
     squad?: number;
+    /** 2.5D 导航绕障运行态。 */
+    nav?: NavState;
 }
 
 export interface Camera {
@@ -438,11 +455,20 @@ export class Play {
     /** 拾荒者位置与状态机。 */
     scavX = 0;
     scavDepth = SCAVENGER_DEPTH;
+    scavVx = 0;
+    scavDepthSpeed = 0;
     scavDir = 1;
     scavState: "patrol" | "turn" | "walk" | "stall" | "back" | "chase" = "patrol";
     scavT = 0;
     scavTargetX = 0;
     scavTargetDepth = SCAVENGER_DEPTH;
+    /** 统一 2.5D NPC 绕障状态机。 */
+    private partnerNav: NavState = createNavState();
+    private scavNav: NavState = createNavState();
+    private dogNav: NavState = createNavState();
+    /** 同伴跟随朝向迟滞：避免玩家原地左右微晃导致目标点 140 单位剧烈跳变。 */
+    private partnerFollowFacing = 1;
+    private partnerFacingHold = 0;
     /** 是否已过第一院通行线。 */
     passed = false;
 
@@ -508,6 +534,8 @@ export class Play {
     /** 森林里的狗。 */
     dogX = 0;
     dogDepth = DOG_DEPTH;
+    dogVx = 0;
+    dogDepthSpeed = 0;
     dogDir = 1;
     dogState: "patrol" | "ear" | "chase" | "sniff" | "back" = "patrol";
     dogT = 0;
@@ -922,6 +950,9 @@ export class Play {
         this.partner.vy = 0;
         this.partner.crouch = false;
         this.partner.h = CHILD_H;
+        resetNavState(this.partnerNav);
+        this.partnerFollowFacing = this.player.facing;
+        this.partnerFacingHold = 0;
         this.cam.x = this.player.x;
     }
 
@@ -1460,10 +1491,13 @@ export class Play {
                 this.scavDir = dist0 >= dist1 ? 1 : -1;
                 this.scavDepth = SCAVENGER_DEPTH;
                 this.scavTargetDepth = SCAVENGER_DEPTH;
+                this.scavVx = 0;
+                this.scavDepthSpeed = 0;
                 this.scavState = "patrol";
                 this.scavSee = 0;
                 this.scavChase = false;
                 this.scavT = 0;
+                resetNavState(this.scavNav);
             }
         }
         if (this.room.key === "forest" && this.room.story?.dog !== undefined) {
@@ -1475,8 +1509,11 @@ export class Play {
                 this.dogDir = dist0 >= dist1 ? 1 : -1;
                 this.dogDepth = DOG_DEPTH;
                 this.dogTargetDepth = DOG_DEPTH;
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
                 this.dogState = "patrol";
                 this.dogT = 0;
+                resetNavState(this.dogNav);
             }
         }
     }
@@ -1956,6 +1993,7 @@ export class Play {
             x: x, y: y, depth: depth, depthSpeed: 0, vx: 0, vy: 0,
             w: SOLDIER_W, h: SOLDIER_H, onGround: y <= 0, facing: 1, crouch: false, rollT: 0, covered: false, alive: true,
         };
+        resetNavState(this.partnerNav);
         this.coyoteT = 0;
         this.jumpBufT = 0;
         this.playerJumped = false;
@@ -2131,6 +2169,7 @@ export class Play {
             this.placeActorSafely(this.player, 5580, 0, 0);
             this.placeActorSafely(this.partner, 5660, 0, 0);
         }
+        resetNavState(this.partnerNav);
         this.cam.x = this.player.x;
         this.cam.y = this.player.y + CAM_LOOK_UP;
     }
@@ -2184,6 +2223,7 @@ export class Play {
                 }
             }
         }
+        resetNavState(this.partnerNav);
         this.cam.x = this.player.x;
         this.cam.y = this.player.y + CAM_LOOK_UP;
     }
@@ -2211,7 +2251,8 @@ export class Play {
                 this.enemies.push({
                     x: sx, y: sp.y, depth: sp.depth, w: 26, h: sp.h, alive: true, hitT: 0, warnT: 0, fireCd: 40,
                     kind: kind, shieldHp: hp, shieldHpMax: hp, drop: sp.drop ?? "none",
-                    homeX: sx, swingT: 0, awake: false, squad: i,
+                    homeX: sx, homeDepth: sp.depth ?? 0, facing: -1, vx: 0, depthSpeed: 0, knockVx: 0,
+                    attackPhase: "none", swingT: 0, awake: false, squad: i, nav: createNavState(),
                 });
             }
             return;
@@ -3008,6 +3049,48 @@ export class Play {
         }
     }
 
+    /** 构造供统一 2.5D 导航器消费的场景世界视图（可选包含活跃的红布板车动态包围盒）。 */
+    private npcNavWorld(includeCart: boolean = true): NavWorld {
+        const c = this.room.cart;
+        let extraBoxes: NavBox[] | undefined;
+        if (includeCart && c.bodyW > 0) {
+            const cd = c.depth ?? 0;
+            extraBoxes = [{
+                x0: this.cartAxle - c.bodyW * 0.5,
+                x1: this.cartAxle + c.bodyW * 0.5,
+                y0: c.baseY,
+                y1: c.baseY + c.wheelR + c.bodyH,
+                depth: { min: cd - 12, max: cd + 12 },
+            }];
+        }
+        return {
+            minX: this.room.minX,
+            maxX: this.room.maxX,
+            depth: this.room.depth,
+            boxes: this.boxes,
+            extraBoxes,
+        };
+    }
+
+    /** 维护同伴跟随朝向迟滞：玩家走动时即时切向，原地轻晃短暂微转身不引起 140 单位目标跳变。 */
+    private updatePartnerFollowFacing(dt: number): number {
+        const p = this.player;
+        const pf = p.facing >= 0 ? 1 : -1;
+        if (Math.abs(p.vx) > 20) {
+            this.partnerFollowFacing = pf;
+            this.partnerFacingHold = 0;
+        } else if (pf !== this.partnerFollowFacing) {
+            this.partnerFacingHold += dt;
+            if (this.partnerFacingHold >= 0.25) {
+                this.partnerFollowFacing = pf;
+                this.partnerFacingHold = 0;
+            }
+        } else {
+            this.partnerFacingHold = 0;
+        }
+        return this.partnerFollowFacing;
+    }
+
     /** 探测角色沿 dir 方向紧前方/身侧是否存在跳不过且占局部纵深的高障碍（如序章石柱）。 */
     private findBlockingHighBox(a: Actor, dir: number, probeDepth: number = a.depth): Box | undefined {
         if (dir === 0 || this.room.depth === undefined) {
@@ -3021,7 +3104,7 @@ export class Play {
             if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true || b.depth === undefined) {
                 continue;
             }
-            if (b.y1 - a.y <= 46) {
+            if (b.y1 - a.y <= 44) {
                 continue;
             }
             if (a.y + a.h <= b.y0 + 0.001 || a.y >= b.y1 - 0.001) {
@@ -3119,42 +3202,57 @@ export class Play {
         }
         a.crouch = this.escort.crouchPose;
         a.h = a.crouch ? CHILD_CROUCH_H : CHILD_H;
-        const dir = this.escort.moveDir(a.x);
-        const blocker = !this.escort.stopped && dir !== 0 ? this.findBlockingHighBox(a, dir) : undefined;
-        if (!this.escort.stopped) {
-            let targetDepth = this.escort.state === "follow" ? p.depth : 0;
-            if (blocker !== undefined) {
-                const bypass = this.chooseBypassDepth(a, blocker, targetDepth);
-                if (bypass !== undefined) {
-                    targetDepth = bypass;
-                }
-            } else if (dir !== 0) {
-                // 已切到空档绕行高障碍时，在尚未越过障碍 X 区间前暂不提前折回被挡纵深。
-                const aheadPreferred = this.findBlockingHighBox(a, dir, targetDepth);
-                if (aheadPreferred !== undefined) {
-                    targetDepth = a.depth;
-                }
-            }
-            const previousDepth = a.depth;
-            const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
-            const distance = Math.max(-travel, Math.min(travel, targetDepth - previousDepth));
-            this.slideDepth(a, distance);
-            a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
-            if (Math.abs(distance) > 0.5 && a.depth === previousDepth && a.onGround && blocker === undefined) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
-            }
+        if (this.escort.stopped) {
+            a.vx = 0;
+            a.depthSpeed = 0;
+            resetNavState(this.partnerNav);
+            this.fallY(a, dt);
+            return;
         }
-        a.vx = dir * CHILD_SPEED;
-        if (dir !== 0) {
-            a.facing = dir;
-            const before = a.x;
-            this.slideX(a, dir * CHILD_SPEED * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去；高障碍则由纵深绕行解开，避免原地死跳。
-            if (blocker === undefined && a.onGround && Math.abs(a.x - before) < 0.4) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
-            }
+        const world = this.npcNavWorld(false);
+        const followFace = this.updatePartnerFollowFacing(dt);
+        let desiredX = this.escort.targetX;
+        let desiredDepth = this.escort.state === "follow" ? p.depth : 0;
+        if (this.escort.state === "follow") {
+            const rawX = p.x - followFace * 30;
+            const safe = projectSafeTarget(world, rawX, p.depth, p.x, p.depth, a.y, a.w, a.h, ACTOR_DEPTH_HALF);
+            desiredX = safe.x;
+            desiredDepth = safe.depth;
+        }
+        const res = stepNpcNav25D(world, {
+            x: a.x,
+            y: a.y,
+            depth: a.depth,
+            w: a.w,
+            h: a.h,
+            halfD: ACTOR_DEPTH_HALF,
+            targetX: desiredX,
+            targetDepth: desiredDepth,
+            moveSpeed: CHILD_SPEED,
+            depthSpeed: CHILD_SPEED * DEPTH_SPEED_RATIO,
+            dt,
+            arriveX: 6,
+            arriveDepth: 0.25,
+            jumpableMaxH: 44,
+            allowJumpBlocked: true,
+            probeDist: 28,
+            stuckThreshold: 18,
+        }, this.partnerNav);
+        a.x = res.x;
+        a.depth = res.depth;
+        a.vx = res.vx;
+        a.depthSpeed = res.depthSpeed;
+        if (res.movedDirX !== 0) {
+            a.facing = res.movedDirX;
+        }
+        // 仅对可跃上的矮台（高 <= 44）起跳；高障碍侧面或前方均走净空绕行，绝不原地死跳。
+        const canJumpDepthLow = res.blockedDepth
+            && res.blockerDepth !== undefined
+            && (res.blockerDepth.y1 - a.y) <= 44
+            && this.partnerNav.bypassDepth === undefined;
+        if (a.onGround && !a.crouch && (res.canJumpBlocker || canJumpDepthLow)) {
+            a.vy = CHILD_JUMP;
+            a.onGround = false;
         }
         this.fallY(a, dt);
     }
@@ -3604,6 +3702,7 @@ export class Play {
             if (this.partner.x < 5460) {
                 this.placeActorSafely(this.partner, 5490, 0, 0);
             }
+            resetNavState(this.partnerNav);
             this.emit("storyBeat", { beat: "enter_gate_square", x: p.x, room: "city_night" });
         }
     }
@@ -3681,28 +3780,32 @@ export class Play {
             const a = this.partner;
             const gap = g.waitX - a.x;
             if (Math.abs(gap) > 3) {
-                const dir = gap > 0 ? 1 : -1;
-                a.facing = dir;
-                const blocker = this.findBlockingHighBox(a, dir);
-                let targetDepth = 0;
-                if (blocker !== undefined) {
-                    const bypass = this.chooseBypassDepth(a, blocker, targetDepth);
-                    if (bypass !== undefined) {
-                        targetDepth = bypass;
-                    }
-                } else if (this.findBlockingHighBox(a, dir, targetDepth) !== undefined) {
-                    // 已切到空档绕行高障碍时，越过障碍 X 区间前别急着折回被挡的中道。
-                    targetDepth = a.depth;
-                }
-                const previousDepth = a.depth;
-                const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
-                this.slideDepth(a, Math.max(-travel, Math.min(travel, targetDepth - previousDepth)));
-                a.depthSpeed = dt > 0 ? (a.depth - previousDepth) / dt : 0;
-                a.vx = dir * CHILD_SPEED;
-                const beforeX = a.x;
-                this.slideX(a, dir * CHILD_SPEED * dt);
-                // 只有街垒这类矮障碍（高 44）才起跳；高障碍已由纵深绕行处理，不再原地死跳。
-                if (blocker === undefined && a.onGround && Math.abs(a.x - beforeX) < 0.4) {
+                const world = this.npcNavWorld(false);
+                const res = stepNpcNav25D(world, {
+                    x: a.x,
+                    y: a.y,
+                    depth: a.depth,
+                    w: a.w,
+                    h: CHILD_H,
+                    halfD: ACTOR_DEPTH_HALF,
+                    targetX: g.waitX,
+                    targetDepth: 0,
+                    moveSpeed: CHILD_SPEED,
+                    depthSpeed: CHILD_SPEED * DEPTH_SPEED_RATIO,
+                    dt,
+                    arriveX: 3,
+                    arriveDepth: 0.5,
+                    jumpableMaxH: 44,
+                    allowJumpBlocked: true,
+                    probeDist: 28,
+                    stuckThreshold: 18,
+                }, this.partnerNav);
+                a.x = res.x;
+                a.depth = res.depth;
+                a.vx = res.vx;
+                a.depthSpeed = res.depthSpeed;
+                a.facing = res.movedDirX !== 0 ? res.movedDirX : (gap > 0 ? 1 : -1);
+                if (res.canJumpBlocker && a.onGround) {
                     a.vy = CHILD_JUMP;
                     a.onGround = false;
                 }
@@ -3710,6 +3813,7 @@ export class Play {
             } else {
                 a.vx = 0;
                 a.x = g.waitX;
+                resetNavState(this.partnerNav);
                 // 就位时把纵深收回中道：门洞等待点是中道站位，后续牵手/出门从 m 线出发。
                 const previousDepth = a.depth;
                 const travel = CHILD_SPEED * DEPTH_SPEED_RATIO * dt;
@@ -4344,7 +4448,7 @@ export class Play {
             && p.y + p.h <= arch.y + arch.h;
     }
 
-    /** 3D 地面 (x, depth) 平面步进与绕障（供拾荒者与森林猎犬跨纵深巡逻/追捕使用，避免穿桌/穿墙）。 */
+    /** 3D/2.5D 地面 (x, depth) 平面步进与多障碍净空绕行（供拾荒者与森林猎犬巡逻/追捕共用，避免穿桌、锯齿贴墙与矮拱死锁）。 */
     private moveNpcOnPlane(
         x: number,
         depth: number,
@@ -4355,93 +4459,38 @@ export class Play {
         halfW: number,
         halfD: number,
         height: number,
-    ): { x: number; depth: number; arrived: boolean } {
-        const dx = targetX - x;
-        const dz = targetDepth - depth;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        const maxStep = speed * dt;
-        if (dist <= 0.001) {
-            return { x, depth, arrived: true };
-        }
-        const step = Math.min(dist, maxStep);
-        let vx = (dx / dist) * step;
-        let vz = (dz / dist) * step;
-
-        const road = this.room.depth;
-        const minD = road !== undefined ? road.min + halfD : depth;
-        const maxD = road !== undefined ? road.max - halfD : depth;
-
-        // 先尝试沿 X 推进；若撞到局部纵深障碍（如木桌/瓶架），自动向较近的空侧绕行。
-        let nx = Math.max(this.room.minX + halfW, Math.min(this.room.maxX - halfW, x + vx));
-        let blocker: Box | undefined;
-        for (let i = 0; i < this.boxes.length; i++) {
-            const b = this.boxes[i];
-            if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
-                continue;
-            }
-            if (height <= b.y0 + 0.001 || b.y1 <= 0.001) {
-                continue;
-            }
-            if (!overlapsDepth(depth, b.depth, halfD)) {
-                continue;
-            }
-            if (nx + halfW > b.x0 && nx - halfW < b.x1) {
-                if (x <= b.x0) {
-                    nx = b.x0 - halfW;
-                } else if (x >= b.x1) {
-                    nx = b.x1 + halfW;
-                } else {
-                    nx = x;
-                }
-                blocker = b;
-            }
-        }
-
-        if (blocker !== undefined && blocker.depth !== undefined && road !== undefined) {
-            const frontLane = blocker.depth.min - halfD - 4;
-            const backLane = blocker.depth.max + halfD + 4;
-            const canFront = frontLane >= minD;
-            const canBack = backLane <= maxD;
-            if (canFront || canBack) {
-                let steerDepth = depth;
-                if (canFront && canBack) {
-                    const frontCost = Math.abs(frontLane - depth) + Math.abs(targetDepth - frontLane) * 0.5;
-                    const backCost = Math.abs(backLane - depth) + Math.abs(targetDepth - backLane) * 0.5;
-                    steerDepth = frontCost <= backCost ? frontLane : backLane;
-                } else {
-                    steerDepth = canFront ? frontLane : backLane;
-                }
-                const sdz = steerDepth - depth;
-                if (Math.abs(sdz) > 0.5) {
-                    vz = (sdz > 0 ? 1 : -1) * Math.min(Math.abs(sdz), maxStep);
-                }
-            }
-        }
-
-        let nd = Math.max(minD, Math.min(maxD, depth + vz));
-        for (let i = 0; i < this.boxes.length; i++) {
-            const b = this.boxes[i];
-            const fp = b.depth;
-            if (fp === undefined || b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
-                continue;
-            }
-            if (height <= b.y0 + 0.001 || b.y1 <= 0.001) {
-                continue;
-            }
-            if (nx + halfW <= b.x0 || nx - halfW >= b.x1) {
-                continue;
-            }
-            const front = fp.min - halfD;
-            const back = fp.max + halfD;
-            if (depth <= front && nd > front) {
-                nd = front;
-            } else if (depth >= back && nd < back) {
-                nd = back;
-            }
-        }
-
-        const rem = Math.sqrt((targetX - nx) * (targetX - nx) + (targetDepth - nd) * (targetDepth - nd));
-        return { x: nx, depth: nd, arrived: rem < 4 };
+        nav: NavState,
+    ): { x: number; depth: number; vx: number; depthSpeed: number; movedDirX: number; arrived: boolean; blockedHold: boolean } {
+        const world = this.npcNavWorld(false);
+        const res = stepNpcNav25D(world, {
+            x,
+            y: 0,
+            depth,
+            w: halfW * 2,
+            h: height,
+            halfD,
+            targetX,
+            targetDepth,
+            moveSpeed: speed,
+            depthSpeed: speed,
+            dt,
+            arriveX: 3.5,
+            arriveDepth: 3.5,
+            roadInset: halfD,
+            jumpableMaxH: 0,
+            probeDist: 24,
+            stuckThreshold: 24,
+            normalizeDiagonal: true,
+        }, nav);
+        return {
+            x: res.x,
+            depth: res.depth,
+            vx: res.vx,
+            depthSpeed: res.depthSpeed,
+            movedDirX: res.movedDirX,
+            arrived: res.arrived,
+            blockedHold: res.blockedHold,
+        };
     }
 
     /** 村口：暴露的小满被看见 24 拍后，拾荒者跨 (x, depth) 平面追逐；钻桌底可隐蔽，绕桌前无遮蔽会触发追捕。 */
@@ -4496,6 +4545,9 @@ export class Play {
         // 钻回桌底或躲回桌后遮蔽（不可隔桌捕人），60 拍甩掉视线回到巡逻。
         if (underTable || behindTableOrShelf) {
             this.scavSee = 0;
+            this.scavVx = 0;
+            this.scavDepthSpeed = 0;
+            resetNavState(this.scavNav);
             this.scavT = this.scavT > 0 ? this.scavT : 60;
             this.scavT -= 1;
             if (this.scavT <= 0) {
@@ -4505,15 +4557,36 @@ export class Play {
             }
             return;
         }
-        // 追逐：以 96 单位/秒沿 3D 地面 (x, depth) 绕过木桌靠近，接触即被抓。
+        // 追逐：以 96 单位/秒沿 3D 地面 (x, depth) 绕过木桌靠近，接触即被抓；遇不可绕行的全宽矮拱超时放弃。
         this.scavTargetX = p.x;
         this.scavTargetDepth = p.depth;
-        const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, p.x, p.depth, 96, dt, 14, 9, s.h);
+        const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, p.x, p.depth, 96, dt, 14, 9, s.h, this.scavNav);
         this.scavX = moved.x;
         this.scavDepth = moved.depth;
+        this.scavVx = moved.vx;
+        this.scavDepthSpeed = moved.depthSpeed;
+        if (moved.movedDirX !== 0) {
+            this.scavDir = moved.movedDirX;
+        }
         if (Math.abs(p.x - this.scavX) < 18 && inReachDepth(p.depth, this.scavDepth) && Math.abs(p.y - s.y) < 40) {
+            this.scavVx = 0;
+            this.scavDepthSpeed = 0;
+            resetNavState(this.scavNav);
             this.caught();
             return;
+        }
+        if (moved.blockedHold) {
+            this.scavT = this.scavT > 0 ? this.scavT : 45;
+            this.scavT -= 1;
+            if (this.scavT <= 0) {
+                this.scavChase = false;
+                this.scavState = "back";
+                this.scavVx = 0;
+                this.scavDepthSpeed = 0;
+                resetNavState(this.scavNav);
+            }
+        } else {
+            this.scavT = 0;
         }
     }
 
@@ -4566,19 +4639,27 @@ export class Play {
         const effectiveRange = inDitchSprint ? dog.range * 1.25 : dog.range;
         const earNeedTicks = inDitchSprint ? 12 : 18;
         if (this.dogState === "patrol") {
-            this.dogX += this.dogDir * dog.speed * dt;
-            if (this.dogX < dog.x0) {
-                this.dogX = dog.x0;
+            const world = this.npcNavWorld(false);
+            const prevX = this.dogX;
+            const prevD = this.dogDepth;
+            const stepX = this.dogDir * dog.speed * dt;
+            const resX = moveNpcX(world, this.dogX, 0, this.dogDepth, 32, 38, 9, stepX);
+            this.dogX = resX.x;
+            if (resX.blocked || this.dogX <= dog.x0) {
+                if (this.dogX < dog.x0) this.dogX = dog.x0;
                 this.dogDir = 1;
-            } else if (this.dogX > dog.x1) {
+            } else if (this.dogX >= dog.x1) {
                 this.dogX = dog.x1;
                 this.dogDir = -1;
             }
             const depthReturn = DOG_DEPTH - this.dogDepth;
             if (Math.abs(depthReturn) > 0.5) {
                 const maxD = dog.speed * 0.6 * dt;
-                this.dogDepth += Math.max(-maxD, Math.min(maxD, depthReturn));
+                const resD = moveNpcDepth(world, this.dogX, 0, this.dogDepth, 32, 38, 9, Math.max(-maxD, Math.min(maxD, depthReturn)), 9);
+                this.dogDepth = resD.depth;
             }
+            this.dogVx = dt > 0 ? (this.dogX - prevX) / dt : 0;
+            this.dogDepthSpeed = dt > 0 ? (this.dogDepth - prevD) / dt : 0;
             const moving = Math.abs(p.vx) > 1 || Math.abs(p.depthSpeed) > 1 || !p.onGround;
             const twigOffsets = [235, 455, 865, 1115];
             let nearTwig = false;
@@ -4595,11 +4676,16 @@ export class Play {
                 this.dogT = nearTwig ? Math.min(earNeedTicks, 12) : earNeedTicks;
                 this.dogTargetX = p.x;
                 this.dogTargetDepth = p.depth;
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
+                resetNavState(this.dogNav);
                 this.flashSet(inDitchSprint ? "旧渠枯枝响 · 狗立刻转耳" : (nearTwig ? "踩断枯枝 · 狗立刻转耳" : "狗转耳朵"), 0.8);
             }
             return;
         }
         if (this.dogState === "ear") {
+            this.dogVx = 0;
+            this.dogDepthSpeed = 0;
             if (sheltered) {
                 this.dogState = "sniff";
                 this.dogT = 45;
@@ -4611,6 +4697,7 @@ export class Play {
                 this.dogState = "chase";
                 this.dogTargetX = p.x;
                 this.dogTargetDepth = p.depth;
+                resetNavState(this.dogNav);
                 this.flashSet("狗追来了", 1.4);
             }
             return;
@@ -4618,35 +4705,57 @@ export class Play {
         if (this.dogState === "chase") {
             this.dogTargetX = p.x;
             this.dogTargetDepth = p.depth;
-            const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, p.x, p.depth, dog.speed * 1.4, dt, 16, 9, 38);
+            const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, p.x, p.depth, dog.speed * 1.4, dt, 16, 9, 38, this.dogNav);
             this.dogX = moved.x;
             this.dogDepth = moved.depth;
+            this.dogVx = moved.vx;
+            this.dogDepthSpeed = moved.depthSpeed;
+            if (moved.movedDirX !== 0) {
+                this.dogDir = moved.movedDirX;
+            }
             if (!sheltered && Math.abs(p.x - this.dogX) < 18 && inReachDepth(p.depth, this.dogDepth) && Math.abs(p.y) < 40) {
                 this.caught();
                 this.dogState = "sniff";
                 this.dogT = 60;
-            } else if (dist > effectiveRange * 1.5 || sheltered) {
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
+                resetNavState(this.dogNav);
+            } else if (dist > effectiveRange * 1.5 || sheltered || (moved.blockedHold && this.dogNav.stuckTicks >= 45)) {
                 this.dogState = "sniff";
                 this.dogT = 60;
+                this.dogVx = 0;
+                this.dogDepthSpeed = 0;
+                resetNavState(this.dogNav);
                 this.flashSet(inBurrowCover ? "树根窄洞遮住身形 · 狗停下了" : (inBrushCover ? "高草丛遮住身形 · 狗停下了" : "狗停下了"), 0.9);
             }
             return;
         }
         if (this.dogState === "sniff") {
+            this.dogVx = 0;
+            this.dogDepthSpeed = 0;
             this.dogT -= 1;
             if (this.dogT <= 0) {
                 this.dogState = "back";
+                resetNavState(this.dogNav);
             }
             return;
         }
-        // back：沿平面走回巡逻起点。
-        const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, dog.x0, DOG_DEPTH, dog.speed, dt, 16, 9, 38);
+        // back：沿平面走回巡逻起点（若受阻超时平稳恢复巡逻）。
+        const moved = this.moveNpcOnPlane(this.dogX, this.dogDepth, dog.x0, DOG_DEPTH, dog.speed, dt, 16, 9, 38, this.dogNav);
         this.dogX = moved.x;
         this.dogDepth = moved.depth;
-        if (moved.arrived) {
-            this.dogX = dog.x0;
-            this.dogDepth = DOG_DEPTH;
+        this.dogVx = moved.vx;
+        this.dogDepthSpeed = moved.depthSpeed;
+        if (moved.movedDirX !== 0) {
+            this.dogDir = moved.movedDirX;
+        }
+        if (moved.arrived || moved.blockedHold) {
+            if (moved.arrived) {
+                this.dogX = dog.x0;
+                this.dogDepth = DOG_DEPTH;
+            }
             this.dogState = "patrol";
+            resetNavState(this.dogNav);
         }
     }
 
@@ -4700,18 +4809,24 @@ export class Play {
             this.scavX = this.room.scavenger.x0;
             this.scavDepth = SCAVENGER_DEPTH;
             this.scavTargetDepth = SCAVENGER_DEPTH;
+            this.scavVx = 0;
+            this.scavDepthSpeed = 0;
             this.scavState = "patrol";
             this.scavSee = 0;
             this.scavChase = false;
             this.scavT = 0;
+            resetNavState(this.scavNav);
         }
         if (this.room.key === "forest" && this.room.story !== undefined && this.room.story.dog !== undefined) {
             this.dogX = this.room.story.dog.x0;
             this.dogDepth = DOG_DEPTH;
             this.dogTargetDepth = DOG_DEPTH;
+            this.dogVx = 0;
+            this.dogDepthSpeed = 0;
             this.dogState = "patrol";
             this.dogT = 0;
             this.inBrushCover = false;
+            resetNavState(this.dogNav);
         }
         this.cam.x = p.x;
         this.cam.y = p.y + CAM_LOOK_UP;
@@ -5382,11 +5497,13 @@ export class Play {
             a.depthSpeed = 0;
             a.crouch = true;
             a.h = CHILD_CROUCH_H;
+            resetNavState(this.partnerNav);
             this.fallY(a, dt);
             return;
         }
         let wait = false;
-        let targetX = cp === undefined ? p.x - 70 : p.x - (p.facing > 0 ? 70 : -70);
+        const followFace = this.updatePartnerFollowFacing(dt);
+        let targetX = cp === undefined ? p.x - 70 : p.x - followFace * 70;
         let targetDepth = p.depth;
         if (this.run.joined === false) {
             wait = true;
@@ -5428,55 +5545,49 @@ export class Play {
             this.fallY(a, dt);
             return;
         }
-        const dx = targetX - a.x;
+        const world = this.npcNavWorld(false);
         const stopTol = wait ? 18 : 74;
-        const moveDir = Math.abs(dx) > stopTol ? (dx > 0 ? 1 : -1) : 0;
-        const highBlocker = moveDir !== 0 ? this.findBlockingHighBox(a, moveDir) : undefined;
-        if (this.partnerStuck > 0.3) {
-            // 撞在柱列 / 台角上：改走安全车道切换（slideDepth + slideX），不再盲目瞬移穿墙。
-            this.partnerLaneIdx = (this.partnerLaneIdx + 1) % 3;
-            const laneDepth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
-            this.slideDepth(a, laneDepth - a.depth);
-            this.slideX(a, a.facing * 12);
-            this.partnerLaneHold = 1.1;
-            this.partnerStuck = 0;
+        let goalX = targetX;
+        let goalDepth = targetDepth;
+        if (!wait) {
+            const safe = projectSafeTarget(world, targetX, targetDepth, p.x, p.depth, a.y, a.w, CHILD_H, ACTOR_DEPTH_HALF);
+            goalX = safe.x;
+            goalDepth = safe.depth;
         }
-        if (this.partnerLaneHold > 0) {
-            this.partnerLaneHold -= dt;
-            targetDepth = this.partnerLaneIdx === 0 ? 0 : (this.partnerLaneIdx === 1 ? 32 : -32);
-        } else if (highBlocker !== undefined) {
-            const bypassDepth = this.chooseBypassDepth(a, highBlocker, targetDepth);
-            if (bypassDepth !== undefined) {
-                targetDepth = bypassDepth;
-            }
-        } else if (moveDir !== 0 && this.findBlockingHighBox(a, moveDir, targetDepth) !== undefined) {
-            targetDepth = a.depth;
+        const dx = goalX - a.x;
+        const speed = Math.abs(dx) > 260 ? CHILD_SPEED * 1.4 : CHILD_SPEED;
+        const res = stepNpcNav25D(world, {
+            x: a.x,
+            y: a.y,
+            depth: a.depth,
+            w: a.w,
+            h: CHILD_H,
+            halfD: ACTOR_DEPTH_HALF,
+            targetX: goalX,
+            targetDepth: goalDepth,
+            moveSpeed: speed,
+            depthSpeed: CHILD_SPEED * DEPTH_SPEED_RATIO,
+            dt,
+            arriveX: stopTol,
+            arriveDepth: 2,
+            jumpableMaxH: 44,
+            allowJumpBlocked: true,
+            probeDist: 28,
+            stuckThreshold: 18,
+        }, this.partnerNav);
+        a.x = res.x;
+        a.depth = res.depth;
+        a.vx = res.vx;
+        a.depthSpeed = res.depthSpeed;
+        if (res.movedDirX !== 0) {
+            a.facing = res.movedDirX;
         }
-        const dz = targetDepth - a.depth;
-        if (Math.abs(dz) > 2) {
-            const prevD = a.depth;
-            const step = Math.max(-CHILD_SPEED * DEPTH_SPEED_RATIO * dt, Math.min(CHILD_SPEED * DEPTH_SPEED_RATIO * dt, dz));
-            this.slideDepth(a, step);
-            a.depthSpeed = dt > 0 ? (a.depth - prevD) / dt : 0;
-        } else {
-            a.depthSpeed = 0;
+        if (res.canJumpBlocker && a.onGround) {
+            a.vy = CHILD_JUMP;
+            a.onGround = false;
         }
-        if (moveDir !== 0) {
-            const speed = Math.abs(dx) > 260 ? CHILD_SPEED * 1.4 : CHILD_SPEED;
-            const before = a.x;
-            a.vx = moveDir * speed;
-            a.facing = moveDir;
-            this.slideX(a, a.vx * dt);
-            // 跟随时撞到矮台（柜台、台阶）：自己跳上去；高障碍由纵深绕行解开，避免原地死跳。
-            if (highBlocker === undefined && a.onGround && Math.abs(a.x - before) < 0.5) {
-                a.vy = CHILD_JUMP;
-                a.onGround = false;
-            }
-            this.partnerStuck = Math.abs(a.x - before) < 0.5 ? this.partnerStuck + dt : 0;
-        } else {
-            a.vx = 0;
-            this.partnerStuck = 0;
-        }
+        this.partnerStuck = this.partnerNav.stuckTicks * dt;
+        this.partnerLaneHold = 0;
         a.h = CHILD_H;
         a.crouch = false;
         this.fallY(a, dt);
@@ -5502,7 +5613,20 @@ export class Play {
                 continue;
             }
             if (!e.alive) {
+                e.vx = 0;
+                e.depthSpeed = 0;
+                e.knockVx = 0;
                 continue;
+            }
+            // 受控碰撞击退滑移：绝不瞬移穿墙，也不污染行走步速 vx。
+            if (e.knockVx !== undefined && Math.abs(e.knockVx) > 2) {
+                const kw = this.npcNavWorld(true);
+                const resK = moveNpcX(kw, e.x, e.y, e.depth ?? 0, e.w, e.h, ACTOR_DEPTH_HALF, e.knockVx * dt);
+                e.x = resK.x;
+                e.knockVx = resK.blocked ? 0 : e.knockVx * Math.max(0, 1 - dt * 11);
+                if (Math.abs(e.knockVx) <= 4) {
+                    e.knockVx = 0;
+                }
             }
             if (e.kind === "breaker") {
                 this.stepBreaker(e, dt);
@@ -5512,6 +5636,8 @@ export class Play {
                 this.stepShield(e, dt, input);
                 continue;
             }
+            e.vx = 0;
+            e.depthSpeed = 0;
             // 火器手 / 带队者：站桩举枪。先近身才觉醒，避免隔着半条街就开火。
             const dx = e.x - p.x;
             if (!e.awake) {
@@ -5521,6 +5647,9 @@ export class Play {
                 e.awake = true;
                 e.fireCd = 48;
                 continue;
+            }
+            if (Math.abs(dx) > 10) {
+                e.facing = p.x >= e.x ? 1 : -1;
             }
             if (Math.abs(dx) > ENEMY_RANGE) {
                 continue;
@@ -5555,6 +5684,9 @@ export class Play {
             } else {
                 e.fireCd = 40;
             }
+        }
+        if (!this.escortFailed) {
+            this.applyMeleeEnemySeparation(dt);
         }
     }
 
@@ -5644,129 +5776,387 @@ export class Play {
         }
     }
 
-    /** 持盾手：缓慢压近，近身就砸；盾完整时正面挡弹。 */
+    /** 持盾手：按区觉醒 → 连续 2.5D 智能绕障压近 → 前摇蓄力后盾击；盾完整时正面挡弹。 */
     private stepShield(e: Enemy, dt: number, input: Input): void {
         const p = this.player;
         const dx = p.x - e.x;
         const adx = Math.abs(dx);
+        const world = this.npcNavWorld(true);
+        if (e.nav === undefined) {
+            e.nav = createNavState();
+        }
         // 军粮棚远侧的盾手守在上档：它只横向压过来，不跟玩家降档贴脸，
         // 否则玩家握车柄推车时没有还手窗口，三种过法都会被同一个近身打断。
         const guardLane = this.room.key === "c2-granary" && (e.depth ?? 0) >= 20;
-        const sameLane = Math.abs((e.depth ?? 0) - p.depth) <= 20;
-        if (adx > 44) {
-            const before = e.x;
-            const stepX = (dx > 0 ? 1 : -1) * 60 * dt;
-            const nextX = Math.max(this.room.minX + 16, Math.min(this.room.maxX - 16, e.x + stepX));
-            if (!this.enemyBlockedAtX(e, nextX)) {
-                e.x = nextX;
-            }
-            if (!guardLane && Math.abs(e.x - before) < 0.3) {
-                // 被挡：尝试换更深/更浅一档绕行。
-                e.depth = Math.max(-32, Math.min(32, (e.depth ?? 0) + (p.depth >= (e.depth ?? 0) ? 16 : -16)));
-            }
-        } else if (adx <= 48 && sameLane && (e.swingT ?? 0) <= 0) {
-            // 翻滚只抵消正面来击：盾手在背后挥过来时，往前滚等于把后背送上去。
-            // 全向免疫会让翻滚变成无成本的万能键，也就没有"看时机再滚"可言。
-            const fromFront = (e.x - p.x) * p.facing > 0;
-            const rollDodges = p.rollT > 0 && (fromFront || this.talentRank("guard") > 0);
-            if (!rollDodges && this.invulnT <= 0) {
-                this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
-                this.craftT = 0;
-                this.hp -= 1;
-                this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-                this.flashSet("盾手近身 · " + Math.max(0, this.hp) + "/" + this.maxHp, 0.8);
-                if (this.hp <= 0) {
-                    this.campaignFailed();
-                    return;
-                }
-            }
-            e.swingT = 70;
-        }
-        if ((e.swingT ?? 0) > 0) {
-            e.swingT = (e.swingT ?? 0) - 1;
-        }
-        if (!guardLane && Math.abs((e.depth ?? 0) - p.depth) > 20) {
-            const dd = p.depth - (e.depth ?? 0);
-            e.depth = (e.depth ?? 0) + (dd > 0 ? 1 : -1) * 30 * dt;
-        }
-    }
 
-    /** 破障手：先砸最近的可破坏挡，挡碎后追人。 */
-    private stepBreaker(e: Enemy, dt: number): void {
-        const p = this.player;
+        // 唤醒门控：避免无缝大图（city_night / north_road）开局数千单位外的盾手跨区暴走卡门。
         if (e.awake !== true) {
-            if (Math.abs(p.x - e.x) < 560) {
+            if (adx < 540 && !hasFullWidthBarrierBetween(world, e.x, p.x, e.y, e.h, ACTOR_DEPTH_HALF)) {
                 e.awake = true;
             } else {
+                e.vx = 0;
+                e.depthSpeed = 0;
+                if (adx > 10) {
+                    e.facing = dx > 0 ? 1 : -1;
+                }
                 return;
             }
         }
+
+        // 受劲推击退期间暂缓压进。
+        if (e.knockVx !== undefined && Math.abs(e.knockVx) > 20) {
+            e.vx = 0;
+            e.depthSpeed = 0;
+            return;
+        }
+
+        const phase = e.attackPhase ?? "none";
+        const sameLane = Math.abs((e.depth ?? 0) - p.depth) <= 20;
+        const sameHeight = Math.abs(p.y - e.y) <= 44;
+
+        // 前摇蓄力（16 拍 ≈ 0.27s）：立定举盾，清晰可读，前摇归零执行盾击结算。
+        if (phase === "windup") {
+            e.vx = 0;
+            e.depthSpeed = 0;
+            if (adx > 8) {
+                e.facing = dx > 0 ? 1 : -1;
+            }
+            e.warnT = Math.max(0, e.warnT - 1);
+            if (e.warnT <= 0) {
+                const inHit = Math.abs(p.x - e.x) <= 56
+                    && Math.abs((e.depth ?? 0) - p.depth) <= 24
+                    && Math.abs(p.y - e.y) <= 44;
+                if (inHit) {
+                    // 翻滚只抵消正面来击：盾手在背后挥过来时，往前滚等于把后背送上去。
+                    const fromFront = (e.x - p.x) * p.facing > 0;
+                    const rollDodges = p.rollT > 0 && (fromFront || this.talentRank("guard") > 0);
+                    if (!rollDodges && this.invulnT <= 0) {
+                        this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
+                        this.craftT = 0;
+                        this.hp -= 1;
+                        this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
+                        this.flashSet("盾手近身 · " + Math.max(0, this.hp) + "/" + this.maxHp, 0.8);
+                        if (this.hp <= 0) {
+                            this.campaignFailed();
+                            return;
+                        }
+                    }
+                }
+                e.attackPhase = "recover";
+                e.swingT = 54;
+            }
+            return;
+        }
+
+        if (phase === "recover") {
+            e.swingT = Math.max(0, (e.swingT ?? 0) - 1);
+            if (e.swingT <= 0) {
+                e.attackPhase = "none";
+            }
+            // 收招前 14 拍停步完成盾击后摇，避免滑步。
+            if ((e.swingT ?? 0) > 40) {
+                e.vx = 0;
+                e.depthSpeed = 0;
+                return;
+            }
+        } else if ((e.swingT ?? 0) > 0) {
+            e.swingT = (e.swingT ?? 0) - 1;
+        }
+
+        // 近身条件满足且不在冷却：起手前摇蓄力。
+        if (adx <= 46 && sameLane && sameHeight && (e.swingT ?? 0) <= 0 && (e.attackPhase ?? "none") === "none") {
+            e.attackPhase = "windup";
+            e.warnT = 16;
+            e.swingT = 0;
+            e.vx = 0;
+            e.depthSpeed = 0;
+            if (adx > 4) {
+                e.facing = dx > 0 ? 1 : -1;
+            }
+            resetNavState(e.nav);
+            return;
+        }
+
+        // 连续 2.5D 智能绕障推进：停在近身站位（距离玩家 38），避免贴零过零狂翻。
+        const standSide = dx >= 0 ? -1 : 1;
+        const goalX = p.x + standSide * 38;
+        const goalDepth = guardLane ? (e.depth ?? 0) : p.depth;
+        const moveMul = (e.attackPhase === "recover") ? 0.45 : 1.0;
+        const res = stepNpcNav25D(world, {
+            x: e.x,
+            y: e.y,
+            depth: e.depth ?? 0,
+            w: e.w,
+            h: e.h,
+            halfD: ACTOR_DEPTH_HALF,
+            targetX: goalX,
+            targetDepth: goalDepth,
+            moveSpeed: 60 * moveMul,
+            depthSpeed: 48 * moveMul,
+            dt,
+            arriveX: 6,
+            arriveDepth: 10,
+            lockDepth: guardLane,
+            jumpableMaxH: 0,
+            probeDist: 26,
+            stuckThreshold: 18,
+            normalizeDiagonal: true,
+        }, e.nav);
+
+        e.x = res.x;
+        e.depth = res.depth;
+        e.vx = res.vx;
+        e.depthSpeed = res.depthSpeed;
+        if (res.movedDirX !== 0) {
+            e.facing = res.movedDirX;
+        } else if (adx > 10) {
+            e.facing = dx > 0 ? 1 : -1;
+        }
+    }
+
+    /** 破障手：按区觉醒 → 在同战区拆最近的可破坏挡，挡碎或无障后跨纵深追人并带前摇劈砍。 */
+    private stepBreaker(e: Enemy, dt: number): void {
+        const p = this.player;
+        const world = this.npcNavWorld(true);
+        if (e.nav === undefined) {
+            e.nav = createNavState();
+        }
+        if (e.awake !== true) {
+            if (Math.abs(p.x - e.x) < 560 && !hasFullWidthBarrierBetween(world, e.x, p.x, e.y, e.h, ACTOR_DEPTH_HALF)) {
+                e.awake = true;
+            } else {
+                e.vx = 0;
+                e.depthSpeed = 0;
+                if (Math.abs(p.x - e.x) > 10) {
+                    e.facing = p.x >= e.x ? 1 : -1;
+                }
+                return;
+            }
+        }
+
+        if (e.knockVx !== undefined && Math.abs(e.knockVx) > 20) {
+            e.vx = 0;
+            e.depthSpeed = 0;
+            return;
+        }
+
+        // 只搜寻当前战区（680 单位内、玩家 720 单位内且无全宽闭门阻隔）的最近可破坏障碍。
         let target: Box | undefined = undefined;
         let bestD = 1e9;
         let i = 0;
         for (i = 0; i < this.boxes.length; i++) {
             const b = this.boxes[i];
-            if (b.breakable === undefined || b.broken === true) {
+            if (b.breakable === undefined || b.broken === true || b.hidden === true) {
                 continue;
             }
-            const d = Math.abs((b.x0 + b.x1) / 2 - e.x);
+            const cx = (b.x0 + b.x1) * 0.5;
+            const d = Math.abs(cx - e.x);
+            if (d > 680 || Math.abs(cx - p.x) > 720) {
+                continue;
+            }
+            if (hasFullWidthBarrierBetween(world, e.x, cx, e.y, e.h, ACTOR_DEPTH_HALF, 0, b)) {
+                continue;
+            }
             if (d < bestD) {
                 bestD = d;
                 target = b;
             }
         }
-        const tx = target === undefined ? p.x : (target.x0 + target.x1) / 2;
-        const dx = tx - e.x;
-        const reach = target === undefined ? 46 : (target.x1 - target.x0) / 2 + 40;
-        if (Math.abs(dx) > reach) {
-            const before = e.x;
-            const nextX = Math.max(this.room.minX + 16, Math.min(this.room.maxX - 16, e.x + (dx > 0 ? 1 : -1) * 48 * dt));
-            if (!this.enemyBlockedAtX(e, nextX)) {
-                e.x = nextX;
-            }
-            if (Math.abs(e.x - before) < 0.3) {
-                e.depth = Math.max(-32, Math.min(32, (e.depth ?? 0) + (p.depth >= (e.depth ?? 0) ? 16 : -16)));
-            }
-        } else if ((e.swingT ?? 0) <= 0) {
-            e.swingT = 64;
-            if (target !== undefined) {
-                this.damageProp(target, 2);
-            } else if (Math.abs(p.x - e.x) < 60 && Math.abs((e.depth ?? 0) - p.depth) <= 26
-                && !(p.rollT > 0 && this.talentRank("guard") > 0) && this.invulnT <= 0) {
-                this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
-                this.craftT = 0;
-                this.hp -= 1;
-                this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-                this.flashSet("破障手近身", 0.8);
-                if (this.hp <= 0) {
-                    this.campaignFailed();
-                    return;
+
+        const phase = e.attackPhase ?? "none";
+        // 前摇蓄力（18 拍 ≈ 0.30s）：高举巨斧，归零时落斧结算劈砍伤害与刀光。
+        if (phase === "windup") {
+            e.vx = 0;
+            e.depthSpeed = 0;
+            e.warnT = Math.max(0, e.warnT - 1);
+            if (e.warnT <= 0) {
+                const targetCx = target !== undefined ? (target.x0 + target.x1) * 0.5 : p.x;
+                const targetDepth = target !== undefined
+                    ? (target.depth !== undefined ? (target.depth.min + target.depth.max) * 0.5 : (e.depth ?? 0))
+                    : p.depth;
+                const targetReachX = target !== undefined ? (target.x1 - target.x0) * 0.5 + 42 : 60;
+                if (target !== undefined && Math.abs(targetCx - e.x) <= targetReachX && Math.abs((e.depth ?? 0) - targetDepth) <= 26) {
+                    this.damageProp(target, 2);
+                } else if (Math.abs(p.x - e.x) <= 60
+                    && Math.abs((e.depth ?? 0) - p.depth) <= 26
+                    && Math.abs(p.y - e.y) <= 44
+                    && !(p.rollT > 0 && this.talentRank("guard") > 0)
+                    && this.invulnT <= 0) {
+                    this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
+                    this.craftT = 0;
+                    this.hp -= 1;
+                    this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
+                    this.flashSet("破障手近身", 0.8);
+                    if (this.hp <= 0) {
+                        this.campaignFailed();
+                        return;
+                    }
                 }
+                e.attackPhase = "recover";
+                e.swingT = 46;
             }
+            return;
         }
-        if ((e.swingT ?? 0) > 0) {
+
+        if (phase === "recover") {
+            e.swingT = Math.max(0, (e.swingT ?? 0) - 1);
+            if (e.swingT <= 0) {
+                e.attackPhase = "none";
+            }
+            // 劈砍挥击与收势前 22 拍停步完成动作。
+            if ((e.swingT ?? 0) > 24) {
+                e.vx = 0;
+                e.depthSpeed = 0;
+                return;
+            }
+        } else if ((e.swingT ?? 0) > 0) {
             e.swingT = (e.swingT ?? 0) - 1;
+        }
+
+        const targetCx = target !== undefined ? (target.x0 + target.x1) * 0.5 : p.x;
+        const targetDepth = target !== undefined
+            ? (target.depth !== undefined ? (target.depth.min + target.depth.max) * 0.5 : (e.depth ?? 0))
+            : p.depth;
+        const side = e.x >= targetCx ? 1 : -1;
+        const goalX = target !== undefined
+            ? (side > 0 ? target.x1 + e.w * 0.5 + 4 : target.x0 - e.w * 0.5 - 4)
+            : p.x + side * 38;
+        const attackReachX = target !== undefined ? (target.x1 - target.x0) * 0.5 + 36 : 50;
+        const inAttackX = Math.abs(targetCx - e.x) <= attackReachX;
+        const inAttackDepth = Math.abs((e.depth ?? 0) - targetDepth) <= (target !== undefined ? 22 : 24);
+        const inAttackHeight = target !== undefined || Math.abs(p.y - e.y) <= 44;
+
+        if (inAttackX && inAttackDepth && inAttackHeight && (e.swingT ?? 0) <= 0 && (e.attackPhase ?? "none") === "none") {
+            e.attackPhase = "windup";
+            e.warnT = 18;
+            e.swingT = 0;
+            e.vx = 0;
+            e.depthSpeed = 0;
+            if (Math.abs(targetCx - e.x) > 4) {
+                e.facing = targetCx >= e.x ? 1 : -1;
+            }
+            resetNavState(e.nav);
+            return;
+        }
+
+        const moveMul = (e.attackPhase === "recover") ? 0.45 : 1.0;
+        const res = stepNpcNav25D(world, {
+            x: e.x,
+            y: e.y,
+            depth: e.depth ?? 0,
+            w: e.w,
+            h: e.h,
+            halfD: ACTOR_DEPTH_HALF,
+            targetX: goalX,
+            targetDepth: targetDepth,
+            moveSpeed: 48 * moveMul,
+            depthSpeed: 44 * moveMul,
+            dt,
+            arriveX: 8,
+            arriveDepth: 12,
+            jumpableMaxH: 0,
+            probeDist: 26,
+            stuckThreshold: 18,
+            ignoreBox: target,
+            normalizeDiagonal: true,
+        }, e.nav);
+
+        e.x = res.x;
+        e.depth = res.depth;
+        e.vx = res.vx;
+        e.depthSpeed = res.depthSpeed;
+        if (res.movedDirX !== 0) {
+            e.facing = res.movedDirX;
+        } else if (Math.abs(targetCx - e.x) > 10) {
+            e.facing = targetCx >= e.x ? 1 : -1;
+        }
+
+        // 若行进途中被另一件可破坏障碍正面拦住且冷却完毕，就地起手破障。
+        if (res.blockedX && res.blockerX !== undefined && res.blockerX.breakable !== undefined
+            && res.blockerX.broken !== true && (e.swingT ?? 0) <= 0 && (e.attackPhase ?? "none") === "none") {
+            e.attackPhase = "windup";
+            e.warnT = 18;
+            e.vx = 0;
+            e.depthSpeed = 0;
+            const bcx = (res.blockerX.x0 + res.blockerX.x1) * 0.5;
+            e.facing = bcx >= e.x ? 1 : -1;
         }
     }
 
-    /** 判定敌兵横向移动到 nextX 是否会撞上同层实体墙体（避免盾手/破障手穿墙）。 */
-    private enemyBlockedAtX(e: Enemy, nextX: number): boolean {
-        const half = e.w * 0.5;
-        const d = e.depth ?? 0;
+    /** 多名近战敌兵轻量分离力：避免完全重叠成一张纸片。 */
+    private applyMeleeEnemySeparation(dt: number): void {
+        if (dt <= 0 || this.enemies.length < 2) {
+            return;
+        }
+        const world = this.npcNavWorld(true);
+        const step = 24 * dt;
         let i = 0;
-        for (i = 0; i < this.boxes.length; i++) {
-            const b = this.boxes[i];
-            if (b.broken === true || b.passable === true || b.soft === true || b.hidden === true || b.y0 >= e.y + e.h || b.y1 <= e.y + 4) {
+        let j = 0;
+        for (i = 0; i < this.enemies.length; i++) {
+            const a = this.enemies[i];
+            if (!a.alive || a.awake !== true || (a.kind !== "shield" && a.kind !== "breaker")) {
                 continue;
             }
-            if (b.depth !== undefined && (d < b.depth.min - 8 || d > b.depth.max + 8)) {
+            if ((a.attackPhase ?? "none") === "windup") {
                 continue;
             }
-            if (nextX + half > b.x0 && nextX - half < b.x1) {
-                return true;
+            for (j = i + 1; j < this.enemies.length; j++) {
+                const b = this.enemies[j];
+                if (!b.alive || b.awake !== true || (b.kind !== "shield" && b.kind !== "breaker")) {
+                    continue;
+                }
+                const dx = b.x - a.x;
+                const dd = (b.depth ?? 0) - (a.depth ?? 0);
+                if (Math.abs(dx) >= 28 || Math.abs(dd) >= 14) {
+                    continue;
+                }
+                const pushDir = dx >= 0 ? 1 : -1;
+                const aGuard = this.room.key === "c2-granary" && a.kind === "shield" && (a.depth ?? 0) >= 20;
+                const bGuard = this.room.key === "c2-granary" && b.kind === "shield" && (b.depth ?? 0) >= 20;
+                if (!aGuard) {
+                    const ra = moveNpcX(world, a.x, a.y, a.depth ?? 0, a.w, a.h, ACTOR_DEPTH_HALF, -pushDir * step);
+                    a.x = ra.x;
+                }
+                if (!bGuard && (b.attackPhase ?? "none") !== "windup") {
+                    const rb = moveNpcX(world, b.x, b.y, b.depth ?? 0, b.w, b.h, ACTOR_DEPTH_HALF, pushDir * step);
+                    b.x = rb.x;
+                }
             }
         }
-        return false;
+    }
+
+    /** 受控碰撞击退：保证击退绝不把敌兵打进实心墙体内部，且不污染行走步态。 */
+    private applyEnemyKnockback(e: Enemy, deltaX: number, immediateOnly: boolean = false): void {
+        if (Math.abs(deltaX) <= 0.1) {
+            return;
+        }
+        const world = this.npcNavWorld(true);
+        if (immediateOnly || !e.alive) {
+            const res = moveNpcX(world, e.x, e.y, e.depth ?? 0, e.w, e.h, ACTOR_DEPTH_HALF, deltaX);
+            e.x = res.x;
+            return;
+        }
+        const sign = deltaX >= 0 ? 1 : -1;
+        const instant = sign * Math.min(12, Math.abs(deltaX));
+        const res = moveNpcX(world, e.x, e.y, e.depth ?? 0, e.w, e.h, ACTOR_DEPTH_HALF, instant);
+        e.x = res.x;
+        const remain = deltaX - instant;
+        if (!res.blocked && Math.abs(remain) > 1) {
+            e.knockVx = (e.knockVx ?? 0) + remain * 11;
+        }
+        // 劲推打断近战前摇。
+        if (e.attackPhase === "windup") {
+            e.attackPhase = "none";
+            e.warnT = 0;
+        }
+        resetNavState(e.nav);
+    }
+
+    /** 判定敌兵横向移动到 nextX 是否会撞上同层实体墙体（统一复用 npc_nav 碰撞原语）。 */
+    private enemyBlockedAtX(e: Enemy, nextX: number): boolean {
+        const world = this.npcNavWorld(true);
+        const res = moveNpcX(world, e.x, e.y, e.depth ?? 0, e.w, e.h, ACTOR_DEPTH_HALF, nextX - e.x);
+        return res.blocked;
     }
 
     private campaignFailed(): void {
@@ -5796,11 +6186,20 @@ export class Play {
                     continue;
                 }
                 e.x = e.homeX === undefined ? e.x : e.homeX;
+                if (e.homeDepth !== undefined) {
+                    e.depth = e.homeDepth;
+                }
+                e.vx = 0;
+                e.depthSpeed = 0;
+                e.knockVx = 0;
+                e.attackPhase = "none";
                 e.warnT = 0;
                 e.fireCd = 45;
                 e.swingT = 0;
                 e.awake = false;
+                resetNavState(e.nav);
             }
+            resetNavState(this.partnerNav);
             this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp });
             return;
         }
@@ -5883,11 +6282,20 @@ export class Play {
                 continue;
             }
             e.x = e.homeX === undefined ? e.x : e.homeX;
+            if (e.homeDepth !== undefined) {
+                e.depth = e.homeDepth;
+            }
+            e.vx = 0;
+            e.depthSpeed = 0;
+            e.knockVx = 0;
+            e.attackPhase = "none";
             e.warnT = 0;
             e.fireCd = 40;
             e.swingT = 0;
             e.awake = false;
+            resetNavState(e.nav);
         }
+        resetNavState(this.partnerNav);
         this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp });
     }
 
@@ -6012,6 +6420,22 @@ export class Play {
         if (this.isCampaign || this.isCityExplore()) {
             this.stepCampaignEnemies(dt, input);
             return;
+        }
+        const nonCampWorld = this.npcNavWorld(true);
+        for (i = 0; i < this.enemies.length; i++) {
+            const e = this.enemies[i];
+            e.vx = 0;
+            e.depthSpeed = 0;
+            if (e.alive && e.knockVx !== undefined && Math.abs(e.knockVx) > 2) {
+                const resK = moveNpcX(nonCampWorld, e.x, e.y, e.depth ?? 0, e.w, e.h, ACTOR_DEPTH_HALF, e.knockVx * dt);
+                e.x = resK.x;
+                e.knockVx = resK.blocked ? 0 : e.knockVx * Math.max(0, 1 - dt * 11);
+                if (Math.abs(e.knockVx) <= 4) {
+                    e.knockVx = 0;
+                }
+            } else if (!e.alive) {
+                e.knockVx = 0;
+            }
         }
         // 只有城门守点期间与演练关第 2 节的演练火器手会开火；街道、检查站与木靶保持纯靶子。
         const tutorialGunnerActive = this.room.key === "tutorial" && !this.childMode && this.player.x >= 350 && this.player.x <= 780;
@@ -6475,9 +6899,15 @@ export class Play {
         // 陶瓶引开时一并清除追逐标记，避免 stepScav 与 stepScavChase 双状态机互相拉扯。
         this.scavChase = false;
         this.scavSee = 0;
+        this.scavVx = 0;
+        this.scavDepthSpeed = 0;
         this.scavState = "turn";
         this.scavT = s.hearTicks;
+        resetNavState(this.scavNav);
         this.scavTargetX = surface === "iron" && this.room.basinX !== undefined ? this.room.basinX : x;
+        if (Math.abs(this.scavTargetX - this.scavX) > 2) {
+            this.scavDir = this.scavTargetX >= this.scavX ? 1 : -1;
+        }
         // 避免把声源目标纵深定进后墙暗渠内（depth >= 30），铁盆取盆沿近侧，砖地钳在可走院坪内。
         const road = this.room.depth;
         const minD = road !== undefined ? road.min + 12 : -40;
@@ -6495,21 +6925,32 @@ export class Play {
         if (this.scavState === "chase") {
             return;
         }
+        this.scavVx = 0;
+        this.scavDepthSpeed = 0;
         if (this.scavState === "turn") {
             this.scavT -= 1;
             if (this.scavT <= 0) {
                 this.scavState = "walk";
+                resetNavState(this.scavNav);
             }
             return;
         }
         if (this.scavState === "walk") {
-            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, this.scavTargetX, this.scavTargetDepth, s.approachSpeed, dt, 14, 9, s.h);
+            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, this.scavTargetX, this.scavTargetDepth, s.approachSpeed, dt, 14, 9, s.h, this.scavNav);
             this.scavX = moved.x;
             this.scavDepth = moved.depth;
-            if (moved.arrived) {
+            this.scavVx = moved.vx;
+            this.scavDepthSpeed = moved.depthSpeed;
+            if (moved.movedDirX !== 0) {
+                this.scavDir = moved.movedDirX;
+            }
+            if (moved.arrived || moved.blockedHold) {
                 this.scavState = "stall";
                 this.scavT = s.stallTicks + this.scavStallBonus;
                 this.scavStallBonus = 0;
+                this.scavVx = 0;
+                this.scavDepthSpeed = 0;
+                resetNavState(this.scavNav);
                 return;
             }
             return;
@@ -6518,24 +6959,37 @@ export class Play {
             this.scavT -= 1;
             if (this.scavT <= 0) {
                 this.scavState = "back";
+                resetNavState(this.scavNav);
             }
             return;
         }
         if (this.scavState === "back") {
             const homeX = Math.max(s.x0, Math.min(s.x1, this.scavX));
-            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, homeX, SCAVENGER_DEPTH, s.approachSpeed, dt, 14, 9, s.h);
+            const moved = this.moveNpcOnPlane(this.scavX, this.scavDepth, homeX, SCAVENGER_DEPTH, s.approachSpeed, dt, 14, 9, s.h, this.scavNav);
             this.scavX = moved.x;
             this.scavDepth = moved.depth;
-            if (moved.arrived) {
-                this.scavDepth = SCAVENGER_DEPTH;
+            this.scavVx = moved.vx;
+            this.scavDepthSpeed = moved.depthSpeed;
+            if (moved.movedDirX !== 0) {
+                this.scavDir = moved.movedDirX;
+            }
+            if (moved.arrived || moved.blockedHold) {
+                if (moved.arrived) {
+                    this.scavDepth = SCAVENGER_DEPTH;
+                }
                 this.scavState = "patrol";
+                resetNavState(this.scavNav);
                 return;
             }
             return;
         }
-        this.scavX += this.scavDir * s.patrolSpeed * dt;
-        if (this.scavX >= s.x1) {
-            this.scavX = s.x1;
+        const world = this.npcNavWorld(false);
+        const prevX = this.scavX;
+        const prevD = this.scavDepth;
+        const resX = moveNpcX(world, this.scavX, 0, this.scavDepth, 28, s.h, 9, this.scavDir * s.patrolSpeed * dt);
+        this.scavX = resX.x;
+        if (resX.blocked || this.scavX >= s.x1) {
+            if (this.scavX > s.x1) this.scavX = s.x1;
             this.scavDir = -1;
         } else if (this.scavX <= s.x0) {
             this.scavX = s.x0;
@@ -6544,8 +6998,11 @@ export class Play {
         const depthBack = SCAVENGER_DEPTH - this.scavDepth;
         if (Math.abs(depthBack) > 0.5) {
             const maxD = s.patrolSpeed * 0.6 * dt;
-            this.scavDepth += Math.max(-maxD, Math.min(maxD, depthBack));
+            const resD = moveNpcDepth(world, this.scavX, 0, this.scavDepth, 28, s.h, 9, Math.max(-maxD, Math.min(maxD, depthBack)), 9);
+            this.scavDepth = resD.depth;
         }
+        this.scavVx = dt > 0 ? (this.scavX - prevX) / dt : 0;
+        this.scavDepthSpeed = dt > 0 ? (this.scavDepth - prevD) / dt : 0;
     }
 
     /**
@@ -6734,7 +7191,7 @@ export class Play {
                 e.hitT = 0.3;
                 if (reloadEffect === "push") {
                     const kb = 46 + 24 * pushRank;
-                    e.x = Math.max(this.room.minX + 20, Math.min(this.room.maxX - 20, e.x + a.facing * kb));
+                    this.applyEnemyKnockback(e, a.facing * kb, false);
                     if (pushRank > 0) {
                         this.staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i);
                     }
@@ -6762,7 +7219,7 @@ export class Play {
             }
             if (reloadEffect === "push") {
                 const pushRank = this.talentRank("push_force");
-                e.x += a.facing * (46 + 24 * pushRank);
+                this.applyEnemyKnockback(e, a.facing * (46 + 24 * pushRank), true);
                 if (pushRank > 0) {
                     this.staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, i);
                 }
@@ -6805,9 +7262,10 @@ export class Play {
                 continue;
             }
             e.warnT = 0;
+            e.attackPhase = "none";
             e.fireCd = Math.max(e.fireCd ?? 0, delayTicks);
             const pushDir = e.x >= center.x ? 1 : -1;
-            e.x = Math.max(this.room.minX + 20, Math.min(this.room.maxX - 20, e.x + pushDir * 22));
+            this.applyEnemyKnockback(e, pushDir * 22, false);
         }
     }
 
