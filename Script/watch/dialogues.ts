@@ -67,12 +67,55 @@ export const NEEDLE_NOTE_LINES = [
 ];
 export const TOKEN_NOTE_LINES = NEEDLE_NOTE_LINES;
 
-/** 四大安全停步因果对话序列（正式模式可按 E / 空格 / 左键逐句阅读，不被赶路和战斗吞字） */
+/** 安全停步因果对话序列（序章精简为柜前核心 2 句，其余自然拆为门槛与石牌楼的非阻塞行进对白） */
 export const INTERACTIVE_STORY_SEQUENCES: Record<string, readonly string[]> = {
-    prologue_brief: ["PB01", "PB02", "PB03", "PB04", "PB05", "PB06"],
+    prologue_brief: ["PB01", "PB02"],
     gate_pre_hold: ["GATE_PRE_01", "GATE_PRE_02"],
     north_bench_rest: ["BENCH_TALK_01", "BENCH_TALK_02", "BENCH_TALK_03"],
 };
+
+/** 序章非阻塞行进对话序列：经过周家门槛 / 石牌楼时边走边说，不再站桩打断节奏。 */
+export const WALK_STORY_SEQUENCES: Record<string, readonly string[]> = {
+    threshold_walk: ["PROLOGUE_WALK_01", "PROLOGUE_WALK_02"],
+    archway_walk: ["ARCHWAY_WALK_01", "ARCHWAY_WALK_02"],
+};
+
+/** 现代纪念展厅古今海防对比铭牌规格（明洪武宁村所防倭 → 近代浙东海防抗战 → 向西守望不绝）。 */
+export interface MuseumPlaqueSpec {
+    readonly id: string;
+    readonly dialogueId: string;
+    readonly x: number;
+    readonly era: string;
+    readonly title: string;
+    readonly text: string;
+}
+
+export const MUSEUM_PLAQUES: readonly MuseumPlaqueSpec[] = [
+    {
+        id: "plaque_ming_ningcun",
+        dialogueId: "MUSEUM_PLAQUE_01",
+        x: 380,
+        era: "明洪武十九年 · 1386",
+        title: "宁村所防倭旧城",
+        text: "洪武十九年，信国公汤和奉诏经略浙东，于温州海畔筑宁村所城、置烽台望塔、分军户世守。石城迎潮，铜腰牌系户，护的是墙内寻常灶火。",
+    },
+    {
+        id: "plaque_modern_coast",
+        dialogueId: "MUSEUM_PLAQUE_02",
+        x: 640,
+        era: "近代浙东海防 · 抗战守土",
+        title: "浙东海防抗战遗痕",
+        text: "五百余载后烽烟再起东海，近代浙东军民仍依古城旧垒与海防高地筑壕拒敌、血肉守土——明初石城砖痕与近代海防弹迹，在展柜冷光下彼此重叠。",
+    },
+    {
+        id: "plaque_west_watch",
+        dialogueId: "MUSEUM_PLAQUE_03",
+        x: 980,
+        era: "古今相望 · 山河安然",
+        title: "向西守望不绝",
+        text: "玻璃柜中并置着一截浅麻斜补丁残袖、母亲红布荷包残角与半枚「宁村所·周」军户铜腰牌。古今易代，山河安然；向西敞开的那盏长灯，至今仍替归途亮着。",
+    },
+];
 
 /** 全篇定稿对白表（D01–D65 + 因果停步锚点 + 双线情绪递进） */
 export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
@@ -87,16 +130,23 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D35: { id: "D35", who: "周戍", speaker: "zhoushu", tier: "bark", text: "小满？敲两下，是哥。我从兵房杀回来了，快出来。", duration: 2.8 },
     D36: { id: "D36", who: "小满", speaker: "xiaoman", tier: "bark", text: "……哥！真的是你！", duration: 1.8 },
 
-    // ── 锚点 1：周家后屋相认与完整交代（手动翻页，回答全部六问） ──
-    PB01: { id: "PB01", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥，外头起火了……爹娘还在前屋顶着门，咱们不去叫他们么？", duration: 3.4 },
-    PB02: { id: "PB02", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "前屋已经被撞开了，爹娘拼命挡门，就是为了把活路留给你。现在家里只剩咱兄妹俩，哥怎么都得带你活出去。", duration: 4.2 },
-    PB03: { id: "PB03", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "听哥说：咱们出院门后穿过集市和军粮棚，去北城门出城，上北山找北塔。当年跟爹一起筑城的老守卒守在塔里，进了北塔就安全了。", duration: 4.4 },
-    PB04: { id: "PB04", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "这个娘缝的旧红布荷包你贴身揣好——里头是爹当年领的「宁村所·周」铜腰牌，还有我提前写好的托孤字条。", duration: 4.2 },
-    PB05: { id: "PB05", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "城里乱兵多，万一走散别慌：抬头顺着北山那盏亮灯走。到了北塔门下，照刚才哥敲柜门那样轻敲两下，把腰牌和字条递进去，老守卒见牌认姓，定会开门收留你。", duration: 4.8 },
-    PB06: { id: "PB06", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "待会儿紧跟哥的脚后跟，听见火铳响就躲在摊子、粮袋后头别露头；要是吓得腿软，哥敲两下木板，你就抬头看哥。来，咱们出院门！", duration: 4.4 },
+    // ── 锚点 1：周家后屋柜前核心 2 句（简练有张力；其余拆入周家门槛/石牌楼的非阻塞行进对白） ──
+    PB01: { id: "PB01", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥，外头起火了……爹娘还在前屋顶着门，咱们不去叫他们么？", duration: 3.2 },
+    PB02: { id: "PB02", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "前屋已经被撞开了，爹娘拼命挡门就是把活路留给你。贴身揣好娘的红布荷包——里头有爹的「宁村所·周」铜腰牌和托孤短笺，跟紧哥出院门去北塔！", duration: 4.2 },
+    // 兼容旧 ID，同时降级为轻量 bark 避免误阻塞
+    PB03: { id: "PB03", who: "周戍", speaker: "zhoushu", tier: "bark", text: "听哥说：咱们出院门后穿过集市和军粮棚，去北城门出城，上北山找北塔。当年跟爹一起筑城的老守卒守在塔里，进了北塔就安全了。", duration: 4.0 },
+    PB04: { id: "PB04", who: "周戍", speaker: "zhoushu", tier: "bark", text: "这个娘缝的旧红布荷包你贴身揣好——里头是爹当年领的「宁村所·周」铜腰牌，还有我提前写好的托孤短笺。", duration: 3.8 },
+    PB05: { id: "PB05", who: "周戍", speaker: "zhoushu", tier: "bark", text: "城里乱兵多，万一走散别慌：抬头顺着北山那盏亮灯走。到了北塔门下轻敲两下，把铜腰牌和托孤短笺递进去，老守卒见牌认姓，定会开门收留你。", duration: 4.4 },
+    PB06: { id: "PB06", who: "周戍", speaker: "zhoushu", tier: "bark", text: "待会儿紧跟哥的脚后跟，听见火铳响就躲在摊子、粮袋后头别露头；要是吓得腿软，哥敲两下木板，你就抬头看哥。", duration: 4.0 },
+
+    // ── 非阻塞行进对白：周家门槛（x≈560）与石牌楼（x≈2780） ──
+    PROLOGUE_WALK_01: { id: "PROLOGUE_WALK_01", who: "周戍", speaker: "zhoushu", tier: "bark", text: "听好：穿出集市和军粮棚，从北城门上北山找北塔。当年随爹筑城的老守卒守在塔里。", duration: 3.4 },
+    PROLOGUE_WALK_02: { id: "PROLOGUE_WALK_02", who: "周戍", speaker: "zhoushu", tier: "bark", text: "听见火铳响就贴紧摊柜粮袋；要是怕得挪不动脚，哥敲两下木板，你就抬头瞧着哥。", duration: 3.4 },
+    ARCHWAY_WALK_01: { id: "ARCHWAY_WALK_01", who: "周戍", speaker: "zhoushu", tier: "bark", text: "过了石牌楼就是候检院和军粮棚。万一乱兵把咱冲散，别慌——抬头顺着北山那盏亮灯走。", duration: 3.6 },
+    ARCHWAY_WALK_02: { id: "ARCHWAY_WALK_02", who: "周戍", speaker: "zhoushu", tier: "bark", text: "到了北塔门下轻敲两下，把红布荷包里的「宁村所·周」铜腰牌与托孤短笺递进去，守卒见牌认姓，必会收留你。", duration: 4.0 },
 
     // ── P2 侧灶间（P03 特写递荷包与腰牌 + 兼容旧回放节拍） ──
-    D01: { id: "D01", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "是我，别怕。这红布荷包里是爹的铜腰牌和写给北塔的字条，贴身揣好。", duration: 3.0 },
+    D01: { id: "D01", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "是我，别怕。这母亲缝的红布荷包里是「宁村所·周」铜腰牌和托孤短笺，贴身揣好。", duration: 3.0 },
     D02: { id: "D02", who: "小满", speaker: "xiaoman", tier: "bark", text: "哥，爹娘还在前屋……你不走么？", duration: 2.2 },
     D03: { id: "D03", who: "周戍", speaker: "zhoushu", tier: "bark", text: "前屋回不去了，我只有你了。跟紧哥，咱们穿集市出北城门去北塔。", duration: 2.8 },
     D37: { id: "D37", who: "小满", speaker: "xiaoman", tier: "bark", text: "方才娘顶着门，叫我躲进后屋。", duration: 2.2 },
@@ -134,9 +184,9 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D43: { id: "D43", who: "周戍", speaker: "zhoushu", tier: "bark", text: "抓紧我衣角，车轮响也别松手。", duration: 2.4 },
     D08: { id: "D08", who: "周戍", speaker: "zhoushu", tier: "bark", text: "眼尖！车轮落窝，推开门就是出城的北城门了！", duration: 2.6 },
 
-    // ── 锚点 3：北城门绞盘房战前交代（阐明 45 秒守点与生死分叉因果） ──
-    GATE_PRE_01: { id: "GATE_PRE_01", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "这就是北城门了。铁闸太沉，绞盘得转够四十五秒才能升到够人钻过去；而且落闩的机关在城里头。", duration: 4.0 },
-    GATE_PRE_02: { id: "GATE_PRE_02", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "你躲去门洞大柱后头别探头。哥在这儿挡住追兵——要是没受重伤，门一开我跟你一块儿冲出去；要是伤太重冲不出来，我留在里头落闩，你千万别回头！", duration: 4.6 },
+    // ── 锚点 3：北城门绞盘房战前交代（阐明 35 秒守点与生死分叉因果） ──
+    GATE_PRE_01: { id: "GATE_PRE_01", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "这就是北城门了。铁闸太沉，绞盘得转够三十五秒才能升到够人钻过去；而且落闩的机关在城里头。", duration: 3.8 },
+    GATE_PRE_02: { id: "GATE_PRE_02", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "你躲去门洞大柱后头别探头。哥在这儿挡住三波追兵——要是撑住八成体力没受重伤，门一开我跟你一块儿冲出去；要是伤太重冲不出来，我留在里头落闩，你千万别回头！", duration: 4.4 },
 
     // ── G1 绞盘房（自然落稳「汤公筑城/爹修绞盘」文化伏笔） ──
     D09: { id: "D09", who: "周戍", speaker: "zhoushu", tier: "bark", text: "站那根大柱后头去，门响了也先别探头。", duration: 2.6 },
@@ -157,7 +207,7 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D11: { id: "D11", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "门栓在里头，得有人落。小满，慢慢数到二十。哥要是还没出来，你就往北塔走。", duration: 4.2, voiced: true },
     D25: { id: "D25", who: "小满", speaker: "xiaoman", tier: "bark", text: "……要是中间数岔了呢？", duration: 2.2 },
     D26: { id: "D26", who: "周戍", speaker: "zhoushu", tier: "bark", text: "顺着往下数，不许重头来。", duration: 2.4 },
-    D12: { id: "D12", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "到了北塔敲两下门，把荷包里的铜腰牌和字条递进去，守卒会收留你。", duration: 3.0 },
+    D12: { id: "D12", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "到了北塔敲两下门，把红布荷包里的铜腰牌和托孤短笺递进去，守卒会收留你。", duration: 3.0 },
     D46: { id: "D46", who: "小满", speaker: "xiaoman", tier: "bark", text: "那你快点出来。", duration: 2.0 },
     D47: { id: "D47", who: "周戍", speaker: "zhoushu", tier: "bark", text: "你数慢一点。", duration: 2.0 },
     D61: { id: "D61", who: "小满", speaker: "xiaoman", tier: "bark", text: "汤公把城筑得这么牢……", duration: 2.4 },
@@ -178,7 +228,7 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
 
     // ── 锚点 4B：男主线半山避风工棚歇息交心（手动翻页，承接改制武器） ──
     BENCH_TALK_01: { id: "BENCH_TALK_01", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "先在干草席上歇口气，这半山棚挡风。哥拿沿途拾的松木和铜铃去工台改改火铳，前头翻过峭壁就是北塔了。", duration: 4.0 },
-    BENCH_TALK_02: { id: "BENCH_TALK_02", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥，我怀里一直紧紧揣着爹的铜腰牌和你的字条……幸好你在城门冲出来了，没丢下我一个人。", duration: 3.8 },
+    BENCH_TALK_02: { id: "BENCH_TALK_02", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥，我怀里一直紧紧揣着娘的红布荷包、爹的铜腰牌和你的托孤短笺……幸好你在城门冲出来了，没丢下我一个人。", duration: 3.8 },
     BENCH_TALK_03: { id: "BENCH_TALK_03", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "答应过带你活出去，哥说话算话。你在这儿烤暖手，等哥修好家伙试过枪，马上背你走完最后一段。", duration: 4.0 },
 
     // ── V1/V3 废弃村庄与排水暗渠（护粮流民动机、桌下恐惧喊哥、暗渠隔栅打听与情绪激动） ──
@@ -193,10 +243,10 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     D14: { id: "D14", who: "守卒", speaker: "guard", tier: "bark", text: "外头何人？", duration: 1.8 },
     D15: { id: "D15", who: "小满", speaker: "xiaoman", tier: "bark", text: "我……宁村城里出来的，哥教我敲两下门。", duration: 2.2 },
     D16: { id: "D16", who: "守卒", speaker: "guard", tier: "bark", text: "孩子，叫什么名？", duration: 1.6 },
-    D17: { id: "D17", who: "小满", speaker: "xiaoman", tier: "bark", text: "小满。这是哥托我递来的红布荷包——里头有爹的铜腰牌和字条。", duration: 2.8 },
+    D17: { id: "D17", who: "小满", speaker: "xiaoman", tier: "bark", text: "小满。这是哥托我递来的母亲红布荷包——里头有爹的「宁村所·周」铜腰牌和托孤短笺。", duration: 2.8 },
     D63: { id: "D63", who: "守卒", speaker: "guard", tier: "bark", text: "「宁村所·周」的旧铜牌！你是当年跟着信国公汤和筑城的周家娃？", duration: 2.8 },
     D64: { id: "D64", who: "小满", speaker: "xiaoman", tier: "bark", text: "嗯，我爹给汤公搬过城墙石头。", duration: 2.0 },
-    D18: { id: "D18", who: "守卒", speaker: "guard", tier: "cinematic", text: "字条上写着周戍——送你出城那人呢？", duration: 2.4 },
+    D18: { id: "D18", who: "守卒", speaker: "guard", tier: "cinematic", text: "托孤短笺上写着周戍——送你出城那人呢？", duration: 2.4 },
     D19: { id: "D19", who: "小满", speaker: "xiaoman", tier: "cinematic", text: "哥腿伤了，还在城门那头落闩……我数得很慢了，数到二十，门里头就没声了……他会不会回不来了？", duration: 3.6 },
     D53: { id: "D53", who: "守卒", speaker: "guard", tier: "bark", text: "门外还有一位守城军爷？", duration: 1.8 },
     D54: { id: "D54", who: "小满", speaker: "xiaoman", tier: "bark", text: "是我哥周戍。城门是他放下的。", duration: 2.2 },
@@ -233,6 +283,12 @@ export const SCRIPT_DIALOGUES: Record<string, ScriptDialogueLine> = {
     OPT_NEEDLEBOX: { id: "OPT_NEEDLEBOX", who: "", speaker: "narrator", tier: "cinematic", text: "织房半开的窗台下放着旧针线匣，油灯微火静静照着半匹没来得及织完的麻布。", duration: 3.4 },
     OPT_HOLLOW: { id: "OPT_HOLLOW", who: "", speaker: "narrator", tier: "cinematic", text: "拨开老松树洞口的干叶，里头安稳蜷着几枚干松果，山风在这里轻了一半。", duration: 3.2 },
     OPT_LANTERN: { id: "OPT_LANTERN", who: "", speaker: "narrator", tier: "cinematic", text: "扶正被晓风吹斜的旧风灯，灯焰稳了下来，她拢手在灯罩边暖了一瞬。", duration: 3.2 },
+
+    // ── 现代纪念展厅古今海防对比铭牌与西窗台词（明洪武宁村所防倭 → 近代浙东海防抗战 → 向西守望不绝） ──
+    MUSEUM_PLAQUE_01: { id: "MUSEUM_PLAQUE_01", who: "展厅铭牌 · 洪武海防", speaker: "narrator", tier: "cinematic", text: "明洪武十九年（1386），信国公汤和于温州海畔筑宁村所城，置烽台望塔、分军户世守。石城迎潮，铜腰牌系户，护的是墙内寻常灶火。", duration: 4.4 },
+    MUSEUM_PLAQUE_02: { id: "MUSEUM_PLAQUE_02", who: "展厅铭牌 · 近代抗战", speaker: "narrator", tier: "cinematic", text: "五百余载后烽烟再起东海，近代浙东军民仍依古城旧垒与海防高地筑壕拒敌、血肉守土——旧城砖痕与近代海防弹迹，在展柜冷光下彼此重叠。", duration: 4.6 },
+    MUSEUM_PLAQUE_03: { id: "MUSEUM_PLAQUE_03", who: "展厅铭牌 · 向西守望", speaker: "narrator", tier: "cinematic", text: "展柜中并置着浅麻补线残袖、母亲红布荷包残角与半枚「宁村所·周」铜腰牌。古今易代，山河安然；向西敞开的长灯，至今仍替归途亮着。", duration: 4.6 },
+    MUSEUM_DAWN: { id: "MUSEUM_DAWN", who: "周戍", speaker: "zhoushu", tier: "cinematic", text: "小满，外头天亮了。", duration: 3.0 },
 };
 
 /** 静音游玩方向性声效字幕（与实体动作/材质反馈互证） */

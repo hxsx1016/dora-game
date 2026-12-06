@@ -9,7 +9,7 @@
  * 自动测试用 `setSaveFile` 指向隔离文件，损坏备份也按该路径派生，绝不碰玩家档案。
  */
 import { Content } from "Dora";
-import { roomIndexByKey } from "Script/watch/rooms";
+import { migrateRoomKey, roomIndexByKey } from "Script/watch/rooms";
 import { MuseumPhase, RouteTag, StoryRoute, isMuseumPhase } from "Script/watch/run";
 import { getReleaseConfig } from "Script/watch/target_types";
 
@@ -910,10 +910,11 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
     if (ver > SESSION_VERSION) {
         return { ok: false, status: "unsupported", reason: "局中存档版本 " + ver + " 高于当前 " + SESSION_VERSION };
     }
-    const roomKey = fields.roomKey;
-    if (roomKey === undefined || roomKey === "") {
+    const rawRoomKey = fields.roomKey;
+    if (rawRoomKey === undefined || rawRoomKey === "") {
         return { ok: false, status: "corrupt", reason: "缺少 roomKey" };
     }
+    const roomKey = migrateRoomKey(rawRoomKey);
     if (roomIndexByKey(roomKey) < 0) {
         return { ok: false, status: "unsupported", reason: "当前版本不含存档中的关卡" };
     }
@@ -940,82 +941,193 @@ export function parseSession(text: string): { ok: boolean; status: LoadStatus; r
     if (campRouteRaw !== "" && campRouteRaw !== "outer" && campRouteRaw !== "drygoods") {
         return { ok: false, status: "corrupt", reason: "campaignRoute 取值非法" };
     }
-    const hp = intOf(fields.hp ?? "3", -1);
-    const maxHp = intOf(fields.maxHp ?? "3", -1);
+    const hp = intOf(fields.hp ?? "5", -1);
+    const maxHp = intOf(fields.maxHp ?? "5", -1);
     if (hp < 0 || maxHp <= 0) {
         return { ok: false, status: "corrupt", reason: "血量字段非法" };
+    }
+    const state: SessionSave = {
+        roomKey,
+        checkpoint: intOf(fields.checkpoint ?? "0", 0),
+        seed: intOf(fields.seed ?? "20261124", 20261124),
+        route: routeRaw as StoryRoute,
+        hp,
+        maxHp,
+        hpAtGate: intOf(fields.hpAtGate ?? "-1", -1),
+        maxHpAtGate: intOf(fields.maxHpAtGate ?? "-1", -1),
+        settled,
+        phase: fields.phase ?? "",
+        countTick: Math.max(0, intOf(fields.countTick ?? "0", 0)),
+        phaseTick: Math.max(0, intOf(fields.phaseTick ?? "0", 0)),
+        handTicks: Math.max(0, intOf(fields.handTicks ?? "0", 0)),
+        handDone,
+        lineSaid,
+        tied,
+        carry,
+        escortDone,
+        craftedWeapon: fields.craftedWeapon ?? "",
+        equippedWeapon: fields.equippedWeapon ?? "",
+        wood: Math.max(0, intOf(fields.wood ?? "0", 0)),
+        bell: Math.max(0, intOf(fields.bell ?? "0", 0)),
+        scrap: Math.max(0, intOf(fields.scrap ?? "0", 0)),
+        wedge: Math.max(0, intOf(fields.wedge ?? "0", 0)),
+        ammo: Math.max(0, intOf(fields.ammo ?? "0", 0)),
+        shield: Math.max(0, intOf(fields.shield ?? "0", 0)),
+        pass: Math.max(0, intOf(fields.pass ?? "0", 0)),
+        quickbelt: Math.max(0, intOf(fields.quickbelt ?? "0", 0)),
+        taken: parseListField(fields.taken),
+        segments: parseListField(fields.segments),
+        cartAxle: intOf(fields.cartAxle ?? "0", 0),
+        cartDocked,
+        campaignRoute: campRouteRaw as RouteTag,
+        joined,
+        c1Latch,
+        c2Latch,
+        talentSeed: Math.max(0, intOf(fields.talentSeed ?? "0", 0)),
+        talentRoom: fields.talentRoom ?? "",
+        talentOffers: parseListField(fields.talentOffers),
+        talentRanks: parseListField(fields.talentRanks),
+        escortAttempt: Math.max(1, intOf(fields.escortAttempt ?? "1", 1)),
+        escortVariant: Math.max(0, intOf(fields.escortVariant ?? "0", 0)),
+        talentDeferred: parseBoolField(fields.talentDeferred, false) === true,
+        talentVitality: Math.max(0, intOf(fields.talentVitality ?? "0", 0)),
+        talentReload: Math.max(0, intOf(fields.talentReload ?? "0", 0)),
+        talentGuard: Math.max(0, intOf(fields.talentGuard ?? "0", 0)),
+        talentCraft: Math.max(0, intOf(fields.talentCraft ?? "0", 0)),
+        props: parseListField(fields.props),
+        playerX: intOf(fields.playerX ?? "-1", -1),
+        playerY: intOf(fields.playerY ?? "0", 0),
+        playerDepth: intOf(fields.playerDepth ?? "0", 0),
+        partnerX: fields.partnerX !== undefined ? intOf(fields.partnerX, -1) : undefined,
+        partnerY: fields.partnerY !== undefined ? intOf(fields.partnerY, 0) : undefined,
+        partnerDepth: fields.partnerDepth !== undefined ? intOf(fields.partnerDepth, 0) : undefined,
+        bracedShieldHp: Math.max(0, intOf(fields.bracedShieldHp ?? "0", 0)),
+        gateTick: Math.max(0, intOf(fields.gateTick ?? "0", 0)),
+        gateEnemies: parseGateEnemies(fields.gateEnemies),
+        gateInvuln: Math.max(0, intOf(fields.gateInvuln ?? "0", 0)),
+        gateFailCount: Math.max(0, intOf(fields.gateFailCount ?? "0", 0)),
+        gateNeedConfirm: parseBoolField(fields.gateNeedConfirm, false) === true,
+        hasBottle: parseBoolField(fields.hasBottle, false) === true,
+        villagePassed: parseBoolField(fields.villagePassed, false) === true,
+        savedAt: Math.max(0, intOf(fields.savedAt ?? "0", 0)),
+        playSeconds: Math.max(0, intOf(fields.playSeconds ?? "0", 0)),
+    };
+    if (rawRoomKey !== roomKey) {
+        migrateLegacySessionPositions(rawRoomKey, state);
     }
     return {
         ok: true,
         status: "ok",
         reason: "ok",
-        state: {
-            roomKey,
-            checkpoint: intOf(fields.checkpoint ?? "0", 0),
-            seed: intOf(fields.seed ?? "20261124", 20261124),
-            route: routeRaw as StoryRoute,
-            hp,
-            maxHp,
-            hpAtGate: intOf(fields.hpAtGate ?? "-1", -1),
-            maxHpAtGate: intOf(fields.maxHpAtGate ?? "-1", -1),
-            settled,
-            phase: fields.phase ?? "",
-            countTick: Math.max(0, intOf(fields.countTick ?? "0", 0)),
-            phaseTick: Math.max(0, intOf(fields.phaseTick ?? "0", 0)),
-            handTicks: Math.max(0, intOf(fields.handTicks ?? "0", 0)),
-            handDone,
-            lineSaid,
-            tied,
-            carry,
-            escortDone,
-            craftedWeapon: fields.craftedWeapon ?? "",
-            equippedWeapon: fields.equippedWeapon ?? "",
-            wood: Math.max(0, intOf(fields.wood ?? "0", 0)),
-            bell: Math.max(0, intOf(fields.bell ?? "0", 0)),
-            scrap: Math.max(0, intOf(fields.scrap ?? "0", 0)),
-            wedge: Math.max(0, intOf(fields.wedge ?? "0", 0)),
-            ammo: Math.max(0, intOf(fields.ammo ?? "0", 0)),
-            shield: Math.max(0, intOf(fields.shield ?? "0", 0)),
-            pass: Math.max(0, intOf(fields.pass ?? "0", 0)),
-            quickbelt: Math.max(0, intOf(fields.quickbelt ?? "0", 0)),
-            taken: parseListField(fields.taken),
-            segments: parseListField(fields.segments),
-            cartAxle: intOf(fields.cartAxle ?? "0", 0),
-            cartDocked,
-            campaignRoute: campRouteRaw as RouteTag,
-            joined,
-            c1Latch,
-            c2Latch,
-            talentSeed: Math.max(0, intOf(fields.talentSeed ?? "0", 0)),
-            talentRoom: fields.talentRoom ?? "",
-            talentOffers: parseListField(fields.talentOffers),
-            talentRanks: parseListField(fields.talentRanks),
-            escortAttempt: Math.max(1, intOf(fields.escortAttempt ?? "1", 1)),
-            escortVariant: Math.max(0, intOf(fields.escortVariant ?? "0", 0)),
-            talentDeferred: parseBoolField(fields.talentDeferred, false) === true,
-            talentVitality: Math.max(0, intOf(fields.talentVitality ?? "0", 0)),
-            talentReload: Math.max(0, intOf(fields.talentReload ?? "0", 0)),
-            talentGuard: Math.max(0, intOf(fields.talentGuard ?? "0", 0)),
-            talentCraft: Math.max(0, intOf(fields.talentCraft ?? "0", 0)),
-            props: parseListField(fields.props),
-            playerX: intOf(fields.playerX ?? "-1", -1),
-            playerY: intOf(fields.playerY ?? "0", 0),
-            playerDepth: intOf(fields.playerDepth ?? "0", 0),
-            partnerX: fields.partnerX !== undefined ? intOf(fields.partnerX, -1) : undefined,
-            partnerY: fields.partnerY !== undefined ? intOf(fields.partnerY, 0) : undefined,
-            partnerDepth: fields.partnerDepth !== undefined ? intOf(fields.partnerDepth, 0) : undefined,
-            bracedShieldHp: Math.max(0, intOf(fields.bracedShieldHp ?? "0", 0)),
-            gateTick: Math.max(0, intOf(fields.gateTick ?? "0", 0)),
-            gateEnemies: parseGateEnemies(fields.gateEnemies),
-            gateInvuln: Math.max(0, intOf(fields.gateInvuln ?? "0", 0)),
-            gateFailCount: Math.max(0, intOf(fields.gateFailCount ?? "0", 0)),
-            gateNeedConfirm: parseBoolField(fields.gateNeedConfirm, false) === true,
-            hasBottle: parseBoolField(fields.hasBottle, false) === true,
-            villagePassed: parseBoolField(fields.villagePassed, false) === true,
-            savedAt: Math.max(0, intOf(fields.savedAt ?? "0", 0)),
-            playSeconds: Math.max(0, intOf(fields.playSeconds ?? "0", 0)),
-        },
+        state,
     };
+}
+
+/** 将旧版零散房间存档（prologue/street/s1..c2/checkpoint/gate/gatepath/escort1..5）平滑迁移到 7 大 3D 正式房坐标。 */
+function migrateLegacySessionPositions(rawKey: string, s: SessionSave): void {
+    if (rawKey === "street" || rawKey === "s1-crossroad") {
+        s.phase = "city-explore";
+        s.joined = true;
+        s.checkpoint = 980;
+        s.playerX = 990;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 945;
+        s.partnerY = 0;
+        s.partnerDepth = 0;
+    } else if (rawKey === "s2-drygoods") {
+        s.phase = "city-explore";
+        s.joined = true;
+        s.checkpoint = 980;
+        s.playerX = 1660;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 1615;
+        s.partnerY = 0;
+        s.partnerDepth = 0;
+    } else if (rawKey === "s3-archway" || rawKey === "c1-yard") {
+        s.phase = "city-explore";
+        s.joined = true;
+        s.checkpoint = 2780;
+        s.playerX = 2790;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 2745;
+        s.partnerY = 0;
+        s.partnerDepth = 0;
+    } else if (rawKey === "c2-granary" || rawKey === "checkpoint") {
+        s.phase = "city-explore";
+        s.joined = true;
+        s.c1Latch = true;
+        s.checkpoint = 3940;
+        s.playerX = 3940;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 3895;
+        s.partnerY = 0;
+        s.partnerDepth = 0;
+        s.cartAxle = s.cartDocked ? 4940 : 4600;
+    } else if (rawKey === "gate") {
+        s.joined = true;
+        s.c1Latch = true;
+        s.c2Latch = true;
+        s.cartDocked = true;
+        s.cartAxle = 4940;
+        s.checkpoint = 5560;
+        if (s.phase === "" || s.phase.indexOf("gate-") !== 0) {
+            s.phase = "gate-idle";
+        }
+        const shiftX = 5680;
+        s.playerX = s.playerX !== undefined && s.playerX >= 0 ? s.playerX + shiftX : 5798;
+        s.partnerX = s.partnerX !== undefined && s.partnerX >= 0 ? s.partnerX + shiftX : 6640;
+        if (s.gateEnemies !== undefined) {
+            for (let i = 0; i < s.gateEnemies.length; i++) {
+                s.gateEnemies[i].x += shiftX;
+            }
+        }
+    } else if (rawKey === "gatepath") {
+        s.phase = "run";
+        s.joined = true;
+        s.checkpoint = 0;
+        s.playerX = 80;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 130;
+        s.partnerY = 0;
+        s.partnerDepth = 0;
+    } else if (rawKey === "escort1" || rawKey === "escort2") {
+        s.phase = "run";
+        s.joined = true;
+        s.carry = true;
+        s.checkpoint = 760;
+        s.playerX = 780;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = undefined;
+        if (s.talentRoom === rawKey) s.talentRoom = "north_road_a";
+    } else if (rawKey === "escort3") {
+        s.phase = "run";
+        s.joined = true;
+        s.carry = false;
+        s.checkpoint = 2480;
+        s.playerX = 2480;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = 2515;
+        s.partnerY = 0;
+        s.partnerDepth = 18;
+        if (s.talentRoom === rawKey) s.talentRoom = "north_road_b";
+    } else if (rawKey === "escort4" || rawKey === "escort5") {
+        s.phase = "run";
+        s.joined = true;
+        s.carry = true;
+        s.checkpoint = 3140;
+        s.playerX = 3440;
+        s.playerY = 0;
+        s.playerDepth = 0;
+        s.partnerX = undefined;
+        if (s.talentRoom === rawKey) s.talentRoom = "north_road_c";
+    }
 }
 
 function loadSessionAtPath(relFile: string, useBackups: boolean): SessionLoadResult {

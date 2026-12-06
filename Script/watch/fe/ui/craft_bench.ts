@@ -27,7 +27,12 @@ import {
     ReloadEffectKind,
 } from "Script/watch/fe/contract";
 import { FePluginContext, FeRenderPlugin } from "Script/watch/fe/plugins";
-import { CUFF_PALETTE } from "Script/watch/fe/cutscenes/cuff_shots";
+const CUFF_PALETTE = {
+    indigoBase: { r: 44, g: 58, b: 82, a: 255 },
+    indigoShadow: { r: 24, g: 32, b: 48, a: 255 },
+    stitchThread: { r: 218, g: 204, b: 174, a: 255 },
+    skinBase: { r: 224, g: 192, b: 162, a: 255 },
+};
 import {
     RELOAD_GRID,
     drawReloadPatternGlyph,
@@ -369,7 +374,7 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         const benchW = Math.min(uiW - 44 - safe.left - safe.right, wantW);
         const benchH = 290;
         // 智能侧向停靠：避让画面中的周戍与落地小满，保持人物与木案同尺度同框可见
-        const soldierUiX = ctx.cam.sx(ctx.p.player.x) / ctx.uiScale;
+        const soldierUiX = ctx.cam.worldToScreen(ctx.p.player.x, ctx.p.player.y, ctx.p.player.depth).x / ctx.uiScale;
         const minX = 24 + safe.left;
         const maxX = Math.max(minX, uiW - benchW - 24 - safe.right);
         const benchX = count >= 3
@@ -768,14 +773,6 @@ export class CraftBenchPlugin implements FeRenderPlugin {
     ): void {
         // 木案主体（与序章军粮棚木柜同色温，叠铺明代旧木板纹理，非现代战术板）
         uiDraw.drawRect(Rect(bx, by, bw, bh), Color(WOOD_BODY.r, WOOD_BODY.g, WOOD_BODY.b, Math.round(244 * appear)), 1.4, toColor(PALETTE.amberDim, 190 * appear));
-        uiArt.tryPlacePath("assets/art/tex_diorama_ming.clip|ming_timber", "cb_wood_tex", bx + bw * 0.5, by + bh * 0.5, bw - 4, bh - 12, {
-            anchorX: 0.5,
-            anchorY: 0.5,
-            color: Color(172, 132, 98, 255),
-            opacity: 0.34 * appear,
-            smooth: true,
-            layer: 0,
-        });
         // 上沿厚木台板与磨亮边线
         uiDraw.drawRect(Rect(bx - 8, by + bh - 10, bw + 16, 14), Color(WOOD_TOP.r, WOOD_TOP.g, WOOD_TOP.b, Math.round(250 * appear)), 1.0, WOOD_EDGE);
         uiInkDraw.drawSegment(Vec2(bx - 6, by + bh + 3), Vec2(bx + bw + 6, by + bh + 3), 1.2, toColor(PALETTE.amberCore, 115 * appear));
@@ -793,7 +790,11 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         // 左上角明式提灯与军粮棚同色温暖黄侧光
         const lx = bx + 28;
         const ly = by + bh - 24;
-        uiArt.tryPlace("prop_lantern", "cb_lantern", lx, ly, 20, 26, { opacity: 0.94 * appear, layer: 4 });
+        void uiArt;
+        uiInkDraw.drawPolygon([
+            Vec2(lx, ly + 10), Vec2(lx + 7, ly + 4), Vec2(lx + 6, ly - 8),
+            Vec2(lx, ly - 11), Vec2(lx - 6, ly - 8), Vec2(lx - 7, ly + 4),
+        ], Color(242, 192, 108, Math.round(180 * appear)), 1.2, toColor(PALETTE.amberCore, 230 * appear));
         const pulse = 0.88 + 0.12 * Math.sin(this.animTime * 2.8);
         fillRadialGlow(
             uiGlow,
@@ -838,27 +839,12 @@ export class CraftBenchPlugin implements FeRenderPlugin {
                 uiDraw.drawRect(Rect(x + 6 + shake, rowY - 18, w - 12, 38), toColor(PALETTE.rougeSoft, 145 * appear), 1.0, toColor(PALETTE.crimsonCore, 220 * appear));
             }
 
-            // 实物筹码排布（优先使用 props_ming.clip 手绘道具精灵，零几何矩形占位）
-            const matClip = (mat === "bell_tally" || mat === "bell")
-                ? "pickup_bell"
-                : (mat === "scrap"
-                    ? "pickup_scrap"
-                    : (mat === "wedge" ? "pickup_wedge" : (mat === "ammo" ? "pickup_ammo" : "pickup_wood")));
             const shown = Math.max(1, Math.min(3, count));
             let t = 0;
             for (t = 0; t < shown; t++) {
                 const tx = x + 22 + t * 19 + shake;
                 const filled = t < count;
-                if (uiArt.tryPlacePath("assets/art/props_ming.clip|" + matClip, "cb_mat_" + mat + "_" + t, tx, rowY, 20, 20, {
-                    anchorX: 0.5,
-                    anchorY: 0.5,
-                    preserveAspect: true,
-                    color: filled ? Color(255, 255, 255, 255) : Color(138, 134, 128, 255),
-                    opacity: (filled ? 0.96 : 0.34) * appear,
-                    layer: 3,
-                })) {
-                    continue;
-                }
+                void filled;
                 if (mat === "bell_tally" || mat === "bell") {
                     drawReloadPatternGlyph(
                         uiInkDraw,
@@ -992,20 +978,16 @@ export class CraftBenchPlugin implements FeRenderPlugin {
             row += 1;
         }
 
-        // 中下宣纸留白带：展示手绘改制明式鸟铳图样（引路灯铳 / 回声铳 / 快装器具），与文字与 3×3 零重叠
-        const weaponArtPath = recipe.enhancedEffect === "echo"
-            ? "assets/art/vfx_craft_art.clip|craft_echo_gun"
-            : (recipe.enhancedEffect === "light"
-                ? "assets/art/vfx_craft_art.clip|craft_lantern_gun"
-                : "assets/art/props_ming.clip|pickup_quickbelt");
-        uiArt.tryPlacePath(weaponArtPath, "cb_wpn_art_" + recipe.id, box.x + box.width * 0.5, box.y + 68, Math.min(box.width - 36, 126), 34, {
-            anchorX: 0.5,
-            anchorY: 0.5,
-            preserveAspect: true,
-            smooth: true,
-            opacity: (selected ? 0.96 : 0.78) * appear,
-            layer: 3,
-        });
+        // 中下宣纸留白带：明式水墨简图纹样（引路灯铳 / 回声铳）
+        drawReloadPatternGlyph(
+            uiInkDraw,
+            box.x + box.width * 0.5,
+            box.y + 68,
+            13,
+            recipe.enhancedEffect,
+            selected ? PALETTE.rouge : PALETTE.xuanInkSub,
+            (selected ? 0.96 : 0.72) * appear,
+        );
 
         // 底部动作条（触屏二段确认时给出明确「再点确认打造」高亮提示，防止首次误扣整局稀缺材料）
         const touchArmed = ctx.input.isTouchMode() && selected && this.touchArmedIdx === this.selectedIdx;
@@ -1121,68 +1103,38 @@ export class CraftBenchPlugin implements FeRenderPlugin {
         const gunX = prog < 0.38 ? childHandX + 14 : solHandX - 8;
         const gunY = cy + 6 + gripLift;
 
-        const childPlaced = uiArt.tryPlacePath("assets/art/cutscene_cuff_rig.clip|cuff_xiaoman_reach", "cb_ho_child", childHandX, childHandY - 6, 154, 68, {
-            anchorX: 0.43,
-            anchorY: 0.52,
-            facing: -1,
-            smooth: true,
-            opacity: 0.94 * fade,
-            layer: 3,
-        });
-        if (!childPlaced) {
-            uiInkDraw.drawPolygon([
-                Vec2(cx - 148, cy - 22),
-                Vec2(cx - 146, cy - 8),
-                Vec2(childHandX - 10, childHandY + 4),
-                Vec2(childHandX - 10, childHandY - 6),
-            ], Color(164, 78, 54, a235), 1.0, Color(52, 28, 22, a235));
-            uiInkDraw.drawSegment(Vec2(childHandX - 11, childHandY + 4), Vec2(childHandX - 11, childHandY - 6), 2.0, Color(204, 174, 122, a245));
-            uiInkDraw.drawEllipse(Vec2(childHandX, childHandY - 1), 6.2, 4.4, Color(238, 212, 182, a245));
-        }
+        uiInkDraw.drawPolygon([
+            Vec2(cx - 148, cy - 22),
+            Vec2(cx - 146, cy - 8),
+            Vec2(childHandX - 10, childHandY + 4),
+            Vec2(childHandX - 10, childHandY - 6),
+        ], Color(164, 78, 54, a235), 1.0, Color(52, 28, 22, a235));
+        uiInkDraw.drawSegment(Vec2(childHandX - 11, childHandY + 4), Vec2(childHandX - 11, childHandY - 6), 2.0, Color(204, 174, 122, a245));
+        uiInkDraw.drawEllipse(Vec2(childHandX, childHandY - 1), 6.2, 4.4, Color(238, 212, 182, a245));
 
-        const solPlaced = uiArt.tryPlacePath("assets/art/cutscene_cuff_rig.clip|cuff_zhou_clasp", "cb_ho_zhou", solHandX, solHandY - 4, 168, 78, {
-            anchorX: 0.57,
-            anchorY: 0.50,
-            facing: -1,
-            smooth: true,
-            opacity: 0.96 * fade,
-            layer: 4,
-        });
-        if (!solPlaced) {
-            uiInkDraw.drawPolygon([
-                Vec2(cx + 154, cy - 18),
-                Vec2(cx + 154, cy - 1),
-                Vec2(solHandX + 12, solHandY + 6),
-                Vec2(solHandX + 12, solHandY - 7),
-            ], toColor(CUFF_PALETTE.indigoBase, a245), 1.0, toColor(CUFF_PALETTE.indigoShadow, a245));
-            const mendCol = toColor(CUFF_PALETTE.stitchThread, a245);
-            uiInkDraw.drawSegment(Vec2(solHandX + 16, solHandY - 5), Vec2(solHandX + 19, solHandY + 4), 1.5, mendCol);
-            uiInkDraw.drawSegment(Vec2(solHandX + 21, solHandY - 5), Vec2(solHandX + 24, solHandY + 4), 1.5, mendCol);
-            uiInkDraw.drawSegment(Vec2(solHandX + 26, solHandY - 5), Vec2(solHandX + 29, solHandY + 4), 1.5, mendCol);
-            uiInkDraw.drawEllipse(Vec2(solHandX, solHandY), 6.8, 5.0, toColor(CUFF_PALETTE.skinBase, a245));
-        }
+        uiInkDraw.drawPolygon([
+            Vec2(cx + 154, cy - 18),
+            Vec2(cx + 154, cy - 1),
+            Vec2(solHandX + 12, solHandY + 6),
+            Vec2(solHandX + 12, solHandY - 7),
+        ], toColor(CUFF_PALETTE.indigoBase, a245), 1.0, toColor(CUFF_PALETTE.indigoShadow, a245));
+        const mendCol = toColor(CUFF_PALETTE.stitchThread, a245);
+        uiInkDraw.drawSegment(Vec2(solHandX + 16, solHandY - 5), Vec2(solHandX + 19, solHandY + 4), 1.5, mendCol);
+        uiInkDraw.drawSegment(Vec2(solHandX + 21, solHandY - 5), Vec2(solHandX + 24, solHandY + 4), 1.5, mendCol);
+        uiInkDraw.drawSegment(Vec2(solHandX + 26, solHandY - 5), Vec2(solHandX + 29, solHandY + 4), 1.5, mendCol);
+        uiInkDraw.drawEllipse(Vec2(solHandX, solHandY), 6.8, 5.0, toColor(CUFF_PALETTE.skinBase, a245));
 
-        const gunClip = this.handoverEffect === "echo" ? "craft_echo_gun" : "craft_lantern_gun";
-        if (!uiArt.tryPlacePath("assets/art/vfx_craft_art.clip|" + gunClip, "cb_ho_gun", gunX, gunY, 170, 52, {
-            anchorX: 0.5,
-            anchorY: 0.5,
-            preserveAspect: true,
-            smooth: true,
-            opacity: 0.98 * fade,
-            layer: 5,
-        })) {
-            uiInkDraw.drawPolygon([
-                Vec2(gunX - 42, gunY - 8),
-                Vec2(gunX - 12, gunY - 3),
-                Vec2(gunX + 16, gunY + 1),
-                Vec2(gunX + 16, gunY + 6),
-                Vec2(gunX - 16, gunY + 3),
-                Vec2(gunX - 40, gunY + 1),
-            ], Color(108, 72, 48, a245), 1.0, Color(46, 30, 20, a245));
-            uiInkDraw.drawSegment(Vec2(gunX - 6, gunY + 4), Vec2(gunX + 56, gunY + 8), 2.8, Color(152, 148, 138, a245));
-            uiInkDraw.drawSegment(Vec2(gunX + 14, gunY + 1), Vec2(gunX + 14, gunY + 8), 2.0, Color(198, 166, 112, a245));
-            uiInkDraw.drawSegment(Vec2(gunX + 36, gunY + 3), Vec2(gunX + 36, gunY + 9), 1.6, Color(198, 166, 112, a245));
-        }
+        uiInkDraw.drawPolygon([
+            Vec2(gunX - 42, gunY - 8),
+            Vec2(gunX - 12, gunY - 3),
+            Vec2(gunX + 16, gunY + 1),
+            Vec2(gunX + 16, gunY + 6),
+            Vec2(gunX - 16, gunY + 3),
+            Vec2(gunX - 40, gunY + 1),
+        ], Color(108, 72, 48, a245), 1.0, Color(46, 30, 20, a245));
+        uiInkDraw.drawSegment(Vec2(gunX - 6, gunY + 4), Vec2(gunX + 56, gunY + 8), 2.8, Color(152, 148, 138, a245));
+        uiInkDraw.drawSegment(Vec2(gunX + 14, gunY + 1), Vec2(gunX + 14, gunY + 8), 2.0, Color(198, 166, 112, a245));
+        uiInkDraw.drawSegment(Vec2(gunX + 36, gunY + 3), Vec2(gunX + 36, gunY + 9), 1.6, Color(198, 166, 112, a245));
         drawReloadPatternGlyph(uiInkDraw, gunX + 2, gunY + 26, 8.5, this.handoverEffect, PALETTE.amberCore, fade);
         fillRadialGlow(uiGlow, gunX + 4, gunY + 4, 48, 22, toColor(PALETTE.amberCore, 52 * fade), Color(244, 234, 214, 0), 12);
 

@@ -1,0 +1,1317 @@
+{
+  "generator": "tools/blender/build_maps.py",
+  "blender_version": "4.2.9 LTS",
+  "units_per_meter": 52.0,
+  "coordinate_mapping": "glTF(X, Y, Z) = (game_x/52, game_y/52, -game_depth/52)",
+  "map_count": 15,
+  "max_materials_per_map": 13,
+  "total_raw_bytes": 17819996,
+  "total_zip_bytes": 5931866,
+  "total_zip_mb": 5.657,
+  "all_surface_checks_passed": true,
+  "maps": [
+    {
+      "name": "title_diorama",
+      "triangles": 7804,
+      "vertices": 4726,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_plaster",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_water",
+        "M_ming_moss_rock",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 11,
+      "bounds_m": {
+        "x": [
+          -14.0,
+          18.0
+        ],
+        "y_depth": [
+          -4.8,
+          16.0
+        ],
+        "z_height": [
+          -3.126,
+          4.439
+        ]
+      },
+      "file": "title_diorama.glb",
+      "raw_bytes": 1093396,
+      "zip_bytes": 371314,
+      "description": "3D 实时动态标题场景（宁村微雨残城屋脊 + 石阶 + 远山北塔孤灯）",
+      "coverage_u": [
+        -8,
+        12
+      ],
+      "surface_checks": []
+    },
+    {
+      "name": "sky_north_beacon",
+      "triangles": 4480,
+      "vertices": 2503,
+      "materials": [
+        "M_ming_sky",
+        "M_ming_water",
+        "M_ming_moss_rock",
+        "M_ming_earth",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_wood_dark",
+        "M_ming_tile",
+        "M_ming_glow_warm",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 11,
+      "bounds_m": {
+        "x": [
+          -68.923,
+          68.923
+        ],
+        "y_depth": [
+          2.0,
+          42.56
+        ],
+        "z_height": [
+          -10.0,
+          36.0
+        ]
+      },
+      "file": "sky_north_beacon.glb",
+      "raw_bytes": 621224,
+      "zip_bytes": 263578,
+      "description": "全室外关共享深蓝海夜远山天幕 + 远山恒定北塔西窗暖灯",
+      "coverage_u": [
+        -68,
+        68
+      ],
+      "surface_checks": []
+    },
+    {
+      "name": "tutorial",
+      "triangles": 11516,
+      "vertices": 7120,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_earth",
+        "M_ming_soft_soil",
+        "M_ming_hard_brick_floor",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_plaster",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          -2.692,
+          36.923
+        ],
+        "y_depth": [
+          -4.5,
+          10.5
+        ],
+        "z_height": [
+          -0.69,
+          5.625
+        ]
+      },
+      "file": "tutorial.glb",
+      "raw_bytes": 1533788,
+      "zip_bytes": 448580,
+      "description": "清晨明代卫所演武庭（0..1760u，LANE_ROAD）",
+      "coverage_u": [
+        0,
+        1760
+      ],
+      "surface_checks": [
+        {
+          "landmark": "tut_wood_barrier",
+          "x_u": 254,
+          "depth_u": -30,
+          "expected_y_u": 46,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            41.8,
+            45.2,
+            46.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "tut_stone_cover",
+          "x_u": 502,
+          "depth_u": -30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            38.3,
+            43.0,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "tut_arch_clear",
+          "x_u": 1250,
+          "depth_u": 0,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            44.0,
+            53.2,
+            54.0,
+            119.4,
+            124.6,
+            125.1,
+            136.0,
+            137.6
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "tut_bottle_shelf",
+          "x_u": 1350,
+          "depth_u": 0,
+          "expected_y_u": 52,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            47.8,
+            51.2,
+            52.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "city_night_a",
+      "triangles": 5612,
+      "vertices": 3442,
+      "materials": [
+        "M_ming_wood_dark",
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_earth",
+        "M_ming_brick",
+        "M_ming_plaster",
+        "M_ming_wood",
+        "M_ming_moss_rock",
+        "M_ming_water",
+        "M_ming_tile",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          -1.538,
+          19.074
+        ],
+        "y_depth": [
+          -4.2,
+          9.5
+        ],
+        "z_height": [
+          -0.69,
+          5.15
+        ]
+      },
+      "file": "city_night_a.glb",
+      "raw_bytes": 871636,
+      "zip_bytes": 320530,
+      "description": "周家半塌江南木铺与青苔石井庭院（0..980u）",
+      "coverage_u": [
+        0,
+        980
+      ],
+      "surface_checks": [
+        {
+          "landmark": "cna_fallen_cabinet",
+          "x_u": 200,
+          "depth_u": -30,
+          "expected_y_u": 32,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            27.8,
+            31.2,
+            32.0,
+            203.5,
+            209.2
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "city_night_b",
+      "triangles": 14912,
+      "vertices": 9508,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_earth",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_glow_warm",
+        "M_ming_cloth",
+        "M_ming_plaster",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          18.077,
+          53.462
+        ],
+        "y_depth": [
+          -4.2,
+          10.0
+        ],
+        "z_height": [
+          -0.69,
+          6.945
+        ]
+      },
+      "file": "city_night_b.glb",
+      "raw_bytes": 1779844,
+      "zip_bytes": 425240,
+      "description": "城西集市与二层布行（940..2780u）",
+      "coverage_u": [
+        940,
+        2780
+      ],
+      "surface_checks": [
+        {
+          "landmark": "cnb_stall_counter",
+          "x_u": 1406,
+          "depth_u": 30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            39.8,
+            43.2,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnb_cloth_counter",
+          "x_u": 1740,
+          "depth_u": -30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            39.8,
+            43.2,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnb_dye_plinth",
+          "x_u": 2119,
+          "depth_u": 30,
+          "expected_y_u": 42,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            36.3,
+            41.0,
+            42.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnb_stone_trough",
+          "x_u": 2449,
+          "depth_u": -60,
+          "expected_y_u": 36,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            30.3,
+            35.0,
+            36.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "city_night_c",
+      "triangles": 17708,
+      "vertices": 10486,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_earth",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_plaster",
+        "M_ming_cloth",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 11,
+      "bounds_m": {
+        "x": [
+          51.571,
+          103.462
+        ],
+        "y_depth": [
+          -4.2,
+          10.5
+        ],
+        "z_height": [
+          -0.69,
+          5.68
+        ]
+      },
+      "file": "city_night_c.glb",
+      "raw_bytes": 1736516,
+      "zip_bytes": 574920,
+      "description": "明代石牌楼、候检院与大型木构军粮棚（2740..5380u）",
+      "coverage_u": [
+        2740,
+        5380
+      ],
+      "surface_checks": [
+        {
+          "landmark": "cnc_yard_fence",
+          "x_u": 3194,
+          "depth_u": -30,
+          "expected_y_u": 40,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            16.8,
+            20.4,
+            20.8,
+            35.3,
+            35.8,
+            36.3,
+            36.9,
+            39.4,
+            39.5,
+            40.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnc_inspect_desk",
+          "x_u": 3468,
+          "depth_u": 30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            39.8,
+            43.2,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnc_grain_sacks_a",
+          "x_u": 4136,
+          "depth_u": -30,
+          "expected_y_u": 48,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            4.7,
+            8.0,
+            9.0,
+            15.9,
+            16.1,
+            22.6,
+            22.7,
+            30.5,
+            30.7,
+            36.4,
+            36.7,
+            37.1,
+            44.8,
+            45.3,
+            48.2,
+            190.3,
+            195.5,
+            196.9,
+            202.6
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnc_grain_sacks_b",
+          "x_u": 4426,
+          "depth_u": 60,
+          "expected_y_u": 46,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            4.7,
+            5.8,
+            19.3,
+            19.5,
+            32.8,
+            33.3,
+            35.2,
+            46.2,
+            46.5,
+            253.7,
+            259.4
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "city_night_d",
+      "triangles": 7560,
+      "vertices": 4733,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_moss_rock",
+        "M_ming_water",
+        "M_ming_iron",
+        "M_ming_brick",
+        "M_ming_wood_dark",
+        "M_ming_tile",
+        "M_ming_wood",
+        "M_ming_glow_warm",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          102.308,
+          138.462
+        ],
+        "y_depth": [
+          -5.5,
+          11.5
+        ],
+        "z_height": [
+          -2.27,
+          8.33
+        ]
+      },
+      "file": "city_night_d.glb",
+      "raw_bytes": 1062152,
+      "zip_bytes": 340147,
+      "description": "北城门广场与 7.5m 青砖券北城门（5320..7060u）",
+      "coverage_u": [
+        5320,
+        7060
+      ],
+      "surface_checks": [
+        {
+          "landmark": "cnd_gate_barricade",
+          "x_u": 6240,
+          "depth_u": 30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            38.3,
+            43.0,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "cnd_gate_arch_clear",
+          "x_u": 6620,
+          "depth_u": 0,
+          "expected_y_u": 160,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            160.0,
+            293.8,
+            304.2,
+            306.3,
+            359.3,
+            387.4,
+            393.1
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "north_road_a",
+      "triangles": 10752,
+      "vertices": 6204,
+      "materials": [
+        "M_ming_earth",
+        "M_ming_moss_rock",
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_plaster",
+        "M_ming_tile",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 11,
+      "bounds_m": {
+        "x": [
+          -1.194,
+          37.308
+        ],
+        "y_depth": [
+          -5.2,
+          12.5
+        ],
+        "z_height": [
+          -2.538,
+          8.284
+        ]
+      },
+      "file": "north_road_a.glb",
+      "raw_bytes": 1460980,
+      "zip_bytes": 488432,
+      "description": "城外残坊与盘山高石阶（0..1940u）",
+      "coverage_u": [
+        0,
+        1940
+      ],
+      "surface_checks": [
+        {
+          "landmark": "nra_low_wall",
+          "x_u": 382,
+          "depth_u": 60,
+          "expected_y_u": 38,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            32.3,
+            37.0,
+            38.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nra_high_stairs_top",
+          "x_u": 770,
+          "depth_u": 0,
+          "expected_y_u": 36,
+          "measured_hits_u": [
+            -21.8,
+            -9.4,
+            0.0,
+            32.6,
+            35.3,
+            36.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nra_ruin_cover",
+          "x_u": 1125,
+          "depth_u": -30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            38.3,
+            43.0,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nra_cart_cover",
+          "x_u": 1480,
+          "depth_u": 30,
+          "expected_y_u": 42,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            37.8,
+            41.2,
+            42.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "north_road_b",
+      "triangles": 10404,
+      "vertices": 5999,
+      "materials": [
+        "M_ming_earth",
+        "M_ming_moss_rock",
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_iron",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_glow_warm",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          36.538,
+          71.444
+        ],
+        "y_depth": [
+          -5.4,
+          13.0
+        ],
+        "z_height": [
+          -2.95,
+          7.191
+        ]
+      },
+      "file": "north_road_b.glb",
+      "raw_bytes": 1449948,
+      "zip_bytes": 482897,
+      "description": "山腰暖灯避风木棚与工台试射坪（1900..3640u）",
+      "coverage_u": [
+        1900,
+        3640
+      ],
+      "surface_checks": [
+        {
+          "landmark": "nrb_workbench",
+          "x_u": 2620,
+          "depth_u": 30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            39.8,
+            43.2,
+            44.0,
+            214.9,
+            220.7
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nrb_test_cover",
+          "x_u": 2764,
+          "depth_u": -30,
+          "expected_y_u": 52,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            46.3,
+            51.0,
+            52.0,
+            197.0,
+            202.7
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "north_road_c",
+      "triangles": 10108,
+      "vertices": 5660,
+      "materials": [
+        "M_ming_earth",
+        "M_ming_moss_rock",
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_wood_dark",
+        "M_ming_glow_warm",
+        "M_ming_tile",
+        "M_ming_wood",
+        "M_ming_water",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          68.462,
+          112.042
+        ],
+        "y_depth": [
+          -12.0,
+          13.5
+        ],
+        "z_height": [
+          -4.593,
+          9.062
+        ]
+      },
+      "file": "north_road_c.glb",
+      "raw_bytes": 1445032,
+      "zip_bytes": 506185,
+      "description": "东海危崖破晓山道与北塔山门（3600..5600u）",
+      "coverage_u": [
+        3600,
+        5600
+      ],
+      "surface_checks": [
+        {
+          "landmark": "nrc_landslide",
+          "x_u": 3864,
+          "depth_u": -30,
+          "expected_y_u": 42,
+          "measured_hits_u": [
+            -21.8,
+            -1.4,
+            0.0,
+            5.2,
+            6.2,
+            24.9,
+            36.3,
+            41.0,
+            42.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nrc_cliff_plinth",
+          "x_u": 4527,
+          "depth_u": 30,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            38.3,
+            43.0,
+            44.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "nrc_broken_stele",
+          "x_u": 4963,
+          "depth_u": -30,
+          "expected_y_u": 42,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            5.2,
+            6.2,
+            36.3,
+            41.0,
+            42.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "outside",
+      "triangles": 5096,
+      "vertices": 3122,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_water",
+        "M_ming_brick",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_bark",
+        "M_ming_pine",
+        "M_ming_moss_rock",
+        "M_ming_earth"
+      ],
+      "material_count": 10,
+      "bounds_m": {
+        "x": [
+          -1.194,
+          25.492
+        ],
+        "y_depth": [
+          -4.5,
+          5.73
+        ],
+        "z_height": [
+          -0.69,
+          5.67
+        ]
+      },
+      "file": "outside.glb",
+      "raw_bytes": 789972,
+      "zip_bytes": 285022,
+      "description": "城外·雨墙（0..1240u，高台96u，无垂布矮拱46u）",
+      "coverage_u": [
+        0,
+        1240
+      ],
+      "surface_checks": [
+        {
+          "landmark": "outside_moat_water",
+          "x_u": 320,
+          "depth_u": -100,
+          "expected_y_u": -6,
+          "measured_hits_u": [
+            -23.4,
+            -12.0,
+            -6.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "outside_upper_deck",
+          "x_u": 304,
+          "depth_u": 0,
+          "expected_y_u": 96,
+          "measured_hits_u": [
+            -23.4,
+            0.0,
+            45.7,
+            91.3,
+            95.1,
+            96.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "outside_arch_crown",
+          "x_u": 320,
+          "depth_u": 0,
+          "expected_y_u": 46,
+          "measured_hits_u": [
+            -23.4,
+            0.0,
+            46.0,
+            91.3,
+            95.1,
+            96.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "outside_wallfoot_ledge",
+          "x_u": 880,
+          "depth_u": 0,
+          "expected_y_u": 64,
+          "measured_hits_u": [
+            -23.4,
+            0.0,
+            59.8,
+            63.1,
+            64.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "village",
+      "triangles": 5012,
+      "vertices": 3060,
+      "materials": [
+        "M_ming_earth",
+        "M_ming_soft_soil",
+        "M_ming_hard_brick_floor",
+        "M_ming_brick",
+        "M_ming_brick_dark",
+        "M_ming_plaster",
+        "M_ming_tile",
+        "M_ming_wood_dark",
+        "M_ming_wood",
+        "M_ming_iron",
+        "M_ming_flagstone",
+        "M_ming_bark",
+        "M_ming_pine"
+      ],
+      "material_count": 13,
+      "bounds_m": {
+        "x": [
+          -0.769,
+          15.006
+        ],
+        "y_depth": [
+          -4.2,
+          7.5
+        ],
+        "z_height": [
+          -0.69,
+          5.086
+        ]
+      },
+      "file": "village.glb",
+      "raw_bytes": 834232,
+      "zip_bytes": 328457,
+      "description": "空村·桌下（0..720u，粗木桌44/50u，软土vs硬砖，铁栅暗渠）",
+      "coverage_u": [
+        0,
+        720
+      ],
+      "surface_checks": [
+        {
+          "landmark": "village_bottle_shelf",
+          "x_u": 112,
+          "depth_u": 0,
+          "expected_y_u": 52,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            47.8,
+            51.2,
+            52.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "village_table_under",
+          "x_u": 360,
+          "depth_u": 0,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            44.0,
+            49.2,
+            50.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "village_table_top",
+          "x_u": 360,
+          "depth_u": 0,
+          "expected_y_u": 50,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            44.0,
+            49.2,
+            50.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "village_culvert_clear",
+          "x_u": 600,
+          "depth_u": 60,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            44.0,
+            55.2,
+            56.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "forest",
+      "triangles": 15424,
+      "vertices": 8359,
+      "materials": [
+        "M_ming_earth",
+        "M_ming_flagstone",
+        "M_ming_water",
+        "M_ming_brick_dark",
+        "M_ming_bark",
+        "M_ming_pine",
+        "M_ming_moss_rock",
+        "M_ming_brick"
+      ],
+      "material_count": 8,
+      "bounds_m": {
+        "x": [
+          -1.154,
+          32.633
+        ],
+        "y_depth": [
+          -5.0,
+          11.5
+        ],
+        "z_height": [
+          -2.581,
+          7.638
+        ]
+      },
+      "file": "forest.glb",
+      "raw_bytes": 2082732,
+      "zip_bytes": 675640,
+      "description": "密林·溪湾（0..1600u，盘根窄洞44u，双矮台22u，溪湾倒影）",
+      "coverage_u": [
+        0,
+        1600
+      ],
+      "surface_checks": [
+        {
+          "landmark": "forest_burrow_clear",
+          "x_u": 340,
+          "depth_u": 0,
+          "expected_y_u": 44,
+          "measured_hits_u": [
+            -23.4,
+            0.0,
+            44.0,
+            52.7,
+            54.0,
+            62.8,
+            65.2
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "forest_step_1",
+          "x_u": 580.0,
+          "depth_u": 0,
+          "expected_y_u": 22,
+          "measured_hits_u": [
+            -23.4,
+            -5.2,
+            0.0,
+            14.4,
+            16.0,
+            21.1,
+            22.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "forest_step_2",
+          "x_u": 1040.0,
+          "depth_u": 0,
+          "expected_y_u": 22,
+          "measured_hits_u": [
+            -23.4,
+            -5.2,
+            0.0,
+            14.4,
+            16.0,
+            21.1,
+            22.0
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "forest_lantern_plinth",
+          "x_u": 1224,
+          "depth_u": 75,
+          "expected_y_u": 48,
+          "measured_hits_u": [
+            -28.6,
+            -9.4,
+            -2.6,
+            8.3,
+            38.0,
+            48.0
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "tower",
+      "triangles": 3524,
+      "vertices": 2168,
+      "materials": [
+        "M_ming_flagstone",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_earth",
+        "M_ming_wood_dark",
+        "M_ming_tile",
+        "M_ming_wood",
+        "M_ming_bark",
+        "M_ming_pine",
+        "M_ming_moss_rock"
+      ],
+      "material_count": 10,
+      "bounds_m": {
+        "x": [
+          -1.154,
+          14.684
+        ],
+        "y_depth": [
+          -4.2,
+          7.5
+        ],
+        "z_height": [
+          -0.69,
+          5.85
+        ]
+      },
+      "file": "tower.glb",
+      "raw_bytes": 603504,
+      "zip_bytes": 247212,
+      "description": "双线共用海防北塔（0..720u，门廊+值夜案32u+朝西单窗台）",
+      "coverage_u": [
+        0,
+        720
+      ],
+      "surface_checks": [
+        {
+          "landmark": "tower_west_window_sill",
+          "x_u": 595.4,
+          "depth_u": 87.36,
+          "expected_y_u": 76.96,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            71.2,
+            76.0,
+            77.0,
+            188.2,
+            201.8,
+            203.8,
+            236.5,
+            242.3
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "tower_desk",
+          "x_u": 605,
+          "depth_u": 0,
+          "expected_y_u": 32,
+          "measured_hits_u": [
+            -21.8,
+            0.0,
+            27.8,
+            31.2,
+            32.0,
+            188.2,
+            201.8,
+            203.8,
+            266.1,
+            271.9
+          ],
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "museum",
+      "triangles": 2708,
+      "vertices": 1785,
+      "materials": [
+        "M_museum_terrazzo",
+        "M_museum_bronze",
+        "M_museum_wall",
+        "M_museum_light",
+        "M_ming_wood_dark",
+        "M_museum_glass",
+        "M_ming_water",
+        "M_ming_moss_rock",
+        "M_ming_brick_dark",
+        "M_ming_brick",
+        "M_ming_tile",
+        "M_ming_glow_warm"
+      ],
+      "material_count": 12,
+      "bounds_m": {
+        "x": [
+          -1.027,
+          44.1
+        ],
+        "y_depth": [
+          -6.0,
+          14.8
+        ],
+        "z_height": [
+          -4.0,
+          16.0
+        ]
+      },
+      "file": "museum.glb",
+      "raw_bytes": 455040,
+      "zip_bytes": 174020,
+      "description": "现代·温州宁村海防抗战纪念展厅（0..1400u，全景西窗）",
+      "coverage_u": [
+        0,
+        1400
+      ],
+      "surface_checks": [
+        {
+          "landmark": "museum_vitrine_pad",
+          "x_u": 655.2,
+          "depth_u": 23.4,
+          "expected_y_u": 1.35,
+          "measured_hits_u": [
+            -20.8,
+            0.0,
+            0.1,
+            0.8,
+            1.1,
+            1.4,
+            214.8,
+            217.4,
+            230.4,
+            231.4,
+            241.8,
+            257.4
+          ],
+          "ok": true
+        },
+        {
+          "landmark": "museum_lamp_pedestal",
+          "x_u": 1102.4,
+          "depth_u": 28.6,
+          "expected_y_u": 44.2,
+          "measured_hits_u": [
+            -20.8,
+            0.0,
+            41.1,
+            42.1,
+            43.6,
+            44.2,
+            241.8,
+            257.4
+          ],
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

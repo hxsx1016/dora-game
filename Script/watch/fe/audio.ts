@@ -24,7 +24,7 @@ import { Audio, AudioBus, AudioFilter, AudioSource, Cache, Content, Node, thread
 import { Play, PlayEvent } from "Script/watch/play";
 import { ControlSettings } from "Script/watch/controls_config";
 import { FrameEvents } from "Script/watch/fe/adapter";
-import { isArtifactWeaponId } from "Script/watch/fe/renderer/afterimage_artifact";
+import { isArtifactWeaponId } from "Script/watch/craft";
 
 export type AudioTrack = "voice" | "wind" | "water" | "ambience" | "sfx";
 

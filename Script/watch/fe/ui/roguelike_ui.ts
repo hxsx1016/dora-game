@@ -875,10 +875,9 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
 
     // ==================== 模块 D：2.5D 世界层肉鸽具象化 ====================
 
-    drawActorsOverlay(
+    drawWorldOverlay(
         fgDraw: DrawNode.Type,
         fgGlow: DrawNode.Type,
-        _worldArt: AssetSlotHost,
         ctx: FePluginContext,
     ): void {
         const p = ctx.p;
@@ -905,10 +904,12 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
                 continue;
             }
             const depth = b.depth !== undefined ? (b.depth.min + b.depth.max) * 0.5 : 0;
-            const x0 = cam.sx(b.x0);
-            const x1 = cam.sx(b.x1);
-            const y0 = cam.sy(b.y0, depth);
-            const y1 = cam.sy(b.y1, depth);
+            const p0 = cam.worldToScreen(b.x0, b.y0, depth);
+            const p1 = cam.worldToScreen(b.x1, b.y1, depth);
+            const x0 = p0.x;
+            const x1 = p1.x;
+            const y0 = p0.y;
+            const y1 = p1.y;
             const bw = x1 - x0;
             const bh = y1 - y0;
             if (bw <= 2 || bh <= 2) {
@@ -946,9 +947,11 @@ export class RoguelikeUiPlugin implements FeRenderPlugin {
         }
 
         const pl = p.player;
-        const px = cam.sx(pl.x);
-        const pyCenter = cam.sy(pl.y + pl.h * 0.56, pl.depth);
-        const headY = cam.sy(pl.y + pl.h + 10, pl.depth);
+        const pCenter = cam.worldToScreen(pl.x, pl.y + pl.h * 0.56, pl.depth);
+        const pHead = cam.worldToScreen(pl.x, pl.y + pl.h + 10, pl.depth);
+        const px = pCenter.x;
+        const pyCenter = pCenter.y;
+        const headY = pHead.y;
         const facing = pl.facing >= 0 ? 1 : -1;
 
         // 2. 「护身」延长受击保护松烟青玉余势弧（非科幻护盾球，写实水墨半弧）

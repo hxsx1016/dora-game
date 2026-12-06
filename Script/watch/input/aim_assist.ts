@@ -16,6 +16,10 @@ export interface AimTargetCandidate {
     shield: boolean;
     /** 枪口到目标之间是否被实体墙体/掩体遮挡（灯纹穿掩体时为 false） */
     occluded?: boolean;
+    /** 是否为可引爆火药陶瓮 */
+    keg?: boolean;
+    /** 火药陶瓮爆炸范围内是否有存活敌兵（供智能一键开火决定是否优先引爆） */
+    kegHasEnemy?: boolean;
 }
 
 const DEFAULT_CONE_HALF_ANGLE_RAD = (26 * Math.PI) / 180;
@@ -28,15 +32,26 @@ function hypot(dx: number, dy: number): number {
     return Math.sqrt(dx * dx + dy * dy);
 }
 
-/** Use the sprite camera when supplied by the renderer, otherwise project through Play.draw's viewport. */
-function projectAimPoint(p: Play, cam: CameraDirector | undefined, x: number, y: number, depth: number): { x: number; y: number } {
-    if (cam !== undefined) return cam.worldToScreen(x, y, depth);
-    return worldToScreen(x, y + depth * DEPTH_Y_SCALE, p.cam, p.view);
+/** 使用 3D/2.5D 相机扩展投影并返回是否在相机前方，防止 3D 镜头背面目标反向吸附。 */
+function projectAimPointEx(
+    p: Play,
+    cam: CameraDirector | undefined,
+    x: number,
+    y: number,
+    depth: number,
+): { x: number; y: number; inFront: boolean } {
+    if (cam !== undefined) {
+        const res = cam.worldToScreenEx(x, y, depth);
+        return { x: res.x, y: res.y, inFront: res.inFront };
+    }
+    const pt = worldToScreen(x, y + depth * DEPTH_Y_SCALE, p.cam, p.view);
+    return { x: pt.x, y: pt.y, inFront: true };
 }
 
 export function projectMuzzle(p: Play, cam: CameraDirector | undefined): { x: number; y: number } {
     const a = p.player;
-    return projectAimPoint(p, cam, a.x + a.facing * 8, a.y + a.h * 0.72, a.depth);
+    const pt = projectAimPointEx(p, cam, a.x + a.facing * 8, a.y + a.h * 0.72, a.depth);
+    return { x: pt.x, y: pt.y };
 }
 
 export function collectAimTargets(
@@ -52,9 +67,39 @@ export function collectAimTargets(
         if (!e.alive) continue;
         const isShield = e.kind === "shield" && (e.shieldHp ?? 0) > 0;
         const aimWorldY = e.y + e.h * (isShield ? 0.88 : 0.60);
-        const pt = projectAimPoint(p, cam, e.x, aimWorldY, e.depth ?? 0);
+        const pt = projectAimPointEx(p, cam, e.x, aimWorldY, e.depth ?? 0);
+        if (!pt.inFront) continue;
         if (pt.x >= -64 && pt.x <= stageW + 64 && pt.y >= -48 && pt.y <= stageH + 48) {
             out.push({ sx: pt.x, sy: pt.y, shield: isShield, occluded: !p.isEnemyLineClear(i) });
+        }
+    }
+    for (i = 0; i < p.kegs.length; i++) {
+        const k = p.kegs[i];
+        if (k.exploded) continue;
+        const pt = projectAimPointEx(p, cam, k.x, k.y + 18, k.depth);
+        if (!pt.inFront) continue;
+        if (pt.x >= -64 && pt.x <= stageW + 64 && pt.y >= -48 && pt.y <= stageH + 48) {
+            let hasEnemy = false;
+            const r = k.radius;
+            for (let ei = 0; ei < p.enemies.length; ei++) {
+                const e = p.enemies[ei];
+                if (!e.alive || e.kind === "target") continue;
+                const dx = e.x - k.x;
+                const dy = e.y - k.y;
+                const dz = (e.depth ?? 0) - k.depth;
+                if (dx * dx + dy * dy + dz * dz <= r * r) {
+                    hasEnemy = true;
+                    break;
+                }
+            }
+            out.push({
+                sx: pt.x,
+                sy: pt.y,
+                shield: false,
+                occluded: !p.isKegLineClear(i),
+                keg: true,
+                kegHasEnemy: hasEnemy,
+            });
         }
     }
     return out;
@@ -166,6 +211,9 @@ export function pickSmartFireTarget(
         let i = 0;
         for (i = 0; i < targets.length; i++) {
             const e = targets[i];
+            if (e.keg === true && e.kegHasEnemy !== true) {
+                continue;
+            }
             if (e.sx < -32 || e.sx > stageW + 32 || e.sy < -32 || e.sy > stageH + 32) {
                 continue;
             }
@@ -174,7 +222,8 @@ export function pickSmartFireTarget(
             const inFront = dx * dir >= -24 * sc;
             const behindPenalty = inFront ? 0 : 280 * sc;
             const occludePenalty = e.occluded === true ? 920 * sc : 0;
-            const score = d + behindPenalty + occludePenalty;
+            const kegBonus = e.keg === true && e.kegHasEnemy === true ? -60 * sc : 0;
+            const score = d + behindPenalty + occludePenalty + kegBonus;
             if (score < bestScore) {
                 bestScore = score;
                 bestX = e.sx;

@@ -3,7 +3,7 @@ local ____lualib = require("lualib_bundle") -- 1
 local __TS__Class = ____lualib.__TS__Class -- 1
 local __TS__ArrayFind = ____lualib.__TS__ArrayFind -- 1
 local ____exports = {} -- 1
-local ____depth = require("Script.watch.depth") -- 16
+local ____depth = require("watch.depth") -- 16
 local INTERACT_DEPTH_REACH = ____depth.INTERACT_DEPTH_REACH -- 16
 local LANE_DEPTH = ____depth.LANE_DEPTH -- 16
 local LANE_ROAD = ____depth.LANE_ROAD -- 16
@@ -16,7 +16,7 @@ local TUT_S2_COVER_R = 20 -- 27
 local TUT_S4_ARCH_R = 32 -- 28
 local TUT_S4_EXIT_X = 1680 -- 29
 local TUT_S4_EXIT_R = 36 -- 30
---- 精简 4 节演练关房间定义（不并入 ROOMS，避免影响 20 房索引与 17 章选章计数）。
+--- 精简 4 节演练关房间定义（不并入 7 大正式 3D 房 ROOMS）。
 ____exports.TUTORIAL_ROOM = { -- 33
 	key = "tutorial", -- 34
 	originX = 0, -- 35
@@ -35,7 +35,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		label = "演练木栏 · 绕远道通过", -- 45
 		lanes = {"lower", "middle"}, -- 45
 		art = "cover_wood" -- 45
-	}, { -- 47
+	}, { -- 45
 		x = 470, -- 47
 		w = 64, -- 47
 		h = 44, -- 47
@@ -43,7 +43,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		label = "演练石垒 · 贴左挡弹", -- 47
 		lanes = {"lower", "middle"}, -- 47
 		art = "cover_stone" -- 47
-	}, { -- 49
+	}, { -- 47
 		x = 1334, -- 49
 		w = 32, -- 49
 		h = 52, -- 49
@@ -51,7 +51,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		label = "瓶架", -- 49
 		lanes = {"middle"}, -- 49
 		art = "cover_wood" -- 49
-	}, { -- 50
+	}, { -- 49
 		x = 1680, -- 50
 		w = 34, -- 50
 		h = 132, -- 50
@@ -67,14 +67,14 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		h = 6, -- 53
 		tint = 2, -- 53
 		label = "软土" -- 53
-	}, { -- 54
+	}, { -- 53
 		x0 = 1564, -- 54
 		x1 = 1596, -- 54
 		y = 0, -- 54
 		h = 6, -- 54
 		tint = 4, -- 54
 		label = "铁盆" -- 54
-	}, { -- 55
+	}, { -- 54
 		x0 = 1609, -- 55
 		x1 = 1641, -- 55
 		y = 0, -- 55
@@ -86,7 +86,7 @@ ____exports.TUTORIAL_ROOM = { -- 33
 		x0 = 1210, -- 58
 		x1 = 1290, -- 59
 		y = 0, -- 60
-		h = 44, -- 61
+		h = 46, -- 61
 		thickness = 10, -- 62
 		depth = LANE_ROAD, -- 63
 		label = "演练矮拱 · 蹲下通过" -- 64
@@ -144,394 +144,397 @@ function TutorialDirector.prototype.init(self, p) -- 123
 	self.archPassed = false -- 129
 	self.bottleDistracted = false -- 130
 	p.enemies = {} -- 131
-	p.hp = p.maxHp -- 132
-	self:refreshGuide(p) -- 133
+	p.projectiles = {} -- 132
+	p.hp = p.maxHp -- 133
+	self:refreshGuide(p) -- 134
 end -- 123
-function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -- 137
-	if reposition == nil then -- 137
-		reposition = false -- 137
-	end -- 137
+function TutorialDirector.prototype.enterStep(self, p, targetStep, reposition) -- 138
+	if reposition == nil then -- 138
+		reposition = false -- 138
+	end -- 138
 	if targetStep > ____exports.TUTORIAL_TOTAL_STEPS then -- 138
-		self.step = ____exports.TUTORIAL_TOTAL_STEPS -- 139
-		self.completed = true -- 140
-		p.enemies = {} -- 141
-		p:flashSet("演练完成！已掌握全部核心交互", 2.2) -- 142
-		self:refreshGuide(p) -- 143
-		return -- 144
-	end -- 144
-	local s = math.max( -- 146
-		1, -- 146
-		math.min(____exports.TUTORIAL_TOTAL_STEPS, targetStep) -- 146
-	) -- 146
-	self.step = s -- 147
-	self.completed = false -- 148
-	p.hp = p.maxHp -- 149
-	if s == 1 then -- 151
-		p:enterTutorialSoldierStep(88, 52) -- 152
-		p.enemies = {} -- 153
-		p.cartAxle = p.room.cart.startX -- 154
-		p.cartDocked = false -- 155
-		p.gripping = false -- 156
-		p.escort.fear = 0 -- 157
-		p.escort.state = "follow" -- 158
-		p:flashSet("第 1 节 · 切道绕障", 1.8) -- 159
-	elseif s == 2 then -- 160
-		self.coverPracticed = false -- 161
-		self.coverHoldT = 0 -- 162
-		if reposition or p.childMode then -- 163
-			p:enterTutorialSoldierStep(390, 354) -- 164
-		end -- 164
-		p.enemies = {} -- 166
-		p:spawnTutorialEnemy(650, 0, "gunner") -- 167
-		p:spawnTutorialEnemy(720, LANE_DEPTH.upper, "target") -- 168
-		p:flashSet("第 2 节 · 掩体挡枪与射击", 1.8) -- 169
-	elseif s == 3 then -- 170
-		self.calmTriggered = false -- 171
-		if reposition or p.childMode then -- 172
-			p:enterTutorialSoldierStep(770, 736) -- 173
-		end -- 173
-		p.enemies = {} -- 175
-		p.cartAxle = p.room.cart.startX -- 176
-		p.cartDocked = false -- 177
-		p.gripping = false -- 178
-		p.escort.fear = 0 -- 179
-		p.escort.state = "follow" -- 180
-		p:flashSet("第 3 节 · 推车与安抚小满", 1.8) -- 181
-	elseif s == 4 then -- 182
-		self.archPassed = false -- 183
-		self.bottleDistracted = false -- 184
-		p.enemies = {} -- 185
-		p.cartAxle = p.room.cart.endX -- 186
-		p.cartDocked = true -- 187
-		p.gripping = false -- 188
-		p.escort.fear = 0 -- 189
-		p.escort.state = "follow" -- 190
-		p.hasBottle = false -- 191
-		p.bottleFly = nil -- 192
-		p.bottleLandT = 0 -- 193
-		p.passed = false -- 194
-		p.scavChase = false -- 195
-		p.scavState = "patrol" -- 196
-		p.scavSee = 0 -- 197
-		p.scavX = p.room.scavenger ~= nil and p.room.scavenger.x0 or 1495 -- 198
-		p:enterTutorialChildStep(1148) -- 199
-		p.partner.x = 1090 -- 200
-		p.partner.y = 0 -- 201
-		p.partner.depth = 0 -- 202
-		p:flashSet("第 4 节 · 小满：钻拱与丢瓶", 2) -- 203
-	end -- 203
-	self:refreshGuide(p) -- 205
-end -- 137
-function TutorialDirector.prototype.skipStep(self, p) -- 208
-	if self.completed then -- 209
-		return -- 209
-	end -- 209
-	self:enterStep(p, self.step + 1, true) -- 210
-end -- 208
-function TutorialDirector.prototype.resetStep(self, p) -- 213
-	self.completed = false -- 214
-	self:enterStep(p, self.step, true) -- 215
-end -- 213
-function TutorialDirector.prototype.update(self, p, dt) -- 218
-	if not p.childMode and p.hp < 1 then -- 220
-		p.hp = 1 -- 221
-		p.player.alive = true -- 222
-	end -- 222
-	if self.completed then -- 224
-		self:refreshGuide(p) -- 225
-		return -- 226
-	end -- 226
+		self.step = ____exports.TUTORIAL_TOTAL_STEPS -- 140
+		self.completed = true -- 141
+		p.enemies = {} -- 142
+		p.projectiles = {} -- 143
+		p:flashSet("演练完成！已掌握全部核心交互", 2.2) -- 144
+		self:refreshGuide(p) -- 145
+		return -- 146
+	end -- 146
+	local s = math.max( -- 148
+		1, -- 148
+		math.min(____exports.TUTORIAL_TOTAL_STEPS, targetStep) -- 148
+	) -- 148
+	self.step = s -- 149
+	self.completed = false -- 150
+	p.projectiles = {} -- 151
+	p.hp = p.maxHp -- 152
+	if s == 1 then -- 152
+		p:enterTutorialSoldierStep(88, 52) -- 155
+		p.enemies = {} -- 156
+		p.cartAxle = p.room.cart.startX -- 157
+		p.cartDocked = false -- 158
+		p.gripping = false -- 159
+		p.escort.fear = 0 -- 160
+		p.escort.state = "follow" -- 161
+		p:flashSet("第 1 节 · 切道绕障", 1.8) -- 162
+	elseif s == 2 then -- 162
+		self.coverPracticed = false -- 164
+		self.coverHoldT = 0 -- 165
+		if reposition or p.childMode then -- 165
+			p:enterTutorialSoldierStep(390, 354) -- 167
+		end -- 167
+		p.enemies = {} -- 169
+		p:spawnTutorialEnemy(650, 0, "gunner") -- 170
+		p:spawnTutorialEnemy(720, LANE_DEPTH.upper, "target") -- 171
+		p:flashSet("第 2 节 · 掩体挡枪与射击", 1.8) -- 172
+	elseif s == 3 then -- 172
+		self.calmTriggered = false -- 174
+		if reposition or p.childMode then -- 174
+			p:enterTutorialSoldierStep(770, 736) -- 176
+		end -- 176
+		p.enemies = {} -- 178
+		p.cartAxle = p.room.cart.startX -- 179
+		p.cartDocked = false -- 180
+		p.gripping = false -- 181
+		p.escort.fear = 0 -- 182
+		p.escort.state = "follow" -- 183
+		p:flashSet("第 3 节 · 推车与安抚小满", 1.8) -- 184
+	elseif s == 4 then -- 184
+		self.archPassed = false -- 186
+		self.bottleDistracted = false -- 187
+		p.enemies = {} -- 188
+		p.cartAxle = p.room.cart.endX -- 189
+		p.cartDocked = true -- 190
+		p.gripping = false -- 191
+		p.escort.fear = 0 -- 192
+		p.escort.state = "follow" -- 193
+		p.hasBottle = false -- 194
+		p.bottleFly = nil -- 195
+		p.bottleLandT = 0 -- 196
+		p.passed = false -- 197
+		p.scavChase = false -- 198
+		p.scavState = "patrol" -- 199
+		p.scavSee = 0 -- 200
+		p.scavX = p.room.scavenger ~= nil and p.room.scavenger.x0 or 1495 -- 201
+		p:enterTutorialChildStep(1148) -- 202
+		p.partner.x = 1090 -- 203
+		p.partner.y = 0 -- 204
+		p.partner.depth = 0 -- 205
+		p:flashSet("第 4 节 · 小满：钻拱与丢瓶", 2) -- 206
+	end -- 206
+	self:refreshGuide(p) -- 208
+end -- 138
+function TutorialDirector.prototype.skipStep(self, p) -- 211
+	if self.completed then -- 211
+		return -- 212
+	end -- 212
+	self:enterStep(p, self.step + 1, true) -- 213
+end -- 211
+function TutorialDirector.prototype.resetStep(self, p) -- 216
+	self.completed = false -- 217
+	self:enterStep(p, self.step, true) -- 218
+end -- 216
+function TutorialDirector.prototype.update(self, p, dt) -- 221
+	if not p.childMode and p.hp < 1 then -- 221
+		p.hp = 1 -- 224
+		p.player.alive = true -- 225
+	end -- 225
+	if self.completed then -- 225
+		self:refreshGuide(p) -- 228
+		return -- 229
+	end -- 229
 	if self.step == 1 then -- 229
-		if p.player.x >= TUT_S1_GOAL_X - TUT_S1_GOAL_R and math.abs(p.player.depth - LANE_DEPTH.upper) <= INTERACT_DEPTH_REACH then -- 231
-			self:enterStep(p, 2, false) -- 233
-			return -- 234
-		end -- 234
-	elseif self.step == 2 then -- 236
-		if not self.coverPracticed then -- 238
-			if p.coveredFlash > 0.1 then -- 239
-				self.coverPracticed = true -- 240
-				p:flashSet("挡住了！瞄准击倒前方靶标", 1.8) -- 241
-			elseif p.coverHug and p.player.x <= 480 then -- 242
-				self.coverHoldT = self.coverHoldT + dt -- 243
-				if self.coverHoldT >= 0.45 then -- 244
-					self.coverPracticed = true -- 245
-					p:flashSet("已贴掩体！瞄准击倒前方靶标", 1.6) -- 246
-				end -- 246
-			end -- 246
-		end -- 246
-		local alive = 0 -- 250
-		local i = 0 -- 251
-		do -- 251
-			i = 0 -- 252
-			while i < #p.enemies do -- 252
-				if p.enemies[i + 1].alive then -- 253
-					alive = alive + 1 -- 253
-				end -- 253
-				i = i + 1 -- 252
-			end -- 252
-		end -- 252
+		if p.player.x >= TUT_S1_GOAL_X - TUT_S1_GOAL_R and math.abs(p.player.depth - LANE_DEPTH.upper) <= INTERACT_DEPTH_REACH then -- 229
+			self:enterStep(p, 2, false) -- 236
+			return -- 237
+		end -- 237
+	elseif self.step == 2 then -- 237
+		if not self.coverPracticed then -- 237
+			if p.coveredFlash > 0.1 then -- 237
+				self.coverPracticed = true -- 243
+				p:flashSet("挡住了！瞄准击倒前方靶标", 1.8) -- 244
+			elseif p.coverHug and p.player.x <= 480 then -- 244
+				self.coverHoldT = self.coverHoldT + dt -- 246
+				if self.coverHoldT >= 0.45 then -- 246
+					self.coverPracticed = true -- 248
+					p:flashSet("已贴掩体！瞄准击倒前方靶标", 1.6) -- 249
+				end -- 249
+			end -- 249
+		end -- 249
+		local alive = 0 -- 253
+		local i = 0 -- 254
+		do -- 254
+			i = 0 -- 255
+			while i < #p.enemies do -- 255
+				if p.enemies[i + 1].alive then -- 255
+					alive = alive + 1 -- 256
+				end -- 256
+				i = i + 1 -- 255
+			end -- 255
+		end -- 255
 		if alive == 0 then -- 255
-			self:enterStep(p, 3, false) -- 256
-			return -- 257
-		end -- 257
-	elseif self.step == 3 then -- 259
+			self:enterStep(p, 3, false) -- 259
+			return -- 260
+		end -- 260
+	elseif self.step == 3 then -- 260
 		if p.cartDocked and not self.calmTriggered then -- 260
-			self.calmTriggered = true -- 261
-			p.gripping = false -- 262
-			p.partner.x = math.max( -- 264
-				820, -- 264
-				math.min(920, p.player.x - 56) -- 264
-			) -- 264
-			p.partner.y = 0 -- 265
-			p.partner.depth = 0 -- 266
-			p.escort.fear = 3 -- 267
-			p.escort.state = "frozen" -- 268
-			p.escort.targetX = p.partner.x -- 269
-			p.escort.note = "三格 · 蹲下捂耳" -- 270
-			p:flashSet("小满受惊停步！走近连按两下 [E] 安抚", 2) -- 271
-		elseif self.calmTriggered and p.escort.state ~= "frozen" and p.escort.state ~= "calming" then -- 272
-			self:enterStep(p, 4, false) -- 273
-			return -- 274
-		end -- 274
-	elseif self.step == 4 then -- 276
-		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 277
-		if not self.archPassed and (p.player.x >= p.room.arch.x1 - 4 or p.player.crouch and p.player.x >= archCx - TUT_S4_ARCH_R) then -- 278
-			self.archPassed = true -- 280
-			p:flashSet("钻进矮拱！去瓶架按 [E] 拿瓶", 1.6) -- 281
-		end -- 281
-		if not self.bottleDistracted and (p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" or p.bottleLandT > 0 and p.bottleLandSurface ~= "soft") then -- 283
-			self.bottleDistracted = true -- 285
-			p:flashSet("守卫被引开了！快穿过终点", 1.8) -- 286
-		end -- 286
-		if p.player.x >= TUT_S4_EXIT_X - TUT_S4_EXIT_R then -- 288
-			self.completed = true -- 289
-			p:flashSet("初演成器！已掌握全部核心玩法", 2.4) -- 290
-		end -- 290
-	end -- 290
-	self:refreshGuide(p) -- 294
-end -- 218
-function TutorialDirector.prototype.refreshGuide(self, p) -- 297
-	if self.completed then -- 298
-		p.tutorialGuide = { -- 299
-			actorRole = "xiaoman", -- 300
-			cue = "成", -- 301
-			headline = "演练完成！随时启程或返回标题", -- 302
-			urgent = false, -- 303
-			stepCurrent = ____exports.TUTORIAL_TOTAL_STEPS, -- 304
-			stepTotal = ____exports.TUTORIAL_TOTAL_STEPS, -- 305
-			completed = true, -- 306
-			waypoints = {} -- 307
-		} -- 307
-		return -- 309
-	end -- 309
-	local wps = {} -- 312
-	local actorRole = p.childMode and "xiaoman" or "zhoushu" -- 313
-	local cue = "习" -- 314
-	local headline = "" -- 315
-	local urgent = false -- 316
-	if self.step == 1 then -- 318
-		actorRole = "zhoushu" -- 319
-		cue = "纵" -- 320
-		headline = p.player.x < 200 and "走近木栏，按 [W] 往里侧绕过" or "按 [W] 绕过木栏，踩进右侧光环" -- 321
-		wps[#wps + 1] = { -- 324
-			id = "tut_s1_goal", -- 325
-			label = "里侧标点", -- 326
-			category = "move", -- 327
-			worldX = TUT_S1_GOAL_X, -- 328
-			worldY = 42, -- 329
-			depth = LANE_DEPTH.upper, -- 330
-			primary = true, -- 331
-			groundRingRadius = TUT_S1_GOAL_R, -- 332
-			groundY = 0, -- 333
-			depthAlignTolerance = INTERACT_DEPTH_REACH, -- 334
-			promptYieldRadius = 0 -- 335
-		} -- 335
-	elseif self.step == 2 then -- 337
-		actorRole = "zhoushu" -- 338
-		local targetEnemy = __TS__ArrayFind( -- 339
-			p.enemies, -- 339
-			function(____, e) return e.alive end -- 339
-		) -- 339
-		local warnEnemy = __TS__ArrayFind( -- 340
-			p.enemies, -- 340
-			function(____, e) return e.alive and e.warnT > 0 end -- 340
-		) -- 340
-		local focus = warnEnemy or targetEnemy -- 341
-		if not self.coverPracticed then -- 342
-			cue = warnEnemy ~= nil and "警" or "守" -- 343
-			urgent = warnEnemy ~= nil -- 344
-			headline = "站石垒左侧按住 [SHIFT] 挡枪，再射击清靶" -- 345
-			wps[#wps + 1] = { -- 346
-				id = "tut_s2_cover", -- 347
-				label = "石垒掩体", -- 348
-				category = "defend", -- 349
-				worldX = TUT_S2_COVER_X, -- 350
-				worldY = 50, -- 351
-				depth = 0, -- 352
-				primary = true, -- 353
-				urgent = urgent, -- 354
-				groundRingRadius = TUT_S2_COVER_R, -- 355
-				groundY = 0, -- 356
-				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 357
-				promptYieldRadius = 60 -- 358
-			} -- 358
-			if focus ~= nil then -- 360
-				wps[#wps + 1] = { -- 361
-					id = "tut_s2_enemy", -- 362
-					label = "演练靶标", -- 363
-					category = "combat", -- 364
-					worldX = focus.x, -- 365
-					worldY = focus.y + focus.h + 20, -- 366
-					depth = focus.depth or 0, -- 367
-					primary = false, -- 368
-					urgent = urgent, -- 369
-					depthAlignTolerance = 0 -- 370
-				} -- 370
-			end -- 370
-		else -- 370
-			cue = "战" -- 374
-			headline = "瞄准击倒剩余靶标（[SPACE] 可翻滚）" -- 375
-			if focus ~= nil then -- 376
-				wps[#wps + 1] = { -- 377
-					id = "tut_s2_enemy", -- 378
-					label = "击倒靶标", -- 379
-					category = "combat", -- 380
-					worldX = focus.x, -- 381
-					worldY = focus.y + focus.h + 20, -- 382
-					depth = focus.depth or 0, -- 383
-					primary = true, -- 384
-					urgent = focus.warnT > 0, -- 385
-					depthAlignTolerance = 0 -- 386
-				} -- 386
-			end -- 386
-		end -- 386
-	elseif self.step == 3 then -- 390
-		actorRole = "zhoushu" -- 391
-		if not p.cartDocked then -- 392
-			cue = "机" -- 393
-			if p.gripping then -- 394
-				headline = "按住 [E]+[D] 把红布车推入轮窝" -- 395
-				wps[#wps + 1] = { -- 396
-					id = "tut_s3_dock", -- 397
-					label = "板车轮窝", -- 398
-					category = "interact", -- 399
-					worldX = p.room.cart.endX, -- 400
-					worldY = 28, -- 401
-					depth = 0, -- 402
-					primary = true, -- 403
-					groundRingRadius = 34, -- 404
-					groundY = 0, -- 405
-					depthAlignTolerance = 0 -- 406
-				} -- 406
-			else -- 406
-				headline = "到红布车左柄按住 [E]+[D] 推入轮窝" -- 409
-				wps[#wps + 1] = { -- 410
-					id = "tut_s3_handle", -- 411
-					label = "红布车左柄", -- 412
-					category = "interact", -- 413
-					worldX = p.cartAxle + p.room.cart.handleOffset, -- 414
-					worldY = 54, -- 415
-					depth = 0, -- 416
-					primary = true, -- 417
-					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 418
-					promptYieldRadius = 68 -- 419
-				} -- 419
-			end -- 419
-		else -- 419
-			cue = "危" -- 423
-			urgent = true -- 424
-			headline = "小满受惊了 —— 走近连按两下 [E] 安抚" -- 425
-			wps[#wps + 1] = { -- 426
-				id = "tut_s3_calm", -- 427
-				label = "安抚小满", -- 428
-				category = "defend", -- 429
-				worldX = p.partner.x, -- 430
-				worldY = p.partner.y + p.partner.h + 24, -- 431
-				depth = p.partner.depth, -- 432
-				primary = true, -- 433
-				urgent = true, -- 434
-				groundRingRadius = 28, -- 435
-				groundY = 0, -- 436
-				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 437
-				promptYieldRadius = 68 -- 438
-			} -- 438
-		end -- 438
-	else -- 438
-		actorRole = "xiaoman" -- 442
-		if not self.archPassed then -- 443
-			cue = "潜" -- 444
-			headline = "已切小满！按住 [CTRL] 蹲下钻过矮拱" -- 445
-			wps[#wps + 1] = { -- 446
-				id = "tut_s4_arch", -- 447
-				label = "蹲下钻拱", -- 448
-				category = "move", -- 449
-				worldX = (p.room.arch.x0 + p.room.arch.x1) * 0.5, -- 450
-				worldY = 32, -- 451
-				depth = 0, -- 452
-				primary = true, -- 453
-				groundRingRadius = TUT_S4_ARCH_R, -- 454
-				groundY = 0, -- 455
-				depthAlignTolerance = 0, -- 456
-				promptYieldRadius = 64 -- 457
-			} -- 457
-		elseif not self.bottleDistracted then -- 459
+			self.calmTriggered = true -- 264
+			p.gripping = false -- 265
+			p.partner.x = math.max( -- 267
+				820, -- 267
+				math.min(920, p.player.x - 56) -- 267
+			) -- 267
+			p.partner.y = 0 -- 268
+			p.partner.depth = 0 -- 269
+			p.escort.fear = 3 -- 270
+			p.escort.state = "frozen" -- 271
+			p.escort.targetX = p.partner.x -- 272
+			p.escort.note = "三格 · 蹲下捂耳" -- 273
+			p:flashSet("小满受惊停步！走近连按两下 [E] 安抚", 2) -- 274
+		elseif self.calmTriggered and p.escort.state ~= "frozen" and p.escort.state ~= "calming" then -- 274
+			self:enterStep(p, 4, false) -- 276
+			return -- 277
+		end -- 277
+	elseif self.step == 4 then -- 277
+		local archCx = (p.room.arch.x0 + p.room.arch.x1) * 0.5 -- 280
+		if not self.archPassed and (p.player.x >= p.room.arch.x1 - 4 or p.player.crouch and p.player.x >= archCx - TUT_S4_ARCH_R) then -- 280
+			self.archPassed = true -- 283
+			p:flashSet("钻进矮拱！去瓶架按 [E] 拿瓶", 1.6) -- 284
+		end -- 284
+		if not self.bottleDistracted and (p.scavState == "turn" or p.scavState == "walk" or p.scavState == "stall" or p.bottleLandT > 0 and p.bottleLandSurface ~= "soft") then -- 284
+			self.bottleDistracted = true -- 288
+			p:flashSet("守卫被引开了！快穿过终点", 1.8) -- 289
+		end -- 289
+		if p.player.x >= TUT_S4_EXIT_X - TUT_S4_EXIT_R then -- 289
+			self.completed = true -- 292
+			p:flashSet("初演成器！已掌握全部核心玩法", 2.4) -- 293
+		end -- 293
+	end -- 293
+	self:refreshGuide(p) -- 297
+end -- 221
+function TutorialDirector.prototype.refreshGuide(self, p) -- 300
+	if self.completed then -- 300
+		p.tutorialGuide = { -- 302
+			actorRole = "xiaoman", -- 303
+			cue = "成", -- 304
+			headline = "演练完成！随时启程或返回标题", -- 305
+			urgent = false, -- 306
+			stepCurrent = ____exports.TUTORIAL_TOTAL_STEPS, -- 307
+			stepTotal = ____exports.TUTORIAL_TOTAL_STEPS, -- 308
+			completed = true, -- 309
+			waypoints = {} -- 310
+		} -- 310
+		return -- 312
+	end -- 312
+	local wps = {} -- 315
+	local actorRole = p.childMode and "xiaoman" or "zhoushu" -- 316
+	local cue = "习" -- 317
+	local headline = "" -- 318
+	local urgent = false -- 319
+	if self.step == 1 then -- 319
+		actorRole = "zhoushu" -- 322
+		cue = "纵" -- 323
+		headline = p.player.x < 200 and "走近木栏，按 [W] 往里侧绕过" or "按 [W] 绕过木栏，踩进右侧光环" -- 324
+		wps[#wps + 1] = { -- 327
+			id = "tut_s1_goal", -- 328
+			label = "里侧标点", -- 329
+			category = "move", -- 330
+			worldX = TUT_S1_GOAL_X, -- 331
+			worldY = 42, -- 332
+			depth = LANE_DEPTH.upper, -- 333
+			primary = true, -- 334
+			groundRingRadius = TUT_S1_GOAL_R, -- 335
+			groundY = 0, -- 336
+			depthAlignTolerance = INTERACT_DEPTH_REACH, -- 337
+			promptYieldRadius = 0 -- 338
+		} -- 338
+	elseif self.step == 2 then -- 338
+		actorRole = "zhoushu" -- 341
+		local targetEnemy = __TS__ArrayFind( -- 342
+			p.enemies, -- 342
+			function(____, e) return e.alive end -- 342
+		) -- 342
+		local warnEnemy = __TS__ArrayFind( -- 343
+			p.enemies, -- 343
+			function(____, e) return e.alive and e.warnT > 0 end -- 343
+		) -- 343
+		local focus = warnEnemy or targetEnemy -- 344
+		if not self.coverPracticed then -- 344
+			cue = warnEnemy ~= nil and "警" or "守" -- 346
+			urgent = warnEnemy ~= nil -- 347
+			headline = "站石垒左侧按住 [SHIFT] 挡枪，再射击清靶" -- 348
+			wps[#wps + 1] = { -- 349
+				id = "tut_s2_cover", -- 350
+				label = "石垒掩体", -- 351
+				category = "defend", -- 352
+				worldX = TUT_S2_COVER_X, -- 353
+				worldY = 50, -- 354
+				depth = 0, -- 355
+				primary = true, -- 356
+				urgent = urgent, -- 357
+				groundRingRadius = TUT_S2_COVER_R, -- 358
+				groundY = 0, -- 359
+				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 360
+				promptYieldRadius = 60 -- 361
+			} -- 361
+			if focus ~= nil then -- 361
+				wps[#wps + 1] = { -- 364
+					id = "tut_s2_enemy", -- 365
+					label = "演练靶标", -- 366
+					category = "combat", -- 367
+					worldX = focus.x, -- 368
+					worldY = focus.y + focus.h + 20, -- 369
+					depth = focus.depth or 0, -- 370
+					primary = false, -- 371
+					urgent = urgent, -- 372
+					depthAlignTolerance = 0 -- 373
+				} -- 373
+			end -- 373
+		else -- 373
+			cue = "战" -- 377
+			headline = "瞄准击倒剩余靶标（[SPACE] 可翻滚）" -- 378
+			if focus ~= nil then -- 378
+				wps[#wps + 1] = { -- 380
+					id = "tut_s2_enemy", -- 381
+					label = "击倒靶标", -- 382
+					category = "combat", -- 383
+					worldX = focus.x, -- 384
+					worldY = focus.y + focus.h + 20, -- 385
+					depth = focus.depth or 0, -- 386
+					primary = true, -- 387
+					urgent = focus.warnT > 0, -- 388
+					depthAlignTolerance = 0 -- 389
+				} -- 389
+			end -- 389
+		end -- 389
+	elseif self.step == 3 then -- 389
+		actorRole = "zhoushu" -- 394
+		if not p.cartDocked then -- 394
+			cue = "机" -- 396
+			if p.gripping then -- 396
+				headline = "按住 [E]+[D] 把红布车推入轮窝" -- 398
+				wps[#wps + 1] = { -- 399
+					id = "tut_s3_dock", -- 400
+					label = "板车轮窝", -- 401
+					category = "interact", -- 402
+					worldX = p.room.cart.endX, -- 403
+					worldY = 28, -- 404
+					depth = 0, -- 405
+					primary = true, -- 406
+					groundRingRadius = 34, -- 407
+					groundY = 0, -- 408
+					depthAlignTolerance = 0 -- 409
+				} -- 409
+			else -- 409
+				headline = "到红布车左柄按住 [E]+[D] 推入轮窝" -- 412
+				wps[#wps + 1] = { -- 413
+					id = "tut_s3_handle", -- 414
+					label = "红布车左柄", -- 415
+					category = "interact", -- 416
+					worldX = p.cartAxle + p.room.cart.handleOffset, -- 417
+					worldY = 54, -- 418
+					depth = 0, -- 419
+					primary = true, -- 420
+					depthAlignTolerance = INTERACT_DEPTH_REACH, -- 421
+					promptYieldRadius = 68 -- 422
+				} -- 422
+			end -- 422
+		else -- 422
+			cue = "危" -- 426
+			urgent = true -- 427
+			headline = "小满受惊了 —— 走近连按两下 [E] 安抚" -- 428
+			wps[#wps + 1] = { -- 429
+				id = "tut_s3_calm", -- 430
+				label = "安抚小满", -- 431
+				category = "defend", -- 432
+				worldX = p.partner.x, -- 433
+				worldY = p.partner.y + p.partner.h + 24, -- 434
+				depth = p.partner.depth, -- 435
+				primary = true, -- 436
+				urgent = true, -- 437
+				groundRingRadius = 28, -- 438
+				groundY = 0, -- 439
+				depthAlignTolerance = INTERACT_DEPTH_REACH, -- 440
+				promptYieldRadius = 68 -- 441
+			} -- 441
+		end -- 441
+	else -- 441
+		actorRole = "xiaoman" -- 445
+		if not self.archPassed then -- 445
+			cue = "潜" -- 447
+			headline = "已切小满！按住 [CTRL] 蹲下钻过矮拱" -- 448
+			wps[#wps + 1] = { -- 449
+				id = "tut_s4_arch", -- 450
+				label = "蹲下钻拱", -- 451
+				category = "move", -- 452
+				worldX = (p.room.arch.x0 + p.room.arch.x1) * 0.5, -- 453
+				worldY = 32, -- 454
+				depth = 0, -- 455
+				primary = true, -- 456
+				groundRingRadius = TUT_S4_ARCH_R, -- 457
+				groundY = 0, -- 458
+				depthAlignTolerance = 0, -- 459
+				promptYieldRadius = 64 -- 460
+			} -- 460
+		elseif not self.bottleDistracted then -- 460
 			if p.hasBottle then -- 460
-				cue = "诱" -- 461
-				headline = "按住 [F] 瞄准铁盆松手投出，引开守卫" -- 462
-				wps[#wps + 1] = { -- 463
-					id = "tut_s4_basin", -- 464
-					label = "投向铁盆", -- 465
-					category = "throw", -- 466
-					worldX = p.room.basinX or 1580, -- 467
-					worldY = 22, -- 468
-					depth = 0, -- 469
-					primary = true, -- 470
-					groundRingRadius = 32, -- 471
-					groundY = 0, -- 472
-					depthAlignTolerance = 0 -- 473
-				} -- 473
-			else -- 473
-				cue = "潜" -- 476
-				headline = "到瓶架旁按 [E] 拾起陶瓶" -- 477
-				local ____opt_0 = p.room.bottle -- 482
-				wps[#wps + 1] = { -- 478
-					id = "tut_s4_bottle", -- 479
-					label = "瓶架拾瓶", -- 480
-					category = "interact", -- 481
-					worldX = ____opt_0 and ____opt_0.x or 1350, -- 482
-					worldY = 74, -- 483
-					depth = 0, -- 484
-					primary = true, -- 485
-					depthAlignTolerance = 26, -- 486
-					promptYieldRadius = 58 -- 487
-				} -- 487
-			end -- 487
-		else -- 487
-			cue = "行" -- 491
-			headline = "守卫被引开了！穿过右侧终门柱" -- 492
-			wps[#wps + 1] = { -- 493
-				id = "tut_s4_exit", -- 494
-				label = "演练终点", -- 495
-				category = "move", -- 496
-				worldX = TUT_S4_EXIT_X, -- 497
-				worldY = 84, -- 498
-				depth = 0, -- 499
-				primary = true, -- 500
-				groundRingRadius = TUT_S4_EXIT_R, -- 501
-				groundY = 0, -- 502
-				depthAlignTolerance = 0 -- 503
-			} -- 503
-		end -- 503
-	end -- 503
-	p.tutorialGuide = { -- 508
-		actorRole = actorRole, -- 509
-		cue = cue, -- 510
-		headline = headline, -- 511
-		urgent = urgent, -- 512
-		stepCurrent = self.step, -- 513
-		stepTotal = ____exports.TUTORIAL_TOTAL_STEPS, -- 514
-		completed = false, -- 515
-		waypoints = wps -- 516
-	} -- 516
-end -- 297
-return ____exports -- 297
+				cue = "诱" -- 464
+				headline = "按住 [F] 瞄准铁盆松手投出，引开守卫" -- 465
+				wps[#wps + 1] = { -- 466
+					id = "tut_s4_basin", -- 467
+					label = "投向铁盆", -- 468
+					category = "throw", -- 469
+					worldX = p.room.basinX or 1580, -- 470
+					worldY = 22, -- 471
+					depth = 0, -- 472
+					primary = true, -- 473
+					groundRingRadius = 32, -- 474
+					groundY = 0, -- 475
+					depthAlignTolerance = 0 -- 476
+				} -- 476
+			else -- 476
+				cue = "潜" -- 479
+				headline = "到瓶架旁按 [E] 拾起陶瓶" -- 480
+				local ____opt_0 = p.room.bottle -- 480
+				wps[#wps + 1] = { -- 481
+					id = "tut_s4_bottle", -- 482
+					label = "瓶架拾瓶", -- 483
+					category = "interact", -- 484
+					worldX = ____opt_0 and ____opt_0.x or 1350, -- 485
+					worldY = 74, -- 486
+					depth = 0, -- 487
+					primary = true, -- 488
+					depthAlignTolerance = 26, -- 489
+					promptYieldRadius = 58 -- 490
+				} -- 490
+			end -- 490
+		else -- 490
+			cue = "行" -- 494
+			headline = "守卫被引开了！穿过右侧终门柱" -- 495
+			wps[#wps + 1] = { -- 496
+				id = "tut_s4_exit", -- 497
+				label = "演练终点", -- 498
+				category = "move", -- 499
+				worldX = TUT_S4_EXIT_X, -- 500
+				worldY = 84, -- 501
+				depth = 0, -- 502
+				primary = true, -- 503
+				groundRingRadius = TUT_S4_EXIT_R, -- 504
+				groundY = 0, -- 505
+				depthAlignTolerance = 0 -- 506
+			} -- 506
+		end -- 506
+	end -- 506
+	p.tutorialGuide = { -- 511
+		actorRole = actorRole, -- 512
+		cue = cue, -- 513
+		headline = headline, -- 514
+		urgent = urgent, -- 515
+		stepCurrent = self.step, -- 516
+		stepTotal = ____exports.TUTORIAL_TOTAL_STEPS, -- 517
+		completed = false, -- 518
+		waypoints = wps -- 519
+	} -- 519
+end -- 300
+return ____exports -- 300

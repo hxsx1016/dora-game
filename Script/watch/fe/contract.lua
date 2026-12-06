@@ -7,1624 +7,1631 @@ local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local __TS__ArrayIndexOf = ____lualib.__TS__ArrayIndexOf -- 1
 local ____exports = {} -- 1
-local cloneRecordNum -- 352
-local ____play = require("Script.watch.play") -- 20
+local cloneRecordNum -- 1
+local ____play = require("watch.play") -- 20
 local GATE_COUNT_END = ____play.GATE_COUNT_END -- 20
 local gateCountAtTick = ____play.gateCountAtTick -- 20
-function cloneRecordNum(src) -- 352
-	local out = {} -- 353
-	for k in pairs(src) do -- 354
-		out[k] = src[k] -- 355
-	end -- 355
-	return out -- 357
-end -- 357
+function cloneRecordNum(src) -- 358
+	local out = {} -- 359
+	for k in pairs(src) do -- 360
+		out[k] = src[k] -- 361
+	end -- 361
+	return out -- 363
+end -- 363
 local GATE_REUNION_HOLD_SECONDS = 0.6 -- 196
 local DEFAULT_RELOAD_DURATION = 4 -- 197
 local DEFAULT_SLOW_TIME_SCALE = 0.25 -- 198
 local MAX_INTENT_LOG = 64 -- 199
 local BASE_CRAFT_TICKS = 45 -- 200
 local BASE_INVULN_HIT_TICKS = 42 -- 201
-local ESCORT_STAGE_SPECS = { -- 203
-	{key = "escort1", label = "巷路", isBench = false, isFinal = false}, -- 204
-	{key = "escort2", label = "粮棚", isBench = false, isFinal = false}, -- 205
-	{key = "escort3", label = "工台", isBench = true, isFinal = false}, -- 206
-	{key = "escort4", label = "山道", isBench = false, isFinal = false}, -- 207
-	{key = "escort5", label = "塔前", isBench = false, isFinal = true} -- 208
-} -- 208
-local CAMPAIGN_STAGE_SPECS = { -- 211
-	{key = "s1-crossroad", label = "十字街", isBench = false, isFinal = false}, -- 212
-	{key = "s2-drygoods", label = "布行", isBench = false, isFinal = false}, -- 213
-	{key = "s3-archway", label = "牌楼", isBench = false, isFinal = false}, -- 214
-	{key = "c1-yard", label = "候检院", isBench = false, isFinal = false}, -- 215
-	{key = "c2-granary", label = "军粮棚", isBench = false, isFinal = true} -- 216
-} -- 216
-local function computeDerivedReloadTicks(ranks, supplies) -- 219
-	local base = (supplies.quickbelt or 0) > 0 and 36 or 54 -- 220
-	return base -- 221
-end -- 219
-local function computeDerivedInvulnTicks(ranks) -- 224
-	return BASE_INVULN_HIT_TICKS + 15 * (ranks.guard or 0) -- 225
-end -- 224
-local function computeDerivedCraftTicks(ranks) -- 228
-	return math.max(6, BASE_CRAFT_TICKS - 6 * (ranks.salvage or 0)) -- 229
-end -- 228
-local function buildStageNodes(specs, currentRoomKey, clearedMap) -- 232
-	local curIdx = -1 -- 237
-	local i = 0 -- 238
-	do -- 238
-		i = 0 -- 239
-		while i < #specs do -- 239
-			if specs[i + 1].key == currentRoomKey then -- 240
-				curIdx = i -- 241
-				break -- 242
-			end -- 242
-			i = i + 1 -- 239
-		end -- 239
-	end -- 239
-	local out = {} -- 245
-	do -- 245
-		i = 0 -- 246
-		while i < #specs do -- 246
-			local sp = specs[i + 1] -- 247
-			local byMap = clearedMap ~= nil and clearedMap[sp.key] == true -- 248
-			local cleared = byMap or curIdx >= 0 and i < curIdx -- 249
-			out[#out + 1] = { -- 250
-				key = sp.key, -- 251
-				label = sp.label, -- 252
-				isBench = sp.isBench, -- 253
-				isFinal = sp.isFinal, -- 254
-				cleared = cleared, -- 255
-				current = sp.key == currentRoomKey -- 256
-			} -- 256
-			i = i + 1 -- 246
-		end -- 246
-	end -- 246
-	return out -- 259
-end -- 232
-local function createEmptyRoguelike() -- 262
-	return { -- 263
-		active = false, -- 264
-		showRouteTrack = false, -- 265
-		seed = 0, -- 266
-		ticks = 0, -- 267
-		routeTag = "", -- 268
-		roomKey = "", -- 269
-		offers = {}, -- 270
-		ranks = {vitality = 0, reload = 0, guard = 0, craft = 0}, -- 271
-		totalRanks = 0, -- 272
-		hp = 3, -- 273
-		maxHp = 3, -- 274
-		reloadTicksNow = 54, -- 275
-		invulnTicksNow = BASE_INVULN_HIT_TICKS, -- 276
-		craftTicksNow = BASE_CRAFT_TICKS, -- 277
-		activeReloadTicks = 0, -- 278
-		activeInvulnTicks = 0, -- 279
-		activeCraftTicks = 0, -- 280
-		equippedWeapon = "standard_gun", -- 281
-		supplies = {}, -- 282
-		stages = {}, -- 283
-		talentLabelHints = {} -- 284
-	} -- 284
-end -- 262
-local function cloneRoguelike(src) -- 288
-	local stages = {} -- 289
-	local i = 0 -- 290
-	do -- 290
-		i = 0 -- 291
-		while i < #src.stages do -- 291
-			local s = src.stages[i + 1] -- 292
-			stages[#stages + 1] = { -- 293
-				key = s.key, -- 294
-				label = s.label, -- 295
-				isBench = s.isBench, -- 296
-				isFinal = s.isFinal, -- 297
-				cleared = s.cleared, -- 298
-				current = s.current -- 299
-			} -- 299
-			i = i + 1 -- 291
-		end -- 291
-	end -- 291
-	local hints = {} -- 302
-	for k in pairs(src.talentLabelHints) do -- 303
-		hints[k] = src.talentLabelHints[k] -- 304
-	end -- 304
-	return { -- 306
-		active = src.active, -- 307
-		showRouteTrack = src.showRouteTrack, -- 308
-		seed = src.seed, -- 309
-		ticks = src.ticks, -- 310
-		routeTag = src.routeTag, -- 311
-		roomKey = src.roomKey, -- 312
-		offers = __TS__ArraySlice(src.offers), -- 313
-		ranks = cloneRecordNum(src.ranks), -- 314
-		totalRanks = src.totalRanks, -- 315
-		hp = src.hp, -- 316
-		maxHp = src.maxHp, -- 317
-		reloadTicksNow = src.reloadTicksNow, -- 318
-		invulnTicksNow = src.invulnTicksNow, -- 319
-		craftTicksNow = src.craftTicksNow, -- 320
-		activeReloadTicks = src.activeReloadTicks, -- 321
-		activeInvulnTicks = src.activeInvulnTicks, -- 322
-		activeCraftTicks = src.activeCraftTicks, -- 323
-		equippedWeapon = src.equippedWeapon, -- 324
-		supplies = cloneRecordNum(src.supplies), -- 325
-		stages = stages, -- 326
-		talentLabelHints = hints -- 327
-	} -- 327
-end -- 288
-local function defaultRecipes() -- 331
-	return {{ -- 332
-		id = "guide_lantern_gun", -- 334
-		name = "引路灯铳", -- 335
-		desc = "以两枚木纹筹改制，增强灯纹照亮范围与余明", -- 336
-		enhancedEffect = "light", -- 337
-		cost = {wood_tally = 2}, -- 338
-		crafted = false -- 339
-	}, { -- 341
-		id = "echo_gun", -- 342
-		name = "回声铳", -- 343
-		desc = "以一枚木纹筹与一枚铃纹筹改制，增强铃纹回声诱导", -- 344
-		enhancedEffect = "echo", -- 345
-		cost = {wood_tally = 1, bell_tally = 1}, -- 346
-		crafted = false -- 347
-	}} -- 347
-end -- 331
-local function cloneRecipes(list) -- 360
-	local out = {} -- 361
-	local i = 0 -- 362
-	do -- 362
-		i = 0 -- 363
-		while i < #list do -- 363
-			local r = list[i + 1] -- 364
-			out[#out + 1] = { -- 365
-				id = r.id, -- 366
-				name = r.name, -- 367
-				desc = r.desc, -- 368
-				enhancedEffect = r.enhancedEffect, -- 369
-				cost = cloneRecordNum(r.cost), -- 370
-				crafted = r.crafted -- 371
-			} -- 371
-			i = i + 1 -- 363
-		end -- 363
-	end -- 363
-	return out -- 374
-end -- 360
-local function createEmptyGateReunion() -- 377
-	return { -- 378
-		active = false, -- 379
-		knockHeard = false, -- 380
-		holdProgress = 0, -- 381
-		holding = false, -- 382
-		completed = false, -- 383
-		releasedAbortCount = 0 -- 384
-	} -- 384
-end -- 377
-local function createEmptyBackCarry() -- 388
-	return {active = false, handInHand = false, mounting = false, atBench = false} -- 389
-end -- 388
-local function createEmptyReloadSession() -- 397
-	return { -- 398
-		active = false, -- 399
-		firstTime = true, -- 400
-		elapsed = 0, -- 401
-		duration = DEFAULT_RELOAD_DURATION, -- 402
-		path = {}, -- 403
-		previewEffect = "normal", -- 404
-		nextEffect = "normal", -- 405
-		invalidFlash = 0 -- 406
-	} -- 406
-end -- 397
-local function createEmptyCraftBench() -- 410
-	return { -- 411
-		active = false, -- 412
-		firstCraftDone = false, -- 413
-		justCraftedTimer = 0, -- 414
-		inventory = {}, -- 415
-		recipes = defaultRecipes(), -- 416
-		equippedWeapon = "standard_gun" -- 417
-	} -- 417
-end -- 410
-local function createEmptyArchive() -- 421
-	return { -- 422
-		childCleared = false, -- 423
-		soldierCleared = false, -- 424
-		artifactOwned = false, -- 425
-		museumPhase = "locked", -- 426
-		museumSeen = false -- 427
-	} -- 427
-end -- 421
-local function createInitialRehearsalState(tag) -- 431
-	local bench = createEmptyCraftBench() -- 432
-	bench.inventory = {wood_tally = 2, bell_tally = 1} -- 433
-	return { -- 434
-		tag = tag, -- 435
-		storyRoute = "undecided", -- 436
-		countTickOverride = nil, -- 437
-		countDurationOverride = nil, -- 438
-		timeScaleOverride = nil, -- 439
-		gateReunion = createEmptyGateReunion(), -- 440
-		gateHoldArmed = true, -- 441
-		gatePrevInteractHeld = false, -- 442
-		backCarry = createEmptyBackCarry(), -- 443
-		reloadSession = createEmptyReloadSession(), -- 444
-		craftBench = bench, -- 445
-		archive = createEmptyArchive(), -- 446
-		roguelike = createEmptyRoguelike(), -- 447
-		handledCraftRequestIds = {} -- 448
-	} -- 448
-end -- 431
-local function asRecord(value) -- 452
-	if value ~= nil and type(value) == "table" then -- 453
-		return value -- 454
-	end -- 454
-	return nil -- 456
-end -- 452
-local function readNum(rec, key) -- 459
-	if rec == nil then -- 460
-		return nil -- 461
-	end -- 461
-	local v = rec[key] -- 463
-	return type(v) == "number" and v or nil -- 464
-end -- 459
-local function readBool(rec, key) -- 467
-	if rec == nil then -- 468
-		return nil -- 469
-	end -- 469
-	local v = rec[key] -- 471
-	local ____temp_0 -- 472
-	if type(v) == "boolean" then -- 472
-		____temp_0 = v -- 472
-	else -- 472
-		____temp_0 = nil -- 472
-	end -- 472
-	return ____temp_0 -- 472
-end -- 467
-local function readStr(rec, key) -- 475
-	if rec == nil then -- 476
-		return nil -- 477
-	end -- 477
-	local v = rec[key] -- 479
-	return type(v) == "string" and v or nil -- 480
-end -- 475
-local function readNumArray(rec, key) -- 483
-	if rec == nil then -- 484
-		return nil -- 485
-	end -- 485
-	local v = rec[key] -- 487
-	if not __TS__ArrayIsArray(v) then -- 488
-		return nil -- 489
-	end -- 489
-	local out = {} -- 491
-	local i = 0 -- 492
-	do -- 492
-		i = 0 -- 493
-		while i < #v do -- 493
-			if type(v[i + 1]) == "number" then -- 494
-				out[#out + 1] = v[i + 1] -- 495
-			end -- 495
-			i = i + 1 -- 493
-		end -- 493
-	end -- 493
-	return out -- 498
-end -- 483
-local function readNumMap(rec, key) -- 501
-	if rec == nil then -- 502
-		return nil -- 503
-	end -- 503
-	local obj = asRecord(rec[key]) -- 505
-	if obj == nil then -- 506
-		return nil -- 507
-	end -- 507
-	local out = {} -- 509
-	for k in pairs(obj) do -- 510
-		local val = obj[k] -- 511
-		if type(val) == "number" then -- 512
-			out[k] = val -- 513
-		end -- 513
+local NORTH_ROAD_STAGE_SPECS = {{key = "north_a", label = "山阶", isBench = false, isFinal = false}, {key = "north_b", label = "风灯工台", isBench = true, isFinal = false}, {key = "north_c", label = "破晓绝壁", isBench = false, isFinal = true}} -- 203
+local ESCORT_STAGE_SPECS = { -- 209
+	{key = "escort1", label = "巷路", isBench = false, isFinal = false}, -- 210
+	{key = "escort2", label = "粮棚", isBench = false, isFinal = false}, -- 211
+	{key = "escort3", label = "工台", isBench = true, isFinal = false}, -- 212
+	{key = "escort4", label = "山道", isBench = false, isFinal = false}, -- 213
+	{key = "escort5", label = "塔前", isBench = false, isFinal = true} -- 214
+} -- 214
+local CAMPAIGN_STAGE_SPECS = { -- 217
+	{key = "s1-crossroad", label = "十字街", isBench = false, isFinal = false}, -- 218
+	{key = "s2-drygoods", label = "布行", isBench = false, isFinal = false}, -- 219
+	{key = "s3-archway", label = "牌楼", isBench = false, isFinal = false}, -- 220
+	{key = "c1-yard", label = "候检院", isBench = false, isFinal = false}, -- 221
+	{key = "c2-granary", label = "军粮棚", isBench = false, isFinal = true} -- 222
+} -- 222
+local function computeDerivedReloadTicks(ranks, supplies) -- 225
+	local base = (supplies.quickbelt or 0) > 0 and 36 or 54 -- 226
+	return base -- 227
+end -- 225
+local function computeDerivedInvulnTicks(ranks) -- 230
+	return BASE_INVULN_HIT_TICKS + 15 * (ranks.guard or 0) -- 231
+end -- 230
+local function computeDerivedCraftTicks(ranks) -- 234
+	return math.max(6, BASE_CRAFT_TICKS - 6 * (ranks.salvage or 0)) -- 235
+end -- 234
+local function buildStageNodes(specs, currentRoomKey, clearedMap) -- 238
+	local curIdx = -1 -- 243
+	local i = 0 -- 244
+	do -- 244
+		i = 0 -- 245
+		while i < #specs do -- 245
+			if specs[i + 1].key == currentRoomKey then -- 245
+				curIdx = i -- 247
+				break -- 248
+			end -- 248
+			i = i + 1 -- 245
+		end -- 245
+	end -- 245
+	local out = {} -- 251
+	do -- 251
+		i = 0 -- 252
+		while i < #specs do -- 252
+			local sp = specs[i + 1] -- 253
+			local byMap = clearedMap ~= nil and clearedMap[sp.key] == true -- 254
+			local cleared = byMap or curIdx >= 0 and i < curIdx -- 255
+			out[#out + 1] = { -- 256
+				key = sp.key, -- 257
+				label = sp.label, -- 258
+				isBench = sp.isBench, -- 259
+				isFinal = sp.isFinal, -- 260
+				cleared = cleared, -- 261
+				current = sp.key == currentRoomKey -- 262
+			} -- 262
+			i = i + 1 -- 252
+		end -- 252
+	end -- 252
+	return out -- 265
+end -- 238
+local function createEmptyRoguelike() -- 268
+	return { -- 269
+		active = false, -- 270
+		showRouteTrack = false, -- 271
+		seed = 0, -- 272
+		ticks = 0, -- 273
+		routeTag = "", -- 274
+		roomKey = "", -- 275
+		offers = {}, -- 276
+		ranks = {vitality = 0, reload = 0, guard = 0, craft = 0}, -- 277
+		totalRanks = 0, -- 278
+		hp = 3, -- 279
+		maxHp = 3, -- 280
+		reloadTicksNow = 54, -- 281
+		invulnTicksNow = BASE_INVULN_HIT_TICKS, -- 282
+		craftTicksNow = BASE_CRAFT_TICKS, -- 283
+		activeReloadTicks = 0, -- 284
+		activeInvulnTicks = 0, -- 285
+		activeCraftTicks = 0, -- 286
+		equippedWeapon = "standard_gun", -- 287
+		supplies = {}, -- 288
+		stages = {}, -- 289
+		talentLabelHints = {} -- 290
+	} -- 290
+end -- 268
+local function cloneRoguelike(src) -- 294
+	local stages = {} -- 295
+	local i = 0 -- 296
+	do -- 296
+		i = 0 -- 297
+		while i < #src.stages do -- 297
+			local s = src.stages[i + 1] -- 298
+			stages[#stages + 1] = { -- 299
+				key = s.key, -- 300
+				label = s.label, -- 301
+				isBench = s.isBench, -- 302
+				isFinal = s.isFinal, -- 303
+				cleared = s.cleared, -- 304
+				current = s.current -- 305
+			} -- 305
+			i = i + 1 -- 297
+		end -- 297
+	end -- 297
+	local hints = {} -- 308
+	for k in pairs(src.talentLabelHints) do -- 309
+		hints[k] = src.talentLabelHints[k] -- 310
+	end -- 310
+	return { -- 312
+		active = src.active, -- 313
+		showRouteTrack = src.showRouteTrack, -- 314
+		seed = src.seed, -- 315
+		ticks = src.ticks, -- 316
+		routeTag = src.routeTag, -- 317
+		roomKey = src.roomKey, -- 318
+		offers = __TS__ArraySlice(src.offers), -- 319
+		ranks = cloneRecordNum(src.ranks), -- 320
+		totalRanks = src.totalRanks, -- 321
+		hp = src.hp, -- 322
+		maxHp = src.maxHp, -- 323
+		reloadTicksNow = src.reloadTicksNow, -- 324
+		invulnTicksNow = src.invulnTicksNow, -- 325
+		craftTicksNow = src.craftTicksNow, -- 326
+		activeReloadTicks = src.activeReloadTicks, -- 327
+		activeInvulnTicks = src.activeInvulnTicks, -- 328
+		activeCraftTicks = src.activeCraftTicks, -- 329
+		equippedWeapon = src.equippedWeapon, -- 330
+		supplies = cloneRecordNum(src.supplies), -- 331
+		stages = stages, -- 332
+		talentLabelHints = hints -- 333
+	} -- 333
+end -- 294
+local function defaultRecipes() -- 337
+	return {{ -- 338
+		id = "guide_lantern_gun", -- 340
+		name = "引路灯铳", -- 341
+		desc = "以两枚木纹筹改制，增强灯纹照亮范围与余明", -- 342
+		enhancedEffect = "light", -- 343
+		cost = {wood_tally = 2}, -- 344
+		crafted = false -- 345
+	}, { -- 345
+		id = "echo_gun", -- 348
+		name = "回声铳", -- 349
+		desc = "以一枚木纹筹与一枚铃纹筹改制，增强铃纹回声诱导", -- 350
+		enhancedEffect = "echo", -- 351
+		cost = {wood_tally = 1, bell_tally = 1}, -- 352
+		crafted = false -- 353
+	}} -- 353
+end -- 337
+local function cloneRecipes(list) -- 366
+	local out = {} -- 367
+	local i = 0 -- 368
+	do -- 368
+		i = 0 -- 369
+		while i < #list do -- 369
+			local r = list[i + 1] -- 370
+			out[#out + 1] = { -- 371
+				id = r.id, -- 372
+				name = r.name, -- 373
+				desc = r.desc, -- 374
+				enhancedEffect = r.enhancedEffect, -- 375
+				cost = cloneRecordNum(r.cost), -- 376
+				crafted = r.crafted -- 377
+			} -- 377
+			i = i + 1 -- 369
+		end -- 369
+	end -- 369
+	return out -- 380
+end -- 366
+local function createEmptyGateReunion() -- 383
+	return { -- 384
+		active = false, -- 385
+		knockHeard = false, -- 386
+		holdProgress = 0, -- 387
+		holding = false, -- 388
+		completed = false, -- 389
+		releasedAbortCount = 0 -- 390
+	} -- 390
+end -- 383
+local function createEmptyBackCarry() -- 394
+	return {active = false, handInHand = false, mounting = false, atBench = false} -- 395
+end -- 394
+local function createEmptyReloadSession() -- 403
+	return { -- 404
+		active = false, -- 405
+		firstTime = true, -- 406
+		elapsed = 0, -- 407
+		duration = DEFAULT_RELOAD_DURATION, -- 408
+		path = {}, -- 409
+		previewEffect = "normal", -- 410
+		nextEffect = "normal", -- 411
+		invalidFlash = 0 -- 412
+	} -- 412
+end -- 403
+local function createEmptyCraftBench() -- 416
+	return { -- 417
+		active = false, -- 418
+		firstCraftDone = false, -- 419
+		justCraftedTimer = 0, -- 420
+		inventory = {}, -- 421
+		recipes = defaultRecipes(), -- 422
+		equippedWeapon = "standard_gun" -- 423
+	} -- 423
+end -- 416
+local function createEmptyArchive() -- 427
+	return { -- 428
+		childCleared = false, -- 429
+		soldierCleared = false, -- 430
+		artifactOwned = false, -- 431
+		museumPhase = "locked", -- 432
+		museumSeen = false -- 433
+	} -- 433
+end -- 427
+local function createInitialRehearsalState(tag) -- 437
+	local bench = createEmptyCraftBench() -- 438
+	bench.inventory = {wood_tally = 2, bell_tally = 1} -- 439
+	return { -- 440
+		tag = tag, -- 441
+		storyRoute = "undecided", -- 442
+		countTickOverride = nil, -- 443
+		countDurationOverride = nil, -- 444
+		timeScaleOverride = nil, -- 445
+		gateReunion = createEmptyGateReunion(), -- 446
+		gateHoldArmed = true, -- 447
+		gatePrevInteractHeld = false, -- 448
+		backCarry = createEmptyBackCarry(), -- 449
+		reloadSession = createEmptyReloadSession(), -- 450
+		craftBench = bench, -- 451
+		archive = createEmptyArchive(), -- 452
+		roguelike = createEmptyRoguelike(), -- 453
+		handledCraftRequestIds = {} -- 454
+	} -- 454
+end -- 437
+local function asRecord(value) -- 458
+	if value ~= nil and type(value) == "table" then -- 458
+		return value -- 460
+	end -- 460
+	return nil -- 462
+end -- 458
+local function readNum(rec, key) -- 465
+	if rec == nil then -- 465
+		return nil -- 467
+	end -- 467
+	local v = rec[key] -- 469
+	return type(v) == "number" and v or nil -- 470
+end -- 465
+local function readBool(rec, key) -- 473
+	if rec == nil then -- 473
+		return nil -- 475
+	end -- 475
+	local v = rec[key] -- 477
+	local ____temp_0 -- 478
+	if type(v) == "boolean" then -- 478
+		____temp_0 = v -- 478
+	else -- 478
+		____temp_0 = nil -- 478
+	end -- 478
+	return ____temp_0 -- 478
+end -- 473
+local function readStr(rec, key) -- 481
+	if rec == nil then -- 481
+		return nil -- 483
+	end -- 483
+	local v = rec[key] -- 485
+	return type(v) == "string" and v or nil -- 486
+end -- 481
+local function readNumArray(rec, key) -- 489
+	if rec == nil then -- 489
+		return nil -- 491
+	end -- 491
+	local v = rec[key] -- 493
+	if not __TS__ArrayIsArray(v) then -- 493
+		return nil -- 495
+	end -- 495
+	local out = {} -- 497
+	local i = 0 -- 498
+	do -- 498
+		i = 0 -- 499
+		while i < #v do -- 499
+			if type(v[i + 1]) == "number" then -- 499
+				out[#out + 1] = v[i + 1] -- 501
+			end -- 501
+			i = i + 1 -- 499
+		end -- 499
+	end -- 499
+	return out -- 504
+end -- 489
+local function readNumMap(rec, key) -- 507
+	if rec == nil then -- 507
+		return nil -- 509
+	end -- 509
+	local obj = asRecord(rec[key]) -- 511
+	if obj == nil then -- 511
+		return nil -- 513
 	end -- 513
-	return out -- 516
-end -- 501
-local function parseStoryRoute(v) -- 519
-	if v == "child" or v == "soldier" then -- 520
-		return v -- 521
-	end -- 521
-	return "undecided" -- 523
-end -- 519
-local function parseReloadEffect(v) -- 526
-	if v == "push" or v == "knockback" then -- 527
-		return "knockback" -- 528
-	end -- 528
-	if v == "echo" or v == "light" then -- 530
-		return v -- 531
-	end -- 531
-	return "normal" -- 533
-end -- 526
-local function parseMuseumPhase(v) -- 536
-	if v == "well_open" or v == "well_reflect" or v == "hall_walk" or v == "lamp_turn" or v == "return_cabinet" or v == "done" then -- 538
-		return v -- 545
-	end -- 545
-	return "locked" -- 547
-end -- 536
+	local out = {} -- 515
+	for k in pairs(obj) do -- 516
+		local val = obj[k] -- 517
+		if type(val) == "number" then -- 517
+			out[k] = val -- 519
+		end -- 519
+	end -- 519
+	return out -- 522
+end -- 507
+local function parseStoryRoute(v) -- 525
+	if v == "child" or v == "soldier" then -- 525
+		return v -- 527
+	end -- 527
+	return "undecided" -- 529
+end -- 525
+local function parseReloadEffect(v) -- 532
+	if v == "push" or v == "knockback" then -- 532
+		return "knockback" -- 534
+	end -- 534
+	if v == "echo" or v == "light" then -- 534
+		return v -- 537
+	end -- 537
+	return "normal" -- 539
+end -- 532
+local function parseMuseumPhase(v) -- 542
+	if v == "well_open" or v == "well_reflect" or v == "hall_walk" or v == "lamp_turn" or v == "return_cabinet" or v == "done" then -- 542
+		return v -- 551
+	end -- 551
+	return "locked" -- 553
+end -- 542
 --- 根据 3×3 路径点集合推导效果（对齐后端 reload.ts 布局）：
 -- - 0 = 左下起点，8 = 右上枪机复位终点；
 -- - 4 = 中心铃纹（echo，优先），2 = 右下灯纹（light），其余有效路径 = 推退（knockback）。
-local function deriveReloadEffectFromPath(path) -- 555
-	if #path < 2 then -- 556
-		return "normal" -- 557
-	end -- 557
-	local hasBell = false -- 559
-	local hasLamp = false -- 560
-	local i = 0 -- 561
-	do -- 561
-		i = 0 -- 562
-		while i < #path do -- 562
-			if path[i + 1] == 4 then -- 563
-				hasBell = true -- 564
-			elseif path[i + 1] == 2 then -- 565
-				hasLamp = true -- 566
-			end -- 566
-			i = i + 1 -- 562
-		end -- 562
-	end -- 562
-	if hasBell then -- 569
-		return "echo" -- 570
-	end -- 570
-	if hasLamp then -- 572
-		return "light" -- 573
-	end -- 573
-	return "knockback" -- 575
-end -- 555
-local function deriveVisualMode(roomKey, phase, storyRoute, museumPhase, countProgress, reunionCompleted) -- 578
-	if roomKey == "museum" or museumPhase == "well_reflect" or museumPhase == "hall_walk" or museumPhase == "lamp_turn" or museumPhase == "return_cabinet" then -- 587
-		return "museum" -- 593
-	end -- 593
-	if roomKey == "gate" or roomKey == "city_night" and (string.find(phase, "gate-", nil, true) or 0) - 1 == 0 then -- 595
-		if phase == "gate-hand" then -- 596
-			return "pixel" -- 597
-		end -- 597
-		if phase == "gate-wait" then -- 599
-			return reunionCompleted and "pixel" or "lowpoly" -- 600
-		end -- 600
-		if phase == "gate-count" then -- 602
-			if storyRoute == "soldier" and reunionCompleted then -- 603
-				return "pixel" -- 604
-			end -- 604
-			if countProgress <= 0 then -- 606
-				return "pixel" -- 607
-			end -- 607
-			if countProgress >= 1 then -- 609
-				return "lowpoly" -- 610
+local function deriveReloadEffectFromPath(path) -- 561
+	if #path < 2 then -- 561
+		return "normal" -- 563
+	end -- 563
+	local hasBell = false -- 565
+	local hasLamp = false -- 566
+	local i = 0 -- 567
+	do -- 567
+		i = 0 -- 568
+		while i < #path do -- 568
+			if path[i + 1] == 4 then -- 568
+				hasBell = true -- 570
+			elseif path[i + 1] == 2 then -- 570
+				hasLamp = true -- 572
+			end -- 572
+			i = i + 1 -- 568
+		end -- 568
+	end -- 568
+	if hasBell then -- 568
+		return "echo" -- 576
+	end -- 576
+	if hasLamp then -- 576
+		return "light" -- 579
+	end -- 579
+	return "knockback" -- 581
+end -- 561
+local function deriveVisualMode(roomKey, phase, storyRoute, museumPhase, countProgress, reunionCompleted) -- 584
+	if roomKey == "museum" or museumPhase == "well_reflect" or museumPhase == "hall_walk" or museumPhase == "lamp_turn" or museumPhase == "return_cabinet" then -- 584
+		return "museum" -- 599
+	end -- 599
+	if roomKey == "gate" or roomKey == "city_night" and (string.find(phase, "gate-", nil, true) or 0) - 1 == 0 then -- 599
+		if phase == "gate-hand" then -- 599
+			return "pixel" -- 603
+		end -- 603
+		if phase == "gate-wait" then -- 603
+			return reunionCompleted and "pixel" or "lowpoly" -- 606
+		end -- 606
+		if phase == "gate-count" then -- 606
+			if storyRoute == "soldier" and reunionCompleted then -- 606
+				return "pixel" -- 610
 			end -- 610
-			return "transition" -- 612
-		end -- 612
-		if phase == "gate-walk" then -- 614
-			return storyRoute == "soldier" and "pixel" or (storyRoute == "child" and "lowpoly" or "pixel") -- 615
-		end -- 615
-		return "pixel" -- 617
-	end -- 617
-	if roomKey == "gatepath" or roomKey == "north_road" or roomKey == "escort1" or roomKey == "escort2" or roomKey == "escort3" or roomKey == "escort4" or roomKey == "escort5" then -- 619
-		return "pixel" -- 621
-	end -- 621
-	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" then -- 623
-		if storyRoute == "child" then -- 624
-			return "lowpoly" -- 625
-		end -- 625
+			if countProgress <= 0 then -- 610
+				return "pixel" -- 613
+			end -- 613
+			if countProgress >= 1 then -- 613
+				return "lowpoly" -- 616
+			end -- 616
+			return "transition" -- 618
+		end -- 618
+		if phase == "gate-walk" then -- 618
+			return storyRoute == "soldier" and "pixel" or (storyRoute == "child" and "lowpoly" or "pixel") -- 621
+		end -- 621
+		return "pixel" -- 623
+	end -- 623
+	if roomKey == "gatepath" or roomKey == "north_road" or roomKey == "escort1" or roomKey == "escort2" or roomKey == "escort3" or roomKey == "escort4" or roomKey == "escort5" then -- 623
 		return "pixel" -- 627
 	end -- 627
-	return "pixel" -- 629
-end -- 578
-____exports.DualRouteContract = __TS__Class() -- 632
-local DualRouteContract = ____exports.DualRouteContract -- 632
-DualRouteContract.name = "DualRouteContract" -- 632
-function DualRouteContract.prototype.____constructor(self, canPickTalent) -- 647
-	self.canPickTalent = canPickTalent -- 647
-	self.source = "live" -- 633
-	self.assistHintsEnabled = true -- 636
-	self.livePendingCraftRequests = {} -- 638
-	self.liveReleasedAbortCount = 0 -- 640
-	self.liveReloadInvalidFlash = 0 -- 641
-	self.liveFocusTimeScale = 1 -- 642
-	self.liveArchiveCache = createEmptyArchive() -- 643
-	self.intentLog = {} -- 644
-end -- 647
-function DualRouteContract.prototype.getDataSource(self) -- 650
-	return self.source -- 651
-end -- 650
-function DualRouteContract.prototype.isRehearsal(self) -- 655
-	return self.source == "rehearsal" and self.rehearsal ~= nil -- 656
-end -- 655
-function DualRouteContract.prototype.enterRehearsal(self, tag) -- 660
-	if tag == nil then -- 660
-		tag = "rehearsal" -- 660
-	end -- 660
-	self.source = "rehearsal" -- 661
-	if self.rehearsal == nil then -- 662
-		self.rehearsal = createInitialRehearsalState(tag) -- 663
-	else -- 663
-		self.rehearsal.tag = tag -- 665
-	end -- 665
-end -- 660
-function DualRouteContract.prototype.exitRehearsal(self) -- 670
-	self.source = "live" -- 671
-	self.rehearsal = nil -- 672
-	self.liveFocusTimeScale = 1 -- 673
-end -- 670
-function DualRouteContract.prototype.setFocusTimeScale(self, scale) -- 677
-	self.liveFocusTimeScale = math.max( -- 678
-		0.2, -- 678
-		math.min(1, scale) -- 678
-	) -- 678
-end -- 677
-function DualRouteContract.prototype.getFocusTimeScale(self) -- 681
-	return self.liveFocusTimeScale -- 682
-end -- 681
-function DualRouteContract.prototype.ensureRehearsal(self, tag) -- 685
-	if tag == nil then -- 685
-		tag = "mock" -- 685
-	end -- 685
-	if self.source ~= "rehearsal" or self.rehearsal == nil then -- 686
-		self:enterRehearsal(tag) -- 687
-	end -- 687
-	return self.rehearsal -- 689
-end -- 685
-function DualRouteContract.prototype.isAssistHintsEnabled(self) -- 692
-	return self.assistHintsEnabled -- 693
-end -- 692
-function DualRouteContract.prototype.setAssistHintsEnabled(self, enabled) -- 696
-	self.assistHintsEnabled = enabled -- 697
-end -- 696
-function DualRouteContract.prototype.toggleAssistHints(self) -- 700
-	self.assistHintsEnabled = not self.assistHintsEnabled -- 701
-	return self.assistHintsEnabled -- 702
-end -- 700
-function DualRouteContract.prototype.getLastSnapshot(self) -- 705
-	return self.lastSnapshot -- 706
-end -- 705
-function DualRouteContract.prototype.peekSnapshot(self, p) -- 710
-	local neutralInput = {interact = {held = false, pressed = false, released = false}} -- 711
-	return self:sample(p, 0, neutralInput) -- 714
-end -- 710
-function DualRouteContract.prototype.getIntentLog(self) -- 717
-	return self.intentLog -- 718
-end -- 717
-function DualRouteContract.prototype.clearIntentLog(self) -- 721
-	self.intentLog = {} -- 722
-end -- 721
-function DualRouteContract.prototype.resetForRoom(self, p) -- 732
-	self.livePendingCraftRequests = {} -- 733
-	self.liveReleasedAbortCount = 0 -- 734
-	self.liveReloadInvalidFlash = 0 -- 735
-	self.liveFocusTimeScale = 1 -- 736
-	self.liveArchiveCache = self:readLiveArchive(p) -- 737
-	if self.rehearsal ~= nil then -- 738
-		self.rehearsal.gateReunion = createEmptyGateReunion() -- 739
-		self.rehearsal.gateHoldArmed = true -- 740
-		self.rehearsal.gatePrevInteractHeld = false -- 741
-		self.rehearsal.reloadSession = createEmptyReloadSession() -- 742
-		self.rehearsal.craftBench.active = false -- 743
-		self.rehearsal.craftBench.justCraftedTimer = 0 -- 744
-		self.rehearsal.handledCraftRequestIds = {} -- 745
-		self.rehearsal.timeScaleOverride = nil -- 746
-	end -- 746
-end -- 732
-function DualRouteContract.prototype.sample(self, p, rawDt, input, events) -- 756
-	local dt = p.paused and 0 or math.max(0, rawDt) -- 757
-	local snap = self.source == "rehearsal" and self.rehearsal ~= nil and self:sampleRehearsal(p, dt, input, self.rehearsal) or self:sampleLive(p, dt, events) -- 758
-	self.lastSnapshot = snap -- 761
-	return snap -- 762
-end -- 756
-function DualRouteContract.prototype.submitIntent(self, p, intent) -- 770
-	local allowed = intent.kind ~= "chooseTalent" or self.canPickTalent == nil or self.canPickTalent(p) -- 771
-	local ____allowed_2 = allowed -- 772
-	if ____allowed_2 then -- 772
-		local ____temp_1 -- 772
-		if self.source == "rehearsal" and self.rehearsal ~= nil then -- 772
-			____temp_1 = self:applyRehearsalIntent(self.rehearsal, intent) -- 773
-		else -- 773
-			____temp_1 = self:forwardLiveIntent(p, intent) -- 774
-		end -- 774
-		____allowed_2 = ____temp_1 -- 772
-	end -- 772
-	local accepted = ____allowed_2 -- 772
-	local ____self_intentLog_3 = self.intentLog -- 775
-	____self_intentLog_3[#____self_intentLog_3 + 1] = {tick = p.ticks, source = self.source, intent = intent, accepted = accepted} -- 775
+	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" then -- 627
+		if storyRoute == "child" then -- 627
+			return "lowpoly" -- 631
+		end -- 631
+		return "pixel" -- 633
+	end -- 633
+	return "pixel" -- 635
+end -- 584
+____exports.DualRouteContract = __TS__Class() -- 638
+local DualRouteContract = ____exports.DualRouteContract -- 638
+DualRouteContract.name = "DualRouteContract" -- 638
+function DualRouteContract.prototype.____constructor(self, canPickTalent) -- 653
+	self.canPickTalent = canPickTalent -- 653
+	self.source = "live" -- 639
+	self.assistHintsEnabled = true -- 642
+	self.livePendingCraftRequests = {} -- 644
+	self.liveReleasedAbortCount = 0 -- 646
+	self.liveReloadInvalidFlash = 0 -- 647
+	self.liveFocusTimeScale = 1 -- 648
+	self.liveArchiveCache = createEmptyArchive() -- 649
+	self.intentLog = {} -- 650
+end -- 653
+function DualRouteContract.prototype.getDataSource(self) -- 656
+	return self.source -- 657
+end -- 656
+function DualRouteContract.prototype.isRehearsal(self) -- 661
+	return self.source == "rehearsal" and self.rehearsal ~= nil -- 662
+end -- 661
+function DualRouteContract.prototype.enterRehearsal(self, tag) -- 666
+	if tag == nil then -- 666
+		tag = "rehearsal" -- 666
+	end -- 666
+	self.source = "rehearsal" -- 667
+	if self.rehearsal == nil then -- 667
+		self.rehearsal = createInitialRehearsalState(tag) -- 669
+	else -- 669
+		self.rehearsal.tag = tag -- 671
+	end -- 671
+end -- 666
+function DualRouteContract.prototype.exitRehearsal(self) -- 676
+	self.source = "live" -- 677
+	self.rehearsal = nil -- 678
+	self.liveFocusTimeScale = 1 -- 679
+end -- 676
+function DualRouteContract.prototype.setFocusTimeScale(self, scale) -- 683
+	self.liveFocusTimeScale = math.max( -- 684
+		0.2, -- 684
+		math.min(1, scale) -- 684
+	) -- 684
+end -- 683
+function DualRouteContract.prototype.getFocusTimeScale(self) -- 687
+	return self.liveFocusTimeScale -- 688
+end -- 687
+function DualRouteContract.prototype.ensureRehearsal(self, tag) -- 691
+	if tag == nil then -- 691
+		tag = "mock" -- 691
+	end -- 691
+	if self.source ~= "rehearsal" or self.rehearsal == nil then -- 691
+		self:enterRehearsal(tag) -- 693
+	end -- 693
+	return self.rehearsal -- 695
+end -- 691
+function DualRouteContract.prototype.isAssistHintsEnabled(self) -- 698
+	return self.assistHintsEnabled -- 699
+end -- 698
+function DualRouteContract.prototype.setAssistHintsEnabled(self, enabled) -- 702
+	self.assistHintsEnabled = enabled -- 703
+end -- 702
+function DualRouteContract.prototype.toggleAssistHints(self) -- 706
+	self.assistHintsEnabled = not self.assistHintsEnabled -- 707
+	return self.assistHintsEnabled -- 708
+end -- 706
+function DualRouteContract.prototype.getLastSnapshot(self) -- 711
+	return self.lastSnapshot -- 712
+end -- 711
+function DualRouteContract.prototype.peekSnapshot(self, p) -- 716
+	local neutralInput = {interact = {held = false, pressed = false, released = false}} -- 717
+	return self:sample(p, 0, neutralInput) -- 720
+end -- 716
+function DualRouteContract.prototype.getIntentLog(self) -- 723
+	return self.intentLog -- 724
+end -- 723
+function DualRouteContract.prototype.clearIntentLog(self) -- 727
+	self.intentLog = {} -- 728
+end -- 727
+function DualRouteContract.prototype.resetForRoom(self, p) -- 738
+	self.livePendingCraftRequests = {} -- 739
+	self.liveReleasedAbortCount = 0 -- 740
+	self.liveReloadInvalidFlash = 0 -- 741
+	self.liveFocusTimeScale = 1 -- 742
+	self.liveArchiveCache = self:readLiveArchive(p) -- 743
+	if self.rehearsal ~= nil then -- 743
+		self.rehearsal.gateReunion = createEmptyGateReunion() -- 745
+		self.rehearsal.gateHoldArmed = true -- 746
+		self.rehearsal.gatePrevInteractHeld = false -- 747
+		self.rehearsal.reloadSession = createEmptyReloadSession() -- 748
+		self.rehearsal.craftBench.active = false -- 749
+		self.rehearsal.craftBench.justCraftedTimer = 0 -- 750
+		self.rehearsal.handledCraftRequestIds = {} -- 751
+		self.rehearsal.timeScaleOverride = nil -- 752
+	end -- 752
+end -- 738
+function DualRouteContract.prototype.sample(self, p, rawDt, input, events) -- 762
+	local dt = p.paused and 0 or math.max(0, rawDt) -- 763
+	local snap = self.source == "rehearsal" and self.rehearsal ~= nil and self:sampleRehearsal(p, dt, input, self.rehearsal) or self:sampleLive(p, dt, events) -- 764
+	self.lastSnapshot = snap -- 767
+	return snap -- 768
+end -- 762
+function DualRouteContract.prototype.submitIntent(self, p, intent) -- 776
+	local allowed = intent.kind ~= "chooseTalent" or self.canPickTalent == nil or self.canPickTalent(p) -- 777
+	local ____allowed_2 = allowed -- 778
+	if ____allowed_2 then -- 778
+		local ____temp_1 -- 778
+		if self.source == "rehearsal" and self.rehearsal ~= nil then -- 778
+			____temp_1 = self:applyRehearsalIntent(self.rehearsal, intent) -- 779
+		else -- 779
+			____temp_1 = self:forwardLiveIntent(p, intent) -- 780
+		end -- 780
+		____allowed_2 = ____temp_1 -- 778
+	end -- 778
+	local accepted = ____allowed_2 -- 778
+	local ____self_intentLog_3 = self.intentLog -- 778
+	____self_intentLog_3[#____self_intentLog_3 + 1] = {tick = p.ticks, source = self.source, intent = intent, accepted = accepted} -- 781
 	if #self.intentLog > MAX_INTENT_LOG then -- 781
-		table.remove(self.intentLog, 1) -- 782
-	end -- 782
-	return accepted -- 784
-end -- 770
-function DualRouteContract.prototype.setMockRoute(self, route) -- 789
-	local st = self:ensureRehearsal("mock") -- 790
-	st.storyRoute = route -- 791
-end -- 789
-function DualRouteContract.prototype.setMockCountTick(self, tick, duration) -- 794
-	local st = self:ensureRehearsal("mock") -- 795
-	st.countTickOverride = tick -- 796
-	if duration ~= nil and duration > 0 then -- 797
-		st.countDurationOverride = duration -- 798
-	end -- 798
-end -- 794
-function DualRouteContract.prototype.setMockTimeScale(self, scale) -- 802
-	local st = self:ensureRehearsal("mock") -- 803
-	st.timeScaleOverride = scale -- 804
-end -- 802
-function DualRouteContract.prototype.setMockGateReunion(self, patch) -- 807
-	local st = self:ensureRehearsal("mock") -- 808
-	if patch.active ~= nil then -- 809
-		st.gateReunion.active = patch.active -- 809
-	end -- 809
-	if patch.knockHeard ~= nil then -- 810
-		st.gateReunion.knockHeard = patch.knockHeard -- 810
-	end -- 810
-	if patch.holdProgress ~= nil then -- 811
-		st.gateReunion.holdProgress = math.max( -- 811
-			0, -- 811
-			math.min(1, patch.holdProgress) -- 811
-		) -- 811
-	end -- 811
-	if patch.holding ~= nil then -- 812
-		st.gateReunion.holding = patch.holding -- 812
-	end -- 812
-	if patch.completed ~= nil then -- 813
-		st.gateReunion.completed = patch.completed -- 813
-	end -- 813
-	if patch.releasedAbortCount ~= nil then -- 814
-		st.gateReunion.releasedAbortCount = patch.releasedAbortCount -- 814
-	end -- 814
-end -- 807
-function DualRouteContract.prototype.setMockBackCarry(self, patch) -- 817
-	local st = self:ensureRehearsal("mock") -- 818
-	if patch.active ~= nil then -- 819
-		st.backCarry.active = patch.active -- 819
+		table.remove(self.intentLog, 1) -- 788
+	end -- 788
+	return accepted -- 790
+end -- 776
+function DualRouteContract.prototype.setMockRoute(self, route) -- 795
+	local st = self:ensureRehearsal("mock") -- 796
+	st.storyRoute = route -- 797
+end -- 795
+function DualRouteContract.prototype.setMockCountTick(self, tick, duration) -- 800
+	local st = self:ensureRehearsal("mock") -- 801
+	st.countTickOverride = tick -- 802
+	if duration ~= nil and duration > 0 then -- 802
+		st.countDurationOverride = duration -- 804
+	end -- 804
+end -- 800
+function DualRouteContract.prototype.setMockTimeScale(self, scale) -- 808
+	local st = self:ensureRehearsal("mock") -- 809
+	st.timeScaleOverride = scale -- 810
+end -- 808
+function DualRouteContract.prototype.setMockGateReunion(self, patch) -- 813
+	local st = self:ensureRehearsal("mock") -- 814
+	if patch.active ~= nil then -- 814
+		st.gateReunion.active = patch.active -- 815
+	end -- 815
+	if patch.knockHeard ~= nil then -- 815
+		st.gateReunion.knockHeard = patch.knockHeard -- 816
+	end -- 816
+	if patch.holdProgress ~= nil then -- 816
+		st.gateReunion.holdProgress = math.max( -- 817
+			0, -- 817
+			math.min(1, patch.holdProgress) -- 817
+		) -- 817
+	end -- 817
+	if patch.holding ~= nil then -- 817
+		st.gateReunion.holding = patch.holding -- 818
+	end -- 818
+	if patch.completed ~= nil then -- 818
+		st.gateReunion.completed = patch.completed -- 819
 	end -- 819
-	if patch.handInHand ~= nil then -- 820
-		st.backCarry.handInHand = patch.handInHand -- 820
+	if patch.releasedAbortCount ~= nil then -- 819
+		st.gateReunion.releasedAbortCount = patch.releasedAbortCount -- 820
 	end -- 820
-	if patch.mounting ~= nil then -- 821
-		st.backCarry.mounting = patch.mounting -- 821
-	end -- 821
-	if patch.atBench ~= nil then -- 822
-		st.backCarry.atBench = patch.atBench -- 822
-	end -- 822
-end -- 817
-function DualRouteContract.prototype.triggerMockReload(self, active, options) -- 825
-	local st = self:ensureRehearsal("mock") -- 829
-	st.reloadSession.active = active -- 830
-	if active then -- 831
-		st.reloadSession.elapsed = 0 -- 832
-		st.reloadSession.duration = options and options.duration or DEFAULT_RELOAD_DURATION -- 833
-		st.reloadSession.path = {} -- 834
-		st.reloadSession.previewEffect = "normal" -- 835
-		st.reloadSession.invalidFlash = 0 -- 836
-		if (options and options.firstTime) ~= nil then -- 837
-			st.reloadSession.firstTime = options.firstTime -- 838
-		end -- 838
-		st.timeScaleOverride = options and options.slowTimeScale or DEFAULT_SLOW_TIME_SCALE -- 840
-	else -- 840
-		st.reloadSession.elapsed = 0 -- 842
-		st.reloadSession.path = {} -- 843
-		st.timeScaleOverride = nil -- 844
-	end -- 844
-end -- 825
-function DualRouteContract.prototype.triggerMockBench(self, active, options) -- 848
-	local st = self:ensureRehearsal("mock") -- 852
-	st.craftBench.active = active -- 853
-	st.backCarry.atBench = active -- 854
-	if (options and options.inventory) ~= nil then -- 855
-		st.craftBench.inventory = cloneRecordNum(options.inventory) -- 856
-	end -- 856
-	if (options and options.equippedWeapon) ~= nil then -- 858
-		st.craftBench.equippedWeapon = options.equippedWeapon -- 859
-	end -- 859
-end -- 848
-function DualRouteContract.prototype.setMockArchive(self, childCleared, soldierCleared, artifactOwned) -- 863
-	local st = self:ensureRehearsal("mock") -- 864
-	st.archive.childCleared = childCleared -- 865
-	st.archive.soldierCleared = soldierCleared -- 866
-	if artifactOwned ~= nil then -- 867
-		st.archive.artifactOwned = artifactOwned -- 868
-	end -- 868
-	if childCleared and soldierCleared and st.archive.museumPhase == "locked" then -- 870
-		st.archive.museumPhase = "well_open" -- 871
-	elseif (not childCleared or not soldierCleared) and st.archive.museumPhase == "well_open" then -- 872
-		st.archive.museumPhase = "locked" -- 873
-	end -- 873
-end -- 863
-function DualRouteContract.prototype.enterMockMuseum(self, phase) -- 877
-	local st = self:ensureRehearsal("mock") -- 878
-	st.archive.museumPhase = phase -- 879
-	if phase == "done" then -- 880
-		st.archive.museumSeen = true -- 881
-	end -- 881
-	if phase == "well_reflect" or phase == "hall_walk" or phase == "lamp_turn" or phase == "return_cabinet" or phase == "done" then -- 884
-		st.archive.artifactOwned = true -- 890
-	end -- 890
-end -- 877
-function DualRouteContract.prototype.setMockRoguelike(self, patch) -- 894
-	local st = self:ensureRehearsal("mock") -- 895
-	local rg = st.roguelike -- 896
-	local ____patch_active_14 = patch.active -- 897
-	if ____patch_active_14 == nil then -- 897
-		____patch_active_14 = true -- 897
-	end -- 897
-	rg.active = ____patch_active_14 -- 897
-	if patch.showRouteTrack ~= nil then -- 898
-		rg.showRouteTrack = patch.showRouteTrack -- 898
-	end -- 898
-	if patch.seed ~= nil then -- 899
-		rg.seed = patch.seed -- 899
-	end -- 899
-	if patch.ticks ~= nil then -- 900
-		rg.ticks = patch.ticks -- 900
-	end -- 900
-	if patch.routeTag ~= nil then -- 901
-		rg.routeTag = patch.routeTag -- 901
-	end -- 901
-	if patch.roomKey ~= nil then -- 902
-		rg.roomKey = patch.roomKey -- 902
-	end -- 902
-	if patch.clearOffers == true then -- 903
-		rg.offers = {} -- 904
-	elseif patch.offers ~= nil then -- 905
-		rg.offers = __TS__ArraySlice(patch.offers) -- 906
+end -- 813
+function DualRouteContract.prototype.setMockBackCarry(self, patch) -- 823
+	local st = self:ensureRehearsal("mock") -- 824
+	if patch.active ~= nil then -- 824
+		st.backCarry.active = patch.active -- 825
+	end -- 825
+	if patch.handInHand ~= nil then -- 825
+		st.backCarry.handInHand = patch.handInHand -- 826
+	end -- 826
+	if patch.mounting ~= nil then -- 826
+		st.backCarry.mounting = patch.mounting -- 827
+	end -- 827
+	if patch.atBench ~= nil then -- 827
+		st.backCarry.atBench = patch.atBench -- 828
+	end -- 828
+end -- 823
+function DualRouteContract.prototype.triggerMockReload(self, active, options) -- 831
+	local st = self:ensureRehearsal("mock") -- 835
+	st.reloadSession.active = active -- 836
+	if active then -- 836
+		st.reloadSession.elapsed = 0 -- 838
+		st.reloadSession.duration = options and options.duration or DEFAULT_RELOAD_DURATION -- 839
+		st.reloadSession.path = {} -- 840
+		st.reloadSession.previewEffect = "normal" -- 841
+		st.reloadSession.invalidFlash = 0 -- 842
+		if (options and options.firstTime) ~= nil then -- 842
+			st.reloadSession.firstTime = options.firstTime -- 844
+		end -- 844
+		st.timeScaleOverride = options and options.slowTimeScale or DEFAULT_SLOW_TIME_SCALE -- 846
+	else -- 846
+		st.reloadSession.elapsed = 0 -- 848
+		st.reloadSession.path = {} -- 849
+		st.timeScaleOverride = nil -- 850
+	end -- 850
+end -- 831
+function DualRouteContract.prototype.triggerMockBench(self, active, options) -- 854
+	local st = self:ensureRehearsal("mock") -- 858
+	st.craftBench.active = active -- 859
+	st.backCarry.atBench = active -- 860
+	if (options and options.inventory) ~= nil then -- 860
+		st.craftBench.inventory = cloneRecordNum(options.inventory) -- 862
+	end -- 862
+	if (options and options.equippedWeapon) ~= nil then -- 862
+		st.craftBench.equippedWeapon = options.equippedWeapon -- 865
+	end -- 865
+end -- 854
+function DualRouteContract.prototype.setMockArchive(self, childCleared, soldierCleared, artifactOwned) -- 869
+	local st = self:ensureRehearsal("mock") -- 870
+	st.archive.childCleared = childCleared -- 871
+	st.archive.soldierCleared = soldierCleared -- 872
+	if artifactOwned ~= nil then -- 872
+		st.archive.artifactOwned = artifactOwned -- 874
+	end -- 874
+	if childCleared and soldierCleared and st.archive.museumPhase == "locked" then -- 874
+		st.archive.museumPhase = "well_open" -- 877
+	elseif (not childCleared or not soldierCleared) and st.archive.museumPhase == "well_open" then -- 877
+		st.archive.museumPhase = "locked" -- 879
+	end -- 879
+end -- 869
+function DualRouteContract.prototype.enterMockMuseum(self, phase) -- 883
+	local st = self:ensureRehearsal("mock") -- 884
+	st.archive.museumPhase = phase -- 885
+	if phase == "done" then -- 885
+		st.archive.museumSeen = true -- 887
+	end -- 887
+	if phase == "well_reflect" or phase == "hall_walk" or phase == "lamp_turn" or phase == "return_cabinet" or phase == "done" then -- 887
+		st.archive.artifactOwned = true -- 896
+	end -- 896
+end -- 883
+function DualRouteContract.prototype.setMockRoguelike(self, patch) -- 900
+	local st = self:ensureRehearsal("mock") -- 901
+	local rg = st.roguelike -- 902
+	local ____patch_active_14 = patch.active -- 903
+	if ____patch_active_14 == nil then -- 903
+		____patch_active_14 = true -- 903
+	end -- 903
+	rg.active = ____patch_active_14 -- 903
+	if patch.showRouteTrack ~= nil then -- 903
+		rg.showRouteTrack = patch.showRouteTrack -- 904
+	end -- 904
+	if patch.seed ~= nil then -- 904
+		rg.seed = patch.seed -- 905
+	end -- 905
+	if patch.ticks ~= nil then -- 905
+		rg.ticks = patch.ticks -- 906
 	end -- 906
-	if patch.ranks ~= nil then -- 908
-		rg.ranks = cloneRecordNum(patch.ranks) -- 909
-	end -- 909
-	if patch.supplies ~= nil then -- 911
-		rg.supplies = cloneRecordNum(patch.supplies) -- 912
+	if patch.routeTag ~= nil then -- 906
+		rg.routeTag = patch.routeTag -- 907
+	end -- 907
+	if patch.roomKey ~= nil then -- 907
+		rg.roomKey = patch.roomKey -- 908
+	end -- 908
+	if patch.clearOffers == true then -- 908
+		rg.offers = {} -- 910
+	elseif patch.offers ~= nil then -- 910
+		rg.offers = __TS__ArraySlice(patch.offers) -- 912
 	end -- 912
-	if patch.hp ~= nil then -- 914
-		rg.hp = patch.hp -- 914
-	end -- 914
-	if patch.maxHp ~= nil then -- 915
-		rg.maxHp = patch.maxHp -- 915
+	if patch.ranks ~= nil then -- 912
+		rg.ranks = cloneRecordNum(patch.ranks) -- 915
 	end -- 915
-	if patch.equippedWeapon ~= nil then -- 916
-		rg.equippedWeapon = patch.equippedWeapon -- 916
-	end -- 916
-	if patch.activeReloadTicks ~= nil then -- 917
-		rg.activeReloadTicks = patch.activeReloadTicks -- 917
-	end -- 917
-	if patch.activeInvulnTicks ~= nil then -- 918
-		rg.activeInvulnTicks = patch.activeInvulnTicks -- 918
+	if patch.supplies ~= nil then -- 915
+		rg.supplies = cloneRecordNum(patch.supplies) -- 918
 	end -- 918
-	if patch.activeCraftTicks ~= nil then -- 919
-		rg.activeCraftTicks = patch.activeCraftTicks -- 919
-	end -- 919
-	if patch.stages ~= nil then -- 920
-		rg.stages = __TS__ArrayMap( -- 921
-			patch.stages, -- 921
-			function(____, s) return __TS__ObjectAssign({}, s) end -- 921
-		) -- 921
-	elseif #rg.stages == 0 then -- 922
-		rg.stages = buildStageNodes(ESCORT_STAGE_SPECS, rg.roomKey ~= "" and rg.roomKey or "escort1") -- 923
+	if patch.hp ~= nil then -- 918
+		rg.hp = patch.hp -- 920
+	end -- 920
+	if patch.maxHp ~= nil then -- 920
+		rg.maxHp = patch.maxHp -- 921
+	end -- 921
+	if patch.equippedWeapon ~= nil then -- 921
+		rg.equippedWeapon = patch.equippedWeapon -- 922
+	end -- 922
+	if patch.activeReloadTicks ~= nil then -- 922
+		rg.activeReloadTicks = patch.activeReloadTicks -- 923
 	end -- 923
-	if patch.talentLabelHints ~= nil then -- 925
-		rg.talentLabelHints = {} -- 926
-		for k in pairs(patch.talentLabelHints) do -- 927
-			rg.talentLabelHints[k] = patch.talentLabelHints[k] -- 928
-		end -- 928
-	end -- 928
-	local sum = 0 -- 931
-	for k in pairs(rg.ranks) do -- 932
-		sum = sum + (rg.ranks[k] or 0) -- 933
-	end -- 933
-	rg.totalRanks = patch.totalRanks or sum -- 935
-	rg.reloadTicksNow = patch.reloadTicksNow or computeDerivedReloadTicks(rg.ranks, rg.supplies) -- 936
-	rg.invulnTicksNow = patch.invulnTicksNow or computeDerivedInvulnTicks(rg.ranks) -- 937
-	rg.craftTicksNow = patch.craftTicksNow or computeDerivedCraftTicks(rg.ranks) -- 938
-end -- 894
-function DualRouteContract.prototype.sampleLive(self, p, dt, events) -- 943
-	local pRec = asRecord(p) -- 944
-	local runRec = asRecord(p.run) -- 945
-	local ____asRecord_16 = asRecord -- 946
-	local ____temp_15 -- 946
-	if runRec ~= nil then -- 946
-		____temp_15 = runRec.story -- 946
-	else -- 946
-		____temp_15 = nil -- 946
-	end -- 946
-	local storyRec = ____asRecord_16(____temp_15) -- 946
-	if dt > 0 and self.liveReloadInvalidFlash > 0 then -- 948
-		self.liveReloadInvalidFlash = math.max(0, self.liveReloadInvalidFlash - dt) -- 949
-	end -- 949
-	if events ~= nil and #events.rawEvents > 0 then -- 951
-		local ei = 0 -- 952
-		do -- 952
-			ei = 0 -- 953
-			while ei < #events.rawEvents do -- 953
-				local ename = events.rawEvents[ei + 1].name -- 954
-				if ename == "handRelease" then -- 955
-					self.liveReleasedAbortCount = self.liveReleasedAbortCount + 1 -- 956
-				elseif ename == "reloadInvalid" then -- 957
-					self.liveReloadInvalidFlash = 0.35 -- 958
-				end -- 958
-				ei = ei + 1 -- 953
-			end -- 953
-		end -- 953
-	end -- 953
-	local ____temp_19 -- 964
-	if pRec ~= nil and type(pRec.storyRoute) == "string" and pRec.storyRoute ~= "" then -- 964
-		____temp_19 = pRec.storyRoute -- 965
-	else -- 965
-		local ____temp_18 -- 966
-		if storyRec ~= nil and type(storyRec.route) == "string" and storyRec.route ~= "" then -- 966
-			____temp_18 = storyRec.route -- 967
-		else -- 967
-			local ____temp_17 -- 968
-			if runRec ~= nil then -- 968
-				____temp_17 = runRec.storyRoute -- 968
-			else -- 968
-				____temp_17 = nil -- 968
-			end -- 968
-			____temp_18 = ____temp_17 -- 968
-		end -- 968
-		____temp_19 = ____temp_18 -- 966
-	end -- 966
-	local rawRoute = ____temp_19 -- 964
-	local storyRoute = parseStoryRoute(rawRoute) -- 969
-	local countElapsedTicks = readNum(pRec, "countElapsedTicks") or p.countTick -- 972
-	local countDurationTicks = math.max( -- 973
-		1, -- 973
-		readNum(pRec, "countDurationTicks") or GATE_COUNT_END -- 973
-	) -- 973
-	local countNumber = gateCountAtTick(countElapsedTicks) -- 974
-	local countProgress = math.max( -- 975
-		0, -- 975
-		math.min(1, countElapsedTicks / countDurationTicks) -- 975
-	) -- 975
-	local ____asRecord_21 = asRecord -- 978
-	local ____temp_20 -- 978
-	if pRec ~= nil then -- 978
-		____temp_20 = pRec.gateReunion -- 978
-	else -- 978
-		____temp_20 = nil -- 978
-	end -- 978
-	local grRec = ____asRecord_21(____temp_20) -- 978
-	local flatHold = readNum(pRec, "gateHoldProgress") -- 979
-	local inGateWaitOrHand = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-wait" or p.phase == "gate-hand") -- 980
-	local handTicks = readNum(pRec, "handTicks") or 0 -- 981
-	local handNeedTicks = math.max( -- 982
-		1, -- 982
-		readNum(pRec, "handNeedTicks") or 36 -- 982
-	) -- 982
-	local handTied = (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-hand" -- 983
-	local derivedHoldProg = handTied and 1 or (inGateWaitOrHand and math.max( -- 984
-		0, -- 984
-		math.min(1, handTicks / handNeedTicks) -- 984
-	) or 0) -- 984
-	local ____readBool_result_22 = readBool(grRec, "active") -- 986
-	if ____readBool_result_22 == nil then -- 986
-		____readBool_result_22 = inGateWaitOrHand -- 986
-	end -- 986
-	local ____readBool_result_23 = readBool(grRec, "knockHeard") -- 987
-	if ____readBool_result_23 == nil then -- 987
-		____readBool_result_23 = inGateWaitOrHand and p.knocks >= 1 -- 987
-	end -- 987
-	local ____math_max_result_26 = math.max( -- 988
-		0, -- 988
-		math.min( -- 988
-			1, -- 988
-			readNum(grRec, "holdProgress") or flatHold or derivedHoldProg -- 988
-		) -- 988
+	if patch.activeInvulnTicks ~= nil then -- 923
+		rg.activeInvulnTicks = patch.activeInvulnTicks -- 924
+	end -- 924
+	if patch.activeCraftTicks ~= nil then -- 924
+		rg.activeCraftTicks = patch.activeCraftTicks -- 925
+	end -- 925
+	if patch.stages ~= nil then -- 925
+		rg.stages = __TS__ArrayMap( -- 927
+			patch.stages, -- 927
+			function(____, s) return __TS__ObjectAssign({}, s) end -- 927
+		) -- 927
+	elseif #rg.stages == 0 then -- 927
+		rg.stages = buildStageNodes(ESCORT_STAGE_SPECS, rg.roomKey ~= "" and rg.roomKey or "escort1") -- 929
+	end -- 929
+	if patch.talentLabelHints ~= nil then -- 929
+		rg.talentLabelHints = {} -- 932
+		for k in pairs(patch.talentLabelHints) do -- 933
+			rg.talentLabelHints[k] = patch.talentLabelHints[k] -- 934
+		end -- 934
+	end -- 934
+	local sum = 0 -- 937
+	for k in pairs(rg.ranks) do -- 938
+		sum = sum + (rg.ranks[k] or 0) -- 939
+	end -- 939
+	rg.totalRanks = patch.totalRanks or sum -- 941
+	rg.reloadTicksNow = patch.reloadTicksNow or computeDerivedReloadTicks(rg.ranks, rg.supplies) -- 942
+	rg.invulnTicksNow = patch.invulnTicksNow or computeDerivedInvulnTicks(rg.ranks) -- 943
+	rg.craftTicksNow = patch.craftTicksNow or computeDerivedCraftTicks(rg.ranks) -- 944
+end -- 900
+function DualRouteContract.prototype.sampleLive(self, p, dt, events) -- 949
+	local pRec = asRecord(p) -- 950
+	local runRec = asRecord(p.run) -- 951
+	local ____asRecord_16 = asRecord -- 952
+	local ____temp_15 -- 952
+	if runRec ~= nil then -- 952
+		____temp_15 = runRec.story -- 952
+	else -- 952
+		____temp_15 = nil -- 952
+	end -- 952
+	local storyRec = ____asRecord_16(____temp_15) -- 952
+	if dt > 0 and self.liveReloadInvalidFlash > 0 then -- 952
+		self.liveReloadInvalidFlash = math.max(0, self.liveReloadInvalidFlash - dt) -- 955
+	end -- 955
+	if events ~= nil and #events.rawEvents > 0 then -- 955
+		local ei = 0 -- 958
+		do -- 958
+			ei = 0 -- 959
+			while ei < #events.rawEvents do -- 959
+				local ename = events.rawEvents[ei + 1].name -- 960
+				if ename == "handRelease" then -- 960
+					self.liveReleasedAbortCount = self.liveReleasedAbortCount + 1 -- 962
+				elseif ename == "reloadInvalid" then -- 962
+					self.liveReloadInvalidFlash = 0.35 -- 964
+				end -- 964
+				ei = ei + 1 -- 959
+			end -- 959
+		end -- 959
+	end -- 959
+	local ____temp_19 -- 970
+	if pRec ~= nil and type(pRec.storyRoute) == "string" and pRec.storyRoute ~= "" then -- 970
+		____temp_19 = pRec.storyRoute -- 971
+	else -- 971
+		local ____temp_18 -- 972
+		if storyRec ~= nil and type(storyRec.route) == "string" and storyRec.route ~= "" then -- 972
+			____temp_18 = storyRec.route -- 973
+		else -- 973
+			local ____temp_17 -- 974
+			if runRec ~= nil then -- 974
+				____temp_17 = runRec.storyRoute -- 974
+			else -- 974
+				____temp_17 = nil -- 974
+			end -- 974
+			____temp_18 = ____temp_17 -- 974
+		end -- 974
+		____temp_19 = ____temp_18 -- 972
+	end -- 972
+	local rawRoute = ____temp_19 -- 970
+	local storyRoute = parseStoryRoute(rawRoute) -- 975
+	local countElapsedTicks = readNum(pRec, "countElapsedTicks") or p.countTick -- 978
+	local countDurationTicks = math.max( -- 979
+		1, -- 979
+		readNum(pRec, "countDurationTicks") or GATE_COUNT_END -- 979
+	) -- 979
+	local countNumber = gateCountAtTick(countElapsedTicks) -- 980
+	local countProgress = math.max( -- 981
+		0, -- 981
+		math.min(1, countElapsedTicks / countDurationTicks) -- 981
+	) -- 981
+	local ____asRecord_21 = asRecord -- 984
+	local ____temp_20 -- 984
+	if pRec ~= nil then -- 984
+		____temp_20 = pRec.gateReunion -- 984
+	else -- 984
+		____temp_20 = nil -- 984
+	end -- 984
+	local grRec = ____asRecord_21(____temp_20) -- 984
+	local flatHold = readNum(pRec, "gateHoldProgress") -- 985
+	local inGateWaitOrHand = (p.room.key == "gate" or p.room.key == "city_night") and (p.phase == "gate-wait" or p.phase == "gate-hand") -- 986
+	local handTicks = readNum(pRec, "handTicks") or 0 -- 987
+	local handNeedTicks = math.max( -- 988
+		1, -- 988
+		readNum(pRec, "handNeedTicks") or 36 -- 988
 	) -- 988
-	local ____readBool_result_24 = readBool(grRec, "holding") -- 989
-	if ____readBool_result_24 == nil then -- 989
-		____readBool_result_24 = inGateWaitOrHand and not handTied and handTicks > 0 -- 989
-	end -- 989
-	local ____readBool_result_25 = readBool(grRec, "completed") -- 990
-	if ____readBool_result_25 == nil then -- 990
-		____readBool_result_25 = handTied -- 990
-	end -- 990
-	local gateReunion = { -- 985
-		active = ____readBool_result_22, -- 986
-		knockHeard = ____readBool_result_23, -- 987
-		holdProgress = ____math_max_result_26, -- 988
-		holding = ____readBool_result_24, -- 989
-		completed = ____readBool_result_25, -- 990
-		releasedAbortCount = readNum(grRec, "releasedAbortCount") or self.liveReleasedAbortCount -- 991
-	} -- 991
-	local ____asRecord_28 = asRecord -- 995
-	local ____temp_27 -- 995
-	if pRec ~= nil then -- 995
-		____temp_27 = pRec.backCarry -- 995
-	else -- 995
-		____temp_27 = nil -- 995
+	local handTied = (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-hand" -- 989
+	local derivedHoldProg = handTied and 1 or (inGateWaitOrHand and math.max( -- 990
+		0, -- 990
+		math.min(1, handTicks / handNeedTicks) -- 990
+	) or 0) -- 990
+	local ____readBool_result_22 = readBool(grRec, "active") -- 992
+	if ____readBool_result_22 == nil then -- 992
+		____readBool_result_22 = inGateWaitOrHand -- 992
+	end -- 992
+	local ____readBool_result_23 = readBool(grRec, "knockHeard") -- 993
+	if ____readBool_result_23 == nil then -- 993
+		____readBool_result_23 = inGateWaitOrHand and p.knocks >= 1 -- 993
+	end -- 993
+	local ____math_max_result_26 = math.max( -- 994
+		0, -- 994
+		math.min( -- 994
+			1, -- 994
+			readNum(grRec, "holdProgress") or flatHold or derivedHoldProg -- 994
+		) -- 994
+	) -- 994
+	local ____readBool_result_24 = readBool(grRec, "holding") -- 995
+	if ____readBool_result_24 == nil then -- 995
+		____readBool_result_24 = inGateWaitOrHand and not handTied and handTicks > 0 -- 995
 	end -- 995
-	local bcRec = ____asRecord_28(____temp_27) -- 995
-	local ____asRecord_30 = asRecord -- 996
-	local ____temp_29 -- 996
-	if pRec ~= nil then -- 996
-		____temp_29 = pRec.craftBench -- 996
-	else -- 996
-		____temp_29 = nil -- 996
+	local ____readBool_result_25 = readBool(grRec, "completed") -- 996
+	if ____readBool_result_25 == nil then -- 996
+		____readBool_result_25 = handTied -- 996
 	end -- 996
-	local cbRecEarly = ____asRecord_30(____temp_29) -- 996
-	local ____readBool_result_31 = readBool(cbRecEarly, "active") -- 997
-	if ____readBool_result_31 == nil then -- 997
-		____readBool_result_31 = false -- 997
-	end -- 997
-	local benchActiveLive = ____readBool_result_31 -- 997
-	local ____readBool_result_32 = readBool(pRec, "carryOn") -- 998
-	if ____readBool_result_32 == nil then -- 998
-		____readBool_result_32 = readBool(storyRec, "carry") -- 998
-	end -- 998
-	local ____readBool_result_32_33 = ____readBool_result_32 -- 998
-	if ____readBool_result_32_33 == nil then -- 998
-		____readBool_result_32_33 = false -- 998
-	end -- 998
-	local carryOn = ____readBool_result_32_33 -- 998
-	local handInHandLive = handTied or (p.room.key == "gatepath" or p.room.key == "north_road" and not p.northBenchRestDone) and not carryOn -- 999
-	local ____readBool_result_34 = readBool(bcRec, "active") -- 1002
-	if ____readBool_result_34 == nil then -- 1002
-		____readBool_result_34 = carryOn -- 1002
+	local gateReunion = { -- 991
+		active = ____readBool_result_22, -- 992
+		knockHeard = ____readBool_result_23, -- 993
+		holdProgress = ____math_max_result_26, -- 994
+		holding = ____readBool_result_24, -- 995
+		completed = ____readBool_result_25, -- 996
+		releasedAbortCount = readNum(grRec, "releasedAbortCount") or self.liveReleasedAbortCount -- 997
+	} -- 997
+	local ____asRecord_28 = asRecord -- 1001
+	local ____temp_27 -- 1001
+	if pRec ~= nil then -- 1001
+		____temp_27 = pRec.backCarry -- 1001
+	else -- 1001
+		____temp_27 = nil -- 1001
+	end -- 1001
+	local bcRec = ____asRecord_28(____temp_27) -- 1001
+	local ____asRecord_30 = asRecord -- 1002
+	local ____temp_29 -- 1002
+	if pRec ~= nil then -- 1002
+		____temp_29 = pRec.craftBench -- 1002
+	else -- 1002
+		____temp_29 = nil -- 1002
 	end -- 1002
-	local ____readBool_result_35 = readBool(bcRec, "handInHand") -- 1003
-	if ____readBool_result_35 == nil then -- 1003
-		____readBool_result_35 = handInHandLive -- 1003
+	local cbRecEarly = ____asRecord_30(____temp_29) -- 1002
+	local ____readBool_result_31 = readBool(cbRecEarly, "active") -- 1003
+	if ____readBool_result_31 == nil then -- 1003
+		____readBool_result_31 = false -- 1003
 	end -- 1003
-	local ____readBool_result_36 = readBool(bcRec, "mounting") -- 1004
-	if ____readBool_result_36 == nil then -- 1004
-		____readBool_result_36 = p.room.key == "gatepath" and carryOn -- 1004
+	local benchActiveLive = ____readBool_result_31 -- 1003
+	local ____readBool_result_32 = readBool(pRec, "carryOn") -- 1004
+	if ____readBool_result_32 == nil then -- 1004
+		____readBool_result_32 = readBool(storyRec, "carry") -- 1004
 	end -- 1004
-	local ____readBool_result_37 = readBool(bcRec, "atBench") -- 1005
-	if ____readBool_result_37 == nil then -- 1005
-		____readBool_result_37 = benchActiveLive -- 1005
-	end -- 1005
-	local backCarry = {active = ____readBool_result_34, handInHand = ____readBool_result_35, mounting = ____readBool_result_36, atBench = ____readBool_result_37} -- 1001
-	local ____asRecord_39 = asRecord -- 1009
-	local ____temp_38 -- 1009
-	if pRec ~= nil then -- 1009
-		____temp_38 = pRec.reloadSession -- 1009
-	else -- 1009
-		____temp_38 = nil -- 1009
+	local ____readBool_result_32_33 = ____readBool_result_32 -- 1004
+	if ____readBool_result_32_33 == nil then -- 1004
+		____readBool_result_32_33 = false -- 1004
+	end -- 1004
+	local carryOn = ____readBool_result_32_33 -- 1004
+	local handInHandLive = handTied or (p.room.key == "gatepath" or p.room.key == "north_road" and not p.northBenchRestDone) and not carryOn -- 1005
+	local ____readBool_result_34 = readBool(bcRec, "active") -- 1008
+	if ____readBool_result_34 == nil then -- 1008
+		____readBool_result_34 = carryOn -- 1008
+	end -- 1008
+	local ____readBool_result_35 = readBool(bcRec, "handInHand") -- 1009
+	if ____readBool_result_35 == nil then -- 1009
+		____readBool_result_35 = handInHandLive -- 1009
 	end -- 1009
-	local rsRec = ____asRecord_39(____temp_38) -- 1009
-	local ____readBool_result_40 = readBool(pRec, "reloadOpen") -- 1010
-	if ____readBool_result_40 == nil then -- 1010
-		____readBool_result_40 = false -- 1010
+	local ____readBool_result_36 = readBool(bcRec, "mounting") -- 1010
+	if ____readBool_result_36 == nil then -- 1010
+		____readBool_result_36 = p.room.key == "gatepath" and carryOn -- 1010
 	end -- 1010
-	local reloadOpenLive = ____readBool_result_40 -- 1010
-	local ____readBool_result_41 = readBool(rsRec, "active") -- 1011
-	if ____readBool_result_41 == nil then -- 1011
-		____readBool_result_41 = reloadOpenLive -- 1011
+	local ____readBool_result_37 = readBool(bcRec, "atBench") -- 1011
+	if ____readBool_result_37 == nil then -- 1011
+		____readBool_result_37 = benchActiveLive -- 1011
 	end -- 1011
-	local reloadActive = ____readBool_result_41 -- 1011
-	local reloadAnswerTicks = readNum(pRec, "reloadAnswerTicks") or 0 -- 1012
-	local reloadTryCount = readNum(pRec, "reloadTryCount") or 0 -- 1013
-	local livePath = readNumArray(rsRec, "path") or readNumArray(pRec, "reloadPath") or ({}) -- 1014
-	local ____temp_44 -- 1015
-	if rsRec ~= nil and rsRec.nextEffect ~= nil then -- 1015
-		____temp_44 = rsRec.nextEffect -- 1016
-	else -- 1016
-		local ____temp_43 -- 1017
-		if pRec ~= nil and pRec.reloadPendingEffect ~= nil then -- 1017
-			____temp_43 = pRec.reloadPendingEffect -- 1018
-		else -- 1018
-			local ____temp_42 -- 1019
-			if pRec ~= nil then -- 1019
-				____temp_42 = pRec.nextEffect -- 1019
-			else -- 1019
-				____temp_42 = nil -- 1019
-			end -- 1019
-			____temp_43 = ____temp_42 -- 1019
-		end -- 1019
-		____temp_44 = ____temp_43 -- 1017
+	local backCarry = {active = ____readBool_result_34, handInHand = ____readBool_result_35, mounting = ____readBool_result_36, atBench = ____readBool_result_37} -- 1007
+	local ____asRecord_39 = asRecord -- 1015
+	local ____temp_38 -- 1015
+	if pRec ~= nil then -- 1015
+		____temp_38 = pRec.reloadSession -- 1015
+	else -- 1015
+		____temp_38 = nil -- 1015
+	end -- 1015
+	local rsRec = ____asRecord_39(____temp_38) -- 1015
+	local ____readBool_result_40 = readBool(pRec, "reloadOpen") -- 1016
+	if ____readBool_result_40 == nil then -- 1016
+		____readBool_result_40 = false -- 1016
+	end -- 1016
+	local reloadOpenLive = ____readBool_result_40 -- 1016
+	local ____readBool_result_41 = readBool(rsRec, "active") -- 1017
+	if ____readBool_result_41 == nil then -- 1017
+		____readBool_result_41 = reloadOpenLive -- 1017
 	end -- 1017
-	local liveNextRaw = ____temp_44 -- 1015
-	local livePreview = rsRec ~= nil and rsRec.previewEffect ~= nil and parseReloadEffect(rsRec.previewEffect) or (reloadActive and deriveReloadEffectFromPath(livePath) or "normal") -- 1020
-	local ____temp_45 -- 1024
-	if pRec ~= nil then -- 1024
-		____temp_45 = pRec.reloadNeedTicks -- 1024
-	else -- 1024
-		____temp_45 = nil -- 1024
-	end -- 1024
-	local needTicksFn = ____temp_45 -- 1024
-	local liveReloadDuration = type(needTicksFn) == "function" and math.max( -- 1025
-		0.5, -- 1026
-		needTicksFn(p) / 60 -- 1026
-	) or DEFAULT_RELOAD_DURATION -- 1027
-	local ____readBool_result_46 = readBool(rsRec, "firstTime") -- 1030
-	if ____readBool_result_46 == nil then -- 1030
-		____readBool_result_46 = reloadTryCount <= 1 -- 1030
+	local reloadActive = ____readBool_result_41 -- 1017
+	local reloadAnswerTicks = readNum(pRec, "reloadAnswerTicks") or 0 -- 1018
+	local reloadTryCount = readNum(pRec, "reloadTryCount") or 0 -- 1019
+	local livePath = readNumArray(rsRec, "path") or readNumArray(pRec, "reloadPath") or ({}) -- 1020
+	local ____temp_44 -- 1021
+	if rsRec ~= nil and rsRec.nextEffect ~= nil then -- 1021
+		____temp_44 = rsRec.nextEffect -- 1022
+	else -- 1022
+		local ____temp_43 -- 1023
+		if pRec ~= nil and pRec.reloadPendingEffect ~= nil then -- 1023
+			____temp_43 = pRec.reloadPendingEffect -- 1024
+		else -- 1024
+			local ____temp_42 -- 1025
+			if pRec ~= nil then -- 1025
+				____temp_42 = pRec.nextEffect -- 1025
+			else -- 1025
+				____temp_42 = nil -- 1025
+			end -- 1025
+			____temp_43 = ____temp_42 -- 1025
+		end -- 1025
+		____temp_44 = ____temp_43 -- 1023
+	end -- 1023
+	local liveNextRaw = ____temp_44 -- 1021
+	local livePreview = rsRec ~= nil and rsRec.previewEffect ~= nil and parseReloadEffect(rsRec.previewEffect) or (reloadActive and deriveReloadEffectFromPath(livePath) or "normal") -- 1026
+	local ____temp_45 -- 1030
+	if pRec ~= nil then -- 1030
+		____temp_45 = pRec.reloadNeedTicks -- 1030
+	else -- 1030
+		____temp_45 = nil -- 1030
 	end -- 1030
-	local reloadSession = { -- 1028
-		active = reloadActive, -- 1029
-		firstTime = ____readBool_result_46, -- 1030
-		elapsed = readNum(rsRec, "elapsed") or reloadAnswerTicks / 60, -- 1031
-		duration = math.max( -- 1032
-			0.01, -- 1032
-			readNum(rsRec, "duration") or liveReloadDuration -- 1032
-		), -- 1032
-		path = livePath, -- 1033
-		previewEffect = livePreview, -- 1034
-		nextEffect = parseReloadEffect(liveNextRaw), -- 1035
-		invalidFlash = readNum(rsRec, "invalidFlash") or self.liveReloadInvalidFlash -- 1036
-	} -- 1036
-	local rawScale = readNum(pRec, "timeScale") or readNum(runRec, "timeScale") -- 1039
-	local baseScale = rawScale ~= nil and rawScale >= 0 and rawScale or (reloadActive and DEFAULT_SLOW_TIME_SCALE or 1) -- 1040
-	local timeScale = math.min(baseScale, self.liveFocusTimeScale) -- 1043
-	local ____asRecord_48 = asRecord -- 1046
-	local ____temp_47 -- 1046
-	if pRec ~= nil then -- 1046
-		____temp_47 = pRec.craftBench -- 1046
-	else -- 1046
-		____temp_47 = nil -- 1046
-	end -- 1046
-	local cbRec = ____asRecord_48(____temp_47) -- 1046
-	local craftBench = self:readLiveCraftBench(cbRec, pRec, runRec) -- 1047
-	local archive = self:readLiveArchive(p) -- 1050
-	self.liveArchiveCache = archive -- 1051
-	local roguelike = self:readLiveRoguelike(p, pRec, runRec, storyRec) -- 1054
-	local visualMode = deriveVisualMode( -- 1056
-		p.room.key, -- 1057
-		p.phase, -- 1058
-		storyRoute, -- 1059
-		"locked", -- 1060
-		countProgress, -- 1061
-		gateReunion.completed -- 1062
-	) -- 1062
-	return { -- 1065
-		storyRoute = storyRoute, -- 1066
-		countElapsedTicks = countElapsedTicks, -- 1067
-		countDurationTicks = countDurationTicks, -- 1068
-		countNumber = countNumber, -- 1069
-		countProgress = countProgress, -- 1070
-		gateReunion = gateReunion, -- 1071
-		backCarry = backCarry, -- 1072
-		timeScale = timeScale, -- 1073
-		reloadSession = reloadSession, -- 1074
-		craftBench = craftBench, -- 1075
-		archive = archive, -- 1076
-		roguelike = roguelike, -- 1077
-		assistHintsEnabled = self.assistHintsEnabled, -- 1078
-		visualMode = visualMode, -- 1079
-		dataSource = "live", -- 1080
-		isRehearsal = false, -- 1081
-		rehearsalTag = "" -- 1082
-	} -- 1082
-end -- 943
-function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, storyRec) -- 1086
-	local roomKey = p.room.key -- 1092
-	local isEscort = (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 -- 1093
-	local ____opt_49 = p.room.campaign -- 1094
-	local campChapter = ____opt_49 and ____opt_49.chapter -- 1094
-	local isCampaignRun = p.isCampaign and (campChapter == "S" or campChapter == "C") -- 1095
-	local rawOffers = p:getStoryTalentOffers() -- 1097
-	local offers = {} -- 1098
-	local i = 0 -- 1099
-	do -- 1099
-		i = 0 -- 1100
-		while i < #rawOffers do -- 1100
-			offers[#offers + 1] = rawOffers[i + 1] -- 1101
-			i = i + 1 -- 1100
-		end -- 1100
-	end -- 1100
-	local ranks = {} -- 1103
-	local srcRanks = p:getStoryTalentRanks() -- 1104
-	local totalRanks = 0 -- 1105
-	if srcRanks ~= nil then -- 1106
-		for k in pairs(srcRanks) do -- 1107
-			local v = srcRanks[k] -- 1108
-			if type(v) == "number" and v > 0 then -- 1109
-				ranks[k] = v -- 1110
-				totalRanks = totalRanks + v -- 1111
-			end -- 1111
-		end -- 1111
-	end -- 1111
-	local inv = p.run.inventory -- 1116
-	local supplies = { -- 1117
-		wood = inv.wood or 0, -- 1118
-		bell = inv.bell or 0, -- 1119
-		shield = inv.shield or 0, -- 1120
-		wedge = inv.wedge or 0, -- 1121
-		ammo = inv.ammo or 0, -- 1122
-		scrap = inv.scrap or 0, -- 1123
-		pass = inv.pass or 0, -- 1124
-		quickbelt = inv.quickbelt or 0 -- 1125
-	} -- 1125
-	local ____asRecord_52 = asRecord -- 1128
-	local ____temp_51 -- 1128
-	if storyRec ~= nil then -- 1128
-		____temp_51 = storyRec.segments -- 1128
-	else -- 1128
-		____temp_51 = nil -- 1128
-	end -- 1128
-	local clearedSegs = ____asRecord_52(____temp_51) -- 1128
-	local stages = {} -- 1129
-	local showRouteTrack = false -- 1130
-	if isEscort then -- 1131
-		stages = buildStageNodes(ESCORT_STAGE_SPECS, roomKey, clearedSegs) -- 1132
-		showRouteTrack = true -- 1133
-	elseif isCampaignRun then -- 1134
-		stages = buildStageNodes(CAMPAIGN_STAGE_SPECS, roomKey) -- 1135
-		showRouteTrack = true -- 1136
-	end -- 1136
-	local explicitActive = readBool(pRec, "roguelikeActive") == true or readBool(runRec, "roguelikeActive") == true -- 1139
-	local active = explicitActive or isEscort or isCampaignRun or #offers > 0 or totalRanks > 0 -- 1141
-	local talentLabelHints = {} -- 1143
-	local ____asRecord_54 = asRecord -- 1144
-	local ____temp_53 -- 1144
-	if pRec ~= nil then -- 1144
-		____temp_53 = pRec.talentMeta -- 1144
-	else -- 1144
-		____temp_53 = nil -- 1144
-	end -- 1144
-	local ____asRecord_54_result_57 = ____asRecord_54(____temp_53) -- 1144
-	if ____asRecord_54_result_57 == nil then -- 1144
-		local ____asRecord_56 = asRecord -- 1145
-		local ____temp_55 -- 1145
-		if runRec ~= nil then -- 1145
-			____temp_55 = runRec.talentMeta -- 1145
-		else -- 1145
-			____temp_55 = nil -- 1145
-		end -- 1145
-		____asRecord_54_result_57 = ____asRecord_56(____temp_55) -- 1144
-	end -- 1144
-	local rawMeta = ____asRecord_54_result_57 -- 1144
-	if rawMeta ~= nil then -- 1146
-		for k in pairs(rawMeta) do -- 1147
-			local v = rawMeta[k] -- 1148
-			if type(v) == "string" then -- 1149
-				talentLabelHints[k] = v -- 1150
-			else -- 1150
-				local obj = asRecord(v) -- 1152
-				local n = readStr(obj, "name") -- 1153
-				local d = readStr(obj, "desc") -- 1154
-				if n ~= nil then -- 1155
-					talentLabelHints[k] = d ~= nil and d ~= "" and (n .. "·") .. d or n -- 1156
-				end -- 1156
-			end -- 1156
-		end -- 1156
+	local needTicksFn = ____temp_45 -- 1030
+	local liveReloadDuration = type(needTicksFn) == "function" and math.max( -- 1031
+		0.5, -- 1032
+		needTicksFn(p) / 60 -- 1032
+	) or DEFAULT_RELOAD_DURATION -- 1032
+	local ____readBool_result_46 = readBool(rsRec, "firstTime") -- 1036
+	if ____readBool_result_46 == nil then -- 1036
+		____readBool_result_46 = reloadTryCount <= 1 -- 1036
+	end -- 1036
+	local reloadSession = { -- 1034
+		active = reloadActive, -- 1035
+		firstTime = ____readBool_result_46, -- 1036
+		elapsed = readNum(rsRec, "elapsed") or reloadAnswerTicks / 60, -- 1037
+		duration = math.max( -- 1038
+			0.01, -- 1038
+			readNum(rsRec, "duration") or liveReloadDuration -- 1038
+		), -- 1038
+		path = livePath, -- 1039
+		previewEffect = livePreview, -- 1040
+		nextEffect = parseReloadEffect(liveNextRaw), -- 1041
+		invalidFlash = readNum(rsRec, "invalidFlash") or self.liveReloadInvalidFlash -- 1042
+	} -- 1042
+	local rawScale = readNum(pRec, "timeScale") or readNum(runRec, "timeScale") -- 1045
+	local baseScale = rawScale ~= nil and rawScale >= 0 and rawScale or (reloadActive and DEFAULT_SLOW_TIME_SCALE or 1) -- 1046
+	local timeScale = math.min(baseScale, self.liveFocusTimeScale) -- 1049
+	local ____asRecord_48 = asRecord -- 1052
+	local ____temp_47 -- 1052
+	if pRec ~= nil then -- 1052
+		____temp_47 = pRec.craftBench -- 1052
+	else -- 1052
+		____temp_47 = nil -- 1052
+	end -- 1052
+	local cbRec = ____asRecord_48(____temp_47) -- 1052
+	local craftBench = self:readLiveCraftBench(cbRec, pRec, runRec) -- 1053
+	local archive = self:readLiveArchive(p) -- 1056
+	self.liveArchiveCache = archive -- 1057
+	local roguelike = self:readLiveRoguelike(p, pRec, runRec, storyRec) -- 1060
+	local visualMode = deriveVisualMode( -- 1062
+		p.room.key, -- 1063
+		p.phase, -- 1064
+		storyRoute, -- 1065
+		"locked", -- 1066
+		countProgress, -- 1067
+		gateReunion.completed -- 1068
+	) -- 1068
+	return { -- 1071
+		storyRoute = storyRoute, -- 1072
+		countElapsedTicks = countElapsedTicks, -- 1073
+		countDurationTicks = countDurationTicks, -- 1074
+		countNumber = countNumber, -- 1075
+		countProgress = countProgress, -- 1076
+		gateReunion = gateReunion, -- 1077
+		backCarry = backCarry, -- 1078
+		timeScale = timeScale, -- 1079
+		reloadSession = reloadSession, -- 1080
+		craftBench = craftBench, -- 1081
+		archive = archive, -- 1082
+		roguelike = roguelike, -- 1083
+		assistHintsEnabled = self.assistHintsEnabled, -- 1084
+		visualMode = visualMode, -- 1085
+		dataSource = "live", -- 1086
+		isRehearsal = false, -- 1087
+		rehearsalTag = "" -- 1088
+	} -- 1088
+end -- 949
+function DualRouteContract.prototype.readLiveRoguelike(self, p, pRec, runRec, storyRec) -- 1092
+	local roomKey = p.room.key -- 1098
+	local isNorthRoad = roomKey == "north_road" -- 1099
+	local isEscort = (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 or isNorthRoad -- 1100
+	local ____opt_49 = p.room.campaign -- 1100
+	local campChapter = ____opt_49 and ____opt_49.chapter -- 1101
+	local isCampaignRun = p.isCampaign and (campChapter == "S" or campChapter == "C") -- 1102
+	local rawOffers = p:getStoryTalentOffers() -- 1104
+	local offers = {} -- 1105
+	local i = 0 -- 1106
+	do -- 1106
+		i = 0 -- 1107
+		while i < #rawOffers do -- 1107
+			offers[#offers + 1] = rawOffers[i + 1] -- 1108
+			i = i + 1 -- 1107
+		end -- 1107
+	end -- 1107
+	local ranks = {} -- 1110
+	local srcRanks = p:getStoryTalentRanks() -- 1111
+	local totalRanks = 0 -- 1112
+	if srcRanks ~= nil then -- 1112
+		for k in pairs(srcRanks) do -- 1114
+			local v = srcRanks[k] -- 1115
+			if type(v) == "number" and v > 0 then -- 1115
+				ranks[k] = v -- 1117
+				totalRanks = totalRanks + v -- 1118
+			end -- 1118
+		end -- 1118
+	end -- 1118
+	local inv = p.run.inventory -- 1123
+	local supplies = { -- 1124
+		wood = inv.wood or 0, -- 1125
+		bell = inv.bell or 0, -- 1126
+		shield = inv.shield or 0, -- 1127
+		wedge = inv.wedge or 0, -- 1128
+		ammo = inv.ammo or 0, -- 1129
+		scrap = inv.scrap or 0, -- 1130
+		pass = inv.pass or 0, -- 1131
+		quickbelt = inv.quickbelt or 0 -- 1132
+	} -- 1132
+	local ____asRecord_52 = asRecord -- 1135
+	local ____temp_51 -- 1135
+	if storyRec ~= nil then -- 1135
+		____temp_51 = storyRec.segments -- 1135
+	else -- 1135
+		____temp_51 = nil -- 1135
+	end -- 1135
+	local clearedSegs = ____asRecord_52(____temp_51) -- 1135
+	local stages = {} -- 1136
+	local showRouteTrack = false -- 1137
+	if isNorthRoad then -- 1137
+		local relX = p.player.x - p.ox -- 1139
+		local segKey = relX >= 3600 and "north_c" or (relX >= 1800 and "north_b" or "north_a") -- 1140
+		stages = buildStageNodes(NORTH_ROAD_STAGE_SPECS, segKey, clearedSegs) -- 1141
+		showRouteTrack = true -- 1142
+	elseif isEscort then -- 1142
+		stages = buildStageNodes(ESCORT_STAGE_SPECS, roomKey, clearedSegs) -- 1144
+		showRouteTrack = true -- 1145
+	elseif isCampaignRun then -- 1145
+		stages = buildStageNodes(CAMPAIGN_STAGE_SPECS, roomKey) -- 1147
+		showRouteTrack = true -- 1148
+	end -- 1148
+	local explicitActive = readBool(pRec, "roguelikeActive") == true or readBool(runRec, "roguelikeActive") == true -- 1151
+	local active = explicitActive or isEscort or isCampaignRun or #offers > 0 or totalRanks > 0 -- 1153
+	local talentLabelHints = {} -- 1155
+	local ____asRecord_54 = asRecord -- 1156
+	local ____temp_53 -- 1156
+	if pRec ~= nil then -- 1156
+		____temp_53 = pRec.talentMeta -- 1156
+	else -- 1156
+		____temp_53 = nil -- 1156
 	end -- 1156
-	local reloadTicksNow = computeDerivedReloadTicks(ranks, supplies) -- 1162
-	local invulnTicksNow = computeDerivedInvulnTicks(ranks) -- 1163
-	local craftTicksNow = computeDerivedCraftTicks(ranks) -- 1164
-	return { -- 1166
-		active = active, -- 1167
-		showRouteTrack = showRouteTrack, -- 1168
-		seed = p.run.seed, -- 1169
-		ticks = p.run.ticks, -- 1170
-		routeTag = p.run.route, -- 1171
-		roomKey = roomKey, -- 1172
-		offers = offers, -- 1173
-		ranks = ranks, -- 1174
-		totalRanks = totalRanks, -- 1175
-		hp = p.hp, -- 1176
-		maxHp = p.maxHp, -- 1177
-		reloadTicksNow = reloadTicksNow, -- 1178
-		invulnTicksNow = invulnTicksNow, -- 1179
-		craftTicksNow = craftTicksNow, -- 1180
-		activeReloadTicks = readNum(pRec, "reloadT") or 0, -- 1181
-		activeInvulnTicks = readNum(pRec, "invulnT") or 0, -- 1182
-		activeCraftTicks = readNum(pRec, "craftT") or 0, -- 1183
-		equippedWeapon = p.equippedWeapon ~= "" and p.equippedWeapon or "standard_gun", -- 1184
-		supplies = supplies, -- 1185
-		stages = stages, -- 1186
-		talentLabelHints = talentLabelHints -- 1187
-	} -- 1187
-end -- 1086
-function DualRouteContract.prototype.readLiveCraftBench(self, cbRec, pRec, runRec) -- 1191
-	local recipes = defaultRecipes() -- 1196
-	if cbRec ~= nil and __TS__ArrayIsArray(cbRec.recipes) then -- 1197
-		local rawList = cbRec.recipes -- 1198
-		local parsed = {} -- 1199
-		local i = 0 -- 1200
-		do -- 1200
-			i = 0 -- 1201
-			while i < #rawList do -- 1201
-				do -- 1201
-					local item = asRecord(rawList[i + 1]) -- 1202
-					if item == nil then -- 1203
-						goto __continue180 -- 1204
-					end -- 1204
-					local id = readStr(item, "id") -- 1206
-					local name = readStr(item, "name") -- 1207
-					if id == nil or name == nil then -- 1208
-						goto __continue180 -- 1209
-					end -- 1209
-					local ____id_59 = id -- 1212
-					local ____name_60 = name -- 1213
-					local ____temp_61 = readStr(item, "desc") or "" -- 1214
-					local ____parseReloadEffect_result_62 = parseReloadEffect(item.enhancedEffect) -- 1215
-					local ____temp_63 = readNumMap(item, "cost") or ({}) -- 1216
-					local ____readBool_result_58 = readBool(item, "crafted") -- 1217
-					if ____readBool_result_58 == nil then -- 1217
-						____readBool_result_58 = false -- 1217
-					end -- 1217
-					parsed[#parsed + 1] = { -- 1211
-						id = ____id_59, -- 1212
-						name = ____name_60, -- 1213
-						desc = ____temp_61, -- 1214
-						enhancedEffect = ____parseReloadEffect_result_62, -- 1215
-						cost = ____temp_63, -- 1216
-						crafted = ____readBool_result_58 -- 1217
-					} -- 1217
-				end -- 1217
-				::__continue180:: -- 1217
-				i = i + 1 -- 1201
-			end -- 1201
-		end -- 1201
-		if #parsed > 0 then -- 1220
-			local ____readBool_result_64 = readBool(cbRec, "active") -- 1222
-			if ____readBool_result_64 == nil then -- 1222
-				____readBool_result_64 = false -- 1222
-			end -- 1222
-			local ____readBool_result_65 = readBool(cbRec, "firstCraftDone") -- 1223
-			if ____readBool_result_65 == nil then -- 1223
-				____readBool_result_65 = false -- 1223
-			end -- 1223
-			return { -- 1221
-				active = ____readBool_result_64, -- 1222
-				firstCraftDone = ____readBool_result_65, -- 1223
-				justCraftedTimer = readNum(cbRec, "justCraftedTimer") or 0, -- 1224
-				inventory = readNumMap(cbRec, "inventory") or readNumMap(pRec, "inventory") or ({}), -- 1225
-				recipes = parsed, -- 1226
-				equippedWeapon = readStr(cbRec, "equippedWeapon") or readStr(pRec, "equippedWeapon") or "standard_gun" -- 1227
-			} -- 1227
-		end -- 1227
-	end -- 1227
-	local ____readBool_result_66 = readBool(cbRec, "active") -- 1232
-	if ____readBool_result_66 == nil then -- 1232
-		____readBool_result_66 = false -- 1232
-	end -- 1232
-	local ____readBool_result_67 = readBool(cbRec, "firstCraftDone") -- 1233
-	if ____readBool_result_67 == nil then -- 1233
-		____readBool_result_67 = false -- 1233
-	end -- 1233
-	return { -- 1231
-		active = ____readBool_result_66, -- 1232
-		firstCraftDone = ____readBool_result_67, -- 1233
-		justCraftedTimer = readNum(cbRec, "justCraftedTimer") or 0, -- 1234
-		inventory = readNumMap(cbRec, "inventory") or readNumMap(pRec, "inventory") or readNumMap(runRec, "craftInventory") or ({}), -- 1235
-		recipes = recipes, -- 1236
-		equippedWeapon = readStr(cbRec, "equippedWeapon") or readStr(pRec, "equippedWeapon") or "standard_gun" -- 1237
-	} -- 1237
-end -- 1191
-function DualRouteContract.prototype.readLiveArchive(self, p) -- 1241
-	local pRec = asRecord(p) -- 1242
-	local runRec = asRecord(p.run) -- 1243
-	local ____asRecord_69 = asRecord -- 1244
-	local ____temp_68 -- 1244
-	if pRec ~= nil then -- 1244
-		____temp_68 = pRec.archive -- 1244
-	else -- 1244
-		____temp_68 = nil -- 1244
+	local ____asRecord_54_result_57 = ____asRecord_54(____temp_53) -- 1156
+	if ____asRecord_54_result_57 == nil then -- 1156
+		local ____asRecord_56 = asRecord -- 1157
+		local ____temp_55 -- 1157
+		if runRec ~= nil then -- 1157
+			____temp_55 = runRec.talentMeta -- 1157
+		else -- 1157
+			____temp_55 = nil -- 1157
+		end -- 1157
+		____asRecord_54_result_57 = ____asRecord_56(____temp_55) -- 1156
+	end -- 1156
+	local rawMeta = ____asRecord_54_result_57 -- 1156
+	if rawMeta ~= nil then -- 1156
+		for k in pairs(rawMeta) do -- 1159
+			local v = rawMeta[k] -- 1160
+			if type(v) == "string" then -- 1160
+				talentLabelHints[k] = v -- 1162
+			else -- 1162
+				local obj = asRecord(v) -- 1164
+				local n = readStr(obj, "name") -- 1165
+				local d = readStr(obj, "desc") -- 1166
+				if n ~= nil then -- 1166
+					talentLabelHints[k] = d ~= nil and d ~= "" and (n .. "·") .. d or n -- 1168
+				end -- 1168
+			end -- 1168
+		end -- 1168
+	end -- 1168
+	local reloadTicksNow = computeDerivedReloadTicks(ranks, supplies) -- 1174
+	local invulnTicksNow = computeDerivedInvulnTicks(ranks) -- 1175
+	local craftTicksNow = computeDerivedCraftTicks(ranks) -- 1176
+	return { -- 1178
+		active = active, -- 1179
+		showRouteTrack = showRouteTrack, -- 1180
+		seed = p.run.seed, -- 1181
+		ticks = p.run.ticks, -- 1182
+		routeTag = p.run.route, -- 1183
+		roomKey = roomKey, -- 1184
+		offers = offers, -- 1185
+		ranks = ranks, -- 1186
+		totalRanks = totalRanks, -- 1187
+		hp = p.hp, -- 1188
+		maxHp = p.maxHp, -- 1189
+		reloadTicksNow = reloadTicksNow, -- 1190
+		invulnTicksNow = invulnTicksNow, -- 1191
+		craftTicksNow = craftTicksNow, -- 1192
+		activeReloadTicks = readNum(pRec, "reloadT") or 0, -- 1193
+		activeInvulnTicks = readNum(pRec, "invulnT") or 0, -- 1194
+		activeCraftTicks = readNum(pRec, "craftT") or 0, -- 1195
+		equippedWeapon = p.equippedWeapon ~= "" and p.equippedWeapon or "standard_gun", -- 1196
+		supplies = supplies, -- 1197
+		stages = stages, -- 1198
+		talentLabelHints = talentLabelHints -- 1199
+	} -- 1199
+end -- 1092
+function DualRouteContract.prototype.readLiveCraftBench(self, cbRec, pRec, runRec) -- 1203
+	local recipes = defaultRecipes() -- 1208
+	if cbRec ~= nil and __TS__ArrayIsArray(cbRec.recipes) then -- 1208
+		local rawList = cbRec.recipes -- 1210
+		local parsed = {} -- 1211
+		local i = 0 -- 1212
+		do -- 1212
+			i = 0 -- 1213
+			while i < #rawList do -- 1213
+				do -- 1213
+					local item = asRecord(rawList[i + 1]) -- 1214
+					if item == nil then -- 1214
+						goto __continue181 -- 1216
+					end -- 1216
+					local id = readStr(item, "id") -- 1218
+					local name = readStr(item, "name") -- 1219
+					if id == nil or name == nil then -- 1219
+						goto __continue181 -- 1221
+					end -- 1221
+					local ____id_59 = id -- 1224
+					local ____name_60 = name -- 1225
+					local ____temp_61 = readStr(item, "desc") or "" -- 1226
+					local ____parseReloadEffect_result_62 = parseReloadEffect(item.enhancedEffect) -- 1227
+					local ____temp_63 = readNumMap(item, "cost") or ({}) -- 1228
+					local ____readBool_result_58 = readBool(item, "crafted") -- 1229
+					if ____readBool_result_58 == nil then -- 1229
+						____readBool_result_58 = false -- 1229
+					end -- 1229
+					parsed[#parsed + 1] = { -- 1223
+						id = ____id_59, -- 1224
+						name = ____name_60, -- 1225
+						desc = ____temp_61, -- 1226
+						enhancedEffect = ____parseReloadEffect_result_62, -- 1227
+						cost = ____temp_63, -- 1228
+						crafted = ____readBool_result_58 -- 1229
+					} -- 1229
+				end -- 1229
+				::__continue181:: -- 1229
+				i = i + 1 -- 1213
+			end -- 1213
+		end -- 1213
+		if #parsed > 0 then -- 1213
+			local ____readBool_result_64 = readBool(cbRec, "active") -- 1234
+			if ____readBool_result_64 == nil then -- 1234
+				____readBool_result_64 = false -- 1234
+			end -- 1234
+			local ____readBool_result_65 = readBool(cbRec, "firstCraftDone") -- 1235
+			if ____readBool_result_65 == nil then -- 1235
+				____readBool_result_65 = false -- 1235
+			end -- 1235
+			return { -- 1233
+				active = ____readBool_result_64, -- 1234
+				firstCraftDone = ____readBool_result_65, -- 1235
+				justCraftedTimer = readNum(cbRec, "justCraftedTimer") or 0, -- 1236
+				inventory = readNumMap(cbRec, "inventory") or readNumMap(pRec, "inventory") or ({}), -- 1237
+				recipes = parsed, -- 1238
+				equippedWeapon = readStr(cbRec, "equippedWeapon") or readStr(pRec, "equippedWeapon") or "standard_gun" -- 1239
+			} -- 1239
+		end -- 1239
+	end -- 1239
+	local ____readBool_result_66 = readBool(cbRec, "active") -- 1244
+	if ____readBool_result_66 == nil then -- 1244
+		____readBool_result_66 = false -- 1244
 	end -- 1244
-	local ____asRecord_69_result_72 = ____asRecord_69(____temp_68) -- 1244
-	if ____asRecord_69_result_72 == nil then -- 1244
-		local ____asRecord_71 = asRecord -- 1245
-		local ____temp_70 -- 1245
-		if runRec ~= nil then -- 1245
-			____temp_70 = runRec.archive -- 1245
-		else -- 1245
-			____temp_70 = nil -- 1245
-		end -- 1245
-		____asRecord_69_result_72 = ____asRecord_71(____temp_70) -- 1244
-	end -- 1244
-	local archRec = ____asRecord_69_result_72 -- 1244
-	local ____readBool_result_73 = readBool(archRec, "childCleared") -- 1247
-	if ____readBool_result_73 == nil then -- 1247
-		____readBool_result_73 = readBool(pRec, "childCleared") -- 1247
-	end -- 1247
-	local ____readBool_result_73_74 = ____readBool_result_73 -- 1247
-	if ____readBool_result_73_74 == nil then -- 1247
-		____readBool_result_73_74 = false -- 1247
-	end -- 1247
-	local childCleared = ____readBool_result_73_74 -- 1247
-	local ____readBool_result_75 = readBool(archRec, "soldierCleared") -- 1248
-	if ____readBool_result_75 == nil then -- 1248
-		____readBool_result_75 = readBool(pRec, "soldierCleared") -- 1248
-	end -- 1248
-	local ____readBool_result_75_76 = ____readBool_result_75 -- 1248
-	if ____readBool_result_75_76 == nil then -- 1248
-		____readBool_result_75_76 = false -- 1248
-	end -- 1248
-	local soldierCleared = ____readBool_result_75_76 -- 1248
-	local ____readBool_result_77 = readBool(archRec, "artifactOwned") -- 1249
-	if ____readBool_result_77 == nil then -- 1249
-		____readBool_result_77 = readBool(pRec, "artifactOwned") -- 1249
-	end -- 1249
-	local ____readBool_result_77_78 = ____readBool_result_77 -- 1249
-	if ____readBool_result_77_78 == nil then -- 1249
-		____readBool_result_77_78 = false -- 1249
-	end -- 1249
-	local artifactOwned = ____readBool_result_77_78 -- 1249
-	local ____temp_80 -- 1250
-	if archRec ~= nil and archRec.museumPhase ~= nil then -- 1250
-		____temp_80 = archRec.museumPhase -- 1251
-	else -- 1251
-		local ____temp_79 -- 1252
-		if pRec ~= nil then -- 1252
-			____temp_79 = pRec.museumPhase -- 1252
-		else -- 1252
-			____temp_79 = nil -- 1252
-		end -- 1252
-		____temp_80 = ____temp_79 -- 1252
-	end -- 1252
-	local rawPhase = ____temp_80 -- 1250
-	local museumPhase = parseMuseumPhase(rawPhase) -- 1253
-	local ____readBool_result_81 = readBool(archRec, "museumSeen") -- 1254
-	if ____readBool_result_81 == nil then -- 1254
-		____readBool_result_81 = readBool(pRec, "museumSeen") -- 1254
-	end -- 1254
-	local ____readBool_result_81_82 = ____readBool_result_81 -- 1254
-	if ____readBool_result_81_82 == nil then -- 1254
-		____readBool_result_81_82 = false -- 1254
-	end -- 1254
-	local museumSeen = ____readBool_result_81_82 -- 1254
-	local livePhase = p.phase -- 1263
-	if p.room.key == "museum" then -- 1264
-		if livePhase == "museum-cabinet" then -- 1265
-			museumPhase = p.run.source ~= "chapter" and museumPhase == "well_reflect" and "well_reflect" or "hall_walk" -- 1266
-		elseif livePhase == "museum-hall" or livePhase == "museum-lamp" then -- 1267
-			museumPhase = "hall_walk" -- 1268
-		elseif livePhase == "museum-return" then -- 1269
-			museumPhase = "lamp_turn" -- 1270
-		elseif livePhase == "museum-knock" or livePhase == "museum-done" then -- 1271
-			museumPhase = "return_cabinet" -- 1272
-		end -- 1272
-	elseif (p.room.key == "prologue" or p.room.key == "city_night") and museumPhase == "locked" and childCleared and soldierCleared and not museumSeen then -- 1274
-		local backendWellOpen = readBool(pRec, "wellOpen") == true -- 1275
-		local hasBackendWell = readNum(pRec, "wellX") ~= nil -- 1276
-		if backendWellOpen or livePhase == "prologue-well" or artifactOwned and hasBackendWell then -- 1277
-			museumPhase = "well_open" -- 1278
-		end -- 1278
-	end -- 1278
-	return { -- 1282
-		childCleared = childCleared, -- 1283
-		soldierCleared = soldierCleared, -- 1284
-		artifactOwned = artifactOwned, -- 1285
-		museumPhase = museumPhase, -- 1286
-		museumSeen = museumSeen -- 1287
-	} -- 1287
-end -- 1241
-function DualRouteContract.prototype.forwardLiveIntent(self, p, intent) -- 1291
-	if intent.kind == "craftSubmit" then -- 1292
-		if self.livePendingCraftRequests[intent.requestId] == true then -- 1293
-			return false -- 1294
-		end -- 1294
-		self.livePendingCraftRequests[intent.requestId] = true -- 1296
-	end -- 1296
-	local pRec = asRecord(p) -- 1298
-	if pRec == nil then -- 1299
-		return false -- 1300
-	end -- 1300
-	local handler = pRec.submitFeIntent -- 1302
-	if type(handler) == "function" then -- 1303
-		local fn = handler -- 1304
-		local result = fn(p, intent) -- 1305
-		if result ~= false then -- 1306
-			return true -- 1307
-		end -- 1307
-		if intent.kind == "museumInteract" and intent.target == "well_pickup" then -- 1310
-			local wellRes = fn(p, {kind = "wellPick"}) -- 1311
-			return wellRes ~= false -- 1312
-		end -- 1312
-		return false -- 1314
-	end -- 1314
-	if intent.kind == "chooseTalent" then -- 1316
-		local choose = pRec.chooseTalent -- 1317
-		if type(choose) == "function" then -- 1318
-			return choose(p, intent.slot) == true -- 1319
+	local ____readBool_result_67 = readBool(cbRec, "firstCraftDone") -- 1245
+	if ____readBool_result_67 == nil then -- 1245
+		____readBool_result_67 = false -- 1245
+	end -- 1245
+	return { -- 1243
+		active = ____readBool_result_66, -- 1244
+		firstCraftDone = ____readBool_result_67, -- 1245
+		justCraftedTimer = readNum(cbRec, "justCraftedTimer") or 0, -- 1246
+		inventory = readNumMap(cbRec, "inventory") or readNumMap(pRec, "inventory") or readNumMap(runRec, "craftInventory") or ({}), -- 1247
+		recipes = recipes, -- 1248
+		equippedWeapon = readStr(cbRec, "equippedWeapon") or readStr(pRec, "equippedWeapon") or "standard_gun" -- 1249
+	} -- 1249
+end -- 1203
+function DualRouteContract.prototype.readLiveArchive(self, p) -- 1253
+	local pRec = asRecord(p) -- 1254
+	local runRec = asRecord(p.run) -- 1255
+	local ____asRecord_69 = asRecord -- 1256
+	local ____temp_68 -- 1256
+	if pRec ~= nil then -- 1256
+		____temp_68 = pRec.archive -- 1256
+	else -- 1256
+		____temp_68 = nil -- 1256
+	end -- 1256
+	local ____asRecord_69_result_72 = ____asRecord_69(____temp_68) -- 1256
+	if ____asRecord_69_result_72 == nil then -- 1256
+		local ____asRecord_71 = asRecord -- 1257
+		local ____temp_70 -- 1257
+		if runRec ~= nil then -- 1257
+			____temp_70 = runRec.archive -- 1257
+		else -- 1257
+			____temp_70 = nil -- 1257
+		end -- 1257
+		____asRecord_69_result_72 = ____asRecord_71(____temp_70) -- 1256
+	end -- 1256
+	local archRec = ____asRecord_69_result_72 -- 1256
+	local ____readBool_result_73 = readBool(archRec, "childCleared") -- 1259
+	if ____readBool_result_73 == nil then -- 1259
+		____readBool_result_73 = readBool(pRec, "childCleared") -- 1259
+	end -- 1259
+	local ____readBool_result_73_74 = ____readBool_result_73 -- 1259
+	if ____readBool_result_73_74 == nil then -- 1259
+		____readBool_result_73_74 = false -- 1259
+	end -- 1259
+	local childCleared = ____readBool_result_73_74 -- 1259
+	local ____readBool_result_75 = readBool(archRec, "soldierCleared") -- 1260
+	if ____readBool_result_75 == nil then -- 1260
+		____readBool_result_75 = readBool(pRec, "soldierCleared") -- 1260
+	end -- 1260
+	local ____readBool_result_75_76 = ____readBool_result_75 -- 1260
+	if ____readBool_result_75_76 == nil then -- 1260
+		____readBool_result_75_76 = false -- 1260
+	end -- 1260
+	local soldierCleared = ____readBool_result_75_76 -- 1260
+	local ____readBool_result_77 = readBool(archRec, "artifactOwned") -- 1261
+	if ____readBool_result_77 == nil then -- 1261
+		____readBool_result_77 = readBool(pRec, "artifactOwned") -- 1261
+	end -- 1261
+	local ____readBool_result_77_78 = ____readBool_result_77 -- 1261
+	if ____readBool_result_77_78 == nil then -- 1261
+		____readBool_result_77_78 = false -- 1261
+	end -- 1261
+	local artifactOwned = ____readBool_result_77_78 -- 1261
+	local ____temp_80 -- 1262
+	if archRec ~= nil and archRec.museumPhase ~= nil then -- 1262
+		____temp_80 = archRec.museumPhase -- 1263
+	else -- 1263
+		local ____temp_79 -- 1264
+		if pRec ~= nil then -- 1264
+			____temp_79 = pRec.museumPhase -- 1264
+		else -- 1264
+			____temp_79 = nil -- 1264
+		end -- 1264
+		____temp_80 = ____temp_79 -- 1264
+	end -- 1264
+	local rawPhase = ____temp_80 -- 1262
+	local museumPhase = parseMuseumPhase(rawPhase) -- 1265
+	local ____readBool_result_81 = readBool(archRec, "museumSeen") -- 1266
+	if ____readBool_result_81 == nil then -- 1266
+		____readBool_result_81 = readBool(pRec, "museumSeen") -- 1266
+	end -- 1266
+	local ____readBool_result_81_82 = ____readBool_result_81 -- 1266
+	if ____readBool_result_81_82 == nil then -- 1266
+		____readBool_result_81_82 = false -- 1266
+	end -- 1266
+	local museumSeen = ____readBool_result_81_82 -- 1266
+	local livePhase = p.phase -- 1275
+	if p.room.key == "museum" then -- 1275
+		if livePhase == "museum-cabinet" then -- 1275
+			museumPhase = p.run.source ~= "chapter" and museumPhase == "well_reflect" and "well_reflect" or "hall_walk" -- 1278
+		elseif livePhase == "museum-hall" or livePhase == "museum-lamp" then -- 1278
+			museumPhase = "hall_walk" -- 1280
+		elseif livePhase == "museum-return" then -- 1280
+			museumPhase = "lamp_turn" -- 1282
+		elseif livePhase == "museum-knock" or livePhase == "museum-done" then -- 1282
+			museumPhase = "return_cabinet" -- 1284
+		end -- 1284
+	elseif (p.room.key == "prologue" or p.room.key == "city_night") and museumPhase == "locked" and childCleared and soldierCleared and not museumSeen then -- 1284
+		local backendWellOpen = readBool(pRec, "wellOpen") == true -- 1287
+		local hasBackendWell = readNum(pRec, "wellX") ~= nil -- 1288
+		if backendWellOpen or livePhase == "prologue-well" or artifactOwned and hasBackendWell then -- 1288
+			museumPhase = "well_open" -- 1290
+		end -- 1290
+	end -- 1290
+	return { -- 1294
+		childCleared = childCleared, -- 1295
+		soldierCleared = soldierCleared, -- 1296
+		artifactOwned = artifactOwned, -- 1297
+		museumPhase = museumPhase, -- 1298
+		museumSeen = museumSeen -- 1299
+	} -- 1299
+end -- 1253
+function DualRouteContract.prototype.forwardLiveIntent(self, p, intent) -- 1303
+	if intent.kind == "craftSubmit" then -- 1303
+		if self.livePendingCraftRequests[intent.requestId] == true then -- 1303
+			return false -- 1306
+		end -- 1306
+		self.livePendingCraftRequests[intent.requestId] = true -- 1308
+	end -- 1308
+	local pRec = asRecord(p) -- 1310
+	if pRec == nil then -- 1310
+		return false -- 1312
+	end -- 1312
+	local handler = pRec.submitFeIntent -- 1314
+	if type(handler) == "function" then -- 1314
+		local fn = handler -- 1316
+		local result = fn(p, intent) -- 1317
+		if result ~= false then -- 1317
+			return true -- 1319
 		end -- 1319
-	end -- 1319
-	local tapNode = pRec.reloadTapNode -- 1323
-	if type(tapNode) == "function" then -- 1324
-		local fn = tapNode -- 1325
-		if intent.kind == "reloadTapNode" then -- 1326
-			fn(p, intent.node) -- 1327
-			return true -- 1328
-		end -- 1328
-		if intent.kind == "reloadPathCommit" and #intent.path > 0 then -- 1330
-			local i = 0 -- 1331
-			do -- 1331
-				i = 0 -- 1332
-				while i < #intent.path do -- 1332
-					do -- 1332
-						if i == 0 and intent.path[i + 1] == 0 then -- 1333
-							goto __continue205 -- 1334
-						end -- 1334
-						fn(p, intent.path[i + 1]) -- 1336
-					end -- 1336
-					::__continue205:: -- 1336
-					i = i + 1 -- 1332
-				end -- 1332
-			end -- 1332
-			return true -- 1338
-		end -- 1338
-	end -- 1338
-	return false -- 1341
-end -- 1291
-function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 1346
-	local countElapsedTicks = st.countTickOverride ~= nil and st.countTickOverride or p.countTick -- 1347
-	local countDurationTicks = math.max(1, st.countDurationOverride or GATE_COUNT_END) -- 1348
-	local countNumber = gateCountAtTick(countElapsedTicks) -- 1349
-	local countProgress = math.max( -- 1350
-		0, -- 1350
-		math.min(1, countElapsedTicks / countDurationTicks) -- 1350
-	) -- 1350
-	if p.room.key == "gate" and p.phase == "gate-count" and st.storyRoute == "soldier" then -- 1353
-		if countElapsedTicks < countDurationTicks then -- 1354
-			st.gateReunion.active = false -- 1355
-			st.gateReunion.knockHeard = false -- 1356
-			st.gateReunion.holding = false -- 1357
-			st.gateReunion.holdProgress = 0 -- 1358
-			st.gateHoldArmed = not input.interact.held -- 1359
-			st.gatePrevInteractHeld = input.interact.held -- 1360
-		elseif not st.gateReunion.completed then -- 1361
-			st.gateReunion.active = true -- 1362
-			st.gateReunion.knockHeard = true -- 1363
-			if not st.gateHoldArmed and not input.interact.held then -- 1364
-				st.gateHoldArmed = true -- 1365
-			end -- 1365
-			if dt > 0 then -- 1367
-				if st.gateHoldArmed and input.interact.held then -- 1368
-					st.gateReunion.holding = true -- 1369
-					st.gateReunion.holdProgress = math.min(1, st.gateReunion.holdProgress + dt / GATE_REUNION_HOLD_SECONDS) -- 1370
-					if st.gateReunion.holdProgress >= 1 then -- 1374
-						st.gateReunion.holdProgress = 1 -- 1375
-						st.gateReunion.holding = false -- 1376
-						st.gateReunion.completed = true -- 1377
-						st.backCarry.handInHand = true -- 1378
-					end -- 1378
-				else -- 1378
-					if st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1381
-						local ____st_gateReunion_83, ____releasedAbortCount_84 = st.gateReunion, "releasedAbortCount" -- 1382
-						____st_gateReunion_83[____releasedAbortCount_84] = ____st_gateReunion_83[____releasedAbortCount_84] + 1 -- 1382
-					end -- 1382
-					st.gateReunion.holding = false -- 1384
-					st.gateReunion.holdProgress = 0 -- 1385
-				end -- 1385
-			end -- 1385
-			st.gatePrevInteractHeld = input.interact.held -- 1388
-		end -- 1388
-	end -- 1388
-	if st.reloadSession.active and dt > 0 then -- 1393
-		local ____st_reloadSession_85, ____elapsed_86 = st.reloadSession, "elapsed" -- 1394
-		____st_reloadSession_85[____elapsed_86] = ____st_reloadSession_85[____elapsed_86] + dt -- 1394
-		if st.reloadSession.invalidFlash > 0 then -- 1395
-			st.reloadSession.invalidFlash = math.max(0, st.reloadSession.invalidFlash - dt) -- 1396
-		end -- 1396
-		if st.reloadSession.elapsed >= st.reloadSession.duration then -- 1398
-			st.reloadSession.active = false -- 1399
-			st.reloadSession.elapsed = 0 -- 1400
-			st.reloadSession.path = {} -- 1401
-			st.reloadSession.previewEffect = "normal" -- 1402
-			st.reloadSession.nextEffect = "normal" -- 1403
-			st.reloadSession.firstTime = false -- 1404
-			st.timeScaleOverride = nil -- 1405
-		end -- 1405
-	end -- 1405
-	if st.craftBench.justCraftedTimer > 0 and dt > 0 then -- 1410
-		st.craftBench.justCraftedTimer = math.max(0, st.craftBench.justCraftedTimer - dt) -- 1411
-	end -- 1411
-	local baseScale = st.timeScaleOverride ~= nil and math.max(0, st.timeScaleOverride) or (st.reloadSession.active and DEFAULT_SLOW_TIME_SCALE or 1) -- 1414
-	local timeScale = st.timeScaleOverride ~= nil and baseScale or math.min(baseScale, self.liveFocusTimeScale) -- 1417
-	local visualMode = deriveVisualMode( -- 1421
-		p.room.key, -- 1422
-		p.phase, -- 1423
-		st.storyRoute, -- 1424
-		st.archive.museumPhase, -- 1425
-		countProgress, -- 1426
-		st.gateReunion.completed -- 1427
-	) -- 1427
-	return { -- 1430
-		storyRoute = st.storyRoute, -- 1431
-		countElapsedTicks = countElapsedTicks, -- 1432
-		countDurationTicks = countDurationTicks, -- 1433
-		countNumber = countNumber, -- 1434
-		countProgress = countProgress, -- 1435
-		gateReunion = { -- 1436
-			active = st.gateReunion.active, -- 1437
-			knockHeard = st.gateReunion.knockHeard, -- 1438
-			holdProgress = st.gateReunion.holdProgress, -- 1439
-			holding = st.gateReunion.holding, -- 1440
-			completed = st.gateReunion.completed, -- 1441
-			releasedAbortCount = st.gateReunion.releasedAbortCount -- 1442
-		}, -- 1442
-		backCarry = {active = st.backCarry.active, handInHand = st.backCarry.handInHand, mounting = st.backCarry.mounting, atBench = st.backCarry.atBench}, -- 1444
-		timeScale = timeScale, -- 1450
-		reloadSession = { -- 1451
-			active = st.reloadSession.active, -- 1452
-			firstTime = st.reloadSession.firstTime, -- 1453
-			elapsed = st.reloadSession.elapsed, -- 1454
-			duration = st.reloadSession.duration, -- 1455
-			path = __TS__ArraySlice(st.reloadSession.path), -- 1456
-			previewEffect = st.reloadSession.previewEffect, -- 1457
-			nextEffect = st.reloadSession.nextEffect, -- 1458
-			invalidFlash = st.reloadSession.invalidFlash -- 1459
-		}, -- 1459
-		craftBench = { -- 1461
-			active = st.craftBench.active, -- 1462
-			firstCraftDone = st.craftBench.firstCraftDone, -- 1463
-			justCraftedTimer = st.craftBench.justCraftedTimer, -- 1464
-			inventory = cloneRecordNum(st.craftBench.inventory), -- 1465
-			recipes = cloneRecipes(st.craftBench.recipes), -- 1466
-			equippedWeapon = st.craftBench.equippedWeapon -- 1467
-		}, -- 1467
-		archive = { -- 1469
-			childCleared = st.archive.childCleared, -- 1470
-			soldierCleared = st.archive.soldierCleared, -- 1471
-			artifactOwned = st.archive.artifactOwned, -- 1472
-			museumPhase = st.archive.museumPhase, -- 1473
-			museumSeen = st.archive.museumSeen -- 1474
-		}, -- 1474
-		roguelike = cloneRoguelike(st.roguelike), -- 1476
-		assistHintsEnabled = self.assistHintsEnabled, -- 1477
-		visualMode = visualMode, -- 1478
-		dataSource = "rehearsal", -- 1479
-		isRehearsal = true, -- 1480
-		rehearsalTag = st.tag -- 1481
-	} -- 1481
-end -- 1346
-function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1485
-	if intent.kind == "gateReunionHold" then -- 1486
-		if not st.gateReunion.active or st.gateReunion.completed then -- 1487
-			return false -- 1488
-		end -- 1488
-		if not intent.holding and st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1490
-			local ____st_gateReunion_87, ____releasedAbortCount_88 = st.gateReunion, "releasedAbortCount" -- 1491
-			____st_gateReunion_87[____releasedAbortCount_88] = ____st_gateReunion_87[____releasedAbortCount_88] + 1 -- 1491
-			st.gateReunion.holdProgress = 0 -- 1492
-		end -- 1492
-		st.gateReunion.holding = intent.holding -- 1494
-		return true -- 1495
-	end -- 1495
-	if intent.kind == "reloadOpen" then -- 1497
-		self:triggerMockReload(true) -- 1498
-		return true -- 1499
-	end -- 1499
-	if intent.kind == "reloadTapNode" then -- 1501
-		if not st.reloadSession.active then -- 1502
-			return false -- 1503
-		end -- 1503
-		if #st.reloadSession.path == 0 then -- 1505
-			local ____st_reloadSession_path_89 = st.reloadSession.path -- 1506
-			____st_reloadSession_path_89[#____st_reloadSession_path_89 + 1] = 0 -- 1506
-		end -- 1506
-		if __TS__ArrayIndexOf(st.reloadSession.path, intent.node) >= 0 then -- 1508
-			st.reloadSession.invalidFlash = 0.35 -- 1509
-			st.reloadSession.path = {0} -- 1510
-			st.reloadSession.previewEffect = "normal" -- 1511
-			return false -- 1512
-		end -- 1512
-		local ____st_reloadSession_path_90 = st.reloadSession.path -- 1514
-		____st_reloadSession_path_90[#____st_reloadSession_path_90 + 1] = intent.node -- 1514
-		st.reloadSession.previewEffect = deriveReloadEffectFromPath(st.reloadSession.path) -- 1515
-		if intent.node == 8 then -- 1516
-			st.reloadSession.nextEffect = st.reloadSession.previewEffect -- 1517
-			st.reloadSession.active = false -- 1518
-			st.reloadSession.elapsed = 0 -- 1519
-			st.reloadSession.path = {} -- 1520
-			st.reloadSession.firstTime = false -- 1521
-			st.timeScaleOverride = nil -- 1522
-		end -- 1522
-		return true -- 1524
-	end -- 1524
-	if intent.kind == "reloadPathPreview" then -- 1526
-		if not st.reloadSession.active then -- 1527
-			return false -- 1528
-		end -- 1528
-		st.reloadSession.path = __TS__ArraySlice(intent.path) -- 1530
-		st.reloadSession.previewEffect = deriveReloadEffectFromPath(intent.path) -- 1531
-		return true -- 1532
-	end -- 1532
-	if intent.kind == "reloadPathCommit" then -- 1534
-		if not st.reloadSession.active then -- 1535
-			return false -- 1536
-		end -- 1536
-		if #intent.path < 2 then -- 1538
-			st.reloadSession.invalidFlash = 0.35 -- 1539
-			st.reloadSession.path = {} -- 1540
-			st.reloadSession.previewEffect = "normal" -- 1541
-			return false -- 1542
-		end -- 1542
-		local effect = deriveReloadEffectFromPath(intent.path) -- 1544
-		st.reloadSession.nextEffect = effect -- 1545
-		st.reloadSession.previewEffect = effect -- 1546
-		st.reloadSession.path = {} -- 1547
-		st.reloadSession.active = false -- 1548
-		st.reloadSession.elapsed = 0 -- 1549
-		st.reloadSession.firstTime = false -- 1550
-		st.timeScaleOverride = nil -- 1551
-		return true -- 1552
-	end -- 1552
-	if intent.kind == "reloadCancel" or intent.kind == "reloadUseAmmo" then -- 1554
-		st.reloadSession.active = false -- 1555
-		st.reloadSession.elapsed = 0 -- 1556
-		st.reloadSession.path = {} -- 1557
-		st.reloadSession.previewEffect = "normal" -- 1558
-		st.timeScaleOverride = nil -- 1559
-		return true -- 1560
-	end -- 1560
-	if intent.kind == "craftSubmit" then -- 1562
-		if not st.craftBench.active or st.handledCraftRequestIds[intent.requestId] == true then -- 1563
-			return false -- 1564
-		end -- 1564
-		local target -- 1566
-		local i = 0 -- 1567
-		do -- 1567
-			i = 0 -- 1568
-			while i < #st.craftBench.recipes do -- 1568
-				if st.craftBench.recipes[i + 1].id == intent.recipeId then -- 1569
-					target = st.craftBench.recipes[i + 1] -- 1570
-					break -- 1571
-				end -- 1571
-				i = i + 1 -- 1568
-			end -- 1568
-		end -- 1568
-		if target == nil or target.crafted then -- 1574
-			return false -- 1575
-		end -- 1575
-		for mat in pairs(target.cost) do -- 1577
-			if (st.craftBench.inventory[mat] or 0) < target.cost[mat] then -- 1578
-				return false -- 1579
-			end -- 1579
-		end -- 1579
-		for mat in pairs(target.cost) do -- 1582
-			st.craftBench.inventory[mat] = (st.craftBench.inventory[mat] or 0) - target.cost[mat] -- 1583
-		end -- 1583
-		st.handledCraftRequestIds[intent.requestId] = true -- 1585
-		target.crafted = true -- 1586
-		st.craftBench.equippedWeapon = target.id -- 1587
-		st.craftBench.justCraftedTimer = st.craftBench.firstCraftDone and 0.45 or 1 -- 1588
-		st.craftBench.firstCraftDone = true -- 1589
-		return true -- 1590
-	end -- 1590
-	if intent.kind == "craftEquip" then -- 1592
-		st.craftBench.equippedWeapon = intent.weaponId -- 1593
-		return true -- 1594
-	end -- 1594
-	if intent.kind == "craftClose" then -- 1596
-		st.craftBench.active = false -- 1597
-		st.backCarry.atBench = false -- 1598
-		return true -- 1599
-	end -- 1599
-	if intent.kind == "museumInteract" then -- 1601
-		if intent.target == "well_pickup" and st.archive.museumPhase == "well_open" then -- 1602
-			st.archive.artifactOwned = true -- 1603
-			st.archive.museumPhase = "well_reflect" -- 1604
-			return true -- 1605
-		end -- 1605
-		if intent.target == "enter_hall" and st.archive.museumPhase == "well_reflect" then -- 1607
-			st.archive.museumPhase = "hall_walk" -- 1608
-			return true -- 1609
-		end -- 1609
-		if intent.target == "lamp_turn" and st.archive.museumPhase == "hall_walk" then -- 1611
-			st.archive.museumPhase = "lamp_turn" -- 1612
-			return true -- 1613
-		end -- 1613
-		if intent.target == "begin_return_cabinet" and st.archive.museumPhase == "lamp_turn" then -- 1615
-			st.archive.museumPhase = "return_cabinet" -- 1616
+		if intent.kind == "museumInteract" and intent.target == "well_pickup" then -- 1319
+			local wellRes = fn(p, {kind = "wellPick"}) -- 1323
+			return wellRes ~= false -- 1324
+		end -- 1324
+		return false -- 1326
+	end -- 1326
+	if intent.kind == "chooseTalent" then -- 1326
+		local choose = pRec.chooseTalent -- 1329
+		if type(choose) == "function" then -- 1329
+			return choose(p, intent.slot) == true -- 1331
+		end -- 1331
+	end -- 1331
+	local tapNode = pRec.reloadTapNode -- 1335
+	if type(tapNode) == "function" then -- 1335
+		local fn = tapNode -- 1337
+		if intent.kind == "reloadTapNode" then -- 1337
+			fn(p, intent.node) -- 1339
+			return true -- 1340
+		end -- 1340
+		if intent.kind == "reloadPathCommit" and #intent.path > 0 then -- 1340
+			local i = 0 -- 1343
+			do -- 1343
+				i = 0 -- 1344
+				while i < #intent.path do -- 1344
+					do -- 1344
+						if i == 0 and intent.path[i + 1] == 0 then -- 1344
+							goto __continue206 -- 1346
+						end -- 1346
+						fn(p, intent.path[i + 1]) -- 1348
+					end -- 1348
+					::__continue206:: -- 1348
+					i = i + 1 -- 1344
+				end -- 1344
+			end -- 1344
+			return true -- 1350
+		end -- 1350
+	end -- 1350
+	return false -- 1353
+end -- 1303
+function DualRouteContract.prototype.sampleRehearsal(self, p, dt, input, st) -- 1358
+	local countElapsedTicks = st.countTickOverride ~= nil and st.countTickOverride or p.countTick -- 1359
+	local countDurationTicks = math.max(1, st.countDurationOverride or GATE_COUNT_END) -- 1360
+	local countNumber = gateCountAtTick(countElapsedTicks) -- 1361
+	local countProgress = math.max( -- 1362
+		0, -- 1362
+		math.min(1, countElapsedTicks / countDurationTicks) -- 1362
+	) -- 1362
+	if p.room.key == "gate" and p.phase == "gate-count" and st.storyRoute == "soldier" then -- 1362
+		if countElapsedTicks < countDurationTicks then -- 1362
+			st.gateReunion.active = false -- 1367
+			st.gateReunion.knockHeard = false -- 1368
+			st.gateReunion.holding = false -- 1369
+			st.gateReunion.holdProgress = 0 -- 1370
+			st.gateHoldArmed = not input.interact.held -- 1371
+			st.gatePrevInteractHeld = input.interact.held -- 1372
+		elseif not st.gateReunion.completed then -- 1372
+			st.gateReunion.active = true -- 1374
+			st.gateReunion.knockHeard = true -- 1375
+			if not st.gateHoldArmed and not input.interact.held then -- 1375
+				st.gateHoldArmed = true -- 1377
+			end -- 1377
+			if dt > 0 then -- 1377
+				if st.gateHoldArmed and input.interact.held then -- 1377
+					st.gateReunion.holding = true -- 1381
+					st.gateReunion.holdProgress = math.min(1, st.gateReunion.holdProgress + dt / GATE_REUNION_HOLD_SECONDS) -- 1382
+					if st.gateReunion.holdProgress >= 1 then -- 1382
+						st.gateReunion.holdProgress = 1 -- 1387
+						st.gateReunion.holding = false -- 1388
+						st.gateReunion.completed = true -- 1389
+						st.backCarry.handInHand = true -- 1390
+					end -- 1390
+				else -- 1390
+					if st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1390
+						local ____st_gateReunion_83, ____releasedAbortCount_84 = st.gateReunion, "releasedAbortCount" -- 1390
+						____st_gateReunion_83[____releasedAbortCount_84] = ____st_gateReunion_83[____releasedAbortCount_84] + 1 -- 1394
+					end -- 1394
+					st.gateReunion.holding = false -- 1396
+					st.gateReunion.holdProgress = 0 -- 1397
+				end -- 1397
+			end -- 1397
+			st.gatePrevInteractHeld = input.interact.held -- 1400
+		end -- 1400
+	end -- 1400
+	if st.reloadSession.active and dt > 0 then -- 1400
+		local ____st_reloadSession_85, ____elapsed_86 = st.reloadSession, "elapsed" -- 1400
+		____st_reloadSession_85[____elapsed_86] = ____st_reloadSession_85[____elapsed_86] + dt -- 1406
+		if st.reloadSession.invalidFlash > 0 then -- 1406
+			st.reloadSession.invalidFlash = math.max(0, st.reloadSession.invalidFlash - dt) -- 1408
+		end -- 1408
+		if st.reloadSession.elapsed >= st.reloadSession.duration then -- 1408
+			st.reloadSession.active = false -- 1411
+			st.reloadSession.elapsed = 0 -- 1412
+			st.reloadSession.path = {} -- 1413
+			st.reloadSession.previewEffect = "normal" -- 1414
+			st.reloadSession.nextEffect = "normal" -- 1415
+			st.reloadSession.firstTime = false -- 1416
+			st.timeScaleOverride = nil -- 1417
+		end -- 1417
+	end -- 1417
+	if st.craftBench.justCraftedTimer > 0 and dt > 0 then -- 1417
+		st.craftBench.justCraftedTimer = math.max(0, st.craftBench.justCraftedTimer - dt) -- 1423
+	end -- 1423
+	local baseScale = st.timeScaleOverride ~= nil and math.max(0, st.timeScaleOverride) or (st.reloadSession.active and DEFAULT_SLOW_TIME_SCALE or 1) -- 1426
+	local timeScale = st.timeScaleOverride ~= nil and baseScale or math.min(baseScale, self.liveFocusTimeScale) -- 1429
+	local visualMode = deriveVisualMode( -- 1433
+		p.room.key, -- 1434
+		p.phase, -- 1435
+		st.storyRoute, -- 1436
+		st.archive.museumPhase, -- 1437
+		countProgress, -- 1438
+		st.gateReunion.completed -- 1439
+	) -- 1439
+	return { -- 1442
+		storyRoute = st.storyRoute, -- 1443
+		countElapsedTicks = countElapsedTicks, -- 1444
+		countDurationTicks = countDurationTicks, -- 1445
+		countNumber = countNumber, -- 1446
+		countProgress = countProgress, -- 1447
+		gateReunion = { -- 1448
+			active = st.gateReunion.active, -- 1449
+			knockHeard = st.gateReunion.knockHeard, -- 1450
+			holdProgress = st.gateReunion.holdProgress, -- 1451
+			holding = st.gateReunion.holding, -- 1452
+			completed = st.gateReunion.completed, -- 1453
+			releasedAbortCount = st.gateReunion.releasedAbortCount -- 1454
+		}, -- 1454
+		backCarry = {active = st.backCarry.active, handInHand = st.backCarry.handInHand, mounting = st.backCarry.mounting, atBench = st.backCarry.atBench}, -- 1456
+		timeScale = timeScale, -- 1462
+		reloadSession = { -- 1463
+			active = st.reloadSession.active, -- 1464
+			firstTime = st.reloadSession.firstTime, -- 1465
+			elapsed = st.reloadSession.elapsed, -- 1466
+			duration = st.reloadSession.duration, -- 1467
+			path = __TS__ArraySlice(st.reloadSession.path), -- 1468
+			previewEffect = st.reloadSession.previewEffect, -- 1469
+			nextEffect = st.reloadSession.nextEffect, -- 1470
+			invalidFlash = st.reloadSession.invalidFlash -- 1471
+		}, -- 1471
+		craftBench = { -- 1473
+			active = st.craftBench.active, -- 1474
+			firstCraftDone = st.craftBench.firstCraftDone, -- 1475
+			justCraftedTimer = st.craftBench.justCraftedTimer, -- 1476
+			inventory = cloneRecordNum(st.craftBench.inventory), -- 1477
+			recipes = cloneRecipes(st.craftBench.recipes), -- 1478
+			equippedWeapon = st.craftBench.equippedWeapon -- 1479
+		}, -- 1479
+		archive = { -- 1481
+			childCleared = st.archive.childCleared, -- 1482
+			soldierCleared = st.archive.soldierCleared, -- 1483
+			artifactOwned = st.archive.artifactOwned, -- 1484
+			museumPhase = st.archive.museumPhase, -- 1485
+			museumSeen = st.archive.museumSeen -- 1486
+		}, -- 1486
+		roguelike = cloneRoguelike(st.roguelike), -- 1488
+		assistHintsEnabled = self.assistHintsEnabled, -- 1489
+		visualMode = visualMode, -- 1490
+		dataSource = "rehearsal", -- 1491
+		isRehearsal = true, -- 1492
+		rehearsalTag = st.tag -- 1493
+	} -- 1493
+end -- 1358
+function DualRouteContract.prototype.applyRehearsalIntent(self, st, intent) -- 1497
+	if intent.kind == "gateReunionHold" then -- 1497
+		if not st.gateReunion.active or st.gateReunion.completed then -- 1497
+			return false -- 1500
+		end -- 1500
+		if not intent.holding and st.gateReunion.holding and st.gateReunion.holdProgress > 0 and st.gateReunion.holdProgress < 1 then -- 1500
+			local ____st_gateReunion_87, ____releasedAbortCount_88 = st.gateReunion, "releasedAbortCount" -- 1500
+			____st_gateReunion_87[____releasedAbortCount_88] = ____st_gateReunion_87[____releasedAbortCount_88] + 1 -- 1503
+			st.gateReunion.holdProgress = 0 -- 1504
+		end -- 1504
+		st.gateReunion.holding = intent.holding -- 1506
+		return true -- 1507
+	end -- 1507
+	if intent.kind == "reloadOpen" then -- 1507
+		self:triggerMockReload(true) -- 1510
+		return true -- 1511
+	end -- 1511
+	if intent.kind == "reloadTapNode" then -- 1511
+		if not st.reloadSession.active then -- 1511
+			return false -- 1515
+		end -- 1515
+		if #st.reloadSession.path == 0 then -- 1515
+			local ____st_reloadSession_path_89 = st.reloadSession.path -- 1515
+			____st_reloadSession_path_89[#____st_reloadSession_path_89 + 1] = 0 -- 1518
+		end -- 1518
+		if __TS__ArrayIndexOf(st.reloadSession.path, intent.node) >= 0 then -- 1518
+			st.reloadSession.invalidFlash = 0.35 -- 1521
+			st.reloadSession.path = {0} -- 1522
+			st.reloadSession.previewEffect = "normal" -- 1523
+			return false -- 1524
+		end -- 1524
+		local ____st_reloadSession_path_90 = st.reloadSession.path -- 1524
+		____st_reloadSession_path_90[#____st_reloadSession_path_90 + 1] = intent.node -- 1526
+		st.reloadSession.previewEffect = deriveReloadEffectFromPath(st.reloadSession.path) -- 1527
+		if intent.node == 8 then -- 1527
+			st.reloadSession.nextEffect = st.reloadSession.previewEffect -- 1529
+			st.reloadSession.active = false -- 1530
+			st.reloadSession.elapsed = 0 -- 1531
+			st.reloadSession.path = {} -- 1532
+			st.reloadSession.firstTime = false -- 1533
+			st.timeScaleOverride = nil -- 1534
+		end -- 1534
+		return true -- 1536
+	end -- 1536
+	if intent.kind == "reloadPathPreview" then -- 1536
+		if not st.reloadSession.active then -- 1536
+			return false -- 1540
+		end -- 1540
+		st.reloadSession.path = __TS__ArraySlice(intent.path) -- 1542
+		st.reloadSession.previewEffect = deriveReloadEffectFromPath(intent.path) -- 1543
+		return true -- 1544
+	end -- 1544
+	if intent.kind == "reloadPathCommit" then -- 1544
+		if not st.reloadSession.active then -- 1544
+			return false -- 1548
+		end -- 1548
+		if #intent.path < 2 then -- 1548
+			st.reloadSession.invalidFlash = 0.35 -- 1551
+			st.reloadSession.path = {} -- 1552
+			st.reloadSession.previewEffect = "normal" -- 1553
+			return false -- 1554
+		end -- 1554
+		local effect = deriveReloadEffectFromPath(intent.path) -- 1556
+		st.reloadSession.nextEffect = effect -- 1557
+		st.reloadSession.previewEffect = effect -- 1558
+		st.reloadSession.path = {} -- 1559
+		st.reloadSession.active = false -- 1560
+		st.reloadSession.elapsed = 0 -- 1561
+		st.reloadSession.firstTime = false -- 1562
+		st.timeScaleOverride = nil -- 1563
+		return true -- 1564
+	end -- 1564
+	if intent.kind == "reloadCancel" or intent.kind == "reloadUseAmmo" then -- 1564
+		st.reloadSession.active = false -- 1567
+		st.reloadSession.elapsed = 0 -- 1568
+		st.reloadSession.path = {} -- 1569
+		st.reloadSession.previewEffect = "normal" -- 1570
+		st.timeScaleOverride = nil -- 1571
+		return true -- 1572
+	end -- 1572
+	if intent.kind == "craftSubmit" then -- 1572
+		if not st.craftBench.active or st.handledCraftRequestIds[intent.requestId] == true then -- 1572
+			return false -- 1576
+		end -- 1576
+		local target -- 1578
+		local i = 0 -- 1579
+		do -- 1579
+			i = 0 -- 1580
+			while i < #st.craftBench.recipes do -- 1580
+				if st.craftBench.recipes[i + 1].id == intent.recipeId then -- 1580
+					target = st.craftBench.recipes[i + 1] -- 1582
+					break -- 1583
+				end -- 1583
+				i = i + 1 -- 1580
+			end -- 1580
+		end -- 1580
+		if target == nil or target.crafted then -- 1580
+			return false -- 1587
+		end -- 1587
+		for mat in pairs(target.cost) do -- 1589
+			if (st.craftBench.inventory[mat] or 0) < target.cost[mat] then -- 1589
+				return false -- 1591
+			end -- 1591
+		end -- 1591
+		for mat in pairs(target.cost) do -- 1594
+			st.craftBench.inventory[mat] = (st.craftBench.inventory[mat] or 0) - target.cost[mat] -- 1595
+		end -- 1595
+		st.handledCraftRequestIds[intent.requestId] = true -- 1597
+		target.crafted = true -- 1598
+		st.craftBench.equippedWeapon = target.id -- 1599
+		st.craftBench.justCraftedTimer = st.craftBench.firstCraftDone and 0.45 or 1 -- 1600
+		st.craftBench.firstCraftDone = true -- 1601
+		return true -- 1602
+	end -- 1602
+	if intent.kind == "craftEquip" then -- 1602
+		st.craftBench.equippedWeapon = intent.weaponId -- 1605
+		return true -- 1606
+	end -- 1606
+	if intent.kind == "craftClose" then -- 1606
+		st.craftBench.active = false -- 1609
+		st.backCarry.atBench = false -- 1610
+		return true -- 1611
+	end -- 1611
+	if intent.kind == "museumInteract" then -- 1611
+		if intent.target == "well_pickup" and st.archive.museumPhase == "well_open" then -- 1611
+			st.archive.artifactOwned = true -- 1615
+			st.archive.museumPhase = "well_reflect" -- 1616
 			return true -- 1617
 		end -- 1617
-		if intent.target == "return_cabinet" then -- 1619
-			st.archive.museumPhase = "done" -- 1620
-			st.archive.museumSeen = true -- 1621
-			return true -- 1622
-		end -- 1622
-		return false -- 1624
-	end -- 1624
-	if intent.kind == "chooseTalent" then -- 1626
-		local rg = st.roguelike -- 1627
-		local id = rg.offers[intent.slot + 1] -- 1628
-		if id == nil then -- 1629
-			return false -- 1630
-		end -- 1630
-		rg.ranks[id] = (rg.ranks[id] or 0) + 1 -- 1632
-		rg.totalRanks = rg.totalRanks + 1 -- 1633
-		if id == "vitality" then -- 1634
-			rg.maxHp = rg.maxHp + 1 -- 1635
-			rg.hp = rg.hp + 1 -- 1636
-		end -- 1636
-		rg.offers = {} -- 1638
-		rg.reloadTicksNow = computeDerivedReloadTicks(rg.ranks, rg.supplies) -- 1639
-		rg.invulnTicksNow = computeDerivedInvulnTicks(rg.ranks) -- 1640
-		rg.craftTicksNow = computeDerivedCraftTicks(rg.ranks) -- 1641
-		return true -- 1642
-	end -- 1642
-	return false -- 1644
-end -- 1485
-return ____exports -- 1485
+		if intent.target == "enter_hall" and st.archive.museumPhase == "well_reflect" then -- 1617
+			st.archive.museumPhase = "hall_walk" -- 1620
+			return true -- 1621
+		end -- 1621
+		if intent.target == "lamp_turn" and st.archive.museumPhase == "hall_walk" then -- 1621
+			st.archive.museumPhase = "lamp_turn" -- 1624
+			return true -- 1625
+		end -- 1625
+		if intent.target == "begin_return_cabinet" and st.archive.museumPhase == "lamp_turn" then -- 1625
+			st.archive.museumPhase = "return_cabinet" -- 1628
+			return true -- 1629
+		end -- 1629
+		if intent.target == "return_cabinet" then -- 1629
+			st.archive.museumPhase = "done" -- 1632
+			st.archive.museumSeen = true -- 1633
+			return true -- 1634
+		end -- 1634
+		return false -- 1636
+	end -- 1636
+	if intent.kind == "chooseTalent" then -- 1636
+		local rg = st.roguelike -- 1639
+		local id = rg.offers[intent.slot + 1] -- 1640
+		if id == nil then -- 1640
+			return false -- 1642
+		end -- 1642
+		rg.ranks[id] = (rg.ranks[id] or 0) + 1 -- 1644
+		rg.totalRanks = rg.totalRanks + 1 -- 1645
+		if id == "vitality" then -- 1645
+			rg.maxHp = rg.maxHp + 1 -- 1647
+			rg.hp = rg.hp + 1 -- 1648
+		end -- 1648
+		rg.offers = {} -- 1650
+		rg.reloadTicksNow = computeDerivedReloadTicks(rg.ranks, rg.supplies) -- 1651
+		rg.invulnTicksNow = computeDerivedInvulnTicks(rg.ranks) -- 1652
+		rg.craftTicksNow = computeDerivedCraftTicks(rg.ranks) -- 1653
+		return true -- 1654
+	end -- 1654
+	return false -- 1656
+end -- 1497
+return ____exports -- 1497

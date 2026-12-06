@@ -31,7 +31,7 @@
 
 Wave 2 三条分支严格遵守防冲突所有权矩阵，因此 Git 层零文件冲突；但在 11 插件全量合流与活跃后端对照分析中，排查并一次性解决了以下 **9 项跨分支冲突、既有底座缺陷与前向接口缺口**：
 
-1. **默认 11 枚前端插件分层注册与运行时钩子全量同步**（[frontend.ts](../../Script/watch/fe/frontend.ts)、[tower_endings.ts](../../Script/watch/fe/cutscenes/tower_endings.ts)）：
+1. **默认 11 枚前端插件分层注册与运行时钩子全量同步**（[frontend.ts](../../Script/watch/fe/frontend.ts)、`tower_endings.ts`）：
    - 按严格渲染分层顺序注册全部 11 枚插件：`MingArtAuditPlugin` → `GateTransitionPlugin` → `LowpolyWorldPlugin` → `AfterimageArtifactPlugin` → `CarryPosePlugin` → `PrologueIntroPlugin` → `CuffShotsPlugin` → `TowerEndingsPlugin` → `WellMuseumPlugin` → `ReloadWheelPlugin` → `CraftBenchPlugin`；
    - 保证 `LowpolyWorldPlugin` 位于 `TowerEndingsPlugin` 之前（`tower-wait` 渲染低模塔外景，叩门后平滑让位 `F03` 过场）、`AfterimageArtifactPlugin` 位于 `CarryPosePlugin` 之前（轨迹残影不压背负角色）；
    - `syncRuntimeHooks()` 补全 `lowpolyWorld` / `towerEndings` / `afterimageArtifact` / `wellMuseum` 全部 11 枚插件钩子，`TowerEndingsPlugin` 同步补充 `syncRuntimeHook()`；
@@ -39,16 +39,16 @@ Wave 2 三条分支严格遵守防冲突所有权矩阵，因此 Git 层零文�
 2. **修复 `AudioDirector` 的 Dora Lua 可调用表判定缺陷，恢复全游戏 5 轨 `AudioBus` 与循环音轨真实发声**（[audio.ts](../../Script/watch/fe/audio.ts)）：
    - 实测 Dora SSR 1.10.2.12 Lua 运行时中 `type(AudioBus) == "table"`、`type(AudioSource) == "table"`，原 `typeof === "function"` 恒假，导致 5 条 `AudioBus` 退化为 `nil`（`setWorldPlaySpeed` / 分轨静音未作用于真实声源）且 `playLoop()` 所有循环环境音均 `playedBackend = false`；
    - 引入 `isCallableCtor()` 统一识别函数与带 `__call` 元表的 Dora 构造器，修复 `AudioBus` 建总线（消除总线与声源双重音量乘方）与 `AudioSource` 循环/单次播放，并补齐 `Audio.play(path, true)` 兜底与 `stopLoop` 句柄回收；实测 `gate`/`child`/`tower`/`museum` 全部循环音轨 `playedBackend = true`。
-3. **修复空村投瓶三材质音频串音缺陷**（[audio.ts](../../Script/watch/fe/audio.ts)、[village_undertable.ts](../../Script/watch/fe/scenes/village_undertable.ts)）：
+3. **修复空村投瓶三材质音频串音缺陷**（[audio.ts](../../Script/watch/fe/audio.ts)、`village_undertable.ts`）：
    - 原 `audio.ts` 在后端 `bottleLanded` 缺少 `surface` 字段时一律按 `"brick"` 播放 `bottle_brick.wav`，导致砸中软土（`272`）或铁盆（`548`）时同时响起清脆碎砖声与软土/余振声；
    - M2 在 `audio.ts` 缺省按落点世界坐标区分 `iron`（`ox + 548 ± 24`）→ `bottle_iron.wav`、`soft`（`softX ± 34`）→ `bottle_soft.wav`、`brick` → `bottle_brick.wav`；`village_undertable.ts` 对铁盆叠加金属余振 `bottle_iron_ring.wav`，对软土检查 `ctx.audio.hasPlayed` 避免重复播放，彻底根除三材质串音。
-4. **落地 `MING-06` 清理：替换周戍翻滚冰青科幻残影为明代扬尘步烟**（[actors.ts](../../Script/watch/fe/renderer/actors.ts)）：
+4. **落地 `MING-06` 清理：替换周戍翻滚冰青科幻残影为明代扬尘步烟**（`actors.ts`）：
    - 清除 `ActorsRenderer.drawAfterimages` 遗留的 `PALETTE.cyan` 冰青冲刺残影，改为克制的贴地暖灰扬尘步烟，既符合明朝写实基调，又将人物轮廓残影视觉 100% 专属留给 `fe-06`「时间穿梭器」彩蛋。
-5. **序章 `P02` 逃柜窗口与双通关井院严格隔离**（[well_museum.ts](../../Script/watch/fe/scenes/well_museum.ts)）：
+5. **序章 `P02` 逃柜窗口与双通关井院严格隔离**（`well_museum.ts`）：
    - 扩展 `isPrologueIntroBlocking()` 检查 `stage === "p02_escape" || stage === "p02_hidden"`，避免双通关档位在序章小满独自逃柜段提前露出周戍侧灶深井。
 6. **补齐博物馆排演全链路意图闭环**（[contract.ts](../../Script/watch/fe/contract.ts)）：
    - `applyRehearsalIntent` 补齐 `enter_hall`（`well_reflect → hall_walk`）与 `begin_return_cabinet`（`lamp_turn → return_cabinet`），使 E01–E02 全 5 步 `museumInteract` 意图在 `intentLog` 均记 `accepted = true`。
-7. **前向对齐后端 C 单（`story-c-archive`）水井与独立 `MUSEUM_ROOM` 契约**（[contract.ts](../../Script/watch/fe/contract.ts)、[well_museum.ts](../../Script/watch/fe/scenes/well_museum.ts)、[audio.ts](../../Script/watch/fe/audio.ts)）：
+7. **前向对齐后端 C 单（`story-c-archive`）水井与独立 `MUSEUM_ROOM` 契约**（[contract.ts](../../Script/watch/fe/contract.ts)、`well_museum.ts`、[audio.ts](../../Script/watch/fe/audio.ts)）：
    - `deriveVisualMode` 显式识别 `roomKey === "museum"` 返回 `"museum"`；
    - `readLiveArchive` 自动适配后端 C `p.wellOpen=true` / `phase="prologue-well"`（双通关且未见馆时自动开放 `well_open`）及 `MUSEUM_ROOM` 四步相位映射；
    - `forwardLiveIntent` 在 `museumInteract(well_pickup)` 未被后端直接接受时自动转译调用 `submitFeIntent({ kind: "wellPick" })`；

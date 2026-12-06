@@ -9,9 +9,9 @@ local Rect = ____Dora.Rect -- 26
 local SpriteEffect = ____Dora.SpriteEffect -- 26
 local Vec2 = ____Dora.Vec2 -- 26
 local View = ____Dora.View -- 26
-local ____play = require("Script.watch.play") -- 27
+local ____play = require("watch.play") -- 27
 local GATE_ROUTE_PERCENT = ____play.GATE_ROUTE_PERCENT -- 27
-local ____theme = require("Script.watch.fe.theme") -- 30
+local ____theme = require("watch.fe.theme") -- 30
 local fillGradQuad = ____theme.fillGradQuad -- 30
 local fillHGradRect = ____theme.fillHGradRect -- 30
 local fillRadialGlow = ____theme.fillRadialGlow -- 30
@@ -224,7 +224,7 @@ function AtmosphereGradeSystem.prototype.computeTargetSaturation(self, p, view, 
 	if isGateRoom then -- 239
 		local m = clamp01(cue and cue.gate.effectiveMorph or 0) -- 244
 		local silent = (cue and cue.gate.behindGateSilent) == true -- 245
-		local reunion = clamp01(cue and cue.gate.reunionPixelReturn or 0) -- 246
+		local reunion = clamp01(cue and cue.gate.reunionProgress or 0) -- 246
 		if reunion > 0.05 then -- 246
 			self.modeTag = "gate-3d-reunion" -- 248
 			return lerp(0.76, 1, reunion) -- 249
@@ -306,365 +306,453 @@ function AtmosphereGradeSystem.prototype.drawOverlay(self, overlayDraw, glowDraw
 			math.min(w / 1280, h / 720) -- 330
 		) -- 330
 	) -- 330
-	if not use3D and (key == "gate" or key == "city_night") and (p.phase == "gate-hold" or p.phase == "gate-send") then -- 330
-		local gateWounded = p.maxHp > 0 and p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp -- 334
-		if not gateWounded then -- 334
-			return -- 336
-		end -- 336
-		local sendBoost = p.phase == "gate-send" and 1.18 or 1 -- 338
-		local firePulse = 0.76 + 0.24 * math.sin(self.time * 11.5 + math.sin(self.time * 4.3)) -- 339
-		local breath = 0.84 + 0.16 * math.sin(self.time * 2.6) -- 340
-		fillRadialGlow( -- 343
-			glowDraw, -- 344
-			w * 0.08, -- 345
-			h * 0.52, -- 346
-			w * 0.44, -- 347
-			h * 0.62, -- 348
-			Color( -- 349
-				218, -- 349
-				76, -- 349
-				38, -- 349
-				math.floor(78 * firePulse * sendBoost + 0.5) -- 349
-			), -- 349
-			Color(148, 32, 22, 0), -- 350
-			16 -- 351
-		) -- 351
-		if p.phase == "gate-send" then -- 351
-			local ei = 0 -- 355
-			do -- 355
-				ei = 0 -- 356
-				while ei < 14 do -- 356
-					local ph = (self.time * (0.34 + ei % 4 * 0.11) + ei * 0.19) % 1 -- 357
-					local ex = w * (0.03 + ei * 0.033 % 0.4) + math.sin(self.time * 2.8 + ei) * 16 * fxScale -- 358
-					local ey = h * (0.08 + ph * 0.78) -- 359
-					local ea = math.floor(145 * math.sin(ph * math.pi) + 0.5) -- 360
-					glowDraw:drawDot( -- 361
-						Vec2(ex, ey), -- 361
-						(1.4 + ei % 3 * 0.6) * fxScale, -- 361
-						Color(246, 142, 66, ea) -- 361
-					) -- 361
-					ei = ei + 1 -- 356
-				end -- 356
-			end -- 356
-		end -- 356
-		local coldReveal = p.phase == "gate-send" and 1 or smoothstep(1600, 2500, p.gateTick) -- 366
-		if coldReveal > 0.02 then -- 366
-			fillRadialGlow( -- 368
-				glowDraw, -- 369
-				w * 0.9, -- 370
-				h * 0.36, -- 371
-				w * 0.34, -- 372
-				h * 0.56, -- 373
-				Color( -- 374
-					142, -- 374
-					188, -- 374
-					226, -- 374
-					math.floor(66 * coldReveal + 0.5) -- 374
-				), -- 374
-				Color(42, 74, 114, 0), -- 375
-				16 -- 376
-			) -- 376
-		end -- 376
-		local vig = math.floor(92 * breath * sendBoost + 0.5) -- 381
-		self.lastVignette = clamp01(vig / 160) -- 382
-		self.lastWashAlpha = 0.07 -- 383
-		overlayDraw:drawRect( -- 384
-			Rect(0, 0, w, h), -- 384
-			Color(20, 14, 18, 18) -- 384
-		) -- 384
-		self:drawVignette( -- 385
-			overlayDraw, -- 385
-			w, -- 385
-			h, -- 385
-			34, -- 385
-			12, -- 385
-			16, -- 385
-			vig, -- 385
-			0.17, -- 385
-			0.16 -- 385
-		) -- 385
-		return -- 386
-	end -- 386
-	if not use3D then -- 386
-		return -- 390
-	end -- 390
-	local washR = 14 -- 394
-	local washG = 22 -- 395
-	local washB = 36 -- 396
-	local washA = 0 -- 397
-	local vigR = 7 -- 398
-	local vigG = 11 -- 399
-	local vigB = 20 -- 400
-	local vigA = 95 -- 401
-	local vigSpanX = 0.18 -- 402
-	local vigSpanY = 0.16 -- 403
-	local rainAlpha = 0 -- 404
-	if key == "gate" or key == "city_night" then -- 404
-		local m = clamp01(cue and cue.gate.effectiveMorph or 0) -- 407
-		local silent = (cue and cue.gate.behindGateSilent) == true -- 408
-		local imp = clamp01(cue and cue.gate.behindGateImpulse or 0) -- 409
-		local reunion = clamp01(cue and cue.gate.reunionPixelReturn or 0) -- 410
-		washR = 14 -- 412
-		washG = 22 -- 413
-		washB = 38 -- 414
-		washA = math.floor(lerp(10, silent and 34 or 24, m) * (1 - reunion) + 0.5) -- 415
-		vigA = math.floor(lerp(82, silent and 148 or 126, m) * (1 - reunion * 0.6) + 0.5) -- 416
-		rainAlpha = smoothstep(0.45, 0.98, m) * 0.52 * (1 - reunion) -- 417
-		if imp > 0.04 and reunion < 0.1 then -- 417
-			fillRadialGlow( -- 421
-				glowDraw, -- 422
-				w * 0.16, -- 423
-				h * 0.48, -- 424
-				w * 0.36, -- 425
-				h * 0.54, -- 426
-				Color( -- 427
-					218, -- 427
-					86, -- 427
-					44, -- 427
-					math.floor(92 * imp + 0.5) -- 427
-				), -- 427
-				Color(124, 34, 24, 0), -- 428
-				14 -- 429
-			) -- 429
-		end -- 429
-	elseif key == "outside" then -- 429
-		local memW = math.sin(clamp01(cue and cue.outside.clothMemoryT or 0) * math.pi) -- 433
-		washR = math.floor(lerp(14, 168, memW) + 0.5) -- 434
-		washG = math.floor(lerp(24, 118, memW) + 0.5) -- 435
-		washB = math.floor(lerp(42, 62, memW) + 0.5) -- 436
-		washA = math.floor(lerp(28, 32, memW) + 0.5) -- 437
-		vigR = math.floor(lerp(8, 28, memW) + 0.5) -- 438
-		vigG = math.floor(lerp(13, 20, memW) + 0.5) -- 439
-		vigB = math.floor(lerp(24, 14, memW) + 0.5) -- 440
-		vigA = math.floor(lerp(134, 96, memW) + 0.5) -- 441
-		rainAlpha = (1 - memW * 0.72) * 0.85 -- 442
-		if memW > 0.04 then -- 442
-			fillRadialGlow( -- 446
-				glowDraw, -- 447
-				w * 0.5, -- 448
-				h * 0.52, -- 449
-				w * 0.55, -- 450
-				h * 0.52, -- 451
-				Color( -- 452
-					246, -- 452
-					194, -- 452
-					118, -- 452
-					math.floor(52 * memW + 0.5) -- 452
-				), -- 452
-				Color(212, 144, 68, 0), -- 453
-				16 -- 454
-			) -- 454
-		end -- 454
-	elseif key == "village" then -- 454
-		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 458
-		local scavDist = math.abs(p.scavX - p.player.x) -- 459
-		local scavNear = p.room.scavenger ~= nil and clamp01(1 - scavDist / 260) * ((p.scavState == "chase" or p.scavState == "turn") and 1 or 0.65) or 0 -- 460
-		local pulse = underTable and scavNear > 0.1 and (0.5 + 0.5 * math.sin(self.time * (5.2 + scavNear * 3.8))) * scavNear or 0 -- 463
-		washR = 10 -- 467
-		washG = 18 -- 468
-		washB = 30 -- 469
-		washA = math.floor(30 + (underTable and 12 or 0) + 0.5) -- 470
-		vigR = math.floor(6 + pulse * 20 + 0.5) -- 471
-		vigG = 10 -- 472
-		vigB = math.floor(18 - pulse * 4 + 0.5) -- 473
-		vigA = math.floor(142 + (underTable and 34 or 0) + pulse * 26 + 0.5) -- 474
-		vigSpanX = 0.2 + (underTable and 0.06 or 0) + pulse * 0.03 -- 475
-		vigSpanY = 0.18 + (underTable and 0.06 or 0) + pulse * 0.025 -- 476
-	elseif key == "forest" then -- 476
-		local creekDawn = smoothstep(p.ox + 1140, p.ox + 1450, p.player.x) -- 478
-		washR = math.floor(lerp(10, 42, creekDawn) + 0.5) -- 479
-		washG = math.floor(lerp(24, 34, creekDawn) + 0.5) -- 480
-		washB = math.floor(lerp(28, 48, creekDawn) + 0.5) -- 481
-		washA = math.floor(lerp(26, 14, creekDawn) + 0.5) -- 482
-		vigR = math.floor(lerp(7, 14, creekDawn) + 0.5) -- 483
-		vigG = math.floor(lerp(14, 15, creekDawn) + 0.5) -- 484
-		vigB = math.floor(lerp(18, 22, creekDawn) + 0.5) -- 485
-		vigA = math.floor(lerp(140, 102, creekDawn) + 0.5) -- 486
-		local shaftVis = 1 - creekDawn * 0.85 -- 489
-		if shaftVis > 0.04 then -- 489
-			local sway = math.sin(self.time * 0.45) * 18 * fxScale -- 491
-			local aTop = math.floor(24 * shaftVis + 0.5) -- 492
-			local cTop = Color(148, 192, 214, aTop) -- 493
-			local cBot = Color(120, 168, 194, 0) -- 494
-			fillGradQuad( -- 495
-				glowDraw, -- 495
-				w * 0.24 + sway, -- 496
-				h, -- 496
-				cTop, -- 496
-				w * 0.34 + sway, -- 497
-				h, -- 497
-				cTop, -- 497
-				w * 0.2 + sway, -- 498
-				h * 0.12, -- 498
-				cBot, -- 498
-				w * 0.06 + sway, -- 499
-				h * 0.12, -- 499
-				cBot -- 499
-			) -- 499
-			fillGradQuad( -- 500
-				glowDraw, -- 500
-				w * 0.66 - sway * 0.7, -- 501
-				h, -- 501
-				cTop, -- 501
-				w * 0.75 - sway * 0.7, -- 502
-				h, -- 502
-				cTop, -- 502
-				w * 0.6 - sway * 0.7, -- 503
-				h * 0.14, -- 503
-				cBot, -- 503
-				w * 0.47 - sway * 0.7, -- 504
-				h * 0.14, -- 504
-				cBot -- 504
-			) -- 504
-		end -- 504
-		if creekDawn > 0.04 then -- 504
-			fillRadialGlow( -- 509
-				glowDraw, -- 510
-				w * 0.76, -- 511
-				h * 0.72, -- 512
-				w * 0.48, -- 513
-				h * 0.34, -- 514
-				Color( -- 515
-					238, -- 515
-					198, -- 515
-					146, -- 515
-					math.floor(54 * creekDawn + 0.5) -- 515
-				), -- 515
-				Color(148, 162, 198, 0), -- 516
-				16 -- 517
-			) -- 517
-		end -- 517
-	elseif key == "tower" then -- 517
-		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 521
-		local warmT = indoors and ((p.phase == "tower-given" or p.phase == "tower-end") and 1 or smoothstep(p.ox + 455, p.ox + 560, p.player.x)) or 0 -- 522
-		washR = math.floor(lerp(16, 196, warmT) + 0.5) -- 525
-		washG = math.floor(lerp(24, 144, warmT) + 0.5) -- 526
-		washB = math.floor(lerp(38, 76, warmT) + 0.5) -- 527
-		washA = math.floor(lerp(18, 16, warmT) + 0.5) -- 528
-		vigR = math.floor(lerp(8, 22, warmT) + 0.5) -- 529
-		vigG = math.floor(lerp(12, 14, warmT) + 0.5) -- 530
-		vigB = math.floor(lerp(22, 10, warmT) + 0.5) -- 531
-		vigA = math.floor(lerp(116, 86, warmT) + 0.5) -- 532
-		if warmT > 0.1 then -- 532
-			local flick = 0.93 + 0.07 * math.sin(self.time * 3.2) -- 535
-			fillRadialGlow( -- 536
-				glowDraw, -- 537
-				w * 0.68, -- 538
-				h * 0.56, -- 539
-				w * 0.48, -- 540
-				h * 0.46, -- 541
-				Color( -- 542
-					248, -- 542
-					196, -- 542
-					114, -- 542
-					math.floor(36 * warmT * flick + 0.5) -- 542
-				), -- 542
-				Color(218, 142, 64, 0), -- 543
-				16 -- 544
-			) -- 544
-		end -- 544
-	end -- 544
-	if washA > 1 then -- 544
-		overlayDraw:drawRect( -- 551
-			Rect(0, 0, w, h), -- 551
-			Color(washR, washG, washB, washA) -- 551
-		) -- 551
-	end -- 551
-	if rainAlpha > 0.04 then -- 551
-		local ri = 0 -- 556
-		do -- 556
-			ri = 0 -- 557
-			while ri < #self.rainPool do -- 557
-				local drop = self.rainPool[ri + 1] -- 558
-				local rx = drop.fx * w -- 559
-				local ry = drop.fy * h -- 560
-				local rLen = drop.len * fxScale -- 561
-				local ra = math.floor(68 * drop.alpha * rainAlpha + 0.5) -- 562
-				glowDraw:drawSegment( -- 563
-					Vec2(rx, ry), -- 564
-					Vec2(rx + rLen * 0.22, ry + rLen), -- 565
-					0.85 * fxScale, -- 566
-					Color(168, 194, 222, ra) -- 567
-				) -- 567
-				ri = ri + 1 -- 557
-			end -- 557
-		end -- 557
-	end -- 557
-	if vigA > 2 then -- 557
-		self:drawVignette( -- 574
-			overlayDraw, -- 574
-			w, -- 574
-			h, -- 574
-			vigR, -- 574
-			vigG, -- 574
-			vigB, -- 574
-			vigA, -- 574
-			vigSpanX, -- 574
-			vigSpanY -- 574
-		) -- 574
+	if key == "city_night" and p.phase == "prologue-escape" then -- 330
+		local pulse = 0.5 + 0.5 * math.sin(self.time * 13.5) -- 334
+		local vig = math.floor(135 + pulse * 58 + 0.5) -- 335
+		self:drawVignette( -- 336
+			overlayDraw, -- 336
+			w, -- 336
+			h, -- 336
+			86, -- 336
+			14, -- 336
+			18, -- 336
+			vig, -- 336
+			0.24, -- 336
+			0.22 -- 336
+		) -- 336
+		self.lastVignette = clamp01(vig / 200) -- 337
+		return -- 338
+	end -- 338
+	if (key == "gate" or key == "city_night") and (p.phase == "gate-hold" or p.phase == "gate-send") then -- 338
+		local gateWounded = p.maxHp > 0 and p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp -- 341
+		if not gateWounded then -- 341
+			self:drawVignette( -- 343
+				overlayDraw, -- 343
+				w, -- 343
+				h, -- 343
+				8, -- 343
+				12, -- 343
+				20, -- 343
+				74, -- 343
+				0.16, -- 343
+				0.14 -- 343
+			) -- 343
+			return -- 344
+		end -- 344
+		local sendBoost = p.phase == "gate-send" and 1.18 or 1 -- 346
+		local firePulse = 0.76 + 0.24 * math.sin(self.time * 11.5 + math.sin(self.time * 4.3)) -- 347
+		local breath = 0.84 + 0.16 * math.sin(self.time * 2.6) -- 348
+		fillRadialGlow( -- 350
+			glowDraw, -- 351
+			w * 0.08, -- 352
+			h * 0.52, -- 353
+			w * 0.44, -- 354
+			h * 0.62, -- 355
+			Color( -- 356
+				218, -- 356
+				76, -- 356
+				38, -- 356
+				math.floor(78 * firePulse * sendBoost + 0.5) -- 356
+			), -- 356
+			Color(148, 32, 22, 0), -- 357
+			16 -- 358
+		) -- 358
+		local coldReveal = p.phase == "gate-send" and 1 or smoothstep(1000, 1950, p.gateTick) -- 360
+		if coldReveal > 0.02 then -- 360
+			fillRadialGlow( -- 362
+				glowDraw, -- 363
+				w * 0.9, -- 364
+				h * 0.36, -- 365
+				w * 0.34, -- 366
+				h * 0.56, -- 367
+				Color( -- 368
+					142, -- 368
+					188, -- 368
+					226, -- 368
+					math.floor(66 * coldReveal + 0.5) -- 368
+				), -- 368
+				Color(42, 74, 114, 0), -- 369
+				16 -- 370
+			) -- 370
+		end -- 370
+		local vig = math.floor(96 * breath * sendBoost + 0.5) -- 373
+		self.lastVignette = clamp01(vig / 160) -- 374
+		self.lastWashAlpha = 0.07 -- 375
+		overlayDraw:drawRect( -- 376
+			Rect(0, 0, w, h), -- 376
+			Color(20, 14, 18, 18) -- 376
+		) -- 376
+		self:drawVignette( -- 377
+			overlayDraw, -- 377
+			w, -- 377
+			h, -- 377
+			42, -- 377
+			12, -- 377
+			16, -- 377
+			vig, -- 377
+			0.18, -- 377
+			0.17 -- 377
+		) -- 377
+		return -- 378
+	end -- 378
+	if key == "north_road" then -- 378
+		local dawn = smoothstep(p.ox + 3500, p.ox + 5300, p.player.x) -- 381
+		if dawn > 0.05 then -- 381
+			fillRadialGlow( -- 383
+				glowDraw, -- 384
+				w * 0.82, -- 385
+				h * 0.78, -- 386
+				w * 0.56, -- 387
+				h * 0.42, -- 388
+				Color( -- 389
+					246, -- 389
+					186, -- 389
+					112, -- 389
+					math.floor(48 * dawn + 0.5) -- 389
+				), -- 389
+				Color(200, 124, 62, 0), -- 390
+				16 -- 391
+			) -- 391
+		end -- 391
+		if p.reloadOpen then -- 391
+			self:drawVignette( -- 395
+				overlayDraw, -- 395
+				w, -- 395
+				h, -- 395
+				8, -- 395
+				14, -- 395
+				24, -- 395
+				148, -- 395
+				0.24, -- 395
+				0.22 -- 395
+			) -- 395
+		else -- 395
+			self:drawVignette( -- 397
+				overlayDraw, -- 397
+				w, -- 397
+				h, -- 397
+				10, -- 397
+				12, -- 397
+				18, -- 397
+				math.floor(lerp(92, 68, dawn) + 0.5), -- 397
+				0.16, -- 397
+				0.14 -- 397
+			) -- 397
+		end -- 397
+		return -- 399
+	end -- 399
+	if key == "museum" then -- 399
+		local lt = clamp01(cue and cue.museum.lampTurnT or 0) -- 402
+		if lt > 0.04 then -- 402
+			fillRadialGlow( -- 404
+				glowDraw, -- 405
+				w * 0.84, -- 406
+				h * 0.56, -- 407
+				w * 0.55, -- 408
+				h * 0.55, -- 409
+				Color( -- 410
+					252, -- 410
+					206, -- 410
+					134, -- 410
+					math.floor(74 * lt + 0.5) -- 410
+				), -- 410
+				Color(218, 152, 74, 0), -- 411
+				16 -- 412
+			) -- 412
+		end -- 412
+		self:drawVignette( -- 415
+			overlayDraw, -- 415
+			w, -- 415
+			h, -- 415
+			8, -- 415
+			10, -- 415
+			16, -- 415
+			math.floor(lerp(110, 62, lt) + 0.5), -- 415
+			0.18, -- 415
+			0.16 -- 415
+		) -- 415
+		return -- 416
+	end -- 416
+	if not use3D then -- 416
+		return -- 420
+	end -- 420
+	local washR = 14 -- 424
+	local washG = 22 -- 425
+	local washB = 36 -- 426
+	local washA = 0 -- 427
+	local vigR = 7 -- 428
+	local vigG = 11 -- 429
+	local vigB = 20 -- 430
+	local vigA = 95 -- 431
+	local vigSpanX = 0.18 -- 432
+	local vigSpanY = 0.16 -- 433
+	local rainAlpha = 0 -- 434
+	if key == "gate" or key == "city_night" then -- 434
+		local m = clamp01(cue and cue.gate.effectiveMorph or 0) -- 437
+		local silent = (cue and cue.gate.behindGateSilent) == true -- 438
+		local imp = clamp01(cue and cue.gate.behindGateImpulse or 0) -- 439
+		local reunion = clamp01(cue and cue.gate.reunionProgress or 0) -- 440
+		washR = 14 -- 442
+		washG = 22 -- 443
+		washB = 38 -- 444
+		washA = math.floor(lerp(10, silent and 34 or 24, m) * (1 - reunion) + 0.5) -- 445
+		vigA = math.floor(lerp(82, silent and 148 or 126, m) * (1 - reunion * 0.6) + 0.5) -- 446
+		rainAlpha = smoothstep(0.45, 0.98, m) * 0.52 * (1 - reunion) -- 447
+		if imp > 0.04 and reunion < 0.1 then -- 447
+			fillRadialGlow( -- 451
+				glowDraw, -- 452
+				w * 0.16, -- 453
+				h * 0.48, -- 454
+				w * 0.36, -- 455
+				h * 0.54, -- 456
+				Color( -- 457
+					218, -- 457
+					86, -- 457
+					44, -- 457
+					math.floor(92 * imp + 0.5) -- 457
+				), -- 457
+				Color(124, 34, 24, 0), -- 458
+				14 -- 459
+			) -- 459
+		end -- 459
+	elseif key == "outside" then -- 459
+		local memW = math.sin(clamp01(cue and cue.outside.clothMemoryT or 0) * math.pi) -- 463
+		washR = math.floor(lerp(14, 168, memW) + 0.5) -- 464
+		washG = math.floor(lerp(24, 118, memW) + 0.5) -- 465
+		washB = math.floor(lerp(42, 62, memW) + 0.5) -- 466
+		washA = math.floor(lerp(28, 32, memW) + 0.5) -- 467
+		vigR = math.floor(lerp(8, 28, memW) + 0.5) -- 468
+		vigG = math.floor(lerp(13, 20, memW) + 0.5) -- 469
+		vigB = math.floor(lerp(24, 14, memW) + 0.5) -- 470
+		vigA = math.floor(lerp(134, 96, memW) + 0.5) -- 471
+		rainAlpha = (1 - memW * 0.72) * 0.85 -- 472
+		if memW > 0.04 then -- 472
+			fillRadialGlow( -- 476
+				glowDraw, -- 477
+				w * 0.5, -- 478
+				h * 0.52, -- 479
+				w * 0.55, -- 480
+				h * 0.52, -- 481
+				Color( -- 482
+					246, -- 482
+					194, -- 482
+					118, -- 482
+					math.floor(52 * memW + 0.5) -- 482
+				), -- 482
+				Color(212, 144, 68, 0), -- 483
+				16 -- 484
+			) -- 484
+		end -- 484
+	elseif key == "village" then -- 484
+		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 488
+		local scavDist = math.abs(p.scavX - p.player.x) -- 489
+		local scavNear = p.room.scavenger ~= nil and clamp01(1 - scavDist / 260) * ((p.scavState == "chase" or p.scavState == "turn") and 1 or 0.65) or 0 -- 490
+		local pulse = underTable and scavNear > 0.1 and (0.5 + 0.5 * math.sin(self.time * (5.2 + scavNear * 3.8))) * scavNear or 0 -- 493
+		washR = 10 -- 497
+		washG = 18 -- 498
+		washB = 30 -- 499
+		washA = math.floor(30 + (underTable and 12 or 0) + 0.5) -- 500
+		vigR = math.floor(6 + pulse * 20 + 0.5) -- 501
+		vigG = 10 -- 502
+		vigB = math.floor(18 - pulse * 4 + 0.5) -- 503
+		vigA = math.floor(142 + (underTable and 34 or 0) + pulse * 26 + 0.5) -- 504
+		vigSpanX = 0.2 + (underTable and 0.06 or 0) + pulse * 0.03 -- 505
+		vigSpanY = 0.18 + (underTable and 0.06 or 0) + pulse * 0.025 -- 506
+	elseif key == "forest" then -- 506
+		local creekDawn = smoothstep(p.ox + 1140, p.ox + 1450, p.player.x) -- 508
+		washR = math.floor(lerp(10, 42, creekDawn) + 0.5) -- 509
+		washG = math.floor(lerp(24, 34, creekDawn) + 0.5) -- 510
+		washB = math.floor(lerp(28, 48, creekDawn) + 0.5) -- 511
+		washA = math.floor(lerp(26, 14, creekDawn) + 0.5) -- 512
+		vigR = math.floor(lerp(7, 14, creekDawn) + 0.5) -- 513
+		vigG = math.floor(lerp(14, 15, creekDawn) + 0.5) -- 514
+		vigB = math.floor(lerp(18, 22, creekDawn) + 0.5) -- 515
+		vigA = math.floor(lerp(140, 102, creekDawn) + 0.5) -- 516
+		local shaftVis = 1 - creekDawn * 0.85 -- 519
+		if shaftVis > 0.04 then -- 519
+			local sway = math.sin(self.time * 0.45) * 18 * fxScale -- 521
+			local aTop = math.floor(24 * shaftVis + 0.5) -- 522
+			local cTop = Color(148, 192, 214, aTop) -- 523
+			local cBot = Color(120, 168, 194, 0) -- 524
+			fillGradQuad( -- 525
+				glowDraw, -- 525
+				w * 0.24 + sway, -- 526
+				h, -- 526
+				cTop, -- 526
+				w * 0.34 + sway, -- 527
+				h, -- 527
+				cTop, -- 527
+				w * 0.2 + sway, -- 528
+				h * 0.12, -- 528
+				cBot, -- 528
+				w * 0.06 + sway, -- 529
+				h * 0.12, -- 529
+				cBot -- 529
+			) -- 529
+			fillGradQuad( -- 530
+				glowDraw, -- 530
+				w * 0.66 - sway * 0.7, -- 531
+				h, -- 531
+				cTop, -- 531
+				w * 0.75 - sway * 0.7, -- 532
+				h, -- 532
+				cTop, -- 532
+				w * 0.6 - sway * 0.7, -- 533
+				h * 0.14, -- 533
+				cBot, -- 533
+				w * 0.47 - sway * 0.7, -- 534
+				h * 0.14, -- 534
+				cBot -- 534
+			) -- 534
+		end -- 534
+		if creekDawn > 0.04 then -- 534
+			fillRadialGlow( -- 539
+				glowDraw, -- 540
+				w * 0.76, -- 541
+				h * 0.72, -- 542
+				w * 0.48, -- 543
+				h * 0.34, -- 544
+				Color( -- 545
+					238, -- 545
+					198, -- 545
+					146, -- 545
+					math.floor(54 * creekDawn + 0.5) -- 545
+				), -- 545
+				Color(148, 162, 198, 0), -- 546
+				16 -- 547
+			) -- 547
+		end -- 547
+	elseif key == "tower" then -- 547
+		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 551
+		local warmT = indoors and ((p.phase == "tower-given" or p.phase == "tower-end") and 1 or smoothstep(p.ox + 455, p.ox + 560, p.player.x)) or 0 -- 552
+		washR = math.floor(lerp(16, 196, warmT) + 0.5) -- 555
+		washG = math.floor(lerp(24, 144, warmT) + 0.5) -- 556
+		washB = math.floor(lerp(38, 76, warmT) + 0.5) -- 557
+		washA = math.floor(lerp(18, 16, warmT) + 0.5) -- 558
+		vigR = math.floor(lerp(8, 22, warmT) + 0.5) -- 559
+		vigG = math.floor(lerp(12, 14, warmT) + 0.5) -- 560
+		vigB = math.floor(lerp(22, 10, warmT) + 0.5) -- 561
+		vigA = math.floor(lerp(116, 86, warmT) + 0.5) -- 562
+		if warmT > 0.1 then -- 562
+			local flick = 0.93 + 0.07 * math.sin(self.time * 3.2) -- 565
+			fillRadialGlow( -- 566
+				glowDraw, -- 567
+				w * 0.68, -- 568
+				h * 0.56, -- 569
+				w * 0.48, -- 570
+				h * 0.46, -- 571
+				Color( -- 572
+					248, -- 572
+					196, -- 572
+					114, -- 572
+					math.floor(36 * warmT * flick + 0.5) -- 572
+				), -- 572
+				Color(218, 142, 64, 0), -- 573
+				16 -- 574
+			) -- 574
+		end -- 574
 	end -- 574
-	self.lastVignette = clamp01(vigA / 200) -- 577
-	self.lastWashAlpha = clamp01(washA / 255) -- 578
-	self.lastRainIntensity = clamp01(rainAlpha) -- 579
+	if washA > 1 then -- 574
+		overlayDraw:drawRect( -- 581
+			Rect(0, 0, w, h), -- 581
+			Color(washR, washG, washB, washA) -- 581
+		) -- 581
+	end -- 581
+	if rainAlpha > 0.04 then -- 581
+		local ri = 0 -- 586
+		do -- 586
+			ri = 0 -- 587
+			while ri < #self.rainPool do -- 587
+				local drop = self.rainPool[ri + 1] -- 588
+				local rx = drop.fx * w -- 589
+				local ry = drop.fy * h -- 590
+				local rLen = drop.len * fxScale -- 591
+				local ra = math.floor(68 * drop.alpha * rainAlpha + 0.5) -- 592
+				glowDraw:drawSegment( -- 593
+					Vec2(rx, ry), -- 594
+					Vec2(rx + rLen * 0.22, ry + rLen), -- 595
+					0.85 * fxScale, -- 596
+					Color(168, 194, 222, ra) -- 597
+				) -- 597
+				ri = ri + 1 -- 587
+			end -- 587
+		end -- 587
+	end -- 587
+	if vigA > 2 then -- 587
+		self:drawVignette( -- 604
+			overlayDraw, -- 604
+			w, -- 604
+			h, -- 604
+			vigR, -- 604
+			vigG, -- 604
+			vigB, -- 604
+			vigA, -- 604
+			vigSpanX, -- 604
+			vigSpanY -- 604
+		) -- 604
+	end -- 604
+	self.lastVignette = clamp01(vigA / 200) -- 607
+	self.lastWashAlpha = clamp01(washA / 255) -- 608
+	self.lastRainIntensity = clamp01(rainAlpha) -- 609
 end -- 313
-function AtmosphereGradeSystem.prototype.drawVignette(self, draw, w, h, r, g, b, alpha, spanXFrac, spanYFrac) -- 582
-	local edgeX = w * spanXFrac -- 593
-	local edgeY = h * spanYFrac -- 594
-	local cEdge = Color( -- 595
-		r, -- 595
-		g, -- 595
-		b, -- 595
-		math.min(220, alpha) -- 595
-	) -- 595
-	local cZero = Color(r, g, b, 0) -- 596
-	fillHGradRect( -- 597
-		draw, -- 597
-		0, -- 597
-		0, -- 597
-		edgeX, -- 597
-		h, -- 597
-		cEdge, -- 597
-		cZero -- 597
-	) -- 597
-	fillHGradRect( -- 598
-		draw, -- 598
-		w - edgeX, -- 598
-		0, -- 598
-		edgeX, -- 598
-		h, -- 598
-		cZero, -- 598
-		cEdge -- 598
-	) -- 598
-	fillVGradRect( -- 599
-		draw, -- 599
-		0, -- 599
-		0, -- 599
-		w, -- 599
-		edgeY, -- 599
-		cEdge, -- 599
-		cZero -- 599
-	) -- 599
-	fillVGradRect( -- 600
-		draw, -- 600
-		0, -- 600
-		h - edgeY, -- 600
-		w, -- 600
-		edgeY, -- 600
-		cZero, -- 600
-		cEdge -- 600
-	) -- 600
-end -- 582
-function AtmosphereGradeSystem.prototype.getDebugState(self) -- 603
-	return { -- 604
-		saturation = self.currentSat, -- 605
-		targetSaturation = self.targetSat, -- 606
-		postEffectActive = self.postEffectMounted, -- 607
-		shaderSupported = self.shaderSupported, -- 608
-		postEffectMode = self.postFxMode, -- 609
-		vignetteStrength = self.lastVignette, -- 610
-		washAlpha = self.lastWashAlpha, -- 611
-		rainIntensity = self.lastRainIntensity, -- 612
-		modeTag = self.modeTag -- 613
-	} -- 613
-end -- 603
-return ____exports -- 603
+function AtmosphereGradeSystem.prototype.drawVignette(self, draw, w, h, r, g, b, alpha, spanXFrac, spanYFrac) -- 612
+	local edgeX = w * spanXFrac -- 623
+	local edgeY = h * spanYFrac -- 624
+	local cEdge = Color( -- 625
+		r, -- 625
+		g, -- 625
+		b, -- 625
+		math.min(220, alpha) -- 625
+	) -- 625
+	local cZero = Color(r, g, b, 0) -- 626
+	fillHGradRect( -- 627
+		draw, -- 627
+		0, -- 627
+		0, -- 627
+		edgeX, -- 627
+		h, -- 627
+		cEdge, -- 627
+		cZero -- 627
+	) -- 627
+	fillHGradRect( -- 628
+		draw, -- 628
+		w - edgeX, -- 628
+		0, -- 628
+		edgeX, -- 628
+		h, -- 628
+		cZero, -- 628
+		cEdge -- 628
+	) -- 628
+	fillVGradRect( -- 629
+		draw, -- 629
+		0, -- 629
+		0, -- 629
+		w, -- 629
+		edgeY, -- 629
+		cEdge, -- 629
+		cZero -- 629
+	) -- 629
+	fillVGradRect( -- 630
+		draw, -- 630
+		0, -- 630
+		h - edgeY, -- 630
+		w, -- 630
+		edgeY, -- 630
+		cZero, -- 630
+		cEdge -- 630
+	) -- 630
+end -- 612
+function AtmosphereGradeSystem.prototype.getDebugState(self) -- 633
+	return { -- 634
+		saturation = self.currentSat, -- 635
+		targetSaturation = self.targetSat, -- 636
+		postEffectActive = self.postEffectMounted, -- 637
+		shaderSupported = self.shaderSupported, -- 638
+		postEffectMode = self.postFxMode, -- 639
+		vignetteStrength = self.lastVignette, -- 640
+		washAlpha = self.lastWashAlpha, -- 641
+		rainIntensity = self.lastRainIntensity, -- 642
+		modeTag = self.modeTag -- 643
+	} -- 643
+end -- 633
+return ____exports -- 633

@@ -35,18 +35,33 @@ export class Escort {
     knock2 = false;
     /** 当前要走的脚底 x。 */
     targetX = 0;
+    /** 当前要走的脚底 3D 纵深 depth。 */
+    targetDepth = 0;
     /** 给 HUD 的一句话。 */
     note = "";
 
     private coverTick = 0;
     private dangerIds: number[] = [];
     private safeX: number;
+    private safeDepth: number;
     private followGap: number;
 
-    constructor(safeX: number, followGap: number = FOLLOW_GAP) {
+    constructor(safeX: number, followGap: number = FOLLOW_GAP, safeDepth: number = 0) {
         this.safeX = safeX;
+        this.safeDepth = safeDepth;
         this.followGap = followGap;
         this.targetX = safeX;
+        this.targetDepth = safeDepth;
+    }
+
+    /** 动态刷新就近 3D 掩体避险点（用于无缝大图随战斗推进更新掩体锚点）。 */
+    setSafeAnchor(x: number, depth: number = 0): void {
+        this.safeX = x;
+        this.safeDepth = depth;
+        if (this.state === "seekCover") {
+            this.targetX = x;
+            this.targetDepth = depth;
+        }
     }
 
     /** 已经停步（站住、不再跟随）。 */
@@ -73,8 +88,15 @@ export class Escort {
     /**
      * 读到一次危险。exposed 为假（被柜台挡住、站得远、周戍挡在中间）时不结算。
      * 同一个 id 第二次派发只返回当前恐惧，不再加格。
+     * 支持可选二维 3D 掩体避险锚点 (coverAnchor)，供小满立体绕障躲避。
      */
-    applyDanger(id: number, exposed: boolean, childX: number): number {
+    applyDanger(
+        id: number,
+        exposed: boolean,
+        childX: number,
+        childDepth: number = 0,
+        coverAnchor?: { x: number; depth: number },
+    ): number {
         if (!exposed) {
             return this.fear;
         }
@@ -89,20 +111,34 @@ export class Escort {
             // 三格：停在当前脚下，清空移动目标。
             this.state = "frozen";
             this.targetX = childX;
+            this.targetDepth = childDepth;
             this.note = "三格 · 蹲下捂耳";
         } else {
             this.state = "seekCover";
+            if (coverAnchor !== undefined) {
+                this.safeX = coverAnchor.x;
+                this.safeDepth = coverAnchor.depth;
+            }
             this.targetX = this.safeX;
-            this.note = "跑向安全锚";
+            this.targetDepth = this.safeDepth;
+            this.note = "跑向掩体躲避";
         }
         return this.fear;
     }
 
     /**
-     * 每步推进安抚与躲藏，并重算跟随目标。
+     * 每步推进安抚与躲藏，并重算二维 (targetX, targetDepth) 立体跟随目标。
      * @returns 本步是否吃掉了 E（Play 据此不再触发敲木板 / 车把）。
      */
-    update(input: Input, playerX: number, playerFacing: number, childX: number, distance: number): boolean {
+    update(
+        input: Input,
+        playerX: number,
+        playerFacing: number,
+        childX: number,
+        distance: number,
+        playerDepth: number = 0,
+        childDepth: number = 0,
+    ): boolean {
         if (this.state === "frozen") {
             if (input.interact.pressed && distance <= CALM_REACH) {
                 this.state = "calming";
@@ -144,19 +180,23 @@ export class Escort {
 
         if (this.state === "seekCover") {
             this.targetX = this.safeX;
-            if (Math.abs(this.safeX - childX) < STOP_GAP) {
+            this.targetDepth = this.safeDepth;
+            const dx = this.safeX - childX;
+            const dz = this.safeDepth - childDepth;
+            if (Math.sqrt(dx * dx + dz * dz) < STOP_GAP + 6) {
                 this.state = "sheltered";
                 this.coverTick = COVER_TICKS;
-                this.note = "缩在柜台后，捂住耳朵";
+                this.note = "缩在掩体后，捂住耳朵";
             }
             return false;
         }
 
         this.targetX = playerX - playerFacing * this.followGap;
+        this.targetDepth = playerDepth;
         return false;
     }
 
-    /** 想要的移动方向：-1 / 0 / 1。停步状态一律 0。 */
+    /** 想要的水平移动方向：-1 / 0 / 1。停步状态一律 0。 */
     moveDir(childX: number): number {
         if (this.stopped) {
             return 0;
@@ -166,6 +206,21 @@ export class Escort {
             return 1;
         }
         if (dx < -STOP_GAP) {
+            return -1;
+        }
+        return 0;
+    }
+
+    /** 想要的纵深移动方向：-1 / 0 / 1。停步状态一律 0。 */
+    moveDepthDir(childDepth: number): number {
+        if (this.stopped) {
+            return 0;
+        }
+        const dz = this.targetDepth - childDepth;
+        if (dz > STOP_GAP) {
+            return 1;
+        }
+        if (dz < -STOP_GAP) {
             return -1;
         }
         return 0;

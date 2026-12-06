@@ -2233,12 +2233,12 @@ export function resolveObjectiveGuide(p: Play, assistHintsEnabled: boolean): Obj
                 const needReturn = !p.gateNeedConfirm && partnerReady && !atWinch;
                 const urgent = p.gateNeedConfirm || needReturn;
                 const headline = p.gateNeedConfirm
-                    ? (nearWinch ? "按 [E] 确认重新开启 45 秒守门" : ("前往" + sideZh + "绞盘按 [E] 重新开启 45 秒守门"))
+                    ? (nearWinch ? "按 [E] 确认重新开启 35 秒守门" : ("前往" + sideZh + "绞盘按 [E] 重新开启 35 秒守门"))
                     : (needReturn
                         ? ("小满已到门洞 —— 速到" + sideZh + "绞盘中道（或近处按 [E]）开启守点")
                         : (atWinch
-                            ? "守在绞盘处，待小满至右侧门洞即开启 45 秒守点"
-                            : ("前往" + sideZh + "绞盘就位，待小满至门洞开启 45 秒守点")));
+                            ? "守在绞盘处，待小满至右侧门洞即开启 35 秒守点"
+                            : ("前往" + sideZh + "绞盘就位，待小满至门洞开启 35 秒守点")));
                 return {
                     actorRole: "zhoushu",
                     cue: p.gateNeedConfirm ? "警" : "守",

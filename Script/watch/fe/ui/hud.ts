@@ -8,7 +8,6 @@
 import { Color, DrawNode, Rect, TextAlign, Vec2 } from "Dora";
 import { Play } from "Script/watch/play";
 import { talentNames } from "Script/watch/run";
-import { DEPTH_Y_SCALE } from "Script/watch/depth";
 import { FEAR_MAX } from "Script/watch/escort";
 import { GamepadLayout, InputMode } from "Script/watch/controls_config";
 import { SafeInsets, ZERO_SAFE_INSETS } from "Script/watch/platform";
@@ -16,7 +15,7 @@ import { getActiveTarget } from "Script/watch/target";
 import { WorldPrompt, deriveWorldPrompt } from "Script/watch/fe/adapter";
 import { AssetSlotHost } from "Script/watch/fe/assets";
 import { CameraDirector } from "Script/watch/fe/camera";
-import { VfxSystem } from "Script/watch/fe/renderer/vfx";
+import { ImpactState } from "Script/watch/fe/renderer/impact_state";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import {
     PALETTE,
@@ -97,7 +96,7 @@ export class HudRenderer {
         texts: TextPool,
         p: Play,
         cam: CameraDirector,
-        vfx: VfxSystem,
+        vfx: ImpactState,
         letterboxFrac: number,
         uiScale: number,
         assistHintsEnabled: boolean = true,
@@ -154,6 +153,7 @@ export class HudRenderer {
                     const adapted: WorldPrompt = {
                         x: prompt.x,
                         y: prompt.y,
+                        depth: prompt.depth,
                         keyTag: getActiveTarget().adaptWorldKeyTag(prompt.keyTag, inputMode, gamepadLayout),
                         label: prompt.label,
                         urgent: prompt.urgent,
@@ -164,9 +164,14 @@ export class HudRenderer {
             }
 
             if (vfx.deflectFlash > 0.25) {
-                const dx = cam.sx(vfx.deflectX) / uiScale;
-                const dy = cam.sy(vfx.deflectY) / uiScale + 34 + (1 - vfx.deflectFlash) * 16;
+                const dp = cam.worldToScreen(vfx.deflectX, vfx.deflectY, vfx.deflectDepth);
+                const dx = dp.x / uiScale;
+                const dy = dp.y / uiScale + 34 + (1 - vfx.deflectFlash) * 16;
                 texts.put("sm", "掩体挡下", dx, dy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.0, vfx.deflectFlash, 0.10);
+            }
+            if (vfx.grazeFlash > 0.20) {
+                const gp = cam.worldToScreen(p.player.x, p.player.y + p.player.h + 18, p.player.depth);
+                texts.put("sm", "身法避弹", gp.x / uiScale, gp.y / uiScale + (1 - vfx.grazeFlash) * 18, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.8, vfx.grazeFlash, 0.10);
             }
         }
 
@@ -224,7 +229,7 @@ export class HudRenderer {
         uiGlow: DrawNode.Type,
         p: Play,
         cam: CameraDirector,
-        vfx: VfxSystem,
+        vfx: ImpactState,
         letterboxFrac: number,
         uiScale: number,
         touchMode: boolean = false,
@@ -287,6 +292,17 @@ export class HudRenderer {
                     uiInkDraw.drawRect(Rect(sx + 2, barY - 2.5, segW - 4, 5), toColor(fillCol, 230 * alpha * pulse));
                 }
             }
+        }
+
+        // 第一幕（宁村夜城）铭刻 80% 同行分流朱漆刻度线（5 格血保持 >=4 格即同行团圆，跌破转朱砂警示）
+        if (p.room.key === "city_night" && segCount >= 4) {
+            const threshIdx = Math.ceil(segCount * 0.8);
+            const markX = barX + threshIdx * (segW + gap) - gap * 0.5;
+            const safeNow = p.hp >= threshIdx;
+            const markCol = safeNow ? PALETTE.amberCore : PALETTE.rouge;
+            const markPulse = safeNow ? 0.85 : (0.65 + 0.35 * Math.sin(this.time * 8.0));
+            uiInkDraw.drawSegment(Vec2(markX, barY - 8), Vec2(markX, barY + 8), 1.8, toColor(markCol, 235 * alpha * markPulse));
+            texts.put("xs", safeNow ? "80% 同行线" : "重伤将独行", markX, barY - 14, toColor(markCol), 0.5, 0.5, TextAlign.Center, 0.4, 0.88 * alpha * markPulse, 0.06);
         }
 
         const covX = barX + segCount * (segW + gap) + 6;
@@ -646,7 +662,7 @@ export class HudRenderer {
             const labelW = visualTextWidth(pr.label, 15);
             const pillW = keyW + labelW + 24;
             const padX = Math.max(115, pillW * 0.5 + 24);
-            const point = cam.worldToScreen(pr.x, pr.y);
+            const point = cam.worldToScreen(pr.x, pr.y, pr.depth ?? 0);
             const sx = Math.max(padX + safe.left, Math.min(viewW - padX - safe.right, point.x / uiScale));
             const sy = Math.max(96 + safe.bottom, Math.min(viewH - 110 - safe.top, point.y / uiScale + bob));
             if (i === 0) {
@@ -708,7 +724,7 @@ export class HudRenderer {
         uiGlow: DrawNode.Type,
         p: Play,
         cam: CameraDirector,
-        vfx: VfxSystem,
+        vfx: ImpactState,
         uiScale: number,
         touchMode: boolean,
     ): void {
@@ -734,16 +750,35 @@ export class HudRenderer {
             return;
         }
 
-        const wAim = cam.screenToWorld(p.aimX, p.aimY);
         let onEnemy = false;
+        let onKeg = false;
         let i = 0;
         for (i = 0; i < p.enemies.length; i++) {
             const e = p.enemies[i];
-            const ey = e.y + (e.depth ?? 0) * DEPTH_Y_SCALE;
-            if (e.alive && Math.abs(wAim.x - e.x) <= e.w * 0.85 && wAim.y >= ey - 6 && wAim.y <= ey + e.h + 6) {
+            if (!e.alive) continue;
+            const foot = cam.worldToScreenEx(e.x, e.y, e.depth ?? 0);
+            const head = cam.worldToScreenEx(e.x, e.y + e.h, e.depth ?? 0);
+            if (!foot.inFront || !head.inFront) continue;
+            const halfH = Math.max(18, Math.abs(head.y - foot.y) * 0.56);
+            const halfW = Math.max(16, halfH * 0.52);
+            const cy = (foot.y + head.y) * 0.5;
+            if (Math.abs(p.aimX - foot.x) <= halfW && Math.abs(p.aimY - cy) <= halfH) {
                 onEnemy = true;
+                break;
             }
         }
+        if (!onEnemy && p.kegs !== undefined) {
+            for (const kg of p.kegs) {
+                if (kg.exploded) continue;
+                const kp = cam.worldToScreenEx(kg.x, kg.y + 18, kg.depth);
+                if (kp.inFront && Math.abs(p.aimX - kp.x) <= 26 && Math.abs(p.aimY - kp.y) <= 26) {
+                    onEnemy = true;
+                    onKeg = true;
+                    break;
+                }
+            }
+        }
+        void onKeg;
 
         const col = onEnemy ? PALETTE.rouge : PALETTE.textBright;
         const gap = (onEnemy ? 5.5 : 7) + vfx.crosshairKick * 0.72;

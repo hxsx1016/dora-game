@@ -13,8 +13,8 @@ local Cache = ____Dora.Cache -- 23
 local Content = ____Dora.Content -- 23
 local Node = ____Dora.Node -- 23
 local thread = ____Dora.thread -- 23
-local ____afterimage_artifact = require("Script.watch.fe.renderer.afterimage_artifact") -- 27
-local isArtifactWeaponId = ____afterimage_artifact.isArtifactWeaponId -- 27
+local ____craft = require("watch.craft") -- 27
+local isArtifactWeaponId = ____craft.isArtifactWeaponId -- 27
 local ALL_TRACKS = { -- 114
 	"voice", -- 114
 	"wind", -- 114

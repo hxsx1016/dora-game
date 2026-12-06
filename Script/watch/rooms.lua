@@ -7,3699 +7,4044 @@ local __TS__ArrayFindIndex = ____lualib.__TS__ArrayFindIndex -- 1
 local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local ____exports = {} -- 1
-local ____depth = require("Script.watch.depth") -- 8
+local ____depth = require("watch.depth") -- 8
 local LANE_DEPTH = ____depth.LANE_DEPTH -- 8
 local LANE_ROAD = ____depth.LANE_ROAD -- 8
+local MUSEUM_DEPTH = ____depth.MUSEUM_DEPTH -- 8
 local laneFootprints = ____depth.laneFootprints -- 8
 --- 检查站：周戍把车从 640 推到 768 落入 dock，再和小满一起走到出口。
-____exports.CHECKPOINT_ROOM = { -- 286
-	key = "checkpoint", -- 287
-	name = "检查站 · 候检区 640 + 原段 1000", -- 288
-	caption = "先翻过队栏进候检区，再带小满走到柜台与安全点；末段按住 E + D 推车 128 单位入窝", -- 289
-	originX = 640, -- 291
-	minX = -640, -- 292
-	maxX = 1000, -- 293
-	height = 210, -- 294
-	depth = LANE_ROAD, -- 295
-	floors = {{y = 0, x0 = -640, x1 = 1000}}, -- 296
-	solids = {{ -- 297
-		x = -430, -- 299
-		w = 180, -- 299
-		h = 28, -- 299
-		y = 0, -- 299
-		label = "队栏 -430–-250 · 高 28", -- 299
-		lanes = {"lower", "middle"}, -- 299
-		art = "fence" -- 299
-	}, { -- 301
-		x = 240, -- 301
-		w = 100, -- 301
-		h = 44, -- 301
-		y = 0, -- 301
-		label = "柜台 240–340 · 高 44", -- 301
-		lanes = {"lower", "middle"}, -- 301
-		art = "cover_wood" -- 301
-	}, { -- 302
-		x = 890, -- 302
-		w = 36, -- 302
-		h = 122, -- 302
-		y = 0, -- 302
-		label = "检查站出口门柱", -- 302
-		lanes = {"lower", "upper"}, -- 302
-		art = "gate_post" -- 302
-	}}, -- 302
-	zones = {{ -- 304
-		x0 = 380, -- 304
-		x1 = 560, -- 304
-		y = 0, -- 304
-		h = 120, -- 304
-		tint = 1, -- 304
-		label = "危险段 380–560" -- 304
-	}}, -- 304
-	arch = { -- 305
-		x0 = 0, -- 305
-		x1 = 0, -- 305
-		y = 0, -- 305
-		h = 0, -- 305
-		label = "" -- 305
-	}, -- 305
-	stairs = {}, -- 306
-	cart = { -- 307
-		startX = 640, -- 308
-		endX = 768, -- 309
-		baseY = 0, -- 310
-		depth = LANE_DEPTH.middle, -- 311
-		bodyW = 48, -- 312
-		bodyH = 26, -- 313
-		wheelR = 12, -- 314
-		handleOffset = -40, -- 315
-		clothSide = -1 -- 316
-	}, -- 316
-	spawns = {{x = -600, y = 0, h = 56, label = "小满 -600（世界 40）"}, {x = -560, y = 0, h = 88, label = "周戍 -560（世界 80）"}}, -- 318
-	marks = {{x = 264, y = 0, kind = 1, label = "安全锚 264"}, {x = 768, y = 0, kind = 1, label = "dock 768"}, {x = 860, y = 0, kind = 2, label = "双人出口 792–928"}}, -- 322
-	dims = {{x0 = 240, x1 = 340, text = "柜台 100"}, {x0 = 640, x1 = 768, text = "推车 128 · 左柄 E+D"}, {x0 = 792, x1 = 928, text = "出口 136"}} -- 327
-} -- 327
-____exports.OUTSIDE_DEPTH = {min = -140, max = 115} -- 335
-____exports.OUTSIDE_ARCH_OPEN_DEPTH = {min = -58, max = 55} -- 336
-____exports.VILLAGE_DEPTH = {min = -130, max = 95} -- 337
-____exports.VILLAGE_TABLE_DEPTH = {min = -42, max = 42} -- 338
-____exports.FOREST_DEPTH = {min = -140, max = 100} -- 339
-____exports.TOWER_DEPTH = {min = -108, max = 110} -- 340
-function ____exports.isChild3DRoom(key) -- 342
-	return key == "outside" or key == "village" or key == "forest" or key == "tower" -- 343
-end -- 342
-____exports.SCAVENGER_DEPTH = -2 -- 347
-____exports.DOG_DEPTH = 6 -- 348
-____exports.CULVERT = { -- 349
-	left = 564, -- 349
-	right = 636, -- 349
-	front = 30, -- 349
-	back = 95, -- 349
-	clearance = 44 -- 349
-} -- 349
-____exports.CULVERT_WALLS = {{ -- 350
-	x = 556, -- 351
-	w = 8, -- 351
-	y = 0, -- 351
-	h = 56, -- 351
-	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 351
-	label = "暗渠左壁" -- 351
-}, { -- 352
-	x = ____exports.CULVERT.right, -- 352
-	w = 8, -- 352
-	y = 0, -- 352
-	h = 56, -- 352
-	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 352
-	label = "暗渠右壁" -- 352
-}} -- 352
+____exports.CHECKPOINT_ROOM = { -- 299
+	key = "checkpoint", -- 300
+	name = "检查站 · 候检区 640 + 原段 1000", -- 301
+	caption = "先翻过队栏进候检区，再带小满走到柜台与安全点；末段按住 E + D 推车 128 单位入窝", -- 302
+	originX = 640, -- 304
+	minX = -640, -- 305
+	maxX = 1000, -- 306
+	height = 210, -- 307
+	depth = LANE_ROAD, -- 308
+	floors = {{y = 0, x0 = -640, x1 = 1000}}, -- 309
+	solids = {{ -- 310
+		x = -430, -- 312
+		w = 180, -- 312
+		h = 28, -- 312
+		y = 0, -- 312
+		label = "队栏 -430–-250 · 高 28", -- 312
+		lanes = {"lower", "middle"}, -- 312
+		art = "fence" -- 312
+	}, { -- 312
+		x = 240, -- 314
+		w = 100, -- 314
+		h = 44, -- 314
+		y = 0, -- 314
+		label = "柜台 240–340 · 高 44", -- 314
+		lanes = {"lower", "middle"}, -- 314
+		art = "cover_wood" -- 314
+	}, { -- 314
+		x = 890, -- 315
+		w = 36, -- 315
+		h = 122, -- 315
+		y = 0, -- 315
+		label = "检查站出口门柱", -- 315
+		lanes = {"lower", "upper"}, -- 315
+		art = "gate_post" -- 315
+	}}, -- 315
+	zones = {{ -- 317
+		x0 = 380, -- 317
+		x1 = 560, -- 317
+		y = 0, -- 317
+		h = 120, -- 317
+		tint = 1, -- 317
+		label = "危险段 380–560" -- 317
+	}}, -- 317
+	arch = { -- 318
+		x0 = 0, -- 318
+		x1 = 0, -- 318
+		y = 0, -- 318
+		h = 0, -- 318
+		label = "" -- 318
+	}, -- 318
+	stairs = {}, -- 319
+	cart = { -- 320
+		startX = 640, -- 321
+		endX = 768, -- 322
+		baseY = 0, -- 323
+		depth = LANE_DEPTH.middle, -- 324
+		bodyW = 48, -- 325
+		bodyH = 26, -- 326
+		wheelR = 12, -- 327
+		handleOffset = -40, -- 328
+		clothSide = -1 -- 329
+	}, -- 329
+	spawns = {{x = -600, y = 0, h = 56, label = "小满 -600（世界 40）"}, {x = -560, y = 0, h = 88, label = "周戍 -560（世界 80）"}}, -- 331
+	marks = {{x = 264, y = 0, kind = 1, label = "安全锚 264"}, {x = 768, y = 0, kind = 1, label = "dock 768"}, {x = 860, y = 0, kind = 2, label = "双人出口 792–928"}}, -- 335
+	dims = {{x0 = 240, x1 = 340, text = "柜台 100"}, {x0 = 640, x1 = 768, text = "推车 128 · 左柄 E+D"}, {x0 = 792, x1 = 928, text = "出口 136"}} -- 340
+} -- 340
+____exports.OUTSIDE_DEPTH = {min = -140, max = 115} -- 348
+____exports.OUTSIDE_ARCH_OPEN_DEPTH = {min = -58, max = 55} -- 349
+____exports.VILLAGE_DEPTH = {min = -130, max = 95} -- 350
+____exports.VILLAGE_TABLE_DEPTH = {min = -42, max = 42} -- 351
+____exports.FOREST_DEPTH = {min = -140, max = 100} -- 352
+____exports.TOWER_DEPTH = {min = -108, max = 110} -- 353
+function ____exports.isChild3DRoom(key) -- 355
+	return key == "outside" or key == "village" or key == "forest" or key == "tower" -- 356
+end -- 355
+____exports.SCAVENGER_DEPTH = -2 -- 360
+____exports.DOG_DEPTH = 6 -- 361
+____exports.CULVERT = { -- 362
+	left = 564, -- 362
+	right = 636, -- 362
+	front = 30, -- 362
+	back = 95, -- 362
+	clearance = 44 -- 362
+} -- 362
+____exports.CULVERT_WALLS = {{ -- 363
+	x = 556, -- 364
+	w = 8, -- 364
+	y = 0, -- 364
+	h = 56, -- 364
+	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 364
+	label = "暗渠左壁" -- 364
+}, { -- 364
+	x = ____exports.CULVERT.right, -- 365
+	w = 8, -- 365
+	y = 0, -- 365
+	h = 56, -- 365
+	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 365
+	label = "暗渠右壁" -- 365
+}} -- 365
 --- 城外：同一剖面里同时看上层手柄与下层拱口，这是 D1 要交的那张图。
-____exports.OUTSIDE_ROOM = { -- 356
-	key = "outside", -- 357
-	name = "城外 · 台面 y=96 / 墙根 1240", -- 358
-	caption = "走到红布车右侧，按住 E+D 拉车入窝。回左边下石阶，按住 Ctrl 蹲过矮拱，再沿墙根去找塔灯。", -- 359
-	originX = 0, -- 361
-	minX = 0, -- 362
-	maxX = 1240, -- 363
-	height = 230, -- 364
-	depth = ____exports.OUTSIDE_DEPTH, -- 365
-	floors = {{y = 0, x0 = 0, x1 = 1240}, {y = 96, x0 = 128, x1 = 512, depth = {min = -60, max = ____exports.OUTSIDE_DEPTH.max}}, {y = 64, x0 = 820, x1 = 940, depth = {min = -130, max = ____exports.OUTSIDE_DEPTH.max}}}, -- 366
-	solids = { -- 371
-		{ -- 373
-			x = 512, -- 373
-			w = 88, -- 373
-			h = 134, -- 373
-			y = 96, -- 373
-			depth = ____exports.OUTSIDE_DEPTH, -- 373
-			label = "台面右端城墙 · 下层可通" -- 373
-		}, -- 373
-		{ -- 374
-			x = 0, -- 374
-			w = 40, -- 374
-			h = 96, -- 374
-			y = 0, -- 374
-			depth = ____exports.OUTSIDE_DEPTH, -- 374
-			label = "街口" -- 374
-		}, -- 374
-		{ -- 375
-			x = 1200, -- 375
-			w = 40, -- 375
-			h = 140, -- 375
-			y = 0, -- 375
-			depth = ____exports.OUTSIDE_DEPTH, -- 375
-			label = "墙根尽头" -- 375
-		}, -- 375
-		{ -- 377
-			x = 128, -- 377
-			w = 384, -- 377
-			h = 56, -- 377
-			y = 96, -- 377
-			depth = {min = -66, max = -58}, -- 377
-			label = "台面护栏" -- 377
-		}, -- 377
-		{ -- 379
-			x = 276, -- 379
-			w = 88, -- 379
-			h = 84, -- 379
-			y = 0, -- 379
-			depth = {min = ____exports.OUTSIDE_DEPTH.min, max = -58}, -- 379
-			label = "水门水道槽 · 不可涉水" -- 379
-		}, -- 379
-		{ -- 380
-			x = 280, -- 380
-			w = 12, -- 380
-			h = 84, -- 380
-			y = 0, -- 380
-			depth = {min = 55, max = ____exports.OUTSIDE_DEPTH.max}, -- 380
-			label = "低拱左后柱" -- 380
-		}, -- 380
-		{ -- 381
-			x = 348, -- 381
-			w = 12, -- 381
-			h = 84, -- 381
-			y = 0, -- 381
-			depth = {min = 55, max = ____exports.OUTSIDE_DEPTH.max}, -- 381
-			label = "低拱右后柱" -- 381
-		} -- 381
-	}, -- 381
-	zones = {}, -- 383
-	arch = { -- 384
-		x0 = 280, -- 384
-		x1 = 360, -- 384
-		y = 0, -- 384
-		h = 44, -- 384
-		thickness = 12, -- 384
-		depth = {min = -58, max = ____exports.OUTSIDE_DEPTH.max}, -- 384
-		label = "拱 280–360 · 净高 44" -- 384
-	}, -- 384
-	stairs = {{ -- 385
-		x0 = 56, -- 386
-		x1 = 128, -- 386
-		y0 = 0, -- 386
-		y1 = 96, -- 386
-		steps = 5, -- 386
-		depth = {min = -75, max = 75}, -- 386
-		label = "石阶 0–96（每级 19.2 可直走）" -- 386
-	}, { -- 387
-		x0 = 700, -- 387
-		x1 = 820, -- 387
-		y0 = 0, -- 387
-		y1 = 64, -- 387
-		steps = 3, -- 387
-		depth = {min = -75, max = 75}, -- 387
-		label = "墙根石阶 0 / 16 / 32 / 48 / 64" -- 387
-	}}, -- 387
-	cart = { -- 389
-		startX = 304, -- 390
-		endX = 432, -- 391
-		baseY = 96, -- 392
-		bodyW = 48, -- 393
-		bodyH = 26, -- 394
-		wheelR = 12, -- 395
-		handleOffset = 40, -- 396
-		clothSide = -1 -- 397
+____exports.OUTSIDE_ROOM = { -- 369
+	key = "outside", -- 370
+	name = "城外 · 台面 y=96 / 墙根 1240", -- 371
+	caption = "走到红布车右侧，按住 E+D 拉车入窝。回左边下石阶，按住 Ctrl 蹲过矮拱，再沿墙根去找塔灯。", -- 372
+	originX = 0, -- 374
+	minX = 0, -- 375
+	maxX = 1240, -- 376
+	height = 230, -- 377
+	depth = ____exports.OUTSIDE_DEPTH, -- 378
+	floors = {{y = 0, x0 = 0, x1 = 1240}, {y = 96, x0 = 128, x1 = 512, depth = {min = -60, max = ____exports.OUTSIDE_DEPTH.max}}, {y = 64, x0 = 820, x1 = 940, depth = {min = -130, max = ____exports.OUTSIDE_DEPTH.max}}}, -- 379
+	solids = { -- 384
+		{ -- 386
+			x = 512, -- 386
+			w = 88, -- 386
+			h = 134, -- 386
+			y = 96, -- 386
+			depth = ____exports.OUTSIDE_DEPTH, -- 386
+			label = "台面右端城墙 · 下层可通" -- 386
+		}, -- 386
+		{ -- 387
+			x = 0, -- 387
+			w = 40, -- 387
+			h = 96, -- 387
+			y = 0, -- 387
+			depth = ____exports.OUTSIDE_DEPTH, -- 387
+			label = "街口" -- 387
+		}, -- 387
+		{ -- 388
+			x = 1200, -- 388
+			w = 40, -- 388
+			h = 140, -- 388
+			y = 0, -- 388
+			depth = ____exports.OUTSIDE_DEPTH, -- 388
+			label = "墙根尽头" -- 388
+		}, -- 388
+		{ -- 390
+			x = 128, -- 390
+			w = 384, -- 390
+			h = 56, -- 390
+			y = 96, -- 390
+			depth = {min = -66, max = -58}, -- 390
+			label = "台面护栏" -- 390
+		}, -- 390
+		{ -- 392
+			x = 276, -- 392
+			w = 88, -- 392
+			h = 84, -- 392
+			y = 0, -- 392
+			depth = {min = ____exports.OUTSIDE_DEPTH.min, max = -58}, -- 392
+			label = "水门水道槽 · 不可涉水" -- 392
+		}, -- 392
+		{ -- 393
+			x = 280, -- 393
+			w = 12, -- 393
+			h = 84, -- 393
+			y = 0, -- 393
+			depth = {min = 55, max = ____exports.OUTSIDE_DEPTH.max}, -- 393
+			label = "低拱左后柱" -- 393
+		}, -- 393
+		{ -- 394
+			x = 348, -- 394
+			w = 12, -- 394
+			h = 84, -- 394
+			y = 0, -- 394
+			depth = {min = 55, max = ____exports.OUTSIDE_DEPTH.max}, -- 394
+			label = "低拱右后柱" -- 394
+		} -- 394
+	}, -- 394
+	zones = {}, -- 396
+	arch = { -- 397
+		x0 = 280, -- 397
+		x1 = 360, -- 397
+		y = 0, -- 397
+		h = 46, -- 397
+		thickness = 12, -- 397
+		depth = {min = -58, max = ____exports.OUTSIDE_DEPTH.max}, -- 397
+		label = "拱 280–360 · 净高 46" -- 397
 	}, -- 397
-	spawns = {{x = 160, y = 96, h = 56, label = "小满 160"}}, -- 399
-	marks = { -- 400
-		{x = 432, y = 96, kind = 1, label = "空窝 432"}, -- 401
-		{x = 380, y = 0, kind = 0, label = "洞后检查点 380"}, -- 402
-		{x = 520, y = 96, kind = 3, label = "石阶光 · 回首红布"}, -- 403
-		{x = 820, y = 64, kind = 3, label = "墙根石阶顶 820"}, -- 404
-		{x = 1120, y = 64, kind = 6, label = "塔灯 1120"} -- 405
-	}, -- 405
-	dims = {{x0 = 304, x1 = 432, text = "红布车入窝 · 右柄 E+D"}, {x0 = 128, x1 = 512, text = "台面 384"}, {x0 = 280, x1 = 360, text = "拱 80"}, {x0 = 600, x1 = 1240, text = "墙根 640"}} -- 407
-} -- 407
-local ____temp_1 = {{y = 0, x0 = 0, x1 = 720}} -- 428
-local ____array_0 = __TS__SparseArrayNew( -- 428
-	{ -- 430
-		x = 0, -- 430
-		w = 30, -- 430
-		h = 220, -- 430
-		y = 0, -- 430
-		depth = ____exports.VILLAGE_DEPTH, -- 430
-		label = "左院墙" -- 430
-	}, -- 430
-	{ -- 431
-		x = 96, -- 431
-		w = 32, -- 431
-		h = 52, -- 431
-		y = 0, -- 431
-		depth = {min = -44, max = 44}, -- 431
-		label = "瓶架", -- 431
-		art = "cover_wood" -- 431
-	}, -- 431
-	table.unpack(____exports.CULVERT_WALLS) -- 433
-) -- 433
-__TS__SparseArrayPush(____array_0, { -- 434
-	x = ____exports.CULVERT.left, -- 434
-	w = ____exports.CULVERT.right - ____exports.CULVERT.left, -- 434
-	y = ____exports.CULVERT.clearance, -- 434
-	h = 12, -- 434
-	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 434
-	label = "暗渠横梁" -- 434
-}, { -- 435
-	x = 672, -- 435
-	w = 48, -- 435
-	h = 96, -- 435
-	y = 0, -- 435
-	depth = ____exports.VILLAGE_DEPTH, -- 435
-	label = "院墙" -- 435
-}) -- 435
+	stairs = {{ -- 398
+		x0 = 56, -- 399
+		x1 = 128, -- 399
+		y0 = 0, -- 399
+		y1 = 96, -- 399
+		steps = 5, -- 399
+		depth = {min = -75, max = 75}, -- 399
+		label = "石阶 0–96（每级 19.2 可直走）" -- 399
+	}, { -- 399
+		x0 = 700, -- 400
+		x1 = 820, -- 400
+		y0 = 0, -- 400
+		y1 = 64, -- 400
+		steps = 3, -- 400
+		depth = {min = -75, max = 75}, -- 400
+		label = "墙根石阶 0 / 16 / 32 / 48 / 64" -- 400
+	}}, -- 400
+	cart = { -- 402
+		startX = 304, -- 403
+		endX = 432, -- 404
+		baseY = 96, -- 405
+		bodyW = 48, -- 406
+		bodyH = 26, -- 407
+		wheelR = 12, -- 408
+		handleOffset = 40, -- 409
+		clothSide = -1 -- 410
+	}, -- 410
+	spawns = {{x = 160, y = 96, h = 56, label = "小满 160"}}, -- 412
+	marks = { -- 413
+		{x = 432, y = 96, kind = 1, label = "空窝 432"}, -- 414
+		{x = 380, y = 0, kind = 0, label = "洞后检查点 380"}, -- 415
+		{x = 520, y = 96, kind = 3, label = "石阶光 · 回首红布"}, -- 416
+		{x = 820, y = 64, kind = 3, label = "墙根石阶顶 820"}, -- 417
+		{x = 1120, y = 64, kind = 6, label = "塔灯 1120"} -- 418
+	}, -- 418
+	dims = {{x0 = 304, x1 = 432, text = "红布车入窝 · 右柄 E+D"}, {x0 = 128, x1 = 512, text = "台面 384"}, {x0 = 280, x1 = 360, text = "拱 80"}, {x0 = 600, x1 = 1240, text = "墙根 640"}} -- 420
+} -- 420
+local ____temp_1 = {{y = 0, x0 = 0, x1 = 720}} -- 441
+local ____array_0 = __TS__SparseArrayNew( -- 441
+	{ -- 443
+		x = 0, -- 443
+		w = 30, -- 443
+		h = 220, -- 443
+		y = 0, -- 443
+		depth = ____exports.VILLAGE_DEPTH, -- 443
+		label = "左院墙" -- 443
+	}, -- 443
+	{ -- 444
+		x = 96, -- 444
+		w = 32, -- 444
+		h = 52, -- 444
+		y = 0, -- 444
+		depth = {min = -44, max = 44}, -- 444
+		label = "瓶架", -- 444
+		art = "cover_wood" -- 444
+	}, -- 444
+	table.unpack(____exports.CULVERT_WALLS) -- 446
+) -- 446
+__TS__SparseArrayPush(____array_0, { -- 446
+	x = ____exports.CULVERT.left, -- 447
+	w = ____exports.CULVERT.right - ____exports.CULVERT.left, -- 447
+	y = ____exports.CULVERT.clearance, -- 447
+	h = 12, -- 447
+	depth = {min = ____exports.CULVERT.front, max = ____exports.CULVERT.back}, -- 447
+	label = "暗渠横梁" -- 447
+}, { -- 447
+	x = 672, -- 448
+	w = 48, -- 448
+	h = 96, -- 448
+	y = 0, -- 448
+	depth = ____exports.VILLAGE_DEPTH, -- 448
+	label = "院墙" -- 448
+}) -- 448
 --- 村口：瓶架 112、观察位 160、木桌 304–416（真实 3D 占位 depth [-42,+42]，桌下净高 44，桌前可绕但暴露）、
 -- 第一院通行线 440、软土 272、砖地 608、拾荒者巡逻 464–512（支持跨纵深警戒与追捕）。
-____exports.VILLAGE_ROOM = { -- 419
-	key = "village", -- 420
-	originX = 0, -- 421
-	name = "村口 · 架、桌、砖地", -- 422
-	caption = "点 E 拾瓶，按住 F 瞄，松手投；引开拾荒者后可钻桌下隐蔽，也可趁隙从桌前绕过", -- 423
-	minX = 0, -- 424
-	maxX = 720, -- 425
-	height = 200, -- 426
-	depth = ____exports.VILLAGE_DEPTH, -- 427
-	floors = ____temp_1, -- 428
-	solids = {__TS__SparseArraySpread(____array_0)}, -- 429
-	zones = { -- 437
-		{ -- 438
-			x0 = 256, -- 438
-			x1 = 288, -- 438
-			y = 0, -- 438
-			h = 6, -- 438
-			tint = 2, -- 438
-			label = "软土 272" -- 438
-		}, -- 438
-		{ -- 439
-			x0 = 440, -- 439
-			x1 = 448, -- 439
-			y = 0, -- 439
-			h = 120, -- 439
-			tint = 4, -- 439
-			label = "通行线 440" -- 439
-		}, -- 439
-		{ -- 440
-			x0 = 532, -- 440
-			x1 = 564, -- 440
-			y = 0, -- 440
-			h = 6, -- 440
-			tint = 4, -- 440
-			label = "铁盆 548" -- 440
-		}, -- 440
-		{ -- 441
-			x0 = 592, -- 441
-			x1 = 624, -- 441
-			y = 0, -- 441
-			h = 6, -- 441
-			tint = 3, -- 441
-			label = "砖地 608" -- 441
-		}, -- 441
-		{ -- 442
-			x0 = 560, -- 442
-			x1 = 640, -- 442
-			y = 0, -- 442
-			h = 6, -- 442
-			tint = 1, -- 442
-			label = "暗渠口 560–640 · 蹲下钻" -- 442
-		} -- 442
-	}, -- 442
-	arch = { -- 444
-		x0 = 304, -- 444
-		x1 = 416, -- 444
-		y = 0, -- 444
-		h = 44, -- 444
-		thickness = 6, -- 444
-		depth = ____exports.VILLAGE_TABLE_DEPTH, -- 444
-		label = "桌下 304–416 · 净高 44" -- 444
-	}, -- 444
-	stairs = {}, -- 445
-	cart = { -- 446
-		startX = 0, -- 446
-		endX = 0, -- 446
-		baseY = 0, -- 446
-		bodyW = 0, -- 446
-		bodyH = 0, -- 446
-		wheelR = 0, -- 446
-		handleOffset = 0, -- 446
-		clothSide = 1 -- 446
-	}, -- 446
-	spawns = {{x = 160, y = 0, h = 56, label = "小满 160"}}, -- 447
-	marks = {{x = 548, y = 0, kind = 5, label = "铁盆落点 548"}, {x = 608, y = 0, kind = 5, label = "砖地落点 608"}, {x = 440, y = 0, kind = 4, label = "通行线 440"}, {x = 600, y = 0, kind = 1, label = "暗渠口 600"}}, -- 448
-	dims = {{x0 = 96, x1 = 128, text = "瓶架"}, {x0 = 304, x1 = 416, text = "桌下 112"}, {x0 = 464, x1 = 512, text = "巡逻 48"}, {x0 = 560, x1 = 640, text = "暗渠 80"}}, -- 454
-	scavenger = { -- 460
-		x0 = 464, -- 461
-		x1 = 512, -- 462
-		y = 0, -- 463
-		h = 82, -- 464
-		patrolSpeed = 40, -- 465
-		approachSpeed = 64, -- 466
-		hearTicks = 18, -- 467
-		stallTicks = 120, -- 468
-		range = 480 -- 469
-	}, -- 469
-	bottle = {x = 112, y = 52}, -- 471
-	brickX = 608, -- 472
-	basinX = 548, -- 473
-	softX = 272, -- 474
-	passLine = 440 -- 475
-} -- 475
+____exports.VILLAGE_ROOM = { -- 432
+	key = "village", -- 433
+	originX = 0, -- 434
+	name = "村口 · 架、桌、砖地", -- 435
+	caption = "点 E 拾瓶，按住 F 瞄，松手投；引开拾荒者后可钻桌下隐蔽，也可趁隙从桌前绕过", -- 436
+	minX = 0, -- 437
+	maxX = 720, -- 438
+	height = 200, -- 439
+	depth = ____exports.VILLAGE_DEPTH, -- 440
+	floors = ____temp_1, -- 441
+	solids = {__TS__SparseArraySpread(____array_0)}, -- 442
+	zones = { -- 450
+		{ -- 451
+			x0 = 256, -- 451
+			x1 = 288, -- 451
+			y = 0, -- 451
+			h = 6, -- 451
+			tint = 2, -- 451
+			label = "软土 272" -- 451
+		}, -- 451
+		{ -- 452
+			x0 = 440, -- 452
+			x1 = 448, -- 452
+			y = 0, -- 452
+			h = 120, -- 452
+			tint = 4, -- 452
+			label = "通行线 440" -- 452
+		}, -- 452
+		{ -- 453
+			x0 = 532, -- 453
+			x1 = 564, -- 453
+			y = 0, -- 453
+			h = 6, -- 453
+			tint = 4, -- 453
+			label = "铁盆 548" -- 453
+		}, -- 453
+		{ -- 454
+			x0 = 592, -- 454
+			x1 = 624, -- 454
+			y = 0, -- 454
+			h = 6, -- 454
+			tint = 3, -- 454
+			label = "砖地 608" -- 454
+		}, -- 454
+		{ -- 455
+			x0 = 560, -- 455
+			x1 = 640, -- 455
+			y = 0, -- 455
+			h = 6, -- 455
+			tint = 1, -- 455
+			label = "暗渠口 560–640 · 蹲下钻" -- 455
+		} -- 455
+	}, -- 455
+	arch = { -- 457
+		x0 = 304, -- 457
+		x1 = 416, -- 457
+		y = 0, -- 457
+		h = 44, -- 457
+		thickness = 6, -- 457
+		depth = ____exports.VILLAGE_TABLE_DEPTH, -- 457
+		label = "桌下 304–416 · 净高 44" -- 457
+	}, -- 457
+	stairs = {}, -- 458
+	cart = { -- 459
+		startX = 0, -- 459
+		endX = 0, -- 459
+		baseY = 0, -- 459
+		bodyW = 0, -- 459
+		bodyH = 0, -- 459
+		wheelR = 0, -- 459
+		handleOffset = 0, -- 459
+		clothSide = 1 -- 459
+	}, -- 459
+	spawns = {{x = 160, y = 0, h = 56, label = "小满 160"}}, -- 460
+	marks = {{x = 548, y = 0, kind = 5, label = "铁盆落点 548"}, {x = 608, y = 0, kind = 5, label = "砖地落点 608"}, {x = 440, y = 0, kind = 4, label = "通行线 440"}, {x = 600, y = 0, kind = 1, label = "暗渠口 600"}}, -- 461
+	dims = {{x0 = 96, x1 = 128, text = "瓶架"}, {x0 = 304, x1 = 416, text = "桌下 112"}, {x0 = 464, x1 = 512, text = "巡逻 48"}, {x0 = 560, x1 = 640, text = "暗渠 80"}}, -- 467
+	scavenger = { -- 473
+		x0 = 464, -- 474
+		x1 = 512, -- 475
+		y = 0, -- 476
+		h = 82, -- 477
+		patrolSpeed = 40, -- 478
+		approachSpeed = 64, -- 479
+		hearTicks = 18, -- 480
+		stallTicks = 120, -- 481
+		range = 480 -- 482
+	}, -- 482
+	bottle = {x = 112, y = 52}, -- 484
+	brickX = 608, -- 485
+	basinX = 548, -- 486
+	softX = 272, -- 487
+	passLine = 440 -- 488
+} -- 488
 --- 剧本锚点跟着 originX 一起搬，判定仍读世界坐标。
-local function shiftStory(story, ox) -- 479
-	if story == nil then -- 480
-		return nil -- 481
-	end -- 481
-	if ox == 0 then -- 483
-		return story -- 484
-	end -- 484
-	local out = {} -- 486
-	if story.prologue ~= nil then -- 487
-		out.prologue = {giveReach = story.prologue.giveReach} -- 488
-	end -- 488
-	if story.gate ~= nil then -- 490
-		out.gate = { -- 491
-			winchX = story.gate.winchX + ox, -- 492
-			waitX = story.gate.waitX + ox, -- 493
-			doorX = story.gate.doorX + ox, -- 494
-			exitX = story.gate.exitX + ox, -- 495
-			holdTicks = story.gate.holdTicks -- 496
-		} -- 496
-	end -- 496
-	if story.gatepath ~= nil then -- 499
-		out.gatepath = {carryX = story.gatepath.carryX + ox, exitX = story.gatepath.exitX + ox, next = story.gatepath.next} -- 500
-	end -- 500
-	if story.dog ~= nil then -- 506
-		out.dog = {x0 = story.dog.x0 + ox, x1 = story.dog.x1 + ox, speed = story.dog.speed, range = story.dog.range} -- 507
-	end -- 507
-	if story.museum ~= nil then -- 509
-		out.museum = {cabinetX = story.museum.cabinetX + ox, hallX = story.museum.hallX + ox, lampX = story.museum.lampX + ox, exitX = story.museum.exitX + ox} -- 510
-	end -- 510
-	if story.tower ~= nil then -- 517
-		out.tower = {doorX = story.tower.doorX + ox, knockTicks = story.tower.knockTicks} -- 518
-	end -- 518
-	return out -- 520
-end -- 479
+local function shiftStory(story, ox) -- 492
+	if story == nil then -- 492
+		return nil -- 494
+	end -- 494
+	if ox == 0 then -- 494
+		return story -- 497
+	end -- 497
+	local out = {} -- 499
+	if story.prologue ~= nil then -- 499
+		out.prologue = {giveReach = story.prologue.giveReach} -- 501
+	end -- 501
+	if story.gate ~= nil then -- 501
+		out.gate = { -- 504
+			winchX = story.gate.winchX + ox, -- 505
+			waitX = story.gate.waitX + ox, -- 506
+			doorX = story.gate.doorX + ox, -- 507
+			exitX = story.gate.exitX + ox, -- 508
+			holdTicks = story.gate.holdTicks -- 509
+		} -- 509
+	end -- 509
+	if story.gatepath ~= nil then -- 509
+		out.gatepath = {carryX = story.gatepath.carryX + ox, exitX = story.gatepath.exitX + ox, next = story.gatepath.next} -- 513
+	end -- 513
+	if story.dog ~= nil then -- 513
+		out.dog = {x0 = story.dog.x0 + ox, x1 = story.dog.x1 + ox, speed = story.dog.speed, range = story.dog.range} -- 520
+	end -- 520
+	if story.museum ~= nil then -- 520
+		out.museum = {cabinetX = story.museum.cabinetX + ox, hallX = story.museum.hallX + ox, lampX = story.museum.lampX + ox, exitX = story.museum.exitX + ox} -- 523
+	end -- 523
+	if story.tower ~= nil then -- 523
+		out.tower = {doorX = story.tower.doorX + ox, knockTicks = story.tower.knockTicks} -- 531
+	end -- 531
+	return out -- 533
+end -- 492
 --- 序章：周戍在废墟里找到藏在倒柜后的小满，走近点 E 递出指南针（纸条夹在针套里）。
 -- 递完她开始跟随，两人一起走进街道。
-____exports.PROLOGUE_ROOM = { -- 527
-	key = "prologue", -- 528
-	originX = 0, -- 529
-	name = "序章 · 倒柜后", -- 530
-	caption = "周戍持红布袋与铜腰牌，小满藏在倒柜后；走近点 E 递过去，托孤纸条折进袋里，她开始跟随", -- 531
-	minX = 0, -- 532
-	maxX = 720, -- 533
-	height = 200, -- 534
-	depth = LANE_ROAD, -- 535
-	floors = {{y = 0, x0 = 0, x1 = 720}}, -- 536
-	solids = { -- 537
-		{ -- 538
-			x = 152, -- 538
-			w = 98, -- 538
-			h = 32, -- 538
-			y = 0, -- 538
-			label = "倒柜 152–250 · 高 32", -- 538
-			lanes = {"lower", "middle"}, -- 538
-			art = "cover_wood" -- 538
-		}, -- 538
-		{ -- 539
-			x = 648, -- 539
-			w = 30, -- 539
-			h = 118, -- 539
-			y = 0, -- 539
-			label = "出口门柱", -- 539
-			lanes = {"lower", "upper"}, -- 539
-			art = "gate_post" -- 539
-		}, -- 539
-		{ -- 540
-			x = 344, -- 540
-			w = 32, -- 540
-			h = 78, -- 540
-			y = 0, -- 540
-			label = "石柱", -- 540
-			lanes = {"lower", "middle"}, -- 540
-			art = "wall" -- 540
-		}, -- 540
-		{ -- 541
-			x = 56, -- 541
-			w = 44, -- 541
-			h = 18, -- 541
-			y = 0, -- 541
-			label = "侧灶 56–100 · 高 18", -- 541
-			decorative = true, -- 541
-			art = "stove_hearth" -- 541
-		}, -- 541
-		{ -- 542
-			x = 396, -- 542
-			w = 34, -- 542
-			h = 12, -- 542
-			y = 0, -- 542
-			label = "井沿 396–430 · 高 12", -- 542
-			decorative = true, -- 542
-			art = "well" -- 542
-		}, -- 542
-		{ -- 543
-			x = 470, -- 543
-			w = 40, -- 543
-			h = 26, -- 543
-			y = 0, -- 543
-			label = "后院矮墙 470–510 · 高 26", -- 543
-			lanes = {"lower"}, -- 543
-			art = "cover_stone" -- 543
-		} -- 543
-	}, -- 543
-	zones = {{ -- 545
-		x0 = 380, -- 546
-		x1 = 470, -- 546
-		y = 0, -- 546
-		h = 6, -- 546
-		tint = 2, -- 546
-		label = "后院旧井 380–470" -- 546
-	}}, -- 546
-	arch = { -- 548
-		x0 = 0, -- 548
-		x1 = 0, -- 548
-		y = 0, -- 548
-		h = 0, -- 548
-		label = "" -- 548
-	}, -- 548
-	stairs = {}, -- 549
-	cart = { -- 550
-		startX = 0, -- 550
-		endX = 0, -- 550
-		baseY = 0, -- 550
-		bodyW = 0, -- 550
-		bodyH = 0, -- 550
-		wheelR = 0, -- 550
-		handleOffset = 0, -- 550
-		clothSide = 1 -- 550
-	}, -- 550
-	spawns = {{x = 80, y = 0, h = 88, label = "周戍 80"}, {x = 300, y = 0, h = 56, label = "小满 300 · 柜子后面"}}, -- 551
-	marks = {{x = 300, y = 0, kind = 1, label = "柜后 300"}, {x = 430, y = 0, kind = 7, label = "旧井 430"}, {x = 660, y = 0, kind = 0, label = "门口中路 660"}}, -- 555
-	dims = {{x0 = 152, x1 = 250, text = "倒柜 98"}, {x0 = 648, x1 = 678, text = "门柱 30"}}, -- 560
-	story = {prologue = {giveReach = 46}} -- 564
-} -- 564
+____exports.PROLOGUE_ROOM = { -- 540
+	key = "prologue", -- 541
+	originX = 0, -- 542
+	name = "序章 · 倒柜后", -- 543
+	caption = "周戍持红布袋与铜腰牌，小满藏在倒柜后；走近点 E 递过去，托孤纸条折进袋里，她开始跟随", -- 544
+	minX = 0, -- 545
+	maxX = 720, -- 546
+	height = 200, -- 547
+	depth = LANE_ROAD, -- 548
+	floors = {{y = 0, x0 = 0, x1 = 720}}, -- 549
+	solids = { -- 550
+		{ -- 551
+			x = 152, -- 551
+			w = 98, -- 551
+			h = 32, -- 551
+			y = 0, -- 551
+			label = "倒柜 152–250 · 高 32", -- 551
+			lanes = {"lower", "middle"}, -- 551
+			art = "cover_wood" -- 551
+		}, -- 551
+		{ -- 552
+			x = 648, -- 552
+			w = 30, -- 552
+			h = 118, -- 552
+			y = 0, -- 552
+			label = "出口门柱", -- 552
+			lanes = {"lower", "upper"}, -- 552
+			art = "gate_post" -- 552
+		}, -- 552
+		{ -- 553
+			x = 344, -- 553
+			w = 32, -- 553
+			h = 78, -- 553
+			y = 0, -- 553
+			label = "石柱", -- 553
+			lanes = {"lower", "middle"}, -- 553
+			art = "wall" -- 553
+		}, -- 553
+		{ -- 554
+			x = 56, -- 554
+			w = 44, -- 554
+			h = 18, -- 554
+			y = 0, -- 554
+			label = "侧灶 56–100 · 高 18", -- 554
+			decorative = true, -- 554
+			art = "stove_hearth" -- 554
+		}, -- 554
+		{ -- 555
+			x = 396, -- 555
+			w = 34, -- 555
+			h = 12, -- 555
+			y = 0, -- 555
+			label = "井沿 396–430 · 高 12", -- 555
+			decorative = true, -- 555
+			art = "well" -- 555
+		}, -- 555
+		{ -- 556
+			x = 470, -- 556
+			w = 40, -- 556
+			h = 26, -- 556
+			y = 0, -- 556
+			label = "后院矮墙 470–510 · 高 26", -- 556
+			lanes = {"lower"}, -- 556
+			art = "cover_stone" -- 556
+		} -- 556
+	}, -- 556
+	zones = {{ -- 558
+		x0 = 380, -- 559
+		x1 = 470, -- 559
+		y = 0, -- 559
+		h = 6, -- 559
+		tint = 2, -- 559
+		label = "后院旧井 380–470" -- 559
+	}}, -- 559
+	arch = { -- 561
+		x0 = 0, -- 561
+		x1 = 0, -- 561
+		y = 0, -- 561
+		h = 0, -- 561
+		label = "" -- 561
+	}, -- 561
+	stairs = {}, -- 562
+	cart = { -- 563
+		startX = 0, -- 563
+		endX = 0, -- 563
+		baseY = 0, -- 563
+		bodyW = 0, -- 563
+		bodyH = 0, -- 563
+		wheelR = 0, -- 563
+		handleOffset = 0, -- 563
+		clothSide = 1 -- 563
+	}, -- 563
+	spawns = {{x = 80, y = 0, h = 88, label = "周戍 80"}, {x = 300, y = 0, h = 56, label = "小满 300 · 柜子后面"}}, -- 564
+	marks = {{x = 300, y = 0, kind = 1, label = "柜后 300"}, {x = 430, y = 0, kind = 7, label = "旧井 430"}, {x = 660, y = 0, kind = 0, label = "门口中路 660"}}, -- 568
+	dims = {{x0 = 152, x1 = 250, text = "倒柜 98"}, {x0 = 648, x1 = 678, text = "门柱 30"}}, -- 573
+	story = {prologue = {giveReach = 46}} -- 577
+} -- 577
 --- 街道：两人已经同行，第一次交火在街心柜台后，打完把柜台敲两下算解除。
 -- 一路走到检查站入口，提交进度后进入检查站。
-____exports.STREET_ROOM = { -- 571
-	key = "street", -- 572
-	originX = 0, -- 573
-	name = "街道 · 柜台与交火", -- 574
-	caption = "小满跟着走；街心柜台后有两名敌兵，点鼠标射击，清掉后一起走到检查站入口", -- 575
-	minX = 0, -- 576
-	maxX = 1000, -- 577
-	height = 210, -- 578
-	depth = LANE_ROAD, -- 579
-	floors = {{y = 0, x0 = 0, x1 = 1000}}, -- 580
-	solids = {{ -- 581
-		x = 300, -- 582
-		w = 100, -- 582
-		h = 44, -- 582
-		y = 0, -- 582
-		label = "街心柜台 300–400 · 高 44", -- 582
-		lanes = {"lower", "middle"}, -- 582
-		art = "cover_wood" -- 582
-	}, { -- 583
-		x = 620, -- 583
-		w = 60, -- 583
-		h = 36, -- 583
-		y = 0, -- 583
-		label = "街边矮墙 620", -- 583
-		lanes = {"upper"}, -- 583
-		art = "cover_stone" -- 583
-	}, { -- 584
-		x = 892, -- 584
-		w = 40, -- 584
-		h = 120, -- 584
-		y = 0, -- 584
-		label = "检查站门柱", -- 584
-		lanes = {"lower", "upper"}, -- 584
-		art = "gate_post" -- 584
-	}}, -- 584
-	zones = {}, -- 586
-	arch = { -- 587
-		x0 = 0, -- 587
-		x1 = 0, -- 587
-		y = 0, -- 587
-		h = 0, -- 587
-		label = "" -- 587
-	}, -- 587
-	stairs = {}, -- 588
-	cart = { -- 589
-		startX = 0, -- 589
-		endX = 0, -- 589
-		baseY = 0, -- 589
-		bodyW = 0, -- 589
-		bodyH = 0, -- 589
-		wheelR = 0, -- 589
-		handleOffset = 0, -- 589
-		clothSide = 1 -- 589
-	}, -- 589
-	spawns = {{x = 100, y = 0, h = 88, label = "周戍 100"}, {x = 60, y = 0, h = 56, label = "小满 60"}}, -- 590
-	marks = {{x = 900, y = 0, kind = 0, label = "检查站入口 900"}, {x = 520, y = 0, kind = 3, label = "街心 520"}}, -- 594
-	dims = {{x0 = 300, x1 = 400, text = "柜台 100"}, {x0 = 900, x1 = 1000, text = "入口 100"}} -- 598
-} -- 598
+____exports.STREET_ROOM = { -- 584
+	key = "street", -- 585
+	originX = 0, -- 586
+	name = "街道 · 柜台与交火", -- 587
+	caption = "小满跟着走；街心柜台后有两名敌兵，点鼠标射击，清掉后一起走到检查站入口", -- 588
+	minX = 0, -- 589
+	maxX = 1000, -- 590
+	height = 210, -- 591
+	depth = LANE_ROAD, -- 592
+	floors = {{y = 0, x0 = 0, x1 = 1000}}, -- 593
+	solids = {{ -- 594
+		x = 300, -- 595
+		w = 100, -- 595
+		h = 44, -- 595
+		y = 0, -- 595
+		label = "街心柜台 300–400 · 高 44", -- 595
+		lanes = {"lower", "middle"}, -- 595
+		art = "cover_wood" -- 595
+	}, { -- 595
+		x = 620, -- 596
+		w = 60, -- 596
+		h = 36, -- 596
+		y = 0, -- 596
+		label = "街边矮墙 620", -- 596
+		lanes = {"upper"}, -- 596
+		art = "cover_stone" -- 596
+	}, { -- 596
+		x = 892, -- 597
+		w = 40, -- 597
+		h = 120, -- 597
+		y = 0, -- 597
+		label = "检查站门柱", -- 597
+		lanes = {"lower", "upper"}, -- 597
+		art = "gate_post" -- 597
+	}}, -- 597
+	zones = {}, -- 599
+	arch = { -- 600
+		x0 = 0, -- 600
+		x1 = 0, -- 600
+		y = 0, -- 600
+		h = 0, -- 600
+		label = "" -- 600
+	}, -- 600
+	stairs = {}, -- 601
+	cart = { -- 602
+		startX = 0, -- 602
+		endX = 0, -- 602
+		baseY = 0, -- 602
+		bodyW = 0, -- 602
+		bodyH = 0, -- 602
+		wheelR = 0, -- 602
+		handleOffset = 0, -- 602
+		clothSide = 1 -- 602
+	}, -- 602
+	spawns = {{x = 100, y = 0, h = 88, label = "周戍 100"}, {x = 60, y = 0, h = 56, label = "小满 60"}}, -- 603
+	marks = {{x = 900, y = 0, kind = 0, label = "检查站入口 900"}, {x = 520, y = 0, kind = 3, label = "街心 520"}}, -- 607
+	dims = {{x0 = 300, x1 = 400, text = "柜台 100"}, {x0 = 900, x1 = 1000, text = "入口 100"}} -- 611
+} -- 611
 --- 城门：周戍把小满送到门洞等待点，自己回到绞盘；两人就位后开始 45 秒守点。
 -- 守满后玩家走到门边按 E 送别，接着是数到二十与交权。
-____exports.GATE_ROOM = { -- 608
-	key = "gate", -- 609
-	originX = 0, -- 610
-	name = "城门 · 45 秒守点", -- 611
-	caption = "小满到门洞 960、周戍贴住绞盘 118，两人就位开始 45 秒；守满走到门边按 E 送她", -- 612
-	minX = 0, -- 613
-	maxX = 1200, -- 614
-	height = 240, -- 615
-	depth = LANE_ROAD, -- 616
-	floors = {{y = 0, x0 = 0, x1 = 1200}}, -- 617
-	solids = { -- 618
-		{ -- 619
-			x = 40, -- 619
-			w = 60, -- 619
-			h = 60, -- 619
-			y = 0, -- 619
-			label = "绞盘 40–100 · 高 60", -- 619
-			lanes = {"middle"}, -- 619
-			art = "winch" -- 619
-		}, -- 619
-		{ -- 620
-			x = 520, -- 620
-			w = 80, -- 620
-			h = 44, -- 620
-			y = 0, -- 620
-			label = "街垒 520 · 高 44", -- 620
-			lanes = {"middle", "upper"}, -- 620
-			art = "cover_stone" -- 620
-		}, -- 620
-		{ -- 621
-			x = 840, -- 621
-			w = 24, -- 621
-			h = 160, -- 621
-			y = 0, -- 621
-			label = "城门左门柱", -- 621
-			lanes = {"lower", "upper"}, -- 621
-			art = "gate_post" -- 621
-		}, -- 621
-		{ -- 622
-			x = 1016, -- 622
-			w = 24, -- 622
-			h = 160, -- 622
-			y = 0, -- 622
-			label = "城门右门柱", -- 622
-			lanes = {"lower", "upper"}, -- 622
-			art = "gate_post" -- 622
-		}, -- 622
-		{ -- 623
-			x = 1040, -- 623
-			w = 160, -- 623
-			h = 180, -- 623
-			y = 0, -- 623
-			label = "门洞右墙 1040", -- 623
-			depth = LANE_ROAD, -- 623
-			art = "wall" -- 623
-		}, -- 623
-		{ -- 624
-			x = 840, -- 624
-			w = 200, -- 624
-			h = 56, -- 624
-			y = 160, -- 624
-			label = "门楣 840–1040", -- 624
-			depth = LANE_ROAD, -- 624
-			art = "wall" -- 624
-		} -- 624
-	}, -- 624
-	zones = {{ -- 626
-		x0 = 860, -- 627
-		x1 = 1000, -- 627
-		y = 0, -- 627
-		h = 8, -- 627
-		tint = 4, -- 627
-		label = "门洞 860–1000" -- 627
-	}}, -- 627
-	arch = { -- 629
-		x0 = 0, -- 629
-		x1 = 0, -- 629
-		y = 0, -- 629
-		h = 0, -- 629
-		label = "" -- 629
-	}, -- 629
-	stairs = {}, -- 630
-	cart = { -- 631
-		startX = 0, -- 631
-		endX = 0, -- 631
-		baseY = 0, -- 631
-		bodyW = 0, -- 631
-		bodyH = 0, -- 631
-		wheelR = 0, -- 631
-		handleOffset = 0, -- 631
-		clothSide = 1 -- 631
-	}, -- 631
-	spawns = {{x = 130, y = 0, h = 88, label = "周戍 130"}, {x = 150, y = 0, h = 56, label = "小满 150"}}, -- 632
-	marks = {{x = 118, y = 0, kind = 1, label = "绞盘站位 118"}, {x = 960, y = 0, kind = 1, label = "门洞等待点 960"}, {x = 860, y = 0, kind = 3, label = "门边 860"}, {x = 990, y = 0, kind = 3, label = "出门 990"}}, -- 636
-	dims = {{x0 = 40, x1 = 100, text = "绞盘 60"}, {x0 = 840, x1 = 1040, text = "门洞 200"}}, -- 642
-	story = {gate = { -- 648
-		winchX = 118, -- 648
-		waitX = 960, -- 648
-		doorX = 860, -- 648
-		exitX = 990, -- 648
-		holdTicks = 2700 -- 648
-	}} -- 648
-} -- 648
+____exports.GATE_ROOM = { -- 621
+	key = "gate", -- 622
+	originX = 0, -- 623
+	name = "城门 · 45 秒守点", -- 624
+	caption = "小满到门洞 960、周戍贴住绞盘 118，两人就位开始 45 秒；守满走到门边按 E 送她", -- 625
+	minX = 0, -- 626
+	maxX = 1200, -- 627
+	height = 240, -- 628
+	depth = LANE_ROAD, -- 629
+	floors = {{y = 0, x0 = 0, x1 = 1200}}, -- 630
+	solids = { -- 631
+		{ -- 632
+			x = 40, -- 632
+			w = 60, -- 632
+			h = 60, -- 632
+			y = 0, -- 632
+			label = "绞盘 40–100 · 高 60", -- 632
+			lanes = {"middle"}, -- 632
+			art = "winch" -- 632
+		}, -- 632
+		{ -- 633
+			x = 520, -- 633
+			w = 80, -- 633
+			h = 44, -- 633
+			y = 0, -- 633
+			label = "街垒 520 · 高 44", -- 633
+			lanes = {"middle", "upper"}, -- 633
+			art = "cover_stone" -- 633
+		}, -- 633
+		{ -- 634
+			x = 840, -- 634
+			w = 24, -- 634
+			h = 160, -- 634
+			y = 0, -- 634
+			label = "城门左门柱", -- 634
+			lanes = {"lower", "upper"}, -- 634
+			art = "gate_post" -- 634
+		}, -- 634
+		{ -- 635
+			x = 1016, -- 635
+			w = 24, -- 635
+			h = 160, -- 635
+			y = 0, -- 635
+			label = "城门右门柱", -- 635
+			lanes = {"lower", "upper"}, -- 635
+			art = "gate_post" -- 635
+		}, -- 635
+		{ -- 636
+			x = 1040, -- 636
+			w = 160, -- 636
+			h = 180, -- 636
+			y = 0, -- 636
+			label = "门洞右墙 1040", -- 636
+			depth = LANE_ROAD, -- 636
+			art = "wall" -- 636
+		}, -- 636
+		{ -- 637
+			x = 840, -- 637
+			w = 200, -- 637
+			h = 56, -- 637
+			y = 160, -- 637
+			label = "门楣 840–1040", -- 637
+			depth = LANE_ROAD, -- 637
+			art = "wall" -- 637
+		} -- 637
+	}, -- 637
+	zones = {{ -- 639
+		x0 = 860, -- 640
+		x1 = 1000, -- 640
+		y = 0, -- 640
+		h = 8, -- 640
+		tint = 4, -- 640
+		label = "门洞 860–1000" -- 640
+	}}, -- 640
+	arch = { -- 642
+		x0 = 0, -- 642
+		x1 = 0, -- 642
+		y = 0, -- 642
+		h = 0, -- 642
+		label = "" -- 642
+	}, -- 642
+	stairs = {}, -- 643
+	cart = { -- 644
+		startX = 0, -- 644
+		endX = 0, -- 644
+		baseY = 0, -- 644
+		bodyW = 0, -- 644
+		bodyH = 0, -- 644
+		wheelR = 0, -- 644
+		handleOffset = 0, -- 644
+		clothSide = 1 -- 644
+	}, -- 644
+	spawns = {{x = 130, y = 0, h = 88, label = "周戍 130"}, {x = 150, y = 0, h = 56, label = "小满 150"}}, -- 645
+	marks = {{x = 118, y = 0, kind = 1, label = "绞盘站位 118"}, {x = 960, y = 0, kind = 1, label = "门洞等待点 960"}, {x = 860, y = 0, kind = 3, label = "门边 860"}, {x = 990, y = 0, kind = 3, label = "出门 990"}}, -- 649
+	dims = {{x0 = 40, x1 = 100, text = "绞盘 60"}, {x0 = 840, x1 = 1040, text = "门洞 200"}}, -- 655
+	story = {gate = { -- 661
+		winchX = 118, -- 661
+		waitX = 960, -- 661
+		doorX = 860, -- 661
+		exitX = 990, -- 661
+		holdTicks = 2100 -- 661
+	}} -- 661
+} -- 661
 --- 城外巷路：男主线牵手成功后的可操控起步段。
 -- 
 -- 侧向跟拍，两人先牵着手过一段平路（0–780），到高石阶 780–860 抬 48 后
 -- 进入下一段入口（860 平台）。上背与护送试炼发生在后续段，本房只交付
 -- 「交回移动」之后的同行控制。
-____exports.GATE_PATH_ROOM = { -- 658
-	key = "gatepath", -- 659
-	originX = 0, -- 660
-	name = "城外巷路 · 兄妹同行", -- 661
-	caption = "牵着手沿平路往北；到高石阶前停住，下一段从这里接背上她", -- 662
-	minX = 0, -- 663
-	maxX = 1040, -- 664
-	height = 220, -- 665
-	depth = {min = -28, max = 28}, -- 666
-	floors = {{y = 0, x0 = 0, x1 = 1040}, {y = 48, x0 = 860, x1 = 1040}}, -- 667
-	solids = {{ -- 671
-		x = 0, -- 672
-		w = 60, -- 672
-		h = 180, -- 672
-		y = 0, -- 672
-		label = "城门内墙背影 0–60", -- 672
-		depth = {min = -28, max = 28}, -- 672
-		art = "wall" -- 672
-	}, { -- 673
-		x = 560, -- 673
-		w = 44, -- 673
-		h = 28, -- 673
-		y = 0, -- 673
-		label = "倒石 560 · 高 28", -- 673
-		depth = {min = -28, max = -4}, -- 673
-		art = "cover_stone" -- 673
-	}, { -- 674
-		x = 1000, -- 674
-		w = 40, -- 674
-		h = 200, -- 674
-		y = 0, -- 674
-		label = "巷尾石壁 1000", -- 674
-		depth = {min = -28, max = 28}, -- 674
-		art = "wall" -- 674
-	}}, -- 674
-	zones = {{ -- 676
-		x0 = 860, -- 677
-		x1 = 1000, -- 677
-		y = 48, -- 677
-		h = 6, -- 677
-		tint = 4, -- 677
-		label = "高石阶平台 860–1000" -- 677
-	}}, -- 677
-	arch = { -- 679
-		x0 = 0, -- 679
-		x1 = 0, -- 679
-		y = 0, -- 679
-		h = 0, -- 679
-		label = "" -- 679
-	}, -- 679
-	stairs = {{ -- 680
-		x0 = 780, -- 681
-		x1 = 860, -- 681
-		y0 = 0, -- 681
-		y1 = 48, -- 681
-		steps = 3, -- 681
-		label = "高石阶 0 / 16 / 32 / 48", -- 681
-		depth = {min = -28, max = 28} -- 681
-	}}, -- 681
-	cart = { -- 683
-		startX = 0, -- 683
-		endX = 0, -- 683
-		baseY = 0, -- 683
-		bodyW = 0, -- 683
-		bodyH = 0, -- 683
-		wheelR = 0, -- 683
-		handleOffset = 0, -- 683
-		clothSide = 1 -- 683
-	}, -- 683
-	spawns = {{x = 120, y = 0, h = 88, label = "周戍 120"}, {x = 150, y = 0, h = 56, label = "小满 150"}}, -- 684
-	marks = {{x = 120, y = 0, kind = 1, label = "牵头起步 120"}, {x = 520, y = 0, kind = 3, label = "袖口红布 520"}, {x = 840, y = 0, kind = 0, label = "高石阶前 840"}, {x = 980, y = 48, kind = 0, label = "下一段入口 980"}}, -- 688
-	dims = {{x0 = 0, x1 = 560, text = "平路 560"}, {x0 = 780, x1 = 860, text = "高石阶 80 · 抬 48"}, {x0 = 860, x1 = 1000, text = "平台 140"}}, -- 694
-	story = {gatepath = {carryX = 840, exitX = 955, next = "escort1"}} -- 699
-} -- 699
-____exports.FOREST_BURROW = { -- 702
-	x = 300, -- 702
-	w = 80, -- 702
-	h = 10, -- 702
-	y = 44, -- 702
-	depth = {min = -30, max = 72}, -- 702
-	label = "树根窄洞顶" -- 702
-} -- 702
+____exports.GATE_PATH_ROOM = { -- 671
+	key = "gatepath", -- 672
+	originX = 0, -- 673
+	name = "城外巷路 · 兄妹同行", -- 674
+	caption = "牵着手沿平路往北；到高石阶前停住，下一段从这里接背上她", -- 675
+	minX = 0, -- 676
+	maxX = 1040, -- 677
+	height = 220, -- 678
+	depth = {min = -28, max = 28}, -- 679
+	floors = {{y = 0, x0 = 0, x1 = 1040}, {y = 48, x0 = 860, x1 = 1040}}, -- 680
+	solids = {{ -- 684
+		x = 0, -- 685
+		w = 60, -- 685
+		h = 180, -- 685
+		y = 0, -- 685
+		label = "城门内墙背影 0–60", -- 685
+		depth = {min = -28, max = 28}, -- 685
+		art = "wall" -- 685
+	}, { -- 685
+		x = 560, -- 686
+		w = 44, -- 686
+		h = 28, -- 686
+		y = 0, -- 686
+		label = "倒石 560 · 高 28", -- 686
+		depth = {min = -28, max = -4}, -- 686
+		art = "cover_stone" -- 686
+	}, { -- 686
+		x = 1000, -- 687
+		w = 40, -- 687
+		h = 200, -- 687
+		y = 0, -- 687
+		label = "巷尾石壁 1000", -- 687
+		depth = {min = -28, max = 28}, -- 687
+		art = "wall" -- 687
+	}}, -- 687
+	zones = {{ -- 689
+		x0 = 860, -- 690
+		x1 = 1000, -- 690
+		y = 48, -- 690
+		h = 6, -- 690
+		tint = 4, -- 690
+		label = "高石阶平台 860–1000" -- 690
+	}}, -- 690
+	arch = { -- 692
+		x0 = 0, -- 692
+		x1 = 0, -- 692
+		y = 0, -- 692
+		h = 0, -- 692
+		label = "" -- 692
+	}, -- 692
+	stairs = {{ -- 693
+		x0 = 780, -- 694
+		x1 = 860, -- 694
+		y0 = 0, -- 694
+		y1 = 48, -- 694
+		steps = 3, -- 694
+		label = "高石阶 0 / 16 / 32 / 48", -- 694
+		depth = {min = -28, max = 28} -- 694
+	}}, -- 694
+	cart = { -- 696
+		startX = 0, -- 696
+		endX = 0, -- 696
+		baseY = 0, -- 696
+		bodyW = 0, -- 696
+		bodyH = 0, -- 696
+		wheelR = 0, -- 696
+		handleOffset = 0, -- 696
+		clothSide = 1 -- 696
+	}, -- 696
+	spawns = {{x = 120, y = 0, h = 88, label = "周戍 120"}, {x = 150, y = 0, h = 56, label = "小满 150"}}, -- 697
+	marks = {{x = 120, y = 0, kind = 1, label = "牵头起步 120"}, {x = 520, y = 0, kind = 3, label = "袖口红布 520"}, {x = 840, y = 0, kind = 0, label = "高石阶前 840"}, {x = 980, y = 48, kind = 0, label = "下一段入口 980"}}, -- 701
+	dims = {{x0 = 0, x1 = 560, text = "平路 560"}, {x0 = 780, x1 = 860, text = "高石阶 80 · 抬 48"}, {x0 = 860, x1 = 1000, text = "平台 140"}}, -- 707
+	story = {gatepath = {carryX = 840, exitX = 955, next = "escort1"}} -- 712
+} -- 712
+____exports.FOREST_BURROW = { -- 715
+	x = 300, -- 715
+	w = 80, -- 715
+	h = 10, -- 715
+	y = 44, -- 715
+	depth = {min = -30, max = 72}, -- 715
+	label = "树根窄洞顶" -- 715
+} -- 715
 --- 北塔森林三处可蹲伏隐蔽的高草丛（单一真源：玩法判定、3D/2D 草丛集群渲染与追逐引导光环共用，全部落在干岸与岸畔）。
-____exports.FOREST_BUSH_ZONES = {{x0 = 410, x1 = 500, depth = {min = -32, max = 68}, label = "林径草丛"}, {x0 = 805, x1 = 905, depth = {min = -32, max = 68}, label = "渠畔高草丛"}, {x0 = 1105, x1 = 1160, depth = {min = -32, max = 68}, label = "溪畔芦苇丛"}} -- 712
+____exports.FOREST_BUSH_ZONES = {{x0 = 410, x1 = 500, depth = {min = -32, max = 68}, label = "林径草丛"}, {x0 = 805, x1 = 905, depth = {min = -32, max = 68}, label = "渠畔高草丛"}, {x0 = 1105, x1 = 1160, depth = {min = -32, max = 68}, label = "溪畔芦苇丛"}} -- 725
 --- 北塔森林：小满独自走。草后可以等，狗听见脚步会转耳朵、赶来、停一会儿再回线。
 -- 最后一段从林缘自己选时机走到灯下门廊。
-____exports.FOREST_ROOM = { -- 722
-	key = "forest", -- 723
-	originX = 0, -- 724
-	name = "北塔森林 · 草与狗", -- 725
-	caption = "狗对动静比人快：草后等、Shift 慢走、蹲着过；林缘 1450 走到灯下门廊", -- 726
-	minX = 0, -- 727
-	maxX = 1600, -- 728
-	height = 200, -- 729
-	depth = ____exports.FOREST_DEPTH, -- 730
-	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 731
-	solids = { -- 732
-		____exports.FOREST_BURROW, -- 732
-		{ -- 734
-			x = 286, -- 734
-			w = 32, -- 734
-			h = 44, -- 734
-			y = 0, -- 734
-			depth = {min = 52, max = 84}, -- 734
-			label = "树根窄洞左柱" -- 734
-		}, -- 734
-		{ -- 735
-			x = 362, -- 735
-			w = 32, -- 735
-			h = 44, -- 735
-			y = 0, -- 735
-			depth = {min = 52, max = 84}, -- 735
-			label = "树根窄洞右柱" -- 735
-		}, -- 735
-		{ -- 736
-			x = 1215, -- 736
-			w = 18, -- 736
-			h = 48, -- 736
-			y = 0, -- 736
-			depth = {min = 58, max = 92}, -- 736
-			label = "溪湾石灯座" -- 736
-		}, -- 736
-		{ -- 737
-			x = 1560, -- 737
-			w = 40, -- 737
-			h = 160, -- 737
-			y = 0, -- 737
-			depth = ____exports.FOREST_DEPTH, -- 737
-			label = "林缘 1560" -- 737
-		} -- 737
-	}, -- 737
-	zones = {{ -- 739
-		x0 = 300, -- 740
-		x1 = 380, -- 740
-		y = 0, -- 740
-		h = 6, -- 740
-		tint = 2, -- 740
-		label = "树根窄洞 300–380 · 蹲行" -- 740
-	}, { -- 741
-		x0 = 700, -- 741
-		x1 = 790, -- 741
-		y = 0, -- 741
-		h = 6, -- 741
-		tint = 3, -- 741
-		label = "旧渠 700–790 · 可跑" -- 741
-	}, { -- 742
-		x0 = 1180, -- 742
-		x1 = 1260, -- 742
-		y = 0, -- 742
-		h = 6, -- 742
-		tint = 1, -- 742
-		label = "溪湾 1180–1260 · 水里灯" -- 742
-	}, { -- 743
-		x0 = 1400, -- 743
-		x1 = 1470, -- 743
-		y = 0, -- 743
-		h = 6, -- 743
-		tint = 4, -- 743
-		label = "林边 1400–1470" -- 743
-	}}, -- 743
-	arch = { -- 745
-		x0 = 0, -- 745
-		x1 = 0, -- 745
-		y = 0, -- 745
-		h = 0, -- 745
-		label = "" -- 745
-	}, -- 745
-	stairs = {{ -- 746
-		x0 = 520, -- 747
-		x1 = 640, -- 747
-		y0 = 22, -- 747
-		y1 = 22, -- 747
-		steps = 1, -- 747
-		crouchStep = true, -- 747
-		depth = {min = -90, max = 90}, -- 747
-		label = "矮台 520–640 · 高 22" -- 747
-	}, { -- 748
-		x0 = 980, -- 748
-		x1 = 1100, -- 748
-		y0 = 22, -- 748
-		y1 = 22, -- 748
-		steps = 1, -- 748
-		crouchStep = true, -- 748
-		depth = {min = -90, max = 90}, -- 748
-		label = "矮台 980–1100 · 高 22" -- 748
-	}}, -- 748
-	cart = { -- 750
-		startX = 0, -- 750
-		endX = 0, -- 750
-		baseY = 0, -- 750
-		bodyW = 0, -- 750
-		bodyH = 0, -- 750
-		wheelR = 0, -- 750
-		handleOffset = 0, -- 750
-		clothSide = 1 -- 750
+____exports.FOREST_ROOM = { -- 735
+	key = "forest", -- 736
+	originX = 0, -- 737
+	name = "北塔森林 · 草与狗", -- 738
+	caption = "狗对动静比人快：草后等、Shift 慢走、蹲着过；林缘 1450 走到灯下门廊", -- 739
+	minX = 0, -- 740
+	maxX = 1600, -- 741
+	height = 200, -- 742
+	depth = ____exports.FOREST_DEPTH, -- 743
+	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 744
+	solids = { -- 745
+		____exports.FOREST_BURROW, -- 745
+		{ -- 747
+			x = 286, -- 747
+			w = 32, -- 747
+			h = 44, -- 747
+			y = 0, -- 747
+			depth = {min = 52, max = 84}, -- 747
+			label = "树根窄洞左柱" -- 747
+		}, -- 747
+		{ -- 748
+			x = 362, -- 748
+			w = 32, -- 748
+			h = 44, -- 748
+			y = 0, -- 748
+			depth = {min = 52, max = 84}, -- 748
+			label = "树根窄洞右柱" -- 748
+		}, -- 748
+		{ -- 749
+			x = 1215, -- 749
+			w = 18, -- 749
+			h = 48, -- 749
+			y = 0, -- 749
+			depth = {min = 58, max = 92}, -- 749
+			label = "溪湾石灯座" -- 749
+		}, -- 749
+		{ -- 750
+			x = 1560, -- 750
+			w = 40, -- 750
+			h = 160, -- 750
+			y = 0, -- 750
+			depth = ____exports.FOREST_DEPTH, -- 750
+			label = "林缘 1560" -- 750
+		} -- 750
 	}, -- 750
-	spawns = {{x = 120, y = 0, h = 56, label = "小满 120"}}, -- 751
-	marks = {{x = 1450, y = 0, kind = 0, label = "林边安全点 1450"}, {x = 620, y = 0, kind = 3, label = "矮台 620"}, {x = 1220, y = 0, kind = 6, label = "溪湾水里灯 1220"}}, -- 752
-	dims = {{x0 = 300, x1 = 380, text = "窄洞 80 · 蹲"}, {x0 = 700, x1 = 790, text = "旧渠 90 · 跑"}, {x0 = 1180, x1 = 1260, text = "溪湾 80"}, {x0 = 1400, x1 = 1470, text = "林边 70"}}, -- 757
-	story = {dog = {x0 = 620, x1 = 780, speed = 56, range = 300}} -- 763
-} -- 763
-____exports.TOWER_DESK = { -- 766
-	x = 560, -- 766
-	w = 90, -- 766
-	h = 32, -- 766
-	y = 0, -- 766
-	depth = {min = -42, max = 42}, -- 766
-	id = "tower_desk", -- 766
-	art = "cover_wood", -- 766
-	label = "值夜桌 560–650 · 长按 E 交物" -- 766
-} -- 766
+	zones = {{ -- 752
+		x0 = 300, -- 753
+		x1 = 380, -- 753
+		y = 0, -- 753
+		h = 6, -- 753
+		tint = 2, -- 753
+		label = "树根窄洞 300–380 · 蹲行" -- 753
+	}, { -- 753
+		x0 = 700, -- 754
+		x1 = 790, -- 754
+		y = 0, -- 754
+		h = 6, -- 754
+		tint = 3, -- 754
+		label = "旧渠 700–790 · 可跑" -- 754
+	}, { -- 754
+		x0 = 1180, -- 755
+		x1 = 1260, -- 755
+		y = 0, -- 755
+		h = 6, -- 755
+		tint = 1, -- 755
+		label = "溪湾 1180–1260 · 水里灯" -- 755
+	}, { -- 755
+		x0 = 1400, -- 756
+		x1 = 1470, -- 756
+		y = 0, -- 756
+		h = 6, -- 756
+		tint = 4, -- 756
+		label = "林边 1400–1470" -- 756
+	}}, -- 756
+	arch = { -- 758
+		x0 = 0, -- 758
+		x1 = 0, -- 758
+		y = 0, -- 758
+		h = 0, -- 758
+		label = "" -- 758
+	}, -- 758
+	stairs = {{ -- 759
+		x0 = 520, -- 760
+		x1 = 640, -- 760
+		y0 = 22, -- 760
+		y1 = 22, -- 760
+		steps = 1, -- 760
+		crouchStep = true, -- 760
+		depth = {min = -90, max = 90}, -- 760
+		label = "矮台 520–640 · 高 22" -- 760
+	}, { -- 760
+		x0 = 980, -- 761
+		x1 = 1100, -- 761
+		y0 = 22, -- 761
+		y1 = 22, -- 761
+		steps = 1, -- 761
+		crouchStep = true, -- 761
+		depth = {min = -90, max = 90}, -- 761
+		label = "矮台 980–1100 · 高 22" -- 761
+	}}, -- 761
+	cart = { -- 763
+		startX = 0, -- 763
+		endX = 0, -- 763
+		baseY = 0, -- 763
+		bodyW = 0, -- 763
+		bodyH = 0, -- 763
+		wheelR = 0, -- 763
+		handleOffset = 0, -- 763
+		clothSide = 1 -- 763
+	}, -- 763
+	spawns = {{x = 120, y = 0, h = 56, label = "小满 120"}}, -- 764
+	marks = {{x = 1450, y = 0, kind = 0, label = "林边安全点 1450"}, {x = 620, y = 0, kind = 3, label = "矮台 620"}, {x = 1220, y = 0, kind = 6, label = "溪湾水里灯 1220"}}, -- 765
+	dims = {{x0 = 300, x1 = 380, text = "窄洞 80 · 蹲"}, {x0 = 700, x1 = 790, text = "旧渠 90 · 跑"}, {x0 = 1180, x1 = 1260, text = "溪湾 80"}, {x0 = 1400, x1 = 1470, text = "林边 70"}}, -- 770
+	story = {dog = {x0 = 620, x1 = 780, speed = 56, range = 300}} -- 776
+} -- 776
+____exports.TOWER_DESK = { -- 779
+	x = 560, -- 779
+	w = 90, -- 779
+	h = 32, -- 779
+	y = 0, -- 779
+	depth = {min = -42, max = 42}, -- 779
+	id = "tower_desk", -- 779
+	art = "cover_wood", -- 779
+	label = "值夜桌 560–650 · 长按 E 交物" -- 779
+} -- 779
 --- 塔门与尾声：小满走到门前，按一次 E 敲两下；守卫开门接过针套和纸条，
 -- 在登记簿里给下一个人留出一行空白。片尾可以再玩。
-____exports.TOWER_ROOM = { -- 772
-	key = "tower", -- 773
-	originX = 0, -- 774
-	name = "北塔塔门与值夜室 · 尾声", -- 775
-	caption = "门前点 E 叩两下；守卒回叩开门后跨过门槛，到桌前长按 E 交红布袋、铜腰牌与纸条", -- 776
-	minX = 0, -- 777
-	maxX = 720, -- 778
-	height = 220, -- 779
-	depth = ____exports.TOWER_DEPTH, -- 780
-	floors = {{y = 0, x0 = 0, x1 = 720}}, -- 781
-	solids = { -- 782
-		{ -- 783
-			x = 180, -- 783
-			w = 210, -- 783
-			h = 200, -- 783
-			y = 0, -- 783
-			depth = ____exports.TOWER_DEPTH, -- 783
-			label = "塔身左 180–390" -- 783
-		}, -- 783
-		{ -- 784
-			x = 440, -- 784
-			w = 30, -- 784
-			h = 120, -- 784
-			y = 0, -- 784
-			depth = ____exports.TOWER_DEPTH, -- 784
-			id = "tower_door", -- 784
-			label = "塔门 440–470 · E 叩两下" -- 784
-		}, -- 784
-		{ -- 785
-			x = 440, -- 785
-			w = 6, -- 785
-			h = 120, -- 785
-			y = 0, -- 785
-			depth = {min = 55, max = 95}, -- 785
-			label = "门框左柱" -- 785
-		}, -- 785
-		{ -- 786
-			x = 464, -- 786
-			w = 6, -- 786
-			h = 120, -- 786
-			y = 0, -- 786
-			depth = {min = 55, max = 95}, -- 786
-			label = "门框右柱" -- 786
-		}, -- 786
-		{ -- 787
-			x = 700, -- 787
-			w = 20, -- 787
-			h = 220, -- 787
-			y = 0, -- 787
-			depth = ____exports.TOWER_DEPTH, -- 787
-			label = "塔身右墙 700–720" -- 787
-		}, -- 787
-		{ -- 788
-			x = 400, -- 788
-			w = 90, -- 788
-			h = 30, -- 788
-			y = 110, -- 788
-			depth = ____exports.TOWER_DEPTH, -- 788
-			label = "门楣 400–490" -- 788
-		}, -- 788
-		____exports.TOWER_DESK, -- 788
-		{ -- 790
-			x = 660, -- 790
-			w = 40, -- 790
-			h = 8, -- 790
-			y = 120, -- 790
-			decorative = true, -- 790
-			label = "西窗 660–700" -- 790
-		} -- 790
-	}, -- 790
-	zones = {{ -- 792
-		x0 = 400, -- 793
-		x1 = 490, -- 793
-		y = 0, -- 793
-		h = 8, -- 793
-		tint = 4, -- 793
-		label = "门廊 400–490" -- 793
-	}, { -- 794
-		x0 = 490, -- 794
-		x1 = 700, -- 794
-		y = 0, -- 794
-		h = 8, -- 794
-		tint = 3, -- 794
-		label = "值夜室 490–700" -- 794
-	}}, -- 794
-	arch = { -- 796
-		x0 = 0, -- 796
-		x1 = 0, -- 796
-		y = 0, -- 796
-		h = 0, -- 796
-		label = "" -- 796
-	}, -- 796
-	stairs = {}, -- 797
-	cart = { -- 798
-		startX = 0, -- 798
-		endX = 0, -- 798
-		baseY = 0, -- 798
-		bodyW = 0, -- 798
-		bodyH = 0, -- 798
-		wheelR = 0, -- 798
-		handleOffset = 0, -- 798
-		clothSide = 1 -- 798
-	}, -- 798
-	spawns = {{x = 408, y = 0, h = 56, label = "小满 408 · 门廊里"}}, -- 799
-	marks = {{x = 445, y = 0, kind = 1, label = "门前 445"}, {x = 520, y = 0, kind = 3, label = "门槛 520"}, {x = 605, y = 0, kind = 3, label = "值夜桌 605"}, {x = 680, y = 0, kind = 6, label = "西窗 680"}}, -- 800
-	dims = {{x0 = 400, x1 = 490, text = "门 90"}, {x0 = 560, x1 = 650, text = "桌 90"}}, -- 806
-	story = {tower = {doorX = 445, knockTicks = 90}} -- 810
-} -- 810
-local NO_CART = { -- 813
-	startX = 0, -- 814
-	endX = 0, -- 814
-	baseY = 0, -- 814
-	bodyW = 0, -- 814
-	bodyH = 0, -- 814
-	wheelR = 0, -- 814
-	handleOffset = 0, -- 814
-	clothSide = -1 -- 814
-} -- 814
+____exports.TOWER_ROOM = { -- 785
+	key = "tower", -- 786
+	originX = 0, -- 787
+	name = "北塔塔门与值夜室 · 尾声", -- 788
+	caption = "门前点 E 叩两下；守卒回叩开门后跨过门槛，到桌前长按 E 交红布袋、铜腰牌与纸条", -- 789
+	minX = 0, -- 790
+	maxX = 720, -- 791
+	height = 220, -- 792
+	depth = ____exports.TOWER_DEPTH, -- 793
+	floors = {{y = 0, x0 = 0, x1 = 720}}, -- 794
+	solids = { -- 795
+		{ -- 796
+			x = 180, -- 796
+			w = 210, -- 796
+			h = 200, -- 796
+			y = 0, -- 796
+			depth = ____exports.TOWER_DEPTH, -- 796
+			label = "塔身左 180–390" -- 796
+		}, -- 796
+		{ -- 797
+			x = 440, -- 797
+			w = 30, -- 797
+			h = 120, -- 797
+			y = 0, -- 797
+			depth = ____exports.TOWER_DEPTH, -- 797
+			id = "tower_door", -- 797
+			label = "塔门 440–470 · E 叩两下" -- 797
+		}, -- 797
+		{ -- 798
+			x = 440, -- 798
+			w = 6, -- 798
+			h = 120, -- 798
+			y = 0, -- 798
+			depth = {min = 55, max = 95}, -- 798
+			label = "门框左柱" -- 798
+		}, -- 798
+		{ -- 799
+			x = 464, -- 799
+			w = 6, -- 799
+			h = 120, -- 799
+			y = 0, -- 799
+			depth = {min = 55, max = 95}, -- 799
+			label = "门框右柱" -- 799
+		}, -- 799
+		{ -- 800
+			x = 700, -- 800
+			w = 20, -- 800
+			h = 220, -- 800
+			y = 0, -- 800
+			depth = ____exports.TOWER_DEPTH, -- 800
+			label = "塔身右墙 700–720" -- 800
+		}, -- 800
+		{ -- 801
+			x = 400, -- 801
+			w = 90, -- 801
+			h = 30, -- 801
+			y = 110, -- 801
+			depth = ____exports.TOWER_DEPTH, -- 801
+			label = "门楣 400–490" -- 801
+		}, -- 801
+		____exports.TOWER_DESK, -- 801
+		{ -- 803
+			x = 660, -- 803
+			w = 40, -- 803
+			h = 8, -- 803
+			y = 120, -- 803
+			decorative = true, -- 803
+			label = "西窗 660–700" -- 803
+		} -- 803
+	}, -- 803
+	zones = {{ -- 805
+		x0 = 400, -- 806
+		x1 = 490, -- 806
+		y = 0, -- 806
+		h = 8, -- 806
+		tint = 4, -- 806
+		label = "门廊 400–490" -- 806
+	}, { -- 806
+		x0 = 490, -- 807
+		x1 = 700, -- 807
+		y = 0, -- 807
+		h = 8, -- 807
+		tint = 3, -- 807
+		label = "值夜室 490–700" -- 807
+	}}, -- 807
+	arch = { -- 809
+		x0 = 0, -- 809
+		x1 = 0, -- 809
+		y = 0, -- 809
+		h = 0, -- 809
+		label = "" -- 809
+	}, -- 809
+	stairs = {}, -- 810
+	cart = { -- 811
+		startX = 0, -- 811
+		endX = 0, -- 811
+		baseY = 0, -- 811
+		bodyW = 0, -- 811
+		bodyH = 0, -- 811
+		wheelR = 0, -- 811
+		handleOffset = 0, -- 811
+		clothSide = 1 -- 811
+	}, -- 811
+	spawns = {{x = 408, y = 0, h = 56, label = "小满 408 · 门廊里"}}, -- 812
+	marks = {{x = 445, y = 0, kind = 1, label = "门前 445"}, {x = 520, y = 0, kind = 3, label = "门槛 520"}, {x = 605, y = 0, kind = 3, label = "值夜桌 605"}, {x = 680, y = 0, kind = 6, label = "西窗 680"}}, -- 813
+	dims = {{x0 = 400, x1 = 490, text = "门 90"}, {x0 = 560, x1 = 650, text = "桌 90"}}, -- 819
+	story = {tower = {doorX = 445, knockTicks = 90}} -- 823
+} -- 823
+local NO_CART = { -- 826
+	startX = 0, -- 827
+	endX = 0, -- 827
+	baseY = 0, -- 827
+	bodyW = 0, -- 827
+	bodyH = 0, -- 827
+	wheelR = 0, -- 827
+	handleOffset = 0, -- 827
+	clothSide = -1 -- 827
+} -- 827
 --- C2 博物馆返场：一次「时间穿梭器」的虚构现代纪念厅。
 -- 玩家单人（周戍）走完柜前、走廊、末厅、回柜边四步，每步一个输入边沿。
-____exports.MUSEUM_ROOM = { -- 822
-	key = "museum", -- 823
-	name = "博物馆 · 西厅", -- 824
-	caption = "虚构 · 现代纪念厅", -- 825
-	originX = 0, -- 826
-	minX = 0, -- 826
-	maxX = 1400, -- 826
-	height = 240, -- 826
-	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 827
-	solids = { -- 828
-		{ -- 829
-			x = 180, -- 829
-			w = 80, -- 829
-			h = 64, -- 829
-			y = 0, -- 829
-			label = "玻璃柜 180–260 · 高 64", -- 829
-			decorative = true, -- 829
-			id = "museum_case" -- 829
-		}, -- 829
-		{ -- 830
-			x = 540, -- 830
-			w = 60, -- 830
-			h = 140, -- 830
-			y = 0, -- 830
-			label = "展墙 540–600 · 高 140", -- 830
-			decorative = true -- 830
-		}, -- 830
-		{ -- 831
-			x = 1180, -- 831
-			w = 40, -- 831
-			h = 160, -- 831
-			y = 0, -- 831
-			label = "末厅门柱 1180–1220 · 高 160", -- 831
-			decorative = true -- 831
-		}, -- 831
-		{ -- 832
-			x = 1300, -- 832
-			w = 60, -- 832
-			h = 8, -- 832
-			y = 120, -- 832
-			label = "西窗 1300–1360 · 高 8", -- 832
-			decorative = true -- 832
-		}, -- 832
-		{ -- 833
-			x = 1360, -- 833
-			w = 40, -- 833
-			h = 200, -- 833
-			y = 0, -- 833
-			label = "馆尾 1360–1400 · 高 200" -- 833
-		} -- 833
-	}, -- 833
-	zones = {{ -- 835
-		x0 = 160, -- 836
-		x1 = 300, -- 836
-		y = 0, -- 836
-		h = 16, -- 836
-		tint = 1, -- 836
-		label = "玻璃柜前" -- 836
-	}, { -- 837
-		x0 = 860, -- 837
-		x1 = 980, -- 837
-		y = 0, -- 837
-		h = 16, -- 837
-		tint = 2, -- 837
-		label = "走廊 · 孩子脚步" -- 837
-	}, { -- 838
-		x0 = 1210, -- 838
-		x1 = 1320, -- 838
-		y = 0, -- 838
-		h = 16, -- 838
-		tint = 3, -- 838
-		label = "末厅 · 西窗" -- 838
-	}}, -- 838
-	arch = { -- 840
-		x0 = 0, -- 840
-		x1 = 0, -- 840
-		y = 0, -- 840
-		h = 0, -- 840
-		label = "" -- 840
-	}, -- 840
-	stairs = {}, -- 841
-	cart = NO_CART, -- 842
-	spawns = {{x = 80, y = 0, h = 88, label = "周戍 80 · 展厅入口"}}, -- 843
-	marks = {{x = 200, y = 0, kind = 4, label = "玻璃柜 200"}, {x = 900, y = 0, kind = 4, label = "走廊 900"}, {x = 1250, y = 0, kind = 6, label = "末厅 1250"}, {x = 1360, y = 0, kind = 0, label = "出口 1360"}}, -- 844
-	dims = {{x0 = 160, x1 = 300, text = "柜 80"}, {x0 = 1180, x1 = 1220, text = "门 40"}}, -- 850
-	story = {museum = {cabinetX = 200, hallX = 900, lampX = 1250, exitX = 1360}} -- 854
-} -- 854
+____exports.MUSEUM_ROOM = { -- 835
+	key = "museum", -- 836
+	name = "博物馆 · 西厅", -- 837
+	caption = "虚构 · 现代纪念厅", -- 838
+	originX = 0, -- 839
+	minX = 0, -- 839
+	maxX = 1400, -- 839
+	height = 240, -- 839
+	depth = MUSEUM_DEPTH, -- 840
+	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 841
+	solids = { -- 842
+		{ -- 843
+			x = 180, -- 843
+			w = 80, -- 843
+			h = 64, -- 843
+			y = 0, -- 843
+			depth = {min = -36, max = 36}, -- 843
+			label = "玻璃柜 180–260 · 高 64", -- 843
+			decorative = true, -- 843
+			id = "museum_case" -- 843
+		}, -- 843
+		{ -- 844
+			x = 540, -- 844
+			w = 60, -- 844
+			h = 140, -- 844
+			y = 0, -- 844
+			depth = {min = 68, max = MUSEUM_DEPTH.max}, -- 844
+			label = "展墙 540–600 · 高 140", -- 844
+			decorative = true -- 844
+		}, -- 844
+		{ -- 845
+			x = 1180, -- 845
+			w = 40, -- 845
+			h = 160, -- 845
+			y = 0, -- 845
+			depth = {min = 64, max = MUSEUM_DEPTH.max}, -- 845
+			label = "末厅门柱 1180–1220 · 高 160", -- 845
+			decorative = true -- 845
+		}, -- 845
+		{ -- 846
+			x = 1300, -- 846
+			w = 60, -- 846
+			h = 8, -- 846
+			y = 120, -- 846
+			depth = {min = -56, max = 56}, -- 846
+			label = "西窗 1300–1360 · 高 8", -- 846
+			decorative = true -- 846
+		}, -- 846
+		{ -- 847
+			x = 1360, -- 847
+			w = 40, -- 847
+			h = 200, -- 847
+			y = 0, -- 847
+			depth = MUSEUM_DEPTH, -- 847
+			label = "馆尾 1360–1400 · 高 200" -- 847
+		} -- 847
+	}, -- 847
+	zones = {{ -- 849
+		x0 = 160, -- 850
+		x1 = 300, -- 850
+		y = 0, -- 850
+		h = 16, -- 850
+		tint = 1, -- 850
+		label = "玻璃柜前" -- 850
+	}, { -- 850
+		x0 = 860, -- 851
+		x1 = 980, -- 851
+		y = 0, -- 851
+		h = 16, -- 851
+		tint = 2, -- 851
+		label = "走廊 · 孩子脚步" -- 851
+	}, { -- 851
+		x0 = 1210, -- 852
+		x1 = 1320, -- 852
+		y = 0, -- 852
+		h = 16, -- 852
+		tint = 3, -- 852
+		label = "末厅 · 西窗" -- 852
+	}}, -- 852
+	arch = { -- 854
+		x0 = 0, -- 854
+		x1 = 0, -- 854
+		y = 0, -- 854
+		h = 0, -- 854
+		label = "" -- 854
+	}, -- 854
+	stairs = {}, -- 855
+	cart = NO_CART, -- 856
+	spawns = {{x = 80, y = 0, h = 88, label = "周戍 80 · 展厅入口"}}, -- 857
+	marks = {{x = 200, y = 0, kind = 4, label = "玻璃柜 200"}, {x = 900, y = 0, kind = 4, label = "走廊 900"}, {x = 1250, y = 0, kind = 6, label = "末厅 1250"}, {x = 1360, y = 0, kind = 0, label = "出口 1360"}}, -- 858
+	dims = {{x0 = 160, x1 = 300, text = "柜 80"}, {x0 = 1180, x1 = 1220, text = "门 40"}}, -- 864
+	story = {museum = {cabinetX = 200, hallX = 900, lampX = 1250, exitX = 1360}} -- 868
+} -- 868
 --- 男主首场护送战：背着受伤的小满穿过城外巷路。
 -- 巷底两名火器手与一名破障手压过来，玩家边观察边完成一次慢时连线换弹，走到巷尾脱身。
-____exports.ESCORT1_ROOM = { -- 861
-	key = "escort1", -- 862
-	originX = 0, -- 863
-	name = "城外巷路 · 第一段护送", -- 864
-	caption = "背上的小满贴着肩；巷底两名火器手与一名破障手压过来，走到巷尾就算脱身", -- 865
-	minX = 0, -- 866
-	maxX = 1600, -- 867
-	height = 220, -- 868
-	depth = LANE_ROAD, -- 869
-	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 870
-	solids = { -- 871
-		{ -- 872
-			x = 0, -- 872
-			w = 50, -- 872
-			h = 150, -- 872
-			y = 0, -- 872
-			label = "巷口背影 0–50", -- 872
-			depth = LANE_ROAD, -- 872
-			art = "wall" -- 872
-		}, -- 872
-		{ -- 873
-			x = 380, -- 873
-			w = 96, -- 873
-			h = 44, -- 873
-			y = 0, -- 873
-			label = "塌墙 380–476 · 高 44", -- 873
-			lanes = {"lower", "middle"}, -- 873
-			art = "cover_stone", -- 873
-			id = "e1_wall" -- 873
-		}, -- 873
-		{ -- 874
-			x = 620, -- 874
-			w = 24, -- 874
-			h = 50, -- 874
-			y = 0, -- 874
-			label = "薄木护板 620 · 高 50", -- 874
-			lanes = {"upper"}, -- 874
-			art = "cover_wood", -- 874
-			id = "e1_wood", -- 874
-			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 874
-		}, -- 874
-		{ -- 875
-			x = 700, -- 875
-			w = 40, -- 875
-			h = 28, -- 875
-			y = 0, -- 875
-			label = "倒石 700 · 高 28", -- 875
-			lanes = {"lower"}, -- 875
-			art = "cover_stone" -- 875
-		}, -- 875
-		{ -- 876
-			x = 980, -- 876
-			w = 160, -- 876
-			h = 36, -- 876
-			y = 0, -- 876
-			label = "石台 980–1140 · 高 36（可跳）", -- 876
-			lanes = {"lower"}, -- 876
-			art = "cover_wood" -- 876
-		}, -- 876
-		{ -- 877
-			x = 1300, -- 877
-			w = 40, -- 877
-			h = 140, -- 877
-			y = 0, -- 877
-			label = "巷尾门柱 1300", -- 877
-			lanes = {"lower", "upper"}, -- 877
-			art = "gate_post" -- 877
-		}, -- 877
-		{ -- 878
-			x = 1560, -- 878
-			w = 40, -- 878
-			h = 180, -- 878
-			y = 0, -- 878
-			label = "巷尾断墙 1560–1600 · 高 180", -- 878
-			depth = LANE_ROAD, -- 878
-			art = "wall" -- 878
-		} -- 878
-	}, -- 878
-	zones = {{ -- 880
-		x0 = 560, -- 880
-		x1 = 900, -- 880
-		y = 0, -- 880
-		h = 150, -- 880
-		tint = 1, -- 880
-		label = "交火 560–900" -- 880
-	}}, -- 880
-	arch = { -- 881
-		x0 = 0, -- 881
-		x1 = 0, -- 881
-		y = 0, -- 881
-		h = 0, -- 881
-		label = "" -- 881
-	}, -- 881
-	stairs = {{ -- 882
-		x0 = 1140, -- 882
-		x1 = 1300, -- 882
-		y0 = 0, -- 882
-		y1 = 40, -- 882
-		steps = 3, -- 882
-		label = "石台斜走 1140–1300", -- 882
-		lanes = {"lower", "middle"} -- 882
-	}}, -- 882
-	cart = NO_CART, -- 883
-	spawns = {{ -- 884
-		x = 820, -- 885
-		y = 0, -- 885
-		h = 84, -- 885
-		depth = 32, -- 885
-		label = "火器手 820 · 中档", -- 885
-		kind = "gunner", -- 885
-		drop = "ammo" -- 885
-	}, { -- 886
-		x = 1020, -- 886
-		y = 0, -- 886
-		h = 84, -- 886
-		depth = -28, -- 886
-		label = "火器手 1020 · 浅档", -- 886
-		kind = "gunner", -- 886
-		drop = "ammo" -- 886
-	}, { -- 887
-		x = 1120, -- 887
-		y = 0, -- 887
-		h = 84, -- 887
-		depth = -28, -- 887
-		label = "破障手 1120", -- 887
-		kind = "breaker", -- 887
-		drop = "wedge" -- 887
-	}}, -- 887
-	marks = {{x = 200, y = 0, kind = 3, label = "背负起点 200"}, {x = 476, y = 0, kind = 3, label = "塌墙后 476"}, {x = 900, y = 0, kind = 0, label = "交火尽头 900"}, {x = 1500, y = 0, kind = 0, label = "安全出口 1500"}}, -- 889
-	dims = {{x0 = 380, x1 = 476, text = "塌墙 96"}, {x0 = 980, x1 = 1140, text = "石台 160"}, {x0 = 1300, x1 = 1600, text = "巷尾 300"}}, -- 895
-	campaign = { -- 900
-		chapter = "O", -- 900
-		act = 1, -- 900
-		budget = 240, -- 900
-		goal = "reach_exit", -- 900
-		exitX = 1500, -- 900
-		next = "escort2", -- 900
-		checkpoint = 1, -- 900
-		reloadPuzzle = true -- 900
-	} -- 900
-} -- 900
+____exports.ESCORT1_ROOM = { -- 875
+	key = "escort1", -- 876
+	originX = 0, -- 877
+	name = "城外巷路 · 第一段护送", -- 878
+	caption = "背上的小满贴着肩；巷底两名火器手与一名破障手压过来，走到巷尾就算脱身", -- 879
+	minX = 0, -- 880
+	maxX = 1600, -- 881
+	height = 220, -- 882
+	depth = LANE_ROAD, -- 883
+	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 884
+	solids = { -- 885
+		{ -- 886
+			x = 0, -- 886
+			w = 50, -- 886
+			h = 150, -- 886
+			y = 0, -- 886
+			label = "巷口背影 0–50", -- 886
+			depth = LANE_ROAD, -- 886
+			art = "wall" -- 886
+		}, -- 886
+		{ -- 887
+			x = 380, -- 887
+			w = 96, -- 887
+			h = 44, -- 887
+			y = 0, -- 887
+			label = "塌墙 380–476 · 高 44", -- 887
+			lanes = {"lower", "middle"}, -- 887
+			art = "cover_stone", -- 887
+			id = "e1_wall" -- 887
+		}, -- 887
+		{ -- 888
+			x = 620, -- 888
+			w = 24, -- 888
+			h = 50, -- 888
+			y = 0, -- 888
+			label = "薄木护板 620 · 高 50", -- 888
+			lanes = {"upper"}, -- 888
+			art = "cover_wood", -- 888
+			id = "e1_wood", -- 888
+			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 888
+		}, -- 888
+		{ -- 889
+			x = 700, -- 889
+			w = 40, -- 889
+			h = 28, -- 889
+			y = 0, -- 889
+			label = "倒石 700 · 高 28", -- 889
+			lanes = {"lower"}, -- 889
+			art = "cover_stone" -- 889
+		}, -- 889
+		{ -- 890
+			x = 980, -- 890
+			w = 160, -- 890
+			h = 36, -- 890
+			y = 0, -- 890
+			label = "石台 980–1140 · 高 36（可跳）", -- 890
+			lanes = {"lower"}, -- 890
+			art = "cover_wood" -- 890
+		}, -- 890
+		{ -- 891
+			x = 1300, -- 891
+			w = 40, -- 891
+			h = 140, -- 891
+			y = 0, -- 891
+			label = "巷尾门柱 1300", -- 891
+			lanes = {"lower", "upper"}, -- 891
+			art = "gate_post" -- 891
+		}, -- 891
+		{ -- 892
+			x = 1560, -- 892
+			w = 40, -- 892
+			h = 180, -- 892
+			y = 0, -- 892
+			label = "巷尾断墙 1560–1600 · 高 180", -- 892
+			depth = LANE_ROAD, -- 892
+			art = "wall" -- 892
+		} -- 892
+	}, -- 892
+	zones = {{ -- 894
+		x0 = 560, -- 894
+		x1 = 900, -- 894
+		y = 0, -- 894
+		h = 150, -- 894
+		tint = 1, -- 894
+		label = "交火 560–900" -- 894
+	}}, -- 894
+	arch = { -- 895
+		x0 = 0, -- 895
+		x1 = 0, -- 895
+		y = 0, -- 895
+		h = 0, -- 895
+		label = "" -- 895
+	}, -- 895
+	stairs = {{ -- 896
+		x0 = 1140, -- 896
+		x1 = 1300, -- 896
+		y0 = 0, -- 896
+		y1 = 40, -- 896
+		steps = 3, -- 896
+		label = "石台斜走 1140–1300", -- 896
+		lanes = {"lower", "middle"} -- 896
+	}}, -- 896
+	cart = NO_CART, -- 897
+	spawns = {{ -- 898
+		x = 820, -- 899
+		y = 0, -- 899
+		h = 84, -- 899
+		depth = 32, -- 899
+		label = "火器手 820 · 中档", -- 899
+		kind = "gunner", -- 899
+		drop = "ammo" -- 899
+	}, { -- 899
+		x = 1020, -- 900
+		y = 0, -- 900
+		h = 84, -- 900
+		depth = -28, -- 900
+		label = "火器手 1020 · 浅档", -- 900
+		kind = "gunner", -- 900
+		drop = "ammo" -- 900
+	}, { -- 900
+		x = 1120, -- 901
+		y = 0, -- 901
+		h = 84, -- 901
+		depth = -28, -- 901
+		label = "破障手 1120", -- 901
+		kind = "breaker", -- 901
+		drop = "wedge" -- 901
+	}}, -- 901
+	marks = {{x = 200, y = 0, kind = 3, label = "背负起点 200"}, {x = 476, y = 0, kind = 3, label = "塌墙后 476"}, {x = 900, y = 0, kind = 0, label = "交火尽头 900"}, {x = 1500, y = 0, kind = 0, label = "安全出口 1500"}}, -- 903
+	dims = {{x0 = 380, x1 = 476, text = "塌墙 96"}, {x0 = 980, x1 = 1140, text = "石台 160"}, {x0 = 1300, x1 = 1600, text = "巷尾 300"}}, -- 909
+	campaign = { -- 914
+		chapter = "O", -- 914
+		act = 1, -- 914
+		budget = 240, -- 914
+		goal = "reach_exit", -- 914
+		exitX = 1500, -- 914
+		next = "escort2", -- 914
+		checkpoint = 1, -- 914
+		reloadPuzzle = true -- 914
+	} -- 914
+} -- 914
 --- 第二段粮棚：从第一段巷尾转进粮棚，高低两条通路各放材料。
 -- 上层棚架两枚木纹筹，地面一枚木纹筹与一枚铃纹筹——走齐两条通路才能凑够两种配方。
-____exports.ESCORT2_ROOM = { -- 908
-	key = "escort2", -- 909
-	originX = 0, -- 910
-	name = "粮棚 · 第二段取材", -- 911
-	caption = "棚架与地面沿途收集：木纹筹两枚、铃纹筹一枚，够在工台二选一", -- 912
-	minX = 0, -- 913
-	maxX = 1500, -- 914
-	height = 220, -- 915
-	depth = LANE_ROAD, -- 916
-	floors = {{y = 0, x0 = 0, x1 = 1500}}, -- 917
-	solids = { -- 918
-		{ -- 919
-			x = 0, -- 919
-			w = 50, -- 919
-			h = 160, -- 919
-			y = 0, -- 919
-			label = "棚口背影 0–50", -- 919
-			depth = LANE_ROAD, -- 919
-			art = "wall" -- 919
-		}, -- 919
-		{ -- 920
-			x = 300, -- 920
-			w = 24, -- 920
-			h = 64, -- 920
-			y = 0, -- 920
-			label = "棚架柱 300", -- 920
-			lanes = {"lower"}, -- 920
-			art = "cover_wood" -- 920
-		}, -- 920
-		{ -- 921
-			x = 300, -- 921
-			w = 600, -- 921
-			h = 8, -- 921
-			y = 64, -- 921
-			label = "棚架梁 300–900 · 高 64", -- 921
-			depth = {min = -44, max = -20}, -- 921
-			passable = true, -- 921
-			art = "cover_wood" -- 921
-		}, -- 921
-		{ -- 922
-			x = 640, -- 922
-			w = 60, -- 922
-			h = 32, -- 922
-			y = 0, -- 922
-			label = "倒粮袋 640 · 高 32", -- 922
-			lanes = {"lower"}, -- 922
-			art = "grain_sack", -- 922
-			id = "e2_grain_sacks" -- 922
-		}, -- 922
-		{ -- 923
-			x = 980, -- 923
-			w = 140, -- 923
-			h = 48, -- 923
-			y = 0, -- 923
-			label = "粮台 980–1120 · 高 48", -- 923
-			lanes = {"lower", "middle"}, -- 923
-			art = "cover_wood" -- 923
-		}, -- 923
-		{ -- 924
-			x = 1460, -- 924
-			w = 40, -- 924
-			h = 180, -- 924
-			y = 0, -- 924
-			label = "棚尾断墙 1460–1500 · 高 180", -- 924
-			depth = LANE_ROAD, -- 924
-			art = "wall" -- 924
-		} -- 924
-	}, -- 924
-	zones = {{ -- 926
-		x0 = 520, -- 926
-		x1 = 900, -- 926
-		y = 0, -- 926
-		h = 150, -- 926
-		tint = 1, -- 926
-		label = "取材 520–900" -- 926
-	}}, -- 926
-	arch = { -- 927
-		x0 = 0, -- 927
-		x1 = 0, -- 927
-		y = 0, -- 927
-		h = 0, -- 927
-		label = "" -- 927
-	}, -- 927
-	stairs = {{ -- 928
-		x0 = 780, -- 928
-		x1 = 900, -- 928
-		y0 = 0, -- 928
-		y1 = 64, -- 928
-		steps = 3, -- 928
-		label = "棚架斜梯 780–900", -- 928
-		lanes = {"lower", "middle"} -- 928
-	}}, -- 928
-	cart = NO_CART, -- 929
-	spawns = {{ -- 930
-		x = 700, -- 931
-		y = 0, -- 931
-		h = 84, -- 931
-		depth = 32, -- 931
-		label = "火器手 700 · 中档", -- 931
-		kind = "gunner", -- 931
-		drop = "ammo" -- 931
-	}, { -- 932
-		x = 1080, -- 932
-		y = 0, -- 932
-		h = 84, -- 932
-		depth = -28, -- 932
-		label = "火器手 1080 · 浅档", -- 932
-		kind = "gunner", -- 932
-		drop = "ammo" -- 932
-	}, { -- 933
-		x = 1200, -- 933
-		y = 0, -- 933
-		h = 84, -- 933
-		depth = 24, -- 933
-		label = "破障手 1200", -- 933
-		kind = "breaker", -- 933
-		drop = "wedge" -- 933
-	}}, -- 933
-	marks = {{x = 200, y = 0, kind = 3, label = "进棚 200"}, {x = 476, y = 0, kind = 3, label = "棚架下 476"}, {x = 900, y = 0, kind = 0, label = "棚架尽头 900"}, {x = 1400, y = 0, kind = 0, label = "粮棚出口 1400"}}, -- 935
-	dims = {{x0 = 300, x1 = 900, text = "棚架 600"}, {x0 = 980, x1 = 1120, text = "粮台 140"}}, -- 941
-	pickups = {{ -- 945
-		id = "e2_wood_a", -- 946
-		kind = "wood", -- 946
-		x = 380, -- 946
+____exports.ESCORT2_ROOM = { -- 922
+	key = "escort2", -- 923
+	originX = 0, -- 924
+	name = "粮棚 · 第二段取材", -- 925
+	caption = "棚架与地面沿途收集：木纹筹两枚、铃纹筹一枚，够在工台二选一", -- 926
+	minX = 0, -- 927
+	maxX = 1500, -- 928
+	height = 220, -- 929
+	depth = LANE_ROAD, -- 930
+	floors = {{y = 0, x0 = 0, x1 = 1500}}, -- 931
+	solids = { -- 932
+		{ -- 933
+			x = 0, -- 933
+			w = 50, -- 933
+			h = 160, -- 933
+			y = 0, -- 933
+			label = "棚口背影 0–50", -- 933
+			depth = LANE_ROAD, -- 933
+			art = "wall" -- 933
+		}, -- 933
+		{ -- 934
+			x = 300, -- 934
+			w = 24, -- 934
+			h = 64, -- 934
+			y = 0, -- 934
+			label = "棚架柱 300", -- 934
+			lanes = {"lower"}, -- 934
+			art = "cover_wood" -- 934
+		}, -- 934
+		{ -- 935
+			x = 300, -- 935
+			w = 600, -- 935
+			h = 8, -- 935
+			y = 64, -- 935
+			label = "棚架梁 300–900 · 高 64", -- 935
+			depth = {min = -44, max = -20}, -- 935
+			passable = true, -- 935
+			art = "cover_wood" -- 935
+		}, -- 935
+		{ -- 936
+			x = 640, -- 936
+			w = 60, -- 936
+			h = 32, -- 936
+			y = 0, -- 936
+			label = "倒粮袋 640 · 高 32", -- 936
+			lanes = {"lower"}, -- 936
+			art = "grain_sack", -- 936
+			id = "e2_grain_sacks" -- 936
+		}, -- 936
+		{ -- 937
+			x = 980, -- 937
+			w = 140, -- 937
+			h = 48, -- 937
+			y = 0, -- 937
+			label = "粮台 980–1120 · 高 48", -- 937
+			lanes = {"lower", "middle"}, -- 937
+			art = "cover_wood" -- 937
+		}, -- 937
+		{ -- 938
+			x = 1460, -- 938
+			w = 40, -- 938
+			h = 180, -- 938
+			y = 0, -- 938
+			label = "棚尾断墙 1460–1500 · 高 180", -- 938
+			depth = LANE_ROAD, -- 938
+			art = "wall" -- 938
+		} -- 938
+	}, -- 938
+	zones = {{ -- 940
+		x0 = 520, -- 940
+		x1 = 900, -- 940
+		y = 0, -- 940
+		h = 150, -- 940
+		tint = 1, -- 940
+		label = "取材 520–900" -- 940
+	}}, -- 940
+	arch = { -- 941
+		x0 = 0, -- 941
+		x1 = 0, -- 941
+		y = 0, -- 941
+		h = 0, -- 941
+		label = "" -- 941
+	}, -- 941
+	stairs = {{ -- 942
+		x0 = 780, -- 942
+		x1 = 900, -- 942
+		y0 = 0, -- 942
+		y1 = 64, -- 942
+		steps = 3, -- 942
+		label = "棚架斜梯 780–900", -- 942
+		lanes = {"lower", "middle"} -- 942
+	}}, -- 942
+	cart = NO_CART, -- 943
+	spawns = {{ -- 944
+		x = 700, -- 945
+		y = 0, -- 945
+		h = 84, -- 945
+		depth = 32, -- 945
+		label = "火器手 700 · 中档", -- 945
+		kind = "gunner", -- 945
+		drop = "ammo" -- 945
+	}, { -- 945
+		x = 1080, -- 946
 		y = 0, -- 946
-		label = "木纹筹 · 棚下" -- 946
-	}, { -- 947
-		id = "e2_bell", -- 947
-		kind = "bell", -- 947
-		x = 560, -- 947
+		h = 84, -- 946
+		depth = -28, -- 946
+		label = "火器手 1080 · 浅档", -- 946
+		kind = "gunner", -- 946
+		drop = "ammo" -- 946
+	}, { -- 946
+		x = 1200, -- 947
 		y = 0, -- 947
-		label = "铃纹筹 · 粮袋后" -- 947
-	}, { -- 948
-		id = "e2_wood_b", -- 948
-		kind = "wood", -- 948
-		x = 820, -- 948
-		y = 0, -- 948
-		label = "木纹筹 · 棚架后" -- 948
-	}}, -- 948
-	campaign = { -- 950
-		chapter = "O", -- 950
-		act = 2, -- 950
-		budget = 240, -- 950
-		goal = "reach_exit", -- 950
-		exitX = 1400, -- 950
-		next = "escort3", -- 950
-		checkpoint = 1, -- 950
-		reloadPuzzle = true -- 950
-	} -- 950
-} -- 950
+		h = 84, -- 947
+		depth = 24, -- 947
+		label = "破障手 1200", -- 947
+		kind = "breaker", -- 947
+		drop = "wedge" -- 947
+	}}, -- 947
+	marks = {{x = 200, y = 0, kind = 3, label = "进棚 200"}, {x = 476, y = 0, kind = 3, label = "棚架下 476"}, {x = 900, y = 0, kind = 0, label = "棚架尽头 900"}, {x = 1400, y = 0, kind = 0, label = "粮棚出口 1400"}}, -- 949
+	dims = {{x0 = 300, x1 = 900, text = "棚架 600"}, {x0 = 980, x1 = 1120, text = "粮台 140"}}, -- 955
+	pickups = {{ -- 959
+		id = "e2_wood_a", -- 960
+		kind = "wood", -- 960
+		x = 380, -- 960
+		y = 0, -- 960
+		label = "木纹筹 · 棚下" -- 960
+	}, { -- 960
+		id = "e2_bell", -- 961
+		kind = "bell", -- 961
+		x = 560, -- 961
+		y = 0, -- 961
+		label = "铃纹筹 · 粮袋后" -- 961
+	}, { -- 961
+		id = "e2_wood_b", -- 962
+		kind = "wood", -- 962
+		x = 820, -- 962
+		y = 0, -- 962
+		label = "木纹筹 · 棚架后" -- 962
+	}}, -- 962
+	campaign = { -- 964
+		chapter = "O", -- 964
+		act = 2, -- 964
+		budget = 240, -- 964
+		goal = "reach_exit", -- 964
+		exitX = 1400, -- 964
+		next = "escort3", -- 964
+		checkpoint = 1, -- 964
+		reloadPuzzle = true -- 964
+	} -- 964
+} -- 964
 --- 第三段安全工台：放下小满，看材料与两张配方，改制、装备、离站再背起。
 -- 工台前的薄掩体与两个靶位用于当场试射：灯纹穿掩体、铃纹同时惊起两个声源。
-____exports.ESCORT3_ROOM = { -- 957
-	key = "escort3", -- 958
-	originX = 0, -- 959
-	name = "山腰工台 · 第三段改制", -- 960
-	caption = "放下小满 → 工台按 E 看配方 → 选一件改制装备 → 试射一枪 → 离站重新背起", -- 961
-	minX = 0, -- 962
-	maxX = 1200, -- 963
-	height = 220, -- 964
-	depth = LANE_ROAD, -- 965
-	floors = {{y = 0, x0 = 0, x1 = 1200}}, -- 966
-	solids = { -- 967
-		{ -- 968
-			x = 0, -- 968
-			w = 50, -- 968
-			h = 160, -- 968
-			y = 0, -- 968
-			label = "工台口背影 0–50", -- 968
-			depth = LANE_ROAD, -- 968
-			art = "wall" -- 968
-		}, -- 968
-		{ -- 969
-			x = 560, -- 969
-			w = 120, -- 969
-			h = 44, -- 969
-			y = 0, -- 969
-			label = "工台 560–680 · 高 44", -- 969
-			lanes = {"middle", "upper"}, -- 969
-			art = "cover_wood", -- 969
-			id = "e3_bench" -- 969
-		}, -- 969
-		{ -- 970
-			x = 720, -- 970
-			w = 48, -- 970
-			h = 52, -- 970
-			y = 0, -- 970
-			label = "试射薄掩体 720–768 · 高 52", -- 970
-			lanes = {"lower", "middle"}, -- 970
-			art = "cover_stone", -- 970
-			id = "e3_cover" -- 970
-		}, -- 970
-		{ -- 971
-			x = 1050, -- 971
-			w = 40, -- 971
-			h = 140, -- 971
-			y = 0, -- 971
-			label = "出站门柱 1050", -- 971
-			lanes = {"lower", "upper"}, -- 971
-			art = "gate_post" -- 971
-		}, -- 971
-		{ -- 972
-			x = 1170, -- 972
-			w = 30, -- 972
-			h = 180, -- 972
-			y = 0, -- 972
-			label = "出站断墙 1170–1200 · 高 180", -- 972
-			depth = LANE_ROAD, -- 972
-			art = "wall" -- 972
-		} -- 972
-	}, -- 972
-	zones = {{ -- 974
-		x0 = 560, -- 974
-		x1 = 960, -- 974
-		y = 0, -- 974
-		h = 120, -- 974
-		tint = 3, -- 974
-		label = "工台安全区 560–960" -- 974
-	}}, -- 974
-	arch = { -- 975
-		x0 = 0, -- 975
-		x1 = 0, -- 975
-		y = 0, -- 975
-		h = 0, -- 975
-		label = "" -- 975
-	}, -- 975
-	stairs = {}, -- 976
-	cart = NO_CART, -- 977
-	spawns = {{ -- 978
-		x = 820, -- 979
-		y = 0, -- 979
-		h = 84, -- 979
-		depth = 16, -- 979
-		label = "试射靶一 820", -- 979
-		kind = "target" -- 979
-	}, { -- 980
-		x = 940, -- 980
-		y = 0, -- 980
-		h = 84, -- 980
-		depth = -16, -- 980
-		label = "试射靶二 940", -- 980
-		kind = "target" -- 980
-	}}, -- 980
-	marks = {{x = 300, y = 0, kind = 0, label = "制前检查点 300"}, {x = 640, y = 0, kind = 3, label = "工台 640"}, {x = 960, y = 0, kind = 0, label = "制后检查点 960"}, {x = 1150, y = 0, kind = 0, label = "出站 1150"}}, -- 982
-	dims = {{x0 = 560, x1 = 680, text = "工台 120"}, {x0 = 720, x1 = 768, text = "掩体 48"}}, -- 988
-	campaign = { -- 992
-		chapter = "O", -- 992
-		act = 3, -- 992
-		budget = 240, -- 992
-		goal = "reach_exit", -- 992
-		exitX = 1125, -- 992
-		next = "escort4", -- 992
-		checkpoint = 1, -- 992
-		reloadPuzzle = true -- 992
-	} -- 992
-} -- 992
+____exports.ESCORT3_ROOM = { -- 971
+	key = "escort3", -- 972
+	originX = 0, -- 973
+	name = "山腰工台 · 第三段改制", -- 974
+	caption = "放下小满 → 工台按 E 看配方 → 选一件改制装备 → 试射一枪 → 离站重新背起", -- 975
+	minX = 0, -- 976
+	maxX = 1200, -- 977
+	height = 220, -- 978
+	depth = LANE_ROAD, -- 979
+	floors = {{y = 0, x0 = 0, x1 = 1200}}, -- 980
+	solids = { -- 981
+		{ -- 982
+			x = 0, -- 982
+			w = 50, -- 982
+			h = 160, -- 982
+			y = 0, -- 982
+			label = "工台口背影 0–50", -- 982
+			depth = LANE_ROAD, -- 982
+			art = "wall" -- 982
+		}, -- 982
+		{ -- 983
+			x = 560, -- 983
+			w = 120, -- 983
+			h = 44, -- 983
+			y = 0, -- 983
+			label = "工台 560–680 · 高 44", -- 983
+			lanes = {"middle", "upper"}, -- 983
+			art = "cover_wood", -- 983
+			id = "e3_bench" -- 983
+		}, -- 983
+		{ -- 984
+			x = 720, -- 984
+			w = 48, -- 984
+			h = 52, -- 984
+			y = 0, -- 984
+			label = "试射薄掩体 720–768 · 高 52", -- 984
+			lanes = {"lower", "middle"}, -- 984
+			art = "cover_stone", -- 984
+			id = "e3_cover" -- 984
+		}, -- 984
+		{ -- 985
+			x = 1050, -- 985
+			w = 40, -- 985
+			h = 140, -- 985
+			y = 0, -- 985
+			label = "出站门柱 1050", -- 985
+			lanes = {"lower", "upper"}, -- 985
+			art = "gate_post" -- 985
+		}, -- 985
+		{ -- 986
+			x = 1170, -- 986
+			w = 30, -- 986
+			h = 180, -- 986
+			y = 0, -- 986
+			label = "出站断墙 1170–1200 · 高 180", -- 986
+			depth = LANE_ROAD, -- 986
+			art = "wall" -- 986
+		} -- 986
+	}, -- 986
+	zones = {{ -- 988
+		x0 = 560, -- 988
+		x1 = 960, -- 988
+		y = 0, -- 988
+		h = 120, -- 988
+		tint = 3, -- 988
+		label = "工台安全区 560–960" -- 988
+	}}, -- 988
+	arch = { -- 989
+		x0 = 0, -- 989
+		x1 = 0, -- 989
+		y = 0, -- 989
+		h = 0, -- 989
+		label = "" -- 989
+	}, -- 989
+	stairs = {}, -- 990
+	cart = NO_CART, -- 991
+	spawns = {{ -- 992
+		x = 820, -- 993
+		y = 0, -- 993
+		h = 84, -- 993
+		depth = 16, -- 993
+		label = "试射靶一 820", -- 993
+		kind = "target" -- 993
+	}, { -- 993
+		x = 940, -- 994
+		y = 0, -- 994
+		h = 84, -- 994
+		depth = -16, -- 994
+		label = "试射靶二 940", -- 994
+		kind = "target" -- 994
+	}}, -- 994
+	marks = {{x = 300, y = 0, kind = 0, label = "制前检查点 300"}, {x = 640, y = 0, kind = 3, label = "工台 640"}, {x = 960, y = 0, kind = 0, label = "制后检查点 960"}, {x = 1150, y = 0, kind = 0, label = "出站 1150"}}, -- 996
+	dims = {{x0 = 560, x1 = 680, text = "工台 120"}, {x0 = 720, x1 = 768, text = "掩体 48"}}, -- 1002
+	campaign = { -- 1006
+		chapter = "O", -- 1006
+		act = 3, -- 1006
+		budget = 240, -- 1006
+		goal = "reach_exit", -- 1006
+		exitX = 1125, -- 1006
+		next = "escort4", -- 1006
+		checkpoint = 1, -- 1006
+		reloadPuzzle = true -- 1006
+	} -- 1006
+} -- 1006
 --- 第四段山道：边走边换弹的窄道，塌方与追兵逼玩家在换弹与脱身之间选。
-____exports.ESCORT4_ROOM = { -- 998
-	key = "escort4", -- 999
-	originX = 0, -- 1000
-	name = "山道 · 第四段脱身", -- 1001
-	caption = "窄道上两个火器手与一个破障手；换弹时世界会慢下来，也可以滚身脱出", -- 1002
-	minX = 0, -- 1003
-	maxX = 1400, -- 1004
-	height = 240, -- 1005
-	depth = LANE_ROAD, -- 1006
-	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1007
-	solids = { -- 1008
-		{ -- 1009
-			x = 0, -- 1009
-			w = 50, -- 1009
-			h = 170, -- 1009
-			y = 0, -- 1009
-			label = "山道口 0–50", -- 1009
-			depth = LANE_ROAD, -- 1009
-			art = "wall" -- 1009
-		}, -- 1009
-		{ -- 1010
-			x = 380, -- 1010
-			w = 80, -- 1010
-			h = 40, -- 1010
-			y = 0, -- 1010
-			label = "塌方 380–460 · 高 40", -- 1010
-			lanes = {"lower", "middle"}, -- 1010
-			art = "cover_stone", -- 1010
-			id = "e4_fall" -- 1010
-		}, -- 1010
-		{ -- 1011
-			x = 680, -- 1011
-			w = 24, -- 1011
-			h = 50, -- 1011
-			y = 0, -- 1011
-			label = "薄木护板 680 · 高 50", -- 1011
-			lanes = {"upper"}, -- 1011
-			art = "cover_wood", -- 1011
-			id = "e4_wood", -- 1011
-			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 1011
-		}, -- 1011
-		{ -- 1012
-			x = 900, -- 1012
-			w = 60, -- 1012
-			h = 36, -- 1012
-			y = 0, -- 1012
-			label = "断口 900–960 · 高 36（可跳）", -- 1012
-			lanes = {"lower", "middle"}, -- 1012
-			art = "cover_stone" -- 1012
-		}, -- 1012
-		{ -- 1013
-			x = 1120, -- 1013
-			w = 40, -- 1013
-			h = 32, -- 1013
-			y = 0, -- 1013
-			label = "倒石 1120 · 高 32", -- 1013
-			lanes = {"lower"}, -- 1013
-			art = "cover_stone" -- 1013
-		}, -- 1013
-		{ -- 1014
-			x = 1350, -- 1014
-			w = 50, -- 1014
-			h = 200, -- 1014
-			y = 0, -- 1014
-			label = "山道尾壁 1350–1400 · 高 200", -- 1014
-			depth = LANE_ROAD, -- 1014
-			art = "wall" -- 1014
-		} -- 1014
-	}, -- 1014
-	zones = {{ -- 1016
-		x0 = 500, -- 1016
-		x1 = 900, -- 1016
-		y = 0, -- 1016
-		h = 160, -- 1016
-		tint = 2, -- 1016
-		label = "窄道 500–900" -- 1016
-	}}, -- 1016
-	arch = { -- 1017
-		x0 = 0, -- 1017
-		x1 = 0, -- 1017
-		y = 0, -- 1017
-		h = 0, -- 1017
-		label = "" -- 1017
-	}, -- 1017
-	stairs = {}, -- 1018
-	cart = NO_CART, -- 1019
-	spawns = {{ -- 1020
-		x = 620, -- 1021
-		y = 0, -- 1021
-		h = 84, -- 1021
-		depth = 32, -- 1021
-		label = "火器手 620 · 中档", -- 1021
-		kind = "gunner", -- 1021
-		drop = "ammo" -- 1021
-	}, { -- 1022
-		x = 840, -- 1022
-		y = 0, -- 1022
-		h = 84, -- 1022
-		depth = -28, -- 1022
-		label = "火器手 840 · 浅档", -- 1022
-		kind = "gunner", -- 1022
-		drop = "ammo" -- 1022
-	}, { -- 1023
-		x = 1060, -- 1023
-		y = 0, -- 1023
-		h = 84, -- 1023
-		depth = 24, -- 1023
-		label = "破障手 1060", -- 1023
-		kind = "breaker", -- 1023
-		drop = "wedge" -- 1023
-	}}, -- 1023
-	marks = {{x = 200, y = 0, kind = 3, label = "进山道 200"}, {x = 476, y = 0, kind = 3, label = "塌方后 476"}, {x = 960, y = 0, kind = 0, label = "断口 960"}, {x = 1300, y = 0, kind = 0, label = "山道出口 1300"}}, -- 1025
-	dims = {{x0 = 380, x1 = 460, text = "塌方 80"}, {x0 = 900, x1 = 960, text = "断口 60"}}, -- 1031
-	campaign = { -- 1035
-		chapter = "O", -- 1035
-		act = 4, -- 1035
-		budget = 240, -- 1035
-		goal = "reach_exit", -- 1035
-		exitX = 1300, -- 1035
-		next = "escort5", -- 1035
-		checkpoint = 1, -- 1035
-		reloadPuzzle = true -- 1035
-	} -- 1035
-} -- 1035
+____exports.ESCORT4_ROOM = { -- 1012
+	key = "escort4", -- 1013
+	originX = 0, -- 1014
+	name = "山道 · 第四段脱身", -- 1015
+	caption = "窄道上两个火器手与一个破障手；换弹时世界会慢下来，也可以滚身脱出", -- 1016
+	minX = 0, -- 1017
+	maxX = 1400, -- 1018
+	height = 240, -- 1019
+	depth = LANE_ROAD, -- 1020
+	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1021
+	solids = { -- 1022
+		{ -- 1023
+			x = 0, -- 1023
+			w = 50, -- 1023
+			h = 170, -- 1023
+			y = 0, -- 1023
+			label = "山道口 0–50", -- 1023
+			depth = LANE_ROAD, -- 1023
+			art = "wall" -- 1023
+		}, -- 1023
+		{ -- 1024
+			x = 380, -- 1024
+			w = 80, -- 1024
+			h = 40, -- 1024
+			y = 0, -- 1024
+			label = "塌方 380–460 · 高 40", -- 1024
+			lanes = {"lower", "middle"}, -- 1024
+			art = "cover_stone", -- 1024
+			id = "e4_fall" -- 1024
+		}, -- 1024
+		{ -- 1025
+			x = 680, -- 1025
+			w = 24, -- 1025
+			h = 50, -- 1025
+			y = 0, -- 1025
+			label = "薄木护板 680 · 高 50", -- 1025
+			lanes = {"upper"}, -- 1025
+			art = "cover_wood", -- 1025
+			id = "e4_wood", -- 1025
+			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 1025
+		}, -- 1025
+		{ -- 1026
+			x = 900, -- 1026
+			w = 60, -- 1026
+			h = 36, -- 1026
+			y = 0, -- 1026
+			label = "断口 900–960 · 高 36（可跳）", -- 1026
+			lanes = {"lower", "middle"}, -- 1026
+			art = "cover_stone" -- 1026
+		}, -- 1026
+		{ -- 1027
+			x = 1120, -- 1027
+			w = 40, -- 1027
+			h = 32, -- 1027
+			y = 0, -- 1027
+			label = "倒石 1120 · 高 32", -- 1027
+			lanes = {"lower"}, -- 1027
+			art = "cover_stone" -- 1027
+		}, -- 1027
+		{ -- 1028
+			x = 1350, -- 1028
+			w = 50, -- 1028
+			h = 200, -- 1028
+			y = 0, -- 1028
+			label = "山道尾壁 1350–1400 · 高 200", -- 1028
+			depth = LANE_ROAD, -- 1028
+			art = "wall" -- 1028
+		} -- 1028
+	}, -- 1028
+	zones = {{ -- 1030
+		x0 = 500, -- 1030
+		x1 = 900, -- 1030
+		y = 0, -- 1030
+		h = 160, -- 1030
+		tint = 2, -- 1030
+		label = "窄道 500–900" -- 1030
+	}}, -- 1030
+	arch = { -- 1031
+		x0 = 0, -- 1031
+		x1 = 0, -- 1031
+		y = 0, -- 1031
+		h = 0, -- 1031
+		label = "" -- 1031
+	}, -- 1031
+	stairs = {}, -- 1032
+	cart = NO_CART, -- 1033
+	spawns = {{ -- 1034
+		x = 620, -- 1035
+		y = 0, -- 1035
+		h = 84, -- 1035
+		depth = 32, -- 1035
+		label = "火器手 620 · 中档", -- 1035
+		kind = "gunner", -- 1035
+		drop = "ammo" -- 1035
+	}, { -- 1035
+		x = 840, -- 1036
+		y = 0, -- 1036
+		h = 84, -- 1036
+		depth = -28, -- 1036
+		label = "火器手 840 · 浅档", -- 1036
+		kind = "gunner", -- 1036
+		drop = "ammo" -- 1036
+	}, { -- 1036
+		x = 1060, -- 1037
+		y = 0, -- 1037
+		h = 84, -- 1037
+		depth = 24, -- 1037
+		label = "破障手 1060", -- 1037
+		kind = "breaker", -- 1037
+		drop = "wedge" -- 1037
+	}}, -- 1037
+	marks = {{x = 200, y = 0, kind = 3, label = "进山道 200"}, {x = 476, y = 0, kind = 3, label = "塌方后 476"}, {x = 960, y = 0, kind = 0, label = "断口 960"}, {x = 1300, y = 0, kind = 0, label = "山道出口 1300"}}, -- 1039
+	dims = {{x0 = 380, x1 = 460, text = "塌方 80"}, {x0 = 900, x1 = 960, text = "断口 60"}}, -- 1045
+	campaign = { -- 1049
+		chapter = "O", -- 1049
+		act = 4, -- 1049
+		budget = 240, -- 1049
+		goal = "reach_exit", -- 1049
+		exitX = 1300, -- 1049
+		next = "escort5", -- 1049
+		checkpoint = 1, -- 1049
+		reloadPuzzle = true -- 1049
+	} -- 1049
+} -- 1049
 --- 第五段山道：带着自己改制的武器走到塔门；出口直接接北塔。
-____exports.ESCORT5_ROOM = { -- 1041
-	key = "escort5", -- 1042
-	originX = 0, -- 1043
-	name = "塔前山道 · 第五段", -- 1044
-	caption = "最后一段：带自己的武器走到塔门，走到 1320 就进北塔", -- 1045
-	minX = 0, -- 1046
-	maxX = 1400, -- 1047
-	height = 240, -- 1048
-	depth = LANE_ROAD, -- 1049
-	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1050
-	solids = { -- 1051
-		{ -- 1052
-			x = 0, -- 1052
-			w = 50, -- 1052
-			h = 170, -- 1052
-			y = 0, -- 1052
-			label = "山道口 0–50", -- 1052
-			depth = LANE_ROAD, -- 1052
-			art = "wall" -- 1052
-		}, -- 1052
-		{ -- 1053
-			x = 320, -- 1053
-			w = 96, -- 1053
-			h = 44, -- 1053
-			y = 0, -- 1053
-			label = "石阶塌墙 320–416 · 高 44", -- 1053
-			lanes = {"lower", "middle"}, -- 1053
-			art = "cover_stone", -- 1053
-			id = "e5_wall" -- 1053
-		}, -- 1053
-		{ -- 1054
-			x = 700, -- 1054
-			w = 160, -- 1054
-			h = 36, -- 1054
-			y = 0, -- 1054
-			label = "石台 700–860 · 高 36（可跳）", -- 1054
-			lanes = {"lower"}, -- 1054
-			art = "cover_wood" -- 1054
-		}, -- 1054
-		{ -- 1055
-			x = 1050, -- 1055
-			w = 40, -- 1055
-			h = 140, -- 1055
-			y = 0, -- 1055
-			label = "塔前门柱 1050", -- 1055
-			lanes = {"lower", "upper"}, -- 1055
-			art = "gate_post" -- 1055
-		}, -- 1055
-		{ -- 1056
-			x = 1370, -- 1056
-			w = 30, -- 1056
-			h = 200, -- 1056
-			y = 0, -- 1056
-			label = "塔前壁 1370–1400 · 高 200", -- 1056
-			depth = LANE_ROAD, -- 1056
-			art = "wall" -- 1056
-		} -- 1056
-	}, -- 1056
-	zones = {{ -- 1058
-		x0 = 600, -- 1058
-		x1 = 960, -- 1058
-		y = 0, -- 1058
-		h = 160, -- 1058
-		tint = 4, -- 1058
-		label = "塔前 600–960" -- 1058
-	}}, -- 1058
-	arch = { -- 1059
-		x0 = 0, -- 1059
-		x1 = 0, -- 1059
-		y = 0, -- 1059
-		h = 0, -- 1059
-		label = "" -- 1059
-	}, -- 1059
-	stairs = {{ -- 1060
-		x0 = 860, -- 1060
-		x1 = 980, -- 1060
-		y0 = 0, -- 1060
-		y1 = 40, -- 1060
-		steps = 3, -- 1060
-		label = "石台斜走 860–980", -- 1060
-		lanes = {"lower", "middle"} -- 1060
-	}}, -- 1060
-	cart = NO_CART, -- 1061
-	spawns = {{ -- 1062
-		x = 560, -- 1063
-		y = 0, -- 1063
-		h = 84, -- 1063
-		depth = 32, -- 1063
-		label = "火器手 560 · 中档", -- 1063
-		kind = "gunner", -- 1063
-		drop = "ammo" -- 1063
-	}, { -- 1064
-		x = 780, -- 1064
-		y = 0, -- 1064
-		h = 84, -- 1064
-		depth = -28, -- 1064
-		label = "火器手 780 · 浅档", -- 1064
-		kind = "gunner", -- 1064
-		drop = "ammo" -- 1064
-	}, { -- 1065
-		x = 980, -- 1065
-		y = 0, -- 1065
-		h = 84, -- 1065
-		depth = 24, -- 1065
-		label = "持盾手 980", -- 1065
-		kind = "shield", -- 1065
-		drop = "shield" -- 1065
-	}}, -- 1065
-	marks = {{x = 200, y = 0, kind = 3, label = "进塔前 200"}, {x = 476, y = 0, kind = 3, label = "塌墙后 476"}, {x = 960, y = 0, kind = 0, label = "塔前 960"}, {x = 1320, y = 0, kind = 0, label = "塔门 1320"}}, -- 1067
-	dims = {{x0 = 320, x1 = 416, text = "塌墙 96"}, {x0 = 700, x1 = 860, text = "石台 160"}}, -- 1073
-	campaign = { -- 1077
-		chapter = "O", -- 1077
-		act = 5, -- 1077
-		budget = 240, -- 1077
-		goal = "reach_exit", -- 1077
-		exitX = 1320, -- 1077
-		next = "tower", -- 1077
-		checkpoint = 1, -- 1077
-		reloadPuzzle = true -- 1077
-	} -- 1077
-} -- 1077
+____exports.ESCORT5_ROOM = { -- 1055
+	key = "escort5", -- 1056
+	originX = 0, -- 1057
+	name = "塔前山道 · 第五段", -- 1058
+	caption = "最后一段：带自己的武器走到塔门，走到 1320 就进北塔", -- 1059
+	minX = 0, -- 1060
+	maxX = 1400, -- 1061
+	height = 240, -- 1062
+	depth = LANE_ROAD, -- 1063
+	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1064
+	solids = { -- 1065
+		{ -- 1066
+			x = 0, -- 1066
+			w = 50, -- 1066
+			h = 170, -- 1066
+			y = 0, -- 1066
+			label = "山道口 0–50", -- 1066
+			depth = LANE_ROAD, -- 1066
+			art = "wall" -- 1066
+		}, -- 1066
+		{ -- 1067
+			x = 320, -- 1067
+			w = 96, -- 1067
+			h = 44, -- 1067
+			y = 0, -- 1067
+			label = "石阶塌墙 320–416 · 高 44", -- 1067
+			lanes = {"lower", "middle"}, -- 1067
+			art = "cover_stone", -- 1067
+			id = "e5_wall" -- 1067
+		}, -- 1067
+		{ -- 1068
+			x = 700, -- 1068
+			w = 160, -- 1068
+			h = 36, -- 1068
+			y = 0, -- 1068
+			label = "石台 700–860 · 高 36（可跳）", -- 1068
+			lanes = {"lower"}, -- 1068
+			art = "cover_wood" -- 1068
+		}, -- 1068
+		{ -- 1069
+			x = 1050, -- 1069
+			w = 40, -- 1069
+			h = 140, -- 1069
+			y = 0, -- 1069
+			label = "塔前门柱 1050", -- 1069
+			lanes = {"lower", "upper"}, -- 1069
+			art = "gate_post" -- 1069
+		}, -- 1069
+		{ -- 1070
+			x = 1370, -- 1070
+			w = 30, -- 1070
+			h = 200, -- 1070
+			y = 0, -- 1070
+			label = "塔前壁 1370–1400 · 高 200", -- 1070
+			depth = LANE_ROAD, -- 1070
+			art = "wall" -- 1070
+		} -- 1070
+	}, -- 1070
+	zones = {{ -- 1072
+		x0 = 600, -- 1072
+		x1 = 960, -- 1072
+		y = 0, -- 1072
+		h = 160, -- 1072
+		tint = 4, -- 1072
+		label = "塔前 600–960" -- 1072
+	}}, -- 1072
+	arch = { -- 1073
+		x0 = 0, -- 1073
+		x1 = 0, -- 1073
+		y = 0, -- 1073
+		h = 0, -- 1073
+		label = "" -- 1073
+	}, -- 1073
+	stairs = {{ -- 1074
+		x0 = 860, -- 1074
+		x1 = 980, -- 1074
+		y0 = 0, -- 1074
+		y1 = 40, -- 1074
+		steps = 3, -- 1074
+		label = "石台斜走 860–980", -- 1074
+		lanes = {"lower", "middle"} -- 1074
+	}}, -- 1074
+	cart = NO_CART, -- 1075
+	spawns = {{ -- 1076
+		x = 560, -- 1077
+		y = 0, -- 1077
+		h = 84, -- 1077
+		depth = 32, -- 1077
+		label = "火器手 560 · 中档", -- 1077
+		kind = "gunner", -- 1077
+		drop = "ammo" -- 1077
+	}, { -- 1077
+		x = 780, -- 1078
+		y = 0, -- 1078
+		h = 84, -- 1078
+		depth = -28, -- 1078
+		label = "火器手 780 · 浅档", -- 1078
+		kind = "gunner", -- 1078
+		drop = "ammo" -- 1078
+	}, { -- 1078
+		x = 980, -- 1079
+		y = 0, -- 1079
+		h = 84, -- 1079
+		depth = 24, -- 1079
+		label = "持盾手 980", -- 1079
+		kind = "shield", -- 1079
+		drop = "shield" -- 1079
+	}}, -- 1079
+	marks = {{x = 200, y = 0, kind = 3, label = "进塔前 200"}, {x = 476, y = 0, kind = 3, label = "塌墙后 476"}, {x = 960, y = 0, kind = 0, label = "塔前 960"}, {x = 1320, y = 0, kind = 0, label = "塔门 1320"}}, -- 1081
+	dims = {{x0 = 320, x1 = 416, text = "塌墙 96"}, {x0 = 700, x1 = 860, text = "石台 160"}}, -- 1087
+	campaign = { -- 1091
+		chapter = "O", -- 1091
+		act = 5, -- 1091
+		budget = 240, -- 1091
+		goal = "reach_exit", -- 1091
+		exitX = 1320, -- 1091
+		next = "tower", -- 1091
+		checkpoint = 1, -- 1091
+		reloadPuzzle = true -- 1091
+	} -- 1091
+} -- 1091
 --- 男主线五段护送（escort1 / escort2 / escort4 / escort5）的种子驱动遭遇变体池：
 -- - 变体 0 与房间默认 spawns 完全一致（兼容基准回放与调试夹具）；
 -- - 变体 1 / 变体 2 在正式与章节男主线按 (seed, attempt, roomKey) 确定性切换敌兵编组与掉落，
 --   让每轮护送与倒地重开具备真正的局内战术变化。
-____exports.ESCORT_VARIANTS = {escort1 = {____exports.ESCORT1_ROOM.spawns, {{ -- 1086
-	x = 760, -- 1090
-	y = 0, -- 1090
-	h = 84, -- 1090
-	depth = 28, -- 1090
-	label = "火器手 760 · 上档", -- 1090
-	kind = "gunner", -- 1090
-	drop = "ammo" -- 1090
-}, { -- 1091
-	x = 940, -- 1091
-	y = 0, -- 1091
-	h = 84, -- 1091
-	depth = 0, -- 1091
-	label = "破障手 940 · 中档", -- 1091
-	kind = "breaker", -- 1091
-	drop = "wedge" -- 1091
-}, { -- 1092
-	x = 1140, -- 1092
-	y = 0, -- 1092
-	h = 84, -- 1092
-	depth = -24, -- 1092
-	label = "火器手 1140 · 浅档", -- 1092
-	kind = "gunner", -- 1092
-	drop = "ammo" -- 1092
-}, { -- 1093
-	x = 1260, -- 1093
-	y = 0, -- 1093
-	h = 84, -- 1093
-	depth = 24, -- 1093
-	label = "破障手 1260 · 上档", -- 1093
-	kind = "breaker", -- 1093
-	drop = "wedge" -- 1093
-}}, {{ -- 1095
-	x = 800, -- 1096
-	y = 0, -- 1096
-	h = 84, -- 1096
-	depth = 0, -- 1096
-	label = "持盾手 800 · 中档", -- 1096
-	kind = "shield", -- 1096
-	drop = "shield" -- 1096
-}, { -- 1097
-	x = 1020, -- 1097
-	y = 0, -- 1097
-	h = 84, -- 1097
-	depth = 32, -- 1097
-	label = "火器手 1020 · 上档", -- 1097
-	kind = "gunner", -- 1097
-	drop = "ammo" -- 1097
-}, { -- 1098
-	x = 1180, -- 1098
-	y = 0, -- 1098
-	h = 84, -- 1098
-	depth = -28, -- 1098
-	label = "火器手 1180 · 浅档", -- 1098
-	kind = "gunner", -- 1098
-	drop = "ammo" -- 1098
-}}}, escort2 = {____exports.ESCORT2_ROOM.spawns, {{ -- 1101
-	x = 680, -- 1104
-	y = 0, -- 1104
-	h = 84, -- 1104
-	depth = -24, -- 1104
-	label = "破障手 680 · 浅档", -- 1104
-	kind = "breaker", -- 1104
-	drop = "wedge" -- 1104
-}, { -- 1105
-	x = 920, -- 1105
-	y = 0, -- 1105
-	h = 84, -- 1105
-	depth = 32, -- 1105
-	label = "火器手 920 · 上档", -- 1105
-	kind = "gunner", -- 1105
-	drop = "ammo" -- 1105
-}, { -- 1106
-	x = 1140, -- 1106
-	y = 0, -- 1106
-	h = 84, -- 1106
-	depth = 20, -- 1106
-	label = "破障手 1140 · 上档", -- 1106
-	kind = "breaker", -- 1106
-	drop = "wedge" -- 1106
-}, { -- 1107
-	x = 1260, -- 1107
-	y = 0, -- 1107
-	h = 84, -- 1107
-	depth = -20, -- 1107
-	label = "火器手 1260 · 浅档", -- 1107
-	kind = "gunner", -- 1107
-	drop = "ammo" -- 1107
-}}, {{ -- 1109
-	x = 640, -- 1110
-	y = 0, -- 1110
-	h = 84, -- 1110
-	depth = 32, -- 1110
-	label = "火器手 640 · 上档", -- 1110
-	kind = "gunner", -- 1110
-	drop = "ammo" -- 1110
-}, { -- 1111
-	x = 880, -- 1111
-	y = 0, -- 1111
-	h = 84, -- 1111
-	depth = 0, -- 1111
-	label = "持盾手 880 · 中档", -- 1111
-	kind = "shield", -- 1111
-	drop = "shield" -- 1111
-}, { -- 1112
-	x = 1140, -- 1112
-	y = 0, -- 1112
-	h = 84, -- 1112
-	depth = -28, -- 1112
-	label = "火器手 1140 · 浅档", -- 1112
-	kind = "gunner", -- 1112
-	drop = "ammo" -- 1112
-}}}, escort4 = {____exports.ESCORT4_ROOM.spawns, {{ -- 1115
-	x = 580, -- 1118
-	y = 0, -- 1118
-	h = 84, -- 1118
-	depth = -24, -- 1118
-	label = "火器手 580 · 浅档", -- 1118
-	kind = "gunner", -- 1118
-	drop = "ammo" -- 1118
-}, { -- 1119
-	x = 780, -- 1119
-	y = 0, -- 1119
-	h = 84, -- 1119
-	depth = 16, -- 1119
-	label = "破障手 780 · 中档", -- 1119
-	kind = "breaker", -- 1119
-	drop = "wedge" -- 1119
-}, { -- 1120
-	x = 980, -- 1120
-	y = 0, -- 1120
-	h = 84, -- 1120
-	depth = -16, -- 1120
-	label = "持盾手 980 · 浅档", -- 1120
-	kind = "shield", -- 1120
-	drop = "shield" -- 1120
-}, { -- 1121
-	x = 1140, -- 1121
-	y = 0, -- 1121
-	h = 84, -- 1121
-	depth = 28, -- 1121
-	label = "火器手 1140 · 上档", -- 1121
-	kind = "gunner", -- 1121
-	drop = "ammo" -- 1121
-}}, {{ -- 1123
-	x = 640, -- 1124
-	y = 0, -- 1124
-	h = 84, -- 1124
-	depth = 16, -- 1124
-	label = "持盾手 640 · 中档", -- 1124
-	kind = "shield", -- 1124
-	drop = "shield" -- 1124
-}, { -- 1125
-	x = 820, -- 1125
-	y = 0, -- 1125
-	h = 84, -- 1125
-	depth = -28, -- 1125
-	label = "火器手 820 · 浅档", -- 1125
-	kind = "gunner", -- 1125
-	drop = "ammo" -- 1125
-}, { -- 1126
-	x = 1020, -- 1126
-	y = 0, -- 1126
-	h = 84, -- 1126
-	depth = 0, -- 1126
-	label = "破障手 1020 · 中档", -- 1126
-	kind = "breaker", -- 1126
-	drop = "wedge" -- 1126
-}, { -- 1127
-	x = 1180, -- 1127
-	y = 0, -- 1127
-	h = 84, -- 1127
-	depth = 28, -- 1127
-	label = "火器手 1180 · 上档", -- 1127
-	kind = "gunner", -- 1127
-	drop = "ammo" -- 1127
-}}}, escort5 = {____exports.ESCORT5_ROOM.spawns, {{ -- 1130
-	x = 520, -- 1133
-	y = 0, -- 1133
-	h = 84, -- 1133
-	depth = -24, -- 1133
-	label = "火器手 520 · 浅档", -- 1133
-	kind = "gunner", -- 1133
-	drop = "ammo" -- 1133
-}, { -- 1134
-	x = 740, -- 1134
-	y = 0, -- 1134
-	h = 84, -- 1134
-	depth = 16, -- 1134
-	label = "持盾手 740 · 中档", -- 1134
-	kind = "shield", -- 1134
-	drop = "shield" -- 1134
-}, { -- 1135
-	x = 920, -- 1135
-	y = 0, -- 1135
-	h = 84, -- 1135
-	depth = -20, -- 1135
-	label = "破障手 920 · 浅档", -- 1135
-	kind = "breaker", -- 1135
-	drop = "wedge" -- 1135
-}, { -- 1136
-	x = 1100, -- 1136
-	y = 0, -- 1136
-	h = 84, -- 1136
-	depth = 28, -- 1136
-	label = "火器手 1100 · 上档", -- 1136
-	kind = "gunner", -- 1136
-	drop = "ammo" -- 1136
-}}, {{ -- 1138
-	x = 580, -- 1139
-	y = 0, -- 1139
-	h = 84, -- 1139
-	depth = 0, -- 1139
-	label = "持盾手 580 · 中档", -- 1139
-	kind = "shield", -- 1139
-	drop = "shield" -- 1139
-}, { -- 1140
-	x = 760, -- 1140
-	y = 0, -- 1140
-	h = 84, -- 1140
-	depth = 32, -- 1140
-	label = "火器手 760 · 上档", -- 1140
-	kind = "gunner", -- 1140
-	drop = "ammo" -- 1140
-}, { -- 1141
-	x = 940, -- 1141
-	y = 0, -- 1141
-	h = 84, -- 1141
-	depth = -28, -- 1141
-	label = "火器手 940 · 浅档", -- 1141
-	kind = "gunner", -- 1141
-	drop = "ammo" -- 1141
-}, { -- 1142
-	x = 1100, -- 1142
-	y = 0, -- 1142
-	h = 84, -- 1142
-	depth = 16, -- 1142
-	label = "持盾手 1100 · 中档", -- 1142
-	kind = "shield", -- 1142
-	drop = "shield" -- 1142
-}}}} -- 1142
---- S1 十字街：同一个街口先教单方向火器，再让破障手从街角压近。
--- 外檐线与布行线都从这里的出口分叉；井背是退回点，窗台是可选的翻窗捷径。
-____exports.S1_CROSSROAD = { -- 1151
-	key = "s1-crossroad", -- 1152
-	name = "S1 · 十字街", -- 1153
-	caption = "井背 → 摊后窄道 → 观察转角 → 街角压近者。薄木挡与窗台分别通向 S2 的两条线。", -- 1154
-	originX = 0, -- 1155
-	minX = 0, -- 1156
-	maxX = 1600, -- 1157
-	height = 220, -- 1158
-	depth = LANE_ROAD, -- 1159
-	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 1160
-	solids = { -- 1161
-		{ -- 1162
-			x = 180, -- 1162
-			w = 88, -- 1162
-			h = 56, -- 1162
-			y = 0, -- 1162
-			label = "井背 180–268 · 高 56", -- 1162
-			lanes = {"lower"}, -- 1162
-			art = "cover_stone", -- 1162
-			id = "s1_well" -- 1162
-		}, -- 1162
-		{ -- 1163
-			x = 360, -- 1163
-			w = 160, -- 1163
-			h = 44, -- 1163
-			y = 0, -- 1163
-			label = "摊后柜台 360–520 · 高 44", -- 1163
-			lanes = {"lower", "middle"}, -- 1163
-			art = "cover_wood" -- 1163
-		}, -- 1163
-		{ -- 1164
-			x = 620, -- 1164
-			w = 44, -- 1164
-			h = 24, -- 1164
-			y = 0, -- 1164
-			label = "观察转角石基 620–664 · 高 24", -- 1164
-			lanes = {"lower"}, -- 1164
-			art = "cover_stone" -- 1164
-		}, -- 1164
-		{ -- 1165
-			x = 1130, -- 1165
-			w = 20, -- 1165
-			h = 120, -- 1165
-			y = 0, -- 1165
-			label = "窗柱左", -- 1165
-			lanes = {"upper"}, -- 1165
-			art = "wall" -- 1165
-		}, -- 1165
-		{ -- 1166
-			x = 1150, -- 1166
-			w = 80, -- 1166
-			h = 44, -- 1166
-			y = 0, -- 1166
-			label = "窗台 1150–1230 · 高 44", -- 1166
-			lanes = {"upper"}, -- 1166
-			art = "cover_wood" -- 1166
-		}, -- 1166
-		{ -- 1167
-			x = 1230, -- 1167
-			w = 20, -- 1167
-			h = 120, -- 1167
-			y = 0, -- 1167
-			label = "窗柱右", -- 1167
-			lanes = {"upper"}, -- 1167
-			art = "wall" -- 1167
-		}, -- 1167
-		{ -- 1168
-			x = 1460, -- 1168
-			w = 40, -- 1168
-			h = 140, -- 1168
-			y = 0, -- 1168
-			label = "街尾门柱", -- 1168
-			lanes = {"lower", "upper"}, -- 1168
-			art = "gate_post" -- 1168
-		} -- 1168
-	}, -- 1168
-	zones = {{ -- 1170
-		x0 = 700, -- 1170
-		x1 = 960, -- 1170
-		y = 0, -- 1170
-		h = 150, -- 1170
-		tint = 1, -- 1170
-		label = "街角交火 700–960" -- 1170
-	}}, -- 1170
-	arch = { -- 1171
-		x0 = 0, -- 1171
-		x1 = 0, -- 1171
-		y = 0, -- 1171
-		h = 0, -- 1171
-		label = "" -- 1171
-	}, -- 1171
-	stairs = {{ -- 1172
-		x0 = 900, -- 1172
-		x1 = 1040, -- 1172
-		y0 = 0, -- 1172
-		y1 = 40, -- 1172
-		steps = 4, -- 1172
-		label = "石基斜走 900–1040 · 高 40", -- 1172
-		lanes = {"lower", "middle"} -- 1172
-	}}, -- 1172
-	cart = NO_CART, -- 1173
-	spawns = {{ -- 1174
-		x = 760, -- 1175
+____exports.ESCORT_VARIANTS = { -- 1100
+	escort1 = {____exports.ESCORT1_ROOM.spawns, {{ -- 1101
+		x = 760, -- 1104
+		y = 0, -- 1104
+		h = 84, -- 1104
+		depth = 28, -- 1104
+		label = "火器手 760 · 上档", -- 1104
+		kind = "gunner", -- 1104
+		drop = "ammo" -- 1104
+	}, { -- 1104
+		x = 940, -- 1105
+		y = 0, -- 1105
+		h = 84, -- 1105
+		depth = 0, -- 1105
+		label = "破障手 940 · 中档", -- 1105
+		kind = "breaker", -- 1105
+		drop = "wedge" -- 1105
+	}, { -- 1105
+		x = 1140, -- 1106
+		y = 0, -- 1106
+		h = 84, -- 1106
+		depth = -24, -- 1106
+		label = "火器手 1140 · 浅档", -- 1106
+		kind = "gunner", -- 1106
+		drop = "ammo" -- 1106
+	}, { -- 1106
+		x = 1260, -- 1107
+		y = 0, -- 1107
+		h = 84, -- 1107
+		depth = 24, -- 1107
+		label = "破障手 1260 · 上档", -- 1107
+		kind = "breaker", -- 1107
+		drop = "wedge" -- 1107
+	}}, {{ -- 1107
+		x = 800, -- 1110
+		y = 0, -- 1110
+		h = 84, -- 1110
+		depth = 0, -- 1110
+		label = "持盾手 800 · 中档", -- 1110
+		kind = "shield", -- 1110
+		drop = "shield" -- 1110
+	}, { -- 1110
+		x = 1020, -- 1111
+		y = 0, -- 1111
+		h = 84, -- 1111
+		depth = 32, -- 1111
+		label = "火器手 1020 · 上档", -- 1111
+		kind = "gunner", -- 1111
+		drop = "ammo" -- 1111
+	}, { -- 1111
+		x = 1180, -- 1112
+		y = 0, -- 1112
+		h = 84, -- 1112
+		depth = -28, -- 1112
+		label = "火器手 1180 · 浅档", -- 1112
+		kind = "gunner", -- 1112
+		drop = "ammo" -- 1112
+	}}}, -- 1112
+	escort2 = {____exports.ESCORT2_ROOM.spawns, {{ -- 1115
+		x = 680, -- 1118
+		y = 0, -- 1118
+		h = 84, -- 1118
+		depth = -24, -- 1118
+		label = "破障手 680 · 浅档", -- 1118
+		kind = "breaker", -- 1118
+		drop = "wedge" -- 1118
+	}, { -- 1118
+		x = 920, -- 1119
+		y = 0, -- 1119
+		h = 84, -- 1119
+		depth = 32, -- 1119
+		label = "火器手 920 · 上档", -- 1119
+		kind = "gunner", -- 1119
+		drop = "ammo" -- 1119
+	}, { -- 1119
+		x = 1140, -- 1120
+		y = 0, -- 1120
+		h = 84, -- 1120
+		depth = 20, -- 1120
+		label = "破障手 1140 · 上档", -- 1120
+		kind = "breaker", -- 1120
+		drop = "wedge" -- 1120
+	}, { -- 1120
+		x = 1260, -- 1121
+		y = 0, -- 1121
+		h = 84, -- 1121
+		depth = -20, -- 1121
+		label = "火器手 1260 · 浅档", -- 1121
+		kind = "gunner", -- 1121
+		drop = "ammo" -- 1121
+	}}, {{ -- 1121
+		x = 640, -- 1124
+		y = 0, -- 1124
+		h = 84, -- 1124
+		depth = 32, -- 1124
+		label = "火器手 640 · 上档", -- 1124
+		kind = "gunner", -- 1124
+		drop = "ammo" -- 1124
+	}, { -- 1124
+		x = 880, -- 1125
+		y = 0, -- 1125
+		h = 84, -- 1125
+		depth = 0, -- 1125
+		label = "持盾手 880 · 中档", -- 1125
+		kind = "shield", -- 1125
+		drop = "shield" -- 1125
+	}, { -- 1125
+		x = 1140, -- 1126
+		y = 0, -- 1126
+		h = 84, -- 1126
+		depth = -28, -- 1126
+		label = "火器手 1140 · 浅档", -- 1126
+		kind = "gunner", -- 1126
+		drop = "ammo" -- 1126
+	}}}, -- 1126
+	escort4 = {____exports.ESCORT4_ROOM.spawns, {{ -- 1129
+		x = 580, -- 1132
+		y = 0, -- 1132
+		h = 84, -- 1132
+		depth = -24, -- 1132
+		label = "火器手 580 · 浅档", -- 1132
+		kind = "gunner", -- 1132
+		drop = "ammo" -- 1132
+	}, { -- 1132
+		x = 780, -- 1133
+		y = 0, -- 1133
+		h = 84, -- 1133
+		depth = 16, -- 1133
+		label = "破障手 780 · 中档", -- 1133
+		kind = "breaker", -- 1133
+		drop = "wedge" -- 1133
+	}, { -- 1133
+		x = 980, -- 1134
+		y = 0, -- 1134
+		h = 84, -- 1134
+		depth = -16, -- 1134
+		label = "持盾手 980 · 浅档", -- 1134
+		kind = "shield", -- 1134
+		drop = "shield" -- 1134
+	}, { -- 1134
+		x = 1140, -- 1135
+		y = 0, -- 1135
+		h = 84, -- 1135
+		depth = 28, -- 1135
+		label = "火器手 1140 · 上档", -- 1135
+		kind = "gunner", -- 1135
+		drop = "ammo" -- 1135
+	}}, {{ -- 1135
+		x = 640, -- 1138
+		y = 0, -- 1138
+		h = 84, -- 1138
+		depth = 16, -- 1138
+		label = "持盾手 640 · 中档", -- 1138
+		kind = "shield", -- 1138
+		drop = "shield" -- 1138
+	}, { -- 1138
+		x = 820, -- 1139
+		y = 0, -- 1139
+		h = 84, -- 1139
+		depth = -28, -- 1139
+		label = "火器手 820 · 浅档", -- 1139
+		kind = "gunner", -- 1139
+		drop = "ammo" -- 1139
+	}, { -- 1139
+		x = 1020, -- 1140
+		y = 0, -- 1140
+		h = 84, -- 1140
+		depth = 0, -- 1140
+		label = "破障手 1020 · 中档", -- 1140
+		kind = "breaker", -- 1140
+		drop = "wedge" -- 1140
+	}, { -- 1140
+		x = 1180, -- 1141
+		y = 0, -- 1141
+		h = 84, -- 1141
+		depth = 28, -- 1141
+		label = "火器手 1180 · 上档", -- 1141
+		kind = "gunner", -- 1141
+		drop = "ammo" -- 1141
+	}}}, -- 1141
+	escort5 = {____exports.ESCORT5_ROOM.spawns, {{ -- 1144
+		x = 520, -- 1147
+		y = 0, -- 1147
+		h = 84, -- 1147
+		depth = -24, -- 1147
+		label = "火器手 520 · 浅档", -- 1147
+		kind = "gunner", -- 1147
+		drop = "ammo" -- 1147
+	}, { -- 1147
+		x = 740, -- 1148
+		y = 0, -- 1148
+		h = 84, -- 1148
+		depth = 16, -- 1148
+		label = "持盾手 740 · 中档", -- 1148
+		kind = "shield", -- 1148
+		drop = "shield" -- 1148
+	}, { -- 1148
+		x = 920, -- 1149
+		y = 0, -- 1149
+		h = 84, -- 1149
+		depth = -20, -- 1149
+		label = "破障手 920 · 浅档", -- 1149
+		kind = "breaker", -- 1149
+		drop = "wedge" -- 1149
+	}, { -- 1149
+		x = 1100, -- 1150
+		y = 0, -- 1150
+		h = 84, -- 1150
+		depth = 28, -- 1150
+		label = "火器手 1100 · 上档", -- 1150
+		kind = "gunner", -- 1150
+		drop = "ammo" -- 1150
+	}}, {{ -- 1150
+		x = 580, -- 1153
+		y = 0, -- 1153
+		h = 84, -- 1153
+		depth = 0, -- 1153
+		label = "持盾手 580 · 中档", -- 1153
+		kind = "shield", -- 1153
+		drop = "shield" -- 1153
+	}, { -- 1153
+		x = 760, -- 1154
+		y = 0, -- 1154
+		h = 84, -- 1154
+		depth = 32, -- 1154
+		label = "火器手 760 · 上档", -- 1154
+		kind = "gunner", -- 1154
+		drop = "ammo" -- 1154
+	}, { -- 1154
+		x = 940, -- 1155
+		y = 0, -- 1155
+		h = 84, -- 1155
+		depth = -28, -- 1155
+		label = "火器手 940 · 浅档", -- 1155
+		kind = "gunner", -- 1155
+		drop = "ammo" -- 1155
+	}, { -- 1155
+		x = 1100, -- 1156
+		y = 0, -- 1156
+		h = 84, -- 1156
+		depth = 16, -- 1156
+		label = "持盾手 1100 · 中档", -- 1156
+		kind = "shield", -- 1156
+		drop = "shield" -- 1156
+	}}}, -- 1156
+	north_road_a = {{{ -- 1159
+		x = 1280, -- 1161
+		y = 0, -- 1161
+		h = 84, -- 1161
+		depth = 48, -- 1161
+		label = "山脚火器手 1280", -- 1161
+		kind = "gunner", -- 1161
+		drop = "ammo" -- 1161
+	}, { -- 1161
+		x = 1580, -- 1162
+		y = 0, -- 1162
+		h = 84, -- 1162
+		depth = -44, -- 1162
+		label = "残坊持盾手 1580", -- 1162
+		kind = "shield", -- 1162
+		shieldHp = 2, -- 1162
+		drop = "shield" -- 1162
+	}, { -- 1162
+		x = 1780, -- 1163
+		y = 0, -- 1163
+		h = 84, -- 1163
+		depth = 36, -- 1163
+		label = "山坡破障手 1780", -- 1163
+		kind = "breaker", -- 1163
+		drop = "wedge" -- 1163
+	}}, {{ -- 1163
+		x = 1220, -- 1166
+		y = 0, -- 1166
+		h = 84, -- 1166
+		depth = -46, -- 1166
+		label = "残坊火器手 1220", -- 1166
+		kind = "gunner", -- 1166
+		drop = "ammo" -- 1166
+	}, { -- 1166
+		x = 1420, -- 1167
+		y = 0, -- 1167
+		h = 84, -- 1167
+		depth = 12, -- 1167
+		label = "山道破障手 1420", -- 1167
+		kind = "breaker", -- 1167
+		drop = "wedge" -- 1167
+	}, { -- 1167
+		x = 1640, -- 1168
+		y = 0, -- 1168
+		h = 84, -- 1168
+		depth = 52, -- 1168
+		label = "高坡火器手 1640", -- 1168
+		kind = "gunner", -- 1168
+		drop = "ammo" -- 1168
+	}, { -- 1168
+		x = 1800, -- 1169
+		y = 0, -- 1169
+		h = 84, -- 1169
+		depth = -32, -- 1169
+		label = "山坡破障手 1800", -- 1169
+		kind = "breaker", -- 1169
+		drop = "wedge" -- 1169
+	}}, {{ -- 1169
+		x = 1260, -- 1172
+		y = 0, -- 1172
+		h = 84, -- 1172
+		depth = 0, -- 1172
+		label = "残坊持盾手 1260", -- 1172
+		kind = "shield", -- 1172
+		shieldHp = 2, -- 1172
+		drop = "shield" -- 1172
+	}, { -- 1172
+		x = 1500, -- 1173
+		y = 0, -- 1173
+		h = 84, -- 1173
+		depth = 54, -- 1173
+		label = "远侧火器手 1500", -- 1173
+		kind = "gunner", -- 1173
+		drop = "ammo" -- 1173
+	}, { -- 1173
+		x = 1720, -- 1174
+		y = 0, -- 1174
+		h = 84, -- 1174
+		depth = -50, -- 1174
+		label = "近侧火器手 1720", -- 1174
+		kind = "gunner", -- 1174
+		drop = "ammo" -- 1174
+	}, { -- 1174
+		x = 1820, -- 1175
 		y = 0, -- 1175
 		h = 84, -- 1175
-		depth = 32, -- 1175
-		label = "单方向火器手 760", -- 1175
-		kind = "gunner", -- 1175
-		drop = "ammo" -- 1175
-	}, { -- 1176
-		x = 880, -- 1176
-		y = 0, -- 1176
-		h = 84, -- 1176
-		label = "街角压近者 880", -- 1176
-		kind = "breaker", -- 1176
-		drop = "wedge" -- 1176
-	}}, -- 1176
-	marks = {{x = 220, y = 0, kind = 1, label = "井背安全点 220"}, {x = 640, y = 0, kind = 0, label = "观察转角 640"}, {x = 1190, y = 0, kind = 0, label = "窗台捷径 1190"}, {x = 1500, y = 0, kind = 0, label = "出口 1500"}}, -- 1178
-	dims = {{x0 = 180, x1 = 268, text = "井 88"}, {x0 = 360, x1 = 520, text = "柜台 160"}, {x0 = 900, x1 = 1040, text = "石基 140"}}, -- 1184
-	companion = {waitX = 220, waitDepth = -32, joinX = 900}, -- 1189
-	campaign = { -- 1190
-		chapter = "S", -- 1190
-		act = 1, -- 1190
-		budget = 210, -- 1190
-		goal = "reach_exit", -- 1190
-		next = "s2-drygoods", -- 1190
-		exitX = 1500, -- 1190
-		checkpoint = 1 -- 1190
-	} -- 1190
-} -- 1190
---- S2 布行与外檐：近檐柱下短跨、可碎摊挡与转角装卸面是一条线；
--- 从染布架侧面进布行、绕柜到窗板背后放板、后仓折回是另一条线。两条线同通牌楼。
-____exports.S2_DRYGOODS = { -- 1197
-	key = "s2-drygoods", -- 1198
-	name = "S2 · 布行与外檐", -- 1199
-	caption = "近檐：檐柱短跨、薄木摊挡、装卸面。远帘：染布架入内、绕柜、放窗板、后仓折回。两路同通牌楼。", -- 1200
-	originX = 1600, -- 1201
-	minX = 0, -- 1202
-	maxX = 1800, -- 1203
-	height = 230, -- 1204
-	depth = LANE_ROAD, -- 1205
-	floors = {{y = 0, x0 = 0, x1 = 1800}}, -- 1206
-	pickups = {{ -- 1207
-		id = "s2_scrap_1", -- 1208
-		kind = "scrap", -- 1208
-		x = 520, -- 1208
-		y = 0, -- 1208
-		depth = 0, -- 1208
-		label = "废木料 · 薄木摊挡脚下" -- 1208
-	}, { -- 1209
-		id = "s2_scrap_2", -- 1209
-		kind = "scrap", -- 1209
-		x = 760, -- 1209
-		y = 0, -- 1209
-		depth = 0, -- 1209
-		label = "废木料 · 装卸面旁" -- 1209
-	}}, -- 1209
-	solids = { -- 1211
-		{ -- 1212
-			x = 100, -- 1212
-			w = 24, -- 1212
-			h = 130, -- 1212
-			y = 0, -- 1212
-			label = "檐柱 100", -- 1212
-			lanes = {"middle"}, -- 1212
-			art = "cover_wood" -- 1212
-		}, -- 1212
-		{ -- 1213
-			x = 240, -- 1213
-			w = 24, -- 1213
-			h = 130, -- 1213
-			y = 0, -- 1213
-			label = "檐柱 240", -- 1213
-			lanes = {"middle"}, -- 1213
-			art = "cover_wood" -- 1213
-		}, -- 1213
-		{ -- 1214
-			x = 460, -- 1215
-			w = 100, -- 1215
-			h = 48, -- 1215
-			y = 0, -- 1215
-			label = "薄木摊挡 460–560 · 高 48", -- 1215
-			lanes = {"middle", "upper"}, -- 1215
-			art = "thin_wood", -- 1216
-			id = "s2_wood", -- 1216
-			breakable = {kind = "thin_wood", hp = 2, wedgeHp = 1} -- 1216
-		}, -- 1216
+		depth = 20, -- 1175
+		label = "山坡破障手 1820", -- 1175
+		kind = "breaker", -- 1175
+		drop = "wedge" -- 1175
+	}}}, -- 1175
+	north_road_c = {{{ -- 1178
+		x = 4040, -- 1180
+		y = 0, -- 1180
+		h = 84, -- 1180
+		depth = 50, -- 1180
+		label = "危崖火器手 4040", -- 1180
+		kind = "gunner", -- 1180
+		drop = "ammo" -- 1180
+	}, { -- 1180
+		x = 4380, -- 1181
+		y = 0, -- 1181
+		h = 84, -- 1181
+		depth = -48, -- 1181
+		label = "山道破障手 4380", -- 1181
+		kind = "breaker", -- 1181
+		drop = "wedge" -- 1181
+	}, { -- 1181
+		x = 4720, -- 1182
+		y = 0, -- 1182
+		h = 84, -- 1182
+		depth = 38, -- 1182
+		label = "塔前持盾手 4720", -- 1182
+		kind = "shield", -- 1182
+		shieldHp = 2, -- 1182
+		drop = "shield" -- 1182
+	}, { -- 1182
+		x = 5120, -- 1183
+		y = 0, -- 1183
+		h = 84, -- 1183
+		depth = -36, -- 1183
+		label = "塔前火器手 5120", -- 1183
+		kind = "gunner", -- 1183
+		drop = "ammo" -- 1183
+	}}, { -- 1183
+		{ -- 1186
+			x = 3980, -- 1186
+			y = 0, -- 1186
+			h = 84, -- 1186
+			depth = -44, -- 1186
+			label = "危崖火器手 3980", -- 1186
+			kind = "gunner", -- 1186
+			drop = "ammo" -- 1186
+		}, -- 1186
+		{ -- 1187
+			x = 4280, -- 1187
+			y = 0, -- 1187
+			h = 84, -- 1187
+			depth = 32, -- 1187
+			label = "危崖破障手 4280", -- 1187
+			kind = "breaker", -- 1187
+			drop = "wedge" -- 1187
+		}, -- 1187
+		{ -- 1188
+			x = 4620, -- 1188
+			y = 0, -- 1188
+			h = 84, -- 1188
+			depth = -24, -- 1188
+			label = "崖口持盾手 4620", -- 1188
+			kind = "shield", -- 1188
+			shieldHp = 2, -- 1188
+			drop = "shield" -- 1188
+		}, -- 1188
+		{ -- 1189
+			x = 4960, -- 1189
+			y = 0, -- 1189
+			h = 84, -- 1189
+			depth = 52, -- 1189
+			label = "塔道破障手 4960", -- 1189
+			kind = "breaker", -- 1189
+			drop = "wedge" -- 1189
+		}, -- 1189
+		{ -- 1190
+			x = 5180, -- 1190
+			y = 0, -- 1190
+			h = 84, -- 1190
+			depth = 0, -- 1190
+			label = "塔前火器手 5180", -- 1190
+			kind = "gunner", -- 1190
+			drop = "ammo" -- 1190
+		} -- 1190
+	}, { -- 1190
+		{ -- 1193
+			x = 4060, -- 1193
+			y = 0, -- 1193
+			h = 84, -- 1193
+			depth = 18, -- 1193
+			label = "危崖持盾手 4060", -- 1193
+			kind = "shield", -- 1193
+			shieldHp = 2, -- 1193
+			drop = "shield" -- 1193
+		}, -- 1193
+		{ -- 1194
+			x = 4340, -- 1194
+			y = 0, -- 1194
+			h = 84, -- 1194
+			depth = 54, -- 1194
+			label = "远崖火器手 4340", -- 1194
+			kind = "gunner", -- 1194
+			drop = "ammo" -- 1194
+		}, -- 1194
+		{ -- 1195
+			x = 4680, -- 1195
+			y = 0, -- 1195
+			h = 84, -- 1195
+			depth = -52, -- 1195
+			label = "近崖火器手 4680", -- 1195
+			kind = "gunner", -- 1195
+			drop = "ammo" -- 1195
+		}, -- 1195
+		{ -- 1196
+			x = 4980, -- 1196
+			y = 0, -- 1196
+			h = 84, -- 1196
+			depth = -10, -- 1196
+			label = "塔前持盾手 4980", -- 1196
+			kind = "shield", -- 1196
+			shieldHp = 2, -- 1196
+			drop = "shield" -- 1196
+		}, -- 1196
+		{ -- 1197
+			x = 5220, -- 1197
+			y = 0, -- 1197
+			h = 84, -- 1197
+			depth = 34, -- 1197
+			label = "塔道破障手 5220", -- 1197
+			kind = "breaker", -- 1197
+			drop = "wedge" -- 1197
+		} -- 1197
+	}} -- 1197
+} -- 1197
+--- S1 十字街：同一个街口先教单方向火器，再让破障手从街角压近。
+-- 外檐线与布行线都从这里的出口分叉；井背是退回点，窗台是可选的翻窗捷径。
+____exports.S1_CROSSROAD = { -- 1206
+	key = "s1-crossroad", -- 1207
+	name = "S1 · 十字街", -- 1208
+	caption = "井背 → 摊后窄道 → 观察转角 → 街角压近者。薄木挡与窗台分别通向 S2 的两条线。", -- 1209
+	originX = 0, -- 1210
+	minX = 0, -- 1211
+	maxX = 1600, -- 1212
+	height = 220, -- 1213
+	depth = LANE_ROAD, -- 1214
+	floors = {{y = 0, x0 = 0, x1 = 1600}}, -- 1215
+	solids = { -- 1216
+		{ -- 1217
+			x = 180, -- 1217
+			w = 88, -- 1217
+			h = 56, -- 1217
+			y = 0, -- 1217
+			label = "井背 180–268 · 高 56", -- 1217
+			lanes = {"lower"}, -- 1217
+			art = "cover_stone", -- 1217
+			id = "s1_well" -- 1217
+		}, -- 1217
 		{ -- 1218
-			x = 560, -- 1218
-			w = 36, -- 1218
-			h = 130, -- 1218
+			x = 360, -- 1218
+			w = 160, -- 1218
+			h = 44, -- 1218
 			y = 0, -- 1218
-			label = "永久石柱 560–596", -- 1218
-			lanes = {"upper"}, -- 1218
-			art = "cover_stone" -- 1218
+			label = "摊后柜台 360–520 · 高 44", -- 1218
+			lanes = {"lower", "middle"}, -- 1218
+			art = "cover_wood" -- 1218
 		}, -- 1218
 		{ -- 1219
-			x = 700, -- 1219
-			w = 120, -- 1219
-			h = 32, -- 1219
+			x = 620, -- 1219
+			w = 44, -- 1219
+			h = 24, -- 1219
 			y = 0, -- 1219
-			label = "转角装卸面 700–820 · 高 32", -- 1219
-			lanes = {"middle"}, -- 1219
+			label = "观察转角石基 620–664 · 高 24", -- 1219
+			lanes = {"lower"}, -- 1219
 			art = "cover_stone" -- 1219
 		}, -- 1219
 		{ -- 1220
-			x = 340, -- 1220
-			w = 120, -- 1220
-			h = 44, -- 1220
+			x = 1130, -- 1220
+			w = 20, -- 1220
+			h = 120, -- 1220
 			y = 0, -- 1220
-			label = "布行柜台 340–460 · 高 44", -- 1220
+			label = "窗柱左", -- 1220
 			lanes = {"upper"}, -- 1220
-			art = "cover_wood" -- 1220
+			art = "wall" -- 1220
 		}, -- 1220
 		{ -- 1221
-			x = 600, -- 1222
-			w = 80, -- 1222
-			h = 72, -- 1222
+			x = 1150, -- 1221
+			w = 80, -- 1221
+			h = 44, -- 1221
+			y = 0, -- 1221
+			label = "窗台 1150–1230 · 高 44", -- 1221
+			lanes = {"upper"}, -- 1221
+			art = "cover_wood" -- 1221
+		}, -- 1221
+		{ -- 1222
+			x = 1230, -- 1222
+			w = 20, -- 1222
+			h = 120, -- 1222
 			y = 0, -- 1222
-			label = "窗板背后 600–680", -- 1222
+			label = "窗柱右", -- 1222
 			lanes = {"upper"}, -- 1222
-			art = "board", -- 1223
-			id = "s2_board", -- 1223
-			interact = {kind = "open_board", reach = 46} -- 1223
-		}, -- 1223
-		{ -- 1225
-			x = 600, -- 1226
-			w = 80, -- 1226
-			h = 40, -- 1226
-			y = 0, -- 1226
-			label = "放下的窗板 600–680", -- 1226
-			lanes = {"lower"}, -- 1226
-			art = "board", -- 1227
-			id = "s2_board_cover", -- 1227
-			soft = true, -- 1227
-			hidden = true -- 1227
-		}, -- 1227
-		{ -- 1229
-			x = 1560, -- 1229
-			w = 30, -- 1229
-			h = 150, -- 1229
-			y = 0, -- 1229
-			label = "牌楼左柱", -- 1229
-			lanes = {"lower", "upper"}, -- 1229
-			art = "gate_post" -- 1229
-		}, -- 1229
-		{ -- 1230
-			x = 1700, -- 1230
-			w = 30, -- 1230
-			h = 150, -- 1230
-			y = 0, -- 1230
-			label = "牌楼右柱", -- 1230
-			lanes = {"lower", "upper"}, -- 1230
-			art = "gate_post" -- 1230
-		} -- 1230
-	}, -- 1230
-	zones = {{ -- 1232
-		x0 = 640, -- 1232
-		x1 = 1300, -- 1232
-		y = 0, -- 1232
-		h = 150, -- 1232
-		tint = 1, -- 1232
-		label = "转角装卸面交火 700–1200" -- 1232
-	}}, -- 1232
-	arch = { -- 1233
-		x0 = 0, -- 1233
-		x1 = 0, -- 1233
-		y = 0, -- 1233
-		h = 0, -- 1233
-		label = "" -- 1233
-	}, -- 1233
-	stairs = {}, -- 1234
-	cart = NO_CART, -- 1235
-	spawns = {{ -- 1236
-		x = 940, -- 1237
-		y = 0, -- 1237
-		h = 84, -- 1237
-		depth = 0, -- 1237
-		label = "持盾手 940", -- 1237
-		kind = "shield", -- 1237
-		shieldHp = 2, -- 1237
-		drop = "shield" -- 1237
-	}, { -- 1238
-		x = 1060, -- 1238
-		y = 0, -- 1238
-		h = 84, -- 1238
-		depth = 32, -- 1238
-		label = "远侧火器手 1060", -- 1238
-		kind = "gunner", -- 1238
-		drop = "ammo" -- 1238
-	}, { -- 1239
-		x = 1140, -- 1239
-		y = 0, -- 1239
-		h = 84, -- 1239
-		depth = 0, -- 1239
-		label = "破障手 1140", -- 1239
-		kind = "breaker", -- 1239
-		drop = "wedge" -- 1239
-	}}, -- 1239
-	marks = {{x = 640, y = 0, kind = 1, label = "窗板后等待位 640"}, {x = 900, y = 0, kind = 0, label = "后仓汇合口 900"}, {x = 1740, y = 0, kind = 0, label = "牌楼出口 1740"}}, -- 1241
-	dims = {{x0 = 100, x1 = 124, text = "檐柱 24"}, {x0 = 460, x1 = 560, text = "摊挡 100"}, {x0 = 700, x1 = 820, text = "装卸面 120"}}, -- 1246
-	companion = {waitX = 640, waitDepth = 32, joinX = 900, followAfter = "open_board"}, -- 1251
-	campaign = { -- 1252
-		chapter = "S", -- 1252
-		act = 2, -- 1252
-		budget = 390, -- 1252
-		goal = "reach_exit", -- 1252
-		next = "s3-archway", -- 1252
-		exitX = 1740, -- 1252
-		checkpoint = 2 -- 1252
-	} -- 1252
-} -- 1252
---- S3 牌楼后巷：外檐线从低处进、布行线从高处进，两条入口在墙脚汇合。
--- 装卸坡可先上去看同一堆粮袋的敌位，再退半层接小满；也可以沿墙脚直接绕。
-____exports.S3_ARCHWAY = { -- 1259
-	key = "s3-archway", -- 1260
-	name = "S3 · 牌楼后巷", -- 1261
-	caption = "两高度入口看同一粮袋。登装卸坡看敌位再退半层接人，或沿墙脚绕走；候检门前两人停。", -- 1262
-	originX = 3400, -- 1263
-	minX = 0, -- 1264
-	maxX = 1400, -- 1265
-	height = 230, -- 1266
-	depth = LANE_ROAD, -- 1267
-	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1268
-	solids = { -- 1269
-		{ -- 1270
-			x = 0, -- 1270
-			w = 180, -- 1270
-			h = 32, -- 1270
+			art = "wall" -- 1222
+		}, -- 1222
+		{ -- 1223
+			x = 1460, -- 1223
+			w = 40, -- 1223
+			h = 140, -- 1223
+			y = 0, -- 1223
+			label = "街尾门柱", -- 1223
+			lanes = {"lower", "upper"}, -- 1223
+			art = "gate_post" -- 1223
+		} -- 1223
+	}, -- 1223
+	zones = {{ -- 1225
+		x0 = 700, -- 1225
+		x1 = 960, -- 1225
+		y = 0, -- 1225
+		h = 150, -- 1225
+		tint = 1, -- 1225
+		label = "街角交火 700–960" -- 1225
+	}}, -- 1225
+	arch = { -- 1226
+		x0 = 0, -- 1226
+		x1 = 0, -- 1226
+		y = 0, -- 1226
+		h = 0, -- 1226
+		label = "" -- 1226
+	}, -- 1226
+	stairs = {{ -- 1227
+		x0 = 900, -- 1227
+		x1 = 1040, -- 1227
+		y0 = 0, -- 1227
+		y1 = 40, -- 1227
+		steps = 4, -- 1227
+		label = "石基斜走 900–1040 · 高 40", -- 1227
+		lanes = {"lower", "middle"} -- 1227
+	}}, -- 1227
+	cart = NO_CART, -- 1228
+	spawns = {{ -- 1229
+		x = 760, -- 1230
+		y = 0, -- 1230
+		h = 84, -- 1230
+		depth = 32, -- 1230
+		label = "单方向火器手 760", -- 1230
+		kind = "gunner", -- 1230
+		drop = "ammo" -- 1230
+	}, { -- 1230
+		x = 880, -- 1231
+		y = 0, -- 1231
+		h = 84, -- 1231
+		label = "街角压近者 880", -- 1231
+		kind = "breaker", -- 1231
+		drop = "wedge" -- 1231
+	}}, -- 1231
+	marks = {{x = 220, y = 0, kind = 1, label = "井背安全点 220"}, {x = 640, y = 0, kind = 0, label = "观察转角 640"}, {x = 1190, y = 0, kind = 0, label = "窗台捷径 1190"}, {x = 1500, y = 0, kind = 0, label = "出口 1500"}}, -- 1233
+	dims = {{x0 = 180, x1 = 268, text = "井 88"}, {x0 = 360, x1 = 520, text = "柜台 160"}, {x0 = 900, x1 = 1040, text = "石基 140"}}, -- 1239
+	companion = {waitX = 220, waitDepth = -32, joinX = 900}, -- 1244
+	campaign = { -- 1245
+		chapter = "S", -- 1245
+		act = 1, -- 1245
+		budget = 210, -- 1245
+		goal = "reach_exit", -- 1245
+		next = "s2-drygoods", -- 1245
+		exitX = 1500, -- 1245
+		checkpoint = 1 -- 1245
+	} -- 1245
+} -- 1245
+--- S2 布行与外檐：近檐柱下短跨、可碎摊挡与转角装卸面是一条线；
+-- 从染布架侧面进布行、绕柜到窗板背后放板、后仓折回是另一条线。两条线同通牌楼。
+____exports.S2_DRYGOODS = { -- 1252
+	key = "s2-drygoods", -- 1253
+	name = "S2 · 布行与外檐", -- 1254
+	caption = "近檐：檐柱短跨、薄木摊挡、装卸面。远帘：染布架入内、绕柜、放窗板、后仓折回。两路同通牌楼。", -- 1255
+	originX = 1600, -- 1256
+	minX = 0, -- 1257
+	maxX = 1800, -- 1258
+	height = 230, -- 1259
+	depth = LANE_ROAD, -- 1260
+	floors = {{y = 0, x0 = 0, x1 = 1800}}, -- 1261
+	pickups = {{ -- 1262
+		id = "s2_scrap_1", -- 1263
+		kind = "scrap", -- 1263
+		x = 520, -- 1263
+		y = 0, -- 1263
+		depth = 0, -- 1263
+		label = "废木料 · 薄木摊挡脚下" -- 1263
+	}, { -- 1263
+		id = "s2_scrap_2", -- 1264
+		kind = "scrap", -- 1264
+		x = 760, -- 1264
+		y = 0, -- 1264
+		depth = 0, -- 1264
+		label = "废木料 · 装卸面旁" -- 1264
+	}}, -- 1264
+	solids = { -- 1266
+		{ -- 1267
+			x = 100, -- 1267
+			w = 24, -- 1267
+			h = 130, -- 1267
+			y = 0, -- 1267
+			label = "檐柱 100", -- 1267
+			lanes = {"middle"}, -- 1267
+			art = "cover_wood" -- 1267
+		}, -- 1267
+		{ -- 1268
+			x = 240, -- 1268
+			w = 24, -- 1268
+			h = 130, -- 1268
+			y = 0, -- 1268
+			label = "檐柱 240", -- 1268
+			lanes = {"middle"}, -- 1268
+			art = "cover_wood" -- 1268
+		}, -- 1268
+		{ -- 1269
+			x = 460, -- 1270
+			w = 100, -- 1270
+			h = 48, -- 1270
 			y = 0, -- 1270
-			label = "高处进口台 0–180 · 高 32", -- 1270
-			lanes = {"upper"}, -- 1270
-			art = "cover_stone" -- 1270
-		}, -- 1270
-		{ -- 1271
-			x = 380, -- 1271
-			w = 140, -- 1271
-			h = 64, -- 1271
-			y = 0, -- 1271
-			label = "装卸石台 380–520 · 高 64", -- 1271
-			lanes = {"upper"}, -- 1271
-			art = "cover_stone" -- 1271
+			label = "薄木摊挡 460–560 · 高 48", -- 1270
+			lanes = {"middle", "upper"}, -- 1270
+			art = "thin_wood", -- 1271
+			id = "s2_wood", -- 1271
+			breakable = {kind = "thin_wood", hp = 2, wedgeHp = 1} -- 1271
 		}, -- 1271
-		{ -- 1272
-			x = 560, -- 1272
-			w = 160, -- 1272
-			h = 48, -- 1272
-			y = 0, -- 1272
-			label = "粮袋堆 560–720 · 高 48", -- 1272
-			lanes = {"lower", "middle"}, -- 1272
-			art = "grain_sack" -- 1272
-		}, -- 1272
 		{ -- 1273
-			x = 1260, -- 1273
-			w = 30, -- 1273
-			h = 140, -- 1273
+			x = 560, -- 1273
+			w = 36, -- 1273
+			h = 130, -- 1273
 			y = 0, -- 1273
-			label = "候检门左柱", -- 1273
-			lanes = {"lower", "upper"}, -- 1273
-			art = "gate_post" -- 1273
+			label = "永久石柱 560–596", -- 1273
+			lanes = {"upper"}, -- 1273
+			art = "cover_stone" -- 1273
 		}, -- 1273
 		{ -- 1274
-			x = 1330, -- 1274
-			w = 30, -- 1274
-			h = 140, -- 1274
+			x = 700, -- 1274
+			w = 120, -- 1274
+			h = 32, -- 1274
 			y = 0, -- 1274
-			label = "候检门右柱", -- 1274
-			lanes = {"lower", "upper"}, -- 1274
-			art = "gate_post" -- 1274
-		} -- 1274
-	}, -- 1274
-	zones = {{ -- 1276
-		x0 = 780, -- 1276
-		x1 = 1060, -- 1276
-		y = 0, -- 1276
-		h = 150, -- 1276
-		tint = 1, -- 1276
-		label = "后巷交火 780–1060" -- 1276
-	}}, -- 1276
-	arch = { -- 1277
-		x0 = 0, -- 1277
-		x1 = 0, -- 1277
-		y = 0, -- 1277
-		h = 0, -- 1277
-		label = "" -- 1277
-	}, -- 1277
-	stairs = {{ -- 1278
-		x0 = 140, -- 1279
-		x1 = 200, -- 1279
-		y0 = 0, -- 1279
-		y1 = 32, -- 1279
-		steps = 3, -- 1279
-		label = "进口台阶", -- 1279
-		lanes = {"upper"} -- 1279
-	}, { -- 1280
-		x0 = 260, -- 1280
-		x1 = 380, -- 1280
-		y0 = 0, -- 1280
-		y1 = 64, -- 1280
-		steps = 4, -- 1280
-		label = "装卸坡 260–380 · 高 64", -- 1280
-		lanes = {"upper"} -- 1280
-	}}, -- 1280
-	cart = NO_CART, -- 1282
-	spawns = {{ -- 1283
-		x = 860, -- 1284
-		y = 0, -- 1284
-		h = 84, -- 1284
-		depth = 32, -- 1284
-		label = "高处火器手 860", -- 1284
-		kind = "gunner", -- 1284
-		drop = "ammo" -- 1284
-	}, { -- 1285
-		x = 980, -- 1285
-		y = 0, -- 1285
-		h = 84, -- 1285
-		depth = 0, -- 1285
-		label = "墙脚火器手 980", -- 1285
-		kind = "gunner", -- 1285
-		drop = "ammo" -- 1285
-	}}, -- 1285
-	marks = {{x = 440, y = 0, kind = 0, label = "装卸坡观察位 440"}, {x = 620, y = 0, kind = 1, label = "粮袋后安全点 620"}, {x = 1300, y = 0, kind = 0, label = "候检门前 1300"}}, -- 1287
-	dims = {{x0 = 260, x1 = 380, text = "装卸坡 120"}, {x0 = 560, x1 = 720, text = "粮袋 160"}}, -- 1292
-	companion = {waitX = 620, waitDepth = 0, joinX = 1240}, -- 1293
-	campaign = { -- 1294
-		chapter = "S", -- 1294
-		act = 3, -- 1294
-		budget = 180, -- 1294
-		goal = "reach_exit", -- 1294
-		next = "c1-yard", -- 1294
-		exitX = 1320, -- 1294
-		checkpoint = 3 -- 1294
-	} -- 1294
-} -- 1294
+			label = "转角装卸面 700–820 · 高 32", -- 1274
+			lanes = {"middle"}, -- 1274
+			art = "cover_stone" -- 1274
+		}, -- 1274
+		{ -- 1275
+			x = 340, -- 1275
+			w = 120, -- 1275
+			h = 44, -- 1275
+			y = 0, -- 1275
+			label = "布行柜台 340–460 · 高 44", -- 1275
+			lanes = {"upper"}, -- 1275
+			art = "cover_wood" -- 1275
+		}, -- 1275
+		{ -- 1276
+			x = 600, -- 1277
+			w = 80, -- 1277
+			h = 72, -- 1277
+			y = 0, -- 1277
+			label = "窗板背后 600–680", -- 1277
+			lanes = {"upper"}, -- 1277
+			art = "board", -- 1278
+			id = "s2_board", -- 1278
+			interact = {kind = "open_board", reach = 46} -- 1278
+		}, -- 1278
+		{ -- 1280
+			x = 600, -- 1281
+			w = 80, -- 1281
+			h = 40, -- 1281
+			y = 0, -- 1281
+			label = "放下的窗板 600–680", -- 1281
+			lanes = {"lower"}, -- 1281
+			art = "board", -- 1282
+			id = "s2_board_cover", -- 1282
+			soft = true, -- 1282
+			hidden = true -- 1282
+		}, -- 1282
+		{ -- 1284
+			x = 1560, -- 1284
+			w = 30, -- 1284
+			h = 150, -- 1284
+			y = 0, -- 1284
+			label = "牌楼左柱", -- 1284
+			lanes = {"lower", "upper"}, -- 1284
+			art = "gate_post" -- 1284
+		}, -- 1284
+		{ -- 1285
+			x = 1700, -- 1285
+			w = 30, -- 1285
+			h = 150, -- 1285
+			y = 0, -- 1285
+			label = "牌楼右柱", -- 1285
+			lanes = {"lower", "upper"}, -- 1285
+			art = "gate_post" -- 1285
+		} -- 1285
+	}, -- 1285
+	zones = {{ -- 1287
+		x0 = 640, -- 1287
+		x1 = 1300, -- 1287
+		y = 0, -- 1287
+		h = 150, -- 1287
+		tint = 1, -- 1287
+		label = "转角装卸面交火 700–1200" -- 1287
+	}}, -- 1287
+	arch = { -- 1288
+		x0 = 0, -- 1288
+		x1 = 0, -- 1288
+		y = 0, -- 1288
+		h = 0, -- 1288
+		label = "" -- 1288
+	}, -- 1288
+	stairs = {}, -- 1289
+	cart = NO_CART, -- 1290
+	spawns = {{ -- 1291
+		x = 940, -- 1292
+		y = 0, -- 1292
+		h = 84, -- 1292
+		depth = 0, -- 1292
+		label = "持盾手 940", -- 1292
+		kind = "shield", -- 1292
+		shieldHp = 2, -- 1292
+		drop = "shield" -- 1292
+	}, { -- 1292
+		x = 1060, -- 1293
+		y = 0, -- 1293
+		h = 84, -- 1293
+		depth = 32, -- 1293
+		label = "远侧火器手 1060", -- 1293
+		kind = "gunner", -- 1293
+		drop = "ammo" -- 1293
+	}, { -- 1293
+		x = 1140, -- 1294
+		y = 0, -- 1294
+		h = 84, -- 1294
+		depth = 0, -- 1294
+		label = "破障手 1140", -- 1294
+		kind = "breaker", -- 1294
+		drop = "wedge" -- 1294
+	}}, -- 1294
+	marks = {{x = 640, y = 0, kind = 1, label = "窗板后等待位 640"}, {x = 900, y = 0, kind = 0, label = "后仓汇合口 900"}, {x = 1740, y = 0, kind = 0, label = "牌楼出口 1740"}}, -- 1296
+	dims = {{x0 = 100, x1 = 124, text = "檐柱 24"}, {x0 = 460, x1 = 560, text = "摊挡 100"}, {x0 = 700, x1 = 820, text = "装卸面 120"}}, -- 1301
+	companion = {waitX = 640, waitDepth = 32, joinX = 900, followAfter = "open_board"}, -- 1306
+	campaign = { -- 1307
+		chapter = "S", -- 1307
+		act = 2, -- 1307
+		budget = 390, -- 1307
+		goal = "reach_exit", -- 1307
+		next = "s3-archway", -- 1307
+		exitX = 1740, -- 1307
+		checkpoint = 2 -- 1307
+	} -- 1307
+} -- 1307
+--- S3 牌楼后巷：外檐线从低处进、布行线从高处进，两条入口在墙脚汇合。
+-- 装卸坡可先上去看同一堆粮袋的敌位，再退半层接小满；也可以沿墙脚直接绕。
+____exports.S3_ARCHWAY = { -- 1314
+	key = "s3-archway", -- 1315
+	name = "S3 · 牌楼后巷", -- 1316
+	caption = "两高度入口看同一粮袋。登装卸坡看敌位再退半层接人，或沿墙脚绕走；候检门前两人停。", -- 1317
+	originX = 3400, -- 1318
+	minX = 0, -- 1319
+	maxX = 1400, -- 1320
+	height = 230, -- 1321
+	depth = LANE_ROAD, -- 1322
+	floors = {{y = 0, x0 = 0, x1 = 1400}}, -- 1323
+	solids = { -- 1324
+		{ -- 1325
+			x = 0, -- 1325
+			w = 180, -- 1325
+			h = 32, -- 1325
+			y = 0, -- 1325
+			label = "高处进口台 0–180 · 高 32", -- 1325
+			lanes = {"upper"}, -- 1325
+			art = "cover_stone" -- 1325
+		}, -- 1325
+		{ -- 1326
+			x = 380, -- 1326
+			w = 140, -- 1326
+			h = 64, -- 1326
+			y = 0, -- 1326
+			label = "装卸石台 380–520 · 高 64", -- 1326
+			lanes = {"upper"}, -- 1326
+			art = "cover_stone" -- 1326
+		}, -- 1326
+		{ -- 1327
+			x = 560, -- 1327
+			w = 160, -- 1327
+			h = 48, -- 1327
+			y = 0, -- 1327
+			label = "粮袋堆 560–720 · 高 48", -- 1327
+			lanes = {"lower", "middle"}, -- 1327
+			art = "grain_sack" -- 1327
+		}, -- 1327
+		{ -- 1328
+			x = 1260, -- 1328
+			w = 30, -- 1328
+			h = 140, -- 1328
+			y = 0, -- 1328
+			label = "候检门左柱", -- 1328
+			lanes = {"lower", "upper"}, -- 1328
+			art = "gate_post" -- 1328
+		}, -- 1328
+		{ -- 1329
+			x = 1330, -- 1329
+			w = 30, -- 1329
+			h = 140, -- 1329
+			y = 0, -- 1329
+			label = "候检门右柱", -- 1329
+			lanes = {"lower", "upper"}, -- 1329
+			art = "gate_post" -- 1329
+		} -- 1329
+	}, -- 1329
+	zones = {{ -- 1331
+		x0 = 780, -- 1331
+		x1 = 1060, -- 1331
+		y = 0, -- 1331
+		h = 150, -- 1331
+		tint = 1, -- 1331
+		label = "后巷交火 780–1060" -- 1331
+	}}, -- 1331
+	arch = { -- 1332
+		x0 = 0, -- 1332
+		x1 = 0, -- 1332
+		y = 0, -- 1332
+		h = 0, -- 1332
+		label = "" -- 1332
+	}, -- 1332
+	stairs = {{ -- 1333
+		x0 = 140, -- 1334
+		x1 = 200, -- 1334
+		y0 = 0, -- 1334
+		y1 = 32, -- 1334
+		steps = 3, -- 1334
+		label = "进口台阶", -- 1334
+		lanes = {"upper"} -- 1334
+	}, { -- 1334
+		x0 = 260, -- 1335
+		x1 = 380, -- 1335
+		y0 = 0, -- 1335
+		y1 = 64, -- 1335
+		steps = 4, -- 1335
+		label = "装卸坡 260–380 · 高 64", -- 1335
+		lanes = {"upper"} -- 1335
+	}}, -- 1335
+	cart = NO_CART, -- 1337
+	spawns = {{ -- 1338
+		x = 860, -- 1339
+		y = 0, -- 1339
+		h = 84, -- 1339
+		depth = 32, -- 1339
+		label = "高处火器手 860", -- 1339
+		kind = "gunner", -- 1339
+		drop = "ammo" -- 1339
+	}, { -- 1339
+		x = 980, -- 1340
+		y = 0, -- 1340
+		h = 84, -- 1340
+		depth = 0, -- 1340
+		label = "墙脚火器手 980", -- 1340
+		kind = "gunner", -- 1340
+		drop = "ammo" -- 1340
+	}}, -- 1340
+	marks = {{x = 440, y = 0, kind = 0, label = "装卸坡观察位 440"}, {x = 620, y = 0, kind = 1, label = "粮袋后安全点 620"}, {x = 1300, y = 0, kind = 0, label = "候检门前 1300"}}, -- 1342
+	dims = {{x0 = 260, x1 = 380, text = "装卸坡 120"}, {x0 = 560, x1 = 720, text = "粮袋 160"}}, -- 1347
+	companion = {waitX = 620, waitDepth = 0, joinX = 1240}, -- 1348
+	campaign = { -- 1349
+		chapter = "S", -- 1349
+		act = 3, -- 1349
+		budget = 180, -- 1349
+		goal = "reach_exit", -- 1349
+		next = "c1-yard", -- 1349
+		exitX = 1320, -- 1349
+		checkpoint = 3 -- 1349
+	} -- 1349
+} -- 1349
 --- C1 候检院：侧门横闩在门背，粮棚可见但被队栏、查验台与棚柱交错挡住。
 -- 绕缺口进栏，截断压近者或穿查验台后到棚口；正面看门，转到背面才抬得动闩。
-____exports.C1_YARD = { -- 1301
-	key = "c1-yard", -- 1302
-	name = "C1 · 候检院", -- 1303
-	caption = "队栏与查验台把粮棚切成几段。绕缺口进栏，压近者会截断通路；侧门横闩要转到门背才抬得动。", -- 1304
-	originX = 4800, -- 1305
-	minX = 0, -- 1306
-	maxX = 1900, -- 1307
-	height = 240, -- 1308
-	depth = LANE_ROAD, -- 1309
-	floors = {{y = 0, x0 = 0, x1 = 1900}}, -- 1310
-	solids = { -- 1311
-		{ -- 1312
-			x = 280, -- 1312
-			w = 340, -- 1312
-			h = 28, -- 1312
-			y = 0, -- 1312
-			label = "候检队栏 280–620 · 高 28", -- 1312
-			lanes = {"lower", "middle"}, -- 1312
-			art = "fence" -- 1312
-		}, -- 1312
-		{ -- 1313
-			x = 820, -- 1313
-			w = 180, -- 1313
-			h = 44, -- 1313
-			y = 0, -- 1313
-			label = "查验台 820–1000 · 高 44", -- 1313
-			lanes = {"lower", "middle"}, -- 1313
-			art = "cover_wood" -- 1313
-		}, -- 1313
-		{ -- 1314
-			x = 1100, -- 1314
-			w = 40, -- 1314
-			h = 150, -- 1314
-			y = 0, -- 1314
-			label = "棚柱 1100–1140", -- 1314
-			lanes = {"lower", "middle"}, -- 1314
-			art = "cover_wood" -- 1314
-		}, -- 1314
-		{ -- 1315
-			x = 1240, -- 1315
-			w = 40, -- 1315
-			h = 150, -- 1315
-			y = 0, -- 1315
-			label = "棚柱 1240–1280", -- 1315
-			lanes = {"lower", "middle"}, -- 1315
-			art = "cover_wood" -- 1315
-		}, -- 1315
-		{ -- 1316
-			x = 1600, -- 1316
-			w = 160, -- 1316
-			h = 48, -- 1316
-			y = 0, -- 1316
-			label = "粮棚袋堆 1600–1760 · 高 48", -- 1316
-			lanes = {"lower", "middle"}, -- 1316
-			art = "grain_sack" -- 1316
-		}, -- 1316
-		{ -- 1317
-			x = 1780, -- 1317
-			w = 50, -- 1317
-			h = 150, -- 1317
-			y = 0, -- 1317
-			label = "侧门 1780–1830", -- 1317
-			depth = LANE_ROAD, -- 1317
-			art = "wall", -- 1317
-			id = "c1_door" -- 1317
-		}, -- 1317
-		{ -- 1318
-			x = 1755, -- 1319
-			w = 30, -- 1319
-			h = 24, -- 1319
-			y = 40, -- 1319
-			label = "侧门横闩（门框上侧）", -- 1319
-			lanes = {"upper"}, -- 1319
-			art = "latch", -- 1320
-			id = "c1_latch", -- 1320
-			interact = {kind = "raise_latch", reach = 56} -- 1320
-		} -- 1320
-	}, -- 1320
-	zones = {{ -- 1323
-		x0 = 760, -- 1323
-		x1 = 1080, -- 1323
-		y = 0, -- 1323
-		h = 150, -- 1323
-		tint = 1, -- 1323
-		label = "查验台截断 820–1000" -- 1323
-	}}, -- 1323
-	arch = { -- 1324
-		x0 = 0, -- 1324
-		x1 = 0, -- 1324
-		y = 0, -- 1324
-		h = 0, -- 1324
-		label = "" -- 1324
-	}, -- 1324
-	stairs = {}, -- 1325
-	cart = NO_CART, -- 1326
-	spawns = {{ -- 1327
-		x = 900, -- 1328
-		y = 0, -- 1328
-		h = 84, -- 1328
-		depth = 0, -- 1328
-		label = "截断压近者 900", -- 1328
-		kind = "breaker", -- 1328
-		drop = "wedge" -- 1328
-	}, { -- 1329
-		x = 1200, -- 1329
-		y = 0, -- 1329
-		h = 84, -- 1329
-		depth = 32, -- 1329
-		label = "棚柱后火器手 1200", -- 1329
-		kind = "gunner", -- 1329
-		drop = "ammo" -- 1329
-	}}, -- 1329
-	marks = {{x = 1000, y = 0, kind = 1, label = "查验台后等待位 1000"}, {x = 1700, y = 0, kind = 0, label = "侧门正面 1700"}, {x = 1860, y = 0, kind = 0, label = "门背出口 1860"}}, -- 1331
-	dims = {{x0 = 820, x1 = 1000, text = "查验台 180"}, {x0 = 1780, x1 = 1830, text = "侧门 50"}}, -- 1336
-	companion = {waitX = 1000, waitDepth = 0, joinX = 1700, followAfter = "raise_latch"}, -- 1337
-	campaign = { -- 1338
-		chapter = "C", -- 1338
-		act = 1, -- 1338
-		budget = 270, -- 1338
-		goal = "raise_latch", -- 1338
-		next = "c2-granary", -- 1338
-		exitX = 1860, -- 1338
-		checkpoint = 4 -- 1338
-	} -- 1338
-} -- 1338
---- C2 军粮棚：粮袋安全区居中，远柱木帘与近侧车轨分列。
--- 有残盾可以在暴露轨段架起来挡一发；空手路线先绕上远柱放帘，再回来握车柄。
-____exports.C2_GRANARY = { -- 1345
-	key = "c2-granary", -- 1346
-	name = "C2 · 军粮棚", -- 1347
-	caption = "空筐围挡、暴露轨段与远柱木帘。先绕上远柱放帘，或架残盾，再握车柄把车推入轮窝并抬连杆闩。", -- 1348
-	originX = 6700, -- 1349
-	minX = 0, -- 1350
-	maxX = 1800, -- 1351
-	height = 240, -- 1352
-	depth = LANE_ROAD, -- 1353
-	floors = {{y = 0, x0 = 0, x1 = 1800}}, -- 1354
-	solids = { -- 1355
-		{ -- 1356
-			x = 900, -- 1357
-			w = 76, -- 1357
-			h = 44, -- 1357
-			y = 0, -- 1357
-			label = "空筐围挡 900–976 · 高 44", -- 1357
-			lanes = {"lower", "middle"}, -- 1357
-			art = "basket_wall", -- 1358
-			id = "c2_basket", -- 1358
-			breakable = {kind = "basket_wall", hp = 2, wedgeable = false} -- 1358
-		}, -- 1358
-		{ -- 1360
-			x = 600, -- 1360
-			w = 300, -- 1360
-			h = 48, -- 1360
-			y = 0, -- 1360
-			label = "粮袋安全区 600–900 · 高 48", -- 1360
-			lanes = {"lower", "middle"}, -- 1360
-			art = "grain_sack" -- 1360
-		}, -- 1360
-		{ -- 1361
-			x = 980, -- 1361
-			w = 40, -- 1361
-			h = 24, -- 1361
-			y = 0, -- 1361
-			label = "棚口下轨台 980–1020 · 高 24", -- 1361
-			lanes = {"lower", "middle"}, -- 1361
-			art = "cover_stone" -- 1361
-		}, -- 1361
-		{ -- 1362
-			x = 1200, -- 1363
-			w = 40, -- 1363
-			h = 150, -- 1363
-			y = 0, -- 1363
-			label = "远柱 1200–1240 · 高 150", -- 1363
-			lanes = {"upper"}, -- 1363
-			art = "cover_wood", -- 1364
-			id = "c2_post", -- 1364
-			interact = {kind = "lower_curtain", reach = 46} -- 1364
-		}, -- 1364
-		{ -- 1366
-			x = 1240, -- 1367
-			w = 120, -- 1367
-			h = 120, -- 1367
-			y = 24, -- 1367
-			label = "木帘落点 1240–1360", -- 1367
+____exports.C1_YARD = { -- 1356
+	key = "c1-yard", -- 1357
+	name = "C1 · 候检院", -- 1358
+	caption = "队栏与查验台把粮棚切成几段。绕缺口进栏，压近者会截断通路；侧门横闩要转到门背才抬得动。", -- 1359
+	originX = 4800, -- 1360
+	minX = 0, -- 1361
+	maxX = 1900, -- 1362
+	height = 240, -- 1363
+	depth = LANE_ROAD, -- 1364
+	floors = {{y = 0, x0 = 0, x1 = 1900}}, -- 1365
+	solids = { -- 1366
+		{ -- 1367
+			x = 280, -- 1367
+			w = 340, -- 1367
+			h = 28, -- 1367
+			y = 0, -- 1367
+			label = "候检队栏 280–620 · 高 28", -- 1367
 			lanes = {"lower", "middle"}, -- 1367
-			art = "curtain", -- 1368
-			soft = true, -- 1368
-			id = "c2_curtain", -- 1368
-			hidden = true -- 1368
+			art = "fence" -- 1367
+		}, -- 1367
+		{ -- 1368
+			x = 820, -- 1368
+			w = 180, -- 1368
+			h = 44, -- 1368
+			y = 0, -- 1368
+			label = "查验台 820–1000 · 高 44", -- 1368
+			lanes = {"lower", "middle"}, -- 1368
+			art = "cover_wood" -- 1368
 		}, -- 1368
+		{ -- 1369
+			x = 1100, -- 1369
+			w = 40, -- 1369
+			h = 150, -- 1369
+			y = 0, -- 1369
+			label = "棚柱 1100–1140", -- 1369
+			lanes = {"lower", "middle"}, -- 1369
+			art = "cover_wood" -- 1369
+		}, -- 1369
 		{ -- 1370
-			x = 1560, -- 1371
-			w = 30, -- 1371
-			h = 24, -- 1371
-			y = 40, -- 1371
-			label = "连杆抬闩 1560–1590", -- 1371
-			lanes = {"middle"}, -- 1371
-			art = "latch", -- 1372
-			id = "c2_latch", -- 1372
-			interact = {kind = "raise_latch", reach = 50} -- 1372
+			x = 1240, -- 1370
+			w = 40, -- 1370
+			h = 150, -- 1370
+			y = 0, -- 1370
+			label = "棚柱 1240–1280", -- 1370
+			lanes = {"lower", "middle"}, -- 1370
+			art = "cover_wood" -- 1370
+		}, -- 1370
+		{ -- 1371
+			x = 1600, -- 1371
+			w = 160, -- 1371
+			h = 48, -- 1371
+			y = 0, -- 1371
+			label = "粮棚袋堆 1600–1760 · 高 48", -- 1371
+			lanes = {"lower", "middle"}, -- 1371
+			art = "grain_sack" -- 1371
+		}, -- 1371
+		{ -- 1372
+			x = 1780, -- 1372
+			w = 50, -- 1372
+			h = 150, -- 1372
+			y = 0, -- 1372
+			label = "侧门 1780–1830", -- 1372
+			depth = LANE_ROAD, -- 1372
+			art = "wall", -- 1372
+			id = "c1_door" -- 1372
 		}, -- 1372
-		{ -- 1374
-			x = 1720, -- 1374
+		{ -- 1373
+			x = 1755, -- 1374
 			w = 30, -- 1374
-			h = 150, -- 1374
-			y = 0, -- 1374
-			label = "棚尾门柱", -- 1374
-			lanes = {"lower", "upper"}, -- 1374
-			art = "gate_post" -- 1374
-		} -- 1374
-	}, -- 1374
-	zones = {{ -- 1376
-		x0 = 1000, -- 1376
-		x1 = 1200, -- 1376
-		y = 0, -- 1376
-		h = 150, -- 1376
-		tint = 1, -- 1376
-		label = "暴露轨段 1000–1200" -- 1376
-	}}, -- 1376
-	arch = { -- 1377
-		x0 = 0, -- 1377
-		x1 = 0, -- 1377
-		y = 0, -- 1377
-		h = 0, -- 1377
-		label = "" -- 1377
-	}, -- 1377
-	stairs = {}, -- 1378
-	cart = { -- 1379
-		startX = 1150, -- 1380
-		endX = 1500, -- 1380
-		baseY = 0, -- 1380
-		depth = 0, -- 1380
-		bodyW = 48, -- 1380
-		bodyH = 26, -- 1380
-		wheelR = 12, -- 1380
-		handleOffset = -50, -- 1380
-		clothSide = -1 -- 1380
-	}, -- 1380
+			h = 24, -- 1374
+			y = 40, -- 1374
+			label = "侧门横闩（门框上侧）", -- 1374
+			lanes = {"upper"}, -- 1374
+			art = "latch", -- 1375
+			id = "c1_latch", -- 1375
+			interact = {kind = "raise_latch", reach = 56} -- 1375
+		} -- 1375
+	}, -- 1375
+	zones = {{ -- 1378
+		x0 = 760, -- 1378
+		x1 = 1080, -- 1378
+		y = 0, -- 1378
+		h = 150, -- 1378
+		tint = 1, -- 1378
+		label = "查验台截断 820–1000" -- 1378
+	}}, -- 1378
+	arch = { -- 1379
+		x0 = 0, -- 1379
+		x1 = 0, -- 1379
+		y = 0, -- 1379
+		h = 0, -- 1379
+		label = "" -- 1379
+	}, -- 1379
+	stairs = {}, -- 1380
+	cart = NO_CART, -- 1381
 	spawns = {{ -- 1382
-		x = 1580, -- 1383
+		x = 900, -- 1383
 		y = 0, -- 1383
 		h = 84, -- 1383
 		depth = 0, -- 1383
-		label = "棚尾火器手 1580", -- 1383
-		kind = "gunner", -- 1383
-		drop = "ammo" -- 1383
-	}, { -- 1384
-		x = 1340, -- 1384
+		label = "截断压近者 900", -- 1383
+		kind = "breaker", -- 1383
+		drop = "wedge" -- 1383
+	}, { -- 1383
+		x = 1200, -- 1384
 		y = 0, -- 1384
 		h = 84, -- 1384
 		depth = 32, -- 1384
-		label = "远侧持盾手 1340", -- 1384
-		kind = "shield", -- 1384
-		shieldHp = 2, -- 1384
-		drop = "shield" -- 1384
+		label = "棚柱后火器手 1200", -- 1384
+		kind = "gunner", -- 1384
+		drop = "ammo" -- 1384
 	}}, -- 1384
-	marks = {{x = 760, y = 0, kind = 1, label = "袋堆后等待位 760"}, {x = 1100, y = 0, kind = 0, label = "车柄 1100"}, {x = 1500, y = 0, kind = 0, label = "轮窝 1500"}, {x = 1700, y = 0, kind = 0, label = "棚尾出口 1700"}}, -- 1386
-	dims = {{x0 = 1150, x1 = 1500, text = "推车 350"}, {x0 = 1240, x1 = 1360, text = "木帘 120"}}, -- 1392
-	companion = {waitX = 760, waitDepth = LANE_DEPTH.upper, joinX = 1700, groundBypass = {x0 = 600, x1 = 1020}}, -- 1393
-	campaign = { -- 1394
-		chapter = "C", -- 1394
-		act = 2, -- 1394
-		budget = 360, -- 1394
-		goal = "dock_cart", -- 1394
-		exitX = 1700, -- 1394
-		checkpoint = 5 -- 1394
-	} -- 1394
-} -- 1394
-____exports.CAMPAIGN_ROOMS = { -- 1397
-	____exports.S1_CROSSROAD, -- 1397
-	____exports.S2_DRYGOODS, -- 1397
-	____exports.S3_ARCHWAY, -- 1397
-	____exports.C1_YARD, -- 1397
-	____exports.C2_GRANARY -- 1397
-} -- 1397
+	marks = {{x = 1000, y = 0, kind = 1, label = "查验台后等待位 1000"}, {x = 1700, y = 0, kind = 0, label = "侧门正面 1700"}, {x = 1860, y = 0, kind = 0, label = "门背出口 1860"}}, -- 1386
+	dims = {{x0 = 820, x1 = 1000, text = "查验台 180"}, {x0 = 1780, x1 = 1830, text = "侧门 50"}}, -- 1391
+	companion = {waitX = 1000, waitDepth = 0, joinX = 1700, followAfter = "raise_latch"}, -- 1392
+	campaign = { -- 1393
+		chapter = "C", -- 1393
+		act = 1, -- 1393
+		budget = 270, -- 1393
+		goal = "raise_latch", -- 1393
+		next = "c2-granary", -- 1393
+		exitX = 1860, -- 1393
+		checkpoint = 4 -- 1393
+	} -- 1393
+} -- 1393
+--- C2 军粮棚：粮袋安全区居中，远柱木帘与近侧车轨分列。
+-- 有残盾可以在暴露轨段架起来挡一发；空手路线先绕上远柱放帘，再回来握车柄。
+____exports.C2_GRANARY = { -- 1400
+	key = "c2-granary", -- 1401
+	name = "C2 · 军粮棚", -- 1402
+	caption = "空筐围挡、暴露轨段与远柱木帘。先绕上远柱放帘，或架残盾，再握车柄把车推入轮窝并抬连杆闩。", -- 1403
+	originX = 6700, -- 1404
+	minX = 0, -- 1405
+	maxX = 1800, -- 1406
+	height = 240, -- 1407
+	depth = LANE_ROAD, -- 1408
+	floors = {{y = 0, x0 = 0, x1 = 1800}}, -- 1409
+	solids = { -- 1410
+		{ -- 1411
+			x = 900, -- 1412
+			w = 76, -- 1412
+			h = 44, -- 1412
+			y = 0, -- 1412
+			label = "空筐围挡 900–976 · 高 44", -- 1412
+			lanes = {"lower", "middle"}, -- 1412
+			art = "basket_wall", -- 1413
+			id = "c2_basket", -- 1413
+			breakable = {kind = "basket_wall", hp = 2, wedgeable = false} -- 1413
+		}, -- 1413
+		{ -- 1415
+			x = 600, -- 1415
+			w = 300, -- 1415
+			h = 48, -- 1415
+			y = 0, -- 1415
+			label = "粮袋安全区 600–900 · 高 48", -- 1415
+			lanes = {"lower", "middle"}, -- 1415
+			art = "grain_sack" -- 1415
+		}, -- 1415
+		{ -- 1416
+			x = 980, -- 1416
+			w = 40, -- 1416
+			h = 24, -- 1416
+			y = 0, -- 1416
+			label = "棚口下轨台 980–1020 · 高 24", -- 1416
+			lanes = {"lower", "middle"}, -- 1416
+			art = "cover_stone" -- 1416
+		}, -- 1416
+		{ -- 1417
+			x = 1200, -- 1418
+			w = 40, -- 1418
+			h = 150, -- 1418
+			y = 0, -- 1418
+			label = "远柱 1200–1240 · 高 150", -- 1418
+			lanes = {"upper"}, -- 1418
+			art = "cover_wood", -- 1419
+			id = "c2_post", -- 1419
+			interact = {kind = "lower_curtain", reach = 46} -- 1419
+		}, -- 1419
+		{ -- 1421
+			x = 1240, -- 1422
+			w = 120, -- 1422
+			h = 120, -- 1422
+			y = 24, -- 1422
+			label = "木帘落点 1240–1360", -- 1422
+			lanes = {"lower", "middle"}, -- 1422
+			art = "curtain", -- 1423
+			soft = true, -- 1423
+			id = "c2_curtain", -- 1423
+			hidden = true -- 1423
+		}, -- 1423
+		{ -- 1425
+			x = 1560, -- 1426
+			w = 30, -- 1426
+			h = 24, -- 1426
+			y = 40, -- 1426
+			label = "连杆抬闩 1560–1590", -- 1426
+			lanes = {"middle"}, -- 1426
+			art = "latch", -- 1427
+			id = "c2_latch", -- 1427
+			interact = {kind = "raise_latch", reach = 50} -- 1427
+		}, -- 1427
+		{ -- 1429
+			x = 1720, -- 1429
+			w = 30, -- 1429
+			h = 150, -- 1429
+			y = 0, -- 1429
+			label = "棚尾门柱", -- 1429
+			lanes = {"lower", "upper"}, -- 1429
+			art = "gate_post" -- 1429
+		} -- 1429
+	}, -- 1429
+	zones = {{ -- 1431
+		x0 = 1000, -- 1431
+		x1 = 1200, -- 1431
+		y = 0, -- 1431
+		h = 150, -- 1431
+		tint = 1, -- 1431
+		label = "暴露轨段 1000–1200" -- 1431
+	}}, -- 1431
+	arch = { -- 1432
+		x0 = 0, -- 1432
+		x1 = 0, -- 1432
+		y = 0, -- 1432
+		h = 0, -- 1432
+		label = "" -- 1432
+	}, -- 1432
+	stairs = {}, -- 1433
+	cart = { -- 1434
+		startX = 1150, -- 1435
+		endX = 1500, -- 1435
+		baseY = 0, -- 1435
+		depth = 0, -- 1435
+		bodyW = 48, -- 1435
+		bodyH = 26, -- 1435
+		wheelR = 12, -- 1435
+		handleOffset = -50, -- 1435
+		clothSide = -1 -- 1435
+	}, -- 1435
+	spawns = {{ -- 1437
+		x = 1580, -- 1438
+		y = 0, -- 1438
+		h = 84, -- 1438
+		depth = 0, -- 1438
+		label = "棚尾火器手 1580", -- 1438
+		kind = "gunner", -- 1438
+		drop = "ammo" -- 1438
+	}, { -- 1438
+		x = 1340, -- 1439
+		y = 0, -- 1439
+		h = 84, -- 1439
+		depth = 32, -- 1439
+		label = "远侧持盾手 1340", -- 1439
+		kind = "shield", -- 1439
+		shieldHp = 2, -- 1439
+		drop = "shield" -- 1439
+	}}, -- 1439
+	marks = {{x = 760, y = 0, kind = 1, label = "袋堆后等待位 760"}, {x = 1100, y = 0, kind = 0, label = "车柄 1100"}, {x = 1500, y = 0, kind = 0, label = "轮窝 1500"}, {x = 1700, y = 0, kind = 0, label = "棚尾出口 1700"}}, -- 1441
+	dims = {{x0 = 1150, x1 = 1500, text = "推车 350"}, {x0 = 1240, x1 = 1360, text = "木帘 120"}}, -- 1447
+	companion = {waitX = 760, waitDepth = LANE_DEPTH.upper, joinX = 1700, groundBypass = {x0 = 600, x1 = 1020}}, -- 1448
+	campaign = { -- 1449
+		chapter = "C", -- 1449
+		act = 2, -- 1449
+		budget = 360, -- 1449
+		goal = "dock_cart", -- 1449
+		exitX = 1700, -- 1449
+		checkpoint = 5 -- 1449
+	} -- 1449
+} -- 1449
+____exports.CAMPAIGN_ROOMS = { -- 1452
+	____exports.S1_CROSSROAD, -- 1452
+	____exports.S2_DRYGOODS, -- 1452
+	____exports.S3_ARCHWAY, -- 1452
+	____exports.C1_YARD, -- 1452
+	____exports.C2_GRANARY -- 1452
+} -- 1452
 --- 第一幕无缝古城（city_night，0..7200）：
 -- 将原 7 个零碎黑屏房（周家后屋 → 后院 → 城西集市与布行 → 石牌楼 → 候检院 → 军粮棚 → 北城门）
 -- 合并为一张 1:1 真实建筑比例的连续夜城地图，零黑屏切房，进出屋舍平滑掀盖推拉镜头。
-____exports.CITY_NIGHT_ROOM = { -- 1410
-	key = "city_night", -- 1411
-	originX = 0, -- 1412
-	name = "第一幕 · 宁村夜城", -- 1413
-	caption = "周家后屋 → 城西集市布行 → 石牌楼与候检院 → 军粮棚推车 → 北城门死守突围（无缝一镜到底）", -- 1414
-	minX = 0, -- 1415
-	maxX = 7060, -- 1416
-	height = 240, -- 1417
-	depth = LANE_ROAD, -- 1418
-	floors = {{y = 0, x0 = 0, x1 = 7060}}, -- 1419
-	solids = { -- 1420
-		{ -- 1422
-			x = 152, -- 1422
-			w = 98, -- 1422
-			h = 32, -- 1422
-			y = 0, -- 1422
-			label = "倒柜 152–250 · 高 32", -- 1422
-			lanes = {"lower", "middle"}, -- 1422
-			art = "cover_wood" -- 1422
-		}, -- 1422
-		{ -- 1423
-			x = 56, -- 1423
-			w = 44, -- 1423
-			h = 18, -- 1423
-			y = 0, -- 1423
-			label = "侧灶 56–100 · 高 18", -- 1423
-			decorative = true, -- 1423
-			art = "stove_hearth" -- 1423
-		}, -- 1423
-		{ -- 1424
-			x = 396, -- 1424
-			w = 34, -- 1424
-			h = 12, -- 1424
-			y = 0, -- 1424
-			label = "井沿 396–430 · 高 12", -- 1424
-			decorative = true, -- 1424
-			art = "well" -- 1424
-		}, -- 1424
-		{ -- 1427
-			x = 1180, -- 1427
-			w = 72, -- 1427
-			h = 42, -- 1427
-			y = 0, -- 1427
-			label = "集市竹筐摊 1180–1252", -- 1427
-			lanes = {"lower", "middle"}, -- 1427
-			art = "basket_wall", -- 1427
-			id = "cn_basket_1", -- 1427
-			breakable = {kind = "basket_wall", hp = 2, wedgeable = false} -- 1427
-		}, -- 1427
-		{ -- 1428
-			x = 1360, -- 1428
-			w = 92, -- 1428
-			h = 44, -- 1428
-			y = 0, -- 1428
-			label = "货摊木柜 1360–1452", -- 1428
-			lanes = {"middle", "upper"}, -- 1428
-			art = "cover_wood" -- 1428
-		}, -- 1428
-		{ -- 1429
-			x = 1690, -- 1429
-			w = 100, -- 1429
-			h = 44, -- 1429
-			y = 0, -- 1429
-			label = "布行长柜台 1690–1790", -- 1429
-			lanes = {"lower", "middle"}, -- 1429
-			art = "cover_wood" -- 1429
-		}, -- 1429
-		{ -- 1430
-			x = 1890, -- 1431
-			w = 36, -- 1431
-			h = 120, -- 1431
-			y = 0, -- 1431
-			label = "布行窗板索 1890–1926", -- 1431
-			lanes = {"upper"}, -- 1431
-			art = "cover_wood", -- 1432
-			id = "s2_board", -- 1432
-			interact = {kind = "open_board", reach = 52} -- 1432
-		}, -- 1432
-		{ -- 1434
-			x = 1930, -- 1435
-			w = 88, -- 1435
-			h = 48, -- 1435
-			y = 0, -- 1435
-			label = "布行落窗板 1930–2018", -- 1435
-			lanes = {"lower", "middle"}, -- 1435
-			art = "board", -- 1436
-			id = "s2_board_cover", -- 1436
-			hidden = true -- 1436
-		}, -- 1436
-		{ -- 1438
-			x = 2080, -- 1438
-			w = 78, -- 1438
-			h = 42, -- 1438
-			y = 0, -- 1438
-			label = "染坊石墩 2080–2158", -- 1438
-			lanes = {"middle", "upper"}, -- 1438
-			art = "cover_stone" -- 1438
-		}, -- 1438
-		{ -- 1439
-			x = 2420, -- 1439
-			w = 58, -- 1439
-			h = 36, -- 1439
-			y = 0, -- 1439
-			label = "街尾石槽 2420–2478", -- 1439
-			lanes = {"lower"}, -- 1439
-			art = "cover_stone" -- 1439
-		}, -- 1439
-		{ -- 1442
-			x = 2880, -- 1442
-			w = 36, -- 1442
-			h = 136, -- 1442
-			y = 0, -- 1442
-			label = "牌楼左石柱", -- 1442
-			lanes = {"lower", "upper"}, -- 1442
-			art = "gate_post" -- 1442
-		}, -- 1442
-		{ -- 1443
-			x = 3160, -- 1443
-			w = 68, -- 1443
-			h = 40, -- 1443
-			y = 0, -- 1443
-			label = "候检木栅 3160–3228", -- 1443
-			lanes = {"lower", "middle"}, -- 1443
-			art = "fence" -- 1443
-		}, -- 1443
-		{ -- 1444
-			x = 3420, -- 1444
-			w = 96, -- 1444
-			h = 44, -- 1444
-			y = 0, -- 1444
-			label = "候检查验台 3420–3516", -- 1444
-			lanes = {"middle", "upper"}, -- 1444
-			art = "cover_wood" -- 1444
-		}, -- 1444
-		{ -- 1445
-			x = 3730, -- 1446
-			w = 32, -- 1446
-			h = 30, -- 1446
-			y = 36, -- 1446
-			label = "粮棚侧门横闩 3730–3762", -- 1446
-			lanes = {"middle"}, -- 1446
-			art = "latch", -- 1447
-			id = "c1_latch", -- 1447
-			interact = {kind = "raise_latch", reach = 56} -- 1447
-		}, -- 1447
-		{ -- 1449
-			x = 3826, -- 1450
-			w = 28, -- 1450
-			h = 146, -- 1450
-			y = 0, -- 1450
-			label = "粮棚侧木门 3826–3854", -- 1450
-			depth = LANE_ROAD, -- 1450
-			art = "wall", -- 1451
-			id = "c1_door" -- 1451
-		}, -- 1451
-		{ -- 1455
-			x = 4080, -- 1455
-			w = 112, -- 1455
-			h = 48, -- 1455
-			y = 0, -- 1455
-			label = "粮袋掩体堆 4080–4192", -- 1455
-			lanes = {"lower", "middle"}, -- 1455
-			art = "grain_sack" -- 1455
-		}, -- 1455
-		{ -- 1456
-			x = 4380, -- 1456
-			w = 92, -- 1456
-			h = 46, -- 1456
-			y = 0, -- 1456
-			label = "高垛米袋 4380–4472", -- 1456
-			lanes = {"upper"}, -- 1456
-			art = "grain_sack" -- 1456
-		}, -- 1456
-		{ -- 1457
-			x = 4720, -- 1458
-			w = 36, -- 1458
-			h = 148, -- 1458
-			y = 0, -- 1458
-			label = "粮棚远柱 4720–4756", -- 1458
-			lanes = {"upper"}, -- 1458
-			art = "cover_wood", -- 1459
-			id = "c2_post", -- 1459
-			interact = {kind = "lower_curtain", reach = 52} -- 1459
-		}, -- 1459
-		{ -- 1461
-			x = 4756, -- 1462
-			w = 110, -- 1462
-			h = 120, -- 1462
-			y = 24, -- 1462
-			label = "木帘落点 4756–4866", -- 1462
-			lanes = {"lower", "middle"}, -- 1462
-			art = "curtain", -- 1463
-			soft = true, -- 1463
-			id = "c2_curtain", -- 1463
-			hidden = true -- 1463
-		}, -- 1463
-		{ -- 1465
-			x = 5040, -- 1466
-			w = 32, -- 1466
-			h = 28, -- 1466
-			y = 38, -- 1466
-			label = "粮棚连杆抬闩 5040–5072", -- 1466
-			lanes = {"middle"}, -- 1466
-			art = "latch", -- 1467
-			id = "c2_latch", -- 1467
-			interact = {kind = "raise_latch", reach = 56} -- 1467
-		}, -- 1467
-		{ -- 1469
-			x = 5264, -- 1470
-			w = 28, -- 1470
-			h = 152, -- 1470
-			y = 0, -- 1470
-			label = "粮棚后栅门 5264–5292", -- 1470
-			depth = LANE_ROAD, -- 1470
-			art = "wall", -- 1471
-			id = "c2_gate_door" -- 1471
-		}, -- 1471
-		{ -- 1475
-			x = 5720, -- 1475
-			w = 60, -- 1475
-			h = 60, -- 1475
-			y = 0, -- 1475
-			label = "城门绞盘 5720–5780 · 高 60", -- 1475
-			lanes = {"middle"}, -- 1475
-			art = "winch" -- 1475
-		}, -- 1475
-		{ -- 1476
-			x = 6200, -- 1476
-			w = 80, -- 1476
-			h = 44, -- 1476
-			y = 0, -- 1476
-			label = "城门街垒 6200–6280 · 高 44", -- 1476
-			lanes = {"middle", "upper"}, -- 1476
-			art = "cover_stone" -- 1476
-		}, -- 1476
+____exports.CITY_NIGHT_ROOM = { -- 1465
+	key = "city_night", -- 1466
+	originX = 0, -- 1467
+	name = "第一幕 · 宁村夜城", -- 1468
+	caption = "周家后屋 → 城西集市布行 → 石牌楼与候检院 → 军粮棚推车 → 北城门死守突围（无缝一镜到底）", -- 1469
+	minX = 0, -- 1470
+	maxX = 7060, -- 1471
+	height = 240, -- 1472
+	depth = LANE_ROAD, -- 1473
+	floors = {{y = 0, x0 = 0, x1 = 7060}}, -- 1474
+	solids = { -- 1475
 		{ -- 1477
-			x = 6520, -- 1477
-			w = 24, -- 1477
-			h = 160, -- 1477
+			x = 152, -- 1477
+			w = 98, -- 1477
+			h = 32, -- 1477
 			y = 0, -- 1477
-			label = "北城门左门柱", -- 1477
-			lanes = {"lower", "upper"}, -- 1477
-			art = "gate_post" -- 1477
+			label = "倒柜 152–250 · 高 32", -- 1477
+			lanes = {"lower", "middle"}, -- 1477
+			art = "cover_wood" -- 1477
 		}, -- 1477
 		{ -- 1478
-			x = 6696, -- 1478
-			w = 24, -- 1478
-			h = 160, -- 1478
+			x = 56, -- 1478
+			w = 44, -- 1478
+			h = 18, -- 1478
 			y = 0, -- 1478
-			label = "北城门右门柱", -- 1478
-			lanes = {"lower", "upper"}, -- 1478
-			art = "gate_post" -- 1478
+			depth = {min = -78, max = -42}, -- 1478
+			label = "侧灶 56–100 · 高 18", -- 1478
+			decorative = true, -- 1478
+			art = "stove_hearth" -- 1478
 		}, -- 1478
-		{ -- 1479
-			x = 6720, -- 1479
-			w = 160, -- 1479
-			h = 180, -- 1479
-			y = 0, -- 1479
-			label = "北城门外墙 6720", -- 1479
-			depth = LANE_ROAD, -- 1479
-			art = "wall" -- 1479
-		}, -- 1479
 		{ -- 1480
-			x = 6520, -- 1480
-			w = 200, -- 1480
-			h = 56, -- 1480
-			y = 160, -- 1480
-			label = "北城门门楣 6520–6720", -- 1480
-			depth = LANE_ROAD, -- 1480
-			art = "wall" -- 1480
-		} -- 1480
-	}, -- 1480
-	zones = {{ -- 1482
-		x0 = 380, -- 1483
-		x1 = 470, -- 1483
-		y = 0, -- 1483
-		h = 6, -- 1483
-		tint = 2, -- 1483
-		label = "旧井 380–470" -- 1483
-	}, { -- 1484
-		x0 = 6540, -- 1484
-		x1 = 6680, -- 1484
-		y = 0, -- 1484
-		h = 8, -- 1484
-		tint = 4, -- 1484
-		label = "北城门洞 6540–6680" -- 1484
-	}}, -- 1484
-	arch = { -- 1486
-		x0 = 0, -- 1486
-		x1 = 0, -- 1486
-		y = 0, -- 1486
-		h = 0, -- 1486
-		label = "" -- 1486
-	}, -- 1486
-	stairs = {}, -- 1487
-	cart = { -- 1488
-		startX = 4600, -- 1489
-		endX = 4940, -- 1489
-		baseY = 0, -- 1489
-		depth = 0, -- 1489
-		bodyW = 48, -- 1489
-		bodyH = 26, -- 1489
-		wheelR = 12, -- 1489
-		handleOffset = -50, -- 1489
-		clothSide = -1 -- 1489
-	}, -- 1489
-	spawns = { -- 1492
+			x = 60, -- 1480
+			w = 40, -- 1480
+			h = 16, -- 1480
+			y = 0, -- 1480
+			depth = {min = 40, max = 72}, -- 1480
+			label = "后院旧井 60–100 · 高 16", -- 1480
+			decorative = true, -- 1480
+			art = "well" -- 1480
+		}, -- 1480
+		{ -- 1483
+			x = 1180, -- 1483
+			w = 72, -- 1483
+			h = 42, -- 1483
+			y = 0, -- 1483
+			label = "集市竹筐摊 1180–1252", -- 1483
+			lanes = {"lower", "middle"}, -- 1483
+			art = "basket_wall", -- 1483
+			id = "cn_basket_1", -- 1483
+			breakable = {kind = "basket_wall", hp = 2, wedgeable = false} -- 1483
+		}, -- 1483
+		{ -- 1484
+			x = 1360, -- 1484
+			w = 92, -- 1484
+			h = 44, -- 1484
+			y = 0, -- 1484
+			label = "货摊木柜 1360–1452", -- 1484
+			lanes = {"middle", "upper"}, -- 1484
+			art = "cover_wood" -- 1484
+		}, -- 1484
+		{ -- 1485
+			x = 1690, -- 1485
+			w = 100, -- 1485
+			h = 44, -- 1485
+			y = 0, -- 1485
+			label = "布行长柜台 1690–1790", -- 1485
+			lanes = {"lower", "middle"}, -- 1485
+			art = "cover_wood" -- 1485
+		}, -- 1485
+		{ -- 1486
+			x = 1890, -- 1487
+			w = 36, -- 1487
+			h = 120, -- 1487
+			y = 0, -- 1487
+			label = "布行窗板索 1890–1926", -- 1487
+			lanes = {"upper"}, -- 1487
+			art = "cover_wood", -- 1488
+			id = "s2_board", -- 1488
+			interact = {kind = "open_board", reach = 52} -- 1488
+		}, -- 1488
+		{ -- 1490
+			x = 1930, -- 1491
+			w = 88, -- 1491
+			h = 48, -- 1491
+			y = 0, -- 1491
+			label = "布行落窗板 1930–2018", -- 1491
+			lanes = {"lower", "middle"}, -- 1491
+			art = "board", -- 1492
+			id = "s2_board_cover", -- 1492
+			hidden = true -- 1492
+		}, -- 1492
 		{ -- 1494
-			x = 1520, -- 1494
+			x = 2080, -- 1494
+			w = 78, -- 1494
+			h = 42, -- 1494
 			y = 0, -- 1494
-			h = 84, -- 1494
-			depth = 0, -- 1494
-			label = "集市火器手 1520", -- 1494
-			kind = "gunner", -- 1494
-			drop = "ammo" -- 1494
+			label = "染坊石墩 2080–2158", -- 1494
+			lanes = {"middle", "upper"}, -- 1494
+			art = "cover_stone" -- 1494
 		}, -- 1494
 		{ -- 1495
-			x = 1850, -- 1495
+			x = 2420, -- 1495
+			w = 58, -- 1495
+			h = 36, -- 1495
 			y = 0, -- 1495
-			h = 84, -- 1495
-			depth = 26, -- 1495
-			label = "布行火器手 1850", -- 1495
-			kind = "gunner", -- 1495
-			drop = "ammo" -- 1495
+			label = "街尾石槽 2420–2478", -- 1495
+			lanes = {"lower"}, -- 1495
+			art = "cover_stone" -- 1495
 		}, -- 1495
-		{ -- 1496
-			x = 2220, -- 1496
-			y = 0, -- 1496
-			h = 84, -- 1496
-			depth = -18, -- 1496
-			label = "染坊持盾手 2220", -- 1496
-			kind = "shield", -- 1496
-			shieldHp = 2, -- 1496
-			drop = "shield" -- 1496
-		}, -- 1496
 		{ -- 1498
-			x = 3290, -- 1498
+			x = 2880, -- 1498
+			w = 36, -- 1498
+			h = 136, -- 1498
 			y = 0, -- 1498
-			h = 84, -- 1498
-			depth = 18, -- 1498
-			label = "候检巡卒 3290", -- 1498
-			kind = "gunner", -- 1498
-			drop = "ammo" -- 1498
+			label = "牌楼左石柱", -- 1498
+			lanes = {"lower", "upper"}, -- 1498
+			art = "gate_post" -- 1498
 		}, -- 1498
 		{ -- 1499
-			x = 3610, -- 1499
+			x = 3160, -- 1499
+			w = 68, -- 1499
+			h = 40, -- 1499
 			y = 0, -- 1499
-			h = 84, -- 1499
-			depth = -16, -- 1499
-			label = "院口火器手 3610", -- 1499
-			kind = "gunner", -- 1499
-			drop = "wedge" -- 1499
+			label = "候检木栅 3160–3228", -- 1499
+			lanes = {"lower", "middle"}, -- 1499
+			art = "fence" -- 1499
 		}, -- 1499
+		{ -- 1500
+			x = 3420, -- 1500
+			w = 96, -- 1500
+			h = 44, -- 1500
+			y = 0, -- 1500
+			label = "候检查验台 3420–3516", -- 1500
+			lanes = {"middle", "upper"}, -- 1500
+			art = "cover_wood" -- 1500
+		}, -- 1500
 		{ -- 1501
-			x = 4320, -- 1501
-			y = 0, -- 1501
-			h = 84, -- 1501
-			depth = -18, -- 1501
-			label = "粮棚火器手 4320", -- 1501
-			kind = "gunner", -- 1501
-			drop = "ammo" -- 1501
-		}, -- 1501
-		{ -- 1502
-			x = 4920, -- 1502
-			y = 0, -- 1502
-			h = 84, -- 1502
-			depth = 20, -- 1502
-			label = "棚尾持盾手 4920", -- 1502
-			kind = "shield", -- 1502
-			shieldHp = 2, -- 1502
-			drop = "shield" -- 1502
-		} -- 1502
-	}, -- 1502
-	pickups = { -- 1504
+			x = 3730, -- 1502
+			w = 32, -- 1502
+			h = 30, -- 1502
+			y = 36, -- 1502
+			label = "粮棚侧门横闩 3730–3762", -- 1502
+			lanes = {"middle"}, -- 1502
+			art = "latch", -- 1503
+			id = "c1_latch", -- 1503
+			interact = {kind = "raise_latch", reach = 56} -- 1503
+		}, -- 1503
 		{ -- 1505
-			id = "cn_ammo_1", -- 1505
-			kind = "ammo", -- 1505
-			x = 1620, -- 1505
-			y = 0, -- 1505
-			depth = -24, -- 1505
-			label = "弹丸袋" -- 1505
-		}, -- 1505
-		{ -- 1506
-			id = "cn_wood_1", -- 1506
-			kind = "wood", -- 1506
-			x = 2340, -- 1506
+			x = 3826, -- 1506
+			w = 28, -- 1506
+			h = 146, -- 1506
 			y = 0, -- 1506
-			depth = 20, -- 1506
-			label = "松木料" -- 1506
-		}, -- 1506
-		{ -- 1507
-			id = "cn_ammo_2", -- 1507
-			kind = "ammo", -- 1507
-			x = 3460, -- 1507
-			y = 0, -- 1507
-			depth = -24, -- 1507
-			label = "弹丸袋" -- 1507
+			label = "粮棚侧木门 3826–3854", -- 1506
+			depth = LANE_ROAD, -- 1506
+			art = "wall", -- 1507
+			id = "c1_door" -- 1507
 		}, -- 1507
-		{ -- 1508
-			id = "cn_bell_1", -- 1508
-			kind = "bell", -- 1508
-			x = 4520, -- 1508
-			y = 0, -- 1508
-			depth = -28, -- 1508
-			label = "铜铃筹" -- 1508
-		}, -- 1508
-		{ -- 1509
-			id = "cn_ammo_3", -- 1509
-			kind = "ammo", -- 1509
-			x = 5480, -- 1509
-			y = 0, -- 1509
-			depth = 0, -- 1509
-			label = "弹丸袋" -- 1509
-		} -- 1509
-	}, -- 1509
-	marks = { -- 1511
-		{x = 300, y = 0, kind = 1, label = "倒柜后小满 300"}, -- 1512
-		{x = 640, y = 0, kind = 0, label = "周家屋门 640"}, -- 1513
-		{x = 930, y = 0, kind = 0, label = "院门入集市 930"}, -- 1514
-		{x = 2880, y = 0, kind = 0, label = "石牌楼 2880"}, -- 1515
-		{x = 3826, y = 0, kind = 0, label = "军粮棚口 3826"}, -- 1516
-		{x = 4940, y = 0, kind = 0, label = "车轮窝 4940"}, -- 1517
-		{x = 5798, y = 0, kind = 1, label = "北城门绞盘 5798"}, -- 1518
-		{x = 6540, y = 0, kind = 3, label = "北城门边 6540"}, -- 1519
-		{x = 6640, y = 0, kind = 1, label = "门洞等待点 6640"}, -- 1520
-		{x = 6670, y = 0, kind = 3, label = "出北城门 6670"} -- 1521
-	}, -- 1521
-	dims = {{x0 = 0, x1 = 640, text = "周家后屋"}, {x0 = 960, x1 = 2740, text = "城西集市布行"}, {x0 = 3880, x1 = 5340, text = "军粮棚"}, {x0 = 5720, x1 = 6720, text = "北城门广场"}}, -- 1523
-	story = {prologue = {giveReach = 46}, gate = { -- 1529
-		winchX = 5798, -- 1531
-		waitX = 6640, -- 1531
-		doorX = 6540, -- 1531
-		exitX = 6670, -- 1531
-		holdTicks = 2700 -- 1531
-	}} -- 1531
-} -- 1531
+		{ -- 1511
+			x = 4080, -- 1511
+			w = 112, -- 1511
+			h = 48, -- 1511
+			y = 0, -- 1511
+			label = "粮袋掩体堆 4080–4192", -- 1511
+			lanes = {"lower", "middle"}, -- 1511
+			art = "grain_sack" -- 1511
+		}, -- 1511
+		{ -- 1512
+			x = 4380, -- 1512
+			w = 92, -- 1512
+			h = 46, -- 1512
+			y = 0, -- 1512
+			label = "高垛米袋 4380–4472", -- 1512
+			lanes = {"upper"}, -- 1512
+			art = "grain_sack" -- 1512
+		}, -- 1512
+		{ -- 1513
+			x = 4720, -- 1514
+			w = 36, -- 1514
+			h = 148, -- 1514
+			y = 0, -- 1514
+			label = "粮棚远柱 4720–4756", -- 1514
+			lanes = {"upper"}, -- 1514
+			art = "cover_wood", -- 1515
+			id = "c2_post", -- 1515
+			interact = {kind = "lower_curtain", reach = 52} -- 1515
+		}, -- 1515
+		{ -- 1517
+			x = 4756, -- 1518
+			w = 110, -- 1518
+			h = 120, -- 1518
+			y = 24, -- 1518
+			label = "木帘落点 4756–4866", -- 1518
+			lanes = {"lower", "middle"}, -- 1518
+			art = "curtain", -- 1519
+			soft = true, -- 1519
+			id = "c2_curtain", -- 1519
+			hidden = true -- 1519
+		}, -- 1519
+		{ -- 1521
+			x = 5040, -- 1522
+			w = 32, -- 1522
+			h = 28, -- 1522
+			y = 38, -- 1522
+			label = "粮棚连杆抬闩 5040–5072", -- 1522
+			lanes = {"middle"}, -- 1522
+			art = "latch", -- 1523
+			id = "c2_latch", -- 1523
+			interact = {kind = "raise_latch", reach = 56} -- 1523
+		}, -- 1523
+		{ -- 1525
+			x = 5264, -- 1526
+			w = 28, -- 1526
+			h = 152, -- 1526
+			y = 0, -- 1526
+			label = "粮棚后栅门 5264–5292", -- 1526
+			depth = LANE_ROAD, -- 1526
+			art = "wall", -- 1527
+			id = "c2_gate_door" -- 1527
+		}, -- 1527
+		{ -- 1531
+			x = 5720, -- 1531
+			w = 60, -- 1531
+			h = 60, -- 1531
+			y = 0, -- 1531
+			label = "城门绞盘 5720–5780 · 高 60", -- 1531
+			lanes = {"middle"}, -- 1531
+			art = "winch" -- 1531
+		}, -- 1531
+		{ -- 1532
+			x = 6200, -- 1532
+			w = 80, -- 1532
+			h = 44, -- 1532
+			y = 0, -- 1532
+			label = "城门街垒 6200–6280 · 高 44", -- 1532
+			lanes = {"middle", "upper"}, -- 1532
+			art = "cover_stone" -- 1532
+		}, -- 1532
+		{ -- 1533
+			x = 6520, -- 1533
+			w = 24, -- 1533
+			h = 160, -- 1533
+			y = 0, -- 1533
+			label = "北城门左门柱", -- 1533
+			lanes = {"lower", "upper"}, -- 1533
+			art = "gate_post" -- 1533
+		}, -- 1533
+		{ -- 1534
+			x = 6696, -- 1534
+			w = 24, -- 1534
+			h = 160, -- 1534
+			y = 0, -- 1534
+			label = "北城门右门柱", -- 1534
+			lanes = {"lower", "upper"}, -- 1534
+			art = "gate_post" -- 1534
+		}, -- 1534
+		{ -- 1535
+			x = 6720, -- 1535
+			w = 160, -- 1535
+			h = 180, -- 1535
+			y = 0, -- 1535
+			label = "北城门外墙 6720", -- 1535
+			depth = LANE_ROAD, -- 1535
+			art = "wall" -- 1535
+		}, -- 1535
+		{ -- 1536
+			x = 6520, -- 1536
+			w = 200, -- 1536
+			h = 56, -- 1536
+			y = 160, -- 1536
+			label = "北城门门楣 6520–6720", -- 1536
+			depth = LANE_ROAD, -- 1536
+			art = "wall" -- 1536
+		} -- 1536
+	}, -- 1536
+	zones = {{ -- 1538
+		x0 = 44, -- 1539
+		x1 = 116, -- 1539
+		y = 0, -- 1539
+		h = 6, -- 1539
+		tint = 2, -- 1539
+		label = "后院旧井 44–116" -- 1539
+	}, { -- 1539
+		x0 = 6540, -- 1540
+		x1 = 6680, -- 1540
+		y = 0, -- 1540
+		h = 8, -- 1540
+		tint = 4, -- 1540
+		label = "北城门洞 6540–6680" -- 1540
+	}}, -- 1540
+	arch = { -- 1542
+		x0 = 0, -- 1542
+		x1 = 0, -- 1542
+		y = 0, -- 1542
+		h = 0, -- 1542
+		label = "" -- 1542
+	}, -- 1542
+	stairs = {}, -- 1543
+	cart = { -- 1544
+		startX = 4600, -- 1545
+		endX = 4940, -- 1545
+		baseY = 0, -- 1545
+		depth = 0, -- 1545
+		bodyW = 48, -- 1545
+		bodyH = 26, -- 1545
+		wheelR = 12, -- 1545
+		handleOffset = -50, -- 1545
+		clothSide = -1 -- 1545
+	}, -- 1545
+	spawns = { -- 1548
+		{ -- 1550
+			x = 1520, -- 1550
+			y = 0, -- 1550
+			h = 84, -- 1550
+			depth = 0, -- 1550
+			label = "集市火器手 1520", -- 1550
+			kind = "gunner", -- 1550
+			drop = "ammo" -- 1550
+		}, -- 1550
+		{ -- 1551
+			x = 1850, -- 1551
+			y = 0, -- 1551
+			h = 84, -- 1551
+			depth = 48, -- 1551
+			label = "布行火器手 1850", -- 1551
+			kind = "gunner", -- 1551
+			drop = "ammo" -- 1551
+		}, -- 1551
+		{ -- 1552
+			x = 2220, -- 1552
+			y = 0, -- 1552
+			h = 84, -- 1552
+			depth = -42, -- 1552
+			label = "染坊持盾手 2220", -- 1552
+			kind = "shield", -- 1552
+			shieldHp = 2, -- 1552
+			drop = "shield" -- 1552
+		}, -- 1552
+		{ -- 1554
+			x = 3290, -- 1554
+			y = 0, -- 1554
+			h = 84, -- 1554
+			depth = 44, -- 1554
+			label = "候检巡卒 3290", -- 1554
+			kind = "gunner", -- 1554
+			drop = "ammo" -- 1554
+		}, -- 1554
+		{ -- 1555
+			x = 3610, -- 1555
+			y = 0, -- 1555
+			h = 84, -- 1555
+			depth = -40, -- 1555
+			label = "院口火器手 3610", -- 1555
+			kind = "gunner", -- 1555
+			drop = "wedge" -- 1555
+		}, -- 1555
+		{ -- 1557
+			x = 4320, -- 1557
+			y = 0, -- 1557
+			h = 84, -- 1557
+			depth = -42, -- 1557
+			label = "粮棚火器手 4320", -- 1557
+			kind = "gunner", -- 1557
+			drop = "ammo" -- 1557
+		}, -- 1557
+		{ -- 1558
+			x = 4920, -- 1558
+			y = 0, -- 1558
+			h = 84, -- 1558
+			depth = 48, -- 1558
+			label = "棚尾持盾手 4920", -- 1558
+			kind = "shield", -- 1558
+			shieldHp = 2, -- 1558
+			drop = "shield" -- 1558
+		}, -- 1558
+		{ -- 1559
+			x = 5140, -- 1559
+			y = 0, -- 1559
+			h = 84, -- 1559
+			depth = 0, -- 1559
+			label = "棚尾火器手 5140", -- 1559
+			kind = "gunner", -- 1559
+			drop = "ammo" -- 1559
+		} -- 1559
+	}, -- 1559
+	pickups = { -- 1561
+		{ -- 1562
+			id = "cn_ammo_1", -- 1562
+			kind = "ammo", -- 1562
+			x = 1620, -- 1562
+			y = 0, -- 1562
+			depth = -50, -- 1562
+			label = "弹丸袋" -- 1562
+		}, -- 1562
+		{ -- 1563
+			id = "cn_wood_1", -- 1563
+			kind = "wood", -- 1563
+			x = 2340, -- 1563
+			y = 0, -- 1563
+			depth = 48, -- 1563
+			label = "松木料" -- 1563
+		}, -- 1563
+		{ -- 1564
+			id = "cn_ammo_2", -- 1564
+			kind = "ammo", -- 1564
+			x = 3460, -- 1564
+			y = 0, -- 1564
+			depth = -56, -- 1564
+			label = "弹丸袋" -- 1564
+		}, -- 1564
+		{ -- 1565
+			id = "cn_bell_1", -- 1565
+			kind = "bell", -- 1565
+			x = 4520, -- 1565
+			y = 0, -- 1565
+			depth = -52, -- 1565
+			label = "铜铃筹" -- 1565
+		}, -- 1565
+		{ -- 1566
+			id = "cn_ammo_3", -- 1566
+			kind = "ammo", -- 1566
+			x = 5480, -- 1566
+			y = 0, -- 1566
+			depth = 0, -- 1566
+			label = "弹丸袋" -- 1566
+		} -- 1566
+	}, -- 1566
+	kegs = { -- 1568
+		{ -- 1569
+			id = "cn_keg_market", -- 1569
+			x = 1580, -- 1569
+			y = 0, -- 1569
+			depth = -32, -- 1569
+			radius = 165, -- 1569
+			label = "集市火药陶瓮" -- 1569
+		}, -- 1569
+		{ -- 1570
+			id = "cn_keg_dyehouse", -- 1570
+			x = 2180, -- 1570
+			y = 0, -- 1570
+			depth = 36, -- 1570
+			radius = 165, -- 1570
+			label = "染坊火药陶瓮" -- 1570
+		}, -- 1570
+		{ -- 1571
+			id = "cn_keg_granary_1", -- 1571
+			x = 4340, -- 1571
+			y = 0, -- 1571
+			depth = 18, -- 1571
+			radius = 165, -- 1571
+			label = "粮棚火药陶瓮" -- 1571
+		}, -- 1571
+		{ -- 1572
+			id = "cn_keg_granary_2", -- 1572
+			x = 4880, -- 1572
+			y = 0, -- 1572
+			depth = 44, -- 1572
+			radius = 165, -- 1572
+			label = "棚尾火药陶瓮" -- 1572
+		}, -- 1572
+		{ -- 1573
+			id = "cn_keg_gate_1", -- 1573
+			x = 6340, -- 1573
+			y = 0, -- 1573
+			depth = -48, -- 1573
+			radius = 165, -- 1573
+			label = "城门近侧火药瓮" -- 1573
+		}, -- 1573
+		{ -- 1574
+			id = "cn_keg_gate_2", -- 1574
+			x = 6430, -- 1574
+			y = 0, -- 1574
+			depth = 46, -- 1574
+			radius = 165, -- 1574
+			label = "城门远侧火药瓮" -- 1574
+		} -- 1574
+	}, -- 1574
+	marks = { -- 1576
+		{x = 80, y = 0, kind = 7, label = "旧井 80"}, -- 1577
+		{x = 300, y = 0, kind = 1, label = "倒柜后小满 300"}, -- 1578
+		{x = 640, y = 0, kind = 0, label = "周家屋门 640"}, -- 1579
+		{x = 930, y = 0, kind = 0, label = "院门入集市 930"}, -- 1580
+		{x = 2880, y = 0, kind = 0, label = "石牌楼 2880"}, -- 1581
+		{x = 3826, y = 0, kind = 0, label = "军粮棚口 3826"}, -- 1582
+		{x = 4940, y = 0, kind = 0, label = "车轮窝 4940"}, -- 1583
+		{x = 5798, y = 0, kind = 1, label = "北城门绞盘 5798"}, -- 1584
+		{x = 6540, y = 0, kind = 3, label = "北城门边 6540"}, -- 1585
+		{x = 6640, y = 0, kind = 1, label = "门洞等待点 6640"}, -- 1586
+		{x = 6670, y = 0, kind = 3, label = "出北城门 6670"} -- 1587
+	}, -- 1587
+	dims = {{x0 = 0, x1 = 640, text = "周家后屋"}, {x0 = 960, x1 = 2740, text = "城西集市布行"}, {x0 = 3880, x1 = 5340, text = "军粮棚"}, {x0 = 5720, x1 = 6720, text = "北城门广场"}}, -- 1589
+	story = {prologue = {giveReach = 46}, gate = { -- 1595
+		winchX = 5798, -- 1597
+		waitX = 6640, -- 1597
+		doorX = 6540, -- 1597
+		exitX = 6670, -- 1597
+		holdTicks = 2100 -- 1597
+	}} -- 1597
+} -- 1597
 --- 第二幕男主线连续北山道（north_road，0..5600）：
 -- 将原 6 个切碎段落（gatepath + escort1..5）收束为一条有起承转合的连续北上山路：
 -- - A 段（0..1900）：牵手出城 → 高石阶背起小满 → 首次背负突围 + 拾取松木与铜铃；
 -- - B 段（1900..3600）：山腰避风棚暖灯歇脚 → 放下小满交心（Anchor 4B）→ 工台改制火铳 + 1 次简明行军专长 → 试射再背起；
 -- - C 段（3600..5600）：危崖破晓压境 → 最终 4 敌突围 → 直抵北塔门前触发团圆结局。
-____exports.NORTH_ROAD_ROOM = { -- 1542
-	key = "north_road", -- 1543
-	originX = 0, -- 1544
-	name = "第二幕 · 北塔山道", -- 1545
-	caption = "城外残坊背起小满 → 山腰工棚歇脚改制火铳 → 危崖破晓直抵北塔（连续山道）", -- 1546
-	minX = 0, -- 1547
-	maxX = 5600, -- 1548
-	height = 240, -- 1549
-	depth = LANE_ROAD, -- 1550
-	floors = {{y = 0, x0 = 0, x1 = 5600}}, -- 1551
-	solids = { -- 1552
-		{ -- 1554
-			x = 340, -- 1554
-			w = 84, -- 1554
-			h = 38, -- 1554
-			y = 0, -- 1554
-			label = "城外矮石墙 340–424", -- 1554
-			lanes = {"upper"}, -- 1554
-			art = "cover_stone" -- 1554
-		}, -- 1554
-		{ -- 1555
-			x = 1080, -- 1555
-			w = 90, -- 1555
-			h = 44, -- 1555
-			y = 0, -- 1555
-			label = "断墙掩体 1080–1170", -- 1555
-			lanes = {"lower", "middle"}, -- 1555
-			art = "cover_stone" -- 1555
-		}, -- 1555
-		{ -- 1556
-			x = 1440, -- 1556
-			w = 80, -- 1556
-			h = 42, -- 1556
-			y = 0, -- 1556
-			label = "残木车厢 1440–1520", -- 1556
-			lanes = {"middle", "upper"}, -- 1556
-			art = "cover_wood" -- 1556
-		}, -- 1556
-		{ -- 1559
-			x = 2560, -- 1559
-			w = 120, -- 1559
-			h = 44, -- 1559
-			y = 0, -- 1559
-			label = "避风棚工台 2560–2680 · 高 44", -- 1559
-			lanes = {"middle", "upper"}, -- 1559
-			art = "cover_wood", -- 1559
-			id = "e3_bench" -- 1559
-		}, -- 1559
-		{ -- 1560
-			x = 2740, -- 1560
-			w = 48, -- 1560
-			h = 52, -- 1560
-			y = 0, -- 1560
-			label = "试射薄掩体 2740–2788 · 高 52", -- 1560
-			lanes = {"lower", "middle"}, -- 1560
-			art = "cover_stone", -- 1560
-			id = "e3_cover" -- 1560
-		}, -- 1560
-		{ -- 1561
-			x = 3180, -- 1561
-			w = 36, -- 1561
-			h = 136, -- 1561
-			y = 0, -- 1561
-			label = "出棚木门柱", -- 1561
-			lanes = {"lower", "upper"}, -- 1561
-			art = "gate_post" -- 1561
-		}, -- 1561
-		{ -- 1564
-			x = 3820, -- 1564
-			w = 88, -- 1564
-			h = 42, -- 1564
-			y = 0, -- 1564
-			label = "塌方石堆 3820–3908", -- 1564
-			lanes = {"lower", "middle"}, -- 1564
-			art = "cover_stone", -- 1564
-			id = "nr_fall_1" -- 1564
-		}, -- 1564
-		{ -- 1565
-			x = 4160, -- 1565
-			w = 28, -- 1565
-			h = 50, -- 1565
-			y = 0, -- 1565
-			label = "薄木护板 4160", -- 1565
-			lanes = {"upper"}, -- 1565
-			art = "cover_wood", -- 1565
-			id = "nr_wood_1", -- 1565
-			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 1565
-		}, -- 1565
-		{ -- 1566
-			x = 4480, -- 1566
-			w = 94, -- 1566
-			h = 44, -- 1566
-			y = 0, -- 1566
-			label = "危崖石墩 4480–4574", -- 1566
-			lanes = {"middle", "upper"}, -- 1566
-			art = "cover_stone" -- 1566
-		}, -- 1566
-		{ -- 1567
-			x = 4920, -- 1567
-			w = 86, -- 1567
-			h = 42, -- 1567
-			y = 0, -- 1567
-			label = "塔道残碑 4920–5006", -- 1567
-			lanes = {"lower", "middle"}, -- 1567
-			art = "cover_stone" -- 1567
-		}, -- 1567
-		{ -- 1568
-			x = 5540, -- 1568
-			w = 60, -- 1568
-			h = 200, -- 1568
-			y = 0, -- 1568
-			label = "北塔山门壁 5540–5600", -- 1568
-			depth = LANE_ROAD, -- 1568
-			art = "wall" -- 1568
-		} -- 1568
-	}, -- 1568
-	zones = {{ -- 1570
-		x0 = 2440, -- 1571
-		x1 = 3060, -- 1571
-		y = 0, -- 1571
-		h = 130, -- 1571
-		tint = 3, -- 1571
-		label = "山腰暖灯避风棚 2440–3060" -- 1571
-	}}, -- 1571
-	arch = { -- 1573
-		x0 = 0, -- 1573
-		x1 = 0, -- 1573
-		y = 0, -- 1573
-		h = 0, -- 1573
-		label = "" -- 1573
-	}, -- 1573
-	stairs = {{ -- 1574
-		x0 = 680, -- 1575
-		x1 = 780, -- 1575
-		y0 = 0, -- 1575
-		y1 = 36, -- 1575
-		steps = 4, -- 1575
-		label = "城外高石阶 680–780", -- 1575
-		lanes = {"lower", "middle", "upper"} -- 1575
-	}}, -- 1575
-	cart = NO_CART, -- 1577
-	spawns = { -- 1578
-		{ -- 1580
-			x = 1280, -- 1580
-			y = 0, -- 1580
-			h = 84, -- 1580
-			depth = 24, -- 1580
-			label = "山脚火器手 1280", -- 1580
-			kind = "gunner", -- 1580
-			drop = "ammo" -- 1580
-		}, -- 1580
-		{ -- 1581
-			x = 1580, -- 1581
-			y = 0, -- 1581
-			h = 84, -- 1581
-			depth = -18, -- 1581
-			label = "残坊持盾手 1580", -- 1581
-			kind = "shield", -- 1581
-			shieldHp = 2, -- 1581
-			drop = "shield" -- 1581
-		}, -- 1581
-		{ -- 1582
-			x = 1780, -- 1582
-			y = 0, -- 1582
-			h = 84, -- 1582
-			depth = 16, -- 1582
-			label = "山坡破障手 1780", -- 1582
-			kind = "breaker", -- 1582
-			drop = "wedge" -- 1582
-		}, -- 1582
-		{ -- 1584
-			x = 2860, -- 1584
-			y = 0, -- 1584
-			h = 84, -- 1584
-			depth = 16, -- 1584
-			label = "试射靶一 2860", -- 1584
-			kind = "target" -- 1584
-		}, -- 1584
-		{ -- 1585
-			x = 2980, -- 1585
-			y = 0, -- 1585
-			h = 84, -- 1585
-			depth = -16, -- 1585
-			label = "试射靶二 2980", -- 1585
-			kind = "target" -- 1585
-		}, -- 1585
-		{ -- 1587
-			x = 4040, -- 1587
-			y = 0, -- 1587
-			h = 84, -- 1587
-			depth = 26, -- 1587
-			label = "危崖火器手 4040", -- 1587
-			kind = "gunner", -- 1587
-			drop = "ammo" -- 1587
-		}, -- 1587
-		{ -- 1588
-			x = 4380, -- 1588
-			y = 0, -- 1588
-			h = 84, -- 1588
-			depth = -22, -- 1588
-			label = "山道破障手 4380", -- 1588
-			kind = "breaker", -- 1588
-			drop = "wedge" -- 1588
-		}, -- 1588
-		{ -- 1589
-			x = 4720, -- 1589
-			y = 0, -- 1589
-			h = 84, -- 1589
-			depth = 14, -- 1589
-			label = "塔前持盾手 4720", -- 1589
-			kind = "shield", -- 1589
-			shieldHp = 2, -- 1589
-			drop = "shield" -- 1589
-		}, -- 1589
-		{ -- 1590
-			x = 5120, -- 1590
-			y = 0, -- 1590
-			h = 84, -- 1590
-			depth = -12, -- 1590
-			label = "塔前火器手 5120", -- 1590
-			kind = "gunner", -- 1590
-			drop = "ammo" -- 1590
-		} -- 1590
-	}, -- 1590
-	pickups = { -- 1592
-		{ -- 1593
-			id = "nr_wood_1", -- 1593
-			kind = "wood", -- 1593
-			x = 1360, -- 1593
-			y = 0, -- 1593
-			depth = -24, -- 1593
-			label = "松木料" -- 1593
-		}, -- 1593
-		{ -- 1594
-			id = "nr_bell_1", -- 1594
-			kind = "bell", -- 1594
-			x = 1680, -- 1594
-			y = 0, -- 1594
-			depth = 24, -- 1594
-			label = "铜铃筹" -- 1594
-		}, -- 1594
-		{ -- 1595
-			id = "nr_wood_2", -- 1595
-			kind = "wood", -- 1595
-			x = 2180, -- 1595
-			y = 0, -- 1595
-			depth = 0, -- 1595
-			label = "松木料" -- 1595
-		}, -- 1595
-		{ -- 1596
-			id = "nr_bell_2", -- 1596
-			kind = "bell", -- 1596
-			x = 2320, -- 1596
-			y = 0, -- 1596
-			depth = -20, -- 1596
-			label = "铜铃筹" -- 1596
-		}, -- 1596
-		{ -- 1597
-			id = "nr_ammo_1", -- 1597
-			kind = "ammo", -- 1597
-			x = 3560, -- 1597
-			y = 0, -- 1597
-			depth = 0, -- 1597
-			label = "弹丸袋" -- 1597
-		}, -- 1597
-		{ -- 1598
-			id = "nr_ammo_2", -- 1598
-			kind = "ammo", -- 1598
-			x = 4620, -- 1598
-			y = 0, -- 1598
-			depth = -26, -- 1598
-			label = "弹丸袋" -- 1598
-		} -- 1598
-	}, -- 1598
-	marks = { -- 1600
-		{x = 760, y = 0, kind = 1, label = "高石阶背起小满 760"}, -- 1601
-		{x = 2480, y = 0, kind = 0, label = "避风棚歇脚点 2480"}, -- 1602
-		{x = 2620, y = 0, kind = 3, label = "改制工台 2620"}, -- 1603
-		{x = 3180, y = 0, kind = 0, label = "重新背起出发 3180"}, -- 1604
-		{x = 5440, y = 0, kind = 0, label = "抵北塔山门 5440"} -- 1605
-	}, -- 1605
-	dims = {{x0 = 0, x1 = 1900, text = "城外残坊"}, {x0 = 2440, x1 = 3060, text = "山腰避风棚"}, {x0 = 3600, x1 = 5600, text = "危崖赴塔"}}, -- 1607
-	campaign = { -- 1612
-		chapter = "O", -- 1612
-		act = 1, -- 1612
-		budget = 360, -- 1612
-		goal = "reach_exit", -- 1612
-		exitX = 5440, -- 1612
-		next = "tower", -- 1612
-		checkpoint = 1, -- 1612
-		reloadPuzzle = true -- 1612
-	}, -- 1612
-	story = {gatepath = {carryX = 760, exitX = 5440, next = "tower"}} -- 1613
-} -- 1613
-____exports.ROOMS = { -- 1616
-	____exports.PROLOGUE_ROOM, -- 1616
-	____exports.STREET_ROOM, -- 1616
-	____exports.S1_CROSSROAD, -- 1616
-	____exports.S2_DRYGOODS, -- 1616
-	____exports.S3_ARCHWAY, -- 1616
-	____exports.C1_YARD, -- 1616
-	____exports.C2_GRANARY, -- 1616
-	____exports.CHECKPOINT_ROOM, -- 1616
-	____exports.GATE_ROOM, -- 1616
-	____exports.GATE_PATH_ROOM, -- 1616
-	____exports.ESCORT1_ROOM, -- 1616
-	____exports.ESCORT2_ROOM, -- 1616
-	____exports.ESCORT3_ROOM, -- 1616
-	____exports.ESCORT4_ROOM, -- 1616
-	____exports.ESCORT5_ROOM, -- 1616
-	____exports.OUTSIDE_ROOM, -- 1616
-	____exports.VILLAGE_ROOM, -- 1616
-	____exports.FOREST_ROOM, -- 1616
-	____exports.TOWER_ROOM, -- 1616
-	____exports.MUSEUM_ROOM, -- 1616
-	____exports.CITY_NIGHT_ROOM, -- 1616
-	____exports.NORTH_ROAD_ROOM -- 1616
-} -- 1616
-function ____exports.roomIndexByKey(key) -- 1641
-	return __TS__ArrayFindIndex( -- 1642
-		____exports.ROOMS, -- 1642
-		function(____, room) return room.key == key end -- 1642
-	) -- 1642
-end -- 1641
-local function placeSolids(room) -- 1645
-	local blocks = {} -- 1646
-	for ____, solid in ipairs(room.solids) do -- 1647
-		local x = solid.x + room.originX -- 1648
-		if room.depth ~= nil and solid.lanes ~= nil then -- 1649
-			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1650
-				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1651
-			end -- 1651
-		else -- 1651
-			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1654
-		end -- 1654
-	end -- 1654
-	return blocks -- 1657
-end -- 1645
-local function placeStairs(room) -- 1660
-	local out = {} -- 1661
-	for ____, stair in ipairs(room.stairs) do -- 1662
-		local x0 = stair.x0 + room.originX -- 1663
-		local x1 = stair.x1 + room.originX -- 1664
-		if room.depth ~= nil and stair.lanes ~= nil then -- 1665
-			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1666
-				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1667
-			end -- 1667
-		else -- 1667
-			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1670
-		end -- 1670
-	end -- 1670
-	return out -- 1673
-end -- 1660
+____exports.NORTH_ROAD_ROOM = { -- 1608
+	key = "north_road", -- 1609
+	originX = 0, -- 1610
+	name = "第二幕 · 北塔山道", -- 1611
+	caption = "城外残坊背起小满 → 山腰工棚歇脚改制火铳 → 危崖破晓直抵北塔（连续山道）", -- 1612
+	minX = 0, -- 1613
+	maxX = 5600, -- 1614
+	height = 240, -- 1615
+	depth = LANE_ROAD, -- 1616
+	floors = {{y = 0, x0 = 0, x1 = 5600}}, -- 1617
+	solids = { -- 1618
+		{ -- 1620
+			x = 340, -- 1620
+			w = 84, -- 1620
+			h = 38, -- 1620
+			y = 0, -- 1620
+			label = "城外矮石墙 340–424", -- 1620
+			lanes = {"upper"}, -- 1620
+			art = "cover_stone" -- 1620
+		}, -- 1620
+		{ -- 1621
+			x = 1080, -- 1621
+			w = 90, -- 1621
+			h = 44, -- 1621
+			y = 0, -- 1621
+			label = "断墙掩体 1080–1170", -- 1621
+			lanes = {"lower", "middle"}, -- 1621
+			art = "cover_stone" -- 1621
+		}, -- 1621
+		{ -- 1622
+			x = 1440, -- 1622
+			w = 80, -- 1622
+			h = 42, -- 1622
+			y = 0, -- 1622
+			label = "残木车厢 1440–1520", -- 1622
+			lanes = {"middle", "upper"}, -- 1622
+			art = "cover_wood" -- 1622
+		}, -- 1622
+		{ -- 1625
+			x = 2560, -- 1625
+			w = 120, -- 1625
+			h = 44, -- 1625
+			y = 0, -- 1625
+			label = "避风棚工台 2560–2680 · 高 44", -- 1625
+			lanes = {"middle", "upper"}, -- 1625
+			art = "cover_wood", -- 1625
+			id = "e3_bench" -- 1625
+		}, -- 1625
+		{ -- 1626
+			x = 2740, -- 1626
+			w = 48, -- 1626
+			h = 52, -- 1626
+			y = 0, -- 1626
+			label = "试射薄掩体 2740–2788 · 高 52", -- 1626
+			lanes = {"lower", "middle"}, -- 1626
+			art = "cover_stone", -- 1626
+			id = "e3_cover" -- 1626
+		}, -- 1626
+		{ -- 1627
+			x = 3180, -- 1627
+			w = 36, -- 1627
+			h = 136, -- 1627
+			y = 0, -- 1627
+			label = "出棚木门柱", -- 1627
+			lanes = {"lower", "upper"}, -- 1627
+			art = "gate_post" -- 1627
+		}, -- 1627
+		{ -- 1630
+			x = 3820, -- 1630
+			w = 88, -- 1630
+			h = 42, -- 1630
+			y = 0, -- 1630
+			label = "塌方石堆 3820–3908", -- 1630
+			lanes = {"lower", "middle"}, -- 1630
+			art = "cover_stone", -- 1630
+			id = "nr_fall_1" -- 1630
+		}, -- 1630
+		{ -- 1631
+			x = 4160, -- 1631
+			w = 28, -- 1631
+			h = 50, -- 1631
+			y = 0, -- 1631
+			label = "薄木护板 4160", -- 1631
+			lanes = {"upper"}, -- 1631
+			art = "cover_wood", -- 1631
+			id = "nr_wood_1", -- 1631
+			breakable = {hp = 2, kind = "thin_wood", wedgeable = true} -- 1631
+		}, -- 1631
+		{ -- 1632
+			x = 4480, -- 1632
+			w = 94, -- 1632
+			h = 44, -- 1632
+			y = 0, -- 1632
+			label = "危崖石墩 4480–4574", -- 1632
+			lanes = {"middle", "upper"}, -- 1632
+			art = "cover_stone" -- 1632
+		}, -- 1632
+		{ -- 1633
+			x = 4920, -- 1633
+			w = 86, -- 1633
+			h = 42, -- 1633
+			y = 0, -- 1633
+			label = "塔道残碑 4920–5006", -- 1633
+			lanes = {"lower", "middle"}, -- 1633
+			art = "cover_stone" -- 1633
+		}, -- 1633
+		{ -- 1634
+			x = 5540, -- 1634
+			w = 60, -- 1634
+			h = 200, -- 1634
+			y = 0, -- 1634
+			label = "北塔山门壁 5540–5600", -- 1634
+			depth = LANE_ROAD, -- 1634
+			art = "wall" -- 1634
+		} -- 1634
+	}, -- 1634
+	zones = {{ -- 1636
+		x0 = 2440, -- 1637
+		x1 = 3060, -- 1637
+		y = 0, -- 1637
+		h = 130, -- 1637
+		tint = 3, -- 1637
+		label = "山腰暖灯避风棚 2440–3060" -- 1637
+	}}, -- 1637
+	arch = { -- 1639
+		x0 = 0, -- 1639
+		x1 = 0, -- 1639
+		y = 0, -- 1639
+		h = 0, -- 1639
+		label = "" -- 1639
+	}, -- 1639
+	stairs = {{ -- 1640
+		x0 = 680, -- 1641
+		x1 = 780, -- 1641
+		y0 = 0, -- 1641
+		y1 = 36, -- 1641
+		steps = 4, -- 1641
+		label = "城外高石阶 680–780", -- 1641
+		lanes = {"lower", "middle", "upper"} -- 1641
+	}}, -- 1641
+	cart = NO_CART, -- 1643
+	spawns = { -- 1644
+		{ -- 1646
+			x = 1280, -- 1646
+			y = 0, -- 1646
+			h = 84, -- 1646
+			depth = 48, -- 1646
+			label = "山脚火器手 1280", -- 1646
+			kind = "gunner", -- 1646
+			drop = "ammo" -- 1646
+		}, -- 1646
+		{ -- 1647
+			x = 1580, -- 1647
+			y = 0, -- 1647
+			h = 84, -- 1647
+			depth = -44, -- 1647
+			label = "残坊持盾手 1580", -- 1647
+			kind = "shield", -- 1647
+			shieldHp = 2, -- 1647
+			drop = "shield" -- 1647
+		}, -- 1647
+		{ -- 1648
+			x = 1780, -- 1648
+			y = 0, -- 1648
+			h = 84, -- 1648
+			depth = 36, -- 1648
+			label = "山坡破障手 1780", -- 1648
+			kind = "breaker", -- 1648
+			drop = "wedge" -- 1648
+		}, -- 1648
+		{ -- 1650
+			x = 2860, -- 1650
+			y = 0, -- 1650
+			h = 84, -- 1650
+			depth = 34, -- 1650
+			label = "试射靶一 2860", -- 1650
+			kind = "target" -- 1650
+		}, -- 1650
+		{ -- 1651
+			x = 2980, -- 1651
+			y = 0, -- 1651
+			h = 84, -- 1651
+			depth = -34, -- 1651
+			label = "试射靶二 2980", -- 1651
+			kind = "target" -- 1651
+		}, -- 1651
+		{ -- 1653
+			x = 4040, -- 1653
+			y = 0, -- 1653
+			h = 84, -- 1653
+			depth = 50, -- 1653
+			label = "危崖火器手 4040", -- 1653
+			kind = "gunner", -- 1653
+			drop = "ammo" -- 1653
+		}, -- 1653
+		{ -- 1654
+			x = 4380, -- 1654
+			y = 0, -- 1654
+			h = 84, -- 1654
+			depth = -48, -- 1654
+			label = "山道破障手 4380", -- 1654
+			kind = "breaker", -- 1654
+			drop = "wedge" -- 1654
+		}, -- 1654
+		{ -- 1655
+			x = 4720, -- 1655
+			y = 0, -- 1655
+			h = 84, -- 1655
+			depth = 38, -- 1655
+			label = "塔前持盾手 4720", -- 1655
+			kind = "shield", -- 1655
+			shieldHp = 2, -- 1655
+			drop = "shield" -- 1655
+		}, -- 1655
+		{ -- 1656
+			x = 5120, -- 1656
+			y = 0, -- 1656
+			h = 84, -- 1656
+			depth = -36, -- 1656
+			label = "塔前火器手 5120", -- 1656
+			kind = "gunner", -- 1656
+			drop = "ammo" -- 1656
+		} -- 1656
+	}, -- 1656
+	pickups = { -- 1658
+		{ -- 1659
+			id = "nr_wood_1", -- 1659
+			kind = "wood", -- 1659
+			x = 1360, -- 1659
+			y = 0, -- 1659
+			depth = -52, -- 1659
+			label = "松木料" -- 1659
+		}, -- 1659
+		{ -- 1660
+			id = "nr_bell_1", -- 1660
+			kind = "bell", -- 1660
+			x = 1680, -- 1660
+			y = 0, -- 1660
+			depth = 52, -- 1660
+			label = "铜铃筹" -- 1660
+		}, -- 1660
+		{ -- 1661
+			id = "nr_wood_2", -- 1661
+			kind = "wood", -- 1661
+			x = 2180, -- 1661
+			y = 0, -- 1661
+			depth = 0, -- 1661
+			label = "松木料" -- 1661
+		}, -- 1661
+		{ -- 1662
+			id = "nr_bell_2", -- 1662
+			kind = "bell", -- 1662
+			x = 2320, -- 1662
+			y = 0, -- 1662
+			depth = -48, -- 1662
+			label = "铜铃筹" -- 1662
+		}, -- 1662
+		{ -- 1663
+			id = "nr_ammo_1", -- 1663
+			kind = "ammo", -- 1663
+			x = 3560, -- 1663
+			y = 0, -- 1663
+			depth = 0, -- 1663
+			label = "弹丸袋" -- 1663
+		}, -- 1663
+		{ -- 1664
+			id = "nr_ammo_2", -- 1664
+			kind = "ammo", -- 1664
+			x = 4620, -- 1664
+			y = 0, -- 1664
+			depth = -56, -- 1664
+			label = "弹丸袋" -- 1664
+		} -- 1664
+	}, -- 1664
+	kegs = {{ -- 1666
+		id = "nr_keg_a1", -- 1667
+		x = 1340, -- 1667
+		y = 0, -- 1667
+		depth = 36, -- 1667
+		radius = 165, -- 1667
+		label = "残坊火药陶瓮" -- 1667
+	}, { -- 1667
+		id = "nr_keg_a2", -- 1668
+		x = 1640, -- 1668
+		y = 0, -- 1668
+		depth = -38, -- 1668
+		radius = 165, -- 1668
+		label = "山坡火药陶瓮" -- 1668
+	}, { -- 1668
+		id = "nr_keg_c1", -- 1669
+		x = 4100, -- 1669
+		y = 0, -- 1669
+		depth = -36, -- 1669
+		radius = 165, -- 1669
+		label = "危崖火药陶瓮" -- 1669
+	}, { -- 1669
+		id = "nr_keg_c2", -- 1670
+		x = 4780, -- 1670
+		y = 0, -- 1670
+		depth = -32, -- 1670
+		radius = 165, -- 1670
+		label = "塔道火药陶瓮" -- 1670
+	}}, -- 1670
+	marks = { -- 1672
+		{x = 760, y = 0, kind = 1, label = "高石阶背起小满 760"}, -- 1673
+		{x = 2480, y = 0, kind = 0, label = "避风棚歇脚点 2480"}, -- 1674
+		{x = 2620, y = 0, kind = 3, label = "改制工台 2620"}, -- 1675
+		{x = 3180, y = 0, kind = 0, label = "重新背起出发 3180"}, -- 1676
+		{x = 5440, y = 0, kind = 0, label = "抵北塔山门 5440"} -- 1677
+	}, -- 1677
+	dims = {{x0 = 0, x1 = 1900, text = "城外残坊"}, {x0 = 2440, x1 = 3060, text = "山腰避风棚"}, {x0 = 3600, x1 = 5600, text = "危崖赴塔"}}, -- 1679
+	campaign = { -- 1684
+		chapter = "O", -- 1684
+		act = 1, -- 1684
+		budget = 360, -- 1684
+		goal = "reach_exit", -- 1684
+		exitX = 5440, -- 1684
+		next = "tower", -- 1684
+		checkpoint = 1, -- 1684
+		reloadPuzzle = true -- 1684
+	}, -- 1684
+	story = {gatepath = {carryX = 760, exitX = 5440, next = "tower"}} -- 1685
+} -- 1685
+--- 7 大精品 3D 正式房（独立新手演练关 tutorial 另存于 tutorial_stage.ts）。
+____exports.ROOMS = { -- 1689
+	____exports.CITY_NIGHT_ROOM, -- 1689
+	____exports.NORTH_ROAD_ROOM, -- 1689
+	____exports.OUTSIDE_ROOM, -- 1689
+	____exports.VILLAGE_ROOM, -- 1689
+	____exports.FOREST_ROOM, -- 1689
+	____exports.TOWER_ROOM, -- 1689
+	____exports.MUSEUM_ROOM -- 1689
+} -- 1689
+--- 旧版 15 间零碎房键到 7 大 3D 正式房的平滑自动迁移表。
+____exports.LEGACY_ROOM_KEY_MAP = { -- 1700
+	prologue = "city_night", -- 1701
+	street = "city_night", -- 1702
+	["s1-crossroad"] = "city_night", -- 1703
+	["s2-drygoods"] = "city_night", -- 1704
+	["s3-archway"] = "city_night", -- 1705
+	["c1-yard"] = "city_night", -- 1706
+	["c2-granary"] = "city_night", -- 1707
+	checkpoint = "city_night", -- 1708
+	gate = "city_night", -- 1709
+	gatepath = "north_road", -- 1710
+	escort1 = "north_road", -- 1711
+	escort2 = "north_road", -- 1712
+	escort3 = "north_road", -- 1713
+	escort4 = "north_road", -- 1714
+	escort5 = "north_road" -- 1715
+} -- 1715
+function ____exports.migrateRoomKey(key) -- 1718
+	return ____exports.LEGACY_ROOM_KEY_MAP[key] or key -- 1719
+end -- 1718
+function ____exports.roomIndexByKey(key) -- 1722
+	local resolved = ____exports.migrateRoomKey(key) -- 1723
+	return __TS__ArrayFindIndex( -- 1724
+		____exports.ROOMS, -- 1724
+		function(____, room) return room.key == resolved end -- 1724
+	) -- 1724
+end -- 1722
+local function placeSolids(room) -- 1727
+	local blocks = {} -- 1728
+	for ____, solid in ipairs(room.solids) do -- 1729
+		local x = solid.x + room.originX -- 1730
+		if room.depth ~= nil and solid.lanes ~= nil then -- 1730
+			for ____, depth in ipairs(laneFootprints(solid.lanes)) do -- 1732
+				blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x, depth = depth, lanes = nil}) -- 1733
+			end -- 1733
+		else -- 1733
+			blocks[#blocks + 1] = __TS__ObjectAssign({}, solid, {x = x}) -- 1736
+		end -- 1736
+	end -- 1736
+	return blocks -- 1739
+end -- 1727
+local function placeStairs(room) -- 1742
+	local out = {} -- 1743
+	for ____, stair in ipairs(room.stairs) do -- 1744
+		local x0 = stair.x0 + room.originX -- 1745
+		local x1 = stair.x1 + room.originX -- 1746
+		if room.depth ~= nil and stair.lanes ~= nil then -- 1746
+			for ____, depth in ipairs(laneFootprints(stair.lanes)) do -- 1748
+				out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1, depth = depth, lanes = nil}) -- 1749
+			end -- 1749
+		else -- 1749
+			out[#out + 1] = __TS__ObjectAssign({}, stair, {x0 = x0, x1 = x1}) -- 1752
+		end -- 1752
+	end -- 1752
+	return out -- 1755
+end -- 1742
 --- 把段内坐标搬进世界坐标：只加 originX，段内锚点一律不改。
 -- 返回新对象，`rooms.ts` 里的常量保持可读的段内读数。
-function ____exports.withOrigin(room) -- 1680
-	local ox = room.originX -- 1681
-	if ox == 0 then -- 1682
-		return room.depth == nil and room or __TS__ObjectAssign( -- 1683
-			{}, -- 1683
-			room, -- 1683
-			{ -- 1683
-				solids = placeSolids(room), -- 1683
-				stairs = placeStairs(room) -- 1683
-			} -- 1683
-		) -- 1683
-	end -- 1683
-	local function shift(x) -- 1685
-		return x + ox -- 1685
-	end -- 1685
-	local ____room_key_15 = room.key -- 1687
-	local ____room_name_16 = room.name -- 1688
-	local ____room_caption_17 = room.caption -- 1689
-	local ____shift_result_18 = shift(room.minX) -- 1691
-	local ____shift_result_19 = shift(room.maxX) -- 1692
-	local ____room_height_20 = room.height -- 1693
-	local ____room_depth_21 = room.depth -- 1694
-	local ____TS__ArrayMap_result_22 = __TS__ArrayMap( -- 1695
-		room.floors, -- 1695
-		function(____, f) return { -- 1695
-			y = f.y, -- 1695
-			x0 = shift(f.x0), -- 1695
-			x1 = shift(f.x1), -- 1695
-			depth = f.depth -- 1695
-		} end -- 1695
-	) -- 1695
-	local ____placeSolids_result_23 = placeSolids(room) -- 1696
-	local ____TS__ArrayMap_result_24 = __TS__ArrayMap( -- 1697
-		room.zones, -- 1697
-		function(____, z) return { -- 1697
-			x0 = shift(z.x0), -- 1697
-			x1 = shift(z.x1), -- 1697
-			y = z.y, -- 1697
-			h = z.h, -- 1697
-			tint = z.tint, -- 1697
-			label = z.label -- 1697
-		} end -- 1697
-	) -- 1697
-	local ____TS__ObjectAssign_result_25 = __TS__ObjectAssign( -- 1698
-		{}, -- 1698
-		room.arch, -- 1698
-		{ -- 1698
-			x0 = shift(room.arch.x0), -- 1698
-			x1 = shift(room.arch.x1) -- 1698
-		} -- 1698
-	) -- 1698
-	local ____placeStairs_result_26 = placeStairs(room) -- 1699
-	local ____TS__ObjectAssign_result_27 = __TS__ObjectAssign( -- 1700
-		{}, -- 1700
-		room.cart, -- 1701
-		{ -- 1700
-			startX = shift(room.cart.startX), -- 1702
-			endX = shift(room.cart.endX) -- 1703
-		} -- 1703
-	) -- 1703
-	local ____TS__ArrayMap_result_28 = __TS__ArrayMap( -- 1705
-		room.spawns, -- 1705
-		function(____, s) return __TS__ObjectAssign( -- 1705
-			{}, -- 1705
-			s, -- 1705
-			{x = shift(s.x)} -- 1705
-		) end -- 1705
-	) -- 1705
-	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1706
-		room.marks, -- 1706
-		function(____, m) return { -- 1706
-			x = shift(m.x), -- 1706
-			y = m.y, -- 1706
-			kind = m.kind, -- 1706
-			label = m.label -- 1706
-		} end -- 1706
-	) -- 1706
-	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1707
-		room.dims, -- 1707
-		function(____, d) return { -- 1707
-			x0 = shift(d.x0), -- 1707
-			x1 = shift(d.x1), -- 1707
-			text = d.text -- 1707
-		} end -- 1707
-	) -- 1707
-	local ____temp_2 -- 1708
-	if room.scavenger == nil then -- 1708
-		____temp_2 = nil -- 1708
-	else -- 1708
-		____temp_2 = { -- 1708
-			x0 = shift(room.scavenger.x0), -- 1709
-			x1 = shift(room.scavenger.x1), -- 1709
-			y = room.scavenger.y, -- 1709
-			h = room.scavenger.h, -- 1709
-			patrolSpeed = room.scavenger.patrolSpeed, -- 1710
-			approachSpeed = room.scavenger.approachSpeed, -- 1710
-			hearTicks = room.scavenger.hearTicks, -- 1711
-			stallTicks = room.scavenger.stallTicks, -- 1711
-			range = room.scavenger.range -- 1711
-		} -- 1711
-	end -- 1711
-	local ____temp_3 -- 1713
-	if room.bottle == nil then -- 1713
-		____temp_3 = nil -- 1713
-	else -- 1713
-		____temp_3 = { -- 1713
-			x = shift(room.bottle.x), -- 1713
-			y = room.bottle.y -- 1713
-		} -- 1713
-	end -- 1713
-	local ____temp_4 -- 1714
-	if room.brickX == nil then -- 1714
-		____temp_4 = nil -- 1714
-	else -- 1714
-		____temp_4 = shift(room.brickX) -- 1714
-	end -- 1714
-	local ____temp_5 -- 1715
-	if room.basinX == nil then -- 1715
-		____temp_5 = nil -- 1715
-	else -- 1715
-		____temp_5 = shift(room.basinX) -- 1715
-	end -- 1715
-	local ____temp_6 -- 1716
-	if room.softX == nil then -- 1716
-		____temp_6 = nil -- 1716
-	else -- 1716
-		____temp_6 = shift(room.softX) -- 1716
-	end -- 1716
-	local ____temp_7 -- 1717
-	if room.passLine == nil then -- 1717
-		____temp_7 = nil -- 1717
-	else -- 1717
-		____temp_7 = shift(room.passLine) -- 1717
-	end -- 1717
-	local ____temp_8 -- 1718
-	if room.campaign == nil then -- 1718
-		____temp_8 = nil -- 1718
-	else -- 1718
-		____temp_8 = __TS__ObjectAssign( -- 1718
-			{}, -- 1718
-			room.campaign, -- 1718
-			{exitX = shift(room.campaign.exitX)} -- 1718
-		) -- 1718
-	end -- 1718
-	local ____temp_9 -- 1719
-	if room.pickups == nil then -- 1719
-		____temp_9 = nil -- 1719
-	else -- 1719
-		____temp_9 = __TS__ArrayMap( -- 1719
-			room.pickups, -- 1719
-			function(____, p) return __TS__ObjectAssign( -- 1719
-				{}, -- 1719
-				p, -- 1719
-				{x = shift(p.x)} -- 1719
-			) end -- 1719
-		) -- 1719
-	end -- 1719
-	local ____temp_14 -- 1720
-	if room.companion == nil then -- 1720
-		____temp_14 = nil -- 1720
-	else -- 1720
-		local ____room_companion_13 = room.companion -- 1721
-		local ____temp_10 -- 1722
-		if room.companion.waitX == nil then -- 1722
-			____temp_10 = nil -- 1722
-		else -- 1722
-			____temp_10 = shift(room.companion.waitX) -- 1722
-		end -- 1722
-		local ____temp_11 -- 1723
-		if room.companion.joinX == nil then -- 1723
-			____temp_11 = nil -- 1723
-		else -- 1723
-			____temp_11 = shift(room.companion.joinX) -- 1723
-		end -- 1723
-		local ____temp_12 -- 1724
-		if room.companion.groundBypass == nil then -- 1724
-			____temp_12 = nil -- 1724
-		else -- 1724
-			____temp_12 = { -- 1724
-				x0 = shift(room.companion.groundBypass.x0), -- 1725
-				x1 = shift(room.companion.groundBypass.x1) -- 1725
-			} -- 1725
-		end -- 1725
-		____temp_14 = __TS__ObjectAssign({}, ____room_companion_13, {waitX = ____temp_10, joinX = ____temp_11, groundBypass = ____temp_12}) -- 1720
-	end -- 1720
-	return { -- 1686
-		key = ____room_key_15, -- 1687
-		name = ____room_name_16, -- 1688
-		caption = ____room_caption_17, -- 1689
-		originX = 0, -- 1690
-		minX = ____shift_result_18, -- 1691
-		maxX = ____shift_result_19, -- 1692
-		height = ____room_height_20, -- 1693
-		depth = ____room_depth_21, -- 1694
-		floors = ____TS__ArrayMap_result_22, -- 1695
-		solids = ____placeSolids_result_23, -- 1696
-		zones = ____TS__ArrayMap_result_24, -- 1697
-		arch = ____TS__ObjectAssign_result_25, -- 1698
-		stairs = ____placeStairs_result_26, -- 1699
-		cart = ____TS__ObjectAssign_result_27, -- 1700
-		spawns = ____TS__ArrayMap_result_28, -- 1705
-		marks = ____TS__ArrayMap_result_29, -- 1706
-		dims = ____TS__ArrayMap_result_30, -- 1707
-		scavenger = ____temp_2, -- 1708
-		bottle = ____temp_3, -- 1713
-		brickX = ____temp_4, -- 1714
-		basinX = ____temp_5, -- 1715
-		softX = ____temp_6, -- 1716
-		passLine = ____temp_7, -- 1717
-		campaign = ____temp_8, -- 1718
-		pickups = ____temp_9, -- 1719
-		companion = ____temp_14, -- 1720
-		story = shiftStory(room.story, ox) -- 1728
-	} -- 1728
-end -- 1680
-return ____exports -- 1680
+function ____exports.withOrigin(room) -- 1762
+	local ox = room.originX -- 1763
+	if ox == 0 then -- 1763
+		return room.depth == nil and room or __TS__ObjectAssign( -- 1765
+			{}, -- 1765
+			room, -- 1765
+			{ -- 1765
+				solids = placeSolids(room), -- 1765
+				stairs = placeStairs(room) -- 1765
+			} -- 1765
+		) -- 1765
+	end -- 1765
+	local function shift(x) -- 1767
+		return x + ox -- 1767
+	end -- 1767
+	local ____room_key_16 = room.key -- 1769
+	local ____room_name_17 = room.name -- 1770
+	local ____room_caption_18 = room.caption -- 1771
+	local ____shift_result_19 = shift(room.minX) -- 1773
+	local ____shift_result_20 = shift(room.maxX) -- 1774
+	local ____room_height_21 = room.height -- 1775
+	local ____room_depth_22 = room.depth -- 1776
+	local ____TS__ArrayMap_result_23 = __TS__ArrayMap( -- 1777
+		room.floors, -- 1777
+		function(____, f) return { -- 1777
+			y = f.y, -- 1777
+			x0 = shift(f.x0), -- 1777
+			x1 = shift(f.x1), -- 1777
+			depth = f.depth -- 1777
+		} end -- 1777
+	) -- 1777
+	local ____placeSolids_result_24 = placeSolids(room) -- 1778
+	local ____TS__ArrayMap_result_25 = __TS__ArrayMap( -- 1779
+		room.zones, -- 1779
+		function(____, z) return { -- 1779
+			x0 = shift(z.x0), -- 1779
+			x1 = shift(z.x1), -- 1779
+			y = z.y, -- 1779
+			h = z.h, -- 1779
+			tint = z.tint, -- 1779
+			label = z.label -- 1779
+		} end -- 1779
+	) -- 1779
+	local ____TS__ObjectAssign_result_26 = __TS__ObjectAssign( -- 1780
+		{}, -- 1780
+		room.arch, -- 1780
+		{ -- 1780
+			x0 = shift(room.arch.x0), -- 1780
+			x1 = shift(room.arch.x1) -- 1780
+		} -- 1780
+	) -- 1780
+	local ____placeStairs_result_27 = placeStairs(room) -- 1781
+	local ____TS__ObjectAssign_result_28 = __TS__ObjectAssign( -- 1782
+		{}, -- 1782
+		room.cart, -- 1783
+		{ -- 1782
+			startX = shift(room.cart.startX), -- 1784
+			endX = shift(room.cart.endX) -- 1785
+		} -- 1785
+	) -- 1785
+	local ____TS__ArrayMap_result_29 = __TS__ArrayMap( -- 1787
+		room.spawns, -- 1787
+		function(____, s) return __TS__ObjectAssign( -- 1787
+			{}, -- 1787
+			s, -- 1787
+			{x = shift(s.x)} -- 1787
+		) end -- 1787
+	) -- 1787
+	local ____TS__ArrayMap_result_30 = __TS__ArrayMap( -- 1788
+		room.marks, -- 1788
+		function(____, m) return { -- 1788
+			x = shift(m.x), -- 1788
+			y = m.y, -- 1788
+			kind = m.kind, -- 1788
+			label = m.label -- 1788
+		} end -- 1788
+	) -- 1788
+	local ____TS__ArrayMap_result_31 = __TS__ArrayMap( -- 1789
+		room.dims, -- 1789
+		function(____, d) return { -- 1789
+			x0 = shift(d.x0), -- 1789
+			x1 = shift(d.x1), -- 1789
+			text = d.text -- 1789
+		} end -- 1789
+	) -- 1789
+	local ____temp_2 -- 1790
+	if room.scavenger == nil then -- 1790
+		____temp_2 = nil -- 1790
+	else -- 1790
+		____temp_2 = { -- 1790
+			x0 = shift(room.scavenger.x0), -- 1791
+			x1 = shift(room.scavenger.x1), -- 1791
+			y = room.scavenger.y, -- 1791
+			h = room.scavenger.h, -- 1791
+			patrolSpeed = room.scavenger.patrolSpeed, -- 1792
+			approachSpeed = room.scavenger.approachSpeed, -- 1792
+			hearTicks = room.scavenger.hearTicks, -- 1793
+			stallTicks = room.scavenger.stallTicks, -- 1793
+			range = room.scavenger.range -- 1793
+		} -- 1793
+	end -- 1793
+	local ____temp_3 -- 1795
+	if room.bottle == nil then -- 1795
+		____temp_3 = nil -- 1795
+	else -- 1795
+		____temp_3 = { -- 1795
+			x = shift(room.bottle.x), -- 1795
+			y = room.bottle.y -- 1795
+		} -- 1795
+	end -- 1795
+	local ____temp_4 -- 1796
+	if room.brickX == nil then -- 1796
+		____temp_4 = nil -- 1796
+	else -- 1796
+		____temp_4 = shift(room.brickX) -- 1796
+	end -- 1796
+	local ____temp_5 -- 1797
+	if room.basinX == nil then -- 1797
+		____temp_5 = nil -- 1797
+	else -- 1797
+		____temp_5 = shift(room.basinX) -- 1797
+	end -- 1797
+	local ____temp_6 -- 1798
+	if room.softX == nil then -- 1798
+		____temp_6 = nil -- 1798
+	else -- 1798
+		____temp_6 = shift(room.softX) -- 1798
+	end -- 1798
+	local ____temp_7 -- 1799
+	if room.passLine == nil then -- 1799
+		____temp_7 = nil -- 1799
+	else -- 1799
+		____temp_7 = shift(room.passLine) -- 1799
+	end -- 1799
+	local ____temp_8 -- 1800
+	if room.campaign == nil then -- 1800
+		____temp_8 = nil -- 1800
+	else -- 1800
+		____temp_8 = __TS__ObjectAssign( -- 1800
+			{}, -- 1800
+			room.campaign, -- 1800
+			{exitX = shift(room.campaign.exitX)} -- 1800
+		) -- 1800
+	end -- 1800
+	local ____temp_9 -- 1801
+	if room.pickups == nil then -- 1801
+		____temp_9 = nil -- 1801
+	else -- 1801
+		____temp_9 = __TS__ArrayMap( -- 1801
+			room.pickups, -- 1801
+			function(____, p) return __TS__ObjectAssign( -- 1801
+				{}, -- 1801
+				p, -- 1801
+				{x = shift(p.x)} -- 1801
+			) end -- 1801
+		) -- 1801
+	end -- 1801
+	local ____temp_10 -- 1802
+	if room.kegs == nil then -- 1802
+		____temp_10 = nil -- 1802
+	else -- 1802
+		____temp_10 = __TS__ArrayMap( -- 1802
+			room.kegs, -- 1802
+			function(____, k) return __TS__ObjectAssign( -- 1802
+				{}, -- 1802
+				k, -- 1802
+				{x = shift(k.x)} -- 1802
+			) end -- 1802
+		) -- 1802
+	end -- 1802
+	local ____temp_15 -- 1803
+	if room.companion == nil then -- 1803
+		____temp_15 = nil -- 1803
+	else -- 1803
+		local ____room_companion_14 = room.companion -- 1804
+		local ____temp_11 -- 1805
+		if room.companion.waitX == nil then -- 1805
+			____temp_11 = nil -- 1805
+		else -- 1805
+			____temp_11 = shift(room.companion.waitX) -- 1805
+		end -- 1805
+		local ____temp_12 -- 1806
+		if room.companion.joinX == nil then -- 1806
+			____temp_12 = nil -- 1806
+		else -- 1806
+			____temp_12 = shift(room.companion.joinX) -- 1806
+		end -- 1806
+		local ____temp_13 -- 1807
+		if room.companion.groundBypass == nil then -- 1807
+			____temp_13 = nil -- 1807
+		else -- 1807
+			____temp_13 = { -- 1807
+				x0 = shift(room.companion.groundBypass.x0), -- 1808
+				x1 = shift(room.companion.groundBypass.x1) -- 1808
+			} -- 1808
+		end -- 1808
+		____temp_15 = __TS__ObjectAssign({}, ____room_companion_14, {waitX = ____temp_11, joinX = ____temp_12, groundBypass = ____temp_13}) -- 1803
+	end -- 1803
+	return { -- 1768
+		key = ____room_key_16, -- 1769
+		name = ____room_name_17, -- 1770
+		caption = ____room_caption_18, -- 1771
+		originX = 0, -- 1772
+		minX = ____shift_result_19, -- 1773
+		maxX = ____shift_result_20, -- 1774
+		height = ____room_height_21, -- 1775
+		depth = ____room_depth_22, -- 1776
+		floors = ____TS__ArrayMap_result_23, -- 1777
+		solids = ____placeSolids_result_24, -- 1778
+		zones = ____TS__ArrayMap_result_25, -- 1779
+		arch = ____TS__ObjectAssign_result_26, -- 1780
+		stairs = ____placeStairs_result_27, -- 1781
+		cart = ____TS__ObjectAssign_result_28, -- 1782
+		spawns = ____TS__ArrayMap_result_29, -- 1787
+		marks = ____TS__ArrayMap_result_30, -- 1788
+		dims = ____TS__ArrayMap_result_31, -- 1789
+		scavenger = ____temp_2, -- 1790
+		bottle = ____temp_3, -- 1795
+		brickX = ____temp_4, -- 1796
+		basinX = ____temp_5, -- 1797
+		softX = ____temp_6, -- 1798
+		passLine = ____temp_7, -- 1799
+		campaign = ____temp_8, -- 1800
+		pickups = ____temp_9, -- 1801
+		kegs = ____temp_10, -- 1802
+		companion = ____temp_15, -- 1803
+		story = shiftStory(room.story, ox) -- 1811
+	} -- 1811
+end -- 1762
+return ____exports -- 1762

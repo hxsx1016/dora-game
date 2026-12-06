@@ -72,28 +72,8 @@ export function speakerSealOf(sp: SpeakerId): string {
     return "记";
 }
 
-function speakerPortraitPath(sp: SpeakerId): { path: string; wScale: number; hScale: number; yOff: number; smooth: boolean } | undefined {
-    if (sp === "zhoushu") {
-        return { path: "assets/art/actors-hd.clip|soldier_idle", wScale: 0.44, hScale: 0.92, yOff: -2, smooth: false };
-    }
-    if (sp === "xiaoman") {
-        return { path: "assets/art/actors-hd.clip|child_idle", wScale: 0.42, hScale: 0.88, yOff: -2, smooth: false };
-    }
-    if (sp === "guard") {
-        return { path: "assets/art/sprites_fe.clip|tower_guard_lantern", wScale: 0.62, hScale: 0.88, yOff: -1, smooth: false };
-    }
-    if (sp === "raider") {
-        return { path: "assets/art/sprites.clip|enemy_idle", wScale: 0.56, hScale: 0.86, yOff: -1, smooth: false };
-    }
-    if (sp === "scavenger") {
-        return { path: "assets/art/sprites.clip|scavenger_idle", wScale: 0.36, hScale: 0.86, yOff: -1, smooth: false };
-    }
-    if (sp === "father") {
-        return { path: "assets/art/cutscene_story_parts.clip|prologue_father_hand", wScale: 0.86, hScale: 0.72, yOff: 0, smooth: true };
-    }
-    if (sp === "mother") {
-        return { path: "assets/art/cutscene_story_parts.clip|f01_mother_stitch", wScale: 0.86, hScale: 0.68, yOff: 0, smooth: true };
-    }
+function speakerPortraitPath(_sp: SpeakerId): { path: string; wScale: number; hScale: number; yOff: number; smooth: boolean } | undefined {
+    // 全面 3D 化后移除旧 2D 像素头像，统一呈现高雅宋明朱砂/靛青印章圆窗
     return undefined;
 }
 
@@ -1281,8 +1261,8 @@ export class NarrativeRenderer {
             uiInkDraw.drawSegment(Vec2(0, barH), Vec2(w, barH), 0.7, toColor(PALETTE.silkDim, 70 * this.letterbox));
         }
 
-        // 2. 城门「数到二十」清雅水墨暗角与龙藏体中文大写计数（真 3D 城门由 GateTransitionPlugin 的极简水墨计数承接，避免叠压）
-        if (!in3D && (p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-count") {
+        // 2. 城门「数到二十」清雅水墨计数与「伏门细听」提示（在 3D 城门实景上轻量浮现，不遮挡小满与城门）
+        if ((p.room.key === "gate" || p.room.key === "city_night") && p.phase === "gate-count") {
             this.drawGateCountOverlay(uiDraw, uiInkDraw, art, texts, p, w, h);
         }
 
@@ -1946,9 +1926,9 @@ export class NarrativeRenderer {
             uiDraw.drawRect(Rect(lx, by, cardW, cardH), toColor(PALETTE.xuanPaper, Math.round(240 * alpha)), 1.0, toColor(PALETTE.rouge, Math.round(145 * alpha)));
         }
         uiInkDraw.drawRect(Rect(lx + 6, by + 6, cardW - 12, cardH - 12), Color(0, 0, 0, 0), 0.8, toColor(PALETTE.rouge, Math.round(118 * alpha)));
-        art.tryPlacePath("assets/art/sprites_fe.clip|tower_pouch_note", "note_peek_pouch", lx + 34, cy, 42, 34, {
-            anchorX: 0.5, anchorY: 0.5, preserveAspect: true, smooth: false, opacity: 0.95 * alpha, layer: 3,
-        });
+        // 纯水墨红布荷包与军户铜腰牌缩略章
+        uiInkDraw.drawRect(Rect(lx + 18, cy - 16, 32, 32), Color(148, 46, 38, Math.round(215 * alpha)), 1.0, Color(216, 174, 102, Math.round(220 * alpha)));
+        texts.put("xs", "周", lx + 34, cy, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.95 * alpha, 0);
         const tx = lx + 64;
         const note = wrapBlock(NEEDLE_NOTE_LINES[0], cardW - 64 - 16, 18, 0.6);
         texts.put("xs", "红布袋 · 托孤手书", tx, cy + 24, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.2, 0.90 * alpha, 0);
@@ -2048,17 +2028,15 @@ export class NarrativeRenderer {
         const px = p.player.x;
         let target: { beat: string; wx: number; wy: number; label: string } | undefined;
 
-        if (key === "prologue" && p.phase === "prologue-follow") {
+        if (key === "city_night") {
             if (!this.triggeredBeats["opt_pinwheel"] && Math.abs(px - (ox + 125)) <= 165) {
                 target = { beat: "opt_pinwheel", wx: ox + 125, wy: 76, label: "纸风车" };
             } else if (!this.triggeredBeats["p3_well"] && Math.abs(px - (ox + 485)) <= 150) {
                 target = { beat: "p3_well", wx: ox + 485, wy: 68, label: "红绳木桶" };
-            }
-        } else if (key === "s2-drygoods") {
-            if (this.lastS2BoardOpen && !this.triggeredBeats["opt_shadowdisc"] && Math.abs(px - (ox + 555)) <= 155) {
-                target = { beat: "opt_shadowdisc", wx: ox + 555, wy: 74, label: "影戏盘" };
-            } else if (!this.triggeredBeats["opt_needlebox"] && Math.abs(px - (ox + 1360)) <= 165) {
-                target = { beat: "opt_needlebox", wx: ox + 1360, wy: 72, label: "旧针线匣" };
+            } else if (this.lastS2BoardOpen && !this.triggeredBeats["opt_shadowdisc"] && Math.abs(px - (ox + 1960)) <= 165) {
+                target = { beat: "opt_shadowdisc", wx: ox + 1960, wy: 74, label: "影戏盘" };
+            } else if (!this.triggeredBeats["opt_needlebox"] && Math.abs(px - (ox + 2340)) <= 165) {
+                target = { beat: "opt_needlebox", wx: ox + 2340, wy: 72, label: "旧针线匣" };
             }
         } else if (key === "outside" && !this.triggeredBeats["opt_shell"] && Math.abs(px - (ox + 890)) <= 160) {
             target = { beat: "opt_shell", wx: ox + 890, wy: 78, label: "贝壳风铃" };
@@ -2254,20 +2232,23 @@ export class NarrativeRenderer {
     ): void {
         const frac = Math.min(1, p.countTick / GATE_COUNT_END);
         const countNum = gateCountAtTick(p.countTick);
-        uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 15, Math.round(78 + frac * 116)));
+        // 轻墨暗边，留出中央 3D 小满贴门抱膝与城门木板实景
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 15, Math.round(28 + frac * 52)));
 
-        const cy = h * 0.56;
-        art.tryPlace("ink_petal_mist", "gate_count_mist", w * 0.5, cy, 290, 220, {
-            color: toColor(PALETTE.inkMist), opacity: 0.34 + frac * 0.20, layer: 0,
+        const cy = h * 0.72;
+        art.tryPlace("ink_petal_mist", "gate_count_mist", w * 0.5, cy, 240, 170, {
+            color: toColor(PALETTE.inkMist), opacity: 0.24 + frac * 0.16, layer: 0,
         });
-        drawMistCurve(art, "gate_count_wisp", w * 0.5, cy - 8, 420, 76, PALETTE.jadeMist, 0.22, 0);
+        drawMistCurve(art, "gate_count_wisp", w * 0.5, cy - 8, 360, 64, PALETTE.jadeMist, 0.18, 0);
 
         const numZh = toChineseUpper(countNum);
-        texts.put("title", numZh, w * 0.5, cy + 8, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 12, 0.42 + frac * 0.56, 0.10);
-        drawHairline(uiInkDraw, art, "gate_count_div", w * 0.5, cy - 34, 240, PALETTE.silkDim, 0.62, true, 2);
-        texts.put("sm", "城外静候 · 默数至二十", w * 0.5, cy - 58, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 3.4, 0.84, 0.08);
-
-
+        texts.put("title", numZh, w * 0.5, cy + 6, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 12, 0.52 + frac * 0.44, 0.10);
+        drawHairline(uiInkDraw, art, "gate_count_div", w * 0.5, cy - 30, 210, PALETTE.silkDim, 0.58, true, 2);
+        const listening = (p as { listeningDoor?: boolean }).listeningDoor === true;
+        const subText = listening
+            ? "伏耳贴门 · 城内枪声渐远……"
+            : (countNum >= 13 ? "城门后忽然寂静无声" : "城外静候 · [按住 E] 可贴门细听");
+        texts.put("sm", subText, w * 0.5, cy - 52, toColor(listening ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 2.4, 0.88, 0.08);
     }
 
     /**

@@ -12,19 +12,19 @@
 
 早期场景和像素素材使用 Codex 内置 ImageGen 生成，按游戏规格裁切、校正脚底位置、整理帧并打包。补充动作以本工程生成的基础角色图作为参照。游戏运行时随包读取本地图像。Dora SSR 许可随官方发行包提供。
 
-## 小满独行线的 3D 资源
+## 全作 3D 精雕资源（`assets/models3d/`）
 
-城外、村巷、森林和北塔的结构网格与布景均由项目原创脚本[地图生成脚本](../tools/build-xiaoman-map.py)直接基于房间玩法坐标在 Blender 中程序化生成，不依赖外部关卡文件；各房三角面数与构件包围盒记录在[地图清单](../assets/xiaoman3d/manifest.json)，构建方式与锚点说明见[地图说明](../docs/小满线3D地图-261127.md)。四房的材质贴图由[地图贴图脚本](../tools/texture-xiaoman-maps.py)生成。小满模型与动作由[角色生成脚本](../tools/build-xiaoman-character.py)生成，场景人物与互动道具见[道具生成脚本](../tools/build-xiaoman-props.py)。
+全作 7 大关卡 + 动态 3D 标题实景的 15 份模块化地图、8 名 GPU 蒙皮明代角色与 33 件明式武器/道具/VFX 均由项目原创 Blender 4.2 脚本程序化精雕生成：[明代建筑套件](../tools/blender/build_ming_kit.py)、[15 份地图生成器](../tools/blender/build_maps.py)、[角色生成器](../tools/blender/build_characters.py)、[道具生成器](../tools/blender/build_props.py)、[电影过场导演脚本](../tools/blender/render_cinematics.py)；各图三角面与表面校验清单记录在[地图清单](../assets/models3d/maps/map_manifest.json)。旧版体素测试目录 `assets/xiaoman3d/` 已于 3D 全面化迁移除净。
 
 ## 高清人物与滑铲动作
 
-[周戍原画](characters/zhoushu.png)、[小满原画](characters/xiaoman.png)和[补充姿势](characters/extra-poses.png)来自本作原有明朝角色稿。站姿沿用 `codex/character-motion` 的像素处理，周戍和小满分别在 99 和 72 像素高的网格上着色，再回填原图集尺寸。跑步由原画的上身、手臂、裤腿、裹腿和布鞋逐帧合成，每人 160 张。引擎按位移取帧并复用一个精灵节点。
+`周戍原画`（已于 3D 化迁移移除）、`小满原画`（已于 3D 化迁移移除）和`补充姿势`（已于 3D 化迁移移除）来自本作原有明朝角色稿。站姿沿用 `codex/character-motion` 的像素处理，周戍和小满分别在 99 和 72 像素高的网格上着色，再回填原图集尺寸。跑步由原画的上身、手臂、裤腿、裹腿和布鞋逐帧合成，每人 160 张。引擎按位移取帧并复用一个精灵节点。
 
-[周戍滑铲原画](characters/zhoushu-slide.png)由 Codex 内置 ImageGen 参考原角色稿生成。按盔、肩、肘、膝和鞋跟等位置，在四张原画之间生成 64 张滑铲画面。低姿滑行时支撑鞋跟对齐地面，首尾接回站姿，整套沿用原地面冲刺计时。
+`周戍滑铲原画`（已于 3D 化迁移移除）由 Codex 内置 ImageGen 参考原角色稿生成。按盔、肩、肘、膝和鞋跟等位置，在四张原画之间生成 64 张滑铲画面。低姿滑行时支撑鞋跟对齐地面，首尾接回站姿，整套沿用原地面冲刺计时。
 
-周戍和小满的起步与停步各有一张 96 帧过渡图集，由八个步相和十二档步幅合成。停步时保留脚步所在的步相并减小步幅，回到原站姿。[牵手与背负原画](characters/duo-poses.png)按 `actors_extra.clip` 的顺序横排四个姿势。用安装了 Pillow 的 Python 运行 [build.py](characters/build.py) 可重建这些角色图集。
+周戍和小满的起步与停步各有一张 96 帧过渡图集，由八个步相和十二档步幅合成。停步时保留脚步所在的步相并减小步幅，回到原站姿。`牵手与背负原画`（已于 3D 化迁移移除）按 `actors_extra.clip` 的顺序横排四个姿势。用安装了 Pillow 的 Python 运行 `build.py`（已于 3D 化迁移移除） 可重建这些角色图集。
 
-周戍托门使用新绘制的[托门原画](characters/zhoushu-hold.png)。Codex 内置 ImageGen 参考工程原有托门和站姿两张立绘，保留明代装束与动作支点，收敛眉眼和表情。角色构建脚本将其导入高清姿势图集。
+周戍托门使用新绘制的`托门原画`（已于 3D 化迁移移除）。Codex 内置 ImageGen 参考工程原有托门和站姿两张立绘，保留明代装束与动作支点，收敛眉眼和表情。角色构建脚本将其导入高清姿势图集。
 
 ```text
 Use case: precise-object-edit.

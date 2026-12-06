@@ -353,7 +353,7 @@ export function createStoryTalents(seed: number = 20261124, attempt: number = 1)
     };
 }
 
-export function createStory(hp: number = 3, maxHp: number = 3, seed: number = 20261124): StoryState {
+export function createStory(hp: number = 5, maxHp: number = 5, seed: number = 20261124): StoryState {
     return {
         route: "",
         hp: hp,
@@ -485,7 +485,7 @@ export function createRun(seed: number = 20261124, source: RunSource = "debug",
         c2Latch: false,
         checkpoint: 0,
         finished: false,
-        story: createStory(3, 3, seed),
+        story: createStory(5, 5, seed),
         archive: archive,
         log: [],
     };

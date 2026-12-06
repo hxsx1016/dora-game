@@ -9,8 +9,8 @@
 
 | 文件 | 职责 | 冲突与兼容策略 |
 | --- | --- | --- |
-| [prologue_intro.ts](../../Script/watch/fe/cutscenes/prologue_intro.ts)（+ `.lua`） | `PrologueIntroPlugin`：共同序章 `P01`（4s 睁眼叫醒）、`P02`（2s 墙影滚碗 + 限时逃柜红晕/加速心跳 + 入柜收净与半拍渐远脚步 + 重试从门口起步零残留）、`P04`（1s 井庭墙根枪火双影/侧肩挡光/窗板下沿与石槽磨痕，不锁移动与镜头） | 独立 `FeRenderPlugin`，不改 `frontend.ts`；支持正式态自动监听与显式排演态隔离 |
-| [ming_audit.ts](../../Script/watch/fe/renderer/ming_audit.ts)（+ `.lua`） | `MingArtAuditPlugin`：拦截非八房退化探照灯/工业废土、木屑/砖灰挡下区分、鸟铳灰白硝烟与焦痕、村口硬砖/软土灰度纹样、森林草后犬耳与小满肩线轮廓分离、红布左端不变式与 `runAudit()` | 独立 `FeRenderPlugin`，保留 [sprites.clip](../../assets/art/sprites.clip) 全部 58 帧键与 [ui_ink.clip](../../assets/art/ui_ink.clip) 全部 15 帧键 |
+| `prologue_intro.ts`（+ `.lua`） | `PrologueIntroPlugin`：共同序章 `P01`（4s 睁眼叫醒）、`P02`（2s 墙影滚碗 + 限时逃柜红晕/加速心跳 + 入柜收净与半拍渐远脚步 + 重试从门口起步零残留）、`P04`（1s 井庭墙根枪火双影/侧肩挡光/窗板下沿与石槽磨痕，不锁移动与镜头） | 独立 `FeRenderPlugin`，不改 `frontend.ts`；支持正式态自动监听与显式排演态隔离 |
+| `ming_audit.ts`（+ `.lua`） | `MingArtAuditPlugin`：拦截非八房退化探照灯/工业废土、木屑/砖灰挡下区分、鸟铳灰白硝烟与焦痕、村口硬砖/软土灰度纹样、森林草后犬耳与小满肩线轮廓分离、红布左端不变式与 `runAudit()` | 独立 `FeRenderPlugin`，保留 `sprites.clip` 全部 58 帧键与 [ui_ink.clip](../../assets/art/ui_ink.clip) 全部 15 帧键 |
 | [verify-fe03.lua](../../tools/verify-fe03.lua) | 自动化引擎回归脚本：覆盖 `P01`/`P02`/`P04` 状态机、暂停冻结、重试清零、音频去重、明朝底图拦截、木/砖材质反馈、58+15 帧键与红布左端断言 | 独立测试脚本，不改既有 `verify-d6` / `verify-integration` / `verify-trial` |
 
 ---
@@ -21,17 +21,17 @@
 
 | 房间 / 段落 | 贴图文件 | 明朝考据结论 | 处置与说明 |
 | --- | --- | --- | --- |
-| 序章 `prologue` | [prologue.png](../../assets/art/prologue.png) | **通过** · 残破木构铺面/砖墙/冷月/粗布帘 | 符合明初宁村所残破临街木铺口径，无现代元素 |
-| 街道 `street` | [street.png](../../assets/art/street.png) | **通过** · 灰瓦木铺、布招幌、远处砖城门楼 | 无电灯/霓虹/清代招牌 |
-| 检查站 `checkpoint` | [checkpoint.png](../../assets/art/checkpoint.png) | **通过** · 木栅、角楼、提灯、砖墙 | 非公路岗亭，合明代城门前盘查处 |
-| 城门 `gate` | [gate.png](../../assets/art/gate.png) | **通过** · 砖券门洞、城垛、火盆与破口月光 | 无探照灯与电动闸灯 |
-| 城外 `outside` | [outside.png](../../assets/art/outside.png) | **通过** · 城墙砖拱、外壕峭壁、远山月牙 | 低拱净空清晰，无遮挡垂布 |
-| 村口 `village` | [village.png](../../assets/art/village.png) | **通过** · 白灰青石民居、木门、草帘窗 | `ming_audit.ts` 补强地面硬砖拼缝亮边 vs 软土散点浅足印 |
-| 森林 `forest` | [forest.png](../../assets/art/forest.png) | **通过** · 山谷松林与青雾 | `ming_audit.ts` 补强草丛后犬耳与小满肩线冷月轮廓分离 |
-| 北塔 `tower` | [tower.png](../../assets/art/tower.png) | **通过** · 砖石烽望钟塔、木门与暖提灯 | 非现代基地、非宫殿 |
+| 序章 `prologue` | `prologue.png` | **通过** · 残破木构铺面/砖墙/冷月/粗布帘 | 符合明初宁村所残破临街木铺口径，无现代元素 |
+| 街道 `street` | `street.png` | **通过** · 灰瓦木铺、布招幌、远处砖城门楼 | 无电灯/霓虹/清代招牌 |
+| 检查站 `checkpoint` | `checkpoint.png` | **通过** · 木栅、角楼、提灯、砖墙 | 非公路岗亭，合明代城门前盘查处 |
+| 城门 `gate` | `gate.png` | **通过** · 砖券门洞、城垛、火盆与破口月光 | 无探照灯与电动闸灯 |
+| 城外 `outside` | `outside.png` | **通过** · 城墙砖拱、外壕峭壁、远山月牙 | 低拱净空清晰，无遮挡垂布 |
+| 村口 `village` | `village.png` | **通过** · 白灰青石民居、木门、草帘窗 | `ming_audit.ts` 补强地面硬砖拼缝亮边 vs 软土散点浅足印 |
+| 森林 `forest` | `forest.png` | **通过** · 山谷松林与青雾 | `ming_audit.ts` 补强草丛后犬耳与小满肩线冷月轮廓分离 |
+| 北塔 `tower` | `tower.png` | **通过** · 砖石烽望钟塔、木门与暖提灯 | 非现代基地、非宫殿 |
 | 非八房段落（`s1`/`s2`/`s3`/`c1`/`c2`/`gatepath`/`escort1`） | 动态映射 | **已拦截修复** · 原 `stage.ts` 无 `bgFar_<key>` 时会退化画出探照灯、高压线、屋顶天线与破损电灯 | 已由 `MingArtAuditPlugin.drawBackdrop` 拦截并映射至同源明朝像素底图（`bgFar_street` / `bgFar_checkpoint` / `bgFar_outside`） |
 
-### 2. 角色、敌人与关键道具核查（[sprites.png](../../assets/art/sprites.png) + [sprites.clip](../../assets/art/sprites.clip)）
+### 2. 角色、敌人与关键道具核查（`sprites.png` + `sprites.clip`）
 
 | 对象 | 现有帧键与规格 | 明朝红线核查结论 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@
 | 拾荒者 | `scavenger_idle/walk/turn/run` 共 4 帧，站高 60 px | **通过** · 补丁麻袍、包头布、长布袋平民造型，无匪帮制服与武器 |
 | 林犬 | `dog_idle/alert/run/sniff` 共 4 帧 | **通过** · 瘦削土褐猎犬，无战术挽具；草后警觉竖耳由 `ming_audit.ts` 强化轮廓可读 |
 | 红布板车 | `cart`（80×27） | **通过** · 木辐双轮，旧红布固定在车身左端（`CHECKPOINT_ROOM` 与 `OUTSIDE_ROOM` 均 `clothSide = -1`，绘制不随小满转向镜像） |
-| 标题封面 | [title.png](../../assets/art/title.png)（960×540） | **通过** · 明代守卒与双髻女童背影、左端红布木车、北山石塔暖门灯，左侧大面积留暗承接书名 |
+| 标题封面 | `title.png`（960×540） | **通过** · 明代守卒与双髻女童背影、左端红布木车、北山石塔暖门灯，左侧大面积留暗承接书名 |
 
 ### 3. 三张关键成品尺度图（关 HUD + 静音 + 灰度可读核对）
 
@@ -56,7 +56,7 @@
 
 ### 4. 与 `fe-01` 共享的补线袖口视觉口径
 
-为保证 `P04` 挡光动作与 `fe-01` 的 `P03`/`P05`/`G05`（及 `fe-06` 的 `E02`）使用同一件青布补线袖口，[prologue_intro.ts](../../Script/watch/fe/cutscenes/prologue_intro.ts) 已导出 `CUFF_SHARED_SPEC`：
+为保证 `P04` 挡光动作与 `fe-01` 的 `P03`/`P05`/`G05`（及 `fe-06` 的 `E02`）使用同一件青布补线袖口，`prologue_intro.ts` 已导出 `CUFF_SHARED_SPEC`：
 
 - 暗靛青布袖底：`rgba(43, 62, 76, 255)`
 - 旧布袖缘磨白：`rgba(74, 98, 112, 255)`
@@ -71,12 +71,12 @@
 
 | 编号 | 文件与行号 | 现状问题 | `fe-03` 缓解措施 | 建议清理节点 |
 | --- | --- | --- | --- | --- |
-| `MING-01` | [theme.ts](../../Script/watch/fe/theme.ts) `L160,189,218,247`；[stage.ts](../../Script/watch/fe/renderer/stage.ts) `L166-274,329-508` | `showSearchlights: true`；无 `bgFar_*` 时退化画出扫射探照灯、屋顶天线、工业钢桁架、垂落电缆与破损电灯；`drawMenuBackdrop` 退化画赛博目镜剪影 | `MingArtAuditPlugin.drawBackdrop` 已在运行期拦截全部非八房房间，0 触发探照灯 | M1 / `fe-07` 彻底删去探照灯与工业退化代码 |
-| `MING-02` | [stage.ts](../../Script/watch/fe/renderer/stage.ts) `L844-857` | 贴靠掩体时在 `fgGlow` 绘制冰青全息护盾竖条与强蓝光晕（见 [07-gate-siege.png](../fe-showcase/07-gate-siege.png)） | 保持零改动；待改为极克制的木沿/砖沿亮边 | M1 / `fe-07` |
-| `MING-03` | [stage.ts](../../Script/watch/fe/renderer/stage.ts) `L860-891` | `drawWinch` 在 `prop_winch` 底层仍绘倒角钢箱与闪烁冰青/琥珀电子状态灯 | 保持零改动；待改为木铁绞盘与绳链张力表现 | M1 / `fe-07` |
-| `MING-04` | [stage.ts](../../Script/watch/fe/renderer/stage.ts) `L1047-1059` | 城外矮拱绘制纯黑亮银方框 + 冰蓝竖光渐变（见 [08-outside-profile.png](../fe-showcase/08-outside-profile.png)） | `fe-04` 低模城外将接管城外舞台；像素线待改为石券砖拱 | `fe-04` / `fe-07` |
-| `MING-05` | [props.ts](../../Script/watch/fe/renderer/props.ts) `L78-83,100-153,242-245,307` | 危险区红激光扫描线、全息检查点菱柱、车柄发光黄球、钢杆灯柱；村口瓶架纵拉 `cover_wood` | `ming_audit.ts` 已补强砖缝/软土灰度纹样；全息标与黄球待统一替换 | `fe-07` |
-| `MING-06` | [actors.ts](../../Script/watch/fe/renderer/actors.ts) `L66-83,145-171` | 周戍翻滚仍绘 ICEY 冰青残影，与明代守卒写实感冲突且与 `fe-06` 穿梭器残影语义重叠 | 保持零改动；待改为短促脚底扬尘 | M2 / `fe-07` |
+| `MING-01` | [theme.ts](../../Script/watch/fe/theme.ts) `L160,189,218,247`；`stage.ts` `L166-274,329-508` | `showSearchlights: true`；无 `bgFar_*` 时退化画出扫射探照灯、屋顶天线、工业钢桁架、垂落电缆与破损电灯；`drawMenuBackdrop` 退化画赛博目镜剪影 | `MingArtAuditPlugin.drawBackdrop` 已在运行期拦截全部非八房房间，0 触发探照灯 | M1 / `fe-07` 彻底删去探照灯与工业退化代码 |
+| `MING-02` | `stage.ts` `L844-857` | 贴靠掩体时在 `fgGlow` 绘制冰青全息护盾竖条与强蓝光晕（见 [07-gate-siege.png](../fe-showcase/07-gate-siege.png)） | 保持零改动；待改为极克制的木沿/砖沿亮边 | M1 / `fe-07` |
+| `MING-03` | `stage.ts` `L860-891` | `drawWinch` 在 `prop_winch` 底层仍绘倒角钢箱与闪烁冰青/琥珀电子状态灯 | 保持零改动；待改为木铁绞盘与绳链张力表现 | M1 / `fe-07` |
+| `MING-04` | `stage.ts` `L1047-1059` | 城外矮拱绘制纯黑亮银方框 + 冰蓝竖光渐变（见 [08-outside-profile.png](../fe-showcase/08-outside-profile.png)） | `fe-04` 低模城外将接管城外舞台；像素线待改为石券砖拱 | `fe-04` / `fe-07` |
+| `MING-05` | `props.ts` `L78-83,100-153,242-245,307` | 危险区红激光扫描线、全息检查点菱柱、车柄发光黄球、钢杆灯柱；村口瓶架纵拉 `cover_wood` | `ming_audit.ts` 已补强砖缝/软土灰度纹样；全息标与黄球待统一替换 | `fe-07` |
+| `MING-06` | `actors.ts` `L66-83,145-171` | 周戍翻滚仍绘 ICEY 冰青残影，与明代守卒写实感冲突且与 `fe-06` 穿梭器残影语义重叠 | 保持零改动；待改为短促脚底扬尘 | M2 / `fe-07` |
 
 ---
 

@@ -26,10 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 PSNR_MIN = 40.0
-# 3D UV 贴图图集与核心主视觉/结局 CG 禁用 256 色有损抖动，仅做无损 oxipng 压缩。
+# 水墨 UI 图集与品牌主视觉禁用 256 色有损抖动，仅做无损 oxipng 压缩。
 NO_QUANT_EXACT = {
-    "assets/art/tex_diorama_ming.png",
-    "assets/art/title.png",
+    "assets/art/ui_ink.png",
+    "assets/art/brand/game_logo_h.png",
+    "assets/art/brand/game_logo_v.png",
 }
 NO_QUANT_PREFIXES = (
     "assets/art/cg_",

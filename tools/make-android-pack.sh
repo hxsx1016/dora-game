@@ -117,16 +117,16 @@ REQ_LUA=(
     Script/watch/fe/ui/reload_glyph.lua
     Script/watch/fe/ui/tutorial_book.lua
     Script/watch/fe/ui/waypoint_overlay.lua
-    Script/watch/fe/renderer/anim_controller.lua
-    Script/watch/fe/renderer/cloth_ribbon.lua
-    Script/watch/fe/renderer/scene_fx.lua
-    Script/watch/fe/scenes/dark_pixel_assets.lua
-    Script/watch/fe/scenes/xiaoman3d.lua
-    Script/watch/fe/scenes/xiaoman3d_actor.lua
-    Script/watch/fe/scenes/xiaoman3d_camera.lua
-    Script/watch/fe/scenes/xiaoman3d_entities.lua
-    Script/watch/fe/scenes/xiaoman3d_tower.lua
-    Script/watch/fe/scenes/xiaoman3d_vfx.lua
+    Script/watch/fe/renderer/impact_state.lua
+    Script/watch/fe/renderer/atmosphere_grade.lua
+    Script/watch/fe/cutscenes/cinematic_timings.lua
+    Script/watch/fe/cutscenes/video_player.lua
+    Script/watch/fe/world3d/world3d.lua
+    Script/watch/fe/world3d/camera3d.lua
+    Script/watch/fe/world3d/lights3d.lua
+    Script/watch/fe/world3d/actors3d.lua
+    Script/watch/fe/world3d/vfx3d.lua
+    Script/watch/fe/world3d/tower3d.lua
 )
 if [ "$PROFILE" = "android" ]; then
     REQ_LUA+=(
@@ -235,6 +235,7 @@ FORBIDDEN_ENGINE=(
     assets/Script/Lib/Agent
     assets/Script/Lib/UI
     assets/assets/xiaoman3d/manifest.json
+    assets/assets/models3d/maps/map_manifest.json
 )
 if [ "$PROFILE" = "android" ]; then
     FORBIDDEN_LUA=(
@@ -270,7 +271,7 @@ done
 echo "== 2b/5 校验打包脚本依赖图与启动无环约束"
 python3 "$ROOT/tools/verify-android-boot.py" --assets-dir "$STAGE/assets" --profile "$PROFILE"
 
-rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' "$ROOT/assets/" "$STAGE/assets/assets/"
+rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' --exclude 'models3d/maps/map_manifest.json' "$ROOT/assets/" "$STAGE/assets/assets/"
 {
     printf '%s\n' "$VERSION"
     printf 'platform=Android\n'

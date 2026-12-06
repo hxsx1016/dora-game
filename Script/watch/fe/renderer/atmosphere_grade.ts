@@ -26,7 +26,7 @@
 import { App, Color, DrawNode, Rect, SpriteEffect, Vec2, View } from "Dora";
 import { GATE_ROUTE_PERCENT, Play } from "Script/watch/play";
 import { DualRouteSnapshot } from "Script/watch/fe/contract";
-import { CinematicCamContext } from "Script/watch/fe/scenes/xiaoman3d_camera";
+import { CinematicCamContext } from "Script/watch/fe/cutscenes/cinematic_timings";
 import { fillGradQuad, fillHGradRect, fillRadialGlow, fillVGradRect } from "Script/watch/fe/theme";
 
 interface RainDrop3D {
@@ -239,11 +239,11 @@ export class AtmosphereGradeSystem {
             return 1.0;
         }
 
-        // 2. 3D 全程五房饱和度弧线（随孤寂与夜色递进降饱和，回忆与北塔入室柔和回暖）
+        // 2. 3D 全程七关饱和度与情绪滤镜弧线
         if (isGateRoom) {
             const m = clamp01(cue?.gate.effectiveMorph ?? 0);
             const silent = cue?.gate.behindGateSilent === true;
-            const reunion = clamp01(cue?.gate.reunionPixelReturn ?? 0);
+            const reunion = clamp01(cue?.gate.reunionProgress ?? 0);
             if (reunion > 0.05) {
                 this.modeTag = "gate-3d-reunion";
                 return lerp(0.76, 1.0, reunion);
@@ -329,17 +329,24 @@ export class AtmosphereGradeSystem {
         const key = p.room.key;
         const fxScale = Math.max(0.5, Math.min(2.2, Math.min(w / 1280, h / 720)));
 
-        // ── A. 2D 城门残血末段（gate-hold <80% / gate-send）：冰火撕裂光场 + 持续暗朱墨烟压迫渐晕 ──
-        if (!use3D && (key === "gate" || key === "city_night") && (p.phase === "gate-hold" || p.phase === "gate-send")) {
+        // ── A. 全 3D 城门残血末段（gate-hold <80% / gate-send）：冰火撕裂光场 + 持续暗朱墨烟压迫渐晕 ──
+        if (key === "city_night" && p.phase === "prologue-escape") {
+            const pulse = 0.5 + 0.5 * Math.sin(this.time * 13.5);
+            const vig = Math.round(135 + pulse * 58);
+            this.drawVignette(overlayDraw, w, h, 86, 14, 18, vig, 0.24, 0.22);
+            this.lastVignette = clamp01(vig / 200);
+            return;
+        }
+        if ((key === "gate" || key === "city_night") && (p.phase === "gate-hold" || p.phase === "gate-send")) {
             const gateWounded = p.maxHp > 0 && p.hp * 100 < GATE_ROUTE_PERCENT * p.maxHp;
             if (!gateWounded) {
+                this.drawVignette(overlayDraw, w, h, 8, 12, 20, 74, 0.16, 0.14);
                 return;
             }
             const sendBoost = p.phase === "gate-send" ? 1.18 : 1.0;
             const firePulse = 0.76 + 0.24 * Math.sin(this.time * 11.5 + Math.sin(this.time * 4.3));
             const breath = 0.84 + 0.16 * Math.sin(this.time * 2.6);
 
-            // 1. 左侧城内战火暗橘逆光（即便 gate-send 清敌后依然迫近，体现断后危机）
             fillRadialGlow(
                 glowDraw,
                 w * 0.08,
@@ -350,20 +357,7 @@ export class AtmosphereGradeSystem {
                 Color(148, 32, 22, 0),
                 16,
             );
-            // 城内残火星持续飘升（尤其在 gate-send 维持紧张感）
-            if (p.phase === "gate-send") {
-                let ei = 0;
-                for (ei = 0; ei < 14; ei++) {
-                    const ph = (this.time * (0.34 + (ei % 4) * 0.11) + ei * 0.19) % 1;
-                    const ex = w * (0.03 + ((ei * 0.033) % 0.40)) + Math.sin(this.time * 2.8 + ei) * 16 * fxScale;
-                    const ey = h * (0.08 + ph * 0.78);
-                    const ea = Math.round(145 * Math.sin(ph * Math.PI));
-                    glowDraw.drawDot(Vec2(ex, ey), (1.4 + (ei % 3) * 0.6) * fxScale, Color(246, 142, 66, ea));
-                }
-            }
-
-            // 2. 右侧城门洞与门底刺骨青白冷月雾光（提前劈开“城内烈火”与“门外寒夜”）
-            const coldReveal = p.phase === "gate-send" ? 1.0 : smoothstep(1600, 2500, p.gateTick);
+            const coldReveal = p.phase === "gate-send" ? 1.0 : smoothstep(1000, 1950, p.gateTick);
             if (coldReveal > 0.02) {
                 fillRadialGlow(
                     glowDraw,
@@ -376,13 +370,49 @@ export class AtmosphereGradeSystem {
                     16,
                 );
             }
-
-            // 3. 持续失血暗朱墨烟四周渐晕 + 极轻灰烟色罩
-            const vig = Math.round(92 * breath * sendBoost);
+            const vig = Math.round(96 * breath * sendBoost);
             this.lastVignette = clamp01(vig / 160);
             this.lastWashAlpha = 0.07;
             overlayDraw.drawRect(Rect(0, 0, w, h), Color(20, 14, 18, 18));
-            this.drawVignette(overlayDraw, w, h, 34, 12, 16, vig, 0.17, 0.16);
+            this.drawVignette(overlayDraw, w, h, 42, 12, 16, vig, 0.18, 0.17);
+            return;
+        }
+        if (key === "north_road") {
+            const dawn = smoothstep(p.ox + 3500, p.ox + 5300, p.player.x);
+            if (dawn > 0.05) {
+                fillRadialGlow(
+                    glowDraw,
+                    w * 0.82,
+                    h * 0.78,
+                    w * 0.56,
+                    h * 0.42,
+                    Color(246, 186, 112, Math.round(48 * dawn)),
+                    Color(200, 124, 62, 0),
+                    16,
+                );
+            }
+            if (p.reloadOpen) {
+                this.drawVignette(overlayDraw, w, h, 8, 14, 24, 148, 0.24, 0.22);
+            } else {
+                this.drawVignette(overlayDraw, w, h, 10, 12, 18, Math.round(lerp(92, 68, dawn)), 0.16, 0.14);
+            }
+            return;
+        }
+        if (key === "museum") {
+            const lt = clamp01(cue?.museum.lampTurnT ?? 0);
+            if (lt > 0.04) {
+                fillRadialGlow(
+                    glowDraw,
+                    w * 0.84,
+                    h * 0.56,
+                    w * 0.55,
+                    h * 0.55,
+                    Color(252, 206, 134, Math.round(74 * lt)),
+                    Color(218, 152, 74, 0),
+                    16,
+                );
+            }
+            this.drawVignette(overlayDraw, w, h, 8, 10, 16, Math.round(lerp(110, 62, lt)), 0.18, 0.16);
             return;
         }
 
@@ -390,7 +420,7 @@ export class AtmosphereGradeSystem {
             return;
         }
 
-        // ── B. 3D 全程五房氛围滤镜、动态渐晕与天气光线补齐 ──
+        // ── B. 3D 城门数数与独行线氛围滤镜、动态渐晕与天气光线补齐 ──
         let washR = 14;
         let washG = 22;
         let washB = 36;
@@ -407,7 +437,7 @@ export class AtmosphereGradeSystem {
             const m = clamp01(cue?.gate.effectiveMorph ?? 0);
             const silent = cue?.gate.behindGateSilent === true;
             const imp = clamp01(cue?.gate.behindGateImpulse ?? 0);
-            const reunion = clamp01(cue?.gate.reunionPixelReturn ?? 0);
+            const reunion = clamp01(cue?.gate.reunionProgress ?? 0);
 
             washR = 14;
             washG = 22;

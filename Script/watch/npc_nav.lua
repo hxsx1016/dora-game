@@ -2,7 +2,7 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__ArraySort = ____lualib.__TS__ArraySort -- 1
 local ____exports = {} -- 1
-local ____depth = require("Script.watch.depth") -- 13
+local ____depth = require("watch.depth") -- 13
 local overlapsDepth = ____depth.overlapsDepth -- 13
 function ____exports.createNavState() -- 121
 	return { -- 122
@@ -387,14 +387,14 @@ function ____exports.planFreeDepth(world, probeMinX, probeMaxX, y, h, halfD, cur
 		while i < #free do -- 503
 			local seg = free[i + 1] -- 504
 			local span = seg.max - seg.min -- 505
-			local margin = math.min(4, span * 0.4) -- 506
+			local margin = math.min(8, span * 0.4) -- 506
 			local loSafe = seg.min > bounds.min + 0.01 and seg.min + margin or seg.min -- 507
 			local hiSafe = seg.max < bounds.max - 0.01 and seg.max - margin or seg.max -- 508
 			local cand = loSafe <= hiSafe and clamp(preferredDepth, loSafe, hiSafe) or (seg.min + seg.max) * 0.5 -- 509
 			local side = cand >= blockerMid and 1 or -1 -- 510
 			local cost = math.abs(cand - curDepth) + math.abs(preferredDepth - cand) * 0.45 -- 511
 			if committedSide ~= 0 and side == committedSide then -- 511
-				cost = cost - 18 -- 513
+				cost = cost - 24 -- 513
 			end -- 513
 			if cost < bestCost then -- 513
 				bestCost = cost -- 516
@@ -708,4 +708,107 @@ function ____exports.projectSafeTarget(world, targetX, targetDepth, anchorX, anc
 		depth = anchorDepth -- 841
 	} -- 841
 end -- 795
-return ____exports -- 795
+--- 在三维道路上为小满搜寻最近的掩体避险位（位于威胁背侧、贴紧一人高掩体且纵深落在掩体覆盖内）。
+function ____exports.findCoverShelterPoint(world, fromX, fromDepth, threatX, halfW, halfD, actorH, maxSearchDist) -- 847
+	if maxSearchDist == nil then -- 847
+		maxSearchDist = 360 -- 855
+	end -- 855
+	local road = world.depth -- 857
+	local minX = world.minX + halfW + 4 -- 858
+	local maxX = world.maxX - halfW - 4 -- 859
+	local best -- 860
+	local bestCost = 1000000000 -- 861
+	local i = 0 -- 862
+	do -- 862
+		i = 0 -- 863
+		while i < #world.boxes do -- 863
+			do -- 863
+				local b = world.boxes[i + 1] -- 864
+				if b.passable == true or b.broken == true or b.hidden == true or b.soft == true then -- 864
+					goto __continue126 -- 866
+				end -- 866
+				local bh = b.y1 - b.y0 -- 868
+				if b.y0 > 8 or bh < 34 or bh > 120 then -- 868
+					goto __continue126 -- 870
+				end -- 870
+				local cx = (b.x0 + b.x1) * 0.5 -- 872
+				if math.abs(cx - fromX) > maxSearchDist then -- 872
+					goto __continue126 -- 874
+				end -- 874
+				local safeSide = threatX >= cx and -1 or 1 -- 876
+				local candX = safeSide < 0 and b.x0 - halfW - 6 or b.x1 + halfW + 6 -- 877
+				if candX < minX or candX > maxX then -- 877
+					goto __continue126 -- 879
+				end -- 879
+				local candDepth = fromDepth -- 881
+				if b.depth ~= nil then -- 881
+					local lo = b.depth.min + 6 -- 883
+					local hi = b.depth.max - 6 -- 884
+					candDepth = lo <= hi and clamp(fromDepth, lo, hi) or (b.depth.min + b.depth.max) * 0.5 -- 885
+				end -- 885
+				if road ~= nil then -- 885
+					candDepth = clamp(candDepth, road.min + halfD, road.max - halfD) -- 888
+				end -- 888
+				if not ____exports.isDepthClearInSpan( -- 888
+					world, -- 890
+					candX - halfW, -- 890
+					candX + halfW, -- 890
+					0, -- 890
+					actorH, -- 890
+					halfD, -- 890
+					candDepth -- 890
+				) then -- 890
+					goto __continue126 -- 891
+				end -- 891
+				local cost = math.abs(candX - fromX) + math.abs(candDepth - fromDepth) * 0.7 -- 893
+				if cost < bestCost then -- 893
+					bestCost = cost -- 895
+					best = {x = candX, depth = candDepth} -- 896
+				end -- 896
+			end -- 896
+			::__continue126:: -- 896
+			i = i + 1 -- 863
+		end -- 863
+	end -- 863
+	return best -- 899
+end -- 847
+--- 为 3D 火器手挑选合法的纵深错位/探身点，保证不嵌入障碍、不越出道路边界。
+function ____exports.findTacticalStrafeDepth(world, x, y, curDepth, targetDepth, w, h, halfD, preferredOffset) -- 905
+	if preferredOffset == nil then -- 905
+		preferredOffset = 0 -- 914
+	end -- 914
+	local road = world.depth -- 916
+	if road == nil then -- 916
+		return curDepth -- 918
+	end -- 918
+	local bounds = roadBounds(road, halfD + 4) -- 920
+	local halfW = w * 0.5 -- 921
+	local candidates = { -- 922
+		clamp(targetDepth + preferredOffset, bounds.min, bounds.max), -- 923
+		clamp(targetDepth - preferredOffset, bounds.min, bounds.max), -- 924
+		clamp(targetDepth, bounds.min, bounds.max), -- 925
+		clamp(curDepth + 44, bounds.min, bounds.max), -- 926
+		clamp(curDepth - 44, bounds.min, bounds.max) -- 927
+	} -- 927
+	local i = 0 -- 929
+	do -- 929
+		i = 0 -- 930
+		while i < #candidates do -- 930
+			local cand = candidates[i + 1] -- 931
+			if ____exports.isDepthClearInSpan( -- 931
+				world, -- 932
+				x - halfW, -- 932
+				x + halfW, -- 932
+				y, -- 932
+				h, -- 932
+				halfD, -- 932
+				cand -- 932
+			) then -- 932
+				return cand -- 933
+			end -- 933
+			i = i + 1 -- 930
+		end -- 930
+	end -- 930
+	return curDepth -- 936
+end -- 905
+return ____exports -- 905

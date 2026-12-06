@@ -2,12 +2,12 @@
  * 《向西守望》可选新手实操演练关（精简 4 节 · 北城习场，tutorial_stage.ts）。
  *
  * 设计要点：
- * - 独立于 `ROOMS` 20 房主序列之外，以 `RunSource = "tutorial"` 运行，
+ * - 独立于 `ROOMS` 7 大 3D 正式房主序列之外，以 `RunSource = "tutorial"` 运行，
  *   0 写入自动档、手动槽位与双通关档案，完全隔离正篇进度；
  * - 100% 真实引擎驱动（移动/纵深/掩体/瞄射/推车/安抚/切人/蹲拱/拾瓶投瓶诱敌），
  *   随时切换键鼠 / 触屏 / 手柄均实时自适应；
  * - 精简 4 节渐进流程（约 1~2 分钟，每节均支持一键跳过或重练，零挫败锁血兜底）：
- *   第 1 节（周戍）：移动、2.5D 三道纵深绕障与看懂视野内外铜针信标；
+ *   第 1 节（周戍）：移动、3D 三道纵深绕障与看懂视野内外铜针信标；
  *   第 2 节（周戍）：贴石垒掩体挡弹 / 翻滚与火铳瞄射清除靶标；
  *   第 3 节（周戍）：推红布板车入窝 + 走近轻敲安抚受惊小满；
  *   第 4 节（切换小满）：体验角色印章切换、蹲伏穿矮拱、拾瓶砸铁盆引开守卫并抵达终点。
@@ -29,7 +29,7 @@ const TUT_S4_ARCH_R = 32;
 const TUT_S4_EXIT_X = 1680;
 const TUT_S4_EXIT_R = 36;
 
-/** 精简 4 节演练关房间定义（不并入 ROOMS，避免影响 20 房索引与 17 章选章计数）。 */
+/** 精简 4 节演练关房间定义（不并入 7 大正式 3D 房 ROOMS）。 */
 export const TUTORIAL_ROOM: RoomSpec = {
     key: "tutorial",
     originX: 0,
@@ -58,7 +58,7 @@ export const TUTORIAL_ROOM: RoomSpec = {
         x0: 1210,
         x1: 1290,
         y: 0,
-        h: 44,
+        h: 46,
         thickness: 10,
         depth: LANE_ROAD,
         label: "演练矮拱 · 蹲下通过",
@@ -129,6 +129,7 @@ export class TutorialDirector {
         this.archPassed = false;
         this.bottleDistracted = false;
         p.enemies = [];
+        p.projectiles = [];
         p.hp = p.maxHp;
         this.refreshGuide(p);
     }
@@ -139,6 +140,7 @@ export class TutorialDirector {
             this.step = TUTORIAL_TOTAL_STEPS;
             this.completed = true;
             p.enemies = [];
+            p.projectiles = [];
             p.flashSet("演练完成！已掌握全部核心交互", 2.2);
             this.refreshGuide(p);
             return;
@@ -146,6 +148,7 @@ export class TutorialDirector {
         const s = Math.max(1, Math.min(TUTORIAL_TOTAL_STEPS, targetStep));
         this.step = s;
         this.completed = false;
+        p.projectiles = [];
         p.hp = p.maxHp;
 
         if (s === 1) {

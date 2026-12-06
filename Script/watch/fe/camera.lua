@@ -2,331 +2,248 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__Class = ____lualib.__TS__Class -- 1
 local ____exports = {} -- 1
-local ____depth = require("Script.watch.depth") -- 9
-local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 9
-local ____theme = require("Script.watch.fe.theme") -- 10
-local themeOf = ____theme.themeOf -- 10
---- 基础竖直世界视野高度（zoom=1 时屏幕纵向容纳约 304 世界单位，1280×720 下约 2.37 px/单位）
-local BASE_VIEW_UNITS_H = 304 -- 13
---- 地面基准线落在屏幕从底往上的比例（约 22.5%，留出大气天际与底部叙事字幕带）
-local GROUND_SCREEN_FRAC = 0.225 -- 15
-____exports.CameraDirector = __TS__Class() -- 46
-local CameraDirector = ____exports.CameraDirector -- 46
-CameraDirector.name = "CameraDirector" -- 46
-function CameraDirector.prototype.____constructor(self) -- 46
-	self.x = 0 -- 49
-	self.y = 85 -- 50
-	self.zoom = 1 -- 52
-	self.shakeAmp = 0 -- 54
-	self.shakeX = 0 -- 55
-	self.shakeY = 0 -- 56
-	self.shakePhase = 0 -- 57
-	self.kickX = 0 -- 59
-	self.kickY = 0 -- 60
-	self.viewW = 1280 -- 65
-	self.viewH = 720 -- 66
-	self.ppu = 2.37 -- 67
-	self.aspectComp = 1 -- 68
-	self.wideComp = 1 -- 69
-	self.groundScreenY = 162 -- 70
-end -- 46
-function CameraDirector.prototype.setAnchorLock(self, lock) -- 73
-	self.anchorLock = lock -- 74
+local ____theme = require("watch.fe.theme") -- 8
+local themeOf = ____theme.themeOf -- 8
+local BASE_VIEW_UNITS_H = 304 -- 10
+local GROUND_SCREEN_FRAC = 0.225 -- 11
+____exports.CameraDirector = __TS__Class() -- 37
+local CameraDirector = ____exports.CameraDirector -- 37
+CameraDirector.name = "CameraDirector" -- 37
+function CameraDirector.prototype.____constructor(self) -- 37
+	self.x = 0 -- 39
+	self.y = 85 -- 40
+	self.zoom = 1 -- 41
+	self.shakeAmp = 0 -- 43
+	self.shakeX = 0 -- 44
+	self.shakeY = 0 -- 45
+	self.shakePhase = 0 -- 46
+	self.kickX = 0 -- 47
+	self.kickY = 0 -- 48
+	self.fovKick = 0 -- 50
+	self.viewW = 1280 -- 52
+	self.viewH = 720 -- 53
+	self.ppu = 2.37 -- 54
+	self.aspectComp = 1 -- 55
+	self.wideComp = 1 -- 56
+	self.groundScreenY = 162 -- 57
+end -- 37
+function CameraDirector.prototype.snap(self, p, w, h) -- 59
+	local theme = themeOf(p.room.key) -- 60
+	self.zoom = theme.defaultZoom -- 61
+	self.shakeAmp = 0 -- 62
+	self.shakeX = 0 -- 63
+	self.shakeY = 0 -- 64
+	self.kickX = 0 -- 65
+	self.kickY = 0 -- 66
+	self.fovKick = 0 -- 67
+	self.x = p.player.x + p.player.facing * 42 -- 68
+	self.y = self:targetCamY(p) -- 69
+	self:recomputeMetrics(p, w, h) -- 70
+end -- 59
+function CameraDirector.prototype.addShake(self, amount) -- 73
+	if amount > self.shakeAmp then -- 73
+		self.shakeAmp = math.min(20, amount) -- 75
+	else -- 75
+		self.shakeAmp = math.min(20, self.shakeAmp + amount * 0.45) -- 77
+	end -- 77
 end -- 73
-function CameraDirector.prototype.getAnchorLock(self) -- 77
-	return self.anchorLock -- 78
-end -- 77
-function CameraDirector.prototype.snap(self, p, w, h) -- 82
-	self.anchorLock = nil -- 83
-	local theme = themeOf(p.room.key) -- 84
-	self.zoom = theme.defaultZoom -- 85
-	self.shakeAmp = 0 -- 86
-	self.shakeX = 0 -- 87
-	self.shakeY = 0 -- 88
-	self.kickX = 0 -- 89
-	self.kickY = 0 -- 90
-	self.x = p.player.x + p.player.facing * 42 -- 91
-	self.y = self:targetCamY(p) -- 92
-	self:recomputeMetrics(p, w, h) -- 93
-end -- 82
-function CameraDirector.prototype.addShake(self, amount) -- 97
-	if amount > self.shakeAmp then -- 98
-		self.shakeAmp = math.min(18, amount) -- 99
-	else -- 99
-		self.shakeAmp = math.min(18, self.shakeAmp + amount * 0.45) -- 101
-	end -- 101
-end -- 97
-function CameraDirector.prototype.addKick(self, dx, dy) -- 106
-	self.kickX = math.max( -- 107
-		-14, -- 107
-		math.min(14, self.kickX + dx) -- 107
-	) -- 107
-	self.kickY = math.max( -- 108
-		-10, -- 108
-		math.min(10, self.kickY + dy) -- 108
-	) -- 108
-end -- 106
-function CameraDirector.prototype.update(self, dt, p, w, h) -- 112
-	if self.anchorLock ~= nil then -- 113
-		self.shakeAmp = 0 -- 114
-		self.shakeX = 0 -- 115
-		self.shakeY = 0 -- 116
-		self.kickX = 0 -- 117
-		self.kickY = 0 -- 118
-		self:recomputeMetrics(p, w, h) -- 119
-		return -- 120
-	end -- 120
-	local theme = themeOf(p.room.key) -- 122
-	local desiredZoom = theme.defaultZoom -- 123
-	if (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" then -- 126
-		desiredZoom = 1.24 -- 127
-	elseif not p.childMode and p.escort.state == "calming" then -- 128
-		desiredZoom = 1.2 -- 129
-	elseif p.room.key == "city_night" then -- 130
-		if p.phase == "gate-hold" then -- 131
-			desiredZoom = 0.88 -- 132
-		elseif p.phase == "gate-count" then -- 133
-			desiredZoom = 1.15 -- 134
-		elseif p.phase == "gate-wait" then -- 135
-			desiredZoom = 1.12 -- 136
-		elseif p.phase == "gate-hand" then -- 137
-			desiredZoom = 1.22 -- 138
-		elseif p.phase == "gate-send" or p.phase == "gate-farewell" then -- 139
-			desiredZoom = 1.06 -- 140
-		elseif p.player.x < 650 then -- 141
-			desiredZoom = 1.12 -- 142
-		elseif p.player.x < 2740 then -- 143
-			desiredZoom = 0.96 -- 144
-		elseif p.player.x < 3880 then -- 145
-			desiredZoom = 0.94 -- 146
-		elseif p.player.x < 5340 then -- 147
-			desiredZoom = 1.02 -- 148
-		else -- 148
-			desiredZoom = 0.88 -- 150
-		end -- 150
-	elseif p.room.key == "north_road" then -- 152
-		if p.player.x >= 2420 and p.player.x <= 3080 then -- 153
-			desiredZoom = 1.08 -- 154
-		elseif p.player.x >= 3600 then -- 155
-			desiredZoom = 0.9 -- 156
-		else -- 156
-			desiredZoom = 0.94 -- 158
-		end -- 158
-	elseif p.room.key == "gate" then -- 160
-		if p.phase == "gate-hold" then -- 161
-			desiredZoom = 0.88 -- 162
-		elseif p.phase == "gate-count" then -- 163
-			desiredZoom = 1.15 -- 164
-		elseif p.phase == "gate-wait" then -- 165
-			desiredZoom = 1.12 -- 167
-		elseif p.phase == "gate-hand" then -- 168
-			desiredZoom = 1.22 -- 169
-		elseif p.phase == "gate-send" or p.phase == "gate-farewell" then -- 170
-			desiredZoom = 1.06 -- 171
-		end -- 171
-	elseif p.room.key == "museum" then -- 173
-		desiredZoom = p.phase == "museum-cabinet" and 1.14 or 1.06 -- 175
-	elseif p.room.key == "outside" then -- 176
-		desiredZoom = p.player.x < 560 and 0.94 or 1.02 -- 178
-	elseif p.room.key == "forest" and p.player.x >= p.ox + 1160 and p.player.x <= p.ox + 1350 then -- 179
-		desiredZoom = p.player.x < p.ox + 1280 and 1.12 or 0.98 -- 181
-	elseif p.room.key == "tower" and p.phase ~= "tower-wait" then -- 182
-		desiredZoom = 1.22 -- 183
-	end -- 183
-	local zk = math.min(1, dt * 3.8) -- 186
-	if p.reloadOpen then -- 187
-		desiredZoom = math.max(desiredZoom, 1.16) -- 189
-	end -- 189
-	self.zoom = self.zoom + (desiredZoom - self.zoom) * zk -- 191
-	local lookAhead = p.player.facing * 48 -- 194
-	if not p.childMode and p.aimX > 0 and w > 0 then -- 195
-		local normMouse = (p.aimX / w - 0.5) * 2 -- 196
-		lookAhead = lookAhead + normMouse * 36 -- 197
-	end -- 197
-	if p.room.key == "outside" and p.player.x < 520 then -- 199
-		lookAhead = p.player.x < 280 and 96 or 18 -- 201
-	end -- 201
-	if (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-hold" then -- 203
-		lookAhead = 120 -- 204
+function CameraDirector.prototype.addKick(self, dx, dy, fovDelta) -- 81
+	if fovDelta == nil then -- 81
+		fovDelta = 0 -- 81
+	end -- 81
+	self.kickX = math.max( -- 82
+		-16, -- 82
+		math.min(16, self.kickX + dx) -- 82
+	) -- 82
+	self.kickY = math.max( -- 83
+		-12, -- 83
+		math.min(12, self.kickY + dy) -- 83
+	) -- 83
+	if fovDelta ~= 0 then -- 83
+		self.fovKick = math.max( -- 85
+			-3.5, -- 85
+			math.min(3.5, self.fovKick + fovDelta) -- 85
+		) -- 85
+	end -- 85
+end -- 81
+function CameraDirector.prototype.getKick(self) -- 89
+	return {x = self.kickX, y = self.kickY, fov = self.fovKick} -- 90
+end -- 89
+function CameraDirector.prototype.update(self, dt, p, w, h) -- 93
+	local theme = themeOf(p.room.key) -- 94
+	local desiredZoom = theme.defaultZoom -- 95
+	if p.room.key == "city_night" and p.phase == "prologue-give" then -- 95
+		desiredZoom = 1.24 -- 98
+	elseif not p.childMode and p.escort.state == "calming" then -- 98
+		desiredZoom = 1.18 -- 100
+	elseif p.room.key == "city_night" then -- 100
+		if p.phase == "gate-hold" then -- 100
+			desiredZoom = 0.88 -- 103
+		elseif p.phase == "gate-count" then -- 103
+			desiredZoom = 1.16 -- 105
+		elseif p.phase == "gate-wait" then -- 105
+			desiredZoom = 1.12 -- 107
+		elseif p.phase == "gate-hand" then -- 107
+			desiredZoom = 1.24 -- 109
+		elseif p.phase == "gate-send" or p.phase == "gate-farewell" then -- 109
+			desiredZoom = 1.06 -- 111
+		elseif p.player.x < p.ox + 660 then -- 111
+			desiredZoom = 1.08 -- 113
+		elseif p.player.x >= p.ox + 3860 and p.player.x <= p.ox + 5340 then -- 113
+			desiredZoom = 1.04 -- 115
+		end -- 115
+	elseif p.room.key == "north_road" then -- 115
+		if p.player.x >= p.ox + 2420 and p.player.x <= p.ox + 3120 then -- 115
+			desiredZoom = 1.12 -- 119
+		elseif p.player.x >= p.ox + 4900 then -- 119
+			desiredZoom = 0.94 -- 121
+		end -- 121
+	elseif p.room.key == "village" and p.player.crouch and p.player.x > p.ox + 280 and p.player.x < p.ox + 440 then -- 121
+		desiredZoom = 1.14 -- 124
+	elseif p.room.key == "tower" and (p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end") then -- 124
+		desiredZoom = 1.14 -- 126
+	elseif p.room.key == "museum" then -- 126
+		desiredZoom = 1.04 -- 128
+	elseif p.reloadOpen then -- 128
+		desiredZoom = desiredZoom * 1.07 -- 130
+	elseif p.hasBottle and p.aimHold > 0 then -- 130
+		desiredZoom = desiredZoom * 0.94 -- 132
+	end -- 132
+	local safeDt = math.min( -- 135
+		0.05, -- 135
+		math.max(0, dt) -- 135
+	) -- 135
+	local zoomLerp = 1 - math.exp(-4.5 * safeDt) -- 136
+	self.zoom = self.zoom + (desiredZoom - self.zoom) * zoomLerp -- 137
+	local lead = p.player.facing * (p.childMode and 38 or 66) -- 139
+	if p.hasBottle and p.aimHold > 0 then -- 139
+		lead = p.player.facing * 92 -- 141
+	else -- 141
+		local ____temp_2 = p.phase == "gate-hold" -- 142
+		if ____temp_2 then -- 142
+			local ____opt_0 = p.room.story -- 142
+			____temp_2 = (____opt_0 and ____opt_0.gate) ~= nil -- 142
+		end -- 142
+		if ____temp_2 then -- 142
+			local gateCenter = p.room.story.gate.winchX + 360 -- 143
+			lead = (gateCenter - p.player.x) * 0.42 -- 144
+		end -- 144
+	end -- 144
+	local targetX = p.player.x + lead -- 147
+	local targetY = self:targetCamY(p) -- 148
+	local posLerp = 1 - math.exp(-6.2 * safeDt) -- 149
+	self.x = self.x + (targetX - self.x) * posLerp -- 150
+	self.y = self.y + (targetY - self.y) * posLerp -- 151
+	if self.shakeAmp > 0.05 then -- 151
+		self.shakePhase = self.shakePhase + safeDt * 46 -- 154
+		self.shakeX = math.sin(self.shakePhase * 1.31) * self.shakeAmp -- 155
+		self.shakeY = math.cos(self.shakePhase * 1.73) * self.shakeAmp * 0.72 -- 156
+		self.shakeAmp = self.shakeAmp * math.exp(-12.5 * safeDt) -- 157
+	else -- 157
+		self.shakeAmp = 0 -- 159
+		self.shakeX = 0 -- 160
+		self.shakeY = 0 -- 161
+	end -- 161
+	local kickDecay = math.exp(-22 * safeDt) -- 164
+	self.kickX = self.kickX * kickDecay -- 165
+	self.kickY = self.kickY * kickDecay -- 166
+	self.fovKick = self.fovKick * math.exp(-16 * safeDt) -- 167
+	if math.abs(self.kickX) < 0.05 then -- 167
+		self.kickX = 0 -- 168
+	end -- 168
+	if math.abs(self.kickY) < 0.05 then -- 168
+		self.kickY = 0 -- 169
+	end -- 169
+	if math.abs(self.fovKick) < 0.01 then -- 169
+		self.fovKick = 0 -- 170
+	end -- 170
+	self:recomputeMetrics(p, w, h) -- 172
+end -- 93
+function CameraDirector.prototype.targetCamY(self, p) -- 175
+	local base = p.room.key == "outside" and math.max(84, p.player.y + 52) or 86 -- 176
+	return base + math.max(0, p.player.y - 30) * 0.42 -- 177
+end -- 175
+function CameraDirector.prototype.recomputeMetrics(self, p, w, h) -- 180
+	self.viewW = math.max(1, w) -- 181
+	self.viewH = math.max(1, h) -- 182
+	local aspect = self.viewW / self.viewH -- 183
+	self.aspectComp = aspect < 16 / 9 and math.max(0.72, aspect / (16 / 9)) or 1 -- 184
+	self.wideComp = aspect > 16 / 9 and math.min(1.18, aspect / (16 / 9)) or 1 -- 185
+	self.ppu = self.viewH / BASE_VIEW_UNITS_H * self.zoom * self.aspectComp -- 186
+	self.groundScreenY = self.viewH * GROUND_SCREEN_FRAC -- 187
+	local halfWUnits = self.viewW * 0.5 / math.max(0.25, self.ppu) -- 189
+	local minSpan = p.room.minX + halfWUnits -- 190
+	local maxSpan = p.room.maxX - halfWUnits -- 191
+	if minSpan >= maxSpan then -- 191
+		self.x = (p.room.minX + p.room.maxX) * 0.5 -- 193
+	else -- 193
+		if self.x < minSpan then -- 193
+			self.x = minSpan -- 195
+		end -- 195
+		if self.x > maxSpan then -- 195
+			self.x = maxSpan -- 196
+		end -- 196
+	end -- 196
+end -- 180
+function CameraDirector.prototype.sx(self, worldX, depth) -- 200
+	if depth == nil then -- 200
+		depth = 0 -- 200
+	end -- 200
+	return self:worldToScreen(worldX, 0, depth).x -- 201
+end -- 200
+function CameraDirector.prototype.sy(self, worldY, depth) -- 204
+	if depth == nil then -- 204
+		depth = 0 -- 204
 	end -- 204
-	if (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-give" then -- 206
-		lookAhead = (p.partner.x - p.player.x) * 0.5 -- 207
-	end -- 207
-	local tx = p.player.x + lookAhead -- 210
-	local ty = self:targetCamY(p) -- 211
-	local followK = math.min(1, dt * 6.5) -- 212
-	self.x = self.x + (tx - self.x) * followK -- 213
-	self.y = self.y + (ty - self.y) * math.min(1, dt * 5) -- 214
-	local kickDecay = math.max(0, 1 - dt * 16.5) -- 217
-	self.kickX = self.kickX * kickDecay -- 218
-	self.kickY = self.kickY * kickDecay -- 219
-	if math.abs(self.kickX) < 0.05 then -- 220
-		self.kickX = 0 -- 220
-	end -- 220
-	if math.abs(self.kickY) < 0.05 then -- 221
-		self.kickY = 0 -- 221
-	end -- 221
-	if self.shakeAmp > 0.08 then -- 223
-		self.shakePhase = self.shakePhase + dt * 68 -- 224
-		self.shakeX = math.sin(self.shakePhase * 1.3) * self.shakeAmp + self.kickX -- 225
-		self.shakeY = math.cos(self.shakePhase * 1.7) * self.shakeAmp * 0.72 + self.kickY -- 226
-		self.shakeAmp = self.shakeAmp * math.max(0, 1 - dt * 11.5) -- 227
-	else -- 227
-		self.shakeAmp = 0 -- 229
-		self.shakeX = self.kickX -- 230
-		self.shakeY = self.kickY -- 231
-	end -- 231
-	self:recomputeMetrics(p, w, h) -- 234
-end -- 112
-function CameraDirector.prototype.targetCamY(self, p) -- 237
-	if p.room.key == "outside" and p.player.y >= 60 then -- 238
-		return 102 -- 239
-	end -- 239
-	return 82 + math.max(0, p.player.y - 36) * 0.35 -- 241
-end -- 237
-function CameraDirector.prototype.recomputeMetrics(self, p, w, h) -- 244
-	self.viewW = math.max(320, w) -- 245
-	self.viewH = math.max(180, h) -- 246
-	self.groundScreenY = self.viewH * GROUND_SCREEN_FRAC -- 247
-	local aspect = self.viewW / math.max(1, self.viewH) -- 251
-	local aspectComp = aspect < 16 / 9 and math.max( -- 252
-		0.82, -- 253
-		math.min(1, aspect / (16 / 9)) -- 253
-	) or 1 -- 254
-	local wideComp = aspect > 16 / 9 and math.min( -- 255
-		1.16, -- 256
-		math.sqrt(aspect / (16 / 9)) -- 256
-	) or 1 -- 257
-	self.aspectComp = aspectComp -- 258
-	self.wideComp = wideComp -- 259
-	local lock = self.anchorLock -- 261
-	if lock ~= nil then -- 262
-		local basePpu = self.viewH / BASE_VIEW_UNITS_H * aspectComp * wideComp -- 263
-		local worldSpan = lock.thresholdWorldX - lock.footWorldX -- 264
-		if lock.screenThresholdFracX ~= nil and math.abs(worldSpan) > 0.0001 then -- 265
-			local effW = math.min(self.viewW, self.viewH * (16 / 9) * wideComp) -- 266
-			local screenSpan = (lock.screenThresholdFracX - lock.screenFootFracX) * effW -- 267
-			local solvedPpu = screenSpan / worldSpan -- 268
-			if solvedPpu > 0.05 then -- 269
-				self.ppu = solvedPpu -- 270
-				self.zoom = solvedPpu / basePpu -- 271
-			else -- 271
-				if lock.zoomOverride ~= nil and lock.zoomOverride > 0.05 then -- 273
-					self.zoom = lock.zoomOverride -- 274
-				end -- 274
-				self.ppu = basePpu * self.zoom -- 276
-			end -- 276
-		else -- 276
-			if lock.zoomOverride ~= nil and lock.zoomOverride > 0.05 then -- 279
-				self.zoom = lock.zoomOverride -- 280
-			end -- 280
-			self.ppu = basePpu * self.zoom -- 282
-		end -- 282
-		local footDepth = lock.footDepth or 0 -- 284
-		self.x = lock.footWorldX - (lock.screenFootFracX - 0.5) * self.viewW / self.ppu -- 285
-		local desiredYOffset = lock.footWorldY + footDepth * DEPTH_Y_SCALE - (lock.screenFootFracY * self.viewH - self.groundScreenY) / self.ppu -- 286
-		self.y = 82 + desiredYOffset / 0.45 -- 287
-		return -- 288
-	end -- 288
-	self.ppu = self.viewH / BASE_VIEW_UNITS_H * self.zoom * aspectComp * wideComp -- 291
-	local halfWorldW = self.viewW * 0.5 / self.ppu -- 294
-	local spanX = p.room.maxX - p.room.minX -- 295
-	if spanX <= halfWorldW * 2 then -- 296
-		self.x = (p.room.minX + p.room.maxX) * 0.5 -- 297
-	else -- 297
-		local minCam = p.room.minX + halfWorldW -- 299
-		local maxCam = p.room.maxX - halfWorldW -- 300
-		if self.x < minCam then -- 301
-			self.x = minCam -- 302
-		end -- 302
-		if self.x > maxCam then -- 304
-			self.x = maxCam -- 305
-		end -- 305
-	end -- 305
-end -- 244
-function CameraDirector.prototype.sx(self, wx) -- 311
-	return self.viewW * 0.5 + (wx - self.x) * self.ppu + self.shakeX -- 312
-end -- 311
-function CameraDirector.prototype.sy(self, wy, depth) -- 316
-	if depth == nil then -- 316
-		depth = 0 -- 316
-	end -- 316
-	local yOffset = (self.y - 82) * 0.45 -- 317
-	return self.groundScreenY + (wy + depth * DEPTH_Y_SCALE - yOffset) * self.ppu + self.shakeY -- 318
-end -- 316
-function CameraDirector.prototype.len(self, worldLen) -- 322
-	return worldLen * self.ppu -- 323
-end -- 322
-function CameraDirector.prototype.depthScale(self, depth, enabled) -- 331
-	if enabled == nil then -- 331
-		enabled = true -- 331
-	end -- 331
-	if not enabled then -- 332
-		return 1 -- 333
-	end -- 333
-	local s = 1 - depth / 44 * 0.08 -- 335
-	return math.max( -- 336
-		0.88, -- 336
-		math.min(1.08, s) -- 336
-	) -- 336
-end -- 331
-function CameraDirector.prototype.depthShade(self, depth, enabled) -- 343
-	if enabled == nil then -- 343
-		enabled = true -- 343
-	end -- 343
-	if not enabled then -- 344
-		return 1 -- 345
-	end -- 345
-	local t = math.max( -- 347
-		0, -- 347
-		math.min(1, (depth + 44) / 88) -- 347
-	) -- 347
-	return 1 - t * 0.19 -- 348
-end -- 343
-function CameraDirector.prototype.perspectiveX(self, screenX, depth, enabled) -- 355
-	if enabled == nil then -- 355
-		enabled = true -- 355
-	end -- 355
-	if not enabled then -- 356
-		return screenX -- 357
-	end -- 357
-	local cx = self.viewW * 0.5 -- 359
-	local scale = self:depthScale(depth, true) -- 360
-	return cx + (screenX - cx) * scale -- 361
-end -- 355
-function CameraDirector.prototype.worldToScreen(self, wx, wy, depth) -- 365
-	if depth == nil then -- 365
-		depth = 0 -- 365
-	end -- 365
-	if self.projection ~= nil then -- 366
-		return self.projection:worldToScreen(wx, wy, depth) -- 367
-	end -- 367
-	return { -- 369
-		x = self:sx(wx), -- 370
-		y = self:sy(wy, depth) -- 371
-	} -- 371
-end -- 365
-function CameraDirector.prototype.worldToScreenEx(self, wx, wy, depth) -- 376
-	if depth == nil then -- 376
-		depth = 0 -- 376
-	end -- 376
-	if self.projection ~= nil and self.projection.worldToScreenEx ~= nil then -- 377
-		return self.projection:worldToScreenEx(wx, wy, depth) -- 378
-	end -- 378
-	local pt = self:worldToScreen(wx, wy, depth) -- 380
-	return { -- 381
-		x = pt.x, -- 382
-		y = pt.y, -- 383
-		inFront = true, -- 384
-		dirX = pt.x - self.viewW * 0.5, -- 385
-		dirY = pt.y - self.viewH * 0.5 -- 386
-	} -- 386
-end -- 376
-function CameraDirector.prototype.screenToWorld(self, screenX, screenY) -- 391
-	if self.projection ~= nil then -- 392
-		return self.projection:screenToWorld(screenX, screenY) -- 393
-	end -- 393
-	local yOffset = (self.y - 82) * 0.45 -- 395
-	return {x = self.x + (screenX - self.shakeX - self.viewW * 0.5) / self.ppu, y = yOffset + (screenY - self.shakeY - self.groundScreenY) / self.ppu} -- 396
-end -- 391
-return ____exports -- 391
+	return self:worldToScreen(self.x, worldY, depth).y -- 205
+end -- 204
+function CameraDirector.prototype.len(self, worldLen) -- 208
+	return worldLen * self.ppu -- 209
+end -- 208
+function CameraDirector.prototype.worldToScreen(self, x, y, depth) -- 212
+	if depth == nil then -- 212
+		depth = 0 -- 212
+	end -- 212
+	if self.projection ~= nil then -- 212
+		return self.projection:worldToScreen(x, y, depth) -- 214
+	end -- 214
+	return {x = self.viewW * 0.5 + (x - self.x) * self.ppu + self.shakeX + self.kickX, y = self.groundScreenY + y * self.ppu + self.shakeY + self.kickY} -- 216
+end -- 212
+function CameraDirector.prototype.worldToScreenEx(self, x, y, depth) -- 222
+	if depth == nil then -- 222
+		depth = 0 -- 222
+	end -- 222
+	if self.projection ~= nil and self.projection.worldToScreenEx ~= nil then -- 222
+		return self.projection:worldToScreenEx(x, y, depth) -- 224
+	end -- 224
+	local pt = self:worldToScreen(x, y, depth) -- 226
+	return { -- 227
+		x = pt.x, -- 228
+		y = pt.y, -- 229
+		inFront = true, -- 230
+		dirX = pt.x - self.viewW * 0.5, -- 231
+		dirY = pt.y - self.viewH * 0.5 -- 232
+	} -- 232
+end -- 222
+function CameraDirector.prototype.screenToWorld(self, sx, sy, depth) -- 236
+	if depth == nil then -- 236
+		depth = 0 -- 236
+	end -- 236
+	if self.projection ~= nil then -- 236
+		return self.projection:screenToWorld(sx, sy, depth) -- 238
+	end -- 238
+	return { -- 240
+		x = self.x + (sx - self.viewW * 0.5 - self.shakeX - self.kickX) / math.max(0.25, self.ppu), -- 241
+		y = (sy - self.groundScreenY - self.shakeY - self.kickY) / math.max(0.25, self.ppu) -- 242
+	} -- 242
+end -- 236
+function CameraDirector.prototype.screenRay3D(self, sx, sy) -- 246
+	if self.projection ~= nil and self.projection.screenRay3D ~= nil then -- 246
+		return self.projection:screenRay3D(sx, sy) -- 248
+	end -- 248
+	return nil -- 250
+end -- 246
+function CameraDirector.prototype.visibleWorldWidth(self) -- 254
+	return self.viewW / math.max(0.25, self.ppu) -- 255
+end -- 254
+return ____exports -- 254

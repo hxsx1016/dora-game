@@ -12,9 +12,9 @@
 
 | 文件 | 职责说明 |
 | --- | --- |
-| [lowpoly_world.ts](../../Script/watch/fe/scenes/lowpoly_world.ts)（+ `.lua`） | `LowpolyWorldPlugin`（`id = "fe-04-child-lowpoly"`）：严格在 `view.visualMode === "lowpoly"` 且房间为 `outside` / `village` / `forest` / `tower` 时接管非角色渲染；实现城外栈台低模增强（复用 `lowpoly.ts` 的 `buildOutsideJettyLowpoly`）、左端固定旧红布不变式、首次握车柄 0.54s 家人缝布回忆（不中断拉车输入）及北塔低模外景壳体（`drawCutsceneOverlay` 固定返回 `false` 礼让 `fe-05`）；导出 `registerFe04Plugins(fe)` |
-| [village_undertable.ts](../../Script/watch/fe/scenes/village_undertable.ts)（+ `.lua`） | 空村桌下专章（分镜 `F01` 下半）：桌下压迫厚木桌沿与遮住半边院门的前景粗木桌腿（`uiDraw` 前景层真压在 2D 角色之前，暂停态自动切换 `worldArt` 高层兜底）、桌下低机位 `anchorLock`、暗处与灰度可读四要素（拾荒者整双鞋底朝向、暗渠入口 `440`、铁盆 `548`、硬砖 `608`、软土 `272`）、以及砸硬砖（脆响+鞋尖微顿再转向）vs 砸铁盆（盆沿高频阻尼颤动+金属三环余振+鞋底随音转向）双反馈 |
-| [forest_creek.ts](../../Script/watch/fe/scenes/forest_creek.ts)（+ `.lua`） | 密林与溪湾专章（分镜 `F02`）：多层低模古松与山谷雾幕、林径枯枝踩响与小满微顿侧耳听声反馈（不锁移动）、三处可穿透草丛前后分层与犬耳/小满肩线冷月轮廓分离、树根窄洞与旧渠纯自然形体区分（零路牌/灯带）、溪湾脚边水面碎灯倒影（停步持续流动、暂停冻结）与步行上岸拨开前景垂枝显露真北塔灯火 |
+| `lowpoly_world.ts`（+ `.lua`） | `LowpolyWorldPlugin`（`id = "fe-04-child-lowpoly"`）：严格在 `view.visualMode === "lowpoly"` 且房间为 `outside` / `village` / `forest` / `tower` 时接管非角色渲染；实现城外栈台低模增强（复用 `lowpoly.ts` 的 `buildOutsideJettyLowpoly`）、左端固定旧红布不变式、首次握车柄 0.54s 家人缝布回忆（不中断拉车输入）及北塔低模外景壳体（`drawCutsceneOverlay` 固定返回 `false` 礼让 `fe-05`）；导出 `registerFe04Plugins(fe)` |
+| `village_undertable.ts`（+ `.lua`） | 空村桌下专章（分镜 `F01` 下半）：桌下压迫厚木桌沿与遮住半边院门的前景粗木桌腿（`uiDraw` 前景层真压在 2D 角色之前，暂停态自动切换 `worldArt` 高层兜底）、桌下低机位 `anchorLock`、暗处与灰度可读四要素（拾荒者整双鞋底朝向、暗渠入口 `440`、铁盆 `548`、硬砖 `608`、软土 `272`）、以及砸硬砖（脆响+鞋尖微顿再转向）vs 砸铁盆（盆沿高频阻尼颤动+金属三环余振+鞋底随音转向）双反馈 |
+| `forest_creek.ts`（+ `.lua`） | 密林与溪湾专章（分镜 `F02`）：多层低模古松与山谷雾幕、林径枯枝踩响与小满微顿侧耳听声反馈（不锁移动）、三处可穿透草丛前后分层与犬耳/小满肩线冷月轮廓分离、树根窄洞与旧渠纯自然形体区分（零路牌/灯带）、溪湾脚边水面碎灯倒影（停步持续流动、暂停冻结）与步行上岸拨开前景垂枝显露真北塔灯火 |
 | [assets/audio/child/MANIFEST.md](../../assets/audio/child/MANIFEST.md) + 14 份 `.wav` | 16 kHz / 16-bit PCM 单声道离线分轨音频（车轮木声、落窝、缝布回忆、砖面脆响、铁盆撞击与余振、软土消音、枯枝折裂、犬步与警觉、溪水、三房夜风底噪） |
 | [verify-fe04.lua](../../tools/verify-fe04.lua) | 7 组 18 项自动化引擎验收脚本 |
 

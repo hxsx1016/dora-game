@@ -2,7 +2,7 @@ import { App, Cache, Node, Size, Vec2, View } from "Dora";
 import { getActiveTarget } from "Script/watch/target";
 import { ROOMS, roomIndexByKey } from "Script/watch/rooms";
 import { Input } from "Script/watch/input";
-import { Play } from "Script/watch/play";
+import { GATE_COUNT_END, Play } from "Script/watch/play";
 import { isCutsceneBlockingPlay } from "Script/watch/fe/ui/play_prompts";
 import { STEP, StepClock } from "Script/watch/clock";
 import { InputMode, InputModePref, saveControlSettings } from "Script/watch/controls_config";
@@ -1107,7 +1107,10 @@ export function applyChapterPreviewRoute(
     // 防止 storyRoute 落回 undecided 导致小满四房低模、周戍护送背负、工台试握与北塔双结局失活。
     if (roomKey === "gate" || roomKey === "city_night") {
         if (gatePreset === "injured") {
-            targetRun.story.hp = Math.max(1, targetRun.story.maxHp - 1);
+            // 5 血制下 80% 门槛为 4 血；负伤试玩预置为 3/5（60% < 80%），稳进小满独行线
+            targetRun.story.hp = Math.max(1, Math.floor(targetRun.story.maxHp * 0.6));
+        } else if (gatePreset === "full") {
+            targetRun.story.hp = targetRun.story.maxHp;
         }
         return;
     }
@@ -1119,7 +1122,7 @@ export function applyChapterPreviewRoute(
         || (roomKey === "tower" && routeOverride !== "soldier")) {
         targetRun.story.route = "child";
         targetRun.story.settled = true;
-        targetRun.story.countTick = 1440;
+        targetRun.story.countTick = GATE_COUNT_END;
     } else if (roomKey === "gatepath" || roomKey === "north_road" || roomKey.indexOf("escort") === 0
         || (roomKey === "tower" && routeOverride === "soldier")) {
         targetRun.story.route = "soldier";
@@ -1127,7 +1130,7 @@ export function applyChapterPreviewRoute(
         targetRun.joined = true;
         targetRun.story.handDone = true;
         targetRun.story.tied = true;
-        targetRun.story.hpAtGate = targetRun.story.maxHpAtGate = 3;
+        targetRun.story.hpAtGate = targetRun.story.maxHpAtGate = targetRun.story.maxHp;
         if (roomKey.indexOf("escort") === 0) {
             targetRun.story.carry = true;
         }

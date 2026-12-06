@@ -221,7 +221,148 @@ function drawVerdictBadge(
     texts.put("xs", label, x + 28, y + h * 0.5, toColor(ok ? PALETTE.textBright : PALETTE.crimsonCore, Math.round(248 * alpha)), 0, 0.5, TextAlign.Left, 0.4, 0.96, 0.08);
 }
 
-/** 迷你浮空键帽标签（绘制在 uiInkDraw + texts 上，位于实机精灵上方） */
+/** 明代《武备志》木刻墨线小人（取代旧 2D 像素贴片，用于图解动态演练） */
+function drawInkTacticalFigure(
+    bgDraw: DrawNode.Type,
+    inkDraw: DrawNode.Type,
+    x: number,
+    y: number,
+    h: number,
+    role: "zhoushu" | "xiaoman" | "enemy" | "scavenger",
+    pose: "idle" | "run" | "cover" | "fire" | "roll" | "crouch" | "fear" | "down" | "hit" | "push" | "knock" = "idle",
+    facing: number = 1,
+    alpha: number = 1,
+    stepPhase: number = 0,
+): void {
+    const a = Math.round(240 * Math.max(0.15, Math.min(1, alpha)));
+    const accent = role === "zhoushu"
+        ? PALETTE.cyanCore
+        : role === "xiaoman"
+            ? PALETTE.amberCore
+            : role === "scavenger"
+                ? PALETTE.amber
+                : PALETTE.rouge;
+    const fillCol = role === "zhoushu"
+        ? Color(24, 38, 52, Math.round(220 * alpha))
+        : role === "xiaoman"
+            ? Color(42, 30, 26, Math.round(220 * alpha))
+            : Color(34, 22, 26, Math.round(220 * alpha));
+    const lineCol = toColor(pose === "hit" ? PALETTE.rouge : accent, a);
+    const f = facing >= 0 ? 1 : -1;
+
+    if (pose === "down") {
+        bgDraw.drawRect(Rect(x - h * 0.42, y + 3, h * 0.84, h * 0.18), fillCol);
+        inkDraw.drawRect(Rect(x - h * 0.42, y + 3, h * 0.84, h * 0.18), Color(0, 0, 0, 0), 1.3, lineCol);
+        inkDraw.drawDot(Vec2(x + f * h * 0.34, y + h * 0.15), h * 0.10, lineCol);
+        return;
+    }
+    if (pose === "roll") {
+        bgDraw.drawDot(Vec2(x, y + h * 0.28), h * 0.24, fillCol);
+        drawThinRing(inkDraw, Vec2(x, y + h * 0.28), h * 0.24, 1.8, lineCol);
+        inkDraw.drawArc(Vec2(x, y + h * 0.28), h * 0.32, -40, 120, 1.4, toColor(PALETTE.cyanCore, Math.round(180 * alpha)));
+        return;
+    }
+
+    const crouchScale = (pose === "crouch" || pose === "cover" || pose === "fear") ? 0.68 : 1.0;
+    const hh = h * crouchScale;
+    const bodyW = h * (role === "xiaoman" ? 0.28 : 0.30);
+    const headR = h * (role === "xiaoman" ? 0.125 : 0.115);
+    const hipY = y + hh * 0.34;
+    const shY = y + hh * 0.72;
+    const headY = y + hh * 0.88;
+    const stride = pose === "run" || pose === "push" ? Math.sin(stepPhase * Math.PI * 2) * h * 0.14 : h * 0.08;
+
+    // 腿足
+    inkDraw.drawSegment(Vec2(x - bodyW * 0.2, hipY), Vec2(x - stride, y + 2), 2.1, lineCol);
+    inkDraw.drawSegment(Vec2(x + bodyW * 0.2, hipY), Vec2(x + stride, y + 2), 2.1, lineCol);
+    // 明代曳撒 / 袄裙躯干剪影
+    bgDraw.drawPolygon([
+        Vec2(x - bodyW * 0.52, hipY - hh * 0.06),
+        Vec2(x + bodyW * 0.52, hipY - hh * 0.06),
+        Vec2(x + bodyW * 0.42, shY),
+        Vec2(x - bodyW * 0.42, shY),
+    ], fillCol);
+    inkDraw.drawSegment(Vec2(x - bodyW * 0.48, hipY - hh * 0.04), Vec2(x - bodyW * 0.40, shY), 1.5, lineCol);
+    inkDraw.drawSegment(Vec2(x + bodyW * 0.48, hipY - hh * 0.04), Vec2(x + bodyW * 0.40, shY), 1.5, lineCol);
+    inkDraw.drawSegment(Vec2(x - bodyW * 0.42, shY), Vec2(x + bodyW * 0.42, shY), 1.5, lineCol);
+    // 小满标志性母缝红布包点缀
+    if (role === "xiaoman") {
+        bgDraw.drawRect(Rect(x - f * bodyW * 0.56 - 4, hipY + hh * 0.06, 8, 9), toColor(PALETTE.rouge, a));
+    }
+    // 头部与明代帽饰（斗笠/头巾/网巾）
+    bgDraw.drawDot(Vec2(x, headY), headR, fillCol);
+    drawThinRing(inkDraw, Vec2(x, headY), headR, 1.5, lineCol);
+    if (role === "enemy") {
+        inkDraw.drawSegment(Vec2(x - headR * 1.45, headY + headR * 0.45), Vec2(x + headR * 1.45, headY + headR * 0.45), 1.8, lineCol);
+    }
+    // 臂与鸟铳/提灯
+    if (pose === "fire") {
+        inkDraw.drawSegment(Vec2(x + f * bodyW * 0.2, shY - 2), Vec2(x + f * h * 0.56, shY + 1), 2.4, toColor(PALETTE.amberCore, a));
+    } else if (pose === "push" || pose === "knock") {
+        inkDraw.drawSegment(Vec2(x + f * bodyW * 0.25, shY - 2), Vec2(x + f * h * 0.36, shY - 4), 2.0, lineCol);
+    } else if (role === "scavenger") {
+        inkDraw.drawSegment(Vec2(x + f * bodyW * 0.3, shY - 3), Vec2(x + f * h * 0.32, shY - 10), 1.6, lineCol);
+        inkDraw.drawDot(Vec2(x + f * h * 0.32, shY - 15), 4.2, toColor(PALETTE.amberCore, a));
+    }
+}
+
+/** 明代木刻道具图解（石掩体、木栏、红布车、长木桌、瓶架、铁盆） */
+function drawInkTacticalProp(
+    bgDraw: DrawNode.Type,
+    inkDraw: DrawNode.Type,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    kind: "stone" | "wood" | "cart" | "table" | "rack" | "basin" | "basin_tilt" | "bottle" | "soft" | "brick",
+): void {
+    if (kind === "stone" || kind === "wood") {
+        const col = kind === "stone" ? Color(48, 56, 68, 232) : Color(66, 46, 30, 232);
+        const bd = kind === "stone" ? PALETTE.silkLine : PALETTE.amber;
+        bgDraw.drawRect(Rect(x - w * 0.5, y, w, h), col);
+        inkDraw.drawRect(Rect(x - w * 0.5, y, w, h), Color(0, 0, 0, 0), 1.4, toColor(bd, 215));
+        inkDraw.drawSegment(Vec2(x - w * 0.42, y + h * 0.5), Vec2(x + w * 0.42, y + h * 0.5), 0.9, toColor(bd, 125));
+    } else if (kind === "cart") {
+        bgDraw.drawRect(Rect(x - w * 0.45, y + h * 0.24, w * 0.9, h * 0.52), Color(62, 42, 28, 230));
+        bgDraw.drawPolygon([
+            Vec2(x - w * 0.42, y + h * 0.72),
+            Vec2(x + w * 0.42, y + h * 0.72),
+            Vec2(x + w * 0.34, y + h * 1.02),
+            Vec2(x - w * 0.32, y + h * 0.98),
+        ], toColor(PALETTE.rouge, 232));
+        inkDraw.drawRect(Rect(x - w * 0.45, y + h * 0.24, w * 0.9, h * 0.52), Color(0, 0, 0, 0), 1.3, toColor(PALETTE.amberCore, 220));
+        drawThinRing(inkDraw, Vec2(x - w * 0.24, y + h * 0.18), h * 0.18, 1.8, toColor(PALETTE.silkLine, 225));
+        drawThinRing(inkDraw, Vec2(x + w * 0.24, y + h * 0.18), h * 0.18, 1.8, toColor(PALETTE.silkLine, 225));
+    } else if (kind === "table") {
+        bgDraw.drawRect(Rect(x - w * 0.5, y + h * 0.76, w, h * 0.22), Color(64, 46, 32, 234));
+        inkDraw.drawRect(Rect(x - w * 0.5, y + h * 0.76, w, h * 0.22), Color(0, 0, 0, 0), 1.3, toColor(PALETTE.amber, 215));
+        inkDraw.drawSegment(Vec2(x - w * 0.42, y), Vec2(x - w * 0.42, y + h * 0.76), 2.6, toColor(PALETTE.amber, 205));
+        inkDraw.drawSegment(Vec2(x + w * 0.42, y), Vec2(x + w * 0.42, y + h * 0.76), 2.6, toColor(PALETTE.amber, 205));
+    } else if (kind === "rack") {
+        bgDraw.drawRect(Rect(x - w * 0.4, y - h * 0.4, w * 0.8, h * 0.8), Color(46, 36, 28, 220));
+        inkDraw.drawRect(Rect(x - w * 0.4, y - h * 0.4, w * 0.8, h * 0.8), Color(0, 0, 0, 0), 1.2, toColor(PALETTE.amberCore, 200));
+        inkDraw.drawDot(Vec2(x - 5, y), 3.2, toColor(PALETTE.cyanCore, 220));
+        inkDraw.drawDot(Vec2(x + 5, y), 3.2, toColor(PALETTE.cyanCore, 220));
+    } else if (kind === "basin" || kind === "basin_tilt") {
+        const tilt = kind === "basin_tilt" ? 6 : 0;
+        bgDraw.drawPolygon([
+            Vec2(x - w * 0.44, y + tilt),
+            Vec2(x + w * 0.44, y - tilt),
+            Vec2(x + w * 0.34, y - h * 0.42 - tilt * 0.4),
+            Vec2(x - w * 0.34, y - h * 0.42 + tilt * 0.4),
+        ], Color(72, 76, 86, 232));
+        inkDraw.drawSegment(Vec2(x - w * 0.44, y + tilt), Vec2(x + w * 0.44, y - tilt), 2.0, toColor(PALETTE.amberCore, 235));
+    } else if (kind === "bottle") {
+        bgDraw.drawDot(Vec2(x, y), 5.5, toColor(PALETTE.cyanCore, 235));
+        inkDraw.drawSegment(Vec2(x, y + 3), Vec2(x + 3, y + 9), 2.2, toColor(PALETTE.textBright, 240));
+    } else if (kind === "soft" || kind === "brick") {
+        const col = kind === "soft" ? Color(48, 56, 42, 220) : Color(64, 68, 78, 226);
+        bgDraw.drawRect(Rect(x - w * 0.5, y - h * 0.5, w, h), col);
+        inkDraw.drawRect(Rect(x - w * 0.5, y - h * 0.5, w, h), Color(0, 0, 0, 0), 0.9, toColor(kind === "soft" ? PALETTE.emeraldDim : PALETTE.silkDim, 180));
+    }
+}
+
+/** 迷你浮空键帽标签（绘制在 uiInkDraw + texts 上） */
 function drawFloatingKeyBadge(
     uiInkDraw: DrawNode.Type,
     texts: TextPool,
@@ -1071,18 +1212,18 @@ export class TutorialBookRenderer {
             const depthShift = t > 0.35 && t < 0.75 ? 20 : 0;
             const scale = depthShift > 0 ? 0.88 : 1.0;
             uiInkDraw.drawSegment(Vec2(stX + 18, gY + 22), Vec2(stX + stW - 18, gY + 22), 0.7, toColor(PALETTE.cyanDim, 110));
-            uiArt.tryPlace("soldier_run", "p1_act_move", walkX, gY + depthShift, 84 * scale, 108 * scale, { frame: runFrame, facing, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, walkX, gY + depthShift, 86 * scale, "zhoushu", "run", facing, 1, this.time * 1.6);
             if (depthShift > 0) {
                 drawArrowSegment(uiInkDraw, walkX, gY + 6, walkX, gY + 24, toColor(PALETTE.cyanCore, 220), 1.6);
             }
         } else if (spec.id === "cover") {
             const covX = cx + 8;
-            uiArt.tryPlace("cover_stone", "p1_act_cov_st", covX, gY, 54, 48, { layer: 2 });
-            uiArt.tryPlace("soldier_cover", "p1_act_cov_zs", covX - 38, gY, 84, 104, { facing: 1, layer: 4 });
+            drawInkTacticalProp(uiDraw, uiInkDraw, covX, gY, 50, 44, "stone");
+            drawInkTacticalFigure(uiDraw, uiInkDraw, covX - 38, gY, 84, "zhoushu", "cover", 1);
             if (t > 0.35 && t < 0.75) {
                 drawArrowSegment(uiInkDraw, stX + stW - 14, gY + 34, covX + 26, gY + 34, toColor(PALETTE.rouge, 235), 2.0);
                 fillRadialGlow(uiGlow, covX + 24, gY + 34, 18, 18, toColor(PALETTE.amberCore, 110), Color(244, 234, 214, 0), 8);
-                uiArt.tryPlace("fe_vfx_hit_spark", "p1_act_cov_sp", covX + 24, gY + 34, 24, 24, { layer: 5 });
+                drawDiamond(uiInkDraw, covX + 24, gY + 34, 7, 7, toColor(PALETTE.amberCore, 240));
             }
             uiInkDraw.drawArc(Vec2(covX - 10, gY + 32), 24, -55, 55, 2.0, toColor(PALETTE.emerald, 235));
         } else if (spec.id === "fire") {
@@ -1090,41 +1231,41 @@ export class TutorialBookRenderer {
             const ex = stX + stW * 0.76;
             const firing = t > 0.35 && t < 0.72;
             const enemyDown = t > 0.52;
-            uiArt.tryPlace(firing ? "soldier_fire" : "soldier_idle", "p1_act_fire_zs", sx, gY, 90, 108, { facing: 1, layer: 4 });
-            uiArt.tryPlace(enemyDown ? "enemy_down" : "enemy_aim", "p1_act_fire_en", ex, gY, 72, 100, { facing: -1, layer: 3, refHeight: 63 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, sx, gY, 86, "zhoushu", firing ? "fire" : "idle", 1);
+            drawInkTacticalFigure(uiDraw, uiInkDraw, ex, gY, 82, "enemy", enemyDown ? "down" : "fire", -1);
             if (firing) {
-                uiArt.tryPlace("fe_vfx_muzzle", "p1_act_fire_mz", sx + 54, gY + 72, 24, 16, { layer: 5 });
-                uiInkDraw.drawSegment(Vec2(sx + 58, gY + 72), Vec2(ex - 12, gY + (enemyDown ? 26 : 68)), 2.0, toColor(PALETTE.amberCore, 235));
-                fillRadialGlow(uiGlow, sx + 56, gY + 72, 18, 14, toColor(PALETTE.amberCore, 95), Color(244, 234, 214, 0), 8);
+                drawDiamond(uiInkDraw, sx + 48, gY + 62, 6, 4, toColor(PALETTE.amberCore, 245));
+                uiInkDraw.drawSegment(Vec2(sx + 50, gY + 62), Vec2(ex - 12, gY + (enemyDown ? 20 : 58)), 2.0, toColor(PALETTE.amberCore, 235));
+                fillRadialGlow(uiGlow, sx + 48, gY + 62, 18, 14, toColor(PALETTE.amberCore, 95), Color(244, 234, 214, 0), 8);
             }
         } else if (spec.id === "interact") {
             const pushPhase = t < 0.5;
             if (pushPhase) {
                 const shift = (t / 0.5) * 44;
-                uiArt.tryPlace("prop_cart", "p1_act_int_cart", stX + stW * 0.44 + shift, gY, 64, 46, { layer: 3 });
-                uiArt.tryPlace("soldier_push", "p1_act_int_zs", stX + stW * 0.25 + shift, gY, 84, 104, { frame: runFrame, facing: 1, layer: 4 });
+                drawInkTacticalProp(uiDraw, uiInkDraw, stX + stW * 0.44 + shift, gY, 58, 42, "cart");
+                drawInkTacticalFigure(uiDraw, uiInkDraw, stX + stW * 0.25 + shift, gY, 84, "zhoushu", "push", 1, 1, this.time * 1.4);
             } else {
                 const sub = (t - 0.5) / 0.5;
-                uiArt.tryPlace("soldier_knock", "p1_act_int_kn", cx - 28, gY, 82, 104, { frame: Math.floor(sub * 4) % 2, facing: 1, layer: 4 });
-                uiArt.tryPlace(sub > 0.6 ? "child_idle" : "child_fear", "p1_act_int_xm", cx + 28, gY, 56, 78, { facing: -1, layer: 4 });
+                drawInkTacticalFigure(uiDraw, uiInkDraw, cx - 28, gY, 84, "zhoushu", "knock", 1);
+                drawInkTacticalFigure(uiDraw, uiInkDraw, cx + 28, gY, 64, "xiaoman", sub > 0.6 ? "idle" : "fear", -1);
                 if (sub > 0.6) {
-                    drawCheckMark(uiInkDraw, cx + 28, gY + 90, 7, toColor(PALETTE.emerald, 240));
+                    drawCheckMark(uiInkDraw, cx + 28, gY + 74, 7, toColor(PALETTE.emerald, 240));
                 }
             }
         } else if (spec.id === "jump") {
             const dash = t < 0.6 ? (t / 0.6) : 1;
             const px = stX + stW * (0.24 + 0.48 * dash);
             const rolling = t > 0.12 && t < 0.58;
-            uiArt.tryPlace(rolling ? "soldier_roll" : "soldier_idle", "p1_act_jmp_zs", px, gY, 86, 104, { facing: 1, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, px, gY, 84, "zhoushu", rolling ? "roll" : "idle", 1);
             if (rolling) {
-                uiInkDraw.drawSegment(Vec2(stX + 18, gY + 64), Vec2(stX + stW - 18, gY + 64), 1.6, toColor(PALETTE.rouge, 210));
+                uiInkDraw.drawSegment(Vec2(stX + 18, gY + 56), Vec2(stX + stW - 18, gY + 56), 1.6, toColor(PALETTE.rouge, 210));
             }
         } else {
             // crouch under table
-            uiArt.tryPlace("prop_table", "p1_act_crc_tb", cx, gY, 106, 62, { layer: 2 });
+            drawInkTacticalProp(uiDraw, uiInkDraw, cx, gY, 106, 56, "table");
             const px = stX + stW * (0.16 + 0.68 * t);
             const under = px > cx - 64 && px < cx + 64;
-            uiArt.tryPlace(under ? "child_crouch" : "child_run", "p1_act_crc_xm", px, gY, 64, 78, { frame: runFrame, facing: 1, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, px, gY, 64, "xiaoman", under ? "crouch" : "run", 1, 1, this.time * 1.8);
             drawThinRing(uiInkDraw, Vec2(px, gY + 8), under ? 15 : 25, 1.5, toColor(PALETTE.emerald, 205));
         }
 
@@ -1209,7 +1350,7 @@ export class TutorialBookRenderer {
         const barX = topRect.x + topRect.width * 0.47;
         const goalX = topRect.x + topRect.width * 0.74;
 
-        uiArt.tryPlace("cover_wood", "tut_p2_bar", barX, laneMidY, 74, 56, { layer: 4 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, barX, laneMidY, 68, 48, "wood");
         // 发光目标圈 + 青铜司南菱标
         const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.2);
         fillRadialGlow(uiGlow, goalX, laneFarY + 26, 30 * pulse, 24 * pulse, toColor(PALETTE.amberCore, 72), Color(244, 234, 214, 0), 10);
@@ -1257,9 +1398,7 @@ export class TutorialBookRenderer {
             reached = true;
         }
 
-        // 里侧深度在木栏之后（layer 3 < 木栏 layer 4），真实体现前后遮挡关系！
-        const zsLayer = zy > laneMidY + 10 ? 3 : 5;
-        uiArt.tryPlace(moving ? "soldier_run" : "soldier_idle", "tut_p2_hero", zx, zy, 86 * zScale, 108 * zScale, { frame: runFrame, facing: 1, layer: zsLayer });
+        drawInkTacticalFigure(uiDraw, uiInkDraw, zx, zy, 88 * zScale, "zhoushu", moving ? "run" : "idle", 1, 1, this.time * 1.7);
 
         if (showUpKey) {
             drawFloatingKeyBadge(uiInkDraw, texts, zx, zy + 114 * zScale, mode === "kbm" ? "按 W 切里侧" : "上推切里侧", PALETTE.cyanCore, 1);
@@ -1285,8 +1424,8 @@ export class TutorialBookRenderer {
                 const icy = ry + rowH * 0.46;
                 if (bi === 0) {
                     const roleFlip = Math.floor(this.time / 2.2) % 2 === 0;
-                    uiArt.tryPlace("soldier_idle", "tut_p2_zs_mini_p", stage.x + 40, icy - 6, 46, 64, { opacity: roleFlip ? 1.0 : 0.42, layer: 4 });
-                    uiArt.tryPlace("child_idle", "tut_p2_xm_mini_p", stage.x + 82, icy - 6, 34, 48, { opacity: roleFlip ? 0.42 : 1.0, layer: 4 });
+                    drawInkTacticalFigure(uiDraw, uiInkDraw, stage.x + 40, icy - 20, 48, "zhoushu", "idle", 1, roleFlip ? 1.0 : 0.42);
+                    drawInkTacticalFigure(uiDraw, uiInkDraw, stage.x + 82, icy - 18, 38, "xiaoman", "idle", 1, roleFlip ? 0.42 : 1.0);
                     texts.put("sm", roleFlip ? "当前控周戍" : "当前控小满", stage.x + 118, icy + 12, toColor(roleFlip ? PALETTE.cyanCore : PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
                     texts.put("xs", "顶栏印章标当前主角", stage.x + 118, icy - 12, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.90, 0.08);
                 } else if (bi === 1) {
@@ -1313,8 +1452,8 @@ export class TutorialBookRenderer {
         uiDraw.drawRect(c1, Color(14, 18, 28, 224));
         uiInkDraw.drawRect(c1, Color(0, 0, 0, 0), 0.9, toColor(PALETTE.cyanDim, 155));
         const roleFlip = Math.floor(this.time / 2.2) % 2 === 0;
-        uiArt.tryPlace("soldier_idle", "tut_p2_zs_mini", c1.x + 48, c1.y + 24, 52, 74, { opacity: roleFlip ? 1.0 : 0.45, layer: 4 });
-        uiArt.tryPlace("child_idle", "tut_p2_xm_mini", c1.x + 98, c1.y + 24, 42, 60, { opacity: roleFlip ? 0.45 : 1.0, layer: 4 });
+        drawInkTacticalFigure(uiDraw, uiInkDraw, c1.x + 48, c1.y + 20, 58, "zhoushu", "idle", 1, roleFlip ? 1.0 : 0.45);
+        drawInkTacticalFigure(uiDraw, uiInkDraw, c1.x + 98, c1.y + 20, 46, "xiaoman", "idle", 1, roleFlip ? 0.45 : 1.0);
         // 角色印章
         const sealX = c1.x + 144;
         const sealY = c1.y + botH - 44;
@@ -1413,20 +1552,20 @@ export class TutorialBookRenderer {
         const covX1 = left.x + pad + innerW * 0.46;
         const enX1 = left.x + pad + innerW * 0.84;
         const zsX1 = covX1 - 44;
-        uiArt.tryPlace("cover_stone", "tut_p3_cov1", covX1, gTop, 56, 52, { layer: 3 });
-        uiArt.tryPlace("soldier_cover", "tut_p3_zs1", zsX1, gTop, 82, 102, { facing: 1, layer: 4 });
-        uiArt.tryPlace("enemy_aim", "tut_p3_en1", enX1, gTop, 74, 98, { facing: -1, layer: 3 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, covX1, gTop, 52, 46, "stone");
+        drawInkTacticalFigure(uiDraw, uiInkDraw, zsX1, gTop, 82, "zhoushu", "cover", 1);
+        drawInkTacticalFigure(uiDraw, uiInkDraw, enX1, gTop, 78, "enemy", "fire", -1);
 
         if (aiming) {
-            uiInkDraw.drawSegment(Vec2(enX1 - 32, gTop + 70), Vec2(covX1 + 26, gTop + 38), 1.5, toColor(PALETTE.rouge, 215));
+            uiInkDraw.drawSegment(Vec2(enX1 - 32, gTop + 56), Vec2(covX1 + 26, gTop + 34), 1.5, toColor(PALETTE.rouge, 215));
         } else if (firing) {
-            uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_mz1", enX1 - 36, gTop + 70, 26, 18, { facing: -1, layer: 5 });
-            uiInkDraw.drawSegment(Vec2(enX1 - 34, gTop + 70), Vec2(covX1 + 26, gTop + 38), 2.4, toColor(PALETTE.amberCore, 245));
-            uiArt.tryPlace("fe_vfx_hit_spark", "tut_p3_sp1", covX1 + 24, gTop + 38, 28, 28, { layer: 5 });
-            fillRadialGlow(uiGlow, covX1 + 24, gTop + 38, 22, 22, toColor(PALETTE.amberCore, 120), Color(244, 234, 214, 0), 8);
+            drawDiamond(uiInkDraw, enX1 - 34, gTop + 56, 6, 4, toColor(PALETTE.amberCore, 245));
+            uiInkDraw.drawSegment(Vec2(enX1 - 34, gTop + 56), Vec2(covX1 + 26, gTop + 34), 2.4, toColor(PALETTE.amberCore, 245));
+            drawDiamond(uiInkDraw, covX1 + 24, gTop + 34, 7, 7, toColor(PALETTE.amberCore, 240));
+            fillRadialGlow(uiGlow, covX1 + 24, gTop + 34, 22, 22, toColor(PALETTE.amberCore, 120), Color(244, 234, 214, 0), 8);
         }
         uiInkDraw.drawArc(Vec2(covX1 - 12, gTop + 36), 24, -55, 55, 2.2, toColor(PALETTE.emerald, hitPhase ? 250 : 175));
-        drawFloatingKeyBadge(uiInkDraw, texts, zsX1, gTop + 106, coverKey, PALETTE.emerald, aiming ? 1 : 0.4);
+        drawFloatingKeyBadge(uiInkDraw, texts, zsX1, gTop + 88, coverKey, PALETTE.emerald, aiming ? 1 : 0.4);
         drawVerdictBadge(uiDraw, uiInkDraw, texts, left.x + pad + 10, topSceneY + sceneH - 34, 118, 26, true, "背面挡住", hitPhase ? 1 : 0.78);
 
         // 下分屏：✕ 站在来敌同一侧（暴露挨枪）
@@ -1438,25 +1577,25 @@ export class TutorialBookRenderer {
         const covX2 = left.x + pad + innerW * 0.34;
         const zsX2 = covX2 + 46;
         const enX2 = left.x + pad + innerW * 0.84;
-        uiArt.tryPlace("cover_stone", "tut_p3_cov2", covX2, gBot, 56, 52, { layer: 3 });
-        uiArt.tryPlace(hitPhase ? "soldier_hit" : "soldier_cover", "tut_p3_zs2", zsX2, gBot, 82, 102, { facing: 1, layer: 4 });
-        uiArt.tryPlace("enemy_aim", "tut_p3_en2", enX2, gBot, 74, 98, { facing: -1, layer: 3 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, covX2, gBot, 52, 46, "stone");
+        drawInkTacticalFigure(uiDraw, uiInkDraw, zsX2, gBot, 82, "zhoushu", hitPhase ? "hit" : "cover", 1);
+        drawInkTacticalFigure(uiDraw, uiInkDraw, enX2, gBot, 78, "enemy", "fire", -1);
 
         if (aiming) {
-            uiInkDraw.drawSegment(Vec2(enX2 - 32, gBot + 70), Vec2(zsX2 + 12, gBot + 60), 1.6, toColor(PALETTE.rouge, 235));
+            uiInkDraw.drawSegment(Vec2(enX2 - 32, gBot + 56), Vec2(zsX2 + 12, gBot + 48), 1.6, toColor(PALETTE.rouge, 235));
         } else if (firing) {
-            uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_mz2", enX2 - 36, gBot + 70, 26, 18, { facing: -1, layer: 5 });
-            uiInkDraw.drawSegment(Vec2(enX2 - 34, gBot + 70), Vec2(zsX2 + 10, gBot + 60), 2.6, toColor(PALETTE.rouge, 250));
-            fillRadialGlow(uiGlow, zsX2 + 8, gBot + 60, 26, 26, toColor(PALETTE.rouge, 140), Color(182, 58, 56, 0), 8);
+            drawDiamond(uiInkDraw, enX2 - 34, gBot + 56, 6, 4, toColor(PALETTE.amberCore, 245));
+            uiInkDraw.drawSegment(Vec2(enX2 - 34, gBot + 56), Vec2(zsX2 + 10, gBot + 48), 2.6, toColor(PALETTE.rouge, 250));
+            fillRadialGlow(uiGlow, zsX2 + 8, gBot + 48, 26, 26, toColor(PALETTE.rouge, 140), Color(182, 58, 56, 0), 8);
         }
         drawVerdictBadge(uiDraw, uiInkDraw, texts, left.x + pad + 10, botSceneY + sceneH - 34, 118, 26, false, "正面挨枪", hitPhase ? 1 : 0.78);
 
-        texts.put("xs", "站掩体背面按 [" + coverKey + "] 贴靠", left.x + left.width * 0.5, left.y + 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
+        texts.put("xs", "站掩体背面按 [" + coverKey + "] 贴靠 · 城门守住 4/5 血入双人线", left.x + left.width * 0.5, left.y + 22, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.94, 0.08);
 
-        // ---------- 右上小格：翻滚躲线 + 瞄准反击 ----------
+        // ---------- 右上小格：全向无敌翻滚 + 瞄射火药桶 ----------
         uiDraw.drawRect(rTop, Color(13, 17, 26, 232));
         drawFiligreeCorners(uiInkDraw, uiArt, "tut_p3_rt", rTop.x, rTop.y, rTop.width, rTop.height, PALETTE.rougeSoft, 0.72, 18, true, 2);
-        texts.put("sm", "翻滚躲红线 · 瞄准反击", rTop.x + 20, rTop.y + rTop.height - 24, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
+        texts.put("sm", "全向翻滚躲线 · 3D 瞄准反击", rTop.x + 20, rTop.y + rTop.height - 24, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 0.8, 0.98, 0.08);
 
         const gRT = rTop.y + 46;
         uiInkDraw.drawSegment(Vec2(rTop.x + 20, gRT), Vec2(rTop.x + rTop.width - 20, gRT), 1.0, toColor(PALETTE.silkDim, 130));
@@ -1464,29 +1603,29 @@ export class TutorialBookRenderer {
         const rEnX = rTop.x + rTop.width * 0.78;
         let rZsX = rTop.x + rTop.width * 0.24;
         if (rc < 0.26) {
-            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 70), Vec2(rZsX + 12, gRT + 70), 1.6, toColor(PALETTE.rouge, 225));
-            uiArt.tryPlace("soldier_idle", "tut_p3_rzs", rZsX, gRT, 82, 102, { facing: 1, layer: 4 });
-            uiArt.tryPlace("enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
-            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 108, jumpKey, PALETTE.cyan, 1);
+            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 56), Vec2(rZsX + 12, gRT + 56), 1.6, toColor(PALETTE.rouge, 225));
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rZsX, gRT, 80, "zhoushu", "idle", 1);
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rEnX, gRT, 76, "enemy", "fire", -1);
+            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 94, jumpKey, PALETTE.cyan, 1);
         } else if (rc < 0.54) {
             const k = (rc - 0.26) / 0.28;
             rZsX = rTop.x + rTop.width * (0.24 + 0.18 * k);
-            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 70), Vec2(rTop.x + 26, gRT + 70), 1.4, toColor(PALETTE.rouge, 170));
-            uiArt.tryPlace("soldier_roll", "tut_p3_rzs", rZsX, gRT, 84, 96, { facing: 1, layer: 4 });
-            uiArt.tryPlace("enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
+            uiInkDraw.drawSegment(Vec2(rEnX - 30, gRT + 56), Vec2(rTop.x + 26, gRT + 56), 1.4, toColor(PALETTE.rouge, 170));
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rZsX, gRT, 80, "zhoushu", "roll", 1);
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rEnX, gRT, 76, "enemy", "fire", -1);
         } else {
             rZsX = rTop.x + rTop.width * 0.42;
             const shot = rc < 0.74;
             const down = rc > 0.64;
-            uiArt.tryPlace(shot ? "soldier_fire" : "soldier_idle", "tut_p3_rzs", rZsX, gRT, 86, 102, { facing: 1, layer: 4 });
-            uiArt.tryPlace(down ? "enemy_down" : "enemy_aim", "tut_p3_ren", rEnX, gRT, 74, 98, { facing: -1, layer: 3, refHeight: 63 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rZsX, gRT, 80, "zhoushu", shot ? "fire" : "idle", 1);
+            drawInkTacticalFigure(uiDraw, uiInkDraw, rEnX, gRT, 76, "enemy", down ? "down" : "fire", -1);
             if (shot) {
-                uiArt.tryPlace("fe_vfx_muzzle", "tut_p3_rmz", rZsX + 50, gRT + 68, 24, 16, { layer: 5 });
-                uiInkDraw.drawSegment(Vec2(rZsX + 54, gRT + 68), Vec2(rEnX - 12, gRT + (down ? 24 : 66)), 2.2, toColor(PALETTE.amberCore, 245));
+                drawDiamond(uiInkDraw, rZsX + 46, gRT + 56, 6, 4, toColor(PALETTE.amberCore, 245));
+                uiInkDraw.drawSegment(Vec2(rZsX + 48, gRT + 56), Vec2(rEnX - 12, gRT + (down ? 20 : 54)), 2.2, toColor(PALETTE.amberCore, 245));
             }
-            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 108, fireKey, PALETTE.rouge, shot ? 1 : 0.4);
+            drawFloatingKeyBadge(uiInkDraw, texts, rZsX, gRT + 94, fireKey, PALETTE.rouge, shot ? 1 : 0.4);
         }
-        texts.put("xs", "[" + jumpKey + "] 翻滚/翻越  ·  [" + fireKey + "] 瞄射", rTop.x + rTop.width * 0.5, rTop.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.08);
+        texts.put("xs", "[" + jumpKey + "] 无敌翻滚  ·  [" + fireKey + "] 瞄射敌兵/火药桶", rTop.x + rTop.width * 0.5, rTop.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, 0.92, 0.08);
 
         // ---------- 右下小格：推红布车 + 连按两下安抚小满 ----------
         uiDraw.drawRect(rBot, Color(13, 17, 26, 232));
@@ -1506,10 +1645,10 @@ export class TutorialBookRenderer {
         const dockX = subX1 + subW * 0.76;
         drawThinRing(uiInkDraw, Vec2(dockX, gRB + 8), 15, 1.6, toColor(PALETTE.amberCore, 215));
         const cartX = subX1 + subW * 0.44 + (dockX - (subX1 + subW * 0.44)) * pushFrac;
-        uiArt.tryPlace("prop_cart", "tut_p3_cart", cartX, gRB, 58, 42, { layer: 3 });
-        uiArt.tryPlace("soldier_push", "tut_p3_pzs", cartX - 42, gRB, 76, 94, { frame: Math.floor(this.time * 6) % 2, facing: 1, layer: 4 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, cartX, gRB, 54, 38, "cart");
+        drawInkTacticalFigure(uiDraw, uiInkDraw, cartX - 38, gRB, 74, "zhoushu", "push", 1, 1, this.time * 1.4);
         if (pushFrac >= 0.98) {
-            drawCheckMark(uiInkDraw, dockX, gRB + 58, 7, toColor(PALETTE.emerald, 245));
+            drawCheckMark(uiInkDraw, dockX, gRB + 54, 7, toColor(PALETTE.emerald, 245));
         }
         texts.put("xs", "握柄 [" + interKey + "] 推入", subX1 + subW * 0.5, rBot.y + 20, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.90, 0.08);
 
@@ -1520,8 +1659,8 @@ export class TutorialBookRenderer {
         const calmed = cc > 0.65;
         const xmX = subX2 + subW * 0.68;
         const czsX = subX2 + subW * 0.32;
-        uiArt.tryPlace(calmed ? "child_idle" : "child_fear", "tut_p3_cxm", xmX, gRB, 52, 72, { facing: -1, layer: 4 });
-        uiArt.tryPlace(calmed ? "soldier_idle" : "soldier_knock", "tut_p3_czs", czsX, gRB, 76, 94, { frame: Math.floor(this.time * 5) % 2, facing: 1, layer: 4 });
+        drawInkTacticalFigure(uiDraw, uiInkDraw, xmX, gRB, 56, "xiaoman", calmed ? "idle" : "fear", -1);
+        drawInkTacticalFigure(uiDraw, uiInkDraw, czsX, gRB, 74, "zhoushu", calmed ? "idle" : "knock", 1);
         if (!calmed) {
             let d = 0;
             for (d = 0; d < 3; d++) {
@@ -1583,10 +1722,10 @@ export class TutorialBookRenderer {
         const activePose = Math.floor(this.time / 1.4) % 3;
         const pulse = 0.85 + 0.15 * Math.sin(this.time * 6.0);
         const colW = innerW / 3;
-        const poses: { slot: "child_run" | "child_idle" | "child_crouch"; r: number; col: RGBA; label: string }[] = [
-            { slot: "child_run", r: 34, col: PALETTE.rouge, label: "跑 · 易惊敌" },
-            { slot: "child_idle", r: 22, col: PALETTE.amber, label: mode === "kbm" ? "SHIFT 轻步" : "轻推摇杆" },
-            { slot: "child_crouch", r: 12, col: PALETTE.emerald, label: crouchKey + " 蹲走" },
+        const poses: { pose: "run" | "idle" | "crouch"; r: number; col: RGBA; label: string }[] = [
+            { pose: "run", r: 34, col: PALETTE.rouge, label: "跑 · 易惊敌" },
+            { pose: "idle", r: 22, col: PALETTE.amber, label: mode === "kbm" ? "SHIFT 轻步" : "轻推摇杆" },
+            { pose: "crouch", r: 12, col: PALETTE.emerald, label: crouchKey + " 蹲走" },
         ];
         let pi = 0;
         for (pi = 0; pi < 3; pi++) {
@@ -1595,7 +1734,7 @@ export class TutorialBookRenderer {
             const focus = pi === activePose;
             const rr = pSpec.r * (focus ? pulse : 0.92);
             drawThinRing(uiInkDraw, Vec2(px, gNoise + 6), rr, focus ? 2.0 : 1.3, toColor(pSpec.col, focus ? 245 : 140));
-            uiArt.tryPlace(pSpec.slot, "tut_p4_pose_" + pi, px, gNoise + 4, 58, 72, { frame: Math.floor(this.time * 5) % 2, facing: 1, opacity: focus ? 1.0 : 0.62, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, px, gNoise + 4, 56, "xiaoman", pSpec.pose, 1, focus ? 1.0 : 0.62, this.time * 1.5);
             texts.put("xs", pSpec.label, px, topSubY + 14, toColor(focus ? PALETTE.textBright : pSpec.col), 0.5, 0.5, TextAlign.Center, 0.2, focus ? 0.98 : 0.86, 0.08);
         }
 
@@ -1608,18 +1747,18 @@ export class TutorialBookRenderer {
         const gDuck = botSubY + 26;
         const tableCx = left.x + left.width * 0.5;
         uiInkDraw.drawSegment(Vec2(left.x + pad + 14, gDuck), Vec2(left.x + pad + innerW - 14, gDuck), 1.0, toColor(PALETTE.silkDim, 130));
-        uiArt.tryPlace("prop_table", "tut_p4_table", tableCx, gDuck, 140, 74, { layer: 2 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, tableCx, gDuck, 136, 66, "table");
 
         const dc = (this.time % 3.6) / 3.6;
         const xStart = left.x + pad + 54;
         const xEnd = left.x + pad + innerW - 54;
         const mx = xStart + (xEnd - xStart) * Math.min(1, dc / 0.82);
         const under = mx > tableCx - 86 && mx < tableCx + 86;
-        uiArt.tryPlace(under ? "child_crouch" : "child_run", "tut_p4_duck_xm", mx, gDuck, 66, 78, { frame: Math.floor(this.time * 7) % 2, facing: 1, layer: 4 });
+        drawInkTacticalFigure(uiDraw, uiInkDraw, mx, gDuck, 62, "xiaoman", under ? "crouch" : "run", 1, 1, this.time * 1.8);
         if (under) {
-            drawFloatingKeyBadge(uiInkDraw, texts, mx, gDuck + 88, crouchKey, PALETTE.emerald, 1);
+            drawFloatingKeyBadge(uiInkDraw, texts, mx, gDuck + 82, crouchKey, PALETTE.emerald, 1);
         } else if (dc >= 0.82) {
-            drawCheckMark(uiInkDraw, mx, gDuck + 92, 7.5, toColor(PALETTE.emerald, 245));
+            drawCheckMark(uiInkDraw, mx, gDuck + 86, 7.5, toColor(PALETTE.emerald, 245));
         }
 
         texts.put("xs", "按 [" + crouchKey + "] 蹲下钻桌底 / 矮洞，避开敌人视线", left.x + left.width * 0.5, left.y + 20, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);
@@ -1646,13 +1785,13 @@ export class TutorialBookRenderer {
         const guardHomeX = right.x + rPad + rInW * 0.87;
 
         // 地面三材质实物
-        uiArt.tryPlace("fe_bottle_rack", "tut_p4_rack", xmX - 28, gThrow + 16, 36, 32, { layer: 2 });
-        uiArt.tryPlace("fe_ground_soft", "tut_p4_soft", softX, gThrow - 2, 54, 14, { layer: 2 });
-        uiArt.tryPlace("fe_ground_brick", "tut_p4_brick", brickX, gThrow - 2, 54, 14, { layer: 2 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, xmX - 28, gThrow + 16, 32, 28, "rack");
+        drawInkTacticalProp(uiDraw, uiInkDraw, softX, gThrow - 2, 52, 12, "soft");
+        drawInkTacticalProp(uiDraw, uiInkDraw, brickX, gThrow - 2, 52, 12, "brick");
 
         const tc = (this.time % 4.4) / 4.4;
         const landed = tc >= 0.46;
-        uiArt.tryPlace(landed ? "fe_basin_tilt" : "fe_basin_flat", "tut_p4_basin", basinX, gThrow + 10, 48, 28, { layer: 3 });
+        drawInkTacticalProp(uiDraw, uiInkDraw, basinX, gThrow + 10, 44, 24, landed ? "basin_tilt" : "basin");
 
         // 抛物线虚线（始终微弱可见）
         const arcPeak = Math.min(130, sceneH - 96);
@@ -1670,16 +1809,16 @@ export class TutorialBookRenderer {
 
         // 小满动作：瞄准 -> 投出 -> 溜走
         if (tc < 0.24) {
-            uiArt.tryPlace("child_aim", "tut_p4_txm", xmX, gThrow, 64, 78, { facing: 1, layer: 4 });
-            drawFloatingKeyBadge(uiInkDraw, texts, xmX + 24, gThrow + 96, aimKey, PALETTE.amberCore, 1);
+            drawInkTacticalFigure(uiDraw, uiInkDraw, xmX, gThrow, 62, "xiaoman", "idle", 1);
+            drawFloatingKeyBadge(uiInkDraw, texts, xmX + 24, gThrow + 84, aimKey, PALETTE.amberCore, 1);
         } else if (tc < 0.46) {
-            uiArt.tryPlace("child_throw", "tut_p4_txm", xmX, gThrow, 64, 78, { facing: 1, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, xmX, gThrow, 62, "xiaoman", "fire", 1);
             const fly = (tc - 0.24) / 0.22;
             const bx = (xmX + 16) + (basinX - (xmX + 16)) * fly;
             const by = gThrow + 46 + Math.sin(fly * Math.PI) * arcPeak;
-            uiArt.tryPlace("prop_bottle", "tut_p4_bot", bx, by, 18, 24, { angle: fly * 420, layer: 5 });
+            drawInkTacticalProp(uiDraw, uiInkDraw, bx, by, 14, 18, "bottle");
         } else {
-            uiArt.tryPlace("child_crouch", "tut_p4_txm", xmX + 20 * Math.min(1, (tc - 0.46) / 0.35), gThrow, 64, 78, { frame: Math.floor(this.time * 6) % 2, facing: 1, layer: 4 });
+            drawInkTacticalFigure(uiDraw, uiInkDraw, xmX + 20 * Math.min(1, (tc - 0.46) / 0.35), gThrow, 62, "xiaoman", "crouch", 1, 1, this.time * 1.6);
             // 砸中铁盆双层金波纹！
             const ringT = Math.min(1, (tc - 0.46) / 0.40);
             const r1 = 12 + ringT * 38;
@@ -1694,18 +1833,17 @@ export class TutorialBookRenderer {
 
         // 右侧巡逻守卫反应：听到铁盆双响 -> 冒「？」转身走向铁盆
         let gX = guardHomeX;
-        let gFrame = 0;
+        let gPose: "idle" | "run" = "idle";
         let gFacing = -1;
         if (tc >= 0.52 && tc < 0.66) {
-            gFrame = 2; // turn
-            texts.put("md", "?", gX, gThrow + 104, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 1.0, 0.08);
+            texts.put("md", "?", gX, gThrow + 92, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 1.0, 0.08);
         } else if (tc >= 0.66) {
             const walk = Math.min(1, (tc - 0.66) / 0.28);
             gX = guardHomeX - (guardHomeX - (basinX + 34)) * walk;
-            gFrame = 1;
-            texts.put("sm", "?", gX, gThrow + 104, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
+            gPose = "run";
+            texts.put("sm", "?", gX, gThrow + 92, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.92, 0.08);
         }
-        uiArt.tryPlace("scavenger", "tut_p4_scav", gX, gThrow, 68, 92, { frame: gFrame, facing: gFacing, layer: 4 });
+        drawInkTacticalFigure(uiDraw, uiInkDraw, gX, gThrow, 74, "scavenger", gPose, gFacing, 1, this.time * 1.4);
 
         // 三材质极简对照条（直接压在地面下方）
         const legY = right.y + 68;
@@ -1869,16 +2007,19 @@ export class JitTipCardRenderer {
 
         const row1Y = cardY + cardH - 86;
         const row2Y = cardY + cardH - 144;
-        const drawRecipeRow = (ry: number, matSlot: "fe_icon_wood_tally" | "fe_icon_bell_tally", wepSlot: "fe_weapon_lantern_gun" | "fe_weapon_echo_gun", label: string, accent: RGBA, key: string): void => {
+        const drawRecipeRow = (ry: number, matGlyph: "light" | "echo", tag: string, label: string, accent: RGBA, key: string): void => {
             uiDraw.drawRect(Rect(cardX + 14, ry - 22, cardW - 28, 46), Color(18, 22, 32, 220));
             uiInkDraw.drawRect(Rect(cardX + 14, ry - 22, cardW - 28, 46), Color(0, 0, 0, 0), 0.9, toColor(accent, 155));
-            uiArt.tryPlace(matSlot, key + "_m", cardX + 38, ry, 24, 30, { layer: 4 });
+            drawReloadPatternGlyph(uiInkDraw, cardX + 38, ry, 10, matGlyph, accent, 0.96, uiArt, key + "_m", 4);
             drawArrowSegment(uiInkDraw, cardX + 58, ry, cardX + 82, ry, toColor(accent, 230), 1.6);
-            uiArt.tryPlace(wepSlot, key + "_w", cardX + 124, ry, 64, 24, { layer: 4 });
-            texts.put("xs", label, cardX + 168, ry, toColor(accent), 0, 0.5, TextAlign.Left, 0.3, 0.96, 0.08);
+            // 鸟铳墨线简图
+            uiInkDraw.drawSegment(Vec2(cardX + 94, ry - 2), Vec2(cardX + 148, ry + 1), 3.0, toColor(accent, 230));
+            uiInkDraw.drawSegment(Vec2(cardX + 94, ry - 2), Vec2(cardX + 88, ry - 9), 2.8, toColor(PALETTE.amber, 210));
+            texts.put("xs", tag, cardX + 122, ry + 11, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.2, 0.85, 0.06);
+            texts.put("xs", label, cardX + 162, ry, toColor(accent), 0, 0.5, TextAlign.Left, 0.3, 0.96, 0.08);
         };
-        drawRecipeRow(row1Y, "fe_icon_wood_tally", "fe_weapon_lantern_gun", "引路灯铳 · 强灯纹", PALETTE.amberCore, "jit_cr_1");
-        drawRecipeRow(row2Y, "fe_icon_bell_tally", "fe_weapon_echo_gun", "回声铳 · 强铃纹", PALETTE.cyanCore, "jit_cr_2");
+        drawRecipeRow(row1Y, "light", "木筹", "引路灯铳 · 强灯纹", PALETTE.amberCore, "jit_cr_1");
+        drawRecipeRow(row2Y, "echo", "铃筹", "回声铳 · 强铃纹", PALETTE.cyanCore, "jit_cr_2");
 
         const interKey = getActiveTarget().keyTagFor("interact", inp.mode, inp.layout);
         texts.put("xs", "走近工台按 [" + interKey + "] 改制并当场试射", cardX + cardW * 0.5, cardY + 24, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.3, 0.92, 0.08);

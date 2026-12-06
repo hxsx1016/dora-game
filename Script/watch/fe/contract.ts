@@ -200,6 +200,12 @@ const MAX_INTENT_LOG = 64;
 const BASE_CRAFT_TICKS = 45;
 const BASE_INVULN_HIT_TICKS = 42;
 
+const NORTH_ROAD_STAGE_SPECS: readonly { key: string; label: string; isBench: boolean; isFinal: boolean }[] = [
+    { key: "north_a", label: "山阶", isBench: false, isFinal: false },
+    { key: "north_b", label: "风灯工台", isBench: true, isFinal: false },
+    { key: "north_c", label: "破晓绝壁", isBench: false, isFinal: true },
+];
+
 const ESCORT_STAGE_SPECS: readonly { key: string; label: string; isBench: boolean; isFinal: boolean }[] = [
     { key: "escort1", label: "巷路", isBench: false, isFinal: false },
     { key: "escort2", label: "粮棚", isBench: false, isFinal: false },
@@ -1090,7 +1096,8 @@ export class DualRouteContract {
         storyRec: Record<string, unknown> | undefined,
     ): RoguelikeSnapshot {
         const roomKey = p.room.key;
-        const isEscort = roomKey.indexOf("escort") === 0;
+        const isNorthRoad = roomKey === "north_road";
+        const isEscort = roomKey.indexOf("escort") === 0 || isNorthRoad;
         const campChapter = p.room.campaign?.chapter;
         const isCampaignRun = p.isCampaign && (campChapter === "S" || campChapter === "C");
 
@@ -1128,7 +1135,12 @@ export class DualRouteContract {
         const clearedSegs = asRecord(storyRec !== undefined ? storyRec["segments"] : undefined) as Record<string, boolean> | undefined;
         let stages: RoguelikeStageNode[] = [];
         let showRouteTrack = false;
-        if (isEscort) {
+        if (isNorthRoad) {
+            const relX = p.player.x - p.ox;
+            const segKey = relX >= 3600 ? "north_c" : (relX >= 1800 ? "north_b" : "north_a");
+            stages = buildStageNodes(NORTH_ROAD_STAGE_SPECS, segKey, clearedSegs);
+            showRouteTrack = true;
+        } else if (isEscort) {
             stages = buildStageNodes(ESCORT_STAGE_SPECS, roomKey, clearedSegs);
             showRouteTrack = true;
         } else if (isCampaignRun) {

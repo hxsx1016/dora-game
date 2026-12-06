@@ -2,11 +2,11 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__ArrayUnshift = ____lualib.__TS__ArrayUnshift -- 1
 local ____exports = {} -- 1
-local ____depth = require("Script.watch.depth") -- 10
+local ____depth = require("watch.depth") -- 10
 local INTERACT_DEPTH_REACH = ____depth.INTERACT_DEPTH_REACH -- 10
 local inReachDepth = ____depth.inReachDepth -- 10
 local LANE_DEPTH = ____depth.LANE_DEPTH -- 10
-local ____rooms = require("Script.watch.rooms") -- 11
+local ____rooms = require("watch.rooms") -- 11
 local CULVERT = ____rooms.CULVERT -- 11
 local FOREST_BURROW = ____rooms.FOREST_BURROW -- 11
 local FOREST_BUSH_ZONES = ____rooms.FOREST_BUSH_ZONES -- 11
@@ -2291,7 +2291,7 @@ function ____exports.resolveObjectiveGuide(p, assistHintsEnabled) -- 298
 				local sideZh = winchOnRight and "右侧" or "左侧" -- 2232
 				local needReturn = not p.gateNeedConfirm and partnerReady and not atWinch -- 2233
 				local urgent = p.gateNeedConfirm or needReturn -- 2234
-				local headline = p.gateNeedConfirm and (nearWinch and "按 [E] 确认重新开启 45 秒守门" or ("前往" .. sideZh) .. "绞盘按 [E] 重新开启 45 秒守门") or (needReturn and ("小满已到门洞 —— 速到" .. sideZh) .. "绞盘中道（或近处按 [E]）开启守点" or (atWinch and "守在绞盘处，待小满至右侧门洞即开启 45 秒守点" or ("前往" .. sideZh) .. "绞盘就位，待小满至门洞开启 45 秒守点")) -- 2235
+				local headline = p.gateNeedConfirm and (nearWinch and "按 [E] 确认重新开启 35 秒守门" or ("前往" .. sideZh) .. "绞盘按 [E] 重新开启 35 秒守门") or (needReturn and ("小满已到门洞 —— 速到" .. sideZh) .. "绞盘中道（或近处按 [E]）开启守点" or (atWinch and "守在绞盘处，待小满至右侧门洞即开启 35 秒守点" or ("前往" .. sideZh) .. "绞盘就位，待小满至门洞开启 35 秒守点")) -- 2235
 				return { -- 2242
 					actorRole = "zhoushu", -- 2243
 					cue = p.gateNeedConfirm and "警" or "守", -- 2244

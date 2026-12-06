@@ -9,7 +9,7 @@ local Color = ____Dora.Color -- 8
 local Rect = ____Dora.Rect -- 8
 local Vec2 = ____Dora.Vec2 -- 8
 function ____exports.drawDiamond(draw, cx, cy, rx, ry, fill, borderW, borderCol) -- 738
-	if borderW == nil then -- 741
+	if borderW == nil then -- 738
 		borderW = 0 -- 741
 	end -- 741
 	local pts = { -- 743
@@ -18,7 +18,7 @@ function ____exports.drawDiamond(draw, cx, cy, rx, ry, fill, borderW, borderCol)
 		Vec2(cx, cy - ry), -- 746
 		Vec2(cx - rx, cy) -- 747
 	} -- 747
-	if borderW > 0 and borderCol ~= nil then -- 749
+	if borderW > 0 and borderCol ~= nil then -- 747
 		draw:drawPolygon(pts, fill, borderW, borderCol) -- 750
 	else -- 750
 		draw:drawPolygon(pts, fill) -- 752
@@ -196,8 +196,8 @@ ____exports.ROOM_THEMES = { -- 139
 		key = "gate", -- 228
 		numeralZh = "肆", -- 229
 		actCode = "第肆章", -- 230
-		titleZh = "城门 · 四十五秒", -- 231
-		shortNameZh = "四十五秒", -- 232
+		titleZh = "城门 · 三十五秒", -- 231
+		shortNameZh = "三十五秒", -- 232
 		titleEn = "死守断后", -- 233
 		lineTag = "周戍", -- 234
 		volumeTagZh = "上卷 · 孤城护童", -- 235
@@ -219,7 +219,7 @@ ____exports.ROOM_THEMES = { -- 139
 		moonXFrac = 0.22, -- 251
 		moonYFrac = 0.8, -- 252
 		defaultZoom = 0.92, -- 253
-		introWhisper = "把她送到门洞，自己留下来，守住绞盘最后的四十五秒。" -- 254
+		introWhisper = "把她送到门洞，自己留下来，守住绞盘最后的三十五秒。" -- 254
 	}, -- 254
 	outside = { -- 256
 		key = "outside", -- 257
@@ -519,10 +519,10 @@ function ____exports.toChineseUpper(n) -- 432
 			math.floor(n) -- 433
 		) -- 433
 	) -- 433
-	if v == 100 then -- 434
+	if v == 100 then -- 433
 		return "壹佰" -- 435
 	end -- 435
-	if v < 10 then -- 437
+	if v < 10 then -- 435
 		return UPPER_DIGITS[v + 1] -- 438
 	end -- 438
 	local tens = math.floor(v / 10) -- 440
@@ -583,10 +583,10 @@ function ____exports.fillHGradRect(draw, x, y, w, h, leftCol, rightCol) -- 480
 end -- 480
 --- 径向柔和光晕
 function ____exports.fillRadialGlow(draw, cx, cy, rx, ry, innerCol, outerCol, segments) -- 495
-	if segments == nil then -- 499
+	if segments == nil then -- 495
 		segments = 18 -- 499
 	end -- 499
-	if rx <= 0.5 or ry <= 0.5 then -- 501
+	if rx <= 0.5 or ry <= 0.5 then -- 499
 		return -- 502
 	end -- 502
 	local center = Vec2(cx, cy) -- 504
@@ -620,16 +620,16 @@ function ____exports.fillRadialGlow(draw, cx, cy, rx, ry, innerCol, outerCol, se
 end -- 495
 --- 烟黛渐变轻幕（《饿殍》柔边字幕幕 / 顶部轻带，四周自然消融无硬框）
 function ____exports.drawSilkVeil(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 521
-	if opacity == nil then -- 526
+	if opacity == nil then -- 521
 		opacity = 0.84 -- 526
 	end -- 526
-	if layer == nil then -- 527
+	if layer == nil then -- 526
 		layer = -1 -- 527
 	end -- 527
-	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 529
+	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 527
 		return -- 530
 	end -- 530
-	if art:tryPlace( -- 532
+	if art:tryPlace( -- 530
 		"ink_veil_strip", -- 532
 		id, -- 532
 		cx, -- 532
@@ -682,16 +682,16 @@ function ____exports.drawSilkVeil(fallbackDraw, art, id, cx, cy, w, h, tint, opa
 end -- 521
 --- 水袖游丝飞白飘带（用于菜单选中态轻拂高光，柔美弧线非粗重墨块）
 function ____exports.drawSilkRibbon(fallbackDraw, art, id, cx, cy, w, h, tint, opacity, layer) -- 548
-	if opacity == nil then -- 553
+	if opacity == nil then -- 548
 		opacity = 0.65 -- 553
 	end -- 553
-	if layer == nil then -- 554
+	if layer == nil then -- 553
 		layer = 0 -- 554
 	end -- 554
-	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 556
+	if w <= 2 or h <= 2 or opacity <= 0.01 then -- 554
 		return -- 557
 	end -- 557
-	if art:tryPlace( -- 559
+	if art:tryPlace( -- 557
 		"ink_ribbon_sweep", -- 559
 		id, -- 559
 		cx, -- 559
@@ -723,16 +723,16 @@ function ____exports.drawSilkRibbon(fallbackDraw, art, id, cx, cy, w, h, tint, o
 end -- 548
 --- 婉转烟岚流云曲线（赋予标题、驿道长卷、章名以轻盈流动感）
 function ____exports.drawMistCurve(art, id, cx, cy, w, h, tint, opacity, layer, facing) -- 570
-	if opacity == nil then -- 574
+	if opacity == nil then -- 570
 		opacity = 0.36 -- 574
 	end -- 574
-	if layer == nil then -- 575
+	if layer == nil then -- 574
 		layer = -1 -- 575
 	end -- 575
-	if facing == nil then -- 576
+	if facing == nil then -- 575
 		facing = 1 -- 576
 	end -- 576
-	if w <= 4 or h <= 4 or opacity <= 0.01 then -- 578
+	if w <= 4 or h <= 4 or opacity <= 0.01 then -- 576
 		return -- 579
 	end -- 579
 	art:tryPlace( -- 581
@@ -752,19 +752,19 @@ function ____exports.drawMistCurve(art, id, cx, cy, w, h, tint, opacity, layer, 
 end -- 570
 --- 霜月游丝细线（可选在中点缀一枚极精巧的宋明海棠菱花微结）
 function ____exports.drawHairline(overlayDraw, art, id, cx, cy, w, col, alpha, withKnot, layer) -- 587
-	if alpha == nil then -- 592
+	if alpha == nil then -- 587
 		alpha = 0.72 -- 592
 	end -- 592
-	if withKnot == nil then -- 593
+	if withKnot == nil then -- 592
 		withKnot = false -- 593
 	end -- 593
-	if layer == nil then -- 594
+	if layer == nil then -- 593
 		layer = 2 -- 594
 	end -- 594
-	if w <= 4 or alpha <= 0.01 then -- 596
+	if w <= 4 or alpha <= 0.01 then -- 594
 		return -- 597
 	end -- 597
-	if not art:tryPlace( -- 599
+	if not art:tryPlace( -- 597
 		"ink_hairline", -- 599
 		id, -- 599
 		cx, -- 599
@@ -797,7 +797,7 @@ function ____exports.drawHairline(overlayDraw, art, id, cx, cy, w, col, alpha, w
 			Color(col.r, col.g, col.b, 0) -- 602
 		) -- 602
 	end -- 602
-	if withKnot then -- 604
+	if withKnot then -- 602
 		art:tryPlace( -- 605
 			"ink_knot_ornament", -- 605
 			id .. "_knot", -- 605
@@ -815,22 +815,22 @@ function ____exports.drawHairline(overlayDraw, art, id, cx, cy, w, col, alpha, w
 end -- 587
 --- 宋明纤细海棠折角（取代笨重双线铁框与像素铜角，带留白呼吸感）
 function ____exports.drawFiligreeCorners(overlayDraw, art, id, x, y, w, h, col, alpha, cornerSize, withHairBorder, layer) -- 612
-	if alpha == nil then -- 617
+	if alpha == nil then -- 612
 		alpha = 0.78 -- 617
 	end -- 617
-	if cornerSize == nil then -- 618
+	if cornerSize == nil then -- 617
 		cornerSize = 34 -- 618
 	end -- 618
-	if withHairBorder == nil then -- 619
+	if withHairBorder == nil then -- 618
 		withHairBorder = true -- 619
 	end -- 619
-	if layer == nil then -- 620
+	if layer == nil then -- 619
 		layer = 2 -- 620
 	end -- 620
-	if alpha <= 0.01 then -- 622
+	if alpha <= 0.01 then -- 620
 		return -- 623
 	end -- 623
-	if withHairBorder then -- 625
+	if withHairBorder then -- 623
 		overlayDraw:drawRect( -- 626
 			Rect(x, y, w, h), -- 626
 			Color(0, 0, 0, 0), -- 626
@@ -886,16 +886,16 @@ function ____exports.drawFiligreeCorners(overlayDraw, art, id, x, y, w, h, col, 
 end -- 612
 --- 文人孤印（全屏仅用于主标题落款与北塔登记簿落款，清瘦精致不泛滥）
 function ____exports.drawLoneSeal(overlayDraw, art, texts, id, cx, cy, w, h, topChar, botChar, stampCol, textCol, alpha, layer) -- 640
-	if alpha == nil then -- 648
+	if alpha == nil then -- 640
 		alpha = 0.94 -- 648
 	end -- 648
-	if layer == nil then -- 649
+	if layer == nil then -- 648
 		layer = 4 -- 649
 	end -- 649
-	if alpha <= 0.01 then -- 651
+	if alpha <= 0.01 then -- 649
 		return -- 652
 	end -- 652
-	if not art:tryPlace( -- 654
+	if not art:tryPlace( -- 652
 		"ink_seal_slender", -- 654
 		id, -- 654
 		cx, -- 654
@@ -942,16 +942,16 @@ function ____exports.drawLoneSeal(overlayDraw, art, texts, id, cx, cy, w, h, top
 end -- 640
 --- 纤巧菱花花蕊点（替换笨重圆点与方印焦点）
 function ____exports.drawBlossomDot(overlayDraw, art, id, cx, cy, size, col, alpha, layer) -- 662
-	if alpha == nil then -- 667
+	if alpha == nil then -- 662
 		alpha = 0.92 -- 667
 	end -- 667
-	if layer == nil then -- 668
+	if layer == nil then -- 667
 		layer = 4 -- 668
 	end -- 668
-	if alpha <= 0.01 then -- 670
+	if alpha <= 0.01 then -- 668
 		return -- 671
 	end -- 671
-	if not art:tryPlace( -- 673
+	if not art:tryPlace( -- 671
 		"ink_blossom_dot", -- 673
 		id, -- 673
 		cx, -- 673
@@ -976,10 +976,10 @@ function ____exports.drawBlossomDot(overlayDraw, art, id, cx, cy, size, col, alp
 end -- 662
 --- 清雅霜银发丝微框键位（去土黄、去厚底）
 function ____exports.drawSilkKeycap(overlayDraw, texts, x, y, w, h, keyText, accent, alpha, urgent) -- 679
-	if alpha == nil then -- 685
+	if alpha == nil then -- 679
 		alpha = 1 -- 685
 	end -- 685
-	if urgent == nil then -- 686
+	if urgent == nil then -- 685
 		urgent = false -- 686
 	end -- 686
 	local bg = urgent and ____exports.toColor(____exports.PALETTE.rougeSoft, 200 * alpha) or Color( -- 688
@@ -1012,10 +1012,10 @@ function ____exports.drawSilkKeycap(overlayDraw, texts, x, y, w, h, keyText, acc
 end -- 679
 --- 以下四项仅为 stage/props/actors 既有调用保留兼容，新 UI 一律使用上述清雅水墨原语
 function ____exports.fillSkewRect(draw, x, y, w, h, skew, fill, borderW, borderCol) -- 696
-	if borderW == nil then -- 699
+	if borderW == nil then -- 696
 		borderW = 0 -- 699
 	end -- 699
-	if w <= 0 or h <= 0 then -- 701
+	if w <= 0 or h <= 0 then -- 699
 		return -- 702
 	end -- 702
 	local pts = { -- 704
@@ -1024,14 +1024,14 @@ function ____exports.fillSkewRect(draw, x, y, w, h, skew, fill, borderW, borderC
 		Vec2(x + w + skew, y + h), -- 707
 		Vec2(x + skew, y + h) -- 708
 	} -- 708
-	if borderW > 0 and borderCol ~= nil then -- 710
+	if borderW > 0 and borderCol ~= nil then -- 708
 		draw:drawPolygon(pts, fill, borderW, borderCol) -- 711
 	else -- 711
 		draw:drawPolygon(pts, fill) -- 713
 	end -- 713
 end -- 696
 function ____exports.fillChamferBox(draw, x, y, w, h, cut, fill, borderW, borderCol) -- 717
-	if borderW == nil then -- 720
+	if borderW == nil then -- 717
 		borderW = 0 -- 720
 	end -- 720
 	local c = math.min(cut, w * 0.3, h * 0.3) -- 722
@@ -1043,7 +1043,7 @@ function ____exports.fillChamferBox(draw, x, y, w, h, cut, fill, borderW, border
 		Vec2(x + c, y + h), -- 728
 		Vec2(x, y + h - c) -- 729
 	} -- 729
-	if borderW > 0 and borderCol ~= nil then -- 731
+	if borderW > 0 and borderCol ~= nil then -- 729
 		draw:drawPolygon(pts, fill, borderW, borderCol) -- 732
 	else -- 732
 		draw:drawPolygon(pts, fill) -- 734
@@ -1056,9 +1056,9 @@ function ____exports.visualTextWidth(text, fontSize) -- 756
 		i = 0 -- 759
 		while i < #text do -- 759
 			local b = __TS__StringCharCodeAt(text, i) -- 760
-			if b < 128 then -- 761
+			if b < 128 then -- 760
 				units = units + 0.56 -- 762
-			elseif b >= 192 then -- 763
+			elseif b >= 192 then -- 762
 				units = units + 1.02 -- 764
 			end -- 764
 			i = i + 1 -- 759
@@ -1069,12 +1069,12 @@ end -- 756
 function ____exports.drawHazardStripes(draw, x, y, w, h, pitch, col) -- 770
 	local sw = pitch * 0.45 -- 775
 	local cur = x - h -- 776
-	while cur < x + w do -- 777
+	while cur < x + w do -- 776
 		local x0 = math.max(x, cur) -- 778
 		local x1 = math.min(x + w, cur + sw) -- 779
 		local tx0 = math.max(x, cur + h) -- 780
 		local tx1 = math.min(x + w, cur + h + sw) -- 781
-		if x1 > x0 and tx1 > tx0 then -- 782
+		if x1 > x0 and tx1 > tx0 then -- 781
 			draw:drawPolygon( -- 783
 				{ -- 783
 					Vec2(x0, y), -- 784

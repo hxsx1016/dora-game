@@ -12,7 +12,7 @@
 
 ## 一、交付物清单
 
-1. **北塔双结局同机位配对演出插件**：[tower_endings.ts](../../Script/watch/fe/cutscenes/tower_endings.ts) / [tower_endings.lua](../../Script/watch/fe/cutscenes/tower_endings.lua)
+1. **北塔双结局同机位配对演出插件**：`tower_endings.ts` / `tower_endings.lua`
    - **同机位像素级配对真源（`TOWER_SHOT_LAYOUT`）**：`F03` 与 `M03` 共享门扇、门槛、叩门手位、提灯、西窗、木案、宋明冷素宣纸收籍簿、第 1/2 行基线、悬停笔尖 `brushHoverTipPos` 与案沿热瓷碗 `bowlRimPos` 全部 14 项锚点，实测全 7 个关键拍点偏差恒为 `0.000000 px`。
    - **共用前段与 8.0 秒三幕编排（精确对齐 `tower-knock` / `tower-given` / `tower-end`）**：
      - 门外轻敲两下精确对齐后端第 0 拍 / 第 12 拍 `knock` 事件（`count=1/2`）→ 静默一息后门内回敲两声 → 守卒推门提灯先照见手与腕上针套 → 摊开宋明冷素宣纸收籍簿写下第一行 `肆拾壹 · 小满` → 3.40s–4.20s 毛笔悬停于第二行同一坐标支点。

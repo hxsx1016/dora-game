@@ -12,15 +12,15 @@ local Color = ____Dora.Color -- 19
 local Content = ____Dora.Content -- 19
 local Rect = ____Dora.Rect -- 19
 local Vec2 = ____Dora.Vec2 -- 19
-local ____depth = require("Script.watch.depth") -- 20
+local ____depth = require("watch.depth") -- 20
 local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 20
-local ____platform = require("Script.watch.platform") -- 22
+local ____platform = require("watch.platform") -- 22
 local ZERO_SAFE_INSETS = ____platform.ZERO_SAFE_INSETS -- 22
-local ____target = require("Script.watch.target") -- 23
+local ____target = require("watch.target") -- 23
 local getActiveTarget = ____target.getActiveTarget -- 23
-local ____reload_glyph = require("Script.watch.fe.ui.reload_glyph") -- 32
+local ____reload_glyph = require("watch.fe.ui.reload_glyph") -- 32
 local drawReloadPatternGlyph = ____reload_glyph.drawReloadPatternGlyph -- 32
-local ____theme = require("Script.watch.fe.theme") -- 33
+local ____theme = require("watch.fe.theme") -- 33
 local PALETTE = ____theme.PALETTE -- 34
 local drawBlossomDot = ____theme.drawBlossomDot -- 36
 local drawDiamond = ____theme.drawDiamond -- 37
@@ -779,884 +779,816 @@ function ReloadWheelPlugin.prototype.updateAppliedVfx(self, wdt) -- 851
 	end -- 857
 	__TS__ArraySetLength(self.appliedVfx, w) -- 857
 end -- 851
-function ReloadWheelPlugin.prototype.drawActorsOverlay(self, fgDraw, fgGlow, worldArt, ctx) -- 869
+function ReloadWheelPlugin.prototype.drawWorldOverlay(self, fgDraw, fgGlow, ctx) -- 869
 	if #self.appliedVfx == 0 then -- 869
-		return -- 876
-	end -- 876
-	local cam = ctx.cam -- 878
-	local depthEnabled = ctx.p.room.depth ~= nil -- 879
-	local vfxSmokeLayer = depthEnabled and 5090 or 8 -- 880
-	local vfxFlareLayer = depthEnabled and 5100 or 9 -- 881
-	local i = 0 -- 882
-	do -- 882
-		i = 0 -- 883
-		while i < #self.appliedVfx do -- 883
-			local fx = self.appliedVfx[i + 1] -- 884
-			local k = math.max( -- 885
-				0, -- 885
-				math.min(1, fx.life / fx.maxLife) -- 885
-			) -- 885
-			local prog = 1 - k -- 886
-			local ox = cam:sx(fx.originX) -- 887
-			local oy = cam:sy(fx.originY) -- 888
-			local tx = cam:sx(fx.targetX) -- 889
-			local ty = cam:sy(fx.targetY) -- 890
-			if fx.effect == "knockback" then -- 890
-				local r = cam:len(12 + prog * 34) -- 894
-				local startA = fx.facing >= 0 and -48 or 132 -- 895
-				local endA = fx.facing >= 0 and 48 or 228 -- 896
-				fgGlow:drawArc( -- 897
-					Vec2(tx, ty), -- 897
-					r, -- 897
-					startA, -- 897
-					endA, -- 897
-					2.4 * k, -- 897
-					toColor(PALETTE.moonPale, 210 * k) -- 897
-				) -- 897
-				fgDraw:drawArc( -- 898
-					Vec2( -- 898
-						tx - fx.facing * cam:len(6), -- 898
-						ty -- 898
-					), -- 898
-					r * 0.72, -- 898
-					startA, -- 898
-					endA, -- 898
-					1.5 * k, -- 898
-					toColor(PALETTE.silkLine, 165 * k) -- 898
-				) -- 898
-				local smokeSz = cam:len(22 + prog * 18) -- 899
-				worldArt:tryPlace( -- 900
-					"fe_vfx_smoke", -- 900
-					"rw_kb_smoke_" .. tostring(i), -- 900
-					tx - fx.facing * cam:len(4 + prog * 10), -- 900
-					ty, -- 900
-					smokeSz, -- 900
-					smokeSz, -- 900
-					{ -- 900
-						frame = math.min( -- 901
-							3, -- 901
-							math.floor(prog * 4) -- 901
-						), -- 901
-						opacity = 0.78 * k, -- 902
-						layer = vfxSmokeLayer -- 903
-					} -- 903
+		return -- 875
+	end -- 875
+	local cam = ctx.cam -- 877
+	local i = 0 -- 878
+	do -- 878
+		i = 0 -- 879
+		while i < #self.appliedVfx do -- 879
+			local fx = self.appliedVfx[i + 1] -- 880
+			local k = math.max( -- 881
+				0, -- 881
+				math.min(1, fx.life / fx.maxLife) -- 881
+			) -- 881
+			local prog = 1 - k -- 882
+			local op = cam:worldToScreen(fx.originX, fx.originY, ctx.p.player.depth) -- 883
+			local tp = cam:worldToScreen(fx.targetX, fx.targetY, ctx.p.player.depth) -- 884
+			local ox = op.x -- 885
+			local oy = op.y -- 886
+			local tx = tp.x -- 887
+			local ty = tp.y -- 888
+			if fx.effect == "knockback" then -- 888
+				local r = cam:len(12 + prog * 34) -- 891
+				local startA = fx.facing >= 0 and -48 or 132 -- 892
+				local endA = fx.facing >= 0 and 48 or 228 -- 893
+				fgGlow:drawArc( -- 894
+					Vec2(tx, ty), -- 894
+					r, -- 894
+					startA, -- 894
+					endA, -- 894
+					2.4 * k, -- 894
+					toColor(PALETTE.moonPale, 210 * k) -- 894
+				) -- 894
+				fgDraw:drawArc( -- 895
+					Vec2( -- 895
+						tx - fx.facing * cam:len(6), -- 895
+						ty -- 895
+					), -- 895
+					r * 0.72, -- 895
+					startA, -- 895
+					endA, -- 895
+					1.5 * k, -- 895
+					toColor(PALETTE.silkLine, 165 * k) -- 895
+				) -- 895
+			elseif fx.effect == "echo" then -- 895
+				local r1 = cam:len(10 + prog * 64) -- 897
+				local r2 = cam:len(6 + prog * 40) -- 898
+				fgGlow:drawRing( -- 899
+					Vec2(tx, ty), -- 899
+					math.max(1, r1 - 1.6), -- 899
+					r1, -- 899
+					Color(0, 0, 0, 0), -- 899
+					1.3, -- 899
+					toColor(PALETTE.amber, 210 * k) -- 899
+				) -- 899
+				fgGlow:drawRing( -- 900
+					Vec2(tx, ty), -- 900
+					math.max(1, r2 - 1.2), -- 900
+					r2, -- 900
+					Color(0, 0, 0, 0), -- 900
+					1, -- 900
+					toColor(PALETTE.amberCore, 175 * k) -- 900
+				) -- 900
+			elseif fx.effect == "light" then -- 900
+				fgGlow:drawSegment( -- 902
+					Vec2(ox, oy), -- 902
+					Vec2(tx, ty), -- 902
+					5 * k, -- 902
+					toColor(PALETTE.amber, 68 * k) -- 902
+				) -- 902
+				fgGlow:drawSegment( -- 903
+					Vec2(ox, oy), -- 903
+					Vec2(tx, ty), -- 903
+					1.8 * k, -- 903
+					toColor(PALETTE.amberCore, 185 * k) -- 903
 				) -- 903
-			elseif fx.effect == "echo" then -- 903
-				local r1 = cam:len(10 + prog * 64) -- 907
-				local r2 = cam:len(6 + prog * 40) -- 908
-				if not worldArt:tryPlace( -- 908
-					"ink_enso_fine", -- 909
-					"rw_echo_ring_" .. tostring(i), -- 909
-					tx, -- 909
-					ty, -- 909
-					r1 * 2.2, -- 909
-					r1 * 2.2, -- 909
-					{ -- 909
-						color = toColor(PALETTE.amber), -- 910
-						opacity = 0.85 * k, -- 911
-						angle = prog * 28, -- 912
-						layer = vfxSmokeLayer -- 913
-					} -- 913
-				) then -- 913
-					fgGlow:drawRing( -- 915
-						Vec2(tx, ty), -- 915
-						math.max(1, r1 - 1.6), -- 915
-						r1, -- 915
-						Color(0, 0, 0, 0), -- 915
-						1.3, -- 915
-						toColor(PALETTE.amber, 210 * k) -- 915
-					) -- 915
-				end -- 915
-				fgGlow:drawRing( -- 917
-					Vec2(tx, ty), -- 917
-					math.max(1, r2 - 1.2), -- 917
-					r2, -- 917
-					Color(0, 0, 0, 0), -- 917
-					1, -- 917
-					toColor(PALETTE.amberCore, 175 * k) -- 917
-				) -- 917
-			elseif fx.effect == "light" then -- 917
-				fgGlow:drawSegment( -- 920
-					Vec2(ox, oy), -- 920
-					Vec2(tx, ty), -- 920
-					5 * k, -- 920
-					toColor(PALETTE.amber, 68 * k) -- 920
-				) -- 920
-				fgGlow:drawSegment( -- 921
-					Vec2(ox, oy), -- 921
-					Vec2(tx, ty), -- 921
-					1.8 * k, -- 921
-					toColor(PALETTE.amberCore, 185 * k) -- 921
-				) -- 921
-				local flashSz = cam:len(26 + prog * 10) -- 922
-				worldArt:tryPlace( -- 923
-					"fe_vfx_muzzle", -- 923
-					"rw_light_flare_" .. tostring(i), -- 923
-					ox, -- 923
-					oy, -- 923
-					flashSz, -- 923
-					flashSz * 0.75, -- 923
-					{ -- 923
-						frame = math.min( -- 924
-							2, -- 924
-							math.floor(prog * 3) -- 924
-						), -- 924
-						facing = fx.facing, -- 925
-						opacity = 0.9 * k, -- 926
-						layer = vfxFlareLayer -- 927
-					} -- 927
-				) -- 927
-				fillRadialGlow( -- 929
-					fgGlow, -- 929
-					tx, -- 929
-					ty, -- 929
-					cam:len(42 * (0.6 + prog * 0.4)), -- 929
-					cam:len(34), -- 929
-					toColor(PALETTE.amberCore, 118 * k), -- 929
-					Color(244, 234, 214, 0), -- 929
-					16 -- 929
-				) -- 929
-			end -- 929
-			i = i + 1 -- 883
-		end -- 883
-	end -- 883
+				fillRadialGlow( -- 904
+					fgGlow, -- 904
+					tx, -- 904
+					ty, -- 904
+					cam:len(42 * (0.6 + prog * 0.4)), -- 904
+					cam:len(34), -- 904
+					toColor(PALETTE.amberCore, 118 * k), -- 904
+					Color(244, 234, 214, 0), -- 904
+					16 -- 904
+				) -- 904
+			end -- 904
+			i = i + 1 -- 879
+		end -- 879
+	end -- 879
 end -- 869
-function ReloadWheelPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 935
-	local rs = ctx.view.reloadSession -- 942
-	local active = rs.active -- 943
-	local retracting = not active and self.retractAnimT > 0.01 -- 944
-	if not active and not retracting then -- 944
-		if rs.nextEffect ~= "normal" and not ctx.view.craftBench.active then -- 944
-			self:drawArmedEffectBadge( -- 948
-				uiDraw, -- 948
-				uiInkDraw, -- 948
-				uiArt, -- 948
-				ctx, -- 948
-				rs.nextEffect -- 948
-			) -- 948
-		end -- 948
-		return false -- 950
-	end -- 950
-	local cx = self.panelCx -- 953
-	local cy = self.panelCy -- 954
-	local pw = self.panelW -- 955
-	local ph = self.panelH -- 956
-	local x0 = cx - pw * 0.5 -- 957
-	local y0 = cy - ph * 0.5 -- 958
-	local appear = active and math.min(1, self.openAnimT) or math.max( -- 960
-		0, -- 962
-		self.retractAnimT / math.max(0.01, self.retractDuration) -- 962
-	) -- 962
-	local shakeX = self.localInvalidFlash > 0 and math.sin(self.animTime * 62) * 5.5 * (self.localInvalidFlash / 0.36) or 0 -- 963
-	local px = cx + shakeX -- 966
-	if active then -- 966
-		uiDraw:drawRect( -- 970
-			Rect(0, 0, ctx.uiW, ctx.uiH), -- 970
-			Color( -- 970
-				10, -- 970
-				13, -- 970
-				20, -- 970
-				math.floor(54 * appear + 0.5) -- 970
-			) -- 970
-		) -- 970
-	end -- 970
-	drawSilkVeil( -- 974
-		uiDraw, -- 974
-		uiArt, -- 974
-		"rw_outer_veil", -- 974
-		px, -- 974
-		cy, -- 974
-		pw + 34, -- 974
-		ph + 28, -- 974
-		PALETTE.inkWash, -- 974
-		0.72 * appear, -- 974
-		-2 -- 974
-	) -- 974
-	if not uiArt:tryPlace( -- 974
-		"ink_song_paper", -- 975
-		"rw_paper", -- 975
-		px, -- 975
-		cy, -- 975
-		pw, -- 975
-		ph, -- 975
-		{opacity = 0.94 * appear, layer = 1} -- 975
-	) then -- 975
-		uiDraw:drawRoundedRect( -- 976
-			Rect(x0 + shakeX, y0, pw, ph), -- 977
-			6, -- 978
-			toColor(PALETTE.xuanPaper, 240 * appear), -- 979
-			1.2, -- 980
-			toColor(PALETTE.xuanInkSub, 180 * appear) -- 981
-		) -- 981
-	end -- 981
-	local frameCol = self.localInvalidFlash > 0.05 and PALETTE.rouge or PALETTE.xuanInkSub -- 984
-	drawFiligreeCorners( -- 985
-		uiInkDraw, -- 985
-		uiArt, -- 985
-		"rw_frame", -- 985
-		x0 + shakeX + 8, -- 985
-		y0 + 8, -- 985
-		pw - 16, -- 985
-		ph - 16, -- 985
-		frameCol, -- 985
-		0.72 * appear, -- 985
-		22, -- 985
-		true, -- 985
-		2 -- 985
-	) -- 985
-	local activePath = active and (#rs.path > 0 and rs.path or ({____exports.RELOAD_START_NODE})) or self.settledPath -- 988
-	local previewEffect = active and (#rs.path >= 2 and ____exports.deriveEffectFromGrid(activePath) or rs.previewEffect) or self.settledEffect -- 991
-	local effAccent = self:effectInkColor(previewEffect) -- 994
-	local headY = y0 + ph - 32 -- 996
-	drawReloadPatternGlyph( -- 997
-		uiInkDraw, -- 997
-		px - 52, -- 997
-		headY, -- 997
-		11, -- 997
-		previewEffect, -- 997
-		effAccent, -- 997
-		appear -- 997
-	) -- 997
-	local titleText = active and ____exports.reloadEffectShortLabel(previewEffect) or (self.settledTimedOut and "普通装填" or ____exports.reloadEffectShortLabel(self.settledEffect)) -- 998
-	ctx.texts:put( -- 1001
-		"sm", -- 1002
-		titleText, -- 1003
-		px - 32, -- 1004
-		headY, -- 1005
-		toColor(self.localInvalidFlash > 0.05 and PALETTE.rouge or PALETTE.xuanInk), -- 1006
-		0, -- 1007
-		0.5, -- 1008
-		"Left", -- 1009
-		1.6, -- 1010
-		0.96 * appear, -- 1011
-		0 -- 1012
+function ReloadWheelPlugin.prototype.drawFullSpeedUi(self, uiDraw, uiInkDraw, uiArt, uiGlow, ctx) -- 910
+	local rs = ctx.view.reloadSession -- 917
+	local active = rs.active -- 918
+	local retracting = not active and self.retractAnimT > 0.01 -- 919
+	if not active and not retracting then -- 919
+		if rs.nextEffect ~= "normal" and not ctx.view.craftBench.active then -- 919
+			self:drawArmedEffectBadge( -- 923
+				uiDraw, -- 923
+				uiInkDraw, -- 923
+				uiArt, -- 923
+				ctx, -- 923
+				rs.nextEffect -- 923
+			) -- 923
+		end -- 923
+		return false -- 925
+	end -- 925
+	local cx = self.panelCx -- 928
+	local cy = self.panelCy -- 929
+	local pw = self.panelW -- 930
+	local ph = self.panelH -- 931
+	local x0 = cx - pw * 0.5 -- 932
+	local y0 = cy - ph * 0.5 -- 933
+	local appear = active and math.min(1, self.openAnimT) or math.max( -- 935
+		0, -- 937
+		self.retractAnimT / math.max(0.01, self.retractDuration) -- 937
+	) -- 937
+	local shakeX = self.localInvalidFlash > 0 and math.sin(self.animTime * 62) * 5.5 * (self.localInvalidFlash / 0.36) or 0 -- 938
+	local px = cx + shakeX -- 941
+	if active then -- 941
+		uiDraw:drawRect( -- 945
+			Rect(0, 0, ctx.uiW, ctx.uiH), -- 945
+			Color( -- 945
+				10, -- 945
+				13, -- 945
+				20, -- 945
+				math.floor(54 * appear + 0.5) -- 945
+			) -- 945
+		) -- 945
+	end -- 945
+	drawSilkVeil( -- 949
+		uiDraw, -- 949
+		uiArt, -- 949
+		"rw_outer_veil", -- 949
+		px, -- 949
+		cy, -- 949
+		pw + 34, -- 949
+		ph + 28, -- 949
+		PALETTE.inkWash, -- 949
+		0.72 * appear, -- 949
+		-2 -- 949
+	) -- 949
+	if not uiArt:tryPlace( -- 949
+		"ink_song_paper", -- 950
+		"rw_paper", -- 950
+		px, -- 950
+		cy, -- 950
+		pw, -- 950
+		ph, -- 950
+		{opacity = 0.94 * appear, layer = 1} -- 950
+	) then -- 950
+		uiDraw:drawRoundedRect( -- 951
+			Rect(x0 + shakeX, y0, pw, ph), -- 952
+			6, -- 953
+			toColor(PALETTE.xuanPaper, 240 * appear), -- 954
+			1.2, -- 955
+			toColor(PALETTE.xuanInkSub, 180 * appear) -- 956
+		) -- 956
+	end -- 956
+	local frameCol = self.localInvalidFlash > 0.05 and PALETTE.rouge or PALETTE.xuanInkSub -- 959
+	drawFiligreeCorners( -- 960
+		uiInkDraw, -- 960
+		uiArt, -- 960
+		"rw_frame", -- 960
+		x0 + shakeX + 8, -- 960
+		y0 + 8, -- 960
+		pw - 16, -- 960
+		ph - 16, -- 960
+		frameCol, -- 960
+		0.72 * appear, -- 960
+		22, -- 960
+		true, -- 960
+		2 -- 960
+	) -- 960
+	local activePath = active and (#rs.path > 0 and rs.path or ({____exports.RELOAD_START_NODE})) or self.settledPath -- 963
+	local previewEffect = active and (#rs.path >= 2 and ____exports.deriveEffectFromGrid(activePath) or rs.previewEffect) or self.settledEffect -- 966
+	local effAccent = self:effectInkColor(previewEffect) -- 969
+	local headY = y0 + ph - 32 -- 971
+	drawReloadPatternGlyph( -- 972
+		uiInkDraw, -- 972
+		px - 52, -- 972
+		headY, -- 972
+		11, -- 972
+		previewEffect, -- 972
+		effAccent, -- 972
+		appear -- 972
+	) -- 972
+	local titleText = active and ____exports.reloadEffectShortLabel(previewEffect) or (self.settledTimedOut and "普通装填" or ____exports.reloadEffectShortLabel(self.settledEffect)) -- 973
+	ctx.texts:put( -- 976
+		"sm", -- 977
+		titleText, -- 978
+		px - 32, -- 979
+		headY, -- 980
+		toColor(self.localInvalidFlash > 0.05 and PALETTE.rouge or PALETTE.xuanInk), -- 981
+		0, -- 982
+		0.5, -- 983
+		"Left", -- 984
+		1.6, -- 985
+		0.96 * appear, -- 986
+		0 -- 987
+	) -- 987
+	if active and (ctx.input:isTouchMode() or #activePath > 1) then -- 987
+		local canReset = #activePath > 1 -- 990
+		local rb = Rect(self.resetBox.x + shakeX, self.resetBox.y, self.resetBox.width, self.resetBox.height) -- 991
+		uiInkDraw:drawRect( -- 992
+			rb, -- 993
+			Color( -- 994
+				32, -- 994
+				30, -- 994
+				32, -- 994
+				math.floor((canReset and 32 or 12) * appear + 0.5) -- 994
+			), -- 994
+			0.85, -- 995
+			toColor(canReset and PALETTE.rouge or PALETTE.xuanInkSub, (canReset and 185 or 95) * appear) -- 996
+		) -- 996
+		ctx.texts:put( -- 998
+			"xs", -- 999
+			"重画", -- 1000
+			rb.x + rb.width * 0.5, -- 1001
+			rb.y + rb.height * 0.5, -- 1002
+			toColor(canReset and PALETTE.rouge or PALETTE.xuanInkSub), -- 1003
+			0.5, -- 1004
+			0.5, -- 1005
+			"Center", -- 1006
+			1, -- 1007
+			(canReset and 0.94 or 0.52) * appear, -- 1008
+			0 -- 1009
+		) -- 1009
+	end -- 1009
+	drawHairline( -- 1012
+		uiInkDraw, -- 1012
+		uiArt, -- 1012
+		"rw_head_line", -- 1012
+		px, -- 1012
+		headY - 18, -- 1012
+		pw - 42, -- 1012
+		PALETTE.xuanInkSub, -- 1012
+		0.45 * appear, -- 1012
+		false, -- 1012
+		2 -- 1012
 	) -- 1012
-	if active and (ctx.input:isTouchMode() or #activePath > 1) then -- 1012
-		local canReset = #activePath > 1 -- 1015
-		local rb = Rect(self.resetBox.x + shakeX, self.resetBox.y, self.resetBox.width, self.resetBox.height) -- 1016
-		uiInkDraw:drawRect( -- 1017
-			rb, -- 1018
-			Color( -- 1019
-				32, -- 1019
-				30, -- 1019
-				32, -- 1019
-				math.floor((canReset and 32 or 12) * appear + 0.5) -- 1019
-			), -- 1019
-			0.85, -- 1020
-			toColor(canReset and PALETTE.rouge or PALETTE.xuanInkSub, (canReset and 185 or 95) * appear) -- 1021
-		) -- 1021
-		ctx.texts:put( -- 1023
-			"xs", -- 1024
-			"重画", -- 1025
-			rb.x + rb.width * 0.5, -- 1026
-			rb.y + rb.height * 0.5, -- 1027
-			toColor(canReset and PALETTE.rouge or PALETTE.xuanInkSub), -- 1028
-			0.5, -- 1029
-			0.5, -- 1030
-			"Center", -- 1031
-			1, -- 1032
-			(canReset and 0.94 or 0.52) * appear, -- 1033
-			0 -- 1034
-		) -- 1034
-	end -- 1034
-	drawHairline( -- 1037
-		uiInkDraw, -- 1037
-		uiArt, -- 1037
-		"rw_head_line", -- 1037
-		px, -- 1037
-		headY - 18, -- 1037
-		pw - 42, -- 1037
-		PALETTE.xuanInkSub, -- 1037
-		0.45 * appear, -- 1037
-		false, -- 1037
-		2 -- 1037
-	) -- 1037
-	local idx = 0 -- 1040
+	local idx = 0 -- 1015
+	do -- 1015
+		idx = 0 -- 1016
+		while idx < 3 do -- 1016
+			local hA = self:getNodeUiPos(idx * 3) -- 1017
+			local hB = self:getNodeUiPos(idx * 3 + 2) -- 1018
+			uiInkDraw:drawSegment( -- 1019
+				Vec2(hA.x + shakeX, hA.y), -- 1019
+				Vec2(hB.x + shakeX, hB.y), -- 1019
+				0.75, -- 1019
+				toColor(PALETTE.xuanInkSub, 78 * appear) -- 1019
+			) -- 1019
+			local vA = self:getNodeUiPos(idx) -- 1020
+			local vB = self:getNodeUiPos(6 + idx) -- 1021
+			uiInkDraw:drawSegment( -- 1022
+				Vec2(vA.x + shakeX, vA.y), -- 1022
+				Vec2(vB.x + shakeX, vB.y), -- 1022
+				0.75, -- 1022
+				toColor(PALETTE.xuanInkSub, 78 * appear) -- 1022
+			) -- 1022
+			idx = idx + 1 -- 1016
+		end -- 1016
+	end -- 1016
+	if #activePath >= 2 then -- 1016
+		self:drawPathStrokes( -- 1027
+			uiInkDraw, -- 1027
+			uiGlow, -- 1027
+			activePath, -- 1027
+			previewEffect, -- 1027
+			effAccent, -- 1027
+			shakeX, -- 1027
+			appear -- 1027
+		) -- 1027
+	end -- 1027
+	if active and self.dragging and #activePath >= 1 then -- 1027
+		local tail = self:getNodeUiPos(activePath[#activePath]) -- 1032
+		local mx = ctx.input.uiHeld and ctx.input.uiX / ctx.uiScale or self.lastUiPtrX -- 1033
+		local my = ctx.input.uiHeld and ctx.input.uiY / ctx.uiScale or self.lastUiPtrY -- 1034
+		uiInkDraw:drawSegment( -- 1035
+			Vec2(tail.x + shakeX, tail.y), -- 1035
+			Vec2(mx, my), -- 1035
+			1.4, -- 1035
+			toColor(effAccent, 150 * appear) -- 1035
+		) -- 1035
+		uiInkDraw:drawDot( -- 1036
+			Vec2(mx, my), -- 1036
+			3, -- 1036
+			toColor(effAccent, 210 * appear) -- 1036
+		) -- 1036
+	end -- 1036
+	local lastNode = #activePath > 0 and activePath[#activePath] or ____exports.RELOAD_START_NODE -- 1040
 	do -- 1040
 		idx = 0 -- 1041
-		while idx < 3 do -- 1041
-			local hA = self:getNodeUiPos(idx * 3) -- 1042
-			local hB = self:getNodeUiPos(idx * 3 + 2) -- 1043
-			uiInkDraw:drawSegment( -- 1044
-				Vec2(hA.x + shakeX, hA.y), -- 1044
-				Vec2(hB.x + shakeX, hB.y), -- 1044
-				0.75, -- 1044
-				toColor(PALETTE.xuanInkSub, 78 * appear) -- 1044
-			) -- 1044
-			local vA = self:getNodeUiPos(idx) -- 1045
-			local vB = self:getNodeUiPos(6 + idx) -- 1046
-			uiInkDraw:drawSegment( -- 1047
-				Vec2(vA.x + shakeX, vA.y), -- 1047
-				Vec2(vB.x + shakeX, vB.y), -- 1047
-				0.75, -- 1047
-				toColor(PALETTE.xuanInkSub, 78 * appear) -- 1047
-			) -- 1047
+		while idx < #____exports.RELOAD_GRID do -- 1041
+			local spec = ____exports.RELOAD_GRID[idx + 1] -- 1042
+			local pos = self:getNodeUiPos(idx) -- 1043
+			local nx = pos.x + shakeX -- 1044
+			local ny = pos.y -- 1045
+			local inPath = __TS__ArrayIndexOf(activePath, idx) >= 0 -- 1046
+			local isValidNext = active and not inPath and ____exports.isAdjacentNode(lastNode, idx) -- 1047
+			local isKbFocus = active and not self.pointerActive and self.kbCursor == idx -- 1048
+			self:drawGridNode( -- 1049
+				uiInkDraw, -- 1049
+				uiArt, -- 1049
+				uiGlow, -- 1049
+				spec, -- 1049
+				nx, -- 1049
+				ny, -- 1049
+				inPath, -- 1049
+				isValidNext, -- 1049
+				isKbFocus, -- 1049
+				effAccent, -- 1049
+				appear -- 1049
+			) -- 1049
 			idx = idx + 1 -- 1041
 		end -- 1041
 	end -- 1041
-	if #activePath >= 2 then -- 1041
-		self:drawPathStrokes( -- 1052
-			uiInkDraw, -- 1052
-			uiGlow, -- 1052
-			activePath, -- 1052
-			previewEffect, -- 1052
-			effAccent, -- 1052
-			shakeX, -- 1052
-			appear -- 1052
-		) -- 1052
-	end -- 1052
-	if active and self.dragging and #activePath >= 1 then -- 1052
-		local tail = self:getNodeUiPos(activePath[#activePath]) -- 1057
-		local mx = ctx.input.uiHeld and ctx.input.uiX / ctx.uiScale or self.lastUiPtrX -- 1058
-		local my = ctx.input.uiHeld and ctx.input.uiY / ctx.uiScale or self.lastUiPtrY -- 1059
-		uiInkDraw:drawSegment( -- 1060
-			Vec2(tail.x + shakeX, tail.y), -- 1060
-			Vec2(mx, my), -- 1060
-			1.4, -- 1060
-			toColor(effAccent, 150 * appear) -- 1060
+	self:drawChildFinger( -- 1053
+		uiInkDraw, -- 1053
+		uiArt, -- 1053
+		uiGlow, -- 1053
+		active, -- 1053
+		activePath, -- 1053
+		shakeX, -- 1053
+		appear -- 1053
+	) -- 1053
+	local barW = pw - 52 -- 1056
+	local barX = px - barW * 0.5 -- 1057
+	local barY = y0 + 28 -- 1058
+	local remainFrac = active and math.max( -- 1059
+		0, -- 1060
+		math.min( -- 1060
+			1, -- 1060
+			1 - rs.elapsed / math.max(0.01, rs.duration) -- 1060
 		) -- 1060
-		uiInkDraw:drawDot( -- 1061
-			Vec2(mx, my), -- 1061
-			3, -- 1061
-			toColor(effAccent, 210 * appear) -- 1061
-		) -- 1061
-	end -- 1061
-	local lastNode = #activePath > 0 and activePath[#activePath] or ____exports.RELOAD_START_NODE -- 1065
-	do -- 1065
-		idx = 0 -- 1066
-		while idx < #____exports.RELOAD_GRID do -- 1066
-			local spec = ____exports.RELOAD_GRID[idx + 1] -- 1067
-			local pos = self:getNodeUiPos(idx) -- 1068
-			local nx = pos.x + shakeX -- 1069
-			local ny = pos.y -- 1070
-			local inPath = __TS__ArrayIndexOf(activePath, idx) >= 0 -- 1071
-			local isValidNext = active and not inPath and ____exports.isAdjacentNode(lastNode, idx) -- 1072
-			local isKbFocus = active and not self.pointerActive and self.kbCursor == idx -- 1073
-			self:drawGridNode( -- 1074
-				uiInkDraw, -- 1074
-				uiArt, -- 1074
-				uiGlow, -- 1074
-				spec, -- 1074
-				nx, -- 1074
-				ny, -- 1074
-				inPath, -- 1074
-				isValidNext, -- 1074
-				isKbFocus, -- 1074
-				effAccent, -- 1074
-				appear -- 1074
-			) -- 1074
-			idx = idx + 1 -- 1066
-		end -- 1066
+	) or (self.settledTimedOut and 0 or 1) -- 1060
+	local urgent = active and remainFrac < 0.25 -- 1062
+	local barCol = urgent and PALETTE.rouge or PALETTE.xuanInk -- 1063
+	uiInkDraw:drawSegment( -- 1064
+		Vec2(barX, barY), -- 1064
+		Vec2(barX + barW, barY), -- 1064
+		1.4, -- 1064
+		toColor(PALETTE.xuanInkSub, 85 * appear) -- 1064
+	) -- 1064
+	if remainFrac > 0.005 then -- 1064
+		uiInkDraw:drawSegment( -- 1066
+			Vec2(barX, barY), -- 1066
+			Vec2(barX + barW * remainFrac, barY), -- 1066
+			3, -- 1066
+			toColor(barCol, 225 * appear) -- 1066
+		) -- 1066
 	end -- 1066
-	self:drawChildFinger( -- 1078
-		uiInkDraw, -- 1078
-		uiArt, -- 1078
-		uiGlow, -- 1078
-		active, -- 1078
-		activePath, -- 1078
-		shakeX, -- 1078
-		appear -- 1078
-	) -- 1078
-	local barW = pw - 52 -- 1081
-	local barX = px - barW * 0.5 -- 1082
-	local barY = y0 + 28 -- 1083
-	local remainFrac = active and math.max( -- 1084
-		0, -- 1085
-		math.min( -- 1085
-			1, -- 1085
-			1 - rs.elapsed / math.max(0.01, rs.duration) -- 1085
-		) -- 1085
-	) or (self.settledTimedOut and 0 or 1) -- 1085
-	local urgent = active and remainFrac < 0.25 -- 1087
-	local barCol = urgent and PALETTE.rouge or PALETTE.xuanInk -- 1088
-	uiInkDraw:drawSegment( -- 1089
-		Vec2(barX, barY), -- 1089
-		Vec2(barX + barW, barY), -- 1089
-		1.4, -- 1089
-		toColor(PALETTE.xuanInkSub, 85 * appear) -- 1089
-	) -- 1089
-	if remainFrac > 0.005 then -- 1089
-		uiInkDraw:drawSegment( -- 1091
-			Vec2(barX, barY), -- 1091
-			Vec2(barX + barW * remainFrac, barY), -- 1091
-			3, -- 1091
-			toColor(barCol, 225 * appear) -- 1091
-		) -- 1091
-	end -- 1091
-	local tTick = 1 -- 1094
-	do -- 1094
-		tTick = 1 -- 1095
-		while tTick <= 3 do -- 1095
-			local tx = barX + barW * (tTick / 4) -- 1096
-			uiInkDraw:drawSegment( -- 1097
-				Vec2(tx, barY - 3.5), -- 1097
-				Vec2(tx, barY + 3.5), -- 1097
-				0.9, -- 1097
-				toColor(PALETTE.xuanInkSub, 125 * appear) -- 1097
-			) -- 1097
-			tTick = tTick + 1 -- 1095
-		end -- 1095
-	end -- 1095
-	if active and ctx.view.assistHintsEnabled then -- 1095
-		local mode = ctx.input.inputMode -- 1102
-		local hint = mode == "gamepad" and ("左摇杆八向直连至右上 · " .. getActiveTarget():keyTagFor("back", "gamepad", ctx.input.gamepadLayout)) .. " 重画" or (mode == "touch" and "单指一笔滑连至右上 · 点重画清空" or "拖线或方向+回车连至右上") -- 1103
+	local tTick = 1 -- 1069
+	do -- 1069
+		tTick = 1 -- 1070
+		while tTick <= 3 do -- 1070
+			local tx = barX + barW * (tTick / 4) -- 1071
+			uiInkDraw:drawSegment( -- 1072
+				Vec2(tx, barY - 3.5), -- 1072
+				Vec2(tx, barY + 3.5), -- 1072
+				0.9, -- 1072
+				toColor(PALETTE.xuanInkSub, 125 * appear) -- 1072
+			) -- 1072
+			tTick = tTick + 1 -- 1070
+		end -- 1070
+	end -- 1070
+	if active and ctx.view.assistHintsEnabled then -- 1070
+		local mode = ctx.input.inputMode -- 1077
+		local hint = mode == "gamepad" and ("左摇杆八向直连至右上 · " .. getActiveTarget():keyTagFor("back", "gamepad", ctx.input.gamepadLayout)) .. " 重画" or (mode == "touch" and "单指一笔滑连至右上 · 点重画清空" or "拖线或方向+回车连至右上") -- 1078
+		ctx.texts:put( -- 1083
+			"xs", -- 1084
+			hint, -- 1085
+			px, -- 1086
+			y0 + 13, -- 1087
+			toColor(PALETTE.xuanInkSub), -- 1088
+			0.5, -- 1089
+			0.5, -- 1090
+			"Center", -- 1091
+			0.6, -- 1092
+			0.82 * appear, -- 1093
+			0 -- 1094
+		) -- 1094
+	end -- 1094
+	if active and self.cancelBox.width > 0 then -- 1094
+		local cb = Rect(self.cancelBox.x + shakeX, self.cancelBox.y, self.cancelBox.width, self.cancelBox.height) -- 1100
+		uiDraw:drawRoundedRect( -- 1101
+			cb, -- 1102
+			6, -- 1103
+			toColor(PALETTE.inkWash, 212 * appear), -- 1104
+			1, -- 1105
+			toColor(PALETTE.silkDim, 185 * appear) -- 1106
+		) -- 1106
 		ctx.texts:put( -- 1108
 			"xs", -- 1109
-			hint, -- 1110
-			px, -- 1111
-			y0 + 13, -- 1112
-			toColor(PALETTE.xuanInkSub), -- 1113
+			"收起盘面", -- 1110
+			cb.x + cb.width * 0.5, -- 1111
+			cb.y + cb.height * 0.5, -- 1112
+			toColor(PALETTE.textMid), -- 1113
 			0.5, -- 1114
 			0.5, -- 1115
 			"Center", -- 1116
-			0.6, -- 1117
-			0.82 * appear, -- 1118
-			0 -- 1119
+			1, -- 1117
+			0.94 * appear, -- 1118
+			0.06 -- 1119
 		) -- 1119
-	end -- 1119
-	if active and self.cancelBox.width > 0 then -- 1119
-		local cb = Rect(self.cancelBox.x + shakeX, self.cancelBox.y, self.cancelBox.width, self.cancelBox.height) -- 1125
-		uiDraw:drawRoundedRect( -- 1126
-			cb, -- 1127
-			6, -- 1128
-			toColor(PALETTE.inkWash, 212 * appear), -- 1129
-			1, -- 1130
-			toColor(PALETTE.silkDim, 185 * appear) -- 1131
-		) -- 1131
-		ctx.texts:put( -- 1133
-			"xs", -- 1134
-			"收起盘面", -- 1135
-			cb.x + cb.width * 0.5, -- 1136
-			cb.y + cb.height * 0.5, -- 1137
-			toColor(PALETTE.textMid), -- 1138
-			0.5, -- 1139
-			0.5, -- 1140
-			"Center", -- 1141
-			1, -- 1142
-			0.94 * appear, -- 1143
-			0.06 -- 1144
-		) -- 1144
-		if self.ammoBox.width > 0 and ctx.p:canUseAmmoPack() then -- 1144
-			local ab = Rect(self.ammoBox.x + shakeX, self.ammoBox.y, self.ammoBox.width, self.ammoBox.height) -- 1147
-			uiDraw:drawRoundedRect( -- 1148
-				ab, -- 1149
-				6, -- 1150
-				toColor(PALETTE.rougeSoft, 224 * appear), -- 1151
-				1.2, -- 1152
-				toColor(PALETTE.amberCore, 235 * appear) -- 1153
-			) -- 1153
-			ctx.texts:put( -- 1155
-				"xs", -- 1156
-				"备用弹包 ×" .. tostring(ctx.p.run.inventory.ammo), -- 1157
-				ab.x + ab.width * 0.5, -- 1158
-				ab.y + ab.height * 0.5, -- 1159
-				toColor(PALETTE.amberCore), -- 1160
-				0.5, -- 1161
-				0.5, -- 1162
-				"Center", -- 1163
-				1, -- 1164
-				0.98 * appear, -- 1165
-				0.06 -- 1166
-			) -- 1166
-		end -- 1166
-	end -- 1166
-	return active -- 1171
-end -- 935
-function ReloadWheelPlugin.prototype.effectInkColor(self, effect) -- 1174
-	if effect == "echo" then -- 1174
-		return PALETTE.rouge -- 1176
-	end -- 1176
-	if effect == "light" then -- 1176
-		return PALETTE.amberDim -- 1179
-	end -- 1179
-	if effect == "knockback" then -- 1179
-		return PALETTE.xuanInk -- 1182
-	end -- 1182
-	return PALETTE.xuanInkSub -- 1184
-end -- 1174
-function ReloadWheelPlugin.prototype.drawPathStrokes(self, uiInkDraw, uiGlow, path, effect, col, shakeX, appear) -- 1187
-	local i = 0 -- 1196
-	do -- 1196
-		i = 0 -- 1197
-		while i < #path - 1 do -- 1197
-			local p0 = self:getNodeUiPos(path[i + 1]) -- 1198
-			local p1 = self:getNodeUiPos(path[i + 1 + 1]) -- 1199
-			local ax = p0.x + shakeX -- 1200
-			local ay = p0.y -- 1201
-			local bx = p1.x + shakeX -- 1202
-			local by = p1.y -- 1203
-			if effect == "echo" then -- 1203
-				local dx = bx - ax -- 1207
-				local dy = by - ay -- 1208
-				local len = math.max( -- 1209
-					1, -- 1209
-					math.sqrt(dx * dx + dy * dy) -- 1209
-				) -- 1209
-				local nx = -dy / len * 2.2 -- 1210
-				local ny = dx / len * 2.2 -- 1211
-				uiInkDraw:drawSegment( -- 1212
-					Vec2(ax + nx, ay + ny), -- 1212
-					Vec2(bx + nx, by + ny), -- 1212
-					1.35, -- 1212
-					toColor(col, 220 * appear) -- 1212
-				) -- 1212
-				uiInkDraw:drawSegment( -- 1213
-					Vec2(ax - nx, ay - ny), -- 1213
-					Vec2(bx - nx, by - ny), -- 1213
-					1.35, -- 1213
-					toColor(col, 220 * appear) -- 1213
-				) -- 1213
-			elseif effect == "light" then -- 1213
-				uiInkDraw:drawSegment( -- 1216
-					Vec2(ax, ay), -- 1216
-					Vec2(bx, by), -- 1216
-					3.1, -- 1216
-					toColor(PALETTE.xuanInk, 195 * appear) -- 1216
-				) -- 1216
-				uiInkDraw:drawSegment( -- 1217
-					Vec2(ax, ay), -- 1217
-					Vec2(bx, by), -- 1217
-					1.3, -- 1217
-					toColor(PALETTE.amberCore, 235 * appear) -- 1217
-				) -- 1217
-				uiGlow:drawSegment( -- 1218
-					Vec2(ax, ay), -- 1218
-					Vec2(bx, by), -- 1218
-					3.2, -- 1218
-					toColor(PALETTE.amber, 55 * appear) -- 1218
-				) -- 1218
-			else -- 1218
-				uiInkDraw:drawSegment( -- 1221
-					Vec2(ax, ay), -- 1221
-					Vec2(bx, by), -- 1221
-					2.8, -- 1221
-					toColor(col, 230 * appear) -- 1221
-				) -- 1221
-			end -- 1221
-			i = i + 1 -- 1197
-		end -- 1197
-	end -- 1197
-end -- 1187
-function ReloadWheelPlugin.prototype.drawGridNode(self, uiInkDraw, uiArt, uiGlow, spec, nx, ny, inPath, isValidNext, isKbFocus, effAccent, appear) -- 1226
-	local baseR = spec.kind == "plain" and 11 or 15 -- 1239
-	local strokeCol = inPath and effAccent or (isValidNext and PALETTE.xuanInk or PALETTE.xuanInkSub) -- 1240
-	local strokeAlpha = inPath and 245 or (isValidNext and 185 or 115) -- 1241
-	if isKbFocus then -- 1241
-		local focusCol = (isValidNext or inPath) and PALETTE.rouge or PALETTE.xuanInkSub -- 1245
-		uiInkDraw:drawRing( -- 1246
-			Vec2(nx, ny), -- 1246
-			baseR + 4.5, -- 1246
-			baseR + 6.2, -- 1246
-			Color(0, 0, 0, 0), -- 1246
-			1.1, -- 1246
-			toColor(focusCol, 215 * appear) -- 1246
-		) -- 1246
-	end -- 1246
-	if spec.kind == "bell" then -- 1246
-		if inPath then -- 1246
-			uiInkDraw:drawCircle( -- 1252
-				Vec2(nx, ny), -- 1252
-				baseR + 1, -- 1252
-				toColor(PALETTE.rouge, 36 * appear) -- 1252
-			) -- 1252
-			uiGlow:drawRing( -- 1253
-				Vec2(nx, ny), -- 1253
-				baseR + 2, -- 1253
-				baseR + 5, -- 1253
-				Color(0, 0, 0, 0), -- 1253
-				1.2, -- 1253
-				toColor(PALETTE.rouge, 110 * appear) -- 1253
-			) -- 1253
-		end -- 1253
-		uiInkDraw:drawRing( -- 1255
-			Vec2(nx, ny), -- 1255
-			baseR - 1.2, -- 1255
-			baseR, -- 1255
-			Color(0, 0, 0, 0), -- 1255
-			1.1, -- 1255
-			toColor(strokeCol, strokeAlpha * appear) -- 1255
-		) -- 1255
-		drawReloadPatternGlyph( -- 1256
-			uiInkDraw, -- 1256
-			nx, -- 1256
-			ny, -- 1256
-			9.5, -- 1256
-			"echo", -- 1256
-			inPath and PALETTE.rouge or strokeCol, -- 1256
-			appear, -- 1256
-			uiArt, -- 1256
-			"rw_glyph_bell", -- 1256
-			4 -- 1256
+		if self.ammoBox.width > 0 and ctx.p:canUseAmmoPack() then -- 1119
+			local ab = Rect(self.ammoBox.x + shakeX, self.ammoBox.y, self.ammoBox.width, self.ammoBox.height) -- 1122
+			uiDraw:drawRoundedRect( -- 1123
+				ab, -- 1124
+				6, -- 1125
+				toColor(PALETTE.rougeSoft, 224 * appear), -- 1126
+				1.2, -- 1127
+				toColor(PALETTE.amberCore, 235 * appear) -- 1128
+			) -- 1128
+			ctx.texts:put( -- 1130
+				"xs", -- 1131
+				"备用弹包 ×" .. tostring(ctx.p.run.inventory.ammo), -- 1132
+				ab.x + ab.width * 0.5, -- 1133
+				ab.y + ab.height * 0.5, -- 1134
+				toColor(PALETTE.amberCore), -- 1135
+				0.5, -- 1136
+				0.5, -- 1137
+				"Center", -- 1138
+				1, -- 1139
+				0.98 * appear, -- 1140
+				0.06 -- 1141
+			) -- 1141
+		end -- 1141
+	end -- 1141
+	return active -- 1146
+end -- 910
+function ReloadWheelPlugin.prototype.effectInkColor(self, effect) -- 1149
+	if effect == "echo" then -- 1149
+		return PALETTE.rouge -- 1151
+	end -- 1151
+	if effect == "light" then -- 1151
+		return PALETTE.amberDim -- 1154
+	end -- 1154
+	if effect == "knockback" then -- 1154
+		return PALETTE.xuanInk -- 1157
+	end -- 1157
+	return PALETTE.xuanInkSub -- 1159
+end -- 1149
+function ReloadWheelPlugin.prototype.drawPathStrokes(self, uiInkDraw, uiGlow, path, effect, col, shakeX, appear) -- 1162
+	local i = 0 -- 1171
+	do -- 1171
+		i = 0 -- 1172
+		while i < #path - 1 do -- 1172
+			local p0 = self:getNodeUiPos(path[i + 1]) -- 1173
+			local p1 = self:getNodeUiPos(path[i + 1 + 1]) -- 1174
+			local ax = p0.x + shakeX -- 1175
+			local ay = p0.y -- 1176
+			local bx = p1.x + shakeX -- 1177
+			local by = p1.y -- 1178
+			if effect == "echo" then -- 1178
+				local dx = bx - ax -- 1182
+				local dy = by - ay -- 1183
+				local len = math.max( -- 1184
+					1, -- 1184
+					math.sqrt(dx * dx + dy * dy) -- 1184
+				) -- 1184
+				local nx = -dy / len * 2.2 -- 1185
+				local ny = dx / len * 2.2 -- 1186
+				uiInkDraw:drawSegment( -- 1187
+					Vec2(ax + nx, ay + ny), -- 1187
+					Vec2(bx + nx, by + ny), -- 1187
+					1.35, -- 1187
+					toColor(col, 220 * appear) -- 1187
+				) -- 1187
+				uiInkDraw:drawSegment( -- 1188
+					Vec2(ax - nx, ay - ny), -- 1188
+					Vec2(bx - nx, by - ny), -- 1188
+					1.35, -- 1188
+					toColor(col, 220 * appear) -- 1188
+				) -- 1188
+			elseif effect == "light" then -- 1188
+				uiInkDraw:drawSegment( -- 1191
+					Vec2(ax, ay), -- 1191
+					Vec2(bx, by), -- 1191
+					3.1, -- 1191
+					toColor(PALETTE.xuanInk, 195 * appear) -- 1191
+				) -- 1191
+				uiInkDraw:drawSegment( -- 1192
+					Vec2(ax, ay), -- 1192
+					Vec2(bx, by), -- 1192
+					1.3, -- 1192
+					toColor(PALETTE.amberCore, 235 * appear) -- 1192
+				) -- 1192
+				uiGlow:drawSegment( -- 1193
+					Vec2(ax, ay), -- 1193
+					Vec2(bx, by), -- 1193
+					3.2, -- 1193
+					toColor(PALETTE.amber, 55 * appear) -- 1193
+				) -- 1193
+			else -- 1193
+				uiInkDraw:drawSegment( -- 1196
+					Vec2(ax, ay), -- 1196
+					Vec2(bx, by), -- 1196
+					2.8, -- 1196
+					toColor(col, 230 * appear) -- 1196
+				) -- 1196
+			end -- 1196
+			i = i + 1 -- 1172
+		end -- 1172
+	end -- 1172
+end -- 1162
+function ReloadWheelPlugin.prototype.drawGridNode(self, uiInkDraw, uiArt, uiGlow, spec, nx, ny, inPath, isValidNext, isKbFocus, effAccent, appear) -- 1201
+	local baseR = spec.kind == "plain" and 11 or 15 -- 1214
+	local strokeCol = inPath and effAccent or (isValidNext and PALETTE.xuanInk or PALETTE.xuanInkSub) -- 1215
+	local strokeAlpha = inPath and 245 or (isValidNext and 185 or 115) -- 1216
+	if isKbFocus then -- 1216
+		local focusCol = (isValidNext or inPath) and PALETTE.rouge or PALETTE.xuanInkSub -- 1220
+		uiInkDraw:drawRing( -- 1221
+			Vec2(nx, ny), -- 1221
+			baseR + 4.5, -- 1221
+			baseR + 6.2, -- 1221
+			Color(0, 0, 0, 0), -- 1221
+			1.1, -- 1221
+			toColor(focusCol, 215 * appear) -- 1221
+		) -- 1221
+	end -- 1221
+	if spec.kind == "bell" then -- 1221
+		if inPath then -- 1221
+			uiInkDraw:drawCircle( -- 1227
+				Vec2(nx, ny), -- 1227
+				baseR + 1, -- 1227
+				toColor(PALETTE.rouge, 36 * appear) -- 1227
+			) -- 1227
+			uiGlow:drawRing( -- 1228
+				Vec2(nx, ny), -- 1228
+				baseR + 2, -- 1228
+				baseR + 5, -- 1228
+				Color(0, 0, 0, 0), -- 1228
+				1.2, -- 1228
+				toColor(PALETTE.rouge, 110 * appear) -- 1228
+			) -- 1228
+		end -- 1228
+		uiInkDraw:drawRing( -- 1230
+			Vec2(nx, ny), -- 1230
+			baseR - 1.2, -- 1230
+			baseR, -- 1230
+			Color(0, 0, 0, 0), -- 1230
+			1.1, -- 1230
+			toColor(strokeCol, strokeAlpha * appear) -- 1230
+		) -- 1230
+		drawReloadPatternGlyph( -- 1231
+			uiInkDraw, -- 1231
+			nx, -- 1231
+			ny, -- 1231
+			9.5, -- 1231
+			"echo", -- 1231
+			inPath and PALETTE.rouge or strokeCol, -- 1231
+			appear, -- 1231
+			uiArt, -- 1231
+			"rw_glyph_bell", -- 1231
+			4 -- 1231
+		) -- 1231
+		return -- 1232
+	end -- 1232
+	if spec.kind == "lamp" then -- 1232
+		if inPath then -- 1232
+			uiInkDraw:drawCircle( -- 1238
+				Vec2(nx, ny), -- 1238
+				baseR + 1, -- 1238
+				toColor(PALETTE.amber, 56 * appear) -- 1238
+			) -- 1238
+			fillRadialGlow( -- 1239
+				uiGlow, -- 1239
+				nx, -- 1239
+				ny, -- 1239
+				22, -- 1239
+				22, -- 1239
+				toColor(PALETTE.amberCore, 72 * appear), -- 1239
+				Color(244, 234, 214, 0), -- 1239
+				12 -- 1239
+			) -- 1239
+		end -- 1239
+		uiInkDraw:drawRing( -- 1241
+			Vec2(nx, ny), -- 1241
+			baseR - 1.2, -- 1241
+			baseR, -- 1241
+			Color(0, 0, 0, 0), -- 1241
+			1.1, -- 1241
+			toColor(strokeCol, strokeAlpha * appear) -- 1241
+		) -- 1241
+		drawReloadPatternGlyph( -- 1242
+			uiInkDraw, -- 1242
+			nx, -- 1242
+			ny, -- 1242
+			9.5, -- 1242
+			"light", -- 1242
+			inPath and PALETTE.xuanInk or strokeCol, -- 1242
+			appear, -- 1242
+			uiArt, -- 1242
+			"rw_glyph_lamp", -- 1242
+			4 -- 1242
+		) -- 1242
+		return -- 1243
+	end -- 1243
+	if spec.kind == "target" then -- 1243
+		drawDiamond( -- 1248
+			uiInkDraw, -- 1249
+			nx, -- 1250
+			ny, -- 1251
+			baseR, -- 1252
+			baseR, -- 1253
+			inPath and toColor(PALETTE.xuanInk, 220 * appear) or Color(0, 0, 0, 0), -- 1254
+			1.4, -- 1255
+			toColor(inPath and PALETTE.rouge or PALETTE.xuanInk, 230 * appear) -- 1256
 		) -- 1256
-		return -- 1257
-	end -- 1257
-	if spec.kind == "lamp" then -- 1257
-		if inPath then -- 1257
-			uiInkDraw:drawCircle( -- 1263
-				Vec2(nx, ny), -- 1263
-				baseR + 1, -- 1263
-				toColor(PALETTE.amber, 56 * appear) -- 1263
-			) -- 1263
-			fillRadialGlow( -- 1264
-				uiGlow, -- 1264
-				nx, -- 1264
-				ny, -- 1264
-				22, -- 1264
-				22, -- 1264
-				toColor(PALETTE.amberCore, 72 * appear), -- 1264
-				Color(244, 234, 214, 0), -- 1264
-				12 -- 1264
-			) -- 1264
-		end -- 1264
-		uiInkDraw:drawRing( -- 1266
-			Vec2(nx, ny), -- 1266
-			baseR - 1.2, -- 1266
-			baseR, -- 1266
-			Color(0, 0, 0, 0), -- 1266
-			1.1, -- 1266
-			toColor(strokeCol, strokeAlpha * appear) -- 1266
-		) -- 1266
-		drawReloadPatternGlyph( -- 1267
-			uiInkDraw, -- 1267
-			nx, -- 1267
-			ny, -- 1267
-			9.5, -- 1267
-			"light", -- 1267
-			inPath and PALETTE.xuanInk or strokeCol, -- 1267
-			appear, -- 1267
-			uiArt, -- 1267
-			"rw_glyph_lamp", -- 1267
-			4 -- 1267
-		) -- 1267
-		return -- 1268
-	end -- 1268
-	if spec.kind == "target" then -- 1268
-		drawDiamond( -- 1273
-			uiInkDraw, -- 1274
-			nx, -- 1275
-			ny, -- 1276
-			baseR, -- 1277
-			baseR, -- 1278
-			inPath and toColor(PALETTE.xuanInk, 220 * appear) or Color(0, 0, 0, 0), -- 1279
-			1.4, -- 1280
-			toColor(inPath and PALETTE.rouge or PALETTE.xuanInk, 230 * appear) -- 1281
+		drawDiamond( -- 1258
+			uiInkDraw, -- 1259
+			nx, -- 1260
+			ny, -- 1261
+			baseR * 0.56, -- 1262
+			baseR * 0.56, -- 1263
+			toColor(inPath and PALETTE.amberCore or PALETTE.xuanInk, 210 * appear) -- 1264
+		) -- 1264
+		return -- 1266
+	end -- 1266
+	if spec.kind == "start" then -- 1266
+		uiInkDraw:drawRing( -- 1271
+			Vec2(nx, ny), -- 1271
+			baseR - 2.2, -- 1271
+			baseR, -- 1271
+			Color(0, 0, 0, 0), -- 1271
+			1.2, -- 1271
+			toColor(PALETTE.rouge, 220 * appear) -- 1271
+		) -- 1271
+		uiInkDraw:drawCircle( -- 1272
+			Vec2(nx, ny), -- 1272
+			4.8, -- 1272
+			toColor(PALETTE.xuanInk, 235 * appear) -- 1272
+		) -- 1272
+		return -- 1273
+	end -- 1273
+	if inPath then -- 1273
+		uiInkDraw:drawCircle( -- 1278
+			Vec2(nx, ny), -- 1278
+			6.2, -- 1278
+			toColor(effAccent, 235 * appear) -- 1278
+		) -- 1278
+		uiInkDraw:drawRing( -- 1279
+			Vec2(nx, ny), -- 1279
+			9.5, -- 1279
+			10.8, -- 1279
+			Color(0, 0, 0, 0), -- 1279
+			1, -- 1279
+			toColor(effAccent, 165 * appear) -- 1279
+		) -- 1279
+	else -- 1279
+		uiInkDraw:drawRing( -- 1281
+			Vec2(nx, ny), -- 1281
+			5.6, -- 1281
+			7, -- 1281
+			Color(0, 0, 0, 0), -- 1281
+			1, -- 1281
+			toColor(strokeCol, strokeAlpha * appear) -- 1281
 		) -- 1281
-		drawDiamond( -- 1283
-			uiInkDraw, -- 1284
-			nx, -- 1285
-			ny, -- 1286
-			baseR * 0.56, -- 1287
-			baseR * 0.56, -- 1288
-			toColor(inPath and PALETTE.amberCore or PALETTE.xuanInk, 210 * appear) -- 1289
-		) -- 1289
-		return -- 1291
-	end -- 1291
-	if spec.kind == "start" then -- 1291
-		uiInkDraw:drawRing( -- 1296
-			Vec2(nx, ny), -- 1296
-			baseR - 2.2, -- 1296
-			baseR, -- 1296
-			Color(0, 0, 0, 0), -- 1296
-			1.2, -- 1296
-			toColor(PALETTE.rouge, 220 * appear) -- 1296
-		) -- 1296
-		uiInkDraw:drawCircle( -- 1297
-			Vec2(nx, ny), -- 1297
-			4.8, -- 1297
-			toColor(PALETTE.xuanInk, 235 * appear) -- 1297
-		) -- 1297
-		return -- 1298
-	end -- 1298
-	if inPath then -- 1298
-		uiInkDraw:drawCircle( -- 1303
-			Vec2(nx, ny), -- 1303
-			6.2, -- 1303
-			toColor(effAccent, 235 * appear) -- 1303
-		) -- 1303
-		uiInkDraw:drawRing( -- 1304
-			Vec2(nx, ny), -- 1304
-			9.5, -- 1304
-			10.8, -- 1304
-			Color(0, 0, 0, 0), -- 1304
-			1, -- 1304
-			toColor(effAccent, 165 * appear) -- 1304
-		) -- 1304
-	else -- 1304
-		uiInkDraw:drawRing( -- 1306
-			Vec2(nx, ny), -- 1306
-			5.6, -- 1306
-			7, -- 1306
-			Color(0, 0, 0, 0), -- 1306
-			1, -- 1306
-			toColor(strokeCol, strokeAlpha * appear) -- 1306
-		) -- 1306
-	end -- 1306
-end -- 1226
-function ReloadWheelPlugin.prototype.drawChildFinger(self, uiInkDraw, uiArt, uiGlow, active, path, shakeX, appear) -- 1311
-	local fx = 0 -- 1320
-	local fy = 0 -- 1321
-	if active then -- 1321
-		local tipNode = #path > 0 and path[#path] or ____exports.RELOAD_START_NODE -- 1324
-		local pos = self:getNodeUiPos(tipNode) -- 1325
-		local tapPulse = #path <= 1 and math.sin(self.animTime * 4.8) * 3.5 or 0 -- 1326
-		fx = pos.x + shakeX + 4 + tapPulse * 0.35 -- 1327
-		fy = pos.y - 4 - tapPulse -- 1328
-		if #path <= 1 then -- 1328
-			local ringR = 17 + math.sin(self.animTime * 4.2) * 2.5 -- 1331
-			uiInkDraw:drawRing( -- 1332
-				Vec2(pos.x + shakeX, pos.y), -- 1332
-				ringR - 1, -- 1332
-				ringR, -- 1332
-				Color(0, 0, 0, 0), -- 1332
-				1, -- 1332
-				toColor(PALETTE.rouge, 130 * appear) -- 1332
-			) -- 1332
-		end -- 1332
-	elseif self.retractAnimT > 0 and #path > 0 then -- 1332
-		local prog = math.max( -- 1336
-			0, -- 1336
-			math.min( -- 1336
-				1, -- 1336
-				1 - self.retractAnimT / math.max(0.01, self.retractDuration) -- 1336
-			) -- 1336
-		) -- 1336
-		local revFloat = (1 - prog) * (#path - 1) -- 1337
-		local idxA = math.max( -- 1338
-			0, -- 1338
-			math.min( -- 1338
-				#path - 1, -- 1338
-				math.floor(revFloat) -- 1338
-			) -- 1338
-		) -- 1338
-		local idxB = math.max( -- 1339
-			0, -- 1339
-			math.min(#path - 1, idxA + 1) -- 1339
-		) -- 1339
-		local frac = revFloat - idxA -- 1340
-		local pA = self:getNodeUiPos(path[idxA + 1]) -- 1341
-		local pB = self:getNodeUiPos(path[idxB + 1]) -- 1342
-		fx = pA.x + (pB.x - pA.x) * frac + shakeX + prog * 28 -- 1343
-		fy = pA.y + (pB.y - pA.y) * frac - prog * 22 -- 1344
-	else -- 1344
-		return -- 1346
-	end -- 1346
-	uiGlow:drawDot( -- 1349
-		Vec2(fx, fy), -- 1349
-		3.6, -- 1349
-		toColor(PALETTE.amberCore, 88 * appear) -- 1349
-	) -- 1349
-	if uiArt:tryPlacePath( -- 1349
-		"assets/art/vfx_craft_art.clip|reload_child_finger", -- 1350
-		"rw_child_finger", -- 1350
-		fx, -- 1350
-		fy, -- 1350
-		64, -- 1350
-		56, -- 1350
-		{ -- 1350
-			anchorX = 0.04, -- 1351
-			anchorY = 0.96, -- 1352
-			preserveAspect = true, -- 1353
-			smooth = true, -- 1354
-			opacity = 0.96 * appear, -- 1355
-			layer = 6 -- 1356
-		} -- 1356
-	) then -- 1356
-		return -- 1358
-	end -- 1358
-	local a255 = math.floor(240 * appear + 0.5) -- 1362
-	local inkCol = toColor(PALETTE.xuanInk, 180 * appear) -- 1363
-	uiInkDraw:drawPolygon( -- 1364
-		{ -- 1364
-			Vec2(fx - 30, fy - 20), -- 1365
-			Vec2(fx - 22, fy - 28), -- 1366
-			Vec2(fx - 11, fy - 14), -- 1367
-			Vec2(fx - 17, fy - 9) -- 1368
-		}, -- 1368
-		Color(164, 78, 54, a255), -- 1369
-		1, -- 1369
-		inkCol -- 1369
-	) -- 1369
-	uiInkDraw:drawSegment( -- 1370
-		Vec2(fx - 16, fy - 10), -- 1370
-		Vec2(fx - 11, fy - 15), -- 1370
-		2, -- 1370
-		Color(204, 174, 122, a255) -- 1370
-	) -- 1370
-	uiInkDraw:drawCircle( -- 1371
-		Vec2(fx - 9, fy - 8), -- 1371
-		4.8, -- 1371
-		Color(238, 212, 182, a255) -- 1371
-	) -- 1371
-	uiInkDraw:drawSegment( -- 1372
-		Vec2(fx - 7, fy - 6), -- 1372
-		Vec2(fx, fy), -- 1372
-		2.5, -- 1372
-		Color(244, 222, 196, a255) -- 1372
-	) -- 1372
-	uiInkDraw:drawRing( -- 1373
-		Vec2(fx, fy), -- 1373
-		2, -- 1373
-		3, -- 1373
-		Color(0, 0, 0, 0), -- 1373
-		0.9, -- 1373
-		inkCol -- 1373
-	) -- 1373
-end -- 1311
-function ReloadWheelPlugin.prototype.drawArmedEffectBadge(self, uiDraw, uiInkDraw, uiArt, ctx, effect) -- 1377
-	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1384
-	local bx = 46 + safe.left -- 1385
-	local by = ctx.uiH - 134 - safe.top -- 1386
-	local col = effect == "echo" and PALETTE.rouge or (effect == "light" and PALETTE.amberCore or PALETTE.cyanCore) -- 1387
-	drawSilkVeil( -- 1388
-		uiDraw, -- 1388
-		uiArt, -- 1388
-		"rw_armed_veil", -- 1388
-		bx + 54, -- 1388
-		by, -- 1388
-		142, -- 1388
-		30, -- 1388
-		PALETTE.inkWash, -- 1388
-		0.72, -- 1388
-		-1 -- 1388
-	) -- 1388
-	drawReloadPatternGlyph( -- 1389
-		uiInkDraw, -- 1389
-		bx + 12, -- 1389
-		by, -- 1389
-		9, -- 1389
-		effect, -- 1389
-		col, -- 1389
-		0.96, -- 1389
-		uiArt, -- 1389
-		"rw_armed_glyph", -- 1389
-		4 -- 1389
-	) -- 1389
-	drawBlossomDot( -- 1390
-		uiInkDraw, -- 1390
-		uiArt, -- 1390
-		"rw_armed_dot", -- 1390
-		bx + 28, -- 1390
-		by, -- 1390
-		6, -- 1390
-		col, -- 1390
-		0.85, -- 1390
-		3 -- 1390
-	) -- 1390
-	ctx.texts:put( -- 1391
-		"xs", -- 1391
-		____exports.reloadEffectShortLabel(effect), -- 1391
-		bx + 38, -- 1391
-		by, -- 1391
-		toColor(PALETTE.textBright), -- 1391
-		0, -- 1391
-		0.5, -- 1391
-		"Left", -- 1391
-		1, -- 1391
-		0.94, -- 1391
-		0.08 -- 1391
-	) -- 1391
-end -- 1377
-function ____exports.createReloadWheelPlugin(contract) -- 1395
-	return __TS__New(____exports.ReloadWheelPlugin, contract) -- 1396
-end -- 1395
-return ____exports -- 1395
+	end -- 1281
+end -- 1201
+function ReloadWheelPlugin.prototype.drawChildFinger(self, uiInkDraw, uiArt, uiGlow, active, path, shakeX, appear) -- 1286
+	local fx = 0 -- 1295
+	local fy = 0 -- 1296
+	if active then -- 1296
+		local tipNode = #path > 0 and path[#path] or ____exports.RELOAD_START_NODE -- 1299
+		local pos = self:getNodeUiPos(tipNode) -- 1300
+		local tapPulse = #path <= 1 and math.sin(self.animTime * 4.8) * 3.5 or 0 -- 1301
+		fx = pos.x + shakeX + 4 + tapPulse * 0.35 -- 1302
+		fy = pos.y - 4 - tapPulse -- 1303
+		if #path <= 1 then -- 1303
+			local ringR = 17 + math.sin(self.animTime * 4.2) * 2.5 -- 1306
+			uiInkDraw:drawRing( -- 1307
+				Vec2(pos.x + shakeX, pos.y), -- 1307
+				ringR - 1, -- 1307
+				ringR, -- 1307
+				Color(0, 0, 0, 0), -- 1307
+				1, -- 1307
+				toColor(PALETTE.rouge, 130 * appear) -- 1307
+			) -- 1307
+		end -- 1307
+	elseif self.retractAnimT > 0 and #path > 0 then -- 1307
+		local prog = math.max( -- 1311
+			0, -- 1311
+			math.min( -- 1311
+				1, -- 1311
+				1 - self.retractAnimT / math.max(0.01, self.retractDuration) -- 1311
+			) -- 1311
+		) -- 1311
+		local revFloat = (1 - prog) * (#path - 1) -- 1312
+		local idxA = math.max( -- 1313
+			0, -- 1313
+			math.min( -- 1313
+				#path - 1, -- 1313
+				math.floor(revFloat) -- 1313
+			) -- 1313
+		) -- 1313
+		local idxB = math.max( -- 1314
+			0, -- 1314
+			math.min(#path - 1, idxA + 1) -- 1314
+		) -- 1314
+		local frac = revFloat - idxA -- 1315
+		local pA = self:getNodeUiPos(path[idxA + 1]) -- 1316
+		local pB = self:getNodeUiPos(path[idxB + 1]) -- 1317
+		fx = pA.x + (pB.x - pA.x) * frac + shakeX + prog * 28 -- 1318
+		fy = pA.y + (pB.y - pA.y) * frac - prog * 22 -- 1319
+	else -- 1319
+		return -- 1321
+	end -- 1321
+	uiGlow:drawDot( -- 1324
+		Vec2(fx, fy), -- 1324
+		3.6, -- 1324
+		toColor(PALETTE.amberCore, 88 * appear) -- 1324
+	) -- 1324
+	local ____ = uiArt -- 1324
+	local a255 = math.floor(240 * appear + 0.5) -- 1326
+	local inkCol = toColor(PALETTE.xuanInk, 180 * appear) -- 1327
+	uiInkDraw:drawPolygon( -- 1328
+		{ -- 1328
+			Vec2(fx - 30, fy - 20), -- 1329
+			Vec2(fx - 22, fy - 28), -- 1330
+			Vec2(fx - 11, fy - 14), -- 1331
+			Vec2(fx - 17, fy - 9) -- 1332
+		}, -- 1332
+		Color(164, 78, 54, a255), -- 1333
+		1, -- 1333
+		inkCol -- 1333
+	) -- 1333
+	uiInkDraw:drawSegment( -- 1334
+		Vec2(fx - 16, fy - 10), -- 1334
+		Vec2(fx - 11, fy - 15), -- 1334
+		2, -- 1334
+		Color(204, 174, 122, a255) -- 1334
+	) -- 1334
+	uiInkDraw:drawCircle( -- 1335
+		Vec2(fx - 9, fy - 8), -- 1335
+		4.8, -- 1335
+		Color(238, 212, 182, a255) -- 1335
+	) -- 1335
+	uiInkDraw:drawSegment( -- 1336
+		Vec2(fx - 7, fy - 6), -- 1336
+		Vec2(fx, fy), -- 1336
+		2.5, -- 1336
+		Color(244, 222, 196, a255) -- 1336
+	) -- 1336
+	uiInkDraw:drawRing( -- 1337
+		Vec2(fx, fy), -- 1337
+		2, -- 1337
+		3, -- 1337
+		Color(0, 0, 0, 0), -- 1337
+		0.9, -- 1337
+		inkCol -- 1337
+	) -- 1337
+end -- 1286
+function ReloadWheelPlugin.prototype.drawArmedEffectBadge(self, uiDraw, uiInkDraw, uiArt, ctx, effect) -- 1341
+	local safe = ctx.safeUi or ZERO_SAFE_INSETS -- 1348
+	local bx = 46 + safe.left -- 1349
+	local by = ctx.uiH - 134 - safe.top -- 1350
+	local col = effect == "echo" and PALETTE.rouge or (effect == "light" and PALETTE.amberCore or PALETTE.cyanCore) -- 1351
+	drawSilkVeil( -- 1352
+		uiDraw, -- 1352
+		uiArt, -- 1352
+		"rw_armed_veil", -- 1352
+		bx + 54, -- 1352
+		by, -- 1352
+		142, -- 1352
+		30, -- 1352
+		PALETTE.inkWash, -- 1352
+		0.72, -- 1352
+		-1 -- 1352
+	) -- 1352
+	drawReloadPatternGlyph( -- 1353
+		uiInkDraw, -- 1353
+		bx + 12, -- 1353
+		by, -- 1353
+		9, -- 1353
+		effect, -- 1353
+		col, -- 1353
+		0.96, -- 1353
+		uiArt, -- 1353
+		"rw_armed_glyph", -- 1353
+		4 -- 1353
+	) -- 1353
+	drawBlossomDot( -- 1354
+		uiInkDraw, -- 1354
+		uiArt, -- 1354
+		"rw_armed_dot", -- 1354
+		bx + 28, -- 1354
+		by, -- 1354
+		6, -- 1354
+		col, -- 1354
+		0.85, -- 1354
+		3 -- 1354
+	) -- 1354
+	ctx.texts:put( -- 1355
+		"xs", -- 1355
+		____exports.reloadEffectShortLabel(effect), -- 1355
+		bx + 38, -- 1355
+		by, -- 1355
+		toColor(PALETTE.textBright), -- 1355
+		0, -- 1355
+		0.5, -- 1355
+		"Left", -- 1355
+		1, -- 1355
+		0.94, -- 1355
+		0.08 -- 1355
+	) -- 1355
+end -- 1341
+function ____exports.createReloadWheelPlugin(contract) -- 1359
+	return __TS__New(____exports.ReloadWheelPlugin, contract) -- 1360
+end -- 1359
+return ____exports -- 1359

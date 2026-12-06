@@ -10,6 +10,26 @@ import { Inventory } from "Script/watch/run";
 
 export const ARTIFACT_WEAPON_ID = "time_shuttler";
 
+/** 兼容所有「时间穿梭器」彩蛋武器标识（原位于 afterimage_artifact.ts，现统一收口至核心玩法层）。 */
+export const ARTIFACT_WEAPON_IDS: readonly string[] = [
+    "time_shuttler",
+    "time_shuttle",
+    "shuttler",
+    "time_artifact",
+    "artifact",
+    "时间穿梭器",
+];
+
+export function isArtifactWeaponId(weaponId: string): boolean {
+    let i = 0;
+    for (i = 0; i < ARTIFACT_WEAPON_IDS.length; i++) {
+        if (ARTIFACT_WEAPON_IDS[i] === weaponId) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export type WeaponId = "standard_gun" | "guide_lantern_gun" | "echo_gun" | "time_shuttler";
 
 /** 改制武器在射击结算里的增益类别；空串表示标准铳。 */
@@ -78,7 +98,7 @@ export function payMaterials(inv: Inventory, recipe: RecipeSpec): boolean {
 }
 
 export function weaponEffectOf(weapon: string): WeaponEffect {
-    if (weapon === "guide_lantern_gun" || weapon === ARTIFACT_WEAPON_ID) {
+    if (weapon === "guide_lantern_gun" || isArtifactWeaponId(weapon)) {
         return "light";
     }
     if (weapon === "echo_gun") {
@@ -88,7 +108,7 @@ export function weaponEffectOf(weapon: string): WeaponEffect {
 }
 
 export function weaponNameOf(weapon: string): string {
-    if (weapon === ARTIFACT_WEAPON_ID) {
+    if (isArtifactWeaponId(weapon)) {
         return "时间穿梭器";
     }
     const recipe = findRecipe(weapon);

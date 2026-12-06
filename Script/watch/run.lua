@@ -237,10 +237,10 @@ function ____exports.createStoryTalents(seed, attempt) -- 343
 end -- 343
 function ____exports.createStory(hp, maxHp, seed) -- 356
 	if hp == nil then -- 356
-		hp = 3 -- 356
+		hp = 5 -- 356
 	end -- 356
 	if maxHp == nil then -- 356
-		maxHp = 3 -- 356
+		maxHp = 5 -- 356
 	end -- 356
 	if seed == nil then -- 356
 		seed = 20261124 -- 356
@@ -360,7 +360,7 @@ function ____exports.createRun(seed, source, archive) -- 471
 		c2Latch = false, -- 485
 		checkpoint = 0, -- 486
 		finished = false, -- 487
-		story = ____exports.createStory(3, 3, seed), -- 488
+		story = ____exports.createStory(5, 5, seed), -- 488
 		archive = archive, -- 489
 		log = {} -- 490
 	} -- 490

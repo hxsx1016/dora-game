@@ -19,7 +19,7 @@
 
 ## 二、本次交付物清单（严格限定 `fe-06` 独占文件，0 改动后端与前端热点文件）
 
-1. **双通关水井与现代抗日主题博物馆插件**：[well_museum.ts](../../Script/watch/fe/scenes/well_museum.ts) / [well_museum.lua](../../Script/watch/fe/scenes/well_museum.lua)
+1. **双通关水井与现代抗日主题博物馆插件**：`well_museum.ts` / `well_museum.lua`
    - **严格双通关门控**：仅在非试炼态、`prologue` 房间 `prologue-wait`（尚未靠柜触发 `P03`）窗口、`childCleared && soldierCleared` 双真且 `museumPhase !== "locked"` 时开放左侧侧灶井院入口（世界 `x ≈ 34`，与右侧倒柜寻人路线零冲突）；新档、单通关（含单通误带 `artifactOwned`）、试炼态、靠柜后均严格封闭；章节直达/排演结局/退出排演不污染正式档案。
    - **默认零引导**：井院仅靠距离衰减的 `water` 轨滴水声与暗处冷白水光/细涟漪引路，展厅西窗灯靠空间留白与旋轴微光引路；仅当玩家在暂停菜单开启「按键辅助」时显示轻量 `[E]` 提示。
    - **`E01` 井底反光匹配剪辑（`well_reflect`）**：深黑古井石壁映出明初不该亮的冷白灯，与黄铜指南针玻璃精确叠合于屏幕锚点 `(0.50, 0.54)`；拾取「时间穿梭器」后锁死同一反光坐标（像素偏移 `0.00 px`）无缝溶切至现代展柜玻璃同一点光。
@@ -30,7 +30,7 @@
      - 现代展厅第一声轻叩 → 隔 `0.42s` 第二声实木叩响落回明初厨柜板 → 直接调用 `cuff_shots.ts` 的 `drawPatchedCuff()` 与 `CUFF_PALETTE` 接回同一截 6 针斜补线青布袖口，交还寻柜任务；
      - 离馆后二次走回井口仅呈平静暗夜水纹，神器数量恒为 `1`，绝不重复发奖或二次传馆；
      - 支持 `onBindPlay` 按 `museumPhase` 与续读位置恢复（含可选后端 `museumWalkX` / `museumHolstered` / `museumChildEchoPlayed`），暂停绝对冻结。
-2. **「时间穿梭器」移动轨迹残影彩蛋插件**：[afterimage_artifact.ts](../../Script/watch/fe/renderer/afterimage_artifact.ts) / [afterimage_artifact.lua](../../Script/watch/fe/renderer/afterimage_artifact.lua)
+2. **「时间穿梭器」移动轨迹残影彩蛋插件**：`afterimage_artifact.ts` / `afterimage_artifact.lua`
    - 仅当 `artifactOwned === true`、重玩男主线像素态且装备穿梭器（兼容 `time_shuttler` / `time_shuttle` / `shuttler` / `time_artifact` / `artifact` / `时间穿梭器` 及后端 `artifactEquipped`）时激活；
    - 环形轨迹缓冲（上限 7 帧），以克制冷白明初守卒笠盔短袄剪影 + 微金斜襟余韵呈现，峰值透明度 `<= 0.34`，距本体 `< 16px` 自动跳过，不遮挡判定与视线；
    - 全程吃 `worldDt`（换弹 `0.25×` 慢时自动同步放慢，暂停绝对冻结，切房/卸下/女主线立即清零）。

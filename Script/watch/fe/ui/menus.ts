@@ -32,8 +32,7 @@ import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
 import { TextPool } from "Script/watch/fe/ui/textpool";
 import { wrapBlock } from "Script/watch/fe/ui/text_layout";
-import { ASSET_SLOTS, AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
-import { StageRenderer } from "Script/watch/fe/renderer/stage";
+import { AssetSlotHost } from "Script/watch/fe/assets";
 import {
     PALETTE,
     RGBA,
@@ -57,7 +56,7 @@ export type ScreenKind = "splash" | "title" | "chapters" | "controls" | "saves" 
 
 export type UiSoundKind = "hover" | "confirm" | "back" | "start" | "pauseOpen" | "pauseClose" | "toggle";
 
-/** 城门分叉枢纽试玩起手血量：full=满血 3/3（≥80% 易进双人线），injured=负伤 2/3（<80% 进小满 3D 线）。 */
+/** 城门分叉枢纽试玩起手血量：full=满血 5/5（≥80% 即 ≥4 血进双人线），injured=负伤 3/5（<80% 进小满独行线）。 */
 export type GatePreviewPreset = "full" | "injured";
 
 export interface MenuAction {
@@ -114,7 +113,7 @@ interface ChapterEntry {
     /** 轨道列位：common/soldier/child 均为 0/2/4/6（三轨上下对齐），extra 为 7。 */
     col: number;
     route?: "child" | "soldier";
-    visualMode: "2d" | "3d";
+    visualMode: "3d";
     isHub?: boolean;
     isEnding?: boolean;
     isMuseum?: boolean;
@@ -125,7 +124,6 @@ interface ChapterEntry {
     volumeTagOverride?: string;
     whisperOverride?: string;
     ruleHint?: string;
-    previewSlotOverride?: AssetSlotKey;
 }
 
 interface ChapterBlueprint {
@@ -133,7 +131,7 @@ interface ChapterBlueprint {
     zoneIdx?: number;
     track: ChapterTrack;
     col: number;
-    visualMode: "2d" | "3d";
+    visualMode: "3d";
     route?: "child" | "soldier";
     isHub?: boolean;
     isEnding?: boolean;
@@ -145,111 +143,102 @@ interface ChapterBlueprint {
     volumeTagOverride?: string;
     whisperOverride?: string;
     ruleHint?: string;
-    previewSlotOverride?: AssetSlotKey;
 }
 
-// 真实剧情分叉拓扑（无缝长卷版 · 13 站）：
-// 共通长卷「孤城夜行」（4 锚点，一镜走穿周宅→西市→牌楼官仓→北城门，2D 1:1 立面）→ 城门「四十五秒」80% 血量分线 →
-// 上轨：满血(≥80%)双人同行线（北山长道 3 锚点 + 北塔团圆，2D）；下轨：受伤(<80%)小满独行线（4 站，真 3D）；
+// 真实剧情分叉拓扑（全 3D 统一无缝长卷版 · 13 站）：
+// 共通长卷「孤城夜行」（4 锚点，一镜走穿周宅→西市→牌楼官仓→北城门）→ 城门「三十五秒」80% 血量分线（5 血制，≥4 血为满盛）→
+// 上轨：≥80%(≥4 血)双人同行线（北山长道 3 锚点 + 北塔团圆）；下轨：<80%(≤3 血)小满独行线（4 站）；
 // 右端双结局汇流至「博物馆·西厅」（双通关经序章旧井开启，看过后可直达重温）。
 const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
-    // ── 共通篇 · 孤城夜行（无缝大地图 city_night，索引 0..3） ──
+    // ── 共通篇 · 孤城夜行（无缝 3D 大地图 city_night，索引 0..3） ──
     {
-        key: "city_night", zoneIdx: 0, track: "common", col: 0, visualMode: "2d",
+        key: "city_night", zoneIdx: 0, track: "common", col: 0, visualMode: "3d",
         actCodeOverride: "序章",
         titleOverride: "序章 · 周宅夜起",
         shortNameOverride: "周宅夜起",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        whisperOverride: "周戍交付宁村所铜腰牌与家书，推门步入火光映照的青石院。",
-        ruleHint: "无缝长卷起点：从屋内交托一镜走穿西市、官仓直抵北城门，血量全程继承。",
-        previewSlotOverride: "bgFar_prologue",
+        whisperOverride: "周戍交付宁村所铜腰牌与红布包，推门步入火光映照的青石院。",
+        ruleHint: "无缝 3D 起点：从屋内交托一镜走穿西市、官仓直抵北城门，血量全程继承。",
     },
     {
-        key: "city_night", zoneIdx: 1, track: "common", col: 2, visualMode: "2d",
+        key: "city_night", zoneIdx: 1, track: "common", col: 2, visualMode: "3d",
         actCodeOverride: "城中·一",
         titleOverride: "城中 · 西市街市",
         shortNameOverride: "西市街市",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
-        whisperOverride: "酒旗与干货布招在夜风里翻飞，兄妹借摊架穿出西市。",
-        ruleHint: "无缝长卷中段：清开商铺街流寇后直通牌楼过道与官仓，无切房黑屏。",
-        previewSlotOverride: "bgFar_crossroad_drygoods",
+        whisperOverride: "酒旗与干货布招在夜雨里翻飞，兄妹借摊架穿出西市。",
+        ruleHint: "无缝 3D 中段：利用火药桶与全向翻滚清开商铺街流寇，直通牌楼过道与官仓。",
     },
     {
-        key: "city_night", zoneIdx: 2, track: "common", col: 4, visualMode: "2d",
+        key: "city_night", zoneIdx: 2, track: "common", col: 4, visualMode: "3d",
         actCodeOverride: "城中·二",
         titleOverride: "城中 · 牌楼官仓",
         shortNameOverride: "牌楼官仓",
         lineTagOverride: "共通", volumeTagOverride: "共通篇 · 孤城夜行",
         whisperOverride: "断门闩、推红布粮车护住小满，穿过官仓直抵北城门下。",
-        ruleHint: "无缝长卷后段：推车破门后无缝步入北城门广场，保持满血可进双人线。",
-        previewSlotOverride: "bgFar_granary",
+        ruleHint: "无缝 3D 后段：推车破门后步入北城门广场，守住 4 血以上可进双人线。",
     },
     {
-        key: "city_night", zoneIdx: 3, track: "common", col: 6, visualMode: "2d", isHub: true,
+        key: "city_night", zoneIdx: 3, track: "common", col: 6, visualMode: "3d", isHub: true,
         actCodeOverride: "分叉枢纽",
-        titleOverride: "城门 · 四十五秒",
+        titleOverride: "城门 · 三十五秒",
         shortNameOverride: "北城门",
         lineTagOverride: "分叉枢纽", volumeTagOverride: "共通终章 · 血量分叉枢纽",
-        whisperOverride: "摇起绞盘、死守四十五秒；城门升起之时，生死去路由此分岔。",
-        ruleHint: "分叉判定：守满 45 秒结束时满血(≥80%)入双人 2D 线，受伤(<80%)入小满 3D 线。",
-        previewSlotOverride: "bgFar_gate",
+        whisperOverride: "摇起绞盘、死守三十五秒；城门升起之时，生死去路由此分岔。",
+        ruleHint: "分叉判定：守满 35 秒结束时血量 ≥80%(≥4/5)入双人线，<80%(≤3/5)入小满独行线。",
     },
-    // ── 双人同行线 · 北山长道（无缝长道 north_road + 北塔团圆，满血 ≥80%，索引 4..7） ──
+    // ── 双人同行线 · 北山长道（无缝 3D 长道 north_road + 北塔团圆，≥80%，索引 4..7） ──
     {
-        key: "north_road", zoneIdx: 0, track: "soldier", col: 0, visualMode: "2d",
+        key: "north_road", zoneIdx: 0, track: "soldier", col: 0, visualMode: "3d",
         actCodeOverride: "双人·一",
         titleOverride: "北道 · 城外入山",
         shortNameOverride: "城外北道",
         lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
         whisperOverride: "回身牵起小满的手出北门，踏上山阶即背起她边护边退。",
-        ruleHint: "分支条件：城门满血(≥80%)牵手出城，一镜走穿城外山阶、风灯棚与破晓绝壁。",
-        previewSlotOverride: "bgFar_outside",
+        ruleHint: "分支条件：城门 ≥80%(≥4 血)牵手出城，一镜走穿城外山阶、风灯棚与破晓绝壁。",
     },
     {
-        key: "north_road", zoneIdx: 1, track: "soldier", col: 2, visualMode: "2d",
+        key: "north_road", zoneIdx: 1, track: "soldier", col: 2, visualMode: "3d",
         actCodeOverride: "双人·二",
         titleOverride: "北道 · 山腰风灯棚",
         shortNameOverride: "山腰风灯棚",
         lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
         whisperOverride: "暂歇风灯棚下，与小满言明去处并在工台改制护身火铳。",
         ruleHint: "分支条件：山腰歇脚互动对话后可在工台改制长铳，章节直达已预置材料。",
-        previewSlotOverride: "slide_m02_lantern_gun",
     },
     {
-        key: "north_road", zoneIdx: 2, track: "soldier", col: 4, visualMode: "2d",
+        key: "north_road", zoneIdx: 2, track: "soldier", col: 4, visualMode: "3d",
         actCodeOverride: "双人·三",
         titleOverride: "北道 · 破晓绝壁",
         shortNameOverride: "破晓绝壁",
         lineTagOverride: "双人线", volumeTagOverride: "双人同行线 · 北山长道",
         whisperOverride: "东天渐白、北塔西窗灯火近在眼前，闯过最后一程山道。",
-        ruleHint: "分支条件：城门满血(≥80%)开启，闯过破晓绝壁即可抵达「北塔·团圆」。",
-        previewSlotOverride: "bgFar_escort_ridge",
+        ruleHint: "分支条件：城门 ≥80% 开启，闯过破晓绝壁即可抵达「北塔·团圆」。",
     },
     {
-        key: "tower", track: "soldier", col: 6, visualMode: "2d", route: "soldier", isEnding: true,
+        key: "tower", track: "soldier", col: 6, visualMode: "3d", route: "soldier", isEnding: true,
         titleOverride: "终章 · 北塔团圆",
         shortNameOverride: "北塔·团圆",
         lineTagOverride: "双人终章",
         volumeTagOverride: "双人同行线 · 终章",
         whisperOverride: "兄妹并肩跨过塔门，两行姓名同落登记簿。",
-        ruleHint: "双人线结局（2D 像素）：正式局由此线抵达北塔，即记入「团圆」通关档案。",
-        previewSlotOverride: "slide_tower_room_m03_warm",
+        ruleHint: "双人线结局（3D 一镜到底）：正式局由此线抵达北塔，即记入「团圆」通关档案。",
     },
-    // ── 小满独行线 · 独赴北塔（真 3D 视角，受伤 <80%，索引 8..11） ──
+    // ── 小满独行线 · 独赴北塔（受伤 <80%，索引 8..11） ──
     {
         key: "outside", track: "child", col: 0, visualMode: "3d",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门守点结束血量 < 80%（默认掉血即入），视角切换为真 3D。",
+        ruleHint: "分支条件：城门守点结束血量 <80%(≤3/5)，独身背红布包出城北行。",
     },
     {
         key: "village", track: "child", col: 2, visualMode: "3d",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，掷瓶引响潜过夜村。",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满独行线，掷瓶引响潜过夜村。",
     },
     {
         key: "forest", track: "child", col: 4, visualMode: "3d",
         lineTagOverride: "小满线", volumeTagOverride: "小满独行线 · 独赴北塔",
-        ruleHint: "分支条件：城门受伤(<80%)进入小满 3D 独行线，伏草听风避犬前行。",
+        ruleHint: "分支条件：城门受伤(<80%)进入小满独行线，伏草听风避犬前行。",
     },
     {
         key: "tower", track: "child", col: 6, visualMode: "3d", route: "child", isEnding: true,
@@ -258,18 +247,16 @@ const CHAPTER_BLUEPRINTS: readonly ChapterBlueprint[] = [
         lineTagOverride: "小满终章",
         volumeTagOverride: "小满独行线 · 终章",
         whisperOverride: "孤身叩响北塔门，西窗留一盏向西的灯。",
-        ruleHint: "小满线结局（真 3D）：正式局由此线抵达北塔，即记入「留灯」通关档案。",
-        previewSlotOverride: "slide_tower_room_f03_lit",
+        ruleHint: "小满线结局（3D 一镜到底）：正式局由此线抵达北塔，即记入「留灯」通关档案。",
     },
     // ── 双通关番外 · 博物馆西厅（索引 12） ──
     {
-        key: "museum", track: "extra", col: 7, visualMode: "2d", isMuseum: true,
+        key: "museum", track: "extra", col: 7, visualMode: "3d", isMuseum: true,
         titleOverride: "番外 · 博物馆西厅",
         shortNameOverride: "博物馆",
         lineTagOverride: "双通关番外",
         volumeTagOverride: "双结局汇流 · 番外",
         whisperOverride: "玻璃柜静立晨光之中，那枚宁村所铜腰牌仍在等待回响。",
-        previewSlotOverride: "bgFar_museum",
     },
 ];
 
@@ -298,7 +285,6 @@ const CHAPTERS: ChapterEntry[] = (() => {
                 volumeTagOverride: bp.volumeTagOverride,
                 whisperOverride: bp.whisperOverride,
                 ruleHint: bp.ruleHint,
-                previewSlotOverride: bp.previewSlotOverride,
             });
         }
     }
@@ -1164,10 +1150,9 @@ export class MenuRenderer {
         dt: number,
         screen: ScreenKind,
         input: Input,
-        stage: StageRenderer,
         bgDraw: DrawNode.Type,
-        bgGlow: DrawNode.Type,
-        backdropArt: AssetSlotHost,
+        _bgGlow: DrawNode.Type,
+        _backdropArt: AssetSlotHost,
         uiArt: AssetSlotHost,
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
@@ -1182,25 +1167,11 @@ export class MenuRenderer {
         if (this.splashGuardT > 0) {
             this.splashGuardT = Math.max(0, this.splashGuardT - Math.min(0.05, Math.max(0, dt)));
         }
-        const splashDissolving = screen === "splash" && this.splashTime >= 4.15;
-        if (screen !== "splash" || splashDissolving) {
-            if (isPortraitCanvas(w, h)) {
-                // 竖屏海报式背景：16:9 主视觉贴顶安全区通栏居中，下方接墨色渐变，避免 16:9 素材被 4 倍放大裁切。
-                const artW = w;
-                const artH = Math.round(artW * 9 / 16);
-                const artCy = h - Math.max(0, safeUi.top * uiScale) - artH * 0.5;
-                if (!backdropArt.tryPlace("title_backdrop", "menu_landscape", w * 0.5, artCy, artW, artH)) {
-                    stage.drawMenuBackdrop(bgDraw, bgGlow, w, h, this.time);
-                }
-                const inkBottom = Math.max(0, artCy - artH * 0.5);
-                fillVGradRect(bgDraw, 0, 0, w, inkBottom + artH * 0.2, Color(8, 10, 16, 242), Color(8, 10, 16, 0));
-            } else {
-                const artW = Math.max(w, h * 16 / 9);
-                const artH = artW * 9 / 16;
-                if (!backdropArt.tryPlace("title_backdrop", "menu_landscape", w * 0.5, (h - artH) * 0.5, artW, artH)) {
-                    stage.drawMenuBackdrop(bgDraw, bgGlow, w, h, this.time);
-                }
-            }
+        // 全 3D 标题与子菜单均直接透出底层实时 3D 微缩场景（title_diorama.glb），仅在子菜单叠轻纱提升可读性。
+        if (screen !== "splash" && screen !== "title") {
+            bgDraw.drawRect(Rect(0, 0, w, h), Color(8, 10, 16, 178));
+        } else if (screen === "title" && isPortraitCanvas(w, h)) {
+            fillVGradRect(bgDraw, 0, 0, w, h * 0.62, Color(8, 10, 16, 224), Color(8, 10, 16, 0));
         }
 
         const frame = this.readFrame(input, uiScale, safeUi);
@@ -2733,8 +2704,8 @@ export class MenuRenderer {
                 0.08,
             );
         };
-        drawEndingBadge(reunionBadgeX, "团圆 · 2D", this.archiveSoldierCleared, PALETTE.cyan);
-        drawEndingBadge(lampBadgeX, "留灯 · 3D", this.archiveChildCleared, PALETTE.amber);
+        drawEndingBadge(reunionBadgeX, "团圆结局", this.archiveSoldierCleared, PALETTE.cyan);
+        drawEndingBadge(lampBadgeX, "留灯结局", this.archiveChildCleared, PALETTE.amber);
 
         drawHairline(uiInkDraw, uiArt, "chap_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.58, true, 2);
 
@@ -2747,7 +2718,7 @@ export class MenuRenderer {
         const activeWhisper = activeEntry.whisperOverride ?? theme.introWhisper;
         const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
         const museumHidden = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
-        const visualTag = activeEntry.visualMode === "3d" ? "真 3D 视角" : "2D 像素";
+        const visualTag = "3D 实景";
         const trackAccent = activeEntry.isHub
             ? PALETTE.rouge
             : activeEntry.track === "soldier"
@@ -2768,14 +2739,33 @@ export class MenuRenderer {
         uiArt.tryPlace("ink_frame_mask", "chap_win_shadow", winX + winW * 0.5, winY + winH * 0.5, winW + 38, winH + 30, {
             color: toColor(PALETTE.inkVoid), opacity: 0.88, layer: -2,
         });
-        const bgSlot: AssetSlotKey = museumHidden
-            ? "slide_e01_well"
-            : (activeEntry.previewSlotOverride ?? (("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey));
-        const slotAnchorY = ASSET_SLOTS[bgSlot]?.anchorY ?? 0;
-        const artH = winH - 8;
-        uiArt.tryPlace(bgSlot, "chap_win_art", winX + winW * 0.5, winY + 4 + artH * slotAnchorY, winW - 8, artH, {
-            opacity: museumHidden ? 0.62 : 0.94, layer: -1,
-        });
+        // 纯 3D 版章回景窗：以该章明代天色渐变 + 水墨山檐剪影 + 主题微光构图，完全取代旧 2D 底图贴片。
+        fillVGradRect(uiDraw, winX + 4, winY + 4, winW - 8, winH - 8, toColor(theme.skyHorizon, 232), toColor(theme.skyTop, 244));
+        fillRadialGlow(uiGlow, winX + winW * 0.68, winY + winH * 0.58, winW * 0.45, winH * 0.42, toColor(trackAccent, museumHidden ? 38 : 62), Color(0, 0, 0, 0), 16);
+        drawMistCurve(uiArt, "chap_win_mist", winX + winW * 0.5, winY + winH * 0.36, winW - 24, winH * 0.46, trackAccent, museumHidden ? 0.16 : 0.28, 0);
+        // 远山与飞檐水墨剪影
+        uiDraw.drawPolygon([
+            Vec2(winX + 4, winY + 4),
+            Vec2(winX + 4, winY + winH * 0.36),
+            Vec2(winX + winW * 0.24, winY + winH * 0.46),
+            Vec2(winX + winW * 0.52, winY + winH * 0.31),
+            Vec2(winX + winW * 0.78, winY + winH * 0.52),
+            Vec2(winX + winW - 4, winY + winH * 0.40),
+            Vec2(winX + winW - 4, winY + 4),
+        ], Color(10, 13, 21, 198));
+        texts.put(
+            "lg",
+            activeEntry.shortNameOverride ?? activeTitleZh,
+            winX + winW * 0.5,
+            winY + winH * 0.54,
+            toColor(PALETTE.textBright, museumHidden ? 175 : 235),
+            0.5,
+            0.5,
+            TextAlign.Center,
+            4.0,
+            0.96,
+            0.12,
+        );
         fillVGradRect(uiInkDraw, winX, winY, winW, 56, Color(10, 12, 19, 210), Color(10, 12, 19, 0));
         fillVGradRect(uiInkDraw, winX, winY + winH - 42, winW, 42, Color(10, 12, 19, 0), Color(10, 12, 19, 155));
         fillHGradRect(uiInkDraw, winX, winY, 30, winH, Color(10, 12, 19, 130), Color(10, 12, 19, 0));
@@ -2787,7 +2777,7 @@ export class MenuRenderer {
             (activeEntry.actCodeOverride ?? theme.actCode) + "  ·  " + activeLineTag + "  ·  " + visualTag,
             winX + 18,
             winY + 20,
-            toColor(activeEntry.visualMode === "3d" ? PALETTE.amberCore : PALETTE.textMid),
+            toColor(PALETTE.amberCore),
             0,
             0.5,
             TextAlign.Left,
@@ -2936,8 +2926,8 @@ export class MenuRenderer {
                     0.08,
                 );
             };
-            drawPresetPill(pillBoxes[0], "满血 3/3 · 双人2D", this.gatePreviewPreset === "full", PALETTE.cyan);
-            drawPresetPill(pillBoxes[1], "负伤 2/3 · 小满3D", this.gatePreviewPreset === "injured", PALETTE.amber);
+            drawPresetPill(pillBoxes[0], "满血 5/5 · 双人线", this.gatePreviewPreset === "full", PALETTE.cyan);
+            drawPresetPill(pillBoxes[1], "负伤 3/5 · 小满线", this.gatePreviewPreset === "injured", PALETTE.amber);
             if (frame.mode !== "touch" && pill1X + pillW + 64 <= infoX + infoW) {
                 const toggleHint = frame.mode === "gamepad" ? "LB/RB" : "Q/E 切换";
                 texts.put("xs", toggleHint, pill1X + pillW + 10, presetY + presetH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.72, 0.06);
@@ -3002,9 +2992,9 @@ export class MenuRenderer {
             texts.put("sm", title, layout.headerX + 12, y + 7, toColor(bright ? PALETTE.textBright : col), 0, 0.5, TextAlign.Left, 1.4, bright ? 0.98 : 0.84, 0.08);
             texts.put("xs", sub, layout.headerX + 12, y - 12, toColor(bright ? col : PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.4, bright ? 0.94 : 0.78, 0.08);
         };
-        drawTrackHeader(row0Y, "共通篇", "2D 像素 · 血量继承", PALETTE.silkLine, activeEntry.track === "common");
-        drawTrackHeader(row1Y, "双人同行线", "满血 ≥80% · 2D 像素", PALETTE.cyan, soldierHighlight);
-        drawTrackHeader(row2Y, "小满独行线", "受伤 <80% · 真 3D", PALETTE.amber, childHighlight);
+        drawTrackHeader(row0Y, "共通篇", "3D 实景 · 血量继承", PALETTE.silkLine, activeEntry.track === "common");
+        drawTrackHeader(row1Y, "双人同行线", "血量 ≥80% (≥4/5)", PALETTE.cyan, soldierHighlight);
+        drawTrackHeader(row2Y, "小满独行线", "血量 <80% (≤3/5)", PALETTE.amber, childHighlight);
 
         // 1) 共通主干实线（倒柜后 → 四十五秒）
         uiInkDraw.drawSegment(Vec2(trackX0, row0Y), Vec2(trackX1, row0Y), 1.15, toColor(PALETTE.silkLine, commonAlpha));
@@ -3304,8 +3294,8 @@ export class MenuRenderer {
             texts.put("xs", label, bx + 22, dotY, toColor(cleared ? PALETTE.textBright : PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, cleared ? 0.96 : 0.72, 0.08);
         };
         if (badgeW >= 66) {
-            drawBadge(reunionBadgeX, "团圆 · 2D", this.archiveSoldierCleared, PALETTE.cyan);
-            drawBadge(lampBadgeX, "留灯 · 3D", this.archiveChildCleared, PALETTE.amber);
+            drawBadge(reunionBadgeX, "团圆结局", this.archiveSoldierCleared, PALETTE.cyan);
+            drawBadge(lampBadgeX, "留灯结局", this.archiveChildCleared, PALETTE.amber);
         }
         drawHairline(uiInkDraw, uiArt, "chap_top_line_p", cx, headerY - 24, w - marginX * 2, PALETTE.silkDim, 0.58, true, 2);
 
@@ -3318,7 +3308,7 @@ export class MenuRenderer {
         const activeWhisper = activeEntry.whisperOverride ?? theme.introWhisper;
         const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
         const museumHidden = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
-        const visualTag = activeEntry.visualMode === "3d" ? "真 3D 视角" : "2D 像素";
+        const visualTag = "3D 实景";
         const trackAccent = activeEntry.isHub
             ? PALETTE.rouge
             : activeEntry.track === "soldier"
@@ -3339,14 +3329,31 @@ export class MenuRenderer {
         uiArt.tryPlace("ink_frame_mask", "chap_win_shadow_p", winX + winW * 0.5, winY + winH * 0.5, winW + 24, winH + 20, {
             color: toColor(PALETTE.inkVoid), opacity: 0.88, layer: -2,
         });
-        const bgSlot: AssetSlotKey = museumHidden
-            ? "slide_e01_well"
-            : (activeEntry.previewSlotOverride ?? (("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey));
-        const slotAnchorY = ASSET_SLOTS[bgSlot]?.anchorY ?? 0;
-        const artH = winH - 8;
-        uiArt.tryPlace(bgSlot, "chap_win_art_p", winX + winW * 0.5, winY + 4 + artH * slotAnchorY, winW - 8, artH, {
-            opacity: museumHidden ? 0.62 : 0.94, layer: -1,
-        });
+        fillVGradRect(uiDraw, winX + 4, winY + 4, winW - 8, winH - 8, toColor(theme.skyHorizon, 232), toColor(theme.skyTop, 244));
+        fillRadialGlow(uiGlow, winX + winW * 0.68, winY + winH * 0.58, winW * 0.44, winH * 0.40, toColor(trackAccent, museumHidden ? 38 : 62), Color(0, 0, 0, 0), 14);
+        drawMistCurve(uiArt, "chap_win_mist_p", winX + winW * 0.5, winY + winH * 0.36, winW - 20, winH * 0.44, trackAccent, museumHidden ? 0.16 : 0.28, 0);
+        uiDraw.drawPolygon([
+            Vec2(winX + 4, winY + 4),
+            Vec2(winX + 4, winY + winH * 0.36),
+            Vec2(winX + winW * 0.24, winY + winH * 0.46),
+            Vec2(winX + winW * 0.52, winY + winH * 0.31),
+            Vec2(winX + winW * 0.78, winY + winH * 0.52),
+            Vec2(winX + winW - 4, winY + winH * 0.40),
+            Vec2(winX + winW - 4, winY + 4),
+        ], Color(10, 13, 21, 198));
+        texts.put(
+            "lg",
+            activeEntry.shortNameOverride ?? activeTitleZh,
+            winX + winW * 0.5,
+            winY + winH * 0.54,
+            toColor(PALETTE.textBright, museumHidden ? 175 : 235),
+            0.5,
+            0.5,
+            TextAlign.Center,
+            3.0,
+            0.96,
+            0.10,
+        );
         fillVGradRect(uiInkDraw, winX, winY, winW, 48, Color(10, 12, 19, 214), Color(10, 12, 19, 0));
         fillVGradRect(uiInkDraw, winX, winY + winH - 40, winW, 40, Color(10, 12, 19, 0), Color(10, 12, 19, 160));
         fillHGradRect(uiInkDraw, winX, winY, 26, winH, Color(10, 12, 19, 130), Color(10, 12, 19, 0));
@@ -3357,7 +3364,7 @@ export class MenuRenderer {
             (activeEntry.actCodeOverride ?? theme.actCode) + "  ·  " + activeLineTag + "  ·  " + visualTag,
             winX + 16,
             winY + winH - 18,
-            toColor(activeEntry.visualMode === "3d" ? PALETTE.amberCore : PALETTE.textMid),
+            toColor(PALETTE.amberCore),
             0,
             0.5,
             TextAlign.Left,
@@ -3616,8 +3623,8 @@ export class MenuRenderer {
                 );
                 texts.put("xs", label, box.x + box.width * 0.5, box.y + box.height * 0.5, toColor(selected ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, selected ? 1 : 0.80, 0.08);
             };
-            drawPill(pillBoxes[0], "满血 3/3 · 双人2D", this.gatePreviewPreset === "full", PALETTE.cyan);
-            drawPill(pillBoxes[1], "负伤 2/3 · 小满3D", this.gatePreviewPreset === "injured", PALETTE.amber);
+            drawPill(pillBoxes[0], "满血 5/5 · 双人线", this.gatePreviewPreset === "full", PALETTE.cyan);
+            drawPill(pillBoxes[1], "负伤 3/5 · 小满线", this.gatePreviewPreset === "injured", PALETTE.amber);
         } else {
             const previewHint = this.chaptersFromPause
                 ? "独立试玩 · 正式档保留在自动档"

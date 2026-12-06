@@ -5,7 +5,7 @@
  * 车轴就是车身中心，车身半宽 24，所以停车后左沿 = 432 − 24 = 408，
  * 与小满右沿 402 之间留 6 单位净空——这条在城外剖面上要看得见。
  */
-import { DepthLane, LANE_DEPTH, LANE_ROAD, laneFootprints } from "Script/watch/depth";
+import { DepthLane, LANE_DEPTH, LANE_ROAD, MUSEUM_DEPTH, laneFootprints } from "Script/watch/depth";
 
 export interface FloorSpec {
     y: number;
@@ -49,6 +49,17 @@ export interface PickupSpec {
     y: number;
     depth?: number;
     label: string;
+}
+
+/** 3D 关卡可引爆黑火药陶瓮定义（射击命中即引爆清场/破盾震退）。 */
+export interface PowderKegSpec {
+    id: string;
+    x: number;
+    y: number;
+    depth: number;
+    /** 爆炸波及半径（世界单位，默认 165u ≈ 3.17m）。 */
+    radius?: number;
+    label?: string;
 }
 
 /** 小满在本房的等待与汇合点；缺省时一直跟随。 */
@@ -276,6 +287,8 @@ export interface RoomSpec {
     campaign?: CampaignSpec;
     /** 新版关卡：本段地面上的掉落物。 */
     pickups?: PickupSpec[];
+    /** 3D 战斗关卡可引爆黑火药陶瓮。 */
+    kegs?: PowderKegSpec[];
     /** 新版关卡：小满的等待点与汇合点。 */
     companion?: CompanionSpec;
     /** 剧本段数据；没有这一项的房间就是纯路段。 */
@@ -381,7 +394,7 @@ export const OUTSIDE_ROOM: RoomSpec = {
         { x: 348, w: 12, h: 84, y: 0, depth: { min: 55, max: OUTSIDE_DEPTH.max }, label: "低拱右后柱" },
     ],
     zones: [],
-    arch: { x0: 280, x1: 360, y: 0, h: 44, thickness: 12, depth: { min: -58, max: OUTSIDE_DEPTH.max }, label: "拱 280–360 · 净高 44" },
+    arch: { x0: 280, x1: 360, y: 0, h: 46, thickness: 12, depth: { min: -58, max: OUTSIDE_DEPTH.max }, label: "拱 280–360 · 净高 46" },
     stairs: [
         { x0: 56, x1: 128, y0: 0, y1: 96, steps: 5, depth: { min: -75, max: 75 }, label: "石阶 0–96（每级 19.2 可直走）" },
         { x0: 700, x1: 820, y0: 0, y1: 64, steps: 3, depth: { min: -75, max: 75 }, label: "墙根石阶 0 / 16 / 32 / 48 / 64" },
@@ -645,7 +658,7 @@ export const GATE_ROOM: RoomSpec = {
     ],
     // winchX 是「站的位置」不是绞盘中心：绞盘实体 40–100，周戍半宽 15，站 118 正好贴住右侧。
     // exitX 留在右门柱（1016）之前，避免门外小满偏离中线时被门柱挡死在 1002。
-    story: { gate: { winchX: 118, waitX: 960, doorX: 860, exitX: 990, holdTicks: 2700 } },
+    story: { gate: { winchX: 118, waitX: 960, doorX: 860, exitX: 990, holdTicks: 2100 } },
 };
 
 /**
@@ -824,13 +837,14 @@ export const MUSEUM_ROOM: RoomSpec = {
     name: "博物馆 · 西厅",
     caption: "虚构 · 现代纪念厅",
     originX: 0, minX: 0, maxX: 1400, height: 240,
+    depth: MUSEUM_DEPTH,
     floors: [{ y: 0, x0: 0, x1: 1400 }],
     solids: [
-        { x: 180, w: 80, h: 64, y: 0, label: "玻璃柜 180–260 · 高 64", decorative: true, id: "museum_case" },
-        { x: 540, w: 60, h: 140, y: 0, label: "展墙 540–600 · 高 140", decorative: true },
-        { x: 1180, w: 40, h: 160, y: 0, label: "末厅门柱 1180–1220 · 高 160", decorative: true },
-        { x: 1300, w: 60, h: 8, y: 120, label: "西窗 1300–1360 · 高 8", decorative: true },
-        { x: 1360, w: 40, h: 200, y: 0, label: "馆尾 1360–1400 · 高 200" },
+        { x: 180, w: 80, h: 64, y: 0, depth: { min: -36, max: 36 }, label: "玻璃柜 180–260 · 高 64", decorative: true, id: "museum_case" },
+        { x: 540, w: 60, h: 140, y: 0, depth: { min: 68, max: MUSEUM_DEPTH.max }, label: "展墙 540–600 · 高 140", decorative: true },
+        { x: 1180, w: 40, h: 160, y: 0, depth: { min: 64, max: MUSEUM_DEPTH.max }, label: "末厅门柱 1180–1220 · 高 160", decorative: true },
+        { x: 1300, w: 60, h: 8, y: 120, depth: { min: -56, max: 56 }, label: "西窗 1300–1360 · 高 8", decorative: true },
+        { x: 1360, w: 40, h: 200, y: 0, depth: MUSEUM_DEPTH, label: "馆尾 1360–1400 · 高 200" },
     ],
     zones: [
         { x0: 160, x1: 300, y: 0, h: 16, tint: 1, label: "玻璃柜前" },
@@ -1142,6 +1156,47 @@ export const ESCORT_VARIANTS: Record<string, readonly (readonly SpawnSpec[])[]> 
             { x: 1100, y: 0, h: 84, depth: 16, label: "持盾手 1100 · 中档", kind: "shield", drop: "shield" },
         ],
     ],
+    north_road_a: [
+        [
+            { x: 1280, y: 0, h: 84, depth: 48, label: "山脚火器手 1280", kind: "gunner", drop: "ammo" },
+            { x: 1580, y: 0, h: 84, depth: -44, label: "残坊持盾手 1580", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 1780, y: 0, h: 84, depth: 36, label: "山坡破障手 1780", kind: "breaker", drop: "wedge" },
+        ],
+        [
+            { x: 1220, y: 0, h: 84, depth: -46, label: "残坊火器手 1220", kind: "gunner", drop: "ammo" },
+            { x: 1420, y: 0, h: 84, depth: 12, label: "山道破障手 1420", kind: "breaker", drop: "wedge" },
+            { x: 1640, y: 0, h: 84, depth: 52, label: "高坡火器手 1640", kind: "gunner", drop: "ammo" },
+            { x: 1800, y: 0, h: 84, depth: -32, label: "山坡破障手 1800", kind: "breaker", drop: "wedge" },
+        ],
+        [
+            { x: 1260, y: 0, h: 84, depth: 0, label: "残坊持盾手 1260", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 1500, y: 0, h: 84, depth: 54, label: "远侧火器手 1500", kind: "gunner", drop: "ammo" },
+            { x: 1720, y: 0, h: 84, depth: -50, label: "近侧火器手 1720", kind: "gunner", drop: "ammo" },
+            { x: 1820, y: 0, h: 84, depth: 20, label: "山坡破障手 1820", kind: "breaker", drop: "wedge" },
+        ],
+    ],
+    north_road_c: [
+        [
+            { x: 4040, y: 0, h: 84, depth: 50, label: "危崖火器手 4040", kind: "gunner", drop: "ammo" },
+            { x: 4380, y: 0, h: 84, depth: -48, label: "山道破障手 4380", kind: "breaker", drop: "wedge" },
+            { x: 4720, y: 0, h: 84, depth: 38, label: "塔前持盾手 4720", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 5120, y: 0, h: 84, depth: -36, label: "塔前火器手 5120", kind: "gunner", drop: "ammo" },
+        ],
+        [
+            { x: 3980, y: 0, h: 84, depth: -44, label: "危崖火器手 3980", kind: "gunner", drop: "ammo" },
+            { x: 4280, y: 0, h: 84, depth: 32, label: "危崖破障手 4280", kind: "breaker", drop: "wedge" },
+            { x: 4620, y: 0, h: 84, depth: -24, label: "崖口持盾手 4620", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 4960, y: 0, h: 84, depth: 52, label: "塔道破障手 4960", kind: "breaker", drop: "wedge" },
+            { x: 5180, y: 0, h: 84, depth: 0, label: "塔前火器手 5180", kind: "gunner", drop: "ammo" },
+        ],
+        [
+            { x: 4060, y: 0, h: 84, depth: 18, label: "危崖持盾手 4060", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 4340, y: 0, h: 84, depth: 54, label: "远崖火器手 4340", kind: "gunner", drop: "ammo" },
+            { x: 4680, y: 0, h: 84, depth: -52, label: "近崖火器手 4680", kind: "gunner", drop: "ammo" },
+            { x: 4980, y: 0, h: 84, depth: -10, label: "塔前持盾手 4980", kind: "shield", shieldHp: 2, drop: "shield" },
+            { x: 5220, y: 0, h: 84, depth: 34, label: "塔道破障手 5220", kind: "breaker", drop: "wedge" },
+        ],
+    ],
 };
 
 /**
@@ -1420,8 +1475,9 @@ export const CITY_NIGHT_ROOM: RoomSpec = {
     solids: [
         // ── Zone 0: 周家后屋（0..640）与后院（640..940）──
         { x: 152, w: 98, h: 32, y: 0, label: "倒柜 152–250 · 高 32", lanes: ["lower", "middle"], art: "cover_wood" },
-        { x: 56, w: 44, h: 18, y: 0, label: "侧灶 56–100 · 高 18", decorative: true, art: "stove_hearth" },
-        { x: 396, w: 34, h: 12, y: 0, label: "井沿 396–430 · 高 12", decorative: true, art: "well" },
+        { x: 56, w: 44, h: 18, y: 0, depth: { min: -78, max: -42 }, label: "侧灶 56–100 · 高 18", decorative: true, art: "stove_hearth" },
+        // 后院旧井移至倒柜左后侧安全区（x=44..116, center=80, depth=56），进井路线走远道完全不误触倒柜。
+        { x: 60, w: 40, h: 16, y: 0, depth: { min: 40, max: 72 }, label: "后院旧井 60–100 · 高 16", decorative: true, art: "well" },
 
         // ── Zone 1: 城西集市与布行（940..2740）──
         { x: 1180, w: 72, h: 42, y: 0, label: "集市竹筐摊 1180–1252", lanes: ["lower", "middle"], art: "basket_wall", id: "cn_basket_1", breakable: { kind: "basket_wall", hp: 2, wedgeable: false } },
@@ -1480,7 +1536,7 @@ export const CITY_NIGHT_ROOM: RoomSpec = {
         { x: 6520, w: 200, h: 56, y: 160, label: "北城门门楣 6520–6720", depth: LANE_ROAD, art: "wall" },
     ],
     zones: [
-        { x0: 380, x1: 470, y: 0, h: 6, tint: 2, label: "旧井 380–470" },
+        { x0: 44, x1: 116, y: 0, h: 6, tint: 2, label: "后院旧井 44–116" },
         { x0: 6540, x1: 6680, y: 0, h: 8, tint: 4, label: "北城门洞 6540–6680" },
     ],
     arch: { x0: 0, x1: 0, y: 0, h: 0, label: "" },
@@ -1492,23 +1548,33 @@ export const CITY_NIGHT_ROOM: RoomSpec = {
     spawns: [
         // Zone 1 城西集市与布行（3 名）
         { x: 1520, y: 0, h: 84, depth: 0, label: "集市火器手 1520", kind: "gunner", drop: "ammo" },
-        { x: 1850, y: 0, h: 84, depth: 26, label: "布行火器手 1850", kind: "gunner", drop: "ammo" },
-        { x: 2220, y: 0, h: 84, depth: -18, label: "染坊持盾手 2220", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 1850, y: 0, h: 84, depth: 48, label: "布行火器手 1850", kind: "gunner", drop: "ammo" },
+        { x: 2220, y: 0, h: 84, depth: -42, label: "染坊持盾手 2220", kind: "shield", shieldHp: 2, drop: "shield" },
         // Zone 2A 牌楼与候检院（2 名）
-        { x: 3290, y: 0, h: 84, depth: 18, label: "候检巡卒 3290", kind: "gunner", drop: "ammo" },
-        { x: 3610, y: 0, h: 84, depth: -16, label: "院口火器手 3610", kind: "gunner", drop: "wedge" },
-        // Zone 2B 军粮棚（2 名）
-        { x: 4320, y: 0, h: 84, depth: -18, label: "粮棚火器手 4320", kind: "gunner", drop: "ammo" },
-        { x: 4920, y: 0, h: 84, depth: 20, label: "棚尾持盾手 4920", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 3290, y: 0, h: 84, depth: 44, label: "候检巡卒 3290", kind: "gunner", drop: "ammo" },
+        { x: 3610, y: 0, h: 84, depth: -40, label: "院口火器手 3610", kind: "gunner", drop: "wedge" },
+        // Zone 2B 军粮棚（3 名：前火器手 + 远侧持盾手 + 棚尾火器手，与木帘/推车解谜严格呼应）
+        { x: 4320, y: 0, h: 84, depth: -42, label: "粮棚火器手 4320", kind: "gunner", drop: "ammo" },
+        { x: 4920, y: 0, h: 84, depth: 48, label: "棚尾持盾手 4920", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 5140, y: 0, h: 84, depth: 0, label: "棚尾火器手 5140", kind: "gunner", drop: "ammo" },
     ],
     pickups: [
-        { id: "cn_ammo_1", kind: "ammo", x: 1620, y: 0, depth: -24, label: "弹丸袋" },
-        { id: "cn_wood_1", kind: "wood", x: 2340, y: 0, depth: 20, label: "松木料" },
-        { id: "cn_ammo_2", kind: "ammo", x: 3460, y: 0, depth: -24, label: "弹丸袋" },
-        { id: "cn_bell_1", kind: "bell", x: 4520, y: 0, depth: -28, label: "铜铃筹" },
+        { id: "cn_ammo_1", kind: "ammo", x: 1620, y: 0, depth: -50, label: "弹丸袋" },
+        { id: "cn_wood_1", kind: "wood", x: 2340, y: 0, depth: 48, label: "松木料" },
+        { id: "cn_ammo_2", kind: "ammo", x: 3460, y: 0, depth: -56, label: "弹丸袋" },
+        { id: "cn_bell_1", kind: "bell", x: 4520, y: 0, depth: -52, label: "铜铃筹" },
         { id: "cn_ammo_3", kind: "ammo", x: 5480, y: 0, depth: 0, label: "弹丸袋" },
     ],
+    kegs: [
+        { id: "cn_keg_market", x: 1580, y: 0, depth: -32, radius: 165, label: "集市火药陶瓮" },
+        { id: "cn_keg_dyehouse", x: 2180, y: 0, depth: 36, radius: 165, label: "染坊火药陶瓮" },
+        { id: "cn_keg_granary_1", x: 4340, y: 0, depth: 18, radius: 165, label: "粮棚火药陶瓮" },
+        { id: "cn_keg_granary_2", x: 4880, y: 0, depth: 44, radius: 165, label: "棚尾火药陶瓮" },
+        { id: "cn_keg_gate_1", x: 6340, y: 0, depth: -48, radius: 165, label: "城门近侧火药瓮" },
+        { id: "cn_keg_gate_2", x: 6430, y: 0, depth: 46, radius: 165, label: "城门远侧火药瓮" },
+    ],
     marks: [
+        { x: 80, y: 0, kind: 7, label: "旧井 80" },
         { x: 300, y: 0, kind: 1, label: "倒柜后小满 300" },
         { x: 640, y: 0, kind: 0, label: "周家屋门 640" },
         { x: 930, y: 0, kind: 0, label: "院门入集市 930" },
@@ -1528,7 +1594,7 @@ export const CITY_NIGHT_ROOM: RoomSpec = {
     ],
     story: {
         prologue: { giveReach: 46 },
-        gate: { winchX: 5798, waitX: 6640, doorX: 6540, exitX: 6670, holdTicks: 2700 },
+        gate: { winchX: 5798, waitX: 6640, doorX: 6540, exitX: 6670, holdTicks: 2100 },
     },
 };
 
@@ -1576,26 +1642,32 @@ export const NORTH_ROAD_ROOM: RoomSpec = {
     ],
     cart: NO_CART,
     spawns: [
-        // Segment A 背负突围（3 名）
-        { x: 1280, y: 0, h: 84, depth: 24, label: "山脚火器手 1280", kind: "gunner", drop: "ammo" },
-        { x: 1580, y: 0, h: 84, depth: -18, label: "残坊持盾手 1580", kind: "shield", shieldHp: 2, drop: "shield" },
-        { x: 1780, y: 0, h: 84, depth: 16, label: "山坡破障手 1780", kind: "breaker", drop: "wedge" },
+        // Segment A 背负突围（3 名，支持 3 套种子变体）
+        { x: 1280, y: 0, h: 84, depth: 48, label: "山脚火器手 1280", kind: "gunner", drop: "ammo" },
+        { x: 1580, y: 0, h: 84, depth: -44, label: "残坊持盾手 1580", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 1780, y: 0, h: 84, depth: 36, label: "山坡破障手 1780", kind: "breaker", drop: "wedge" },
         // Segment B 试射木靶（2 个）
-        { x: 2860, y: 0, h: 84, depth: 16, label: "试射靶一 2860", kind: "target" },
-        { x: 2980, y: 0, h: 84, depth: -16, label: "试射靶二 2980", kind: "target" },
-        // Segment C 危崖破晓最终突围（4 名）
-        { x: 4040, y: 0, h: 84, depth: 26, label: "危崖火器手 4040", kind: "gunner", drop: "ammo" },
-        { x: 4380, y: 0, h: 84, depth: -22, label: "山道破障手 4380", kind: "breaker", drop: "wedge" },
-        { x: 4720, y: 0, h: 84, depth: 14, label: "塔前持盾手 4720", kind: "shield", shieldHp: 2, drop: "shield" },
-        { x: 5120, y: 0, h: 84, depth: -12, label: "塔前火器手 5120", kind: "gunner", drop: "ammo" },
+        { x: 2860, y: 0, h: 84, depth: 34, label: "试射靶一 2860", kind: "target" },
+        { x: 2980, y: 0, h: 84, depth: -34, label: "试射靶二 2980", kind: "target" },
+        // Segment C 危崖破晓最终突围（4 名，支持 3 套种子变体）
+        { x: 4040, y: 0, h: 84, depth: 50, label: "危崖火器手 4040", kind: "gunner", drop: "ammo" },
+        { x: 4380, y: 0, h: 84, depth: -48, label: "山道破障手 4380", kind: "breaker", drop: "wedge" },
+        { x: 4720, y: 0, h: 84, depth: 38, label: "塔前持盾手 4720", kind: "shield", shieldHp: 2, drop: "shield" },
+        { x: 5120, y: 0, h: 84, depth: -36, label: "塔前火器手 5120", kind: "gunner", drop: "ammo" },
     ],
     pickups: [
-        { id: "nr_wood_1", kind: "wood", x: 1360, y: 0, depth: -24, label: "松木料" },
-        { id: "nr_bell_1", kind: "bell", x: 1680, y: 0, depth: 24, label: "铜铃筹" },
+        { id: "nr_wood_1", kind: "wood", x: 1360, y: 0, depth: -52, label: "松木料" },
+        { id: "nr_bell_1", kind: "bell", x: 1680, y: 0, depth: 52, label: "铜铃筹" },
         { id: "nr_wood_2", kind: "wood", x: 2180, y: 0, depth: 0, label: "松木料" },
-        { id: "nr_bell_2", kind: "bell", x: 2320, y: 0, depth: -20, label: "铜铃筹" },
+        { id: "nr_bell_2", kind: "bell", x: 2320, y: 0, depth: -48, label: "铜铃筹" },
         { id: "nr_ammo_1", kind: "ammo", x: 3560, y: 0, depth: 0, label: "弹丸袋" },
-        { id: "nr_ammo_2", kind: "ammo", x: 4620, y: 0, depth: -26, label: "弹丸袋" },
+        { id: "nr_ammo_2", kind: "ammo", x: 4620, y: 0, depth: -56, label: "弹丸袋" },
+    ],
+    kegs: [
+        { id: "nr_keg_a1", x: 1340, y: 0, depth: 36, radius: 165, label: "残坊火药陶瓮" },
+        { id: "nr_keg_a2", x: 1640, y: 0, depth: -38, radius: 165, label: "山坡火药陶瓮" },
+        { id: "nr_keg_c1", x: 4100, y: 0, depth: -36, radius: 165, label: "危崖火药陶瓮" },
+        { id: "nr_keg_c2", x: 4780, y: 0, depth: -32, radius: 165, label: "塔道火药陶瓮" },
     ],
     marks: [
         { x: 760, y: 0, kind: 1, label: "高石阶背起小满 760" },
@@ -1613,33 +1685,43 @@ export const NORTH_ROAD_ROOM: RoomSpec = {
     story: { gatepath: { carryX: 760, exitX: 5440, next: "tower" } },
 };
 
+/** 7 大精品 3D 正式房（独立新手演练关 tutorial 另存于 tutorial_stage.ts）。 */
 export const ROOMS: RoomSpec[] = [
-    PROLOGUE_ROOM,
-    STREET_ROOM,
-    S1_CROSSROAD,
-    S2_DRYGOODS,
-    S3_ARCHWAY,
-    C1_YARD,
-    C2_GRANARY,
-    CHECKPOINT_ROOM,
-    GATE_ROOM,
-    GATE_PATH_ROOM,
-    ESCORT1_ROOM,
-    ESCORT2_ROOM,
-    ESCORT3_ROOM,
-    ESCORT4_ROOM,
-    ESCORT5_ROOM,
+    CITY_NIGHT_ROOM,
+    NORTH_ROAD_ROOM,
     OUTSIDE_ROOM,
     VILLAGE_ROOM,
     FOREST_ROOM,
     TOWER_ROOM,
     MUSEUM_ROOM,
-    CITY_NIGHT_ROOM,
-    NORTH_ROAD_ROOM,
 ];
 
+/** 旧版 15 间零碎房键到 7 大 3D 正式房的平滑自动迁移表。 */
+export const LEGACY_ROOM_KEY_MAP: Record<string, string> = {
+    prologue: "city_night",
+    street: "city_night",
+    "s1-crossroad": "city_night",
+    "s2-drygoods": "city_night",
+    "s3-archway": "city_night",
+    "c1-yard": "city_night",
+    "c2-granary": "city_night",
+    checkpoint: "city_night",
+    gate: "city_night",
+    gatepath: "north_road",
+    escort1: "north_road",
+    escort2: "north_road",
+    escort3: "north_road",
+    escort4: "north_road",
+    escort5: "north_road",
+};
+
+export function migrateRoomKey(key: string): string {
+    return LEGACY_ROOM_KEY_MAP[key] ?? key;
+}
+
 export function roomIndexByKey(key: string): number {
-    return ROOMS.findIndex(room => room.key === key);
+    const resolved = migrateRoomKey(key);
+    return ROOMS.findIndex(room => room.key === resolved);
 }
 
 function placeSolids(room: RoomSpec): SolidSpec[] {
@@ -1717,6 +1799,7 @@ export function withOrigin(room: RoomSpec): RoomSpec {
         passLine: room.passLine === undefined ? undefined : shift(room.passLine),
         campaign: room.campaign === undefined ? undefined : { ...room.campaign, exitX: shift(room.campaign.exitX) },
         pickups: room.pickups === undefined ? undefined : room.pickups.map((p) => ({ ...p, x: shift(p.x) })),
+        kegs: room.kegs === undefined ? undefined : room.kegs.map((k) => ({ ...k, x: shift(k.x) })),
         companion: room.companion === undefined ? undefined : {
             ...room.companion,
             waitX: room.companion.waitX === undefined ? undefined : shift(room.companion.waitX),

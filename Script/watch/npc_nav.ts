@@ -503,14 +503,14 @@ export function planFreeDepth(
     for (i = 0; i < free.length; i++) {
         const seg = free[i];
         const span = seg.max - seg.min;
-        const margin = Math.min(4, span * 0.4);
+        const margin = Math.min(8, span * 0.4);
         const loSafe = seg.min > bounds.min + 0.01 ? seg.min + margin : seg.min;
         const hiSafe = seg.max < bounds.max - 0.01 ? seg.max - margin : seg.max;
         const cand = loSafe <= hiSafe ? clamp(preferredDepth, loSafe, hiSafe) : (seg.min + seg.max) * 0.5;
         const side = cand >= blockerMid ? 1 : -1;
         let cost = Math.abs(cand - curDepth) + Math.abs(preferredDepth - cand) * 0.45;
         if (committedSide !== 0 && side === committedSide) {
-            cost -= 18;
+            cost -= 24;
         }
         if (cost < bestCost) {
             bestCost = cost;
@@ -839,4 +839,99 @@ export function projectSafeTarget(
         return { x: edgeX, depth: anchorDepth };
     }
     return { x: clamp(anchorX, minX, maxX), depth: anchorDepth };
+}
+
+/**
+ * 在三维道路上为小满搜寻最近的掩体避险位（位于威胁背侧、贴紧一人高掩体且纵深落在掩体覆盖内）。
+ */
+export function findCoverShelterPoint(
+    world: NavWorld,
+    fromX: number,
+    fromDepth: number,
+    threatX: number,
+    halfW: number,
+    halfD: number,
+    actorH: number,
+    maxSearchDist: number = 360,
+): { x: number; depth: number } | undefined {
+    const road = world.depth;
+    const minX = world.minX + halfW + 4;
+    const maxX = world.maxX - halfW - 4;
+    let best: { x: number; depth: number } | undefined;
+    let bestCost = 1e9;
+    let i = 0;
+    for (i = 0; i < world.boxes.length; i++) {
+        const b = world.boxes[i];
+        if (b.passable === true || b.broken === true || b.hidden === true || b.soft === true) {
+            continue;
+        }
+        const bh = b.y1 - b.y0;
+        if (b.y0 > 8 || bh < 34 || bh > 120) {
+            continue;
+        }
+        const cx = (b.x0 + b.x1) * 0.5;
+        if (Math.abs(cx - fromX) > maxSearchDist) {
+            continue;
+        }
+        const safeSide = threatX >= cx ? -1 : 1;
+        const candX = safeSide < 0 ? (b.x0 - halfW - 6) : (b.x1 + halfW + 6);
+        if (candX < minX || candX > maxX) {
+            continue;
+        }
+        let candDepth = fromDepth;
+        if (b.depth !== undefined) {
+            const lo = b.depth.min + 6;
+            const hi = b.depth.max - 6;
+            candDepth = lo <= hi ? clamp(fromDepth, lo, hi) : (b.depth.min + b.depth.max) * 0.5;
+        }
+        if (road !== undefined) {
+            candDepth = clamp(candDepth, road.min + halfD, road.max - halfD);
+        }
+        if (!isDepthClearInSpan(world, candX - halfW, candX + halfW, 0, actorH, halfD, candDepth)) {
+            continue;
+        }
+        const cost = Math.abs(candX - fromX) + Math.abs(candDepth - fromDepth) * 0.7;
+        if (cost < bestCost) {
+            bestCost = cost;
+            best = { x: candX, depth: candDepth };
+        }
+    }
+    return best;
+}
+
+/**
+ * 为 3D 火器手挑选合法的纵深错位/探身点，保证不嵌入障碍、不越出道路边界。
+ */
+export function findTacticalStrafeDepth(
+    world: NavWorld,
+    x: number,
+    y: number,
+    curDepth: number,
+    targetDepth: number,
+    w: number,
+    h: number,
+    halfD: number,
+    preferredOffset: number = 0,
+): number {
+    const road = world.depth;
+    if (road === undefined) {
+        return curDepth;
+    }
+    const bounds = roadBounds(road, halfD + 4);
+    const halfW = w * 0.5;
+    const candidates = [
+        clamp(targetDepth + preferredOffset, bounds.min, bounds.max),
+        clamp(targetDepth - preferredOffset, bounds.min, bounds.max),
+        clamp(targetDepth, bounds.min, bounds.max),
+        clamp(curDepth + 44, bounds.min, bounds.max),
+        clamp(curDepth - 44, bounds.min, bounds.max),
+    ];
+    let i = 0;
+    for (i = 0; i < candidates.length; i++) {
+        const cand = candidates[i];
+        if (isDepthClearInSpan(world, x - halfW, x + halfW, y, h, halfD, cand)) {
+            return cand;
+        }
+    }
+    return curDepth;
 }

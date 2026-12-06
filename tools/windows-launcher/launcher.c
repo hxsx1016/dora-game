@@ -9,7 +9,7 @@
 #define RUNTIME_DIR_W L"runtime"
 #define RUNTIME_EXE_W L"WestwardWatchRuntime.exe"
 #define CHECK_INIT_W L"Script\\init.lua"
-#define CHECK_ART_W L"assets\\art\\title.png"
+#define CHECK_ART_W L"assets\\art\\ui_ink.png"
 
 typedef struct {
     DWORD pid;

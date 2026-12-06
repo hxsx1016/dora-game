@@ -11,7 +11,7 @@
 
 import { Rect } from "Dora";
 import {
-    BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, RoomSpec, ScavSpec, SolidSpec,
+    BreakSpec, CartSpec, DepthRange, ESCORT_VARIANTS, InteractSpec, PickupSpec, PowderKegSpec, RoomSpec, ScavSpec, SolidSpec,
     withOrigin, CHECKPOINT_ROOM, OUTSIDE_ROOM, CULVERT, CULVERT_WALLS, FOREST_BURROW, FOREST_BUSH_ZONES, SCAVENGER_DEPTH, DOG_DEPTH, TOWER_DESK,
     OUTSIDE_ARCH_OPEN_DEPTH, isChild3DRoom,
 } from "Script/watch/rooms";
@@ -28,25 +28,38 @@ import {
     reloadAdjacent, reloadEffectName, reloadEffectOf, reloadPathValid,
 } from "Script/watch/reload";
 import {
-    ARTIFACT_WEAPON_ID, CRAFT_RECIPES, RecipeSpec, findRecipe, missingMaterials, payMaterials, weaponEffectOf, weaponNameOf,
+    ARTIFACT_WEAPON_ID, CRAFT_RECIPES, RecipeSpec, findRecipe, isArtifactWeaponId, missingMaterials, payMaterials, weaponEffectOf, weaponNameOf,
 } from "Script/watch/craft";
 import { SessionSave } from "Script/watch/save";
 import type { TutorialGuideSnapshot } from "Script/watch/fe/objective_guide";
 import { TutorialDirector } from "Script/watch/tutorial_stage";
-import { INTERACTIVE_STORY_SEQUENCES } from "Script/watch/dialogues";
+import { INTERACTIVE_STORY_SEQUENCES, MUSEUM_PLAQUES, WALK_STORY_SEQUENCES } from "Script/watch/dialogues";
 import {
-    NavBox, NavState, NavWorld, createNavState, hasFullWidthBarrierBetween,
-    moveNpcDepth, moveNpcX, projectSafeTarget, resetNavState, stepNpcNav25D,
+    NavBox, NavState, NavWorld, createNavState, findCoverShelterPoint, findTacticalStrafeDepth,
+    hasFullWidthBarrierBetween, moveNpcDepth, moveNpcX, projectSafeTarget, resetNavState, stepNpcNav25D,
 } from "Script/watch/npc_nav";
 
 /** 60 拍 = 1 秒；固定步长见 clock.ts。 */
 export { STEP };
 export const GRAVITY = 1000;
-export const GATE_COUNT_END = 1440;
+/** 周戍默认体力上限：5 格血（80% 线 = 4 格，允许吃 1 枪失误容错；跌至 <=3 触发独行分流预警）。 */
+export const DEFAULT_SOLDIER_MAX_HP = 5;
+/** 门外互动数数总拍数：16 秒 = 960 拍（1–20 声按比例紧凑排布，第 13 声起门后绝对死寂）。 */
+export const COUNT_TICKS = 960;
+export const GATE_COUNT_END = COUNT_TICKS;
+/** 北城门死守总拍数：35 秒 = 2100 拍（紧凑 3 波攻防）。 */
+export const GATE_HOLD_TICKS = 2100;
 /** 牵手：按住 E 的有效拍数，60 拍/秒 → 0.6 秒。 */
 export const GATE_HAND_TICKS = 36;
-/** 80% 门槛：100*hpAtGate >= 80*maxHpAtGate 走男主线。 */
+/** 80% 门槛：100*hpAtGate >= 80*maxHpAtGate 走男主线（5 格血下 hp>=4 进团圆线）。 */
 export const GATE_ROUTE_PERCENT = 80;
+/** 全向 3D 翻滚总时长（秒）与前段真实无敌帧时长（秒）。 */
+export const ROLL_TIME = 0.36;
+export const ROLL_INVULN_TIME = 0.22;
+/** 敌方高速可见物理弹丸速度（单位/秒，约 12.3 m/s）。 */
+export const ENEMY_PROJECTILE_SPEED = 640;
+/** 火药陶瓮默认爆炸波及半径（单位，约 3.17 m）。 */
+export const POWDER_KEG_DEFAULT_RADIUS = 165;
 export const TOWER_CONFIRM_TICKS = 480;
 const TOWER_REPLY_TICK = 12;
 const TOWER_NAME_TICK = 60;
@@ -72,12 +85,13 @@ export const GATE_FAREWELL_TICKS = 220;
 /** 小满贴住倒柜左缘（段内 x，柜体从 152 起；玩家半宽 14）即拉门入柜。 */
 export const PROLOGUE_CABINET_X = 132;
 
+/** 16 秒（960 拍）数到二十的节拍映射：1–10 紧凑、11–17 渐缓、18–19 屏息、20 定格。 */
 export function gateCountAtTick(tick: number): number {
     if (tick >= GATE_COUNT_END) return 20;
-    if (tick >= 1260) return 19;
-    if (tick >= 1080) return 18;
-    if (tick >= 480) return 11 + Math.floor((tick - 480) * 7 / 600);
-    return 1 + Math.floor(Math.max(0, tick) / 48);
+    if (tick >= 840) return 19;
+    if (tick >= 720) return 18;
+    if (tick >= 320) return 11 + Math.floor((tick - 320) * 7 / 400);
+    return 1 + Math.floor(Math.max(0, tick) / 32);
 }
 /** 投瓶的固定飞行时长（秒）：触地拍 = 松手拍 + 37 拍。 */
 export interface BottlePoint {
@@ -98,6 +112,9 @@ export type PlayEventName =
     | "shotResolved"
     | "coverBlocked"
     | "actorHit"
+    | "grazeDodge"
+    | "kegExplode"
+    | "enemyShot"
     | "bottleThrown"
     | "bottleLanded"
     | "knock"
@@ -169,11 +186,10 @@ const CHILD_SPEED = 160;
 const CHILD_SLOW = 80;
 const CHILD_JUMP = 320;
 
-/** 周戍：高 88、速度 264、翻滚 0.35 秒约 97 单位。 */
+/** 周戍：高 88、速度 264、全向 3D 翻滚 0.36 秒（前 0.22 秒真实无敌帧）。 */
 const SOLDIER_W = 30;
 const SOLDIER_H = 88;
 const SOLDIER_SPEED = 264;
-const ROLL_TIME = 0.35;
 const ROLL_SPEED = 280;
 /** 翻上矮台：贴着一人高的柜台/台阶时，空格改跳，不再翻滚。 */
 const SOLDIER_JUMP = 340;
@@ -192,10 +208,9 @@ const CAM_LOOK_UP = 46;
 const CART_SPEED = 64;
 /** 握把触发半径。 */
 export const CART_REACH = 70;
-/** 车身半宽与下缘净高（城外下层阻挡）。 */
-/** 城门敌兵：举枪预警 36 拍、开火冷却 150 拍、射程 480。 */
-const GATE_WAVE_MARKS = [0, 540, 900, 1500];
-const WARN_TICKS = 36;
+/** 城门敌兵：35 秒 3 波（0s / 11s / 22s）、举枪预警 39 拍（0.65s）、开火冷却 150 拍、射程 760。 */
+const GATE_WAVE_MARKS = [0, 660, 1320];
+const WARN_TICKS = 39;
 /** 战具格与消耗品格各只放一件；满包时新东西留在原地，不吞物。 */
 const TOOL_CAP = 1;
 const CONSUMABLE_CAP = 1;
@@ -213,7 +228,8 @@ const ENEMY_RANGE = 760;
 const WALL_ROAD_END = 1150;
 /** 走路时能自动抬脚的高度：矮台阶直接走上去，柜台 44 仍要跳。 */
 const STEP_UP = 24;
-const DEPTH_SPEED_RATIO = 0.55;
+/** 3D 战斗道路（宽 3.65m）纵深步速倍率：前后走位灵活、方便翻滚与错位瞄射。 */
+const DEPTH_SPEED_RATIO = 0.72;
 /** 小满线真 3D 四房的纵深移动倍率：在完整 3D 场地中前后走与左右走手感一致，不沿用 2.5D 压扁减速。 */
 const CHILD_3D_DEPTH_SPEED_RATIO = 0.88;
 const DIAGONAL_SCALE = 1 / Math.sqrt(2);
@@ -300,8 +316,64 @@ export interface Enemy {
     awake?: boolean;
     /** 小队编号，留给侧线带队者。 */
     squad?: number;
-    /** 2.5D 导航绕障运行态。 */
+    /** 2.5D/3D 导航绕障运行态。 */
     nav?: NavState;
+    /** 3D 火器手战术纵深走位/掩体探身计时与目标纵深。 */
+    strafeT?: number;
+    strafeGoalDepth?: number;
+    peeking?: boolean;
+}
+
+/** 3D 场景中的可引爆黑火药陶瓮实例。 */
+export interface PowderKeg {
+    id: string;
+    x: number;
+    y: number;
+    depth: number;
+    radius: number;
+    exploded: boolean;
+    label?: string;
+}
+
+/** 可见高速敌方物理曳光弹丸（游戏坐标系，z = depth）。 */
+export interface EnemyProjectile {
+    id: number;
+    x: number;
+    y: number;
+    depth: number;
+    vx: number;
+    vy: number;
+    vDepth: number;
+    alive: boolean;
+    enemyIndex: number;
+    originX: number;
+    originY: number;
+    originDepth: number;
+    age: number;
+    grazed?: boolean;
+}
+
+/** 真 3D 屏幕→游戏世界瞄准射线（游戏坐标系下 z = depth）。 */
+export interface AimRay3D {
+    ox: number;
+    oy: number;
+    oz: number;
+    dx: number;
+    dy: number;
+    dz: number;
+}
+
+/** 准星真 3D 命中检测结果（供 3D 准星锁定变色、火药瓮高亮与遮挡提示消费）。 */
+export interface AimHitQuery {
+    kind: "enemy" | "keg" | "solid" | "ground" | "none";
+    x: number;
+    y: number;
+    depth: number;
+    enemyIndex: number;
+    kegIndex: number;
+    shieldBlocked: boolean;
+    occluded: boolean;
+    distance: number;
 }
 
 export interface Camera {
@@ -329,13 +401,17 @@ export function computeViewport(w: number, h: number): Viewport {
     };
 }
 
-/** 一次命中判定的结果。y0 / y1 是包含纵深偏移的投影高度。 */
+/** 一次命中判定的结果。y0 / y1 兼容旧投影高度，z0 / z1 / y0World / y1World 为真 3D 坐标。 */
 export interface Trace {
     x0: number;
     y0: number;
     x1: number;
     y1: number;
     hit: boolean;
+    z0?: number;
+    z1?: number;
+    y0World?: number;
+    y1World?: number;
 }
 
 interface Ray {
@@ -489,9 +565,25 @@ export class Play {
     countPrevMove = 0;
     /** 被抓后的复位余韵，>0 时锁输入。 */
     caughtT = 0;
-    /** 城门守点里周戍的血量；打空就回绞盘重来。 */
-    hp = 3;
-    maxHp = 3;
+    /** 城门守点与全篇周戍的血量（默认 5 格；>=4 格满足 80% 线进团圆线）。 */
+    hp = DEFAULT_SOLDIER_MAX_HP;
+    maxHp = DEFAULT_SOLDIER_MAX_HP;
+    /** 全向 3D 翻滚单位方向与前 0.22s 无敌帧剩余时间（秒）。 */
+    rollDirX = 1;
+    rollDirDepth = 0;
+    rollInvulnT = 0;
+    /** 门外 16 秒数数阶段按住交互键触发的贴耳听门微交互。 */
+    listeningDoor = false;
+    /** 第 13 声后门后彻底死寂标志与 5 次门后闷响脉冲（0..1）。 */
+    behindGateSilent = false;
+    behindGatePulse = 0;
+    /** 3D 场景中的可引爆火药陶瓮列表。 */
+    kegs: PowderKeg[] = [];
+    /** 3D 场景中在飞的可见高速敌方曳光弹丸列表。 */
+    projectiles: EnemyProjectile[] = [];
+    private nextProjectileId = 1;
+    private gateWoundWarned = false;
+    private museumPlaquesShown: Record<string, boolean> = {};
     /**
      * 受击硬直保护：单位是「模拟拍」，不是秒。42 拍 = 0.7 秒。
      * 这里必须用整数拍减法：用浮点秒减 dt 会在 t+42 处留下 ±1e-16 的残差，
@@ -568,8 +660,9 @@ export class Play {
     restartStory = false;
     /** 序章旧井：双通关且尚未取到穿梭器时开放。 */
     wellOpen = false;
-    /** 旧井的段内 x；前端按真实可见性画井光与声源。 */
-    readonly wellX = 430;
+    /** 旧井的段内 x 与 3D 纵深（city_night 移至倒柜左后侧安全区 x=80, depth=56；旧 prologue 保留 430, 0）。 */
+    wellX = 80;
+    wellDepth = 56;
     /** 本局已从井里取到穿梭器。 */
     wellTaken = false;
     /** 从博物馆回柜边：下一次序章刷新把人放回井沿，不跳过寻柜。 */
@@ -592,9 +685,10 @@ export class Play {
     private storyDialogCompleted: Record<string, boolean> = {};
     /** 第一幕无缝夜城当前区域索引（0=周家后屋/院子，1=集市布行，2=牌楼/候检院/军粮棚，3=北城门） */
     cityZone = 0;
-    /** 第二幕连续北山道：已背起小满 / 已在避风棚歇脚 */
+    /** 第二幕连续北山道：已背起小满 / 已在避风棚歇脚 / 当前肉鸽段落 (0=A, 1=B, 2=C) */
     northCarryDone = false;
     northBenchRestDone = false;
+    northSegment = 0;
 
     isPrologueLike(): boolean {
         return this.room.key === "prologue"
@@ -821,6 +915,8 @@ export class Play {
     viewH = 0;
     /** 可选的高清前端屏幕→世界反算钩子；未挂接时回退到 320×180 像素画布反算，不破坏既有验收脚本。 */
     worldMapper: ((sx: number, sy: number) => { x: number; y: number }) | undefined;
+    /** 真 3D 相机屏幕→世界射线回调（游戏坐标系下 z = depth）；挂接后射击与准星全面启用真 3D 射线求交。 */
+    rayMapper?: (sx: number, sy: number) => AimRay3D;
     /** 独立演练关（tutorial）实时目标与信标快照（仅在 room.key === "tutorial" 时存在）。 */
     tutorialGuide: TutorialGuideSnapshot | undefined;
     tutorialDirector: TutorialDirector | undefined;
@@ -844,8 +940,11 @@ export class Play {
         }
         this.isCampaign = wr.campaign !== undefined;
         this.storyDialogEnabled = (wr.key === "city_night" || wr.key === "north_road") && this.run.source !== "debug";
+        this.wellX = wr.key === "prologue" ? 430 : 80;
+        this.wellDepth = wr.key === "prologue" ? 0 : 56;
         this.cam = { x: (wr.minX + wr.maxX) / 2, y: wr.height / 2 };
         this.buildWorld();
+        this.buildKegs();
         // 周戍段（序章/街道/检查站/城门/无缝夜城/北山道）操控周戍；其余路段操控小满。
         // 男主线背着妹妹进城外时仍控周戍：出入口同一间房，操控权按已锁路线分。
         const lockedRoute = this.run.story === undefined ? "" : this.run.story.route;
@@ -942,6 +1041,9 @@ export class Play {
         this.player.crouch = false;
         this.player.h = SOLDIER_H;
         this.player.facing = 1;
+        this.player.rollT = 0;
+        this.rollInvulnT = 0;
+        this.projectiles = [];
         this.partner.alive = true;
         this.partner.x = this.ox + partnerX;
         this.partner.y = 0;
@@ -972,6 +1074,9 @@ export class Play {
         this.player.crouch = false;
         this.player.h = CHILD_H;
         this.player.facing = 1;
+        this.player.rollT = 0;
+        this.rollInvulnT = 0;
+        this.projectiles = [];
         this.cam.x = this.player.x;
     }
 
@@ -1097,15 +1202,44 @@ export class Play {
         this.flashSet("重新背起小满 · 往山道", 1.4);
         this.log("离站背起");
         this.emit("benchClose", { equipped: this.equippedWeapon, crafted: this.run.story.craftedWeapon });
-        if ((this.room.key === "escort3" || this.room.key === "north_road") && this.storyRoute === "soldier") {
+        if (this.room.key === "north_road" && this.storyRoute === "soldier") {
+            this.triggerNorthRoadDraft("north_road_b");
+        } else if (this.room.key === "escort3" && this.storyRoute === "soldier") {
             this.triggerDeferredEscort3Draft();
         }
+    }
+
+    /** 北山道 3 段肉鸽构筑抽卡：A 段（石阶背起）、B 段（工台离站/越棚）、C 段（危崖破晓）各触发 1 次三选一筹签。 */
+    triggerNorthRoadDraft(segKey: "north_road_a" | "north_road_b" | "north_road_c"): boolean {
+        if (this.room.key !== "north_road" || this.storyRoute !== "soldier" || this.run.finished) {
+            return false;
+        }
+        const flagKey = "draft_" + segKey;
+        if (this.run.story.segments[flagKey] === true) {
+            return false;
+        }
+        if (this.run.story.talents === undefined) {
+            this.run.story.talents = createStoryTalents(this.run.seed, 1);
+        }
+        const st = this.run.story.talents;
+        this.run.story.segments[flagKey] = true;
+        st.deferred = true;
+        draftTalentOffers(st, segKey, this.equippedWeapon);
+        if (this.useEscortDeathSummary && st.offers.length > 0) {
+            this.jumpBufT = 0;
+            this.talentModalActive = true;
+        }
+        this.sessionDirty = true;
+        return st.offers.length > 0;
     }
 
     /** 第三段安全工台/北山道避风棚后置抽卡：确保玩家先选定引路灯铳/回声铳，再据此加权抽取 3 选 1 本领。 */
     triggerDeferredEscort3Draft(): boolean {
         const key = this.room.key;
-        if ((key !== "escort3" && key !== "north_road") || this.storyRoute !== "soldier" || this.run.finished) {
+        if (key === "north_road") {
+            return this.triggerNorthRoadDraft("north_road_b");
+        }
+        if (key !== "escort3" || this.storyRoute !== "soldier" || this.run.finished) {
             return false;
         }
         if (this.run.story.talents === undefined) {
@@ -1175,17 +1309,18 @@ export class Play {
 
     /** 换装：允许标准铳、工台已改制武器，以及双通关取得的时间穿梭器。 */
     equipWeapon(weaponId: string): boolean {
-        const artifactOk = weaponId === ARTIFACT_WEAPON_ID && this.archive.artifactOwned;
-        if (weaponId !== "standard_gun" && this.run.story.craftedWeapon !== weaponId && !artifactOk) {
+        const artifactOk = isArtifactWeaponId(weaponId) && this.archive.artifactOwned;
+        const normalizedId = artifactOk ? ARTIFACT_WEAPON_ID : weaponId;
+        if (normalizedId !== "standard_gun" && this.run.story.craftedWeapon !== normalizedId && !artifactOk) {
             this.emit("benchRejected", { recipeId: weaponId, reason: "unknown" });
             return false;
         }
-        this.equippedWeapon = weaponId;
-        this.run.story.equippedWeapon = weaponId;
+        this.equippedWeapon = normalizedId;
+        this.run.story.equippedWeapon = normalizedId;
         this.sessionDirty = true;
         this.syncCraftBench();
-        this.flashSet("已装备 " + weaponNameOf(weaponId), 1.0);
-        this.emit("benchEquip", { weapon: weaponId });
+        this.flashSet("已装备 " + weaponNameOf(normalizedId), 1.0);
+        this.emit("benchEquip", { weapon: normalizedId });
         return true;
     }
 
@@ -1243,8 +1378,8 @@ export class Play {
             }
         }
         return {
-            // 小结停在倒地房间，续读从新一轮 escort1 的默认出生点开始。
-            roomKey: this.escortFailed ? "escort1" : this.room.key,
+            // 小结停在倒地房间，续读从新一轮 north_road 起点开始。
+            roomKey: this.escortFailed ? "north_road" : this.room.key,
             checkpoint: this.escortFailed ? 0 : this.checkpoint,
             seed: this.run.seed,
             route: story.route,
@@ -1718,8 +1853,25 @@ export class Play {
             return;
         }
         if (story.maxHp > 0) {
-            this.maxHp = story.maxHp;
-            this.hp = Math.max(1, Math.min(story.hp, story.maxHp));
+            // 兼容旧 3 格血基准（run.ts 默认 createStory(3, 3) 与旧存档）：平滑升级至 5 格血并保持受伤比例一致。
+            if (story.maxHp === 3) {
+                const scaledHp = story.hp >= 3
+                    ? DEFAULT_SOLDIER_MAX_HP
+                    : Math.max(1, Math.min(DEFAULT_SOLDIER_MAX_HP - 2, Math.floor((story.hp * DEFAULT_SOLDIER_MAX_HP) / 3)));
+                this.maxHp = DEFAULT_SOLDIER_MAX_HP;
+                this.hp = scaledHp;
+                story.maxHp = this.maxHp;
+                story.hp = this.hp;
+                if (story.maxHpAtGate === 3 && story.hpAtGate >= 0) {
+                    story.maxHpAtGate = DEFAULT_SOLDIER_MAX_HP;
+                    story.hpAtGate = story.hpAtGate >= 3
+                        ? DEFAULT_SOLDIER_MAX_HP
+                        : Math.max(1, Math.min(DEFAULT_SOLDIER_MAX_HP - 2, Math.floor((story.hpAtGate * DEFAULT_SOLDIER_MAX_HP) / 3)));
+                }
+            } else {
+                this.maxHp = story.maxHp;
+                this.hp = Math.max(1, Math.min(story.hp, story.maxHp));
+            }
         }
         if (this.run.source === "chapter" && (this.room.key === "gate" || this.room.key === "city_night") && story.hp > 0 && story.hp < story.maxHp) {
             this.gatePreviewHp = Math.min(story.hp, this.maxHp);
@@ -1817,7 +1969,8 @@ export class Play {
             if (ph === "prologue-wait" || ph === "prologue-give" || ph === "prologue-follow") {
                 this.phase = ph;
                 this.phaseTick = story.phaseTick;
-                this.player.x = this.ox + (ph === "prologue-follow" ? 620 : 260);
+                // 周戍出生在 268（倒柜右沿 250 + 半宽 15 = 265 之外，既零穿柜又在递物半径 46 内且可从远道直去旧井）。
+                this.player.x = this.ox + (ph === "prologue-follow" ? 620 : 268);
                 this.player.y = 0;
                 this.player.depth = 0;
                 this.player.vx = 0;
@@ -2017,9 +2170,20 @@ export class Play {
             } else {
                 st.variant = 0;
             }
-            // 第三段安全工台/北山道避风棚先让玩家改制装备，关闭工台（或越过工台区）后再按新武器加权抽 1 次本领；
-            // 其余旧护送段进房即抽 3 选 1。
-            if (wr.key === "escort3" || wr.key === "north_road") {
+            // 北山道 3 段肉鸽（A/B/C 各 1 次三选一筹签 + 变体敌人）；旧 escort3 沿用工台后置抽卡；其余旧护送段进房即抽。
+            if (wr.key === "north_road") {
+                const segAVariants = ESCORT_VARIANTS["north_road_a"];
+                if (this.run.source !== "debug" && segAVariants !== undefined && segAVariants.length > 0) {
+                    st.variant = pickEscortVariant(this.run.seed, st.attempt, "north_road_a", segAVariants.length);
+                } else {
+                    st.variant = 0;
+                }
+                if (st.room.indexOf("north_road") !== 0) {
+                    st.room = "north_road";
+                    st.deferred = true;
+                    st.offers = [];
+                }
+            } else if (wr.key === "escort3") {
                 if (st.room !== wr.key) {
                     st.room = wr.key;
                     st.deferred = true;
@@ -2125,7 +2289,7 @@ export class Play {
         this.partner.h = CHILD_H;
         if (this.cityZone === 0) {
             this.phase = "prologue-wait";
-            this.placeActorSafely(this.player, 260, 0, 0);
+            this.placeActorSafely(this.player, 268, 0, 0);
             this.placeActorSafely(this.partner, 300, 0, 0);
             this.partner.crouch = true;
             this.partner.h = CHILD_CROUCH_H;
@@ -2159,6 +2323,8 @@ export class Play {
             }
             this.checkpoint = 5560;
             this.enemies = [];
+            this.projectiles = [];
+            this.resetGateKegs();
             let bi = 0;
             for (bi = 0; bi < this.boxes.length; bi++) {
                 const bid = this.boxes[bi].id;
@@ -2185,6 +2351,7 @@ export class Play {
         this.storyRoute = "soldier";
         this.storySettled = true;
         if (z === 0) {
+            this.northSegment = 0;
             this.northCarryDone = false;
             this.northBenchRestDone = false;
             this.carryOn = false;
@@ -2192,6 +2359,7 @@ export class Play {
             this.placeActorSafely(this.player, 80, 0, 0);
             this.placeActorSafely(this.partner, 130, 0, 0);
         } else if (z === 1) {
+            this.northSegment = 1;
             this.northCarryDone = true;
             this.northBenchRestDone = true;
             this.carryOn = false;
@@ -2209,6 +2377,7 @@ export class Play {
                 }
             }
         } else {
+            this.northSegment = 2;
             this.northCarryDone = true;
             this.northBenchRestDone = true;
             this.carryOn = true;
@@ -2228,31 +2397,89 @@ export class Play {
         this.cam.y = this.player.y + CAM_LOOK_UP;
     }
 
+    /** 构建当前房间的可引爆黑火药陶瓮列表（跨检查点保留已引爆记录）。 */
+    private buildKegs(): void {
+        this.kegs = [];
+        const specs: PowderKegSpec[] | undefined = this.room.kegs;
+        if (specs === undefined) {
+            return;
+        }
+        let i = 0;
+        for (i = 0; i < specs.length; i++) {
+            const sp = specs[i];
+            const exploded = this.run.props["keg_" + sp.id]?.broken === true;
+            this.kegs.push({
+                id: sp.id,
+                x: sp.x,
+                y: sp.y,
+                depth: sp.depth,
+                radius: sp.radius ?? POWDER_KEG_DEFAULT_RADIUS,
+                exploded,
+                label: sp.label,
+            });
+        }
+    }
+
+    /** 城门守点重开时恢复城门广场的火药陶瓮。 */
+    private resetGateKegs(): void {
+        let i = 0;
+        for (i = 0; i < this.kegs.length; i++) {
+            const k = this.kegs[i];
+            if (k.id.indexOf("cn_keg_gate") === 0) {
+                k.exploded = false;
+                delete this.run.props["keg_" + k.id];
+            }
+        }
+    }
+
     private buildEnemies(): void {
         this.enemies = [];
         if (this.isCampaign || this.room.key === "city_night") {
-            const variants = ESCORT_VARIANTS[this.room.key];
-            const useVariant = this.isEscortRoom()
-                && this.room.key !== "north_road"
+            let spawnList: readonly (typeof this.room.spawns)[number][] = this.room.spawns;
+            let shiftByOx = false;
+            if (this.room.key === "north_road"
                 && this.run.story.route === "soldier"
-                && this.run.source !== "debug"
-                && variants !== undefined
-                && variants.length > 0;
-            const vIdx = useVariant
-                ? Math.max(0, Math.min(variants.length - 1, this.run.story.talents?.variant ?? 0))
-                : 0;
-            const spawnList = useVariant ? variants[vIdx] : this.room.spawns;
+                && this.run.source !== "debug") {
+                const varsA = ESCORT_VARIANTS["north_road_a"];
+                const varsC = ESCORT_VARIANTS["north_road_c"];
+                const attempt = this.run.story.talents?.attempt ?? 1;
+                const vA = varsA !== undefined && varsA.length > 0
+                    ? pickEscortVariant(this.run.seed, attempt, "north_road_a", varsA.length)
+                    : 0;
+                const vC = varsC !== undefined && varsC.length > 0
+                    ? pickEscortVariant(this.run.seed, attempt, "north_road_c", varsC.length)
+                    : 0;
+                const segA = varsA !== undefined ? varsA[vA] : [];
+                const segB = this.room.spawns.filter((sp) => sp.kind === "target");
+                const segC = varsC !== undefined ? varsC[vC] : [];
+                spawnList = [...segA, ...segB, ...segC];
+                shiftByOx = true;
+            } else {
+                const variants = ESCORT_VARIANTS[this.room.key];
+                const useVariant = this.isEscortRoom()
+                    && this.room.key !== "north_road"
+                    && this.run.story.route === "soldier"
+                    && this.run.source !== "debug"
+                    && variants !== undefined
+                    && variants.length > 0;
+                if (useVariant) {
+                    const vIdx = Math.max(0, Math.min(variants.length - 1, this.run.story.talents?.variant ?? 0));
+                    spawnList = variants[vIdx];
+                    shiftByOx = true;
+                }
+            }
             let i = 0;
             for (i = 0; i < spawnList.length; i++) {
                 const sp = spawnList[i];
                 const kind = sp.kind ?? "gunner";
                 const hp = sp.shieldHp ?? (kind === "shield" ? 2 : 0);
-                const sx = useVariant ? this.ox + sp.x : sp.x;
+                const sx = shiftByOx ? this.ox + sp.x : sp.x;
                 this.enemies.push({
                     x: sx, y: sp.y, depth: sp.depth, w: 26, h: sp.h, alive: true, hitT: 0, warnT: 0, fireCd: 40,
                     kind: kind, shieldHp: hp, shieldHpMax: hp, drop: sp.drop ?? "none",
                     homeX: sx, homeDepth: sp.depth ?? 0, facing: -1, vx: 0, depthSpeed: 0, knockVx: 0,
                     attackPhase: "none", swingT: 0, awake: false, squad: i, nav: createNavState(),
+                    strafeT: 0.6 + (i % 3) * 0.35, strafeGoalDepth: sp.depth ?? 0, peeking: false,
                 });
             }
             return;
@@ -2336,7 +2563,12 @@ export class Play {
             return [];
         }
         const st = this.run.story.talents;
-        return st !== undefined && st.room === this.room.key ? st.offers : [];
+        if (st === undefined) {
+            return [];
+        }
+        const roomMatches = st.room === this.room.key
+            || (this.room.key === "north_road" && st.room.indexOf("north_road") === 0);
+        return roomMatches ? st.offers : [];
     }
 
     /** 正式男主线护送段已习得的本领等级表。 */
@@ -2628,7 +2860,12 @@ export class Play {
         this.syncStory();
     }
 
-    /** 判定当前枪口到第 index 名存活敌兵之间是否无实体掩体阻挡（灯纹上势时穿掩体视为畅通）。 */
+    /** 计算角色脚下最近的支撑面高度（供 3D 阴影与贴地表现复用）。 */
+    supportGroundY(a: Actor): number {
+        return supportGroundY(this, a);
+    }
+
+    /** 判定当前枪口到第 index 名存活敌兵之间是否无实体掩体阻挡（真 3D 线段求交；灯纹上势时穿掩体视为畅通）。 */
     isEnemyLineClear(index: number): boolean {
         const e = this.enemies[index];
         if (e === undefined || !e.alive) {
@@ -2639,31 +2876,45 @@ export class Play {
         }
         const a = this.player;
         const ox = a.x + (e.x >= a.x ? 8 : -8);
-        const muzzleY = a.y + a.h * 0.72;
-        const oy = muzzleY + a.depth * DEPTH_Y_SCALE;
+        const oy = a.y + a.h * 0.72;
+        const oz = a.depth;
         const isShield = e.kind === "shield" && (e.shieldHp ?? 0) > 0;
         const tx = e.x;
-        const tyWorld = e.y + e.h * (isShield ? 0.88 : 0.60);
-        const targetDepth = e.depth ?? 0;
-        const ty = tyWorld + targetDepth * DEPTH_Y_SCALE;
+        const ty = e.y + e.h * (isShield ? 0.88 : 0.60);
+        const tz = e.depth ?? 0;
         const dx = tx - ox;
         const dy = ty - oy;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const dz = tz - oz;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist < 1) {
             return true;
         }
-        const ndx = dx / dist;
-        const ndy = dy / dist;
-        const dDepth = (targetDepth - a.depth) / dist;
-        const solid = this.raycastSolid({
-            x: ox,
-            y: muzzleY,
-            dx: ndx,
-            dy: ndy - dDepth * DEPTH_Y_SCALE,
-            depth: a.depth,
-            dDepth,
-        });
-        return solid.t < 0 || solid.t >= dist - 8;
+        const solid = this.raycastSolid3D(ox, oy, oz, dx / dist, dy / dist, dz / dist, dist - 6, true);
+        return solid.t < 0;
+    }
+
+    /** 判定当前枪口到第 index 个未引爆火药陶瓮之间是否无实体掩体阻挡（真 3D 线段求交）。 */
+    isKegLineClear(index: number): boolean {
+        const k = this.kegs[index];
+        if (k === undefined || k.exploded) {
+            return false;
+        }
+        const a = this.player;
+        const ox = a.x + (k.x >= a.x ? 8 : -8);
+        const oy = a.y + a.h * 0.72;
+        const oz = a.depth;
+        const tx = k.x;
+        const ty = k.y + 18;
+        const tz = k.depth;
+        const dx = tx - ox;
+        const dy = ty - oy;
+        const dz = tz - oz;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist < 1) {
+            return true;
+        }
+        const solid = this.raycastSolid3D(ox, oy, oz, dx / dist, dy / dist, dz / dist, dist - 6, true);
+        return solid.t < 0;
     }
 
     /** 当前是否处于必须蹲伏的实体矮顶（拱门、空村暗渠、森林树根洞等）下方。 */
@@ -2882,19 +3133,24 @@ export class Play {
             if (this.jumpBufT > 0 && input.jump.released) this.bufferedJumpReleased = true;
         }
 
-        // 战术滑铲/翻滚：周戍按下空格，0.35 秒非线性爆发曲线（初段 1.28x 急冲 → 尾段 0.72x 刹车，无障碍基础位移 98 单位）
+        // 全向 3D 翻滚（0.36s 非线性爆发曲线，前 0.22s 对敌弹与近战劈砍拥有真实无敌帧 + 擦弹闪避）
         // 尾段 0.075s 开放取消窗：可直接衔接点射或贴矮台跃起，无僵直卡手。
-        if (isChild || peacefulRoom || gripIntent || this.gripping || this.reloadOpen) a.rollT = 0;
+        if (isChild || peacefulRoom || gripIntent || this.gripping || this.reloadOpen) {
+            a.rollT = 0;
+            this.rollInvulnT = 0;
+        }
         if (a.rollT > 0) {
             if (a.rollT <= 0.075) {
                 if (input.fire.pressed && this.storyDialogJustClosedT <= 0 && (!this.isCampaign || this.reloadT <= 0)) {
                     a.rollT = 0;
+                    this.rollInvulnT = 0;
                     this.jumpBufT = 0;
                     this.shoot(a);
                     return;
                 }
                 if (a.onGround && this.jumpBufT > 0 && this.nearLowLedge(a)) {
                     a.rollT = 0;
+                    this.rollInvulnT = 0;
                     a.vy = SOLDIER_JUMP;
                     a.onGround = false;
                     this.coyoteT = 0;
@@ -2909,16 +3165,25 @@ export class Play {
             const progress = 1 - (a.rollT - rollStep / 2) / ROLL_TIME;
             const curveMul = 1.28 - 0.56 * progress;
             a.rollT = a.rollT <= dt + 1e-9 ? 0 : a.rollT - dt;
+            this.rollInvulnT = a.rollT <= 0 ? 0 : Math.max(0, this.rollInvulnT - rollStep);
             const rollSpd = this.isEscortRoom() ? ROLL_SPEED * (1 + 0.08 * this.talentRank("stride")) : ROLL_SPEED;
-            a.vx = a.facing * rollSpd * curveMul;
+            const stepSpd = rollSpd * curveMul;
+            a.vx = this.rollDirX * stepSpd;
+            const prevRollDepth = a.depth;
+            if (this.room.depth !== undefined && Math.abs(this.rollDirDepth) > 1e-4) {
+                this.slideDepth(a, this.rollDirDepth * stepSpd * rollStep);
+            }
+            a.depthSpeed = rollStep > 0 ? (a.depth - prevRollDepth) / rollStep : 0;
             this.slideX(a, a.vx * rollStep);
             this.clampGateIdleBarrier(a);
             this.fallY(a, dt, true);
             if (a.rollT <= 0) {
+                this.rollInvulnT = 0;
                 this.flashSet("翻滚结束", 0.5);
             }
             return;
         }
+        this.rollInvulnT = 0;
 
         if (!isChild && this.jumpBufT > 0) {
             const facing = input.moveX === 0 ? a.facing : (input.moveX > 0 ? 1 : -1);
@@ -2936,9 +3201,23 @@ export class Play {
                 return;
             }
             if (a.onGround) {
-                a.facing = facing;
+                const rawDx = input.moveX;
+                const rawDz = this.room.depth !== undefined ? -input.moveY : 0;
+                const mag = Math.sqrt(rawDx * rawDx + rawDz * rawDz);
+                if (mag > 0.01) {
+                    this.rollDirX = rawDx / mag;
+                    this.rollDirDepth = rawDz / mag;
+                    if (Math.abs(rawDx) > 0.01) {
+                        a.facing = rawDx > 0 ? 1 : -1;
+                    }
+                } else {
+                    a.facing = facing;
+                    this.rollDirX = facing;
+                    this.rollDirDepth = 0;
+                }
                 this.jumpBufT = 0;
                 a.rollT = ROLL_TIME;
+                this.rollInvulnT = ROLL_INVULN_TIME;
                 this.flashSet("翻滚", 0.3);
                 return;
             }
@@ -3192,7 +3471,7 @@ export class Play {
         const dist = inReachDepth(p.depth, a.depth) ? Math.abs(p.x - a.x) : 1e9;
         const hadKnock1 = this.escort.knock1;
         const hadKnock2 = this.escort.knock2;
-        this.calmConsumed = this.escort.update(input, p.x, p.facing, a.x, dist);
+        this.calmConsumed = this.escort.update(input, p.x, p.facing, a.x, dist, p.depth, a.depth);
         // 安抚的第 12 / 36 拍是两次接触，各自只发一条 knock，供前端播手指与音效。
         if (!hadKnock1 && this.escort.knock1) {
             this.emit("knock", { count: 1, x: a.x, room: this.room.key });
@@ -3212,7 +3491,7 @@ export class Play {
         const world = this.npcNavWorld(false);
         const followFace = this.updatePartnerFollowFacing(dt);
         let desiredX = this.escort.targetX;
-        let desiredDepth = this.escort.state === "follow" ? p.depth : 0;
+        let desiredDepth = this.escort.state === "follow" ? p.depth : this.escort.targetDepth;
         if (this.escort.state === "follow") {
             const rawX = p.x - followFace * 30;
             const safe = projectSafeTarget(world, rawX, p.depth, p.x, p.depth, a.y, a.w, a.h, ACTOR_DEPTH_HALF);
@@ -3401,10 +3680,11 @@ export class Play {
             && !this.archive.artifactOwned && this.archive.childCleared && this.archive.soldierCleared;
     }
 
-    /** 玩家是否站在井沿旁（段内 x=430，前后 44）。 */
-    private nearWell(): boolean {
+    /** 玩家是否站在井沿旁（city_night 位于倒柜左后侧安全区 x=44..116, depth=56；旧 prologue 保留 x=430, depth=0）。 */
+    nearWell(): boolean {
         return Math.abs(this.player.x - (this.ox + this.wellX)) <= 44
-            && this.player.y < 20 && inReachDepth(this.player.depth, 0);
+            && this.player.y < 20
+            && Math.abs(this.player.depth - this.wellDepth) <= INTERACT_DEPTH_REACH + 10;
     }
 
     /**
@@ -3426,11 +3706,11 @@ export class Play {
     private stepPrologue(dt: number, input: Input): void {
         const child = this.partner;
         if (this.museumReturn) {
-            // 从馆里回柜边：站回井沿，仍要递针套、仍要跟到门口。
+            // 从馆里回柜边：站回倒柜右侧安全位，仍要递荷包腰牌、仍要跟到门口。
             this.museumReturn = false;
             this.phase = "prologue-wait";
             this.phaseTick = 0;
-            this.player.x = this.ox + 260;
+            this.player.x = this.ox + 268;
             this.player.y = 0;
             this.player.depth = 0;
             this.flashSet("回到柜边 · 小满还在柜后", 1.6);
@@ -3499,12 +3779,12 @@ export class Play {
         if (this.phase === "prologue-hide") {
             this.introTick += 1;
             if (this.introTick >= PROLOGUE_HIDE_TICKS) {
-                // 柜内留半拍静默，切回周戍视角：他蹲到柜边递针套。
+                // 柜内留半拍静默，切回周戍视角：他蹲到柜边递红布荷包与铜腰牌（x=268 零穿柜）。
                 this.phase = "prologue-wait";
                 this.phaseTick = 0;
                 this.introTick = 0;
-                this.swapToSoldier(260, 300);
-                this.flashSet("周戍蹲到柜边 · 点 E 递出红布袋与铜腰牌", 1.6);
+                this.swapToSoldier(268, 300);
+                this.flashSet("周戍蹲到柜边 · 点 E 递出红布荷包与铜腰牌", 1.6);
                 this.emit("prologueBeat", { beat: "wait", ticks: PROLOGUE_HIDE_TICKS });
             }
             return;
@@ -3532,15 +3812,15 @@ export class Play {
             if (near && input.interact.pressed) {
                 this.phase = "prologue-give";
                 this.phaseTick = 0;
-                this.flashSet("递出红布袋与铜腰牌", 1.0);
+                this.flashSet("递出母亲红布荷包与铜腰牌", 1.0);
             }
             return;
         }
         if (this.phase === "prologue-well") {
-            // 沿侧灶、后院走到旧井，伸手取「时间穿梭器」：只发一次、立刻记进档案。
+            // 沿倒柜左后安全道走到后院旧井，伸手取「时间穿梭器」：只发一次、立刻记进档案。
             this.phaseTick += 1;
             if (this.phaseTick === 12) {
-                this.flashSet("井底有光 · 一截铁柄", 1.2);
+                this.flashSet("井底有光 · 一截古铜罗盘柄", 1.2);
             } else if (this.phaseTick >= 30) {
                 this.phase = "prologue-wait";
                 this.phaseTick = 0;
@@ -3549,7 +3829,7 @@ export class Play {
                 this.run.archive.artifactOwned = true;
                 this.archiveDirty = true;
                 this.emit("artifactFound", {
-                    x: this.ox + this.wellX, y: 0, room: "prologue", once: true,
+                    x: this.ox + this.wellX, y: 0, depth: this.wellDepth, room: this.room.key, once: true,
                     source: this.run.source,
                 });
                 this.flashSet("时间穿梭器 · 收进袖口", 2.0);
@@ -3560,9 +3840,9 @@ export class Play {
         if (this.phase === "prologue-give") {
             this.phaseTick += 1;
             if (this.phaseTick === 36) {
-                this.flashSet("红布袋与铜腰牌递过去", 0.9);
+                this.flashSet("母亲红布荷包与铜腰牌递过去", 0.9);
             } else if (this.phaseTick === 108) {
-                this.flashSet("托孤字条折进红布袋", 1.0);
+                this.flashSet("托孤短笺折进红布荷包", 1.0);
             } else if (this.phaseTick >= PROLOGUE_GIVE_TICKS) {
                 this.phase = "prologue-follow";
                 this.phaseTick = 0;
@@ -3573,8 +3853,18 @@ export class Play {
             }
             return;
         }
-        // 跟随段：两人一起走出周家屋门
+        // 跟随段：经过周家门槛时触发非阻塞行进对话，再自然步入后院与集市
         if (this.room.key === "city_night") {
+            if (this.player.x >= this.ox + 560 && this.run.story.segments["walk_threshold"] !== true) {
+                this.run.story.segments["walk_threshold"] = true;
+                this.emit("storyBeat", {
+                    beat: "walk_dialogue",
+                    key: "threshold_walk",
+                    lines: WALK_STORY_SEQUENCES.threshold_walk,
+                    x: this.player.x,
+                    room: "city_night",
+                });
+            }
             if (this.player.x >= this.ox + 660) {
                 this.phase = "city-explore";
                 this.phaseTick = 0;
@@ -3610,16 +3900,16 @@ export class Play {
                 shBox.y1 = this.bracedShield.y + this.bracedShield.h;
             }
         }
-        // 自动拾取路边物资
+        // 自动拾取路边物资（3D 平面水平与纵深独立校验）
         let i = 0;
         for (i = 0; i < this.pickups.length; i++) {
             const pk = this.pickups[i];
             if (this.run.taken[pk.id] === true) {
                 continue;
             }
-            const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 10, max: (pk.depth ?? 0) + 10 }, 10);
-            const dy = Math.abs((pk.y + (pk.depth ?? 0)) - (p.y + p.depth));
-            if (Math.abs(pk.x - p.x) >= 44 || dy >= 60 || !sameDepth) {
+            const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 18, max: (pk.depth ?? 0) + 18 }, ACTOR_DEPTH_HALF);
+            const dy = Math.abs(pk.y - p.y);
+            if (Math.abs(pk.x - p.x) >= 48 || dy >= 56 || !sameDepth) {
                 continue;
             }
             if (this.addItem(pk.kind)) {
@@ -3628,14 +3918,14 @@ export class Play {
                 this.emit("pickup", { kind: pk.kind, x: pk.x, y: pk.y, label: pk.label });
             }
         }
-        // 小满受惊安抚
+        // 小满受惊安抚与二维立体掩体躲避更新
         this.calmConsumed = false;
         if (this.partner.alive && this.run.joined
-            && (this.escort.fear > 0 || this.escort.state === "frozen" || this.escort.state === "calming")) {
+            && (this.escort.fear > 0 || this.escort.state !== "follow")) {
             const dist = inReachDepth(p.depth, this.partner.depth) ? Math.abs(p.x - this.partner.x) : 1e9;
             const hadK1 = this.escort.knock1;
             const hadK2 = this.escort.knock2;
-            this.calmConsumed = this.escort.update(input, p.x, p.facing, this.partner.x, dist);
+            this.calmConsumed = this.escort.update(input, p.x, p.facing, this.partner.x, dist, p.depth, this.partner.depth);
             if (!hadK1 && this.escort.knock1) {
                 this.emit("knock", { count: 1, x: this.partner.x, room: this.room.key });
             }
@@ -3644,6 +3934,17 @@ export class Play {
             }
             this.partner.crouch = this.escort.crouchPose;
             this.partner.h = this.partner.crouch ? CHILD_CROUCH_H : CHILD_H;
+        }
+        // 经过石牌楼时触发非阻塞行进对话（承接序章交代北塔灯与敲两下暗号）
+        if (p.x >= 2780 && this.run.story.segments["walk_archway"] !== true) {
+            this.run.story.segments["walk_archway"] = true;
+            this.emit("storyBeat", {
+                beat: "walk_dialogue",
+                key: "archway_walk",
+                lines: WALK_STORY_SEQUENCES.archway_walk,
+                x: p.x,
+                room: "city_night",
+            });
         }
         // 机关与红布板车交互
         const cartOwnsInteract = this.room.cart.bodyW > 0 && !this.cartDocked && (this.gripping || this.cartHandleInReach());
@@ -3685,13 +3986,16 @@ export class Play {
             this.sessionDirty = true;
         }
 
-        // 踏入北城门广场（x >= 5540）：无缝转入北城门 45 秒守点前奏（gate-idle），清空城内残余敌兵并补满状态
+        // 踏入北城门广场（x >= 5540）：无缝转入北城门 35 秒 3 波守点前奏（gate-idle），清空城内残余敌兵并补满状态
         if (p.x >= 5540) {
             this.phase = "gate-idle";
             this.phaseTick = 0;
             this.gateTick = 0;
             this.gateSpawned = 0;
+            this.gateWoundWarned = false;
             this.enemies = [];
+            this.projectiles = [];
+            this.resetGateKegs();
             this.hp = this.maxHp;
             this.checkpoint = 5540;
             this.sessionDirty = true;
@@ -3718,16 +4022,41 @@ export class Play {
         }
     }
 
+    /** 北城门 35 秒紧凑 3 波攻防：第 1 波单火器手试探、第 2 波火器+持盾立体压进、第 3 波火器+破障终段决战。 */
     private spawnGateWave(): Enemy {
         const idx = this.gateSpawned++;
         const g = this.room.story?.gate;
         const baseSpawnX = g !== undefined ? (g.doorX - 240) : (this.ox + 620);
-        const enemy: Enemy = {
-            x: baseSpawnX + idx * 62, y: 0, w: 26, h: 84,
-            alive: true, hitT: 0, warnT: 0, fireCd: 90 + idx * 45,
+        const leadDepth = idx === 0 ? 0 : (idx === 1 ? -50 : 52);
+        const lead: Enemy = {
+            x: baseSpawnX + idx * 54, y: 0, depth: leadDepth, w: 26, h: 84,
+            alive: true, hitT: 0, warnT: 0, fireCd: 72 + idx * 24,
+            kind: "gunner", homeX: baseSpawnX + idx * 54, homeDepth: leadDepth,
+            facing: -1, vx: 0, depthSpeed: 0, knockVx: 0, attackPhase: "none", swingT: 0,
+            awake: true, squad: idx * 2, nav: createNavState(),
+            strafeT: 0.7, strafeGoalDepth: leadDepth, peeking: false,
         };
-        this.enemies.push(enemy);
-        return enemy;
+        this.enemies.push(lead);
+        if (idx === 1) {
+            const shieldX = baseSpawnX + 128;
+            this.enemies.push({
+                x: shieldX, y: 0, depth: 48, w: 26, h: 84,
+                alive: true, hitT: 0, warnT: 0, fireCd: 110,
+                kind: "shield", shieldHp: 2, shieldHpMax: 2, drop: "none",
+                homeX: shieldX, homeDepth: 48, facing: -1, vx: 0, depthSpeed: 0, knockVx: 0,
+                attackPhase: "none", swingT: 0, awake: true, squad: idx * 2 + 1, nav: createNavState(),
+            });
+        } else if (idx === 2) {
+            const brkX = baseSpawnX + 148;
+            this.enemies.push({
+                x: brkX, y: 0, depth: -44, w: 26, h: 84,
+                alive: true, hitT: 0, warnT: 0, fireCd: 110,
+                kind: "breaker", drop: "none",
+                homeX: brkX, homeDepth: -44, facing: -1, vx: 0, depthSpeed: 0, knockVx: 0,
+                attackPhase: "none", swingT: 0, awake: true, squad: idx * 2 + 1, nav: createNavState(),
+            });
+        }
+        return lead;
     }
 
     /** 从磁盘续读守点；房间内主动重试仍走原来的检查点逻辑。 */
@@ -3863,15 +4192,15 @@ export class Play {
         }
         if (this.phase === "gate-hold") {
             this.gateTick += 1;
-            // 四批敌兵：第 0 / 9 / 15 / 25 秒；出场 ID 各自独立，只登一次。
+            // 35 秒（2100 拍）紧凑 3 波敌兵：第 0 / 11 / 22 秒；出场 ID 各自独立，只登一次。
             while (this.gateSpawned < GATE_WAVE_MARKS.length && this.gateTick > GATE_WAVE_MARKS[this.gateSpawned]) {
                 const idx = this.gateSpawned;
                 this.spawnGateWave();
-                this.flashSet("敌兵出现 · 第 " + (idx + 1) + " 批", 0.9);
+                this.flashSet("敌兵压境 · 第 " + (idx + 1) + "/3 波", 1.0);
             }
-            if (this.gateTick === 900) {
+            if (this.gateTick === 720) {
                 this.flashSet("棚布落下", 1.0);
-            } else if (this.gateTick === 2100) {
+            } else if (this.gateTick === 1620) {
                 this.flashSet("门底透进冷光了", 1.0);
             }
             if (this.gateTick >= g.holdTicks) {
@@ -3880,8 +4209,9 @@ export class Play {
                 this.captureGateBlood();
                 this.phase = "gate-send";
                 this.phaseTick = 0;
-                // 撤预警：敌兵冻结，让玩家走到门边。
+                // 撤预警与在飞弹丸：敌兵冻结，让玩家走到门边。
                 this.enemies = [];
+                this.projectiles = [];
                 this.flashSet("守满了 · 到门边按 E 送她", 2.0);
             }
             return;
@@ -3918,11 +4248,55 @@ export class Play {
         }
         if (this.phase === "gate-count") {
             this.countTick += 1;
-            if (this.countTick === 360) {
+            if (this.behindGatePulse > 0) {
+                this.behindGatePulse = Math.max(0, this.behindGatePulse - dt * 2.4);
+            }
+            const curNum = gateCountAtTick(this.countTick);
+            if (this.countTick < GATE_COUNT_END) {
+                const wasListening = this.listeningDoor;
+                this.listeningDoor = input.interact.held;
+                if (this.listeningDoor && !wasListening) {
+                    this.flashSet(
+                        this.behindGateSilent ? "贴耳听门 · 门后彻底安静下来了……" : "贴耳听门 · 门后仍有搏斗闷响",
+                        1.0,
+                    );
+                    this.emit("storyBeat", {
+                        beat: "listen_door",
+                        silent: this.behindGateSilent,
+                        count: curNum,
+                        room: this.room.key,
+                    });
+                }
+            } else {
+                this.listeningDoor = false;
+            }
+            if (this.countTick === 240) {
                 this.flashSet("门关上", 0.9);
+            }
+            // 5 次门后战斗闷响（全部落在第 13 声前），第 13 声起绝对死寂
+            if (this.countTick === 72) {
+                this.behindGatePulse = 1.0;
+                this.emit("storyBeat", { beat: "behind_gate_lock", index: 1, count: curNum, listening: this.listeningDoor, room: this.room.key });
+            } else if (this.countTick === 150) {
+                this.behindGatePulse = 1.0;
+                this.emit("storyBeat", { beat: "behind_gate_shot", index: 2, count: curNum, listening: this.listeningDoor, room: this.room.key });
+            } else if (this.countTick === 230) {
+                this.behindGatePulse = 0.9;
+                this.emit("storyBeat", { beat: "behind_gate_clash", index: 3, count: curNum, listening: this.listeningDoor, room: this.room.key });
+            } else if (this.countTick === 310) {
+                this.behindGatePulse = 1.0;
+                this.emit("storyBeat", { beat: "behind_gate_shot", index: 4, count: curNum, listening: this.listeningDoor, room: this.room.key });
+            } else if (this.countTick === 395) {
+                this.behindGatePulse = 1.0;
+                this.emit("storyBeat", { beat: "behind_gate_thud", index: 5, count: curNum, listening: this.listeningDoor, room: this.room.key });
+            } else if (this.countTick === 435 && !this.behindGateSilent) {
+                this.behindGateSilent = true;
+                this.behindGatePulse = 0;
+                this.emit("storyBeat", { beat: "behind_gate_silent", count: 13, listening: this.listeningDoor, room: this.room.key });
             }
             if (this.countTick >= GATE_COUNT_END && !this.gateCountDoneEmitted) {
                 this.gateCountDoneEmitted = true;
+                this.listeningDoor = false;
                 this.emit("gateCountDone", {
                     route: this.storyRoute, countTick: this.countTick,
                     hpAtGate: this.hpAtGate, maxHpAtGate: this.maxHpAtGate,
@@ -3940,8 +4314,7 @@ export class Play {
                     this.flashSet("数到二十", 2.2);
                 }
             }
-            // 24 秒之后才认「新按下」：上一拍没按、这一拍按下。
-            // 1439 拍就按住不放的，没有上升沿，必须松开再按。
+            // 16 秒（960 拍）之后才认「新按下」：上一拍没按、这一拍按下。
             const prevMove = this.countPrevMove;
             this.countPrevMove = input.moveX;
             if (this.countTick >= GATE_COUNT_END && this.storyRoute !== "soldier") {
@@ -3957,6 +4330,7 @@ export class Play {
             }
             return;
         }
+        this.listeningDoor = false;
         if (this.phase === "gate-wait") {
             // 风台待机：没有敌兵、不再扣血，玩家可以想按多久就按多久。
             this.phaseTick += 1;
@@ -4150,6 +4524,25 @@ export class Play {
         const mu = this.room.story === undefined || this.room.story.museum === undefined
             ? { cabinetX: 200, hallX: 900, lampX: 1250, exitX: 1360 }
             : this.room.story.museum;
+        // 古今海防对比铭牌墙（明洪武宁村所防倭 → 近代浙东海防抗战 → 向西守望不绝）：经过自动触发非阻塞铭牌读白
+        let pi = 0;
+        for (pi = 0; pi < MUSEUM_PLAQUES.length; pi++) {
+            const plaque = MUSEUM_PLAQUES[pi];
+            if (this.museumPlaquesShown[plaque.id] !== true && Math.abs(this.player.x - (this.ox + plaque.x)) <= 52) {
+                this.museumPlaquesShown[plaque.id] = true;
+                this.emit("storyBeat", {
+                    beat: "museum_plaque",
+                    plaqueId: plaque.id,
+                    dialogueId: plaque.dialogueId,
+                    era: plaque.era,
+                    title: plaque.title,
+                    x: this.ox + plaque.x,
+                    room: "museum",
+                });
+                this.flashSet(plaque.era + " · " + plaque.title, 2.2);
+                break;
+            }
+        }
         const atCase = this.player.x <= this.ox + mu.cabinetX + 60;
         const nearLamp = this.player.x >= this.ox + mu.lampX - 72;
         const intentTarget = this.pendingMuseumIntentTarget;
@@ -4236,7 +4629,7 @@ export class Play {
         }
         if (interactHit) {
             this.museumReturn = true;
-            this.requestRoom("prologue", "回柜边");
+            this.requestRoom("city_night", "回柜边");
         }
     }
 
@@ -4323,9 +4716,9 @@ export class Play {
             }
             this.deskHold += 1;
             if (this.deskHold === 12) {
-                this.flashSet("红布袋 · 放在桌上", 1.0);
+                this.flashSet("母亲红布荷包 · 放在桌上", 1.0);
             } else if (this.deskHold === 24) {
-                this.flashSet("铜腰牌 · 压住纸条", 1.0);
+                this.flashSet("「宁村所·周」铜腰牌 · 压住托孤短笺", 1.0);
             } else if (this.deskHold >= TOWER_HANDOVER_TICKS) {
                 this.towerHanded = true;
                 this.deskHold = 0;
@@ -4335,7 +4728,7 @@ export class Play {
                 this.emit("storyBeat", {
                     beat: "tower_handover",
                     x: this.player.x,
-                    item: "红布袋、铜腰牌、纸条",
+                    item: "母亲红布荷包、宁村所·周铜腰牌、托孤短笺",
                 });
                 this.flashSet("三样都放在桌上 · 看登记簿", 1.6);
             }
@@ -4407,10 +4800,10 @@ export class Play {
             return;
         }
         if (input.interact.pressed || input.retry.pressed) {
-            // 回序章要重开一份局内状态（清路线、材料、拾取、检查点），但档案仍共享同一份。
+            // 回宁村夜城要重开一份局内状态（清路线、材料、拾取、检查点），但档案仍共享同一份。
             this.restartStory = true;
-            this.requestRoom("prologue", "片尾再玩");
-            this.flashSet("回到序章", 1.4);
+            this.requestRoom("city_night", "片尾再玩");
+            this.flashSet("回到宁村夜城", 1.4);
         }
     }
 
@@ -5145,8 +5538,9 @@ export class Play {
             this.flashSet(this.run.joined ? "转布行线 · 小满同行" : "转布行线 · 放下窗板让小满汇合", 1.5);
             this.log("转布行线");
         }
-        // 第三段安全工台 / 第二幕北山道避风棚：高石阶自动背起 → 山腰避风棚放下歇脚交心 → 工台改制 → 离棚再背起并抽 1 次专长。
+        // 第三段安全工台 / 第二幕北山道避风棚：3 段肉鸽构筑（A 段石阶背起 / B 段工台离站 / C 段破晓危崖）各抽 1 次三选一筹签。
         if (wr.key === "north_road") {
+            this.northSegment = p.x >= wr.minX + 3600 ? 2 : (p.x >= wr.minX + 1900 ? 1 : 0);
             if (!this.northCarryDone && !this.carryOn && p.x >= wr.minX + 760) {
                 this.northCarryDone = true;
                 this.carryOn = true;
@@ -5156,6 +5550,9 @@ export class Play {
                 this.captureCheckpoint(760);
                 this.flashSet("背起小满 · 沿北山道突围", 1.8);
                 this.emit("carryStart", { x: p.x, tied: this.tied, route: this.storyRoute, ticks: this.ticks });
+                if (this.storyRoute === "soldier") {
+                    this.triggerNorthRoadDraft("north_road_a");
+                }
             }
             if (!this.northBenchRestDone && p.x >= wr.minX + 2460) {
                 this.northBenchRestDone = true;
@@ -5178,8 +5575,17 @@ export class Play {
                 this.checkpoint = 3140;
                 this.captureCheckpoint(3140);
                 this.flashSet("重新背起小满 · 破晓赴北塔", 1.6);
-                if (this.storyRoute === "soldier" && this.run.story.talents?.deferred === true) {
-                    this.triggerDeferredEscort3Draft();
+                if (this.storyRoute === "soldier") {
+                    this.triggerNorthRoadDraft("north_road_b");
+                }
+            }
+            if (p.x >= wr.minX + 3600 && this.run.story.segments["draft_north_road_c"] !== true) {
+                if (this.checkpoint < 3600) {
+                    this.checkpoint = 3620;
+                    this.captureCheckpoint(3620);
+                }
+                if (this.storyRoute === "soldier") {
+                    this.triggerNorthRoadDraft("north_road_c");
                 }
             }
         }
@@ -5192,16 +5598,16 @@ export class Play {
                 this.triggerDeferredEscort3Draft();
             }
         }
-        // 拾取：走到掉落物上自动进包。
+        // 拾取：走到掉落物上自动进包（真 3D 纵深与高度解耦判定）。
         let i = 0;
         for (i = 0; i < this.pickups.length; i++) {
             const pk = this.pickups[i];
             if (this.run.taken[pk.id] === true) {
                 continue;
             }
-            const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 10, max: (pk.depth ?? 0) + 10 }, 10);
-            const dy = Math.abs((pk.y + (pk.depth ?? 0)) - (p.y + p.depth));
-            if (Math.abs(pk.x - p.x) >= 44 || dy >= 60 || !sameDepth) {
+            const sameDepth = overlapsDepth(p.depth, { min: (pk.depth ?? 0) - 18, max: (pk.depth ?? 0) + 18 }, ACTOR_DEPTH_HALF);
+            const dy = Math.abs(pk.y - p.y);
+            if (Math.abs(pk.x - p.x) >= 44 || dy >= 56 || !sameDepth) {
                 delete this.rejectedPickupsInReach[pk.id];
                 continue;
             }
@@ -5221,15 +5627,15 @@ export class Play {
             this.log("拾取 " + pk.kind + " " + pk.label);
             this.emit("pickup", { kind: pk.kind, x: pk.x, y: pk.y, label: pk.label });
         }
-        // S1–C2 正式剧情中，若小满因近距交火受惊，允许周戍走近按 E 轻敲两下安抚。
+        // S1–C2 / 夜城正式剧情中，小满受惊避险或冻结时推进立体护送状态机并允许周戍轻敲安抚。
         this.calmConsumed = false;
         if (this.partner.alive && this.run.joined
-            && (this.room.campaign?.chapter === "S" || this.room.campaign?.chapter === "C")
-            && (this.escort.fear > 0 || this.escort.state === "frozen" || this.escort.state === "calming")) {
+            && (this.room.campaign?.chapter === "S" || this.room.campaign?.chapter === "C" || this.isCityExplore())
+            && (this.escort.fear > 0 || this.escort.state !== "follow")) {
             const dist = inReachDepth(p.depth, this.partner.depth) ? Math.abs(p.x - this.partner.x) : 1e9;
             const hadK1 = this.escort.knock1;
             const hadK2 = this.escort.knock2;
-            this.calmConsumed = this.escort.update(input, p.x, p.facing, this.partner.x, dist);
+            this.calmConsumed = this.escort.update(input, p.x, p.facing, this.partner.x, dist, p.depth, this.partner.depth);
             if (!hadK1 && this.escort.knock1) {
                 this.emit("knock", { count: 1, x: this.partner.x, room: this.room.key });
             }
@@ -5374,21 +5780,34 @@ export class Play {
             if (input.moveX !== 0 && !this.stuckCart()) {
                 this.cartAxle = Math.max(c.startX, Math.min(c.endX, this.cartAxle + input.moveX * CART_SPEED * dt));
             }
-            // 暴露轨段：车轮一进 1000–1200，棚尾火器手必打一枪。
-            // 这一枪不看蓄势计时，专门用来检验「空手吃弹 / 残盾挡下 / 木帘截断」。
-            if (!this.cartExposed && this.cartAxle >= wr.minX + 1240 && this.cartAxle <= wr.minX + 1360) {
+            // 暴露轨段：按 c2_curtain 木帘区间动态判定（适配 city_night 军粮棚 4756..4866 与旧 c2-granary），
+            // 车轮进入暴露轨段时棚尾火器手向红布车射出一发可见弹丸，检验「翻滚闪避 / 残盾挡下 / 木帘截断」。
+            const curtainBox = this.boxes.find((b) => b.id === "c2_curtain");
+            const cartSpan = Math.max(1, c.endX - c.startX);
+            const expMin = curtainBox !== undefined ? curtainBox.x0 : (c.startX + cartSpan * 0.28);
+            const expMax = curtainBox !== undefined ? curtainBox.x1 : (c.startX + cartSpan * 0.65);
+            if (!this.cartExposed && this.cartAxle >= expMin && this.cartAxle <= expMax) {
                 this.cartExposed = true;
                 let gun: Enemy | undefined = undefined;
+                let gunIdx = -1;
+                let bestGunD = 1e9;
                 let gi = 0;
                 for (gi = 0; gi < this.enemies.length; gi++) {
                     const e = this.enemies[gi];
-                    if (e.alive && e.kind === "gunner" && Math.abs((e.depth ?? 0) - p.depth) <= 44) {
+                    if (!e.alive || e.kind !== "gunner") {
+                        continue;
+                    }
+                    const d = Math.abs(e.x - p.x);
+                    if (d <= 720 && Math.abs((e.depth ?? 0) - p.depth) <= 110 && d < bestGunD) {
+                        bestGunD = d;
                         gun = e;
-                        break;
+                        gunIdx = gi;
                     }
                 }
                 if (gun !== undefined) {
-                    this.campaignEnemyFire(gun);
+                    gun.awake = true;
+                    gun.facing = p.x >= gun.x ? 1 : -1;
+                    this.spawnEnemyProjectile(gun, gunIdx, CAMPAIGN_FIRE_COOLDOWN);
                 }
             }
             p.x = this.cartAxle + c.handleOffset;
@@ -5491,8 +5910,8 @@ export class Play {
             a.depthSpeed = 0;
             return;
         }
-        // S1–C2 受惊蹲伏或安抚期间锁住原地，与护送惊惧状态一致。
-        if (this.escort.stopped) {
+        // S1–C2 / 夜城受惊蹲伏、躲掩体或安抚期间按护送状态机行动。
+        if (this.escort.stopped || this.escort.state === "sheltered") {
             a.vx = 0;
             a.depthSpeed = 0;
             a.crouch = true;
@@ -5505,7 +5924,11 @@ export class Play {
         const followFace = this.updatePartnerFollowFacing(dt);
         let targetX = cp === undefined ? p.x - 70 : p.x - followFace * 70;
         let targetDepth = p.depth;
-        if (this.run.joined === false) {
+        if (this.escort.state === "seekCover") {
+            wait = true;
+            targetX = this.escort.targetX;
+            targetDepth = this.escort.targetDepth;
+        } else if (this.run.joined === false) {
             wait = true;
             targetX = cp === undefined ? a.x : (cp.waitX ?? a.x);
             targetDepth = cp === undefined ? a.depth : (cp.waitDepth ?? 0);
@@ -5593,7 +6016,302 @@ export class Play {
         this.fallY(a, dt);
     }
 
-    /** 新版关卡的敌人：火器手按深度与遮挡开火，持盾手推进，破障手砸挡或砸人。 */
+    /** 统一受击扣血结算：触发 5 格血 80% 独行分流预警，并在归零时按当前阶段派发倒地逻辑。 */
+    private damagePlayer(enemyX: number, label: string, useGuardBonus: boolean = true): boolean {
+        if (this.invulnT > 0) {
+            return false;
+        }
+        this.invulnT = INVULN_HIT_TICKS + (useGuardBonus ? 15 * this.talentRank("guard") : 0);
+        this.craftT = 0;
+        this.hp = Math.max(0, this.hp - 1);
+        this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX });
+        if (this.hp > 0 && (this.room.key === "city_night" || this.room.key === "gate")
+            && this.hp * 100 < GATE_ROUTE_PERCENT * this.maxHp && !this.gateWoundWarned) {
+            this.gateWoundWarned = true;
+            this.flashSet("重伤预警 " + this.hp + "/" + this.maxHp + " · 低于80%将触发独行分流", 2.0);
+            this.emit("storyBeat", {
+                beat: "gate_wounded_alert",
+                hp: this.hp,
+                maxHp: this.maxHp,
+                x: this.player.x,
+                room: this.room.key,
+            });
+        } else {
+            this.flashSet(label + " " + this.hp + "/" + this.maxHp, 0.8);
+        }
+        if (this.hp <= 0) {
+            this.handlePlayerDefeated();
+        }
+        return true;
+    }
+
+    /** 倒地分流：演练保底、城门守点重开或战役检查点/折筹重整。 */
+    private handlePlayerDefeated(): void {
+        if (this.room.key === "tutorial") {
+            this.hp = 1;
+            this.flashSet("演练保底未倒地 —— 贴石垒按 [SHIFT] 或空格翻滚躲弹", 1.5);
+            return;
+        }
+        if (this.isGateLike() && this.phase === "gate-hold") {
+            this.gateFailed();
+            return;
+        }
+        this.campaignFailed();
+    }
+
+    /** 3D 火器手发射高速可见物理曳光弹丸（640 u/s，可被掩体/残盾截断或被翻滚无敌帧闪避）。 */
+    private spawnEnemyProjectile(e: Enemy, enemyIndex: number, cooldown: number): void {
+        const p = this.player;
+        e.fireCd = cooldown;
+        const face = e.facing ?? (p.x >= e.x ? 1 : -1);
+        const ox = e.x + face * 12;
+        const oy = e.y + e.h * 0.62;
+        const oz = e.depth ?? 0;
+        const tx = p.x;
+        const ty = p.y + p.h * 0.54;
+        const tz = p.depth;
+        const dx = tx - ox;
+        const dy = ty - oy;
+        const dz = tz - oz;
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const inv = len > 0.001 ? (1 / len) : 1;
+        const vx = (len > 0.001 ? dx * inv : face) * ENEMY_PROJECTILE_SPEED;
+        const vy = (len > 0.001 ? dy * inv : 0) * ENEMY_PROJECTILE_SPEED;
+        const vDepth = (len > 0.001 ? dz * inv : 0) * ENEMY_PROJECTILE_SPEED;
+        const id = this.nextProjectileId;
+        this.nextProjectileId += 1;
+        this.projectiles.push({
+            id,
+            x: ox,
+            y: oy,
+            depth: oz,
+            vx,
+            vy,
+            vDepth,
+            alive: true,
+            enemyIndex,
+            originX: ox,
+            originY: oy,
+            originDepth: oz,
+            age: 0,
+        });
+        this.emit("enemyShot", {
+            id,
+            enemyIndex,
+            x: ox,
+            y: oy,
+            depth: oz,
+            vx,
+            vy,
+            vDepth,
+            targetX: tx,
+            targetY: ty,
+            targetDepth: tz,
+        });
+    }
+
+    /** 推进所有在飞敌方物理弹丸：真 3D 线段判残盾、实体掩体、贴掩体格挡与 0.22s 翻滚无敌帧擦弹闪避。 */
+    private stepProjectiles(dt: number, input: Input): void {
+        if (this.projectiles.length === 0 || dt <= 0) {
+            return;
+        }
+        const p = this.player;
+        const wr = this.room;
+        let hasDead = false;
+        let i = 0;
+        for (i = 0; i < this.projectiles.length; i++) {
+            const pr = this.projectiles[i];
+            if (!pr.alive) {
+                hasDead = true;
+                continue;
+            }
+            pr.age += dt;
+            if (pr.age > 2.2 || pr.x < wr.minX - 120 || pr.x > wr.maxX + 120 || pr.y < -20 || pr.y > wr.height + 180) {
+                pr.alive = false;
+                hasDead = true;
+                continue;
+            }
+            const x0 = pr.x;
+            const y0 = pr.y;
+            const z0 = pr.depth;
+            const stepX = pr.vx * dt;
+            const stepY = pr.vy * dt;
+            const stepZ = pr.vDepth * dt;
+            const segLen = Math.sqrt(stepX * stepX + stepY * stepY + stepZ * stepZ);
+            if (segLen < 0.001) {
+                continue;
+            }
+            const dirX = stepX / segLen;
+            const dirY = stepY / segLen;
+            const dirZ = stepZ / segLen;
+
+            // 1. 残盾判定（带纵深容错）
+            let tShield = -1;
+            if (this.bracedShield !== undefined) {
+                const bs = this.bracedShield;
+                tShield = hitAABB3D(
+                    x0, y0, z0, dirX, dirY, dirZ,
+                    bs.x - 16, bs.x + 16, bs.y, bs.y + bs.h,
+                    p.depth - 22, p.depth + 22,
+                );
+                if (tShield > segLen) {
+                    tShield = -1;
+                }
+            }
+
+            // 2. 场景实体 / 木帘（soft 帘也会挡弹）3D 线段求交
+            const solid = this.raycastSolid3D(x0, y0, z0, dirX, dirY, dirZ, segLen, true);
+            const tSolid = solid.t;
+
+            // 3. 玩家 3D 命中盒判定
+            let tPlayer = -1;
+            if (p.alive && pr.grazed !== true) {
+                const halfW = p.w * 0.52;
+                const halfD = ACTOR_DEPTH_HALF + 3;
+                tPlayer = hitAABB3D(
+                    x0, y0, z0, dirX, dirY, dirZ,
+                    p.x - halfW, p.x + halfW, p.y, p.y + p.h,
+                    p.depth - halfD, p.depth + halfD,
+                );
+                if (tPlayer > segLen) {
+                    tPlayer = -1;
+                }
+            }
+
+            // 按沿程最近命中的先后次序结算
+            if (tShield >= 0 && (tSolid < 0 || tShield <= tSolid) && (tPlayer < 0 || tShield <= tPlayer) && this.bracedShield !== undefined) {
+                this.bracedShield.hp -= 1;
+                if (this.bracedShield.hp <= 0) {
+                    this.boxes = this.boxes.filter((b) => b.id !== "braced_shield");
+                    this.bracedShield = undefined;
+                    this.flashSet("残盾碎 · 挡下一发", 1.0);
+                } else {
+                    this.flashSet("残盾挡下一发 · 余" + this.bracedShield.hp, 1.0);
+                }
+                this.emit("coverBlocked", { entity: "残盾", enemyX: pr.originX, hp: this.hp });
+                pr.alive = false;
+                hasDead = true;
+                continue;
+            }
+
+            if (tSolid >= 0 && (tPlayer < 0 || tSolid < tPlayer)) {
+                pr.x = x0 + dirX * tSolid;
+                pr.y = y0 + dirY * tSolid;
+                pr.depth = z0 + dirZ * tSolid;
+                pr.alive = false;
+                hasDead = true;
+                const b = solid.box;
+                if (b !== undefined && (b.soft === true || Math.abs((b.x0 + b.x1) * 0.5 - p.x) <= 130)) {
+                    this.coveredFlash = Math.max(this.coveredFlash, 0.35);
+                    this.emit("coverBlocked", {
+                        entity: b.label === undefined ? "实体遮挡" : b.label,
+                        enemyX: pr.originX,
+                        hp: this.hp,
+                    });
+                }
+                continue;
+            }
+
+            if (tPlayer >= 0) {
+                const cover = this.coverAt(p);
+                const coverGuards = cover !== undefined
+                    && this.coverGuardsFrom(cover, p, {
+                        x: pr.originX, y: pr.originY, depth: pr.originDepth,
+                        w: 0, h: 0, alive: true, hitT: 0, warnT: 0, fireCd: 0,
+                    });
+                if (coverGuards && (this.coverHug || input.cover.held)) {
+                    pr.alive = false;
+                    hasDead = true;
+                    this.coveredFlash = 0.5;
+                    this.flashSet("掩体挡下", 0.5);
+                    this.emit("coverBlocked", {
+                        entity: cover!.label === undefined ? "一人高实体" : cover!.label,
+                        enemyX: pr.originX,
+                        hp: this.hp,
+                    });
+                    continue;
+                }
+                if (this.rollInvulnT > 0) {
+                    // 0.22s 全向翻滚无敌帧内擦弹闪避：免伤 + 高光事件 + 装填微加速！
+                    pr.grazed = true;
+                    if (this.reloadT > 0) {
+                        this.reloadT = Math.max(0, this.reloadT - 12);
+                    }
+                    this.flashSet("擦弹闪避！", 0.7);
+                    this.emit("grazeDodge", {
+                        source: "projectile",
+                        projectileId: pr.id,
+                        x: p.x,
+                        y: p.y + p.h * 0.5,
+                        depth: p.depth,
+                        enemyX: pr.originX,
+                    });
+                    pr.x = x0 + stepX;
+                    pr.y = y0 + stepY;
+                    pr.depth = z0 + stepZ;
+                    continue;
+                }
+                pr.alive = false;
+                hasDead = true;
+                this.damagePlayer(pr.originX, "中弹", this.isCampaign || this.isCityExplore());
+                if (this.escortFailed || this.phase === "gate-idle") {
+                    break;
+                }
+                continue;
+            }
+
+            pr.x = x0 + stepX;
+            pr.y = y0 + stepY;
+            pr.depth = z0 + stepZ;
+        }
+        if (hasDead) {
+            const kept: EnemyProjectile[] = [];
+            for (i = 0; i < this.projectiles.length; i++) {
+                if (this.projectiles[i].alive) {
+                    kept.push(this.projectiles[i]);
+                }
+            }
+            this.projectiles = kept;
+        }
+    }
+
+    /** 3D 火器手轻度战术纵深错位与掩体探身走位（演练关与旧 c2 轨道保持定点）。 */
+    private stepGunnerTacticalMove(e: Enemy, dt: number): void {
+        if (this.room.key === "tutorial" || this.room.key === "c2-granary" || e.kind === "target") {
+            e.peeking = false;
+            return;
+        }
+        const p = this.player;
+        if (!e.awake || e.warnT > 0 || e.fireCd <= 18 || Math.abs(e.x - p.x) > ENEMY_RANGE) {
+            e.depthSpeed = 0;
+            return;
+        }
+        e.strafeT = (e.strafeT ?? 0) - dt;
+        const curDepth = e.depth ?? 0;
+        if (e.strafeGoalDepth === undefined || e.strafeT <= 0) {
+            const world = this.npcNavWorld(true);
+            const sign = (((Math.floor((e.homeX ?? e.x) / 97) + Math.floor(this.ticks / 90)) & 1) === 0) ? 1 : -1;
+            const offset = sign * 32;
+            e.strafeGoalDepth = findTacticalStrafeDepth(
+                world, e.x, e.y, curDepth, p.depth, e.w, e.h, ACTOR_DEPTH_HALF, offset,
+            );
+            e.strafeT = 1.45 + ((e.squad ?? 1) % 3) * 0.35;
+        }
+        const dz = e.strafeGoalDepth - curDepth;
+        if (Math.abs(dz) > 4) {
+            const world = this.npcNavWorld(true);
+            const step = Math.max(-56 * dt, Math.min(56 * dt, dz));
+            const res = moveNpcDepth(world, e.x, e.y, curDepth, e.w, e.h, ACTOR_DEPTH_HALF, step, 6);
+            e.depth = res.depth;
+            e.depthSpeed = dt > 0 ? (res.depth - curDepth) / dt : 0;
+            e.peeking = Math.abs(res.depth - (e.homeDepth ?? 0)) > 12;
+        } else {
+            e.depthSpeed = 0;
+            e.peeking = Math.abs(curDepth - (e.homeDepth ?? 0)) > 12;
+        }
+    }
+
+    /** 新版关卡的敌人：3D 战术火器手发可见弹丸，持盾手推进，破障手砸挡或砸人。 */
     private stepCampaignEnemies(dt: number, input: Input): void {
         const p = this.player;
         let i = 0;
@@ -5638,10 +6356,10 @@ export class Play {
             }
             e.vx = 0;
             e.depthSpeed = 0;
-            // 火器手 / 带队者：站桩举枪。先近身才觉醒，避免隔着半条街就开火。
+            // 火器手 / 带队者：先近身觉醒，轻度纵深探身走位，0.65s 预警后发射可见高速曳光弹丸。
             const dx = e.x - p.x;
             if (!e.awake) {
-                if (Math.abs(dx) > 520) {
+                if (Math.abs(dx) > 540) {
                     continue;
                 }
                 e.awake = true;
@@ -5659,12 +6377,12 @@ export class Play {
             if (this.room.key === "c2-granary" && p.x > this.room.minX + 1450) {
                 continue;
             }
-            if (Math.abs((e.depth ?? 0) - p.depth) > 44) {
+            this.stepGunnerTacticalMove(e, dt);
+            if (Math.abs((e.depth ?? 0) - p.depth) > 130) {
                 continue;
             }
             if (this.blockedShot(e, p)) {
                 // 目标躲回掩体后：这次举枪作废，重新等一个装填周期。
-                // 否则 warnT 会在遮挡期间冻结，玩家一探头就立刻挨枪，"看时机"没有意义。
                 if (e.warnT > 0) {
                     e.warnT = 0;
                     e.fireCd = CAMPAIGN_FIRE_COOLDOWN;
@@ -5674,7 +6392,7 @@ export class Play {
             if (e.warnT > 0) {
                 e.warnT -= 1;
                 if (e.warnT <= 0) {
-                    this.campaignEnemyFire(e);
+                    this.spawnEnemyProjectile(e, i, CAMPAIGN_FIRE_COOLDOWN);
                 }
             } else if (e.fireCd > 0) {
                 e.fireCd -= 1;
@@ -5687,93 +6405,32 @@ export class Play {
         }
         if (!this.escortFailed) {
             this.applyMeleeEnemySeparation(dt);
+            this.stepProjectiles(dt, input);
         }
     }
 
-    /** 射线是否被实体或软遮挡挡在敌我之间。 */
+    /** 真 3D 射线是否被实体或软遮挡挡在敌我之间（彻底摆脱 DEPTH_Y_SCALE）。 */
     private blockedShot(e: Enemy, p: Actor): boolean {
-        const eDepth = e.depth ?? 0;
-        const ex = e.x;
-        // 纯高度作 y 轴，纵深作独立轴：屏幕 y = 高度 + 纵深。
-        const ey = e.y + e.h * 0.62;
+        const ox = e.x;
+        const oy = e.y + e.h * 0.62;
+        const oz = e.depth ?? 0;
         const px = p.x;
         const py = p.y + p.h * 0.55;
-        const dx = px - ex;
-        const dyScreen = (py + p.depth * DEPTH_Y_SCALE) - (ey + eDepth * DEPTH_Y_SCALE);
-        const len = Math.sqrt(dx * dx + dyScreen * dyScreen);
-        if (len < 0.01) {
+        const pz = p.depth;
+        const dx = px - ox;
+        const dy = py - oy;
+        const dz = pz - oz;
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1) {
             return false;
         }
-        // 敌我一致：射线自带起点档位和纵深变化率，交给 hitBox 做完整三轴求交。
-        // 只拿「敌人所在档」过滤掩体，会把射线末端真实挡住的远端挡物漏掉。
-        const ray = {
-            x: ex, y: ey,
-            dx: dx / len, dy: (py - ey) / len,
-            depth: eDepth, dDepth: (p.depth - eDepth) / len,
-        };
-        let best = -1;
-        let j = 0;
-        for (j = 0; j < this.boxes.length; j++) {
-            const b = this.boxes[j];
-            if (b.broken === true || b.passable === true || b.hidden === true) {
-                continue;
-            }
-            // 残盾：留到 campaignEnemyFire 里判「挡下一发」，不在这里被当成普通掩体，
-            // 否则敌人永远不会扣扳机，盾也就永远不碎。
-            if (b.id === "braced_shield") {
-                continue;
-            }
-            const t = hitBox(ray, b);
-            // t 太靠近起点说明射线是从这件东西内部出发的（比如火器手站在抬闩里），
-            // 那不是「挡在中间」，不该算遮挡。
-            if (t > 2 && t < len - 2 && (best < 0 || t < best)) {
-                best = t;
-            }
-        }
-        return best >= 0;
+        const solid = this.raycastSolid3D(ox, oy, oz, dx / len, dy / len, dz / len, len - 2, true);
+        return solid.t >= 0;
     }
 
     private campaignEnemyFire(e: Enemy): void {
-        const p = this.player;
-        e.fireCd = CAMPAIGN_FIRE_COOLDOWN;
-        if (this.bracedShield !== undefined && Math.abs(this.bracedShield.x - p.x) < 50) {
-            this.bracedShield.hp -= 1;
-            if (this.bracedShield.hp <= 0) {
-                this.boxes = this.boxes.filter((b) => b.id !== "braced_shield");
-                this.bracedShield = undefined;
-                this.flashSet("残盾碎 · 挡下一发", 1.0);
-            } else {
-                this.flashSet("残盾挡下一发 · 余" + this.bracedShield.hp, 1.0);
-            }
-            this.emit("coverBlocked", { entity: "残盾", enemyX: e.x, hp: this.hp });
-            return;
-        }
-        if (this.blockedShot(e, p)) {
-            this.emit("coverBlocked", { entity: "实体遮挡", enemyX: e.x, hp: this.hp });
-            return;
-        }
-        const cover = this.blockedByCover(e, p);
-        if (cover !== undefined && this.coverHug) {
-            this.coveredFlash = 0.5;
-            this.flashSet("掩体挡下", 0.6);
-            this.emit("coverBlocked", {
-                entity: cover.label === undefined ? "一人高实体" : cover.label,
-                enemyX: e.x,
-                hp: this.hp,
-            });
-            return;
-        }
-        if (this.invulnT > 0) {
-            return;
-        }
-        this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
-        this.craftT = 0;
-        this.hp -= 1;
-        this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-        this.flashSet("中弹 " + Math.max(0, this.hp) + "/" + this.maxHp, 0.8);
-        if (this.hp <= 0) {
-            this.campaignFailed();
-        }
+        const idx = this.enemies.indexOf(e);
+        this.spawnEnemyProjectile(e, idx, CAMPAIGN_FIRE_COOLDOWN);
     }
 
     /** 持盾手：按区觉醒 → 连续 2.5D 智能绕障压近 → 前摇蓄力后盾击；盾完整时正面挡弹。 */
@@ -5827,17 +6484,22 @@ export class Play {
                     && Math.abs((e.depth ?? 0) - p.depth) <= 24
                     && Math.abs(p.y - e.y) <= 44;
                 if (inHit) {
-                    // 翻滚只抵消正面来击：盾手在背后挥过来时，往前滚等于把后背送上去。
+                    // 全向翻滚前 0.22s 无敌帧直接免伤并触发擦弹闪避；后段翻滚仍可凭正面/护身抵消。
                     const fromFront = (e.x - p.x) * p.facing > 0;
-                    const rollDodges = p.rollT > 0 && (fromFront || this.talentRank("guard") > 0);
-                    if (!rollDodges && this.invulnT <= 0) {
-                        this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
-                        this.craftT = 0;
-                        this.hp -= 1;
-                        this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-                        this.flashSet("盾手近身 · " + Math.max(0, this.hp) + "/" + this.maxHp, 0.8);
+                    const invulnRoll = this.rollInvulnT > 0;
+                    const rollDodges = invulnRoll || (p.rollT > 0 && (fromFront || this.talentRank("guard") > 0));
+                    if (rollDodges) {
+                        this.flashSet("擦弹闪避！", 0.7);
+                        this.emit("grazeDodge", {
+                            source: "shield",
+                            x: p.x,
+                            y: p.y + p.h * 0.5,
+                            depth: p.depth,
+                            enemyX: e.x,
+                        });
+                    } else if (this.invulnT <= 0) {
+                        this.damagePlayer(e.x, "盾手近身 ·", true);
                         if (this.hp <= 0) {
-                            this.campaignFailed();
                             return;
                         }
                     }
@@ -5978,18 +6640,22 @@ export class Play {
                 if (target !== undefined && Math.abs(targetCx - e.x) <= targetReachX && Math.abs((e.depth ?? 0) - targetDepth) <= 26) {
                     this.damageProp(target, 2);
                 } else if (Math.abs(p.x - e.x) <= 60
-                    && Math.abs((e.depth ?? 0) - p.depth) <= 26
-                    && Math.abs(p.y - e.y) <= 44
-                    && !(p.rollT > 0 && this.talentRank("guard") > 0)
-                    && this.invulnT <= 0) {
-                    this.invulnT = INVULN_HIT_TICKS + 15 * this.talentRank("guard");
-                    this.craftT = 0;
-                    this.hp -= 1;
-                    this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-                    this.flashSet("破障手近身", 0.8);
-                    if (this.hp <= 0) {
-                        this.campaignFailed();
-                        return;
+                    && Math.abs((e.depth ?? 0) - p.depth) <= 28
+                    && Math.abs(p.y - e.y) <= 44) {
+                    if (this.rollInvulnT > 0 || (p.rollT > 0 && this.talentRank("guard") > 0)) {
+                        this.flashSet("擦弹闪避！", 0.7);
+                        this.emit("grazeDodge", {
+                            source: "breaker",
+                            x: p.x,
+                            y: p.y + p.h * 0.5,
+                            depth: p.depth,
+                            enemyX: e.x,
+                        });
+                    } else if (this.invulnT <= 0) {
+                        this.damagePlayer(e.x, "破障手近身 ·", true);
+                        if (this.hp <= 0) {
+                            return;
+                        }
                     }
                 }
                 e.attackPhase = "recover";
@@ -6159,53 +6825,121 @@ export class Play {
         return res.blocked;
     }
 
+    /** 从本区检查点重整旗鼓（保留北山道肉鸽构筑/筹签与当前武器；供 city_night 与 north_road 阵亡弹窗选用）。 */
+    respawnAtCheckpoint(): boolean {
+        if (this.room.key !== "city_night" && this.room.key !== "north_road") {
+            return false;
+        }
+        const p = this.player;
+        const respawnX = this.room.key === "city_night"
+            ? (this.checkpoint >= 3900 ? 3940 : (this.checkpoint >= 2760 ? 2780 : 980))
+            : (this.checkpoint >= 3600 ? 3620
+                : (this.checkpoint >= 3080 ? 3140
+                    : (this.checkpoint >= 2460 ? 2480
+                        : (this.checkpoint >= 760 ? 760 : 90))));
+        this.escortFailed = false;
+        this.escortSummary = undefined;
+        this.projectiles = [];
+        this.hp = this.maxHp;
+        this.invulnT = INVULN_RESPAWN_TICKS;
+        this.reloadT = 0;
+        this.closeReloadPuzzle();
+        this.gripping = false;
+        this.flashSet("重整旗鼓 · 回到本区起势点", 1.8);
+        this.placeActorSafely(p, respawnX, 0, 0);
+        if (!this.carryOn && this.partner.alive) {
+            this.placeActorSafely(this.partner, Math.max(this.room.minX + 30, respawnX - 46), 0, 0);
+        } else if (this.carryOn) {
+            this.carryPose();
+        }
+        this.cam.x = p.x;
+        let ei = 0;
+        for (ei = 0; ei < this.enemies.length; ei++) {
+            const e = this.enemies[ei];
+            if (!e.alive || e.x < respawnX - 120) {
+                continue;
+            }
+            e.x = e.homeX === undefined ? e.x : e.homeX;
+            if (e.homeDepth !== undefined) {
+                e.depth = e.homeDepth;
+            }
+            e.vx = 0;
+            e.depthSpeed = 0;
+            e.knockVx = 0;
+            e.attackPhase = "none";
+            e.warnT = 0;
+            e.fireCd = 45;
+            e.swingT = 0;
+            e.awake = false;
+            resetNavState(e.nav);
+        }
+        let ki = 0;
+        for (ki = 0; ki < this.kegs.length; ki++) {
+            const k = this.kegs[ki];
+            if (k.x >= respawnX - 80) {
+                k.exploded = false;
+                delete this.run.props["keg_" + k.id];
+            }
+        }
+        resetNavState(this.partnerNav);
+        return true;
+    }
+
     private campaignFailed(): void {
-        // 第一幕无缝夜城探索段与第二幕连续北山道：倒地回当前最近区域检查点，绝不把玩家打回开头
-        if (this.room.key === "city_night" || this.room.key === "north_road") {
-            const p = this.player;
-            const respawnX = this.room.key === "city_night"
-                ? (this.checkpoint >= 3900 ? 3940 : (this.checkpoint >= 2760 ? 2780 : 980))
-                : (this.checkpoint >= 3080 ? 3140 : (this.checkpoint >= 2460 ? 2480 : 90));
-            this.hp = this.maxHp;
-            this.invulnT = INVULN_RESPAWN_TICKS;
-            this.reloadT = 0;
-            this.closeReloadPuzzle();
-            this.gripping = false;
-            this.flashSet("重整旗鼓 · 回到本区起势点", 1.8);
-            this.placeActorSafely(p, respawnX, 0, 0);
-            if (!this.carryOn && this.partner.alive) {
-                this.placeActorSafely(this.partner, Math.max(this.room.minX + 30, respawnX - 46), 0, 0);
-            } else if (this.carryOn) {
-                this.carryPose();
-            }
-            this.cam.x = p.x;
-            let ei = 0;
-            for (ei = 0; ei < this.enemies.length; ei++) {
-                const e = this.enemies[ei];
-                if (!e.alive || e.x < respawnX - 120) {
-                    continue;
-                }
-                e.x = e.homeX === undefined ? e.x : e.homeX;
-                if (e.homeDepth !== undefined) {
-                    e.depth = e.homeDepth;
-                }
-                e.vx = 0;
-                e.depthSpeed = 0;
-                e.knockVx = 0;
-                e.attackPhase = "none";
-                e.warnT = 0;
-                e.fireCd = 45;
-                e.swingT = 0;
-                e.awake = false;
-                resetNavState(e.nav);
-            }
-            resetNavState(this.partnerNav);
+        // 第一幕无缝夜城探索段：倒地回当前最近区域检查点，绝不把玩家打回开头
+        if (this.room.key === "city_night") {
+            this.respawnAtCheckpoint();
             this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp });
             return;
         }
-        // 正式男主线五段护送：战斗死亡回男主入口（首场 escort1）并推进轮次派生新种子。
-        // 挂载高清前端时先展示宋明水墨「折戟重整」小结页，再由玩家确认重开或回标题；
-        // 独立无头测试（useEscortDeathSummary === false）立即执行重置并置 wantRoom = "escort1"。
+        // 第二幕连续北山道（3 段肉鸽构筑）：挂载高清前端时允许玩家在小结页选择「检查点重整」或「折筹重开本轮」。
+        if (this.room.key === "north_road") {
+            if (this.storyRoute === "soldier" && this.useEscortDeathSummary) {
+                if (this.escortFailed) return;
+                const story = this.run.story;
+                const st = story.talents;
+                const ranksCopy: Record<Talent, number> = {
+                    vitality: st?.ranks.vitality ?? 0,
+                    guard: st?.ranks.guard ?? 0,
+                    stride: st?.ranks.stride ?? 0,
+                    focus: st?.ranks.focus ?? 0,
+                    push_force: st?.ranks.push_force ?? 0,
+                    echo_wide: st?.ranks.echo_wide ?? 0,
+                    lantern_pierce: st?.ranks.lantern_pierce ?? 0,
+                    salvage: st?.ranks.salvage ?? 0,
+                };
+                const cleared = (story.segments["draft_north_road_a"] === true ? 1 : 0)
+                    + (this.northBenchRestDone ? 1 : 0)
+                    + (story.segments["draft_north_road_c"] === true ? 1 : 0);
+                this.escortFailed = true;
+                this.escortFailedTicks = 0;
+                this.projectiles = [];
+                this.talentModalActive = false;
+                this.craftBench.active = false;
+                this.reloadT = 0;
+                this.closeReloadPuzzle();
+                this.gripping = false;
+                this.escortSummary = {
+                    roomKey: this.room.key,
+                    attempt: st !== undefined ? Math.max(1, st.attempt) : 1,
+                    seed: st !== undefined ? st.randomState : this.run.seed,
+                    equippedWeapon: this.equippedWeapon,
+                    segmentsCleared: Math.max(this.northSegment, cleared),
+                    ranks: ranksCopy,
+                };
+                this.flashSet("折返北山道 · 可从检查点续战或折筹重开", 2.0);
+                this.log("北山道折返 · 展示小结（支持检查点或折筹重整）");
+                this.emit("campaignFailed", {
+                    room: this.room.key, hp: 0, maxHp: this.maxHp,
+                    reset: false, to: "north_road", route: this.storyRoute, summary: true, canCheckpoint: true,
+                });
+                return;
+            }
+            this.respawnAtCheckpoint();
+            this.emit("campaignFailed", { room: this.room.key, hp: 0, maxHp: this.maxHp, checkpoint: true });
+            return;
+        }
+        // 旧五段护送兼容路径：战斗死亡回男主入口并推进轮次派生新种子。
         if (this.isCampaign && this.storyRoute === "soldier" && this.isEscortRoom()) {
             if (this.escortFailed) return;
             if (this.useEscortDeathSummary) {
@@ -6231,6 +6965,7 @@ export class Play {
                 }
                 this.escortFailed = true;
                 this.escortFailedTicks = 0;
+                this.projectiles = [];
                 this.talentModalActive = false;
                 this.craftBench.active = false;
                 this.reloadT = 0;
@@ -6249,7 +6984,7 @@ export class Play {
                 this.log("男主线折返 · 展示小结");
                 this.emit("campaignFailed", {
                     room: this.room.key, hp: 0, maxHp: this.maxHp,
-                    reset: true, to: "escort1", route: this.storyRoute, summary: true,
+                    reset: true, to: "north_road", route: this.storyRoute, summary: true,
                 });
                 return;
             }
@@ -6257,6 +6992,7 @@ export class Play {
             return;
         }
         const p = this.player;
+        this.projectiles = [];
         this.hp = this.maxHp;
         this.invulnT = INVULN_RESPAWN_TICKS;
         this.reloadT = 0;
@@ -6304,23 +7040,28 @@ export class Play {
         return this.room.key === "north_road" || this.room.key.indexOf("escort") === 0;
     }
 
-    /** 阵亡时已结算新轮次，小结确认后只切回第一段。 */
+    /** 小结确认折筹重开本轮：north_road 在确认时执行轮次重置并回北山道起点。 */
     confirmEscortRestart(): boolean {
         if (!this.escortFailed) {
             return false;
         }
-        this.requestRoom("escort1", "男主线失败重开");
+        if (this.room.key === "north_road") {
+            this.resetEscortAttempt();
+            this.requestRoom("north_road", "北山道折筹重开");
+            return true;
+        }
+        this.requestRoom("north_road", "男主线失败重开");
         return true;
     }
 
-    /** 主动重开本轮男主线肉鸽护送（供正式男主线 R / 暂停重开调用，关闭单段 S/L 刷血漏洞）。 */
+    /** 主动重开本轮男主线肉鸽护送（供正式男主线 R / 暂停重开调用）。 */
     restartEscortRun(): void {
         this.resetEscortAttempt();
-        this.requestRoom("escort1", "男主线失败重开");
+        this.requestRoom("north_road", "男主线失败重开");
     }
 
     /**
-     * 男主线战斗死亡 / 主动重开本轮：回 escort1 重开本轮护送。
+     * 男主线战斗死亡 / 主动重开本轮：回 north_road 重开本轮肉鸽护送。
      * 递增轮次并按基础种子派生新一轮随机种子；清材料、武器改制、已拾取物（含敌兵掉落）、
      * 护送破坏记录、分段完成标记与检查点快照；保留 soldier 路线、过门锁存与跨局通关档案。
      */
@@ -6331,7 +7072,7 @@ export class Play {
         const nextAttempt = prevAttempt + 1;
         const vitBonus = story.talents !== undefined ? (story.talents.ranks.vitality ?? 0) : 0;
         if (vitBonus > 0) {
-            this.maxHp = Math.max(3, this.maxHp - vitBonus);
+            this.maxHp = Math.max(DEFAULT_SOLDIER_MAX_HP, this.maxHp - vitBonus);
             story.maxHp = this.maxHp;
         }
         story.talents = createStoryTalents(this.run.seed, nextAttempt);
@@ -6360,18 +7101,21 @@ export class Play {
         let i = 0;
         for (i = 0; i < keys.length; i++) {
             const k = keys[i];
-            if (k.indexOf("e2_") === 0 || k.indexOf("e3_") === 0 || k.indexOf("escort") === 0) {
+            if (k.indexOf("nr_") === 0 || k.indexOf("north_road") === 0
+                || k.indexOf("e2_") === 0 || k.indexOf("e3_") === 0 || k.indexOf("escort") === 0) {
                 delete taken[k];
             }
         }
         const propKeys = Object.keys(this.run.props);
         for (i = 0; i < propKeys.length; i++) {
             const pk = propKeys[i];
-            if (pk.indexOf("e1_") === 0 || pk.indexOf("e2_") === 0 || pk.indexOf("e3_") === 0
+            if (pk.indexOf("nr_") === 0 || pk.indexOf("keg_nr_") === 0
+                || pk.indexOf("e1_") === 0 || pk.indexOf("e2_") === 0 || pk.indexOf("e3_") === 0
                 || pk.indexOf("e4_") === 0 || pk.indexOf("e5_") === 0 || pk.indexOf("field_wedge_") === 0) {
                 delete this.run.props[pk];
             }
         }
+        this.projectiles = [];
         this.bracedShield = undefined;
         this.talentModalActive = false;
         this.run.joined = true;
@@ -6380,11 +7124,11 @@ export class Play {
         this.gripping = false;
         this.sessionDirty = true;
         this.flashSet("重整启程 · 第" + nextAttempt + "轮护送", 2.0);
-        this.log("男主线重开 · 第" + nextAttempt + "轮回 escort1");
+        this.log("男主线重开 · 第" + nextAttempt + "轮回 north_road");
         if (!this.useEscortDeathSummary) {
             this.emit("campaignFailed", {
                 room: this.room.key, hp: 0, maxHp: this.maxHp,
-                reset: true, to: "escort1", route: this.storyRoute, attempt: nextAttempt,
+                reset: true, to: "north_road", route: this.storyRoute, attempt: nextAttempt,
             });
         }
     }
@@ -6437,9 +7181,12 @@ export class Play {
                 e.knockVx = 0;
             }
         }
-        // 只有城门守点期间与演练关第 2 节的演练火器手会开火；街道、检查站与木靶保持纯靶子。
+        // 只有城门守点期间与演练关第 2 节的演练火器手会开火；其余路段保留静止标靶。
         const tutorialGunnerActive = this.room.key === "tutorial" && !this.childMode && this.player.x >= 350 && this.player.x <= 780;
         if ((!this.isGateLike() || this.phase !== "gate-hold") && !tutorialGunnerActive) {
+            if (this.projectiles.length > 0) {
+                this.stepProjectiles(dt, input);
+            }
             return;
         }
         for (i = 0; i < this.enemies.length; i++) {
@@ -6447,10 +7194,26 @@ export class Play {
             if (!e.alive || (tutorialGunnerActive && e.kind !== "gunner")) {
                 continue;
             }
+            if (!tutorialGunnerActive && e.kind === "breaker") {
+                this.stepBreaker(e, dt);
+                continue;
+            }
+            if (!tutorialGunnerActive && e.kind === "shield") {
+                this.stepShield(e, dt, input);
+                continue;
+            }
+            const dx = this.player.x - e.x;
+            if (Math.abs(dx) > 10) {
+                e.facing = dx >= 0 ? 1 : -1;
+            }
+            if (!tutorialGunnerActive) {
+                e.awake = true;
+                this.stepGunnerTacticalMove(e, dt);
+            }
             if (e.warnT > 0) {
                 e.warnT -= 1;
                 if (e.warnT <= 0) {
-                    this.enemyFire(e, input);
+                    this.enemyFire(e, input, i);
                 }
                 continue;
             }
@@ -6464,54 +7227,22 @@ export class Play {
                 e.warnT = WARN_TICKS;
             }
         }
+        if (!tutorialGunnerActive) {
+            this.applyMeleeEnemySeparation(dt);
+        }
+        this.stepProjectiles(dt, input);
     }
 
-    /** 敌兵开火：掩体、蹲伏或不在射程都能挡下；否则扣一格血。 */
-    private enemyFire(e: Enemy, input: Input): void {
+    /** 城门/演练敌兵开火：射程内发射可见高速物理弹丸（掩体、残盾或翻滚无敌帧均可挡下/躲过）。 */
+    private enemyFire(e: Enemy, _input: Input, enemyIndex: number = -1): void {
         const p = this.player;
         if (Math.abs(e.x - p.x) > ENEMY_RANGE) {
             this.flashSet("枪声响在远处", 0.4);
             e.fireCd = FIRE_COOLDOWN;
             return;
         }
-        if (this.blockedShot(e, p)) {
-            this.emit("coverBlocked", { entity: "实体遮挡", enemyX: e.x, hp: this.hp });
-            e.fireCd = FIRE_COOLDOWN;
-            return;
-        }
-        // 贴靠实体 + 来向 + 主动按 Shift，三件事同时成立才挡；站绞盘空地按 Shift 照吃。
-        const cover = this.blockedByCover(e, p);
-        const hugging = cover !== undefined;
-        this.coverBlocking = hugging;
-        const covered = hugging && input.cover.held;
-        if (covered) {
-            this.coveredFlash = 0.5;
-            this.flashSet("掩体挡下", 0.5);
-            this.emit("coverBlocked", {
-                entity: cover.label === undefined ? "一人高实体" : cover.label,
-                enemyX: e.x,
-                hp: this.hp,
-            });
-            e.fireCd = FIRE_COOLDOWN;
-            return;
-        }
-        if (this.invulnT > 0) {
-            e.fireCd = FIRE_COOLDOWN;
-            return;
-        }
-        this.invulnT = INVULN_HIT_TICKS;
-        this.hp -= 1;
-        this.emit("actorHit", { target: "player", amount: 1, hp: this.hp, maxHp: this.maxHp, enemyX: e.x });
-        this.flashSet("中弹 " + Math.max(0, this.hp) + "/" + this.maxHp, 0.7);
-        e.fireCd = FIRE_COOLDOWN;
-        if (this.hp <= 0) {
-            if (this.room.key === "tutorial") {
-                this.hp = 1;
-                this.flashSet("演练保底未倒地 —— 贴石垒左侧按住 [SHIFT] 即可挡弹", 1.5);
-            } else {
-                this.gateFailed();
-            }
-        }
+        const idx = enemyIndex >= 0 ? enemyIndex : this.enemies.indexOf(e);
+        this.spawnEnemyProjectile(e, idx, FIRE_COOLDOWN);
     }
 
     /** 贴着街垒/柜台这类一人高实体、且实体挡在来向上，才算掩体。 */
@@ -6523,14 +7254,17 @@ export class Play {
         return this.coverGuardsFrom(b, p, enemy) ? b : undefined;
     }
 
-    /** 被击倒：回绞盘，计时、敌兵和角色状态全部重来。 */
+    /** 被击倒：回绞盘，计时、敌兵、在飞弹丸、城门火药瓮和角色状态全部重来。 */
     private gateFailed(): void {
         const g = this.room.story === undefined ? undefined : this.room.story.gate;
-        this.flashSet("被击倒 · 回绞盘 118，重新就位再守", 2.0);
+        this.flashSet("被击倒 · 回绞盘，重新就位再守", 2.0);
         this.hp = this.gatePreviewHp > 0 ? this.gatePreviewHp : this.maxHp;
+        this.gateWoundWarned = false;
         this.gateTick = 0;
         this.gateSpawned = 0;
         this.enemies = [];
+        this.projectiles = [];
+        this.resetGateKegs();
         this.gateFailCount += 1;
         // 回绞盘站位（118 是能贴住绞盘又站得下的点），并要求重新就位：不自动接着计时。
         this.player.x = this.ox + (g === undefined ? 118 : g.winchX);
@@ -6590,7 +7324,8 @@ export class Play {
             this.flashSet("安抚 · 敲两下", 0.8);
         } else if (!calming && input.interact.pressed && !this.gripping
             && !(this.room.key === "tutorial" && this.childMode)
-            && this.room.key !== "village" && this.room.key !== "tower" && this.room.key !== "prologue" && this.room.key !== "gate" && this.room.key !== "museum") {
+            && this.room.key !== "village" && this.room.key !== "tower"
+            && !this.isPrologueLike() && !this.isGateLike() && this.room.key !== "museum") {
             if (this.knockT > 0) {
                 this.knocks += 1;
             } else {
@@ -7133,15 +7868,527 @@ export class Play {
         this.aimY = s.y;
     }
 
+    /** 准星真 3D 射线检测：返回当前屏幕准星命中的敌兵 / 火药陶瓮 / 掩体 / 地面及其遮挡与盾面状态。 */
+    queryAimHit(sx?: number, sy?: number): AimHitQuery {
+        const qx = sx === undefined ? this.aimX : sx;
+        const qy = sy === undefined ? this.aimY : sy;
+        const a = this.player;
+        const AIM_TOL = 10;
+        const KEG_HALF = 14 + AIM_TOL;
+        const KEG_H = 34 + AIM_TOL;
+
+        if (this.rayMapper !== undefined) {
+            const r3 = this.rayMapper(qx, qy);
+            const rLen = Math.sqrt(r3.dx * r3.dx + r3.dy * r3.dy + r3.dz * r3.dz);
+            const dx = rLen > 1e-6 ? r3.dx / rLen : a.facing;
+            const dy = rLen > 1e-6 ? r3.dy / rLen : 0;
+            const dz = rLen > 1e-6 ? r3.dz / rLen : 0;
+
+            let bestEnemyT = -1;
+            let bestEnemyIdx = -1;
+            let i = 0;
+            for (i = 0; i < this.enemies.length; i++) {
+                const e = this.enemies[i];
+                if (!e.alive) {
+                    continue;
+                }
+                const ez = e.depth ?? 0;
+                const halfW = e.w * 0.5 + AIM_TOL;
+                const halfD = ACTOR_DEPTH_HALF + AIM_TOL;
+                const t = hitAABB3D(
+                    r3.ox, r3.oy, r3.oz, dx, dy, dz,
+                    e.x - halfW, e.x + halfW,
+                    e.y - 4, e.y + e.h + AIM_TOL,
+                    ez - halfD, ez + halfD,
+                );
+                if (t >= 0 && (bestEnemyT < 0 || t < bestEnemyT)) {
+                    bestEnemyT = t;
+                    bestEnemyIdx = i;
+                }
+            }
+
+            let bestKegT = -1;
+            let bestKegIdx = -1;
+            for (i = 0; i < this.kegs.length; i++) {
+                const k = this.kegs[i];
+                if (k.exploded) {
+                    continue;
+                }
+                const t = hitAABB3D(
+                    r3.ox, r3.oy, r3.oz, dx, dy, dz,
+                    k.x - KEG_HALF, k.x + KEG_HALF,
+                    k.y - 4, k.y + KEG_H,
+                    k.depth - KEG_HALF, k.depth + KEG_HALF,
+                );
+                if (t >= 0 && (bestKegT < 0 || t < bestKegT)) {
+                    bestKegT = t;
+                    bestKegIdx = i;
+                }
+            }
+
+            const solid = this.raycastSolid3D(r3.ox, r3.oy, r3.oz, dx, dy, dz, 3000, true);
+            const tSolid = solid.t;
+            let tGround = -1;
+            if (dy < -1e-4) {
+                const tg = -r3.oy / dy;
+                if (tg >= 0 && tg <= 3000) {
+                    tGround = tg;
+                }
+            }
+
+            // 选取镜头射线命中的最近有效目标（敌兵与火药瓮在未完全被前置实墙遮挡时优先锁定）
+            const kegValid = bestKegIdx >= 0 && (tSolid < 0 || bestKegT <= tSolid + 14);
+            const enemyValid = bestEnemyIdx >= 0 && (tSolid < 0 || bestEnemyT <= tSolid + 14);
+            if (kegValid && (!enemyValid || bestKegT <= bestEnemyT)) {
+                const k = this.kegs[bestKegIdx];
+                const occluded = !this.isKegLineClear(bestKegIdx);
+                return {
+                    kind: "keg",
+                    x: k.x,
+                    y: k.y + 18,
+                    depth: k.depth,
+                    enemyIndex: -1,
+                    kegIndex: bestKegIdx,
+                    shieldBlocked: false,
+                    occluded,
+                    distance: bestKegT,
+                };
+            }
+            if (enemyValid) {
+                const e = this.enemies[bestEnemyIdx];
+                const hx = r3.ox + dx * bestEnemyT;
+                const hy = Math.max(e.y, Math.min(e.y + e.h, r3.oy + dy * bestEnemyT));
+                const hz = e.depth ?? 0;
+                const mx = a.x + (e.x >= a.x ? 8 : -8);
+                const my = a.y + a.h * 0.72;
+                const mz = a.depth;
+                const mdx = e.x - mx;
+                const mdy = hy - my;
+                const mdz = hz - mz;
+                const mDist = Math.sqrt(mdx * mdx + mdy * mdy + mdz * mdz);
+                let occluded = false;
+                if (this.reloadPendingEffect !== "light" && mDist > 4) {
+                    const mWall = this.raycastSolid3D(mx, my, mz, mdx / mDist, mdy / mDist, mdz / mDist, mDist - 6, true);
+                    occluded = mWall.t >= 0;
+                }
+                const fromFront = (a.x < e.x && (e.facing ?? -1) <= 0) || (a.x > e.x && (e.facing ?? 1) >= 0);
+                const shieldBlocked = e.kind === "shield" && (e.shieldHp ?? 0) > 0 && fromFront && hy <= e.y + 64;
+                return {
+                    kind: "enemy",
+                    x: hx,
+                    y: hy,
+                    depth: hz,
+                    enemyIndex: bestEnemyIdx,
+                    kegIndex: -1,
+                    shieldBlocked,
+                    occluded,
+                    distance: bestEnemyT,
+                };
+            }
+            if (tSolid >= 0 && (tGround < 0 || tSolid <= tGround)) {
+                return {
+                    kind: "solid",
+                    x: r3.ox + dx * tSolid,
+                    y: r3.oy + dy * tSolid,
+                    depth: r3.oz + dz * tSolid,
+                    enemyIndex: -1,
+                    kegIndex: -1,
+                    shieldBlocked: false,
+                    occluded: false,
+                    distance: tSolid,
+                };
+            }
+            if (tGround >= 0) {
+                return {
+                    kind: "ground",
+                    x: r3.ox + dx * tGround,
+                    y: 0,
+                    depth: r3.oz + dz * tGround,
+                    enemyIndex: -1,
+                    kegIndex: -1,
+                    shieldBlocked: false,
+                    occluded: false,
+                    distance: tGround,
+                };
+            }
+            return {
+                kind: "none",
+                x: r3.ox + dx * 700,
+                y: Math.max(0, r3.oy + dy * 700),
+                depth: r3.oz + dz * 700,
+                enemyIndex: -1,
+                kegIndex: -1,
+                shieldBlocked: false,
+                occluded: false,
+                distance: 700,
+            };
+        }
+
+        // 无 rayMapper 时的平面回退查询（供纯逻辑测试与旧前端兼容）
+        const ox = a.x + a.facing * 8;
+        const muzzleY = a.y + a.h * 0.72;
+        const oy = muzzleY + a.depth * DEPTH_Y_SCALE;
+        const aim = this.worldMapper !== undefined
+            ? this.worldMapper(qx, qy)
+            : screenToWorld(qx, qy, this.cam, this.view);
+        let dx = aim.x - ox;
+        let dy = aim.y - oy;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.001) {
+            dx = a.facing;
+            dy = 0;
+        } else {
+            dx /= len;
+            dy /= len;
+        }
+        const ray: Ray = { x: ox, y: oy, dx, dy };
+        const hitKeg = this.raycastKegsPlanar(ray);
+        const hitEnemy = this.raycastEnemies(ray);
+        if (hitKeg.t >= 0 && (hitEnemy.t < 0 || hitKeg.t <= hitEnemy.t)) {
+            const k = this.kegs[hitKeg.index];
+            return {
+                kind: "keg",
+                x: k.x,
+                y: k.y + 18,
+                depth: k.depth,
+                enemyIndex: -1,
+                kegIndex: hitKeg.index,
+                shieldBlocked: false,
+                occluded: !this.isKegLineClear(hitKeg.index),
+                distance: hitKeg.t,
+            };
+        }
+        if (hitEnemy.t >= 0) {
+            const e = this.enemies[hitEnemy.index];
+            const impactYWorld = Math.max(e.y, Math.min(e.y + e.h, oy + dy * hitEnemy.t - (e.depth ?? 0) * DEPTH_Y_SCALE));
+            const fromFront = (a.x < e.x && dx > 0) || (a.x > e.x && dx < 0);
+            const shieldBlocked = e.kind === "shield" && (e.shieldHp ?? 0) > 0 && fromFront && impactYWorld <= e.y + 64;
+            return {
+                kind: "enemy",
+                x: ox + dx * hitEnemy.t,
+                y: impactYWorld,
+                depth: e.depth ?? 0,
+                enemyIndex: hitEnemy.index,
+                kegIndex: -1,
+                shieldBlocked,
+                occluded: !this.isEnemyLineClear(hitEnemy.index),
+                distance: hitEnemy.t,
+            };
+        }
+        return {
+            kind: "none",
+            x: aim.x,
+            y: Math.max(0, aim.y - a.depth * DEPTH_Y_SCALE),
+            depth: a.depth,
+            enemyIndex: -1,
+            kegIndex: -1,
+            shieldBlocked: false,
+            occluded: false,
+            distance: len,
+        };
+    }
+
+    /** 引爆第 kegIndex 个火药陶瓮：对半径 165u 范围内敌兵造成清场击倒/破盾震退并连锁波及周边破障与陶瓮。 */
+    detonateKeg(kegIndex: number): boolean {
+        const k = this.kegs[kegIndex];
+        if (k === undefined || k.exploded) {
+            return false;
+        }
+        k.exploded = true;
+        this.run.props["keg_" + k.id] = { broken: true, hp: 0, wedge: false };
+        const r = k.radius > 0 ? k.radius : POWDER_KEG_DEFAULT_RADIUS;
+        const ky = k.y + 18;
+        let killed = 0;
+        let staggered = 0;
+        let i = 0;
+        for (i = 0; i < this.enemies.length; i++) {
+            const e = this.enemies[i];
+            if (!e.alive || e.kind === "target") {
+                continue;
+            }
+            const dx = e.x - k.x;
+            const dy = (e.y + e.h * 0.45) - ky;
+            const dz = (e.depth ?? 0) - k.depth;
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > r) {
+                continue;
+            }
+            const pushDir = dx >= 0 ? 1 : -1;
+            if (e.kind === "shield" && (e.shieldHp ?? 0) > 0 && dist > r * 0.65) {
+                e.shieldHp = 0;
+                e.warnT = 0;
+                e.attackPhase = "none";
+                e.fireCd = 120;
+                e.hitT = 0.45;
+                this.applyEnemyKnockback(e, pushDir * 56, false);
+                staggered += 1;
+            } else {
+                e.alive = false;
+                e.hitT = 0.5;
+                if (e.kind === "shield") {
+                    e.shieldHp = 0;
+                }
+                this.applyEnemyKnockback(e, pushDir * 36, true);
+                this.dropFor(e);
+                killed += 1;
+            }
+        }
+        // 同步炸裂近处可破坏木障
+        for (i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.breakable === undefined || b.broken === true || b.hidden === true) {
+                continue;
+            }
+            const bcx = (b.x0 + b.x1) * 0.5;
+            const bcy = (b.y0 + b.y1) * 0.5;
+            const bcz = b.depth !== undefined ? (b.depth.min + b.depth.max) * 0.5 : k.depth;
+            const bd = Math.sqrt((bcx - k.x) * (bcx - k.x) + (bcy - ky) * (bcy - ky) + (bcz - k.depth) * (bcz - k.depth));
+            if (bd <= r * 0.78) {
+                this.damageProp(b, 2);
+            }
+        }
+        this.emit("kegExplode", {
+            id: k.id,
+            kegIndex,
+            x: k.x,
+            y: ky,
+            depth: k.depth,
+            radius: r,
+            killed,
+            staggered,
+        });
+        if (killed > 0) {
+            this.flashSet("火药瓮引爆 · 炸倒 " + killed + " 名敌兵！", 1.2);
+        } else if (staggered > 0) {
+            this.flashSet("火药瓮引爆 · 震碎敌盾！", 1.1);
+        } else {
+            this.flashSet("火药瓮轰然引爆！", 0.9);
+        }
+        this.log("引爆火药瓮 " + k.id + " killed=" + killed);
+        // 连锁引爆邻近火药瓮
+        for (i = 0; i < this.kegs.length; i++) {
+            const other = this.kegs[i];
+            if (other.exploded) {
+                continue;
+            }
+            const d = Math.sqrt(
+                (other.x - k.x) * (other.x - k.x)
+                + (other.y - k.y) * (other.y - k.y)
+                + (other.depth - k.depth) * (other.depth - k.depth),
+            );
+            if (d <= r * 0.88) {
+                this.detonateKeg(i);
+            }
+        }
+        return true;
+    }
+
     private shoot(a: Actor): void {
         if ((this.isCampaign || this.isCityExplore()) && this.reloadT > 0) {
             this.flashSet("装填中 · 等枪机复位", 0.35);
             return;
         }
+        const rawEffect = this.consumeReloadEffect();
+        const weaponFx = weaponEffectOf(this.equippedWeapon);
+        const reloadEffect: ReloadEffect = rawEffect;
+
+        // —— 真 3D 射线瞄准射击路径（挂接 rayMapper 后全面启用，彻底摆脱 DEPTH_Y_SCALE） ——
+        if (this.rayMapper !== undefined) {
+            const q = this.queryAimHit(this.aimX, this.aimY);
+            const tx = q.x;
+            const ty = q.y;
+            const tz = q.depth;
+            if (Math.abs(tx - a.x) > 2) {
+                a.facing = tx >= a.x ? 1 : -1;
+            }
+            const mx = a.x + a.facing * 8;
+            const my = a.y + a.h * 0.72;
+            const mz = a.depth;
+            const vdx = tx - mx;
+            const vdy = ty - my;
+            const vdz = tz - mz;
+            const targetDist = Math.sqrt(vdx * vdx + vdy * vdy + vdz * vdz);
+            const ux = targetDist > 0.001 ? vdx / targetDist : a.facing;
+            const uy = targetDist > 0.001 ? vdy / targetDist : 0;
+            const uz = targetDist > 0.001 ? vdz / targetDist : 0;
+            const maxRayDist = Math.max(targetDist, 760);
+
+            const wallHit = this.raycastSolid3D(mx, my, mz, ux, uy, uz, maxRayDist, true);
+            const tWall = wallHit.t;
+
+            // 若准星未直接锁中火药瓮/敌兵，检查枪口到目标连线上是否沿途穿过敌兵或火药瓮
+            let hitKegIdx = q.kind === "keg" ? q.kegIndex : -1;
+            let tKeg = hitKegIdx >= 0 ? targetDist : -1;
+            let hitEnemyIdx = q.kind === "enemy" ? q.enemyIndex : -1;
+            let tEnemy = hitEnemyIdx >= 0 ? targetDist : -1;
+
+            if (hitKegIdx < 0 && hitEnemyIdx < 0) {
+                const mKeg = this.raycastKegs3D(mx, my, mz, ux, uy, uz, maxRayDist, 10);
+                const mEnemy = this.raycastEnemies3D(mx, my, mz, ux, uy, uz, maxRayDist, 10);
+                if (mKeg.index >= 0 && (mEnemy.index < 0 || mKeg.t <= mEnemy.t)) {
+                    hitKegIdx = mKeg.index;
+                    tKeg = mKeg.t;
+                } else if (mEnemy.index >= 0) {
+                    hitEnemyIdx = mEnemy.index;
+                    tEnemy = mEnemy.t;
+                }
+            }
+
+            const oyLegacy = my + mz * DEPTH_Y_SCALE;
+            this.applyFireDanger(mx);
+
+            // 1. 火药陶瓮命中判定
+            if (hitKegIdx >= 0 && (tWall < 0 || tKeg <= tWall + 6 || reloadEffect === "light")) {
+                const k = this.kegs[hitKegIdx];
+                const ix = k.x;
+                const iyW = k.y + 18;
+                const iz = k.depth;
+                this.trace = {
+                    x0: mx, y0: oyLegacy,
+                    x1: ix, y1: iyW + iz * DEPTH_Y_SCALE,
+                    hit: true,
+                    z0: mz, z1: iz, y0World: my, y1World: iyW,
+                };
+                this.traceT = 0.12;
+                this.detonateKeg(hitKegIdx);
+                if (this.isCampaign || this.isCityExplore()) {
+                    this.beginReload();
+                }
+                this.emit("shotResolved", {
+                    hit: true,
+                    enemyIndex: -1,
+                    enemyX: -1,
+                    kegHit: true,
+                    kegId: k.id,
+                    aimX: tx,
+                    aimY: ty,
+                    impactX: ix,
+                    impactY: iyW + iz * DEPTH_Y_SCALE,
+                    impactYWorld: iyW,
+                    impactDepth: iz,
+                });
+                return;
+            }
+
+            // 2. 敌兵真 3D 命中判定（支持跨纵深与二楼高打低）
+            const enemyHit = hitEnemyIdx >= 0 && (tWall < 0 || tEnemy <= tWall + 6 || reloadEffect === "light");
+            if (enemyHit) {
+                const e = this.enemies[hitEnemyIdx];
+                const ix = q.kind === "enemy" ? tx : (mx + ux * tEnemy);
+                const iyW = Math.max(e.y, Math.min(e.y + e.h, q.kind === "enemy" ? ty : (my + uy * tEnemy)));
+                const iz = e.depth ?? 0;
+                this.trace = {
+                    x0: mx, y0: oyLegacy,
+                    x1: ix, y1: iyW + iz * DEPTH_Y_SCALE,
+                    hit: true,
+                    z0: mz, z1: iz, y0World: my, y1World: iyW,
+                };
+                this.traceT = 0.12;
+                const fromFront = (a.x < e.x && ux > 0) || (a.x > e.x && ux < 0);
+                const shieldTopWorld = e.y + 64;
+                if (e.kind === "shield" && (e.shieldHp ?? 0) > 0 && fromFront && iyW <= shieldTopWorld) {
+                    const pushRank = this.talentRank("push_force");
+                    const dmg = reloadEffect === "push" ? (2 + pushRank) : 1;
+                    e.shieldHp = Math.max(0, (e.shieldHp ?? 0) - dmg);
+                    e.hitT = 0.3;
+                    if (reloadEffect === "push") {
+                        const kb = 46 + 24 * pushRank;
+                        this.applyEnemyKnockback(e, a.facing * kb, false);
+                        if (pushRank > 0) {
+                            this.staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, hitEnemyIdx);
+                        }
+                        this.emit("reloadApplied", { effect: "push", weapon: this.equippedWeapon, enemyX: e.x });
+                        this.flashSet(e.shieldHp <= 0 ? "推退破盾！" : "推退震退持盾手", 0.9);
+                    } else {
+                        this.flashSet("盾面挡下 · 盾 " + e.shieldHp + "/" + (e.shieldHpMax ?? 2), 0.8);
+                    }
+                    this.emit("shotResolved", {
+                        hit: true, enemyIndex: hitEnemyIdx, enemyX: e.x, aimX: tx, aimY: ty,
+                        impactX: ix, impactY: iyW + iz * DEPTH_Y_SCALE, impactYWorld: iyW, impactDepth: iz, shield: true,
+                    });
+                    if (this.isCampaign || this.isCityExplore()) {
+                        this.beginReload();
+                    }
+                    return;
+                }
+                e.alive = false;
+                e.hitT = 0.4;
+                this.flashSet("命中", 0.6);
+                this.dropFor(e);
+                const lpRank = this.talentRank("lantern_pierce");
+                if (reloadEffect === "light" && (weaponFx === "light" || lpRank > 0)) {
+                    const blindRadius = (weaponFx === "light" ? 160 : 110) + 50 * lpRank;
+                    this.blindNearby(e, blindRadius, hitEnemyIdx);
+                }
+                if (reloadEffect === "push") {
+                    const pushRank = this.talentRank("push_force");
+                    this.applyEnemyKnockback(e, a.facing * (46 + 24 * pushRank), true);
+                    if (pushRank > 0) {
+                        this.staggerNearby(e, 140 + 30 * pushRank, 90 + 30 * pushRank, hitEnemyIdx);
+                    }
+                    this.emit("reloadApplied", { effect: "push", weapon: this.equippedWeapon, enemyX: e.x });
+                } else if (reloadEffect === "echo") {
+                    const echoRank = this.talentRank("echo_wide");
+                    this.echoToSource(a, (weaponFx === "echo" ? 2 : 1) + echoRank, 60 + 30 * echoRank);
+                    this.emit("reloadApplied", { effect: "echo", weapon: this.equippedWeapon, enemyX: e.x });
+                } else if (reloadEffect === "light") {
+                    this.emit("reloadApplied", { effect: "light", weapon: this.equippedWeapon, enemyX: e.x });
+                }
+                if (this.isCampaign || this.isCityExplore()) {
+                    this.beginReload();
+                }
+                this.emit("shotResolved", {
+                    hit: true,
+                    enemyIndex: hitEnemyIdx,
+                    enemyX: e.x,
+                    aimX: tx,
+                    aimY: ty,
+                    impactX: ix,
+                    impactY: iyW + iz * DEPTH_Y_SCALE,
+                    impactYWorld: iyW,
+                    impactDepth: iz,
+                });
+                return;
+            }
+
+            // 3. 命中可破坏木障或打空
+            const tMiss = tWall >= 0 ? tWall : Math.min(targetDist, 700);
+            const ix = mx + ux * tMiss;
+            const iyW = Math.max(0, my + uy * tMiss);
+            const iz = mz + uz * tMiss;
+            this.trace = {
+                x0: mx, y0: oyLegacy,
+                x1: ix, y1: iyW + iz * DEPTH_Y_SCALE,
+                hit: false,
+                z0: mz, z1: iz, y0World: my, y1World: iyW,
+            };
+            this.traceT = 0.12;
+            if (wallHit.box !== undefined && wallHit.box.breakable !== undefined) {
+                this.damageProp(wallHit.box, 1);
+            } else {
+                this.flashSet("打空", 0.35);
+            }
+            if (this.isCampaign || this.isCityExplore()) {
+                this.beginReload();
+            }
+            this.emit("shotResolved", {
+                hit: false,
+                enemyIndex: -1,
+                enemyX: -1,
+                aimX: tx,
+                aimY: ty,
+                impactX: ix,
+                impactY: iyW + iz * DEPTH_Y_SCALE,
+                impactYWorld: iyW,
+                impactDepth: iz,
+            });
+            return;
+        }
+
+        // —— 无 rayMapper 时的平面目标点回退路径（保持纯逻辑回放与既有测试 100% 兼容） ——
         const ox = a.x + a.facing * 8;
         const muzzleY = a.y + a.h * 0.72;
         const oy = muzzleY + a.depth * DEPTH_Y_SCALE;
-        // 先按准星可见的投影选择尝试命中的目标，再在场景中检测实体是否挡住这条线。
         const aim = this.worldMapper !== undefined
             ? this.worldMapper(this.aimX, this.aimY)
             : screenToWorld(this.aimX, this.aimY, this.cam, this.view);
@@ -7160,24 +8407,52 @@ export class Play {
         }
 
         const ray = { x: ox, y: oy, dx, dy };
+        const hitKeg = this.raycastKegsPlanar(ray);
         const hitEnemy = this.raycastEnemies(ray);
         const tEnemy = hitEnemy.t;
-        const targetDepth = tEnemy > 0.001 ? (this.enemies[hitEnemy.index].depth ?? 0) : a.depth;
-        const dDepth = tEnemy > 0.001 ? (targetDepth - a.depth) / tEnemy : 0;
+        const useKeg = hitKeg.t >= 0 && (tEnemy < 0 || hitKeg.t <= tEnemy);
+        const targetDistPlanar = useKeg ? hitKeg.t : tEnemy;
+        const targetDepth = useKeg
+            ? this.kegs[hitKeg.index].depth
+            : (tEnemy > 0.001 ? (this.enemies[hitEnemy.index].depth ?? 0) : a.depth);
+        const dDepth = targetDistPlanar > 0.001 ? (targetDepth - a.depth) / targetDistPlanar : 0;
         const solid = this.raycastSolid({ ...ray, y: muzzleY, dy: dy - dDepth * DEPTH_Y_SCALE, depth: a.depth, dDepth });
         const tWall = solid.t;
-        // 画盘效果 + 已装备武器：只有引路灯铳能把线照透，只有回声铳能惊起两处声源。
-        const rawEffect = this.consumeReloadEffect();
-        const weaponFx = weaponEffectOf(this.equippedWeapon);
-        const reloadEffect: ReloadEffect = rawEffect;
-        // 基础灯纹（任意枪）都能把线照透掩体；引路灯铳在此基础上多一圈光晕，镇住旁边的第二人。
+
+        if (useKeg && (tWall < 0 || hitKeg.t <= tWall || reloadEffect === "light")) {
+            const k = this.kegs[hitKeg.index];
+            const iyW = k.y + 18;
+            this.trace = {
+                x0: ox, y0: oy,
+                x1: k.x, y1: iyW + k.depth * DEPTH_Y_SCALE,
+                hit: true,
+                z0: a.depth, z1: k.depth, y0World: muzzleY, y1World: iyW,
+            };
+            this.traceT = 0.12;
+            this.applyFireDanger(ox);
+            this.detonateKeg(hitKeg.index);
+            if (this.isCampaign || this.isCityExplore()) {
+                this.beginReload();
+            }
+            this.emit("shotResolved", {
+                hit: true, enemyIndex: -1, enemyX: -1, kegHit: true, kegId: k.id,
+                aimX: aim.x, aimY: aim.y,
+                impactX: k.x, impactY: iyW + k.depth * DEPTH_Y_SCALE, impactYWorld: iyW, impactDepth: k.depth,
+            });
+            return;
+        }
+
         const hit = tEnemy >= 0 && (tWall < 0 || tEnemy <= tWall || reloadEffect === "light");
         const t = hit ? tEnemy : (tWall >= 0 ? tWall : 700);
+        const endZ = a.depth + dDepth * t;
+        const endYWorld = Math.max(0, oy + dy * t - endZ * DEPTH_Y_SCALE);
 
-        this.trace = { x0: ox, y0: oy, x1: ox + dx * t, y1: oy + dy * t, hit: hit };
+        this.trace = {
+            x0: ox, y0: oy, x1: ox + dx * t, y1: oy + dy * t, hit: hit,
+            z0: a.depth, z1: endZ, y0World: muzzleY, y1World: endYWorld,
+        };
         this.traceT = 0.12;
         this.applyFireDanger(ox);
-        let killed = false;
         if (hit) {
             const i = hitEnemy.index;
             const e = this.enemies[i];
@@ -7202,14 +8477,13 @@ export class Play {
                 }
                 this.emit("shotResolved", {
                     hit: true, enemyIndex: i, enemyX: e.x, aimX: aim.x, aimY: aim.y,
-                    impactX: ox + dx * t, impactY: oy + dy * t, shield: true,
+                    impactX: ox + dx * t, impactY: oy + dy * t, impactYWorld: endYWorld, impactDepth: e.depth ?? 0, shield: true,
                 });
                 this.beginReload();
                 return;
             }
             e.alive = false;
             e.hitT = 0.4;
-            killed = true;
             this.flashSet("命中", 0.6);
             this.dropFor(e);
             const lpRank = this.talentRank("lantern_pierce");
@@ -7247,6 +8521,8 @@ export class Play {
             aimY: aim.y,
             impactX: ox + dx * t,
             impactY: oy + dy * t,
+            impactYWorld: endYWorld,
+            impactDepth: endZ,
         });
     }
 
@@ -7300,9 +8576,21 @@ export class Play {
             return;
         }
         const exposed = this.childExposed(dangerX);
+        const shelter = exposed
+            ? findCoverShelterPoint(
+                this.npcNavWorld(false),
+                this.partner.x,
+                this.partner.depth,
+                dangerX,
+                CHILD_W * 0.5,
+                ACTOR_DEPTH_HALF,
+                CHILD_H,
+                360,
+            )
+            : undefined;
         const before = this.escort.fear;
         const dangerId = this.nextDangerId;
-        const after = this.escort.applyDanger(dangerId, exposed, this.partner.x);
+        const after = this.escort.applyDanger(dangerId, exposed, this.partner.x, this.partner.depth, shelter);
         this.nextDangerId += 1;
         this.emit("fearChanged", { fear: after, max: FEAR_MAX, exposed: exposed, dangerId: dangerId });
         if (after > before) {
@@ -7312,18 +8600,54 @@ export class Play {
         }
     }
 
-    /** 有效危险：柜台后不算、危险段外不算、周戍挡在中间不算。 */
+    /** 有效危险：动态按当前活跃交火区与 3D 掩体判定（修复原硬编码 checkpoint 坐标 Bug）。 */
     private childExposed(dangerX: number): boolean {
         const c = this.partner;
         if (!c.alive) {
             return false;
         }
-        if (c.x > this.ox + 240 && c.x < this.ox + 340 &&
-            this.boxes.some(b => b.x0 === this.ox + 240 && overlapsDepth(c.depth, b.depth, ACTOR_DEPTH_HALF))) {
+        // 旧 checkpoint 专用兼容段保持原验收边界
+        if (this.room.key === "checkpoint") {
+            if (c.x > this.ox + 240 && c.x < this.ox + 340 &&
+                this.boxes.some(b => b.x0 === this.ox + 240 && overlapsDepth(c.depth, b.depth, ACTOR_DEPTH_HALF))) {
+                return false;
+            }
+            if (c.x < this.ox + 380 || c.x > this.ox + 560) {
+                return false;
+            }
+            const toDangerCp = dangerX - c.x;
+            const toPlayerCp = this.player.x - c.x;
+            if (toDangerCp * toPlayerCp > 0 && Math.abs(toPlayerCp) < Math.abs(toDangerCp) &&
+                inReachDepth(this.player.depth, c.depth)) {
+                return false;
+            }
+            return true;
+        }
+        // 现代 3D 战役与无缝夜城：交火距离 > 280u 或有有效 3D 掩体/周戍挡在威胁来向上均不算暴露
+        const distToDanger = Math.abs(dangerX - c.x);
+        if (distToDanger > 280) {
             return false;
         }
-        if (c.x < this.ox + 380 || c.x > this.ox + 560) {
-            return false;
+        const threatRight = dangerX >= c.x;
+        let i = 0;
+        for (i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.broken === true || b.hidden === true || b.passable === true) {
+                continue;
+            }
+            if ((b.y1 - b.y0) < 32 || b.y0 > 12) {
+                continue;
+            }
+            if (!overlapsDepth(c.depth, b.depth, ACTOR_DEPTH_HALF + 4)) {
+                continue;
+            }
+            const edge = threatRight ? b.x0 : b.x1;
+            const between = threatRight
+                ? (edge >= c.x - 6 && edge <= dangerX && edge - c.x <= 72)
+                : (edge <= c.x + 6 && edge >= dangerX && c.x - edge <= 72);
+            if (between) {
+                return false;
+            }
         }
         const toDanger = dangerX - c.x;
         const toPlayer = this.player.x - c.x;
@@ -7332,6 +8656,128 @@ export class Play {
             return false;
         }
         return true;
+    }
+
+    /** 真 3D 射线对场景实体盒求交（z = depth；用于真 3D 瞄准、敌兵 LOS 与物理弹丸碰撞）。 */
+    private raycastSolid3D(
+        ox: number,
+        oy: number,
+        oz: number,
+        dx: number,
+        dy: number,
+        dz: number,
+        maxDist: number = 2000,
+        ignoreBracedShield: boolean = true,
+    ): { t: number; box?: Box } {
+        let best = -1;
+        let bestBox: Box | undefined = undefined;
+        let i = 0;
+        for (i = 0; i < this.boxes.length; i++) {
+            const b = this.boxes[i];
+            if (b.broken === true || b.hidden === true || b.passable === true) {
+                continue;
+            }
+            if (ignoreBracedShield && b.id === "braced_shield") {
+                continue;
+            }
+            const z0 = b.depth !== undefined ? b.depth.min : -1e6;
+            const z1 = b.depth !== undefined ? b.depth.max : 1e6;
+            const t = hitAABB3D(ox, oy, oz, dx, dy, dz, b.x0, b.x1, b.y0, b.y1, z0, z1);
+            if (t > 2 && t <= maxDist && (best < 0 || t < best)) {
+                best = t;
+                bestBox = b;
+            }
+        }
+        return { t: best, box: bestBox };
+    }
+
+    /** 真 3D 射线对存活敌兵 3D AABB 求交（带友好宽容半径 tol）。 */
+    private raycastEnemies3D(
+        ox: number,
+        oy: number,
+        oz: number,
+        dx: number,
+        dy: number,
+        dz: number,
+        maxDist: number,
+        tol: number = 10,
+    ): { t: number; index: number } {
+        let best = -1;
+        let bestI = -1;
+        let i = 0;
+        for (i = 0; i < this.enemies.length; i++) {
+            const e = this.enemies[i];
+            if (!e.alive) {
+                continue;
+            }
+            const ez = e.depth ?? 0;
+            const t = hitAABB3D(
+                ox, oy, oz, dx, dy, dz,
+                e.x - e.w * 0.5 - tol, e.x + e.w * 0.5 + tol,
+                e.y - 4, e.y + e.h + tol,
+                ez - ACTOR_DEPTH_HALF - tol, ez + ACTOR_DEPTH_HALF + tol,
+            );
+            if (t >= 0 && t <= maxDist && (best < 0 || t < best)) {
+                best = t;
+                bestI = i;
+            }
+        }
+        return { t: best, index: bestI };
+    }
+
+    /** 真 3D 射线对未引爆火药陶瓮 3D AABB 求交（带友好宽容半径 tol）。 */
+    private raycastKegs3D(
+        ox: number,
+        oy: number,
+        oz: number,
+        dx: number,
+        dy: number,
+        dz: number,
+        maxDist: number,
+        tol: number = 10,
+    ): { t: number; index: number } {
+        let best = -1;
+        let bestI = -1;
+        const half = 14 + tol;
+        const kh = 34 + tol;
+        let i = 0;
+        for (i = 0; i < this.kegs.length; i++) {
+            const k = this.kegs[i];
+            if (k.exploded) {
+                continue;
+            }
+            const t = hitAABB3D(
+                ox, oy, oz, dx, dy, dz,
+                k.x - half, k.x + half,
+                k.y - 4, k.y + kh,
+                k.depth - half, k.depth + half,
+            );
+            if (t >= 0 && t <= maxDist && (best < 0 || t < best)) {
+                best = t;
+                bestI = i;
+            }
+        }
+        return { t: best, index: bestI };
+    }
+
+    /** 平面回退模式对未引爆火药陶瓮求交（无 rayMapper 时仍可打爆火药瓮）。 */
+    private raycastKegsPlanar(ray: Ray): { t: number; index: number } {
+        let best = -1;
+        let bestI = -1;
+        let i = 0;
+        for (i = 0; i < this.kegs.length; i++) {
+            const k = this.kegs[i];
+            if (k.exploded) {
+                continue;
+            }
+            const y = k.y + k.depth * DEPTH_Y_SCALE;
+            const t = hitBox(ray, { x0: k.x - 18, x1: k.x + 18, y0: y, y1: y + 38 });
+            if (t >= 0 && (best < 0 || t < best)) {
+                best = t;
+                bestI = i;
+            }
+        }
+        return { t: best, index: bestI };
     }
 
     /** 对准画面上的角色，包括站在不同纵深的目标。 */
@@ -7647,7 +9093,7 @@ export class Play {
         const who = this.childMode ? "小满" : "周戍";
         parts.push(who + " x=" + Math.round(p.x) + " y=" + Math.round(p.y));
 
-        if (this.room.key === "prologue") {
+        if (this.isPrologueLike()) {
             parts.push("小满 " + Math.round(this.partner.x));
             if (this.phase === "prologue-wake") {
                 parts.push("叫醒 " + this.introTick + "/" + PROLOGUE_WAKE_TICKS);
@@ -7677,7 +9123,7 @@ export class Play {
             }
             return parts.join(" · ");
         }
-        if (this.room.key === "gate") {
+        if (this.isGateLike()) {
             const g = this.room.story === undefined ? undefined : this.room.story.gate;
             if (g !== undefined) {
                 parts.push(this.gateLabel());
@@ -7876,22 +9322,22 @@ export class Play {
         }
         // 守点中的主提示不能被「第 n 批敌兵出现」「中弹」这类 flash 抢走：
         // 玩家此刻最需要知道的是挡枪与开火，短反馈改由状态行承担。
-        if (this.room.key === "gate" && this.phase === "gate-hold" && !this.paused) {
+        if (this.isGateLike() && this.phase === "gate-hold" && !this.paused) {
             if (this.threatened()) {
-                return "敌兵举枪（红线）· 贴住街垒 520 按 Shift，或 F 打掉他";
+                return "敌兵举枪（红线）· 贴掩体按 Shift、空格全向翻滚躲弹，或射击引爆火药瓮";
             }
             if (this.coverHug) {
-                return "掩体中 · F 射击 · 守点剩 " + this.gateSecondsLeft() + " 秒";
+                return "掩体中 · 左键/F 射击 · 守点剩 " + this.gateSecondsLeft() + " 秒";
             }
             if (this.coverNear) {
-                return "贴住了，按住 Shift 才挡枪 · F 射击";
+                return "贴住了，按住 Shift 挡枪 · 左键/F 射击";
             }
-            return "到街垒左侧 505 贴住（空地挡不住）· F 射击 · 守满 45 秒";
+            return "贴街垒按 Shift 或空格翻滚躲弹 · 左键/F 射击 · 守满 35 秒（保 4/5 血入团圆线）";
         }
         if (this.flash !== "") {
             return this.flash;
         }
-        if (this.room.key === "prologue") {
+        if (this.isPrologueLike()) {
             if (this.phase === "prologue-wake") {
                 return "父亲在门外唤 · 小满睁眼";
             }
@@ -7899,19 +9345,19 @@ export class Play {
                 return "墙上两道人影 · 碗滚到脚边";
             }
             if (this.phase === "prologue-escape") {
-                return "按 ↑ 贴里道、再按 D 跑向倒柜 · 剩 " + this.escapeRemaining.toFixed(1) + " 秒";
+                return "按 W 贴里道、再按 D 跑向倒柜 · 剩 " + this.escapeRemaining.toFixed(1) + " 秒";
             }
             if (this.phase === "prologue-hide") {
                 return "柜门合上 · 屏住呼吸";
             }
             if (this.phase === "prologue-wait") {
                 const near = Math.abs(this.player.x - this.partner.x) <= 46;
-                return near ? "点 E 递出红布袋与铜腰牌 · 纸条折在里头" : "走到倒柜后的小满身边（x≈214）再点 E";
+                return near ? "点 E 递出母亲红布荷包、铜腰牌与托孤短笺" : "走到倒柜后的小满身边再点 E";
             }
             if (this.phase === "prologue-give") {
                 return "递物 " + this.phaseTick + " / " + PROLOGUE_GIVE_TICKS + " 拍 · 站着别动";
             }
-            return "她跟着你了 · 两人一起走到门口 680";
+            return "她跟着你了 · 两人一起往右出院门";
         }
         if (this.room.key === "street") {
             if (this.aliveEnemies() > 0) {
@@ -7919,7 +9365,7 @@ export class Play {
             }
             return "清完了 · 两人一起走到右边检查站入口 900";
         }
-        if (this.room.key === "gate") {
+        if (this.isGateLike()) {
             const g = this.room.story === undefined ? undefined : this.room.story.gate;
             if (g !== undefined) {
                 if (this.phase === "gate-idle") {
@@ -7939,10 +9385,10 @@ export class Play {
                     if (this.coveredFlash > 0) {
                         return "掩体挡下了这一枪 · 别露头";
                     }
-                    return "红灯是预警 · 贴住街垒/柜台再按 Shift 才挡枪 · F 射击 · 守满去门边 860 按 E";
+                    return "贴住街垒按 Shift 或空格翻滚躲弹 · 左键/F 射击 · 守满 35 秒去门边按 E";
                 }
                 if (this.phase === "gate-send") {
-                    return "去门边 860 按 E 送别 · 她已经站在门口";
+                    return "去城门洞边按 E 送别 · 她已经站在门口";
                 }
                 if (this.phase === "gate-farewell") {
                     return "城门送别 · 嘱咐她慢慢数到二十";
@@ -7951,7 +9397,7 @@ export class Play {
                     if (this.countTick >= GATE_COUNT_END) {
                         return this.countPrevMove > 0 ? "先松开方向键，再按 D" : "按 D · 让她迈出第一步";
                     }
-                    return "数到二十 " + this.countTick + " / 1440 拍 · 门正在关";
+                    return "数到二十（" + gateCountAtTick(this.countTick) + "/20）· 按住 E 可贴耳听门后动静";
                 }
                 return "她自己走 · 向右走出城门";
             }
@@ -7973,9 +9419,9 @@ export class Play {
                 return "敲两下 · 等门开";
             }
             if (this.phase === "tower-given") {
-                return "递交红布袋、铜腰牌与纸条 · 看登记簿最后一行";
+                return "递交母亲红布荷包、宁村所铜腰牌与托孤短笺 · 看登记簿最后一行";
             }
-            return "片尾 · 点 E 再玩一次，回到序章";
+            return "片尾 · 点 E 再玩一次，回到宁村夜城";
         }
         if (this.room.key === "village") {
             if (this.bottleFly !== undefined) {
@@ -8063,4 +9509,46 @@ function hitBox(ray: Ray, box: Box): number {
         leave = Math.min(leave, depth.max);
     }
     return leave >= enter ? enter : -1;
+}
+
+/** 真 3D 射线与轴对齐包围盒（AABB，游戏坐标系 z = depth）求交；未命中返回 -1。 */
+export function hitAABB3D(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    x0: number,
+    x1: number,
+    y0: number,
+    y1: number,
+    z0: number,
+    z1: number,
+): number {
+    const ix = rayInterval(ox, dx, x0, x1);
+    const iy = rayInterval(oy, dy, y0, y1);
+    const iz = rayInterval(oz, dz, z0, z1);
+    const enter = Math.max(0, ix.min, iy.min, iz.min);
+    const leave = Math.min(99999, ix.max, iy.max, iz.max);
+    return leave >= enter ? enter : -1;
+}
+
+/** 计算角色脚下最近的支撑面高度（从原 fe/renderer/actors.ts 迁入，供 3D 阴影与贴地表现复用）。 */
+export function supportGroundY(p: Play, a: Actor): number {
+    const half = a.w / 2;
+    let ground = 0;
+    let i = 0;
+    for (i = 0; i < p.boxes.length; i++) {
+        const b = p.boxes[i];
+        if (b.broken === true || b.hidden === true || b.soft === true ||
+            a.x + half <= b.x0 || a.x - half >= b.x1 ||
+            !overlapsDepth(a.depth, b.depth, ACTOR_DEPTH_HALF)) {
+            continue;
+        }
+        if (b.y1 <= a.y + 2 && b.y1 > ground) {
+            ground = b.y1;
+        }
+    }
+    return ground;
 }

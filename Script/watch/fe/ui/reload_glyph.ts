@@ -30,19 +30,9 @@ export function drawReloadPatternGlyph(
     layer: number = 4,
 ): void {
     const r = Math.max(5, radius);
-    if (uiArt !== undefined && instanceKey !== undefined && effect !== "normal") {
-        const slot = effect === "echo"
-            ? "fe_glyph_bell"
-            : (effect === "light" ? "fe_glyph_lamp" : "fe_glyph_push");
-        const sz = Math.round(r * 2.2);
-        if (uiArt.tryPlace(slot, instanceKey, Math.round(cx), Math.round(cy), sz, sz, {
-            color: toColor(col, 255),
-            opacity: alpha,
-            layer,
-        })) {
-            return;
-        }
-    }
+    void uiArt;
+    void instanceKey;
+    void layer;
     const stroke = toColor(col, 235 * alpha);
     const faint = toColor(col, 130 * alpha);
 

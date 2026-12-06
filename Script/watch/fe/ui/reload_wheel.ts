@@ -866,66 +866,41 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
     }
 
     /** 在世界空间补充三种换弹效果的明朝水墨与像素火药战斗反馈 */
-    drawActorsOverlay(
+    drawWorldOverlay(
         fgDraw: DrawNode.Type,
         fgGlow: DrawNode.Type,
-        worldArt: AssetSlotHost,
         ctx: FePluginContext,
     ): void {
         if (this.appliedVfx.length === 0) {
             return;
         }
         const cam = ctx.cam;
-        const depthEnabled = ctx.p.room.depth !== undefined;
-        const vfxSmokeLayer = depthEnabled ? 5090 : 8;
-        const vfxFlareLayer = depthEnabled ? 5100 : 9;
         let i = 0;
         for (i = 0; i < this.appliedVfx.length; i++) {
             const fx = this.appliedVfx[i];
             const k = Math.max(0, Math.min(1, fx.life / fx.maxLife));
             const prog = 1 - k;
-            const ox = cam.sx(fx.originX);
-            const oy = cam.sy(fx.originY);
-            const tx = cam.sx(fx.targetX);
-            const ty = cam.sy(fx.targetY);
+            const op = cam.worldToScreen(fx.originX, fx.originY, ctx.p.player.depth);
+            const tp = cam.worldToScreen(fx.targetX, fx.targetY, ctx.p.player.depth);
+            const ox = op.x;
+            const oy = op.y;
+            const tx = tp.x;
+            const ty = tp.y;
 
             if (fx.effect === "knockback") {
-                // 推退气浪弧 + 像素火药退步尘烟
                 const r = cam.len(12 + prog * 34);
                 const startA = fx.facing >= 0 ? -48 : 132;
                 const endA = fx.facing >= 0 ? 48 : 228;
                 fgGlow.drawArc(Vec2(tx, ty), r, startA, endA, 2.4 * k, toColor(PALETTE.moonPale, 210 * k));
                 fgDraw.drawArc(Vec2(tx - fx.facing * cam.len(6), ty), r * 0.72, startA, endA, 1.5 * k, toColor(PALETTE.silkLine, 165 * k));
-                const smokeSz = cam.len(22 + prog * 18);
-                worldArt.tryPlace("fe_vfx_smoke", "rw_kb_smoke_" + i, tx - fx.facing * cam.len(4 + prog * 10), ty, smokeSz, smokeSz, {
-                    frame: Math.min(3, Math.floor(prog * 4)),
-                    opacity: 0.78 * k,
-                    layer: vfxSmokeLayer,
-                });
             } else if (fx.effect === "echo") {
-                // 回声铜铃枯笔水墨圆环
                 const r1 = cam.len(10 + prog * 64);
                 const r2 = cam.len(6 + prog * 40);
-                if (!worldArt.tryPlace("ink_enso_fine", "rw_echo_ring_" + i, tx, ty, r1 * 2.2, r1 * 2.2, {
-                    color: toColor(PALETTE.amber),
-                    opacity: 0.85 * k,
-                    angle: prog * 28,
-                    layer: vfxSmokeLayer,
-                })) {
-                    fgGlow.drawRing(Vec2(tx, ty), Math.max(1, r1 - 1.6), r1, Color(0, 0, 0, 0), 1.3, toColor(PALETTE.amber, 210 * k));
-                }
+                fgGlow.drawRing(Vec2(tx, ty), Math.max(1, r1 - 1.6), r1, Color(0, 0, 0, 0), 1.3, toColor(PALETTE.amber, 210 * k));
                 fgGlow.drawRing(Vec2(tx, ty), Math.max(1, r2 - 1.2), r2, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.amberCore, 175 * k));
             } else if (fx.effect === "light") {
-                // 照明破障暖白微光束 + 枪口像素暖焰
                 fgGlow.drawSegment(Vec2(ox, oy), Vec2(tx, ty), 5.0 * k, toColor(PALETTE.amber, 68 * k));
                 fgGlow.drawSegment(Vec2(ox, oy), Vec2(tx, ty), 1.8 * k, toColor(PALETTE.amberCore, 185 * k));
-                const flashSz = cam.len(26 + prog * 10);
-                worldArt.tryPlace("fe_vfx_muzzle", "rw_light_flare_" + i, ox, oy, flashSz, flashSz * 0.75, {
-                    frame: Math.min(2, Math.floor(prog * 3)),
-                    facing: fx.facing,
-                    opacity: 0.90 * k,
-                    layer: vfxFlareLayer,
-                });
                 fillRadialGlow(fgGlow, tx, ty, cam.len(42 * (0.6 + prog * 0.4)), cam.len(34), toColor(PALETTE.amberCore, 118 * k), Color(244, 234, 214, 0), 16);
             }
         }
@@ -1347,18 +1322,7 @@ export class ReloadWheelPlugin implements FeRenderPlugin {
         }
 
         uiGlow.drawDot(Vec2(fx, fy), 3.6, toColor(PALETTE.amberCore, 88 * appear));
-        if (uiArt.tryPlacePath("assets/art/vfx_craft_art.clip|reload_child_finger", "rw_child_finger", fx, fy, 64, 56, {
-            anchorX: 0.04,
-            anchorY: 0.96,
-            preserveAspect: true,
-            smooth: true,
-            opacity: 0.96 * appear,
-            layer: 6,
-        })) {
-            return;
-        }
-
-        // 无图集时的极简兜底
+        void uiArt;
         const a255 = Math.round(240 * appear);
         const inkCol = toColor(PALETTE.xuanInk, 180 * appear);
         uiInkDraw.drawPolygon([

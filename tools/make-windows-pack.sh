@@ -290,7 +290,7 @@ function ____exports.getActiveTarget()
 end
 return ____exports
 LUA
-rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' "$ROOT/assets/" "$RT/assets/"
+rsync -a --exclude '.DS_Store' --exclude '._*' --exclude '*.md' --exclude 'xiaoman3d/manifest.json' --exclude 'models3d/maps/map_manifest.json' "$ROOT/assets/" "$RT/assets/"
 
 echo "== 3/4 自校验包内结构与白名单裁剪"
 for forbidden in \
@@ -312,7 +312,8 @@ for forbidden in \
     "runtime/Script/watch/targets/handheld" \
     "runtime/Script/watch/targets/web" \
     "runtime/assets/audio/gate/MANIFEST.md" \
-    "runtime/assets/xiaoman3d/manifest.json"; do
+    "runtime/assets/xiaoman3d/manifest.json" \
+    "runtime/assets/models3d/maps/map_manifest.json"; do
     if [ -e "$OUT/$forbidden" ]; then
         echo "打包自检失败：发现不应包含的冗余文件/目录 $forbidden" >&2
         exit 1
@@ -350,90 +351,46 @@ for required in \
     "runtime/Script/watch/targets/windows/index.lua" \
     "runtime/Script/watch/input/kbm_core.lua" \
     "runtime/Script/watch/fe/frontend.lua" \
-    "runtime/Script/watch/fe/renderer/anim_controller.lua" \
-    "runtime/Script/watch/fe/renderer/cloth_ribbon.lua" \
-    "runtime/Script/watch/fe/renderer/scene_fx.lua" \
-    "runtime/Script/watch/fe/scenes/dark_pixel_assets.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d_actor.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d_camera.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d_entities.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d_tower.lua" \
-    "runtime/Script/watch/fe/scenes/xiaoman3d_vfx.lua" \
-    "runtime/assets/xiaoman3d/gate.glb" \
-    "runtime/assets/xiaoman3d/outside.glb" \
-    "runtime/assets/xiaoman3d/village.glb" \
-    "runtime/assets/xiaoman3d/forest.glb" \
-    "runtime/assets/xiaoman3d/tower.glb" \
-    "runtime/assets/xiaoman3d/xiaoman.glb" \
-    "runtime/assets/xiaoman3d/scavenger.glb" \
-    "runtime/assets/xiaoman3d/dog.glb" \
-    "runtime/assets/xiaoman3d/guard.glb" \
-    "runtime/assets/xiaoman3d/cart.glb" \
-    "runtime/assets/xiaoman3d/bottle.glb" \
-    "runtime/assets/xiaoman3d/basin.glb" \
-    "runtime/assets/xiaoman3d/door.glb" \
-    "runtime/assets/xiaoman3d/door_ext.glb" \
-    "runtime/assets/xiaoman3d/lantern.glb" \
-    "runtime/assets/xiaoman3d/ledger.glb" \
-    "runtime/assets/xiaoman3d/pouch.glb" \
-    "runtime/assets/xiaoman3d/brush.glb" \
-    "runtime/assets/xiaoman3d/bowl.glb" \
-    "runtime/assets/xiaoman3d/gate_door.glb" \
-    "runtime/assets/xiaoman3d/gate_cloth.glb" \
-    "runtime/assets/xiaoman3d/latch.glb" \
-    "runtime/assets/xiaoman3d/grass.glb" \
-    "runtime/assets/xiaoman3d/twig.glb" \
-    "runtime/assets/xiaoman3d/bough.glb" \
-    "runtime/assets/xiaoman3d/sky_backdrop.glb" \
-    "runtime/assets/xiaoman3d/distant_tower.glb" \
-    "runtime/assets/xiaoman3d/vfx_orb.glb" \
-    "runtime/assets/xiaoman3d/vfx_ring.glb" \
-    "runtime/assets/xiaoman3d/vfx_shard.glb" \
-    "runtime/assets/art/title.png" \
+    "runtime/Script/watch/fe/renderer/impact_state.lua" \
+    "runtime/Script/watch/fe/renderer/atmosphere_grade.lua" \
+    "runtime/Script/watch/fe/cutscenes/cinematic_timings.lua" \
+    "runtime/Script/watch/fe/cutscenes/video_player.lua" \
+    "runtime/Script/watch/fe/world3d/world3d.lua" \
+    "runtime/Script/watch/fe/world3d/camera3d.lua" \
+    "runtime/Script/watch/fe/world3d/lights3d.lua" \
+    "runtime/Script/watch/fe/world3d/actors3d.lua" \
+    "runtime/Script/watch/fe/world3d/vfx3d.lua" \
+    "runtime/Script/watch/fe/world3d/tower3d.lua" \
+    "runtime/assets/models3d/maps/title_diorama.glb" \
+    "runtime/assets/models3d/maps/sky_north_beacon.glb" \
+    "runtime/assets/models3d/maps/tutorial.glb" \
+    "runtime/assets/models3d/maps/city_night_a.glb" \
+    "runtime/assets/models3d/maps/city_night_b.glb" \
+    "runtime/assets/models3d/maps/city_night_c.glb" \
+    "runtime/assets/models3d/maps/city_night_d.glb" \
+    "runtime/assets/models3d/maps/north_road_a.glb" \
+    "runtime/assets/models3d/maps/north_road_b.glb" \
+    "runtime/assets/models3d/maps/north_road_c.glb" \
+    "runtime/assets/models3d/maps/outside.glb" \
+    "runtime/assets/models3d/maps/village.glb" \
+    "runtime/assets/models3d/maps/forest.glb" \
+    "runtime/assets/models3d/maps/tower.glb" \
+    "runtime/assets/models3d/maps/museum.glb" \
+    "runtime/assets/models3d/chars/zhoushu.glb" \
+    "runtime/assets/models3d/chars/xiaoman.glb" \
+    "runtime/assets/models3d/chars/enemy_gunner.glb" \
+    "runtime/assets/models3d/chars/enemy_shield.glb" \
+    "runtime/assets/models3d/chars/enemy_breaker.glb" \
+    "runtime/assets/models3d/chars/scavenger.glb" \
+    "runtime/assets/models3d/chars/dog.glb" \
+    "runtime/assets/models3d/chars/guard.glb" \
+    "runtime/assets/art/ui_ink.clip" \
+    "runtime/assets/art/ui_ink.png" \
     "runtime/assets/art/brand/game_logo_h.png" \
     "runtime/assets/art/brand/game_logo_v.png" \
     "runtime/assets/art/brand/team_logo_dark.png" \
     "runtime/assets/art/brand/team_badge.png" \
     "runtime/assets/art/brand/app_icon.png" \
-    "runtime/assets/art/sprites.clip" \
-    "runtime/assets/art/sprites_fe.clip" \
-    "runtime/assets/art/sprites_fe.png" \
-    "runtime/assets/art/slides/p01_01_curtain.png" \
-    "runtime/assets/art/tex_diorama_ming.clip" \
-    "runtime/assets/art/tex_diorama_ming.png" \
-    "runtime/assets/art/diorama_cutouts.clip" \
-    "runtime/assets/art/diorama_cutouts.png" \
-    "runtime/assets/art/cutscene_cuff_rig.clip" \
-    "runtime/assets/art/cutscene_cuff_rig.png" \
-    "runtime/assets/art/props_ming.clip" \
-    "runtime/assets/art/props_ming.png" \
-    "runtime/assets/art/actors_extra.clip" \
-    "runtime/assets/art/actors_extra.png" \
-    "runtime/assets/art/vfx_craft_art.clip" \
-    "runtime/assets/art/vfx_craft_art.png" \
-    "runtime/assets/art/bg_escort_ridge.png" \
-    "runtime/assets/art/props_second_half.clip" \
-    "runtime/assets/art/props_second_half.png" \
-    "runtime/assets/art/scene_dark_pixel.clip" \
-    "runtime/assets/art/scene_dark_pixel.png" \
-    "runtime/assets/art/actors-hd.clip" \
-    "runtime/assets/art/actors-hd.png" \
-    "runtime/assets/art/actors_zhoushu_anim.clip" \
-    "runtime/assets/art/actors_zhoushu_anim.png" \
-    "runtime/assets/art/actors_xiaoman_anim.clip" \
-    "runtime/assets/art/actors_xiaoman_anim.png" \
-    "runtime/assets/art/actors_duo_anim.clip" \
-    "runtime/assets/art/actors_duo_anim.png" \
-    "runtime/assets/art/actors_enemies_anim.clip" \
-    "runtime/assets/art/actors_enemies_anim.png" \
-    "runtime/assets/art/vfx_ming_fx.clip" \
-    "runtime/assets/art/vfx_ming_fx.png" \
-    "runtime/assets/art/zhoushu-run.png" \
-    "runtime/assets/art/xiaoman-run.png" \
-    "runtime/assets/art/zhoushu-run-transition.png" \
-    "runtime/assets/art/xiaoman-run-transition.png" \
-    "runtime/assets/art/zhoushu-slide.png" \
     "runtime/assets/font/lxgw-neo-zhisong.ttf" \
     "runtime/assets/font/longcang-brush.ttf" \
     "runtime/assets/audio/combat/shot.ogg" \

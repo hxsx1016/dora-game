@@ -19,7 +19,7 @@
 
 ## 二、本分支独占交付物
 
-1. **背负姿态插件**：[carry_pose.ts](../../Script/watch/fe/renderer/carry_pose.ts) / [carry_pose.lua](../../Script/watch/fe/renderer/carry_pose.lua)
+1. **背负姿态插件**：`carry_pose.ts` / `carry_pose.lua`
    - 保持序章像素风，完整区分牵手过平路（两种步幅 + 青布补线袖口交握）、高石阶蹲背攀爬（`0.45s` 上背过渡）、常规背负战斗移动（贴合周戍单碰撞体、平滑阻尼转身、压隐原生 `actor_child` 消除半空蹬腿穿帮）、换弹肩后探手联动以及第三段工台放下与重新背起。
 2. **3×3 慢时连线换弹全速 UI 插件**：[reload_wheel.ts](../../Script/watch/fe/ui/reload_wheel.ts) / [reload_wheel.lua](../../Script/watch/fe/ui/reload_wheel.lua)
    - 延续序章像素风冷素宣纸与墨线视觉，侧向智能避让停靠保证周戍、探手小满与远处敌人同框；

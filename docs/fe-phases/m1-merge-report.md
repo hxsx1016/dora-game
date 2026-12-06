@@ -37,16 +37,16 @@ Wave 1 三条分支严格遵守防冲突所有权矩阵，因此 Git 层零文�
 2. **过场接管时 HUD 文本与准星透穿修复**（[frontend.ts](../../Script/watch/fe/frontend.ts)）：
    - 原管线先执行 `hud.draw`（向 `order=10` 的 `TextPool` 写入体力/章名文本）再执行 `drawCutsceneOverlay`，导致 `P01` 睁眼黑场、`P02` 墙影滚碗、`P03`/`P05`/`G05` 等过场上出现 HUD 文字与战斗准星透穿；
    - 改为先判定 `drawCutsceneOverlay`，当过场接管（`cutsceneHandled === true`）时同帧跳过常规 HUD 与战斗准星绘制；普通实景态与正式 `P02` 逃柜红晕态保持原序不受影响。
-3. **背负 / 攀爬 / 工台放下态消除原生同伴孤儿脚影**（[actors.ts](../../Script/watch/fe/renderer/actors.ts)、[frontend.ts](../../Script/watch/fe/frontend.ts)）：
+3. **背负 / 攀爬 / 工台放下态消除原生同伴孤儿脚影**（`actors.ts`、[frontend.ts](../../Script/watch/fe/frontend.ts)）：
    - `CarryPosePlugin` 压隐 `actor_child` 精灵时，`actors.ts` 此前已在 `fgDraw` 先绘出远端小满椭圆阴影；为 `ActorsRenderer.drawAll` 增设可选参数 `suppressPartner = false`，在背负/攀爬/工台/远距排演牵手时一并跳过原生同伴精灵与脚影（真实近距牵手保持原生小满绘制）。
-4. **补线青布袖口色板单一真源统一**（[prologue_intro.ts](../../Script/watch/fe/cutscenes/prologue_intro.ts)、[carry_pose.ts](../../Script/watch/fe/renderer/carry_pose.ts)、[craft_bench.ts](../../Script/watch/fe/ui/craft_bench.ts)）：
+4. **补线青布袖口色板单一真源统一**（`prologue_intro.ts`、`carry_pose.ts`、[craft_bench.ts](../../Script/watch/fe/ui/craft_bench.ts)）：
    - 统一以 `fe-01` 的 `cuff_shots.CUFF_PALETTE` 为唯一真源（`indigoBase`、`stitchThread`、6 针斜补线口径），消除 `fe-01` / `fe-02` / `fe-03` 各自硬编码袖口 RGB 与针数微小漂移，为 Wave 2 `fe-06` 的 `E02` 博物馆回柜奠定同源基础。
 5. **B2 后端工台事件与 `atBench` 契约补齐**（[audio.ts](../../Script/watch/fe/audio.ts)、[contract.ts](../../Script/watch/fe/contract.ts)）：
    - `audio.ts` 新增监听 `benchCraft`（`craft_done.wav`）与 `benchRejected`（`craft_insufficient.wav`），修复 `craft_bench.ts` 依赖后端音频事件导致实机联调静默的风险；
    - `contract.ts` 的 `backCarry.atBench` 在无独立字段时自动回退至 `craftBench.active`，并在 `deriveVisualMode` 显式列出 `escort2`–`escort5`。
-6. **B2 护送段明朝底图映射补齐**（[ming_audit.ts](../../Script/watch/fe/renderer/ming_audit.ts)）：
+6. **B2 护送段明朝底图映射补齐**（`ming_audit.ts`）：
    - 在 `FALLBACK_MING_BACKDROPS` 补充 `escort2`/`escort3` → `bgFar_checkpoint`、`escort4` → `bgFar_forest`、`escort5` → `bgFar_tower`，避免 B2 新房落回街道底图或退化渲染。
-7. **明朝红线高危赛博遗留 M1 清理（`MING-01` / `MING-02`）**（[theme.ts](../../Script/watch/fe/theme.ts)、[stage.ts](../../Script/watch/fe/renderer/stage.ts)）：
+7. **明朝红线高危赛博遗留 M1 清理（`MING-01` / `MING-02`）**（[theme.ts](../../Script/watch/fe/theme.ts)、`stage.ts`）：
    - 全 8 房关闭 `showSearchlights`（彻底杜绝现代探照灯）；
    - 将 `stage.ts` `drawCoverBlock` 的冰青全息护盾竖条与强蓝光晕改为克制的木沿/砖沿微亮边线。
 8. **编译产物 Lua `require` 路径全仓对齐**：

@@ -372,7 +372,9 @@ jobs:
                   "assets/Script/watch/fe/ui/reload_glyph.lua",
                   "assets/Script/watch/targets/android/index.lua",
                   "assets/gamecontrollerdb.txt",
-                  "assets/assets/art/title.png",
+                  "assets/assets/art/ui_ink.png",
+                  "assets/assets/models3d/maps/title_diorama.glb",
+                  "assets/assets/models3d/chars/zhoushu.glb",
                   "assets/assets/art/brand/app_icon.png",
                   "assets/assets/art/brand/game_logo_h.png",
                   "assets/assets/art/brand/game_logo_v.png",
@@ -391,6 +393,7 @@ jobs:
                   "assets/Script/Lib/Agent/DoraAgent.lua",
                   "assets/Script/Lib/Dora/zh-Hans/Dora.d.tl",
                   "assets/assets/xiaoman3d/manifest.json",
+                  "assets/assets/models3d/maps/map_manifest.json",
               )
               for req in required:
                   assert req in names, f"[android-universal] Missing required APK asset: {req}"
