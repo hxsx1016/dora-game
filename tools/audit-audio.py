@@ -13,9 +13,13 @@
 from __future__ import annotations
 
 import array
+import concurrent.futures
 import math
+import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -174,6 +178,51 @@ def collect_code_audio_refs() -> set[str]:
     return refs
 
 
+def deep_inspect_ogg_ffmpeg(
+    ffmpeg: str, path: Path, rel: str, channels: int, sr: int, is_loop: bool
+) -> Tuple[List[str], List[str]]:
+    errs: List[str] = []
+    warns: List[str] = []
+    try:
+        raw = subprocess.check_output(
+            [
+                ffmpeg, "-hide_banner", "-loglevel", "error",
+                "-i", str(path), "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
+            ],
+            stderr=subprocess.PIPE,
+        )
+        samples = array.array("f")
+        samples.frombytes(raw)
+        if sys.byteorder == "big":
+            samples.byteswap()
+        if not samples:
+            errs.append(f"[OGG解码空波形] {rel}")
+            return errs, warns
+        max_abs = max(abs(min(samples)), abs(max(samples)))
+        pk = lin_to_db(max_abs)
+        if pk > -0.5:
+            errs.append(f"[OGG解码削波风险] {rel}: Peak={pk:.2f} dBFS")
+        ch = max(1, int(channels))
+        nf = len(samples) // ch
+        if is_loop and nf > 10:
+            seam = max(abs(samples[c] - samples[(nf - 1) * ch + c]) for c in range(ch))
+            if seam > 0.025:
+                errs.append(f"[OGG循环接缝跳变] {rel}: seam={seam:.5f}")
+        elif rel in BGM_LOOP_POINTS and nf > 10:
+            lp_sec = BGM_LOOP_POINTS[rel]
+            lp_idx = min(nf - 1, int(round(lp_sec * sr)))
+            ref_idx = lp_idx - 1 if lp_idx > 0 else 0
+            seam = max(
+                abs(samples[ref_idx * ch + c] - samples[(nf - 1) * ch + c])
+                for c in range(ch)
+            )
+            if seam > 0.025:
+                errs.append(f"[BGM循环点接缝跳变] {rel} (@{lp_sec:.1f}s): seam={seam:.5f}")
+    except Exception as exc:
+        warns.append(f"[OGG深度解码跳过] {rel}: {exc}")
+    return errs, warns
+
+
 def main() -> int:
     errors: List[str] = []
     warnings: List[str] = []
@@ -190,15 +239,21 @@ def main() -> int:
     try:
         import numpy as np
         import soundfile as sf
-        has_deep = True
+        deep_mode = "SOUNDFILE"
     except Exception:
-        has_deep = False
+        np = None
+        sf = None
+        ffmpeg_bin = shutil.which("ffmpeg")
+        deep_mode = "FFMPEG" if ffmpeg_bin else "STDLIB"
+    else:
+        ffmpeg_bin = None
 
     wav_count = 0
     ogg_count = 0
     loop_count = 0
     total_bytes = 0
     dir_counts: Dict[str, int] = {}
+    ffmpeg_jobs: List[Tuple[Path, str, int, int, bool]] = []
 
     for p in all_files:
         rel = p.relative_to(AUDIO_ROOT).as_posix()
@@ -247,7 +302,7 @@ def main() -> int:
                 min_dur = 0.5 if rel in SHORT_ACTION_LOOPS else 6.0
                 if info["dur"] < min_dur:
                     errors.append(f"[OGG循环过短] {rel}: dur={info['dur']:.2f}s (< {min_dur:.1f}s)")
-            if has_deep:
+            if deep_mode == "SOUNDFILE":
                 try:
                     data, dsr = sf.read(str(p), dtype="float64")
                     pk = lin_to_db(float(np.max(np.abs(data))))
@@ -267,6 +322,17 @@ def main() -> int:
                             errors.append(f"[BGM循环点接缝跳变] {rel} (@{lp_sec:.1f}s): seam={seam:.5f}")
                 except Exception as exc:
                     warnings.append(f"[OGG深度解码跳过] {rel}: {exc}")
+            elif deep_mode == "FFMPEG" and ffmpeg_bin:
+                ffmpeg_jobs.append((p, rel, int(info["channels"]), int(info["sr"]), is_loop))
+
+    if ffmpeg_jobs and ffmpeg_bin:
+        workers = min(8, os.cpu_count() or 4)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for j_errs, j_warns in pool.map(
+                lambda job: deep_inspect_ogg_ffmpeg(ffmpeg_bin, *job), ffmpeg_jobs
+            ):
+                errors.extend(j_errs)
+                warnings.extend(j_warns)
 
     # 双向代码引用完整性核对
     code_refs = collect_code_audio_refs()
@@ -291,7 +357,7 @@ def main() -> int:
     dir_summary = ", ".join(f"{k}={v}" for k, v in sorted(dir_counts.items()))
     print(
         f"音频声学审计通过：共 {len(all_files)} 份资产（OGG={ogg_count}, WAV={wav_count}, "
-        f"无缝循环={loop_count}, 体积={total_bytes / (1024 * 1024):.1f} MB, 深度解码={'ON' if has_deep else 'STDLIB'}）"
+        f"无缝循环={loop_count}, 体积={total_bytes / (1024 * 1024):.1f} MB, 深度解码={deep_mode}）"
     )
     print(f"  目录分布：{dir_summary}")
     print(f"  代码静态引用覆盖：{len(code_refs)} 项 0 缺失。")
