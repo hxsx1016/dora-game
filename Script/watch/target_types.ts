@@ -80,6 +80,7 @@ export interface ReleaseConfig {
     isRelease?: boolean;
     version?: string;
     portableSave?: boolean;
+    /** @deprecated 三端已统一布局；保留字段只为兼容旧引导脚本/打包脚本。 */
     saveLayout?: "portable" | "legacy";
     saveFallbackReason?: string;
     migratedFrom?: string;

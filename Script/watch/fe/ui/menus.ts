@@ -26,7 +26,6 @@ import {
     ZERO_SAFE_INSETS,
     canQuitApp,
     canToggleFullscreen,
-    getReleaseConfig,
 } from "Script/watch/platform";
 import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
@@ -794,10 +793,13 @@ export class MenuRenderer {
         this.sessionLabel = roomKey !== "" ? themeOf(roomKey).shortNameZh : "";
     }
 
-    setArchiveState(archive: { childCleared: boolean; soldierCleared: boolean; museumSeen: boolean }): void {
+    setArchiveState(archive: { childCleared: boolean; soldierCleared: boolean; museumSeen: boolean; museumPhase?: string }): void {
         this.archiveChildCleared = archive.childCleared === true;
         this.archiveSoldierCleared = archive.soldierCleared === true;
         this.archiveMuseumSeen = archive.museumSeen === true;
+        const mp = archive.museumPhase;
+        this.archiveMuseumInProgress = mp === "well_reflect" || mp === "hall_walk" || mp === "lamp_turn" || mp === "return_cabinet";
+        this.syncContinueState();
     }
 
     getChapterCount(): number {
@@ -845,10 +847,15 @@ export class MenuRenderer {
     private pauseShowSaves = false;
     private unsavedExit?: MenuAction;
     private unsavedExitSel = 1;
+    private archiveMuseumInProgress = false;
     private titleConfirmNewGame = false;
     private titleConfirmSel = 1;
     private titleTutorialPrompt = false;
     private titleTutorialSel = 0;
+    /** 设置页「清除全部存档」确认状态（由 app 注入 onClearAllSaves 执行）。 */
+    private settingsClearConfirm = false;
+    private settingsClearSel = 1;
+    onClearAllSaves?: () => void;
     private saveConfirmKind: "" | "overwrite" | "delete" = "";
     private saveConfirmSlot: SaveSlotId = 1;
     private saveConfirmSel = 1;
@@ -928,12 +935,37 @@ export class MenuRenderer {
         return this.chapterMuseumConfirm;
     }
 
+    private syncContinueState(): void {
+        // 「继续游戏」对齐主流单机：自动档或手动槽取最近一次保存；无局中档但馆内中途退出过则接续博物馆。
+        let best: SaveSlotSummary | undefined;
+        let i = 0;
+        for (i = 0; i < this.saveSlots.length; i++) {
+            const slot = this.saveSlots[i];
+            if (!slot.exists) {
+                continue;
+            }
+            if (best === undefined || slot.savedAt > best.savedAt) {
+                best = slot;
+            }
+        }
+        if (best !== undefined) {
+            this.hasSession = true;
+            this.sessionRoute = best.route;
+            this.setSessionRoomKey(best.roomKey);
+        } else if (this.archiveMuseumInProgress) {
+            this.hasSession = true;
+            this.sessionRoute = "";
+            this.setSessionRoomKey("museum");
+        } else {
+            this.hasSession = false;
+            this.sessionRoute = "";
+            this.setSessionRoomKey("");
+        }
+    }
+
     refreshSaveSlots(): void {
         this.saveSlots = listSaveSlots();
-        const auto = this.saveSlots[0];
-        this.hasSession = auto.exists;
-        this.sessionRoute = auto.exists ? auto.route : "";
-        this.setSessionRoomKey(auto.exists ? auto.roomKey : "");
+        this.syncContinueState();
     }
 
     openSaves(fromPause: boolean = false): void {
@@ -950,6 +982,8 @@ export class MenuRenderer {
 
     openSettings(): void {
         this.settingsSelected = 0;
+        this.settingsClearConfirm = false;
+        this.settingsClearSel = 1;
         this.titleConfirmNewGame = false;
         this.resetInput();
     }
@@ -1223,7 +1257,7 @@ export class MenuRenderer {
             return this.drawSavesPanel(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, false, false);
         }
         if (screen === "settings") {
-            if (this.drawPauseSettings(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h)) {
+            if (this.drawPauseSettings(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h, true)) {
                 return { type: "backTitle" };
             }
             return { type: "none" };
@@ -1504,7 +1538,7 @@ export class MenuRenderer {
                 w,
                 h,
                 "开启新旅程",
-                "当前已有自动存档，开始新游戏将覆盖自动存档（手动槽位保留）。",
+                "开始新游戏会从序章重新开始并覆盖自动存档；手动槽位与已解锁内容（通关记录、时间穿梭器、博物馆）保留。",
                 "确认开始",
                 "取消返回",
                 this.titleConfirmSel,
@@ -1536,7 +1570,7 @@ export class MenuRenderer {
             const id = items[idx].id;
             if (id === "continue") { this.emitSound("start"); return { type: "continue" }; }
             if (id === "start") {
-                if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
+                if (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing") {
                     this.titleConfirmNewGame = true;
                     this.titleConfirmSel = 1;
                     this.emitSound("confirm");
@@ -1775,7 +1809,7 @@ export class MenuRenderer {
                 w,
                 h,
                 "开启新旅程",
-                "当前已有自动存档，开始新游戏将覆盖自动存档（手动槽位保留）。",
+                "开始新游戏会从序章重新开始并覆盖自动存档；手动槽位与已解锁内容（通关记录、时间穿梭器、博物馆）保留。",
                 "确认开始",
                 "取消返回",
                 this.titleConfirmSel,
@@ -1807,7 +1841,7 @@ export class MenuRenderer {
             const id = items[idx].id;
             if (id === "continue") { this.emitSound("start"); return { type: "continue" }; }
             if (id === "start") {
-                if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
+                if (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing") {
                     this.titleConfirmNewGame = true;
                     this.titleConfirmSel = 1;
                     this.emitSound("confirm");
@@ -2136,7 +2170,6 @@ export class MenuRenderer {
         uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 208));
 
         const target = getActiveTarget();
-        const isPortableSave = getReleaseConfig()?.saveLayout === "portable";
         const portrait = isPortraitCanvas(w, h);
         const pfr = computePortraitFrame(w, h, frame.safe);
         const marginX = portrait ? pfr.marginX : Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
@@ -2144,9 +2177,7 @@ export class MenuRenderer {
         texts.put("lg", fromPause ? "存取档案" : "读取存档", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const subDesc = fromPause
             ? (canSave ? "自动存档随进度更新 · 可存入或读取三处手动槽位" : "当前段落仅可读取或清理已有存档")
-            : (isPortableSave
-                ? "便携目录 saves/ · 支持自动存档与三处独立槽位"
-                : "本机存档 · 支持自动存档与三处独立槽位");
+            : "存档保存在本机 · 支持自动存档与三处独立槽位";
         if (portrait) {
             texts.put("xs", subDesc, marginX, topHeadY - 28, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
         } else {
@@ -2678,7 +2709,7 @@ export class MenuRenderer {
         if (frame.click && hitStation >= 0) {
             this.chapterSelected = hitStation;
         } else if (keys.left || keys.right || keys.up || keys.down) {
-            this.chapterSelected = this.navigateChapterPortrait(this.chapterSelected, keys);
+            this.chapterSelected = this.navigateChapter(this.chapterSelected, keys);
         } else if (frame.wheelY > 0.1 || frame.wheelY < -0.1) {
             const step = frame.wheelY > 0.1 ? -1 : 1;
             this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
@@ -3725,14 +3756,29 @@ export class MenuRenderer {
         texts: TextPool,
         w: number,
         h: number,
+        allowClearAll: boolean = false,
     ): boolean {
+        if (this.settingsClearConfirm) {
+            return this.drawSettingsClearConfirm(frame, uiDraw, uiInkDraw, uiArt, texts, w, h);
+        }
         if (frame.back) {
             this.emitSound("back");
             return true;
         }
 
         const target = getActiveTarget();
-        const rows = target.settingsRows();
+        const rows = target.settingsRows().slice();
+        // 「清除全部存档」只在标题设置页出现，插在「返回」上方作为纯动作行（避免误解为放弃当前局）。
+        if (allowClearAll) {
+            const backIdx = rows.findIndex(r => r.id === "back");
+            const clearRow = { id: "clearSaves", title: "清除全部存档" };
+            if (backIdx >= 0) {
+                rows.splice(backIdx, 0, clearRow);
+            } else {
+                rows.push(clearRow);
+            }
+        }
+        const isActionRow = (id: string): boolean => id === "back" || id === "clearSaves";
         const s = input.settings;
         if (this.settingsSelected >= rows.length) {
             this.settingsSelected = 0;
@@ -3785,7 +3831,7 @@ export class MenuRenderer {
             ? (panelX + panelW - 62)
             : (panelX + panelW - (touchRows ? 145 : 96));
         const hoverRow = hitIndex(boxes, frame.pointer, frame.inside);
-        const wheelOnValueRow = frame.wheelY !== 0 && hoverRow >= 0 && rows[hoverRow].id !== "back";
+        const wheelOnValueRow = frame.wheelY !== 0 && hoverRow >= 0 && !isActionRow(rows[hoverRow].id);
         const prevSetSel = this.settingsSelected;
         this.settingsSelected = this.verticalSelection(this.settingsSelected, boxes, frame, !wheelOnValueRow);
         if (this.settingsSelected !== prevSetSel) {
@@ -3793,6 +3839,13 @@ export class MenuRenderer {
         }
 
         const applyDelta = (rowId: string, delta: number): boolean => {
+            if (rowId === "clearSaves") {
+                this.settingsClearConfirm = true;
+                this.settingsClearSel = 1;
+                this.emitSound("confirm");
+                this.resetInput();
+                return false;
+            }
             const res = target.applySettingsDelta(rowId, delta, s, input);
             if (res === "back") {
                 this.emitSound("back");
@@ -3862,35 +3915,41 @@ export class MenuRenderer {
                 0.08,
             );
 
-            const rawVal = target.settingsValueText(row.id, s, input.inputMode);
-            // 竖屏把「（横屏生效）」移进行标题，值区保持短文本，避免 112 单位宽内被截断成省略号。
-            const val = rawVal;
-            if (val !== "") {
-                const hoverDec = hoverRow === i && frame.pointer.x >= decMinX && frame.pointer.x < incMinX;
-                const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
-                const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
-                if (frame.mode === "touch") {
-                    const decRect = portrait
-                        ? Rect(decMinX - 6, box.y + 2, 48, box.height - 4)
-                        : Rect(decMinX, box.y + 2, 46, box.height - 4);
-                    const incRect = portrait
-                        ? Rect(incMinX - 4, box.y + 2, 48, box.height - 4)
-                        : Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4);
-                    uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
-                    uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
-                    texts.put(signBucket, "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
-                    texts.put(signBucket, "+", incRect.x + incRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
-                    const valCenterX = portrait ? (decRect.x - 62) : ((decRect.x + decRect.width + incRect.x) * 0.5);
-                    const valStr = portrait ? fitVisualText(val, 124, 18) : val;
-                    texts.put(valBucket, valStr, valCenterX, cy, toColor(valCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.88, 0.08);
-                } else {
-                    if (hoverDec) {
-                        uiInkDraw.drawRect(Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
-                    } else if (hoverInc) {
-                        uiInkDraw.drawRect(Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
+            if (row.id === "clearSaves") {
+                // 纯动作按钮：不画 ‹ › / - + 步进控件，仅以朱砂警告标签提示需确认触发
+                const btnCol = active || hoverRow === i ? PALETTE.rouge : PALETTE.textDim;
+                texts.put(valBucket, "清除", panelX + panelW - (portrait ? 16 : 24), cy, toColor(btnCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
+            } else {
+                const rawVal = target.settingsValueText(row.id, s, input.inputMode);
+                // 竖屏把「（横屏生效）」移进行标题，值区保持短文本，避免 112 单位宽内被截断成省略号。
+                const val = rawVal;
+                if (val !== "") {
+                    const hoverDec = hoverRow === i && frame.pointer.x >= decMinX && frame.pointer.x < incMinX;
+                    const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
+                    const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
+                    if (frame.mode === "touch") {
+                        const decRect = portrait
+                            ? Rect(decMinX - 6, box.y + 2, 48, box.height - 4)
+                            : Rect(decMinX, box.y + 2, 46, box.height - 4);
+                        const incRect = portrait
+                            ? Rect(incMinX - 4, box.y + 2, 48, box.height - 4)
+                            : Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4);
+                        uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
+                        uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
+                        texts.put(signBucket, "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                        texts.put(signBucket, "+", incRect.x + incRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                        const valCenterX = portrait ? (decRect.x - 62) : ((decRect.x + decRect.width + incRect.x) * 0.5);
+                        const valStr = portrait ? fitVisualText(val, 124, 18) : val;
+                        texts.put(valBucket, valStr, valCenterX, cy, toColor(valCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.88, 0.08);
+                    } else {
+                        if (hoverDec) {
+                            uiInkDraw.drawRect(Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
+                        } else if (hoverInc) {
+                            uiInkDraw.drawRect(Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
+                        }
+                        const decorated = (active || hoverRow === i) ? ("‹  " + val + "  ›") : val;
+                        texts.put(valBucket, decorated, panelX + panelW - (portrait ? 16 : 24), cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
                     }
-                    const decorated = (active || hoverRow === i) ? ("‹  " + val + "  ›") : val;
-                    texts.put(valBucket, decorated, panelX + panelW - (portrait ? 16 : 24), cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
                 }
             }
         }
@@ -3904,7 +3963,7 @@ export class MenuRenderer {
         const isClampStepRow = (id: string): boolean => clampStepRowIds.indexOf(id) >= 0;
 
         if (frame.rightClick) {
-            if (hoverRow >= 0 && rows[hoverRow].id !== "back") {
+            if (hoverRow >= 0 && !isActionRow(rows[hoverRow].id)) {
                 this.settingsSelected = hoverRow;
                 applyDelta(rows[hoverRow].id, -1);
                 this.resetInput();
@@ -3924,8 +3983,8 @@ export class MenuRenderer {
         if (hit >= 0) {
             this.settingsSelected = hit;
             const rowId = rows[hit].id;
-            let clickDelta = isClampStepRow(rowId) ? 1 : 2;
-            if (rowId !== "back") {
+            let clickDelta = isActionRow(rowId) ? 0 : (isClampStepRow(rowId) ? 1 : 2);
+            if (!isActionRow(rowId)) {
                 if (frame.pointer.x >= decMinX && frame.pointer.x < incMinX) {
                     clickDelta = -1;
                 } else if (frame.pointer.x >= incMinX) {
@@ -3940,7 +3999,7 @@ export class MenuRenderer {
         }
         if (frame.keys.left || frame.prevTab) {
             const id = rows[this.settingsSelected].id;
-            if (id !== "back") {
+            if (!isActionRow(id)) {
                 applyDelta(id, -1);
                 this.resetInput();
             }
@@ -3948,7 +4007,7 @@ export class MenuRenderer {
         }
         if (frame.keys.right || frame.nextTab) {
             const id = rows[this.settingsSelected].id;
-            if (id !== "back") {
+            if (!isActionRow(id)) {
                 applyDelta(id, 1);
                 this.resetInput();
             }
@@ -3956,11 +4015,55 @@ export class MenuRenderer {
         }
         if (frame.keys.confirm) {
             const id = rows[this.settingsSelected].id;
-            if (applyDelta(id, isClampStepRow(id) ? 1 : 2)) {
+            if (applyDelta(id, isActionRow(id) ? 0 : (isClampStepRow(id) ? 1 : 2))) {
                 return true;
             }
             this.resetInput();
             return false;
+        }
+        return false;
+    }
+
+    /** 设置页「清除全部存档」二次确认；确认后由 app 执行清档并回标题。 */
+    private drawSettingsClearConfirm(
+        frame: MenuFrame,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        texts: TextPool,
+        w: number,
+        h: number,
+    ): boolean {
+        const res = this.drawConfirmDialog(
+            frame,
+            uiDraw,
+            uiInkDraw,
+            uiArt,
+            texts,
+            w,
+            h,
+            "清除全部存档",
+            "将先备份再清空跨局档案、自动存档与三个手动槽位。清除后回到序章，已解锁内容一并重置。",
+            "确认清除",
+            "取消",
+            this.settingsClearSel,
+            (sel: number) => {
+                this.settingsClearSel = sel;
+            },
+        );
+        if (res === "confirm") {
+            this.settingsClearConfirm = false;
+            this.emitSound("back");
+            this.resetInput();
+            if (this.onClearAllSaves !== undefined) {
+                this.onClearAllSaves();
+            }
+            return true;
+        }
+        if (res === "cancel") {
+            this.settingsClearConfirm = false;
+            this.emitSound("back");
+            this.resetInput();
         }
         return false;
     }

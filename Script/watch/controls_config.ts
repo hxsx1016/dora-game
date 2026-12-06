@@ -15,7 +15,6 @@ import {
     TOUCH_OPACITY_STEPS,
     TOUCH_SCALE_STEPS,
     VOLUME_STEPS,
-    getReleaseConfig,
 } from "Script/watch/target_types";
 
 export {
@@ -32,17 +31,13 @@ export {
 export const MODE_PREF_ORDER: InputModePref[] = ["auto", "kbm", "touch", "gamepad"];
 export const ANDROID_MODE_PREF_ORDER: InputModePref[] = ["auto", "touch", "kbm", "gamepad"];
 
+/** 旧版设置路径（只读兼容；新档统一写 settings.ini）。 */
 const DEFAULT_CONTROLS_FILE = "watch-save/controls.txt";
-const PORTABLE_SETTINGS_FILE = "settings.ini";
+const SETTINGS_FILE = "settings.ini";
 const LEGACY_TOUCH_FILE = "watch-save/touch.txt";
 const LEGACY_GAMEPAD_FILE = "watch-save/gamepad.txt";
 
 let customControlsFile = "";
-
-function isPortableLayout(): boolean {
-    const cfg = getReleaseConfig();
-    return cfg !== undefined && cfg.saveLayout === "portable";
-}
 
 export function setControlSettingsFile(path: string): void {
     customControlsFile = path;
@@ -52,7 +47,7 @@ export function getControlSettingsFile(): string {
     if (customControlsFile !== "") {
         return customControlsFile;
     }
-    return isPortableLayout() ? PORTABLE_SETTINGS_FILE : DEFAULT_CONTROLS_FILE;
+    return SETTINGS_FILE;
 }
 
 function isAbsolutePath(p: string): boolean {
@@ -217,12 +212,11 @@ export function loadControlSettings(): ControlSettings {
             return out;
         }
         if (customControlsFile === "") {
-            if (isPortableLayout()) {
-                const legacy = readSettingsText(resolvePath(DEFAULT_CONTROLS_FILE));
-                if (legacy !== undefined) {
-                    applyKvLines(legacy, out);
-                    return out;
-                }
+            // 统一布局读取回退：settings.ini 缺失时仍读旧版 watch-save/controls.txt（迁移失败/只读时）。
+            const legacy = readSettingsText(resolvePath(DEFAULT_CONTROLS_FILE));
+            if (legacy !== undefined) {
+                applyKvLines(legacy, out);
+                return out;
             }
             for (const file of [LEGACY_TOUCH_FILE, LEGACY_GAMEPAD_FILE]) {
                 const legacy = readSettingsText(resolvePath(file));
