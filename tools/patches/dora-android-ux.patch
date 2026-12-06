@@ -534,7 +534,7 @@ index 19a7004..2235996 100644
  
      case ACTION_SCROLL:
 diff --git a/Source/Basic/Application.cpp b/Source/Basic/Application.cpp
-index 211e28c..b6a9429 100644
+index d5c2b2a..d698526 100644
 --- a/Source/Basic/Application.cpp
 +++ b/Source/Basic/Application.cpp
 @@ -223,7 +223,25 @@ JNIEXPORT void JNICALL Java_org_ippclub_dorassr_MainActivity_nativeIDEInputFocus
@@ -622,10 +622,56 @@ index 211e28c..b6a9429 100644
  		case "Web"_hash:
  			setWebRuntimeState("stopping");
 diff --git a/Source/Basic/Director.cpp b/Source/Basic/Director.cpp
-index 64c8a68..2c70e69 100644
+index 64c8a68..801fa7a 100644
 --- a/Source/Basic/Director.cpp
 +++ b/Source/Basic/Director.cpp
-@@ -828,7 +828,9 @@ void Director::clearSystemUI() {
+@@ -555,23 +555,33 @@ void Director::doRender() {
+ 					_postNode->visit();
+ 					SharedRendererManager.flush();
+ 				}
+-				/* ui 3D node */
+-				if (_ui3D) {
++			});
++			/* ui 3D node (kept in dedicated view after Main/View3D/Surface3D, matching non-postEffect path) */
++			if (_ui3D) {
++				SharedView.pushBack("UI3D"_slice, [&]() {
++					bgfx::ViewId viewId = SharedView.getId();
++					bindCapture(viewId);
+ 					pushViewProjection(_ui3DCamera->getView(), [&]() {
+ 						bgfx::setViewTransform(viewId, nullptr, getViewProjection().m);
+ 						_ui3D->visit();
+ 						SharedRendererManager.flush();
+ 					});
+-				}
+-				/* ui node */
+-				if (_ui) {
+-					pushViewProjection(_uiCamera->getView(), [&]() {
+-						bgfx::setViewTransform(viewId, nullptr, getViewProjection().m);
+-						_ui->visit();
+-						SharedRendererManager.flush();
+-					});
+-				}
+-			});
++				});
++			}
++			/* render ui node */
++			if (_ui) {
++				SharedView.pushBack("UI"_slice, [&]() {
++					bgfx::ViewId viewId = SharedView.getId();
++					bindCapture(viewId);
++					if (_ui) {
++						pushViewProjection(_uiCamera->getView(), [&]() {
++							bgfx::setViewTransform(viewId, nullptr, getViewProjection().m);
++							_ui->visit();
++							SharedRendererManager.flush();
++						});
++					}
++				});
++			}
+ 		} else {
+ 			/* release unused RT */
+ 			if (_root) _root->grab(false);
+@@ -828,7 +838,9 @@ void Director::clearSystemUI() {
  		_systemUICamera = nullptr;
  	}
  #if BX_PLATFORM_ANDROID
@@ -671,3 +717,36 @@ index 5da1a72..c72998d 100644
  			Size visualSize = SharedApplication.getVisualSize();
  			Size winSize = SharedApplication.getWinSize();
  			_mouseDelta += Vec2{
+diff --git a/Source/Node/View3D.cpp b/Source/Node/View3D.cpp
+index 20dec52..cd55345 100644
+--- a/Source/Node/View3D.cpp
++++ b/Source/Node/View3D.cpp
+@@ -18,6 +18,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
+ #include "Node/Node3D.h"
+ #include "Node/Surface3D.h"
+ #include "Render/Camera.h"
++#include "Render/RenderTarget.h"
+ #include "Render/View.h"
+ 
+ #ifndef DORA_NO_RUST
+@@ -326,7 +327,19 @@ void View3D::render() {
+ 	SharedView.pushBack("View3D"_slice, [&]() {
+ 		bgfx::ViewId viewId = SharedView.getId();
+ 		bgfx::setViewClear(viewId, BGFX_CLEAR_DEPTH | BGFX_CLEAR_STENCIL, 0x00000000, 1.0f, 0);
+-		render3D(viewId);
++		if (RenderTarget::getCurrent() != nullptr && bgfx::getCaps()->originBottomLeft) {
++			// RenderTarget::submitAfterClear() applies revertY for offscreen GL/GLES FBOs,
++			// while this View3D pass targets the backbuffer; cancel revertY to keep 3D upright and winding valid.
++			Matrix unflipped = SharedDirector.getViewProjection();
++			Matrix revertY;
++			revertY.ktm() = ktm::scale3d(ktm::fvec3{1.0f, -1.0f, 1.0f});
++			Matrix::mulMtx(unflipped, revertY, unflipped);
++			SharedDirector.pushViewProjection(unflipped, [&]() {
++				render3D(viewId);
++			});
++		} else {
++			render3D(viewId);
++		}
+ 	});
+ }
+ 

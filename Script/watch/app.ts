@@ -63,8 +63,12 @@ let windowFocused = true;
 let lastKbmActivitySeq = 0;
 let lastAppliedIdle: boolean | undefined;
 let pendingWinSizeSaveTimer = -1;
-// 启动恢复上次窗口尺寸后，延迟几帧确认窗口没有超出当前桌面（换显示器/分辨率/DPI 时会超）。
-let pendingWindowFitProbe = -1;
+// 程序主动恢复窗口/切全屏期间暂缓 Size 防抖落盘，防止覆盖用户保存的窗口尺寸。
+let suppressWinSizeSaveUntil = 0;
+// 启动恢复窗口尺寸后检查引擎 C++ 层（SDL_GetDisplayUsableBounds）是否做了桌面适配钳制。
+let startupRequestedWinSize: { w: number; h: number } | undefined;
+let pendingWindowClampCheck = -1;
+let pendingWindowClampToast = "";
 let startupNoticeShown = false;
 let lastSafeSig = "";
 let safeProbeTimer = 0;
@@ -104,76 +108,50 @@ function randomRunSeed(): number {
     return Math.max(1, Math.floor(Math.abs(App.rand)) % 2147483646);
 }
 
-// 窗口自适应边界：恢复持久化窗口尺寸后，用窗口位置反推当前桌面尺寸并钳回可见范围。
-// 桌面尺寸没有公开 API；但 SDL 设置窗口尺寸后会把窗口居中到当前显示器，
-// 窗口比桌面大时窗口原点为负，可由 x = (桌面宽 - 窗口宽) / 2 反推桌面宽（主显示器原点为 0,0）。
-const WINDOW_FIT_PROBE_DELAY = 0.6;
-const WINDOW_FIT_MARGIN_W = 16;
-const WINDOW_FIT_MARGIN_H = 56;
-const WINDOW_FIT_MIN_W = 640;
-const WINDOW_FIT_MIN_H = 360;
-const WINDOW_FIT_MAX = 16384;
+// 窗口钳制与居中已下沉至引擎 C++ 补丁（Application::setupSdlWindow / setWinSize，
+// 基于 SDL_GetDisplayUsableBounds + SDL_GetWindowBordersSize 保持宽高比并多屏安全）；
+// 脚本层仅在启动恢复后比对实际尺寸，如被引擎大幅缩小则回写设置并在标题页提示。
+const WINDOW_CLAMP_CHECK_DELAY = 0.5;
 
-/** 根据窗口位置推断桌面尺寸，把超出桌面的窗口尺寸钳回可见范围；无需调整时返回 undefined。 */
-export function fitWindowSizeToDesktop(winW: number, winH: number, posX: number, posY: number): Size.Type | undefined {
-    if (!(winW > 0) || !(winH > 0)) {
-        return undefined;
-    }
-    let fitW = winW;
-    let fitH = winH;
-    // -1 是宿主未回报窗口位置时的占位值，不能当作“窗口在屏幕外”。
-    if (posX < -2) {
-        const desktopW = Math.round(posX * 2 + winW);
-        if (desktopW >= WINDOW_FIT_MIN_W && desktopW <= WINDOW_FIT_MAX && desktopW < fitW) {
-            fitW = Math.max(WINDOW_FIT_MIN_W, desktopW - WINDOW_FIT_MARGIN_W);
-        }
-    }
-    if (posY < -2) {
-        const desktopH = Math.round(posY * 2 + winH);
-        if (desktopH >= WINDOW_FIT_MIN_H && desktopH <= WINDOW_FIT_MAX && desktopH < fitH) {
-            fitH = Math.max(WINDOW_FIT_MIN_H, desktopH - WINDOW_FIT_MARGIN_H);
-        }
-    }
-    if (fitW >= winW - 1 && fitH >= winH - 1) {
-        return undefined;
-    }
-    return Size(Math.round(fitW), Math.round(fitH));
-}
-
-function scheduleWindowFitProbe(): void {
+function scheduleWindowClampCheck(reqW: number, reqH: number): void {
     if (!isDesktopNative() || !canToggleFullscreen() || testViewportOverride !== undefined) {
         return;
     }
-    pendingWindowFitProbe = WINDOW_FIT_PROBE_DELAY;
+    startupRequestedWinSize = { w: reqW, h: reqH };
+    pendingWindowClampCheck = WINDOW_CLAMP_CHECK_DELAY;
 }
 
-function runWindowFitProbe(frameDt: number): void {
-    if (pendingWindowFitProbe < 0) {
+function runWindowClampCheck(frameDt: number): void {
+    if (pendingWindowClampCheck < 0) {
         return;
     }
-    pendingWindowFitProbe -= frameDt;
-    if (pendingWindowFitProbe > 0) {
+    pendingWindowClampCheck -= frameDt;
+    if (pendingWindowClampCheck > 0) {
         return;
     }
-    pendingWindowFitProbe = -1;
+    pendingWindowClampCheck = -1;
+    const req = startupRequestedWinSize;
+    startupRequestedWinSize = undefined;
+    if (req === undefined) {
+        return;
+    }
     try {
         if (App.fullScreen) {
             return;
         }
         const ws = App.winSize;
-        const pos = App.winPosition;
-        const fitted = fitWindowSizeToDesktop(ws.width, ws.height, pos.x, pos.y);
-        if (fitted === undefined) {
+        if (ws.width < 640 || ws.height < 360) {
             return;
         }
-        App.winSize = fitted;
-        if (input !== undefined) {
-            input.settings.winWidth = Math.round(fitted.width);
-            input.settings.winHeight = Math.round(fitted.height);
-            saveControlSettings(input.settings);
-        }
-        if (fe !== undefined && ws.width > 0 && fitted.width < ws.width * 0.85) {
-            fe.showToast("窗口超出屏幕，已自动缩小", 3.5);
+        const actualW = Math.round(ws.width);
+        const actualH = Math.round(ws.height);
+        if (actualW < req.w * 0.85 || actualH < req.h * 0.85) {
+            if (input !== undefined) {
+                input.settings.winWidth = actualW;
+                input.settings.winHeight = actualH;
+                saveControlSettings(input.settings);
+            }
+            pendingWindowClampToast = "窗口已按当前屏幕适配尺寸";
         }
     } catch {
         // 无头或宿主不支持窗口操作时静默跳过
@@ -241,6 +219,8 @@ function toggleFullscreen(): boolean {
     }
     try {
         const next = !App.fullScreen;
+        suppressWinSizeSaveUntil = appClock + 1.0;
+        pendingWinSizeSaveTimer = -1;
         App.fullScreen = next;
         if (input !== undefined) {
             input.settings.fullscreen = next;
@@ -764,15 +744,21 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
         try {
             if (input.settings.fullscreen) {
                 if (!App.fullScreen) {
+                    suppressWinSizeSaveUntil = appClock + 1.2;
+                    pendingWinSizeSaveTimer = -1;
                     App.fullScreen = true;
                 }
             } else if (input.settings.winWidth >= 640 && input.settings.winHeight >= 360) {
+                const reqW = input.settings.winWidth;
+                const reqH = input.settings.winHeight;
                 const curSize = App.winSize;
-                if (Math.abs(curSize.width - input.settings.winWidth) > 2
-                    || Math.abs(curSize.height - input.settings.winHeight) > 2) {
-                    App.winSize = Size(input.settings.winWidth, input.settings.winHeight);
-                    // 上次的窗口尺寸可能来自更大的显示器；几帧后按当前桌面钳回可见范围。
-                    scheduleWindowFitProbe();
+                if (Math.abs(curSize.width - reqW) > 2
+                    || Math.abs(curSize.height - reqH) > 2) {
+                    suppressWinSizeSaveUntil = appClock + 1.2;
+                    pendingWinSizeSaveTimer = -1;
+                    App.winSize = Size(reqW, reqH);
+                    // 引擎 C++ 层会按当前显示器可用区等比钳制；稍后核对实际尺寸并在标题页提示。
+                    scheduleWindowClampCheck(reqW, reqH);
                 }
             }
         } catch {
@@ -846,7 +832,7 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
                 viewH = curH;
                 applySize();
             }
-            if (input !== undefined && isDesktopNative()) {
+            if (input !== undefined && isDesktopNative() && appClock >= suppressWinSizeSaveUntil) {
                 pendingWinSizeSaveTimer = 0.45;
             }
             return;
@@ -855,6 +841,8 @@ export function start(parent: Node.Type, _initialMode: number = 1, startScreen: 
             return;
         }
         if (settingName === "FullScreen") {
+            suppressWinSizeSaveUntil = appClock + 0.8;
+            pendingWinSizeSaveTimer = -1;
             try {
                 input.settings.fullscreen = App.fullScreen;
                 saveControlSettings(input.settings);
@@ -1344,7 +1332,7 @@ function tick(frameDt: number): void {
         return;
     }
     const prevInputMode = input.inputMode;
-    runWindowFitProbe(frameDt);
+    runWindowClampCheck(frameDt);
     syncFrameAdapters(frameDt);
     input.update(frameDt);
     if (input.inputMode !== prevInputMode) {
@@ -1409,7 +1397,13 @@ function tick(frameDt: number): void {
             fe.showToast("已自动迁移旧存档至 saves 目录", 3.5);
         } else if (profileStatus === "corrupt" || profileStatus === "unsupported") {
             fe.showToast(profileStatus === "unsupported" ? "主档案版本不兼容" : "主档案损坏", 4.5);
+        } else if (pendingWindowClampToast !== "") {
+            fe.showToast(pendingWindowClampToast, 3.5);
+            pendingWindowClampToast = "";
         }
+    } else if (pendingWindowClampToast !== "" && fe !== undefined && fe.screen === "title" && fe.getToastText() === "") {
+        fe.showToast(pendingWindowClampToast, 3.5);
+        pendingWindowClampToast = "";
     }
     if (input.artifactTogglePressed) {
         input.artifactTogglePressed = false;
