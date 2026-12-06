@@ -60,26 +60,26 @@ const BGM_CATALOG: Record<string, BgmSpec> = {
 };
 
 const SOLDIER_STONE_STEPS: readonly string[] = [
-    FOL_ROOT + "step_soldier_stone_1.wav",
-    FOL_ROOT + "step_soldier_stone_2.wav",
-    FOL_ROOT + "step_soldier_stone_3.wav",
+    FOL_ROOT + "step_soldier_stone_1.ogg",
+    FOL_ROOT + "step_soldier_stone_2.ogg",
+    FOL_ROOT + "step_soldier_stone_3.ogg",
 ];
 const CHILD_STONE_STEPS: readonly string[] = [
-    FOL_ROOT + "step_child_stone_1.wav",
-    FOL_ROOT + "step_child_stone_2.wav",
-    FOL_ROOT + "step_child_stone_3.wav",
+    FOL_ROOT + "step_child_stone_1.ogg",
+    FOL_ROOT + "step_child_stone_2.ogg",
+    FOL_ROOT + "step_child_stone_3.ogg",
 ];
 const CHILD_MOSS_STEPS: readonly string[] = [
-    FOL_ROOT + "step_child_moss_1.wav",
-    FOL_ROOT + "step_child_moss_2.wav",
+    FOL_ROOT + "step_child_moss_1.ogg",
+    FOL_ROOT + "step_child_moss_2.ogg",
 ];
 const CHILD_WATER_STEPS: readonly string[] = [
-    FOL_ROOT + "step_child_water_1.wav",
-    FOL_ROOT + "step_child_water_2.wav",
+    FOL_ROOT + "step_child_water_1.ogg",
+    FOL_ROOT + "step_child_water_2.ogg",
 ];
 const RAIDER_SPOT_CUES: readonly string[] = [
-    NPC_ROOT + "raider_spot_1.wav",
-    NPC_ROOT + "raider_spot_2.wav",
+    NPC_ROOT + "raider_spot_1.ogg",
+    NPC_ROOT + "raider_spot_2.ogg",
 ];
 
 function clamp01(v: number): number {
@@ -522,18 +522,18 @@ export class SoundscapeDirector {
         // 2. 城门 45 秒守点绞盘铁链拉升音 + 启止落锁 + 第 12s 破棚布坠落
         if ((key === "gate" || key === "city_night") && phase === "gate-hold") {
             if (this.prevPhase !== "gate-hold") {
-                audio.playFoley("gate:winch_start", CMB_ROOT + "gate_winch_start.wav", 0.80, -0.25, 250);
+                audio.playFoley("gate:winch_start", CMB_ROOT + "gate_winch_start.ogg", 0.80, -0.25, 250);
                 this.gateTarpPlayed = false;
             }
             const progress = clamp01(p.gateTick / 2700);
             audio.setSceneAmbience("scene_winch_chain", "ambience", AMB_ROOT + "gate_winch_chain_loop.ogg", 0.26 + progress * 0.16);
             if (!this.gateTarpPlayed && p.gateTick >= 720) {
                 this.gateTarpPlayed = true;
-                audio.playFoley("gate:tarp_fall", CMB_ROOT + "gate_tarp_fall.wav", 0.72, 0.18, 500);
+                audio.playFoley("gate:tarp_fall", CMB_ROOT + "gate_tarp_fall.ogg", 0.72, 0.18, 500);
             }
         } else {
             if ((key === "gate" || key === "city_night") && this.prevPhase === "gate-hold" && phase === "gate-send") {
-                audio.playFoley("gate:winch_lock", CMB_ROOT + "gate_winch_lock.wav", 0.88, -0.1, 250);
+                audio.playFoley("gate:winch_lock", CMB_ROOT + "gate_winch_lock.ogg", 0.88, -0.1, 250);
             }
             audio.stopSceneAmbience("scene_winch_chain", 0.25);
         }
@@ -553,7 +553,7 @@ export class SoundscapeDirector {
             const speed = Math.abs(p.cartAxle - this.prevCartAxle) / dt;
             if (speed > 4) {
                 const vol = Math.min(0.46, 0.18 + (speed / 64) * 0.28);
-                audio.setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.wav", vol);
+                audio.setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.ogg", vol);
             } else {
                 audio.stopSceneAmbience("scene_cart_wheel", 0.12);
             }
@@ -575,7 +575,7 @@ export class SoundscapeDirector {
             const curStep = p.tutorialGuide.stepCurrent;
             const done = p.tutorialGuide.completed;
             if ((this.prevTutorialStep > 0 && curStep > this.prevTutorialStep) || (done && !this.prevTutorialCompleted)) {
-                audio.playUi("ui:tutorial_clear", UI_ROOT + "segment_clear.wav", 0.72, 0.25);
+                audio.playUi("ui:tutorial_clear", UI_ROOT + "segment_clear.ogg", 0.72, 0.25);
             }
             this.prevTutorialStep = curStep;
             this.prevTutorialCompleted = done;
@@ -584,25 +584,25 @@ export class SoundscapeDirector {
         // 本领卡浮现音效
         const offerCount = p.getStoryTalentOffers().length;
         if (offerCount > 0 && this.prevOfferCount === 0) {
-            audio.playUi("ui:talent_appear", UI_ROOT + "talent_appear.wav", 0.72, 0.2);
+            audio.playUi("ui:talent_appear", UI_ROOT + "talent_appear.ogg", 0.72, 0.2);
         }
         this.prevOfferCount = offerCount;
 
         // 快捷切换时间穿梭器（T / L3）非工台换装音
         if (!p.craftBench.active && this.prevWeapon !== "" && p.equippedWeapon !== this.prevWeapon) {
-            audio.playFoley("weapon:switch", CMB_ROOT + "weapon_switch_artifact.wav", 0.78, 0, 140);
+            audio.playFoley("weapon:switch", CMB_ROOT + "weapon_switch_artifact.ogg", 0.78, 0, 140);
         }
         this.prevWeapon = p.equippedWeapon;
 
         // 空村/演练关拾瓶音效
         if ((key === "village" || key === "tutorial") && p.hasBottle && !this.prevHasBottle) {
-            audio.playFoley("village:bottle_pickup", FOL_ROOT + "bottle_pickup.wav", 0.76, audio.panForWorldX(p.player.x), 180);
+            audio.playFoley("village:bottle_pickup", FOL_ROOT + "bottle_pickup.ogg", 0.76, audio.panForWorldX(p.player.x), 180);
         }
         this.prevHasBottle = p.hasBottle;
 
         // 两下轻敲安抚小满完成后：柔和舒气声
         if (this.prevEscortState === "calming" && p.escort.state === "follow") {
-            const sighPath = NPC_ROOT + "xiaoman_calm_sigh.wav";
+            const sighPath = NPC_ROOT + "xiaoman_calm_sigh.ogg";
             if (Content.exist(sighPath)) {
                 audio.playNpcCue("npc:xiaoman_calm", sighPath, 0.64, audio.panForWorldX(p.partner.x), 400, "voice");
             }
@@ -619,7 +619,7 @@ export class SoundscapeDirector {
             this.lowHpPulseTimer += dt;
             if (this.lowHpPulseTimer >= 1.05) {
                 this.lowHpPulseTimer = 0;
-                audio.playFoley("combat:low_hp_hb", "assets/audio/prologue/heartbeat.wav", 0.30, 0, 900);
+                audio.playFoley("combat:low_hp_hb", "assets/audio/prologue/heartbeat.ogg", 0.30, 0, 900);
             }
         } else {
             this.lowHpPulseTimer = 0.75;
@@ -636,7 +636,7 @@ export class SoundscapeDirector {
                     const panic = clamp01(1 - scavDist / 240);
                     audio.playFoley(
                         "village:undertable_heartbeat",
-                        "assets/audio/prologue/heartbeat.wav",
+                        "assets/audio/prologue/heartbeat.ogg",
                         0.32 + panic * 0.28,
                         0,
                         420,
@@ -665,10 +665,10 @@ export class SoundscapeDirector {
                     this.childSelfKnockPending -= dt;
                     if (this.childSelfKnockPending <= 0) {
                         this.childSelfKnockPending = -1;
-                        audio.playFoley("child:self_knock_2", "assets/audio/sfx/knock.wav", 0.22, audio.panForWorldX(p.player.x), 120);
+                        audio.playFoley("child:self_knock_2", "assets/audio/sfx/knock.ogg", 0.22, audio.panForWorldX(p.player.x), 120);
                     }
                 } else if (this.childIdleSec >= 3.2 && this.childSelfKnockCd <= 0) {
-                    audio.playFoley("child:self_knock_1", "assets/audio/sfx/knock.wav", 0.20, audio.panForWorldX(p.player.x), 120);
+                    audio.playFoley("child:self_knock_1", "assets/audio/sfx/knock.ogg", 0.20, audio.panForWorldX(p.player.x), 120);
                     this.childSelfKnockPending = 0.22;
                     this.childSelfKnockCd = 9.5;
                 }
@@ -689,24 +689,24 @@ export class SoundscapeDirector {
         if (!suppressLocomotion && dt > 0) {
             // 1. 翻滚 / 滑铲
             if (a.rollT > 0 && this.prevRollT <= 0) {
-                audio.playFoley("foley:roll", FOL_ROOT + "soldier_roll.wav", 0.74, pan, 220);
+                audio.playFoley("foley:roll", FOL_ROOT + "soldier_roll.ogg", 0.74, pan, 220);
             }
 
             // 2. 起跳 / 落地
             if (!a.onGround && this.prevOnGround && a.vy > 80) {
-                const jPath = p.childMode ? (FOL_ROOT + "jump_child.wav") : (FOL_ROOT + "jump_soldier.wav");
+                const jPath = p.childMode ? (FOL_ROOT + "jump_child.ogg") : (FOL_ROOT + "jump_soldier.ogg");
                 audio.playFoley("foley:jump", jPath, 0.56, pan, 160);
             } else if (a.onGround && !this.prevOnGround && this.prevVy < -60) {
-                const lPath = p.childMode ? (FOL_ROOT + "land_child.wav") : (FOL_ROOT + "land_soldier.wav");
+                const lPath = p.childMode ? (FOL_ROOT + "land_child.ogg") : (FOL_ROOT + "land_soldier.ogg");
                 const impactVol = clamp01(0.36 + Math.min(1, Math.abs(this.prevVy) / 420) * 0.42);
                 audio.playFoley("foley:land", lPath, impactVol, pan, 120);
             }
 
             // 3. 蹲伏 / 贴靠掩体衣料轻响
             if (a.crouch && !this.prevCrouch && a.onGround) {
-                audio.playFoley("foley:crouch", FOL_ROOT + "crouch_rustle.wav", 0.34, pan, 180);
+                audio.playFoley("foley:crouch", FOL_ROOT + "crouch_rustle.ogg", 0.34, pan, 180);
             } else if (a.covered && !this.prevCovered && a.onGround) {
-                audio.playFoley("foley:cover", FOL_ROOT + "crouch_rustle.wav", 0.26, pan, 220);
+                audio.playFoley("foley:cover", FOL_ROOT + "crouch_rustle.ogg", 0.26, pan, 220);
             }
 
             // 4. 地面移动脚步（按材质区分 + 无连重变体轮播）
@@ -747,7 +747,7 @@ export class SoundscapeDirector {
             const warnWas = this.enemyWarnPrev[i] === true;
             if (warnNow && !warnWas) {
                 const enPan = audio.panForWorldX(en.x);
-                audio.playFoley("combat:enemy_warn:" + i, CMB_ROOT + "enemy_warn.wav", 0.68, enPan, 300);
+                audio.playFoley("combat:enemy_warn:" + i, CMB_ROOT + "enemy_warn.ogg", 0.68, enPan, 300);
                 if (en.kind !== "target") {
                     const spotPath = audio.pickVariant("npc:raider_spot", RAIDER_SPOT_CUES);
                     if (Content.exist(spotPath)) {

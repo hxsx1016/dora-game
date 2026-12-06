@@ -1,4 +1,6 @@
 # `assets/audio/ambience/` 新增场景长环境循环清册（`feature/audio-overhaul`）
+> 发行包内本目录音频统一转码为 OGG Vorbis（48 kHz 立体声，quality 6）；本文件保留原始制作与母带说明。
+
 
 本目录补齐原版 13 个缺少房间环境底噪的场景，以及城门绞盘、暗渠低拱等动态环境层。全部为 **48 kHz / Stereo / OGG Vorbis（`oggenc -q 8`）** 零接缝循环资产，由 `SoundscapeDirector`（`Script/watch/fe/bgm.ts`）通过独立于 `activeLoops` 的 `sceneAmbSlots` / `menuAmbSlot` 托管播放。
 

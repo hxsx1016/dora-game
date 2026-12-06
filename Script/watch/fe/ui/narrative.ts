@@ -726,7 +726,7 @@ export class NarrativeRenderer {
                 // 可选发现 01：巷壁纸风车（递物后折返巷口左侧按 E，零阻塞）
                 if (interactPressed && px <= ox + 175 && Math.abs(p.player.y) < 20) {
                     if (this.triggerOnce("opt_pinwheel", ["OPT_PINWHEEL"], true)) {
-                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.wav", 0.82, audio.panForWorldX(px));
+                        audio?.playDiscoveryCue("opt_pinwheel", "assets/audio/discover/opt_pinwheel.ogg", 0.82, audio.panForWorldX(px));
                     }
                 }
             }
@@ -766,13 +766,13 @@ export class NarrativeRenderer {
             // 可选发现 02：布行影戏盘（窗板落下后在柜角附近按 E，零阻塞）
             if (boardOpen && interactPressed && px >= ox + 470 && px <= ox + 640 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shadowdisc", ["OPT_SHADOWDISC"], true)) {
-                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shadowdisc", "assets/audio/discover/opt_shadowdisc.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             // 可选发现 04：布行后织房旧针线匣（此前仅定义未接线，现补齐触发）
             if (interactPressed && px >= ox + 1280 && px <= ox + 1440 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_needlebox", ["OPT_NEEDLEBOX"], true)) {
-                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_needlebox", "assets/audio/discover/opt_needlebox.ogg", 0.84, audio.panForWorldX(px));
                 }
             }
             this.lastS2BoardOpen = boardOpen;
@@ -915,7 +915,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 830 && px <= ox + 950 && Math.abs(p.player.y) < 20) {
                 if (this.triggerOnce("opt_shell", ["OPT_SHELL"], true)) {
-                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.wav", 0.86, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_shell", "assets/audio/discover/opt_shell_chime.ogg", 0.86, audio.panForWorldX(px));
                 }
             }
             return;
@@ -952,7 +952,7 @@ export class NarrativeRenderer {
             }
             if (interactPressed && px >= ox + 300 && px <= ox + 400 && p.player.crouch) {
                 if (this.triggerOnce("opt_hollow", ["OPT_HOLLOW"], true)) {
-                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.wav", 0.82, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_hollow", "assets/audio/discover/opt_hollow_leaves.ogg", 0.82, audio.panForWorldX(px));
                 }
             }
             return;
@@ -962,7 +962,7 @@ export class NarrativeRenderer {
             // 可选发现 06：门廊扶正风灯（叩门前于门廊外侧按 E，不抢占 doorX=445±50 叩门热区）
             if (p.phase === "tower-wait" && interactPressed && px >= ox + 300 && px <= ox + 385) {
                 if (this.triggerOnce("opt_lantern", ["OPT_LANTERN"], true)) {
-                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.wav", 0.84, audio.panForWorldX(px));
+                    audio?.playDiscoveryCue("opt_lantern", "assets/audio/discover/opt_lantern_steady.ogg", 0.84, audio.panForWorldX(px));
                 }
             } else if (p.phase === "tower-enter") {
                 // 门开探身望向门外，立即接应门问话 D14–D15，不提前问姓名
@@ -1133,6 +1133,100 @@ export class NarrativeRenderer {
         }
     }
 
+    /**
+     * 竖屏信息带任务目标：把增强型目标卡画在信息带中部（状态行与对白面板之间），
+     * 舞台层不再重复绘制，保证竖屏下目标文案也是 12~14dp 可读字号。
+     */
+    drawPortraitBandGuidance(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        w: number,
+        h: number,
+        assistHintsEnabled: boolean,
+        inputMode: InputMode,
+        gamepadLayout: GamepadLayout,
+        safe: SafeInsets,
+        hasRouteTrackTop: boolean = false,
+        precomputedGuide?: ObjectiveGuideState,
+    ): void {
+        if (p.paused || p.craftBench.active || (p.reloadOpen && p.room.key !== "tutorial")) {
+            return;
+        }
+        // 信息带只有约 200~260 设计单位高：目标卡固定在带内中上部（状态行之下、对白面板之上）。
+        const bandCy = Math.max(112, h * 0.44);
+        this.drawGuidanceStrip(
+            uiDraw,
+            uiInkDraw,
+            uiGlow,
+            art,
+            texts,
+            p,
+            w,
+            h,
+            assistHintsEnabled,
+            inputMode,
+            gamepadLayout,
+            safe,
+            hasRouteTrackTop,
+            precomputedGuide,
+            true,
+            bandCy,
+            w - 64 - safe.left - safe.right,
+        );
+    }
+
+    /**
+     * 竖屏信息带对白：把交互式关键对白 / 行进对白面板画在全屏信息带画布上（字号按全屏设计画布 ≈ 12~14dp）。
+     * 信息带坐标以左下为原点、w×h 为设计画布；面板贴带底绘制，避免遮挡上方舞台。
+     */
+    drawPortraitBandDialogue(
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiGlow: DrawNode.Type,
+        art: AssetSlotHost,
+        texts: TextPool,
+        p: Play,
+        w: number,
+        h: number,
+        inputMode: InputMode,
+        gamepadLayout: GamepadLayout,
+        safe: SafeInsets,
+    ): void {
+        if (p.paused) {
+            return;
+        }
+        if (p.isStoryDialogActive()) {
+            this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe, Math.max(50, h * 0.18));
+            return;
+        }
+        if (this.activeLine === undefined) {
+            return;
+        }
+        const sp = speakerIdOf(this.activeLine);
+        const tier = dialogueTierOf(this.activeLine);
+        if (tier === "bark" && this.activeLine.urgent !== true && this.isCombatHot(p)) {
+            return;
+        }
+        const cx = w * 0.5;
+        const cy = Math.max(44, Math.min(70, h * 0.16));
+        drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {
+            speaker: sp,
+            who: this.activeLine.who,
+            text: this.activeLine.text,
+            alpha: 0.98,
+            elapsed: this.activeLineElapsed,
+            cx,
+            cy,
+            maxW: w - 56 - safe.left - safe.right,
+            slotPrefix: "band_dlg",
+            pulsePhase: this.time,
+        });
+    }
+
     draw(
         uiDraw: DrawNode.Type,
         uiInkDraw: DrawNode.Type,
@@ -1152,6 +1246,8 @@ export class NarrativeRenderer {
         in3D: boolean = false,
         hasRouteTrackTop: boolean = false,
         precomputedGuide?: ObjectiveGuideState,
+        /** 竖屏信息带接管对白：舞台层跳过对白面板（世界锚点提示仍保留） */
+        skipDialogForBand: boolean = false,
     ): void {
         // 1. 电影遮幅（极轻霜丝边）
         if (this.letterbox > 0.01) {
@@ -1176,13 +1272,17 @@ export class NarrativeRenderer {
         // 4. 分道渲染（P0/P1）：可选发现微光 + 增强型顶部任务目标卡 + 专属双模态剧情对白（交互式因果对白 / 头顶跟随气泡 / A 级肖像演出框）+ 手书余留卡
         if (!p.paused && !showRegistry) {
             if (p.isStoryDialogActive()) {
-                this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+                if (!skipDialogForBand) {
+                    this.drawInteractiveStoryDialog(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, gamepadLayout, safe);
+                }
             } else {
                 if (cam !== undefined && this.letterbox < 0.35) {
                     this.drawDiscoveryMarkers(uiDraw, uiInkDraw, uiGlow, art, texts, p, cam, uiScale, assistHintsEnabled, inputMode, gamepadLayout, w, h, safe);
                 }
-                this.drawGuidanceStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide);
-                this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
+                if (!skipDialogForBand) {
+                    this.drawGuidanceStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, assistHintsEnabled, inputMode, gamepadLayout, safe, hasRouteTrackTop, precomputedGuide);
+                    this.drawDialogueStrip(uiDraw, uiInkDraw, uiGlow, art, texts, p, w, h, inputMode, safe, cam, uiScale, worldPromptActive);
+                }
                 if (this.notePeekT > 0 && (p.room.key === "prologue" || p.room.key === "city_night") && p.phase === "prologue-follow") {
                     this.drawNeedleNotePeek(uiDraw, uiInkDraw, art, texts, w, h, safe);
                 }
@@ -1426,6 +1526,8 @@ export class NarrativeRenderer {
         hasRouteTrackTop: boolean = false,
         precomputedGuide?: ObjectiveGuideState,
         ignoreLetterbox: boolean = false,
+        bandCyOverride?: number,
+        cardMaxWOverride?: number,
     ): void {
         if (!ignoreLetterbox && this.letterbox > 0.45) {
             return;
@@ -1490,7 +1592,9 @@ export class NarrativeRenderer {
         this.lastActorRole = guide.actorRole;
 
         const changePop = this.guideChangeT > 0 ? Math.sin((this.guideChangeT / 0.45) * Math.PI) : 0;
-        const cy = h - topOffset - safe.top - changePop * 3.5;
+        const cy = bandCyOverride !== undefined
+            ? bandCyOverride - changePop * 3.5
+            : (h - topOffset - safe.top - changePop * 3.5);
 
         const isChild = guide.actorRole === "xiaoman";
         const roleLabel = isChild ? "满 · 小满" : "戍 · 周戍";
@@ -1502,7 +1606,9 @@ export class NarrativeRenderer {
         const stepCount = hasSteps ? Math.min(6, guide.stepProgress!.total) : 0;
         const stepW = hasSteps ? (stepCount * 12 + 38) : 0;
 
-        const maxCardW = Math.max(360, w - 410 - safe.left - safe.right);
+        const maxCardW = cardMaxWOverride !== undefined
+            ? Math.max(320, cardMaxWOverride)
+            : Math.max(360, w - 410 - safe.left - safe.right);
         const segs = this.splitInlineKeySegments(text);
         let bucket: "sm" | "xs" = "sm";
         let fontSize = 18;
@@ -1515,7 +1621,11 @@ export class NarrativeRenderer {
         }
         const cardW = Math.min(maxCardW, Math.max(310, chromeW + textW));
         const cardH = 40;
-        const leftX = cx - cardW * 0.5;
+        // 右侧为章节徽章（含触控暂歇钮避让）预留净空，避免居中的目标卡在 uiW=1280 档与徽章叠印。
+        const badgeReserve = 300 + Math.max(0, safe.right);
+        const edgeMargin = 24 + Math.max(0, safe.left);
+        const leftBound = Math.max(edgeMargin, w - badgeReserve - cardW);
+        const leftX = Math.max(edgeMargin, Math.min(cx - cardW * 0.5, leftBound));
         const botY = cy - cardH * 0.5;
 
         // 实感深墨底卡 + 细丝双边框 + 顶缘微光丝
@@ -1816,6 +1926,7 @@ export class NarrativeRenderer {
         inputMode: InputMode,
         gamepadLayout: GamepadLayout,
         safe: SafeInsets,
+        bandCy?: number,
     ): void {
         const curId = p.getCurrentStoryDialogId();
         const line = dialogueById(curId);
@@ -1824,15 +1935,27 @@ export class NarrativeRenderer {
         }
         this.lastRenderMode = "cinematic";
         const cx = w * 0.5;
-        const touchLift = inputMode === "touch" ? 28 : 0;
-        const cy = 62 + touchLift + safe.bottom * 0.5;
+        const touchLift = bandCy !== undefined ? 0 : (inputMode === "touch" ? 28 : 0);
+        const cy = bandCy !== undefined ? bandCy : (62 + touchLift + safe.bottom * 0.5);
         const stepNum = p.storyDialogIdx + 1;
         const totalNum = p.storyDialogIds.length;
         const ready = p.storyDialogElapsed >= 0.30;
-        const rawPrompt = inputMode === "touch"
-            ? ("轻触继续  (" + stepNum + "/" + totalNum + ")")
-            : ("按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")");
-        const promptText = getActiveTarget().adaptHintSentence(rawPrompt, inputMode, gamepadLayout);
+        // 逐句推进提示必须按当前输入模式给出真实可用键位：手柄若仍显示 E/空格/左键，掌机会误以为对白卡死。
+        const storyTarget = getActiveTarget();
+        let promptText: string;
+        if (inputMode === "touch") {
+            promptText = "轻触继续  (" + stepNum + "/" + totalNum + ")";
+        } else if (inputMode === "gamepad") {
+            const interactTag = storyTarget.keyTagFor("interact", "gamepad", gamepadLayout);
+            const jumpTag = storyTarget.keyTagFor("jump", "gamepad", gamepadLayout);
+            promptText = "按 " + interactTag + " / " + jumpTag + " 继续  (" + stepNum + "/" + totalNum + ")";
+        } else {
+            promptText = storyTarget.adaptHintSentence(
+                "按 E / 空格 / 左键 继续  (" + stepNum + "/" + totalNum + ")",
+                inputMode,
+                gamepadLayout,
+            );
+        }
         const subPulse = ready ? (0.70 + 0.30 * Math.sin(this.time * 4.2)) : 0.35;
 
         drawCinematicDialoguePanel(uiDraw, uiInkDraw, uiGlow, art, texts, {

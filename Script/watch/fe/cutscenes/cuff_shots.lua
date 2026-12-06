@@ -840,7 +840,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 			ctx.audio:playOnce( -- 632
 				"cuff:p03:wipe:" .. tostring(ctx.events.roomSessionId), -- 633
 				"sfx", -- 634
-				GATE_AUDIO_ROOT .. "cloth_wipe_wood.wav", -- 635
+				GATE_AUDIO_ROOT .. "cloth_wipe_wood.ogg", -- 635
 				0.86, -- 636
 				"cuff:p03:cloth_wipe_wood", -- 637
 				p.ticks -- 638
@@ -850,7 +850,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 			ctx.audio:playOnce( -- 642
 				"cuff:p03:compass:" .. tostring(ctx.events.roomSessionId), -- 643
 				"sfx", -- 644
-				"assets/audio/interact/compass_handover.wav", -- 645
+				"assets/audio/interact/compass_handover.ogg", -- 645
 				0.82, -- 646
 				"cuff:p03:compass_handover", -- 647
 				p.ticks -- 648
@@ -870,7 +870,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 				ctx.audio:playOnce( -- 664
 					"cuff:p05:line:" .. tostring(ctx.events.roomSessionId), -- 665
 					"voice", -- 666
-					GATE_AUDIO_ROOT .. "line_farewell.wav", -- 667
+					GATE_AUDIO_ROOT .. "line_farewell.ogg", -- 667
 					0.88, -- 668
 					"cuff:p05:line_farewell", -- 669
 					p.ticks -- 670
@@ -880,7 +880,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 				ctx.audio:playOnce( -- 674
 					"cuff:p05:slam:" .. tostring(ctx.events.roomSessionId), -- 675
 					"sfx", -- 676
-					GATE_AUDIO_ROOT .. "gate_slam.wav", -- 677
+					GATE_AUDIO_ROOT .. "gate_slam.ogg", -- 677
 					0.92, -- 678
 					"cuff:p05:gate_slam", -- 679
 					p.ticks -- 680
@@ -905,7 +905,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 				ctx.audio:playOnce( -- 708
 					(("cuff:g05:release:" .. tostring(ctx.events.roomSessionId)) .. ":") .. tostring(gr.releasedAbortCount), -- 709
 					"sfx", -- 710
-					GATE_AUDIO_ROOT .. "reunion_release.wav", -- 711
+					GATE_AUDIO_ROOT .. "reunion_release.ogg", -- 711
 					0.72, -- 712
 					"cuff:g05:reunion_release", -- 713
 					p.ticks -- 714
@@ -922,7 +922,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 					ctx.audio:playOnce( -- 726
 						"cuff:g05:clasp:" .. tostring(ctx.events.roomSessionId), -- 727
 						"sfx", -- 728
-						GATE_AUDIO_ROOT .. "reunion_hold.wav", -- 729
+						GATE_AUDIO_ROOT .. "reunion_hold.ogg", -- 729
 						0.88, -- 730
 						"cuff:g05:hand_held", -- 731
 						p.ticks -- 732
@@ -933,7 +933,7 @@ function CuffShotsPlugin.prototype.update(self, ctx) -- 606
 					ctx.audio:playOnce( -- 737
 						"cuff:g05:line:" .. tostring(ctx.events.roomSessionId), -- 738
 						"voice", -- 739
-						GATE_AUDIO_ROOT .. "line_reunion.wav", -- 740
+						GATE_AUDIO_ROOT .. "line_reunion.ogg", -- 740
 						0.94, -- 741
 						"cuff:g05:line_reunion", -- 742
 						p.ticks -- 743
@@ -968,7 +968,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 		ctx.audio:playOnce( -- 776
 			"reh:p03:wipe:" .. tostring(sid), -- 776
 			"sfx", -- 776
-			GATE_AUDIO_ROOT .. "cloth_wipe_wood.wav", -- 776
+			GATE_AUDIO_ROOT .. "cloth_wipe_wood.ogg", -- 776
 			0.88, -- 776
 			"cuff:p03:cloth_wipe_wood", -- 776
 			ctx.p.ticks -- 776
@@ -978,7 +978,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 779
 				"reh:p05:line:" .. tostring(sid), -- 779
 				"voice", -- 779
-				GATE_AUDIO_ROOT .. "line_farewell.wav", -- 779
+				GATE_AUDIO_ROOT .. "line_farewell.ogg", -- 779
 				0.9, -- 779
 				"cuff:p05:line_farewell", -- 779
 				ctx.p.ticks -- 779
@@ -988,7 +988,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 782
 				"reh:p05:slam:" .. tostring(sid), -- 782
 				"sfx", -- 782
-				GATE_AUDIO_ROOT .. "gate_slam.wav", -- 782
+				GATE_AUDIO_ROOT .. "gate_slam.ogg", -- 782
 				0.94, -- 782
 				"cuff:p05:gate_slam", -- 782
 				ctx.p.ticks -- 782
@@ -1006,7 +1006,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 787
 				"reh:g05:knock1:" .. tostring(sid), -- 787
 				"sfx", -- 787
-				GATE_AUDIO_ROOT .. "knock_wall.wav", -- 787
+				GATE_AUDIO_ROOT .. "knock_wall.ogg", -- 787
 				0.88, -- 787
 				"knock:gate:1", -- 787
 				ctx.p.ticks -- 787
@@ -1016,7 +1016,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 790
 				"reh:g05:knock2:" .. tostring(sid), -- 790
 				"sfx", -- 790
-				GATE_AUDIO_ROOT .. "knock_wall.wav", -- 790
+				GATE_AUDIO_ROOT .. "knock_wall.ogg", -- 790
 				0.92, -- 790
 				"knock:gate:2", -- 790
 				ctx.p.ticks -- 790
@@ -1026,7 +1026,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 793
 				"reh:g05:clasp:" .. tostring(sid), -- 793
 				"sfx", -- 793
-				GATE_AUDIO_ROOT .. "reunion_hold.wav", -- 793
+				GATE_AUDIO_ROOT .. "reunion_hold.ogg", -- 793
 				0.88, -- 793
 				"cuff:g05:hand_held", -- 793
 				ctx.p.ticks -- 793
@@ -1036,7 +1036,7 @@ function CuffShotsPlugin.prototype.triggerRehearsalAudio(self, ctx) -- 772
 			ctx.audio:playOnce( -- 796
 				"reh:g05:line:" .. tostring(sid), -- 796
 				"voice", -- 796
-				GATE_AUDIO_ROOT .. "line_reunion.wav", -- 796
+				GATE_AUDIO_ROOT .. "line_reunion.ogg", -- 796
 				0.94, -- 796
 				"cuff:g05:line_reunion", -- 796
 				ctx.p.ticks -- 796

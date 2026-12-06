@@ -37,17 +37,17 @@ ____exports.PROLOGUE_TIMINGS = { -- 61
 	heartbeatMaxHz = 2.75 -- 69
 } -- 69
 local PROLOGUE_AUDIO = { -- 72
-	fatherWake = "assets/audio/prologue/father_wake.wav", -- 73
+	fatherWake = "assets/audio/prologue/father_wake.ogg", -- 73
 	nightFire = "assets/audio/prologue/night_distant_fire.ogg", -- 74
-	bedCreak = "assets/audio/prologue/bed_creak.wav", -- 75
-	doorCommotion = "assets/audio/prologue/door_commotion.wav", -- 76
-	shadowStrike = "assets/audio/prologue/shadow_strike.wav", -- 77
-	bowlRoll = "assets/audio/prologue/bowl_roll.wav", -- 78
-	bowlHit = "assets/audio/prologue/bowl_hit.wav", -- 79
-	heartbeat = "assets/audio/prologue/heartbeat.wav", -- 80
-	cabinetShut = "assets/audio/prologue/cabinet_shut.wav", -- 81
-	footstepsFade = "assets/audio/prologue/footsteps_fade.wav", -- 82
-	distantGunflash = "assets/audio/prologue/distant_gunflash.wav" -- 83
+	bedCreak = "assets/audio/prologue/bed_creak.ogg", -- 75
+	doorCommotion = "assets/audio/prologue/door_commotion.ogg", -- 76
+	shadowStrike = "assets/audio/prologue/shadow_strike.ogg", -- 77
+	bowlRoll = "assets/audio/prologue/bowl_roll.ogg", -- 78
+	bowlHit = "assets/audio/prologue/bowl_hit.ogg", -- 79
+	heartbeat = "assets/audio/prologue/heartbeat.ogg", -- 80
+	cabinetShut = "assets/audio/prologue/cabinet_shut.ogg", -- 81
+	footstepsFade = "assets/audio/prologue/footsteps_fade.ogg", -- 82
+	distantGunflash = "assets/audio/prologue/distant_gunflash.ogg" -- 83
 } -- 83
 local function clamp01(v) -- 110
 	return math.max( -- 111
@@ -492,7 +492,7 @@ function PrologueIntroPlugin.prototype.stepP02Shadow(self, ctx, dt) -- 586
 		self.motherBracePlayed = true -- 601
 		ctx.audio:playNpcCue( -- 602
 			"fe03:mother_brace", -- 603
-			"assets/audio/npc/mother_brace.wav", -- 604
+			"assets/audio/npc/mother_brace.ogg", -- 604
 			0.76, -- 605
 			0.22, -- 606
 			800, -- 607

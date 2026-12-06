@@ -501,8 +501,27 @@ if expectedTarget == "android" then
 	assert(vpPort.isPortrait == true, "FAIL boot smoke: android 1080x2400 should be portrait")
 	assert(vpPort.portraitScale ~= nil and vpPort.portraitScale >= 2.5,
 		"FAIL boot smoke: android 1080x2400 dpr=3 portraitScale should be >= 2.5, got " .. tostring(vpPort.portraitScale))
-	assert(vpPort.topBarH > vpPort.safe.top + 80,
-		"FAIL boot smoke: android topBarH should include safe.top + scaled bar height")
+	-- 竖屏全屏 UI 通道：顶栏并入舞台、信息带 + 操控台重排
+	assert(vpPort.portraitUi == true, "FAIL boot smoke: portrait fullscreen UI should be enabled for 1080x2400")
+	assert(vpPort.topBarH == 0, "FAIL boot smoke: portrait top bar should merge into stage (topBarH=0)")
+	assert(vpPort.stageW == 1080 and vpPort.stageH == 608,
+		string.format("FAIL boot smoke: portrait stage should be 1080x608 (got %dx%d)", vpPort.stageW, vpPort.stageH))
+	assert(vpPort.infoBandY1 == vpPort.stageY and vpPort.infoBandY1 > vpPort.infoBandY0 and vpPort.infoBandY0 > 0,
+		"FAIL boot smoke: portrait info band should sit between control deck and stage")
+	assert(vpPort.controlDeckTop == vpPort.infoBandY0, "FAIL boot smoke: controlDeckTop should equal infoBand bottom")
+	local controlDp = (vpPort.controlDeckTop - vpPort.safe.bottom) / vpPort.portraitScale
+	assert(controlDp >= 279 and controlDp <= 381,
+		string.format("FAIL boot smoke: portrait control deck should be 280~380dp (got %.1fdp)", controlDp))
+	assert(vpPort.uiFullW > 480 and vpPort.uiFullH >= 800 and vpPort.uiFullScale > 1,
+		"FAIL boot smoke: portrait fullscreen UI canvas should be >= 480x800 design units")
+	local inpHookBoot = package.loaded["watch.input"]
+	assert(inpHookBoot ~= nil and inpHookBoot.settings.aspectMode == "fill",
+		"FAIL boot smoke: android default aspectMode should migrate to fill")
+	local platformMod = require("Script.watch.platform")
+	local menuVp = platformMod.computeMenuViewport(vpPort)
+	assert(menuVp.stageW == vpPort.fullW and menuVp.stageH == vpPort.fullH and menuVp.deckH == 0
+		and menuVp.uiScale == vpPort.uiFullScale,
+		"FAIL boot smoke: portrait menu viewport should cover full view with fullscreen scale")
 
 	-- 模拟冷启动后安全区迟到（inset 从 96 变为 128）触发自动刷新
 	mockInsets = { left = 0, right = 0, top = 128, bottom = 72 }
@@ -523,7 +542,7 @@ stepFrames(2)
 feHook.jumpRoom("escort1")
 stepFrames(5)
 
--- 切换到横屏尺寸验证不崩溃与 20:9 默认 16:9 / 铺满全屏自适应
+-- 切换到横屏尺寸验证不崩溃与 20:9 默认铺满 / 可切回标准 16:9
 mockViewW = 2400
 mockViewH = 1080
 mockDpr = 3.0
@@ -532,12 +551,12 @@ stepFrames(4)
 local vpLand = feHook.getViewport()
 assert(vpLand.isPortrait == false, "FAIL boot smoke: landscape viewport should have isPortrait=false")
 if expectedTarget == "android" then
-	assert(vpLand.stageX == 240 and vpLand.stageW == 1920 and vpLand.stageH == 1080,
-		string.format("FAIL boot smoke: android 20:9 default should be centered 1920x1080 (got %dx%d @ %d,%d)",
+	assert(vpLand.stageX == 0 and vpLand.stageY == 0 and vpLand.stageW == 2400 and vpLand.stageH == 1080,
+		string.format("FAIL boot smoke: android 20:9 default should fill 2400x1080 (got %dx%d @ %d,%d)",
 			vpLand.stageW, vpLand.stageH, vpLand.stageX, vpLand.stageY))
 	local ctrl = feHook.getTouchController()
-	assert(ctrl ~= nil and ctrl:getTopRightStageAvoidUi() == 0,
-		"FAIL boot smoke: android 20:9 standard16x9 pause pill sits in right matte so HUD avoid should be 0, got "
+	assert(ctrl ~= nil and ctrl:getTopRightStageAvoidUi() >= 0 and ctrl:getTopRightStageAvoidUi() <= 260,
+		"FAIL boot smoke: android 20:9 fill pause pill should report bounded HUD avoid, got "
 			.. tostring(ctrl and ctrl:getTopRightStageAvoidUi()))
 
 	-- 检查横屏物理 dp 校准（6.1" 2400x1080 dpr=3 时按键直径应 >= 44dp，不再缩成 ~31dp）
@@ -551,27 +570,31 @@ if expectedTarget == "android" then
 		end
 	end
 
-	-- 验证切换「铺满全屏」与恢复「标准 16:9」
+	-- 验证默认「铺满全屏」可切回「标准 16:9」再切回铺满，并记住显式选择
 	local inpHook = package.loaded["watch.input"]
 	local targetMod = require("Script.watch.target")
 	local actTarget = targetMod.getActiveTarget()
+	assert(inpHook.settings.aspectMode == "fill", "FAIL boot smoke: android default aspectMode should be fill")
 	assert(actTarget:applySettingsDelta("aspectMode", 1, inpHook.settings, inpHook) == "viewport",
 		"FAIL boot smoke: android aspectMode toggle did not return viewport")
-	assert(inpHook.settings.aspectMode == "fill", "FAIL boot smoke: aspectMode did not switch to fill")
+	assert(inpHook.settings.aspectMode == "standard16x9", "FAIL boot smoke: aspectMode did not switch to standard16x9")
+	assert(inpHook.settings.aspectModeExplicit == true, "FAIL boot smoke: explicit aspectMode choice should be persisted")
 	local platformMod = require("Script.watch.platform")
-	local vpFill = platformMod.computeStageViewport(2400, 1080, "fill")
-	assert(vpFill.stageX == 0 and vpFill.stageW == 2400 and vpFill.stageH == 1080,
-		"FAIL boot smoke: fill mode should span full 2400x1080")
+	local vpStd = platformMod.computeStageViewport(2400, 1080, "standard16x9")
+	assert(vpStd.stageX == 240 and vpStd.stageW == 1920 and vpStd.stageH == 1080,
+		"FAIL boot smoke: standard16x9 mode should center 1920x1080 inside 2400x1080")
 	assert(actTarget:applySettingsDelta("aspectMode", 1, inpHook.settings, inpHook) == "viewport",
 		"FAIL boot smoke: android aspectMode toggle back failed")
-	assert(inpHook.settings.aspectMode == "standard16x9", "FAIL boot smoke: aspectMode did not restore standard16x9")
+	assert(inpHook.settings.aspectMode == "fill", "FAIL boot smoke: aspectMode did not restore fill")
 
-	-- 分屏紧凑竖屏 (1080x1140) 与近方形折叠屏 (1080x1100)：严格不顶穿顶栏
+	-- 分屏紧凑竖屏 (1080x1140) 与近方形折叠屏 (1080x1100)：退回紧凑掌心布局，严格不顶穿屏幕
 	mockViewW, mockViewH, mockDpr = 1080, 1140, 3.0
 	mockInsets = { left = 0, right = 0, top = 120, bottom = 48 }
 	stepFrames(3)
 	local vpSplit = feHook.getViewport()
 	assert(vpSplit.isPortrait == true, "FAIL boot smoke: 1080x1140 split-screen should be portrait")
+	assert(vpSplit.portraitUi == false,
+		"FAIL boot smoke: 1080x1140 split-screen should fall back to compact portrait layout")
 	assert(vpSplit.stageY + vpSplit.stageH + vpSplit.topBarH <= vpSplit.fullH,
 		string.format("FAIL boot smoke: split-screen stage overlaps topBar (%d+%d+%d > %d)",
 			vpSplit.stageY, vpSplit.stageH, vpSplit.topBarH, vpSplit.fullH))
@@ -580,17 +603,21 @@ if expectedTarget == "android" then
 	mockInsets = { left = 0, right = 0, top = 80, bottom = 40 }
 	stepFrames(3)
 	local vpSquare = feHook.getViewport()
-	assert(vpSquare.isPortrait == true and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH,
-		"FAIL boot smoke: 1080x1100 near-square split-screen should fit cleanly in portrait")
+	assert(vpSquare.isPortrait == true and vpSquare.portraitUi == false
+		and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH,
+		"FAIL boot smoke: 1080x1100 near-square split-screen should fit cleanly in compact portrait")
 
-	-- 折叠屏展开态横屏 (2208x1768 dpr=2.5) 与平板 16:10 (2560x1600 dpr=2.0)
+	-- 折叠屏展开态横屏 (2208x1768 dpr=2.5) 与平板 16:10 (2560x1600 dpr=2.0)：默认铺满无黑边
 	mockViewW, mockViewH, mockDpr = 2208, 1768, 2.5
 	mockInsets = { left = 0, right = 0, top = 0, bottom = 40 }
 	stepFrames(3)
 	local vpFold = feHook.getViewport()
-	assert(vpFold.isPortrait == false and vpFold.stageY > 0, "FAIL boot smoke: foldable landscape should letterbox 16:9")
-	assert(ctrl:getTopRightStageAvoidUi() == 0,
-		"FAIL boot smoke: foldable top-matte pause pill should not push HUD chapter badge left")
+	assert(vpFold.isPortrait == false and vpFold.stageX == 0 and vpFold.stageY == 0
+		and vpFold.stageW == 2208 and vpFold.stageH == 1768,
+		string.format("FAIL boot smoke: foldable landscape should fill 2208x1768 (got %dx%d @ %d,%d)",
+			vpFold.stageW, vpFold.stageH, vpFold.stageX, vpFold.stageY))
+	assert(ctrl:getTopRightStageAvoidUi() >= 0 and ctrl:getTopRightStageAvoidUi() <= 260,
+		"FAIL boot smoke: foldable fill pause pill should report bounded HUD avoid")
 
 	mockViewW, mockViewH, mockDpr = 2560, 1600, 2.0
 	mockInsets = { left = 0, right = 0, top = 0, bottom = 32 }
@@ -602,6 +629,41 @@ if expectedTarget == "android" then
 			assert(diamDp <= 78.0, string.format("FAIL boot smoke: tablet fire button too large (%.1fdp)", diamDp))
 		end
 	end
+
+	-- KTR 3:2 (1620x1080) / 4:3 (1280x960)：安卓默认铺满全屏，触控按钮不得越出屏幕；
+	-- 玩家在设置里切回「标准 16:9」时必须重新出现上下留边。
+	local platformModKtr = require("Script.watch.platform")
+	mockViewW, mockViewH, mockDpr = 1620, 1080, 2.4
+	mockInsets = { left = 0, right = 0, top = 0, bottom = 0 }
+	stepFrames(3)
+	local vpKtr32 = feHook.getViewport()
+	assert(vpKtr32.isPortrait == false, "FAIL boot smoke: 1620x1080 should be landscape")
+	assert(vpKtr32.stageW == 1620 and vpKtr32.stageH == 1080 and vpKtr32.stageY == 0,
+		string.format("FAIL boot smoke: 1620x1080 fill should span full screen (got %dx%d@%d)", vpKtr32.stageW, vpKtr32.stageH, vpKtr32.stageY))
+	local vpKtr32Std = platformModKtr.computeStageViewport(1620, 1080, "standard16x9")
+	assert(vpKtr32Std.stageW == 1620 and vpKtr32Std.stageH == 911 and vpKtr32Std.stageY > 0,
+		string.format("FAIL boot smoke: 1620x1080 standard16x9 should letterbox 1620x911 (got %dx%d@%d)",
+			vpKtr32Std.stageW, vpKtr32Std.stageH, vpKtr32Std.stageY))
+	local ctxKtr32 = ctrl.lastContext
+	assert(ctxKtr32 ~= nil, "FAIL boot smoke: missing 3:2 touch context")
+	local ktrOvW = vpKtr32.fullW / ctxKtr32.overlayScale
+	local ktrOvH = vpKtr32.fullH / ctxKtr32.overlayScale
+	for _, btn in ipairs(ctxKtr32.buttons) do
+		assert(btn.x >= 0 and btn.x <= ktrOvW + 1 and btn.y >= 0 and btn.y <= ktrOvH + 1,
+			string.format("FAIL boot smoke: 3:2 button %s center (%.1f,%.1f) outside viewport %.0fx%.0f", btn.id, btn.x, btn.y, ktrOvW, ktrOvH))
+	end
+
+	mockViewW, mockViewH, mockDpr = 1280, 960, 2.0
+	stepFrames(3)
+	local vpKtr43 = feHook.getViewport()
+	assert(vpKtr43.stageW == 1280 and vpKtr43.stageH == 960 and vpKtr43.stageY == 0,
+		string.format("FAIL boot smoke: 1280x960 fill should span full screen (got %dx%d@%d)", vpKtr43.stageW, vpKtr43.stageH, vpKtr43.stageY))
+	local vpKtr43Std = platformModKtr.computeStageViewport(1280, 960, "standard16x9")
+	assert(vpKtr43Std.stageW == 1280 and vpKtr43Std.stageH == 720 and vpKtr43Std.stageY == 120,
+		string.format("FAIL boot smoke: 1280x960 standard16x9 should letterbox 1280x720@y120, got %dx%d@%d",
+			vpKtr43Std.stageW, vpKtr43Std.stageH, vpKtr43Std.stageY))
+	local fill43 = platformModKtr.computeStageViewport(1280, 960, "fill")
+	assert(fill43.stageW == 1280 and fill43.stageH == 960, "FAIL boot smoke: 4:3 fill should span full screen")
 
 	-- 切回 2400x1080 以便后续 BackButton 测试
 	mockViewW, mockViewH, mockDpr = 2400, 1080, 3.0
@@ -649,6 +711,29 @@ if expectedTarget == "android" then
 	test3dShot("village", "play", 350, true, 0, vpPort920, "village-undertable 9:20")
 	test3dShot("forest", "play", 1420, false, 0, vpPort920, "forest-tower-reveal 9:20")
 	test3dShot("tower", "tower-given", 602, false, 3.5, vpSplit, "tower-desk-write split-portrait")
+end
+
+-- 原生后处理平台策略回归（v0.2.12 安卓小满线整层翻转事故）：
+-- GL 系后端（Android / Web / Linux）的 Dora 后处理抓帧贴图 V 轴与 D3D/Metal 相反，
+-- 直接挂 builtin:fs_spritesaturation 会把 Director.entry 里的 3D 场景整层上下翻转；
+-- GL 后端必须改用自带 V 翻转的自定义着色器（GL_VIEW_POST_FX_MODE），
+-- D3D/Metal 继续使用 builtin 着色器。
+do
+	local gradeMod = require("Script.watch.fe.renderer.atmosphere_grade")
+	local glMode = gradeMod.glViewPostFxMode()
+	assert(type(glMode) == "string", "FAIL boot smoke: atmosphere_grade GL mode missing")
+	assert(glMode == "off" or glMode == "vflip",
+		"FAIL boot smoke: unexpected GL post-effect mode " .. tostring(glMode))
+	for _, plat in ipairs({ "Android", "Web", "Linux" }) do
+		assert(gradeMod.viewPostFxModeForPlatform(plat) == glMode,
+			string.format("FAIL boot smoke: %s should share GL post-effect mode %s", plat, tostring(glMode)))
+	end
+	for _, plat in ipairs({ "Windows", "macOS", "iOS" }) do
+		assert(gradeMod.viewPostFxModeForPlatform(plat) == "builtin",
+			string.format("FAIL boot smoke: %s should keep builtin saturation post effect", plat))
+	end
+	assert(gradeMod.resolveViewPostFxMode() == glMode,
+		"FAIL boot smoke: android target should resolve GL post-effect mode")
 end
 
 -- 触发 BackButton（局内应打开暂停，再触发两次回到标题再双击退出）

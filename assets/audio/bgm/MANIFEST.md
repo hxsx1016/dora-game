@@ -1,4 +1,6 @@
 # `assets/audio/bgm/` 原创配乐与动态叠加层清册（`audio-pro-overhaul` v2）
+> 发行包内本目录音频统一转码为 OGG Vorbis（48 kHz 立体声，quality 6）；本文件保留原始制作与母带说明。
+
 
 本目录存放《向西守望》全套 **20 首场景/剧情原创配乐 + 2 条实时动态强度叠加层（共 22 条音轨）**。全部为 **48 kHz / Stereo / OGG Vorbis（Xiph.org `oggenc -q 8`，≈ 256–320 kbps VBR）**，100% 开源合规离线制作：
 

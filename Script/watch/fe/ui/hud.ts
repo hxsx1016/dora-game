@@ -104,15 +104,22 @@ export class HudRenderer {
         pointerUi?: Vec2.Type,
         pointerInside: boolean = false,
         touchPauseAvoidUi?: number,
+        /** true=绘制屏幕HUD（体力/徽章/目标/重试条）；false=只绘制世界锚点层（准星/交互提示/挡弹字） */
+        screenHud: boolean = true,
+        /** 竖屏信息带复用时跳过依赖舞台坐标的世界锚点层 */
+        skipWorldOverlays: boolean = false,
+        /** 显式画布宽高（竖屏信息带传入，缺省仍按摄像机视口推算） */
+        overrideW: number = 0,
+        overrideH: number = 0,
     ): void {
-        const w = cam.viewW / uiScale;
-        const h = cam.viewH / uiScale;
+        const w = overrideW > 0 ? overrideW : cam.viewW / uiScale;
+        const h = overrideH > 0 ? overrideH : cam.viewH / uiScale;
         const hudAlpha = Math.max(0, 1 - letterboxFrac * 1.15);
         this.lastInteractPromptRect = undefined;
         this.lastInteractPromptMode = "none";
         this.activeWorldPrompt = false;
 
-        if (hudAlpha > 0.05) {
+        if (screenHud && hudAlpha > 0.05) {
             if (p.childMode) {
                 this.drawChildStatus(uiDraw, uiInkDraw, uiArt, texts, p, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
             } else {
@@ -125,7 +132,7 @@ export class HudRenderer {
             this.drawChapterBadge(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside, effectivePauseAvoid);
             this.drawContextualObjective(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
 
-            if (assistHintsEnabled) {
+            if (!skipWorldOverlays && assistHintsEnabled) {
                 const prompt = deriveWorldPrompt(p);
                 if (prompt !== undefined) {
                     this.activeWorldPrompt = true;
@@ -144,7 +151,7 @@ export class HudRenderer {
                 }
             }
 
-            if (vfx.deflectFlash > 0.25) {
+            if (!skipWorldOverlays && vfx.deflectFlash > 0.25) {
                 const dx = cam.sx(vfx.deflectX) / uiScale;
                 const dy = cam.sy(vfx.deflectY) / uiScale + 34 + (1 - vfx.deflectFlash) * 16;
                 texts.put("sm", "掩体挡下", dx, dy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.0, vfx.deflectFlash, 0.10);
@@ -156,7 +163,7 @@ export class HudRenderer {
         const inPrologueIntro = (p.room.key === "prologue" || p.room.key === "city_night")
             && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
         const canRetryNow = !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive;
-        if (retryHoldProgress > 0.02 && canRetryNow) {
+        if (screenHud && retryHoldProgress > 0.02 && canRetryNow) {
             const cx = w * 0.5;
             const cy = h - 32 - safe.top;
             const bw = 240;
@@ -171,7 +178,7 @@ export class HudRenderer {
             uiInkDraw.drawSegment(Vec2(x0, cy - 8), Vec2(x0 + (x1 - x0) * Math.min(1, retryHoldProgress), cy - 8), 2.8, toColor(PALETTE.rouge, 235));
         }
 
-        if (!suppressReticle) {
+        if (!screenHud && !skipWorldOverlays && !suppressReticle) {
             this.drawReticleOverlay(uiInkDraw, uiArt, uiGlow, p, cam, vfx, letterboxFrac, uiScale, inputMode === "touch");
         }
     }

@@ -47,8 +47,8 @@ const GRAVITY = 1000;
 const BOTTLE_FLY_T = 0.62;
 const CHILD_AUDIO_ROOT = "assets/audio/child/";
 const SCAV_STEPS: readonly string[] = [
-    "assets/audio/foley/step_scavenger_1.wav",
-    "assets/audio/foley/step_scavenger_2.wav",
+    "assets/audio/foley/step_scavenger_1.ogg",
+    "assets/audio/foley/step_scavenger_2.ogg",
 ];
 const NPC_AUDIO_ROOT = "assets/audio/npc/";
 
@@ -426,11 +426,11 @@ export class VillageUndertableScene {
                     if (this.lastSurface === "brick" && this.shoeToePauseTimer <= 0) {
                         this.shoeToePauseTimer = 0.14;
                     }
-                    ctx.audio.playNpcCue("village:scav_alert", NPC_AUDIO_ROOT + "scavenger_alert.wav", 0.72, scavPan, 400, "voice");
+                    ctx.audio.playNpcCue("village:scav_alert", NPC_AUDIO_ROOT + "scavenger_alert.ogg", 0.72, scavPan, 400, "voice");
                 } else if (p.scavState === "stall") {
-                    ctx.audio.playNpcCue("village:scav_search", NPC_AUDIO_ROOT + "scavenger_search.wav", 0.64, scavPan, 600, "voice");
+                    ctx.audio.playNpcCue("village:scav_search", NPC_AUDIO_ROOT + "scavenger_search.ogg", 0.64, scavPan, 600, "voice");
                 } else if (p.scavState === "chase") {
-                    ctx.audio.playNpcCue("village:scav_shout", NPC_AUDIO_ROOT + "scavenger_shout.wav", 0.82, scavPan, 500, "voice");
+                    ctx.audio.playNpcCue("village:scav_shout", NPC_AUDIO_ROOT + "scavenger_shout.ogg", 0.82, scavPan, 500, "voice");
                 }
             }
             this.prevScavState = p.scavState;
@@ -541,12 +541,12 @@ export class VillageUndertableScene {
             this.rings.push({ x: bx, y: 12, age: -0.28, duration: 1.32, maxRadius: 136, kind: "iron" });
             this.spawnShards(bx, 12, "iron", 7);
 
-            // 叠加铁盆第二声金属余振（与 audio.ts 主撞击音 bottle_iron.wav 形成双响层次）
+            // 叠加铁盆第二声金属余振（与 audio.ts 主撞击音 bottle_iron.ogg 形成双响层次）
             const key = "fe04:village:iron_ring:" + ctx.events.roomSessionId + ":" + ev.tick + ":" + ev.seq;
             ctx.audio.playOnce(
                 key,
                 "sfx",
-                CHILD_AUDIO_ROOT + "bottle_iron_ring.wav",
+                CHILD_AUDIO_ROOT + "bottle_iron_ring.ogg",
                 0.82,
                 "fe04:bottle:iron_ring",
                 ev.tick,
@@ -562,7 +562,7 @@ export class VillageUndertableScene {
             this.softHits += 1;
             this.rings.push({ x, y: Math.max(2, y), age: 0, duration: 0.36, maxRadius: 24, kind: "soft" });
             this.spawnShards(x, Math.max(2, y), "soft", 6);
-            // M2 起 audio.ts 已按落点坐标原生分轨播放 bottle_soft.wav（cueId="bottle:soft"），
+            // M2 起 audio.ts 已按落点坐标原生分轨播放 bottle_soft.ogg（cueId="bottle:soft"），
             // 此处仅在无 audio.ts 分轨（如排演直接注入且未经过 ingestEvents）时兜底，避免重复播两声软土音
             const audioKey = "r" + ctx.events.roomSessionId + ":cp" + ctx.events.checkpoint + ":t" + ev.tick + ":s" + ev.seq + ":bottleLanded";
             if (!ctx.audio.hasPlayed(audioKey)) {
@@ -570,7 +570,7 @@ export class VillageUndertableScene {
                 ctx.audio.playOnce(
                     key,
                     "sfx",
-                    CHILD_AUDIO_ROOT + "bottle_soft.wav",
+                    CHILD_AUDIO_ROOT + "bottle_soft.ogg",
                     0.76,
                     "fe04:bottle:soft_thud",
                     ev.tick,

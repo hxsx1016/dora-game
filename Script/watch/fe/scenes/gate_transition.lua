@@ -69,7 +69,7 @@ local function pad2(n) -- 95
 	return v < 10 and "0" .. tostring(v) or "" .. tostring(v) -- 97
 end -- 95
 local function countVoicePath(n) -- 100
-	return ((GATE_AUDIO_ROOT .. "count_") .. pad2(n)) .. ".wav" -- 101
+	return ((GATE_AUDIO_ROOT .. "count_") .. pad2(n)) .. ".ogg" -- 101
 end -- 100
 local function countVoiceVolume(n) -- 104
 	if n == 19 then -- 105
@@ -344,7 +344,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 					ctx.audio:playOnce( -- 394
 						"gate:behind:lock:" .. tostring(sid), -- 394
 						"sfx", -- 394
-						"assets/audio/combat/gate_winch_lock.wav", -- 394
+						"assets/audio/combat/gate_winch_lock.ogg", -- 394
 						0.46, -- 394
 						"gate:behind:lock", -- 394
 						tick -- 394
@@ -356,7 +356,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 					ctx.audio:playOnce( -- 399
 						"gate:behind:shot1:" .. tostring(sid), -- 399
 						"sfx", -- 399
-						"assets/audio/prologue/distant_gunflash.wav", -- 399
+						"assets/audio/prologue/distant_gunflash.ogg", -- 399
 						0.54, -- 399
 						"gate:behind:shot1", -- 399
 						tick -- 399
@@ -368,7 +368,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 					ctx.audio:playOnce( -- 404
 						"gate:behind:clash:" .. tostring(sid), -- 404
 						"sfx", -- 404
-						"assets/audio/prologue/door_commotion.wav", -- 404
+						"assets/audio/prologue/door_commotion.ogg", -- 404
 						0.52, -- 404
 						"gate:behind:clash", -- 404
 						tick -- 404
@@ -380,7 +380,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 					ctx.audio:playOnce( -- 409
 						"gate:behind:shot2:" .. tostring(sid), -- 409
 						"sfx", -- 409
-						"assets/audio/prologue/distant_gunflash.wav", -- 409
+						"assets/audio/prologue/distant_gunflash.ogg", -- 409
 						0.62, -- 409
 						"gate:behind:shot2", -- 409
 						tick -- 409
@@ -392,7 +392,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 					ctx.audio:playOnce( -- 414
 						"gate:behind:thud:" .. tostring(sid), -- 414
 						"sfx", -- 414
-						"assets/audio/prologue/shadow_strike.wav", -- 414
+						"assets/audio/prologue/shadow_strike.ogg", -- 414
 						0.68, -- 414
 						"gate:behind:thud", -- 414
 						tick -- 414
@@ -410,7 +410,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 		ctx.audio:playOnce( -- 426
 			"gate:breath19:" .. tostring(ctx.events.roomSessionId), -- 427
 			"voice", -- 428
-			GATE_AUDIO_ROOT .. "breath_soft.wav", -- 429
+			GATE_AUDIO_ROOT .. "breath_soft.ogg", -- 429
 			0.48, -- 430
 			"gate:breath_19", -- 431
 			tick -- 432
@@ -429,7 +429,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 			ctx.audio:playOnce( -- 452
 				"gate:rehearsal:knock:1:" .. tostring(ctx.events.roomSessionId), -- 453
 				"sfx", -- 454
-				GATE_AUDIO_ROOT .. "knock_wall.wav", -- 455
+				GATE_AUDIO_ROOT .. "knock_wall.ogg", -- 455
 				0.88, -- 456
 				"knock:gate:1", -- 457
 				tick -- 458
@@ -441,7 +441,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 				ctx.audio:playOnce( -- 464
 					"gate:rehearsal:knock:2:" .. tostring(ctx.events.roomSessionId), -- 465
 					"sfx", -- 466
-					GATE_AUDIO_ROOT .. "knock_wall.wav", -- 467
+					GATE_AUDIO_ROOT .. "knock_wall.ogg", -- 467
 					0.92, -- 468
 					"knock:gate:2", -- 469
 					tick -- 470
@@ -472,7 +472,7 @@ function GateTransitionPlugin.prototype.update(self, ctx) -- 247
 			ctx.audio:playLoop( -- 486
 				"gate_breath", -- 486
 				"ambience", -- 486
-				GATE_AUDIO_ROOT .. "breath_soft.wav", -- 486
+				GATE_AUDIO_ROOT .. "breath_soft.ogg", -- 486
 				0.24, -- 486
 				tick -- 486
 			) -- 486

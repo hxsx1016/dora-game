@@ -55,21 +55,21 @@ ____exports.TOWER_ENDING_TIMINGS = { -- 91
 } -- 103
 local TOWER_AUDIO_ROOT = "assets/audio/tower/" -- 106
 ____exports.TOWER_AUDIO_FILES = { -- 108
-	knock1 = TOWER_AUDIO_ROOT .. "door_knock_1.wav", -- 109
-	knock2 = TOWER_AUDIO_ROOT .. "door_knock_2.wav", -- 110
-	reply1 = TOWER_AUDIO_ROOT .. "door_reply_1.wav", -- 111
-	reply2 = TOWER_AUDIO_ROOT .. "door_reply_2.wav", -- 112
-	doorOpen = TOWER_AUDIO_ROOT .. "door_open.wav", -- 113
-	bookOpen = TOWER_AUDIO_ROOT .. "book_open.wav", -- 114
-	brush1 = TOWER_AUDIO_ROOT .. "brush_write_1.wav", -- 115
-	brush2 = TOWER_AUDIO_ROOT .. "brush_write_2.wav", -- 116
-	lampMove = TOWER_AUDIO_ROOT .. "lamp_move.wav", -- 117
-	needlePlace = TOWER_AUDIO_ROOT .. "needle_case_place.wav", -- 118
-	bowlSet = TOWER_AUDIO_ROOT .. "bowl_set.wav", -- 119
+	knock1 = TOWER_AUDIO_ROOT .. "door_knock_1.ogg", -- 109
+	knock2 = TOWER_AUDIO_ROOT .. "door_knock_2.ogg", -- 110
+	reply1 = TOWER_AUDIO_ROOT .. "door_reply_1.ogg", -- 111
+	reply2 = TOWER_AUDIO_ROOT .. "door_reply_2.ogg", -- 112
+	doorOpen = TOWER_AUDIO_ROOT .. "door_open.ogg", -- 113
+	bookOpen = TOWER_AUDIO_ROOT .. "book_open.ogg", -- 114
+	brush1 = TOWER_AUDIO_ROOT .. "brush_write_1.ogg", -- 115
+	brush2 = TOWER_AUDIO_ROOT .. "brush_write_2.ogg", -- 116
+	lampMove = TOWER_AUDIO_ROOT .. "lamp_move.ogg", -- 117
+	needlePlace = TOWER_AUDIO_ROOT .. "needle_case_place.ogg", -- 118
+	bowlSet = TOWER_AUDIO_ROOT .. "bowl_set.ogg", -- 119
 	windCold = TOWER_AUDIO_ROOT .. "tower_wind_cold.ogg", -- 120
 	roomWarm = TOWER_AUDIO_ROOT .. "tower_room_warm.ogg", -- 121
-	lineXiaomanLamp = TOWER_AUDIO_ROOT .. "line_xiaoman_lamp.wav", -- 122
-	lineZhoushuName = TOWER_AUDIO_ROOT .. "line_zhoushu_name.wav" -- 123
+	lineXiaomanLamp = TOWER_AUDIO_ROOT .. "line_xiaoman_lamp.ogg", -- 122
+	lineZhoushuName = TOWER_AUDIO_ROOT .. "line_zhoushu_name.ogg" -- 123
 } -- 123
 --- 同机位配对布局真源（基准 1280×720 逻辑坐标系，F03 与 M03 100% 共享）：
 -- 保证两版并排对照时门扇、门槛、提灯、西窗、簿页、一/二行基线、悬停笔尖、案沿热碗 0.00 px 偏差。
@@ -876,7 +876,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			self.npcCuesPlayed.guard_step = true -- 970
 			audio:playNpcCue( -- 971
 				"tower:guard_step", -- 971
-				"assets/audio/npc/guard_step.wav", -- 971
+				"assets/audio/npc/guard_step.ogg", -- 971
 				0.64, -- 971
 				0.14, -- 971
 				500, -- 971
@@ -932,7 +932,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 		self.npcCuesPlayed.pour_bowl = true -- 988
 		audio:playNpcCue( -- 989
 			"tower:pour_bowl", -- 989
-			"assets/audio/npc/tower_pour_bowl.wav", -- 989
+			"assets/audio/npc/tower_pour_bowl.ogg", -- 989
 			0.58, -- 989
 			0.24, -- 989
 			500, -- 989
@@ -966,7 +966,7 @@ function TowerEndingsPlugin.prototype.syncAudioCues(self, audio, ctx, route) -- 
 			self.npcCuesPlayed.window_open = true -- 1000
 			audio:playNpcCue( -- 1001
 				"tower:window_open", -- 1001
-				"assets/audio/npc/tower_window_open.wav", -- 1001
+				"assets/audio/npc/tower_window_open.ogg", -- 1001
 				0.62, -- 1001
 				-0.32, -- 1001
 				500, -- 1001

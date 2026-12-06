@@ -49,9 +49,55 @@ end -- 76
 function ____exports.computeStageViewport(fullW, fullH, aspectMode) -- 81
 	return getActiveTarget():computeStageViewport(fullW, fullH, aspectMode) -- 82
 end -- 81
-function ____exports.viewToStage(viewX, viewY, vp) -- 85
-	local x = viewX - vp.stageX -- 90
-	local y = viewY - vp.stageY -- 91
-	return {x = x, y = y, inside = x >= 0 and x <= vp.stageW and y >= 0 and y <= vp.stageH} -- 92
-end -- 85
-return ____exports -- 85
+--- 把竖屏舞台视口换算为「全屏菜单/暂停」UI 视口（舞台覆盖整个 View、deck 归零、指针按全屏画布换算）。
+function ____exports.computeMenuViewport(vp) -- 86
+	local scale = math.max(0.25, vp.uiFullScale) -- 87
+	local safe = vp.safe -- 88
+	return { -- 89
+		fullW = vp.fullW, -- 90
+		fullH = vp.fullH, -- 91
+		stageX = 0, -- 92
+		stageY = 0, -- 93
+		stageW = vp.fullW, -- 94
+		stageH = vp.fullH, -- 95
+		deckH = 0, -- 96
+		topBarH = 0, -- 97
+		isPortrait = vp.isPortrait, -- 98
+		portraitScale = vp.portraitScale, -- 99
+		uiScale = scale, -- 100
+		uiW = vp.uiFullW, -- 101
+		uiH = vp.uiFullH, -- 102
+		safe = safe, -- 103
+		safeUi = { -- 104
+			left = math.min( -- 105
+				160, -- 105
+				math.max(0, safe.left) / scale -- 105
+			), -- 105
+			right = math.min( -- 106
+				160, -- 106
+				math.max(0, safe.right) / scale -- 106
+			), -- 106
+			top = math.min( -- 107
+				160, -- 107
+				math.max(0, safe.top) / scale -- 107
+			), -- 107
+			bottom = math.min( -- 108
+				160, -- 108
+				math.max(0, safe.bottom) / scale -- 108
+			) -- 108
+		}, -- 108
+		portraitUi = false, -- 110
+		uiFullScale = scale, -- 111
+		uiFullW = vp.uiFullW, -- 112
+		uiFullH = vp.uiFullH, -- 113
+		infoBandY0 = 0, -- 114
+		infoBandY1 = 0, -- 115
+		controlDeckTop = 0 -- 116
+	} -- 116
+end -- 86
+function ____exports.viewToStage(viewX, viewY, vp) -- 120
+	local x = viewX - vp.stageX -- 125
+	local y = viewY - vp.stageY -- 126
+	return {x = x, y = y, inside = x >= 0 and x <= vp.stageW and y >= 0 and y <= vp.stageH} -- 127
+end -- 120
+return ____exports -- 120

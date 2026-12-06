@@ -84,12 +84,12 @@ print("==== FE-01 自动化验收开始 ====")
 -- ---------------------------------------------------------------- 1. 全部 30 个分轨 WAV 资产存在检查
 do
 	local required = {
-		"wind_loop.ogg", "water_moat_loop.ogg", "cloth_wipe_wood.wav", "gate_slam.wav",
-		"knock_wall.wav", "reunion_hold.wav", "reunion_release.wav", "breath_soft.wav",
-		"line_farewell.wav", "line_reunion.wav",
+		"wind_loop.ogg", "water_moat_loop.ogg", "cloth_wipe_wood.ogg", "gate_slam.ogg",
+		"knock_wall.ogg", "reunion_hold.ogg", "reunion_release.ogg", "breath_soft.ogg",
+		"line_farewell.ogg", "line_reunion.ogg",
 	}
 	for n = 1, 20 do
-		table.insert(required, string.format("count_%02d.wav", n))
+		table.insert(required, string.format("count_%02d.ogg", n))
 	end
 	local missing = 0
 	for _, fname in ipairs(required) do

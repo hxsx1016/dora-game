@@ -93,6 +93,8 @@ export class Input {
     inputMode: InputMode;
     gamepadLayout: GamepadLayout = "xbox";
     userInteracted = false;
+    /** 键盘/鼠标/触屏真实活动计数：只有前台窗口能收到（手柄不算），用于判定窗口是否真的回到前台。 */
+    kbmActivitySeq = 0;
 
     frameInteractPressed = false;
     private suppressPickRoomOnce = false;
@@ -130,6 +132,7 @@ export class Input {
     /** 局内三选一本领卡切选信号 */
     talentDelta = 0;
     talentConfirm = false;
+    talentToggle = false;
 
     /** Back 长按重试进度（0..1） */
     retryHoldProgress = 0;
@@ -139,6 +142,14 @@ export class Input {
 
     constructor() {
         this.target = getActiveTarget();
+        // 旧存档 / 首次启动：玩家未在设置里显式改过画幅时，按本端默认策略迁移一次。
+        // 安卓端默认铺满全屏（20:9 横屏不再两侧留黑边），Windows / 掌机 / Web 仍默认标准 16:9。
+        if (!this.settings.aspectModeExplicit) {
+            const defaultAspectMode = this.target.getPlatformCaps().defaultAspectMode;
+            if (this.settings.aspectMode !== defaultAspectMode) {
+                this.settings.aspectMode = defaultAspectMode;
+            }
+        }
         if (this.settings.modePref !== "auto" && this.target.supportedModes.indexOf(this.settings.modePref) < 0) {
             this.settings.modePref = "auto";
         }
@@ -303,6 +314,7 @@ export class Input {
             return;
         }
         this.userInteracted = true;
+        this.kbmActivitySeq += 1;
         if (this.settings.modePref === "auto") {
             this.setInputMode("kbm");
         }
@@ -380,6 +392,7 @@ export class Input {
 
         this.talentDelta = 0;
         this.talentConfirm = false;
+        this.talentToggle = false;
         this.retryHoldProgress = 0;
     }
 

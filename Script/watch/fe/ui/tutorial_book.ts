@@ -414,29 +414,36 @@ export class TutorialBookRenderer {
             return "none";
         }
 
-        const marginX = Math.max(56, 44 + Math.max(inp.safe.left, inp.safe.right));
-        const topHeadY = h - 50 - inp.safe.top * 0.35;
+        const portrait = h >= w * 1.35;
+        const marginX = portrait
+            ? Math.max(18, Math.min(44, 10 + Math.max(inp.safe.left, inp.safe.right)))
+            : Math.max(56, 44 + Math.max(inp.safe.left, inp.safe.right));
+        const topHeadY = portrait ? (h - Math.max(10, inp.safe.top * 0.55) - 26) : (h - 50 - inp.safe.top * 0.35);
 
-        // 1. 操控模式页签（LB / RB 或点击切换）
-        const modeTabW = 72;
-        const modeTabH = 26;
-        const modeTabGap = 8;
+        // 1. 操控模式页签（LB / RB 或点击切换；竖屏改为通栏等分）
+        const modeTabW = portrait ? 0 : 72;
+        const modeTabH = portrait ? 30 : 26;
+        const modeTabGap = portrait ? 8 : 8;
         const modeBoxes: Rect.Type[] = [];
-        const ctaW = canLaunchStage ? 162 : 0;
-        const ctaH = 34;
+        const ctaW = canLaunchStage ? (portrait ? Math.min(150, Math.floor(w * 0.30)) : 162) : 0;
+        const ctaH = portrait ? 36 : 34;
         const ctaX = w - marginX - ctaW;
         const ctaY = topHeadY - ctaH * 0.5;
         const ctaBox = Rect(ctaX, ctaY, ctaW, ctaH);
         const ctaHover = canLaunchStage && inp.inside && ctaBox.containsPoint(inp.pointer);
 
         if (hasMultiModes) {
-            const totalModeW = modeTabW * modeTabs.length + modeTabGap * (modeTabs.length - 1);
-            const rightAnchor = canLaunchStage ? (ctaX - 16) : (w - marginX);
-            const modeStartX = rightAnchor - totalModeW;
-            const modeY = topHeadY - modeTabH * 0.5;
+            const n = modeTabs.length;
+            const portraitTabW = Math.floor((w - marginX * 2 - modeTabGap * (n - 1)) / n);
+            const totalModeW = portrait
+                ? (portraitTabW * n + modeTabGap * (n - 1))
+                : (modeTabW * n + modeTabGap * (n - 1));
+            const rightAnchor = portrait ? (marginX + totalModeW) : (canLaunchStage ? (ctaX - 16) : (w - marginX));
+            const modeStartX = portrait ? marginX : (rightAnchor - totalModeW);
+            const modeY = topHeadY - (portrait ? 84 : modeTabH * 0.5);
             let k = 0;
-            for (k = 0; k < modeTabs.length; k++) {
-                modeBoxes.push(Rect(modeStartX + (modeTabW + modeTabGap) * k, modeY, modeTabW, modeTabH));
+            for (k = 0; k < n; k++) {
+                modeBoxes.push(Rect(modeStartX + ((portrait ? portraitTabW : modeTabW) + modeTabGap) * k, modeY, portrait ? portraitTabW : modeTabW, modeTabH));
             }
         }
         const hitMode = hitRectIndex(modeBoxes, inp.pointer, inp.inside);
@@ -458,35 +465,45 @@ export class TutorialBookRenderer {
             }
         }
 
-        // 2. 4 页动态图解页签热区
-        const pageBarY = topHeadY - 56;
+        // 2. 4 页动态图解页签热区（竖屏通栏 4 等分）
+        const pageBarY = topHeadY - (portrait ? 138 : 56);
         const pageCount = TUTORIAL_BOOK_PAGES.length;
-        const pageGap = 12;
-        const pageBarW = Math.min(w - marginX * 2, 640);
+        const pageGap = portrait ? 8 : 12;
+        const pageBarW = portrait ? (w - marginX * 2) : Math.min(w - marginX * 2, 640);
         const pageTabW = (pageBarW - pageGap * (pageCount - 1)) / pageCount;
         const pageStartX = marginX;
+        const pageTabH = portrait ? 34 : 30;
         const pageBoxes: Rect.Type[] = [];
         let pi = 0;
         for (pi = 0; pi < pageCount; pi++) {
-            pageBoxes.push(Rect(pageStartX + pi * (pageTabW + pageGap), pageBarY, pageTabW, 30));
+            pageBoxes.push(Rect(pageStartX + pi * (pageTabW + pageGap), pageBarY, pageTabW, pageTabH));
         }
         const hitPage = hitRectIndex(pageBoxes, inp.pointer, inp.inside);
 
-        // 3. 底部导航热区
-        const footerY = 32 + inp.safe.bottom * 0.4;
-        const backBox = Rect(marginX - 4, footerY - 6, 210, 38);
+        // 3. 底部导航热区（竖屏：上一页 / 页码 / 下一页 三钮一行，返回行在其上）
+        const footerY = portrait
+            ? (Math.max(268, inp.safe.bottom + 268) + 8)
+            : (32 + inp.safe.bottom * 0.4);
+        const backRowY = portrait ? (footerY + 56) : footerY;
+        const backBox = Rect(marginX - 4, backRowY - 6, 210, 38);
         const backHover = inp.inside && backBox.containsPoint(inp.pointer);
-        const navBtnW = 104;
-        const navBtnH = 30;
-        const prevBox = Rect(w * 0.5 - navBtnW - 34, footerY - 2, navBtnW, navBtnH);
-        const nextBox = Rect(w * 0.5 + 34, footerY - 2, navBtnW, navBtnH);
+        const navBtnW = portrait ? Math.floor((w - marginX * 2 - 20) / 3) : 104;
+        const navBtnH = portrait ? 44 : 30;
+        const prevBox = portrait
+            ? Rect(marginX, footerY, navBtnW, navBtnH)
+            : Rect(w * 0.5 - navBtnW - 34, footerY - 2, navBtnW, navBtnH);
+        const nextBox = portrait
+            ? Rect(w - marginX - navBtnW, footerY, navBtnW, navBtnH)
+            : Rect(w * 0.5 + 34, footerY - 2, navBtnW, navBtnH);
         const prevHover = inp.inside && prevBox.containsPoint(inp.pointer);
         const nextHover = inp.inside && nextBox.containsPoint(inp.pointer);
 
         // 暂歇查阅且处于护送段 / 已看过换弹时，右下显示「换弹图解」速查按钮
         const showReloadBtn = !canLaunchStage && inp.allowReloadCheatSheet === true;
-        const reloadBtnW = 122;
-        const reloadBtnBox = Rect(w - marginX - reloadBtnW, footerY - 2, reloadBtnW, 30);
+        const reloadBtnW = portrait ? 128 : 122;
+        const reloadBtnBox = portrait
+            ? Rect(w - marginX - reloadBtnW, backRowY - 2, reloadBtnW, 30)
+            : Rect(w - marginX - reloadBtnW, footerY - 2, reloadBtnW, 30);
         const reloadBtnHover = showReloadBtn && inp.inside && reloadBtnBox.containsPoint(inp.pointer);
 
         // 4. 输入响应（保持既有约定：Esc/B/右键返回；←/→/滚轮/滑动翻页；末页确认启演练）
@@ -498,7 +515,8 @@ export class TutorialBookRenderer {
             if (onSound !== undefined) onSound("start");
             return "startTutorial";
         }
-        if (showReloadBtn && inp.click && reloadBtnHover) {
+        // 手柄/键盘：↑ 或确认键在「换弹图解」钮上可打开速查（触屏仍用直点）
+        if (showReloadBtn && ((inp.click && reloadBtnHover) || inp.up)) {
             this.showReloadOverlay = true;
             this.reloadDemoManual = false;
             if (onSound !== undefined) onSound("confirm");
@@ -532,10 +550,14 @@ export class TutorialBookRenderer {
 
         // 5. 页眉与烟墨底幕
         uiDraw.drawRect(Rect(0, 0, w, h), Color(9, 12, 19, 228));
-        texts.put("banner", "新手教程", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
+        texts.put("banner", "新手教程", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, portrait ? 2.6 : 4.0, 0.98, 0.10);
         const curPageMeta = TUTORIAL_BOOK_PAGES[this.page];
-        texts.put("xs", curPageMeta.fullTitle, marginX + 208, topHeadY - 3, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.0, 0.92, 0.08);
-        drawHairline(uiInkDraw, uiArt, "tut_top_line", w * 0.5, topHeadY - 23, w - marginX * 2, PALETTE.silkDim, 0.55, false, 2);
+        if (portrait) {
+            texts.put("xs", curPageMeta.fullTitle, marginX, topHeadY - (portrait ? 24 : 30), toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.0, 0.92, 0.08);
+        } else {
+            texts.put("xs", curPageMeta.fullTitle, marginX + 208, topHeadY - 3, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.0, 0.92, 0.08);
+        }
+        drawHairline(uiInkDraw, uiArt, "tut_top_line", w * 0.5, topHeadY - (portrait ? 56 : 23), w - marginX * 2, PALETTE.silkDim, 0.55, false, 2);
 
         // 右上角模式页签
         if (hasMultiModes) {
@@ -579,20 +601,20 @@ export class TutorialBookRenderer {
             texts.put("xs", TUTORIAL_BOOK_PAGES[pi].shortTitle, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.86, 0.08);
         }
 
-        // 6. 主画幅内容区
-        const areaY = 78 + inp.safe.bottom * 0.4;
-        const areaH = Math.max(300, pageBarY - 12 - areaY);
+        // 6. 主画幅内容区（竖屏：纵向单列堆叠）
+        const areaY = portrait ? (backRowY + 50) : (78 + inp.safe.bottom * 0.4);
+        const areaH = Math.max(portrait ? 380 : 300, pageBarY - (portrait ? 10 : 12) - areaY);
         const areaW = w - marginX * 2;
         const stageRect = Rect(marginX, areaY, areaW, areaH);
 
         if (this.page === 0) {
-            this.drawPage1Controls(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout, onSound);
+            this.drawPage1Controls(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout, onSound, portrait);
         } else if (this.page === 1) {
-            this.drawPage2Basics(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab);
+            this.drawPage2Basics(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, portrait);
         } else if (this.page === 2) {
-            this.drawPage3Combat(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout);
+            this.drawPage3Combat(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout, portrait);
         } else {
-            this.drawPage4Stealth(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout);
+            this.drawPage4Stealth(uiDraw, uiInkDraw, uiArt, uiGlow, texts, stageRect, this.modeTab, inp.layout, portrait);
         }
 
         // 7. 底部导航条
@@ -600,13 +622,21 @@ export class TutorialBookRenderer {
             ? target.keyTagFor("back", "gamepad", inp.layout)
             : (inp.mode === "touch" ? "返回" : "ESC / 右键");
         const backKeyW = inp.mode === "touch" ? 64 : 96;
-        drawSilkKeycap(uiInkDraw, texts, marginX, footerY + 1, backKeyW, 24, backKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.94, backHover);
-        texts.put("sm", backLabel, marginX + backKeyW + 10, footerY + 13, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.2, 0.94, 0.08);
+        const backTextY = portrait ? (backRowY + 13) : (footerY + 13);
+        drawSilkKeycap(uiInkDraw, texts, marginX, backRowY + 1, backKeyW, 24, backKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.94, backHover);
+        texts.put("sm", backLabel, marginX + backKeyW + 10, backTextY, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.2, 0.94, 0.08);
 
         uiDraw.drawRect(prevBox, Color(16, 20, 30, prevHover ? 220 : 165));
         uiInkDraw.drawRect(prevBox, Color(0, 0, 0, 0), 0.9, toColor(prevHover ? PALETTE.amberCore : PALETTE.silkDim, prevHover ? 225 : 145));
         texts.put("xs", "< 上一页", prevBox.x + prevBox.width * 0.5, prevBox.y + prevBox.height * 0.5, toColor(prevHover ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.95, 0.08);
-        texts.put("sm", (this.page + 1) + " / " + pageCount, w * 0.5, footerY + 13, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.95, 0.08);
+        if (portrait) {
+            // 竖屏页码独立成中钮，与上一页/下一页同排三等分
+            uiDraw.drawRect(Rect(prevBox.x + prevBox.width + 10, footerY, navBtnW, navBtnH), Color(16, 20, 30, 200));
+            uiInkDraw.drawRect(Rect(prevBox.x + prevBox.width + 10, footerY, navBtnW, navBtnH), Color(0, 0, 0, 0), 0.9, toColor(PALETTE.silkDim, 175));
+            texts.put("sm", (this.page + 1) + " / " + pageCount, prevBox.x + prevBox.width + 10 + navBtnW * 0.5, footerY + navBtnH * 0.5, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.95, 0.08);
+        } else {
+            texts.put("sm", (this.page + 1) + " / " + pageCount, w * 0.5, footerY + 13, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.95, 0.08);
+        }
         uiDraw.drawRect(nextBox, Color(16, 20, 30, nextHover ? 220 : 165));
         uiInkDraw.drawRect(nextBox, Color(0, 0, 0, 0), 0.9, toColor(nextHover ? PALETTE.amberCore : PALETTE.silkDim, nextHover ? 225 : 145));
         texts.put("xs", "下一页 >", nextBox.x + nextBox.width * 0.5, nextBox.y + nextBox.height * 0.5, toColor(nextHover ? PALETTE.amberCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.95, 0.08);
@@ -615,6 +645,8 @@ export class TutorialBookRenderer {
             uiDraw.drawRect(reloadBtnBox, Color(26, 24, 20, reloadBtnHover ? 235 : 190));
             uiInkDraw.drawRect(reloadBtnBox, Color(0, 0, 0, 0), 1.0, toColor(reloadBtnHover ? PALETTE.amberCore : PALETTE.amber, 220));
             texts.put("xs", "3×3 换弹图解", reloadBtnBox.x + reloadBtnBox.width * 0.5, reloadBtnBox.y + reloadBtnBox.height * 0.5, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+        } else if (portrait) {
+            texts.put("xs", canLaunchStage ? "左右翻页 · 顶部页签直选" : "暂歇可随时查阅", w - marginX, backTextY, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 0.5, 0.86, 0.08);
         } else {
             const rightNote = canLaunchStage
                 ? (hasMultiModes ? "左右翻页 · LB/RB 切端 · 随时点右上实操" : "左右键或滚轮翻页 · 点右上立刻实操")
@@ -721,12 +753,22 @@ export class TutorialBookRenderer {
         mode: InputMode,
         layout: GamepadLayout,
         onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
+        portrait: boolean = false,
     ): void {
         const gap = 18;
-        const leftW = Math.round(stage.width * 0.64);
-        const rightW = stage.width - leftW - gap;
-        const left = Rect(stage.x, stage.y, leftW, stage.height);
-        const right = Rect(stage.x + leftW + gap, stage.y, rightW, stage.height);
+        let left: Rect.Type;
+        let right: Rect.Type;
+        if (portrait) {
+            // 竖屏单列：上键位图、下动作预览
+            const topH = Math.round(stage.height * 0.56);
+            left = Rect(stage.x, stage.y + stage.height - topH, stage.width, topH);
+            right = Rect(stage.x, stage.y, stage.width, stage.height - topH - gap);
+        } else {
+            const leftW = Math.round(stage.width * 0.64);
+            const rightW = stage.width - leftW - gap;
+            left = Rect(stage.x, stage.y, leftW, stage.height);
+            right = Rect(stage.x + leftW + gap, stage.y, rightW, stage.height);
+        }
 
         // 键盘/手柄上下键也可以切换右侧动作预览
         if (inp.up) {
@@ -958,8 +1000,8 @@ export class TutorialBookRenderer {
             texts.put("xs", "竖屏自动切为上画面 + 下掌机台 · 推车点一次即锁柄", cx, left.y + 24, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.3, 0.88, 0.08);
         }
 
-        // 右侧：互动动作演示小窗（实时用真精灵演练当前选中的按键动作）
-        this.drawPage1ActionPreview(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, right, mode, layout, onSound);
+        // 下方（竖屏）/ 右侧（横屏）：互动动作演示小窗（实时用真精灵演练当前选中的按键动作）
+        this.drawPage1ActionPreview(inp, uiDraw, uiInkDraw, uiArt, uiGlow, texts, right, mode, layout, onSound, portrait);
     }
 
     private applyPage1Hotspots(
@@ -993,22 +1035,23 @@ export class TutorialBookRenderer {
         mode: InputMode,
         layout: GamepadLayout,
         onSound?: (kind: "hover" | "confirm" | "back" | "start" | "toggle") => void,
+        portrait: boolean = false,
     ): void {
         const spec = ACTION_SPECS[this.selectedActionIdx];
         const keyStr = actionKeyTextFor(spec.id, mode, layout);
         const cx = box.x + box.width * 0.5;
 
         // 顶部高亮键帽 + 动作大名
-        const topY = box.y + box.height - 34;
+        const topY = box.y + box.height - (portrait ? 26 : 34);
         drawFloatingKeyBadge(uiInkDraw, texts, cx, topY, keyStr, spec.accent, 1);
-        texts.put("md", spec.title, cx, topY - 34, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.2, 0.98, 0.08);
+        texts.put("md", spec.title, cx, topY - (portrait ? 28 : 34), toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 1.2, 0.98, 0.08);
 
         // 中部实机精灵微舞台
         const stagePad = 18;
         const stX = box.x + stagePad;
-        const stY = box.y + 92;
+        const stY = box.y + (portrait ? 66 : 92);
         const stW = box.width - stagePad * 2;
-        const stH = Math.max(150, topY - 56 - stY);
+        const stH = Math.max(portrait ? 132 : 150, topY - (portrait ? 44 : 56) - stY);
         uiDraw.drawRect(Rect(stX, stY, stW, stH), Color(10, 14, 22, 238));
         uiInkDraw.drawRect(Rect(stX, stY, stW, stH), Color(0, 0, 0, 0), 0.9, toColor(spec.accent, 140));
 
@@ -1083,12 +1126,12 @@ export class TutorialBookRenderer {
         }
 
         // 一行极简说明（<= 12 字）
-        texts.put("sm", spec.shortNote, cx, box.y + 62, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
+        texts.put("sm", spec.shortNote, cx, box.y + (portrait ? 48 : 62), toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.6, 0.96, 0.08);
 
         // 底部 6 个可点击小圆点（切换 6 个核心动作）
         const dotGap = 24;
         const dotStartX = cx - (ACTION_SPECS.length - 1) * dotGap * 0.5;
-        const dotY = box.y + 26;
+        const dotY = box.y + (portrait ? 22 : 26);
         let di = 0;
         for (di = 0; di < ACTION_SPECS.length; di++) {
             const dx = dotStartX + di * dotGap;
@@ -1118,9 +1161,10 @@ export class TutorialBookRenderer {
         texts: TextPool,
         stage: Rect.Type,
         mode: InputMode,
+        portrait: boolean = false,
     ): void {
         const gap = 16;
-        const topH = Math.round(stage.height * 0.64);
+        const topH = Math.round(stage.height * (portrait ? 0.58 : 0.64));
         const botH = stage.height - topH - gap;
         const topRect = Rect(stage.x, stage.y + botH + gap, stage.width, topH);
 
@@ -1221,10 +1265,45 @@ export class TutorialBookRenderer {
             drawVerdictBadge(uiDraw, uiInkDraw, texts, goalX - 50, laneFarY + 88, 100, 26, true, "绕过抵达");
         }
 
-        // 2. 底部三枚实机徽章（看懂控谁 / 视野内目标 / 视野外箭头）
+        // 2. 底部三枚实机徽章（竖屏单列三行；横屏三列并排）
         const cardGap = 16;
         const cardW = (stage.width - cardGap * 2) / 3;
         const by = stage.y;
+        if (portrait) {
+            const rowGap = 10;
+            const rowH = Math.floor((botH - rowGap * 2) / 3);
+            const rowW = stage.width;
+            let bi = 0;
+            for (bi = 0; bi < 3; bi++) {
+                const ry = stage.y + (2 - bi) * (rowH + rowGap);
+                const rowBox = Rect(stage.x, ry, rowW, rowH);
+                uiDraw.drawRect(rowBox, Color(14, 18, 28, 224));
+                uiInkDraw.drawRect(rowBox, Color(0, 0, 0, 0), 0.9, toColor(bi === 0 ? PALETTE.cyanDim : (bi === 1 ? PALETTE.amberDim : PALETTE.cyanDim), 158));
+                const icy = ry + rowH * 0.46;
+                if (bi === 0) {
+                    const roleFlip = Math.floor(this.time / 2.2) % 2 === 0;
+                    uiArt.tryPlace("soldier_idle", "tut_p2_zs_mini_p", stage.x + 40, icy - 6, 46, 64, { opacity: roleFlip ? 1.0 : 0.42, layer: 4 });
+                    uiArt.tryPlace("child_idle", "tut_p2_xm_mini_p", stage.x + 82, icy - 6, 34, 48, { opacity: roleFlip ? 0.42 : 1.0, layer: 4 });
+                    texts.put("sm", roleFlip ? "当前控周戍" : "当前控小满", stage.x + 118, icy + 12, toColor(roleFlip ? PALETTE.cyanCore : PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+                    texts.put("xs", "顶栏印章标当前主角", stage.x + 118, icy - 12, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.90, 0.08);
+                } else if (bi === 1) {
+                    const m2x = stage.x + 52;
+                    fillRadialGlow(uiGlow, m2x, icy, 24 * pulse, 24 * pulse, toColor(PALETTE.amberCore, 65), Color(244, 234, 214, 0), 10);
+                    drawDiamond(uiInkDraw, m2x, icy, 11, 11, Color(14, 18, 26, 225), 1.4, toColor(PALETTE.amberCore, 245));
+                    drawDiamond(uiInkDraw, m2x, icy, 4.5, 4.5, toColor(PALETTE.amberCore, 250));
+                    texts.put("sm", "画面内 · 青铜菱标", stage.x + 88, icy + 12, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+                    texts.put("xs", "走到发光处即可交互", stage.x + 88, icy - 12, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.90, 0.08);
+                } else {
+                    const m3x = stage.x + 46;
+                    const nudge = Math.sin(this.time * 4.5) * 4;
+                    drawDiamond(uiInkDraw, m3x - 8, icy, 10, 10, Color(14, 18, 26, 225), 1.3, toColor(PALETTE.cyanCore, 235));
+                    drawArrowSegment(uiInkDraw, m3x + 6, icy, m3x + 30 + nudge, icy, toColor(PALETTE.cyanCore, 245), 2.0);
+                    texts.put("sm", "画面外 · 约 12 步", stage.x + 88, icy + 12, toColor(PALETTE.cyanCore), 0, 0.5, TextAlign.Left, 0.6, 0.98, 0.08);
+                    texts.put("xs", "暂歇可随时开关辅助", stage.x + 88, icy - 12, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.3, 0.88, 0.08);
+                }
+            }
+            return;
+        }
 
         // 徽章 1：双主角与角色印
         const c1 = Rect(stage.x, by, cardW, botH);
@@ -1277,6 +1356,7 @@ export class TutorialBookRenderer {
         stage: Rect.Type,
         mode: InputMode,
         layout: GamepadLayout,
+        portrait: boolean = false,
     ): void {
         const target = getActiveTarget();
         const coverKey = target.keyTagFor("cover", mode, layout);
@@ -1284,13 +1364,26 @@ export class TutorialBookRenderer {
         const jumpKey = target.keyTagFor("jump", mode, layout);
         const interKey = target.keyTagFor("interact", mode, layout);
 
-        const gap = 18;
-        const leftW = Math.round(stage.width * 0.53);
-        const rightW = stage.width - leftW - gap;
-        const left = Rect(stage.x, stage.y, leftW, stage.height);
-        const halfH = Math.floor((stage.height - gap) * 0.5);
-        const rTop = Rect(stage.x + leftW + gap, stage.y + halfH + gap, rightW, stage.height - halfH - gap);
-        const rBot = Rect(stage.x + leftW + gap, stage.y, rightW, halfH);
+        const gap = portrait ? 14 : 18;
+        let left: Rect.Type;
+        let rTop: Rect.Type;
+        let rBot: Rect.Type;
+        if (portrait) {
+            // 竖屏单列三块：挡枪对比（上）→ 翻滚反击（中）→ 推车安抚（下）
+            const topH = Math.round(stage.height * 0.46);
+            const rest = stage.height - topH - gap * 2;
+            const midH = Math.floor(rest * 0.5);
+            left = Rect(stage.x, stage.y + stage.height - topH, stage.width, topH);
+            rTop = Rect(stage.x, stage.y + stage.height - topH - gap - midH, stage.width, midH);
+            rBot = Rect(stage.x, stage.y, stage.width, midH);
+        } else {
+            const leftW = Math.round(stage.width * 0.53);
+            const rightW = stage.width - leftW - gap;
+            left = Rect(stage.x, stage.y, leftW, stage.height);
+            const halfH = Math.floor((stage.height - gap) * 0.5);
+            rTop = Rect(stage.x + leftW + gap, stage.y + halfH + gap, rightW, stage.height - halfH - gap);
+            rBot = Rect(stage.x + leftW + gap, stage.y, rightW, halfH);
+        }
 
         // ---------- 左侧大格：掩体挡枪 ✓ vs ✕ 同步循环动画（3.4s 周期） ----------
         uiDraw.drawRect(left, Color(13, 17, 26, 232));
@@ -1449,6 +1542,7 @@ export class TutorialBookRenderer {
         stage: Rect.Type,
         mode: InputMode,
         layout: GamepadLayout,
+        portrait: boolean = false,
     ): void {
         const target = getActiveTarget();
         const crouchKey = target.keyTagFor("crouch", mode, layout);
@@ -1456,9 +1550,18 @@ export class TutorialBookRenderer {
         const aimKey = target.keyTagFor("aim", mode, layout);
 
         const gap = 18;
-        const halfW = Math.floor((stage.width - gap) * 0.5);
-        const left = Rect(stage.x, stage.y, halfW, stage.height);
-        const right = Rect(stage.x + halfW + gap, stage.y, stage.width - halfW - gap, stage.height);
+        let left: Rect.Type;
+        let right: Rect.Type;
+        if (portrait) {
+            // 竖屏单列：上「压下脚步」、下「丢瓶引怪」
+            const halfH = Math.floor((stage.height - gap) * 0.5);
+            left = Rect(stage.x, stage.y + halfH + gap, stage.width, stage.height - halfH - gap);
+            right = Rect(stage.x, stage.y, stage.width, halfH);
+        } else {
+            const halfW = Math.floor((stage.width - gap) * 0.5);
+            left = Rect(stage.x, stage.y, halfW, stage.height);
+            right = Rect(stage.x + halfW + gap, stage.y, stage.width - halfW - gap, stage.height);
+        }
 
         // ---------- 左半：三档脚步声圈 + 真实小满蹲着钻桌底 ----------
         uiDraw.drawRect(left, Color(13, 17, 26, 232));
@@ -1624,6 +1727,15 @@ export class TutorialBookRenderer {
 
 export type JitTipKind = "reload" | "craft";
 
+/** 随用随教轻示范卡「知道了」按钮的舞台 UI 坐标矩形（供绘制与触屏直点热区共用同一几何）。 */
+export function computeJitTipCloseRect(uiW: number, uiH: number, safe: SafeInsets, kind: JitTipKind): Rect.Type {
+    const cardW = 316;
+    const cardH = kind === "reload" ? 252 : 220;
+    const cardX = uiW - cardW - 22 - safe.right;
+    const cardY = uiH - 76 - safe.top - cardH;
+    return Rect(cardX + cardW - 74, cardY + cardH - 34, 62, 22);
+}
+
 export interface JitTipInput {
     dt: number;
     inside: boolean;
@@ -1685,7 +1797,7 @@ export class JitTipCardRenderer {
         const cardY = uiH - 76 - inp.safe.top - cardH;
         const cardRect = Rect(cardX, cardY, cardW, cardH);
 
-        const closeBox = Rect(cardX + cardW - 74, cardY + cardH - 34, 62, 22);
+        const closeBox = computeJitTipCloseRect(uiW, uiH, inp.safe, this.activeKind);
         const closeHover = inp.inside && closeBox.containsPoint(inp.pointer);
 
         if (inp.click && closeHover) {

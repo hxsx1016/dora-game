@@ -64,9 +64,18 @@ local vpLand = platform.computeStageViewport(1280, 720)
 check("landscape viewport fills screen", not vpLand.isPortrait and vpLand.stageX == 0 and vpLand.stageY == 0 and vpLand.stageW == 1280 and vpLand.stageH == 720 and vpLand.deckH == 0)
 
 local vpPort = platform.computeStageViewport(720, 1280)
-check("portrait viewport enables handheld deck", vpPort.isPortrait and vpPort.deckH >= 168 and vpPort.topBarH >= 38)
-check("portrait stage keeps 16:9 full width", vpPort.stageW == 720 and math.abs(vpPort.stageH - 405) <= 2)
-check("portrait stage fits cleanly between top bar and deck", vpPort.stageY == vpPort.deckH and vpPort.stageY + vpPort.stageH + vpPort.topBarH <= vpPort.fullH)
+check("portrait viewport enables fullscreen UI channel", vpPort.isPortrait and vpPort.portraitUi and vpPort.topBarH == 0)
+check("portrait stage keeps 16:9 full width and sticks to top", vpPort.stageW == 720 and math.abs(vpPort.stageH - 405) <= 2 and vpPort.stageY == vpPort.fullH - vpPort.stageH)
+check("portrait stage/band/deck stack cleanly",
+	vpPort.stageY == vpPort.infoBandY1 and vpPort.infoBandY0 == vpPort.controlDeckTop
+	and vpPort.infoBandY0 > 0 and vpPort.infoBandY1 > vpPort.infoBandY0)
+check("portrait control deck budget stays in 280~380dp",
+	(vpPort.controlDeckTop - vpPort.safe.bottom) / vpPort.portraitScale >= 279
+	and (vpPort.controlDeckTop - vpPort.safe.bottom) / vpPort.portraitScale <= 381)
+local menuVp = platform.computeMenuViewport(vpPort)
+check("portrait menu viewport covers full view at fullscreen scale",
+	menuVp.stageX == 0 and menuVp.stageY == 0 and menuVp.stageW == vpPort.fullW
+	and menuVp.stageH == vpPort.fullH and menuVp.deckH == 0 and menuVp.uiScale == vpPort.uiFullScale)
 
 local mapped = platform.viewToStage(360, vpPort.stageY + 200, vpPort)
 check("viewToStage maps portrait stage center accurately", mapped.inside and math.abs(mapped.x - 360) < 0.5 and math.abs(mapped.y - 200) < 0.5)
@@ -74,7 +83,9 @@ local mappedDeck = platform.viewToStage(360, 100, vpPort)
 check("viewToStage marks portrait lower deck outside stage", not mappedDeck.inside)
 
 local vpPhone = platform.computeStageViewport(390, 844)
-check("mobile portrait 390x844 preserves 16:9", vpPhone.isPortrait and vpPhone.stageW == 390 and math.abs(vpPhone.stageH - 219) <= 2 and vpPhone.deckH >= 280)
+check("mobile portrait 390x844 preserves 16:9 and enables fullscreen UI",
+	vpPhone.isPortrait and vpPhone.portraitUi and vpPhone.stageW == 390
+	and math.abs(vpPhone.stageH - 219) <= 2 and vpPhone.deckH == vpPhone.stageY)
 
 -- 2. Web 三模偏好循环与虚拟触控显隐逻辑
 local root = Dora.Node()
@@ -135,19 +146,19 @@ local function sync(vp, screen, p, modeNum)
 	})
 end
 
--- 3a. 竖屏标题菜单：掌机方向键 + 顶部静音栏 + 渲染不报错
-inp:setStageViewport(vpPort)
+-- 3a. 竖屏标题菜单：全屏画布 + 底部掌机方向键（菜单态隐藏顶部胶囊钮，避免压住页眉）
+inp:setStageViewport(menuVp)
 fe:setStagePlacement(vpPort)
-local ctxTitle = sync(vpPort, "title", nil, 1)
+local ctxTitle = sync(menuVp, "title", nil, 1)
 ctrl:render(router)
 local titleSummary = ctrl:getLayoutSummary(router)
-check("portrait menu exposes handheld D-pad, confirm, back & mute",
+check("portrait menu exposes handheld D-pad, confirm & back without top pills",
 	titleSummary.isPortrait
 	and hasId(titleSummary.buttonIds, "nav_up")
 	and hasId(titleSummary.buttonIds, "nav_down")
 	and hasId(titleSummary.buttonIds, "nav_confirm")
 	and hasId(titleSummary.buttonIds, "nav_back")
-	and hasId(titleSummary.buttonIds, "mute"))
+	and not hasId(titleSummary.buttonIds, "mute"))
 
 -- 竖屏掌机「下」钮可驱动 navDown（ctxTitle.buttons 为逻辑叠加坐标，需乘 portraitScale 换算回视口坐标）
 local navDownBtn = findBtn(ctxTitle, "nav_down")
@@ -447,12 +458,14 @@ do
 	check("computePortraitScale has no discontinuity cliff at w=719->720", scaleJump < 0.05)
 
 	local vpSplit = platform.computeStageViewport(1080, 1140)
-	check("split-screen portrait 1080x1140 never overflows topBar",
-		vpSplit.isPortrait and vpSplit.stageY + vpSplit.stageH + vpSplit.topBarH <= vpSplit.fullH)
+	check("split-screen portrait 1080x1140 falls back to compact deck without overflow",
+		vpSplit.isPortrait and vpSplit.portraitUi == false
+		and vpSplit.stageY + vpSplit.stageH + vpSplit.topBarH <= vpSplit.fullH)
 
 	local vpSquare = platform.computeStageViewport(1080, 1100)
-	check("near-square 1080x1100 enters portrait cleanly without overflow",
-		vpSquare.isPortrait and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH)
+	check("near-square 1080x1100 enters compact portrait cleanly without overflow",
+		vpSquare.isPortrait and vpSquare.portraitUi == false
+		and vpSquare.stageY + vpSquare.stageH + vpSquare.topBarH <= vpSquare.fullH)
 
 	-- 竖屏暂停设置页 15 行渲染稳定且标注「（横屏生效）」
 	inp:setStageViewport(vpPort)

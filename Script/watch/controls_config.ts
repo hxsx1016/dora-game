@@ -104,6 +104,7 @@ export function defaultControlSettings(): ControlSettings {
         muted: false,
         assistHints: true,
         aspectMode: "standard16x9",
+        aspectModeExplicit: false,
         tutorialPrompted: false,
         reloadTipSeen: false,
         craftTipSeen: false,
@@ -177,6 +178,8 @@ function applyKvLines(raw: string, out: ControlSettings): void {
             out.assistHints = readBool(v, out.assistHints);
         } else if (k === "aspectMode") {
             if (v === "standard16x9" || v === "fill") out.aspectMode = v;
+        } else if (k === "aspectModeExplicit") {
+            out.aspectModeExplicit = readBool(v, out.aspectModeExplicit);
         } else if (k === "tutorialPrompted") {
             out.tutorialPrompted = readBool(v, out.tutorialPrompted);
         } else if (k === "reloadTipSeen") {
@@ -248,6 +251,7 @@ export function saveControlSettings(s: ControlSettings): void {
             + "muted=" + (s.muted ? "1" : "0") + "\n"
             + "assistHints=" + (s.assistHints ? "1" : "0") + "\n"
             + "aspectMode=" + s.aspectMode + "\n"
+            + "aspectModeExplicit=" + (s.aspectModeExplicit ? "1" : "0") + "\n"
             + "tutorialPrompted=" + (s.tutorialPrompted ? "1" : "0") + "\n"
             + "reloadTipSeen=" + (s.reloadTipSeen ? "1" : "0") + "\n"
             + "craftTipSeen=" + (s.craftTipSeen ? "1" : "0") + "\n";
@@ -339,6 +343,16 @@ export function scaleLabelOf(scale: number): string {
 export function volumeLabelOf(vol: number): string {
     const pct = Math.round(Math.max(0, Math.min(1, vol)) * 100);
     return pct <= 0 ? "静音" : (pct + "%");
+}
+
+/** 手柄摇杆死区档位（仅左摇杆可调，右摇杆自动取左摇杆 -0.04，用于掌机漂移手柄自救）。 */
+export const DEADZONE_STEPS: number[] = [0.10, 0.14, 0.18, 0.22, 0.28];
+
+export function deadzoneLabelOf(value: number): string {
+    const pct = Math.round(Math.max(0, Math.min(0.45, value)) * 100);
+    if (pct >= 26) return pct + "% · 大";
+    if (pct <= 12) return pct + "% · 小";
+    return pct + "% · 标准";
 }
 
 export function nextClampedStepValue(cur: number, steps: number[], delta: number = 1): number {

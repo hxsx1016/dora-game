@@ -485,6 +485,185 @@ function computeChapterLayout(w: number, h: number, safe: SafeInsets): ChapterMa
     };
 }
 
+/** 竖屏全屏画布门槛（与 platform_mobile.computeAdaptiveViewport 的 portraitUi 门槛一致）。 */
+function isPortraitCanvas(w: number, h: number): boolean {
+    return h >= w * 1.35;
+}
+
+/** 按视觉宽度裁剪单行文本（超宽补「…」），竖屏窄画布下替代整行溢出。 */
+function fitVisualText(text: string, maxWidth: number, fontSize: number): string {
+    if (visualTextWidth(text, fontSize) <= maxWidth) {
+        return text;
+    }
+    const ellipse = "…";
+    let out = "";
+    let i = 0;
+    while (i < text.length) {
+        const b = text.charCodeAt(i);
+        const step = b < 128 ? 1 : (b < 224 ? 2 : (b < 240 ? 3 : 4));
+        const next = out + text.slice(i, i + step);
+        if (visualTextWidth(next + ellipse, fontSize) > maxWidth) {
+            break;
+        }
+        out = next;
+        i += step;
+    }
+    return out + ellipse;
+}
+
+/**
+ * 竖屏底部预留：触摸 overlay（方向键/确认/返回 + 提示条）绘制在菜单之上，
+ * 其纵向占用约 168dp ≈ 252 设计单位，正文与页脚一律不占用此区。
+ */
+const PORTRAIT_BOTTOM_RESERVE = 268;
+
+interface PortraitFrame {
+    marginX: number;
+    centerX: number;
+    contentW: number;
+    /** 页眉基线（顶部安全区之下的第一行文字中心）。 */
+    topY: number;
+    /** 正文可用下边界（底部 overlay 预留之上）。 */
+    bottomY: number;
+}
+
+function computePortraitFrame(w: number, h: number, safe: SafeInsets): PortraitFrame {
+    const marginX = Math.max(18, Math.min(44, 10 + Math.max(safe.left, safe.right)));
+    const topY = h - Math.max(10, safe.top * 0.55) - 26;
+    const bottomY = PORTRAIT_BOTTOM_RESERVE + Math.max(0, safe.bottom * 0.4);
+    return {
+        marginX,
+        centerX: w * 0.5,
+        contentW: w - marginX * 2,
+        topY,
+        bottomY,
+    };
+}
+
+/** 竖屏 13 站选章：顶部 16:9 预览窗 + 标题文本块 + 竖排站点时间线 + 底部操作条。 */
+interface ChapterPortraitLayout {
+    marginX: number;
+    headerY: number;
+    winX: number;
+    winY: number;
+    winW: number;
+    winH: number;
+    infoTitleY: number;
+    infoVolY: number;
+    infoWhisperY: number;
+    infoRuleY: number;
+    listTop: number;
+    listBottom: number;
+    rowH: number;
+    /** 9 行视觉行：0..3 共通、4..7 双轨并排、8 博物馆。 */
+    rowY: [number, number, number, number, number, number, number, number, number];
+    halfW: number;
+    actionY: number;
+    actionH: number;
+    stations: ChapterStationLayout[];
+}
+
+function computeChapterPortraitLayout(w: number, h: number, safe: SafeInsets): ChapterPortraitLayout {
+    const fr = computePortraitFrame(w, h, safe);
+    const m = fr.marginX;
+    const headerY = fr.topY;
+    const winMaxW = w - m * 2;
+    const winTop = headerY - 34;
+    const winHMax = Math.round(winMaxW * 9 / 16);
+    const actionH = Math.max(96, Math.min(128, Math.round(h * 0.10)));
+    const listBottomFixed = fr.bottomY + actionH + 6;
+    // 预览窗保持 16:9：空间不足时先缩窗、再压行高，确保 9 行站点与底部操作条不互相压叠。
+    let winH = winHMax;
+    let listTop = 0;
+    let space = 0;
+    let rowH = 0;
+    let guard = 0;
+    while (guard < 14) {
+        const winY = winTop - winH;
+        const infoTitleY = winY - 26;
+        const infoVolY = infoTitleY - 26;
+        const infoWhisperY = infoVolY - 24;
+        const infoRuleY = infoWhisperY - 24;
+        listTop = infoRuleY - 42;
+        space = Math.max(60, listTop - listBottomFixed);
+        rowH = Math.floor(space / 9);
+        if (rowH >= 40 || winH <= 150) {
+            break;
+        }
+        winH = Math.max(150, winH - 16);
+        guard++;
+    }
+    const winW = Math.min(winMaxW, Math.round(winH * 16 / 9));
+    const winX = m + Math.round((winMaxW - winW) * 0.5);
+    const winY = winTop - winH;
+    const infoTitleY = winY - 26;
+    const infoVolY = infoTitleY - 26;
+    const infoWhisperY = infoVolY - 24;
+    const infoRuleY = infoWhisperY - 24;
+    rowH = Math.max(20, Math.min(58, rowH));
+    const rowsSlack = Math.max(0, space - rowH * 9);
+    const top = listTop - Math.floor(rowsSlack * 0.5);
+    const rows: [number, number, number, number, number, number, number, number, number] = [
+        top - rowH * 0.5,
+        top - rowH * 1.5,
+        top - rowH * 2.5,
+        top - rowH * 3.5,
+        top - rowH * 4.5,
+        top - rowH * 5.5,
+        top - rowH * 6.5,
+        top - rowH * 7.5,
+        top - rowH * 8.5,
+    ];
+    const halfW = winMaxW * 0.5;
+    const stations: ChapterStationLayout[] = [];
+    let i = 0;
+    for (i = 0; i < CHAPTERS.length; i++) {
+        const entry = CHAPTERS[i];
+        let rowIdx = 0;
+        let boxX = m;
+        let boxW = winMaxW;
+        if (entry.track === "soldier") {
+            rowIdx = 4 + Math.min(3, Math.floor(entry.col / 2));
+            boxX = m;
+            boxW = halfW;
+        } else if (entry.track === "child") {
+            rowIdx = 4 + Math.min(3, Math.floor(entry.col / 2));
+            boxX = m + halfW;
+            boxW = halfW;
+        } else if (entry.track === "extra") {
+            rowIdx = 8;
+        } else {
+            rowIdx = Math.min(3, Math.floor(entry.col / 2));
+        }
+        const cy = rows[rowIdx];
+        stations.push({
+            x: boxX + 26,
+            y: cy,
+            box: Rect(boxX, cy - rowH * 0.5, boxW, rowH),
+        });
+    }
+    return {
+        marginX: m,
+        headerY,
+        winX,
+        winY,
+        winW,
+        winH,
+        infoTitleY,
+        infoVolY,
+        infoWhisperY,
+        infoRuleY,
+        listTop: top,
+        listBottom: listBottomFixed,
+        rowH,
+        rowY: rows,
+        halfW,
+        actionY: fr.bottomY + 6,
+        actionH,
+        stations,
+    };
+}
+
 function drawDiamond(
     draw: DrawNode.Type,
     cx: number,
@@ -627,6 +806,9 @@ export class MenuRenderer {
     getChapterStationBox(index: number, w: number, h: number, safe: SafeInsets = ZERO_SAFE_INSETS): Rect.Type | undefined {
         if (index < 0 || index >= CHAPTERS.length) {
             return undefined;
+        }
+        if (isPortraitCanvas(w, h)) {
+            return computeChapterPortraitLayout(w, h, safe).stations[index]?.box;
         }
         return computeChapterLayout(w, h, safe).stations[index]?.box;
     }
@@ -1001,10 +1183,22 @@ export class MenuRenderer {
         }
         const splashDissolving = screen === "splash" && this.splashTime >= 4.15;
         if (screen !== "splash" || splashDissolving) {
-            const artW = Math.max(w, h * 16 / 9);
-            const artH = artW * 9 / 16;
-            if (!backdropArt.tryPlace("title_backdrop", "menu_landscape", w * 0.5, (h - artH) * 0.5, artW, artH)) {
-                stage.drawMenuBackdrop(bgDraw, bgGlow, w, h, this.time);
+            if (isPortraitCanvas(w, h)) {
+                // 竖屏海报式背景：16:9 主视觉贴顶安全区通栏居中，下方接墨色渐变，避免 16:9 素材被 4 倍放大裁切。
+                const artW = w;
+                const artH = Math.round(artW * 9 / 16);
+                const artCy = h - Math.max(0, safeUi.top * uiScale) - artH * 0.5;
+                if (!backdropArt.tryPlace("title_backdrop", "menu_landscape", w * 0.5, artCy, artW, artH)) {
+                    stage.drawMenuBackdrop(bgDraw, bgGlow, w, h, this.time);
+                }
+                const inkBottom = Math.max(0, artCy - artH * 0.5);
+                fillVGradRect(bgDraw, 0, 0, w, inkBottom + artH * 0.2, Color(8, 10, 16, 242), Color(8, 10, 16, 0));
+            } else {
+                const artW = Math.max(w, h * 16 / 9);
+                const artH = artW * 9 / 16;
+                if (!backdropArt.tryPlace("title_backdrop", "menu_landscape", w * 0.5, (h - artH) * 0.5, artW, artH)) {
+                    stage.drawMenuBackdrop(bgDraw, bgGlow, w, h, this.time);
+                }
             }
         }
 
@@ -1087,21 +1281,26 @@ export class MenuRenderer {
             return 1 - u * u * (3 - 2 * u);
         };
 
+        const portrait = isPortraitCanvas(w, h);
+        const mistW = portrait ? Math.min(w * 0.86, 520) : 560;
         if (t < 2.20) {
             const alpha = smoothEnvelope(t, 0.42, 1.72, 2.20);
             const scaleBreath = 0.985 + 0.03 * (t / 2.20);
-            const logoH = Math.min(384, h * 0.54) * scaleBreath;
+            // 竖屏按宽度再钳一次，避免 2:1 团队标横撑出画布。
+            const logoH = (portrait ? Math.min(384, h * 0.50, w * 0.92 * 0.5) : Math.min(384, h * 0.54)) * scaleBreath;
             if (!uiArt.tryPlace("brand_team_logo", "splash_team_logo", w * 0.5, h * 0.54, logoH * 2, logoH, { opacity: alpha, layer: 2 })) {
                 texts.put("banner", "OUTSIDER", w * 0.5, h * 0.52, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 6.0, alpha, 0);
             }
-            texts.put("xs", "Powered by Dora SSR", w * 0.5, 58 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.8, alpha * 0.62, 0);
+            texts.put("xs", "Powered by Dora SSR", w * 0.5, portrait ? 166 + frame.safe.bottom * 0.4 : 58 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.8, alpha * 0.62, 0);
         } else if (t < 4.25) {
             const localT = t - 2.20;
             const alpha = smoothEnvelope(localT, 0.45, 1.60, 2.05);
-            const sway = Math.sin(localT * 1.1) * 8;
-            drawMistCurve(uiArt, "splash_game_mist", w * 0.5 + sway, h * 0.46, 560, 110, PALETTE.jadeMist, 0.16 * alpha, 1);
+            const sway = Math.sin(localT * 1.1) * (portrait ? 5 : 8);
+            drawMistCurve(uiArt, "splash_game_mist", w * 0.5 + sway, h * 0.46, mistW, 110, PALETTE.jadeMist, 0.16 * alpha, 1);
             const scaleBreath = 0.985 + 0.028 * (localT / 2.05);
-            const logoH = Math.min(310, h * 0.44) * scaleBreath;
+            const logoH = (portrait
+                ? Math.min(310, h * 0.44, w * 0.92 / 2.4)
+                : Math.min(310, h * 0.44)) * scaleBreath;
             if (!uiArt.tryPlace("brand_game_logo_h", "splash_game_logo", w * 0.5, h * 0.52, logoH * 2.4, logoH, { opacity: alpha, layer: 2 })) {
                 texts.put("title", "向西守望", w * 0.5, h * 0.52, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 8.0, alpha, 0);
             }
@@ -1110,7 +1309,11 @@ export class MenuRenderer {
         if (t >= 0.35 && t < 4.15) {
             const hintA = Math.min(1, (t - 0.35) / 0.35) * 0.52;
             const skipText = getActiveTarget().splashSkipHint(frame.mode, frame.layout);
-            texts.put("xs", skipText, w - 48 - frame.safe.right * 0.6, 36 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.4, hintA, 0);
+            if (portrait) {
+                texts.put("xs", skipText, w * 0.5, 154 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.4, hintA, 0);
+            } else {
+                texts.put("xs", skipText, w - 48 - frame.safe.right * 0.6, 36 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.4, hintA, 0);
+            }
         }
 
         return { type: "none" };
@@ -1127,6 +1330,9 @@ export class MenuRenderer {
         w: number,
         h: number,
     ): MenuAction {
+        if (isPortraitCanvas(w, h)) {
+            return this.drawTitlePortrait(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+        }
         fillHGradRect(uiDraw, 0, 0, w * 0.22 + frame.safe.left * 0.5, h, Color(9, 11, 18, 192), Color(9, 11, 18, 116));
         fillHGradRect(uiDraw, w * 0.22 + frame.safe.left * 0.5, 0, w * 0.28, h, Color(9, 11, 18, 116), Color(9, 11, 18, 0));
         fillVGradRect(uiDraw, 0, 0, w, 78, Color(8, 10, 16, 138), Color(8, 10, 16, 0));
@@ -1367,6 +1573,276 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
+    /** 竖屏标题页：竖向居中主标 + 底部全宽菜单列表（每项 52~72 高），题跋仅在宽画布显示。 */
+    private drawTitlePortrait(
+        frame: MenuFrame,
+        input: Input,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        w: number,
+        h: number,
+    ): MenuAction {
+        const fr = computePortraitFrame(w, h, frame.safe);
+        const cx = fr.centerX;
+        const marginX = fr.marginX;
+        // 底部 58% 通栏暗幕：竖屏标题改为「上画下山」竖向构图，替代横屏左列暗幕。
+        fillVGradRect(uiDraw, 0, 0, w, h * 0.58, Color(9, 11, 18, 232), Color(9, 11, 18, 0));
+        fillVGradRect(uiDraw, 0, h - 96, w, 96, Color(8, 10, 16, 150), Color(8, 10, 16, 0));
+
+        const shortCanvas = h < 900;
+        const charStep = Math.min(66, h * 0.052);
+        const titleTop = h - Math.max(16, frame.safe.top * 0.55) - (shortCanvas ? 70 : 96);
+        const sway = Math.sin(this.time * 0.7) * 5;
+        drawMistCurve(uiArt, "title_mist_wisp", cx + sway, titleTop - charStep * 1.8, Math.min(w * 0.82, 360), 92, PALETTE.jadeMist, 0.20, -1);
+        uiArt.tryPlace("ink_petal_mist", "title_petals", cx, titleTop - charStep * 2.2, 240, 230, {
+            color: toColor(PALETTE.inkMist), opacity: 0.36, layer: -1,
+        });
+
+        // 主标题：优先竖版题签；缺失时龙藏体逐字竖排 + 朱砂孤印
+        const brandW = Math.min(240, w * 0.52, shortCanvas ? Math.max(150, Math.round(h * 0.19)) : 240);
+        const brandH = Math.round(brandW * 304 / 240);
+        const brandCy = titleTop - charStep * 1.5;
+        const placedBrandTitle = uiArt.tryPlace("brand_game_logo_v", "title_brand_v", cx, brandCy, brandW, brandH, {
+            opacity: 0.98, layer: 3,
+        });
+        if (!placedBrandTitle) {
+            let c = 0;
+            for (c = 0; c < VERTICAL_TITLE.length; c++) {
+                texts.put(
+                    "title",
+                    VERTICAL_TITLE[c],
+                    cx,
+                    titleTop - c * charStep,
+                    toColor(PALETTE.textBright),
+                    0.5,
+                    0.5,
+                    TextAlign.Center,
+                    0,
+                    0.98,
+                    0.10,
+                    Color(8, 10, 16, 210),
+                );
+            }
+            drawLoneSeal(
+                uiInkDraw,
+                uiArt,
+                texts,
+                "title_lone_seal_p",
+                cx + Math.min(48, w * 0.10),
+                titleTop - 3 * charStep - 28,
+                26,
+                52,
+                "守",
+                "望",
+                PALETTE.sealRed,
+                PALETTE.sealText,
+                0.94,
+                4,
+            );
+        }
+
+        // 题跋竖列仅在宽画布（平板/桌面竖屏）显示，手机宽度下省略避免与主标重叠。
+        const titleAreaBottom = placedBrandTitle
+            ? brandCy - brandH * 0.5 - 18
+            : titleTop - 3 * charStep - 92;
+        if (w >= 600) {
+            const colRightX = cx + Math.min(150, w * 0.22);
+            const colLeftX = cx - Math.min(150, w * 0.22);
+            const poemStep = 22;
+            let p = 0;
+            for (p = 0; p < EPIGRAPH_RIGHT.length; p++) {
+                const ch = EPIGRAPH_RIGHT[p];
+                if (ch !== "") {
+                    texts.put("xs", ch, colRightX, titleTop - 22 - p * poemStep, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0, 0.86, 0.08);
+                }
+            }
+            for (p = 0; p < EPIGRAPH_LEFT.length; p++) {
+                texts.put("xs", EPIGRAPH_LEFT[p], colLeftX, titleTop - 68 - p * poemStep, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0, 0.90, 0.08);
+            }
+        }
+
+        // 菜单：底部全宽列表
+        const baseItems = canQuitApp()
+            ? TITLE_ITEMS
+            : TITLE_ITEMS.filter(it => it.id !== "quit");
+        const items = this.hasSession
+            ? [{ id: "continue", zh: "继续游戏" }, ...baseItems]
+            : baseItems;
+        if (this.selected >= items.length) {
+            this.selected = 0;
+        }
+        const footerY = fr.bottomY + 18;
+        const minBottom = footerY + 40;
+        const maxTop = titleAreaBottom - 18;
+        const itemGap = Math.max(6, Math.min(14, Math.round(h * 0.011)));
+        const fitH = Math.floor((maxTop - minBottom - itemGap * (items.length - 1)) / Math.max(1, items.length));
+        const btnH = Math.max(38, Math.min(64, fitH));
+        const totalH = items.length * btnH + (items.length - 1) * itemGap;
+        const slack = Math.max(0, maxTop - minBottom - totalH);
+        const listTop = maxTop - Math.floor(slack * 0.45);
+        const btnX = marginX;
+        const btnW = w - marginX * 2;
+        const boxes: Rect.Type[] = [];
+        let i = 0;
+        for (i = 0; i < items.length; i++) {
+            boxes.push(Rect(btnX, listTop - (i + 1) * btnH - i * itemGap, btnW, btnH));
+        }
+
+        if (!this.titleConfirmNewGame) {
+            const prevTitleSel = this.selected;
+            this.selected = this.verticalSelection(this.selected, boxes, frame);
+            if (this.selected !== prevTitleSel) {
+                this.emitSound("hover");
+            }
+        }
+
+        for (i = 0; i < items.length; i++) {
+            const box = boxes[i];
+            const active = !this.titleConfirmNewGame && this.selected === i;
+            const cy = box.y + btnH * 0.5;
+            if (active) {
+                const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.2);
+                drawSilkRibbon(uiDraw, uiArt, "title_rib_p_" + i, cx, cy, btnW + 20, btnH - 4, PALETTE.rougeSoft, 0.52 * breathe, 0);
+                drawHairline(uiInkDraw, uiArt, "title_rib_line_p_" + i, cx, box.y + 5, btnW - 60, PALETTE.silkLine, 0.42 * breathe, false, 2);
+                drawBlossomDot(uiInkDraw, uiArt, "title_dot_p_" + i, box.x + 28, cy, 15, PALETTE.rouge, 0.96, 4);
+                fillRadialGlow(uiGlow, box.x + 28, cy, 22, 16, toColor(PALETTE.rouge, 28 * breathe), Color(182, 58, 56, 0), 10);
+            } else {
+                drawBlossomDot(uiInkDraw, uiArt, "title_dot_p_" + i, box.x + 28, cy, 8, PALETTE.silkDim, 0.40, 3);
+            }
+            texts.put(
+                "md",
+                items[i].zh,
+                box.x + 54,
+                cy,
+                toColor(active ? PALETTE.textBright : PALETTE.textMid),
+                0,
+                0.5,
+                TextAlign.Left,
+                active ? 4.0 : 2.6,
+                active ? 1.0 : 0.88,
+                0.10,
+            );
+            if (items[i].id === "continue" && this.sessionLabel !== "") {
+                texts.put(
+                    "xs",
+                    "· " + this.sessionLabel,
+                    box.x + btnW - 18,
+                    cy,
+                    toColor(active ? PALETTE.amberCore : PALETTE.textDim),
+                    1,
+                    0.5,
+                    TextAlign.Right,
+                    1.2,
+                    active ? 0.92 : 0.72,
+                    0.08,
+                );
+            }
+        }
+
+        const titleHint = getActiveTarget().titleFooterHint(frame.mode, frame.layout);
+        const badgeW = Math.min(150, w * 0.28);
+        const badgeH = Math.round(badgeW * 54 / 168);
+        texts.put(
+            "xs",
+            fitVisualText(titleHint, w - marginX * 2 - badgeW - 24, 15),
+            marginX,
+            footerY,
+            toColor(PALETTE.textDim),
+            0,
+            0.5,
+            TextAlign.Left,
+            1.2,
+            0.88,
+            0.08,
+        );
+        // 右下团队角标（与底部提示同行，贴右侧安全区）
+        uiArt.tryPlace("brand_team_badge", "title_team_badge", w - marginX - badgeW * 0.5, footerY, badgeW, badgeH, {
+            opacity: 0.92, layer: 3,
+        });
+
+        if (this.titleConfirmNewGame) {
+            const dlgRes = this.drawConfirmDialog(
+                frame,
+                uiDraw,
+                uiInkDraw,
+                uiArt,
+                texts,
+                w,
+                h,
+                "开启新旅程",
+                "当前已有自动存档，开始新游戏将覆盖自动存档（手动槽位保留）。",
+                "确认开始",
+                "取消返回",
+                this.titleConfirmSel,
+                (sel: number) => {
+                    this.titleConfirmSel = sel;
+                },
+            );
+            if (dlgRes === "confirm") {
+                this.titleConfirmNewGame = false;
+                this.emitSound("start");
+                this.resetInput();
+                return { type: "start" };
+            }
+            if (dlgRes === "cancel") {
+                this.titleConfirmNewGame = false;
+                this.emitSound("back");
+                this.resetInput();
+            }
+            return { type: "none" };
+        }
+
+        if (this.titleTutorialPrompt) {
+            return this.drawFirstStartTutorialPrompt(frame, input, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+        }
+
+        const hit = frame.click ? hitIndex(boxes, frame.pointer, frame.inside) : -1;
+        if (hit >= 0 || frame.keys.confirm) {
+            const idx = hit >= 0 ? hit : this.selected;
+            const id = items[idx].id;
+            if (id === "continue") { this.emitSound("start"); return { type: "continue" }; }
+            if (id === "start") {
+                if (this.hasSession || (this.saveSlots.length > 0 && this.saveSlots[0].status !== "missing")) {
+                    this.titleConfirmNewGame = true;
+                    this.titleConfirmSel = 1;
+                    this.emitSound("confirm");
+                    this.resetInput();
+                    return { type: "none" };
+                }
+                if (this.saveSlots.length > 0 && !input.settings.tutorialPrompted) {
+                    this.titleTutorialPrompt = true;
+                    this.titleTutorialSel = 0;
+                    this.emitSound("confirm");
+                    this.resetInput();
+                    return { type: "none" };
+                }
+                this.emitSound("start");
+                return { type: "start" };
+            }
+            if (id === "chapters") { this.emitSound("confirm"); return { type: "openChapters" }; }
+            if (id === "saves") {
+                this.openSaves(false);
+                this.emitSound("confirm");
+                return { type: "openSaves" };
+            }
+            if (id === "settings") {
+                this.openSettings();
+                this.emitSound("confirm");
+                return { type: "openSettings" };
+            }
+            if (id === "quit") { this.emitSound("back"); return { type: "quit" }; }
+            this.tutorialBook.reset(frame.mode);
+            this.controlsTab = this.tutorialBook.modeTab;
+            this.controlsTabManual = false;
+            this.emitSound("confirm");
+            return { type: "openControls" };
+        }
+        return { type: "none" };
+    }
+
     /** 首次点击「开始游戏」的一次性轻引导弹窗（推荐先试 4 节演练，也支持看图文指南或直接进正篇）。 */
     private drawFirstStartTutorialPrompt(
         frame: MenuFrame,
@@ -1385,15 +1861,18 @@ export class MenuRenderer {
             this.resetInput();
             return { type: "none" };
         }
-        const dlgW = Math.min(620, w - 96);
-        const dlgH = 278;
+        const portrait = isPortraitCanvas(w, h);
+        const dlgW = portrait
+            ? w - Math.max(48, Math.min(120, Math.max(frame.safe.left, frame.safe.right) * 2))
+            : Math.min(620, w - 96);
+        const dlgH = portrait ? 384 : 278;
         const dlgX = (w - dlgW) * 0.5;
         const dlgY = (h - dlgH) * 0.5;
-        const btnW = dlgW - 88;
-        const btnH = 40;
-        const btnGap = 10;
-        const btnX = dlgX + 44;
-        const firstBtnY = dlgY + 124;
+        const btnW = portrait ? dlgW - 48 : dlgW - 88;
+        const btnH = portrait ? 52 : 40;
+        const btnGap = portrait ? 12 : 10;
+        const btnX = portrait ? dlgX + 24 : dlgX + 44;
+        const firstBtnY = portrait ? (dlgY + 30 + (btnH + btnGap) * 2) : (dlgY + 124);
         const boxes = [
             Rect(btnX, firstBtnY, btnW, btnH),
             Rect(btnX, firstBtnY - (btnH + btnGap), btnW, btnH),
@@ -1419,9 +1898,15 @@ export class MenuRenderer {
         uiDraw.drawRect(Rect(0, 0, w, h), Color(6, 8, 14, 194));
         uiDraw.drawRect(Rect(dlgX, dlgY, dlgW, dlgH), Color(14, 18, 28, 246));
         drawFiligreeCorners(uiInkDraw, uiArt, "tut_prompt_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.amberCore, 0.85, 28, true, 5);
-        texts.put("lg", "初次启程 · 先熟悉操控与玩法？", w * 0.5, dlgY + dlgH - 38, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, 0.98, 0.10);
-        drawHairline(uiInkDraw, uiArt, "tut_prompt_div", w * 0.5, dlgY + dlgH - 64, dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
-        texts.put("xs", "实战演练约 1 分钟，不留存档；随时可在标题页「新手教程」重看。", w * 0.5, dlgY + dlgH - 86, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
+        const promptTitle = portrait ? "初次启程 · 先熟悉操控？" : "初次启程 · 先熟悉操控与玩法？";
+        texts.put("lg", promptTitle, w * 0.5, dlgY + dlgH - (portrait ? 48 : 38), toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.2, 0.98, 0.10);
+        drawHairline(uiInkDraw, uiArt, "tut_prompt_div", w * 0.5, dlgY + dlgH - (portrait ? 76 : 64), dlgW - 88, PALETTE.silkDim, 0.58, true, 4);
+        if (portrait) {
+            texts.put("xs", "实战演练约 1 分钟，不留存档", w * 0.5, dlgY + dlgH - 104, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
+            texts.put("xs", "随时可在标题页「新手教程」重看", w * 0.5, dlgY + dlgH - 126, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.5, 0.86, 0.08);
+        } else {
+            texts.put("xs", "实战演练约 1 分钟，不留存档；随时可在标题页「新手教程」重看。", w * 0.5, dlgY + dlgH - 86, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.5, 0.92, 0.08);
+        }
 
         const options: { label: string; accent: RGBA; primary?: boolean }[] = [
             { label: "进入新手演练（1 分钟上手 · 推荐）", accent: PALETTE.rouge, primary: true },
@@ -1498,17 +1983,22 @@ export class MenuRenderer {
             return "cancel";
         }
         const hasSub = subMessage !== undefined && subMessage !== "";
-        const dlgW = Math.min(540, w - 120);
-        const dlgH = hasSub ? 248 : 224;
+        const portrait = isPortraitCanvas(w, h);
+        const dlgW = portrait
+            ? w - Math.max(48, Math.min(120, Math.max(frame.safe.left, frame.safe.right) * 2))
+            : Math.min(540, w - 120);
+        const dlgH = portrait ? (hasSub ? 328 : 292) : (hasSub ? 248 : 224);
         const dlgX = (w - dlgW) * 0.5;
         const dlgY = (h - dlgH) * 0.5;
-        const btnW = 166;
-        const btnH = 40;
-        const btnGap = 28;
-        const btnY = dlgY + 28;
-        const btn0X = w * 0.5 - btnW - btnGap * 0.5;
-        const btn1X = w * 0.5 + btnGap * 0.5;
-        const boxes = [Rect(btn0X, btnY, btnW, btnH), Rect(btn1X, btnY, btnW, btnH)];
+        const btnW = portrait ? dlgW - 56 : 166;
+        const btnH = portrait ? 52 : 40;
+        const btnGap = portrait ? 12 : 28;
+        const btnY = portrait ? (dlgY + 26) : (dlgY + 28);
+        const btn0X = portrait ? (dlgX + 28) : (w * 0.5 - btnW - btnGap * 0.5);
+        const btn1X = portrait ? (dlgX + 28) : (w * 0.5 + btnGap * 0.5);
+        // 竖屏两钮上下堆叠：确认在上、取消在下（与「上/左=确认、下/右=取消」的导航语义一致）
+        const btn0Y = portrait ? (btnY + btnH + btnGap) : btnY;
+        const boxes = [Rect(btn0X, btn0Y, btnW, btnH), Rect(btn1X, btnY, btnW, btnH)];
 
         const hit = hitIndex(boxes, frame.pointer, frame.inside);
         let cur = selected;
@@ -1529,13 +2019,20 @@ export class MenuRenderer {
         uiDraw.drawRect(Rect(0, 0, w, h), Color(6, 8, 14, 186));
         uiDraw.drawRect(Rect(dlgX, dlgY, dlgW, dlgH), Color(14, 17, 26, 244));
         drawFiligreeCorners(uiInkDraw, uiArt, "confirm_dlg_frame", dlgX, dlgY, dlgW, dlgH, PALETTE.silkLine, 0.85, 28, true, 5);
-        texts.put("lg", heading, w * 0.5, dlgY + dlgH - 44, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 3.0, 0.98, 0.10);
-        drawHairline(uiInkDraw, uiArt, "confirm_dlg_div", w * 0.5, dlgY + dlgH - 72, dlgW - 84, PALETTE.silkDim, 0.56, true, 4);
+        const headY = portrait ? (dlgY + dlgH - 52) : (dlgY + dlgH - 44);
+        texts.put(portrait ? "lg" : "lg", heading, w * 0.5, headY, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, portrait ? 1.6 : 3.0, 0.98, 0.10);
+        drawHairline(uiInkDraw, uiArt, "confirm_dlg_div", w * 0.5, headY - 28, dlgW - 84, PALETTE.silkDim, 0.56, true, 4);
         if (hasSub) {
-            texts.put("sm", message, w * 0.5, dlgY + dlgH - 104, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
-            texts.put("xs", subMessage, w * 0.5, dlgY + dlgH - 136, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+            if (portrait) {
+                texts.put("sm", fitVisualText(message, dlgW - 56, 18), w * 0.5, headY - 60, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+                texts.put("xs", fitVisualText(subMessage, dlgW - 56, 15), w * 0.5, headY - 88, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+            } else {
+                texts.put("sm", message, w * 0.5, dlgY + dlgH - 104, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+                texts.put("xs", subMessage, w * 0.5, dlgY + dlgH - 136, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+            }
         } else {
-            texts.put("sm", message, w * 0.5, dlgY + dlgH - 110, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+            const msgY = portrait ? (headY - 64) : (dlgY + dlgH - 110);
+            texts.put("sm", portrait ? fitVisualText(message, dlgW - 56, 18) : message, w * 0.5, msgY, toColor(portrait ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
         }
 
         const labels = [confirmLabel, cancelLabel];
@@ -1622,22 +2119,37 @@ export class MenuRenderer {
 
         const target = getActiveTarget();
         const isPortableSave = getReleaseConfig()?.saveLayout === "portable";
-        const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
-        const topHeadY = h - 58 - frame.safe.top * 0.35;
+        const portrait = isPortraitCanvas(w, h);
+        const pfr = computePortraitFrame(w, h, frame.safe);
+        const marginX = portrait ? pfr.marginX : Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
+        const topHeadY = portrait ? pfr.topY : h - 58 - frame.safe.top * 0.35;
         texts.put("lg", fromPause ? "存取档案" : "读取存档", marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.98, 0.10);
         const subDesc = fromPause
             ? (canSave ? "自动存档随进度更新 · 可存入或读取三处手动槽位" : "当前段落仅可读取或清理已有存档")
             : (isPortableSave
                 ? "便携目录 saves/ · 支持自动存档与三处独立槽位"
                 : "本机存档 · 支持自动存档与三处独立槽位");
-        texts.put("xs", subDesc, marginX + 168, topHeadY - 2, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
-        drawHairline(uiInkDraw, uiArt, "saves_top_line", w * 0.5, topHeadY - 30, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
+        if (portrait) {
+            texts.put("xs", subDesc, marginX, topHeadY - 28, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
+        } else {
+            texts.put("xs", subDesc, marginX + 168, topHeadY - 2, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
+        }
+        drawHairline(uiInkDraw, uiArt, "saves_top_line", w * 0.5, topHeadY - (portrait ? 48 : 30), w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
-        const panelW = Math.min(880, w - marginX * 2);
+        const panelW = portrait ? w - marginX * 2 : Math.min(880, w - marginX * 2);
         const panelX = (w - panelW) * 0.5;
-        const cardH = 92;
-        const cardGap = 16;
-        const firstTop = topHeadY - 58;
+        const cardGap = portrait ? 14 : 16;
+        const footerBase = portrait ? (pfr.bottomY + 10) : (38 + frame.safe.bottom * 0.45);
+        const listTop = portrait ? topHeadY - 66 : topHeadY - 58;
+        const listBottom = portrait ? footerBase + 72 : 0;
+        let cardH = 92;
+        if (portrait) {
+            const avail = Math.max(slots.length * 104, listTop - listBottom);
+            cardH = Math.max(104, Math.min(168, Math.floor((avail - cardGap * (slots.length - 1)) / Math.max(1, slots.length))));
+        }
+        const cardsTotalH = slots.length * cardH + Math.max(0, slots.length - 1) * cardGap;
+        const cardsSlack = portrait ? Math.max(0, listTop - listBottom - cardsTotalH) : 0;
+        const firstTop = listTop - Math.floor(cardsSlack * 0.5);
         const cardBoxes: Rect.Type[] = [];
         let i = 0;
         for (i = 0; i < slots.length; i++) {
@@ -1693,24 +2205,32 @@ export class MenuRenderer {
             const cardBg = active ? Color(22, 26, 38, 224) : Color(13, 16, 24, 182);
             const cardBorder = active ? PALETTE.rouge : PALETTE.silkDim;
             uiInkDraw.drawRect(box, cardBg, active ? 1.3 : 0.8, toColor(cardBorder, active ? 225 : 120));
+            // 竖屏卡内两行：第一行名称 + 章标签，第二行血量/时长；动作钮改卡内底部整行三等分。
+            const touchBtn = frame.mode === "touch";
+            const portraitBtnH = Math.max(32, Math.min(touchBtn ? 44 : 36, Math.round(cardH * 0.28)));
+            const portraitActY = box.y + 8;
+            const portraitTitleY = box.y + cardH - Math.round(cardH * 0.26);
+            const portraitPartsY = portrait ? (portraitActY + portraitBtnH + 14) : (box.y + 26);
+            const dotY = portrait ? portraitTitleY : (box.y + box.height - 28);
             if (active) {
                 const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.2);
                 drawSilkRibbon(uiDraw, uiArt, "save_rib_" + i, panelX + panelW * 0.5, box.y + box.height * 0.5, panelW + 10, box.height - 6, PALETTE.rougeSoft, 0.24 * breathe, 0);
-                drawBlossomDot(uiInkDraw, uiArt, "save_dot_" + i, box.x + 22, box.y + box.height - 28, 13, PALETTE.rouge, 0.96, 4);
-                fillRadialGlow(uiGlow, box.x + 22, box.y + box.height - 28, 18, 14, toColor(PALETTE.rouge, 24 * breathe), Color(182, 58, 56, 0), 10);
+                drawBlossomDot(uiInkDraw, uiArt, "save_dot_" + i, box.x + 22, dotY, 13, PALETTE.rouge, 0.96, 4);
+                fillRadialGlow(uiGlow, box.x + 22, dotY, 18, 14, toColor(PALETTE.rouge, 24 * breathe), Color(182, 58, 56, 0), 10);
             } else {
-                drawBlossomDot(uiInkDraw, uiArt, "save_dot_" + i, box.x + 22, box.y + box.height - 28, 7, PALETTE.silkDim, 0.48, 3);
+                drawBlossomDot(uiInkDraw, uiArt, "save_dot_" + i, box.x + 22, dotY, 7, PALETTE.silkDim, 0.48, 3);
             }
 
             const titleX = box.x + 44;
-            const titleY = box.y + box.height - 28;
+            const titleY = portrait ? portraitTitleY : (box.y + box.height - 28);
+            const tagX = portrait ? (box.x + Math.min(170, panelW * 0.36)) : (titleX + 118);
             texts.put("md", slotTitleOf(slot.id), titleX, titleY, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 2.2, active ? 1.0 : 0.88, 0.08);
 
             if (slot.exists) {
                 const rt = themeOf(slot.roomKey);
                 const routeZh = slot.route === "soldier" ? "周戍线" : (slot.route === "child" ? "小满线" : "序章");
                 const chapTag = rt.shortNameZh + " · " + routeZh;
-                texts.put("sm", chapTag, titleX + 118, titleY, toColor(slot.route === "soldier" ? PALETTE.cyanCore : PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
+                texts.put("sm", chapTag, tagX, titleY, toColor(slot.route === "soldier" ? PALETTE.cyanCore : PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
 
                 const parts: string[] = [];
                 parts.push("血量 " + slot.hp + "/" + slot.maxHp);
@@ -1725,36 +2245,44 @@ export class MenuRenderer {
                 if (slot.recovered) {
                     parts.push("备份恢复");
                 }
-                texts.put("xs", parts.join("   ·   "), titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
+                const partsStr = parts.join("   ·   ");
+                texts.put("xs", portrait ? fitVisualText(partsStr, panelW - 88, 15) : partsStr, titleX, portraitPartsY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
             } else if (slot.status === "corrupt" || slot.status === "unsupported") {
-                texts.put("sm", slot.status === "corrupt" ? "存档已损坏" : "版本不兼容", titleX + 118, titleY, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
-                texts.put("xs", slot.status === "unsupported" ? "请用保存时的游戏版本读取，或删除此档" : "可删除此档后重新保存", titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
+                texts.put("sm", slot.status === "corrupt" ? "存档已损坏" : "版本不兼容", tagX, titleY, toColor(PALETTE.rouge), 0, 0.5, TextAlign.Left, 1.4, 0.94, 0.08);
+                texts.put("xs", slot.status === "unsupported" ? "请用保存时的游戏版本读取，或删除此档" : "可删除此档后重新保存", titleX, portraitPartsY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.82, 0.08);
             } else {
-                texts.put("sm", "空档", titleX + 118, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
+                texts.put("sm", "空档", tagX, titleY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.4, 0.72, 0.08);
                 const emptyTip = slot.id === "auto"
                     ? "推进剧情、切房或暂停时自动记录"
                     : (fromPause && canSave
                         ? (frame.mode === "touch"
-                            ? "轻触右侧「存入此档」保存当前进度"
+                            ? (portrait ? "轻触下方「存入此档」保存当前进度" : "轻触右侧「存入此档」保存当前进度")
                             : (frame.mode === "gamepad"
-                                ? ("按 " + target.keyTagFor("confirm", "gamepad", frame.layout) + " 或点右侧「存入此档」保存进度")
-                                : "按回车或点击右侧「存入此档」保存当前进度"))
+                                ? ("按 " + target.keyTagFor("confirm", "gamepad", frame.layout) + (portrait ? " 或点下方「存入此档」保存进度" : " 或点右侧「存入此档」保存进度"))
+                                : (portrait ? "按回车或点击下方「存入此档」保存当前进度" : "按回车或点击右侧「存入此档」保存当前进度")))
                         : "游玩中可在暂歇菜单手动保存");
-                texts.put("xs", emptyTip, titleX, box.y + 26, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.70, 0.08);
+                texts.put("xs", emptyTip, titleX, portraitPartsY, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, 0.70, 0.08);
             }
 
-            // 右侧操作按钮组（触屏放大热区至 102×38）
-            const touchBtn = frame.mode === "touch";
+            // 操作按钮组：横屏右贴、竖屏卡内底部整行三等分
             const btnW = touchBtn ? 102 : 88;
             const btnH = touchBtn ? 38 : 30;
             const btnGap = touchBtn ? 10 : 8;
             const totalActW = acts.length > 0 ? (acts.length * btnW + (acts.length - 1) * btnGap) : 0;
-            const actStartX = box.x + box.width - 18 - totalActW;
-            const actY = box.y + (box.height - btnH) * 0.5;
+            const actStartX = portrait
+                ? box.x + Math.round(panelW * 0.04)
+                : box.x + box.width - 18 - totalActW;
+            const actY = portrait ? portraitActY : (box.y + (box.height - btnH) * 0.5);
+            const portraitColW = Math.floor((panelW - Math.round(panelW * 0.08) - 20) / 3);
             const rowBtnBoxes: Rect.Type[] = [];
             let ai = 0;
             for (ai = 0; ai < acts.length; ai++) {
-                const bx = Rect(actStartX + ai * (btnW + btnGap), actY, btnW, btnH);
+                const bx = Rect(
+                    portrait ? (actStartX + ai * (portraitColW + 10)) : (actStartX + ai * (btnW + btnGap)),
+                    actY,
+                    portrait ? portraitColW : btnW,
+                    portrait ? portraitBtnH : btnH,
+                );
                 rowBtnBoxes.push(bx);
                 const btnFocused = active && this.saveActionSelected === ai;
                 const btnHover = this.saveConfirmKind === "" && frame.inside && bx.containsPoint(frame.pointer);
@@ -1787,7 +2315,7 @@ export class MenuRenderer {
         }
 
         const backX = marginX;
-        const backY = 38 + frame.safe.bottom * 0.45;
+        const backY = portrait ? footerBase : (38 + frame.safe.bottom * 0.45);
         const backBox = Rect(backX - 6, backY - 6, 210, 44);
         const backHover = this.saveConfirmKind === "" && frame.inside && backBox.containsPoint(frame.pointer);
         const savesBackKey = frame.mode === "gamepad"
@@ -1797,11 +2325,16 @@ export class MenuRenderer {
         drawSilkKeycap(uiInkDraw, texts, backX, backY + 4, savesKeyW, 24, savesBackKey, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
         texts.put("sm", fromPause ? "返回暂停" : "返回标题", backX + savesKeyW + 12, backY + 16, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 1.8, 0.90, 0.08);
         const savesRightHint = frame.mode === "touch"
-            ? "轻触槽位或右侧按钮操作"
+            ? (portrait ? "轻触槽位或下方按钮操作" : "轻触槽位或右侧按钮操作")
             : (frame.mode === "gamepad"
                 ? ("上下选槽位   ·   左右选动作   ·   " + target.keyTagFor("confirm", "gamepad", frame.layout) + " 确认")
                 : "上下选槽位   ·   左右选动作   ·   回车或点击确认");
-        texts.put("xs", savesRightHint, w - marginX, backY + 16, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.78, 0.08);
+        if (portrait) {
+            // 竖屏：返回块与操作提示拆成上下两行，避免右侧提示挤压返回键
+            texts.put("xs", savesRightHint, marginX, backY + 46, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.2, 0.78, 0.08);
+        } else {
+            texts.put("xs", savesRightHint, w - marginX, backY + 16, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.2, 0.78, 0.08);
+        }
 
         if (this.saveConfirmKind !== "") {
             const isDel = this.saveConfirmKind === "delete";
@@ -2008,6 +2541,9 @@ export class MenuRenderer {
         w: number,
         h: number,
     ): MenuAction {
+        if (isPortraitCanvas(w, h)) {
+            return this.drawChaptersPortrait(frame, uiDraw, uiInkDraw, uiArt, uiGlow, texts, w, h);
+        }
         if (this.chapterMuseumConfirm) {
             const museumEntry = CHAPTERS[this.chapterSelected];
             if (museumEntry === undefined || !museumEntry.isMuseum) {
@@ -2582,6 +3118,474 @@ export class MenuRenderer {
         return { type: "none" };
     }
 
+    /** 竖屏选章：顶部 16:9 预览窗 + 标题文本块 + 竖排 9 行站点时间线（13 站）+ 底部操作条。 */
+    private drawChaptersPortrait(
+        frame: MenuFrame,
+        uiDraw: DrawNode.Type,
+        uiInkDraw: DrawNode.Type,
+        uiArt: AssetSlotHost,
+        uiGlow: DrawNode.Type,
+        texts: TextPool,
+        w: number,
+        h: number,
+    ): MenuAction {
+        if (this.chapterMuseumConfirm) {
+            const museumEntry = CHAPTERS[this.chapterSelected];
+            if (museumEntry === undefined || !museumEntry.isMuseum) {
+                this.chapterMuseumConfirm = false;
+            } else {
+                const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
+                const hiddenMsg = bothCleared
+                    ? "这是隐藏关卡，是否直接进入体验？"
+                    : "这是双结局隐藏关卡，是否直接进入体验？";
+                const hiddenSub = bothCleared
+                    ? "也可从正式序章旧井触发 · 章节试玩不写入正式档案"
+                    : "正式解锁需双结局后入序章旧井 · 章节试玩不写正式档案";
+                const dlgRes = this.drawConfirmDialog(
+                    frame,
+                    uiDraw,
+                    uiInkDraw,
+                    uiArt,
+                    texts,
+                    w,
+                    h,
+                    "进入隐藏关卡",
+                    hiddenMsg,
+                    "进入隐藏关",
+                    "暂不进入",
+                    this.chapterMuseumConfirmSel,
+                    (sel: number) => {
+                        this.chapterMuseumConfirmSel = sel;
+                    },
+                    hiddenSub,
+                );
+                if (dlgRes === "confirm") {
+                    this.chapterMuseumConfirm = false;
+                    this.emitSound("start");
+                    this.resetInput();
+                    return { type: "jump", roomIndex: museumEntry.roomIndex, route: museumEntry.route };
+                }
+                if (dlgRes === "cancel") {
+                    this.chapterMuseumConfirm = false;
+                    this.emitSound("back");
+                    this.resetInput();
+                }
+                return { type: "none" };
+            }
+        }
+
+        const back: MenuAction = { type: this.chaptersFromPause ? "backPause" : "backTitle" };
+        if (frame.back || frame.rightClick) {
+            this.emitSound("back");
+            return back;
+        }
+
+        const fr = computePortraitFrame(w, h, frame.safe);
+        const layout = computeChapterPortraitLayout(w, h, frame.safe);
+        const marginX = layout.marginX;
+        const cx = w * 0.5;
+        const stationBoxes: Rect.Type[] = [];
+        let s = 0;
+        for (s = 0; s < layout.stations.length; s++) {
+            stationBoxes.push(layout.stations[s].box);
+        }
+
+        const prevSelected = this.chapterSelected;
+        const hitStation = hitIndex(stationBoxes, frame.pointer, frame.inside);
+        const keys = frame.keys;
+        if (frame.click && hitStation >= 0) {
+            this.chapterSelected = hitStation;
+        } else if (keys.left || keys.right || keys.up || keys.down) {
+            this.chapterSelected = this.navigateChapter(this.chapterSelected, keys);
+        } else if (frame.wheelY > 0.1 || frame.wheelY < -0.1) {
+            const step = frame.wheelY > 0.1 ? -1 : 1;
+            this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
+        } else if (frame.pointerMoved && hitStation >= 0 && !keys.confirm) {
+            this.chapterSelected = hitStation;
+        }
+        if (this.chapterSelected !== prevSelected) {
+            if (CHAPTERS[this.chapterSelected]?.isEnding) {
+                this.lastEndingSelected = this.chapterSelected;
+            }
+            this.emitSound("hover");
+        }
+
+        uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 206));
+
+        // ── 页眉：标题 + 双结局徽章 ──
+        const headerY = layout.headerY;
+        texts.put("banner", "选择章节", marginX, headerY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.0, 0.96, 0.10);
+        const badgeH = 22;
+        const badgeGap = 8;
+        const badgeW = Math.min(112, Math.floor((w - marginX * 2 - 186) / 2 - badgeGap * 0.5));
+        const badgeY = headerY - badgeH * 0.5;
+        const lampBadgeX = w - marginX - badgeW;
+        const reunionBadgeX = lampBadgeX - badgeGap - badgeW;
+        const drawBadge = (bx: number, label: string, cleared: boolean, col: RGBA): void => {
+            uiInkDraw.drawRect(
+                Rect(bx, badgeY, badgeW, badgeH),
+                cleared ? Color(col.r, col.g, col.b, 34) : Color(16, 20, 30, 165),
+                cleared ? 1.1 : 0.7,
+                toColor(cleared ? col : PALETTE.silkDim, cleared ? 215 : 105),
+            );
+            const dotX = bx + 12;
+            const dotY = badgeY + badgeH * 0.5;
+            if (cleared) {
+                drawDiamond(uiInkDraw, dotX, dotY, 4.0, toColor(col, 240));
+            } else {
+                drawDiamond(uiInkDraw, dotX, dotY, 3.8, Color(0, 0, 0, 0), 1.0, toColor(PALETTE.silkDim, 140));
+            }
+            texts.put("xs", label, bx + 22, dotY, toColor(cleared ? PALETTE.textBright : PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.8, cleared ? 0.96 : 0.72, 0.08);
+        };
+        if (badgeW >= 66) {
+            drawBadge(reunionBadgeX, "团圆 · 2D", this.archiveSoldierCleared, PALETTE.cyan);
+            drawBadge(lampBadgeX, "留灯 · 3D", this.archiveChildCleared, PALETTE.amber);
+        }
+        drawHairline(uiInkDraw, uiArt, "chap_top_line_p", cx, headerY - 24, w - marginX * 2, PALETTE.silkDim, 0.58, true, 2);
+
+        const activeEntry = CHAPTERS[this.chapterSelected];
+        const activeRoom = activeEntry.room;
+        const theme = themeOf(activeRoom.key);
+        const activeTitleZh = activeEntry.titleOverride ?? theme.titleZh;
+        const activeLineTag = activeEntry.lineTagOverride ?? theme.lineTag;
+        const activeVolumeTag = activeEntry.volumeTagOverride ?? theme.volumeTagZh;
+        const activeWhisper = activeEntry.whisperOverride ?? theme.introWhisper;
+        const bothCleared = this.archiveChildCleared && this.archiveSoldierCleared;
+        const museumHidden = activeEntry.isMuseum === true && !this.archiveMuseumSeen;
+        const visualTag = activeEntry.visualMode === "3d" ? "真 3D 视角" : "2D 像素";
+        const trackAccent = activeEntry.isHub
+            ? PALETTE.rouge
+            : activeEntry.track === "soldier"
+                ? PALETTE.cyan
+                : activeEntry.track === "child"
+                    ? PALETTE.amber
+                    : activeEntry.track === "extra"
+                        ? (this.archiveMuseumSeen ? PALETTE.emerald : PALETTE.amberDim)
+                        : PALETTE.silkLine;
+
+        // ── 顶部通栏 16:9 预览窗 ──
+        const winX = layout.winX;
+        const winY = layout.winY;
+        const winW = layout.winW;
+        const winH = layout.winH;
+        const winBox = Rect(winX, winY, winW, winH);
+        const winHover = frame.inside && winBox.containsPoint(frame.pointer);
+        uiArt.tryPlace("ink_frame_mask", "chap_win_shadow_p", winX + winW * 0.5, winY + winH * 0.5, winW + 24, winH + 20, {
+            color: toColor(PALETTE.inkVoid), opacity: 0.88, layer: -2,
+        });
+        const bgSlot: AssetSlotKey = museumHidden
+            ? "slide_e01_well"
+            : (activeEntry.previewSlotOverride ?? (("bgFar_" + (theme.backdropKey ?? activeRoom.key)) as AssetSlotKey));
+        const slotAnchorY = ASSET_SLOTS[bgSlot]?.anchorY ?? 0;
+        const artH = winH - 8;
+        uiArt.tryPlace(bgSlot, "chap_win_art_p", winX + winW * 0.5, winY + 4 + artH * slotAnchorY, winW - 8, artH, {
+            opacity: museumHidden ? 0.62 : 0.94, layer: -1,
+        });
+        fillVGradRect(uiInkDraw, winX, winY, winW, 48, Color(10, 12, 19, 214), Color(10, 12, 19, 0));
+        fillVGradRect(uiInkDraw, winX, winY + winH - 40, winW, 40, Color(10, 12, 19, 0), Color(10, 12, 19, 160));
+        fillHGradRect(uiInkDraw, winX, winY, 26, winH, Color(10, 12, 19, 130), Color(10, 12, 19, 0));
+        fillHGradRect(uiInkDraw, winX + winW - 26, winY, 26, winH, Color(10, 12, 19, 0), Color(10, 12, 19, 130));
+        drawFiligreeCorners(uiInkDraw, uiArt, "chap_win_frame_p", winX, winY, winW, winH, winHover ? PALETTE.textBright : trackAccent, winHover ? 0.92 : 0.72, 26, true, 3);
+        texts.put(
+            "xs",
+            (activeEntry.actCodeOverride ?? theme.actCode) + "  ·  " + activeLineTag + "  ·  " + visualTag,
+            winX + 16,
+            winY + winH - 18,
+            toColor(activeEntry.visualMode === "3d" ? PALETTE.amberCore : PALETTE.textMid),
+            0,
+            0.5,
+            TextAlign.Left,
+            1.2,
+            0.94,
+            0.08,
+        );
+        const isCurrentSess = this.isSessionChapter(activeEntry);
+        const isCleared = this.isEntryCleared(activeEntry);
+        let winStatusLabel = "";
+        let winStatusCol: RGBA = PALETTE.silkLine;
+        if (isCurrentSess) {
+            winStatusLabel = "当前存档";
+            winStatusCol = PALETTE.cyanCore;
+        } else if (museumHidden) {
+            winStatusLabel = bothCleared ? "旧井可启" : "隐藏关卡";
+            winStatusCol = bothCleared ? PALETTE.amber : PALETTE.amberDim;
+        } else if (isCleared) {
+            winStatusLabel = activeEntry.isMuseum ? "已开启" : "已通关";
+            winStatusCol = activeEntry.track === "soldier" ? PALETTE.cyan : (activeEntry.isMuseum ? PALETTE.emerald : PALETTE.amber);
+        }
+        if (winStatusLabel !== "") {
+            const stW = Math.max(72, visualTextWidth(winStatusLabel, 15) + 20);
+            const stX = winX + winW - stW - 12;
+            const stY = winY + winH - 40;
+            uiInkDraw.drawRect(Rect(stX, stY, stW, 20), Color(12, 16, 24, 210), 0.9, toColor(winStatusCol, 200));
+            texts.put("xs", winStatusLabel, stX + stW * 0.5, stY + 10, toColor(winStatusCol), 0.5, 0.5, TextAlign.Center, 1.0, 0.96, 0.06);
+        }
+
+        // ── 标题 / 卷标 / whisper / 规则文本块 ──
+        const sep = " · ";
+        const sIdx = activeTitleZh.indexOf(sep);
+        const titleY = layout.infoTitleY;
+        if (sIdx > 0) {
+            const leftPart = activeTitleZh.slice(0, sIdx);
+            const rightPart = activeTitleZh.slice(sIdx + sep.length);
+            const xlW = visualTextWidth(leftPart, 44) + visualTextWidth(rightPart, 44) + 40;
+            const useXlFinal = xlW <= w - marginX * 2;
+            const bucket = useXlFinal ? "xl" : "lg";
+            const size = useXlFinal ? 44 : 28;
+            const lw = visualTextWidth(leftPart, size);
+            const dotGap = useXlFinal ? 16 : 12;
+            texts.put(bucket, leftPart, marginX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, useXlFinal ? 1.8 : 1.4, 1, 0.10);
+            drawBlossomDot(uiInkDraw, uiArt, "chap_title_dot_p", marginX + lw + dotGap, titleY - 1, useXlFinal ? 10 : 8, activeEntry.isHub ? PALETTE.rouge : trackAccent, 0.92, 4);
+            texts.put(bucket, rightPart, marginX + lw + dotGap * 2, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, useXlFinal ? 1.8 : 1.4, 1, 0.10);
+        } else {
+            const useXl = visualTextWidth(activeTitleZh, 44) <= w - marginX * 2;
+            texts.put(useXl ? "xl" : "lg", activeTitleZh, marginX, titleY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 1.8, 1, 0.10);
+        }
+        texts.put("xs", activeVolumeTag + "   ·   " + visualTag, marginX, layout.infoVolY, toColor(trackAccent), 0, 0.5, TextAlign.Left, 1.6, 0.95, 0.08);
+
+        const displayWhisper = museumHidden
+            ? (bothCleared ? "双结局已成，序章旧井微光已现，亦可由此入关。" : "两行结局汇流之后，旧井深处另有回响。")
+            : activeWhisper;
+        texts.put("sm", fitVisualText(displayWhisper, w - marginX * 2, 18), marginX, layout.infoWhisperY, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.95, 0.08);
+
+        let ruleText = activeEntry.ruleHint ?? "";
+        let ruleCol: RGBA = activeEntry.isHub
+            ? PALETTE.crimsonCore
+            : activeEntry.track === "soldier"
+                ? PALETTE.cyan
+                : activeEntry.track === "child"
+                    ? PALETTE.amber
+                    : PALETTE.textDim;
+        if (activeEntry.isMuseum) {
+            if (this.archiveMuseumSeen) {
+                ruleText = "已解锁回看：直接重温博物馆西厅，不影响正式档案。";
+                ruleCol = PALETTE.emerald;
+            } else if (bothCleared) {
+                ruleText = "隐藏关卡：可回正式序章旧井开启，亦可由此直接试玩。";
+                ruleCol = PALETTE.amber;
+            } else {
+                ruleText = "隐藏关卡：正式解锁需双结局入旧井，亦可由此提前试玩。";
+                ruleCol = PALETTE.amberDim;
+            }
+        }
+        if (ruleText !== "") {
+            texts.put("xs", fitVisualText(ruleText, w - marginX * 2, 15), marginX, layout.infoRuleY, toColor(ruleCol), 0, 0.5, TextAlign.Left, 0.4, 0.94, 0.08);
+        }
+
+        // ── 竖排 13 站时间线（9 视觉行） ──
+        const rowH = layout.rowH;
+        const rowsTop = layout.rowY[0] + rowH * 0.5;
+        const rowsBottom = layout.rowY[8] - rowH * 0.5;
+        drawSilkVeil(uiDraw, uiArt, "chap_list_veil_p", cx, (rowsTop + rowsBottom) * 0.5, w - marginX * 0.6, rowsTop - rowsBottom + 10, PALETTE.inkWash, 0.62, -2);
+        drawHairline(uiInkDraw, uiArt, "chap_list_top_p", cx, rowsTop + 2, w - marginX * 1.2, PALETTE.silkDim, 0.30, false, 1);
+        drawHairline(uiInkDraw, uiArt, "chap_list_bot_p", cx, rowsBottom - 2, w - marginX * 1.2, PALETTE.silkDim, 0.30, false, 1);
+
+        const halfW = layout.halfW;
+        const nodeXOf = (idx: number): number => {
+            const entry = CHAPTERS[idx];
+            const col = entry.col;
+            if (entry.track === "child") {
+                return marginX + halfW + 16 + col * 6;
+            }
+            return marginX + 16 + col * 6;
+        };
+        // 轨道连接线：共通 4 站 → 分叉双轨 → 双终章汇流至博物馆
+        let li = 0;
+        for (li = 0; li < 3; li++) {
+            uiInkDraw.drawSegment(
+                Vec2(nodeXOf(li), layout.rowY[li] - 4),
+                Vec2(nodeXOf(li + 1), layout.rowY[li + 1] + 4),
+                1.0,
+                toColor(PALETTE.silkLine, 150),
+            );
+        }
+        uiInkDraw.drawSegment(Vec2(nodeXOf(3), layout.rowY[3] - 4), Vec2(nodeXOf(4), layout.rowY[4] + 6), 1.0, toColor(PALETTE.rouge, 165));
+        uiInkDraw.drawSegment(Vec2(nodeXOf(3), layout.rowY[3] - 4), Vec2(nodeXOf(8), layout.rowY[4] + 6), 1.0, toColor(PALETTE.rouge, 165));
+        for (li = 4; li < 7; li++) {
+            uiInkDraw.drawSegment(Vec2(nodeXOf(li), layout.rowY[li] - 4), Vec2(nodeXOf(li + 1), layout.rowY[li + 1] + 4), 1.0, toColor(PALETTE.cyan, 155));
+        }
+        for (li = 8; li < 11; li++) {
+            uiInkDraw.drawSegment(Vec2(nodeXOf(li), layout.rowY[li - 4] - 4), Vec2(nodeXOf(li + 1), layout.rowY[li - 3] + 4), 1.0, toColor(PALETTE.amber, 155));
+        }
+        const museumLineCol = toColor(
+            this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.silkDim),
+            this.archiveMuseumSeen ? 185 : (bothCleared ? 160 : 105),
+        );
+        drawDashedSegment(uiInkDraw, nodeXOf(7), layout.rowY[7] - 6, nodeXOf(12), layout.rowY[8] + 6, 0.9, museumLineCol, 5, 4);
+        drawDashedSegment(uiInkDraw, nodeXOf(11), layout.rowY[7] - 6, nodeXOf(12), layout.rowY[8] + 6, 0.9, museumLineCol, 5, 4);
+
+        for (li = 0; li < CHAPTERS.length; li++) {
+            const entry = CHAPTERS[li];
+            const rowIdx = entry.track === "soldier" || entry.track === "child"
+                ? 4 + Math.min(3, Math.floor(entry.col / 2))
+                : (entry.track === "extra" ? 8 : Math.min(3, Math.floor(entry.col / 2)));
+            const rowCy = layout.rowY[rowIdx];
+            const nx = nodeXOf(li);
+            const active = this.chapterSelected === li;
+            const cleared = this.isEntryCleared(entry);
+            const isSess = this.isSessionChapter(entry);
+            const rt = themeOf(entry.room.key);
+            const entryShortName = entry.shortNameOverride ?? rt.shortNameZh;
+            const baseCol: RGBA = entry.isHub
+                ? PALETTE.rouge
+                : entry.track === "soldier"
+                    ? PALETTE.cyan
+                    : entry.track === "child"
+                        ? PALETTE.amber
+                        : entry.track === "extra"
+                            ? (this.archiveMuseumSeen ? PALETTE.emerald : (bothCleared ? PALETTE.amber : PALETTE.silkDim))
+                            : PALETTE.silkLine;
+            const rowBoxX = entry.track === "child" ? marginX + halfW : marginX;
+            const rowBoxW = entry.track === "soldier" || entry.track === "child" ? halfW : w - marginX * 2;
+            if (active) {
+                const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.2);
+                drawSilkRibbon(uiDraw, uiArt, "chap_row_rib_p_" + li, rowBoxX + rowBoxW * 0.5, rowCy, rowBoxW - 6, rowH - 4, PALETTE.rougeSoft, 0.36 * breathe, 0);
+                fillRadialGlow(uiGlow, nx, rowCy, 20, 16, toColor(PALETTE.rouge, 34 * breathe), Color(182, 58, 56, 0), 10);
+            }
+            if (entry.isHub || entry.isMuseum) {
+                drawDiamond(uiInkDraw, nx, rowCy, active ? 7.5 : 6.0, toColor(baseCol, active ? 245 : 205), 1.1, toColor(active ? PALETTE.textBright : baseCol, 220));
+            } else if (active) {
+                drawBlossomDot(uiInkDraw, uiArt, "chap_row_dot_p_" + li, nx, rowCy, 15, PALETTE.rouge, 0.98, 4);
+            } else {
+                drawBlossomDot(uiInkDraw, uiArt, "chap_row_dot_p_" + li, nx, rowCy, 9, baseCol, isSess ? 0.94 : 0.74, 4);
+            }
+            const labelCol = active
+                ? PALETTE.textBright
+                : entry.isMuseum && !this.archiveMuseumSeen
+                    ? (bothCleared ? PALETTE.amber : PALETTE.textDim)
+                    : (entry.isHub ? PALETTE.crimsonCore : PALETTE.textMid);
+            texts.put(
+                active ? "md" : "sm",
+                entryShortName,
+                nx + 18,
+                rowCy,
+                toColor(labelCol),
+                0,
+                0.5,
+                TextAlign.Left,
+                0.8,
+                active ? 1 : 0.88,
+                0.08,
+            );
+            // 右侧状态：仅当前存档 / 已通关 / 隐藏关卡显示，控制在标签容量内
+            let stLabel = "";
+            let stCol: RGBA = PALETTE.textDim;
+            if (isSess) {
+                stLabel = "当前";
+                stCol = PALETTE.cyanCore;
+            } else if (entry.isMuseum && !this.archiveMuseumSeen) {
+                stLabel = bothCleared ? "可启" : "隐藏";
+                stCol = bothCleared ? PALETTE.amber : PALETTE.amberDim;
+            } else if (cleared) {
+                stLabel = "已通";
+                stCol = entry.track === "soldier" ? PALETTE.cyan : PALETTE.amber;
+            }
+            if (stLabel !== "") {
+                texts.put("xs", stLabel, rowBoxX + rowBoxW - 12, rowCy, toColor(stCol), 1, 0.5, TextAlign.Right, 0.4, 0.90, 0.06);
+            }
+        }
+
+        // ── 底部操作条：起手血量 pills + 「入此卷章」+ 返回 ──
+        const baseY = fr.bottomY + 6;
+        const actionTop = baseY + layout.actionH;
+        drawHairline(uiInkDraw, uiArt, "chap_action_line_p", cx, actionTop, w - marginX * 1.2, PALETTE.silkDim, 0.32, false, 1);
+        const isGateHub = activeEntry.isHub === true;
+        const goH = 44;
+        const backAreaW = 116;
+        const goW = w - marginX * 2 - backAreaW - 10;
+        const goY = baseY + 10;
+        const goBox = Rect(marginX, goY, goW, goH);
+        const goHover = frame.inside && goBox.containsPoint(frame.pointer);
+        const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.4);
+        const chapConfirmTag = getActiveTarget().keyTagFor("confirm", frame.mode, frame.layout);
+        const goLabel = museumHidden ? "进入隐藏关" : (activeEntry.isMuseum ? "重温西厅" : "入此卷章");
+        const goRibCol = museumHidden
+            ? (goHover ? PALETTE.amber : PALETTE.amberDim)
+            : (goHover ? PALETTE.rouge : PALETTE.rougeSoft);
+        drawSilkRibbon(uiDraw, uiArt, "chap_go_rib_p", marginX + goW * 0.5, goY + goH * 0.5, goW - 6, goH - 4, goRibCol, (goHover ? 0.66 : 0.44) * breathe, 0);
+        drawBlossomDot(uiInkDraw, uiArt, "chap_go_dot_p", marginX + 16, goY + goH * 0.5, 13, museumHidden ? PALETTE.amber : PALETTE.rouge, 0.96, 4);
+        texts.put("md", goLabel, marginX + 34, goY + goH * 0.5, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 3.0, 1, 0.10);
+        texts.put("xs", chapConfirmTag, marginX + 34 + visualTextWidth(goLabel, 21) + 14, goY + goH * 0.5, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.0, 0.82, 0.08);
+
+        const backKeyW = frame.mode === "touch" ? 54 : 46;
+        const backKeyX = w - marginX - backAreaW;
+        const chapBackTag = getActiveTarget().keyTagFor("back", frame.mode, frame.layout);
+        const backY = goY + 10;
+        const backBox = Rect(backKeyX - 6, goY - 4, backAreaW, goH + 8);
+        const backHover = frame.inside && backBox.containsPoint(frame.pointer);
+        drawSilkKeycap(uiInkDraw, texts, backKeyX, backY, backKeyW, 24, chapBackTag, backHover ? PALETTE.rouge : PALETTE.silkDim, 0.92, backHover);
+        texts.put("xs", this.chaptersFromPause ? "返回暂停" : "返回标题", backKeyX + backKeyW + 8, backY + 12, toColor(backHover ? PALETTE.textBright : PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.8, 0.88, 0.08);
+
+        let presetClicked = false;
+        if (isGateHub) {
+            const presetY = goY + goH + 10;
+            const presetH = 30;
+            const pillGap = 10;
+            const lblW = 64;
+            const pillW = Math.max(120, Math.floor((w - marginX * 2 - lblW - pillGap - 6) / 2));
+            const pill0X = marginX + lblW + 6;
+            const pill1X = pill0X + pillW + pillGap;
+            const pillBoxes = [Rect(pill0X, presetY, pillW, presetH), Rect(pill1X, presetY, pillW, presetH)];
+            texts.put("xs", "起手血量", marginX, presetY + presetH * 0.5, toColor(PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.90, 0.08);
+            if (frame.prevTab || frame.nextTab) {
+                this.gatePreviewPreset = this.gatePreviewPreset === "full" ? "injured" : "full";
+                this.emitSound("toggle");
+            }
+            const hitPreset = frame.click ? hitIndex(pillBoxes, frame.pointer, frame.inside) : -1;
+            if (hitPreset >= 0) {
+                const nextPreset: GatePreviewPreset = hitPreset === 0 ? "full" : "injured";
+                if (this.gatePreviewPreset !== nextPreset) {
+                    this.gatePreviewPreset = nextPreset;
+                    this.emitSound("toggle");
+                }
+                presetClicked = true;
+            }
+            const drawPill = (box: Rect.Type, label: string, selected: boolean, col: RGBA): void => {
+                const hover = frame.inside && box.containsPoint(frame.pointer);
+                uiInkDraw.drawRect(
+                    box,
+                    selected ? Color(col.r, col.g, col.b, 52) : Color(18, 22, 32, hover ? 205 : 165),
+                    selected ? 1.3 : 0.8,
+                    toColor(selected ? col : (hover ? PALETTE.silkLine : PALETTE.silkDim), selected ? 235 : 130),
+                );
+                texts.put("xs", label, box.x + box.width * 0.5, box.y + box.height * 0.5, toColor(selected ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.4, selected ? 1 : 0.80, 0.08);
+            };
+            drawPill(pillBoxes[0], "满血 3/3 · 双人2D", this.gatePreviewPreset === "full", PALETTE.cyan);
+            drawPill(pillBoxes[1], "负伤 2/3 · 小满3D", this.gatePreviewPreset === "injured", PALETTE.amber);
+        } else {
+            const previewHint = this.chaptersFromPause
+                ? "独立试玩 · 正式档保留在自动档"
+                : "独立试玩 · 不覆盖正式存档";
+            texts.put("xs", previewHint, marginX, goY + goH + 18, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 0.6, 0.78, 0.08);
+        }
+
+        if (frame.click && backHover) {
+            this.emitSound("back");
+            return back;
+        }
+        const stationConfirmed = frame.mode === "touch"
+            ? (hitStation >= 0 && hitStation === prevSelected)
+            : (hitStation >= 0);
+        if (!presetClicked && (keys.confirm || (frame.click && (stationConfirmed || winHover || goHover)))) {
+            if (museumHidden) {
+                this.chapterMuseumConfirm = true;
+                this.chapterMuseumConfirmSel = 1;
+                this.emitSound("confirm");
+                this.resetInput();
+                return { type: "none" };
+            }
+            this.emitSound("start");
+            return {
+                type: "jump",
+                roomIndex: activeEntry.roomIndex,
+                zoneIdx: activeEntry.zoneIdx,
+                route: activeEntry.route,
+                gatePreset: isGateHub ? this.gatePreviewPreset : undefined,
+            };
+        }
+        return { type: "none" };
+    }
+
     /** 新手教程 V5：4 页动态小剧场图解 + 可选实操演练入口（标题页含演练按钮，暂停菜单只读查阅） */
     private drawControls(
         dt: number,
@@ -2670,36 +3674,50 @@ export class MenuRenderer {
 
         uiDraw.drawRect(Rect(0, 0, w, h), Color(10, 12, 19, 206));
 
-        const marginX = Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
-        const topHeadY = h - 52 - frame.safe.top * 0.35;
-        const topLineY = topHeadY - 28;
-        texts.put("banner", target.settingsHeaderTitle(), marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.96, 0.10);
+        const portrait = isPortraitCanvas(w, h);
+        const pfr = computePortraitFrame(w, h, frame.safe);
+        const marginX = portrait ? pfr.marginX : Math.max(96, 56 + Math.max(frame.safe.left, frame.safe.right));
+        const topHeadY = portrait ? pfr.topY : h - 52 - frame.safe.top * 0.35;
+        const topLineY = topHeadY - (portrait ? 52 : 28);
+        texts.put(portrait ? "lg" : "banner", target.settingsHeaderTitle(), marginX, topHeadY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 4.0, 0.96, 0.10);
         const curSummary = target.settingsHeaderSummary(input.inputMode, s);
-        texts.put("xs", curSummary, marginX + 224, topHeadY - 4, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.88, 0.08);
+        if (portrait) {
+            texts.put("xs", fitVisualText(curSummary, w - marginX * 2, 15), marginX, topHeadY - 30, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.2, 0.88, 0.08);
+        } else {
+            texts.put("xs", curSummary, marginX + 224, topHeadY - 4, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 1.4, 0.88, 0.08);
+        }
         drawHairline(uiInkDraw, uiArt, "set_top_line", w * 0.5, topLineY, w - marginX * 2, PALETTE.silkDim, 0.60, true, 2);
 
-        const panelW = Math.min(760, w - marginX * 2);
+        const panelW = portrait ? w - marginX * 2 : Math.min(760, w - marginX * 2);
         const panelX = (w - panelW) * 0.5;
         const touchRows = frame.mode === "touch";
-        const baseRowH = touchRows ? 38 : 34;
-        const defaultStep = rows.length <= 6 ? 48 : (touchRows ? 41 : 39);
+        const baseRowH = portrait ? 46 : (touchRows ? 38 : 34);
+        const defaultStep = portrait ? 56 : (rows.length <= 6 ? 48 : (touchRows ? 41 : 39));
         // 第 0 行顶边严格锚定在标题分割线之下 12 单位，杜绝 14–16 行时首行压线；底行严格避开底部提示条
-        const topListY = topLineY - 12;
-        const footerClearY = 42 + frame.safe.bottom * 0.45 + 22;
+        const topListY = topLineY - (portrait ? 14 : 12);
+        const footerClearY = portrait
+            ? (pfr.bottomY + 34)
+            : (42 + frame.safe.bottom * 0.45 + 22);
         const availListH = Math.max(140, topListY - footerClearY);
         const rowStep = rows.length > 0
             ? Math.min(defaultStep, Math.floor(availListH / rows.length))
             : defaultStep;
-        const rowH = Math.min(baseRowH, Math.max(25, rowStep - 4));
-        const firstY = topListY - rowH;
+        const rowH = Math.min(baseRowH, Math.max(portrait ? 32 : 25, rowStep - (portrait ? 6 : 4)));
+        const listSlack = portrait ? Math.max(0, availListH - rowStep * rows.length) : 0;
+        const firstY = topListY - rowH - Math.floor(listSlack * 0.12);
 
         const boxes: Rect.Type[] = [];
         let i = 0;
         for (i = 0; i < rows.length; i++) {
             boxes.push(Rect(panelX, firstY - i * rowStep, panelW, rowH));
         }
-        const decMinX = panelX + panelW - (touchRows ? 286 : 210);
-        const incMinX = panelX + panelW - (touchRows ? 145 : 96);
+        // 竖屏：右侧值区自适应当前面板宽度（减/加钮各 48，值右对齐）
+        const decMinX = portrait
+            ? (panelX + panelW - 118)
+            : (panelX + panelW - (touchRows ? 286 : 210));
+        const incMinX = portrait
+            ? (panelX + panelW - 62)
+            : (panelX + panelW - (touchRows ? 145 : 96));
         const hoverRow = hitIndex(boxes, frame.pointer, frame.inside);
         const wheelOnValueRow = frame.wheelY !== 0 && hoverRow >= 0 && rows[hoverRow].id !== "back";
         const prevSetSel = this.settingsSelected;
@@ -2748,6 +3766,9 @@ export class MenuRenderer {
             const box = boxes[i];
             const cy = box.y + box.height * 0.5;
             const active = this.settingsSelected === i;
+            // 竖屏 15 行共 60+ 条标签，值/加减钮降桶避免超出 TextPool 容量而静默丢字。
+            const valBucket = portrait ? "sm" : "sm";
+            const signBucket = portrait ? "xs" : "sm";
 
             if (active) {
                 const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.4);
@@ -2759,10 +3780,12 @@ export class MenuRenderer {
                 drawBlossomDot(uiInkDraw, uiArt, "set_dot_" + i, panelX + 18, cy, 7, PALETTE.silkDim, 0.42, 3);
             }
 
+            const titleMaxW = portrait ? (panelW - 268) : panelW;
+            const rowTitle = portrait && row.id === "aspectMode" ? (row.title + "（横屏）") : row.title;
             texts.put(
                 "sm",
-                row.title,
-                panelX + 42,
+                portrait ? fitVisualText(rowTitle, titleMaxW, 18) : rowTitle,
+                panelX + (portrait ? 22 : 42),
                 cy,
                 toColor(active ? PALETTE.textBright : PALETTE.textMid),
                 0,
@@ -2774,22 +3797,26 @@ export class MenuRenderer {
             );
 
             const rawVal = target.settingsValueText(row.id, s, input.inputMode);
-            const val = row.id === "aspectMode" && input.getStageViewport().isPortrait
-                ? (rawVal + "（横屏生效）")
-                : rawVal;
+            // 竖屏把「（横屏生效）」移进行标题，值区保持短文本，避免 112 单位宽内被截断成省略号。
+            const val = rawVal;
             if (val !== "") {
                 const hoverDec = hoverRow === i && frame.pointer.x >= decMinX && frame.pointer.x < incMinX;
                 const hoverInc = hoverRow === i && frame.pointer.x >= incMinX;
                 const valCol = active ? PALETTE.amberCore : PALETTE.cyanCore;
                 if (frame.mode === "touch") {
-                    const decRect = Rect(decMinX, box.y + 2, 46, box.height - 4);
-                    const incRect = Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4);
+                    const decRect = portrait
+                        ? Rect(decMinX - 6, box.y + 2, 48, box.height - 4)
+                        : Rect(decMinX, box.y + 2, 46, box.height - 4);
+                    const incRect = portrait
+                        ? Rect(incMinX - 4, box.y + 2, 48, box.height - 4)
+                        : Rect(panelX + panelW - 50, box.y + 2, 46, box.height - 4);
                     uiInkDraw.drawRect(decRect, hoverDec ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverDec ? PALETTE.amberCore : PALETTE.silkDim, hoverDec ? 210 : 125));
                     uiInkDraw.drawRect(incRect, hoverInc ? toColor(PALETTE.rougeSoft, 120) : Color(18, 22, 32, 165), 0.9, toColor(hoverInc ? PALETTE.amberCore : PALETTE.silkDim, hoverInc ? 210 : 125));
-                    texts.put("sm", "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
-                    texts.put("sm", "+", incRect.x + incRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
-                    const valCenterX = (decRect.x + decRect.width + incRect.x) * 0.5;
-                    texts.put("sm", val, valCenterX, cy, toColor(valCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.88, 0.08);
+                    texts.put(signBucket, "-", decRect.x + decRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                    texts.put(signBucket, "+", incRect.x + incRect.width * 0.5, cy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.4, 0.95, 0.06);
+                    const valCenterX = portrait ? (decRect.x - 62) : ((decRect.x + decRect.width + incRect.x) * 0.5);
+                    const valStr = portrait ? fitVisualText(val, 124, 18) : val;
+                    texts.put(valBucket, valStr, valCenterX, cy, toColor(valCol), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.88, 0.08);
                 } else {
                     if (hoverDec) {
                         uiInkDraw.drawRect(Rect(decMinX, box.y + 4, incMinX - decMinX - 4, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
@@ -2797,14 +3824,18 @@ export class MenuRenderer {
                         uiInkDraw.drawRect(Rect(incMinX + 4, box.y + 4, panelX + panelW - incMinX - 8, box.height - 8), toColor(PALETTE.rougeSoft, 90), 0.8, toColor(PALETTE.amberCore, 165));
                     }
                     const decorated = (active || hoverRow === i) ? ("‹  " + val + "  ›") : val;
-                    texts.put("sm", decorated, panelX + panelW - 24, cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
+                    texts.put(valBucket, decorated, panelX + panelW - (portrait ? 16 : 24), cy, toColor(valCol), 1, 0.5, TextAlign.Right, 1.0, active ? 1.0 : 0.86, 0.08);
                 }
             }
         }
 
-        const backY = 40 + frame.safe.bottom * 0.45;
+        const backY = portrait ? (pfr.bottomY + 10) : (40 + frame.safe.bottom * 0.45);
         const hint = target.settingsFooterHint(frame.mode, frame.layout);
-        texts.put("xs", hint, w * 0.5, backY + 14, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
+        texts.put("xs", portrait ? fitVisualText(hint, w - marginX * 2, 15) : hint, w * 0.5, portrait ? (backY + 8) : (backY + 14), toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
+
+        // 音量/透度/按键大小是连续档位：确认键只 +1 档、到顶不回绕，避免 100% 一按变 0%（静音级）。
+        const clampStepRowIds = ["masterVol", "bgmVol", "sfxVol", "voiceVol", "touchOpacity", "touchScale"];
+        const isClampStepRow = (id: string): boolean => clampStepRowIds.indexOf(id) >= 0;
 
         if (frame.rightClick) {
             if (hoverRow >= 0 && rows[hoverRow].id !== "back") {
@@ -2827,7 +3858,7 @@ export class MenuRenderer {
         if (hit >= 0) {
             this.settingsSelected = hit;
             const rowId = rows[hit].id;
-            let clickDelta = 2;
+            let clickDelta = isClampStepRow(rowId) ? 1 : 2;
             if (rowId !== "back") {
                 if (frame.pointer.x >= decMinX && frame.pointer.x < incMinX) {
                     clickDelta = -1;
@@ -2859,7 +3890,7 @@ export class MenuRenderer {
         }
         if (frame.keys.confirm) {
             const id = rows[this.settingsSelected].id;
-            if (applyDelta(id, 2)) {
+            if (applyDelta(id, isClampStepRow(id) ? 1 : 2)) {
                 return true;
             }
             this.resetInput();
@@ -2952,31 +3983,53 @@ export class MenuRenderer {
             this.pauseSelected = 0;
         }
 
+        const portrait = isPortraitCanvas(w, h);
+        const pfr = computePortraitFrame(w, h, frame.safe);
         uiDraw.drawRect(Rect(0, 0, w, h), Color(8, 10, 16, 102));
-        fillHGradRect(uiDraw, 0, 0, w * 0.27 + frame.safe.left, h, Color(9, 11, 18, 232), Color(10, 13, 21, 198));
-        fillHGradRect(uiDraw, w * 0.27 + frame.safe.left, 0, w * 0.21, h, Color(10, 13, 21, 198), Color(10, 13, 21, 0));
+        if (portrait) {
+            fillVGradRect(uiDraw, 0, 0, w, h * 0.68, Color(9, 11, 18, 238), Color(10, 13, 21, 0));
+        } else {
+            fillHGradRect(uiDraw, 0, 0, w * 0.27 + frame.safe.left, h, Color(9, 11, 18, 232), Color(10, 13, 21, 198));
+            fillHGradRect(uiDraw, w * 0.27 + frame.safe.left, 0, w * 0.21, h, Color(10, 13, 21, 198), Color(10, 13, 21, 0));
+        }
 
-        const menuX = 110 + frame.safe.left * 0.6;
+        const menuX = portrait ? pfr.marginX : (110 + frame.safe.left * 0.6);
         const veryCompact = pauseItems.length >= 10;
         const compact = pauseItems.length > 8;
-        const headY = (veryCompact ? h - 92 : (compact ? h - 114 : h - 146)) - frame.safe.top * 0.35;
-        uiArt.tryPlace("ink_vstream", "pause_vstream", menuX - 32, h * 0.5, 34, h * 0.78, {
-            color: toColor(PALETTE.silkDim), opacity: 0.48, layer: 1,
-        });
-        drawMistCurve(uiArt, "pause_mist", menuX + 118, headY - 8, 290, 72, PALETTE.jadeMist, 0.20, -1);
+        const headY = portrait
+            ? pfr.topY
+            : ((veryCompact ? h - 92 : (compact ? h - 114 : h - 146)) - frame.safe.top * 0.35);
+        if (portrait) {
+            drawSilkVeil(uiDraw, uiArt, "pause_veil_p", w * 0.5, headY - 60, w - pfr.marginX * 0.8, 96, PALETTE.inkWash, 0.42, 0);
+        } else {
+            uiArt.tryPlace("ink_vstream", "pause_vstream", menuX - 32, h * 0.5, 34, h * 0.78, {
+                color: toColor(PALETTE.silkDim), opacity: 0.48, layer: 1,
+            });
+            drawMistCurve(uiArt, "pause_mist", menuX + 118, headY - 8, 290, 72, PALETTE.jadeMist, 0.20, -1);
+        }
 
-        texts.put("banner", "暂歇", menuX + 16, headY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, 10.0, 0.98, 0.10);
-        texts.put("xs", "月夜暂驻 · 卷页留痕", menuX + 18, headY - 36, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 2.0, 0.80, 0.08);
-        drawHairline(uiInkDraw, uiArt, "pause_div", menuX + 124, headY - 56, 240, PALETTE.silkDim, 0.58, true, 2);
+        texts.put("banner", "暂歇", menuX + (portrait ? 0 : 16), headY, toColor(PALETTE.textBright), 0, 0.5, TextAlign.Left, portrait ? 5.0 : 10.0, 0.98, 0.10);
+        texts.put("xs", "月夜暂驻 · 卷页留痕", menuX + (portrait ? 2 : 18), headY - (portrait ? 34 : 36), toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.6, 0.80, 0.08);
+        drawHairline(uiInkDraw, uiArt, "pause_div", portrait ? (w * 0.5) : (menuX + 124), headY - (portrait ? 50 : 56), portrait ? (w - menuX * 2) : 240, PALETTE.silkDim, 0.58, true, 2);
 
         const touchPause = frame.mode === "touch";
-        const rowStep = veryCompact ? (touchPause ? 39 : 37) : (compact ? 42 : 46);
-        const rowH = veryCompact ? (touchPause ? 36 : 32) : (compact ? (touchPause ? 40 : 36) : 38);
-        const firstY = veryCompact ? (headY - 88) : (compact ? (headY - 106) : (headY - 120));
+        const portraitRowH = 56;
+        let rowStep = veryCompact ? (touchPause ? 39 : 37) : (compact ? 42 : 46);
+        let rowH = veryCompact ? (touchPause ? 36 : 32) : (compact ? (touchPause ? 40 : 36) : 38);
+        let firstY = veryCompact ? (headY - 88) : (compact ? (headY - 106) : (headY - 120));
+        if (portrait) {
+            const listTop = headY - 86;
+            const listBottom = pfr.bottomY + 46;
+            const avail = Math.max(pauseItems.length * 48, listTop - listBottom);
+            rowStep = Math.min(62, Math.floor(avail / pauseItems.length));
+            rowH = Math.min(portraitRowH, rowStep - 6);
+            firstY = listTop - rowH;
+        }
+        const rowW = portrait ? (w - menuX * 2) : 286;
         const boxes: Rect.Type[] = [];
         let i = 0;
         for (i = 0; i < pauseItems.length; i++) {
-            boxes.push(Rect(menuX - 10, firstY - i * rowStep, 286, rowH));
+            boxes.push(Rect(portrait ? menuX : (menuX - 10), firstY - i * rowStep, rowW, rowH));
         }
         const prevPauseSel = this.pauseSelected;
         this.pauseSelected = this.verticalSelection(this.pauseSelected, boxes, frame);
@@ -3007,18 +4060,18 @@ export class MenuRenderer {
 
             if (active) {
                 const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.4);
-                drawSilkRibbon(uiDraw, uiArt, "pause_rib_" + i, menuX + 116, cy, 282, rowH, PALETTE.rougeSoft, 0.54 * breathe, 0);
-                drawHairline(uiInkDraw, uiArt, "pause_line_" + i, menuX + 106, iy + 3, 210, PALETTE.silkLine, 0.42 * breathe, false, 2);
-                drawBlossomDot(uiInkDraw, uiArt, "pause_dot_" + i, menuX + 12, cy, 15, PALETTE.rouge, 0.96, 4);
-                fillRadialGlow(uiGlow, menuX + 12, cy, 22, 16, toColor(PALETTE.rouge, 26 * breathe), Color(182, 58, 56, 0), 10);
+                drawSilkRibbon(uiDraw, uiArt, "pause_rib_" + i, portrait ? (menuX + rowW * 0.5) : (menuX + 116), cy, portrait ? (rowW - 8) : 282, rowH, PALETTE.rougeSoft, 0.54 * breathe, 0);
+                drawHairline(uiInkDraw, uiArt, "pause_line_" + i, portrait ? (w * 0.5) : (menuX + 106), iy + 3, portrait ? (rowW - 70) : 210, PALETTE.silkLine, 0.42 * breathe, false, 2);
+                drawBlossomDot(uiInkDraw, uiArt, "pause_dot_" + i, menuX + (portrait ? 16 : 12), cy, 15, PALETTE.rouge, 0.96, 4);
+                fillRadialGlow(uiGlow, menuX + (portrait ? 16 : 12), cy, 22, 16, toColor(PALETTE.rouge, 26 * breathe), Color(182, 58, 56, 0), 10);
             } else {
-                drawBlossomDot(uiInkDraw, uiArt, "pause_dot_" + i, menuX + 12, cy, 8, PALETTE.silkDim, 0.40, 3);
+                drawBlossomDot(uiInkDraw, uiArt, "pause_dot_" + i, menuX + (portrait ? 16 : 12), cy, 8, PALETTE.silkDim, 0.40, 3);
             }
 
             texts.put(
-                compact ? "sm" : "md",
+                (compact && !portrait) ? "sm" : "md",
                 label,
-                menuX + 32 + shiftX,
+                menuX + (portrait ? 44 : 32) + shiftX,
                 cy,
                 toColor(active ? PALETTE.textBright : PALETTE.textMid),
                 0,
@@ -3031,7 +4084,11 @@ export class MenuRenderer {
         }
 
         const pauseFooter = getActiveTarget().pauseFooterHint(frame.mode, frame.layout);
-        texts.put("xs", pauseFooter, menuX + 12, 38 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
+        if (portrait) {
+            texts.put("xs", fitVisualText(pauseFooter, w - menuX * 2, 15), w * 0.5, pfr.bottomY + 14, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.86, 0.08);
+        } else {
+            texts.put("xs", pauseFooter, menuX + 12, 38 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0, 0.5, TextAlign.Left, 1.2, 0.86, 0.08);
+        }
 
         const hit = frame.click ? hitIndex(boxes, frame.pointer, frame.inside) : -1;
         if (hit >= 0 || frame.keys.confirm) {
@@ -3118,27 +4175,32 @@ export class MenuRenderer {
         // 深宵鸦青水墨幕 + 居中微光烟岚
         uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 15, 214));
         const cx = w * 0.5;
+        const portrait = isPortraitCanvas(w, h);
+        const pfr = computePortraitFrame(w, h, frame.safe);
         const reunion = this.epilogueEnding === "reunion";
         const accentCol = reunion ? PALETTE.amber : PALETTE.cyan;
-        drawMistCurve(uiArt, "ep_mist", cx, h * 0.62, 620, 120, accentCol, 0.20, 0);
-        fillRadialGlow(uiGlow, cx, h * 0.68, 220, 140, toColor(accentCol, 28), Color(10, 14, 22, 0), 18);
+        drawMistCurve(uiArt, "ep_mist", cx, h * (portrait ? 0.70 : 0.62), portrait ? Math.min(w * 0.9, 520) : 620, portrait ? 100 : 120, accentCol, 0.20, 0);
+        fillRadialGlow(uiGlow, cx, h * (portrait ? 0.76 : 0.68), portrait ? 190 : 220, portrait ? 120 : 140, toColor(accentCol, 28), Color(10, 14, 22, 0), 18);
 
         // 水墨片名《向西守望》与孤印「守望」
-        const titleY = h * 0.72;
-        texts.put("title", "向西守望", cx - 18, titleY, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 12.0, 0.98, 0.12);
-        drawLoneSeal(uiInkDraw, uiArt, texts, "ep_seal", cx + 148, titleY - 2, 24, 46, "守", "望", PALETTE.sealRed, PALETTE.sealText, 0.94, 4);
-        drawHairline(uiInkDraw, uiArt, "ep_div", cx, titleY - 46, 360, PALETTE.silkDim, 0.62, true, 2);
+        const titleY = portrait ? (h * 0.78) : (h * 0.72);
+        const titleCx = portrait ? (cx - Math.min(90, w * 0.17)) : (cx - 18);
+        texts.put("title", "向西守望", titleCx, titleY, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, portrait ? 8.0 : 12.0, 0.98, 0.12);
+        drawLoneSeal(uiInkDraw, uiArt, texts, "ep_seal", cx + (portrait ? Math.min(120, w * 0.24) : 148), titleY - 2, 24, 46, "守", "望", PALETTE.sealRed, PALETTE.sealText, 0.94, 4);
+        drawHairline(uiInkDraw, uiArt, "ep_div", cx, titleY - (portrait ? 50 : 46), portrait ? Math.min(w * 0.72, 360) : 360, PALETTE.silkDim, 0.62, true, 2);
 
         const endingTitle = reunion ? "终章 · 兄妹团圆" : "终章 · 西窗留灯";
         const verse = reunion
             ? "簿页两行落墨，西窗灯火犹明。山海未静，此行终归同路。"
             : "西窗长灯未熄，簿页末行仍空——留给城门那头仍可能走来的人。";
         texts.put("md", endingTitle, cx, titleY - 76, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 3.2, 0.96, 0.08);
-        texts.put("sm", verse, cx, titleY - 114, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, 0.92, 0.08);
+        texts.put("sm", portrait ? fitVisualText(verse, w - pfr.marginX * 2, 18) : verse, cx, titleY - 114, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, 0.92, 0.08);
 
         if (this.epilogueBothCleared) {
-            drawSilkVeil(uiDraw, uiArt, "ep_well_veil", cx, titleY - 152, 560, 30, PALETTE.inkWarm, 0.68, 0);
-            texts.put("xs", "双结局已通 · 回到序章寻柜之前，后院深井似有冷白微光", cx, titleY - 152, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.90, 0.08);
+            const wellW = portrait ? (w - pfr.marginX * 2) : 560;
+            drawSilkVeil(uiDraw, uiArt, "ep_well_veil", cx, titleY - 152, wellW, 30, PALETTE.inkWarm, 0.68, 0);
+            const wellText = "双结局已通 · 回到序章寻柜之前，后院深井似有冷白微光";
+            texts.put("xs", portrait ? fitVisualText(wellText, wellW - 24, 15) : wellText, cx, titleY - 152, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.90, 0.08);
         }
 
         const items = [
@@ -3146,10 +4208,10 @@ export class MenuRenderer {
             { id: "replay", zh: "再走一遍" },
             { id: "title", zh: "返回标题" },
         ];
-        const btnW = 286;
-        const btnH = 44;
-        const gap = 14;
-        const baseY = Math.max(150, h * 0.34);
+        const btnW = portrait ? (w - pfr.marginX * 2) : 286;
+        const btnH = portrait ? 64 : 44;
+        const gap = portrait ? 16 : 14;
+        const baseY = portrait ? Math.max(170, h * 0.30) : Math.max(150, h * 0.34);
         const boxes: Rect.Type[] = [];
         let i = 0;
         for (i = 0; i < items.length; i++) {
@@ -3169,10 +4231,10 @@ export class MenuRenderer {
                 const breathe = 0.86 + 0.14 * Math.sin(this.time * 2.4);
                 drawSilkRibbon(uiDraw, uiArt, "ep_rib_" + i, cx, cy, btnW + 24, btnH, PALETTE.rougeSoft, 0.62 * breathe, 0);
                 drawHairline(uiInkDraw, uiArt, "ep_line_" + i, cx, box.y + 3, btnW - 44, PALETTE.silkLine, 0.48 * breathe, false, 2);
-                drawBlossomDot(uiInkDraw, uiArt, "ep_dot_" + i, box.x + 22, cy, 13, PALETTE.rouge, 0.96, 4);
+                drawBlossomDot(uiInkDraw, uiArt, "ep_dot_" + i, box.x + (portrait ? 30 : 22), cy, 13, PALETTE.rouge, 0.96, 4);
             } else {
                 drawSilkVeil(uiDraw, uiArt, "ep_idle_" + i, cx, cy, btnW, btnH - 2, PALETTE.inkWash, 0.58, 0);
-                drawBlossomDot(uiInkDraw, uiArt, "ep_dot_" + i, box.x + 22, cy, 8, PALETTE.silkDim, 0.42, 3);
+                drawBlossomDot(uiInkDraw, uiArt, "ep_dot_" + i, box.x + (portrait ? 30 : 22), cy, 8, PALETTE.silkDim, 0.42, 3);
             }
             texts.put(
                 "sm",
@@ -3190,7 +4252,11 @@ export class MenuRenderer {
         }
 
         const footer = getActiveTarget().epilogueFooterHint(frame.mode, frame.layout);
-        texts.put("xs", footer, cx, 38 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
+        if (portrait) {
+            texts.put("xs", fitVisualText(footer, w - pfr.marginX * 2, 15), cx, pfr.bottomY + 16, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
+        } else {
+            texts.put("xs", footer, cx, 38 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
+        }
 
         const hit = frame.click ? hitIndex(boxes, frame.pointer, frame.inside) : -1;
         if (hit >= 0 || frame.keys.confirm) {
@@ -3235,10 +4301,19 @@ export class MenuRenderer {
 
         uiDraw.drawRect(Rect(0, 0, w, h), Color(7, 9, 15, 206));
         const cx = w * 0.5;
-        const pageW = Math.min(w - 110 - frame.safe.left - frame.safe.right, 860);
-        const pageH = Math.min(h - 140 - frame.safe.top - frame.safe.bottom, 500);
+        const portrait = isPortraitCanvas(w, h);
+        const pfr = computePortraitFrame(w, h, frame.safe);
+        const touchNavP = frame.mode === "touch";
+        const navHp = portrait ? (touchNavP ? 44 : 38) : 34;
+        const navYp = portrait ? (pfr.bottomY + 10) : 0;
+        const pageW = portrait
+            ? (w - pfr.marginX * 2)
+            : Math.min(w - 110 - frame.safe.left - frame.safe.right, 860);
+        const pageH = portrait
+            ? Math.max(360, (pfr.topY + 8) - (navYp + navHp + 16))
+            : Math.min(h - 140 - frame.safe.top - frame.safe.bottom, 500);
         const px = cx - pageW * 0.5;
-        const py = (h - pageH) * 0.5 + 14;
+        const py = portrait ? (navYp + navHp + 16) : ((h - pageH) * 0.5 + 14);
         const midY = py + pageH * 0.5;
 
         uiArt.tryPlace("ink_frame_mask", "hist_shadow", cx, midY - 6, pageW + 52, pageH + 46, {
@@ -3295,15 +4370,17 @@ export class MenuRenderer {
             return out;
         };
 
-        const charsPerLine = Math.max(24, Math.floor((inW - 44) / 20));
-        let cursorY = headY - 76;
+        const charsPerLine = portrait
+            ? Math.max(14, Math.floor((inW - 44) / 20))
+            : Math.max(24, Math.floor((inW - 44) / 20));
+        let cursorY = headY - (portrait ? 84 : 76);
         let pi = 0;
         for (pi = 0; pi < card.paragraphs.length; pi++) {
             const lines = wrapZh("　　" + card.paragraphs[pi], charsPerLine);
             let li = 0;
             for (li = 0; li < lines.length; li++) {
                 texts.put("sm", lines[li], inX + 22, cursorY, toColor(PALETTE.xuanInk), 0, 0.5, TextAlign.Left, 0.6, 0.94, 0);
-                cursorY -= 30;
+                cursorY -= portrait ? 28 : 30;
             }
             cursorY -= 12;
         }
@@ -3313,14 +4390,23 @@ export class MenuRenderer {
         uiInkDraw.drawSegment(Vec2(inX + 14, footY + 20), Vec2(inX + inW - 14, footY + 20), 0.6, redSilkFaint);
         texts.put("xs", card.footnote, inX + 20, footY, toColor(PALETTE.xuanInkSub), 0, 0.5, TextAlign.Left, 0.4, 0.84, 0);
 
-        // 底部导航按钮：上一页 / 卡片标签 / 下一页 / 返回（触屏放大热区，同时支持页面左右滑翻页）
+        // 底部导航按钮：上一篇 / 返回 / 下一篇（竖屏整行三等分，触屏放大热区，同时支持页面左右滑翻页）
         const touchNav = frame.mode === "touch";
-        const navH = touchNav ? 44 : 34;
-        const navW = touchNav ? 152 : 132;
-        const navY = Math.max(24, py - (navH + 12));
-        const prevBox = Rect(cx - navW - 158, navY, navW, navH);
-        const nextBox = Rect(cx + 158, navY, navW, navH);
-        const backBox = Rect(cx - 94, navY, 188, navH);
+        const navH = portrait ? navHp : (touchNav ? 44 : 34);
+        const navY = portrait ? navYp : Math.max(24, py - (navH + 12));
+        const navGap = portrait ? 10 : 0;
+        const navW = portrait
+            ? Math.floor((w - pfr.marginX * 2 - navGap * 2) / 3)
+            : (touchNav ? 152 : 132);
+        const prevBox = portrait
+            ? Rect(pfr.marginX, navY, navW, navH)
+            : Rect(cx - navW - 158, navY, navW, navH);
+        const backBox = portrait
+            ? Rect(pfr.marginX + navW + navGap, navY, navW, navH)
+            : Rect(cx - 94, navY, 188, navH);
+        const nextBox = portrait
+            ? Rect(pfr.marginX + (navW + navGap) * 2, navY, navW, navH)
+            : Rect(cx + 158, navY, navW, navH);
 
         const drawNavBtn = (box: Rect.Type, tag: string, label: string): boolean => {
             const hover = frame.inside && box.containsPoint(frame.pointer);

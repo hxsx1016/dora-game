@@ -176,11 +176,11 @@ local BGM_CATALOG = { -- 39
 		fadeIn = 1.8 -- 59
 	} -- 59
 } -- 59
-local SOLDIER_STONE_STEPS = {FOL_ROOT .. "step_soldier_stone_1.wav", FOL_ROOT .. "step_soldier_stone_2.wav", FOL_ROOT .. "step_soldier_stone_3.wav"} -- 62
-local CHILD_STONE_STEPS = {FOL_ROOT .. "step_child_stone_1.wav", FOL_ROOT .. "step_child_stone_2.wav", FOL_ROOT .. "step_child_stone_3.wav"} -- 67
-local CHILD_MOSS_STEPS = {FOL_ROOT .. "step_child_moss_1.wav", FOL_ROOT .. "step_child_moss_2.wav"} -- 72
-local CHILD_WATER_STEPS = {FOL_ROOT .. "step_child_water_1.wav", FOL_ROOT .. "step_child_water_2.wav"} -- 76
-local RAIDER_SPOT_CUES = {NPC_ROOT .. "raider_spot_1.wav", NPC_ROOT .. "raider_spot_2.wav"} -- 80
+local SOLDIER_STONE_STEPS = {FOL_ROOT .. "step_soldier_stone_1.ogg", FOL_ROOT .. "step_soldier_stone_2.ogg", FOL_ROOT .. "step_soldier_stone_3.ogg"} -- 62
+local CHILD_STONE_STEPS = {FOL_ROOT .. "step_child_stone_1.ogg", FOL_ROOT .. "step_child_stone_2.ogg", FOL_ROOT .. "step_child_stone_3.ogg"} -- 67
+local CHILD_MOSS_STEPS = {FOL_ROOT .. "step_child_moss_1.ogg", FOL_ROOT .. "step_child_moss_2.ogg"} -- 72
+local CHILD_WATER_STEPS = {FOL_ROOT .. "step_child_water_1.ogg", FOL_ROOT .. "step_child_water_2.ogg"} -- 76
+local RAIDER_SPOT_CUES = {NPC_ROOT .. "raider_spot_1.ogg", NPC_ROOT .. "raider_spot_2.ogg"} -- 80
 local function clamp01(v) -- 85
 	return math.max( -- 86
 		0, -- 86
@@ -584,7 +584,7 @@ function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio)
 		if self.prevPhase ~= "gate-hold" then -- 524
 			audio:playFoley( -- 525
 				"gate:winch_start", -- 525
-				CMB_ROOT .. "gate_winch_start.wav", -- 525
+				CMB_ROOT .. "gate_winch_start.ogg", -- 525
 				0.8, -- 525
 				-0.25, -- 525
 				250 -- 525
@@ -597,7 +597,7 @@ function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio)
 			self.gateTarpPlayed = true -- 531
 			audio:playFoley( -- 532
 				"gate:tarp_fall", -- 532
-				CMB_ROOT .. "gate_tarp_fall.wav", -- 532
+				CMB_ROOT .. "gate_tarp_fall.ogg", -- 532
 				0.72, -- 532
 				0.18, -- 532
 				500 -- 532
@@ -607,7 +607,7 @@ function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio)
 		if (key == "gate" or key == "city_night") and self.prevPhase == "gate-hold" and phase == "gate-send" then -- 535
 			audio:playFoley( -- 536
 				"gate:winch_lock", -- 536
-				CMB_ROOT .. "gate_winch_lock.wav", -- 536
+				CMB_ROOT .. "gate_winch_lock.ogg", -- 536
 				0.88, -- 536
 				-0.1, -- 536
 				250 -- 536
@@ -625,7 +625,7 @@ function SoundscapeDirector.prototype.syncPlayAmbience(self, dt, p, view, audio)
 		local speed = math.abs(p.cartAxle - self.prevCartAxle) / dt -- 553
 		if speed > 4 then -- 554
 			local vol = math.min(0.46, 0.18 + speed / 64 * 0.28) -- 555
-			audio:setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.wav", vol) -- 556
+			audio:setSceneAmbience("scene_cart_wheel", "ambience", "assets/audio/child/cart_wheel_loop.ogg", vol) -- 556
 		else -- 556
 			audio:stopSceneAmbience("scene_cart_wheel", 0.12) -- 558
 		end -- 558
@@ -641,20 +641,20 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 		local curStep = p.tutorialGuide.stepCurrent -- 575
 		local done = p.tutorialGuide.completed -- 576
 		if self.prevTutorialStep > 0 and curStep > self.prevTutorialStep or done and not self.prevTutorialCompleted then -- 577
-			audio:playUi("ui:tutorial_clear", UI_ROOT .. "segment_clear.wav", 0.72, 0.25) -- 578
+			audio:playUi("ui:tutorial_clear", UI_ROOT .. "segment_clear.ogg", 0.72, 0.25) -- 578
 		end -- 578
 		self.prevTutorialStep = curStep -- 580
 		self.prevTutorialCompleted = done -- 581
 	end -- 581
 	local offerCount = #p:getStoryTalentOffers() -- 585
 	if offerCount > 0 and self.prevOfferCount == 0 then -- 586
-		audio:playUi("ui:talent_appear", UI_ROOT .. "talent_appear.wav", 0.72, 0.2) -- 587
+		audio:playUi("ui:talent_appear", UI_ROOT .. "talent_appear.ogg", 0.72, 0.2) -- 587
 	end -- 587
 	self.prevOfferCount = offerCount -- 589
 	if not p.craftBench.active and self.prevWeapon ~= "" and p.equippedWeapon ~= self.prevWeapon then -- 592
 		audio:playFoley( -- 593
 			"weapon:switch", -- 593
-			CMB_ROOT .. "weapon_switch_artifact.wav", -- 593
+			CMB_ROOT .. "weapon_switch_artifact.ogg", -- 593
 			0.78, -- 593
 			0, -- 593
 			140 -- 593
@@ -664,7 +664,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 	if (key == "village" or key == "tutorial") and p.hasBottle and not self.prevHasBottle then -- 598
 		audio:playFoley( -- 599
 			"village:bottle_pickup", -- 599
-			FOL_ROOT .. "bottle_pickup.wav", -- 599
+			FOL_ROOT .. "bottle_pickup.ogg", -- 599
 			0.76, -- 599
 			audio:panForWorldX(p.player.x), -- 599
 			180 -- 599
@@ -672,7 +672,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 	end -- 599
 	self.prevHasBottle = p.hasBottle -- 601
 	if self.prevEscortState == "calming" and p.escort.state == "follow" then -- 604
-		local sighPath = NPC_ROOT .. "xiaoman_calm_sigh.wav" -- 605
+		local sighPath = NPC_ROOT .. "xiaoman_calm_sigh.ogg" -- 605
 		if Content:exist(sighPath) then -- 606
 			audio:playNpcCue( -- 607
 				"npc:xiaoman_calm", -- 607
@@ -692,7 +692,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 			self.lowHpPulseTimer = 0 -- 621
 			audio:playFoley( -- 622
 				"combat:low_hp_hb", -- 622
-				"assets/audio/prologue/heartbeat.wav", -- 622
+				"assets/audio/prologue/heartbeat.ogg", -- 622
 				0.3, -- 622
 				0, -- 622
 				900 -- 622
@@ -711,7 +711,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 				local panic = clamp01(1 - scavDist / 240) -- 636
 				audio:playFoley( -- 637
 					"village:undertable_heartbeat", -- 638
-					"assets/audio/prologue/heartbeat.wav", -- 639
+					"assets/audio/prologue/heartbeat.ogg", -- 639
 					0.32 + panic * 0.28, -- 640
 					0, -- 641
 					420 -- 642
@@ -740,7 +740,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 					self.childSelfKnockPending = -1 -- 667
 					audio:playFoley( -- 668
 						"child:self_knock_2", -- 668
-						"assets/audio/sfx/knock.wav", -- 668
+						"assets/audio/sfx/knock.ogg", -- 668
 						0.22, -- 668
 						audio:panForWorldX(p.player.x), -- 668
 						120 -- 668
@@ -749,7 +749,7 @@ function SoundscapeDirector.prototype.syncFoley(self, dt, p, view, audio) -- 566
 			elseif self.childIdleSec >= 3.2 and self.childSelfKnockCd <= 0 then -- 670
 				audio:playFoley( -- 671
 					"child:self_knock_1", -- 671
-					"assets/audio/sfx/knock.wav", -- 671
+					"assets/audio/sfx/knock.ogg", -- 671
 					0.2, -- 671
 					audio:panForWorldX(p.player.x), -- 671
 					120 -- 671
@@ -772,14 +772,14 @@ function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, 
 		if a.rollT > 0 and self.prevRollT <= 0 then -- 691
 			audio:playFoley( -- 692
 				"foley:roll", -- 692
-				FOL_ROOT .. "soldier_roll.wav", -- 692
+				FOL_ROOT .. "soldier_roll.ogg", -- 692
 				0.74, -- 692
 				pan, -- 692
 				220 -- 692
 			) -- 692
 		end -- 692
 		if not a.onGround and self.prevOnGround and a.vy > 80 then -- 696
-			local jPath = p.childMode and FOL_ROOT .. "jump_child.wav" or FOL_ROOT .. "jump_soldier.wav" -- 697
+			local jPath = p.childMode and FOL_ROOT .. "jump_child.ogg" or FOL_ROOT .. "jump_soldier.ogg" -- 697
 			audio:playFoley( -- 698
 				"foley:jump", -- 698
 				jPath, -- 698
@@ -788,7 +788,7 @@ function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, 
 				160 -- 698
 			) -- 698
 		elseif a.onGround and not self.prevOnGround and self.prevVy < -60 then -- 699
-			local lPath = p.childMode and FOL_ROOT .. "land_child.wav" or FOL_ROOT .. "land_soldier.wav" -- 700
+			local lPath = p.childMode and FOL_ROOT .. "land_child.ogg" or FOL_ROOT .. "land_soldier.ogg" -- 700
 			local impactVol = clamp01(0.36 + math.min( -- 701
 				1, -- 701
 				math.abs(self.prevVy) / 420 -- 701
@@ -804,7 +804,7 @@ function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, 
 		if a.crouch and not self.prevCrouch and a.onGround then -- 706
 			audio:playFoley( -- 707
 				"foley:crouch", -- 707
-				FOL_ROOT .. "crouch_rustle.wav", -- 707
+				FOL_ROOT .. "crouch_rustle.ogg", -- 707
 				0.34, -- 707
 				pan, -- 707
 				180 -- 707
@@ -812,7 +812,7 @@ function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, 
 		elseif a.covered and not self.prevCovered and a.onGround then -- 708
 			audio:playFoley( -- 709
 				"foley:cover", -- 709
-				FOL_ROOT .. "crouch_rustle.wav", -- 709
+				FOL_ROOT .. "crouch_rustle.ogg", -- 709
 				0.26, -- 709
 				pan, -- 709
 				220 -- 709
@@ -867,7 +867,7 @@ function SoundscapeDirector.prototype.syncLocomotionAndCombatFoley(self, dt, p, 
 				local enPan = audio:panForWorldX(en.x) -- 749
 				audio:playFoley( -- 750
 					"combat:enemy_warn:" .. tostring(i), -- 750
-					CMB_ROOT .. "enemy_warn.wav", -- 750
+					CMB_ROOT .. "enemy_warn.ogg", -- 750
 					0.68, -- 750
 					enPan, -- 750
 					300 -- 750
