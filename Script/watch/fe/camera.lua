@@ -2,7 +2,7 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__Class = ____lualib.__TS__Class -- 1
 local ____exports = {} -- 1
-local ____theme = require("watch.fe.theme") -- 8
+local ____theme = require("Script.watch.fe.theme") -- 8
 local themeOf = ____theme.themeOf -- 8
 local BASE_VIEW_UNITS_H = 304 -- 10
 local GROUND_SCREEN_FRAC = 0.225 -- 11

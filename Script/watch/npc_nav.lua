@@ -2,7 +2,7 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__ArraySort = ____lualib.__TS__ArraySort -- 1
 local ____exports = {} -- 1
-local ____depth = require("watch.depth") -- 13
+local ____depth = require("Script.watch.depth") -- 13
 local overlapsDepth = ____depth.overlapsDepth -- 13
 function ____exports.createNavState() -- 121
 	return { -- 122

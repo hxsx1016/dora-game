@@ -1,8 +1,8 @@
 -- [ts]: aim_assist.ts
 local ____exports = {} -- 1
-local ____depth = require("watch.depth") -- 7
+local ____depth = require("Script.watch.depth") -- 7
 local DEPTH_Y_SCALE = ____depth.DEPTH_Y_SCALE -- 7
-local ____play = require("watch.play") -- 8
+local ____play = require("Script.watch.play") -- 8
 local worldToScreen = ____play.worldToScreen -- 8
 local DEFAULT_CONE_HALF_ANGLE_RAD = 26 * math.pi / 180 -- 25
 local function clamp(v, lo, hi) -- 27

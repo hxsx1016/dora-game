@@ -9,7 +9,7 @@ local Node = ____Dora.Node -- 10
 local Rect = ____Dora.Rect -- 10
 local Vec2 = ____Dora.Vec2 -- 10
 local VideoNode = ____Dora.VideoNode -- 10
-local ____theme = require("watch.fe.theme") -- 13
+local ____theme = require("Script.watch.fe.theme") -- 13
 local PALETTE = ____theme.PALETTE -- 13
 local toColor = ____theme.toColor -- 13
 ____exports.CINEMATIC_VIDEOS = { -- 37
@@ -176,56 +176,58 @@ function CinematicVideoPlayer.prototype.updateAndDraw(self, dt, input, uiDraw, t
 	local vidSize = self.videoNode.size -- 205
 	local vw = math.max(1, vidSize.width) -- 206
 	local vh = math.max(1, vidSize.height) -- 207
-	local scale = math.min(stageW / vw, stageH / vh) -- 208
-	self.videoNode.position = Vec2(stageW * 0.5, stageH * 0.5) -- 209
+	local scale = math.min(uiW / vw, uiH / vh) -- 208
+	self.videoNode.position = Vec2(uiW * 0.5, uiH * 0.5) -- 209
 	self.videoNode.scaleX = scale -- 210
 	self.videoNode.scaleY = scale -- 211
-	local curT = math.max(self.elapsed, self.videoNode.currentTime) -- 214
-	for ____, cue in ipairs(self.currentSpec.subtitles) do -- 215
-		if curT >= cue.t0 and curT <= cue.t1 then -- 215
-			local line = cue.speaker ~= nil and ((cue.speaker .. "：「") .. cue.text) .. "」" or cue.text -- 217
-			texts:put( -- 218
-				"sm", -- 219
-				line, -- 220
-				uiW * 0.5, -- 221
-				48, -- 222
-				toColor(PALETTE.textBright, 245), -- 223
-				0.5, -- 224
-				0.5, -- 225
-				"Center", -- 226
-				1.2, -- 227
-				1, -- 228
-				0.08 -- 229
-			) -- 229
-			break -- 231
-		end -- 231
-	end -- 231
-	if self.currentSpec.skippable and self.elapsed > 0.6 then -- 231
-		local skipTrig = input.navConfirm or input.navBack or input.uiPressed or input.interact.pressed -- 237
-		if skipTrig then -- 237
-			self.skipHold = self.skipHold + 1 -- 239
-			if self.skipHold >= 1 then -- 239
-				self.ended = true -- 241
-			end -- 241
-		end -- 241
-		texts:put( -- 244
-			"xs", -- 245
-			"按 确认 / Esc / 点击 跳过过场", -- 246
-			uiW - 28, -- 247
-			uiH - 26, -- 248
-			toColor(PALETTE.textDim, 190), -- 249
-			1, -- 250
-			0.5, -- 251
-			"Right", -- 252
-			0.6, -- 253
-			0.9, -- 254
-			0.06 -- 255
-		) -- 255
-	end -- 255
-	if self.ended or self.elapsed > self.currentSpec.durationSec + 1.5 then -- 255
-		self:stop() -- 260
-		return false -- 261
-	end -- 261
-	return true -- 263
+	local ____ = stageW -- 211
+	local ____ = stageH -- 211
+	local curT = math.max(self.elapsed, self.videoNode.currentTime) -- 216
+	for ____, cue in ipairs(self.currentSpec.subtitles) do -- 217
+		if curT >= cue.t0 and curT <= cue.t1 then -- 217
+			local line = cue.speaker ~= nil and ((cue.speaker .. "：「") .. cue.text) .. "」" or cue.text -- 219
+			texts:put( -- 220
+				"sm", -- 221
+				line, -- 222
+				uiW * 0.5, -- 223
+				48, -- 224
+				toColor(PALETTE.textBright, 245), -- 225
+				0.5, -- 226
+				0.5, -- 227
+				"Center", -- 228
+				1.2, -- 229
+				1, -- 230
+				0.08 -- 231
+			) -- 231
+			break -- 233
+		end -- 233
+	end -- 233
+	if self.currentSpec.skippable and self.elapsed > 0.6 then -- 233
+		local skipTrig = input.navConfirm or input.navBack or input.uiPressed or input.interact.pressed -- 239
+		if skipTrig then -- 239
+			self.skipHold = self.skipHold + 1 -- 241
+			if self.skipHold >= 1 then -- 241
+				self.ended = true -- 243
+			end -- 243
+		end -- 243
+		texts:put( -- 246
+			"xs", -- 247
+			"按 确认 / Esc / 点击 跳过过场", -- 248
+			uiW - 28, -- 249
+			uiH - 26, -- 250
+			toColor(PALETTE.textDim, 190), -- 251
+			1, -- 252
+			0.5, -- 253
+			"Right", -- 254
+			0.6, -- 255
+			0.9, -- 256
+			0.06 -- 257
+		) -- 257
+	end -- 257
+	if self.ended or self.elapsed > self.currentSpec.durationSec + 1.5 then -- 257
+		self:stop() -- 262
+		return false -- 263
+	end -- 263
+	return true -- 265
 end -- 184
 return ____exports -- 184

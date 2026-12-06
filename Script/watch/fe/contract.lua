@@ -8,7 +8,7 @@ local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local __TS__ArrayIndexOf = ____lualib.__TS__ArrayIndexOf -- 1
 local ____exports = {} -- 1
 local cloneRecordNum -- 1
-local ____play = require("watch.play") -- 20
+local ____play = require("Script.watch.play") -- 20
 local GATE_COUNT_END = ____play.GATE_COUNT_END -- 20
 local gateCountAtTick = ____play.gateCountAtTick -- 20
 function cloneRecordNum(src) -- 358

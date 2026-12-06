@@ -13,6 +13,7 @@ local Content = Dora.Content
 local Director = Dora.Director
 local Node = Dora.Node
 local Path = Dora.Path
+local VideoNode = Dora.VideoNode
 
 do
 	local src = debug.getinfo(1, "S").source or ""
@@ -100,9 +101,17 @@ for _, rk in ipairs(allRoomKeys) do
 	local inp = makeInput()
 	fe.screen = "play"
 	fe:bindPlay(p, 1280, 720)
+	local triggeredVideo = false
 	for _ = 1, 6 do
 		p:update(DT, inp)
 		fe:renderPlay(DT, p, inp, 1280, 720)
+		if fe.videoPlayer ~= nil and fe.videoPlayer:isActive() then
+			if not triggeredVideo then
+				triggeredVideo = true
+				check("Cinema cutscene auto-triggered on entry [" .. rk .. "]", true)
+			end
+			fe.videoPlayer:stop()
+		end
 		clearEdges(inp)
 	end
 	local dbg = fe.world3d:getDebugState()
@@ -181,6 +190,15 @@ do
 	check("Legacy session roomKey escort3 migrates to north_road",
 		parsed ~= nil and parsed.ok == true and parsed.state ~= nil and parsed.state.roomKey == "north_road",
 		parsed and parsed.state and ("roomKey=" .. tostring(parsed.state.roomKey)) or tostring(parsed and parsed.reason))
+end
+
+-- 8. 全部 5 部 Blender Cycles 2.35:1 电影过场 VideoNode 实机解码校验
+for _, clip in ipairs({ "brand_intro", "prologue_raid", "gate_farewell", "outside_sewing", "well_matchcut" }) do
+	local path = "assets/video/" .. clip .. ".ogv"
+	local vn = VideoNode(path, false)
+	local ok = vn ~= nil and vn.width == 960 and vn.height == 408
+	check("VideoNode decodes 2.35:1 OGV [" .. clip .. "]", ok,
+		vn and string.format("%.0fx%.0f", vn.width, vn.height) or "nil")
 end
 
 fe:setVisible(false)

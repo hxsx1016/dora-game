@@ -617,7 +617,7 @@ def build_audio_track(clip_id: str, duration_sec: float, out_wav: Path) -> Path 
         src = AUDIO_DIR / "bgm" / "splash_brand.ogg"
         if not src.is_file():
             return None
-        cmd = [FFMPEG_BIN, "-y", "-i", str(src), "-t", f"{duration_sec:.2f}", "-ar", "44100", "-ac", "2", str(out_wav)]
+        cmd = [FFMPEG_BIN, "-y", "-i", str(src), "-af", f"apad=whole_dur={duration_sec:.2f}", "-t", f"{duration_sec:.2f}", "-ar", "44100", "-ac", "2", str(out_wav)]
     elif clip_id == "prologue_raid":
         cmd = [
             FFMPEG_BIN, "-y",

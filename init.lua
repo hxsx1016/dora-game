@@ -7,7 +7,7 @@ local Node = ____Dora.Node -- 8
 local Size = ____Dora.Size -- 8
 local Vec2 = ____Dora.Vec2 -- 8
 local View = ____Dora.View -- 8
-local ____app = require("watch.app") -- 9
+local ____app = require("Script.watch.app") -- 9
 local start = ____app.start -- 9
 local function ensureSearchPath(path) -- 11
 	local i = 0 -- 12

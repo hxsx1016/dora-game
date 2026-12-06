@@ -10,9 +10,9 @@ local Content = ____Dora.Content -- 13
 local Model3D = ____Dora.Model3D -- 13
 local Node3D = ____Dora.Node3D -- 13
 local Vec3 = ____Dora.Vec3 -- 13
-local ____play = require("watch.play") -- 14
+local ____play = require("Script.watch.play") -- 14
 local GATE_ROUTE_PERCENT = ____play.GATE_ROUTE_PERCENT -- 14
-local ____depth = require("watch.depth") -- 15
+local ____depth = require("Script.watch.depth") -- 15
 local U2M = ____depth.U2M -- 15
 local function clamp(v, lo, hi) -- 18
 	if v < lo then -- 18

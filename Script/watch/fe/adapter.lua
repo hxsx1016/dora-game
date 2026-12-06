@@ -5,9 +5,9 @@ local __TS__ArraySort = ____lualib.__TS__ArraySort -- 1
 local __TS__ArrayIsArray = ____lualib.__TS__ArrayIsArray -- 1
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap -- 1
 local ____exports = {} -- 1
-local ____escort = require("watch.escort") -- 9
+local ____escort = require("Script.watch.escort") -- 9
 local CALM_REACH = ____escort.CALM_REACH -- 9
-local ____depth = require("watch.depth") -- 10
+local ____depth = require("Script.watch.depth") -- 10
 local inReachDepth = ____depth.inReachDepth -- 10
 function ____exports.createEmptyFrameEvents(roomSessionId, eventSeq, checkpoint) -- 115
 	return { -- 120

@@ -13,12 +13,12 @@ local ____exports = {} -- 1
 local isPortableSaveLayout, effectiveSaveFile, usePortableBackupsForProfile, absPath, baseNameOf, ensureDir, prevPathFor, readFields, intOf, formatSave, parseSave, normalize, sameContent, matchesText, backupCorrupt, copyVerified, preserveUnrecognizedFile, dirOf, writeSaveFile, migrateLegacySessionPositions, ops, fault, customSaveFile -- 1
 local ____Dora = require("Dora") -- 11
 local Content = ____Dora.Content -- 11
-local ____rooms = require("watch.rooms") -- 12
+local ____rooms = require("Script.watch.rooms") -- 12
 local migrateRoomKey = ____rooms.migrateRoomKey -- 12
 local roomIndexByKey = ____rooms.roomIndexByKey -- 12
-local ____run = require("watch.run") -- 13
+local ____run = require("Script.watch.run") -- 13
 local isMuseumPhase = ____run.isMuseumPhase -- 13
-local ____target_types = require("watch.target_types") -- 14
+local ____target_types = require("Script.watch.target_types") -- 14
 local getReleaseConfig = ____target_types.getReleaseConfig -- 14
 function isPortableSaveLayout() -- 24
 	local cfg = getReleaseConfig() -- 25

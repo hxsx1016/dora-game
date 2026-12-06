@@ -201,14 +201,16 @@ export class CinematicVideoPlayer {
         // 影院纯黑底幕
         uiDraw.drawRect(Rect(0, 0, uiW, uiH), Color(4, 5, 8, 255));
 
-        // 居中自适应缩放（保持 2.35:1 原始宽高比不拉伸）
+        // 居中自适应缩放（严格与 uiLayer 坐标系一致，保持 2.35:1 原始宽高比不拉伸）
         const vidSize = this.videoNode.size;
         const vw = Math.max(1, vidSize.width);
         const vh = Math.max(1, vidSize.height);
-        const scale = Math.min(stageW / vw, stageH / vh);
-        this.videoNode.position = Vec2(stageW * 0.5, stageH * 0.5);
+        const scale = Math.min(uiW / vw, uiH / vh);
+        this.videoNode.position = Vec2(uiW * 0.5, uiH * 0.5);
         this.videoNode.scaleX = scale;
         this.videoNode.scaleY = scale;
+        void stageW;
+        void stageH;
 
         // 字幕轨（压在下黑边中央）
         const curT = Math.max(this.elapsed, this.videoNode.currentTime);

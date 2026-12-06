@@ -3,7 +3,7 @@ local ____exports = {} -- 1
 local ____Dora = require("Dora") -- 8
 local Color = ____Dora.Color -- 8
 local Vec2 = ____Dora.Vec2 -- 8
-local ____theme = require("watch.fe.theme") -- 11
+local ____theme = require("Script.watch.fe.theme") -- 11
 local drawDiamond = ____theme.drawDiamond -- 11
 local toColor = ____theme.toColor -- 11
 --- 绘制静音/灰度可辨的效果几何纹样（供 reload_wheel 与 talent_catalog 共享同一符号体系）：

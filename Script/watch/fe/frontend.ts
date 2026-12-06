@@ -188,8 +188,8 @@ export class WatchFrontend {
 
         this.texts = new TextPool(this.uiLayer, 10);
 
-        // 原生 2.35:1 院线视频过场层（order 55，位于 UI 与遮幅之上、触控层之下）
-        this.videoPlayer = new CinematicVideoPlayer(parent, 55);
+        // 原生 2.35:1 院线视频过场层（挂于 uiLayer 内 order 5：位于黑底 uiDraw(0) 之上、字幕 texts(10) 之下，自动适配全端视口居中）
+        this.videoPlayer = new CinematicVideoPlayer(this.uiLayer, 5);
 
         // 竖屏信息带：独立全屏设计画布层（order 51）
         this.bandRoot = Node();

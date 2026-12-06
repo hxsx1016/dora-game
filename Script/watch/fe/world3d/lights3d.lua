@@ -8,11 +8,11 @@ local DirectionalLight3D = ____Dora.DirectionalLight3D -- 11
 local Director = ____Dora.Director -- 11
 local PointLight3D = ____Dora.PointLight3D -- 11
 local Vec3 = ____Dora.Vec3 -- 11
-local ____play = require("watch.play") -- 12
+local ____play = require("Script.watch.play") -- 12
 local GATE_ROUTE_PERCENT = ____play.GATE_ROUTE_PERCENT -- 12
-local ____depth = require("watch.depth") -- 13
+local ____depth = require("Script.watch.depth") -- 13
 local U2M = ____depth.U2M -- 13
-local ____platform = require("watch.platform") -- 14
+local ____platform = require("Script.watch.platform") -- 14
 local isMobilePlatform = ____platform.isMobilePlatform -- 14
 local function getView3D() -- 24
 	return Director.entry -- 25

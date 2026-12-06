@@ -2,11 +2,11 @@
 local ____lualib = require("lualib_bundle") -- 1
 local __TS__ArrayUnshift = ____lualib.__TS__ArrayUnshift -- 1
 local ____exports = {} -- 1
-local ____depth = require("watch.depth") -- 10
+local ____depth = require("Script.watch.depth") -- 10
 local INTERACT_DEPTH_REACH = ____depth.INTERACT_DEPTH_REACH -- 10
 local inReachDepth = ____depth.inReachDepth -- 10
 local LANE_DEPTH = ____depth.LANE_DEPTH -- 10
-local ____rooms = require("watch.rooms") -- 11
+local ____rooms = require("Script.watch.rooms") -- 11
 local CULVERT = ____rooms.CULVERT -- 11
 local FOREST_BURROW = ____rooms.FOREST_BURROW -- 11
 local FOREST_BUSH_ZONES = ____rooms.FOREST_BUSH_ZONES -- 11
