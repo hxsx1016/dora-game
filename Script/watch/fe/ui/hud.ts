@@ -44,6 +44,7 @@ export class HudRenderer {
     private lastInteractPromptRect: Rect.Type | undefined;
     private lastInteractPromptMode: "none" | "tap" | "hold" = "none";
     private activeWorldPrompt = false;
+    private activeWorldPromptUiPos: { x: number; y: number } | undefined;
 
     reset(p?: Play): void {
         this.ghostHp = p !== undefined ? p.hp : 3;
@@ -51,10 +52,15 @@ export class HudRenderer {
         this.lastInteractPromptRect = undefined;
         this.lastInteractPromptMode = "none";
         this.activeWorldPrompt = false;
+        this.activeWorldPromptUiPos = undefined;
     }
 
     hasActiveWorldPrompt(): boolean {
         return this.activeWorldPrompt;
+    }
+
+    getActiveWorldPromptUiPos(): { x: number; y: number } | undefined {
+        return this.activeWorldPromptUiPos;
     }
 
     /** 计算右上角「Esc 暂歇」章节徽章的 UI 坐标热区（渲染与鼠标点击共用单一真源）。 */
@@ -118,6 +124,7 @@ export class HudRenderer {
         this.lastInteractPromptRect = undefined;
         this.lastInteractPromptMode = "none";
         this.activeWorldPrompt = false;
+        this.activeWorldPromptUiPos = undefined;
 
         if (screenHud && hudAlpha > 0.05) {
             if (p.childMode) {
@@ -628,6 +635,9 @@ export class HudRenderer {
             const point = cam.worldToScreen(pr.x, pr.y);
             const sx = Math.max(padX + safe.left, Math.min(viewW - padX - safe.right, point.x / uiScale));
             const sy = Math.max(96 + safe.bottom, Math.min(viewH - 110 - safe.top, point.y / uiScale + bob));
+            if (i === 0) {
+                this.activeWorldPromptUiPos = { x: sx, y: sy };
+            }
 
             const px = sx - pillW * 0.5;
             const py = sy - 12;

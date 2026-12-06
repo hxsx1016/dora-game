@@ -472,6 +472,17 @@ do
 			string.format("x=%.1f depth=%.1f", pt.player.x, pt.player.depth))
 	end
 
+	-- 6.7 验证 Xiaoman3DScene 不向 Director.entry 泄漏任何 2D 子节点，且水面/视线辅助 Surface3D 创建成功
+	do
+		local st3d = fe.xiaoman3d:getDebugState()
+		local entryKids = Director.entry.children
+		local entry2dCount = entryKids ~= nil and entryKids.count or 0
+		check("6.7 Director.entry 无泄漏 2D 子节点且 effects/groundSurface 均就绪",
+			entry2dCount == 0 and st3d.effectsReady == true and st3d.groundSurfaceReady == true and Dora.View.postEffect == nil,
+			string.format("entry2d=%d effects=%s ground=%s postFx=%s",
+				entry2dCount, tostring(st3d.effectsReady), tostring(st3d.groundSurfaceReady), tostring(Dora.View.postEffect)))
+	end
+
 	-- 切回男主像素模式，确认 3D 场景彻底退场
 	fe.contract:setMockRoute("soldier")
 	local pS = new(play.Play, rooms.STREET_ROOM)

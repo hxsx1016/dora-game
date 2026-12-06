@@ -10,10 +10,11 @@
 --   2) 被无头实拍 harness dofile：设置环境变量后 dofile 本文件（见 tools/README 或提交说明）
 --
 -- 通过标准（全部满足）：
---   1. 平台策略表自洽：Android/Web/Linux 共用 GL_VIEW_POST_FX_MODE，Windows/macOS/iOS 用 builtin；
+--   1. 平台策略表自洽：全平台（Android/Web/Linux/Windows/macOS/iOS）均收口为 off（避免 Dora 1.10.2 View.postEffect 盖死 UI 与 GL 翻转）；
 --   2. resolveViewPostFxMode() 与当前运行平台策略一致；
---   3. 小满 3D 房间实拍 1920x1080 与 1080x2400：舞台中心上方的 3D 标记必须渲染在下方标记之上；
---   4. postEffectActive 与实际策略一致（off 不挂载；vflip/builtin 挂载）。
+--   3. 小满 3D 房间实拍 1920x1080 与 1080x2400：舞台中心上方的 3D 标记必须渲染在下方标记之上，且顶部 Director.ui 正常显示在 3D 之上；
+--   4. Xiaoman3DScene 不向 Director.entry 泄漏 2D 子节点，且 effects/groundSurface 正常创建；
+--   5. postEffectActive 与实际策略一致（off 不挂载）。
 
 local Dora = require("Dora")
 local Content = Dora.Content
@@ -104,17 +105,17 @@ do
 		end
 	end
 	check("平台策略：GL 系后端共用 GL_VIEW_POST_FX_MODE", ok, "GL_MODE=" .. tostring(GL_MODE))
-	local builtinOk = true
-	for i = 1, 3 do
-		local p = ({ "Windows", "macOS", "iOS" })[i]
-		if gradeMod.viewPostFxModeForPlatform(p) ~= "builtin" then
-			builtinOk = false
+	local allOffOk = true
+	for i = 1, 6 do
+		local p = ({ "Android", "Web", "Linux", "Windows", "macOS", "iOS" })[i]
+		if gradeMod.viewPostFxModeForPlatform(p) ~= "off" then
+			allOffOk = false
 		end
 	end
-	check("平台策略：D3D/Metal 后端使用 builtin 着色器", builtinOk)
+	check("平台策略：全平台收口为 off（防 3D/Surface3D 盖死 UI 与 GL 翻转）", allOffOk)
 	check("平台策略：当前平台解析一致", gradeMod.resolveViewPostFxMode() == expectedMode,
 		string.format("platform=%s mode=%s", plat, tostring(expectedMode)))
-	check("平台策略：GL 模式取值合法", GL_MODE == "off" or GL_MODE == "vflip", "GL_MODE=" .. tostring(GL_MODE))
+	check("平台策略：GL 模式取值合法", GL_MODE == "off", "GL_MODE=" .. tostring(GL_MODE))
 end
 
 -- ================================================================ 3. 常规 App 场景
@@ -274,6 +275,8 @@ local function requestShot()
 		st.cameraPos.x, st.cameraPos.y, st.cameraPos.z, upX, upY, downX, downY
 	))
 	local grade = fe.atmosphereGrade:getDebugState()
+	local entryChildren = Director.entry.children
+	local entryChildCount = entryChildren ~= nil and entryChildren.count or 0
 	pending.shot = {
 		name = name,
 		path = path,
@@ -285,6 +288,9 @@ local function requestShot()
 		expectedH = pending.h,
 		postEffectActive = grade.postEffectActive,
 		postEffectMode = grade.postEffectMode,
+		effectsReady = st.effectsReady,
+		groundSurfaceReady = st.groundSurfaceReady,
+		entryChildCount = entryChildCount,
 	}
 	pcall(function()
 		Content:remove(path)
@@ -346,7 +352,7 @@ local function assertShot(shot)
 	if expectedMode == "off" then
 		check(
 			"策略 off：不挂载 View.postEffect：" .. shot.name,
-			shot.postEffectActive == false,
+			shot.postEffectActive == false and View.postEffect == nil,
 			string.format("active=%s mode=%s", tostring(shot.postEffectActive), tostring(shot.postEffectMode))
 		)
 	else
@@ -356,6 +362,29 @@ local function assertShot(shot)
 			string.format("active=%s mode=%s", tostring(shot.postEffectActive), tostring(shot.postEffectMode))
 		)
 	end
+	-- driver 自身占 1 个 Director.entry 2D 子节点；游戏侧 Xiaoman3DScene 必须 0 泄漏且两张 Surface3D 创建成功
+	check(
+		"Xiaoman3DScene 无 2D 节点泄漏进 Director.entry 且辅助画布就绪：" .. shot.name,
+		shot.entryChildCount <= 1 and shot.effectsReady == true and shot.groundSurfaceReady == true,
+		string.format("entry2d=%d effects=%s ground=%s",
+			tonumber(shot.entryChildCount) or -1, tostring(shot.effectsReady), tostring(shot.groundSurfaceReady))
+	)
+	-- 顶部 HUD/任务指引条（亮字/亮边）必须在 3D 场景之上可见（非空画面）
+	local hudBright = 0
+	local topBandH = math.min(img.height - 1, math.floor(img.height * 0.14))
+	for y = 4, topBandH, 2 do
+		for x = math.floor(img.width * 0.15), math.floor(img.width * 0.85), 2 do
+			local r, g, b = img.pixel(x, y)
+			if r >= 180 and g >= 165 and b >= 120 then
+				hudBright = hudBright + 1
+			end
+		end
+	end
+	check(
+		"3D 顶部 HUD/任务目标卡可见（未被 3D 场景覆盖）：" .. shot.name,
+		hudBright >= 60,
+		string.format("hudBrightPx=%d topBandH=%d", hudBright, topBandH)
+	)
 	return true
 end
 

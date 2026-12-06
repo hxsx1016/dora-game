@@ -34,489 +34,530 @@ local ROOM_MODELS = { -- 22
 	forest = "assets/xiaoman3d/forest.glb", -- 27
 	tower = "assets/xiaoman3d/tower.glb" -- 28
 } -- 28
-local EMPTY_CUE = {tower = {active = false, seqElapsed = 0, doorOpenFrac = 0, knockFlash = 0}, gate = { -- 50
-	active = false, -- 52
-	morph = 0, -- 52
-	effectiveMorph = 0, -- 52
-	countTick = 0, -- 52
-	reunionPixelReturn = 0 -- 52
-}, outside = {clothMemoryT = 0, latchOpenT = 0}} -- 53
-local function getView3D() -- 56
-	return Director.entry -- 57
-end -- 56
-local function rayInterval(origin, slope, low, high) -- 60
-	if math.abs(slope) < 0.000001 then -- 61
-		return {min = origin >= low and origin <= high and -math.huge or math.huge, max = math.huge} -- 62
-	end -- 62
-	local first = (low - origin) / slope -- 64
-	local last = (high - origin) / slope -- 65
-	return { -- 66
-		min = math.min(first, last), -- 66
-		max = math.max(first, last) -- 66
-	} -- 66
-end -- 60
+local EMPTY_CUE = {tower = {active = false, seqElapsed = 0, doorOpenFrac = 0, knockFlash = 0}, gate = { -- 52
+	active = false, -- 54
+	morph = 0, -- 54
+	effectiveMorph = 0, -- 54
+	countTick = 0, -- 54
+	reunionPixelReturn = 0 -- 54
+}, outside = {clothMemoryT = 0, latchOpenT = 0}} -- 54
+local function getView3D() -- 58
+	return Director.entry -- 59
+end -- 58
+local function rayInterval(origin, slope, low, high) -- 62
+	if math.abs(slope) < 0.000001 then -- 62
+		return {min = origin >= low and origin <= high and -math.huge or math.huge, max = math.huge} -- 64
+	end -- 64
+	local first = (low - origin) / slope -- 66
+	local last = (high - origin) / slope -- 67
+	return { -- 68
+		min = math.min(first, last), -- 68
+		max = math.max(first, last) -- 68
+	} -- 68
+end -- 62
 --- GLB coordinates stay Y-up. Collision and interaction authority stays in rooms.ts/Play.
-____exports.Xiaoman3DScene = __TS__Class() -- 70
-local Xiaoman3DScene = ____exports.Xiaoman3DScene -- 70
-Xiaoman3DScene.name = "Xiaoman3DScene" -- 70
-function Xiaoman3DScene.prototype.____constructor(self, host) -- 95
-	self.root = Node3D() -- 71
-	self.cam3d = __TS__New(Xiaoman3DCamera, "xiaoman-follow") -- 72
-	self.room = "" -- 76
-	self.active = false -- 77
-	self.envConfigured = false -- 78
-	self.glow = DrawNode() -- 85
-	self.groundFx = DrawNode() -- 87
-	self.surfacesReady = false -- 89
-	self.shadows = {} -- 90
-	self.time = 0 -- 93
-	self.villageBottlePoint = function(____, sx, sy) -- 417
-		local p = self.p -- 418
-		local mid = self:screenToWorld(sx, sy, 0) -- 419
-		local far = self:screenToWorld(sx, sy, 100) -- 420
-		local dx = (far.x - mid.x) / 100 -- 421
-		local dy = (far.y - mid.y) / 100 -- 422
-		local depth = dy < -0.000001 and math.max( -- 423
-			-200, -- 423
-			math.min(200, -mid.y / dy) -- 423
-		) or 200 -- 423
-		local height = 0 -- 424
-		local hitBasin = false -- 425
-		local brickX = p.room.brickX -- 426
-		if brickX ~= nil then -- 427
-			local xs = rayInterval(mid.x, dx, brickX, p.room.maxX) -- 428
-			local ys = rayInterval(mid.y, dy, 0, 2) -- 429
-			local near = math.max(-90, xs.min, ys.min) -- 430
-			if near <= math.min(90, xs.max, ys.max, depth) + 0.000001 then -- 431
-				depth = near -- 432
-				height = math.max( -- 433
-					0, -- 433
-					math.min(2, mid.y + dy * depth) -- 433
-				) -- 433
-			end -- 433
-		end -- 433
-		local bx = p.room.basinX -- 436
-		if bx ~= nil then -- 437
-			local ox = mid.x - bx -- 438
-			local a = dx * dx + 1 -- 439
-			local b = ox * dx - BASIN_DEPTH -- 440
-			local function intersectBasin(radius, bottom, top) -- 441
-				local disc = b * b - a * (ox * ox + BASIN_DEPTH * BASIN_DEPTH - radius * radius) -- 442
-				if disc < 0 then -- 443
-					return -- 443
-				end -- 443
-				local span = math.sqrt(disc) -- 444
-				local ys = rayInterval(mid.y, dy, bottom, top) -- 445
-				local near = math.max((-b - span) / a, ys.min) -- 446
-				if near <= math.min((-b + span) / a, ys.max, depth) + 0.000001 then -- 447
-					depth = near -- 448
-					height = math.max( -- 449
-						bottom, -- 449
-						math.min(top, mid.y + dy * depth) -- 449
-					) -- 449
-					hitBasin = true -- 450
-				end -- 450
-			end -- 441
-			intersectBasin(19, 0, 10) -- 453
-			intersectBasin(16.8, BASIN_BASE_HEIGHT, BASIN_BASE_HEIGHT + 11.2) -- 454
-		end -- 454
-		return {x = mid.x + dx * depth, y = height, depth = depth, hitBasin = hitBasin} -- 456
-	end -- 417
-	self.camera = self.cam3d.camera -- 96
-	Director.entry:addChild(self.root) -- 97
-	self.root.visible = false -- 98
-	self.actor = __TS__New(Xiaoman3DActor, self.root) -- 100
-	self.entities = __TS__New(Xiaoman3DEntities, self.root) -- 101
-	self.vfx3d = __TS__New(Xiaoman3DVfx, self.root) -- 102
-	host:onCleanup(function() -- 104
-		self:hide() -- 105
-		self.root:removeFromParent() -- 106
-	end) -- 104
-end -- 95
-function Xiaoman3DScene.prototype.ensureSurfaces(self) -- 111
-	if self.surfacesReady then -- 112
-		return -- 113
-	end -- 113
-	self.surfacesReady = true -- 115
-	local mobile = isMobilePlatform() -- 116
-	local texScale = mobile and 0.5 or 1 -- 117
-	do -- 117
-		local function ____catch() -- 117
-			self.effects = nil -- 135
-		end -- 135
-		local ____try = pcall(function() -- 135
-			local content = Node() -- 120
-			content.scaleX = texScale -- 121
-			content.scaleY = texScale -- 122
-			content:addChild(self.glow) -- 123
-			local effects = Surface3D( -- 124
-				content, -- 125
-				Size(20, 5), -- 126
-				Size( -- 127
-					math.floor(2000 * texScale + 0.5), -- 127
-					math.floor(500 * texScale + 0.5) -- 127
-				) -- 127
-			) -- 127
-			if effects ~= nil then -- 129
-				effects.scaleX = -1 -- 130
-				self.effects = effects -- 131
-				self.root:addChild(effects) -- 132
-			end -- 132
-		end) -- 132
-		if not ____try then -- 132
-			____catch() -- 132
-		end -- 132
-	end -- 132
-	do -- 132
-		local function ____catch() -- 132
-			self.groundSurface = nil -- 155
-		end -- 155
-		local ____try = pcall(function() -- 155
-			local gContent = Node() -- 139
-			gContent.scaleX = texScale -- 140
-			gContent.scaleY = texScale -- 141
-			gContent:addChild(self.groundFx) -- 142
-			local gSurf = Surface3D( -- 143
-				gContent, -- 144
-				Size(20, 4), -- 145
-				Size( -- 146
-					math.floor(2000 * texScale + 0.5), -- 146
-					math.floor(400 * texScale + 0.5) -- 146
-				) -- 146
-			) -- 146
-			if gSurf ~= nil then -- 148
-				gSurf.angles = Vec3(90, 0, 0) -- 149
-				gSurf.scaleX = -1 -- 150
-				self.groundSurface = gSurf -- 151
-				self.root:addChild(gSurf) -- 152
-			end -- 152
-		end) -- 152
-		if not ____try then -- 152
-			____catch() -- 152
-		end -- 152
-	end -- 152
-end -- 111
-function Xiaoman3DScene.prototype.supports(self, p, visualMode, view, gateReunionReturn) -- 165
-	if gateReunionReturn == nil then -- 165
-		gateReunionReturn = 0 -- 165
-	end -- 165
-	if p.room.key == "gate" or p.room.key == "city_night" then -- 166
-		if view ~= nil and view.dataSource == "rehearsal" then -- 167
-			return false -- 168
-		end -- 168
-		if p.phase == "gate-count" or p.phase == "gate-wait" then -- 170
-			return gateReunionReturn < 0.96 -- 171
-		end -- 171
-		if p.phase == "gate-walk" then -- 173
-			return (view ~= nil and view.storyRoute or p.storyRoute) ~= "soldier" -- 174
-		end -- 174
-		if p.phase == "gate-hand" then -- 176
-			return gateReunionReturn < 0.96 -- 177
+____exports.Xiaoman3DScene = __TS__Class() -- 72
+local Xiaoman3DScene = ____exports.Xiaoman3DScene -- 72
+Xiaoman3DScene.name = "Xiaoman3DScene" -- 72
+function Xiaoman3DScene.prototype.____constructor(self, host) -- 98
+	self.root = Node3D() -- 73
+	self.cam3d = __TS__New(Xiaoman3DCamera, "xiaoman-follow") -- 74
+	self.room = "" -- 78
+	self.active = false -- 79
+	self.envConfigured = false -- 80
+	self.surfacesReady = false -- 92
+	self.shadows = {} -- 93
+	self.time = 0 -- 96
+	self.villageBottlePoint = function(____, sx, sy) -- 459
+		local p = self.p -- 460
+		local mid = self:screenToWorld(sx, sy, 0) -- 461
+		local far = self:screenToWorld(sx, sy, 100) -- 462
+		local dx = (far.x - mid.x) / 100 -- 463
+		local dy = (far.y - mid.y) / 100 -- 464
+		local depth = dy < -0.000001 and math.max( -- 465
+			-200, -- 465
+			math.min(200, -mid.y / dy) -- 465
+		) or 200 -- 465
+		local height = 0 -- 466
+		local hitBasin = false -- 467
+		local brickX = p.room.brickX -- 468
+		if brickX ~= nil then -- 468
+			local xs = rayInterval(mid.x, dx, brickX, p.room.maxX) -- 470
+			local ys = rayInterval(mid.y, dy, 0, 2) -- 471
+			local near = math.max(-90, xs.min, ys.min) -- 472
+			if near <= math.min(90, xs.max, ys.max, depth) + 0.000001 then -- 472
+				depth = near -- 474
+				height = math.max( -- 475
+					0, -- 475
+					math.min(2, mid.y + dy * depth) -- 475
+				) -- 475
+			end -- 475
+		end -- 475
+		local bx = p.room.basinX -- 478
+		if bx ~= nil then -- 478
+			local ox = mid.x - bx -- 480
+			local a = dx * dx + 1 -- 481
+			local b = ox * dx - BASIN_DEPTH -- 482
+			local function intersectBasin(radius, bottom, top) -- 483
+				local disc = b * b - a * (ox * ox + BASIN_DEPTH * BASIN_DEPTH - radius * radius) -- 484
+				if disc < 0 then -- 484
+					return -- 485
+				end -- 485
+				local span = math.sqrt(disc) -- 486
+				local ys = rayInterval(mid.y, dy, bottom, top) -- 487
+				local near = math.max((-b - span) / a, ys.min) -- 488
+				if near <= math.min((-b + span) / a, ys.max, depth) + 0.000001 then -- 488
+					depth = near -- 490
+					height = math.max( -- 491
+						bottom, -- 491
+						math.min(top, mid.y + dy * depth) -- 491
+					) -- 491
+					hitBasin = true -- 492
+				end -- 492
+			end -- 483
+			intersectBasin(19, 0, 10) -- 495
+			intersectBasin(16.8, BASIN_BASE_HEIGHT, BASIN_BASE_HEIGHT + 11.2) -- 496
+		end -- 496
+		return {x = mid.x + dx * depth, y = height, depth = depth, hitBasin = hitBasin} -- 498
+	end -- 459
+	self.host = host -- 99
+	self.camera = self.cam3d.camera -- 100
+	Director.entry:addChild(self.root) -- 101
+	self.root.visible = false -- 102
+	self.actor = __TS__New(Xiaoman3DActor, self.root) -- 104
+	self.entities = __TS__New(Xiaoman3DEntities, self.root) -- 105
+	self.vfx3d = __TS__New(Xiaoman3DVfx, self.root) -- 106
+	host:onCleanup(function() -- 108
+		self:hide() -- 109
+		self.root:removeFromParent() -- 110
+	end) -- 108
+end -- 98
+function Xiaoman3DScene.prototype.ensureSurfaces(self) -- 115
+	if self.surfacesReady then -- 115
+		return -- 117
+	end -- 117
+	self.surfacesReady = true -- 119
+	local mobile = isMobilePlatform() -- 120
+	local texScale = mobile and 0.5 or 1 -- 121
+	local content -- 123
+	do -- 123
+		local function ____catch() -- 123
+			if content ~= nil then -- 123
+				content:cleanup() -- 146
+			end -- 146
+			self.glow = nil -- 147
+			self.effects = nil -- 148
+		end -- 148
+		local ____try = pcall(function() -- 148
+			content = Node() -- 125
+			content.scaleX = texScale -- 126
+			content.scaleY = texScale -- 127
+			local glow = DrawNode() -- 128
+			content:addChild(glow) -- 129
+			local effects = Surface3D( -- 130
+				content, -- 131
+				Size(20, 5), -- 132
+				Size( -- 133
+					math.floor(2000 * texScale + 0.5), -- 133
+					math.floor(500 * texScale + 0.5) -- 133
+				) -- 133
+			) -- 133
+			if effects ~= nil then -- 133
+				effects.scaleX = -1 -- 136
+				self.glow = glow -- 137
+				self.effects = effects -- 138
+				self.root:addChild(effects) -- 139
+			else -- 139
+				content:cleanup() -- 141
+				self.glow = nil -- 142
+				self.effects = nil -- 143
+			end -- 143
+		end) -- 143
+		if not ____try then -- 143
+			____catch() -- 143
+		end -- 143
+	end -- 143
+	local gContent -- 151
+	do -- 151
+		local function ____catch() -- 151
+			if gContent ~= nil then -- 151
+				gContent:cleanup() -- 175
+			end -- 175
+			self.groundFx = nil -- 176
+			self.groundSurface = nil -- 177
 		end -- 177
-		return false -- 179
-	end -- 179
-	return visualMode == "lowpoly" and ROOM_MODELS[p.room.key] ~= nil -- 181
-end -- 165
-function Xiaoman3DScene.prototype.configureEnvironment(self) -- 184
-	if self.envConfigured then -- 185
-		return -- 186
-	end -- 186
-	local v3 = getView3D() -- 188
-	if v3.setEnvironmentMap ~= nil then -- 189
-		v3:setEnvironmentMap("") -- 190
-	end -- 190
-	if v3.setEnvironmentIntensity ~= nil then -- 192
-		v3:setEnvironmentIntensity(0.38, 0.26, 1.08) -- 193
-	end -- 193
-	v3.shadowMapSize = isMobilePlatform() and 512 or 1024 -- 195
-	self.envConfigured = true -- 196
-end -- 184
-function Xiaoman3DScene.prototype.updateDynamicEnvironment(self, p, cue) -- 200
-	local v3 = getView3D() -- 201
-	if v3.setEnvironmentIntensity == nil then -- 202
-		return -- 203
-	end -- 203
-	local key = p.room.key -- 205
-	local diff = 0.34 -- 206
-	local spec = 0.24 -- 207
-	local exp = 0.96 -- 208
-	if key == "gate" or key == "city_night" then -- 210
-		local m = math.max( -- 211
-			0, -- 211
-			math.min(1, cue.gate.effectiveMorph) -- 211
-		) -- 211
-		local silent = cue.gate.behindGateSilent == true -- 212
-		local imp = math.max( -- 213
-			0, -- 213
-			math.min(1, cue.gate.behindGateImpulse or 0) -- 213
-		) -- 213
-		diff = 0.38 - 0.08 * m -- 214
-		spec = 0.26 - 0.04 * m -- 215
-		exp = 1.05 - (silent and 0.16 or 0.11) * m + imp * 0.06 -- 216
-	elseif key == "outside" then -- 217
-		local memW = math.sin(math.max( -- 218
-			0, -- 218
-			math.min(1, cue.outside.clothMemoryT) -- 218
-		) * math.pi) -- 218
-		diff = 0.3 + memW * 0.08 -- 219
-		spec = 0.22 + memW * 0.05 -- 220
-		exp = 0.92 + memW * 0.12 -- 221
-	elseif key == "village" then -- 222
-		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 223
-		diff = underTable and 0.24 or 0.28 -- 224
-		spec = 0.2 -- 225
-		exp = underTable and 0.82 or 0.86 -- 226
-	elseif key == "forest" then -- 227
-		local dawn = math.max( -- 228
-			0, -- 228
-			math.min(1, (p.player.x - (p.ox + 1140)) / 310) -- 228
-		) -- 228
-		diff = 0.29 + dawn * 0.07 -- 229
-		spec = 0.21 + dawn * 0.05 -- 230
-		exp = 0.89 + dawn * 0.1 -- 231
-	elseif key == "tower" then -- 232
-		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 233
-		local warm = indoors and ((p.phase == "tower-given" or p.phase == "tower-end") and 1 or math.max( -- 234
-			0, -- 235
-			math.min(1, (p.player.x - (p.ox + 455)) / 105) -- 235
-		)) or 0 -- 236
-		diff = 0.33 + warm * 0.07 -- 237
-		spec = 0.24 + warm * 0.05 -- 238
-		exp = 0.94 + warm * 0.14 -- 239
-	end -- 239
-	v3:setEnvironmentIntensity(diff, spec, exp) -- 241
-end -- 200
-function Xiaoman3DScene.prototype.restoreEnvironment(self) -- 244
-	if not self.envConfigured then -- 245
-		return -- 246
-	end -- 246
-	local v3 = getView3D() -- 248
-	if v3.setEnvironmentIntensity ~= nil then -- 249
-		v3:setEnvironmentIntensity(1, 1, 1) -- 250
-	end -- 250
-	self.envConfigured = false -- 252
-end -- 244
-function Xiaoman3DScene.prototype.hide(self) -- 255
-	if self.p ~= nil then -- 256
-		self.p.bottleMapper = nil -- 256
-	end -- 256
-	self.root.visible = false -- 257
-	self.actor:hide() -- 258
-	self.entities:hide() -- 259
-	self.vfx3d:hideAll() -- 260
-	self.cam3d:reset() -- 261
-	self:restoreEnvironment() -- 262
-	if self.active then -- 263
-		Director:removeCamera(self.camera) -- 264
-		self.active = false -- 265
-	end -- 265
-end -- 255
-function Xiaoman3DScene.prototype.render(self, p, cam, actors, dt, w, h, vp, _overlay, cue) -- 269
-	if cue == nil then -- 278
-		cue = EMPTY_CUE -- 278
-	end -- 278
-	self.p = p -- 280
-	local safeDt = p.paused and 0 or dt -- 281
-	self.time = self.time + safeDt -- 282
-	if self.room ~= p.room.key then -- 284
-		if self.model ~= nil then -- 285
-			self.root:removeChild(self.model) -- 286
-			self.model = nil -- 287
-		end -- 287
-		local loaded = Model3D(ROOM_MODELS[p.room.key]) -- 289
-		if loaded.parent ~= nil then -- 290
-			loaded:removeFromParent(false) -- 291
-		end -- 291
-		self.model = loaded -- 293
-		self.root:addChild(loaded) -- 294
-		self.room = p.room.key -- 295
-	end -- 295
-	self:ensureSurfaces() -- 298
-	local ____temp_2 = p.room.key == "city_night" -- 300
-	if ____temp_2 then -- 300
-		local ____opt_0 = p.room.story -- 300
-		____temp_2 = (____opt_0 and ____opt_0.gate) ~= nil -- 300
-	end -- 300
-	local isCityGate = ____temp_2 -- 300
-	local gateDoorOffset = isCityGate and p.room.story.gate.doorX - 860 or 0 -- 301
-	local centerX = isCityGate and gateDoorOffset + 600 or (p.room.minX + p.room.maxX) / 2 -- 302
-	self.glow.x = -centerX -- 303
-	if self.effects ~= nil then -- 304
-		self.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02) -- 305
-	end -- 305
-	self.groundFx.x = -centerX -- 307
-	self.groundFx.y = 0 -- 308
-	if self.groundSurface ~= nil then -- 309
-		self.groundSurface.position = Vec3(centerX / 100, 0.015, 0) -- 310
-	end -- 310
-	if self.model ~= nil then -- 313
-		self.model.position = Vec3((p.ox + gateDoorOffset) / 100, 0, 0) -- 314
-	end -- 314
-	self:configureEnvironment() -- 317
-	if not self.active then -- 318
-		Director:pushCamera(self.camera) -- 319
-		self.active = true -- 320
-	end -- 320
-	self.root.visible = true -- 322
-	local richCue = { -- 325
-		tower = { -- 326
-			active = cue.tower.active, -- 327
-			seqElapsed = cue.tower.seqElapsed, -- 328
-			doorOpenFrac = self.entities:getTowerDoorOpenFrac(), -- 329
-			knockFlash = cue.tower.knockFlash -- 330
-		}, -- 330
-		gate = cue.gate, -- 332
-		outside = { -- 333
-			clothMemoryT = cue.outside.clothMemoryT, -- 334
-			latchOpenT = self.entities:getLatchLiftFrac() -- 335
-		} -- 335
-	} -- 335
-	self.cam3d:update( -- 339
-		p, -- 339
-		cam, -- 339
-		safeDt, -- 339
-		w, -- 339
-		h, -- 339
-		vp, -- 339
-		richCue -- 339
-	) -- 339
-	cam.projection = self -- 340
-	if p.room.key == "village" then -- 341
-		p.bottleMapper = self.villageBottlePoint -- 341
-	end -- 341
-	self.glow:clear() -- 343
-	self.groundFx:clear() -- 344
-	for key in pairs(self.shadows) do -- 347
-		self.shadows[key].visible = false -- 348
-	end -- 348
-	local a = p.player -- 350
-	if a.alive then -- 351
-		local ground = actors:supportGroundY(p, a) -- 352
-		self:placeShadow( -- 353
-			"child", -- 353
-			a.x, -- 353
-			ground, -- 353
-			a.depth, -- 353
-			a.w * 0.56, -- 353
-			10, -- 353
-			math.max(0.24, 0.92 - (a.y - ground) / 170) -- 354
-		) -- 354
-	end -- 354
-	if p.room.scavenger ~= nil then -- 356
-		self:placeShadow( -- 357
-			"scavenger", -- 357
-			p.scavX, -- 357
-			p.room.scavenger.y, -- 357
-			p.scavDepth, -- 357
-			17, -- 357
-			10, -- 357
-			0.85 -- 357
-		) -- 357
+		local ____try = pcall(function() -- 177
+			gContent = Node() -- 153
+			gContent.scaleX = texScale -- 154
+			gContent.scaleY = texScale -- 155
+			local groundFx = DrawNode() -- 156
+			gContent:addChild(groundFx) -- 157
+			local gSurf = Surface3D( -- 158
+				gContent, -- 159
+				Size(20, 4), -- 160
+				Size( -- 161
+					math.floor(2000 * texScale + 0.5), -- 161
+					math.floor(400 * texScale + 0.5) -- 161
+				) -- 161
+			) -- 161
+			if gSurf ~= nil then -- 161
+				gSurf.angles = Vec3(90, 0, 0) -- 164
+				gSurf.scaleX = -1 -- 165
+				self.groundFx = groundFx -- 166
+				self.groundSurface = gSurf -- 167
+				self.root:addChild(gSurf) -- 168
+			else -- 168
+				gContent:cleanup() -- 170
+				self.groundFx = nil -- 171
+				self.groundSurface = nil -- 172
+			end -- 172
+		end) -- 172
+		if not ____try then -- 172
+			____catch() -- 172
+		end -- 172
+	end -- 172
+end -- 115
+function Xiaoman3DScene.prototype.ensureFallbackDraw(self, existing) -- 182
+	if existing ~= nil then -- 182
+		return existing -- 184
+	end -- 184
+	local dummy = DrawNode() -- 186
+	dummy.visible = false -- 187
+	self.host:addChild(dummy) -- 188
+	return dummy -- 189
+end -- 182
+function Xiaoman3DScene.prototype.supports(self, p, visualMode, view, gateReunionReturn) -- 198
+	if gateReunionReturn == nil then -- 198
+		gateReunionReturn = 0 -- 198
+	end -- 198
+	if p.room.key == "gate" or p.room.key == "city_night" then -- 198
+		if view ~= nil and view.dataSource == "rehearsal" then -- 198
+			return false -- 201
+		end -- 201
+		if p.phase == "gate-count" or p.phase == "gate-wait" then -- 201
+			return gateReunionReturn < 0.96 -- 204
+		end -- 204
+		if p.phase == "gate-walk" then -- 204
+			return (view ~= nil and view.storyRoute or p.storyRoute) ~= "soldier" -- 207
+		end -- 207
+		if p.phase == "gate-hand" then -- 207
+			return gateReunionReturn < 0.96 -- 210
+		end -- 210
+		return false -- 212
+	end -- 212
+	return visualMode == "lowpoly" and ROOM_MODELS[p.room.key] ~= nil -- 214
+end -- 198
+function Xiaoman3DScene.prototype.configureEnvironment(self) -- 217
+	if self.envConfigured then -- 217
+		return -- 219
+	end -- 219
+	local v3 = getView3D() -- 221
+	if v3.setEnvironmentMap ~= nil then -- 221
+		v3:setEnvironmentMap("") -- 223
+	end -- 223
+	if v3.setEnvironmentIntensity ~= nil then -- 223
+		v3:setEnvironmentIntensity(0.38, 0.26, 1.08) -- 226
+	end -- 226
+	v3.shadowMapSize = isMobilePlatform() and 512 or 1024 -- 228
+	self.envConfigured = true -- 229
+end -- 217
+function Xiaoman3DScene.prototype.updateDynamicEnvironment(self, p, cue) -- 233
+	local v3 = getView3D() -- 234
+	if v3.setEnvironmentIntensity == nil then -- 234
+		return -- 236
+	end -- 236
+	local key = p.room.key -- 238
+	local diff = 0.34 -- 239
+	local spec = 0.24 -- 240
+	local exp = 0.96 -- 241
+	if key == "gate" or key == "city_night" then -- 241
+		local m = math.max( -- 244
+			0, -- 244
+			math.min(1, cue.gate.effectiveMorph) -- 244
+		) -- 244
+		local silent = cue.gate.behindGateSilent == true -- 245
+		local imp = math.max( -- 246
+			0, -- 246
+			math.min(1, cue.gate.behindGateImpulse or 0) -- 246
+		) -- 246
+		diff = 0.38 - 0.08 * m -- 247
+		spec = 0.26 - 0.04 * m -- 248
+		exp = 1.05 - (silent and 0.16 or 0.11) * m + imp * 0.06 -- 249
+	elseif key == "outside" then -- 249
+		local memW = math.sin(math.max( -- 251
+			0, -- 251
+			math.min(1, cue.outside.clothMemoryT) -- 251
+		) * math.pi) -- 251
+		diff = 0.3 + memW * 0.08 -- 252
+		spec = 0.22 + memW * 0.05 -- 253
+		exp = 0.92 + memW * 0.12 -- 254
+	elseif key == "village" then -- 254
+		local underTable = p.player.crouch and p.player.x >= p.ox + 286 and p.player.x <= p.ox + 432 -- 256
+		diff = underTable and 0.24 or 0.28 -- 257
+		spec = 0.2 -- 258
+		exp = underTable and 0.82 or 0.86 -- 259
+	elseif key == "forest" then -- 259
+		local dawn = math.max( -- 261
+			0, -- 261
+			math.min(1, (p.player.x - (p.ox + 1140)) / 310) -- 261
+		) -- 261
+		diff = 0.29 + dawn * 0.07 -- 262
+		spec = 0.21 + dawn * 0.05 -- 263
+		exp = 0.89 + dawn * 0.1 -- 264
+	elseif key == "tower" then -- 264
+		local indoors = p.towerDoorOpen or p.phase == "tower-desk" or p.phase == "tower-given" or p.phase == "tower-end" -- 266
+		local warm = indoors and ((p.phase == "tower-given" or p.phase == "tower-end") and 1 or math.max( -- 267
+			0, -- 268
+			math.min(1, (p.player.x - (p.ox + 455)) / 105) -- 268
+		)) or 0 -- 268
+		diff = 0.33 + warm * 0.07 -- 270
+		spec = 0.24 + warm * 0.05 -- 271
+		exp = 0.94 + warm * 0.14 -- 272
+	end -- 272
+	v3:setEnvironmentIntensity(diff, spec, exp) -- 274
+end -- 233
+function Xiaoman3DScene.prototype.restoreEnvironment(self) -- 277
+	if not self.envConfigured then -- 277
+		return -- 279
+	end -- 279
+	local v3 = getView3D() -- 281
+	if v3.setEnvironmentIntensity ~= nil then -- 281
+		v3:setEnvironmentIntensity(1, 1, 1) -- 283
+	end -- 283
+	self.envConfigured = false -- 285
+end -- 277
+function Xiaoman3DScene.prototype.hide(self) -- 288
+	if self.p ~= nil then -- 288
+		self.p.bottleMapper = nil -- 289
+	end -- 289
+	self.root.visible = false -- 290
+	self.actor:hide() -- 291
+	self.entities:hide() -- 292
+	self.vfx3d:hideAll() -- 293
+	self.cam3d:reset() -- 294
+	self:restoreEnvironment() -- 295
+	if self.active then -- 295
+		Director:removeCamera(self.camera) -- 297
+		self.active = false -- 298
+	end -- 298
+end -- 288
+function Xiaoman3DScene.prototype.render(self, p, cam, actors, dt, w, h, vp, _overlay, cue) -- 302
+	if cue == nil then -- 302
+		cue = EMPTY_CUE -- 311
+	end -- 311
+	self.p = p -- 313
+	local safeDt = p.paused and 0 or dt -- 314
+	self.time = self.time + safeDt -- 315
+	if self.room ~= p.room.key then -- 315
+		if self.model ~= nil then -- 315
+			self.root:removeChild(self.model) -- 319
+			self.model = nil -- 320
+		end -- 320
+		local loaded = Model3D(ROOM_MODELS[p.room.key]) -- 322
+		if loaded.parent ~= nil then -- 322
+			loaded:removeFromParent(false) -- 324
+		end -- 324
+		self.model = loaded -- 326
+		self.root:addChild(loaded) -- 327
+		self.room = p.room.key -- 328
+	end -- 328
+	self:ensureSurfaces() -- 331
+	local glow = self:ensureFallbackDraw(self.glow) -- 332
+	self.glow = glow -- 333
+	local groundFx = self:ensureFallbackDraw(self.groundFx) -- 334
+	self.groundFx = groundFx -- 335
+	local ____temp_6 = p.room.key == "city_night" -- 337
+	if ____temp_6 then -- 337
+		local ____opt_4 = p.room.story -- 337
+		____temp_6 = (____opt_4 and ____opt_4.gate) ~= nil -- 337
+	end -- 337
+	local isCityGate = ____temp_6 -- 337
+	local gateDoorOffset = isCityGate and p.room.story.gate.doorX - 860 or 0 -- 338
+	local centerX = isCityGate and gateDoorOffset + 600 or (p.room.minX + p.room.maxX) / 2 -- 339
+	glow.x = -centerX -- 340
+	if self.effects ~= nil then -- 340
+		self.effects.position = Vec3(centerX / 100, 0, -p.player.depth / 100 + 0.02) -- 342
+	end -- 342
+	groundFx.x = -centerX -- 344
+	groundFx.y = 0 -- 345
+	if self.groundSurface ~= nil then -- 345
+		self.groundSurface.position = Vec3(centerX / 100, 0.015, 0) -- 347
+	end -- 347
+	if self.model ~= nil then -- 347
+		self.model.position = Vec3((p.ox + gateDoorOffset) / 100, 0, 0) -- 351
+	end -- 351
+	self:configureEnvironment() -- 354
+	if not self.active then -- 354
+		Director:pushCamera(self.camera) -- 356
+		self.active = true -- 357
 	end -- 357
-	if p.room.key == "forest" then -- 359
-		self:placeShadow( -- 360
-			"dog", -- 360
-			p.dogX, -- 360
-			0, -- 360
-			p.dogDepth, -- 360
-			20, -- 360
-			9, -- 360
-			0.82 -- 360
-		) -- 360
-	end -- 360
-	self:updateDynamicEnvironment(p, richCue) -- 363
-	local eye = self.cam3d:getEye() -- 364
-	self.actor:update(p, safeDt, richCue) -- 365
-	self.entities:update( -- 366
-		p, -- 367
-		safeDt, -- 368
-		eye.x, -- 369
-		eye.z, -- 370
-		self.glow, -- 371
-		self.groundFx, -- 372
-		self.vfx3d, -- 373
-		richCue, -- 374
-		function(trauma) -- 375
-			self.cam3d:addShake(trauma) -- 376
-		end -- 375
-	) -- 375
-	self.vfx3d:update(p, safeDt, eye.x) -- 379
-end -- 269
-function Xiaoman3DScene.prototype.placeShadow(self, key, x, y, depth, rx, rz, opacity) -- 382
-	if opacity == nil then -- 382
-		opacity = 1 -- 382
-	end -- 382
-	local surface = self.shadows[key] -- 383
-	if surface == nil then -- 384
-		do -- 384
-			local function ____catch() -- 384
-				return true -- 395
-			end -- 395
-			local ____try, ____hasReturned, ____returnValue = pcall(function() -- 395
-				local content = DrawNode() -- 386
-				content:drawCircle( -- 387
-					Vec2(0, 0), -- 387
-					50, -- 387
-					Color(8, 10, 14, 138) -- 387
-				) -- 387
-				local created = Surface3D( -- 388
-					content, -- 388
-					Size(1, 1), -- 388
-					Size(100, 100) -- 388
-				) -- 388
-				if created == nil then -- 389
-					return true -- 389
-				end -- 389
-				surface = created -- 390
-				surface.angles = Vec3(90, 0, 0) -- 391
-				self.root:addChild(surface) -- 392
-				self.shadows[key] = surface -- 393
-			end) -- 393
-			if not ____try then -- 393
-				____hasReturned, ____returnValue = ____catch() -- 393
-			end -- 393
-			if ____hasReturned then -- 393
-				return ____returnValue -- 385
-			end -- 385
-		end -- 385
+	self.root.visible = true -- 359
+	local richCue = { -- 362
+		tower = { -- 363
+			active = cue.tower.active, -- 364
+			seqElapsed = cue.tower.seqElapsed, -- 365
+			doorOpenFrac = self.entities:getTowerDoorOpenFrac(), -- 366
+			knockFlash = cue.tower.knockFlash -- 367
+		}, -- 367
+		gate = cue.gate, -- 369
+		outside = { -- 370
+			clothMemoryT = cue.outside.clothMemoryT, -- 371
+			latchOpenT = self.entities:getLatchLiftFrac() -- 372
+		} -- 372
+	} -- 372
+	self.cam3d:update( -- 376
+		p, -- 376
+		cam, -- 376
+		safeDt, -- 376
+		w, -- 376
+		h, -- 376
+		vp, -- 376
+		richCue -- 376
+	) -- 376
+	cam.projection = self -- 377
+	if p.room.key == "village" then -- 377
+		p.bottleMapper = self.villageBottlePoint -- 378
+	end -- 378
+	glow:clear() -- 380
+	groundFx:clear() -- 381
+	for key in pairs(self.shadows) do -- 384
+		self.shadows[key].visible = false -- 385
 	end -- 385
-	surface.visible = true -- 398
-	surface.content.opacity = opacity -- 399
-	surface.scale = Vec3(rx / 50, rz / 50, 1) -- 400
-	surface.position = Vec3(x / 100, (y + 0.7) / 100, -depth / 100) -- 401
-end -- 382
-function Xiaoman3DScene.prototype.worldToScreen(self, x, y, depth) -- 404
-	if depth == nil then -- 404
-		depth = 0 -- 404
-	end -- 404
-	return self.cam3d:worldToScreen(x, y, depth) -- 405
-end -- 404
-function Xiaoman3DScene.prototype.worldToScreenEx(self, x, y, depth) -- 408
-	if depth == nil then -- 408
-		depth = 0 -- 408
-	end -- 408
-	return self.cam3d:worldToScreenEx(x, y, depth) -- 409
-end -- 408
-function Xiaoman3DScene.prototype.screenToWorld(self, x, y, depth) -- 412
-	if depth == nil then -- 412
-		local ____opt_3 = self.p -- 412
-		depth = ____opt_3 and ____opt_3.player.depth or 0 -- 412
-	end -- 412
-	return self.cam3d:screenToWorld(x, y, depth) -- 413
-end -- 412
-function Xiaoman3DScene.prototype.getDebugState(self) -- 459
-	local v3 = getView3D() -- 460
-	local stats = v3.stats -- 461
-	return { -- 462
-		active = self.active, -- 463
-		room = self.room, -- 464
-		cameraShot = self.cam3d:getShotName(), -- 465
-		actor = self.actor:getDebugState(self.p), -- 466
-		entities = self.entities:getDebugState(), -- 467
-		cameraPos = self.cam3d:getEye(), -- 468
-		cameraTarget = self.cam3d:getTarget(), -- 469
-		drawCalls = stats ~= nil and stats.drawCalls or 0, -- 470
-		visibleModels = stats ~= nil and stats.visibleModels or 0 -- 471
-	} -- 471
-end -- 459
-return ____exports -- 459
+	local a = p.player -- 387
+	if a.alive then -- 387
+		local ground = actors:supportGroundY(p, a) -- 389
+		self:placeShadow( -- 390
+			"child", -- 390
+			a.x, -- 390
+			ground, -- 390
+			a.depth, -- 390
+			a.w * 0.56, -- 390
+			10, -- 390
+			math.max(0.24, 0.92 - (a.y - ground) / 170) -- 391
+		) -- 391
+	end -- 391
+	if p.room.scavenger ~= nil then -- 391
+		self:placeShadow( -- 394
+			"scavenger", -- 394
+			p.scavX, -- 394
+			p.room.scavenger.y, -- 394
+			p.scavDepth, -- 394
+			17, -- 394
+			10, -- 394
+			0.85 -- 394
+		) -- 394
+	end -- 394
+	if p.room.key == "forest" then -- 394
+		self:placeShadow( -- 397
+			"dog", -- 397
+			p.dogX, -- 397
+			0, -- 397
+			p.dogDepth, -- 397
+			20, -- 397
+			9, -- 397
+			0.82 -- 397
+		) -- 397
+	end -- 397
+	self:updateDynamicEnvironment(p, richCue) -- 400
+	local eye = self.cam3d:getEye() -- 401
+	self.actor:update(p, safeDt, richCue) -- 402
+	self.entities:update( -- 403
+		p, -- 404
+		safeDt, -- 405
+		eye.x, -- 406
+		eye.z, -- 407
+		glow, -- 408
+		groundFx, -- 409
+		self.vfx3d, -- 410
+		richCue, -- 411
+		function(trauma) -- 412
+			self.cam3d:addShake(trauma) -- 413
+		end -- 412
+	) -- 412
+	self.vfx3d:update(p, safeDt, eye.x) -- 416
+end -- 302
+function Xiaoman3DScene.prototype.placeShadow(self, key, x, y, depth, rx, rz, opacity) -- 419
+	if opacity == nil then -- 419
+		opacity = 1 -- 419
+	end -- 419
+	local surface = self.shadows[key] -- 420
+	if surface == nil then -- 420
+		local content -- 422
+		do -- 422
+			local function ____catch() -- 422
+				if content ~= nil then -- 422
+					content:cleanup() -- 436
+				end -- 436
+				return true -- 437
+			end -- 437
+			local ____try, ____hasReturned, ____returnValue = pcall(function() -- 437
+				content = DrawNode() -- 424
+				content:drawCircle( -- 425
+					Vec2(0, 0), -- 425
+					50, -- 425
+					Color(8, 10, 14, 138) -- 425
+				) -- 425
+				local created = Surface3D( -- 426
+					content, -- 426
+					Size(1, 1), -- 426
+					Size(100, 100) -- 426
+				) -- 426
+				if created == nil then -- 426
+					content:cleanup() -- 428
+					return true -- 429
+				end -- 429
+				surface = created -- 431
+				surface.angles = Vec3(90, 0, 0) -- 432
+				self.root:addChild(surface) -- 433
+				self.shadows[key] = surface -- 434
+			end) -- 434
+			if not ____try then -- 434
+				____hasReturned, ____returnValue = ____catch() -- 434
+			end -- 434
+			if ____hasReturned then -- 434
+				return ____returnValue -- 423
+			end -- 423
+		end -- 423
+	end -- 423
+	surface.visible = true -- 440
+	surface.content.opacity = opacity -- 441
+	surface.scale = Vec3(rx / 50, rz / 50, 1) -- 442
+	surface.position = Vec3(x / 100, (y + 0.7) / 100, -depth / 100) -- 443
+end -- 419
+function Xiaoman3DScene.prototype.worldToScreen(self, x, y, depth) -- 446
+	if depth == nil then -- 446
+		depth = 0 -- 446
+	end -- 446
+	return self.cam3d:worldToScreen(x, y, depth) -- 447
+end -- 446
+function Xiaoman3DScene.prototype.worldToScreenEx(self, x, y, depth) -- 450
+	if depth == nil then -- 450
+		depth = 0 -- 450
+	end -- 450
+	return self.cam3d:worldToScreenEx(x, y, depth) -- 451
+end -- 450
+function Xiaoman3DScene.prototype.screenToWorld(self, x, y, depth) -- 454
+	if depth == nil then -- 454
+		local ____opt_9 = self.p -- 454
+		depth = ____opt_9 and ____opt_9.player.depth or 0 -- 454
+	end -- 454
+	return self.cam3d:screenToWorld(x, y, depth) -- 455
+end -- 454
+function Xiaoman3DScene.prototype.getDebugState(self) -- 501
+	local v3 = getView3D() -- 502
+	local stats = v3.stats -- 503
+	return { -- 504
+		active = self.active, -- 505
+		room = self.room, -- 506
+		cameraShot = self.cam3d:getShotName(), -- 507
+		actor = self.actor:getDebugState(self.p), -- 508
+		entities = self.entities:getDebugState(), -- 509
+		cameraPos = self.cam3d:getEye(), -- 510
+		cameraTarget = self.cam3d:getTarget(), -- 511
+		drawCalls = stats ~= nil and stats.drawCalls or 0, -- 512
+		visibleModels = stats ~= nil and stats.visibleModels or 0, -- 513
+		effectsReady = self.effects ~= nil, -- 514
+		groundSurfaceReady = self.groundSurface ~= nil -- 515
+	} -- 515
+end -- 501
+return ____exports -- 501
