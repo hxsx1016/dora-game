@@ -101,7 +101,7 @@ function Xiaoman3DCamera.prototype.update(self, p, cam, dt, w, h, vp, cue) -- 13
 	self.focal = self.fullH / (2 * math.tan(View.fieldOfView * math.pi / 360)) -- 155
 	local stageAspect = w / math.max(1, h) -- 157
 	local aspectComp = stageAspect < 16 / 9 and clamp(stageAspect / (16 / 9), 0.82, 1) or 1 -- 158
-	local gateDistComp = math.max(1, aspectComp) -- 163
+	local gateDistComp = math.max(0.94, aspectComp) -- 163
 	local viewScale = self.fullH / math.max(1, h) -- 164
 	local roomKey = p.room.key -- 167
 	local ox = p.ox / 100 -- 168

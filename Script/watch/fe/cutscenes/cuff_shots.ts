@@ -1176,11 +1176,19 @@ export class CuffShotsPlugin implements FeRenderPlugin {
             const pleaAlpha = fade * smoothstep(0.32, 0.42, prog) * (1 - smoothstep(0.76, 0.88, prog));
             if (pleaAlpha > 0.02) {
                 const pleaText = "小满：「哥！你别关门……要是数到二十你还没出来呢？！」";
-                const pleaCx = w * 0.58 + Math.sin(this.animTime * 28) * 1.1;
-                const pleaCy = h - barH - 42;
-                drawSilkVeil(uiDraw, uiArt, "p05_child_plea_veil", pleaCx, pleaCy, 540, 38, PALETTE.inkWarm, 0.84 * pleaAlpha, 5);
-                drawHairline(uiInkDraw, uiArt, "p05_child_plea_line", pleaCx, pleaCy - 18, 420, PALETTE.rouge, 0.68 * pleaAlpha, true, 6);
-                ctx.texts.put("sm", pleaText, pleaCx, pleaCy, toColor(PALETTE.crimsonCore), 0.5, 0.5, TextAlign.Center, 0.9, 0.98 * pleaAlpha, 0.08);
+                const maxPleaW = Math.max(260, Math.min(w - 64, 520));
+                const pleaWrapped = wrapBlock(pleaText, maxPleaW - 28, 18, 0.9);
+                const veilW = Math.min(w - 32, Math.max(320, pleaWrapped.maxWidth + 44));
+                const veilH = 38 + (pleaWrapped.lines.length - 1) * 24;
+                const pleaCx = Math.max(veilW * 0.5 + 16, Math.min(w - veilW * 0.5 - 16, w * 0.58)) + Math.sin(this.animTime * 28) * 1.1;
+                const pleaCy = h - barH - Math.max(42, veilH * 0.5 + 14);
+                drawSilkVeil(uiDraw, uiArt, "p05_child_plea_veil", pleaCx, pleaCy, veilW, veilH, PALETTE.inkWarm, 0.84 * pleaAlpha, 5);
+                drawHairline(uiInkDraw, uiArt, "p05_child_plea_line", pleaCx, pleaCy - veilH * 0.5 + 1, veilW * 0.78, PALETTE.rouge, 0.68 * pleaAlpha, true, 6);
+                const firstY = pleaCy + (pleaWrapped.lines.length - 1) * 12;
+                let pi = 0;
+                for (pi = 0; pi < pleaWrapped.lines.length; pi += 1) {
+                    ctx.texts.put("sm", pleaWrapped.lines[pi], pleaCx, firstY - pi * 24, toColor(PALETTE.crimsonCore), 0.5, 0.5, TextAlign.Center, 0.9, 0.98 * pleaAlpha, 0.08);
+                }
             }
         }
 

@@ -158,9 +158,9 @@ export class Xiaoman3DCamera implements WorldProjection {
         const aspectComp = stageAspect < (16 / 9)
             ? clamp(stageAspect / (16 / 9), 0.82, 1.0)
             : 1.0;
-        // 风台转景的远距机位按标准 16:9 编排：铺满 4:3 / 近方形折叠屏时最多再拉远 6%，
+        // 风台转景的远距机位按标准 16:9 编排：铺满 4:3 / 近方形折叠屏时最多再拉远 ~6%，
         // 避免 1/aspectComp 把相机推到风台模型边界外露出清屏底色（fill 审计 FAIL-2）。
-        const gateDistComp = Math.max(1.0, aspectComp);
+        const gateDistComp = Math.max(0.94, aspectComp);
         const viewScale = this.fullH / Math.max(1, h);
 
         // 1. 计算房间默认跟随基线 (desEye, desTarget)（统一在标准 16:9 距离空间编排，随后沿视线向量等比缩放）

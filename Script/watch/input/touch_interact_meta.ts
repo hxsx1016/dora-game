@@ -44,6 +44,14 @@ export function deriveInteractActionMeta(
         return { label: "削楔", subLabel: "长按", urgent: true, progress: Math.min(1, p.craftT / req), available: true };
     }
 
+    // 博物馆西窗展灯优先于通用 E 提示：靠近西窗灯位时直接亮起「转灯」
+    if (p.room.key === "museum" && (p.phase === "museum-hall" || p.phase === "museum-lamp")) {
+        const lampX = p.ox + 1250;
+        if (Math.abs(p.player.x - lampX) <= 76) {
+            return { label: "转灯", subLabel: "西窗", urgent: true, progress: 0, available: true };
+        }
+    }
+
     if (prompt !== undefined) {
         const kt = prompt.keyTag;
         if (kt.indexOf("E") >= 0) {
@@ -67,14 +75,6 @@ export function deriveInteractActionMeta(
                 progress: prompt.progress ?? 0,
                 available: true,
             };
-        }
-    }
-
-    // 博物馆西窗展灯（靠近西窗灯位时可直接按交互转灯）
-    if (p.room.key === "museum" && (p.phase === "museum-hall" || p.phase === "museum-lamp")) {
-        const lampX = p.ox + 1250;
-        if (Math.abs(p.player.x - lampX) <= 76) {
-            return { label: "转灯", subLabel: "西窗", urgent: true, progress: 0, available: true };
         }
     }
 

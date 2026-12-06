@@ -11,11 +11,11 @@ local toColor = ____theme.toColor -- 12
 local function clamp(v, lo, hi) -- 14
 	return v < lo and lo or (v > hi and hi or v) -- 15
 end -- 14
---- 竖屏操控台可见高度（dp）：新全屏布局用「操控台顶边−底安全区」，紧凑旧布局沿用 deckH。
+--- 竖屏操控台顶边 Y（dp，相对屏幕底边 y=0）：新全屏布局用 controlDeckTop，紧凑旧布局沿用 deckH。
 local function controlDeckDp(vp) -- 19
 	local ps = math.max(0.25, vp.portraitScale) -- 20
-	if vp.portraitUi and vp.controlDeckTop > vp.safe.bottom then -- 20
-		return math.max(120, (vp.controlDeckTop - vp.safe.bottom) / ps) -- 22
+	if vp.portraitUi and vp.controlDeckTop > 0 then -- 20
+		return math.max(120, vp.controlDeckTop / ps) -- 22
 	end -- 22
 	return math.max(120, vp.deckH / ps) -- 24
 end -- 19
@@ -456,7 +456,7 @@ ____exports.PORTRAIT_TOUCH_DELEGATE = { -- 84
 		local stageY = vp.stageY / sc -- 437
 		local stageW = vp.stageW / sc -- 438
 		local stageH = vp.stageH / sc -- 439
-		local deckH = vp.portraitUi and vp.controlDeckTop > vp.safe.bottom and math.max(120, (vp.controlDeckTop - vp.safe.bottom) / sc) or vp.deckH / sc -- 440
+		local deckH = vp.portraitUi and vp.controlDeckTop > 0 and math.max(120, vp.controlDeckTop / sc) or vp.deckH / sc -- 440
 		local safeL = vp.safe.left / sc -- 443
 		local safeT = vp.safe.top / sc -- 444
 		local safeB = vp.safe.bottom / sc -- 445

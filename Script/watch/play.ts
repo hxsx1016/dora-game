@@ -2555,10 +2555,10 @@ export class Play {
         if (this.storyDialogJustClosedT > 0) {
             this.storyDialogJustClosedT = Math.max(0, this.storyDialogJustClosedT - dt);
         }
-        // 关键因果节点交互式对白（冻结世界与敌兵，由玩家按 E / 空格 / 左键逐句阅读推进）
+        // 关键因果节点交互式对白（冻结世界与敌兵，由玩家按 E / 空格 / 左键 / 轻触任意区 / 手柄确认逐句阅读推进）
         if (this.isStoryDialogActive()) {
             this.storyDialogElapsed += dt;
-            if (input.interact.pressed || input.jump.pressed || input.fire.pressed) {
+            if (input.interact.pressed || input.jump.pressed || input.fire.pressed || input.uiPressed || input.navConfirm) {
                 this.advanceStoryDialog();
             }
             this.updateCamera(dt);

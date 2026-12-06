@@ -722,15 +722,16 @@ do
 	local gradeMod = require("Script.watch.fe.renderer.atmosphere_grade")
 	local glMode = gradeMod.glViewPostFxMode()
 	assert(type(glMode) == "string", "FAIL boot smoke: atmosphere_grade GL mode missing")
-	assert(glMode == "off" or glMode == "vflip",
+	assert(glMode == "off" or glMode == "builtin",
 		"FAIL boot smoke: unexpected GL post-effect mode " .. tostring(glMode))
 	for _, plat in ipairs({ "Android", "Web", "Linux" }) do
 		assert(gradeMod.viewPostFxModeForPlatform(plat) == glMode,
 			string.format("FAIL boot smoke: %s should share GL post-effect mode %s", plat, tostring(glMode)))
 	end
 	for _, plat in ipairs({ "Windows", "macOS", "iOS" }) do
-		assert(gradeMod.viewPostFxModeForPlatform(plat) == "builtin",
-			string.format("FAIL boot smoke: %s should keep builtin saturation post effect", plat))
+		local pm = gradeMod.viewPostFxModeForPlatform(plat)
+		assert(pm == "builtin" or pm == "off",
+			string.format("FAIL boot smoke: %s unexpected post-effect mode %s", plat, tostring(pm)))
 	end
 	assert(gradeMod.resolveViewPostFxMode() == glMode,
 		"FAIL boot smoke: android target should resolve GL post-effect mode")

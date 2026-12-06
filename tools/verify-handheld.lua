@@ -576,6 +576,44 @@ fe:renderPlay(1 / 60, pCam, input, 1620, 1080)
 fe:renderPlay(1 / 60, pCam, input, 1280, 960)
 check("3:2 and 4:3 play & pause frames render cleanly", true)
 
+-- 9. 审计加固回归：非 1.0 uiScale 演练快捷钮热区 / 收束筹签还回 L3 给穿梭器 / 连续档位到顶钳制
+do
+	-- 9a) 非 1.0 uiScale (1620x1080) 传入舞台像素宽高于 getTutorialQuickBoxes，应返回 1280x720 级 UI 坐标
+	input:setStageViewport(vp32)
+	fe:setStagePlacement(vp32)
+	local qBoxes = fe:getTutorialQuickBoxes(vp32.stageW, vp32.stageH, false)
+	local expectUiW = vp32.stageW / vp32.uiScale
+	check("getTutorialQuickBoxes divides stage pixels by uiScale on 1620x1080",
+		qBoxes.skip.x + qBoxes.skip.width <= expectUiW + 1 and qBoxes.skip.x > expectUiW * 0.5)
+
+	-- 9b) 筹签收束态 (talentModalActive=false) 按 L3 应触发穿梭器而非盲选隐藏本领卡
+	gp:setFrameContext(makeCtx({
+		modal = false,
+		gameplayActive = true,
+		talentOfferCount = 3,
+		talentModalActive = false,
+	}), 1 / 60)
+	gp:setSimulatedState({ ls = true })
+	input:update()
+	check("collapsed talent drawer returns L3 to artifactTogglePressed instead of talentConfirm",
+		input.artifactTogglePressed and not input.talentConfirm)
+	gp:setSimulatedState({})
+	input:update()
+	input:consumeEdges()
+
+	-- 9c) 连续档位（死区 / 透明度 / 缩放）以 delta=+1 调到顶时不回绕
+	local tgt = targetMod.getActiveTarget()
+	input.settings.deadzoneLeft = 0.30
+	tgt.applySettingsDelta("deadzone", 1, input.settings, input)
+	check("deadzone clamps at max on delta=+1 without wrapping", input.settings.deadzoneLeft == 0.30)
+	input.settings.touchOpacity = 1.0
+	tgt.applySettingsDelta("touchOpacity", 1, input.settings, input)
+	check("touchOpacity clamps at max on delta=+1 without wrapping", input.settings.touchOpacity == 1.0)
+	input.settings.touchScale = 1.25
+	tgt.applySettingsDelta("touchScale", 1, input.settings, input)
+	check("touchScale clamps at max on delta=+1 without wrapping", input.settings.touchScale == 1.25)
+end
+
 package.loaded["watch.target"] = nil
 targetMod.resetActiveTarget()
 root:cleanup()

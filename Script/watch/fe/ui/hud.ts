@@ -114,10 +114,13 @@ export class HudRenderer {
     ): void {
         const w = overrideW > 0 ? overrideW : cam.viewW / uiScale;
         const h = overrideH > 0 ? overrideH : cam.viewH / uiScale;
+        const isPortraitBand = overrideW > 0;
         const hudAlpha = Math.max(0, 1 - letterboxFrac * 1.15);
-        this.lastInteractPromptRect = undefined;
-        this.lastInteractPromptMode = "none";
-        this.activeWorldPrompt = false;
+        if (!skipWorldOverlays) {
+            this.lastInteractPromptRect = undefined;
+            this.lastInteractPromptMode = "none";
+            this.activeWorldPrompt = false;
+        }
 
         if (screenHud && hudAlpha > 0.05) {
             if (p.childMode) {
@@ -126,13 +129,15 @@ export class HudRenderer {
                 this.drawSoldierStatus(uiDraw, uiInkDraw, uiArt, texts, p, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
             }
 
-            const effectivePauseAvoid = touchOverlayVisible
+            const effectivePauseAvoid = touchOverlayVisible && !isPortraitBand
                 ? (touchPauseAvoidUi !== undefined ? touchPauseAvoidUi : 208)
                 : 0;
-            this.drawChapterBadge(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside, effectivePauseAvoid);
+            this.drawChapterBadge(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, inputMode, safe, touchOverlayVisible, pointerUi, pointerInside, effectivePauseAvoid, isPortraitBand);
             this.drawContextualObjective(uiDraw, uiInkDraw, uiArt, texts, p, w, h, hudAlpha, assistHintsEnabled, inputMode, gamepadLayout, safe);
+        }
 
-            if (!skipWorldOverlays && assistHintsEnabled) {
+        if (!skipWorldOverlays && hudAlpha > 0.05) {
+            if (assistHintsEnabled) {
                 const prompt = deriveWorldPrompt(p);
                 if (prompt !== undefined) {
                     this.activeWorldPrompt = true;
@@ -151,7 +156,7 @@ export class HudRenderer {
                 }
             }
 
-            if (!skipWorldOverlays && vfx.deflectFlash > 0.25) {
+            if (vfx.deflectFlash > 0.25) {
                 const dx = cam.sx(vfx.deflectX) / uiScale;
                 const dy = cam.sy(vfx.deflectY) / uiScale + 34 + (1 - vfx.deflectFlash) * 16;
                 texts.put("sm", "掩体挡下", dx, dy, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 2.0, vfx.deflectFlash, 0.10);
@@ -162,7 +167,7 @@ export class HudRenderer {
         const inTowerEnding = p.room.key === "tower" && p.phase !== "tower-wait";
         const inPrologueIntro = (p.room.key === "prologue" || p.room.key === "city_night")
             && (p.phase === "prologue-wake" || p.phase === "prologue-shadow" || p.phase === "prologue-escape" || p.phase === "prologue-hide");
-        const canRetryNow = !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive;
+        const canRetryNow = !inTowerEnding && !inPrologueIntro && !p.craftBench.active && !p.reloadOpen && !p.escortFailed && !p.talentModalActive && !p.isStoryDialogActive();
         if (screenHud && retryHoldProgress > 0.02 && canRetryNow) {
             const cx = w * 0.5;
             const cy = h - 32 - safe.top;
@@ -178,7 +183,7 @@ export class HudRenderer {
             uiInkDraw.drawSegment(Vec2(x0, cy - 8), Vec2(x0 + (x1 - x0) * Math.min(1, retryHoldProgress), cy - 8), 2.8, toColor(PALETTE.rouge, 235));
         }
 
-        if (!screenHud && !skipWorldOverlays && !suppressReticle) {
+        if (!skipWorldOverlays && !suppressReticle) {
             this.drawReticleOverlay(uiInkDraw, uiArt, uiGlow, p, cam, vfx, letterboxFrac, uiScale, inputMode === "touch");
         }
     }
@@ -432,8 +437,17 @@ export class HudRenderer {
         pointerUi?: Vec2.Type,
         pointerInside: boolean = false,
         pauseAvoidUi: number = 0,
+        isPortraitBand: boolean = false,
     ): void {
         const theme = themeOf(p.room.key);
+        // 竖屏信息带右上角已有「暂歇 / 有声」触控胶囊（y ≈ h - 26），章节名排于胶囊正下方右对齐，绝不左移撞左侧状态卡。
+        if (isPortraitBand) {
+            const rx = w - 20 - safe.right;
+            const cy = h - 62 - safe.top;
+            drawSilkVeil(uiDraw, uiArt, "hud_chap_veil", rx - 70, cy, 176, 26, PALETTE.inkWash, 0.48 * alpha, -1);
+            texts.put("xs", theme.numeralZh + " · " + theme.titleZh, rx, cy, toColor(PALETTE.textBright), 1, 0.5, TextAlign.Right, 1.0, alpha, 0.08);
+            return;
+        }
         const rx = w - 32 - safe.right - pauseAvoidUi;
         const cy = h - 44 - safe.top;
         const pauseTip = inputMode === "gamepad" ? "START 暂歇" : "Esc / 点击 暂歇";

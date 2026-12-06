@@ -467,6 +467,9 @@ local ctxPortReload = ctrl:syncContext({
 })
 check("portrait reload modal builds lower-deck 3x3 pad and cancel zone",
 	ctxPortReload.portraitReloadPad ~= nil and findZone(ctxPortReload, "reload:cancel") ~= nil)
+local portDeckTopOv = (vpPort.portraitUi and vpPort.controlDeckTop > 0 and vpPort.controlDeckTop or vpPort.deckH) / math.max(0.25, vpPort.portraitScale)
+check("portrait reload pad stays strictly below controlDeckTop (no info-band leak)",
+	ctxPortReload.portraitReloadPad.rect.y + ctxPortReload.portraitReloadPad.rect.height <= portDeckTopOv + 1)
 fe.contract:submitIntent(pEsc3, { kind = "reloadCancel" })
 
 -- 切回横屏供后续用例继续

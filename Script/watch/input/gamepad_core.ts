@@ -10,9 +10,100 @@ import { nextInputEventSeq } from "Script/watch/input/input_seq";
 import {
     ControlSettings,
     GamepadLayout,
+    InputMode,
     defaultControlSettings,
     saveControlSettings,
 } from "Script/watch/controls_config";
+
+/** 触屏/手柄共享文案改写函数（Android 通用、掌机与 Web 共用单一真源；Windows 包不引入）。 */
+export function adaptHintSentenceCommon(text: string, mode: InputMode, layout: GamepadLayout): string {
+    if (mode === "kbm" || text === "") return text;
+    if (mode === "gamepad") {
+        const backBtn = layout === "nintendo" ? "A" : "B";
+        return text
+            .split("[SHIFT]").join("[LT/LB]")
+            .split("[CTRL]").join("[B]")
+            .split("[E]+[D]").join("[Y]+右推")
+            .split("[E]").join("[Y]")
+            .split("[F]").join("[RT/X]")
+            .split("[SPACE]").join("[A]")
+            .split("[W/S]").join("左摇杆上下")
+            .split("[A/D]").join("左摇杆左右")
+            .split("[W]").join("左摇杆向上")
+            .split("[S]").join("左摇杆向下")
+            .split("[ESC]").join("[START]")
+            .split("[R]").join("长按 [BACK]")
+            .split("鼠标瞄准，左键发射火铳").join("右摇杆瞄准，按 [RT/X] 发射火铳")
+            .split("左键先手击倒").join("按 [RT/X] 先手击倒")
+            .split("左键发射火铳").join("按 [RT/X] 发射火铳")
+            .split("左键发铳").join("按 [RT/X] 发铳")
+            .split("按 E 再次启程").join("按 Y 再次启程")
+            .split("按住 E").join("按住 Y")
+            .split("点按 E").join("按 Y")
+            .split("点 E").join("按 Y")
+            .split("按 E").join("按 Y")
+            .split("按住 F").join("按住 RT")
+            .split("按 F").join("按 RT/X")
+            .split("点 F").join("按 RT/X")
+            .split("按空格").join("按 A")
+            .split("空格").join("A")
+            .split("按左键").join("按 RT/X")
+            .split("点左键").join("按 RT/X")
+            .split("左键").join("RT/X")
+            .split("按 Q").join("按 B / R3")
+            .split("点 Q").join("按 B / R3")
+            .split("按 T").join("按 L3")
+            .split("方向键").join("左摇杆")
+            .split("Esc 暂歇").join("START 暂歇")
+            .split("返回").join("按 " + backBtn + " 返回");
+    }
+    return text
+        .split("按住 [E]+[D]").join("点按推/拉车并推摇杆")
+        .split("[E]+[D]").join("推/拉车并推摇杆")
+        .split("速按 [CTRL]").join("点按「蹲伏」")
+        .split("按住 [CTRL]").join("点按「蹲伏」")
+        .split("按 [CTRL]").join("点按「蹲伏」")
+        .split("[CTRL]").join("「蹲伏」")
+        .split("按住 [SHIFT]").join("点按「轻步/掩体」")
+        .split("[SHIFT]").join("「轻步/掩体」")
+        .split("按住 [F]").join("按住「投瓶」拖拽")
+        .split("[F]").join("「投瓶」")
+        .split("按住 E").join("长按「交互」")
+        .split("按 [E]").join("点按「交互」")
+        .split("[E]").join("「交互」")
+        .split("方向键").join("左下摇杆")
+        .split("按 [ESC]").join("轻触右上「暂歇」")
+        .split("[ESC]").join("右上「暂歇」")
+        .split("按 [SPACE]").join("点按「翻滚/跳跃」")
+        .split("[SPACE]").join("「翻滚/跳跃」")
+        .split("按 [R]").join("在暂歇菜单重试")
+        .split("[A/D]").join("左下摇杆")
+        .split("[W/S]").join("摇杆上下")
+        .split("[W]").join("摇杆向上")
+        .split("[S]").join("摇杆向下")
+        .split("鼠标瞄准，左键发射火铳").join("点屏或拖「开火」发射火铳")
+        .split("左键先手击倒").join("点屏或「开火」先手击倒")
+        .split("左键发射火铳").join("点屏或「开火」发射火铳")
+        .split("左键发铳").join("点屏或「开火」发铳")
+        .split("左键").join("点屏或「开火」")
+        .split("鼠标").join("触屏")
+        .split("按 E 再次启程").join("轻触屏幕再次启程")
+        .split("点按 E").join("点按「交互」")
+        .split("点 E").join("点按「交互」")
+        .split("按 E").join("点按「交互」")
+        .split("按住 F").join("按住「投瓶」")
+        .split("按 F 投瓶").join("按住「投瓶」")
+        .split("按 F 丢瓶").join("按住「投瓶」")
+        .split("按 F").join("点按「开火」")
+        .split("点 F").join("点按「开火」")
+        .split("按空格翻滚").join("点按「翻滚」")
+        .split("按空格跳跃").join("点按「跳跃」")
+        .split("按空格").join("点按「跳/滚」")
+        .split("空格").join("「跳/滚」")
+        .split("按 Q").join("「换弹」")
+        .split("按 T").join("「穿梭」")
+        .split("Esc 暂歇").join("轻触右上暂歇");
+}
 
 export interface GamepadFrameContext {
     stageW: number;
@@ -23,6 +114,7 @@ export interface GamepadFrameContext {
     reloadActive: boolean;
     craftActive: boolean;
     talentOfferCount: number;
+    talentModalActive?: boolean;
     childMode: boolean;
     allowDepth: boolean;
     canShoot: boolean;
@@ -298,17 +390,24 @@ export class GamepadRouter {
         });
 
         n.onAxis((controllerId: number, axisName: AxisName, value: number) => {
-            const key = `${controllerId}:${axisName as unknown as string}`;
+            const nameStr = axisName as unknown as string;
+            const key = `${controllerId}:${nameStr}`;
             const prev = this.lastAxisCallbackValues[key];
             this.lastAxisCallbackValues[key] = value;
-            if (Math.abs(value) > STICK_SWITCH_MIN_THRESHOLD) {
+            const isRightAxis = nameStr === "rightx" || nameStr === "righty";
+            const isLeftAxis = nameStr === "leftx" || nameStr === "lefty";
+            const dz = isRightAxis
+                ? this.settings.deadzoneRight
+                : (isLeftAxis ? this.settings.deadzoneLeft : 0);
+            const wakeThresh = Math.max(STICK_SWITCH_MIN_THRESHOLD, dz);
+            if (Math.abs(value) > wakeThresh) {
                 this.activeControllerId = controllerId;
             }
             if (prev === undefined) {
                 return;
             }
-            const crossedUp = Math.abs(value) >= STICK_SWITCH_MIN_THRESHOLD && Math.abs(prev) < STICK_SWITCH_MIN_THRESHOLD;
-            const movedSignificantly = Math.abs(value) >= STICK_SWITCH_MIN_THRESHOLD
+            const crossedUp = Math.abs(value) >= wakeThresh && Math.abs(prev) < wakeThresh;
+            const movedSignificantly = Math.abs(value) >= wakeThresh
                 && Math.abs(value - prev) >= STICK_SWITCH_DELTA_THRESHOLD;
             if (crossedUp || movedSignificantly) {
                 this.pendingMotionSeq = nextInputEventSeq();
@@ -565,9 +664,13 @@ export class GamepadRouter {
         }
         const hadGamepadInput = gamepadActionSeq > 0 || gamepadMotionSeq > 0;
 
-        // 长按重试期间若推摇杆或按任意动作键，视为误触/战斗操作并立即取消，避免掌机误重开整轮护送
+        // 长按重试期间若推摇杆或按住/触发任意动作键与十字键，视为战斗/误触操作并立即取消，避免掌机误重开整轮护送
         const retryInterrupted = Math.abs(raw.leftX) > 0.35 || Math.abs(raw.leftY) > 0.35
             || Math.abs(raw.rightX) > 0.35 || Math.abs(raw.rightY) > 0.35
+            || raw.a || raw.b || raw.x || raw.y
+            || raw.lb || raw.rb || raw.ls || raw.rs
+            || raw.up || raw.down || raw.left || raw.right
+            || ltNow || rtNow
             || aPressed || bPressed || xPressed || yPressed
             || lbPressed || rbPressed || lsPressed || rsPressed
             || ltEdge || rtEdge;
@@ -601,7 +704,7 @@ export class GamepadRouter {
             }
         }
         const retryHoldProgress = raw.back && !this.chordLocked && !raw.start && !retryInterrupted
-            && this.ctx.gameplayActive && !this.ctx.modal
+            && this.ctx.gameplayActive && !this.ctx.modal && !this.ctx.inTowerEnd
             ? clamp(this.backHoldSec / RETRY_HOLD_SEC, 0, 1)
             : 0;
 
@@ -635,8 +738,9 @@ export class GamepadRouter {
         }
         const bottleSteerLocksMove = this.ctx.gameplayActive && this.ctx.childMode && this.ctx.canBottleAim
             && (rtNow || raw.x) && !this.bottleCancelLock && rMag <= dzR;
-        const moveX = bottleSteerLocksMove ? 0 : (dpadX !== 0 ? dpadX : stickMoveX);
-        const moveY = bottleSteerLocksMove ? 0 : (dpadY !== 0 ? dpadY : stickMoveY);
+        const moveBlocked = bottleSteerLocksMove || this.ctx.modal;
+        const moveX = moveBlocked ? 0 : (dpadX !== 0 ? dpadX : stickMoveX);
+        const moveY = moveBlocked ? 0 : (dpadY !== 0 ? dpadY : stickMoveY);
 
         // 3. 模态导航（左摇杆连发器）
         const sMenuX = Math.abs(raw.leftX) >= STICK_MENU_DEADZONE ? (raw.leftX > 0 ? 1 : -1) : 0;
@@ -722,15 +826,18 @@ export class GamepadRouter {
         const reloadConfirm = this.ctx.reloadActive && (gpReloadConfirmBtn || yPressed || rtEdge);
         const reloadReset = this.ctx.reloadActive && (gpReloadResetBtn || xPressed);
 
-        // 5. 局内三选一折笺本领卡手柄切选（同时支持 LB/RB + L3 与模态下左右 + 确认）
+        // 5. 局内三选一折笺本领卡手柄切选（展卷或未显式收束时允许 LB/RB + L3；收束战斗态把 L3 还给穿梭器）
         let talentDelta = 0;
         let talentConfirm = false;
         let talentToggle = false;
+        const talentCardOpen = this.ctx.talentOfferCount > 0 && this.ctx.talentModalActive !== false;
         if (this.ctx.talentOfferCount > 0 && !this.ctx.reloadActive && !this.ctx.craftActive) {
-            if (lbPressed) talentDelta -= 1;
-            if (rbPressed) talentDelta += 1;
-            if (lsPressed || (raw.lb && rbPressed) || (raw.rb && lbPressed)) {
-                talentConfirm = true;
+            if (talentCardOpen) {
+                if (lbPressed) talentDelta -= 1;
+                if (rbPressed) talentDelta += 1;
+                if (lsPressed || (raw.lb && rbPressed) || (raw.rb && lbPressed)) {
+                    talentConfirm = true;
+                }
             }
             // R3 专用于收束/展开筹签；落印只认 L3（或手柄确认键），避免同帧既落印又折叠
             if (rsPressed) {
@@ -802,7 +909,7 @@ export class GamepadRouter {
                 firePressed = rtEdge || xPressed;
                 flareHeld = raw.b || (raw.rs && this.ctx.talentOfferCount === 0);
                 flarePressed = bPressed || (rsPressed && this.ctx.talentOfferCount === 0);
-                if (lsPressed && this.ctx.talentOfferCount === 0) {
+                if (lsPressed && !talentCardOpen) {
                     artifactPressed = true;
                 }
             }

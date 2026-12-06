@@ -85,6 +85,12 @@ local function checkBark(id, line)
 	local ok = L.width <= maxBubW + 0.5 and overflow <= 0.5 and tl.lineBreakViolations(L.lines) == 0
 	if not L.stacked then
 		ok = ok and L.height == 42 and L.nameY == 21 and L.bodyY[1] == 21
+	else
+		-- Dora Y 轴向上：堆叠气泡内名签置顶，正文由上而下递减排布
+		ok = ok and L.nameY > L.bodyY[1] and L.nameY < L.height and L.bodyY[#L.bodyY] > 0
+		for bi = 2, #L.bodyY do
+			ok = ok and L.bodyY[bi - 1] > L.bodyY[bi]
+		end
 	end
 	if not ok then
 		fail = fail + 1
@@ -205,6 +211,28 @@ local two = tl.layoutCinematicDialogue({ text = dlg.SCRIPT_DIALOGUES.PB05.text, 
 check("5.2 两行面板底边固定、高度按行增长",
 	#two.lines == 2 and math.abs(two.bottomY - 17) <= 0.5 and two.panelH == 74 + two.font.lineStep,
 	string.format("lines=%d bottomY=%.1f panelH=%.0f", #two.lines, two.bottomY, two.panelH))
+-- 5.3 堆叠气泡 Y 轴方向（名签在最上方，正文由上而下递减）
+local stackedBark = tl.layoutBarkDialogue("这座城市在雨里安静得像一页没有写完的家书，我们得趁夜色再往北走。", "周戍", 320)
+check("5.3 堆叠气泡 Y 轴向上顺序正确（nameY > bodyY[1] > bodyY[2]）",
+	stackedBark.stacked and #stackedBark.bodyY >= 2
+		and stackedBark.nameY > stackedBark.bodyY[1]
+		and stackedBark.bodyY[1] > stackedBark.bodyY[2]
+		and stackedBark.bodyY[#stackedBark.bodyY] > 0,
+	string.format("h=%.1f nameY=%.1f b1=%.1f b2=%.1f", stackedBark.height, stackedBark.nameY, stackedBark.bodyY[1] or -1, stackedBark.bodyY[2] or -1))
+-- 5.4 竖屏窄面板下长 subText 自动折行不越框
+local narrowSub = tl.layoutCinematicDialogue({
+	text = dlg.LINE_P05,
+	who = "周戍",
+	subText = dlg.LINE_P05_KNOCK,
+	hasSub = true,
+	cx = 240,
+	cy = 56,
+	maxW = 480,
+})
+local narrowInner = narrowSub.panelW - tl.PANEL_RESERVED_LEFT - tl.PANEL_RIGHT_PAD
+check("5.4 竖屏窄面板长 subText 自动折行不越框",
+	narrowSub.panelW <= 480.5 and narrowSub.subWidth <= narrowInner + 0.5 and #narrowSub.subLines >= 2,
+	string.format("panelW=%.0f subLines=%d subW=%.1f inner=%.1f", narrowSub.panelW, #narrowSub.subLines, narrowSub.subWidth, narrowInner))
 
 print(string.format("==== 对白排版验收汇总：PASS %d / FAIL %d ====", pass, fail))
 if fail > 0 then

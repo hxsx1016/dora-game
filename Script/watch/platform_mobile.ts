@@ -297,41 +297,6 @@ function buildPortraitCompactViewport(
     };
 }
 
-/** 把竖屏舞台视口换算为「全屏菜单/暂停」UI 视口（stage 覆盖整个 View，deck 归零）。 */
-export function computeMenuViewport(vp: StageViewport): StageViewport {
-    const scale = Math.max(0.25, vp.uiFullScale);
-    const safe = vp.safe;
-    return {
-        fullW: vp.fullW,
-        fullH: vp.fullH,
-        stageX: 0,
-        stageY: 0,
-        stageW: vp.fullW,
-        stageH: vp.fullH,
-        deckH: 0,
-        topBarH: 0,
-        isPortrait: vp.isPortrait,
-        portraitScale: vp.portraitScale,
-        uiScale: scale,
-        uiW: vp.uiFullW,
-        uiH: vp.uiFullH,
-        safe,
-        safeUi: {
-            left: Math.min(160, Math.max(0, safe.left) / scale),
-            right: Math.min(160, Math.max(0, safe.right) / scale),
-            top: Math.min(160, Math.max(0, safe.top) / scale),
-            bottom: Math.min(160, Math.max(0, safe.bottom) / scale),
-        },
-        portraitUi: false,
-        uiFullScale: scale,
-        uiFullW: vp.uiFullW,
-        uiFullH: vp.uiFullH,
-        infoBandY0: 0,
-        infoBandY1: 0,
-        controlDeckTop: 0,
-    };
-}
-
 /** 将全屏 View 坐标（左下原点）换算为主舞台局部坐标。 */
 export function viewToStage(
     viewX: number,

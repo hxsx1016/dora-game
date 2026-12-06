@@ -31,6 +31,7 @@ import {
 import { getActiveTarget } from "Script/watch/target";
 import { HISTORY_CARDS } from "Script/watch/dialogues";
 import { TextPool } from "Script/watch/fe/ui/textpool";
+import { wrapBlock } from "Script/watch/fe/ui/text_layout";
 import { ASSET_SLOTS, AssetSlotHost, AssetSlotKey } from "Script/watch/fe/assets";
 import { StageRenderer } from "Script/watch/fe/renderer/stage";
 import {
@@ -1291,7 +1292,7 @@ export class MenuRenderer {
             if (!uiArt.tryPlace("brand_team_logo", "splash_team_logo", w * 0.5, h * 0.54, logoH * 2, logoH, { opacity: alpha, layer: 2 })) {
                 texts.put("banner", "OUTSIDER", w * 0.5, h * 0.52, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 6.0, alpha, 0);
             }
-            texts.put("xs", "Powered by Dora SSR", w * 0.5, portrait ? 166 + frame.safe.bottom * 0.4 : 58 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.8, alpha * 0.62, 0);
+            texts.put("xs", "Powered by Dora SSR", w * 0.5, portrait ? 184 + frame.safe.bottom * 0.4 : 58 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.8, alpha * 0.62, 0);
         } else if (t < 4.25) {
             const localT = t - 2.20;
             const alpha = smoothEnvelope(localT, 0.45, 1.60, 2.05);
@@ -1310,7 +1311,7 @@ export class MenuRenderer {
             const hintA = Math.min(1, (t - 0.35) / 0.35) * 0.52;
             const skipText = getActiveTarget().splashSkipHint(frame.mode, frame.layout);
             if (portrait) {
-                texts.put("xs", skipText, w * 0.5, 154 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.4, hintA, 0);
+                texts.put("xs", skipText, w * 0.5, 120 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.4, hintA, 0);
             } else {
                 texts.put("xs", skipText, w - 48 - frame.safe.right * 0.6, 36 + frame.safe.bottom * 0.4, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 1.4, hintA, 0);
             }
@@ -1679,7 +1680,7 @@ export class MenuRenderer {
         const maxTop = titleAreaBottom - 18;
         const itemGap = Math.max(6, Math.min(14, Math.round(h * 0.011)));
         const fitH = Math.floor((maxTop - minBottom - itemGap * (items.length - 1)) / Math.max(1, items.length));
-        const btnH = Math.max(38, Math.min(64, fitH));
+        const btnH = Math.max(30, Math.min(64, fitH));
         const totalH = items.length * btnH + (items.length - 1) * itemGap;
         const slack = Math.max(0, maxTop - minBottom - totalH);
         const listTop = maxTop - Math.floor(slack * 0.45);
@@ -1691,7 +1692,8 @@ export class MenuRenderer {
             boxes.push(Rect(btnX, listTop - (i + 1) * btnH - i * itemGap, btnW, btnH));
         }
 
-        if (!this.titleConfirmNewGame) {
+        const titleModalOpen = this.titleConfirmNewGame || this.titleTutorialPrompt;
+        if (!titleModalOpen) {
             const prevTitleSel = this.selected;
             this.selected = this.verticalSelection(this.selected, boxes, frame);
             if (this.selected !== prevTitleSel) {
@@ -1701,7 +1703,7 @@ export class MenuRenderer {
 
         for (i = 0; i < items.length; i++) {
             const box = boxes[i];
-            const active = !this.titleConfirmNewGame && this.selected === i;
+            const active = !titleModalOpen && this.selected === i;
             const cy = box.y + btnH * 0.5;
             if (active) {
                 const breathe = 0.84 + 0.16 * Math.sin(this.time * 2.2);
@@ -2024,15 +2026,31 @@ export class MenuRenderer {
         drawHairline(uiInkDraw, uiArt, "confirm_dlg_div", w * 0.5, headY - 28, dlgW - 84, PALETTE.silkDim, 0.56, true, 4);
         if (hasSub) {
             if (portrait) {
-                texts.put("sm", fitVisualText(message, dlgW - 56, 18), w * 0.5, headY - 60, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
-                texts.put("xs", fitVisualText(subMessage, dlgW - 56, 15), w * 0.5, headY - 88, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+                const msgWrap = wrapBlock(message, dlgW - 56, 18, 0.8);
+                let mi = 0;
+                for (mi = 0; mi < msgWrap.lines.length; mi += 1) {
+                    texts.put("sm", msgWrap.lines[mi], w * 0.5, headY - 56 - mi * 23, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
+                }
+                const subWrap = wrapBlock(subMessage, dlgW - 56, 15, 0.6);
+                const subStartY = headY - 56 - msgWrap.lines.length * 23 - 6;
+                for (mi = 0; mi < subWrap.lines.length; mi += 1) {
+                    texts.put("xs", subWrap.lines[mi], w * 0.5, subStartY - mi * 19, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
+                }
             } else {
                 texts.put("sm", message, w * 0.5, dlgY + dlgH - 104, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.96, 0.08);
                 texts.put("xs", subMessage, w * 0.5, dlgY + dlgH - 136, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.6, 0.90, 0.08);
             }
         } else {
-            const msgY = portrait ? (headY - 64) : (dlgY + dlgH - 110);
-            texts.put("sm", portrait ? fitVisualText(message, dlgW - 56, 18) : message, w * 0.5, msgY, toColor(portrait ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+            if (portrait) {
+                const msgWrap = wrapBlock(message, dlgW - 56, 18, 0.8);
+                const startY = headY - (msgWrap.lines.length > 1 ? 58 : 66);
+                let mi = 0;
+                for (mi = 0; mi < msgWrap.lines.length; mi += 1) {
+                    texts.put("sm", msgWrap.lines[mi], w * 0.5, startY - mi * 24, toColor(PALETTE.textBright), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+                }
+            } else {
+                texts.put("sm", message, w * 0.5, dlgY + dlgH - 110, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, 0.94, 0.08);
+            }
         }
 
         const labels = [confirmLabel, cancelLabel];
@@ -2502,6 +2520,54 @@ export class MenuRenderer {
         return cur;
     }
 
+    /** 竖屏 9 行纵向时间线导航：上/下顺沿时间线推进，左/右在并行双轨（双人/小满）间切换。 */
+    private navigateChapterPortrait(cur: number, keys: MenuKeys): number {
+        const entry = CHAPTERS[cur];
+        if (entry === undefined) {
+            return 0;
+        }
+        if (keys.up) {
+            if (cur === COMMON_START) {
+                if (this.archiveMuseumSeen && MUSEUM_CHAPTER_IDX >= 0) {
+                    return MUSEUM_CHAPTER_IDX;
+                }
+                return CHILD_END_IDX >= 0 ? CHILD_END_IDX : CHAPTERS.length - 1;
+            }
+            if (cur === SOLDIER_START || cur === CHILD_START) {
+                return GATE_CHAPTER_IDX >= 0 ? GATE_CHAPTER_IDX : Math.max(0, cur - 1);
+            }
+            if (cur === MUSEUM_CHAPTER_IDX) {
+                return this.lastEndingSelected >= 0 ? this.lastEndingSelected : Math.max(0, cur - 1);
+            }
+            return Math.max(0, cur - 1);
+        }
+        if (keys.down) {
+            if (cur === GATE_CHAPTER_IDX) {
+                if (this.gatePreviewPreset === "injured" && CHILD_START >= 0) {
+                    return CHILD_START;
+                }
+                return SOLDIER_START >= 0 ? SOLDIER_START : Math.min(CHAPTERS.length - 1, cur + 1);
+            }
+            if (cur === SOLDIER_END_IDX || cur === CHILD_END_IDX) {
+                this.lastEndingSelected = cur;
+                return MUSEUM_CHAPTER_IDX >= 0 ? MUSEUM_CHAPTER_IDX : COMMON_START;
+            }
+            if (cur === MUSEUM_CHAPTER_IDX) {
+                return COMMON_START;
+            }
+            return Math.min(CHAPTERS.length - 1, cur + 1);
+        }
+        if (keys.right && entry.track === "soldier") {
+            const next = nearestOnTrack("child", entry.col);
+            return next >= 0 ? next : cur;
+        }
+        if (keys.left && entry.track === "child") {
+            const next = nearestOnTrack("soldier", entry.col);
+            return next >= 0 ? next : cur;
+        }
+        return cur;
+    }
+
     private isSessionChapter(entry: ChapterEntry): boolean {
         if (!this.hasSession || this.sessionRoomKey === "" || entry.room.key !== this.sessionRoomKey) {
             return false;
@@ -2612,7 +2678,7 @@ export class MenuRenderer {
         if (frame.click && hitStation >= 0) {
             this.chapterSelected = hitStation;
         } else if (keys.left || keys.right || keys.up || keys.down) {
-            this.chapterSelected = this.navigateChapter(this.chapterSelected, keys);
+            this.chapterSelected = this.navigateChapterPortrait(this.chapterSelected, keys);
         } else if (frame.wheelY > 0.1 || frame.wheelY < -0.1) {
             const step = frame.wheelY > 0.1 ? -1 : 1;
             this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
@@ -3196,7 +3262,7 @@ export class MenuRenderer {
         if (frame.click && hitStation >= 0) {
             this.chapterSelected = hitStation;
         } else if (keys.left || keys.right || keys.up || keys.down) {
-            this.chapterSelected = this.navigateChapter(this.chapterSelected, keys);
+            this.chapterSelected = this.navigateChapterPortrait(this.chapterSelected, keys);
         } else if (frame.wheelY > 0.1 || frame.wheelY < -0.1) {
             const step = frame.wheelY > 0.1 ? -1 : 1;
             this.chapterSelected = (this.chapterSelected + step + CHAPTERS.length) % CHAPTERS.length;
@@ -3833,8 +3899,8 @@ export class MenuRenderer {
         const hint = target.settingsFooterHint(frame.mode, frame.layout);
         texts.put("xs", portrait ? fitVisualText(hint, w - marginX * 2, 15) : hint, w * 0.5, portrait ? (backY + 8) : (backY + 14), toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 1.2, 0.84, 0.08);
 
-        // 音量/透度/按键大小是连续档位：确认键只 +1 档、到顶不回绕，避免 100% 一按变 0%（静音级）。
-        const clampStepRowIds = ["masterVol", "bgmVol", "sfxVol", "voiceVol", "touchOpacity", "touchScale"];
+        // 音量/死区/透度/按键大小是连续档位：确认键只 +1 档、到顶不回绕，避免 100% 一按变 0%（静音级）。
+        const clampStepRowIds = ["masterVol", "bgmVol", "sfxVol", "voiceVol", "deadzone", "touchOpacity", "touchScale"];
         const isClampStepRow = (id: string): boolean => clampStepRowIds.indexOf(id) >= 0;
 
         if (frame.rightClick) {
@@ -4194,13 +4260,35 @@ export class MenuRenderer {
             ? "簿页两行落墨，西窗灯火犹明。山海未静，此行终归同路。"
             : "西窗长灯未熄，簿页末行仍空——留给城门那头仍可能走来的人。";
         texts.put("md", endingTitle, cx, titleY - 76, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 3.2, 0.96, 0.08);
-        texts.put("sm", portrait ? fitVisualText(verse, w - pfr.marginX * 2, 18) : verse, cx, titleY - 114, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, 0.92, 0.08);
+        let verseBottomY = titleY - 114;
+        if (portrait) {
+            const verseWrap = wrapBlock(verse, w - pfr.marginX * 2, 18, 1.0);
+            let vi = 0;
+            for (vi = 0; vi < verseWrap.lines.length; vi += 1) {
+                texts.put("sm", verseWrap.lines[vi], cx, titleY - 110 - vi * 24, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, 0.92, 0.08);
+            }
+            verseBottomY = titleY - 110 - (verseWrap.lines.length - 1) * 24;
+        } else {
+            texts.put("sm", verse, cx, titleY - 114, toColor(PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 1.0, 0.92, 0.08);
+        }
 
         if (this.epilogueBothCleared) {
             const wellW = portrait ? (w - pfr.marginX * 2) : 560;
-            drawSilkVeil(uiDraw, uiArt, "ep_well_veil", cx, titleY - 152, wellW, 30, PALETTE.inkWarm, 0.68, 0);
             const wellText = "双结局已通 · 回到序章寻柜之前，后院深井似有冷白微光";
-            texts.put("xs", portrait ? fitVisualText(wellText, wellW - 24, 15) : wellText, cx, titleY - 152, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.90, 0.08);
+            if (portrait) {
+                const wellWrap = wrapBlock(wellText, wellW - 24, 15, 1.0);
+                const veilH = 26 + (wellWrap.lines.length - 1) * 20;
+                const veilY = verseBottomY - 26 - veilH * 0.5;
+                drawSilkVeil(uiDraw, uiArt, "ep_well_veil", cx, veilY, wellW, veilH, PALETTE.inkWarm, 0.68, 0);
+                const firstY = veilY + (wellWrap.lines.length - 1) * 10;
+                let wi = 0;
+                for (wi = 0; wi < wellWrap.lines.length; wi += 1) {
+                    texts.put("xs", wellWrap.lines[wi], cx, firstY - wi * 20, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.90, 0.08);
+                }
+            } else {
+                drawSilkVeil(uiDraw, uiArt, "ep_well_veil", cx, titleY - 152, wellW, 30, PALETTE.inkWarm, 0.68, 0);
+                texts.put("xs", wellText, cx, titleY - 152, toColor(PALETTE.cyanCore), 0.5, 0.5, TextAlign.Center, 1.0, 0.90, 0.08);
+            }
         }
 
         const items = [
@@ -4209,9 +4297,12 @@ export class MenuRenderer {
             { id: "title", zh: "返回标题" },
         ];
         const btnW = portrait ? (w - pfr.marginX * 2) : 286;
-        const btnH = portrait ? 64 : 44;
-        const gap = portrait ? 16 : 14;
-        const baseY = portrait ? Math.max(170, h * 0.30) : Math.max(150, h * 0.34);
+        const btnH = portrait ? 58 : 44;
+        const gap = portrait ? 14 : 14;
+        const minBaseY = portrait
+            ? (pfr.bottomY + 48 + (items.length - 1) * (btnH + gap))
+            : Math.max(150, h * 0.34);
+        const baseY = portrait ? Math.max(minBaseY, h * 0.34) : Math.max(150, h * 0.34);
         const boxes: Rect.Type[] = [];
         let i = 0;
         for (i = 0; i < items.length; i++) {

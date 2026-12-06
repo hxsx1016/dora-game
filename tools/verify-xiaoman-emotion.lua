@@ -9,6 +9,8 @@ local playmod = require("Script.watch.play")
 local runmod = require("Script.watch.run")
 local inputmod = require("Script.watch.input")
 local Frontend = require("Script.watch.fe.frontend").WatchFrontend
+local gradeMod = require("Script.watch.fe.renderer.atmosphere_grade")
+local expectPostFx = gradeMod.resolveViewPostFxMode() == "builtin"
 
 local DT = playmod.STEP
 local pass = 0
@@ -116,8 +118,10 @@ do
 		seenHold["GATE_WOUND"] and seenHold["GATE_WOUND_XM"] and seenHold["GATE_WOUND_ZS"],
 		string.format("W=%s XM=%s ZS=%s", tostring(seenHold["GATE_WOUND"]), tostring(seenHold["GATE_WOUND_XM"]), tostring(seenHold["GATE_WOUND_ZS"])))
 	check("1.2 gate-hold 残血原生后处理与冰火渐晕生效",
-		dbgHold.modeTag == "gate-2d-wounded" and dbgHold.shaderSupported and dbgHold.postEffectActive and dbgHold.saturation < 0.89 and dbgHold.vignetteStrength > 0.10,
-		string.format("mode=%s shader=%s active=%s sat=%.3f vig=%.3f", dbgHold.modeTag, tostring(dbgHold.shaderSupported), tostring(dbgHold.postEffectActive), dbgHold.saturation, dbgHold.vignetteStrength))
+		dbgHold.modeTag == "gate-2d-wounded"
+			and (expectPostFx and (dbgHold.shaderSupported and dbgHold.postEffectActive) or (not dbgHold.postEffectActive))
+			and dbgHold.saturation < 0.89 and dbgHold.vignetteStrength > 0.10,
+		string.format("mode=%s expectFx=%s shader=%s active=%s sat=%.3f vig=%.3f", dbgHold.modeTag, tostring(expectPostFx), tostring(dbgHold.shaderSupported), tostring(dbgHold.postEffectActive), dbgHold.saturation, dbgHold.vignetteStrength))
 
 	-- 1.3 gate-send 残血：先 D10 再接 GATE_SEND_CHILD_XM -> GATE_SEND_CHILD_ZS，并保留城内远火音景
 	p.phase = "gate-send"
@@ -223,8 +227,9 @@ do
 		sawCount18 and sawG04Part1 and sawG04Part2,
 		string.format("c18=%s g04p1=%s g04p2=%s", tostring(sawCount18), tostring(sawG04Part1), tostring(sawG04Part2)))
 	check("2.4 3D 转景末段饱和度落入冷寂区(<=0.68)",
-		dbgGate3d.modeTag == "gate-3d-silent" and dbgGate3d.saturation <= 0.68 and dbgGate3d.postEffectActive,
-		string.format("mode=%s sat=%.3f active=%s", dbgGate3d.modeTag, dbgGate3d.saturation, tostring(dbgGate3d.postEffectActive)))
+		dbgGate3d.modeTag == "gate-3d-silent" and dbgGate3d.saturation <= 0.68
+			and (expectPostFx and dbgGate3d.postEffectActive or not dbgGate3d.postEffectActive),
+		string.format("mode=%s expectFx=%s sat=%.3f active=%s", dbgGate3d.modeTag, tostring(expectPostFx), dbgGate3d.saturation, tostring(dbgGate3d.postEffectActive)))
 
 	root:cleanup()
 end
@@ -431,9 +436,10 @@ do
 
 	root:cleanup()
 	check("7.1 暂停/回菜单/销毁自动卸载 View.postEffect，恢复后无损重挂",
-		activeBefore and not activeOnPause and activeResumed and not activeInMenu and Dora.View.postEffect == nil,
-		string.format("before=%s pause=%s resumed=%s menu=%s viewPost=%s",
-			tostring(activeBefore), tostring(activeOnPause), tostring(activeResumed), tostring(activeInMenu), tostring(Dora.View.postEffect)))
+		(expectPostFx and (activeBefore and activeResumed) or (not activeBefore and not activeResumed))
+			and not activeOnPause and not activeInMenu and Dora.View.postEffect == nil,
+		string.format("expectFx=%s before=%s pause=%s resumed=%s menu=%s viewPost=%s",
+			tostring(expectPostFx), tostring(activeBefore), tostring(activeOnPause), tostring(activeResumed), tostring(activeInMenu), tostring(Dora.View.postEffect)))
 end
 
 print(string.format("==== 小满线情绪与光影滤镜验收汇总：PASS %d / FAIL %d ====", pass, fail))

@@ -284,7 +284,14 @@ export function drawCinematicDialoguePanel(
 
     if (hasSub) {
         const sa = Math.max(0, Math.min(1, opts.subAlpha ?? 1)) * a;
-        texts.put("xs", layout.subText, layout.textX, layout.subY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
+        if (layout.subLines.length > 0) {
+            let si = 0;
+            for (si = 0; si < layout.subLines.length; si += 1) {
+                texts.put("xs", layout.subLines[si], layout.textX, layout.subYLines[si], toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
+            }
+        } else {
+            texts.put("xs", layout.subText, layout.textX, layout.subY, toColor(PALETTE.amberCore), 0, 0.5, TextAlign.Left, 0.9, 0.94 * sa, 0.08);
+        }
     }
 
     // 右下角呼吸微星（提示正在演播）
@@ -1153,11 +1160,27 @@ export class NarrativeRenderer {
         hasRouteTrackTop: boolean = false,
         precomputedGuide?: ObjectiveGuideState,
     ): void {
-        if (p.paused || p.craftBench.active || (p.reloadOpen && p.room.key !== "tutorial")) {
+        if (p.paused || p.craftBench.active || (p.reloadOpen && p.room.key !== "tutorial") || p.isStoryDialogActive()) {
             return;
         }
-        // 信息带只有约 200~260 设计单位高：目标卡固定在带内中上部（状态行之下、对白面板之上）。
-        const bandCy = Math.max(112, h * 0.44);
+        // 信息带约 200~286 设计单位高：目标卡置于带内中上部（状态行之下、对白面板之上）。
+        // 若当前对白多行抬高至会与目标卡相撞，则礼让对白避免叠字。
+        const bandCy = Math.max(122, h * 0.50);
+        if (this.activeLine !== undefined) {
+            const dlgCy = Math.max(44, Math.min(64, h * 0.16));
+            const dlgMaxW = w - 40 - safe.left - safe.right;
+            const probe = layoutCinematicDialogue({
+                text: this.activeLine.text,
+                who: this.activeLine.who,
+                hasSub: false,
+                cx: w * 0.5,
+                cy: dlgCy,
+                maxW: dlgMaxW,
+            });
+            if (probe.topY + 18 > bandCy - 22) {
+                return;
+            }
+        }
         this.drawGuidanceStrip(
             uiDraw,
             uiInkDraw,
@@ -1175,7 +1198,7 @@ export class NarrativeRenderer {
             precomputedGuide,
             true,
             bandCy,
-            w - 64 - safe.left - safe.right,
+            w - 40 - safe.left - safe.right,
         );
     }
 
@@ -1559,22 +1582,34 @@ export class NarrativeRenderer {
 
         // 关闭「游戏辅助」：保留克制的低引导无键帽轻条
         if (!assistHintsEnabled) {
-            const cy = h - topOffset - safe.top;
+            const cy = bandCyOverride !== undefined ? bandCyOverride : (h - topOffset - safe.top);
             const hasCue = guide.cue !== "";
-            const textW = visualTextWidth(text, 15);
-            const contentW = textW + (hasCue ? 36 : 0);
-            const stripW = Math.min(w - 360 - safe.left - safe.right, Math.max(240, contentW + 76));
-            drawSilkVeil(uiDraw, art, "guide_top_veil", cx, cy, stripW, 30, guide.urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.68 * alpha, -1);
-            drawHairline(uiInkDraw, art, "guide_top_line", cx, cy + 13, stripW * 0.56, guide.urgent ? PALETTE.rouge : PALETTE.silkDim, (guide.urgent ? 0.64 : 0.34) * alpha, false, 2);
+            const maxStripW = cardMaxWOverride !== undefined
+                ? Math.max(240, cardMaxWOverride)
+                : Math.max(240, w - 360 - safe.left - safe.right);
+            const availW = Math.max(120, maxStripW - 76 - (hasCue ? 36 : 0));
+            const wrappedQuiet = wrapBlock(text, availW, 15, 0.6);
+            const contentW = wrappedQuiet.maxWidth + (hasCue ? 36 : 0);
+            const stripW = Math.min(maxStripW, Math.max(240, contentW + 76));
+            const stripH = 30 + (wrappedQuiet.lines.length - 1) * 20;
+            drawSilkVeil(uiDraw, art, "guide_top_veil", cx, cy, stripW, stripH, guide.urgent ? PALETTE.inkWarm : PALETTE.inkWash, 0.68 * alpha, -1);
+            drawHairline(uiInkDraw, art, "guide_top_line", cx, cy + stripH * 0.5 - 2, stripW * 0.56, guide.urgent ? PALETTE.rouge : PALETTE.silkDim, (guide.urgent ? 0.64 : 0.34) * alpha, false, 2);
+            const lineStartY = cy + (wrappedQuiet.lines.length - 1) * 10;
             if (hasCue) {
                 const startX = cx - contentW * 0.5;
                 const cueCol = guide.urgent ? PALETTE.rouge : (p.childMode ? PALETTE.amber : PALETTE.cyan);
                 drawBlossomDot(uiInkDraw, art, "guide_cue_dot", startX + 4, cy, 8, cueCol, 0.88 * alpha, 4);
                 texts.put("xs", guide.cue, startX + 18, cy, toColor(guide.urgent ? PALETTE.crimsonCore : cueCol), 0.5, 0.5, TextAlign.Center, 0, 0.94 * alpha, 0.08);
                 uiInkDraw.drawSegment(Vec2(startX + 29, cy - 6), Vec2(startX + 29, cy + 6), 0.65, toColor(PALETTE.silkDim, 95 * alpha));
-                texts.put("xs", text, startX + 36, cy, toColor(guide.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.94 * alpha, 0.08);
+                let qi = 0;
+                for (qi = 0; qi < wrappedQuiet.lines.length; qi += 1) {
+                    texts.put("xs", wrappedQuiet.lines[qi], startX + 36, lineStartY - qi * 20, toColor(guide.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0, 0.5, TextAlign.Left, 0.6, 0.94 * alpha, 0.08);
+                }
             } else {
-                texts.put("xs", text, cx, cy, toColor(guide.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.92 * alpha, 0.08);
+                let qi = 0;
+                for (qi = 0; qi < wrappedQuiet.lines.length; qi += 1) {
+                    texts.put("xs", wrappedQuiet.lines[qi], cx, lineStartY - qi * 20, toColor(guide.urgent ? PALETTE.crimsonCore : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.6, 0.92 * alpha, 0.08);
+                }
             }
             return;
         }
@@ -1607,7 +1642,7 @@ export class NarrativeRenderer {
         const stepW = hasSteps ? (stepCount * 12 + 38) : 0;
 
         const maxCardW = cardMaxWOverride !== undefined
-            ? Math.max(320, cardMaxWOverride)
+            ? Math.max(300, cardMaxWOverride)
             : Math.max(360, w - 410 - safe.left - safe.right);
         const segs = this.splitInlineKeySegments(text);
         let bucket: "sm" | "xs" = "sm";
@@ -1619,11 +1654,17 @@ export class NarrativeRenderer {
             fontSize = 15;
             textW = this.measureInlineSegments(segs, fontSize);
         }
-        const cardW = Math.min(maxCardW, Math.max(310, chromeW + textW));
-        const cardH = 40;
-        // 右侧为章节徽章（含触控暂歇钮避让）预留净空，避免居中的目标卡在 uiW=1280 档与徽章叠印。
-        const badgeReserve = 300 + Math.max(0, safe.right);
-        const edgeMargin = 24 + Math.max(0, safe.left);
+        const wrappedBody = chromeW + textW > maxCardW
+            ? wrapBlock(text, Math.max(120, maxCardW - chromeW), 15, 0.6)
+            : undefined;
+        const effectiveTextW = wrappedBody !== undefined ? wrappedBody.maxWidth : textW;
+        const cardW = Math.min(maxCardW, Math.max(300, chromeW + effectiveTextW));
+        const cardH = wrappedBody !== undefined ? (40 + Math.max(0, wrappedBody.lines.length - 1) * 19) : 40;
+        // 横屏右侧为章节徽章（含触控暂歇钮避让）预留净空；竖屏信息带中部独立成行，不扣 300 净空以便居中。
+        const badgeReserve = bandCyOverride !== undefined
+            ? (20 + Math.max(0, safe.right))
+            : (300 + Math.max(0, safe.right));
+        const edgeMargin = (bandCyOverride !== undefined ? 20 : 24) + Math.max(0, safe.left);
         const leftBound = Math.max(edgeMargin, w - badgeReserve - cardW);
         const leftX = Math.max(edgeMargin, Math.min(cx - cardW * 0.5, leftBound));
         const botY = cy - cardH * 0.5;
@@ -1664,9 +1705,17 @@ export class NarrativeRenderer {
             cursorX += cueW;
         }
 
-        // 高对比主目标句 + 内联键帽
+        // 高对比主目标句 + 内联键帽（超宽时按 xs 自动换行，绝不溢出卡片右缘）
         const textCol = guide.urgent ? PALETTE.crimsonCore : PALETTE.textBright;
-        this.drawInlineSegments(uiInkDraw, texts, segs, cursorX, cy, bucket, fontSize, cardAccent, textCol, alpha, guide.urgent);
+        if (wrappedBody !== undefined) {
+            const topLineY = cy + (wrappedBody.lines.length - 1) * 9.5;
+            let wi = 0;
+            for (wi = 0; wi < wrappedBody.lines.length; wi += 1) {
+                texts.put("xs", wrappedBody.lines[wi], cursorX, topLineY - wi * 19, toColor(textCol), 0, 0.5, TextAlign.Left, 0.6, 0.98 * alpha, 0.08);
+            }
+        } else {
+            this.drawInlineSegments(uiInkDraw, texts, segs, cursorX, cy, bucket, fontSize, cardAccent, textCol, alpha, guide.urgent);
+        }
 
         // 右侧步骤进度点（矢量菱点 + 当前/总数）
         if (hasSteps && guide.stepProgress !== undefined) {

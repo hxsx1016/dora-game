@@ -1285,12 +1285,12 @@ function syncFrameAdapters(frameDt: number): void {
         && !p.talentModalActive && !fe.roguelikeUi.isLedgerOpen()
         ? fe.getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
         : undefined;
-    // 演练关快捷钮与随用随教卡关闭钮：把舞台 UI 坐标热区交给触控层，触屏才能直点（非模态局内不产生 uiPressed）
-    const tutorialQuick = isPlayMode && fe !== undefined && p !== undefined
+    // 演练关快捷钮与随用随教卡关闭钮：仅非全屏菜单态注册，传入舞台像素宽高并在 frontend 内按 uiScale 换算 UI 坐标
+    const tutorialQuick = !fullscreenUi && isPlayMode && fe !== undefined && p !== undefined
         && p.room.key === "tutorial" && p.tutorialGuide !== undefined && p.tutorialGuide.completed !== true && !p.paused
         ? fe.getTutorialQuickBoxes(stageVp.stageW, stageVp.stageH, touchOverlayVisible)
         : undefined;
-    const jitTipClose = isPlayMode && fe !== undefined && p !== undefined
+    const jitTipClose = !fullscreenUi && isPlayMode && fe !== undefined && p !== undefined
         && !p.paused && !p.reloadOpen && !p.craftBench.active && !p.talentModalActive && !p.escortFailed
         ? fe.getJitTipCloseRect(stageVp.stageW, stageVp.stageH)
         : undefined;

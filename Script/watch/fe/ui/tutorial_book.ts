@@ -601,9 +601,9 @@ export class TutorialBookRenderer {
             texts.put("xs", TUTORIAL_BOOK_PAGES[pi].shortTitle, pb.x + pb.width * 0.5, pb.y + pb.height * 0.5, toColor(active ? PALETTE.textBright : PALETTE.textMid), 0.5, 0.5, TextAlign.Center, 0.8, active ? 1.0 : 0.86, 0.08);
         }
 
-        // 6. 主画幅内容区（竖屏：纵向单列堆叠）
+        // 6. 主画幅内容区（竖屏：纵向单列堆叠，矮屏按实际余量缩放防压过页签栏）
         const areaY = portrait ? (backRowY + 50) : (78 + inp.safe.bottom * 0.4);
-        const areaH = Math.max(portrait ? 380 : 300, pageBarY - (portrait ? 10 : 12) - areaY);
+        const areaH = Math.max(portrait ? 220 : 300, pageBarY - (portrait ? 10 : 12) - areaY);
         const areaW = w - marginX * 2;
         const stageRect = Rect(marginX, areaY, areaW, areaH);
 
@@ -644,7 +644,8 @@ export class TutorialBookRenderer {
         if (showReloadBtn) {
             uiDraw.drawRect(reloadBtnBox, Color(26, 24, 20, reloadBtnHover ? 235 : 190));
             uiInkDraw.drawRect(reloadBtnBox, Color(0, 0, 0, 0), 1.0, toColor(reloadBtnHover ? PALETTE.amberCore : PALETTE.amber, 220));
-            texts.put("xs", "3×3 换弹图解", reloadBtnBox.x + reloadBtnBox.width * 0.5, reloadBtnBox.y + reloadBtnBox.height * 0.5, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
+            const reloadBtnLabel = inp.mode === "touch" ? "3×3 换弹图解" : "↑ 换弹图解";
+            texts.put("xs", reloadBtnLabel, reloadBtnBox.x + reloadBtnBox.width * 0.5, reloadBtnBox.y + reloadBtnBox.height * 0.5, toColor(PALETTE.amberCore), 0.5, 0.5, TextAlign.Center, 0.4, 0.96, 0.08);
         } else if (portrait) {
             texts.put("xs", canLaunchStage ? "左右翻页 · 顶部页签直选" : "暂歇可随时查阅", w - marginX, backTextY, toColor(PALETTE.textDim), 1, 0.5, TextAlign.Right, 0.5, 0.86, 0.08);
         } else {
@@ -921,18 +922,20 @@ export class TutorialBookRenderer {
             drawKeyBox(uiDraw, uiInkDraw, texts, bRect.x, bRect.y, bRect.width, bRect.height, "B", isNin ? PALETTE.cyan : PALETTE.emerald, isNin ? sel === 4 : sel === 5);
             drawKeyBox(uiDraw, uiInkDraw, texts, aRect.x, aRect.y, aRect.width, aRect.height, "A", isNin ? PALETTE.emerald : PALETTE.cyan, isNin ? sel === 5 : sel === 4);
 
-            // 引线直标
-            drawLeaderCallout(uiInkDraw, texts, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height + 34, "贴掩体 / 轻步", PALETTE.emerald, TextAlign.Center, sel === 1);
-            drawLeaderCallout(uiInkDraw, texts, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height + 34, "射击 / 丢瓶", PALETTE.rouge, TextAlign.Center, sel === 2);
-            drawLeaderCallout(uiInkDraw, texts, lsx - 28, lsy, gx - 26, lsy, "移动 / 轻推慢走", PALETTE.cyanCore, TextAlign.Right, sel === 0);
+            // 引线直标（竖屏窄画布内收引线末端，防文字探出左右框边）
+            const callLeftX = portrait ? Math.max(left.x + 110, gx - 12) : (gx - 26);
+            const callRightX = portrait ? Math.min(left.x + left.width - 104, gx + gw + 12) : (gx + gw + 22);
+            drawLeaderCallout(uiInkDraw, texts, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height, ltRect.x + ltRect.width * 0.5, ltRect.y + ltRect.height + (portrait ? 24 : 34), "贴掩体 / 轻步", PALETTE.emerald, TextAlign.Center, sel === 1);
+            drawLeaderCallout(uiInkDraw, texts, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height, rtRect.x + rtRect.width * 0.5, rtRect.y + rtRect.height + (portrait ? 24 : 34), "射击 / 丢瓶", PALETTE.rouge, TextAlign.Center, sel === 2);
+            drawLeaderCallout(uiInkDraw, texts, lsx - 28, lsy, callLeftX, lsy, "移动 / 轻推慢走", PALETTE.cyanCore, TextAlign.Right, sel === 0);
             drawLeaderCallout(uiInkDraw, texts, rsx, rsy - 24, rsx, gy - 24, "右摇杆瞄准", PALETTE.amberCore, TextAlign.Center, sel === 2);
-            drawLeaderCallout(uiInkDraw, texts, yRect.x + yRect.width, yRect.y + 12, gx + gw + 22, yRect.y + 20, "Y/RB 交互安抚", PALETTE.amberCore, TextAlign.Left, sel === 3);
+            drawLeaderCallout(uiInkDraw, texts, yRect.x + yRect.width, yRect.y + 12, callRightX, yRect.y + 20, "Y/RB 交互安抚", PALETTE.amberCore, TextAlign.Left, sel === 3);
             if (isNin) {
-                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, gx + gw + 22, bRect.y + 10, "B 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
-                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, gx + gw + 22, aRect.y - 6, "A 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
+                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, callRightX, bRect.y + 10, "B 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
+                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, callRightX, aRect.y - 6, "A 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
             } else {
-                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, gx + gw + 22, bRect.y + 10, "B 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
-                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, gx + gw + 22, aRect.y - 6, "A 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
+                drawLeaderCallout(uiInkDraw, texts, bRect.x + bRect.width, bRect.y + 12, callRightX, bRect.y + 10, "B 蹲伏/换弹", PALETTE.emerald, TextAlign.Left, sel === 5);
+                drawLeaderCallout(uiInkDraw, texts, aRect.x + aRect.width, aRect.y + 12, callRightX, aRect.y - 6, "A 翻滚/跳", PALETTE.cyan, TextAlign.Left, sel === 4);
             }
 
             texts.put("xs", (isNin ? "日系布局" : "标准布局") + " · START 暂歇 · 长按 BACK 重试", cx, left.y + 22, toColor(PALETTE.textDim), 0.5, 0.5, TextAlign.Center, 0.4, 0.86, 0.08);
