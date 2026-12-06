@@ -712,5 +712,164 @@ do
 			tostring(gMus.waypoints[1] and gMus.waypoints[1].category)))
 end
 
+-- ============================================================================
+-- 7. 无缝 2D 长卷全步骤连续引导覆盖（city_night 4 区 + north_road 3 区 + 提示防叠）
+-- ============================================================================
+print("== 7. 无缝 2D 长卷全步骤连续光标指引与方向准确性 ==")
+do
+	local adapter = require("Script.watch.fe.adapter")
+	local function hasPrimary(g)
+		if g == nil or g.waypoints == nil or #g.waypoints == 0 then return false end
+		for _, w in ipairs(g.waypoints) do
+			if w.primary == true then return true end
+		end
+		return false
+	end
+
+	-- 7.1 city_night 全部 4 个选章入口及每一推进子步骤均必须产出有效 primary 信标（永不空白）
+	local rCn = runmod.createRun(20261206, "chapter")
+	local pCn = new(playmod.Play, rooms.CITY_NIGHT_ROOM, nil, rCn)
+	-- Zone 0: 逃柜 -> 递袋 -> 出屋门 -> 踏入后院(x=700)
+	pCn.phase = "prologue-escape"
+	local gZ0Esc = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn:applyCityNightZone(0)
+	local gZ0Wait = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.phase = "prologue-follow"
+	local gZ0Fol = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.phase = "city-explore"; pCn.player.x = 700
+	local gZ0Yard = guideMod.resolveObjectiveGuide(pCn, true)
+	check("7.1a city_night 序章周宅与后院 4 步均有 primary 信标",
+		hasPrimary(gZ0Esc) and hasPrimary(gZ0Wait) and hasPrimary(gZ0Fol)
+		and hasPrimary(gZ0Yard) and gZ0Yard.waypoints[1].worldX == 930,
+		string.format("esc=%d wait=%d fol=%d yard=%d(x=%.0f)",
+			#gZ0Esc.waypoints, #gZ0Wait.waypoints, #gZ0Fol.waypoints, #gZ0Yard.waypoints,
+			gZ0Yard.waypoints[1] and gZ0Yard.waypoints[1].worldX or -1))
+
+	-- Zone 1 选章直达（出生 x=990 无近敌 -> 指向石牌楼 2880；走近 1100 遇敌 -> 动态锁定敌兵 1520）
+	pCn:applyCityNightZone(1)
+	local gZ1Spawn = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.player.x = 1100
+	local gZ1Combat = guideMod.resolveObjectiveGuide(pCn, true)
+	check("7.1b city_night 西市街市首帧即有石牌楼指引，接敌后动态切换至敌兵坐标",
+		hasPrimary(gZ1Spawn) and gZ1Spawn.waypoints[1].worldX == 2880
+		and hasPrimary(gZ1Combat) and gZ1Combat.waypoints[1].category == "combat" and gZ1Combat.waypoints[1].worldX == 1520,
+		string.format("spawnX=%.0f combatCat=%s combatX=%.0f",
+			gZ1Spawn.waypoints[1] and gZ1Spawn.waypoints[1].worldX or -1,
+			tostring(gZ1Combat.waypoints[1] and gZ1Combat.waypoints[1].category),
+			gZ1Combat.waypoints[1] and gZ1Combat.waypoints[1].worldX or -1))
+
+	-- Zone 2 选章直达（出生 2790 接敌 3290 -> 战斗标；清敌 -> c1_latch 3746；抬闩 -> 进粮棚 3920；
+	-- 推车未握柄 -> 车柄；握柄中 -> 轮窝 4940；落窝未抬闩 -> c2_latch 5056；抬闩 -> 北城门广场 5560）
+	pCn:applyCityNightZone(2)
+	local gZ2Spawn = guideMod.resolveObjectiveGuide(pCn, true)
+	for _, e in ipairs(pCn.enemies) do
+		if e.x < 3826 then e.alive = false end
+	end
+	local gZ2Latch1 = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.run.c1Latch = true
+	local gZ2Enter = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.player.x = 4500
+	for _, e in ipairs(pCn.enemies) do e.alive = false end
+	local gZ2Cart = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.gripping = true
+	local gZ2Grip = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.gripping = false; pCn.cartDocked = true
+	local gZ2Latch2 = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.run.c2Latch = true
+	local gZ2Exit = guideMod.resolveObjectiveGuide(pCn, true)
+	check("7.1c city_night 牌楼官仓 7 个推进子步全程连续准确（含推车切轮窝与出门赴城门）",
+		hasPrimary(gZ2Spawn) and gZ2Spawn.waypoints[1].category == "combat"
+		and hasPrimary(gZ2Latch1) and gZ2Latch1.waypoints[1].id == "cn_c1_latch"
+		and hasPrimary(gZ2Enter) and gZ2Enter.waypoints[1].id == "cn_granary_enter"
+		and hasPrimary(gZ2Cart) and gZ2Cart.waypoints[1].id == "cn_cart"
+		and hasPrimary(gZ2Grip) and gZ2Grip.waypoints[1].id == "cn_cart_dock" and gZ2Grip.waypoints[1].worldX == 4940
+		and hasPrimary(gZ2Latch2) and gZ2Latch2.waypoints[1].id == "cn_c2_latch"
+		and hasPrimary(gZ2Exit) and gZ2Exit.waypoints[1].id == "cn_gate_square",
+		string.format("sp=%s l1=%s en=%s ct=%s gr=%s l2=%s ex=%s",
+			tostring(gZ2Spawn.waypoints[1] and gZ2Spawn.waypoints[1].category),
+			tostring(gZ2Latch1.waypoints[1] and gZ2Latch1.waypoints[1].id),
+			tostring(gZ2Enter.waypoints[1] and gZ2Enter.waypoints[1].id),
+			tostring(gZ2Cart.waypoints[1] and gZ2Cart.waypoints[1].id),
+			tostring(gZ2Grip.waypoints[1] and gZ2Grip.waypoints[1].id),
+			tostring(gZ2Latch2.waypoints[1] and gZ2Latch2.waypoints[1].id),
+			tostring(gZ2Exit.waypoints[1] and gZ2Exit.waypoints[1].id)))
+
+	-- Zone 3 北城门（出生 5580 在绞盘 5798 左侧 -> 提示“→ 前往右侧绞盘”；gate-hold / gate-send / gate-wait / gate-walk 全有信标）
+	pCn:applyCityNightZone(3)
+	pCn.partner.x = pCn.room.story.gate.waitX
+	local gZ3Idle = guideMod.resolveObjectiveGuide(pCn, true)
+	local wpZ3Right = adapter.deriveWorldPrompt(pCn)
+	pCn.phase = "gate-hold"; pCn.coverHug = true; pCn.coverBlocking = true; pCn.enemies = {}
+	local gZ3HoldGap = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.phase = "gate-send"
+	local gZ3Send = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.phase = "gate-wait"; pCn.childMode = true
+	local gZ3Wait = guideMod.resolveObjectiveGuide(pCn, true)
+	pCn.phase = "gate-walk"
+	local gZ3Walk = guideMod.resolveObjectiveGuide(pCn, true)
+	check("7.1d city_night 北城门绞盘左右方向准确且五阶段（含波次间隙/牵手/出城）全有信标",
+		hasPrimary(gZ3Idle) and gZ3Idle.headline:find("右侧绞盘", 1, true) ~= nil
+		and wpZ3Right ~= nil and wpZ3Right.keyTag == "→"
+		and hasPrimary(gZ3HoldGap) and hasPrimary(gZ3Send) and hasPrimary(gZ3Wait) and hasPrimary(gZ3Walk),
+		string.format("tag=%s hold=%d send=%d wait=%d walk=%d",
+			tostring(wpZ3Right and wpZ3Right.keyTag), #gZ3HoldGap.waypoints, #gZ3Send.waypoints, #gZ3Wait.waypoints, #gZ3Walk.waypoints))
+
+	-- 7.2 north_road 全部 3 个选章入口及全部子步骤均产出有效 primary 信标
+	local rNr = runmod.createRun(20261206, "chapter")
+	rNr.story.route = "soldier"; rNr.story.settled = true
+	local pNr = new(playmod.Play, rooms.NORTH_ROAD_ROOM, nil, rNr)
+	pNr:applyNorthRoadZone(0)
+	local gNr0Start = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr.northCarryDone = true; pNr.carryOn = true; pNr.player.x = 900 -- 1280 敌兵在 520 警戒带内
+	local gNr0Combat = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr.player.x = 2050 -- 清过山坡敌后赴山腰避风棚 2460
+	for _, e in ipairs(pNr.enemies) do
+		if e.x < 2460 then e.alive = false end
+	end
+	local gNr0Travel = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr:applyNorthRoadZone(1)
+	local gNr1Bench = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr.run.story.craftedWeapon = "long_gun"
+	local gNr1Crafted = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr:applyNorthRoadZone(2)
+	local gNr2Start = guideMod.resolveObjectiveGuide(pNr, true)
+	pNr.player.x = 3700 -- 4040 危崖火器手在警戒带内
+	local gNr2Combat = guideMod.resolveObjectiveGuide(pNr, true)
+	check("7.2 north_road 三区全 7 个状态（石阶/背负行进/山道接敌/工台/改制离棚/破晓绝壁/塔前接敌）均有 primary 信标",
+		hasPrimary(gNr0Start) and gNr0Start.waypoints[1].worldX == 760
+		and hasPrimary(gNr0Travel) and gNr0Travel.waypoints[1].worldX == 2460
+		and hasPrimary(gNr0Combat) and gNr0Combat.waypoints[1].category == "combat"
+		and hasPrimary(gNr1Bench) and gNr1Bench.waypoints[1].id == "nr_bench"
+		and hasPrimary(gNr1Crafted) and gNr1Crafted.waypoints[1].id == "nr_leave_shelter"
+		and hasPrimary(gNr2Start) and gNr2Start.waypoints[1].worldX == 5440
+		and hasPrimary(gNr2Combat) and gNr2Combat.waypoints[1].category == "combat",
+		string.format("s0=%.0f tr=%.0f c0=%s b1=%s cr=%s s2=%.0f c2=%s",
+			gNr0Start.waypoints[1] and gNr0Start.waypoints[1].worldX or -1,
+			gNr0Travel.waypoints[1] and gNr0Travel.waypoints[1].worldX or -1,
+			tostring(gNr0Combat.waypoints[1] and gNr0Combat.waypoints[1].category),
+			tostring(gNr1Bench.waypoints[1] and gNr1Bench.waypoints[1].id),
+			tostring(gNr1Crafted.waypoints[1] and gNr1Crafted.waypoints[1].id),
+			gNr2Start.waypoints[1] and gNr2Start.waypoints[1].worldX or -1,
+			tostring(gNr2Combat.waypoints[1] and gNr2Combat.waypoints[1].category)))
+
+	-- 7.3 北塔双人线角色印应为 zhoushu，且城外远距不再弹出重复的「红布车右柄」WorldPrompt
+	local rTow = runmod.createRun(20261206, "chapter")
+	rTow.story.route = "soldier"; rTow.story.settled = true
+	local pTow = new(playmod.Play, rooms.TOWER_ROOM, nil, rTow)
+	pTow.phase = "tower-wait"
+	local gTowWait = guideMod.resolveObjectiveGuide(pTow, true)
+	pTow.phase = "tower-enter"
+	local gTowEnter = guideMod.resolveObjectiveGuide(pTow, true)
+
+	local rOut2 = runmod.createRun(20261206, "chapter")
+	rOut2.story.route = "child"; rOut2.story.settled = true
+	local pOut2 = new(playmod.Play, rooms.OUTSIDE_ROOM, nil, rOut2)
+	local wpOutSpawn = adapter.deriveWorldPrompt(pOut2)
+	check("7.3 北塔双人线角色印为 zhoushu 且 outside 出生不重复弹出远距红布车胶囊",
+		gTowWait.actorRole == "zhoushu" and gTowEnter.actorRole == "zhoushu" and wpOutSpawn == nil,
+		string.format("waitRole=%s enterRole=%s outPrompt=%s",
+			tostring(gTowWait.actorRole), tostring(gTowEnter.actorRole), tostring(wpOutSpawn and wpOutSpawn.label)))
+end
+
 print(string.format("GUIDANCE & TUTORIAL VERIFY PASS %d / FAIL %d", pass, fail))
 assert(fail == 0, "guidance & tutorial verification failed")

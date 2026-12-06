@@ -603,15 +603,15 @@ do
 
 	-- 9c) 连续档位（死区 / 透明度 / 缩放）以 delta=+1 调到顶时不回绕
 	local tgt = targetMod.getActiveTarget()
-	input.settings.deadzoneLeft = 0.30
-	tgt.applySettingsDelta("deadzone", 1, input.settings, input)
-	check("deadzone clamps at max on delta=+1 without wrapping", input.settings.deadzoneLeft == 0.30)
-	input.settings.touchOpacity = 1.0
-	tgt.applySettingsDelta("touchOpacity", 1, input.settings, input)
-	check("touchOpacity clamps at max on delta=+1 without wrapping", input.settings.touchOpacity == 1.0)
-	input.settings.touchScale = 1.25
-	tgt.applySettingsDelta("touchScale", 1, input.settings, input)
-	check("touchScale clamps at max on delta=+1 without wrapping", input.settings.touchScale == 1.25)
+	input.settings.deadzoneLeft = 0.28
+	tgt:applySettingsDelta("deadzone", 1, input.settings, input)
+	check("deadzone clamps at max on delta=+1 without wrapping", input.settings.deadzoneLeft == 0.28)
+	input.settings.touchOpacity = 0.96
+	tgt:applySettingsDelta("touchOpacity", 1, input.settings, input)
+	check("touchOpacity clamps at max on delta=+1 without wrapping", input.settings.touchOpacity == 0.96)
+	input.settings.touchScale = 1.14
+	tgt:applySettingsDelta("touchScale", 1, input.settings, input)
+	check("touchScale clamps at max on delta=+1 without wrapping", input.settings.touchScale == 1.14)
 end
 
 package.loaded["watch.target"] = nil

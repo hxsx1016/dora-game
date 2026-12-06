@@ -71,7 +71,7 @@ end -- 76
 function WaypointOverlay.prototype.getDebugWaypoints(self) -- 81
 	return self.debugItems -- 82
 end -- 81
-function WaypointOverlay.prototype.draw(self, dt, uiDraw, uiInkDraw, uiArt, uiGlow, texts, p, cam, waypoints, uiW, uiH, uiScale, inputMode, safe, touchLandscape, worldPromptActive, alpha) -- 85
+function WaypointOverlay.prototype.draw(self, dt, uiDraw, uiInkDraw, uiArt, uiGlow, texts, p, cam, waypoints, uiW, uiH, uiScale, inputMode, safe, touchLandscape, worldPromptActive, alpha, worldPromptUiPos) -- 85
 	if safe == nil then -- 85
 		safe = ZERO_SAFE_INSETS -- 99
 	end -- 99
@@ -85,641 +85,648 @@ function WaypointOverlay.prototype.draw(self, dt, uiDraw, uiInkDraw, uiArt, uiGl
 		alpha = 1 -- 102
 	end -- 102
 	if not p.paused and dt > 0 then -- 102
-		self.time = self.time + math.min(0.05, dt) -- 105
-	end -- 105
-	self.debugItems = {} -- 107
-	if #waypoints == 0 or alpha <= 0.02 then -- 107
-		return -- 109
-	end -- 109
-	local safeMinX = 52 + safe.left -- 112
-	local safeMaxX = math.max(safeMinX + 40, uiW - 52 - safe.right) -- 113
-	local safeMinY = (touchLandscape and 142 or 102) + safe.bottom -- 114
-	local safeMaxY = math.max(safeMinY + 40, uiH - 122 - safe.top) -- 115
-	local cx = (safeMinX + safeMaxX) * 0.5 -- 116
-	local cy = (safeMinY + safeMaxY) * 0.5 -- 117
-	local offscreenPrimaryShown = false -- 119
-	local offscreenUrgentShown = false -- 120
-	local i = 0 -- 122
-	do -- 122
-		i = 0 -- 123
-		while i < #waypoints do -- 123
-			do -- 123
-				local wp = waypoints[i + 1] -- 124
-				local urgent = wp.urgent == true -- 125
-				local proj = cam:worldToScreenEx(wp.worldX, wp.worldY, wp.depth) -- 126
-				local sx = proj.x / uiScale -- 127
-				local sy = proj.y / uiScale -- 128
-				local insideView = proj.inFront and sx >= safeMinX and sx <= safeMaxX and sy >= safeMinY and sy <= safeMaxY -- 129
-				local dxW = wp.worldX - p.player.x -- 133
-				local dyW = wp.worldY - (p.player.y + p.player.h * 0.5) -- 134
-				local dzW = p.room.depth ~= nil and wp.depth - p.player.depth or 0 -- 135
-				local distWorld = math.sqrt(dxW * dxW + dyW * dyW * 0.4 + dzW * dzW) -- 136
-				local distText = formatStepsDistance(distWorld) -- 137
-				if not insideView then -- 137
-					if not wp.primary and not urgent then -- 137
-						goto __continue22 -- 142
-					end -- 142
-					if urgent then -- 142
-						if offscreenUrgentShown and offscreenPrimaryShown then -- 142
-							goto __continue22 -- 145
-						end -- 145
-						offscreenUrgentShown = true -- 146
-					else -- 146
-						if offscreenPrimaryShown then -- 146
-							goto __continue22 -- 148
-						end -- 148
-						offscreenPrimaryShown = true -- 149
-					end -- 149
-					local dirX = proj.inFront and sx - cx or proj.dirX -- 151
-					local dirY = proj.inFront and sy - cy or proj.dirY -- 152
-					local edge = self:intersectSafeRect( -- 153
-						cx, -- 153
-						cy, -- 153
-						dirX, -- 153
-						dirY, -- 153
-						safeMinX, -- 153
-						safeMaxX, -- 153
-						safeMinY, -- 153
-						safeMaxY -- 153
-					) -- 153
-					self:drawOffscreenBeacon( -- 154
-						uiDraw, -- 155
-						uiInkDraw, -- 155
-						uiArt, -- 155
-						uiGlow, -- 155
-						texts, -- 155
-						wp, -- 156
-						edge.x, -- 156
-						edge.y, -- 156
-						edge.angle, -- 156
-						cx, -- 157
-						cy, -- 157
-						distText, -- 157
-						alpha, -- 157
-						i -- 157
-					) -- 157
-					local ____self_debugItems_0 = self.debugItems -- 157
-					____self_debugItems_0[#____self_debugItems_0 + 1] = { -- 159
-						id = wp.id, -- 160
-						label = wp.label, -- 161
-						category = wp.category, -- 162
-						offscreen = true, -- 163
-						screenX = edge.x, -- 164
-						screenY = edge.y, -- 165
-						angleRad = edge.angle, -- 166
-						distanceText = distText, -- 167
-						depthHint = "" -- 168
-					} -- 168
-					goto __continue22 -- 170
-				end -- 170
-				if wp.groundRingRadius ~= nil and wp.groundRingRadius > 0 then -- 170
-					self:drawGroundRing( -- 175
-						uiInkDraw, -- 175
-						uiGlow, -- 175
-						cam, -- 175
-						wp, -- 175
-						uiScale, -- 175
-						alpha -- 175
-					) -- 175
-				end -- 175
-				local depthHint = "" -- 179
-				local depthTol = wp.depthAlignTolerance or 24 -- 180
-				if p.room.depth ~= nil and depthTol > 0 and math.abs(dxW) <= 130 and math.abs(dzW) > depthTol then -- 180
-					depthHint = dzW > 0 and "deeper" or "nearer" -- 182
-				end -- 182
-				local yieldR = wp.promptYieldRadius or 72 -- 185
-				local yieldToPrompt = worldPromptActive and yieldR > 0 and math.abs(dxW) <= yieldR and depthHint == "" -- 186
-				self:drawInViewBeacon( -- 187
-					uiDraw, -- 188
-					uiInkDraw, -- 188
-					uiArt, -- 188
-					uiGlow, -- 188
-					texts, -- 188
-					wp, -- 189
-					sx, -- 189
-					sy, -- 189
-					uiW, -- 189
-					uiH, -- 189
-					safe, -- 189
-					depthHint, -- 190
-					inputMode, -- 190
-					yieldToPrompt, -- 190
-					alpha, -- 190
-					i -- 190
-				) -- 190
-				local ____self_debugItems_1 = self.debugItems -- 190
-				____self_debugItems_1[#____self_debugItems_1 + 1] = { -- 192
-					id = wp.id, -- 193
-					label = wp.label, -- 194
-					category = wp.category, -- 195
-					offscreen = false, -- 196
-					screenX = sx, -- 197
-					screenY = sy, -- 198
-					angleRad = 0, -- 199
-					distanceText = distText, -- 200
-					depthHint = depthHint -- 201
-				} -- 201
-			end -- 201
-			::__continue22:: -- 201
-			i = i + 1 -- 123
-		end -- 123
-	end -- 123
+		self.time = self.time + math.min(0.05, dt) -- 106
+	end -- 106
+	self.debugItems = {} -- 108
+	if #waypoints == 0 or alpha <= 0.02 then -- 108
+		return -- 110
+	end -- 110
+	local safeMinX = 52 + safe.left -- 113
+	local safeMaxX = math.max(safeMinX + 40, uiW - 52 - safe.right) -- 114
+	local safeMinY = (touchLandscape and 142 or 102) + safe.bottom -- 115
+	local safeMaxY = math.max(safeMinY + 40, uiH - 122 - safe.top) -- 116
+	local cx = (safeMinX + safeMaxX) * 0.5 -- 117
+	local cy = (safeMinY + safeMaxY) * 0.5 -- 118
+	local offscreenPrimaryShown = false -- 120
+	local offscreenUrgentShown = false -- 121
+	local i = 0 -- 123
+	do -- 123
+		i = 0 -- 124
+		while i < #waypoints do -- 124
+			do -- 124
+				local wp = waypoints[i + 1] -- 125
+				local urgent = wp.urgent == true -- 126
+				local proj = cam:worldToScreenEx(wp.worldX, wp.worldY, wp.depth) -- 127
+				local sx = proj.x / uiScale -- 128
+				local sy = proj.y / uiScale -- 129
+				local insideView = proj.inFront and sx >= safeMinX and sx <= safeMaxX and sy >= safeMinY and sy <= safeMaxY -- 130
+				local dxW = wp.worldX - p.player.x -- 134
+				local dyW = wp.worldY - (p.player.y + p.player.h * 0.5) -- 135
+				local dzW = p.room.depth ~= nil and wp.depth - p.player.depth or 0 -- 136
+				local distWorld = math.sqrt(dxW * dxW + dyW * dyW * 0.4 + dzW * dzW) -- 137
+				local distText = formatStepsDistance(distWorld) -- 138
+				if not insideView then -- 138
+					if not wp.primary and not urgent then -- 138
+						goto __continue22 -- 143
+					end -- 143
+					if urgent then -- 143
+						if offscreenUrgentShown and offscreenPrimaryShown then -- 143
+							goto __continue22 -- 146
+						end -- 146
+						offscreenUrgentShown = true -- 147
+					else -- 147
+						if offscreenPrimaryShown then -- 147
+							goto __continue22 -- 149
+						end -- 149
+						offscreenPrimaryShown = true -- 150
+					end -- 150
+					local dirX = proj.inFront and sx - cx or proj.dirX -- 152
+					local dirY = proj.inFront and sy - cy or proj.dirY -- 153
+					local edge = self:intersectSafeRect( -- 154
+						cx, -- 154
+						cy, -- 154
+						dirX, -- 154
+						dirY, -- 154
+						safeMinX, -- 154
+						safeMaxX, -- 154
+						safeMinY, -- 154
+						safeMaxY -- 154
+					) -- 154
+					self:drawOffscreenBeacon( -- 155
+						uiDraw, -- 156
+						uiInkDraw, -- 156
+						uiArt, -- 156
+						uiGlow, -- 156
+						texts, -- 156
+						wp, -- 157
+						edge.x, -- 157
+						edge.y, -- 157
+						edge.angle, -- 157
+						cx, -- 158
+						cy, -- 158
+						distText, -- 158
+						alpha, -- 158
+						i -- 158
+					) -- 158
+					local ____self_debugItems_0 = self.debugItems -- 158
+					____self_debugItems_0[#____self_debugItems_0 + 1] = { -- 160
+						id = wp.id, -- 161
+						label = wp.label, -- 162
+						category = wp.category, -- 163
+						offscreen = true, -- 164
+						screenX = edge.x, -- 165
+						screenY = edge.y, -- 166
+						angleRad = edge.angle, -- 167
+						distanceText = distText, -- 168
+						depthHint = "" -- 169
+					} -- 169
+					goto __continue22 -- 171
+				end -- 171
+				if wp.groundRingRadius ~= nil and wp.groundRingRadius > 0 then -- 171
+					self:drawGroundRing( -- 176
+						uiInkDraw, -- 176
+						uiGlow, -- 176
+						cam, -- 176
+						wp, -- 176
+						uiScale, -- 176
+						alpha -- 176
+					) -- 176
+				end -- 176
+				local depthHint = "" -- 180
+				local depthTol = wp.depthAlignTolerance or 24 -- 181
+				if p.room.depth ~= nil and depthTol > 0 and math.abs(dxW) <= 130 and math.abs(dzW) > depthTol then -- 181
+					depthHint = dzW > 0 and "deeper" or "nearer" -- 183
+				end -- 183
+				local yieldR = wp.promptYieldRadius or 72 -- 186
+				local ____temp_1 -- 187
+				if worldPromptUiPos ~= nil then -- 187
+					____temp_1 = math.abs(sx - worldPromptUiPos.x) <= 96 and math.abs(sy - worldPromptUiPos.y) <= 58 -- 188
+				else -- 188
+					____temp_1 = worldPromptActive and math.abs(dxW) <= yieldR -- 189
+				end -- 189
+				local overlapsPrompt = ____temp_1 -- 187
+				local yieldToPrompt = worldPromptActive and yieldR > 0 and overlapsPrompt and depthHint == "" -- 190
+				self:drawInViewBeacon( -- 191
+					uiDraw, -- 192
+					uiInkDraw, -- 192
+					uiArt, -- 192
+					uiGlow, -- 192
+					texts, -- 192
+					wp, -- 193
+					sx, -- 193
+					sy, -- 193
+					uiW, -- 193
+					uiH, -- 193
+					safe, -- 193
+					depthHint, -- 194
+					inputMode, -- 194
+					yieldToPrompt, -- 194
+					alpha, -- 194
+					i -- 194
+				) -- 194
+				local ____self_debugItems_2 = self.debugItems -- 194
+				____self_debugItems_2[#____self_debugItems_2 + 1] = { -- 196
+					id = wp.id, -- 197
+					label = wp.label, -- 198
+					category = wp.category, -- 199
+					offscreen = false, -- 200
+					screenX = sx, -- 201
+					screenY = sy, -- 202
+					angleRad = 0, -- 203
+					distanceText = distText, -- 204
+					depthHint = depthHint -- 205
+				} -- 205
+			end -- 205
+			::__continue22:: -- 205
+			i = i + 1 -- 124
+		end -- 124
+	end -- 124
 end -- 85
-function WaypointOverlay.prototype.intersectSafeRect(self, cx, cy, rawDx, rawDy, minX, maxX, minY, maxY) -- 206
-	local dx = rawDx -- 212
-	local dy = rawDy -- 213
-	local len = math.sqrt(dx * dx + dy * dy) -- 214
-	if len < 0.0001 then -- 214
-		dx = 1 -- 216
-		dy = 0 -- 217
-	else -- 217
-		dx = dx / len -- 219
-		dy = dy / len -- 220
-	end -- 220
-	local tMin = 1000000000 -- 222
-	if dx > 0.0001 then -- 222
-		local t = (maxX - cx) / dx -- 224
-		if t > 0 and t < tMin then -- 224
-			tMin = t -- 225
-		end -- 225
-	elseif dx < -0.0001 then -- 225
-		local t = (minX - cx) / dx -- 227
-		if t > 0 and t < tMin then -- 227
-			tMin = t -- 228
-		end -- 228
-	end -- 228
-	if dy > 0.0001 then -- 228
-		local t = (maxY - cy) / dy -- 231
+function WaypointOverlay.prototype.intersectSafeRect(self, cx, cy, rawDx, rawDy, minX, maxX, minY, maxY) -- 210
+	local dx = rawDx -- 216
+	local dy = rawDy -- 217
+	local len = math.sqrt(dx * dx + dy * dy) -- 218
+	if len < 0.0001 then -- 218
+		dx = 1 -- 220
+		dy = 0 -- 221
+	else -- 221
+		dx = dx / len -- 223
+		dy = dy / len -- 224
+	end -- 224
+	local tMin = 1000000000 -- 226
+	if dx > 0.0001 then -- 226
+		local t = (maxX - cx) / dx -- 228
+		if t > 0 and t < tMin then -- 228
+			tMin = t -- 229
+		end -- 229
+	elseif dx < -0.0001 then -- 229
+		local t = (minX - cx) / dx -- 231
 		if t > 0 and t < tMin then -- 231
 			tMin = t -- 232
 		end -- 232
-	elseif dy < -0.0001 then -- 232
-		local t = (minY - cy) / dy -- 234
-		if t > 0 and t < tMin then -- 234
-			tMin = t -- 235
-		end -- 235
-	end -- 235
-	if tMin >= 100000000 then -- 235
-		tMin = 0 -- 237
-	end -- 237
-	local ex = math.max( -- 238
-		minX, -- 238
-		math.min(maxX, cx + dx * tMin) -- 238
-	) -- 238
-	local ey = math.max( -- 239
-		minY, -- 239
-		math.min(maxY, cy + dy * tMin) -- 239
-	) -- 239
-	return { -- 240
-		x = ex, -- 240
-		y = ey, -- 240
-		angle = math.atan(dy, dx) -- 240
-	} -- 240
-end -- 206
-function WaypointOverlay.prototype.drawGroundRing(self, uiInkDraw, uiGlow, cam, wp, uiScale, alpha) -- 243
-	local radius = wp.groundRingRadius or 30 -- 251
-	local gy = wp.groundY or 0 -- 252
-	local center = cam:worldToScreenEx(wp.worldX, gy + 2, wp.depth) -- 253
-	if not center.inFront then -- 253
-		return -- 254
-	end -- 254
-	local edgeX = cam:worldToScreenEx(wp.worldX + radius, gy + 2, wp.depth) -- 255
-	local cx = center.x / uiScale -- 256
-	local cy = center.y / uiScale -- 257
-	local rx = math.max( -- 258
-		14, -- 258
-		math.min( -- 258
-			96, -- 258
-			math.abs(edgeX.x - center.x) / uiScale -- 258
-		) -- 258
-	) -- 258
-	local ry = math.max(6, rx * 0.34) -- 259
-	local urgent = wp.urgent == true -- 261
-	local pulse = 0.72 + 0.28 * math.sin(self.time * (urgent and 6.4 or 3.2)) -- 262
-	local col = categoryColor(wp.category, urgent) -- 263
-	fillRadialGlow( -- 265
-		uiGlow, -- 266
-		cx, -- 266
-		cy, -- 266
-		rx * 1.18, -- 266
-		ry * 1.25, -- 266
-		toColor(col, 46 * pulse * alpha), -- 267
-		Color(col.r, col.g, col.b, 0), -- 268
-		16 -- 269
-	) -- 269
-	local segs = 20 -- 272
-	local step = math.pi * 2 / segs -- 273
-	local isDashed = wp.category == "throw" -- 274
-	local k = 0 -- 275
-	do -- 275
-		k = 0 -- 276
-		while k < segs do -- 276
-			do -- 276
-				if isDashed and k % 2 == 1 then -- 276
-					goto __continue46 -- 277
-				end -- 277
-				local a0 = k * step -- 278
-				local a1 = (k + 1) * step -- 279
-				uiInkDraw:drawSegment( -- 280
-					Vec2( -- 281
-						cx + math.cos(a0) * rx, -- 281
-						cy + math.sin(a0) * ry -- 281
-					), -- 281
-					Vec2( -- 282
-						cx + math.cos(a1) * rx, -- 282
-						cy + math.sin(a1) * ry -- 282
-					), -- 282
-					urgent and 1.8 or 1.3, -- 283
-					toColor(col, (145 + 65 * pulse) * alpha) -- 284
-				) -- 284
-			end -- 284
-			::__continue46:: -- 284
-			k = k + 1 -- 276
-		end -- 276
-	end -- 276
-	local wave = self.time * (urgent and 1.15 or 0.65) % 1 -- 288
-	local wrx = rx * (0.95 + wave * 0.42) -- 289
-	local wry = ry * (0.95 + wave * 0.42) -- 290
-	local wAlpha = (1 - wave) * 0.55 * alpha -- 291
-	if wAlpha > 0.04 then -- 291
-		do -- 291
-			k = 0 -- 293
-			while k < segs do -- 293
-				local a0 = k * step -- 294
-				local a1 = (k + 1) * step -- 295
-				uiInkDraw:drawSegment( -- 296
-					Vec2( -- 297
-						cx + math.cos(a0) * wrx, -- 297
-						cy + math.sin(a0) * wry -- 297
-					), -- 297
-					Vec2( -- 298
-						cx + math.cos(a1) * wrx, -- 298
-						cy + math.sin(a1) * wry -- 298
-					), -- 298
-					1, -- 299
-					toColor(col, 165 * wAlpha) -- 300
-				) -- 300
-				k = k + 2 -- 293
-			end -- 293
-		end -- 293
-	end -- 293
-end -- 243
-function WaypointOverlay.prototype.drawInViewBeacon(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, wp, sx, sy, uiW, uiH, safe, depthHint, inputMode, yieldToPrompt, alpha, slotIdx) -- 306
-	local urgent = wp.urgent == true -- 324
-	local speed = urgent and 6.2 or 3.2 -- 325
-	local pulse = 0.72 + 0.28 * math.sin(self.time * speed + slotIdx * 0.9) -- 326
-	local bob = math.sin(self.time * (urgent and 5.2 or 2.8) + slotIdx) * (wp.primary and 3.5 or 2.2) -- 327
-	local col = categoryColor(wp.category, urgent) -- 328
-	local coreCol = categoryCoreColor(wp.category, urgent) -- 329
-	local a = ((wp.primary or urgent) and 1 or 0.78) * alpha -- 330
-	if yieldToPrompt then -- 330
-		fillRadialGlow( -- 334
-			uiGlow, -- 334
-			sx, -- 334
-			sy, -- 334
-			14, -- 334
-			14, -- 334
-			toColor(col, 72 * pulse * a), -- 334
-			Color(col.r, col.g, col.b, 0), -- 334
-			10 -- 334
-		) -- 334
-		drawDiamond( -- 335
-			uiInkDraw, -- 335
-			sx, -- 335
-			sy, -- 335
-			5.5, -- 335
-			5.5, -- 335
-			toColor(coreCol, 220 * a), -- 335
-			1, -- 335
-			toColor(col, 235 * a) -- 335
-		) -- 335
-		return -- 336
-	end -- 336
-	local beaconY = math.min(uiH - 96 - safe.top, sy + 18 + bob) -- 339
-	local scale = (wp.primary or urgent) and 1 or 0.8 -- 340
-	uiInkDraw:drawSegment( -- 343
-		Vec2(sx, sy + 2), -- 343
-		Vec2(sx, beaconY - 10 * scale), -- 343
-		0.9, -- 343
-		toColor(col, 150 * a) -- 343
-	) -- 343
-	drawBlossomDot( -- 344
-		uiInkDraw, -- 344
-		uiArt, -- 344
-		"wp_tip_" .. tostring(slotIdx), -- 344
-		sx, -- 344
-		sy + 1, -- 344
-		6 * scale, -- 344
-		col, -- 344
-		0.85 * a, -- 344
-		4 -- 344
-	) -- 344
-	fillRadialGlow( -- 347
-		uiGlow, -- 348
+	end -- 232
+	if dy > 0.0001 then -- 232
+		local t = (maxY - cy) / dy -- 235
+		if t > 0 and t < tMin then -- 235
+			tMin = t -- 236
+		end -- 236
+	elseif dy < -0.0001 then -- 236
+		local t = (minY - cy) / dy -- 238
+		if t > 0 and t < tMin then -- 238
+			tMin = t -- 239
+		end -- 239
+	end -- 239
+	if tMin >= 100000000 then -- 239
+		tMin = 0 -- 241
+	end -- 241
+	local ex = math.max( -- 242
+		minX, -- 242
+		math.min(maxX, cx + dx * tMin) -- 242
+	) -- 242
+	local ey = math.max( -- 243
+		minY, -- 243
+		math.min(maxY, cy + dy * tMin) -- 243
+	) -- 243
+	return { -- 244
+		x = ex, -- 244
+		y = ey, -- 244
+		angle = math.atan(dy, dx) -- 244
+	} -- 244
+end -- 210
+function WaypointOverlay.prototype.drawGroundRing(self, uiInkDraw, uiGlow, cam, wp, uiScale, alpha) -- 247
+	local radius = wp.groundRingRadius or 30 -- 255
+	local gy = wp.groundY or 0 -- 256
+	local center = cam:worldToScreenEx(wp.worldX, gy + 2, wp.depth) -- 257
+	if not center.inFront then -- 257
+		return -- 258
+	end -- 258
+	local edgeX = cam:worldToScreenEx(wp.worldX + radius, gy + 2, wp.depth) -- 259
+	local cx = center.x / uiScale -- 260
+	local cy = center.y / uiScale -- 261
+	local rx = math.max( -- 262
+		14, -- 262
+		math.min( -- 262
+			96, -- 262
+			math.abs(edgeX.x - center.x) / uiScale -- 262
+		) -- 262
+	) -- 262
+	local ry = math.max(6, rx * 0.34) -- 263
+	local urgent = wp.urgent == true -- 265
+	local pulse = 0.72 + 0.28 * math.sin(self.time * (urgent and 6.4 or 3.2)) -- 266
+	local col = categoryColor(wp.category, urgent) -- 267
+	fillRadialGlow( -- 269
+		uiGlow, -- 270
+		cx, -- 270
+		cy, -- 270
+		rx * 1.18, -- 270
+		ry * 1.25, -- 270
+		toColor(col, 46 * pulse * alpha), -- 271
+		Color(col.r, col.g, col.b, 0), -- 272
+		16 -- 273
+	) -- 273
+	local segs = 20 -- 276
+	local step = math.pi * 2 / segs -- 277
+	local isDashed = wp.category == "throw" -- 278
+	local k = 0 -- 279
+	do -- 279
+		k = 0 -- 280
+		while k < segs do -- 280
+			do -- 280
+				if isDashed and k % 2 == 1 then -- 280
+					goto __continue46 -- 281
+				end -- 281
+				local a0 = k * step -- 282
+				local a1 = (k + 1) * step -- 283
+				uiInkDraw:drawSegment( -- 284
+					Vec2( -- 285
+						cx + math.cos(a0) * rx, -- 285
+						cy + math.sin(a0) * ry -- 285
+					), -- 285
+					Vec2( -- 286
+						cx + math.cos(a1) * rx, -- 286
+						cy + math.sin(a1) * ry -- 286
+					), -- 286
+					urgent and 1.8 or 1.3, -- 287
+					toColor(col, (145 + 65 * pulse) * alpha) -- 288
+				) -- 288
+			end -- 288
+			::__continue46:: -- 288
+			k = k + 1 -- 280
+		end -- 280
+	end -- 280
+	local wave = self.time * (urgent and 1.15 or 0.65) % 1 -- 292
+	local wrx = rx * (0.95 + wave * 0.42) -- 293
+	local wry = ry * (0.95 + wave * 0.42) -- 294
+	local wAlpha = (1 - wave) * 0.55 * alpha -- 295
+	if wAlpha > 0.04 then -- 295
+		do -- 295
+			k = 0 -- 297
+			while k < segs do -- 297
+				local a0 = k * step -- 298
+				local a1 = (k + 1) * step -- 299
+				uiInkDraw:drawSegment( -- 300
+					Vec2( -- 301
+						cx + math.cos(a0) * wrx, -- 301
+						cy + math.sin(a0) * wry -- 301
+					), -- 301
+					Vec2( -- 302
+						cx + math.cos(a1) * wrx, -- 302
+						cy + math.sin(a1) * wry -- 302
+					), -- 302
+					1, -- 303
+					toColor(col, 165 * wAlpha) -- 304
+				) -- 304
+				k = k + 2 -- 297
+			end -- 297
+		end -- 297
+	end -- 297
+end -- 247
+function WaypointOverlay.prototype.drawInViewBeacon(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, wp, sx, sy, uiW, uiH, safe, depthHint, inputMode, yieldToPrompt, alpha, slotIdx) -- 310
+	local urgent = wp.urgent == true -- 328
+	local speed = urgent and 6.2 or 3.2 -- 329
+	local pulse = 0.72 + 0.28 * math.sin(self.time * speed + slotIdx * 0.9) -- 330
+	local bob = math.sin(self.time * (urgent and 5.2 or 2.8) + slotIdx) * (wp.primary and 3.5 or 2.2) -- 331
+	local col = categoryColor(wp.category, urgent) -- 332
+	local coreCol = categoryCoreColor(wp.category, urgent) -- 333
+	local a = ((wp.primary or urgent) and 1 or 0.78) * alpha -- 334
+	if yieldToPrompt then -- 334
+		fillRadialGlow( -- 338
+			uiGlow, -- 338
+			sx, -- 338
+			sy, -- 338
+			14, -- 338
+			14, -- 338
+			toColor(col, 72 * pulse * a), -- 338
+			Color(col.r, col.g, col.b, 0), -- 338
+			10 -- 338
+		) -- 338
+		drawDiamond( -- 339
+			uiInkDraw, -- 339
+			sx, -- 339
+			sy, -- 339
+			5.5, -- 339
+			5.5, -- 339
+			toColor(coreCol, 220 * a), -- 339
+			1, -- 339
+			toColor(col, 235 * a) -- 339
+		) -- 339
+		return -- 340
+	end -- 340
+	local beaconY = math.min(uiH - 96 - safe.top, sy + 18 + bob) -- 343
+	local scale = (wp.primary or urgent) and 1 or 0.8 -- 344
+	uiInkDraw:drawSegment( -- 347
+		Vec2(sx, sy + 2), -- 347
+		Vec2(sx, beaconY - 10 * scale), -- 347
+		0.9, -- 347
+		toColor(col, 150 * a) -- 347
+	) -- 347
+	drawBlossomDot( -- 348
+		uiInkDraw, -- 348
+		uiArt, -- 348
+		"wp_tip_" .. tostring(slotIdx), -- 348
 		sx, -- 348
-		beaconY, -- 348
-		20 * scale, -- 348
-		20 * scale, -- 348
-		toColor(col, (urgent and 95 or 64) * pulse * a), -- 349
-		Color(col.r, col.g, col.b, 0), -- 350
-		12 -- 351
-	) -- 351
-	if wp.category == "combat" then -- 351
-		local r = 8.5 * scale -- 356
-		uiInkDraw:drawPolygon( -- 357
-			{ -- 358
-				Vec2(sx - r, beaconY + r * 0.7), -- 358
-				Vec2(sx + r, beaconY + r * 0.7), -- 358
-				Vec2(sx, beaconY - r * 0.95) -- 358
-			}, -- 358
-			Color( -- 359
-				18, -- 359
-				12, -- 359
-				16, -- 359
-				math.floor(210 * a + 0.5) -- 359
-			), -- 359
-			1.35, -- 360
-			toColor(col, 235 * a) -- 361
-		) -- 361
-		uiInkDraw:drawPolygon( -- 363
-			{ -- 364
-				Vec2(sx - r * 0.45, beaconY + r * 0.42), -- 364
-				Vec2(sx + r * 0.45, beaconY + r * 0.42), -- 364
-				Vec2(sx, beaconY - r * 0.35) -- 364
-			}, -- 364
-			toColor(coreCol, 235 * a) -- 365
+		sy + 1, -- 348
+		6 * scale, -- 348
+		col, -- 348
+		0.85 * a, -- 348
+		4 -- 348
+	) -- 348
+	fillRadialGlow( -- 351
+		uiGlow, -- 352
+		sx, -- 352
+		beaconY, -- 352
+		20 * scale, -- 352
+		20 * scale, -- 352
+		toColor(col, (urgent and 95 or 64) * pulse * a), -- 353
+		Color(col.r, col.g, col.b, 0), -- 354
+		12 -- 355
+	) -- 355
+	if wp.category == "combat" then -- 355
+		local r = 8.5 * scale -- 360
+		uiInkDraw:drawPolygon( -- 361
+			{ -- 362
+				Vec2(sx - r, beaconY + r * 0.7), -- 362
+				Vec2(sx + r, beaconY + r * 0.7), -- 362
+				Vec2(sx, beaconY - r * 0.95) -- 362
+			}, -- 362
+			Color( -- 363
+				18, -- 363
+				12, -- 363
+				16, -- 363
+				math.floor(210 * a + 0.5) -- 363
+			), -- 363
+			1.35, -- 364
+			toColor(col, 235 * a) -- 365
 		) -- 365
-	else -- 365
-		local outerR = (10.5 + (urgent and 1.8 * pulse or 0.8 * pulse)) * scale -- 368
-		local innerR = 4.6 * scale -- 369
-		drawDiamond( -- 370
-			uiInkDraw, -- 370
-			sx, -- 370
-			beaconY, -- 370
-			outerR, -- 370
-			outerR, -- 370
-			Color( -- 370
-				14, -- 370
-				18, -- 370
-				26, -- 370
-				math.floor(205 * a + 0.5) -- 370
-			), -- 370
-			urgent and 1.5 or 1.2, -- 370
-			toColor(col, 235 * a) -- 370
-		) -- 370
-		drawDiamond( -- 371
-			uiInkDraw, -- 371
-			sx, -- 371
-			beaconY, -- 371
-			innerR, -- 371
-			innerR, -- 371
-			toColor(coreCol, 240 * a) -- 371
-		) -- 371
-		if wp.primary or urgent then -- 371
-			local haloR = outerR + 3.5 + (1 - pulse) * 3 -- 373
-			drawDiamond( -- 374
-				uiInkDraw, -- 374
-				sx, -- 374
-				beaconY, -- 374
-				haloR, -- 374
-				haloR, -- 374
-				Color(0, 0, 0, 0), -- 374
-				0.75, -- 374
-				toColor(col, 110 * pulse * a) -- 374
-			) -- 374
-		end -- 374
-	end -- 374
-	if wp.label ~= "" and (wp.primary or urgent or wp.category ~= "combat") then -- 374
-		local tw = visualTextWidth(wp.label, 14) -- 380
-		local pillW = math.max(54, tw + 22) -- 381
-		local lx = math.max( -- 382
-			safe.left + pillW * 0.5 + 12, -- 382
-			math.min(uiW - safe.right - pillW * 0.5 - 12, sx) -- 382
-		) -- 382
-		local ly = math.min(uiH - 76 - safe.top, beaconY + 21 * scale) -- 383
-		drawSilkVeil( -- 384
-			uiDraw, -- 384
-			uiArt, -- 384
-			"wp_lbl_" .. tostring(slotIdx), -- 384
-			lx, -- 384
-			ly, -- 384
-			pillW + 18, -- 384
-			22, -- 384
-			urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 384
-			0.78 * a, -- 384
-			1 -- 384
-		) -- 384
-		uiInkDraw:drawSegment( -- 385
-			Vec2(lx - pillW * 0.42, ly - 9), -- 385
-			Vec2(lx + pillW * 0.42, ly - 9), -- 385
-			0.7, -- 385
-			toColor(col, 115 * a) -- 385
-		) -- 385
-		texts:put( -- 386
-			"xs", -- 386
-			wp.label, -- 386
-			lx, -- 386
-			ly, -- 386
-			toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 386
-			0.5, -- 386
-			0.5, -- 386
-			"Center", -- 386
-			0.5, -- 386
-			0.96 * a, -- 386
-			0.08 -- 386
+		uiInkDraw:drawPolygon( -- 367
+			{ -- 368
+				Vec2(sx - r * 0.45, beaconY + r * 0.42), -- 368
+				Vec2(sx + r * 0.45, beaconY + r * 0.42), -- 368
+				Vec2(sx, beaconY - r * 0.35) -- 368
+			}, -- 368
+			toColor(coreCol, 235 * a) -- 369
+		) -- 369
+	else -- 369
+		local outerR = (10.5 + (urgent and 1.8 * pulse or 0.8 * pulse)) * scale -- 372
+		local innerR = 4.6 * scale -- 373
+		drawDiamond( -- 374
+			uiInkDraw, -- 374
+			sx, -- 374
+			beaconY, -- 374
+			outerR, -- 374
+			outerR, -- 374
+			Color( -- 374
+				14, -- 374
+				18, -- 374
+				26, -- 374
+				math.floor(205 * a + 0.5) -- 374
+			), -- 374
+			urgent and 1.5 or 1.2, -- 374
+			toColor(col, 235 * a) -- 374
+		) -- 374
+		drawDiamond( -- 375
+			uiInkDraw, -- 375
+			sx, -- 375
+			beaconY, -- 375
+			innerR, -- 375
+			innerR, -- 375
+			toColor(coreCol, 240 * a) -- 375
+		) -- 375
+		if wp.primary or urgent then -- 375
+			local haloR = outerR + 3.5 + (1 - pulse) * 3 -- 377
+			drawDiamond( -- 378
+				uiInkDraw, -- 378
+				sx, -- 378
+				beaconY, -- 378
+				haloR, -- 378
+				haloR, -- 378
+				Color(0, 0, 0, 0), -- 378
+				0.75, -- 378
+				toColor(col, 110 * pulse * a) -- 378
+			) -- 378
+		end -- 378
+	end -- 378
+	if wp.label ~= "" and (wp.primary or urgent or wp.category ~= "combat") then -- 378
+		local tw = visualTextWidth(wp.label, 14) -- 384
+		local pillW = math.max(54, tw + 22) -- 385
+		local lx = math.max( -- 386
+			safe.left + pillW * 0.5 + 12, -- 386
+			math.min(uiW - safe.right - pillW * 0.5 - 12, sx) -- 386
 		) -- 386
-	end -- 386
-	if depthHint ~= "" then -- 386
-		local hint = depthHintText(depthHint, inputMode) -- 391
-		local hw = visualTextWidth(hint, 14) -- 392
-		local pillW = hw + 34 -- 393
-		local hx = math.max( -- 394
-			safe.left + pillW * 0.5 + 12, -- 394
-			math.min(uiW - safe.right - pillW * 0.5 - 12, sx) -- 394
-		) -- 394
-		local hy = math.max(safe.bottom + 84, beaconY - 26) -- 395
-		uiDraw:drawRect( -- 396
-			Rect(hx - pillW * 0.5, hy - 11, pillW, 22), -- 396
-			Color( -- 396
-				14, -- 396
-				18, -- 396
-				26, -- 396
-				math.floor(226 * a + 0.5) -- 396
-			), -- 396
-			1, -- 396
-			toColor(PALETTE.amberCore, 210 * a) -- 396
-		) -- 396
-		local ax = hx - pillW * 0.5 + 12 -- 398
-		if depthHint == "deeper" then -- 398
-			uiInkDraw:drawPolygon( -- 400
-				{ -- 400
-					Vec2(ax, hy + 5), -- 400
-					Vec2(ax - 5, hy - 4), -- 400
-					Vec2(ax + 5, hy - 4) -- 400
-				}, -- 400
-				toColor(PALETTE.amberCore, 240 * a) -- 400
-			) -- 400
-		else -- 400
-			uiInkDraw:drawPolygon( -- 402
-				{ -- 402
-					Vec2(ax, hy - 5), -- 402
-					Vec2(ax - 5, hy + 4), -- 402
-					Vec2(ax + 5, hy + 4) -- 402
-				}, -- 402
-				toColor(PALETTE.amberCore, 240 * a) -- 402
-			) -- 402
-		end -- 402
-		texts:put( -- 404
-			"xs", -- 404
-			hint, -- 404
-			ax + 10, -- 404
-			hy, -- 404
-			toColor(PALETTE.amberCore), -- 404
-			0, -- 404
-			0.5, -- 404
-			"Left", -- 404
-			0.4, -- 404
-			0.98 * a, -- 404
-			0.08 -- 404
-		) -- 404
-	end -- 404
-end -- 306
-function WaypointOverlay.prototype.drawOffscreenBeacon(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, wp, ex, ey, angle, cx, cy, distText, alpha, slotIdx) -- 408
-	local urgent = wp.urgent == true -- 424
-	local pulse = 0.7 + 0.3 * math.sin(self.time * (urgent and 6.8 or 3.6) + slotIdx) -- 425
-	local col = categoryColor(wp.category, urgent) -- 426
-	local coreCol = categoryCoreColor(wp.category, urgent) -- 427
-	local cosA = math.cos(angle) -- 428
-	local sinA = math.sin(angle) -- 429
-	local perpX = -sinA -- 430
-	local perpY = cosA -- 431
-	fillRadialGlow( -- 434
-		uiGlow, -- 435
-		ex, -- 435
-		ey, -- 435
-		26, -- 435
-		26, -- 435
-		toColor(col, (urgent and 105 or 72) * pulse * alpha), -- 436
-		Color(col.r, col.g, col.b, 0), -- 437
-		14 -- 438
-	) -- 438
-	drawDiamond( -- 440
-		uiDraw, -- 440
-		ex, -- 440
-		ey, -- 440
-		16, -- 440
-		16, -- 440
-		Color( -- 440
-			13, -- 440
-			17, -- 440
-			25, -- 440
-			math.floor(228 * alpha + 0.5) -- 440
-		), -- 440
-		1.4, -- 440
-		toColor(col, 238 * alpha) -- 440
-	) -- 440
-	drawDiamond( -- 441
-		uiInkDraw, -- 441
-		ex, -- 441
-		ey, -- 441
-		11.5, -- 441
-		11.5, -- 441
-		Color(0, 0, 0, 0), -- 441
-		0.75, -- 441
-		toColor(col, 130 * alpha) -- 441
-	) -- 441
-	drawDiamond( -- 442
-		uiInkDraw, -- 442
-		ex, -- 442
-		ey, -- 442
-		4.5, -- 442
-		4.5, -- 442
-		toColor(coreCol, 245 * alpha) -- 442
+		local ly = math.min(uiH - 76 - safe.top, beaconY + 21 * scale) -- 387
+		drawSilkVeil( -- 388
+			uiDraw, -- 388
+			uiArt, -- 388
+			"wp_lbl_" .. tostring(slotIdx), -- 388
+			lx, -- 388
+			ly, -- 388
+			pillW + 18, -- 388
+			22, -- 388
+			urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 388
+			0.78 * a, -- 388
+			1 -- 388
+		) -- 388
+		uiInkDraw:drawSegment( -- 389
+			Vec2(lx - pillW * 0.42, ly - 9), -- 389
+			Vec2(lx + pillW * 0.42, ly - 9), -- 389
+			0.7, -- 389
+			toColor(col, 115 * a) -- 389
+		) -- 389
+		texts:put( -- 390
+			"xs", -- 390
+			wp.label, -- 390
+			lx, -- 390
+			ly, -- 390
+			toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 390
+			0.5, -- 390
+			0.5, -- 390
+			"Center", -- 390
+			0.5, -- 390
+			0.96 * a, -- 390
+			0.08 -- 390
+		) -- 390
+	end -- 390
+	if depthHint ~= "" then -- 390
+		local hint = depthHintText(depthHint, inputMode) -- 395
+		local hw = visualTextWidth(hint, 14) -- 396
+		local pillW = hw + 34 -- 397
+		local hx = math.max( -- 398
+			safe.left + pillW * 0.5 + 12, -- 398
+			math.min(uiW - safe.right - pillW * 0.5 - 12, sx) -- 398
+		) -- 398
+		local hy = math.max(safe.bottom + 84, beaconY - 26) -- 399
+		uiDraw:drawRect( -- 400
+			Rect(hx - pillW * 0.5, hy - 11, pillW, 22), -- 400
+			Color( -- 400
+				14, -- 400
+				18, -- 400
+				26, -- 400
+				math.floor(226 * a + 0.5) -- 400
+			), -- 400
+			1, -- 400
+			toColor(PALETTE.amberCore, 210 * a) -- 400
+		) -- 400
+		local ax = hx - pillW * 0.5 + 12 -- 402
+		if depthHint == "deeper" then -- 402
+			uiInkDraw:drawPolygon( -- 404
+				{ -- 404
+					Vec2(ax, hy + 5), -- 404
+					Vec2(ax - 5, hy - 4), -- 404
+					Vec2(ax + 5, hy - 4) -- 404
+				}, -- 404
+				toColor(PALETTE.amberCore, 240 * a) -- 404
+			) -- 404
+		else -- 404
+			uiInkDraw:drawPolygon( -- 406
+				{ -- 406
+					Vec2(ax, hy - 5), -- 406
+					Vec2(ax - 5, hy + 4), -- 406
+					Vec2(ax + 5, hy + 4) -- 406
+				}, -- 406
+				toColor(PALETTE.amberCore, 240 * a) -- 406
+			) -- 406
+		end -- 406
+		texts:put( -- 408
+			"xs", -- 408
+			hint, -- 408
+			ax + 10, -- 408
+			hy, -- 408
+			toColor(PALETTE.amberCore), -- 408
+			0, -- 408
+			0.5, -- 408
+			"Left", -- 408
+			0.4, -- 408
+			0.98 * a, -- 408
+			0.08 -- 408
+		) -- 408
+	end -- 408
+end -- 310
+function WaypointOverlay.prototype.drawOffscreenBeacon(self, uiDraw, uiInkDraw, uiArt, uiGlow, texts, wp, ex, ey, angle, cx, cy, distText, alpha, slotIdx) -- 412
+	local urgent = wp.urgent == true -- 428
+	local pulse = 0.7 + 0.3 * math.sin(self.time * (urgent and 6.8 or 3.6) + slotIdx) -- 429
+	local col = categoryColor(wp.category, urgent) -- 430
+	local coreCol = categoryCoreColor(wp.category, urgent) -- 431
+	local cosA = math.cos(angle) -- 432
+	local sinA = math.sin(angle) -- 433
+	local perpX = -sinA -- 434
+	local perpY = cosA -- 435
+	fillRadialGlow( -- 438
+		uiGlow, -- 439
+		ex, -- 439
+		ey, -- 439
+		26, -- 439
+		26, -- 439
+		toColor(col, (urgent and 105 or 72) * pulse * alpha), -- 440
+		Color(col.r, col.g, col.b, 0), -- 441
+		14 -- 442
 	) -- 442
-	local tipShift = 20 + math.sin(self.time * (urgent and 7.5 or 4.2)) * 3.2 -- 445
-	local tipX = ex + cosA * (tipShift + 8) -- 446
-	local tipY = ey + sinA * (tipShift + 8) -- 447
-	local baseX = ex + cosA * (tipShift - 2) -- 448
-	local baseY = ey + sinA * (tipShift - 2) -- 449
-	local notchX = ex + cosA * (tipShift + 1.5) -- 450
-	local notchY = ey + sinA * (tipShift + 1.5) -- 451
-	local wingL = Vec2(baseX + perpX * 8.5, baseY + perpY * 8.5) -- 452
-	local wingR = Vec2(baseX - perpX * 8.5, baseY - perpY * 8.5) -- 453
-	uiInkDraw:drawPolygon( -- 454
-		{ -- 455
-			Vec2(tipX, tipY), -- 455
-			wingL, -- 455
-			Vec2(notchX, notchY), -- 455
-			wingR -- 455
-		}, -- 455
-		toColor(col, 242 * alpha), -- 456
-		0.8, -- 457
-		toColor(coreCol, 210 * alpha) -- 458
-	) -- 458
-	local toCenterX = cx - ex -- 462
-	local toCenterY = cy - ey -- 463
-	local horizontalEdge = math.abs(toCenterX) >= math.abs(toCenterY) * 0.75 -- 464
-	local line1W = visualTextWidth(wp.label, 14) -- 465
-	local line2W = visualTextWidth(distText, 13) -- 466
-	local boxW = math.max( -- 467
-		66, -- 467
-		math.max(line1W, line2W) + 20 -- 467
-	) -- 467
-	local boxH = 38 -- 468
-	local lx = ex -- 470
-	local ly = ey -- 471
-	if horizontalEdge then -- 471
-		local signX = toCenterX >= 0 and 1 or -1 -- 473
-		lx = ex + signX * (22 + boxW * 0.5) -- 474
-		ly = ey -- 475
-	else -- 475
-		local signY = toCenterY >= 0 and 1 or -1 -- 477
-		lx = ex -- 478
-		ly = ey + signY * (24 + boxH * 0.5) -- 479
-	end -- 479
-	drawSilkVeil( -- 482
-		uiDraw, -- 482
-		uiArt, -- 482
-		"wp_off_bg_" .. tostring(slotIdx), -- 482
-		lx, -- 482
-		ly, -- 482
-		boxW + 16, -- 482
-		boxH, -- 482
-		urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 482
-		0.84 * alpha, -- 482
-		1 -- 482
-	) -- 482
-	uiInkDraw:drawRect( -- 483
-		Rect(lx - boxW * 0.5, ly - boxH * 0.5, boxW, boxH), -- 483
-		Color(0, 0, 0, 0), -- 483
-		0.75, -- 483
-		toColor(col, 145 * alpha) -- 483
-	) -- 483
-	texts:put( -- 484
-		"xs", -- 484
-		wp.label, -- 484
-		lx, -- 484
-		ly + 8, -- 484
-		toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 484
-		0.5, -- 484
-		0.5, -- 484
-		"Center", -- 484
-		0.4, -- 484
-		0.98 * alpha, -- 484
-		0.08 -- 484
-	) -- 484
-	texts:put( -- 485
-		"xs", -- 485
-		distText, -- 485
-		lx, -- 485
-		ly - 9, -- 485
-		toColor(urgent and PALETTE.amberCore or col), -- 485
-		0.5, -- 485
-		0.5, -- 485
-		"Center", -- 485
-		0.3, -- 485
-		0.9 * alpha, -- 485
-		0.08 -- 485
-	) -- 485
-end -- 408
-return ____exports -- 408
+	drawDiamond( -- 444
+		uiDraw, -- 444
+		ex, -- 444
+		ey, -- 444
+		16, -- 444
+		16, -- 444
+		Color( -- 444
+			13, -- 444
+			17, -- 444
+			25, -- 444
+			math.floor(228 * alpha + 0.5) -- 444
+		), -- 444
+		1.4, -- 444
+		toColor(col, 238 * alpha) -- 444
+	) -- 444
+	drawDiamond( -- 445
+		uiInkDraw, -- 445
+		ex, -- 445
+		ey, -- 445
+		11.5, -- 445
+		11.5, -- 445
+		Color(0, 0, 0, 0), -- 445
+		0.75, -- 445
+		toColor(col, 130 * alpha) -- 445
+	) -- 445
+	drawDiamond( -- 446
+		uiInkDraw, -- 446
+		ex, -- 446
+		ey, -- 446
+		4.5, -- 446
+		4.5, -- 446
+		toColor(coreCol, 245 * alpha) -- 446
+	) -- 446
+	local tipShift = 20 + math.sin(self.time * (urgent and 7.5 or 4.2)) * 3.2 -- 449
+	local tipX = ex + cosA * (tipShift + 8) -- 450
+	local tipY = ey + sinA * (tipShift + 8) -- 451
+	local baseX = ex + cosA * (tipShift - 2) -- 452
+	local baseY = ey + sinA * (tipShift - 2) -- 453
+	local notchX = ex + cosA * (tipShift + 1.5) -- 454
+	local notchY = ey + sinA * (tipShift + 1.5) -- 455
+	local wingL = Vec2(baseX + perpX * 8.5, baseY + perpY * 8.5) -- 456
+	local wingR = Vec2(baseX - perpX * 8.5, baseY - perpY * 8.5) -- 457
+	uiInkDraw:drawPolygon( -- 458
+		{ -- 459
+			Vec2(tipX, tipY), -- 459
+			wingL, -- 459
+			Vec2(notchX, notchY), -- 459
+			wingR -- 459
+		}, -- 459
+		toColor(col, 242 * alpha), -- 460
+		0.8, -- 461
+		toColor(coreCol, 210 * alpha) -- 462
+	) -- 462
+	local toCenterX = cx - ex -- 466
+	local toCenterY = cy - ey -- 467
+	local horizontalEdge = math.abs(toCenterX) >= math.abs(toCenterY) * 0.75 -- 468
+	local line1W = visualTextWidth(wp.label, 14) -- 469
+	local line2W = visualTextWidth(distText, 13) -- 470
+	local boxW = math.max( -- 471
+		66, -- 471
+		math.max(line1W, line2W) + 20 -- 471
+	) -- 471
+	local boxH = 38 -- 472
+	local lx = ex -- 474
+	local ly = ey -- 475
+	if horizontalEdge then -- 475
+		local signX = toCenterX >= 0 and 1 or -1 -- 477
+		lx = ex + signX * (22 + boxW * 0.5) -- 478
+		ly = ey -- 479
+	else -- 479
+		local signY = toCenterY >= 0 and 1 or -1 -- 481
+		lx = ex -- 482
+		ly = ey + signY * (24 + boxH * 0.5) -- 483
+	end -- 483
+	drawSilkVeil( -- 486
+		uiDraw, -- 486
+		uiArt, -- 486
+		"wp_off_bg_" .. tostring(slotIdx), -- 486
+		lx, -- 486
+		ly, -- 486
+		boxW + 16, -- 486
+		boxH, -- 486
+		urgent and PALETTE.inkWarm or PALETTE.inkWash, -- 486
+		0.84 * alpha, -- 486
+		1 -- 486
+	) -- 486
+	uiInkDraw:drawRect( -- 487
+		Rect(lx - boxW * 0.5, ly - boxH * 0.5, boxW, boxH), -- 487
+		Color(0, 0, 0, 0), -- 487
+		0.75, -- 487
+		toColor(col, 145 * alpha) -- 487
+	) -- 487
+	texts:put( -- 488
+		"xs", -- 488
+		wp.label, -- 488
+		lx, -- 488
+		ly + 8, -- 488
+		toColor(urgent and PALETTE.crimsonCore or PALETTE.textBright), -- 488
+		0.5, -- 488
+		0.5, -- 488
+		"Center", -- 488
+		0.4, -- 488
+		0.98 * alpha, -- 488
+		0.08 -- 488
+	) -- 488
+	texts:put( -- 489
+		"xs", -- 489
+		distText, -- 489
+		lx, -- 489
+		ly - 9, -- 489
+		toColor(urgent and PALETTE.amberCore or col), -- 489
+		0.5, -- 489
+		0.5, -- 489
+		"Center", -- 489
+		0.3, -- 489
+		0.9 * alpha, -- 489
+		0.08 -- 489
+	) -- 489
+end -- 412
+return ____exports -- 412

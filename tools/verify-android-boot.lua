@@ -713,28 +713,22 @@ if expectedTarget == "android" then
 	test3dShot("tower", "tower-given", 602, false, 3.5, vpSplit, "tower-desk-write split-portrait")
 end
 
--- 原生后处理平台策略回归（v0.2.12 安卓小满线整层翻转事故）：
--- GL 系后端（Android / Web / Linux）的 Dora 后处理抓帧贴图 V 轴与 D3D/Metal 相反，
--- 直接挂 builtin:fs_spritesaturation 会把 Director.entry 里的 3D 场景整层上下翻转；
--- GL 后端必须改用自带 V 翻转的自定义着色器（GL_VIEW_POST_FX_MODE），
--- D3D/Metal 继续使用 builtin 着色器。
+-- 原生后处理平台策略回归（Dora 1.10.2 View.postEffect × UI 遮挡 / Surface3D 错层 / GL 翻转事故）：
+-- Dora 1.10.2 开启 View.postEffect 后不仅在 GL 后端整层翻转 3D，还会导致 Director 将 _ui 合入 Main，
+-- 且 View3D 中 Surface3D（及存在任意 2D 子节点时的 View3D）排在 Main 之后绘制，盖死全部 UI。
+-- 在引擎上游修复前，全平台统一收口为 "off"。
 do
 	local gradeMod = require("Script.watch.fe.renderer.atmosphere_grade")
 	local glMode = gradeMod.glViewPostFxMode()
 	assert(type(glMode) == "string", "FAIL boot smoke: atmosphere_grade GL mode missing")
-	assert(glMode == "off" or glMode == "builtin",
+	assert(glMode == "off",
 		"FAIL boot smoke: unexpected GL post-effect mode " .. tostring(glMode))
-	for _, plat in ipairs({ "Android", "Web", "Linux" }) do
-		assert(gradeMod.viewPostFxModeForPlatform(plat) == glMode,
-			string.format("FAIL boot smoke: %s should share GL post-effect mode %s", plat, tostring(glMode)))
+	for _, plat in ipairs({ "Android", "Web", "Linux", "Windows", "macOS", "iOS" }) do
+		assert(gradeMod.viewPostFxModeForPlatform(plat) == "off",
+			string.format("FAIL boot smoke: %s should disable buggy Dora 1.10.2 View.postEffect (off)", plat))
 	end
-	for _, plat in ipairs({ "Windows", "macOS", "iOS" }) do
-		local pm = gradeMod.viewPostFxModeForPlatform(plat)
-		assert(pm == "builtin" or pm == "off",
-			string.format("FAIL boot smoke: %s unexpected post-effect mode %s", plat, tostring(pm)))
-	end
-	assert(gradeMod.resolveViewPostFxMode() == glMode,
-		"FAIL boot smoke: android target should resolve GL post-effect mode")
+	assert(gradeMod.resolveViewPostFxMode() == "off",
+		"FAIL boot smoke: android target should resolve post-effect mode off")
 end
 
 -- 触发 BackButton（局内应打开暂停，再触发两次回到标题再双击退出）

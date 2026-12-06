@@ -221,9 +221,9 @@ check("5.3 堆叠气泡 Y 轴向上顺序正确（nameY > bodyY[1] > bodyY[2]）
 	string.format("h=%.1f nameY=%.1f b1=%.1f b2=%.1f", stackedBark.height, stackedBark.nameY, stackedBark.bodyY[1] or -1, stackedBark.bodyY[2] or -1))
 -- 5.4 竖屏窄面板下长 subText 自动折行不越框
 local narrowSub = tl.layoutCinematicDialogue({
-	text = dlg.LINE_P05,
+	text = dlg.SCRIPT_DIALOGUES.PB05.text,
 	who = "周戍",
-	subText = dlg.LINE_P05_KNOCK,
+	subText = "按 E 轻叩两声木门，等屋里灯影动后再推门进去查看。",
 	hasSub = true,
 	cx = 240,
 	cy = 56,
