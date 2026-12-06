@@ -70,6 +70,7 @@ interface ActiveLoop {
     lastAppliedVol: number;
     source: AudioSource.Type | undefined;
     handler: number | undefined;
+    lastRetryAt: number;
 }
 
 interface BgmSlot {
@@ -87,6 +88,8 @@ interface BgmSlot {
     /** 起播失败后的重试时间与已重试次数（防止一次失败留下永久静音的死槽）。 */
     retryAt: number;
     retryCount: number;
+    /** 是否至少成功起播过一次（防止非循环曲 splash 自然播完后被首手势解锁重播）。 */
+    startedOnce: boolean;
 }
 
 /** 已交给 SoLoud 自行淡出、等待回收的旧 BGM 声源（避免硬 stop 产生爆音）。 */
@@ -115,11 +118,22 @@ const VOL_EPS = 0.0015;
 /** 切后台/失焦：总线淡出与淡入时长（秒）。硬切 setPauseAllCurrent 会在波形中途瞬断产生爆音。 */
 const SUSPEND_FADE_OUT_SEC = 0.14;
 const SUSPEND_FADE_IN_SEC = 0.20;
-/** 慢时换弹等 worldPlaySpeed 变化的总线淡变时长（秒），避免换弹完成瞬间音高/相位硬跳。 */
-const WORLD_SPEED_FADE_SEC = 0.12;
+/** 挂起淡出归零后额外等待的静音缓冲时长（秒），确保音频线程先刷出一块零帧再 freeze SoLoud。 */
+const SUSPEND_SILENCE_HOLD_SEC = 0.045;
+/** 低通滤波器截止频率硬安全边界（Hz）：严守奈奎斯特余量，并在淡出结束后真正卸载滤波器。 */
+const LOWPASS_MIN_HZ = 120;
+const LOWPASS_MAX_HZ = 6000;
+const LOWPASS_RELEASE_HZ = 5800;
+const LOWPASS_DETACH_PAD_SEC = 0.06;
+/** 慢时换弹/选卡聚焦期间环境轨平滑压暗倍率（取代危险且对子声部无效的 bus.playSpeed 缩放）。 */
+const SLOWMO_ENV_GAIN = 0.55;
 /** 单次 BGM 起播失败后的重试间隔（秒）与最大重试次数。 */
 const BGM_RETRY_DELAY_SEC = 0.6;
 const BGM_MAX_RETRY = 3;
+/** 循环/环境槽首播失败后的重试节流间隔（秒）。 */
+const LOOP_RETRY_DELAY_SEC = 0.8;
+/** UI fallback 句柄数组上限（防止无 AudioSource 环境下无限增长）。 */
+const MAX_UI_HANDLERS = 8;
 /** 音频健康自检：连续多少帧「BGM 槽该响却不响」后强制恢复并写诊断日志。 */
 const AUDIO_HEALTH_FRAMES = 90;
 /** 运行时诊断日志（写在存档可写目录，Windows 便携包即 saves/ 下）。 */
@@ -189,12 +203,29 @@ const SPEAKER_VOICE_CUES: Record<string, readonly string[]> = {
     ],
 };
 
+function isFiniteNum(v: number): boolean {
+    return v === v && v !== Infinity && v !== -Infinity;
+}
+
 function clamp01(v: number): number {
+    if (!isFiniteNum(v)) {
+        return 0;
+    }
     return Math.max(0, Math.min(1, v));
 }
 
 function clampPan(v: number): number {
+    if (!isFiniteNum(v)) {
+        return 0;
+    }
     return Math.max(-0.85, Math.min(0.85, v));
+}
+
+function clampLowpassHz(hz: number): number {
+    if (!isFiniteNum(hz)) {
+        return LOWPASS_RELEASE_HZ;
+    }
+    return Math.max(LOWPASS_MIN_HZ, Math.min(LOWPASS_MAX_HZ, hz));
 }
 
 /**
@@ -267,26 +298,41 @@ function safeSetLowpass(
     if (bus === undefined) {
         return alreadyAttached;
     }
+    const safeCutoff = clampLowpassHz(cutoffHz);
+    const safeFade = Math.max(0.02, isFiniteNum(fadeSec) ? fadeSec : 0.2);
     try {
         if (active) {
             if (!alreadyAttached) {
                 bus.setFilter(0, AudioFilter.BiquadResonant);
+                // 优先立刻把 WET 归零，最大程度压缩跨锁初始化窗口（SoLoud 默认 WET=1, FREQ=1000Hz）
+                bus.setFilterParameter(0, 0, 0.0);
                 bus.setFilterParameter(0, 1, 0);
-                bus.setFilterParameter(0, 2, 7900);
+                bus.setFilterParameter(0, 2, LOWPASS_RELEASE_HZ);
                 bus.setFilterParameter(0, 3, 1.15);
                 bus.setFilterParameter(0, 0, 0.0);
             }
-            bus.fadeFilterParameter(0, 0, 1.0, Math.max(0.02, fadeSec));
-            bus.fadeFilterParameter(0, 2, cutoffHz, Math.max(0.02, fadeSec));
+            bus.fadeFilterParameter(0, 0, 1.0, safeFade);
+            bus.fadeFilterParameter(0, 2, safeCutoff, safeFade);
             return true;
         } else if (alreadyAttached) {
-            bus.fadeFilterParameter(0, 2, 7900, Math.max(0.02, fadeSec));
-            bus.fadeFilterParameter(0, 0, 0.0, Math.max(0.02, fadeSec));
+            bus.fadeFilterParameter(0, 2, LOWPASS_RELEASE_HZ, safeFade);
+            bus.fadeFilterParameter(0, 0, 0.0, safeFade);
         }
     } catch {
         // 无声设备或后端不支持滤波时静默忽略
     }
     return alreadyAttached;
+}
+
+function safeClearLowpass(bus: AudioBus.Type | undefined): void {
+    if (bus === undefined) {
+        return;
+    }
+    try {
+        bus.setFilter(0, AudioFilter.None);
+    } catch {
+        // 无声设备或后端不支持滤波时静默忽略
+    }
 }
 
 function resolveExisting(preferred: string, fallback: string): string {
@@ -343,11 +389,16 @@ export class AudioDirector {
     private menuSubMuffled = false;
     private spaceMuffled = false;
     private bgmFilterMode: "none" | "slowmo" | "pause" | "menusub" = "none";
-    private envFilterMode: "none" | "space" | "pause" = "none";
+    private envFilterMode: "none" | "space" | "slowmo" | "pause" = "none";
     private bgmFilterAttached = false;
     private windFilterAttached = false;
     private ambFilterAttached = false;
     private waterFilterAttached = false;
+    private bgmFilterDetachAt = -1;
+    private windFilterDetachAt = -1;
+    private ambFilterDetachAt = -1;
+    private waterFilterDetachAt = -1;
+    private worldSlowmoEnvGain = 1.0;
     private bgmLog: BgmLogEntry[] = [];
 
     private dedupeSet: Record<string, boolean> = {};
@@ -365,13 +416,15 @@ export class AudioDirector {
     private appSuspended = false;
     private worldPlaySpeed = 1;
 
-    // 挂起淡出/淡入状态：软挂起先淡掉总线，再 freeze SoLoud，杜绝硬切爆音与「恢复即满音量回冲」
+    // 挂起淡出/淡入状态：软挂起先淡掉总线并保持静音缓冲，再 freeze SoLoud，杜绝硬切爆音与「恢复即满音量回冲」
     private suspendGain = 1;
     private suspendTarget = 1;
     private suspendPausePending = false;
-    // 旧 BGM 声源回收队列 + 音频健康自检/诊断日志
+    private suspendHoldTimer = 0;
+    // 旧声源延迟回收队列 + 音频健康自检/诊断日志
     private retiringBgm: RetiringBgm[] = [];
     private healthStallFrames = 0;
+    private bgmRecoverAttempts = 0;
     private diagLines: string[] = [];
     private diagDirty = false;
     private lastDiagFlushSec = -99;
@@ -487,10 +540,31 @@ export class AudioDirector {
 
     /** 应用 controls.txt 中的四通道用户音量并即时刷新全部 7 条总线 */
     applyUserVolumes(s: Pick<ControlSettings, "masterVol" | "bgmVol" | "sfxVol" | "voiceVol">): void {
-        this.userMasterVol = clamp01(s.masterVol);
-        this.userBgmVol = clamp01(s.bgmVol);
-        this.userSfxVol = clamp01(s.sfxVol);
-        this.userVoiceVol = clamp01(s.voiceVol);
+        const nextMaster = clamp01(s.masterVol);
+        const nextBgm = clamp01(s.bgmVol);
+        const nextSfx = clamp01(s.sfxVol);
+        const nextVoice = clamp01(s.voiceVol);
+        // 玩家在设置页主动拉高滑块时解除对应的快捷键静音态，避免调大音量仍无声
+        if (nextMaster > this.userMasterVol + VOL_EPS && this.isAllMuted()) {
+            this.setAllMuted(false);
+        } else {
+            if (nextBgm > this.userBgmVol + VOL_EPS && this.bgmMuted) {
+                this.bgmMuted = false;
+            }
+            if (nextSfx > this.userSfxVol + VOL_EPS && this.trackMuted.sfx) {
+                this.trackMuted.sfx = false;
+                this.trackMuted.wind = false;
+                this.trackMuted.water = false;
+                this.trackMuted.ambience = false;
+            }
+            if (nextVoice > this.userVoiceVol + VOL_EPS && this.trackMuted.voice) {
+                this.trackMuted.voice = false;
+            }
+        }
+        this.userMasterVol = nextMaster;
+        this.userBgmVol = nextBgm;
+        this.userSfxVol = nextSfx;
+        this.userVoiceVol = nextVoice;
         this.syncAllBusGains();
     }
 
@@ -552,8 +626,11 @@ export class AudioDirector {
         }
     }
 
-    /** 是否已全局静音（所有 5 条世界逻辑音轨均静音） */
+    /** 是否已全局静音（5 条世界逻辑音轨与 BGM 总线均静音） */
     isAllMuted(): boolean {
+        if (!this.bgmMuted) {
+            return false;
+        }
         let i = 0;
         for (i = 0; i < ALL_TRACKS.length; i++) {
             if (!this.trackMuted[ALL_TRACKS[i]]) {
@@ -601,7 +678,9 @@ export class AudioDirector {
         if (this.bgmCurrent !== undefined) {
             const slot = this.bgmCurrent;
             const stillPlaying = slot.source !== undefined && slot.source.playing;
-            if (!stillPlaying && slot.handler === undefined && slot.path !== "" && Content.exist(slot.path)) {
+            // 非循环曲（如开机 splash）已经完整播过一次后不再重播，仅补起尚未播过的或循环曲
+            const shouldStart = slot.looping || !slot.startedOnce;
+            if (!stillPlaying && slot.handler === undefined && shouldStart && slot.path !== "" && Content.exist(slot.path)) {
                 this.startBgmSlotSource(slot);
             } else {
                 this.applyBgmSlotGain(slot);
@@ -636,6 +715,14 @@ export class AudioDirector {
             }
             return;
         }
+        if (entry.source !== undefined) {
+            try {
+                entry.source.removeFromParent(true);
+            } catch {
+                // 忽略
+            }
+            entry.source = undefined;
+        }
         if (entry.path !== "" && Content.exist(entry.path)) {
             const created = safeCreateSource(entry.path, false, bus);
             if (created !== undefined) {
@@ -659,18 +746,22 @@ export class AudioDirector {
         }
     }
 
-    /** 调整世界音轨播放速率（换弹慢时同步启用 BGM 低通压暗，保留 voice 与 uiBus 1.0x 清晰） */
+    /**
+     * 调整慢时聚焦状态（换弹 / 肉鸽展卷慢时同步压暗 BGM 与环境底噪，保留 voice 与 uiBus 清晰）：
+     * - 绝不改动 SoLoud AudioBus.playSpeed / fadePlaySpeed：
+     *   1) SoLoud BusInstance::getAudio 会把缩放后的采样率抵消回 1.0x，对子声部并无真实慢放效果，只会产生降采样混叠；
+     *   2) 当总线曾挂过 BiquadResonantFilter 时，bus.playSpeed=0.25 会把奈奎斯特降到 5512.5 Hz，
+     *      超过截止频率即令 IIR 极点发散成 NaN 毒化全游戏混音并在 Windows SSE 下锁死 +0.937 直流无声。
+     */
     setWorldPlaySpeed(speed: number): void {
-        // NaN/无穷防御：一旦 NaN 写进 SoLoud 声部/总线速度就再也回不来，会永久毁掉该总线的发声
-        const next = speed === speed ? Math.max(0.25, Math.min(2.0, speed)) : 1.0;
+        const next = isFiniteNum(speed) ? Math.max(0.25, Math.min(2.0, speed)) : 1.0;
         const wasMuffled = this.bgmMuffled;
         const wantMuffle = next < 0.85;
         if (wantMuffle !== this.bgmMuffled) {
             this.bgmMuffled = wantMuffle;
             this.refreshBgmFilter();
+            this.refreshEnvFilter();
             if (wasMuffled && !wantMuffle) {
-                // 慢时换弹收盘（"换弹完成一瞬间"）：把完整音频现场写进诊断日志，
-                // 玩家再复现「换弹完成后没声音」时可直接定位是挂起粘连、源失效还是设备静音。
                 this.diagEvent("slowmo-exit");
             }
         }
@@ -678,26 +769,6 @@ export class AudioDirector {
             return;
         }
         this.worldPlaySpeed = next;
-        // 严格只调 4 条世界物理音轨，绝不触碰 uiBus 与 voice。
-        // 用引擎侧 fadePlaySpeed 淡变而非硬写 playSpeed：慢时换弹收盘的瞬间（0.25x -> 1x）
-        // 硬跳会让循环底噪/脚步的采样相位瞬移，正是「换弹完成一瞬间」的「咚」。
-        const worldTracks: AudioTrack[] = ["wind", "water", "ambience", "sfx"];
-        let i = 0;
-        for (i = 0; i < worldTracks.length; i++) {
-            const bus = this.buses[worldTracks[i]];
-            if (bus === undefined) {
-                continue;
-            }
-            try {
-                if (typeof bus.fadePlaySpeed === "function") {
-                    bus.fadePlaySpeed(WORLD_SPEED_FADE_SEC, next);
-                } else {
-                    bus.playSpeed = next;
-                }
-            } catch {
-                // 精简/模拟环境没有 fader 时静默忽略
-            }
-        }
     }
 
     /** 空间闷音滤效（暗渠 / 低拱 / 厨柜内压暗室外风噪，离出平滑恢复） */
@@ -720,10 +791,10 @@ export class AudioDirector {
 
     private refreshBgmFilter(): void {
         let nextMode: "none" | "slowmo" | "pause" | "menusub" = "none";
-        if (this.bgmMuffled) {
-            nextMode = "slowmo";
-        } else if (this.paused) {
+        if (this.paused) {
             nextMode = "pause";
+        } else if (this.bgmMuffled) {
+            nextMode = "slowmo";
         } else if (this.menuSubMuffled) {
             nextMode = "menusub";
         }
@@ -732,39 +803,104 @@ export class AudioDirector {
         }
         this.bgmFilterMode = nextMode;
         if (nextMode === "slowmo") {
+            this.bgmFilterDetachAt = -1;
             this.bgmFilterAttached = safeSetLowpass(this.bgmBus, true, 950, 0.18, this.bgmFilterAttached);
         } else if (nextMode === "pause") {
+            this.bgmFilterDetachAt = -1;
             this.bgmFilterAttached = safeSetLowpass(this.bgmBus, true, 1350, 0.22, this.bgmFilterAttached);
         } else if (nextMode === "menusub") {
+            this.bgmFilterDetachAt = -1;
             this.bgmFilterAttached = safeSetLowpass(this.bgmBus, true, 3600, 0.25, this.bgmFilterAttached);
         } else {
-            this.bgmFilterAttached = safeSetLowpass(this.bgmBus, false, 7900, 0.25, this.bgmFilterAttached);
+            this.bgmFilterAttached = safeSetLowpass(this.bgmBus, false, LOWPASS_RELEASE_HZ, 0.25, this.bgmFilterAttached);
+            if (this.bgmFilterAttached) {
+                this.bgmFilterDetachAt = this.clockSec + 0.25 + LOWPASS_DETACH_PAD_SEC;
+            }
         }
     }
 
     private refreshEnvFilter(): void {
-        let nextMode: "none" | "space" | "pause" = "none";
+        let nextMode: "none" | "space" | "slowmo" | "pause" = "none";
         if (this.paused) {
             nextMode = "pause";
         } else if (this.spaceMuffled) {
             nextMode = "space";
+        } else if (this.bgmMuffled) {
+            nextMode = "slowmo";
         }
         if (nextMode === this.envFilterMode) {
             return;
         }
         this.envFilterMode = nextMode;
         if (nextMode === "pause") {
+            this.windFilterDetachAt = -1;
+            this.ambFilterDetachAt = -1;
+            this.waterFilterDetachAt = -1;
             this.windFilterAttached = safeSetLowpass(this.buses.wind, true, 900, 0.22, this.windFilterAttached);
             this.ambFilterAttached = safeSetLowpass(this.buses.ambience, true, 1100, 0.22, this.ambFilterAttached);
             this.waterFilterAttached = safeSetLowpass(this.buses.water, true, 1000, 0.22, this.waterFilterAttached);
         } else if (nextMode === "space") {
+            this.windFilterDetachAt = -1;
+            this.ambFilterDetachAt = -1;
             this.windFilterAttached = safeSetLowpass(this.buses.wind, true, 1100, 0.25, this.windFilterAttached);
             this.ambFilterAttached = safeSetLowpass(this.buses.ambience, true, 1450, 0.25, this.ambFilterAttached);
-            this.waterFilterAttached = safeSetLowpass(this.buses.water, false, 7900, 0.25, this.waterFilterAttached);
+            this.waterFilterAttached = safeSetLowpass(this.buses.water, false, LOWPASS_RELEASE_HZ, 0.25, this.waterFilterAttached);
+            if (this.waterFilterAttached) {
+                this.waterFilterDetachAt = this.clockSec + 0.25 + LOWPASS_DETACH_PAD_SEC;
+            }
+        } else if (nextMode === "slowmo") {
+            this.windFilterDetachAt = -1;
+            this.ambFilterDetachAt = -1;
+            this.waterFilterDetachAt = -1;
+            this.windFilterAttached = safeSetLowpass(this.buses.wind, true, 1200, 0.18, this.windFilterAttached);
+            this.ambFilterAttached = safeSetLowpass(this.buses.ambience, true, 1500, 0.18, this.ambFilterAttached);
+            this.waterFilterAttached = safeSetLowpass(this.buses.water, true, 1300, 0.18, this.waterFilterAttached);
         } else {
-            this.windFilterAttached = safeSetLowpass(this.buses.wind, false, 7900, 0.25, this.windFilterAttached);
-            this.ambFilterAttached = safeSetLowpass(this.buses.ambience, false, 7900, 0.25, this.ambFilterAttached);
-            this.waterFilterAttached = safeSetLowpass(this.buses.water, false, 7900, 0.25, this.waterFilterAttached);
+            this.windFilterAttached = safeSetLowpass(this.buses.wind, false, LOWPASS_RELEASE_HZ, 0.25, this.windFilterAttached);
+            this.ambFilterAttached = safeSetLowpass(this.buses.ambience, false, LOWPASS_RELEASE_HZ, 0.25, this.ambFilterAttached);
+            this.waterFilterAttached = safeSetLowpass(this.buses.water, false, LOWPASS_RELEASE_HZ, 0.25, this.waterFilterAttached);
+            const detachAt = this.clockSec + 0.25 + LOWPASS_DETACH_PAD_SEC;
+            if (this.windFilterAttached) {
+                this.windFilterDetachAt = detachAt;
+            }
+            if (this.ambFilterAttached) {
+                this.ambFilterDetachAt = detachAt;
+            }
+            if (this.waterFilterAttached) {
+                this.waterFilterDetachAt = detachAt;
+            }
+        }
+    }
+
+    /** 低通淡出完毕后真正卸载空闲滤波器，避免闲置 IIR 滤波器常驻总线消耗算力或残留状态 */
+    private sweepDetachingFilters(): void {
+        if (this.bgmFilterDetachAt >= 0 && this.clockSec >= this.bgmFilterDetachAt) {
+            this.bgmFilterDetachAt = -1;
+            if (this.bgmFilterMode === "none" && this.bgmFilterAttached) {
+                safeClearLowpass(this.bgmBus);
+                this.bgmFilterAttached = false;
+            }
+        }
+        if (this.windFilterDetachAt >= 0 && this.clockSec >= this.windFilterDetachAt) {
+            this.windFilterDetachAt = -1;
+            if (this.envFilterMode === "none" && this.windFilterAttached) {
+                safeClearLowpass(this.buses.wind);
+                this.windFilterAttached = false;
+            }
+        }
+        if (this.ambFilterDetachAt >= 0 && this.clockSec >= this.ambFilterDetachAt) {
+            this.ambFilterDetachAt = -1;
+            if (this.envFilterMode === "none" && this.ambFilterAttached) {
+                safeClearLowpass(this.buses.ambience);
+                this.ambFilterAttached = false;
+            }
+        }
+        if (this.waterFilterDetachAt >= 0 && this.clockSec >= this.waterFilterDetachAt) {
+            this.waterFilterDetachAt = -1;
+            if ((this.envFilterMode === "none" || this.envFilterMode === "space") && this.waterFilterAttached) {
+                safeClearLowpass(this.buses.water);
+                this.waterFilterAttached = false;
+            }
         }
     }
 
@@ -782,7 +918,10 @@ export class AudioDirector {
                 pauseScale = 0.28;
             }
         }
-        return clamp01(this.trackVolumes[track] * this.userMasterVol * userCat * pauseScale * this.suspendGain);
+        const slowmoScale = (track === "wind" || track === "water" || track === "ambience")
+            ? this.worldSlowmoEnvGain
+            : 1.0;
+        return clamp01(this.trackVolumes[track] * this.userMasterVol * userCat * pauseScale * slowmoScale * this.suspendGain);
     }
 
     private effectiveUiGain(): number {
@@ -941,6 +1080,7 @@ export class AudioDirector {
             }
             const ok = safePlayBackground(src);
             if (ok) {
+                slot.startedOnce = true;
                 return true;
             }
             src.removeFromParent(true);
@@ -949,6 +1089,7 @@ export class AudioDirector {
         const h = safeAudioPlay(slot.path, slot.looping);
         if (h > 0) {
             slot.handler = h;
+            slot.startedOnce = true;
             return true;
         }
         return false;
@@ -998,6 +1139,28 @@ export class AudioDirector {
         if (slot.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
             Audio.stop(slot.handler);
             slot.handler = undefined;
+        }
+    }
+
+    /** 让单个 AudioSource 平滑淡出后延迟从场景树移除，消除 stop(0) 硬截断咔哒声 */
+    private retireSource(src: AudioSource.Type | undefined, fadeSec: number): void {
+        if (src === undefined) {
+            return;
+        }
+        const fade = Math.max(0.02, fadeSec);
+        try {
+            if (src.playing) {
+                src.stop(fade);
+                this.retiringBgm.push({ source: src, handler: undefined, removeAt: this.clockSec + fade + 0.08 });
+                return;
+            }
+        } catch {
+            // 忽略
+        }
+        try {
+            src.removeFromParent(true);
+        } catch {
+            // 忽略
         }
     }
 
@@ -1097,6 +1260,12 @@ export class AudioDirector {
         const lowFade = this.bgmFadeDuration <= 0.01 && slot.currentFade < 0.05;
         if (!dead && !silent && !lowFade) {
             this.healthStallFrames = 0;
+            this.bgmRecoverAttempts = 0;
+            return;
+        }
+        if (this.bgmRecoverAttempts >= BGM_MAX_RETRY) {
+            // 达到单曲自愈上限后停止重试，防止损坏资源或无声设备导致每 1.5s 无限重试与反复写盘
+            this.healthStallFrames = 0;
             return;
         }
         this.healthStallFrames += 1;
@@ -1104,9 +1273,11 @@ export class AudioDirector {
             return;
         }
         this.healthStallFrames = 0;
+        this.bgmRecoverAttempts += 1;
         this.diagLog(
             "warn",
-            "bgm stalled: id=" + slot.id + " dead=" + dead + " silent=" + silent
+            "bgm stalled (" + this.bgmRecoverAttempts + "/" + BGM_MAX_RETRY + "): id=" + slot.id
+            + " dead=" + dead + " silent=" + silent
             + " fade=" + slot.currentFade.toFixed(3) + " paused=" + this.paused + " suspended=" + this.appSuspended,
         );
         this.recoverBgm();
@@ -1119,17 +1290,18 @@ export class AudioDirector {
             return false;
         }
         if (slot.source !== undefined) {
+            this.retireSource(slot.source, 0.05);
+            slot.source = undefined;
+        }
+        if (slot.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
             try {
-                slot.source.stop(0.05);
+                Audio.stop(slot.handler);
             } catch {
                 // 忽略
             }
-            slot.source.removeFromParent(true);
-            slot.source = undefined;
+            slot.handler = undefined;
         }
-        slot.handler = undefined;
         slot.retryAt = -1;
-        slot.retryCount = 0;
         if (slot.currentFade < 0.05) {
             // 自检只在淡化已结束的帧触发，此时正常音量应是 1.0；不能把槽位留在 5% 的死音量上
             slot.currentFade = 1.0;
@@ -1179,17 +1351,21 @@ export class AudioDirector {
         }
     }
 
-    private disposeBgmLayer(layer: BgmLayerSlot | undefined): void {
+    private disposeBgmLayer(layer: BgmLayerSlot | undefined, fadeSec: number = 0.05): void {
         if (layer === undefined) {
             return;
         }
         if (layer.source !== undefined) {
-            try {
-                layer.source.stop(0);
-            } catch {
-                // 忽略
+            if (fadeSec > 0.01) {
+                this.retireSource(layer.source, fadeSec);
+            } else {
+                try {
+                    layer.source.stop(0);
+                } catch {
+                    // 忽略
+                }
+                layer.source.removeFromParent(true);
             }
-            layer.source.removeFromParent(true);
             layer.source = undefined;
         }
         if (layer.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
@@ -1253,12 +1429,19 @@ export class AudioDirector {
             fadeFrom: startFade,
             retryAt: -1,
             retryCount: 0,
+            startedOnce: false,
         };
-        const playedBackend = this.startBgmSlotSource(nextSlot);
-        if (!playedBackend) {
-            // 一次起播失败不能让该曲永久静音：交给 update -> retryStalledBgm 间隔重试
-            nextSlot.retryAt = this.clockSec + BGM_RETRY_DELAY_SEC;
-            this.diagLog("warn", "bgm start failed, retry queued: " + id);
+        this.bgmRecoverAttempts = 0;
+        this.healthStallFrames = 0;
+        // 挂起态不直接启动新 SoLoud 声部（否则会绕过已冻结的 setPauseAllCurrent）；回焦后由 resyncAfterResume 补起
+        let playedBackend = false;
+        if (!this.appSuspended) {
+            playedBackend = this.startBgmSlotSource(nextSlot);
+            if (!playedBackend) {
+                // 一次起播失败不能让该曲永久静音：交给 update -> retryStalledBgm 间隔重试
+                nextSlot.retryAt = this.clockSec + BGM_RETRY_DELAY_SEC;
+                this.diagLog("warn", "bgm start failed, retry queued: " + id);
+            }
         }
         this.bgmCurrent = nextSlot;
         this.bgmFadeDuration = fadeIn;
@@ -1307,7 +1490,7 @@ export class AudioDirector {
             this.bgmLayer.targetMix = clampedMix;
             this.bgmLayer.baseVolume = clampedBase;
             this.bgmLayer.fadeSpeed = Math.max(0.5, fadeSpeed);
-            if (clampedMix > 0.01 && this.bgmLayer.source === undefined && this.bgmLayer.handler === undefined) {
+            if (!this.appSuspended && clampedMix > 0.01 && this.bgmLayer.source === undefined && this.bgmLayer.handler === undefined) {
                 this.startBgmLayerSource(this.bgmLayer);
             }
             return;
@@ -1320,7 +1503,7 @@ export class AudioDirector {
             return;
         }
         if (this.bgmLayer !== undefined) {
-            this.disposeBgmLayer(this.bgmLayer);
+            this.disposeBgmLayer(this.bgmLayer, 0.06);
             this.bgmLayer = undefined;
         }
         if (path === "" || !Content.exist(path)) {
@@ -1337,6 +1520,10 @@ export class AudioDirector {
             source: undefined,
             handler: undefined,
         };
+        if (this.appSuspended) {
+            this.bgmLayer = layer;
+            return;
+        }
         if (this.startBgmLayerSource(layer)) {
             this.bgmLayer = layer;
         }
@@ -1408,8 +1595,9 @@ export class AudioDirector {
         if (!this.advanceSuspendFade(safeDt)) {
             return;
         }
-        // 0b. 旧 BGM 声源回收 + 起播失败重试
+        // 0b. 旧声源回收 + 空闲低通滤波器卸载 + 起播失败重试
         this.sweepRetiringBgm();
+        this.sweepDetachingFilters();
         this.retryStalledBgm();
 
         // 1. 等功率交叉淡化推进（即便在局内暂歇菜单也平滑完成，绝不卡死在半途）
@@ -1429,7 +1617,8 @@ export class AudioDirector {
                 outgoing.currentFade = Math.max(0, clamp01(outgoing.fadeFrom) * Math.cos(u * Math.PI * 0.5));
                 this.applyBgmSlotGain(outgoing);
                 if (u >= 0.999) {
-                    this.disposeBgmSlot(this.bgmFading, 0);
+                    // 交由短淡出队列清理，避免音频线程尚未渲染零音量帧即硬 stop 产生尾咔哒
+                    this.retireBgmSlot(this.bgmFading, 0.03);
                     this.bgmFading = undefined;
                 }
             }
@@ -1448,12 +1637,12 @@ export class AudioDirector {
                 this.applyBgmLayerGain(layer);
             }
             if (layer.targetMix <= 0.002 && layer.currentMix <= 0.006) {
-                this.disposeBgmLayer(layer);
+                this.disposeBgmLayer(layer, 0.04);
                 this.bgmLayer = undefined;
             }
         }
 
-        // 3. 人声自动闪避、暂歇平滑压暗、二级菜单柔和衰减
+        // 3. 人声自动闪避、暂歇平滑压暗、二级菜单柔和衰减、慢时环境轨柔化
         let bgmDirty = false;
         if (!this.paused && this.bgmVoiceDuckHold > 0) {
             this.bgmVoiceDuckHold = Math.max(0, this.bgmVoiceDuckHold - safeDt);
@@ -1479,6 +1668,15 @@ export class AudioDirector {
         if (Math.abs(wantMenuSubGain - this.bgmMenuSubGain) > 0.002) {
             this.bgmMenuSubGain += (wantMenuSubGain - this.bgmMenuSubGain) * Math.min(1, safeDt * 5.0);
             bgmDirty = true;
+        }
+
+        const wantSlowmoEnvGain = (this.bgmMuffled && !this.paused) ? SLOWMO_ENV_GAIN : 1.0;
+        if (Math.abs(wantSlowmoEnvGain - this.worldSlowmoEnvGain) > 0.002) {
+            const envSpeed = wantSlowmoEnvGain < this.worldSlowmoEnvGain ? 9.0 : 6.0;
+            this.worldSlowmoEnvGain += (wantSlowmoEnvGain - this.worldSlowmoEnvGain) * Math.min(1, safeDt * envSpeed);
+            this.syncBusGain("wind");
+            this.syncBusGain("water");
+            this.syncBusGain("ambience");
         }
 
         if (bgmDirty) {
@@ -1544,6 +1742,9 @@ export class AudioDirector {
         const h = safeAudioPlay(path, false);
         if (h > 0) {
             this.uiHandlers.push(h);
+            while (this.uiHandlers.length > MAX_UI_HANDLERS) {
+                this.uiHandlers.shift();
+            }
             return true;
         }
         return false;
@@ -1723,10 +1924,19 @@ export class AudioDirector {
         const targetVol = bus !== undefined ? clampedVol : clampedVol * trackGain;
         if (prev !== undefined && prev.path === path && prev.track === track) {
             prev.volume = clampedVol;
-            if (prev.source !== undefined && Math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS) {
-                prev.source.volume = targetVol;
-                prev.lastAppliedVol = targetVol;
+            const alive = (prev.source !== undefined && prev.source.playing) || prev.handler !== undefined;
+            if (alive) {
+                if (prev.source !== undefined && Math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS) {
+                    prev.source.volume = targetVol;
+                    prev.lastAppliedVol = targetVol;
+                }
+                return;
             }
+            if (this.appSuspended || this.clockSec - prev.lastRetryAt < LOOP_RETRY_DELAY_SEC) {
+                return;
+            }
+            prev.lastRetryAt = this.clockSec;
+            this.resyncSingleLoop(prev);
             return;
         }
         if (prev !== undefined) {
@@ -1735,7 +1945,7 @@ export class AudioDirector {
         let source: AudioSource.Type | undefined;
         let handler: number | undefined;
         let lastAppliedVol = -1;
-        if (path !== "" && Content.exist(path)) {
+        if (!this.appSuspended && path !== "" && Content.exist(path)) {
             const created = safeCreateSource(path, false, bus);
             if (created !== undefined) {
                 created.looping = true;
@@ -1756,7 +1966,15 @@ export class AudioDirector {
                 }
             }
         }
-        this.sceneAmbSlots[slotId] = { track, path, volume: clampedVol, lastAppliedVol, source, handler };
+        this.sceneAmbSlots[slotId] = {
+            track,
+            path,
+            volume: clampedVol,
+            lastAppliedVol,
+            source,
+            handler,
+            lastRetryAt: this.clockSec,
+        };
     }
 
     stopSceneAmbience(slotId: string, fadeTime: number = 0.2): void {
@@ -1765,8 +1983,12 @@ export class AudioDirector {
             return;
         }
         if (entry.source !== undefined) {
-            entry.source.stop(fadeTime);
-            entry.source.removeFromParent(true);
+            if (fadeTime > 0.01) {
+                this.retireSource(entry.source, fadeTime);
+            } else {
+                entry.source.stop(0);
+                entry.source.removeFromParent(true);
+            }
         }
         if (entry.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
             Audio.stop(entry.handler);
@@ -1782,17 +2004,27 @@ export class AudioDirector {
         const targetVol = bus !== undefined ? clampedVol : clampedVol * trackGain;
         if (this.menuAmbSlot !== undefined && this.menuAmbSlot.path === path) {
             this.menuAmbSlot.volume = clampedVol;
-            if (this.menuAmbSlot.source !== undefined && Math.abs(this.menuAmbSlot.lastAppliedVol - targetVol) >= VOL_EPS) {
-                this.menuAmbSlot.source.volume = targetVol;
-                this.menuAmbSlot.lastAppliedVol = targetVol;
+            const alive = (this.menuAmbSlot.source !== undefined && this.menuAmbSlot.source.playing)
+                || this.menuAmbSlot.handler !== undefined;
+            if (alive) {
+                if (this.menuAmbSlot.source !== undefined && Math.abs(this.menuAmbSlot.lastAppliedVol - targetVol) >= VOL_EPS) {
+                    this.menuAmbSlot.source.volume = targetVol;
+                    this.menuAmbSlot.lastAppliedVol = targetVol;
+                }
+                return;
             }
+            if (this.appSuspended || this.clockSec - this.menuAmbSlot.lastRetryAt < LOOP_RETRY_DELAY_SEC) {
+                return;
+            }
+            this.menuAmbSlot.lastRetryAt = this.clockSec;
+            this.resyncSingleLoop(this.menuAmbSlot);
             return;
         }
         this.stopMenuAmbience(0.2);
         let source: AudioSource.Type | undefined;
         let handler: number | undefined;
         let lastAppliedVol = -1;
-        if (path !== "" && Content.exist(path)) {
+        if (!this.appSuspended && path !== "" && Content.exist(path)) {
             const created = safeCreateSource(path, false, bus);
             if (created !== undefined) {
                 created.looping = true;
@@ -1813,7 +2045,15 @@ export class AudioDirector {
                 }
             }
         }
-        this.menuAmbSlot = { track: "ambience", path, volume: clampedVol, lastAppliedVol, source, handler };
+        this.menuAmbSlot = {
+            track: "ambience",
+            path,
+            volume: clampedVol,
+            lastAppliedVol,
+            source,
+            handler,
+            lastRetryAt: this.clockSec,
+        };
     }
 
     stopMenuAmbience(fadeTime: number = 0.25): void {
@@ -1822,8 +2062,12 @@ export class AudioDirector {
             return;
         }
         if (entry.source !== undefined) {
-            entry.source.stop(fadeTime);
-            entry.source.removeFromParent(true);
+            if (fadeTime > 0.01) {
+                this.retireSource(entry.source, fadeTime);
+            } else {
+                entry.source.stop(0);
+                entry.source.removeFromParent(true);
+            }
         }
         if (entry.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
             Audio.stop(entry.handler);
@@ -1863,7 +2107,7 @@ export class AudioDirector {
             this.triggerVoiceDuck(1.8, 0.46);
         }
 
-        if (path !== "" && Content.exist(path)) {
+        if (!this.appSuspended && path !== "" && Content.exist(path)) {
             this.pruneStoppedSources(11);
             const bus = this.buses[track];
             const src = safeCreateSource(path, false, bus);
@@ -1927,21 +2171,30 @@ export class AudioDirector {
         const targetVol = bus !== undefined ? clampedVol : clampedVol * trackGain;
         if (prev !== undefined && prev.path === path && prev.track === track) {
             prev.volume = clampedVol;
-            if (prev.source !== undefined && Math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS) {
-                prev.source.volume = targetVol;
-                prev.lastAppliedVol = targetVol;
+            const alive = (prev.source !== undefined && prev.source.playing) || prev.handler !== undefined;
+            if (alive) {
+                if (prev.source !== undefined && Math.abs(prev.lastAppliedVol - targetVol) >= VOL_EPS) {
+                    prev.source.volume = targetVol;
+                    prev.lastAppliedVol = targetVol;
+                }
+                return false;
             }
+            if (this.appSuspended || this.clockSec - prev.lastRetryAt < LOOP_RETRY_DELAY_SEC) {
+                return false;
+            }
+            prev.lastRetryAt = this.clockSec;
+            this.resyncSingleLoop(prev);
             return false;
         }
         if (prev !== undefined) {
-            this.stopLoop(loopId, 0);
+            this.stopLoop(loopId, 0.05);
         }
 
         let source: AudioSource.Type | undefined;
         let handler: number | undefined;
         let playedBackend = false;
         let lastAppliedVol = -1;
-        if (path !== "" && Content.exist(path)) {
+        if (!this.appSuspended && path !== "" && Content.exist(path)) {
             const created = safeCreateSource(path, false, bus);
             if (created !== undefined) {
                 created.looping = true;
@@ -1973,6 +2226,7 @@ export class AudioDirector {
             lastAppliedVol,
             source,
             handler,
+            lastRetryAt: this.clockSec,
         };
         this.recordLog({
             tick,
@@ -1994,8 +2248,12 @@ export class AudioDirector {
             return;
         }
         if (entry.source !== undefined) {
-            entry.source.stop(fadeTime);
-            entry.source.removeFromParent(true);
+            if (fadeTime > 0.01) {
+                this.retireSource(entry.source, fadeTime);
+            } else {
+                entry.source.stop(0);
+                entry.source.removeFromParent(true);
+            }
         }
         if (entry.handler !== undefined && typeof Audio !== "undefined" && typeof Audio.stop === "function") {
             Audio.stop(entry.handler);
@@ -2021,32 +2279,92 @@ export class AudioDirector {
 
     /**
      * 应用切后台 / 窗口失焦系统级软挂起（防爆音版）：
-     * - 挂起：先把 7 条总线在 SUSPEND_FADE_OUT_SEC 内淡到 0，淡完才真正 freeze SoLoud 声部；
-     *   （直接在播放中途 setPauseAllCurrent(true) 会把波形瞬断成 0，正是焦点切换「咚」的来源）
-     * - 恢复：先 unfreeze（此刻总线增益仍为 0，不会爆），先把暂停 duck 目标落定，再淡入；
+     * - 桌面失焦（immediate=false）：先把 7 条总线在 SUSPEND_FADE_OUT_SEC 内淡到 0，
+     *   再等待 SUSPEND_SILENCE_HOLD_SEC 让音频线程刷空零帧后才真正 freeze SoLoud 声部；
+     * - 移动端切后台 / Web 隐藏页（immediate=true）：主循环会被 OS 立即冻结，先同步置零总线再立刻 freeze；
+     * - 恢复：先落定暂停 duck 目标并确保总线为 0，再 unfreeze，补起挂起期间延后的音轨，再 200ms 淡入；
      * - 幂等：重复调用不改变状态；任何异常路径都不会把引擎留在「已挂起」状态。
      */
-    setAppSuspended(suspended: boolean): void {
+    setAppSuspended(suspended: boolean, immediate: boolean = false): void {
         if (this.appSuspended === suspended) {
+            // 已处于挂起淡出中途时若收到 OS 级 immediate 后台冻结，立刻收口静音并 freeze
+            if (suspended && immediate && (this.suspendGain > 0.0001 || this.suspendPausePending)) {
+                this.suspendGain = 0;
+                this.suspendTarget = 0;
+                this.suspendPausePending = false;
+                this.suspendHoldTimer = 0;
+                this.syncAllBusGains();
+                this.setSoLoudPaused(true);
+                this.diagEvent("suspend-immediate");
+                this.flushDiag();
+            }
             return;
         }
         this.appSuspended = suspended;
         this.suspendTarget = suspended ? 0 : 1;
         if (suspended) {
-            // 先走淡出；淡到 0 后再 freeze（见 update -> advanceSuspendFade）
+            if (immediate) {
+                this.suspendGain = 0;
+                this.suspendPausePending = false;
+                this.suspendHoldTimer = 0;
+                this.syncAllBusGains();
+                this.setSoLoudPaused(true);
+                this.diagEvent("suspend-immediate");
+                this.flushDiag();
+                return;
+            }
+            // 先走淡出；淡到 0 并刷出一块零帧后再 freeze（见 update -> advanceSuspendFade）
             this.suspendPausePending = true;
+            this.suspendHoldTimer = 0;
             this.diagEvent("suspend");
             // 切后台后主循环可能停摆：挂起事件必须立刻落盘，供下一次复现定位
             this.flushDiag();
             return;
         }
         this.suspendPausePending = false;
-        // 1) 解冻声部：此时 suspendGain≈0，总线全静音，解冻不会产生任何台阶
-        this.setSoLoudPaused(false);
-        // 2) 先把暂停态目标音量直接落定（否则恢复瞬间音乐会以 100% 音量冲出再被压暗）
+        this.suspendHoldTimer = 0;
+        // 1) 先落定暂停态目标音量并同步总线（此刻 suspendGain≈0，总线全静音）
         this.bgmPauseGain = this.paused ? 0.42 : 1.0;
         this.syncAllBusGains();
+        // 2) 解冻声部：此时总线为 0，解冻不会产生任何台阶
+        this.setSoLoudPaused(false);
+        // 3) 补起挂起期间被延迟启动的 BGM / 循环 / 环境轨（同样在 suspendGain≈0 下起播再淡入）
+        this.resyncAfterResume();
         this.diagEvent("resume");
+    }
+
+    /** 是否正处于失焦软淡出/静音等待期间（期间桌面端不应切入 App.idled，否则主循环阻塞卡死淡出） */
+    isSuspendFadingOut(): boolean {
+        return this.appSuspended && (this.suspendGain > 0.0001 || this.suspendPausePending);
+    }
+
+    private resyncAfterResume(): void {
+        this.resyncLoopMap(this.activeLoops);
+        this.resyncLoopMap(this.sceneAmbSlots);
+        if (this.menuAmbSlot !== undefined) {
+            this.resyncSingleLoop(this.menuAmbSlot);
+        }
+        if (this.bgmCurrent !== undefined) {
+            const slot = this.bgmCurrent;
+            const stillPlaying = slot.source !== undefined && slot.source.playing;
+            const shouldStart = slot.looping || !slot.startedOnce;
+            if (!stillPlaying && slot.handler === undefined && shouldStart && slot.path !== "" && Content.exist(slot.path)) {
+                if (!this.startBgmSlotSource(slot)) {
+                    slot.retryAt = this.clockSec + BGM_RETRY_DELAY_SEC;
+                }
+            } else {
+                this.applyBgmSlotGain(slot);
+            }
+        }
+        if (this.bgmLayer !== undefined && this.bgmLayer.targetMix > 0.01) {
+            const layer = this.bgmLayer;
+            const stillPlaying = layer.source !== undefined && layer.source.playing;
+            if (!stillPlaying && layer.handler === undefined && layer.path !== "" && Content.exist(layer.path)) {
+                this.startBgmLayerSource(layer);
+            } else {
+                this.applyBgmLayerGain(layer);
+            }
+        }
     }
 
     /** 当前挂起淡出增益（0..1，验收钩子用） */
@@ -2077,15 +2395,21 @@ export class AudioDirector {
             this.suspendGain = clamp01(this.suspendGain + (fadingOut ? -step : step));
             if (fadingOut && this.suspendGain <= 0.0001) {
                 this.suspendGain = 0;
-                if (this.suspendPausePending) {
-                    this.suspendPausePending = false;
-                    // 输出此刻已衰减为 0，再冻结声部就不会有可闻台阶
-                    this.setSoLoudPaused(true);
+                if (this.suspendPausePending && this.suspendHoldTimer <= 0) {
+                    // 先让本帧 syncAllBusGains() 写入 0.0，再等待至少 1-2 个音频块渲染后再 freeze
+                    this.suspendHoldTimer = SUSPEND_SILENCE_HOLD_SEC;
                 }
             } else if (!fadingOut && this.suspendGain >= 0.9999) {
                 this.suspendGain = 1;
             }
             this.syncAllBusGains();
+        } else if (this.appSuspended && this.suspendPausePending && this.suspendGain <= 0.0001) {
+            this.suspendHoldTimer -= safeDt;
+            if (this.suspendHoldTimer <= 0) {
+                this.suspendHoldTimer = 0;
+                this.suspendPausePending = false;
+                this.setSoLoudPaused(true);
+            }
         }
         return !(this.appSuspended && this.suspendGain <= 0.0001 && !this.suspendPausePending);
     }
@@ -2100,9 +2424,10 @@ export class AudioDirector {
         for (i = 0; i < this.activeSources.length; i++) {
             const src = this.activeSources[i];
             if (src.playing) {
-                src.stop(0);
+                this.retireSource(src, 0.04);
+            } else {
+                src.removeFromParent(true);
             }
-            src.removeFromParent(true);
         }
         this.activeSources = [];
 
@@ -2118,7 +2443,7 @@ export class AudioDirector {
             loopIds.push(id);
         }
         for (i = 0; i < loopIds.length; i++) {
-            this.stopLoop(loopIds[i], 0);
+            this.stopLoop(loopIds[i], 0.06);
         }
 
         const ambIds: string[] = [];
@@ -2126,7 +2451,7 @@ export class AudioDirector {
             ambIds.push(id);
         }
         for (i = 0; i < ambIds.length; i++) {
-            this.stopSceneAmbience(ambIds[i], 0);
+            this.stopSceneAmbience(ambIds[i], 0.06);
         }
 
         this.dedupeSet = {};
@@ -2537,8 +2862,7 @@ export class AudioDirector {
             let d = 0;
             for (d = 0; d < drop; d++) {
                 const old = this.activeSources[d];
-                old.stop(0);
-                old.removeFromParent(true);
+                this.retireSource(old, 0.03);
             }
             let k = 0;
             for (k = 0; k < maxKeep; k++) {

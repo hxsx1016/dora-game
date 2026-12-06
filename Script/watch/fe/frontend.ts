@@ -152,6 +152,10 @@ export class WatchFrontend {
         };
         this.menus.onAudioSettingsChanged = (inp: Input) => {
             this.audio.applyUserVolumes(inp.settings);
+            if (inp.settings.muted && !this.audio.isAllMuted()) {
+                inp.settings.muted = false;
+                saveControlSettings(inp.settings);
+            }
         };
         this.menus.onAssistSettingsChanged = (inp: Input) => {
             this.contract.setAssistHintsEnabled(inp.settings.assistHints);
@@ -1046,6 +1050,11 @@ export class WatchFrontend {
             }
         }
         this.roguelikeUi.update(ctx);
+
+        // 单点汇总慢时音频聚焦系数（换弹慢时 + 肉鸽展卷/行军札记），消除双插件 60Hz 互掐
+        const reloadScale = view.reloadSession.active ? Math.max(0.25, Math.min(1, view.timeScale)) : 1.0;
+        const focusScale = Math.max(0.25, Math.min(1, this.roguelikeUi.getFocusScale()));
+        this.audio.setWorldPlaySpeed(Math.min(reloadScale, focusScale));
 
         if (!p.paused) {
             this.time += worldDt;

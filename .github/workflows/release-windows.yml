@@ -58,7 +58,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/patched-dora-d3d12/Dora.exe
-          key: dora-win-patched-${{ env.DORA_VERSION }}-d3d12-${{ hashFiles('tools/patches/dora-windows-ux.patch') }}
+          key: dora-win-patched-${{ env.DORA_VERSION }}-d3d12-${{ hashFiles('tools/patches/*.patch') }}
 
       - name: Setup Python
         if: steps.dora-cache.outputs.cache-hit != 'true'
@@ -95,7 +95,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $patchFile = (Resolve-Path "tools/patches/dora-windows-ux.patch").Path
+          $patchFiles = @(
+            (Resolve-Path "tools/patches/dora-windows-ux.patch").Path,
+            (Resolve-Path "tools/patches/dora-audio-safety.patch").Path
+          )
           $srcDir = Join-Path $env:RUNNER_TEMP "dora-src-d3d12"
           $outDir = Join-Path $env:RUNNER_TEMP "patched-dora-d3d12"
           New-Item -ItemType Directory -Path $outDir -Force | Out-Null
@@ -105,10 +108,12 @@ jobs:
 
           Push-Location $srcDir
           try {
-            git apply --check $patchFile
-            if ($LASTEXITCODE -ne 0) { throw "dora-windows-ux.patch failed --check" }
-            git apply $patchFile
-            if ($LASTEXITCODE -ne 0) { throw "dora-windows-ux.patch failed to apply" }
+            foreach ($pf in $patchFiles) {
+              git apply --check $pf
+              if ($LASTEXITCODE -ne 0) { throw "$pf failed --check" }
+              git apply $pf
+              if ($LASTEXITCODE -ne 0) { throw "$pf failed to apply" }
+            }
             git diff --stat
 
             Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
