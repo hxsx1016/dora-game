@@ -5,7 +5,7 @@ local __TS__StringSplit = ____lualib.__TS__StringSplit -- 1
 local __TS__Number = ____lualib.__TS__Number -- 1
 local __TS__ParseInt = ____lualib.__TS__ParseInt -- 1
 local ____exports = {} -- 1
-local safeSigOf, trimUnusedCache, refreshViewportIfSafeChanged, randomRunSeed, syncPowerMode, onFirstUserGesture, toggleFullscreen, slotDisplayName, quitGame, canSaveSession, clearSessionForRestart, exportSessionWithMeta, sessionMilestoneSignature, saveCurrentSession, saveToManualSlot, deleteSaveSlotById, isScriptedPhaseLocked, resetGateHpBeforeRetry, continueOfficialStory, loadOfficialSlot, flushProfile, flushProfileOnFrame, clearFinishedAutosave, officialStartIndex, enterPlayRoom, startTutorialStage, applySize, syncFrameAdapters, renderTouchOverlay, tick, registerPlay, ensurePlay, applyRoomTransition, tickFrontend, root, storyRun, profile, profileStatus, current, viewW, viewH, input, play, fe, clock, stageVp, menuVp, testViewportOverride, audioUnlocked, appClock, runPlaySeconds, autosaveTimer, AUTOSAVE_INTERVAL_AFTER_WRITE, autosaveCooldown, autosaveRetryAt, profileRetryAt, finishedAutosaveRetryAt, lastAutosaveSig, windowFocused, lastKbmActivitySeq, lastAppliedIdle, pendingWinSizeSaveTimer, startupNoticeShown, lastSafeSig, safeProbeTimer -- 1
+local safeSigOf, trimUnusedCache, refreshViewportIfSafeChanged, randomRunSeed, runWindowFitProbe, syncPowerMode, onFirstUserGesture, toggleFullscreen, slotDisplayName, quitGame, canSaveSession, clearSessionForRestart, exportSessionWithMeta, sessionMilestoneSignature, saveCurrentSession, saveToManualSlot, deleteSaveSlotById, isScriptedPhaseLocked, resetGateHpBeforeRetry, continueOfficialStory, loadOfficialSlot, flushProfile, flushProfileOnFrame, clearFinishedAutosave, officialStartIndex, enterPlayRoom, startTutorialStage, applySize, syncFrameAdapters, renderTouchOverlay, tick, registerPlay, ensurePlay, applyRoomTransition, tickFrontend, root, storyRun, profile, profileStatus, current, viewW, viewH, input, play, fe, clock, stageVp, menuVp, testViewportOverride, audioUnlocked, appClock, runPlaySeconds, autosaveTimer, AUTOSAVE_INTERVAL_AFTER_WRITE, autosaveCooldown, autosaveRetryAt, profileRetryAt, finishedAutosaveRetryAt, lastAutosaveSig, windowFocused, lastKbmActivitySeq, lastAppliedIdle, pendingWinSizeSaveTimer, pendingWindowFitProbe, startupNoticeShown, lastSafeSig, safeProbeTimer, WINDOW_FIT_MARGIN_W, WINDOW_FIT_MARGIN_H, WINDOW_FIT_MIN_W, WINDOW_FIT_MIN_H, WINDOW_FIT_MAX -- 1
 local ____Dora = require("Dora") -- 1
 local App = ____Dora.App -- 1
 local Cache = ____Dora.Cache -- 1
@@ -66,1273 +66,1256 @@ local loadSlot = ____save.loadSlot -- 28
 local saveSlot = ____save.saveSlot -- 28
 local deleteSlot = ____save.deleteSlot -- 28
 local nowUnixSeconds = ____save.nowUnixSeconds -- 28
-function safeSigOf(s) -- 71
-	return (((((tostring(s.left) .. ",") .. tostring(s.right)) .. ",") .. tostring(s.top)) .. ",") .. tostring(s.bottom) -- 72
-end -- 72
-function trimUnusedCache() -- 75
-	do -- 75
-		pcall(function() -- 75
-			Cache:removeUnused() -- 77
-		end) -- 77
-	end -- 77
-	if fe ~= nil then -- 77
-		fe.audio:prewarmUiAudio() -- 81
-	end -- 81
-end -- 81
-function refreshViewportIfSafeChanged() -- 84
-	if root == nil or viewW <= 0 or viewH <= 0 then -- 84
-		return -- 86
-	end -- 86
-	local probe = computeStageViewport(viewW, viewH, input and input.settings.aspectMode) -- 88
-	local sig = safeSigOf(probe.safe) -- 89
-	if sig ~= lastSafeSig or probe.portraitScale ~= stageVp.portraitScale or probe.isPortrait ~= stageVp.isPortrait or probe.stageX ~= stageVp.stageX or probe.stageY ~= stageVp.stageY or probe.stageW ~= stageVp.stageW or probe.stageH ~= stageVp.stageH then -- 89
-		applySize() -- 97
-	end -- 97
-end -- 97
-function randomRunSeed() -- 101
-	return math.max( -- 102
-		1, -- 102
-		math.floor(math.abs(App.rand)) % 2147483646 -- 102
-	) -- 102
-end -- 102
-function syncPowerMode() -- 130
-	if not isDesktopNative() then -- 130
-		return -- 132
-	end -- 132
-	local wantIdle = not windowFocused -- 135
-	if lastAppliedIdle == wantIdle then -- 135
-		return -- 137
-	end -- 137
-	lastAppliedIdle = wantIdle -- 139
-	do -- 139
-		pcall(function() -- 139
-			App.idled = wantIdle -- 141
-		end) -- 141
-	end -- 141
-end -- 141
-function onFirstUserGesture() -- 147
-	if audioUnlocked or fe == nil then -- 147
-		return -- 149
-	end -- 149
-	audioUnlocked = true -- 151
-	fe.audio:unlockAndResyncAfterGesture() -- 152
-end -- 152
-function toggleFullscreen() -- 155
-	if not canToggleFullscreen() then -- 155
-		return false -- 157
-	end -- 157
-	do -- 157
-		local function ____catch() -- 157
-			return true, false -- 168
-		end -- 168
-		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 168
-			local next = not App.fullScreen -- 160
-			App.fullScreen = next -- 161
-			if input ~= nil then -- 161
-				input.settings.fullscreen = next -- 163
-				saveControlSettings(input.settings) -- 164
-			end -- 164
-			return true, next -- 166
-		end) -- 166
-		if not ____try then -- 166
-			____hasReturned, ____returnValue = ____catch() -- 166
-		end -- 166
-		if ____hasReturned then -- 166
+function safeSigOf(s) -- 73
+	return (((((tostring(s.left) .. ",") .. tostring(s.right)) .. ",") .. tostring(s.top)) .. ",") .. tostring(s.bottom) -- 74
+end -- 74
+function trimUnusedCache() -- 77
+	do -- 77
+		pcall(function() -- 77
+			Cache:removeUnused() -- 79
+		end) -- 79
+	end -- 79
+	if fe ~= nil then -- 79
+		fe.audio:prewarmUiAudio() -- 83
+	end -- 83
+end -- 83
+function refreshViewportIfSafeChanged() -- 86
+	if root == nil or viewW <= 0 or viewH <= 0 then -- 86
+		return -- 88
+	end -- 88
+	local probe = computeStageViewport(viewW, viewH, input and input.settings.aspectMode) -- 90
+	local sig = safeSigOf(probe.safe) -- 91
+	if sig ~= lastSafeSig or probe.portraitScale ~= stageVp.portraitScale or probe.isPortrait ~= stageVp.isPortrait or probe.stageX ~= stageVp.stageX or probe.stageY ~= stageVp.stageY or probe.stageW ~= stageVp.stageW or probe.stageH ~= stageVp.stageH then -- 91
+		applySize() -- 99
+	end -- 99
+end -- 99
+function randomRunSeed() -- 103
+	return math.max( -- 104
+		1, -- 104
+		math.floor(math.abs(App.rand)) % 2147483646 -- 104
+	) -- 104
+end -- 104
+--- 根据窗口位置推断桌面尺寸，把超出桌面的窗口尺寸钳回可见范围；无需调整时返回 undefined。
+function ____exports.fitWindowSizeToDesktop(winW, winH, posX, posY) -- 118
+	if not (winW > 0) or not (winH > 0) then -- 118
+		return nil -- 120
+	end -- 120
+	local fitW = winW -- 122
+	local fitH = winH -- 123
+	if posX < -2 then -- 123
+		local desktopW = math.floor(posX * 2 + winW + 0.5) -- 126
+		if desktopW >= WINDOW_FIT_MIN_W and desktopW <= WINDOW_FIT_MAX and desktopW < fitW then -- 126
+			fitW = math.max(WINDOW_FIT_MIN_W, desktopW - WINDOW_FIT_MARGIN_W) -- 128
+		end -- 128
+	end -- 128
+	if posY < -2 then -- 128
+		local desktopH = math.floor(posY * 2 + winH + 0.5) -- 132
+		if desktopH >= WINDOW_FIT_MIN_H and desktopH <= WINDOW_FIT_MAX and desktopH < fitH then -- 132
+			fitH = math.max(WINDOW_FIT_MIN_H, desktopH - WINDOW_FIT_MARGIN_H) -- 134
+		end -- 134
+	end -- 134
+	if fitW >= winW - 1 and fitH >= winH - 1 then -- 134
+		return nil -- 138
+	end -- 138
+	return Size( -- 140
+		math.floor(fitW + 0.5), -- 140
+		math.floor(fitH + 0.5) -- 140
+	) -- 140
+end -- 118
+function runWindowFitProbe(frameDt) -- 150
+	if pendingWindowFitProbe < 0 then -- 150
+		return -- 152
+	end -- 152
+	pendingWindowFitProbe = pendingWindowFitProbe - frameDt -- 154
+	if pendingWindowFitProbe > 0 then -- 154
+		return -- 156
+	end -- 156
+	pendingWindowFitProbe = -1 -- 158
+	do -- 158
+		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 158
+			if App.fullScreen then -- 158
+				return true -- 161
+			end -- 161
+			local ws = App.winSize -- 163
+			local pos = App.winPosition -- 164
+			local fitted = ____exports.fitWindowSizeToDesktop(ws.width, ws.height, pos.x, pos.y) -- 165
+			if fitted == nil then -- 165
+				return true -- 167
+			end -- 167
+			App.winSize = fitted -- 169
+			if input ~= nil then -- 169
+				input.settings.winWidth = math.floor(fitted.width + 0.5) -- 171
+				input.settings.winHeight = math.floor(fitted.height + 0.5) -- 172
+				saveControlSettings(input.settings) -- 173
+			end -- 173
+			if fe ~= nil and ws.width > 0 and fitted.width < ws.width * 0.85 then -- 173
+				fe:showToast("窗口超出屏幕，已自动缩小", 3.5) -- 176
+			end -- 176
+		end) -- 176
+		if ____try and ____hasReturned then -- 176
 			return ____returnValue -- 159
 		end -- 159
 	end -- 159
 end -- 159
-function slotDisplayName(slot) -- 172
-	if slot == "auto" then -- 172
-		return "自动存档" -- 173
-	end -- 173
-	if slot == 1 then -- 173
-		return "档案一" -- 174
-	end -- 174
-	if slot == 2 then -- 174
-		return "档案二" -- 175
-	end -- 175
-	return "档案三" -- 176
-end -- 176
-function quitGame(saveBeforeQuit) -- 179
-	if saveBeforeQuit == nil then -- 179
-		saveBeforeQuit = true -- 179
-	end -- 179
-	flushProfile() -- 180
-	if saveBeforeQuit then -- 180
-		saveCurrentSession() -- 181
-	end -- 181
-	if input ~= nil and isDesktopNative() then -- 181
-		do -- 181
-			pcall(function() -- 181
-				input.settings.fullscreen = App.fullScreen -- 184
-				if not App.fullScreen then -- 184
-					local ws = App.winSize -- 186
-					if ws.width >= 640 and ws.height >= 360 then -- 186
-						input.settings.winWidth = math.floor(ws.width + 0.5) -- 188
-						input.settings.winHeight = math.floor(ws.height + 0.5) -- 189
-					end -- 189
-				end -- 189
-				saveControlSettings(input.settings) -- 192
-			end) -- 192
-		end -- 192
-	end -- 192
-	if input ~= nil then -- 192
-		input:clearTransient(false) -- 197
-	end -- 197
-	if fe ~= nil then -- 197
-		fe.audio:stopRoomTransient() -- 199
-	end -- 199
-	if not canQuitApp() then -- 199
-		current = 0 -- 203
-		play = nil -- 204
-		clock:reset() -- 205
-		if fe ~= nil then -- 205
-			fe.audio:stopRoomTransient() -- 207
-			fe.screen = "title" -- 208
-			fe.menus:resetInput() -- 209
-		end -- 209
-		return -- 211
-	end -- 211
-	App:shutdown() -- 213
-end -- 213
-function canSaveSession() -- 330
-	if fe == nil or play == nil or storyRun == nil then -- 330
-		return false -- 332
-	end -- 332
-	local pausedChapters = fe.screen == "chapters" and play.paused and fe.menus:isChoosingChapterFromPause() -- 334
-	if fe.screen ~= "play" and not pausedChapters then -- 334
-		return false -- 336
-	end -- 336
-	if storyRun.source ~= "official" or play.run.source ~= "official" or play.run.finished then -- 336
-		return false -- 339
-	end -- 339
-	if play.room.key == "tutorial" or play.room.key == "museum" or play.room.key == "tower" and play.phase == "tower-end" then -- 339
-		return false -- 342
-	end -- 342
-	return true -- 344
-end -- 344
-function clearSessionForRestart(profileSaved) -- 348
-	if profileSaved == nil then -- 348
-		profileSaved = flushProfile() -- 348
-	end -- 348
-	if not profileSaved then -- 348
-		if fe ~= nil then -- 348
-			fe:showToast("档案保存失败，已保留自动存档", 3) -- 350
-		end -- 350
-		return false -- 351
-	end -- 351
-	if not clearSession() then -- 351
-		if fe ~= nil then -- 351
-			fe:showToast("清理自动存档失败，请检查目录写权限后重试", 3) -- 354
-		end -- 354
-		return false -- 355
-	end -- 355
-	if fe ~= nil then -- 355
-		fe.menus:refreshSaveSlots() -- 357
-	end -- 357
-	return true -- 358
-end -- 358
-function exportSessionWithMeta() -- 361
-	if play == nil then -- 361
-		return nil -- 363
-	end -- 363
-	local snap = play:exportSession() -- 365
-	snap.savedAt = nowUnixSeconds() -- 366
-	snap.playSeconds = math.max( -- 367
-		0, -- 367
-		math.floor(runPlaySeconds) -- 367
-	) -- 367
-	return snap -- 368
-end -- 368
-function sessionMilestoneSignature(p) -- 371
-	local inv = p.run.inventory -- 372
-	local takenCount = 0 -- 373
-	for k in pairs(p.run.taken) do -- 374
-		if p.run.taken[k] == true then -- 374
-			takenCount = takenCount + 1 -- 375
-		end -- 375
-	end -- 375
-	local segCount = 0 -- 377
-	for k in pairs(p.run.story.segments) do -- 378
-		if p.run.story.segments[k] == true then -- 378
-			segCount = segCount + 1 -- 379
-		end -- 379
-	end -- 379
-	return (((((((((((((((((((((((((((((p.room.key .. "|") .. tostring(p.checkpoint)) .. "|") .. p.phase) .. "|") .. tostring(p.run.story.hp)) .. "|") .. p.run.story.route) .. "|") .. tostring(inv.wood)) .. ":") .. tostring(inv.bell)) .. ":") .. tostring(inv.scrap)) .. ":") .. tostring(inv.wedge)) .. ":") .. tostring(inv.ammo)) .. "|") .. tostring(takenCount)) .. ":") .. tostring(segCount)) .. "|") .. (p.cartDocked and "1" or "0")) .. "|") .. (p.hasBottle and "1" or "0")) .. "|") .. (p.passed and "1" or "0")) .. "|") .. p.equippedWeapon -- 381
-end -- 381
-function saveCurrentSession() -- 394
-	if not canSaveSession() or play == nil then -- 394
-		return false -- 396
-	end -- 396
-	local snap = exportSessionWithMeta() -- 398
-	if snap == nil then -- 398
-		return false -- 400
-	end -- 400
-	local ok = saveSession(snap) -- 402
-	play.sessionDirty = not ok -- 403
-	autosaveRetryAt = ok and 0 or appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 404
-	if ok then -- 404
-		autosaveTimer = 0 -- 406
-		autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE -- 407
-		lastAutosaveSig = sessionMilestoneSignature(play) -- 408
-	end -- 408
-	if fe ~= nil then -- 408
-		fe.menus:refreshSaveSlots() -- 410
+function syncPowerMode() -- 208
+	if not isDesktopNative() then -- 208
+		return -- 210
+	end -- 210
+	local wantIdle = not windowFocused -- 213
+	if lastAppliedIdle == wantIdle then -- 213
+		return -- 215
+	end -- 215
+	lastAppliedIdle = wantIdle -- 217
+	do -- 217
+		pcall(function() -- 217
+			App.idled = wantIdle -- 219
+		end) -- 219
+	end -- 219
+end -- 219
+function onFirstUserGesture() -- 225
+	if audioUnlocked or fe == nil then -- 225
+		return -- 227
+	end -- 227
+	audioUnlocked = true -- 229
+	fe.audio:unlockAndResyncAfterGesture() -- 230
+end -- 230
+function toggleFullscreen() -- 233
+	if not canToggleFullscreen() then -- 233
+		return false -- 235
+	end -- 235
+	do -- 235
+		local function ____catch() -- 235
+			return true, false -- 246
+		end -- 246
+		local ____try, ____hasReturned, ____returnValue = pcall(function() -- 246
+			local next = not App.fullScreen -- 238
+			App.fullScreen = next -- 239
+			if input ~= nil then -- 239
+				input.settings.fullscreen = next -- 241
+				saveControlSettings(input.settings) -- 242
+			end -- 242
+			return true, next -- 244
+		end) -- 244
+		if not ____try then -- 244
+			____hasReturned, ____returnValue = ____catch() -- 244
+		end -- 244
+		if ____hasReturned then -- 244
+			return ____returnValue -- 237
+		end -- 237
+	end -- 237
+end -- 237
+function slotDisplayName(slot) -- 250
+	if slot == "auto" then -- 250
+		return "自动存档" -- 251
+	end -- 251
+	if slot == 1 then -- 251
+		return "档案一" -- 252
+	end -- 252
+	if slot == 2 then -- 252
+		return "档案二" -- 253
+	end -- 253
+	return "档案三" -- 254
+end -- 254
+function quitGame(saveBeforeQuit) -- 257
+	if saveBeforeQuit == nil then -- 257
+		saveBeforeQuit = true -- 257
+	end -- 257
+	flushProfile() -- 258
+	if saveBeforeQuit then -- 258
+		saveCurrentSession() -- 259
+	end -- 259
+	if input ~= nil and isDesktopNative() then -- 259
+		do -- 259
+			pcall(function() -- 259
+				input.settings.fullscreen = App.fullScreen -- 262
+				if not App.fullScreen then -- 262
+					local ws = App.winSize -- 264
+					if ws.width >= 640 and ws.height >= 360 then -- 264
+						input.settings.winWidth = math.floor(ws.width + 0.5) -- 266
+						input.settings.winHeight = math.floor(ws.height + 0.5) -- 267
+					end -- 267
+				end -- 267
+				saveControlSettings(input.settings) -- 270
+			end) -- 270
+		end -- 270
+	end -- 270
+	if input ~= nil then -- 270
+		input:clearTransient(false) -- 275
+	end -- 275
+	if fe ~= nil then -- 275
+		fe.audio:stopRoomTransient() -- 277
+	end -- 277
+	if not canQuitApp() then -- 277
+		current = 0 -- 281
+		play = nil -- 282
+		clock:reset() -- 283
+		if fe ~= nil then -- 283
+			fe.audio:stopRoomTransient() -- 285
+			fe.screen = "title" -- 286
+			fe.menus:resetInput() -- 287
+		end -- 287
+		return -- 289
+	end -- 289
+	App:shutdown() -- 291
+end -- 291
+function canSaveSession() -- 408
+	if fe == nil or play == nil or storyRun == nil then -- 408
+		return false -- 410
 	end -- 410
-	return ok -- 411
-end -- 411
-function saveToManualSlot(slot) -- 414
-	if not canSaveSession() or play == nil then -- 414
-		if fe ~= nil then -- 414
-			fe:showToast("当前段落无法手动存档", 2) -- 416
-		end -- 416
+	local pausedChapters = fe.screen == "chapters" and play.paused and fe.menus:isChoosingChapterFromPause() -- 412
+	if fe.screen ~= "play" and not pausedChapters then -- 412
+		return false -- 414
+	end -- 414
+	if storyRun.source ~= "official" or play.run.source ~= "official" or play.run.finished then -- 414
 		return false -- 417
 	end -- 417
-	local snap = exportSessionWithMeta() -- 419
-	if snap == nil then -- 419
-		return false -- 421
-	end -- 421
-	local ok = saveSlot(slot, snap) -- 423
-	if fe ~= nil then -- 423
-		fe.menus:refreshSaveSlots() -- 424
-	end -- 424
-	if ok then -- 424
-		if fe ~= nil then -- 424
-			fe:showToast( -- 426
-				"已保存至" .. slotDisplayName(slot), -- 426
-				2 -- 426
-			) -- 426
-		end -- 426
-	else -- 426
+	if play.room.key == "tutorial" or play.room.key == "museum" or play.room.key == "tower" and play.phase == "tower-end" then -- 417
+		return false -- 420
+	end -- 420
+	return true -- 422
+end -- 422
+function clearSessionForRestart(profileSaved) -- 426
+	if profileSaved == nil then -- 426
+		profileSaved = flushProfile() -- 426
+	end -- 426
+	if not profileSaved then -- 426
 		if fe ~= nil then -- 426
-			fe:showToast("保存失败，请检查目录写权限", 2.4) -- 428
+			fe:showToast("档案保存失败，已保留自动存档", 3) -- 428
 		end -- 428
-	end -- 428
-	return ok -- 430
-end -- 430
-function deleteSaveSlotById(slot) -- 433
-	local ok = deleteSlot(slot) -- 434
-	if fe ~= nil then -- 434
+		return false -- 429
+	end -- 429
+	if not clearSession() then -- 429
+		if fe ~= nil then -- 429
+			fe:showToast("清理自动存档失败，请检查目录写权限后重试", 3) -- 432
+		end -- 432
+		return false -- 433
+	end -- 433
+	if fe ~= nil then -- 433
 		fe.menus:refreshSaveSlots() -- 435
 	end -- 435
-	if fe ~= nil then -- 435
-		fe:showToast( -- 436
-			ok and "已删除" .. slotDisplayName(slot) or "删除存档失败", -- 436
-			2 -- 436
-		) -- 436
-	end -- 436
-	return ok -- 437
-end -- 437
-function isScriptedPhaseLocked(roomKey, phase) -- 440
-	if roomKey == "prologue" or roomKey == "city_night" then -- 440
-		if phase == "prologue-wake" or phase == "prologue-shadow" or phase == "prologue-escape" or phase == "prologue-hide" or phase == "prologue-give" then -- 440
-			return true -- 444
-		end -- 444
-	end -- 444
-	if roomKey == "gate" or roomKey == "city_night" then -- 444
-		if phase == "gate-farewell" or phase == "gate-count" or phase == "gate-wait" or phase == "gate-hand" then -- 444
-			return true -- 450
-		end -- 450
-	end -- 450
-	if roomKey == "tower" then -- 450
-		return phase == "tower-given" -- 454
-	end -- 454
-	return false -- 456
-end -- 456
-function resetGateHpBeforeRetry(p) -- 459
-	if (p.room.key == "gate" or p.room.key == "city_night" and (string.find(p.phase, "gate-", nil, true) or 0) - 1 == 0) and not p.storySettled and p.phase ~= "gate-send" and storyRun ~= nil then -- 459
-		local previewHp = p:getGatePreviewHp() -- 462
-		storyRun.story.hp = previewHp > 0 and previewHp or p.maxHp -- 463
-	end -- 463
-end -- 463
-function continueOfficialStory() -- 467
-	return loadOfficialSlot("auto") -- 468
-end -- 468
-function loadOfficialSlot(slot) -- 471
-	if slot == "auto" and (play and play.escortFailed) and play.run.source == "official" and play.sessionDirty then -- 471
-		play:confirmEscortRestart() -- 474
-		applyRoomTransition(play) -- 475
-		if fe ~= nil then -- 475
-			fe.screen = "play" -- 476
-		end -- 476
-		return play -- 477
-	end -- 477
-	local res = loadSlot(slot) -- 479
-	if res.status ~= "ok" or res.state == nil then -- 479
-		if fe ~= nil then -- 479
-			fe.menus:refreshSaveSlots() -- 481
-		end -- 481
-		return nil -- 482
-	end -- 482
-	local s = res.state -- 484
-	local idx = roomIndexByKey(s.roomKey) -- 485
-	if idx < 0 then -- 485
-		return nil -- 487
-	end -- 487
-	autosaveRetryAt = 0 -- 489
-	runPlaySeconds = math.max(0, s.playSeconds or 0) -- 490
-	autosaveTimer = 0 -- 491
-	autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE -- 492
-	lastAutosaveSig = "" -- 493
-	storyRun = createRun(s.seed, "official", profile) -- 494
-	storyRun.checkpoint = s.checkpoint -- 495
-	storyRun.story.route = s.route -- 496
-	storyRun.story.hp = s.hp -- 497
-	storyRun.story.maxHp = s.maxHp -- 498
-	storyRun.story.hpAtGate = s.hpAtGate -- 499
-	storyRun.story.maxHpAtGate = s.maxHpAtGate -- 500
-	storyRun.story.settled = s.settled -- 501
-	storyRun.story.phase = s.phase -- 502
-	storyRun.story.countTick = s.countTick -- 503
-	storyRun.story.phaseTick = s.phaseTick -- 504
-	storyRun.story.handTicks = s.handTicks -- 505
-	storyRun.story.handDone = s.handDone -- 506
-	storyRun.story.lineSaid = s.lineSaid -- 507
-	storyRun.story.tied = s.tied -- 508
-	storyRun.story.carry = s.carry -- 509
-	storyRun.story.escortDone = s.escortDone -- 510
-	storyRun.story.craftedWeapon = s.craftedWeapon -- 511
-	storyRun.story.equippedWeapon = s.equippedWeapon -- 512
-	storyRun.inventory.wood = s.wood -- 513
-	storyRun.inventory.bell = s.bell -- 514
-	storyRun.inventory.scrap = s.scrap -- 515
-	storyRun.inventory.wedge = s.wedge -- 516
-	storyRun.inventory.ammo = s.ammo -- 517
-	storyRun.inventory.shield = s.shield -- 518
-	storyRun.inventory.pass = s.pass -- 519
-	storyRun.inventory.quickbelt = s.quickbelt -- 520
-	local k = 0 -- 521
-	do -- 521
-		k = 0 -- 522
-		while k < #s.taken do -- 522
-			storyRun.taken[s.taken[k + 1]] = true -- 523
-			k = k + 1 -- 522
+	return true -- 436
+end -- 436
+function exportSessionWithMeta() -- 439
+	if play == nil then -- 439
+		return nil -- 441
+	end -- 441
+	local snap = play:exportSession() -- 443
+	snap.savedAt = nowUnixSeconds() -- 444
+	snap.playSeconds = math.max( -- 445
+		0, -- 445
+		math.floor(runPlaySeconds) -- 445
+	) -- 445
+	return snap -- 446
+end -- 446
+function sessionMilestoneSignature(p) -- 449
+	local inv = p.run.inventory -- 450
+	local takenCount = 0 -- 451
+	for k in pairs(p.run.taken) do -- 452
+		if p.run.taken[k] == true then -- 452
+			takenCount = takenCount + 1 -- 453
+		end -- 453
+	end -- 453
+	local segCount = 0 -- 455
+	for k in pairs(p.run.story.segments) do -- 456
+		if p.run.story.segments[k] == true then -- 456
+			segCount = segCount + 1 -- 457
+		end -- 457
+	end -- 457
+	return (((((((((((((((((((((((((((((p.room.key .. "|") .. tostring(p.checkpoint)) .. "|") .. p.phase) .. "|") .. tostring(p.run.story.hp)) .. "|") .. p.run.story.route) .. "|") .. tostring(inv.wood)) .. ":") .. tostring(inv.bell)) .. ":") .. tostring(inv.scrap)) .. ":") .. tostring(inv.wedge)) .. ":") .. tostring(inv.ammo)) .. "|") .. tostring(takenCount)) .. ":") .. tostring(segCount)) .. "|") .. (p.cartDocked and "1" or "0")) .. "|") .. (p.hasBottle and "1" or "0")) .. "|") .. (p.passed and "1" or "0")) .. "|") .. p.equippedWeapon -- 459
+end -- 459
+function saveCurrentSession() -- 472
+	if not canSaveSession() or play == nil then -- 472
+		return false -- 474
+	end -- 474
+	local snap = exportSessionWithMeta() -- 476
+	if snap == nil then -- 476
+		return false -- 478
+	end -- 478
+	local ok = saveSession(snap) -- 480
+	play.sessionDirty = not ok -- 481
+	autosaveRetryAt = ok and 0 or appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 482
+	if ok then -- 482
+		autosaveTimer = 0 -- 484
+		autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE -- 485
+		lastAutosaveSig = sessionMilestoneSignature(play) -- 486
+	end -- 486
+	if fe ~= nil then -- 486
+		fe.menus:refreshSaveSlots() -- 488
+	end -- 488
+	return ok -- 489
+end -- 489
+function saveToManualSlot(slot) -- 492
+	if not canSaveSession() or play == nil then -- 492
+		if fe ~= nil then -- 492
+			fe:showToast("当前段落无法手动存档", 2) -- 494
+		end -- 494
+		return false -- 495
+	end -- 495
+	local snap = exportSessionWithMeta() -- 497
+	if snap == nil then -- 497
+		return false -- 499
+	end -- 499
+	local ok = saveSlot(slot, snap) -- 501
+	if fe ~= nil then -- 501
+		fe.menus:refreshSaveSlots() -- 502
+	end -- 502
+	if ok then -- 502
+		if fe ~= nil then -- 502
+			fe:showToast( -- 504
+				"已保存至" .. slotDisplayName(slot), -- 504
+				2 -- 504
+			) -- 504
+		end -- 504
+	else -- 504
+		if fe ~= nil then -- 504
+			fe:showToast("保存失败，请检查目录写权限", 2.4) -- 506
+		end -- 506
+	end -- 506
+	return ok -- 508
+end -- 508
+function deleteSaveSlotById(slot) -- 511
+	local ok = deleteSlot(slot) -- 512
+	if fe ~= nil then -- 512
+		fe.menus:refreshSaveSlots() -- 513
+	end -- 513
+	if fe ~= nil then -- 513
+		fe:showToast( -- 514
+			ok and "已删除" .. slotDisplayName(slot) or "删除存档失败", -- 514
+			2 -- 514
+		) -- 514
+	end -- 514
+	return ok -- 515
+end -- 515
+function isScriptedPhaseLocked(roomKey, phase) -- 518
+	if roomKey == "prologue" or roomKey == "city_night" then -- 518
+		if phase == "prologue-wake" or phase == "prologue-shadow" or phase == "prologue-escape" or phase == "prologue-hide" or phase == "prologue-give" then -- 518
+			return true -- 522
 		end -- 522
 	end -- 522
-	do -- 522
-		k = 0 -- 525
-		while k < #s.segments do -- 525
-			storyRun.story.segments[s.segments[k + 1]] = true -- 526
-			k = k + 1 -- 525
-		end -- 525
-	end -- 525
-	if s.campaignRoute ~= nil then -- 525
-		storyRun.route = s.campaignRoute -- 529
-	end -- 529
-	if s.joined ~= nil then -- 529
-		storyRun.joined = s.joined -- 532
+	if roomKey == "gate" or roomKey == "city_night" then -- 522
+		if phase == "gate-farewell" or phase == "gate-count" or phase == "gate-wait" or phase == "gate-hand" then -- 522
+			return true -- 528
+		end -- 528
+	end -- 528
+	if roomKey == "tower" then -- 528
+		return phase == "tower-given" -- 532
 	end -- 532
-	if s.c1Latch ~= nil then -- 532
-		storyRun.c1Latch = s.c1Latch -- 535
-	end -- 535
-	if s.c2Latch ~= nil then -- 535
-		storyRun.c2Latch = s.c2Latch -- 538
-	end -- 538
-	if s.props ~= nil then -- 538
-		do -- 538
-			k = 0 -- 541
-			while k < #s.props do -- 541
-				local parts = __TS__StringSplit(s.props[k + 1], ":") -- 542
-				local pid = parts[1] -- 543
-				if pid ~= nil and pid ~= "" then -- 543
-					local ____storyRun_props_42 = storyRun.props -- 545
-					local ____temp_38 -- 546
-					if parts[2] == nil then -- 546
-						____temp_38 = true -- 546
-					else -- 546
-						____temp_38 = parts[2] == "1" -- 546
-					end -- 546
-					local ____temp_40 = parts[3] == nil and 0 or (tonumber(parts[3]) or 0) -- 547
-					local ____temp_41 = parts[4] == "1" -- 548
-					local ____temp_39 -- 549
-					if parts[5] == "1" then -- 549
-						____temp_39 = true -- 549
-					else -- 549
-						____temp_39 = nil -- 549
-					end -- 549
-					____storyRun_props_42[pid] = {broken = ____temp_38, hp = ____temp_40, wedge = ____temp_41, revealed = ____temp_39} -- 545
-				end -- 545
-				k = k + 1 -- 541
-			end -- 541
-		end -- 541
+	return false -- 534
+end -- 534
+function resetGateHpBeforeRetry(p) -- 537
+	if (p.room.key == "gate" or p.room.key == "city_night" and (string.find(p.phase, "gate-", nil, true) or 0) - 1 == 0) and not p.storySettled and p.phase ~= "gate-send" and storyRun ~= nil then -- 537
+		local previewHp = p:getGatePreviewHp() -- 540
+		storyRun.story.hp = previewHp > 0 and previewHp or p.maxHp -- 541
 	end -- 541
-	local stTalents = createStoryTalents(s.seed) -- 554
-	if s.talentSeed ~= nil and s.talentSeed > 0 then -- 554
-		stTalents.randomState = s.talentSeed -- 556
-	end -- 556
-	if s.escortAttempt ~= nil and s.escortAttempt >= 1 then -- 556
-		stTalents.attempt = s.escortAttempt -- 559
-	end -- 559
-	if s.escortVariant ~= nil and s.escortVariant >= 0 then -- 559
-		stTalents.variant = s.escortVariant -- 562
-	end -- 562
-	stTalents.deferred = s.talentDeferred == true -- 564
-	stTalents.room = s.talentRoom or "" -- 565
-	if s.talentRanks ~= nil and #s.talentRanks > 0 then -- 565
-		do -- 565
-			k = 0 -- 567
-			while k < #s.talentRanks do -- 567
-				local parts = __TS__StringSplit(s.talentRanks[k + 1], ":") -- 568
-				local ____temp_43 -- 569
-				if parts[1] ~= nil then -- 569
-					____temp_43 = normalizeLegacyTalent(parts[1]) -- 569
-				else -- 569
-					____temp_43 = nil -- 569
-				end -- 569
-				local norm = ____temp_43 -- 569
-				local rk = parts[2] ~= nil and (tonumber(parts[2]) or 0) or 0 -- 570
-				if norm ~= nil and rk > 0 then -- 570
-					stTalents.ranks[norm] = (stTalents.ranks[norm] or 0) + math.floor(rk) -- 572
-				end -- 572
-				k = k + 1 -- 567
-			end -- 567
-		end -- 567
-	else -- 567
-		stTalents.ranks.vitality = s.talentVitality or 0 -- 577
-		stTalents.ranks.focus = s.talentReload or 0 -- 578
-		stTalents.ranks.guard = s.talentGuard or 0 -- 579
-		stTalents.ranks.salvage = s.talentCraft or 0 -- 580
-	end -- 580
-	if s.talentOffers ~= nil then -- 580
-		do -- 580
-			k = 0 -- 583
-			while k < #s.talentOffers do -- 583
-				local norm = normalizeLegacyTalent(s.talentOffers[k + 1]) -- 584
-				if norm ~= nil then -- 584
-					local ____stTalents_offers_44 = stTalents.offers -- 584
-					____stTalents_offers_44[#____stTalents_offers_44 + 1] = norm -- 586
-				end -- 586
-				k = k + 1 -- 583
-			end -- 583
-		end -- 583
-	end -- 583
-	storyRun.story.talents = stTalents -- 590
-	current = idx -- 591
-	clock:reset() -- 592
-	if fe ~= nil then -- 592
-		fe.screen = "play" -- 594
-	end -- 594
-	play = nil -- 596
-	ensurePlay(s.checkpoint > 0 and ({checkpoint = s.checkpoint}) or nil) -- 597
-	local cur = play -- 598
-	if cur ~= nil then -- 598
-		if s.cartAxle > 0 and cur.room.cart.bodyW > 0 then -- 598
-			cur.cartAxle = s.cartAxle -- 601
-			cur.cartDocked = s.cartDocked -- 602
-		end -- 602
-		if (cur.room.key == "prologue" or cur.room.key == "city_night") and (s.phase == "" or s.phase == "prologue-wake" or s.phase == "prologue-shadow" or s.phase == "prologue-escape" or s.phase == "prologue-hide") then -- 602
-			cur.phase = "prologue-wake" -- 611
-		end -- 611
-		if cur.room.key == "gate" or cur.room.key == "city_night" and (string.find(s.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 611
-			cur:restoreGateSession(s) -- 614
-		end -- 614
-		if cur.room.key == "north_road" and s.playerX ~= nil then -- 614
-			if s.playerX >= 760 then -- 614
-				cur.northCarryDone = true -- 617
-			end -- 617
-			if s.playerX >= 2460 then -- 617
-				cur.northBenchRestDone = true -- 618
-			end -- 618
-		end -- 618
-		if cur.room.key == "village" then -- 618
-			if s.hasBottle == true then -- 618
-				cur.hasBottle = true -- 621
-			end -- 621
-			if s.villagePassed == true then -- 621
-				cur.passed = true -- 622
-			end -- 622
-		end -- 622
-		if (string.find(cur.room.key, "escort", nil, true) or 0) - 1 == 0 and s.route == "soldier" and not cur.craftBench.active and not cur.carryOn then -- 622
-			cur.carryOn = true -- 626
-			storyRun.story.carry = true -- 627
-		end -- 627
-		local scriptedLocked = isScriptedPhaseLocked(cur.room.key, cur.phase) -- 629
-		if not scriptedLocked and s.playerX ~= nil and s.playerX >= 0 then -- 629
-			cur:placeActorSafely(cur.player, s.playerX, s.playerY or 0, s.playerDepth or cur.player.depth) -- 631
-		end -- 631
-		if not scriptedLocked and s.partnerX ~= nil and s.partnerX >= 0 and cur.partner.alive and not cur.carryOn and not ((cur.room.key == "gate" or cur.room.key == "city_night") and (cur.phase == "gate-hold" or cur.phase == "gate-idle")) then -- 631
-			cur:placeActorSafely(cur.partner, s.partnerX, s.partnerY or 0, s.partnerDepth or cur.partner.depth) -- 636
-		end -- 636
-		if s.bracedShieldHp ~= nil and s.bracedShieldHp > 0 then -- 636
-			cur:restoreBracedShield(s.bracedShieldHp) -- 639
-		end -- 639
-		cur:protectResumeNpcOverlap() -- 641
-		cur.cam.x = cur.player.x -- 642
-		cur.cam.y = cur.player.y + 46 -- 643
-		if fe ~= nil then -- 643
-			fe.cam:snap(cur, stageVp.stageW, stageVp.stageH) -- 644
-		end -- 644
-	end -- 644
-	return play -- 646
-end -- 646
-function flushProfile() -- 982
-	local cur = play -- 983
-	if cur ~= nil and cur.archiveDirty then -- 983
-		cur.archiveDirty = false -- 985
-		markProfilePending(profile) -- 986
-	end -- 986
-	local ok = flushSaveProfile() -- 988
-	profileRetryAt = ok and 0 or appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 989
-	if not ok and cur ~= nil then -- 989
-		cur.archiveDirty = true -- 991
-	end -- 991
-	if fe ~= nil then -- 991
-		fe.menus:setArchiveState(profile) -- 993
-	end -- 993
-	return ok -- 994
-end -- 994
-function flushProfileOnFrame() -- 997
-	if profilePending() and appClock < profileRetryAt then -- 997
-		return false -- 998
-	end -- 998
-	return flushProfile() -- 999
-end -- 999
-function clearFinishedAutosave(p) -- 1002
-	if p.run.source ~= "official" or not p.run.finished or finishedAutosaveRetryAt == nil or appClock < finishedAutosaveRetryAt then -- 1002
-		return -- 1004
-	end -- 1004
-	if hasSessionSave() then -- 1004
-		if not clearSession() then -- 1004
-			finishedAutosaveRetryAt = appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 1007
-			return -- 1008
-		end -- 1008
-		if fe ~= nil then -- 1008
-			fe.menus:refreshSaveSlots() -- 1010
-		end -- 1010
-	end -- 1010
-	finishedAutosaveRetryAt = nil -- 1012
-end -- 1012
-function officialStartIndex() -- 1016
-	local mp = profile.museumPhase -- 1017
-	local inMuseum = mp == "well_reflect" or mp == "hall_walk" or mp == "lamp_turn" or mp == "return_cabinet" -- 1018
-	if inMuseum then -- 1018
-		return math.max( -- 1020
-			0, -- 1020
-			roomIndexByKey("museum") -- 1020
-		) -- 1020
-	end -- 1020
-	local cn = roomIndexByKey("city_night") -- 1022
-	return cn >= 0 and cn or 0 -- 1023
-end -- 1023
-function ____exports.applyChapterPreviewRoute(targetRun, roomKey, routeOverride, gatePreset) -- 1026
-	if roomKey == "gate" or roomKey == "city_night" then -- 1026
-		if gatePreset == "injured" then -- 1026
-			targetRun.story.hp = math.max(1, targetRun.story.maxHp - 1) -- 1036
-		end -- 1036
-		return -- 1038
-	end -- 1038
-	if roomKey == "s2-drygoods" or roomKey == "s3-archway" then -- 1038
-		targetRun.joined = true -- 1041
-		return -- 1042
-	end -- 1042
-	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" and routeOverride ~= "soldier" then -- 1042
-		targetRun.story.route = "child" -- 1046
-		targetRun.story.settled = true -- 1047
-		targetRun.story.countTick = 1440 -- 1048
-	elseif roomKey == "gatepath" or roomKey == "north_road" or (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 or roomKey == "tower" and routeOverride == "soldier" then -- 1048
-		targetRun.story.route = "soldier" -- 1051
-		targetRun.story.settled = true -- 1052
-		targetRun.joined = true -- 1053
-		targetRun.story.handDone = true -- 1054
-		targetRun.story.tied = true -- 1055
-		local ____targetRun_story_89 = targetRun.story -- 1056
-		targetRun.story.maxHpAtGate = 3 -- 1056
-		____targetRun_story_89.hpAtGate = 3 -- 1056
-		if (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 then -- 1056
-			targetRun.story.carry = true -- 1058
-		end -- 1058
-		if roomKey == "escort4" or roomKey == "escort5" then -- 1058
-			targetRun.inventory.wood = 2 -- 1061
-			targetRun.inventory.bell = 1 -- 1062
-		end -- 1062
-		if roomKey == "escort3" or roomKey == "north_road" then -- 1062
-			targetRun.inventory.wood = math.max(targetRun.inventory.wood, 2) -- 1065
-			targetRun.inventory.scrap = math.max(targetRun.inventory.scrap, 2) -- 1066
-			targetRun.inventory.bell = math.max(targetRun.inventory.bell, 1) -- 1067
-			targetRun.inventory.wedge = math.max(targetRun.inventory.wedge, 1) -- 1068
-		end -- 1068
-	end -- 1068
-end -- 1026
-function enterPlayRoom(idx, source, fresh, seedOverride, chapterRoute, gatePreset, zoneIdx) -- 1073
-	if source == nil then -- 1073
-		source = "debug" -- 1075
-	end -- 1075
-	if fresh == nil then -- 1075
-		fresh = false -- 1076
-	end -- 1076
-	current = idx -- 1082
-	clock:reset() -- 1083
-	if fe ~= nil and fe.audio:isAppSuspended() then -- 1083
-		fe.audio:setAppSuspended(false) -- 1086
-		fe.audio:diagEvent("enter-room-resume:" .. tostring(ROOMS[idx + 1] ~= nil and ROOMS[idx + 1].key or idx)) -- 1087
-	end -- 1087
-	if fe ~= nil then -- 1087
-		fe.screen = "play" -- 1090
+end -- 541
+function continueOfficialStory() -- 545
+	return loadOfficialSlot("auto") -- 546
+end -- 546
+function loadOfficialSlot(slot) -- 549
+	if slot == "auto" and (play and play.escortFailed) and play.run.source == "official" and play.sessionDirty then -- 549
+		play:confirmEscortRestart() -- 552
+		applyRoomTransition(play) -- 553
+		if fe ~= nil then -- 553
+			fe.screen = "play" -- 554
+		end -- 554
+		return play -- 555
+	end -- 555
+	local res = loadSlot(slot) -- 557
+	if res.status ~= "ok" or res.state == nil then -- 557
+		if fe ~= nil then -- 557
+			fe.menus:refreshSaveSlots() -- 559
+		end -- 559
+		return nil -- 560
+	end -- 560
+	local s = res.state -- 562
+	local idx = roomIndexByKey(s.roomKey) -- 563
+	if idx < 0 then -- 563
+		return nil -- 565
+	end -- 565
+	autosaveRetryAt = 0 -- 567
+	runPlaySeconds = math.max(0, s.playSeconds or 0) -- 568
+	autosaveTimer = 0 -- 569
+	autosaveCooldown = AUTOSAVE_INTERVAL_AFTER_WRITE -- 570
+	lastAutosaveSig = "" -- 571
+	storyRun = createRun(s.seed, "official", profile) -- 572
+	storyRun.checkpoint = s.checkpoint -- 573
+	storyRun.story.route = s.route -- 574
+	storyRun.story.hp = s.hp -- 575
+	storyRun.story.maxHp = s.maxHp -- 576
+	storyRun.story.hpAtGate = s.hpAtGate -- 577
+	storyRun.story.maxHpAtGate = s.maxHpAtGate -- 578
+	storyRun.story.settled = s.settled -- 579
+	storyRun.story.phase = s.phase -- 580
+	storyRun.story.countTick = s.countTick -- 581
+	storyRun.story.phaseTick = s.phaseTick -- 582
+	storyRun.story.handTicks = s.handTicks -- 583
+	storyRun.story.handDone = s.handDone -- 584
+	storyRun.story.lineSaid = s.lineSaid -- 585
+	storyRun.story.tied = s.tied -- 586
+	storyRun.story.carry = s.carry -- 587
+	storyRun.story.escortDone = s.escortDone -- 588
+	storyRun.story.craftedWeapon = s.craftedWeapon -- 589
+	storyRun.story.equippedWeapon = s.equippedWeapon -- 590
+	storyRun.inventory.wood = s.wood -- 591
+	storyRun.inventory.bell = s.bell -- 592
+	storyRun.inventory.scrap = s.scrap -- 593
+	storyRun.inventory.wedge = s.wedge -- 594
+	storyRun.inventory.ammo = s.ammo -- 595
+	storyRun.inventory.shield = s.shield -- 596
+	storyRun.inventory.pass = s.pass -- 597
+	storyRun.inventory.quickbelt = s.quickbelt -- 598
+	local k = 0 -- 599
+	do -- 599
+		k = 0 -- 600
+		while k < #s.taken do -- 600
+			storyRun.taken[s.taken[k + 1]] = true -- 601
+			k = k + 1 -- 600
+		end -- 600
+	end -- 600
+	do -- 600
+		k = 0 -- 603
+		while k < #s.segments do -- 603
+			storyRun.story.segments[s.segments[k + 1]] = true -- 604
+			k = k + 1 -- 603
+		end -- 603
+	end -- 603
+	if s.campaignRoute ~= nil then -- 603
+		storyRun.route = s.campaignRoute -- 607
+	end -- 607
+	if s.joined ~= nil then -- 607
+		storyRun.joined = s.joined -- 610
+	end -- 610
+	if s.c1Latch ~= nil then -- 610
+		storyRun.c1Latch = s.c1Latch -- 613
+	end -- 613
+	if s.c2Latch ~= nil then -- 613
+		storyRun.c2Latch = s.c2Latch -- 616
+	end -- 616
+	if s.props ~= nil then -- 616
+		do -- 616
+			k = 0 -- 619
+			while k < #s.props do -- 619
+				local parts = __TS__StringSplit(s.props[k + 1], ":") -- 620
+				local pid = parts[1] -- 621
+				if pid ~= nil and pid ~= "" then -- 621
+					local ____storyRun_props_42 = storyRun.props -- 623
+					local ____temp_38 -- 624
+					if parts[2] == nil then -- 624
+						____temp_38 = true -- 624
+					else -- 624
+						____temp_38 = parts[2] == "1" -- 624
+					end -- 624
+					local ____temp_40 = parts[3] == nil and 0 or (tonumber(parts[3]) or 0) -- 625
+					local ____temp_41 = parts[4] == "1" -- 626
+					local ____temp_39 -- 627
+					if parts[5] == "1" then -- 627
+						____temp_39 = true -- 627
+					else -- 627
+						____temp_39 = nil -- 627
+					end -- 627
+					____storyRun_props_42[pid] = {broken = ____temp_38, hp = ____temp_40, wedge = ____temp_41, revealed = ____temp_39} -- 623
+				end -- 623
+				k = k + 1 -- 619
+			end -- 619
+		end -- 619
+	end -- 619
+	local stTalents = createStoryTalents(s.seed) -- 632
+	if s.talentSeed ~= nil and s.talentSeed > 0 then -- 632
+		stTalents.randomState = s.talentSeed -- 634
+	end -- 634
+	if s.escortAttempt ~= nil and s.escortAttempt >= 1 then -- 634
+		stTalents.attempt = s.escortAttempt -- 637
+	end -- 637
+	if s.escortVariant ~= nil and s.escortVariant >= 0 then -- 637
+		stTalents.variant = s.escortVariant -- 640
+	end -- 640
+	stTalents.deferred = s.talentDeferred == true -- 642
+	stTalents.room = s.talentRoom or "" -- 643
+	if s.talentRanks ~= nil and #s.talentRanks > 0 then -- 643
+		do -- 643
+			k = 0 -- 645
+			while k < #s.talentRanks do -- 645
+				local parts = __TS__StringSplit(s.talentRanks[k + 1], ":") -- 646
+				local ____temp_43 -- 647
+				if parts[1] ~= nil then -- 647
+					____temp_43 = normalizeLegacyTalent(parts[1]) -- 647
+				else -- 647
+					____temp_43 = nil -- 647
+				end -- 647
+				local norm = ____temp_43 -- 647
+				local rk = parts[2] ~= nil and (tonumber(parts[2]) or 0) or 0 -- 648
+				if norm ~= nil and rk > 0 then -- 648
+					stTalents.ranks[norm] = (stTalents.ranks[norm] or 0) + math.floor(rk) -- 650
+				end -- 650
+				k = k + 1 -- 645
+			end -- 645
+		end -- 645
+	else -- 645
+		stTalents.ranks.vitality = s.talentVitality or 0 -- 655
+		stTalents.ranks.focus = s.talentReload or 0 -- 656
+		stTalents.ranks.guard = s.talentGuard or 0 -- 657
+		stTalents.ranks.salvage = s.talentCraft or 0 -- 658
+	end -- 658
+	if s.talentOffers ~= nil then -- 658
+		do -- 658
+			k = 0 -- 661
+			while k < #s.talentOffers do -- 661
+				local norm = normalizeLegacyTalent(s.talentOffers[k + 1]) -- 662
+				if norm ~= nil then -- 662
+					local ____stTalents_offers_44 = stTalents.offers -- 662
+					____stTalents_offers_44[#____stTalents_offers_44 + 1] = norm -- 664
+				end -- 664
+				k = k + 1 -- 661
+			end -- 661
+		end -- 661
+	end -- 661
+	storyRun.story.talents = stTalents -- 668
+	current = idx -- 669
+	clock:reset() -- 670
+	if fe ~= nil then -- 670
+		fe.screen = "play" -- 672
+	end -- 672
+	play = nil -- 674
+	ensurePlay(s.checkpoint > 0 and ({checkpoint = s.checkpoint}) or nil) -- 675
+	local cur = play -- 676
+	if cur ~= nil then -- 676
+		if s.cartAxle > 0 and cur.room.cart.bodyW > 0 then -- 676
+			cur.cartAxle = s.cartAxle -- 679
+			cur.cartDocked = s.cartDocked -- 680
+		end -- 680
+		if (cur.room.key == "prologue" or cur.room.key == "city_night") and (s.phase == "" or s.phase == "prologue-wake" or s.phase == "prologue-shadow" or s.phase == "prologue-escape" or s.phase == "prologue-hide") then -- 680
+			cur.phase = "prologue-wake" -- 689
+		end -- 689
+		if cur.room.key == "gate" or cur.room.key == "city_night" and (string.find(s.phase, "gate-", nil, true) or 0) - 1 == 0 then -- 689
+			cur:restoreGateSession(s) -- 692
+		end -- 692
+		if cur.room.key == "north_road" and s.playerX ~= nil then -- 692
+			if s.playerX >= 760 then -- 692
+				cur.northCarryDone = true -- 695
+			end -- 695
+			if s.playerX >= 2460 then -- 695
+				cur.northBenchRestDone = true -- 696
+			end -- 696
+		end -- 696
+		if cur.room.key == "village" then -- 696
+			if s.hasBottle == true then -- 696
+				cur.hasBottle = true -- 699
+			end -- 699
+			if s.villagePassed == true then -- 699
+				cur.passed = true -- 700
+			end -- 700
+		end -- 700
+		if (string.find(cur.room.key, "escort", nil, true) or 0) - 1 == 0 and s.route == "soldier" and not cur.craftBench.active and not cur.carryOn then -- 700
+			cur.carryOn = true -- 704
+			storyRun.story.carry = true -- 705
+		end -- 705
+		local scriptedLocked = isScriptedPhaseLocked(cur.room.key, cur.phase) -- 707
+		if not scriptedLocked and s.playerX ~= nil and s.playerX >= 0 then -- 707
+			cur:placeActorSafely(cur.player, s.playerX, s.playerY or 0, s.playerDepth or cur.player.depth) -- 709
+		end -- 709
+		if not scriptedLocked and s.partnerX ~= nil and s.partnerX >= 0 and cur.partner.alive and not cur.carryOn and not ((cur.room.key == "gate" or cur.room.key == "city_night") and (cur.phase == "gate-hold" or cur.phase == "gate-idle")) then -- 709
+			cur:placeActorSafely(cur.partner, s.partnerX, s.partnerY or 0, s.partnerDepth or cur.partner.depth) -- 714
+		end -- 714
+		if s.bracedShieldHp ~= nil and s.bracedShieldHp > 0 then -- 714
+			cur:restoreBracedShield(s.bracedShieldHp) -- 717
+		end -- 717
+		cur:protectResumeNpcOverlap() -- 719
+		cur.cam.x = cur.player.x -- 720
+		cur.cam.y = cur.player.y + 46 -- 721
+		if fe ~= nil then -- 721
+			fe.cam:snap(cur, stageVp.stageW, stageVp.stageH) -- 722
+		end -- 722
+	end -- 722
+	return play -- 724
+end -- 724
+function flushProfile() -- 1062
+	local cur = play -- 1063
+	if cur ~= nil and cur.archiveDirty then -- 1063
+		cur.archiveDirty = false -- 1065
+		markProfilePending(profile) -- 1066
+	end -- 1066
+	local ok = flushSaveProfile() -- 1068
+	profileRetryAt = ok and 0 or appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 1069
+	if not ok and cur ~= nil then -- 1069
+		cur.archiveDirty = true -- 1071
+	end -- 1071
+	if fe ~= nil then -- 1071
+		fe.menus:setArchiveState(profile) -- 1073
+	end -- 1073
+	return ok -- 1074
+end -- 1074
+function flushProfileOnFrame() -- 1077
+	if profilePending() and appClock < profileRetryAt then -- 1077
+		return false -- 1078
+	end -- 1078
+	return flushProfile() -- 1079
+end -- 1079
+function clearFinishedAutosave(p) -- 1082
+	if p.run.source ~= "official" or not p.run.finished or finishedAutosaveRetryAt == nil or appClock < finishedAutosaveRetryAt then -- 1082
+		return -- 1084
+	end -- 1084
+	if hasSessionSave() then -- 1084
+		if not clearSession() then -- 1084
+			finishedAutosaveRetryAt = appClock + AUTOSAVE_INTERVAL_AFTER_WRITE -- 1087
+			return -- 1088
+		end -- 1088
+		if fe ~= nil then -- 1088
+			fe.menus:refreshSaveSlots() -- 1090
+		end -- 1090
 	end -- 1090
-	play = nil -- 1092
-	if fresh or source == "chapter" or storyRun == nil then -- 1092
-		storyRun = createRun( -- 1095
-			seedOverride or (source == "debug" and 20261124 or randomRunSeed()), -- 1095
-			source, -- 1095
-			profile -- 1095
-		) -- 1095
-		if fresh or source == "official" then -- 1095
-			autosaveRetryAt = 0 -- 1097
-			autosaveCooldown = 0 -- 1098
-			runPlaySeconds = 0 -- 1099
-			autosaveTimer = 0 -- 1100
-			lastAutosaveSig = "" -- 1101
-		end -- 1101
-		if source == "chapter" then -- 1101
-			local targetKey = ROOMS[current + 1] ~= nil and ROOMS[current + 1].key or "" -- 1104
-			____exports.applyChapterPreviewRoute(storyRun, targetKey, chapterRoute, gatePreset) -- 1105
-		end -- 1105
-	else -- 1105
-		storyRun.source = source -- 1108
-	end -- 1108
-	ensurePlay() -- 1110
-	local firstPlay = play -- 1112
-	if firstPlay ~= nil then -- 1112
-		local key = ROOMS[current + 1].key -- 1114
-		if key == "city_night" and zoneIdx ~= nil and zoneIdx > 0 then -- 1114
-			firstPlay:applyCityNightZone(zoneIdx) -- 1116
-			if fe ~= nil then -- 1116
-				fe.cam:snap(firstPlay, stageVp.stageW, stageVp.stageH) -- 1117
-			end -- 1117
-		elseif key == "north_road" and zoneIdx ~= nil then -- 1117
-			firstPlay:applyNorthRoadZone(zoneIdx) -- 1119
-			if fe ~= nil then -- 1119
-				fe.cam:snap(firstPlay, stageVp.stageW, stageVp.stageH) -- 1120
-			end -- 1120
-		elseif (key == "prologue" or key == "city_night") and (fresh and source == "official" or source == "chapter") then -- 1120
-			firstPlay.phase = "prologue-wake" -- 1123
-		end -- 1123
-	end -- 1123
-	flushProfile() -- 1126
-end -- 1126
-function startTutorialStage() -- 1130
-	clock:reset() -- 1131
-	if fe ~= nil and fe.audio:isAppSuspended() then -- 1131
-		fe.audio:setAppSuspended(false) -- 1133
-		fe.audio:diagEvent("enter-tutorial-resume") -- 1134
-	end -- 1134
-	if fe ~= nil then -- 1134
-		fe.screen = "play" -- 1137
-	end -- 1137
-	local tutRun = createRun( -- 1139
-		20261204, -- 1139
-		"tutorial", -- 1139
-		createArchive() -- 1139
-	) -- 1139
-	play = __TS__New(Play, TUTORIAL_ROOM, nil, tutRun) -- 1140
-	local reg = _G.package.loaded -- 1141
-	reg["watch.play"] = play -- 1142
-	reg["watch.room"] = TUTORIAL_ROOM.key -- 1143
-	if fe ~= nil then -- 1143
-		fe:bindPlay(play, stageVp.stageW, stageVp.stageH) -- 1145
-	end -- 1145
-	return play -- 1147
-end -- 1147
-function applySize() -- 1150
-	if root == nil then -- 1150
-		return -- 1152
-	end -- 1152
-	root.size = Size(viewW, viewH) -- 1154
-	root.position = Vec2(-viewW / 2, -viewH / 2) -- 1155
-	stageVp = computeStageViewport(viewW, viewH, input and input.settings.aspectMode) -- 1156
-	menuVp = computeMenuViewport(stageVp) -- 1157
-	lastSafeSig = safeSigOf(stageVp.safe) -- 1158
-	if input ~= nil then -- 1158
-		input:setStageViewport(stageVp) -- 1160
-	end -- 1160
-	if fe ~= nil then -- 1160
-		fe:setStagePlacement(stageVp) -- 1163
-	end -- 1163
-end -- 1163
-function syncFrameAdapters(frameDt) -- 1167
-	if input == nil then -- 1167
-		return -- 1169
-	end -- 1169
-	local target = input.target -- 1171
-	if not target.supportsTouch and not target.supportsGamepad then -- 1171
-		return -- 1173
-	end -- 1173
-	local p = play -- 1175
-	local isPlayMode = fe ~= nil and fe.screen == "play" and p ~= nil -- 1176
-	local pausedPlay = isPlayMode and p ~= nil and p.paused -- 1178
-	local fullscreenUi = fe ~= nil and fe:shouldUseFullscreenUi(pausedPlay) -- 1179
-	local uiVp = fullscreenUi and menuVp or stageVp -- 1180
-	local storyTalentBoxes = not fullscreenUi and target.supportsTouch and isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.craftBench.active and not p.reloadOpen and fe:getStoryTalentBoxes( -- 1181
-		p, -- 1183
-		stageVp.stageW, -- 1183
-		stageVp.stageH, -- 1183
-		input:isTouchMode() -- 1183
-	) or ({}) -- 1183
-	local isFs = false -- 1186
-	if target:canToggleFullscreen() then -- 1186
-		do -- 1186
-			local function ____catch() -- 1186
-				isFs = false -- 1191
-			end -- 1191
-			local ____try = pcall(function() -- 1191
-				isFs = App.fullScreen -- 1189
-			end) -- 1189
-			if not ____try then -- 1189
-				____catch() -- 1189
-			end -- 1189
-		end -- 1189
-	end -- 1189
-	local settingsOpen = fe ~= nil and (fe.screen == "settings" or isPlayMode and p ~= nil and p.paused and fe.menus:isShowingPauseSettings()) -- 1194
-	local touchOverlayVisible = input:shouldShowTouchControls() and not stageVp.isPortrait and not fullscreenUi -- 1196
-	local hudPauseBox = not fullscreenUi and isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.escortFailed and not p.craftBench.active and not p.reloadOpen and not p.talentModalActive and not fe.roguelikeUi:isLedgerOpen() and fe:getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible) or nil -- 1197
-	local tutorialQuick = isPlayMode and fe ~= nil and p ~= nil and p.room.key == "tutorial" and p.tutorialGuide ~= nil and p.tutorialGuide.completed ~= true and not p.paused and fe:getTutorialQuickBoxes(stageVp.stageW, stageVp.stageH, touchOverlayVisible) or nil -- 1203
-	local ____temp_96 -- 1207
-	if isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.reloadOpen and not p.craftBench.active and not p.talentModalActive and not p.escortFailed then -- 1207
-		____temp_96 = fe:getJitTipCloseRect(stageVp.stageW, stageVp.stageH) -- 1209
-	else -- 1209
-		____temp_96 = nil -- 1210
-	end -- 1210
-	local jitTipClose = ____temp_96 -- 1207
-	local ____input_128 = input -- 1211
-	local ____input_syncFrame_129 = input.syncFrame -- 1211
-	local ____temp_123 = fe ~= nil and fe.screen or "title" -- 1214
-	local ____storyRun_124 = storyRun -- 1216
-	local ____isPlayMode_99 -- 1217
-	if isPlayMode then -- 1217
-		____isPlayMode_99 = fe and fe.cam -- 1217
-	else -- 1217
-		____isPlayMode_99 = nil -- 1217
+	finishedAutosaveRetryAt = nil -- 1092
+end -- 1092
+function officialStartIndex() -- 1096
+	local mp = profile.museumPhase -- 1097
+	local inMuseum = mp == "well_reflect" or mp == "hall_walk" or mp == "lamp_turn" or mp == "return_cabinet" -- 1098
+	if inMuseum then -- 1098
+		return math.max( -- 1100
+			0, -- 1100
+			roomIndexByKey("museum") -- 1100
+		) -- 1100
+	end -- 1100
+	local cn = roomIndexByKey("city_night") -- 1102
+	return cn >= 0 and cn or 0 -- 1103
+end -- 1103
+function ____exports.applyChapterPreviewRoute(targetRun, roomKey, routeOverride, gatePreset) -- 1106
+	if roomKey == "gate" or roomKey == "city_night" then -- 1106
+		if gatePreset == "injured" then -- 1106
+			targetRun.story.hp = math.max(1, targetRun.story.maxHp - 1) -- 1116
+		end -- 1116
+		return -- 1118
+	end -- 1118
+	if roomKey == "s2-drygoods" or roomKey == "s3-archway" then -- 1118
+		targetRun.joined = true -- 1121
+		return -- 1122
+	end -- 1122
+	if roomKey == "outside" or roomKey == "village" or roomKey == "forest" or roomKey == "tower" and routeOverride ~= "soldier" then -- 1122
+		targetRun.story.route = "child" -- 1126
+		targetRun.story.settled = true -- 1127
+		targetRun.story.countTick = 1440 -- 1128
+	elseif roomKey == "gatepath" or roomKey == "north_road" or (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 or roomKey == "tower" and routeOverride == "soldier" then -- 1128
+		targetRun.story.route = "soldier" -- 1131
+		targetRun.story.settled = true -- 1132
+		targetRun.joined = true -- 1133
+		targetRun.story.handDone = true -- 1134
+		targetRun.story.tied = true -- 1135
+		local ____targetRun_story_89 = targetRun.story -- 1136
+		targetRun.story.maxHpAtGate = 3 -- 1136
+		____targetRun_story_89.hpAtGate = 3 -- 1136
+		if (string.find(roomKey, "escort", nil, true) or 0) - 1 == 0 then -- 1136
+			targetRun.story.carry = true -- 1138
+		end -- 1138
+		if roomKey == "escort4" or roomKey == "escort5" then -- 1138
+			targetRun.inventory.wood = 2 -- 1141
+			targetRun.inventory.bell = 1 -- 1142
+		end -- 1142
+		if roomKey == "escort3" or roomKey == "north_road" then -- 1142
+			targetRun.inventory.wood = math.max(targetRun.inventory.wood, 2) -- 1145
+			targetRun.inventory.scrap = math.max(targetRun.inventory.scrap, 2) -- 1146
+			targetRun.inventory.bell = math.max(targetRun.inventory.bell, 1) -- 1147
+			targetRun.inventory.wedge = math.max(targetRun.inventory.wedge, 1) -- 1148
+		end -- 1148
+	end -- 1148
+end -- 1106
+function enterPlayRoom(idx, source, fresh, seedOverride, chapterRoute, gatePreset, zoneIdx) -- 1153
+	if source == nil then -- 1153
+		source = "debug" -- 1155
+	end -- 1155
+	if fresh == nil then -- 1155
+		fresh = false -- 1156
+	end -- 1156
+	current = idx -- 1162
+	clock:reset() -- 1163
+	if fe ~= nil and fe.audio:isAppSuspended() then -- 1163
+		fe.audio:setAppSuspended(false) -- 1166
+		fe.audio:diagEvent("enter-room-resume:" .. tostring(ROOMS[idx + 1] ~= nil and ROOMS[idx + 1].key or idx)) -- 1167
+	end -- 1167
+	if fe ~= nil then -- 1167
+		fe.screen = "play" -- 1170
+	end -- 1170
+	play = nil -- 1172
+	if fresh or source == "chapter" or storyRun == nil then -- 1172
+		storyRun = createRun( -- 1175
+			seedOverride or (source == "debug" and 20261124 or randomRunSeed()), -- 1175
+			source, -- 1175
+			profile -- 1175
+		) -- 1175
+		if fresh or source == "official" then -- 1175
+			autosaveRetryAt = 0 -- 1177
+			autosaveCooldown = 0 -- 1178
+			runPlaySeconds = 0 -- 1179
+			autosaveTimer = 0 -- 1180
+			lastAutosaveSig = "" -- 1181
+		end -- 1181
+		if source == "chapter" then -- 1181
+			local targetKey = ROOMS[current + 1] ~= nil and ROOMS[current + 1].key or "" -- 1184
+			____exports.applyChapterPreviewRoute(storyRun, targetKey, chapterRoute, gatePreset) -- 1185
+		end -- 1185
+	else -- 1185
+		storyRun.source = source -- 1188
+	end -- 1188
+	ensurePlay() -- 1190
+	local firstPlay = play -- 1192
+	if firstPlay ~= nil then -- 1192
+		local key = ROOMS[current + 1].key -- 1194
+		if key == "city_night" and zoneIdx ~= nil and zoneIdx > 0 then -- 1194
+			firstPlay:applyCityNightZone(zoneIdx) -- 1196
+			if fe ~= nil then -- 1196
+				fe.cam:snap(firstPlay, stageVp.stageW, stageVp.stageH) -- 1197
+			end -- 1197
+		elseif key == "north_road" and zoneIdx ~= nil then -- 1197
+			firstPlay:applyNorthRoadZone(zoneIdx) -- 1199
+			if fe ~= nil then -- 1199
+				fe.cam:snap(firstPlay, stageVp.stageW, stageVp.stageH) -- 1200
+			end -- 1200
+		elseif (key == "prologue" or key == "city_night") and (fresh and source == "official" or source == "chapter") then -- 1200
+			firstPlay.phase = "prologue-wake" -- 1203
+		end -- 1203
+	end -- 1203
+	flushProfile() -- 1206
+end -- 1206
+function startTutorialStage() -- 1210
+	clock:reset() -- 1211
+	if fe ~= nil and fe.audio:isAppSuspended() then -- 1211
+		fe.audio:setAppSuspended(false) -- 1213
+		fe.audio:diagEvent("enter-tutorial-resume") -- 1214
+	end -- 1214
+	if fe ~= nil then -- 1214
+		fe.screen = "play" -- 1217
 	end -- 1217
-	local ____input_125 = input -- 1218
-	local ____temp_100 -- 1219
-	if fe ~= nil then -- 1219
-		____temp_100 = fe.contract:isAssistHintsEnabled() -- 1219
-	else -- 1219
-		____temp_100 = true -- 1219
-	end -- 1219
-	local ____temp_101 -- 1220
-	if fe ~= nil then -- 1220
-		____temp_101 = fe.audio:isAllMuted() -- 1220
-	else -- 1220
-		____temp_101 = false -- 1220
-	end -- 1220
-	local ____isFs_126 = isFs -- 1221
-	local ____storyTalentBoxes_127 = storyTalentBoxes -- 1222
-	local ____temp_102 -- 1223
-	if not fullscreenUi and p and fe then -- 1223
-		____temp_102 = fe:getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) -- 1223
-	else -- 1223
-		____temp_102 = nil -- 1223
-	end -- 1223
-	local ____fullscreenUi_105 -- 1224
-	if fullscreenUi then -- 1224
-		____fullscreenUi_105 = nil -- 1224
-	else -- 1224
-		____fullscreenUi_105 = fe and fe.roguelikeUi:getLedgerButtonRect() -- 1224
-	end -- 1224
-	local ____fullscreenUi_108 -- 1225
-	if fullscreenUi then -- 1225
-		____fullscreenUi_108 = nil -- 1225
-	else -- 1225
-		____fullscreenUi_108 = fe and fe.roguelikeUi:getExpandToggleRect() -- 1225
+	local tutRun = createRun( -- 1219
+		20261204, -- 1219
+		"tutorial", -- 1219
+		createArchive() -- 1219
+	) -- 1219
+	play = __TS__New(Play, TUTORIAL_ROOM, nil, tutRun) -- 1220
+	local reg = _G.package.loaded -- 1221
+	reg["watch.play"] = play -- 1222
+	reg["watch.room"] = TUTORIAL_ROOM.key -- 1223
+	if fe ~= nil then -- 1223
+		fe:bindPlay(play, stageVp.stageW, stageVp.stageH) -- 1225
 	end -- 1225
-	local ____temp_113 -- 1226
-	if not fullscreenUi and (p and p.reloadOpen) then -- 1226
-		____temp_113 = fe and fe:getReloadWheelLayout() -- 1226
-	else -- 1226
-		____temp_113 = nil -- 1226
-	end -- 1226
-	local ____temp_118 -- 1227
-	if not fullscreenUi and (p and p.craftBench.active) then -- 1227
-		____temp_118 = fe and fe:getCraftBenchSelectedIndex() -- 1227
-	else -- 1227
-		____temp_118 = nil -- 1227
-	end -- 1227
-	local ____temp_122 = not fullscreenUi -- 1228
-	if ____temp_122 then -- 1228
-		local ____temp_121 = fe and fe.roguelikeUi:isLedgerOpen() -- 1228
-		if ____temp_121 == nil then -- 1228
-			____temp_121 = false -- 1228
-		end -- 1228
-		____temp_122 = ____temp_121 -- 1228
-	end -- 1228
-	____input_syncFrame_129(____input_128, { -- 1211
-		viewport = uiVp, -- 1212
-		mode = 1, -- 1213
-		screen = ____temp_123, -- 1214
-		play = p, -- 1215
-		run = ____storyRun_124, -- 1216
-		cam = ____isPlayMode_99, -- 1217
-		input = ____input_125, -- 1218
-		assistHintsEnabled = ____temp_100, -- 1219
-		isMuted = ____temp_101, -- 1220
-		isFullscreen = ____isFs_126, -- 1221
-		storyTalentBoxes = ____storyTalentBoxes_127, -- 1222
-		escortDeathBoxes = ____temp_102, -- 1223
-		ledgerBox = ____fullscreenUi_105, -- 1224
-		talentToggleBox = ____fullscreenUi_108, -- 1225
-		reloadWheelLayout = ____temp_113, -- 1226
-		craftSelectedIdx = ____temp_118, -- 1227
-		ledgerOpen = ____temp_122, -- 1228
-		settingsOpen = settingsOpen, -- 1229
-		hudPauseBox = hudPauseBox, -- 1230
-		tutorialQuick = tutorialQuick, -- 1231
-		jitTipClose = jitTipClose, -- 1232
-		dt = frameDt -- 1233
-	}) -- 1233
-end -- 1233
-function renderTouchOverlay() -- 1237
-	if input ~= nil then -- 1237
-		input:renderOverlay() -- 1238
-	end -- 1238
-end -- 1238
-function tick(frameDt) -- 1241
-	appClock = appClock + math.min( -- 1242
-		0.05, -- 1242
-		math.max(0, frameDt) -- 1242
-	) -- 1242
-	local w = testViewportOverride ~= nil and testViewportOverride.w or View.size.width -- 1243
-	local h = testViewportOverride ~= nil and testViewportOverride.h or View.size.height -- 1244
-	if w ~= viewW or h ~= viewH then -- 1244
-		viewW = w -- 1246
-		viewH = h -- 1247
-		applySize() -- 1248
-	elseif isMobilePlatform() then -- 1248
-		safeProbeTimer = safeProbeTimer + math.min( -- 1251
-			0.1, -- 1251
-			math.max(0, frameDt) -- 1251
-		) -- 1251
-		if appClock <= 3 or safeProbeTimer >= 0.5 then -- 1251
-			safeProbeTimer = 0 -- 1253
-			refreshViewportIfSafeChanged() -- 1254
-		end -- 1254
-	end -- 1254
-	if input == nil then -- 1254
-		return -- 1258
-	end -- 1258
-	local prevInputMode = input.inputMode -- 1260
-	syncFrameAdapters(frameDt) -- 1261
-	input:update(frameDt) -- 1262
-	if input.inputMode ~= prevInputMode then -- 1262
-		syncFrameAdapters(0) -- 1265
-	end -- 1265
-	if input.userInteracted then -- 1265
-		onFirstUserGesture() -- 1269
+	return play -- 1227
+end -- 1227
+function applySize() -- 1230
+	if root == nil then -- 1230
+		return -- 1232
+	end -- 1232
+	root.size = Size(viewW, viewH) -- 1234
+	root.position = Vec2(-viewW / 2, -viewH / 2) -- 1235
+	stageVp = computeStageViewport(viewW, viewH, input and input.settings.aspectMode) -- 1236
+	menuVp = computeMenuViewport(stageVp) -- 1237
+	lastSafeSig = safeSigOf(stageVp.safe) -- 1238
+	if input ~= nil then -- 1238
+		input:setStageViewport(stageVp) -- 1240
+	end -- 1240
+	if fe ~= nil then -- 1240
+		fe:setStagePlacement(stageVp) -- 1243
+	end -- 1243
+end -- 1243
+function syncFrameAdapters(frameDt) -- 1247
+	if input == nil then -- 1247
+		return -- 1249
+	end -- 1249
+	local target = input.target -- 1251
+	if not target.supportsTouch and not target.supportsGamepad then -- 1251
+		return -- 1253
+	end -- 1253
+	local p = play -- 1255
+	local isPlayMode = fe ~= nil and fe.screen == "play" and p ~= nil -- 1256
+	local pausedPlay = isPlayMode and p ~= nil and p.paused -- 1258
+	local fullscreenUi = fe ~= nil and fe:shouldUseFullscreenUi(pausedPlay) -- 1259
+	local uiVp = fullscreenUi and menuVp or stageVp -- 1260
+	local storyTalentBoxes = not fullscreenUi and target.supportsTouch and isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.craftBench.active and not p.reloadOpen and fe:getStoryTalentBoxes( -- 1261
+		p, -- 1263
+		stageVp.stageW, -- 1263
+		stageVp.stageH, -- 1263
+		input:isTouchMode() -- 1263
+	) or ({}) -- 1263
+	local isFs = false -- 1266
+	if target:canToggleFullscreen() then -- 1266
+		do -- 1266
+			local function ____catch() -- 1266
+				isFs = false -- 1271
+			end -- 1271
+			local ____try = pcall(function() -- 1271
+				isFs = App.fullScreen -- 1269
+			end) -- 1269
+			if not ____try then -- 1269
+				____catch() -- 1269
+			end -- 1269
+		end -- 1269
 	end -- 1269
-	if input.kbmActivitySeq ~= lastKbmActivitySeq then -- 1269
-		lastKbmActivitySeq = input.kbmActivitySeq -- 1274
-		if not windowFocused then -- 1274
-			windowFocused = true -- 1276
-			syncPowerMode() -- 1277
-		end -- 1277
-	end -- 1277
-	if fe ~= nil and windowFocused and fe.audio:isAppSuspended() then -- 1277
-		fe.audio:setAppSuspended(false) -- 1283
-		local pausedNow = play ~= nil and play.paused and fe.screen == "play" -- 1284
-		fe.audio:setPaused(pausedNow) -- 1285
-		fe.audio:diagEvent("watchdog-resume") -- 1286
-	end -- 1286
-	if pendingWinSizeSaveTimer > 0 then -- 1286
-		pendingWinSizeSaveTimer = pendingWinSizeSaveTimer - frameDt -- 1289
-		if pendingWinSizeSaveTimer <= 0 and isDesktopNative() then -- 1289
-			do -- 1289
-				pcall(function() -- 1289
-					if not App.fullScreen then -- 1289
-						local ws = App.winSize -- 1293
-						if ws.width >= 640 and ws.height >= 360 then -- 1293
-							input.settings.winWidth = math.floor(ws.width + 0.5) -- 1295
-							input.settings.winHeight = math.floor(ws.height + 0.5) -- 1296
-							saveControlSettings(input.settings) -- 1297
-						end -- 1297
-					end -- 1297
-				end) -- 1297
-			end -- 1297
-		end -- 1297
+	local settingsOpen = fe ~= nil and (fe.screen == "settings" or isPlayMode and p ~= nil and p.paused and fe.menus:isShowingPauseSettings()) -- 1274
+	local touchOverlayVisible = input:shouldShowTouchControls() and not stageVp.isPortrait and not fullscreenUi -- 1276
+	local hudPauseBox = not fullscreenUi and isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.escortFailed and not p.craftBench.active and not p.reloadOpen and not p.talentModalActive and not fe.roguelikeUi:isLedgerOpen() and fe:getHudPauseRect(stageVp.stageW, stageVp.stageH, touchOverlayVisible) or nil -- 1277
+	local tutorialQuick = isPlayMode and fe ~= nil and p ~= nil and p.room.key == "tutorial" and p.tutorialGuide ~= nil and p.tutorialGuide.completed ~= true and not p.paused and fe:getTutorialQuickBoxes(stageVp.stageW, stageVp.stageH, touchOverlayVisible) or nil -- 1283
+	local ____temp_96 -- 1287
+	if isPlayMode and fe ~= nil and p ~= nil and not p.paused and not p.reloadOpen and not p.craftBench.active and not p.talentModalActive and not p.escortFailed then -- 1287
+		____temp_96 = fe:getJitTipCloseRect(stageVp.stageW, stageVp.stageH) -- 1289
+	else -- 1289
+		____temp_96 = nil -- 1290
+	end -- 1290
+	local jitTipClose = ____temp_96 -- 1287
+	local ____input_128 = input -- 1291
+	local ____input_syncFrame_129 = input.syncFrame -- 1291
+	local ____temp_123 = fe ~= nil and fe.screen or "title" -- 1294
+	local ____storyRun_124 = storyRun -- 1296
+	local ____isPlayMode_99 -- 1297
+	if isPlayMode then -- 1297
+		____isPlayMode_99 = fe and fe.cam -- 1297
+	else -- 1297
+		____isPlayMode_99 = nil -- 1297
 	end -- 1297
-	if input.muteTogglePressed and fe ~= nil then -- 1297
-		input.muteTogglePressed = false -- 1306
-		local muted = fe.audio:toggleAllMuted() -- 1307
-		input.settings.muted = muted -- 1308
-		saveControlSettings(input.settings) -- 1309
-	end -- 1309
-	if input.fullscreenTogglePressed then -- 1309
-		input.fullscreenTogglePressed = false -- 1312
-		toggleFullscreen() -- 1313
-	end -- 1313
-	syncPowerMode() -- 1315
-	if not startupNoticeShown and fe ~= nil and fe.screen == "title" then -- 1315
-		startupNoticeShown = true -- 1317
-		local rel = getReleaseConfig() -- 1318
-		if rel ~= nil and rel.saveFallbackReason == "readonly" then -- 1318
-			fe:showToast("游戏目录不可写，存档已自动回退至用户目录", 4.5) -- 1320
-		elseif rel ~= nil and rel.migratedFrom ~= nil and rel.migratedFrom ~= "" then -- 1320
-			fe:showToast("已自动迁移旧存档至 saves 目录", 3.5) -- 1322
-		elseif profileStatus == "corrupt" or profileStatus == "unsupported" then -- 1322
-			fe:showToast(profileStatus == "unsupported" and "主档案版本不兼容" or "主档案损坏", 4.5) -- 1324
-		end -- 1324
-	end -- 1324
-	if input.artifactTogglePressed then -- 1324
-		input.artifactTogglePressed = false -- 1328
-		if (fe and fe.screen) == "play" and play ~= nil and not play.paused and not play.escortFailed and not play.talentModalActive and not fe.roguelikeUi:isLedgerOpen() then -- 1328
-			play:toggleArtifactWeapon() -- 1331
-		end -- 1331
-	end -- 1331
-	if input.bottleCanceled and play ~= nil then -- 1331
-		input.bottleCanceled = false -- 1335
-		play:cancelBottleAim(input) -- 1336
-	end -- 1336
-	if fe ~= nil and fe.screen == "play" and play ~= nil and not play.paused and not play.craftBench.active and not play.reloadOpen and not play.escortFailed and #play:getStoryTalentOffers() > 0 and input.pickRoom >= 1 and input.pickRoom <= 3 then -- 1336
-		if fe:canPickStoryTalent(play) then -- 1336
-			play:chooseTalent(input.pickRoom - 1) -- 1343
-		end -- 1343
-	end -- 1343
-	input.pickRoom = 0 -- 1346
-	tickFrontend(frameDt) -- 1347
-	renderTouchOverlay() -- 1348
-end -- 1348
-function registerPlay() -- 1352
-	local reg = _G.package.loaded -- 1353
-	reg["watch.play"] = play -- 1354
-	reg["watch.room"] = ROOMS[current + 1].key -- 1355
-end -- 1355
-function ensurePlay(resume) -- 1359
-	if storyRun == nil then -- 1359
-		storyRun = createRun(20261124, "debug", profile) -- 1363
-	end -- 1363
-	finishedAutosaveRetryAt = 0 -- 1365
-	play = __TS__New(Play, ROOMS[current + 1], resume, storyRun) -- 1366
-	registerPlay() -- 1367
-	clock:reset() -- 1368
-	if fe ~= nil then -- 1368
-		fe:bindPlay(play, stageVp.stageW, stageVp.stageH) -- 1370
-	end -- 1370
-end -- 1370
-function applyRoomTransition(p) -- 1375
-	if p.wantRoom == "" then -- 1375
-		return false -- 1377
-	end -- 1377
-	local key = p.wantRoom -- 1379
-	p.wantRoom = "" -- 1380
-	local idx = roomIndexByKey(key) -- 1381
-	if idx < 0 then -- 1381
-		return false -- 1383
-	end -- 1383
-	local profileSaved = flushProfile() -- 1388
-	if p.restartStory and (storyRun and storyRun.source) == "official" and not clearSessionForRestart(profileSaved) then -- 1388
-		p.restartStory = false -- 1390
-		if fe ~= nil then -- 1390
-			fe.menus:openEpilogue(p.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 1392
-			fe.screen = "epilogue" -- 1393
-		end -- 1393
-		if input ~= nil then -- 1393
-			input:clearTransient(true) -- 1395
-		end -- 1395
-		return true -- 1396
-	end -- 1396
-	local leaving = p:drainEvents() -- 1398
-	if p.restartStory then -- 1398
-		local nextSource = storyRun and storyRun.source or "debug" -- 1400
-		local nextSeed = nextSource == "official" and randomRunSeed() or 20261124 -- 1401
-		storyRun = createRun(nextSeed, nextSource, profile) -- 1402
-	elseif key == "gate" and (p.room.key == "c2-granary" or p.room.key == "checkpoint") and storyRun ~= nil then -- 1402
-		storyRun.story.hp = storyRun.story.maxHp -- 1405
+	local ____input_125 = input -- 1298
+	local ____temp_100 -- 1299
+	if fe ~= nil then -- 1299
+		____temp_100 = fe.contract:isAssistHintsEnabled() -- 1299
+	else -- 1299
+		____temp_100 = true -- 1299
+	end -- 1299
+	local ____temp_101 -- 1300
+	if fe ~= nil then -- 1300
+		____temp_101 = fe.audio:isAllMuted() -- 1300
+	else -- 1300
+		____temp_101 = false -- 1300
+	end -- 1300
+	local ____isFs_126 = isFs -- 1301
+	local ____storyTalentBoxes_127 = storyTalentBoxes -- 1302
+	local ____temp_102 -- 1303
+	if not fullscreenUi and p and fe then -- 1303
+		____temp_102 = fe:getEscortDeathBoxes(p, stageVp.stageW, stageVp.stageH) -- 1303
+	else -- 1303
+		____temp_102 = nil -- 1303
+	end -- 1303
+	local ____fullscreenUi_105 -- 1304
+	if fullscreenUi then -- 1304
+		____fullscreenUi_105 = nil -- 1304
+	else -- 1304
+		____fullscreenUi_105 = fe and fe.roguelikeUi:getLedgerButtonRect() -- 1304
+	end -- 1304
+	local ____fullscreenUi_108 -- 1305
+	if fullscreenUi then -- 1305
+		____fullscreenUi_108 = nil -- 1305
+	else -- 1305
+		____fullscreenUi_108 = fe and fe.roguelikeUi:getExpandToggleRect() -- 1305
+	end -- 1305
+	local ____temp_113 -- 1306
+	if not fullscreenUi and (p and p.reloadOpen) then -- 1306
+		____temp_113 = fe and fe:getReloadWheelLayout() -- 1306
+	else -- 1306
+		____temp_113 = nil -- 1306
+	end -- 1306
+	local ____temp_118 -- 1307
+	if not fullscreenUi and (p and p.craftBench.active) then -- 1307
+		____temp_118 = fe and fe:getCraftBenchSelectedIndex() -- 1307
+	else -- 1307
+		____temp_118 = nil -- 1307
+	end -- 1307
+	local ____temp_122 = not fullscreenUi -- 1308
+	if ____temp_122 then -- 1308
+		local ____temp_121 = fe and fe.roguelikeUi:isLedgerOpen() -- 1308
+		if ____temp_121 == nil then -- 1308
+			____temp_121 = false -- 1308
+		end -- 1308
+		____temp_122 = ____temp_121 -- 1308
+	end -- 1308
+	____input_syncFrame_129(____input_128, { -- 1291
+		viewport = uiVp, -- 1292
+		mode = 1, -- 1293
+		screen = ____temp_123, -- 1294
+		play = p, -- 1295
+		run = ____storyRun_124, -- 1296
+		cam = ____isPlayMode_99, -- 1297
+		input = ____input_125, -- 1298
+		assistHintsEnabled = ____temp_100, -- 1299
+		isMuted = ____temp_101, -- 1300
+		isFullscreen = ____isFs_126, -- 1301
+		storyTalentBoxes = ____storyTalentBoxes_127, -- 1302
+		escortDeathBoxes = ____temp_102, -- 1303
+		ledgerBox = ____fullscreenUi_105, -- 1304
+		talentToggleBox = ____fullscreenUi_108, -- 1305
+		reloadWheelLayout = ____temp_113, -- 1306
+		craftSelectedIdx = ____temp_118, -- 1307
+		ledgerOpen = ____temp_122, -- 1308
+		settingsOpen = settingsOpen, -- 1309
+		hudPauseBox = hudPauseBox, -- 1310
+		tutorialQuick = tutorialQuick, -- 1311
+		jitTipClose = jitTipClose, -- 1312
+		dt = frameDt -- 1313
+	}) -- 1313
+end -- 1313
+function renderTouchOverlay() -- 1317
+	if input ~= nil then -- 1317
+		input:renderOverlay() -- 1318
+	end -- 1318
+end -- 1318
+function tick(frameDt) -- 1321
+	appClock = appClock + math.min( -- 1322
+		0.05, -- 1322
+		math.max(0, frameDt) -- 1322
+	) -- 1322
+	local w = testViewportOverride ~= nil and testViewportOverride.w or View.size.width -- 1323
+	local h = testViewportOverride ~= nil and testViewportOverride.h or View.size.height -- 1324
+	if w ~= viewW or h ~= viewH then -- 1324
+		viewW = w -- 1326
+		viewH = h -- 1327
+		applySize() -- 1328
+	elseif isMobilePlatform() then -- 1328
+		safeProbeTimer = safeProbeTimer + math.min( -- 1331
+			0.1, -- 1331
+			math.max(0, frameDt) -- 1331
+		) -- 1331
+		if appClock <= 3 or safeProbeTimer >= 0.5 then -- 1331
+			safeProbeTimer = 0 -- 1333
+			refreshViewportIfSafeChanged() -- 1334
+		end -- 1334
+	end -- 1334
+	if input == nil then -- 1334
+		return -- 1338
+	end -- 1338
+	local prevInputMode = input.inputMode -- 1340
+	runWindowFitProbe(frameDt) -- 1341
+	syncFrameAdapters(frameDt) -- 1342
+	input:update(frameDt) -- 1343
+	if input.inputMode ~= prevInputMode then -- 1343
+		syncFrameAdapters(0) -- 1346
+	end -- 1346
+	if input.userInteracted then -- 1346
+		onFirstUserGesture() -- 1350
+	end -- 1350
+	if input.kbmActivitySeq ~= lastKbmActivitySeq then -- 1350
+		lastKbmActivitySeq = input.kbmActivitySeq -- 1355
+		if not windowFocused then -- 1355
+			windowFocused = true -- 1357
+			syncPowerMode() -- 1358
+		end -- 1358
+	end -- 1358
+	if fe ~= nil and windowFocused and fe.audio:isAppSuspended() then -- 1358
+		fe.audio:setAppSuspended(false) -- 1364
+		local pausedNow = play ~= nil and play.paused and fe.screen == "play" -- 1365
+		fe.audio:setPaused(pausedNow) -- 1366
+		fe.audio:diagEvent("watchdog-resume") -- 1367
+	end -- 1367
+	if pendingWinSizeSaveTimer > 0 then -- 1367
+		pendingWinSizeSaveTimer = pendingWinSizeSaveTimer - frameDt -- 1370
+		if pendingWinSizeSaveTimer <= 0 and isDesktopNative() then -- 1370
+			do -- 1370
+				pcall(function() -- 1370
+					if not App.fullScreen then -- 1370
+						local ws = App.winSize -- 1374
+						if ws.width >= 640 and ws.height >= 360 then -- 1374
+							input.settings.winWidth = math.floor(ws.width + 0.5) -- 1376
+							input.settings.winHeight = math.floor(ws.height + 0.5) -- 1377
+							saveControlSettings(input.settings) -- 1378
+						end -- 1378
+					end -- 1378
+				end) -- 1378
+			end -- 1378
+		end -- 1378
+	end -- 1378
+	if input.muteTogglePressed and fe ~= nil then -- 1378
+		input.muteTogglePressed = false -- 1387
+		local muted = fe.audio:toggleAllMuted() -- 1388
+		input.settings.muted = muted -- 1389
+		saveControlSettings(input.settings) -- 1390
+	end -- 1390
+	if input.fullscreenTogglePressed then -- 1390
+		input.fullscreenTogglePressed = false -- 1393
+		toggleFullscreen() -- 1394
+	end -- 1394
+	syncPowerMode() -- 1396
+	if not startupNoticeShown and fe ~= nil and fe.screen == "title" then -- 1396
+		startupNoticeShown = true -- 1398
+		local rel = getReleaseConfig() -- 1399
+		if rel ~= nil and rel.saveFallbackReason == "readonly" then -- 1399
+			fe:showToast("游戏目录不可写，存档已自动回退至用户目录", 4.5) -- 1401
+		elseif rel ~= nil and rel.migratedFrom ~= nil and rel.migratedFrom ~= "" then -- 1401
+			fe:showToast("已自动迁移旧存档至 saves 目录", 3.5) -- 1403
+		elseif profileStatus == "corrupt" or profileStatus == "unsupported" then -- 1403
+			fe:showToast(profileStatus == "unsupported" and "主档案版本不兼容" or "主档案损坏", 4.5) -- 1405
+		end -- 1405
 	end -- 1405
-	current = idx -- 1407
-	trimUnusedCache() -- 1408
-	ensurePlay() -- 1409
-	local fresh = play -- 1410
-	if fresh ~= nil then -- 1410
-		if p.restartStory and (ROOMS[current + 1].key == "prologue" or ROOMS[current + 1].key == "city_night") and (storyRun and storyRun.source) == "official" then -- 1410
-			fresh.phase = "prologue-wake" -- 1413
-		end -- 1413
-		fresh:adoptEvents(leaving) -- 1415
-	end -- 1415
-	if not p.restartStory then -- 1415
-		saveCurrentSession() -- 1418
-	end -- 1418
-	clock:reset() -- 1420
-	return true -- 1421
-end -- 1421
-function tickFrontend(frameDt) -- 1424
-	if fe == nil or input == nil then -- 1424
-		return -- 1426
-	end -- 1426
-	if fe.screen ~= "play" then -- 1426
-		local retryCleanup = (finishedAutosaveRetryAt or 0) > 0 -- 1431
-		local ____profilePending_result_142 -- 1432
-		if profilePending() then -- 1432
-			____profilePending_result_142 = flushProfileOnFrame() -- 1432
-		else -- 1432
-			____profilePending_result_142 = retryCleanup -- 1432
-		end -- 1432
-		local resumeCleanup = ____profilePending_result_142 -- 1432
-		if resumeCleanup and play ~= nil then -- 1432
-			clearFinishedAutosave(play) -- 1434
-		end -- 1434
-		local act = fe:renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH) -- 1436
-		input:consumeEdges() -- 1437
-		if act.type == "splashDone" then -- 1437
-			fe.menus:resetInput() -- 1439
-			fe.screen = "title" -- 1440
-		elseif act.type == "continue" then -- 1440
-			if continueOfficialStory() == nil then -- 1440
-				fe:showToast("读取存档失败", 2.2) -- 1443
-			end -- 1443
-		elseif act.type == "start" or act.type == "replayStory" then -- 1443
-			if clearSessionForRestart() then -- 1443
-				enterPlayRoom( -- 1446
-					officialStartIndex(), -- 1446
-					"official", -- 1446
-					true -- 1446
-				) -- 1446
-			end -- 1446
-		elseif act.type == "startTutorial" then -- 1446
-			startTutorialStage() -- 1448
-		elseif act.type == "jump" and act.roomIndex ~= nil then -- 1448
-			if play and play.sessionDirty and not act.discardUnsaved and canSaveSession() and not saveCurrentSession() then -- 1448
-				fe.menus:confirmUnsavedExit(act) -- 1451
-			else -- 1451
-				enterPlayRoom( -- 1453
-					act.roomIndex, -- 1453
-					"chapter", -- 1453
-					false, -- 1453
-					nil, -- 1453
-					act.route, -- 1453
-					act.gatePreset, -- 1453
-					act.zoneIdx -- 1453
-				) -- 1453
-			end -- 1453
-		elseif act.type == "openChapters" then -- 1453
-			fe.menus:setArchiveState(profile) -- 1456
-			fe.menus:refreshSaveSlots() -- 1457
-			fe.menus:openChapters() -- 1458
-			fe.screen = "chapters" -- 1459
-		elseif act.type == "openControls" then -- 1459
-			fe.menus:resetInput() -- 1461
-			fe.screen = "controls" -- 1462
-		elseif act.type == "openSaves" then -- 1462
-			fe.menus:openSaves(false) -- 1464
-			fe.screen = "saves" -- 1465
-		elseif act.type == "openSettings" then -- 1465
-			fe.menus:openSettings() -- 1467
-			fe.screen = "settings" -- 1468
-		elseif act.type == "loadSlot" and act.slot ~= nil then -- 1468
-			if loadOfficialSlot(act.slot) ~= nil then -- 1468
-				fe:showToast( -- 1471
-					"已读取" .. slotDisplayName(act.slot), -- 1471
-					2 -- 1471
-				) -- 1471
-			else -- 1471
-				fe:showToast("读取存档失败", 2.2) -- 1473
-			end -- 1473
-		elseif act.type == "deleteSlot" and act.slot ~= nil then -- 1473
-			deleteSaveSlotById(act.slot) -- 1476
-		elseif act.type == "openHistory" then -- 1476
-			fe.menus:openHistory(true) -- 1478
-			fe.screen = "history" -- 1479
-		elseif act.type == "backEpilogue" then -- 1479
-			fe.menus:resetInput() -- 1481
-			fe.screen = "epilogue" -- 1482
-		elseif act.type == "backTitle" then -- 1482
-			fe.menus:resetInput() -- 1484
-			fe.screen = "title" -- 1485
-		elseif act.type == "backPause" then -- 1485
-			fe.menus:resetInput() -- 1487
-			fe.screen = "play" -- 1488
-		elseif act.type == "quit" then -- 1488
-			quitGame() -- 1490
-		end -- 1490
-		return -- 1492
-	end -- 1492
-	if play == nil then -- 1492
-		ensurePlay() -- 1497
-	end -- 1497
-	if play == nil then -- 1497
-		return -- 1500
-	end -- 1500
-	local p = play -- 1502
-	p.aimX = input.mx -- 1504
-	p.aimY = input.my -- 1505
-	local zoneTap = input.touchZoneTap -- 1507
-	if zoneTap ~= "ledger:toggle" and zoneTap ~= "talent:toggle" then -- 1507
-		input.touchZoneTap = "" -- 1508
-	end -- 1508
-	if not p.paused and zoneTap ~= "" then -- 1508
-		if zoneTap == "tactical:use" then -- 1508
-			p:useTacticalItem() -- 1513
-			input.fire.pressed = false -- 1514
-		elseif zoneTap == "reload:reset" and p.reloadOpen then -- 1514
-			fe.contract:submitIntent(p, {kind = "reloadTapNode", node = 0}) -- 1516
-		elseif zoneTap == "reload:cancel" and p.reloadOpen then -- 1516
-			fe.contract:submitIntent(p, {kind = "reloadCancel"}) -- 1518
-		elseif zoneTap == "reload:ammo" and p.reloadOpen then -- 1518
-			fe.contract:submitIntent(p, {kind = "reloadUseAmmo"}) -- 1520
-		elseif zoneTap == "ledger:close" and fe.roguelikeUi:isLedgerOpen() then -- 1520
-			fe.roguelikeUi:closeLedger() -- 1522
-			fe.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 1523
-		elseif zoneTap == "craft:close" and p.craftBench.active then -- 1523
-			fe.contract:submitIntent(p, {kind = "craftClose"}) -- 1525
-		elseif zoneTap == "craft:confirm" and p.craftBench.active then -- 1525
-			fe:confirmCraftBenchFromTouch(p) -- 1527
-		elseif (string.find(zoneTap, "craft:card:", nil, true) or 0) - 1 == 0 and p.craftBench.active then -- 1527
-			local cIdx = __TS__ParseInt( -- 1529
-				string.sub(zoneTap, 12), -- 1529
-				10 -- 1529
-			) -- 1529
-			if cIdx >= 0 then -- 1529
-				fe:selectCraftBenchCardFromTouch(p, cIdx) -- 1531
-			end -- 1531
-		elseif zoneTap == "tutorial:reset" and p.room.key == "tutorial" then -- 1531
-			local ____opt_145 = p.tutorialDirector -- 1531
-			if ____opt_145 ~= nil then -- 1531
-				____opt_145:resetStep(p) -- 1534
+	if input.artifactTogglePressed then -- 1405
+		input.artifactTogglePressed = false -- 1409
+		if (fe and fe.screen) == "play" and play ~= nil and not play.paused and not play.escortFailed and not play.talentModalActive and not fe.roguelikeUi:isLedgerOpen() then -- 1409
+			play:toggleArtifactWeapon() -- 1412
+		end -- 1412
+	end -- 1412
+	if input.bottleCanceled and play ~= nil then -- 1412
+		input.bottleCanceled = false -- 1416
+		play:cancelBottleAim(input) -- 1417
+	end -- 1417
+	if fe ~= nil and fe.screen == "play" and play ~= nil and not play.paused and not play.craftBench.active and not play.reloadOpen and not play.escortFailed and #play:getStoryTalentOffers() > 0 and input.pickRoom >= 1 and input.pickRoom <= 3 then -- 1417
+		if fe:canPickStoryTalent(play) then -- 1417
+			play:chooseTalent(input.pickRoom - 1) -- 1424
+		end -- 1424
+	end -- 1424
+	input.pickRoom = 0 -- 1427
+	tickFrontend(frameDt) -- 1428
+	renderTouchOverlay() -- 1429
+end -- 1429
+function registerPlay() -- 1433
+	local reg = _G.package.loaded -- 1434
+	reg["watch.play"] = play -- 1435
+	reg["watch.room"] = ROOMS[current + 1].key -- 1436
+end -- 1436
+function ensurePlay(resume) -- 1440
+	if storyRun == nil then -- 1440
+		storyRun = createRun(20261124, "debug", profile) -- 1444
+	end -- 1444
+	finishedAutosaveRetryAt = 0 -- 1446
+	play = __TS__New(Play, ROOMS[current + 1], resume, storyRun) -- 1447
+	registerPlay() -- 1448
+	clock:reset() -- 1449
+	if fe ~= nil then -- 1449
+		fe:bindPlay(play, stageVp.stageW, stageVp.stageH) -- 1451
+	end -- 1451
+end -- 1451
+function applyRoomTransition(p) -- 1456
+	if p.wantRoom == "" then -- 1456
+		return false -- 1458
+	end -- 1458
+	local key = p.wantRoom -- 1460
+	p.wantRoom = "" -- 1461
+	local idx = roomIndexByKey(key) -- 1462
+	if idx < 0 then -- 1462
+		return false -- 1464
+	end -- 1464
+	local profileSaved = flushProfile() -- 1469
+	if p.restartStory and (storyRun and storyRun.source) == "official" and not clearSessionForRestart(profileSaved) then -- 1469
+		p.restartStory = false -- 1471
+		if fe ~= nil then -- 1471
+			fe.menus:openEpilogue(p.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 1473
+			fe.screen = "epilogue" -- 1474
+		end -- 1474
+		if input ~= nil then -- 1474
+			input:clearTransient(true) -- 1476
+		end -- 1476
+		return true -- 1477
+	end -- 1477
+	local leaving = p:drainEvents() -- 1479
+	if p.restartStory then -- 1479
+		local nextSource = storyRun and storyRun.source or "debug" -- 1481
+		local nextSeed = nextSource == "official" and randomRunSeed() or 20261124 -- 1482
+		storyRun = createRun(nextSeed, nextSource, profile) -- 1483
+	elseif key == "gate" and (p.room.key == "c2-granary" or p.room.key == "checkpoint") and storyRun ~= nil then -- 1483
+		storyRun.story.hp = storyRun.story.maxHp -- 1486
+	end -- 1486
+	current = idx -- 1488
+	trimUnusedCache() -- 1489
+	ensurePlay() -- 1490
+	local fresh = play -- 1491
+	if fresh ~= nil then -- 1491
+		if p.restartStory and (ROOMS[current + 1].key == "prologue" or ROOMS[current + 1].key == "city_night") and (storyRun and storyRun.source) == "official" then -- 1491
+			fresh.phase = "prologue-wake" -- 1494
+		end -- 1494
+		fresh:adoptEvents(leaving) -- 1496
+	end -- 1496
+	if not p.restartStory then -- 1496
+		saveCurrentSession() -- 1499
+	end -- 1499
+	clock:reset() -- 1501
+	return true -- 1502
+end -- 1502
+function tickFrontend(frameDt) -- 1505
+	if fe == nil or input == nil then -- 1505
+		return -- 1507
+	end -- 1507
+	if fe.screen ~= "play" then -- 1507
+		local retryCleanup = (finishedAutosaveRetryAt or 0) > 0 -- 1512
+		local ____profilePending_result_142 -- 1513
+		if profilePending() then -- 1513
+			____profilePending_result_142 = flushProfileOnFrame() -- 1513
+		else -- 1513
+			____profilePending_result_142 = retryCleanup -- 1513
+		end -- 1513
+		local resumeCleanup = ____profilePending_result_142 -- 1513
+		if resumeCleanup and play ~= nil then -- 1513
+			clearFinishedAutosave(play) -- 1515
+		end -- 1515
+		local act = fe:renderMenu(frameDt, input, stageVp.stageW, stageVp.stageH) -- 1517
+		input:consumeEdges() -- 1518
+		if act.type == "splashDone" then -- 1518
+			fe.menus:resetInput() -- 1520
+			fe.screen = "title" -- 1521
+		elseif act.type == "continue" then -- 1521
+			if continueOfficialStory() == nil then -- 1521
+				fe:showToast("读取存档失败", 2.2) -- 1524
+			end -- 1524
+		elseif act.type == "start" or act.type == "replayStory" then -- 1524
+			if clearSessionForRestart() then -- 1524
+				enterPlayRoom( -- 1527
+					officialStartIndex(), -- 1527
+					"official", -- 1527
+					true -- 1527
+				) -- 1527
+			end -- 1527
+		elseif act.type == "startTutorial" then -- 1527
+			startTutorialStage() -- 1529
+		elseif act.type == "jump" and act.roomIndex ~= nil then -- 1529
+			if play and play.sessionDirty and not act.discardUnsaved and canSaveSession() and not saveCurrentSession() then -- 1529
+				fe.menus:confirmUnsavedExit(act) -- 1532
+			else -- 1532
+				enterPlayRoom( -- 1534
+					act.roomIndex, -- 1534
+					"chapter", -- 1534
+					false, -- 1534
+					nil, -- 1534
+					act.route, -- 1534
+					act.gatePreset, -- 1534
+					act.zoneIdx -- 1534
+				) -- 1534
 			end -- 1534
-			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1535
-			input.fire.pressed = false -- 1536
-		elseif zoneTap == "tutorial:skip" and p.room.key == "tutorial" then -- 1536
-			local ____opt_147 = p.tutorialDirector -- 1536
-			if ____opt_147 ~= nil then -- 1536
-				____opt_147:skipStep(p) -- 1538
-			end -- 1538
-			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1539
-			input.fire.pressed = false -- 1540
-		elseif zoneTap == "jit:dismiss" then -- 1540
-			local jitKind = fe.jitTip.activeKind -- 1542
-			if jitKind == "reload" and not input.settings.reloadTipSeen then -- 1542
-				input.settings.reloadTipSeen = true -- 1544
-				saveControlSettings(input.settings) -- 1545
-			elseif jitKind == "craft" and not input.settings.craftTipSeen then -- 1545
-				input.settings.craftTipSeen = true -- 1547
-				saveControlSettings(input.settings) -- 1548
-			end -- 1548
-			fe.jitTip:dismiss() -- 1550
-			input.fire.pressed = false -- 1551
-		end -- 1551
-	end -- 1551
-	if not p.paused and p.escortFailed then -- 1551
-		local deathAction = "" -- 1557
-		if zoneTap == "escort:retry" and p.escortFailedTicks >= 12 then -- 1557
-			deathAction = "retry" -- 1559
-		elseif zoneTap == "escort:title" then -- 1559
-			deathAction = "title" -- 1561
-		else -- 1561
-			if input.navLeft or input.navPrevTab then -- 1561
-				fe.roguelikeUi.deathSelected = 0 -- 1564
-			elseif input.navRight or input.navNextTab then -- 1564
-				fe.roguelikeUi.deathSelected = 1 -- 1566
-			end -- 1566
-			if input.pause.pressed or input.navBack then -- 1566
-				deathAction = "title" -- 1569
-			elseif p.escortFailedTicks >= 24 and (input.retry.pressed or input.retryTapPressed) then -- 1569
-				deathAction = "retry" -- 1571
-			elseif p.escortFailedTicks >= 24 and input.navConfirm then -- 1571
-				deathAction = fe.roguelikeUi.deathSelected == 0 and "retry" or "title" -- 1573
-			elseif p.escortFailedTicks >= 12 and (input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed) then -- 1573
-				deathAction = fe:tryPickEscortDeathAtPointer(p, input, stageVp.stageW, stageVp.stageH) -- 1576
-			end -- 1576
-		end -- 1576
-		if deathAction == "retry" then -- 1576
-			input:consumeEdges() -- 1580
-			p:confirmEscortRestart() -- 1581
-			applyRoomTransition(p) -- 1582
-			return -- 1583
-		end -- 1583
-		if deathAction == "title" then -- 1583
-			input:consumeEdges() -- 1586
-			fe.audio:stopRoomTransient() -- 1587
-			fe.menus:resetInput() -- 1588
-			fe.screen = "title" -- 1589
-			input:clearTransient(true) -- 1590
-			return -- 1591
-		end -- 1591
-		input.pause.pressed = false -- 1593
-		input.retry.pressed = false -- 1594
-		input.fire.pressed = false -- 1595
-	end -- 1595
-	if not p.paused and fe.roguelikeUi:isLedgerOpen() then -- 1595
-		clock:reset() -- 1599
-		fe:renderPlay( -- 1600
-			frameDt, -- 1600
-			p, -- 1600
-			input, -- 1600
-			stageVp.stageW, -- 1600
-			stageVp.stageH -- 1600
-		) -- 1600
-		input:consumeEdges() -- 1601
-		return -- 1602
-	end -- 1602
-	local offers = p:getStoryTalentOffers() -- 1605
-	if fe:canPickStoryTalent(p) and #offers > 0 then -- 1605
-		if fe.hud.talentSelected >= #offers then -- 1605
-			fe.hud.talentSelected = 0 -- 1608
-		end -- 1608
-		if (string.find(zoneTap, "talent:", nil, true) or 0) - 1 == 0 then -- 1608
-			local idx = __TS__ParseInt( -- 1611
-				string.sub(zoneTap, 8), -- 1611
-				10 -- 1611
-			) -- 1611
-			if idx >= 0 and idx < #offers and p:chooseTalent(idx) then -- 1611
-				fe.hud.talentSelected = idx -- 1613
-				input.fire.pressed = false -- 1614
-			end -- 1614
-		else -- 1614
-			local navDelta = p.talentModalActive and ((input.navRight or input.navNextTab) and 1 or 0) - ((input.navLeft or input.navPrevTab) and 1 or 0) or 0 -- 1617
-			local totalDelta = navDelta ~= 0 and navDelta or input.talentDelta -- 1620
-			if totalDelta ~= 0 then -- 1620
-				fe.hud.talentSelected = (fe.hud.talentSelected + totalDelta + #offers) % #offers -- 1622
-				input.talentDelta = 0 -- 1623
-			end -- 1623
-			if input.talentConfirm or p.talentModalActive and input.navConfirm then -- 1623
-				p:chooseTalent(fe.hud.talentSelected) -- 1626
-				input.talentConfirm = false -- 1627
-				input.fire.pressed = false -- 1628
-			elseif (input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed) and fe:tryPickTalentAtPointer(p, input, stageVp.stageW, stageVp.stageH) then -- 1628
-				input.fire.pressed = false -- 1631
-			end -- 1631
-		end -- 1631
-	end -- 1631
-	if not p.paused and p.room.key == "tower" and p.phase == "tower-end" then -- 1631
-		if input.navConfirm then -- 1631
-			input.interact.pressed = true -- 1639
-		end -- 1639
-		local towerMouseContinue = input.inputMode ~= "gamepad" and (input.uiPressed or input.fire.pressed) -- 1641
-		if p:towerEndReady() and (input.interact.pressed or input.retry.pressed or input.retryTapPressed or towerMouseContinue) then -- 1641
-			local profileSaved = flushProfile() -- 1643
-			if profileSaved then -- 1643
-				clearFinishedAutosave(p) -- 1644
-			end -- 1644
-			fe.audio:stopRoomTransient() -- 1645
-			fe.menus:openEpilogue(p.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 1646
-			fe.screen = "epilogue" -- 1650
-			input:clearTransient(true) -- 1651
-			input:consumeEdges() -- 1652
-			return -- 1653
-		end -- 1653
-	end -- 1653
-	if not p.paused and p.craftBench.active and input.pause.pressed then -- 1653
-		p:closeCraftBench() -- 1658
-		input:consumeEdges() -- 1659
-		return -- 1660
-	end -- 1660
-	if not p.paused and not p.escortFailed and fe:tryClickHudPause(p, input, stageVp.stageW, stageVp.stageH) then -- 1660
-		input.pause.pressed = true -- 1663
-		input.fire.pressed = false -- 1664
-		input.fire.held = false -- 1665
-		input.uiPressed = false -- 1666
-	end -- 1666
-	if not p.paused and not p.escortFailed and input.pause.pressed then -- 1666
-		p.paused = true -- 1669
-		p:cancelBottleAim(input) -- 1670
-		saveCurrentSession() -- 1671
-		fe.menus:openPause() -- 1672
-		fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 1673
-		input:clearTransient(true) -- 1674
-		input:consumeEdges() -- 1675
-	end -- 1675
-	if p.paused then -- 1675
+		elseif act.type == "openChapters" then -- 1534
+			fe.menus:setArchiveState(profile) -- 1537
+			fe.menus:refreshSaveSlots() -- 1538
+			fe.menus:openChapters() -- 1539
+			fe.screen = "chapters" -- 1540
+		elseif act.type == "openControls" then -- 1540
+			fe.menus:resetInput() -- 1542
+			fe.screen = "controls" -- 1543
+		elseif act.type == "openSaves" then -- 1543
+			fe.menus:openSaves(false) -- 1545
+			fe.screen = "saves" -- 1546
+		elseif act.type == "openSettings" then -- 1546
+			fe.menus:openSettings() -- 1548
+			fe.screen = "settings" -- 1549
+		elseif act.type == "loadSlot" and act.slot ~= nil then -- 1549
+			if loadOfficialSlot(act.slot) ~= nil then -- 1549
+				fe:showToast( -- 1552
+					"已读取" .. slotDisplayName(act.slot), -- 1552
+					2 -- 1552
+				) -- 1552
+			else -- 1552
+				fe:showToast("读取存档失败", 2.2) -- 1554
+			end -- 1554
+		elseif act.type == "deleteSlot" and act.slot ~= nil then -- 1554
+			deleteSaveSlotById(act.slot) -- 1557
+		elseif act.type == "openHistory" then -- 1557
+			fe.menus:openHistory(true) -- 1559
+			fe.screen = "history" -- 1560
+		elseif act.type == "backEpilogue" then -- 1560
+			fe.menus:resetInput() -- 1562
+			fe.screen = "epilogue" -- 1563
+		elseif act.type == "backTitle" then -- 1563
+			fe.menus:resetInput() -- 1565
+			fe.screen = "title" -- 1566
+		elseif act.type == "backPause" then -- 1566
+			fe.menus:resetInput() -- 1568
+			fe.screen = "play" -- 1569
+		elseif act.type == "quit" then -- 1569
+			quitGame() -- 1571
+		end -- 1571
+		return -- 1573
+	end -- 1573
+	if play == nil then -- 1573
+		ensurePlay() -- 1578
+	end -- 1578
+	if play == nil then -- 1578
+		return -- 1581
+	end -- 1581
+	local p = play -- 1583
+	p.aimX = input.mx -- 1585
+	p.aimY = input.my -- 1586
+	local zoneTap = input.touchZoneTap -- 1588
+	if zoneTap ~= "ledger:toggle" and zoneTap ~= "talent:toggle" then -- 1588
+		input.touchZoneTap = "" -- 1589
+	end -- 1589
+	if not p.paused and zoneTap ~= "" then -- 1589
+		if zoneTap == "tactical:use" then -- 1589
+			p:useTacticalItem() -- 1594
+			input.fire.pressed = false -- 1595
+		elseif zoneTap == "reload:reset" and p.reloadOpen then -- 1595
+			fe.contract:submitIntent(p, {kind = "reloadTapNode", node = 0}) -- 1597
+		elseif zoneTap == "reload:cancel" and p.reloadOpen then -- 1597
+			fe.contract:submitIntent(p, {kind = "reloadCancel"}) -- 1599
+		elseif zoneTap == "reload:ammo" and p.reloadOpen then -- 1599
+			fe.contract:submitIntent(p, {kind = "reloadUseAmmo"}) -- 1601
+		elseif zoneTap == "ledger:close" and fe.roguelikeUi:isLedgerOpen() then -- 1601
+			fe.roguelikeUi:closeLedger() -- 1603
+			fe.audio:playUi("ui:ledger_close", "assets/audio/ui/pause_close.ogg", 0.54, 0.08) -- 1604
+		elseif zoneTap == "craft:close" and p.craftBench.active then -- 1604
+			fe.contract:submitIntent(p, {kind = "craftClose"}) -- 1606
+		elseif zoneTap == "craft:confirm" and p.craftBench.active then -- 1606
+			fe:confirmCraftBenchFromTouch(p) -- 1608
+		elseif (string.find(zoneTap, "craft:card:", nil, true) or 0) - 1 == 0 and p.craftBench.active then -- 1608
+			local cIdx = __TS__ParseInt( -- 1610
+				string.sub(zoneTap, 12), -- 1610
+				10 -- 1610
+			) -- 1610
+			if cIdx >= 0 then -- 1610
+				fe:selectCraftBenchCardFromTouch(p, cIdx) -- 1612
+			end -- 1612
+		elseif zoneTap == "tutorial:reset" and p.room.key == "tutorial" then -- 1612
+			local ____opt_145 = p.tutorialDirector -- 1612
+			if ____opt_145 ~= nil then -- 1612
+				____opt_145:resetStep(p) -- 1615
+			end -- 1615
+			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1616
+			input.fire.pressed = false -- 1617
+		elseif zoneTap == "tutorial:skip" and p.room.key == "tutorial" then -- 1617
+			local ____opt_147 = p.tutorialDirector -- 1617
+			if ____opt_147 ~= nil then -- 1617
+				____opt_147:skipStep(p) -- 1619
+			end -- 1619
+			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1620
+			input.fire.pressed = false -- 1621
+		elseif zoneTap == "jit:dismiss" then -- 1621
+			local jitKind = fe.jitTip.activeKind -- 1623
+			if jitKind == "reload" and not input.settings.reloadTipSeen then -- 1623
+				input.settings.reloadTipSeen = true -- 1625
+				saveControlSettings(input.settings) -- 1626
+			elseif jitKind == "craft" and not input.settings.craftTipSeen then -- 1626
+				input.settings.craftTipSeen = true -- 1628
+				saveControlSettings(input.settings) -- 1629
+			end -- 1629
+			fe.jitTip:dismiss() -- 1631
+			input.fire.pressed = false -- 1632
+		end -- 1632
+	end -- 1632
+	if not p.paused and p.escortFailed then -- 1632
+		local deathAction = "" -- 1638
+		if zoneTap == "escort:retry" and p.escortFailedTicks >= 12 then -- 1638
+			deathAction = "retry" -- 1640
+		elseif zoneTap == "escort:title" then -- 1640
+			deathAction = "title" -- 1642
+		else -- 1642
+			if input.navLeft or input.navPrevTab then -- 1642
+				fe.roguelikeUi.deathSelected = 0 -- 1645
+			elseif input.navRight or input.navNextTab then -- 1645
+				fe.roguelikeUi.deathSelected = 1 -- 1647
+			end -- 1647
+			if input.pause.pressed or input.navBack then -- 1647
+				deathAction = "title" -- 1650
+			elseif p.escortFailedTicks >= 24 and (input.retry.pressed or input.retryTapPressed) then -- 1650
+				deathAction = "retry" -- 1652
+			elseif p.escortFailedTicks >= 24 and input.navConfirm then -- 1652
+				deathAction = fe.roguelikeUi.deathSelected == 0 and "retry" or "title" -- 1654
+			elseif p.escortFailedTicks >= 12 and (input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed) then -- 1654
+				deathAction = fe:tryPickEscortDeathAtPointer(p, input, stageVp.stageW, stageVp.stageH) -- 1657
+			end -- 1657
+		end -- 1657
+		if deathAction == "retry" then -- 1657
+			input:consumeEdges() -- 1661
+			p:confirmEscortRestart() -- 1662
+			applyRoomTransition(p) -- 1663
+			return -- 1664
+		end -- 1664
+		if deathAction == "title" then -- 1664
+			input:consumeEdges() -- 1667
+			fe.audio:stopRoomTransient() -- 1668
+			fe.menus:resetInput() -- 1669
+			fe.screen = "title" -- 1670
+			input:clearTransient(true) -- 1671
+			return -- 1672
+		end -- 1672
+		input.pause.pressed = false -- 1674
+		input.retry.pressed = false -- 1675
+		input.fire.pressed = false -- 1676
+	end -- 1676
+	if not p.paused and fe.roguelikeUi:isLedgerOpen() then -- 1676
 		clock:reset() -- 1680
-		local pauseAct = fe:renderPlay( -- 1681
+		fe:renderPlay( -- 1681
 			frameDt, -- 1681
 			p, -- 1681
 			input, -- 1681
@@ -1340,193 +1323,273 @@ function tickFrontend(frameDt) -- 1424
 			stageVp.stageH -- 1681
 		) -- 1681
 		input:consumeEdges() -- 1682
-		if pauseAct.type == "resume" then -- 1682
-			p.paused = false -- 1684
-		elseif pauseAct.type == "tutorialResetStep" then -- 1684
-			p.paused = false -- 1686
-			local ____opt_149 = p.tutorialDirector -- 1686
-			if ____opt_149 ~= nil then -- 1686
-				____opt_149:resetStep(p) -- 1687
-			end -- 1687
-			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1688
-		elseif pauseAct.type == "tutorialSkipStep" then -- 1688
-			p.paused = false -- 1690
-			local ____opt_151 = p.tutorialDirector -- 1690
-			if ____opt_151 ~= nil then -- 1690
-				____opt_151:skipStep(p) -- 1691
-			end -- 1691
-			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1692
-		elseif pauseAct.type == "retry" then -- 1692
-			if p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() then -- 1692
-				p:restartEscortRun() -- 1695
-				applyRoomTransition(p) -- 1696
-			else -- 1696
-				resetGateHpBeforeRetry(p) -- 1698
-				ensurePlay({checkpoint = p.checkpoint}) -- 1699
-			end -- 1699
-		elseif pauseAct.type == "openChapters" then -- 1699
-			fe.audio:stopRoomTransient() -- 1702
-			fe.audio:setPaused(false) -- 1703
-			fe.menus:setArchiveState(profile) -- 1704
-			fe.menus:refreshSaveSlots() -- 1705
-			local activeZone = p.room.key == "city_night" and p.cityZone or (p.room.key == "north_road" and (p.player.x - p.ox < 1900 and 0 or (p.player.x - p.ox < 3600 and 1 or 2)) or nil) -- 1706
-			fe.menus:openChapters(current, p.storyRoute, activeZone) -- 1711
-			fe.screen = "chapters" -- 1712
-		elseif pauseAct.type == "toggleFullscreen" then -- 1712
-			toggleFullscreen() -- 1714
-		elseif pauseAct.type == "saveSlot" and pauseAct.slot ~= nil then -- 1714
-			saveToManualSlot(pauseAct.slot) -- 1716
-		elseif pauseAct.type == "loadSlot" and pauseAct.slot ~= nil then -- 1716
-			if loadOfficialSlot(pauseAct.slot) ~= nil then -- 1716
-				fe:showToast( -- 1719
-					"已读取" .. slotDisplayName(pauseAct.slot), -- 1719
-					2 -- 1719
-				) -- 1719
-			else -- 1719
-				fe:showToast("读取存档失败", 2.2) -- 1721
-			end -- 1721
-		elseif pauseAct.type == "deleteSlot" and pauseAct.slot ~= nil then -- 1721
-			deleteSaveSlotById(pauseAct.slot) -- 1724
-		elseif pauseAct.type == "quit" or pauseAct.type == "toTitle" then -- 1724
-			if not pauseAct.discardUnsaved and canSaveSession() and not saveCurrentSession() then -- 1724
-				fe.menus:confirmUnsavedExit(pauseAct) -- 1727
-			elseif pauseAct.type == "quit" then -- 1727
-				quitGame(false) -- 1729
-			else -- 1729
-				fe.menus:refreshSaveSlots() -- 1731
-				fe.audio:stopRoomTransient() -- 1732
-				trimUnusedCache() -- 1733
-				fe.menus:resetInput() -- 1734
-				fe.screen = "title" -- 1735
-			end -- 1735
-		end -- 1735
-		return -- 1738
-	end -- 1738
-	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 1741
-	local inCutscene = isCutsceneBlockingPlay(p) or (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-escape" or (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-wait" -- 1742
-	if input.retry.pressed and not inTowerEnding and not inCutscene and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive and not p:isStoryDialogActive() then -- 1742
-		input:consumeEdges() -- 1746
-		if p.room.key == "tutorial" then -- 1746
-			local ____opt_153 = p.tutorialDirector -- 1746
-			if ____opt_153 ~= nil then -- 1746
-				____opt_153:resetStep(p) -- 1748
-			end -- 1748
-			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1749
-		elseif p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() and p.room.key ~= "north_road" then -- 1749
-			p:restartEscortRun() -- 1752
-			applyRoomTransition(p) -- 1753
-		else -- 1753
-			resetGateHpBeforeRetry(p) -- 1756
-			ensurePlay({checkpoint = p.checkpoint}) -- 1757
-		end -- 1757
-		return -- 1759
-	end -- 1759
-	local worldPromptClick = fe:tryClickWorldPrompt(p, input, stageVp.stageW, stageVp.stageH) -- 1762
-	if worldPromptClick == "tap" then -- 1762
-		input.interact.pressed = true -- 1764
-		input.interact.held = true -- 1765
-		input.frameInteractPressed = true -- 1766
-		input.fire.pressed = false -- 1767
-		input.fire.held = false -- 1768
-	elseif worldPromptClick == "hold" then -- 1768
-		if input.uiPressed or input.fire.pressed then -- 1768
-			input.interact.pressed = true -- 1771
-			input.frameInteractPressed = true -- 1772
-		end -- 1772
-		input.interact.held = true -- 1774
-		input.fire.pressed = false -- 1775
-		input.fire.held = false -- 1776
-	end -- 1776
-	local ____temp_157 = p.room.key == "tutorial" -- 1779
-	if ____temp_157 then -- 1779
-		local ____opt_155 = p.tutorialGuide -- 1779
-		____temp_157 = (____opt_155 and ____opt_155.completed) == true -- 1779
-	end -- 1779
-	local tutorialDoneModal = ____temp_157 -- 1779
-	local steps = tutorialDoneModal and 0 or clock:advance(frameDt) -- 1780
-	local i = 0 -- 1781
-	do -- 1781
-		i = 0 -- 1782
-		while i < steps do -- 1782
-			input:beginStep(i == 0) -- 1783
-			p:update(STEP, input) -- 1784
-			input:endStep() -- 1785
-			if p.wantRoom ~= "" then -- 1785
-				break -- 1787
-			end -- 1787
-			i = i + 1 -- 1782
-		end -- 1782
-	end -- 1782
-	if applyRoomTransition(p) then -- 1782
-		return -- 1793
-	end -- 1793
-	local profileSaved = flushProfileOnFrame() -- 1797
-	if p.run.source == "official" and not p.paused and not p.run.finished then -- 1797
-		runPlaySeconds = runPlaySeconds + math.min( -- 1799
-			0.1, -- 1799
-			math.max(0, frameDt) -- 1799
-		) -- 1799
-		autosaveTimer = autosaveTimer + math.min( -- 1800
-			0.1, -- 1800
-			math.max(0, frameDt) -- 1800
-		) -- 1800
-		if autosaveCooldown > 0 then -- 1800
-			autosaveCooldown = math.max(0, autosaveCooldown - frameDt) -- 1802
-		end -- 1802
-	end -- 1802
-	if p.run.finished then -- 1802
-		if profileSaved then -- 1802
-			clearFinishedAutosave(p) -- 1806
-		end -- 1806
-	elseif p.sessionDirty then -- 1806
-		if appClock >= autosaveRetryAt then -- 1806
-			saveCurrentSession() -- 1808
-		end -- 1808
-	elseif canSaveSession() and autosaveCooldown <= 0 then -- 1808
-		local sig = sessionMilestoneSignature(p) -- 1810
-		if lastAutosaveSig == "" then -- 1810
-			lastAutosaveSig = sig -- 1812
-		elseif sig ~= lastAutosaveSig or autosaveTimer >= 20 then -- 1812
-			saveCurrentSession() -- 1814
-		end -- 1814
-	end -- 1814
-	local playAct = fe:renderPlay( -- 1817
-		frameDt, -- 1817
-		p, -- 1817
-		input, -- 1817
-		stageVp.stageW, -- 1817
-		stageVp.stageH -- 1817
-	) -- 1817
-	if playAct.type == "tutorialResetStep" then -- 1817
-		local ____opt_158 = p.tutorialDirector -- 1817
-		if ____opt_158 ~= nil then -- 1817
-			____opt_158:resetStep(p) -- 1819
-		end -- 1819
-		fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1820
-	elseif playAct.type == "tutorialSkipStep" then -- 1820
-		local ____opt_160 = p.tutorialDirector -- 1820
-		if ____opt_160 ~= nil then -- 1820
-			____opt_160:skipStep(p) -- 1822
-		end -- 1822
-		fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1823
-	elseif playAct.type == "start" then -- 1823
-		input:clearTransient(true) -- 1825
-		if clearSessionForRestart() then -- 1825
-			enterPlayRoom( -- 1826
-				officialStartIndex(), -- 1826
-				"official", -- 1826
-				true -- 1826
-			) -- 1826
-		end -- 1826
-	elseif playAct.type == "toTitle" then -- 1826
-		fe.menus:refreshSaveSlots() -- 1828
-		fe.audio:stopRoomTransient() -- 1829
-		trimUnusedCache() -- 1830
-		fe.menus:resetInput() -- 1831
-		fe.screen = "title" -- 1832
-		input:clearTransient(true) -- 1833
-	end -- 1833
-end -- 1833
+		return -- 1683
+	end -- 1683
+	local offers = p:getStoryTalentOffers() -- 1686
+	if fe:canPickStoryTalent(p) and #offers > 0 then -- 1686
+		if fe.hud.talentSelected >= #offers then -- 1686
+			fe.hud.talentSelected = 0 -- 1689
+		end -- 1689
+		if (string.find(zoneTap, "talent:", nil, true) or 0) - 1 == 0 then -- 1689
+			local idx = __TS__ParseInt( -- 1692
+				string.sub(zoneTap, 8), -- 1692
+				10 -- 1692
+			) -- 1692
+			if idx >= 0 and idx < #offers and p:chooseTalent(idx) then -- 1692
+				fe.hud.talentSelected = idx -- 1694
+				input.fire.pressed = false -- 1695
+			end -- 1695
+		else -- 1695
+			local navDelta = p.talentModalActive and ((input.navRight or input.navNextTab) and 1 or 0) - ((input.navLeft or input.navPrevTab) and 1 or 0) or 0 -- 1698
+			local totalDelta = navDelta ~= 0 and navDelta or input.talentDelta -- 1701
+			if totalDelta ~= 0 then -- 1701
+				fe.hud.talentSelected = (fe.hud.talentSelected + totalDelta + #offers) % #offers -- 1703
+				input.talentDelta = 0 -- 1704
+			end -- 1704
+			if input.talentConfirm or p.talentModalActive and input.navConfirm then -- 1704
+				p:chooseTalent(fe.hud.talentSelected) -- 1707
+				input.talentConfirm = false -- 1708
+				input.fire.pressed = false -- 1709
+			elseif (input.uiPressed or input.inputMode ~= "gamepad" and input.fire.pressed) and fe:tryPickTalentAtPointer(p, input, stageVp.stageW, stageVp.stageH) then -- 1709
+				input.fire.pressed = false -- 1712
+			end -- 1712
+		end -- 1712
+	end -- 1712
+	if not p.paused and p.room.key == "tower" and p.phase == "tower-end" then -- 1712
+		if input.navConfirm then -- 1712
+			input.interact.pressed = true -- 1720
+		end -- 1720
+		local towerMouseContinue = input.inputMode ~= "gamepad" and (input.uiPressed or input.fire.pressed) -- 1722
+		if p:towerEndReady() and (input.interact.pressed or input.retry.pressed or input.retryTapPressed or towerMouseContinue) then -- 1722
+			local profileSaved = flushProfile() -- 1724
+			if profileSaved then -- 1724
+				clearFinishedAutosave(p) -- 1725
+			end -- 1725
+			fe.audio:stopRoomTransient() -- 1726
+			fe.menus:openEpilogue(p.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 1727
+			fe.screen = "epilogue" -- 1731
+			input:clearTransient(true) -- 1732
+			input:consumeEdges() -- 1733
+			return -- 1734
+		end -- 1734
+	end -- 1734
+	if not p.paused and p.craftBench.active and input.pause.pressed then -- 1734
+		p:closeCraftBench() -- 1739
+		input:consumeEdges() -- 1740
+		return -- 1741
+	end -- 1741
+	if not p.paused and not p.escortFailed and fe:tryClickHudPause(p, input, stageVp.stageW, stageVp.stageH) then -- 1741
+		input.pause.pressed = true -- 1744
+		input.fire.pressed = false -- 1745
+		input.fire.held = false -- 1746
+		input.uiPressed = false -- 1747
+	end -- 1747
+	if not p.paused and not p.escortFailed and input.pause.pressed then -- 1747
+		p.paused = true -- 1750
+		p:cancelBottleAim(input) -- 1751
+		saveCurrentSession() -- 1752
+		fe.menus:openPause() -- 1753
+		fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 1754
+		input:clearTransient(true) -- 1755
+		input:consumeEdges() -- 1756
+	end -- 1756
+	if p.paused then -- 1756
+		clock:reset() -- 1761
+		local pauseAct = fe:renderPlay( -- 1762
+			frameDt, -- 1762
+			p, -- 1762
+			input, -- 1762
+			stageVp.stageW, -- 1762
+			stageVp.stageH -- 1762
+		) -- 1762
+		input:consumeEdges() -- 1763
+		if pauseAct.type == "resume" then -- 1763
+			p.paused = false -- 1765
+		elseif pauseAct.type == "tutorialResetStep" then -- 1765
+			p.paused = false -- 1767
+			local ____opt_149 = p.tutorialDirector -- 1767
+			if ____opt_149 ~= nil then -- 1767
+				____opt_149:resetStep(p) -- 1768
+			end -- 1768
+			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1769
+		elseif pauseAct.type == "tutorialSkipStep" then -- 1769
+			p.paused = false -- 1771
+			local ____opt_151 = p.tutorialDirector -- 1771
+			if ____opt_151 ~= nil then -- 1771
+				____opt_151:skipStep(p) -- 1772
+			end -- 1772
+			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1773
+		elseif pauseAct.type == "retry" then -- 1773
+			if p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() then -- 1773
+				p:restartEscortRun() -- 1776
+				applyRoomTransition(p) -- 1777
+			else -- 1777
+				resetGateHpBeforeRetry(p) -- 1779
+				ensurePlay({checkpoint = p.checkpoint}) -- 1780
+			end -- 1780
+		elseif pauseAct.type == "openChapters" then -- 1780
+			fe.audio:stopRoomTransient() -- 1783
+			fe.audio:setPaused(false) -- 1784
+			fe.menus:setArchiveState(profile) -- 1785
+			fe.menus:refreshSaveSlots() -- 1786
+			local activeZone = p.room.key == "city_night" and p.cityZone or (p.room.key == "north_road" and (p.player.x - p.ox < 1900 and 0 or (p.player.x - p.ox < 3600 and 1 or 2)) or nil) -- 1787
+			fe.menus:openChapters(current, p.storyRoute, activeZone) -- 1792
+			fe.screen = "chapters" -- 1793
+		elseif pauseAct.type == "toggleFullscreen" then -- 1793
+			toggleFullscreen() -- 1795
+		elseif pauseAct.type == "saveSlot" and pauseAct.slot ~= nil then -- 1795
+			saveToManualSlot(pauseAct.slot) -- 1797
+		elseif pauseAct.type == "loadSlot" and pauseAct.slot ~= nil then -- 1797
+			if loadOfficialSlot(pauseAct.slot) ~= nil then -- 1797
+				fe:showToast( -- 1800
+					"已读取" .. slotDisplayName(pauseAct.slot), -- 1800
+					2 -- 1800
+				) -- 1800
+			else -- 1800
+				fe:showToast("读取存档失败", 2.2) -- 1802
+			end -- 1802
+		elseif pauseAct.type == "deleteSlot" and pauseAct.slot ~= nil then -- 1802
+			deleteSaveSlotById(pauseAct.slot) -- 1805
+		elseif pauseAct.type == "quit" or pauseAct.type == "toTitle" then -- 1805
+			if not pauseAct.discardUnsaved and canSaveSession() and not saveCurrentSession() then -- 1805
+				fe.menus:confirmUnsavedExit(pauseAct) -- 1808
+			elseif pauseAct.type == "quit" then -- 1808
+				quitGame(false) -- 1810
+			else -- 1810
+				fe.menus:refreshSaveSlots() -- 1812
+				fe.audio:stopRoomTransient() -- 1813
+				trimUnusedCache() -- 1814
+				fe.menus:resetInput() -- 1815
+				fe.screen = "title" -- 1816
+			end -- 1816
+		end -- 1816
+		return -- 1819
+	end -- 1819
+	local inTowerEnding = p.room.key == "tower" and p.phase ~= "tower-wait" -- 1822
+	local inCutscene = isCutsceneBlockingPlay(p) or (p.room.key == "prologue" or p.room.key == "city_night") and p.phase == "prologue-escape" or (p.room.key == "gate" or p.room.key == "city_night") and p.phase == "gate-wait" -- 1823
+	if input.retry.pressed and not inTowerEnding and not inCutscene and not p.craftBench.active and not p.reloadOpen and not p.escortFailed and not p.talentModalActive and not p:isStoryDialogActive() then -- 1823
+		input:consumeEdges() -- 1827
+		if p.room.key == "tutorial" then -- 1827
+			local ____opt_153 = p.tutorialDirector -- 1827
+			if ____opt_153 ~= nil then -- 1827
+				____opt_153:resetStep(p) -- 1829
+			end -- 1829
+			fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1830
+		elseif p.run.source == "official" and p.storyRoute == "soldier" and p:isEscortRoom() and p.room.key ~= "north_road" then -- 1830
+			p:restartEscortRun() -- 1833
+			applyRoomTransition(p) -- 1834
+		else -- 1834
+			resetGateHpBeforeRetry(p) -- 1837
+			ensurePlay({checkpoint = p.checkpoint}) -- 1838
+		end -- 1838
+		return -- 1840
+	end -- 1840
+	local worldPromptClick = fe:tryClickWorldPrompt(p, input, stageVp.stageW, stageVp.stageH) -- 1843
+	if worldPromptClick == "tap" then -- 1843
+		input.interact.pressed = true -- 1845
+		input.interact.held = true -- 1846
+		input.frameInteractPressed = true -- 1847
+		input.fire.pressed = false -- 1848
+		input.fire.held = false -- 1849
+	elseif worldPromptClick == "hold" then -- 1849
+		if input.uiPressed or input.fire.pressed then -- 1849
+			input.interact.pressed = true -- 1852
+			input.frameInteractPressed = true -- 1853
+		end -- 1853
+		input.interact.held = true -- 1855
+		input.fire.pressed = false -- 1856
+		input.fire.held = false -- 1857
+	end -- 1857
+	local ____temp_157 = p.room.key == "tutorial" -- 1860
+	if ____temp_157 then -- 1860
+		local ____opt_155 = p.tutorialGuide -- 1860
+		____temp_157 = (____opt_155 and ____opt_155.completed) == true -- 1860
+	end -- 1860
+	local tutorialDoneModal = ____temp_157 -- 1860
+	local steps = tutorialDoneModal and 0 or clock:advance(frameDt) -- 1861
+	local i = 0 -- 1862
+	do -- 1862
+		i = 0 -- 1863
+		while i < steps do -- 1863
+			input:beginStep(i == 0) -- 1864
+			p:update(STEP, input) -- 1865
+			input:endStep() -- 1866
+			if p.wantRoom ~= "" then -- 1866
+				break -- 1868
+			end -- 1868
+			i = i + 1 -- 1863
+		end -- 1863
+	end -- 1863
+	if applyRoomTransition(p) then -- 1863
+		return -- 1874
+	end -- 1874
+	local profileSaved = flushProfileOnFrame() -- 1878
+	if p.run.source == "official" and not p.paused and not p.run.finished then -- 1878
+		runPlaySeconds = runPlaySeconds + math.min( -- 1880
+			0.1, -- 1880
+			math.max(0, frameDt) -- 1880
+		) -- 1880
+		autosaveTimer = autosaveTimer + math.min( -- 1881
+			0.1, -- 1881
+			math.max(0, frameDt) -- 1881
+		) -- 1881
+		if autosaveCooldown > 0 then -- 1881
+			autosaveCooldown = math.max(0, autosaveCooldown - frameDt) -- 1883
+		end -- 1883
+	end -- 1883
+	if p.run.finished then -- 1883
+		if profileSaved then -- 1883
+			clearFinishedAutosave(p) -- 1887
+		end -- 1887
+	elseif p.sessionDirty then -- 1887
+		if appClock >= autosaveRetryAt then -- 1887
+			saveCurrentSession() -- 1889
+		end -- 1889
+	elseif canSaveSession() and autosaveCooldown <= 0 then -- 1889
+		local sig = sessionMilestoneSignature(p) -- 1891
+		if lastAutosaveSig == "" then -- 1891
+			lastAutosaveSig = sig -- 1893
+		elseif sig ~= lastAutosaveSig or autosaveTimer >= 20 then -- 1893
+			saveCurrentSession() -- 1895
+		end -- 1895
+	end -- 1895
+	local playAct = fe:renderPlay( -- 1898
+		frameDt, -- 1898
+		p, -- 1898
+		input, -- 1898
+		stageVp.stageW, -- 1898
+		stageVp.stageH -- 1898
+	) -- 1898
+	if playAct.type == "tutorialResetStep" then -- 1898
+		local ____opt_158 = p.tutorialDirector -- 1898
+		if ____opt_158 ~= nil then -- 1898
+			____opt_158:resetStep(p) -- 1900
+		end -- 1900
+		fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1901
+	elseif playAct.type == "tutorialSkipStep" then -- 1901
+		local ____opt_160 = p.tutorialDirector -- 1901
+		if ____opt_160 ~= nil then -- 1901
+			____opt_160:skipStep(p) -- 1903
+		end -- 1903
+		fe.cam:snap(p, stageVp.stageW, stageVp.stageH) -- 1904
+	elseif playAct.type == "start" then -- 1904
+		input:clearTransient(true) -- 1906
+		if clearSessionForRestart() then -- 1906
+			enterPlayRoom( -- 1907
+				officialStartIndex(), -- 1907
+				"official", -- 1907
+				true -- 1907
+			) -- 1907
+		end -- 1907
+	elseif playAct.type == "toTitle" then -- 1907
+		fe.menus:refreshSaveSlots() -- 1909
+		fe.audio:stopRoomTransient() -- 1910
+		trimUnusedCache() -- 1911
+		fe.menus:resetInput() -- 1912
+		fe.screen = "title" -- 1913
+		input:clearTransient(true) -- 1914
+	end -- 1914
+end -- 1914
 profile = emptySave() -- 36
 profileStatus = "missing" -- 37
 local profileDetail = "" -- 38
@@ -1550,516 +1613,530 @@ lastAutosaveSig = "" -- 61
 windowFocused = true -- 62
 lastKbmActivitySeq = 0 -- 63
 pendingWinSizeSaveTimer = -1 -- 65
-startupNoticeShown = false -- 66
-lastSafeSig = "" -- 67
-safeProbeTimer = 0 -- 68
-local WINDOW_CLOSE_FORCE_COUNT = 4 -- 69
-local function isReleaseBuild() -- 105
-	return isReleaseMode() -- 106
-end -- 105
+pendingWindowFitProbe = -1 -- 67
+startupNoticeShown = false -- 68
+lastSafeSig = "" -- 69
+safeProbeTimer = 0 -- 70
+local WINDOW_CLOSE_FORCE_COUNT = 4 -- 71
+local WINDOW_FIT_PROBE_DELAY = 0.6 -- 110
+WINDOW_FIT_MARGIN_W = 16 -- 111
+WINDOW_FIT_MARGIN_H = 56 -- 112
+WINDOW_FIT_MIN_W = 640 -- 113
+WINDOW_FIT_MIN_H = 360 -- 114
+WINDOW_FIT_MAX = 16384 -- 115
+local function scheduleWindowFitProbe() -- 143
+	if not isDesktopNative() or not canToggleFullscreen() or testViewportOverride ~= nil then -- 143
+		return -- 145
+	end -- 145
+	pendingWindowFitProbe = WINDOW_FIT_PROBE_DELAY -- 147
+end -- 143
+local function isReleaseBuild() -- 183
+	return isReleaseMode() -- 184
+end -- 183
 --- 统一应用「窗口/应用前台焦点」状态：真实 AppEvent 路径与验收模拟共用同一入口，
 -- 保证音频挂起/恢复、电源空闲与前台判定只有一份实现。
-local function applyWindowFocusState(focused, eventLabel) -- 113
-	windowFocused = focused -- 114
-	if fe ~= nil then -- 114
-		if focused then -- 114
-			fe.audio:setAppSuspended(false) -- 118
-			local pausedNow = play ~= nil and play.paused and fe.screen == "play" -- 119
-			fe.audio:setPaused(pausedNow) -- 120
-			fe.audio:diagEvent(("focusGained(" .. eventLabel) .. ")") -- 121
-		else -- 121
-			fe.audio:diagEvent(("focusLost(" .. eventLabel) .. ")") -- 123
-			fe.audio:setAppSuspended(true) -- 124
-		end -- 124
-	end -- 124
-	syncPowerMode() -- 127
-end -- 113
-local function handleBackButton() -- 216
-	if fe == nil then -- 216
-		return -- 218
-	end -- 218
-	if fe.screen == "splash" then -- 218
-		fe.menus:resetSplash() -- 221
-		fe.screen = "title" -- 222
-		fe.menus:resetInput() -- 223
-		return -- 224
-	end -- 224
-	if fe.screen == "chapters" or fe.screen == "controls" or fe.screen == "saves" or fe.screen == "settings" or fe.screen == "epilogue" or fe.screen == "history" then -- 224
-		fe.menus:triggerBack() -- 227
-		return -- 228
-	end -- 228
-	if fe.screen == "title" then -- 228
-		if not canQuitApp() then -- 228
-			fe:showToast("按系统返回主界面或切换应用离开", 1.8) -- 232
-			return -- 233
-		end -- 233
-		if appClock - lastBackPressClock <= 2 then -- 233
-			quitGame() -- 236
-		else -- 236
-			lastBackPressClock = appClock -- 238
-			fe:showToast("再按一次返回退出游戏", 2) -- 239
-		end -- 239
-		return -- 241
-	end -- 241
-	if fe.screen == "play" and play ~= nil then -- 241
-		if play.escortFailed then -- 241
-			fe.audio:stopRoomTransient() -- 245
-			fe.menus:resetInput() -- 246
-			fe.screen = "title" -- 247
-			if input ~= nil then -- 247
-				input:clearTransient(true) -- 248
-			end -- 248
-			return -- 249
-		end -- 249
-		if fe.roguelikeUi:isLedgerOpen() then -- 249
-			fe.roguelikeUi:closeLedger() -- 252
-			return -- 253
-		end -- 253
-		if play.paused then -- 253
-			fe.menus:triggerBack() -- 256
-			return -- 257
-		end -- 257
-		if play.craftBench.active then -- 257
-			play:closeCraftBench() -- 260
-			return -- 261
-		end -- 261
-		play.paused = true -- 263
-		play:cancelBottleAim(input) -- 264
-		saveCurrentSession() -- 265
-		fe.menus:openPause() -- 266
-		if input ~= nil then -- 266
-			input:clearTransient(true) -- 267
-		end -- 267
-	end -- 267
-end -- 216
+local function applyWindowFocusState(focused, eventLabel) -- 191
+	windowFocused = focused -- 192
+	if fe ~= nil then -- 192
+		if focused then -- 192
+			fe.audio:setAppSuspended(false) -- 196
+			local pausedNow = play ~= nil and play.paused and fe.screen == "play" -- 197
+			fe.audio:setPaused(pausedNow) -- 198
+			fe.audio:diagEvent(("focusGained(" .. eventLabel) .. ")") -- 199
+		else -- 199
+			fe.audio:diagEvent(("focusLost(" .. eventLabel) .. ")") -- 201
+			fe.audio:setAppSuspended(true) -- 202
+		end -- 202
+	end -- 202
+	syncPowerMode() -- 205
+end -- 191
+local function handleBackButton() -- 294
+	if fe == nil then -- 294
+		return -- 296
+	end -- 296
+	if fe.screen == "splash" then -- 296
+		fe.menus:resetSplash() -- 299
+		fe.screen = "title" -- 300
+		fe.menus:resetInput() -- 301
+		return -- 302
+	end -- 302
+	if fe.screen == "chapters" or fe.screen == "controls" or fe.screen == "saves" or fe.screen == "settings" or fe.screen == "epilogue" or fe.screen == "history" then -- 302
+		fe.menus:triggerBack() -- 305
+		return -- 306
+	end -- 306
+	if fe.screen == "title" then -- 306
+		if not canQuitApp() then -- 306
+			fe:showToast("按系统返回主界面或切换应用离开", 1.8) -- 310
+			return -- 311
+		end -- 311
+		if appClock - lastBackPressClock <= 2 then -- 311
+			quitGame() -- 314
+		else -- 314
+			lastBackPressClock = appClock -- 316
+			fe:showToast("再按一次返回退出游戏", 2) -- 317
+		end -- 317
+		return -- 319
+	end -- 319
+	if fe.screen == "play" and play ~= nil then -- 319
+		if play.escortFailed then -- 319
+			fe.audio:stopRoomTransient() -- 323
+			fe.menus:resetInput() -- 324
+			fe.screen = "title" -- 325
+			if input ~= nil then -- 325
+				input:clearTransient(true) -- 326
+			end -- 326
+			return -- 327
+		end -- 327
+		if fe.roguelikeUi:isLedgerOpen() then -- 327
+			fe.roguelikeUi:closeLedger() -- 330
+			return -- 331
+		end -- 331
+		if play.paused then -- 331
+			fe.menus:triggerBack() -- 334
+			return -- 335
+		end -- 335
+		if play.craftBench.active then -- 335
+			play:closeCraftBench() -- 338
+			return -- 339
+		end -- 339
+		play.paused = true -- 341
+		play:cancelBottleAim(input) -- 342
+		saveCurrentSession() -- 343
+		fe.menus:openPause() -- 344
+		if input ~= nil then -- 344
+			input:clearTransient(true) -- 345
+		end -- 345
+	end -- 345
+end -- 294
 --- Windows 窗口右上角「×」拦截状态机：
 -- - 单次点击：局内自动存档并弹出 ESC 暂歇菜单；若已在暂歇/标题页则将光标聚焦至「退出游戏」；
 -- - 2 秒内连续点击 4 次：立即安全落盘并强制退出（原生 C++ 渲染线程亦同步计数兜底，主循环卡死也可强退）。
-local function handleWindowClose(nativeCount) -- 276
-	local count = nativeCount ~= nil and nativeCount > 0 and math.floor(nativeCount) or 1 -- 278
-	if count >= WINDOW_CLOSE_FORCE_COUNT or fe == nil then -- 278
-		quitGame() -- 280
-		return -- 281
-	end -- 281
-	local remain = math.max(1, WINDOW_CLOSE_FORCE_COUNT - count) -- 284
-	if fe.screen == "chapters" and fe.menus:isChoosingChapterFromPause() and (play and play.paused) then -- 284
-		fe.screen = "play" -- 286
-	end -- 286
-	if fe.screen == "splash" then -- 286
-		fe.menus:resetSplash() -- 289
-		fe.screen = "title" -- 290
-		fe.menus:focusQuit("title") -- 291
-		fe:showToast( -- 292
-			("已跳过片头 · 再连点关闭 " .. tostring(remain)) .. " 次可强制退出", -- 292
-			2.6 -- 292
-		) -- 292
-		return -- 293
-	end -- 293
-	if fe.screen == "play" and play ~= nil then -- 293
-		if fe.roguelikeUi:isLedgerOpen() then -- 293
-			fe.roguelikeUi:closeLedger() -- 297
-		end -- 297
-		if not play.paused then -- 297
-			if play.craftBench.active then -- 297
-				play:closeCraftBench() -- 301
-			end -- 301
-			play.paused = true -- 303
-			play:cancelBottleAim(input) -- 304
-			local saved = saveCurrentSession() -- 305
-			fe.menus:openPause() -- 306
-			fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 307
-			if input ~= nil then -- 307
-				input:clearTransient(true) -- 308
-			end -- 308
-			syncPowerMode() -- 309
-			fe:showToast( -- 310
-				(((saved and "已暂歇并自动存档" or "已暂歇") .. " · 如需强制退出请连点关闭（还差 ") .. tostring(remain)) .. " 次）", -- 310
-				3 -- 310
-			) -- 310
-			return -- 311
-		end -- 311
-		fe.menus:focusQuit("play") -- 313
-		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 314
-		fe:showToast( -- 315
-			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 315
-			2.6 -- 315
-		) -- 315
-		return -- 316
-	end -- 316
-	if fe.screen == "title" then -- 316
-		fe.menus:focusQuit("title") -- 319
-		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 320
-		fe:showToast( -- 321
-			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 321
-			2.6 -- 321
-		) -- 321
-		return -- 322
-	end -- 322
-	fe.screen = "title" -- 324
-	fe.menus:focusQuit("title") -- 325
-	fe.audio:playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05) -- 326
-	fe:showToast( -- 327
-		("已返回标题 · 点击「退出游戏」或再连点关闭 " .. tostring(remain)) .. " 次强制退出", -- 327
-		2.6 -- 327
-	) -- 327
-end -- 276
-function ____exports.start(parent, _initialMode, startScreen) -- 649
-	if _initialMode == nil then -- 649
-		_initialMode = 1 -- 649
-	end -- 649
-	if startScreen == nil then -- 649
-		startScreen = "title" -- 649
-	end -- 649
-	root = parent -- 650
-	local loaded = loadSave() -- 654
-	profile = loaded.state -- 655
-	profileStatus = loaded.status -- 656
-	profileDetail = loaded.detail -- 657
-	fe = __TS__New(WatchFrontend, parent) -- 658
-	fe.screen = startScreen -- 659
-	if startScreen == "splash" then -- 659
-		fe.menus:resetSplash() -- 661
-	end -- 661
-	fe.menus:setArchiveState(profile) -- 663
-	fe.menus:refreshSaveSlots() -- 664
-	fe:setVisible(true) -- 665
-	input = __TS__New(Input) -- 667
-	fe.audio:applyUserVolumes(input.settings) -- 668
-	fe.contract:setAssistHintsEnabled(input.settings.assistHints) -- 669
-	if input.settings.muted then -- 669
-		fe.audio:setAllMuted(true) -- 671
-	end -- 671
-	fe.menus.onToggleFullscreen = function() -- 673
-		toggleFullscreen() -- 674
-	end -- 673
-	fe.menus.onViewportSettingsChanged = function() -- 676
-		applySize() -- 677
-	end -- 676
-	if isDesktopNative() and canToggleFullscreen() and testViewportOverride == nil then -- 676
-		do -- 676
-			pcall(function() -- 676
-				if input.settings.fullscreen then -- 676
-					if not App.fullScreen then -- 676
-						App.fullScreen = true -- 684
-					end -- 684
-				elseif input.settings.winWidth >= 640 and input.settings.winHeight >= 360 then -- 684
-					local curSize = App.winSize -- 687
-					if math.abs(curSize.width - input.settings.winWidth) > 2 or math.abs(curSize.height - input.settings.winHeight) > 2 then -- 687
-						App.winSize = Size(input.settings.winWidth, input.settings.winHeight) -- 690
-					end -- 690
-				end -- 690
-			end) -- 690
-		end -- 690
-	end -- 690
-	windowFocused = true -- 697
-	lastAppliedIdle = nil -- 698
-	startupNoticeShown = false -- 699
-	syncPowerMode() -- 700
-	input:attach( -- 701
-		parent, -- 701
-		{ -- 701
-			onFirstUserGesture = function() -- 702
-				onFirstUserGesture() -- 703
-			end, -- 702
-			onToggleFullscreen = function() -- 705
-				toggleFullscreen() -- 706
-			end, -- 705
-			onKeyDownEvent = function(____, key) -- 708
-				if input == nil then -- 708
-					return -- 710
-				end -- 710
-				local kbmActive = input:isKbmMode() -- 712
-				local modeLocked = input:isModeLocked() -- 713
-				local allowKbmGameplay = kbmActive or not modeLocked -- 714
-				local inPausedPlay = fe ~= nil and fe.screen == "play" and play ~= nil and play.paused -- 715
-				local inSettings = fe ~= nil and (fe.screen == "settings" or inPausedPlay and fe.menus:isShowingPauseSettings()) -- 716
-				if (fe and fe.screen) == "play" and play ~= nil and not play.paused then -- 716
-					if not allowKbmGameplay then -- 716
-						return -- 721
-					end -- 721
-					if key == "1" or key == "2" or key == "3" then -- 721
-						input:requestPickRoom(__TS__Number(key)) -- 724
-						return -- 725
-					end -- 725
-					if key == "T" and not play.escortFailed and not play.talentModalActive and not fe.roguelikeUi:isLedgerOpen() then -- 725
-						play:toggleArtifactWeapon() -- 728
-						return -- 729
-					end -- 729
-				end -- 729
-				if fe ~= nil and (fe.screen ~= "play" or inPausedPlay) then -- 729
-					if allowKbmGameplay then -- 729
-						fe.menus:onKeyEvent(key) -- 734
-					elseif inSettings and (key == "Up" or key == "Down" or key == "Left" or key == "Right" or key == "W" or key == "S" or key == "A" or key == "D" or key == "Return" or key == "Space" or key == "Escape") then -- 734
-						fe.menus:onKeyEvent(key) -- 739
-					end -- 739
-				end -- 739
-				if allowKbmGameplay and fe ~= nil and fe.screen == "play" and not inPausedPlay then -- 739
-					if key == "E" then -- 739
-						input.interact.pressed = true -- 744
-					elseif key == "Space" then -- 744
-						input.jump.pressed = true -- 746
-					elseif key == "Escape" then -- 746
-						input.pause.pressed = true -- 748
-					end -- 748
-				end -- 748
-			end -- 708
-		} -- 708
-	) -- 708
-	parent:gslot( -- 755
-		"AppChange", -- 755
-		function(settingName) -- 755
-			if settingName == "Size" then -- 755
-				local curW = testViewportOverride ~= nil and testViewportOverride.w or View.size.width -- 757
-				local curH = testViewportOverride ~= nil and testViewportOverride.h or View.size.height -- 758
-				if curW > 0 and curH > 0 then -- 758
-					viewW = curW -- 760
-					viewH = curH -- 761
-					applySize() -- 762
-				end -- 762
-				if input ~= nil and isDesktopNative() then -- 762
-					pendingWinSizeSaveTimer = 0.45 -- 765
-				end -- 765
-				return -- 767
-			end -- 767
-			if input == nil or not isDesktopNative() then -- 767
-				return -- 770
-			end -- 770
-			if settingName == "FullScreen" then -- 770
-				do -- 770
-					pcall(function() -- 770
-						input.settings.fullscreen = App.fullScreen -- 774
-						saveControlSettings(input.settings) -- 775
-					end) -- 775
-				end -- 775
-			end -- 775
-		end -- 755
-	) -- 755
-	parent:gslot( -- 783
-		"AppEvent", -- 783
-		function(eventType, payload) -- 783
-			if eventType == "BackButton" then -- 783
-				handleBackButton() -- 785
-				return -- 786
-			end -- 786
-			if eventType == "LowMemory" then -- 786
-				trimUnusedCache() -- 789
-				return -- 790
-			end -- 790
-			if eventType == "WindowClose" then -- 790
-				handleWindowClose(type(payload) == "number" and payload or nil) -- 793
-				return -- 794
-			end -- 794
-			if eventType == "Quit" or eventType == "Shutdown" then -- 794
-				flushProfile() -- 797
-				saveCurrentSession() -- 798
-				if input ~= nil then -- 798
-					input:clearTransient(false) -- 799
-				end -- 799
-				if fe ~= nil then -- 799
-					fe.audio:flushDiag() -- 800
-				end -- 800
-				return -- 801
-			end -- 801
-			if eventType == "WillEnterBackground" or eventType == "DidEnterBackground" or eventType == "WindowFocusLost" then -- 801
-				windowFocused = false -- 804
-				if play ~= nil and play.craftBench.active then -- 804
-					play:closeCraftBench() -- 806
-				end -- 806
-				flushProfile() -- 808
-				saveCurrentSession() -- 809
-				if input ~= nil then -- 809
-					input:clearTransient(true) -- 810
-				end -- 810
-				if fe ~= nil and fe.screen == "play" and play ~= nil and not play.paused and not play.escortFailed then -- 810
-					play.paused = true -- 812
-					play:cancelBottleAim(input) -- 813
-					fe.menus:openPause() -- 814
-				end -- 814
-				applyWindowFocusState(false, eventType) -- 816
-				return -- 817
-			end -- 817
-			if eventType == "DidEnterForeground" or eventType == "WindowFocusGained" or eventType == "WindowShown" then -- 817
-				applyWindowFocusState(true, eventType) -- 820
-				if isMobilePlatform() then -- 820
-					safeProbeTimer = 0 -- 822
-					refreshViewportIfSafeChanged() -- 823
-				end -- 823
-			end -- 823
-		end -- 783
-	) -- 783
-	viewW = View.size.width -- 828
-	viewH = View.size.height -- 829
-	applySize() -- 830
-	local reg = _G.package.loaded -- 833
-	reg["watch.input"] = input -- 834
-	reg["watch.touch"] = input:getTouchRouter() -- 835
-	reg["watch.gamepad"] = input:getGamepadRouter() -- 836
-	reg["watch.fe"] = { -- 837
-		setWindowFocused = function(focused) -- 839
-			applyWindowFocusState(focused, "debug-sim") -- 840
-		end, -- 839
-		setScreen = function(sc) -- 842
-			if fe == nil then -- 842
-				return -- 844
-			end -- 844
-			clock:reset() -- 846
-			fe.screen = sc -- 847
-			if sc == "splash" then -- 847
-				fe.menus:resetSplash() -- 849
-			elseif sc == "chapters" then -- 849
-				fe.menus:setArchiveState(profile) -- 851
-				fe.menus:openChapters() -- 852
-			elseif sc == "epilogue" then -- 852
-				fe.menus:openEpilogue(play ~= nil and play.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 854
-			elseif sc == "history" then -- 854
-				fe.menus:openHistory(false) -- 859
-			else -- 859
-				fe.menus:resetInput() -- 861
-			end -- 861
-			if sc == "play" then -- 861
-				ensurePlay() -- 864
-			end -- 864
-		end, -- 842
-		jumpRoom = function(keyOrIdx) -- 867
-			local idx = type(keyOrIdx) == "number" and keyOrIdx or roomIndexByKey(keyOrIdx) -- 868
-			if idx >= 0 and idx < #ROOMS then -- 868
-				enterPlayRoom(idx, "debug") -- 870
+local function handleWindowClose(nativeCount) -- 354
+	local count = nativeCount ~= nil and nativeCount > 0 and math.floor(nativeCount) or 1 -- 356
+	if count >= WINDOW_CLOSE_FORCE_COUNT or fe == nil then -- 356
+		quitGame() -- 358
+		return -- 359
+	end -- 359
+	local remain = math.max(1, WINDOW_CLOSE_FORCE_COUNT - count) -- 362
+	if fe.screen == "chapters" and fe.menus:isChoosingChapterFromPause() and (play and play.paused) then -- 362
+		fe.screen = "play" -- 364
+	end -- 364
+	if fe.screen == "splash" then -- 364
+		fe.menus:resetSplash() -- 367
+		fe.screen = "title" -- 368
+		fe.menus:focusQuit("title") -- 369
+		fe:showToast( -- 370
+			("已跳过片头 · 再连点关闭 " .. tostring(remain)) .. " 次可强制退出", -- 370
+			2.6 -- 370
+		) -- 370
+		return -- 371
+	end -- 371
+	if fe.screen == "play" and play ~= nil then -- 371
+		if fe.roguelikeUi:isLedgerOpen() then -- 371
+			fe.roguelikeUi:closeLedger() -- 375
+		end -- 375
+		if not play.paused then -- 375
+			if play.craftBench.active then -- 375
+				play:closeCraftBench() -- 379
+			end -- 379
+			play.paused = true -- 381
+			play:cancelBottleAim(input) -- 382
+			local saved = saveCurrentSession() -- 383
+			fe.menus:openPause() -- 384
+			fe.audio:playUi("ui:pause_open", "assets/audio/ui/pause_open.ogg", 0.68, 0.08) -- 385
+			if input ~= nil then -- 385
+				input:clearTransient(true) -- 386
+			end -- 386
+			syncPowerMode() -- 387
+			fe:showToast( -- 388
+				(((saved and "已暂歇并自动存档" or "已暂歇") .. " · 如需强制退出请连点关闭（还差 ") .. tostring(remain)) .. " 次）", -- 388
+				3 -- 388
+			) -- 388
+			return -- 389
+		end -- 389
+		fe.menus:focusQuit("play") -- 391
+		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 392
+		fe:showToast( -- 393
+			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 393
+			2.6 -- 393
+		) -- 393
+		return -- 394
+	end -- 394
+	if fe.screen == "title" then -- 394
+		fe.menus:focusQuit("title") -- 397
+		fe.audio:playUi("ui:hover", "assets/audio/ui/menu_hover.ogg", 0.5, 0.045) -- 398
+		fe:showToast( -- 399
+			("点击「退出游戏」安全退出 · 连点关闭还差 " .. tostring(remain)) .. " 次强制退出", -- 399
+			2.6 -- 399
+		) -- 399
+		return -- 400
+	end -- 400
+	fe.screen = "title" -- 402
+	fe.menus:focusQuit("title") -- 403
+	fe.audio:playUi("ui:back", "assets/audio/ui/menu_back.ogg", 0.66, 0.05) -- 404
+	fe:showToast( -- 405
+		("已返回标题 · 点击「退出游戏」或再连点关闭 " .. tostring(remain)) .. " 次强制退出", -- 405
+		2.6 -- 405
+	) -- 405
+end -- 354
+function ____exports.start(parent, _initialMode, startScreen) -- 727
+	if _initialMode == nil then -- 727
+		_initialMode = 1 -- 727
+	end -- 727
+	if startScreen == nil then -- 727
+		startScreen = "title" -- 727
+	end -- 727
+	root = parent -- 728
+	local loaded = loadSave() -- 732
+	profile = loaded.state -- 733
+	profileStatus = loaded.status -- 734
+	profileDetail = loaded.detail -- 735
+	fe = __TS__New(WatchFrontend, parent) -- 736
+	fe.screen = startScreen -- 737
+	if startScreen == "splash" then -- 737
+		fe.menus:resetSplash() -- 739
+	end -- 739
+	fe.menus:setArchiveState(profile) -- 741
+	fe.menus:refreshSaveSlots() -- 742
+	fe:setVisible(true) -- 743
+	input = __TS__New(Input) -- 745
+	fe.audio:applyUserVolumes(input.settings) -- 746
+	fe.contract:setAssistHintsEnabled(input.settings.assistHints) -- 747
+	if input.settings.muted then -- 747
+		fe.audio:setAllMuted(true) -- 749
+	end -- 749
+	fe.menus.onToggleFullscreen = function() -- 751
+		toggleFullscreen() -- 752
+	end -- 751
+	fe.menus.onViewportSettingsChanged = function() -- 754
+		applySize() -- 755
+	end -- 754
+	if isDesktopNative() and canToggleFullscreen() and testViewportOverride == nil then -- 754
+		do -- 754
+			pcall(function() -- 754
+				if input.settings.fullscreen then -- 754
+					if not App.fullScreen then -- 754
+						App.fullScreen = true -- 762
+					end -- 762
+				elseif input.settings.winWidth >= 640 and input.settings.winHeight >= 360 then -- 762
+					local curSize = App.winSize -- 765
+					if math.abs(curSize.width - input.settings.winWidth) > 2 or math.abs(curSize.height - input.settings.winHeight) > 2 then -- 765
+						App.winSize = Size(input.settings.winWidth, input.settings.winHeight) -- 768
+						scheduleWindowFitProbe() -- 770
+					end -- 770
+				end -- 770
+			end) -- 770
+		end -- 770
+	end -- 770
+	windowFocused = true -- 777
+	lastAppliedIdle = nil -- 778
+	startupNoticeShown = false -- 779
+	syncPowerMode() -- 780
+	input:attach( -- 781
+		parent, -- 781
+		{ -- 781
+			onFirstUserGesture = function() -- 782
+				onFirstUserGesture() -- 783
+			end, -- 782
+			onToggleFullscreen = function() -- 785
+				toggleFullscreen() -- 786
+			end, -- 785
+			onKeyDownEvent = function(____, key) -- 788
+				if input == nil then -- 788
+					return -- 790
+				end -- 790
+				local kbmActive = input:isKbmMode() -- 792
+				local modeLocked = input:isModeLocked() -- 793
+				local allowKbmGameplay = kbmActive or not modeLocked -- 794
+				local inPausedPlay = fe ~= nil and fe.screen == "play" and play ~= nil and play.paused -- 795
+				local inSettings = fe ~= nil and (fe.screen == "settings" or inPausedPlay and fe.menus:isShowingPauseSettings()) -- 796
+				if (fe and fe.screen) == "play" and play ~= nil and not play.paused then -- 796
+					if not allowKbmGameplay then -- 796
+						return -- 801
+					end -- 801
+					if key == "1" or key == "2" or key == "3" then -- 801
+						input:requestPickRoom(__TS__Number(key)) -- 804
+						return -- 805
+					end -- 805
+					if key == "T" and not play.escortFailed and not play.talentModalActive and not fe.roguelikeUi:isLedgerOpen() then -- 805
+						play:toggleArtifactWeapon() -- 808
+						return -- 809
+					end -- 809
+				end -- 809
+				if fe ~= nil and (fe.screen ~= "play" or inPausedPlay) then -- 809
+					if allowKbmGameplay then -- 809
+						fe.menus:onKeyEvent(key) -- 814
+					elseif inSettings and (key == "Up" or key == "Down" or key == "Left" or key == "Right" or key == "W" or key == "S" or key == "A" or key == "D" or key == "Return" or key == "Space" or key == "Escape") then -- 814
+						fe.menus:onKeyEvent(key) -- 819
+					end -- 819
+				end -- 819
+				if allowKbmGameplay and fe ~= nil and fe.screen == "play" and not inPausedPlay then -- 819
+					if key == "E" then -- 819
+						input.interact.pressed = true -- 824
+					elseif key == "Space" then -- 824
+						input.jump.pressed = true -- 826
+					elseif key == "Escape" then -- 826
+						input.pause.pressed = true -- 828
+					end -- 828
+				end -- 828
+			end -- 788
+		} -- 788
+	) -- 788
+	parent:gslot( -- 835
+		"AppChange", -- 835
+		function(settingName) -- 835
+			if settingName == "Size" then -- 835
+				local curW = testViewportOverride ~= nil and testViewportOverride.w or View.size.width -- 837
+				local curH = testViewportOverride ~= nil and testViewportOverride.h or View.size.height -- 838
+				if curW > 0 and curH > 0 then -- 838
+					viewW = curW -- 840
+					viewH = curH -- 841
+					applySize() -- 842
+				end -- 842
+				if input ~= nil and isDesktopNative() then -- 842
+					pendingWinSizeSaveTimer = 0.45 -- 845
+				end -- 845
+				return -- 847
+			end -- 847
+			if input == nil or not isDesktopNative() then -- 847
+				return -- 850
+			end -- 850
+			if settingName == "FullScreen" then -- 850
+				do -- 850
+					pcall(function() -- 850
+						input.settings.fullscreen = App.fullScreen -- 854
+						saveControlSettings(input.settings) -- 855
+					end) -- 855
+				end -- 855
+			end -- 855
+		end -- 835
+	) -- 835
+	parent:gslot( -- 863
+		"AppEvent", -- 863
+		function(eventType, payload) -- 863
+			if eventType == "BackButton" then -- 863
+				handleBackButton() -- 865
+				return -- 866
+			end -- 866
+			if eventType == "LowMemory" then -- 866
+				trimUnusedCache() -- 869
+				return -- 870
 			end -- 870
-		end, -- 867
-		getPlay = function() return play end, -- 873
-		getFrontend = function() return fe end, -- 874
-		startStory = function(seed) -- 876
-			enterPlayRoom( -- 877
-				officialStartIndex(), -- 877
-				"official", -- 877
-				true, -- 877
-				seed -- 877
-			) -- 877
-			return play -- 878
-		end, -- 876
-		previewChapter = function(idx, routeOrSeed, seed, gatePreset) -- 881
-			enterPlayRoom( -- 882
-				idx, -- 882
-				"chapter", -- 882
-				false, -- 882
-				type(routeOrSeed) == "number" and routeOrSeed or seed, -- 882
-				type(routeOrSeed) == "string" and routeOrSeed or nil, -- 883
-				gatePreset -- 883
-			) -- 883
-			return play -- 884
-		end, -- 881
-		startTutorial = function() return startTutorialStage() end, -- 887
-		getStoryRun = function() return storyRun end, -- 888
-		getProfilePending = function() return profilePending() end, -- 889
-		flushProfileNow = function() return flushProfile() end, -- 890
-		getProfile = function() return profile end, -- 892
-		getProfileStatus = function() return profileStatus end, -- 893
-		getProfileDetail = function() return profileDetail end, -- 894
-		useTestSave = function(name) -- 895
-			setSaveFile(name) -- 896
-			setSessionFile(name == "" and "" or name .. ".session") -- 897
-			clearProfilePending() -- 898
-			local loaded = loadSave() -- 899
-			profile = loaded.state -- 900
-			profileStatus = loaded.status -- 901
-			profileDetail = loaded.detail -- 902
-			if fe ~= nil then -- 902
-				fe.menus:setArchiveState(profile) -- 903
+			if eventType == "WindowClose" then -- 870
+				handleWindowClose(type(payload) == "number" and payload or nil) -- 873
+				return -- 874
+			end -- 874
+			if eventType == "Quit" or eventType == "Shutdown" then -- 874
+				flushProfile() -- 877
+				saveCurrentSession() -- 878
+				if input ~= nil then -- 878
+					input:clearTransient(false) -- 879
+				end -- 879
+				if fe ~= nil then -- 879
+					fe.audio:flushDiag() -- 880
+				end -- 880
+				return -- 881
+			end -- 881
+			if eventType == "WillEnterBackground" or eventType == "DidEnterBackground" or eventType == "WindowFocusLost" then -- 881
+				windowFocused = false -- 884
+				if play ~= nil and play.craftBench.active then -- 884
+					play:closeCraftBench() -- 886
+				end -- 886
+				flushProfile() -- 888
+				saveCurrentSession() -- 889
+				if input ~= nil then -- 889
+					input:clearTransient(true) -- 890
+				end -- 890
+				if fe ~= nil and fe.screen == "play" and play ~= nil and not play.paused and not play.escortFailed then -- 890
+					play.paused = true -- 892
+					play:cancelBottleAim(input) -- 893
+					fe.menus:openPause() -- 894
+				end -- 894
+				applyWindowFocusState(false, eventType) -- 896
+				return -- 897
+			end -- 897
+			if eventType == "DidEnterForeground" or eventType == "WindowFocusGained" or eventType == "WindowShown" then -- 897
+				applyWindowFocusState(true, eventType) -- 900
+				if isMobilePlatform() then -- 900
+					safeProbeTimer = 0 -- 902
+					refreshViewportIfSafeChanged() -- 903
+				end -- 903
 			end -- 903
-			if fe ~= nil then -- 903
-				fe.menus:refreshSaveSlots() -- 904
-			end -- 904
-		end, -- 895
-		useTestSession = function(name) -- 906
-			setSessionFile(name) -- 907
-			if fe ~= nil then -- 907
-				fe.menus:refreshSaveSlots() -- 908
-			end -- 908
-		end, -- 906
-		getSessionFile = getSessionFile, -- 910
-		hasSessionSave = hasSessionSave, -- 911
-		saveSessionNow = function() return saveCurrentSession() end, -- 912
-		clearSessionNow = function() -- 913
-			local ok = clearSession() -- 914
-			if fe ~= nil then -- 914
-				fe.menus:refreshSaveSlots() -- 915
-			end -- 915
-			return ok -- 916
-		end, -- 913
-		continueStory = function() return continueOfficialStory() end, -- 918
-		listSaveSlots = function() return listSaveSlots() end, -- 919
-		saveToSlot = function(slot) return saveToManualSlot(slot) end, -- 920
-		loadFromSlot = function(slot) return loadOfficialSlot(slot) end, -- 921
-		deleteSlot = function(slot) return deleteSaveSlotById(slot) end, -- 922
-		canSaveSession = function() return canSaveSession() end, -- 923
-		saveNow = function() return saveSave(profile) end, -- 924
-		getSaveFile = getSaveFile, -- 925
-		isRelease = function() return isReleaseBuild() end, -- 926
-		getReleaseVersion = function() -- 927
-			local ____opt_63 = getReleaseConfig() -- 927
-			return ____opt_63 and ____opt_63.version or "dev" -- 927
-		end, -- 927
-		toggleFullscreen = function() return toggleFullscreen() end, -- 928
-		quitGame = function() return quitGame() end, -- 929
-		handleBackButton = function() return handleBackButton() end, -- 930
-		getViewport = function() return stageVp end, -- 931
-		getTargetId = function() return getActiveTarget().id end, -- 932
-		getTouchController = function() return input and input:getTouchControls() end, -- 933
-		getTouchRouter = function() return input and input:getTouchRouter() end, -- 934
-		getGamepad = function() return input and input:getGamepadRouter() end, -- 935
-		setGamepadSim = function(state) -- 936
-			if input ~= nil then -- 936
-				input:setGamepadSim(state) -- 937
-			end -- 937
-		end, -- 936
-		injectTouch = function(phase, id, x, y, fromMouse) -- 939
-			if input ~= nil then -- 939
-				input:injectTouch( -- 940
-					phase, -- 940
-					id, -- 940
-					x, -- 940
-					y, -- 940
-					fromMouse -- 940
-				) -- 940
-			end -- 940
-		end, -- 939
-		injectMouseEvent = function(phase, x, y, button) -- 942
-			if input ~= nil then -- 942
-				input:injectMouseEvent(phase, x, y, button) -- 943
-			end -- 943
-		end, -- 942
-		getInputMode = function() return input and input.inputMode or getActiveTarget().defaultInputMode end, -- 945
-		setInputMode = function(m) -- 946
-			if input ~= nil then -- 946
-				input:setInputMode(m) -- 947
-			end -- 947
-		end, -- 946
-		setModePref = function(pref) -- 949
-			if input ~= nil then -- 949
-				input:setModePref(pref) -- 950
+		end -- 863
+	) -- 863
+	viewW = View.size.width -- 908
+	viewH = View.size.height -- 909
+	applySize() -- 910
+	local reg = _G.package.loaded -- 913
+	reg["watch.input"] = input -- 914
+	reg["watch.touch"] = input:getTouchRouter() -- 915
+	reg["watch.gamepad"] = input:getGamepadRouter() -- 916
+	reg["watch.fe"] = { -- 917
+		setWindowFocused = function(focused) -- 919
+			applyWindowFocusState(focused, "debug-sim") -- 920
+		end, -- 919
+		setScreen = function(sc) -- 922
+			if fe == nil then -- 922
+				return -- 924
+			end -- 924
+			clock:reset() -- 926
+			fe.screen = sc -- 927
+			if sc == "splash" then -- 927
+				fe.menus:resetSplash() -- 929
+			elseif sc == "chapters" then -- 929
+				fe.menus:setArchiveState(profile) -- 931
+				fe.menus:openChapters() -- 932
+			elseif sc == "epilogue" then -- 932
+				fe.menus:openEpilogue(play ~= nil and play.storyRoute == "soldier" and "reunion" or "lamp", profile.childCleared and profile.soldierCleared) -- 934
+			elseif sc == "history" then -- 934
+				fe.menus:openHistory(false) -- 939
+			else -- 939
+				fe.menus:resetInput() -- 941
+			end -- 941
+			if sc == "play" then -- 941
+				ensurePlay() -- 944
+			end -- 944
+		end, -- 922
+		jumpRoom = function(keyOrIdx) -- 947
+			local idx = type(keyOrIdx) == "number" and keyOrIdx or roomIndexByKey(keyOrIdx) -- 948
+			if idx >= 0 and idx < #ROOMS then -- 948
+				enterPlayRoom(idx, "debug") -- 950
 			end -- 950
-		end, -- 949
-		applyViewportForTest = function(w, h) -- 952
-			if w ~= nil and h ~= nil and w > 0 and h > 0 then -- 952
-				testViewportOverride = {w = w, h = h} -- 954
-				viewW = w -- 955
-				viewH = h -- 956
-			else -- 956
-				testViewportOverride = nil -- 958
-				viewW = View.size.width -- 959
-				viewH = View.size.height -- 960
-			end -- 960
-			applySize() -- 962
-			return stageVp -- 963
-		end, -- 952
-		getToast = function() return fe and fe:getToastText() or "" end -- 965
-	} -- 965
-	if startScreen == "play" then -- 965
-		ensurePlay() -- 969
-	end -- 969
-	parent:schedule(function(frameDt) -- 972
-		tick(frameDt) -- 973
-		return false -- 974
-	end) -- 972
-end -- 649
-return ____exports -- 649
+		end, -- 947
+		getPlay = function() return play end, -- 953
+		getFrontend = function() return fe end, -- 954
+		startStory = function(seed) -- 956
+			enterPlayRoom( -- 957
+				officialStartIndex(), -- 957
+				"official", -- 957
+				true, -- 957
+				seed -- 957
+			) -- 957
+			return play -- 958
+		end, -- 956
+		previewChapter = function(idx, routeOrSeed, seed, gatePreset) -- 961
+			enterPlayRoom( -- 962
+				idx, -- 962
+				"chapter", -- 962
+				false, -- 962
+				type(routeOrSeed) == "number" and routeOrSeed or seed, -- 962
+				type(routeOrSeed) == "string" and routeOrSeed or nil, -- 963
+				gatePreset -- 963
+			) -- 963
+			return play -- 964
+		end, -- 961
+		startTutorial = function() return startTutorialStage() end, -- 967
+		getStoryRun = function() return storyRun end, -- 968
+		getProfilePending = function() return profilePending() end, -- 969
+		flushProfileNow = function() return flushProfile() end, -- 970
+		getProfile = function() return profile end, -- 972
+		getProfileStatus = function() return profileStatus end, -- 973
+		getProfileDetail = function() return profileDetail end, -- 974
+		useTestSave = function(name) -- 975
+			setSaveFile(name) -- 976
+			setSessionFile(name == "" and "" or name .. ".session") -- 977
+			clearProfilePending() -- 978
+			local loaded = loadSave() -- 979
+			profile = loaded.state -- 980
+			profileStatus = loaded.status -- 981
+			profileDetail = loaded.detail -- 982
+			if fe ~= nil then -- 982
+				fe.menus:setArchiveState(profile) -- 983
+			end -- 983
+			if fe ~= nil then -- 983
+				fe.menus:refreshSaveSlots() -- 984
+			end -- 984
+		end, -- 975
+		useTestSession = function(name) -- 986
+			setSessionFile(name) -- 987
+			if fe ~= nil then -- 987
+				fe.menus:refreshSaveSlots() -- 988
+			end -- 988
+		end, -- 986
+		getSessionFile = getSessionFile, -- 990
+		hasSessionSave = hasSessionSave, -- 991
+		saveSessionNow = function() return saveCurrentSession() end, -- 992
+		clearSessionNow = function() -- 993
+			local ok = clearSession() -- 994
+			if fe ~= nil then -- 994
+				fe.menus:refreshSaveSlots() -- 995
+			end -- 995
+			return ok -- 996
+		end, -- 993
+		continueStory = function() return continueOfficialStory() end, -- 998
+		listSaveSlots = function() return listSaveSlots() end, -- 999
+		saveToSlot = function(slot) return saveToManualSlot(slot) end, -- 1000
+		loadFromSlot = function(slot) return loadOfficialSlot(slot) end, -- 1001
+		deleteSlot = function(slot) return deleteSaveSlotById(slot) end, -- 1002
+		canSaveSession = function() return canSaveSession() end, -- 1003
+		saveNow = function() return saveSave(profile) end, -- 1004
+		getSaveFile = getSaveFile, -- 1005
+		isRelease = function() return isReleaseBuild() end, -- 1006
+		getReleaseVersion = function() -- 1007
+			local ____opt_63 = getReleaseConfig() -- 1007
+			return ____opt_63 and ____opt_63.version or "dev" -- 1007
+		end, -- 1007
+		toggleFullscreen = function() return toggleFullscreen() end, -- 1008
+		quitGame = function() return quitGame() end, -- 1009
+		handleBackButton = function() return handleBackButton() end, -- 1010
+		getViewport = function() return stageVp end, -- 1011
+		getTargetId = function() return getActiveTarget().id end, -- 1012
+		getTouchController = function() return input and input:getTouchControls() end, -- 1013
+		getTouchRouter = function() return input and input:getTouchRouter() end, -- 1014
+		getGamepad = function() return input and input:getGamepadRouter() end, -- 1015
+		setGamepadSim = function(state) -- 1016
+			if input ~= nil then -- 1016
+				input:setGamepadSim(state) -- 1017
+			end -- 1017
+		end, -- 1016
+		injectTouch = function(phase, id, x, y, fromMouse) -- 1019
+			if input ~= nil then -- 1019
+				input:injectTouch( -- 1020
+					phase, -- 1020
+					id, -- 1020
+					x, -- 1020
+					y, -- 1020
+					fromMouse -- 1020
+				) -- 1020
+			end -- 1020
+		end, -- 1019
+		injectMouseEvent = function(phase, x, y, button) -- 1022
+			if input ~= nil then -- 1022
+				input:injectMouseEvent(phase, x, y, button) -- 1023
+			end -- 1023
+		end, -- 1022
+		getInputMode = function() return input and input.inputMode or getActiveTarget().defaultInputMode end, -- 1025
+		setInputMode = function(m) -- 1026
+			if input ~= nil then -- 1026
+				input:setInputMode(m) -- 1027
+			end -- 1027
+		end, -- 1026
+		setModePref = function(pref) -- 1029
+			if input ~= nil then -- 1029
+				input:setModePref(pref) -- 1030
+			end -- 1030
+		end, -- 1029
+		applyViewportForTest = function(w, h) -- 1032
+			if w ~= nil and h ~= nil and w > 0 and h > 0 then -- 1032
+				testViewportOverride = {w = w, h = h} -- 1034
+				viewW = w -- 1035
+				viewH = h -- 1036
+			else -- 1036
+				testViewportOverride = nil -- 1038
+				viewW = View.size.width -- 1039
+				viewH = View.size.height -- 1040
+			end -- 1040
+			applySize() -- 1042
+			return stageVp -- 1043
+		end, -- 1032
+		getToast = function() return fe and fe:getToastText() or "" end -- 1045
+	} -- 1045
+	if startScreen == "play" then -- 1045
+		ensurePlay() -- 1049
+	end -- 1049
+	parent:schedule(function(frameDt) -- 1052
+		tick(frameDt) -- 1053
+		return false -- 1054
+	end) -- 1052
+end -- 727
+return ____exports -- 727
